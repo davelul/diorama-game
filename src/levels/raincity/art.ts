@@ -21,6 +21,7 @@ import { street } from './street';
 import { Tram } from './tram';
 import { litter, trees } from './green';
 import { life } from './life';
+import { walkers } from './walkers';
 import { under } from './under';
 import { drips, vapour, type Puff } from './fx';
 import { neon } from './neon';
@@ -41,7 +42,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
   const paving = pave(); lap('paving'); await tick();
   const b = new Batch({ seed: 'raincity', ground, jitter: 0.05 }), floor = new Batch({ seed: 'floor', ground: null, jitter: 0, ao: 0, castShadow: false }), panes = new Panes(glow, proxy);
   floor.add(paving.kerbs, 'limestone', { color: '#c3c4bd', aligned: true }); floor.add(paving.rails, 'steel', { color: '#8d9aa4', aligned: true });
-  town(b, panes); lap('town'); await tick(); tower(b, panes, signs, glow); hands(b); corner(b, panes, signs, glow); lap('corner'); await tick(); canal(b, panes, signs, glow); afloat(b); street(b, panes, signs, glow); litter(b, glow); life(b, signs); under(b, panes); const signsNeon = neon(b, proxy, glow); lap('street'); await tick();
+  town(b, panes); lap('town'); await tick(); tower(b, panes, signs, glow); hands(b); corner(b, panes, signs, glow); lap('corner'); await tick(); canal(b, panes, signs, glow); afloat(b); street(b, panes, signs, glow); litter(b, glow); life(b, signs); walkers(b); under(b, panes); const signsNeon = neon(b, proxy, glow); lap('street'); await tick();
   for (const h of HOUSES) { const f = Math.abs(Math.sin(h.rot)) > 0.5, y = pavement(h.x, h.z); proxy.box(h.x, y + h.h / 2, h.z, (f ? h.d : h.w) / 2 - (f ? 0.2 : 0), h.h / 2, (f ? h.w : h.d) / 2 - (f ? 0 : 0.2), '#4a4240'); } for (const g of glow) if (g.halo && !g.n) { const k = g.halo < 0.6 ? 0.4 : 1; proxy.box(g.x, g.y, g.z, 0.13 * k, 0.2 * k, 0.13 * k, g.color, 9); }
   // --- light
   const volume = new LightVolume(glow); lap('light'); await tick(); const mirror = new Mirror(engine); mirror.scene.add(proxy.mesh(mirror.material));
