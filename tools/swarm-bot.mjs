@@ -3,7 +3,7 @@
  * Bots play the night swarm in plain Node: who survives, for how long, what kills, what does the work.
  *   node tools/swarm-bot.mjs [--stages meadow,pines|all] [--nights 1,5] [--skills new,fair,good] [--seeds 6 [--from 1]] [--heroes linnea,saga] [--players 1..4]
  *     [--kit start|open|full|<gold>]   what they own: start = the first evening · open = everything unlocked, sewing box empty · full = everything · 1500 = everything found by then and that much gold in the sewing box
- *     [--mode night|endless] [--vows a,b] [--until 900] [--hp 1,2,4  pests that much tougher: how strong is a kit?] [--threads 2] [--json out.json]
+ *     [--mode night|endless] [--vows a,b] [--until 900] [--hp 1,2,4  pests that much tougher: how strong is a kit?] [--pool  all figures in one row] [--threads 2] [--json out.json]
  *     tables: (survival, always) [--levels] [--weapons] [--deaths] [--minutes] [--runs]
  *   --solo      every weapon by itself at levels 1, 4, 8 and evolved against the same crowd: damage a second (who falls behind?)
  *   --passives  the same strength test for passives, relics and boons: how much more a middling board does with one of them
