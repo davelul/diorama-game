@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { patchMaterial, depthMaterialFor } from '@/render/patch';
 import { LAYER, U } from '@/render/shared';
-import { SKY_GLSL, SKY_UNIFORMS } from '@/render/sky';
+import { CEL_GLSL, CEL_UNIFORMS } from '@/render/cel';
 import { SUN_SHADOW_GLSL, SUN_SHADOW_UNIFORMS } from '@/render/sunshadow';
 import { Rng } from '@/core/rng';
 import { clamp01 } from '@/core/math';
@@ -13,12 +13,27 @@ const QUAD = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], over = { transparent: tru
 const quads = (n: number): THREE.InstancedBufferGeometry => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(QUAD, 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n; return g; };
 const fx = (g: THREE.BufferGeometry, m: THREE.Material, name: string): THREE.Mesh => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.layers.set(LAYER.FX); o.name = name; return o; };
 
-/** Peat smoke: thin, unhurried, bending the way the wheat bends. */
+/** Peat smoke: a string of small drawn clouds, two tones each, that swell, lean with the wheat and are eaten by the air from the shaded side. */
 export function smoke(at: V3[]): THREE.Mesh {
-  const n = 16, R = new Rng('millsmoke'), g = quads(at.length * n), a = new Float32Array(at.length * n * 4); at.forEach((p, i) => { for (let k = 0; k < n; k++) a.set([p[0], p[1], p[2], (k + R.range(0, 0.6)) / n], (i * n + k) * 4); }); g.setAttribute('aO', new THREE.InstancedBufferAttribute(a, 4));
-  return fx(g, new THREE.ShaderMaterial({ ...over, uniforms: { uTime: U.uTime, uWind: U.uWind, uSunColor: U.uSunColor, uSunDir: U.uSunDir, uSkyMid: U.uSkyMid, tNoise: U.tNoise },
-    vertexShader: /* glsl */`attribute vec4 aO; uniform float uTime; uniform vec4 uWind; varying vec2 q; varying vec2 k; varying vec3 n; void main(){ float s = fract(aO.w*37.7), l = fract(aO.w + uTime*0.07); k = vec2(l, s); q = position.xy; vec3 c = aO.xyz; float h = l*(3.6 - 1.4*uWind.z); c.y += h; c.xz += uWind.xy*uWind.z*(0.8 + 0.3*sin(uTime*0.5 + aO.x))*pow(l, 1.4)*5.0 + 0.2*l*vec2(sin(uTime*0.8 + s*19.0 + h), cos(uTime*0.7 + s*29.0 + h)); float r = 0.11 + 0.66*pow(l, 0.8)*(0.8 + 0.4*s); vec4 m = viewMatrix*vec4(c, 1.0); m.xy += q*r; n = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0])*q.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1])*q.y; gl_Position = projectionMatrix*m; }`,
-    fragmentShader: /* glsl */`uniform vec3 uSunColor, uSunDir, uSkyMid; uniform sampler2D tNoise; varying vec2 q; varying vec2 k; varying vec3 n; void main(){ float d = length(q); if (d > 1.0) discard; float t = texture2D(tNoise, q*0.2 + vec2(k.y*7.0, k.y*3.0 - k.x*0.4)).r; float a = smoothstep(1.0, 0.15, d + (t - 0.5)*0.9)*0.30*smoothstep(0.0, 0.08, k.x)*pow(1.0 - k.x, 1.6); gl_FragColor = vec4((uSunColor*(0.55 + 0.45*dot(normalize(n + 1e-4), uSunDir))*0.27 + uSkyMid*0.6)*a, a); }` }), 'smoke');
+  const n = 11, R = new Rng('millsmoke'), g = quads(at.length * n), a = new Float32Array(at.length * n * 4); at.forEach((p, i) => { for (let k = 0; k < n; k++) a.set([p[0], p[1], p[2], (k + R.range(0, 0.5)) / n], (i * n + k) * 4); }); g.setAttribute('aO', new THREE.InstancedBufferAttribute(a, 4));
+  return fx(g, new THREE.ShaderMaterial({ ...over, uniforms: { ...CEL_UNIFORMS, uTime: U.uTime, uWind: U.uWind, tNoise: U.tNoise },
+    vertexShader: /* glsl */`attribute vec4 aO; uniform float uTime; uniform vec4 uWind; varying vec2 q; varying vec2 k; varying vec3 vx, vy, vz; void main(){ float s = fract(aO.w*37.7), l = fract(aO.w + uTime*0.062); k = vec2(l, s); q = position.xy; vec3 c = aO.xyz; float h = l*(3.9 - 1.4*uWind.z); c.y += h; c.xz += uWind.xy*uWind.z*0.9*pow(l, 1.4)*5.0 + 0.24*l*vec2(sin(uTime*0.8 + s*19.0 + h), cos(uTime*0.7 + s*29.0 + h));
+      float r = (0.14 + 0.62*pow(l, 0.75))*(0.8 + 0.45*s)*smoothstep(0.0, 0.06, l); vec4 m = viewMatrix*vec4(c, 1.0); m.xy += q*r; vx = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); vy = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); vz = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); gl_Position = projectionMatrix*m; }`,
+    fragmentShader: /* glsl */`${CEL_GLSL} uniform sampler2D tNoise; varying vec2 q; varying vec2 k; varying vec3 vx, vy, vz; void main(){ float d = length(q), an = atan(q.y, q.x), lobe = 0.80 + 0.07*sin(an*5.0 + k.y*40.0) + 0.05*sin(an*8.0 - k.y*23.0), gone = smoothstep(0.42, 1.0, k.x); vec2 u = vec2(dot(vx, uCelDir), dot(vy, uCelDir)); float t = texture2D(tNoise, q*0.10 + vec2(k.y*7.0, k.y*3.0)).r;
+      float e = lobe - gone*(0.95 + 0.5*(t - 0.5) - 0.35*dot(q, u)) - d, w = fwidth(e); if (e < -w) discard; vec3 N = normalize(vx*q.x + vy*q.y + vz*sqrt(max(0.05, 1.0 - d*d))); float a = 0.90*smoothstep(-w, w, e); gl_FragColor = vec4(celLight(vec3(0.80, 0.77, 0.74), N, 1.0)*a, a); }` }), 'smoke');
+}
+
+/** The breeze drawn as one does with a dry brush: a few pale lines that run over the fields, make one loop and are gone. */
+export function breeze(n = 6): THREE.Mesh {
+  const N = 46, p: number[] = [], id: number[] = []; for (let i = 0; i <= N; i++) p.push(i / N, -1, 0, i / N, 1, 0); for (let i = 0; i < N; i++) id.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id);
+  const a = new Float32Array(n * 2), R = new Rng('breeze'); for (let i = 0; i < n; i++) { a[i * 2] = (i + R.range(0, 0.6)) / n; a[i * 2 + 1] = R.next(); } g.setAttribute('aS', new THREE.InstancedBufferAttribute(a, 2)); g.instanceCount = n;
+  return fx(g, new THREE.ShaderMaterial({ ...over, side: THREE.DoubleSide, uniforms: { ...CEL_UNIFORMS, uTime: U.uTime, uWind: U.uWind, uNight: U.uNight },
+    vertexShader: /* glsl */`attribute vec2 aS; uniform float uTime; uniform vec4 uWind; varying vec3 v; float h1(float x){ return fract(sin(x*91.7 + 3.1)*4375.5); }
+      vec3 way(float s, vec2 d, vec2 o, float e){ float L = 17.0, c = smoothstep(0.52, 0.86, s)*6.2832, r = 0.62 + 0.4*e; vec2 sd = vec2(-d.y, d.x), q = o + d*(s*L + r*sin(c)) + sd*(0.7*sin(s*5.0 + e*6.0)); return vec3(q.x, 3.5 + 1.7*e + 0.35*sin(s*6.0 + e*9.0) + r*(1.0 - cos(c)), q.y); }
+      void main(){ float cyc = uTime*0.115 + aS.x, k = fract(cyc), e = h1(floor(cyc) + aS.y*17.0), f = h1(floor(cyc)*1.7 + aS.y*29.0); vec2 d = normalize(uWind.xy + vec2(1e-4, 0.0)), o = vec2(mix(-20.0, 20.0, e), mix(-6.0, 20.0, f)) - d*8.0;
+        float head = k*2.6, tail = head - 0.62, s = clamp(mix(tail, head, position.x), 0.0, 1.0); vec3 P = way(s, d, o, e), T = normalize(way(s + 0.01, d, o, e) - way(s - 0.01, d, o, e)), sd = normalize(cross(T, normalize(cameraPosition - P)));
+        float w = 0.055*sin(3.1416*position.x)*smoothstep(0.0, 0.05, s)*smoothstep(1.0, 0.95, s); P += sd*position.y*w; v = vec3(position.y, position.x, 1.0); gl_Position = projectionMatrix*viewMatrix*vec4(P, 1.0); }`,
+    fragmentShader: /* glsl */`${CEL_GLSL} uniform float uNight; varying vec3 v; void main(){ float a = 0.62*(1.0 - 0.7*uNight); gl_FragColor = vec4(vec3(0.95, 0.93, 0.86)*uCelKey*a, a); }` }), 'breeze');
 }
 
 /** Swallows. They hunt low over the wheat and climb around the sails; every so often the wings stop and they just fall forward. */
@@ -41,8 +56,8 @@ export class Swallows {
 /** Bees at the hives and crumbs of light over the flowers: tiny lit specks on lazy loops. */
 export function bees(c: V3, n = 34): THREE.Mesh {
   const g = quads(n), a = new Float32Array(n * 4), R = new Rng('bees'); for (let i = 0; i < n; i++) a.set([c[0] + R.range(-1.8, 1.8), c[1] + R.range(-0.25, 0.9), c[2] + R.range(-0.2, 1.4), R.next()], i * 4); g.setAttribute('aO', new THREE.InstancedBufferAttribute(a, 4));
-  return fx(g, new THREE.ShaderMaterial({ ...over, uniforms: { ...SKY_UNIFORMS, uSunColor: U.uSunColor, uNight: U.uNight, uTime: U.uTime }, vertexShader: /* glsl */`${SKY_GLSL} uniform float uTime; attribute vec4 aO; varying vec2 q; varying vec3 c; uniform vec3 uSunColor; void main(){ q = position.xy; float s = aO.w*90.0, t = uTime*(1.6 + aO.w); vec3 p = aO.xyz + vec3(sin(t + s) + 0.6*sin(t*2.7 + s*2.0), 0.35*sin(t*1.9 + s*3.0), cos(t*0.8 + s) + 0.4*sin(t*3.1 + s))*0.55; vec4 m = viewMatrix*vec4(p, 1.0); m.xy += q*vec2(0.045, 0.032); c = skyIrradiance(vec3(0,1,0))*0.3183 + uSunColor*0.3183; gl_Position = projectionMatrix*m; }`,
-    fragmentShader: /* glsl */`varying vec2 q; varying vec3 c; uniform float uNight; void main(){ float r = dot(q, q); if (r > 1.0) discard; float a = (1.0 - r)*(1.0 - smoothstep(0.3, 0.7, uNight)); gl_FragColor = vec4(c*mix(vec3(0.30, 0.16, 0.02), vec3(0.95, 0.62, 0.12), step(0.0, sin(q.x*7.0)))*a, a); }` }), 'bees');
+  return fx(g, new THREE.ShaderMaterial({ ...over, uniforms: { ...CEL_UNIFORMS, uNight: U.uNight, uTime: U.uTime }, vertexShader: /* glsl */`uniform float uTime; attribute vec4 aO; varying vec2 q; void main(){ q = position.xy; float s = aO.w*90.0, t = uTime*(1.6 + aO.w); vec3 p = aO.xyz + vec3(sin(t + s) + 0.6*sin(t*2.7 + s*2.0), 0.35*sin(t*1.9 + s*3.0), cos(t*0.8 + s) + 0.4*sin(t*3.1 + s))*0.55; vec4 m = viewMatrix*vec4(p, 1.0); m.xy += q*vec2(0.062, 0.046); gl_Position = projectionMatrix*m; }`,
+    fragmentShader: /* glsl */`${CEL_GLSL} varying vec2 q; uniform float uNight; void main(){ if (dot(q, q) > 1.0 || uNight > 0.55) discard; gl_FragColor = vec4(uCelKey*mix(vec3(0.16, 0.08, 0.03), vec3(1.0, 0.66, 0.10), step(0.0, sin(q.x*7.0))), 1.0); }` }), 'bees');
 }
 
 /** The breath of the mill: long pale streaks that hug the ground outward from the knoll, straw and chaff tumbling between them. */
@@ -51,13 +66,13 @@ export class Gale {
   constructor(n: number) {
     // strip of 14 segments; aI.x = 0 streak / 1 straw
     const p: number[] = [], id: number[] = []; for (let i = 0; i <= 14; i++) p.push(i / 14, -1, 0, i / 14, 1, 0); for (let i = 0; i < 14; i++) id.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); const a = new Float32Array(n * 4), R = new Rng('gale'); for (let i = 0; i < n; i++) a.set([i % 7 === 0 ? 0 : 1, R.next(), R.next(), R.next()], i * 4); g.setAttribute('aI', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = n;
-    this.mesh = fx(g, new THREE.ShaderMaterial({ ...over, side: THREE.DoubleSide, uniforms: { ...SKY_UNIFORMS, ...SUN_SHADOW_UNIFORMS, uSunColor: U.uSunColor, ...this.u }, vertexShader: /* glsl */`${SKY_GLSL} ${SUN_SHADOW_GLSL} attribute vec4 aI; uniform vec3 uC, uSunColor; uniform float uK, uT; varying vec3 v; varying vec4 col;
+    this.mesh = fx(g, new THREE.ShaderMaterial({ ...over, side: THREE.DoubleSide, uniforms: { ...CEL_UNIFORMS, ...SUN_SHADOW_UNIFORMS, ...this.u }, vertexShader: /* glsl */`${SUN_SHADOW_GLSL} attribute vec4 aI; uniform vec3 uC; uniform float uK, uT; varying vec4 col; varying float al;
       vec3 way(float r, vec4 h, float t){ float a = h.y*6.2832 + 0.016*r + 0.05*sin(r*0.25 + h.z*9.0); float y = mix(uC.y + 1.0 + 5.0*h.z, 2.1 + 2.0*h.z*h.z, smoothstep(2.0, 17.0, r)) + 0.35*sin(r*0.35 + h.w*20.0); return vec3(uC.x + sin(a)*r, y, uC.z + cos(a)*r); }
-      void main(){ float life = 0.9 + 0.6*aI.w, k = fract(uT/life + aI.z*7.0), r = 3.0 + k*42.0; float s = aI.x; vec3 P, side; float al;
-        if (s < 0.5){ float x = position.x, len = 7.0*(0.6 + aI.w); P = way(r + x*len, aI, uT); vec3 Q = way(r + x*len + 0.2, aI, uT); vec3 T = normalize(Q - P); side = normalize(cross(T, normalize(cameraPosition - P))); P += side*position.y*0.12*sin(3.1416*x); al = 0.2*smoothstep(0.0, 0.5, x)*smoothstep(1.0, 0.75, x); v = vec3(position.y, 0.0, x); }
-        else { P = way(r, aI, uT); P += 0.7*vec3(sin(uT*3.0 + aI.y*40.0), 0.5*sin(uT*4.1 + aI.w*40.0), cos(uT*2.7 + aI.z*40.0)); float an = uT*(7.0 + 9.0*aI.w) + aI.y*50.0; vec3 d = normalize(vec3(sin(an), 0.6*cos(an*1.3), cos(an))); side = normalize(cross(d, normalize(cameraPosition - P))); P += d*(position.x - 0.5)*(0.12 + 0.24*aI.w) + side*position.y*(0.014 + 0.012*aI.z); al = 1.0; v = vec3(position.y*0.3, 1.0, position.x); }
-        al *= smoothstep(0.0, 0.1, k)*smoothstep(1.0, 0.7, k)*step(aI.w*0.98, uK); vec3 E = skyIrradiance(vec3(0,1,0))*0.3183 + uSunColor*0.3183*(0.35 + 0.65*sunShadow(P)); col = vec4(E*(s < 0.5 ? vec3(1.0, 0.97, 0.9) : vec3(0.95, 0.70, 0.30)), al); gl_Position = projectionMatrix*viewMatrix*vec4(P, 1.0); }`,
-      fragmentShader: /* glsl */`varying vec3 v; varying vec4 col; void main(){ float a = col.a*(1.0 - v.x*v.x); if (a < 0.003) discard; gl_FragColor = vec4(col.rgb*a, a); }` }), 'gale'); this.mesh.visible = false;
+      void main(){ float life = 0.9 + 0.6*aI.w, k = fract(uT/life + aI.z*7.0), r = 3.0 + k*42.0; float s = aI.x; vec3 P, side;
+        if (s < 0.5){ float x = position.x, len = 9.0*(0.6 + aI.w); P = way(r + x*len, aI, uT); vec3 Q = way(r + x*len + 0.2, aI, uT); vec3 T = normalize(Q - P); side = normalize(cross(T, normalize(cameraPosition - P))); P += side*position.y*0.15*sin(3.1416*x)*smoothstep(0.0, 0.12, k)*smoothstep(1.0, 0.72, k); al = 0.72; }
+        else { P = way(r, aI, uT); P += 0.7*vec3(sin(uT*3.0 + aI.y*40.0), 0.5*sin(uT*4.1 + aI.w*40.0), cos(uT*2.7 + aI.z*40.0)); float an = uT*(5.0 + 5.0*aI.w) + aI.y*50.0; vec3 d = normalize(vec3(sin(an), 0.6*cos(an*1.3), cos(an))); side = normalize(cross(d, normalize(cameraPosition - P))); float sz = smoothstep(0.0, 0.1, k)*smoothstep(1.0, 0.8, k); P += (d*(position.x - 0.5)*(0.22 + 0.34*aI.w) + side*position.y*(0.030 + 0.022*aI.z))*sz; al = 1.0; }
+        al *= step(aI.w*0.98, uK); col = vec4(s < 0.5 ? vec3(0.92, 0.90, 0.82) : vec3(0.90, 0.60, 0.16), sunShadow(P)); gl_Position = projectionMatrix*viewMatrix*vec4(P, 1.0); }`,
+      fragmentShader: /* glsl */`${CEL_GLSL} varying vec4 col; varying float al; void main(){ if (al < 0.003) discard; gl_FragColor = vec4(celPaint(col.rgb, col.a, 1.0)*al, al); }` }), 'gale'); this.mesh.visible = false;
   }
   update(dt: number, k: number): void { this.u.uK.value = k; this.u.uT.value += dt; this.mesh.visible = k > 0.01; }
 }

@@ -14,10 +14,10 @@ const wob = (x: number, z: number, k = 1): number => (noise2(x * 0.35 + 9, z * 0
 /** dry ground beside the brook: 0 at the bank, 1 out in the field */
 const bank = (x: number, z: number, a = 1.7, c = 2.5): number => { const { d, s } = brookAt(x, z); return smooth(a, c, d - bedHalf(s) + wob(x, z, 0.8)); };
 /** middle of the south road as z(x), and the west edge of the home field */
-const ROAD_Z: [number, number][] = [[-18, 13], [-13.4, 16.4], [-6.8, 15.8], [-1.2, 12.0], [6.4, 13.8], [10.4, 20.2], [11, 60]], WEST: [number, number][] = [[1, -9.4], [5.6, -11.9], [11, -14.9], [16, -13]];
+const ROAD_Z: [number, number][] = [[-18, 11], [-11.2, 12.4], [-6.4, 13.4], [-1, 11.4], [6, 12.5], [10.6, 15.5], [16, 17], [21, 17.5]], WEST: [number, number][] = [[1, -9.4], [4.2, -11.2], [8.6, -12.2], [13, -10.8]], EAST: [number, number][] = [[4.5, 60], [5, 21.5], [8, 22.2], [13.4, 21], [18.6, 19], [30, 19.4]];
 const lin = (l: [number, number][], q: number): number => { let i = 0; while (i < l.length - 2 && l[i + 1][0] < q) i++; const [a, u] = l[i], [b, v] = l[i + 1], t = Math.min(1, Math.max(0, (q - a) / (b - a))); return u + (v - u) * t; };
 /** the home field: everything between the brook and the south road, and on past it to the edge of the table */
-export const wheat: Mask = (x, z) => { const w = z > lin(ROAD_Z, x) ? cutX(z) : lin(WEST, z) + wob(x, z); return x > 23.2 ? 0 : smooth(w - 0.12, w + 0.12, x) * smooth(1.6, 2.2, z + wob(x, z)) * bank(x, z) * smooth(1.2, 1.7, Math.hypot(x + 4.2, z - 5.4) + wob(x * 3, z * 3, 0.5)); };
+export const wheat: Mask = (x, z) => { const w = z > lin(ROAD_Z, x) ? cutX(z) : lin(WEST, z) + wob(x, z); return x > lin(EAST, z) ? 0 : smooth(w - 0.12, w + 0.12, x) * smooth(1.6, 2.2, z + wob(x, z)) * bank(x, z) * smooth(1.2, 1.7, Math.hypot(x + 4.2, z - 5.4) + wob(x * 3, z * 3, 0.5)); };
 /** the high field behind the mill */
 export const highField: Mask = (x, z) => smooth(-4.9, -4.4, x + wob(x, z)) * (1 - smooth(13.1, 13.5, x)) * (1 - smooth(-17.4, -16.9, z + 0.1 * Math.abs(x - 3) + wob(x, z))) * bank(x, z);
 export const barley: Mask = (x, z) => smooth(18.6, 19.1, x + wob(x, z, 0.8)) * smooth(-16.2, -15.6, z + wob(x, z)) * (1 - smooth(-3.6, -3.0, z + wob(x, z))) * bank(x, z);
@@ -39,10 +39,20 @@ function staur(b: Brush): void {
 definePlants({ millStaur: { variants: 4, h: 1.9, shade: [0.75, 0.6], vary: 0.07, sink: 0, lean: 0, build: staur } });
 
 const spot = (x: number, z: number, scale = 1, rot = 0, r = 0.5): Spot => ({ x, y: ground(x, z), z, rot, scale, nx: 0, ny: 1, nz: 0, r });
-/** A gust turns the ears over and shows their pale side: this is what makes the wind visible from the play view. Deepens the wind sheen the kit already has, and lets the moon take the colour out. */
-function silver(g: THREE.Object3D, k: number): void {
-  const seen = new Set<THREE.Material>(); g.traverse((o) => { const mat = (o as THREE.Mesh).material as THREE.Material | undefined; if (!mat || seen.has(mat)) return; seen.add(mat); const was = mat.onBeforeCompile, key = mat.customProgramCacheKey;
-    mat.onBeforeCompile = function (sh, r) { was.call(mat, sh, r); sh.vertexShader = sh.vertexShader.replace('0.16*(wd.z-0.35)*t', `${k.toFixed(2)}*(wd.z-0.30)*t`).replace('vGc = col;', 'col = mix(col, vec3(dot(col, vec3(0.3, 0.6, 0.1)))*vec3(1.10, 1.0, 0.84), 0.34*uNight); vGc = col;'); }; mat.customProgramCacheKey = () => key.call(mat) + ':silver' + k; });
+/**
+ * The field the way one remembers it: flat gold, and broad bright bands that travel through it with the wind, a deeper furrow of shade behind each. The kit's tufts stay;
+ * only where the wind is and what colour that gives is decided here. Fronts lie across the wind, bent by slow noise that travels with them; the way comes from the kit, summed frame by frame.
+ */
+const BANDS = /* glsl */`
+float millW; vec3 millWind(vec2 p){ vec2 d = normalize(uWind.xy + vec2(1e-4, 0.0)), q = p - uFlow.xy; float x = dot(q, d), y = dot(q, vec2(-d.y, d.x)), a = textureLod(tWindN, vec2(x*0.019, y*0.012), 2.0).r, b = textureLod(tWindN, vec2(x*0.047, y*0.036) + 0.41, 2.0).g;
+  millW = sin(x*0.56 + (a - 0.5)*10.0 + (b - 0.5)*2.6) + (b - 0.5)*0.7; return vec3(d*(uWind.z*0.24 + (0.10 + uWind.w)*0.62*(0.5 + 0.5*millW)), smoothstep(0.42, 0.54, millW)); }
+`;
+const GILD = /* glsl */`{ float nr = smoothstep(36.0, 14.0, dist); vec3 body = mix(uTip, uDry, wd.z); body = mix(body, uTip*vec3(0.84, 0.70, 0.56), 1.0 - smoothstep(-0.74, -0.62, millW));
+  col = part > 0.5 ? body*mix(1.0, mix(0.84, 1.08, aC.z), nr) : mix(uRoot, body, smoothstep(0.05, 0.66, t)); col *= 1.0 + (tone - 1.0)*mix(0.16, 0.7, nr); col = mix(col, vec3(dot(col, vec3(0.3, 0.6, 0.1)))*vec3(1.10, 1.0, 0.84), 0.34*uNight); } vGc = col;`;
+function gild(g: THREE.Object3D): void {
+  const seen = new Set<THREE.Material>(), swap = (src: string, was: string, now: string): string => { if (import.meta.env.DEV && !src.includes(was)) console.warn('[mill] the meadow shader has changed, the wind in the wheat needs a new hook: ' + was); return src.replace(was, now); };
+  g.traverse((o) => { const mat = (o as THREE.Mesh).material as THREE.Material | undefined; if (!mat || seen.has(mat)) return; seen.add(mat); const was = mat.onBeforeCompile, key = mat.customProgramCacheKey;
+    mat.onBeforeCompile = function (sh, r) { was.call(mat, sh, r); sh.vertexShader = swap(swap(swap(sh.vertexShader, 'void grass(){', BANDS + 'void grass(){'), ': meadowWind(root.xz);', ': millWind(root.xz);'), 'vGc = col;', GILD); }; mat.customProgramCacheKey = () => key.call(mat) + ':gild'; });
 }
 /** Two of the four stalks in every tuft are enough to throw the field's shadow: the index runs stalk by stalk, so half of it is half the crop. Saves a third of a million triangles. */
 function thinShadow(g: THREE.Object3D): void {
@@ -63,12 +73,14 @@ export function plantFields(engine: Engine, def: LevelDef, rng: Rng, T: Terrain,
   fl('poppy', 330, m.any(m.times(m.all(notCrop, m.any(m.disc(-17.6, 5.6, 2.2, 1), m.disc(-14.2, -9.4, 2.6, 1.2), m.disc(-23.4, -10.8, 2.2, 1), m.disc(-0.6, -4.9, 1.4, 0.8))), 0.95), rim(wheat, 1.0), rim(highField, 1.0), rim(barley, 0.9), m.times(m.disc(Q.scarecrow.x, Q.scarecrow.z, 1.6, 0.5), 0.8), m.times(rim(stubble, 0.8), 0.5)), 1); fl('cornflower', 90, m.any(rim(wheat, 0.8), rim(barley, 0.8)), 2);
   fl('daisy', 80, m.all(notCrop, m.any(m.disc(-22.6, -8.6, 3, 1), m.disc(-20.6, -17.4, 2.6, 1), m.disc(18.6, -20.4, 3.4, 1.5), m.disc(-9.6, -14.6, 2.4, 1), m.disc(26.2, 1.8, 2.4, 1))), 3); fl('buttercup', 60, m.all(notCrop, m.shore(0.4, 1.5, 0.3)), 4);
   // a rank of sunflowers behind the barn and one along the back of the wheat
-  const sun: Spot[] = []; for (let i = 0; i < 7; i++) sun.push(spot(-21.9 + 0.12 * Math.sin(i * 2), 16.6 + i * 0.82, 0.92 + 0.2 * ((i * 0.41) % 1), 0.7 + 0.2 * Math.sin(i * 5), (i * 0.37) % 1)); for (let i = 0; i < 6; i++) sun.push(spot(12.6 + i * 0.95, 6.0 + 0.2 * Math.sin(i * 3), 0.95 + 0.2 * ((i * 0.53) % 1), 0.5, (i * 0.29) % 1)); put('sunflower', sun);
+  const sun: Spot[] = []; { const q = Q.barn, c = Math.cos(q.rot), n = Math.sin(q.rot); for (let i = 0; i < 6; i++) { const lx = 3.35 + 0.12 * Math.sin(i * 2), lz = -2.7 + i * 0.86; sun.push(spot(q.x + lx * c + lz * n, q.z - lx * n + lz * c, 0.8 + 0.18 * ((i * 0.41) % 1), 0.7 + 0.2 * Math.sin(i * 5), (i * 0.37) % 1)); } } for (let i = 0; i < 6; i++) sun.push(spot(12.6 + i * 0.95, 6.0 + 0.2 * Math.sin(i * 3), 0.95 + 0.2 * ((i * 0.53) % 1), 0.5, (i * 0.29) % 1)); put('sunflower', sun);
   put('cattail', scatter({ def, rng, count: 26, radius: 0.7, mask: m.shore(-0.25, 0.12, 0.12), avoid: { road: 1.5, plot: 0.8, edge: 0.15 }, water: [-0.35, 0.3], cluster: { freq: 0.2, amount: 0.9, seed: 5 } }));
   put('cabbage', (() => { const o: Spot[] = []; for (let j = 0; j < 3; j++) for (let i = 0; i < 5; i++) o.push(spot(-28.4 + i * 0.62, -2.4 + j * 0.8, 0.9 + 0.2 * ((i * j * 0.37) % 1), i * 2 + j)); return o; })()); put('pumpkin', [spot(-28.3, -0.1, 0.9, 1), spot(-27.3, 0.05, 1.1, 2), spot(-26.4, -0.1, 0.8, 3)]);
   // grass last: it reads the finished ground
-  const dress = (o: Parameters<typeof buildGrass>[2]): void => { const g = buildGrass(engine, def, o); tris += g.tris; group.add(g.group); if (o?.kind === 'wheat' || o?.kind === 'barley') { silver(g.group, 0.62); thinShadow(g.group); } };
-  dress({ kind: 'wheat', mask: wheat, height: 0.84, density: 0.66, plot: 0.35, road: 0.32 }); dress({ kind: 'wheat', mask: highField, density: 0.5, plot: 0.4, road: 0.4, seed: 'high' }); dress({ kind: 'barley', mask: barley, density: 0.46, tip: '#cfc184', head: '#efdca4', plot: 0.35, seed: 'b' });
+  const dress = (o: Parameters<typeof buildGrass>[2]): void => { const g = buildGrass(engine, def, o); tris += g.tris; group.add(g.group); if (o?.kind === 'wheat' || o?.kind === 'barley') { gild(g.group); thinShadow(g.group); } };
+  // three fields, three golds: `tip` is the body of the field, `dry` the crest of the wind
+  dress({ kind: 'wheat', mask: wheat, height: 0.84, density: 0.66, plot: 0.35, road: 0.32, root: '#b8761e', tip: '#f2b438', dry: '#ffe490' }); dress({ kind: 'wheat', mask: highField, density: 0.5, plot: 0.4, road: 0.4, seed: 'high', root: '#a8842c', tip: '#dcc452', dry: '#f8ee9e' });
+  dress({ kind: 'barley', mask: barley, density: 0.46, root: '#b98f4c', tip: '#ecd08a', dry: '#fff3cc', plot: 0.35, seed: 'b' });
   dress({ kind: 'stubble', mask: stubble, density: 0.7, plot: 0.2, road: 0.15 }); dress({ kind: 'meadow', mask: notCrop, density: 0.35, height: 0.9, dryness: 0.56, root: '#4a5520', tip: '#a8b04a', dry: '#e2c670' });
   return tris;
 }

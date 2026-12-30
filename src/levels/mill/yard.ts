@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { patchMaterial } from '@/render/patch';
 import { Batch, ball, barrel, beam, box, bucket, choppingBlock, clutter, cobbles, crate, cyl, extrude, firewood, haystack, icon, lathe, log, ring, rope, sack as flour, tool, tube, wheel, type V2, type V3 } from '@/kit';
 import { clamp01, smooth } from '@/core/math';
-import { LAMP, MILL, brookPath, ground } from './land';
+import { LAMP, MILL, PLACES as Q, brookPath, ground } from './land';
 import { halfBench } from './watermill';
 import { DOOR, RED, WHITE } from './windmill';
 
@@ -22,7 +22,7 @@ export function yard(b: Batch): void {
   b.at(at(17.2, -3.6), 0.15, () => { b.add(log(2.15, 0.07, 0.055, { rng: b.rng, around: 7 }).rot(0, 0, PI / 2), 'log.old', { at: [0, 1.05, 0] }); const arm = (y: number, a: number, col: string, k: number): void => { b.at([0, y, 0.075], [0, 0, a], () => { b.add(extrude([[-0.18, -0.13], [0.72, -0.13], [0.92, 0], [0.72, 0.13], [-0.18, 0.13]], 0.045, { bevel: 0.012, grain: 'x' }), 'wood.paint', { color: col, scale: [k, 1, 1] }); icon(b, 'bread', { at: [k * 0.28, 0, 0.03], s: 0.27, surface: 'wood.paint', color: WHITE }); }); }; arm(1.45, -0.05, '#4a6f86', 1); arm(1.78, 0.1, RED, -1); arm(2.02, 0.02, RED, -1); });
   // the farmyard gets used
   b.at(at(-22.3, 7.4), 1.7, () => { choppingBlock(b, { at: [0, 0, 0] }); firewood(b, { at: [1.35, 0, -0.35], rot: 0.1, w: 1.5, h: 0.85 }); }); b.at(at(-22.6, 12.3), 0, () => { barrel(b, { at: [0, 0, 0] }); crate(b, { at: [0.15, 0, 0.8], rot: 0.4, open: true, fill: 'apples' }); });
-  b.at(at(-28.4, 16.0), 0.4, () => haystack(b, { r: 0.95, h: 1.7 })); b.at(at(-22.75, 18.4), PI / 2, () => { tool(b, { at: [0, 0, 0], kind: 'rake' }); tool(b, { at: [0.35, 0, 0], kind: 'fork' }); wheel(b, { at: [1.2, 0.42, -0.03], r: 0.42 }); });
+  b.at(at(-21.4, 24.1), 0.4, () => haystack(b, { r: 0.95, h: 1.7 })); b.at(at(Q.barn.x - 2.62 * Math.cos(Q.barn.rot), Q.barn.z + 2.62 * Math.sin(Q.barn.rot)), Q.barn.rot - PI / 2, () => { tool(b, { at: [0, 0, 0], kind: 'rake' }); tool(b, { at: [0.35, 0, 0], kind: 'fork' }); wheel(b, { at: [1.2, 0.42, -0.03], r: 0.42 }); });
   // the scythe where the reaper let it lie, at the edge of the standing wheat
   b.at(at(-4.7, 21.2, 0.12), [0, 0.7, 0], () => { b.add(tube([[-0.9, 0.02, 0], [-0.2, 0.1, 0.05], [0.55, 0.04, 0]], 0.022, { around: 6 }), 'wood.light'); b.add(tube([[0.55, 0.04, 0], [0.75, 0.05, 0.28], [0.7, 0.05, 0.62], [0.48, 0.04, 0.86]], (t) => 0.035 * (1 - t * 0.8), { around: 4 }), 'steel', { scale: [1, 0.4, 1] }); b.add(tube([[-0.25, 0.1, 0.05], [-0.27, 0.24, 0.12]], 0.018, { around: 5 }), 'wood.light'); });
 }

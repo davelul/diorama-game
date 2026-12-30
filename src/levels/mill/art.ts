@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import type { ArtBuilder } from '../types';
-import { Batch, lantern, rope, stoneBridge, type V3 } from '@/kit';
+import { Batch, lantern, plankBridge, rope, stoneBridge, type V3 } from '@/kit';
 import { setBend } from '@/kit/grass';
 import { buildPlinth } from '@/kit/plinth';
 import { buildTerrain, mask as m, type Spot } from '@/kit/terrain';
@@ -12,9 +12,10 @@ import { rocks } from '@/kit/rocks';
 import { createStream, createWaterfall, Motes } from '@/render/water';
 import { U } from '@/render/shared';
 import { clamp01, damp, lerp, smooth } from '@/core/math';
-import { BRIDGE, BROOK, CART, LAMP, LANTERNS, MILL, PLACES as Q, WATER_Y, bedHalf, brookPath, ground, onBridge } from './land';
-import { Gale, Swallows, bees, smoke } from './air';
+import { BRIDGE, BROOK, CART, LAMP, LANTERNS, MILL, PLACES as Q, PLANKS, WATER_Y, bedHalf, brookPath, ground, onBridge } from './land';
+import { Gale, Swallows, bees, breeze, smoke } from './air';
 import { farm } from './farm';
+import { gates as makeGates } from './gates';
 import { barley, highField, plantFields, scarecrow, stubble, wheat } from './fields';
 import { HOURS } from './hours';
 import { WHEEL_W, watermill } from './watermill';
@@ -24,28 +25,30 @@ import { windmill, type Spin } from './windmill';
 /** `?part=mill,water` builds only those crafts, for quick looks at the bench */
 const only = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('part'); const want = (p: string): boolean => !only || only.split(',').includes(p);
 /** stones the brook has to go round: x, z, radius */
-const BROOKROCKS: [number, number, number][] = [[-7.6, -15.4, 0.34], [-7.2, -9.8, 0.3], [0.2, 1.9, 0.34], [3.4, 2.9, 0.26], [11.2, 3.2, 0.3], [22.6, 5.7, 0.4], [24.3, 11.6, 0.36], [22.6, 18.4, 0.34], [23.2, 21.6, 0.28]];
+const BROOKROCKS: [number, number, number][] = [[-7.6, -15.4, 0.34], [-7.2, -9.8, 0.3], [0.2, 1.9, 0.34], [3.4, 2.9, 0.26], [11.2, 3.2, 0.3], [21.0, 5.9, 0.4], [22.0, 11.2, 0.36], [18.7, 21.2, 0.34], [19.8, 23.8, 0.28]];
 const WIND = { dir: 200, strength: 0.48, gust: 0.85 }, IDLE = 0.62;
 
 export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
   const group = new THREE.Group(); group.name = 'mill'; const off: (() => void)[] = [];
   // ---- ground
-  const K = Q.kvern, near = m.any(m.disc(MILL.x, MILL.z, 4.9, 0.7), m.disc(K.x - 1.6, K.z, 2.3, 0.6), m.box(Q.house.x + 0.6, Q.house.z + 3.4, 3.2, 1.5, 0.1, 0.7), m.box(Q.barn.x + 0.3, Q.barn.z + 3.9, 2.2, 1.0, 0, 0.6));
+  const K = Q.kvern, near = m.any(m.disc(MILL.x, MILL.z, 4.9, 0.7), m.disc(K.x - 1.6, K.z, 2.3, 0.6), m.box(Q.house.x + 0.6, Q.house.z + 3.4, 3.2, 1.5, 0.1, 0.7), m.box(Q.barn.x - 1.3, Q.barn.z + 3.8, 2.2, 1.0, Q.barn.rot, 0.6));
   const land = buildTerrain(engine, def, { ground, layers: [
-    { tex: 'grass', tint: '#d4d8a4' }, { tex: 'dryGrass', tint: '#e8d8a6', mask: m.patches(0.09, 0.5, 0.16) },
-    { tex: 'dirt', color: '#9a7a52', bump: 0.6, mask: m.any(near, m.times(m.patches(0.2, 0.18, 0.05, 6), 0.7)) },
-    { tex: 'tilled', color: '#a5824e', mask: m.any(wheat, highField, barley, m.box(-27.4, -1.4, 1.7, 1.7, 0, 0.25)) },
-    { tex: 'dryGrass', tint: '#ffdf9a', mask: stubble },
-    { tex: 'rock', mask: m.onSlope(0.95, 1.3) }, { tex: 'pebbles', color: '#8f8672', scale: 1.5, bump: 0.8, mask: m.shore(-9, 0.16, 0.16) },
-  ], road: { tex: 'wetSand', color: '#c4a97d', rough: 0.6, scale: 0.9, bump: 0.6, rut: 0.65, wobble: 0.4, strip: 0.35 }, plot: { tex: 'road', color: '#ae9064', bump: 0.7 }, macro: { a: '#fff0c8', b: '#d6d8a8', amount: 0.6 } });
+    { tex: 'grass', tint: '#dfe0a0' }, { tex: 'dryGrass', tint: '#efdc98', mask: m.patches(0.075, 0.42, 0.1) },
+    { tex: 'dirt', color: '#c9a878', mask: near }, { tex: 'tilled', color: '#a5824e', mask: m.box(-27.4, -1.4, 1.7, 1.7, 0, 0.25) },
+    // the fields are sown in their own gold: whatever shows between the stalks belongs to the field
+    { tex: 'dryGrass', color: '#d99a34', mask: m.any(wheat, highField) }, { tex: 'dryGrass', color: '#f0cf86', mask: m.any(barley, stubble) },
+    { tex: 'rock', mask: m.onSlope(0.95, 1.3) }, { tex: 'pebbles', color: '#a39a86', scale: 1.5, mask: m.shore(-9, 0.16, 0.16) },
+  ], road: { tex: 'wetSand', color: '#dcc394', rough: 0.6, scale: 0.9, rut: 0.55, wobble: 0.34, strip: 0.2 }, plot: { tex: 'road', color: '#cdb084' }, macro: { a: '#fff0c8', b: '#d6d8a8', amount: 0.5 } });
   group.add(land.group);
   land.shade(MILL.x, MILL.z, 4.6, 0.6); for (const p of [Q.house, Q.barn, Q.privy, Q.kvern]) land.shadeBox(p.x, p.z, p.hx, p.hz, p.rot, 1.1, 0.6); land.shadeBox(CART.x, CART.z, 1.2, 0.5, CART.rot, 0.9, 0.55);
   // ---- everything that was built
   const b = new Batch({ seed: 'mill', ground }), spin: Spin = { angle: 0.35, speed: IDLE, target: IDLE }, wheel = { angle: 0 };
   if (want('mill')) windmill(b, spin); if (want('kvern')) watermill(b, wheel); if (want('farm')) farm(b); if (want('scare')) scarecrow(b); if (want('yard')) { yard(b); sheep(b); } const swim = want('yard') ? ducks(b) : null, lamp = new MillLamp(b); group.add(lamp.group); off.push(() => lamp.dispose());
-  if (want('bridge')) { b.at([BRIDGE.x, BRIDGE.y0, BRIDGE.z], Math.atan2(-BRIDGE.tz, BRIDGE.tx), () => { stoneBridge(b, { len: BRIDGE.half * 2, w: 3.74, rise: BRIDGE.rise, drop: 2.35, parapet: 0.5, color: '#aaa294' }); for (const s of [1, -1]) lantern(b, { at: [s * (BRIDGE.half - 0.05), 0.72, -s * 1.76], kind: 'stone', h: 0.95, light: 1.3 }); }); }
+  if (want('bridge')) { b.at([BRIDGE.x, BRIDGE.y0, BRIDGE.z], Math.atan2(-BRIDGE.tz, BRIDGE.tx), () => { stoneBridge(b, { len: BRIDGE.half * 2, w: 3.74, rise: BRIDGE.rise, drop: 2.35, parapet: 0.5, color: '#aaa294' }); for (const s of [1, -1]) lantern(b, { at: [s * (BRIDGE.half - 0.05), 0.72, -s * 1.76], kind: 'stone', h: 0.95, light: 1.3 }); });
+    b.at([PLANKS.x, PLANKS.y0, PLANKS.z], Math.atan2(-PLANKS.tz, PLANKS.tx), () => plankBridge(b, { len: PLANKS.half * 2, w: 3.3, rise: PLANKS.rise, rail: 'rope' })); }
   // lanterns that make the road readable at night
   for (const [x, z, r] of LANTERNS) b.at([x, ground(x, z), z], r, () => lantern(b, { kind: 'post', h: 1.9, light: 1.25 }));
+  const gates = makeGates(engine, def); group.add(gates.group);
   const T0 = performance.now(), built = b.build(); group.add(built.group); built.install(engine);
   // the brake rope: slack until someone leans on it
   const top = built.anchors.brakeTop?.[0], end = built.anchors.brakeEnd?.[0]; if (top && end) { const r = new Batch({ seed: 'rope', ground: null }); r.add(rope(top, end, 0.032, 0.35), 'rope'); r.add(rope([end[0], end[1] + 0.02, end[2]], [end[0], end[1] - 0.32, end[2]], 0.05), 'rope', { color: '#b03a26' }); const q = r.build(); group.add(q.group); off.push(() => q.dispose()); }
@@ -53,7 +56,7 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
   if (want('water')) {
     const R = rng.fork?.('stones') ?? rng, small: Spot[] = [], big: Spot[] = []; const put = (l: Spot[], x: number, z: number, k: number, sink = 0): void => { if (Math.abs(x) < 29.4 && Math.abs(z) < 25.6) l.push({ x, z, y: ground(x, z) - sink, rot: R.next() * 6.28, scale: k, nx: 0, ny: 1, nz: 0, r: R.next() }); };
     for (let s = 6; s < brookPath.length - 6; s += 0.34) { const q = brookPath.at(s), w = bedHalf(s), sd = R.sign(), o = (w + R.range(0.25, 1.15)) * sd, x = q.x - q.tz * o, z = q.z + q.tx * o; if (Math.hypot(x - BRIDGE.x, z - BRIDGE.z) < 3.4 && Math.abs(onBridge(x, z).v) < 1.9) continue; put(small, x, z, R.range(0.8, 2.1) * (R.chance(0.2) ? 1.5 : 1)); if (R.chance(0.09)) put(big, x + q.tz * 0.25 * sd, z - q.tx * 0.25 * sd, R.range(0.45, 0.85), 0.05); }
-    for (const [x, z, r] of BROOKROCKS) put(big, x, z, r * 1.5, -0.12); for (const [x, z, k] of [[-28.4, -17.4, 1.1], [23.4, -22.8, 1.2], [28.0, -21.6, 0.9], [13.6, -8.9, 0.7], [-1.9, -13.4, 0.8], [-10.6, -20.2, 0.8], [27.8, 12.4, 0.9], [-29.0, -8.4, 0.8]]) put(big, x, z, k);
+    for (const [x, z, r] of BROOKROCKS) put(big, x, z, r * 1.5, -0.12); for (const [x, z, k] of [[-28.4, -17.4, 1.1], [23.4, -22.8, 1.2], [28.0, -21.6, 0.9], [13.6, -8.9, 0.7], [-1.9, -13.4, 0.8], [-10.6, -20.2, 0.8], [24.4, 9.6, 0.8], [-29.0, -8.4, 0.8]]) put(big, x, z, k);
     group.add(rocks(engine, 'stone', small, { variants: 4, tint: '#d9d2c4', terrain: land }), rocks(engine, 'boulder', big, { variants: 3, tint: '#cfc9bd', top: 'moss', topAmount: 0.42, terrain: land }));
   }
   // ---- plants, plinth
@@ -61,7 +64,7 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
   // ---- water: the brook, the flume, the wheel at work
   const wet: { update(dt: number, t?: number): void }[] = [];
   if (want('water')) {
-    const pts = brookPath.nearest(-8.3, -26).s, e = brookPath.nearest(22.8, 26).s, inner = BROOK.filter((p) => Math.abs(p[1]) < 25.5), path: V3[] = [[brookPath.at(pts).x, WATER_Y + 0.05, -26], ...inner.map((p, i): V3 => [p[0], WATER_Y + 0.05 * (1 - i / inner.length), p[1]]), [brookPath.at(e).x, WATER_Y, 26]];
+    const pts = brookPath.nearest(-8.3, -26).s, e = brookPath.nearest(19.25, 26).s, inner = BROOK.filter((p) => Math.abs(p[1]) < 25.5), path: V3[] = [[brookPath.at(pts).x, WATER_Y + 0.05, -26], ...inner.map((p, i): V3 => [p[0], WATER_Y + 0.05 * (1 - i / inner.length), p[1]]), [brookPath.at(e).x, WATER_Y, 26]];
     const brook = createStream(engine, { path, width: (q) => bedHalf(pts + q * (e - pts)) * 2 + 2.6, bed: ground, depth: 0.45, speed: 0.95, kind: 'lake', cut: 'both', white: 0.8, rocks: BROOKROCKS.map(([x, z, r]) => ({ x, z, r })) }); group.add(brook.group); wet.push(brook); off.push(() => brook.dispose());
     const flume = createStream(engine, { path: Q.flume.map((p): V3 => [p[0], p[1] - 0.06, p[2]]), width: 0.62, depth: 0.14, speed: 1.9, kind: 'lake', white: 0.7, fade: { start: 0.4, end: 0.05 } }); group.add(flume.group); wet.push(flume); off.push(() => flume.dispose());
     const w = Q.wheel, [fx, fy, fz] = Q.flume[Q.flume.length - 1], fall = createWaterfall(engine, { x: fx - 0.1, y: fy - 0.05, z: fz, dir: -90, width: 0.52, bottomY: w.y + w.r - 0.35, speed: 1.3, flow: 0.8, breakup: 0.5, pool: false, mist: 0 }); group.add(fall.group); wet.push(fall); off.push(() => fall.dispose());
@@ -70,14 +73,14 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
     for (const o of [{ kind: 'drops', count: 46, from: [w.x - w.r * 0.95, w.y + 0.5, w.z], to: [w.x - w.r * 0.45, w.y - w.r * 0.7, w.z], jitter: 0.32, vel: [-0.2, 0.1, 0], spread: 0.35, life: 0.7, size: 0.05 }, { kind: 'drops', count: 14, from: [24.3, 3.8, -1.2], to: [24.26, 3.8, -1.1], jitter: 0.05, vel: [0, 0, 0], spread: 0.08, life: 0.8, size: 0.04 }] as const) { const q = new Motes(engine, o as never); group.add(q.object); off.push(() => q.dispose()); }
   }
   // ---- air
-  const birds = want('air') ? new Swallows(7) : null, gale = new Gale(quality.name === 'low' ? 160 : 420); if (birds) { group.add(birds.mesh, smoke(built.anchors.smoke ?? []), bees(built.anchors.bees?.[0] ?? [Q.hives.x, 2.5, Q.hives.z])); } group.add(gale.mesh);
+  const birds = want('air') ? new Swallows(7) : null, gale = new Gale(quality.name === 'low' ? 110 : 240); if (birds) { group.add(birds.mesh, smoke(built.anchors.smoke ?? []), bees(built.anchors.bees?.[0] ?? [Q.hives.x, 2.5, Q.hives.z]), breeze(quality.name === 'low' ? 4 : 6)); } group.add(gale.mesh);
   // ---- the Lamp: a miller's lantern in the open door. The mill's windows are its gauge
   const glow = engine.lights.add({ x: LAMP.x, y: LAMP.y, z: LAMP.z, color: '#ffb45a', intensity: 5, radius: 11, priority: 6 });
   console.info(`[mill] built ${(b.tris / 1e3).toFixed(0)}k, plants ${(tris / 1e3).toFixed(0)}k tris, batch ${(performance.now() - T0).toFixed(0)} ms`);
 
   let gust = 0, phase: 'warn' | 'active' | 'idle' = 'idle', front = 0, hp = 1, hit = 99;
   return {
-    group, atmosphere: HOURS, wind: WIND,
+    group, gates, atmosphere: HOURS, wind: WIND,
     weather: [{ kind: 'pollen', amount: (d) => 0.5 * smooth(0.25, 0.42, d) * (1 - smooth(0.63, 0.7, d)) + 0.2 * (1 - smooth(0.1, 0.3, d)) }, { kind: 'fireflies', amount: (d) => smooth(0.64, 0.76, d) * (1 - smooth(0.95, 1, d)) }],
     update(dt, t, _day, night) {
       // sails have mass: they answer slowly, breathe with the wind, and coast for a long time

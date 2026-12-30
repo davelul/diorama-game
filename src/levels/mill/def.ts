@@ -1,12 +1,12 @@
 /** 2 · The Mill / Kornmølla — gameplay half. The land itself lives in land.ts. */
 import type { Collider, LevelDef } from '../types';
 import { CAMPAIGN } from '@/content/rosters';
-import { BOUNDS, BRIDGE, CART, FENCES, LAMP, MILL, PLACES as Q, STAURS, TREES, WATER_Y, blocked, height, paths, plots } from './land';
+import { BOUNDS, BRIDGE, CART, FENCES, LAMP, LOFT, MILL, PLACES as Q, PLANKS, STAURS, TREES, WATER_Y, blocked, height, paths, plots, type Deck } from './land';
 
-const side = (v: number): Collider => ({ c: [BRIDGE.x + BRIDGE.tz * v, BRIDGE.z - BRIDGE.tx * v], h: [0.22, BRIDGE.half - 0.2], rot: BRIDGE.rot });
+const side = (B: Deck, v: number): Collider => ({ c: [B.x + B.tz * v, B.z - B.tx * v], h: [0.22, B.half - 0.2], rot: B.rot });
 const colliders: Collider[] = [
   { c: [MILL.x, MILL.z], r: MILL.r },
-  side(BRIDGE.w), side(-BRIDGE.w),
+  side(BRIDGE, BRIDGE.w), side(BRIDGE, -BRIDGE.w), side(PLANKS, PLANKS.w), side(PLANKS, -PLANKS.w),
   { c: [Q.kvern.x, Q.kvern.z], h: [Q.kvern.hx, Q.kvern.hz], rot: Q.kvern.rot },
   { c: [Q.wheel.x, Q.wheel.z], h: [Q.wheel.r, Q.wheel.w / 2 + 0.15], rot: 0 },
   { c: [Q.house.x, Q.house.z], h: [Q.house.hx, Q.house.hz], rot: Q.house.rot },
@@ -27,8 +27,10 @@ export const def: LevelDef = {
   },
   bounds: BOUNDS, height, waterY: WATER_Y, blocked, colliders, paths,
   airPaths: [
-    { pts: [[30.6, 13], [21, 12], [11.4, 10], [4.4, 3.6], [LAMP.x, LAMP.z]], width: 4 },          // low over the wheat
-    { pts: [[-30.6, 6], [-20, 7], [-9, 0], [-1, -6], [LAMP.x, LAMP.z]], width: 4 },             // over the farmyard and the bridge
+    // out of the hollow willow, down the brook, low over the wheat
+    { pts: [[29.44, 2.12], [Q.willow.x, Q.willow.z], [24.4, 5.6], [18.4, 9.2], [10.8, 8.8], [4.6, 3.2], [LAMP.x, LAMP.z]], width: 4, gate: { s: 2.6, style: 'hollow', w: 1.6, h: 1.7, y: height(Q.willow.x, Q.willow.z) + 2.7 } },
+    // out of the hayloft, over the stubble and the bridge
+    { pts: [[LOFT.x - LOFT.ox * 2.6, LOFT.z - LOFT.oz * 2.6], [LOFT.x + LOFT.ox * 3.4, LOFT.z + LOFT.oz * 3.4], [-14.4, 18.4], [-9.2, 10.4], [-5.2, 1.8], [-0.6, -3.6], [LAMP.x, LAMP.z]], width: 4, gate: { s: 2.6, style: 'loft', w: 1.5, h: 1.4, y: LOFT.y } },
   ],
   plots, lamp: LAMP, spawn: { x: -4.2, z: 5.4 },
   mechs: [{
