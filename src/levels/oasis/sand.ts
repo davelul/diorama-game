@@ -69,7 +69,7 @@ function sharpen(T: Terrain, near: Map<number, [number, number][]>): void {
 
 /** Sand is two colours with a drawn edge between them, a light line on every crest, and here and there a few ripples somebody has put in with a brush. */
 const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
-  key: 'oasis-sand4', uniforms: { tCrest: { value: crest }, uEmber: glow, uSandW: { value: new THREE.Vector2(...WIND) } },
+  key: 'oasis-sand5', uniforms: { tCrest: { value: crest }, uEmber: glow, uSandW: { value: new THREE.Vector2(...WIND) } },
   fragPars: /* glsl */`uniform sampler2D tCrest; uniform float uEmber; uniform vec2 uSandW; float oSand, oCrest; ${STRATA_GLSL}`,
   fragColor: /* glsl */`
     vec2 ou = (vWPos.xz - uRect.xy)/uRect.zw; vec4 cr = texture2D(tCrest, ou), fl = texture2D(tField, ou), sp = texture2D(tSplat0, ou); vec2 px1 = 1.0/uRect.zw; float foot = max(length(dFdx(vWPos)), length(dFdy(vWPos)));
@@ -83,9 +83,9 @@ const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
       c = mix(c, vec3(1.07, 1.06, 1.03), smoothstep(0.30 - e1, 0.30 + e1, cr.b + (w1 - 0.5)*0.35));
       // the side that has just fallen is rose, whatever the sun does
       float fall = smoothstep(-foot*0.7, foot*0.7, cr.a + (w2 - 0.5)*0.35*smoothstep(0.12, 0.6, cr.a)); c = mix(c, vec3(0.87, 0.70, 0.67), fall);
-      // ripples: thin strokes that swell and die out, in a few places only
-      float ph = q.x*1.25 + w1*8.0 + w2*1.5, id = floor(ph), f = abs(fract(ph) - 0.5), pw = textureLod(tLandNoise, vec2(q.y*0.035 + id*0.37, 0.13 + id*0.21), 0.0).b, pl = textureLod(tLandNoise, vWPos.xz*0.022 + 0.2, 0.0).r;
-      float wd = 0.15*smoothstep(0.47, 0.66, pw)*smoothstep(0.50, 0.60, pl)*(1.0 - fall), aa = foot*1.0; if (wd > 0.01) c *= mix(vec3(1.0), vec3(0.90, 0.80, 0.77), smoothstep(wd + aa, wd - aa, f)*smoothstep(0.14, 0.07, foot));
+      // ripples: thin strokes that swell and die out, a dark one with a light one at its back; in a few places only, and all over the open ground where the caravan rests
+      float rest = smoothstep(10.5, 5.5, length((vWPos.xz - vec2(21.5, 19.5))*vec2(0.85, 1.0))), ph = q.x*1.25 + w1*8.0 + w2*1.5, id = floor(ph), f0 = fract(ph) - 0.5, f = abs(f0), pw = textureLod(tLandNoise, vec2(q.y*0.035 + id*0.37, 0.13 + id*0.21), 0.0).b, pl = textureLod(tLandNoise, vWPos.xz*0.022 + 0.2, 0.0).r;
+      float wd = 0.15*smoothstep(0.47 - 0.05*rest, 0.66 - 0.05*rest, pw)*smoothstep(0.50, 0.60, pl + 0.16*rest)*(1.0 - fall), aa = foot*1.0, far = smoothstep(0.14, 0.07, foot); if (wd > 0.01) c *= mix(vec3(1.0), vec3(0.90, 0.80, 0.77), smoothstep(wd + aa, wd - aa, f)*far)*mix(vec3(1.0), vec3(1.08, 1.07, 1.04), smoothstep(wd*0.8 + aa, wd*0.8 - aa, abs(f0 - wd*1.9))*far);
       // slip face: tongues of sand that have let go
       if (fall > 0.5) { vec2 dn = normalize(fl.zw + 1e-4), ac = vec2(-dn.y, dn.x); float t = textureLod(tLandNoise, vec2(dot(vWPos.xz, ac)*0.13, dot(vWPos.xz, dn)*0.012), 0.0).g; c *= mix(vec3(1.0), vec3(1.07, 1.08, 1.07), smoothstep(0.56 - e1, 0.56 + e1, t)); }
       // the line on the crest

@@ -71,7 +71,7 @@ export function jungle(engine: Engine, def: LevelDef, land: Terrain, rng: Rng): 
   g.add(rocks(engine, 'boulder', stones, { ...ROCK, terrain: land, variants: 2 }));
   // --- underfoot: meadows of drawn blades where the light falls, not a lawn everywhere
   const isle = (x: number, z: number): number => Math.max(0, ...ISLES.map(([ix, iz, r]) => smooth(r + 0.7, r * 0.7, Math.hypot(x - ix, z - iz)))) * (ground(x, z) > 0.12 ? 1 : 0);
-  g.add(buildGrass(engine, def, { kind: 'wild', on: [], mask: m.all((x, z) => Math.max(isle(x, z), dry(x, z) * smooth(0.1, 0.8, inland(x, z))), m.not(m.nearRoad(0.15, 0.2)), m.any(isle, m.patches(0.13, 0.42, 0.12, 4))), root: '#3f8a4c', tip: '#9cc95c', dry: '#c3cf6c', dryness: 0.08, height: 0.55, density: 0.5 }).group);
+  g.add(buildGrass(engine, def, { kind: 'wild', on: [], mask: m.all((x, z) => Math.max(isle(x, z), dry(x, z) * smooth(0.1, 0.8, inland(x, z))), m.not(m.nearRoad(0.15, 0.2)), m.any(isle, m.patches(0.13, 0.42, 0.12, 4))), root: '#4c8056', tip: '#a8b466', dry: '#cbc67c', dryness: 0.08, height: 0.55, density: 0.5 }).group);
   if (!low) g.add(buildGrass(engine, def, { kind: 'seagrass', on: [], mask: m.all((x, z) => (inland(x, z) < -1 && masonry(x, z) < ground(x, z) ? 1 : 0), m.shore(-3, -0.8, 0.2), m.patches(0.16, 0.2, 0.05, 9), (x, z) => smooth(11.5, 6, z + 0.35 * Math.max(0, x))), root: '#2f8f74', tip: '#8fd39a', height: 0.8, density: 0.5 }).group);
   return g;
 }

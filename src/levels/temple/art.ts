@@ -8,6 +8,8 @@ import { createStream, createWater, createWaterfall, type Obstacle } from '@/ren
 import { buildTerrain, mask as m, type Mask } from '@/kit/terrain';
 import { buildPlinth } from '@/kit/plinth';
 import { Batch } from '@/kit';
+import { topId } from '@/kit/materials';
+import { U } from '@/render/shared';
 import { clamp01, damp, lerp, smooth } from '@/core/math';
 import { patchMaterial, type Patch } from '@/render/patch';
 import { COURT, bored, DAISES, FALL_L, FALL_R, GATE, HEADS, LAMP, RESERVOIR, SUNKEN, TEMPLE, WATER_Y, basinD, damLocal, ground, inland, masonry, wet } from './land';
@@ -19,12 +21,24 @@ import { jungle } from './jungle';
 import { DAYLIGHT } from './light';
 import { Flame, Macaws, bubbles, butterflies, fish, rainbow } from './life';
 
-/** The kit's moss, a tone bluer and quieter: on this much pale stone in this much sun it would burn */
-const MOSS: Patch = { key: 'temple-moss', fragColor: 'float gb = diffuseColor.b/max(diffuseColor.g, 1e-3), k = smoothstep(0.52, 0.32, gb)*step(diffuseColor.r, diffuseColor.g*1.02); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.25, 0.65, 0.10)))*vec3(0.66, 1.10, 0.36), k*0.85);' };
-/** own copies of a built batch's materials with one more patch on top */
-function repaint(root: THREE.Object3D, patch: Patch): THREE.Material[] {
-  const made = new Map<THREE.Material, THREE.MeshStandardMaterial>(); root.traverse((o) => { const mesh = o as THREE.Mesh; if (!mesh.isMesh || mesh.name !== 'batch:solid') return; const src = mesh.material as THREE.MeshStandardMaterial; let m = made.get(src);
-    if (!m) { m = new THREE.MeshStandardMaterial({ side: src.side, roughness: src.roughness, metalness: src.metalness }); const q = m as unknown as Record<string, unknown>, s = src as unknown as Record<string, unknown>; q.defaultAttributeValues = s.defaultAttributeValues; m.onBeforeRender = src.onBeforeRender; m.name = src.name + '+moss'; patchMaterial(m, ...((src.userData.patches as Patch[]) ?? []), patch); made.set(src, m); } mesh.material = m; }); return [...made.values()];
+/**
+ * Everything that is moss or lawn here goes through the same two pots: warm olive and a cooler, deeper green, side by side with a drawn edge; in the shade both lean to blue-green.
+ * It reads the finished paint, so brush strokes stay; stone, sand and leaf litter are not green enough to be touched.
+ */
+const GREEN: Patch = { key: 'temple-green', uniforms: { tNoiseT: U.tNoise }, fragPars: 'uniform sampler2D tNoiseT; float tMoss;',
+  fragColor: /* glsl */`float mg = max(diffuseColor.g, 1e-3); tMoss = smoothstep(0.40, 0.60, (diffuseColor.g - diffuseColor.b)/mg)*smoothstep(1.04, 0.94, diffuseColor.r/mg);
+    if (tMoss > 0.01) { float lu = dot(diffuseColor.rgb, vec3(0.25, 0.65, 0.10)), w = textureLod(tNoiseT, vWPos.xz*0.050, 0.0).r*0.6 + textureLod(tNoiseT, vWPos.xz*0.21 + 0.3, 0.0).g*0.4, e = fwidth(w)*0.7 + 0.004;
+      diffuseColor.rgb = mix(diffuseColor.rgb, lu*mix(vec3(0.66, 1.02, 0.42), vec3(1.02, 1.14, 0.36), smoothstep(0.5 - e, 0.5 + e, w)), tMoss*0.92); }`,
+  fragLight: 'reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.72, 1.0, 1.18), tMoss);' };
+/** Where moss lies on a block it hangs over the rim in tufts: blades of different length, in bunches, down to a hand's breadth. */
+const TUFTS: Patch = { key: 'temple-tufts', fragColor: /* glsl */`vec3 tn = normalize(vWNrm); if (abs(vKSurf.z - ${topId('moss').toFixed(1)}) < 0.5 && vKSurf.w > 20.0 && abs(tn.y) < 0.62 && vKEdge.x < 0.6) {
+    float al = abs(tn.x) > abs(tn.z) ? vWPos.z : vWPos.x, b1 = textureLod(tNoiseT, vec2(al*0.085, vWPos.y*0.02 + 0.31), 0.0).r, c1 = al*5.2 + b1*2.0, id = floor(c1), f = abs(fract(c1) - 0.5)*2.0, h = fract(sin(id*12.9898)*43758.5453);
+    float am = vKSurf.w/255.0, bunch = smoothstep(0.62 - am*0.42, 0.74 - am*0.42, b1), len = bunch*(0.07 + 0.20*h*h + 0.10*b1)*(1.0 - 0.8*f*f) - 0.004, e = fwidth(vKEdge.x)*0.8 + 0.003, k = smoothstep(len + e, len - e, vKEdge.x)*step(0.01, bunch);
+    diffuseColor.rgb = mix(diffuseColor.rgb*mix(vec3(1.0), vec3(0.66, 0.70, 0.80), smoothstep(len + 0.07 + e, len + 0.07 - e, vKEdge.x)*step(0.01, bunch)), mix(vec3(0.20, 0.33, 0.12), vec3(0.33, 0.38, 0.12), step(0.5, h)), k); }` };
+/** own copies of materials with more patches on top */
+function repaint(root: THREE.Object3D, hit: (m: THREE.Mesh) => boolean, ...patch: Patch[]): THREE.Material[] {
+  const made = new Map<THREE.Material, THREE.MeshStandardMaterial>(); root.traverse((o) => { const mesh = o as THREE.Mesh; if (!mesh.isMesh || !hit(mesh)) return; const src = mesh.material as THREE.MeshStandardMaterial; let m = made.get(src);
+    if (!m) { m = new THREE.MeshStandardMaterial({ side: src.side, roughness: src.roughness, metalness: src.metalness }); Object.assign(m.userData, src.userData); const q = m as unknown as Record<string, unknown>, s = src as unknown as Record<string, unknown>; if (s.defaultAttributeValues) q.defaultAttributeValues = s.defaultAttributeValues; m.onBeforeRender = src.onBeforeRender; m.name = src.name + '+green'; patchMaterial(m, ...((src.userData.patches as Patch[]) ?? []), ...patch); made.set(src, m); } mesh.material = m; }); return [...made.values()];
 }
 
 const pause = (): Promise<void> => new Promise((r) => setTimeout(r));
@@ -39,17 +53,18 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     { tex: 'rock', tint: '#efe5cb', scale: 1.3, mask: m.any(m.onSlope(0.8, 1.2), (x, z) => smooth(-1.2, 0, basinD(x, z))) },
     { tex: 'coralSand', tint: '#ece8cf', mask: m.any(under, m.shore(-0.5, 0.26, 0.1)) },
   ], macro: { a: '#fbf6d8', b: '#c4e2d0', amount: 0.32 } });
+  { const mt = land.mesh.material as THREE.MeshStandardMaterial; patchMaterial(mt, ...(mt.userData.patches as Patch[]), GREEN); }
   group.add(land.group, buildPlinth(engine, def, { strata: 'jungle', wood: 'mahogany' }).group); lap('ground'); await pause();
 
   // --- stone
   const obstacles: Obstacle[] = [], b = new Batch({ seed: 'temple', ground: (x, z) => Math.max(ground(x, z), masonry(x, z) - 0.02) });
   chisel.fine = { low: 0.4, medium: 0.55, high: 0.75, ultra: 1 }[engine.quality.name] ?? 1; const { solids, lips } = build(b); for (const [x, z, r] of solids) obstacles.push({ x, z, r }); for (const k of HEADS) if (inland(k.x, k.z) < 0) obstacles.push({ x: k.x, z: k.z, r: 0.95 * k.s });
   for (const d of DAISES) land.shade(d.x, d.z, d.r + 2, 0.5); land.shadeBox(TEMPLE.x, TEMPLE.z, 9.6, 7, TEMPLE.rot, 1.2, 0.6); land.shadeBox(GATE.x, GATE.z, 6.5, 1, GATE.yaw, 1, 0.6);
-  const built = b.build(); group.add(built.group); built.install(engine); const own = repaint(built.group, MOSS);
+  const built = b.build(); group.add(built.group); built.install(engine); const own = repaint(built.group, (k) => k.name === 'batch:solid', TUFTS, GREEN);
   // the yawning head leans out over the edge of the slab: cut it flush
   for (const o of built.group.children) { const p = (o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh ? ((o as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute) : null, n = p && ((o as THREE.Mesh).geometry.getAttribute('normal') as THREE.BufferAttribute); if (p && n) for (let i = 0; i < p.count; i++) if (p.getX(i) > 29.92 && p.getZ(i) > 6) { p.setX(i, 29.92); n.setXYZ(i, 1, 0, 0); } }
   const gates = raise(engine, def); group.add(gates.group); lap('stone'); await pause();
-  group.add(jungle(engine, def, land, rng)); lap('jungle'); await pause();
+  const green = jungle(engine, def, land, rng); own.push(...repaint(green, (k) => (k.material as THREE.Material).name === 'land-rock', GREEN)); group.add(green); lap('jungle'); await pause();
 
   // --- water: the lagoon, two streams that jump, and the basin behind the dam
   // for the solver the dam is simply a wall: no film of lagoon on its far side or in the gate
@@ -95,7 +110,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     dispose() { gate.dispose(); water.dispose(); land.dispose(); built.dispose(); for (const q of own) q.dispose(); },
     beauty: [
       { pos: [-14, 12.4, 42], look: [-2.3, 6.24, 3.6], fov: 34, day: 0.1, aperture: 0.32 },
-      { pos: [-9.2, 1.9, 20.0], look: [-4.6, 1.71, 13.4], fov: 37, day: 0.2, aperture: 0.55 },
+      { pos: [2.6, 2.2, 21.2], look: [-4.6, 1.9, 11.6], fov: 38, day: 0.2, aperture: 0.45 },
       { pos: [-3.5, 4.6, 6.5], look: [-14, 2.8, -7], fov: 34, day: 0.42, aperture: 0.7 },
     ],
   };
