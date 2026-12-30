@@ -1,37 +1,39 @@
-/** Brass buttons, drops of lamp oil and charged beads. They hop out of a pest, spin where they lie, wink, and swoop to whoever walks past. */
+/** Coins, drops of lamp oil and charged beads. They hop out of a pest, turn where they lie, wink like a star, and swoop to whoever walks past. One instanced draw per kind. */
 import * as THREE from 'three';
-import type { Pickup } from '@/sim/types';
+import type { Pickup, PickupKind } from '@/sim/types';
 import type { ViewCtx, ViewSystem } from './types';
 import { col, rnd } from './fx/common';
 import * as R from './fx/recipes';
 import { RB } from './fx/ribbons';
-import { RS, SH } from './fx/shapes';
-import { Q, mulQ, yawQ } from './fx/solids';
+import { trinket, type Trinket } from './plots/coins';
+import { uberMaterial } from './towers/paint';
 
-const BRASSES = ['#f0b64e', '#e2a33c', '#f4c56a', '#d99a35'].map((c) => new THREE.Color(c)), ENAMELS = ['#b3261e', '#1f5f78', '#3f6b3a'].map((c) => new THREE.Color(c));
+const CAP: Record<Trinket, number> = { coin: 260, oil: 40, spark: 40 }, KIND: Record<PickupKind, Trinket> = { coin: 'coin', bigcoin: 'coin', oil: 'oil', spark: 'spark' }, SIZE: Record<PickupKind, number> = { coin: 0.27, bigcoin: 0.46, oil: 0.4, spark: 0.36 };
 const T = [0.52, 0.3, 0.17], H = [1.35, 0.42, 0.12];
-/** bounce height at age t after hopping out: three decaying arcs */
+/** height at age t after hopping out: three decaying arcs */
 function hop(t: number): number { for (let i = 0; i < 3; i++) { if (t < T[i]) { const k = t / T[i]; return H[i] * 4 * k * (1 - k); } t -= T[i]; } return 0; }
 
 export function createPickups(ctx: ViewCtx): ViewSystem {
-  const fx = ctx.vfx.init(ctx), simple = ctx.engine.quality.particles < 0.5, fly = new Map<number, { t: number; y: number; seen: number }>(); let frame = 0; const sweep = (f: { seen: number }, id: number): void => { if (frame - f.seen > 2) fly.delete(id); };
+  const fx = ctx.vfx.init(ctx), scene = ctx.engine.scene, fly = new Map<number, { t: number; y: number; seen: number }>(); let frame = 0; const sweep = (f: { seen: number }, id: number): void => { if (frame - f.seen > 2) fly.delete(id); };
+  const mesh = {} as Record<Trinket, THREE.InstancedMesh>; for (const k of ['coin', 'oil', 'spark'] as const) { const m = new THREE.InstancedMesh(trinket(k), uberMaterial(), CAP[k]); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.receiveShadow = true; m.count = 0; m.visible = false; mesh[k] = m; scene.add(m); }
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
   const one = (c: ViewCtx, p: Pickup): void => {
-    const a = c.alpha, x = p.px + (p.x - p.px) * a, z = p.pz + (p.z - p.pz) * a, age = Math.max(0, c.now - p.bornT), seed = (p.id * 0.61803) % 1, g = fx.y(x, z), big = p.kind === 'bigcoin';
-    let y = g + hop(age * (0.92 + seed * 0.2)), lean = 0.3, sp = 2.6 + seed * 1.2, k = Math.min(1, age / 0.12); const lie = y - g < 0.01;
-    if (p.to >= 0) { // swoop: lifts off, curves up to the chest, spins faster and faster
-      let f = fly.get(p.id); if (!f) { f = { t: 0, y: y - g, seen: 0 }; fly.set(p.id, f); } f.t += c.dt; f.seen = frame; const h = c.state.heroes[p.to]; const d = h ? Math.hypot(h.x - x, h.z - z) : 1, r = Math.min(1, f.t / 0.22); y = g + f.y * (1 - r) + r * (0.35 + 0.75 * Math.exp(-d * 0.25) + 0.55 * Math.sin(Math.min(1, f.t * 2.4) * Math.PI)); sp = 14; lean = 0.7; k *= d < 1 ? 0.6 + 0.4 * d : 1;
-      if (p.kind !== 'oil') fx.trail(200000 + p.id, x, y + 0.2, z, big ? 0.14 : 0.075, p.kind === 'spark' ? col('#7fb4ff') : col('#ffc93c'), 0.2, RB.STREAK, 1, 1); if (Math.random() < 4 * c.dt) fx.sprites.emit(R.P.foil, x, y + 0.2, z, 0, 0.3, 0, 0.8);
-    }
-    const spin = c.now * sp + seed * 6.28;
-    if (p.kind === 'coin' || big) {
-      const s = (big ? 0.42 : 0.235) * k, tilt = lie || p.to >= 0 ? Math.PI / 2 - lean * 0.35 : Math.PI / 2 + Math.sin(age * 19) * 0.7; y += s * 1.04 + 0.03 + (p.to < 0 ? 0.05 * Math.sin(c.now * 2.4 + seed * 6) + 0.05 : 0); yawQ(spin); const qy = Q.y, qw = Q.w; mulQ(0, qy, 0, qw, Math.sin(tilt / 2), 0, 0, Math.cos(tilt / 2));
-      if (simple && !big) fx.light.push(SH.COINLET, x, y, z, Q.x, Q.y, Q.z, Q.w, s, s, s, BRASSES[p.id & 3]); else fx.rich.push(big ? RS.BIGBUTTON : RS.BUTTON, x, y, z, Q.x, Q.y, Q.z, Q.w, s, s, s, BRASSES[p.id & 3], ENAMELS[p.id % 3]);
-      if (Math.random() < (big ? 1.4 : 0.32) * c.dt) { const f = Math.random() * 6.28; fx.sprites.emit(R.P.glint, x + Math.cos(f) * s * 0.7, y + Math.sin(f) * s * 0.7, z, 0, 0, 0, big ? 1.4 : 0.85); }
-    } else if (p.kind === 'oil') {
-      const b = 1 + 0.09 * Math.pow(Math.max(0, Math.sin(c.now * 5.2 + seed * 6)), 6), s = 0.42 * k * b; y += 0.52 + 0.07 * Math.sin(c.now * 2.2 + seed * 6); yawQ(Math.sin(c.now * 1.1 + seed * 6) * 0.7 + (p.to >= 0 ? spin : 0)); fx.rich.push(RS.OIL, x, y, z, Q.x, Q.y, Q.z, Q.w, s, s, s, col('#ffb52e'), undefined, 0.45); if (Math.random() < 1.2 * c.dt) fx.sprites.emit(R.P.glint, x + rnd(-0.25, 0.25), y + rnd(-0.2, 0.3), z, 0, 0.1, 0, 0.8);
-    } else {
-      y += 0.45 + 0.08 * Math.sin(c.now * 3 + seed * 6); yawQ(spin * 0.6); const s = 0.3 * k; fx.rich.push(RS.SPARK, x, y, z, Q.x, Q.y, Q.z, Q.w, s, s, s, col('#8fc0ff'), undefined, 1.6 + 0.7 * Math.sin(c.now * 7 + seed * 6)); if (Math.random() < 7 * c.dt) fx.sprites.emit(R.P.cold, x, y, z, rnd(-1.6, 1.6), rnd(-0.5, 1.6), rnd(-1.6, 1.6), 0.9); c.engine.lights.flash(x, y, z, col('#9cc4ff'), 1.8, 3, 0.5);
-    }
+    const kind = KIND[p.kind], im = mesh[kind]; if (!kind || im.count >= CAP[kind]) return;
+    const a = c.alpha, x = p.px + (p.x - p.px) * a, z = p.pz + (p.z - p.pz) * a, age = Math.max(0, c.now - p.bornT), seed = (p.id * 0.61803) % 1, g = fx.y(x, z), S = SIZE[p.kind]; let sq = 1;
+    const jump = hop(age * (0.92 + seed * 0.2)), lie = jump < 0.01, pop = Math.min(1, age / 0.14); let y = g + jump, k = S * (pop < 1 ? pop * (1.6 - 0.6 * pop) : 1), rx = lie ? 0 : age * 13, ry = c.now * (1.9 + seed * 0.8) + seed * 6.28, rz = 0.14 * Math.sin(c.now * 2 + seed * 9);
+    if (!lie) sq = 1 + 0.18 * Math.cos(Math.min(1, age / 0.5) * Math.PI);
+    if (p.to >= 0) { // the magnet: a little leap backward and up, then a curve into the chest, faster and faster, stretched along the way
+      let f = fly.get(p.id); if (!f) { f = { t: 0, y: y - g, seen: 0 }; fly.set(p.id, f); } f.t += c.dt; f.seen = frame; const h = c.state.heroes[p.to], d = h ? Math.hypot(h.x - x, h.z - z) : 1, r = Math.min(1, f.t / 0.2); y = g + f.y * (1 - r) + r * (0.3 + 0.7 * Math.exp(-d * 0.25) + 0.95 * Math.sin(Math.min(1, f.t * 2.2) * Math.PI)); ry = seed * 6.28 + f.t * (8 + 26 * f.t); rx = 0; sq = 1 + 0.25 * r; k *= d < 0.9 ? 0.45 + 0.6 * d : 1.08;
+      fx.trail(200000 + p.id, x, y + S, z, S * 0.42, kind === 'spark' ? col('#6fb8ff') : kind === 'oil' ? col('#ff9a1e') : col('#ffd23f'), 0.22, RB.STREAK, 1, 1); if (Math.random() < 6 * c.dt) fx.sprites.emit(R.P.glint, x, y + S, z, 0, 0.3, 0, 0.9);
+    } else if (lie) { y += 0.10 + 0.07 * (1 + Math.sin(c.now * 2.4 + seed * 6)); if (kind === 'oil') { const b = Math.max(0, Math.sin(c.now * 4.6 + seed * 6)) ** 6; k *= 1 + 0.1 * b; rz = 0.16 * Math.sin(c.now * 1.7 + seed * 6); ry = 0.5 * Math.sin(c.now * 1.1 + seed * 6); } }
+    const w = k / Math.sqrt(sq); m4.compose(p3.set(x, y + S * 1.02, z), q.setFromEuler(e.set(rx, ry, rz)), s3.set(w, k * sq, w)); im.setMatrixAt(im.count++, m4);
+    // a star on the rim, regular as a lighthouse, each on its own beat
+    if (lie && p.to < 0) { const u = (c.now * 0.55 + seed * 5) % 1; if (u < c.dt * 0.55) fx.sprites.emit(R.P.glint, x - S * 0.45, y + S * 1.65, z + S * 0.3, 0, 0, 0, p.kind === 'coin' ? 1.0 : 1.7); }
+    if (kind === 'spark') { if (Math.random() < 5 * c.dt) fx.sprites.emit(R.P.cold, x, y + S, z, rnd(-1.6, 1.6), rnd(-0.5, 1.6), rnd(-1.6, 1.6), 0.9); c.engine.lights.flash(x, y + S, z, col('#9cc4ff'), 1.8, 3, 0.5); }
   };
-  return { update(c) { frame++; for (const p of c.state.pickups) one(c, p); if (fly.size) fly.forEach(sweep); } };
+  return {
+    update(c) { frame++; for (const k in mesh) mesh[k as Trinket].count = 0; for (const p of c.state.pickups) one(c, p); for (const k in mesh) { const m = mesh[k as Trinket]; m.visible = m.count > 0; if (m.count) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true; } } if (fly.size) fly.forEach(sweep); },
+    warm() { const m = new THREE.InstancedMesh(trinket('coin'), uberMaterial(), 1); m.receiveShadow = true; m.setMatrixAt(0, new THREE.Matrix4()); return [m]; },
+    dispose() { for (const k in mesh) { const m = mesh[k as Trinket]; m.removeFromParent(); m.dispose(); } },
+  };
 }

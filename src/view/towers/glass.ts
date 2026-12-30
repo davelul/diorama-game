@@ -1,20 +1,22 @@
-/** Refractive glass (REFRACT layer). Per vertex: tint, mode, frost, bend, dispersion — so all glass of a tower is one draw call. */
+/**
+ * The jewels: drawn glass on the REFRACT layer. What lies behind is bent and tinted; the glass itself is a dark contour, a light inner rim, a painted
+ * window of light up on the left and a slow swirl inside. Everything hard-edged and tied to the shape, so nothing crawls when the camera moves.
+ * Per vertex: tint, mode, frost, bend, own light, so all glass of a tower is one draw call.
+ */
 import * as THREE from 'three';
-import { LAYER, U } from '@/render/shared';
-import { SKY_GLSL, SKY_UNIFORMS } from '@/render/sky';
-import { K, noiseTexture, type Surf } from './surf';
+import { U } from '@/render/shared';
+import { CEL_GLSL, CEL_UNIFORMS } from '@/render/cel';
+import { brushTexture, hex, type Surf } from './paint';
 
-void LAYER; void K;
-/** mode 0 thin shell (jars, domes) · 1 solid / liquid filled (globe, crystal) · 2 lens · 3 faceted crystal */
-export const glassS = (tint: string, mode: 0 | 1 | 2 | 3 = 0, bend = 0.5, frost = 0, disp = 0.25): Surf => { const n = parseInt(tint.slice(1), 16); return { kind: mode, c: [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255], rough: frost, metal: bend, p: disp }; };
+/** mode 0 blown shell (jars, domes) · 1 ball of water (globe) · 2 lens · 3 cut crystal. Balls and lenses need `unit: true` on Make.ball. */
+export const glassS = (tint: string, mode: 0 | 1 | 2 | 3 = 0, bend = 0.5, swirl = 0.5, light = 0.2): Surf => ({ kind: mode, c: hex(tint), gloss: swirl, metal: bend, p: light });
 
 const VERT = /* glsl */`
-attribute vec4 aCol; attribute vec4 aSrf; attribute vec3 aLp;
-varying vec3 vN, vW, vL; varying vec4 vC, vS, vD, vE; varying float vDist;
+attribute vec4 aCol, aSrf, aEdge; varying vec3 vN, vW, vU; varying vec4 vC, vS, vD, vE, vG; varying float vDist;
 #include <common>
 #include <skinning_pars_vertex>
 void main(){
-  vec3 objectNormal = normal; vec3 transformed = position; vC = aCol; vS = aSrf; vD = vec4(0.); vE = vec4(0.); vL = aLp;
+  vec3 objectNormal = normal; vec3 transformed = position; vC = aCol; vS = aSrf; vG = aEdge*(1./4096.); vD = vec4(0.); vE = vec4(0.); vec4 un = vec4(vG.xyz, 0.);
   #ifdef USE_SKINNING
   { mat4 D = getBoneMatrix(0.0); vD = D[0]; vE = D[1]; }
   #endif
@@ -22,51 +24,51 @@ void main(){
   #include <skinnormal_vertex>
   #include <skinning_vertex>
   #ifdef USE_SKINNING
-  if (aSrf.x > 1.5 && aSrf.x < 2.5) vL = (modelMatrix * skinMatrix * vec4(aLp, 0.0)).xyz;
+  un = skinMatrix*un;
   #endif
-  vec4 w = modelMatrix * vec4(transformed, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * objectNormal; vec4 mv = viewMatrix * w; vDist = -mv.z; gl_Position = projectionMatrix * mv;
+  vec4 w = modelMatrix*vec4(transformed, 1.); vW = w.xyz; vN = mat3(modelMatrix)*objectNormal; vU = (viewMatrix*modelMatrix*un).xyz; vec4 mv = viewMatrix*w; vDist = -mv.z; gl_Position = projectionMatrix*mv;
 }`;
 const FRAG = /* glsl */`
-${SKY_GLSL}
-uniform sampler2D tOpaque, tOpaqueDepth, tNz; uniform vec2 uResolution, uCamNearFar; uniform vec3 uSunDir, uSunColor, uSkyMid; uniform float uTime, uNight, uIcon; uniform float uProj;
-varying vec3 vN, vW, vL; varying vec4 vC, vS, vD, vE; varying float vDist;
+${CEL_GLSL}
+uniform sampler2D tOpaque, tOpaqueDepth, tBrush; uniform vec2 uResolution, uCamNearFar; uniform float uTime, uNight, uIcon, uProj;
+varying vec3 vN, vW, vU; varying vec4 vC, vS, vD, vE, vG; varying float vDist;
 float lin(float d){ float n = uCamNearFar.x, f = uCamNearFar.y; return (n*f)/(f - d*(f - n)); }
 vec4 bg(vec2 uv){ return texture2D(tOpaque, clamp(uv, .001, .999)); }
+/** inside of a bent stroke: angle a0, half length h, radius r, half width w */
+float arc(vec2 p, float a0, float h, float r, float w){ vec2 q = mat2(cos(a0), -sin(a0), sin(a0), cos(a0))*p; float a = atan(q.y, q.x), c = clamp(a, -h, h); float d = length(q - r*vec2(cos(c), sin(c))) - w*(1. - .55*abs(c/h)); return 1. - celStep(0., d, .012); }
 void main(){
-  int m = int(vS.x + .5); float frost = vS.y/255., bend = vS.z/255., disp = vS.w/255.;
-  vec3 N = normalize(vN), V = normalize(cameraPosition - vW); if (!gl_FrontFacing) N = -N;
-  vec4 nz = texture2D(tNz, vL.xy*.7 + vL.z*.31); if (m == 0) N = normalize(N + (nz.rgb - .5)*.05);
-  float nv = clamp(dot(N, V), 0.02, 1.); vec3 nV = (viewMatrix*vec4(N, 0.)).xyz; vec2 px = vec2(uResolution.y/uResolution.x, 1.)*uProj*.5/vDist;
-  float e = 1. - nv, amt; // displacement in world units
-  if (m == 0) amt = bend*(.02 + .32*e*e*e); else if (m == 1) amt = -bend*(.36 + 1.1*e*e*e); else if (m == 2) amt = -bend*(.25 + .5*e); else amt = -bend*(.55 + .5*e);
-  vec2 uv = gl_FragCoord.xy/uResolution, off = nV.xy*amt*px; if (m == 2) off = (viewMatrix*vec4(vL, 0.)).xy*-.42*bend*px;
-  if (lin(texture2D(tOpaqueDepth, uv + off).r) < vDist - .25) off *= .15;
-  vec3 c; float a = 1.;
-  if (frost > .02) { vec3 s = vec3(0.); float w = 0.; float r0 = nz.g*6.28; for (int i = 0; i < 7; i++) { float f = float(i), t = f*2.4 + r0; vec2 o = vec2(cos(t), sin(t))*sqrt((f + .5)/7.)*frost*.28*px; s += bg(uv + off + o).rgb; w += 1.; } c = s/w; a = bg(uv).a; }
-  else { vec4 g = bg(uv + off); c = vec3(bg(uv + off*(1. + disp*.22)).r, g.g, bg(uv + off*(1. - disp*.22)).b); a = max(g.a, bg(uv).a); }
-  vec3 tint = pow(vC.rgb, vec3(2.2)); float thick = (m == 0 || m == 2) ? .25 + .75*e*e : .45 + .55*nv; c *= mix(vec3(1.), tint, thick);
-  float F = .04 + .96*pow(e, 5.); if (m == 3) F = .06 + .94*pow(e, 3.2);
-  vec3 R = reflect(-V, N); vec3 refl = skyRadiance(R, .02 + frost);
-  // the conservator's window: a tall mullioned pane mirrored in every glass surface
-  vec3 wd = normalize(vec3(-.62,.58,.53)), wx = normalize(cross(vec3(0.,1.,0.), wd)), wy = cross(wd, wx); float wz = dot(R, wd);
-  if (wz > .1) { vec2 q = vec2(dot(R, wx), dot(R, wy))/wz; vec2 b = smoothstep(vec2(.30,.42), vec2(.26,.38), abs(q)); float mull = smoothstep(.018,.035,abs(q.x))*smoothstep(.018,.035,abs(q.y + .06)); refl += (uSkyMid*1.6 + uSunColor*.22 + vec3(.05,.04,.03))*b.x*b.y*mull*1.6; }
-  vec3 sp = uSunColor*(pow(max(dot(R, uSunDir), 0.), 700.)*10. + pow(max(dot(R, uSunDir), 0.), 60.)*.25);
-  float solid = m == 1 || m == 3 ? 1. : .25; vec3 caus = uSunColor*tint*pow(max(dot(N, -uSunDir), 0.), 3.)*.22*solid*(1. - F);
-  if (m == 3) { vec3 fN = N; float sparkle = pow(max(dot(refract(-V, fN, .72), uSunDir), 0.), 18.); caus += uSunColor*tint*sparkle*1.6; vec3 rd = refract(-V, N, .76), bk = normalize(-N*.8 + vec3(sin(vL.y*2.1 + N.x*9.), .35, cos(vL.x*3. + N.z*7.))*.55); vec3 ir = skyRadiance(reflect(rd, bk), .08);
-    c = c*.5 + ir*tint*.62; float cr = smoothstep(.62,.80,nz.r)*.10; c += tint*(cr + .03 + .20*uNight*(.5 + .5*nv))*(uSkyMid + .35)*(1. - vD.x); }
-  vec3 inn = tint*uSkyMid*(m == 0 ? .02 : .07)*(1. - nv*.5); // faint milkiness
-  c = c*(1. - F) + refl*F*(m == 0 ? 1. : 1.) + sp + caus + inn;
-  c += vec3(1.,.62,.22)*vD.z*pow(nv, 2.)*(m == 2 ? 1.4 : 0.); // a hot lens
-  if (m != 2) c += vec3(.45,.55,1.)*vE.w*(.05 + .8*pow(e, 2.));   // charged jar
-  c = mix(c, vec3(dot(c, vec3(.33)))*vec3(.75,.8,.82), vD.x*.6);
-  float fz = pow(e, 2.2); c += vec3(1.,.66,.24)*vD.y*.12*fz + vec3(1.,.74,.36)*(vD.w*fz + vE.x*.4*fz);
-  float al = mix(1., clamp(max(a, F + .16 + dot(sp + caus, vec3(.3)) + (m == 3 ? .5 : m == 1 ? .25 : 0.)), 0., 1.), uIcon);
-  gl_FragColor = vec4(c, al);
+  int m = int(vS.x + .5); float swirl = vS.y/255., bend = vS.z/255., own = vS.w/255.; vec3 N = normalize(vN), V = normalize(cameraPosition - vW); if (!gl_FrontFacing) N = -N;
+  vec3 nV = (viewMatrix*vec4(N, 0.)).xyz; float nv = clamp(dot(N, V), 0., 1.), e = 1. - nv; vec2 d2 = m == 1 || m == 2 ? vU.xy : nV.xy; float r = length(d2);
+  vec2 px = vec2(uResolution.y/uResolution.x, 1.)*uProj*.5/vDist, uv = gl_FragCoord.xy/uResolution, off = m == 0 ? nV.xy*bend*.10*e : m == 1 ? -d2*bend*(.10 + .75*r*r*r) : m == 2 ? -d2*bend*.55 : (nV.xy + .35*sin(vG.xy*7.))*bend*.32; off *= px;
+  if (lin(texture2D(tOpaqueDepth, uv + off).r) < vDist - .3) off *= .1;
+  vec4 b = bg(uv + off); vec3 tint = vC.rgb*vC.rgb, c = b.rgb; float a = max(b.a, bg(uv).a);
+  float lit = celRamp(celForm(dot(N, uCelDir))); vec3 own_ = tint*mix(uCelShade, uCelKey, .35 + .65*lit);
+  c = mix(c, c*mix(vec3(1.), tint, .55) + own_*.10, m == 3 ? .9 : .6); c += own_*(m == 0 ? .05 : m == 3 ? .34 : .12);
+  // the swirl: two tones of mist turning in the glass
+  float ph = vE.y; if (swirl > .02 && m != 3) { float an = atan(d2.y, d2.x); vec4 n = texture2D(tBrush, d2*.33 + vec2(ph*.012, .3)); float s = sin(an*2. + r*7. - ph*1.3 + n.r*3.2)*.5 + .5, f = smoothstep(.98, .80, r)*smoothstep(.12, .4, r);
+    float s1 = celStep(.70, s*f, .02), s2 = celStep(.86, s*f, .02); c = mix(c, own_*1.15 + uCelSky*.18, s1*swirl*.42); c = mix(c, own_ + uCelGlint*.35, s2*swirl*.55); }
+  // charge: the vapour lights up and turns faster (Leyden jar)
+  float ch = m == 0 ? vE.w : 0.; if (ch > .01) { vec4 n = texture2D(tBrush, vec2(atan(nV.x, nV.z)*.25 + uTime*.21, vW.y*.28 - uTime*.34)); float k = celStep(.62 - .22*ch, n.r*.75 + n.b*.25, .02); c += vec3(.34, .58, 1.)*k*ch*.85 + vec3(.16, .22, .5)*ch*.4; }
+  // heat (lens)
+  if (m == 2) { float h = vD.x > .01 ? 0. : vE.z, k = celStep(1. - .62*h, 1. - r, .02); c = mix(c, vec3(1., .86, .42)*1.5, k*h*.8); c += vec3(1., .5, .12)*h*.35; }
+  if (m == 3) { // facets: three flat tones, light edges, one that catches the sun as it turns
+    float up = N.y*.5 + .5, tn = celStep(.42, dot(N, normalize(vec3(-.35, .55, .75)))*.5 + .5, .01); c = mix(c*.78, c*1.12 + own_*.16, tn); c += uCelGlint*celStep(.93, dot(reflect(-V, N), normalize(uCelDir + vec3(.0, .25, .35))), .008)*.75; c += tint*uCelSky*up*.12;
+    float ed = min(vG.z - abs(vG.x), vG.w - abs(vG.y)), pw = max(fwidth(ed), .001); c = mix(c, own_ + uCelGlint*.55, (1. - smoothstep(.022 - pw*.5, .022 + pw, ed))*clamp(.05/pw, 0., 1.)); }
+  c += tint*own*(.12 + .55*uNight)*(1. - vD.x);   // its own faint light
+  // contour, inner rim
+  if (m != 3) { float R = m == 2 ? r : e; float o = m == 2 ? .955 : m == 1 ? .74 : .80, li = m == 2 ? .87 : m == 1 ? .60 : .66; c = mix(c, own_*.8 + uCelGlint*.28, celStep(li, R, .02)*(m == 0 ? .5 : .55)); c = mix(c, tint*tint*uCelShade*.75, celStep(o, R, .02)*.8); }
+  // window of light, up on the left, and its answer low on the right
+  float w = 0.; if (m == 1 || m == 2) { float k = m == 2 ? 1.06 : 1.; w = arc(d2, 2.36, .50, .69*k, .085); w = max(w, 1. - celStep(.055, length(d2 - vec2(-.10, .70)*k), .01)); w = max(w, .45*arc(d2, -.72, .48, .80*k, .030)); }
+  else if (m == 0) { float x = nV.x; w = (1. - celStep(.075, abs(x + .56), .01))*celStep(-.55, nV.y, .02); w = max(w, .8*(1. - celStep(.022, abs(x + .36), .008))); w = max(w, .4*(1. - celStep(.03, abs(x - .72), .01))); w *= 1. - .85*celStep(.75, abs(nV.y), .02); }
+  c = mix(c, uCelGlint*1.05 + .04, w*.92);
+  if (vD.x > .003) { float l = dot(c, vec3(.33)); c = mix(c, (vD.y < 1.5 ? vec3(.8, .62, .2) : vD.y < 3.5 && vD.y > 2.5 ? vec3(.86, .74, .22) : vec3(.8, .84, .92))*l, vD.x*.55); }
+  float rim = celStep(.62, e, .03); c += vec3(1., .70, .22)*rim*vD.z*.35 + vec3(1., .80, .42)*rim*vE.x*.6; c = mix(c, vec3(1., .95, .8), clamp(vD.w, 0., 1.)*.6);
+  gl_FragColor = vec4(max(c, vec3(0.)), mix(1., clamp(max(a, .30 + .5*celStep(.6, e, .05) + w), 0., 1.), uIcon));
 }`;
 let mat: THREE.ShaderMaterial | null = null;
 export const GLASS_ICON = { value: 0 };
 export function glassMaterial(): THREE.ShaderMaterial {
-  return (mat ??= new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...SKY_UNIFORMS, tOpaque: U.tOpaque, tOpaqueDepth: U.tOpaqueDepth, uResolution: U.uResolution, uCamNearFar: U.uCamNearFar, uSunDir: U.uSunDir, uSunColor: U.uSunColor, uSkyMid: U.uSkyMid, uTime: U.uTime, uNight: U.uNight, tNz: { value: noiseTexture() }, uIcon: GLASS_ICON, uProj: { value: 3.73 } } }));
+  return (mat ??= new THREE.ShaderMaterial({ name: 'tower-glass', vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...CEL_UNIFORMS, tOpaque: U.tOpaque, tOpaqueDepth: U.tOpaqueDepth, uResolution: U.uResolution, uCamNearFar: U.uCamNearFar, uTime: U.uTime, uNight: U.uNight, tBrush: { value: brushTexture() }, uIcon: GLASS_ICON, uProj: { value: 3.73 } } }));
 }
 /** keep the refraction scale right when the fov changes */
 export function glassFov(cam: THREE.PerspectiveCamera): void { if (mat) mat.uniforms.uProj.value = cam.projectionMatrix.elements[5]; }
