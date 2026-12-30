@@ -35,7 +35,7 @@ Bows aim and shoot by themselves at the nearest pest, preferring ones at the Lam
 |---|---|---|---|---|---|
 | Linnea | 0 | 100 | long range, crits | Arrow Rain | The Wild Hunt: a spectral stag runs the road |
 | Tinn | 4 | 145 | slow, piercing bolts | Punch Bolt | Hold the Line: four guards and shields |
-| Flint | 10 | 88 | burning, stacks three times | Strike: dash through, leaving fire | Bonfire |
+| Flint | 10 | 92 | burning, stacks three times | Strike: dash through, leaving fire | Bonfire |
 | Nål | 18 | 95 | needle bounces twice | Stitch: linked pests share 45 % of damage | Patchwork: heals heroes and Lamp, revives, repairs |
 
 R charges over 65–75 s of wave time, quicker near dying pests.

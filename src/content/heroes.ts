@@ -58,7 +58,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     bow: { name: l('Crossbow', 'Armbrøst'), desc: l('Heavy bolts that pass through up to four pests in a line and care little for armour.', 'Tunge bolter som går gjennom opptil fire skadedyr på rad, og som bryr seg lite om panser.') },
     q: { name: l('Punch Bolt', 'Dundrebolt'), cd: 9, desc: l('One enormous bolt through everything in a line. What survives is moved back a good way.', 'Én diger bolt gjennom alt på rekke. Det som overlever, blir flyttet et godt stykke tilbake.') },
     r: { name: l('Hold the Line', 'Hold linja'), cd: 75, desc: fill(l('Four tin guards block the road for {dur} seconds, and every hero is harder to dent.', 'Fire tinnvakter sperrer veien i {dur} sekunder, og alle heltene blir vanskeligere å bulke.'), { dur: A.holdLine.dur }) },
-    stars: 4, hp: 145, speed: 5.5, range: 10.5, dmg: 31.5, period: 1.28, arrow: 'bolt', arrowSpeed: 34, crit: 0.05, critMul: 2, pierce: 3, bounce: 0, bounceMul: 0, ap: 6, burn: 0, burnT: 0, knock: 0.35,
+    stars: 4, hp: 145, speed: 5.5, range: 10.5, dmg: 29, period: 1.28, arrow: 'bolt', arrowSpeed: 34, crit: 0.05, critMul: 2, pierce: 3, bounce: 0, bounceMul: 0, ap: 6, burn: 0, burnT: 0, knock: 0.35,
     ratings: { power: 4, reach: 3, crowd: 4, toughness: 5, support: 2 },
   },
   flint: {
@@ -67,7 +67,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     bow: { name: l('Tinder Bow', 'Fyrbue'), desc: l('Arrows that set pests alight. The fire stacks three times.', 'Piler som setter fyr på skadedyr. Ilden kan bygges opp i tre lag.') },
     q: { name: l('Strike', 'Fyr løs'), cd: 7, desc: l('Dash along the ground like a match along its box. The trail keeps burning.', 'Suser langs bakken som en fyrstikk langs esken. Sporet brenner videre.') },
     r: { name: l('Bonfire', 'Bål'), cd: 65, desc: l('Everything around him catches fire at once. He says it was on purpose.', 'Alt rundt ham tar fyr på én gang. Han sier det var meningen.') },
-    stars: 10, hp: 88, speed: 6.5, range: 10, dmg: 8.5, period: 0.56, arrow: 'firearrow', arrowSpeed: 27, crit: 0.05, critMul: 2, pierce: 0, bounce: 0, bounceMul: 0, ap: 0, burn: 5.8, burnT: 3, knock: 0,
+    stars: 10, hp: 92, speed: 6.5, range: 10, dmg: 9, period: 0.56, arrow: 'firearrow', arrowSpeed: 27, crit: 0.05, critMul: 2, pierce: 0, bounce: 0, bounceMul: 0, ap: 0, burn: 6.1, burnT: 3, knock: 0,
     ratings: { power: 5, reach: 2, crowd: 4, toughness: 2, support: 1 },
   },
   naal: {
@@ -76,7 +76,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     bow: { name: l('Needle Bow', 'Nålebue'), desc: l('The thread pulls each needle on to two more pests nearby.', 'Tråden drar hver nål videre til to skadedyr til i nærheten.') },
     q: { name: l('Stitch', 'Sy sammen'), cd: 11, desc: fill(l('Sews up to {n} pests together. They slow down, and what hurts one hurts them all.', 'Syr sammen opptil {n} skadedyr. De sakker farten, og det som skader én, skader alle.'), { n: A.stitch.n }) },
     r: { name: l('Patchwork', 'Lappeteppe'), cd: 70, desc: l('Mends and shields every hero, the Lamp, and whatever else is coming apart.', 'Lapper og skjermer alle helter, Lampen og det meste annet som er i ferd med å gå opp i sømmene.') },
-    stars: 18, hp: 95, speed: 6.1, range: 10, dmg: 9.5, period: 0.56, arrow: 'needle', arrowSpeed: 32, crit: 0.05, critMul: 2, pierce: 0, bounce: 2, bounceMul: 0.7, ap: 0, burn: 0, burnT: 0, knock: 0,
+    stars: 18, hp: 95, speed: 6.1, range: 10, dmg: 10.6, period: 0.56, arrow: 'needle', arrowSpeed: 32, crit: 0.05, critMul: 2, pierce: 0, bounce: 2, bounceMul: 0.7, ap: 0, burn: 0, burnT: 0, knock: 0,
     ratings: { power: 3, reach: 3, crowd: 4, toughness: 3, support: 5 },
   },
 };
