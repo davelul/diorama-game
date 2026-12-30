@@ -1,7 +1,7 @@
 /** Focus navigation for keyboard and gamepad: moves to the nearest control in a direction, by geometry, inside the top-most screen. */
 import { uiBus } from './widgets';
 
-const SEL = 'button:not(:disabled):not([hidden]),input:not(:disabled),[tabindex="0"]';
+const SEL = 'button:not(:disabled):not([hidden]),input:not(:disabled),textarea,[tabindex="0"]';
 type Dir = 'up' | 'down' | 'left' | 'right';
 
 export class FocusNav {
@@ -9,6 +9,11 @@ export class FocusNav {
   private scopes: HTMLElement[] = [];
   constructor(private ui: HTMLElement) {
     ui.addEventListener('pointerdown', () => ui.classList.remove('v-nav'), true);
+    // keys belong to a field while one writes in it, all but the way out
+    ui.addEventListener('keydown', (e) => {
+      const f = e.target; const d = f instanceof HTMLInputElement && f.type === 'text' && /^Arrow(Up|Down)$/.test(e.key) ? (e.key === 'ArrowUp' ? 'up' : 'down') : f instanceof HTMLTextAreaElement && e.key === 'Escape' ? 'down' : null;
+      if (d && !e.isComposing) { e.preventDefault(); this.move(d); }
+    });
   }
   get scope(): HTMLElement | null { return this.scopes[this.scopes.length - 1] ?? null; }
   push(el: HTMLElement): () => void { this.scopes.push(el); return () => { const i = this.scopes.lastIndexOf(el); if (i >= 0) this.scopes.splice(i, 1); }; }
