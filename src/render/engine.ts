@@ -1,7 +1,7 @@
 /**
  * Render engine. One frame:
- *   GPU sims (preRender) → sky IBL (only when the air changed) → sun shadow map (what stands still is kept, see shadows.ts) + low-res copy → OPAQUE (HDR, MSAA) → resolve/copy → depth-derived normals
- *   → AO + colour bleeding (used by materials next frame, reprojected) → REFRACT + FX → volumetrics → composite → bokeh → bloom → develop (film, grade) → AA, sharpen, grain → screen
+ *   GPU sims (preRender) → sky cube (only when the air changed) → sun shadow map (what stands still is kept, see shadows.ts) + low-res copy → OPAQUE (HDR, MSAA; alpha = line strength and normal, see cel.ts) → resolve/copy
+ *   → ink lines, REFRACT + FX → light shafts and glow (small) → develop (air, paint curve, grade) → AA, sharpen, dither → screen
  * Public surface: scene, camera, renderer, quality, sun, lights, focus, sceneRadius, dof, day/night/atmo/air, setAtmosphere/setDay/setQuality, update, render, resize,
  *   warmup, stats, autoScale, rain, setContent, backdrop, debug, clearLevel, dispose.
  */
@@ -19,15 +19,15 @@ import { Backdrop } from './backdrop';
 import { EXPOSURE, syncCel } from './cel';
 import { SURFACE, refreshMaterials } from './surface';
 import './patch'; // installs the surface core on plain Standard/Physical materials
-import { makeBlueNoise, makeNoise2D, makeNoise3D } from './noise';
+import { makeNoise2D } from './noise';
 import { Pass, makeRT, type Uniforms } from './fsq';
-import { GTAO } from './post/gtao';
+import { Ink } from './post/ink';
 import { Fog } from './post/fog';
 import { Bloom } from './post/bloom';
 import { Dof } from './post/dof';
-import { makeComposite, makeDevelop, makeOutput } from './post/final';
+import { makeDevelop, makeOutput } from './post/final';
 
-export type DebugView = '' | 'ao' | 'gi' | 'fog' | 'shadow' | 'depth' | 'normal' | 'nofx' | 'bloom' | 'coc' | 'raw';
+export type DebugView = '' | 'fog' | 'shadow' | 'depth' | 'ink' | 'nofx' | 'noink' | 'bloom' | 'coc' | 'raw';
 
 export class Engine {
   readonly renderer: THREE.WebGLRenderer;
@@ -52,7 +52,7 @@ export class Engine {
   rain: number | null = null;
   /** partial chromatic adaptation 0..1: under a low warm sun the picture is balanced part of the way back, shade goes to the sky's blue and haze stops dyeing everything. Fades out with night and a high sun. 0 = raw light */
   adapt = 1;
-  private readonly wb = new THREE.Color(1, 1, 1); private low = 0;
+  private readonly wb = new THREE.Color(1, 1, 1);
   /** dynamic resolution: keeps the frame under `targetMs` by scaling the internal resolution 0.6–1 */
   autoScale = false; targetMs = 1000 / 60;
   /** smoothed timings; gpuMs is -1 where timer queries are unavailable */
@@ -66,10 +66,10 @@ export class Engine {
   /** world box of the diorama incl. plinth, found automatically after setAtmosphere (or give it with setContent) */
   readonly content = new THREE.Box3(new THREE.Vector3(-30, -6, -26), new THREE.Vector3(30, 14, 26));
   private atmos: Atmosphere; private keyDay = -1;
-  private rtScene!: THREE.WebGLRenderTarget; private rtOpaque!: THREE.WebGLRenderTarget; private rtComp = makeRT({ name: 'composite' }); private rtLdr = makeRT({ type: THREE.UnsignedByteType, name: 'ldr' });
+  private rtScene!: THREE.WebGLRenderTarget; private rtOpaque!: THREE.WebGLRenderTarget; private rtLdr = makeRT({ type: THREE.UnsignedByteType, name: 'ldr' });
   private shared: Uniforms;
-  private gtao: GTAO; private fog: Fog; private bloom = new Bloom(); private bokeh: Dof; private composite: Pass; private develop: Pass; private output: Pass; private dbg: Pass | null = null;
-  private lastDt = 0; private frame = 0; private lost = false; private zero = false; private aoValid = false; private fitIn = 1; private nChildren = 0; private contentRoot: THREE.Object3D | null = null;
+  private ink: Ink; private fog: Fog; private bloom = new Bloom(); private bokeh: Dof; private develop: Pass; private output: Pass; private dbg: Pass | null = null;
+  private lastDt = 0; private frame = 0; private lost = false; private zero = false; private fitIn = 1; private nChildren = 0; private contentRoot: THREE.Object3D | null = null;
   private lastPos = new THREE.Vector3(1e9, 0, 0); private lastDir = new THREE.Vector3(); private focusZ = -1; private vp = new THREE.Matrix4(); private v = new THREE.Vector3();
   private scale = 1; private slow = 0; private fast = 0; private hold = 0; private lastT = 0; private raise = 3; private stalled = false; private shadowDirty = true; private holding = 0; /** newest program at the end of warmup, -1 = not watching */ private born = -1;
   private warming: Promise<void> = Promise.resolve(); /** what the last warmup was given: a new quality level or a restored context needs the same again */ private again: WarmOptions | null = null;
@@ -82,16 +82,16 @@ export class Engine {
     r.setTransparentSort((a: any, b: any) => (a.object.layers.mask & (1 << LAYER.FX) ? 1 : 0) - (b.object.layers.mask & (1 << LAYER.FX) ? 1 : 0) || a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || b.z - a.z || a.id - b.id);
     container.appendChild(r.domElement);
     const cv = r.domElement; cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
-    cv.addEventListener('webglcontextrestored', () => { this.lost = false; this.sky.dirty = true; this.shadowDirty = true; this.aoValid = false; this.tq = null; this.initTimer(); for (const f of this.onRestore) f(); if (this.again) { this.born = -1; void this.warmup({ ...this.again, limit: 8000 }); } });
+    cv.addEventListener('webglcontextrestored', () => { this.lost = false; this.sky.dirty = true; this.shadowDirty = true; this.tq = null; this.initTimer(); for (const f of this.onRestore) f(); if (this.again) { this.born = -1; void this.warmup({ ...this.again, limit: 8000 }); } });
     this.camera.layers.enable(LAYER.REFRACT); this.camera.layers.enable(LAYER.FX);
     this.sun.castShadow = true; this.scene.add(this.sun, this.sun.target);
     this.lights = new LightPool(this.scene, quality.pointLights);
-    const n2 = makeNoise2D(); n2.anisotropy = 2; U.tNoise.value = n2; const blue = makeBlueNoise();
+    const n2 = makeNoise2D(); n2.anisotropy = 2; U.tNoise.value = n2;
     this.shared = { uProj: { value: new THREE.Vector4(1, 1, 1, 400) }, uZRef: { value: 0 }, uInvView: { value: this.camera.matrixWorld }, uCamPos: U.uCamPos, uSunDir: U.uSunDir, uDof: { value: new THREE.Vector4(40, 0, 1, 0) } };
     this.sky = new SkyEnv();
     this.shadow = new SunShadow(this.sun); this.backdrop = new Backdrop(this.sky); this.scene.add(this.backdrop.group);
-    this.gtao = new GTAO(this.shared); this.fog = new Fog(this.shared, this.gtao.geo.texture, makeNoise3D(), blue, this.shadow.tall.texture); this.bokeh = new Dof(this.shared);
-    this.composite = makeComposite(this.shared, this.fog.u); this.develop = makeDevelop(this.shared, this.fog.u); this.output = makeOutput(blue);
+    this.ink = new Ink(this.shared); this.scene.add(this.ink.mesh); this.fog = new Fog(this.shared, this.shadow.tall.texture); this.bokeh = new Dof(this.shared);
+    this.develop = makeDevelop(this.shared, this.fog.u); this.output = makeOutput();
     this.atmos = new Atmosphere([DEFAULT_ATMO]); this.air = this.atmos.air;
     this.applyQuality(); this.setAtmosphere([DEFAULT_ATMO]); this.initTimer(); this.resize();
     if (typeof location !== 'undefined') this.debug = (new URLSearchParams(location.search).get('dbg') ?? '') as DebugView;
@@ -107,14 +107,13 @@ export class Engine {
     const q = this.quality; setDetail(q.name);
     SURFACE.taps = q.shadowTaps;
     this.shadow.setSize(Math.min(q.shadow, this.renderer.capabilities.maxTextureSize)); this.shadow.shares = q.shadowShares; this.shadow.sway = q.shadowSway; this.shadow.reset(); this.shadowDirty = true;
-    this.gtao.configure(...q.aoTaps); this.shadow.shafts = !!q.volumetrics; if (q.volumetrics) this.fog.configure(q.fogSteps, q.fogDiv); if (q.dof) this.bokeh.configure(q.dofTaps);
-    this.composite.def('VOLUMETRIC', q.volumetrics ? 1 : undefined); this.develop.def('FOG_ANALYTIC', q.volumetrics ? undefined : 1); this.develop.def('BLOOM', q.bloom ? 1 : undefined); this.develop.def('CA', q.name === 'low' ? undefined : 1);
+    this.shadow.shafts = q.shafts > 0; if (q.shafts) this.fog.configure(q.shafts); if (q.dofTaps) this.bokeh.configure(q.dofTaps); this.bloom.configure(q.glow);
+    this.develop.def('SHAFTS', q.shafts ? 1 : undefined); this.develop.def('LENS', q.dofTaps ? 1 : undefined);
     this.rtScene?.dispose(); this.rtOpaque?.dispose();
     const o = { type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace } as const;
     this.rtScene = new THREE.WebGLRenderTarget(4, 4, { ...o, samples: Math.min(q.msaa, this.renderer.capabilities.maxSamples), depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
     this.rtOpaque = new THREE.WebGLRenderTarget(4, 4, { ...o, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
-    this.rtOpaque.texture.generateMipmaps = q.ssr; this.rtOpaque.texture.minFilter = q.ssr ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; // rough reflections and refractions read a blurrier mip
-    U.tOpaque.value = this.rtOpaque.texture; U.tOpaqueDepth.value = this.rtOpaque.depthTexture!; this.aoValid = false;
+    U.tOpaque.value = this.rtOpaque.texture; U.tOpaqueDepth.value = this.rtOpaque.depthTexture!;
   }
   setAtmosphere(keys: AtmoKey[]): void { this.atmosphere = keys; this.atmos.set(keys); this.keyDay = -1; this.sky.dirty = true; this.fitIn = 1; this.focusZ = -1; this.setDay(this.day); }
 
@@ -132,7 +131,7 @@ export class Engine {
     // white balance: what a grey card half in sun, half in sky light would measure, corrected about halfway and only when it is warm
     const day01 = 1 - sstep(0.25, 0.8, a.night), S = a.sunColor, M = a.skyMid, i = a.sunI * 0.6, j = a.skyI * 1.05, r = S.r * i + M.r * j, g = S.g * i + M.g * j, b = S.b * i + M.b * j;
     const k = 0.45 * this.adapt * day01 * clamp((r / Math.max(b, 1e-4) - 1.05) / 0.6, 0, 1), wr = Math.max(r, 1e-4) ** -k, wg = Math.max(g, 1e-4) ** -k, wb = Math.max(b, 1e-4) ** -k, n = 1 / (wr * 0.2126 + wg * 0.7152 + wb * 0.0722);
-    this.wb.setRGB(wr * n, wg * n, wb * n); this.low = this.adapt * day01 * (1 - sstep(0.35, 0.75, a.sunDir.y));
+    this.wb.setRGB(wr * n, wg * n, wb * n);
   }
 
   /** Tell the engine what the diorama is (plinth included). Optional: otherwise everything opaque in the scene at load time is measured. */
@@ -157,9 +156,9 @@ export class Engine {
     const w = Math.max(2, cw), h = Math.max(2, ch), pr = Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio);
     this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false);
     const W = Math.max(2, Math.floor(w * pr * this.scale)), H = Math.max(2, Math.floor(h * pr * this.scale)), q = this.quality;
-    this.rtScene.setSize(W, H); this.rtOpaque.setSize(W, H); this.rtComp.setSize(W, H); this.rtLdr.setSize(W, H);
-    this.gtao.setSize(W, H); if (q.volumetrics) this.fog.setSize(W, H); this.bloom.setSize(W, H); if (q.dof) this.bokeh.setSize(W, H);
-    U.uResolution.value.set(W, H); this.develop.u.uAspect.value = w / h; this.stats.scale = this.scale; this.aoValid = false;
+    this.rtScene.setSize(W, H); this.rtOpaque.setSize(W, H); this.rtLdr.setSize(W, H);
+    this.ink.resize(H); if (q.shafts) this.fog.setSize(W, H); this.bloom.setSize(W, H); if (q.dofTaps) this.bokeh.setSize(W, H);
+    U.uResolution.value.set(W, H); this.develop.u.uAspect.value = w / h; this.stats.scale = this.scale;
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
 
@@ -203,7 +202,7 @@ export class Engine {
     cam.getWorldDirection(this.v); const cut = this.lastPos.distanceToSquared(U.uCamPos.value) > 25 || this.v.dot(this.lastDir) < 0.965; this.lastPos.copy(U.uCamPos.value); this.lastDir.copy(this.v);
     let fz = this.dof.focusDistance > 0 ? this.dof.focusDistance : this.v.dot(this.focus) - this.v.dot(U.uCamPos.value); fz = clamp(fz, cam.near + 0.5, cam.far * 0.8);
     this.focusZ = cut || this.focusZ < 0 ? fz : damp(this.focusZ, fz, 5, this.lastDt); sh.uZRef.value = this.focusZ;
-    const ap = Math.max(0, this.dof.aperture), band = this.dof.band ?? this.focusZ * 0.30 * clamp((0.32 / Math.max(ap, 0.01)) ** 1.1, 0.08, 1), dof = q.dof && this.dof.enabled && ap > 0.001;
+    const ap = Math.max(0, this.dof.aperture), band = this.dof.band ?? this.focusZ * 0.30 * clamp((0.32 / Math.max(ap, 0.01)) ** 1.1, 0.08, 1), dof = q.dofTaps > 0 && this.dof.enabled && ap > 0.32;   // in play and in most shots everything is drawn sharp; only photo mode and close-ups open the lens
     sh.uDof.value.set(this.focusZ, ap * 0.075 / (1 + 0.5 * ap), band, 0.005 + 0.0145 * Math.min(ap, 1));
     // --- content bounds: measured on the first frames after a level is set
     const nc = this.scene.children.length; if (this.fitIn > 0 || (this.frame < 40 && nc !== this.nChildren)) { this.fitContent(); this.fitIn = 0; } this.nChildren = nc;
@@ -212,28 +211,21 @@ export class Engine {
     const auto = this.scene.matrixWorldAutoUpdate; if (auto) this.scene.updateMatrixWorld(); this.scene.matrixWorldAutoUpdate = false;
     r.setRenderTarget(null); this.shadow.render(r, this.scene, this.content, a.sunDir, this.frame, q.shadowEvery, cut || this.shadowDirty); this.shadowDirty = false;
     // --- opaque
-    const mask = cam.layers.mask; U.uAO.value.x = q.ao && this.aoValid && !cut ? 1 : 0; U.uAO.value.z = this.aoValid && !cut ? 1 : 0;
+    const mask = cam.layers.mask;
     r.setRenderTarget(this.rtScene); r.clear(); cam.layers.mask = 1 << LAYER.OPAQUE; r.render(this.scene, cam);
     r.copyTextureToTexture(this.rtScene.texture, this.rtOpaque.texture); r.copyTextureToTexture(this.rtScene.depthTexture!, this.rtOpaque.depthTexture!);
     U.uReproj.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    if (q.ao) { this.gtao.renderGeo(r, this.rtOpaque.depthTexture!); this.gtao.render(r, this.rtOpaque.texture, this.rtOpaque.depthTexture!, clamp(this.sceneRadius * 0.1, 1.4, 4.4)); }
-    this.aoValid = true;
-    // --- glass, water, particles
-    U.uAO.value.x = 0; U.uAO.value.z = 1;
+    // --- ink, glass, water, particles
+    this.ink.mesh.visible = this.debug !== 'noink'; this.ink.line.z = this.focusZ * 1.15;
     r.setRenderTarget(this.rtScene); cam.layers.mask = (1 << LAYER.REFRACT) | (1 << LAYER.FX); r.render(this.scene, cam);
     cam.layers.mask = mask; this.scene.matrixWorldAutoUpdate = auto;
-    // --- medium, lens, film
-    this.fog.sync(a, this.lights, this.low); const depth = this.rtScene.depthTexture!; let src = this.rtScene.texture;
-    if (q.volumetrics) {
-      this.gtao.renderGeo(r, depth); this.fog.render(r);
-      const c = this.composite.u; c.t.value = src; c.tDepth.value = depth; c.tFog.value = this.fog.texture; c.tGeo.value = this.gtao.geo.texture; this.composite.render(r, this.rtComp); src = this.rtComp.texture;
-    }
-    const raw = this.debug === 'nofx' || this.debug === 'raw';
-    if (dof && !raw) this.bokeh.render(r, src, depth); if (q.bloom) this.bloom.render(r, src);
-    const d = this.develop, u = d.u; d.def('DOF', dof && !raw ? 1 : undefined);
-    u.t.value = src; u.tDepth.value = depth; u.tDof.value = this.bokeh.texture; u.tBloom.value = this.bloom.texture; u.uExposure.value = a.exposure * EXPOSURE; u.uSat.value = a.sat; u.uContrast.value = a.contrast; u.uVignette.value = a.vignette; u.uBloom.value = raw ? 0 : clamp(0.055 * a.bloom, 0, 0.4); u.uTint.value.copy(a.tint).multiply(this.wb); u.uLift.value.copy(a.lift);
+    // --- air, lens, glow, paint
+    this.fog.sync(a, this.lights); const depth = this.rtScene.depthTexture!, src = this.rtScene.texture, raw = this.debug === 'nofx' || this.debug === 'raw', X = a.exposure * EXPOSURE;
+    if (q.shafts) this.fog.render(r, depth); if (dof && !raw) this.bokeh.render(r, src, depth); this.bloom.render(r, src, X);
+    const d = this.develop, u = d.u; u.uLens.value = dof && !raw ? 1 : 0;
+    u.t.value = src; u.tDepth.value = depth; u.tDof.value = this.bokeh.texture; u.tBloom.value = this.bloom.texture; u.tAir.value = this.fog.texture; u.uExposure.value = X; u.uSat.value = a.sat; u.uContrast.value = a.contrast; u.uVignette.value = a.vignette; u.uBloom.value = raw ? 0 : clamp(0.55 * a.bloom, 0, 1.4); u.uTint.value.copy(a.tint).multiply(this.wb); u.uLift.value.copy(a.lift);
     d.render(r, this.rtLdr);
-    const o = this.output.u; o.t.value = this.rtLdr.texture; o.uSharp.value = this.scale < 1 ? 0.15 : 0.08; o.uJit.value.set((this.frame * 23) % 64, (this.frame * 41) % 64); this.output.render(r, null);
+    const o = this.output.u; o.t.value = this.rtLdr.texture; o.uSharp.value = this.scale < 1 ? 0.12 : 0.05; this.output.render(r, null);
     if (this.debug && !raw) this.debugView();
     if (query) (r.getContext() as WebGL2RenderingContext).endQuery(this.tq!.ext.TIME_ELAPSED_EXT), this.tq!.busy.push(query);
     this.frame++; const i = r.info; this.stats.calls = i.render.calls; this.stats.tris = i.render.triangles; this.stats.programs = i.programs?.length ?? 0;
@@ -241,9 +233,9 @@ export class Engine {
     this.dynamicScale(t0, performance.now() - t0);
   }
   private debugView(): void {
-    this.dbg ??= new Pass('debug', /* glsl */`uniform sampler2D t; uniform int mode; uniform vec4 uProj; uniform float uZRef; uniform vec4 uDof;
-      void main(){ vec4 c = textureLod(t, vUv, 0.0); vec3 v = c.rgb; if (mode == 1) v = c.aaa; else if (mode == 2) v = c.rgb * 2.0; else if (mode == 3) v = c.rgb * 2.0 + (1.0 - c.a) * vec3(0.2, 0.0, 0.0); else if (mode == 4) v = vec3(c.g * 0.5 + 0.5); else if (mode == 5) v = vec3(fract((c.a + uZRef) / 10.0)); else if (mode == 6) v = c.rgb * 0.5 + 0.5; o = vec4(pow(max(v, vec3(0.0)), vec3(mode == 6 || mode == 1 ? 1.0 : 1.0 / 2.2)), 1.0); }`, { t: { value: null }, mode: { value: 0 }, uProj: this.shared.uProj, uZRef: this.shared.uZRef, uDof: this.shared.uDof });
-    const m = { ao: [1, this.gtao.full.texture], gi: [2, this.gtao.full.texture], fog: [3, this.fog.texture], shadow: [4, this.shadow.lo.texture], depth: [5, this.gtao.geo.texture], normal: [6, this.gtao.geo.texture], bloom: [0, this.bloom.texture], coc: [0, this.bokeh.texture] } as Record<string, [number, THREE.Texture]>;
+    this.dbg ??= new Pass('debug', /* glsl */`uniform sampler2D t; uniform int mode; uniform vec4 uProj;
+      void main(){ vec4 c = textureLod(t, vUv, 0.0); vec3 v = c.rgb; if (mode == 1) { float a = c.a * 7.2165; v = c.a < 0.004 || c.a > 0.985 ? vec3(0.0) : vec3(fract(a), (floor(a) + 1.0) / 7.0, 0.3); } else if (mode == 4) v = vec3(c.g * 0.5 + 0.5); else if (mode == 5) v = vec3(fract(uProj.z * uProj.w / (uProj.w - c.r * (uProj.w - uProj.z)) / 10.0)); o = vec4(pow(max(v, vec3(0.0)), vec3(1.0 / 2.2)), 1.0); }`, { t: { value: null }, mode: { value: 0 }, uProj: this.shared.uProj });
+    const m = { ink: [1, this.rtOpaque.texture], fog: [0, this.fog.texture], shadow: [4, this.shadow.lo.texture], depth: [5, this.rtOpaque.depthTexture!], bloom: [0, this.bloom.texture], coc: [0, this.bokeh.texture] } as Record<string, [number, THREE.Texture]>;
     const e = m[this.debug]; if (!e) return; this.dbg.u.mode.value = e[0]; this.dbg.u.t.value = e[1]; this.dbg.render(this.renderer, null);
   }
 
@@ -259,22 +251,21 @@ export class Engine {
     if (this.lost || this.again !== o) return; const r = this.renderer, q = this.quality, extra = (o.extra ?? []).filter((x) => !x.parent); this.born = -1; this.holding++;
     try {
       SURFACE.wet ||= !!o.wet || U.uWetness.value > 0.02; SURFACE.water ||= U.uWaterY.value > -999; if (extra.length) this.scene.add(...extra);
-      for (const p of [...(q.ao || q.volumetrics ? this.gtao.passes() : []), ...(q.volumetrics ? [...this.fog.passes(), this.composite] : []), ...(q.dof ? this.bokeh.passes() : []), ...this.bloom.passes(), this.output]) p.compile(r, p === this.output ? null : this.rtComp);
-      for (const d of q.dof ? [1, undefined] : [undefined]) { this.develop.def('DOF', d); this.develop.compile(r, this.rtComp); }   // photo mode opens the lens, play may close it
+      for (const p of [...(q.shafts ? this.fog.passes() : []), ...(q.dofTaps ? this.bokeh.passes() : []), ...this.bloom.passes(), this.develop, this.output]) p.compile(r, p === this.output ? null : this.rtLdr);
       r.setRenderTarget(this.rtScene); r.compile(this.scene, this.camera); r.setRenderTarget(null);
       // the driver links in the background; asked too early it would block. Not compileAsync: that never returns if a material is disposed meanwhile
       const ready = (): boolean => (r.info.programs ?? []).every((p) => (p as unknown as { isReady(): boolean }).isReady());
       for (const t = performance.now(); !ready() && performance.now() - t < (o.limit ?? 30000);) { await new Promise((f) => setTimeout(f, 12)); if (this.lost || this.again !== o) return; }
       const undo = this.rehearse(), dt = this.lastDt; this.lastDt ||= 1 / 60; try { this.draw(); } finally { this.lastDt = dt; undo(); }
       for (let i = 0; i < 3; i++) for (const f of this.preRender) f(r, 1 / 60);   // simulations: some passes take turns, some wait until their water has been seen
-      this.aoValid = false; this.shadow.reset(); this.stats.late = 0; for (const p of r.info.programs ?? []) this.born = Math.max(this.born, idOf(p));
+      this.shadow.reset(); this.stats.late = 0; for (const p of r.info.programs ?? []) this.born = Math.max(this.born, idOf(p));
     } catch (e) { if (!r.getContext().isContextLost()) throw e;   // a dead context cannot compile; the restored one starts over
     } finally { for (const x of extra) x.removeFromParent(); this.lastT = 0; this.holding--; }
   }
   /** Dress rehearsal: for one frame everything is on stage, lens open, drawn into a single pixel. Colour and shadow programs get linked, buffers uploaded. Returns the way back. */
   private rehearse(): () => void {
     const undo: (() => void)[] = [], seen = new Set<THREE.BufferGeometry>(), lit = new Set<THREE.Object3D>(), rt = this.rtScene, lens = { ...this.dof };
-    rt.scissorTest = true; rt.scissor.set(0, 0, 1, 1); this.dof.enabled = true; this.dof.aperture = 0.3; undo.push(() => { rt.scissorTest = false; rt.scissor.set(0, 0, rt.width, rt.height); Object.assign(this.dof, lens); });
+    rt.scissorTest = true; rt.scissor.set(0, 0, 1, 1); this.dof.enabled = true; this.dof.aperture = 0.5; undo.push(() => { rt.scissorTest = false; rt.scissor.set(0, 0, rt.width, rt.height); Object.assign(this.dof, lens); });
     this.scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lit.add(o); });   // a hidden light stays out: the number of lights is part of every program
     this.scene.traverse((o) => {
       const m = o as THREE.InstancedMesh, l = o as THREE.LOD, on = (o as THREE.Light).isLight ? lit.has(o) : true, v = o.visible, f = o.frustumCulled, g = m.geometry as THREE.InstancedBufferGeometry | undefined;
@@ -300,8 +291,8 @@ export class Engine {
     this.born = hi;
   }
   /** Remove level content between runs (keeps lights). */
-  clearLevel(): void { this.shadow.reset(); this.born = -1; this.again = null; this.lights.clear(); this.preRender.clear(); this.contentRoot = null; this.fitIn = 1; this.aoValid = false; SURFACE.wet = SURFACE.water = false; U.uWetness.value = 0; U.uWaterY.value = -1000; this.rain = null; }
-  dispose(): void { for (const x of [this.sky, this.shadow, this.gtao, this.fog, this.bloom, this.bokeh, this.composite, this.develop, this.output, this.rtScene, this.rtOpaque, this.rtComp, this.rtLdr]) x.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); }
+  clearLevel(): void { this.shadow.reset(); this.born = -1; this.again = null; this.lights.clear(); this.preRender.clear(); this.contentRoot = null; this.fitIn = 1; SURFACE.wet = SURFACE.water = false; U.uWetness.value = 0; U.uWaterY.value = -1000; this.rain = null; }
+  dispose(): void { for (const x of [this.sky, this.shadow, this.ink, this.fog, this.bloom, this.bokeh, this.develop, this.output, this.rtScene, this.rtOpaque, this.rtLdr]) x.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); }
 }
 
 interface WarmOptions { /** unparented objects wearing what only appears later */ extra?: THREE.Object3D[]; /** rain or puddles may come later in the day */ wet?: boolean; /** ms to wait for the driver before going on regardless */ limit?: number }

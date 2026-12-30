@@ -1,30 +1,12 @@
-/** Medium composite (linear HDR) and the final develop: lens → film curve → grade, then FXAA + sharpen + grain + dither at output resolution. */
+/** The last two passes: develop (air + lens + glow → paint curve → grade), then edge AA + light sharpening + dither to the screen. */
 import * as THREE from 'three';
 import { Pass, type Uniforms } from '../fsq';
 import { GLSL_COC } from './dof';
-import { GLSL_FOGBOX } from './fog';
+import { GLSL_AIR } from './fog';
 
-/** scene × transmittance + in-scatter. Volumetrics are low-res: pick by depth so haze never leaks across silhouettes. */
-export const makeComposite = (shared: Uniforms, fog: Uniforms): Pass => new Pass('composite', /* glsl */`
-  uniform sampler2D t, tDepth, tFog, tGeo; uniform vec4 uProj; uniform float uZRef;
-  #ifdef VOLUMETRIC
-  vec4 fogAt(float z){
-    vec2 fs = vec2(textureSize(tFog, 0)), f = vUv * fs - 0.5, b = floor(f), r = f - b; vec4 s = vec4(0.0); float w = 0.0;
-    for (int i = 0; i < 4; i++) { vec2 c = vec2(i & 1, i >> 1), uv = (b + c + 0.5) / fs; float bl = mix(1.0 - r.x, r.x, c.x) * mix(1.0 - r.y, r.y, c.y);
-      float k = (bl + 0.01) / (0.15 + abs(textureLod(tGeo, uv, 0.0).a + uZRef - z)); s += textureLod(tFog, uv, 0.0) * k; w += k; }
-    return s / w;
-  }
-  #endif
-  void main(){ vec3 c = textureLod(t, vUv, 0.0).rgb; float d = textureLod(tDepth, vUv, 0.0).r, z = uProj.z * uProj.w / (uProj.w - d * (uProj.w - uProj.z));
-    #ifdef VOLUMETRIC
-      vec4 f = fogAt(z); c = c * f.a + f.rgb;
-    #endif
-    c = max(c, vec3(0.0)); if (!(c.r + c.g + c.b < 1e6)) c = vec3(0.0); o = vec4(c, 1.0); }`,
-  { t: { value: null }, tDepth: { value: null }, tFog: { value: null }, tGeo: { value: null }, uProj: shared.uProj, uZRef: shared.uZRef });
-
-export const GLSL_FILM = /* glsl */`
+export const GLSL_PAINT = /* glsl */`
 // Paint, not film: colours arrive on screen as they were mixed. Only what is brighter than paper bends over, keeping its hue, and burns to white at the very top.
-vec3 film(vec3 c, float contrast, float sat){
+vec3 paint(vec3 c, float contrast, float sat){
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(vec3(0.0), mix(vec3(l), c, 1.10 * sat));
   float m = max(c.r, max(c.g, c.b)), k = 0.72, t = m > k ? k + (1.0 - k) * (1.0 - exp(-(m - k) / 0.42)) : m; c *= t / max(m, 1e-5);
   c = mix(c, vec3(t), 0.85 * smoothstep(1.6, 9.0, m));
@@ -33,49 +15,39 @@ vec3 film(vec3 c, float contrast, float sat){
 }`;
 
 export const makeDevelop = (shared: Uniforms, fog: Uniforms): Pass => new Pass('develop', /* glsl */`
-  ${GLSL_COC}${GLSL_FILM}
-  uniform sampler2D t, tDepth, tBloom, tDof; uniform float uExposure, uSat, uContrast, uVignette, uBloom, uCA, uAspect; uniform vec3 uTint, uLift;
-  #ifdef FOG_ANALYTIC
-    ${GLSL_FOGBOX}
-    uniform mat4 uInvView; uniform vec3 uCamPos, uSunDir;
-  #endif
+  ${GLSL_COC}${GLSL_PAINT}${GLSL_AIR}
+  uniform sampler2D t, tDepth, tBloom, tDof, tAir; uniform float uExposure, uSat, uContrast, uVignette, uBloom, uLens, uAspect; uniform vec3 uTint, uLift; uniform mat4 uInvView; uniform vec3 uCamPos, uSunDir;
   void main(){
-    vec2 q = vUv - 0.5; float r2 = dot(q * vec2(uAspect, 1.0), q * vec2(uAspect, 1.0)) / (0.25 * (uAspect * uAspect + 1.0));
-    vec2 ca = q * r2 * uCA; vec3 c = textureLod(t, vUv, 0.0).rgb; float z = linZ(textureLod(tDepth, vUv, 0.0).r);
-    #ifdef CA
-      c.r = textureLod(t, vUv + ca, 0.0).r; c.b = textureLod(t, vUv - ca, 0.0).b;
+    vec3 c = textureLod(t, vUv, 0.0).rgb; if (!(c.r + c.g + c.b < 1e6)) c = vec3(0.0); float z = linZ(textureLod(tDepth, vUv, 0.0).r);
+    #ifdef LENS
+      if (uLens > 0.5) { float k = abs(cocOf(z)) * float(textureSize(t, 0).y); vec2 hp = 0.5 / vec2(textureSize(tDof, 0));
+        vec4 d = (textureLod(tDof, vUv + hp, 0.0) + textureLod(tDof, vUv - hp, 0.0) + textureLod(tDof, vUv + vec2(hp.x, -hp.y), 0.0) + textureLod(tDof, vUv - vec2(hp.x, -hp.y), 0.0)) * 0.25; c = mix(c, d.rgb, max(smoothstep(0.7, 2.6, k), d.a)); }
     #endif
-    if (!(c.r + c.g + c.b < 1e6)) c = vec3(0.0);
-    #ifdef DOF
-      float k = abs(cocOf(z)) * float(textureSize(t, 0).y); vec2 hp = 0.5 / vec2(textureSize(tDof, 0));
-      vec4 d = (textureLod(tDof, vUv + ca + hp, 0.0) + textureLod(tDof, vUv + ca - hp, 0.0) + textureLod(tDof, vUv - ca + vec2(hp.x, -hp.y), 0.0) + textureLod(tDof, vUv - ca - vec2(hp.x, -hp.y), 0.0)) * 0.25;
-      c = mix(c, d.rgb, max(smoothstep(0.7, 2.6, k), d.a));
+    vec3 vd = vec3((vUv * 2.0 - 1.0) * uProj.xy, -1.0); float vl = length(vd); vec4 f = airVeil(uCamPos, mat3(uInvView) * (vd / vl), z * vl, uSunDir); c = c * f.a + f.rgb;
+    #ifdef SHAFTS
+      vec3 s = textureLod(tAir, vUv, 0.0).rgb; c += s / (1.0 + 0.6 * dot(c, vec3(0.333)));
     #endif
-    #ifdef FOG_ANALYTIC
-      vec3 vd = vec3((vUv * 2.0 - 1.0) * uProj.xy, -1.0); float vl = length(vd); vec3 rd = mat3(uInvView) * (vd / vl); vec2 bx = fogBox(uCamPos, rd); bx.y = min(bx.y, z * vl);
-      if (bx.y > bx.x) { float y0 = uCamPos.y + rd.y * bx.x - uFog.y, y1 = uCamPos.y + rd.y * bx.y - uFog.y, dy = y1 - y0, a0 = exp(-max(y0, 0.0) / uFog.z), a1 = exp(-max(y1, 0.0) / uFog.z);
-        float od = uFog.x * (bx.y - bx.x) * (abs(dy) > 0.01 ? uFog.z * abs(a0 - a1) / abs(dy) : a0), T = exp(-od); c = c * T + (1.0 - T) * (uFogSun * fogPhase(dot(rd, uSunDir)) * 0.6 + uFogAmb); }
-    #endif
+    c *= uExposure;
     #ifdef BLOOM
-      vec3 b = textureLod(tBloom, vUv, 0.0).rgb; c = mix(c, b, uBloom);
+      vec3 b = textureLod(tBloom, vUv, 0.0).rgb * uBloom; c += b / (1.0 + 0.35 * max(c.r, max(c.g, c.b)));
     #endif
-    c *= uTint * uExposure * (1.0 - uVignette * smoothstep(0.12, 1.25, r2) * 0.95);
-    c = film(c, uContrast, uSat); c = uLift + c * (1.0 - uLift);
+    vec2 q = (vUv - 0.5) * vec2(uAspect, 1.0); c *= uTint * (1.0 - uVignette * 0.55 * smoothstep(0.25, 1.35, dot(q, q) / (0.25 * (uAspect * uAspect + 1.0))));
+    c = paint(c, uContrast, uSat); c = uLift + c * (1.0 - uLift);
     o = vec4(c, sqrt(dot(c, vec3(0.299, 0.587, 0.114))));
   }`, {
-  t: { value: null }, tDepth: { value: null }, tBloom: { value: null }, tDof: { value: null }, uDof: shared.uDof, uProj: shared.uProj, uExposure: { value: 1 }, uSat: { value: 1 }, uContrast: { value: 1 }, uVignette: { value: 0.3 }, uBloom: { value: 0.05 }, uCA: { value: 0.0022 }, uAspect: { value: 1.6 },
+  t: { value: null }, tDepth: { value: null }, tBloom: { value: null }, tDof: { value: null }, tAir: { value: null }, uDof: shared.uDof, uProj: shared.uProj, uExposure: { value: 1 }, uSat: { value: 1 }, uContrast: { value: 1 }, uVignette: { value: 0.3 }, uBloom: { value: 0.05 }, uLens: { value: 0 }, uAspect: { value: 1.6 },
   uTint: { value: new THREE.Color(1, 1, 1) }, uLift: { value: new THREE.Color(0, 0, 0) }, uInvView: shared.uInvView, uCamPos: shared.uCamPos, uSunDir: shared.uSunDir, uFog: fog.uFog, uFogSun: fog.uFogSun, uFogAmb: fog.uFogAmb, uBoxMin: fog.uBoxMin, uBoxMax: fog.uBoxMax,
-}, { BLOOM: 1, CA: 1 });
+}, { BLOOM: 1 });
 
-/** Edge AA on the developed image, light sharpening (also hides upscaling), then grain and dither. */
-export const makeOutput = (blue: THREE.Texture): Pass => new Pass('output', /* glsl */`
-  uniform sampler2D t, tBlue; uniform float uSharp, uGrain; uniform vec2 uJit;
+/** Edge AA on the developed image, light sharpening (also hides upscaling), and a still dither against banding in the sky. No grain. */
+export const makeOutput = (): Pass => new Pass('output', /* glsl */`
+  uniform sampler2D t; uniform float uSharp;
   vec4 T(vec2 u){ return textureLod(t, u, 0.0); }
+  float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
   void main(){
     vec2 px = 1.0 / vec2(textureSize(t, 0)); vec4 M = T(vUv); vec3 c = M.rgb;
     float N = T(vUv + vec2(0, px.y)).a, S = T(vUv - vec2(0, px.y)).a, E = T(vUv + vec2(px.x, 0)).a, W = T(vUv - vec2(px.x, 0)).a;
     float mx = max(M.a, max(max(N, S), max(E, W))), mn = min(M.a, min(min(N, S), min(E, W))), rg = mx - mn;
-    #ifdef FXAA
     if (rg > max(0.045, mx * 0.11)) {
       float NE = T(vUv + px).a, SW = T(vUv - px).a, NW = T(vUv + vec2(-px.x, px.y)).a, SE = T(vUv + vec2(px.x, -px.y)).a;
       float eh = abs(NW + SW - 2.0 * W) + 2.0 * abs(N + S - 2.0 * M.a) + abs(NE + SE - 2.0 * E), ev = abs(NW + NE - 2.0 * N) + 2.0 * abs(W + E - 2.0 * M.a) + abs(SW + SE - 2.0 * S);
@@ -86,13 +58,9 @@ export const makeOutput = (blue: THREE.Texture): Pass => new Pass('output', /* g
       float s1 = hz ? vUv.x - u1.x : vUv.y - u1.y, s2 = hz ? u2.x - vUv.x : u2.y - vUv.y; bool n1 = s1 < s2; float off = -min(s1, s2) / (s1 + s2) + 0.5; bool ok = ((n1 ? e1 : e2) < 0.0) != (M.a - lv < 0.0); off = ok ? off : 0.0;
       float av = (2.0 * (N + S + E + W) + NE + NW + SE + SW) / 12.0, sp = clamp(abs(av - M.a) / rg, 0.0, 1.0); sp = smoothstep(0.0, 1.0, sp); off = max(off, sp * sp * 0.6);
       vec2 f = vUv; if (hz) f.y += off * st; else f.x += off * st; c = T(f).rgb;
-    } else
-    #endif
-    if (uSharp > 0.0) {
+    } else if (uSharp > 0.0) {
       vec3 n = T(vUv + vec2(0, px.y)).rgb, s = T(vUv - vec2(0, px.y)).rgb, e = T(vUv + vec2(px.x, 0)).rgb, w = T(vUv - vec2(px.x, 0)).rgb, lo = min(c, min(min(n, s), min(e, w))), hi = max(c, max(max(n, s), max(e, w)));
       vec3 am = sqrt(clamp(min(lo, 1.0 - hi) / max(hi, vec3(1e-3)), 0.0, 1.0)) * -uSharp; c = clamp((c + (n + s + e + w) * am) / (1.0 + 4.0 * am), lo, hi);
     }
-    vec2 g = vec2(texelFetch(tBlue, ivec2(gl_FragCoord.xy + uJit) & 63, 0).r, texelFetch(tBlue, ivec2(gl_FragCoord.yx + uJit.yx + 29.0) & 63, 0).r);
-    float l = dot(c, vec3(0.3, 0.6, 0.1)); c += (g.x + g.y - 1.0) * uGrain * (0.35 + 1.3 * l * (1.0 - l)) + (g.x - g.y) / 255.0;
-    o = vec4(c, 1.0);
-  }`, { t: { value: null }, tBlue: { value: blue }, uSharp: { value: 0.09 }, uGrain: { value: 0.022 }, uJit: { value: new THREE.Vector2() } }, { FXAA: 1 });
+    o = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
+  }`, { t: { value: null }, uSharp: { value: 0.05 } });
