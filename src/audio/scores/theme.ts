@@ -58,7 +58,7 @@ export const MENU: SceneScore = {
     { id: 'porch', role: 'arp', inst: 'steel', n: 4, lo: 50, hi: 69, pat: 'd - - u d u | d - d u - u', cell: 1, ring: 1.8, vel: 0.5, pan: 0.36, send: 0.25, when: { b: 0.26, in: 'H2 B2' } },
     { id: 'upright', role: 'bass', inst: 'bass', lo: 31, pat: 'R _ _ _ 5 - | R _ _ _ a _', cell: 1, send: 0.1, when: { b: 0.62, in: 'H H2 B2' } },
     { id: 'harp', role: 'arp', inst: 'harp', n: 4, lo: 50, hi: 74, pat: 'R 1 2 3 4 5', cell: 1, ring: 6, vel: 0.5, pan: -0.35, send: 0.45, when: { b: 0.48, out: 'H H2 J', turn: [3, 0, 1] } },
-    { id: 'pad', role: 'pad', inst: 'strings', n: 3, lo: 50, hi: 70, pan: 0, send: 0.4, when: { b: 0.28, out: 'J A' } },
+    { id: 'pad', role: 'pad', inst: 'strings', n: 3, lo: 50, hi: 70, pan: 0, send: 0.4, when: { b: 0.28, out: 'A' } },
     { id: 'silver', role: 'pad', inst: 'ens', n: 3, lo: 62, hi: 79, pan: 0.18, send: 0.5, when: { b: 0.13, in: 'H2' } },
     { id: 'glass', role: 'pad', inst: 'glass', n: 2, lo: 62, hi: 79, pan: 0.2, send: 0.6, when: { b: 0.2, out: 'H H2', turn: [2, 0] } },
     { id: 'dust', role: 'arp', inst: 'celesta', n: 3, lo: 72, hi: 91, pat: '- - - 2 - - | - - - - - - | - 1 - - - 2 | - - - - - -', cell: 1, ring: 6, vel: 0.35, pan: 0.45, send: 0.7, when: { b: 0.4, turn: [3, 1, 2] } },
