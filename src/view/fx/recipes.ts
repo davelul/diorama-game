@@ -150,18 +150,24 @@ export function hit(c: Core, src: string, x: number, y: number, z: number, crit:
   }
 }
 
-/** a pest comes apart: a ring that says "gone", two or three balls of dust, and the parts it was made of */
+/** seconds from the `die` event to the moment the body bursts (view/pests draws the fall and the puff) */
+const POP = 0.22, POP_BIG = 0.38;
+/** … and until a boss has gone down */
+export const FALL = 2.3;
+/** what a pest was made of flies off, at the moment it bursts */
 export function death(c: Core, type: EnemyId, x: number, y: number, z: number, scale: number, few: boolean): void {
-  const r = PEST[type], s = r.size * scale, k = few ? 0.5 : 1, big = s > 2.2, h = y + 0.3 * s; const a = col(r.chip), b = col(r.chip2), l1 = col(r.lint), l2 = col(r.lint2);
-  c.sprites.emit(P.pop, x, h, z, 0, 0, 0, (0.9 + s * 0.5) * (few ? 0.8 : 1), WHITE, col(r.smoke));
-  c.puff(P.dust, big ? 12 : few ? 1.4 : 3, x, big ? h : y + 0.1, z, 2 + s * 0.6, big ? 1.2 + s * 0.3 : 0.5, 0.16 * s, big ? 0.6 + 0.3 * s : 0.5 + 0.3 * s, col(r.smoke), null, 0, big ? 1.4 : 0.85);
-  if (r.chips) c.toss(T.chip, r.chips * 0.7 * k, x, h, z, 2 + s * 0.7, 3.6 + s * 0.6, a, b, 0.95 + s * 0.2);
-  if (r.lints) c.puff(P.lint, r.lints * 0.5 * k, x, h, z, 2.6 + s * 0.4, 2.2 + s * 0.4, 0.2 * s, 0.85 + s * 0.2, l1, l2);
-  if (r.scale) c.puff(P.scale, r.scales * 0.5 * k, x, h, z, 2.6 + s * 0.3, 2.4 + s * 0.3, 0.2 * s, 0.9 + s * 0.2, col(r.scale[0]), col(r.scale[1]));
-  if (r.thing) c.toss(r.thing, (r.n ?? 3) * k, x, h, z, 2.4 + s * 0.4, 4 + s * 0.4, type === 'mouse' ? C_BUTTONS : col('#ecca94'), type === 'mouse' ? undefined : col('#b98a52'));
-  if (type === 'mold') c.puff(P.dust, 4 * k, x, h, z, 1.6, 1.4, 0.4, 0.9, col('#d3e6a0'), col('#8fae62'));
-  if (type === 'spider' || type === 'spiderling') c.puff(WEBLET, type === 'spider' ? 8 : 1, x, h, z, 2.4, 2, 0.3, 1.5, WHITE);
-  if (big) bossFall(c, r, x, h, z, s);
+  const r = PEST[type], s = r.size * scale, big = s > 2.2; if (big) { c.later(FALL, () => { parts(c, type, r, x, y, z, s, 1, 0); bossFall(c, r, x, y + 0.3 * s, z, s); }); return; }
+  parts(c, type, r, x, y, z, s, few ? 0.5 : 1, type === 'stag' ? POP_BIG : POP);
+}
+function parts(c: Core, type: EnemyId, r: Remains, x: number, y: number, z: number, s: number, k: number, t: number): void {
+  const h = y + 0.3 * s, a = col(r.chip), b = col(r.chip2);
+  c.puff(P.dust, s > 2.2 ? 12 : 1.6 * k, x, y + 0.1, z, 2 + s * 0.6, 0.5 + s * 0.3, 0.16 * s, 0.5 + 0.3 * s, col(r.smoke), null, t, s > 2.2 ? 1.4 : 0.85);
+  if (r.chips) c.toss(T.chip, r.chips * 0.7 * k, x, h, z, 2 + s * 0.7, 3.6 + s * 0.6, a, b, 0.95 + s * 0.2, t);
+  if (r.lints) c.puff(P.lint, r.lints * 0.5 * k, x, h, z, 2.6 + s * 0.4, 2.2 + s * 0.4, 0.2 * s, 0.85 + s * 0.2, col(r.lint), col(r.lint2), t);
+  if (r.scale) c.puff(P.scale, r.scales * 0.5 * k, x, h, z, 2.6 + s * 0.3, 2.4 + s * 0.3, 0.2 * s, 0.9 + s * 0.2, col(r.scale[0]), col(r.scale[1]), t);
+  if (r.thing) c.toss(r.thing, (r.n ?? 3) * k, x, h, z, 2.4 + s * 0.4, 4 + s * 0.4, type === 'mouse' ? C_BUTTONS : col('#ecca94'), type === 'mouse' ? undefined : col('#b98a52'), 1, t);
+  if (type === 'mold') c.puff(P.dust, 4 * k, x, h, z, 1.6, 1.4, 0.4, 0.9, col('#d3e6a0'), col('#8fae62'), t);
+  if (type === 'spider' || type === 'spiderling') c.puff(WEBLET, type === 'spider' ? 8 : 1, x, h, z, 2.4, 2, 0.3, 1.5, WHITE, null, t);
 }
 const WEBLET: SpriteDef = { ...P.lint, frames: [FL.WEB] };
 /** the big one: a star over half the road, three rings, then it rains brass for a second */
@@ -321,11 +327,13 @@ export function charm(c: Core, x: number, z: number, rarity: number): void {
 }
 export function charmFx(c: Core, id: string, x: number, z: number, r: number): void {
   const y = c.y(x, z), R = Math.max(1, r);
-  if (/match|sulphur|pennies|fire|ember/.test(id)) { if (R > 3) bonfire(c, x, z, R); else { c.sprites.emit(P.star, x, y + 0.7, z, 0, 1, 0, 1.3, null, col('#ff4a10')); c.puff(P.flame, 3, x, y + 0.2, z, 0.6, 1, 0.2, 1.2); } }
+  if (id === 'powderkegs') { mortar(c, x, y, z, R, false); c.sprites.emit(P.crit, x, y + 0.8, z, 0, 1, 0, 1.8, null, col('#ff4a10')); }
+  else if (id === 'midsummer') { c.sprites.emit(P.crit, x, y + 0.8, z, 0, 0, 0, 1.3, col('#fff0a0'), col('#ff7a1e')); c.puff(P.spark, 14, x, y + 0.7, z, R * 2.4, 5, 0.1, 1.2); c.puff(P.flame, 3, x, y + 0.2, z, 0.8, 1, 0.3, 1.4); c.decals.add(D.RING, x, z, R, col('#ffb03a'), 0.4, { p: 1 }); }
+  else if (/match|sulphur|pennies|fire|ember/.test(id)) { if (R > 3) bonfire(c, x, z, R); else { c.sprites.emit(P.star, x, y + 0.7, z, 0, 1, 0, 1.3, null, col('#ff4a10')); c.puff(P.flame, 3, x, y + 0.2, z, 0.6, 1, 0.2, 1.2); } }
   else if (/snow|cold|frost|ice/.test(id)) { c.decals.add(D.FROSTRING, x, z, Math.max(1.4, R), col('#bfe2ff'), 0.8, { alpha: 0.9 }); c.puff(P.rime, 6, x, y + 0.6, z, 2, 2, 0.3); c.toss(T.ice, 3, x, y + 0.5, z, 2, 3.4, col('#d8efff'), WHITE, 0.8); }
   else if (/button|bead/.test(id)) { c.sprites.emit(P.star, x, y + 0.5, z, 0, 1, 0, 1.3); c.decals.add(D.RING, x, z, R, c.dust, 0.4); c.toss(T.button, 3, x, y + 0.4, z, 2.6, 4, C_BUTTONS); }
   else if (/sock|spark|static|wire/.test(id)) { c.sprites.emit(P.zap, x, y + 0.8, z, 0, 0, 0, 1.5); c.puff(P.cold, 7, x, y + 0.8, z, 5, 3, 0.1); c.flash(x, y + 1, z, '#9cc4ff', 8, 6, 0.15); }
-  else if (/lavender/.test(id)) c.wheel(P.lavender, 5, x, z, 0.5, 0.3, 1.8, 0.4, 0, 1);
+  else if (/lavender|perfume/.test(id)) { c.wheel(P.lavender, 7, x, z, 0.5, 0.3, R * 1.5, 0.4, 0, 1.1); c.puff(P.petal, 5, x, y + 0.8, z, 2, 2.6, 0.3, 0.8, col('#d9b8ff'), col('#8a5fd0')); c.decals.add(D.RING, x, z, R, col('#c9a6ff'), 0.45, { p: 1 }); }
   else if (/thorn/.test(id)) { c.sprites.emit(P.star, x, y + 0.8, z, 0, 0, 0, 1.2, col('#fff0d0'), col('#a8642a')); c.toss(T.sliver, 5, x, y + 0.8, z, 4, 2.4, col('#a86e40'), col('#dcb47c'), 1.2); }
   else if (/key|clock|baton|curtain|encore|echo/.test(id)) { c.decals.add(D.STAVES, x, z, Math.max(2.5, R), col('#ffd45a'), 1); c.wheel(P.foil, 7, x, z, 0.8, 0.8, 1, 2.6, 2); }
   else { c.decals.add(D.RING, x, z, Math.max(1.4, R), col('#ffc93c'), 0.5, { p: 1 }); c.puff(P.foil, 5, x, y + 1, z, 2, 2.6, 0.2); c.sprites.emit(P.pop, x, y + 1, z, 0, 0, 0, 1.2, WHITE, col('#ffc93c')); }

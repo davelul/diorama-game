@@ -59,7 +59,7 @@ void main(){ vec4 c = viewMatrix * vec4(g0.xyz, 1.); float upx = projectionMatri
 const FRAG = /* glsl */`
 varying vec2 vT; varying vec4 vC; varying float vI, vY; uniform sampler2D tGlyph; uniform float uInvExp;
 void main(){ vec2 t = texture(tGlyph, vT).rg; float w = clamp(fwidth(vT.x) * ${W}. * .12, .06, .5), f = smoothstep(.5 - w, .5 + w, t.r), o = smoothstep(.45 - w, .45 + w, t.g);
-  float up = smoothstep(-.02, .02, vY - .52 - (fract(vT.x * ${(W / 48).toFixed(1)}) - .5) * .06); vec3 c = mix(vC.rgb, mix(vC.rgb, vec3(1.), .55), up); c = mix(vC.rgb * .012 + vec3(.016, .008, .026), c * vI, f); float a = max(f, o * .94) * vC.a; if (a < .01) discard; gl_FragColor = vec4(c * uInvExp * a, a); }`;
+  float up = smoothstep(-.02, .02, vY - .52 - (fract(vT.x * ${(W / 48).toFixed(1)}) - .5) * .06); vec3 c = mix(vC.rgb, mix(vC.rgb, vec3(1.), .55), up); c = mix(vC.rgb * .012 + vec3(.016, .008, .026), c * vI * 1.2, f); float a = max(f, o * .94) * vC.a; if (a < .01) discard; gl_FragColor = vec4(c * uInvExp * a, a); }`;
 
 interface Entry { s: string; x: number; y: number; z: number; dx: number; t: number; life: number; size: number; r: number; g: number; b: number; hdr: number; key: number; sum: number; crit: boolean; pop: number; pr: number; age: number }
 export class Texts {

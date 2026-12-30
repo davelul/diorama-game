@@ -4,7 +4,7 @@
  * Loudness: what this player does is drawn in full, what friends do is quieter, and in a crowd every blow is one shape only.
  */
 import * as THREE from 'three';
-import { EF, HF, type Enemy, type SimEvent } from '@/sim/types';
+import { EF, HF, type Enemy, type EnemyId, type SimEvent } from '@/sim/types';
 import type { MechShape } from '@/levels/types';
 import { Path } from '@/sim/path';
 import type { ViewCtx, ViewSystem } from './types';
@@ -24,7 +24,7 @@ export interface BurstOpts { x: number; y: number; z: number; count?: number; co
 const INK: Record<string, string> = { arrow: '#fff3d0', bolt: '#fff3d0', needle: '#fff3d0', melee: '#fff3d0', thorn: '#f0d29a', blast: '#ffcf70', mech: '#ffcf70', fire: '#ff9a45', beam: '#ffdf55', spark: '#8fc0ff', frost: '#a6dcff', smoke: '#d0a8ff' };
 const tmp: Enemy[] = [];
 /** flags of a pest that draw something here */
-const MARKS = EF.BURNING | EF.POISONED | EF.FROZEN | EF.STUNNED | EF.ASLEEP | EF.STITCHED | EF.HEALING | EF.CONFUSED | EF.ELITE | EF.BURROWED | EF.ROLLING | EF.BRITTLE | EF.LOADED | EF.HURRY | EF.DAZZLED;
+const MARKS = EF.BURNING | EF.STITCHED | EF.BURROWED | EF.ROLLING | EF.LOADED | EF.HURRY;
 
 export class Vfx implements ViewSystem {
   /** how much the room is shaking, 0..1 (fades by itself; the camera swings on `takeKick`) */
@@ -40,7 +40,7 @@ export class Vfx implements ViewSystem {
   private byId = new Map<number, Enemy>(); private mapTick = -1;
   private hits = 0; private spawns = 0; private deaths = 0; private numbers = 0; private pickups = 0; private goldT = 0; private gold = 0; private paths: Path[] | null = null;
   private lampFlick = -9; private warned = new Map<number, number>();
-  private hoof = 0; private goldText: ReturnType<Core['texts']['add']> | null = null;
+  private hoof = 0; private reach = 0; private goldText: ReturnType<Core['texts']['add']> | null = null;
 
   /** called by the systems that share this toolbox; idempotent */
   init(ctx: ViewCtx): Core { this.ctx = ctx; if (!this.fx) { const c = this.fx = new Core(ctx); c.debris.onSplash = (x, y, z, s) => R.splash(c, x, y, z, 0.35 + s); } return this.fx; }
@@ -93,21 +93,12 @@ export class Vfx implements ViewSystem {
       const f = e.flags; if (f & EF.INSIDE || !(f & MARKS)) continue;
       const x = e.px + (e.x - e.px) * a, z = e.pz + (e.z - e.pz) * a, s = R.PEST[e.type].size * e.scale, y = c.ground.y(x, z) + Math.max(0, e.alt), h = 0.45 * s;
       if (f & EF.STITCHED) tmp.push(e);
-      if (f & EF.BURNING) { // one drawn flame on its back, sparks now and then
-        if (Math.random() < (4 + s * 2.4) * q) c.puff(R.P.flame, 1 / c.sprites.k, x, y + h * 0.9, z, 0.12, 0.5, 0.26 * s, 0.85 + s * 0.3);
-        if (Math.random() < 1.8 * q) c.puff(R.P.ember, 1 / c.sprites.k, x, y + h, z, 0.5, 1.2, 0.3 * s, 0.9);
-        if (lights < 5) { lights++; ctx.engine.lights.flash(x, y + h + 0.6, z, col('#ff8a34'), 2.4 + Math.sin(c.now * 17 + e.id) * 0.5, 3.6, 0.7); }
+      if (f & EF.BURNING) { // the flame itself belongs to the pest (view/pests/overlay): here are its sparks and its light
+        if (Math.random() < 2.2 * q) c.puff(R.P.ember, 1 / c.sprites.k, x, y + h, z, 0.5, 1.4, 0.3 * s, 1);
+        if (lights < 5) { lights++; ctx.engine.lights.flash(x, y + h + 0.6, z, col('#ff8a34'), 2.4 + Math.sin(c.now * 9 + e.id) * 0.3, 3.6, 0.7); }
       }
-      if (f & EF.POISONED && Math.random() < 1.4 * q) c.puff(R.P.wisp, 1, x, y + h * 1.6, z, 0.2, 0.5, 0.3 * s, 1.1, col('#c9a6ff'), col('#8a5fd0'));
-      if (f & EF.CONFUSED) { const an = c.now * 3 + e.id, r = 0.24 + 0.16 * s; for (let i = 0; i < 2; i++) { const p = an + i * Math.PI; c.trail(300000 + e.id * 2 + i, x + Math.cos(p) * r, y + h * 2 + 0.4, z + Math.sin(p) * r, 0.05, col('#b9a0ff'), 0.32, RB.STREAK, 1, 1); } }
-      if (f & (EF.FROZEN | EF.BRITTLE) && Math.random() < 1.7 * q) c.puff(Math.random() < 0.5 ? R.P.glint : R.P.rime, 1, x, y + h, z, 0.1, 0.2, 0.45 * s, 0.75, col('#dff2ff'), col('#8fcaff'));
-      if (f & EF.STUNNED) for (let i = 0; i < 3; i++) { const an = c.now * 4.2 + i * 2.094 + e.id, r = 0.34 + 0.2 * s, k = 0.2 + 0.03 * Math.sin(an * 2); yawQ(-an); c.light.push(SH.STAR5, x + Math.cos(an) * r, y + h * 2 + 0.42 + Math.sin(an * 2) * 0.06, z + Math.sin(an) * r, Q.x, Q.y, Q.z, Q.w, k, k, k, col('#ffd23c')); }
-      if (f & EF.ASLEEP && Math.random() < 0.8 * dt) c.texts.add('z', x + rnd(-0.1, 0.2), y + h * 2 + 0.3, z, col('#c6d0ff'), rnd(0.6, 0.85), 1.6, 1, 0);
-      if (f & EF.HEALING && Math.random() < 1.6 * q) c.puff(R.P.firefly, 1, x, y + h, z, 0.2, 0.9, 0.4 * s, 0.9, col('#d8ff8a'), col('#6fd04a'));
-      if (f & EF.ELITE && Math.random() < 1.2 * q) c.puff(R.P.glint, 1, x, y + h, z, 0.1, 0.3, 0.5 * s, 0.6, col('#ffe27a'));
-      if (f & EF.LOADED && Math.random() < 2.2 * q) c.puff(R.P.foil, 1, x, y + h * 1.4, z, 0.5, 1.4, 0.3 * s, 1);
+      if (f & EF.LOADED && Math.random() < 0.9 * dt) c.toss(R.T.coin, 1, x, y + h * 1.6, z, 0.9, 3, col(R.BRASS));
       if (f & EF.HURRY && Math.random() < 3 * q) c.puff(R.P.dust, 1 / c.sprites.k, x, y + 0.08, z, 0.4, 0.4, 0.15 * s, 0.8, c.dust, null, 0, 0.7);
-      if (f & EF.DAZZLED && Math.random() < 1.6 * q) c.puff(R.P.glint, 1, x, y + h * 1.6, z, 0.1, 0.1, 0.3 * s, 0.7, col('#fff6c0'));
       if (f & EF.ROLLING && Math.random() < 6 * q) c.puff(R.P.dust, 1 / c.sprites.k, x, y + 0.1, z, 0.7, 0.5, 0.2, 0.9, c.dust, null, 0, 0.8);
       if (f & EF.BURROWED) { const g = c.y(x, z); if (Math.random() < 6 * q) c.puff(R.P.sawdust, 1, x, g + 0.06, z, 0.9, 1.6, 0.3, 1.4, c.dust, c.dustDark); if (Math.random() < 4 * q) c.toss(R.T.pebble, 1, x, g + 0.06, z, 0.8, 1.9, c.dustDark, c.dust, 0.7); if (Math.random() < 3.4 * q) c.puff(R.P.dust, 1, x, g + 0.05, z, 0.4, 0.3, 0.25, 1, c.dust); }
     }
@@ -142,7 +133,8 @@ export class Vfx implements ViewSystem {
 
   /** states of the whole diorama: quilt over the Lamp, a Lamp in trouble, wing dust while the Hawkmoth darkens the room */
   private ambient(ctx: ViewCtx, c: Core, dt: number): void {
-    const s = ctx.state, l = ctx.def.lamp, hp = s.lampHp / Math.max(1, s.lampMaxHp);
+    const s = ctx.state, l = ctx.def.lamp, hp = s.lampHp / Math.max(1, s.lampMaxHp), reach = s.lamp?.r ?? 0;
+    this.reach += (reach - this.reach) * (1 - Math.exp(-4 * dt)); if (this.reach > 0.5) c.decals.push(D.LAMPLIGHT, l.x, c.y(l.x, l.z), l.z, this.reach, this.reach, 0, col('#ffd257'), hp > 0 ? 0.35 + 0.65 * ctx.engine.night : 0, 0, c.now, 0.37);
     if (s.lampShield > 0) this.quilt(c, l.x, l.y - 0.2, l.z, 1.35, 7, Math.min(1, s.lampShield / 12) * 0.55 + 0.45, 0.5);
     if (hp < 0.4 && hp > 0) { const q = (0.4 - hp) * 2.5; if (Math.random() < (1 + 3 * q) * dt) c.puff(R.P.smoke, 1, l.x, l.y + 0.35, l.z, 0.1, 0.9, 0.12, 0.6 + q * 0.4); if (Math.random() < 0.9 * q * dt) { c.puff(R.P.spark, 6, l.x, l.y + 0.1, l.z, 2, 2.4, 0.1); c.flash(l.x, l.y + 0.3, l.z, '#ffb060', 5, 6, 0.12, 0.6); } }
     if (s.dim > 0.05) { const b = ctx.def.bounds, R2 = b.type === 'rect' ? b.hx : b.r, n = c.sprites.count(16 * s.dim * dt); for (let i = 0; i < n; i++) { const x = rnd(-1, 1) * R2, z = rnd(-1, 1) * (b.type === 'rect' ? b.hz : b.r); if (c.ground.edge(x, z) > 0) c.sprites.emit(R.P.scale, x, c.y(x, z) + rnd(3, 6), z, 0, -0.4, 0, 1.3, col('#caa860'), col('#4a3644'), 0, 1.7); } }
@@ -153,7 +145,7 @@ export class Vfx implements ViewSystem {
   }
 
   // ------------------------------------------------------------------ mechanisms and telegraphs
-  private mechs(ctx: ViewCtx): void { ctx.state.mechs.forEach((m, i) => { if (m.warnT > 0) { if (!this.warned.has(i)) { this.warned.set(i, 1); this.telegraph(ctx, i, m.warnT); } } else if (m.activeT <= 0 || m.cd > 0) this.warned.delete(i); }); }
+  private mechs(ctx: ViewCtx): void { const M = ctx.state.mechs; for (let i = 0; i < M.length; i++) { const m = M[i]; if (m.warnT > 0) { if (!this.warned.has(i)) { this.warned.set(i, 1); this.telegraph(ctx, i, m.warnT); } } else if (m.activeT <= 0 || m.cd > 0) this.warned.delete(i); } }
   private pathOf(ctx: ViewCtx, i: number): Path { this.paths ??= ctx.def.paths.map((p, k) => new Path(p.pts, p.width, k)); return this.paths[Math.min(i, this.paths.length - 1)]; }
   /** paint the danger area on the ground for `dur` seconds; it fills up as time runs out */
   private telegraph(ctx: ViewCtx, i: number, dur: number): void { const d = ctx.def.mechs[i]; if (!d) return; const good = !!d.effect.buffRate && !d.effect.dps && !d.effect.burst; for (const s of d.shapes) this.shape(ctx, s, dur, col(good ? R.GOOD : R.ENAMEL), good); }
@@ -177,7 +169,8 @@ export class Vfx implements ViewSystem {
         if (m !== 'off' && (m === 'all' || e.crit) && e.dmg >= 0.5 && this.numbers < 40) { this.numbers++; const s = en ? R.PEST[en.type].size * en.scale : 1; c.texts.damage(e.id, e.x, e.y + 0.35 + s * 0.35, e.z, e.dmg, e.crit, col(e.crit ? '#ffc21e' : INK[e.src] ?? '#fff3d0')); }
         break;
       }
-      case 'die': this.deaths++; R.death(c, e.type, e.x, e.y, e.z, e.scale, this.deaths > 4 || S.enemies.length > 120); if (e.type === 'mouse' || e.type === 'spider' || e.type === 'centipede' || e.type === 'hawkmoth') this.quake(0.8, e.x, e.z, true); else if (e.type === 'stag') this.quake(0.25, e.x, e.z); break;
+      case 'die': { this.deaths++; R.death(c, e.type, e.x, e.y, e.z, e.scale, this.deaths > 4 || S.enemies.length > 120); // the body falls first (view/pests); a boss takes over two seconds
+        if (BOSSES[e.type]) { const x = e.x, z = e.z; this.quake(0.5, x, z, true); c.later(R.FALL, () => this.quake(0.9, x, z, true)); } else if (e.type === 'stag') this.quake(0.25, e.x, e.z); break; }
       case 'spawn': break; // it comes out of its gate; the gate does the talking
       case 'split': { const y = c.y(e.x, e.z) + 0.5; c.sprites.emit(R.P.pop, e.x, y, e.z, 0, 0, 0, 1.4); c.puff(R.P.lint, 6, e.x, y, e.z, 3, 2.4, 0.3, 1.1); break; }
       case 'shieldbreak': { const y = c.y(e.x, e.z) + 0.6; c.sprites.emit(R.P.crit, e.x, y, e.z, 0, 0, 0, 1.1, col('#ffffff'), col('#e07a5a')); c.toss(R.T.scrap, 5, e.x, y, e.z, 2.6, 4, col('#e0705a'), undefined, 1.1); c.puff(R.P.fibre, 5, e.x, y, e.z, 2.4, 2.4, 0.2, 1.2, col('#ff9a7a')); break; }
@@ -204,14 +197,14 @@ export class Vfx implements ViewSystem {
       case 'entrance': { const sx = Math.sin(e.dir), sz = Math.cos(e.dir); R.horn(c, e.x - sx, e.z - sz, sx, sz, true); c.overlay.tone(e.x, c.y(e.x, e.z), e.z, '#2a1838', 0.36, e.dur + 0.3, 6); break; }
       case 'boss': { const b = this.enemy(e.id, ctx); if (b) { R.bossEntrance(c, b.x, b.z); this.addShake(0.8, true); } break; }
       case 'act': this.act(e, ctx, c); break;
-      case 'tell': if (e.len > 0) this.lane(e.x, e.z, e.dir, e.len, e.r, e.dur); else c.decals.add(D.WARN, e.x, e.z, e.r, col(R.ENAMEL), e.dur); break;
+      case 'tell': if (e.len > 0) this.lane(e.x, e.z, e.dir, e.len, e.r, e.dur); else c.decals.add(D.WARN, e.x, e.z, e.r, col(R.ENAMEL), e.dur); for (const id of e.towers ?? []) { const t = S.towers.find((q) => q.id === id); if (t) { c.decals.add(D.WARN, t.x, t.z, 1.75, col(R.ENAMEL), e.dur); c.sprites.emit(R.P.pop, t.x, c.y(t.x, t.z) + 1.6, t.z, 0, 0, 0, 2.2, col('#ffffff'), col(R.ENAMEL)); } } break;
       case 'steal': { const y = c.y(e.x, e.z); c.toss(R.T.coin, Math.min(8, 2 + e.value / 6), e.x, y + 0.8, e.z, 1.6, 5, col(R.BRASS)); c.texts.add(`−${Math.round(e.value)}`, e.x, y + 2.6, e.z, col('#ff6a55'), 0.95, 1.3, 1, 3); break; }
       case 'escaped': { const y = c.y(e.x, e.z); c.puff(R.P.dust, 4, e.x, y + 0.2, e.z, 2, 0.8, 0.3, 1.1, c.dust); if (e.value > 0) c.texts.add(`−${Math.round(e.value)}`, e.x, y + 2.2, e.z, col('#ff6a55'), 1.1, 1.6, 1, 3); break; }
       case 'heal':
         if (e.what === 'lamp') { c.puff(R.P.firefly, 7, l.x, l.y - 0.4, l.z, 0.8, 1.6, 0.7, 1.3); c.sprites.emit(R.P.pop, l.x, l.y, l.z, 0, 0, 0, 2.2, col('#ffffff'), col('#ffc93c')); }
         else if (e.what === 'tower') c.wheel(R.P.glint, 3, e.x, e.z, 0.8, 1.4, 0.2, 1.4, 0.4, 0.9);
         else if (!few) c.puff(R.P.firefly, 2, e.x, c.y(e.x, e.z) + 0.5, e.z, 0.4, 0.9, 0.4, 1, col('#d8ff8a'), col('#6fd04a')); break;
-      case 'charmfx': R.charmFx(c, e.id, e.x, e.z, e.r); if (e.id === 'lastmatch') this.quake(0.5, e.x, e.z); break;
+      case 'charmfx': R.charmFx(c, e.id, e.x, e.z, e.r); if (e.id === 'powderkegs') this.quake(0.35, e.x, e.z); break;
       case 'phase':
         if (e.phase === 'victory') { // dawn breaks behind the Lamp: rays, rings of light, petals from above
           c.overlay.rays(l.x, l.y, l.z, '#ffe08a', 6); c.sprites.emit(R.P.crit, l.x, l.y, l.z, 0, 0, 0, 4.2, col('#fff3b0'), col('#ff9a2e'), 0, 1.7); this.addShake(0.35);
@@ -313,5 +306,6 @@ export class Vfx implements ViewSystem {
   }
   dispose(): void { this.fx?.dispose(); this.fx = null; this.flight = null; this.pins.length = this.banners.length = 0; this.warned.clear(); }
 }
+const BOSSES: Partial<Record<EnemyId, true>> = { mouse: true, spider: true, centipede: true, hawkmoth: true };
 const SWEEP: SpriteDef = { ...R.P.slash, life: [0.34, 0.38], size: [1.6, 1.8], color2: '#ff8a5a', form: [2.2, 0.26, 0, 0] };
 const POUR = { ...R.T.coin, life: [0.34, 0.34] as const, bounce: 0, drag: 0 };

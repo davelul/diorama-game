@@ -11,7 +11,7 @@ export const D = {
   /** shock ring; p > 0: of light, 0: of dust */ RING: 0, /** soot; p > 0: still glowing */ SCORCH: 1,
   /** warnings, p: 0 fills from the middle outward, 1 fills along the lane, +2 = something good happens here */ WARN: 2, WARNBAND: 3, WARNALL: 4,
   CRACK: 5, STAVES: 6, FIRE: 7, FROST: 8, /** smoke on the ground; p = 1: the kind that sends to sleep */ HAZE: 9, WEB: 10, STICKY: 11, STATIC: 12, SPORE: 13, TARGET: 14, DUST: 15, PING: 16, /** flat pool of light */ POOL: 17, /** a stroke along local +z */ LINE: 18, RIPPLE: 19, FROSTRING: 20, ACTIVE: 21, /** patchwork laid out over the ground; p = share of its life in which it grows */ QUILT: 22,
-  /** shadow of something about to come down; k = how near it is */ SHADOW: 23, /** speed lines on the ground, running outward (p > 0: of light) */ BURST: 24,
+  /** shadow of something about to come down; k = how near it is */ SHADOW: 23, /** speed lines on the ground, running outward (p > 0: of light) */ BURST: 24, /** how far the light of the Lamp helps */ LAMPLIGHT: 25,
 } as const;
 
 const VERT = /* glsl */`
@@ -47,6 +47,7 @@ void main(){
   else if (ty == ${D.BURST}) { float N = floor(14. + R * 3.), u = (an / TAU + .5) * N, id = floor(u), h = h11(id + seed * 33.), h2 = h11(id * 2.3 + seed * 11.), e = 1. - pow(1. - ks, 2.2), r0 = mix(.18, .96, e * (.7 + .3 * h)), r1 = min(1., r0 + (.22 + .46 * h2) * (1. - e * .55)), v = (r - r0) / (r1 - r0); if (v < 0. || v > 1. || h2 < .15) discard;
     float w = TAU / N * d * .5 * (.12 + .26 * h) * (1. - v) * min(v * 9., 1.), a = I(w - abs((fract(u) - .5) * TAU / N * d)) * al; o = paint(p > 0. ? celGlow(C1) : celMatter(C1, SUN), a); }
   else if (ty == ${D.SHADOW}) { float rr = R * mix(.45, 1., k), a = I(rr - d), in_ = I(rr * mix(1., .55, k) - d); float dash = step(.5, fract(an / TAU * 14. + .02 * tw)) * ln(d - rr * 1.12, .05); o = paint(uCelShade * .10, max(a * .34, in_ * .5) * al); o = over(o, paint(celGlow(C1), dash * .85 * al)); }
+  else if (ty == ${D.LAMPLIGHT}) { float e = R - d, u = an / TAU * 40., f = abs(fract(u) - .5) * TAU / 40. * d, lg = .30 + .30 * step(.5, fract(floor(u) * .5)), tick = I(.055 * (1. - clamp((e - .24) / lg, 0., 1.)) - f) * step(.24, e) * step(e, .24 + lg); o = paint(celGlow(C1), (I(e) * .06 + max(ln(e - .08, .04) * .7, tick * .7)) * al); }
   else if (ty == ${D.SCORCH}) { float n = around(an, 11., seed * 30.), n2 = around(an, 29., seed * 9.), out_ = 1. - smoothstep(.7, 1., k), lim = R * (.52 + .40 * n * n + .10 * n2) * sqrt(out_), a = I(lim - d), in_ = I(lim * .62 + R * .10 * (n2 - .5) - d); if (a < .01) discard; vec3 c = mix(C1 * .30, vec3(.035, .028, .040), in_); o = paint(c * (uCelShade + uCelKey * .35 * SUN), a * mix(.62, .85, in_) * al);
     float hot = p * (1. - smoothstep(0., .30, k)), g = texture(tFxN, P.xz * .42 + seed).r; o = over(o, paint(celGlow(mix(vec3(.95, .22, .04), vec3(1., .72, .25), step(.72, g))), step(1. - .55 * hot, g) * a * step(.01, hot))); }
   else if (ty == ${D.WARN} || ty == ${D.WARNBAND} || ty == ${D.WARNALL}) { // an area that will hurt: flat colour, a firm outline, and paint that rises until it is full
