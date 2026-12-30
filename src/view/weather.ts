@@ -49,16 +49,16 @@ void main(){
   float v = 21. * mix(.85, 1.15, s1.x), Tf = (uTop + 6.) / v, T = Tf + .34, ph = uTime / T + s0.z * 13.; float cyc = floor(ph), t = fract(ph) * T; vec3 rr = h31(cyc * 1.31 + s0.w * 417.);
   vec2 g = plan(rr.xy, .55); float ins = boundD(g); vec3 gr = ground3(g); float gy = ins > 0. ? gr.g : -6.; bool wet = gr.g > gr.r + .04; vec2 w = windV() * 5.; vec3 dir = normalize(vec3(w.x, -v, w.y)); float left = Tf - t; if (s1.w > uAmt) { gl_Position = vec4(3.); return; }
   vUv = position.xy; vec3 fd; float y0 = gy + left * v;
-  if (left > 0.) { if (y0 > uTop + 1.) { gl_Position = vec4(3.); return; } vec3 p = vec3(g.x, y0, g.y) - vec3(w.x, 0., w.y) * left; float len = mix(.45, .95, s1.y); vec3 F = normalize(cameraPosition - p), sd = normalize(cross(dir, F)); vec4 vc = viewMatrix * vec4(p, 1.); float px = -2. * vc.z / (projectionMatrix[1][1] * uResolution.y), wd = max(.009, px * .6); vA = .009 / wd * mix(.75, 1.2, s1.z) * smoothstep(uTop + 1., uTop - 3., p.y); vM = 0.; vK = 0.;
-    float ph2 = pow(max(dot(-F, uSunDir), 0.), 6.); vL = (uSkyMid * 1.1 + uSkyTop * .5) + uSunColor * (.12 + 1.6 * ph2) * sunVis(p) / PI + flashAt(p, fd) * .4; vec3 wp = p + sd * position.x * wd - dir * position.y * len * .5; gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); return; }
+  if (left > 0.) { if (y0 > uTop + 1.) { gl_Position = vec4(3.); return; } vec3 p = vec3(g.x, y0, g.y) - vec3(w.x, 0., w.y) * left; float len = mix(.6, 1.5, s1.y); vec3 F = normalize(cameraPosition - p), sd = normalize(cross(dir, F)); vec4 vc = viewMatrix * vec4(p, 1.); float px = -2. * vc.z / (projectionMatrix[1][1] * uResolution.y), wd = max(.015, px * .62); vA = .015 / wd * mix(.6, 1.25, s1.z) * smoothstep(uTop + 1., uTop - 3., p.y); vM = 0.; vK = 0.;
+    float ph2 = pow(max(dot(-F, uSunDir), 0.), 6.); vL = (uSkyMid * 1.7 + uSkyTop * .8 + .03) + uSunColor * (.16 + 1.6 * ph2) * sunVis(p) / PI + flashAt(p, fd) * .4; vec3 wp = p + sd * position.x * wd - dir * position.y * len * .5; gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); return; }
   if (ins <= 0.) { gl_Position = vec4(3.); return; }
-  float k = -left / .34; vK = k; vA = 1.; vec3 p = vec3(g.x, gy + .03, g.y); vL = uSkyMid * 1.1 + uSkyTop * .4 + uSunColor * .35 * sunVis(p + vec3(0., .1, 0.)) / PI + flashAt(p, fd) * .4;
-  if (wet) { vM = 2.; float r = mix(.05, .42, sqrt(k)) * mix(.7, 1.3, s1.y); p += vec3(position.x, .01, position.y) * r; } else { vM = 1.; float s = mix(.09, .16, s1.y) * (.7 + .5 * k); p += camR() * position.x * s + vec3(0., 1., 0.) * (position.y + .75) * s; }
+  float k = -left / .34; vK = k; vA = 1.; vec3 p = vec3(g.x, gy + .03, g.y); vL = uSkyMid * 1.5 + uSkyTop * .4 + uSunColor * .35 * sunVis(p + vec3(0., .1, 0.)) / PI + flashAt(p, fd) * .4;
+  if (wet) { vM = 2.; float r = mix(.05, .42, sqrt(k)) * mix(.7, 1.3, s1.y); p += vec3(position.x, .01, position.y) * r; } else { vM = 1.; float s = mix(.11, .21, s1.y) * (.7 + .5 * k); p += camR() * position.x * s + vec3(0., 1., 0.) * (position.y + .75) * s; }
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
 }`;
 const RAIN_F = /* glsl */`varying vec2 vUv; varying float vM, vA, vK; varying vec3 vL; uniform sampler2D tFlake; uniform vec3 uCol;
 void main(){ float a; if (vM < .5) { float y = vUv.y * .5 + .5; a = (1. - vUv.x * vUv.x) * smoothstep(0., .12, y) * (1. - y) * (1. - y) * 1.0 * .62 * vA; }
-  else if (vM < 1.5) { vec2 q = vec2(vUv.x, -vUv.y) * .5 + .5; a = texture(tFlake, (vec2(${FL.CROWN % FLAKE_COLS}., ${Math.floor(FL.CROWN / FLAKE_COLS)}.) + clamp(q, .01, .99)) / vec2(${FLAKE_COLS}., ${FLAKE_ROWS}.)).a * (1. - vK) * .55; }
+  else if (vM < 1.5) { vec2 q = vec2(vUv.x, -vUv.y) * .5 + .5; a = texture(tFlake, (vec2(${FL.CROWN % FLAKE_COLS}., ${Math.floor(FL.CROWN / FLAKE_COLS)}.) + clamp(q, .01, .99)) / vec2(${FLAKE_COLS}., ${FLAKE_ROWS}.)).a * (1. - vK) * .85; }
   else { float r = length(vUv); a = (smoothstep(.72, .86, r) - smoothstep(.88, 1., r)) * (1. - vK) * .5; }
   if (a < .004) discard; gl_FragColor = vec4(uCol * vL * a, a * .75); }`;
 

@@ -126,7 +126,7 @@ export function hit(c: Core, src: string, x: number, y: number, z: number, crit:
 /** a pest comes apart into dust, lint and small parts */
 export function death(c: Core, type: EnemyId, x: number, y: number, z: number, scale: number, few: boolean): void {
   const r = PEST[type], s = r.size * scale, k = few ? 0.5 : 1, big = s > 2.2, h = y + 0.3 * s; const a = col(r.chip), b = col(r.chip2), l1 = col(r.lint), l2 = col(r.lint2);
-  c.puff(P.dust, (big ? 14 : 3) * k, x, h, z, 1.3 + s * 0.5, 0.9 + s * 0.3, 0.16 * s, 0.36 + 0.24 * s, col(r.smoke), null, 0, big ? 1.3 : 0.85);
+  c.puff(P.dust, (big ? 14 : 2.4) * k, x, big ? h : y + 0.08, z, 1.5 + s * 0.6, big ? 0.9 + s * 0.3 : 0.35, 0.16 * s, big ? 0.36 + 0.24 * s : 0.24 + 0.2 * s, col(r.smoke), null, 0, big ? 1.3 : 0.7);
   if (r.chips) c.toss(T.chip, r.chips * k, x, h, z, 1.8 + s * 0.7, 3.4 + s * 0.6, a, b, 1.05 + s * 0.22);
   if (r.chips > 2 && !few) c.toss(T.chip, r.chips * 0.4, x, h, z, 1.6 + s * 0.6, 3 + s * 0.6, b, a, 0.85 + s * 0.16);
   if (r.lints) { c.puff(P.lint, r.lints * k, x, h, z, 2.4 + s * 0.4, 2 + s * 0.4, 0.2 * s, 0.75 + s * 0.24, l1, l2); c.puff(P.fibre, Math.min(8, 1 + r.lints * 0.3) * k, x, h, z, 2.2, 2, 0.15 * s, 1, l1, l2); }
