@@ -23,12 +23,12 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const land = buildTerrain(engine, def, {
     ledge: null, macro: { a: '#f2fff8', b: '#d6e6f2', amount: 0.35 },
     // the value plan: a deep teal floor, a light road of raked sand with its ripples drawn across, swept plots of the same sand. Everything loud is coral. Sea green in the west, blue in the east
-    road: { tex: 'sand', color: '#ecd6a6', scale: 0.72, rut: 0, soft: 0.05, wobble: 0.05, aligned: true }, plot: { tex: 'sand', color: '#e8d2a4', scale: 0.6 },
+    road: { tex: 'sand', color: '#efdfb8', scale: 2.6, rut: 0, soft: 0.05, wobble: 0.05, aligned: true }, plot: { tex: 'sand', color: '#ead6aa', scale: 2.2 },
     layers: [
-      { tex: 'sand', color: '#3f9298', scale: 1.1 },
-      { tex: 'sand', color: '#4d9f8e', scale: 1.1, mask: m.all(m.patches(0.07, 0.36, 0.05, 8), (x: number) => (x < 2 ? 1 : 0)) },
-      { tex: 'sand', color: '#4a80ac', scale: 1.1, mask: m.all(m.patches(0.07, 0.36, 0.05, 3), (x: number) => (x > -4 ? 1 : 0)) },
-      { tex: 'sand', color: '#357f92', mask: m.onSlope(0.8, 1.15) },
+      { tex: 'sand', color: '#2c7d88', scale: 1.7 },
+      { tex: 'sand', color: '#35877e', scale: 1.7, mask: m.all(m.patches(0.07, 0.36, 0.05, 8), (x: number) => (x < 2 ? 1 : 0)) },
+      { tex: 'sand', color: '#336c9a', scale: 1.7, mask: m.all(m.patches(0.07, 0.36, 0.05, 3), (x: number) => (x > -4 ? 1 : 0)) },
+      { tex: 'sand', color: '#256b80', mask: m.onSlope(0.8, 1.15) },
     ],
   }); lap('terrain'); await tick();
   const plinth = buildPlinth(engine, def, { strata: [{ tex: 'coralSand', thick: 0.8, tint: '#f7e8c8', out: 0 }, { tex: 'gravel', thick: 0.6, color: '#a18fd6', scale: 0.6, flat: 0.8, out: 0 }, { tex: 'gravel', thick: 0.5, color: '#ee9a8c', scale: 0.6, flat: 0.9, out: 0 }, { tex: 'pebbles', flat: 1, color: '#6fa8b4', out: 0 }], wood: 'mahogany', metal: 'brass', depth: 2.2, relief: 0.35, embed: false });
@@ -48,9 +48,9 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     onMech(_i, phase, p) { props.onMech(phase, p); life.onMech(phase, p); }, onLamp: castle.onLamp,
     dispose() { for (const x of bin) x.dispose(); },
     beauty: [
-      { pos: [9, 3.2, 31], look: [-0.5, 6.4, -10], fov: 44, day: 0.3, focus: 34, aperture: 0.06 },
+      { pos: [9.5, 2.9, 21.2], look: [-1.2, 6.0, -14], fov: 52, day: 0.3, focus: 30, aperture: 0.05 },
       { pos: [-4, 2.4, 16], look: [-22, 4, -16], fov: 42, day: 0.55, focus: 18, aperture: 0.12 },
-      { pos: [11, 3.0, 4], look: [-2, 6.4, -20], fov: 48, day: 0.8, focus: 20, aperture: 0.14 },
+      { pos: [9.6, 3.9, 2.4], look: [-1.6, 6.6, -20], fov: 50, day: 0.8, focus: 20, aperture: 0.14 },
     ],
   };
 };
