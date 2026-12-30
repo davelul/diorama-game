@@ -132,6 +132,8 @@ const river = createLava(engine, { path: [[-13,-7],[-3,-2]], width: 2.4, bed: de
 ## `new Motes(engine, options)`
 Stateless particles for steady emitters: `kind: 'mist' | 'drops' | 'embers' | 'steam'`, `count`, `from`, `to` (a line), `jitter`, `vel`, `spread`, `life`, `size`, `opacity`, `color`. Add `motes.object`; nothing to update. `motes.amount = 0..1`.
 
+**Finding water from outside a level** (effects, characters): traverse `art.group`; `Water` and `Lava` put themselves in `group.userData.water`, `Stream` in `group.userData.stream`. All have `heightAt(x,z)` (null = not here); `Water` and `Lava` have `splash`, which does nothing on dry ground; only `Water` has `disturb`; only `Stream` has `velocityAt`.
+
 ## Recipes
 **Boat**
 ```ts

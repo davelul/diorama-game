@@ -67,13 +67,13 @@ void topside(vec2 P2, vec4 f, float h, vec2 foam, float crestH){
         vec2 qq = mix(q0,q1,step(0.5,wt)); vec4 lm = mix(l0,l1,step(0.5,wt)); float body0 = lm.r*0.6+lm.g*0.3+fine.b*0.35;
       #ifdef FANCY
         vec4 lx = texture(tLace,qq+vec2(0.006,0.0)), lz = texture(tLace,qq+vec2(0.0,0.006)); vec4 fx = texture(tLace,(qq+vec2(0.006,0.0))*3.7+0.11), fy = texture(tLace,(qq+vec2(0.0,0.006))*3.7+0.11);
-        vec2 gr = vec2(lx.r*0.6+lx.g*0.3+fx.b*0.35, lz.r*0.6+lz.g*0.3+fy.b*0.35)-body0; vec3 Nf = normalize(N-vec3(gr.x,0.0,gr.y)*mix(0.55,1.25,clamp(foam.x,0.0,1.0)));
+        vec2 gr = vec2(lx.r*0.6+lx.g*0.3+fx.b*0.35, lz.r*0.6+lz.g*0.3+fy.b*0.35)-body0; vec3 Nf = normalize(N-vec3(gr.x,0.0,gr.y)*mix(0.75,1.7,clamp(foam.x,0.0,1.0)));
       #else
         vec3 Nf = N;
       #endif
-        float wrap = clamp((dot(Nf,uSunDir)+0.25)/1.25,0.0,1.0); float ao = mix(0.55,1.0,clamp(body0*0.9+0.25,0.0,1.0));
+        float wrap = clamp((dot(Nf,uSunDir)+0.25)/1.25,0.0,1.0); float ao = mix(0.42,1.0,smoothstep(0.02,0.75,body0));
         vec3 through = uSss*uSunColor*sh*RECIPROCAL_PI*0.35*(1.0-wrap);             // light bleeding through the froth
-        vec3 fc = uFoamTint*(uSunColor*sh*wrap*RECIPROCAL_PI*1.02 + skyAmb*ao + ld*1.4) + through;
+        vec3 fc = uFoamTint*(uSunColor*sh*wrap*RECIPROCAL_PI*(0.62+0.30*ao) + skyAmb*ao + ld*1.4) + through;
         float thinF = mix(0.72,0.97,clamp(foam.x*1.5+smoothstep(th,th+soft*2.0,D),0.0,1.0));
         col = mix(col, fc, fo*thinF);
         float al = max(film*smoothstep(-0.07*tol-0.002,0.0,gap), fo*film);

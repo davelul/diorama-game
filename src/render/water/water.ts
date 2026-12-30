@@ -105,7 +105,7 @@ export class Water {
       tSurf: { value: this.fields.surface.texture }, tFlow: { value: this.fields.flow.texture }, tFoamF: { value: this.fields.foam.read.texture }, tRipA: { value: this.ripples.texA }, tRipB: { value: this.ripples.texB }, tCau: { value: this.caustics.rt.texture },
       uRect: { value: this.rect }, uRip, uTile: { value: new THREE.Vector2(12.7, 3.9) }, uBnd: { value: b.type === 'rect' ? new THREE.Vector4(b.hx, b.hz, b.r, 0) : new THREE.Vector4(b.r, b.r, b.r, 1) }, uDx: { value: dx }, uLevel: { value: o.waterY }, uT: { value: 0 }, uAmp: { value: Math.max(0.12, (look.swell?.amp ?? 0.08) * 1.6) }, uFoamTint: { value: new THREE.Color(0.93, 0.965, 0.97) },
     });
-    this.group.name = 'water'; this.group.add(this.buildTop(b, o)); if (o.side !== false) { const s = this.buildSide(b, o); if (s) this.group.add(s); }
+    this.group.name = 'water'; this.group.userData.water = this; this.group.add(this.buildTop(b, o)); if (o.side !== false) { const s = this.buildSide(b, o); if (s) this.group.add(s); }
     this.spray = look.spray > 0 ? new Spray(this, Math.round(6000 * q.particles * Math.min(1.5, look.spray) / 64) * 64) : null; if (this.spray) this.group.add(this.spray.object);
     if (o.global !== false) { U.tCaustics.value = this.caustics.rt.texture; U.tWater.value = this.fields.surface.texture; U.uCausticsRect.value.copy(this.rect); U.uWaterY.value = o.waterY; }
     this.hook = (rr, dt) => this.gpu(rr, dt); engine.preRender.add(this.hook);
@@ -128,7 +128,7 @@ export class Water {
   }
   private push(s: Splat): void { this.swe.splat(s); this.nImp++; }
   /** Something fell in: a crown of water, ring waves, foam. strength 1 ≈ a thrown stone, 5 ≈ a cannonball */
-  splash(x: number, z: number, r = 0.8, strength = 1): void { this.push({ x, z, r: r * 1.5, dh: -0.10 * strength, vx: 0, vz: 0, foam: 0.35 * Math.min(2.5, strength), radial: 0.45 * strength, hat: 1 }); this.spray?.burst(x, z, r, strength); }
+  splash(x: number, z: number, r = 0.8, strength = 1): void { if (this.heightAt(x, z) === null) return; this.push({ x, z, r: r * 1.5, dh: -0.10 * strength, vx: 0, vz: 0, foam: 0.35 * Math.min(2.5, strength), radial: 0.45 * strength, hat: 1 }); this.spray?.burst(x, z, r, strength); }
   /** Something moves through the water (wading hero, boat hull). Call every frame with its velocity in u/s. */
   disturb(x: number, z: number, vx: number, vz: number, r = 0.6, amount = 1): void {
     const sp = Math.hypot(vx, vz); if (sp < 0.05) return; const k = Math.min(1, 0.22 * amount), f = r * 0.7, ux = vx / sp, uz = vz / sp;

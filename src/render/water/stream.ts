@@ -38,7 +38,7 @@ export class Stream {
   private u: Record<string, THREE.IUniform>; private rip: Ripples; private t = 0; private hook: (r: THREE.WebGLRenderer) => void; private tex: THREE.DataTexture; private mats: THREE.Material[] = []; private src: Source | null = null; private motes: Motes[] = [];
   private spd: (p: RibbonSample) => number;
   constructor(private engine: Engine, readonly o: StreamOptions) {
-    const q = engine.quality, look: WaterLook = { ...WATER_PRESETS[o.kind ?? 'lake'], ...(Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== undefined && k in WATER_PRESETS.lake)) as Partial<WaterLook>) }; this.group.name = 'stream';
+    const q = engine.quality, look: WaterLook = { ...WATER_PRESETS[o.kind ?? 'lake'], ...(Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== undefined && k in WATER_PRESETS.lake)) as Partial<WaterLook>) }; this.group.name = 'stream'; this.group.userData.stream = this;
     const depth = o.depth ?? 0.4, S = this.samples = sampleRibbon({ path: o.path, width: o.width, bed: o.bed, depth, step: 0.25 }), L = this.length = S[S.length - 1].s, meanW = S.reduce((a, p) => a + p.w, 0) / S.length, v0 = o.speed ?? 1.1;
     const spd = this.spd = (p: RibbonSample): number => v0 * clamp((meanW / p.w) * (0.75 + 1.5 * Math.sqrt(p.slope)), 0.4, 3.2);
     const maxW = S.reduce((a, p) => Math.max(a, p.w), 0), nl = clamp(Math.round(maxW / 0.1), 12, 96), ns = clamp(Math.round(L / 0.1), 16, NMAX);

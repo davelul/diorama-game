@@ -54,7 +54,7 @@ export class Lava {
   readonly group = new THREE.Group(); private uT = { value: 0 }; private hot = Array.from({ length: NHOT }, () => new THREE.Vector4(0, 0, 0, 9)); private hotI = 0; private glow: { x: number; y: number; z: number; i: number; t: number } | null = null; private t = 0; private motes: Motes[] = []; private lamps: { l: ReturnType<Engine['lights']['add']>; i: number; seed: number }[] = [];
   private S: RibbonSample[] | null = null; private mats: THREE.Material[] = []; private next = 2; private spots: [number, number, number][] = []; private uAmt: THREE.IUniform<THREE.Vector4>; private seed = 1; private rnd = (): number => { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; };
   constructor(private engine: Engine, readonly o: LavaOptions) {
-    this.group.name = 'lava'; const q = engine.quality, river = !!o.path, crust = o.crust ?? (river ? 0.55 : 0.68), heat = o.heat ?? 1, speed = o.speed ?? (river ? 0.45 : 0.12), depth = o.depth ?? 0.5; let geo: THREE.BufferGeometry;
+    this.group.name = 'lava'; this.group.userData.water = this; const q = engine.quality, river = !!o.path, crust = o.crust ?? (river ? 0.55 : 0.68), heat = o.heat ?? 1, speed = o.speed ?? (river ? 0.45 : 0.12), depth = o.depth ?? 0.5; let geo: THREE.BufferGeometry;
     this.uAmt = { value: new THREE.Vector4(crust, heat, o.scale ?? 0.5, speed) };
     if (o.path) {
       const S = this.S = sampleRibbon({ path: o.path, width: o.width ?? 2, bed: o.bed, depth, step: 0.22 }); const w = S.reduce((a, p) => Math.max(a, p.w), 0);
@@ -121,7 +121,7 @@ export class Lava {
     const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.layers.set(LAYER.REFRACT); o.renderOrder = 6; o.name = 'heat-haze'; this.mats.push(m); return o;
   }
   /** Break the crust: a gas bubble, a boulder, a boss stamping. Fresh melt glows, then skins over in ~4 s. */
-  splash(x: number, z: number, r = 0.8, strength = 1): void { this.hot[this.hotI].set(x, z, r * (0.7 + 0.5 * strength), 0); this.hotI = (this.hotI + 1) % NHOT; this.glow = { x, y: (this.heightAt(x, z) ?? this.o.y ?? 0) + 0.6, z, i: 34 * strength, t: 0 }; }
+  splash(x: number, z: number, r = 0.8, strength = 1): void { if (this.heightAt(x, z) === null) return; this.hot[this.hotI].set(x, z, r * (0.7 + 0.5 * strength), 0); this.hotI = (this.hotI + 1) % NHOT; this.glow = { x, y: (this.heightAt(x, z) ?? this.o.y ?? 0) + 0.6, z, i: 34 * strength, t: 0 }; }
   heightAt(x: number, z: number): number | null { const o = this.o; if (!this.S) { const b = o.bounds!; return sdf(b, x, z) <= 0 && (!o.bed || o.bed(x, z) < (o.y ?? 0)) ? (o.y ?? 0) : null; } const a = toRibbon(this.S, x, z), p = this.S[a.i]; return Math.abs(a.lat) < p.w * 0.5 ? p.y : null; }
   /** animate eruptions: crust 0..1, heat multiplier */
   setHeat(heat: number, crust = this.uAmt.value.x): void { this.uAmt.value.y = heat; this.uAmt.value.x = crust; }
