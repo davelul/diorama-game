@@ -1,6 +1,6 @@
 # Online co-op
 
-`src/net` lets 1–4 players, each on their own machine, share a run from a static site (GitHub Pages is enough). The host runs the only real `Sim`; guests play back its world and predict their own hero. One machine is always one player. Playing alone never touches the network.
+`src/net` lets 1–4 players, each on their own machine, share a run from a static site (GitHub Pages is enough): Guard the Lamp or Night Swarm, whichever the host has laid on the table. The host runs the only real rules; guests play back its world and predict their own hero. One machine is always one player. Playing alone never touches the network.
 Public entry: `@/net` (nothing else should be imported from outside). Contracts implemented: `LobbyApi` (`src/ui/lobby-api.ts`), `Session` (`src/game/session.ts`).
 
 ## From lobby to running session (for the app)
@@ -48,6 +48,11 @@ session.setInput(slot, input); session.update(dt); view.events(session.drainEven
 - Disposing the host's live session without `endRun()` also sends the guests back to the lobby; nobody is left hanging.
 - A `NetClientSession` never needs `sim`; treat `state` as read-only as everywhere else.
 
+### Night Swarm in the same room
+The host chooses with `lobby.setGame('swarm')` and `lobby.setNight({ stage, night, mode, vows })`; `state.game` and `state.night` say so to everybody. A night comes through `lobby.onNight(launch)` instead of `onLaunch`; it is used exactly like the above, with a `StageDef` (`loadStage(launch.setup.stage)`) and a session of the face `SwarmSession` plus `net`. `lobby.nightExtras` may set the seed.
+`openNight(profile, going)` opens a night that is going on alone, with `going() = { setup, stage, slot, sim, alpha, paused }` from the `LocalSwarmSession`. `endRun`, `onRunOver`, `handOver`, `onHanded` and `leave` are the same for both games. What players bring (`profile.kit`) is checked by the host with `checkKit`.
+While a night is on, `state.run` has `time`, `dawn` and `level`.
+
 ### Status for the HUD: `session.net` (`NetView`)
 `phase` `'waiting' | 'ok' | 'lagging' | 'reconnecting' | 'ended'`, `error?`, `hostPaused`, `rtt` (ms), `players[]` `{ id, name, slot, color, ping, link: 'ok' | 'lagging' | 'loading' | 'away', isHost, isSelf }`, and
 `on(cb)`: called on every change, with a notice `{ t: 'joined' | 'left' | 'back' | 'away', name }` when someone comes or goes. `netStatusText` has sentences in both languages.
@@ -69,6 +74,8 @@ So the host keeps a checkpoint of the last calm (`capture`, once a second at mos
 3. **The host's machine is gone for good**: the guests get a clear ending ("The host has left…") after about 45 s. Nobody is elected.
 
 A figure whose player has left is taken over, charms and all, by the next newcomer. So a room never runs out of places because of people who are gone.
+
+Night Swarm has no calm between waves, so the host writes the night down every five seconds of play (`SwarmSim.save()`, 5–15 kB: figures, cards, shrines, clocks and the great ones, but not the crowd). Whoever takes it over goes on from there with an empty field for a breath.
 
 ### Unequal progress
 - *Towers:* the room can build what any of its players has unlocked (`together()`); someone who joins later brings theirs (`sim.unlock`). Otherwise a friend with an empty collection would drag everybody down, or could not build what they see others build.
@@ -109,12 +116,38 @@ Pages freeze for seconds while they build a diorama or compile shaders, often ju
 
 **Trust:** the host validates every message (sizes, types, ranges, ownership of slots), rate-limits packets and commands, and expels senders of junk. Guests check the host's messages the same way. Names are cleaned (no control or bidi characters, no markup, 16 characters) and made unique. A guest cannot move faster than its hero's speed.
 
+## Two games, one room
+`room-host.ts` and `room-guest.ts` know about people, doors and lost lines. What is played they ask a `RoomGame` (`game.ts`): seats, setup, checks, sessions, the picture to go on from. There are two: `guard.ts` and `src/swarm/net/game.ts`. The latter is light; sessions and rules of the night are fetched when one begins. `HostBase` and `ClientBase` hold what both games' sessions share: links, clock, the buffer of inputs, commands, receipts, time limits. The handshake compares the signatures of both games at once.
+
+## A night on the wire (`src/swarm/net`)
+Up to 450 pests, 200 shots and 400 things on the ground cannot be sent thirty times a second. So the host tells each guest only what the guest cannot work out by itself.
+- **There is no full picture.** Every packet (≤ 1100 bytes, the fast lane only) stands by itself. The guest's receipts name the newest packet and which of the 32 before it have come. The host remembers what each packet carried (`teller.ts`); what was in a lost one is told again, as it is by then. A newcomer simply knows nothing yet and hears of what is near first.
+- **Pests** (`foes.ts`): 38 bits say where one is and how it walks: towards a figure (and how far off the straight way) or straight on, and how fast. The guest walks them all with that rule (`stride`). The host walks a shadow of them for every guest, compares, and speaks up about those that have strayed: near the guest's figure from 0.1 u, at the edge of the picture from half a unit. A shove is told with the place where it will end. Flags, deeds and size follow when they change; health only for elites and the great ones.
+- **Shots, places, helpers, things on the ground** (`things.ts`): told once with the line they follow, and again when they leave it (bounced, turned, grown). Their natural end needs no word.
+- **Papers** (`papers.ts`): slow things as versioned JSON, sent as a difference to the newest version known to have come: health, buffs, clocks (`vitals`), cards, bags, shrines, jars (`affairs`), sums (`sums`).
+- **Events** (`events.ts`): those that matter until they have come, sparks once. Blows are gathered per pest and packet; deaths, drops and pickups come with whom they concern. An event without a row in `ROWS` travels whole as JSON.
+- **Three clocks on the guest** (`client.ts`): the own figure runs ahead of the host by what the line takes (`own.ts`, the rules' own steps). Pests are shown at the time of the own figure, so that you are bitten by what you see. Everything else is shown about 80–170 ms behind (`playhead.ts`). `tell` marks are shortened by the lead: they end when you have to be out of there. A mistake is walked off like a damped spring: neither place nor speed ever jumps, unless it is more than six units.
+- **The world tick** `p` counts ticks in which the world moved. It stands still for cards, chests and the end; everything about places and lines is dated in it.
+- **Cards**: the own choice is shown at once, the host's word follows. Somebody whose line is broken is waited for 1.5 s; then the figure is taken off the table and the others go on.
+- Packets overtake each other. News, places and lives of a pest therefore have their own "newest packet", and nothing brief is said of a thing before its full record has certainly come.
+
+Measured with four players, four evolved builds each, 150 ms there and back ± 20 ms, 3 % loss (`tests/net-swarm-session.test.ts` prints it):
+
+| | kB/s to a guest (median / highest second) | from a guest | host sends in all |
+|---|---|---|---|
+| first minute | 3 / 6 | 0.6 | 9 |
+| 450 pests, up to 190 shots | 21–23 / 33 | 0.7 | 64–70, at most 99 |
+| 250 pests at 300 ms and 10 % loss, three players | 15–17 / 25 | 0.7 | 36–40 |
+
+Pests are drawn 0.3–0.5 u (median) from where they will turn out to be, those within 12 u in a fight up to 2 u (95 %): shoves that have not happened yet cannot be known. Somebody who knew everything the moment it was sent would be off by 0.2 and 1.5.
+
 ## Smooth pictures
 A picture is on the screen for whole periods, but the times a browser hands out are rounded and arrive late. `FramePacer` (`src/game/pacer.ts`) turns them into whole periods; `glide()` (`clock.ts`) lets the sessions follow it and drift towards the real clock too slowly to be seen. The views draw `px + (x - px) * alpha`. `tests/net-smooth.test.ts` runs one game on three machines (alone, host, guest) at 60, 75, 120, 144 and 165 pictures a second, with late frames and a lossy line, and measures how much the motion from picture to picture differs from an even glide. In 97 of 100 pictures that is less than a sixth of a pixel for figures, pests and camera.
 
 ## Tests
+- `npx vitest run tests/net-swarm` — Night Swarm: words of the wire both ways, stretches of a night with bots over lossy lines (what everybody sees, bytes, evenness, nothing left over), rooms for both games. A new `SwarmCommand` that guests may give has to be let through in `src/swarm/net/commands.ts`.
 - `npx vitest run tests/net` — codec, commands, sessions, rooms, runs that change hands, pacing and whole matches played by the sim's bots, in virtual time under 120 ms round trip ± 40 ms and 5 % loss. A new `Command` variant fails to compile in `tests/net-commands.test.ts` until it is listed there: check `cleanCommand` at the same time, or guests lose it silently. `NET_DEBUG=1` prints the measurements.
 - `node tools/coop-test.mjs [local] [webrtc] [public]` — real pages, through the lab. `VITRINE_URL` points it at a built site (`VITE_LABS=1 npx vite build --outDir X`, `node tools/pages.mjs X`): safer than the dev server while others are editing.
-- `node tools/coop-e2e.mjs [outDir] [--shots] [--only run|release]` — builds the game, serves it from `/diorama-game/` the way GitHub Pages does (`tools/pages.mjs`: caching, vanished files) and plays it through its menus in three browsers over WebRTC; then again with two different releases.
+- `node tools/coop-e2e.mjs [outDir] [--shots] [--only run|swarm|release]` — builds the game, serves it from `/diorama-game/` the way GitHub Pages does (`tools/pages.mjs`: caching, vanished files) and plays it through its menus in three browsers over WebRTC; the same for a night of Night Swarm; then again with two different releases.
 - What these cannot show: all pages sit on one machine, so ICE only ever uses local addresses. Connections between homes have to be tried by hand. Nor is a real background tab or a sleeping phone covered; the world keeps running in a hidden tab through a worker timer, checked with page timers held to 1 Hz.
 - `/?shot=1&lab=net` — top-down map without 3D. `&host=1`, `&join=ABCDE`, `&bot=1`, `&auto=2`.
