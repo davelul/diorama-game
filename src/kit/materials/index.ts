@@ -66,7 +66,7 @@ export function kitMaterial(v: Variant): THREE.MeshStandardMaterial {
   if (v === 'window') { m = new THREE.MeshStandardMaterial({ roughness: 0.07, metalness: 0 }); patchMaterial(m, windowPatch()); hook(m); }
   else if (v === 'glass') m = glassMaterial('#ffffff', 0.5, 0.5, THREE.FrontSide);
   else m = uber({ sway: v !== 'solid', cut: v === 'cut' }, z(), z(), z(), v === 'solid' ? THREE.FrontSide : THREE.DoubleSide);
-  m.name = 'kit#' + v; shared[v] = m; return m;
+  m.name = 'kit#' + v; m.userData.sways = true; shared[v] = m; return m;
 }
 export function kitDepthMaterial(v: Variant): THREE.MeshDepthMaterial | undefined { return v === 'sheet' || v === 'cut' ? (depth[v] ??= depthMaterialFor(kitMaterial(v))) : undefined; }
 /** Put batch-bucket on its proper render layer */

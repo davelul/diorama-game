@@ -32,8 +32,10 @@ export interface TerrainOpts {
   macro?: { a?: THREE.ColorRepresentation; b?: THREE.ColorRepresentation; amount?: number };
   /** bedded ledges on cliffs: size = ledge height, k 0..1. Default { size: 0.9, k: 0.7 } */
   ledge?: { size: number; k: number } | null;
-  /** mesh spacing, default 0.25 (0.2 on ultra) */
+  /** mesh spacing, default 0.25 (0.2 on ultra). Flat ground is joined into larger squares */
   step?: number;
+  /** leave every vertex of the grid standing here (you are going to move them) */
+  keep?: (x: number, z: number) => boolean;
 }
 export interface Terrain {
   mesh: THREE.Mesh; group: THREE.Group; field: LandField;
@@ -74,7 +76,7 @@ export function buildTerrain(engine: Engine, def: LevelDef, o: TerrainOpts): Ter
   const rect = new THREE.Vector4(f.x0 - CELL / 2, f.z0 - CELL / 2, f.nx * CELL, f.nz * CELL);
   const lifts = o.layers.map((l) => LIFT[l.tex] ?? 0);
   const lift = (x: number, z: number): number => { const k = f.idx(x, z); let v = 0; for (let l = 0; l < N; l++) v += W[l][k] * lifts[l]; if (roadOn) { const rd = Math.abs(f.lat[k]) - f.half[k]; v *= smooth(-0.1, 0.4, rd); const al = Math.abs(f.lat[k]); if (rd < 0) v -= (o.road?.rut ?? 0.6) * 0.035 * Math.exp(-(((al - 0.72) / 0.2) ** 2)); } if (plotOn) v *= smooth(-0.2, 0.5, f.plotD[k]); return v; };
-  const geo = buildTerrainGeometry(f, lift, o.step ?? (engine.quality.name === 'ultra' ? 0.2 : 0.25));
+  const geo = buildTerrainGeometry(f, lift, o.step ?? (engine.quality.name === 'ultra' ? 0.2 : 0.25), { low: 0.03, medium: 0.012, high: 0.006, ultra: 0.004 }[engine.quality.name], o.keep);
   const mat = terrainMaterial(engine, { layers: o.layers, road: { tex: 'road', rut: 0.6, soft: 0.22, wobble: 0.32, aligned: false, strip: 0, ...o.road, on: roadOn }, plot: { tex: 'dirt', ...o.plot, on: plotOn }, splat0: t0, splat1: t1, field, extra: tx, rect, macro });
   const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.castShadow = true; mesh.name = 'terrain'; mesh.matrixAutoUpdate = false; const group = new THREE.Group(); group.add(mesh);
   const disc = (x: number, z: number, r: number, fn: (k: number, x: number, z: number) => void): void => { const i0 = Math.max(0, Math.floor((x - r - f.x0) / CELL)), i1 = Math.min(f.nx - 1, Math.ceil((x + r - f.x0) / CELL)), j0 = Math.max(0, Math.floor((z - r - f.z0) / CELL)), j1 = Math.min(f.nz - 1, Math.ceil((z + r - f.z0) / CELL)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(j * f.nx + i, f.x0 + i * CELL, f.z0 + j * CELL); };

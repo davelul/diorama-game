@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 import { Rng } from '@/core/rng';
+import { detail } from '@/core/detail';
 import type { Engine } from '@/render/engine';
 import type { LogicalLight } from '@/render/lights';
 import { Geo, type V3 } from './geo/core';
@@ -68,10 +69,16 @@ export interface Built {
 
 class Bucket {
   pos = new Float32Array(3072); nrm = new Int16Array(4096); loc = new Float32Array(3072); ln = new Int8Array(4096); col = new Uint8Array(4096); srf = new Uint8Array(4096); idx = new Uint32Array(8192); sway: Float32Array | null = null; n = 0; k = 0;
+  /** index ranges [from, to) of parts too small to cast a shadow */ small: number[] = [];
   constructor(readonly variant: Variant) { if (variant === 'sheet' || variant === 'cut') this.sway = new Float32Array(4096); }
   reserve(v: number, i: number): void {
     const gr = <T extends Float32Array | Int16Array | Int8Array | Uint8Array | Uint32Array>(a: T, need: number): T => { if (a.length >= need) return a; const b = new (a.constructor as new (n: number) => T)(Math.max(need, a.length * 2)); b.set(a as never); return b; };
     const N = this.n + v; if (N * 3 > this.pos.length) { this.pos = gr(this.pos, N * 3); this.loc = gr(this.loc, N * 3); this.nrm = gr(this.nrm, N * 4); this.ln = gr(this.ln, N * 4); this.col = gr(this.col, N * 4); this.srf = gr(this.srf, N * 4); if (this.sway) this.sway = gr(this.sway, N * 4); } this.idx = gr(this.idx, this.k + i);
+  }
+  /** Puts the small parts last, so that the shadow map can stop before them. Returns the number of indices that cast. */
+  order(): number {
+    const S = this.small; if (!S.length) return this.k; const A = this.idx, B = new Uint32Array(this.k); let k = 0, at = 0; for (let i = 0; i < S.length; i += 2) { B.set(A.subarray(at, S[i]), k); k += S[i] - at; at = S[i + 1]; } B.set(A.subarray(at, this.k), k); k += this.k - at;
+    const cast = k; for (let i = 0; i < S.length; i += 2) { B.set(A.subarray(S[i], S[i + 1]), k); k += S[i + 1] - S[i]; } this.idx = B; this.small = []; return cast;
   }
   geometry(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(), n = this.n; g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.nrm.slice(0, n * 4), 4, true)); g.setAttribute('aLoc', new THREE.BufferAttribute(this.loc.slice(0, n * 3), 3)); g.setAttribute('aLN', new THREE.BufferAttribute(this.ln.slice(0, n * 4), 4, true)); g.setAttribute('color', new THREE.BufferAttribute(this.col.slice(0, n * 4), 4, true)); g.setAttribute('aSurf', new THREE.BufferAttribute(this.srf.slice(0, n * 4), 4, false)); if (this.sway) g.setAttribute('aSway', new THREE.BufferAttribute(this.sway.slice(0, n * 4), 4)); g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(this.idx.subarray(0, this.k)) : this.idx.slice(0, this.k), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
@@ -79,11 +86,17 @@ class Bucket {
 }
 
 const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _t = new THREE.Vector3(), _c = new THREE.Color(), _nm = new THREE.Matrix3();
+/** longest and middle side of a part as it is placed */
+function sizes(g: Geo, m: THREE.Matrix4, grow: number, out: [number, number]): [number, number] {
+  const p = g.p, e = m.elements; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = 0; k < p.length; k += 3) { const x = p[k], y = p[k + 1], z = p[k + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  const a = (x1 - x0) * Math.hypot(e[0], e[1], e[2]) * grow, b = (y1 - y0) * Math.hypot(e[4], e[5], e[6]) * grow, c = (z1 - z0) * Math.hypot(e[8], e[9], e[10]) * grow, hi = Math.max(a, b, c), lo = Math.min(a, b, c); out[0] = hi; out[1] = a + b + c - hi - lo; return out;
+}
+const _z: [number, number] = [0, 0];
 /** at/rot/scale → matrix */
 export function xform(at: V3 = [0, 0, 0], rot: V3 | number = 0, scale: number | V3 = 1, out = new THREE.Matrix4()): THREE.Matrix4 { if (typeof rot === 'number') _e.set(0, rot, 0, 'YXZ'); else _e.set(rot[0], rot[1], rot[2], 'YXZ'); if (typeof scale === 'number') _s.setScalar(scale); else _s.set(...scale); return out.compose(_t.set(...at), _q.setFromEuler(_e), _s); }
 
 export class Batch {
-  readonly rng: Rng; jitter: number;
+  readonly rng: Rng; jitter: number; /** largest scale this batch is going to be placed with (instances) */ private grow = 1;
   private buckets = new Map<Variant, Bucket>(); private stack: THREE.Matrix4[] = []; private cur = new THREE.Matrix4();
   private kids: { name: string; b: Batch; m: THREE.Matrix4; anim?: NodeAnim }[] = []; private inst: { b: Batch; ms: THREE.Matrix4[] }[] = [];
   private lightList: LightAnchor[] = []; private anchorMap: Record<string, V3[]> = {};
@@ -109,7 +122,7 @@ export class Batch {
     const m = o.m || o.at || o.rot !== undefined || o.scale !== undefined ? this.cur.clone().multiply(o.m ?? xform(o.at, o.rot, o.scale)) : this.cur; const e = m.elements, R = this.rng;
     _c.set(o.color ?? (typeof surface === 'string' ? undefined : surface[1].color) ?? def?.color ?? '#ffffff'); const j = o.jitter ?? this.jitter, v = 1 + (R.next() * 2 - 1) * j * 1.6, w = (R.next() * 2 - 1) * j * 0.5; const cr = _c.r * v * (1 + w), cg = _c.g * v, cb = _c.b * v * (1 - w);
     const N = g.verts, I = g.i.length; bk.reserve(N, I); const n0 = bk.n; const det = m.determinant(); _nm.getNormalMatrix(m); const a = _nm.elements;
-    const k = 1 / (o.tex ?? 1), ox = o.aligned ? 0 : R.next() * 6, oy = o.aligned ? 0 : R.next() * 6, oz = o.aligned ? 0 : R.next() * 6; const wear = Math.max(-127, Math.min(127, Math.round((o.wear ?? 0) * 127)));
+    const k = 1 / (o.tex ?? 1), ox = o.aligned ? 0 : R.next() * 6, oy = o.aligned ? 0 : R.next() * 6, oz = o.aligned ? 0 : R.next() * 6; const big = detail.cast > 0 ? sizes(g, m, this.grow, _z) : null; if (big && big[0] < detail.speck) return this; if (big && (big[0] < detail.cast || big[1] < detail.thread)) bk.small.push(bk.k, bk.k + I); const wear = Math.max(-127, Math.min(127, Math.round((o.wear ?? 0) * 127)));
     const tk = o.top ?? this.top, tid = tk ? topId(tk) : 0, ta = Math.round(Math.min(1, o.topAmount ?? this.topAmount) * 255); const { p, n, l, ln, c, sway } = g; const q = (x: number): number => { const s = Math.sqrt(x < 0 ? 0 : x > 1 ? 1 : x) * 255 + 0.5; return s < 1 ? 1 : s | 0; };
     const c0 = q(cr), c1 = q(cg), c2 = q(cb);
     for (let i = 0; i < N; i++) {
@@ -127,11 +140,11 @@ export class Batch {
 
   /** A sub-assembly with its own pivot (sails, doors, wheels). Not merged with the rest; returned as built.nodes[name]. Its parts are added in the pivot's frame via `b` passed to fn. */
   node(name: string, at: V3, rot: V3 | number, fn: (b: Batch) => void, anim?: NodeAnim): this {
-    const b = new Batch({ ...this.opts, seed: this.rng.int(0, 1e9), ground: null }); b.top = this.top; b.topAmount = this.topAmount; fn(b); this.kids.push({ name, b, m: this.cur.clone().multiply(xform(at, rot)), anim }); return this;
+    const b = new Batch({ ...this.opts, seed: this.rng.int(0, 1e9), ground: null }); b.top = this.top; b.topAmount = this.topAmount; b.grow = this.grow; fn(b); this.kids.push({ name, b, m: this.cur.clone().multiply(xform(at, rot)), anim }); return this;
   }
   /** The same little model many times (InstancedMesh): build it once in fn, place it with matrices or {at,rot,scale}. Textures shift per instance. */
   instanced(places: (THREE.Matrix4 | { at?: V3; rot?: V3 | number; scale?: number | V3 })[], fn: (b: Batch) => void, o: BatchOpts = {}): this {
-    if (!places.length) return this; const b = new Batch({ ...this.opts, ground: () => 0, seed: this.rng.int(0, 1e9), ...o }); b.top = this.top; b.topAmount = this.topAmount; fn(b); this.inst.push({ b, ms: places.map((p) => this.cur.clone().multiply(p instanceof THREE.Matrix4 ? p : xform(p.at, p.rot, p.scale))) }); return this;
+    if (!places.length) return this; const b = new Batch({ ...this.opts, ground: () => 0, seed: this.rng.int(0, 1e9), ...o }); b.top = this.top; b.topAmount = this.topAmount; const ms = places.map((p) => this.cur.clone().multiply(p instanceof THREE.Matrix4 ? p : xform(p.at, p.rot, p.scale))); b.grow = this.grow * Math.max(...ms.map((m) => m.getMaxScaleOnAxis())); fn(b); this.inst.push({ b, ms }); return this;
   }
   /** Register a light at a local point (lantern, window, fire). night 1 = only at night. */
   light(at: V3, o: { color?: string; intensity?: number; radius?: number; night?: number; flicker?: number; priority?: number } = {}): this { const p = this.point(at); this.lightList.push({ x: p[0], y: p[1], z: p[2], color: o.color ?? '#ffb060', intensity: o.intensity ?? 10, radius: o.radius ?? 6, night: o.night ?? 1, flicker: o.flicker ?? 0.1, priority: o.priority ?? 1 }); return this; }
@@ -141,7 +154,7 @@ export class Batch {
 
   private meshes(cast: boolean, receive: boolean, ms?: THREE.Matrix4[]): THREE.Mesh[] {
     const out: THREE.Mesh[] = []; const aoK = this.opts.ao ?? 1; if (aoK > 0) bakeAO([...this.buckets.values()], this.opts.ground === undefined ? () => 0 : this.opts.ground, aoK);
-    for (const [v, bk] of this.buckets) { if (!bk.k) continue; const g = bk.geometry(), m = kitMaterial(v); let o: THREE.Mesh; if (ms) { const im = new THREE.InstancedMesh(g, m, ms.length); ms.forEach((x, i) => im.setMatrixAt(i, x)); im.computeBoundingSphere(); o = im; } else o = new THREE.Mesh(g, m); o.castShadow = cast && v !== 'glass' && v !== 'window'; o.receiveShadow = receive; const d = kitDepthMaterial(v); if (d) o.customDepthMaterial = d; o.layers.set(variantLayer(v)); o.name = 'batch:' + v; out.push(o); }
+    for (const [v, bk] of this.buckets) { if (!bk.k) continue; const casts = bk.order(), all = bk.k, g = bk.geometry(), m = kitMaterial(v); let o: THREE.Mesh; if (ms) { const im = new THREE.InstancedMesh(g, m, ms.length); ms.forEach((x, i) => im.setMatrixAt(i, x)); im.computeBoundingSphere(); o = im; } else o = new THREE.Mesh(g, m); o.castShadow = cast && casts > 0 && v !== 'glass' && v !== 'window'; if (casts < all) { o.onBeforeShadow = () => g.setDrawRange(0, casts); o.onAfterShadow = () => g.setDrawRange(0, Infinity); } o.receiveShadow = receive; const d = kitDepthMaterial(v); if (d) o.customDepthMaterial = d; o.layers.set(variantLayer(v)); o.name = 'batch:' + v; out.push(o); }
     return out;
   }
   /** Bake AO and create the meshes. The batch can be thrown away afterwards. */

@@ -59,7 +59,7 @@ export function buildBridges(): Bridges {
       float swing = sin(uTime*1.15 + ph)*0.6 + sin(uTime*1.93 + ph*1.7 + aHang.x*3.0)*0.4; float up = sin(uTime*1.6 + ph + aHang.x*4.0)*0.012*e*ws;
       float roll = swing*mix(0.010, 0.020, loose)*ws; transformed.xz += aSide*e*(swing*mix(0.018, 0.035, loose)*ws + aHang.z*(roll*2.2 + 0.018*sin(uTime*2.7 + aHang.x*9.0 + ph)*ws)); transformed.y += up - aHang.y*roll*e*0.6;
       for (int i = 0; i < 8; i++) { vec4 w = uBend[i]; if (w.w <= 0.0) continue; vec2 d = position.xz - w.xz; float k = exp(-dot(d, d)/mix(1.1, 0.8, loose))*step(abs(position.y - w.y), 2.0)*min(1.0, e*2.5); transformed.y -= k*mix(0.035, 0.06, loose)*(1.0 + 0.35*sin(uTime*11.0 + float(i)))*(1.0 - 0.6*clamp(aHang.z, 0.0, 1.0)); }` });
-  mat.name = 'cloudbridge'; const src = kitSolid(); (mat as unknown as { defaultAttributeValues: object }).defaultAttributeValues = (src as unknown as { defaultAttributeValues: object }).defaultAttributeValues; mat.onBeforeRender = src.onBeforeRender;
+  mat.name = 'cloudbridge'; mat.userData.sways = true; const src = kitSolid(); (mat as unknown as { defaultAttributeValues: object }).defaultAttributeValues = (src as unknown as { defaultAttributeValues: object }).defaultAttributeValues; mat.onBeforeRender = src.onBeforeRender;
   mesh.material = mat; const dm = depthMaterialFor(mat); (dm as unknown as { defaultAttributeValues: object }).defaultAttributeValues = (mat as unknown as { defaultAttributeValues: object }).defaultAttributeValues; mesh.customDepthMaterial = dm; mesh.name = 'bridges';
   return { group: built.group, still(q) { DECKS.forEach((k, i) => { if (k.bridge) anchors(q, k, i); else stage(q, k); }); }, dispose() { built.dispose(); mat.dispose(); dm.dispose(); } };
 }

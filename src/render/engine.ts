@@ -1,10 +1,11 @@
 /**
  * Render engine. One frame:
- *   GPU sims (preRender) → sky IBL (only when the air changed) → sun shadow map + low-res copy → OPAQUE (HDR, MSAA) → resolve/copy → depth-derived normals
+ *   GPU sims (preRender) → sky IBL (only when the air changed) → sun shadow map (what stands still is kept, see shadows.ts) + low-res copy → OPAQUE (HDR, MSAA) → resolve/copy → depth-derived normals
  *   → AO + colour bleeding (used by materials next frame, reprojected) → REFRACT + FX → volumetrics → composite → bokeh → bloom → develop (film, grade) → AA, sharpen, grain → screen
  * Public surface: scene, camera, renderer, quality, sun, lights, focus, sceneRadius, dof, day/night/atmo/air, setAtmosphere/setDay/setQuality, update, render, resize,
  *   warmup, stats, autoScale, rain, setContent, backdrop, debug, clearLevel, dispose.
  */
+import { setDetail } from '@/core/detail';
 import * as THREE from 'three';
 import type { AtmoKey } from '@/levels/types';
 import { DEG, clamp, damp, lerp, lerpAngle } from '@/core/math';
@@ -104,9 +105,9 @@ export class Engine {
   /** Switch preset live. All shaders are made anew: during play the picture stands still meanwhile, the game goes on. */
   setQuality(q: QualityName): void { const live = this.born >= 0; this.born = -1; this.quality = QUALITY[q]; this.applyQuality(); this.lights.setCount(this.quality.pointLights); refreshMaterials(this.scene); this.resize(); if (live && this.again) void this.warmup({ ...this.again, limit: 8000 }); }
   private applyQuality(): void {
-    const q = this.quality;
+    const q = this.quality; setDetail(q.name);
     Object.assign(SURFACE, { ao: q.ao, ssr: q.ssr, taps: q.shadowTaps, search: Math.max(1, q.shadowSearch), pcss: q.shadowSearch > 0 });
-    this.shadow.setSize(Math.min(q.shadow, this.renderer.capabilities.maxTextureSize)); this.shadowDirty = true;
+    this.shadow.setSize(Math.min(q.shadow, this.renderer.capabilities.maxTextureSize)); this.shadow.shares = q.shadowShares; this.shadow.sway = q.shadowSway; this.shadow.reset(); this.shadowDirty = true;
     this.gtao.configure(...q.aoTaps); this.shadow.shafts = !!q.volumetrics; if (q.volumetrics) this.fog.configure(q.fogSteps, q.fogDiv); if (q.dof) this.bokeh.configure(q.dofTaps);
     this.composite.def('VOLUMETRIC', q.volumetrics ? 1 : undefined); this.develop.def('FOG_ANALYTIC', q.volumetrics ? undefined : 1); this.develop.def('BLOOM', q.bloom ? 1 : undefined); this.develop.def('CA', q.name === 'low' ? undefined : 1);
     this.rtScene?.dispose(); this.rtOpaque?.dispose();
@@ -209,8 +210,8 @@ export class Engine {
     const nc = this.scene.children.length; if (this.fitIn > 0 || (this.frame < 40 && nc !== this.nChildren)) { this.fitContent(); this.fitIn = 0; } this.nChildren = nc;
     // --- light
     this.sky.update(r, a, this.time, this.adapt); this.backdrop.sync(a, this.sky);
-    if (this.frame % q.shadowEvery === 0 || cut || this.shadowDirty) { this.shadowDirty = false; this.shadow.fit(this.content, a.sunDir); r.setRenderTarget(null); this.shadow.render(r, this.scene); }
-    const auto = this.scene.matrixWorldAutoUpdate; this.scene.matrixWorldAutoUpdate = false;
+    const auto = this.scene.matrixWorldAutoUpdate; if (auto) this.scene.updateMatrixWorld(); this.scene.matrixWorldAutoUpdate = false;
+    r.setRenderTarget(null); this.shadow.render(r, this.scene, this.content, a.sunDir, this.frame, q.shadowEvery, cut || this.shadowDirty); this.shadowDirty = false;
     // --- opaque
     const mask = cam.layers.mask; U.uAO.value.x = q.ao && this.aoValid && !cut ? 1 : 0; U.uAO.value.z = this.aoValid && !cut ? 1 : 0;
     r.setRenderTarget(this.rtScene); r.clear(); cam.layers.mask = 1 << LAYER.OPAQUE; r.render(this.scene, cam);
@@ -267,7 +268,7 @@ export class Engine {
       for (const t = performance.now(); !ready() && performance.now() - t < (o.limit ?? 30000);) { await new Promise((f) => setTimeout(f, 12)); if (this.lost || this.again !== o) return; }
       const undo = this.rehearse(), dt = this.lastDt; this.lastDt ||= 1 / 60; try { this.draw(); } finally { this.lastDt = dt; undo(); }
       for (let i = 0; i < 3; i++) for (const f of this.preRender) f(r, 1 / 60);   // simulations: some passes take turns, some wait until their water has been seen
-      this.aoValid = false; this.shadowDirty = true; this.stats.late = 0; for (const p of r.info.programs ?? []) this.born = Math.max(this.born, idOf(p));
+      this.aoValid = false; this.shadow.reset(); this.stats.late = 0; for (const p of r.info.programs ?? []) this.born = Math.max(this.born, idOf(p));
     } catch (e) { if (!r.getContext().isContextLost()) throw e;   // a dead context cannot compile; the restored one starts over
     } finally { for (const x of extra) x.removeFromParent(); this.lastT = 0; this.holding--; }
   }
@@ -300,7 +301,7 @@ export class Engine {
     this.born = hi;
   }
   /** Remove level content between runs (keeps lights). */
-  clearLevel(): void { this.born = -1; this.again = null; this.lights.clear(); this.preRender.clear(); this.contentRoot = null; this.fitIn = 1; this.aoValid = false; SURFACE.wet = SURFACE.water = false; U.uWetness.value = 0; U.uWaterY.value = -1000; this.rain = null; }
+  clearLevel(): void { this.shadow.reset(); this.born = -1; this.again = null; this.lights.clear(); this.preRender.clear(); this.contentRoot = null; this.fitIn = 1; this.aoValid = false; SURFACE.wet = SURFACE.water = false; U.uWetness.value = 0; U.uWaterY.value = -1000; this.rain = null; }
   dispose(): void { for (const x of [this.sky, this.shadow, this.gtao, this.fog, this.bloom, this.bokeh, this.composite, this.develop, this.output, this.rtScene, this.rtOpaque, this.rtComp, this.rtLdr]) x.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); }
 }
 

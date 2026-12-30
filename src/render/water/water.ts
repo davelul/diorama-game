@@ -98,7 +98,7 @@ export class Water {
     const rd = sd[0] || sd[1] ? sd : [U.uWind.value.x, U.uWind.value.y];
     this.ripples = new Ripples({ size: 256, waves: q.name === 'low' ? 28 : 32, tileA: 12.7, tileB: 3.9, dir: [rd[0], rd[1]], spread: look.spread, depth: Math.max(0.6, maxDepth * 0.6), gravity: look.gravity });
     const uRip = { value: new THREE.Vector2(look.ripple, 0) };
-    this.caustics = new Caustics(this.fields, { texA: this.ripples.texA, texB: this.ripples.texB, tileA: 12.7, tileB: 3.9 }, { size: q.name === 'low' ? 384 : q.water >= 512 ? 1280 : 896, grid: q.name === 'low' ? 144 : q.water >= 512 ? 448 : 300, sunDir: U.uSunDir, ripple: uRip, strength: look.caustics, disperse: 0.035 });
+    this.caustics = new Caustics(this.fields, { texA: this.ripples.texA, texB: this.ripples.texB, tileA: 12.7, tileB: 3.9 }, { size: q.name === 'low' ? 384 : q.water >= 512 ? 1280 : 896, grid: q.water >= 512 ? 448 : { low: 96, medium: 200, high: 300, ultra: 448 }[q.name], sunDir: U.uSunDir, ripple: uRip, strength: look.caustics, disperse: 0.035 });
     const lo = Math.min(o.waterY - 3, o.waterY - maxDepth); this.read = new Readback(this.fields, 96, lo, o.waterY + 5 - lo, !!r.getContextAttributes()?.preserveDrawingBuffer);
     // --- meshes
     this.uniforms = fluidUniforms(look, lace, {
@@ -185,13 +185,15 @@ export class Water {
       this.swe.step(r, Math.min(dt, 0.1), this.pushWaves); this.fields.update(r, dt, imp, this.t);
       this.ripples.advance(dt); this.uniforms.uT.value = this.t; this.uniforms.tFoamF.value = this.fields.foam.read.texture;
       this.spray?.gpu(r, dt);
-      if (!skip) { this.ripples.render(r); this.caustics.strength = this.look.caustics * (0.3 + 0.7 * smooth(0.12, 0.6, U.uSunDir.value.y)); this.caustics.render(r); }
+      if (!skip) this.ripples.render(r);
+      // only the water that lights the ground needs its caustics: nobody reads those of a second one
+      if (!skip && U.tCaustics.value === this.caustics.rt.texture) { this.caustics.strength = this.look.caustics * (0.3 + 0.7 * smooth(0.12, 0.6, U.uSunDir.value.y)); this.caustics.render(r); }
       this.read.tick(r);
     });
   }
 
   private buildTop(b: Bounds, o: WaterOptions): THREE.Mesh {
-    const c = this.swe.cfg, q = this.engine.quality, st = q.water >= 512 ? 1.2 : q.name === 'high' ? 0.8 : 1, nx = Math.ceil(c.nx / st), nz = Math.ceil(c.nz / st), sx = c.w / nx, sz = c.d / nz, lim = this.level + (o.runup ?? 2.6);
+    const c = this.swe.cfg, q = this.engine.quality, st = q.water >= 512 ? 1.2 : { low: 1.6, medium: 1.5, high: 0.8, ultra: 1 }[q.name], nx = Math.ceil(c.nx / st), nz = Math.ceil(c.nz / st), sx = c.w / nx, sz = c.d / nz, lim = this.level + (o.runup ?? 2.6);
     const keep = new Uint8Array(nx * nz), id = new Int32Array((nx + 1) * (nz + 1)).fill(-1), diag = Math.hypot(sx, sz); const pos: number[] = [], idx: number[] = [];
     const wetAt = (x: number, z: number): boolean => { const i = clamp(Math.floor((x - c.x) / c.dx), 0, c.nx - 1), j = clamp(Math.floor((z - c.z) / c.dx), 0, c.nz - 1); return this.baseBed[j * c.nx + i] < lim; };
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = c.x + (i + 0.5) * sx, z = c.z + (j + 0.5) * sz; if (sdf(b, x, z) < diag * 0.72 && wetAt(x, z)) keep[j * nx + i] = 1; }

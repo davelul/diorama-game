@@ -50,7 +50,9 @@ export function buildStrata(engine: Engine, f: LandField, rim: Rim[], baseY: num
       P[k * 3] = r.x + r.nx * o; P[k * 3 + 1] = y; P[k * 3 + 2] = r.z + r.nz * o; Nn[k * 3] = nx; Nn[k * 3 + 1] = ny; Nn[k * 3 + 2] = nz; uv[k * 2] = s; uv[k * 2 + 1] = y; tp[k * 2] = r.y; tp[k * 2 + 1] = baseY; for (let q = 0; q < 4; q++) bn[k * 4 + q] = q < B.length ? B[q] : -999;
     }
   }
-  const idx: number[] = []; for (let c = 0; c < cols - 1; c++) for (let j = 0; j < rows - 1; j++) { const a = c * rows + j, b = a + 1, d = a + rows, e = d + 1; idx.push(a, b, d, d, b, e); }
+  // the wall carries every vertex (stones and roots are set by them), but below ultra not all are drawn: every other row, at low every other column too. The top strip keeps all it shares with the ground.
+  const idx: number[] = [], q = engine.quality.name, dj = q === 'low' || q === 'medium' ? 2 : 1, dc = q === 'low' ? 2 : 1, V = (c: number, j: number): number => Math.min(c, cols - 1) * rows + j;
+  for (let j = 0; j < rows - 1; ) { const k = j === 0 ? 1 : j + dj; for (let c = 0; c < cols - 1; ) { const w = j === 0 ? 1 : dc, a = V(c, j), b = V(c, k), d = V(c + w, j), e = V(c + w, k); if (j === 1 && w > 1 && c + 1 < cols - 1) { const m = V(c + 1, j); idx.push(a, b, m, m, b, e, m, e, d); } else idx.push(a, b, d, d, b, e); c += w; } j = k; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('aBand', new THREE.BufferAttribute(bn, 4)); g.setAttribute('aTop', new THREE.BufferAttribute(tp, 2)); g.setIndex(idx); g.computeBoundingSphere();
   const m = new THREE.Mesh(g, strataMaterial(engine, strata, per, calm)); m.receiveShadow = true; m.name = 'strata'; return m;
 }

@@ -1,6 +1,7 @@
 /** Turned and swept shapes: cylinders, lathes, tubes, ropes, chains, mouldings, curved sheets. */
 import * as THREE from 'three';
 import { Rng } from '@/core/rng';
+import { bevelled, detail, keepRows, sides } from '@/core/detail';
 import { Geo, type V2, type V3 } from './core';
 
 const TAU = Math.PI * 2;
@@ -27,9 +28,12 @@ export function chamfer(pts: V2[], r: number, minAngle = 30): V2[] {
   }
   out.push(pts[pts.length - 1]); return out;
 }
+/** leaves out points of a polyline that lie on the way between their neighbours */
+const thinLine = (P: V2[]): V2[] => { if (!detail.thin || P.length < 4) return P; return keepRows(P.length, (a, k, b) => { const x = P[b][0] - P[a][0], y = P[b][1] - P[a][1], l = Math.hypot(x, y) || 1, u = P[k][0] - P[a][0], v = P[k][1] - P[a][1]; return Math.max(Math.abs(u * y - v * x) / l, -(u * x + v * y), u * x + v * y - l * l); }).map((k) => P[k]); };
 /** Revolve a profile [[radius, y], …] (bottom → top on the outside) around Y. Corners are bevelled and shaded as soft edges. */
 export function lathe(profile: V2[], seg = 16, o: LatheOpts = {}): Geo {
-  const g = new Geo(), pf = chamfer(profile, o.bevel ?? 0.02), n = pf.length, arc = o.arc ?? TAU, st = o.start ?? 0, uv = o.map === 'uv', ccos = Math.cos(((o.crease ?? 62) * Math.PI) / 180);
+  const arc = o.arc ?? TAU, cr = o.crease ?? 62; if (!o.shape) seg = sides(seg, Math.max(...profile.map((p) => p[0])), arc);
+  const g = new Geo(), pf = thinLine(chamfer(profile, cr > 80 ? o.bevel ?? 0.02 : bevelled(o.bevel ?? 0.02))), n = pf.length, st = o.start ?? 0, uv = o.map === 'uv', ccos = Math.cos((cr * Math.PI) / 180);
   // segment normals; at creases duplicate the ring
   const sn: V2[] = []; for (let k = 0; k < n - 1; k++) { const dx = pf[k + 1][0] - pf[k][0], dy = pf[k + 1][1] - pf[k][1], l = Math.hypot(dx, dy) || 1; sn.push([dy / l, -dx / l]); }
   const len = pf.map((p, k) => (k ? Math.hypot(p[0] - pf[k - 1][0], p[1] - pf[k - 1][1]) : 0)); const rMax = Math.max(...pf.map((p) => p[0])); const y0 = pf[0][1], yh = pf[n - 1][1] - y0 || 1;
@@ -47,9 +51,9 @@ export function lathe(profile: V2[], seg = 16, o: LatheOpts = {}): Geo {
 /** Cylinder/cone standing on y=0 with bevelled rims and capped ends. For logs/posts use `log`. */
 export function cyl(r0: number, r1: number, h: number, seg = 14, o: LatheOpts = {}): Geo { return lathe([[0, 0], [r0, 0], [r1, h], [0, h]], seg, { bevel: Math.min(0.03, Math.min(r0, r1 || r0) * 0.25), ...o }); }
 /** Ball (y-stretched by ky), flattened at the bottom if `flat` > 0. */
-export function ball(r: number, seg = 14, ky = 1): Geo { const p: V2[] = []; const n = Math.max(4, Math.round(seg / 2)); for (let k = 0; k <= n; k++) { const a = -Math.PI / 2 + (Math.PI * k) / n; p.push([Math.max(0, Math.cos(a) * r), Math.sin(a) * r * ky]); } p[0][0] = p[n][0] = 0; return lathe(p, seg, { bevel: 0, crease: 180 }); }
+export function ball(r: number, seg = 14, ky = 1): Geo { const p: V2[] = []; seg = sides(seg, r * Math.max(1, ky)); const n = Math.max(3, Math.round(seg / 2), detail.chord ? 0 : 4); for (let k = 0; k <= n; k++) { const a = -Math.PI / 2 + (Math.PI * k) / n; p.push([Math.max(0, Math.cos(a) * r), Math.sin(a) * r * ky]); } p[0][0] = p[n][0] = 0; return lathe(p, seg, { bevel: 0, crease: 180 }); }
 /** Torus/ring lying flat, main radius R, tube r. */
-export function ring(R: number, r: number, seg = 20, tseg = 8, arc = TAU): Geo { const g = new Geo(); for (let k = 0; k <= seg; k++) { const a = (arc * k) / seg, sa = Math.sin(a), ca = Math.cos(a); for (let j = 0; j <= tseg; j++) { const b = (TAU * j) / tseg, rr = R + Math.cos(b) * r; g.v(sa * rr, Math.sin(b) * r, ca * rr, sa * Math.cos(b), Math.sin(b), ca * Math.cos(b), a * R, (b / TAU) * r * TAU, 0, 0, 1, 0, 1); } } const w = tseg + 1; for (let k = 0; k < seg; k++) for (let j = 0; j < tseg; j++) { const a = k * w + j; g.quad(a, a + w, a + w + 1, a + 1); } return g; }
+export function ring(R: number, r: number, seg = 20, tseg = 8, arc = TAU): Geo { seg = sides(seg, R + r, arc); tseg = sides(tseg, r); const g = new Geo(); for (let k = 0; k <= seg; k++) { const a = (arc * k) / seg, sa = Math.sin(a), ca = Math.cos(a); for (let j = 0; j <= tseg; j++) { const b = (TAU * j) / tseg, rr = R + Math.cos(b) * r; g.v(sa * rr, Math.sin(b) * r, ca * rr, sa * Math.cos(b), Math.sin(b), ca * Math.cos(b), a * R, (b / TAU) * r * TAU, 0, 0, 1, 0, 1); } } const w = tseg + 1; for (let k = 0; k < seg; k++) for (let j = 0; j < tseg; j++) { const a = k * w + j; g.quad(a, a + w, a + w + 1, a + 1); } return g; }
 
 export interface Frame { p: V3; t: V3; r: V3; u: V3 }
 /** Points → smooth curve samples with parallel-transported frames (t = tangent, r = right, u = up-ish). */
@@ -62,11 +66,14 @@ export function frames(pts: V3[], o: { seg?: number; closed?: boolean; smooth?: 
 export interface TubeOpts { seg?: number; around?: number; closed?: boolean; smooth?: boolean; caps?: boolean; /** strand texture: one turn = one repeat (use with surface 'rope') */ rope?: boolean; map?: 'uv' | 'tri' }
 /** Round tube along points; radius can vary: r(t 0..1). Pipes, branches, handles, tentacles, cables. */
 export function tube(pts: V3[], r: number | ((t: number) => number), o: TubeOpts = {}): Geo {
-  const F = frames(pts, { seg: o.seg, closed: o.closed, smooth: o.smooth }), n = F.length, m = o.around ?? 8, g = new Geo(), rf = typeof r === 'number' ? () => r : r; let s = 0; const r0 = rf(0.5);
-  for (let k = 0; k < n; k++) { const f = F[k], rr = rf(k / (n - 1)); if (k) s += Math.hypot(f.p[0] - F[k - 1].p[0], f.p[1] - F[k - 1].p[1], f.p[2] - F[k - 1].p[2]); const kp = F[Math.max(0, k - 1)], kn = F[Math.min(n - 1, k + 1)], dl = Math.hypot(kn.p[0] - kp.p[0], kn.p[1] - kp.p[1], kn.p[2] - kp.p[2]) || 1, sl = -(rf(Math.min(1, (k + 1) / (n - 1))) - rf(Math.max(0, (k - 1) / (n - 1)))) / dl;
+  const F = frames(pts, { seg: o.seg, closed: o.closed, smooth: o.smooth }), n = F.length, g = new Geo(), rf = typeof r === 'number' ? () => r : r; let s = 0; const r0 = rf(0.5), straight = pts.length === 2 && !!o.seg;
+  const m = detail.chord ? sides(o.around ?? 8, Math.max(...F.map((_, k) => rf(k / (n - 1))))) : o.around ?? 8;
+  // rows that lie on the way between others are left out (a straight tube with segments is going to be bent: leave it alone)
+  const K = o.closed || straight ? null : keepRows(n, (a, k, b) => { const A = F[a].p, B = F[b].p, P = F[k].p, x = B[0] - A[0], y = B[1] - A[1], z = B[2] - A[2], l2 = x * x + y * y + z * z || 1e-9, t = ((P[0] - A[0]) * x + (P[1] - A[1]) * y + (P[2] - A[2]) * z) / l2, ra = rf(a / (n - 1)), rb = rf(b / (n - 1)); return Math.max(Math.hypot(P[0] - A[0] - x * t, P[1] - A[1] - y * t, P[2] - A[2] - z * t), Math.abs(rf(k / (n - 1)) - ra - (rb - ra) * t)); }), N = K ? K.length : n, on = K && N < n ? new Set(K) : null;
+  for (let k = 0; k < n; k++) { const f = F[k], rr = rf(k / (n - 1)); if (k) s += Math.hypot(f.p[0] - F[k - 1].p[0], f.p[1] - F[k - 1].p[1], f.p[2] - F[k - 1].p[2]); const kp = F[Math.max(0, k - 1)], kn = F[Math.min(n - 1, k + 1)], dl = Math.hypot(kn.p[0] - kp.p[0], kn.p[1] - kp.p[1], kn.p[2] - kp.p[2]) || 1, sl = -(rf(Math.min(1, (k + 1) / (n - 1))) - rf(Math.max(0, (k - 1) / (n - 1)))) / dl; if (on && !on.has(k)) continue;
     for (let j = 0; j <= m; j++) { const a = (TAU * j) / m, c = Math.cos(a), d = Math.sin(a); const x = f.r[0] * c + f.u[0] * d, y = f.r[1] * c + f.u[1] * d, z = f.r[2] * c + f.u[2] * d; const nx = x + f.t[0] * sl, ny = y + f.t[1] * sl, nz = z + f.t[2] * sl, nl = Math.hypot(nx, ny, nz) || 1; const px = f.p[0] + x * rr, py = f.p[1] + y * rr, pz = f.p[2] + z * rr;
       if (o.map === 'tri') g.v(px, py, pz, nx / nl, ny / nl, nz / nl, s, d * rr, c * rr, 0, d, c, 2); else g.v(px, py, pz, nx / nl, ny / nl, nz / nl, o.rope ? (s * 0.5) / (r0 * 7) : s, o.rope ? (j / m) * 0.5 : a * r0, 0, 0, 1, 0, 1); } }
-  const w = m + 1; for (let k = 0; k < n - 1; k++) for (let j = 0; j < m; j++) { const a = k * w + j; g.quad(a, a + 1, a + w + 1, a + w); }
+  const w = m + 1; for (let k = 0; k < N - 1; k++) for (let j = 0; j < m; j++) { const a = k * w + j; g.quad(a, a + 1, a + w + 1, a + w); }
   if (o.caps !== false && !o.closed) for (const e of [0, 1]) { const f = F[e ? n - 1 : 0], rr = rf(e), sg = e ? 1 : -1; if (rr < 1e-4) continue; const c0 = g.v(...f.p, f.t[0] * sg, f.t[1] * sg, f.t[2] * sg, 0, 0, 0, sg, 0, 0, 3); const id: number[] = []; for (let j = 0; j <= m; j++) { const a = (TAU * j) / m, c = Math.cos(a) * rr, d = Math.sin(a) * rr; id.push(g.v(f.p[0] + f.r[0] * c + f.u[0] * d, f.p[1] + f.r[1] * c + f.u[1] * d, f.p[2] + f.r[2] * c + f.u[2] * d, f.t[0] * sg, f.t[1] * sg, f.t[2] * sg, 0, d, c, sg, 0, 0, 3)); } for (let j = 0; j < m; j++) if (e) g.tri(c0, id[j], id[j + 1]); else g.tri(c0, id[j + 1], id[j]); }
   return g;
 }

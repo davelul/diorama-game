@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import { Rng } from '@/core/rng';
+import { detail } from '@/core/detail';
 import type { Spot } from '../terrain/scatter';
 import type { Terrain } from '../terrain';
 import type { LayerName } from '../terrain/layers';
@@ -40,10 +41,10 @@ export function plantGeometry(engine: Engine, name: string, variant: number, lod
   const s = new Sculpt(), r = new Rng(`${name}:${variant}:${seed}`); spec.build({ s, r, lod, style, col: (k, d) => rgb(style[k] ?? d) }); g = s.build(floraMaterial(engine, look).resolve); m.set(key, g); return g;
 }
 /** triangles one species may spend before it drops a level of detail */
-const TRI_CAP: Record<string, number> = { low: 12e3, medium: 26e3, high: 36e3, ultra: 150e3 };
+const TRI_CAP: Record<string, number> = { low: 8e3, medium: 26e3, high: 36e3, ultra: 150e3 };
 export function plant(engine: Engine, name: string, spots: Spot[], o: PlantOpts = {}): THREE.Group {
   const spec = PLANTS[name]; if (!spec) throw new Error(`No plant "${name}". Have: ${Object.keys(PLANTS).join(', ')}`); const group = new THREE.Group(); group.name = 'plant:' + name; if (!spots.length) return group;
-  const nv = Math.min(o.variants ?? spec.variants, spots.length); const look: FloraLook = { snow: o.snow, moss: o.moss, wind: o.wind, underwater: o.underwater ?? spec.underwater, bend: o.bend ?? spec.bend, glow: o.glow };
+  const nv = Math.min(o.variants ?? spec.variants, spots.length, detail.kinds + (spec.h > 1.4 ? 1 : 0)); const look: FloraLook = { snow: o.snow, moss: o.moss, wind: o.wind, underwater: o.underwater ?? spec.underwater, bend: o.bend ?? spec.bend, glow: o.glow };
   // auto: the finest detail whose total stays within the triangle allowance for one species
   let lod: Lod = 2; if (o.lod !== undefined && o.lod !== 'auto') lod = o.lod; else { const cap = TRI_CAP[engine.quality.name] ?? 36e3; for (const l of [0, 1, 2] as const) { lod = l; if (l < 2 && spots.length * (l ? 90 : 220) > cap) continue; /* no point sculpting it to find out */ if (l === 2 || (plantGeometry(engine, name, 0, l, o, look, o.seed).index!.count / 3) * spots.length <= cap) break; } }
   const fm = floraMaterial(engine, look); const vary = o.vary ?? spec.vary ?? 0.12; const rng = new Rng('tint:' + name + (o.seed ?? ''));

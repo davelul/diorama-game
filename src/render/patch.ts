@@ -106,11 +106,11 @@ export function patchMaterial<T extends THREE.Material>(mat: T, ...patches: Patc
 }
 
 /** Depth material carrying the same vertex displacement (and alpha test via fragColor when `alpha`), so shadows match wind/animation.
- *  Assign to mesh.customDepthMaterial. */
+ *  Assign to mesh.customDepthMaterial. If the source says `userData.sways` (it only stirs in the wind, never travels), its shadow is redrawn a few times a second instead of every frame. */
 export function depthMaterialFor(src: THREE.Material): THREE.MeshDepthMaterial {
   const d = new THREE.MeshDepthMaterial({ side: src.side });
   const ps = ((src.userData.patches as Patch[]) ?? []).filter((p) => p.vertexPos).map((p) => ({ key: p.key + '#d', uniforms: p.uniforms, defines: p.defines, vertexPars: p.vertexPars, vertexPos: p.vertexPos }));
-  d.userData.noGlobal = true;
+  d.userData.noGlobal = true; d.userData.sways = !!src.userData.sways;
   patchMaterial(d, ...ps);
   return d;
 }

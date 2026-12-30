@@ -6,6 +6,7 @@ import type { LevelDef } from '@/levels/types';
 import { patchMaterial, type Patch } from '@/render/patch';
 import { onLang, tr } from '@/core/i18n';
 import { smooth } from '@/core/math';
+import { keepRows } from '@/core/detail';
 import { landOf } from '../terrain/field';
 import { rimOf } from '../terrain/mesh';
 import { noiseTex } from '../terrain/bank';
@@ -48,7 +49,8 @@ function profile(): { o: number; y: number; nx: number; ny: number; ao: number }
   // dedupe, normals by neighbours with crease detection
   const q: [number, number][] = []; for (const a of p) { const l = q[q.length - 1]; if (!l || Math.hypot(a[0] - l[0], a[1] - l[1]) > 0.004) q.push(a); }
   const out: { o: number; y: number; nx: number; ny: number; ao: number }[] = []; const N = (i: number): [number, number] => { const a = q[i], b = q[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return [-dy / l, dx / l]; };
-  for (let i = 0; i < q.length; i++) { const a = i > 0 ? N(i - 1) : N(0), b = i < q.length - 1 ? N(i) : a; const cr = a[0] * b[0] + a[1] * b[1], cross = a[0] * b[1] - a[1] * b[0]; const ao = cross > 0.3 ? 0.55 : 1; if (cr > 0.75) { const x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y); out.push({ o: q[i][0], y: q[i][1], nx: x / l, ny: y / l, ao }); } else { // bevel hard corners a hair
+  const need = new Set(keepRows(q.length, (a, k, b) => { const ux = q[b][0] - q[a][0], uy = q[b][1] - q[a][1]; return Math.abs((q[k][0] - q[a][0]) * uy - (q[k][1] - q[a][1]) * ux) / (Math.hypot(ux, uy) || 1); }));   // fewer steps in the mouldings where that cannot be seen
+  for (let i = 0; i < q.length; i++) { if (!need.has(i)) continue; const a = i > 0 ? N(i - 1) : N(0), b = i < q.length - 1 ? N(i) : a; const cr = a[0] * b[0] + a[1] * b[1], cross = a[0] * b[1] - a[1] * b[0]; const ao = cross > 0.3 ? 0.55 : 1; if (cr > 0.75) { const x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y); out.push({ o: q[i][0], y: q[i][1], nx: x / l, ny: y / l, ao }); } else { // bevel hard corners a hair
       out.push({ o: q[i][0], y: q[i][1], nx: a[0], ny: a[1], ao }, { o: q[i][0], y: q[i][1], nx: b[0], ny: b[1], ao }); } }
   return out;
 }

@@ -69,6 +69,6 @@ export class Motes {
     this.object = new THREE.Mesh(g, this.mat); this.object.layers.set(LAYER.FX); this.object.name = 'motes-' + o.kind; this.object.renderOrder = 4;
   }
   /** 0..1 share of particles alive */
-  set amount(v: number) { this.mat.uniforms.uAmt.value = v; }
+  set amount(v: number) { this.mat.uniforms.uAmt.value = v; this.object.visible = v > 0; }
   dispose(): void { this.object.removeFromParent(); this.object.geometry.dispose(); this.mat.dispose(); }
 }

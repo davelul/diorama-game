@@ -21,7 +21,11 @@ export function rimS(b: Bounds, x: number, z: number): number {
   return ax + 3 * q + side + top + (z + az);
 }
 
-export function buildTerrainGeometry(f: LandField, lift: (x: number, z: number) => number, step = 0.25): THREE.BufferGeometry {
+/**
+ * `tol`: where the ground is that flat (units), squares of the grid are joined, up to 16 × 16. Nothing is lost but triangles: the shading reads its slope from the field texture, not from the mesh.
+ * `keep` holds on to every vertex where somebody wants to move them afterwards.
+ */
+export function buildTerrainGeometry(f: LandField, lift: (x: number, z: number) => number, step = 0.25, tol = 0, keep?: (x: number, z: number) => boolean): THREE.BufferGeometry {
   const b = f.def.bounds, [hx, hz] = boundsHalf(b); const nx = Math.ceil((hx * 2) / step) + 1, nz = Math.ceil((hz * 2) / step) + 1, sx = (hx * 2) / (nx - 1), sz = (hz * 2) / (nz - 1);
   const X = new Float32Array(nx * nz), Z = new Float32Array(nx * nz), D = new Float32Array(nx * nz);
   const pos: number[] = [], road: number[] = [], idx: number[] = []; const vid = new Int32Array(nx * nz).fill(-1); const rim: Rim[] = [];
@@ -41,8 +45,24 @@ export function buildTerrainGeometry(f: LandField, lift: (x: number, z: number) 
   }
   const cut = new Map<number, number>();
   const edge = (a: number, c: number): number => { const key = a < c ? a * 4194304 + c : c * 4194304 + a; let v = cut.get(key); if (v !== undefined) return v; let lo = 0, hi = 1; if (D[a] > 0) { lo = 1; hi = 0; } for (let q = 0; q < 18; q++) { const m = (lo + hi) / 2; if (outlineSdf(b, X[a] + (X[c] - X[a]) * m, Z[a] + (Z[c] - Z[a]) * m) <= 0) lo = m; else hi = m; } const t = (lo + hi) / 2; v = add(X[a] + (X[c] - X[a]) * t, Z[a] + (Z[c] - Z[a]) * t, true); cut.set(key, v); return v; };
+  // which squares may be joined: every vertex inside must lie within tol of the big square's own surface, and on roads the road coordinates must run straight
+  const big = new Uint8Array(nx * nz), used = new Uint8Array(nx * nz), covered = new Uint8Array(nx * nz);
+  if (tol > 0) {
+    const P = (k: number, c: number): number => pos[vid[k] * 3 + c], R = (k: number, c: number): number => road[vid[k] * 3 + c], kept = keep ? Uint8Array.from(X, (x, k) => (vid[k] >= 0 && keep(x, Z[k]) ? 1 : 0)) : null;
+    for (let s = 2, ok = true; s <= 16 && ok; s *= 2) { ok = false; for (let j = 0; j + s < nz; j += s) next: for (let i = 0; i + s < nx; i += s) {
+      const a = j * nx + i, b = a + s, c = a + s * nx, d = c + s; if (s > 2) { const h = s / 2; if (!(big[a] === h && big[a + h] === h && big[a + h * nx] === h && big[a + h * nx + h] === h)) continue; }
+      for (let v = 0; v <= s; v++) for (let u = 0; u <= s; u++) if (!(D[a + v * nx + u] < 0) || kept?.[a + v * nx + u]) continue next;
+      for (let v = 0; v <= s; v++) for (let u = 0; u <= s; u++) { const k = a + v * nx + u, p = u / s, q = v / s, w0 = (1 - p) * (1 - q), w1 = p * (1 - q), w2 = (1 - p) * q, w3 = p * q; if (Math.abs(P(a, 1) * w0 + P(b, 1) * w1 + P(c, 1) * w2 + P(d, 1) * w3 - P(k, 1)) > tol) continue next; if (Math.abs(R(k, 0)) - R(k, 2) < 1.2) for (const e of [0, 1, 2]) if (Math.abs(R(a, e) * w0 + R(b, e) * w1 + R(c, e) * w2 + R(d, e) * w3 - R(k, e)) > Math.max(0.01, tol)) continue next; }
+      big[a] = s; ok = true;
+    } }
+    for (let s = 16; s >= 2; s /= 2) for (let j = 0; j + s < nz; j += s) for (let i = 0; i + s < nx; i += s) { const a = j * nx + i; if (big[a] !== s) continue; if (covered[a]) { big[a] = 0; continue; } for (let v = 0; v < s; v++) for (let u = 0; u < s; u++) covered[a + v * nx + u] = 1; used[a] = used[a + s] = used[a + s * nx] = used[a + s * nx + s] = 1; }
+    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; if (!covered[a]) used[a] = used[a + 1] = used[a + nx] = used[a + nx + 1] = 1; }
+    // a big square is a fan that takes in every vertex its neighbours use, so there are no cracks
+    const ring: number[] = []; for (let k = 0; k < big.length; k++) { const s = big[k]; if (!s) continue; ring.length = 0; for (let v = 0; v < s; v++) if (used[k + v * nx]) ring.push(vid[k + v * nx]); for (let u = 0; u < s; u++) if (used[k + s * nx + u]) ring.push(vid[k + s * nx + u]); for (let v = s; v > 0; v--) if (used[k + v * nx + s]) ring.push(vid[k + v * nx + s]); for (let u = s; u > 0; u--) if (used[k + u]) ring.push(vid[k + u]); const m = vid[k + (s / 2) * nx + s / 2]; for (let q = 0; q < ring.length; q++) idx.push(m, ring[q], ring[(q + 1) % ring.length]); }
+  }
   const poly: number[] = [];
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    if (covered[j * nx + i]) continue;
     const a = j * nx + i, B = a + 1, c = a + nx, d = c + 1; const ina = D[a] <= 0, inb = D[B] <= 0, inc = D[c] <= 0, ind = D[d] <= 0; if (!ina && !inb && !inc && !ind) continue;
     if (ina && inb && inc && ind) { // split along the flatter diagonal
       const ya = pos[vid[a] * 3 + 1], yb = pos[vid[B] * 3 + 1], yc = pos[vid[c] * 3 + 1], yd = pos[vid[d] * 3 + 1];
@@ -52,6 +72,7 @@ export function buildTerrainGeometry(f: LandField, lift: (x: number, z: number) 
     for (let q = 1; q < poly.length - 1; q++) idx.push(poly[0], poly[q], poly[q + 1]);
   }
   rim.sort((p, q) => p.s - q.s); const clean: Rim[] = []; for (const r of rim) { const l = clean[clean.length - 1]; if (!l || Math.hypot(r.x - l.x, r.z - l.z) > 1e-3) clean.push(r); } rims.set(f, clean);
+  if (tol > 0) { const to = new Int32Array(pos.length / 3).fill(-1); let n = 0; for (let k = 0; k < idx.length; k++) { let v = to[idx[k]]; if (v < 0) { v = to[idx[k]] = n++; } idx[k] = v; } const P = new Float32Array(n * 3), R = new Float32Array(n * 3); for (let k = 0; k < to.length; k++) { const v = to[k]; if (v >= 0) for (let c = 0; c < 3; c++) { P[v * 3 + c] = pos[k * 3 + c]; R[v * 3 + c] = road[k * 3 + c]; } } pos.length = road.length = 0; for (const v of P) pos.push(v); for (const v of R) road.push(v); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
   const n = new Float32Array(pos.length), nn: [number, number, number] = [0, 1, 0]; for (let i = 0; i < pos.length; i += 3) { f.normal(pos[i], pos[i + 2], nn); n[i] = nn[0]; n[i + 1] = nn[1]; n[i + 2] = nn[2]; }
   g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setAttribute('aRoad', new THREE.BufferAttribute(new Float32Array(road), 3)); g.setIndex(idx); g.computeBoundingSphere(); g.computeBoundingBox(); return g;

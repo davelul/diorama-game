@@ -1,6 +1,7 @@
 /** Bevelled solids: boxes, planks, beams, wedges, extrusions, stones. Bevels share normals with the faces, so they shade as soft rounded edges. */
 import * as THREE from 'three';
 import { Rng } from '@/core/rng';
+import { bevelled, detail } from '@/core/detail';
 import { Geo, type V2, type V3 } from './core';
 
 const DEF = new Rng('kit-geo');
@@ -34,7 +35,7 @@ export function box(w: number, h: number, d: number, o: BoxOpts = {}): Geo {
   const put: (L: number, a: number, b: number) => V3 = grain === 'x' ? (L, a, b) => [L, a, b] : grain === 'y' ? (L, a, b) => [b, L, a] : (L, a, b) => [-b, a, L];
   const nameOf = (axis: 0 | 1 | 2, s: number): string => { const v = put(axis === 0 ? s : 0, axis === 1 ? s : 0, axis === 2 ? s : 0); return v[0] ? (v[0] > 0 ? 'x' : '-x') : v[1] ? (v[1] > 0 ? 'y' : '-y') : v[2] > 0 ? 'z' : '-z'; };
   const sk = o.skip; const no = (axis: 0 | 1 | 2, s: number): boolean => !!sk && sk.includes(nameOf(axis, s));
-  const r = o.bevel ?? autoBevel(w, h, d), seg = Math.max(1, o.seg ?? (o.bow ? 6 : 1)), wob = o.wobble ?? 0, R = o.rng ?? DEF; const tp = o.taper === undefined ? [1, 1] : typeof o.taper === 'number' ? [o.taper, o.taper] : o.taper;
+  const r = bevelled(o.bevel ?? autoBevel(w, h, d), Math.min(w, h, d)), seg = Math.max(1, o.seg ?? (o.bow ? 6 : 1)), wob = o.wobble ?? 0, R = o.rng ?? DEF; const tp = o.taper === undefined ? [1, 1] : typeof o.taper === 'number' ? [o.taper, o.taper] : o.taper;
   const g = new Geo(); const ha = A / 2, hb = B / 2, hl = len / 2;
   // skip flags: +a -a +b -b (sides), +L -L (ends)
   const sa = no(1, 1), sA = no(1, -1), sb = no(2, 1), sB = no(2, -1), e1 = no(0, 1), e0 = no(0, -1);
@@ -52,12 +53,12 @@ export function box(w: number, h: number, d: number, o: BoxOpts = {}): Geo {
   for (let k = 0; k <= seg; k++) { const f = k / seg, L = L0 + (L1 - L0) * f, t = (L + hl) / len; const ring: number[] = []; for (let ci = 0; ci < 4; ci++) { const [s0, s1] = S[ci]; const aSk = s0 > 0 ? sa : sA, bSk = s1 > 0 ? sb : sB; ring.push(vert(t, L, ci, 0, bSk ? 0 : r, s0, 0, 0), vert(t, L, ci, aSk ? 0 : r, 0, 0, s1, 0)); } rings.push(ring); }
   // strips around: +a face (c0.a,c1.a), chamfer c1, -b face (c1.b,c2.b), chamfer c2, -a face, chamfer c3, +b face, chamfer c0
   const strips: [number, number, boolean][] = [[0, 2, sa], [2, 3, sa || sB], [3, 5, sB], [5, 4, sB || sA], [4, 6, sA], [6, 7, sA || sb], [7, 1, sb], [1, 0, sb || sa]];
-  for (let k = 0; k < seg; k++) { const q = rings[k], s = rings[k + 1]; for (const [a, b, skip] of strips) if (!skip) g.quad(q[a], s[a], s[b], q[b]); }
+  for (let k = 0; k < seg; k++) { const q = rings[k], s = rings[k + 1]; for (let e = 0; e < 8; e++) { const [a, b, skip] = strips[e]; if (!skip && (r > 0 || e % 2 === 0)) g.quad(q[a], s[a], s[b], q[b]); } }
   for (const end of [0, 1]) {
     if (end ? e1 : e0) continue; const ring = end ? rings[seg] : rings[0], sg = end ? 1 : -1, c: number[] = [];
     for (let ci = 0; ci < 4; ci++) { const [s0, s1] = S[ci]; c.push(vert(end, sg * hl, ci, (s0 > 0 ? sa : sA) ? 0 : r, (s1 > 0 ? sb : sB) ? 0 : r, 0, 0, sg, JL[ci + end * 4] * sg)); }
     const f = (a: number, b: number, d2: number, e: number): void => { if (end) g.quad(a, b, d2, e); else g.quad(e, d2, b, a); }; const tr = (a: number, b: number, d2: number): void => { if (end) g.tri(a, b, d2); else g.tri(d2, b, a); };
-    f(c[0], c[3], c[2], c[1]);
+    f(c[0], c[3], c[2], c[1]); if (r <= 0) continue;
     if (!sa) f(ring[0], c[0], c[1], ring[2]); if (!sB) f(ring[3], c[1], c[2], ring[5]); if (!sA) f(ring[4], c[2], c[3], ring[6]); if (!sb) f(ring[7], c[3], c[0], ring[1]);
     if (!(sa || sB)) tr(ring[2], c[1], ring[3]); if (!(sB || sA)) tr(ring[5], c[2], ring[4]); if (!(sA || sb)) tr(ring[6], c[3], ring[7]); if (!(sb || sa)) tr(ring[1], c[0], ring[0]);
   }
@@ -82,7 +83,7 @@ export function beam(from: V3, to: V3, w: number, h = w, o: BoxOpts & { up?: V3 
  * Bevel any convex solid. verts + faces (counter-clockwise from outside, planar). Good for wedges, voussoirs, hexagonal columns, slanted gable planks, anvils.
  */
 export function convex(verts: V3[], faces: number[][], o: { bevel?: number; grain?: 'x' | 'y' | 'z'; skip?: number[] } = {}): Geo {
-  const g = new Geo(); const r = o.bevel ?? 0.03; const ax = o.grain ?? 'x'; const L = (p: V3): V3 => (ax === 'x' ? p : ax === 'y' ? [p[1], p[0], p[2]] : [p[2], p[1], p[0]]);
+  const g = new Geo(); const r = bevelled(o.bevel ?? 0.03); const ax = o.grain ?? 'x'; const L = (p: V3): V3 => (ax === 'x' ? p : ax === 'y' ? [p[1], p[0], p[2]] : [p[2], p[1], p[0]]);
   const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; const nrm = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }; const crs = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const at = new Map<string, number>(); const nor: V3[] = [];
   faces.forEach((f, fi) => {
@@ -111,7 +112,7 @@ export interface ExtrudeOpts { bevel?: number; /** faces meeting under this angl
  * Extrude a (possibly concave) outline in the XY plane along Z, centred on z=0, with bevelled rims. Carved ornaments, brackets, bargeboards, signs, gears.
  */
 export function extrude(outline: V2[], depth: number, o: ExtrudeOpts = {}): Geo {
-  const g = new Geo(), r = Math.min(o.bevel ?? 0.025, depth * 0.45), hz = depth / 2, cs = Math.cos(((o.smooth ?? 40) * Math.PI) / 180); const gy = o.grain === 'y';
+  const g = new Geo(), r = bevelled(Math.min(o.bevel ?? 0.025, depth * 0.45)), hz = depth / 2, cs = Math.cos(((o.smooth ?? 40) * Math.PI) / 180); const gy = o.grain === 'y';
   const add = (x: number, y: number, z: number, nx: number, ny: number, nz: number): number => (gy ? g.v(x, y, z, nx, ny, nz, y, x, z, ny, nx, nz) : g.v(x, y, z, nx, ny, nz, x, y, z, nx, ny, nz));
   const clean = (q: V2[]): V2[] => q.filter((p, k) => { const s = q[(k + 1) % q.length]; return Math.hypot(p[0] - s[0], p[1] - s[1]) > 1e-4; });
   const ar = (q: V2[]): number => q.reduce((s, p, k) => { const t = q[(k + 1) % q.length]; return s + p[0] * t[1] - t[0] * p[1]; }, 0);
@@ -123,7 +124,7 @@ export function extrude(outline: V2[], depth: number, o: ExtrudeOpts = {}): Geo 
     // rim: per edge two verts each side unless smooth
     for (let k = 0; k < n; k++) {
       const k2 = (k + 1) % n, a = q[k], b = q[k2], N = en[k], pN = en[(k + n - 1) % n], nN = en[k2]; const na: V2 = N[0] * pN[0] + N[1] * pN[1] > cs ? nz2(N, pN) : N, nb: V2 = N[0] * nN[0] + N[1] * nN[1] > cs ? nz2(N, nN) : N; const z = hz - r;
-      const f0 = add(a[0], a[1], z, na[0], na[1], 0), f1 = add(b[0], b[1], z, nb[0], nb[1], 0), b0 = add(a[0], a[1], -z, na[0], na[1], 0), b1 = add(b[0], b[1], -z, nb[0], nb[1], 0); g.quad(b0, b1, f1, f0);
+      const f0 = add(a[0], a[1], z, na[0], na[1], 0), f1 = add(b[0], b[1], z, nb[0], nb[1], 0), b0 = add(a[0], a[1], -z, na[0], na[1], 0), b1 = add(b[0], b[1], -z, nb[0], nb[1], 0); g.quad(b0, b1, f1, f0); if (r <= 0) continue;
       const ids = (ins as unknown as { ids: number[][] }).ids; g.quad(f0, f1, ids[0][k2], ids[0][k]); if (ids[1]) g.quad(b1, b0, ids[1][k], ids[1][k2]);
     }
   }
@@ -135,7 +136,7 @@ const nz2 = (a: V2, b: V2): V2 => { const x = a[0] + b[0], y = a[1] + b[1], l = 
 export interface StoneOpts { rng?: Rng; /** 0 = brick-like … 1 = pebble */ round?: number; /** lumpiness, fraction of size */ rough?: number; /** 2 = 48 tris, 3 = 108 */ detail?: number; /** number of chiselled flats */ cuts?: number; skip?: string[] }
 /** One irregular stone filling a w×h×d box: rounded, lumpy, with a few chiselled flats. */
 export function stone(w: number, h: number, d: number, o: StoneOpts = {}): Geo {
-  const R = o.rng ?? DEF, n = o.detail ?? 2, rd = o.round ?? 0.45, rg = o.rough ?? 0.08, g = new Geo(); const S: V3 = [w / 2, h / 2, d / 2], mn = Math.min(w, h, d) / 2;
+  const R = o.rng ?? DEF, n = Math.max(w, h, d) < detail.cast ? Math.min(o.detail ?? 2, detail.thin ? 1 : 2) : o.detail ?? 2, rd = o.round ?? 0.45, rg = o.rough ?? 0.08, g = new Geo(); const S: V3 = [w / 2, h / 2, d / 2], mn = Math.min(w, h, d) / 2;
   const cuts: [V3, number][] = []; for (let k = 0; k < (o.cuts ?? 4); k++) { const a = R.range(0, 6.283), y = R.range(-0.5, 0.9), c = Math.sqrt(1 - y * y); cuts.push([[Math.cos(a) * c, y, Math.sin(a) * c], R.range(0.72, 0.95)]); }
   const off: V3 = [R.range(0, 9), R.range(0, 9), R.range(0, 9)]; const sn = (x: number, y: number, z: number): number => Math.sin(x * 2.3 + off[0] + Math.sin(y * 1.9 + off[1])) * 0.5 + Math.sin(y * 2.7 + off[2] + Math.sin(z * 2.1 + off[0])) * 0.5 + Math.sin(z * 2.5 + off[1] + x) * 0.4;
   const shape = (x: number, y: number, z: number): V3 => {
