@@ -14,11 +14,11 @@ import { Bucket, type Lane, type Link, type Listener, type Transport } from './t
 import type { NetPlayer } from './view';
 
 interface Member {
-  id: string; key: string; link: Link | null; player: CleanProfile; color: number; ready: boolean; ping: number; heard: number; loaded: boolean; progress: number; left: boolean;
+  id: string; key: string; link: Link | null; player: CleanProfile; color: number; ready: boolean; ping: number; heard: number; /** how many times we looked in vain for a word from them: time that our own page slept through does not count */ quiet: number; loaded: boolean; progress: number; left: boolean;
   rate: Bucket; fast: Bucket; strikes: number; bye: (() => void) | null;
 }
 interface Run { id: number; setup: RunSetup; slots: Map<string, number>; session: NetHostSession | null; hash: number; hostReady: boolean; live: boolean; go: (() => void)[]; fail: ((e: NetError) => void)[]; timer: (() => void) | null; late: Set<string>; from: Checkpoint | null }
-const LOBBY_SILENCE = 45000, RUN_SILENCE = 10000, LOADING_SILENCE = 150000, LOAD_LIMIT = 45000, LONG_GONE = 60000, GATHER = 8000;
+const LOBBY_SILENCE = 45000, RUN_SILENCE = 10000, LOADING_SILENCE = 150000, LOAD_LIMIT = 45000, LONG_GONE = 60000, LOBBY_AWAY = 8000, GATHER = 8000;
 
 /** A run that is going on already, to be opened to friends. */
 export interface Going { setup: RunSetup; def: LevelDef; slot: number; sim: Sim; alpha: number; paused: boolean }
@@ -34,7 +34,7 @@ export class HostRoom {
     this.selfId = o.selfId ?? 'p0'; this.members = [this.member(this.selfId, '', null, player)]; this.recolor();
   }
   private get release(): Release { return this.o.release ?? RELEASE; }
-  private member(id: string, key: string, link: Link | null, player: CleanProfile): Member { const now = this.clock.now(); return { id, key, link, player, color: -1, ready: false, ping: 0, heard: now, loaded: false, progress: 0, left: false, rate: new Bucket(20, 60, now), fast: new Bucket(120, 240, now), strikes: 0, bye: null }; }
+  private member(id: string, key: string, link: Link | null, player: CleanProfile): Member { const now = this.clock.now(); return { id, key, link, player, color: -1, ready: false, ping: 0, heard: now, quiet: 0, loaded: false, progress: 0, left: false, rate: new Bucket(20, 60, now), fast: new Bucket(120, 240, now), strikes: 0, bye: null }; }
   async open(t: Transport, code?: string): Promise<string> {
     this.listener = await t.listen(code); if (this.closed) { this.listener.close(); throw new NetError('unknown', 'cancelled'); }
     this.listener.onLink = (l) => this.greet(l); this.listener.onReachable = () => { if (!this.closed) this.hooks.changed(); }; let k = 0; this.swept = this.clock.now();
@@ -45,9 +45,11 @@ export class HostRoom {
   get reachable(): boolean { return this.listener?.reachable ?? false; }
   get info(): RoomInfo { const s = this.run?.session?.state; return { code: this.code, levelId: this.levelId, difficulty: this.difficulty, mode: this.mode, running: this.run !== null, wave: s?.wave ?? 0, waves: s?.waves ?? 0, players: this.players }; }
   get players(): RoomPlayer[] {
-    return this.members.filter((m) => !m.left).map((m): RoomPlayer => { const p = m.player, me = m === this.self; return { id: m.id, name: p.name, hero: p.hero, color: m.color, ready: me || (m.ready && !!m.link), isHost: me, ping: Math.round(m.ping), progress: m.progress, away: !me && !m.link, stars: p.stars, towers: p.towers, perks: p.perks.length, cleared: p.cleared }; });
+    return this.members.filter((m) => !m.left).map((m): RoomPlayer => { const p = m.player, me = m === this.self; return { id: m.id, name: p.name, hero: p.hero, color: m.color, ready: me || (m.ready && !!m.link), isHost: me, ping: Math.round(m.ping), progress: m.progress, away: !me && (!m.link || (!this.run && this.silent(m, LOBBY_AWAY))), stars: p.stars, towers: p.towers, perks: p.perks.length, cleared: p.cleared }; });
   }
   private get self(): Member { return this.members[0]; }
+  /** Nothing heard for so long, and we were awake to hear it (we look once a second). */
+  private silent(m: Member, ms: number): boolean { return m !== this.self && this.clock.now() - m.heard > ms && m.quiet >= Math.min(45, ms / 2000); }
   private get seats(): number { return this.members.reduce((n, m) => n + (m.left ? 0 : 1), 0); }
   private tell(m: Member, d: Record<string, unknown>): void { m.link?.send('ctl', ctl(d)); }
   private changed(): void { const w = ctl({ m: 'lobby', info: infoToWire(this.info) }); for (const m of this.members) m.link?.send('ctl', w); this.hooks.changed(); }
@@ -86,10 +88,10 @@ export class HostRoom {
     let m = this.members.find((x) => x !== this.self && x.key === key);
     if (m) { // the same page or the same player again: replace the old connection
       if (m.left && this.seats >= MAX_PLAYERS) return run ? 'started' : 'full';
-      m.bye?.(); m.bye = null; const old = m.link; m.link = null; old?.close(); m.link = link; m.heard = now; m.left = false; m.rate = new Bucket(20, 60, now); m.fast = new Bucket(120, 240, now); m.strikes = 0; if (!run) m.player = p;
+      m.bye?.(); m.bye = null; const old = m.link; m.link = null; old?.close(); m.link = link; m.heard = now; m.quiet = 0; m.left = false; m.rate = new Bucket(20, 60, now); m.fast = new Bucket(120, 240, now); m.strikes = 0; if (!run) m.player = p;
     } else {
       if (this.seats >= MAX_PLAYERS) { // a tab that was closed without a word keeps its place for a minute, and then until somebody else wants it
-        const idle = run && this.members.filter((x) => x !== this.self && !x.link && !x.left && now - x.heard > LONG_GONE).sort((a, b) => a.heard - b.heard)[0]; if (!idle) return run ? 'started' : 'full'; idle.left = true; run.session?.detach(idle.id, true);
+        const idle = run && this.members.filter((x) => x !== this.self && !x.link && !x.left && this.silent(x, LONG_GONE)).sort((a, b) => a.heard - b.heard)[0]; if (!idle) return run ? 'started' : 'full'; idle.left = true; run.session?.detach(idle.id, true);
       }
       m = this.member('p' + this.n++, key, link, p); this.members.push(m); this.recolor();
       if (run?.session && !this.seat(m, run)) { this.members = this.members.filter((x) => x !== m); this.recolor(); return 'started'; } // while we are still loading ourselves they get their place in openSession
@@ -117,7 +119,7 @@ export class HostRoom {
 
   // ---------- messages ----------
   private receive(m: Member, lane: Lane, d: Uint8Array): void {
-    const now = this.clock.now(); m.heard = now;
+    const now = this.clock.now(); m.heard = now; m.quiet = 0;
     if (lane === 'fast') { if (m.fast.take(now) && this.run?.session && !(d.length <= 2048 && this.run.session.receive(m.id, d))) this.strike(m); return; }
     if (!m.rate.take(now)) return; const c = d.length <= 16384 ? readCtl(d) : null; if (!c) { this.strike(m); return; } const run = this.run;
     switch (c.m) {
@@ -136,14 +138,16 @@ export class HostRoom {
   private wave = 0;
   private sweep(): void {
     const now = this.clock.now(), run = this.run, gap = now - this.swept; this.swept = now; if (gap > 20000) this.listener.refresh?.(); // slept: the meeting point has most likely forgotten us
-    if (gap > 3500) { for (const m of this.members) m.heard = now; return; } // we were frozen or busy loading: their messages are still queued behind us
-    for (const m of [...this.members]) { if (m === this.self || !m.link) continue; if (now - m.heard > (!run ? LOBBY_SILENCE : m.loaded ? RUN_SILENCE : LOADING_SILENCE)) { const l = m.link; this.lost(m); l.close(); } }
+    for (const m of this.members) m.quiet++; if (gap > 3500) return; // we were frozen or busy loading: their messages are still queued behind us
+    for (const m of [...this.members]) { if (m === this.self || !m.link) continue; if (this.silent(m, !run ? LOBBY_SILENCE : m.loaded ? RUN_SILENCE : LOADING_SILENCE)) { const l = m.link; this.lost(m); l.close(); } }
     if (run) { this.save(); for (const m of this.members) { const p = run.session?.peers.get(m.id); if (p?.rtt) m.ping = p.rtt; } this.publish(); const w = run.session?.state.wave ?? 0; if (w !== this.wave) { this.wave = w; this.changed(); } }
   }
 
   // ---------- runs ----------
   start(): void {
-    if (this.run || this.waking) return; this.members = this.members.filter((x) => x === this.self || x.link); this.recolor();
+    if (this.run || this.waking) return;
+    for (const m of this.members) if (m.link && this.silent(m, LOBBY_AWAY)) { const l = m.link; m.link = null; l.close(); } // asleep or gone: nobody waits for them, and they come in later if they wake up
+    this.members = this.members.filter((x) => x === this.self || x.link); this.recolor();
     const x = this.extras(), slots = new Map<string, number>(), players: PlayerSetup[] = []; for (const m of this.members) { slots.set(m.id, players.length); players.push(this.setupFor(m)); }
     const setup: RunSetup = { seed: Math.floor(Math.random() * 0x7fffffff), mutators: [], ...x, ...(x.unlockedTowers ? { unlockedTowers: together(this.members.map((m) => m.player), x.unlockedTowers) } : {}), levelId: this.levelId, mode: this.mode, difficulty: this.difficulty, players };
     this.kickOff(setup, slots, null);

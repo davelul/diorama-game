@@ -18,6 +18,10 @@ import type { LobbyProfile } from '@/ui/lobby-api';
 
 const P = (name: string, x: Partial<LobbyProfile> = {}): LobbyProfile => ({ name, hero: 'linnea', ...x });
 const BAD: Partial<Weather> = { latency: 60, jitter: 40, loss: 0.05 };
+/** A page that can fall asleep: nothing it says gets out, and it does not dial either. */
+function sleeper(w: World): { asleep: boolean; pc: (key: string) => Pc } {
+  const wire = w.net.transport(), o = { asleep: false, pc: (key: string): Pc => { const p = new Pc(w, key, { ...wire, connect: (code) => (o.asleep ? new Promise((_, no) => { w.clock.after(15000, () => no(new NetError('timeout'))); }) : wire.connect(code).then((l) => { const send = l.send.bind(l); l.send = (lane, d) => { if (!o.asleep) send(lane, d); }; return l; })) }); w.pcs.push(p); return p; } }; return o;
+}
 /** One machine: a lobby plus the glue the app will have. */
 class Pc {
   lobby: NetLobby; s: NetSession | null = null; launch: NetLaunch | null = null; playing = false; notices: NetNotice[] = []; launches = 0; over = 0; loadMs = 300; rejected = '';
@@ -183,6 +187,17 @@ describe('a run that is going already', { timeout: 60000 }, () => {
     await w.wait(d.lobby.join(a.lobby.state.code, P('D'))); await w.run(300); for (const p of [b, c, d]) p.lobby.setReady(true); await w.run(300); a.lobby.start(); await w.run(2500); expect(d.playing).toBe(true); expect(a.s!.state.heroes.length).toBe(4);
     dead = true; w.pcs = [a, b, c]; for (const l of w.net.links.slice(-2)) l.drop('lost'); await w.run(8000); expect(a.s!.state.heroes[3].state).toBe('gone'); await expect(w.wait(w.pc('E').lobby.join(a.lobby.state.code, P('E')))).rejects.toThrow('started');
     await w.run(56000); const f = w.pc('F'); await w.wait(f.lobby.join(a.lobby.state.code, P('F'))); await w.run(2500); expect(f.playing).toBe(true); expect(f.s!.slot).toBe(3); expect(a.s!.state.heroes.map((h) => [h.name, h.state])).toEqual([['A', 'alive'], ['B', 'alive'], ['C', 'alive'], ['F', 'alive']]);
+  });
+  it('a tab that went silent in the lobby holds nobody up, even when the host stutters', async () => {
+    const w = new World({}, 31), stutter: Clock = { now: () => w.clock.now(), after: (ms, fn) => { const at = w.clock.now() + ms, k = Math.ceil(at / 5000) * 5000; return w.clock.after(k - w.clock.now(), fn); } }, a = new Pc(w, 'A', undefined, undefined, stutter); w.pcs.push(a); // our page moves once in five seconds only
+    const code = await w.wait(a.lobby.create(P('A')), 60000), b = w.pc('B'); await w.wait(b.lobby.join(code, P('B')), 60000); const nap = sleeper(w), c = nap.pc('C'); await w.wait(c.lobby.join(code, P('C')), 60000); a.lobby.setLevel('testbed', 'proper', 'campaign'); b.lobby.setReady(true); await w.run(6000);
+    const seen = (name: string) => a.lobby.state.players.find((p) => p.name === name); expect(seen('C')!.away).toBe(false); nap.asleep = true;
+    await w.run(26000); expect(seen('C')!.away).toBe(true); expect(seen('B')!.away).toBe(false); expect(seen('B')!.ready).toBe(true);
+    a.lobby.start(); await w.run(15000); expect(b.playing).toBe(true); expect(a.s!.state.heroes.map((h) => h.name).slice(0, 2)).toEqual(['A', 'B']); nap.asleep = false; await w.run(30000); expect(c.playing).toBe(true); expect(c.s!.slot).toBe(2);
+  });
+  it('a silent tab leaves the lobby in the end, also when the host stutters', async () => {
+    const w = new World({}, 32), stutter: Clock = { now: () => w.clock.now(), after: (ms, fn) => { const at = w.clock.now() + ms, k = Math.ceil(at / 4000) * 4000; return w.clock.after(k - w.clock.now(), fn); } }, a = new Pc(w, 'A', undefined, undefined, stutter); w.pcs.push(a);
+    const code = await w.wait(a.lobby.create(P('A')), 60000), nap = sleeper(w), c = nap.pc('C'); await w.wait(c.lobby.join(code, P('C')), 60000); nap.asleep = true; await w.run(24000); expect(a.lobby.state.players.map((p) => p.away)).toEqual([false, true]); await w.run(160000); expect(a.lobby.state.players.map((p) => p.name)).toEqual(['A']);
   });
   it('someone who comes while the host is still loading gets a place too', async () => {
     const w = new World({}, 24), [a, b] = await party(w, ['A', 'B']); a.loadMs = 4000; a.lobby.start(); await w.run(500); const c = w.pc('C'); await w.wait(c.lobby.join(a.lobby.state.code, P('C'))); await w.run(6000); expect(c.playing).toBe(true); expect(b.playing).toBe(true); expect(a.s!.state.heroes.map((h) => h.name)).toEqual(['A', 'B', 'C']); expect(c.s!.slot).toBe(2); expect(c.s!.net.phase).toBe('ok');
