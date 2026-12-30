@@ -1,6 +1,12 @@
 /** PLACEHOLDER (instanced boxes). The owning agent replaces this file's internals; keep the exported factory. */
 import * as THREE from 'three';
+import type { Branch, TowerId } from '@/sim/types';
 import type { ViewCtx, ViewSystem } from './types';
+
+export interface PlotPreview { plot: number; tower: TowerId; level?: number; branch?: Branch }
+/** What the HUD wants shown on the plots: hovered plot (-1 = none) and the ghost + range ring of a tower being considered. */
+export const plotUi: { hover: number; preview: PlotPreview | null } = { hover: -1, preview: null };
+export function setPlotPreview(p: PlotPreview | null): void { plotUi.preview = p; }
 
 export function createPlots(ctx: ViewCtx): ViewSystem {
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(2.2, 0.15, 2.2), new THREE.MeshStandardMaterial({ color: '#d9c9a0', roughness: 0.5 }), 400);
