@@ -1,7 +1,10 @@
-# Builds the game and publishes it on GitHub Pages. Runs only when started by hand (Actions → Publish → Run workflow),
-# after Pages has been switched on with "GitHub Actions" as source (Settings → Pages).
+# Builds the game and puts it on GitHub Pages: https://davelul.github.io/diorama-game/
+# Runs when `.github/release` changes (so ordinary commits do not replace the game people are playing), or by hand.
 name: Publish
 on:
+  push:
+    branches: [main, 'claude/admiring-dirac-bq1w8y']
+    paths: ['.github/release']
   workflow_dispatch:
 permissions:
   contents: read
