@@ -42,9 +42,9 @@ export const buildArt: ArtBuilder = async (ctx) => {
     onLamp(hp, age) { rig.health(hp, age); },
     dispose() { built.dispose(); group.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (m?.isShaderMaterial) m.dispose(); }); for (const x of bin) x.dispose(); bin.clear(); },
     beauty: [
-      { pos: [-15, 11.5, 45], look: [4, 4.2, -8], fov: 34, day: 0.42, aperture: 0.8 },
-      { pos: [-1.2, 1.5, 17.2], look: [11.5, 2.6, -6], fov: 34, day: 0.24, focus: 11, aperture: 1.2 },
-      { pos: [6.8, 3.2, -5.2], look: [14.2, 2.0, -14.8], fov: 30, day: 0.84, aperture: 1.0 },
+      { pos: [10, 23, 51], look: [-2.5, 5.2, -11], fov: 33, day: 0.66, aperture: 0.42 },
+      { pos: [-1.6, 1.7, 17.6], look: [9.5, 3.3, -6], fov: 34, day: 0.3, focus: 6.0, aperture: 0.7 },
+      { pos: [6.8, 3.2, -5.2], look: [14.2, 2.0, -14.8], fov: 30, day: 0.84, aperture: 0.85 },
     ],
   };
 };

@@ -33,7 +33,7 @@ function walnut(): THREE.MeshPhysicalMaterial {
     fragRough: 'roughnessFactor = clamp(dR + 0.12, 0.1, 1.0);',
     fragPhys: 'material.clearcoat *= dC; material.clearcoatRoughness = clamp(dR * 0.62, 0.08, 1.0);',
   };
-  return skin(new THREE.MeshPhysicalMaterial({ roughness: 0.5, clearcoat: 0.32, clearcoatRoughness: 0.24 }), p);
+  return skin(new THREE.MeshPhysicalMaterial({ roughness: 0.5, clearcoat: 0.26, clearcoatRoughness: 0.24, specularIntensity: 0.55 }), p);
 }
 
 function top(): THREE.BufferGeometry {
@@ -68,13 +68,14 @@ function pane(): THREE.ShaderMaterial {
     fragmentShader: /* glsl */`precision highp float; varying vec3 vW; varying vec2 vP; uniform float uTime, uNight, uMoon, uGold; uniform sampler2D tNoise; uniform vec3 uTop, uMid, uLow, uSun, uCamPos;
       vec3 h3(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
       vec3 outside(vec3 d){
-        float y = d.y / max(length(d.xz), 0.05), a = d.x / max(-d.z, 0.05); vec3 c = mix(uLow, uMid, smoothstep(-0.05, 0.35, y)); c = mix(c, uTop, smoothstep(0.2, 1.1, y)) * mix(1.15, 0.55, uNight);
-        float cl = texture2D(tNoise, vec2(a * 0.09 + uTime * 0.0012, y * 0.16)).r; c *= 0.72 + 0.6 * cl;
+        float y = d.y / max(length(d.xz), 0.05), a = d.x / max(-d.z, 0.05); vec3 c = mix(uLow, uMid, smoothstep(-0.05, 0.35, y)); c = mix(c, uTop, smoothstep(0.2, 1.1, y)) * mix(1.9, 0.55, uNight);
+        float cl = texture2D(tNoise, vec2(a * 0.09 + uTime * 0.0012, y * 0.16)).r; c *= mix(0.62 + 0.75 * cl, 0.72 + 0.6 * cl, uNight); c = mix(c, vec3(0.42, 0.72, 1.25), (1.0 - uNight) * 0.75 * smoothstep(0.52, 0.36, cl) * smoothstep(0.1, 0.4, y));
         vec2 m = vec2(a + 0.05, y - 0.19); float r = length(m), cr = texture2D(tNoise, m * 1.9 + 0.21).r; float disc = smoothstep(0.066, 0.061, r); c += uMoon * vec3(0.80, 0.88, 1.0) * (disc * (1.1 + 1.6 * smoothstep(0.35, 0.62, cr)) + 0.30 * exp(-r * 7.0) + 0.08 * exp(-r * 2.4)) * smoothstep(0.75, 0.42, cl * 0.8 + 0.1);
         c += uGold * vec3(1.6, 0.86, 0.36) * exp(-pow(length(vec2(a + 0.36, (y - 0.30) * 1.2)) * 1.9, 2.0)) * 1.5;
         // roofs and trees across the yard
         float roof = 0.03 + 0.07 * step(0.45, fract(a * 1.3 + 0.2)) + 0.05 * abs(fract(a * 2.6) - 0.5) + 0.03 * texture2D(tNoise, vec2(a * 0.6, 0.3)).g, tree = 0.02 + 0.26 * smoothstep(0.42, 0.75, texture2D(tNoise, vec2(a * 0.35 + 0.1, 0.7)).r) * (0.8 + 0.4 * texture2D(tNoise, vec2(a, y) * 1.6).a);
-        c = mix(c, uLow * mix(0.10, 0.045, uNight), smoothstep(0.02, -0.02, y - max(roof, tree))); vec2 wc = vec2(a * 16.0, y * 34.0), wi = floor(wc); vec3 h = h3(wi + 7.0); float lit = step(0.80, h.x) * step(y, roof - 0.02) * step(0.0, y + 0.06); vec2 wf = abs(fract(wc) - 0.5); c += lit * smoothstep(0.34, 0.28, max(wf.x * 1.4, wf.y)) * vec3(1.0, 0.62, 0.26) * uNight * 1.1 * h.y; return c;
+        float leaf = texture2D(tNoise, vec2(a, y) * 2.3).g; vec3 yard = tree > roof ? mix(vec3(0.10, 0.17, 0.05), vec3(0.62, 0.66, 0.20), smoothstep(0.35, 0.75, leaf)) : mix(vec3(0.62, 0.44, 0.24) * (0.7 + 0.6 * step(0.5, fract(a * 1.3 + 0.2))), vec3(0.50, 0.19, 0.10), smoothstep(roof - 0.05, roof - 0.045, y)); yard = mix(yard, uLow, 0.22) * (0.9 + 0.8 * uGold);
+        c = mix(c, mix(yard, uLow * 0.045, smoothstep(0.1, 0.7, uNight)), smoothstep(0.02, -0.02, y - max(roof, tree))); vec2 wc = vec2(a * 16.0, y * 34.0), wi = floor(wc); vec3 h = h3(wi + 7.0); float lit = step(0.80, h.x) * step(y, roof - 0.02) * step(0.0, y + 0.06); vec2 wf = abs(fract(wc) - 0.5); c += lit * smoothstep(0.34, 0.28, max(wf.x * 1.4, wf.y)) * vec3(1.0, 0.62, 0.26) * uNight * 1.1 * h.y; return c;
       }
       // drops: a still layer that creeps, and runners that wipe a track
       vec3 drops(vec2 p){ vec3 o = vec3(0.0);
@@ -100,7 +101,7 @@ export function room(ctx: ArtContext, g: THREE.Group): Room {
   cabinet(b, [11.6, sy + 0.55, Z + 4.8], 0.84); const cols = ['#5b2f28', '#33473f', '#8a6a35', '#2c3a55', '#6b2f33', '#b9a98a', '#3b4a3a', '#7a4a2a']; let bx = 18.6; for (let k = 0; k < 14; k++) { const t = b.rng.range(1.0, 2.1), h = b.rng.range(7, 11.5); b.add(box(t, h, 6.4, { bevel: 0.12 }), 'linen', { at: [bx + t / 2, sy + 0.55 + h / 2, Z + 3.9], color: cols[(k * 5) % 8], rot: [0, 0, k === 8 ? -0.2 : 0] }); bx += t + (k === 8 ? 1.4 : 0.08); }
   theCat(b, [-21.0, 2.6, Z + 3.2]); const built = b.build(); r.add(built.group);
   r.traverse((o) => { o.userData.noFit = true; o.castShadow = false; }); g.add(r); built.install(ctx.engine);
-  return { update(dt, t, day, night) { built.update(dt, t, night); pm.uniforms.uMoon.value = Math.max(0, night * 1.25 - 0.25); pm.uniforms.uGold.value = Math.max(0, 1 - day * 3.2) + Math.max(0, (day - 0.93) / 0.07) * 0.55; } };
+  return { update(dt, t, day, night) { built.update(dt, t, night); pm.uniforms.uMoon.value = Math.max(0, night * 1.25 - 0.25); pm.uniforms.uGold.value = Math.max(0, Math.min(1, 1 - (day - 0.35) * 4.5)) + Math.max(0, (day - 0.93) / 0.07) * 0.55; } };
 }
 
 /** The shadow of the window bars on the desk: the real bars, slid along the light to just in front of it (the shadow frustum hugs the desk). */
@@ -133,9 +134,9 @@ function theCat(b: Batch, at: V3): void {
   };
   const g = clay(f, [-13, -0.4, -6], [14, 10, 8], 0.36).paint((x, y, z) => {
     if (z > 4.7 && y < 3.7 && x > 6.6 && x < 9.8 && y > 2.2) return [3.0, 2.8, 2.5]; if (y < 2.0 && x > 7.8 && z > 3.4) return [2.9, 2.7, 2.4]; // white muzzle and socks
-    const head = Math.max(0, 1 - Math.hypot(x - 8, y - 5.4, z - 3) / 3.2), st = head > 0.05 ? Math.cos((x - 8) * 3.4) - 0.25 : Math.sin(x * 1.5 + 1.7 * Math.sin(y * 0.8 + x * 0.31) + y * 0.25), k = Math.max(0, Math.min(1, (st - 0.1) * 1.8)) * Math.min(1, Math.max(0, (y - 1.4) * 0.7)); return [1.12 - 0.6 * k, 1.05 - 0.6 * k, 0.98 - 0.58 * k]; });
-  b.node('cat', at, 0, (q) => { q.add(g, 'felt', { color: '#665c52', jitter: 0 }); q.add(ball(0.30, 10).scale(1.2, 0.8, 0.8), 'felt', { at: [8.2, 4.35, 5.78], color: '#c07a70' });
-    for (const s of [-1, 1]) q.add(tube([[8.15 + s * 0.75, 4.75, 5.38], [8.1 + s * 1.2, 4.50, 5.36], [8.0 + s * 1.7, 4.62, 5.02], [8.0 + s * 2.0, 4.86, 4.66]], 0.085, { seg: 6 }), 'coal', { color: '#1c1815' }); // two contented lines
+    const head = Math.max(0, 1 - Math.hypot(x - 8, y - 5.4, z - 3) / 3.2), st = head > 0.05 ? Math.cos((x - 8) * 3.4) - 0.25 : Math.sin(x * 1.5 + 1.7 * Math.sin(y * 0.8 + x * 0.31) + y * 0.25), k = Math.max(0, Math.min(1, (st - 0.1) * 1.8)) * Math.min(1, Math.max(0, (y - 1.4) * 0.7)); const eye = Math.min(Math.hypot(x - 9.4, (y - 4.8) * 1.3, z - 5.0), Math.hypot(x - 6.7, (y - 4.8) * 1.3, z - 5.0)); if (eye < 0.95) return [2.0, 1.85, 1.6]; return [1.3 - 0.95 * k, 1.2 - 0.9 * k, 1.08 - 0.82 * k]; });
+  b.node('cat', at, 0, (q) => { q.add(g, 'felt', { color: '#7d6d5c', jitter: 0 }); q.add(ball(0.30, 10).scale(1.2, 0.8, 0.8), 'felt', { at: [8.2, 4.35, 5.78], color: '#c07a70' });
+    for (const s of [-1, 1]) q.add(tube([[8.15 + s * 0.75, 4.75, 5.38], [8.1 + s * 1.2, 4.50, 5.36], [8.0 + s * 1.7, 4.62, 5.02], [8.0 + s * 2.0, 4.86, 4.66]], 0.11, { seg: 6 }), 'coal', { color: '#1c1815' }); // two contented lines
     for (const s of [-1, 1]) for (let i = 0; i < 3; i++) q.add(tube([[8.2 + s * 1.5, 3.7 - i * 0.18, 5.4], [8.2 + s * 3.4, 3.9 - i * 0.35, 5.9], [8.2 + s * 5.0, 3.5 - i * 0.6, 5.7]], (t) => 0.045 * (1.15 - t), { seg: 5 }), 'bone', { color: '#f2ece0' }); }, (o, t) => { o.scale.y = 1.012 + 0.014 * Math.sin(t * 1.15); });
   // once in a while, at night, it turns out not to be asleep
   for (const s of [-1, 1]) b.node('eye' + s, [at[0] + 8.05 + s * 1.38, at[1] + 4.82, at[2] + 4.98], 0, (q) => q.add(ball(0.44, 12), 'glow.always', { color: '#d8f04a' }), (o, t, _dt, night) => { const w = night > 0.8 ? Math.max(0, Math.min(1, (Math.sin(t * 0.21) - 0.55) * 6)) * (Math.sin(t * 3.1 + Math.sin(t)) > 0.985 ? 0 : 1) : 0; o.scale.set(1.25, 0.02 + 0.6 * w, 0.6); o.visible = w > 0.02; });
