@@ -17,13 +17,13 @@ float aurZ(int i, float x){ float t = uTime*.05, k = float(i); float z = i == 0 
 float aurY(int i, float x){ float t = uTime*.04, k = float(i); return (i == 0 ? 8.6 : i == 1 ? 10.0 : 12.4) + 1.2*sin(x*.09 - t + k*1.7) + .4*sin(x*.31 + t*1.6 + k*3.); }
 float aurH(int i, float x){ return (i == 0 ? 14. : i == 1 ? 17. : 11.) + 2.5*sin(x*.13 + uTime*.03 + float(i)*2.4); }
 /** x = how brightly the curtain burns here (long slow patches), y = how high this pleat reaches */
-vec2 aurPleat(int i, float x, float lod){ float k = float(i); float a = textureLod(tNoiseA, vec2(x*.0080 + uTime*.0016*(i == 1 ? -1. : 1.) + k*.37, .21 + k*.31), lod).r, b = textureLod(tNoiseA, vec2(x*.024 - uTime*.0024 + k*.29, .11 + k*.41 + uTime*.0010), lod).g; return vec2(smoothstep(.26, .60, a)*(i == 2 ? .60 : 1.), b); }
+vec2 aurPleat(int i, float x, float lod){ float k = float(i); float a = textureLod(tNoiseA, vec2(x*.0080 + uTime*.0016*(i == 1 ? -1. : 1.) + k*.37, .21 + k*.31), lod).r, b = textureLod(tNoiseA, vec2(x*.027 - uTime*.0024 + k*.29, .11 + k*.41 + uTime*.0010), lod).r; return vec2(smoothstep(.26, .60, a)*(i == 2 ? .60 : 1.), b); }
 const vec3 AUR_HEM = vec3(.50, 1.05, .62), AUR_LOW = vec3(.07, .80, .46), AUR_MID = vec3(.06, .40, .66), AUR_TOP = vec3(.36, .15, .78), AUR_TIP = vec3(.62, .13, .52);
 /** emission of curtain i at distance x along it and height v 0..1; lod 0 = the curtain itself, more = seen in a mirror */
-vec3 aurGlow(int i, float x, float v, float lod){ vec2 p = aurPleat(i, x, lod); float ray = .34 + .66*smoothstep(.12, .85, p.y), q = v/ray, w = .030 + .030*lod; float fold = .72 + .40*smoothstep(.44, .56, p.y);
+vec3 aurGlow(int i, float x, float v, float lod){ vec2 p = aurPleat(i, x, lod); float ray = .46 + .54*smoothstep(.26, .74, p.y), q = v/ray, w = .030 + .030*lod; float fold = .72 + .40*smoothstep(.44, .56, p.y);
   vec3 c = mix(AUR_HEM, AUR_LOW, smoothstep(.085 - w, .085 + w, q)); c = mix(c, AUR_MID*.86, smoothstep(.36 - w*2., .36 + w*2., q)); c = mix(c, AUR_TOP*.62, smoothstep(.62 - w*2., .62 + w*2., q)); c = mix(c, AUR_TIP*.30, smoothstep(.80, .92, q)); return c*fold*(.10 + .90*p.x)*smoothstep(1.02, .90, q)*smoothstep(0., .010 + .02*lod, v); }
 /** light on a surface: big pools of green and violet with a drawn edge that wander over the snow */
-vec3 aurLight(vec3 p, vec3 n){ if (uAur.x < .002) return vec3(0.); vec2 dr = vec2(uTime*.0021, -uTime*.0013); float a = texture2D(tNoiseA, p.xz*vec2(.0105, .0145) + dr).r; float g = .30*smoothstep(.44, .47, a) + .55*smoothstep(.57, .60, a), v = .55*smoothstep(.40, .37, a) + .20; return (AUR_LOW*1.25*g + AUR_TOP*v)*(.62 + .38*n.y - .12*n.z)*.62*uAur.x; }
+vec3 aurLight(vec3 p, vec3 n){ if (uAur.x < .002) return vec3(0.); vec2 dr = vec2(uTime*.0021, -uTime*.0013); float a = texture2D(tNoiseA, p.xz*vec2(.0105, .0145) + dr).r; float g = .30*smoothstep(.44, .47, a) + .55*smoothstep(.57, .60, a), v = .55*smoothstep(.40, .37, a) + .20; return (AUR_LOW*1.25*g + AUR_TOP*v)*(.62 + .38*n.y - .12*n.z)*.46*uAur.x; }
 /** what a mirror at p sees along r: walk to each curtain and look it up */
 vec3 aurMirror(vec3 p, vec3 r, float blur){ vec3 s = vec3(0.); if (uAur.x < .002 || r.y < .03 || abs(r.z) < .04) return s; for (int i = 0; i < 3; i++){ float t = (aurZ(i, p.x) - p.z)/r.z, x = p.x + r.x*clamp(t, 0., 70.); t = (aurZ(i, x) - p.z)/r.z; x = p.x + r.x*clamp(t, 0., 70.); if (t <= 0. || t > 70.) continue; float v = (p.y + r.y*t - aurY(i, x))/aurH(i, x); if (v <= 0. || v >= 1.) continue; s += aurGlow(i, x, v, blur)*smoothstep(37., 26., abs(x))*1.5; } return s*uAur.x; }
 `;
@@ -44,7 +44,7 @@ export class Curtains {
         void main(){ vec3 V = normalize(cameraPosition - vP); float c = abs(dot(normalize(vN), V)); float limb = 1. + .75*smoothstep(.34, .22, c);  // where the cloth is seen edge on it is twice as bright: a drawn fold
           float e = smoothstep(38., 27., abs(vQ.x)); vec3 g = aurGlow(vI, vQ.x, vQ.y, 0.)*limb;
           float near = smoothstep(4., 14., distance(cameraPosition, vP)); float down = mix(1., .06, smoothstep(.12, .50, V.y));  // looking down on the board: thinner, so the play stays readable
-          vec3 col = g*uAur.x*uAur.y*e*near*down;
+          vec3 col = g*.86*uAur.x*uAur.y*e*near*down;
           gl_FragColor = vec4(col, 0.); }`,
     });
     const m = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.userData.noFit = true; m.renderOrder = -5; m.layers.set(LAYER.FX); this.group.add(m);

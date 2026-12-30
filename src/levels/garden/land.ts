@@ -21,7 +21,7 @@ const ROAD_B: P2[] = [[-27.4, 1.0], [-25.8, 4.0], [-24.2, 8.2], [-22.0, 12.2], [
 /** arc length of every mouth: the first metres of each way lie in the dark */
 export const MOUTH = 3.2;
 /** Road 0: the round hole of the moon gate itself. Road 1: the culvert under the garden wall. */
-export const paths: PathDef[] = [{ pts: ROAD_A, width: 3, gate: { s: MOUTH, style: 'pipe', w: 4.5, h: 3.72 } }, { pts: ROAD_B, width: 3, gate: { s: MOUTH, style: 'culvert', w: 2.9, h: 2.3 } }];
+export const paths: PathDef[] = [{ pts: ROAD_A, width: 3, gate: { s: MOUTH, style: 'pipe', w: 4.5, h: 3.72 } }, { pts: ROAD_B, width: 3, gate: { s: MOUTH, style: 'culvert', w: 2.9, h: 2.3, depth: 4.4 } }];
 /** Out of the torn festival lantern on the hill, down the falls and the pond, round over the lawn. And out of the hollow plum tree behind the tea house, along the bamboo and round the court. */
 export const airPaths: PathDef[] = [
   { pts: [[-3.4, -21.2], [-3.6, -17.6], [-6.6, -10], [-8.4, -2.6], [-4.8, 4.4], [2.2, 4.2], [7.4, -1.6], [10, -8], [12.9, -14.2]], width: 4, gate: { s: MOUTH, style: 'lantern', w: 1.6, h: 1.7 } },

@@ -27,7 +27,7 @@ function koiGeometry(): THREE.BufferGeometry {
 const WAYS: Record<'isle' | 'bridge' | 'bay' | 'front', { pts: P2[]; dir: 1 | -1; wide: number; deep: number }> = {
   isle: { pts: [[-12.4, 3.4], [-15.3, 4.6], [-15.9, 7.8], [-15.2, 11.2], [-12.4, 12.6], [-9.2, 12.2], [-7.9, 9.4], [-8.1, 6.2], [-9.7, 3.9]], dir: 1, wide: 0.2, deep: 0.36 },
   bridge: { pts: [[-9.4, -9.2], [-7.3, -6.6], [-7.2, -2.2], [-6.9, 2.0], [-8.9, 3.6], [-11.6, 2.8], [-12.4, -0.4], [-12.0, -4.6], [-11.2, -7.6]], dir: -1, wide: 0.5, deep: 0.62 },
-  bay: { pts: [[-7.0, 0.6], [-5.9, 3.4], [-5.0, 6.6], [-6.0, 8.5], [-7.8, 7.6], [-8.6, 4.6], [-8.6, 1.8]], dir: 1, wide: 0.2, deep: 0.40 },
+  bay: { pts: [[-7.6, -0.6], [-5.8, 1.2], [-5.6, 4.0], [-4.4, 6.8], [-5.8, 9.4], [-8.0, 8.6], [-8.2, 5.6], [-9.6, 3.2], [-9.8, 0.4]], dir: 1, wide: 0.2, deep: 0.40 },
   front: { pts: [[-9.8, 16.4], [-8.0, 18.6], [-7.4, 21.6], [-8.6, 24.0], [-11.0, 24.2], [-12.4, 21.8], [-12.4, 18.6]], dir: -1, wide: 0.4, deep: 0.40 },
 };
 const TURNS: (keyof typeof WAYS)[] = ['isle', 'bridge', 'bay', 'isle', 'bridge', 'front', 'isle', 'bridge', 'bay', 'isle', 'bridge', 'front', 'isle', 'bridge', 'bay', 'front'];
@@ -37,7 +37,7 @@ export class Way {
   constructor(pts: P2[]) {
     let q: P2[] = []; const m = pts.length; for (let k = 0; k < m; k++) for (let j = 0; j < 16; j++) { const u = j / 16, v = u * u, w = v * u, a = pts[(k + m - 1) % m], b = pts[k], c = pts[(k + 1) % m], d = pts[(k + 2) % m]; q.push([0, 1].map((e) => 0.5 * (2 * b[e] + (c[e] - a[e]) * u + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * v + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * w)) as P2); }
     const even = (o: P2[]): P2[] => { const c = [0]; for (let i = 1; i <= o.length; i++) c.push(c[i - 1] + Math.hypot(o[i % o.length][0] - o[i - 1][0], o[i % o.length][1] - o[i - 1][1])); const L = c[o.length], r: P2[] = []; let i = 0; for (let k = 0; k < this.n; k++) { const s = (L * k) / this.n; while (c[i + 1] < s) i++; const t = (s - c[i]) / (c[i + 1] - c[i]), a = o[i], b = o[(i + 1) % o.length]; r.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } return r; };
-    q = even(q); for (let k = 0; k < 14; k++) q = q.map((c, i) => { const a = q[(i + this.n - 1) % this.n], b = q[(i + 1) % this.n]; return [c[0] * 0.5 + (a[0] + b[0]) * 0.25, c[1] * 0.5 + (a[1] + b[1]) * 0.25]; }); q = even(q);
+    q = even(q); for (let k = 0; k < 34; k++) q = q.map((c, i) => { const a = q[(i + this.n - 1) % this.n], b = q[(i + 1) % this.n]; return [c[0] * 0.5 + (a[0] + b[0]) * 0.25, c[1] * 0.5 + (a[1] + b[1]) * 0.25]; }); q = even(q);
     this.p = new Float64Array(q.flat()); let L = 0; for (let i = 0; i < this.n; i++) { const a = q[i], b = q[(i + 1) % this.n]; L += Math.hypot(b[0] - a[0], b[1] - a[1]); } this.length = L;
   }
   /** writes x, z, dx, dz (direction, length 1) and the bend (1 / radius, + = towards the left hand) */

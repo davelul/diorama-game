@@ -7,7 +7,7 @@ import { Geo, ball, box, cyl, extrude, lathe, log, prism, ring, rope, sheet, sto
 const TAU = Math.PI * 2;
 /** One rock with a character: chiselled planes, soft lumps. flat = height/radius. `wet` darkens it below that local height */
 export function rock(r: number, seed: string | number, o: { flat?: number; long?: number; cuts?: number; detail?: number; wet?: number; lean?: number } = {}): Geo {
-  const R = new Rng('rock' + seed), g = Geo.from(new THREE.IcosahedronGeometry(1, o.detail ?? (r > 0.85 ? 6 : r > 0.4 ? 4 : r > 0.2 ? 2 : 1))), v = new THREE.Vector3(), s = R.range(0, 90), ky = o.flat ?? 0.7, kx = o.long ?? R.range(1.05, 1.4), lean = o.lean ?? R.range(-0.18, 0.18);
+  const R = new Rng('rock' + seed), g = Geo.from(new THREE.IcosahedronGeometry(1, o.detail ?? (r > 0.85 ? 5 : r > 0.4 ? 3 : 2))), v = new THREE.Vector3(), s = R.range(0, 90), ky = o.flat ?? 0.7, kx = o.long ?? R.range(1.05, 1.4), lean = o.lean ?? R.range(-0.18, 0.18);
   const cuts = Array.from({ length: o.cuts ?? 11 }, () => ({ n: new THREE.Vector3(R.gauss(), R.gauss() * 0.7 + 0.2, R.gauss()).normalize(), d: R.range(0.6, 0.93) }));
   g.warp((p) => { v.set(...p); let k = 1 + 0.18 * fbm2(v.x * 1.2 + s, v.z * 1.2 + v.y * 1.6 + s, 2); for (const c of cuts) { const q = v.dot(c.n) * k; if (q > c.d) k *= 1 - (1 - c.d / q) * 0.9; } k += 0.04 * fbm2(v.x * 3.8 + s, v.z * 3.8 - v.y * 3.2, 3); p[1] = v.y * k * r * ky; p[0] = v.x * k * r * kx + p[1] * lean; p[2] = v.z * k * r; });
   g.smooth(32).remap('x'); if (o.wet !== undefined) { const w = o.wet; g.paint((x, y, z) => { const k = 1 - smooth(w - 0.02, w + 0.22, y + 0.1 * fbm2(x * 2.1 + s, z * 2.1, 2)); return [1 - 0.6 * k, 1 - 0.54 * k, 1 - 0.58 * k]; }); } return g;
