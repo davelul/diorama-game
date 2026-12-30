@@ -119,7 +119,7 @@ export class PlotMenu extends View {
   }
   private place(): void {
     const p = this.o.def.plots[this.openPlot]; if (!p) return; const c = this.o.project(p.x, this.o.def.height(p.x, p.z) + 0.8, p.z); const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; const R = (this.compact ? 7.9 : 9.4) * rem;
-    const W = innerWidth, H = innerHeight, portrait = this.compact && W < H; const x = Math.max(R + 4, Math.min(W - R - 4, c.x)), y = Math.max(R + (portrait ? 96 : 8), Math.min(H - R - (portrait ? H * 0.26 : 8), c.y));
+    const W = innerWidth, H = innerHeight, portrait = this.compact && W < H; const x = Math.max(R + 4, Math.min(W - R - 4, c.x)), y = Math.max(R + (portrait ? 96 : 8), Math.min(H - R - (portrait ? H * 0.26 : 34), c.y));
     this.root.style.setProperty('--x', `${Math.round(x)}px`); this.root.style.setProperty('--y', `${Math.round(y)}px`); setClass(this.root, 'compact', this.compact); setClass(this.root, 'portrait', portrait);
     const two = !this.info2.hidden; setClass(this.info, 'left', two ? this.items[this.hi]?.branch === 'a' : x > W * 0.56); setClass(this.info2, 'left', two && this.items[this.hi]?.branch !== 'a');
   }

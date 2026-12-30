@@ -1,0 +1,75 @@
+/** The front of house: owns fonts, materials, the save, input, the stack of screens and the HUD. One per page. */
+import '@fontsource-variable/besley/wght.css';
+import '@fontsource-variable/familjen-grotesk/wght.css';
+import './theme.css';
+import './hud.css';
+import './screens.css';
+import { InputManager } from '@/core/input';
+import { getLang, onLang } from '@/core/i18n';
+import type { LevelId } from '@/sim/types';
+import type { LevelDef } from '@/levels/types';
+import { h } from './dom';
+import { installTextures } from './textures';
+import { FocusNav } from './nav';
+import { Store } from './store';
+import { uiBus, type UiSound } from './widgets';
+import { Hud, type HudOptions } from './hud/hud';
+import { Screen } from './screens/screen';
+import { LoadingScreen } from './screens/loading';
+import { FailScreen, type FailKind } from './screens/fail';
+import { PauseScreen, type PauseOptions } from './screens/pause';
+import { ResultScreen, type ResultOptions } from './screens/result';
+import { PhotoScreen, type PhotoOptions } from './screens/photo';
+
+export class UI {
+  readonly store = new Store(); readonly input: InputManager; readonly nav: FocusNav; readonly ready: Promise<void>;
+  hud: Hud | null = null;
+  /** reduced motion is in force */ calm = false;
+  private stack: Screen[] = []; private layer: HTMLElement; private onS: (id: UiSound) => void = () => {}; private mq = matchMedia('(prefers-reduced-motion: reduce)');
+  constructor(readonly root: HTMLElement, stage: HTMLElement) {
+    root.classList.add('v-ui'); this.input = new InputManager(stage); this.nav = new FocusNav(root);
+    this.layer = document.createElement('div'); this.layer.className = 'screens'; root.append(this.layer);
+    const apply = (): void => this.apply(); this.store.onChange(apply); this.mq.addEventListener('change', apply); addEventListener('resize', apply); apply();
+    document.documentElement.lang = getLang() === 'no' ? 'nb' : 'en'; onLang(() => { document.documentElement.lang = getLang() === 'no' ? 'nb' : 'en'; });
+    this.ready = Promise.all([installTextures(), ...['600 16px "Besley Variable"', '500 16px "Familjen Grotesk Variable"'].map(async (f) => { try { await document.fonts.load(f); } catch { /* falls back */ } })]).then(() => undefined);
+    root.addEventListener('click', (e) => { const b = (e.target as Element).closest?.('[data-snd]') as HTMLElement | null; if (b && !(b as HTMLButtonElement).disabled) uiBus.sound(b.dataset.snd as UiSound); });
+    let over: Element | null = null; root.addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const b = (e.target as Element).closest?.('.btn,.lead,.niche,.menuitem,.tool,.cell'); if (b && b !== over) uiBus.sound('hover'); over = b; });
+    this.input.onNav = (n) => { const slotPad = this.input.device(0) === 'pad'; this.nav.fromPad = slotPad; if (n === 'confirm') this.nav.confirm(); else if (n === 'back') this.back(); else if (n === 'tabNext') this.nav.tab(1); else if (n === 'tabPrev') this.nav.tab(-1); else if (n === 'pause') this.back(); else this.nav.move(n); };
+  }
+  set onSound(f: (id: UiSound) => void) { this.onS = f; uiBus.sound = (id) => this.onS(id); }
+  /** once per frame, before the game reads input */
+  update(dt: number): void { this.input.update(dt); this.stack[this.stack.length - 1]?.tick(dt); }
+
+  private apply(): void {
+    const s = this.store.settings, w = innerWidth, hgt = innerHeight; this.calm = s.calm === 'on' || (s.calm === 'auto' && this.mq.matches); const de = document.documentElement; de.classList.toggle('v-calm', this.calm);
+    const auto = hgt < 430 ? 0.82 : hgt < 520 ? 0.9 : w >= 2500 && hgt >= 1300 ? 1.5 : w >= 1880 && hgt >= 1000 ? 1.22 : w >= 1560 && hgt >= 840 ? 1.1 : 1; de.style.fontSize = `${(16 * auto * s.uiScale).toFixed(2)}px`;
+    this.input.invertCam = s.invertCam; for (const k of ['solo', 'left', 'right'] as const) if (s.binds[k]) Object.assign(this.input.binds[k], s.binds[k]);
+  }
+
+  // ---- screens ---------------------------------------------------------------------------------------------------
+  get top(): Screen | null { return this.stack[this.stack.length - 1] ?? null; }
+  open<T extends Screen>(s: T, o: { replace?: boolean } = {}): T {
+    const prev = this.top; if (prev) prev.root.hidden = true; if (o.replace && prev) this.drop(prev);
+    this.stack.push(s); s.mount(this.layer); this.input.menuMode = !s.passive; this.input.releaseAll(); s.scopeOff = this.nav.push(s.root); if (!s.passive) requestAnimationFrame(() => { if (this.top === s && !s.root.contains(document.activeElement)) { this.nav.focusFirst(); } }); return s;
+  }
+  private drop(s: Screen): void { const i = this.stack.indexOf(s); if (i >= 0) this.stack.splice(i, 1); s.scopeOff?.(); s.dispose(); }
+  close(s: Screen | null = this.top): void {
+    if (!s) return; const was = this.top === s; this.drop(s); const t = this.top; if (was && t) { t.root.hidden = false; t.onReturn(); requestAnimationFrame(() => t.refocus()); }
+    this.input.menuMode = !!t && !t.passive; this.input.releaseAll();
+  }
+  closeAll(): void { while (this.stack.length) this.drop(this.top!); this.input.menuMode = false; this.input.releaseAll(); }
+  back(): void { const t = this.top; if (t && !t.onBack()) this.nav.back(); }
+
+  // ---- app-facing shortcuts ----------------------------------------------------------------------------------------
+  startHud(o: Omit<HudOptions, 'input' | 'store'>): Hud { this.stopHud(); this.hud = new Hud({ input: this.input, store: this.store, ...o }); this.hud.mount(this.root); this.root.append(this.layer); return this.hud; }
+  stopHud(): void { this.hud?.dispose(); this.hud = null; }
+  loading(o: { levelId?: LevelId; def?: LevelDef } = {}): LoadingScreen { return this.open(new LoadingScreen(this, o)); }
+  pause(o: PauseOptions): PauseScreen { return this.open(new PauseScreen(this, o)); }
+  result(o: ResultOptions): ResultScreen { return this.open(new ResultScreen(this, o)); }
+  photo(o: PhotoOptions): PhotoScreen { return this.open(new PhotoScreen(this, o)); }
+  fail(kind: FailKind, detail?: string): void { this.closeAll(); this.open(new FailScreen(this, kind, detail)); }
+  /** a slip of paper at the top, for news outside a run */
+  toast(text: string, ms = 5200): void { if (this.hud) { this.hud.toast(text); return; } this.slip?.remove(); const e = (this.slip = h('div.uislip.paper', { role: 'status' }, text)); this.root.append(e); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 400); }, ms); }
+  private slip: HTMLElement | null = null;
+  webglOk(): boolean { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } }
+}
