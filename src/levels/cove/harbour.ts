@@ -18,16 +18,18 @@ export function planking(b: Batch, w: number, l: number, y: number, o: { along?:
   for (let i = 0; i < n; i++) { const z = ((i + 0.5) / n - 0.5) * l, fresh = R.chance(o.mend ?? 0.05); b.add(box(w + R.range(-0.09, 0.08), 0.06, l / n - 0.022, { wobble: 0.008, grain: 'x', rng: R }), fresh ? 'wood.light' : 'wood.old', { at: [R.range(-0.025, 0.025), y - 0.035 + R.range(-0.006, 0.006), z], rot: [R.range(-0.012, 0.012), R.range(-0.014, 0.014), 0], jitter: 0.16, color: fresh ? undefined : '#a4998a' }); }
 }
 /** Board-and-batten wall of length w (along X) facing +Z; top(x) = height of the wall there. */
+/** fresh paint once a year; the red cabins only when somebody remembers */
+export const LIMEWASH = '#f3eee0';
 function boards(b: Batch, w: number, top: (x: number) => number, color: string, y0 = 0): void {
   const R = b.rng, n = Math.max(3, Math.round(w / 0.3)), s = w / n;
   const slat = (x: number, sw: number, z: number, t: number): Geo => { const a = x - sw / 2, c = x + sw / 2, u = top(a), v = top(c), lo = y0 + R.range(-0.035, 0.015); return hexa([[a, lo, z + t], [c, lo, z + t], [c, v, z + t], [a, u, z + t], [a, lo, z], [c, lo, z], [c, v, z], [a, u, z]], { bevel: 0.01, grain: 'y' }); };
-  for (let i = 0; i < n; i++) b.add(slat((i + 0.5) * s - w / 2, s - 0.008, 0, 0.045), 'wood.paint', { color, jitter: 0.1 });
-  for (let i = 0; i <= n; i++) b.add(slat(Math.max(-w / 2 + 0.035, Math.min(w / 2 - 0.035, i * s - w / 2)), 0.07, 0.035, 0.035), 'wood.paint', { color, jitter: 0.12 });
+  for (let i = 0; i < n; i++) b.add(slat((i + 0.5) * s - w / 2, s - 0.008, 0, 0.045), color === LIMEWASH ? 'wood.paint.new' : 'wood.paint', { color, jitter: 0.1 });
+  for (let i = 0; i <= n; i++) b.add(slat(Math.max(-w / 2 + 0.035, Math.min(w / 2 - 0.035, i * s - w / 2)), 0.07, 0.035, 0.035), color === LIMEWASH ? 'wood.paint.new' : 'wood.paint', { color, jitter: 0.12 });
 }
 export interface Rorbu { w?: number; d?: number; h?: number; rise?: number; floor?: number; color: string; cover: Cover; roof?: string; trim?: string; legs?: number; loft?: boolean; bareBack?: boolean; chimney?: number }
 /** Fisherman's cabin on stilts. Front gable (door, hoist) toward +Z. */
 export function rorbu(b: Batch, o: Rorbu): void {
-  const w = o.w ?? 3.1, d = o.d ?? 4.3, h = o.h ?? 2.15, rise = o.rise ?? 1.5, f = o.floor ?? 1.0, trim = o.trim ?? WHITE, R = b.rng, gable = (x: number): number => h + rise * (1 - Math.abs(x) / (w / 2)) - 0.02;
+  const w = o.w ?? 3.1, d = o.d ?? 4.3, h = o.h ?? 2.15, rise = o.rise ?? 1.5, f = o.floor ?? 1.0, trim = o.trim ?? WHITE, gable = (x: number): number => h + rise * (1 - Math.abs(x) / (w / 2)) - 0.02;
   if (o.legs !== 0) { const y0 = o.legs ?? -2.3; for (const x of [-1, 0, 1]) for (const z of [-1, -0.34, 0.34, 1]) pile(b, x * (w / 2 - 0.18), z * (d / 2 - 0.2), y0, f - 0.18, 0.12); for (const x of [-1, 1]) for (const z of [-0.67, 0, 0.67]) b.add(beam([x * (w / 2 - 0.14), 0.18, (z - 0.28) * (d / 2)], [x * (w / 2 - 0.14), f - 0.3, (z + 0.28) * (d / 2)], 0.06, 0.1), 'wood.old', { color: '#6d6152' }); }
   for (const x of [-1, 0, 1]) b.add(box(0.18, 0.2, d + 0.16), 'wood.old', { at: [x * (w / 2 - 0.18), f - 0.2, 0], color: '#75695a' }); b.add(box(w + 0.05, 0.12, d + 0.05), 'wood.old', { at: [0, f - 0.05, 0], color: '#8a7d6c' });
   b.at([0, f, 0], 0, () => {
@@ -43,10 +45,9 @@ export function rorbu(b: Batch, o: Rorbu): void {
     const yb = h + rise - 0.42; b.add(box(0.13, 0.15, 1.3), 'wood.old', { at: [0, yb, d / 2 + 0.35] }); b.add(ring(0.09, 0.028, 12, 6), 'iron', { at: [0, yb - 0.17, d / 2 + 0.86], rot: [Math.PI / 2, 0, 0.0] }); b.add(rope([0.02, yb - 0.2, d / 2 + 0.86], [0.02, 1.15, d / 2 + 0.86], 0.018), 'rope'); b.add(tube([[0.02, 1.16, d / 2 + 0.86], [0.02, 1.02, d / 2 + 0.86], [0.08, 0.96, d / 2 + 0.86], [0.13, 1.03, d / 2 + 0.86]], 0.02, { around: 6 }), 'iron');
     // long walls: two windows each, and the clutter that hangs there
     for (const s of [-1, 1]) for (const z of [-0.27, 0.27]) sash(b, 0.66, 0.78, [s * (w / 2 + 0.03), 0.78, z * d], { rot: (s * Math.PI) / 2 });
-    b.at([-(w / 2 + 0.05), 0, 0], -Math.PI / 2, () => { b.add(ring(0.24, 0.07, 18, 8), 'enamel', { at: [0, 1.25, 0.06], rot: [Math.PI / 2, 0, 0], color: '#e9e2d2' }); for (let i = 0; i < 4; i++) b.add(ring(0.24, 0.078, 5, 8, 0.42).rot(0, (i * Math.PI) / 2 + 0.5, 0), 'enamel', { at: [0, 1.25, 0.06], rot: [Math.PI / 2, 0, 0], color: RED }); b.add(beam([-0.6, 0.05, 0.16], [-0.42, 1.95, 0.05], 0.05), 'wood.light'); b.add(beam([0.55, 0.05, 0.2], [0.4, 2.0, 0.05], 0.045), 'wood.light'); b.add(box(0.13, 0.5, 0.03), 'wood.light', { at: [0.41, 1.8, 0.07], rot: [-0.08, 0, 0.07] }); });
+    if (o.legs !== 0) b.at([-(w / 2 + 0.05), 0, 0], -Math.PI / 2, () => { b.add(ring(0.24, 0.07, 18, 8), 'enamel', { at: [0, 1.25, 0.06], rot: [Math.PI / 2, 0, 0], color: '#e9e2d2' }); for (let i = 0; i < 4; i++) b.add(ring(0.24, 0.078, 5, 8, 0.42).rot(0, (i * Math.PI) / 2 + 0.5, 0), 'enamel', { at: [0, 1.25, 0.06], rot: [Math.PI / 2, 0, 0], color: RED }); b.add(beam([-0.6, 0.05, 0.16], [-0.42, 1.95, 0.05], 0.05), 'wood.light'); b.add(beam([0.55, 0.05, 0.2], [0.4, 2.0, 0.05], 0.045), 'wood.light'); b.add(box(0.13, 0.5, 0.03), 'wood.light', { at: [0.41, 1.8, 0.07], rot: [-0.08, 0, 0.07] }); });
     if (o.chimney !== 0) { const cz = -d * (o.chimney ?? 0.2), y = h + rise - 0.25; b.add(box(0.44, 1.05, 0.44, { bevel: 0.03 }), 'wall.brick', { at: [0.28, y + 0.25, cz], tex: 0.55, color: '#9c5a44' }); b.add(box(0.56, 0.1, 0.56, { bevel: 0.03 }), 'stone', { at: [0.28, y + 0.8, cz] }); b.add(cyl(0.09, 0.1, 0.2, 8), 'terracotta', { at: [0.28, y + 0.84, cz] }); b.anchor('smoke', [0.28, y + 1.1, cz]); }
   });
-  void R;
 }
 /** The joke at the back of the first cabin: nobody was ever supposed to see this side, so the model maker left it in bare card with his pencil marks. */
 function bare(b: Batch, w: number, top: (x: number) => number): void {

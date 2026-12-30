@@ -22,6 +22,17 @@ export function smoke(at: V3[], o: { puffs?: number; color?: string } = {}): THR
   const o3 = new THREE.Mesh(g, m); o3.frustumCulled = false; o3.layers.set(LAYER.FX); o3.name = 'smoke'; return o3;
 }
 
+/** Sea mist standing behind the set, for the low postcard angles only: from the play camera's height it fades away. */
+export function mistBank(z: number, w: number, h: number): THREE.Mesh {
+  const g = new THREE.PlaneGeometry(w, h, 24, 1); { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i), p.getY(i) + h / 2 - 5, z + 0.007 * p.getX(i) ** 2 * 0.6); }
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, uniforms: { uTime: U.uTime, uSkyMid: U.uSkyMid, uSunColor: U.uSunColor, tNoise: U.tNoise, uCam: U.uCamPos },
+    vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vW = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }',
+    fragmentShader: /* glsl */`uniform float uTime; uniform vec3 uSkyMid, uSunColor, uCam; uniform sampler2D tNoise; varying vec2 vUv; varying vec3 vW;
+      void main(){ vec2 p = vW.xy; float n = texture2D(tNoise, p*vec2(0.007, 0.018) + vec2(uTime*0.0016, 0.0)).r*0.65 + texture2D(tNoise, p*vec2(0.021, 0.05) - vec2(uTime*0.0027, 0.0)).g*0.35; float e = smoothstep(0.0, 0.28, vUv.x)*smoothstep(1.0, 0.72, vUv.x), top = smoothstep(1.0, 0.12, vUv.y + (n - 0.5)*0.55);
+        float a = e*top*top*smoothstep(0.0, 0.1, vUv.y)*(0.45 + 0.9*n)*0.8*smoothstep(0.62, 0.3, normalize(uCam - vW).y); gl_FragColor = vec4((uSkyMid*0.8 + uSunColor*0.035)*a, a); }` });
+  const o = new THREE.Mesh(g, m); o.name = 'mist'; o.layers.set(LAYER.FX); o.renderOrder = -5; o.userData.noFit = true; return o;
+}
+
 /** The lighthouse beam: two soft ribbons of lit haze turning with the optic, brighter in fog and when they sweep past the eye, plus the glare at the lens. */
 export class Beam {
   readonly group = new THREE.Group(); private u = { uDir: { value: new THREE.Vector3(0, 0, 1) }, uO: { value: new THREE.Vector3() }, uK: { value: 0 }, uCol: { value: new THREE.Color('#ffe0ab') }, uCam: U.uCamPos, uTime: U.uTime, tNoise: U.tNoise, tDepth: U.tOpaqueDepth, uRes: U.uResolution, uNF: U.uCamNearFar };
