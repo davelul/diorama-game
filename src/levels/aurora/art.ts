@@ -8,7 +8,7 @@ import { buildTerrain, mask as m, scatter, type Spot } from '@/kit/terrain';
 import { rocks } from '@/kit/rocks';
 import { damp, lerp, smooth } from '@/core/math';
 import { Rng } from '@/core/rng';
-import { ICE_BOTTOM, LAMP, SAW, bayD, bed, colliders, fromShip, glacierD, hullD, landD, paths, plots, ridgeD, skerryD, surface } from './land';
+import { bed, colliders, fromShip, glacierD, hullD, landD, paths, plots, skerryD, surface } from './land';
 import { Curtains, uAur } from './aurora';
 import { Fjord, uFloe, uTex } from './ice';
 import { brokenIce, icicles } from './bergs';
@@ -87,4 +87,3 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     beauty: [{ pos: [-15, 5.4, 23], look: [3.5, 5.6, -8], fov: 44, day: 0.8, aperture: 0.12 }, { pos: [25, 3.0, 30], look: [3, 3.0, -4], fov: 36, day: 0.7, aperture: 0.14 }, { pos: [-5.6, 2.3, 9.5], look: [3.2, 5.2, -10], fov: 46, day: 0.16, aperture: 0.14 }],
   };
 };
-export const unusedRefs = { ICE_BOTTOM, LAMP, SAW, bayD, ridgeD };

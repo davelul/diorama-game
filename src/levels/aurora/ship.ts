@@ -7,12 +7,12 @@ import { door, lantern, window } from '@/kit/build';
 import { clamp01, lerp, noise2, smooth } from '@/core/math';
 import { GANG, LAMP, SHIP, deckY, hullHalf } from './land';
 
-const H = SHIP.L / 2, RAIL = 0.62, FOOT = -0.55; const TAR = '#241c17', RED = '#a3291d', WHITE = '#e9e5da', ICE = '#dcebf5', SPAR = '#b98b57';
+const H = SHIP.L / 2, RAIL = 0.62, FOOT = -0.55; const TAR = '#241c17', RED = '#a3291d', WHITE = '#e9e5da', SPAR = '#b98b57';
 /** deck height in the ship's frame */
 const dk = (x: number): number => { const s = -x / H; return SHIP.deck + 0.55 * s * s + (s > 0 ? 0.25 * s * s : 0); };
 /** point on the planking: s −1 stern … 1 bow, y height, side ±1; out = proud of the planking */
 export function hullAt(s: number, y: number, side: number, out = 0): V3 {
-  const top = dk(-s * H) + RAIL, t = clamp01((y - FOOT) / (top - FOOT)); const belly = 1 - 0.20 * (1 - t) ** 2.2 - 0.05 * smooth(0.72, 1, t); const rake = 1 - (s > 0 ? 0.075 : 0.045) * (1 - t) ** 1.4; const h = hullHalf(s) * belly; const hw = Math.max(h, 0.09); void hw; return [-s * H * rake, y, side * (Math.max(h, 0.07) + out)];
+  const top = dk(-s * H) + RAIL, t = clamp01((y - FOOT) / (top - FOOT)); const belly = 1 - 0.20 * (1 - t) ** 2.2 - 0.05 * smooth(0.72, 1, t); const rake = 1 - (s > 0 ? 0.075 : 0.045) * (1 - t) ** 1.4; const h = hullHalf(s) * belly; return [-s * H * rake, y, side * (Math.max(h, 0.07) + out)];
 }
 /** even spacing along the curve: crowded at the round ends */
 const sAt = (u: number): number => { const q = Math.sin((u - 0.5) * Math.PI); return lerp(u * 2 - 1, q, 0.78); };

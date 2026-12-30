@@ -1,10 +1,9 @@
 /** People were here: the lodge and the weather station, sauna and hot tub, the fish rack, the tent, the ice saw, stakes along the road. */
 import { Batch, ball, box, cyl, lathe, log, ring, rope, rrect, sheet, sweep, tube, type V2, type V3 } from '@/kit';
-import { chimney, house, lantern, type Color } from '@/kit/build';
+import { house, lantern, type Color } from '@/kit/build';
 import { lerp, noise2, smooth } from '@/core/math';
 import { Path } from '@/sim/path';
-import { HUTS, SAW, colliders, crackD, landD, paths, surface } from './land';
-import { icicles } from './bergs';
+import { HUTS, SAW, colliders, crackD, paths, surface } from './land';
 import { letters } from './ship';
 
 const at = (x: number, z: number, y = 0): V3 => [x, surface(x, z) + y, z];
@@ -93,4 +92,4 @@ export function skis(b: Batch, color = '#a8602c'): void { for (const s of [1, -1
 /** the expedition sledge: ash runners, lashed load under canvas */
 export function sledge(b: Batch): void { for (const s of [1, -1]) { b.add(sweep(rrect(0.05, 0.05), [[1.75, 0.55, s * 0.32], [1.55, 0.2, s * 0.32], [1.2, 0.06, s * 0.32], [0.5, 0.04, s * 0.32], [-1.6, 0.04, s * 0.32]]), 'wood.varnish', { color: '#a56a35', top: 'none' }); for (let k = 0; k < 5; k++) b.add(box(0.05, 0.3, 0.05), 'wood.varnish', { at: [1.05 - k * 0.6, 0.2, s * 0.32], color: '#a56a35' }); b.add(box(3.0, 0.045, 0.06), 'wood.varnish', { at: [0.05, 0.36, s * 0.32], color: '#a56a35' }); b.add(tube([[-1.2, 0.36, s * 0.32], [-1.65, 0.95, s * 0.3]], 0.026, { around: 6 }), 'wood.varnish', { color: '#a56a35' }); } b.add(cyl(0.024, 0.024, 0.66, 6).rot(Math.PI / 2, 0, 0), 'wood.varnish', { at: [-1.64, 0.94, -0.33] }); for (let k = 0; k < 9; k++) b.add(box(0.10, 0.025, 0.7), 'wood.varnish', { at: [1.15 - k * 0.3, 0.4, 0], color: '#b47a42' });
   b.add(box(0.75, 0.42, 0.56), 'wood.rough', { at: [-0.75, 0.63, 0], color: '#a98253', top: 'snow' }); b.add(box(0.6, 0.34, 0.5), 'wood.rough', { at: [0.02, 0.59, 0.02], color: '#8f6c45', top: 'snow' }); b.add(tube([[0.45, 0.58, 0], [0.9, 0.62, 0], [1.25, 0.56, 0]], (t) => 0.2 * (0.7 + 0.3 * Math.sin(t * Math.PI)), { around: 10 }), 'canvas', { color: '#7f8a6a', bucket: 'solid', top: 'snow' }); b.add(ball(0.17, 10, 0.75), 'enamel', { at: [0.05, 0.86, 0.02], color: '#2f5f7a', top: 'snow' }); for (const x of [-1.0, -0.5, 0.05, 0.6, 1.05]) b.add(tube([[x, 0.4, 0.34], [x + 0.02, 0.88 - Math.abs(x + 0.4) * 0.12, 0.2], [x + 0.02, 0.89 - Math.abs(x + 0.4) * 0.12, -0.2], [x, 0.4, -0.34]], 0.014, { around: 4 }), 'rope', { top: 'none' }); }
-export { at as onGround, icicles, landD };
+export { at as onGround };

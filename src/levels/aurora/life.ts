@@ -1,6 +1,6 @@
 /** Those who live here: sled dogs asleep under the snow, the snowman who faces the wrong way, a bear with a rod, a curious seal, two people looking up. */
 import * as THREE from 'three';
-import { Batch, ball, box, cyl, lathe, ring, rope, sheet, tube, type V2, type V3 } from '@/kit';
+import { Batch, ball, cyl, lathe, ring, rope, sheet, tube, type V2, type V3 } from '@/kit';
 import { clamp01, lerp, noise2, smooth } from '@/core/math';
 import { lantern } from '@/kit/build';
 import { onGround as at, heap } from './hamlet';
@@ -59,4 +59,4 @@ export function fishingHole(b: Batch): void {
 export function seal(b: Batch): void { b.add(ball(0.23, 14, 1.15), ['lacquer', { rough: 0.4 }], { at: [0, 0.02, 0], color: '#6f7a80', top: 'none' }); b.add(ball(0.26, 14, 0.9), ['lacquer', { rough: 0.4 }], { at: [0, -0.22, -0.02], color: '#5d686e', top: 'none' }); b.add(ball(0.10, 10, 0.75).scale(1.15, 1, 1), ['lacquer', { rough: 0.45 }], { at: [0, 0.03, 0.19], color: '#a5aeb0', top: 'none' }); b.add(ball(0.032, 7), 'lacquer', { at: [0, 0.075, 0.275], color: '#111111', top: 'none' }); for (const s of [1, -1]) { b.add(ball(0.038, 9), 'lacquer', { at: [s * 0.105, 0.125, 0.175], color: '#0c0c0c', top: 'none' }); for (let k = 0; k < 3; k++) b.add(tube([[s * 0.05, 0.03 - k * 0.018, 0.26], [s * 0.20, 0.03 - k * 0.04, 0.27]], 0.0035, { around: 3 }), 'matte', { color: '#e8e8e2', top: 'none' }); } }
 /** cod and a halibut in the clear water behind the cut face; one of them reads the brass plate */
 export function cod(b: Batch, s = 1, color = '#7c7f5e'): void { const prof = (v: number): number => 0.16 * Math.sin(Math.min(1, v * 1.1) * Math.PI) ** 0.7 * (1.25 - v) * s; b.add(sheet(12, 12, (u, v) => { const a = -u * 6.2832, w = prof(v) + 0.012 * s; return [Math.cos(a) * w * 0.62, Math.sin(a) * w, (0.45 - v) * 1.15 * s]; }, { closedU: true }).paint((_x, y) => (y < -0.03 * s ? [1.9, 1.9, 2.1] : [1, 1, 1])), ['lacquer', { rough: 0.45 }], { color, bucket: 'solid', top: 'none' }); const fin = (pts: V2[]): void => { b.add(sheet(1, pts.length / 2 - 1, (u, v) => { const k = Math.round(v * (pts.length / 2 - 1)), p = u < 0.5 ? pts[k] : pts[pts.length - 1 - k]; return [0, p[1] * s, p[0] * s]; }, { thick: 0.01 }), 'lacquer', { color, bucket: 'solid', top: 'none' }); }; fin([[-0.62, 0.02], [-0.86, 0.17], [-0.86, -0.17], [-0.62, -0.02]]); fin([[0.18, 0.13], [0.02, 0.26], [-0.12, 0.1], [0.02, 0.1]]); fin([[-0.18, 0.09], [-0.32, 0.19], [-0.42, 0.06], [-0.3, 0.05]]); for (const q of [1, -1]) b.add(ball(0.028 * s, 7), 'lacquer', { at: [q * 0.068 * s, 0.05 * s, 0.40 * s], color: '#0d0d0d', top: 'none' }); }
-export const benchBox = box;
+

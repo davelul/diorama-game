@@ -6,12 +6,11 @@
 import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import { depthMaterialFor, patchMaterial, type Patch } from '@/render/patch';
-import { U } from '@/render/shared';
 import { Rng } from '@/core/rng';
 import { clamp01, damp, noise2, smooth } from '@/core/math';
 import { outlineSdf } from '@/kit/terrain';
 import { AURORA_GLSL, AURORA_UNIFORMS } from './aurora';
-import { BOUNDS, CRACK, ICE_BOTTOM, WATER_Y, bayD, crackD, driftAt, glacierD, hullD, landD, ridgeD, surface } from './land';
+import { BOUNDS, CRACK, ICE_BOTTOM, bayD, crackD, driftAt, glacierD, hullD, landD, ridgeD, surface } from './land';
 import { Cutter, skirt } from './snowfield';
 
 export const uTex = { tIce: { value: null as THREE.Texture | null }, tTracks: { value: null as THREE.Texture | null } };
@@ -114,7 +113,7 @@ export class Fjord {
   readonly surf: THREE.MeshStandardMaterial; readonly wall: THREE.MeshStandardMaterial;
   constructor(engine: Engine) {
     const low = engine.quality.name === 'low'; if (BOUNDS.type !== 'rect') throw new Error('rect'); const rim = (x: number, z: number): number => -outlineSdf(BOUNDS, x, z);
-    const base = Cutter.grid(-30, -26, 30, 26, 0.25); base.cut(rim).cut((x, z) => -bayD(x, z)); const crackArea = base.clone(); const ground = base.cut((x, z) => -crackD(x, z)).pack(); crackArea.cut(crackD).pack();
+    const base = Cutter.grid(-30, -26, 30, 26, low ? 0.4 : 0.25); base.cut(rim).cut((x, z) => -bayD(x, z)); const crackArea = base.clone(); const ground = base.cut((x, z) => -crackD(x, z)).pack(); crackArea.cut(crackD).pack();
     this.T.push(new THREE.Vector4()); this.Q.push(new THREE.Vector4(0, 0, 0, 1)); const still = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.setAttribute('aFloe', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4), 4)) as THREE.BufferGeometry; const base0 = still(this.top(ground));
     // cut faces wherever the ice ends: slab edge, bay, crack
     const onIce = (x: number, z: number): boolean => landD(x, z) < 0.35; const edges = ground.rim().filter(([a, b]) => onIce((ground.x[a] + ground.x[b]) / 2, (ground.z[a] + ground.z[b]) / 2));
@@ -181,4 +180,4 @@ export function blockMaterial(engine: Engine): THREE.MeshStandardMaterial {
       vec3 V = normalize(cameraPosition - vWPos); reflectedLight.indirectSpecular += aurMirror(vWPos, reflect(-V, gWN), 4.)*(1. - gCap)*uAur.w*.12;`,
   }); m.name = 'aurora-block'; m.userData.noCaustics = m.userData.noWet = m.userData.noSSR = true; return m;
 }
-export { merge as mergeGeometry }; export const waterTop = WATER_Y; export { U };
+export { merge as mergeGeometry };
