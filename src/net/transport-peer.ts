@@ -72,7 +72,7 @@ function opened(peer: Peer, ms: number): Promise<void> {
 }
 
 class PeerListener implements Listener {
-  onLink: (l: Link) => void = () => {}; private dead = false; private wait = 1000; private timer: ReturnType<typeof setTimeout> | undefined;
+  onLink: (l: Link) => void = () => {}; onReachable: () => void = () => {}; private dead = false; private wait = 250; private timer: ReturnType<typeof setTimeout> | undefined;
   constructor(readonly code: string, private readonly peer: Peer) {
     peer.on('connection', (c) => {
       if (c.serialization !== 'raw') { c.close(); return; }
@@ -80,11 +80,11 @@ class PeerListener implements Listener {
       setTimeout(() => { if (!l.open) l.close(); }, 30000);
     });
     peer.on('error', () => { /* per-connection failures and broker hiccups; 'disconnected' does the repairing */ });
-    peer.on('disconnected', () => this.retry()); peer.on('open', () => { this.wait = 1000; });
+    peer.on('disconnected', () => { this.onReachable(); this.retry(); }); peer.on('open', () => { this.wait = 250; this.onReachable(); });
     addEventListener('pagehide', this.bye); addEventListener('online', this.now);
   }
   private bye = (e: PageTransitionEvent): void => { if (!e.persisted) this.close(); };
-  private now = (): void => { if (!this.reachable) { clearTimeout(this.timer); this.timer = undefined; this.wait = 1000; this.retry(0); } };
+  private now = (): void => { if (!this.reachable) { clearTimeout(this.timer); this.timer = undefined; this.wait = 250; this.retry(0); } };
   /** Losing the broker does not touch players already connected; we only need it back so that new ones can find us. */
   private retry(ms = this.wait): void {
     if (this.dead || this.timer) return; this.wait = Math.min(30000, this.wait * 2);

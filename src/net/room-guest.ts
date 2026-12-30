@@ -17,7 +17,11 @@ export class GuestRoom {
   constructor(private readonly clock: Clock, private readonly hooks: RoomHooks, private readonly transport: Transport, readonly code: string, private readonly key: string, private players: CleanProfile[]) {
     this.info = { code, players: [], levelId: 'cove', difficulty: 'proper', mode: 'campaign', running: false };
   }
-  async open(): Promise<void> { await this.dial(); this.stop.push(every(this.clock, 1000, () => this.watch())); }
+  /** `known`: this tab was in the room moments ago, so it exists; the host may just be between two broker connections. */
+  async open(known = false): Promise<void> {
+    for (let i = 0; ; i++) { try { await this.dial(); break; } catch (e) { const c = e instanceof NetError ? e.code : 'unknown'; if (!known || i >= 3 || this.closed || this.error || (c !== 'not-found' && c !== 'network' && c !== 'timeout')) throw e; await new Promise<void>((ok) => { this.clock.after(1000 + i * 1000, ok); }); } }
+    this.stop.push(every(this.clock, 1000, () => this.watch()));
+  }
   /** Connect and introduce ourselves. */
   private async dial(): Promise<void> {
     const link = await this.transport.connect(this.code); if (this.closed) { link.close(); throw new NetError('unknown', 'cancelled'); }

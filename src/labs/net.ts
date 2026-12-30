@@ -30,7 +30,7 @@ const lab: LabFactory = (_engine, p) => {
       for (const [i, slot] of s.localSlots.entries()) {
         const a = t / 900 + slot * 2; const v = st.drive ? st.drive(t) : bot ? { mx: Math.sin(a), mz: Math.cos(a * 0.7) } : { mx: +keys.has('KeyD') - +keys.has('KeyA'), mz: +keys.has('KeyS') - +keys.has('KeyW') };
         s.setInput(slot, i && !bot ? { mx: 0, mz: 0, pour: false, focus: 0 } : { ...v, pour: keys.has('KeyE'), focus: 0 });
-        if (bot && Math.random() < 0.01) s.send(slot, { t: 'dash' }); if (bot && Math.random() < 0.02) s.send(slot, { t: 'ready', on: true });
+        if (bot && !st.drive && Math.random() < 0.01) s.send(slot, { t: 'dash' }); if (bot && !st.drive && Math.random() < 0.02) s.send(slot, { t: 'ready', on: true });
       }
       s.update(dt); for (const e of s.drainEvents() as SimEvent[]) st.events[e.e] = (st.events[e.e] ?? 0) + 1;
       const k = Math.min(W / 64, H / 56), X = (x: number): number => W / 2 + x * k, Z = (z: number): number => H / 2 + z * k, a = s.alpha, mix = (u: number, v: number): number => u + (v - u) * a;

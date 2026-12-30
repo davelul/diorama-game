@@ -52,9 +52,9 @@ export class NetLobby implements LobbyApi {
     try { const code = await h.open(this.transport); if (turn !== this.turn) { h.close(); throw new NetError('unknown', 'cancelled'); } this.host = h; this.refresh(); return code; } catch (e) { h.close(); throw this.failed(turn, e); }
   }
   async join(code: string, profile: LobbyProfile): Promise<void> {
-    this.leave(); const turn = ++this.turn; this.profile(profile); this.set({ ...EMPTY, code, status: 'connecting' }); if (!isCode(code)) throw this.failed(turn, new NetError('not-found'));
+    const known = lastRoom() === code; this.leave(); const turn = ++this.turn; this.profile(profile); this.set({ ...EMPTY, code, status: 'connecting' }); if (!isCode(code)) throw this.failed(turn, new NetError('not-found'));
     const g = new GuestRoom(this.clock, this.hooks(turn), this.transport, code, this.key, this.me); this.guest = g;
-    try { await g.open(); if (turn !== this.turn) { g.close(); throw new NetError('unknown', 'cancelled'); } remember(code); this.refresh(); } catch (e) { if (this.guest === g) this.guest = null; g.close(); throw this.failed(turn, e); }
+    try { await g.open(known); if (turn !== this.turn) { g.close(); throw new NetError('unknown', 'cancelled'); } remember(code); this.refresh(); } catch (e) { if (this.guest === g) this.guest = null; g.close(); throw this.failed(turn, e); }
   }
   private failed(turn: number, e: unknown): NetError { const n = e instanceof NetError ? e : new NetError('unknown', String(e)); if (n.detail) console.warn('[net]', n.code, n.detail); if (turn === this.turn) this.set({ status: 'error', error: n.code as LobbyError, starting: false }); return n; }
   leave(): void { this.turn++; const h = this.host, g = this.guest; this.host = this.guest = null; this.starting = false; h?.close(); g?.close(); remember(''); if (this.state.status !== 'idle') this.set({ ...EMPTY, levelId: this.state.levelId, difficulty: this.state.difficulty, mode: this.state.mode, error: undefined, starting: false, reconnecting: false }); }

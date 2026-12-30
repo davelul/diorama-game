@@ -28,8 +28,8 @@ export class HostRoom {
   private member(id: string, key: string, link: Link | null, players: CleanProfile[]): Member { const now = this.clock.now(); return { id, key, link, players, colors: players.map(() => -1), ready: false, ping: 0, heard: now, loaded: false, progress: 0, left: false, rate: new Bucket(20, 60, now), fast: new Bucket(120, 240, now), strikes: 0, bye: null }; }
   async open(t: Transport): Promise<string> {
     this.listener = await t.listen(); if (this.closed) { this.listener.close(); throw new NetError('unknown', 'cancelled'); }
-    this.listener.onLink = (l) => this.greet(l); let k = 0; this.swept = this.clock.now();
-    this.timers.push(every(this.clock, 1000, () => { this.sweep(); if (++k % 2 === 0) { for (const m of this.members) this.tell(m, { m: 'ping', t: Math.round(this.clock.now()) }); if (!this.run) this.changed(); } }));
+    this.listener.onLink = (l) => this.greet(l); this.listener.onReachable = () => { if (!this.closed) this.hooks.changed(); }; let k = 0; this.swept = this.clock.now();
+    this.timers.push(every(this.clock, 1000, () => { this.sweep(); if (++k % 2 === 0) { for (const m of this.members) this.tell(m, { m: 'ping', t: Math.floor(this.clock.now()) }); if (!this.run) this.changed(); } }));
     return this.listener.code;
   }
   get code(): string { return this.listener?.code ?? ''; }

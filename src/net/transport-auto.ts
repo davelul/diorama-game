@@ -9,7 +9,7 @@ export const autoTransport: Transport = {
   async listen() {
     const p = await peerTransport.listen(); let l: Listener | null = null; try { l = listenLocal(p.code); } catch { /* only the internet, then */ }
     let cb: (l: Link) => void = () => {}; const link = (k: Link): void => cb(k); p.onLink = link; if (l) l.onLink = link;
-    return { code: p.code, get reachable() { return p.reachable; }, get onLink() { return cb; }, set onLink(f) { cb = f; }, close() { p.close(); l?.close(); } };
+    return { code: p.code, get reachable() { return p.reachable; }, get onLink() { return cb; }, set onLink(f) { cb = f; }, get onReachable() { return p.onReachable; }, set onReachable(f) { p.onReachable = f; }, close() { p.close(); l?.close(); } };
   },
   async connect(code) { try { return await connectLocal(code, 350); } catch (e) { if (!(e instanceof NetError)) throw e; } return peerTransport.connect(code); },
 };

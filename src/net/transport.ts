@@ -20,6 +20,7 @@ export interface Listener {
   readonly code: string;
   /** false while the meeting point (broker) is unreachable: existing links still work, new players cannot find the room */
   readonly reachable: boolean;
+  onReachable?: () => void;
   onLink: (l: Link) => void;
   close(): void;
 }
