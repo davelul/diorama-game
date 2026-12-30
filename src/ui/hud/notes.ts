@@ -16,16 +16,20 @@ import type { Projected } from './radial';
 
 /** Slips along the right edge. */
 export class Slips extends View {
-  private list: { el: HTMLElement; t: number; key: string }[] = [];
+  private list: { el: HTMLElement; t: number; key: string }[] = []; /** cards to read: two at a time, the rest wait their turn */ private queue: { el: HTMLElement; t: number; key: string }[] = [];
   constructor() { super('slips'); this.root.setAttribute('aria-live', 'polite'); }
-  protected build(): void { this.list = []; }
-  add(key: string, node: HTMLElement, secs = 4): void { const same = this.list.find((x) => x.key === key); if (same) { same.t = secs; return; } if (this.list.length >= 3) this.drop(this.list[0]); this.list.push({ el: node, t: secs, key }); this.root.append(node); }
+  protected build(): void { this.list = []; this.queue = []; }
+  private get cards(): number { let n = 0; for (const x of this.list) if (x.el.classList.contains('spec')) n++; return n; }
+  add(key: string, node: HTMLElement, secs = 4): void { const same = this.list.find((x) => x.key === key); if (same) { same.t = secs; return; } if (this.list.length >= 4) this.drop(this.list[0]); this.list.push({ el: node, t: secs, key }); this.root.append(node); }
   text(key: string, ico: UiIcon, s: string, secs = 3.2, kind = ''): void { const same = this.list.find((x) => x.key === key)?.el.lastElementChild; if (same) setText(same as HTMLElement, s); this.add(key, h('div.slip', { class: kind }, el(icon(ico, 'sm')), h('span', null, s)), secs); }
-  private card(key: string, art: string, small: L, title: string, text: string, secs: number): void { this.add(key, h('div.slip.spec.pnl.paper', null, h('div.pin', { html: art }), h('div', null, h('small', null, t(small)), h('b', null, title), h('span', null, text))), secs); }
+  private card(key: string, art: string, small: L, title: string, text: string, secs: number): void { const has = (x: { key: string }): boolean => x.key === key; if (this.list.some(has) || this.queue.some(has)) return; this.queue.push({ key, t: secs, el: h('div.slip.spec.pnl.paper', null, h('div.pin', { html: art }), h('div', null, h('small', null, t(small)), h('b', null, title), h('span', null, text))) }); }
   specimen(id: EnemyId): void { const e = ENEMIES[id]; this.card('new' + id, pestArt(id), S.hud.firstSeen, t(e.name), t(e.trait), 7); }
   /** the works of the diorama, the first time they matter */ mechanism(id: string, name: string, desc: string): void { this.card('mech' + id, icon('mech'), S.mech.label, name, desc, 9); }
   private drop(x: { el: HTMLElement }): void { x.el.classList.add('out'); setTimeout(() => x.el.remove(), 200); this.list = this.list.filter((y) => y !== x); }
-  update(dt: number): void { for (const x of [...this.list]) { x.t -= dt; if (x.t <= 0) this.drop(x); } }
+  update(dt: number): void {
+    for (let i = this.list.length - 1; i >= 0; i--) { const x = this.list[i]; x.t -= dt; if (x.t <= 0) this.drop(x); }
+    if (this.queue.length && this.cards < 2) { const x = this.queue.shift()!; this.add(x.key, x.el, x.t); }
+  }
 }
 
 export const JAM_ICON: Record<Exclude<JamKind, ''>, UiIcon> = { glue: 'oil', web: 'web', sting: 'sting', dust: 'warn', knock: 'wrench' };
@@ -48,7 +52,7 @@ export class EdgeMarks extends View {
     const p = this.o.project(x, y, z), W = innerWidth, H = innerHeight, pad = 44, top = 58; const off = p.behind || p.x < pad * 0.5 || p.x > W - pad * 0.5 || p.y < 14 || p.y > H - 20; if (!off && !always) return null; this.seen.add(key);
     let k = this.m.get(key); if (!k) { const arrow = h('i.arr'); k = { el: h('div.edge', { class: cls }, h('i.disc', { html: html() }), arrow), arrow }; if (color) k.el.style.setProperty('--pc', color); this.m.set(key, k); this.root.append(k.el); }
     let px = p.x, py = p.y; const cx = W / 2, cy = H / 2; if (p.behind) { px = 2 * cx - px; py = H + 200; } const dx = px - cx, dy = py - cy; let ex = px, ey = Math.max(34, py - lift);
-    if (off) { const s = Math.min((W / 2 - pad) / (Math.abs(dx) || 1), (dy < 0 ? H / 2 - top : H / 2 - pad) / (Math.abs(dy) || 1)); ex = cx + dx * s; ey = cy + dy * s; for (const r of this.solid) if (ex > r.left - 24 && ex < r.right + 24 && ey > r.top - 24 && ey < r.bottom + 24) { const right = r.left > cx, low = r.top > cy, ny = low ? r.top - 26 : r.bottom + 26, nx = right ? r.left - 26 : r.right + 26; if (Math.abs(ny - ey) <= Math.abs(nx - ex)) ey = ny; else ex = nx; break; } const T = this.taken; for (let i = 0; i < T.length; i += 2) if (Math.abs(T[i] - ex) < 34 && Math.abs(T[i + 1] - ey) < 34) { if (ex < pad * 2 || ex > W - pad * 2) ey = T[i + 1] + (ey > cy ? -36 : 36); else ex = T[i] + (ex > cx ? -36 : 36); } T.push(ex, ey); }
+    if (off) { const s = Math.min((W / 2 - pad) / (Math.abs(dx) || 1), (dy < 0 ? H / 2 - top : H / 2 - pad) / (Math.abs(dy) || 1)); ex = cx + dx * s; ey = cy + dy * s; for (const r of this.solid) if (ex > r.left - 34 && ex < r.right + 34 && ey > r.top - 34 && ey < r.bottom + 34) { const right = r.left > cx, low = r.top > cy, ny = low ? r.top - 36 : r.bottom + 36, nx = right ? r.left - 36 : r.right + 36; if (Math.abs(ny - ey) <= Math.abs(nx - ex)) ey = ny; else ex = nx; break; } const T = this.taken; for (let i = 0; i < T.length; i += 2) if (Math.abs(T[i] - ex) < 34 && Math.abs(T[i + 1] - ey) < 34) { if (ex < pad * 2 || ex > W - pad * 2) ey = T[i + 1] + (ey > cy ? -36 : 36); else ex = T[i] + (ex > cx ? -36 : 36); } T.push(ex, ey); }
     setClass(k.el, 'off', off); k.el.style.transform = `translate(${Math.round(ex)}px, ${Math.round(ey)}px)`; if (off) setVar(k.arrow, '--r', `${Math.round((Math.atan2(dx, -dy) * 180) / Math.PI)}deg`); return k;
   }
   /** `last`: the pests to point at because hardly any are left · `mech`: the mechanism a hint is talking about, or -1 */
