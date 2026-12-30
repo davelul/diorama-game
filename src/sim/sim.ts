@@ -5,7 +5,7 @@
 import { CHARM_IDS, CHARMS, charmFits, EVO_ROUND, rarityOdds } from '@/content/charms';
 import { ENEMIES } from '@/content/enemies';
 import { tuneOf } from '@/content/rosters';
-import { RULES, starsFor, earlyBonus } from '@/content/rules';
+import { company, RULES, starsFor, earlyBonus } from '@/content/rules';
 import { LAMP_STEPS, lampCost } from '@/content/lamp';
 import { boxIncome, sellValue, towerCost, TOWERS, upgradeCost } from '@/content/towers';
 import { clamp, clamp01 } from '@/core/math';
@@ -163,8 +163,8 @@ export class Sim {
   /** Compose (or re-compose, when somebody joins) the coming wave and its preview. */
   private prepare(): void {
     const s = this.state; if (s.phase !== 'build') return; const n = Math.max(1, this.active().length); const key = `${s.wave}:${n}`; if (key === this.planKey) return; this.planKey = key; const d = this.def;
-    const given = d.waves?.[s.wave - 1]; const mods = this.w.mut, players = n, tune = tuneOf(d.id);
-    if (given) this.plan = { groups: given.map((g) => ({ ...g, count: Math.max(1, Math.round(g.count * (1 + RULES.coopCount * (players - 1)) * this.w.diff.count * mods.count)) })), theme: 'mixed', boss: given.find((g) => ENEMIES[g.enemy].boss)?.enemy ?? null, hp: hpScale(s.wave, d.roster.threat, s.difficulty, players, d.waveCount, mods) * tune, pay: 1 };
+    const given = d.waves?.[s.wave - 1]; const mods = this.w.mut, players = n, tune = tuneOf(d.id, s.difficulty);
+    if (given) this.plan = { groups: given.map((g) => ({ ...g, count: Math.max(1, Math.round(g.count * company(players).count * this.w.diff.count * mods.count)) })), theme: 'mixed', boss: given.find((g) => ENEMIES[g.enemy].boss)?.enemy ?? null, hp: hpScale(s.wave, d.roster.threat, s.difficulty, players, d.waveCount, mods) * tune, pay: company(players).pay };
     else this.plan = composeWave(d.roster, s.wave, d.waveCount, s.difficulty, players, s.seed, { paths: this.paths.length, airPaths: this.airPaths.length, mods, tune });
     s.nextWave = previewOf(this.plan.groups); s.waveSize = this.plan.groups.reduce((a, g) => a + g.count, 0); this.coming = this.line(this.plan);
   }
@@ -185,7 +185,7 @@ export class Sim {
       if (s.draft) { this.draftTick(); return; } if (this.drafts > 0) { this.drafts--; this.openDraft(); return; } if (s.tick % 6 === 0) this.gates.show(this.coming, -Math.max(0, s.buildT));
       const act = this.active(); const allReady = act.length > 0 && act.every((x) => s.ready[x.h.id]); if (s.buildT > 0) s.buildT = Math.max(0, s.buildT - TICK); if (allReady || s.buildT === 0) this.startWave(); return;
     }
-    if (s.phase !== 'wave') return; this.waveT += TICK;
+    if (s.phase !== 'wave') return; if (w.mobs.length < RULES.crowd) this.waveT += TICK;
     this.gates.announce(this.waveT);
     while (this.queue.length && this.queue[0].t <= this.waveT) { const q = this.queue.shift()!; const m = w.spawn(q.enemy, q.path, 0, { hp: w.hpMul * q.hp, elite: q.elite }); if (m.boss) { m.kb = 0; m.ab = 4; m.hold = BOSS_HOLD; m.e.lane = m.laneT = 0; const o = m.path.at(m.path.gate); w.emit({ e: 'entrance', id: m.e.id, type: q.enemy, gate: (m.air ? w.paths.length : 0) + m.path.id, x: o.x, z: o.z, dir: Math.atan2(o.tx, o.tz), dur: insideTime(w, q.enemy, q.path) }); } }
     if (s.tick % 6 === 0) this.gates.show(this.queue, this.waveT); this.tail();
@@ -273,7 +273,7 @@ export class Sim {
   // ---------- kills, coins ----------
   private onKill(m: Mob, by: number): void {
     const s = this.state, w = this.w, e = m.e; w.flushDot(m); w.emit({ e: 'die', id: e.id, type: e.type, x: e.x, y: w.ground(e.x, e.z) + Math.max(0, e.alt), z: e.z, dir: e.dir, scale: e.scale, by });
-    s.stats.kills++; s.stats.byType[e.type] = (s.stats.byType[e.type] ?? 0) + 1; if (m.elite) s.stats.elites++; s.score += m.d.cost * 10 * (m.elite ? 3 : 1) * w.diff.score; if (by >= 0 && by < 100) { const h = w.heroes[by]; if (h) h.h.kills++; } else { const t = w.towerOf(by); if (t) t.t.kills++; }
+    s.stats.kills++; s.stats.byType[e.type] = (s.stats.byType[e.type] ?? 0) + 1; if (m.elite) s.stats.elites++; s.score += m.d.cost * 10 * (m.elite ? 3 : 1) * w.diff.score; if (by >= 0 && by < 100) { const h = w.heroes[by]; if (h) { h.h.kills++; if (h.m.afterDash > 0 && h.dashEnd + h.m.afterDashT > w.time) h.dashEnd = w.time; } } else { const t = w.towerOf(by); if (t) t.t.kills++; }
     let v = m.bounty * w.diff.gold * w.mut.bounty * w.team.bounty; if (w.team.toll > 0 && w.towers.some((t) => t.t.type === 'pins' && (t.t.x - e.x) ** 2 + (t.t.z - e.z) ** 2 < w.team.tollR ** 2)) v *= 1 + w.team.toll; let mag = 0; for (const t of w.towers) if (t.t.type === 'moneybox' && t.st.range > 0 && (t.t.x - e.x) ** 2 + (t.t.z - e.z) ** 2 < t.range * t.range) mag = Math.max(mag, t.st.bonus); v *= 1 + mag;
     // part of it goes straight into the purse, the rest has to be fetched before a thief does
     const atOnce = RULES.atOnce * w.team.atOnce; this.coinHalf += v * atOnce; const now = Math.floor(this.coinHalf); this.coinHalf -= now; w.bank(now, e.x, e.z, 'coin', -1); w.dropCoins(e.x, e.z, v * (1 - atOnce) + m.bag, m.boss ? 3.2 : m.elite ? 1.6 : 0.7);

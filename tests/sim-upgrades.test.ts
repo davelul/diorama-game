@@ -9,7 +9,7 @@ import { nth } from '@/content/text';
 import * as content from '@/content';
 import { canBuyPerk, mendPerks, PERK_IDS, PERKS, perksCost, returnPerk } from '@/content/workbench';
 import { heroMods } from '@/sim/mods';
-import type { Branch, HeroId, TowerId } from '@/sim/types';
+import { HF, type Branch, type HeroId, type TowerId } from '@/sim/types';
 import type { Mob } from '@/sim/world';
 import { flat, Rig } from './sim-util';
 
@@ -83,6 +83,15 @@ describe('partnerships between towers', () => {
   const pair = (charm: string, build: (r: Rig) => void, prep: (m: Mob, r: Rig) => void = () => {}, sec = 8): number => { const go = (c: string[]): number => { const r = at('linnea', c); build(r); const m = r.dummy('pillbug', 30); still(r); m.armour = 0; const n = r.dummy('pillbug', 31.5); n.armour = 0; prep(m, r); r.run(sec, () => prep(m, r)); return lost(m) + lost(n); }; return go([charm]) / go([]); };
   it('lightning sets lavender off', () => expect(pair('perfume', (r) => r.tower(1, 'leyden'), (m, r) => { m.poison = 1; m.poisonT = r.s.time + 1; })).toBeGreaterThan(1.05));
   it('the first hit counts three times, for each hero once', () => { const r = at('linnea', ['firstimpression']); const m = r.dummy('stag', 34); r.sim.w.heroes[0].m.crit = 0; const h = r.run(3).flatMap((e) => (e.e === 'hit' && e.id === m.e.id && e.src === 'arrow' ? [e.dmg] : [])); expect(h.length).toBeGreaterThan(2); expect(h[0]).toBeGreaterThan(h[1] * 2); expect(h[2]).toBeCloseTo(h[1], 0); });
+  it('second wind: every pest felled while it blows starts it over', () => {
+    const r = at('linnea', ['afterdash']), x = r.sim.w.heroes[0], D = CHARMS.afterdash.v.dur; const m = r.dummy('beetle', 30), q = r.dummy('beetle', 31); still(r); x.dashEnd = r.s.time - D + 0.5; r.sim.w.kill(m, 0); expect(x.dashEnd).toBe(r.s.time); r.run(D - 0.3); expect(x.h.flags & HF.HASTE).toBeTruthy(); r.run(0.6); expect(x.h.flags & HF.HASTE).toBe(0); const e = x.dashEnd; r.sim.w.kill(q, 0); expect(x.dashEnd).toBe(e);
+  });
+  it('pinning needle: those beside the pinned one stop to look, those further off walk on', () => {
+    const r = at('linnea', ['pinningneedle']); const m = r.dummy('beetle', 30), near = r.dummy('beetle', 31.5), far = r.dummy('beetle', 36); m.e.hp = m.e.maxHp * 0.3; r.input[0].focus = m.e.id; for (let i = 0; i < 60 && !m.dead; i++) r.run(1 / 30); expect(m.dead).toBe(true); r.run(2 / 30); expect(near.stunT).toBeGreaterThan(r.s.time); expect(far.stunT).toBeLessThan(r.s.time);
+  });
+  it('lampkeeper: faster and further by the Lamp, and only there', () => {
+    const r = at('linnea', ['lampkeeper']), h = r.s.heroes[0], reach = r.sim.w.heroes[0].m.range; h.x = h.px = r.sim.w.lampX + 3; h.z = h.pz = r.sim.w.lampZ + 3; r.run(0.1); expect(h.range).toBeCloseTo(reach * (1 + CHARMS.lampkeeper.v.far), 4); h.x = h.px = r.sim.w.lampX + 20; h.z = h.pz = r.sim.w.lampZ + 3; r.run(0.1); expect(h.range).toBeCloseTo(reach, 4);
+  });
   it('burning glasses love a chilled pest', () => { const k = pair('thermal', (r) => { r.tower(1, 'lens'); r.tower(5, 'globe'); }); expect(k).toBeGreaterThan(1.25); expect(k).toBeLessThan(1.7); });
   it('thimbles set off what burns', () => expect(pair('fuse', (r) => r.tower(1, 'thimble'), (m, r) => { m.burnT = r.s.time + 1; })).toBeGreaterThan(1.1));
   it('soldiers keep step with the music', () => expect(pair('parade', (r) => { r.tower(1, 'toybox', 3); r.tower(5, 'musicbox', 3); })).toBeGreaterThan(1.2));

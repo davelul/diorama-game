@@ -10,11 +10,22 @@ export const RULES = {
   /** charm drafts: after the first wave, then after every third; a felled mini-boss adds one more */ draftFirst: 1, draftEvery: 3, draftTime: 45, rerollCost: 20, rerollStep: 20, options: 3,
   /** share of the price one hero pours per second, and the floor in coins per second */ pourShare: 0.75, pourMin: 45,
   /** reach for plots and mechanisms */ plotReach: 2.7, mechReach: 2.2,
-  /** extra hands: head-count and health per additional hero */ coopCount: 0.5, coopHp: 0.75, coopBoss: 1,
   /** share of a bounty that is banked at the kill; the rest falls as coins */ atOnce: 0.5,
   /** drops of lamp oil: health each, odds per unit of a pest's cost while the Lamp is hurt, seconds before it dries */ oil: 2, oilOdds: 0.008, oilT: 25,
+  /** with this many pests on the board the gates wait until there is room again (drawing and network are made for 200; some split or breed) */ crowd: 150,
   star2: 0.6,
 } as const;
+
+/** What a team is met with, by the number of figures: `count` pests, `hp` health of each, `boss` health of bosses, `pay` what one pest is worth (there are more of them, and one purse),
+ *  `split` a wave comes through two gates at once, `thieves` earwigs on top from the third wave on (once the cabinet has introduced them). More to do rather than tougher shells: work for everyone. */
+export interface Company { count: number; hp: number; boss: number; pay: number; split: boolean; thieves: number }
+const COMPANY: Company[] = [
+  { count: 1, hp: 1, boss: 1, pay: 1, split: false, thieves: 0 },
+  { count: 1.5, hp: 1.75, boss: 1.7, pay: 1, split: false, thieves: 0 },
+  { count: 2.5, hp: 2.15, boss: 2.7, pay: 0.8, split: true, thieves: 1 },
+  { count: 3.5, hp: 3, boss: 3.6, pay: 0.72, split: true, thieves: 3 },
+];
+export const company = (players: number): Company => COMPANY[Math.max(1, Math.min(COMPANY.length, players)) - 1];
 
 /** Multiplier on list prices for this team. */
 export const costMul = (s: GameState, upgrade: boolean): number => (upgrade ? s.prices.upgrade : s.prices.build);

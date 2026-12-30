@@ -6,7 +6,7 @@ import type { HeroId } from './types';
 
 export interface HeroMods {
   speed: number; range: number; dmg: number; rate: number; crit: number; critMul: number; ap: number;
-  night: number; first: number; collectPer: number; collectCap: number; lampRate: number; lampR: number;
+  night: number; first: number; collectPer: number; collectCap: number; lampRate: number; lampR: number; /** and further, by the Lamp */ lampFar: number;
   steadyT: number; steadyRate: number; steadyPierce: number; steadyDmg: number; restless: number; afterDash: number; afterDashT: number;
   split: number; splitMul: number; bounce: number; bounceMul: number; pierce: number; splash: number; splashR: number;
   chill: number; chillT: number; burn: number; burnT: number; freeze: number; freezeIcd: number; execute: number;
@@ -31,7 +31,7 @@ export function heroMods(hero: HeroId, charms: readonly string[], perks: readonl
     range: d.range * (1 + stack('longgrain', 'range')), dmg: 1 + stack('brasstip', 'dmg') + stack('whetstone', 'dmg') + stack('longgrain', 'dmg') + (has('yew1') ? pv('yew1').dmg : 0) + (has('yew2') ? pv('yew2').dmg : 0),
     rate: stack('waxstring', 'rate') + (has('bowyer') ? pv('bowyer').rate : 0), crit: d.crit + stack('sharpeye', 'crit') + stack('snowbead', 'crit'), critMul: d.critMul, ap: d.ap + stack('whetstone', 'ap'),
     night: stack('nightcap', 'dmg'), first: stack('firstimpression', 'dmg'), collectPer: v('collector').per / Math.max(1, n('collector')), collectCap: stack('collector', 'cap'),
-    lampRate: stack('lampkeeper', 'rate'), lampR: v('lampkeeper').r,
+    lampRate: stack('lampkeeper', 'rate'), lampR: v('lampkeeper').r, lampFar: stack('lampkeeper', 'far'),
     steadyT: STEADY.t - (has('metronome') ? pv('metronome').t : 0), steadyRate: n('restless') ? 0 : STEADY.rate + (has('metronome') ? pv('metronome').rate : 0), steadyPierce: stack('steadyhand', 'pierce'), steadyDmg: stack('steadyhand', 'dmg'),
     restless: stack('restless', 'rate'), afterDash: stack('afterdash', 'rate'), afterDashT: v('afterdash').dur,
     split: n('splitquill'), splitMul: v('splitquill').mul, bounce: d.bounce + n('ricochet'), bounceMul: d.bounce ? Math.max(d.bounceMul, v('ricochet').mul) : v('ricochet').mul, pierce: d.pierce, splash: stack('bigbuttons', 'mul'), splashR: v('bigbuttons').r,

@@ -2,7 +2,7 @@
 import { DIFFICULTIES } from '@/content/difficulty';
 import { ENEMIES, isBoss, isFlyer, type EnemyTag } from '@/content/enemies';
 import { NO_MODS, type MutatorMods } from '@/content/mutators';
-import { RULES } from '@/content/rules';
+import { company } from '@/content/rules';
 import { hashStr, Rng } from '@/core/rng';
 import type { Roster, WaveGroup } from '@/levels/types';
 import type { Difficulty, EnemyId } from './types';
@@ -19,15 +19,15 @@ const THEME_SIZE: Record<WaveTheme, number> = { mixed: 1, rush: 0.95, column: 1.
 
 export function hpScale(w: number, threat: number, d: Difficulty, players: number, waveCount: number, mods: MutatorMods = NO_MODS): number {
   const k = Math.min(w, waveCount) - 1, late = Math.max(0, w - waveCount); const s = 12 / Math.max(6, waveCount);
-  return (1 + WAVE.hp1 * k * s + WAVE.hp2 * k * k * s * s) * Math.pow(WAVE.lateHp, late) * (1 + WAVE.threatHp * (threat - 1)) * DIFFICULTIES[d].hp * (1 + RULES.coopHp * (players - 1)) * mods.hp;
+  return (1 + WAVE.hp1 * k * s + WAVE.hp2 * k * k * s * s) * Math.pow(WAVE.lateHp, late) * (1 + WAVE.threatHp * (threat - 1)) * DIFFICULTIES[d].hp * company(players).hp * mods.hp;
 }
 const countScale = (w: number, threat: number, d: Difficulty, players: number, waveCount: number, mods: MutatorMods): number => {
   const k = Math.min(w, waveCount) - 1, late = Math.max(0, w - waveCount), s = 11 / Math.max(5, waveCount - 1);
-  return Math.pow(WAVE.growth, k * s) * Math.pow(WAVE.lateCount, late) * (1 + WAVE.threatCount * (threat - 1)) * DIFFICULTIES[d].count * (1 + RULES.coopCount * (players - 1)) * mods.count;
+  return Math.pow(WAVE.growth, k * s) * Math.pow(WAVE.lateCount, late) * (1 + WAVE.threatCount * (threat - 1)) * DIFFICULTIES[d].count * company(players).count * mods.count;
 };
 
 export function composeWave(roster: Roster, w: number, waveCount: number, difficulty: Difficulty, players: number, seed: number, o: ComposeOpts = {}): WavePlan {
-  const mods = o.mods ?? NO_MODS, nP = Math.max(1, o.paths ?? 1), nA = Math.max(1, o.airPaths ?? 1);
+  const mods = o.mods ?? NO_MODS, team = company(players), nP = Math.max(1, o.paths ?? 1), nA = Math.max(1, o.airPaths ?? 1);
   const r = new Rng(hashStr(`${seed}:${w}`)); const D = DIFFICULTIES[difficulty];
   const cyc = ((w - 1) % waveCount) + 1, lap = Math.floor((w - 1) / waveCount);   // endless laps through the roster
   const isFinal = cyc === waveCount, mini = roster.miniboss && cyc === roster.miniboss.wave;
@@ -48,6 +48,8 @@ export function composeWave(roster: Roster, w: number, waveCount: number, diffic
   const add = (enemy: EnemyId, share: number, at: number, every: number, k: number, min = 1): void => {
     const d = ENEMIES[enemy]; /** a stag beetle is an event by itself: never two at a time just because small pests come in pairs */ const n = Math.max(d.cost >= 8 ? 1 : min, Math.round((budget * share) / d.cost)); const g: WaveGroup = { enemy, count: Math.min(n, 60), every: Math.max(0.16, Math.min(every, (span * 1.1) / Math.max(1, n))), at, path: d.alt > 0 ? sky(k) : road(k) };
     if (!d.boss && !d.tags.includes('minion') && r.chance(eliteOdds) && !(d.cost >= 8 && theme === 'debut')) g.elite = 1 + (w > 9 && r.chance(0.4) ? 1 : 0); groups.push(g);
+    // a team gets half of every larger group through the next gate at the same moment: nobody can hold both alone
+    const gates = d.alt > 0 ? nA : nP; if (team.split && w > 1 && gates > 1 && g.count > 3) { const n2 = g.count >> 1; g.count -= n2; g.every = Math.max(0.16, Math.min(every, (span * 1.1) / g.count)); groups.push({ enemy, count: n2, every: g.every, at, path: (g.path + 1) % gates }); }
   };
   const ground = avail.filter((i) => !isFlyer(i.enemy)), base = has('base').filter((i) => !isFlyer(i.enemy)); const fill = base.length ? base : ground.length ? ground : avail;
   const beats = Math.min(5, 2 + Math.floor(w / 3)), beat = span / beats;
@@ -66,18 +68,19 @@ export function composeWave(roster: Roster, w: number, waveCount: number, diffic
   }
   function big(enemy: EnemyId, count: number, at: number, asMini: number): void {
     const n = isBoss(enemy) ? count + (lap > 1 ? 1 : 0) : Math.round(count * (1 + 0.35 * (players - 1)));
-    const hp = isBoss(enemy) ? asMini * Math.pow(n, -0.35) * ((1 + RULES.coopBoss * (players - 1)) / (1 + RULES.coopHp * (players - 1))) * Math.pow(1.25, lap) * crowd / bossDiscount(w, waveCount) : ENEMIES[enemy].cost >= 8 ? 0.7 : 1;
+    const hp = isBoss(enemy) ? asMini * Math.pow(n, -0.35) * (team.boss / team.hp) * Math.pow(1.25, lap) * crowd / bossDiscount(w, waveCount) : ENEMIES[enemy].cost >= 8 ? 0.7 : 1;
     for (let i = 0; i < n; i++) groups.push({ enemy, count: 1, every: 1, at: at + i * (isBoss(enemy) ? 11 : 2.6), path: isFlyer(enemy) ? sky(i) : road(i), hp, elite: isBoss(enemy) ? 0 : i === 0 ? 1 : 0 });
   }
   if (mods.moths > 0) { const n = Math.max(2, Math.round((budget * mods.moths) / ENEMIES.moth.cost)); groups.push({ enemy: 'moth', count: n, every: 0.6, at: span * 0.3, path: sky(1) }); }
   if (mods.thieves > 0 && w > 1) { const n = Math.max(1, Math.round((budget * mods.thieves) / ENEMIES.earwig.cost)); groups.push({ enemy: 'earwig', count: n, every: 1.6, at: span * 0.35, path: road(1) }); }
+  if (team.thieves > 0 && roster.threat > 3 && w >= Math.max(3, roster.intro.find((i) => i.enemy === 'earwig')?.wave ?? 3)) groups.push({ enemy: 'earwig', count: team.thieves, every: 2.4, at: span * 0.4, path: road(1) });
   if (difficulty === 'calm' && w === 1) for (const g of groups) g.every *= 1.4;
   // the slow ones set out first, so that nobody waits for a lone straggler at the end
   for (const g of groups) if (!isBoss(g.enemy)) g.at *= Math.max(0.35, Math.min(1, ENEMIES[g.enemy].speed / 2.3));
   // the third wave always has a fine specimen in it: worth a detour
   if (w === 3 && !groups.some((g) => g.elite)) { const g = groups.filter((q) => ENEMIES[q.enemy].cost >= 0.9 && !isFlyer(q.enemy))[0]; if (g) g.elite = 1; }
   groups.sort((a, b) => a.at - b.at);
-  return { groups, theme, boss: theme === 'boss' ? roster.boss.enemy : theme === 'miniboss' ? roster.miniboss.enemy : null, hp: hpScale(w, roster.threat, difficulty, players, waveCount, mods) * (o.tune ?? 1) / crowd, pay: 1 / crowd };
+  return { groups, theme, boss: theme === 'boss' ? roster.boss.enemy : theme === 'miniboss' ? roster.miniboss.enemy : null, hp: hpScale(w, roster.threat, difficulty, players, waveCount, mods) * (o.tune ?? 1) / crowd, pay: team.pay / crowd };
 }
 /** Boss health in the tables is meant for the fight itself, so most of the ordinary per-wave growth is taken back out. */
 const bossDiscount = (w: number, waveCount: number): number => { const k = Math.min(w, waveCount) - 1, s = 12 / Math.max(6, waveCount); return 1 + WAVE.hp1 * k * s + WAVE.hp2 * k * k * s * s; };

@@ -6,6 +6,7 @@ import { pushHero } from './move';
 import { addSoldier } from './soldiers';
 import { mendLamp } from './lamp';
 import { chain, releaseTower } from './towers';
+import type { HeroMods } from './mods';
 import { HF, type Hero, type ProjectileKind } from './types';
 import { TICK, type HeroX, type HitSrc, type Mob, type Shot, type World } from './world';
 
@@ -22,18 +23,19 @@ export function tickHero(w: World, x: HeroX): void {
   const h = x.h, m = x.m, t = w.time, d = HEROES[h.hero]; let f = h.flags & HF.DASHING;
   if (h.qCd > 0) h.qCd = Math.max(0, h.qCd - TICK); if (x.crane > 0) x.crane -= TICK;
   h.qCdMax = d.q.cd * m.q; h.dashCdMax = m.dash; h.speed = m.speed * w.mut.heroSpeed;
-  h.range = m.range * (1 - 0.35 * w.state.dim) ;
+  h.range = m.range * (1 - 0.35 * w.state.dim) * (m.lampFar > 0 && byLamp(w, h, m) ? 1 + m.lampFar : 1);
   if (h.state !== 'alive') { h.flags = 0; return; }
   if (w.state.phase === 'wave') h.rCharge = Math.min(1, h.rCharge + (TICK / d.r.cd) * m.ult);
   const moved = Math.hypot(h.x - h.px, h.z - h.pz); if (m.socks > 0 && moved > 0) { x.walked += moved; if (x.walked >= m.socks) { x.walked = 0; x.charged = true; } }
   if (m.steadyRate > 0 && h.stillT >= m.steadyT) f |= HF.STEADY; if (m.fullDraw > 0 && h.stillT >= m.fullDraw) x.bigReady = true; if (x.hasteT > t || x.dashEnd + m.afterDashT > t && m.afterDash > 0) f |= HF.HASTE; if (h.rCharge >= 1) f |= HF.NEAR_FULL_ULT; h.flags = f | (h.flags & HF.POURING);
   if (x.strike) strikeTick(w, x);
 }
+const byLamp = (w: World, h: Hero, m: HeroMods): boolean => (h.x - w.lampX) ** 2 + (h.z - w.lampZ) ** 2 < m.lampR ** 2;
 export function endDash(w: World, x: HeroX): void { x.dashEnd = w.time; }
 
 export function rateOf(w: World, x: HeroX): number {
   const h = x.h, m = x.m, t = w.time; let r = 1 + m.rate + x.aura; if (h.flags & HF.STEADY) r += m.steadyRate; if (m.restless > 0 && h.moving > 0.1) r += m.restless; if (x.hasteT > t) r += x.haste; if (m.afterDash > 0 && x.dashEnd + m.afterDashT > t) r += m.afterDash;
-  if (m.lampRate > 0 && (h.x - w.lampX) ** 2 + (h.z - w.lampZ) ** 2 < m.lampR ** 2) r += m.lampRate; return r * x.mechRate * w.mut.heroRate;
+  if (m.lampRate > 0 && byLamp(w, h, m)) r += m.lampRate; return r * x.mechRate * w.mut.heroRate;
 }
 export function shoot(w: World, x: HeroX, focus: number): void {
   const h = x.h, m = x.m, t = w.time, d = HEROES[h.hero]; const rate = rateOf(w, x); x.mechRate = 1; h.shotPeriod = d.period / rate; if (x.cd > 0) x.cd -= TICK * rate;
@@ -57,7 +59,7 @@ export function onArrowHit(w: World, x: HeroX, s: Shot, m: Mob, dmg: number): nu
   const k = x.m, by = x.h.id; if (k.first > 0) { const bit = 1 << w.heroes.indexOf(x); if (!(m.met & bit)) { m.met |= bit; dmg *= 1 + k.first; } } if (k.chill < 1) w.slow(m, k.chill, k.chillT); if (s.burn > 0) w.burn(m, s.burn * (bowDamage(w, x) / HEROES[x.h.hero].dmg), k.burnT, by);
   if (k.freeze > 0 && s.p.crit && m.chillImm < w.time) { m.chillImm = w.time + k.freezeIcd; w.stun(m, k.freeze, 'freeze'); }
   if (x.charged) { x.charged = false; w.after(0, () => { const t = m.dead ? w.query(m.e.x, m.e.z, 5)[0] : m; if (t) chain(w, by, 0, [x.h.x, w.ground(x.h.x, x.h.z) + 1.2, x.h.z], t, k.socksN, bowDamage(w, x) * k.socksMul * (HEROES.linnea.dmg / HEROES[x.h.hero].dmg), 5); }); }
-  if (k.execute > 0 && !m.boss && m.e.hp - dmg > 0 && (m.e.hp - dmg) / m.e.maxHp < k.execute * (m.elite ? 0.5 : 1)) { dmg += m.e.hp + m.e.shield + 50; m.bounty += CHARMS.pinningneedle.v.coin; w.emit({ e: 'charmfx', by, id: 'pinningneedle', x: m.e.x, z: m.e.z, r: 0.5 }); } return dmg;
+  if (k.execute > 0 && !m.boss && m.e.hp - dmg > 0 && (m.e.hp - dmg) / m.e.maxHp < k.execute * (m.elite ? 0.5 : 1)) { dmg += m.e.hp + m.e.shield + 50; m.bounty += CHARMS.pinningneedle.v.coin; w.emit({ e: 'charmfx', by, id: 'pinningneedle', x: m.e.x, z: m.e.z, r: 0.5 }); const { r, stare } = CHARMS.pinningneedle.v, px = m.e.x, pz = m.e.z; w.after(0, () => { for (const q of [...w.query(px, pz, r)]) if (q !== m && !q.dead) w.stun(q, stare, 'stun'); }); } return dmg;
 }
 
 // ---------- abilities ----------

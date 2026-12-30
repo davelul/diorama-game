@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CAMPAIGN } from '@/content/rosters';
+import { CAMPAIGN, tuneOf } from '@/content/rosters';
 import { ENEMIES } from '@/content/enemies';
 import { REGRET, TOWERS, towerCost } from '@/content/towers';
-import { RULES } from '@/content/rules';
+import { company, RULES } from '@/content/rules';
 import { MUTATORS } from '@/content/mutators';
 import { Bot, COMPETENT, PASSIVE } from '@/sim/bot';
 import { standIn } from '../tools/balance/layouts';
@@ -51,7 +51,7 @@ describe('waves', { timeout: 60000 }, () => {
   it('compose the same way every time, with the right finale, for every diorama and team', () => {
     for (const id of Object.keys(CAMPAIGN) as (keyof typeof CAMPAIGN)[]) for (const d of ['calm', 'proper', 'infestation'] as Difficulty[]) for (const n of [1, 4]) {
       const c = CAMPAIGN[id]; const a = composeWaves(c.roster, c.waveCount, d, n, 99, { paths: 2, airPaths: 2 }), b = composeWaves(c.roster, c.waveCount, d, n, 99, { paths: 2, airPaths: 2 }); expect(a).toEqual(b); expect(a.length).toBe(c.waveCount); expect(a[a.length - 1].some((g) => g.enemy === c.roster.boss.enemy)).toBe(true); expect(a[c.roster.miniboss.wave - 1].some((g) => g.enemy === c.roster.miniboss.enemy)).toBe(true);
-      a.forEach((w, i) => { expect(w.length).toBeGreaterThan(0); for (const g of w) { expect(g.count).toBeGreaterThan(0); expect(g.at).toBeGreaterThanOrEqual(0); const intro = c.roster.intro.find((q) => q.enemy === g.enemy); const special = g.enemy === c.roster.miniboss.enemy || c.roster.miniboss.with?.some((q) => q.enemy === g.enemy) || g.enemy === c.roster.boss.enemy || c.roster.boss.with?.some((q) => q.enemy === g.enemy); if (!special) expect(intro && intro.wave <= i + 1, `${id} wave ${i + 1} ${g.enemy}`).toBeTruthy(); } });
+      a.forEach((w, i) => { expect(w.length).toBeGreaterThan(0); for (const g of w) { expect(g.count).toBeGreaterThan(0); expect(g.at).toBeGreaterThanOrEqual(0); const intro = c.roster.intro.find((q) => q.enemy === g.enemy); const special = g.enemy === c.roster.miniboss.enemy || c.roster.miniboss.with?.some((q) => q.enemy === g.enemy) || g.enemy === c.roster.boss.enemy || c.roster.boss.with?.some((q) => q.enemy === g.enemy); const thief = n > 2 && g.enemy === 'earwig' && c.roster.threat > 3 && i >= 2 && !intro; if (!special && !thief) expect(intro && intro.wave <= i + 1, `${id} wave ${i + 1} ${g.enemy}`).toBeTruthy(); } });
     }
   });
   it('has a main road, and never the same one twice running; the slow set out first; the third wave always holds a fine specimen', () => {
@@ -67,6 +67,19 @@ describe('waves', { timeout: 60000 }, () => {
     const r = new Rig(flat(), {}, false); let prev = r.s.day, jump = 0; r.cmd({ t: 'cheat', what: 'win' }); expect(r.s.phase).toBe('victory'); expect(r.s.stars).toBe(3); r.run(45, () => { jump = Math.max(jump, Math.abs(r.s.day - prev)); prev = r.s.day; }); expect(r.s.day).toBeGreaterThan(0.98); expect(jump).toBeLessThan(0.02);
     const q = new Rig(flat()); q.noHero(); for (let i = 0; i < 60; i++) q.spawn('beetle', 50); q.run(40); expect(q.s.phase).toBe('defeat'); expect(q.s.stars).toBe(0); expect(q.s.stats.lampBy.beetle).toBeGreaterThan(0);
   });
+  it('a team of three or four has work for everybody: more pests through two gates at once, thieves, and less pay for each', () => {
+    const c = CAMPAIGN.temple, of = (n: number, seed: number) => composeWaves(c.roster, c.waveCount, 'proper', n, seed, { paths: 2, airPaths: 2, tune: c.tune }); const sum = (w: { count: number }[]): number => w.reduce((a, g) => a + g.count, 0); let two = 0, all = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const a = of(1, seed), t = of(3, seed), f = of(4, seed); expect(sum(f.flat())).toBeGreaterThan(sum(a.flat()) * 2.2); expect(sum(f.flat())).toBeGreaterThan(sum(t.flat()));
+      for (let w = 3; w < 11; w++) { all++; const big = f[w].filter((g) => g.count > 1); if (big.some((g) => big.some((q) => q !== g && q.enemy === g.enemy && q.at === g.at && q.path !== g.path))) two++; expect(f[w].filter((g) => g.enemy === 'earwig').reduce((x, g) => x + g.count, 0)).toBe(company(4).thieves); expect(a[w].some((g) => g.enemy === 'earwig')).toBe(false); }
+    } expect(two / all).toBeGreaterThan(0.8);
+    for (const k of ['count', 'hp', 'boss'] as const) for (let n = 1; n < 4; n++) expect(company(n + 1)[k]).toBeGreaterThan(company(n)[k]); expect(company(4).pay * company(4).count).toBeLessThan(2.6); expect(company(9)).toEqual(company(4));
+  });
+  it('the gates wait while the board is full', () => {
+    const r = new Rig(flat()); const sim = r.sim as unknown as { queue: { t: number; enemy: string; path: number; hp: number; elite: boolean }[]; waveT: number }; for (let i = 0; i < RULES.crowd; i++) r.spawn('beetle', 1 + (i % 60) * 0.5, { hp: 1e4 }); sim.waveT = 0; sim.queue = [{ t: 0.5, enemy: 'moth', path: 0, hp: 1, elite: false }, { t: 1e9, enemy: 'beetle', path: 0, hp: 1, elite: false }]; r.s.lampHp = r.s.lampMaxHp = 1e9;
+    r.run(2); expect(r.s.enemies.length).toBe(RULES.crowd); r.sim.w.kill(r.sim.w.mobs[0], -1); r.run(1); expect(r.s.enemies.some((e) => e.type === 'moth')).toBe(true);
+  });
+  it('Infestation has its own word on dioramas that are kind on purpose; Proper does not notice', () => { expect(tuneOf('cove', 'proper')).toBe(CAMPAIGN.cove.tune); expect(tuneOf('cove', 'calm')).toBe(CAMPAIGN.cove.tune); expect(tuneOf('cove', 'infestation')).toBeGreaterThan(CAMPAIGN.cove.tune); expect(tuneOf('forge', 'infestation')).toBe(CAMPAIGN.forge.tune); });
   it('stag beetles make their first appearance one at a time', () => {
     for (const id of ['oasis', 'forge', 'clouds', 'workshop'] as const) { const c = CAMPAIGN[id], w = c.roster.intro.find((i) => i.enemy === 'stag')!.wave; for (let seed = 1; seed <= 40; seed++) { const g = composeWaves(c.roster, c.waveCount, 'proper', 1, seed, { paths: 2, airPaths: 2, tune: c.tune })[w - 1].filter((x) => x.enemy === 'stag'); expect(g.length).toBeGreaterThan(0); expect(Math.max(...g.map((x) => x.count))).toBe(1); expect(g.length).toBeLessThanOrEqual(3); expect(g.some((x) => x.elite)).toBe(false); } }
   });
