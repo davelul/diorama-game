@@ -15,7 +15,7 @@ export const longbow: Arm = {
 function arrow(w: SwarmWorld, me: HeroX, evolved: boolean, s: ArmStats, x: number, z: number, dir: number, dmg: number): ShotSpec {
   const o: ShotSpec = { kind: 'arrow', owner: me.slot, src: 'longbow', x, z, h: 1, dir, speed: s.speed, r: 0.3, life: (s.area + 2) / s.speed, dmg, pierce: s.pierce, knock: s.knock, crit: s.crit, critMul: s.critMul, evolved };
   // it splits once, at the first pest it meets
-  if (s.v.split > 0) { let split = false; o.onHit = (m: FoeX, q: Shot): void => { if (split) return; split = true; const n = few(w, s.v.split); for (let i = 0; i < n; i++) w.shoot({ kind: 'splitarrow', owner: me.slot, src: 'longbow', x: m.f.x, z: m.f.z, h: 0.9, dir: q.dir + (n > 1 ? (i / (n - 1) - 0.5) * 1.9 : 0), speed: s.speed * 0.75, r: 0.35, life: 0.34, dmg: dmg * 0.4 * thin.times, pierce: s.pierce, crit: s.crit, critMul: s.critMul, evolved: true, again: 9, homing: 5, target: -1 }); }; }
+  if (s.v.split > 0) { let split = false; o.onHit = (m: FoeX, q: Shot): void => { if (split) return; split = true; const n = few(w, s.v.split); for (let i = 0; i < n; i++) { const a = q.dir + (n > 1 ? (i / (n - 1) - 0.5) * 1.9 : 0), out = m.r + 0.45; w.shoot({ kind: 'splitarrow', owner: me.slot, src: 'longbow', x: m.f.x + Math.sin(a) * out, z: m.f.z + Math.cos(a) * out, h: 0.9, dir: a, speed: s.speed * 0.75, r: 0.35, life: 0.34, dmg: dmg * 0.5 * thin.times, pierce: s.pierce, crit: s.crit, critMul: s.critMul, evolved: true, again: 9, homing: 5, target: -1 }); } }; }
   return o;
 }
 
