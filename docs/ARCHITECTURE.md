@@ -53,6 +53,7 @@ The sun shadow map is in two parts (`src/render/shadows.ts`): what stands still 
 | towers & plots | towers | `src/view/{towers,plots}*`, `src/view/towers/**` |
 | particles, projectiles, pickups, zones, combat text, weather | vfx | `src/view/{vfx,projectiles,pickups,zones,weather}*`, `src/view/fx/**` |
 | HUD, menus, touch, i18n strings | ui | `src/ui/**`, `src/core/input*` |
+| the page's own loading screen (written into index.html), getting ready behind it | ui | `src/door/**`, `src/game/{ready,showcase}.ts`, `door()` in `vite.config.ts`; see `docs/ui.md` |
 | music & SFX | audio | `src/audio/**` |
 | online co-op | net | `src/net/**`, `tests/net*` |
 | app glue, game view, session, levels registry, docs | lead | `src/{app,main}.ts`, `src/game/**`, `src/view/{gameview,camera,types}.ts`, `src/levels/index.ts`, `src/levels/types.ts` |
