@@ -4,7 +4,7 @@ import type { Projected } from './radial';
 /** a figure from its boots to the arrow over its head, units */ const TALL = 3.3, M = 8;
 export interface PlateWorld { project(x: number, y: number, z: number): Projected; ground(x: number, z: number): number; /** the panels in the corners */ panels(): readonly DOMRect[] }
 export class Plate {
-  /** middle of the lower edge, CSS px */ readonly at = { x: 0, y: 0 };
+  /** middle of the lower edge and size, CSS px */ readonly at = { x: 0, y: 0, w: 0, h: 0 };
   private dx = 0; private dy = 0; private w = 0; private h = 0; private measure = 0; private fresh = true; private pick = 0; private px = 0; private py = 0;
   constructor(private el: HTMLElement, private o: PlateWorld) {}
   /** not shown: the next time it appears where it belongs, without gliding in */
@@ -20,7 +20,7 @@ export class Plate {
     }
     if (n === 5 || !seen) { n = 0; this.fit(x, y); } this.pick = n;
     const s = this.fresh ? 1 : 1 - Math.exp(-16 * dt); this.dx += (this.px - x - this.dx) * s; this.dy += (this.py - y - this.dy) * s; this.fresh = false;
-    this.at.x = Math.round(x + this.dx); this.at.y = Math.round(y + this.dy); this.el.style.transform = `translate(-50%, -100%) translate(${this.at.x}px, ${this.at.y}px)`;
+    this.at.x = Math.round(x + this.dx); this.at.y = Math.round(y + this.dy); this.at.w = this.w; this.at.h = this.h; this.el.style.transform = `translate(-50%, -100%) translate(${this.at.x}px, ${this.at.y}px)`;
   }
   private hits(l: number, t: number, r: number, b: number): boolean { const hw = this.w / 2; return this.px + hw > l && this.px - hw < r && this.py > t && this.py - this.h < b; }
   /** the nearest place inside the picture and beside the panels */

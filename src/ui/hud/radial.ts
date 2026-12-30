@@ -22,9 +22,9 @@ const STD = TOWER_IDS.filter((x) => x !== 'pins');
 const HOLD = 0.2, SELL = 0.65;
 
 /** where the longest names may break */
-const PARTS = [['skytter', 'rede'], ['Fingerbøl', 'morter'], ['Leidner', 'flaske'], ['Nøtte', 'knekker'], ['Knappenål', 'sperre']], soft = (s: string): string => PARTS.reduce((o, [a, b]) => o.replace(a + b, `${a}\u00ad${b}`), s);
+const soft = (s: string): string => s.replace('skytterrede', 'skytter\u00adrede');
 export class PlotMenu extends View {
-  private shown = false; private seat!: Plate; /** how long the hero has stood here; a plate about a tower is not for passers-by */ private stay = 0; /** where the plate over the build site stands, or null */ get plate(): { x: number; y: number } | null { return this.shown ? this.seat.at : null; }
+  private shown = false; private seat!: Plate; /** how long the hero has stood here; a plate about a tower is not for passers-by */ private stay = 0; /** where the plate over the build site stands, or null */ get plate(): Plate['at'] | null { return this.shown ? this.seat.at : null; }
   private tag!: HTMLButtonElement; private tagKey!: HTMLElement; private tagHow!: HTMLElement; private tagIco!: HTMLElement; private tagTitle!: HTMLElement; private tagSub!: HTMLElement; private ring!: HTMLElement; private items: Item[] = []; private info!: HTMLElement;
   private hi = -1; private plot = -1; private openPlot = -1; private sig = ''; private s: GameState | null = null;
   private heldT = -1; private mustRelease = false; private sellT = 0; private level = 0; private off: () => void; private compact = false; private busy = false;
@@ -109,7 +109,7 @@ export class PlotMenu extends View {
   }
   /** What this choice does, in numbers. Level 3 → 4 is a real fork, so both roads stand side by side in one table. */
   private card(it: Item): Node[] {
-    const d = TOWERS[it.tower], tw = this.tower(this.openPlot), p = this.o.def.plots[this.openPlot]; const price = (n: number): Node => h('span.num.big', null, h('span', { html: icon('coin', 'sm') }), n), head = (ic: string, small: string, name: string, cost: number | null): Node => h('div.rh', null, h('span.rico', { html: ic }), h('div', null, h('p.role', null, small), h('h3', null, soft(name))), cost === null ? null : price(cost));
+    const d = TOWERS[it.tower], tw = this.tower(this.openPlot), p = this.o.def.plots[this.openPlot]; const price = (n: number): Node => h('span.num.big', null, h('span', { html: icon('coin', 'sm') }), n), head = (ic: string, small: string, name: string, cost: number | null): Node => h('div.rh', null, h('span.rico', { html: ic }), h('div', null, h('p.role', null, small), h('h3', null, name)), cost === null ? null : price(cost));
     if (it.kind === 'sell') return [head(icon('sell'), t(TOWERS[it.tower].name), t(S.plot.sell), null), h('p', null, t(S.plot.refund, { n: tw ? sellValue(this.s!, tw) : 0 })), h('p.foot', null, richText(t(S.plot.sellHold), { key: glyphHtml(this.o.input.glyph(0, 'interact')) }))];
     if (it.kind === 'build') {
       const rows = describeTower(it.tower, 1, '').slice(0, 4), std = p?.kind === 'std';

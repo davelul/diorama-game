@@ -133,7 +133,7 @@ export class Game {
     // the session may be exchanged while the run goes on (see `invite`): always ask the run
     run.hud = this.ui.startHud({
       def, localSlots: session.localSlots, get online() { return !!run.net; }, canSpeed: session.isHost,
-      send: (slot, cmd) => run.session.send(slot, cmd), project: (x, y, z) => project(cam, x, y, z), notice: (gate) => noticeAt(cam, gate),
+      send: (slot, cmd) => run.session.send(slot, cmd), project: (x, y, z) => project(cam, x, y, z), notice: (gate) => noticeAt(cam, gate), opening: () => view.cam.inIntro,
       onPreview: (_i, p) => setPlotPreview(p), onPause: () => this.pause(), pick: (x, y) => pickGround(cam, def, x, y),
     });
     this.engine.dof.aperture = 0.25; audio.setScene(def.id);

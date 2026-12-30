@@ -34,6 +34,7 @@ export interface HudOptions {
   /** where a gate's notice is on screen, CSS px; null = it has none */ notice?(gate: number): CardRect | null;
   /** ghost to show on a plot while choosing; null clears it */ onPreview(localIndex: number, p: PlotPreview | null): void;
   onPause(): void;
+  /** the opening shot is running: nothing points at anything yet */ opening?(): boolean;
   /** may this player change speed? (alone or host) */ canSpeed?: boolean;
   online?: boolean;
   /** screen → ground, for pings under the mouse */ pick?(x: number, y: number): { x: number; z: number } | null;
@@ -135,7 +136,7 @@ export class Hud extends View {
     this.wave.update(s); this.next.update(s); this.cluster.update(s); if (k === 'touch') this.touch?.update(s);
     for (const x of s.heroes) if (x.id !== this.slot) { let m = this.mates.get(x.id); if (!m) { m = new MateRow(x.id).mount(this.people); this.mates.set(x.id, m); } m.update(s, net?.pings?.[x.id]); }
     this.foes(s); this.menu.update(s, dt); this.lampMenu.update(s, dt); this.mechTag(s); setClass(this.root, 'hooping', this.menuOpen); this.draft.update(s, dt); setClass(this.root, 'drafting', !!s.draft && !this.draft.root.hidden);
-    this.edges.update(s, dt, s.time - this.lampT < 2.6 && s.phase === 'wave', this.last, this.covered ? -1 : this.hints.mech); const k2 = this.covered ? 0 : dt; this.titles.update(k2); this.slips.update(k2, this.hints.up); if (!this.covered) this.hints.update(s, dt);
+    const opening = !!this.o.opening?.(); setHidden(this.edges.root, opening); if (!opening) this.edges.update(s, dt, s.time - this.lampT < 2.6 && s.phase === 'wave', this.last, this.covered ? -1 : this.hints.mech); const k2 = this.covered ? 0 : dt; this.titles.update(k2); this.slips.update(k2, this.hints.up); if (!this.covered) this.hints.update(s, dt);
     setClass(this.speedB, 'on', s.speed >= 2); const note = net?.reconnecting ? t(S.hud.connecting) : net?.note ? t(net.note) : net && o.online && net.ping >= 160 ? t(S.hud.ping, { n: Math.round(net.ping) }) : ''; setHidden(this.net, !note); setText(this.net, note); setClass(this.net, 'bad', !!net?.reconnecting); void lampCost;
   }
   /** One plate at the top: the boss, else a fine specimen that is out, else the last few. */
