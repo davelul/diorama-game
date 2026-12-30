@@ -61,8 +61,8 @@ void main(){
   vec2 p = (vUv*2.0 - 1.0)*SPAN; float sd = textureLod(tShore, vUv, 0.0).r;
   vec2 w = (textureLod(tNoise, p*0.011 + uT*0.0006, 0.0).rg - 0.5)*5.0; vec2 q = p + w - uDrift;
   float n0 = textureLod(tNoise, (p - uDrift*0.7)*0.0125, 1.0).r*0.6 + textureLod(tNoise, (p - uDrift*1.2)*0.027 + 0.4, 1.0).a*0.4;
-  float b1 = puffs(q/5.2, uT*0.11), b2 = puffs((q + uDrift*0.12)/2.75 + 17.3, uT*0.19), b3 = puffs((q - uDrift*0.10)/1.45 - 9.1, uT*0.30);
-  float h = -4.75 + 1.2*(n0 - 0.5) + 2.3*b1*(0.7 + 0.6*n0) + 2.0*b2*(0.5 + 0.55*b1) + 0.75*b3*(0.25 + 0.9*b2);
+  float b1 = puffs(q/6.4, uT*0.10), b2 = puffs((q + uDrift*0.12)/3.5 + 17.3, uT*0.17), b3 = puffs((q - uDrift*0.10)/1.9 - 9.1, uT*0.27);
+  float h = -4.65 + 1.1*(n0 - 0.5) + 2.5*b1*(0.7 + 0.6*n0) + 2.0*b2*(0.5 + 0.55*b1) + 0.62*b3*(0.25 + 0.9*b2);
   h += uSwell*(0.35 + 0.55*b1);
   // it laps at the roots: slow rings run in toward every shore
   float nr = exp(-max(sd, 0.0)*max(sd, 0.0)/5.0); h += nr*(0.10 + 0.26*sin(sd*1.7 + uT*0.42 + n0*9.0));
@@ -99,7 +99,7 @@ void main(){
 
 const MARCH = /* glsl */`${HEAD}${SKY_GLSL}
 layout(location = 1) out vec4 o1;
-uniform sampler2D tH, tL, tG, tOpaqueDepth; uniform highp sampler3D tPuff; uniform mat4 uInvView; uniform vec4 uProj; uniform vec3 uCamPos, uSunDir, uSunColor; uniform vec2 uDrift, uLoSize; uniform float uT, uNight, uGlowK;
+uniform sampler2D tH, tL, tG, tOpaqueDepth; uniform highp sampler3D tPuff; uniform mat4 uInvView; uniform vec4 uProj; uniform vec3 uCamPos, uSunDir, uSunColor; uniform vec2 uDrift, uLoSize; uniform float uT, uThin, uGlowK;
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 float lin(float z){ float n = uProj.z, f = uProj.w; return n*f/(f - z*(f - n)); }
 void main(){
@@ -113,7 +113,7 @@ void main(){
   float ry = abs(rd.y) < 1e-4 ? -1e-4 : rd.y; float ta = (TOP - ro.y)/ry, tb = (LOW - ro.y)/ry, t0 = max(min(ta, tb), 0.0), t1 = max(ta, tb);
   float A = dot(rd.xz, rd.xz), B = dot(ro.xz, rd.xz), C = dot(ro.xz, ro.xz) - 29.4*29.4, D = B*B - A*C; if (D <= 0.0) return; D = sqrt(D); t0 = max(t0, (-B - D)/A); t1 = min(min(t1, (-B + D)/A), tEnd); if (t1 <= t0) return;
   float cs = dot(rd, uSunDir), fw = pow(0.5 + 0.5*cs, 5.0); vec3 sunE = uSunColor*0.3183, sky = skyIrradiance(vec3(0.0, 1.0, 0.0))*0.3183, side = skyIrradiance(normalize(vec3(-rd.x, 0.25, -rd.z)))*0.3183;
-  vec3 grey = vec3(1.02, 0.98, 1.07)*dot(sky, vec3(0.3, 0.55, 0.15));
+  const vec3 LW = vec3(0.3, 0.55, 0.15); float lu = dot(sky, LW), ls = dot(sunE, LW); vec3 grey = vec3(1.0, 0.98, 1.09)*lu;
   float hz = sqrt(A)*1.35 + abs(rd.y), pd = 0.0, pt = t0, tin = t0, fine = t0*0.0022; float t = t0 + ign(gl_FragCoord.xy)*0.10, T = 1.0, wd = 0.0, ws = 0.0, front = 1e4; vec3 c = vec3(0.0); vec3 dr = vec3(uDrift.x, uT*0.035, uDrift.y);
   for (int i = 0; i < STEPS + 14; i++) {
     if (t >= t1 || T < 0.02) break;
@@ -133,16 +133,20 @@ void main(){
       vec3 N = vec3(l.z, 0.0, l.w); N.y = sqrt(max(0.0, 1.0 - dot(N.xz, N.xz)));
       float nl = textureLod(tPuff, q + uSunDir*0.05, 0.0).r, dl = sat(0.5 + (n.r - nl)*2.2);          // each puff has its own lit side
       float over = max(l.x - p.y, 0.0), dp = max(over + (0.5 - f)*0.22, 0.0);
-      float lam = sat(dot(N, uSunDir)*1.05 - 0.05), sh = 0.55*exp(-2.4*dp) + 0.45*exp(-0.7*dp);
-      float edge = exp(-3.2*dp)*(1.0 - k*0.55), cr = exp(-max(g.a - p.y + 0.12, 0.0)*1.7), ao = cr*exp(-max(-up, 0.0)*0.35);   // thin places let the light through; creases keep it out
-      vec3 s = sunE*l.y*(sh*lam*mix(0.80, 1.14, dl)*mix(0.34, 1.24, cr) + edge*fw*3.0);
-      vec3 am = mix(mix(side, sky, 0.60 + 0.40*N.y), grey, 0.26)*mix(0.34, 1.08, ao)*(0.85 + 0.25*f) + sunE*(0.045 + 0.075*l.y)*mix(1.0, 0.7, ao);   // and light that has wandered about inside
+      float lam = sat(dot(N, uSunDir)*0.95 + 0.05), sh = 0.55*exp(-2.0*dp) + 0.45*exp(-0.55*dp);
+      float edge = exp(-3.2*dp)*(1.0 - k*0.55), cr = exp(-max(g.a - p.y + 0.05, 0.0)*1.25), ao = cr*exp(-max(-up, 0.0)*0.25);   // thin places let the light through; creases keep it out
+      vec3 s = sunE*l.y*(sh*lam*mix(0.86, 1.12, dl)*mix(0.72, 1.36, cr) + edge*fw*3.0);
+      // light wanders about inside a cloud, so its hollows go blue and violet, never brown and never dark
+      vec3 open = mix(mix(side, sky, 0.60 + 0.40*N.y), grey, 0.35)*1.3 + sunE*(0.05 + 0.11*l.y), hollow = vec3(0.68, 0.76, 1.06)*(lu*1.12 + ls*(0.075 + 0.10*l.y));
+      vec3 am = mix(hollow, open, ao)*(0.92 + 0.16*f);
       vec3 gl = g.rgb*uGlowK*(0.22 + 0.95*(1.0 - exp(-over*1.5)))*mix(1.12, 0.84, f);
       vec3 col = s + am + gl; if (front > 9e3) front = t;
       c += T*al*col; ws += T*al; wd += T*al*t; T *= 1.0 - al;
     }
     t += pd < 0.0 ? ds : min(ds, 0.045 + 0.6*(t - tin));
   }
+  // by day a gap looks down into pale blue air; at night it is clear, for the stars
+  if (T > 0.01) { float rr = length(ro.xz + rd.xz*0.5*(t0 + t1)), a = (1.0 - exp(-0.55*(t1 - t0)*abs(rd.y)))*(1.0 - 0.65*smoothstep(24.5, 28.5, rr))*(1.0 - uThin); if (a > 0.004) { c += T*a*vec3(0.64, 0.82, 1.08)*(lu*1.25 + ls*0.13); T *= 1.0 - a; if (ws <= 0.0) { front = t1*0.998; wd = front; ws = 1.0; } } }
   float al = 1.0 - T; if (al > 0.97) { c /= al; al = 1.0; c *= al; } o = vec4(c, al); o1 = vec4(zl, ws > 0.0 ? mix(front, wd/ws, 0.5)/vl : 1e4, 0.0, 0.0);
 }`;
 
@@ -162,7 +166,7 @@ export class CloudSea {
     const puff = puffTexture(), sh = shoreTexture(); this.textures = [puff, sh]; for (let i = 0; i < N_GLOW; i++) this.glows.push({ x: 0, y: -3, z: 0, r: 0, color: new THREE.Color(), k: 0 });
     this.pH = new Pass('cloudHeights', HEIGHTS, { uT: { value: 0 }, uSwell: { value: 0 }, uThin: { value: 0 }, uDrift: { value: this.drift }, tNoise: U.tNoise, tShore: { value: sh }, uWell: { value: this.wells }, uTuck: { value: this.tucks } });
     this.pL = new Pass('cloudLight', LIGHT, { ...SUN_SHADOW_UNIFORMS, tH: { value: this.rtH.texture }, uTexel: { value: (2 * SPAN) / res }, uGlowP: { value: this.glows.map(() => new THREE.Vector4()) }, uGlowC: { value: this.glows.map(() => new THREE.Vector3()) } });
-    const cam = engine.camera; this.pM = new Pass('cloudMarch', MARCH, { ...SKY_UNIFORMS, tH: { value: this.rtH.texture }, tL: { value: this.rtL.textures[0] }, tG: { value: this.rtL.textures[1] }, tOpaqueDepth: U.tOpaqueDepth, tPuff: { value: puff }, uInvView: { value: cam.matrixWorld }, uProj: { value: new THREE.Vector4() }, uCamPos: U.uCamPos, uSunDir: U.uSunDir, uSunColor: U.uSunColor, uDrift: { value: this.drift }, uLoSize: { value: this.size }, uT: this.pH.u.uT, uNight: U.uNight, uGlowK: { value: 1 } }, { STEPS: q === 'low' ? 32 : q === 'medium' ? 48 : 58 });
+    const cam = engine.camera; this.pM = new Pass('cloudMarch', MARCH, { ...SKY_UNIFORMS, tH: { value: this.rtH.texture }, tL: { value: this.rtL.textures[0] }, tG: { value: this.rtL.textures[1] }, tOpaqueDepth: U.tOpaqueDepth, tPuff: { value: puff }, uInvView: { value: cam.matrixWorld }, uProj: { value: new THREE.Vector4() }, uCamPos: U.uCamPos, uSunDir: U.uSunDir, uSunColor: U.uSunColor, uDrift: { value: this.drift }, uLoSize: { value: this.size }, uT: this.pH.u.uT, uThin: this.pH.u.uThin, uGlowK: { value: 1 } }, { STEPS: q === 'low' ? 32 : q === 'medium' ? 48 : 58 });
     this.mat = new THREE.ShaderMaterial({
       name: 'cloudSea', glslVersion: THREE.GLSL3, transparent: true, depthTest: true, depthWrite: true, depthFunc: THREE.LessEqualDepth, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false,
       uniforms: { t0: { value: this.lo.textures[0] }, t1: { value: this.lo.textures[1] }, tOpaqueDepth: U.tOpaqueDepth, uNF: { value: new THREE.Vector2() } },

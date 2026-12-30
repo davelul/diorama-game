@@ -5,6 +5,7 @@ import type { Rng } from '@/core/rng';
 import type { LevelDef } from '@/levels/types';
 import { patchMaterial } from '@/render/patch';
 import { U } from '@/render/shared';
+import { SKY_GLSL, SKY_UNIFORMS } from '@/render/sky';
 import { buildPlinth } from '@/kit/plinth';
 import { Batch, lathe, type V2 } from '@/kit';
 import { ISLES, ISLETS, R, ground, shore } from './land';
@@ -45,6 +46,25 @@ function chartMaps(n: number, rng: Rng): { col: THREE.CanvasTexture; orm: THREE.
   const T = (x: CanvasRenderingContext2D, srgb: boolean): THREE.CanvasTexture => { const t = new THREE.CanvasTexture(x.canvas); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }; return { col: T(C, true), orm: T(M, false), em: T(E, true) };
 }
 
+/** a bank of pale haze lying on the shelf round the slab, so that the whole piece floats. Near the slab it takes the light of the hour, far out it becomes the room */
+function haze(engine: Engine): { mesh: THREE.Mesh; update(night: number): void; dispose(): void } {
+  const g = new THREE.RingGeometry(R + 0.2, 190, 96, 1).rotateX(-Math.PI / 2), back = new THREE.Color(), m = new THREE.ShaderMaterial({
+    name: 'cloudhaze', transparent: true, depthWrite: false, toneMapped: false, uniforms: { ...SKY_UNIFORMS, uSunColor: U.uSunColor, uSunDir: U.uSunDir, tNoise: U.tNoise, uTime: U.uTime, uBack: { value: back }, uK: { value: 1 } },
+    vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }',
+    fragmentShader: /* glsl */`precision highp float; varying vec3 p; uniform vec3 uSunColor, uSunDir, uBack; uniform sampler2D tNoise; uniform float uTime, uK; ${SKY_GLSL}
+      void main(){
+        float r = length(p.xz), d = r - ${R.toFixed(1)}; vec2 q = p.xz*0.0045 + vec2(uTime*0.0009, 0.0); float n = texture2D(tNoise, q).r*0.6 + texture2D(tNoise, q*2.7 + 0.3).a*0.4;
+        vec3 sky = skyIrradiance(vec3(0.0, 1.0, 0.0))*0.3183, sun = uSunColor*0.3183*max(uSunDir.y, 0.0);
+        // the piece hangs well clear of it: one wide soft shadow, away from the sun
+        float sh = 1.0 - 0.34*smoothstep(1.25, 0.55, length(p.xz + uSunDir.xz/max(uSunDir.y, 0.35)*9.0)/${R.toFixed(1)});
+        vec3 near = (sky*vec3(0.92, 0.98, 1.06) + sun*0.55)*sh*(0.60 + 0.34*n), c = mix(near, uBack*(0.92 + 0.16*n), smoothstep(6.0, 78.0, d));
+        float a = mix(0.80 + 0.18*n, 1.0, smoothstep(10.0, 60.0, d))*uK; gl_FragColor = vec4(c, a);
+      }`,
+  });
+  const mesh = new THREE.Mesh(g, m); mesh.position.y = CHART_Y - 0.55; mesh.name = 'haze'; mesh.frustumCulled = false; mesh.renderOrder = 1002; mesh.userData.noFit = true;
+  return { mesh, update(night) { back.copy(engine.air.backLow); m.uniforms.uK.value = 1 - 0.25 * night; }, dispose() { g.dispose(); m.dispose(); } };
+}
+
 export interface Base { group: THREE.Group; update(t: number, night: number): void; dispose(): void }
 export function buildBase(engine: Engine, def: LevelDef, rng: Rng, sea: CloudSea): Base {
   const group = new THREE.Group(); group.name = 'base'; const H0 = CHART_Y + 2.4, flat: LevelDef = { ...def, height: () => H0, paths: [], plots: [], colliders: [] };
@@ -70,8 +90,8 @@ export function buildBase(engine: Engine, def: LevelDef, rng: Rng, sea: CloudSea
   const sg = starGeometry(), sm = patchMaterial(new THREE.MeshStandardMaterial({ color: '#f0c56a', metalness: 1, roughness: 0.25, emissive: '#ffd890', emissiveIntensity: 0 }), { key: 'pinstar', vertexPars: 'attribute float aTw; varying float vTw;', vertexPos: 'vTw = aTw;', fragPars: 'varying float vTw;', fragEmissive: 'float tw = 0.72 + 0.28*sin(uTime*(0.7 + 1.9*fract(vTw*7.31)) + vTw*40.0); totalEmissiveRadiance *= tw*mix(vec3(1.0, 0.86, 0.62), vec3(0.72, 0.86, 1.25), step(0.66, fract(vTw*3.7)))*(0.5 + 0.9*fract(vTw*11.3)); diffuseColor.rgb *= 1.0 - 0.5*uNight;' });
   sm.userData.noWet = true; const stars = new THREE.InstancedMesh(sg, sm, pts.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), V = new THREE.Vector3(); const tw = new Float32Array(pts.length); pts.forEach((p, i) => { E.set(r2.range(-0.4, 0.2), p.a, r2.range(-0.3, 0.3)); stars.setMatrixAt(i, M.compose(V.set(p.x, p.y, p.z), Q.setFromEuler(E), S.setScalar(p.s))); tw[i] = r2.next(); }); sg.setAttribute('aTw', new THREE.InstancedBufferAttribute(tw, 1)); stars.name = 'pinstars'; stars.castShadow = false; stars.receiveShadow = true; stars.computeBoundingSphere(); group.add(stars);
   const wg = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, 0.5, 0), wm = new THREE.MeshStandardMaterial({ color: '#b98f4a', metalness: 1, roughness: 0.4 }); const wires = new THREE.InstancedMesh(wg, wm, pts.length); pts.forEach((p, i) => wires.setMatrixAt(i, M.compose(V.set(p.x, CHART_Y, p.z), Q.identity(), S.set(0.011, p.y - CHART_Y, 0.011)))); wires.name = 'pins'; wires.receiveShadow = true; wires.computeBoundingSphere(); group.add(wires);
-  void U;
-  return { group, update(_t, night) { const k = Math.max(0, night - 0.15) / 0.85; mat.emissiveIntensity = 0.04 + 4.2 * k * k; sm.emissiveIntensity = 15 * k * k; }, dispose() { pl.dispose(); built.dispose(); for (const m of [maps.col, maps.orm, maps.em, mat, disc, sg, sm, wg, wm]) m.dispose(); } };
+  const hz = haze(engine); group.add(hz.mesh);
+  return { group, update(_t, night) { hz.update(night); const k = Math.max(0, night - 0.15) / 0.85; mat.emissiveIntensity = 0.04 + 4.2 * k * k; sm.emissiveIntensity = 15 * k * k; }, dispose() { hz.dispose(); pl.dispose(); built.dispose(); for (const m of [maps.col, maps.orm, maps.em, mat, disc, sg, sm, wg, wm]) m.dispose(); } };
 }
 const lerp3 = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** faceted six-pointed bead */
