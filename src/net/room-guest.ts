@@ -98,12 +98,14 @@ export class GuestRoom {
     if (this.link && !this.welcome && this.clock.now() - this.heard > (!this.run ? LOBBY_SILENCE : this.run.live ? RUN_SILENCE : LOADING_SILENCE)) { const l = this.link; this.lost(); l.close(); }
   }
   private async retry(): Promise<void> {
-    if (this.retrying) return; this.retrying = true; const t0 = this.clock.now(); let wait = 300, missing = 0; this.hooks.changed();
+    if (this.retrying) return; this.retrying = true; let t0 = this.clock.now(), mark = t0, wait = 300, missing = 0; this.hooks.changed();
+    // time slept through does not count: a phone that wakes up after an hour, without Wi-Fi for the first seconds, has not tried for an hour
+    const awake = (most: number): void => { const n = this.clock.now(); if (n - mark > most) t0 += n - mark - most; mark = n; };
     while (!this.closed && !this.error && !this.link) {
-      await new Promise<void>((ok) => { const stop = this.clock.after(wait, ok); this.wake = () => { stop(); wait = 300; ok(); }; }); this.wake = null; wait = Math.min(5000, wait * 2); if (this.closed || this.error) break;
+      await new Promise<void>((ok) => { const stop = this.clock.after(wait, ok); this.wake = () => { stop(); wait = 300; ok(); }; }); this.wake = null; awake(6000); wait = Math.min(5000, wait * 2); if (this.closed || this.error) break;
       try { await this.dial(); break; }
       catch (e) {
-        const c = e instanceof NetError ? e.code : 'unknown'; if (this.error || this.closed) break; missing = c === 'not-found' ? missing + 1 : 0; const spent = this.clock.now() - t0, still = this.clock.now() - this.moving < 60000;
+        awake(30000); const c = e instanceof NetError ? e.code : 'unknown'; if (this.error || this.closed) break; missing = c === 'not-found' ? missing + 1 : 0; const spent = this.clock.now() - t0, still = this.clock.now() - this.moving < 60000;
         if (c === 'version' || c === 'kicked' || c === 'full' || c === 'started') { this.fail(c, e instanceof NetError ? e.advice : undefined); break; }
         // the host may have reloaded the page by mistake and will be back with the room in a moment
         if (!still && ((missing >= 3 && spent > (this.run?.live ? 40000 : 8000)) || spent > (!this.run ? GIVE_UP_LOBBY : this.run.live ? GIVE_UP_RUN : GIVE_UP_LOADING))) { this.fail('host-left', this.run && c === 'timeout' && e instanceof NetError ? e.advice : undefined); break; }

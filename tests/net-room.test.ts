@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '@/core/rng';
-import { ManualClock, patient } from '@/net/clock';
+import { ManualClock, patient, type Clock } from '@/net/clock';
 import { NetLobby } from '@/net/lobby';
 import type { NetLaunch } from '@/net/room';
 import type { NetNotice, NetSession } from '@/net/view';
@@ -21,8 +21,8 @@ const BAD: Partial<Weather> = { latency: 60, jitter: 40, loss: 0.05 };
 /** One machine: a lobby plus the glue the app will have. */
 class Pc {
   lobby: NetLobby; s: NetSession | null = null; launch: NetLaunch | null = null; playing = false; notices: NetNotice[] = []; launches = 0; over = 0; loadMs = 300; rejected = '';
-  constructor(readonly w: World, key: string, transport = w.net.transport(), release?: Release) {
-    this.lobby = new NetLobby(transport, { clock: w.clock, key: key.padEnd(32, '-'), release });
+  constructor(readonly w: World, key: string, transport = w.net.transport(), release?: Release, clock: Clock = w.clock) {
+    this.lobby = new NetLobby(transport, { clock, key: key.padEnd(32, '-'), release });
     this.lobby.onLaunch = (l) => { this.launches++; this.launch = l; this.playing = false; this.w.clock.after(this.loadMs, () => { if (this.launch !== l) return; l.progress(0.5); this.s = l.createSession(def); this.s.net.on((n) => { if (n) this.notices.push(n); }); l.ready().then(() => { this.playing = true; }, (e: Error) => { this.rejected = e.message; }); }); };
     this.lobby.onRunOver = () => { this.over++; };
   }
@@ -166,6 +166,12 @@ describe('a run that is going already', { timeout: 60000 }, () => {
     const w = new World({}, 23), [a, b, c, d] = await party(w, ['A', 'B', 'C', 'D']); a.lobby.start(); await w.run(2500); a.s!.state.heroes[2].charms.push('x'); c.lobby.leave(); await w.run(500); expect(a.s!.state.heroes[2].state).toBe('gone');
     const e = w.pc('E'); await w.wait(e.lobby.join(a.lobby.state.code, P('Eva', { hero: 'flint' }))); await w.run(2500); expect(e.s!.slot).toBe(2); expect(e.playing).toBe(true); expect(a.s!.state.heroes.map((h) => [h.name, h.state])).toEqual([['A', 'alive'], ['B', 'alive'], ['Eva', 'alive'], ['D', 'alive']]); expect(e.s!.state.heroes[2].charms).toEqual(['x']); expect(a.lobby.state.players.length).toBe(4); void b; void d;
     await expect(w.wait(w.pc('C').lobby.join(a.lobby.state.code, P('C')))).rejects.toThrow('started');
+  });
+  it('a phone that slept for five minutes, and has no Wi-Fi at first, finds its way back to the same figure', async () => {
+    const w = new World({}, 28), [a] = await party(w, ['A']); let asleep = false; const held: (() => void)[] = [], clock: Clock = { now: () => w.clock.now(), after: (ms, fn) => { let off = false; const stop = w.clock.after(ms, () => { if (asleep) held.push(() => { if (!off) fn(); }); else fn(); }); return () => { off = true; stop(); }; } };
+    const b = new Pc(w, 'B', w.net.transport(), undefined, clock); w.pcs.push(b); await w.wait(b.lobby.join(a.lobby.state.code, P('B'))); b.lobby.setReady(true); await w.run(300); a.lobby.start(); await w.run(2500); expect(b.playing).toBe(true);
+    asleep = true; w.pcs = [a]; for (const l of w.net.links) l.drop('lost'); for (let k = 0; k < 10; k++) await w.run(30000); expect(a.s!.state.heroes[1].state).toBe('gone');
+    asleep = false; w.pcs = [a, b]; w.net.cut = true; for (const f of held.splice(0)) f(); await w.run(4000); expect(b.lobby.state.status).not.toBe('error'); w.net.cut = false; await w.run(8000); expect(b.s!.net.phase).toBe('ok'); expect(b.s!.slot).toBe(1); expect(a.s!.state.heroes[1].state).toBe('alive'); expect(b.launches).toBe(1);
   });
   it('a tab that was closed without a word keeps its place for a minute, not for ever', async () => {
     const w = new World({}, 27), [a, b, c] = await party(w, ['A', 'B', 'C']); const wire = w.net.transport(); let dead = false; const d = new Pc(w, 'D', { ...wire, connect: (code) => (dead ? new Promise(() => {}) : wire.connect(code)) }); w.pcs.push(d);
