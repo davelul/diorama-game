@@ -6,7 +6,7 @@ import type { LabFactory } from './index';
 import { camFromParams } from './index';
 import type { Bounds, AtmoKey } from '@/levels/types';
 import { DEFAULT_ATMO } from '@/render/engine';
-import { GLOBAL_PATCHES, patchMaterial, type Patch } from '@/render/patch';
+import { patchMaterial, type Patch } from '@/render/patch';
 import { createWater, type Obstacle, type WaterKind, type WaterOptions } from '@/render/water';
 import { perimeter, sdf, pull } from '@/render/water/bounds';
 import { fbm2, noise2, smooth, lerp } from '@/core/math';
@@ -29,13 +29,7 @@ const earth: Patch = { key: 'lab-earth', fragPars: N3, fragColor: /* glsl */`
   float ly=vWPos.y+fA(vWPos*0.5)*1.4; vec3 strata=mix(vec3(0.38,0.27,0.18),vec3(0.60,0.46,0.31),smoothstep(0.3,0.7,fract(ly*0.8)))*(0.7+0.5*nA(vec3(vWPos.xz*3.0,ly*14.0)));
   diffuseColor.rgb=mix(strata,sand,smoothstep(0.35,0.6,up));` };
 const stone: Patch = { key: 'lab-stone', fragPars: N3, fragColor: /* glsl */`float n=fA(vWPos*2.0),g=nA(vWPos*20.0); diffuseColor.rgb*=(0.6+0.9*n)*(0.85+0.3*g); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.10,0.13,0.06),smoothstep(0.35,-0.35,vWPos.y+n*0.8-0.55)*0.6);`, fragRough: 'roughnessFactor*=0.8+0.3*nA(vWPos*9.0);' };
-/** stand-in for the render agent's global patch */
-const wetCaustic: Patch = { key: 'lab-caustic', fragPars: 'vec2 cuv_(vec3 p){ return (p.xz-uCausticsRect.xy)/uCausticsRect.zw; }',
-  fragColor: /* glsl */`vec2 u_=cuv_(vWPos); vec4 w_=texture2D(tWater,u_); float wet_=w_.a*(1.0-smoothstep(0.02,0.3,vWPos.y-max(w_.r,vWPos.y-0.0)*1.0)); wet_*=smoothstep(0.5,0.15,vWPos.y-w_.r-w_.g); vec3 c_=diffuseColor.rgb; diffuseColor.rgb=mix(c_,c_*c_*0.9+c_*0.22,wet_);`,
-  fragRough: 'vec4 w_=texture2D(tWater,cuv_(vWPos)); roughnessFactor=mix(roughnessFactor,0.28,w_.a*0.9*smoothstep(0.5,0.15,vWPos.y-w_.r-w_.g));',
-  fragLight: /* glsl */`vec2 u_=cuv_(vWPos); vec4 w_=texture2D(tWater,u_); float s_=smoothstep(0.0,0.2,w_.r-vWPos.y)*step(0.001,w_.g); reflectedLight.directDiffuse*=mix(vec3(1.0),texture2D(tCaustics,u_).rgb,s_);` };
-
-const mat = (color: string, rough: number, ...p: Patch[]): THREE.Material => patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough }), ...p, ...(GLOBAL_PATCHES.length ? [] : [wetCaustic]));
+const mat = (color: string, rough: number, ...p: Patch[]): THREE.Material => patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough }), ...p);
 
 function slab(bounds: Bounds, h: (x: number, z: number) => number, depth: number, n = 200): THREE.Group {
   const g = new THREE.Group(), R = bounds.type === 'rect' ? [bounds.hx, bounds.hz] : [bounds.r, bounds.r];
