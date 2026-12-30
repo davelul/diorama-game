@@ -1,4 +1,4 @@
-/** The printer's corner: canvases, typesetting, copper-plate engraving, a pencil hand, and the shaders that keep print crisp under a macro lens. */
+/** The printer's corner: canvases, type, a pencil hand, and the shaders that keep print crisp however close one stands. */
 import * as THREE from 'three';
 import '@fontsource-variable/besley';
 import '@fontsource-variable/besley/wght-italic.css';
@@ -22,46 +22,11 @@ export function texture(cv: HTMLCanvasElement, o: { srgb?: boolean; aniso?: numb
 }
 
 // ------------------------------------------------------------------ typesetting
-export interface Block { x: number; y: number; w: number; size: number; lead?: number; font?: string; weight?: number; italic?: boolean; color?: string; indent?: number; drop?: string; justify?: boolean; align?: 'left' | 'center' | 'right' }
 export const face = (b: { size: number; font?: string; weight?: number; italic?: boolean }): string => `${b.italic ? 'italic ' : ''}${b.weight ?? 480} ${b.size}px ${b.font ?? SERIF}`;
-/** Set paragraphs in a justified column with word spacing, a drop cap if asked, and a printer's uneven inking. Returns the y after the last line. `maxY` breaks the column. */
-export function typeset(c: Ctx, paras: string[], b: Block, rng: Rng, maxY = 1e9): number {
-  const lead = b.lead ?? b.size * 1.36, space = b.size * 0.27; let y = b.y; c.font = face(b); c.fillStyle = b.color ?? '#2a221c'; c.textAlign = 'left'; const ink = b.color ?? '#2a221c';
-  let dropW = 0, dropN = 0;
-  if (b.drop) { const s = b.size * 4.1; c.save(); c.font = `700 ${s}px ${SERIF}`; c.fillStyle = '#7e2a1e'; dropW = c.measureText(b.drop).width + b.size * 0.35; c.fillText(b.drop, b.x, b.y + lead * 2.02); c.restore(); dropN = 3; }
-  let line = 0;
-  for (let p = 0; p < paras.length; p++) {
-    const words = paras[p].split(' '); let i = 0, first = p > 0;
-    while (i < words.length) {
-      if (y > maxY) return y; const off = line < dropN ? dropW : first ? b.indent ?? b.size * 1.1 : 0, W = b.w - off; let w = 0, n = 0; while (i + n < words.length) { const a = c.measureText(words[i + n]).width; if (n && w + space * n + a > W) break; w += a; n++; }
-      const last = i + n >= words.length, gap = !last && b.justify !== false && n > 1 ? Math.min((W - w) / (n - 1), space * 2.6) : space; let x = b.x + off; const total = w + gap * (n - 1); if (b.align === 'center') x += (W - total) / 2; else if (b.align === 'right') x += W - total;
-      for (let k = 0; k < n; k++) { const s = words[i + k]; c.globalAlpha = 0.84 + 0.16 * rng.next(); c.fillStyle = ink; c.fillText(s, x, y + (rng.next() - 0.5) * b.size * 0.02); x += c.measureText(s).width + gap; }
-      i += n; y += lead; line++; first = false;
-    }
-  }
-  c.globalAlpha = 1; return y;
-}
 /** a single line; returns its width */
 export function put(c: Ctx, s: string, x: number, y: number, o: { size: number; font?: string; weight?: number; italic?: boolean; color?: string; align?: CanvasTextAlign; track?: number; fit?: number }): number {
   let size = o.size; c.letterSpacing = `${o.track ?? 0}px`; c.font = face({ ...o, size }); if (o.fit) while (c.measureText(s).width > o.fit && size > 4) { size *= 0.95; c.font = face({ ...o, size }); }
   c.fillStyle = o.color ?? '#2a221c'; c.textAlign = o.align ?? 'left'; c.fillText(s, x, y); const w = c.measureText(s).width; c.letterSpacing = '0px'; c.textAlign = 'left'; return w;
-}
-
-// ------------------------------------------------------------------ engraving
-/** Turn a grey drawing into a copper-plate engraving: swelling lines that follow the tone, cross-hatched in the darks. `tone` is drawn black on white. */
-export function engrave(c: Ctx, tone: HTMLCanvasElement, x: number, y: number, w: number, h: number, o: { gap: number; angle?: number; ink?: string; cross?: number; wave?: number } ): void {
-  const tw = tone.width, th = tone.height, d = tone.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, tw, th).data; const T = (u: number, v: number): number => { const i = (u * tw) | 0, j = (v * th) | 0; if (i < 0 || j < 0 || i >= tw || j >= th) return 0; const k = (j * tw + i) * 4; return 1 - d[k] / 255; };
-  const pass = (ang: number, lo: number, gap: number, gain: number): void => {
-    const ca = Math.cos(ang), sa = Math.sin(ang), R = Math.hypot(w, h) / 2, cx = x + w / 2, cy = y + h / 2, st = gap * 0.8; c.beginPath();
-    for (let q = -R; q <= R; q += gap) {
-      let up: number[] = [], dn: number[] = []; const flush = (): void => { if (up.length > 4) { c.moveTo(up[0], up[1]); for (let k = 2; k < up.length; k += 2) c.lineTo(up[k], up[k + 1]); for (let k = dn.length - 2; k >= 0; k -= 2) c.lineTo(dn[k], dn[k + 1]); c.closePath(); } up = []; dn = []; };
-      for (let s = -R; s <= R; s += st) {
-        const wv = (o.wave ?? 0) * Math.sin(s * 0.012 + q * 0.004) * gap * 6, X = cx + s * ca - (q + wv) * sa, Y = cy + s * sa + (q + wv) * ca; const t = X < x || Y < y || X > x + w || Y > y + h ? 0 : (T((X - x) / w, (Y - y) / h) - lo) * gain;
-        if (t <= 0.03) { flush(); continue; } const r = Math.min(0.48, 0.05 + t * 0.42) * gap; up.push(X + sa * r, Y - ca * r); dn.push(X - sa * r, Y + ca * r);
-      } flush();
-    } c.fill();
-  };
-  c.fillStyle = o.ink ?? '#231b16'; const a = o.angle ?? 0.6; pass(a, 0.02, o.gap, 1.15); if (o.cross !== 0) pass(a + (o.cross ?? 1.05), 0.52, o.gap * 1.06, 1.5);
 }
 
 // ------------------------------------------------------------------ the conservator's pencil hand (single-stroke letters on a 10-high body)
@@ -93,20 +58,13 @@ export function hand(c: Ctx, s: string, x: number, y: number, size: number, rng:
 // ------------------------------------------------------------------ materials
 /** patchMaterial with the shared noise texture at hand (tNoise: r soft fbm, g fine fbm, b veins, a blobs) */
 export const skin = <M extends THREE.Material>(m: M, p: Patch): M => { patchMaterial(m, { ...p, uniforms: { tNoise: U.tNoise, ...p.uniforms }, fragPars: `uniform sampler2D tNoise; ${p.fragPars ?? ''}` }); return keep(m); };
-/** Flat colour prints (pages, labels, cards): paper fibre, a little tooth, soft light through the sheet. `cut` = alpha-tested label shapes. */
-export function paperMat(map: THREE.Texture, o: { rough?: number; tooth?: number; cut?: boolean; decal?: boolean; side?: THREE.Side; metal?: boolean; color?: string } = {}): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ map: o.metal ? null : map, color: o.color ?? '#ffffff', roughness: o.rough ?? 0.82, metalness: o.metal ? 1 : 0, side: o.side ?? THREE.FrontSide, transparent: !!o.decal, depthWrite: !o.decal, polygonOffset: !!o.decal, polygonOffsetFactor: -2, polygonOffsetUnits: -4, alphaTest: o.decal ? 0 : 0.5 });
-  if (o.metal) m.alphaMap = null; const patch: Patch = { key: `wsPaper${o.metal ? 'M' : ''}`, uniforms: { uTooth: { value: new THREE.Vector2(o.tooth ?? 1, 0) }, ...(o.metal ? { tFoil: { value: map } } : {}) },
-    vertexPars: o.metal ? 'varying vec2 vFoil;' : '', vertexPos: o.metal ? 'vFoil = uv;' : undefined,
-    fragPars: `uniform vec2 uTooth; ${o.metal ? 'uniform sampler2D tFoil; varying vec2 vFoil;' : ''} vec2 wsG(vec2 p){ float e = 0.004; float a = texture2D(tNoise, p).g, b = texture2D(tNoise, p + vec2(e, 0.0)).g, c = texture2D(tNoise, p + vec2(0.0, e)).g; return vec2(b - a, c - a); }`,
-    fragColor: o.metal ? 'float fa = texture2D(tFoil, vFoil).a; float ww = texture2D(tNoise, vWPos.xz * 0.9 + vWPos.y).g; diffuseColor.a = smoothstep(0.35, 0.65, fa) * smoothstep(0.24, 0.34, ww); if (diffuseColor.a < 0.02) discard;' : 'float fb = texture2D(tNoise, vWPos.xz * 1.7 + vWPos.y * 0.7).g; diffuseColor.rgb *= 1.0 + (fb - 0.5) * 0.09 * uTooth.x;',
-    fragRough: 'roughnessFactor *= 0.92 + 0.16 * texture2D(tNoise, vWPos.xz * 0.6).r;',
-    fragNormal: 'vec2 g_ = wsG(vWPos.xz * 1.1 + vWPos.y * 0.31) * uTooth.x * 0.26; normal = normalize(normal + (viewMatrix * vec4(g_.x, 0.0, g_.y, 0.0)).xyz);' };
-  return skin(m, patch);
+/** Flat colour prints (pages, labels, cards, gilding): paint on paper, nothing else. `cut` = alpha-tested shapes, `decal` = lies on something */
+export function paperMat(map: THREE.Texture, o: { rough?: number; cut?: boolean; decal?: boolean; side?: THREE.Side; color?: string; ink?: number } = {}): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ map, color: o.color ?? '#ffffff', roughness: o.rough ?? 0.85, side: o.side ?? THREE.FrontSide, polygonOffset: !!o.decal, polygonOffsetFactor: -2, polygonOffsetUnits: -4, alphaTest: 0.5 }); m.userData.ink = o.ink ?? (o.decal ? 0 : 0.35); return keep(m);
 }
 
-/** Line prints that must stay sharp at any distance: r = first ink, g = second ink / cuts, b = wear, stains. Edges are re-sharpened per pixel, so a modest texture survives a macro shot. */
-export interface LinePrint { base: string; inkA: string; inkB: string; stain: string; kind: keyof typeof KIND; rough: number; metal?: number; repeat?: boolean }
+/** Line prints that must stay sharp at any distance: r = first ink, g = second ink, b = where it is worn. Edges are re-sharpened per pixel, so a modest texture survives a macro shot. */
+export interface LinePrint { base: string; inkA: string; inkB: string; /** the worn or shaded colour */ stain: string; kind: keyof typeof KIND; rough: number; metal?: number; ink?: number }
 const KIND = { cloth: 0, steel: 1, mat: 2, wood: 3, leaves: 4 };
 export function lineMat(map: THREE.Texture, o: LinePrint, extra: Record<string, THREE.IUniform> = {}): THREE.MeshStandardMaterial {
   const C = (s: string): THREE.Color => new THREE.Color(s); const m = new THREE.MeshStandardMaterial({ roughness: o.rough, metalness: o.metal ?? 0 });
@@ -115,36 +73,25 @@ export function lineMat(map: THREE.Texture, o: LinePrint, extra: Record<string, 
         { float d_ = (aPos.x - uWave.x) / uWave.z; transformed.y += exp(-d_ * d_ * 3.0) * uWave.y; }
 `,
     vertexNormal: /* glsl */`{ float d_ = (aPos.x - uWave.x) / uWave.z; float s_ = -6.0 * d_ * exp(-d_ * d_ * 3.0) * uWave.y / uWave.z; objectNormal = normalize(objectNormal - vec3(aTan.x, 0.0, aTan.y) * s_); }`,
-    fragPars: /* glsl */`float lfH(float n){ return fract(sin(n * 12.9898) * 43758.5453); } uniform sampler2D tLine; uniform int uKind; uniform vec3 uBase, uInkA, uInkB, uStain; varying vec2 vUvL, vPL; vec3 gL; float gBump; vec2 gSlope;
+    fragPars: /* glsl */`uniform sampler2D tLine; uniform int uKind; uniform vec3 uBase, uInkA, uInkB, uStain; varying vec2 vUvL, vPL;
       float crisp(float v){ vec2 px_ = fwidth(vUvL) * vec2(textureSize(tLine, 0)); float far_ = smoothstep(0.7, 1.6, max(px_.x, px_.y)), w = clamp(fwidth(v) * 0.75, 0.04, 0.5); return mix(smoothstep(0.5 - w, 0.5 + w, v), min(1.0, v * 1.25), far_); }
+      float edge(float e, float x){ float w = max(fwidth(x) * 0.75, 1e-4); return smoothstep(e - w, e + w, x); }
       float gridL(float x, float wid){ float f = abs(fract(x - 0.5) - 0.5), w = fwidth(x); return (1.0 - smoothstep(wid - w, wid + w, f)) * min(1.0, wid * 2.2 / max(w, 1e-5)); }`,
-    fragColor: /* glsl */`vec4 q = texture2D(tLine, vUvL); vec2 wp = vPL; float n0 = texture2D(tNoise, wp * 0.043).r, n1 = texture2D(tNoise, wp * 0.21 + 0.3).g, n2 = texture2D(tNoise, wp * 0.93).g; gBump = 0.0; gSlope = vec2(0.0); vec3 col = uBase; float a = crisp(q.r), b = crisp(q.g), wr = 0.0;
-      if (uKind == 0) {
-        vec2 wv = wp * vec2(11.0, 14.0); float far = max(fwidth(wv.x), fwidth(wv.y)); float th = abs(sin(wv.x * 3.14159)) * 0.5 + abs(sin(wv.y * 3.14159 + floor(wv.x) * 3.14159)) * 0.5; float wk = smoothstep(0.42, 0.12, far); col *= 0.93 + 0.14 * n1; col *= mix(1.0, 0.80 + 0.32 * th, wk); a *= mix(1.0, 0.78 + 0.34 * th, wk) * (0.86 + 0.2 * n2); b *= 0.8 + 0.3 * n2; gSlope = wk * 0.35 * vec2(cos(wv.x * 3.14159), cos(wv.y * 3.14159)); wr = smoothstep(0.55, 0.8, n0) * 0.25;
-        col = mix(col, uInkA, clamp(a * (1.0 - wr), 0.0, 1.0)); col = mix(col, uInkB, clamp(b * (1.0 - wr), 0.0, 1.0)); col = mix(col, uStain, q.b * 0.6);
-      } else if (uKind == 1) {
-        float br = texture2D(tNoise, vec2(wp.x * 0.022, wp.y * 1.9)).b, br2 = texture2D(tNoise, vec2(wp.x * 0.07, wp.y * 7.0)).b; col *= 0.86 + 0.22 * br + 0.1 * br2; wr = smoothstep(0.62, 0.8, n1) * 0.35; col = mix(col, uInkA, a * (1.0 - wr)); col = mix(col, uInkB, b * (1.0 - wr)); float sm = smoothstep(0.5, 0.75, n0); col *= 1.0 - 0.12 * sm; col = mix(col, uStain, q.b * 0.8); gBump = max(a, b) * 0.6; gSlope = vec2(0.0, (br2 - 0.5) * 0.22); gL = vec3(sm, max(a, b), q.b);
-      } else if (uKind == 2) {
-        float cell = ${CM.toFixed(4)}; vec2 g = (wp + vec2(20.3125, 14.0625)) / cell; float fine = max(gridL(g.x, 0.018), gridL(g.y, 0.018)), bold = max(gridL(g.x / 5.0, 0.0085), gridL(g.y / 5.0, 0.0085)); vec2 e = abs(wp) - vec2(20.3125, 14.0625); float inside = step(max(e.x, e.y), 0.02);
-        float frame = (1.0 - smoothstep(0.02, 0.02 + fwidth(wp.x) + fwidth(wp.y), abs(max(e.x, e.y)))); float pr = max(max(fine * 0.40, bold * 0.62) * inside, max(frame, a));
-        wr = smoothstep(0.36, 0.86, n0 * 0.55 + n1 * 0.35 + q.b * 0.35); pr *= 1.0 - 0.72 * wr; pr *= 0.78 + 0.3 * n2; float cut = b; col *= 0.9 + 0.2 * n0 + 0.06 * (n2 - 0.5); col = mix(col, uStain, 0.16 * smoothstep(0.35, 0.95, n1) * wr); col = mix(col, uInkA, clamp(pr, 0.0, 1.0)); col = mix(col, uInkB, cut * 0.52); gBump = -cut; float pb = texture2D(tNoise, wp * 2.9).a; gSlope = (vec2(texture2D(tNoise, wp * 2.9 + vec2(0.012, 0.0)).a, texture2D(tNoise, wp * 2.9 + vec2(0.0, 0.012)).a) - pb) * 1.1; gL = vec3(wr, cut, pr);
-      } else if (uKind == 4) {
-        float x = wp.y + (texture2D(tNoise, vec2(wp.x * 0.05, wp.y * 0.013)).r - 0.5) * 3.2, id = floor(x), f = fract(x), w = fwidth(x), r = lfH(id), fade = smoothstep(1.1, 0.35, w); float gap = smoothstep(0.34 + 0.2 * r, 0.0, f) + smoothstep(0.8, 1.0, f) * 0.5, sig = smoothstep(0.24, 0.0, abs(fract(x / 16.0) - 0.5) * 16.0 - 0.1);
-        float lum = 0.86 + 0.26 * (r - 0.5) * fade - gap * 0.50 * fade - 0.09 * (1.0 - fade) - sig * 0.3; float st = texture2D(tNoise, vec2(wp.x * 0.03, wp.y * 0.004)).r, st2 = texture2D(tNoise, vec2(wp.x * 0.35, wp.y * 0.05)).g; col *= lum * (0.92 + 0.15 * st2); col = mix(col, col * vec3(0.78, 0.62, 0.42), smoothstep(0.5, 0.85, st) * 0.34); gL.x = (f - 0.45) * fade * (0.5 + r) + (lfH(id + 3.0) - 0.5) * fade;
-      } else {
-        float gr = texture2D(tNoise, vec2(wp.x * 0.03, wp.y * 0.55)).b, gr2 = texture2D(tNoise, vec2(wp.x * 0.10, wp.y * 2.6)).b; wr = smoothstep(0.66, 0.92, n0 * 0.5 + n1 * 0.3 + q.b * 0.6); vec3 wood = uStain * (0.72 + 0.35 * gr + 0.25 * gr2); a *= 1.0 - wr * 0.9; b *= 1.0 - wr * 0.9; col *= 0.93 + 0.1 * gr2; col = mix(col, uInkA, a); col = mix(col, uInkB, b); col = mix(col, wood, wr * 0.85); gL = vec3(wr, 0.0, 0.0); gSlope = vec2(0.0, (gr2 - 0.5) * 0.3);
+    fragColor: /* glsl */`vec4 q = texture2D(tLine, vUvL); vec2 wp = vPL; vec3 col = uBase; float a = crisp(q.r), b = crisp(q.g);
+      if (uKind == 0) {        // oilcloth: one yellow, a deeper hem, two or three rubbed places
+        col = mix(col, uStain, 0.55 * edge(1.27, abs(wp.y))); col = mix(col, mix(uBase, vec3(1.0, 0.97, 0.86), 0.55), crisp(q.b)); col = mix(col, uInkA, a); col = mix(col, uInkB, b);
+      } else if (uKind == 1) { // steel: two broad slanted glints with a hard edge, engraved figures
+        float g = fract((wp.x + wp.y * 0.7) / 9.5 + 0.12), l = edge(0.30, g) * (1.0 - edge(0.52, g)) + edge(0.58, g) * (1.0 - edge(0.63, g)); col = mix(col, mix(uBase, vec3(1.0), 0.65), l); col = mix(col, uStain, edge(1.30, abs(wp.y)) * 0.6); col = mix(col, uInkA, max(a, b));
+      } else if (uKind == 2) { // cutting mat: five-centimetre squares, and the small ones only for those who bend down
+        float cell = ${CM.toFixed(4)}; vec2 g = (wp + vec2(20.3125, 14.0625)) / cell; float near = 1.0 - smoothstep(0.05, 0.12, max(fwidth(g.x), fwidth(g.y))), fine = max(gridL(g.x, 0.03), gridL(g.y, 0.03)) * 0.20 * near, bold = max(gridL(g.x / 5.0, 0.014), gridL(g.y / 5.0, 0.014)) * 0.44; vec2 e = abs(wp) - vec2(20.3125, 14.0625); float o_ = max(e.x, e.y), inside = step(o_, 0.02), frame = 1.0 - smoothstep(0.045, 0.045 + fwidth(o_) * 1.5, abs(o_));
+        col = mix(col, uStain, 0.38 * crisp(q.b)); vec2 sq = floor(g / 5.0); col *= 1.0 + 0.035 * (mod(sq.x + sq.y, 2.0) * 2.0 - 1.0) * inside; col = mix(col, uInkB, b * 0.55); col = mix(col, uInkA, max(max(fine, bold) * inside, max(frame * 0.8, a * 0.92)));
+      } else if (uKind == 4) { // edges of paper: a few drawn leaves stand for all of them
+        float x = wp.y / 9.0 + 0.35 * sin(wp.x * 0.55 + wp.y * 0.02), f = fract(x), id = floor(x), w = fwidth(x), k = fract(sin(id * 12.9898) * 43758.5453); float ln = (1.0 - smoothstep(0.05 + 0.05 * k, 0.05 + 0.05 * k + w * 1.5, abs(f - 0.5))) * smoothstep(0.75, 0.3, w); col = mix(col, uStain, 0.18 * step(0.55, k) + ln * (0.35 + 0.3 * k));
+      } else {                 // birch: long strokes that follow the grain
+        float n = texture2D(tNoise, vec2(wp.x * 0.012, wp.y * 0.10)).r * 7.0, f = abs(fract(n) - 0.5); col = mix(col, uStain, 0.34 * (1.0 - smoothstep(0.05, 0.05 + fwidth(n) * 1.2, f)) * smoothstep(0.6, 0.2, fwidth(n))); col = mix(col, uStain, 0.5 * edge(1.32, abs(wp.y))); col = mix(col, uInkA, a); col = mix(col, uInkB, b);
       }
       diffuseColor.rgb = col;`,
-    fragRough: /* glsl */`
-      if (uKind == 1) {
-        roughnessFactor = clamp(roughnessFactor + 0.16 * gL.x + 0.35 * gL.y, 0.1, 1.0); metalnessFactor *= 1.0 - max(gL.y * 0.9, gL.z);
-      } else if (uKind == 2) {
-        roughnessFactor = clamp(roughnessFactor + 0.12 * gL.x - 0.10 * gL.z + 0.2 * gL.y, 0.1, 1.0);
-      } else if (uKind == 3) {
-        roughnessFactor = clamp(roughnessFactor + 0.25 * gL.x, 0.1, 1.0);
-      }
-`,
-    fragNormal: /* glsl */`{ vec3 sx_ = dFdx(-vViewPosition), sy_ = dFdy(-vViewPosition); vec3 r1_ = cross(sy_, normal), r2_ = cross(normal, sx_); float dt_ = dot(sx_, r1_); float hx_ = dFdx(gBump) * 0.03, hy_ = dFdy(gBump) * 0.03; normal = normalize(abs(dt_) * normal - sign(dt_) * (hx_ * r1_ + hy_ * r2_)); vec3 nw_ = vec3(gSlope.x, 0.0, gSlope.y); normal = normalize(normal + (viewMatrix * vec4(nw_, 0.0)).xyz * 0.5); if (uKind == 4) { vec3 up_ = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz; normal = normalize(normal + (up_ - normal * dot(up_, normal)) * gL.x * 0.45); } }`,
+    fragRough: 'if (uKind == 1) metalnessFactor *= 1.0 - max(a, b);',
   };
-  return skin(m, patch);
+  const r = skin(m, patch); r.userData.ink = o.ink ?? 0.4; return r;
 }

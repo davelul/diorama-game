@@ -1,7 +1,7 @@
 /** The desk itself: walnut top with everything that has been spilled on it, the drawers, and the room behind — window, rain, moon, shelf, cat. */
 import * as THREE from 'three';
 import { Batch, ball, box, cyl, lathe, mat, tube, type V3 } from '@/kit';
-import type { Patch } from '@/render/patch';
+import { PAINTED_SKY_GLSL, PAINTED_SKY_UNIFORMS } from '@/render/painted';
 import { LAYER, U } from '@/render/shared';
 import type { ArtContext } from '../types';
 import { BOUNDS, PROPS } from './land';
@@ -10,30 +10,17 @@ import { cap, clay, ell, smax, smin } from './sculpt';
 
 /** how far down the floor is: a desk is 75 cm high */
 export const FLOOR = -46.5;
-const NOISE = 'float wsH(float n){ return fract(sin(n * 91.345) * 47453.5453); }';
 
-/** solid walnut in six boards; the grain runs through, so the ends show rings */
-function walnut(): THREE.MeshPhysicalMaterial {
-  const c = PROPS.saucer; const p: Patch = {
-    key: 'wsWalnut', fragPars: `${NOISE} float dR, dC;
-      float wsRing(vec2 p, vec2 c, float r, float w){ float d = abs(length(p - c) - r), n = texture2D(tNoise, p * 0.11).r, n2 = texture2D(tNoise, p * 0.55).g; return smoothstep(w, w * 0.45, d) * (0.45 + 0.75 * smoothstep(w * 0.4, w, d)) * smoothstep(0.30, 0.52, n + 0.16 * n2); }`,
-    fragColor: /* glsl */`vec3 P = vWPos; float bw = 8.75, bz = (P.z + 26.25) / bw, id = floor(bz), jd = (0.5 - abs(fract(bz) - 0.5)) * bw; vec3 q = vec3(P.x + id * 41.0, P.y * mix(1.0, -1.0, step(0.5, wsH(id + 3.0))), (fract(bz) - 0.5) * bw);
-      vec2 pith = vec2(-2.2 - 3.4 * wsH(id + 1.0), (wsH(id + 7.0) - 0.5) * 6.4); float w1 = texture2D(tNoise, vec2(q.x * 0.0046 + id * 0.31, 0.13 + id * 0.17)).r - 0.5, w2 = texture2D(tNoise, vec2(q.x * 0.019, (q.y + q.z) * 0.021 + id * 0.2)).g - 0.5, w3 = texture2D(tNoise, vec2(q.x * 0.07, (q.y + q.z) * 0.09)).r - 0.5;
-      float R = length((q.yz - pith) * vec2(1.0, 0.86) + vec2(w1 * 5.0, w1 * 2.6) + w3 * 0.22) * 2.3 + w2 * 1.7, f = fract(R), rw = 0.45 + 0.9 * wsH(floor(R) + id * 5.0), fw = fwidth(R); float late = smoothstep(0.18, 0.92, f) * smoothstep(1.0, 0.95 - 0.5 * fw, f) * rw; late = mix(late, 0.42, smoothstep(0.35, 0.95, fw));
-      float fib = texture2D(tNoise, vec2(q.x * 0.075, (q.y + q.z) * 1.9 + id * 0.3)).b, fine = texture2D(tNoise, vec2(q.x * 0.19, (q.y * 1.1 + q.z) * 6.1)).b, pore = texture2D(tNoise, vec2(q.x * 0.45, (q.y + q.z) * 9.0)).b, big = texture2D(tNoise, vec2(q.x * 0.006 + id * 0.41, q.z * 0.03)).r;
-      vec3 A = vec3(0.020, 0.0092, 0.0050), B = vec3(0.078, 0.036, 0.0165), C = vec3(0.150, 0.076, 0.036); vec3 col = mix(B, C, clamp(big * 1.5 - 0.35 + (fib - 0.5) * 0.7, 0.0, 1.0)); col = mix(col, A, late * 0.62); col *= 0.80 + 0.36 * fine; float po = smoothstep(0.66, 0.86, pore) * (0.35 + 0.65 * late); col = mix(col, A * 0.55, po * 0.55); col *= 0.88 + 0.26 * wsH(id + 11.0);
-      vec3 vd = normalize(cameraPosition - P); float fig = texture2D(tNoise, vec2(q.x * 0.05 + vd.x * 0.09, q.z * 0.02 + id * 0.3 + vd.z * 0.05)).g; col *= 0.86 + 0.30 * smoothstep(0.25, 0.8, fig);
-      float jn = smoothstep(0.035, 0.008, jd); col *= 1.0 - 0.75 * jn;
-      // a working life: rings, a burn, ink, pale rubbed patches along the front edge
-      float up = smoothstep(0.7, 1.0, vWNrm.y); vec2 X = P.xz; float cof = max(wsRing(X, vec2(${(c.x - 7.2).toFixed(2)}, ${(c.z + 3.4).toFixed(2)}), 2.55, 0.17), wsRing(X, vec2(${(c.x - 5.4).toFixed(2)}, ${(c.z + 5.6).toFixed(2)}), 2.6, 0.14) * 0.7); cof = max(cof, wsRing(X, vec2(-23.4, -3.6), 2.5, 0.15) * 0.6); col = mix(col, vec3(0.021, 0.0085, 0.0038), cof * 0.82 * up);
-      float heat = smoothstep(2.4, 1.5, length((X - vec2(-25.5, 14.6)) * vec2(1.0, 0.94) + texture2D(tNoise, X * 0.08).r)) * up; col = mix(col, col * 1.5 + vec3(0.05, 0.045, 0.04), heat * 0.35);
-      float rub = smoothstep(22.0, 26.2, P.z) * smoothstep(0.38, 0.68, texture2D(tNoise, X * 0.035).r + 0.18 * fib) * up; col = mix(col, vec3(0.20, 0.112, 0.060) * (0.75 + 0.4 * fine), rub * 0.5);
-      float sw = texture2D(tNoise, X * 0.02).r; float scr = smoothstep(0.80, 0.86, texture2D(tNoise, vec2(dot(X, vec2(0.96, 0.28)) * 0.012, dot(X, vec2(-0.28, 0.96)) * 1.7)).b) * smoothstep(0.45, 0.65, sw); scr = max(scr, smoothstep(0.82, 0.88, texture2D(tNoise, vec2(dot(X, vec2(0.8, -0.6)) * 0.016 + 0.4, dot(X, vec2(0.6, 0.8)) * 1.3)).b) * smoothstep(0.5, 0.68, 1.0 - sw)); col = mix(col, vec3(0.20, 0.118, 0.068), scr * 0.32 * up);
-      float dust = texture2D(tNoise, X * 0.09).r * up; dR = 0.27 + 0.10 * late + 0.22 * po + 0.14 * dust + 0.30 * rub + 0.12 * heat + 0.25 * scr - 0.06 * cof; dC = (1.0 - 0.75 * rub) * (1.0 - 0.6 * scr) * (1.0 - 0.8 * jn); diffuseColor.rgb = col;`,
-    fragRough: 'roughnessFactor = clamp(dR + 0.12, 0.1, 1.0);',
-    fragPhys: 'material.clearcoat *= dC; material.clearcoatRoughness = clamp(dR * 0.62, 0.08, 1.0);',
-  };
-  return skin(new THREE.MeshPhysicalMaterial({ roughness: 0.5, clearcoat: 0.26, clearcoatRoughness: 0.24, specularIntensity: 0.55 }), p);
+/** six boards in three honey browns, the grain drawn with a brush: long lines that open like flames, and never where the eye wants rest */
+function boards(): THREE.MeshStandardMaterial {
+  const c = PROPS.saucer; return skin(new THREE.MeshStandardMaterial({ roughness: 0.62 }), { key: 'wsBoards', fragPars: `float wsH(float n){ return fract(sin(n * 91.345) * 47453.5453); }
+      float wsRing(vec2 p, vec2 c, float r, float w, float from, float to){ vec2 d = p - c; float k = abs(length(d) - r), a = fract(atan(d.y, d.x) / 6.28318), e = fwidth(k); return (1.0 - smoothstep(w - e, w + e, k)) * step(from, a) * step(a, to); }`,
+    fragColor: /* glsl */`vec3 P = vWPos; float bw = 8.75, bz = (P.z + 26.25) / bw, id = floor(bz), fz = fract(bz), jd = (0.5 - abs(fz - 0.5)) * bw, side = P.y < -0.25 ? 1.0 : 0.0; float t = wsH(id + 4.0);
+      vec3 col = t < 0.34 ? vec3(0.450, 0.205, 0.088) : t < 0.67 ? vec3(0.510, 0.245, 0.108) : vec3(0.400, 0.178, 0.082);
+      float n = texture2D(tNoise, vec2(P.x * 0.0052 + id * 0.37, (P.z + P.y) * 0.030 + id * 0.21)).r * 9.0, w = fwidth(n), k = abs(fract(n) - 0.5), on = smoothstep(0.42, 0.50, texture2D(tNoise, vec2(P.x * 0.011 + 0.4, P.z * 0.05 + id * 0.3)).r);
+      float ln = (1.0 - smoothstep(0.055 * on, 0.055 * on + w * 1.4, k)) * on * smoothstep(0.7, 0.2, w); col = mix(col, vec3(0.235, 0.088, 0.055), ln * 0.55); float tone = smoothstep(0.5 - w, 0.5 + w, fract(n * 0.5)); col *= 1.0 + 0.05 * (tone * 2.0 - 1.0);
+      vec2 X = P.xz; float up = 1.0 - side; vec2 c0 = vec2(${(c.x - 7.4).toFixed(2)}, ${(c.z + 2.6).toFixed(2)}); float cof = max(wsRing(X, c0, 2.3, 0.13, 0.08, 0.93), wsRing(X, vec2(-24.6, 11.9), 2.0, 0.12, 0.2, 1.0)); col = mix(col, vec3(0.205, 0.075, 0.045), cof * 0.7 * up);
+      col = mix(col, vec3(0.155, 0.058, 0.045), 1.0 - smoothstep(0.045, 0.045 + fwidth(P.z) * 1.4, jd)); diffuseColor.rgb = col;` });
 }
 
 function top(): THREE.BufferGeometry {
@@ -61,37 +48,29 @@ function carcass(b: Batch, g: THREE.Group): void {
   const lg = new THREE.Group(); lg.userData.noFit = true; const wm = mat('wood.walnut'); for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const l = new THREE.Mesh(lathe([[0, FLOOR + 12], [1.0, FLOOR + 12], [1.25, FLOOR + 15], [0.95, FLOOR + 17], [1.9, -14], [2.1, -12.6], [2.1, -10], [0, -10]], 20).toBuffer(), wm); l.position.set(sx * 26.2, 0, sz > 0 ? 22.6 : -21); lg.add(l); } lg.traverse((o) => { o.userData.noFit = true; }); g.add(lg);
 }
 
-/** what the window shows: weather at infinity, seen through rain on the pane */
+/** What the window shows: the painted sky of the hour, three rows of roofs, a moon, and light that slides down the glass. */
 function pane(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({ name: 'ws-window', uniforms: { uTime: U.uTime, uNight: U.uNight, uDay: U.uDay, tNoise: U.tNoise, uTop: U.uSkyTop, uMid: U.uSkyMid, uLow: U.uSkyLow, uSun: U.uSunColor, uCamPos: U.uCamPos, uMoon: { value: 1 }, uGold: { value: 0 } },
-    vertexShader: 'varying vec3 vW; varying vec2 vP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vP = position.xy; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: /* glsl */`precision highp float; varying vec3 vW; varying vec2 vP; uniform float uTime, uNight, uMoon, uGold; uniform sampler2D tNoise; uniform vec3 uTop, uMid, uLow, uSun, uCamPos;
-      vec3 h3(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
-      vec3 outside(vec2 v){ // the view is pinned to the frame (with a little parallax), so that every camera gets sky, moon and rooftops
-        float y = v.y, a = v.x; vec3 c = mix(uLow, uMid, smoothstep(-0.02, 0.32, y)); c = mix(c, uTop, smoothstep(0.2, 0.9, y)) * mix(1.9, 0.55, uNight);
-        float cl = texture2D(tNoise, vec2(a * 0.09 + uTime * 0.0012, y * 0.16)).r; c *= mix(0.62 + 0.75 * cl, 0.72 + 0.6 * cl, uNight); c = mix(c, vec3(0.42, 0.72, 1.25), (1.0 - uNight) * 0.75 * smoothstep(0.52, 0.36, cl) * smoothstep(0.1, 0.4, y));
-        vec2 m = vec2(a - 0.06, y - 0.225); float r = length(m), cr = texture2D(tNoise, m * 4.6 + 0.21).r; float disc = smoothstep(0.044, 0.041, r); c += uMoon * vec3(0.80, 0.88, 1.0) * (disc * (0.75 + 1.25 * smoothstep(0.30, 0.66, cr)) * mix(1.0, 0.72, smoothstep(0.02, 0.044, r)) + 0.30 * exp(-r * 7.0) + 0.08 * exp(-r * 2.4)) * (0.55 + 0.45 * smoothstep(0.42, 0.75, 1.0 - cl));
-        c += uGold * vec3(1.6, 0.86, 0.36) * exp(-pow(length(vec2(a + 0.30, (y - 0.55) * 1.2)) * 1.9, 2.0)) * 1.5;
-        // roofs and trees across the yard
-        float roof = 0.03 + 0.07 * step(0.45, fract(a * 1.3 + 0.2)) + 0.05 * abs(fract(a * 2.6) - 0.5) + 0.03 * texture2D(tNoise, vec2(a * 0.6, 0.3)).g, tree = 0.02 + 0.26 * smoothstep(0.42, 0.75, texture2D(tNoise, vec2(a * 0.35 + 0.1, 0.7)).r) * (0.8 + 0.4 * texture2D(tNoise, vec2(a, y) * 1.6).a);
-        float leaf = texture2D(tNoise, vec2(a, y) * 2.3).g; vec3 yard = tree > roof ? mix(vec3(0.10, 0.17, 0.05), vec3(0.62, 0.66, 0.20), smoothstep(0.35, 0.75, leaf)) : mix(vec3(0.62, 0.44, 0.24) * (0.7 + 0.6 * step(0.5, fract(a * 1.3 + 0.2))), vec3(0.50, 0.19, 0.10), smoothstep(roof - 0.05, roof - 0.045, y)); { vec2 fc = vec2(a * 13.0, y * 17.0), fg = abs(fract(fc) - 0.5); vec3 fh = h3(floor(fc) + 3.0); if (tree <= roof && y < roof - 0.055) yard *= mix(1.0, 0.42 + 0.5 * fh.y * fh.y, smoothstep(0.30, 0.26, max(fg.x * 1.3, fg.y)) * step(0.25, fh.x)); } yard = mix(yard, uLow, 0.22) * (0.9 + 0.8 * uGold);
-        c = mix(c, mix(yard, uLow * 0.045, smoothstep(0.1, 0.7, uNight)), smoothstep(0.02, -0.02, y - max(roof, tree))); vec2 wc = vec2(a * 16.0, y * 34.0), wi = floor(wc); vec3 h = h3(wi + 7.0); float lit = step(0.80, h.x) * step(y, roof - 0.02) * step(0.0, y + 0.06); vec2 wf = abs(fract(wc) - 0.5); c += lit * smoothstep(0.34, 0.28, max(wf.x * 1.4, wf.y)) * vec3(1.0, 0.62, 0.26) * uNight * 1.1 * h.y; return c;
-      }
-      // drops: a still layer that creeps, and runners that wipe a track
-      vec3 drops(vec2 p){ vec3 o = vec3(0.0);
-        for (int k = 0; k < 2; k++) { float s = k == 0 ? 1.7 : 3.1; vec2 g = p * s, i = floor(g), f = fract(g) - 0.5; vec3 h = h3(i + float(k) * 31.0); vec2 q = f - (h.xy - 0.5) * 0.55; q.x += 0.06 * sin(f.y * 9.0 + h.z * 20.0); float R = 0.10 + 0.20 * h.z * h.z, l = length(q * vec2(1.0, 0.82)), on = smoothstep(0.0, 0.2, fract(h.x * 7.0 + uTime * 0.013 * (0.5 + h.y))); float m = smoothstep(R, R * 0.55, l) * on; o.xy += q / R * m; o.z = max(o.z, m); }
-        vec2 g = p * vec2(0.55, 0.13); float col = floor(g.x), hc = h3(vec2(col, 3.0)).x; g.y += uTime * (0.05 + 0.10 * hc) + hc * 9.0; float cy = floor(g.y); vec3 h = h3(vec2(col, cy)); vec2 f = vec2(fract(g.x) - 0.5, fract(g.y)); float wob = 0.16 * sin(p.y * 0.9 + h.x * 30.0) + 0.05 * sin(p.y * 3.1), yy = 0.5; vec2 q = vec2((f.x - (h.x - 0.5) * 0.4 - wob * 0.4) / 0.55, (f.y - yy) / 0.13); float R = 0.17 + 0.12 * h.y, l = length(q * vec2(1.0, 0.72)), m = smoothstep(R, R * 0.6, l); float tr = smoothstep(0.09, 0.03, abs(q.x)) * smoothstep(0.0, 0.8, q.y) * smoothstep(3.6, 0.6, q.y); vec2 b = vec2(q.x, fract(p.y * 1.6 + h.x) - 0.5); float bd = smoothstep(0.10, 0.05, length(b * vec2(1.0, 0.7))) * tr; o.xy = mix(o.xy, q / R, m) + vec2(q.x * 3.0, 0.0) * tr * 0.4; o.z = max(max(o.z * (1.0 - tr), m), bd); return o; }
-      void main(){ vec3 d = normalize(vW - uCamPos), D = drops(vP); vec3 c = outside(vec2((vW.x + 22.0) / 58.0, (vW.y - 8.5) / 58.0) + 0.14 * vec2(d.x, d.y) / max(-d.z, 0.3) - D.xy * 0.34 * D.z); float mist = texture2D(tNoise, vP * 0.03).r; c = mix(c, (uMid + uLow) * 0.22, 0.10 + 0.18 * smoothstep(0.45, 0.75, mist) * (1.0 - D.z)); float hi = smoothstep(0.55, 0.95, dot(normalize(vec3(D.xy, 0.8)), normalize(vec3(-0.5, 0.7, 0.5)))) * D.z; c += hi * (uMid * 0.55 + uGold * vec3(1.0, 0.6, 0.3) * 0.5); c *= 1.0 - 0.35 * smoothstep(0.55, 0.95, length(D.xy)) * D.z; gl_FragColor = vec4(max(c, vec3(0.0)), 1.0); }` });
+  const m = new THREE.ShaderMaterial({ name: 'ws-window', uniforms: { ...PAINTED_SKY_UNIFORMS, uNight: U.uNight, uLow: U.uSkyLow, uMid: U.uSkyMid, uCamPos: U.uCamPos, uMoon: { value: 1 } },
+    vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: /* glsl */`varying vec3 vW; uniform vec3 uLow, uMid, uCamPos; uniform float uMoon, uNight; ${PAINTED_SKY_GLSL}
+      float h1(float n){ return fract(sin(n * 91.345) * 47453.5453); }
+      float roofs(float x, float s, float o){ float i = floor(x * s), f = fract(x * s), h = h1(i + o), g = 0.5 - abs(f - 0.5); return 0.35 * h + (h1(i + o + 5.0) > 0.45 ? g * 0.7 : 0.12) + (step(0.62, f) * step(f, 0.74)) * step(0.5, h) * 0.32; }
+      void main(){ vec3 d = normalize(vW - uCamPos); vec2 v = vec2((vW.x + 22.0) / 48.0, (vW.y - 3.0) / 48.0) + 0.10 * vec2(d.x, d.y) / max(-d.z, 0.3); vec3 c = paintedSky(normalize(vec3(v.x * 0.9, 0.02 + v.y * 0.62, -1.0)));
+        vec2 mo = v - vec2(0.22, 0.60); float r = length(mo), w = fwidth(r); c += uMoon * vec3(0.95, 0.92, 0.72) * (1.6 * (1.0 - smoothstep(0.062 - w, 0.062 + w, r)) + 0.10 * (1.0 - smoothstep(0.105 - w, 0.105 + w, r)));
+        for (int k = 0; k < 3; k++) { float s = 7.0 - float(k) * 1.6, top_ = 0.24 - 0.07 * float(k) + 0.10 * roofs(v.x + float(k) * 0.37, s, float(k) * 17.0), w2 = fwidth(v.y); vec3 day = mix(vec3(0.42, 0.50, 0.72), vec3(0.62, 0.26, 0.22), float(k) * 0.5), roof = mix(mix(uLow, day, 0.45 + 0.25 * float(k)), mix(uMid * 0.55, vec3(0.03, 0.035, 0.09), 0.35 + 0.3 * float(k)), smoothstep(0.1, 0.8, uNight)); c = mix(c, roof, 1.0 - smoothstep(top_ - w2, top_ + w2, v.y));
+          vec2 q = vec2(v.x * 34.0 + float(k) * 3.0, v.y * 26.0), i = floor(q), f = abs(fract(q) - 0.5); float on = step(0.66, h1(i.x * 3.1 + i.y * 17.7 + float(k) * 5.0)) * step(v.y, top_ - 0.05); c = mix(c, vec3(1.5, 0.86, 0.34), on * step(f.x, 0.22) * step(f.y, 0.28) * smoothstep(0.3, 0.7, uNight)); }
+        float g = vW.x * 0.8 + vW.y, s1 = fract((g + 6.0) / 26.0), w3 = fwidth(g) / 26.0; float gl = smoothstep(0.30 - w3, 0.30 + w3, s1) * (1.0 - smoothstep(0.46 - w3, 0.46 + w3, s1)) + smoothstep(0.50 - w3, 0.50 + w3, s1) * (1.0 - smoothstep(0.53 - w3, 0.53 + w3, s1)); c += gl * (uMid * 0.10 + 0.015);
+        gl_FragColor = vec4(c, 1.0); }` }); m.userData.ink = 0; return m;
 }
 
 export interface Room { update(dt: number, t: number, day: number, night: number): void }
 /** Wall, window and sill, a shelf with a cabinet on it, and someone asleep in the window. All of it out of focus, none of it in the way: front faces only. */
 export function room(ctx: ArtContext, g: THREE.Group): Room {
   const r = new THREE.Group(); r.name = 'room'; const Z = -33.5, X0 = -46, X1 = 2, Y0 = 3.2, Y1 = 50; const b = new Batch({ seed: 'room', ground: null, castShadow: false, ao: 0.7 });
-  const wall = skin(new THREE.MeshStandardMaterial({ color: '#4d6a5d', roughness: 0.92 }), { key: 'wsWall', fragColor: /* glsl */`vec2 w = vWPos.xy; float n = texture2D(tNoise, w * 0.02).r; vec2 k = vec2(w.x / 5.0, w.y / 7.0); k.x += 0.5 * mod(floor(k.y), 2.0); vec2 f = fract(k) - 0.5; float a = atan(f.y * 1.4, f.x), rr = length(f * vec2(1.0, 1.4)); float leaf = smoothstep(0.03, 0.0, abs(rr - 0.24 - 0.09 * cos(a * 4.0)) - 0.012) + smoothstep(0.02, 0.0, rr - 0.05); diffuseColor.rgb *= 0.82 + 0.36 * n; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.55 + vec3(0.02, 0.018, 0.008), leaf * 0.55); if (w.y < 0.6) diffuseColor.rgb = vec3(0.13, 0.115, 0.095) * (0.85 + 0.3 * n);` });
+  const wall = skin(new THREE.MeshStandardMaterial({ color: '#5f9488', roughness: 0.95 }), { key: 'wsWall', fragColor: /* glsl */`vec2 w = vWPos.xy, k = vec2(w.x / 9.0, w.y / 12.0); k.x += 0.5 * mod(floor(k.y), 2.0); vec2 f = (fract(k) - 0.5) * vec2(9.0, 12.0); float a = atan(f.y, f.x), l = length(f), e = l - 2.3 * abs(cos(a * 2.0)) - 0.35, aa = fwidth(l); diffuseColor.rgb *= 1.0 + 0.20 * (1.0 - smoothstep(-aa, aa, e)); if (w.y < 0.6) diffuseColor.rgb = vec3(0.62, 0.52, 0.38); ` }); wall.userData.ink = 0;
   const quad = (x0: number, x1: number, y0: number, y1: number, z: number, m: THREE.Material): THREE.Mesh => { const q = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), m); q.position.set((x0 + x1) / 2, (y0 + y1) / 2, z); return q; };
   const S = 130; r.add(quad(-S, X0 - 1, FLOOR, 95, Z, wall), quad(X1 + 1, S, FLOOR, 95, Z, wall), quad(X0 - 1, X1 + 1, FLOOR, Y0 - 1, Z, wall), quad(X0 - 1, X1 + 1, Y1 + 1, 95, Z, wall));
-  const pm = pane(), P = 'wood.paint.new', w = '#e4dccb', cx = (X0 + X1) / 2, W = X1 - X0; r.add(quad(X0, X1, Y0, Y1, Z - 2.6, pm));
+  const pm = pane(), P = 'wood.paint.new', w = '#fff4de', cx = (X0 + X1) / 2, W = X1 - X0; r.add(quad(X0, X1, Y0, Y1, Z - 2.6, pm));
   // casing, two sashes of six, the sill that carries the cat
   for (const [x, y, sx, sy, sz, z] of [[X0 - 1.6, 26, 3.4, 52, 1.6, 0.2], [X1 + 1.6, 26, 3.4, 52, 1.6, 0.2], [cx, Y1 + 1.6, W + 8, 3.6, 2.0, 0.4], [cx, 26, 2.6, 48, 2.4, -1.2], [X0 + 0.7, 26, 1.6, 48, 2, -1.6], [X1 - 0.7, 26, 1.6, 48, 2, -1.6]]) b.add(box(sx, sy, sz, { bevel: 0.25 }), P, { at: [x, y, Z + z], color: w });
   for (const s of [-1, 1]) for (const y of [18.4, 33.8]) b.add(box(W / 2 - 2, 0.9, 1.1, { bevel: 0.2 }), P, { at: [cx + (s * W) / 4, y, Z - 1.7], color: w }); for (const s of [-1, 1]) b.add(box(0.8, 46, 1.0, { bevel: 0.2 }), P, { at: [cx + (s * W) / 4, 26, Z - 1.7], color: w });
@@ -101,15 +80,7 @@ export function room(ctx: ArtContext, g: THREE.Group): Room {
   cabinet(b, [11.6, sy + 0.55, Z + 4.8], 0.84); const cols = ['#5b2f28', '#33473f', '#8a6a35', '#2c3a55', '#6b2f33', '#b9a98a', '#3b4a3a', '#7a4a2a']; let bx = 18.6; for (let k = 0; k < 14; k++) { const t = b.rng.range(1.0, 2.1), h = b.rng.range(7, 11.5); b.add(box(t, h, 6.4, { bevel: 0.12 }), 'linen', { at: [bx + t / 2, sy + 0.55 + h / 2, Z + 3.9], color: cols[(k * 5) % 8], rot: [0, 0, k === 8 ? -0.2 : 0] }); bx += t + (k === 8 ? 1.4 : 0.08); }
   theCat(b, [-21.0, 2.6, Z + 3.2]); const built = b.build(); r.add(built.group);
   r.traverse((o) => { o.userData.noFit = true; o.castShadow = false; }); g.add(r); built.install(ctx.engine);
-  return { update(dt, t, day, night) { built.update(dt, t, night); pm.uniforms.uMoon.value = Math.max(0, night * 1.25 - 0.25); pm.uniforms.uGold.value = Math.max(0, Math.min(1, 1 - (day - 0.35) * 4.5)) + Math.max(0, (day - 0.93) / 0.07) * 0.55; } };
-}
-
-/** The shadow of the window bars on the desk: the real bars, slid along the light to just in front of it (the shadow frustum hugs the desk). */
-export function bars(g: THREE.Group): { update(sun: THREE.Vector3, on: boolean): void } {
-  const geo: THREE.BufferGeometry[] = []; const add = (w: number, h: number, x: number, y: number): void => { geo.push(new THREE.PlaneGeometry(w, h).translate(x, y, -33)); }; for (const x of [-70, -44.5, -19, 6.5, 32]) add(2.0, 130, x, 50); for (const y of [2, 18.4, 34, 50, 66, 82]) add(150, 0.9, -19, y);
-  const P: number[] = [], I: number[] = []; for (const q of geo) { const o = P.length / 3; P.push(...(q.attributes.position.array as Float32Array)); for (const i of q.index!.array) I.push(i + o); q.dispose(); } const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); m.setIndex(I);
-  const o = new THREE.Mesh(m, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); o.layers.set(LAYER.SHADOW); o.castShadow = true; o.frustumCulled = false; o.matrixAutoUpdate = false; o.userData.noFit = true; o.name = 'window-bars'; g.add(o);
-  return { update(d, on) { o.visible = on; if (!on) return; const D = Math.abs(d.x) * 30 + d.y * 17 + Math.abs(d.z) * 26 + 1.5; o.matrix.set(1 - d.x * d.x, -d.x * d.y, -d.x * d.z, d.x * D, -d.y * d.x, 1 - d.y * d.y, -d.y * d.z, d.y * D, -d.z * d.x, -d.z * d.y, 1 - d.z * d.z, d.z * D, 0, 0, 0, 1); o.matrixWorldNeedsUpdate = true; } };
+  return { update(dt, t, day, night) { built.update(dt, t, night); pm.uniforms.uMoon.value = Math.max(0, night * 1.6 - 0.6); void day; } };
 }
 
 /** twelve windows, twelve weathers */
@@ -143,5 +114,5 @@ function theCat(b: Batch, at: V3): void {
 }
 
 export function desk(g: THREE.Group, b: Batch): void {
-  const t = new THREE.Mesh(top(), walnut()); t.receiveShadow = t.castShadow = true; t.name = 'desk-top'; g.add(t); const c = new Batch({ seed: 'carcass', ground: null, ao: 0.6 }); carcass(c, g); g.add(c.build().group);
+  const t = new THREE.Mesh(top(), boards()); t.receiveShadow = t.castShadow = true; t.name = 'desk-top'; g.add(t); const c = new Batch({ seed: 'carcass', ground: null, ao: 0.6 }); carcass(c, g); g.add(c.build().group);
 }
