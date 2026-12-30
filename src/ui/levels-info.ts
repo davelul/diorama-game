@@ -37,5 +37,6 @@ export const isBuilt = hasLevel;
 void s;
 /** Photographs are optional: `public/previews/<id>.jpg`. Resolves false when there is none (the engraved emblem stays). */
 const shots = new Map<LevelId, Promise<boolean>>();
-export const previewUrl = (id: LevelId): string => `${import.meta.env.BASE_URL}previews/${id}.jpg`;
+/** Absolute: a relative address inside a CSS variable is read from the stylesheet's folder, not the page's. */
+export const previewUrl = (id: LevelId): string => new URL(`${import.meta.env.BASE_URL}previews/${id}.jpg`, document.baseURI).href;
 export function hasPreview(id: LevelId): Promise<boolean> { let r = shots.get(id); if (!r) shots.set(id, (r = new Promise((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth > 1); i.onerror = () => res(false); i.src = previewUrl(id); }))); return r; }
