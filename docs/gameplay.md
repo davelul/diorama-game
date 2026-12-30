@@ -45,14 +45,14 @@ Three levels, then one of two branches. `describeTower()` gives the rows for a c
 
 | Tower | From diorama | Price 1/2/3 | Branch A | Branch B | Air | Good for |
 |---|---|---|---|---|---|---|
-| Watchtower | 1 | 50/45/80 | Marksman's Nest 160 | Pincushion 150 | yes | everything, a little |
+| Watchtower | 1 | 50/45/80 | Marksman's Nest 175 | Pincushion 165 | yes | everything, a little |
 | Thimble Mortar | 1 | 90/75/120 | Bead Hail 200 | Flatiron 210 | no | crowds, queues at barricades |
 | Pin Barricade | 1 | 35/40/65 | Thorns 120 | Flypaper 120 | no | holding pests inside other towers' reach; road plots only |
 | Snow Globe | 2 | 80/65/100 | Blizzard 180 | Frostglass 170 | yes | slowing; +30 % damage from all sources |
-| Toy Box | 2 | 100/80/120 | Nutcracker 200 | Drum Corps 200 | no | soldiers who hold the road |
+| Toy Box | 2 | 90/75/115 | Nutcracker 200 | Drum Corps 200 | no | soldiers who hold the road |
 | Lavender Censer | 3 | 90/75/115 | Mothball 190 | Drowsy Smoke 190 | yes | shells (smoke ignores armour); wings |
 | Money Box | 4 | 80/60/90 | Interest 130 | Magnet 140 | – | early investment |
-| Burning Glass | 5 | 110/90/150 | Prism 240 | Sun Mirror 230 | yes | big single targets, by day |
+| Burning Glass | 5 | 105/85/140 | Prism 220 | Sun Mirror 220 | yes | big single targets, by day |
 | Leyden Jar | 6 | 115/95/145 | Storm Jar 220 | Static Field 210 | yes | dense groups |
 | Music Box | 7 | 80/65/100 | Waltz 160 | Lullaby 160 | – | a cluster of three or more towers |
 
