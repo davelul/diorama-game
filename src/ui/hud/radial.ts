@@ -23,6 +23,7 @@ const HOLD = 0.2, SELL = 0.65;
 /** where the longest names may break */
 const soft = (s: string): string => s.replace('skytterrede', 'skytter\u00adrede');
 export class PlotMenu extends View {
+  private shown = false; private at = { x: 0, y: 0 }; /** where the plate over the build site stands, or null */ get plate(): { x: number; y: number } | null { return this.shown ? this.at : null; }
   private tag!: HTMLButtonElement; private tagKey!: HTMLElement; private tagHow!: HTMLElement; private tagIco!: HTMLElement; private tagTitle!: HTMLElement; private tagSub!: HTMLElement; private ring!: HTMLElement; private items: Item[] = []; private info!: HTMLElement;
   private hi = -1; private plot = -1; private openPlot = -1; private sig = ''; private s: GameState | null = null;
   private heldT = -1; private mustRelease = false; private sellT = 0; private level = 0; private off: () => void; private compact = false; private busy = false;
@@ -153,9 +154,9 @@ export class PlotMenu extends View {
   }
   private sigLvl = -1;
   private updateTag(s: GameState, tw?: Tower): void {
-    const p = this.o.def.plots[this.plot]; const showTag = !!p && !this.open; setHidden(this.tag, !showTag); if (!showTag || !p) return;
+    const p = this.o.def.plots[this.plot]; const showTag = !!p && !this.open; setHidden(this.tag, !showTag); this.shown = showTag; if (!showTag || !p) return;
     const st = s.plots?.[this.plot]; const c = this.o.project(p.x, this.o.def.height(p.x, p.z) + (tw ? 4.4 : 1.9), p.z);
-    this.tag.style.transform = `translate(-50%, -100%) translate(${Math.round(Math.max(118, Math.min(innerWidth - 118, c.x)))}px, ${Math.round(Math.max(64, Math.min(innerHeight - 60, c.y)))}px)`;
+    const at = this.at; at.x = Math.round(Math.max(118, Math.min(innerWidth - 118, c.x))); at.y = Math.round(Math.max(64, Math.min(innerHeight - 60, c.y))); this.tag.style.transform = `translate(-50%, -100%) translate(${at.x}px, ${at.y}px)`;
     const want = st?.want; const cost = want ? st!.cost : tw && tw.level < 3 ? upgradeCost(s, tw) : !tw && p.kind === 'path' ? towerCost(s, 'pins') : 0; const poured = st?.poured ?? 0;
     setHtml(this.tagKey, glyphHtml(this.o.input.glyph(0, 'interact')));
     let title: string, sub = '';
