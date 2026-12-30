@@ -29,8 +29,9 @@ function domes(): { atlas: THREE.DataTexture; geo(seg: number, rings: number): T
     balls.push(L);
   }
   const N = new THREE.Vector3(); const cast = (k: number, x: number, y: number, z: number, n: THREE.Vector3 | null): number => {
-    let best = 0.1, hit = 0; const L = balls[k]; for (let i = 0; i < L.length; i++) { const { c, r } = L[i], b = c[0] * x + c[1] * y + c[2] * z, h = b * b - (c[0] * c[0] + c[1] * c[1] + c[2] * c[2] - r * r); if (h < 0) continue; const t = b + Math.sqrt(h); if (t > best) { best = t; hit = i; } }
-    if (n) { const { c, r, up, deep } = L[hit], w = deep === 2 ? 0.55 : 0.72; n.set((x * best - c[0]) / r * w + up[0] * 0.42 + x * 0.42, (y * best - c[1]) / r * w + up[1] * 0.42 + y * 0.42, (z * best - c[2]) / r * w + up[2] * 0.42 + z * 0.42).normalize(); }
+    let best = 0.1, hit = 0, next = 0.1, other = 0; const L = balls[k]; for (let i = 0; i < L.length; i++) { const { c, r } = L[i], b = c[0] * x + c[1] * y + c[2] * z, h = b * b - (c[0] * c[0] + c[1] * c[1] + c[2] * c[2] - r * r); if (h < 0) continue; const t = b + Math.sqrt(h); if (t > best) { next = best; other = hit; best = t; hit = i; } else if (t > next) { next = t; other = i; } }
+    // every billow keeps its own round light and shade; where two meet the seam is three texels wide, so that no staircase shows
+    if (n) { n.set(0, 0, 0); const s = clamp01((best - next) / 0.045), one = (i: number, t: number, v: number): void => { if (v <= 0) return; const { c, r, up, deep } = L[i], w = (deep === 2 ? 0.80 : 1.0) * v, a = 0.20 * v, f = 0.20 * v; n.x += (x * t - c[0]) / r * w + up[0] * a + x * f; n.y += (y * t - c[1]) / r * w + up[1] * a + y * f; n.z += (z * t - c[2]) / r * w + up[2] * a + z * f; }; one(hit, best, 0.5 + 0.5 * s); one(other, next, 0.5 - 0.5 * s); n.normalize(); }
     return best;
   };
   const W = CELL * 2, px = new Uint8Array(W * W * 4); for (let k = 0; k < KINDS; k++) for (let j = 0; j < CELL; j++) for (let i = 0; i < CELL; i++) {
@@ -104,8 +105,8 @@ export class CloudSea {
           vec4 t = texture2D(tDome, vUv); vec3 n = t.rgb*2.0 - 1.0; n.xz = vec2(n.x*vRot.x - n.z*vRot.y, n.x*vRot.y + n.z*vRot.x); n.y *= vRot.z; n = normalize(n);
           // light on the big form, wobbled by a slow hand; creases fall into shade first. Clouds are always painted with the light from the side: seen from above they would be flat paper otherwise
           vec3 L = normalize(vec3(uCelDir.xz/max(length(uCelDir.xz), 1e-3), min(uCelDir.y/max(length(uCelDir.xz), 1e-3), 0.46)).xzy);
-          float hand = textureLod(tNoise, vP.xz*0.045 + vP.y*0.06, 1.0).r - 0.5, d = dot(n, L)*0.86 + 0.22*(t.a - 0.55) + 0.14*(vH - 0.45) + 0.12*hand, vis = sunShadow(vP); d = min(d, mix(-0.4, 1.0, vis));
-          float w = max(fwidth(d)*0.8, 0.012), a = smoothstep(0.46 - w, 0.46 + w, d), b = smoothstep(0.15 - w, 0.15 + w, d);
+          float hand = textureLod(tNoise, vP.xz*0.045 + vP.y*0.06, 1.0).r - 0.5, d = dot(n, L)*0.86 + 0.30*(t.a - 0.55) + 0.14*(vH - 0.45) + 0.08*hand, vis = sunShadow(vP); d = min(d, mix(-0.4, 1.0, vis));
+          float w = max(fwidth(d)*0.8, 0.012), a = smoothstep(0.60 - w, 0.60 + w, d), b = smoothstep(0.24 - w, 0.24 + w, d);
           float gold = uPkAir.w, night = uPkAir.x; vec3 lit = vec3(0.90, 0.905, 0.92)*uCelKey, low = mix(celShade(vec3(0.84, 0.83, 0.95), 0.3), uPkShade*vec3(0.93, 0.90, 1.04), 0.35);
           vec3 mid = mix(low, lit, 0.62)*mix(vec3(1.02, 0.965, 1.02), vec3(1.10, 0.91, 0.94), gold);   // cream and lilac meet in a rosy half-tone
           low = mix(low, uPkMid*0.86, 0.40*smoothstep(-2.4, -5.4, vP.y)); vec3 c = mix(low, mix(mid, lit, a), b); c *= 1.0 - 0.10*smoothstep(0.42, 0.16, t.a);

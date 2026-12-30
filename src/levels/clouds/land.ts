@@ -1,6 +1,6 @@
 /** 11 · Cloud Isles — the lie of the land: seven islands, their bridges, roads and plots. Pure data and maths, shared by the sim and the art. */
 import type { Bounds, Collider, PathDef, PlotDef } from '../types';
-import type { P2 } from '@/sim/path';
+import { Path, type P2 } from '@/sim/path';
 import { gridHeight, pathPlot, shapeGround } from '../helpers';
 import { clamp, clamp01, fbm2, noise2, smooth } from '@/core/math';
 
@@ -163,7 +163,11 @@ function terrain(x: number, z: number): number {
 }
 export const isleAt = (x: number, z: number): Isle => { let b = ISLES[0], d = 1e9; for (const i of ISLES) { const e = sdRaw(i, x, z); if (e < d) { d = e; b = i; } } return b; };
 /** The land without bridges: what the terrain mesh shows. */
-export const ground = gridHeight(shapeGround(terrain, paths, plots, { shoulder: 1.8, pad: 1.55, padFade: 1.1, profile: (_p, _s, h) => h }), R + 1, R + 1);
+const land_ = shapeGround(terrain, paths, plots, { shoulder: 1.8, pad: 1.55, padFade: 1.1, profile: (_p, _s, h) => h });
+/** the packing case stands level: the slope behind its mouth is dug away, or turf would grow through its floor */
+const CASE = ((): { x: number; z: number; tx: number; tz: number; y: number } => { const q = new Path(paths[0].pts, 3).at(paths[0].gate!.s); return { x: q.x, z: q.z, tx: q.tx, tz: q.tz, y: land_(q.x, q.z) }; })();
+const levelled = (x: number, z: number): number => { const h = land_(x, z), dx = x - CASE.x, dz = z - CASE.z, u = -(dx * CASE.tx + dz * CASE.tz); if (u < 0.1 || u > 4.2) return h; const v = Math.abs(dx * CASE.tz - dz * CASE.tx), k = smooth(0.1, 0.5, u) * smooth(4.2, 3.7, u) * smooth(2.1, 1.7, v); return h + (Math.min(h, CASE.y - 0.16) - h) * k; };
+export const ground = gridHeight(levelled, R + 1, R + 1);
 
 /** ---------- walking ---------- */
 const DECK_UP = 0.07;

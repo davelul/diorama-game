@@ -25,7 +25,7 @@ class Pond {
       fragmentShader: /* glsl */`precision highp float; varying vec3 p; varying float d; uniform vec2 uLip, uMid; ${CEL_GLSL}${SUN_SHADOW_GLSL}
         void main(){
           float w = max(fwidth(d), 0.004), n = textureLod(tNoise, p.xz*0.10 + uTime*0.004, 1.0).r - 0.5, e = d + n*0.20, sh = sunShadow(p); vec2 q = p.xz - uLip; float r = length(q), run = smoothstep(2.8, 0.4, r);
-          vec3 a = mix(vec3(0.13, 0.56, 0.74), vec3(0.24, 0.74, 0.80), smoothstep(-0.95 - w, -0.95 + w, e)); a = mix(a, vec3(0.50, 0.90, 0.86), smoothstep(-0.38 - w, -0.38 + w, e));
+          vec3 a = mix(vec3(0.15, 0.47, 0.88), vec3(0.24, 0.66, 0.95), smoothstep(-0.95 - w, -0.95 + w, e)); a = mix(a, vec3(0.52, 0.86, 0.98), smoothstep(-0.38 - w, -0.38 + w, e));
           // two rings that widen and thin out, one after the other, always from the same spring
           float ink = 0.0, rr = length(p.xz - uMid + vec2(0.35, 0.2)); for (int i = 0; i < 2; i++) { float t = fract(uTime*0.11 + float(i)*0.5), k = 0.045*(1.0 - t)*smoothstep(0.0, 0.1, t); ink = max(ink, smoothstep(k + w, k - w, abs(rr - 0.25 - 1.7*t))*step(0.003, k)); }
           // streaks run to the edge
