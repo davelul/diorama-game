@@ -36,7 +36,7 @@ export class HostRoom {
   get reachable(): boolean { return this.listener?.reachable ?? false; }
   get info(): RoomInfo { return { code: this.code, levelId: this.levelId, difficulty: this.difficulty, mode: this.mode, running: this.run !== null, players: this.players }; }
   get players(): RoomPlayer[] {
-    return this.members.filter((m) => !m.left).flatMap((m) => m.players.map((p, i): RoomPlayer => ({ id: i ? `${m.id}.${i}` : m.id, member: m.id, name: p.name, hero: p.hero, color: m.colors[i], ready: m.ready || m.id === this.selfId, isHost: m.id === this.selfId, ping: Math.round(m.ping), progress: m.progress, away: m.id !== this.selfId && !m.link })));
+    return this.members.filter((m) => !m.left).flatMap((m) => m.players.map((p, i): RoomPlayer => ({ id: i ? `${m.id}.${i}` : m.id, member: m.id, name: p.name, hero: p.hero, color: m.colors[i], ready: m.id === this.selfId || (m.ready && !!m.link), isHost: m.id === this.selfId, ping: Math.round(m.ping), progress: m.progress, away: m.id !== this.selfId && !m.link })));
   }
   private get self(): Member { return this.members[0]; }
   private tell(m: Member, d: Record<string, unknown>): void { m.link?.send('ctl', ctl(d)); }
@@ -93,7 +93,7 @@ export class HostRoom {
   private lost(m: Member): void {
     m.link = null;
     if (this.run) { this.run.session?.detach(m.id); this.barrier(); this.changed(); this.publish(); }
-    else { m.ready = false; m.bye?.(); m.bye = this.clock.after(8000, () => { if (!m.link) this.remove(m); }); this.changed(); }
+    else { m.bye?.(); m.bye = this.clock.after(8000, () => { if (!m.link) this.remove(m); }); this.changed(); }
   }
 
   // ---------- messages ----------

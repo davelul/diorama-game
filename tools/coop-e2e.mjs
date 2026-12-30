@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+/**
+ * Plays online co-op through the real menus in separate browser contexts (WebRTC, introduced by tools/peer-broker.mjs):
+ * room → join by link → ready → run → build → restart → a guest quits → a guest reloads → report → lobby → second run → the host disappears.
+ *   node tools/coop-e2e.mjs [outDir] [--level cove] [--shots]
+ * The game loop runs without drawing, so it is bearable on a software renderer; screenshots draw single frames.
+ */
+import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path'; import { startBroker } from './peer-broker.mjs';
+const { chromium } = createRequire('/')('playwright');
+const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; };
+const out = a[0] && !a[0].startsWith('--') ? a[0] : '/tmp/vitrine-e2e', shots = a.includes('--shots'), level = opt('level', 'cove'); fs.mkdirSync(out, { recursive: true });
+const N = +(process.env.VITRINE_JOBS ?? 3), dir = '/tmp/vitrine-locks'; fs.mkdirSync(dir, { recursive: true }); let mine = null;
+process.on('exit', () => { if (mine) try { fs.rmSync(mine); } catch {} }); process.on('SIGTERM', () => process.exit(1)); process.on('SIGINT', () => process.exit(1));
+while (!mine) { for (let i = 0; i < N && !mine; i++) { const f = path.join(dir, 'slot' + i); try { fs.writeFileSync(f, String(process.pid), { flag: 'wx' }); mine = f; } catch { try { const p = +fs.readFileSync(f, 'utf8'); try { process.kill(p, 0); } catch { fs.rmSync(f); } } catch {} } } if (!mine) await new Promise((r) => setTimeout(r, 500)); }
+const t0 = Date.now(), say = (...x) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6) + 's', ...x); let bad = 0;
+const check = (ok, what, extra = '') => { say(ok ? 'ok  ' : 'FAIL', what, extra); if (!ok) bad++; return ok; }; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const broker = await startBroker(0), base = process.env.VITRINE_URL ?? 'http://127.0.0.1:5173/', errs = new Set();
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const boot = async (p) => { // the real app, with a plain timer in place of drawing
+  await p.waitForFunction(() => !!window.__v); await p.evaluate(async () => { await window.__v.ready; let last = performance.now(); setInterval(() => { const n = performance.now(), dt = Math.min(0.05, (n - last) / 1000); last = n; window.__v.game.tick(dt); }, 33); }); };
+const open = async (who, q = '') => { const p = await (await b.newContext({ viewport: { width: 960, height: 540 } })).newPage(); p.setDefaultTimeout(120000); p.on('pageerror', (e) => errs.add(`${who} ${(e.stack ?? e).toString().slice(0, 700)}`)); p.on('console', (m) => { if (m.type() === 'error' || /\[net\]/.test(m.text())) errs.add(`${who} ${m.text().slice(0, 700)}`); }); await p.goto(`${base}?shot=1&q=low&net=peer&broker=localhost:${broker.port}${q}`); await boot(p); return p; };
+const until = async (p, what, f, ms = 60000, arg) => { const ok = await p.waitForFunction(f, arg, { timeout: ms, polling: 100 }).then(() => true, () => false); if (what) check(ok, what); return ok; };
+const shot = async (p, n) => { if (!shots) return; await p.evaluate(() => { document.getAnimations().forEach((x) => { try { x.finish(); } catch {} }); window.__v.engine.render(); }); await p.screenshot({ path: `${out}/coop-${n}.png` }); say('shot', n); };
+const click = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) throw new Error('nothing to click: ' + s); if (e.disabled) throw new Error('disabled: ' + s); e.click(); }, sel);
+const inRun = (p, what, ms = 180000) => until(p, what, () => { const r = window.__v.game.run; return !!r && !r.over && r.net?.net.phase === 'ok' && r.session.state.tick > 15; }, ms); const inLobby = (p, what, ms = 20000) => until(p, what, () => !window.__v.game.run && !!document.querySelector('.codecard'), ms);
+const see = (p) => p.evaluate(() => { const s = window.__v.game.run.session.state; return { tick: s.tick, towers: s.towers.map((t) => t.type), heroes: s.heroes.map((h) => [h.name, h.state, h.x, h.z]) }; });
+try {
+  const host = await open('Host'); await click(host, '[data-k=online]'); await host.fill('[data-k=name]', 'Host'); await host.evaluate((l) => { window.__v.game.flow.levelId = l; }, level); await click(host, '[data-k=create]'); check(await inLobby(host, 'host opens a room'), 'and sees its code'); const code = (await host.getAttribute('.codecard .tiles', 'aria-label')).replace(/ /g, '');
+  const guest = async (n) => { const p = await open(n, `&join=${code}`); await p.fill('[data-k=name]', n); await click(p, '[data-k=join]'); await inLobby(p, `${n} joins through the link`); return p; }; const g1 = await guest('Kari'), g2 = await guest('Per');
+  check(await host.evaluate(() => document.querySelector('[data-k=act]').disabled), 'start waits for the guests to be ready'); await click(g1, '[data-k=act]'); await click(g2, '[data-k=act]'); await until(host, 'the start button wakes up', () => !document.querySelector('[data-k=act]').disabled, 8000); await shot(host, '1-lobby');
+  await until(host, shots ? 'and stays awake after the host froze for a screenshot' : '', () => !document.querySelector('[data-k=act]').disabled, 40000); await click(host, '[data-k=act]'); await Promise.all([[host, 'host'], [g1, 'Kari'], [g2, 'Per']].map(([p, n]) => inRun(p, `${n} is in the run`))); await sleep(1500);
+  // walk and build with the keyboard, on a guest
+  const x0 = (await see(host)).heroes[1]; await g1.keyboard.down('KeyD'); await sleep(900); await g1.keyboard.up('KeyD'); await sleep(500); const x1 = (await see(host)).heroes[1]; check(Math.hypot(x1[2] - x0[2], x1[3] - x0[3]) > 1.5, "Kari's keys move her hero on the host", Math.hypot(x1[2] - x0[2], x1[3] - x0[3]).toFixed(1) + ' u');
+  await host.evaluate(() => { const r = window.__v.game.run, p = r.def.plots.find((q) => (q.kind ?? 'std') === 'std'), h = r.session.state.heroes[1]; h.x = h.px = p.x + 1.2; h.z = h.pz = p.z + 1.2; r.session.send(0, { t: 'cheat', what: 'gold', v: 2000 }); }); await sleep(900); await g1.keyboard.press('KeyE'); await sleep(500); await shot(g1, '2-hoop'); await g1.keyboard.press('Digit1');
+  await until(g2, 'Kari builds a tower, Per sees it', () => window.__v.game.run.session.state.towers.length === 1, 8000); await host.evaluate(() => window.__v.game.run.session.send(0, { t: 'cheat', what: 'wave', v: 4 })); await sleep(9000); await shot(g1, '3-wave'); check((await g1.evaluate(() => window.__v.game.run.session.state.enemies.length)) > 0, 'Kari sees pests on the road');
+  await g1.keyboard.press('Escape'); await sleep(300); const k0 = (await see(host)).tick; await sleep(1000); check((await see(host)).tick - k0 > 20, "a guest's pause menu does not stop the others"); await g1.keyboard.press('Escape');
+  // restart from the host's pause menu
+  for (const p of [host, g1, g2]) await p.evaluate(() => { window.__old = window.__v.game.run.session; }); await host.keyboard.press('Escape'); await sleep(200); await click(host, '[data-k=restart]'); await sleep(100); await click(host, '[data-k=restart]');
+  await Promise.all([[host, 'host'], [g1, 'Kari'], [g2, 'Per']].map(([p, n]) => until(p, `restart: ${n} is in a fresh run`, () => { const r = window.__v.game.run; return !!r && r.session !== window.__old && r.net?.net.phase === 'ok' && r.session.state.tick > 15; }, 180000))); check((await see(g1)).towers.length === 0, 'with an empty diorama');
+  // one guest quits, one reloads
+  await g2.keyboard.press('Escape'); await sleep(200); await click(g2, '[data-k=quit]'); await sleep(100); await click(g2, '[data-k=quit]'); await until(g2, 'Per quits to the menu', () => !window.__v.game.run && !!document.querySelector('[data-k=play]'), 15000); await until(host, 'his hero leaves the stage', () => window.__v.game.run.session.state.heroes[2].state === 'gone', 15000); await g2.close();
+  await g1.reload(); await boot(g1); await inRun(g1, 'Kari reloads the page and is back in the run'); check((await g1.evaluate(() => window.__v.game.run.session.localSlots.join())) === '1' && (await see(host)).heroes.length === 3, 'as the same hero');
+  // the end, the report, and once more
+  await host.evaluate(() => window.__v.game.run.session.send(0, { t: 'cheat', what: 'win' })); await Promise.all([host, g1].map((p, i) => until(p, `${i ? 'Kari' : 'host'} gets the report`, () => !!document.querySelector('.report'), 30000))); await shot(g1, '4-report');
+  await host.evaluate(() => { const x = [...document.querySelectorAll('.foot button')]; x[x.length - 1].click(); }); await inLobby(host, 'host goes back to the lobby'); await inLobby(g1, 'and Kari comes along');
+  if (await g1.evaluate(() => !!document.querySelector('[data-k=act]'))) await click(g1, '[data-k=act]'); await until(host, 'the start button wakes up again', () => { const x = document.querySelector('[data-k=act]'); return !!x && !x.disabled; }, 8000); await click(host, '[data-k=act]'); await Promise.all([host, g1].map((p, i) => inRun(p, `second run: ${i ? 'Kari' : 'host'}`)));
+  await host.close(); await until(g1, 'the host closes the tab: Kari lands in the menu', () => !window.__v.game.run && !!document.querySelector('[data-k=play]'), 60000); check(await g1.evaluate(() => /host|vert/i.test(document.querySelector('.uislip')?.textContent ?? '')), 'and is told why'); await shot(g1, '5-host-left');
+} catch (e) { bad++; say('FAIL', String(e).slice(0, 900)); for (const [i, c] of b.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: `${out}/coop-fail-${i}.png`, timeout: 60000 }).catch(() => {}); }
+for (const e of errs) if (!/GPU stall|Performance/.test(e)) say('LOG', e);
+await b.close(); broker.close(); say(bad ? `${bad} problem(s)` : 'all good'); process.exit(bad ? 1 : 0);

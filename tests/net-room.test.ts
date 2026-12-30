@@ -90,6 +90,10 @@ describe('run', { timeout: 60000 }, () => {
   it('a host that vanishes without a word is given up on after a while', async () => {
     const w = new World(BAD, 7), [a, b] = await party(w, ['A', 'B']); a.lobby.start(); await w.run(3000); w.pcs = [b]; for (const l of w.net.links) if (l.open) l.drop('lost'); a.lobby['host']!['listener'].close(); await w.run(4000); expect(b.s!.net.phase).toBe('reconnecting'); await w.run(12000); expect(b.s!.net).toMatchObject({ phase: 'ended', error: 'host-left' });
   });
+  it('a hiccup in the lobby does not cost anyone their "ready"', async () => {
+    const w = new World(BAD, 16), [a, b] = await party(w, ['A', 'B']); b.lobby.setReady(true); await w.run(400); expect(a.lobby.state.players[1].ready).toBe(true);
+    for (const l of w.net.links) if (l.open) l.drop('lost'); await w.run(50); expect(a.lobby.state.players[1]).toMatchObject({ ready: false, away: true }); await w.run(4000); expect(a.lobby.state.players[1]).toMatchObject({ ready: true, away: false }); expect(b.lobby.state.players[1].ready).toBe(true);
+  });
   it('a host session thrown away mid-run sends the guests to the lobby instead of leaving them hanging', async () => {
     const w = new World(BAD, 15), [a, b] = await party(w, ['A', 'B']); a.lobby.start(); await w.run(3000); expect(b.playing).toBe(true); a.s!.dispose(); await w.run(800); expect(b.over).toBe(1); expect(b.s!.net.phase).toBe('ended'); expect(b.s!.net.error).toBeUndefined(); expect(a.lobby.state).toMatchObject({ status: 'open', starting: false });
     a.lobby.start(); a.lobby.endRun(); a.lobby.start(); await w.run(3000); expect(b.playing).toBe(true); expect(b.s!.net.phase).toBe('ok'); expect(b.s!.state.tick).toBeGreaterThan(20);

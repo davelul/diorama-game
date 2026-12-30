@@ -32,6 +32,7 @@ session.setInput(slot, input); session.update(dt); view.events(session.drainEven
 |---|---|---|
 | run finished, or the host quits to the lobby | `lobby.endRun()` (it disposes the session) | `lobby.onRunOver()` fires, `session.net.phase === 'ended'` with no `error` |
 | next run | `lobby.setLevel(...)`, `lobby.start()` | `lobby.onLaunch` fires again |
+| restart | `lobby.endRun(); lobby.start()` | `onRunOver`, then `onLaunch` |
 | leave for good | `lobby.leave()`: the room closes for all | `lobby.leave()`: the others play on |
 | connection trouble | `session.net.players[i].link` | `session.net.phase` is `'lagging'` or `'reconnecting'`; it heals by itself |
 | the room is lost | – | `phase 'ended'` with `error`; `lobby.state.status 'error'` with the same code → `tr(netErrorText[error])` |
@@ -42,6 +43,8 @@ session.setInput(slot, input); session.update(dt); view.events(session.drainEven
 - `launch.late` is true when joining a run in progress: skip the "waiting for the others" screen.
 - After a page reload, `lastRoom()` returns the code this tab was a guest in, for a "Back to ABCDE" button. Joining again returns the same hero.
 - `update(dt)` ignores `dt` and reads the clock: guests rely on the host keeping real time. Do not freeze the host by not calling `update`; set `paused`.
+- `createSession` can throw a `NetError` (`'version'`: the two machines run different builds). Show `tr(netErrorText[e.code])`, not a crash report.
+- Disposing the host's live session without `endRun()` also sends the guests back to the lobby; nobody is left hanging.
 - A `NetClientSession` never needs `sim`; treat `state` as read-only as everywhere else.
 
 ### Status for the HUD: `session.net` (`NetView`)
@@ -67,13 +70,15 @@ session.setInput(slot, input); session.update(dt); view.events(session.drainEven
 
 **Playback** (`timeline.ts`): about one snapshot interval + measured jitter + 10 ms behind, with the speed trimmed by at most 10 %. It rebuilds what a local sim would show: one `GameState`, stepped per tick, with `px/x` and `alpha`.
 
-**Prediction** (`predict.ts`): the local hero runs the sim's own `stepHeroMotion`/`startDash` immediately. Each snapshot rewinds to the host's position and replays the unacknowledged inputs; the difference fades out over ~0.1 s. Own `dash`, `q` and `r` events are shown at once and the host's echo is swallowed. Own arrows and coins are shifted to the hero as drawn.
+**Prediction** (`predict.ts`): the local hero runs the sim's own `stepHeroMotion`/`startDash` immediately. Each snapshot rewinds to the host's position and replays the unacknowledged inputs; the difference fades out over ~0.1 s. Own `dash`, `q` and `r` events are shown at once and the host's echo is swallowed. When `q`/`r` come without a point, the guest picks the aim by the sim's rule from what that player sees and sends it along, so the effect lands where it was shown. Flint's strike moves him, so it is predicted like a dash (`lunge` mirrors `doQ` in the sim). Own arrows and coins are shifted to the hero as drawn.
 
 **Room** (`room-*.ts`): handshake with a protocol hash (layouts + dictionary + `PROTOCOL`), and a hash of the diorama's gameplay data at load time; either mismatch gives `'version'`. Bump `PROTOCOL` when behaviour changes but layouts do not. A lost guest's hero waits 4 s, then becomes `gone`; the place is kept for that tab for the rest of the run. Newcomers may join mid-run while there are fewer than four heroes. The host keeps simulating in a hidden tab through a worker timer. There is no host migration: only the host has the sim's internals.
 
 **Trust:** the host validates every message (sizes, types, ranges, ownership of slots), rate-limits packets and commands, and expels senders of junk. Guests check the host's messages the same way. Names are cleaned (no control or bidi characters, no markup, 16 characters) and made unique. A guest cannot move faster than its hero's speed.
 
 ## Tests
-- `npx vitest run tests/net` — codec, sessions, rooms, in virtual time under 120 ms ± 40 and 5 % loss.
-- `node tools/coop-test.mjs [local] [webrtc] [public]` — real pages, through the lab.
+- `npx vitest run tests/net` — codec, commands, sessions, rooms and whole matches played by the sim's bots, in virtual time under 120 ms round trip ± 40 ms and 5 % loss. A new `Command` variant fails to compile in `tests/net-commands.test.ts` until it is listed there: check `cleanCommand` at the same time, or guests lose it silently.
+- `node tools/coop-test.mjs [local] [webrtc] [public]` — real pages, through the lab. `VITRINE_URL` points it at a built site.
+- `node tools/coop-e2e.mjs [outDir] [--shots]` — the real game through its menus, three browsers over WebRTC.
+- What these cannot show: all pages sit on one machine, so ICE only ever uses local addresses. Connections between homes rely on PeerJS' default STUN and TURN servers and have to be tried by hand.
 - `/?shot=1&lab=net` — top-down map without 3D. `&host=1`, `&join=ABCDE`, `&bot=1`, `&auto=2`.
