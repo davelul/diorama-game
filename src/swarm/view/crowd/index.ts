@@ -129,7 +129,7 @@ export function makeCrowd(ctx: SwarmCtx): CrowdView {
   return {
     debug, ground, marks, ice, puff: (x, y, z, r, color, seed, dur) => puff(x, y, z, r, hex(color), seed, dur),
     update(c) {
-      frame++; now = c.now; dt = clamp(now - last, 0, 0.12); last = now; k7 = 1 - Math.exp(-7 * dt); k10 = 1 - Math.exp(-10 * dt); k22 = 1 - Math.exp(-22 * dt); lit = flames = shown = 0;
+      frame++; now = c.now; dt = clamp(now - last, 0, 0.12); last = now; k7 = 1 - Math.exp(-7 * dt); k10 = 1 - Math.exp(-10 * dt); k22 = 1 - Math.exp(-22 * dt); lit = flames = shown = 0; const dk = c.dark ?? 0; mats.edge.value.set(1 + 0.75 * dk, 0.09 * dk);
       const cam = c.engine.camera; marks.px.value = c.engine.renderer.domElement.height / (2 * Math.tan((cam.fov * Math.PI) / 360)); for (const t of SMALL) batches[t].n = 0; ground.begin(); marks.begin(); ice.begin();
       const S = c.seen, a = c.alpha, x0 = S.x - S.hx - 1.2, x1 = S.x + S.hx + 1.2, z0 = S.z - S.hz - 1.2, z1 = S.z + S.hz + 1.8;
       for (const f of c.state.foes) { if (!SMALLS.has(f.type)) continue; const x = f.px + (f.x - f.px) * a, z = f.pz + (f.z - f.pz) * a; if (x < x0 || x > x1 || z < z0 || z > z1) { const b = bodies.get(f.id); if (b) { b.seen = frame; b.fresh = true; } continue; } living(f, c, x, z); }

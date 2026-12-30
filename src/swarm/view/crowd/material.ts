@@ -46,15 +46,15 @@ const COLOR = /* glsl */`${PEST_GLSL.COLOR}
 `;
 const OUT = /* glsl */`
   { vec3 V = normalize(vViewPosition); float f = 1.0 - abs(dot(normalize(normal), V));
-    outgoingLight += (diffuseColor.rgb * 0.75 + vec3(0.07, 0.09, 0.16)) * celStep(0.55, f, 0.03) * uNight * uEdge * step(0.001, gRim); /* moon edge: in the darkest hour the crowd stands out from the ground */
+    outgoingLight += (diffuseColor.rgb * 0.62 + vec3(0.075, 0.115, 0.215)) * celStep(0.55, f, 0.03) * uNight * uEdge.x * step(0.001, gRim) + diffuseColor.rgb * uEdge.y; /* a cool edge of moon, and in the darkest hour a little light of their own: the crowd stands out from the ground */
     if (vS1.x > 0.5) outgoingLight += vec3(1.0, 0.52, 0.10) * celStep(0.50 + 0.05 * sin(vS3.x * 3.0), f, 0.02) * 0.42; /* fine specimens wear a golden edge */
     if (vS1.y > 0.01) outgoingLight += mix(vec3(0.25, 0.55, 1.0), vec3(0.75, 0.90, 1.0), celStep(0.80, f, 0.02)) * celStep(0.52 + 0.06 * sin(vS3.x * 2.0), f, 0.02) * vS1.y * 0.8;
     outgoingLight = mix(outgoingLight, outgoingLight * 0.35 + uCelGlint * vec3(0.95, 0.90, 0.80), vS0.x);
   }
 `;
-export interface CrowdMaterials { body: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial; /** how strong the night's edge of light is */ edge: { value: number } }
+export interface CrowdMaterials { body: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial; /** x the night's cool edge of light, y how much they glow of themselves */ edge: { value: THREE.Vector2 } }
 export function crowdMaterials(sheet: THREE.Texture): CrowdMaterials {
-  const body = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), edge = { value: 1 }; body.name = 'swarm pest'; Object.assign(body.userData, { ink: 0.95, rim: 0.9, noCaustics: true });
-  const patch: Patch = { key: 'swarm-pest-1', uniforms: { tSheet: { value: sheet }, uEdge: edge }, vertexPars: VPARS, vertexNormal: VNORMAL, vertexPos: VPOS, fragPars: `${PEST_GLSL.FPARS}\nflat varying vec4 vS6; uniform float uEdge;`, fragColor: COLOR, fragEmissive: /* glsl */`totalEmissiveRadiance += peEm;`, fragLight: PEST_GLSL.LIGHT, fragOut: OUT };
+  const body = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), edge = { value: new THREE.Vector2(1, 0) }; body.name = 'swarm pest'; Object.assign(body.userData, { ink: 0.95, rim: 0.9, noCaustics: true });
+  const patch: Patch = { key: 'swarm-pest-2', uniforms: { tSheet: { value: sheet }, uEdge: edge }, vertexPars: VPARS, vertexNormal: VNORMAL, vertexPos: VPOS, fragPars: `${PEST_GLSL.FPARS}\nflat varying vec4 vS6; uniform vec2 uEdge;`, fragColor: COLOR, fragEmissive: /* glsl */`totalEmissiveRadiance += peEm;`, fragLight: PEST_GLSL.LIGHT, fragOut: OUT };
   patchMaterial(body, patch); return { body, depth: depthMaterialFor(body), edge };
 }

@@ -14,10 +14,12 @@ import { Afterimages, PARTY, xrayMesh } from '@/view/figures/ghost';
 import { Markers, NameTag, Pointer } from '@/view/figures/marker';
 import { makeSwarmHero } from '@/view/figures/swarm';
 import { HERO_SCALE } from '@/view/heroes';
+import { OnTop } from './ontop';
 import { SHF, type HeroId, type SwarmEvent, type SwarmHero } from '../types';
 import type { SwarmCtx, SwarmSystem } from './types';
 
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), M = new THREE.Matrix4(), QT = new THREE.Quaternion(), UP = new THREE.Vector3(0, -1, 0), ONE = new THREE.Vector3(1, 1, 1), HID = new THREE.Matrix4().makeScale(0, 0, 0);
+/** larger than in the tower game: at night there is one of them among hundreds */ const GROW = 1.15, TALL = HERO_SCALE * GROW;
 /** drawn this much nearer to the eye than it stands */ const PULL = 1.4;
 const isBot = (h: SwarmHero): boolean => /^Bot \d+$/.test(h.name);
 
@@ -49,10 +51,10 @@ class Lanterns {
 const C = new THREE.Color(), WARM = new THREE.Color(1.0, 0.62, 0.24), PALE = new THREE.Color(0.55, 0.72, 1.0);
 
 class Actor {
-  readonly fig: HeroFigure; private readonly xray: THREE.InstancedMesh; private readonly ghosts: Afterimages; private readonly tag: NameTag; private readonly ptr: Pointer; private readonly light: LogicalLight; private called: string; private readonly chest: number; private i: FigInput = idleInput(); private size = 1;
+  readonly fig: HeroFigure; private readonly xray: THREE.InstancedMesh; private readonly top: OnTop; private readonly ghosts: Afterimages; private readonly tag: NameTag; private readonly ptr: Pointer; private readonly light: LogicalLight; private called: string; private readonly chest: number; private i: FigInput = idleInput(); private size = 1;
   private y = 0; private vy = 0; private air = false; private live = false; private lx = 0; private lz = 0; private nx = 0; private nz = 0; private tagK = 0; private ptrK = 0; private was = 'alive'; private glow = 1; private big = 1; private hurt = -9; private warm = WARM.clone(); private flare = 0; /** since when it is in pieces */ private pieces = -1; hidden = 0;
   constructor(readonly hero: HeroId, readonly slot: number, h: SwarmHero, ctx: SwarmCtx, private readonly lanterns: Lanterns) {
-    const css = PLAYER_COLORS[h.color % 4], S = ctx.engine.scene; this.fig = makeSwarmHero(hero, css); this.size = this.fig.object.scale.x; S.add(this.fig.object); this.xray = xrayMesh(this.fig.low!, this.fig.bones.tex, this.fig.uniforms.uPlayer, PULL); this.fig.pivot.add(this.xray); this.ghosts = new Afterimages(this.fig.low!, this.fig.bones, this.fig.uniforms.uPlayer); S.add(this.ghosts.mesh);
+    const css = PLAYER_COLORS[h.color % 4], S = ctx.engine.scene; this.fig = makeSwarmHero(hero, css); this.size = this.fig.object.scale.x * GROW; S.add(this.fig.object); this.xray = xrayMesh(this.fig.low!, this.fig.bones.tex, this.fig.uniforms.uPlayer, PULL); this.top = new OnTop(this.fig.low!, this.fig.uniforms); this.fig.pivot.add(this.xray, this.top.mesh); this.ghosts = new Afterimages(this.fig.low!, this.fig.bones, this.fig.uniforms.uPlayer); S.add(this.ghosts.mesh);
     this.called = h.name; this.tag = new NameTag(h.name || heroes[hero].name, css, slot); this.ptr = new Pointer(this.fig.uniforms.uPlayer, slot); S.add(this.tag.mesh, this.ptr.mesh); this.chest = this.fig.rig.index('chest');
     this.light = ctx.engine.lights.add({ x: 0, y: 0, z: 0, color: '#ffb35c', intensity: 0, radius: 11, flicker: 0.06, priority: slot === ctx.slot ? 9 : 5 }); this.fig.uniforms.uFx.value.w = 0.16; this.fig.ground = (x, z) => ctx.y(x, z) - this.y;
   }
@@ -68,7 +70,7 @@ class Actor {
     if (jump) { this.y = g; this.vy = 0; this.air = false; } else if (this.air) { this.vy -= 26 * dt; this.y += this.vy * dt; if (this.y <= g) { f.kick(clamp(this.vy * 0.42, -4.5, -0.6)); this.y = g; this.vy = 0; this.air = false; } } else if (g < this.y - 0.22) { this.air = true; this.vy = 0.4; } else this.y = damp(this.y, g, 20, dt);
     const e = 0.42, gx = (c.y(x + e, z) - c.y(x - e, z)) / (2 * e), gz = (c.y(x, z + e) - c.y(x, z - e)) / (2 * e); this.nx = damp(this.nx, clamp(gx, -1, 1), 9, dt); this.nz = damp(this.nz, clamp(gz, -1, 1), 9, dt); const sn = Math.sin(f.hipYaw), cs = Math.cos(f.hipYaw); f.slopeF = this.nx * sn + this.nz * cs; f.slopeS = this.nx * cs - this.nz * sn;
     this.big = damp(this.big, h.flags & SHF.GIANT ? 1.55 : 1, 7, dt); f.object.scale.setScalar(this.size * this.big); f.object.position.set(x, this.y, z);
-    i.dir = lerpAngle(h.pdir, h.dir, a); i.aim = h.aim; i.dist = jump || !play ? 0 : Math.hypot(x - this.lx, z - this.lz); i.moving = play && !down ? clamp01(Math.max(h.moving, dash ? 1 : 0)) : 0; i.shotAge = down || !play ? 99 : Math.max(0, c.now - h.shotT); i.shotPeriod = h.shotPeriod || 0.6; i.hasTarget = !down && play && i.shotAge < i.shotPeriod + 0.35; i.step = h.combo > 0 ? ((h.combo - 1) % 3) + 1 : 0;
+    i.dir = lerpAngle(h.pdir, h.dir, a); i.aim = h.aim; i.dist = jump || !play ? 0 : Math.hypot(x - this.lx, z - this.lz) / (GROW * this.big); /* long legs, long steps */ i.moving = play && !down ? clamp01(Math.max(h.moving, dash ? 1 : 0)) : 0; i.shotAge = down || !play ? 99 : Math.max(0, c.now - h.shotT); i.shotPeriod = h.shotPeriod || 0.6; i.hasTarget = !down && play && i.shotAge < i.shotPeriod + 0.35; i.step = h.combo > 0 ? ((h.combo - 1) % 3) + 1 : 0;
     i.dash = dash ? 1 : 0; i.dashDir = h.dashDir; i.night = c.engine.night; i.ult = h.ult; i.qReady = h.dashCd <= 0 ? 1 : 0; this.lx = x; this.lz = z; this.live = true;
     const cp = c.engine.camera.position; f.showFace(Math.atan2(cp.x - x, cp.z - z), down ? 0 : 0.34); f.update(dt, i); f.pivot.updateWorldMatrix(true, false); this.ghosts.update(dt, dash && !this.hidden && !f.broken, f.pivot.matrixWorld);
     // in front of whatever presses against it; a soft shimmer while nothing can touch it
@@ -77,19 +79,19 @@ class Actor {
     // ---- the light it carries
     const night = c.engine.night, want = down ? 0.16 + 0.5 * h.reviveP : c.state.phase === 'defeat' ? 0 : 1; this.glow = damp(this.glow, want, down ? 2.2 : 5, dt); this.flare = Math.max(0, this.flare - dt * 1.4); this.warm.lerp(down ? PALE : WARM, 1 - Math.exp(-4 * dt));
     M.multiplyMatrices(f.pivot.matrixWorld, f.rig.world[this.chest]); if (this.hidden > 0 || f.broken) this.lanterns.hide(this.slot); else { if (f.pose.lay > 0.5) { /* on its back: the stick stands in the ground beside it and says where */ const q = h.dir + 1.9, lx = x + Math.sin(q) * 0.95, lz = z + Math.cos(q) * 0.95; M.makeRotationY(h.dir + 0.5).scale(ONE.setScalar(this.size * this.big)).setPosition(lx, c.y(lx, lz) + 0.10, lz); } this.lanterns.put(this.slot, M, this.size * this.big, this.glow * (1 + this.flare), this.warm, dt); }
-    const L = this.light, w = this.glow * (0.12 + 0.88 * smooth(0.05, 0.6, night)); L.color.copy(this.warm); L.color.lerp(ONEC, 0.25); L.pos.set(x, this.y + 2.9 * this.big, z); L.intensity = w * (mine ? 30 : 17) * (1 + 1.1 * this.flare); L.radius = (mine ? 14 : 10.5) * (1 + 0.25 * this.flare);
+    const L = this.light, w = this.glow * (0.12 + 0.88 * smooth(0.05, 0.6, night)); L.color.copy(this.warm); L.color.lerp(ONEC, 0.08); L.pos.set(x, this.y + 2.9 * this.big, z); L.intensity = w * (mine ? 30 : 17) * (1 + 0.35 * (c.dark ?? 0)) * (1 + 1.1 * this.flare); L.radius = (mine ? 14 : 10.5) * (1 + 0.25 * this.flare);
     // ---- ring on the ground, label, arrow
-    PARTY.value[this.slot].set(x, this.y, z, HERO_SCALE * this.big); st.x = x; st.z = z; st.show = damp(st.show, down ? 0.25 : this.air ? 0.4 : 1, 10, dt); st.aim = jump ? h.aim : st.aim + wrapAngle(h.aim - st.aim) * (1 - Math.exp(-18 * dt)); st.steady = 0; st.dash = h.dashCdMax > 0 ? clamp01(1 - h.dashCd / h.dashCdMax) : 1; st.ult = h.ult; st.local = mine ? 1 : 0; m.col[this.slot].copy(f.uniforms.uPlayer.value);
+    PARTY.value[this.slot].set(x, this.y, z, TALL * this.big); this.top.set(f.broken ? 0.6 : 1, mine); st.x = x; st.z = z; st.show = damp(st.show, down ? 0.25 : this.air ? 0.4 : 1, 10, dt); st.aim = jump ? h.aim : st.aim + wrapAngle(h.aim - st.aim) * (1 - Math.exp(-18 * dt)); st.steady = 0; st.dash = h.dashCdMax > 0 ? clamp01(1 - h.dashCd / h.dashCdMax) : 1; st.ult = h.ult; st.local = mine ? 1 : 0; m.col[this.slot].copy(f.uniforms.uPlayer.value);
     let humans = 0, all = 0; for (const q of c.state.heroes) if (q.state !== 'gone') { all++; if (!isBot(q)) humans++; } if (h.name !== this.called) { this.called = h.name; this.tag.paint(h.name || heroes[this.hero].name, PLAYER_COLORS[h.color % 4], this.slot); }
-    const top = this.y + (f.d.neckY + f.d.topY + 0.42 + f.pose.lift * 0.5) * HERO_SCALE * this.big; this.tagK = damp(this.tagK, humans > 1 && !isBot(h) && !mine ? 1 : 0, 6, dt); this.tag.set(x, top, z, this.tagK); this.ptrK = damp(this.ptrK, mine && all > 1 && !down ? 1 : 0, 6, dt); this.ptr.set(x, top, z, this.ptrK, mine && !down ? 1 : 0);
+    const top = this.y + (f.d.neckY + f.d.topY + 0.42 + f.pose.lift * 0.5) * TALL * this.big; this.tagK = damp(this.tagK, humans > 1 && !isBot(h) && !mine ? 1 : 0, 6, dt); this.tag.set(x, top, z, this.tagK); this.ptrK = damp(this.ptrK, mine && all > 1 && !down ? 1 : 0, 6, dt); this.ptr.set(x, top, z, this.ptrK, mine && !down ? 1 : 0);
   }
-  dispose(c: SwarmCtx): void { PARTY.value[this.slot].w = 0; this.fig.object.removeFromParent(); this.xray.dispose(); (this.xray.material as THREE.Material).dispose(); this.ghosts.mesh.removeFromParent(); this.ghosts.dispose(); this.tag.mesh.removeFromParent(); this.tag.dispose(); this.ptr.mesh.removeFromParent(); this.ptr.dispose(); this.fig.dispose(); c.engine.lights.remove(this.light); this.lanterns.hide(this.slot); setBend(this.slot, 0, -999, 0, 0); }
+  dispose(c: SwarmCtx): void { PARTY.value[this.slot].w = 0; this.fig.object.removeFromParent(); this.top.dispose(); this.xray.dispose(); (this.xray.material as THREE.Material).dispose(); this.ghosts.mesh.removeFromParent(); this.ghosts.dispose(); this.tag.mesh.removeFromParent(); this.tag.dispose(); this.ptr.mesh.removeFromParent(); this.ptr.dispose(); this.fig.dispose(); c.engine.lights.remove(this.light); this.lanterns.hide(this.slot); setBend(this.slot, 0, -999, 0, 0); }
 }
 const ONEC = new THREE.Color(1, 0.92, 0.8);
 
 export interface FiguresView extends SwarmSystem { /** where the light of figure i hangs, in the world */ lamp(slot: number): THREE.Vector3; /** a figure out of sight for a while (Saga as a whirl of shards) */ hide(slot: number, seconds: number): void }
 export function makeFigures(ctx: SwarmCtx): FiguresView {
-  const actors: (Actor | undefined)[] = [], markers = new Markers(), lanterns = new Lanterns(), S = ctx.engine.scene; S.add(markers.mesh, lanterns.group); let map: Ground | null = null, stage: string = ctx.state.phase;
+  const actors: (Actor | undefined)[] = [], markers = new Markers(), lanterns = new Lanterns(), S = ctx.engine.scene; markers.mesh.renderOrder = 52; /* above all of our own effects, below what threatens */ S.add(markers.mesh, lanterns.group); let map: Ground | null = null, stage: string = ctx.state.phase;
   const get = (h: SwarmHero, c: SwarmCtx): Actor => { const i = h.id & 3; let a = actors[i]; if (a && a.hero !== h.hero) { a.dispose(c); a = undefined; } return (a ??= actors[i] = new Actor(h.hero, i, h, c, lanterns)); }; for (const h of ctx.state.heroes) get(h, ctx);
   return {
     lamp: (i) => lanterns.at[i & 3], hide(i, s) { const a = actors[i & 3]; if (a) a.hidden = s; },
