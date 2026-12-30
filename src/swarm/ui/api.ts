@@ -3,7 +3,7 @@ import type { UI } from '@/ui';
 import type { LobbyApi } from '@/ui';
 import type { NightReport, SwarmProfile } from '../content/profile';
 import type { StageDef } from '../stages/types';
-import type { SwarmSetup, SwarmState } from '../types';
+import type { StageId, SwarmSetup, SwarmState } from '../types';
 
 /** The page over a night that waits: what one owns, numbers, settings, leaving. Closes itself before it calls back. */
 export interface NightPauseOptions {
@@ -14,7 +14,7 @@ export interface NightPauseOptions {
 /** The report after a night. `profile` is already saved; `before` is what it was, for the things that grow. */
 export interface NightReportOptions {
   state: SwarmState; stage: StageDef; slot: number; setup: SwarmSetup; online: boolean; isHost: boolean; report: NightReport; before: SwarmProfile; profile: SwarmProfile;
-  onAgain(): void; /** to the desk of Night Swarm (figure, arena, sewing box) */ onDesk(): void; /** to the front page */ onHome(): void; onLobby?(): void;
+  onAgain(): void; /** after a won night: this one now, same figures, same vows; a host takes everybody to the room with it chosen */ onNext(stage: StageId, night: number): void; /** to the desk of Night Swarm (figure, arena, sewing box) */ onDesk(): void; /** to the front page */ onHome(): void; onLobby?(): void;
 }
 export interface NightPages { pause(ui: UI, o: NightPauseOptions): { close(): void }; report(ui: UI, o: NightReportOptions): { close(): void } }
 /** What the desk starts. The seed of a daily is that of its date. */

@@ -13,7 +13,7 @@ import type { NightReport } from '../../content/profile';
 import type { SwarmHero } from '../../types';
 import type { NightReportOptions } from '../api';
 import { big, gift, playerName, weaponName, weaponTint } from '../book';
-import { errand, readStages } from '../rules';
+import { STAGE_NAMES, errand, nextNight, readStages } from '../rules';
 import { dropIcon, placeArt, sign, weaponIcon } from '../icons';
 import { N } from '../strings';
 import { BoxScreen } from './box';
@@ -34,8 +34,12 @@ export class NightReportScreen extends Screen {
       h('dl.rstats', null, h('div.main', null, h('dt', null, t(R.score)), h('dd.num', null, count(r.score), rec ? h('em.rec', null, t(R.record)) : null)), stat(t(R.time), !rec && r.best && this.o.before.runs ? h('span', null, mmss(r.time), h('em.rec', null, t(R.record))) : mmss(r.time)), stat(t(R.level), String(s.level)), stat(t(R.kills), count(me.kills)), hurt && ENEMIES[hurt] ? stat(t(R.hurtBy, { name: '' }).replace(': ', ''), t(ENEMIES[hurt].name), 'txt') : null),
       many ? this.team(people) : null, this.work(s.heroes[this.pick] ?? me, many));
     const guest = this.o.online && !this.o.isHost, go = (f: () => void) => (): void => { this.close(); f(); }, B = (l: string, k: string, x: Parameters<typeof button>[1]): HTMLElement => { const b = button(l, x); b.dataset.k = k; return b; };
-    const btns = [guest ? h('p.waith', null, t(R.waitHost)) : B(t(R.again), 'again', { kind: 'brass', size: 'big', icon: r.won ? 'moon' : 'flame', auto: true, on: go(this.o.onAgain) }), B(t(R.box), 'box', { on: () => this.ui.open(new BoxScreen(this.ui)) }), this.o.online && this.o.onLobby && !guest ? B(t(R.room), 'room', { icon: 'people', on: go(this.o.onLobby) }) : !this.o.online ? B(t(R.desk), 'desk', { icon: 'cabinet', on: go(this.o.onDesk) }) : null, B(t(R.home), 'home', { icon: 'home', back: true, on: go(this.o.onHome) })];
-    btns[1]!.prepend(el(sign('gold'))); this.root.append(h('i.rpic', { html: placeArt(stage.id) }), h('i.rband'), h('i.rdots'), h('div.scroll.rwrap', null, main, this.home(r)), h('div.foot', null, btns)); this.tick(0);
+    /* won (also when one stayed out afterwards): the big button is the next night; this one again is an ordinary button, for a host it is the way back to the room */
+    const to = r.won && this.o.setup.mode === 'night' && !guest ? nextNight(this.o.profile, r) : null, room = this.o.online && !!this.o.onLobby && !guest;
+    const on = (): void => { if (!to) return; this.ui.store.update((d) => { d.swarm.last = { ...d.swarm.last, ...to }; }); this.close(); this.o.onNext(to.stage, to.night); };
+    const first = guest ? h('p.waith', null, t(R.waitHost)) : to ? B(to.stage === r.stage ? t(R.nextNight, { n: to.night, name: t(twist(to.night).name) }) : t(R.nextPlace, { n: to.night, name: t(STAGE_NAMES[to.stage]) }), 'next', { kind: 'brass', size: 'big', icon: 'moon', auto: true, on }) : B(t(R.again), 'again', { kind: 'brass', size: 'big', icon: r.won ? 'moon' : 'flame', auto: true, on: go(this.o.onAgain) });
+    const box = B(t(R.box), 'box', { on: () => this.ui.open(new BoxScreen(this.ui)) }), btns = [first, to && !room ? B(t(R.same), 'again', { icon: 'reroll', on: go(this.o.onAgain) }) : null, box, room ? B(t(R.room), 'room', { icon: 'people', on: go(this.o.onLobby!) }) : !this.o.online ? B(t(R.desk), 'desk', { icon: 'cabinet', on: go(this.o.onDesk) }) : null, B(t(R.home), 'home', { icon: 'home', back: true, on: go(this.o.onHome) })];
+    box.prepend(el(sign('gold'))); this.root.append(h('i.rpic', { html: placeArt(stage.id) }), h('i.rband'), h('i.rdots'), h('div.scroll.rwrap', null, main, this.home(r)), h('div.foot', null, btns)); this.tick(0);
   }
   /** what did the work: the weapons of one figure, longest bar first */
   private work(x: SwarmHero, many: boolean): HTMLElement | null {

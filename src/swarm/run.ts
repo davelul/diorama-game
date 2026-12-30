@@ -23,7 +23,7 @@ export type NetNight = SwarmSession & { net: NetView };
 export interface NightHost {
   engine: Engine; ui: UI; /** nobody else is here: the night is ours to stop */ mine(): boolean;
   /** what stands on the pause page besides resume */ pauseOptions(): Pick<NightPauseOptions, 'onRestart' | 'onQuit' | 'onInvite' | 'onLobby' | 'lobby'>;
-  reportOptions(): Pick<NightReportOptions, 'onAgain' | 'onDesk' | 'onHome' | 'onLobby'>; /** the words over the picture while the line is bad */ note(n: NetView): L | undefined; tr(l: L): string;
+  reportOptions(): Pick<NightReportOptions, 'onAgain' | 'onNext' | 'onDesk' | 'onHome' | 'onLobby'>; /** the words over the picture while the line is bad */ note(n: NetView): L | undefined; tr(l: L): string;
   /** the last picture has been looked at long enough and the room has gone on */ recalled(): void; /** the line is gone for good */ lost(code: string | undefined): void;
 }
 

@@ -250,15 +250,15 @@ export class Game {
   }
   private async enterNight(req: NightRequest, session: SwarmSession, net: NetNight | null, stage: StageDef, view: NightRun['view']): Promise<void> {
     const { NightRun: N } = await import('@/swarm/run'), room = (): void => { this.lobby.endRun(); this.leave(() => this.flow.lobby()); }; this.madeNight = null; let run!: NightRun;
-    const again = (): void => { void this.startNight({ ...req, setup: { ...req.setup, seed: req.setup.mode === 'daily' ? req.setup.seed : (req.setup.seed * 48271 + 11) >>> 0, players: this.flow.nightPlayers(req.setup.players) } }); };
+    const again = (to: Partial<NightRequest['setup']> = {}): void => { void this.startNight({ ...req, setup: { ...req.setup, ...to, seed: req.setup.mode === 'daily' ? req.setup.seed : (req.setup.seed * 48271 + 11) >>> 0, players: this.flow.nightPlayers(req.setup.players) } }); };
     const host: NightHost = {
       engine: this.engine, ui: this.ui, mine: () => this.mine(run), tr, note: (n) => (n.hostPaused && !run.session.isHost ? netStatusText.hostPaused : n.phase === 'lagging' ? netStatusText.lagging : undefined),
       pauseOptions: () => ({
-        ...(run.net ? {} : { onRestart: again }), onQuit: () => { if (run.net && !this.solo(run)) { if (run.session.isHost) this.lobby.handOver(); else this.lobby.leave(); this.leave(() => this.flow.nightDesk()); } else { this.lobby.leave(); run.net = null; run.finish(); } },
+        ...(run.net ? {} : { onRestart: () => again() }), onQuit: () => { if (run.net && !this.solo(run)) { if (run.session.isHost) this.lobby.handOver(); else this.lobby.leave(); this.leave(() => this.flow.nightDesk()); } else { this.lobby.leave(); run.net = null; run.finish(); } },
         ...(!import.meta.env.VITE_OFFLINE && !run.net && req.setup.mode !== 'daily' && !run.ended ? { onInvite: () => this.inviteNight(run, req) } : {}), ...(run.net && run.session.isHost ? { onLobby: room } : {}), lobby: run.net ? this.lobby : null,
       }),
       reportOptions: () => { if (run.net && this.solo(run)) { this.lobby.leave(); run.net = null; } keepAwake(false); const off = (): void => { if (run.net) this.lobby.leave(); };
-        return { onAgain: () => { if (run.net) room(); else again(); }, onDesk: () => { off(); this.leave(() => this.flow.nightDesk()); }, onHome: () => { off(); this.leave(() => this.flow.menu()); }, onLobby: run.net ? () => { if (run.session.isHost) room(); else this.leave(() => this.flow.lobby()); } : undefined }; },
+        return { onAgain: () => { if (run.net) room(); else again(); }, onNext: (stage, night) => { if (run.net) { this.lobby.setNight({ stage, night, mode: 'night', vows: [...req.setup.vows] }); room(); } else again({ stage, night }); }, onDesk: () => { off(); this.leave(() => this.flow.nightDesk()); }, onHome: () => { off(); this.leave(() => this.flow.menu()); }, onLobby: run.net ? () => { if (run.session.isHost) room(); else this.leave(() => this.flow.lobby()); } : undefined }; },
       recalled: () => this.leave(() => this.flow.lobby()),
       lost: (code) => { const text = tr(netErrorText[code as keyof typeof netErrorText] ?? netErrorText.unknown); if (run.over) this.ui.toast(text); else { this.leave(() => this.flow.nightDesk()); this.ui.toast(text, 9000); } },
     };
