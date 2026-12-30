@@ -69,7 +69,7 @@ export const buildArt: ArtBuilder = ({ def, engine, rng }) => {
     beauty: [
       { pos: [15, 15, 41], look: [-2.6, 1.7, -3.6], fov: 32, day: 0.42, aperture: 0.2, focus: 46 },
       { pos: [-6, 6.4, 31.5], look: [-14.2, 0.7, 11], fov: 36, day: 0.2, aperture: 0.22, focus: 17 },
-      { pos: [15.6, 3.0, 11.8], look: [6.0, 3.0, -8], fov: 36, day: 0.55, aperture: 0.2, focus: 15 },
+      { pos: [16.2, 3.1, 10.6], look: [7.0, 3.1, -8], fov: 36, day: 0.55, aperture: 0.2, focus: 15 },
     ],
   };
 };

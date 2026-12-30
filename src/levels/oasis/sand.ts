@@ -86,9 +86,11 @@ const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
       diffuseColor.rgb *= mix(vec3(1.0), cr.b < 0.0 ? mix(vec3(1.0), vec3(0.74, 0.70, 0.74), smoothstep(0.0, 0.8, -cr.b)) : mix(vec3(1.0), vec3(1.12, 1.10, 1.06), smoothstep(0.0, 0.7, cr.b)), dry);
     }
     if (sp.a > 0.02) { vec3 st = strata(tLandNoise, vWPos); float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, st*clamp(l*2.7, 0.25, 1.4), sp.a*open*0.95); }
+    // by moonlight the eye loses the red first
+    diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))*vec3(0.86, 0.97, 1.16), 0.42*smoothstep(0.6, 1.0, uNight)*oSand);
     // glints: a grain now and then lies just right
     { vec2 gp = vWPos.xz*26.0; vec2 id = floor(gp); vec3 h = fract(sin(vec3(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)), dot(id, vec2(419.2, 371.9))))*43758.5453); vec3 gn2 = normalize(vec3(h.x - 0.5, 0.75, h.y - 0.5)); vec3 V = normalize(cameraPosition - vWPos); oGlint = dry*smoothstep(0.9965, 0.9995, dot(gn2, normalize(V + uSunDir)))*smoothstep(0.5, 0.1, length(fract(gp) - 0.5))*smoothstep(0.075, 0.02, foot); }`,
-  fragEmissive: /* glsl */`{ float hot = oSand*uEmber, dryK = smoothstep(0.4, 0.9, oSand); if (hot > 0.003) { float side = 0.55 + 0.45*dot(ldN, normalize(vec3(uSunDir.x, 0.35, uSunDir.z))); totalEmissiveRadiance += diffuseColor.rgb*vec3(1.0, 0.42, 0.20)*hot*(0.10*side + 0.55*oCrest*dryK*side + 0.03); } }`,
+  fragEmissive: /* glsl */`{ float hot = oSand*uEmber, dryK = smoothstep(0.4, 0.9, oSand); if (hot > 0.003) { float side = 0.55 + 0.45*dot(ldN, normalize(vec3(uSunDir.x, 0.35, uSunDir.z))); float high = smoothstep(-0.25, 0.8, texture2D(tCrest, (vWPos.xz - uRect.xy)/uRect.zw).b); totalEmissiveRadiance += diffuseColor.rgb*vec3(1.0, 0.44, 0.22)*hot*(0.05*side + (0.70*oCrest + 0.16*high)*dryK*side + 0.012); } }`,
   fragLight: /* glsl */`reflectedLight.directSpecular += uSunColor*gSun*oGlint*2.2;
     { float bk = max(dot(ldN, uSunDir), 0.0), wrap = clamp((dot(ldN, uSunDir) + 0.55)/1.55, 0.0, 1.0); reflectedLight.directDiffuse += uSunColor*vec3(1.0, 0.70, 0.46)*diffuseColor.rgb*0.31831*max(0.0, wrap*wrap - bk)*0.17*oSand*mix(0.35, 1.0, gSun); }`,
 });
