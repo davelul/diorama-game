@@ -10,7 +10,7 @@ import { Dusk } from '../kit/dusk';
 import { height } from './land';
 import { NIGHT } from './light';
 import { beyond, layFloor } from './floor';
-import { Shaft, gable, under } from './room';
+import { Shaft, dark, gable, under } from './room';
 import { Prints } from './prints';
 import { dolls, gramophone, shelf, table, trunk, wardrobe } from './furniture';
 import { books } from './books';
@@ -24,12 +24,12 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
   batch('gable', (b) => gable(b, pr), { flat: true }); batch('under', under, { flat: true, ground: false });
   batch('wardrobe', (b) => wardrobe(b, pr)); batch('trunk', (b) => { trunk(b, pr); bear(b); }); batch('dolls', dolls); batch('shelf', (b) => { shelf(b, pr); gramophone(b, pr); }); batch('jack', (b) => jack(b, pr)); batch('books', (b) => books(b, pr)); batch('marbles', marbles); batch('table', table); batch('leak', leak); batch('chess', chess); batch('small', (b) => { blocks(b, pr); homely(b, pr); }); batch('spools', spools);
   const train = new Train(engine, pr), pics = pr.build(); group.add(pics.mesh, train.fixed); const dusk = new Dusk(engine).add(group), shaft = new Shaft(floor, engine.quality.name === 'low'); group.add(train.group, shaft.group); lap('train'); T.settle(group); cutGround(T); const seen = new InView().add(group); lap('all'); console.info('[v] attic', took.join(' · '));
-  // the desk the other dioramas stand on is two floors down
-  const table0 = engine.backdrop.group.children[0]; table0.visible = false;
+  // the living room the other dioramas stand in is two floors down
+  const room = engine.backdrop.group, night0 = dark(); group.add(night0); room.visible = false;
   return {
     group, atmosphere: NIGHT, wind: { dir: 20, strength: 0.12, gust: 0.2 },
-    update(dt, t, day, night) { table0.visible = false; dusk.update(day); floor.update(day); train.update(dt, t, night); for (const b of built) b.update(dt, t, night); seen.update(engine); },
+    update(dt, t, day, night) { room.visible = false; dusk.update(day); floor.update(day); train.update(dt, t, night); for (const b of built) b.update(dt, t, night); seen.update(engine); },
     onEvent(e) { if (e.e === 'arena' && e.what === 'train') train.go(e.dur); else if (e.e === 'tell' && e.id <= -9) train.announce(e.dur); },
-    dispose() { table0.visible = true; dusk.dispose(); floor.dispose(); rest.dispose(); shaft.dispose(); train.dispose(); pics.dispose(); for (const b of built) b.dispose(); },
+    dispose() { room.visible = true; night0.geometry.dispose(); (night0.material as THREE.Material).dispose(); dusk.dispose(); floor.dispose(); rest.dispose(); shaft.dispose(); train.dispose(); pics.dispose(); for (const b of built) b.dispose(); },
   };
 };

@@ -6,7 +6,7 @@ const at = <K extends string>(kind: K, p: readonly [number, number]): { kind: K;
 export const stage: StageDef = {
   id: 'attic', index: 6, name: { en: 'The Attic', no: 'Loftet' },
   place: { en: 'Fig. VI — above the cabinet, under the roof', no: 'Fig. VI — over kabinettet, under taket' },
-  blurb: { en: 'The floor under all the other floors. Everything here has been put away for later. The train still keeps its timetable.', no: 'Gulvet under alle de andre gulvene. Alt her er satt bort til senere. Toget holder fremdeles ruten.' },
+  blurb: { en: 'The floor above all the other floors. Everything here has been put away for later. The train still keeps its timetable.', no: 'Gulvet over alle de andre gulvene. Alt her er satt bort til senere. Toget holder fremdeles rutetiden.' },
   land: stageLand('attic', { bounds: { type: 'rect', hx: HALF, hz: HALF, r: 2 }, height, waterY: null, colliders: COLLIDERS }),
   spawn: SPAWN,
   shrines: [at('lamp', P.dolls), at('lamp', P.gramophone), at('lamp', P.books), at('lamp', P.table), at('lamp', P.chess), at('lamp', P.marbles), at('cursed', P.wardrobe), at('cursed', P.jack), at('scales', P.moon), at('fountain', P.leak), at('stall', P.stall), at('secret', P.mouse)],

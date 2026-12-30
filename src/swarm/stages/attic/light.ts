@@ -6,9 +6,9 @@ import { lerp, smooth } from '@/core/math';
 const M = PRESET.moonlit, BACK = { top: '#141026', low: '#1c1830' };
 export const NIGHT: AtmoKey[] = [
   // the last sun finds the window: orange, dust, the smell of warm wood
-  atmo(PRESET.golden, 0, { sunAz: -148, sunEl: 40, sunColor: '#ffbe88', sunI: 3.9, skyTop: '#5a54a0', skyMid: '#a08cc0', skyLow: '#e8b0a0', skyI: 1.35, bounce: '#8a6458', exposure: 1.04, night: 0.4, clouds: 0, fog: { color: '#f0c0a8', density: 0.0016, y: 0, h: 14, noise: 0.4 }, grade: { sat: 1.04, contrast: 1.02, tint: '#fffaf4', vignette: 0.42, bloom: 1.15 }, back: BACK }),
+  atmo(PRESET.golden, 0, { sunAz: -148, sunEl: 40, sunColor: '#ffcca2', sunI: 3.9, skyTop: '#5a54a0', skyMid: '#a08cc0', skyLow: '#e8b0a0', skyI: 1.35, bounce: '#8a6458', exposure: 1.04, night: 0.4, clouds: 0, fog: { color: '#f0c0a8', density: 0.0016, y: 0, h: 14, noise: 0.4 }, grade: { sat: 1.04, contrast: 1.02, tint: '#fffaf4', vignette: 0.42, bloom: 1.15 }, back: BACK }),
   // lamps
-  atmo(PRESET.blue, 0.14, { sunAz: -152, sunEl: 44, sunColor: '#e4a8b0', sunI: 2.1, skyTop: '#4450a4', skyMid: '#7c7cc8', skyLow: '#c49cb4', skyI: 1.45, bounce: '#6a5270', exposure: 1.2, night: 0.85, clouds: 0, fog: { color: '#a898d0', density: 0.0018, y: 0, h: 14, noise: 0.4 }, grade: { sat: 1.04, contrast: 1.0, tint: '#fcf8ff', vignette: 0.42, bloom: 1.25 }, back: BACK }),
+  atmo(PRESET.blue, 0.14, { sunAz: -152, sunEl: 44, sunColor: '#ccb2d2', sunI: 2.1, skyTop: '#4450a4', skyMid: '#747cc8', skyLow: '#a898c4', skyI: 1.45, bounce: '#5a5078', exposure: 1.2, night: 0.85, clouds: 0, fog: { color: '#a898d0', density: 0.0018, y: 0, h: 14, noise: 0.4 }, grade: { sat: 1.04, contrast: 1.0, tint: '#fcf8ff', vignette: 0.42, bloom: 1.25 }, back: BACK }),
   atmo(PRESET.blue, 0.3, { sunAz: -160, sunEl: 48, sunColor: '#a8b0f0', sunI: 1.9, skyTop: '#2c4694', skyMid: '#5870bc', skyLow: '#9088b8', skyI: 1.38, bounce: '#54486e', exposure: 1.24, night: 1, clouds: 0, fog: { color: '#8c98d8', density: 0.0018, y: 0, h: 14, noise: 0.4 }, back: BACK }),
   // the moon stands in the window
   atmo(M, 0.5, { sunAz: 178, sunEl: 52, sunColor: '#b0c8ff', sunI: 2.05, skyTop: '#22408a', skyMid: '#4a68b4', skyLow: '#7480b4', skyI: 1.26, bounce: '#443e68', exposure: 1.26, night: 1, clouds: 0, fog: { color: '#88a0e4', density: 0.0018, y: 0, h: 14, noise: 0.4 }, back: BACK }),

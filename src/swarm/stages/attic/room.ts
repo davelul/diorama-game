@@ -23,7 +23,8 @@ export function gable(b: Batch, pr: Prints): void {
   void pr;
   // the window: a ring of wood, a cross, and the whole night in it
   b.at([WINDOW.x, WINDOW.y, z + 0.4], [Math.PI / 2, 0, 0], () => { b.add(ring(WINDOW.r + 0.7, 0.9, 40, 8), 'wood.paint', { color: '#e8dccc', ...BIG }); }); b.add(box(0.8, WINDOW.r * 2 + 0.6, 0.6, { bevel: 0.08 }), 'wood.paint', { at: [WINDOW.x, WINDOW.y, z + 0.4], color: '#e8dccc' }); b.add(box(WINDOW.r * 2 + 0.6, 0.8, 0.6, { bevel: 0.08 }), 'wood.paint', { at: [WINDOW.x, WINDOW.y, z + 0.4], color: '#e8dccc' }); b.at([WINDOW.x, WINDOW.y, z + 0.4], [Math.PI / 2, 0, 0], () => { b.add(ring(WINDOW.r * 0.52, 0.32, 32, 6), 'wood.paint', { color: '#e8dccc' }); });
-  // two rafters that meet over it
+  // the roof line covers where the planks were cut; two rafters meet under it
+  for (const s of [-1, 1]) b.add(tube([[s * 82, 10.4, z + 0.3], [0, 78.6, z + 0.3]], 2.9, { around: 4 }), 'wood.old', { color: '#5f4c58', ...BIG });
   for (const s of [-1, 1]) for (const zz of [z + 1.4]) b.add(tube([[s * 80, -6, zz], [s * 2, 62, zz]], 1.7, { around: 4 }), 'wood.old', { color: '#7a5f60', ...BIG }); b.add(box(100, 3.2, 3, { grain: 'x', bevel: 0.2 }), 'wood.old', { at: [0, 47, z + 1.4], color: '#7a5f60', ...BIG });
 }
 /** where the boards end: beams going out into the dark, and what has gathered between them */
@@ -60,4 +61,10 @@ export class Shaft {
     const cg = new THREE.CircleGeometry(1, 48), win = new THREE.Mesh(cg, sky); win.position.set(WINDOW.x, WINDOW.y, WINDOW.z - 0.65); win.scale.setScalar(WINDOW.r + 0.2); win.name = 'window'; win.userData = { noFit: true, noContact: true }; this.group.add(win, bm, pts); this.mats.push(beam, dust, sky);
   }
   dispose(): void { this.group.traverse((o) => { if ((o as THREE.Mesh).geometry) (o as THREE.Mesh).geometry.dispose(); }); for (const m of this.mats) m.dispose(); }
+}
+/** No garden, no curtains, no desk: the attic ends in the dark, a little less of it towards the window. */
+export function dark(): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(310, 24, 16), new THREE.ShaderMaterial({ name: 'dark', side: THREE.BackSide, depthWrite: false, uniforms: { uNight: U.uNight }, vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }',
+    fragmentShader: /* glsl */`uniform float uNight; varying vec3 vD; void main(){ vec3 d = normalize(vD); float k = smoothstep(0.3, 1.0, -d.z)*smoothstep(-0.5, 0.2, d.y); gl_FragColor = vec4(mix(mix(vec3(0.022, 0.010, 0.024), vec3(0.070, 0.032, 0.056), k), mix(vec3(0.003, 0.004, 0.022), vec3(0.008, 0.013, 0.060), k), uNight), 1.0); }` }));
+  m.renderOrder = 1001; m.frustumCulled = false; m.name = 'dark'; m.userData = { noFit: true, noContact: true }; return m;
 }
