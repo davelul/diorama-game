@@ -49,7 +49,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     evo: { with: 'spool', name: ['Northern Bow', 'Nordlysbuen'], desc: ['Every arrow splits in three where it lands. The sky approves.', 'Hver pil deler seg i tre der den treffer. Himmelen er enig.'], step: { v: { split: 3 }, mul: { dmg: 1.35 } } }, uses: FLY }),
   opener: W('opener', { hero: 'saga', name: ['Letter Opener', 'Brevåpneren'],
     desc: ['Sweeps in front of you, then behind. Go where they are.', 'Feier foran deg, så bak deg. Gå dit de er.'],
-    base: { dmg: 12, cd: 1.45, area: 3.2, amount: 2, knock: 0.5, v: { arc: 2.6, chop: 1.8, guard: 0, wave: 0, mend: 0 } },
+    base: { dmg: 13.5, cd: 1.45, area: 3.3, amount: 2, knock: 0.5, v: { arc: 2.6, chop: 1.8, guard: 0, wave: 0, mend: 0 } },
     steps: [
       ['{dmg%} more damage', '{dmg%} mer skade', { mul: { dmg: 1.3 } }],
       ['Reaches {area%} further', 'Når {area%} lenger', { mul: { area: 1.18 } }],

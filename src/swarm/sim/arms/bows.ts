@@ -35,7 +35,8 @@ export const musket: Arm = {
 };
 
 // ---------- buttons: one's own coins ----------
-const till = memory(() => ({ n: 0, felled: 0 }));
+/** coins a night that come back beyond what was thrown away */ const TIP = 40;
+const till = memory(() => ({ n: 0, felled: 0, thrown: 0, back: 0 }));
 export const buttons: Arm = {
   tick(w, me, o, s, dt) {
     if (!ready(o, dt)) return; const h = me.h, m = till(o), pig = s.v.pig > 0 && (m.n + 1) % 3 === 0, purse = !pig && s.v.purse > 0 && (m.n + 1) % s.v.purse === 0, rich = 1 + s.v.rich * Math.sqrt(Math.min(1600, Math.max(0, h.gold))), dmg = s.dmg * rich;
@@ -45,10 +46,10 @@ export const buttons: Arm = {
         blast(w, x, z, r, dmg * (pig ? 3.2 : 2.6), big, pig); const n = pig ? few(w, 6, 3) : 0; for (let i = 0; i < n; i++) w.shoot({ kind: 'button', owner: me.slot, src: 'buttons', x, z, h: 0.7, dir: i / n * TAU + 0.3, speed: 15, r: 0.32, life: 0.45, dmg: dmg * 0.8 * thin.times, pierce: 2, crit: s.crit, critMul: s.critMul, evolved: true });
       } }); return;
     }
-    const n = few(w, s.amount), l = closest(w, h.x, h.z, s.area, n); if (!l.length) return; m.n++; used(o, s.cd); if (!o.evolved && m.n % 5 === 0 && h.gold > 0) h.gold -= 1; const first = toward(h.x, h.z, l[0].f.x, l[0].f.z); fire(w, me, o, first);
+    const n = few(w, s.amount), l = closest(w, h.x, h.z, s.area, n); if (!l.length) return; m.n++; used(o, s.cd); if (!o.evolved && m.n % 5 === 0 && h.gold >= 1) { h.gold -= 1; m.thrown++; } const first = toward(h.x, h.z, l[0].f.x, l[0].f.z); fire(w, me, o, first);
     for (let i = 0; i < n; i++) { const t = l[i % l.length], k = Math.floor(i / l.length), dir = toward(h.x, h.z, t.f.x, t.f.z) + Math.ceil(k / 2) * (k % 2 ? -1 : 1) * 0.06; w.shoot({ kind: 'button', owner: me.slot, src: 'buttons', x: h.x, z: h.z, h: 0.9, dir, speed: s.speed, r: 0.32, life: s.area * 1.1 / s.speed, dmg: dmg * thin.times, pierce: s.pierce, crit: s.crit, critMul: s.critMul, evolved: o.evolved }); }
   },
-  kill(w, _me, o, s, m, h) { if (h.src !== 'buttons' || !(s.v.coin > 0)) return; const k = till(o); if (++k.felled >= s.v.coin * (o.evolved ? 0.8 : 1)) { k.felled = 0; w.drop('coin', m.f.x, m.f.z, 1); } },
+  kill(w, me, o, s, m, h) { if (h.src !== 'buttons' || !(s.v.coin > 0)) return; const k = till(o); if (k.back >= k.thrown + TIP) return; if (++k.felled >= s.v.coin * (o.evolved ? 0.8 : 1)) { k.felled = 0; k.back += Math.max(1, me.h.stats.greed); w.drop('coin', m.f.x, m.f.z, 1); } },
 };
 
 // ---------- planes: one pest after another ----------
