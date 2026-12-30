@@ -114,7 +114,7 @@ vec3 fg_surface(){
 /** The figure patch. Uniform objects are per figure; code (and program) is shared by everyone. */
 export function figurePatch(u: FigUniforms): Patch {
   return {
-    key: 'figure24', uniforms: u as unknown as Record<string, THREE.IUniform>,
+    key: 'figure25', uniforms: u as unknown as Record<string, THREE.IUniform>,
     vertexPars: VERT_PARS,
     vertexNormal: `objectNormal = mat3(figM(gl_InstanceID + int(uRow + 0.5))) * objectNormal;`,
     vertexPos: `transformed = figSmear((figM(gl_InstanceID + int(uRow + 0.5)) * vec4(transformed, 1.0)).xyz); vAtl = aUv; vMatl = aMat; vPaint = color; vLine = aBone.w;`,
@@ -122,7 +122,14 @@ export function figurePatch(u: FigUniforms): Patch {
     fragPars: FRAG_PARS,
     fragColor: `gInk = vLine; diffuseColor.rgb = fg_surface(); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.97, 0.92), uFx.x);`,
     fragRough: `roughnessFactor = fg_rough; metalnessFactor = fg_metal;`,
-    fragLight: `if (uFx.w > 0.0) reflectedLight.indirectDiffuse += celDeep(diffuseColor.rgb) * uCelKey * uFx.w * (1.0 - gLit) * (1.0 - fg_metal);`,
+    fragLight: `if (uFx.w > 0.0) reflectedLight.indirectDiffuse += celDeep(diffuseColor.rgb) * uCelKey * uFx.w * (1.0 - gLit) * (1.0 - fg_metal);
+#if NUM_POINT_LIGHTS > 0
+{ // a lantern right above a head: never much brighter than full light, and the colours stay their own (warm light on pale blue would be white)
+  vec3 l = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.02)); float m = max(l.r, max(l.g, l.b)), c = max(0.95, max(uCelKey.r, max(uCelKey.g, uCelKey.b))), o = max(0.0, m - c);
+  if (o > 0.0) { vec3 k = mix(l, vec3(m), 0.6 * o / (o + 0.35)) * ((c + o / (1.0 + o * 4.0)) / m) / max(l, vec3(1e-3)); reflectedLight.directDiffuse *= k; reflectedLight.indirectDiffuse *= k; }
+}
+#endif
+`,
     fragEmissive: `totalEmissiveRadiance += fg_emi + vec3(1.0, 0.97, 0.92) * uFx.x * 0.35;`,
   };
 }
