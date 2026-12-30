@@ -100,3 +100,4 @@
 @media (orientation: landscape) { .is-touch .n-mid { width: min(20rem, 44vw, 100vw - 42rem); } .is-touch .n-buff { width: 2rem; height: 2rem; } .is-touch .n-buff .ico { width: 1.25rem; height: 1.25rem; } }
 @media (max-width: 620px) and (orientation: portrait) { .n-way { width: min(9.5rem, 34vw); } .n-hp, .is-touch .n-hp { width: min(9rem, 32vw); } }
 /* gems and pips stay inside their row: nothing of it lies on a plate */ .n-bag { isolation: isolate; }
+/* a phone on its side: the plate keeps clear of whoever lies or stands in the middle */ @media (max-height: 460px) { .n-dawn { top: 5.75rem; min-height: 5.5rem; padding: .3125rem 2rem .4375rem; } .n-dawn b.disp { font-size: 2.125rem; line-height: 1.1; } .n-dawn > span .ico { width: 5rem; height: 5rem; margin: -.5rem 0; } }
