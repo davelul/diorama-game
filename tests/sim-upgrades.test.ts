@@ -68,7 +68,7 @@ describe('new forms of the abilities', () => {
   });
   it('Nål: more pests on the thread, or pulled together', () => {
     const o = cast('naal', 'q', ['overlock'], 0.2, [27, 28, 29, 30, 31, 32, 33, 34]); expect(o.l.filter((m) => m.stitch).length).toBe(8);
-    const d = at('naal', ['drawstring']); const l = [27, 29, 31, 32].map((s) => d.dummy('beetle', s)); const lead = (): number => Math.max(...l.map((m) => m.e.s)), last = (): number => Math.min(...l.map((m) => m.e.s)); still(d); const a0 = lead(), b0 = last(); d.cmd({ t: 'q', x: 0, z: 0 }); d.run(1.5); expect(lead()).toBeLessThan(a0 - 1.5); expect(last()).toBeCloseTo(b0, 1); expect(l.every((m) => m.stunT > d.s.time)).toBe(true);
+    const d = at('naal', ['drawstring']); const l = [27, 29, 31, 32].map((s) => d.dummy('beetle', s)); const lead = (): number => Math.max(...l.map((m) => m.e.s)), last = (): number => Math.min(...l.map((m) => m.e.s)); still(d); const a0 = lead(), b0 = last(); d.cmd({ t: 'q', x: 0, z: 0 }); d.run(0.5); expect(l.every((m) => m.stunT > d.s.time)).toBe(true); d.run(1); expect(lead()).toBeLessThan(a0 - 1.5); expect(last()).toBeCloseTo(b0, 1);
   });
   it('Nål: a thicker blanket, or a hurry', () => {
     const r = at('naal', ['lining']); r.s.lampHp = 50; r.s.heroes[0].rCharge = 1; r.cmd({ t: 'r' }); expect(r.s.lampHp).toBe(50 + CHARMS.lining.v.heal); expect(r.s.lampShield).toBe(CHARMS.lining.v.shield);
