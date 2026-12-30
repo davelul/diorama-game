@@ -23,7 +23,7 @@ const freshGlobs = (): Plugin => ({
 const here = fileURLToPath(new URL('.', import.meta.url));
 function rulesHash(): string {
   const h = createHash('sha1'), walk = (d: string): string[] => readdirSync(here + d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
-  for (const f of [...['src/sim', 'src/content', 'src/net', 'src/core'].flatMap(walk), ...walk('src/levels').filter((n) => /\/(def|land|plan|helpers)\w*\.ts$/.test(n))]) h.update(f).update(readFileSync(here + f));
+  for (const f of [...['src/sim', 'src/content', 'src/net', 'src/core', 'src/swarm/sim', 'src/swarm/content', 'src/swarm/net'].flatMap(walk), 'src/swarm/types.ts', ...['src/levels', 'src/swarm/stages'].flatMap(walk).filter((n) => /\/(def|land|plan|helpers)\w*\.ts$/.test(n))]) h.update(f).update(readFileSync(here + f));
   return h.digest('hex').slice(0, 12);
 }
 /** Runs until the game has started: when the page is older than the files on the server, its script is gone. Fetch the page anew, once. */
