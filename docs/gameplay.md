@@ -32,7 +32,7 @@ Code is the source of truth: numbers and words in `src/content/*`, behaviour in 
 ### Gates
 Pests are born behind the opening at `gate.s` (3 u along the road unless the level says otherwise) and are `EF.INSIDE` until their body has passed it: not to be seen, aimed at, or harmed. For the next 4 u they are `EF.FRESH`: in plain sight, but bows and towers hold their fire. Bosses wait in the dark for the `entrance`, step out, take a bow (`act: 'roar'`) and walk on. The `spawn` event comes when a pest steps out. A `gate` event announces what is coming at the start of a wave and after every longer pause.
 
-**Brisk** (`gate.brisk = { to, mul }`): pests walk `mul` times their pace up to arc length `to`, easing off over the last 6 u; bosses do not. For a road whose first bends would otherwise decide everything. The cove uses it (44 u, 1.75 ×): pests fall at about 40 % of the road there instead of 30 %, and the low road and its tide have something to do.
+**Brisk** (`gate.brisk = { to, mul }`): pests walk `mul` times their pace up to arc length `to`, easing off over the last 6 u; bosses do not. For a road whose first bends would otherwise decide everything. The cove uses it (44 u, 1.75 ×): pests fall at 34 % (competent) and 42 % (mediocre) of the road there instead of 30 %, and the low road and its tide have something to do.
 
 ### Coming late
 Whoever joins during a run (or comes back) gets the picks the others have had, all but one: one more draft in every calm until they have caught up. It is an ordinary `state.draft`; for everybody else `options[slot]` is empty and `picked[slot]` is `''`. It follows from the number of rounds and of charms held, so a change of host does not lose it.
