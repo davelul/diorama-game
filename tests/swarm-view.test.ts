@@ -26,13 +26,17 @@ function night(foes: number, seconds: number, torn: boolean): { shown: number; c
     for (const e of ev) { cam.onEvent(e, c); for (const s of systems) s.onEvent?.(e, c); } cam.update(c); for (const s of systems) s.update(c); crowd.finish(); for (const f of c.state.foes) kinds.add(f.type); shown = Math.max(shown, crowd.debug.shown); corpses = Math.max(corpses, crowd.debug.corpses); if (i % 10 === 0) check();
   }
   const bodies = crowd.debug.bodies, living = sim.state.foes.length, h = sim.state.heroes[0], at = (x: number, z: number, aspect: number): THREE.Vector3 => { camera.aspect = aspect; camera.updateProjectionMatrix(); const eye = new SwarmCamera(); c.state = sim.state; h.x = h.px = x; h.z = h.pz = z; for (let i = 0; i < 60; i++) eye.update(c); return new THREE.Vector3(x, stage.land.height(x, z) + 0.8, z).project(camera); };
-  return { shown, corpses, bodies, living, kinds, bad, at };
+  /** a boss climbs up 26 u away and the figure dashes from it, along or over the rim: the furthest it ever comes from the middle of the picture (1 = the edge) */
+  const flee = (x: number, z: number, a: number, aspect: number): number => { at(x, z, aspect); const eye = new SwarmCamera(), v = new THREE.Vector3(), b = stage.land.bounds, R = (b.type === 'rect' ? b.hx : b.r) - 1; let far = 0; h.moving = 1; h.dir = h.pdir = a + Math.PI; c.dt = 1 / 60;
+    for (let i = 0; i < 200; i++) { if (i === 30) eye.onEvent({ e: 'boss', x: h.x + Math.sin(a) * 26, z: h.z + Math.cos(a) * 26 } as unknown as SwarmEvent, c); const s = i < 30 ? 0 : i % 60 < 12 ? 0.4 : 0.12; h.x = h.px = Math.min(R, Math.max(-R, h.x - Math.sin(a) * s)); h.z = h.pz = Math.min(R, Math.max(-R, h.z - Math.cos(a) * s)); eye.update(c); v.set(h.x, stage.land.height(h.x, h.z) + 0.8, h.z).project(camera); far = Math.max(far, Math.abs(v.x), Math.abs(v.y)); } return far; };
+  return { shown, corpses, bodies, living, kinds, bad, at, flee };
 }
 describe('what draws the crowd', () => {
   it('shows a real night with every kind of pest, and forgets nobody', () => {
     const q = night(300, 26, false); expect(q.bad).toEqual([]); for (const k of [...SMALL, ...BIG]) expect(q.kinds.has(k), k).toBe(true); expect(q.shown).toBeGreaterThan(150); expect(q.corpses).toBeLessThanOrEqual(90); expect(q.bodies).toBeLessThanOrEqual(q.living + 40);
     // wherever one stands, on whatever kind of screen: the figure stays well inside the picture
     const b = stage.land.bounds, R = (b.type === 'rect' ? b.hx : b.r) - 1; for (const a of [16 / 9, 21 / 9, 9 / 16]) for (const [x, z] of [[0, 0], [R, 0], [-R, 0], [0, R], [0, -R]]) { const p = q.at(x, z, a); expect(Math.abs(p.x), `${a} ${x} ${z}`).toBeLessThan(0.75); expect(Math.abs(p.y), `${a} ${x} ${z}`).toBeLessThan(0.75); }
+    for (const a of [16 / 9, 9 / 16]) for (const [x, z] of [[0, 0], [R, 0], [0, R], [0, -R]]) for (let d = 0; d < 8; d++) expect(q.flee(x, z, (d * Math.PI) / 4, a), `${a} ${x} ${z} ${d}`).toBeLessThan(0.9);
   }, 40000);
   it('survives a torn line: pests that vanish, change kind or die unseen', () => { const q = night(160, 10, true); expect(q.bad).toEqual([]); expect(q.bodies).toBeLessThanOrEqual(q.living + 60); }, 40000);
 });
