@@ -21,17 +21,17 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const deep = buildDeep(engine); group.add(deep.group); bin.push(deep);
   const land = buildTerrain(engine, def, {
     ledge: null, macro: { a: '#fff4e2', b: '#dfe6da', amount: 0.5 },
-    // the road is the palest thing down here: crushed shell, raked smooth
-    road: { tex: 'coralSand', color: '#fff2d8', scale: 0.55, rut: 0.15, soft: 0.10, wobble: 0.16 }, plot: { tex: 'pebbles', color: '#e2d3b8', scale: 0.7 },
+    // the road is the palest thing down here: raked shell sand between two rows of coral-red gravel. Building plots are swept clean and ringed in pearls
+    road: { tex: 'coralSand', color: '#f2e2c6', scale: 0.95, rut: 0.1, soft: 0.06, wobble: 0.05, aligned: true }, plot: { tex: 'coralSand', color: '#ecd6b8', scale: 0.6 },
     layers: [
-      { tex: 'sand', color: '#b08f66', scale: 1.1 },
-      { tex: 'gravel', color: '#b8737a', scale: 0.55, mask: m.all(m.patches(0.08, 0.34, 0.08, 8), (x: number) => (x < 2 ? 1 : 0.15)) },
+      { tex: 'sand', color: '#cd9874', scale: 1.1 },
+      { tex: 'gravel', color: '#d67684', scale: 0.55, mask: m.all(m.patches(0.08, 0.34, 0.08, 8), (x: number) => (x < 2 ? 1 : 0.15)) },
       { tex: 'pebbles', color: '#4f8f9c', scale: 0.55, mask: m.all(m.patches(0.08, 0.34, 0.08, 3), (x: number) => (x > -4 ? 1 : 0.15)) },
-      { tex: 'rock', color: '#a89098', mask: m.onSlope(0.8, 1.15) },
+      { tex: 'coral', color: '#c48a98', mask: m.onSlope(0.8, 1.15) },
     ],
   }); lap('terrain'); await tick();
   const plinth = buildPlinth(engine, def, { strata: [{ tex: 'coralSand', thick: 0.75, tint: '#f4e6cc', out: 0 }, { tex: 'gravel', thick: 0.55, color: '#4f96a4', scale: 0.6, flat: 0.4, out: 0 }, { tex: 'gravel', thick: 0.5, color: '#d08a84', scale: 0.6, flat: 0.7, out: 0 }, { tex: 'pebbles', flat: 1, color: '#8f8a80', out: 0 }], wood: 'mahogany', metal: 'brass', depth: 2.2, relief: 0.35, embed: false });
-  group.add(land.group, plinth.group); bin.push(land, plinth); lap('plinth'); await tick();
+  group.add(land.group, plinth.group); bin.push(land, plinth); deep.calm((x, z) => land.field.road(x, z), (x, z) => land.field.plot(x, z)); lap('plinth'); await tick();
   const tank = buildTank(plinth.baseY); group.add(tank.group); bin.push(tank); lap('tank'); await tick();
   const castle = buildCastle(engine); group.add(castle.group); bin.push(castle); lap('castle'); await tick();
   const ship = buildGalleon(engine); group.add(ship.group); bin.push(ship); lap('galleon'); await tick();
@@ -42,7 +42,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   land.shadeBox?.(P.castle.x, P.castle.z, P.castle.hx, P.castle.hz, 0); land.shadeBox?.(P.galleon.x, P.galleon.z, P.galleon.hx * 0.9, P.galleon.hz, P.galleon.rot); land.shade?.(P.diver.x, P.diver.z, 1.3, 0.6);
   console.log('[v] aquarium ' + log.join(' · '));
   return {
-    group, atmosphere: ATMOSPHERE, wind: { dir: 60, strength: 0.16, gust: 0.1 },
+    group, atmosphere: ATMOSPHERE, weather: [{ kind: 'bubbles', amount: 0.12 }], wind: { dir: 60, strength: 0.16, gust: 0.1 },
     update(dt, t, _day, night) { deep.update(engine.air); tank.update(dt, engine.camera, night); castle.update(dt, t, night); ship.update(dt, t, night); props.update(dt, t, night); fish.update(dt, t, night, life.scare); life.update(dt, t, night, fish.gold); crits.update(dt, t, night); },
     onMech(_i, phase, p) { props.onMech(phase, p); life.onMech(phase, p); }, onLamp: castle.onLamp,
     dispose() { for (const x of bin) x.dispose(); },

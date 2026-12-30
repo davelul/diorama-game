@@ -1,12 +1,12 @@
 /** The thing itself: a brass-framed glass tank from 1911, with a printed backdrop somebody taped to the outside of the back pane. */
 import * as THREE from 'three';
-import { Batch, box, ball, cyl, lathe, mat, rrect, sweep, type Built } from '@/kit';
+import { Batch, box, ball, cyl, lathe, mat, rrect, sweep } from '@/kit';
 import type { Geo, V2, V3 } from '@/kit/geo';
 import { patchMaterial, type Patch } from '@/render/patch';
 import { LAYER, U, setLayer } from '@/render/shared';
 import { damp, smooth } from '@/core/math';
 import { TANK } from './deep';
-import { BOUNDS, FRAME_Y, SURFACE_Y } from './land';
+import { FRAME_Y, SURFACE_Y } from './land';
 
 const X = 30.35, Z = 26.35;
 /** a kit material with something extra in the shader */
@@ -74,12 +74,12 @@ export function buildTank(baseY: number): Tank {
   const pg = new THREE.PlaneGeometry(W, HH, 40, 20), pp = pg.attributes.position; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), y = pp.getY(i); const e = Math.max(0, (x - W / 2 + 5) / 5 + (y - HH / 2 + 3.4) / 3.4 - 1); pp.setXYZ(i, x - e * e * 1.5, y - e * e * 2.4, 0.02 + 2.1 * e * e * (1 - 0.25 * e)); }
   pg.computeVertexNormals(); const pm = new THREE.Mesh(pg, poster); pm.position.set(0, baseY + 0.8 + HH / 2, -Z + 0.55); pm.receiveShadow = true; pm.name = 'poster'; group.add(pm);
   const rear = new THREE.Mesh(new THREE.PlaneGeometry(W, HH).rotateY(Math.PI), new THREE.MeshStandardMaterial({ color: '#cfc6b4', roughness: 0.9 })); rear.position.copy(pm.position); rear.position.z -= 0.03; group.add(rear);
-  void BOUNDS; void ({} as Built);
+  const at = new THREE.Vector3(1e4, 0, 0);
   return {
     group,
     update(dt, cam, _night) {
       // the front rail steps aside when somebody leans over the tank to play
-      const e = cam.matrixWorld.elements, down = e[9]; const k = 1 - smooth(0.30, 0.46, down) * smooth(13, 18, e[13]); uFront.value = dt > 0.2 ? k : damp(uFront.value, k, 7, dt); front.group.visible = uFront.value > 0.01;
+      const e = cam.matrixWorld.elements, down = e[9]; const k = 1 - smooth(0.30, 0.46, down) * smooth(13, 18, e[13]); uFront.value = dt > 0.2 || Math.hypot(e[12] - at.x, e[13] - at.y, e[14] - at.z) > 4 ? k : damp(uFront.value, k, 7, dt); at.set(e[12], e[13], e[14]); front.group.visible = uFront.value > 0.01;
     },
     dispose() { back.dispose(); front.dispose(); glass.dispose(); poster.dispose(); (fm.material as THREE.Material).dispose(); },
   };
