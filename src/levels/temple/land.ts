@@ -186,7 +186,7 @@ export function wet(x: number, z: number): number { for (const c of CULVERTS) { 
 
 /** half-sunken faces: x, z, yaw, size, y of the chin, lean */
 export const HEADS: { x: number; z: number; yaw: number; s: number; y: number; tilt: [number, number] }[] = [
-  { x: -2.6, z: 12.4, yaw: -0.36, s: 2.0, y: -1.75, tilt: [-0.78, 0.1] },     // the great one, on its back in the middle of the lagoon, lips just clear of the water
+  { x: -3.3, z: 13.6, yaw: -0.3, s: 2.0, y: -1.75, tilt: [-0.78, 0.1] },     // the great one, on its back in the middle of the lagoon, lips just clear of the water
   { x: 10.4, z: 1.6, yaw: -0.3, s: 1.2, y: -1.35, tilt: [-0.42, -0.16] },        // between the roads
   { x: 24.4, z: 8.4, yaw: -0.8, s: 0.95, y: -0.7, tilt: [-0.4, 0.1] },       // on the right bank, up to its lip
   { x: -25.4, z: 17.0, yaw: 0.8, s: 1.0, y: 0.35, tilt: [-0.3, -0.07] },       // on guard where the road comes out of the jungle
