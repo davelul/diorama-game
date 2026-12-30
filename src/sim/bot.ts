@@ -7,7 +7,7 @@ import { ENEMIES } from '@/content/enemies';
 import { LAMP_STEPS, lampCost } from '@/content/lamp';
 import { towerCost, TOWERS, towerStats, upgradeCost } from '@/content/towers';
 import { Rng } from '@/core/rng';
-import type { LevelDef } from '@/levels/types';
+import type { LevelDef, MechDef } from '@/levels/types';
 import { navOf, type Nav } from './nav';
 import { Path } from './path';
 import type { Branch, Command, GameState, MoveInput, TowerId } from './types';
@@ -72,7 +72,7 @@ export class Bot {
       if (K.dodge > 0.5) { let bd = 20; for (const e of s.enemies) if (e.flags & 262144 && !(e.flags & 65536)) { const d = Math.hypot(e.x - h.x, e.z - h.z); if (d < bd) { bd = d; if (d > h.range * 0.85) goal = { x: e.x, z: e.z }; this.input.focus = e.id; } } }
       if (nearest > 5 || K.dodge > 0.5) for (const t of s.towers) if (t.jam && t.disabledT > 2.5 && t.invested > 90) { const d = Math.hypot(t.x - h.x, t.z - h.z); if (d < (K.dodge > 0.5 ? 14 : 6) && d > 2.6 && lv > 12) goal = { x: t.x, z: t.z }; else if (d <= 2.6 && lv > 9) goal = { x: h.x, z: h.z }; }
       if (nearest > 6 && !chewed) { let bd = 14 * 14, c: { x: number; z: number } | null = null; for (const p of s.pickups) if (p.to < 0 && (p.kind !== 'oil' || s.lampHp < s.lampMaxHp)) { const d = (p.x - h.x) ** 2 + (p.z - h.z) ** 2; if (d < bd) { bd = d; c = p; } } if (c && (lv > 18 || bd < 25)) goal = { x: c.x, z: c.z }; }
-      if (K.mech) s.mechs.forEach((m, i) => { const d = this.def.mechs[i]; if (d.kind !== 'interact' || m.cd > 0 || m.warnT > 0 || m.activeT > 0) return; const reach = Math.hypot(d.x - h.x, d.z - h.z); let n = 0; for (const e of s.enemies) for (const sh of d.shapes) if (sh === 'all' || ('r' in sh ? (e.x - sh.x) ** 2 + (e.z - sh.z) ** 2 < sh.r ** 2 : e.path === sh.path && e.s > sh.from && e.s < sh.to)) { n += ENEMIES[e.type].cost; break; } if (d.effect.buffRate) n = n8; if (reach < 2 && n > 3) out.push({ t: 'mech', index: i }); else if (reach < 17 && n > 6) goal = d; });
+      if (K.mech) goal = this.lever(s, lv, out) ?? goal;
     }
     if (!wave && !goal && !pour) goal = this.post(s);
     if (wave) {
@@ -83,6 +83,27 @@ export class Bot {
     if (!wave && !s.draft && K.early && s.buildT > 1 && s.towers.length > 0 && s.gold < 60 && this.ease(s)) out.push({ t: 'ready', on: true }); else if (!wave && s.buildT < 0) out.push({ t: 'ready', on: true });
     if (wave && s.canCall && K.early && !s.draft && !s.bossId && !pour && s.gold < 60 && this.ease(s)) out.push({ t: 'ready', on: true });
     this.mind = goal; this.input.pour = pour; this.steer(s); return out;
+  }
+  /** Is it worth walking to a lever, and is this the moment to pull it? Looks ahead: what counts is who will be standing there when it strikes. */
+  private lever(s: GameState, lv: number, out: Command[]): { x: number; z: number } | null {
+    const h = s.heroes[this.slot]; let best: { x: number; z: number } | null = null, bv = 0; for (let i = 0; i < s.mechs.length; i++) {
+      const m = s.mechs[i], d = this.def.mechs[i]; if (d.kind !== 'interact' || m.cd > 6 || m.warnT > 0 || m.activeT > 0) continue; const air = Math.hypot(d.x - h.x, d.z - h.z); if (air > 30) continue;
+      /** a lever that is soon ready again may be spent on less */ const need = ((2.4 + 0.24 * Math.min(16, s.wave)) * (d.shapes.includes('all') ? 1.6 : 1) * d.cd) / 30, at = d.warn + Math.min(1.5, d.dur * 0.4);
+      if (air < 2 && m.cd <= 0) { const now = this.caught(s, d, at); if (now >= need && now >= 0.95 * Math.max(this.caught(s, d, at + 0.8), this.caught(s, d, at + 1.6), this.caught(s, d, at + 2.4))) { out.push({ t: 'mech', index: i }); continue; } }
+      let v = 0; const way = air < 2 ? 0 : this.nav.dir(h.x, h.z, d.x, d.z).d; if (way > 34 || (lv < 12 && way > 10)) continue; const walk = Math.max(m.cd, way / 6); for (let k = 0; k < 5; k++) v = Math.max(v, this.caught(s, d, walk + at + k)); if (v < need) continue;
+      /** what the bow gives up by going there */ let here = 0, there = 0; for (const e of s.enemies) { if (e.flags & 65568) continue; const E = ENEMIES[e.type], p = E.alt > 0.5 ? e : this.paths[e.path].at(Math.min(this.paths[e.path].length, e.s + E.speed * walk)), c = E.boss ? 6 : E.cost; if ((e.x - h.x) ** 2 + (e.z - h.z) ** 2 < h.range * h.range) here += c; if ((p.x - d.x) ** 2 + (p.z - d.z) ** 2 < h.range * h.range) there += c; }
+      v -= way * 0.1 + Math.max(0, here - there) * 0.35; if (v >= need && v > bv) { bv = v; best = d; }
+    }
+    return best;
+  }
+  /** What will be standing in the way of a mechanism in `t` seconds, in pests' worth. */
+  private caught(s: GameState, d: MechDef, t: number): number {
+    let n = 0; for (const e of s.enemies) {
+      if (e.flags & 65568) continue; const E = ENEMIES[e.type], air = E.alt > 0.5; if (air && d.effect.air === false) continue; const p = air ? null : this.paths[e.path], q = p ? Math.min(p.length, e.s + E.speed * t) : 0; let x = e.x, z = e.z; if (p && (d.effect.buffRate || d.shapes.some((sh) => sh !== 'all' && 'r' in sh))) { const c = p.at(q); x = c.x; z = c.z; }
+      if (d.effect.buffRate && !s.towers.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < 80)) continue;   // faster towers want something to shoot at
+      for (const sh of d.shapes) if (sh === 'all' || ('r' in sh ? (x - sh.x) ** 2 + (z - sh.z) ** 2 < sh.r ** 2 : p && e.path === sh.path && q > sh.from && q < sh.to)) { n += E.boss ? 6 : E.cost; break; }
+    }
+    return n;
   }
   /** How far they got in the last wave, 0..1. The next one is called early only when it was not far, and never before a big one. */
   private far = 0; private farNow = 0; private farW = 0;

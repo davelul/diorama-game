@@ -5,6 +5,8 @@
  *     [--heroes linnea,tinn] [--players 1..4] [--mode campaign|endless] [--perks auto|none|all] [--mut haste,solo]
  *     [--only watch,pins|none] [--ban leyden] [--fav lens:5]   restrict or bias what the bots build     [--alltowers]
  *     [--lamp 0]  how keen the bots are on the Lamp's steps   [--value charms|perks|id,id [--tune 1.5]]  what single upgrades are worth: the same runs with and without (points, wins, coins); also towers, ban, lamp, or `one` = exactly one of each tower, early
+ *     [--mechs]  what the mechanism of each diorama is worth: times used, damage, stun, slowness, push, and win rate against the same evenings without it    [--no-mech]  every run without
+ *     [--mechs --mech-try numbers.json]  the same with other numbers: { "temple": { "name of the try": { "sluice": { "cd": 20, "effect": { "push": 6 } } } } }
  *     [--waves] [--towers] [--hero] [--charms]   extra tables    [--noearly]   [--threads 3]   [--json out.json]
  *     [--pick charms|general|evo|perks|id,id [--seeds 2] [--heroes linnea]]  how much stronger one upgrade makes a halfway board, in percent (quiet; money not included)
  *     [--pick towers | +lens4b,+watch3]  strength of one more tower, and per 100 coins    [--traffic]  the same split by kind of traffic

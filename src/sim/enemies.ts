@@ -14,8 +14,8 @@ const LAMP_BITE = 1.5;
 export const THIEF = { see: 9, full: 14, purse: 8, share: 0.05, cap: 40, flee: 1.35 };
 /** Hornets: how far they see towers, how long they sit on one, and how much faster they give up when a hero stands next to it. */
 export const SABOTEUR = { see: 11, sit: 8, shake: 4, near: 3.2, rest: 7 };
-/** The last ones out of a wave hurry; seconds to get up to speed, and how much faster. */
-export const HURRY = { ramp: 3, mul: 2.6 };
+/** The last ones out of a wave hurry; seconds to get up to speed, how much faster, and how much faster the last two are under fire. */
+export const HURRY = { ramp: 3, mul: 2.6, hit: 1.6 };
 
 export function updateMobs(w: World): void {
   const t = w.time; queue(w);

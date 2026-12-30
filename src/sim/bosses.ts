@@ -21,6 +21,8 @@ export function bossThink(w: World, m: Mob, speed: number): number {
   switch (m.d.id) { case 'spider': return spider(w, m, speed); case 'centipede': return centipede(w, m, speed); case 'mouse': return mouse(w, m, speed); case 'hawkmoth': return hawkmoth(w, m, speed); default: return speed; }
 }
 
+/** Silk on towers: at most so many at once, and seconds of peace after each throw, a little more for every further figure. Holds for all spiders together. */
+export const WEB = { most: 2, rest: 8.5, more: 0.5 };
 /** Webs the dearest towers in sight and the soldiers in her way, drops spiderlings; below a quarter she is in a hurry. */
 function spider(w: World, m: Mob, speed: number): number {
   const e = m.e, f = e.hp / e.maxHp; if (e.act === 'roar' || e.act === 'summon' || e.act === 'spit') return 0;
@@ -30,10 +32,11 @@ function spider(w: World, m: Mob, speed: number): number {
     m.ab2 = [11, 9, 6.5][m.phase]; w.act(m, 'summon', 1.1); const n = 3 + m.phase * 2; w.after(0.7, () => { if (m.dead) return; for (let i = 0; i < n; i++) { const k = w.spawn('spiderling', e.path, Math.max(0.2, e.s - 0.5 + w.rng.range(-1, 1.2)), { hp: m.hpMul > 0 ? w.hpMul : 1, lane: w.rng.range(-1, 1), out: true }); k.laneT = w.rng.range(-1.2, 1.2); if (m.mode === 'lamp') k.mode = 'road'; } }); return 0;
   }
   if (m.ab <= 0) {
-    m.ab = [5.5, 4.6, 4][m.phase]; w.act(m, 'spit', 1.1); m.tie = (m.tie * 7.13 + 0.31) % 1;
-    const g = w.state.soldiers.find((s) => s.hp > 0 && s.kind !== 'stag' && (s.x - e.x) ** 2 + (s.z - e.z) ** 2 < 11 * 11); if (g && m.phase > 0 && m.tie < 0.4) { const x = g.x, z = g.z; w.emit({ e: 'tell', id: e.id, x, z, r: 2.8, dir: 0, len: 0, dur: 1, towers: [] }); w.after(0.4, () => { if (!m.dead) w.lob('web', -1, e.x, m.y + 0.4, e.z, x, z, 0.6, 0, 0, 'melee', { onLand: () => { w.addZone('web', x, z, 2.8, 5, -1); } }); }); return 0; }
+    m.ab = [5.5, 4.6, 4][m.phase]; m.tie = (m.tie * 7.13 + 0.31) % 1; let room = w.time < w.webT ? 0 : WEB.most; for (const t of w.towers) if (t.t.disabledT > 0 && t.t.jam === 'web') room--;
+    const g = w.state.soldiers.find((s) => s.hp > 0 && s.kind !== 'stag' && (s.x - e.x) ** 2 + (s.z - e.z) ** 2 < 11 * 11); if (g && (m.phase > 0 || room <= 0) && (m.tie < 0.4 || room <= 0)) { w.act(m, 'spit', 1.1); const x = g.x, z = g.z; w.emit({ e: 'tell', id: e.id, x, z, r: 2.8, dir: 0, len: 0, dur: 1, towers: [] }); w.after(0.4, () => { if (!m.dead) w.lob('web', -1, e.x, m.y + 0.4, e.z, x, z, 0.6, 0, 0, 'melee', { onLand: () => { w.addZone('web', x, z, 2.8, 5, -1); } }); }); return 0; }
+    if (room <= 0) { m.ab = 1; return speed; } w.act(m, 'spit', 1.1); let team = -1; for (const h of w.heroes) if (h.h.state === 'alive') team++; w.webT = w.time + WEB.rest + WEB.more * Math.max(0, team);
     const list = works(w, e.x, e.z, 14).filter((t) => t.t.disabledT <= 0).sort((a, b2) => b2.t.invested - a.t.invested || a.t.id - b2.t.id);
-    for (let i = 0; i < Math.min(list.length, 1 + m.phase); i++) { const t = list[Math.floor(m.tie * Math.min(3, list.length) + i) % list.length]; w.emit({ e: 'tell', id: e.id, x: t.t.x, z: t.t.z, r: 1.7, dir: 0, len: 0, dur: 1.2 + i * 0.12, towers: [t.t.id] }); w.after(0.5 + i * 0.12, () => { if (!m.dead) w.lob('web', -1, e.x, m.y + 0.4, e.z, t.t.x, t.t.z, 0.7, 0, 0, 'melee', { ty: w.ground(t.t.x, t.t.z) + 2.2, onLand: () => jamTower(w, t, 7, 'web') }); }); } return 0;
+    for (let i = 0; i < Math.min(list.length, 1 + m.phase, room); i++) { const t = list[Math.floor(m.tie * Math.min(3, list.length) + i) % list.length]; w.emit({ e: 'tell', id: e.id, x: t.t.x, z: t.t.z, r: 1.7, dir: 0, len: 0, dur: 1.2 + i * 0.12, towers: [t.t.id] }); w.after(0.5 + i * 0.12, () => { if (!m.dead) w.lob('web', -1, e.x, m.y + 0.4, e.z, t.t.x, t.t.z, 0.7, 0, 0, 'melee', { ty: w.ground(t.t.x, t.t.z) + 2.2, onLand: () => jamTower(w, t, 7, 'web') }); }); } return 0;
   }
   return speed * (f < 0.28 ? 1.45 : 1);
 }

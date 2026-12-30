@@ -110,6 +110,7 @@ export const charmCount = (charms: readonly string[], id: string): number => { l
 export function charmFits(id: string, s: GameState, slot: number): boolean {
   const c = CHARMS[id], h = s.heroes[slot]; if (!c || !h) return false; const have = (t: TowerId): boolean => s.towers.some((q) => q.type === t), could = (t: TowerId): boolean => s.unlocked.includes(t);
   if (charmCount(h.charms, id) >= c.max || (c.heroes && !c.heroes.includes(h.hero)) || c.not?.some((n) => h.charms.includes(n))) return false;
+  if (id === 'stakes' && s.mode !== 'endless' && s.wave >= s.waves) return false;   // pays when a wave is cleared: nothing after the last one
   if (c.evo && h.charms.some((o) => CHARMS[o]?.evo === c.evo)) return false;
   if ((c.kind === 'partner' || c.team) && s.heroes.some((o) => o.state !== 'gone' && o.charms.includes(id))) return false;   // once per team
   if (c.towers && !(c.towers.some(have) && c.towers.every((t) => have(t) || could(t)))) return false;

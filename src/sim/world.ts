@@ -123,6 +123,7 @@ export class World {
   /** Set by the sim: loot, splitting, stats. */
   onKill: (m: Mob, by: number) => void = () => { /* wired in Sim */ };
   kill(m: Mob, by: number): void { if (m.dead) return; m.dead = true; m.e.hp = 0; this.onKill(m, by); }
+  /** no spider throws silk at towers before this */ webT = -1;
   slow(m: Mob, mul: number, dur: number): void { if (mul >= 1) return; if (m.slowT < this.time || mul <= m.slow) { m.slow = mul; m.slowT = this.time + dur; } else if (mul < 1 && m.slow - mul > -0.05) m.slowT = Math.max(m.slowT, this.time + dur); }
   /** Hard crowd control with diminishing returns. */
   stun(m: Mob, dur: number, kind: 'stun' | 'freeze' | 'sleep'): number {

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { LAMP_FLARE, LAMP_STEPS } from '@/content/lamp';
 import { RULES } from '@/content/rules';
+import { HURRY } from '@/sim/enemies';
 import { gateS, GATE_GRACE } from '@/sim/path';
 import { EF, ENEMY_IDS, type SimEvent } from '@/sim/types';
 import { flat, mech, Rig } from './sim-util';
@@ -51,10 +52,11 @@ describe('the Lamp', () => {
 });
 describe('no long tails', () => {
   const tail = (): Rig => { const r = new Rig(flat(), {}, false); r.cmd({ t: 'ready', on: true }); (r.sim as unknown as { queue: unknown[] }).queue = []; for (const m of r.sim.w.mobs) m.dead = true; r.s.waveSize = 20; return r; };
-  it('the last few hurry, unless somebody is hitting them', () => { const r = tail(); r.s.heroes[0].z = 24; const m = r.spawn('beetle', 10, { hp: 100 }); r.run(4); expect(m.e.flags & EF.HURRY).toBeTruthy(); expect(m.e.speed).toBeGreaterThan(m.base * 2); r.run(2, () => { m.e.hitT = r.s.time; }); expect(m.hurry).toBeLessThan(1.5); });
+  it('the last few hurry, unless somebody is hitting them', () => { const r = tail(); r.s.heroes[0].z = 24; const m = r.spawn('beetle', 10, { hp: 100 }); r.run(4); expect(m.e.flags & EF.HURRY).toBeTruthy(); expect(m.e.speed).toBeGreaterThan(m.base * 2); r.run(2, () => { m.e.hitT = r.s.time; }); expect(m.hurry).toBeCloseTo(HURRY.hit, 5); r.spawn('beetle', 8, { hp: 100 }); r.spawn('beetle', 6, { hp: 100 }); r.run(1, () => { m.e.hitT = r.s.time; }); expect(m.hurry).toBeCloseTo(1.2, 5); });
   it('the next wave can be called on top of them, bonus and all; drafts wait for the next calm', () => {
     const r = tail(); r.s.heroes[0].z = 24; const m = r.spawn('beetle', 10, { hp: 1e4 }); r.run(0.2); expect(r.s.canCall).toBe(true); expect(r.s.wave).toBe(1); const g = r.s.gold; const ev = r.cmd({ t: 'ready', on: true }); expect(ev.some((e) => e.e === 'waveclear')).toBe(true); expect(ev.some((e) => e.e === 'wave' && e.wave === 2)).toBe(true); expect(r.s.phase).toBe('wave'); expect(r.s.wave).toBe(2); expect(r.s.gold).toBeGreaterThan(g + 20); expect(m.dead).toBe(false); expect(r.s.draft).toBeNull(); (r.sim as unknown as { queue: unknown[] }).queue = []; for (const q of [...r.sim.w.mobs]) r.sim.w.kill(q, -1); r.run(0.3); expect(r.s.phase).toBe('build'); expect(r.s.draft).not.toBeNull();
   });
+  it('while the next wave may be called, the preview shows that one', () => { const r = tail(); r.s.heroes[0].z = 24; r.spawn('beetle', 10, { hp: 1e4 }); const was = r.s.nextWave; r.run(0.2); expect(r.s.canCall).toBe(true); const seen = r.s.nextWave; expect(seen).not.toEqual(was); r.cmd({ t: 'ready', on: true }); expect(r.s.wave).toBe(2); expect(r.s.nextWave).toEqual(seen); });
   it('not while a boss lives, and not after the last wave', () => { const r = tail(); r.spawn('mouse', 20, { hp: 100 }); r.run(0.3); expect(r.s.canCall).toBe(false); const q = tail(); q.s.wave = q.s.waves; q.spawn('beetle', 10, { hp: 100 }); q.run(0.3); expect(q.s.canCall).toBe(false); });
 });
 describe('periodic mechanisms', () => {

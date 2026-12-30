@@ -60,10 +60,10 @@ export class Sim {
   }
   private spawnPoint(i: number): { x: number; z: number } { const o = [[0, 0], [1.5, 0.4], [-1.5, 0.4], [0, 1.6]][i % 4]; return { x: this.def.spawn.x + o[0], z: this.def.spawn.z + o[1] }; }
   /** Late join. */
-  addPlayer(p: PlayerSetup): number { const i = this.join(p); const h = this.state.heroes[i]; if (this.state.draft) { this.state.draft.options.push([]); this.state.draft.picked.push(''); this.state.draft.price.push(-1); } h.rCharge = Math.max(h.rCharge, 0.3); this.prepare(); return i; }
+  addPlayer(p: PlayerSetup): number { const i = this.join(p); this.caughtUp = false; const h = this.state.heroes[i]; if (this.state.draft) { this.state.draft.options.push([]); this.state.draft.picked.push(''); this.state.draft.price.push(-1); } h.rCharge = Math.max(h.rCharge, 0.3); this.prepare(); return i; }
   removePlayer(slot: number): void { const h = this.state.heroes[slot]; if (!h || h.state === 'gone') return; h.state = 'gone'; h.targetId = 0; h.flags = 0; h.dashT = 0; this.state.ready[slot] = false; const d = this.state.draft; if (d && d.picked[slot] === null) d.picked[slot] = ''; this.reteam(); this.prepare(); }
   /** Someone came back: same figure, same charms. */
-  restorePlayer(slot: number): void { const h = this.state.heroes[slot]; if (!h || h.state !== 'gone') return; const p = this.spawnPoint(slot); h.x = h.px = p.x; h.z = h.pz = p.z; h.state = 'alive'; this.reteam(); this.prepare(); }
+  restorePlayer(slot: number): void { const h = this.state.heroes[slot]; if (!h || h.state !== 'gone') return; const p = this.spawnPoint(slot); h.x = h.px = p.x; h.z = h.pz = p.z; h.state = 'alive'; this.caughtUp = false; this.reteam(); this.prepare(); }
   /** Towers a friend brings along. */
   unlock(ids: readonly TowerId[]): void { for (const t of ids) if (TOWERS[t] && !this.state.unlocked.includes(t)) this.state.unlocked.push(t); }
   private active(): HeroX[] { return this.w.heroes.filter((x) => x.h.state !== 'gone'); }
@@ -162,11 +162,13 @@ export class Sim {
   private setPhase(p: Phase): void { this.state.phase = p; this.w.emit({ e: 'phase', phase: p }); }
   /** Compose (or re-compose, when somebody joins) the coming wave and its preview. */
   private prepare(): void {
-    const s = this.state; if (s.phase !== 'build') return; const n = Math.max(1, this.active().length); const key = `${s.wave}:${n}`; if (key === this.planKey) return; this.planKey = key; const d = this.def;
-    const given = d.waves?.[s.wave - 1]; const mods = this.w.mut, players = n, tune = tuneOf(d.id, s.difficulty);
-    if (given) this.plan = { groups: given.map((g) => ({ ...g, count: Math.max(1, Math.round(g.count * company(players).count * this.w.diff.count * mods.count)) })), theme: 'mixed', boss: given.find((g) => ENEMIES[g.enemy].boss)?.enemy ?? null, hp: hpScale(s.wave, d.roster.threat, s.difficulty, players, d.waveCount, mods) * tune, pay: company(players).pay };
-    else this.plan = composeWave(d.roster, s.wave, d.waveCount, s.difficulty, players, s.seed, { paths: this.paths.length, airPaths: this.airPaths.length, mods, tune });
+    const s = this.state; if (s.phase !== 'build') return; const n = Math.max(1, this.active().length); const key = `${s.wave}:${n}`; if (key === this.planKey) return; this.planKey = key; this.plan = this.planFor(s.wave);
     s.nextWave = previewOf(this.plan.groups); s.waveSize = this.plan.groups.reduce((a, g) => a + g.count, 0); this.coming = this.line(this.plan);
+  }
+  private planFor(wave: number): WavePlan {
+    const s = this.state, d = this.def, n = Math.max(1, this.active().length); const given = d.waves?.[wave - 1]; const mods = this.w.mut, players = n, tune = tuneOf(d.id, s.difficulty);
+    if (given) return { groups: given.map((g) => ({ ...g, count: Math.max(1, Math.round(g.count * company(players).count * this.w.diff.count * mods.count)) })), theme: 'mixed', boss: given.find((g) => ENEMIES[g.enemy].boss)?.enemy ?? null, hp: hpScale(wave, d.roster.threat, s.difficulty, players, d.waveCount, mods) * tune, pay: company(players).pay };
+    return composeWave(d.roster, wave, d.waveCount, s.difficulty, players, s.seed, { paths: this.paths.length, airPaths: this.airPaths.length, mods, tune });
   }
   private coming: Spawn[] = [];
   private line(p: WavePlan): Spawn[] {
@@ -177,12 +179,12 @@ export class Sim {
     w.hpMul = p.hp; w.pay = p.pay; w.biteMul = w.diff.bite * (0.85 + 0.045 * Math.min(s.wave, 30)) * (1 + 0.03 * (this.def.roster.threat - 1)); this.queue = [...this.coming]; this.gates.plan(this.queue);
     s.canCall = false; s.waveSize = this.queue.length + w.mobs.length; s.waveLeft = s.waveSize; this.waveT = 0; this.lampAtStart = s.stats.lampDmg; s.buildT = 0; s.ready = s.ready.map(() => false); this.waited = s.mechs.map(() => 0); this.setPhase('wave'); w.emit({ e: 'wave', wave: s.wave, boss: p.boss });
   }
-  private toBuild(t: number): void { const s = this.state; s.buildT = t; s.waveLeft = 0; s.bossId = 0; s.canCall = false; if (s.phase !== 'build') this.setPhase('build'); this.planKey = ''; this.prepare(); }
+  private toBuild(t: number): void { const s = this.state; this.caughtUp = false; s.buildT = t; s.waveLeft = 0; s.bossId = 0; s.canCall = false; if (s.phase !== 'build') this.setPhase('build'); this.planKey = ''; this.prepare(); }
   private clock(): void {
     const s = this.state, w = this.w;
     if (this.zoo) { if (s.phase === 'build') { s.phase = 'wave'; w.hpMul = 1; } if (s.tick % 21 === 0 && w.mobs.length < 80) { const t = ENEMY_IDS[(s.tick / 21) % ENEMY_IDS.length]; w.spawn(t, w.rng.int(0, 3) % (ENEMIES[t].alt > 0 ? this.airPaths.length : this.paths.length), 0, { hp: this.zoo }); } s.lampHp = Math.max(s.lampHp, 1); return; }
     if (s.phase === 'build') {
-      if (s.draft) { this.draftTick(); return; } if (this.drafts > 0) { this.drafts--; this.openDraft(); return; } if (s.tick % 6 === 0) this.gates.show(this.coming, -Math.max(0, s.buildT));
+      if (s.draft) { this.draftTick(); return; } if (this.drafts > 0) { this.drafts--; this.openDraft(); return; } if (!this.caughtUp) { this.caughtUp = true; if (this.catchUp()) return; } if (s.tick % 6 === 0) this.gates.show(this.coming, -Math.max(0, s.buildT));
       const act = this.active(); const allReady = act.length > 0 && act.every((x) => s.ready[x.h.id]); if (s.buildT > 0) s.buildT = Math.max(0, s.buildT - TICK); if (allReady || s.buildT === 0) this.startWave(); return;
     }
     if (s.phase !== 'wave') return; if (w.mobs.length < RULES.crowd) this.waveT += TICK;
@@ -193,11 +195,11 @@ export class Sim {
     if (s.waveLeft === 0) { this.waveClear(); return; }
     if (s.canCall) { const act = this.active(); if (act.length > 0 && act.every((x) => s.ready[x.h.id])) this.waveClear(true); }
   }
-  /** The last ones: they hurry while nobody is hitting them, and the next wave may be called on top. */
+  /** The last ones: they hurry, most of all while nobody is hitting them, and the next wave may be called on top. */
   private tail(): void {
     const s = this.state, w = this.w; let n = 0, inside = false, boss = false; for (const m of w.mobs) if (!m.dead) { n++; if (m.inside) inside = true; if (m.boss) boss = true; }
-    const few = !this.queue.length && !inside && !boss && n > 0 && n <= Math.max(3, Math.floor(s.waveSize * 0.1)); const can = few && (s.mode === 'endless' || s.wave < s.waves); if (can !== s.canCall) { s.canCall = can; if (!can) s.ready = s.ready.map(() => false); }
-    for (const m of w.mobs) { const to = few && (m.mode === 'road' || m.mode === 'return') && !m.boss ? (w.time - m.e.hitT < 1.5 ? 1.2 : HURRY.mul) : 1; if (m.hurry !== to) m.hurry += clamp(to - m.hurry, -TICK * 3, (TICK * (HURRY.mul - 1)) / HURRY.ramp); }
+    const few = !this.queue.length && !inside && !boss && n > 0 && n <= Math.max(3, Math.floor(s.waveSize * 0.1)); const can = few && (s.mode === 'endless' || s.wave < s.waves); if (can !== s.canCall) { s.canCall = can; if (can) s.nextWave = previewOf(this.planFor(s.wave + 1).groups); if (!can) s.ready = s.ready.map(() => false); }
+    for (const m of w.mobs) { const to = few && (m.mode === 'road' || m.mode === 'return') && !m.boss ? (w.time - m.e.hitT < 1.5 ? (n <= 2 ? HURRY.hit : 1.2) : HURRY.mul) : 1; if (m.hurry !== to) m.hurry += clamp(to - m.hurry, -TICK * 3, (TICK * (HURRY.mul - 1)) / HURRY.ramp); }
   }
   /** `call`: the next wave is wanted while the last few of this one are still walking. */
   private waveClear(call = false): void {
@@ -220,12 +222,20 @@ export class Sim {
     const s = this.state; if (s.draft) { this.drafts++; return; } this.rounds++; const n = s.heroes.length;
     s.draft = { round: this.rounds, options: s.heroes.map((h) => (h.state === 'gone' ? [] : this.deal(this.w.heroes[h.id]))), picked: s.heroes.map((h) => (h.state === 'gone' ? '' : null)), t: this.active().length > 1 ? RULES.draftTime : -1, price: Array.from({ length: n }, (_, i) => this.rerollPrice(this.w.heroes[i])) }; this.w.emit({ e: 'draft', round: this.rounds });
   }
+  /** Whoever came late (or was away) gets the picks the others have had, all but one: one more in every calm, until they have caught up. Follows from the state alone, so it survives a change of host. */
+  private caughtUp = false;
+  private catchUp(): boolean {
+    const s = this.state, behind = (h: Hero): boolean => h.state !== 'gone' && h.charms.length < this.rounds - 1; if (!s.heroes.some(behind)) return false; const options = s.heroes.map((h) => (behind(h) ? this.deal(this.w.heroes[h.id]) : [])); if (!options.some((o) => o.length)) return false;
+    s.draft = { round: 100 + s.heroes.reduce((n, h) => n + h.charms.length, 0), options, picked: options.map((o) => (o.length ? null : '')), t: RULES.draftTime, price: s.heroes.map((h) => this.rerollPrice(this.w.heroes[h.id])) }; this.w.emit({ e: 'draft', round: s.draft.round }); return true;
+  }
+  /** Which draft this is for one figure: the first ones are plainer. */
+  private roundFor(h: Hero): number { return Math.min(this.rounds, h.charms.length + 1); }
   private rerollPrice(x: HeroX): number { const k = x.h.rerolls - x.m.freeRerolls; return k < 0 ? 0 : RULES.rerollCost + RULES.rerollStep * k; }
   private deal(x: HeroX, avoid: readonly string[] = []): string[] {
-    const s = this.state, r = this.w.rng, odds = rarityOdds(this.rounds, x.m.luck), out: string[] = [], slot = x.h.id; const ok = (id: string): boolean => !out.includes(id) && !CHARMS[id].not?.some((n) => out.includes(n) && !CHARMS[id].evo) && charmFits(id, s, slot);
+    const s = this.state, r = this.w.rng, round = this.roundFor(x.h), odds = rarityOdds(round, x.m.luck), out: string[] = [], slot = x.h.id; const ok = (id: string): boolean => !out.includes(id) && !CHARMS[id].not?.some((n) => out.includes(n) && !CHARMS[id].evo) && charmFits(id, s, slot);
     const draw = (pool: string[]): string => { let sum = 0; const wt = pool.map((id) => { const c = CHARMS[id]; const synergy = x.h.charms.some((o) => CHARMS[o]?.tags.some((t) => t !== 'bow' && c.tags.includes(t))) ? 1.35 : 1; const v = (c.bias?.[x.h.hero] ?? 1) * synergy * (c.kind === 'partner' ? 1.6 : 1); sum += v; return v; }); let q = r.next() * sum, k = 0; while (k < pool.length - 1 && (q -= wt[k]) > 0) k++; return pool[k]; };
     // one card is a new form of an ability, when its turn has come
-    for (const k of ['q', 'r'] as const) if (!out.length && this.rounds >= EVO_ROUND[k]) { const l = CHARM_IDS.filter((id) => CHARMS[id].evo === k && ok(id)); if (l.length) { const f = l.filter((id) => !avoid.includes(id)); out.push(draw(f.length ? f : l)); } }
+    for (const k of ['q', 'r'] as const) if (!out.length && round >= EVO_ROUND[k]) { const l = CHARM_IDS.filter((id) => CHARMS[id].evo === k && ok(id)); if (l.length) { const f = l.filter((id) => !avoid.includes(id)); out.push(draw(f.length ? f : l)); } }
     while (out.length < x.m.options) {
       const rar = r.next(); let want = rar < odds[2] ? 2 : rar < odds[2] + odds[1] ? 1 : 0, pool: string[] = []; const all = CHARM_IDS.filter((id) => !CHARMS[id].evo && ok(id)); for (let k = 0; k < 4 && !pool.length; k++) { pool = all.filter((id) => CHARMS[id].rarity === want && !avoid.includes(id)); if (!pool.length) want = (want + 2) % 3; } if (!pool.length) pool = all; if (!pool.length) break; out.push(draw(pool));
     }

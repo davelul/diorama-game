@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMIES } from '@/content/enemies';
 import { ELITE } from '@/content/enemies';
+import { WEB } from '@/sim/bosses';
 import { EF, ENEMY_IDS, type EnemyId } from '@/sim/types';
 import { flat, mech, Rig } from './sim-util';
 
@@ -44,6 +45,13 @@ describe('bosses', { timeout: 60000 }, () => {
   const fight = (id: EnemyId, sec: number, prep?: (r: Rig) => void): { r: Rig; acts: Set<string>; ev: ReturnType<Rig['run']>; m: ReturnType<Rig['spawn']> } => { const r = new Rig(); prep?.(r); const h = r.s.heroes[0]; h.x = 2; h.z = 5; const m = r.spawn(id, 24); m.e.hp = m.e.maxHp = 6000; r.sim.w.hpMul = 1; const acts = new Set<string>(), ev: ReturnType<Rig['run']> = []; for (let i = 0; i < sec; i++) { r.s.lampHp = 100; if (m.e.s > 45) m.e.s = 24; if (!m.dead) m.e.hp = 6000 * (1 - (0.85 * i) / sec); for (const e of r.run(1)) { ev.push(e); if (e.e === 'act' && e.id === m.e.id) acts.add(e.act); } } return { r, acts, ev, m }; };
   it('spider webs towers, breeds, and changes temper', () => { const { r, acts, ev } = fight('spider', 40, (q) => { q.tower(1, 'watch', 3); q.tower(5, 'watch', 2); }); for (const a of ['spit', 'summon', 'roar']) expect(acts, a).toContain(a); expect(ev.some((e) => e.e === 'jam')).toBe(true); expect(ev.some((e) => e.e === 'spawn' && e.type === 'spiderling')).toBe(true); expect(r.s.bossId).toBeGreaterThan(0); });
   it('centipede is long, curls, then stampedes', () => { const { acts, ev, m } = fight('centipede', 40); expect(acts).toContain('curl'); expect(acts).toContain('charge'); expect(ev.some((e) => e.e === 'tell')).toBe(true); expect(m.segs!.length).toBe(18); });
+  it('silk on two towers at most, with time to breathe between throws, also with two spiders', () => {
+    const run = (spiders: number, n = 1): { most: number; at: number[] } => {
+      const r = new Rig(flat(), { n }); for (const h of r.s.heroes) h.z = h.pz = 25; for (const i of [1, 2, 4, 5, 6]) r.tower(i, 'watch'); for (let i = 0; i < spiders; i++) r.spawn('spider', 26 + i * 3, { hp: 1e4 }); r.s.lampHp = r.s.lampMaxHp = 1e9;
+      let most = 0; const at: number[] = []; for (let k = 0; k < 1800; k++) { for (const e of r.run(1 / 30)) if (e.e === 'jam' && e.kind === 'web' && !(r.s.time - at[at.length - 1] < 1)) at.push(r.s.time); most = Math.max(most, r.s.towers.filter((t) => t.jam === 'web').length); } return { most, at };
+    };
+    for (const [spiders, n] of [[1, 1], [2, 1], [1, 3]]) { const { most, at } = run(spiders, n); expect(at.length).toBeGreaterThan(2); expect(most).toBeLessThanOrEqual(WEB.most); for (let k = 1; k < at.length; k++) expect(at[k] - at[k - 1]).toBeGreaterThan(8 + (n - 1) * WEB.more - 0.4); }
+  });
   it('bosses go for towers, and say which', () => { for (const id of ['spider', 'mouse', 'hawkmoth', 'centipede'] as EnemyId[]) { const { ev } = fight(id, 40, (q) => { q.tower(1, 'watch', 3); q.tower(4, 'watch', 2); q.tower(6, 'watch', 1); }); const told = new Set(ev.flatMap((e) => (e.e === 'tell' ? e.towers : []))); expect(told.size, id).toBeGreaterThan(0); const jams = ev.filter((e) => e.e === 'jam'); expect(jams.length, id).toBeGreaterThan(0); for (const j of jams) if (j.e === 'jam') expect(j.kind).toBe(({ spider: 'web', mouse: 'knock', hawkmoth: 'dust', centipede: 'knock' } as Record<string, string>)[id]); } });
   it('mouse eats barricades, pockets coins and pays them back', () => { const { r, acts, ev, m } = fight('mouse', 30, (q) => { q.tower(3, 'pins', 2); q.s.gold = 500; }); expect(acts).toContain('eat'); expect(acts).toContain('charge'); expect(ev.some((e) => e.e === 'steal')).toBe(true); const bag = m.bag; expect(bag).toBeGreaterThan(0); const e2 = (r.sim.w.kill(m, 0), r.run(0.1)); void e2; expect(r.s.pickups.reduce((a, p) => a + (p.kind === 'oil' || p.kind === 'spark' ? 0 : p.value), 0)).toBeGreaterThan(ENEMIES.mouse.bounty * 0.9 + bag * 0.9 - r.s.gold - ENEMIES.mouse.bounty * 0.55); });
   it('hawkmoth raises dust, dims the lights, and dives within reach', () => { const { r, acts, ev } = fight('hawkmoth', 45, (q) => q.tower(1, 'watch', 3)); for (const a of ['gust', 'dim', 'dive']) expect(acts, a).toContain(a); expect(ev.some((e) => e.e === 'tell')).toBe(true); void r; });

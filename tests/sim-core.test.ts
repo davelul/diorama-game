@@ -102,6 +102,12 @@ describe('drafts', () => {
 });
 
 describe('company', () => {
+  it('a friend who comes late gets the picks the others have had, all but one, one in every calm', () => {
+    const r = new Rig(flat({ waveCount: 30 }), { n: 1 }, false), calm = (): void => { r.s.phase = 'wave'; (r.sim as unknown as { toBuild(t: number): void }).toBuild(20); }; const pickAll = (): void => { for (let k = 0; k < 6 && r.s.draft; k++) { for (const h of r.s.heroes) { const o = r.s.draft?.options[h.id]; if (o?.length && r.s.draft!.picked[h.id] === null) r.cmd({ t: 'charm', id: o[0] }, h.id); } r.run(0.1); } };
+    for (let k = 0; k < 4; k++) { r.cmd({ t: 'cheat', what: 'draft' }); r.run(0.1); pickAll(); } expect(r.s.heroes[0].charms.length).toBe(4); r.sim.addPlayer({ playerId: 'b', name: 'B', hero: 'tinn', color: 1, perks: [] }); r.input.push({ ...idle }); const [a, b] = r.s.heroes; r.run(0.2);
+    expect(r.s.draft!.options[0]).toEqual([]); expect(r.s.draft!.picked[0]).toBe(''); expect(r.s.draft!.options[1].length).toBeGreaterThan(2); expect(r.s.draft!.t).toBeGreaterThan(0); const round = r.s.draft!.round; pickAll(); r.run(1); expect(b.charms.length).toBe(1); expect(r.s.draft).toBeNull();
+    calm(); r.run(0.2); expect(r.s.draft!.round).not.toBe(round); pickAll(); expect(b.charms.length).toBe(2); calm(); r.run(0.2); pickAll(); expect(b.charms.length).toBe(3); calm(); r.run(0.5); expect(r.s.draft).toBeNull(); expect(a.charms.length).toBe(4);
+  });
   it('join, leave and come back', () => {
     const r = new Rig(flat(), { n: 1 }, false); expect(r.sim.addPlayer({ playerId: 'b', name: 'B', hero: 'tinn', color: 1, perks: [] })).toBe(1); r.input.push({ ...idle }); r.run(1); r.cmd({ t: 'cheat', what: 'charm:brasstip' }); r.sim.removePlayer(0); r.run(1); expect(r.s.heroes[0].state).toBe('gone'); r.cmd({ t: 'ready', on: true }, 1); expect(r.s.phase).toBe('wave'); r.sim.restorePlayer(0); r.run(1); expect(r.s.heroes[0].state).toBe('alive'); expect(r.s.heroes[0].charms).toEqual(['brasstip']);
   });
