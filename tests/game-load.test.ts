@@ -5,7 +5,7 @@ vi.mock('../src/levels', () => ({
   hasLevel: () => true, loadDef: async (id: string) => ({ id, bounds: { type: 'circle', r: 10 }, camera: { dist: 20, yaw: 0 } }),
   loadArt: async (id: string) => async () => { log.push('build ' + id); await new Promise<void>((r) => gates.set(id, r)); if (id === broken) throw new Error('loose screw'); return { id, group: {}, gates: { update() {}, dispose() {} }, atmosphere: [], beauty: [] }; },
 }));
-vi.mock('../src/view/gameview', () => ({ disposeArt: (e: { clearLevel(): void }, a: { id: string }) => { log.push('dispose ' + a.id); e.clearLevel(); } }));
+vi.mock('../src/view/gameview', () => ({ setUp: () => 0, disposeArt: (e: { clearLevel(): void }, a: { id: string }) => { log.push('dispose ' + a.id); e.clearLevel(); } }));
 vi.mock('../src/view/figures', () => ({ buildHeroFigure: () => ({}) })); vi.mock('../src/render/engine', () => ({ DEFAULT_ATMO: {} }));
 vi.mock('../src/render/shared', () => ({ U: { uWaterY: { value: 0 }, uWind: { value: { set() { /* */ } } }, uWetness: { value: 0 } } }));
 const { Showcase } = await import('../src/game/showcase');
@@ -19,4 +19,9 @@ describe('showcase', () => {
   });
   it('browsing quickly builds only the first and the last', async () => { const s = make(); void s.show('cove'); await soon(); void s.show('mill'); void s.show('stave'); gates.get('cove')!(); await soon(); expect(log).toEqual(['build cove', 'dispose cove', 'clearLevel', 'build stave']); gates.get('stave')!(); await soon(); expect(s.level).toBe('stave'); });
   it('a diorama that cannot be built leaves the menu standing, and the next one is shown', async () => { const s = make(); broken = 'cove'; const w = vi.spyOn(console, 'warn').mockImplementation(() => undefined); const p = s.show('cove'); await soon(); gates.get('cove')!(); await expect(p).resolves.toBeUndefined(); expect(w).toHaveBeenCalled(); w.mockRestore(); expect(s.level).toBe(null); void s.show('mill'); await soon(); gates.get('mill')!(); await soon(); expect(s.level).toBe('mill'); await s.clear(); });
+  it('a diorama goes to a run and comes back: nothing is built twice, and none that is unfinished or of another make is given away', async () => {
+    const s = make(); const p = s.show('cove'); await soon(); expect(s.take('cove')).toBeNull(); gates.get('cove')!(); await p; expect(s.take('mill')).toBeNull();
+    const art = s.take('cove')!; expect(art).toBeTruthy(); expect([s.level, s.visible]).toEqual([null, false]); await s.clear(); expect(log).toEqual(['build cove', 'warm']);
+    s.adopt({ id: 'cove' } as never, art); expect([s.level, s.visible]).toEqual(['cove', true]); void s.show('cove'); await soon(); expect(log.filter((x) => x.startsWith('build'))).toEqual(['build cove']);
+  });
 });

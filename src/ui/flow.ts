@@ -1,7 +1,7 @@
 /** Wires the menu pages to each other and hands the app one finished request: start this run. */
 import type { Difficulty, GameMode, HeroId, LevelId, PlayerSetup, RunSetup } from '@/sim/types';
 import { CABINET, dailySpecimen, endlessUnlocked, isCleared, totalStars, unlockedHeroes, unlockedLevels, unlockedTowers } from '@/content';
-import type { LobbyApi, LobbyProfile, NightPick } from './lobby-api';
+import type { GameId, LobbyApi, LobbyProfile, NightPick } from './lobby-api';
 import { kitOf } from '@/swarm/content/profile';
 import { normaliseCode } from './lobby-api';
 import { t } from './dom';
@@ -21,7 +21,7 @@ export interface FlowOptions {
   /** the other game, alone: a night of Nattsverm */ startNight?(r: NightRequest): void;
   /** the pages of Night Swarm (`openDesk`, src/swarm/ui) */ desk?(f: MenuFlow, o?: { room?: boolean }): void;
   /** a room this window was in a moment ago (reload, crash): offered as "Back to ABCDE" */ lastRoom?(): string | null;
-  /** which diorama to show (blurred, slowly turning) behind the glass, if the app can */ backdrop?(id: LevelId, view: 'menu' | 'cabinet' | 'hero'): void;
+  /** a page about this diorama is up; answers with the one that stands behind the glass, if any */ backdrop?(id: LevelId, view: 'menu' | 'cabinet' | 'hero'): LevelId | null | void;
   /** fetch the newest release and reload (keeps `?join=…`) */ onReload?(): void;
   /** draw this figure inside the rectangle (CSS px), or stop drawing with null */ portrait?(hero: HeroId | null, rect: DOMRect | null, color: number): void;
 }
@@ -30,17 +30,17 @@ import type { SwarmPlayer } from '@/swarm/types';
 export type Party = 'solo' | 'online';
 
 export class MenuFlow {
-  levelId: LevelId; difficulty: Difficulty; mode: GameMode = 'campaign'; party: Party = 'solo';
+  levelId: LevelId; difficulty: Difficulty; mode: GameMode = 'campaign'; party: Party = 'solo'; /** what a room that is opened now is for */ game: GameId = 'guard';
   constructor(readonly ui: UI, readonly o: FlowOptions) {
-    const d = ui.store.data; const open = unlockedLevels(ui.store.profile); this.levelId = open.includes(d.lastLevel) ? d.lastLevel : 'cove'; this.difficulty = d.lastDifficulty; void readLevelInfo(); this.settle();
+    const d = ui.store.data; const open = unlockedLevels(ui.store.profile); this.levelId = open.includes(d.lastLevel) ? d.lastLevel : 'cove'; this.game = d.lastGame; this.difficulty = d.lastDifficulty; void readLevelInfo(); this.settle();
   }
   /** After starting over or bringing in another save: nothing stays chosen that is locked now. */
   settle(): void { const { data: d, profile: p } = this.ui.store; if (!unlockedLevels(p).includes(this.levelId)) this.levelId = 'cove'; if (!unlockedHeroes(p).includes(d.hero)) this.ui.store.update((x) => { x.hero = 'linnea'; }); }
   setParty(p: Party): void { this.party = p; }
   get canOnline(): boolean { return !!this.o.lobby; }
   profile(): LobbyProfile { const d = this.ui.store.data; return { name: d.name || t(S.common.player, { n: 1 }), hero: d.hero, color: d.color, perks: d.profile.perks, stars: totalStars(d.profile), towers: unlockedTowers(d.profile), cleared: CABINET.filter((id) => isCleared(d.profile, id)), kit: kitOf(d.swarm, d.hero) }; }
-  /** The colours of the interface follow the diorama. */
-  look(id: LevelId, view: 'menu' | 'cabinet' | 'hero'): void { tint(id); this.o.backdrop?.(id, view); }
+  /** The colours of the interface follow the diorama: the chosen one, and on the title page the one that can be seen. */
+  look(id: LevelId, view: 'menu' | 'cabinet' | 'hero'): void { const seen = this.o.backdrop?.(id, view); tint(view === 'menu' && seen ? seen : id); }
 
   /** First screen: the menu, or straight into the room when the link carries a code. */
   start(): void { const code = normaliseCode(new URLSearchParams(location.search).get('join') ?? ''); if (code.length === 5 && this.o.lobby) this.lobby(code); else this.menu(); }
@@ -56,9 +56,10 @@ export class MenuFlow {
   }
   /** Level select over the menu, so "back" leads there. */
   cabinet(): void { this.reset(); const d = this.ui.store.data; if (unlockedLevels(this.ui.store.profile).includes(d.lastLevel)) this.levelId = d.lastLevel; this.ui.open(new MenuScreen(this)); this.ui.open(new CabinetScreen(this)); }
-  lobby(code = ''): void { this.reset(); this.ui.open(new MenuScreen(this)); this.setParty('online'); this.ui.open(new LobbyScreen(this, code)); }
+  lobby(code = ''): void { this.reset(); this.ui.open(new MenuScreen(this)); this.setParty('online'); this.game = this.o.lobby?.state.game ?? this.game; this.ui.open(new LobbyScreen(this, code)); }
   close(): void { this.o.portrait?.(null, null, 0); this.ui.closeAll(); }
   private reset(): void { this.close(); this.setParty('solo'); }
+  /** the page for playing with friends, with this game on the table */ together(g: GameId): void { this.game = g; if (this.o.lobby?.state.status !== 'open') this.o.lobby?.setGame(g); this.setParty('online'); this.ui.open(new LobbyScreen(this)); }
   pickHero(): void { this.ui.open(new HeroScreen(this)); }
   setHero(id: HeroId, color: number): void { this.ui.store.update((d) => { d.hero = id; d.color = color; }); if (this.o.lobby?.state.status === 'open') this.o.lobby.setProfile({ hero: id, color, kit: kitOf(this.ui.store.data.swarm, id) }); }
 

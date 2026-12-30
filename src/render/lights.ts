@@ -39,6 +39,9 @@ export class LightPool {
     this.statics.add(l); this.seeds.set(l, (this.seeds.size * 7.13) % 50); return l;
   }
   remove(l: LogicalLight): void { this.statics.delete(l); this.seeds.delete(l); }
+  /** Who is here now; `keepOnly` sends everybody home who came later. */
+  mark(): ReadonlySet<LogicalLight> { return new Set(this.statics); }
+  keepOnly(m: ReadonlySet<LogicalLight>): void { for (const l of [...this.statics]) if (!m.has(l)) this.remove(l); }
   /** One-frame light (explosions, projectiles). Call every frame while alive. */
   flash(x: number, y: number, z: number, color: THREE.Color, intensity: number, radius: number, priority = 2): void {
     const l = (this.flashes[this.nFlash] ??= blank()); this.nFlash++;

@@ -1,14 +1,13 @@
 import { HERO_IDS, type EnemyId, type GameState, type LevelId } from '@/sim/types';
-import type { L } from '@/core/i18n';
 import type { LevelDef } from '@/levels/types';
-import { ACHIEVEMENTS, CABINET, DIFFICULTIES, ENEMIES, HEROES, RULES, TOWERS, applyRun, summarise, unlockedLevels, type RunGains } from '@/content';
+import { ACHIEVEMENTS, CABINET, DIFFICULTIES, ENEMIES, HEROES, FAR_NOTE, RULES, TOWERS, advise, applyRun, summarise, unlockedLevels, type RunGains } from '@/content';
 import { el, h, mmss, t } from '../dom';
 import { S } from '../strings';
 import { icon, playerSign, towerIcon } from '../icons';
 import { thingIcon } from '../icons-things';
 import { pestArt } from '../pests-art';
 import { hasPreview, levelColours, levelEmblem, levelInfo, photo, previewUrl, tint } from '../levels-info';
-import { heroPic, heroUrl } from '../pictures';
+import { heroPic, heroUrl, pestPic } from '../pictures';
 import { logoUrl } from '../logo';
 import { button, uiBus } from '../widgets';
 import { Screen } from './screen';
@@ -30,9 +29,9 @@ export class ResultScreen extends Screen {
     const { state: s, def, online, isHost } = this.o; const R = S.result; const endless = s.mode === 'endless'; const g = this.gains; const calm = this.count++ > 0 || this.ui.calm; this.root.classList.toggle('still', calm);
     const people = s.heroes.filter((x) => x.kills + x.damage + x.coins > 0 || x.state !== 'gone');
     const stat = (l: string, v: string | number): HTMLElement => h('div', null, h('dt', null, l), h('dd.num', null, v)); const fmt = (n: number): string => Math.round(n).toLocaleString('nb-NO').replace(/\s/g, '\u202f');
-    const bite = (Object.entries(s.stats.lampBy ?? {}) as [EnemyId, number][]).sort((a, b) => b[1] - a[1])[0]?.[0]; const tips = this.tips(bite);
-    const title = endless ? t(R.endlessOver, { n: s.wave }) : t(this.won ? R.victory : R.defeat); const sub = this.won ? t(s.stars === 3 && !s.stats.lampDmg ? R.untouched : R.notes[Math.max(0, 3 - s.stars)] ?? R.notes[2]) : endless ? '' : t(bite ? R.defeatBy : R.defeatSub, { n: s.wave, m: s.waves, name: bite ? t(ENEMIES[bite].plural) : '' });
-    const news: [string, string][] = [...g.levels.map((id) => [levelEmblem(id), t(R.newLevel, { name: t(levelInfo(id).name) })] as [string, string]), ...g.towers.map((x) => [towerIcon(x), t(R.newTower, { name: t(TOWERS[x].name) })] as [string, string]), ...g.heroes.map((x) => [heroPic(x), t(R.newHero, { name: t(HEROES[x].name) })] as [string, string]), ...(g.endless ? [[icon('infinity'), t(R.newEndless)] as [string, string]] : []), ...g.pinned.map((x) => [pestArt(x), t(R.newPin, { name: t(ENEMIES[x].name) })] as [string, string]), ...g.achievements.map((id) => { const a = ACHIEVEMENTS.find((q) => q.id === id)!; return [thingIcon(a.icon), `${t(a.name)}. ${t(a.desc)}`] as [string, string]; })];
+    const bite = (Object.entries(s.stats.lampBy ?? {}) as [EnemyId, number][]).sort((a, b) => b[1] - a[1])[0]?.[0]; const help = this.won || endless ? [] : advise(s, this.ui.store.profile, def);
+    const title = endless ? t(R.endlessOver, { n: s.wave }) : t(this.won ? R.victory : R.defeat); const sub = this.won ? t(s.stars === 3 && !s.stats.lampDmg ? R.untouched : R.notes[Math.max(0, 3 - s.stars)] ?? R.notes[2]) : endless ? '' : t(bite && !help.length ? R.defeatBy : R.defeatSub, { n: s.wave, m: s.waves, name: bite ? t(ENEMIES[bite].plural) : '' });
+    const news: [string, string][] = [...(g.lent ? [[icon('starSolid'), t(FAR_NOTE)] as [string, string]] : []), ...g.levels.map((id) => [levelEmblem(id), t(R.newLevel, { name: t(levelInfo(id).name) })] as [string, string]), ...g.towers.map((x) => [towerIcon(x), t(R.newTower, { name: t(TOWERS[x].name) })] as [string, string]), ...g.heroes.map((x) => [heroPic(x), t(R.newHero, { name: t(HEROES[x].name) })] as [string, string]), ...(g.endless ? [[icon('infinity'), t(R.newEndless)] as [string, string]] : []), ...g.pinned.map((x) => [pestArt(x), t(R.newPin, { name: t(ENEMIES[x].name) })] as [string, string]), ...g.achievements.map((id) => { const a = ACHIEVEMENTS.find((q) => q.id === id)!; return [thingIcon(a.icon), `${t(a.name)}. ${t(a.desc)}`] as [string, string]; })];
     const next = CABINET[CABINET.indexOf(def.id) + 1]; const canNext = this.won && !!next && unlockedLevels(this.ui.store.profile).includes(next) && !!this.o.onNext && s.mode === 'campaign';
     const guest = online && !isHost;
     const btns = guest ? [h('p.waith', null, t(R.waitHost)), button(t(S.lobby.leave), { back: true, on: () => this.go(this.o.onCabinet) })] : [
@@ -48,15 +47,10 @@ export class ResultScreen extends Screen {
       s.mode === 'campaign' && this.won && s.stars < 3 ? h('p.rwhy', null, t(s.stars === 2 ? R.starThree : R.starTwo, { n: Math.floor(s.lampHp), m: Math.round(s.lampMaxHp), k: Math.ceil(s.lampMaxHp * RULES.star2) })) : null,
       h('dl.rstats', null, endless ? stat(t(R.survived), t(S.common.waveN, { n: s.wave })) : null, h('div.main', null, h('dt', null, t(R.score)), h('dd.num', null, fmt(s.score), g.record ? h('em.rec', null, t(R.record)) : null)), stat(t(R.time), mmss(s.stats.time)), stat(t(R.kills), fmt(s.stats.kills)), stat(t(R.built), s.stats.built)),
       people.length > 1 ? h('ul.rteam', { 'aria-label': t(R.team) }, people.map((x) => h('li', { style: { '--pc': `var(--p${x.color})` } }, h('span.mc', { html: heroPic(x.hero) }), h('b', null, el(playerSign(x.id)), x.name || t(HEROES[x.hero].name)), h('span', null, `${fmt(x.kills)} ${t(R.kills).toLowerCase()} · ${fmt(x.damage)} ${t(R.damage).toLowerCase()}${x.freed ? ` · ${t(R.freed).toLowerCase()} ${x.freed}` : ''}`)))) : null,
-      !this.won && !endless ? h('p.rtip', null, h('b', null, `${t(R.tip)}: `), t(tips[(Math.abs(s.seed) + s.stats.kills) % tips.length])) : null),
+      help.length ? h('section.radvice', null, h('h2', null, t(R.advice)), h('ul', null, help.map((a, i) => h('li', { style: { '--i': i } }, h('span', { html: a.tower ? towerIcon(a.tower) : a.enemy ? pestPic(a.enemy) : a.hero ? heroPic(a.hero) : icon('pin') }), h('p', null, t(a.text)))))) : null),
       news.length ? h('aside.gains', null, h('h2', null, t(R.unlocked)), h('ul', null, news.slice(0, 6).map(([ic, x], i) => h('li', { style: { '--i': i } }, h('span', { html: ic }), h('p', null, x))))) : null),
       h('div.foot', null, btns, share));
     if (!calm && this.won && s.mode === 'campaign') for (let i = 0; i < s.stars; i++) setTimeout(() => { if (this.alive) uiBus.sound('stamp'); }, 300 + i * 160);
-  }
-  /** What would have helped: against what got through, and only with what this player has. */
-  private tips(bite?: EnemyId): readonly L[] {
-    const { state: s, def } = this.o, T = S.result.tips, d = bite && ENEMIES[bite]; if (d?.tags.includes('air')) return [T.moths]; if (d && d.armour >= 5 && s.unlocked.includes('lavender')) return [T.armour];
-    return [T.steady, T.bend, T.three, T.early, ...(s.unlocked.includes('moneybox') ? [T.money] : []), ...(def.mechs.some((m) => m.kind === 'interact') ? [T.mech] : [])];
   }
   /** The poster as a file, 1600 × 900: the picture of the diorama, the sentence, the stars and three numbers. */
   private async poster(title: string, sub: string): Promise<Blob | null> {

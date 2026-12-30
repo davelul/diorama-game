@@ -1,4 +1,8 @@
-/** The diorama on display behind the menus: no rules, just light, weather and a slow camera. Also stages the hero figure for hero select. */
+/**
+ * The diorama on display behind the menus: no rules, just light, weather and a slow camera. Also stages the hero figure for hero select.
+ * Building one takes a second or two, so nobody is made to wait for it in a menu: it is built once behind the page's loading screen, goes from hand to hand between
+ * menu and run (`take`, `adopt`), and when there is none, a painted picture hangs in its place (`cloth`).
+ */
 import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import type { LevelArt, LevelDef } from '@/levels/types';
@@ -6,9 +10,9 @@ import { hasLevel, loadArt, loadDef } from '@/levels';
 import { Rng } from '@/core/rng';
 import { DEG, damp } from '@/core/math';
 import { U } from '@/render/shared';
+import { fileUrl } from '@/ui/files';
 import { DEFAULT_ATMO } from '@/render/engine';
-import { disposeArt } from '@/view/gameview';
-import { gatesOf } from '@/kit/gates';
+import { disposeArt, setUp } from '@/view/gameview';
 import type { HeroId, LevelId } from '@/sim/types';
 import { buildHeroFigure } from '@/view/figures';
 import { PLAYER_COLORS } from '@/core/palette';
@@ -33,23 +37,43 @@ export class Showcase {
         next = this.want; const def = await loadDef(next); const build = await loadArt(next); if (this.want !== next) continue; this.clearLevel();
         const art = await build({ def, rng: new Rng(def.id), engine: this.engine, quality: this.engine.quality });
         if (this.want !== next) { disposeArt(this.engine, art); continue; }
-        const e = this.engine; gatesOf(e, def, art); e.scene.add(art.group); e.setContent(art.group); e.setAtmosphere(art.atmosphere);
-        const b = def.bounds; e.sceneRadius = b.type === 'rect' ? Math.hypot(b.hx, b.hz) + 2 : b.r + 2; U.uWaterY.value = def.waterY ?? -1000;
-        if (art.wind) U.uWind.value.set(Math.sin(art.wind.dir * DEG), Math.cos(art.wind.dir * DEG), art.wind.strength, art.wind.gust);
-        this.art = art; this.def = def; this.level = next; this.day = art.beauty?.[0]?.day ?? 0.3; await e.warmup();
+        setUp(this.engine, def, art);
+        this.hold(def, art); await this.warm();
       }
     } catch (e) { console.warn('[showcase]', next, e); this.engine.clearLevel(); if (this.want === next) this.want = null; }   // the menus work without a view
   }
   /** Hero select: the figure stands in this CSS rectangle. null hides it. */
   portrait(id: HeroId | null, rect: Rect | null, color = 0): void { this.figWant = id && rect ? { id, color } : null; this.rect = rect; }
+  private hold(def: LevelDef, art: LevelArt): void { this.art = art; this.def = def; this.level = def.id; this.day = art.beauty?.[0]?.day ?? 0.3; this.made = this.engine.quality.name; } private made = '';
+  /** Hand the diorama over to a run on it; it stays on the plinth. Null when another one is on display, or this one was made for another quality of picture. */
+  take(id: LevelId): LevelArt | null {
+    if (this.work || this.level !== id || !this.art || this.made !== this.engine.quality.name) return null; const art = this.art; this.want = null; this.dropFigure(); this.figWant = null; this.engine.camera.clearViewOffset(); this.art = null; this.def = null; this.level = null; return art;
+  }
+  /** … and get it back afterwards. */
+  adopt(def: LevelDef, art: LevelArt): void { this.want = null; this.clearLevel(); this.hold(def, art); setTimeout(() => { if (this.art === art) void this.warm(); }); }
+  /** the picture that hangs there when nothing stands on the plinth, a path under public/ */
+  cloth = ''; private sheet: HTMLElement | null = null; private hung = '';
+  private hang(): void {
+    const c = !this.art && !this.figWant ? this.cloth : ''; if (c === this.hung) return; this.hung = c; if (!c) { this.sheet?.remove(); this.sheet = null; return; }
+    if (!this.sheet) { this.sheet = document.createElement('i'); this.sheet.className = 'cloth'; this.engine.container.append(this.sheet); } this.sheet.style.backgroundImage = `url("${fileUrl(c)}")`;
+  }
+  /** nobody is in the menus now */ away(): void { const c = this.cloth; this.cloth = ''; this.hang(); this.cloth = c; }
   private clearLevel(): void { if (this.art) { this.dropFigure(); disposeArt(this.engine, this.art); } this.art = null; this.def = null; this.level = null; }
-  private dropFigure(): void { if (this.fig) { this.engine.scene.remove(this.fig.group); this.fig.f.dispose(); this.engine.lights.remove(this.fig.key); this.engine.lights.remove(this.fig.rim); this.fig = null; } }
+  /** Figures are carved once and kept: turning from one to the next in hero select costs nothing. */
+  private carved = new Map<HeroId, { f: ReturnType<typeof buildHeroFigure>; group: THREE.Group }>(); private grain = '';
+  carve(id: HeroId): { f: ReturnType<typeof buildHeroFigure>; group: THREE.Group } {
+    const q = this.engine.quality.name; if (q !== this.grain) { this.grain = q; for (const c of this.carved.values()) c.f.dispose(); this.carved.clear(); }
+    let c = this.carved.get(id); if (!c) { const f = buildHeroFigure(id, 0), group = new THREE.Group(); group.userData.noFit = true; group.add(f.object); f.update(0.02, 'idle'); this.carved.set(id, (c = { f, group })); } return c;
+  }
+  /** Shaders for what stands here, and for the figures that may step in front of it. */
+  private warm(): Promise<void> { return this.engine.warmup({ extra: [...this.carved.values()].map((c) => c.group) }); }
+  private dropFigure(): void { if (this.fig) { this.engine.scene.remove(this.fig.group); this.engine.lights.remove(this.fig.key); this.engine.lights.remove(this.fig.rim); this.fig = null; } }
   /** Take everything down. Resolves once the plinth is really free: a diorama still being put together is thrown away first. */
   async clear(): Promise<void> { this.want = null; this.dropFigure(); this.figWant = null; this.engine.camera.clearViewOffset(); this.clearLevel(); while (this.work) await this.work; }
   get visible(): boolean { return !!this.art || !!this.fig; }
 
   update(dt: number): void {
-    const e = this.engine, cam = e.camera; this.t += dt;
+    const e = this.engine, cam = e.camera; this.t += dt; this.hang();
     if (!this.art && e.atmosphere.length === 0) e.setAtmosphere([DEFAULT_ATMO]);
     e.setDay(this.day); const art = this.art, def = this.def;
     if (art && def) {
@@ -68,7 +92,7 @@ export class Showcase {
   /** The figure stands on the diorama's lamp-lit air in front of the camera, sized to the rectangle; the world behind falls out of focus. */
   private stageFigure(dt: number): void {
     const want = this.figWant; if (!want || !this.rect) { this.dropFigure(); return; }
-    if (!this.fig || this.fig.id !== want.id) { this.dropFigure(); const f = buildHeroFigure(want.id, want.color); const group = new THREE.Group(); group.userData.noFit = true; group.add(f.object); this.engine.scene.add(group);
+    if (!this.fig || this.fig.id !== want.id) { this.dropFigure(); const { f, group } = this.carve(want.id); f.setColor(PLAYER_COLORS[want.color]); this.engine.scene.add(group);
       const L = this.engine.lights, key = L.add({ x: 0, y: 0, z: 0, color: '#ffe2b4', intensity: 1, radius: 12, priority: 99 }), rim = L.add({ x: 0, y: 0, z: 0, color: '#8fc2ff', intensity: 1, radius: 12, priority: 98 }); this.fig = { id: want.id, f, group, t: 0, color: want.color, key, rim }; }
     if (this.fig.color !== want.color) { this.fig.color = want.color; this.fig.f.setColor(PLAYER_COLORS[want.color]); }
     const g = this.fig, e = this.engine, cam = e.camera, c = e.container, r = this.rect; g.t += dt;

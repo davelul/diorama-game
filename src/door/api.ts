@@ -3,6 +3,7 @@
 export type DoorWord = 'core' | 'previews' | 'heroes' | 'pests' | 'level' | 'swarm' | 'code' | 'place' | 'paint' | 'unpack' | 'lamp';
 export interface Door {
   /** resolves when everything the game needs to start has been fetched */ readonly core: Promise<void>;
+  /** … and when all the rest has come too, or has been given up */ readonly all: Promise<void>;
   /** pictures by their path under public/ */ readonly files: Map<string, Blob>;
   /** How far the game has come with getting ready, 0..1, and what it does next. While the page is busy the bar creeps on towards `next`. Resolves once that has been drawn. */
   work(p: number, word: DoorWord, next?: number, name?: string): Promise<void>;

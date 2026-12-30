@@ -16,6 +16,8 @@ import { tr, type L } from '@/core/i18n';
 import { clamp, damp } from '@/core/math';
 import { S } from '@/ui/strings';
 import { setPainter } from '@/ui/pictures';
+import { fileReady } from '@/ui/files';
+import type { Door } from '@/door/api';
 import { applyRun, summarise } from '@/content/progress';
 import type { LevelId, RunSetup, SimEvent } from '@/sim/types';
 import { AutoQuality } from './autoquality';
@@ -23,6 +25,7 @@ import { keepAwake } from './awake';
 import { noticeAt, pickGround, project } from './ground';
 import { LocalSession, type Session } from './session';
 import { PhotoRig } from './photo';
+import { makeReady } from './ready';
 import { ReleaseWatch, isOld, newestRelease, refresh } from './release';
 import { Showcase } from './showcase';
 import type { NetNight, NightHost, NightRun } from '@/swarm/run';
@@ -50,7 +53,7 @@ export class Game {
       lobby: import.meta.env.VITE_OFFLINE ? null : this.lobby, lastRoom,
       startNight: (req) => { if (!req.online) void this.startNight(req); },
       startRun: (req) => { if (!req.online) void this.start(req); },          // online runs arrive through lobby.onLaunch on every machine
-      backdrop: (level, view) => { this.show.view = view; void this.show.show(this.pickDisplay(level)); },
+      backdrop: (_level, view) => { this.show.view = view; return this.show.level; },   // choosing builds nothing: what stands there stays
       portrait: (hero, rect, color) => this.show.portrait(hero, rect, color ?? this.ui.store.data.color),
       onReload: () => { void newestRelease(5000).then((n) => refresh(n, true)); },
     });
@@ -85,7 +88,9 @@ export class Game {
   /** … and nobody has a figure to come back to either: the room can be closed without a word. */
   private solo(r: { net: unknown; session: { isHost: boolean } }): boolean { return !r.net || (r.session.isHost && this.lobby.state.players.length < 2); }
   private wait(): void { const w = this.night; if (w && this.mine(w)) { w.pause(); return; } const r = this.run; if (r && this.mine(r) && !r.over && !r.paused && !r.photo) this.pause(); }
-  static async create(engine: Engine): Promise<Game> { const g = new Game(engine); await g.ui.ready; g.menuScene(); g.flow.start(); return g; }
+  static async create(engine: Engine): Promise<Game> { const g = new Game(engine); await g.ui.ready; audio.setScene('menu'); await makeReady(g.show, g.pickDisplay(null)); const door = window.__door; if (!door || door.gone) g.flow.start(); else void g.arrive(door); return g; }
+  /** The page's loading screen opens on the diorama; the menu stands behind it, in the same place as the name on it, before that is taken away. */
+  private async arrive(door: Door): Promise<void> { await door.open(); this.ui.root.classList.add('v-arrive'); this.flow.start(); await new Promise<void>((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r())); }); door.close(); setTimeout(() => this.ui.root.classList.remove('v-arrive'), 1200); }
 
   // ---------------------------------------------------------------- settings
   private applySettings(): void {
@@ -93,7 +98,8 @@ export class Game {
     vfxSettings.damageNumbers = s.damageNumbers ? 'all' : 'off'; vfxSettings.shake = this.ui.calm ? 0 : s.shake; vfxSettings.reduceFlashes = this.ui.calm; this.auto.set(s.quality);
   }
   private pickDisplay(id: LevelId | null | undefined): LevelId { return id && hasLevel(id) ? id : hasLevel(this.ui.store.data.lastLevel) ? this.ui.store.data.lastLevel : 'cove'; }
-  private menuScene(): void { audio.setScene('menu'); void this.show.show(this.pickDisplay(null)); }
+  /** The diorama of the run just left is there already; otherwise its picture hangs there. Nothing is built while somebody waits for a menu. */
+  private menuScene(): void { audio.setScene('menu'); const d = this.ui.store.data, night = `swarm/${d.swarm.last.stage}.webp`; this.show.cloth = d.lastGame === 'swarm' && fileReady(night) ? night : `previews/${this.pickDisplay(null)}.webp`; }
 
   // ---------------------------------------------------------------- starting
   private async start(req: RunRequest): Promise<void> {
@@ -112,8 +118,8 @@ export class Game {
   private async assemble(me: number, def: LevelDef, open: () => Session, progress: (p: number) => void): Promise<GameView | null> {
     const before = this.bench; let free!: () => void; this.bench = new Promise((r) => { free = r; }); await before;
     try {
-      if (me === this.token) await this.show.clear(); if (me !== this.token) return null; this.scrap();
-      const session = open(), view = this.made = await GameView.create(this.engine, def, session.state, session.localSlots, progress); progress(0.88);
+      const here = me === this.token ? this.show.take(def.id) : null; if (!here && me === this.token) await this.show.clear(); if (me !== this.token) return null; this.scrap();
+      const session = open(), view = this.made = await GameView.create(this.engine, def, session.state, session.localSlots, progress, here); progress(0.88);
       await view.warm(session.state); if (me !== this.token) { this.scrap(); return null; } return view;
     } finally { free(); }
   }
@@ -206,7 +212,7 @@ export class Game {
   private endRun(): void {
     const w = this.night; if (w) { this.night = null; keepAwake(false); w.dispose(); }
     const r = this.run; if (!r) return; this.run = null; keepAwake(false); if (this.unbanked(r)) this.ui.store.setProfile(applyRun(this.ui.store.profile, summarise(r.session.state, r.session.localSlots[0], r.req.date)).profile);
-    r.photo?.end(); setPlotPreview(null); this.ui.stopHud(); r.view.dispose(); r.session.dispose();
+    r.photo?.end(); setPlotPreview(null); this.ui.stopHud(); this.show.adopt(r.def, r.view.release()); r.session.dispose();
   }
   // ---------------------------------------------------------------- the other game: a night of Nattsverm (src/swarm/run.ts)
   private async startNight(req: NightRequest): Promise<void> {
@@ -287,7 +293,7 @@ export class Game {
   // ---------------------------------------------------------------- frame
   tick(dt: number): void {
     this.ui.update(dt); this.ui.fps(this.engine.stats.fps); if (this.night) { this.night.tick(dt); this.auto.update(dt); return; } const r = this.run;
-    if (!r) { if (!this.loading) { this.show.update(dt); this.auto.update(dt); } else this.engine.update(dt); audio.update(null, dt); return; }
+    if (!r) { if (!this.loading) { this.show.update(dt); this.auto.update(dt); } else { this.show.away(); this.engine.update(dt); } audio.update(null, dt); return; }
     const { session, view, hud, def } = r, input = this.ui.input, rig = view.cam, c = input.takeCamera();
     if (r.photo) { const m = input.move(0, r.photo.yaw); r.photo.update(dt, c, m); }
     else if (!r.over) { const lim = 180; rig.yawOff = clamp(rig.yawOff + c.yaw, -lim, lim); rig.zoom = clamp(rig.zoom * c.zoom, 0.55, 1.45); }

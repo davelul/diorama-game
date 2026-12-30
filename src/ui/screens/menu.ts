@@ -1,12 +1,12 @@
 import { ACHIEVEMENTS, CABINET, ENEMIES, MUTATORS, isCleared, isPinned, starsLeft, unlockedLevels } from '@/content';
 import { getLang, setLang } from '@/core/i18n';
-import { HERO_IDS, type EnemyId } from '@/sim/types';
+import type { EnemyId } from '@/sim/types';
 import { h, t } from '../dom';
 import { S } from '../strings';
 import { icon, type UiIcon } from '../icons';
 import { levelColours, levelEmblem, levelInfo } from '../levels-info';
 import { logo } from '../logo';
-import { heroPic } from '../pictures';
+import { heroPic, pestPic } from '../pictures';
 import { seg } from '../widgets';
 import { today } from '../store';
 import type { MenuFlow } from '../flow';
@@ -17,21 +17,22 @@ import { DrawerScreen } from './drawer';
 import { BadgesScreen } from './badges';
 import { SettingsScreen } from './settings';
 import { HowScreen } from './how';
-import { LobbyScreen } from './lobby';
 
-/** The title: the name, two ways to play, and everything else small underneath. The diorama turns behind it. */
+/** The title: the name, the two games, each alone or with friends, and everything else small underneath. The diorama turns behind it. */
 export class MenuScreen extends Screen {
   constructor(private f: MenuFlow) { super(f.ui, 'menu'); }
   protected build(): void {
     const { f, ui } = this, p = ui.store.profile, M = S.menu, d0 = ui.store.data; const spare = starsLeft(p); const pins = (Object.keys(ENEMIES) as EnemyId[]).filter((e) => isPinned(p, e)).length;
     const item = (k: string, ic: UiIcon, label: string, on: () => void, note?: string, hot = false): HTMLElement => h('button.menuitem', { 'data-k': k, 'data-snd': 'open', on: { click: on } }, h('span.mi', { html: icon(ic) }), h('span.mt', null, label, note ? h('em', { class: hot ? 'hot' : '' }, note) : null));
-    const way = (k: string, cls: string, art: string, title: string, sub: string, on: () => void, auto = false): HTMLElement => h('button.lead', { class: cls, 'data-auto': auto || undefined, 'data-k': k, 'data-snd': 'open', on: { click: on } }, h('i.wdots'), h('span.wart', { html: art }), h('span.wt', null, h('b', null, title), h('small', null, sub)), h('span.wgo', { html: icon('play') }));
+    /** a game: the large part is for playing alone, the small one beside it for playing with friends */
+    const way = (g: 'guard' | 'swarm', k: string, pals: string, art: string, title: string, sub: string, on: () => void, withPals: () => void): HTMLElement => h('div.duo', { class: g }, h('button.lead', { 'data-auto': d0.lastGame === g || undefined, 'data-k': k, 'data-snd': 'open', on: { click: on } }, h('i.wdots'), h('span.wart', { 'aria-hidden': 'true', html: art }), h('span.wt', null, h('b', null, title), h('small', null, sub))), h('button.pals', { 'data-k': pals, 'data-snd': 'open', 'aria-label': `${title}, ${t(M.withFriends)}`, on: { click: withPals } }, h('span', { html: icon('people') }), h('small', null, t(M.withFriends))));
     const started = Object.keys(p.levels).length > 0, open = unlockedLevels(p), next = !isCleared(p, f.levelId) ? f.levelId : CABINET.find((id) => open.includes(id) && !isCleared(p, id)); /* the one to play next; none when all are won */ const date = today(), d = f.dailySpec(date), best = p.daily[date], [a, b] = levelColours(d.levelId);
     this.root.setAttribute('aria-label', t(S.title));
     this.root.append(h('i.slab', { 'aria-hidden': 'true' }), h('i.slabdots', { 'aria-hidden': 'true' }),
       h('div.brand', null, h('h1', { 'aria-label': t(S.title), html: logo('biglogo') }), h('p.latin', null, t(S.tagline))),
-      h('nav.ways2', null, way('play', 'alone', heroPic(d0.hero), t(M.alone), started && next ? t(M.next, { name: t(levelInfo(next).name) }) : t(M.aloneSub), () => { if (next) f.levelId = next; ui.open(new CabinetScreen(f)); }, true),
-        way('online', 'friends', HERO_IDS.filter((x) => x !== d0.hero).slice(0, 2).map((x) => heroPic(x)).join(''), t(M.friends), t(M.friendsSub), () => { f.setParty('online'); ui.open(new LobbyScreen(f)); })),
+      h('nav.ways2', null,
+        way('guard', 'play', 'online', heroPic(d0.hero), t(M.guard), started && next ? t(M.next, { name: t(levelInfo(next).name) }) : t(M.guardSub), () => { if (next) f.levelId = next; ui.open(new CabinetScreen(f)); }, () => f.together('guard')),
+        way('swarm', 'swarm', 'swarm-online', (['hornet', 'dustbunny', 'mouse'] as const).map((x) => pestPic(x)).join(''), t(M.swarm), d0.swarm.runs ? t(M.nightNext, { n: d0.swarm.last.night }) : t(M.swarmSub), () => f.desk(), () => f.together('swarm'))),
       h('nav.mlist', null,
         item('bench', 'wrench', t(M.bench), () => ui.open(new BenchScreen(ui)), spare > 0 ? t(M.sparePl, { n: spare }) : undefined, true),
         item('drawer', 'drawer', t(M.drawer), () => ui.open(new DrawerScreen(ui)), pins ? `${pins}/${Object.keys(ENEMIES).length}` : undefined),

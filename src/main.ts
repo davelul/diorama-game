@@ -8,5 +8,5 @@ else void ahead().then((ok) => (ok ? import('./app').then((m) => m.boot()) : und
 /** The loading screen (src/door, in index.html) fetches the files; the game begins when what it needs has come. Someone who comes through a friend's link should have the friend's version of the game, and not find out at the door. Playing alone waits for nothing. */
 async function ahead(): Promise<boolean> {
   if (new URLSearchParams(location.search).has('door')) return false;   // only the loading screen, to look at it
-  await window.__door?.core; return new URLSearchParams(location.search).has('join') ? (await import('./game/release')).freshEnough() : true;
+  await window.__door?.core; void window.__door?.work(0.02, 'code', 0.1); return new URLSearchParams(location.search).has('join') ? (await import('./game/release')).freshEnough() : true;
 }

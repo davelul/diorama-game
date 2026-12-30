@@ -1,7 +1,9 @@
 import { defineConfig, type Plugin } from 'vite';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { rolldown } from 'rolldown';
 
 const offline = !!process.env.VITE_OFFLINE;
 /** With HMR off, Vite does not refresh `import.meta.glob` when files come and go; do it by hand for the registries. */
@@ -38,6 +40,42 @@ const release = (): Plugin => {
   };
 };
 
+/**
+ * The loading screen (src/door) stands in index.html itself: a small classic script and its style. At the end of a build it is told every file of the game and its size,
+ * in the order they are wanted: what the game needs to start (`core`), then pictures, dioramas and the other game.
+ */
+const FONTS = [['Dela Gothic One', '400', '@fontsource/dela-gothic-one/files/dela-gothic-one-latin-400-normal.woff2'], ['Kaisei Tokumin', '400', '@fontsource/kaisei-tokumin/files/kaisei-tokumin-latin-400-normal.woff2'], ['M PLUS 1 Variable', '100 900', '@fontsource-variable/m-plus-1/files/m-plus-1-latin-wght-normal.woff2']];
+const door = (): Plugin[] => {
+  let building = false; const kinds = ['previews', 'heroes', 'pests', 'swarm'];
+  const pictures = (): unknown[][] => { const walk = (d: string): string[] => readdirSync(here + 'public/' + d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}${e.name}/`) : [d + e.name])); return walk('').filter((f) => /\.(webp|png|jpg|svg)$/.test(f)).map((f) => { const kind = f.split('/')[0], n = readFileSync(here + 'public/' + f).length; return [f, n, n, kinds.includes(kind) ? kind : 'code', ...(kind === 'previews' ? [/(\w+)\.\w+$/.exec(f)![1]] : [])]; }); };
+  return [{
+    name: 'door', configResolved: (c) => { building = c.command === 'build'; },
+    transformIndexHtml: { order: 'pre', async handler() {
+      const b = await rolldown({ input: here + 'src/door/door.ts', logLevel: 'warn' }), { output } = await b.generate({ format: 'iife', minify: building }); await b.close();
+      return [{ tag: 'style', children: readFileSync(here + 'src/ui/style/brand.css', 'utf8') + readFileSync(here + 'src/door/door.css', 'utf8'), injectTo: 'head' }, { tag: 'script', children: output[0].code.replace(/<\/script/g, '<\\/script'), injectTo: 'body' }];
+    } },
+  }, {
+    name: 'door-files',
+    transformIndexHtml: { order: 'post', handler(_html, ctx) {
+      const files: unknown[][] = [], faces: string[] = [], url = (f: string): string => (building ? './' : '/') + f;
+      const face = ([family, weight]: string[], f: string): void => { faces.push(`@font-face{font-family:'${family}';font-weight:${weight};font-display:swap;src:url(${url(f)}) format('woff2')}`); };
+      if (!ctx.bundle) FONTS.forEach((f) => face(f, 'node_modules/' + f[2]));
+      else {
+        for (const a of Object.values(ctx.bundle)) {
+          const raw = Buffer.from(a.type === 'chunk' ? a.code : a.source), text = /\.(js|css|svg|json)$/.test(a.fileName); if (/\.(html|map)$|version\.json$|-(latin-)?ext-|-extra-/.test(a.fileName)) continue;
+          let kind = 'core', level: string | undefined; if (a.type === 'asset' && (/worker/i.test(a.fileName) || (/\.(woff2|css)$/.test(a.fileName) && !/\/(ui|index|game|app|dela|kaisei|m-plus)-/.test(a.fileName)))) kind = 'code';
+          if (a.type === 'chunk') { const from = a.facadeModuleId ?? '', all = Object.keys(a.modules); if (/quickrun|\/labs\/|\/ui\/dev/.test(from)) continue; const m = /\/src\/levels\/(\w+)\//.exec(all[0] ?? ''); if (m && all.every((x) => x.includes(`/src/levels/${m[1]}/`))) { kind = 'level'; level = m[1]; } else if (all.length && all.every((x) => x.includes('/src/swarm/'))) kind = 'swarm'; }
+          files.push([a.fileName, raw.length, text ? gzipSync(raw).length : raw.length, kind, ...(level ? [level] : [])]);
+        }
+        for (const f of FONTS) { const name = f[2].split('/').pop()!.replace('.woff2', ''), hit = files.find((x) => (x[0] as string).includes(name)); if (hit) face(f, hit[0] as string); }
+        const order = ['.css', '.woff2', '.js']; files.sort((a, b) => order.findIndex((x) => (a[0] as string).endsWith(x)) - order.findIndex((x) => (b[0] as string).endsWith(x)) || (b[2] as number) - (a[2] as number));
+      }
+      files.push(...pictures().sort((a, b) => kinds.indexOf(a[3] as string) - kinds.indexOf(b[3] as string)));
+      return [{ tag: 'style', children: faces.join(''), injectTo: 'head' }, { tag: 'script', children: `window.__files=${JSON.stringify(files)}`, injectTo: 'head' }];
+    } },
+  }];
+};
+
 /** For hosts that publish file by file (claude.ai artifacts): few files, with names that stay the same from build to build. */
 const few = {
   entryFileNames: 'assets/[name].js', chunkFileNames: 'assets/[name].js', assetFileNames: 'assets/[name][extname]',
@@ -51,7 +89,7 @@ const few = {
 
 export default defineConfig({
   base: './',
-  plugins: [freshGlobs(), release()],
+  plugins: [freshGlobs(), release(), door()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: { port: 5173, strictPort: true, host: '127.0.0.1', hmr: process.env.HMR ? undefined : false },
   build: { target: 'es2022', chunkSizeWarningLimit: 2000, assetsInlineLimit: offline ? 200000 : 0, cssCodeSplit: !offline, ...(offline ? { rolldownOptions: { output: few } } : {}) },
