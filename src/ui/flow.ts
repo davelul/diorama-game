@@ -27,9 +27,12 @@ export type Party = 'solo' | 'couch' | 'online';
 export class MenuFlow {
   levelId: LevelId; difficulty: Difficulty; mode: GameMode = 'campaign'; party: Party = 'solo'; seats: Seat[] = [];
   constructor(readonly ui: UI, readonly o: FlowOptions) {
-    const d = ui.store.data; const open = unlockedLevels(ui.store.profile); this.levelId = open.includes(d.lastLevel) ? d.lastLevel : 'cove'; this.difficulty = d.lastDifficulty; void readLevelInfo();
-    if (!unlockedHeroes(ui.store.profile).includes(d.hero)) ui.store.update((x) => { x.hero = 'linnea'; });
+    const d = ui.store.data; const open = unlockedLevels(ui.store.profile); this.levelId = open.includes(d.lastLevel) ? d.lastLevel : 'cove'; this.difficulty = d.lastDifficulty; void readLevelInfo(); this.settle();
   }
+  /** After starting over or bringing in another save: nothing stays chosen that is locked now. */
+  settle(): void { const { data: d, profile: p } = this.ui.store; if (!unlockedLevels(p).includes(this.levelId)) this.levelId = 'cove'; if (!unlockedHeroes(p).includes(d.hero)) this.ui.store.update((x) => { x.hero = 'linnea'; }); }
+  /** Who plays, and with what: alone or online, every device in the house is yours again. */
+  setParty(p: Party): void { this.party = p; if (p !== 'couch') this.ui.input.solo(); }
   get canOnline(): boolean { return !!this.o.lobby; }
   profile(): LobbyProfile { const d = this.ui.store.data; return { name: d.name || t(S.common.player, { n: 1 }), hero: d.hero, color: d.color, perks: d.profile.perks }; }
 
@@ -38,9 +41,9 @@ export class MenuFlow {
   menu(): void { this.reset(); this.o.backdrop?.(this.levelId, 'menu'); this.ui.open(new MenuScreen(this)); }
   /** Level select over the menu, so "back" leads there. */
   cabinet(): void { this.reset(); const d = this.ui.store.data; if (unlockedLevels(this.ui.store.profile).includes(d.lastLevel)) this.levelId = d.lastLevel; this.ui.open(new MenuScreen(this)); this.ui.open(new CabinetScreen(this)); }
-  lobby(code = ''): void { this.reset(); this.ui.open(new MenuScreen(this)); this.party = 'online'; this.ui.open(new LobbyScreen(this, code)); }
+  lobby(code = ''): void { this.reset(); this.ui.open(new MenuScreen(this)); this.setParty('online'); this.ui.open(new LobbyScreen(this, code)); }
   close(): void { this.o.portrait?.(null, null, 0); this.ui.closeAll(); }
-  private reset(): void { this.close(); if (this.party !== 'couch') { this.ui.input.solo(); this.party = 'solo'; } }
+  private reset(): void { this.close(); if (this.party !== 'couch') this.setParty('solo'); }
   pickHero(slot = 0): void { this.ui.open(new HeroScreen(this, slot)); }
   couch(): void { this.ui.open(new CouchScreen(this)); }
   setHero(id: HeroId, color: number): void { this.ui.store.update((d) => { d.hero = id; d.color = color; }); if (this.o.lobby?.state.status === 'open') this.o.lobby.setProfile({ hero: id, color }); }

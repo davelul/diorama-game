@@ -36,6 +36,7 @@ export class UI {
     root.addEventListener('click', (e) => { const b = (e.target as Element).closest?.('[data-snd]') as HTMLElement | null; if (b && !(b as HTMLButtonElement).disabled) uiBus.sound(b.dataset.snd as UiSound); });
     let over: Element | null = null; root.addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const b = (e.target as Element).closest?.('.btn,.lead,.niche,.menuitem,.tool,.cell'); if (b && b !== over) uiBus.sound('hover'); over = b; });
     this.input.onNav = (n) => { const slotPad = this.input.device(0) === 'pad'; this.nav.fromPad = slotPad; if (n === 'confirm') this.nav.confirm(); else if (n === 'back') this.back(); else if (n === 'tabNext') this.nav.tab(1); else if (n === 'tabPrev') this.nav.tab(-1); else if (n === 'pause') { if (this.stack.some((s) => s instanceof PauseScreen)) this.back(); } else this.nav.move(n); };
+    this.input.onNavUp = () => this.nav.release();
   }
   set onSound(f: (id: UiSound) => void) { this.onS = f; uiBus.sound = (id) => this.onS(id); }
   /** once per frame, before the game reads input */

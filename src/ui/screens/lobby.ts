@@ -62,6 +62,7 @@ export class LobbyScreen extends Screen {
       h('section.agenda', null, pic, h('article.paper.ruled', null, h('small.fig', null, t(i.place)), h('h2', null, t(i.name)), h('p', null, `${t(DIFFICULTIES[s.difficulty].name)} · ${t(s.mode === 'endless' ? S.cabinet.endless : S.cabinet.campaign, { n: i.waves })}`), change), h('div.go', null, !s.isHost && me?.ready ? h('p.waith', null, t(L.waitHost)) : null, act))));
     this.stamped = new Set(s.players.filter((p) => p.ready || p.isHost).map((p) => p.id));
   }
-  override onReturn(): void { this.f.party = 'online'; this.rebuild(); }
+  /** what happened to the room while another page lay over this one counts too */
+  override onReturn(): void { this.f.party = 'online'; const s = this.api.state; if (s.status === 'error') { this.key = ''; this.busy = false; this.err = s.error ?? 'unknown'; } this.rebuild(); }
   override onBack(): boolean { return false; }
 }

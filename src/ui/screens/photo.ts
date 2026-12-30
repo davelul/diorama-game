@@ -26,8 +26,9 @@ export class PhotoScreen extends Screen {
   private leave(): void { this.close(); this.o.onExit(); }
   private hide(v: boolean): void {
     this.bare = v; this.panel.hidden = v; this.note.textContent = t(v ? S.photo.hidden : this.help); this.note.classList.toggle('brief', v); this.tapOff?.(); this.tapOff = null; if (!v) return;
-    const show = (): void => this.hide(false); const at = performance.now(); let x = 0, y = 0; const dn = (e: PointerEvent): void => { x = e.clientX; y = e.clientY; }; const up = (e: PointerEvent): void => { if (performance.now() - at > 300 && Math.hypot(e.clientX - x, e.clientY - y) < 6) show(); };
-    addEventListener('pointerdown', dn, true); addEventListener('pointerup', up, true); addEventListener('keydown', show, true); this.tapOff = () => { removeEventListener('pointerdown', dn, true); removeEventListener('pointerup', up, true); removeEventListener('keydown', show, true); };
+    // the press that brings the controls back does only that: Esc must not leave as well
+    const show = (): void => this.hide(false), key = (e: KeyboardEvent): void => { e.preventDefault(); e.stopImmediatePropagation(); show(); }; const at = performance.now(); let x = 0, y = 0; const dn = (e: PointerEvent): void => { x = e.clientX; y = e.clientY; }; const up = (e: PointerEvent): void => { if (performance.now() - at > 300 && Math.hypot(e.clientX - x, e.clientY - y) < 6) show(); };
+    addEventListener('pointerdown', dn, true); addEventListener('pointerup', up, true); addEventListener('keydown', key, true); this.tapOff = () => { removeEventListener('pointerdown', dn, true); removeEventListener('pointerup', up, true); removeEventListener('keydown', key, true); };
   }
   override onBack(): boolean { if (this.bare) this.hide(false); else this.leave(); return true; }
   protected override onDispose(): void { this.tapOff?.(); }

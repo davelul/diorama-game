@@ -12,7 +12,8 @@ interface Player { inSlot: number; slot: number; el: HTMLElement; cards: HTMLEle
 export class DraftView extends View {
   private pl: Player[] = []; private timer!: HTMLElement; private mates!: HTMLElement; private off: () => void; private s: GameState | null = null; private round = -1; private shown = false; private grace = 0;
   constructor(private o: { input: InputManager; players: { inSlot: number; slot: number }[]; send(slot: number, c: Command): void }) { super('draft'); this.off = o.input.push((slot, a, down, rep) => this.handle(slot, a, down, rep)); }
-  protected onDispose(): void { this.off(); }
+  protected onDispose(): void { this.off(); this.step(false); }
+  private step(on: boolean): void { for (const p of this.o.players) if (on) this.o.input.stepping.add(p.inSlot); else this.o.input.stepping.delete(p.inSlot); }
   protected build(): void {
     this.round = -1; this.timer = h('i.dtimer'); this.mates = h('div.dmates'); const many = this.o.players.length > 1;
     this.pl = this.o.players.map((p) => ({ ...p, el: h('div.dhand'), cards: [], ids: [], hi: 0, key: '', re: null, price: null, picked: false }));
@@ -33,7 +34,7 @@ export class DraftView extends View {
 
   update(s: GameState, dt: number): void {
     this.s = s; const d = s.draft; const show = !!d && this.pl.some((p) => d.options[p.slot]?.length);
-    if (show !== this.shown) { this.shown = show; setHidden(this.root, !show); if (show) { this.grace = 0.35; uiBus.sound('open'); } }
+    if (show !== this.shown) { this.shown = show; this.step(show); setHidden(this.root, !show); if (show) { this.grace = 0.35; uiBus.sound('open'); } }
     if (!d || !show) { this.round = -1; return; } this.grace -= dt;
     if (d.round !== this.round) { this.round = d.round; for (const p of this.pl) { p.key = ''; p.picked = false; } const first = this.pl[0]; const n = d.options[first.slot]?.length ?? 3; setText(this.root.querySelector('.dhead p')!, t(n > 3 ? S.draft.sub4 : S.draft.sub)); }
     for (const p of this.pl) {

@@ -93,10 +93,10 @@ export class PlotMenu extends View {
     };
     if (!tw) STD.forEach((id, i) => { const lk = s.unlocked && !s.unlocked.includes(id) ? (TOWERS[id].unlock === 1 ? t(S.plot.lockedOne) : t(S.plot.locked, { n: TOWERS[id].unlock })) : undefined; mk('build', id, '', towerCost(s, id), i * (360 / STD.length), i + 1, lk); });
     else { if (tw.level < 3) mk('up', tw.type, '', upgradeCost(s, tw), 0, 1); else if (tw.level === 3) { mk('up', tw.type, 'a', upgradeCost(s, tw, 'a'), -52, 1); mk('up', tw.type, 'b', upgradeCost(s, tw, 'b'), 52, 2); } mk('sell', tw.type, '', 0, 180, 9); }
-    setClass(this.ring, 'few', !!tw); this.ring.hidden = false; replay(this.ring, 'show'); uiBus.sound('open'); this.o.input.camLock = true;
+    setClass(this.ring, 'few', !!tw); this.ring.hidden = false; replay(this.ring, 'show'); uiBus.sound('open'); this.o.input.camLock.add(this.o.inSlot);
     const st = s.plots?.[this.openPlot]; let first = tw ? 0 : this.items.findIndex((x) => x.tower === st?.want); if (first < 0) first = this.items.findIndex((x) => !x.locked && x.cost <= s.gold); this.setHi(Math.max(0, first), true); this.place(); this.costs(s);
   }
-  close(): void { if (this.openPlot < 0) return; this.openPlot = -1; this.hi = -1; this.items = []; this.ring.hidden = this.info.hidden = this.info2.hidden = true; this.sellT = 0; this.o.input.camLock = false; this.o.onPreview(null); }
+  close(): void { if (this.openPlot < 0) return; this.openPlot = -1; this.hi = -1; this.items = []; this.ring.hidden = this.info.hidden = this.info2.hidden = true; this.sellT = 0; this.o.input.camLock.delete(this.o.inSlot); this.o.onPreview(null); }
   private move(d: number): void { let i = this.hi; for (let k = 0; k < this.items.length; k++) { i = (i + d + this.items.length) % this.items.length; if (!this.items[i].locked) break; } this.setHi(i); }
   private setHi(i: number, quiet = false): void {
     if (i === this.hi || !this.items[i]) return; this.hi = i; this.sellT = 0; const it = this.items[i]; this.items.forEach((x, k) => setClass(x.el, 'hi', k === i)); if (!quiet) uiBus.sound('dial');

@@ -32,9 +32,12 @@ export class FocusNav {
     }
     if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); uiBus.sound('hover'); }
   }
+  private holding: HTMLElement | null = null;
+  /** Confirm was let go. */
+  release(): void { this.holding?.dispatchEvent(new CustomEvent('v-hold', { detail: false })); this.holding = null; }
   confirm(): void {
     this.ui.classList.add('v-nav'); const c = this.current(); if (!c) { this.focusFirst(); return; }
-    if (c.classList.contains('holdable')) { c.dispatchEvent(new CustomEvent('v-hold', { detail: true })); setTimeout(() => c.dispatchEvent(new CustomEvent('v-hold', { detail: false })), 1200); return; }
+    if (c.classList.contains('holdable')) { this.holding = c; c.dispatchEvent(new CustomEvent('v-hold', { detail: true })); return; }
     if (c instanceof HTMLInputElement && c.type !== 'range') { c.focus(); return; }
     c.click();
   }

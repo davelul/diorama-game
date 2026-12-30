@@ -99,8 +99,10 @@ export class InputManager {
   /** Fraction of the screen width from the left where a touch starts the stick. */
   stickZone = 0.5;
   invertCam = false; vibrate = true;
-  /** While a radial menu is open the right stick points at its items instead of turning the camera. */
-  camLock = false;
+  /** Slots with a radial menu open: their right stick points at its items instead of turning the camera. */
+  readonly camLock = new Set<number>();
+  /** Slots choosing between cards: their left stick and d-pad step through them (left/right/up/down), as in menus. */
+  readonly stepping = new Set<number>();
   /** Photo mode: a page is open, yet the stage still turns, pans, zooms and takes clicks. */
   freeCam = false;
   /** Short click or tap on the stage (not a drag). Coordinates in CSS px. */
@@ -109,6 +111,8 @@ export class InputManager {
   onHover: ((x: number, y: number) => void) | null = null;
   /** Menu navigation: direction, confirm, back, tabs. Fired only in menuMode. */
   onNav: ((n: 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'tabNext' | 'tabPrev' | 'pause', slot: number) => void) | null = null;
+  /** Menu confirm was let go: ends a press-and-hold. */
+  onNavUp: ((slot: number) => void) | null = null;
   /** An unassigned device asked to join (pad: Start/A, keyboard right half: Enter). Return true to accept; then call `assign`. */
   onJoin: ((d: Device) => void) | null = null;
   onDeviceChange: ((slot: number, kind: DeviceKind) => void) | null = null;
@@ -246,7 +250,7 @@ export class InputManager {
     if (p.down && p.press !== undefined && p.press === this.spent) return; const was = this.menuMode, spend = (): void => { if (p.down && p.press !== undefined) this.spent = p.press; };
     if (!was || !p.down) for (let i = this.handlers.length - 1; i >= 0; i--) if (this.handlers[i](p.slot, p.action, p.down, p.repeat)) { spend(); return; }
     if (this.menuMode !== was) { spend(); return; }
-    if (!p.down) return;
+    if (!p.down) { if (this.menuMode && p.action === 'confirm') this.onNavUp?.(p.slot); return; }
     if (this.menuMode) {
       if (!this.onNav) return;
       const a = p.action;
@@ -263,19 +267,20 @@ export class InputManager {
     const t = e.target as HTMLElement | null; const typing = !!t && (t.tagName === 'INPUT' && !/range|checkbox|radio/.test((t as HTMLInputElement).type) || t.tagName === 'TEXTAREA' || t.isContentEditable);
     if (down && (typing || e.ctrlKey || e.metaKey || e.altKey)) return;   // letting go always counts, or the hero walks on by himself
     if (this.capture && down) { e.preventDefault(); const c = this.capture; this.capture = null; c(e.code === 'Escape' ? '' : e.code); return; }
-    let used = false; const press = ++this.presses;
+    // the press that joins does nothing else: it must not also push the button that happens to have the focus
+    if (down && !e.repeat && this.onJoin && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'ArrowUp') && !this.isTaken({ kind: 'kb', scheme: 'right' })) { e.preventDefault(); this.onJoin({ kind: 'kb', scheme: 'right' }); return; }
+    let used = false; const press = ++this.presses, spare = (this.menuMode || e.code === 'Escape') && this.slots.every((s) => !s || s.device.kind === 'pad');   // everyone plays with a pad: the keyboard still works the pages, and Esc still pauses
     this.slots.forEach((s, slot) => {
-      if (!s || s.device.kind === 'pad') return;
+      if (!s || (s.device.kind === 'pad' && !(spare && slot === 0))) return;
       const b = this.binds[this.schemeOf(s)];
       for (const k in b) {
         const a = k as Action; if (!b[a].includes(e.code)) continue; used = true;
         const act: Action = a === 'next' && e.shiftKey && e.code === 'Tab' ? 'prev' : a;
-        if (down) { this.setLast(slot, 'kbm'); this.queue.push({ slot, action: act, down: true, repeat: e.repeat, press }); }
+        if (down) { if (!spare) this.setLast(slot, 'kbm'); this.queue.push({ slot, action: act, down: true, repeat: e.repeat, press }); }
         else if (!b[a].some((c) => c !== e.code && this.keys.has(c))) this.queue.push({ slot, action: act, down: false, repeat: false });
       }
     });
     if (down) this.keys.add(e.code); else this.keys.delete(e.code);
-    if (down && !e.repeat && this.onJoin && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'ArrowUp') && !this.isTaken({ kind: 'kb', scheme: 'right' })) this.onJoin({ kind: 'kb', scheme: 'right' });
     // keep browser shortcuts and native button activation out of the way of the game, but let real focus work in menus
     if (used && (!this.menuMode || /^Arrow|^Tab$|^Space$|^Enter$/.test(e.code))) { if (!(this.menuMode && e.code === 'Space')) e.preventDefault(); }
   }
@@ -289,10 +294,10 @@ export class InputManager {
       const [lx, ly] = st(g.axes[0] ?? 0, g.axes[1] ?? 0), [rx, ry] = st(g.axes[2] ?? 0, g.axes[3] ?? 0);
       if (lx || ly || rx || ry || now.some(Boolean)) { s.padIndex = g.index; this.setLast(slot, 'pad'); }
       if (this.onJoin && s.device.kind === 'auto' && now[9] && !prev[9]) this.onJoin({ kind: 'pad', index: g.index });
-      s.ax += lx; s.ay -= ly; s.rx = rx; s.ry = ry; if (this.camOk && !this.camLock) { this.cam.yaw += rx * 110 * dt; this.cam.zoom += ry * 0.9 * dt; }
+      s.ax += lx; s.ay -= ly; s.rx = rx; s.ry = ry; if (this.camOk && !this.camLock.has(slot)) { this.cam.yaw += rx * 110 * dt; this.cam.zoom += ry * 0.9 * dt; }
       const base = (this.presses += 20) - 20;   // one press number per button
       for (const k in PAD) { const a = k as Action; for (const b of PAD[a]!) { if (now[b] && !prev[b]) this.queue.push({ slot, action: a, down: true, repeat: false, press: base + b }); else if (!now[b] && prev[b]) this.queue.push({ slot, action: a, down: false, repeat: false }); } }
-      if (this.menuMode) {
+      if (this.menuMode || this.stepping.has(slot)) {
         // d-pad and stick as repeating navigation
         const n = this.padNav.get(g.index) ?? { x: 0, y: 0, t: 0 }; let x = (now[15] ? 1 : 0) - (now[14] ? 1 : 0), y = (now[13] ? 1 : 0) - (now[12] ? 1 : 0);
         if (!x && !y) { if (Math.abs(lx) > 0.55 && Math.abs(lx) > Math.abs(ly)) x = Math.sign(lx); else if (Math.abs(ly) > 0.55) y = Math.sign(ly); }

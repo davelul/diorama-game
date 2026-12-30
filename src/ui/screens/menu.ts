@@ -29,7 +29,7 @@ export class MenuScreen extends Screen {
       h('div.lettering', null, h('h1', null, t(S.title)), h('p', null, t(S.tagline))),
       h('nav.mlist', null,
         h('button.lead', { 'data-auto': true, 'data-k': 'play', 'data-snd': 'open', on: { click: () => ui.open(new CabinetScreen(f)) } }, h('span.slot.paper', null, h('b', null, t(M.play)), started ? h('small', null, t(M.cont, { name: t(levelInfo(f.levelId).name) })) : null)),
-        f.canOnline ? item('online', 'people', t(M.together), () => { f.party = 'online'; ui.open(new LobbyScreen(f)); }) : null,
+        f.canOnline ? item('online', 'people', t(M.together), () => { f.setParty('online'); ui.open(new LobbyScreen(f)); }) : null,
         item('bench', 'wrench', t(M.bench), () => ui.open(new BenchScreen(ui)), spare > 0 ? t(M.sparePl, { n: spare }) : undefined),
         item('drawer', 'drawer', t(M.drawer), () => ui.open(new DrawerScreen(ui)), pins ? `${pins}/${Object.keys(ENEMIES).length}` : undefined),
         item('badges', 'trophy', t(M.badges), () => ui.open(new BadgesScreen(ui)), p.achievements.length ? `${p.achievements.length}/${ACHIEVEMENTS.length}` : undefined),
@@ -39,5 +39,5 @@ export class MenuScreen extends Screen {
     void unlockedLevels;
   }
   override onBack(): boolean { return true; }
-  override onReturn(): void { this.f.party = 'solo'; this.f.o.backdrop?.(this.f.levelId, 'menu'); this.rebuild(); }
+  override onReturn(): void { this.f.setParty('solo'); this.f.settle(); this.f.o.backdrop?.(this.f.levelId, 'menu'); this.rebuild(); }
 }
