@@ -36,11 +36,11 @@ const mixed = (p: V2[], q: V2[]): V2[] => [...p, ...q];
 function theatre(b: Batch, s: Sheet): void {
   const [x, z] = world(ATLAS, THEATRE.u, THEATRE.v), y = height(x, z) - 0.03, m = frame(x, y, z, ATLAS.rot), hole = outline('arch', 2.9, 2.4, { n: 22 });
   /** a card with the arch cut out: `sky` runs over the top from the left foot to the right foot */
-  const card = (sky: V2[], at: number, color: string, grow = 0): void => { const inner = [...hole].reverse().map(([a, c]): V2 => [a * (1 + grow), c * (1 + grow * 0.6)]); b.add(extrude([...sky, ...inner], 0.07, { bevel: 0, smooth: 30 }), 'paper', { at: [0, 0, at], color, jitter: 0 }); };
+  const card = (sky: V2[], at: number, color: string, grow = 0): void => { const inner = [...hole].reverse().map(([a, c]): V2 => [a * (1 + grow), c * (1 + grow * 0.6)]); b.within(m, () => b.add(extrude([...sky, ...inner], 0.07, { bevel: 0, smooth: 30 }), 'paper', { at: [0, 0, at], color, jitter: 0 })); };
   const arcTo = (x0: number, x1: number, y0: number, h: number, n = 8): V2[] => Array.from({ length: n + 1 }, (_, i): V2 => { const t = i / n; return [x0 + (x1 - x0) * t, y0 + Math.sin(t * PI) * h]; });
   // the proscenium, scalloped
   const scallop: V2[] = [[-3.1, 0], [-3.1, 2.5]]; for (let i = 0; i < 5; i++) scallop.push(...arcTo(-3.1 + i * 1.24, -3.1 + (i + 1) * 1.24, 2.5 + 0.75 * Math.sin(((i + 0.5) / 5) * PI), 0.42, 6)); scallop.push([3.1, 2.5], [3.1, 0]); card(scallop, -0.05, '#e2543c');
-  { const rim = outline('arch', 3.3, 2.62, { n: 22 }); b.add(extrude([...rim, ...[...hole].reverse()], 0.05, { bevel: 0, smooth: 30 }), 'paper', { at: [0, 0, 0.02], color: '#ffe2a0' }); }
+  { const rim = outline('arch', 3.3, 2.62, { n: 22 }); b.within(m, () => b.add(extrude([...rim, ...[...hole].reverse()], 0.05, { bevel: 0, smooth: 30 }), 'paper', { at: [0, 0, 0.02], color: '#ffe2a0' })); }
   // green country: a lighthouse on the left, a windmill on the right
   card(mixed(mixed([[-3.8, 0], [-3.8, 1.9], [-3.3, 2.2], [-2.75, 2.35], [-2.62, 4.15], [-2.85, 4.15], [-2.85, 4.35], [-2.55, 4.35], [-2.55, 4.85], [-2.3, 5.2], [-2.05, 4.85], [-2.05, 4.35], [-1.75, 4.35], [-1.75, 4.15], [-1.98, 4.15], [-1.85, 2.5]], arcTo(-1.4, 1.2, 2.65, 0.35, 6)), [[1.95, 2.5], [2.15, 3.75], [2.5, 4.25], [2.85, 3.75], [3.05, 2.4], [3.5, 2.2], [3.9, 1.8], [3.9, 0]]), -0.85, '#4f9a62');
   // woods, and a stave church standing in them
@@ -50,9 +50,11 @@ function theatre(b: Batch, s: Sheet): void {
   card([[-4.7, 0], [-4.7, 2.7], [-4.0, 3.5], [-3.55, 3.1], [-1.55, 3.6], [-1.75, 4.0], [-1.2, 4.05], [-1.35, 4.6], [-0.9, 4.65], [-1.0, 5.2], [-0.6, 5.3], [-0.45, 6.1], [-0.3, 5.3], [0.1, 5.2], [0, 4.65], [0.45, 4.6], [0.3, 4.05], [0.85, 4.0], [0.65, 3.6], [1.7, 4.1], [2.7, 5.3], [3.2, 4.7], [3.6, 5.0], [4.8, 3.2], [4.8, 0]], -2.55, '#5a7fc4', 0.04);
   { const sun: V2[] = [[-3.9, 0]]; for (let i = 0; i <= 28; i++) { const a = PI - (PI * i) / 28; sun.push([Math.cos(a) * 3.9, 2.6 + Math.sin(a) * 3.9]); } sun.push([3.9, 0]); card(sun, -3.35, '#ffd873', 0.06); }
   // accordion folds hold the sheets apart
-  for (const e of [-1, 1]) for (let k = 0; k < 4; k++) { const z0 = -0.1 - k * 0.83, x0 = e * (2.6 + 0.2 * k), out = x0 + e * 0.42; for (const [p, q] of [[[x0, z0], [out, z0 - 0.4]], [[out, z0 - 0.4], [x0 + e * 0.2, z0 - 0.8]]] as [V2, V2][]) { const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz); b.add(box(l, 1.7, 0.05), 'paper', { at: [(p[0] + q[0]) / 2, 0.85, (p[1] + q[1]) / 2], rot: Math.atan2(-dz, dx), color: k % 2 ? '#fff3d6' : '#f6dcae' }); } }
+  b.within(m, () => {
+    for (const e of [-1, 1]) for (let k = 0; k < 4; k++) { const z0 = -0.1 - k * 0.83, x0 = e * (2.6 + 0.2 * k), out = x0 + e * 0.42; for (const [p, q] of [[[x0, z0], [out, z0 - 0.4]], [[out, z0 - 0.4], [x0 + e * 0.2, z0 - 0.8]]] as [V2, V2][]) { const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz); b.add(box(l, 1.7, 0.05), 'paper', { at: [(p[0] + q[0]) / 2, 0.85, (p[1] + q[1]) / 2], rot: Math.atan2(-dz, dx), color: k % 2 ? '#fff3d6' : '#f6dcae' }); } }
   // lamp glass of the lighthouse, door of the mill, eye of the storm
-  b.add(box(0.5, 0.42, 0.03), 'glow.paper', { at: [-2.3, 4.6, -0.8], color: '#ffd970' }); b.add(box(0.26, 0.5, 0.03), 'paper', { at: [2.5, 2.95, -0.8], color: '#1f5a48' }); for (const yy of [2.9, 3.5]) b.add(box(0.72, 0.24, 0.03), 'paper', { at: [-2.3, yy, -0.8], rot: [0, 0, 0.06], color: '#f7f0da' });
+    b.add(box(0.5, 0.42, 0.03), 'glow.paper', { at: [-2.3, 4.6, -0.8], color: '#ffd970' }); b.add(box(0.26, 0.5, 0.03), 'paper', { at: [2.5, 2.95, -0.8], color: '#1f5a48' }); for (const yy of [2.9, 3.5]) b.add(box(0.72, 0.24, 0.03), 'paper', { at: [-2.3, yy, -0.8], rot: [0, 0, 0.06], color: '#f7f0da' });
+  });
   // an arrow for those who cannot read, a line for those who can
   const ban = s.area(860, 190, (c, w, h) => { c.fillStyle = '#fff3d6'; c.beginPath(); c.moveTo(0, 30); c.lineTo(110, 30); c.lineTo(110, 6); c.lineTo(w - 110, 6); c.lineTo(w - 110, 30); c.lineTo(w, 30); c.lineTo(w - 46, 104); c.lineTo(w, 180); c.lineTo(w - 130, 180); c.lineTo(w - 130, 156); c.lineTo(130, 156); c.lineTo(130, 180); c.lineTo(0, 180); c.lineTo(46, 104); c.closePath(); c.fill(); put(c, 'HIC SVNT MVRES', w / 2, 116, { size: 96, weight: 800, font: SERIF, align: 'center', color: '#b8321f', track: 4, fit: w - 260 }); void h; });
   s.patch(ban, 10, 1, (u, v) => { const t = (u - 0.5) * 2; return [t * 2.25, 2.62 + v * 0.98 + 0.34 * (1 - t * t), 0.1 + 0.06 * (1 - t * t)]; }, m);
