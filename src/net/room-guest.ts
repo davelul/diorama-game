@@ -46,7 +46,7 @@ export class GuestRoom {
     await new Promise<void>((ok, no) => {
       const t = patient(this.clock, HELLO_LIMIT, () => { this.welcome = null; if (this.link === link) this.link = null; link.close(); no(new NetError('timeout', 'no welcome')); });
       this.welcome = (e) => { t(); this.welcome = null; if (e) no(e); else ok(); };
-      link.send('ctl', ctl({ m: 'hello', sig: SIGNATURE, rules: this.release.rules, build: this.release.build, key: this.key, player: this.player, resume: this.run?.session && this.run.loaded ? this.run.id : 0 }));
+      link.send('ctl', ctl({ m: 'hello', sig: SIGNATURE, rules: this.release.rules, build: this.release.build, key: this.key, player: this.player, resume: this.run?.session && this.run.loaded ? this.run.id : 0, run: this.run?.id ?? 0 }));
     });
   }
   private get release(): Release { return this.o.release ?? RELEASE; }
@@ -108,7 +108,7 @@ export class GuestRoom {
         awake(30000); const c = e instanceof NetError ? e.code : 'unknown'; if (this.error || this.closed) break; missing = c === 'not-found' ? missing + 1 : 0; const spent = this.clock.now() - t0, still = this.clock.now() - this.moving < 60000;
         if (c === 'version' || c === 'kicked' || c === 'full' || c === 'started') { this.fail(c, e instanceof NetError ? e.advice : undefined); break; }
         // the host may have reloaded the page by mistake and will be back with the room in a moment
-        if (!still && ((missing >= 3 && spent > (this.run?.live ? 40000 : 8000)) || spent > (!this.run ? GIVE_UP_LOBBY : this.run.live ? GIVE_UP_RUN : GIVE_UP_LOADING))) { this.fail('host-left', this.run && c === 'timeout' && e instanceof NetError ? e.advice : undefined); break; }
+        if (!still && ((missing >= 3 && spent > (this.run?.live ? 40000 : 20000)) || spent > (!this.run ? GIVE_UP_LOBBY : this.run.live ? GIVE_UP_RUN : GIVE_UP_LOADING))) { this.fail('host-left', this.run && c === 'timeout' && e instanceof NetError ? e.advice : undefined); break; }
       }
     }
     this.retrying = false; if (!this.closed && !this.error) { if (this.run?.loaded && !this.run.live) this.tell({ m: 'loaded', run: this.run.id, def: this.run.hash }); this.hooks.changed(); }

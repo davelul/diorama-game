@@ -41,6 +41,7 @@ page.__q = `${query}&name=${who}&${q}`; await load(page, page.__q); return page;
     const g1 = await open('Kari', `join=${code}&hero=tinn&bot=1`), g2 = await open('Per', `join=${code}&hero=flint&bot=1`), g3 = await open('Liv', `join=${code}&hero=naal&bot=1`);
     check(await until(host, () => window.__net.lobby.state.players.length === 4, 40000), 'three guests join', JSON.stringify(await get(host, () => window.__net.lobby.state.players.map((p) => p.name))));
     await sleep(2500); console.log('       pings', await get(host, () => window.__net.lobby.state.players.map((p) => p.ping)));
+    await load(host, `${query}&name=Host&join=${code}&hero=linnea&bot=1`); check(await until(host, () => window.__net.lobby.state.isHost && window.__net.lobby.state.players.length === 4 && window.__net.lobby.state.players.every((p) => !p.away), 30000) && (await get(host, () => window.__net.lobby.state.code)) === code, 'the host reloads in the lobby and has the room and everybody in it again');
     await get(host, () => { window.__net.lobby.setLevel('testbed', 'proper', 'campaign'); window.__net.lobby.start(); });
     check((await Promise.all([host, g1, g2, g3].map((p) => playing(p, 30000)))).every(Boolean), 'everyone loads, waits for each other and starts');
     await get(host, () => { const s = window.__net.session; s.send(0, { t: 'cheat', what: 'gold', v: 9999 }); s.send(0, { t: 'build', plot: 0, tower: 'watch' }); s.send(0, { t: 'build', plot: 4, tower: 'thimble' }); }); await get(g1, () => window.__net.session.send(1, { t: 'build', plot: 1, tower: 'leyden' }));

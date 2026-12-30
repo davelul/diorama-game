@@ -96,6 +96,7 @@ export class HostRoom {
     }
     this.recolor(); this.tell(m, { m: 'welcome', id: m.id, info: infoToWire(this.info) });
     if (run && run.slots.has(m.id)) { const same = int(h.resume, 1, 255, 0) === run.id && m.loaded; if (same) { run.session?.attach(m.id, link, run.slots.get(m.id)!, true); if (run.live) this.tell(m, { m: 'go', run: run.id }); } else { m.loaded = false; m.progress = 0; if (run.live) run.late.add(m.id); this.invite(m, run); } }
+    const past = int(h.run, 1, 255, 0); if (past && !run) this.tell(m, { m: 'over', run: past });   // we lost that run, with the page or before
     this.changed(); this.publish(); return m;
   }
   private setupFor(m: Member): PlayerSetup { return { playerId: m.id, name: m.player.name, hero: m.player.hero, color: m.color, perks: m.player.perks }; }

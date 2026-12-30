@@ -25,11 +25,11 @@ function tabKey(): string {
   let k = read('vitrine.net.key'); if (typeof k !== 'string' || k.length !== 32) write('vitrine.net.key', k = make()); return k as string;
 }
 const remember = (code: string): void => write('vitrine.net.room', code ? [code, Date.now()] : null);
-/** A run this tab was the host of. */
-interface Hosted { at: number; self: string; legacy: Legacy }
-function hosted(): Hosted | null { const h = read('vitrine.net.host') as Hosted | null; return h && Date.now() - h.at < KEEP && typeof h.self === 'string' && isCode(h.legacy?.code) ? h : null; }
-/** The room this tab was in before a reload, as a guest or as the host of a run, if that was within ten minutes: offer "Back to ABCDE". */
-export function lastRoom(): string | null { const [c, t] = (read('vitrine.net.room') ?? []) as [string, number]; return hosted()?.legacy.code ?? (isCode(c ?? '') && Date.now() - t < KEEP ? c : null); }
+/** A room this tab was the host of, and the run that was going in it. */
+interface Hosted { at: number; self: string; code: string; level: LevelId; difficulty: Difficulty; mode: GameMode; legacy: Legacy | null }
+function hosted(): Hosted | null { const h = read('vitrine.net.host') as Hosted | null; return h && Date.now() - h.at < KEEP && typeof h.self === 'string' && isCode(h.code) ? h : null; }
+/** The room this tab was in before a reload, as a guest or as the host, if that was within ten minutes: offer "Back to ABCDE". */
+export function lastRoom(): string | null { const [c, t] = (read('vitrine.net.room') ?? []) as [string, number]; return hosted()?.code ?? (isCode(c ?? '') && Date.now() - t < KEEP ? c : null); }
 /** The address of the page carries the room, so that a reload leads back into it and the address can be passed on as it stands. */
 function place(code: string | null): void {
   if (typeof history === 'undefined' || typeof location === 'undefined') return; try { const u = new URL(location.href), was = u.searchParams.get('join'); if ((was ?? '') === (code ?? '')) return; if (code) u.searchParams.set('join', code); else u.searchParams.delete('join'); history.replaceState(history.state, '', u); } catch { /* embedded pages may not */ }
@@ -49,7 +49,7 @@ export class NetLobby implements LobbyApi {
   onOutdated: () => void = () => {};
   /** App side, host: seed, mutators and unlocked towers for the next run. Level, mode and difficulty come from setLevel. */
   runExtras: () => Partial<Pick<RunSetup, 'seed' | 'mutators' | 'unlockedTowers'>> = () => ({});
-  private subs = new Set<() => void>(); private host: HostRoom | null = null; private guest: GuestRoom | null = null; private me: CleanProfile = cleanProfile(null); private readonly key: string; private turn = 0; private starting = false; private advice: LobbyState['advice']; private awake: (() => void) | null = null;
+  private subs = new Set<() => void>(); private host: HostRoom | null = null; private guest: GuestRoom | null = null; private me: CleanProfile = cleanProfile(null); private readonly key: string; private turn = 0; private starting = false; private advice: LobbyState['advice']; private awake: (() => void) | null = null; private legacy: Legacy | null = null; private kept = { at: 0, key: '' };
   constructor(private readonly transport: Transport, private readonly o: { clock?: Clock; key?: string; release?: Release } = {}) {
     this.key = o.key ?? tabKey(); if (typeof window === 'undefined' || typeof document === 'undefined') return;
     addEventListener('online', () => this.guest?.nudge()); document.addEventListener('visibilitychange', () => { if (!document.hidden) this.guest?.nudge(); });
@@ -64,17 +64,22 @@ export class NetLobby implements LobbyApi {
   private hooks(turn: number): RoomHooks {
     const mine = (f: () => void) => (): void => { if (turn === this.turn) f(); };
     return {
-      changed: mine(() => this.refresh()), over: mine(() => { this.starting = false; if (this.host) this.forget(); this.refresh(); if (!this.host) this.onRunOver(); }), advice: (a) => { if (turn === this.turn) { this.advice = a; this.refresh(); } },
+      changed: mine(() => this.refresh()), over: mine(() => { this.starting = false; this.legacy = null; this.kept.at = 0; this.refresh(); if (!this.host) this.onRunOver(); }), advice: (a) => { if (turn === this.turn) { this.advice = a; this.refresh(); } },
       launch: (l) => { if (turn !== this.turn) return; this.starting = true; this.advice = undefined; this.refresh(); this.onLaunch(l); if (this.real) place(this.state.code); },
-      saved: (l) => { if (turn === this.turn && this.real && this.host) write('vitrine.net.host', l ? ({ at: Date.now(), self: this.host.selfId, legacy: l } satisfies Hosted) : null); },
+saved: (l) => { if (turn === this.turn) { this.legacy = l; this.kept.at = 0; this.keep(); } },
     };
   }
-  private forget(): void { if (this.real) write('vitrine.net.host', null); }
+  private forget(): void { this.legacy = null; this.kept = { at: 0, key: '' }; if (this.real) write('vitrine.net.host', null); }
+  /** Host: write down what a reload would need, when something has changed and every few seconds. */
+  private keep(): void {
+    const h = this.host; if (!h || !this.real) return; const i = h.info, at = Date.now(), key = [i.code, h.selfId, i.levelId, i.difficulty, i.mode].join(); if (key === this.kept.key && at - this.kept.at < 5000) return;
+    this.kept = { at, key }; write('vitrine.net.host', { at, self: h.selfId, code: i.code, level: i.levelId, difficulty: i.difficulty, mode: i.mode, legacy: this.legacy } satisfies Hosted);
+  }
   private refresh(): void {
     const h = this.host, g = this.guest, r = h ?? g; if (!r) return; const i = r.info;
     if (g?.error) { if (this.state.status === 'connecting') return; this.starting = false; remember(''); this.set({ status: 'error', error: g.error, advice: g.advice, starting: false, reconnecting: false }); this.settle(g.error, g.advice, i.code); return; }
     if (this.state.status === 'connecting' && !i.players.length) return;
-    if (this.real) place(i.code); this.set({ code: i.code, isHost: !!h, selfId: r.selfId, status: 'open', error: undefined, advice: this.advice, players: i.players, towers: together(i.players), run: i.running && i.wave ? { wave: i.wave, waves: i.waves } : undefined, levelId: i.levelId, difficulty: i.difficulty, mode: i.mode, starting: this.starting, reconnecting: g?.reconnecting ?? false, reachable: h ? h.reachable : true });
+    if (this.real) place(i.code); this.keep(); this.set({ code: i.code, isHost: !!h, selfId: r.selfId, status: 'open', error: undefined, advice: this.advice, players: i.players, towers: together(i.players), run: i.running && i.wave ? { wave: i.wave, waves: i.waves } : undefined, levelId: i.levelId, difficulty: i.difficulty, mode: i.mode, starting: this.starting, reconnecting: g?.reconnecting ?? false, reachable: h ? h.reachable : true });
   }
   /** After a failure the address no longer leads into the room, unless a newer version of the page can get there. */
   private settle(e: LobbyError, advice: LobbyState['advice'], code: string): void { const old = e === 'version' && advice === netAdvice.guestOld; if (this.real) place(old ? code : null); if (old) this.onOutdated(); }
@@ -92,15 +97,15 @@ export class NetLobby implements LobbyApi {
     const g = going(); await this.openRoom(profile, () => {}, { levelId: g.setup.levelId, difficulty: g.setup.difficulty, mode: g.setup.mode }); return this.host!.adopt(going());
   }
   async join(code: string, profile: LobbyProfile): Promise<void> {
-    const mine = this.real ? hosted() : null; if (mine && mine.legacy.code === code) return this.reopen(mine, profile);
+    const mine = this.real ? hosted() : null; if (mine && mine.code === code) return this.reopen(mine, profile);
     const known = this.real && lastRoom() === code, linked = this.real && new URLSearchParams(location.search).get('join')?.toUpperCase() === code; this.leave(); const turn = ++this.turn; this.me = cleanProfile(profile); this.set({ ...EMPTY, code, status: 'connecting' }); if (!isCode(code)) throw this.failed(turn, new NetError('not-found'));
     const g = new GuestRoom(this.clock, this.hooks(turn), this.transport, code, this.key, this.me, { release: this.o.release }); this.guest = g; g.onHeir = (l, from) => { if (turn === this.turn) void this.inherit(g, l, from); }; g.onMoved = (from, to) => { if (turn === this.turn) this.onHanded(from, to); };
     try { await g.open(known, linked); if (turn !== this.turn) { g.close(); throw new NetError('unknown', 'cancelled'); } if (this.real) remember(code); this.refresh(); } catch (e) { if (this.guest === g) this.guest = null; g.close(); throw this.failed(turn, e, code); }
   }
-  /** Our page went away while we were the host. The friends are still knocking; carry on from the last calm. */
+  /** Our page went away while we were the host. The friends are still knocking; a run carries on from the last calm. */
   private async reopen(m: Hosted, profile: LobbyProfile): Promise<void> {
-    const l = m.legacy, check = readCheckpoint(l.check), again = check && legacy({ ...l, check }, l.code); this.forget(); if (!again) throw this.failed(this.turn, new NetError('not-found'));
-    await this.openRoom(profile, () => {}, { levelId: again.check.setup.levelId, difficulty: again.check.setup.difficulty, mode: again.check.setup.mode, code: l.code }, { code: l.code, self: m.self }); this.host!.resume(again);
+    const check = readCheckpoint(m.legacy?.check), again = check && legacy({ ...m.legacy, check }, m.code), w = again ? again.check.setup : { levelId: m.level, difficulty: m.difficulty, mode: m.mode }; this.forget();
+    await this.openRoom(profile, (h) => { h.levelId = w.levelId; h.difficulty = w.difficulty; h.mode = w.mode; }, { levelId: w.levelId, difficulty: w.difficulty, mode: w.mode, code: m.code }, { code: m.code, self: m.self }); if (again) this.host!.resume(again);
   }
   /** The host has left the room to us. */
   private async inherit(g: GuestRoom, l: Legacy, from: string): Promise<void> {
