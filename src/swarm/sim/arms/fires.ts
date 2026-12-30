@@ -36,9 +36,9 @@ export const lantern: Arm = {
   drop(_w, _me, o) { const m = lamp(o); if (m.a) m.a.dur = 0; if (m.beam) m.beam.dur = 0; for (const q of m.moons) q.a.dur = 0; },
 };
 
-// ---------- burning glass: steered with the feet ----------
+// ---------- burning glass: into the thick of them ----------
 interface Beam { a: Area; spec: AreaSpec }
-const glass = memory(() => ({ beams: [] as Beam[], lit: 0, t: 0, dir: 0, now: 0, burn: 0 }));
+const glass = memory(() => ({ beams: [] as Beam[], lit: 0, t: 0, look: 0, want: 0, dir: 0, now: 0, burn: 0 }));
 type Glass = ReturnType<typeof glass>;
 function shine(w: SwarmWorld, me: HeroX, m: Glass, across: boolean): Beam {
   const spec: AreaSpec = { kind: across ? 'sunmirror' : 'lens', owner: me.slot, src: 'lens', x: me.h.x, z: me.h.z, to: me.slot, r: 0.5, len: 9, dir: m.now, dur: 1e9, beat: 0.2, evolved: across, step: (A) => { A.dir = m.now + A.v; }, onBeat: (q) => { if (m.burn > 0) w.ail(q, 'burn', m.burn, spec.dmg! * 2, me.slot); } }; return { spec, a: w.area(spec) };
@@ -46,10 +46,10 @@ function shine(w: SwarmWorld, me: HeroX, m: Glass, across: boolean): Beam {
 export const lens: Arm = {
   tick(w, me, o, s, dt) {
     const m = glass(o), h = me.h, across = s.v.across > 0; m.burn = s.v.burn;
-    if (across) m.lit = 1; else if (m.lit > 0) { m.lit -= dt; o.cd = o.cdMax = s.cd - s.dur > 0.4 ? s.cd - s.dur : 0.4; } else if (ready(o, dt) && w.nearest(h.x, h.z, s.v.len)) { m.lit = s.dur; m.t = 0; m.dir = h.dir; fire(w, me, o, h.dir); }
+    if (across) m.lit = 1; else if (m.lit > 0) { m.lit -= dt; o.cd = o.cdMax = s.cd - s.dur > 0.4 ? s.cd - s.dur : 0.4; } else if (ready(o, dt) && w.nearest(h.x, h.z, s.v.len)) { m.lit = s.dur; m.t = 0; m.look = 0; const p = thick(w, h.x, h.z, s.v.len, 2.2, 1)[0]; m.want = m.dir = p ? toward(h.x, h.z, p.x, p.z) : h.dir; fire(w, me, o, m.dir); }
     const n = m.lit > 0 ? s.amount : 0; while (m.beams.length > n) m.beams.pop()!.a.dur = 0; if (!n) return; m.t += dt;
-    // follows the feet, softly, and sweeps from side to side; the mirror turns all the way round
-    if (across) m.now += 0.42 * s.speed * dt; else { const d = Math.atan2(Math.sin(h.dir - m.dir), Math.cos(h.dir - m.dir)); m.dir += d * Math.min(1, 6 * dt); m.now = m.dir + Math.sin(m.t * s.speed * 1.5) * 0.75; }
+    // points into the thick of them, turns after them slowly, and wavers; the mirror turns all the way round
+    if (across) m.now += 0.42 * s.speed * dt; else { if ((m.look += dt) > 0.6) { m.look = 0; const p = thick(w, h.x, h.z, s.v.len, 2.2, 1)[0]; if (p) m.want = toward(h.x, h.z, p.x, p.z); } const d = Math.atan2(Math.sin(m.want - m.dir), Math.cos(m.want - m.dir)), k = 0.9 * dt; m.dir += d > k ? k : d < -k ? -k : d; m.now = m.dir + Math.sin(m.t * s.speed * 1.4) * 0.4; }
     const heat = 1 + s.v.heat * Math.min(2, across ? 2 : m.t);
     for (let i = 0; i < n; i++) { let b = m.beams[i]; if (!b || b.a.dur <= 0 || b.a.evolved !== across) { if (b) b.a.dur = 0; b = m.beams[i] = shine(w, me, m, across); } b.a.v = i / n * TAU; b.a.len = s.v.len; b.a.r = s.area; b.spec.dmg = s.dmg * heat; b.spec.crit = s.crit; b.spec.critMul = s.critMul; }
   },

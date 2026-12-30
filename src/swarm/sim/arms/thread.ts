@@ -1,7 +1,7 @@
 /** Needle and thread: it leaps, and what it leaps over is sewn. */
 import type { Area, Shot } from '../../types';
 import type { Arm, AreaSpec, FoeX, SwarmWorld } from '../api';
-import { closest, few, fire, memory, pose, ready, thin, toward, used } from './common';
+import { blow, closest, few, fire, memory, pose, ready, thin, toward, used } from './common';
 
 const mem = memory(() => ({ hang: [] as Area[] }));
 const over = (w: SwarmWorld, a: Area): boolean => a.dur <= 0 || w.state.time - a.bornT >= a.dur;
@@ -13,9 +13,12 @@ export const needle: Arm = {
       const spec: AreaSpec = { kind: 'thread', owner: me.slot, src: 'needle', x: x0, z: z0, dir: toward(x0, z0, x1, z1), len, r: 0.28, dur: s.dur, dmg: dmg * s.v.cut, beat: 0.35, evolved: o.evolved }; if (s.v.slow > 0) spec.onBeat = (q): void => w.ail(q, 'slow', 0.5, 1 - s.v.slow); m.hang.push(w.area(spec));
     };
     for (let i = 0; i < n; i++) {
-      const t = l[i % l.length], px: number[] = [], pz: number[] = [];
+      const t = l[i % l.length], px: number[] = [], pz: number[] = []; let last: FoeX | null = null;
       w.shoot({ kind: 'needle', owner: me.slot, src: 'needle', x: h.x, z: h.z, h: 1, dir: toward(h.x, h.z, t.f.x, t.f.z) + (i < l.length ? 0 : 0.25 * i), speed: s.speed, r: 0.34, life: 2.4, dmg, bounce: s.bounce, crit: s.crit, critMul: s.critMul, evolved: o.evolved, onHit: (q: FoeX, _s: Shot) => {
-        const x = q.f.x, z = q.f.z, k = px.length; if (k) hung(px[k - 1], pz[k - 1], x, z); if (s.v.web > 0 && k > 1) hung(px[k - 2], pz[k - 2], x, z); px.push(x); pz.push(z);
+        const x = q.f.x, z = q.f.z, k = px.length; if (k) hung(px[k - 1], pz[k - 1], x, z); if (s.v.web > 0 && k > 1) hung(px[k - 2], pz[k - 2], x, z); px.push(x); pz.push(z); last = q;
+      }, onEnd: () => {
+        // nobody else to leap to: it sews the same one, stitch upon stitch
+        const f = last, left = Math.min(6, s.bounce + 1 - px.length); if (!f || left <= 0) return; for (let k = 1; k <= left; k++) w.after(k * 0.11, () => { if (!f.dead) w.hurt(f, dmg * 0.6, blow(me, 'needle', s)); });
       } });
     }
   },

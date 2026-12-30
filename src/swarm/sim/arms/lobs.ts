@@ -12,7 +12,7 @@ export const mortar: Arm = {
       w.shoot({ kind: 'shell', owner: me.slot, src: 'mortar', x: h.x, z: h.z, h: 1, dir: toward(h.x, h.z, x, z), speed: d / life, r: 0.4, life, dmg: 0, lob: true, evolved: o.evolved, onEnd: (X, Z) => {
         blast(w, X, Z, s.area, s.dmg, blow(me, 'mortar', s), o.evolved, stun > 0 ? (m) => w.ail(m, 'stun', stun) : undefined);
         const n = s.v.beads > 0 ? few(w, s.v.beads, 2) : 0, b = blow(me, 'mortar', { crit: s.crit, critMul: s.critMul, knock: 0 }), a0 = w.rng.range(0, TAU);
-        for (let k = 0; k < n; k++) { const t = 0.32 + k * 0.05, R = s.area * w.rng.range(1, 1.7); w.shoot({ kind: 'bead', owner: me.slot, src: 'mortar', x: X, z: Z, h: 0.4, dir: a0 + k / n * TAU, speed: R / t, r: 0.25, life: t, dmg: 0, lob: true, evolved: true, onEnd: (bx, bz) => { blast(w, bx, bz, s.area * 0.62, s.dmg * 0.5 * (s.v.beads / n), b, true); } }); }
+        for (let k = 0; k < n; k++) { const t = 0.32 + k * 0.05, R = s.area * w.rng.range(1, 1.7); w.shoot({ kind: 'bead', owner: me.slot, src: 'mortar', x: X, z: Z, h: 0.4, dir: a0 + k / n * TAU, speed: R / t, r: 0.25, life: t, dmg: 0, lob: true, evolved: true, onEnd: (bx, bz) => { blast(w, bx, bz, s.area * 0.62, s.dmg * 0.6 * (s.v.beads / n), b, true); } }); }
       } });
     }
   },
@@ -32,7 +32,7 @@ function drop(w: SwarmWorld, me: HeroX, o: OwnedWeapon, s: ArmStats, t: FoeX, le
 }
 export const iron: Arm = {
   tick(w, me, o, s, dt) {
-    if (!ready(o, dt)) return; const h = me.h, m = aim(o); m.ids.length = 0; for (let i = 0; i < s.amount; i++) { const t = toughest(w, h.x, h.z, s.v.reach, m.ids); if (!t) break; if (!i) { used(o, s.cd); fire(w, me, o, toward(h.x, h.z, t.f.x, t.f.z)); } m.ids.push(t.f.id); drop(w, me, o, s, t, s.v.again, i * 0.12); }
+    if (!ready(o, dt)) return; const h = me.h, m = aim(o); m.ids.length = 0; for (let i = 0; i < s.amount; i++) { const t = toughest(w, h.x, h.z, s.v.reach, m.ids) ?? (m.ids.length ? toughest(w, h.x, h.z, s.v.reach, []) : null); if (!t) break; if (!i) { used(o, s.cd); fire(w, me, o, toward(h.x, h.z, t.f.x, t.f.z)); } m.ids.push(t.f.id); drop(w, me, o, s, t, s.v.again, i * 0.12); }
   },
   deal(_w, _me, _o, s, m, dmg, h) { return h.src === 'iron' && s.v.big > 0 && (m.elite || m.boss) ? dmg * (1 + s.v.big) : dmg; },
 };

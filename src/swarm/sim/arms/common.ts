@@ -1,6 +1,7 @@
 /** What several weapons need: aiming, blasts, spots worth a shell, auras that stay alive as long as their weapon does, and thrift when the air is full. */
 import { TAU } from '@/core/math';
 import { WEAPON_OF } from '../../content/figures';
+import { toughness } from '../../content/nights';
 import type { Area, HurtSrc, OwnedWeapon } from '../../types';
 import type { ArmStats, AreaSpec, FoeX, HeroX, HurtOpts, SwarmWorld } from '../api';
 
@@ -48,6 +49,6 @@ export function blast(w: SwarmWorld, x: number, z: number, r: number, dmg: numbe
 /** Keeps something alive that belongs to a weapon: makes it anew when it is gone (the figure lay down, or the host changed). */
 export function aura(w: SwarmWorld, had: Area | null, spec: () => AreaSpec): Area { return had && had.dur > 0 && w.state.time - had.bornT < had.dur ? had : w.area(spec()); }
 /** what an ordinary beetle has of health at this hour: what relics and great abilities are measured by */
-export const beetle = (w: SwarmWorld): number => 10 * Math.pow(2, Math.min(w.state.time, 1500) / 170);
+export const beetle = (w: SwarmWorld): number => 10 * toughness(w.state.time / 60);
 export const standing = (me: HeroX): boolean => me.h.state === 'alive';
 export type { ArmStats };

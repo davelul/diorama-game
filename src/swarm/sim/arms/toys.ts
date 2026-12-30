@@ -25,7 +25,7 @@ function recruit(w: SwarmWorld, me: HeroX, cracker: boolean, b: ReturnType<typeo
     const s = b.s!, a = m.k / Math.max(1, b.n) * TAU + 0.4; if (m.cd > 0) m.cd -= dt; m.look -= dt;
     if (cracker) {
       // goes up to them by itself, but never further than its owner can call
-      if (!m.foe || m.foe.dead || m.look <= 0) { m.look = 0.5; m.foe = w.nearest(q.x, q.z, 9, (f) => (f.f.x - h.x) ** 2 + (f.f.z - h.z) ** 2 > 110 || b.men.some((e) => e !== m && e.foe === f)); }
+      if (!m.foe || m.foe.dead || m.look <= 0) { m.look = 0.5; m.foe = w.nearest(q.x, q.z, 9, (f) => (f.f.x - h.x) ** 2 + (f.f.z - h.z) ** 2 > 110 || (!f.boss && !f.elite && b.men.some((e) => e !== m && e.foe === f))) ?? w.nearest(q.x, q.z, 9); }
       const f = m.foe; if (f && (f.f.x - h.x) ** 2 + (f.f.z - h.z) ** 2 < 150) { walk(w, q, f.f.x, f.f.z, 8.5, dt); q.dir = toward(q.x, q.z, f.f.x, f.f.z); if (m.cd <= 0 && (f.f.x - q.x) ** 2 + (f.f.z - q.z) ** 2 < (1.3 + f.r) ** 2) { m.cd = s.cd * 0.75; q.shotT = w.state.time; const o = blow(me, 'toybox', s); blast(w, q.x + Math.sin(q.dir), q.z + Math.cos(q.dir), s.v.crack, s.dmg, o, true, (e) => w.ail(e, 'stun', 0.3)); } }
       else walk(w, q, h.x + Math.sin(a) * 2.2, h.z + Math.cos(a) * 2.2, 9, dt); return;
     }

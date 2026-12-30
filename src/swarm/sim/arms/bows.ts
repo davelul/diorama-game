@@ -9,21 +9,21 @@ export const longbow: Arm = {
   tick(w, me, o, s, dt) {
     if (!ready(o, dt)) return; const h = me.h, m = bow(o), volley = s.v.volley > 0 && (m.n + 1) % s.v.volley === 0, want = few(w, volley ? s.amount * 2 : s.amount), l = closest(w, h.x, h.z, s.area, want); if (!l.length) return;
     m.n++; used(o, s.cd); const first = toward(h.x, h.z, l[0].f.x, l[0].f.z), dmg = s.dmg * thin.times; pose(w, me, o, first, s.cd); fire(w, me, o, first);
-    for (let i = 0; i < want; i++) { const t = l[i], k = Math.ceil((i - l.length + 1) / 2) * ((i - l.length) % 2 ? -1 : 1), dir = t ? toward(h.x, h.z, t.f.x, t.f.z) : first + k * 0.13; w.shoot(arrow(w, me, o.evolved, s, h.x, h.z, dir, dmg)); }
+    for (let i = 0; i < want; i++) { const t = l[i % l.length], k = Math.floor(i / l.length), dir = toward(h.x, h.z, t.f.x, t.f.z) + Math.ceil(k / 2) * (k % 2 ? -1 : 1) * 0.06; w.shoot(arrow(w, me, o.evolved, s, h.x, h.z, dir, dmg)); }
   },
 };
 function arrow(w: SwarmWorld, me: HeroX, evolved: boolean, s: ArmStats, x: number, z: number, dir: number, dmg: number): ShotSpec {
   const o: ShotSpec = { kind: 'arrow', owner: me.slot, src: 'longbow', x, z, h: 1, dir, speed: s.speed, r: 0.3, life: (s.area + 2) / s.speed, dmg, pierce: s.pierce, knock: s.knock, crit: s.crit, critMul: s.critMul, evolved };
   // it splits once, at the first pest it meets
-  if (s.v.split > 0) { let split = false; o.onHit = (m: FoeX, q: Shot): void => { if (split) return; split = true; const n = few(w, s.v.split); for (let i = 0; i < n; i++) w.shoot({ kind: 'splitarrow', owner: me.slot, src: 'longbow', x: m.f.x, z: m.f.z, h: 0.9, dir: q.dir + (n > 1 ? (i / (n - 1) - 0.5) * 1.9 : 0), speed: s.speed * 0.75, r: 0.35, life: 0.34, dmg: dmg * 0.55 * thin.times, pierce: 1 + s.pierce, crit: s.crit, critMul: s.critMul, evolved: true, again: 9, homing: 5, target: -1 }); }; }
+  if (s.v.split > 0) { let split = false; o.onHit = (m: FoeX, q: Shot): void => { if (split) return; split = true; const n = few(w, s.v.split); for (let i = 0; i < n; i++) w.shoot({ kind: 'splitarrow', owner: me.slot, src: 'longbow', x: m.f.x, z: m.f.z, h: 0.9, dir: q.dir + (n > 1 ? (i / (n - 1) - 0.5) * 1.9 : 0), speed: s.speed * 0.75, r: 0.35, life: 0.34, dmg: dmg * 0.4 * thin.times, pierce: s.pierce, crit: s.crit, critMul: s.critMul, evolved: true, again: 9, homing: 5, target: -1 }); }; }
   return o;
 }
 
 // ---------- musket: a cone, close ----------
 const gun = memory(() => ({ second: 0, dir: 0 }));
 function volley(w: SwarmWorld, me: HeroX, s: ArmStats, dir: number): void {
-  const h = me.h, round = s.v.round > 0, all = round ? s.amount * 2 : s.amount, n = few(w, all, 4), arc = round ? TAU : s.v.cone, dmg = s.dmg * thin.times;
-  for (let i = 0; i < n; i++) { const a = dir + (round ? i / n * TAU : (n > 1 ? i / (n - 1) - 0.5 : 0) * arc) + w.rng.range(-0.03, 0.03); w.shoot({ kind: 'ball', owner: me.slot, src: 'musket', x: h.x + Math.sin(a) * 0.5, z: h.z + Math.cos(a) * 0.5, h: 0.9, dir: a, speed: s.speed, r: 0.32, life: s.area / s.speed, dmg, pierce: s.pierce, knock: s.knock, crit: s.crit, critMul: s.critMul, evolved: round }); }
+  const h = me.h, round = s.v.round > 0, n = few(w, s.amount, 4), front = round ? Math.ceil(n * 0.42) : n, dmg = s.dmg * thin.times;
+  for (let i = 0; i < n; i++) { const a = dir + (i >= front ? s.v.cone * 0.5 + (i - front + 0.5) / (n - front) * (TAU - s.v.cone) : (front > 1 ? i / (front - 1) - 0.5 : 0) * s.v.cone) + w.rng.range(-0.03, 0.03); w.shoot({ kind: 'ball', owner: me.slot, src: 'musket', x: h.x + Math.sin(a) * 0.5, z: h.z + Math.cos(a) * 0.5, h: 0.9, dir: a, speed: s.speed, r: 0.32, life: s.area / s.speed, dmg, pierce: s.pierce, knock: s.knock, crit: s.crit, critMul: s.critMul, evolved: round }); }
 }
 export const musket: Arm = {
   tick(w, me, o, s, dt) {
@@ -46,7 +46,7 @@ export const buttons: Arm = {
       } }); return;
     }
     const n = few(w, s.amount), l = closest(w, h.x, h.z, s.area, n); if (!l.length) return; m.n++; used(o, s.cd); if (!o.evolved && m.n % 5 === 0 && h.gold > 0) h.gold -= 1; const first = toward(h.x, h.z, l[0].f.x, l[0].f.z); fire(w, me, o, first);
-    for (let i = 0; i < n; i++) { const t = l[i], dir = t ? toward(h.x, h.z, t.f.x, t.f.z) : first + (i % 2 ? -1 : 1) * 0.12 * i; w.shoot({ kind: 'button', owner: me.slot, src: 'buttons', x: h.x, z: h.z, h: 0.9, dir, speed: s.speed, r: 0.32, life: s.area * 1.1 / s.speed, dmg: dmg * thin.times, pierce: s.pierce, crit: s.crit, critMul: s.critMul, evolved: o.evolved }); }
+    for (let i = 0; i < n; i++) { const t = l[i % l.length], k = Math.floor(i / l.length), dir = toward(h.x, h.z, t.f.x, t.f.z) + Math.ceil(k / 2) * (k % 2 ? -1 : 1) * 0.06; w.shoot({ kind: 'button', owner: me.slot, src: 'buttons', x: h.x, z: h.z, h: 0.9, dir, speed: s.speed, r: 0.32, life: s.area * 1.1 / s.speed, dmg: dmg * thin.times, pierce: s.pierce, crit: s.crit, critMul: s.critMul, evolved: o.evolved }); }
   },
   kill(w, _me, o, s, m, h) { if (h.src !== 'buttons' || !(s.v.coin > 0)) return; const k = till(o); if (++k.felled >= s.v.coin * (o.evolved ? 0.8 : 1)) { k.felled = 0; w.drop('coin', m.f.x, m.f.z, 1); } },
 };
