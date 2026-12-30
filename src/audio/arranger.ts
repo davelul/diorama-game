@@ -3,7 +3,7 @@
  * Pure and deterministic (seeded), so it can be printed, plotted and tested without a sound card.
  */
 import { Rand, clamp } from './dsp/core';
-import type { InstId } from './dsp/instruments';
+import { INST, type InstId } from './dsp/instruments';
 import type { PercId } from './dsp/perc';
 import type { Lead, Mode, Part, Score, Section, When } from './scores/types';
 import { above, harmonize, midi, parseChords, parseLine, pcOf, scaleSet, step, voice, type Chord, type Note } from './theory';
@@ -77,9 +77,9 @@ export class Arranger {
       const L = sc.leads[v.lead]; if (!L) throw new Error(`${sc.id}: no lead "${v.lead}"`); const src = v.line ? sec.lines[v.line] : sec.mel; bar.gains['L:' + v.lead] = L.g * LIFT[sit.mode]; if (!src) return;
       let notes = src[bi]; if (!v.line && np?.pu) notes = cut(notes, sc.bar - np.puLen);
       if (v.harm) { const k = v.lead; notes = harmonize(notes, chordAt, sec.scale, this.harm[k] ?? null); this.harm[k] = notes.length ? notes[notes.length - 1].midi : null; }
-      this.play(bar, notes, L, v, sec, { time, accent, arch, push, unit, human, put, soft: v.line ? 0.62 : v.harm ? 0.66 : vi > 0 ? 0.8 : 1, pass });
+      this.play(bar, notes, L, v, sec, { time, accent, arch, push, unit, human, put, soft: v.line ? 0.62 : v.harm ? 0.66 : vi > 0 ? 0.8 : 1, pass, sec: st.sec });
     });
-    if (np?.pu) { const at = sc.bar - np.puLen; nextStep!.voices.forEach((v, vi) => { if (v.line) return; const L = sc.leads[v.lead]; bar.gains['L:' + v.lead] = L.g * LIFT[sit.mode]; let ns = np.pu!.map((n) => ({ ...n, t: n.t + at })); if (v.harm) ns = harmonize(ns, chordAt, np.scale, null); this.play(bar, ns, L, v, np, { time, accent, arch: 0.92, push, unit, human, put, soft: v.harm ? 0.66 : vi > 0 ? 0.8 : 1, pass }); }); }
+    if (np?.pu) { const at = sc.bar - np.puLen; nextStep!.voices.forEach((v, vi) => { if (v.line) return; const L = sc.leads[v.lead]; bar.gains['L:' + v.lead] = L.g * LIFT[sit.mode]; let ns = np.pu!.map((n) => ({ ...n, t: n.t + at })); if (v.harm) ns = harmonize(ns, chordAt, np.scale, null); this.play(bar, ns, L, v, np, { time, accent, arch: 0.92, push, unit, human, put, soft: v.harm ? 0.66 : vi > 0 ? 0.8 : 1, pass, sec: nextStep!.sec }); }); }
 
     // ---- everybody else
     for (const part of sc.parts) {
@@ -88,10 +88,16 @@ export class Arranger {
     bar.notes.sort((a, b) => a.t - b.t); bar.hits.sort((a, b) => a.t - b.t);
     this.advance(sit.mode); this.barNo++; return bar;
   }
+  private folds = new Map<string, number>();
+  /** An instrument that would have to leave its range takes the whole phrase in another octave. */
+  private fold(sec: string, line: string, L: Lead): number {
+    const k = `${sec}/${line}/${L.inst}/${L.oct ?? 0}`; let f = this.folds.get(k); if (f !== undefined) return f; const P = this.sections[sec], ns = [...((line ? P.lines[line] : P.mel) ?? []).flat(), ...(line ? [] : P.pu ?? [])].map((n) => n.midi + (L.oct ?? 0)), hi = Math.max(...ns), lo = Math.min(...ns), I = INST[L.inst];
+    f = hi > I.hi + 2 && lo - 12 >= I.lo - 5 ? -12 : lo < I.lo - 3 && hi + 12 <= I.hi + 2 ? 12 : 0; this.folds.set(k, f); return f;
+  }
   private peek(m: Mode): Step { const keep = { ...this.pos[m] }; this.advance(m); const s = this.stepNow(m); this.pos[m] = keep; return s; }
 
-  private play(bar: Bar, notes: Note[], L: Lead, v: Step['voices'][number], sec: Parsed, k: { time(u: number): number; accent(u: number): number; arch: number; push: number; unit: number; human(ms: number): number; put(n: NoteEvent): void; soft: number; pass: number }): void {
-    const r = this.r, bus = 'L:' + v.lead, oct = L.oct ?? 0, late = (L.late ?? 0) + (v.harm ? 0.006 : 0), orn = v.line || v.harm ? 0 : (L.orn ?? 0) * (0.6 + 0.4 * Math.min(1, k.pass / 6));
+  private play(bar: Bar, notes: Note[], L: Lead, v: Step['voices'][number], sec: Parsed, k: { time(u: number): number; accent(u: number): number; arch: number; push: number; unit: number; human(ms: number): number; put(n: NoteEvent): void; soft: number; pass: number; sec: string }): void {
+    const r = this.r, bus = 'L:' + v.lead, oct = (L.oct ?? 0) + this.fold(k.sec, v.line, L), late = (L.late ?? 0) + (v.harm ? 0.006 : 0), orn = v.line || v.harm ? 0 : (L.orn ?? 0) * (0.6 + 0.4 * Math.min(1, k.pass / 6));
     notes.forEach((n, i) => {
       const t0 = k.time(n.t) + late + k.human(9), end = k.time(n.t + n.dur) + late; const m = n.midi + oct; const next = notes[i + 1]; const leap = i > 0 ? Math.abs(n.midi - notes[i - 1].midi) : 0;
       let vel = (0.52 + 0.3 * k.accent(n.t) + (n.acc ? 0.12 : 0) + Math.min(0.08, leap * 0.01) + (n.midi - 74) * 0.004) * k.arch * k.push * k.soft * (1 + r.gauss() * 0.035); vel = Math.min(1, vel);
