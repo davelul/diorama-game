@@ -8,23 +8,22 @@ export function pile(b: Batch, x: number, z: number, y0: number, y1: number, r =
   const R = b.rng, ys = [y0, -0.7, -0.2, 0.08, 0.26, 0.42, 0.7, y1].filter((y, i, a) => i === 0 || (y > y0 + 0.05 && y < y1 - 0.05) || i === a.length - 1); const lx = R.range(-0.04, 0.04), lz = R.range(-0.04, 0.04);
   const g = lathe([[0, y0], ...ys.map((y): V2 => [r * (1 + 0.1 * (y1 - y) / (y1 - y0)), y]), [r * 0.55, y1 + 0.03], [0, y1 + 0.03]], 9, { bevel: 0.015 });
   g.warp((p) => { p[0] += lx * (p[1] - y1) + 0.012 * Math.sin(p[1] * 3 + x * 7); p[2] += lz * (p[1] - y1) + 0.012 * Math.cos(p[1] * 2.6 + z * 5); });
-  g.paint((_x, y) => { const wet = 1 - Math.max(0, Math.min(1, (y - 0.3) / 0.35)), moss = Math.exp(-(((y - 0.16) / 0.2) ** 2)); return [1 - 0.78 * wet, 1 - 0.74 * wet + 0.1 * moss, 1 - 0.8 * wet]; });
-  b.add(g, 'wood.old', { at: [x, 0, z], color: '#a39581' });
-  if (y0 < -0.3) for (let i = 0; i < 7; i++) { const a = R.range(0, 6.28); b.add(ball(0.045, 5, 1.6), 'lacquer', { at: [x + Math.sin(a) * r * 1.05, R.range(-0.4, 0.06), z + Math.cos(a) * r * 1.05], rot: [R.range(-0.4, 0.4), a, 0], color: '#222a3c' }); }
+  g.paint((_x, y) => { const wet = 1 - Math.max(0, Math.min(1, (y - 0.3) / 0.35)), moss = Math.exp(-(((y - 0.16) / 0.2) ** 2)); return [1 - 0.56 * wet, 1 - 0.50 * wet + 0.12 * moss, 1 - 0.52 * wet]; });
+  b.add(g, 'wood.old', { at: [x, 0, z], color: '#c2a887' });
 }
 /** Planks laid one by one across a w × l deck running along local Z, on stringers. y = walking height. */
 export function planking(b: Batch, w: number, l: number, y: number, o: { along?: boolean; mend?: number } = {}): void {
-  const R = b.rng, n = Math.round(l / 0.235); for (const x of [-w * 0.36, w * 0.36]) b.add(box(0.14, 0.18, l - 0.1), 'wood.old', { at: [x, y - 0.15, 0], color: '#7c6f60' });
-  for (let i = 0; i < n; i++) { const z = ((i + 0.5) / n - 0.5) * l, fresh = R.chance(o.mend ?? 0.05); b.add(box(w + R.range(-0.09, 0.08), 0.06, l / n - 0.022, { wobble: 0.008, grain: 'x', rng: R }), fresh ? 'wood.light' : 'wood.old', { at: [R.range(-0.025, 0.025), y - 0.035 + R.range(-0.006, 0.006), z], rot: [R.range(-0.012, 0.012), R.range(-0.014, 0.014), 0], jitter: 0.16, color: fresh ? undefined : '#a4998a' }); }
+  const R = b.rng, n = Math.round(l / 0.4); for (const x of [-w * 0.36, w * 0.36]) b.add(box(0.14, 0.18, l - 0.1), 'wood.old', { at: [x, y - 0.15, 0], color: '#7c6f60' });
+  for (let i = 0; i < n; i++) { const z = ((i + 0.5) / n - 0.5) * l, fresh = R.chance(o.mend ?? 0.05); b.add(box(w + R.range(-0.09, 0.08), 0.06, l / n - 0.022, { wobble: 0.008, grain: 'x', rng: R }), fresh ? 'wood.light' : 'wood.old', { at: [R.range(-0.025, 0.025), y - 0.035 + R.range(-0.006, 0.006), z], rot: [R.range(-0.012, 0.012), R.range(-0.014, 0.014), 0], jitter: 0.07, color: fresh ? '#f0cf96' : '#cdb594' }); }
 }
 /** Board-and-batten wall of length w (along X) facing +Z; top(x) = height of the wall there. */
 /** fresh paint once a year; the red cabins only when somebody remembers */
 export const LIMEWASH = '#fffdf6';
 function boards(b: Batch, w: number, top: (x: number) => number, color: string, y0 = 0): void {
-  const R = b.rng, n = Math.max(3, Math.round(w / 0.3)), s = w / n;
+  const R = b.rng, n = Math.max(3, Math.round(w / 0.44)), s = w / n;
   const slat = (x: number, sw: number, z: number, t: number): Geo => { const a = x - sw / 2, c = x + sw / 2, u = top(a), v = top(c), lo = y0 + R.range(-0.035, 0.015); return hexa([[a, lo, z + t], [c, lo, z + t], [c, v, z + t], [a, u, z + t], [a, lo, z], [c, lo, z], [c, v, z], [a, u, z]], { bevel: 0.01, grain: 'y' }); };
-  for (let i = 0; i < n; i++) b.add(slat((i + 0.5) * s - w / 2, s - 0.008, 0, 0.045), color === LIMEWASH ? 'wood.paint.new' : 'wood.paint', { color, jitter: color === LIMEWASH ? 0.03 : 0.1, wear: color === LIMEWASH ? 0 : undefined });
-  for (let i = 0; i <= n; i++) b.add(slat(Math.max(-w / 2 + 0.035, Math.min(w / 2 - 0.035, i * s - w / 2)), 0.07, 0.035, 0.035), color === LIMEWASH ? 'wood.paint.new' : 'wood.paint', { color, jitter: color === LIMEWASH ? 0.03 : 0.12, wear: color === LIMEWASH ? 0 : undefined });
+  for (let i = 0; i < n; i++) b.add(slat((i + 0.5) * s - w / 2, s - 0.008, 0, 0.045), color === LIMEWASH ? 'wood.paint.new' : 'wood.paint', { color, jitter: 0.03, wear: 0 });
+  for (let i = 0; i <= n; i++) b.add(slat(Math.max(-w / 2 + 0.035, Math.min(w / 2 - 0.035, i * s - w / 2)), 0.07, 0.035, 0.035), color === LIMEWASH ? 'wood.paint.new' : 'wood.paint', { color, jitter: 0.02, wear: 0 });
 }
 export interface Rorbu { w?: number; d?: number; h?: number; rise?: number; floor?: number; color: string; cover: Cover; roof?: string; trim?: string; legs?: number; loft?: boolean; bareBack?: boolean; chimney?: number }
 /** Fisherman's cabin on stilts. Front gable (door, hoist) toward +Z. */
@@ -40,8 +39,8 @@ export function rorbu(b: Batch, o: Rorbu): void {
     b.add(box(w + 0.1, 0.12, 0.06), 'wood.paint.new', { at: [0, 0.02, d / 2 + 0.05], color: trim });
     gableRoof(b, { at: [0, h, 0], rot: Math.PI / 2, w: d, d: w, rise, cover: o.cover, color: o.roof, overGable: 0.3, overEave: 0.32, barge: trim, sag: 0.07, wear: 0.35 });
     // front: door, window, loft hatch under a hoisting beam
-    door(b, 0.8, 1.55, [-w * 0.2, 0.03, d / 2 + 0.01], { color: o.color === RED ? '#2e5a52' : '#a3301f', pane: true }); sash(b, 0.62, 0.72, [w * 0.24, 0.8, d / 2 + 0.03], { box: '#e4573d' });
-    b.at([0, h + 0.18, d / 2 + 0.02], 0, () => { b.add(box(0.66, 0.74, 0.06), 'wood.paint.new', { at: [0, 0.34, 0.02], color: trim }); for (const x of [-0.14, 0.14]) b.add(box(0.26, 0.6, 0.05), 'wood.paint', { at: [x, 0.34, 0.05], color: '#2e5a52' }); });
+    door(b, 0.8, 1.55, [-w * 0.2, 0.03, d / 2 + 0.01], { color: o.color === RED ? '#3a8a7c' : '#d63c2a', pane: true }); sash(b, 0.62, 0.72, [w * 0.24, 0.8, d / 2 + 0.03], { box: '#e4573d' });
+    b.at([0, h + 0.18, d / 2 + 0.02], 0, () => { b.add(box(0.66, 0.74, 0.06), 'wood.paint.new', { at: [0, 0.34, 0.02], color: trim }); for (const x of [-0.14, 0.14]) b.add(box(0.26, 0.6, 0.05), 'wood.paint', { at: [x, 0.34, 0.05], color: '#3a8a7c' }); });
     const yb = h + rise - 0.42; b.add(box(0.13, 0.15, 1.3), 'wood.old', { at: [0, yb, d / 2 + 0.35] }); b.add(ring(0.09, 0.028, 12, 6), 'iron', { at: [0, yb - 0.17, d / 2 + 0.86], rot: [Math.PI / 2, 0, 0.0] }); b.add(rope([0.02, yb - 0.2, d / 2 + 0.86], [0.02, 1.15, d / 2 + 0.86], 0.018), 'rope'); b.add(tube([[0.02, 1.16, d / 2 + 0.86], [0.02, 1.02, d / 2 + 0.86], [0.08, 0.96, d / 2 + 0.86], [0.13, 1.03, d / 2 + 0.86]], 0.02, { around: 6 }), 'iron');
     // long walls: two windows each, and the clutter that hangs there
     for (const s of [-1, 1]) for (const z of [-0.27, 0.27]) sash(b, 0.66, 0.78, [s * (w / 2 + 0.03), 0.78, z * d], { rot: (s * Math.PI) / 2 });
@@ -88,10 +87,10 @@ export function netHeap(b: Batch, at: V3, r: number, color = '#5d7f78'): void {
 }
 /** Lamp post for quays: tarred pole, iron arm, brass lantern. */
 export function lampPost(b: Batch, at: V3, rot: number, h = 2.1): void { b.at(at, rot, () => { b.add(log(h, 0.065, 0.05), 'wood.tar', { at: [0, h / 2, 0], rot: [0, 0, Math.PI / 2] }); b.add(tube([[0, h - 0.12, 0], [0, h + 0.02, 0.2], [0, h - 0.02, 0.42]], 0.02, { around: 6 }), 'iron'); lantern(b, [0, h - 0.02, 0.42], { power: 11, radius: 6.5, priority: 2 }); }); }
-/** Oilskins drying on a line. */
+/** The washing: sheets, a striped jersey, oilskins, long johns. It fills with wind. */
 export function washing(b: Batch, a: V3, c: V3): void {
-  const R = b.rng, D: V3 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], L = Math.hypot(D[0], D[2]), yaw = Math.atan2(-D[2], D[0]); for (const p of [a, c]) b.add(log(p[1] + 0.4, 0.05, 0.04), 'wood.old', { at: [p[0], p[1] / 2 - 0.2, p[2]], rot: [0, 0, Math.PI / 2] }); b.add(rope(a, c, 0.013, 0.16), 'rope');
-  const cloth = (x: number, w: number, h: number, color: string, surf = 'linen', shape: (u: number, v: number) => number = () => 1): void => { b.add(sheet(6, 6, (u, v) => { const k = shape(u, v); return [x + (u - 0.5) * w * k, -0.05 - v * h, 0.02 * Math.sin(u * 9 + x)]; }, { sway: (_u, v) => [0, 0, 0.2, v] }), surf, { at: [a[0], a[1] - 0.1, a[2]], rot: yaw, color }); };
-  const items: [number, number, string, string][] = [[0.6, 0.8, '#efe9dc', 'linen'], [0.5, 0.75, OILSKIN, 'silk'], [0.34, 0.5, '#33526b', 'knit'], [0.62, 0.7, '#e8dfcd', 'linen'], [0.44, 0.62, '#b8402e', 'knit'], [0.5, 0.72, OILSKIN, 'silk']]; let x = 0.35; for (const [w, h, col, sf] of items) { if (x + w > L - 0.2) break; cloth(x + w / 2, w, h, col, sf, sf === 'linen' ? undefined : (_u, v) => (v < 0.34 ? 1.35 : 0.9)); x += w + R.range(0.1, 0.22); }
+  const L = Math.hypot(c[0] - a[0], c[2] - a[2]), yaw = Math.atan2(-(c[2] - a[2]), c[0] - a[0]); for (const p of [a, c]) { b.add(log(p[1] + 0.5, 0.075, 0.06), 'wood.old', { at: [p[0], p[1] / 2 - 0.15, p[2]], rot: [0, 0, Math.PI / 2], color: '#c2a887' }); b.add(box(0.7, 0.09, 0.09), 'wood.old', { at: [p[0], p[1] - 0.02, p[2]], rot: yaw + Math.PI / 2, color: '#c2a887' }); } b.add(rope(a, c, 0.022, 0.12), 'rope');
+  const slope = (c[1] - a[1]) / L; const cloth = (x: number, w: number, h: number, color: string, shape: (v: number) => number, stripe?: string): void => { const n = stripe ? 5 : 1; for (let k = 0; k < n; k++) b.add(sheet(7, Math.max(2, Math.round(8 / n)), (u, q) => { const v = (k + q) / n; return [x + (u - 0.5) * w * shape(v), slope * x - 0.03 - v * h, 0.05 * Math.sin(u * 7 + x) * (0.3 + v)]; }, { sway: (_u, q) => [0, 0, 0.32, (k + q) / n] }), 'linen', { at: [a[0], a[1] - 0.08, a[2]], rot: yaw, color: k % 2 && stripe ? stripe : color, jitter: 0 }); };
+  const sheetOf = (): number => 1, shirt = (v: number): number => (v < 0.36 ? 1.5 : 0.92), items: [number, number, string, (v: number) => number, string?][] = [[1.15, 1.25, '#ffffff', sheetOf], [0.62, 0.95, OILSKIN, shirt], [1.0, 1.15, '#8fd0ee', sheetOf], [0.58, 0.9, '#ffffff', shirt, '#d63c2a'], [0.5, 1.0, '#ffd9c8', sheetOf]]; let x = 0.3; for (const [w, h, col, sh, st] of items) { const o = sh === shirt ? w * 0.25 : 0; if (x + w + o * 2 > L - 0.1) break; cloth(x + o + w / 2, w, h, col, sh, st); x += w + o * 2 + 0.13; }
 }
 export const deckClutter = (b: Batch, at: V3): void => { b.add(coil(0.2, 0.03, 3, 2), 'rope', { at, rot: b.rng.range(0, 6) }); };

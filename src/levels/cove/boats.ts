@@ -35,18 +35,18 @@ export function faering(b: Batch, colors: string[], o: { oars?: boolean; load?: 
 }
 /** Small cloth flag with a Nordic cross. Staff at u = 0. */
 export function flag(b: Batch, at: V3, rot: number, w: number): void {
-  const X = [0, 6, 7, 9, 10, 22], Y = [0, 6, 7, 9, 10, 16], s = w / 22, col = (i: number, j: number): string => (i === 2 || j === 2 ? '#1f3263' : i === 1 || i === 3 || j === 1 || j === 3 ? '#f2eee4' : '#b0252a');
+  const X = [0, 6, 7, 9, 10, 22], Y = [0, 6, 7, 9, 10, 16], s = w / 22, col = (i: number, j: number): string => (i === 2 || j === 2 ? '#2a4aa0' : i === 1 || i === 3 || j === 1 || j === 3 ? '#ffffff' : '#dc362e');
   b.at(at, rot, () => { for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { const p = (u: number, v: number): [number, number] => [(X[i] + (X[i + 1] - X[i]) * u) * s, -(Y[j] + (Y[j + 1] - Y[j]) * v) * s]; b.add(sheet(i === 4 ? 6 : i === 0 ? 3 : 1, j % 4 ? 1 : 3, (u, v) => { const [x, y] = p(u, v); return [x, y - x * 0.14, 0.05 * Math.sin(x * 7)]; }, { sway: (u, v) => [0, 0, 0.3, Math.min(1, p(u, v)[0] / w)] }), 'silk', { color: col(i, j), jitter: 0, aligned: true }); } });
 }
 /** The village's one motor smack. */
 export function smack(b: Batch): void {
-  const h: Hull = { L: 5.6, B: 2.0, draft: 0.34, free: 0.55, bow: 0.62, stern: 0.12, strakes: 5, colors: ['#7c2b20', '#7c2b20', '#e9e4d6', '#e9e4d6', '#3d6f6a'], transom: 0.72, full: 2.9 }; const S = hull(b, h);
+  const h: Hull = { L: 5.6, B: 2.0, draft: 0.34, free: 0.55, bow: 0.62, stern: 0.12, strakes: 5, colors: ['#c23a2a', '#c23a2a', '#fdf5e6', '#fdf5e6', '#3a8a7c'], transom: 0.72, full: 2.9 }; const S = hull(b, h);
   // deck, bulwark cap, hatch
   b.add(sheet(16, 6, (u, v) => { const s = (u * 2 - 1) * 0.97, w = Math.max(0, S.half(s) - 0.05); return [(0.5 - v) * 2 * w, S.sheer(s) - 0.2, (s * h.L) / 2]; }, { map: 'tri' }), 'wood.old', { color: '#a08c70' });
   b.add(box(0.8, 0.16, 0.8, { bevel: 0.03 }), 'wood.paint', { at: [0, 0.46, 0.5], color: '#7f8f86' }); b.add(box(0.88, 0.05, 0.88), 'wood.old', { at: [0, 0.55, 0.5] });
   // wheelhouse
   b.at([0, 0.38, -1.35], 0, () => {
-    b.add(box(1.1, 1.16, 1.15, { bevel: 0.04 }), 'wood.paint', { at: [0, 0.58, 0], color: '#e9e4d6' }); b.add(box(1.34, 0.09, 1.46, { bevel: 0.035 }), 'wood.paint', { at: [0, 1.2, 0.05], color: '#3d6f6a' }); b.add(box(1.14, 0.16, 1.19, { bevel: 0.02 }), 'wood.paint', { at: [0, 0.1, 0], color: '#3d6f6a' });
+    b.add(box(1.1, 1.16, 1.15, { bevel: 0.04 }), 'wood.paint', { at: [0, 0.58, 0], color: '#fdf5e6' }); b.add(box(1.34, 0.09, 1.46, { bevel: 0.035 }), 'wood.paint', { at: [0, 1.2, 0.05], color: '#3a8a7c' }); b.add(box(1.14, 0.16, 1.19, { bevel: 0.02 }), 'wood.paint', { at: [0, 0.1, 0], color: '#3a8a7c' });
     for (const x of [-0.33, 0, 0.33]) { pane(b, 0.25, 0.36, [x, 0.66, 0.585], { style: 1, light: 0.8 }); b.add(box(0.035, 0.42, 0.04), 'wood.varnish', { at: [x - 0.165, 0.84, 0.585] }); } b.add(box(0.035, 0.42, 0.04), 'wood.varnish', { at: [0.495, 0.84, 0.585] }); for (const y of [0.64, 1.04]) b.add(box(1.04, 0.04, 0.05), 'wood.varnish', { at: [0, y, 0.585] });
     for (const s of [-1, 1]) { pane(b, 0.4, 0.36, [s * 0.555, 0.66, 0.12], { rot: (s * Math.PI) / 2, style: 1, light: 0.8 }); b.add(box(0.05, 0.05, 0.5), 'wood.varnish', { at: [s * 0.56, 0.64, 0.12] }); b.add(box(0.05, 0.05, 0.5), 'wood.varnish', { at: [s * 0.56, 1.04, 0.12] }); b.add(box(0.1, 0.14, 0.2), 'wood.paint', { at: [s * 0.6, 1.0, 0.5], color: '#222' }); b.add(ball(0.055, 8), 'glow', { at: [s * 0.64, 1.0, 0.56], color: s > 0 ? '#38e07a' : '#ff4030' }); }
     b.add(cyl(0.09, 0.08, 0.62, 10), 'enamel.worn', { at: [0.25, 1.22, -0.35], color: '#2c2a2c' }); b.add(ring(0.085, 0.02, 12, 5), 'enamel', { at: [0.25, 1.7, -0.35], color: RED }); b.anchor('exhaust', [0.25, 1.9, -0.35]);

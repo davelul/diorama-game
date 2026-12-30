@@ -1,7 +1,7 @@
 /** Small joinery shared by the cove's buildings: panes, sash windows, plank doors, lanterns, posts that have stood in the sea. */
 import { Batch, Geo, ball, box, cyl, lathe, ring, type V3 } from '@/kit';
 
-export const RED = '#a3301f', RED_OLD = '#8c2a1c', WHITE = '#ece6d8', OCHRE = '#c98a2c', TAR = '#2b2119', OILSKIN = '#e8b11f', SEA_GREEN = '#3d6b62';
+export const RED = '#d63c2a', RED_OLD = '#bc3a2c', WHITE = '#fdf5e6', OCHRE = '#f0a638', TAR = '#3c3038', OILSKIN = '#ffc42e', SEA_GREEN = '#3a8a7c';
 
 /** Upright glass with a lived-in room behind it. Origin: bottom centre, facing +Z. */
 export function pane(b: Batch, w: number, h: number, at: V3, o: { tint?: string; light?: number; style?: 0 | 1; flicker?: number; rot?: number } = {}): void {
@@ -23,7 +23,7 @@ export function sash(b: Batch, w: number, h: number, at: V3, o: { rot?: number; 
 }
 /** Plank door with ledges, strap hinges and a ring. Origin: threshold centre, facing +Z. */
 export function door(b: Batch, w: number, h: number, at: V3, o: { rot?: number; color?: string; trim?: string; pane?: boolean } = {}): void {
-  const n = Math.max(3, Math.round(w / 0.19)), c = o.color ?? SEA_GREEN, trim = o.trim ?? WHITE;
+  const n = Math.max(3, Math.round(w / 0.27)), c = o.color ?? SEA_GREEN, trim = o.trim ?? WHITE;
   b.at(at, o.rot ?? 0, () => {
     for (let i = 0; i < n; i++) b.add(box(w / n - 0.012, h, 0.07, { wobble: 0.004, skip: ['-z'] }), 'wood.paint', { at: [((i + 0.5) / n - 0.5) * w, h / 2, 0.02], color: c });
     for (const y of [0.18, 0.82]) { b.add(box(w * 0.78, 0.055, 0.025), 'iron', { at: [-w * 0.09, h * y, 0.068] }); b.add(ball(0.035, 8), 'iron', { at: [w * 0.3, h * y, 0.07] }); }

@@ -12,13 +12,12 @@ export function boulder(r: number, seed: number | string, o: { flat?: number; lo
   const R = new Rng(typeof seed === 'number' ? Math.round(seed * 1000) + 17 : seed), g = Geo.from(new THREE.IcosahedronGeometry(1, o.detail ?? (r > 0.9 ? 6 : r > 0.4 ? 4 : 2)));
   const cuts = Array.from({ length: o.cuts ?? 9 }, () => { const n = new THREE.Vector3(R.gauss(), R.gauss() * 0.8 + 0.15, R.gauss()).normalize(); return { n, d: R.range(0.62, 0.92) }; }); const s = R.range(0, 90), ky = o.flat ?? 0.68, kx = o.long ?? R.range(1.0, 1.35), v = new THREE.Vector3();
   g.warp((p) => { v.set(...p); let k = 1 + 0.16 * fbm2(v.x * 1.3 + s, v.z * 1.3 + v.y * 1.7 + s, 2); for (const c of cuts) { const q = v.dot(c.n) * k; if (q > c.d) k *= 1 - (1 - c.d / q) * 0.9; } k += 0.035 * fbm2(v.x * 4.2 + s, v.z * 4.2 - v.y * 3.6, 2); p[0] = v.x * k * r * kx; p[1] = v.y * k * r * ky; p[2] = v.z * k * r; });
-  g.smooth(34).remap('x'); if (o.wet !== undefined) { const w = o.wet; g.paint((x, y, z) => { const n = 0.12 * fbm2(x * 2.1 + s, z * 2.1, 2), k = 1 - smooth(w - 0.02, w + 0.3, y + n), m = Math.exp(-(((y + n - w - 0.02) / 0.13) ** 2)); return [1 - 0.66 * k + 0.02 * m, 1 - 0.6 * k + 0.09 * m, 1 - 0.68 * k - 0.05 * m]; }); } return g;
+  g.smooth(34).remap('x'); if (o.wet !== undefined) { const w = o.wet; g.paint((x, y, z) => { const n = 0.12 * fbm2(x * 2.1 + s, z * 2.1, 2), k = 1 - smooth(w - 0.02, w + 0.3, y + n), m = Math.exp(-(((y + n - w - 0.02) / 0.13) ** 2)); return [1 - 0.44 * k - 0.04 * m, 1 - 0.36 * k + 0.10 * m, 1 - 0.40 * k - 0.16 * m]; }); } return g;
 }
 /** One tuft of bladder wrack: leathery ribbons that hang off the rock and stir. Grows down along −Y, away from the rock along +Z. */
 export function wrack(b: Batch, len = 0.5): void {
-  const R = b.rng; for (let i = 0; i < 6; i++) { const a = R.range(-0.7, 0.7), l = len * R.range(0.6, 1.15), w = R.range(0.035, 0.06), x0 = R.range(-0.13, 0.13), tw = R.range(-1.2, 1.2), out = R.range(0.06, 0.2);
-    b.add(sheet(1, 5, (u, v) => { const q = (u - 0.5) * w * (1.25 - 0.7 * Math.abs(v - 0.55) * 1.6), c = Math.cos(tw * v), s = Math.sin(tw * v); return [x0 + a * l * v * 0.8 + q * c, 0.03 - l * v * 0.85, 0.02 + out * Math.sin(v * 2.4) + q * s]; }, { sway: (_u, v) => [0.05, 0, 0.05, v * 0.7] }), 'lacquer', { color: R.pick(['#6d5a1e', '#54491d', '#87691f', '#3f401f']), jitter: 0.12 });
-    b.add(ball(w * 0.55, 5).move(x0 + a * l * 0.5, 0.03 - l * 0.52, 0.03 + out * 0.95), 'lacquer', { color: '#9a7a2a', bucket: 'sheet' }); }
+  const R = b.rng; for (let i = 0; i < 4; i++) { const a = R.range(-0.7, 0.7), l = len * R.range(0.6, 1.15), w = R.range(0.08, 0.12), x0 = R.range(-0.13, 0.13), tw = R.range(-1.2, 1.2), out = R.range(0.06, 0.2);
+    b.add(sheet(1, 5, (u, v) => { const q = (u - 0.5) * w * (1.25 - 0.7 * Math.abs(v - 0.55) * 1.6), c = Math.cos(tw * v), s = Math.sin(tw * v); return [x0 + a * l * v * 0.8 + q * c, 0.03 - l * v * 0.85, 0.02 + out * Math.sin(v * 2.4) + q * s]; }, { sway: (_u, v) => [0.05, 0, 0.05, v * 0.7] }), 'matte', { color: R.pick(['#b08a2e', '#8f8a34', '#c89a34', '#6f8038']), jitter: 0.04, bucket: 'sheet' }); }
 }
 /** wrack around a boulder's tideline. at = the boulder's place, g = its geometry, wet = local tideline */
 export function skirt(g: Geo, m: THREE.Matrix4, wet: number, n: number, R: Rng, out: THREE.Matrix4[]): void {
@@ -36,10 +35,10 @@ export function shells(b: Batch, at: (R: Rng) => V3 | null, n: number): void {
 /** A pair of cod tied at the tails, bodies hanging like an upside-down V, belly slit open (the heads went to Nigeria). */
 export function codPair(b: Batch): void {
   const R = b.rng; for (const s of [-1, 1]) {
-    const L = R.range(0.5, 0.6), tilt = 0.17, nu = 8, nv = 8, g = new Geo(), dark = [0.62, 0.56, 0.5], pale = [1.12, 1.06, 0.94];
+    const L = R.range(0.5, 0.6), tilt = 0.17, nu = 8, nv = 8, g = new Geo(), dark = [0.70, 0.62, 0.62], pale = [1.05, 1.02, 0.96];
     for (let j = 0; j <= nv; j++) { const v = j / nv, w = v < 0.12 ? 0.022 + 0.2 * v : 0.046 + 0.075 * Math.sin(Math.PI * Math.min(1, (v - 0.12) / 0.98)) ** 0.7, th = 0.55 * w; for (let i = 0; i < nu; i++) { const a = (i / nu) * 6.283, x = Math.cos(a) * th, z = Math.sin(a) * w * 1.15; g.v(x + s * (0.03 + tilt * v * L * 1.6), -0.05 - v * L, z, Math.cos(a), 0.1, Math.sin(a) * 0.6, z, v * L, x); } }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * nu + i, c = j * nu + ((i + 1) % nu); g.quad(a, c, c + nu, a + nu); } g.smooth(100);
-    g.paint((_x, _y, z) => { const k = clamp01(0.5 + z * 9); return [0, 1, 2].map((q) => dark[q] + (pale[q] - dark[q]) * k) as V3; }); g.sway = []; for (let k = 0; k < g.verts; k++) g.sway.push(0.1, 0, 0.04, clamp01(-g.p[k * 3 + 1] / 0.6)); b.add(g, 'matte', { color: R.pick(['#c8b184', '#bda373', '#d2bf97']), jitter: 0.1 });
+    g.paint((_x, _y, z) => { const k = clamp01(0.5 + z * 9); return [0, 1, 2].map((q) => dark[q] + (pale[q] - dark[q]) * k) as V3; }); g.sway = []; for (let k = 0; k < g.verts; k++) g.sway.push(0.1, 0, 0.04, clamp01(-g.p[k * 3 + 1] / 0.6)); b.add(g, 'matte', { color: R.pick(['#f0d9a4', '#e4c68c', '#f7e6bc']), jitter: 0.04 });
     b.add(sheet(2, 1, (u, v) => [s * 0.03, 0.09 - v * 0.15, (u - 0.5) * 0.2 * (1 - v * 0.8)]), 'matte', { color: '#94784f', bucket: 'sheet' }); }
   b.add(rope([-0.05, -0.03, 0], [0.05, -0.03, 0], 0.016, 0, { around: 4 }), 'rope');
 }
