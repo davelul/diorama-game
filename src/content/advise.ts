@@ -21,7 +21,7 @@ const HOW: Record<Trouble, L> = {
   under: l('They are only there half the time.', 'De er bare til stede halve tiden.'), jam: l('They stop the towers first.', 'De stanser tårnene først.'), big: l('Pinpricks do not impress it.', 'Nålestikk gjør ikke inntrykk.'),
 };
 /** Those that need a sentence of their own. */
-const OWN: Partial<Record<EnemyId, L>> = { hawkmoth: l('It never sets foot on the road.', 'Det er aldri innom veien.'), mold: l('It mends everyone around it.', 'Den lapper sammen alle rundt seg.'), earwig: l('Quick, and after the purse as well.', 'Kjappe, og ute etter pungen også.') };
+const OWN: Partial<Record<EnemyId, L>> = { hawkmoth: l('It flies, but after a dust storm it dives. Then everything can reach it.', 'Det flyr, men etter en støvstorm stuper det. Da kan alt nå det.'), mold: l('It mends everyone around it.', 'Den lapper sammen alle rundt seg.'), earwig: l('Quick, and after the purse as well.', 'Kjappe, og ute etter pungen også.') };
 /** What answers it, best first, and why. */
 const ANSWER: Record<Trouble, [TowerId, L][]> = {
   air: [['lavender', l('smoke rises, and wings mind it.', 'røyk stiger, og vinger tåler den dårlig.')], ['leyden', l('lightning does not care who has feet.', 'lynet spør ikke hvem som har bein.')], ['watch', l('it reaches what flies.', 'det når det som flyr.')], ['globe', l('cold wings are slow wings.', 'kalde vinger er trege vinger.')], ['lens', l('a beam follows them all the way.', 'strålen følger dem hele veien.')]],
