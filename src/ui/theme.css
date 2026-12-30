@@ -3,7 +3,7 @@
   --ink: #0f1714; --green: #16302b; --green-hi: #24493f; --green-lo: #0e1f1b;
   --brass: #c9a24b; --brass-hi: #f0d692; --brass-lo: #7d5f24; --leaf: #e7c878;
   --ivory: #efe6d0; --mute: #a9baac; --press: #1c2723; --press-2: #4c5148; --red: #c4412e; --red-hi: #e8705a;
-  --p0: #e0b04a; --p1: #d8604a; --p2: #5fa3c4; --p3: #93b25c;
+  --p0: #c23a26; --p1: #17807e; --p2: #d0901c; --p3: #7a4aa8; /* src/core/palette.ts; UI writes them at start */
   --brass-grad: linear-gradient(168deg, #f6e3ac 0%, #d2ab54 20%, #8d6c2c 47%, #dcb966 68%, #7a5c22 100%);
   --brass-face: linear-gradient(180deg, #ecd08a 0%, #cfa94f 34%, #b98f3b 70%, #a57e31 100%);
   --clar: 'Besley Variable', 'Besley', 'Clarendon', Georgia, serif;
@@ -25,6 +25,8 @@
 :where(.v-ui) button:disabled { cursor: default; }
 .v-ui :focus { outline: none; }
 .v-ui :focus-visible, .v-ui.v-nav :focus { outline: .1875rem solid #ffe7a6; outline-offset: .1875rem; }
+/* --pc is somebody's ribbon; --pch the same ribbon in lamplight, legible as a thin line on dark enamel */
+.v-ui [style*='--pc'] { --pch: color-mix(in oklab, var(--pc), #ffe9c8 34%); }
 .clar { font-family: var(--clar); }
 .num { font-family: var(--clar); font-weight: 660; font-variant-numeric: tabular-nums lining-nums; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

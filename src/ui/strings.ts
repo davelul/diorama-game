@@ -63,7 +63,7 @@ export const S = {
   },
   hero: {
     title: l('Figures', 'Figurene'), choose: l('Take {name}', 'Ta {name}'), chosen: l('{name} is ready', '{name} er klar'), unlock: l('Leaves the drawer at {n} stars', 'Kommer ut av skuffen ved {n} stjerner'), have: l('You have {n}', 'Du har {n}'), colour: l('Ribbon colour', 'Båndfarge'), power: l('Power', 'Kraft'), reach: l('Reach', 'Rekkevidde'), crowd: l('Crowds', 'Mengder'), toughness: l('Toughness', 'Seighet'), support: l('Support', 'Støtte'), bow: l('Bow', 'Bue'), ability: l('Ability', 'Evne'), great: l('Great ability', 'Den store evnen'),
-    colours: [l('Ochre', 'Oker'), l('Sealing wax', 'Lakkrød'), l('Delft', 'Delftblå'), l('Moss', 'Mose')],
+    colours: [l('Sealing wax', 'Lakkrød'), l('Peacock', 'Påfuglblå'), l('Ochre', 'Oker'), l('Violet', 'Fiolett')],
   },
   couch: { title: l('Same screen', 'Samme skjerm'), sub: l('Up to four at one cabinet.', 'Opptil fire ved samme skap.'), join: l('Press {key} to join', 'Trykk {key} for å bli med'), joinPad: l('Press A or Start on a controller, or Enter on the keyboard', 'Trykk A eller Start på en kontroller, eller Enter på tastaturet'), leave: l('Leave', 'Forlat'), kbLeft: l('Keyboard, left side', 'Tastatur, venstre side'), kbRight: l('Keyboard, right side', 'Tastatur, høyre side'), kb: l('Keyboard and mouse', 'Tastatur og mus'), pad: l('Controller {n}', 'Kontroller {n}'), empty: l('Empty hook', 'Ledig krok'), change: l('Change figure', 'Bytt figur'), start: l('To the cabinet', 'Til skapet') },
   lobby: {

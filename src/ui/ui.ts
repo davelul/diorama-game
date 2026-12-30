@@ -6,6 +6,7 @@ import './hud.css';
 import './screens.css';
 import { InputManager } from '@/core/input';
 import { getLang, onLang } from '@/core/i18n';
+import { PLAYER_COLORS } from '@/core/palette';
 import type { LevelId } from '@/sim/types';
 import type { LevelDef } from '@/levels/types';
 import { h } from './dom';
@@ -27,7 +28,7 @@ export class UI {
   /** reduced motion is in force */ calm = false;
   private stack: Screen[] = []; private layer: HTMLElement; private onS: (id: UiSound) => void = () => {}; private mq = matchMedia('(prefers-reduced-motion: reduce)');
   constructor(readonly root: HTMLElement, stage: HTMLElement) {
-    root.classList.add('v-ui'); this.input = new InputManager(stage); this.nav = new FocusNav(root);
+    root.classList.add('v-ui'); PLAYER_COLORS.forEach((c, i) => document.documentElement.style.setProperty(`--p${i}`, c)); this.input = new InputManager(stage); this.nav = new FocusNav(root);
     this.layer = document.createElement('div'); this.layer.className = 'screens'; root.append(this.layer);
     const apply = (): void => this.apply(); this.store.onChange(apply); this.mq.addEventListener('change', apply); addEventListener('resize', apply); apply();
     document.documentElement.lang = getLang() === 'no' ? 'nb' : 'en'; onLang(() => { document.documentElement.lang = getLang() === 'no' ? 'nb' : 'en'; });
