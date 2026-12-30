@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp01, damp, lerp, TAU } from '@/core/math';
 import type { HeroId } from '@/sim/types';
-import { FigureBuilder, M, ball, lathe, plate, rod, tube } from './builder';
+import { FigureBuilder, LOD, M, ball, lathe, plate, rod, tube } from './builder';
 import { ease } from './pose';
 import type { BoneDef } from './rig';
 import type { Dims, HeroFigure } from './figure';
@@ -31,6 +31,7 @@ export const charmBones = (hero: HeroId, d: Dims): BoneDef[] => [
 ];
 /** all items hang down (−Y) from their origin and face +Z */
 export function buildCharms(b: FigureBuilder, d: Dims): void {
+  const fine = LOD.k; LOD.k *= 1.35; // seen from afar only
   const no = { ao: '' } as const, disc = (r: number, t: number, n = 10): THREE.BufferGeometry => rod(r, r, -t / 2, t / 2, n, 0.003).rotateX(Math.PI / 2);
   // pocket watch
   b.add(disc(0.046, 0.024), { bone: 'c_watch', at: [0, -0.066, 0.016], mat: M.brass, color: BRASS, ...no }); b.add(disc(0.034, 0.006), { bone: 'c_watch', at: [0, -0.066, 0.030], mat: M.flat, color: '#fff9ea', ...no, ink: 0.4 }); b.add(plate([[-0.004, 0], [-0.004, 0.026], [0.004, 0.026], [0.004, 0.004], [0.020, 0.004], [0.020, -0.004], [-0.004, -0.004]], 0.004, 0), { bone: 'c_watch', at: [0, -0.066, 0.035], mat: M.flat, color: '#2b2028', ...no, ink: 0 }); b.add(rod(0.008, 0.012, -0.024, 0.004, 5, 0), { bone: 'c_watch', at: [0, 0, 0.016], mat: M.brass, color: BRASS, ...no });
@@ -53,10 +54,10 @@ export function buildCharms(b: FigureBuilder, d: Dims): void {
   // arrow heads
   b.add(lathe([[0, 0], [0.034, 0.012, 0], [0.026, 0.050, 0], [0, 0.125]], 4).rotateX(Math.PI / 2), { bone: 'c_brass', scale: [1, 0.55, 1], mat: M.brass, color: '#ffcf5a', ...no }); b.add(ball(0.030, 7, 1, 1.5), { bone: 'c_ember', at: [0, 0, 0.005], mat: M.glow, color: '#ff7a2a', ...no });
   // wool socks and spring heels
-  for (const t of ['L', 'R']) { b.add(lathe([[0.046, 0], [0.066, 0.008, 0], [0.066, 0.040, 0], [0.046, 0.048]], 9), { bone: 'c_sock' + t, mat: M.wool, color: '#fff0da', pat: 'stripes', pal: 'red', uv: (_p, _u, v) => [0, v * 0.5], ...no }); for (let i = 0; i < 3; i++) b.add(new THREE.TorusGeometry(0.030, 0.0075, 4, 8).rotateX(Math.PI / 2 + 0.2), { bone: 'c_spring' + t, at: [0, -0.050 + i * 0.026, -0.088], mat: M.steel, color: '#dfe6f6', ...no }); }
+  for (const t of ['L', 'R']) { b.add(lathe([[0.046, 0], [0.066, 0.008, 0], [0.066, 0.040, 0], [0.046, 0.048]], 9), { bone: 'c_sock' + t, mat: M.wool, color: '#fff0da', pat: 'stripes', pal: 'red', uv: (_p, _u, v) => [0, v * 0.5], ...no }); for (let i = 0; i < 2; i++) b.add(new THREE.TorusGeometry(0.030, 0.0080, 3, 7).rotateX(Math.PI / 2 + 0.2), { bone: 'c_spring' + t, at: [0, -0.046 + i * 0.034, -0.088], mat: M.steel, color: '#dfe6f6', ...no }); }
   // paper crane
   const pap = { mat: M.paper, color: '#fffaf0', ...no }; b.add(plate([[-0.095, 0.080], [-0.030, 0], [0.030, 0], [0.105, 0.090], [0.040, 0.024], [0, 0.038], [-0.042, 0.024]], 0.020, 0).rotateY(-Math.PI / 2), { bone: 'c_crane', ...pap }); b.add(plate([[0.100, 0.094], [0.140, 0.066], [0.090, 0.068]], 0.016, 0).rotateY(-Math.PI / 2), { bone: 'c_crane', mat: M.paper, tint: true, ...no });
-  for (const s of [1, -1]) b.add(plate([[0, -0.040], [0, 0.040], [0.170, -0.006]].map(([x, y]) => [x * s, y] as [number, number]), 0.010, 0).rotateX(-Math.PI / 2), { bone: s > 0 ? 'c_craneL' : 'c_craneR', ...pap }); void d;
+  for (const s of [1, -1]) b.add(plate([[0, -0.040], [0, 0.040], [0.170, -0.006]].map(([x, y]) => [x * s, y] as [number, number]), 0.010, 0).rotateX(-Math.PI / 2), { bone: s > 0 ? 'c_craneL' : 'c_craneR', ...pap }); LOD.k = fine; void d;
 }
 
 const v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();

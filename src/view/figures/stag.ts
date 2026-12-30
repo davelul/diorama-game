@@ -49,9 +49,9 @@ void main(){
   float cut = vT.z * 0.30 + 0.42 + 0.10 * sin(vT.y * 9.0 + vT.x * 5.0), e = vL * 1.5 - cut; if (e < 0.0) discard;
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; float k = dot(N, normalize(vec3(-0.45, 0.80, 0.35))), w = max(fwidth(k), 0.02);
   vec3 deep = vec3(0.86, 0.36, 0.06), gold = vec3(1.0, 0.64, 0.16), pale = vec3(1.0, 0.92, 0.62), c = mix(deep, gold, smoothstep(-0.12 - w, -0.12 + w, k)); c = mix(c, pale, smoothstep(0.62 - w, 0.62 + w, k));
-  // leaves along the flank, light running through them
-  float run = step(0.55, fract(vT.z * 0.45 - uTime * 1.1)), u = vT.z * 3.4, s = fract(u) - 0.5, y = vT.y - 1.52 - 0.05 * sin(vT.z * 4.0), leaf = 1.0 - smoothstep(0.0, 0.02, abs(abs(y) - 0.075 - s * 0.05) - 0.040 * sqrt(max(0.0, 1.0 - 4.4 * s * s))), body = step(0.17, abs(vT.x)) * step(-0.80, vT.z) * step(vT.z, 0.72);
-  c = mix(c, mix(pale, vec3(1.0), run), max(leaf, ln(y, 0.012)) * body);
+  // one broad ribbon along the flank, light running through it
+  float run = step(0.62, fract(vT.z * 0.42 - uTime * 1.1)), y = vT.y - 1.50 - 0.085 * sin(vT.z * 4.2 + 0.6), side = step(0.12, abs(vT.x)) * step(1.05, vT.y);
+  c = mix(c, mix(pale, vec3(1.0), run), ln(y, 0.045 * smoothstep(-0.95, -0.2, vT.z) * smoothstep(0.95, 0.35, vT.z)) * side * step(vT.y, 1.80));
   if (vK.r > 0.5) c = vec3(0.50, 0.17, 0.04); if (vK.g > 0.5) c = mix(vec3(1.0, 0.80, 0.36), vec3(1.0, 0.97, 0.80), smoothstep(-w, w, k)) * 1.12;
   // hooves leave the picture in stripes
   c = mix(c, pale * 1.25, smoothstep(0.10, 0.06, e) * step(vL, 0.98)); if (vH < 0.55 && fract(vH * 9.0 + uTime * 2.0) > vH * 1.4 + 0.42) discard;
