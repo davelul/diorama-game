@@ -35,7 +35,7 @@ float celRamp(float x){ float w = max(fwidth(x) * 0.75, 0.018); return 0.5 * (sm
 float celForm(float ndl){ return clamp(ndl * 1.25 + 0.17, 0.0, 1.0); }
 /** the colour a surface has in the shade before the sky dyes it: a little more saturated */
 vec3 celDeep(vec3 a){ float l = dot(a, vec3(0.2126, 0.7152, 0.0722)); return max(vec3(0.0), mix(vec3(l), a, 1.22)); }
-vec3 celShade(vec3 albedo, float up){ return celDeep(albedo) * mix(uCelLow, uCelShade, smoothstep(-0.45, 0.35, up)) + uCelAir; }
+vec3 celShade(vec3 albedo, float up){ return celDeep(albedo) * mix(uCelLow, uCelShade, smoothstep(-0.45, 0.35, up)) + uCelAir * (0.25 + 0.75 * smoothstep(0.02, 0.16, dot(albedo, vec3(0.2126, 0.7152, 0.0722)))); }   // black stays black
 /** lit = result of celRamp, up = world normal y */
 vec3 celPaint(vec3 albedo, float lit, float up){
   vec3 c = mix(celShade(albedo, up), albedo * uCelKey, lit); float h = 4.0 * lit * (1.0 - lit), l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -77,15 +77,15 @@ const cl = (x: number, a: number, b: number): number => Math.min(b, Math.max(a, 
 /** From the atmosphere to the handful of colours the pictures are painted with. Everything is measured in displayed light, so any AtmoKey gives a legible picture. */
 export function syncCel(a: AirState): void {
   const u = CEL_UNIFORMS, X = Math.max(0.05, a.exposure * EXPOSURE), n = a.night;
-  // --- full light: the lamp plus the sky's fill, brightness squeezed into a painter's range
-  const ks = (a.sunI * 0.85) / Math.PI, kf = a.skyI * 0.2; S.setRGB(a.sunColor.r * ks + a.skyMid.r * kf, a.sunColor.g * ks + a.skyMid.g * kf, a.sunColor.b * ks + a.skyMid.b * kf);
-  const raw = Math.max(1e-3, lum(S) * a.exposure), T = Math.min(1.55, 1.46 * Math.pow(raw / 1.05, 0.8)), high = cl((a.sunDir.y - 0.28) / 0.2, 0, 1) * (1 - n), pale = 0.24 + 0.34 * high; unit(S); S.r += (1 - S.r) * pale; S.g += (1 - S.g) * pale; S.b += (1 - S.b) * pale;
+  // --- full light: the lamp plus the sky's fill, brightness squeezed into a painter's range. Night has its own ceiling, whatever the key says
+  const ks = (a.sunFull * 0.85) / Math.PI, kf = a.skyI * 0.2; S.setRGB(a.sunColor.r * ks + a.skyMid.r * kf, a.sunColor.g * ks + a.skyMid.g * kf, a.sunColor.b * ks + a.skyMid.b * kf);
+  const raw = Math.max(1e-3, lum(S) * a.exposure), high = cl((a.sunDir.y - 0.28) / 0.2, 0, 1) * (1 - n), pale = 0.24 + 0.34 * high; unit(S); S.r += (1 - S.r) * pale; S.g += (1 - S.g) * pale; S.b += (1 - S.b) * pale;
   { const lo = Math.min(S.r, S.g, S.b), hi = Math.max(S.r, S.g, S.b), w = Math.max(0, 0.42 * hi - lo) / (0.58 - lo + 0.42 * hi); S.r += (1 - S.r) * w; S.g += (1 - S.g) * w; S.b += (1 - S.b) * w; }   // no light so coloured that it paints everything in one hue
   unit(S);   // a high sun is white-yellow, only a low one may be amber
-  u.uCelKey.value.copy(S).multiplyScalar(T / X);
   // --- shade: hue of the sky, leaning to violet by day and to indigo at night; depth as a share of the light
   H.copy(a.skyTop).lerp(a.skyMid, 0.6); const sky = lum(H) * a.skyI; unit(H); unit(V.setRGB(0.80 - 0.12 * n, 0.70 + 0.14 * n, 1.55 + 0.2 * n)); H.lerp(V, 0.55); H.r += (1 - H.r) * 0.1; H.g += (1 - H.g) * 0.1; H.b += (1 - H.b) * 0.1; unit(H);
-  const share = cl((sky * 0.62) / Math.max(0.05, lum(a.sunColor) * a.sunI * 0.27 + sky * 0.3), 0.25 + 0.07 * n, 0.27 + 0.05 * high + 0.18 * n), D = T * share;
+  const share = cl((sky * 0.62) / Math.max(0.05, lum(a.sunColor) * a.sunFull * 0.27 + sky * 0.3), 0.25 + 0.07 * n, 0.27 + 0.05 * high + 0.11 * n), T0 = Math.min(1.55 - 0.77 * n, 1.46 * Math.pow(raw / 1.05, 0.8)), D = Math.max(T0 * share, 0.205), T = D * 1.05 + (Math.max(T0, 0.44) - D * 1.05) * a.dip;
+  u.uCelKey.value.copy(H).lerp(S, a.dip).multiplyScalar(T / X);   // while sun hands over to moon the light closes down to the shade, in strength and colour, so nobody sees it change places; the shade itself stays
   u.uCelShade.value.copy(H).multiplyScalar(D / X);
   unit(B.copy(a.bounce)); B.lerp(H, 0.6); u.uCelLow.value.copy(B).multiplyScalar((D * 0.80) / X);
   u.uCelAir.value.copy(H).multiplyScalar((D * 0.09) / X);

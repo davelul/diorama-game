@@ -109,8 +109,8 @@ export class Backdrop {
     if (!this.baked) { this.baked = true; this.puffs?.dispose(); this.puffs = bakePuffs(r); PAINTED_SKY_UNIFORMS.tPuff.value = this.puffs.texture; }
     syncPainted(a); const u = this.u, X = Math.max(0.05, a.exposure * EXPOSURE), K = CEL_UNIFORMS.uCelKey.value, D = CEL_UNIFORMS.uCelShade.value, n = a.night;
     // the room is lit by the sky and by what the desk throws back: pale, between light and shade
-    const mix = (o: THREE.IUniform, cr: number, cg: number, cb: number, k: number): void => { const c = o.value as THREE.Color; c.setRGB(cr * (D.r * (1 - k) + K.r * k), cg * (D.g * (1 - k) + K.g * k), cb * (D.b * (1 - k) + K.b * k)); };
-    mix(u.uRoom, 0.84, 0.82, 0.78, 0.38); mix(u.uRoomLow, 0.78, 0.74, 0.70, 0.22); mix(u.uFrame, 0.95, 0.93, 0.90, 0.52);
+    const mix = (o: THREE.IUniform, cr: number, cg: number, cb: number, k: number): void => { const c = o.value as THREE.Color; k *= 1 - 0.75 * n; c.setRGB(cr * (D.r * (1 - k) + K.r * k), cg * (D.g * (1 - k) + K.g * k), cb * (D.b * (1 - k) + K.b * k)); };
+    mix(u.uRoom, 0.84, 0.82, 0.78, 0.38); mix(u.uRoomLow, 0.78, 0.74, 0.70, 0.22); mix(u.uFrame, 0.95, 0.93, 0.90, 0.52); for (const c of [u.uRoom, u.uRoomLow, u.uFrame]) (c.value as THREE.Color).multiplyScalar(1 - 0.30 * n);   // by night the diorama is the lamp of the room
     // honey-coloured wood, a trace of the level's own backdrop hue in it
     this.B.copy(a.backLow); const m = Math.max(this.B.r, this.B.g, this.B.b, 1e-3); this.S.setRGB(0.70, 0.52, 0.335); this.S.r *= 0.93 + (0.07 * this.B.r) / m; this.S.g *= 0.93 + (0.07 * this.B.g) / m; this.S.b *= 0.93 + (0.07 * this.B.b) / m; u.uWood.value.copy(this.S);
     u.uFill.value = 0.20 + 0.06 * n; u.uLampI.value = Math.max(0, Math.min(1, (n - 0.15) / 0.5)) / X;

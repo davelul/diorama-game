@@ -28,19 +28,21 @@ export class Ink {
           ivec2 p = ivec2(gl_FragCoord.xy), hi = textureSize(tOpaqueDepth, 0) - 1; int r = int(uLine.x + 0.5);
           ivec2 pe = min(p + ivec2(r, 0), hi), pw = max(p - ivec2(r, 0), ivec2(0)), pn = min(p + ivec2(0, r), hi), ps = max(p - ivec2(0, r), ivec2(0));
           float d = texelFetch(tOpaqueDepth, p, 0).r; vec4 q = vec4(texelFetch(tOpaqueDepth, pe, 0).r, texelFetch(tOpaqueDepth, pw, 0).r, texelFetch(tOpaqueDepth, pn, 0).r, texelFetch(tOpaqueDepth, ps, 0).r);
+          vec4 x = vec4(texelFetch(tOpaqueDepth, ivec2(pe.x, pn.y), 0).r, texelFetch(tOpaqueDepth, ivec2(pw.x, ps.y), 0).r, texelFetch(tOpaqueDepth, ivec2(pw.x, pn.y), 0).r, texelFetch(tOpaqueDepth, ivec2(pe.x, ps.y), 0).r);
           float N = uProj.z, F = uProj.w, z = N * F / (F - d * (F - N)), k = (F - N) / (N * F);
-          vec2 lap = vec2(q.x + q.y, q.z + q.w) - 2.0 * d; vec4 c = texelFetch(tOpaque, p, 0);
+          vec2 lap = vec2(q.x + q.y, q.z + q.w) - 2.0 * d, lad = vec2(x.x + x.y, x.z + x.w) - 2.0 * d; vec4 c = texelFetch(tOpaque, p, 0);
           // --- silhouettes
-          vec2 near2 = vec2(min(q.x, q.y), min(q.z, q.w)); float dn = min(near2.x, near2.y), zn = N * F / (F - min(dn, d) * (F - N));
-          float out_ = max(-min(lap.x, lap.y), 0.0) * k * zn * zn, in_ = max(max(lap.x, lap.y), 0.0) * k * z * z;      // step in units, seen from the thing behind and from the thing itself
+          vec2 near2 = vec2(min(q.x, q.y), min(q.z, q.w)); float dx = min(min(x.x, x.y), min(x.z, x.w)), dn = min(min(near2.x, near2.y), dx), zn = N * F / (F - min(dn, d) * (F - N));
+          float in_ = max(max(lap.x, lap.y), 0.0) * k * z * z;      // step in units, seen from the thing behind and from the thing itself
           float s0 = 0.06 + zn * 0.0022, a = 0.0; vec3 col = c.rgb; float zl = z;
-          float so = smoothstep(s0, s0 * 2.6, out_);
-          if (so > 0.0) { ivec2 e = dn == q.x ? pe : dn == q.y ? pw : dn == q.z ? pn : ps; vec4 h = texelFetch(tOpaque, e, 0); a = so * inkOf(h.a); col = h.rgb; zl = zn; }
+          // four directions vote, straight ones twice: a full line beside a straight edge, a quarter where the edge only touches a corner. That is what keeps slanted lines from breaking into dashes
+          vec4 v = smoothstep(vec4(s0), vec4(s0 * 2.6), -vec4(lap, lad) * k * zn * zn); float so = min(1.0, dot(v, vec4(0.5, 0.5, 0.25, 0.25)));
+          if (so > 0.0) { ivec2 e = dn == q.x ? pe : dn == q.y ? pw : dn == q.z ? pn : dn == q.w ? ps : dn == x.x ? ivec2(pe.x, pn.y) : dn == x.y ? ivec2(pw.x, ps.y) : dn == x.z ? ivec2(pw.x, pn.y) : ivec2(pe.x, ps.y); vec4 h = texelFetch(tOpaque, e, 0); a = so * inkOf(h.a); col = h.rgb; zl = zn; }
           float ic = inkOf(c.a);
           if (ic > 0.0) {
             float si = smoothstep(s0, s0 * 2.6, in_) * uLine.y * ic; if (si > a) { a = si; col = c.rgb; zl = z; }
             // --- inner edges: only where all of it is the same solid
-            if (so < 0.01) {
+            if (so < 0.3) {
               vec4 g = vec4(texelFetch(tOpaque, pe, 0).a, texelFetch(tOpaque, pw, 0).a, texelFetch(tOpaque, pn, 0).a, texelFetch(tOpaque, ps, 0).a), b = floor(g * 7.2165), nc = fract(g * 7.2165); float c0 = codeOf(c.a), b0 = floor(c.a * 7.2165);
               vec2 same = vec2(b.x == b0 && b.y == b0 ? 1.0 : 0.0, b.z == b0 && b.w == b0 ? 1.0 : 0.0), l2 = (vec2(nc.x + nc.y, nc.z + nc.w) - 2.0 * c0) * same * step(abs(lap) * k * z * z, vec2(s0 * 2.0));
               float cr = smoothstep(0.13, 0.30, max(l2.x, l2.y)) * 0.62 * ic; if (cr > a) { a = cr; col = c.rgb; zl = z; }

@@ -4,7 +4,7 @@
  *   rain wetness, puddles, ripples · lamps in soft bands · one hard highlight and a two-tone mirror on polished things, metal, lacquer · rim light · line strength for the ink pass
  *
  * Per material (before first render) with `mat.userData`: ink 0..1 (0.6) · rim 0..1 (0) · flat 0..1 (0) · cel: false (keep three's own lighting) · noGlobal (nothing at all) · noWet · noCaustics · noClouds
- * Per pixel, from `fragColor` on, a patch may set `gInk`, `gRim`, `gFlat`. From fragNormal on it may read `gWet` (x wetness, y puddle, z submerged),
+ * Per pixel, from `fragColor` on, a patch may set `gInk`, `gRim`, `gFlat`; in fragNormal it may multiply `gKeyMask` (what the key light has passed through: own caustics, coloured glass; 1 = nothing). It is drawn in steps: dimmer below about 0.55, a bright net above 1.3. From fragNormal on it may read `gWet` (x wetness, y puddle, z submerged),
  * from fragLight on `gSun` (0..1 key-light visibility: cast shadow and clouds, stepped), `gLit` (0..1 the finished ramp, form included) and `gAO` (always 1 now).
  */
 import * as THREE from 'three';
@@ -31,7 +31,7 @@ const KEYS = ['tNoise', 'uShadowInfo', 'uRain', 'uCamPos'] as const;
 
 const PARS = /* glsl */`
 uniform sampler2D tNoise; uniform vec4 uShadowInfo; uniform float uRain; uniform vec3 uCamPos;
-float gSun = 1.0; float gLit = 1.0; float gAO = 1.0; vec3 gWet = vec3(0.0); float gNet = 0.0; float gCausUp = 0.0;
+float gSun = 1.0; float gLit = 1.0; float gAO = 1.0; vec3 gWet = vec3(0.0); float gNet = 0.0; float gCausUp = 0.0; vec3 gKeyMask = vec3(1.0);
 ${CLOUD_GLSL}
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
   // share of the light that gets past, blurred over a fixed little disc and cut into a crisp round edge by the ramp: no noise, nothing to crawl
@@ -134,11 +134,13 @@ vec3 irradiance = vec3(0.0), radiance = vec3(0.0), clearcoatRadiance = vec3(0.0)
   #ifdef VIT_CLOUDS
     cloud_ = cloudShadow(vWPos);
   #endif
-  gSun = celRamp(cast_) * cloud_; gLit = celRamp(min(form_, cast_)) * cloud_;
+  gSun = celRamp(cast_) * cloud_; float ramp_ = celRamp(min(form_, cast_)); gLit = ramp_ * cloud_;
   vec3 alb_ = diffuseColor.rgb; float metal_ = metalnessFactor, wet_ = gWet.x * (1.0 - gWet.z), gloss_ = max(metal_, smoothstep(0.5, 0.16, roughnessFactor)) * (1.0 - 0.9 * gWet.z);
   // paint: light and shade
-  vec3 all_ = celPaint(alb_, gLit, N_.y), sh_ = celShade(alb_, N_.y) * (1.0 - gLit);
+  vec3 sh_ = celShade(alb_, N_.y), all_ = mix(sh_, celPaint(alb_, ramp_, N_.y), cloud_); sh_ *= 1.0 - gLit;   // the soft edge of a cloud is no half-tone
   reflectedLight.indirectDiffuse += sh_; reflectedLight.directDiffuse += max(all_ - sh_, vec3(0.0));
+  { float km_ = dot(gKeyMask, vec3(0.3333)), kw_ = max(fwidth(km_), 0.08); reflectedLight.directDiffuse *= gKeyMask / max(km_, 1e-3) * mix(0.70, 1.0, smoothstep(0.55 - kw_, 0.55 + kw_, km_));
+    reflectedLight.directDiffuse += alb_ * uCelKey * 0.50 * smoothstep(1.30 - kw_, 1.30 + kw_, km_) * gSun * step(0.0, ndl_); }
   #ifdef VIT_CAUSTICS
     reflectedLight.directDiffuse += alb_ * uCelKey * (gNet * 0.55 * gSun * step(0.0, ndl_) + gCausUp * 0.32 * (0.35 + 0.65 * gSun));
   #endif
@@ -161,7 +163,9 @@ vec3 irradiance = vec3(0.0), radiance = vec3(0.0), clearcoatRadiance = vec3(0.0)
     float k_ = gloss_ * mix(0.05 + 0.45 * fr_ + 0.16 * gWet.y, 0.85, metal_);
     reflectedLight.directDiffuse *= 1.0 - 0.45 * metal_; reflectedLight.indirectDiffuse *= 1.0 - 0.30 * metal_;
     m_ *= tint_ * k_ * mix(0.7, 1.0, gLit); reflectedLight.indirectSpecular += m_ * metal_; reflectedLight.directSpecular += m_ * (1.0 - metal_);   // a wet street's sheen stays out of what level patches scale (indirectSpecular)
-    reflectedLight.directSpecular += celGlint(N_, V_, roughnessFactor, gLit) * mix(0.75, 1.15, metal_) * mix(vec3(1.0), sqrt(max(alb_, vec3(0.0))), 0.5 * metal_);
+    // a highlight belongs on something round: on a flat board it would light up the whole board, so there it is only a breath
+    float cv_ = length(fwidth(N_)) / max(length(fwidth(vWPos)), 1e-5), rd_ = mix(0.10 + 0.25 * metal_, 1.0, smoothstep(0.10, 0.9, cv_));
+    reflectedLight.directSpecular += celGlint(N_, V_, roughnessFactor, gLit) * rd_ * mix(0.75, 1.15, metal_) * mix(vec3(1.0), sqrt(max(alb_, vec3(0.0))), 0.5 * metal_);
   }
   #ifdef USE_CLEARCOAT
     if (material.clearcoat > 0.02) {

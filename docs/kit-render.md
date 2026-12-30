@@ -32,7 +32,7 @@ Per material, in `mat.userData`, before the first render. None of them costs a s
 
 Costs a shader variant, use rarely: `noWet`, `noCaustics`, `noClouds`, `cel: false` (three's own lighting, without any sky light), `noGlobal` (nothing at all).
 
-**Per pixel, in a `Patch`**: from `fragColor` on you may *set* `gInk`, `gRim`, `gFlat` (one material for a whole figure: `gInk = vMat.x`). From `fragNormal` on read `gWet` (x wetness, y puddle, z submerged). From `fragLight` on read `gSun` (key visibility 0..1: cast shadow and clouds, already stepped), `gLit` (0..1 the finished ramp, form included), `gAO` (always 1 now).
+**Per pixel, in a `Patch`**: from `fragColor` on you may *set* `gInk`, `gRim`, `gFlat` (one material for a whole figure: `gInk = vMat.x`). In `fragNormal` you may multiply `gKeyMask` (vec3, what the key light has passed through: your own caustics, coloured glass); it is drawn in steps, dimmer below 0.55 and as a bright net above 1.3. From `fragNormal` on read `gWet` (x wetness, y puddle, z submerged). From `fragLight` on read `gSun` (key visibility 0..1: cast shadow and clouds, already stepped), `gLit` (0..1 the finished ramp, form included), `gAO` (always 1 now).
 In `fragLight`, `reflectedLight.directDiffuse` is the lit part and `.indirectDiffuse` the shaded part plus lamps, both already multiplied by the albedo. Do not add wrap light, translucency, sheen, fresnel or sky reflection of your own any more: put it in the colour, or in `gRim`.
 `vertexShadow` may overwrite `worldPosition`, the point used for the shadow lookup: plants look their shade up at rest pose, so a swaying crown never slides through its own shadow.
 

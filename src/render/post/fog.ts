@@ -18,7 +18,7 @@ vec2 fogBox(vec3 ro, vec3 rd){ vec3 a = (uBoxMin - ro) / rd, b = (uBoxMax - ro) 
 vec4 airVeil(vec3 ro, vec3 rd, float dist, vec3 sunDir){
   vec2 b = fogBox(ro, rd); b.y = min(b.y, dist); if (b.y <= b.x) return vec4(0.0, 0.0, 0.0, 1.0);
   float y0 = ro.y + rd.y * b.x - uFog.y, y1 = ro.y + rd.y * b.y - uFog.y, dy = y1 - y0, a0 = exp(-max(y0, 0.0) / uFog.z), a1 = exp(-max(y1, 0.0) / uFog.z);
-  float od = uFog.x * (b.y - b.x) * (abs(dy) > 0.01 ? uFog.z * abs(a0 - a1) / abs(dy) : a0), T = exp(-od), s = 0.5 + 0.5 * dot(rd, sunDir);
+  float od = uFog.x * (b.y - b.x) * (abs(dy) > 0.01 ? uFog.z * abs(a0 - a1) / abs(dy) : a0); od *= od / (od + 0.22); float T = exp(-od), s = 0.5 + 0.5 * dot(rd, sunDir);
   return vec4((1.0 - T) * mix(uFogAmb, uFogSun, s * s * s), T);
 }
 `;

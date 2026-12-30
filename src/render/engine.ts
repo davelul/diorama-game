@@ -148,8 +148,8 @@ export class Engine {
     this.content.copy(b); this.shadowDirty = true;
     const hx = Math.max(-b.min.x, b.max.x), hz = Math.max(-b.min.z, b.max.z), v = this.v;
     // where it touches the desk: half extents and corner radius of the lowest unit of its base, read from the vertices (diagonal reach tells a disc from a box)
-    let fx = 0, fz = 0, fd = 0; for (const [m, y] of feet) { if (y > b.min.y + 0.6) continue; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); if (v.y > b.min.y + 1) continue; const x = Math.abs(v.x), z = Math.abs(v.z); fx = Math.max(fx, x); fz = Math.max(fz, z); fd = Math.max(fd, x + z); } }
-    if (fx < hx * 0.5 || fz < hz * 0.5) { fx = hx; fz = hz; fd = hx + hz; }
+    let fx = 0, fz = 0, fd = 0, y0 = 1e9; for (const f of feet) y0 = Math.min(y0, f[1]); for (const [m, y] of feet) { if (y > y0 + 0.6) continue; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); if (v.y > y0 + 1) continue; const x = Math.abs(v.x), z = Math.abs(v.z); fx = Math.max(fx, x); fz = Math.max(fz, z); fd = Math.max(fd, x + z); } }
+    if (fx < hx * 0.5 || fz < hz * 0.5) { const disc = Math.abs(hx - hz) < 0.15 * hx && this.sceneRadius < 1.25 * hx; fx = hx; fz = hz; fd = (hx + hz) * (disc ? Math.SQRT1_2 : 0.985); }
     const corner = clamp(((fx + fz - fd) / Math.SQRT2) / (Math.SQRT2 - 1), 0.05 * hx, Math.min(fx, fz));
     this.backdrop.setFootprint(fx, fz, corner, b.min.y - 0.02, -b.min.y > 1 ? -b.min.y : (b.max.y - b.min.y) * 0.5, Math.max(2, b.max.y));
     this.fog.u.uBoxMin.value.set(-hx, Math.max(b.min.y, -5), -hz); this.fog.u.uBoxMax.value.set(hx, Math.max(b.max.y + 3, 14), hz); this.fog.u.uFoot.value.set(hx - 0.6, hz - 0.6, corner, 0);

@@ -4,7 +4,7 @@ import type { AtmoKey } from '@/levels/types';
 import { DEG, lerp, lerpAngle } from '@/core/math';
 
 export interface AirState {
-  sunDir: THREE.Vector3; sunColor: THREE.Color; sunI: number;
+  sunDir: THREE.Vector3; sunColor: THREE.Color; sunI: number; /** strength of the key light without the dip while sun hands over to moon */ sunFull: number; /** 1 normally, 0 at the moment the lamps change places */ dip: number;
   skyTop: THREE.Color; skyMid: THREE.Color; skyLow: THREE.Color; skyI: number; bounce: THREE.Color;
   fogColor: THREE.Color; fogDensity: number; fogY: number; fogH: number; fogG: number; rays: number; fogNoise: number;
   exposure: number; sat: number; contrast: number; tint: THREE.Color; lift: THREE.Color; vignette: number; bloom: number;
@@ -13,7 +13,7 @@ export interface AirState {
 interface Key extends AirState { t: number; az: number; el: number }
 const C = (s: string): THREE.Color => new THREE.Color(s);
 const parse = (k: AtmoKey): Key => ({
-  t: k.t, az: k.sunAz * DEG, el: k.sunEl * DEG, sunDir: new THREE.Vector3(), sunColor: C(k.sunColor), sunI: k.sunI, skyTop: C(k.skyTop), skyMid: C(k.skyMid), skyLow: C(k.skyLow), skyI: k.skyI, bounce: C(k.bounce),
+  t: k.t, az: k.sunAz * DEG, el: k.sunEl * DEG, sunDir: new THREE.Vector3(), sunColor: C(k.sunColor), sunI: k.sunI, sunFull: k.sunI, dip: 1, skyTop: C(k.skyTop), skyMid: C(k.skyMid), skyLow: C(k.skyLow), skyI: k.skyI, bounce: C(k.bounce),
   fogColor: C(k.fog.color), fogDensity: k.fog.density, fogY: k.fog.y, fogH: Math.max(0.2, k.fog.h), fogG: k.fog.g ?? 0.6, rays: k.fog.rays ?? 1, fogNoise: k.fog.noise ?? 0.5,
   exposure: k.exposure, sat: k.grade?.sat ?? 1, contrast: k.grade?.contrast ?? 1, tint: C(k.grade?.tint ?? '#ffffff'), lift: C(k.grade?.lift ?? '#000000'), vignette: k.grade?.vignette ?? 0.35, bloom: k.grade?.bloom ?? 1,
   night: k.night, clouds: k.clouds ?? 0, aurora: k.aurora ?? 0, backTop: C(k.back.top), backLow: C(k.back.low),
@@ -32,13 +32,14 @@ export class Atmosphere {
     for (const n of NUM) o[n] = lerp(a[n], b[n], f);
     for (const c of COL) o[c].lerpColors(a[c], b[c], f);
     // Sun → moon (or moon → sun) is a change of lamp, not a sweep across the sky: fade the old one down, swing while it is dark, bring the new one up.
+    o.sunFull = o.sunI; o.dip = 1;
     let az = lerpAngle(a.az, b.az, f), el = lerp(a.el, b.el, f);
     const turn = Math.abs(lerpAngle(a.az, b.az, 1) - a.az);
     if (turn > 75 * DEG && Math.abs(a.night - b.night) > 0.35) {
       const first = f < 0.5, e = first ? f * 2 : (f - 0.5) * 2, dip = first ? 1 - smooth(0.35, 1, e) : smooth(0, 0.65, e);
       // the outgoing lamp keeps drifting toward the horizon while it fades
       az = first ? a.az : b.az; el = first ? lerp(a.el, Math.min(a.el, 6 * DEG), e) : lerp(Math.max(b.el * 0.55, 14 * DEG), b.el, e);
-      o.sunColor.copy(first ? a.sunColor : b.sunColor); o.sunI = (first ? a.sunI : b.sunI) * dip;
+      o.sunColor.copy(first ? a.sunColor : b.sunColor); o.sunI = (first ? a.sunI : b.sunI) * dip; o.dip = dip;
     }
     el = Math.max(el, 3 * DEG);
     o.sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
