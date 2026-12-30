@@ -23,9 +23,9 @@ export const roads = paths.map((p, i) => new Path(p.pts, p.width, i));
 // ---------------------------------------------------------------- the melt
 const segD = (x: number, z: number, a: P2, b: P2): [number, number] => { const bx = b[0] - a[0], bz = b[1] - a[1], t = clamp01(((x - a[0]) * bx + (z - a[1]) * bz) / (bx * bx + bz * bz || 1e-6)); return [Math.hypot(x - a[0] - bx * t, z - a[1] - bz * t), t]; };
 /** river: x, z, half width */
-const RIVER: [number, number, number][] = [[-16.5, -15, 4.4], [-18.6, -10, 2.7], [-19.4, -4.6, 1.75], [-18.2, 0.4, 1.7], [-14.4, 4.6, 1.75], [-9.8, 6.9, 1.8], [-5.6, 8.6, 3.0], [-0.6, 9.4, 4.1], [3.0, 12.4, 2.5], [4.4, 16.4, 1.75], [4.6, 21, 1.8], [3.4, 28, 2.5]];
+const RIVER: [number, number, number][] = [[-18.4, -17.4, 2.5], [-14.4, -14.9, 4.2], [-18.4, -9.6, 2.5], [-19.4, -4.6, 1.75], [-18.2, 0.4, 1.7], [-14.4, 4.6, 1.75], [-9.8, 6.9, 1.8], [-5.6, 8.6, 3.0], [-0.6, 9.4, 4.1], [3.0, 12.4, 2.5], [4.4, 16.4, 1.75], [4.6, 21, 1.8], [3.4, 28, 2.5]];
 /** a spring under the east wall, fed by a drip */
-export const SPRING = { x: 25.4, z: 1.9, r: 1.9 };
+export const SPRING = { x: 25.8, z: 1.9, r: 2.15 };
 /** signed distance to the edge of the melt, ignoring the causeway: negative = molten */
 export const melt = gridHeight(meltExact, 34, 30, 0.25);
 function meltExact(x: number, z: number): number {
@@ -65,7 +65,7 @@ export const PLACES = {
   camp: { x: -9.4, z: 10.9 },
   knoll: { x: 9.2, z: -10.6 },
 };
-export const LAMP = { x: 15.0, y: 4.55, z: -17.1 };
+export const LAMP = { x: 15.0, y: 5.12, z: -17.0 };
 
 export const plots: PlotDef[] = [
   // the west bank
