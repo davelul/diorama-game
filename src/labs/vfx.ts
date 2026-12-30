@@ -18,6 +18,7 @@ import { DAY } from '@/render/presets';
 import { patchMaterial } from '@/render/patch';
 import { U } from '@/render/shared';
 import { EF, HF, type Enemy, type EnemyId, type GameState, type Hero, type HeroId, type LevelId, type Pickup, type PickupKind, type Projectile, type ProjectileKind, type SimEvent, type Soldier, type Tower, type TowerId, type Zone, type ZoneKind } from '@/sim/types';
+import '@/view/towers/rig'; // first: rig and toys import each other, and pickups would enter the ring at the wrong end
 import { createPickups } from '@/view/pickups';
 import { createProjectiles } from '@/view/projectiles';
 import type { ViewCtx } from '@/view/types';
