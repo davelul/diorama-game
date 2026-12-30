@@ -25,14 +25,14 @@ export function buildCritters(): { group: THREE.Group; update(dt: number, t: num
   const h1 = horse('horse1', '#ffb21e', '#ff7a3a'), h2 = horse('horse2', '#f08ab0', '#ffd0a0'), at: [Built, V3, number][] = [[h1, [-25.6, height(-25.6, -10.8) + 2.6, -10.8], 0.7], [h2, [23.2, height(23.2, -13.8) + 2.4, -13.8], -0.5]]; for (const [h] of at) h.group.scale.setScalar(1.25);
   // ---- the tenant of the cannon. Only the eyes; it pays on time
   void box;
-  let x = 7, dir = 1, wait = 2, walk = 0, ph = 0;
+  let x = 7, dir = 1, wait = 2, walk = 0, will = 0, ph = 0;
   return {
     group,
     update(dt, t, night) {
       for (const q of bin) q.update(dt, t, night);
-      wait -= dt; const go = wait < 0; walk += ((go ? 1 : 0) - walk) * Math.min(1, dt * 5); x += dir * 0.9 * walk * dt; if (go && (dir > 0 ? x > 12.6 : x < 5.2) && wait < -1) { dir = -dir; wait = 5; } else if (go && wait < -3.4) wait = 2.2; ph += dt * 13 * walk; const z = 23.1 + Math.sin(x * 0.7) * 0.5;
-      crab.group.position.set(x, height(x, z) + Math.abs(Math.sin(ph)) * 0.04, z); crab.group.rotation.set(0, 0.1 + 0.12 * Math.sin(t * 0.4), Math.sin(ph) * 0.03); for (const s of [-1, 1]) { for (const g of [0, 1]) { const l = crab.nodes[`leg${s}${g}`]; if (l) { l.rotation.z = s * Math.sin(ph + g * Math.PI) * 0.22 * walk; l.rotation.y = Math.cos(ph + g * Math.PI) * 0.25 * walk; } } } const up = (1 - walk) * smooth(0.55, 0.9, Math.sin(t * 0.9)); const cl = crab.nodes.clawL, cr = crab.nodes.clawR; if (cl) cl.rotation.x = -0.1 - up * 1.1 + Math.sin(t * 7) * 0.12 * up; if (cr) cr.rotation.x = -0.05 - walk * 0.3;
-      at.forEach(([h, p, yaw], i) => { const a = t * 0.5 + i * 2.2; h.group.position.set(p[0] + Math.sin(a * 0.6) * 0.4, p[1] + Math.sin(a) * 0.28, p[2] + Math.cos(a * 0.47) * 0.3); h.group.rotation.set(0.12 * Math.sin(a * 0.9), yaw + 0.5 * Math.sin(a * 0.31), 0.05 * Math.sin(a)); const f = h.nodes.fin; if (f) f.rotation.y = Math.sin(t * 7.5 + i) * 0.4; });
+      wait -= dt; const go = wait < 0; will += ((go ? 1 : 0) - will) * Math.min(1, dt * 5); walk += (will - walk) * Math.min(1, dt * 5); x += dir * 0.9 * walk * dt; if (go && (dir > 0 ? x > 12.6 : x < 5.2) && wait < -1) { dir = -dir; wait = 5; } else if (go && wait < -3.4) wait = 2.2; ph += dt * 8 * walk; const z = 23.1 + Math.sin(x * 0.7) * 0.5;
+      crab.group.position.set(x, height(x, z) + Math.sin(ph) ** 2 * 0.05, z); crab.group.rotation.set(0, 0.1 + 0.12 * Math.sin(t * 0.4), Math.sin(ph) * 0.03); for (const s of [-1, 1]) { for (const g of [0, 1]) { const l = crab.nodes[`leg${s}${g}`]; if (l) { l.rotation.z = s * Math.sin(ph + g * Math.PI) * 0.22 * walk; l.rotation.y = Math.cos(ph + g * Math.PI) * 0.25 * walk; } } } const up = (1 - walk) * smooth(0.55, 0.9, Math.sin(t * 0.9)); const cl = crab.nodes.clawL, cr = crab.nodes.clawR; if (cl) cl.rotation.x = -0.1 - up * 1.1 + Math.sin(t * 4.2) * 0.14 * up; if (cr) cr.rotation.x = -0.05 - walk * 0.3;
+      at.forEach(([h, p, yaw], i) => { const a = t * 0.5 + i * 2.2; h.group.position.set(p[0] + Math.sin(a * 0.6) * 0.4, p[1] + Math.sin(a) * 0.28, p[2] + Math.cos(a * 0.47) * 0.3); h.group.rotation.set(0.12 * Math.sin(a * 0.9), yaw + 0.5 * Math.sin(a * 0.31), 0.05 * Math.sin(a)); const f = h.nodes.fin; if (f) f.rotation.y = Math.sin(t * 5.2 + i) * 0.42; });
     },
     dispose() { for (const q of bin) q.dispose(); },
   };
