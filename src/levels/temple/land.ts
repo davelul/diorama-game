@@ -80,7 +80,7 @@ export const plots: PlotDef[] = [
   // where the jungle ends
   { x: -25.2, z: 7.4, kind: 'std' }, { x: -21.2, z: 18.6, kind: 'std' },
   // the drowned court between the two arms of the first road
-  { x: -17.2, z: 11, kind: 'std' }, { x: -10.6, z: 14.3, kind: 'std' }, { x: 4.2, z: 14.7, kind: 'std' }, { x: -1.9, z: 7.4, kind: 'std' }, { x: -10, z: 1.9, kind: 'std' },
+  { x: -17.2, z: 11, kind: 'std' }, { x: -10.6, z: 14.3, kind: 'std' }, { x: -1.9, z: 7.4, kind: 'std' }, { x: -10, z: 1.9, kind: 'std' },
   // between road and temple
   { x: 3.6, z: 1.7, kind: 'std' }, { x: -4.0, z: -3.3, kind: 'std' }, { x: -7.2, z: -12.4, kind: 'std', bonus: 'high' },
   // the right-hand court
@@ -92,7 +92,7 @@ export const plots: PlotDef[] = [
 /** masonry daises for the plots that stand in the water */
 export interface Dais { x: number; z: number; r: number; y: number; sides: number; /** where the link to the road starts */ to: P2 }
 const daisTo = (x: number, z: number): P2 => { let b: P2 = [x, z], d = 1e9; for (const p of roads) { const q = p.nearest(x, z); if (q.d < d) { d = q.d; const c = p.at(q.s); b = [c.x, c.z]; } } return b; };
-export const DAISES: Dais[] = [[-17.2, 11, 8], [-10.6, 14.3, 0], [4.2, 14.7, 8], [-1.9, 7.4, 0], [-10, 1.9, 8], [3.6, 1.7, 0], [-4.0, -3.3, 8], [13.7, 13.6, 0], [22.2, 12.4, 8], [15.4, 6.9, 0], [14.4, -5.6, 8]].map(([x, z, sides]) => ({ x, z, sides, r: 2.0, y: DECK_Y + 0.03, to: daisTo(x, z) }));
+export const DAISES: Dais[] = [[-17.2, 11, 8], [-10.6, 14.3, 0], [-1.9, 7.4, 0], [-10, 1.9, 8], [3.6, 1.7, 0], [-4.0, -3.3, 8], [13.7, 13.6, 0], [22.2, 12.4, 8], [15.4, 6.9, 0], [14.4, -5.6, 8]].map(([x, z, sides]) => ({ x, z, sides, r: 2.0, y: DECK_Y - 0.07, to: daisTo(x, z) }));
 /** the ruined terrace right of the temple */
 export const RUIN = { x: 15.4, z: -14.9, r: 2.1, y: 2.0, stair: { x: 15.6, z: -10.4 } };
 
@@ -107,7 +107,7 @@ const smoothLoop = (p: P2[]): P2[] => { const o: P2[] = [], n = p.length; for (l
 export const SHORELINE = smoothLoop(SHORE);
 export const segD = (x: number, z: number, a: P2, b: P2): number => { const bx = b[0] - a[0], bz = b[1] - a[1], t = clamp01(((x - a[0]) * bx + (z - a[1]) * bz) / (bx * bx + bz * bz || 1e-6)); return Math.hypot(x - a[0] - bx * t, z - a[1] - bz * t); };
 /** green islets: x, z, radius, height, stretch along x */
-export const ISLES: [number, number, number, number, number][] = [[-14.4, 6.6, 2.5, 0.85, 1.25], [9.2, 5.0, 1.5, 0.55, 1.1], [-6.8, 22.8, 1.5, 0.45, 1.5], [9.6, 22.6, 1.25, 0.4, 1.3], [8.4, -1.6, 1.3, 0.5, 1.2]];
+export const ISLES: [number, number, number, number, number][] = [[-14.4, 6.6, 2.5, 0.85, 1.25], [9.2, 5.0, 1.5, 0.55, 1.1], [-6.8, 22.8, 1.5, 0.45, 1.5], [8.4, -1.6, 1.3, 0.5, 1.2]];
 /** signed distance to the waterline, + on land (islets not included) */
 export function inland(x: number, z: number): number { let d = 1e9, s = 1; const c = SHORELINE, n = c.length; for (let i = 0, j = n - 1; i < n; j = i++) { d = Math.min(d, segD(x, z, c[j], c[i])); if (c[i][1] > z !== c[j][1] > z && x < ((c[j][0] - c[i][0]) * (z - c[i][1])) / (c[j][1] - c[i][1]) + c[i][0]) s = -s; } return d * s; }
 /** the drowned court: a mosaic of rings on the lagoon floor */
@@ -119,7 +119,7 @@ export const basinD = (x: number, z: number): number => { const [lx, lz] = damLo
 function terrain(x: number, z: number): number {
   const d = inland(x, z) + (noise2(x * 0.8, z * 0.8) - 0.5) * 0.9, n = fbm2(x * 0.11 + 3, z * 0.11, 4), n2 = fbm2(x * 0.45, z * 0.45 + 7, 2);
   // lagoon floor: coral sand, shelving fast from the banks, deepest where the front cut shows it
-  const deep = 1.75 + 0.75 * smooth(12, 25, z) * smooth(19, 8, Math.abs(x)) + 0.35 * n;
+  const deep = 1.6 + 0.4 * smooth(12, 25, z) * smooth(19, 8, Math.abs(x)) + 0.35 * n;
   let h = d > 0 ? 0.95 * (1 - Math.exp(-d * 0.95)) + 0.045 * Math.min(d, 8) : -deep * (1 - Math.exp(d * 0.62)) + n2 * 0.16 * smooth(0, -2, d);
   const land = smooth(0.2, 4.5, d);
   h += land * (n * 0.5 + 0.3);
@@ -161,8 +161,9 @@ export const ground = gridHeight((x, z) => cap(x, z, shaped(x, z)), 34, 30, 0.25
 
 /** signed distance to a rounded box, − inside */
 export const rbox = (x: number, z: number, hx: number, hz: number, r: number): number => { const qx = Math.abs(x) - hx + r, qz = Math.abs(z) - hz + r; return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - r; };
-/** a walkway with two drowned steps down each side; d = distance from the edge of the paving */
-const steps = (y: number, d: number): number => (d <= 0 ? y : d <= 0.6 ? y - STEP : d <= 1.2 ? y - 2 * STEP : -99);
+/** a walkway with one drowned ledge along each side; d = distance from the edge of the paving */
+export const LEDGE = 0.62;
+const steps = (y: number, d: number): number => (d <= 0 ? y : d <= LEDGE ? y - 2 * STEP : -99);
 export const HALF = 1.72;
 /** everything people built, as heights to walk on */
 export function masonry(x: number, z: number): number {
@@ -188,7 +189,7 @@ export const HEADS: { x: number; z: number; yaw: number; s: number; y: number; t
   { x: -2.6, z: 12.4, yaw: -0.36, s: 2.0, y: -1.75, tilt: [-0.78, 0.1] },     // the great one, on its back in the middle of the lagoon, lips just clear of the water
   { x: 10.4, z: 1.6, yaw: -0.3, s: 1.2, y: -1.35, tilt: [-0.42, -0.16] },        // between the roads
   { x: 24.4, z: 8.4, yaw: -0.8, s: 0.95, y: -0.7, tilt: [-0.4, 0.1] },       // on the right bank, up to its lip
-  { x: -24.2, z: 15.6, yaw: 0.8, s: 1.0, y: 0.25, tilt: [-0.3, -0.07] },       // on guard where the road comes out of the jungle
+  { x: -25.4, z: 17.0, yaw: 0.8, s: 1.0, y: 0.35, tilt: [-0.3, -0.07] },       // on guard where the road comes out of the jungle
 ];
 /** and one who did not make it: on the lagoon floor, seen through the cut */
 export const SUNKEN = { x: 5.4, z: 24.5, yaw: 0.55, s: 0.95, tilt: [-0.62, 0.35] as [number, number] };

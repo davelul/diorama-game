@@ -9,7 +9,7 @@ import { buildTerrain, mask as m, type Mask } from '@/kit/terrain';
 import { buildPlinth } from '@/kit/plinth';
 import { Batch } from '@/kit';
 import { clamp01, damp, lerp, smooth } from '@/core/math';
-import { COURT, DAISES, FALL_L, FALL_R, GATE, HEADS, LAMP, RESERVOIR, SUNKEN, TEMPLE, WATER_Y, basinD, ground, inland, masonry, wet } from './land';
+import { COURT, DAISES, FALL_L, FALL_R, GATE, HEADS, LAMP, RESERVOIR, SUNKEN, TEMPLE, WATER_Y, basinD, damLocal, ground, inland, masonry, wet } from './land';
 import { CAM, CANOE, build } from './stone';
 import { Sluice } from './sluice';
 import { jungle } from './jungle';
@@ -40,7 +40,9 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   group.add(jungle(engine, def, land, rng)); await pause();
 
   // --- water: the lagoon, two streams that jump, and the basin behind the dam
-  const water = createWater(engine, { kind: 'lagoon', density: 0.1, absorb: [0.42, 0.058, 0.05], caustics: 1.7, bed: wet, waterY: WATER_Y, bounds: def.bounds, swell: { dir: 196, amp: 0.05 }, obstacles, runup: 1.6 }); group.add(water.group);
+  // for the solver the dam is simply a wall: no film of lagoon on its far side or in the gate
+  const lagoonBed = (x: number, z: number): number => { const [lx, lz] = damLocal(x, z); return lz < 0.95 && lx > -5.7 && lx < 9 || basinD(x, z) > -1.5 && lz < 1 ? 5 : wet(x, z); };
+  const water = createWater(engine, { kind: 'lagoon', density: 0.085, absorb: [0.44, 0.052, 0.045], ripple: 0.068, caustics: 1.9, bed: lagoonBed, waterY: WATER_Y, bounds: def.bounds, swell: { dir: 196, amp: 0.05 }, obstacles, runup: 1.6 }); group.add(water.group); (water.caustics.u.uFocus as { value: number }).value = 1.8;
   const gate = new Sluice(engine, built.nodes, water, def.bounds); group.add(gate.group);
   const lip = (f: typeof FALL_L, back: [number, number]): [number, number][] => { const a = (f.dir * Math.PI) / 180; return [back, [f.x - Math.sin(a) * 3.2, f.z - Math.cos(a) * 3.2], [f.x + Math.sin(a) * 0.1, f.z + Math.cos(a) * 0.1]]; };
   const brooks = [createStream(engine, { path: lip(FALL_L, [-22.2, -26]), width: 3.2, bed: ground, depth: 0.32, speed: 1.5, kind: 'lagoon', cut: 'start', fade: { end: 0.25 } }), createStream(engine, { path: lip(FALL_R, [22.0, -26]), width: 2.7, bed: ground, depth: 0.32, speed: 1.4, kind: 'lagoon', cut: 'start', fade: { end: 0.25 } })];
@@ -75,7 +77,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     dispose() { gate.dispose(); water.dispose(); land.dispose(); built.dispose(); },
     beauty: [
       { pos: [-14, 12.4, 42], look: [0.6, 4.7, -6], fov: 34, day: 0.1, aperture: 0.7 },
-      { pos: [-10.6, 1.15, 21.4], look: [-3.2, 1.3, 11], fov: 36, day: 0.2, aperture: 1.3 },
+      { pos: [-8.5, 1.75, 19.4], look: [-2.0, 1.35, 8.6], fov: 36, day: 0.2, aperture: 1.2 },
       { pos: [-3.5, 4.6, 6.5], look: [-14, 2.8, -7], fov: 34, day: 0.42, aperture: 1.0 },
     ],
   };
