@@ -39,6 +39,8 @@ function puddle(x: number, z: number): number {
   return clamp(0.5 + (n + gutter - 0.655) * 2.6 - 0.5 * smooth(0.02, 0.07, slope) - 0.6 * smooth(2.35, 1.95, rd) - 0.5 * smooth(0.9, 0.35, canalSd(x, z)) - 0.5 * smooth(0.5, 0.1, houseD(x, z)) - (onBridge(x, z, 0.8) ? 0.5 : 0), 0, 1);
 }
 const lin = (r: number, g: number, b: number): V3 => [r, g, b];
+/** the kerb of the streets is blue stone: a line between the light road and the dark setts */
+const KERB = lin(0.60, 0.70, 0.80);
 const COPE = [lin(1, 1, 1), lin(0.94, 0.95, 0.97), lin(1.05, 1.04, 1.01)];
 /** one stone with sloping shoulders from four corners (any convex quad), sharing 8 vertices */
 function block(g: Geo, c: P2[], top: number, col: V3, dome = 0.2, inset = 0.045, drop = 0.14): void {
@@ -50,7 +52,7 @@ function block(g: Geo, c: P2[], top: number, col: V3, dome = 0.2, inset = 0.045,
 
 export interface Paving { sheet: THREE.BufferGeometry; paint: THREE.CanvasTexture; field: THREE.DataTexture; kerbs: Geo; rails: Geo }
 /** colours in sunshine */
-const C = { yard: '#6f909c', isle: '#7d9a8e', road: '#d2c9b4', roadLine: '#b3a990', bed: '#9fa9a8', slab: '#aebbbb', slabLine: '#86989c', line: '#527482', zebra: '#eee6d2' };
+const C = { yard: '#668795', isle: '#72907f', road: '#d6ccb4', roadLine: '#a89d86', bed: '#8b999c', slab: '#8fa3aa', slabLine: '#647d88', line: '#456878', kerbLine: '#2f4a5e', kerb: '#8093a2', zebra: '#eee6d2' };
 
 function picture(R: Rng): HTMLCanvasElement {
   const PX = detail.name === 'low' ? 24 : 40, cv = document.createElement('canvas'); cv.width = 2 * HX * PX; cv.height = 2 * HZ * PX; const g = cv.getContext('2d')!; g.scale(PX, PX); g.translate(HX, HZ); g.lineCap = g.lineJoin = 'round';
@@ -62,7 +64,7 @@ function picture(R: Rng): HTMLCanvasElement {
   // broad brush: a darker and a lighter tone in big calm shapes
   for (let k = 0; k < 90; k++) { const x = R.range(-HX, HX), z = R.range(-HZ, HZ), r = R.range(1.2, 3.4), isle = x < -12 && z > 2; g.fillStyle = mix(isle ? C.isle : C.yard, k % 2 ? 1.06 : 0.93); g.beginPath(); g.ellipse(x, z, r * 1.7, r * 0.55, R.range(-0.25, 0.25), 0, 7); g.fill(); }
   // stones where the brush had the patience: long courses, never everywhere
-  for (let v = -HZ; v < HZ; v += 0.62) { let u = -HX - R.next(); while (u < HX) { const w = R.range(0.72, 1.25), x = u + w / 2, z = v + 0.31, q = some(x, z, 3); if (q > 0.545 + (R.next() - 0.5) * 0.07) { const W = (a: number, b: number): P2 => [a, b + 0.16 * Math.sin(a * 0.42 + b * 0.1)], isle = x < -12 && z > 2; stone([W(u, v), W(u + w, v), W(u + w, v + 0.62), W(u, v + 0.62)], mix(isle ? C.isle : C.yard, R.pick([0.9, 1, 1.05, 1.12])), isle ? '#5b7a6e' : C.line); } u += w; } }
+  for (let v = -HZ; v < HZ; v += 0.62) { let u = -HX - R.next(); while (u < HX) { const w = R.range(0.72, 1.25), x = u + w / 2, z = v + 0.31, q = some(x, z, 3); if (q > 0.515 + (R.next() - 0.5) * 0.07) { const W = (a: number, b: number): P2 => [a, b + 0.16 * Math.sin(a * 0.42 + b * 0.1)], isle = x < -12 && z > 2; stone([W(u, v), W(u + w, v), W(u + w, v + 0.62), W(u, v + 0.62)], mix(isle ? C.isle : C.yard, R.pick([0.9, 1, 1.05, 1.12])), isle ? '#5b7a6e' : C.line); } u += w; } }
   // the square before the clock tower is an umbrella seen from above
   { const x = TOWER.x, z = TOWER.z + 4.9, r = 6.3; for (let k = 0; k < 8; k++) { const a = ((k - 0.5) / 8) * Math.PI * 2, b = ((k + 0.5) / 8) * Math.PI * 2, P = (t: number, q: number): P2 => [x + Math.sin(t) * q, z + Math.cos(t) * q], c = P((a + b) / 2, r * 0.86), e0 = P(a, r), e1 = P(b, r); g.beginPath(); g.moveTo(x, z); g.lineTo(e0[0], e0[1]); g.quadraticCurveTo(c[0], c[1], e1[0], e1[1]); g.closePath(); g.fillStyle = k % 2 ? '#c7c0ac' : '#b97f72'; g.fill(); g.strokeStyle = '#7d6e74'; g.lineWidth = 0.09; g.stroke(); }
     for (const q of [0.34, 0.66]) { g.beginPath(); for (let k = 0; k < 8; k++) { const a = ((k - 0.5) / 8) * Math.PI * 2, b = ((k + 0.5) / 8) * Math.PI * 2, P = (t: number, e: number): P2 => [x + Math.sin(t) * e, z + Math.cos(t) * e], c = P((a + b) / 2, r * q * 0.88), e0 = P(a, r * q), e1 = P(b, r * q); if (!k) g.moveTo(e0[0], e0[1]); g.quadraticCurveTo(c[0], c[1], e1[0], e1[1]); } g.strokeStyle = 'rgba(94,80,92,.55)'; g.lineWidth = 0.07; g.stroke(); } g.beginPath(); g.arc(x, z, 0.4, 0, 7); g.fillStyle = '#8c6a4e'; g.fill(); }
@@ -73,9 +75,9 @@ function picture(R: Rng): HTMLCanvasElement {
   for (let s = 0; s < RAIL_LEN; s += 1.3) { const q = railAt(s), w = 1; g.beginPath(); g.moveTo(q.x - q.tz * w, q.z + q.tx * w); g.lineTo(q.x + q.tz * w, q.z - q.tx * w); g.strokeStyle = '#8b999b'; g.lineWidth = 0.05; g.stroke(); }
   const trace = (p: Path): void => { g.beginPath(); const q0 = p.at(0); g.moveTo(q0.x - q0.tx * 4, q0.z - q0.tz * 4); for (let s = 0; s <= p.length; s += 0.25) { const q = p.at(s); g.lineTo(q.x, q.z); } };
   // where the two streets run together the tongue of yard between them ends blunt, not in a thorn
-  const fork: { s: number; a: P2; b: P2 }[] = []; for (let s = 0; s < paths[1].length; s += 0.05) { const q = paths[1].at(s), n = paths[0].nearest(q.x, q.z); if (n.d < 0.4 && fork.length) break; const o = paths[0].at(n.s); if (n.d < 4.35) fork.push({ s, a: [q.x, q.z], b: [o.x, o.z] }); }
-  const web = (grow: number): void => { g.beginPath(); for (const f of fork) if (f.s >= fork[0].s + 0.3 - grow) { g.moveTo(f.a[0], f.a[1]); g.lineTo(f.b[0], f.b[1]); } g.lineWidth = 0.12; g.stroke(); };
-  for (const [w, colour, grow] of [[3.5, '#8d8f8a', 0.24], [3.22, C.roadLine, 0.1], [3.02, C.road, 0]] as const) { g.lineCap = 'butt'; g.strokeStyle = colour; for (const p of paths) { trace(p); g.lineWidth = w; g.stroke(); } web(grow); }
+  const fork: { s: number; a: P2; b: P2 }[] = []; for (let s = 0; s < paths[1].length; s += 0.05) { const q = paths[1].at(s), n = paths[0].nearest(q.x, q.z); if (n.d < 0.4 && fork.length) break; const o = paths[0].at(n.s); if (n.d < 4.75) fork.push({ s, a: [q.x, q.z], b: [o.x, o.z] }); }
+  const web = (grow: number): void => { g.beginPath(); for (const f of fork) if (f.s >= fork[0].s + 0.62 - grow) { g.moveTo(f.a[0], f.a[1]); g.lineTo(f.b[0], f.b[1]); } g.lineWidth = 0.12; g.stroke(); };
+  for (const [w, colour, grow] of [[4.08, C.kerbLine, 0.53], [3.84, C.kerb, 0.41], [3.22, C.roadLine, 0.1], [3.02, C.road, 0]] as const) { g.lineCap = 'butt'; g.strokeStyle = colour; for (const p of paths) { trace(p); g.lineWidth = w; g.stroke(); } web(grow); }
   // flagstones across the street, drawn thinly, two out of three left to the eye
   paths.forEach((p, pi) => { const q = { x: 0, z: 0, tx: 0, tz: 0 }, at = (s: number, l: number): P2 => { p.at(clamp(s, 0, p.length), 0, q); return [q.x - q.tz * l, q.z + q.tx * l]; }; let row = 0;
     for (let s = -1; s < p.length; s += 1.18, row++) { const cut = [-1.46, -0.5 + (row % 2 ? 0.34 : -0.1), 0.46 + (row % 2 ? 0.2 : -0.3), 1.46]; for (let k = 0; k < 3; k++) { const m = at(s + 0.6, (cut[k] + cut[k + 1]) / 2); if (s > p.length - 1.4 || (pi && paths[0].nearest(m[0], m[1]).d < 2.4) || some(m[0], m[1], 11) < 0.47 + R.next() * 0.1) continue; stone([at(s, cut[k]), at(s, cut[k + 1]), at(s + 1.18, cut[k + 1]), at(s + 1.18, cut[k])], mix(C.road, R.pick([0.965, 1, 1.035])), '#bdb39c', 0.05); } } });
@@ -98,10 +100,10 @@ export function pave(): Paving {
   const field = new THREE.DataTexture(d, FX, FZ); field.minFilter = field.magFilter = THREE.LinearFilter; field.needsUpdate = true;
 
   // ---- kerbs beside the streets
-  const put = (c: P2[], top: number, dome = 0.12): void => { const x = (c[0][0] + c[2][0]) / 2, z = (c[0][1] + c[2][1]) / 2; if (!inSlab(x, z)) return; for (const p of c) { p[0] = clamp(p[0], -HX, HX); p[1] = clamp(p[1], -HZ, HZ); } block(kerbs, c, top, [...R.pick(COPE)] as V3, dome); };
+  const put = (c: P2[], top: number, dome = 0.12, tone: V3 = [1, 1, 1]): void => { const x = (c[0][0] + c[2][0]) / 2, z = (c[0][1] + c[2][1]) / 2; if (!inSlab(x, z)) return; for (const p of c) { p[0] = clamp(p[0], -HX, HX); p[1] = clamp(p[1], -HZ, HZ); } block(kerbs, c, top, R.pick(COPE).map((v, k) => v * tone[k]) as unknown as V3, dome); };
   const lineFree = (x: number, z: number): boolean => (canalSd(x, z) > 0.5 || onBridge(x, z, -0.25)) && houseD(x, z) > 0.02, q = { x: 0, z: 0, tx: 0, tz: 0 };
   paths.forEach((p, pi) => { const other = pi ? paths[0] : paths[1], clear = pi ? 1.95 : 1.6, at = (s: number, l: number): P2 => { p.at(Math.max(0, s), 0, q); const e = Math.min(0, s); return [q.x + q.tx * e - q.tz * l, q.z + q.tz * e + q.tx * l]; };
-    for (const sd of [-1, 1]) { let s = 0.2; while (s < p.length - 0.2) { const L = R.range(1.5, 2.3), m = at(s + L / 2, sd * 1.74); let clash = false; for (let k = 0; k <= 2; k++) { const e = at(s + (L * k) / 2, sd * 1.74); if (other.nearest(e[0], e[1]).d < clear || railD(e[0], e[1]) < 1.25 || !lineFree(e[0], e[1]) || onBridge(e[0], e[1], 0.3)) clash = true; } if (!clash && m) { const l0 = sd * 1.6, l1 = sd * 1.92, n = 2; for (let k = 0; k < n; k++) { const a = s + (L * k) / n, e = s + (L * (k + (k === n - 1 ? 0.98 : 1))) / n; put([at(a, l0), at(e, l0), at(e, l1), at(a, l1)], 0.085); } } s += L; } } });
+    for (const sd of [-1, 1]) { let s = 0.2; while (s < p.length - 0.2) { const L = R.range(1.5, 2.3), m = at(s + L / 2, sd * 1.74); let clash = false; for (let k = 0; k <= 2; k++) { const e = at(s + (L * k) / 2, sd * 1.74); if (other.nearest(e[0], e[1]).d < clear || railD(e[0], e[1]) < 1.25 || !lineFree(e[0], e[1]) || onBridge(e[0], e[1], 0.3)) clash = true; } if (!clash && m) { const l0 = sd * 1.6, l1 = sd * 1.92, n = 2; for (let k = 0; k < n; k++) { const a = s + (L * k) / n, e = s + (L * (k + (k === n - 1 ? 0.98 : 1))) / n; put([at(a, l0), at(e, l0), at(e, l1), at(a, l1)], 0.085, 0.12, KERB); } } s += L; } } });
   // ---- coping along the canal
   const cope = (a: P2, b: P2, n: P2): void => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L; let u = 0; while (u < L - 0.05) { let w = R.range(1.5, 2.4); if (L - u - w < 0.9) w = L - u; const m: P2 = [a[0] + tx * (u + w / 2) + n[0] * 0.25, a[1] + tz * (u + w / 2) + n[1] * 0.25]; if (!onBridge(m[0], m[1], 0.12)) { const at = (s: number, v: number): P2 => [a[0] + tx * s + n[0] * v, a[1] + tz * s + n[1] * v]; put([at(u, -0.08), at(u + w * 0.985, -0.08), at(u + w * 0.985, 0.56), at(u, 0.56)], 0.11, 0.1); } u += w; } };
   cope([-6.5, -3.5], [-6.5, 26], [1, 0]); cope([-12.5, 4.1], [-12.5, 26], [-1, 0]); cope([-30, 2.5], [-14.1, 2.5], [0, 1]);

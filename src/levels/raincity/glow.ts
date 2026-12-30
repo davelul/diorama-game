@@ -63,13 +63,28 @@ export function kitWith(...extra: Patch[]): THREE.MeshStandardMaterial {
 export const cutAt = (x: number): Patch => ({ key: 'rc-cut', uniforms: { uCutX: { value: x } }, fragPars: 'uniform float uCutX;', fragColor: 'if (abs(vWPos.x) > uCutX) discard;' });
 
 // ------------------------------------------------------------------ mirror
-/** quads and boxes that stand in for the town in reflections. Colour is linear; glow is multiplied by night. */
+/**
+ * Quads and boxes that stand in for the town in reflections. Colour is linear; glow is multiplied by night.
+ * Whatever glows also throws a tail: a long tapering strip that rises from it and goes out, which on the wet ground lies toward the viewer. So a ribbon is one unbroken shape that costs no extra samples.
+ */
 export class Proxy {
-  p: number[] = []; c: number[] = []; g: number[] = []; i: number[] = []; private k = new THREE.Color();
-  quad(a: number[], b: number[], c: number[], d: number[], color: THREE.ColorRepresentation, glow = 0): void { const n = this.p.length / 3; this.k.set(color); for (const v of [a, b, c, d]) { this.p.push(v[0], v[1], v[2]); this.c.push(this.k.r, this.k.g, this.k.b); this.g.push(glow); } this.i.push(n, n + 1, n + 2, n, n + 2, n + 3); }
-  box(x: number, y: number, z: number, hx: number, hy: number, hz: number, color: THREE.ColorRepresentation, glow = 0): void { const P = (a: number, b: number, c: number): number[] => [x + a * hx, y + b * hy, z + c * hz]; for (const s of [-1, 1]) { this.quad(P(-1, -1, s), P(1, -1, s), P(1, 1, s), P(-1, 1, s), color, glow); this.quad(P(s, -1, -1), P(s, -1, 1), P(s, 1, 1), P(s, 1, -1), color, glow); } this.quad(P(-1, 1, -1), P(1, 1, -1), P(1, 1, 1), P(-1, 1, 1), color, glow); }
-  mesh(m: THREE.Material): THREE.Mesh { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aGlow', new THREE.Float32BufferAttribute(this.g, 1)); g.setIndex(this.i); const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = true; return o; }
+  p: number[] = []; c: number[] = []; g: number[] = []; i: number[] = []; private k = new THREE.Color(); private tails: { p: number[]; c: number[]; g: number[]; i: number[] } = { p: [], c: [], g: [], i: [] };
+  /** a, b = the foot of the light, d = above a; len = how long the tail is, in units of height */
+  private tail(a: number[], b: number[], d: number[], color: THREE.ColorRepresentation, glow: number, len: number): void {
+    const T = this.tails, n = T.p.length / 3, h = d[1] - a[1], m = [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2]; this.k.set(color);
+    for (const [y, w, g] of [[a[1] - 0.25 * h, 0.8, 0.25], [a[1] + 0.5 * h, 0.86, 1], [d[1] + len * 0.4, 0.62, 0.62], [d[1] + len, 0.16, 0]] as const) for (const e of [a, b]) { T.p.push(m[0] + (e[0] - m[0]) * w, y, m[1] + (e[2] - m[1]) * w); T.c.push(this.k.r, this.k.g, this.k.b); T.g.push(Math.max(0.001, glow * g)); }
+    for (let r = 0; r < 3; r++) T.i.push(n + r * 2, n + r * 2 + 1, n + r * 2 + 3, n + r * 2, n + r * 2 + 3, n + r * 2 + 2);
+  }
+  quad(a: number[], b: number[], c: number[], d: number[], color: THREE.ColorRepresentation, glow = 0, len = 3.4): void { if (glow > 0 && len > 0) this.tail(a, b, d, color, Math.min(glow, 2), len); this.face(a, b, c, d, color, glow); }
+  private face(a: number[], b: number[], c: number[], d: number[], color: THREE.ColorRepresentation, glow = 0): void { const n = this.p.length / 3; this.k.set(color); for (const v of [a, b, c, d]) { this.p.push(v[0], v[1], v[2]); this.c.push(this.k.r, this.k.g, this.k.b); this.g.push(glow); } this.i.push(n, n + 1, n + 2, n, n + 2, n + 3); }
+  box(x: number, y: number, z: number, hx: number, hy: number, hz: number, color: THREE.ColorRepresentation, glow = 0): void { const P = (a: number, b: number, c: number): number[] => [x + a * hx, y + b * hy, z + c * hz]; if (glow > 0) this.tail(P(-1, -1, 1), P(1, -1, 1), P(-1, 1, 1), color, Math.min(glow, 2), 4.4); for (const s of [-1, 1]) { this.face(P(-1, -1, s), P(1, -1, s), P(1, 1, s), P(-1, 1, s), color, glow); this.face(P(s, -1, -1), P(s, -1, 1), P(s, 1, 1), P(s, 1, -1), color, glow); } this.face(P(-1, 1, -1), P(1, 1, -1), P(1, 1, 1), P(-1, 1, 1), color, glow); }
+  mesh(m: THREE.Material): THREE.Mesh {
+    const make = (d: { p: number[]; c: number[]; g: number[]; i: number[] }, mt: THREE.Material): THREE.Mesh => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(d.p, 3)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(d.c, 3)); g.setAttribute('aGlow', new THREE.Float32BufferAttribute(d.g, 1)); g.setIndex(d.i); const o = new THREE.Mesh(g, mt); o.frustumCulled = false; o.matrixAutoUpdate = true; return o; };
+    const o = make(this, m); if (this.tails.i.length) { const t = (m.userData.tail ??= tailOf(m as THREE.ShaderMaterial)) as THREE.Material, q = make(this.tails, t); q.renderOrder = 1; o.add(q); } return o;
+  }
 }
+/** the same light, laid over what is there: the brighter one wins, so tails never fight each other */
+const tailOf = (m: THREE.ShaderMaterial): THREE.ShaderMaterial => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: m.uniforms, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader.replace(/0\.5\)/g, '0.0)'), transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
 export class Mirror {
   readonly scene = new THREE.Scene(); readonly rt: THREE.WebGLRenderTarget; private cam = new THREE.PerspectiveCamera();
   readonly material: THREE.ShaderMaterial; get uniforms(): Record<string, THREE.IUniform> { return this.uni; }
@@ -87,7 +102,7 @@ export class Mirror {
     (this.uni.uMirrorVP.value as THREE.Matrix4).multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); { const k = 1 / (2 * Math.tan((main.fov * Math.PI) / 360)); (this.uni.uMirrorK.value as THREE.Vector2).set(k / main.aspect, k); }
     const old = r.getRenderTarget(), a = r.getClearAlpha(); r.getClearColor(this.clear); const cc = this.clear.getHex(); r.setRenderTarget(this.rt); r.setClearColor(0x000000, 0); r.clear(); const su = r.shadowMap.needsUpdate; r.render(this.scene, c); r.shadowMap.needsUpdate = su; r.setClearColor(cc, a); r.setRenderTarget(old);
   }
-  dispose(): void { this.engine.preRender.delete(this.hook); this.rt.dispose(); this.material.dispose(); this.scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); }
+  dispose(): void { this.engine.preRender.delete(this.hook); this.rt.dispose(); this.material.dispose(); (this.material.userData.tail as THREE.Material | undefined)?.dispose(); this.scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); }
 }
 
 // ------------------------------------------------------------------ halos
