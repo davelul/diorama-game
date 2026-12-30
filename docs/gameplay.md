@@ -16,7 +16,7 @@ Code is the source of truth: numbers and words in `src/content/*`, behaviour in 
 - **Falling**: alone you get up by yourself after 9 s (a little longer every time). In company 22 s, or 2.4 s of help from a friend standing close. Everyone is up again when the wave ends.
 - **Endless**: the roster laps, health grows 13 % per wave after the last regular one, bosses come back in greater numbers. The night breathes between about 0.61 and 0.89 and never ends.
 - **Daily**: diorama, two mutators, a hero suggestion and a seed from the date (`dailySpecimen`).
-- **Co-op**: per extra hero +45 % pests, +16 % health (bosses +65 %), +25 % clear bonus. One shared purse.
+- **Co-op**: per extra hero +45 % pests, +23 % health (bosses +75 %), +25 % clear bonus. One shared purse.
 
 ### Time of day
 `state.day` moves with wave progress and never jumps: 0 morning · 0.25 noon · 0.45 golden hour · 0.55 dusk · 0.7+ night · 0.89 deepest, at the boss · then dawn, reaching 1 about six seconds after victory. Heroes' night charm works from 0.52. Burning Glasses follow `daylight(day)`.
@@ -107,10 +107,10 @@ The balance assumes:
 node tools/balance.mjs --levels cove,mill --seeds 8           win rate, stars, Lamp, minutes, purse, hero share, downs
 node tools/balance.mjs --levels garden --waves --towers --leaks   where it hurts, and what does the work
 node tools/balance.mjs --fit --levels garden --seeds 8 --write    set `tune` so that Proper is fair on the real layout
-node tools/balance.mjs --lint                                 what heroes and towers can reach on the real layouts
+node tools/balance.mjs --lint                                 what heroes and towers can reach on the real layouts, and a walk to every plot looking for snags (`!` = fix it)
 node tools/balance.mjs --range                                every tower at equal cost against five kinds of traffic
 ```
-Bots play whole runs in worker threads by the same rules as everyone. `*` marks real layouts; the rest use stand-ins. *Competent* spends well, dodges, uses abilities and mechanisms, calls waves early. *Mediocre* reacts slowly, builds at random-ish and forgets abilities. Targets on Proper: competent wins 98 % on the first diorama falling to 80 % from the fifth on; mediocre about half of that at the end. Calm is meant to be won. Infestation wants a workbench and a plan. **Run `--fit --write` again after a layout changes.**
+Bots play whole runs in worker threads by the same rules as everyone. `*` marks real layouts; the rest use stand-ins. *Competent* spends well, dodges, uses abilities and mechanisms, calls waves early. *Mediocre* reacts slowly, builds at random-ish and forgets abilities. Targets on Proper: competent wins 98 % on the first diorama falling to 80–90 % on the last shelf, mediocre about 45 %; `--fit` settles between the two. Calm is meant to be won. Infestation wants a workbench and a plan. **Run `--fit --write` again after a layout changes.**
 
 ## 9. Cheats (development)
 `{ t: 'cheat', what, v }`: `gold` +v · `day` fix the time · `wave` go to v · `start` · `win` · `lose` · `killall` · `ult` · `draft` · `zoo` · `spawn:<pest>` ×v · `elite:<pest>` · `charm:<id>`. In the browser: `/?level=cove&cheat=gold:500,wave:6`.

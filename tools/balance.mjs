@@ -7,7 +7,7 @@
  *     [--waves] [--towers] [--hero] [--charms]   extra tables    [--noearly]   [--threads 3]   [--json out.json]
  *     [--range [--gold 1800]]  firing range: strength of every tower at equal cost
  *     [--lint]  how much of every road and air route heroes and towers can reach on the real layouts
- *     [--fit [--target 0.8] [--write]]  finds the pest health at which the competent bot wins that often (default: 98 % on the first diorama, down to 90 % from the sixth); --write stores it as `tune` in src/content/rosters.ts
+ *     [--fit [--target 0.8] [--write]]  finds the pest health at which the competent bot wins that often (default: 98 % on the first diorama, down to 90 % from the sixth, averaged with 45 % for the mediocre bot); --write stores it as `tune` in src/content/rosters.ts
  * Uses src/levels/<id>/def.ts where it exists (marked *), a stand-in layout otherwise; --standin forces stand-ins.
  */
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { bundle } from './run-ts.mjs';

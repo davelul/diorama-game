@@ -3,6 +3,7 @@ import { CHARM_IDS, CHARMS } from '@/content/charms';
 import { HEROES } from '@/content/heroes';
 import { PERK_IDS, PERKS, perksCost } from '@/content/workbench';
 import { applyRun, CABINET, emptyProfile, summarise } from '@/content/progress';
+import { Nav } from '@/sim/nav';
 import { EF, HERO_IDS, type HeroId } from '@/sim/types';
 import { flat, Rig } from './sim-util';
 
@@ -39,5 +40,13 @@ describe('profile', () => {
   it('perks exist, cost something and point at each other', () => { for (const id of PERK_IDS) { const p = PERKS[id]; expect(p.cost).toBeGreaterThan(0); if (p.requires) expect(PERKS[p.requires]).toBeTruthy(); } expect(perksCost(PERK_IDS)).toBeGreaterThan(40); });
   it('a won run gives stars, the next diorama and new tools; a worse one takes nothing away', () => {
     const r = new Rig(flat({ id: 'cove' }), { levelId: 'cove' } as never, false); r.s.levelId = 'cove'; r.cmd({ t: 'cheat', what: 'win' }); const a = applyRun(emptyProfile(), summarise(r.s)); expect(a.gains.newStars).toBe(3); expect(a.gains.levels).toContain(CABINET[1]); const b = applyRun(a.profile, { ...summarise(r.s), stars: 1 }); expect(b.gains.newStars).toBe(0); expect(b.profile.levels.cove!.stars.proper).toBe(3);
+  });
+});
+describe('finding the way', () => {
+  it('goes around ledges thinner than the grid, and coins never land beyond them', () => {
+    // a 0.24 u diagonal ledge, open at both ends, that slips between cell centres
+    const ledge = (x: number, z: number): boolean => Math.abs(x - z * 1.13 - 0.07) < 0.18 && Math.abs(x + z) < 14; const def = flat({ blocked: ledge, spawn: { x: -6, z: 6 } }), nav = new Nav(def); expect(nav.reachable(-6, 6, 6, -6)).toBe(true);
+    for (const [gx, gz] of [[6, -6], [3, -2], [9, 5]] as const) { const r = new Rig(def, {}), h = r.s.heroes[0]; h.x = h.px = -6; h.z = h.pz = 6; r.run(12, () => { const d = nav.dir(h.x, h.z, gx, gz); r.input[0].mx = d.d > 0.4 ? d.x : 0; r.input[0].mz = d.d > 0.4 ? d.z : 0; }); expect(Math.hypot(h.x - gx, h.z - gz), `${gx},${gz}`).toBeLessThan(1); }
+    const pen = flat({ blocked: (x, z) => Math.abs(Math.hypot(x - 10, z - 14) - 4) < 0.2 }), shut = new Nav(pen); expect(shut.walkable(10, 14)).toBe(false); const q = shut.snap(10, 14); expect(Math.hypot(q.x - 10, q.z - 14)).toBeGreaterThan(4);
   });
 });

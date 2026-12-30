@@ -10,7 +10,7 @@ export const RULES = {
   /** charm drafts: after the first wave, then after every third; a felled mini-boss adds one more */ draftFirst: 1, draftEvery: 3, draftTime: 30, rerollCost: 20, rerollStep: 20, options: 3,
   /** share of the price one hero pours per second, and the floor in coins per second */ pourShare: 0.75, pourMin: 45,
   /** reach for plots and mechanisms */ plotReach: 2.7, mechReach: 2.2,
-  /** extra hands: head-count and health per additional hero */ coopCount: 0.45, coopHp: 0.16, coopBoss: 0.65,
+  /** extra hands: head-count and health per additional hero */ coopCount: 0.45, coopHp: 0.23, coopBoss: 0.75,
   star2: 0.6,
 } as const;
 
