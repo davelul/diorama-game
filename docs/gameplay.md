@@ -16,7 +16,7 @@ Code is the source of truth: numbers and words in `src/content/*`, behaviour in 
 - **Stars**: 1 won · 2 Lamp ≥ 60 % · 3 Lamp whole at the end (mending it back counts).
 - **Endless**: the roster laps, health grows 13 % per wave after the last regular one, bosses come back in greater numbers. The night breathes between about 0.61 and 0.89 and never ends.
 - **Daily**: diorama, two mutators and a seed from the date (`dailySpecimen`).
-- **Co-op**: per extra hero +50 % pests, +50 % health (bosses +100 %), +25 % clear bonus. One shared purse.
+- **Co-op**: per extra hero +50 % pests, +60 % health (bosses +100 %), +25 % clear bonus. One shared purse.
 - **No waiting for the last one**: when everything is out of the gates and only a few are left, those nobody is hitting hurry (`EF.HURRY`, up to 2.6 ×), and `ready` calls the next wave on top of them.
 
 ### Gates
