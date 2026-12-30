@@ -73,15 +73,18 @@ export class Pointer {
 
 /** A friend's name: white letters with a thick ink edge, and their shape in their colour. */
 export class NameTag {
-  readonly mesh: THREE.Mesh; private tex: THREE.CanvasTexture; private uK = { value: 0 }; private asp: number;
-  constructor(name: string, color: string, slot = 0) {
-    const c = document.createElement('canvas'), g = c.getContext('2d')!, F = '800 58px "M PLUS 1 Variable", "Hiragino Sans", "Segoe UI", system-ui, sans-serif'; g.font = F; const label = name.length > 14 ? name.slice(0, 13) + '…' : name, w = Math.ceil(g.measureText(label).width); c.width = Math.min(1024, w + 124); c.height = 96; this.asp = c.width / c.height;
+  readonly mesh: THREE.Mesh; private uK = { value: 0 }; private uT = { value: null as THREE.Texture | null }; private uA = { value: 1 };
+  /** write the sign again: somebody else took the seat. The material stays, so no shader is made during play */
+  paint(name: string, color: string, slot = 0): void {
+    const c = document.createElement('canvas'), g = c.getContext('2d')!, F = '800 58px "M PLUS 1 Variable", "Hiragino Sans", "Segoe UI", system-ui, sans-serif'; g.font = F; const label = name.length > 14 ? name.slice(0, 13) + '…' : name, w = Math.ceil(g.measureText(label).width); c.width = Math.min(1024, w + 124); c.height = 96; this.uA.value = c.width / c.height;
     const shape = (x: number, y: number, r: number): void => { g.beginPath(); if (slot % 4 === 0) g.arc(x, y, r, 0, 7); else if (slot % 4 === 1) g.roundRect(x - r * 0.9, y - r * 0.9, r * 1.8, r * 1.8, r * 0.3); else { const n = slot % 4 === 2 ? 3 : 4; for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i / n) * Math.PI * 2, R = r * 1.2; g.lineTo(x + Math.cos(a) * R, y + (n === 3 ? r * 0.2 : 0) + Math.sin(a) * R); } g.closePath(); } };
     g.lineJoin = 'round'; g.strokeStyle = '#17224f'; g.lineWidth = 14; shape(46, 48, 21); g.stroke(); g.strokeStyle = '#fffdf6'; g.lineWidth = 6; g.fillStyle = color; g.stroke(); g.fill(); g.font = F; g.textBaseline = 'middle'; g.strokeStyle = '#17224f'; g.lineWidth = 15; g.strokeText(label, 90, 50); g.fillStyle = '#fffdf6'; g.fillText(label, 90, 50);
-    this.tex = new THREE.CanvasTexture(c); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
-    const m = new THREE.ShaderMaterial({ uniforms: { tMap: { value: this.tex }, uK: this.uK, uAsp: { value: this.asp }, uInvExp: FX.uInvExp }, transparent: true, depthWrite: false, depthTest: false, vertexShader: /* glsl */`varying vec2 vUv; uniform float uAsp, uK; void main(){ vUv = uv; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); float s = 0.0200 * -c.z * mix(0.7, 1.0, uK); c.xy += position.xy * vec2(uAsp, 1.0) * s; gl_Position = projectionMatrix * c; }`, fragmentShader: /* glsl */`varying vec2 vUv; uniform sampler2D tMap; uniform float uK, uInvExp; void main(){ vec4 t = texture2D(tMap, vUv); if (t.a < 0.01) discard; gl_FragColor = vec4(t.rgb * uInvExp * 0.92, t.a * uK); }` });
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.uT.value?.dispose(); this.uT.value = t;
+  }
+  constructor(name: string, color: string, slot = 0) {
+    this.paint(name, color, slot); const m = new THREE.ShaderMaterial({ uniforms: { tMap: this.uT, uK: this.uK, uAsp: this.uA, uInvExp: FX.uInvExp }, transparent: true, depthWrite: false, depthTest: false, vertexShader: /* glsl */`varying vec2 vUv; uniform float uAsp, uK; void main(){ vUv = uv; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); float s = 0.0200 * -c.z * mix(0.7, 1.0, uK); c.xy += position.xy * vec2(uAsp, 1.0) * s; gl_Position = projectionMatrix * c; }`, fragmentShader: /* glsl */`varying vec2 vUv; uniform sampler2D tMap; uniform float uK, uInvExp; void main(){ vec4 t = texture2D(tMap, vUv); if (t.a < 0.01) discard; gl_FragColor = vec4(t.rgb * uInvExp * 0.92, t.a * uK); }` });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), m); this.mesh.frustumCulled = false; this.mesh.layers.set(LAYER.FX); this.mesh.renderOrder = 60;
   }
   set(x: number, y: number, z: number, k: number): void { this.mesh.position.set(x, y, z); this.uK.value = k; this.mesh.visible = k > 0.01; }
-  dispose(): void { this.tex.dispose(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+  dispose(): void { this.uT.value?.dispose(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }

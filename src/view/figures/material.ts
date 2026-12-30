@@ -70,6 +70,8 @@ float fg_pat(int p, vec2 u){
   if (p == 12) { float x = u.x * 3.0 + 0.22 * sin(u.y * 7.0); return fg_ln(fract(x) - 0.5, 0.05) * fg_st(0.18, abs(fract(u.y * 1.3 + floor(x) * 0.37) - 0.5)) * 0.8; }
   return 0.0;
 }
+/* under cold light (moon, rain, neon) skin keeps most of its own warmth: a hero must not look ill */
+vec3 fg_warm(vec3 c){ vec3 k = uCelKey / max(dot(uCelKey, vec3(0.2126, 0.7152, 0.0722)), 1e-3); return c * mix(vec3(1.0), clamp(1.0 / max(k, vec3(1e-3)), 0.72, 1.55), 0.72 * smoothstep(0.08, 0.50, k.b - k.r)); }
 vec3 fg_surface(){
   vec3 c = vPaint; int m = int(mod(vMatl.x + 0.5, 64.0)); if (vMatl.x > 63.5) c *= uPlayer; float oc = 1.0 - clamp(vMatl.w, 0.0, 1.0); vec2 u = vAtl; float pt = floor(vMatl.z + 0.5); int p = int(mod(pt, 32.0));
   if (p > 0) c = mix(c, FG_PAL[int(pt / 32.0)], fg_pat(p, u));
@@ -91,6 +93,7 @@ vec3 fg_surface(){
   }
   // what lies in a fold, under the hood or the hat is painted a tone deeper
   if (m != 14) c = mix(c, fg_deep(c), fg_st(0.42, oc) * 0.55);
+  if (m == 22 || m == 23) c = fg_warm(c);
   return c;
 }
 `;
@@ -98,7 +101,7 @@ vec3 fg_surface(){
 /** The figure patch. Uniform objects are per figure; code (and program) is shared by everyone. */
 export function figurePatch(u: FigUniforms): Patch {
   return {
-    key: 'figure21', uniforms: u as unknown as Record<string, THREE.IUniform>,
+    key: 'figure22', uniforms: u as unknown as Record<string, THREE.IUniform>,
     vertexPars: VERT_PARS,
     vertexNormal: `objectNormal = mat3(figM(gl_InstanceID + int(uRow + 0.5))) * objectNormal;`,
     vertexPos: `transformed = figSmear((figM(gl_InstanceID + int(uRow + 0.5)) * vec4(transformed, 1.0)).xyz); vAtl = aUv; vMatl = aMat; vPaint = color; vLine = aBone.w;`,
