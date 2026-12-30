@@ -183,8 +183,8 @@ export function masonry(x: number, z: number): number {
   return h;
 }
 export const height = gridHeight((x, z) => Math.max(ground(x, z), masonry(x, z)), 34, 30, 0.2);
-/** where the lagoon can run: the same, minus the culverts under the road */
-export function wet(x: number, z: number): number { for (const c of CULVERTS) { const q = roads[c.i].at(c.s), dx = x - q.x, dz = z - q.z; if (Math.abs(dx * q.tx + dz * q.tz) < c.hw && Math.abs(dx * q.tz - dz * q.tx) < HALF + 1.6) return Math.min(ground(x, z), -1.1); } return height(x, z); }
+/** where the lagoon can run: the same, minus the culverts under the road. (Those on the processional way are blind: the solver has one floor per spot, and there the flood needs the upper one) */
+export function wet(x: number, z: number): number { for (const c of CULVERTS) { const q = roads[c.i].at(c.s), dx = x - q.x, dz = z - q.z; const side = Math.abs(dx * q.tz - dz * q.tx), flood = c.i === 0 && c.s > WAY.s0; if (Math.abs(dx * q.tx + dz * q.tz) < c.hw && side < HALF + 1.6 && !(flood && side < HALF - 0.15)) return Math.min(ground(x, z), -1.1); } return height(x, z); }
 
 /** half-sunken faces: x, z, yaw, size, y of the chin, lean */
 export const HEADS: { x: number; z: number; yaw: number; s: number; y: number; tilt: [number, number] }[] = [
