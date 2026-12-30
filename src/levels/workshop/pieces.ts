@@ -73,7 +73,7 @@ export function glue(ctx: ArtContext, group: THREE.Group, b: Batch): Glue {
   const { a, b: e } = PROPS.glue, dx = e[0] - a[0], dz = e[1] - a[1], L = Math.hypot(dx, dz), yaw = Math.atan2(-dz, dx), y0 = 0.2, s0 = 1.05, s1 = L - 0.75, B = s1 - s0; // body from shoulder to crimp
   const [cv, c] = canvas(1536, 768), W = cv.width, H = cv.height, cream = '#fff2d2', red = '#e2503c', blue = '#2f62c8'; c.fillStyle = cream; c.fillRect(0, 0, W, H); c.fillStyle = red; c.fillRect(0, 0, W * 0.07, H); c.fillRect(W * 0.09, 0, W * 0.02, H); c.fillStyle = blue; c.fillRect(W * 0.62, 0, W * 0.33, H); c.fillStyle = '#c9d2de'; c.fillRect(W * 0.95, 0, W * 0.05, H);
   for (const v of [0.25, 0.75]) { // printed twice, so one side is always up
-    const y = v * H; put(c, 'LIM', W * 0.365, y + 78, { size: 270, weight: 800, font: SERIF, track: 4, align: 'center', color: '#3b4070' }); put(c, 'GLUE', W * 0.365, y + 150, { size: 78, weight: 760, font: SANS, color: red, track: 22, align: 'center' });
+    const y = v * H; put(c, 'LIM', W * 0.365, y + 104, { size: 215, weight: 800, font: SERIF, track: 4, align: 'center', color: '#3b4070' }); put(c, 'GLUE', W * 0.365, y + 172, { size: 66, weight: 760, font: SANS, color: red, track: 22, align: 'center' });
     put(c, 'TRÅKK', W * 0.785, y + 4, { size: 118, weight: 800, font: SANS, align: 'center', color: '#fff2d2', track: 6 }); put(c, 'HER', W * 0.785, y + 116, { size: 118, weight: 800, font: SANS, align: 'center', color: '#ffd65a', track: 10 });
   }
   const nu = 48, nv = 32, P: number[] = [], UV: number[] = [], I: number[] = [];
