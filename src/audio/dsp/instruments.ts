@@ -6,7 +6,9 @@ import { ad, add, biquad, body, buf, cents, clamp, db, env, fadeEdges, gain, hp1
 
 export type InstId =
   | 'mbox' | 'celesta' | 'glock' | 'kalimba' | 'harp' | 'nylon' | 'koto' | 'oud' | 'felt' | 'rhodes' | 'bass' | 'marimba' | 'pizz' | 'toypiano' | 'bell' | 'tongue' | 'bubble' | 'button' | 'dulcimer'
-  | 'glass' | 'strings' | 'fiddle' | 'violin' | 'flute' | 'ocarina' | 'whistle' | 'reed' | 'horn' | 'choir' | 'bowbass';
+  | 'glass' | 'strings' | 'fiddle' | 'violin' | 'flute' | 'ocarina' | 'whistle' | 'reed' | 'horn' | 'choir' | 'bowbass'
+  // the band that joined when the cabinet went on an adventure
+  | 'piano' | 'ebass' | 'steel' | 'spic' | 'ens' | 'brass' | 'shaku' | 'shami' | 'saron' | 'clar' | 'vibes' | 'aah';
 
 export interface InstMeta {
   lo: number; hi: number;         // useful midi range
@@ -49,6 +51,18 @@ export const INST: Record<InstId, InstMeta> = {
   horn: { lo: 34, hi: 74, step: 4, hold: true, a: 0.02, r: 0.22, div: 2, touch: 0.8, lufs: -19 },
   choir: { lo: 43, hi: 84, step: 5, hold: true, a: 0.6, r: 1.0, div: 2, touch: 0, lufs: -21 },
   bowbass: { lo: 26, hi: 55, step: 5, hold: true, a: 0.35, r: 0.6, div: 2, touch: 0, lufs: -21 },
+  piano: { lo: 28, hi: 100, step: 4, hold: false, a: 0, r: 0.3, damp: 1, touch: 0.75, lufs: -18 },
+  ebass: { lo: 28, hi: 56, step: 4, hold: false, a: 0, r: 0.09, damp: 1, div: 2, touch: 0.3, lufs: -18 },
+  steel: { lo: 40, hi: 88, step: 4, hold: false, a: 0, r: 0.14, damp: 1, touch: 0.6, lufs: -18 },
+  spic: { lo: 40, hi: 88, step: 4, hold: false, a: 0, r: 0.1, touch: 0.6, lufs: -19 },
+  ens: { lo: 50, hi: 93, step: 5, hold: true, a: 0.11, r: 0.32, div: 2, touch: 0, lufs: -20 },
+  brass: { lo: 40, hi: 82, step: 4, hold: true, a: 0.012, r: 0.16, div: 2, touch: 0.8, lufs: -18 },
+  shaku: { lo: 55, hi: 88, step: 4, hold: true, a: 0.02, r: 0.18, div: 2, touch: 0.3, lufs: -20 },
+  shami: { lo: 43, hi: 86, step: 4, hold: false, a: 0, r: 0.12, damp: 1, touch: 0.4, lufs: -19 },
+  saron: { lo: 48, hi: 91, step: 4, hold: false, a: 0, r: 0.35, damp: 1, touch: 0.5, lufs: -19 },
+  clar: { lo: 50, hi: 88, step: 4, hold: true, a: 0.02, r: 0.12, div: 2, touch: 0.5, lufs: -20 },
+  vibes: { lo: 53, hi: 91, step: 4, hold: false, a: 0, r: 0.4, touch: 0.5, lufs: -19 },
+  aah: { lo: 48, hi: 84, step: 5, hold: true, a: 0.22, r: 0.5, div: 2, touch: 0, lufs: -20 },
 };
 
 type Maker = (f: number, sr: number, r: Rand, midi: number) => Sound;
@@ -234,6 +248,70 @@ const MAKE: Record<InstId, Maker> = {
   bowbass(f, sr, r) {
     const p: [number, number, number][] = []; for (let k = 1; k <= Math.min(24, Math.floor(1800 / f)); k++) { const q = f * k; p.push([q, k ** -0.9 * (0.4 + formant(q, [[95, 50, 0.8], [220, 90, 0.8], [520, 220, 0.35]])) * Math.exp(-q / 800), q * 0.003 + 0.18]); }
     return table(sr, 5.46, () => p, r);
+  },
+
+  /** The good piano, lid up: hammer, three strings a hair apart, a soundboard that answers. */
+  piano(f, sr, r) {
+    const t = clamp(T(7, 196, f, 0.62), 1, 9), len = Math.min(3.8, t), x = buf(len, sr), B = 0.00022 * (f / 262) ** 1.2, m: Mode[] = [];
+    for (let n = 1; n <= 24; n++) { const fn = n * f * Math.sqrt(1 + B * n * n); if (fn > 9000) break; const a = n ** -0.75 * Math.exp(-fn / 2700) * (0.22 + 0.78 * Math.abs(Math.sin(Math.PI * n * 0.1185))) * r.range(0.88, 1.12), tn = t / (1 + 0.24 * (n - 1) + fn / 3200), p = r.next() * 0.4; m.push([fn * cents(-0.6), a * 0.62, tn * 0.36, p], [fn * cents(0.5), a * 0.42, tn, p], [fn * cents(1.5), a * 0.16, tn * 0.6, p + 0.6]); }
+    ring(x, sr, 0.004, m, 0.6, 0.0004); const h = lp1(white(Math.round(0.07 * sr), r), sr, 620); env(h, sr, (u) => smooth01(u / 0.003) * Math.exp(-u / 0.012)); add(x, h, 0.32 * Math.min(1, 500 / f)); ring(x, sr, 0.001, [[98, 0.5, 0.13], [176, 0.4, 0.09], [430, 0.18, 0.04], [1150, 0.05, 0.015]], 0.09 * Math.min(1, 700 / f), 0.001); return one(hp1(x, sr, 26), sr);
+  },
+  /** Fingers on round-wound strings through a small warm amplifier. Its overtones carry the line on speakers that have no bass. */
+  ebass(f, sr, r) {
+    const t = clamp(T(3.2, 55, f, 0.4), 1.1, 3.4), x = buf(Math.min(2.8, t), sr); pluck(x, sr, 0.001, { f, t60: t, hf: 0.22, pick: 0.24, exc: 1900, bend: 7, bendT: 0.05, gain: 0.8 }, r); pluck(x, sr, 0.002, { f: f * 1.0005, t60: t * 0.5, hf: 0.12, pick: 0.11, exc: 3200, gain: 0.32 }, r);
+    biquad(x, sr, 'peak', 210, 0.8, 4); biquad(x, sr, 'peak', 720, 0.9, 3.5); biquad(x, sr, 'ls', 70, 0.7, -2); shape(x, 1.7); lp1(x, sr, 4200); tick(x, sr, 0, r, 0.003, 500, 2600, 0.045); return one(hp1(x, sr, 28), sr);
+  },
+  /** Steel strings, spruce top, a real plectrum: open windows and a long road. */
+  steel(f, sr, r) {
+    const t = clamp(T(3.0, 220, f, 0.45), 0.9, 4), x = buf(Math.min(3.2, t), sr); pluck(x, sr, 0, { f, t60: t, hf: clamp(t * 0.24, 0.18, 0.75), pick: 0.13, exc: 6200, bend: 7, bendT: 0.03, gain: 0.75 }, r); pluck(x, sr, 0.0006, { f: f * cents(1.6), t60: t * 0.6, hf: 0.35, pick: 0.17, exc: 5200, gain: 0.4 }, r);
+    body(x, sr, [[108, 4, 0.7], [212, 4, 0.5], [420, 3, 0.35], [1600, 1.6, 0.2]]); tick(x, sr, 0, r, 0.0018, 2200, 8000, 0.08); return one(biquad(x, sr, 'hs', 5200, 0.7, -3), sr);
+  },
+  /** The section, bows off the string: the engine under every chase. */
+  spic(f, sr, r) {
+    const sec = clamp(T(0.62, 220, f, 0.25), 0.4, 0.75), ch = [0, 1].map((side) => {
+      const x = buf(sec, sr), m: Mode[] = []; for (let k = 0; k < 5; k++) { const d = cents((k - 2) * (side ? -4.2 : 4.2) + r.range(-1.2, 1.2)), ph = r.next() * TAU, g = r.range(0.7, 1) * ((k + side) % 2 ? 0.8 : 1); for (let n = 1; n <= 18; n++) { const q = n * f * d; if (q > 8200) break; m.push([q, g * n ** -0.95 * Math.exp(-q / 3300), sec * 1.05 / (1 + 0.09 * n + q / 9000), ph * n]); } }
+      ring(x, sr, 0.002, m, 0.12, 0.00012); env(x, sr, (u) => smooth01(u / 0.014) * (u < 0.075 ? 1 : Math.exp(-(u - 0.075) / 0.14))); const b = white(Math.round(0.09 * sr), r); biquad(b, sr, 'bp', 2600, 0.7); env(b, sr, (u) => smooth01(u / 0.005) * Math.exp(-u / 0.018)); add(x, b, 0.1); body(x, sr, [[285, 4, 0.7], [470, 5, 0.7], [1050, 3, 0.45], [2700, 1.6, 0.4]], 0.45); return x;
+    }); return { sr, ch };
+  },
+  /** First violins, sixteen of them, leaning into a tune. */
+  ens(f, sr, r) {
+    const p: [number, number, number][] = []; for (let k = 1; k <= Math.min(26, Math.floor(9500 / f)); k++) { const q = f * k; p.push([q, k ** -0.95 * (0.4 + formant(q, [[300, 130, 0.8], [520, 180, 0.9], [1100, 420, 0.75], [2700, 900, 0.7]])) * Math.exp(-q / 3900), q * 0.0074 + 0.5]); }
+    return table(sr, 2.73, () => p, r, (x) => { biquad(x, sr, 'hp', Math.max(120, f * 0.7), 0.7); });
+  },
+  /** Trumpets and trombones in unison. The louder they play, the more they shine. */
+  brass(f, sr, r) {
+    const h = (n: number, t: number): number => { const b = mix(520, 2300, smooth01((t - 0.006) / 0.075)) * (1 - 0.3 * smooth01((t - 0.14) / 0.4)); return Math.exp(-(n * f) / b) * (0.62 + 0.55 * formant(n * f, [[620, 320, 0.8], [1250, 480, 0.9]])) * n ** -0.12; };
+    const v = (c: number, a: number): Sound => voiced(f * cents(c), sr, r, { harm: h, vib: [5.2, 5, 0.45], am: 0.03, scoop: [-30, 0.018], att: a, jitter: 1.4, noise: (x) => biquad(x, sr, 'bp', 1500, 0.6), noiseG: (t) => 0.012 + 0.12 * Math.exp(-t / 0.022) }); const a = v(-4, 0.034), b = v(4.5, 0.046);
+    const x = a.ch[0], y = b.ch[0], n = Math.min(x.length, y.length), len = Math.round((a.loop![1] - a.loop![0]) * sr), o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = x[i] + 0.8 * y[i]; biquad(o, sr, 'lp', 7000, 0.7); biquad(o, sr, 'hp', Math.max(60, f * 0.6), 0.7); const end = n / sr, st = end - len / sr; sealLoop(o, sr, st, end, 0.12); return { sr, ch: [o], loop: [st, end] };
+  },
+  /** Bamboo, five holes, one breath: the note arrives from below and the air stays in it. */
+  shaku(f, sr, r) {
+    const A = [0, 1, 0.2, 0.3, 0.05, 0.05, 0.02], h = (n: number, t: number): number => (A[n] ?? 0) * (n === 1 ? 1 : 0.45 + 0.55 * smooth01((t - 0.02) / 0.16));
+    return voiced(f, sr, r, { harm: h, vib: [4.6, 19, 0.42], am: 0.16, scoop: [-95, 0.042], att: 0.07, jitter: 5, noise: (x) => { const y = x.slice(), z = x.slice(); biquad(x, sr, 'bp', f * 1.01, 5); biquad(y, sr, 'bp', f * 2.6, 2); biquad(z, sr, 'bp', 3300, 0.6); add(x, y, 0.4); add(x, z, 0.3); return x; }, noiseG: (t) => 0.32 + 0.75 * Math.exp(-t / 0.045) * Math.min(1, t / 0.005), post: (x) => { biquad(x, sr, 'hp', f * 0.55, 0.7); lp1(x, sr, 8000); } });
+  },
+  /** Three strings over cat-less skin, struck with a plectrum as big as a hand. */
+  shami(f, sr, r) {
+    const t = clamp(T(1.1, 220, f, 0.45), 0.35, 1.6), x = buf(t * 1.05, sr); pluck(x, sr, 0.0008, { f, t60: t, hf: 0.26, pick: 0.07, exc: 8200, bend: 22, bendT: 0.03, gain: 0.8 }, r); pluck(x, sr, 0.0012, { f: f * cents(3), t60: t * 0.5, hf: 0.2, pick: 0.12, exc: 6500, gain: 0.3 }, r); shape(x, 1.5);
+    body(x, sr, [[330, 3, 0.7], [760, 3, 0.7], [1500, 2.4, 0.4]], 0.7); ring(x, sr, 0, [[265, 0.8, 0.07], [520, 0.5, 0.05], [930, 0.3, 0.03]], 0.2, 0.0004); tick(x, sr, 0, r, 0.0035, 700, 5200, 0.2); return one(biquad(x, sr, 'hs', 5000, 0.7, -3), sr);
+  },
+  /** Bronze keys in pairs, tuned a breath apart so that they shimmer together. */
+  saron(f, sr, r) {
+    const t = clamp(T(3.0, 392, f, 0.45), 0.9, 4), x = buf(Math.min(3.0, t), sr), w = 5.2; ring(x, sr, 0.001, [[f - w / 2, 0.8, t], [f + w / 2, 0.55, t * 0.9, 0.5], [f * 2.02, 0.12, t * 0.4], [f * 2.71, 0.4, t * 0.36], [f * 2.71 + 7, 0.24, t * 0.3], [f * 5.15, 0.26, t * 0.16], [f * 8.2, 0.12, 0.12]], 0.5, 0.00018);
+    ring(x, sr, 0, [[210, 0.5, 0.05], [470, 0.35, 0.03]], 0.13, 0.0008); tick(x, sr, 0, r, 0.002, 1500, 6000, 0.06); return one(x, sr);
+  },
+  /** Blackwood: only the odd harmonics, warm below, clear above. */
+  clar(f, sr, r) {
+    const A = [0, 1, 0.03, 0.52, 0.035, 0.27, 0.05, 0.13, 0.04, 0.07, 0.02, 0.03], h = (n: number, t: number): number => (A[n] ?? 0) * (n === 1 ? 1 : (0.35 + 0.65 * smooth01(t / 0.09)) * Math.exp(-(n * f) / 4200));
+    return voiced(f, sr, r, { harm: h, vib: [4.8, 5, 0.4], am: 0.06, scoop: [-18, 0.025], att: 0.05, jitter: 1.8, noise: (x) => biquad(x, sr, 'bp', 1900, 0.6), noiseG: (t) => 0.02 + 0.1 * Math.exp(-t / 0.03), post: (x) => { biquad(x, sr, 'hp', f * 0.6, 0.7); lp1(x, sr, 6000); } });
+  },
+  /** Aluminium bars, soft mallets, the motor turning slowly in the tubes. */
+  vibes(f, sr, r) {
+    const t = clamp(T(4.4, 349, f, 0.4), 1.4, 5), x = buf(Math.min(3.4, t), sr); ring(x, sr, 0.001, [[f, 1, t], [f * 1.0004, 0.2, t * 0.7], [f * 3.98, 0.26, t * 0.18], [f * 9.9, 0.08, 0.14]], 0.5, 0.0002); env(x, sr, (u) => 1 - 0.2 * smooth01(u / 0.3) * (1 - Math.cos(TAU * 5.1 * u))); ring(x, sr, 0, [[230, 0.4, 0.04], [610, 0.2, 0.02]], 0.08, 0.0008); void r; return one(x, sr);
+  },
+  /** The same eight people, door open. */
+  aah(f, sr, r) {
+    const p: [number, number, number][] = []; for (let k = 1; k <= Math.min(26, Math.floor(6500 / f)); k++) { const q = f * k; p.push([q, k ** -0.55 * (0.05 + formant(q, [[720, 130, 1], [1150, 150, 0.62], [2750, 260, 0.16], [3500, 300, 0.07]])), q * 0.0088 + 0.7]); }
+    return table(sr, 2.73, () => p, r);
   },
 };
 
