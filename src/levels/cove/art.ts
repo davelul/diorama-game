@@ -96,7 +96,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     onMech(_i, phase, progress) {
       const next = phase === 'warn' ? (progress < 0.28 ? 'ebb' : 'bore') : 'calm'; if (next === tide || (phase === 'active' && tide === 'bore')) return; tide = next; const M = def.mechs[0];
       if (next === 'ebb') { water.setLevel(WATER_Y - 0.65, M.warn * 0.26); water.swellScale = 0.3; }                    // the sea holds its breath
-      else if (next === 'bore') { water.setLevel(WATER_Y, 1.2); water.surge(1.3, M.warn * 0.72 + M.dur + 0.8); water.swellScale = 1.4; }   // and lets go
+      else if (next === 'bore') { water.setLevel(WATER_Y, 1.2); water.surge(1.1, M.warn * 0.72 + M.dur - 0.3); water.swellScale = 1.4; }   // and lets go
       else { water.setLevel(WATER_Y, 1.5); water.swellScale = 1; }
     },
     onLamp(h, age) { hp = h; hit = age; },

@@ -15,8 +15,8 @@ export const LAMP = { x: 21.4, y: 14.35, z: -14.6 };
 export const ROAD: P2[] = [[-30.5, -11.6], [-24, -12.4], [-17, -16.4], [-9.5, -15.4], [-6.6, -9.6], [-11.5, -5], [-18.2, -2.8], [-19.8, 2.4], [-14.5, 5.8], [-8, 8.2], [-2.6, 10.4], [1.7, 7.2], [3.4, 1], [7.4, -5], [13.4, -8.7], [19.2, -12.2]];
 export const paths: PathDef[] = [{ pts: ROAD, width: 3 }];
 export const roadPath = new Path(ROAD, 3);
-/** road height by arc length: hill, down to the harbour, the low road, up the causeway */
-const PROFILE: P2[] = [[0, 2.3], [12, 2.7], [21, 3.5], [30, 3.2], [40, 2.0], [50, 1.45], [60, 1.15], [68, 0.7], [74, 0.36], [89, 0.36], [94, 1.2], [99, 2.5], [104, 3.7]];
+/** road height by arc length: hill, down to the harbour, the low road (a little above its seaward shoulder, so it drains), up the causeway */
+const PROFILE: P2[] = [[0, 2.3], [12, 2.7], [21, 3.5], [30, 3.2], [40, 2.0], [50, 1.45], [60, 1.15], [68, 0.75], [74, 0.52], [88, 0.52], [94, 1.2], [99, 2.5], [104, 3.7]];
 /** arc length of the stretch the spring tide washes over */
 export const LOW_ROAD = { from: 71, to: 91 };
 
