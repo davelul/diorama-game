@@ -59,7 +59,7 @@ export const S = {
     reroll: l('Draw again', 'Trekk på nytt'), free: l('free', 'gratis'), noReroll: l('No draws left', 'Ingen trekk igjen'), have: l('You have {n} of {max}', 'Du har {n} av {max}'), fresh: l('New to you', 'Ny for deg'), picked: l('Chosen', 'Valgt'), waiting: l('Waiting for {names}', 'Venter på {names}'), choosing: l('choosing', 'velger'), unique: l('One per bow', 'Én per bue'),
   },
   menu: {
-    alone: l('Play alone', 'Spill alene'), aloneSub: l('One bow, one Lamp', 'Én bue, én lampe'), cont: l('Continue: {name}', 'Fortsett: {name}'), friends: l('Play with friends', 'Spill med venner'), friendsSub: l('Up to four, each on their own screen', 'Opptil fire, hver på sin skjerm'),
+    alone: l('Play alone', 'Spill alene'), aloneSub: l('One bow, one Lamp', 'Én bue, én lampe'), cont: l('Continue: {name}', 'Fortsett: {name}'), friends: l('Play with friends', 'Spill med venner'), friendsSub: l('Up to four, one screen each', 'Opptil fire, hver på sin skjerm'),
     bench: l('Workbench', 'Arbeidsbenken'), drawer: l('Specimen drawer', 'Skadedyrskuffen'), badges: l('Distinctions', 'Utmerkelser'), settings: l('Settings', 'Innstillinger'), how: l('How to play', 'Slik spiller du'),
     daily: l('Specimen of the day', 'Dagens eksemplar'), dailyBest: l('Your best today: {n}', 'Din beste i dag: {n}'), dailyNone: l('Not attempted yet', 'Ikke forsøkt ennå'), sparePl: l('{n} stars to spend', '{n} stjerner å bruke'),
   },
