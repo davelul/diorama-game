@@ -88,7 +88,17 @@ Options: `mask`, `on` (terrain layers it grows on; `[]` = ignore layers), `thin`
 
 ## Plants — `plant(engine, name, spots, opts)`
 
-Options: `terrain`; colours `leaf leaf2 bark flower flower2` (two tones alternate between clumps); `snow` 0..1, `moss` 0..1, `wind` multiplier, `glow` against the sun; `lod` 0 hero · 1 normal · 2 forest (default: the finest that fits a triangle allowance per species, 36 k on High); `variants`, `seed`, `vary` (tint spread), `castShadow`. Heights in units at scale 1.
+Drawn like the background of an animated film (`src/kit/trees`, `src/kit/flora`):
+
+- **A crown is a few big overlapping clumps.** Each is one opaque, lumpy shape; its shading comes from the clump and the whole crown, so light and shade stay two or three large areas. Leaves are drawn only where they matter: leaf clusters along the outline, and strokes where light meets shade.
+- **Three tones**: `leaf` = body colour, `leaf2` = where the sun sits squarely, and the shade that the shared cel light makes. Parts inside the crown turn cool. Choose `leaf2` lighter and yellower than `leaf`, not just brighter. Give natural leaf colours; the kit mixes them about a fifth fuller and lighter, like its own.
+- **Outline first.** Every species must be recognisable as a black shape (`sil=1` in the lab). Instances of one tree differ in tilt and proportions, so a few variants go a long way.
+- **Small plants** are one clear mark of colour each. Flowers read as drifts, so give them neighbours of their own kind.
+- **Cost**: some 1100–1600 triangles for a tree at `lod` 1, 300–900 at `lod` 2, 2–350 for small plants. Shadows are cast by simple stand-ins, at rest, and are drawn once. Every variant is a draw call: `variants` is capped by the quality level (`detail.kinds`), so use one species in large numbers before you add another.
+
+Lab: `/?lab=trees&set=trees|needles|leaves|hot|small|sprays` or `&only=oak,birch`, with `&n= &lod= &day= &snow= &moss= &sil=1 &gap= &per= &cam=yaw,pitch,dist,x,y,z,fov`; it prints the triangles of each plant.
+
+Options: `terrain`; colours `leaf leaf2 bark flower flower2`; `snow` 0..1, `moss` 0..1, `wind` multiplier, `glow` against the sun; `lod` 0 hero · 1 normal · 2 forest (default: the finest that fits a triangle allowance per species, 36 k on High); `variants`, `seed`, `vary` (tint spread), `castShadow`. Heights in units at scale 1.
 
 | group | names |
 |---|---|
@@ -110,20 +120,34 @@ Autumn: `plant(engine, 'birch', s, { leaf: '#c08a2a', leaf2: '#e0b84a' })`. Snow
 
 ### Your own species
 
-`definePlants({ millStaur: { build, variants, h, shade, floor, vary, sink, lean, bend } })` registers a name for `plant()`. Prefix it with your level id. `build({ s, r, lod, col })` sculpts one variant around the origin, foot at y = 0:
+`definePlants({ millStaur: { build, variants, h, shade, floor, vary, sink, lean, tilt, bend } })` registers a name for `plant()`. Prefix it with your level id. `tilt` (rad) leans and stretches every instance a little differently. `build({ s, r, lod, col })` sculpts one variant around the origin, foot at y = 0:
 
 ```ts
 build({ s, r, lod, col }) {
-  s.swayTop = 3; s.swayAmt = 0.1;                                        // the whole thing leans 0.1 u at y = 3
-  s.use({ bark: 'barkOak', size: 1.1 }); s.tint = col('bark', '#b8aa98');  // any terrain layer works as bark; size = units per tile
+  s.swayTop = 3; s.swayAmt = 0.1;                                          // the whole thing leans 0.1 u at y = 3
+  s.use({ bark: 'barkOak', size: 1.1 }); s.tint = col('bark', '#c0b4a8');  // drawn bark, units per tile
   s.tube([[0, -0.1, 0], [0.1, 1.5, 0], [0, 3, 0]], (t) => 0.15 - 0.1 * t, { sides: [11, 8, 6][lod], rng: r, lump: 0.05 });
-  s.use({ spray: 'oak' }); s.trans = 0.8; s.flutter = 0.05; s.branch = 0.05;  // leaf card from the spray atlas
-  s.card([0, 3, 0], [1, 0.4, 0], [0, 1, 0], 0.8, 0.8, { bend: 0.4, tint: col('leaf', '#5d793c'), nrm: () => [0, 1, 0] });
-  s.use(null); s.rough = 0.4; s.tint = col('flower', '#c02a1a');          // plain painted parts
-  s.blob([0.3, 2.6, 0], [0.08, 0.08, 0.08], { seg: 8, rings: 5 });
+  s.crown(r, [                                                             // big, middle, small; they must overlap
+    { c: [0, 3.2, 0], r: [1.0, 0.8, 1.0] }, { c: [0.9, 2.8, 0.2], r: [0.6, 0.5, 0.6] }, { c: [-0.7, 2.7, -0.4], r: [0.5, 0.4, 0.5] },
+  ], { spray: 'oak', size: 0.6, cells: [4, 3, 2][lod], dense: 0.6, leaf: col('leaf', '#5a9a40'), sun: col('leaf2', '#b0d050') });
+  s.use(null); s.rough = 0.8; s.tint = col('flower', '#e03a2a');           // plain flat colour
+  s.blob([0.3, 2.3, 0.8], [0.08, 0.08, 0.08], { seg: 6, rings: 4 });
 }
 ```
-Brush state: `tint ao trans rough flutter branch phase snow`. Shapes: `tube card petal blob v tri quad move`. Sprays: `broad oak birch laurel jungle maple spruce fir pine cypress blossom willow palm bamboo fern ivy clover kelp fan monstera straw`. Helpers `limb`, `foliage`, `vine` come from `@/kit/trees`.
+
+| shape | for |
+|---|---|
+| `crown(r, puffs, opts)` | everything leafy. A puff has `c r` and optionally `leaf sun lump flat box` (`box: 0.8` = clipped hedge). `hang` −1..1 turns the leaf clusters down or up, `dense: 0` leaves them out (moss), `ground` cuts away what lies below, `whole` 0..1 = how much the crown shades as one shape |
+| `tier(r, c, opts)` | one drooping skirt of a conifer: boughs, fringe, snow ledge |
+| `leaf(p, out, spray, size, opts)` | one drawn cluster that turns to the viewer, 2 triangles; `inner: 1` = hangs free in the air |
+| `card(base, dir, up, w, l, opts)` | a drawn frond or leaf lying where you say, bending along its length |
+| `tube blob petal blade bloom dish` | solids. `blade` = grass or reed, `bloom` = ring of petals with 2–3 triangles each, `dish` = eye of a flower, spot, shallow cup |
+| `v tri quad move` | by hand |
+
+Brush state: `tint sun ao trans rough flutter branch phase snow` (`sun` = second colour of solids and cards where the light hits squarely). Keep `rough` at 0.7 or more on leaves, below that the cel light puts a hard glint on them.
+Sprays: `broad oak birch laurel jungle maple blossom spruce fir fringe pine cypress willow palm bamboo fern ivy clover kelp fan monstera heart paddle lily shield spire straw`; strokes inside crowns `mLeaf mNeedle mPetal`; bark `barkOak barkPine barkBirch barkPalm barkSmooth barkCoral`. They are painted in `src/kit/flora/sprays.ts` (one array of 40 pictures, a few are free). Helpers `limb`, `foliage`, `vine` come from `@/kit/trees`.
+
+Leaves and petals in the air belong to the weather (`LevelArt.weather`, kinds `petals` and `leaves`).
 
 ## Rocks — `rocks(engine, name, spots, opts)`
 
@@ -146,19 +170,23 @@ Large things (trees, boulders over ~0.8 u, cliffs) that heroes should not walk t
 
 Snow or moss on trees and rocks (`snow`, `moss`, `top`) has a matching switch for buildings and towers: `setWorldTop('snow', 0.8)`, see docs/kit-build.md.
 
-## Cost guide (High, measured on the testbed slab)
+## Cost guide (measured with `tools/cost.mjs`, wave 7 of a real game)
 
-| thing | triangles | draw calls |
+| thing (cove / mill) | low | medium | high |
+|---|---|---|---|
+| terrain, 1 call | 46 k / 41 k | 58 k / 55 k | 70 k / 70 k |
+| meadow of the level | 38 k / 33 k, 2 calls | 79 k / 79 k, 5 calls | 151 k / 117 k, 11 calls |
+| wheat of the mill, without its shadow | 67 k | 156 k | 267 k |
+| cut, stones in it, wood | about 30 k | 43 k | 52 k |
+| whole frame, all passes | 0.57 / 0.60 M | 0.83 / 0.89 M | 1.28 / 1.28 M |
+
+A blade is 3 triangles (5 on high, 7 on ultra), an ear about 15: heads cost more than leaves, so keep wheat, barley, heather and lavender to part of a slab or set `density`. Meadow over the whole testbed: 0.24 M on medium.
+Ground textures are 256 to 512 pixels per layer plus a 128 pixel one for relief, and only the layers in use are kept.
+
+| plants and stones | triangles | draw calls |
 |---|---|---|
-| terrain (testbed) | 100 k (156 k ultra) | 1 |
-| plinth, strata, plate, embeds | 106 k: strata 43 k, embedded stones and roots 38 k, wood 17 k, feet 6 k (84 k on low) | 12 |
-| meadow over the whole testbed | 0.82 M (0.35 / 0.70 / 1.6 M on low / medium / ultra) | ≤ 20 chunks, culled |
-| lawn, same area | 0.22 M | ≤ 20 |
-| dune, reeds, wheat, same area | 0.59 / 0.75 / 2.3 M: keep wheat to a part of the slab, or set `density` | ≤ 21 |
 | tree lod 0 / 1 / 2 | 2–5 k / 1–2 k / 0.4–1 k (bamboo 8 k / 4 k / 0.7 k) | 1 per variant, plus 1 in the shadow pass |
 | flower clump lod 0 / 1 / 2 | 1–2 k / 0.5–0.8 k / 0.15–0.5 k (lupin more) | 1 per variant |
 | boulder / cliff unit | 0.2–0.3 k / 1–4.5 k | 1 per variant |
-
-The dressed testbed, everything above plus water: 168 draw calls and 1.84 M triangles for one whole frame, all passes.
 
 Cut draw calls with `variants: 2`; cut triangles with `lod: 2`. Rough ceiling per level: 60 large trees, 250 small plants, 60 rocks.
