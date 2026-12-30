@@ -9,7 +9,7 @@ import { FACE, Paper, glowPaper } from './glowpaper';
 /** place at night and by day (waiting behind the garden wall) */
 export const MOON = { r: 3.7, night: new THREE.Vector3(-13, 22, -13.5), day: new THREE.Vector3(-24.5, 2.2, -33.5), foot: new THREE.Vector3(-20, -6.4, -36) };
 /** 0 parked … 1 risen */
-export const moonRise = (day: number): number => smooth(0.5, 0.675, day) * (1 - smooth(0.945, 0.995, day));
+export const moonRise = (day: number): number => smooth(0.34, 0.5, day) * (1 - smooth(0.93, 0.99, day));
 
 export class Moon {
   readonly group = new THREE.Group(); private ball: THREE.Mesh; private rod: THREE.Mesh; private pool: THREE.Mesh; readonly pos = new THREE.Vector3(); private uLit = { value: 0 }; private u = { uMoon: { value: new THREE.Vector4() }, uGain: { value: 0 }, tNz: U.tNoise };
@@ -25,9 +25,9 @@ export class Moon {
       fragmentShader: /* glsl */`uniform sampler2D tWater, tNz; uniform vec4 uCausticsRect, uMoon, uBr, uWind; uniform float uGain, uTime, uBy; varying vec3 vW; ${FACE}
         float H(vec2 p){ return textureLod(tWater, (p - uCausticsRect.xy)/uCausticsRect.zw, 0.0).r; }
         void main(){ vec2 p = vW.xz; vec4 w0 = texture(tWater, (p - uCausticsRect.xy)/uCausticsRect.zw); if (w0.g < 0.02) discard; const float e = 0.22; vec2 s = vec2(H(p + vec2(e, 0.0)) - H(p - vec2(e, 0.0)), H(p + vec2(0.0, e)) - H(p - vec2(0.0, e)))/(2.0*e);
-          float t = uTime; vec4 a = texture(tNz, p*0.075 + t*vec2(0.011, 0.007)), b = texture(tNz, p*0.19 - t*vec2(0.017, -0.013)), c = texture(tNz, p*0.47 + t*vec2(-0.03, 0.022)); s = s*0.10/(1.0 + 8.0*length(s)); s += (a.rg - 0.5)*0.016 + (b.rg - 0.5)*0.010 + (c.gr - 0.5)*0.004;
+          float t = uTime; vec4 a = texture(tNz, p*0.075 + t*vec2(0.011, 0.007)), b = texture(tNz, p*0.19 - t*vec2(0.017, -0.013)); s = s*0.10/(1.0 + 8.0*length(s)); s += (a.rg - 0.5)*0.018 + (b.rg - 0.5)*0.010;
           vec3 N = normalize(vec3(-s.x, 1.0, -s.y)), V = normalize(vW - cameraPosition), R = reflect(V, N); if (R.y < 0.02) discard; vec3 d = uMoon.xyz - vW; float L = length(d); d /= L; vec3 X = normalize(cross(d, vec3(0.0, 1.0, 0.0))), Y = cross(X, d); float k = dot(R, d); if (k < 0.2) discard; vec2 q = vec2(dot(R, X), dot(R, Y))/k*L/uMoon.w; float r = length(q);
-          float disc = smoothstep(1.06, 0.90, r), halo = exp(-max(r - 1.0, 0.0)*2.6)*0.11*(1.0 - disc);
+          float disc = smoothstep(1.04, 0.98, r), halo = (0.06*smoothstep(1.42, 1.36, r) + 0.035*smoothstep(2.1, 2.0, r))*(1.0 - disc);
           // the bridge stands in front of it from some places
           float tb = (uBr.y - vW.z)/R.z; if (tb > 0.0) { vec2 h = vec2(vW.x + R.x*tb - uBr.x, vW.y + R.y*tb); float dk = uBy + uBr.w*max(0.0, 1.0 - (h.x*h.x)/(uBr.z*uBr.z)); if (abs(h.x) < uBr.z) { float o = smoothstep(dk - 0.62, dk - 0.5, h.y)*smoothstep(dk + 0.22, dk + 0.1, h.y); o = max(o, smoothstep(0.09, 0.05, abs(h.y - dk - 0.79))); disc *= 1.0 - 0.94*o; } }
           vec3 col = pow(moonFace(clamp(q, -1.0, 1.0), tNz), vec3(1.25))*vec3(1.0, 0.95, 0.84)*disc*0.25 + vec3(0.72, 0.80, 1.0)*halo*0.7; float sh = smoothstep(0.02, 0.2, w0.g); gl_FragColor = vec4(col*uGain*sh, 1.0); }` });

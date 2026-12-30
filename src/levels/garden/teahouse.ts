@@ -33,7 +33,7 @@ function shoji(b: Batch, w: number, h: number, o: { cols?: number; rows?: number
 function lattice(b: Batch, w: number, h: number, lit = 1): void { b.add(sheet(4, 4, (u, v) => [(u - 0.5) * w, (v - 0.5) * h, -0.03]).paint((x, y) => { const k = lit * (0.7 + 0.4 * Math.exp(-(x * x) * 2 - y * y * 3)); return [k, k, k * 0.95]; }), 'glow.paper', { color: PAPER }); const n = Math.round(w / 0.115); for (let i = 0; i <= n; i++) b.add(box(0.035, h, 0.035, { bevel: 0.006 }), 'wood', { at: [(i / n - 0.5) * w, 0, 0.01], color: CEDAR_DARK }); for (const y of [-0.3, 0.3]) b.add(box(w, 0.03, 0.03, { bevel: 0.005 }), 'wood', { at: [0, y * h, 0.0], color: CEDAR_DARK }); for (const s of [-1, 1]) { b.add(box(w + 0.16, 0.07, 0.11, { bevel: 0.012 }), 'wood', { at: [0, s * (h / 2 + 0.03), 0], color: CEDAR }); b.add(box(0.07, h + 0.1, 0.11, { bevel: 0.012 }), 'wood', { at: [s * (w / 2 + 0.035), 0, 0], color: CEDAR }); } }
 
 function veranda(b: Batch): void {
-  const P = PLAN, R = b.rng, stoneFoot = (x: number, z: number): void => { b.add(stone(0.4, 0.22, 0.36, { rng: R, round: 0.7, rough: 0.05, detail: 3 }), 'granite', { at: [x, 0.04, z], rot: R.next() * 6, color: '#9a978f' }); };
+  const P = PLAN, R = b.rng, stoneFoot = (x: number, z: number): void => { b.add(stone(0.4, 0.22, 0.36, { rng: R, round: 0.7, rough: 0.05, detail: 3 }), 'granite', { at: [x, 0.04, z], rot: R.next() * 6, color: '#aeabad' }); };
   // boards run along the edge; the corner is mitred the easy way: the front run goes through
   const run = (x0: number, x1: number, z0: number, z1: number, along: 'x' | 'z'): void => { const n = Math.round((along === 'x' ? z1 - z0 : x1 - x0) / 0.19); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, w = (along === 'x' ? z1 - z0 : x1 - x0) / n - 0.012; const L = along === 'x' ? x1 - x0 : z1 - z0, cut = along === 'x' ? 0.35 + R.next() * 0.3 : 1; for (const [a, c] of cut < 1 ? [[0, cut], [cut, 1]] : [[0, 1]]) { const l = L * (c - a) - 0.01, m = L * ((a + c) / 2 - 0.5); b.add(plank(l, w, 0.05, { bevel: 0.01, rng: R }), 'wood.varnish', { at: along === 'x' ? [(x0 + x1) / 2 + m, FLOOR - 0.025, z0 + t * (z1 - z0)] : [x0 + t * (x1 - x0), FLOOR - 0.025, (z0 + z1) / 2 + m], rot: along === 'x' ? 0 : Math.PI / 2, color: '#a8794c', jitter: 0.09 }); } } };
   run(P.vx, P.bay.x0 - 0.05, P.z1, P.vz, 'x'); run(P.vx, P.x0, P.z0, P.z1, 'z');
@@ -43,7 +43,7 @@ function veranda(b: Batch): void {
   // shadow under the floor
   b.add(box(P.bay.x0 - P.vx - 0.5, 0.42, 0.05), 'plaster.old', { at: [(P.vx + P.bay.x0) / 2, 0.3, P.z1 - 0.2], color: '#5b5146' });
   // the shoe-stone, and the sandals of whoever is inside
-  b.add(stone(1.35, 0.42, 0.62, { rng: R, round: 0.35, rough: 0.05, detail: 4, cuts: 3 }), 'granite', { at: [-1.7, 0.12, P.vz + 0.36], color: '#8b8a86' });
+  b.add(stone(1.35, 0.42, 0.62, { rng: R, round: 0.35, rough: 0.05, detail: 4, cuts: 3 }), 'granite', { at: [-1.7, 0.12, P.vz + 0.36], color: '#9d9ca2' });
   for (const [x, dx, c] of [[-1.95, 0.02, '#a3241c'], [-1.45, -0.03, '#2f3a56']] as const) for (const s of [-1, 1]) { b.add(extrude([[-0.045, -0.12], [0.045, -0.12], [0.055, 0.06], [0.03, 0.13], [-0.03, 0.13], [-0.055, 0.06]], 0.03, { bevel: 0.008 }), 'straw', { at: [x + s * 0.065 + dx, 0.345, P.vz + 0.36], rot: [-Math.PI / 2, 0.06 * s + 3.1, 0], color: '#d8b878' }); b.add(tube([[-0.045, 0, 0], [0, 0.035, 0.05], [0.045, 0, 0]], 0.009, { around: 5 }), 'silk', { at: [x + s * 0.065 + dx, 0.36, P.vz + 0.36], color: c }); }
 }
 function noren(b: Batch, w: number, h: number): void {

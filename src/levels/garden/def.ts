@@ -1,6 +1,6 @@
 /** 5 · Moon Garden / Månehagen — gameplay half. The plan itself lives in land.ts. */
 import type { LevelDef } from '../types';
-import { BOUNDS, LAMP, LANTERN, WATER_Y, blocked, colliders, height, paths, plots } from './land';
+import { BOUNDS, LAMP, LANTERN, WATER_Y, airPaths, blocked, colliders, height, paths, plots } from './land';
 
 export const def: LevelDef = {
   id: 'garden', index: 5,
@@ -10,11 +10,7 @@ export const def: LevelDef = {
     en: 'The gravel is raked every morning, stone side first. The mountain at the back is borrowed and must be returned.',
     no: 'Grusen rakes hver morgen, steinene først. Fjellet i bakgrunnen er lånt og skal leveres tilbake.',
   },
-  bounds: BOUNDS, height, waterY: WATER_Y, blocked, colliders, paths,
-  airPaths: [
-    { pts: [[-9.6, 28.6], [-10, 18], [-8.6, 7], [-2, -3.6], [6, -9], [12.9, -14.2]], width: 4 },   // up the pond, over the bridge
-    { pts: [[28.6, 9.5], [23, 6], [15.6, 3], [11.6, -4], [12.9, -14.2]], width: 4 },              // over the bamboo and the court
-  ],
+  bounds: BOUNDS, height, waterY: WATER_Y, blocked, colliders, paths, airPaths,
   plots, lamp: LAMP, spawn: { x: 5.4, z: -6.4 },
   mechs: [{
     id: 'lanterns', name: { en: 'Light the Lanterns', no: 'Tenn lyktene' },

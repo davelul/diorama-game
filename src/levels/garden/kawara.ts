@@ -1,11 +1,11 @@
 /** Grey tiled roofs with the long shallow curve: skirt roofs, hip-and-gable, gables, ridges laid in courses and a demon tile at every end. */
 import { Geo, beam, box, cyl, extrude, lathe, lay, lathe as turn, rrect, sheet, sweep, type Batch, type Slope, type V2, type V3 } from '@/kit';
 
-export const TILE = '#66707c', TILE_DARK = '#4c545f';
-export const CEDAR = '#7b5233', CEDAR_DARK = '#4e3323', KOFUN = '#efe9da';
+export const TILE = '#7186ad', TILE_DARK = '#52648f';
+export const CEDAR = '#9a6440', CEDAR_DARK = '#64403a', KOFUN = '#f2ece0';
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
-const TILES = { cover: 'tile', surface: 'slate', color: TILE, accent: TILE_DARK, accentAmount: 0.55, tileW: 0.33, tileL: 0.36, wear: 0.08 } as const;
+const TILES = { cover: 'tile', surface: 'slate', color: TILE, accent: TILE_DARK, accentAmount: 0.3, tileW: 0.5, tileL: 0.52, wear: 0 } as const;
 
 /** one side of a hipped roof: `out`/`inn` half width and distance from the centre at the eave and at the top */
 interface Side { sd: 0 | 1 | 2 | 3; cx: number; cz: number; outW: number; inW: number; outD: number; inD: number; y0: number; y1: number; k: number; lift: number; /** above this fraction the width stays `flatW` (gable part) */ flat?: number; flatW?: number }
@@ -18,13 +18,13 @@ function sideSlope(s: Side): Slope & { t(v: number): number } {
 /** boards, rafters with white ends, fascia, tiles and the round end tiles of one side */
 function side(b: Batch, s: Side, wallIn: number): void {
   const S = sideSlope(s), R = b.rng, nv = 7;
-  b.add(sheet(12, nv, (i, j) => { const v = j * S.L; return add(S.P((i * 2 - 1) * S.half(v), v), [0, -0.055, 0]); }, { thick: 0.05, map: 'tri' }), 'wood.rough', { color: '#a27a50' });
+  b.add(sheet(12, nv, (i, j) => { const v = j * S.L; return add(S.P((i * 2 - 1) * S.half(v), v), [0, -0.055, 0]); }, { thick: 0.05, map: 'tri' }), 'wood.rough', { color: '#b98a5c' });
   lay(b, S, TILES);
-  const W = S.half(0), n = Math.round((W * 2 - 0.3) / 0.36), v1 = Math.min(S.L * 0.96, (wallIn / Math.abs(s.outD - s.inD)) * S.L);
-  for (let i = 0; i <= n; i++) { const u = (i / n - 0.5) * (W * 2 - 0.34), top = Math.max(0.12, Math.min(v1, (S.L * (W - Math.abs(u))) / Math.max(0.01, W - S.half(S.L)))); const a = add(S.P(u, 0.05), [0, -0.135, 0]), e = add(S.P(u, top), [0, -0.135, 0]); b.add(beam(a, e, 0.065, 0.085, { bevel: 0.008 }), 'wood', { color: CEDAR }); const d = [a[0] - e[0], a[1] - e[1], a[2] - e[2]], l = Math.hypot(d[0], d[1], d[2]); b.add(beam(a, add(a, [d[0] / l, d[1] / l, d[2] / l], 0.012), 0.067, 0.087, { bevel: 0.004 }), 'wood.paint.new', { color: KOFUN }); }
+  const W = S.half(0), n = Math.round((W * 2 - 0.3) / 0.62), v1 = Math.min(S.L * 0.96, (wallIn / Math.abs(s.outD - s.inD)) * S.L);
+  for (let i = 0; i <= n; i++) { const u = (i / n - 0.5) * (W * 2 - 0.34), top = Math.max(0.12, Math.min(v1, (S.L * (W - Math.abs(u))) / Math.max(0.01, W - S.half(S.L)))); const a = add(S.P(u, 0.05), [0, -0.135, 0]), e = add(S.P(u, top), [0, -0.135, 0]); b.add(beam(a, e, 0.10, 0.10, { bevel: 0.01 }), 'wood', { color: CEDAR }); const d = [a[0] - e[0], a[1] - e[1], a[2] - e[2]], l = Math.hypot(d[0], d[1], d[2]); b.add(beam(a, add(a, [d[0] / l, d[1] / l, d[2] / l], 0.014), 0.104, 0.104, { bevel: 0.005 }), 'wood.paint.new', { color: KOFUN }); }
   const edge = (dy: number, v: number): V3[] => Array.from({ length: 13 }, (_, i) => add(S.P((i / 6 - 1) * W, v), [0, dy, 0])); b.add(sweep(rrect(0.05, 0.12), edge(-0.045, 0.02), { seg: 12, up: [0, 1, 0] }), 'wood', { color: CEDAR });
   // round end tiles, one per roll
-  const m = Math.max(1, Math.round((W * 2) / TILES.tileW)), w = (W * 2) / m; for (let i = 0; i < m; i++) { const u = (i + 0.31) * w - W, p = S.P(u, -0.0), q = S.P(u, 0.1), yaw = [0, Math.PI / 2, Math.PI, -Math.PI / 2][s.sd]; b.add(turn([[0, 0.028], [0.03, 0.03], [0.045, 0.018], [0.06, 0.03], [0.072, 0.03], [0.075, 0.02], [0.075, -0.05]], 10, { bevel: 0 }), 'slate', { at: [p[0], p[1] + 0.065 + (p[1] - q[1]) * 0.1, p[2]], rot: [Math.PI / 2, yaw, 0], color: TILE, jitter: 0.12 }); }
+  const m = Math.max(1, Math.round((W * 2) / TILES.tileW)), w = (W * 2) / m; for (let i = 0; i < m; i++) { const u = (i + 0.31) * w - W, p = S.P(u, -0.0), q = S.P(u, 0.1), yaw = [0, Math.PI / 2, Math.PI, -Math.PI / 2][s.sd]; b.add(turn([[0, 0.03], [0.05, 0.03], [0.065, 0.016], [0.09, 0.03], [0.108, 0.03], [0.112, 0.02], [0.112, -0.05]], 10, { bevel: 0 }), 'slate', { at: [p[0], p[1] + 0.065 + (p[1] - q[1]) * 0.1, p[2]], rot: [Math.PI / 2, yaw, 0], color: TILE }); }
   void R;
 }
 /** demon tile: the plate that closes a ridge, with horns and a boss. Faces +Z, stands on its origin */
@@ -52,7 +52,7 @@ export function skirt(b: Batch, o: SkirtOpts): void {
 export function gableEnd(b: Batch, w: number, h: number, k: number, o: { over?: number; pendant?: boolean } = {}): void {
   const y = (x: number): number => h * curve(1 - Math.min(1, Math.abs(x) / w), k), over = o.over ?? 0.35;
   const tri: V2[] = []; for (let i = -6; i <= 6; i++) tri.push([(i / 6) * w, y((i / 6) * w)]); b.add(extrude([[-w, -0.02], [w, -0.02], ...tri.slice(1, -1).reverse()], 0.06, { bevel: 0 }), 'plaster', { color: '#d9c7a2' });
-  for (let x = -w + 0.12; x < w - 0.05; x += 0.13) { const hh = y(x); if (hh > 0.12) b.add(box(0.035, hh, 0.04, { bevel: 0.006 }), 'wood', { at: [x, hh / 2, 0.05], color: CEDAR_DARK }); } for (const t of [0.25, 0.55]) { const hw = w * (1 - Math.sqrt(t)) ; if (hw > 0.1) b.add(box(hw * 2, 0.04, 0.05, { bevel: 0.006 }), 'wood', { at: [0, h * t, 0.06], color: CEDAR_DARK }); }
+  for (let x = -w + 0.12; x < w - 0.05; x += 0.27) { const hh = y(x); if (hh > 0.12) b.add(box(0.07, hh, 0.05, { bevel: 0.01 }), 'wood', { at: [x, hh / 2, 0.05], color: CEDAR_DARK }); } for (const t of [0.25, 0.55]) { const hw = w * (1 - Math.sqrt(t)) ; if (hw > 0.1) b.add(box(hw * 2, 0.04, 0.05, { bevel: 0.006 }), 'wood', { at: [0, h * t, 0.06], color: CEDAR_DARK }); }
   for (const e of [-1, 1]) { const pts: V3[] = []; for (let i = 0; i <= 7; i++) { const x = (1 - i / 7) * (w + 0.26); pts.push([e * x, (x > w ? -(x - w) * (h / w) * (1 - k) : y(x)) + 0.0, over]); } b.add(sweep(rrect(0.075, 0.26, 0.02), pts, { seg: 12, up: [0, 0, 1] }), 'wood', { color: CEDAR }); }
   if (o.pendant !== false) b.add(extrude([[0, -0.34], [0.05, -0.27], [0.13, -0.25], [0.16, -0.16], [0.1, -0.1], [0.13, 0.02], [0.05, 0.08], [-0.05, 0.08], [-0.13, 0.02], [-0.1, -0.1], [-0.16, -0.16], [-0.13, -0.25], [-0.05, -0.27]], 0.06, { bevel: 0.018 }), 'wood', { at: [0, h - 0.12, over + 0.04], color: CEDAR_DARK });
 }

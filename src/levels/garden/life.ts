@@ -38,7 +38,7 @@ const BEAT = 9;
 export function shishiOdoshi(b: Batch): void {
   for (const s of [-1, 1]) bambooPole(b, [s * 0.13, -0.1, 0], [s * 0.13, 0.62, 0], 0.03); b.add(tube([[-0.18, 0.47, 0], [0.18, 0.47, 0]], 0.014, { around: 7 }), 'bark', { color: '#6a5036' });
   bambooPole(b, [0.0, -0.1, -0.86], [0.0, 1.0, -0.86], 0.045); bambooPole(b, [0, 0.9, -0.95], [0, 0.79, -0.32], 0.028); for (const y of [0.85, 0.88, 0.91]) b.add(ring(0.05, 0.009, 12, 5), 'rope', { at: [0, y, -0.86], color: '#4b3a2a' });
-  b.add(stone(0.3, 0.24, 0.26, { rng: b.rng, round: 0.6, rough: 0.05, detail: 4 }), 'rock', { at: [0, 0.06, -0.52], color: '#7f8180', top: 'moss', topAmount: 0.3 }); b.add(stone(0.62, 0.28, 0.5, { rng: b.rng, round: 0.6, rough: 0.06, detail: 5, cuts: 5 }), 'rock', { at: [0, 0.0, 0.62], color: '#878a8a', top: 'moss', topAmount: 0.4 });
+  b.add(stone(0.3, 0.24, 0.26, { rng: b.rng, round: 0.6, rough: 0.05, detail: 4 }), 'rock', { at: [0, 0.06, -0.52], color: '#90929b', top: 'moss', topAmount: 0.3 }); b.add(stone(0.62, 0.28, 0.5, { rng: b.rng, round: 0.6, rough: 0.06, detail: 5, cuts: 5 }), 'rock', { at: [0, 0.0, 0.62], color: '#999ca7', top: 'moss', topAmount: 0.4 });
   b.node('odoshi', [0, 0.47, 0], 0, (q) => { bambooPole(q, [0, 0, -0.58], [0, 0, 0.52], 0.056); q.add(ball(0.042, 9).scale(1, 1, 0.4), 'matte', { at: [0, 0.0, 0.525], color: '#2c2a18' }); }, (o, t) => { const c = (t % BEAT) / BEAT; let a: number; if (c < 0.84) a = 0.42; else if (c < 0.89) { const k = (c - 0.84) / 0.05; a = 0.42 - 0.98 * k * k; } else if (c < 0.945) a = -0.56 + 0.03 * Math.sin((c - 0.89) * 200); else { const k = Math.min(1, (c - 0.945) / 0.03); a = -0.56 + 0.98 * k * k + (k >= 1 ? 0.05 * Math.exp(-(c - 0.975) * 160) * Math.sin((c - 0.975) * 900) : 0); } o.rotation.x = -a; });
 }
 
