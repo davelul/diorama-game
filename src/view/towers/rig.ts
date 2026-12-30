@@ -8,6 +8,7 @@ import { uberMaterial } from './paint';
 import { glassFov, glassMaterial } from './glass';
 import type { TowerFx } from './fx';
 import { TOYS } from './toys';
+import { boing } from './toys/common'; // it lives there so that the toys never need this file to run
 
 /** 1, 2, 3, 4 = 4a, 5 = 4b */
 export type Variant = 1 | 2 | 3 | 4 | 5;
@@ -41,7 +42,7 @@ export class Pose { x = 0; y = 0; z = 0; rx = 0; ry = 0; rz = 0; /** uniform sca
 class RigSkeleton extends THREE.Skeleton { constructor(tex: THREE.DataTexture, m: Float32Array) { super([], []); this.boneTexture = tex; this.boneMatrices = m; } override update(): void { /* the rig writes the matrices */ } override computeBoneTexture(): this { return this; } }
 const _m = new THREE.Matrix4(), _l = new THREE.Matrix4(), _g = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), NOP = new Pose();
 /** a struck spring: 0 → overshoots → 0; n = swings per second */
-export const boing = (t: number, k = 9, n = 3.4): number => (t < 0 ? 0 : Math.exp(-t * k) * Math.cos(t * n * 6.283));
+export { boing };
 const back = (u: number, o = 1.9): number => { u = Math.min(1, Math.max(0, u)) - 1; return 1 + u * u * ((o + 1) * u + o); };
 
 /** how long the three little shows last */

@@ -2,7 +2,7 @@
 import { star, turned, type Make, type P2, type V2, type V3 } from '../make';
 import { K, M, cloth, type Surf } from '../paint';
 import { noise2 } from '@/core/math';
-import { boing, type Frame } from '../rig';
+import type { Frame } from '../rig';
 
 export const TAU = Math.PI * 2;
 export const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -12,7 +12,7 @@ export const back = (u: number, o = 1.9): number => { u = clamp01(u) - 1; return
 /** sharp attack, soft return: 0 at rest */
 export const kick = (t: number, up: number, down: number): number => (t < 0 ? 0 : t < up ? t / up : Math.exp(-(t - up) / down));
 export const wob = (t: number, k = 1): number => noise2(t * k, 3.7) * 2 - 1;
-export { boing };
+export const boing = (t: number, k = 9, n = 3.4): number => (t < 0 ? 0 : Math.exp(-t * k) * Math.cos(t * n * 6.283));
 /** pose of something that sulks: tower out of action */
 export const droop = (f: Frame, k = 2.4): number => f.dis * (1 + 0.12 * Math.sin(f.t * k));
 

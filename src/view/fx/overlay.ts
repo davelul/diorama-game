@@ -31,7 +31,7 @@ void main(){
     float a = clamp(((.0025 + .016 * h) * t - abs(fract(u) - .5) * TAU / 110. * r) / px + .5, 0., 1.) * step(.001, t) * step(.4, h11(id * 3.3 + tw)) * uLines.x; o = vec4(celGlow(uLineC) * a, a); }
   if (uEdge.z > 0.) { // spikes from the edge that all point at the Lamp, deepest on its side
     vec2 d = (vQ - uAt3.xy) * vec2(uAspect, 1.); float r = length(d), u = (atan(d.y, d.x) / TAU + .5) * 72., id = floor(u), h = h11(id + uEdge.w * 5.1), h2 = h11(id * 1.9 + uEdge.w * 2.3), side = dot(normalize(vQ * vec2(uAspect, 1.) + 1e-4), uEdge.xy) * .5 + .5, s = mix(.62, .22 + 1.15 * side * side, uAt3.z);
-    float e0 = 1. - uEdge.z * s * (.07 + .30 * h2 * h2), t = clamp((e - e0) / max(1. - e0, .001), 0., 1.), w = TAU / 72. * r * (.12 + .46 * t) * step(.001, t) * (.6 + .4 * h), f = abs(fract(u) - .5) * TAU / 72. * r;
+    float e0 = 1. - uEdge.z * s * (.05 + .16 * h2 * h2), t = clamp((e - e0) / max(1. - e0, .001), 0., 1.), w = TAU / 72. * r * (.12 + .46 * t) * step(.001, t) * (.6 + .4 * h), f = abs(fract(u) - .5) * TAU / 72. * r;
     float a = clamp((w - f) / px + .5, 0., 1.) * step(.001, t), b = clamp((w * .62 - f) / px + .5, 0., 1.) * step(.45, t); vec4 l = vec4(celGlow(mix(uEdgeC.rgb, uEdgeC.rgb * vec3(.42, .12, .35), b)) * a, a) * uEdgeC.a; o = o * (1. - l.a) + l; }
   if (o.a < .003) discard; gl_FragColor = o;
 }`;
