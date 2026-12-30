@@ -46,10 +46,11 @@ export class UI {
     for (const e of top.root.querySelectorAll('.cue')) setClass(e, 'more', e.scrollHeight - e.scrollTop - e.clientHeight > 6);
   }
 
+  private lastBinds: unknown = null;
   private apply(): void {
     const s = this.store.settings, w = innerWidth, hgt = innerHeight; this.calm = s.calm === 'on' || (s.calm === 'auto' && this.mq.matches); const de = document.documentElement; de.classList.toggle('v-calm', this.calm);
     const auto = hgt < 430 ? 0.82 : hgt < 520 ? 0.9 : w >= 2500 && hgt >= 1300 ? 1.5 : w >= 1880 && hgt >= 1000 ? 1.22 : w >= 1560 && hgt >= 840 ? 1.1 : 1; de.style.fontSize = `${(16 * auto * s.uiScale).toFixed(2)}px`;
-    this.input.invertCam = s.invertCam; for (const k of ['solo', 'left', 'right'] as const) if (s.binds[k]) Object.assign(this.input.binds[k], s.binds[k]);
+    this.input.invertCam = s.invertCam; if (s.binds !== this.lastBinds) { this.lastBinds = s.binds; this.input.loadBinds(s.binds); }
   }
 
   // ---- screens ---------------------------------------------------------------------------------------------------
@@ -64,7 +65,7 @@ export class UI {
     this.cover(); this.input.menuMode = !!t && !t.passive; this.input.releaseAll();
   }
   /** the HUD's slips, hints and announcements wait while a page is up */
-  private cover(): void { const on = this.stack.length > 0; this.root.classList.toggle('v-covered', on); if (this.hud) this.hud.covered = on; }
+  private cover(): void { const on = this.stack.length > 0; this.root.classList.toggle('v-covered', on); if (this.hud) this.hud.covered = on; this.input.freeCam = this.top instanceof PhotoScreen; }
   closeAll(): void { while (this.stack.length) this.drop(this.top!); this.cover(); this.input.menuMode = false; this.input.releaseAll(); }
   back(): void { const t = this.top; if (t && !t.onBack()) this.nav.back(); }
 

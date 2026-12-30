@@ -1,5 +1,5 @@
 import { getLang, setLang, type L } from '@/core/i18n';
-import { keyName, type Action, type Scheme } from '@/core/input';
+import { DEFAULT_BINDS, keyName, type Action, type Scheme } from '@/core/input';
 import { h, t } from '../dom';
 import { S } from '../strings';
 import { icon, type UiIcon } from '../icons';
@@ -46,11 +46,11 @@ export class SettingsScreen extends Screen {
   private controls(): HTMLElement[] {
     const T = S.settings, A = S.actions, inp = this.ui.input; const pick = seg({ label: t(T.tabs.controls), value: this.scheme, options: (['solo', 'left', 'right', 'pad', 'touch'] as const).map((v) => ({ v, text: t(T.scheme[v]) })), on: (v) => { this.scheme = v as SettingsScreen['scheme']; this.rebuild(); }, wide: true });
     const line = (what: string, how: string): HTMLElement => h('div.kline', null, h('span', null, what), h('span.kv', null, how)); const cap = (x: string): HTMLElement => h('kbd.key', null, x);
-    if (this.scheme === 'pad') return [pick, h('div.klist', null, line(t(A.move), t(A.stickL)), line(t(A.cam), t(A.stickR)), ...([['interact', 'A'], ['dash', 'B'], ['q', 'X'], ['r', 'Y'], ['prev', 'LB'], ['next', 'RB'], ['ready', 'RT'], ['speed', 'LT'], ['pause', 'Start']] as const).map(([a, k]) => h('div.kline', null, h('span', null, t(A[a])), h('span.kv', { html: `<span class="key pad ${k.length > 1 ? 'wide' : ''}">${k}</span>` })))), sweeten(this.row(t(T.rumble), null, toggle({ label: t(T.rumble), value: this.ui.store.settings.rumble, on: (v) => this.set('rumble', v) })))];
+    if (this.scheme === 'pad') return [pick, h('div.klist', null, line(t(A.move), t(A.stickL)), line(t(A.cam), t(A.stickR)), ...([['interact', 'A'], ['dash', 'B'], ['q', 'X'], ['r', 'Y'], ['prev', 'LB'], ['next', 'RB'], ['ping', 'LT'], ['ready', '↑'], ['speed', '↓'], ['sell', '←'], ['pause', 'Start']] as const).map(([a, k]) => h('div.kline', null, h('span', null, t(A[a])), h('span.kv', { html: `<span class="key pad ${k.length > 1 ? 'wide' : ''}">${k}</span>` })))), sweeten(this.row(t(T.rumble), null, toggle({ label: t(T.rumble), value: this.ui.store.settings.rumble, on: (v) => this.set('rumble', v) })))];
     if (this.scheme === 'touch') return [pick, h('div.klist', null, line(t(A.move), t(A.touchMove)), line(t(A.cam), t(A.touchCam)))];
     const sc = this.scheme as Scheme, b = inp.binds[sc];
-    return [pick, h('div.klist', null, KEYS.filter((a) => b[a]?.length).map((a) => {
-      const btn = h('button.bind', { 'data-k': 'b' + a, 'data-snd': 'press', 'aria-label': `${t(NAMES[a] ?? (A as Record<string, L>)[a])}: ${b[a].map(keyName).join(', ')}`, on: { click: () => { this.stopCap?.(); btn.classList.add('wait'); btn.replaceChildren(h('em', null, t(T.rebind))); this.stopCap = inp.captureKey((code) => { this.stopCap = null; if (code !== 'Escape') { inp.setBind(sc, a, code); this.ui.store.update((d) => { d.settings.binds[sc] = structuredClone(inp.binds[sc]); }); uiBus.sound('stamp'); } this.rebuild(); }); } } }, b[a].slice(0, 2).map((k) => cap(keyName(k))));
+    return [pick, h('div.klist', null, KEYS.filter((a) => DEFAULT_BINDS[sc][a].length).map((a) => {
+      const btn = h('button.bind', { 'data-k': 'b' + a, 'data-snd': 'press', 'aria-label': `${t(NAMES[a] ?? (A as Record<string, L>)[a])}: ${b[a].map(keyName).join(', ')}`, on: { click: () => { this.stopCap?.(); btn.classList.add('wait'); btn.replaceChildren(h('em', null, t(T.rebind))); this.stopCap = inp.captureKey((code) => { this.stopCap = null; if (code) { inp.setBind(sc, a, code); this.ui.store.set('binds', structuredClone(inp.binds)); uiBus.sound('stamp'); } this.rebuild(); }); } } }, b[a].slice(0, 2).map((k) => cap(keyName(k))));
       return h('div.kline', null, h('span', null, t(NAMES[a] ?? (A as Record<string, L>)[a])), btn);
     }), sc === 'solo' ? [line(t(A.zoom), t(A.wheel))] : null),
       h('div.srow', null, h('div.sl', null, h('small', null, t(T.rebindSub))), h('div.sc', null, button(t(T.resetBinds), { size: 'small', on: () => { inp.resetBinds(); this.ui.store.set('binds', {}); this.rebuild(); } }))),

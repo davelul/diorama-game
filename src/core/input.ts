@@ -30,6 +30,8 @@ const none: Binds = {
   interact: [], dash: [], q: [], r: [], ready: [], next: [], prev: [], cancel: [], pause: [], sell: [], ping: [], speed: [], camLeft: [], camRight: [], zoomIn: [], zoomOut: [],
   up: [], down: [], left: [], right: [], confirm: [], slot1: [], slot2: [], slot3: [], slot4: [], slot5: [], slot6: [], slot7: [], slot8: [], slot9: [], slot10: [],
 };
+/** No Ctrl, Alt or ⌘ here: held together with the other player's keys they are browser shortcuts (Ctrl+W closes the page). */
+const MODIFIER = /^(Control|Alt|Meta|OS)/;
 export const DEFAULT_BINDS: Record<Scheme, Binds> = {
   solo: {
     ...none, ...digits('Digit'),
@@ -46,7 +48,7 @@ export const DEFAULT_BINDS: Record<Scheme, Binds> = {
   right: {
     ...none, ...digits('Numpad'),
     up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
-    interact: ['Enter', 'NumpadEnter'], dash: ['ShiftRight', 'ControlRight'], q: ['Comma', 'NumpadDivide'], r: ['Period', 'NumpadMultiply'], ready: ['Backspace', 'NumpadAdd'],
+    interact: ['Enter', 'NumpadEnter'], dash: ['ShiftRight'], q: ['Comma', 'NumpadDivide'], r: ['Period', 'NumpadMultiply'], ready: ['Backspace', 'NumpadAdd'],
     next: ['Slash', 'NumpadDecimal'], cancel: ['Escape'], pause: ['Escape'], sell: ['Delete', 'NumpadSubtract'], ping: ['KeyM'], confirm: ['Enter', 'NumpadEnter'],
   },
 };
@@ -99,6 +101,8 @@ export class InputManager {
   invertCam = false;
   /** While a radial menu is open the right stick points at its items instead of turning the camera. */
   camLock = false;
+  /** Photo mode: a page is open, yet the stage still turns, pans, zooms and takes clicks. */
+  freeCam = false;
   /** Short click or tap on the stage (not a drag). Coordinates in CSS px. */
   onTap: ((x: number, y: number, kind: 'mouse' | 'touch') => void) | null = null;
   /** Mouse moved over the stage. */
@@ -114,11 +118,11 @@ export class InputManager {
   private keys = new Set<string>();
   private queue: Pulse[] = []; private presses = 0; private spent = -1;
   private handlers: ActionHandler[] = [];
-  private cam = { yaw: 0, zoom: 0 };
+  private cam = { yaw: 0, zoom: 0, pitch: 0, px: 0, py: 0 };
   private padPrev = new Map<number, boolean[]>();
   private padNav = new Map<number, { x: number; y: number; t: number }>();
   private touches = new Map<number, { x: number; y: number; sx: number; sy: number; t: number; moved: boolean }>();
-  private pinch = 0; private twist = 0;
+  private pinch = 0; private twist = 0; private mid = { x: 0, y: 0 };
   private drag: { id: number; x: number; y: number; sx: number; sy: number; btn: number; t: number; moved: boolean } | null = null;
   private off: (() => void)[] = [];
   private capture: ((code: string) => void) | null = null;
@@ -131,8 +135,8 @@ export class InputManager {
     on(stage, 'contextmenu', (e) => e.preventDefault());
     on(stage, 'pointerdown', (e: PointerEvent) => this.pdown(e)); on(window, 'pointermove', (e: PointerEvent) => this.pmove(e));
     on(window, 'pointerup', (e: PointerEvent) => this.pup(e)); on(window, 'pointercancel', (e: PointerEvent) => this.pup(e, true));
-    on(stage, 'wheel', (e: WheelEvent) => { e.preventDefault(); if (!this.menuMode) this.cam.zoom += Math.sign(e.deltaY) * Math.min(1, Math.abs(e.deltaY) / 60) * 0.06; }, { passive: false });
-    on(window, 'gamepaddisconnected', (e: GamepadEvent) => { this.padPrev.delete(e.gamepad.index); this.slots.forEach((s, i) => { if (s && ((s.device.kind === 'pad' && s.device.index === e.gamepad.index) || (s.device.kind === 'auto' && s.last === 'pad' && s.padIndex === e.gamepad.index))) this.onPadLost?.(i); }); });
+    on(stage, 'wheel', (e: WheelEvent) => { e.preventDefault(); if (this.camOk) this.cam.zoom += Math.sign(e.deltaY) * Math.min(1, Math.abs(e.deltaY) / 60) * 0.06; }, { passive: false });
+    on(window, 'gamepaddisconnected', (e: GamepadEvent) => { this.padPrev.delete(e.gamepad.index); this.slots.forEach((s, i) => { if (s && ((s.device.kind === 'pad' && s.device.index === e.gamepad.index) || (s.device.kind === 'auto' && s.last === 'pad' && s.padIndex === e.gamepad.index))) { this.letGo(s, i); this.onPadLost?.(i); } }); });
     stage.style.touchAction = 'none';
     (navigator as any).keyboard?.getLayoutMap?.().then((m: any) => { layout = m; }).catch(() => { /* not allowed in iframes */ });
     if (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) this.slots[0]!.last = 'touch';
@@ -180,8 +184,9 @@ export class InputManager {
   /** True for exactly one frame per press, even for presses shorter than a frame. */
   pressed(slot: number, a: Action): boolean { return !this.menuMode && !!this.slots[slot]?.pressed.has(a); }
   released(slot: number, a: Action): boolean { return !!this.slots[slot]?.released.has(a); }
-  /** Camera wishes since the last call: degrees of yaw, and a zoom factor to multiply with. */
-  takeCamera(): { yaw: number; zoom: number } { const c = { yaw: this.cam.yaw * (this.invertCam ? -1 : 1), zoom: Math.exp(this.cam.zoom) }; this.cam.yaw = 0; this.cam.zoom = 0; return c; }
+  /** Camera wishes since the last call: degrees of yaw, and a zoom factor to multiply with. Pitch (degrees) and pan (CSS px) only come in `freeCam`. */
+  takeCamera(): { yaw: number; zoom: number; pitch: number; px: number; py: number } { const c = { ...this.cam, yaw: this.cam.yaw * (this.invertCam ? -1 : 1), zoom: Math.exp(this.cam.zoom) }; this.cam = { yaw: 0, zoom: 0, pitch: 0, px: 0, py: 0 }; return c; }
+  private get camOk(): boolean { return !this.menuMode || this.freeCam; }
   /** Virtual button from the touch overlay or a HUD click. */
   virtual(slot: number, a: Action, down: boolean): void { const s = this.slots[slot]; if (!s) return; if (down === s.virt.has(a)) return; if (down) s.virt.add(a); else s.virt.delete(a); this.queue.push({ slot, action: a, down, repeat: false }); }
   tap(slot: number, a: Action): void { this.virtual(slot, a, true); this.virtual(slot, a, false); }
@@ -198,9 +203,25 @@ export class InputManager {
   }
   /** Rebinding: the next physical key pressed is handed to `cb` instead of the game. Escape cancels with ''. */
   captureKey(cb: (code: string) => void): () => void { this.capture = cb; return () => { if (this.capture === cb) this.capture = null; }; }
+  /** One key, one job, on both halves of the keyboard. Whoever loses its last key to `a` gets the one `a` had. */
   setBind(scheme: Scheme, a: Action, code: string): void {
-    const b = this.binds[scheme]; for (const k in b) if (k !== a && !(a === 'interact' && k === 'confirm')) b[k as Action] = b[k as Action].filter((c) => c !== code);
-    b[a] = [code, ...b[a].filter((c) => c !== code).slice(1)]; if (a === 'interact') b.confirm = [...new Set([code, 'Enter'])];
+    if (!code) return; const b = this.binds[scheme], had = b[a][0];
+    for (const sc of scheme === 'solo' ? ['solo'] as const : ['left', 'right'] as const) { const x = this.binds[sc]; for (const k in x) if (k !== 'confirm' && !(sc === scheme && k === a) && x[k as Action].includes(code)) { const left = x[k as Action].filter((c) => c !== code); x[k as Action] = left.length || !had || had === code ? left : [had]; } }
+    b[a] = [code, ...b[a].filter((c) => c !== code).slice(1)]; this.tieConfirm();
+  }
+  /** Menus and drafts take the interact key, and Enter whatever it is bound to: they can always be answered. */
+  private tieConfirm(): void {
+    const { solo, left, right } = this.binds, taken = Object.entries(left).filter(([k]) => k !== 'confirm').flatMap(([, v]) => v); left.confirm = [...left.interact];
+    solo.confirm = [...new Set(['Enter', ...solo.interact])]; right.confirm = [...new Set([...['Enter', 'NumpadEnter'].filter((c) => !taken.includes(c)), ...right.interact])];
+  }
+  /** Binds from a save: whatever does not make sense, or would leave an action without a key, falls back to the default. */
+  loadBinds(saved: unknown): void {
+    this.resetBinds(); if (!saved || typeof saved !== 'object') return;
+    for (const sc of ['solo', 'left', 'right'] as const) {
+      const from = (saved as Record<string, unknown>)[sc], b = this.binds[sc]; if (!from || typeof from !== 'object') continue;
+      for (const k in b) { const v = (from as Record<string, unknown>)[k]; if (!Array.isArray(v)) continue; const ok = v.filter((c): c is string => typeof c === 'string' && /^\w{1,24}$/.test(c) && !MODIFIER.test(c)).slice(0, 4); if (ok.length) b[k as Action] = ok; }
+    }
+    this.tieConfirm();
   }
   resetBinds(): void { this.binds = structuredClone(DEFAULT_BINDS); }
 
@@ -214,8 +235,9 @@ export class InputManager {
   }
   releaseAll(): void {
     this.keys.clear(); this.stick.active = false; this.stick.id = -1; this.drag = null; this.touches.clear();
-    this.slots.forEach((s, slot) => { if (!s) return; s.virt.clear(); for (const a of [...s.held]) this.queue.push({ slot, action: a, down: false, repeat: false }); });
+    this.slots.forEach((s, slot) => { if (s) this.letGo(s, slot); });
   }
+  private letGo(s: Slot, slot: number): void { s.virt.clear(); for (const a of [...s.held]) this.queue.push({ slot, action: a, down: false, repeat: false }); }
 
   private dispatch(p: Pulse): void {
     const s = this.slots[p.slot]; if (!s) return;
@@ -239,8 +261,7 @@ export class InputManager {
 
   private key(e: KeyboardEvent, down: boolean): void {
     const t = e.target as HTMLElement | null; const typing = !!t && (t.tagName === 'INPUT' && !/range|checkbox|radio/.test((t as HTMLInputElement).type) || t.tagName === 'TEXTAREA' || t.isContentEditable);
-    if (typing) return;
-    if (e.ctrlKey && e.code !== 'ControlRight' || e.metaKey || e.altKey) return;
+    if (down && (typing || e.ctrlKey || e.metaKey || e.altKey)) return;   // letting go always counts, or the hero walks on by himself
     if (this.capture && down) { e.preventDefault(); const c = this.capture; this.capture = null; c(e.code === 'Escape' ? '' : e.code); return; }
     let used = false; const press = ++this.presses;
     this.slots.forEach((s, slot) => {
@@ -268,7 +289,7 @@ export class InputManager {
       const [lx, ly] = st(g.axes[0] ?? 0, g.axes[1] ?? 0), [rx, ry] = st(g.axes[2] ?? 0, g.axes[3] ?? 0);
       if (lx || ly || rx || ry || now.some(Boolean)) { s.padIndex = g.index; this.setLast(slot, 'pad'); }
       if (this.onJoin && s.device.kind === 'auto' && now[9] && !prev[9]) this.onJoin({ kind: 'pad', index: g.index });
-      s.ax += lx; s.ay -= ly; s.rx = rx; s.ry = ry; if (!this.menuMode && !this.camLock) { this.cam.yaw += rx * 110 * dt; this.cam.zoom += ry * 0.9 * dt; }
+      s.ax += lx; s.ay -= ly; s.rx = rx; s.ry = ry; if (this.camOk && !this.camLock) { this.cam.yaw += rx * 110 * dt; this.cam.zoom += ry * 0.9 * dt; }
       const base = (this.presses += 20) - 20;   // one press number per button
       for (const k in PAD) { const a = k as Action; for (const b of PAD[a]!) { if (now[b] && !prev[b]) this.queue.push({ slot, action: a, down: true, repeat: false, press: base + b }); else if (!now[b] && prev[b]) this.queue.push({ slot, action: a, down: false, repeat: false }); } }
       if (this.menuMode) {
@@ -299,7 +320,7 @@ export class InputManager {
   }
   private pmove(e: PointerEvent): void {
     if (e.pointerType === 'touch') {
-      const t = this.touches.get(e.pointerId); if (!t) return; const px = t.x; t.x = e.clientX; t.y = e.clientY; if (Math.hypot(t.x - t.sx, t.y - t.sy) > 12) t.moved = true;
+      const t = this.touches.get(e.pointerId); if (!t) return; const px = t.x, py = t.y; t.x = e.clientX; t.y = e.clientY; if (Math.hypot(t.x - t.sx, t.y - t.sy) > 12) t.moved = true;
       const st = this.stick;
       if (st.active && st.id === e.pointerId) {
         let dx = t.x - st.ox, dy = t.y - st.oy; const l = Math.hypot(dx, dy);
@@ -307,11 +328,11 @@ export class InputManager {
         const m = Math.hypot(dx, dy) / st.r, dead = 0.14; const g = m < dead ? 0 : (m - dead) / (1 - dead) / (m || 1); st.x = (dx / st.r) * g; st.y = (dy / st.r) * g;
       }
       const free = [...this.touches.entries()].filter(([id]) => !(st.active && st.id === id)).map(([, v]) => v);
-      if (free.length === 1 && t.moved && !(st.active && st.id === e.pointerId) && !this.menuMode) this.cam.yaw -= (t.x - px) * 0.25;
-      else if (free.length === 2) {
+      if (free.length === 1 && t.moved && !(st.active && st.id === e.pointerId) && this.camOk) { this.cam.yaw -= (t.x - px) * 0.25; if (this.freeCam) this.cam.pitch += (t.y - py) * 0.2; }
+      else if (free.length === 2 && this.camOk) {
         const [a, b] = free; const d = Math.hypot(a.x - b.x, a.y - b.y), w = Math.atan2(b.y - a.y, b.x - a.x);
-        if (this.pinch) { this.cam.zoom -= Math.log(d / this.pinch); let r = w - this.twist; if (r > Math.PI) r -= 2 * Math.PI; if (r < -Math.PI) r += 2 * Math.PI; this.cam.yaw -= r / DEG; }
-        this.pinch = d; this.twist = w;
+        if (this.pinch) { this.cam.zoom -= Math.log(d / this.pinch); let r = w - this.twist; if (r > Math.PI) r -= 2 * Math.PI; if (r < -Math.PI) r += 2 * Math.PI; this.cam.yaw -= r / DEG; if (this.freeCam) { this.cam.px += (a.x + b.x) / 2 - this.mid.x; this.cam.py += (a.y + b.y) / 2 - this.mid.y; } }
+        this.pinch = d; this.twist = w; this.mid.x = (a.x + b.x) / 2; this.mid.y = (a.y + b.y) / 2;
       }
       return;
     }
@@ -319,17 +340,18 @@ export class InputManager {
     if (this.pointer.over) this.onHover?.(e.clientX, e.clientY);
     const d = this.drag; if (!d || d.id !== e.pointerId) return;
     if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 5) d.moved = true;
-    if ((d.btn === 2 || d.btn === 1) && d.moved && !this.menuMode) this.cam.yaw -= (e.clientX - d.x) * 0.28;
+    if (d.moved && this.freeCam) { if (d.btn === 0) { this.cam.yaw -= (e.clientX - d.x) * 0.28; this.cam.pitch += (e.clientY - d.y) * 0.2; } else { this.cam.px += e.clientX - d.x; this.cam.py += e.clientY - d.y; } }
+    else if ((d.btn === 2 || d.btn === 1) && d.moved && !this.menuMode) this.cam.yaw -= (e.clientX - d.x) * 0.28;
     d.x = e.clientX; d.y = e.clientY;
   }
   private pup(e: PointerEvent, cancelled = false): void {
     if (e.pointerType === 'touch') {
       const t = this.touches.get(e.pointerId); this.touches.delete(e.pointerId); this.pinch = 0;
       if (this.stick.id === e.pointerId) { this.stick.active = false; this.stick.id = -1; this.stick.x = this.stick.y = 0; }
-      if (t && !t.moved && !cancelled && performance.now() - t.t < 350 && !this.menuMode) this.onTap?.(e.clientX, e.clientY, 'touch');
+      if (t && !t.moved && !cancelled && performance.now() - t.t < 350 && this.camOk) this.onTap?.(e.clientX, e.clientY, 'touch');
       return;
     }
     this.pointer.down = false; const d = this.drag; this.drag = null;
-    if (d && !d.moved && !cancelled && d.btn === 0 && performance.now() - d.t < 400 && !this.menuMode) this.onTap?.(e.clientX, e.clientY, 'mouse');
+    if (d && !d.moved && !cancelled && d.btn === 0 && performance.now() - d.t < 400 && this.camOk) this.onTap?.(e.clientX, e.clientY, 'mouse');
   }
 }
