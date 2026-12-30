@@ -27,7 +27,7 @@ export const buildArt: ArtBuilder = async (ctx) => {
   const rig = lamp(ctx, group, b); thirteenth(b); const hi = ctx.quality.name === 'high' || ctx.quality.name === 'ultra', sheet = new Sheet(hi ? 3072 : 2048, hi ? 1.2 : 0.8), places = props(b, sheet, rng.fork('props')); await breathe();
   const moths = specimens(ctx, group, b, sheet), tubeOf = glue(ctx, group, b), fire = flame(ctx, group, places.flame); spectacles(group, b); pigment(ctx, group, b, sheet); steam(ctx, group, places.steam); coffeeTop(group); tug(b); group.add(sheet.mesh('labels')); await breathe();
   const built = b.build(); group.add(built.group); built.install(engine); const pull = built.nodes.tug, home = pull.position.clone(), moving = [moths, tubeOf, fire]; tubeOf.puddle(0.35, 0);
-  let key = false;
+  const mine = [...bin]; bin.clear(); let key = false;
   return {
     group, atmosphere: HOURS, wind: { dir: 200, strength: 0.05, gust: 0.1 },
     update(dt, t, day, night) {
@@ -40,7 +40,7 @@ export const buildArt: ArtBuilder = async (ctx) => {
       if (phase === 'active') tape.wave.set(tape.length - 2 - p * 46, 1.5 * Math.min(1, p * 12) * (1 - p * 0.55), 2.6, 0); else tape.wave.y = 0;
     },
     onLamp(hp, age) { rig.health(hp, age); },
-    dispose() { built.dispose(); group.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (m?.isShaderMaterial) m.dispose(); }); for (const x of bin) x.dispose(); bin.clear(); },
+    dispose() { built.dispose(); group.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (m?.isShaderMaterial) m.dispose(); }); for (const x of mine) x.dispose(); },
     beauty: [
       { pos: [10, 23, 51], look: [-2.5, 5.2, -11], fov: 35, day: 0.66, aperture: 0.42 },
       { pos: [-1.9, 1.7, 17.4], look: [11.8, 3.2, -4], fov: 36, day: 0.3, focus: 6.2, aperture: 0.6 },
