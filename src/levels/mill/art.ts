@@ -89,7 +89,7 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
     onMech(_i, p) { phase = p; }, onLamp(h, age) { hp = h; if (age < hit) hit = age; },
     dispose() { setBend(7, 0, -999, 0, 0); for (const f of off) f(); built.dispose(); },
     beauty: [
-      { pos: [-8.7, 6.8, 27.1], look: [3, 6.5, -9], fov: 30, day: 0.48, focus: 37, aperture: 0.35 },
+      { pos: [-8.7, 6.8, 27.1], look: [3, 6.5, -9], fov: 30, day: 0.48, focus: 35, aperture: 0.2 },
       { pos: [5.9, 3.0, 13.2], look: [2.7, 4.3, 3], fov: 34, day: 0.4, focus: 5.5, aperture: 0.55 },
       { pos: [11.2, 1.75, 4.6], look: [18.2, 2.1, 0.5], fov: 37, day: 0.31, focus: 7.6, aperture: 0.35 },
       { pos: [25.5, 8.2, 24.5], look: [2.2, 7.2, -9], fov: 30, day: 0.45, focus: 34, aperture: 0.35 },
