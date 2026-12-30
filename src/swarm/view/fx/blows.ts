@@ -106,7 +106,7 @@ export const blows: MakeSystem = (c0) => {
     const p = e.pts; if (p.length < 2 || !kit.near(p[0][0], p[0][1], 12)) return; const src = e.src ?? 'leyden', q = kit.loud(e.by), ink = src === 'quill', c1 = ink ? VIOLET : src === 'relic' ? col('#bfe0ff') : e.evolved ? col('#c8b8ff') : SKY;
     for (let i = 0; i + 1 < p.length && bolts < 26; i++) { bolts++; const [ax, az] = p[i], [bx, bz] = p[i + 1], ay = kit.y(ax, az) + 0.9, by = kit.y(bx, bz) + 0.6; if (ink) { core.streak(ax, ay, az, bx, by, bz, 0.13 * q, c1, 0.22); if (i < 5) core.puff(P.drop, some(2), bx, by, bz, 1.6, 2, 0.1, 1.1, VIOLET, LILAC); } else { core.bolt(ax, ay, az, bx, by, bz, c1, (e.evolved ? 0.12 : 0.085) * q, 0.24, kit.busy > 0.5 ? 0 : 1); if (i < 6) core.sprites.emit(P.zap, bx, by, bz, 0, 0, 0, 0.85); } }
     if (!ink) { // the evolved one falls from the sky onto the first
-      if (e.evolved) { const [x, z] = p[1] ?? p[0], y = kit.y(x, z); core.bolt(x + rnd(-2, 2), y + 13, z - 1.5, x, y + 0.2, z, WHITE, 0.17 * q, 0.3, 2); kit.ring(x, z, 1.9, SKY, 0.3, WHITE, 1).a = q; core.sprites.emit(P.crit, x, y + 0.6, z, 0, 1, 0, 1.15, col('#f0f4ff'), col('#5a6aff')); core.decals.add(D.SCORCH, x, z, 0.9, col('#3a3a5a'), 2, { alpha: 0.7 }); }
+      if (e.evolved) { const [x, z] = p[1] ?? p[0], y = kit.y(x, z); core.bolt(x + rnd(-2, 2), y + 13, z - 1.5, x, y + 0.2, z, WHITE, 0.17 * q, 0.3, 2); kit.ring(x, z, 1.9, SKY, 0.3, WHITE, 1).a = q; core.sprites.emit(P.crit, x, y + 0.6, z, 0, 1, 0, 1.15, col('#f0f4ff'), col('#5a6aff')); core.decals.add(D.SCORCH, x, z, 0.9, col('#3a3a5a'), 0.7, { alpha: 0.6 }); }
       core.flash(p[0][0], kit.y(p[0][0], p[0][1]) + 1.4, p[0][1], '#9cc4ff', 9 * q, 9, 0.16); }
   }
 
