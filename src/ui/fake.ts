@@ -14,7 +14,7 @@ export function fakeState(def: LevelDef, players = 1): GameState {
     tick: 0, time: 100, levelId: def.id, mode: 'campaign', difficulty: 'proper', seed: 1, mutators: [], phase: 'build', wave: 4, waves: def.waveCount, buildT: 18.4, ready: new Array(players).fill(false), day: 0.3, gold: 236, goldEarned: 700, dim: 0, lampShield: 0,
     lampHp: 86, lampMaxHp: 100, lampHitT: -99, lamp: { level: 0, poured: 0, cost: 110, r: 0, spare: false }, gates: [...def.paths, ...def.airPaths].map(() => ({ next: 'beetle' as const, eta: 20, left: 12, boss: false })), canCall: false, heroes: Array.from({ length: players }, (_, i) => hero(i, HERO_IDS[i], names[i])), enemies: [], towers: [], projectiles: [], pickups: [], soldiers: [], zones: [], mechs: def.mechs.map((m) => ({ id: m.id, cd: 0, cdMax: m.cd, warnT: 0, activeT: 0, uses: 0 })), draft: null, waveLeft: 14, waveSize: 32, bossId: 0,
     nextWave: [{ enemy: 'beetle', count: 12, path: 0 }, { enemy: 'silverfish', count: 18, path: 0 }, { enemy: 'moth', count: 4, path: 0 }], speed: 1, stars: 0, score: 0,
-    plots: def.plots.map(() => ({ want: '' as const, branch: '' as const, up: false, poured: 0, cost: 0 })), prices: { build: 1, upgrade: 1, sell: 0.75 }, unlocked: TOWER_IDS.filter((t) => !['musicbox', 'leyden'].includes(t)),
+    plots: def.plots.map(() => ({ want: '' as const, branch: '' as const, up: false, poured: 0, cost: 0 })), prices: { build: 1, upgrade: 1, sell: 0.75, lamp: 1 }, unlocked: TOWER_IDS.filter((t) => !['musicbox', 'leyden'].includes(t)),
     stats: { kills: 214, leaked: 3, built: 7, time: 741, byType: {}, perfect: 4, lampDmg: 14, lampBy: { beetle: 9, moth: 5 }, bosses: 1, elites: 2, sold: 0, early: 3, mechs: 2, spent: 460, stolen: 12, freed: 2, oil: 6 },
   } as GameState;
 }

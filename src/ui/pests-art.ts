@@ -1,13 +1,13 @@
 /**
- * Hand-coloured engravings of the pests, drawn from above like a pinned specimen (96×96). `w` paths are watercolour washes:
- * tinted on paper, turned into plain tone on enamel. At small sizes CSS hides hatching and fattens the line.
+ * The pests as ink drawings, seen from above like a pinned specimen (96×96). `w` shapes are flat colour with a hard-edged shade
+ * laid over them; the shade is left out where drawings are small, and CSS fattens the line there.
  */
 import type { EnemyId } from '@/sim/types';
 import { draw } from './icons';
 
 const { p, f, k, s, c } = draw;
-const w = (d: string): string => `<path class="w" d="${d}"/>`;
-const wc = (x: number, y: number, r: number): string => `<circle class="w" cx="${x}" cy="${y}" r="${r}"/>`;
+const w = (d: string): string => `<path class="w" d="${d}"/><path class="sh" d="${d}"/>`;
+const wc = (x: number, y: number, r: number): string => `<circle class="w" cx="${x}" cy="${y}" r="${r}"/><circle class="sh" cx="${x}" cy="${y}" r="${r}"/>`;
 /** mirror the right half onto the left */
 const m = (x: string): string => `${x}<g transform="matrix(-1 0 0 1 96 0)">${x}</g>`;
 /** half contour that starts and ends on the axis: wash + outline without a seam */
@@ -56,8 +56,8 @@ const ART: Record<EnemyId, string> = {
 };
 /** Watercolour tint per species. */
 export const PEST_WASH: Record<EnemyId, string> = {
-  silverfish: '#8fa3a8', beetle: '#a5793f', dustbunny: '#9d968c', dustling: '#9d968c', moth: '#c9a45a', pillbug: '#6f7f8a', ant: '#7a3f28', earwig: '#8b4a24', larva: '#8c8f6a', woodworm: '#7b5230',
-  weevil: '#5f7a55', mold: '#7fa08c', hornet: '#d29a2c', stag: '#5b3626', spiderling: '#8a7158', spider: '#6d543f', centipede: '#a34a2a', mouse: '#9a8672', hawkmoth: '#b98336',
+  silverfish: '#9fc6dc', beetle: '#e8a13c', dustbunny: '#b9b4c9', dustling: '#cdc8da', moth: '#f2cd6b', pillbug: '#7d95bf', ant: '#d1573c', earwig: '#c96a2e', larva: '#b9cf78', woodworm: '#b57842',
+  weevil: '#6fb068', mold: '#86cdb4', hornet: '#ffc22e', stag: '#8d4a5e', spiderling: '#a58ac2', spider: '#7a5da8', centipede: '#ef6a43', mouse: '#c9b2a4', hawkmoth: '#e58f3a',
 };
 /** `small` for wave previews and list rows, otherwise the full plate. */
 export const pestArt = (id: EnemyId, small = false): string => `<svg class="ico pest${small ? ' sm' : ''}" style="--wash:${PEST_WASH[id]}" viewBox="${id === 'spiderling' && small ? '18 18 60 64' : id === 'dustling' && small ? '18 14 60 64' : '0 0 96 96'}" aria-hidden="true" focusable="false">${ART[id]}</svg>`;

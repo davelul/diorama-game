@@ -57,9 +57,13 @@ const T: Record<string, string> = {
   lever: b('M8 34h32v8H8Z') + p('M20 34 33 11') + o(34.5, 8, 5) + p('M14 34c0-8 20-8 20 0') + k('M13 38h22'),
   friends: o(16, 13, 6) + o(33, 13, 6) + b('M4 41c0-9 4-15 12-15 4 0 6 2 8 5 2-3 5-5 9-5 8 0 12 6 12 15Z') + s('M24 40l-4.500-4.200c-2.500-2.500 1.500-6 4.500-2.800 3-3.200 7 .300 4.500 2.800Z'),
 };
+const TINT: Record<string, string> = {
+  arrowhead: 's', grain: 'n', shoe: 'n', log: 'nw', thimble: 's', pocket: 'by', whetstone: 's', match: 'r|y', watch: 'w', button: 'r', needle: 's', feather: 'b', bounce: 'y|r', lavender: '|p', baton: 'r', thorn: '|g', stamp: 'nr', sock: 'r', pinned: 'yr', metronome: 'n|y', key: 'y', hands: 'k', bead: 'p', crane: 'wb', gold: 'y', echo: 'y', curtain: 'r', clock: 'nwy',
+  glue: 'r', purse: 'p|y', magnet: 'r', screwdriver: 'y', dice: 'w', clover: 'g', glass: 'b', candle: 'wy', shelf: 'rbyg', broom: 'y', figures: 'kkkbr', dustpan: 's', plot: 'gr', toolbox: 'r', coins: 'y', lever: 'sr', friends: 'kkb|r', snowflake: 'b',
+};
 /** Accepts any `icon` key from the content tables; falls back to a plain button so nothing is ever blank. */
 export function thingIcon(key: string, cls = ''): string {
-  if (T[key]) return wrap(T[key], cls);
+  if (T[key]) return wrap(T[key], cls, TINT[key]);
   if (key === 'tower') return towerIcon('watch', '', cls);
   if (key === 'hand') return icon('hand', cls);
   if (hasUiIcon(key)) return icon(key, cls);

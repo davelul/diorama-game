@@ -1,6 +1,7 @@
 /**
- * One engraved hand for every pictogram. 48×48 grid, round 2-unit burin line, tone (`f`) at low opacity, hatching (`k`) as
- * hairlines that disappear at small sizes. Everything is drawn in currentColor so enamel, brass and paper can recolour it.
+ * One hand for every pictogram: an ink line on a 48×48 grid around flat colour (`f`) with a hard-edged shade, a few thin inner
+ * lines (`k`) that disappear at small sizes, and solid marks (`s`). The line is currentColor; the colours are given per drawing
+ * by a short code (`TINT`): one letter per filled shape, and after a bar one per solid mark. Letters: patterns.ts, CEL.
  */
 import type { HeroId, TowerId } from '@/sim/types';
 
@@ -20,8 +21,9 @@ const UI = {
   coin: o(24, 24, 17) + c(24, 24, 12.5, 'k') + c(20, 20, 2, 's') + c(28, 20, 2, 's') + c(20, 28, 2, 's') + c(28, 28, 2, 's') + k('M10 30a15.500 15.500 0 0 0 9 9M38 18a15.500 15.500 0 0 0-9-9'),
   heart: b('M24 40C11 31 7 24.500 7 18.200 7 12.600 11 9 15.600 9c3.600 0 6.600 1.900 8.400 5.200C25.800 10.900 28.800 9 32.400 9 37 9 41 12.600 41 18.200 41 24.500 37 31 24 40Z') + k('M12 19c0-3 1.800-5 4.500-5M27 34l8-8M30 34l7-7'),
   star: b(STAR) + k('M24 6.500V24M24 24l17.500-4.800M24 24l10.800 15.600M24 24 13.200 39.600M24 24 6.500 19.200'),
-  starSolid: s(STAR),
+  starSolid: b(STAR),
   lamp: b('M17 19c-2.500 2.600-3.500 5-3.500 8 0 3.600 2 6.300 4.500 8h12c2.500-1.700 4.500-4.400 4.500-8 0-3-1-5.400-3.500-8') + p('M17 19c0-5 2-6.500 2-11h10c0 4.500 2 6 2 11M15 40h18M18 35v5M30 35v5') + s('M24 17c3 3.500 4.300 5.800 4.300 8.500a4.300 4.300 0 0 1-8.600 0c0-2.700 1.300-5 4.300-8.500Z') + k('M16.500 27c.300 2.200 1.200 4 2.700 5.500'),
+  oil: b('M24 5c8 10.500 13 16.500 13 24a13 13 0 0 1-26 0C11 21.500 16 15.500 24 5Z') + k('M31 27c.500 4-1.500 7-5 8.500') + s('M17.500 27c.300-3.500 2-6.500 4-9.500-.500 4-1 7-1 10a1.500 1.500 0 0 1-3-.500Z'),
   flame: b('M24 6c8 9 12 14.500 12 21.500A12 12 0 0 1 24 40a12 12 0 0 1-12-12.500C12 20.500 16 15 24 6Z') + p('M24 23c3.300 3.800 5 6.200 5 9.200a5 5 0 0 1-10 0c0-3 1.700-5.400 5-9.200Z'),
   shield: b('M24 6l15 5v11c0 9.500-5.800 16-15 20C14.800 38 9 31.500 9 22V11Z') + k('M24 10v28M28 13v21M32 14.500v16M36 16v9'),
   wave: p('M5 33c6 0 7-5 10-10s6-10 13-10c6 0 11 4.500 11 10 0 4-3 6.500-6.500 6.500S27 27 27 24.200c0-2.200 1.500-3.700 3.500-3.700') + p('M27 34h16M5 40h38') + k('M12 33c4-1 5.500-5 8-9.500'),
@@ -48,8 +50,12 @@ const UI = {
   plus: p('M24 9v30M9 24h30'), minus: p('M9 24h30'),
   copy: b('M16 15h22v26H16Z') + p('M11 34V7h21') + k('M21 22h12M21 27h12M21 32h8'),
   link: p('M21 28l8-9M18 21l-6 6.500a7 7 0 0 0 10 10l5-5.500M29 27l6-6.500a7 7 0 0 0-10-10l-5 5.500'),
-  people: c(17, 16, 6) + c(32, 18, 5) + b('M5 39c0-8 5-12.500 12-12.500S29 31 29 39Z') + p('M32 28c6 0 10.500 4 10.500 11H34'),
-  person: c(24, 15, 7.5) + b('M9 41c0-9 6-14 15-14s15 5 15 14Z'),
+  people: o(32, 18, 5) + b('M32 28c6 0 10.500 4 10.500 11H29') + o(17, 16, 6) + b('M5 39c0-8 5-12.500 12-12.500S29 31 29 39Z'),
+  invite: o(19, 16, 7.5) + b('M5 41c0-9 5.500-13.500 14-13.500 4 0 7.300 1 9.700 3V41Z') + p('M38 24v14M31 31h14'),
+  web: p('M24 5v38M7.500 14.500l33 19M40.500 14.500l-33 19') + p('M24 12c2 4 6 6 10.500 6-2 4-2 8 0 12-4.500 0-8.500 2-10.500 6-2-4-6-6-10.500-6 2-4 2-8 0-12 4.500 0 8.500-2 10.500-6Z') + k('M24 18c1 2 3 3 5.200 3-1 2-1 4 0 6-2.200 0-4.200 1-5.200 3-1-2-3-3-5.200-3 1-2 1-4 0-6 2.200 0 4.200-1 5.200-3Z'),
+  sting: b('M14 5c8 0 15 5 18 13l10 25L20 27C13 22 10 13 14 5Z') + s('M42 43 31 33l5-3Z') + k('M20 12c5 2 8 6 9.500 11M17 17c3 4 7 7 11 9'),
+  thief: b('M5 16c6-3 12-1 19 1 7-2 13-4 19-1 1 8-3 16-10 16-5 0-6-4-9-4s-4 4-9 4C8 32 4 24 5 16Z') + s('M11 21c4-1 7 1 8 4-4 1.500-7 0-8-4ZM37 21c-4-1-7 1-8 4 4 1.500 7 0 8-4Z') + p('M43 17l3-4M42 21l5 0'),
+  person: o(24, 15, 7.5) + b('M9 41c0-9 6-14 15-14s15 5 15 14Z'),
   globeNet: c(24, 24, 17) + p('M7 24h34M24 7c-6 5-8.500 10.500-8.500 17S18 36 24 41c6-5 8.500-10.500 8.500-17S30 12 24 7') + k('M10 15.500h28M10 32.500h28'),
   book: b('M24 12c-4-3-9-4-17-4v29c8 0 13 1 17 4 4-3 9-4 17-4V8c-8 0-13 1-17 4Z') + p('M24 12v29') + k('M11 15c4 .2 7 .8 9 2M11 21c4 .2 7 .8 9 2M11 27c4 .2 7 .8 9 2M37 15c-4 .2-7 .8-9 2M37 21c-4 .2-7 .8-9 2'),
   drawer: b('M6 10h36v28H6Z') + p('M6 24h36M20 17h8M20 31h8') + k('M10 13v8M38 13v8M10 27v8M38 27v8'),
@@ -89,7 +95,7 @@ const UI = {
   strike: p('M6 42 26 22') + b('M26 22c-3-6 1-11 5-17 0 5 3 6 6 9 4 5 2 12-3 14-4 1.500-7-1-8-6Z') + k('M4 30l9-9M3 22l7-7M14 42l8-8') + s('M31 24c-1.500-3 .500-5 2-7 1.500 2 3 4 2 6.500-.800 1.800-3 2-4 .500Z'),
   bonfire: b('M24 5c7 8 10 11.500 10 17.500A10 10 0 0 1 24 33a10 10 0 0 1-10-10.500C14 16.500 17 13 24 5Z') + s('M24 18c3 3.500 4 5.500 4 8a4 4 0 0 1-8 0c0-2.500 1-4.500 4-8Z') + p('M8 42l32-9M8 33l32 9') + k('M5 24c0 4 1 6 3 8M43 24c0 4-1 6-3 8'),
   stitch: p('M39 9 21 27') + b('M21 27l-4.500 1.500L18 24 37 6.500a2.600 2.600 0 0 1 4 3.700Z') + p('M39 9c-12-4-26-2-29 6s8 8 8 13-9 4-11 9 6 7 12 4') + k('M25 38h5M33 38h5M41 38h3'),
-  patchwork: b('M24 40C11 31 7 24.500 7 18.200 7 12.600 11 9 15.600 9c3.600 0 6.600 1.900 8.400 5.200C25.800 10.900 28.800 9 32.400 9 37 9 41 12.600 41 18.200 41 24.500 37 31 24 40Z') + p('M17 19h14v12H17Z') + k('M15 22h4M15 27h4M29 22h4M29 27h4M21 17v4M26 17v4M21 29v4M26 29v4'),
+  patchwork: b('M24 40C11 31 7 24.500 7 18.200 7 12.600 11 9 15.600 9c3.600 0 6.600 1.900 8.400 5.200C25.800 10.900 28.800 9 32.400 9 37 9 41 12.600 41 18.200 41 24.500 37 31 24 40Z') + b('M17 19h14v12H17Z') + k('M15 22h4M15 27h4M29 22h4M29 27h4M21 17v4M26 17v4M21 29v4M26 29v4'),
   steady: c(24, 24, 15) + c(24, 24, 7) + c(24, 24, 1.8, 's') + p('M24 4v9M24 35v9M4 24h9M35 24h9'),
   bow: p('M14 5c18 6 18 32 0 38') + p('M14 5 9 24l5 19') + p('M9 24h30') + s('M36 19.500 45 24l-9 4.500 2-4.500Z') + p('M9 24l-4-3M9 24l-4 3'),
 } as const;
@@ -131,17 +137,27 @@ const BRANCHES: Record<string, string> = {
 };
 const HEROES: Record<HeroId, string> = {
   // cameo busts, facing right
-  linnea: b('M9 43c0-7 4-10 9-12-6-6-8-20 6-26 9 3 14 11 13 19-1 4-3 5-4 8 4 2 7 5 7 11Z') + p('M24 11c-5 4-6 13-1 18 3 2 7 2 9 1 1-2 2-4 2-6l2.500-1L34 18c0-4-4-7-10-7Z') + c(30, 19, 1.5, 's') + p('M30 26h3') + k('M20 9c-5 5-6 14-2 20M15 36c5 3 14 3 19 0M13 40c7 3 16 3 23 0'),
-  tinn: b('M14 21V6c4-3 14-3 18 0v15Z') + p('M12 21h25') + p('M15 21v6c0 5 4 8 9 8s8-3 8-7l2.500-1L32 23') + c(28, 25.500, 1.5, 's') + b('M7 43c0-6 5-9 12-9.500l4 4 5-4C35 34 40 37 40 43Z') + p('M24 37.500V43') + c(23, 13, 2.8, 's') + k('M29 8v11M15 40h5M28 40h6') + p('M26 30.500c1.500.800 3.500.500 5-.500'),
+  linnea: b('M9 43c0-7 4-10 9-12-6-6-8-20 6-26 9 3 14 11 13 19-1 4-3 5-4 8 4 2 7 5 7 11Z') + b('M24 11c-5 4-6 13-1 18 3 2 7 2 9 1 1-2 2-4 2-6l2.500-1L34 18c0-4-4-7-10-7Z') + c(30, 19, 1.5, 's') + p('M30 26h3') + k('M20 9c-5 5-6 14-2 20M15 36c5 3 14 3 19 0M13 40c7 3 16 3 23 0'),
+  tinn: b('M15 21v6c0 5 4 8 9 8s8-3 8-7l2.500-1L32 23v-2Z') + b('M14 21V6c4-3 14-3 18 0v15Z') + p('M12 21h25') + c(28, 25.500, 1.5, 's') + b('M7 43c0-6 5-9 12-9.500l4 4 5-4C35 34 40 37 40 43Z') + p('M24 37.500V43') + c(23, 13, 2.8, 's') + k('M29 8v11M15 40h5M28 40h6') + p('M26 30.500c1.500.800 3.500.500 5-.500'),
   flint: b('M23 3c3 4 11 6 12 14 .700 6-2 11-4 13-5 3-13 1-15-4C13 20 14 9 23 3Z') + c(28.5, 19, 1.5, 's') + p('M27 25.500c2 .800 3.500.300 5-.500') + b('M20 31h9v5c5 0 8 3 9 7H11c1-4 4-7 9-7Z') + k('M19 12c-2 3-2.500 7-1.500 11M23 8c-1 2-1.500 3-1.500 5'),
   naal: o(17, 8, 5) + b('M16 13c-5 4-5 12-1 17 4 3 11 4 14 1l1.500-5 2.500-1-3-6c0-5-7-10-14-6Z') + c(26, 21, 1.5, 's') + p('M25 28c1.500.600 3 .400 4-.400') + b('M9 43c1-7 5-10 10-11l8 1c5 1 9 4 10 10Z') + p('M41 4 30 17M41 4c5 7-5 9-3 16') + k('M14 17c5-3 10-3 14 1M14 38c6 3 13 3 19 0'),
 };
 export const ABILITY_ICON: Record<HeroId, { q: UiIcon; r: UiIcon }> = { linnea: { q: 'arrowrain', r: 'hunt' }, tinn: { q: 'punchbolt', r: 'holdline' }, flint: { q: 'strike', r: 'bonfire' }, naal: { q: 'stitch', r: 'patchwork' } };
 
-const wrap = (inner: string, cls = '', vb = '0 0 48 48'): string => `<svg class="ico ${cls}" viewBox="${vb}" aria-hidden="true" focusable="false">${inner}</svg>`;
-export const icon = (n: UiIcon, cls = ''): string => wrap(UI[n], cls);
-export const towerIcon = (t: TowerId, branch: '' | 'a' | 'b' = '', cls = ''): string => wrap((branch && BRANCHES[`${t}:${branch}`]) || TOWERS[t], cls);
-export const heroIcon = (x: HeroId, cls = ''): string => wrap(HEROES[x], cls);
+/** colours: see the head of this file. What is not listed is white with ink marks. */
+const TINT: Record<string, string> = {
+  coin: 'y', heart: 'r', star: 'w', starSolid: 'y', lamp: 'w|y', oil: 'y|w', flame: 'y', shield: 'b', crown: 'y', hourglass: 'w|y', bell: 'y', hammer: 's', sell: 'n', up: 'y', ff: 'y', play: 'y', ping: 'r|w', mech: 's', lock: 'y', gear: 's', people: 'kbkr', person: 'kb', invite: 'kb',
+  book: 'w', drawer: 'n', cabinet: 'n', trophy: 'y', wrench: 's', camera: 's|r', sound: 'b', mute: 's', sun: 'y', moon: 'y', home: 'r', flag: 'r', pin: 'r', warn: 'y', leaf: 'g', pad: 's', sting: 'y', thief: 'i|w', arrowrain: '|b', hunt: 'b', punchbolt: '|y', holdline: 'r', strike: 'y|r', bonfire: 'r|y', stitch: 's', patchwork: 'rb', bow: '|y', steady: '|r',
+  watch: 'wnr', thimble: 'sr', globe: 'bn|w', lens: 'b|n', leyden: 'b|y', lavender: 'n|p', toybox: 'by', musicbox: 'n', moneybox: 'k', pins: 'ry|w',
+  'watch:a': 'n|r', 'watch:b': 'r|y', 'thimble:a': 's', 'thimble:b': 's', 'globe:a': 'b', 'globe:b': 'b', 'lens:a': 'b', 'lens:b': 'y|w', 'leyden:a': 'b|y', 'leyden:b': 'y', 'lavender:a': 'p', 'lavender:b': 'p', 'toybox:a': 'ir', 'toybox:b': 'r|n', 'musicbox:a': 'kpk', 'musicbox:b': 'y', 'moneybox:a': 'w', 'moneybox:b': 'r', 'pins:a': '|g', 'pins:b': 'y',
+  linnea: 'ck', tinn: 'kcc|y', flint: 'yc', naal: 'nkc',
+};
+const tint = (inner: string, code: string): string => { const [a, z] = code.split('|'); let i = 0, j = 0; const any = inner.includes('class="f"'); return inner.replace(/class="([fs])"/g, (_, t: string) => (t === 'f' ? `class="f c${a[Math.min(i++, a.length - 1)] ?? 'w'}"` : z ? `class="s ${z[Math.min(j++, z.length - 1)]}"` : any ? 'class="s d"' : 'class="s"')); };
+/** every drawing passes through here; `code` as in TINT */
+const wrap = (inner: string, cls = '', code = 'w', vb = '0 0 48 48'): string => `<svg class="ico${inner.includes('class="f"') ? '' : ' ln'}${cls ? ' ' + cls : ''}" viewBox="${vb}" aria-hidden="true" focusable="false">${tint(inner, code)}</svg>`;
+export const icon = (n: UiIcon, cls = ''): string => wrap(UI[n], cls, TINT[n]);
+export const towerIcon = (t: TowerId, branch: '' | 'a' | 'b' = '', cls = ''): string => { const key = branch && BRANCHES[`${t}:${branch}`] ? `${t}:${branch}` : t; return wrap(BRANCHES[key] ?? TOWERS[t], cls, TINT[key]); };
+export const heroIcon = (x: HeroId, cls = ''): string => wrap(HEROES[x], cls, TINT[x]);
 export const UI_ICONS = Object.keys(UI) as UiIcon[];
 export const hasUiIcon = (n: string): n is UiIcon => n in UI;
 /** For icon sets that live in other files (charms, pests, perks) and share this hand. */
