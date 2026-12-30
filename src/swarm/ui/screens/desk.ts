@@ -61,7 +61,7 @@ export class DeskScreen extends Screen {
       h('dl.nd-hs', null, h('div', null, h('dt', null, el(sign('heart', 'sm')), t(D.health)), h('dd.num', null, String(F.hp))), h('div', null, h('dt', null, el(passiveIcon('slippers', 'sm')), t(D.pace)), h('dd.num', null, `${Math.round((F.speed / 6) * 100)}\u00a0%`))), ribbons));
     return h('section.nd-who', null, figs, head, h('article.pnl.paper.nd-figp', null, h('div.scroll.cue', null, lock, h('ul.nd-abl', null, line(weaponIcon(W), t(D.weapon), t(weaponName(W)), t(F.trait)), line(ultIcon(hero), t(D.great), t(F.ult.name), t(F.ult.desc))), h('h3', null, t(D.traits), h('small', null, t(D.wear))), trait(1), trait(2))));
   }
-  private locked(text: string, e: ErrandDef | null = null): HTMLElement { return h('div.nd-locked', null, el(icon('lock')), h('div', null, h('small', null, t(N.desk.opensWith)), h('p', null, text, e && !e.secret && e.goal > 1 ? h('b.num', null, ` ${count(this.ui.store.data.swarm, e)}`) : null))); }
+  private locked(text: string, e: ErrandDef | null = null): HTMLElement { return h('div.nd-locked', null, el(icon('lock')), h('div', null, h('small', null, t(N.desk.opensWith)), h('p', null, text, e && !e.secret && e.goal > 1 ? h('b.num', null, ` ${count(this.ui.store.data.swarm, e).replace(/ /g, '\u00a0')}`) : null))); }
   // ------------------------------------------------------------------------------------------------ where
   private where(): HTMLElement {
     const D = N.desk, p = this.ui.store.data.swarm, open = openStages(p), at = this.place, isDay = this.mode === 'daily', def = stageDef(at), built = hasStage(at) && !!def, lit = open.includes(at) || isDay, b = p.best[at], won = p.nights[at] ?? 0, top = nightOpen(p, at), end = p.endless[at], sec = p.secrets.includes(at);

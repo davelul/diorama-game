@@ -40,7 +40,7 @@ export class Hints extends View {
   protected build(): void { this.p = h('p'); this.root.append(this.p, h('button.hx', { tabindex: -1, on: { click: () => this.done() } }, t(N.hints.gotIt))); if (this.cur) this.write(); }
   private write(): void {
     const T = N.hints, touch = isTouch(this.c), k = this.cur!, i = this.c.input, keys = i && i.device(0) !== 'pad' ? (['up', 'left', 'down', 'right'] as const).map((a) => keyCap(this.c, a)).join('') : i ? '<span class="key pad wide">L</span>' : '';
-    const s = k === 'hurt' ? (touch ? T.hurtTouch : T.hurt) : k === 'auto' ? T.auto : touch ? T.dashTouch : T.dash; this.p.replaceChildren(richText(t(s), { move: keys, dash: keyCap(this.c, 'dash') }));
+    const s = k === 'hurt' ? (touch ? T.hurtTouch : T.hurt) : k === 'auto' ? T.auto : touch ? T.dashTouch : T.dash; this.p.replaceChildren(richText(t(s), { move: keys, dash: keyCap(this.c, 'dash'), ult: keyCap(this.c, 'r') }));
   }
   private show(k: 'hurt' | 'auto' | 'dash'): void { this.cur = k; this.age = 0; this.write(); this.root.hidden = false; replay(this.root, 'in'); }
   /** the player has done it, or says so */ done(k = this.cur): void { if (!k || k !== this.cur) return; this.c.ui?.store.once(`night:${k}`); this.cur = null; this.root.hidden = true; this.wait = 3; }
