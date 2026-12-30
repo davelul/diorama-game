@@ -29,11 +29,11 @@ export function breeze(n = 6): THREE.Mesh {
   const a = new Float32Array(n * 2), R = new Rng('breeze'); for (let i = 0; i < n; i++) { a[i * 2] = (i + R.range(0, 0.6)) / n; a[i * 2 + 1] = R.next(); } g.setAttribute('aS', new THREE.InstancedBufferAttribute(a, 2)); g.instanceCount = n;
   return fx(g, new THREE.ShaderMaterial({ ...over, side: THREE.DoubleSide, uniforms: { ...CEL_UNIFORMS, uTime: U.uTime, uWind: U.uWind, uNight: U.uNight },
     vertexShader: /* glsl */`attribute vec2 aS; uniform float uTime; uniform vec4 uWind; varying vec3 v; float h1(float x){ return fract(sin(x*91.7 + 3.1)*4375.5); }
-      vec3 way(float s, vec2 d, vec2 o, float e){ float L = 17.0, c = smoothstep(0.52, 0.86, s)*6.2832, r = 0.62 + 0.4*e; vec2 sd = vec2(-d.y, d.x), q = o + d*(s*L + r*sin(c)) + sd*(0.7*sin(s*5.0 + e*6.0)); return vec3(q.x, 3.5 + 1.7*e + 0.35*sin(s*6.0 + e*9.0) + r*(1.0 - cos(c)), q.y); }
+      vec3 way(float s, vec2 d, vec2 o, float e){ float L = 17.0, c = smoothstep(0.52, 0.86, s)*6.2832, r = 0.62 + 0.4*e; vec2 sd = vec2(-d.y, d.x), q = o + d*(s*L + r*sin(c)) + sd*(0.7*sin(s*5.0 + e*6.0) + 0.85*r*(1.0 - cos(c))); return vec3(q.x, 3.5 + 1.7*e + 0.35*sin(s*6.0 + e*9.0) + 0.5*r*(1.0 - cos(c)), q.y); }
       void main(){ float cyc = uTime*0.115 + aS.x, k = fract(cyc), e = h1(floor(cyc) + aS.y*17.0), f = h1(floor(cyc)*1.7 + aS.y*29.0); vec2 d = normalize(uWind.xy + vec2(1e-4, 0.0)), o = vec2(mix(-20.0, 20.0, e), mix(-6.0, 20.0, f)) - d*8.0;
         float head = k*2.6, tail = head - 0.62, s = clamp(mix(tail, head, position.x), 0.0, 1.0); vec3 P = way(s, d, o, e), T = normalize(way(s + 0.01, d, o, e) - way(s - 0.01, d, o, e)), sd = normalize(cross(T, normalize(cameraPosition - P)));
-        float w = 0.055*sin(3.1416*position.x)*smoothstep(0.0, 0.05, s)*smoothstep(1.0, 0.95, s); P += sd*position.y*w; v = vec3(position.y, position.x, 1.0); gl_Position = projectionMatrix*viewMatrix*vec4(P, 1.0); }`,
-    fragmentShader: /* glsl */`${CEL_GLSL} uniform float uNight; varying vec3 v; void main(){ float a = 0.62*(1.0 - 0.7*uNight); gl_FragColor = vec4(vec3(0.95, 0.93, 0.86)*uCelKey*a, a); }` }), 'breeze');
+        float w = 0.048*sin(3.1416*position.x)*smoothstep(0.0, 0.05, s)*smoothstep(1.0, 0.95, s); P += sd*position.y*w; v = vec3(position.y, position.x, 1.0); gl_Position = projectionMatrix*viewMatrix*vec4(P, 1.0); }`,
+    fragmentShader: /* glsl */`${CEL_GLSL} uniform float uNight; varying vec3 v; void main(){ float a = 0.46*(1.0 - 0.75*uNight); gl_FragColor = vec4(vec3(0.95, 0.93, 0.86)*uCelKey*a, a); }` }), 'breeze');
 }
 
 /** Swallows. They hunt low over the wheat and climb around the sails; every so often the wings stop and they just fall forward. */

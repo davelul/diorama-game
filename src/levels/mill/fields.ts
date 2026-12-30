@@ -47,8 +47,8 @@ const BANDS = /* glsl */`
 float millW; vec3 millWind(vec2 p){ vec2 d = normalize(uWind.xy + vec2(1e-4, 0.0)), q = p - uFlow.xy; float x = dot(q, d), y = dot(q, vec2(-d.y, d.x)), a = textureLod(tWindN, vec2(x*0.019, y*0.012), 2.0).r, b = textureLod(tWindN, vec2(x*0.047, y*0.036) + 0.41, 2.0).g;
   millW = sin(x*0.56 + (a - 0.5)*10.0 + (b - 0.5)*2.6) + (b - 0.5)*0.7; return vec3(d*(uWind.z*0.24 + (0.10 + uWind.w)*0.62*(0.5 + 0.5*millW)), smoothstep(0.42, 0.54, millW)); }
 `;
-const GILD = /* glsl */`{ float nr = smoothstep(36.0, 14.0, dist); vec3 body = mix(uTip, uDry, wd.z); body = mix(body, uTip*vec3(0.84, 0.70, 0.56), 1.0 - smoothstep(-0.74, -0.62, millW));
-  col = part > 0.5 ? body*mix(1.0, mix(0.84, 1.08, aC.z), nr) : mix(uRoot, body, smoothstep(0.05, 0.66, t)); col *= 1.0 + (tone - 1.0)*mix(0.16, 0.7, nr); col = mix(col, vec3(dot(col, vec3(0.3, 0.6, 0.1)))*vec3(1.10, 1.0, 0.84), 0.34*uNight); } vGc = col;`;
+const GILD = /* glsl */`{ float nr = smoothstep(36.0, 14.0, dist); vec3 body = mix(uTip, mix(uDry, uTip*vec3(1.16, 1.10, 1.0), 0.75*uNight), wd.z); body = mix(body, uTip*vec3(0.88, 0.76, 0.60), 1.0 - smoothstep(-0.74, -0.62, millW));
+  col = part > 0.5 ? body*mix(1.0, mix(0.84, 1.08, aC.z), nr) : mix(uRoot, body, smoothstep(0.05, 0.66, t)); col *= 1.0 + (tone - 1.0)*mix(0.16, 0.7, nr); col = mix(col, vec3(dot(col, vec3(0.3, 0.6, 0.1)))*vec3(1.10, 1.0, 0.84), 0.10*uNight); } vGc = col;`;
 function gild(g: THREE.Object3D): void {
   const seen = new Set<THREE.Material>(), swap = (src: string, was: string, now: string): string => { if (import.meta.env.DEV && !src.includes(was)) console.warn('[mill] the meadow shader has changed, the wind in the wheat needs a new hook: ' + was); return src.replace(was, now); };
   g.traverse((o) => { const mat = (o as THREE.Mesh).material as THREE.Material | undefined; if (!mat || seen.has(mat)) return; seen.add(mat); const was = mat.onBeforeCompile, key = mat.customProgramCacheKey;
@@ -80,8 +80,8 @@ export function plantFields(engine: Engine, def: LevelDef, rng: Rng, T: Terrain,
   // grass last: it reads the finished ground
   const dress = (o: Parameters<typeof buildGrass>[2]): void => { const g = buildGrass(engine, def, o); tris += g.tris; group.add(g.group); if (o?.kind === 'wheat' || o?.kind === 'barley') { gild(g.group); thinShadow(g.group); } };
   // three fields, three golds: `tip` is the body of the field, `dry` the crest of the wind
-  dress({ kind: 'wheat', mask: wheat, height: 0.84, density: 0.66, plot: 0.35, road: 0.32, root: '#ad7628', tip: '#e4b252', dry: '#f6e2a0' }); dress({ kind: 'wheat', mask: highField, density: 0.5, plot: 0.4, road: 0.4, seed: 'high', root: '#a38a3c', tip: '#d2c268', dry: '#ece6a8' });
-  dress({ kind: 'barley', mask: barley, density: 0.46, root: '#b8965a', tip: '#e8d29c', dry: '#fbf0d0', plot: 0.35, seed: 'b' });
+  dress({ kind: 'wheat', mask: wheat, height: 0.84, density: 0.72, plot: 0.35, road: 0.32, root: '#bd842e', tip: '#ecbc50', dry: '#f7dd88' }); dress({ kind: 'wheat', mask: highField, density: 0.5, plot: 0.4, road: 0.4, seed: 'high', root: '#a88f3c', tip: '#dac866', dry: '#efe596' });
+  dress({ kind: 'barley', mask: barley, density: 0.46, root: '#bd9a58', tip: '#ecd592', dry: '#f9eab8', plot: 0.35, seed: 'b' });
   dress({ kind: 'stubble', mask: stubble, density: 0.7, plot: 0.2, road: 0.15 }); dress({ kind: 'meadow', mask: notCrop, density: 0.35, height: 0.9, dryness: 0.56, root: '#4a5520', tip: '#a8b04a', dry: '#e2c670' });
   return tris;
 }

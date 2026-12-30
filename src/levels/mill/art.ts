@@ -36,7 +36,7 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
     { tex: 'grass', tint: '#dfe0a0' }, { tex: 'dryGrass', tint: '#efdc98', mask: m.patches(0.075, 0.42, 0.1) },
     { tex: 'dirt', color: '#c9a878', mask: near }, { tex: 'tilled', color: '#a5824e', mask: m.box(-27.4, -1.4, 1.7, 1.7, 0, 0.25) },
     // the fields are sown in their own gold: whatever shows between the stalks belongs to the field
-    { tex: 'dryGrass', color: '#d2a048', mask: m.any(wheat, highField) }, { tex: 'dryGrass', color: '#e6cd92', mask: m.any(barley, stubble) },
+    { tex: 'dryGrass', color: '#dfae4e', mask: m.any(wheat, highField) }, { tex: 'dryGrass', color: '#e6cd92', mask: m.any(barley, stubble) },
     { tex: 'rock', mask: m.onSlope(0.95, 1.3) }, { tex: 'pebbles', color: '#a39a86', scale: 1.5, mask: m.shore(-9, 0.16, 0.16) },
   ], road: { tex: 'wetSand', color: '#dcc394', rough: 0.6, scale: 0.9, rut: 0.55, wobble: 0.34, strip: 0.2 }, plot: { tex: 'road', color: '#cdb084' }, macro: { a: '#fff0c8', b: '#d6d8a8', amount: 0.5 } });
   group.add(land.group);
