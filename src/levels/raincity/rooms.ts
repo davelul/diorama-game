@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { patchMaterial } from '@/render/patch';
 import type { Batch } from '@/kit';
+import { shrink } from '@/core/detail';
 import type { Glow, Proxy } from './glow';
 
 /** painted scenes, 4 × 5 in the atlas. `cat` to `pots` stand on the sill, close to the glass; `rat` and `mole` live under the street, `clinic` mends umbrellas. */
@@ -42,7 +43,7 @@ function atlas(): THREE.CanvasTexture {
   cell(17, () => { const F = '#2c2830'; const q = g.createRadialGradient(330, 150, 0, 330, 150, 260); q.addColorStop(0, 'rgba(255,240,190,.9)'); q.addColorStop(1, 'rgba(255,210,130,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(250, 170); g.lineTo(512, 40); g.lineTo(512, 380); g.closePath(); g.fill(); el(190, 350, 92, 130, F); el(196, 224, 62, 58, F); poly('#d79a94', 244, 222, 306, 240, 244, 256); el(304, 240, 10, 9, '#b8706c'); el(216, 212, 5, 5, '#d8d0c8'); g.fillStyle = '#c8902c'; g.beginPath(); g.ellipse(190, 186, 72, 48, 0, Math.PI, 0); g.fill(); g.fillRect(112, 184, 160, 13); el(248, 166, 17, 17, '#fff3c4'); poly('#e8dab4', 250, 330, 392, 300, 404, 392, 262, 420); ln(5, '#a4532f', 270, 398, 300, 360, 340, 372, 388, 322); ln(6, '#a4532f', 372, 316, 398, 340); ln(6, '#a4532f', 398, 316, 372, 340); el(258, 372, 26, 20, '#d79a94'); ln(12, L, 90, 480, 60, 190); curve('#8d98a0', 15, 16, 230, 60, 160, 128, 212); });
   // the umbrella clinic: patients on hooks, one in plaster, one on a drip, a doctor with a needle
   cell(18, () => { const shut = (x: number, y: number, h: number, c: string, a = 0): void => { g.save(); g.translate(x, y); g.rotate(a); poly(c, -4, 0, 4, 0, 15, h * 0.72, 0, h, -15, h * 0.72); ln(4, 'rgba(0,0,0,.3)', 0, 8, 0, h * 0.94); ln(5, K, 0, 0, 0, -20); curve(L, 7, 0, -20, 0, -46, 13, -46, 24, -44, 23, -28); g.restore(); }; ln(8, M, 16, 158, 496, 158); const cs = ['#a8322a', '#2f5d6b', '#c8a02c', '#5a3a5e', '#3f6a4a', '#23262c', '#b8693a']; for (let i = 0; i < 7; i++) shut(50 + i * 68, 206, 116, cs[i], (i % 3 - 1) * 0.05); poly('#efe9da', 104, 268, 130, 262, 134, 290, 106, 296); poly('#efe9da', 312, 250, 338, 254, 334, 282, 310, 276); g.fillStyle = '#8a5a34'; g.fillRect(20, 420, 472, 18); ln(12, M, 50, 438, 50, 512); ln(12, M, 462, 438, 462, 512); g.fillStyle = '#7a2f4a'; g.beginPath(); g.moveTo(70, 420); g.quadraticCurveTo(150, 316, 232, 420); g.fill(); poly('#f3ecdc', 128, 372, 176, 366, 182, 392, 132, 398); ln(5, '#aab4ba', 262, 420, 262, 340); g.fillStyle = 'rgba(200,226,232,.9)'; g.fillRect(250, 330, 24, 34); curve('#cfe0e4', 3, 262, 364, 262, 410, 214, 398); person(392, 268, 0.92, '#ece6d6', '#8f8a82', '#d9a27c'); ln(20, '#ece6d6', 352, 352, 300, 396, 268, 404); });
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.flipY = false; return t;
+  const t = new THREE.CanvasTexture(shrink(cv)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.flipY = false; return t;
 }
 
 const FRAG_PARS = /* glsl */`

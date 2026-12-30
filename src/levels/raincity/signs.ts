@@ -1,6 +1,7 @@
 /** Everything with letters on it: shop signs, posters, the clock faces, street names. Painted once on one sheet, one draw call. */
 import * as THREE from 'three';
 import { patchMaterial, type Patch } from '@/render/patch';
+import { shrink } from '@/core/detail';
 import type { Batch } from '@/kit';
 
 export const PX = 150; // pixels per unit
@@ -19,7 +20,7 @@ export class Signs {
   add(b: Batch, key: string, w: number, h: number, draw: Draw, o: { at?: [number, number, number]; rot?: number | [number, number, number]; glow?: number; px?: number; both?: boolean } = {}): void {
     const r = this.art(key, w, h, draw, o.px); const face = (yaw: number): void => { b.at(o.at ?? [0, 0, 0], o.rot ?? 0, () => b.at([0, 0, 0], yaw, () => { const m = b.matrix, v = new THREE.Vector3(), nn = new THREE.Vector3(m.elements[8], m.elements[9], m.elements[10]).normalize(), z = o.both ? 0.022 : 0; const k = this.p.length / 3; for (const [x, y, s, t] of [[-w / 2, -h / 2, r[0], r[3]], [w / 2, -h / 2, r[2], r[3]], [w / 2, h / 2, r[2], r[1]], [-w / 2, h / 2, r[0], r[1]]]) { v.set(x, y, z).applyMatrix4(m); this.p.push(v.x, v.y, v.z); this.n.push(nn.x, nn.y, nn.z); this.u.push(s, t); this.e.push(o.glow ?? 0); } this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); })); }; face(0); if (o.both) face(Math.PI);
   }
-  texture(): THREE.CanvasTexture { const t = new THREE.CanvasTexture(this.cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; }
+  texture(): THREE.CanvasTexture { const t = new THREE.CanvasTexture(shrink(this.cv)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; }
   build(...patches: Patch[]): THREE.Mesh {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('aGlowS', new THREE.Float32BufferAttribute(this.e, 1)); g.setIndex(this.i);
     const m = new THREE.MeshStandardMaterial({ map: this.texture(), roughness: 0.55, alphaTest: 0.4 }); patchMaterial(m, { key: 'rc-sign1', vertexPars: 'attribute float aGlowS; varying float vGlowS;', vertexPos: 'vGlowS = aGlowS;', fragPars: 'varying float vGlowS;', fragEmissive: 'totalEmissiveRadiance += diffuseColor.rgb*vGlowS*(0.12 + 2.4*uNight);' }, ...patches);

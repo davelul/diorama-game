@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Batch, Geo, type Slope, type V3 } from '@/kit';
 import { lerp, noise2, smooth } from '@/core/math';
+import { detail } from '@/core/detail';
 
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nrm = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const lin = (h: string): V3 => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }; const mix = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -9,7 +10,7 @@ const TARRED = lin('#34271f'), WORN = lin('#6b5540'), SILVER = lin('#8a7e6e'), G
 
 export interface ShingleOpts { w?: number; l?: number; /** 0 = round butts, 1 = pointed like scales on a dragon */ point?: number; /** 0..1 how green the lower half has become */ moss?: number; /** 0..1 how silver the upper half has become */ bleach?: number; pads?: boolean; seg?: number }
 export function shingle(b: Batch, s: Slope, o: ShingleOpts = {}): void {
-  const R = b.rng, W = o.w ?? 0.33, E = o.l ?? 0.3, rows = Math.max(1, Math.round((s.L - 0.03) / E)), ex = s.L / rows, th = 0.07, m = o.seg ?? 6, g = new Geo(), C: number[] = [], pt = o.point ?? 0.35, moss = o.moss ?? 0.3, bleach = o.bleach ?? 0.5, ns = R.range(0, 40), pads: { p: V3; n: V3; x: V3; r: number }[] = [];
+  const R = b.rng, W = o.w ?? 0.33, E = o.l ?? 0.3, rows = Math.max(1, Math.round((s.L - 0.03) / E)), ex = s.L / rows, th = 0.07, m = detail.name === 'low' ? 3 : o.seg ?? 6, g = new Geo(), C: number[] = [], pt = o.point ?? 0.35, moss = o.moss ?? 0.3, bleach = o.bleach ?? 0.5, ns = R.range(0, 40), pads: { p: V3; n: V3; x: V3; r: number }[] = [];
   const put = (p: V3, n: V3, l: V3, ln: V3, c: V3, k: number): number => { C.push(Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k)); return g.v(p[0], p[1], p[2], n[0], n[1], n[2], l[0], l[1], l[2], ln[0], ln[1], ln[2], 2); };
   for (let r = 0; r < rows; r++) {
     const v0 = r * ex, hw = s.half(v0 + ex * 0.4); if (hw < 0.05) continue; const n = Math.max(1, Math.round((hw * 2) / W)), w = (hw * 2) / n, off = r % 2 ? 0.5 : 0, cnt = s.radial ? n : n + (off ? 1 : 0);
