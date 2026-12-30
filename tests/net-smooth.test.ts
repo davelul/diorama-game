@@ -21,7 +21,7 @@ const PX = 50;
  */
 class Eye {
   private last = new Map<string, { x: number; z: number; y: number; vx: number; vz: number; vy: number; n: number }>(); readonly d: Record<string, number[]> = {}; private seen = new Set<string>();
-  private rig = new CameraRig(); private ctx = { engine: { camera: new THREE.PerspectiveCamera(), focus: new THREE.Vector3(), dof: { aperture: 0 } }, def, y: () => 0, vfx: { shake: 0 }, localSlots: [0] };
+  private rig = new CameraRig(); private ctx = { engine: { camera: new THREE.PerspectiveCamera(), focus: new THREE.Vector3(), dof: { aperture: 0 } }, def, y: () => 0, vfx: { shake: 0, takeKick: () => 0 }, localSlots: [0] };
   /** `steady`: the heroes have been running straight on for a while; turns are meant to be seen. */
   look(s: Session, dt: number, steady: boolean): void {
     const st: GameState = s.state, a = s.alpha; this.seen.clear();
