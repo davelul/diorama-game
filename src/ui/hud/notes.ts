@@ -30,8 +30,10 @@ export class Slips extends View {
   constructor() { super('slips'); this.root.setAttribute('aria-live', 'polite'); }
   protected build(): void { this.list = []; }
   add(key: string, node: HTMLElement, secs = 4): void { const same = this.list.find((x) => x.key === key); if (same) { same.t = secs; return; } if (this.list.length >= 3) this.drop(this.list[0]); this.list.push({ el: node, t: secs, key }); this.root.append(node); }
-  text(key: string, ico: UiIcon, s: string, secs = 3.2, kind = ''): void { this.add(key, h('div.slip.plate', { class: kind }, el(icon(ico, 'sm')), h('span', null, s)), secs); }
+  text(key: string, ico: UiIcon, s: string, secs = 3.2, kind = ''): void { const same = this.list.find((x) => x.key === key)?.el.lastElementChild; if (same) setText(same as HTMLElement, s); this.add(key, h('div.slip.plate', { class: kind }, el(icon(ico, 'sm')), h('span', null, s)), secs); }
   specimen(id: EnemyId): void { const e = ENEMIES[id]; this.add('new' + id, h('div.slip.paper.spec', null, h('div.pin', { html: pestArt(id) }), h('div', null, h('small', null, t(S.hud.firstSeen)), h('b', null, t(e.name)), h('span', null, t(e.trait)))), 7); }
+  /** the works of the diorama, the first time they matter */
+  mechanism(id: string, name: string, desc: string): void { this.add('mech' + id, h('div.slip.paper.spec', null, h('div.pin', { html: icon('mech') }), h('div', null, h('small', null, t(S.mech.label)), h('b', null, name), h('span', null, desc))), 9); }
   private drop(x: { el: HTMLElement }): void { x.el.classList.add('out'); setTimeout(() => x.el.remove(), 260); this.list = this.list.filter((y) => y !== x); }
   update(dt: number): void { for (const x of [...this.list]) { x.t -= dt; if (x.t <= 0) this.drop(x); } }
 }
@@ -51,8 +53,9 @@ export class EdgeMarks extends View {
     if (off) { const s = Math.min((W / 2 - pad) / (Math.abs(dx) || 1), (dy < 0 ? H / 2 - top : H / 2 - pad) / (Math.abs(dy) || 1)); ex = cx + dx * s; ey = cy + dy * s; }
     setClass(k.el, 'off', off); k.el.style.transform = `translate(${Math.round(ex)}px, ${Math.round(ey)}px)`; if (off) setVar(k.arrow, '--r', `${Math.round((Math.atan2(dx, -dy) * 180) / Math.PI)}deg`);
   }
-  update(s: GameState, dt: number, lampHurt: boolean): void {
-    this.seen.clear(); const l = this.o.def.lamp;
+  /** mech: the mechanism a hint is talking about, or -1 */
+  update(s: GameState, dt: number, lampHurt: boolean, mech = -1): void {
+    this.seen.clear(); const l = this.o.def.lamp, d = this.o.def.mechs[mech]; if (d) this.put('mech', d.x, this.o.def.height(d.x, d.z) + 2.6, d.z, () => icon('mech'), 'mechm', true);
     if (lampHurt) this.put('lamp', l.x, l.y + 1.4, l.z, () => icon('lamp'), 'lamp', true);
     if (s.bossId) { const b = s.enemies.find((e) => e.id === s.bossId); if (b) this.put('boss' + b.type, b.x, this.o.def.height(b.x, b.z) + 2, b.z, () => pestArt(b.type, true), 'boss'); }
     for (const x of s.heroes) { if (x.state === 'gone') continue; const mine = this.o.slots.includes(x.id); if (x.state === 'down') this.put('d' + x.id, x.x, this.o.def.height(x.x, x.z) + 1.4, x.z, () => heroIcon(x.hero, 'sm'), 'fallen', !mine || s.heroes.length > 1, `var(--p${x.color})`); else if (!mine) this.put('h' + x.id, x.x, this.o.def.height(x.x, x.z) + 1, x.z, () => heroIcon(x.hero, 'sm'), 'mateoff', false, `var(--p${x.color})`); }
@@ -61,13 +64,16 @@ export class EdgeMarks extends View {
   }
 }
 
-type HintId = 'move' | 'plot' | 'build' | 'pour' | 'ready' | 'steady' | 'dash' | 'ability' | 'upgrade' | 'mech' | 'ult';
-const ORDER: HintId[] = ['move', 'plot', 'build', 'pour', 'ready', 'dash', 'ability', 'steady', 'mech', 'upgrade', 'ult'];
+type HintId = 'move' | 'plot' | 'build' | 'pour' | 'ready' | 'steady' | 'dash' | 'ability' | 'upgrade' | 'mech' | 'ult' | 'coins';
+/** the way to a first tower: one after the other, and each stays until it is done */ const FIRST: HintId[] = ['move', 'plot', 'build', 'pour'];
+const ORDER: HintId[] = ['move', 'plot', 'build', 'pour', 'ready', 'coins', 'dash', 'ability', 'steady', 'mech', 'upgrade', 'ult'];
 /** Contextual first-run notes. Each appears when it becomes true and leaves when you have done it. */
 export class Hints extends View {
   private cur: HintId | null = null; private txt!: HTMLElement; private card!: HTMLElement; private walked = 0; private steadyT = 0; private shownT = 0; private gap = 1.2; private kind = '';
   constructor(private o: { store: Store; input: InputManager; def: LevelDef; slot: number }) { super('hints'); this.root.setAttribute('aria-live', 'polite'); }
   protected build(): void { this.txt = h('p'); this.card = h('div.hint.paper', null, h('i.eyelet'), this.txt, h('div.hb', null, h('button.hx', { on: { click: () => this.finish() } }, t(S.hints.dismiss)), h('button.hx.quiet', { on: { click: () => { this.o.store.set('hints', false); this.hide(); } } }, t(S.hints.skip)))); this.card.hidden = true; this.root.append(this.card); this.cur = null; }
+  /** the mechanism being pointed out right now, or -1 */
+  get mech(): number { return this.cur === 'mech' ? this.o.def.mechs.findIndex((m) => m.kind === 'interact') : -1; }
   private done(id: HintId): boolean { return this.o.store.seen('hint:' + id); }
   private finish(): void { if (this.cur) this.o.store.once('hint:' + this.cur); this.hide(); this.gap = 1.6; }
   private hide(): void { this.cur = null; if (!this.card.hidden) { this.card.classList.add('out'); setTimeout(() => { if (!this.cur) this.card.hidden = true; this.card.classList.remove('out'); }, 220); } }
@@ -77,17 +83,17 @@ export class Hints extends View {
     const x = s.heroes[this.o.slot]; if (!x) return; this.walked += x.moving * dt; if (x.flags & HF.STEADY && s.phase === 'wave') this.steadyT += dt;
     const mine = s.towers.length > 0; const near = x.nearPlot >= 0; const want = near && !!s.plots?.[x.nearPlot]?.want;
     const w: Record<HintId, [when: boolean, ok: boolean]> = {
-      move: [true, this.walked > 0.9 || mine], plot: [!mine, near || mine], build: [!mine && near, want || mine], pour: [!mine && want, mine], ready: [mine && s.phase === 'build' && s.buildT > 5 && s.wave <= 2, s.phase === 'wave'],
+      move: [true, this.walked > 0.4 || near || mine], plot: [!mine, near || mine], build: [!mine && near, want || mine], pour: [!mine && want, mine], ready: [mine && s.phase === 'build' && (s.buildT > 5 || s.buildT < 0) && s.wave <= 2, s.phase === 'wave'], coins: [s.phase === 'wave' && s.pickups.reduce((n, p) => n + (p.to < 0 && (p.kind === 'coin' || p.kind === 'bigcoin') ? p.value : 0), 0) >= 12, false],
       steady: [s.phase === 'wave' && s.wave >= 1 && s.waveLeft > 3, this.steadyT > 2.5], dash: [s.phase === 'wave' && (x.hp < x.maxHp * 0.9 || s.wave >= 2), x.dashT > 0], ability: [s.phase === 'wave' && x.qCd <= 0 && s.enemies.length >= 5, false],
       upgrade: [s.wave >= 2 && s.towers.some((q) => q.level < 3 && s.gold >= upgradeCost(s, q)), s.towers.some((q) => q.level > 1)], mech: [this.o.def.mechs.some((m) => m.kind === 'interact') && (x.nearMech >= 0 || s.wave >= 3), s.stats.mechs > 0], ult: [x.rCharge >= 1 && s.phase === 'wave', false],
     };
-    if (this.cur) { this.shownT += dt; const [when, ok] = w[this.cur]; if (ok) { this.o.store.once('hint:' + this.cur); uiBus.sound('stamp'); this.hide(); this.gap = 1.2; } else if (!when && this.shownT > 2) { this.hide(); this.gap = 0.5; } else if (this.shownT > 14 && !['move', 'plot', 'build', 'pour'].includes(this.cur)) this.finish(); if (this.cur && this.o.input.device(0) !== this.kind) this.write(x.hero); return; }
+    if (this.cur) { this.shownT += dt; const [when, ok] = w[this.cur]; if (ok && (this.shownT > 3 || FIRST.includes(this.cur) || this.cur === 'ready')) { this.o.store.once('hint:' + this.cur); uiBus.sound('stamp'); this.hide(); this.gap = 1.2; } else if (!when && this.shownT > 2) { this.hide(); this.gap = 0.5; } else if (this.shownT > 14 && s.buildT >= 0 && !FIRST.includes(this.cur)) this.finish(); if (this.cur && this.o.input.device(0) !== this.kind) this.write(x.hero, s.buildT < 0); return; }
     this.gap -= dt; if (this.gap > 0) return;
-    for (const id of ORDER) { if (this.done(id)) continue; const [when, ok] = w[id]; if (ok) { this.o.store.once('hint:' + id); continue; } if (when) { this.cur = id; this.shownT = 0; this.write(x.hero); this.card.hidden = false; replay(this.card, 'in'); return; } if (['move', 'plot', 'build', 'pour'].includes(id) && !mine) return; }
+    for (const id of ORDER) { if (this.done(id)) continue; const [when, ok] = w[id]; if (ok) { this.o.store.once('hint:' + id); continue; } if (when) { this.cur = id; this.shownT = 0; this.write(x.hero, s.buildT < 0); this.card.hidden = false; replay(this.card, 'in'); return; } if (FIRST.includes(id) && !mine) return; }
   }
-  private write(hero: keyof typeof HEROES): void {
+  private write(hero: keyof typeof HEROES, waits: boolean): void {
     const i = this.o.input; this.kind = i.device(0); const touch = this.kind === 'touch'; const g = (a: Parameters<InputManager['glyph']>[1]): string => glyphHtml(i.glyph(0, a)); const id = this.cur!;
-    const table: Record<HintId, L> = { move: touch ? S.hints.moveTouch : S.hints.move, plot: S.hints.plot, build: touch ? S.hints.buildTouch : S.hints.build, pour: touch ? S.hints.pourTouch : S.hints.pour, ready: touch ? S.hints.readyTouch : S.hints.ready, steady: S.hints.steady, dash: touch ? S.hints.dashTouch : S.hints.dash, ability: S.hints.ability, upgrade: S.hints.upgrade, mech: touch ? S.hints.mechTouch : S.hints.mech, ult: S.hints.ult };
+    const table: Record<HintId, L> = { move: touch ? S.hints.moveTouch : S.hints.move, plot: S.hints.plot, build: touch ? S.hints.buildTouch : S.hints.build, pour: touch ? S.hints.pourTouch : S.hints.pour, ready: waits ? (touch ? S.hints.firstTouch : S.hints.first) : touch ? S.hints.readyTouch : S.hints.ready, coins: S.hints.coins, steady: S.hints.steady, dash: touch ? S.hints.dashTouch : S.hints.dash, ability: S.hints.ability, upgrade: S.hints.upgrade, mech: touch ? S.hints.mechTouch : S.hints.mech, ult: S.hints.ult };
     const move = this.kind === 'pad' ? `<b>${t(S.actions.stickL)}</b>` : g('up') + g('left') + g('down') + g('right'); const H = HEROES[hero]; const nm = (s: string, k: string): string => `${k} <b>${s}</b>`;
     this.txt.replaceChildren(richText(t(table[id]), { move, interact: g('interact'), ready: g('ready'), dash: g('dash'), q: nm(t(H.q.name), g('q')), r: nm(t(H.r.name), g('r')) })); void setHidden; void setText;
   }

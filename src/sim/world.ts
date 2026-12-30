@@ -47,7 +47,7 @@ export class World {
   rng: Rng; ev: SimEvent[] = []; nextId = 1; time = 0;
   mobs: Mob[] = []; byId = new Map<number, Mob>(); shots: Shot[] = []; heroes: HeroX[] = []; towers: TowerX[] = []; zones: ZoneX[] = []; soldiers: SoldierX[] = [];
   team!: TeamMods; mut: MutatorMods; diff: DifficultyDef; hpMul = 1; biteMul = 1; coinCarry = 0; lampX: number; lampZ: number;
-  dimT = -1; /** tools: lamp damage per species */ lampBy: Record<string, number> = {}; later: { t: number; f: () => void }[] = [];
+  dimT = -1; later: { t: number; f: () => void }[] = [];
   private head = new Int32Array(W * W).fill(-1); private next = new Int32Array(1024); private cellMob: Mob[] = []; private cx = new Float32Array(1024); private cz = new Float32Array(1024); private nCell = 0; private stamp = 1;
   readonly nav: Nav;
   private hGrid = new Float32Array(385 * 385).fill(NaN);

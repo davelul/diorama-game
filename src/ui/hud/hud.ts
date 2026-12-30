@@ -86,8 +86,8 @@ export class Hud extends View {
     const p = this.players[i], s = this.s; if (!p || !s || this.hidden || !down || rep) return false; const send = (c: Command): void => this.o.send(p.slot, c); const x = s.heroes[p.slot];
     switch (a) {
       case 'dash': send({ t: 'dash' }); return false;
-      case 'q': send({ t: 'q' }); if (x && x.qCd <= 0) this.hints.used('q'); return false;
-      case 'r': send({ t: 'r' }); if (x && x.rCharge >= 1) this.hints.used('r'); return false;
+      case 'q': send({ t: 'q' }); if (x && x.qCd <= 0) this.hints.used('q'); else this.clusters[i]?.notYet('q'); return false;
+      case 'r': send({ t: 'r' }); if (x && x.rCharge >= 1) this.hints.used('r'); else this.clusters[i]?.notYet('r'); return false;
       case 'interact': if (x && x.nearPlot < 0 && x.nearMech >= 0) { this.useMech(i); return true; } return false;
       case 'ready': if (s.phase === 'build') { this.ready(i, !s.ready[p.slot]); uiBus.sound('stamp'); } return false;
       case 'speed': this.toggleSpeed(); return false;
@@ -104,9 +104,10 @@ export class Hud extends View {
   event(e: SimEvent): void {
     const s = this.s; const mine = (slot: number): boolean => this.o.localSlots.includes(slot);
     switch (e.e) {
-      case 'wave': { const w = S.waves as unknown as Record<string, { en: string; no: string }>; const line = e.boss ? t(ENEMIES[e.boss].trait) : w[e.wave] && !(s && s.waves > 900 && e.wave > 12) ? t(w[e.wave]) : t(S.waves.more[e.wave % S.waves.more.length]); this.ann.show(e.boss ? t(ENEMIES[e.boss].name) : t(S.common.waveN, { n: e.wave }), line, e.boss ? 'boss' : 'wave', e.boss ? 4200 : 3000); this.dial.root.classList.remove('rung'); replay(this.dial.root, 'rung'); break; }
+      case 'wave': { const w = S.waves as unknown as Record<string, { en: string; no: string }>; const line = e.boss ? t(ENEMIES[e.boss].trait) : s && e.wave === s.waves - 1 ? t(S.waves.nearly) : w[e.wave] ? t(w[e.wave]) : t(S.waves.more[e.wave % S.waves.more.length]); this.ann.show(e.boss ? t(ENEMIES[e.boss].name) : t(S.common.waveN, { n: e.wave }), line, e.boss ? 'boss' : 'wave', e.boss ? 4200 : 3000); this.named = e.boss; this.dial.root.classList.remove('rung'); replay(this.dial.root, 'rung'); break; }
       case 'waveclear': this.ann.show(t(S.hud.clear, { n: e.wave }), [e.perfect ? t(S.hud.perfect) : '', e.bonus ? t(S.hud.clearBonus, { n: e.bonus }) : ''].filter(Boolean).join(' · '), 'clear', 2200); break;
-      case 'lamp': this.lampT = s?.time ?? 0; replay(this.lamp, 'hurt'); break;
+      case 'lamp': this.lampT = s?.time ?? 0; replay(this.lamp, 'hurt'); if (s && s.phase === 'wave') this.slips.text('lamp', 'lamp', t(s.lampHp <= s.lampMaxHp * 0.3 ? S.hud.lampLow : S.hud.lampAttack), 2.6, 'bad'); break;
+      case 'mechwarn': { const d = this.o.def.mechs[e.index]; if (d?.kind === 'periodic') this.explain(d); break; }
       case 'spawn': this.met(e.type); break;
       case 'steal': this.slips.text('steal', 'coin', t(S.hud.stole, { n: e.value })); replay(this.coins, 'nope'); break;
       case 'jam': { const tw = s?.towers.find((x) => x.id === e.tower); if (tw) this.slips.text('jam', 'warn', t(S.hud.jam, { tower: t(TOWERS[tw.type].name) }), 3.2, 'bad'); break; }
@@ -120,7 +121,9 @@ export class Hud extends View {
       default: break;
     }
   }
-  private met(id: EnemyId): void { if (id === 'dustling' || id === 'spiderling') return; if (this.o.store.once('enemy:' + id)) this.slips.specimen(id); }
+  /** the pest on the sign over the road needs no second card */ private named: EnemyId | null = null;
+  private met(id: EnemyId): void { if (id === 'dustling' || id === 'spiderling') return; if (this.o.store.once('enemy:' + id) && id !== this.named) this.slips.specimen(id); }
+  private explain(d: LevelDef['mechs'][number]): void { if (this.o.store.once(`mech:${this.o.def.id}:${d.id}`)) this.slips.mechanism(d.id, t(d.name), t(d.desc)); }
 
   // ---- frame -------------------------------------------------------------------------------------------------
   update(s: GameState, dt: number, net?: NetInfo): void {
@@ -137,18 +140,18 @@ export class Hud extends View {
     if (this.bossId) { const b = s.enemies.find((e) => e.id === this.bossId); if (b) setVar(this.bossBox, '--hp', q(b.hp / b.maxHp, 400)); }
     for (const p of this.players) { p.menu.update(s, dt); this.mechTag(p, s); } setClass(this.root, 'hooping', this.menuOpen);
     this.draft.update(s, dt); setClass(this.root, 'drafting', this.draft.root.hidden === false);
-    this.edges.update(s, dt, s.time - this.lampT < 2.6 && s.phase === 'wave'); const k2 = this.covered ? 0 : dt; this.ann.update(k2); this.slips.update(k2); if (!this.covered) this.hints.update(s, dt); this.revive(s);
+    this.edges.update(s, dt, s.time - this.lampT < 2.6 && s.phase === 'wave', this.covered ? -1 : this.hints.mech); const k2 = this.covered ? 0 : dt; this.ann.update(k2); this.slips.update(k2); if (!this.covered) this.hints.update(s, dt); this.revive(s);
     setClass(this.speedB, 'on', s.speed >= 2); setHidden(this.net, !o.online || !net || (!net.reconnecting && net.ping < 140)); if (net && o.online) { setText(this.net, net.reconnecting ? t(S.hud.connecting) : t(S.hud.ping, { n: Math.round(net.ping) })); setClass(this.net, 'bad', !!net.reconnecting); }
     void this.warn; void this.downs; void this.flown;
   }
   private mechTag(p: Hud['players'][number], s: GameState): void {
-    const x = s.heroes[p.slot]; const i = x && x.state === 'alive' && x.nearPlot < 0 && !s.draft ? x.nearMech : -1; setHidden(p.mech, i < 0); if (i < 0) return; const d = this.o.def.mechs[i], m = s.mechs[i]; if (!d || !m) return;
+    const x = s.heroes[p.slot]; const i = x && x.state === 'alive' && x.nearPlot < 0 && !s.draft ? x.nearMech : -1; setHidden(p.mech, i < 0); if (i < 0) return; const d = this.o.def.mechs[i], m = s.mechs[i]; if (!d || !m) return; this.explain(d);
     const c = this.o.project(d.x, this.o.def.height(d.x, d.z) + 2.6, d.z); p.mech.style.transform = `translate(-50%, -100%) translate(${Math.round(c.x)}px, ${Math.round(Math.max(120, c.y))}px)`; const busy = m.activeT > 0 || m.warnT > 0, cool = m.cd > 0 && !busy;
     setText(p.mechTxt, busy ? t(S.mech.active) : cool ? t(S.mech.wait, { n: Math.ceil(m.cd) }) : t(d.name)); setHtml(p.mechKey, busy || cool ? '' : glyphHtml(this.o.input.glyph(p.inSlot, 'interact'))); setVar(p.mech, '--f', q(cool ? 1 - m.cd / m.cdMax : 0, 100)); setClass(p.mech, 'wait', cool || busy);
   }
   private revive(s: GameState): void {
     // teammates: a line under the cluster while someone nearby is being helped up
-    for (const p of this.players) { const me = s.heroes[p.slot]; const near = me && me.state === 'alive' ? s.heroes.find((x) => x.state === 'down' && x.id !== me.id && Math.hypot(x.x - me.x, x.z - me.z) < 4) : undefined; if (near) { const nm = near.name || t(HEROES[near.hero].name); this.slips.text('rev', 'heart', near.reviveP > 0 ? t(S.hud.reviving, { name: nm }) : t(S.hud.revive, { name: nm }), 0.6); } }
+    for (const p of this.players) { const me = s.heroes[p.slot]; if (me?.state === 'down' && s.phase === 'wave') this.slips.text('self' + p.slot, 'heart', t(S.hud.down, { n: Math.ceil(me.downT) }), 0.4, 'bad'); const near = me && me.state === 'alive' ? s.heroes.find((x) => x.state === 'down' && x.id !== me.id && Math.hypot(x.x - me.x, x.z - me.z) < 4) : undefined; if (near) { const nm = near.name || t(HEROES[near.hero].name); this.slips.text('rev', 'heart', near.reviveP > 0 ? t(S.hud.reviving, { name: nm }) : t(S.hud.revive, { name: nm }), 0.6); } }
   }
 }
 export type { Branch };

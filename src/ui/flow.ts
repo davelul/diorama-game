@@ -55,7 +55,7 @@ export class MenuFlow {
   }
   begin(): void {
     const mode = this.mode === 'endless' && !endlessUnlocked(this.ui.store.profile, this.levelId) ? 'campaign' : this.mode; this.ui.store.update((d) => { d.lastLevel = this.levelId; d.lastDifficulty = this.difficulty; });
-    this.go({ levelId: this.levelId, mode, difficulty: this.difficulty, seed: (Math.random() * 0x7fffffff) | 0, mutators: [], players: this.players(), unlockedTowers: unlockedTowers(this.ui.store.profile) });
+    this.go({ levelId: this.levelId, mode, difficulty: this.difficulty, seed: (Math.random() * 0x7fffffff) | 0, mutators: [], players: this.players(), unlockedTowers: unlockedTowers(this.ui.store.profile), patient: this.party !== 'couch' && this.ui.store.settings.hints && !this.ui.store.profile.runs });
   }
   daily(): void { const date = today(), d = this.dailySpec(date); this.go({ levelId: d.levelId, mode: 'daily', difficulty: 'proper', seed: d.seed, mutators: [...d.mutators], players: this.players() }, date); }
   dailySpec(date = today()): ReturnType<typeof dailySpecimen> { const built = CABINET.filter(isBuilt); return dailySpecimen(date, built.length ? built : CABINET); }

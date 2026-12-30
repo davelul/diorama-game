@@ -35,6 +35,7 @@ export class HeroCluster extends View {
     this.charms = h('ul.charmstrip', { 'aria-label': t(S.hud.charms) });
     this.root.append(this.cameo, h('div.abil', null, this.qd.root, this.rd.root, this.dash.root), this.charms);
   }
+  /** asked for too soon */ notYet(a: 'q' | 'r'): void { replay((a === 'q' ? this.qd : this.rd).root, 'nope'); }
   update(s: GameState): void {
     const x = s.heroes[this.o.slot]; if (!x) return;
     if (this.hero !== x.hero) { this.hero = x.hero; const d = HEROES[x.hero]; this.cameo.querySelector('.face')!.innerHTML = heroIcon(x.hero); this.cameo.setAttribute('aria-label', t(d.name)); for (const [dial, a] of [[this.qd, d.q], [this.rd, d.r]] as const) { const ic = dial.root.querySelector('.ico')!; ic.replaceWith(el(icon(ABILITY_ICON[x.hero][dial === this.qd ? 'q' : 'r']))); dial.root.title = `${t(a.name)} — ${t(a.desc)}`; dial.root.setAttribute('aria-label', t(a.name)); } setVar(this.root, '--pc', `var(--p${x.color})`); }

@@ -32,7 +32,7 @@ async function run(j: Job): Promise<Res> {
     for (const e of ev) { if (e.e === 'wave') t0 = s.time; if (e.e === 'waveclear') { let td = 0; for (const t of gone.values()) td += t.damage; const hd = s.heroes.reduce((a, h) => a + h.damage, 0); waves.push({ w: e.wave, dur: s.time - t0, gold: s.goldEarned, lamp: s.lampHp / s.lampMaxHp, tdmg: td - lastT, hdmg: hd - lastH, size: s.waveSize }); lastT = td; lastH = hd; } }
   }
   for (const t of gone.values()) { const k = t.type + (t.level === 4 ? '4' + t.branch : ''); const o = (by[k] ??= { dmg: 0, gold: 0, n: 0 }); o.dmg += t.damage; o.gold += t.invested; o.n++; }
-  return { job: j, won: s.phase === 'victory', wave: s.wave, lamp: s.lampHp / s.lampMaxHp, stars: s.stars, time: s.time, earned: s.goldEarned, hero: s.heroes.reduce((a, h) => a + h.damage, 0), tower: [...gone.values()].reduce((a, t) => a + t.damage, 0), downs: s.stats.downs, byTower: by, waves, peak, ms: (performance.now() - c0) / n, charms: s.heroes[0].charms, lampBy: sim.w.lampBy };
+  return { job: j, won: s.phase === 'victory', wave: s.wave, lamp: s.lampHp / s.lampMaxHp, stars: s.stars, time: s.time, earned: s.goldEarned, hero: s.heroes.reduce((a, h) => a + h.damage, 0), tower: [...gone.values()].reduce((a, t) => a + t.damage, 0), downs: s.stats.downs, byTower: by, waves, peak, ms: (performance.now() - c0) / n, charms: s.heroes[0].charms, lampBy: s.stats.lampBy as Record<string, number> };
 }
 /** What a player who gets about two stars per diorama owns by the time they reach level n. */
 const ORDER = ['yew1', 'purse1', 'varnish1', 'wick1', 'discount', 'soles', 'yew2', 'reroll', 'purse2', 'warmup', 'metronome', 'longerpins', 'luck', 'tumble', 'fourth', 'wick2', 'glue', 'receipts', 'magnet'];

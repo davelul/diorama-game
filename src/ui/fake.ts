@@ -15,7 +15,7 @@ export function fakeState(def: LevelDef, players = 1): GameState {
     lampHp: 86, lampMaxHp: 100, lampHitT: -99, heroes: Array.from({ length: players }, (_, i) => hero(i, HERO_IDS[i], names[i])), enemies: [], towers: [], projectiles: [], pickups: [], soldiers: [], zones: [], mechs: def.mechs.map((m) => ({ id: m.id, cd: 0, cdMax: m.cd, warnT: 0, activeT: 0, uses: 0 })), draft: null, waveLeft: 14, waveSize: 32, bossId: 0,
     nextWave: [{ enemy: 'beetle', count: 12, path: 0 }, { enemy: 'silverfish', count: 18, path: 0 }, { enemy: 'moth', count: 4, path: 0 }], speed: 1, stars: 0, score: 0,
     plots: def.plots.map(() => ({ want: '' as const, branch: '' as const, up: false, poured: 0, cost: 0 })), prices: { build: 1, upgrade: 1, sell: 0.75 }, unlocked: TOWER_IDS.filter((t) => !['musicbox', 'leyden'].includes(t)),
-    stats: { kills: 214, leaked: 3, built: 7, time: 741, byType: {}, perfect: 4, lampDmg: 14, bosses: 1, elites: 2, sold: 0, early: 3, mechs: 2, downs: 1, spent: 460 },
+    stats: { kills: 214, leaked: 3, built: 7, time: 741, byType: {}, perfect: 4, lampDmg: 14, lampBy: { beetle: 9, moth: 5 }, bosses: 1, elites: 2, sold: 0, early: 3, mechs: 2, downs: 1, spent: 460 },
   } as GameState;
 }
 export const fakeTower = (def: LevelDef, plot: number, type: TowerId, level: 1 | 2 | 3 | 4 = 1, branch: '' | 'a' | 'b' = ''): Tower => ({ id: 500 + plot, plot, type, level, branch, x: def.plots[plot].x, z: def.plots[plot].z, hp: 100, maxHp: 100, aim: 0, pitch: 0, targetId: 0, shotT: 0, period: 1, ramp: 0, disabledT: 0, boost: 1, range: 10, builtT: 0, invested: 120, kills: 12, damage: 900, beams: [] });

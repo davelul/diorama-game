@@ -23,6 +23,7 @@ export const ENEMY_IDS: EnemyId[] = ['silverfish', 'beetle', 'dustbunny', 'dustl
 export const EF = {
   SLOWED: 1, FROZEN: 2, BURNING: 4, POISONED: 8, STUNNED: 16, BURROWED: 32, ROLLING: 64, SHIELDED: 128,
   STITCHED: 256, ASLEEP: 512, ATTACKING: 1024, ELITE: 2048, CONFUSED: 4096, STUCK: 8192, BRITTLE: 16384, HEALING: 32768,
+  /** still in the dark of its gate: cannot be seen, targeted or harmed (docs/RULES2.md) */ INSIDE: 65536,
 } as const;
 /** Hero status bit flags (Hero.flags). */
 export const HF = { STEADY: 1, DASHING: 2, SHIELDED: 4, HASTE: 8, INVULN: 16, POURING: 32, NEAR_FULL_ULT: 64 } as const;
@@ -162,6 +163,7 @@ export interface RunStats {
   byType: Partial<Record<EnemyId, number>>;   // kills per pest, for the specimen drawer
   perfect: number;          // waves without a scratch on the Lamp
   lampDmg: number;          // total damage the Lamp took
+  lampBy: Partial<Record<EnemyId, number>>;   // … and who did it, for the report
   bosses: number; elites: number; sold: number; early: number /* waves called early */; mechs: number /* mechanism uses by heroes */; downs: number; spent: number;
 }
 
@@ -228,4 +230,4 @@ export type SimEvent =
   | { e: 'denied'; by: number; why: 'gold' | 'cooldown' | 'locked' };
 
 export interface PlayerSetup { playerId: string; name: string; hero: HeroId; color: number; perks: string[] /* workbench unlocks */ }
-export interface RunSetup { levelId: LevelId; mode: GameMode; difficulty: Difficulty; seed: number; mutators: string[]; players: PlayerSetup[]; unlockedTowers?: TowerId[] }
+export interface RunSetup { levelId: LevelId; mode: GameMode; difficulty: Difficulty; seed: number; mutators: string[]; players: PlayerSetup[]; unlockedTowers?: TowerId[]; /** the first wave waits until it is called: somebody's very first run */ patient?: boolean }
