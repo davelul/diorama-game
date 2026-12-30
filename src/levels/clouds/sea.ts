@@ -67,9 +67,9 @@ export class CloudSea {
       const a = R.next() * 6.283, d = Math.sqrt(R.next()) * edge, x = Math.cos(a) * d, z = Math.sin(a) * d, s = r * R.range(0.85, 1.18); if (wells.some(([wx, wz, wr]) => Math.hypot(x - wx, z - wz) < wr + s * 0.72)) continue;
       const open = noise2(x * 0.075 + 4.2, z * 0.075 + 1.7); if (open < 0.36 && d < SLAB - 5) continue;   // wide channels of blue
       if (placed.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < (s + pr) * gap)) continue; placed.push([x, z, s]);
-      const rim = smooth(20, 29.5, d), front = smooth(6, 24, z); add(x, -5.35 + 0.5 * rim + 0.35 * front * rim + (noise2(x * 0.2, z * 0.2 + 9) - 0.5) * 0.7, z, s, lerp(0.70, 0.86, R.next()), 1);
+      const rim = smooth(20, 29.5, d), front = smooth(6, 24, z); const high = lerp(0.84, 1.0, R.next()) - 0.12 * smooth(3.0, 4.4, s); add(x, -5.45 + 0.5 * rim + 0.35 * front * rim + (noise2(x * 0.2, z * 0.2 + 9) - 0.5) * 0.9, z, s, high, 1);
     } };
-    lay(4.1, 700, 0.50, 27.5); lay(2.9, 900, 0.47, 28.8); lay(1.9, low ? 500 : 1100, 0.50, 30.2); lay(1.15, low ? 0 : 900, 0.62, 30.6);
+    lay(4.0, 700, 0.60, 27.5); lay(2.8, 900, 0.54, 28.8); lay(1.9, low ? 500 : 1100, 0.56, 30.2); lay(1.15, low ? 0 : 900, 0.62, 30.6);
     // a wreath over the edge of the piece, so that it does not end like a cake
     for (let i = 0, n = 34; i < n; i++) { const a = (i / n) * 6.283 + R.range(-0.05, 0.05), s = R.range(1.5, 2.5), d = SLAB + R.range(-0.4, 0.7); add(Math.sin(a) * d, -5.0 + R.range(-0.2, 0.35), Math.cos(a) * d, s, 0.8, 1); }
     for (const [x, z, h, w] of TOWERS) {
@@ -102,12 +102,13 @@ export class CloudSea {
         ${CEL_GLSL}${SUN_SHADOW_GLSL}
         void main(){
           vec4 t = texture2D(tDome, vUv); vec3 n = t.rgb*2.0 - 1.0; n.xz = vec2(n.x*vRot.x - n.z*vRot.y, n.x*vRot.y + n.z*vRot.x); n.y *= vRot.z; n = normalize(n);
-          // light on the big form, wobbled by a slow hand; creases fall into shade first
-          float hand = textureLod(tNoise, vP.xz*0.045 + vP.y*0.06, 1.0).r - 0.5, d = dot(n, uCelDir)*0.82 + 0.20*(t.a - 0.55) + 0.16*(vH - 0.45) + 0.12*hand, vis = sunShadow(vP); d = min(d, mix(-0.4, 1.0, vis));
-          float w = max(fwidth(d)*0.8, 0.012), a = smoothstep(0.30 - w, 0.30 + w, d), b = smoothstep(0.02 - w, 0.02 + w, d);
-          float gold = uPkAir.w, night = uPkAir.x; vec3 lit = uPkLit*mix(vec3(1.0, 0.985, 0.955), vec3(1.0, 0.93, 0.84), gold), low = uPkShade*mix(vec3(0.93, 0.90, 1.06), vec3(0.90, 0.80, 1.10), gold);
-          vec3 mid = mix(low, lit, 0.60)*mix(vec3(1.02, 0.965, 1.02), vec3(1.12, 0.90, 0.92), gold);   // cream and lilac meet in a rosy half-tone
-          low = mix(low, uPkMid*0.86, 0.45*smoothstep(-2.4, -5.4, vP.y)); vec3 c = mix(low, mix(mid, lit, a), b); c *= 1.0 - 0.05*smoothstep(0.42, 0.18, t.a);
+          // light on the big form, wobbled by a slow hand; creases fall into shade first. Clouds are always painted with the light from the side: seen from above they would be flat paper otherwise
+          vec3 L = normalize(vec3(uCelDir.xz/max(length(uCelDir.xz), 1e-3), min(uCelDir.y/max(length(uCelDir.xz), 1e-3), 0.46)).xzy);
+          float hand = textureLod(tNoise, vP.xz*0.045 + vP.y*0.06, 1.0).r - 0.5, d = dot(n, L)*0.86 + 0.22*(t.a - 0.55) + 0.14*(vH - 0.45) + 0.12*hand, vis = sunShadow(vP); d = min(d, mix(-0.4, 1.0, vis));
+          float w = max(fwidth(d)*0.8, 0.012), a = smoothstep(0.46 - w, 0.46 + w, d), b = smoothstep(0.15 - w, 0.15 + w, d);
+          float gold = uPkAir.w, night = uPkAir.x; vec3 lit = vec3(0.90, 0.905, 0.92)*uCelKey, low = mix(celShade(vec3(0.84, 0.83, 0.95), 0.3), uPkShade*vec3(0.93, 0.90, 1.04), 0.35);
+          vec3 mid = mix(low, lit, 0.62)*mix(vec3(1.02, 0.965, 1.02), vec3(1.10, 0.91, 0.94), gold);   // cream and lilac meet in a rosy half-tone
+          low = mix(low, uPkMid*0.86, 0.40*smoothstep(-2.4, -5.4, vP.y)); vec3 c = mix(low, mix(mid, lit, a), b); c *= 1.0 - 0.10*smoothstep(0.42, 0.16, t.a);
           // the storm takes the cream out of it
           c = mix(c, c*vec3(0.52, 0.54, 0.74), uSwell);
           float l = max(vGlow.r, max(vGlow.g, vGlow.b)); if (l > 0.003) c += mix(lit, low, 0.4)*vGlow*(0.55 + 0.45*smoothstep(0.02, 0.3, t.a));

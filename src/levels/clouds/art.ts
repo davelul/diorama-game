@@ -39,7 +39,7 @@ export const buildArt: ArtBuilder = ({ def, rng, engine }) => {
   const T = buildTerrain(engine, def, { ground, ledge: null, keep: nearRim, layers: [
     { tex: 'grass', color: TURF }, { tex: 'dryGrass', color: '#c3dc7c', mask: m.patches(0.05, 0.3, 0.12) }, { tex: 'moss', color: '#6fbb68', mask: m.patches(0.055, 0.24, 0.12, 4) },
     { tex: 'sand', color: '#f0d9b0', mask: (x, z) => (pondSd(x, z) < 0.16 ? 1 : 0) }, { tex: 'needles', mask: () => 0 }, { tex: 'rock', color: '#e9bd9d', mask: m.onSlope(1.0, 1.4) },
-  ], road: { tex: 'road', color: '#f7e4c2', rut: 0.35, wobble: 0.3, soft: 0.2 }, plot: { tex: 'road', color: '#ecd0a8' }, macro: { a: '#fffbe6', b: '#dcf2ea', amount: 0.45 } }); off.push(() => T.dispose());
+  ], road: { tex: 'road', color: '#fbeccd', rut: 0.35, wobble: 0.3, soft: 0.2 }, plot: { tex: 'road', color: '#ecd0a8' }, macro: { a: '#fffbe6', b: '#dcf2ea', amount: 0.45 } }); off.push(() => T.dispose());
   const isles = buildIsles(engine, T, rng); group.add(isles.group); off.push(() => isles.dispose()); useRims(isles);
   const sea = new CloudSea(engine, WELLS); if (want('sea')) group.add(sea.mesh); off.push(() => sea.dispose());
   const base: Base | null = craft('base', () => buildBase(engine, def, rng)); if (base) { group.add(base.group); off.push(() => base.dispose()); }
