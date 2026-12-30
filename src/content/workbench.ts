@@ -15,7 +15,7 @@ const P = (id: string, group: PerkDef['group'], scope: PerkDef['scope'], cost: n
   const p = (s: string): string => s.replace(/\{(\w+)%\}/g, (_, k: string) => `${Math.round(Math.abs(v[k]) * 100)} %`); const vars: Record<string, L> = {}; for (const k in v) vars[k] = num(v[k], 2);
   return { id, group, scope, cost, icon, name, v, requires, not, desc: fill({ en: p(desc.en), no: p(desc.no) }, vars) };
 };
-const M = { t: 0.15, rate: 0.15 };
+const M = { t: 0.15, rate: 0.22 };
 const LIST: PerkDef[] = [
   P('yew1', 'bow', 'hero', 2, 'bow', l('Better Yew', 'Bedre barlind'), l('Bows do {dmg%} more damage.', 'Buer gjør {dmg%} mer skade.'), { dmg: 0.1 }),
   P('yew2', 'bow', 'hero', 5, 'bow', l('Best Yew', 'Den beste barlinda'), l('Another {dmg%} on top.', '{dmg%} til på toppen.'), { dmg: 0.12 }, 'yew1'),
@@ -24,7 +24,7 @@ const LIST: PerkDef[] = [
   P('soles', 'body', 'hero', 2, 'shoe', l('New Soles', 'Nye såler'), l('Walk {speed%} faster.', 'Går {speed%} raskere.'), { speed: 0.08 }),
   P('tumble', 'body', 'hero', 3, 'spring', l('Tumbling Lessons', 'Turntimer'), l('Dash again {dash%} sooner.', 'Kan rulle igjen {dash%} raskere.'), { dash: 0.2 }, 'soles'),
   P('loosen', 'body', 'hero', 3, 'screwdriver', l('Small Screwdriver', 'Liten skrutrekker'), l('Jammed towers you stand beside come loose {free%} faster.', 'Tårn som har satt seg fast, løsner {free%} raskere når du står ved dem.'), { free: 0.7 }, 'soles'),
-  P('bowyer', 'body', 'hero', 6, 'arrowhead', l('Bowyer', 'Buemaker'), l('Bows shoot {rate%} faster. You are either this or a Foreman.', 'Buer skyter {rate%} raskere. Man er enten dette eller formann.'), { rate: 0.18 }, 'soles', 'foreman'),
+  P('bowyer', 'body', 'hero', 6, 'arrowhead', l('Bowyer', 'Buemaker'), l('Bows shoot {rate%} faster. You are either this or a Foreman.', 'Buer skyter {rate%} raskere. Man er enten dette eller formann.'), { rate: 0.24 }, 'soles', 'foreman'),
   P('foreman', 'body', 'hero', 6, 'baton', l('Foreman', 'Formann'), l('Towers within {r} steps of you work {rate%} faster. You are either this or a Bowyer.', 'Tårn innen {r} skritt fra deg jobber {rate%} raskere. Man er enten dette eller buemaker.'), { rate: 0.18, r: 8 }, 'soles', 'bowyer'),
   P('purse1', 'purse', 'team', 2, 'purse', l('Small Change', 'Småpenger'), l('{gold} more coins to begin with.', '{gold} flere mynter til å begynne med.'), { gold: 40 }),
   P('purse2', 'purse', 'team', 6, 'purse', l('Emergency Fund', 'Nødfond'), l('Another {gold} coins to begin with.', '{gold} mynter til fra start.'), { gold: 70 }, 'purse1'),

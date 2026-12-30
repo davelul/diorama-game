@@ -48,7 +48,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     desc: l('Dependable at any distance. Has never once mentioned her splinters.', 'Til å stole på, på alle avstander. Har aldri nevnt flisene sine med et ord.'),
     bow: { name: l('Longbow', 'Langbue'), desc: l('Quick, far-reaching arrows. One in six lands particularly well.', 'Raske piler med lang rekkevidde. Hver sjette sitter ekstra godt.') },
     q: { name: l('Arrow Rain', 'Pileregn'), cd: 10, desc: fill(l('Arrows fall on one spot for {dur} seconds. Pests below slow down.', 'Det regner piler på ett sted i {dur} sekunder. Skadedyr under sakker farten.'), { dur: A.arrowRain.dur }) },
-    r: { name: l('The Wild Hunt', 'Oskoreia'), cd: 70, desc: l('A carved stag gallops the length of the road, from the Lamp and outward. Do not stand in its way. You may, but it is rude.', 'En utskåret hjort galopperer langs hele veien, fra Lampen og utover. Skadedyr bør flytte seg. De rekker det ikke.') },
+    r: { name: l('The Wild Hunt', 'Oskoreia'), cd: 70, desc: l('A carved stag gallops the length of the road, from the Lamp and outward. Pests are advised to move. They will not be in time.', 'En utskåret hjort galopperer langs hele veien, fra Lampen og utover. Skadedyr bør flytte seg. De rekker det ikke.') },
     stars: 0, speed: 6.1, range: 11, dmg: 13, period: 0.6, arrow: 'arrow', arrowSpeed: 30, crit: 0.16, critMul: 2.2, pierce: 0, bounce: 0, bounceMul: 0, ap: 0, burn: 0, burnT: 0, knock: 0,
     ratings: { power: 4, reach: 5, crowd: 2, control: 2, toughness: 2, support: 1 },
   },

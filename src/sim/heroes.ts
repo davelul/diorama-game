@@ -54,7 +54,7 @@ export function shoot(w: World, x: HeroX, focus: number): void {
 }
 /** Everything a hero's arrow does on contact besides raw damage. Returns the final damage. */
 export function onArrowHit(w: World, x: HeroX, s: Shot, m: Mob, dmg: number): number {
-  const k = x.m, by = x.h.id; if (k.first > 0 && m.e.hp >= m.e.maxHp - 0.01) dmg *= 1 + k.first; if (k.chill < 1) w.slow(m, k.chill, k.chillT); if (s.burn > 0) w.burn(m, s.burn * (bowDamage(w, x) / HEROES[x.h.hero].dmg), k.burnT, by);
+  const k = x.m, by = x.h.id; if (k.first > 0) { const bit = 1 << w.heroes.indexOf(x); if (!(m.met & bit)) { m.met |= bit; dmg *= 1 + k.first; } } if (k.chill < 1) w.slow(m, k.chill, k.chillT); if (s.burn > 0) w.burn(m, s.burn * (bowDamage(w, x) / HEROES[x.h.hero].dmg), k.burnT, by);
   if (k.freeze > 0 && s.p.crit && m.chillImm < w.time) { m.chillImm = w.time + k.freezeIcd; w.stun(m, k.freeze, 'freeze'); }
   if (x.charged) { x.charged = false; w.after(0, () => { const t = m.dead ? w.query(m.e.x, m.e.z, 5)[0] : m; if (t) chain(w, by, 0, [x.h.x, w.ground(x.h.x, x.h.z) + 1.2, x.h.z], t, k.socksN, bowDamage(w, x) * k.socksMul * (HEROES.linnea.dmg / HEROES[x.h.hero].dmg), 5); }); }
   if (k.execute > 0 && !m.boss && m.e.hp - dmg > 0 && (m.e.hp - dmg) / m.e.maxHp < k.execute * (m.elite ? 0.5 : 1)) { dmg += m.e.hp + m.e.shield + 50; w.emit({ e: 'charmfx', by, id: 'pinningneedle', x: m.e.x, z: m.e.z, r: 0.5 }); } return dmg;
@@ -82,7 +82,7 @@ function doQ(w: World, x: HeroX, mul: number): void {
     }
     case 'flint': ev(h.x, h.z); x.strike = { t: 0.3, hits: new Set(), mul, lastX: h.x, lastZ: h.z }; pushHero(h, dir, Math.min(A.strike.reach, Math.max(4, d + 1.5)), 0.28); h.dir = dir; trail(w, x, dmg); break;
     case 'naal': { ev(x.qx, x.qz); const O = CHARMS.overlock.v, over = x.m.qe === 'overlock'; const near = w.query(x.qx, x.qz, 7, 1).filter((m) => (m.e.x - h.x) ** 2 + (m.e.z - h.z) ** 2 < (A.stitch.r + 4) ** 2).sort((a, b) => (b.boss ? 50 : 0) - (a.boss ? 50 : 0) || (a.e.x - x.qx) ** 2 + (a.e.z - x.qz) ** 2 - (b.e.x - x.qx) ** 2 - (b.e.z - x.qz) ** 2)
-        .slice(0, over ? O.n : A.stitch.n); const id = w.nextId++; const pts: [number, number, number][] = [[h.x, y, h.z]]; for (const m of near) { m.stitch = id; m.stitchK = over ? O.share : A.stitch.share; m.stitchT = w.time + A.stitch.dur * mul; pts.push([m.e.x, m.y, m.e.z]); } if (pts.length > 1) w.emit({ e: 'charmfx', by: h.id, id: 'stitch', x: x.qx, z: x.qz, r: 3 }); for (const m of near) w.damage(m, dmg * A.stitch.mul, 'needle', h.id, 5, false, false, true);
+        .slice(0, over ? O.n : A.stitch.n); const id = w.nextId++; const pts: [number, number, number][] = [[h.x, y, h.z]]; for (const m of near) { m.stitch = id; m.stitchK = over ? O.share : A.stitch.share; m.stitchT = w.time + A.stitch.dur * mul; pts.push([m.e.x, m.y, m.e.z]); } if (pts.length > 1) w.emit({ e: 'charmfx', by: h.id, id: 'stitch', x: x.qx, z: x.qz, r: 3 }); for (const m of near) w.damage(m, dmg * A.stitch.mul * (x.m.qe === 'drawstring' ? 1 + CHARMS.drawstring.v.dmg : 1), 'needle', h.id, 5, false, false, true);
       if (x.m.qe === 'drawstring') { const back = near.filter((m) => !m.dead && m.mode === 'road'); for (const m of back) { let s0 = m.e.s; for (const o of back) if (o.path === m.path && o.e.s < s0) s0 = o.e.s; if (m.boss) m.kb += Math.min(1.5, m.e.s - s0); else { m.kb = Math.max(m.kb, Math.min(CHARMS.drawstring.v.max, m.e.s - s0)); m.laneT = 0; } } } break; }
   }
 }
@@ -120,7 +120,7 @@ export function castR(w: World, x: HeroX, px?: number, pz?: number): boolean {
 }
 /** Coins as ammunition. */
 export function hotPenny(w: World, x: HeroX): void {
-  const h = x.h; if (x.m.pennies <= 0) return; let b: Mob | null = null, bd = 1e9; for (const m of w.query(h.x, h.z, x.m.penniesR, 1)) { const d = (m.e.x - h.x) ** 2 + (m.e.z - h.z) ** 2; if (d < bd) { bd = d; b = m; } }
-  if (b) w.fire('spark', h.id, h.x, w.ground(h.x, h.z) + 1, h.z, b, 24, bowDamage(w, x) * x.m.pennies * (HEROES.linnea.dmg / HEROES[h.hero].dmg), 'fire', { ap: 3 });
+  const h = x.h; if (x.m.pennies <= 0) return; const l = w.query(h.x, h.z, x.m.penniesR, 1).slice().sort((a, b) => w.dist2(a, h.x, h.z) - w.dist2(b, h.x, h.z) || a.e.id - b.e.id);
+  for (let i = 0; i < Math.min(l.length, CHARMS.hotpennies.v.n); i++) w.fire('spark', h.id, h.x, w.ground(h.x, h.z) + 1, h.z, l[i], 24, bowDamage(w, x) * x.m.pennies * (HEROES.linnea.dmg / HEROES[h.hero].dmg), 'fire', { ap: 3 });
 }
 export const facing = (h: Hero): number => wrapAngle(h.dir);

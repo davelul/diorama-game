@@ -4,15 +4,16 @@ import { ENEMIES } from '@/content/enemies';
 import { REGRET, TOWERS, towerCost } from '@/content/towers';
 import { RULES } from '@/content/rules';
 import { MUTATORS } from '@/content/mutators';
-import { Bot, COMPETENT } from '@/sim/bot';
+import { Bot, COMPETENT, PASSIVE } from '@/sim/bot';
+import { standIn } from '../tools/balance/layouts';
 import { Sim } from '@/sim/sim';
 import { EF, type Difficulty, type GameMode, type HeroId, type LevelId } from '@/sim/types';
 import { composeWaves, dayAt } from '@/sim/waves';
 import { finite, flat, idle, mech, Rig, setup } from './sim-util';
 
 /** Play with bots until something ends or `ticks` have passed. */
-function play(sim: Sim, ticks: number, seed = 1, each?: () => void): Sim {
-  const bots = sim.state.heroes.map((_, i) => new Bot(sim.def, i, COMPETENT, seed + i));
+function play(sim: Sim, ticks: number, seed = 1, each?: () => void, skill = COMPETENT): Sim {
+  const bots = sim.state.heroes.map((_, i) => new Bot(sim.def, i, skill, seed + i));
   for (let i = 0; i < ticks && sim.state.phase !== 'victory' && sim.state.phase !== 'defeat'; i++) { const cmds = bots.flatMap((b, k) => b.think(sim.state).map((cmd) => ({ slot: k, cmd }))); sim.step(bots.map((b) => b.input), cmds); each?.(); } return sim;
 }
 const busy = flat({ mechs: [mech({ kind: 'periodic', cd: 12, warn: 1, dur: 2, shapes: [{ path: 0, from: 20, to: 30 }], effect: { burst: 10, slow: 0.5, push: 1 } })] });
@@ -52,6 +53,11 @@ describe('waves', { timeout: 60000 }, () => {
       const c = CAMPAIGN[id]; const a = composeWaves(c.roster, c.waveCount, d, n, 99, { paths: 2, airPaths: 2 }), b = composeWaves(c.roster, c.waveCount, d, n, 99, { paths: 2, airPaths: 2 }); expect(a).toEqual(b); expect(a.length).toBe(c.waveCount); expect(a[a.length - 1].some((g) => g.enemy === c.roster.boss.enemy)).toBe(true); expect(a[c.roster.miniboss.wave - 1].some((g) => g.enemy === c.roster.miniboss.enemy)).toBe(true);
       a.forEach((w, i) => { expect(w.length).toBeGreaterThan(0); for (const g of w) { expect(g.count).toBeGreaterThan(0); expect(g.at).toBeGreaterThanOrEqual(0); const intro = c.roster.intro.find((q) => q.enemy === g.enemy); const special = g.enemy === c.roster.miniboss.enemy || c.roster.miniboss.with?.some((q) => q.enemy === g.enemy) || g.enemy === c.roster.boss.enemy || c.roster.boss.with?.some((q) => q.enemy === g.enemy); if (!special) expect(intro && intro.wave <= i + 1, `${id} wave ${i + 1} ${g.enemy}`).toBeTruthy(); } });
     }
+  });
+  it('has a main road, and never the same one twice running; the slow set out first; the third wave always holds a fine specimen', () => {
+    for (const id of ['mill', 'garden', 'raincity'] as const) { const c = CAMPAIGN[id], all = composeWaves(c.roster, c.waveCount, 'proper', 1, 21, { paths: 2, airPaths: 1 }); expect(all[2].some((g) => g.elite), id).toBe(true); const mains: number[] = [];
+      for (const w of all) { const by = [0, 0]; for (const g of w) if (!(ENEMIES[g.enemy].alt > 0)) by[g.path ?? 0] += g.count * ENEMIES[g.enemy].cost; mains.push(by[0] === by[1] ? -1 : by[0] > by[1] ? 0 : 1); } expect(mains.filter((m) => m === 0).length, id).toBeGreaterThan(1); expect(mains.filter((m) => m === 1).length, id).toBeGreaterThan(1); }
+    const c = CAMPAIGN.garden; let early = 0, late = 0, n = 0, k = 0; for (let s = 0; s < 12; s++) for (const w of composeWaves(c.roster, c.waveCount, 'proper', 1, s, { paths: 2, airPaths: 1 })) { const span = Math.max(...w.map((g) => g.at)) || 1; for (const g of w) { const v = ENEMIES[g.enemy].speed; if (v < 1.8) { early += g.at / span; n++; } else if (v > 2.6) { late += g.at / span; k++; } } } expect(early / n).toBeLessThan(late / k);
   });
   it('more hands, more pests', () => { const c = CAMPAIGN.mill; const n = (p: number): number => composeWaves(c.roster, 11, 'proper', p, 5).flat().reduce((a, g) => a + g.count, 0); expect(n(4)).toBeGreaterThan(n(1) * 1.8); });
   it('the day only ever moves forward, softly, from morning to night', () => {
@@ -112,4 +118,7 @@ describe('long evenings', () => {
     const sim = new Sim(setup({ n: 4 }), flat({ plots: Array.from({ length: 15 }, (_, i) => ({ x: -24 + (i % 8) * 6.5, z: i < 8 ? 4.5 : -4.5, kind: 'std' as const })) })); const s = sim.state; s.gold = 1e6; const T = ['watch', 'thimble', 'globe', 'lens', 'leyden', 'lavender', 'toybox', 'musicbox'] as const; const cmds = Array.from({ length: 15 }, (_, i) => [{ slot: 0, cmd: { t: 'build' as const, plot: i, tower: T[i % 8] } }, ...[1, 2, 3].map(() => ({ slot: 0, cmd: { t: 'upgrade' as const, plot: i, branch: (i % 2 ? 'a' : 'b') as 'a' | 'b' } }))]).flat(); sim.step([], cmds); expect(s.towers.length).toBe(15); s.phase = 'wave';
     for (let i = 0; i < 220; i++) sim.w.spawn((['beetle', 'silverfish', 'moth', 'pillbug', 'earwig', 'ant'] as const)[i % 6], 0, (i % 55) + 1, { hp: 4000 }); for (let i = 0; i < 60; i++) { s.lampHp = 100; sim.step([], []); } const t0 = performance.now(); for (let i = 0; i < 150; i++) { s.lampHp = 100; sim.step([], []); } const ms = (performance.now() - t0) / 150; expect(s.enemies.filter((e) => !(e.flags & EF.BURROWED)).length).toBeGreaterThan(200); console.log(`full house: ${ms.toFixed(2)} ms/tick`); expect(ms).toBeLessThan(12);   // generous: shared machines; about 1 ms on a quiet one
   });
+});
+describe('watching is not playing', { timeout: 60000 }, () => {
+  it('one tower and a figure standing beside it: the Lamp is hurt by wave four, and out before the end', () => { for (const id of ['cove', 'garden'] as const) { const sim = new Sim(setup({ levelId: id, seed: 3 }), standIn(id, 1)); let hurt = 0; play(sim, 30 * 60 * 20, 3, () => { if (!hurt && sim.state.lampHp < sim.state.lampMaxHp - 0.5) hurt = sim.state.wave; }, PASSIVE); expect(hurt, id).toBeGreaterThan(0); expect(hurt, id).toBeLessThanOrEqual(4); expect(sim.state.phase, id).toBe('defeat'); } });
 });
