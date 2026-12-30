@@ -13,6 +13,8 @@ export interface StageDef {
   /** where jars, lanterns or whatever breaks may stand (40–60 places; the rules use some at a time), and what they are here */ crates: { kind: string; spots: [number, number][] };
   /** The arena's own trick: something that happens by itself every `every` seconds, announced `warn` seconds ahead, lasting `dur`. It can hurt figures AND foes: a clever player uses it. `effect` is read by the rules (sim/tricks.ts). */
   trick: { id: string; name: L; desc: L; every: number; warn: number; dur: number; effect: { kind: 'zone' | 'lane' | 'wind' | 'dark'; r: number; len?: number; n: number /* how many at once */; dmg?: number; slow?: number; push?: number; stun?: number; /** heading of lanes, 0 = +Z (down the picture): hay rolls downhill. Missing = any */ dir?: number; /** fixed places it comes from (a bell, a geyser); missing = near the figures */ at?: [number, number][] } };
+  /** Ground that is no obstacle but costs something to stand in (lava creeks). `at`: 0 or less = dry, 1 = deep; bridges count as dry. `slow` = speed multiplier, `dps` = damage per second to figures; pests catch fire. Flyers ignore it. */
+  creek?: { at(x: number, z: number): number; slow: number; dps: number };
   camera?: { yaw?: number; pitch?: number; dist?: number };
 }
 /** What an arena's art gives back: like a diorama's, and it hears what the arena does. The view calls `onEvent` for 'tell', 'arena', 'warn', 'phase' and 'shrine' (others are ignored): the art rolls the bales, swings the bell … `now` = the run's clock. */
