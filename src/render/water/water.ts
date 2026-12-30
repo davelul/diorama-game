@@ -54,7 +54,7 @@ export class Water {
   readonly swe: Swe; readonly fields: Fields; readonly ripples: Ripples; readonly caustics: Caustics; private read: Readback; private spray: Spray | null;
   readonly uniforms: Record<string, THREE.IUniform>;
   private waves: { kx: number; kz: number; om: number; ph: number; a: number; gw: number; gp: number }[] = [];
-  private t = 0; private goal: number; private rate = 0; private surges: { t: number; dur: number; amt: number }[] = [];
+  private t = 0; private fdt = 1 / 60; private goal: number; private rate = 0; private surges: { t: number; dur: number; amt: number }[] = [];
   /** 0..: multiplies incoming swell; animate for calm/storm */
   swellScale = 1; private swellNow = 1; rippleScale = 1;
   private obstacles = new Map<string, Obstacle>(); private baseBed: Float32Array; private nImp = 0; private rendered = true; private idle = 0; private frames = 0;
@@ -96,7 +96,7 @@ export class Water {
     const lace = laceTexture(r, q.name === 'low' ? 512 : 1024);
     this.fields = new Fields(this.swe, q.water >= 384 ? 1.5 : 2, lace); (this.fields.u.uLife.value as THREE.Vector3).set(0.5, look.foamLife, 14); this.fields.u.uAmt.value = look.foam;
     const rd = sd[0] || sd[1] ? sd : [U.uWind.value.x, U.uWind.value.y];
-    this.ripples = new Ripples({ size: q.water >= 256 ? 256 : 128, waves: q.name === 'low' ? 20 : 32, tileA: 12.7, tileB: 3.9, dir: [rd[0], rd[1]], spread: look.spread, depth: Math.max(0.6, maxDepth * 0.6), gravity: look.gravity });
+    this.ripples = new Ripples({ size: 256, waves: q.name === 'low' ? 28 : 32, tileA: 12.7, tileB: 3.9, dir: [rd[0], rd[1]], spread: look.spread, depth: Math.max(0.6, maxDepth * 0.6), gravity: look.gravity });
     const uRip = { value: new THREE.Vector2(look.ripple, 0) };
     this.caustics = new Caustics(this.fields, { texA: this.ripples.texA, texB: this.ripples.texB, tileA: 12.7, tileB: 3.9 }, { size: q.name === 'low' ? 384 : q.water >= 512 ? 1280 : 896, grid: q.name === 'low' ? 144 : q.water >= 512 ? 448 : 300, sunDir: U.uSunDir, ripple: uRip, strength: look.caustics, disperse: 0.035 });
     const lo = Math.min(o.waterY - 3, o.waterY - maxDepth); this.read = new Readback(this.fields, 96, lo, o.waterY + 5 - lo, !!r.getContextAttributes()?.preserveDrawingBuffer);
@@ -114,7 +114,7 @@ export class Water {
   // ------------------------------------------------------------------ API
   /** Animate waves/level. Call once per frame from your level's update(); GPU work itself runs in engine.preRender. */
   update(dt: number, _t = 0): void {
-    if (dt <= 0) return; this.t += dt;
+    if (dt <= 0) return; this.t += dt; this.fdt = Math.min(dt, 0.05);
     const k = 1 - Math.exp(-dt * 0.7); this.swellNow += (this.swellScale - this.swellNow) * k;
     let surge = 0; for (const s of this.surges) { s.t += dt; surge += s.amt * smooth(0, 0.22, s.t / s.dur) * smooth(1, 0.55, s.t / s.dur); } this.surges = this.surges.filter((s) => s.t < s.dur);
     const prev = this.level; const step = this.rate * dt; this.level = Math.abs(this.goal - this.level) <= Math.abs(step) || this.rate === 0 ? this.goal : this.level + step;
@@ -131,8 +131,8 @@ export class Water {
   splash(x: number, z: number, r = 0.8, strength = 1): void { if (this.heightAt(x, z) === null) return; this.push({ x, z, r: r * 1.5, dh: -0.10 * strength, vx: 0, vz: 0, foam: 0.35 * Math.min(2.5, strength), radial: 0.45 * strength, hat: 1 }); this.spray?.burst(x, z, r, strength); }
   /** Something moves through the water (wading hero, boat hull). Call every frame with its velocity in u/s. */
   disturb(x: number, z: number, vx: number, vz: number, r = 0.6, amount = 1): void {
-    const sp = Math.hypot(vx, vz); if (sp < 0.05) return; const k = Math.min(1, 0.22 * amount), f = r * 0.7, ux = vx / sp, uz = vz / sp;
-    this.push({ x: x + ux * f, z: z + uz * f, r, dh: 0.016 * sp * amount, vx: vx * k, vz: vz * k, foam: 0.03 * sp * amount, radial: 0, hat: 0 }); this.push({ x: x - ux * f, z: z - uz * f, r, dh: -0.016 * sp * amount, vx: vx * k * 0.5, vz: vz * k * 0.5, foam: 0.02 * sp * amount, radial: 0, hat: 0 });
+    const sp = Math.min(6, Math.hypot(vx, vz)); if (sp < 0.05) return; const T = this.fdt * 60, k = 1 - Math.exp(-this.fdt * 3.5 * amount), f = r * 0.7, lift = 0.0055 * sp * amount * T, ux = vx / sp, uz = vz / sp;
+    this.push({ x: x + ux * f, z: z + uz * f, r, dh: lift, vx: vx * k, vz: vz * k, foam: 0.022 * sp * amount * T, radial: 0, hat: 0 }); this.push({ x: x - ux * f, z: z - uz * f, r, dh: -lift, vx: vx * k * 0.5, vz: vz * k * 0.5, foam: 0.018 * sp * amount * T, radial: 0, hat: 0 });
   }
   /** Drop foam without moving water (paddle wheels, wakes). */
   addFoam(x: number, z: number, r: number, amount: number): void { this.push({ x, z, r, dh: 0, vx: 0, vz: 0, foam: amount, radial: 0, hat: 0 }); }
@@ -146,7 +146,7 @@ export class Water {
   /** Add, move or remove (null) a solid: sluice gates, sinking crates, drawbridges. Rebuilds the bed, so do it on change, not every frame. */
   setObstacle(id: string, ob: Obstacle | null): void { if (ob) this.obstacles.set(id, ob); else this.obstacles.delete(id); this.bakeObstacles(); this.swe.bedDirty = true; }
   /** Water surface height at a world position; null where dry or outside. 1–3 frames old. */
-  heightAt(x: number, z: number): number | null { if (!this.inside(x, z) || this.o.bed(x, z) > this.level + 0.8) return null; return this.sampleEta(x, z); }
+  heightAt(x: number, z: number): number | null { if (!this.inside(x, z)) return null; const b = this.o.bed(x, z); if (b > this.level + (this.o.runup ?? 2.6)) return null; const y = this.sampleEta(x, z); return y > b + 0.01 ? y : null; }
   /** Surface normal (unit, y up) into `out`; pairs with heightAt for bobbing things. `span` = footprint of the floating thing. */
   normalAt(x: number, z: number, out: THREE.Vector3, span = 0.8): THREE.Vector3 { const e = span; return out.set(this.sampleEta(x - e, z) - this.sampleEta(x + e, z), 2 * e, this.sampleEta(x, z - e) - this.sampleEta(x, z + e)).normalize(); }
   /** foam 0..1 at a position (for audio, footprints…) */

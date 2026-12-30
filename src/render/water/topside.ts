@@ -36,7 +36,7 @@ void topside(vec2 P2, vec4 f, float h, vec2 foam, float crestH){
         vec3 rd = refract(-V,N,0.7502); vec2 hit; float path = refractTrace(vW, rd, clamp(h/max(-rd.y,0.25)*1.5+0.2,0.0,14.0), h/max(-rd.y,0.3), suv, fz, hit);
         path *= smoothstep(-0.05,0.06,gap); vec3 bg = textureLod(tOpaque,hit,0.0).rgb;
       #ifdef FAKE_CAUSTICS
-        { vec2 cp = (P2+rd.xz/max(-rd.y,0.3)*h)*0.33; float c1 = texture(tLace,cp+uT*vec2(0.021,0.013)-vel*0.0).r, c2 = texture(tLace,cp*1.23+0.41-uT*vec2(0.017,0.023)).r; float k = min(c1,c2); bg *= 1.0+(k*k*4.5-0.28)*sh*smoothstep(0.02,0.3,h)*smoothstep(0.05,0.4,uSunDir.y)*(1.0-0.6*uNight); }
+        { vec2 cp = (P2+rd.xz/max(-rd.y,0.3)*h)*0.33; float c1 = texture(tLace,cp+uT*vec2(0.021,0.013)-vel*0.0).r, c2 = texture(tLace,cp*1.23+0.41-uT*vec2(0.017,0.023)).r; float k = min(c1,c2); bg *= 1.0+(k*k*2.7-0.17)*sh*smoothstep(0.02,0.3,h)*smoothstep(0.05,0.4,uSunDir.y)*(1.0-0.6*uNight); }
       #endif
         vec3 col = body(bg, path, path*max(-rd.y,0.0), V, mix(0.35,1.0,sh), skyAmb, ld);
         // --- light carried through thin crests toward the eye, strongest looking into the sun
@@ -51,7 +51,7 @@ void topside(vec2 P2, vec4 f, float h, vec2 foam, float crestH){
         if (foam.x < 0.9) { vec4 sr = ssr(vW, Rr, fz); env = mix(env, sr.rgb, sr.a); }
       #endif
         col = mix(col, env, fr);
-        vec3 H = normalize(uSunDir+V); col += uSunColor*sh*min(ggx(N,H,uSunDir,V,max(a2,mix(0.00008,0.0004,uNight))),16.0)*smoothstep(0.0,0.05,h)*mix(1.0,0.5,uNight) + min(lg,vec3(12.0));
+        vec3 H = normalize(uSunDir+V); col += uSunColor*sh*min(ggx(N,H,uSunDir,V,max(a2,mix(0.00008,0.0004,uNight))),16.0)*smoothstep(0.0,0.05,h)*mix(1.0,0.5,uNight)*mix(1.0,0.42,smoothstep(0.0015,0.03,a2)) + min(lg,vec3(12.0));
         // --- foam: lace that thins into filaments, froth where it is fresh
         vec2 q0 = (P2-o0)*0.215, q1 = (P2-o1)*0.215+0.37; vec4 l0 = texture(tLace,q0), l1 = texture(tLace,q1); vec4 l = mix(l0,l1,wt);
         float D = lacePattern(l); vec4 fine = texture(tLace, mix(q0,q1,step(0.5,wt))*3.7+0.11);

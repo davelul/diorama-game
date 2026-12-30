@@ -43,7 +43,7 @@ export class Stream {
     const spd = this.spd = (p: RibbonSample): number => v0 * clamp((meanW / p.w) * (0.75 + 1.5 * Math.sqrt(p.slope)), 0.4, 3.2);
     const maxW = S.reduce((a, p) => Math.max(a, p.w), 0), nl = clamp(Math.round(maxW / 0.1), 12, 96), ns = clamp(Math.round(L / 0.1), 16, NMAX);
     this.tex = this.solve(ns, nl, look.foam * (o.white ?? 1), look.gravity);
-    const mid = S[S.length >> 1]; this.rip = new Ripples({ size: 128, waves: q.name === 'low' ? 14 : 22, tileA: 12.7, tileB: 3.9, dir: [mid.tx, mid.tz], spread: 0.95, depth: Math.max(0.2, depth), gravity: look.gravity });
+    const mid = S[S.length >> 1]; this.rip = new Ripples({ size: q.name === 'low' ? 128 : 256, waves: 24, tileA: 12.7, tileB: 3.9, dir: [mid.tx, mid.tz], spread: 0.95, depth: Math.max(0.2, depth), gravity: look.gravity });
     this.u = fluidUniforms({ ...look, density: look.density * 1.3 }, laceTexture(engine.renderer, q.name === 'low' ? 512 : 1024), {
       tRipA: { value: this.rip.texA }, tRipB: { value: this.rip.texB }, tMap: { value: this.tex }, uMap: { value: new THREE.Vector4(L, 1 / ns, 1 / nl, maxW) }, uRip: { value: new THREE.Vector2(look.ripple * 1.5, 0) }, uTile: { value: new THREE.Vector2(12.7, 3.9) }, uT: { value: 0 }, uAmp: { value: 0.35 },
       uBnd: { value: new THREE.Vector4(1e4, 1e4, 1, 0) }, uFoamTint: { value: new THREE.Color(0.93, 0.965, 0.97) }, uEnds: { value: new THREE.Vector2(o.cut === 'start' || o.cut === 'both' ? 0 : (o.fade?.start ?? 0.8), o.cut === 'end' || o.cut === 'both' ? 0 : (o.fade?.end ?? 0.8)) } });
@@ -81,14 +81,14 @@ export class Stream {
         for (const r of rocks) {
           const x = s - r.s, y = l - r.l, d2 = x * x + y * y, R = r.r, d = Math.sqrt(d2) + 1e-4, fr = r.v * r.v / G;
           if (x < R * 9 && d < R * 12) { const k = (R * R) / Math.max(d2, R * R * 0.8); us += -k * ((x * x - y * y) / Math.max(d2, 1e-3)); ul += -2 * k * ((x * y) / Math.max(d2, 1e-3)); }
-          const c = x / d, rim = Math.exp(-(((d - R) / (0.22 + 0.25 * R)) ** 2)); hh += rim * fr * (c < 0 ? 0.9 * c * c : -0.55 * c * c); sf += rim * smooth(-0.9, 0.2, -Math.abs(c) + 0.2) * fr * 4 + rim * (c < 0.1 ? 1 : 0.3) * fr * 3.4;
+          const c = x / d, rim = Math.exp(-(((d - R) / (0.22 + 0.25 * R)) ** 2)); hh += rim * fr * (c < 0 ? 0.42 * c * c : -0.30 * c * c); sf += rim * smooth(-0.9, 0.2, -Math.abs(c) + 0.2) * fr * 4 + rim * (c < 0.1 ? 1 : 0.3) * fr * 3.4;
           if (x > 0) { const wk = Math.exp(-x / (R * 5)); us -= 0.75 * wk * Math.exp(-((y / (R * 0.8)) ** 2)); hh += fr * 0.35 * Math.exp(-x / (R * 4)) * Math.exp(-(((Math.abs(y) - R * 0.8 - x * 0.32) / (0.16 + 0.18 * R)) ** 2)) * Math.cos(x * 5.5 / Math.max(0.6, r.v)); } // Kelvin-ish V
         }
         sf += smooth(0.22, 0.75, p.slope) * 0.75 + jump * 2.6; hh += 0.05 * smooth(0.1, 0.6, p.slope) * Math.sin(s * 7 + Math.sin(l * 4) * 1.3) + 0.12 * jump;
         us = clamp(us, -0.35, 2); ul = clamp(ul, -1.2, 1.2);
         // foam: pull from upstream along the local direction, spread a little, decay, add
         const from = clamp(j - (ul / Math.max(0.25, us)) * (ds / dl), 0, nl - 1), a = Math.floor(from), b = Math.min(nl - 1, a + 1), up = lerp(foam[a], foam[b], from - a), sp = (foam[Math.max(0, j - 1)] + foam[Math.min(nl - 1, j + 1)]) * 0.5;
-        const f = clamp((up * 0.86 + sp * 0.14) * decay + sf * white * ds * 1.5, 0, 1.15); next[j] = f; const k = (i + j * ns) * 4; D[k] = half(us); D[k + 1] = half(ul); D[k + 2] = half(f); D[k + 3] = half(clamp(hh, -0.35, 0.45));
+        const f = clamp((up * 0.86 + sp * 0.14) * decay + sf * white * ds * 1.5, 0, 1.15); next[j] = f; const k = (i + j * ns) * 4; D[k] = half(us); D[k + 1] = half(ul); D[k + 2] = half(f); D[k + 3] = half(clamp(hh, -0.22, 0.24));
       }
       [foam, next] = [next, foam];
     }
@@ -101,7 +101,7 @@ export class Stream {
     const m = new THREE.ShaderMaterial({ name: 'stream-cut', lights: true, uniforms: this.u, defines: { ...top.defines }, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: VERT_PARS + `attribute vec2 aD; varying vec2 vD; void main(){ vD=aD; place(position,0.02,0.0); }`,
       fragmentShader: FRAG_PARS + /* glsl */`uniform float uT; varying vec2 vD; void main(){ if(vD.y<0.004) discard; vec3 N=vec3(${(p.tx * sg).toFixed(4)},0.0,${(p.tz * sg).toFixed(4)}), V=normalize(cameraPosition-vW); vec2 suv=gl_FragCoord.xy/uResolution; vec3 rd=refract(-V,N,0.7502); vec2 hit; float path=refractTrace(vW,rd,5.0,1.5,suv,-vV.z,hit); vec3 amb=skyFloor(),lg,ld; lamps(N,V,0.01,lg,ld);
-        vec3 c=body(textureLod(tOpaque,hit,0.0).rgb,path+0.6,vD.x,V,getShadowMask(),amb,ld); float cau=texture(tLace,vec2(dot(vW.xz,vec2(-N.z,N.x))*0.35+uT*0.03,vD.x*0.10)).r; c+=uSss*uSunColor*RECIPROCAL_PI*(cau*cau*0.5*exp(-vD.x*1.4)+0.10); float men=smoothstep(0.05,0.0,vD.x); c+=(uSss+0.3)*(uSunColor*RECIPROCAL_PI+amb)*men*0.6;
+        float sh=getShadowMask()*cloudShadow(vW); vec3 c=body(textureLod(tOpaque,hit,0.0).rgb,path+0.6,vD.x,V,sh,amb,ld); float cau=texture(tLace,vec2(dot(vW.xz,vec2(-N.z,N.x))*0.35+uT*0.03,vD.x*0.10)).r; vec3 lit=uSunColor*RECIPROCAL_PI*mix(0.12,1.0,sh); c+=uSss*lit*(cau*cau*0.5*exp(-vD.x*1.4)+0.07); float men=smoothstep(0.05,0.0,vD.x); c+=(uSss+0.3)*(lit+amb)*men*0.5;
         float fr=0.02+0.98*pow(1.0-max(dot(N,V),0.0),5.0); c=mix(c,skyRad(reflect(-V,N),0.04),fr); gl_FragColor=vec4(c,1.0); }` });
     const f = new THREE.Mesh(g, m); f.layers.set(LAYER.REFRACT); f.renderOrder = 2; f.receiveShadow = true; f.name = 'stream-cut'; this.mats.push(m); return f;
   }

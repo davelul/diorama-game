@@ -59,7 +59,7 @@ export class Waterfall {
           void main(){ float k=clamp(vF.y/uFall.x,0.0,1.0), e=uT-vF.y, L=vF.z; float wob=(texture(tLace,vec2(vF.x*0.04+L*0.2,e*0.09)).a-0.5)*1.1*k; float u=vF.x+wob;
             vec3 V=normalize(cameraPosition-vW), N=normalize(vN); if(dot(N,V)<0.0) N=-N; vec4 n1,nn; float d=dens(u,e,L,n1), dx=dens(u+0.05,e,L,nn), dy=dens(u,e+0.03,L,nn); vec3 R=normalize(cross(vec3(0,1,0),vN)+1e-5), T=cross(vN,R); vec3 Nb=normalize(N+(R*(d-dx)*2.6-T*(d-dy)*1.3)*(0.5+0.8*k));
           #ifdef MOLTEN
-            float ed=smoothstep(0.0,0.10,uFall.y-abs(vF.x)+(n1.a-0.5)*0.12); if(ed<0.5) discard; float cr=smoothstep(0.55,1.05,d+k*0.25-0.12)*0.55; vec3 c=blackbody(clamp(0.98-cr-k*0.10-0.25*smoothstep(0.75,1.0,abs(vF.x)/uFall.y),0.0,1.0)); float nl=max(dot(Nb,uSunDir),0.0); c+=0.04*uSunColor*nl*getShadowMask(); gl_FragColor=vec4(c,1.0);
+            float ed=smoothstep(0.0,0.10,uFall.y-abs(vF.x)+(n1.a-0.5)*0.12); if(ed<0.5) discard; float cr=smoothstep(0.50,1.0,d+k*0.30-0.10); vec3 c=blackbody(clamp(0.74+0.10*(n1.a-0.5)-cr*0.52-k*0.10-0.30*smoothstep(0.65,1.0,abs(vF.x)/uFall.y),0.0,1.0)); float nl=max(dot(Nb,uSunDir),0.0); c+=0.04*uSunColor*nl*getShadowMask(); gl_FragColor=vec4(c,1.0);
           #else
             float br=uFall.z*k, th=(L<0.5?mix(-0.05,0.86,pow(br,0.75)):mix(0.62,0.98,br))+(1.0-uFall.w)*0.35; float cov=smoothstep(th-0.10,th+0.22,d);
             float ed=smoothstep(0.0,0.10+0.32*k,uFall.y-abs(vF.x)+(n1.g-0.45)*(0.12+0.5*k)); float a=cov*ed*smoothstep(-0.33,-0.1,vF.y);
@@ -100,7 +100,8 @@ export class Waterfall {
   update(dt: number, _t = 0): void {
     this.t += dt; this.u.uT.value = this.t; const w = this.o.into; if (!w || this.o.fade || this.flow < 0.05) return;
     // churn where it lands
-    for (let i = 0; i < this.base.length; i++) { const k = Math.sin(this.t * (9 + i * 1.7) + i * 2.4); if (k > 0.4) w.addFoam(this.base[i][0], this.base[i][1], 0.8, 0.10 * this.flow); w.churn(this.base[i][0] + Math.sin(this.t * 5 + i) * 0.3, this.base[i][1] + Math.cos(this.t * 4.3 + i * 2) * 0.3, 0.6, k * 0.035 * this.flow); }
+    const T = Math.min(dt, 0.05) * 60;
+    for (let i = 0; i < this.base.length; i++) { const k = Math.sin(this.t * (9 + i * 1.7) + i * 2.4); if (k > 0.4) w.addFoam(this.base[i][0], this.base[i][1], 1.25, 0.16 * this.flow * T); w.churn(this.base[i][0] + Math.sin(this.t * 5 + i) * 0.3, this.base[i][1] + Math.cos(this.t * 4.3 + i * 2) * 0.3, 0.6, k * 0.035 * this.flow * T); }
   }
   dispose(): void { for (const m of this.motes) m.dispose(); for (const s of this.src) this.o.into?.sources.delete(s); this.group.removeFromParent(); this.group.traverse((c) => (c as THREE.Mesh).geometry?.dispose()); for (const m of this.mats) m.dispose(); }
 }

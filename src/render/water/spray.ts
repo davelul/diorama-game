@@ -20,9 +20,9 @@ export class Spray {
       list.push((i + 0.5) / c.nx, (j + 0.5) / c.nz, (wx / l) * big, (wz / l) * big); }
     const nc = Math.max(1, list.length / 4), cw = Math.min(256, nc), ch = Math.ceil(nc / cw), data = new Float32Array(cw * ch * 4); for (let i = 0; i < cw * ch; i++) for (let k = 0; k < 4; k++) data[i * 4 + k] = list.length ? list[(i % nc) * 4 + k] : 0;
     this.cand = new THREE.DataTexture(data, cw, ch, THREE.RGBAFormat, THREE.FloatType); this.cand.needsUpdate = true;
-    const u: Uniforms = { tP: { value: null }, tV: { value: null }, tW: { value: f.surface.texture }, tFl: { value: f.flow.texture }, tFo: { value: null }, tC: { value: this.cand }, uRect: { value: w.rect }, uC: { value: new THREE.Vector4(cw, ch, list.length ? 0.6 : 0, 0) }, uDt: { value: 0 }, uSeed: { value: 0 }, uAmt: { value: w.look.spray }, uWind: U.uWind, uB: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uNB: { value: 0 }, uG: { value: 8.5 }, uBnd: w.uniforms.uBnd };
+    const u: Uniforms = { tP: { value: null }, tV: { value: null }, tW: { value: f.surface.texture }, tFl: { value: f.flow.texture }, tFo: { value: null }, tC: { value: this.cand }, uRect: { value: w.rect }, uC: { value: new THREE.Vector4(cw, ch, list.length ? 0.6 : 0, 1 / n) }, uDt: { value: 0 }, uSeed: { value: 0 }, uAmt: { value: w.look.spray }, uWind: U.uWind, uB: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uNB: { value: 0 }, uG: { value: 8.5 }, uBnd: w.uniforms.uBnd };
     this.pass = new Pass('spray', /* glsl */`
-      uniform sampler2D tP,tV,tW,tFl,tFo,tC; uniform vec4 uRect,uC,uWind,uB[4]; uniform float uDt,uSeed,uAmt,uNB,uG; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
+      uniform sampler2D tP,tV,tW,tFl,tFo,tC; uniform vec4 uRect,uC,uWind,uB[8]; uniform float uDt,uSeed,uAmt,uNB,uG; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
       vec4 h4(vec3 p){ vec4 q=fract(vec4(p.xyzx)*vec4(.1031,.1030,.0973,.1099)); q+=dot(q,q.wzxy+33.33); return fract((q.xxyz+q.yzzw)*q.zywx); }
       uniform vec4 uBnd; bool outside(vec2 p){ if(uBnd.w>0.5) return length(p)>uBnd.z-0.15; vec2 q=abs(p)-uBnd.xy+uBnd.z; return length(max(q,0.0))+min(max(q.x,q.y),0.0)>uBnd.z-0.15; }
       void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(tP,c,0),V=texelFetch(tV,c,0);
@@ -32,8 +32,8 @@ export class Spray {
           oP=vec4(p,l); oV=vec4(v,V.w); return; }
         oP=vec4(0,-50,0,0); oV=vec4(0);
         vec4 r0=h4(vec3(gl_FragCoord.xy,uSeed));
-        for(int i=0;i<int(uNB);i++) if(r0.w<0.12*uB[i].w*(1.0-float(i)*0.2)&&r0.x>0.3){ vec4 b=uB[i]; float a=r0.y*6.2832, q=sqrt(r0.z)*b.z; vec2 d=vec2(cos(a),sin(a)); vec2 xz=b.xy+d*q; float y=texture(tW,(xz-uRect.xy)/uRect.zw).r; vec4 r=h4(vec3(gl_FragCoord.yx,uSeed+7.0));
-          float s=sqrt(b.w); oP=vec4(xz.x,y+0.03,xz.y,0.6+0.7*r.x); oV=vec4(d.x*(0.4+1.2*r.y)*s,(1.6+2.6*r.z*r.z)*s,d.y*(0.4+1.2*r.y)*s,r.w*0.92); return; }
+        for(int i=0;i<int(uNB);i++) if(h4(vec3(gl_FragCoord.xy+17.0*float(i+1),uSeed+1.3)).x<(20.0+52.0*min(uB[i].w,6.0))*uC.w){ vec4 b=uB[i]; bool jet=r0.w<0.16; float a=r0.y*6.2832+0.35*sin(r0.y*50.0), q=(jet?0.18*r0.z:0.42+0.30*r0.z)*b.z; /* a crown of fingers round a central jet */ vec2 d=vec2(cos(a),sin(a)); vec2 xz=b.xy+d*q; float y=texture(tW,(xz-uRect.xy)/uRect.zw).r; vec4 r=h4(vec3(gl_FragCoord.yx,uSeed+7.0));
+          float s=sqrt(b.w); oP=vec4(xz.x,y+0.03,xz.y,0.6+0.7*r.x); float o=jet?0.15*r.y:0.55+0.75*r.y, up=jet?2.3+1.9*r.z:1.2+1.5*r.z*(0.6+0.4*sin(a*7.0)); oV=vec4(d.x*o*s,up*s,d.y*o*s,r.w*0.755); return; }
         for(int i=0;i<4;i++){ vec4 r=h4(vec3(gl_FragCoord.xy+float(i)*71.0,uSeed+float(i)*3.7)); vec2 uv; vec2 n=vec2(0);
           if(r.x<uC.z){ ivec2 q=ivec2(vec2(r.y,r.z)*uC.xy); vec4 cc=texelFetch(tC,q,0); uv=cc.xy+(vec2(r.w,fract(r.x*77.7))-0.5)*0.2/uRect.zw; n=cc.zw; }
           else { uv=vec2(r.y,r.z); if(outside(uRect.xy+uv*uRect.zw)) continue; }
@@ -63,7 +63,7 @@ export class Spray {
     this.object = new THREE.Mesh(g, this.mat); this.object.frustumCulled = false; this.object.layers.set(LAYER.FX); this.object.name = 'spray'; this.object.renderOrder = 3;
   }
   update(_dt: number): void { /* CPU side has nothing to do */ }
-  burst(x: number, z: number, r: number, s: number): void { if (this.bursts.length < 4) this.bursts.push(new THREE.Vector4(x, z, r, s)); }
+  burst(x: number, z: number, r: number, s: number): void { if (this.bursts.length < 8) this.bursts.push(new THREE.Vector4(x, z, r, s)); }
   gpu(r: THREE.WebGLRenderer, dt: number): void {
     const u = this.pass.u; u.uDt.value = Math.min(dt, 0.05); u.uSeed.value = (this.frame++ * 1.618) % 997; u.tFo.value = this.w.fields.foam.read.texture; u.uNB.value = this.bursts.length; this.bursts.forEach((b, i) => (u.uB.value as THREE.Vector4[])[i].copy(b)); this.bursts.length = 0;
     u.tP.value = this.st.read.textures[0]; u.tV.value = this.st.read.textures[1]; this.pass.render(r, this.st.write); this.st.swap(); u.tP.value = this.st.read.textures[0]; u.tV.value = this.st.read.textures[1];
