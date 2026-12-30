@@ -12,10 +12,11 @@ import type { Showcase } from './showcase';
 
 export async function makeReady(show: Showcase, level: LevelId): Promise<void> {
   const door = window.__door; if (!door || door.gone) { void show.show(level); return; }
-  const code = door.all.then(readAll);   // as soon as all of it has come; a visitor who does not wait gets it a little later
+  // as soon as everything has come, beside the other work; a visitor who does not wait gets it a little later
+  const rest = Promise.all([door.all.then(() => unpackFiles()), door.all.then(readAll)]);
   await door.work(0.12, 'heroes', 0.24); for (const id of HERO_IDS) { show.carve(id); await breathe(); }
   await door.work(0.26, 'place', 0.88, level); await show.show(level);
-  await door.work(0.9, 'unpack', 0.97); await unpackFiles(); await Promise.race([code, new Promise((r) => setTimeout(r, 1500))]);
+  await door.work(0.9, 'unpack', 0.97); await Promise.race([rest, new Promise((r) => setTimeout(r, 2500))]);
 }
 /** One module at a time, so that nothing stands still. What cannot be read now is asked for again when it is needed. */
 async function readAll(): Promise<void> {

@@ -90,7 +90,7 @@ export class Game {
   private wait(): void { const w = this.night; if (w && this.mine(w)) { w.pause(); return; } const r = this.run; if (r && this.mine(r) && !r.over && !r.paused && !r.photo) this.pause(); }
   static async create(engine: Engine): Promise<Game> { const g = new Game(engine); await g.ui.ready; audio.setScene('menu'); await makeReady(g.show, g.pickDisplay(null)); const door = window.__door; if (!door || door.gone) g.flow.start(); else void g.arrive(door); return g; }
   /** The page's loading screen opens on the diorama; the menu stands behind it, in the same place as the name on it, before that is taken away. */
-  private async arrive(door: Door): Promise<void> { await door.open(); this.ui.root.classList.add('v-arrive'); this.flow.start(); await new Promise<void>((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r())); }); door.close(); setTimeout(() => this.ui.root.classList.remove('v-arrive'), 1200); }
+  private async arrive(door: Door): Promise<void> { await door.open(); this.ui.root.classList.add('v-arrive'); this.flow.start(); await new Promise<void>((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r())); }); door.close(); setTimeout(() => { this.ui.root.classList.remove('v-arrive'); /* or the page would only now make its entrance */ for (const e of this.ui.root.querySelectorAll('.screen')) for (const a of e.getAnimations()) a.finish(); }, 1200); }
 
   // ---------------------------------------------------------------- settings
   private applySettings(): void {
