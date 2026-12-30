@@ -48,11 +48,11 @@ export class MenuFlow {
   /** The desk of Night Swarm (figure, arena, sewing box) over the menu, so "back" leads there. */
   nightDesk(): void { this.reset(); this.ui.open(new MenuScreen(this)); this.desk(); }
   /** `room`: only to choose arena and night for the room */ desk(o?: { room?: boolean }): void { this.ui.store.update((d) => { d.lastGame = 'swarm'; }); this.o.desk?.(this, o); }
-  /** the same people again, with what they have won since */ nightPlayers(p: SwarmPlayer[]): SwarmPlayer[] { const kit = kitOf(this.ui.store.data.swarm, this.ui.store.data.hero); return p.map((x) => (x.playerId === 'local0' ? { ...x, kit } : x)); }
+  /** the same people again, with what they have won since */ nightPlayers(p: SwarmPlayer[]): SwarmPlayer[] { return p.map((x) => (x.playerId === 'local0' ? { ...x, kit: kitOf(this.ui.store.data.swarm, x.hero) } : x)); }
   /** One night, alone. The desk has made its choices; name, figure and what it owns come from the save. */
-  beginSwarm(n: NightPick & { seed?: number; /** the night of the day: the date it belongs to */ date?: string }): void {
-    const d = this.ui.store.data; this.ui.store.update((x) => { x.lastGame = 'swarm'; }); this.close();
-    this.o.startNight?.({ setup: { game: 'swarm', stage: n.stage, night: n.night, mode: n.mode, vows: [...n.vows], seed: n.seed ?? (Math.random() * 0x7fffffff) | 0, players: [{ playerId: 'local0', name: d.name, hero: d.hero, color: d.color, kit: kitOf(d.swarm, d.hero) }] }, online: false, date: n.date });
+  beginSwarm(n: NightPick & { seed?: number; /** the night of the day: the date it belongs to */ date?: string; /** … and who goes out in it, whoever is chosen otherwise */ hero?: HeroId }): void {
+    const d = this.ui.store.data, hero = n.hero ?? d.hero; this.ui.store.update((x) => { x.lastGame = 'swarm'; }); this.close();
+    this.o.startNight?.({ setup: { game: 'swarm', stage: n.stage, night: n.night, mode: n.mode, vows: [...n.vows], seed: n.seed ?? (Math.random() * 0x7fffffff) | 0, players: [{ playerId: 'local0', name: d.name, hero, color: d.color, kit: kitOf(d.swarm, hero) }] }, online: false, date: n.date });
   }
   /** Level select over the menu, so "back" leads there. */
   cabinet(): void { this.reset(); const d = this.ui.store.data; if (unlockedLevels(this.ui.store.profile).includes(d.lastLevel)) this.levelId = d.lastLevel; this.ui.open(new MenuScreen(this)); this.ui.open(new CabinetScreen(this)); }

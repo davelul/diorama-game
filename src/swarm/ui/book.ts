@@ -6,8 +6,11 @@ import { WEAPONS, armLine, evolutionOf } from '../content/weapons';
 import { PASSIVES } from '../content/passives';
 import { RELICS } from '../content/relics';
 import { BOONS } from '../content/boons';
-import type { Choice, EnemyId, HeroId, HeroStats, HurtSrc, PassiveId, SwarmHero, WeaponId } from '../types';
-import { choiceIcon, dropIcon, passiveIcon, sign, uiIcon, ultIcon, weaponIcon } from './icons';
+import { FIGURES } from '../content/figures';
+import type { Choice, EnemyId, HeroId, HeroStats, HurtSrc, PassiveId, StageId, SwarmHero, WeaponId } from '../types';
+import { heroPic } from '@/ui/pictures';
+import { STAGE_NAMES, stageDef, type GiftKind } from './rules';
+import { choiceIcon, dropIcon, moonArt, passiveIcon, placeArt, relicIcon, sign, uiIcon, ultIcon, weaponIcon } from './icons';
 import { N } from './strings';
 
 export const MAX_WEAPON = 8, MAX_PASSIVE = 5;
@@ -30,6 +33,7 @@ export interface CardText { name: L; kind: L; desc: L; icon: string; /** level p
 const TINT: Record<string, string> = { weapon: '#8fd3f2', passive: '#93d99a', evolve: '#ffc93c', relic: '#c7a8f0', boon: '#ffdf7d', gold: '#ffd24d', heal: '#ff9a8c' };
 const W_TINT: Partial<Record<WeaponId, string>> = { matches: '#ffb48a', lantern: '#ffb48a', lens: '#ffd98a', leyden: '#bfa6f5', censer: '#cdb4f3', quill: '#cdb4f3', opener: '#a9d8ff', needle: '#ffa99c', musket: '#ffa99c', iron: '#c3cde0', globe: '#b6e6fb', toybox: '#a5cdf5', musicbox: '#e9c39d', marbles: '#a8e3cf', buttons: '#ffd98a', pins: '#ffc0d2', top: '#ffa99c', scissors: '#ffc0d2', cuckoo: '#e9c39d', planes: '#b6e6fb', mortar: '#ffc0d2' };
 
+export const weaponTint = (id: WeaponId): string => W_TINT[id] ?? TINT.weapon;
 export const hasWeapon = (h: SwarmHero | undefined, id: WeaponId): boolean => !!h?.weapons.some((w) => w.id === id);
 export const hasPassive = (h: SwarmHero | undefined, id: PassiveId): boolean => !!h?.passives.some((w) => w.id === id);
 export function cardText(c: Choice, h: SwarmHero | undefined): CardText {
@@ -65,4 +69,14 @@ export function statGroups(h: SwarmHero): { title: L; rows: StatRow[] }[] {
 /** Which of the weapons in hand can become more, and what is missing for it. */
 export function hopes(h: SwarmHero): { id: WeaponId; level: number; evolved: boolean; into: L; pal: PassiveId; palName: L; have: boolean; ready: boolean }[] {
   return h.weapons.map((w) => { const e = WEAPONS[w.id].evo, have = hasPassive(h, e.with); return { id: w.id, level: w.level, evolved: w.evolved, into: e.name, pal: e.with, palName: passiveName(e.with), have, ready: have && w.level >= MAX_WEAPON && !w.evolved }; });
+}
+/** Long words that may be broken where they are joined (narrow tiles). */
+export const soft = (s: string): string => s.replace(/(sprettert|general|ferdig|reserve|fingerbøl|lavendel|leidner|klinke|knappe|stryke|snurre|brenn|papir|leke|forstørrelses|paraffin|hybel|edderkopp|skrukke|sølv|pels|bore|snute|eike|geite|hus|dødning)(?=[a-zæøå]{4})/i, '$1\u00ad');
+/** Something one is given: its picture and its name. */
+export function gift(kind: GiftKind, id: string, n = 0): { icon: string; name: string } {
+  switch (kind) {
+    case 'weapon': return { icon: weaponIcon(id as WeaponId), name: t(weaponName(id as WeaponId)) }; case 'passive': return { icon: passiveIcon(id as PassiveId), name: t(passiveName(id as PassiveId)) }; case 'relic': return { icon: relicIcon(id), name: t(relicName(id)) };
+    case 'figure': return { icon: heroPic(id as HeroId), name: t(HEROES[id as HeroId]?.name) }; case 'stage': return { icon: `<span class="nd-stamp">${placeArt(id as StageId)}</span>`, name: t(stageDef(id as StageId)?.name ?? STAGE_NAMES[id as StageId]) }; case 'night': return { icon: moonArt(Number(id.replace(/\D+/g, '')) || 1), name: id.replace(/\D+/g, '') };
+    case 'trait': for (const f of Object.values(FIGURES)) { const q = f.traits.find((x) => x.id === id); if (q) return { icon: heroPic(f.id), name: t(q.name) }; } return { icon: sign('medal'), name: id }; case 'gold': return { icon: dropIcon('coin'), name: big(n || Number(id) || 0) };
+  }
 }

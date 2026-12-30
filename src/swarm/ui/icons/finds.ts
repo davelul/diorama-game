@@ -1,5 +1,5 @@
 /** What lies on the ground, what is up tonight, where one can stop, and what a figure is made of. */
-import type { BuffId, DropKind, HeroId, ShrineKind, SwarmEventId } from '../../types';
+import type { BuffId, DropKind, ShrineKind, SwarmEventId } from '../../types';
 import { A, C, D, E, G, K, L, M, P, S, U, btn, flame, glint, many, star } from './kit';
 import { PASSIVE_ART } from './passives';
 
@@ -46,11 +46,6 @@ export const EVENT_ART: Record<SwarmEventId, string> = {
 };
 function moth(): string { return P('e', 'M24 20C20 6 4 4 3 15c0 8 8 11 15 11-7 2-11 13-3 14 6 0 8-7 9-12 1 5 3 12 9 12 8-1 4-12-3-14 7 0 15-3 15-11C44 4 28 6 24 20Z') + D('o', 12, 15, 3) + D('o', 36, 15, 3) + P('n', 'M22 17h4v17c0 3-4 3-4 0Z') + L('M23 17l-4-7M25 17l4-7', 2); }
 
-/** great abilities of figures that have no picture in src/ui/icons.ts yet */
-export const ULT_ART: Partial<Record<HeroId, string>> = {
-  saga: P('w', 'M24 2l5 13-9 3Z') + P('b', 'M44 14l-9 11-5-8Z') + P('w', 'M44 36l-14-2 4-9Z') + P('b', 'M25 46l-5-13 9-2Z') + P('w', 'M4 35l9-11 5 8Z') + P('b', 'M4 13l14 2-4 9Z') + C('y', 24, 24, 5) + `<path class="u uy" d="M9 5C4 9 2 13 2 18M39 43c5-4 7-8 7-13" stroke-width="2.6"/>`,
-  rune: P('v', 'M5 4h20v16H5Z') + `<path class="u uw" d="M10 17l5-10 5 10M12 13.500h6" stroke-width="2.6"/>` + P('p', 'M24 17h20v16H24Z') + `<path class="u uw" d="M30 21v8M38 21l-8 4 8 4" stroke-width="2.6"/>` + P('v', 'M7 28h16v14H7Z') + `<path class="u uw" d="M15 31v8M11 33l8 4M19 33l-8 4" stroke-width="2.4"/>` + L('M33 3v8M40 6v6M30 38v7M38 37v5', 2.4),
-};
 /** small marks beside numbers */
 export const SIGN_ART = {
   gold: DROP_ART.coin, xp: DROP_ART.glim1, skull: P('w', 'M24 4C12 4 5 12 5 21c0 7 3 11 8 14v9h22v-9c5-3 8-7 8-14C43 12 36 4 24 4Z') + D('d', 16, 23, 5) + D('d', 32, 23, 5) + S('d', 'M24 28l3 5h-6Z') + L('M20 38v6M28 38v6', 2.4),

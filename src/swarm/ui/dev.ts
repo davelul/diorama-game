@@ -3,13 +3,18 @@ import { setLang } from '@/core/i18n';
 import { UI } from '@/ui';
 import { h } from '@/ui/dom';
 import { PASSIVE_IDS, WEAPON_IDS } from '../types';
-import { boonIcon, buffIcon, dropIcon, eventIcon, installInks, passiveIcon, relicIcon, shrineIcon, sign, weaponIcon } from './icons';
+import { boonIcon, buffIcon, dropIcon, eventIcon, installInks, metaIcon, moonArt, passiveIcon, placeArt, relicIcon, shrineIcon, sign, vowIcon, weaponIcon } from './icons';
+import { META_ART, VOW_ART } from './icons/meta';
 import { BUFF_ART, DROP_ART, EVENT_ART, SHRINE_ART, SIGN_ART, type Sign } from './icons/finds';
 import { BOON_ART, RELIC_ART } from './icons/relics';
 import './icons/icons.css';
 import { loadStage } from '../stages';
 import { createSwarmHud, type SwarmHud } from './hud';
-import { HANDS, madeState } from './made';
+import { HANDS, madeProfile, madeReport, madeSetup, madeState } from './made';
+import { MenuFlow } from '@/ui';
+import { FakeLobby } from '@/ui/fake';
+import { nightPages, openAlbum, openBox, openDesk, openErrands } from './index';
+import { VowScreen } from './screens/vows';
 
 const cell = (html: string, name: string, px: number): HTMLElement => h('div', { style: `display:grid;justify-items:center;gap:3px;width:${px + 14}px;font-size:10px` }, h('div.sticker', { html, style: `font-size:${px / 1.5}px` }), name);
 const sheet = (bg: string, ...k: HTMLElement[]): HTMLElement => h('div', { style: `position:absolute;inset:0;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;color:#fff;background:${bg}` }, k);
@@ -22,6 +27,8 @@ function icons(which: string, px: number): HTMLElement {
   if (which === 'relics') return sheet(INK, ...keys(RELIC_ART).map((w) => cell(relicIcon(w, sm), w, px)));
   if (which === 'boons') return sheet(INK, ...keys(BOON_ART).map((w) => cell(boonIcon(w, sm), w, px)));
   if (which === 'finds') return sheet(INK, ...keys(DROP_ART).map((w) => cell(dropIcon(w, sm), w, px)), ...keys(BUFF_ART).map((w) => cell(buffIcon(w, sm), w, px)));
+  if (which === 'places') return h('div', { style: 'position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px;background:#0c1330' }, (['meadow', 'pines', 'fells', 'dunes', 'cinders', 'attic'] as const).map((x) => h('div', { html: placeArt(x), style: 'min-height:0;overflow:hidden;display:grid' })));
+  if (which === 'meta') return sheet(INK, ...keys(META_ART).map((w) => cell(metaIcon(w, sm), w, px)), ...keys(VOW_ART).map((w) => cell(vowIcon(w, sm), w, px)), ...Array.from({ length: 10 }, (_, i) => cell(moonArt(i + 1), String(i + 1), px)));
   if (which === 'signs') return sheet(INK, ...keys(SHRINE_ART).map((w) => cell(shrineIcon(w, sm), w, px)), ...keys(EVENT_ART).map((w) => cell(eventIcon(w, sm), w, px)), ...(keys(SIGN_ART) as Sign[]).map((w) => cell(sign(w, sm), w, px)));
   return sheet(INK, ...WEAPON_IDS.flatMap((w) => [cell(weaponIcon(w, false, 'sm'), '', 28), cell(weaponIcon(w, true, 'sm'), '', 28)]), ...PASSIVE_IDS.map((w) => cell(passiveIcon(w, 'sm'), '', 28)), ...keys(RELIC_ART).map((w) => cell(relicIcon(w, 'sm'), '', 28)), ...keys(BOON_ART).map((w) => cell(boonIcon(w, 'sm'), '', 28)), ...keys(DROP_ART).map((w) => cell(dropIcon(w, 'sm'), '', 28)), ...keys(SHRINE_ART).map((w) => cell(shrineIcon(w, 'sm'), '', 28)), ...keys(EVENT_ART).map((w) => cell(eventIcon(w, 'sm'), '', 28)), ...(keys(SIGN_ART) as Sign[]).map((w) => cell(sign(w, 'sm'), '', 28)));
 }
@@ -43,6 +50,12 @@ export async function openNightPage(): Promise<void> {
       const say = p.get('say'); if (say === 'boss') hud.event({ e: 'boss', id: 901, type: 'spider', x: 0, z: 0 } as never); if (say === 'evolve') hud.event({ e: 'evolve', by: 0, weapon: 'musicbox', x: 0, z: 0 } as never); if (say === 'chance') hud.event({ e: 'up', by: 0, who: -1 } as never); if (say && say in EVENT_ART) hud.event({ e: 'event', id: say, x: 0, z: 0, dur: 20 } as never); if (say === 'dawn' || say === 'elite') hud.event({ e: 'warn', what: say, type: 'stag' } as never);
       if (p.has('slips')) { hud.event({ e: 'pickup', by: 0, kind: 'sugar', value: 1 } as never); hud.event({ e: 'evolve', by: 1, weapon: 'marbles' } as never); hud.event({ e: 'down', by: 1 } as never); } return;
     }
+    const full = p.get('p') ?? '1', st = madeState(p, meadow), nop = (w: string) => (): void => console.log('[v] ' + w); face.store.update((d) => { d.swarm = madeProfile(full); d.hero = (p.get('hero') ?? 'linnea') as 'linnea'; d.color = 0; d.name = 'Kari'; if (p.has('vows')) d.swarm.last.vows = p.get('vows')!.split(','); if (p.has('stage')) d.swarm.last.stage = p.get('stage') as 'meadow'; });
+    const lobby = new FakeLobby(), net = st.heroes.length > 1, flow = new MenuFlow(face, { lobby, startRun: nop('run'), startNight: (r) => console.log('[v] night ' + JSON.stringify(r)), desk: openDesk }), base = { state: st, stage: meadow, slot: 0, online: net, isHost: !p.has('guest') }; if (p.has('nav')) root.classList.add('v-nav'); else root.classList.remove('v-nav'); face.input.menuMode = true;
+    if (s === 'pause') { if (p.has('hurt')) st.stats.hurtBy = ['stag']; nightPages.pause(face, { ...base, onResume: nop('resume'), onRestart: nop('restart'), onQuit: nop('quit'), onInvite: async () => 'KLOKK', onLobby: nop('lobby'), lobby: null }); }
+    if (s === 'report') { const setup = madeSetup(p); if (p.has('lost')) { st.phase = 'defeat'; st.time = 733; st.stats.hurtBy = ['stag']; } nightPages.report(face, { ...base, setup, report: madeReport(p, st), before: madeProfile('1'), profile: (() => { const q = madeProfile('1'), r = q.heroes[st.heroes[0].hero]; if (r) r.xp += 740; return q; })(), onAgain: nop('again'), onDesk: nop('desk'), onHome: nop('home'), onLobby: nop('lobby') }); }
+    if (s === 'desk') openDesk(flow, { room: p.has('room') }); if (s === 'box') openBox(face); if (s === 'errands') openErrands(face); if (s === 'album') openAlbum(face); if (s === 'vows') face.open(new VowScreen(face, p.get('vows')?.split(',') ?? [], () => {}));
+    if (p.has('click')) for (const k of p.get('click')!.split(',')) root.querySelector<HTMLElement>(`[data-k="${k}"]`)?.click(); if (p.has('focus')) root.querySelector<HTMLElement>(`[data-k="${p.get('focus')}"]`)?.focus();
   };
   const update = (dt: number): void => { face.update(dt); tick(dt); if (still && ++frames > 4) for (const a of document.getAnimations()) { try { a.finish(); } catch { /* endless ones */ } } };
   show(first); (window as unknown as { __ui: unknown }).__ui = { face, set: (q: string) => show(new URLSearchParams(q)), async step(sec: number) { for (let i = 0; i < Math.round(sec * 30); i++) update(1 / 30); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); } };
