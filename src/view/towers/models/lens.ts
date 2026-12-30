@@ -14,7 +14,7 @@ function glassLens(b: Mod, Rr: number, rim: number, S: Surf = M.brass, tint = '#
   b.at([0, 0, 0], () => {
     b.torus(S, Rr + rim * 0.7, rim, 0, 0, 0, { seg: 44, ry: rim * 1.25 }); b.torus(M.gold, Rr + rim * 1.7, rim * 0.28, 0, 0, 0, { seg: 44 }); b.torus(M.brassOld, Rr - rim * 0.12, rim * 0.35, 0, 0, 0, { seg: 44, ry: rim * 0.9 });
     const p: V2[] = [], n = 7, B = Rr * 0.3; for (let i = 0; i <= n; i++) { const t = i / n; p.push([Rr * Math.sin((t * Math.PI) / 2), -B * Math.cos((t * Math.PI) / 2)]); } for (let i = n - 1; i >= 0; i--) { const t = i / n; p.push([Rr * Math.sin((t * Math.PI) / 2), B * Math.cos((t * Math.PI) / 2)]); }
-    b.glass(() => b.lathe(glassS(tint, 2, 1, 0, 0.16), p, 0, 0, 0, { b: 0, seg: 40, lpWorld: true }));
+    b.glass(() => b.lathe(glassS(tint, 2, 1, 0, 0.05), p, 0, 0, 0, { b: 0, seg: 40, lpWorld: true }));
   }, [Math.PI / 2, 0, 0]);
 }
 /** U-fork standing on the origin, trunnions at height h, half width w */

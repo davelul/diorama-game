@@ -51,7 +51,8 @@ export class Rig {
     this.poses = d.joints.map(() => new Pose()); this.world = d.joints.map(() => new THREE.Matrix4()); d.joints.forEach((j, i) => this.names.set(j.name, i));
     const sk = new RigSkeleton(this.tex, this.buf);
     const mk = (g: THREE.BufferGeometry, m: THREE.Material): THREE.SkinnedMesh => { const s = new THREE.SkinnedMesh(g, m); s.bindMode = THREE.DetachedBindMode; s.skeleton = sk; s.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, d.height * 0.5, 0), d.height * 0.62 + 1.6); s.matrixAutoUpdate = false; this.root.add(s); return s; };
-    this.solid = mk(d.solid, uberMaterial()); this.solid.castShadow = this.solid.receiveShadow = shadows; if (d.glass) { this.glass = mk(d.glass, glassMaterial()); this.glass.layers.set(LAYER.REFRACT); this.glass.renderOrder = 2; }
+    this.solid = mk(d.solid, uberMaterial()); this.solid.castShadow = this.solid.receiveShadow = shadows; const cast = d.solid.userData.casts as number | undefined; if (cast) { this.solid.onBeforeShadow = (_r, _o, _c, _s, g) => g.setDrawRange(0, cast); this.solid.onAfterShadow = (_r, _o, _c, _s, g) => g.setDrawRange(0, Infinity); } // loose snow casts none
+    if (d.glass) { this.glass = mk(d.glass, glassMaterial()); this.glass.layers.set(LAYER.REFRACT); this.glass.renderOrder = 2; }
   }
   has(name: string): boolean { return this.names.has(name); }
   j(name: string): Pose { const i = this.names.get(name); return i === undefined ? NOP : this.poses[i]; }

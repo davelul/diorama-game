@@ -7,7 +7,7 @@ import { patchMaterial, type Patch } from '@/render/patch';
 import { noise2 } from '@/core/math';
 import { inkTexture } from './ink';
 
-export const K = { PAINT: 0, WOOD: 1, METAL: 2, DIMPLE: 3, FELT: 4, PORCELAIN: 5, CLAY: 6, THREAD: 7, WOUND: 8, GLOW: 9, PAPER: 10, FOIL: 11, PEARL: 12, SNOW: 13, HONEY: 14, FLAKE: 15, CLOTH: 16, LEAF: 17, HOT: 18, WAX: 19 } as const;
+export const K = { PAINT: 0, WOOD: 1, METAL: 2, DIMPLE: 3, FELT: 4, PORCELAIN: 5, CLAY: 6, THREAD: 7, WOUND: 8, GLOW: 9, PAPER: 10, FOIL: 11, PEARL: 12, SNOW: 13, HONEY: 14, FLAKE: 15, CLOTH: 16, LEAF: 17, HOT: 18, WAX: 19, STONE: 20 } as const;
 export interface Surf { kind: number; c: [number, number, number]; rough: number; metal: number; p: number; a?: number; /** random texture offset per part (cut from a different bit of the plank) */ free?: boolean }
 const hex = (h: string): [number, number, number] => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
 const S = (kind: number, c: string, rough: number, metal = 0, p = 0, free = false): Surf => ({ kind, c: hex(c), rough, metal, p, free });
@@ -20,6 +20,8 @@ export const felt = (c: string, sheen = 0.7): Surf => S(K.FELT, c, 0.95, 0, shee
 export const cloth = (c: string, trans = 0.5): Surf => S(K.CLOTH, c, 0.85, 0, trans);
 export const porcelain = (c: string, gloss = 1): Surf => S(K.PORCELAIN, c, 0.35, 0, gloss, true);
 export const clay = (c: string): Surf => S(K.CLAY, c, 0.88, 0, 0, true);
+/** hewn stone, polish 0..1 (terrazzo) */
+export const stone = (c: string, polish = 0, rough = 0.82): Surf => S(K.STONE, c, rough, 0, polish, true);
 export const thread = (c: string, twist = 60): Surf => S(K.THREAD, c, 0.8, 0, twist / 255);
 /** thread wound round a core: `n` turns per unit of height */
 export const wound = (c: string, n = 14): Surf => S(K.WOUND, c, 0.8, 0, n / 255);
@@ -116,6 +118,9 @@ if (k == ${K.WOOD}) {
   c *= .955 + .07*n1.r; c = mix(c, c*vec3(.8,.66,.6), smoothstep(.3,.95,cav)*.6); twClear = p; twClearR = .05 + .05*n1.r; twTrans = .12;
 } else if (k == ${K.CLAY}) {
   c *= .78 + .38*n2.g + .1*n1.r; c = mix(c, vec3(.72,.58,.47), smoothstep(.56,.86,n1.r)*.32); c *= 1. - cav*.45; twH = n2.g*.006 + n2.a*.003;
+} else if (k == ${K.STONE}) {
+  vec4 n3 = triNz(P*1.3 + .37, w); c *= .74 + .34*n1.r + .22*(n3.g - .5) + .16*(n2.g - .5); float chip = smoothstep(.30,.16,n3.a); c = mix(c, mix(c*1.45 + .02, vec3(.42,.34,.25), step(.5, fract(n1.g*9.7))), chip*p*.75); c = mix(c, c*vec3(.55,.52,.42), smoothstep(.35,.95,cav + n1.r*.25)*.7);
+  c = mix(c, vec3(.075,.095,.03)*(.7 + .7*n2.g), smoothstep(.60,.86, n1.r*.62 + cav*.7)*(1. - p)*.75); twRough = mix(twRough + (n2.g - .5)*.12, .2 + .12*n1.r, p); twH = ((n3.r*.014 + n2.g*.005))*(1. - p*.97); twClear = p*.6; twClearR = .12;
 } else if (k == ${K.THREAD}) {
   float s = th*2. + P.y*p*255., f = clamp(1.5 - fwidth(s)*.55, 0., 1.), h = mix(.6, .5 + .5*sin(s), f); c *= mix(.42, 1.14, h)*(.9+.2*n2.g); twH = h*.008; twSheen = c*.35;
 } else if (k == ${K.WOUND}) {

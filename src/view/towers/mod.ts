@@ -33,6 +33,8 @@ export interface Opt {
   /** printed ink from the atlas */ ink?: InkName; /** flutter weight at (local) position */ flutter?: number;
   taper?: number; taperZ?: number; a0?: number; a1?: number;
 }
+/** round things need fewer sides than one thinks: smooth normals carry them */
+const thrift = (n: number): number => (n > 14 ? 14 + Math.round((n - 14) * 0.7) : n);
 const _p = new THREE.Vector3(), _n = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _Y = new THREE.Vector3(0, 1, 0);
 
 export class Mod {
@@ -160,7 +162,7 @@ export class Mod {
   lathe(S: Surf, prof: V2[], x = 0, y = 0, z = 0, o: Opt & { ell?: number; inkY?: V2; inkA?: number; lobes?: number; lobe?: number; /** store offset from the centre in tower space (lens refraction) */ lpWorld?: boolean } = {}): this {
     this.begin(S);
     const P = bevelProfile(prof, o.b ?? 0.03); let rm = 0; for (const p of P) rm = Math.max(rm, p[0]);
-    const seg = o.seg ?? (rm < 0.05 ? 6 : rm < 0.1 ? 8 : rm < 0.2 ? 12 : rm < 0.5 ? 18 : rm < 0.9 ? 26 : 34);
+    const sg = o.seg ?? (rm < 0.05 ? 6 : rm < 0.1 ? 8 : rm < 0.2 ? 12 : rm < 0.5 ? 18 : rm < 0.9 ? 26 : 34), seg = o.lobes ? sg : thrift(sg);
     const a0 = o.a0 ?? 0, a1 = o.a1 ?? TAU, ez = o.ell ?? 1, R = o.ink ? inkRect(o.ink) : null, iy = o.inkY ?? [P[0][1], P[P.length - 1][1]], ia = o.inkA ?? 1.2;
     // rings: each profile point yields 1 or 2 rows depending on crease
     const rows: { r: number; y: number; nr: number; ny: number; s: number }[] = []; let s = 0;
@@ -198,7 +200,7 @@ export class Mod {
   /** ellipsoid, centre at x,y,z; yr = [from,to] vertical fraction 0..1 for domes */
   ball(S: Surf, r: number | V3, x = 0, y = 0, z = 0, o: Opt & { yr?: V2; inkA?: number } = {}): this {
     this.begin(S); const [rx, ry, rz] = typeof r === 'number' ? [r, r, r] : r, rm = Math.max(rx, ry, rz);
-    const seg = o.seg ?? (rm < 0.06 ? 7 : rm < 0.14 ? 10 : rm < 0.35 ? 16 : rm < 0.7 ? 24 : 32), yr = o.yr ?? [0, 1], rowsN = Math.max(3, Math.round((seg / 2) * (yr[1] - yr[0]))), base = this.out.count, W = seg + 1, R = o.ink ? inkRect(o.ink) : null, ia = o.inkA ?? 1.6;
+    const seg = thrift(o.seg ?? (rm < 0.06 ? 7 : rm < 0.14 ? 10 : rm < 0.35 ? 16 : rm < 0.7 ? 24 : 32)), yr = o.yr ?? [0, 1], rowsN = Math.max(3, Math.round((seg / 2) * (yr[1] - yr[0]))), base = this.out.count, W = seg + 1, R = o.ink ? inkRect(o.ink) : null, ia = o.inkA ?? 1.6;
     for (let i = 0; i <= rowsN; i++) {
       const t = yr[0] + ((yr[1] - yr[0]) * i) / rowsN, ph = Math.PI * (1 - t), yy = Math.cos(ph), rr = Math.sin(ph);
       for (let k = 0; k <= seg; k++) {
@@ -212,7 +214,7 @@ export class Mod {
   }
   /** ring in the XZ plane around +Y, centre at x,y,z */
   torus(S: Surf, R: number, r: number, x = 0, y = 0, z = 0, o: Opt & { ry?: number } = {}): this {
-    this.begin(S); const seg = o.seg ?? (R < 0.15 ? 12 : R < 0.5 ? 20 : 32), rs = r < 0.03 ? 5 : r < 0.08 ? 7 : 10, base = this.out.count, a0 = o.a0 ?? 0, a1 = o.a1 ?? TAU, full = Math.abs(a1 - a0 - TAU) < 1e-4, W = rs + 1, ry = o.ry ?? r;
+    this.begin(S); const seg = thrift(o.seg ?? (R < 0.15 ? 12 : R < 0.5 ? 20 : 32)), rs = r < 0.03 ? 5 : r < 0.08 ? 7 : 10, base = this.out.count, a0 = o.a0 ?? 0, a1 = o.a1 ?? TAU, full = Math.abs(a1 - a0 - TAU) < 1e-4, W = rs + 1, ry = o.ry ?? r;
     for (let i = 0; i <= seg; i++) { const a = a0 + ((a1 - a0) * (full ? i % seg : i)) / seg, sn = Math.sin(a), cs = Math.cos(a); for (let k = 0; k <= rs; k++) { const b = ((k % rs) / rs) * TAU, cb = Math.cos(b), sb = Math.sin(b), q = R + cb * r; this.vtx(x + sn * q, y + sb * ry, z + cs * q, sn * cb, sb * (r / ry), cs * cb, cb * r, (a / TAU) * R * TAU, sb * r); } }
     for (let i = 0; i < seg; i++) for (let k = 0; k < rs; k++) { const a = base + i * W + k, b = a + W; this.quad(a, b, b + 1, a + 1); }
     if (!full) for (const e of [0, 1]) { const a = e ? a1 : a0, sn = Math.sin(a), cs = Math.cos(a), nx = e ? cs : -cs, nz = e ? -sn : sn, c = this.vtx(x + sn * R, y, z + cs * R, nx, 0, nz, 0, 0, 0); const id: number[] = []; for (let k = 0; k <= rs; k++) { const b = (k / rs) * TAU, q = R + Math.cos(b) * r; id.push(this.vtx(x + sn * q, y + Math.sin(b) * ry, z + cs * q, nx, 0, nz, Math.cos(b) * r, 0, Math.sin(b) * r)); } for (let k = 0; k < rs; k++) if (e) this.tri(c, id[k + 1], id[k]); else this.tri(c, id[k], id[k + 1]); }
@@ -225,7 +227,7 @@ export class Mod {
   /** round tube through points (Catmull-Rom) */
   tube(S: Surf, r: number | ((t: number) => number), pts: V3[], o: Opt & { n?: number; closed?: boolean; raw?: boolean; flat?: number } = {}): this {
     this.begin(S); const rf = typeof r === 'number' ? () => r : r, C = o.raw ? null : new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), !!o.closed, 'centripetal');
-    const n = o.raw ? pts.length - 1 : o.n ?? Math.max(4, (pts.length - 1) * 4), rs = o.seg ?? (rf(0.5) < 0.025 ? 5 : rf(0.5) < 0.07 ? 7 : 10), W = rs + 1, base = this.out.count;
+    const n = o.raw ? pts.length - 1 : thrift(o.n ?? Math.max(4, (pts.length - 1) * 4)), rs = o.seg ?? (rf(0.5) < 0.025 ? 5 : rf(0.5) < 0.07 ? 7 : 10), W = rs + 1, base = this.out.count;
     const Q: THREE.Vector3[] = []; for (let i = 0; i <= n; i++) Q.push(o.raw ? new THREE.Vector3(...pts[i]) : C!.getPoint(o.closed ? (i % n) / n : i / n));
     let nor = new THREE.Vector3(), s = 0; const tan = new THREE.Vector3(), prev = new THREE.Vector3(), bin = new THREE.Vector3(), fl = o.flat ?? 1;
     for (let i = 0; i <= n; i++) {
@@ -316,6 +318,7 @@ export class Mod {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('aLp', new THREE.BufferAttribute(lp, 3)); g.setAttribute('aCol', new THREE.BufferAttribute(col, 4, true)); g.setAttribute('aSrf', new THREE.BufferAttribute(srf, 4, false)); g.setAttribute('aInk', new THREE.BufferAttribute(uv, 2, true)); g.setAttribute('skinIndex', new THREE.BufferAttribute(sk, 4, false)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true)); g.setAttribute('aFx', new THREE.BufferAttribute(fx, 2)); void hasFx;
+    if (ao) { const A: number[] = [], F: number[] = []; for (let t = 0; t < s.idx.length; t += 3) (a[s.idx[t] * K + 13] === 15 ? F : A).push(s.idx[t], s.idx[t + 1], s.idx[t + 2]); if (F.length) { s.idx = A.concat(F); g.userData.casts = A.length; } }
     g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(s.idx) : new Uint16Array(s.idx), 1));
     return g;
   }
