@@ -54,7 +54,7 @@ export function growForest(engine: Engine, def: LevelDef, T: Terrain, rng: Rng):
   const wood: Mask = (x, z, h, s, p) => Math.max(smooth(-15, -19, z), smooth(-20, -26, x) * smooth(16, 8, z), smooth(24, 28, x)) * yard(x, z, h, s, p);
   // the giants, and the sized spruces that gameplay knows about. They are the picture, so they get the good brushes as far as the machine allows
   const fine = q.name === 'low' ? 2 : q.name === 'medium' ? 1 : 0;
-  const giants = GIANTS.map((t, i) => spot(t.x, t.z, t.r / 1.05, i * 2.399, (i * 0.618) % 1)); put('staveGiant', giants, { lod: fine, moss: 0.35, variants: 4 });
+  const giants = GIANTS.map((t, i) => spot(t.x, t.z, t.r / 1.05, i * 2.399, (i * 0.618) % 1)); put('staveGiant', giants, { lod: fine, variants: 4 });
   const spruces = SPRUCES.map(([x, z, s], i) => spot(x, z, s * 1.02, i * 2.1, (i * 0.618) % 1)); put('spruce', spruces.filter((_, i) => i % 2 === 0), { lod: fine, leaf: '#3f5f3e', leaf2: '#78995c' }); put('spruceSlim', spruces.filter((_, i) => i % 2 === 1).map((s) => ({ ...s, scale: s.scale * 0.92 })), { lod: fine, leaf: '#3a5a42', leaf2: '#6a9060' });
   const big = [...giants, ...spruces];
   const sap = scatter({ def, rng, count: Math.round(34 * k), radius: 1.5, avoid: { road: 1.1, plot: 1.0, collider: 0.4, spots: [{ list: big, r: 1.5 }] }, mask: m.any(wood, m.times(m.all(yard, m.nearEdge(3.2)), 0.35)), tall: 2.6, scale: [0.35, 1.0] }); put('sapling', sap, { leaf: '#4b7044', leaf2: '#86ab62' });

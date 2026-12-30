@@ -100,16 +100,18 @@ const outletD = (x: number, z: number): number => lineD(x, z, OUTLET) + (noise2(
 const FROM = MOUTH - 0.8, SILL = [1.5, 3.3], daylight = roads.map((p, i): PathDef => ({ width: paths[i].width, pts: Array.from({ length: Math.ceil((p.length - FROM) / 2) + 1 }, (_, k): P2 => { const q = p.at(Math.min(p.length, FROM + k * 2)); return [q.x, q.z]; }) }));
 const roadProfile = (p: number, s0: number, h: number): number => { const s = s0 + FROM; h += (SILL[p] - h) * smooth(12, 5, s); const g = p === 1 ? Math.exp(-(((s - BRIDGE.s) / 5.5) ** 2)) : 0; return h + (BRIDGE.y - 0.04 - h) * g; };
 const shaped = shapeGround(terrain, daylight, plots, { profile: roadProfile, shoulder: 1.7, pad: 1.55, padFade: 1.3 });
+const MOUTHS = roads.map((p) => p.at(MOUTH));
+/** the hill is hollow where a tunnel runs: under the gate's own mound the ground lies below its floor, so that no turf looks in */
+const hollow = (x: number, z: number, h: number): number => { for (let i = 0; i < 2; i++) { const m = MOUTHS[i], g = paths[i].gate!, dx = x - m.x, dz = z - m.z, d = dx * m.tx + dz * m.tz, D = Math.min(g.depth! - 0.05, 3.8), W = g.w! / 2 - 0.2 * i; if (d > 0 || d < -D) continue; const k = smooth(-0.1, -0.4, d) * smooth(-D, -D + 0.4, d) * smooth(W + 0.3, W - 0.05, Math.abs(dx * m.tz - dz * m.tx)); if (k > 0) h += (Math.min(h, SILL[i] - 0.14) - h) * k; } return h; };
 /** the ground without the bridge: what the terrain mesh and the bed of the water show */
 export const ground = gridHeight((x, z) => {
-  let h = shaped(x, z);
+  let h = hollow(x, z, shaped(x, z));
   const o = outletD(x, z); if (o < 2.6 && z > 7) h += (Math.min(h, -0.72 + 0.12 * Math.abs(o)) - h) * smooth(1.9, 0.75, o) * smooth(7, 9, z);
   const b = brookD(x, z); if (b < 1.5 && z < 1) h -= 0.42 * smooth(1.15, 0.35, b) * smooth(0.6, 1.2, h);
   return h;
 }, 33, 29);
 
 const onBridge = (x: number, z: number): boolean => { const dx = x - BRIDGE.x, dz = z - BRIDGE.z, s = Math.sin(BRIDGE.rot), c = Math.cos(BRIDGE.rot); return Math.abs(dx * c - dz * s) < BRIDGE.hx && Math.abs(dx * s + dz * c) < BRIDGE.hz; };
-const MOUTHS = roads.map((p) => p.at(MOUTH));
 const sill = (x: number, z: number): number => { for (let i = 0; i < 2; i++) { const m = MOUTHS[i], dx = x - m.x, dz = z - m.z, d = dx * m.tx + dz * m.tz; if (d < 0.05 && d > -4.4 && Math.abs(dx * m.tz - dz * m.tx) < 1.7) return SILL[i]; } return NaN; };
 /** what you walk on, bridge and dens included */
 export function height(x: number, z: number): number { const f = sill(x, z); if (f === f) return f; const h = ground(x, z); return onBridge(x, z) ? Math.max(h, BRIDGE.y) : h; }
