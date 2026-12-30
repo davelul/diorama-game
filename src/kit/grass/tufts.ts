@@ -25,22 +25,27 @@ export function tuft(k: Shape, rng: Rng, seg: 2 | 3 | 4): Tuft {
     const a = (i / k.blades) * Math.PI * 2 + rng.range(-0.4, 0.4), r = k.spread * (i === 0 ? 0.15 : 0.45 + 0.55 * rng.next()), head = k.heads !== 'none' && (k.headShare >= 1 || (i + 0.5) / k.blades < k.headShare), hf = i === 0 ? 1 : rng.range(1 - k.var, 0.96), lean = rng.range(k.lean[0], k.lean[1]) * (i === 0 ? 0.35 : 1), tone = rng.next();
     const b = [a + rng.range(-0.35, 0.35), lean, head ? Math.min(1, hf * 1.1) : hf * (k.crop ? 0.74 : 1), Math.sin(a) * r, Math.cos(a) * r], stalk = head && k.heads !== 'heather' && k.heads !== 'seed', rows = ROWS[stalk ? 2 : seg], w = k.w * (stalk ? 0.34 : 1) * rng.range(0.85, 1.15); let L = -1, R = -1;
     rows.forEach((t, q) => { if (q === rows.length - 1) { const e = p.v(0, 0, 0, 1, b, tone, 0); p.I.push(L, R, e); return; } const x = w * (stalk ? 1 - 0.3 * t : leaf(t)), l = p.v(-x, 0, 0, t, b, tone, 0), rr = p.v(x, 0, 0, t, b, tone, 0); if (q > 0) p.I.push(L, R, rr, L, rr, l); L = l; R = rr; });
-    if (head) ear(p, k.heads, b, rng);
+    if (head) ear(p, k.heads, b, rng, seg - 2);
   }
   return p.build();
 }
-/** an ear or spike: one flat leaf-shape, its left half in the light, its right half a tone darker, notched where there are grains */
-function ear(p: Pen, kind: Head, b: number[], rng: Rng): void {
-  const half = (y0: number, y1: number, w: number, notch: number): void => { // three rows; the outline steps in and out for grains
-    const n = notch ? 4 : 2, foot = p.v(0, y0, 0.004, 1, b, 0.7, 1); for (const s of [-1, 1]) { const tone = s < 0 ? 0.95 : 0.40; let last = foot, mid = foot; for (let q = 1; q <= n; q++) { const t = q / (n + 1), x = s * w * Math.sin(Math.PI * Math.min(1, 0.22 + t * 0.62)) * (notch && q % 2 === 0 ? 1 - notch : 1), y = y0 + (y1 - y0) * t; const o = p.v(x, y, 0.004, 1, b, tone, 1), m = p.v(0, y - 0.02, 0.012, 1, b, tone, 1); if (last === foot) p.I.push(foot, o, m); else p.I.push(last, o, m, last, m, mid); last = o; mid = m; } const tip = p.v(0, y1, 0.004, 1, b, tone, 1); p.I.push(last, tip, mid); } };
+/** an ear or spike, drawn flat */
+function ear(p: Pen, kind: Head, b: number[], rng: Rng, fine: number): void {
+  const more = fine > 0 ? 1 : 0;
+  const half = (y0: number, y1: number, w: number): void => { for (const s of [-1, 1]) { const tone = s < 0 ? 0.95 : 0.4, a = p.v(0, y0, 0.004, 1, b, tone, 1), o = p.v(s * w, y0 + (y1 - y0) * 0.38, 0.004, 1, b, tone, 1), t = p.v(0, y1, 0.004, 1, b, tone, 1); p.I.push(a, o, t); } };
+  /** grains in pairs up the stalk, the left row in the light, the right one a tone deeper, one at the top */
+  const grains = (y0: number, y1: number, w: number, rows: number, shut = 0.55): void => { const d = (y1 - y0) / (rows + 0.6); for (let q = 0; q < rows; q++) for (const s of [-1, 1]) { const y = y0 + (q + (s > 0 ? 0.22 : 0)) * d, k = w * (q === 0 ? 0.85 : 1 - 0.32 * (q / rows)), tone = (s < 0 ? 0.92 : 0.42) + 0.06 * (q % 2), z = 0.004 * q; const a = p.v(-s * 0.006, y, z, 1, b, tone, 1), o = p.v(s * k, y + d * 0.55, z, 1, b, tone, 1), t = p.v(s * k * shut, y + d * 1.45, z, 1, b, tone, 1), i = p.v(-s * 0.006, y + d * 0.95, z, 1, b, tone, 1); p.I.push(a, o, t, a, t, i); }
+    const y = y0 + (rows - 0.15) * d; p.I.push(p.v(-w * 0.42, y, 0.01, 1, b, 0.85, 1), p.v(w * 0.42, y, 0.01, 1, b, 0.85, 1), p.v(0, y1 + d * 0.5, 0.01, 1, b, 0.85, 1)); };
   const awn = (x: number, y: number, x2: number, y2: number, w: number): void => { p.I.push(p.v(x - w, y, 0, 1, b, 0.9, 1), p.v(x + w, y, 0, 1, b, 0.9, 1), p.v(x2, y2, rng.range(-0.04, 0.04), 1, b, 1, 1)); };
-  if (kind === 'wheat') { half(-0.10, 0.34, 0.056, 0.30); for (const s of [-1, 1]) awn(s * 0.02, 0.16, s * 0.10, 0.46, 0.011); }
-  else if (kind === 'barley') { half(-0.06, 0.24, 0.048, 0); for (const s of [-1, 0, 1]) awn(s * 0.02, 0.12, s * 0.13, 0.54, 0.012); }
-  else if (kind === 'cattail') { half(-0.46, 0.02, 0.085, 0); awn(0, -0.02, 0, 0.20, 0.016); }
-  else if (kind === 'seed') half(-0.05, 0.13, 0.036, 0);
-  else if (kind === 'rice') half(-0.04, 0.20, 0.046, 0.2);
-  else if (kind === 'heather') half(-0.17, 0.09, 0.070, 0.25);
-  else half(-0.20, 0.10, 0.060, 0.28);
+  if (kind === 'wheat') { grains(-0.12, 0.28, 0.062, 3 + more); for (const s of [-1, 1]) awn(s * 0.02, 0.10, s * 0.11, 0.42, 0.010); }
+  else if (kind === 'barley') { grains(-0.08, 0.20, 0.050, 2 + more); for (const s of [-1, 0, 1]) awn(s * 0.02, 0.12, s * 0.13, 0.54, 0.012); }
+  else if (kind === 'cattail') { // a club with round shoulders, not a leaf
+    for (const s of [-1, 1]) { const tone = s < 0 ? 0.95 : 0.4, W = 0.062, q = [[0, -0.44], [0.72, -0.42], [1, -0.36], [1, -0.08], [0.72, -0.01], [0, 0.01]].map(([x, y]) => p.v(s * x * W, y, 0.004, 1, b, tone, 1)); for (let i = 1; i < 5; i++) p.I.push(q[0], q[i], q[i + 1]); }
+    awn(0, -0.02, 0, 0.18, 0.014); }
+  else if (kind === 'seed') half(-0.05, 0.14, 0.036);
+  else if (kind === 'rice') grains(-0.06, 0.20, 0.048, 2 + more);
+  else if (kind === 'heather') grains(-0.18, 0.06, 0.060, 2 + more, 0.75);
+  else grains(-0.22, 0.08, 0.056, 3 + more, 0.75);
 }
 /** a small bunch of flowers: blossoms with five drawn petals and a round heart */
 export function blossoms(n: number, r: number, rng: Rng, fine: boolean): Tuft {

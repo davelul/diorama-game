@@ -48,8 +48,8 @@ const K: Record<GrassKind, Kind> = {
   lawn: kind({ per: 7, blades: 5, w: 0.056, h: [0.18, 0.33], root: '#5f8a35', tip: '#b4d667', dry: '#dcd277', on: G, own: 0.45, bloom: 0.4 }),
   meadow: kind({ per: 6.5, blades: 5, w: 0.062, h: [0.30, 0.62], root: '#5c8a34', tip: '#b2d45f', dry: '#e2d07a', head: '#efd894', heads: 'seed', headShare: 0.1, on: G, own: 0.45, stiff: 0.75, droop: 0.65, bloom: 1 }),
   wild: kind({ per: 4.6, blades: 7, w: 0.066, h: [0.48, 0.98], spread: 0.2, root: '#588532', tip: '#b8d062', dry: '#e6cd78', head: '#ecd08c', heads: 'seed', headShare: 0.2, on: G, own: 0.5, stiff: 0.65, droop: 0.85, bloom: 1.2, var: 0.45 }),
-  wheat: kind({ per: 8.5, blades: 4, w: 0.052, h: [0.98, 1.24], lean: [0.08, 0.34], spread: 0.17, heads: 'wheat', headShare: 0.75, root: '#c08a38', tip: '#eec25c', dry: '#f7da8c', head: '#f7cd62', stiff: 0.6, droop: 0.4, shadow: true, crop: true, rows: 0.34, var: 0.14 }),
-  barley: kind({ per: 8.5, blades: 4, w: 0.048, h: [0.84, 1.08], lean: [0.1, 0.42], spread: 0.17, heads: 'barley', headShare: 0.75, root: '#bd9548', tip: '#ebd187', dry: '#f6e3ab', head: '#f4dc98', stiff: 0.55, droop: 0.6, shadow: true, crop: true, rows: 0.34, var: 0.14 }),
+  wheat: kind({ per: 8, blades: 4, w: 0.052, h: [0.98, 1.24], lean: [0.08, 0.34], spread: 0.17, heads: 'wheat', headShare: 0.75, root: '#c08a38', tip: '#eec25c', dry: '#f7da8c', head: '#f7cd62', stiff: 0.6, droop: 0.4, shadow: true, crop: true, rows: 0.34, var: 0.14 }),
+  barley: kind({ per: 8, blades: 4, w: 0.048, h: [0.84, 1.08], lean: [0.1, 0.42], spread: 0.17, heads: 'barley', headShare: 0.75, root: '#bd9548', tip: '#ebd187', dry: '#f6e3ab', head: '#f4dc98', stiff: 0.55, droop: 0.6, shadow: true, crop: true, rows: 0.34, var: 0.14 }),
   reeds: kind({ per: 4, blades: 7, w: 0.075, h: [1.3, 2.2], lean: [0.12, 0.5], spread: 0.22, heads: 'cattail', headShare: 0.29, root: '#5d8038', tip: '#aec660', dry: '#dcc274', head: '#8a5530', stiff: 0.95, droop: 0.55, shadow: true }),
   dune: kind({ per: 3, blades: 9, w: 0.056, h: [0.62, 1.1], lean: [0.3, 1.15], spread: 0.13, heads: 'seed', headShare: 0.12, root: '#b0ac70', tip: '#ccd292', dry: '#ecdda2', head: '#f0dcA4', stiff: 0.85, droop: 0.95, on: ['sand', 'coralSand', 'grass', 'dryGrass'], shadow: true, var: 0.4 }),
   seagrass: kind({ per: 4, blades: 6, w: 0.090, h: [0.9, 1.9], lean: [0.1, 0.45], spread: 0.2, root: '#2f7a55', tip: '#86cc78', dry: '#c8cf6e', stiff: 0.3, droop: 0.2, var: 0.5 }),
@@ -63,9 +63,9 @@ const PETALS = ['#fffaf0', '#ffdc58', '#f7a8c4', '#9db8ff'];
 /** iPos = foot of the tuft and its turn; iPar = height, chance, ground normal x and z; iExt = dryness, tone, lean x and z (blossoms: colour) */
 const VPARS = /* glsl */`
 ${MEADOW_GLSL}
-attribute vec4 aB, aC, iPos, iPar, iExt; uniform vec4 uGr, uGk, uMapR; uniform vec2 uGs; uniform vec3 uRoot, uTip, uDry, uHead; uniform sampler2D tGround; varying vec3 vGc; varying vec2 vGp; bool grDone = false; vec3 grP, grN, grR;
+attribute vec4 aB, aC, iPos, iPar, iExt; uniform vec4 uGr, uGk, uMapR; uniform vec2 uGs; uniform vec3 uRoot, uTip, uDry, uHead; uniform sampler2D tGround; varying vec3 vGc; varying vec2 vGp; bool grDone = false; vec3 grP, grN, grR; float grH;
 void grass(){ if (grDone) return; grDone = true; float t = aB.x, part = aC.w; float h = mix(uGr.x, uGr.y, iPar.y)*aB.w*iPar.x*2.0, cy = cos(iPos.w), sy = sin(iPos.w); vec2 foot = vec2(cy*aC.x + sy*aC.y, -sy*aC.x + cy*aC.y)*mix(0.85, 1.2, iPar.y);
-  vec3 up = vec3(iPar.z*2.0 - 1.0, 0.0, iPar.w*2.0 - 1.0); up.y = sqrt(max(0.05, 1.0 - dot(up, up))); grN = up; vec3 root = iPos.xyz + vec3(foot.x, -(foot.x*up.x + foot.y*up.z)/max(up.y, 0.35), foot.y); grR = root;
+  vec3 up = vec3(iPar.z*2.0 - 1.0, 0.0, iPar.w*2.0 - 1.0); up.y = sqrt(max(0.05, 1.0 - dot(up, up))); grN = up; grH = h/max(aB.w, 0.1); vec3 root = iPos.xyz + vec3(foot.x, -(foot.x*up.x + foot.y*up.z)/max(up.y, 0.35), foot.y); grR = root;
   float yaw = aB.y + iPos.w; vec2 dir = vec2(sin(yaw), cos(yaw)); vec3 wd = uGk.y > 0.5 ? vec3(vec2(0.5, 0.25)*sin(uTime*0.65 + root.x*0.42 + root.z*0.3) + 0.22*vec2(cos(uTime*0.9 + root.z*0.6), sin(uTime*0.8 + root.x*0.5)), 0.35) : meadowWind(root.xz);
   float fl = sin(uTime*(2.6 + iPar.y*2.2) + iPos.x*2.3 + iPos.z*1.7 + aB.y*3.0)*(0.05 + 0.12*wd.z)*uWind.z; vec2 td = meadowTread(root); float tl = min(1.0, length(td)); vec3 eye = cameraPosition - root; float dist = length(eye);
   // a little lean away from the eye: seen from above a tuft opens like a fan instead of ending in points
@@ -78,14 +78,15 @@ void grass(){ if (grDone) return; grDone = true; float t = aB.x, part = aC.w; fl
   // colour: the foot is the ground itself, the tip the same paint with more light in it
   vec3 g = uGk.x < 0.0 ? uRoot : textureLod(tGround, (root.xz - uMapR.xy)/uMapR.zw, 2.0).rgb; if (uGk.x >= 0.0) g *= g; float own = abs(uGk.x); float tone = aC.z > 0.66 ? 1.12 : aC.z < 0.33 ? 0.88 : 1.0; tone *= iPar.y > 0.70 ? 1.14 : iPar.y < 0.28 ? 0.86 : 1.0;
   vec3 tip = mix(uTip, uDry, uGk.z > 0.5 ? 0.0 : smoothstep(0.44, 0.60, iExt.x + (aC.z - 0.5)*0.16)); vec3 lift = g*vec3(1.46, 1.32, 1.08) + vec3(0.012, 0.014, 0.004); tip = mix(lift, tip, own); vec3 foot_ = mix(g, uRoot, own*step(0.95, own)*smoothstep(0.0, 0.22, t));
-  vec3 col = mix(foot_, tip*tone, smoothstep(0.10, 0.85, t)); if (part > 1.5) col = uHead; else if (part > 0.5) col = uGk.z > 0.5 ? iExt.rgb*iExt.rgb*mix(0.86, 1.0, step(0.8, aC.z)) : uHead*mix(0.80, 1.06, aC.z);
+  vec3 col = mix(foot_, tip*tone, smoothstep(0.10, 0.85, t)); if (part > 1.5) col = uHead; else if (part > 0.5) col = uGk.z > 0.5 ? iExt.rgb*iExt.rgb*mix(0.86, 1.0, step(0.8, aC.z)) : mix(uHead, uDry, 0.6*smoothstep(0.44, 0.60, iExt.x))*mix(0.62, 1.10, aC.z)*(0.5 + 0.5*tone)*mix(0.90, 1.04, step(0.45, iExt.y));
   if (uGk.z < 0.5) { col *= 1.0 + 0.16*(wd.z-0.35)*t; if (own < 0.95) col *= 1.0 + 0.20*wd.z*t; } vGc = col; vGp = vec2(position.x*step(part, 0.5)*20.0, dist); }
 `;
 interface Look { size: THREE.Vector2; gr: THREE.Vector4; gk: THREE.Vector4; root: THREE.Color; tip: THREE.Color; dry: THREE.Color; head: THREE.Color }
 function grassPatch(engine: Engine, def: LevelDef, T: Terrain | undefined, l: Look): Patch {
   return { key: 'meadow', uniforms: { ...meadowUniforms(treadOf(engine, landOf(def))), uGr: { value: l.gr }, uGk: { value: l.gk }, uGs: { value: l.size }, tGround: T ? T.map : { value: null }, uMapR: { value: T ? T.rect : new THREE.Vector4(0, 0, 1, 1) }, uRoot: { value: l.root }, uTip: { value: l.tip }, uDry: { value: l.dry }, uHead: { value: l.head } },
     vertexPars: VPARS, vertexNormal: 'grass(); objectNormal = grN;', vertexPos: 'grass(); transformed = grP;',
-    vertexShadow: 'worldPosition = vec4(grR + vec3(0.0, 0.05, 0.0), 1.0);', // each blade asks once, at its foot: the edge of a shadow runs through the meadow in tufts
+    // each blade asks once: grass at its foot, so that the edge of a shadow runs through the meadow in tufts, tall plants at their top, or a field would lie in its own shade
+    vertexShadow: 'worldPosition = vec4(grR + vec3(0.0, uGk.x > 0.95 ? grH*0.9 : 0.05, 0.0), 1.0);',
     fragPars: 'varying vec3 vGc; varying vec2 vGp;',
     fragColor: 'float gf = fwidth(vGp.x); diffuseColor.rgb = vGc*(1.0 - 0.13*smoothstep(-gf, gf, vGp.x)*smoothstep(1.1, 0.35, gf));', // the fold of the blade: one half a tone deeper, where one is close enough to see it
     fragRough: 'roughnessFactor = 1.0;' };
