@@ -57,9 +57,9 @@ export function advise(s: GameState, profile: Profile, def?: Pick<LevelDef, 'plo
     const list = kind ? ANSWER[kind] : ANSWER.crowd; const pick = (ok: (t: TowerId) => boolean): [TowerId, L] | undefined => list.find(([t]) => ok(t)); const say = (t: TowerId, why: L, en: string, no: string): void => { out.push({ tower: t, text: fill(l(en, no), { t: TOWERS[t].name, why }) }); };
     const fresh = pick((t) => now.includes(t)), unused = pick((t) => have.includes(t) && !best(t)), small = pick((t) => have.includes(t) && best(t) > 0 && best(t) < 3), soon = pick((t) => t === next);
     if (fresh) say(fresh[0], fresh[1], '{t} is out of the drawer now: {why}', '{t} er ute av skuffen nå: {why}');
-    else if (now.length) say(now[0], TOWERS[now[0]].role, 'Something new to try next time: {t}. {why}.', 'Noe nytt å prøve neste gang: {t}. {why}.');
     else if (unused) say(unused[0], unused[1], 'Not built tonight: {t}. A pity, since {why}', 'Ikke bygget i kveld: {t}. Synd, for {why}');
     else if (small) say(small[0], small[1], '{t} never got past level 2. Give it the coins: {why}', '{t} kom aldri forbi nivå 2. Gi det myntene: {why}');
+    else if (now.length) say(now[0], TOWERS[now[0]].desc, 'Something new to try next time: {t}. {why}', 'Noe nytt å prøve neste gang: {t}. {why}');
     else if (soon) say(soon[0], soon[1], 'The next diorama you finish gives you {t}: {why}', 'Neste diorama du klarer, gir deg {t}: {why}');
   }
   // ---- one habit
