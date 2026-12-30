@@ -90,6 +90,10 @@ describe('run', { timeout: 60000 }, () => {
   it('a host that vanishes without a word is given up on after a while', async () => {
     const w = new World(BAD, 7), [a, b] = await party(w, ['A', 'B']); a.lobby.start(); await w.run(3000); w.pcs = [b]; for (const l of w.net.links) if (l.open) l.drop('lost'); a.lobby['host']!['listener'].close(); await w.run(4000); expect(b.s!.net.phase).toBe('reconnecting'); await w.run(12000); expect(b.s!.net).toMatchObject({ phase: 'ended', error: 'host-left' });
   });
+  it('a host session thrown away mid-run sends the guests to the lobby instead of leaving them hanging', async () => {
+    const w = new World(BAD, 15), [a, b] = await party(w, ['A', 'B']); a.lobby.start(); await w.run(3000); expect(b.playing).toBe(true); a.s!.dispose(); await w.run(800); expect(b.over).toBe(1); expect(b.s!.net.phase).toBe('ended'); expect(b.s!.net.error).toBeUndefined(); expect(a.lobby.state).toMatchObject({ status: 'open', starting: false });
+    a.lobby.start(); a.lobby.endRun(); a.lobby.start(); await w.run(3000); expect(b.playing).toBe(true); expect(b.s!.net.phase).toBe('ok'); expect(b.s!.state.tick).toBeGreaterThan(20);
+  });
   it('back to the lobby and into a second run', async () => {
     const w = new World(BAD, 8), [a, b] = await party(w, ['A', 'B']); a.lobby.start(); await w.run(3000); const first = b.s!; a.lobby.endRun(); await w.run(800); expect(b.over).toBe(1); expect(first.net.phase).toBe('ended'); expect(first.net.error).toBeUndefined(); expect(b.lobby.state).toMatchObject({ status: 'open', starting: false });
     b.lobby.setReady(true); await w.run(300); a.lobby.start(); await w.run(3000); expect(b.launches).toBe(2); expect(b.s).not.toBe(first); expect(b.playing).toBe(true); expect(b.s!.net.phase).toBe('ok'); expect(b.s!.state.tick).toBeGreaterThan(20);

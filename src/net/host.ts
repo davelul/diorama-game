@@ -174,5 +174,7 @@ export class NetHostSession implements NetSession {
     }
     return true;
   }
-  dispose(): void { this.dead = true; this.stopTicker?.(); for (const p of this.peers.values()) p.stop?.(); this.peers.clear(); this.net.set({ phase: 'ended' }); }
+  /** set by the room: an app that throws the session away mid-run must not strand the guests */
+  onDispose: () => void = () => {};
+  dispose(): void { if (this.dead) return; this.dead = true; this.stopTicker?.(); for (const p of this.peers.values()) p.stop?.(); this.peers.clear(); this.net.set({ phase: 'ended' }); this.onDispose(); }
 }

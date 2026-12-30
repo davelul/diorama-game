@@ -136,7 +136,7 @@ export class HostRoom {
     return {
       setup: run.setup, localSlots: run.slots.get(this.selfId)!, isHost: true, late: false, get players() { return room.players; },
       createSession: (def: LevelDef) => {
-        if (run.session) return run.session; const s = run.session = new NetHostSession(structuredClone(run.setup), def, run.slots.get(this.selfId)!, { clock: this.clock, run: run.id, background: typeof document !== 'undefined' }); run.hash = defHash(def);
+        if (run.session) return run.session; const s = run.session = new NetHostSession(structuredClone(run.setup), def, run.slots.get(this.selfId)!, { clock: this.clock, run: run.id, background: typeof document !== 'undefined' }); run.hash = defHash(def); s.onDispose = () => { if (this.run === run && !this.closed) this.endRun(); };
         for (const m of this.members) if (m.loaded && m.link && m !== this.self) this.seat(m, run, this.pendingHash.get(m.id)); this.publish(); return s;
       },
       progress: (p) => { if (alive()) { this.self.progress = Math.max(0, Math.min(1, p)); this.changed(); } },
