@@ -16,7 +16,7 @@ function setup(): NonNullable<typeof studio> {
 export function renderTowerIcon(gl: THREE.WebGLRenderer, type: TowerId, level = 1, branch: Branch = '', size = 128): HTMLCanvasElement {
   const v = variantOf(level, branch), k = `${type}${v}@${size}`, hit = cache.get(k); if (hit) return hit;
   const { scene, cam, mat } = setup(), d = design(type, v), r = new Rig(d, false); r.solid.material = mat; r.d.anim(r, stillFrame({ aim: 0.35, wealth: 1 }), null); r.update(); scene.add(r.root); scene.environment = U.tEnv.value ?? null;
-  const h = d.height, w = type === 'pins' ? 3.6 : 2.5, fit = Math.max(h * 1.04, w * 1.02), dist = fit / (2 * Math.tan((22 * Math.PI) / 360)) + 1; cam.position.set(Math.sin(0.5) * dist * 0.93, h * 0.5 + dist * 0.34, Math.cos(0.5) * dist * 0.93); cam.lookAt(0, h * 0.5, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  const h = d.height, w = type === 'pins' ? 3.6 : 2.5, fit = Math.max(h * 1.12, w * 1.06), dist = fit / (2 * Math.tan((22 * Math.PI) / 360)) + 1; cam.position.set(Math.sin(0.5) * dist * 0.93, h * 0.5 + dist * 0.34, Math.cos(0.5) * dist * 0.93); cam.lookAt(0, h * 0.51, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   const o = { type: THREE.HalfFloatType, samples: 4 }, rt = new THREE.WebGLRenderTarget(size, size, o), bg = new THREE.WebGLRenderTarget(size, size, { ...o, samples: 0 }), out = new THREE.WebGLRenderTarget(size, size, { type: THREE.UnsignedByteType });
   const keep = { rt: gl.getRenderTarget(), clear: gl.getClearColor(new THREE.Color()), alpha: gl.getClearAlpha(), auto: gl.autoClear, tone: gl.toneMapping, sh: gl.shadowMap.autoUpdate, o: U.tOpaque.value, d: U.tOpaqueDepth.value, res: U.uResolution.value.clone(), nf: U.uCamNearFar.value.clone(), night: U.uNight.value };
   try {

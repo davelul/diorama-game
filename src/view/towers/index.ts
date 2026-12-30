@@ -12,6 +12,7 @@ import { Rig, design, hasDesign, stillFrame, variantOf, type Frame, type Variant
 import { R, Q, TowerFx } from './fx';
 import { glassFov } from './glass';
 import { plotUi } from './ui';
+import { vfxSettings } from '../fx/common';
 
 export { design, Rig, stillFrame, variantOf } from './rig';
 export { renderTowerIcon } from './icon';
@@ -62,7 +63,7 @@ class TowerView {
     r.resetPose(); r.d.anim(r, f, fx); r.update();
     const L = this.light; if (L) { L.enabled = r.age > 0.7; r.at(r.d.light!.anchor, L.pos); L.intensity = r.d.light!.intensity * (1 - 0.92 * f.dis) * (t.type === 'lens' ? 0.3 + f.ramp : 1); }
     if (r.age < 2) this.site(c, r); if (f.dis > 0.02) this.lint(fx, f, r);
-    if (t.type === 'leyden' && t.shotT > this.zap) { this.zap = t.shotT; D.flash = 1; } if (t.type === 'leyden' && f.shot < 0.16) { r.at('ball', _p); c.engine.lights.flash(_p.x, _p.y, _p.z, VOLT, 60 * (1 - f.shot / 0.16), 11); }
+    if (t.type === 'leyden' && t.shotT > this.zap) { this.zap = t.shotT; D.flash = 1; } if (t.type === 'leyden' && f.shot < 0.16) { r.at('ball', _p); c.engine.lights.flash(_p.x, _p.y, _p.z, VOLT, (vfxSettings.reduceFlashes ? 14 : 60) * (1 - f.shot / 0.16), 11); }
     if (t.type === 'lens' && f.nt && f.ramp > 0.05) { const q = f.targets[0]; c.engine.lights.flash(q.x, q.y + 0.4, q.z, BURN, 14 * f.ramp, 5, 1.2); }
   }
   /** dust from every part that lands, and from the last two hammer blows */

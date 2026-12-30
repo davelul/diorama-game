@@ -65,7 +65,7 @@ const lab: LabFactory = async (engine, p0) => {
     for (const { r, q } of rigs) {
       const shot = firing ? (ph >= 0 ? ph : t % per) : 9; tg.forEach((g, i) => g.set(q.x + Math.sin(aim + (i ? (i * 2 - 3) * 0.7 : 0)) * 5, 0.5, q.z + Math.cos(aim + (i ? (i * 2 - 3) * 0.7 : 0)) * 5));
       const f = stillFrame({ t: t + q.v * 3.1, dt, spin: t * 1.0 + 5, night: engine.night, live: true, aim, pitch: num('pitch', 0), shot, period: per, ramp: num('ramp', firing ? 1 : 0), dis: num('dis', 0), boost: num('boost', 1), hp: num('hp', 1), wealth: num('wealth', 0.5), event: firing ? shot : 99, chew: num('chew', 99), seed: q.v, targets: tg, nt: firing ? (q.v === 4 ? 3 : 1) : 0 });
-      r.resetPose(); r.data.dis = f.dis; r.data.boost = f.boost - 1; r.data.heat = f.ramp; r.data.swirl = f.spin; r.data.hurt = 0; r.age = num('age', 99); r.fall = num('fall', -1); r.d.anim(r, f, fx); r.update();
+      r.resetPose(); r.data.flash *= Math.exp(-7 * dt); r.data.dis = f.dis; r.data.boost = f.boost - 1; r.data.heat = f.ramp; r.data.swirl = f.spin; r.data.hurt = 0; r.age = num('age', 99); r.fall = num('fall', -1); r.d.anim(r, f, fx); r.update();
     }
     fx.end();
   } };

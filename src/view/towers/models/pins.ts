@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { circle, turned, type Mod, type V2, type V3 } from '../mod';
 import type { Anim, Build, Frame, Rig } from '../rig';
-import { M, cloth, honey, leaf, metal, paint, paper, type Surf } from '../surf';
+import { M, foil, cloth, honey, leaf, metal, paint, paper, type Surf } from '../surf';
 import { Q, type TowerFx } from '../fx';
 import { TAU, button, clamp01, lash, pal, pennant, pin, reel, wob } from '../parts';
 
 const _a = new THREE.Vector3(), GOLDC = new THREE.Color('#ffc860');
-const STEEL = metal('#dfe3ea', 0.16, 0.2);
+const STEEL = metal('#dfe3ea', 0.16, 0.2), CLASP = [foil('#e4e8ee', 0.36, 0.1), foil('#ffd27a', 0.34, 0.1)];
 /** a cheval-de-frise star at x: n pins crossing at height c, leaning both ways */
 function cross(b: Mod, x: number, c: number, L: number, spread: number, k: number, name: string, r = 0.034): void {
   b.at([x, 0, 0], () => b.part(name, [0, 0, 0], () => { const n = 2 + (k % 2); for (let i = 0; i < n; i++) { const s = i % 2 ? 1 : -1, jx = b.rng.range(-0.16, 0.16), z = spread * (n === 3 && i === 2 ? 0.15 : 1), T: V3 = [jx * 0.4 - 0.05 * s, 0.0, s * z], up = L / c, E: V3 = [jx - 0.05 * s * (1 - up) - jx * 0.4 * (up - 1), L, s * z * (1 - up)]; pin(b, T, E, pal.head[(k * 2 + i) % 6], r, r * 3.9); } lash(b, k % 2 ? M.thRed : M.thCream, [0, c, 0], [1, 0, 0], 0.13, 0.2); }));
@@ -21,7 +21,7 @@ function safety(b: Mod, h: number, S: Surf, open: number): void {
   const R = 0.14, w = 0.04; b.at([0, R + 0.02, 0], () => {
     b.at([0, 0, 0], () => { for (let i = -1; i <= 1; i++) b.torus(S, R, w, 0, i * 0.072, 0, { seg: 13 }); }, [Math.PI / 2, 0, 0]); b.tube(S, w, [[-R, 0, 0.07], [-R * 1.3, h * 0.4, 0.03], [-0.17, h * 0.86, 0]], { n: 6 });
     b.tube(S, (t) => w * (open > 0.01 && t > 0.82 ? (1 - t) * 5 + 0.1 : 1), [[R, 0, -0.07], [R * 1.3 + open * 0.22, h * 0.42, -0.03], [0.17 + open * 0.62, h * (open > 0.01 ? 0.95 : 0.86), 0.0]], { n: 9 });
-    b.at([0, h * 0.78, 0], () => { const W = 0.265, o: V2[] = [[-W, 0.03], [-W + 0.04, -0.01], [-0.07, -0.01], [-0.03, 0.045], [0.03, 0.045], [0.07, -0.01], [W - 0.04, -0.01], [W, 0.03]]; for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI; o.push([Math.cos(a) * W, 0.17 + Math.sin(a) * 0.17]); } b.ext(S, o, 0.17, { b: 0.04 }); b.at([0, 0.17, 0.082], () => b.ext(S, [[-0.15, -0.035], [0.15, -0.035], [0.17, 0], [0.15, 0.035], [-0.15, 0.035], [-0.17, 0]], 0.03, { b: 0.01 })); });
+    b.at([0, h * 0.78, 0], () => { const W = 0.265, S2 = S === STEEL ? CLASP[0] : CLASP[1], o: V2[] = [[-W, 0.03], [-W + 0.04, -0.01], [-0.07, -0.01], [-0.03, 0.045], [0.03, 0.045], [0.07, -0.01], [W - 0.04, -0.01], [W, 0.03]]; for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI; o.push([Math.cos(a) * W, 0.17 + Math.sin(a) * 0.17]); } b.ext(S2, o, 0.17, { b: 0.04 }); b.at([0, 0.17, 0.082], () => b.ext(S, [[-0.15, -0.035], [0.15, -0.035], [0.17, 0], [0.15, 0.035], [-0.15, 0.035], [-0.17, 0]], 0.03, { b: 0.01 })); });
   });
 }
 function rose(b: Mod, S: Surf, r: number): void { b.ball(S, [r * 0.5, r * 0.55, r * 0.5], 0, r * 0.35, 0, { seg: 8 }); for (let k = 0; k < 2; k++) for (let i = 0; i < 5; i++) b.at([0, 0, 0], () => b.sheet(S, 3, 2, (u, w) => { const x = (u - 0.5) * 2, q = r * (0.55 + 0.45 * k); return [x * q * 0.72 * Math.sin(w * 1.9 + 0.35), r * (0.1 + w * (0.95 - k * 0.35)), q * (0.35 + 0.65 * w) * (1 - 0.32 * x * x)]; }), [0, ((i + k * 0.5) / 5) * TAU, 0]); }

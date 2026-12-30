@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { LAYER, U } from '@/render/shared';
 import { noiseTexture } from './surf';
+import { vfxSettings } from '../fx/common';
 
 export const R = { BEAM: 0, ARC: 1, SMOKE: 2, FIELD: 3, RAINBOW: 4, THREAD: 5, WIDEBEAM: 6 } as const;
 export const Q = { GLOW: 0, FLARE: 1, CORONA: 2, NOTE: 3, PUFF: 4, SCORCH: 5, STAR: 6, ZZZ: 7, SPARK: 8, MOTE: 9 } as const;
@@ -93,7 +94,7 @@ export class TowerFx {
   }
   /** `lift` pulls the quad toward the camera so glows are not cut by their source */
   sprite(style: number, p: V, size: number, col: THREE.Color, I: number, seed = 0, rot = 0, lift = 0): void {
-    if (this.qn >= MAXQ || I <= 0.003) return; const i = this.qn++ * 4, [P, C, S] = this.qa.map((q) => q.array as Float32Array);
+    if (this.qn >= MAXQ || I <= 0.003) return; if (vfxSettings.reduceFlashes && (style === Q.FLARE || style === Q.CORONA)) I = Math.min(I * 0.4, 0.5); const i = this.qn++ * 4, [P, C, S] = this.qa.map((q) => q.array as Float32Array);
     P[i] = p.x; P[i + 1] = p.y; P[i + 2] = p.z; P[i + 3] = size; C[i] = col.r; C[i + 1] = col.g; C[i + 2] = col.b; C[i + 3] = I; S[i] = style; S[i + 1] = seed; S[i + 2] = rot; S[i + 3] = lift;
   }
   end(): void {
