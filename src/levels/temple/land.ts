@@ -141,6 +141,8 @@ function terrain(x: number, z: number): number {
   // the basin: a bowl of rock behind the dam, its rim always above the water
   const b = basinD(x, z), [ddx, ddz] = damLocal(x, z); const rim = smooth(-6.4, -0.4, b) * smooth(0.6, -0.6, ddz) * smooth(DAM.left - 6.5, DAM.left + 0.4, ddx) * smooth(DAM.right + 3.2, DAM.right - 0.2, ddx);
   if (ddz < 0.4) { h = Math.max(h, (RESERVOIR.y + 0.55 + 0.35 * n2) * rim - 2 * (1 - rim)); h += (RESERVOIR.y - 1.5 + 0.3 * n2 - h) * smooth(-0.1, 1.3, b); }
+  // nothing grows in the mouth
+  if (Math.abs(ddx) < 1.5 && ddz > -0.9 && ddz < 2.6) h = Math.min(h, 0.3);
   // islets
   for (const [ix, iz, r, top, k] of ISLES) { const q = Math.hypot((x - ix) / k, z - iz) + (noise2(x * 1.1 + 5, z * 1.1) - 0.5) * 0.9; if (q < r + 3) h = smax(h, top - (top + 2.6) * smooth(r * 0.55, r + 2.2, q), 0.2); }
   // floor of the court, swept level by someone, once
