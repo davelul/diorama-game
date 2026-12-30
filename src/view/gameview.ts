@@ -1,4 +1,5 @@
 /** Builds and drives everything visible in a run. Owned by the lead; systems are owned by their agents. */
+import type * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import type { LevelArt, LevelDef } from '@/levels/types';
 import type { GameState, SimEvent } from '@/sim/types';
@@ -19,22 +20,27 @@ import { createPickups } from './pickups';
 import { createZones } from './zones';
 import { createWeather } from './weather';
 
+/** Let the browser paint the loading screen between heavy steps. */
+export const breathe = (): Promise<void> => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
+
 export class GameView {
   readonly cam = new CameraRig();
   /** override time of day (photo mode, menus); null = follow the sim */
   dayOverride: number | null = null;
   private constructor(readonly ctx: ViewCtx, private systems: ViewSystem[]) {}
 
-  static async create(engine: Engine, def: LevelDef, state: GameState, localSlots: number[]): Promise<GameView> {
-    const build = await loadArt(def.id);
+  static async create(engine: Engine, def: LevelDef, state: GameState, localSlots: number[], progress: (p: number) => void = () => {}): Promise<GameView> {
+    const build = await loadArt(def.id); progress(0.1); await breathe();
     const art: LevelArt = await build({ def, rng: new Rng(def.id), engine, quality: engine.quality });
-    engine.scene.add(art.group);
+    progress(0.55); await breathe();
+    engine.scene.add(art.group); engine.setContent(art.group);
     engine.setAtmosphere(art.atmosphere);
     const b = def.bounds; engine.sceneRadius = b.type === 'rect' ? Math.hypot(b.hx, b.hz) + 2 : b.r + 2;
     if (art.wind) U.uWind.value.set(Math.sin(art.wind.dir * DEG), Math.cos(art.wind.dir * DEG), art.wind.strength, art.wind.gust);
     U.uWaterY.value = def.waterY ?? -1000;
     const ctx: ViewCtx = { engine, def, art, y: def.height, state, alpha: 1, now: state.time, dt: 0, localSlots, vfx: new Vfx() };
-    const systems = [createPlots, createTowers, createHeroes, createEnemies, createSoldiers, createProjectiles, createPickups, createZones, createWeather].map((f) => f(ctx));
+    const make = [createPlots, createTowers, createHeroes, createEnemies, createSoldiers, createProjectiles, createPickups, createZones, createWeather]; const systems: ViewSystem[] = [];
+    for (const f of make) { systems.push(f(ctx)); progress(0.55 + 0.3 * (systems.length / make.length)); await breathe(); }
     systems.push(ctx.vfx);
     return new GameView(ctx, systems);
   }
@@ -51,5 +57,12 @@ export class GameView {
     this.cam.update(c);
     e.update(dt);
   }
-  dispose(): void { for (const s of this.systems) s.dispose?.(); this.ctx.engine.scene.remove(this.ctx.art.group); this.ctx.art.dispose?.(); this.ctx.engine.clearLevel(); }
+  dispose(): void { for (const s of this.systems) s.dispose?.(); disposeArt(this.ctx.engine, this.ctx.art); }
+}
+
+/** Take a diorama off the plinth and give its GPU memory back (materials are shared kits and stay cached). */
+export function disposeArt(engine: Engine, art: LevelArt): void {
+  engine.scene.remove(art.group); art.dispose?.();
+  art.group.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry && !m.geometry.userData.shared) m.geometry.dispose(); (m as unknown as THREE.InstancedMesh).isInstancedMesh && (m as unknown as THREE.InstancedMesh).dispose(); });
+  engine.clearLevel();
 }
