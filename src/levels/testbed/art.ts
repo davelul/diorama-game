@@ -1,15 +1,29 @@
 import * as THREE from 'three';
 import type { ArtBuilder } from '../types';
-import { patchMaterial } from '@/render/patch';
-import { DEFAULT_ATMO } from '@/render/engine';
-import { LAYER } from '@/render/shared';
+import { DAY } from '@/render/presets';
+import { createWater } from '@/render/water';
+import { buildTerrain, mask as m, scatter } from '@/kit/terrain';
+import { buildPlinth } from '@/kit/plinth';
+import { buildGrass } from '@/kit/grass';
+import { plant } from '@/kit/flora';
 
-export const buildArt: ArtBuilder = ({ def }) => {
+/** Shared proving ground, dressed with the landscape kit. Also the reference example for docs/kit-land.md. */
+export const buildArt: ArtBuilder = ({ def, engine, rng }) => {
   const g = new THREE.Group();
-  const geo = new THREE.PlaneGeometry(60, 52, 200, 180).rotateX(-Math.PI / 2);
-  const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, def.height(p.getX(i), p.getZ(i))); geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, patchMaterial(new THREE.MeshStandardMaterial({ color: '#7f9a55', roughness: 0.9 }))); m.receiveShadow = m.castShadow = true; g.add(m);
-  const w = new THREE.Mesh(new THREE.PlaneGeometry(60, 52).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#3f8fa8', transparent: true, opacity: 0.7, roughness: 0.1 })); w.position.y = def.waterY!; w.layers.set(LAYER.REFRACT); g.add(w);
-  const day = DEFAULT_ATMO;
-  return { group: g, atmosphere: [day, { ...day, t: 0.5, sunAz: 100, sunEl: 12, sunColor: '#ff9a52', sunI: 3, skyMid: '#f1b58a' }, { ...day, t: 0.75, sunAz: -60, sunEl: 40, sunColor: '#8fb0ff', sunI: 0.9, skyTop: '#0b1430', skyMid: '#22345c', skyLow: '#2f3b58', skyI: 0.5, night: 1, back: { top: '#0a0c14', low: '#141a28' } }, { ...day, t: 1 }] };
+  const T = buildTerrain(engine, def, { layers: [
+    { tex: 'grass' },
+    { tex: 'dryGrass', mask: m.patches(0.09, 0.3, 0.15) },
+    { tex: 'needles', mask: m.all(m.below(99), () => 0) },
+    { tex: 'rock', mask: m.onSlope(0.75, 1.15) },
+    { tex: 'pebbles', mask: m.shore(-0.7, 0.5, 0.25) },
+    { tex: 'sand', mask: m.any(m.shore(-9, 0.3, 0.2), m.all(m.shore(-9, 0.9, 0.3), m.patches(0.1, 0.35))) },
+  ] });
+  const spruces = scatter({ def, rng: rng.fork('spruce'), count: 34, radius: 2.1, avoid: { road: 1.5, plot: 1.4, edge: 1.4 }, water: [0.6, 99], tall: 7, cluster: { freq: 0.09, amount: 0.85 }, scale: [0.62, 1.05] });
+  g.add(plant(engine, 'spruce', spruces, { terrain: T }));
+  const young = scatter({ def, rng: rng.fork('young'), count: 26, radius: 1.1, avoid: { road: 0.8, plot: 0.8, edge: 0.6, spots: [{ list: spruces, r: 1.3 }] }, water: [0.6, 99], tall: 2.4, cluster: { freq: 0.09, amount: 0.9 }, scale: [0.4, 0.9] });
+  g.add(plant(engine, 'sapling', young, { terrain: T }));
+  g.add(T.group, buildGrass(engine, def, { kind: 'meadow' }).group, buildPlinth(engine, def, { wood: 'walnut' }).group);
+  const water = createWater(engine, { kind: 'sea', bed: def.height, waterY: def.waterY!, bounds: def.bounds, rect: [4, -26, 30, 26], swell: { dir: -80 } });
+  g.add(water.group);
+  return { group: g, atmosphere: DAY(), dispose() { water.dispose(); T.dispose(); } };
 };

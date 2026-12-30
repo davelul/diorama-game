@@ -5,10 +5,21 @@ import type { LevelDef } from '@/levels/types';
 import type { LabFactory } from './index';
 import { buildTerrain, mask as m } from '@/kit/terrain';
 import { buildGrass, setBend, type GrassKind } from '@/kit/grass';
+import { plant, PLANTS } from '@/kit/flora';
+import { Rng } from '@/core/rng';
+import type { Spot } from '@/kit/terrain';
 import { buildPlinth, type StrataName, type WoodName } from '@/kit/plinth';
 
 export interface LandScene { group: THREE.Group; cam?: [number, number, number, number?, number?, number?, number?]; update?(dt: number, t: number): void }
+/** a row of plants on a neutral disc; `tree:spruce,birch` or a group name */
+export async function plantScene(engine: Engine, names: string[], p: URLSearchParams): Promise<LandScene> {
+  const g = new THREE.Group(); const gap = Number(p.get('gap') ?? 4.6), per = Number(p.get('n') ?? 3); const total = names.length * per; let tris = 0; const lod = p.has('lod') ? (Number(p.get('lod')) as 0 | 1 | 2) : 1; const cols = Number(p.get('cols') ?? total); const rows = Math.ceil(total / cols);
+  names.forEach((n, i) => { const spots: Spot[] = Array.from({ length: per }, (_, k) => { const q = i * per + k; return { x: ((q % cols) - (cols - 1) / 2) * gap, y: 0, z: (Math.floor(q / cols) - (rows - 1) / 2) * gap, rot: q * 1.3, scale: 1, nx: 0, ny: 1, nz: 0, r: (k + 0.5) / per }; }); const t0 = performance.now(); const m = plant(engine, n, spots, { lod, snow: Number(p.get('snow') ?? 0), moss: Number(p.get('moss') ?? 0) }); tris += m.userData.tris; console.log(`[v] ${n}: ${Math.round(m.userData.tris / per)} tris each, ${(performance.now() - t0).toFixed(0)} ms`); g.add(m); });
+  const R = Math.max(cols, rows) * gap; const disc = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.62, R * 0.62, 0.3, 64).translate(0, -0.15, 0), new THREE.MeshStandardMaterial({ color: p.get('floor') ?? '#8a8a6a', roughness: 0.95 })); disc.receiveShadow = true; g.add(disc); void Rng; void PLANTS;
+  return { group: g, cam: [0, 14, Math.max(10, R * 1.5), 0, 3, 0, 30] };
+}
 export async function terrainScene(engine: Engine, def: LevelDef, show: string, p: URLSearchParams): Promise<LandScene> {
+  if (show.startsWith('tree:') || show.startsWith('plant:')) return plantScene(engine, show.slice(show.indexOf(':') + 1).split(','), p);
   const g = new THREE.Group();
   const T = buildTerrain(engine, def, { layers: [
     { tex: 'grass' },

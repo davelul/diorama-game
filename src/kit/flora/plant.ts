@@ -1,0 +1,52 @@
+/** Registry of plants and the one function that puts them on the ground: `plant(engine, 'spruce', spots, opts)`. */
+import * as THREE from 'three';
+import type { Engine } from '@/render/engine';
+import type { LevelDef } from '@/levels/types';
+import { Rng } from '@/core/rng';
+import type { Spot } from '../terrain/scatter';
+import type { Terrain } from '../terrain';
+import type { LayerName } from '../terrain/layers';
+import { Sculpt, rgb, type V3 } from './sculpt';
+import { floraMaterial, type FloraLook } from './material';
+
+export type Lod = 0 | 1 | 2;
+/** Colours a level can override. `leaf`/`leaf2` = two foliage tones that alternate between clumps, `flower` = petals/fruit/caps. */
+export interface PlantStyle { leaf?: THREE.ColorRepresentation; leaf2?: THREE.ColorRepresentation; bark?: THREE.ColorRepresentation; flower?: THREE.ColorRepresentation; flower2?: THREE.ColorRepresentation }
+export interface Brush { s: Sculpt; r: Rng; lod: Lod; /** colour lookup with the species default */ col(k: keyof PlantStyle, def: string): V3; style: PlantStyle }
+export interface PlantSpec {
+  build(b: Brush): void;
+  variants: number;
+  /** nominal height in units at scale 1 (for sightline tests and docs) */
+  h: number;
+  /** contact shade on the terrain: radius, strength */
+  shade?: [number, number];
+  /** terrain layer to paint underneath if the level uses it: layer, radius */
+  floor?: [LayerName, number];
+  shadow?: boolean; bend?: boolean; underwater?: boolean; /** default instance tint variation */ vary?: number; /** sink into the ground, units */ sink?: number; /** lean with the slope 0..1 */ lean?: number;
+}
+export const PLANTS: Record<string, PlantSpec> = {};
+export const definePlants = <K extends string>(o: Record<K, PlantSpec>): Record<K, PlantSpec> => { Object.assign(PLANTS, o); return o; };
+
+export interface PlantOpts extends PlantStyle, FloraLook {
+  /** geometry detail: 0 hero (macro shots, ≤6 of them), 1 normal, 2 forest. 'auto' picks by count and quality */
+  lod?: Lod | 'auto'; variants?: number; seed?: string; vary?: number; castShadow?: boolean;
+  /** give it the terrain to darken the ground underneath and paint needles/leaves */
+  terrain?: Terrain;
+}
+const geoCache = new WeakMap<THREE.WebGLRenderer, Map<string, THREE.BufferGeometry>>();
+/** Geometry of one variant, cached. Useful for bespoke instancing. */
+export function plantGeometry(engine: Engine, name: string, variant: number, lod: Lod, style: PlantStyle = {}, look: FloraLook = {}, seed = ''): THREE.BufferGeometry {
+  const spec = PLANTS[name]; if (!spec) throw new Error(`No plant "${name}". Have: ${Object.keys(PLANTS).join(', ')}`);
+  let m = geoCache.get(engine.renderer); if (!m) geoCache.set(engine.renderer, m = new Map()); const key = [name, variant, lod, seed, style.leaf, style.leaf2, style.bark, style.flower, style.flower2].join('|'); let g = m.get(key); if (g) return g;
+  const s = new Sculpt(), r = new Rng(`${name}:${variant}:${seed}`); spec.build({ s, r, lod, style, col: (k, d) => rgb(style[k] ?? d) }); g = s.build(floraMaterial(engine, look).resolve); m.set(key, g); return g;
+}
+const ground = new WeakMap<THREE.Object3D, LevelDef>(); void ground;
+export function plant(engine: Engine, name: string, spots: Spot[], o: PlantOpts = {}): THREE.Group {
+  const spec = PLANTS[name]; if (!spec) throw new Error(`No plant "${name}". Have: ${Object.keys(PLANTS).join(', ')}`); const group = new THREE.Group(); group.name = 'plant:' + name; if (!spots.length) return group;
+  const q = engine.quality.name; let lod: Lod = o.lod === undefined || o.lod === 'auto' ? (spots.length <= 4 ? 0 : spots.length <= 26 ? 1 : 2) : o.lod; if (o.lod === undefined || o.lod === 'auto') { if (q === 'low') lod = Math.min(2, lod + 1) as Lod; if (q === 'ultra') lod = Math.max(0, lod - 1) as Lod; }
+  const nv = Math.min(o.variants ?? spec.variants, spots.length); const look: FloraLook = { snow: o.snow, moss: o.moss, wind: o.wind, underwater: o.underwater ?? spec.underwater, bend: o.bend ?? spec.bend, glow: o.glow }; const fm = floraMaterial(engine, look); const vary = o.vary ?? spec.vary ?? 0.12; const rng = new Rng('tint:' + name + (o.seed ?? ''));
+  const bins: Spot[][] = Array.from({ length: nv }, () => []); spots.forEach((s, i) => bins[nv > 1 ? (spots.length <= nv * 2 ? i % nv : Math.min(nv - 1, Math.floor(s.r * nv))) : 0].push(s)); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), N = new THREE.Vector3(), P = new THREE.Vector3(), S = new THREE.Vector3(), Q2 = new THREE.Quaternion(), C = new THREE.Color();
+  bins.forEach((b, v) => { if (!b.length) return; const g = plantGeometry(engine, name, v, lod, o, look, o.seed); const im = new THREE.InstancedMesh(g, fm.mat, b.length); b.forEach((s, i) => { Q.setFromAxisAngle(Y, s.rot); if (spec.lean) { N.set(s.nx, s.ny, s.nz).lerp(Y, 1 - spec.lean).normalize(); Q2.setFromUnitVectors(Y, N); Q.premultiply(Q2); } P.set(s.x, s.y - (spec.sink ?? 0.03) * s.scale, s.z); S.setScalar(s.scale); im.setMatrixAt(i, M.compose(P, Q, S)); const l = 1 + (rng.next() - 0.5) * 2 * vary, w = (rng.next() - 0.5) * vary; C.setRGB(l * (1 + w), l, l * (1 - w * 1.2)); im.setColorAt(i, C); if (o.terrain) { if (spec.shade) o.terrain.shade(s.x, s.z, spec.shade[0] * s.scale, spec.shade[1]); if (spec.floor) o.terrain.paint(spec.floor[0], s.x, s.z, spec.floor[1] * s.scale, 0.85); } });
+    im.castShadow = o.castShadow ?? spec.shadow !== false; im.receiveShadow = true; im.customDepthMaterial = fm.depth; im.computeBoundingSphere(); im.name = `${name}#${v}`; group.add(im); });
+  group.userData.tris = group.children.reduce((a, c) => a + ((c as THREE.InstancedMesh).geometry.index!.count / 3) * (c as THREE.InstancedMesh).count, 0); return group;
+}
