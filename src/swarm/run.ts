@@ -43,8 +43,8 @@ export class NightRun {
   swap(s: NetNight): void { this.session = s; this.net = s.net; }
 
   pause(): void {
-    if (this.paused || this.over) return; const h = this.h, s = this.session; if (h.mine()) s.paused = true; audio.ui('open');
-    this.paused = nightPages.pause(h.ui, { state: s.state, stage: this.stage, slot: s.slot, online: !!this.net, isHost: s.isHost, ...h.pauseOptions(), onResume: () => this.resume() });
+    if (this.paused || this.over) return; const h = this.h, s = this.session, me = this; if (h.mine()) s.paused = true; audio.ui('open');
+    this.paused = nightPages.pause(h.ui, { state: s.state, stage: this.stage, slot: s.slot, isHost: s.isHost, get online() { return !!me.net; }, /* asked again each time: friends may come in while the page is open */ get onRestart() { return h.pauseOptions().onRestart; }, get onInvite() { return h.pauseOptions().onInvite; }, get onLobby() { return h.pauseOptions().onLobby; }, get lobby() { return h.pauseOptions().lobby; }, onQuit: () => h.pauseOptions().onQuit(), onResume: () => this.resume() });
   }
   /** the page has closed itself */
   resume(): void { this.paused = null; this.session.paused = false; }

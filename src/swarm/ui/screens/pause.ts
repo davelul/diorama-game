@@ -33,7 +33,7 @@ export class NightPause extends Screen {
   private watch(): void { this.off ??= this.o.lobby?.onChange(() => { const k = this.o.lobby!.state.players.map((p) => p.id + p.name + p.hero + (p.away ? 'x' : '')).join(); if (this.alive && this.tab === 'invite' && k !== this.who && !this.root.hidden) { this.who = k; this.rebuild(); } }) ?? null; }
   protected override onDispose(): void { this.off?.(); clearInterval(this.clock); }
   private resume(): void { this.close(); this.o.onResume(); }
-  private async invite(): Promise<void> { this.sure = null; this.tab = 'invite'; const have = this.o.lobby?.state.status === 'open' ? this.o.lobby.state.code : ''; if (have || !this.o.onInvite) { this.code = have; this.rebuild(); return; } this.busy = true; this.err = ''; this.rebuild(); try { this.code = await this.o.onInvite(); this.watch(); uiBus.sound('tie'); } catch (e) { this.err = (e as Error).message; uiBus.sound('deny'); } this.busy = false; if (this.alive) this.rebuild(); }
+  private async invite(): Promise<void> { this.sure = null; this.tab = 'invite'; const have = this.o.lobby?.state.status === 'open' ? this.o.lobby.state.code : ''; if (have || !this.o.onInvite) { this.code = have; this.rebuild(); return; } const open = this.o.onInvite; this.busy = true; this.err = ''; this.rebuild(); try { this.code = await open(); this.watch(); uiBus.sound('tie'); } catch (e) { this.err = (e as Error).message; uiBus.sound('deny'); } this.busy = false; if (this.alive) this.rebuild(); }
   protected build(): void {
     const { state: s, stage } = this.o, P = N.pause, me = s.heroes[this.o.slot]; this.went = this.goesOn; const row = (label: string, o: BtnOpts & { k: string }): HTMLElement => { const b = button(label, o); b.dataset.k = o.k; return b; };
     const ask = (k: 'restart' | 'quit' | 'room', f: () => void) => (): void => { if (this.sure === k) { this.close(); f(); } else { this.sure = k; uiBus.sound('deny'); this.rebuild(); } };
@@ -42,7 +42,7 @@ export class NightPause extends Screen {
       h('div.stackb', null, row(t(P.resume), { k: 'resume', kind: 'brass', size: 'big', icon: 'play', auto: true, back: true, on: () => this.resume() }),
         this.o.onInvite || this.o.lobby ? row(t(S.lobby.invite), { k: 'invite', icon: 'invite', cls: this.tab === 'invite' ? 'cur' : '', on: () => { if (this.tab === 'invite' && !this.busy && !this.err) { this.tab = 'bag'; this.rebuild(); } else void this.invite(); } }) : null,
         row(t(P.settings), { k: 'settings', icon: 'gear', on: () => this.ui.open(new SettingsScreen(this.ui)) }),
-        this.o.onRestart ? row(t(this.sure === 'restart' ? P.restartSure : P.restart), { k: 'restart', kind: this.sure === 'restart' ? 'red' : 'green', icon: 'reroll', on: ask('restart', this.o.onRestart) }) : null,
+        this.o.onRestart && !this.company ? row(t(this.sure === 'restart' ? P.restartSure : P.restart), { k: 'restart', kind: this.sure === 'restart' ? 'red' : 'green', icon: 'reroll', on: ask('restart', this.o.onRestart) }) : null,
         this.o.onLobby && this.company ? row(t(this.sure === 'room' ? P.roomSure : P.room), { k: 'room', kind: this.sure === 'room' ? 'red' : 'green', icon: 'people', on: ask('room', this.o.onLobby) }) : null,
         row(t(this.sure === 'quit' ? (this.online && this.company ? P.quitSureOnline : P.quitSure) : this.online && this.company ? P.quitOnline : P.quit), { k: 'quit', kind: this.sure === 'quit' ? 'red' : 'green', icon: 'home', on: ask('quit', this.o.onQuit) })),
       vows.length ? h('ul.nd-vowline', { 'aria-label': t(N.desk.vows) }, vows.map((v) => h('li', { title: t(v.desc) }, el(uiIcon('lock', 'sm')), t(v.name)))) : null),
@@ -72,7 +72,7 @@ export class NightPause extends Screen {
     if (this.busy) return h('aside.pside.pinv', { role: 'status' }, h('h2', null, t(L.inviteOpening)), h('i.dotsrun', null, h('i'), h('i'), h('i')), h('p', null, t(L.patience)));
     if (this.err) return h('aside.pside.pinv', { role: 'alert' }, h('h2', null, t(S.errors[e])), h('p', null, t(S.help[e])), st?.advice ? h('p', null, t(st.advice)) : null, button(t(L.retry), { kind: 'brass', on: () => void this.invite() }));
     const seat = (id: string): number | undefined => this.o.state.heroes.find((x) => x.playerId === id)?.id, code = this.code || st?.code || '';
-    return h('aside.pside.pinv.scroll', null, h('h2', null, t(L.invite)), h('p', null, t(L.inviteSub)), inviteCard(code), st ? h('ul.inhere', null, st.players.map((p, i) => h('li', { style: { '--pc': `var(--p${p.color})` } }, h('span.mc', { html: heroPic(p.hero) }), h('b', null, el(playerSign(seat(p.id) ?? p.slot ?? i)), p.name)))) : null, this.o.onInvite ? h('p.quiet', null, t(L.inviteWait)) : null);
+    return h('aside.pside.pinv.scroll', null, h('h2', null, t(L.invite)), h('p', null, t(L.inviteSub)), inviteCard(code), st ? h('ul.inhere', null, st.players.map((p, i) => h('li', { style: { '--pc': `var(--p${p.color})` } }, h('span.mc', { html: heroPic(p.hero) }), h('b', null, el(playerSign(seat(p.id) ?? p.slot ?? i)), p.name)))) : null, st && st.players.length > 1 ? null : h('p.quiet', null, t(L.inviteWait)));
   }
 }
 export { icon, heroName, setHtml };
