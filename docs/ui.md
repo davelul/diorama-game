@@ -88,7 +88,7 @@ Letting go early keeps the coins on the plot (`plot.poured`); the plate shows `4
 ui.pause({ state, localSlots, online, isHost, onResume, onRestart, onQuit, onPhoto });     // settings and how-to are inside; closes itself
 ui.result({ state, def, localSlots, online, isHost, date, onNext?(id), onRetry, onCabinet, onEndless?, onLobby?, onPhoto? });
    // reads phase victory/defeat, runs applyRun, saves the profile, stamps the stars, lists what was unlocked
-const ph = ui.photo({ day, aperture, focus, fov, onChange(p), capture(): Promise<Blob>, onExit, def? });   // with def, the picture can carry the museum label; ph.setFocus(v) after a click in the world
+const ph = ui.photo({ day, aperture, focus, fov, onChange(p), capture(): Promise<Blob>, onExit, def? });   // def = the museum label on the picture, default the last HUD's; ph.setFocus(v) after a click in the world
 ui.fail('webgl' | 'crash' | 'context', detail?);
 ui.webglOk()                                                                                // false → ui.fail('webgl')
 ```

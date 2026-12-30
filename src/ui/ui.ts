@@ -69,12 +69,14 @@ export class UI {
   back(): void { const t = this.top; if (t && !t.onBack()) this.nav.back(); }
 
   // ---- app-facing shortcuts ----------------------------------------------------------------------------------------
-  startHud(o: Omit<HudOptions, 'input' | 'store'>): Hud { this.stopHud(); this.hud = new Hud({ input: this.input, store: this.store, ...o }); this.hud.mount(this.root); this.root.append(this.layer); this.cover(); return this.hud; }
+  private lastDef: LevelDef | null = null;
+  startHud(o: Omit<HudOptions, 'input' | 'store'>): Hud { this.stopHud(); this.lastDef = o.def; this.hud = new Hud({ input: this.input, store: this.store, ...o }); this.hud.mount(this.root); this.root.append(this.layer); this.cover(); return this.hud; }
   stopHud(): void { this.hud?.dispose(); this.hud = null; }
   loading(o: { levelId?: LevelId; def?: LevelDef } = {}): LoadingScreen { return this.open(new LoadingScreen(this, o)); }
   pause(o: PauseOptions): PauseScreen { return this.open(new PauseScreen(this, o)); }
   result(o: ResultOptions): ResultScreen { return this.open(new ResultScreen(this, o)); }
-  photo(o: PhotoOptions): PhotoScreen { return this.open(new PhotoScreen(this, o)); }
+  /** `def` (for the museum label on the picture) defaults to the diorama of the last HUD */
+  photo(o: PhotoOptions): PhotoScreen { return this.open(new PhotoScreen(this, { def: this.lastDef ?? undefined, ...o })); }
   fail(kind: FailKind, detail?: string): void { this.closeAll(); this.open(new FailScreen(this, kind, detail)); }
   /** a slip of paper at the top, for news outside a run */
   toast(text: string, ms = 5200): void { if (this.hud) { this.hud.toast(text); return; } this.slip?.remove(); const e = (this.slip = h('div.uislip.paper', { role: 'status' }, text)); this.root.append(e); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 400); }, ms); }
