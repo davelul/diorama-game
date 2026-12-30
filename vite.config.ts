@@ -43,9 +43,8 @@ const few = {
   entryFileNames: 'assets/[name].js', chunkFileNames: 'assets/[name].js', assetFileNames: 'assets/[name][extname]',
   codeSplitting: { includeDependenciesRecursively: false, groups: [
     { name: 'three', test: /node_modules/, priority: 30 },
-    { name: 'rules', test: /\/src\/(levels\/\w+\/(def|land|plan)\.ts|levels\/\w+\.ts|sim\/|content\/|core\/)/, priority: 20 },
-    { name: (id: string): string | null => { const m = /\/src\/levels\/(\w+)\//.exec(id); return m ? `level-${m[1]}` : null; }, priority: 10 },
-    { name: 'world', test: /\/src\/(render|kit|view)\//, priority: 8 },
+    { name: (id: string): string | null => { const m = /\/src\/levels\/(\w+)\/(?!(?:def|land|plan)\.ts)/.exec(id); return m ? `level-${m[1]}` : null; }, priority: 10 },
+    // everything else in one piece: split any further, the pieces need each other in a ring, and one of them starts before its neighbour is ready
     { name: 'game', test: /\/src\//, priority: 5 },
   ] },
 };
