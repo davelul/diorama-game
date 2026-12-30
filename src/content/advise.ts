@@ -39,7 +39,7 @@ const FIGURE: Partial<Record<Trouble, [from: HeroId[], to: HeroId, L]>> = {
 };
 /** Said two waves before a boss: what to have ready. True of the fights in sim/bosses.ts, so change them together. */
 export const BOSS_TIP: Partial<Record<EnemyId, L>> = {
-  spider: l('Ties up two towers at a time; stand by one and it is loose at once. Have something for all her children.', 'Spinner inn to tårn om gangen; stå ved et, så er det straks løst. Ha noe klart til alle ungene.'),
+  spider: l('Ties up two towers at a time; stand by one and it is loose in a couple of seconds. Have something for all her children.', 'Spinner inn to tårn om gangen; stå ved et, så er det løst på et par sekunder. Ha noe klart til alle ungene.'),
   centipede: l('Runs faster the more it hurts. Save something that holds it back, or hits hard, for the end.', 'Løper fortere jo mer det gjør vondt. Spar noe som bremser eller slår hardt, til slutten.'),
   mouse: l('No shell, so every small shot counts. A barricade in the middle of its run knocks it silly.', 'Ikke noe skall, så hvert lille skudd teller. En sperring midt i løpet slår den ør.'),
   hawkmoth: l('Never walks, and dives only now and then. Have towers that reach what flies.', 'Går aldri, og stuper bare nå og da. Ha tårn som når det som flyr.'),
