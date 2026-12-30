@@ -1,4 +1,4 @@
-/** How much larger than the sim's body each pest is drawn. The sim (radii, ranges, hits) does not know about it. */
+/** How much larger than the sim's body each pest is drawn: small ones grow so that a face still reads at play distance. The sim (radii, ranges, hits) does not know about it. */
 import type { EnemyId } from '@/sim/types';
-const BOSS: Partial<Record<EnemyId, number>> = { spider: 1, centipede: 1, mouse: 1, hawkmoth: 1 };
-export const pestScale = (t: EnemyId): number => BOSS[t] ?? 1.2;
+const S: Partial<Record<EnemyId, number>> = { silverfish: 1.5, ant: 1.42, spiderling: 1.5, dustling: 1.45, beetle: 1.28, earwig: 1.28, larva: 1.25, woodworm: 1.25, weevil: 1.25, moth: 1.35, hornet: 1.35, pillbug: 1.22, stag: 1.08, spider: 1.12, centipede: 1.1, mouse: 1.12, hawkmoth: 1.12 };
+export const pestScale = (t: EnemyId): number => S[t] ?? 1.2;

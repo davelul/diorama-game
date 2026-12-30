@@ -11,26 +11,31 @@ export class PestView {
   /** own clock: stops when frozen, slows when asleep */ clock = 0; dt = 0;
   /** distance walked (interpolated) */ walk = 0; speed = 0; /** 0..1 how much it is moving */ run = 0; /** smoothed turn rate, rad/s */ turn = 0;
   // status blends 0..1
-  hit = 0; burn = 0; poison = 0; frost = 0; sleep = 0; stun = 0; shield = 0; elite = 0; stitch = 0; brittle = 0; confuse = 0; attack = 0; curl = 0; burrow = 0; heal = 0; slow = 0;
+  burn = 0; poison = 0; frost = 0; frozen = 0; sleep = 0; stun = 0; shield = 0; elite = 0; stitch = 0; brittle = 0; confuse = 0; attack = 0; curl = 0; burrow = 0; heal = 0; slow = 0; dazzle = 0; hurry = 0;
+  /** one bright frame after a hit, and the stagger that follows it. Both rest between hits, so a beam does not make a pest flicker */ hit = 0; hurt = 0; hurtT = -9; seenHit = -9;
   act: EnemyAct = ''; /** eased weight of the current act */ actW = 0; /** 0..1 progress */ actP = 0; hp = 1;
+  /** it carries what it took */ loot = 0; /** tears it as it pleases: how far a boss is worn down, 0..1 */ phase = 0;
+  // the face, filled by faces.ts
+  eyes = 0; blink = 0; angry = 0; lookX = 0; lookY = 0; pupil = 1; mouth = 0;
   /** seconds since birth / death (-1 = alive) */ age = 0; death = -1; stage = 0; deathDir = 1;
-  dissolve = 0; glow = 0; /** trailing health for the bar */ lag = 1;
-  /** fur / antenna inertia, world space */ swX = 0; swY = 0; swZ = 0; vx = 0; vy = 0; vz = 0; lx = 0; ly = 0; lz = 0;
-  /** road under it, for long bodies */ road: Path | null = null; s = 0; lane = 0;
+  glow = 0; /** trailing health for the bar */ lag = 1;
+  /** inertia of locks and feelers, world space */ swX = 0; swY = 0; swZ = 0; vx = 0; vy = 0; vz = 0; lx = 0; ly = 0; lz = 0;
+  /** road under it, for long bodies */ road: Path | null = null; s = 0; lane = 0; /** see gates-emerge.ts */ gate = 0;
   /** model scratch (springs, trails, planted feet) */ mem: Float32Array | null = null;
   fresh = true;
 }
 export interface PoseEnv { ground(x: number, z: number): number; time: number }
 export interface PestModel {
   type: EnemyId; bones: number;
-  body: THREE.BufferGeometry; fur?: THREE.BufferGeometry; wing?: THREE.BufferGeometry;
+  body: THREE.BufferGeometry;
   /** Write every bone. `r` is positioned at the instance's bone 0. */
   pose(r: Rig, v: PestView, env: PoseEnv): void;
   /** health bar height above ground (or body when flying) */ top: number;
   /** contact shadow half extents x,z */ foot: [number, number];
+  /** where the head is (bone, rest point): bubbles, stars and marks hang there */ head: [number, number, number, number];
   /** seconds from 'die' to gone */ dieDur: number;
-  /** death particles */ dust: string; dust2: string;
+  /** two colours for puffs and crumbs */ dust: string; dust2: string;
   /** half length, for slope sampling */ half: number;
   flying?: boolean;
-  /** long bodies: x,y,z,yaw per piece in world space, for contact shadows and dust */ blobs?(v: PestView): Float32Array | null;
+  /** long bodies: x,y,z,yaw per piece in world space, for contact shadows and puffs */ blobs?(v: PestView): Float32Array | null;
 }

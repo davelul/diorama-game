@@ -1,140 +1,124 @@
-/** Clothes moth, hornet and the death's-head hawkmoth. */
-import { clamp01, lerp, noise2 } from '@/core/math';
-import { bite, ease, feel, fract, pulse } from '../anim';
+/** The clothes moth, the hornet and the death's-head hawkmoth, who has a dressing room of her own. */
+import { clamp01, lerp } from '@/core/math';
+import { bite, chomp, ease, feel, flinch, popping, pulse } from '../anim';
 import { Leg, type Rig } from '../rig';
-import { FUR, FURMAX, WING } from '../shader';
-import { hex, mixc, PAT, prof, Sculpt, ss, type Col, type Pt, type Skin, type V3 } from '../sculpt';
+import { hex, PAT, prof, Sculpt, ss, type Col, type Skin, type V3 } from '../sculpt';
 import type { PestModel, PestView } from '../types';
-import { EYE, legPair, spine } from './parts';
+import { crown, eyePair, feelers, GOLD, INK, IVORY, mouth, spine } from './parts';
 
-interface WingShape { root: V3; len: number; lead: (u: number) => number; trail: (u: number) => number; bones: number[]; kind: number; col: Col; rough?: number; nu?: number; nv?: number; camber?: number }
-/** Flat rest-pose wing pair in the XZ plane; `bones` lists inner→outer bones for the +X side, `other` for the -X side. */
+interface WingShape { root: V3; len: number; lead: (u: number) => number; trail: (u: number) => number; bones: number[]; pat: number; col: Col; col2: Col; nu?: number; nv?: number; camber?: number; dihedral?: number }
+/** Flat rest-pose wing pair in the XZ plane, drawn on both sides; `bones` lists inner→outer bones for the +X side, `other` for the -X side. */
 function wingPair(w: Sculpt, o: WingShape, other: number[]): void {
-  for (const d of [1, -1]) {
+  for (const d of [1, -1]) for (const under of [false, true]) {
     const B = d > 0 ? o.bones : other, n = B.length;
-    w.film((u, v) => [o.root[0] * d + d * u * o.len, o.root[1] + (o.camber ?? 0.05) * o.len * Math.sin(Math.PI * Math.min(1, v * 0.9 + 0.05)) * (1 - u * 0.5), o.root[2] + lerp(o.lead(u), o.trail(u), v)], o.nu ?? 14, o.nv ?? 7,
-      { col: o.col, rough: o.rough ?? 0.6, pat: o.kind, bone: (p) => { if (n === 1) return [B[0], 0, 0]; const f = clamp01(p.u) * (n - 1) * 1.15, i = Math.min(n - 1, Math.floor(f)); return [B[i], B[Math.min(n - 1, i + 1)], ss(0, 1, f - i)]; } }, d < 0);
+    w.film((u, v) => [o.root[0] * d + d * u * o.len, o.root[1] + (o.camber ?? 0.04) * o.len * Math.sin(Math.PI * Math.min(1, v * 0.9 + 0.05)) * (1 - u * 0.5), o.root[2] + lerp(o.lead(u), o.trail(u), v)], o.nu ?? 12, o.nv ?? 3,
+      { col: o.col, col2: o.col2, pat: o.pat, shade: under ? 0.7 : 1, bone: (p) => { if (n === 1) return [B[0], 0, 0]; const f = clamp01(p.u) * (n - 1) * 1.15, i = Math.min(n - 1, Math.floor(f)); return [B[i], B[Math.min(n - 1, i + 1)], ss(0, 1, f - i)]; } }, (d < 0) !== under);
   }
 }
-const kindFur = (f: Sculpt, k: number): void => { for (let i = 3; i < f.bone.length; i += 4) f.bone[i] = k; };
-/** airborne body: root at flight height, banking; falls and tumbles when dead */
-function fly(r: Rig, v: PestView, o: { pitch: number; bob: number; wob: number; lift?: number }): void {
-  const born = ease(clamp01(v.age / 0.5)); let y = Math.sin(v.clock * 3.1 + v.seed * 9) * o.bob + Math.sin(v.clock * 5.7 + v.seed * 4) * o.bob * 0.4 + (o.lift ?? 0), p = o.pitch + v.run * 0.10 + Math.sin(v.clock * 2.3 + v.seed * 7) * o.wob, rl = v.roll + Math.sin(v.clock * 1.9 + v.seed * 5) * o.wob * 1.6, yw = v.yaw + Math.sin(v.clock * 1.3 + v.seed * 3) * o.wob * 1.4;
-  if (v.attack > 0) { const q = fract(v.clock * 1.9 + v.seed); y -= pulse(q) * 0.35 * v.attack; p += (q < 0.5 ? -0.25 : 0.5) * v.attack * pulse(q); }
-  if (v.hit > 0) { p -= v.hit * 0.35; rl += v.hit * 0.4 * (v.seed > 0.5 ? 1 : -1); }
-  if (v.sleep > 0) { y -= 0.35 * v.sleep; p += 0.35 * v.sleep; }
-  if (v.stun > 0) rl += Math.sin(v.clock * 8) * 0.4 * v.stun;
-  if (v.confuse > 0) yw += Math.sin(v.clock * 3) * 0.6 * v.confuse;
-  if (v.death >= 0) { const k = clamp01(v.death / 0.55); rl += v.deathDir * Math.PI * ease(k); yw += v.deathDir * 3.4 * k; p = lerp(p, 0.1, k); y *= 1 - k; }
-  const s = v.scale * (0.5 + 0.5 * born); r.root(0, v.x, v.y, v.z, v.yaw, 0, 0, s); r.root(1, v.x, v.y + y * v.scale, v.z, yw, p, rl, s); // bone 1 rests around the origin
+/** Airborne body: bone 0 at flight height, bone 1 rests round the origin; hangs, banks, dives, tumbles when dead. */
+function fly(r: Rig, v: PestView, o: { pitch: number; bob: number; wob: number; lift?: number; big?: boolean }): void {
+  const born = ease(clamp01(v.age / 0.5)); let y = Math.sin(v.clock * 3.1 + v.seed * 9) * o.bob + Math.sin(v.clock * 5.7 + v.seed * 4) * o.bob * 0.4 + (o.lift ?? 0), p = o.pitch + v.run * 0.10 + Math.sin(v.clock * 2.3 + v.seed * 7) * o.wob, rl = v.roll + Math.sin(v.clock * 1.9 + v.seed * 5) * o.wob * 1.6, yw = Math.sin(v.clock * 1.3 + v.seed * 3) * o.wob * 1.4, sx = 1, sy = 1;
+  if (v.attack > 0.01) { const s = chomp(v); y += (s < 0 ? -0.16 * s : -0.30 * s) * v.attack; p += (s < 0 ? 0.30 * s : 0.35 * s) * v.attack; }
+  const f = flinch(v); if (f) { const k = o.big ? 0.35 : 1; p -= f * 0.40 * k; rl += f * 0.45 * v.deathDir * k; sy -= 0.22 * f * k; sx += 0.12 * f * k; }
+  if (v.sleep > 0) { y -= 0.35 * v.sleep; p += 0.35 * v.sleep; } if (v.stun > 0) rl += Math.sin(v.clock * 7) * 0.4 * v.stun; if (v.confuse > 0) yw += Math.sin(v.clock * 3) * 0.6 * v.confuse;
+  if (v.death >= 0 && !o.big) { const q = popping(v.death); sx = q.sx; sy = q.sy; rl += v.deathDir * 2.2 * ease(v.death / 0.24); y += q.y * 0.4; }
+  r.root(0, v.x, v.y, v.z, v.yaw, 0, 0, v.scale * (0.5 + 0.5 * born)); r.joint(1, 0, 0, 0, 0, p, yw, rl, 0, y, 0, sx, sy, sx);
 }
 
 export function moth(): PestModel {
-  const s = new Sculpt(), w = new Sculpt(), f = new Sculpt(); const gold = hex('#d9b26a'), ginger = hex('#c9702a'), straw = hex('#f0d9a4');
-  // bones: 1 body, 2 head, 3/4 feelers, 5 6 / 7 8 forewings, 9 / 10 hindwings, 11 legs, 12 tail
-  const body: Skin = { col: (p) => mixc(gold, hex('#a87a3c'), 0.6 * ss(0.4, 0.9, fract(p.v * 6))), rough: 0.7, bone: (p) => [1, 12, ss(-0.05, -0.30, p.z)] };
-  const sr = prof([[0, 0.06], [0.12, 0.135], [0.32, 0.155], [0.6, 0.12], [0.9, 0.06], [1, 0.015]]);
-  s.loft({ path: (t) => [0, 0, 0.26 - 0.82 * t], sec: (t) => { const a = sr(t) * 0.9; return [a, a]; }, n: 10, m: 12 }, body); f.loft({ path: (t) => [0, 0, 0.26 - 0.82 * t], sec: (t) => { const a = sr(t); return [a, a]; }, n: 14, m: 16 }, body);
-  f.ball([0, 0.035, 0.30], [0.125, 0.12, 0.11], { col: ginger, bone: 2 }, 12, 9); s.ball([0, 0.035, 0.30], [0.115, 0.11, 0.10], { col: hex('#7a3f16'), rough: 0.8, bone: 2 }, 10, 7);
-  for (const d of [1, -1]) {
-    s.ball([0.095 * d, 0.03, 0.355], [0.062, 0.070, 0.060], { ...EYE, bone: 2 }, 11, 8);
-    const b = d > 0 ? 3 : 4, A: V3[] = [[0.045 * d, 0.10, 0.37], [0.12 * d, 0.20, 0.52], [0.24 * d, 0.24, 0.66], [0.38 * d, 0.21, 0.76]]; s.tube(A, [0.013, 0.012, 0.010, 0.006], { col: hex('#8a5a26'), rough: 0.5, bone: b }, 4, 9);
-    for (let i = 1; i < 9; i++) { const t = i / 9, k = t * 3, j = Math.min(2, Math.floor(k)), u = k - j, P = A[j].map((q, a) => lerp(q, A[j + 1][a], u)) as V3; const l = 0.055 * Math.sin(Math.PI * Math.min(1, t + 0.15)); s.tube([P, [P[0] + d * l * 0.9, P[1] + 0.01, P[2] - l * 0.5]], [0.007, 0.002], { col: ginger, rough: 0.6, bone: b }, 3, 1); s.tube([P, [P[0] - d * l * 0.4, P[1] + 0.01, P[2] + l]], [0.007, 0.002], { col: ginger, rough: 0.6, bone: b }, 3, 1); }
-    s.tube([[0.03 * d, -0.03, 0.39], [0.035 * d, 0.0, 0.47], [0.03 * d, 0.05, 0.50]], [0.020, 0.018, 0.010], { col: ginger, rough: 0.8, bone: 2 }, 5, 4);
-    for (const [z, l] of [[0.14, 0.20], [0.06, 0.26], [-0.02, 0.32]] as const) s.tube([[0.05 * d, -0.10, z], [0.13 * d, -0.20, z - 0.02], [0.11 * d, -0.20 - l * 0.6, z - 0.12]], [0.018, 0.014, 0.006], { col: hex('#b98a48'), rough: 0.6, bone: 11 }, 4, 5);
-  }
-  const fl = (u: number): number => 0.08 + 0.10 * Math.sin(u * 2.4) - 0.16 * u * u, hl = (u: number): number => 0.04 - 0.10 * u;
-  wingPair(w, { root: [0.07, 0.07, 0.10], len: 0.98, lead: fl, trail: (u) => fl(u) - lerp(0.18, 0.40, Math.sin(u * 2.0)) * Math.sqrt(Math.max(0, 1 - Math.pow(u, 5))), bones: [5, 6], kind: WING.clothes, col: hex('#e8bf72'), rough: 0.45, nu: 14, nv: 6 }, [7, 8]);
-  wingPair(w, { root: [0.07, 0.045, -0.04], len: 0.70, lead: hl, trail: (u) => hl(u) - lerp(0.18, 0.44, Math.sin(u * 1.9)) * Math.sqrt(Math.max(0, 1 - Math.pow(u, 4))), bones: [9], kind: WING.clothesHind, col: straw, rough: 0.55, nu: 9, nv: 5 }, [10]);
-  f.loft({ path: (t) => [0, 0.01, 0.24 - 0.10 * t], sec: (t) => { const q = Math.sin(Math.PI * t) ** 0.5; return [0.165 * q, 0.16 * q]; }, n: 14, m: 6 }, { col: hex('#f3dca6'), bone: 1 }); // the ruff
-  s.bakeAO(0.7, false); kindFur(f, FUR.hair); const fur = f.shells(10, FURMAX, (p, n) => (p.z > 0.2 ? 0.075 + 0.05 * Math.max(0, n[1]) * ss(0.36, 0.24, p.z) : 0.060) * (p.z > 0.33 && Math.abs(p.x) > 0.05 ? 0.35 : 1), { curl: 0.35, density: 0.55 });
+  const s = new Sculpt(); const butter = hex('#ffe3a3'), cream = hex('#fff6dc'), rose = hex('#f07f96'), wine = hex('#a8324e'); // 1 body, 2 head, 3/4 feelers, 5 6 / 7 8 forewings, 9 / 10 hindwings, 11 legs, 12 tail
+  s.loft({ path: (t) => [0, 0, 0.14 - 0.76 * t], sec: (t) => { const a = prof([[0, 0.10], [0.25, 0.155], [0.6, 0.135], [0.9, 0.07], [1, 0.02]])(t); return [a, a]; }, n: 9, m: 9 }, { col: butter, col2: rose, pat: PAT.stripe, a2: 0.40, uv: (p) => [0, p.v * 4.5], bone: (p) => [1, 12, ss(0.0, -0.25, p.z)] });
+  for (let row = 0; row < 2; row++) for (let i = 0; i < 11; i++) { const a = ((i + row * 0.5) / 11) * 6.283, x = Math.cos(a), y = Math.sin(a), q = row ? 0.115 : 0.13; if (row && y < -0.7) continue; s.tuft([x * q, 0.02 + y * q, row ? 0.24 : 0.13], [x * 1.0, y * 1.0 + 0.1, row ? 0.10 : -0.55], row ? 0.17 : 0.22, 0.078, [x * 0.7, y * 0.5 + 0.7, 0.2], { col: cream, col2: butter, bone: 1 }, { flat: 0.55 }); } // the collar
+  const C: V3 = [0, 0.075, 0.345], R: V3 = [0.185, 0.170, 0.165]; s.ball(C, R, { col: cream, bone: 2 }, 11, 7);
+  eyePair(s, C, R, { yaw: 0.62, pitch: 0.26, r: [0.112, 0.128], iris: wine, lid: rose, slant: 0.08, kind: PAT.bead, bone: 2, up: 0.50 }); mouth(s, C, R, { pitch: -0.36, r: [0.062, 0.050], skin: cream, fang: 0.5, bone: 2 });
+  for (const d of [1, -1]) { const b = d > 0 ? 3 : 4; s.tube([[0.06 * d, 0.21, 0.38], [0.14 * d, 0.34, 0.46], [0.29 * d, 0.40, 0.56]], [0.022, 0.018, 0.012], { col: wine, bone: b }, 4, 4); s.loft({ path: [[0.085 * d, 0.25, 0.42], [0.18 * d, 0.36, 0.50], [0.34 * d, 0.41, 0.60]], sec: (t) => { const q = 0.075 * Math.sin(Math.PI * Math.min(1, t * 0.94 + 0.05)); return [q, 0.012]; }, n: 5, m: 6, ts: 'lin' }, { col: rose, col2: wine, pat: PAT.stripe, a2: 0.35, uv: (p) => [0, p.v * 6], bone: b });
+    for (const [z, l] of [[0.10, 0.17], [-0.04, 0.22]] as const) s.tube([[0.06 * d, -0.10, z], [0.13 * d, -0.19, z - 0.01], [0.11 * d, -0.19 - l * 0.6, z - 0.08]], [0.030, 0.026, 0.022], { col: wine, bone: 11 }, 4, 3); }
+  const fl = (u: number): number => 0.14 + 0.16 * Math.sin(u * 2.3) - 0.20 * u * u, hl = (u: number): number => 0.03 - 0.12 * u, bitten = (u: number, a: number, w: number, k: number): number => k * Math.max(0, 1 - ((u - a) / w) ** 2);
+  wingPair(s, { root: [0.08, 0.05, 0.06], len: 0.98, lead: fl, trail: (u) => fl(u) - lerp(0.24, 0.62, Math.sin(u * 1.9)) * Math.sqrt(Math.max(0, 1 - Math.pow(u, 5))) + bitten(u, 0.62, 0.10, 0.13), bones: [5, 6], pat: PAT.wingArgyle, col: rose, col2: butter, nu: 13, nv: 3 }, [7, 8]);
+  wingPair(s, { root: [0.08, 0.02, -0.08], len: 0.66, lead: hl, trail: (u) => hl(u) - lerp(0.22, 0.56, Math.sin(u * 1.9)) * Math.sqrt(Math.max(0, 1 - Math.pow(u, 4))), bones: [9], pat: PAT.trim, col: butter, col2: rose, nu: 8, nv: 3 }, [10]);
+  crown(s, [0, 0.225, 0.33], 0.085, 2);
   return {
-    type: 'moth', bones: 13, body: s.build(), wing: w.build(), fur, top: 0.55, foot: [0.55, 0.45], dieDur: 1.15, dust: '#e8bf72', dust2: '#f3dca6', half: 0.42, flying: true,
+    type: 'moth', bones: 13, body: s.build(), top: 0.52, head: [2, 0, 0.24, 0.32], foot: [0.55, 0.45], dieDur: 0.24, dust: '#fff6dc', dust2: '#f07f96', half: 0.42, flying: true,
     pose(r, v) {
-      fly(r, v, { pitch: -0.42, bob: 0.11, wob: 0.07 }); const ph = v.clock * (v.death >= 0 ? 26 : 15.5) + v.seed * 6.28, amp = v.death >= 0 ? 0.9 * Math.max(0.1, 1 - v.death * 1.6) : 1.0 - 0.45 * v.sleep;
-      r.joint(2, 1, 0, 0.03, 0.22, 0.32 + Math.sin(v.clock * 2.7 + v.seed * 5) * 0.08, Math.sin(v.clock * 1.6 + v.seed * 6) * 0.18, 0);
+      const ph = v.clock * 12.5 + v.seed * 6.28, amp = 1.0 - 0.45 * v.sleep; fly(r, v, { pitch: -0.34, bob: 0.10, wob: 0.07, lift: -Math.cos(ph - 0.3) * 0.045 });
+      r.joint(2, 1, 0, 0.05, 0.24, 0.26 + Math.sin(v.clock * 2.7 + v.seed * 5) * 0.08 + 0.3 * v.sleep, Math.sin(v.clock * 1.6 + v.seed * 6) * 0.18, 0);
       for (const d of [1, -1]) {
-        const [x, y] = feel(v, d, 1.1); r.joint(d > 0 ? 3 : 4, 2, 0.045 * d, 0.10, 0.37, x - 0.15, y, 0);
-        const a = Math.sin(ph) * amp * 0.95 + 0.30, tw = Math.cos(ph) * 0.38 * amp; r.joint(d > 0 ? 5 : 7, 1, 0.07 * d, 0.07, 0.10, tw, -d * 0.12, d * a); r.joint(d > 0 ? 6 : 8, d > 0 ? 5 : 7, 0.52 * d, 0.07, 0.10, tw * 0.5, 0, d * Math.sin(ph - 1.0) * 0.42 * amp);
-        r.joint(d > 0 ? 9 : 10, 1, 0.07 * d, 0.045, -0.04, tw * 0.6, 0, d * (Math.sin(ph - 0.5) * amp * 0.80 + 0.18));
+        const [x, y] = feel(v, d, 1.1); r.joint(d > 0 ? 3 : 4, 2, 0.06 * d, 0.21, 0.38, x * 0.8, y, 0);
+        const a = Math.sin(ph) * amp * 0.80 + 0.28, tw = Math.cos(ph) * 0.34 * amp; r.joint(d > 0 ? 5 : 7, 1, 0.08 * d, 0.05, 0.06, tw, -d * 0.14, d * a); r.joint(d > 0 ? 6 : 8, d > 0 ? 5 : 7, 0.54 * d, 0.05, 0.06, tw * 0.5, 0, d * Math.sin(ph - 1.0) * 0.42 * amp); r.joint(d > 0 ? 9 : 10, 1, 0.08 * d, 0.02, -0.08, tw * 0.6, 0, d * (Math.sin(ph - 0.5) * amp * 0.66 + 0.14));
       }
-      r.joint(11, 1, 0, -0.10, 0.08, 0.25 + Math.sin(v.clock * 2.9 + v.seed * 5) * 0.15, 0, Math.sin(v.clock * 2.2) * 0.08); r.joint(12, 1, 0, 0, -0.08, 0.10 * Math.sin(ph + 1) * amp + 0.18, 0, 0);
+      r.joint(11, 1, 0, -0.10, 0.05, 0.25 + Math.sin(v.clock * 2.9 + v.seed * 5) * 0.15, 0, Math.sin(v.clock * 2.2) * 0.08); r.joint(12, 1, 0, 0, -0.08, 0.10 * Math.sin(ph + 1) * amp + 0.18, 0, 0);
     },
   };
 }
 
 export function hornet(): PestModel {
-  const s = new Sculpt(), w = new Sculpt(), f = new Sculpt(); const yel = hex('#f2a516'), ink = hex('#17100c'), rust = hex('#8a2f10');
-  // bones: 1 thorax, 2 head, 3/4 feelers, 5 6 abdomen, 7/8 forewings, 9/10 hindwings, 11/12 legs L/R, 13/14 mandibles
-  s.ball([0, 0.02, 0.06], [0.185, 0.185, 0.225], { col: (p) => mixc(hex('#2a120a'), rust, ss(0.05, 0.16, Math.abs(p.x)) * 0.8), rough: 0.4, pat: PAT.lacquer, bone: 1 }, 14, 10); f.ball([0, 0.02, 0.06], [0.19, 0.19, 0.23], { col: (p) => mixc(hex('#4a1c0c'), hex('#d98a2a'), ss(0.13, 0.22, p.z)), bone: 1 }, 14, 10);
-  s.ball([0, 0.0, -0.17], [0.05, 0.05, 0.06], { col: ink, rough: 0.3, bone: 1 }, 8, 5);
-  const gp = prof([[0, 0.03], [0.07, 0.15], [0.25, 0.235], [0.5, 0.245], [0.75, 0.17], [0.93, 0.06], [1, 0.012]]);
-  s.loft({ path: (t) => [0, -0.03 - 0.13 * t * t, -0.19 - 0.80 * t], sec: (t) => { const r = gp(t) * (1 + 0.045 * (fract(t * 5.6) - 0.5)); return [r, r * 0.93]; }, n: 20, m: 44, ts: 'lin' }, {
-    col: (p) => { const t = p.v * 5.6, a = fract(t), side = Math.abs(p.u - 0.5) * 2; if (t < 1) return mixc(rust, ink, ss(0.4, 0.8, a)); const wave = 0.34 + 0.14 * Math.cos(side * 9) + 0.20 * Math.exp(-Math.pow(side * 6, 2)); const c = mixc(ink, yel, ss(wave - 0.03, wave + 0.03, a)); return mixc(c, ink, 1 - ss(0.13, 0.18, Math.hypot((side - 0.30) * 3.2, a - 0.62))); }, rough: 0.24, pat: PAT.lacquer, bone: (p) => [5, 6, ss(-0.45, -0.75, p.z)] });
-  s.tube([[0, -0.155, -0.98], [0, -0.20, -1.10], [0, -0.265, -1.17]], [0.026, 0.017, 0.003], { col: ink, rough: 0.12, pat: PAT.lacquer, bone: 6 }, 6, 6);
-  s.ball([0, -0.01, 0.37], [0.175, 0.165, 0.125], { col: (p) => mixc(yel, hex('#c8500f'), ss(0.0, 0.12, p.y)), rough: 0.28, pat: PAT.lacquer, bone: 2 }, 16, 11);
+  const s = new Sculpt(); const yel = hex('#ffc81e'), black = hex('#241c30'), red = hex('#e8322e'), glass = hex('#a8e4ff'); // 1 thorax, 2 head, 3/4 feelers, 5 6 abdomen, 7/8 forewings, 9/10 hindwings, 11/12 legs, 13/14 jaws, 15/16 scarf
+  s.ball([0, 0.03, 0.05], [0.200, 0.185, 0.215], { col: black, gloss: 0.7, bone: 1 }, 10, 6); s.lens([0, 0.205, 0.04], [0.10, 0.13, 0.03], 0, 1.5, { col: yel, bone: 1 }, 5, 1);
+  s.loft({ path: (t) => [0, -0.02 - 0.15 * t * t, -0.16 - 0.80 * t], sec: (t) => { const r = prof([[0, 0.05], [0.10, 0.17], [0.30, 0.245], [0.55, 0.225], [0.85, 0.095], [1, 0.03]])(t); return [r, r * 0.93]; }, n: 11, m: 13, ts: 'lin' }, { col: yel, col2: black, pat: PAT.stripe, a2: 0.46, uv: (p) => [0, p.v * 4.2 + 0.05], gloss: 1, bone: (p) => [5, 6, ss(-0.40, -0.68, p.z)] });
+  s.tube([[0, -0.165, -0.92], [0, -0.20, -1.08], [0, -0.26, -1.30]], [0.052, 0.036, 0.003], { col: hex('#c9d4e6'), col2: red, pat: PAT.trim, a2: 0.78, gloss: 1, bone: 6 }, 6, 6); // the lance
+  const C: V3 = [0, 0.05, 0.345], R: V3 = [0.215, 0.180, 0.165]; s.ball(C, R, { col: yel, col2: black, pat: PAT.trim, uv: (p) => [0, (p.y + 0.13) / 0.36], a2: 0.80, gloss: 0.8, bone: 2 }, 12, 8);
+  eyePair(s, C, R, { yaw: 0.62, pitch: 0.22, r: [0.135, 0.120], iris: hex('#ff4a2a'), lid: black, slant: 0.72, bone: 2, up: 0.48 });
   for (const d of [1, -1]) {
-    s.ball([0.135 * d, 0.045, 0.405], [0.070, 0.108, 0.078], { col: hex('#3a0f08'), rough: 0.08, pat: PAT.eye, bone: 2 }, 12, 9);
-    s.tube([[0.045 * d, 0.06, 0.48], [0.11 * d, 0.15, 0.56], [0.19 * d, 0.13, 0.70], [0.23 * d, 0.05, 0.80]], [0.022, 0.020, 0.022, 0.012], { col: (p) => mixc(yel, rust, ss(0.2, 0.5, p.v)), rough: 0.4, bone: d > 0 ? 3 : 4 }, 6, 9);
-    s.tube([[0.08 * d, -0.10, 0.44], [0.10 * d, -0.15, 0.50], [0.015 * d, -0.165, 0.535]], [0.044, 0.036, 0.010], { col: hex('#7a2408'), rough: 0.2, pat: PAT.lacquer, bone: d > 0 ? 13 : 14 }, 7, 6, 0.7);
-    for (const [z, x, l] of [[0.18, 0.20, 0.26], [0.05, 0.24, 0.34], [-0.06, 0.22, 0.44]] as const) {
-      const B = d > 0 ? 11 : 12; s.limb([0.10 * d, -0.12, z], [x * d, -0.20, z - 0.03], 0.040, 0.030, { col: rust, rough: 0.3, pat: PAT.band, bone: B }, { n: 6, m: 5 }); s.limb([x * d, -0.20, z - 0.03], [(x + 0.03) * d, -0.20 - l * 0.55, z - 0.12], 0.028, 0.019, { col: yel, rough: 0.35, pat: PAT.band, bone: B }, { n: 6, m: 5 }); s.tube([[(x + 0.03) * d, -0.20 - l * 0.55, z - 0.12], [(x - 0.02) * d, -0.20 - l, z - 0.16]], [0.017, 0.008], { col: rust, rough: 0.4, bone: B }, 5, 3);
-    }
+    s.tube([[0.06 * d, 0.20, 0.40], [0.16 * d, 0.36, 0.42], [0.24 * d, 0.34, 0.60]], [0.026, 0.024, 0.018], { col: black, bone: d > 0 ? 3 : 4 }, 5, 6); s.tube([[0.09 * d, -0.08, 0.45], [0.13 * d, -0.14, 0.54], [0.03 * d, -0.15, 0.60]], [0.045, 0.038, 0.008], { col: black, gloss: 0.6, bone: d > 0 ? 13 : 14 }, 5, 4, 0.7);
+    for (const [z, x, l] of [[0.14, 0.22, 0.24], [0.02, 0.27, 0.32], [-0.10, 0.24, 0.40]] as const) s.tube([[0.10 * d, -0.10, z], [x * d, -0.18, z - 0.02], [(x + 0.03) * d, -0.18 - l * 0.55, z - 0.11], [(x - 0.02) * d, -0.18 - l, z - 0.16]], [0.044, 0.040, 0.034, 0.022], { col: yel, col2: black, pat: PAT.trim, a2: 0.55, bone: d > 0 ? 11 : 12 }, 5, 5);
+    s.loft({ path: [[0.02 * d, 0.14, 0.17], [0.07 * d, 0.22, -0.03], [0.12 * d, 0.24, -0.24], [0.15 * d, 0.22, -0.46]], sec: (t) => [0.050 + 0.030 * t, 0.012], n: 5, m: 5, ts: 'lin' }, { col: red, col2: IVORY, pat: PAT.trim, a2: 0.80, bone: d > 0 ? 15 : 16 });
   }
-  const fl = (u: number): number => 0.04 + 0.07 * Math.sin(u * 2.8) - 0.10 * u, hl = (u: number): number => 0.02 - 0.12 * u; const tip = (u: number): number => Math.sqrt(Math.max(0, 1 - Math.pow(u, 6)));
-  wingPair(w, { root: [0.12, 0.13, 0.12], len: 1.02, lead: fl, trail: (u) => fl(u) - lerp(0.10, 0.31, Math.sin(u * 2.1)) * tip(u), bones: [7], kind: WING.membrane, col: hex('#c98a3a'), rough: 0.15, nu: 12, nv: 5, camber: 0.03 }, [8]);
-  wingPair(w, { root: [0.12, 0.11, 0.0], len: 0.68, lead: hl, trail: (u) => hl(u) - lerp(0.08, 0.23, Math.sin(u * 2.1)) * tip(u), bones: [9], kind: WING.membrane, col: hex('#c98a3a'), rough: 0.15, nu: 8, nv: 4, camber: 0.03 }, [10]);
-  s.bakeAO(0.8, false); kindFur(f, FUR.hair); const fur = f.shells(8, FURMAX, (_p, n) => 0.045 * (0.6 + 0.4 * n[1]), { curl: 0.2, density: 0.62 });
+  s.ring([0, 0.035, 0.205], 0.150, 0.052, { col: red, bone: 1 }, 11, 5);
+  const fl = (u: number): number => 0.05 + 0.06 * Math.sin(u * 2.8) - 0.24 * u, hl = (u: number): number => 0.02 - 0.20 * u; const tip = (u: number): number => Math.pow(Math.max(0, 1 - Math.pow(u, 3.2)), 0.7);
+  wingPair(s, { root: [0.12, 0.14, 0.10], len: 1.06, lead: fl, trail: (u) => fl(u) - lerp(0.12, 0.34, Math.sin(u * 2.1)) * tip(u), bones: [7], pat: PAT.wingGlass, col: glass, col2: hex('#e8fbff'), nu: 9, nv: 2, camber: 0.03 }, [8]); wingPair(s, { root: [0.12, 0.11, -0.02], len: 0.70, lead: hl, trail: (u) => hl(u) - lerp(0.10, 0.25, Math.sin(u * 2.1)) * tip(u), bones: [9], pat: PAT.wingGlass, col: glass, col2: hex('#e8fbff'), nu: 7, nv: 2, camber: 0.03 }, [10]);
+  crown(s, [0, 0.205, 0.33], 0.090, 2);
   return {
-    type: 'hornet', bones: 15, body: s.build(), wing: w.build(), fur, top: 0.6, foot: [0.6, 0.65], dieDur: 1.2, dust: '#f2a516', dust2: '#3a1c10', half: 0.55, flying: true,
+    type: 'hornet', bones: 17, body: s.build(), top: 0.58, head: [2, 0, 0.22, 0.34], foot: [0.6, 0.65], dieDur: 0.24, dust: '#ffe07a', dust2: '#241c30', half: 0.55, flying: true,
     pose(r, v) {
-      const lunge = v.act === 'windup' ? v.actW : 0; fly(r, v, { pitch: -0.22 - 0.4 * lunge, bob: 0.06, wob: 0.04 }); const ph = v.clock * (v.death >= 0 ? 40 : 58) + v.seed * 6.28, amp = v.death >= 0 ? 0.7 * Math.max(0.05, 1 - v.death * 1.8) : 0.85 - 0.3 * v.sleep;
-      r.joint(2, 1, 0, 0, 0.27, 0.22 + Math.sin(v.clock * 2.9 + v.seed * 5) * 0.06, Math.sin(v.clock * 1.8 + v.seed * 6) * 0.25, 0); for (const d of [1, -1]) { const [x, y] = feel(v, d, 0.9); r.joint(d > 0 ? 3 : 4, 2, 0.045 * d, 0.06, 0.48, x, y, 0); r.joint(d > 0 ? 13 : 14, 2, 0.08 * d, -0.10, 0.44, 0, d * bite(v) * 0.6, 0); }
-      const st = v.attack * pulse(fract(v.clock * 1.9 + v.seed)) + lunge * 0.7; r.joint(5, 1, 0, 0, -0.17, 0.16 + Math.sin(v.clock * 3.3 + v.seed * 4) * 0.06 + 0.75 * st, 0, 0); r.joint(6, 5, 0, -0.08, -0.60, 0.10 + 0.55 * st, 0, 0);
-      for (const d of [1, -1]) { const a = Math.sin(ph) * amp + 0.22, tw = Math.cos(ph) * 0.45 * amp; r.joint(d > 0 ? 7 : 8, 1, 0.12 * d, 0.13, 0.12, tw, d * 0.18, d * a); r.joint(d > 0 ? 9 : 10, 1, 0.12 * d, 0.11, 0.0, tw * 0.8, d * 0.1, d * (Math.sin(ph - 0.35) * amp * 0.9 + 0.15)); r.joint(d > 0 ? 11 : 12, 1, 0.10 * d, -0.12, 0.05, 0.22 + v.run * 0.18 + Math.sin(v.clock * 2.7 + d + v.seed * 6) * 0.10 - 0.8 * st, 0, d * 0.05); }
+      const jam = v.act === 'jam' ? v.actW : 0, stab = jam * pulse((v.clock * 1.5 + v.seed) % 1), wind = v.act === 'windup' ? v.actW : 0, s1 = chomp(v) * v.attack; fly(r, v, { pitch: -0.24 - 0.55 * jam - 0.4 * wind, bob: 0.06, wob: 0.04, lift: -0.16 * stab + 0.10 * jam }); const ph = v.clock * 46 + v.seed * 6.28, amp = 0.72 - 0.3 * v.sleep;
+      r.joint(2, 1, 0, 0.02, 0.26, 0.20 + Math.sin(v.clock * 2.9 + v.seed * 5) * 0.06 + 0.35 * jam, Math.sin(v.clock * 1.8 + v.seed * 6) * 0.25 * (1 - jam), 0); for (const d of [1, -1]) { const [x, y] = feel(v, d, 0.9); r.joint(d > 0 ? 3 : 4, 2, 0.06 * d, 0.20, 0.40, x * 0.8, y, 0); r.joint(d > 0 ? 13 : 14, 2, 0.09 * d, -0.08, 0.45, 0, d * bite(v) * 0.6, 0); }
+      const st = Math.max(0, s1) + wind * 0.7 + 0.75 * jam + 0.5 * stab; r.joint(5, 1, 0, 0, -0.15, 0.14 + Math.sin(v.clock * 3.3 + v.seed * 4) * 0.06 + 0.75 * st, 0, 0); r.joint(6, 5, 0, -0.08, -0.56, 0.10 + 0.55 * st, 0, 0);
+      for (const d of [1, -1]) { const a = Math.sin(ph) * amp + 0.26, tw = Math.cos(ph) * 0.38 * amp; r.joint(d > 0 ? 7 : 8, 1, 0.12 * d, 0.14, 0.10, tw, d * 0.12, d * a); r.joint(d > 0 ? 9 : 10, 1, 0.12 * d, 0.11, -0.02, tw * 0.8, d * 0.05, d * (Math.sin(ph - 0.35) * amp * 0.9 + 0.18)); r.joint(d > 0 ? 11 : 12, 1, 0.10 * d, -0.10, 0.02, 0.22 + v.run * 0.20 + Math.sin(v.clock * 2.7 + d + v.seed * 6) * 0.10 - 0.8 * jam, 0, d * (0.05 + 0.25 * jam)); r.joint(d > 0 ? 15 : 16, 1, 0.02 * d, 0.14, 0.17, 0.10 + 0.22 * Math.sin(v.clock * 8 + d * 1.1) + 0.25 * (1 - v.run) - 0.35 * jam, d * 0.18 * Math.sin(v.clock * 6.1 + d) - v.turn * 0.10, 0); }
     },
   };
 }
 
 export function hawkmoth(): PestModel {
-  const s = new Sculpt(), w = new Sculpt(), f = new Sculpt(), legs: Leg[] = []; const cocoa = hex('#3a241c'), slate = hex('#4a5368'), saff = hex('#f0a01e'), ink = hex('#1a100e');
-  // bones: 1 thorax, 2 head, 3 4 5 abdomen, 6/7 feelers, 8/9 feeler tips, 10 11 12 / 13 14 15 forewings, 16 17 / 18 19 hindwings, 20 tongue, 21.. legs
-  const z = [-0.25, -1.0, -1.75]; const ab = spine(z, 3, 0.5);
-  const acol = (p: Pt): Col => { const a = fract(p.v * 7.2), side = Math.abs(p.u - 0.5) * 2; const back = 1 - ss(0.10, 0.20, side); let c = mixc(ink, saff, ss(0.30, 0.42, a) * (1 - ss(0.94, 1, a))); c = mixc(c, mixc(slate, hex('#8a93a8'), ss(0.2, 0.9, a)), back); return p.v < 0.06 ? cocoa : c; };
-  const asec = prof([[0, 0.42], [0.12, 0.56], [0.35, 0.58], [0.65, 0.46], [0.88, 0.24], [1, 0.04]]); const apath = (t: number): V3 => [0, -0.05 - 0.10 * t, -0.15 - 2.35 * t];
-  s.loft({ path: apath, sec: (t) => { const r = asec(t) * 0.95; return [r, r * 0.92]; }, n: 16, m: 26 }, { col: ink, rough: 0.8, bone: ab }); f.loft({ path: apath, sec: (t) => { const r = asec(t) * (1 + 0.05 * Math.sin(t * 7.2 * 6.283)); return [r, r * 0.92]; }, n: 28, m: 58, ts: 'lin' }, { col: acol, bone: ab });
-  const v1 = f.count; f.ball([0, 0.05, 0.58], [0.80, 0.66, 0.92], { col: (p) => mixc(mixc(cocoa, slate, 0.55 * noise2(p.x * 5, p.z * 5)), hex('#6a4326'), ss(0.45, 0.7, Math.abs(p.x)) * 0.6), bone: 1 }, 34, 26); const v2 = f.count;
-  s.ball([0, 0.05, 0.58], [0.77, 0.63, 0.89], { col: ink, rough: 0.9, bone: 1 }, 18, 12);
-  f.ball([0, 0.0, 1.50], [0.44, 0.42, 0.42], { col: (p) => mixc(cocoa, hex('#7a5232'), ss(0.0, 0.35, p.y)), bone: 2 }, 20, 14); s.ball([0, 0.0, 1.50], [0.42, 0.40, 0.40], { col: ink, rough: 0.9, bone: 2 }, 14, 10);
+  const s = new Sculpt(), legs: Leg[] = []; const night = hex('#33235f'), plum = hex('#5c3596'), lil = hex('#c8a8ff'), saff = hex('#ffae1e'), black = hex('#1a1130'), magenta = hex('#ff3f86');
+  // 1 thorax, 2 head, 3 4 5 abdomen, 6/7 feelers, 8/9 feeler tips, 10 11 12 / 13 14 15 forewings, 16 17 / 18 19 hindwings, 20 tongue, 21 ruff, 22.. legs
+  const z = [-0.25, -1.0, -1.75]; const asec = prof([[0, 0.40], [0.12, 0.56], [0.35, 0.59], [0.65, 0.46], [0.88, 0.24], [1, 0.04]]);
+  s.loft({ path: (t) => [0, -0.05 - 0.10 * t, -0.15 - 2.35 * t], sec: (t) => { const q = asec(t); return [q, q * 0.92]; }, n: 14, m: 18 }, { col: saff, col2: black, pat: PAT.stripe, a2: 0.44, uv: (p) => [0, p.v * 6.6 + 0.2], gloss: 0.4, bone: spine(z, 3, 0.5) });
+  for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2.4; s.tuft([Math.sin(a) * 0.10, -0.12, -2.36], [Math.sin(a) * 0.8, 0.1, -1], 0.46, 0.10, [0, 1, 0], { col: night, col2: saff, bone: 5 }, { flat: 0.6 }); }
+  s.ball([0, 0.05, 0.50], [0.78, 0.64, 0.90], { col: night, bone: 1 }, 16, 10); s.lens([0, 0.40, 0.34], [0.60, 0.62, 0.36], 0, 1.16, { col: night, col2: hex('#ffe9c4'), pat: PAT.skull, bone: 1 }, 20, 4); // she wears it on her back and expects to be asked about it
+  for (const d of [1, -1]) for (let i = 0; i < 7; i++) { const a = 0.15 + i * 0.42; s.tuft([Math.sin(a) * 0.70 * d, 0.10 + Math.cos(a) * 0.46, 0.10 - 0.05 * i], [Math.sin(a) * d, Math.cos(a) * 0.45 - 0.2, -1.0], 0.52, 0.20, [Math.sin(a) * d, Math.cos(a) + 0.3, -0.2], { col: night, col2: plum, bone: 1 }, { flat: 0.45, bend: [0, -0.2, -0.1] }); }
+  for (let i = 0; i < 15; i++) { const a = (i / 14 - 0.5) * 4.3, x = Math.sin(a), y = Math.cos(a), l = 1.0 - 0.32 * Math.abs(i / 14 - 0.5) * 2; s.loft({ path: [[x * 0.42, 0.06 + y * 0.40, 1.10], [x * 0.78 * l, 0.10 + y * 0.74 * l, 1.16], [x * 1.16 * l, 0.14 + y * 1.10 * l, 1.02]], sec: (t) => [0.155 * Math.sin(Math.PI * (0.22 + 0.76 * t)), 0.03], n: 5, m: 4, ts: 'lin', up: [0, 0, 1] }, { col: plum, col2: saff, pat: PAT.trim, a2: 0.68, bone: 21 }); } // a stage collar
+  const C: V3 = [0, 0.06, 1.46], R: V3 = [0.50, 0.44, 0.42]; s.ball(C, R, { col: plum, bone: 2 }, 15, 10);
+  eyePair(s, C, R, { yaw: 0.58, pitch: 0.18, r: [0.285, 0.300], iris: magenta, lid: night, slant: 0.55, bone: 2, up: 0.42, n: 18 }); mouth(s, C, R, { pitch: -0.42, r: [0.185, 0.130], skin: plum, fang: 1, bone: 2 }); s.lens([0, 0.42, 1.68], [0.075, 0.105, 0.04], 0, 0.8, { col: magenta, gloss: 1, bone: 2 }, 4, 1);
   for (const d of [1, -1]) {
-    s.ball([0.36 * d, 0.02, 1.66], [0.20, 0.225, 0.20], { ...EYE, col: hex('#2a0a08'), bone: 2 }, 18, 13);
-    const b = d > 0 ? 6 : 7; s.tube([[0.20 * d, 0.30, 1.72], [0.46 * d, 0.55, 2.05], [0.78 * d, 0.62, 2.38]], [0.050, 0.055, 0.058], { col: hex('#2a1a14'), rough: 0.5, bone: b }, 7, 9); s.tube([[0.78 * d, 0.62, 2.38], [1.02 * d, 0.55, 2.62], [1.12 * d, 0.40, 2.74]], [0.058, 0.042, 0.010], { col: (p) => mixc(hex('#2a1a14'), hex('#f3dcae'), ss(2.52, 2.66, p.z)), rough: 0.5, bone: b + 2 }, 7, 8);
-    f.limb([0.13 * d, -0.22, 1.78], [0.11 * d, 0.02, 2.02], 0.12, 0.07, { col: hex('#6a4326'), bone: 2 }, { n: 10, m: 8 });
+    for (const [x, y, k] of [[0.46, 0.33, 0.9], [0.52, 0.24, 1.0], [0.53, 0.14, 0.85]] as const) s.tuft([x * d, y, 1.66], [d * 1.0, 0.75 * k, 0.25], 0.24, 0.045, [0, 0.4, 1], { col: black, bone: 2 }, { flat: 0.5 }); // lashes
+    const b = d > 0 ? 6 : 7; s.tube([[0.20 * d, 0.42, 1.52], [0.44 * d, 0.92, 1.62], [0.86 * d, 1.20, 1.80]], [0.060, 0.070, 0.075], { col: saff, bone: b }, 6, 7); s.tube([[0.86 * d, 1.20, 1.80], [1.22 * d, 1.22, 2.00], [1.36 * d, 1.00, 2.14]], [0.075, 0.070, 0.090], { col: saff, col2: magenta, a2: 0.70, pat: PAT.trim, bone: b + 2 }, 6, 6);
   }
-  s.tube([[0, -0.20, 1.88], [0, -0.33, 2.02], [0, -0.45, 1.94], [0, -0.40, 1.84], [0, -0.33, 1.90]], [0.035, 0.032, 0.028, 0.024, 0.016], { col: hex('#8a5a26'), rough: 0.3, pat: PAT.band, bone: 20 }, 6, 16);
-  const l1 = (u: number): number => 0.36 + 0.34 * Math.sin(u * 1.9) - 0.95 * u * u, l2 = (u: number): number => 0.10 - 0.55 * u;
-  wingPair(w, { root: [0.42, 0.22, 0.72], len: 3.65, lead: l1, trail: (u) => l1(u) - lerp(0.62, 1.55, Math.sin(u * 1.75)) * Math.pow(Math.max(0, 1 - Math.pow(u, 3.4)), 0.62) - 0.05 * Math.sin(u * 40) * u * (1 - u), bones: [10, 11, 12], kind: WING.hawkFore, col: hex('#5a3a26'), rough: 0.75, nu: 40, nv: 14 }, [13, 14, 15]);
-  wingPair(w, { root: [0.40, 0.12, 0.12], len: 2.25, lead: l2, trail: (u) => l2(u) - lerp(0.60, 1.45, Math.sin(u * 1.9)) * Math.pow(Math.max(0, 1 - Math.pow(u, 3)), 0.6) - 0.05 * Math.sin(u * 30) * u * (1 - u), bones: [16, 17], kind: WING.hawkHind, col: saff, rough: 0.7, nu: 24, nv: 12 }, [18, 19]);
-  let b = 21; const L: Skin = { col: hex('#4a2e20'), rough: 0.7, fuzz: 0.5 }; for (const [zz, fz, ph] of [[1.0, 0.45, 0], [0.62, 0.05, 0.5], [0.25, -0.5, 0]] as const) b = legPair(s, legs, b, ph, { hip: [0.42, -0.40, zz], knee: [0.85, -0.55, zz + fz * 0.6], foot: [0.80, -1.15, zz + fz], r: [0.085, 0.065, 0.045, 0.030], femur: L, tibia: L, claw: 0.07, spur: 0.08, n: 7, m: 7 });
-  s.bakeAO(0.8, false); kindFur(f, FUR.hair); for (let i = v1; i < v2; i++) f.bone[i * 4 + 3] = FUR.skull;
-  const fur = f.shells(16, FURMAX, (p, n) => { if (p.z > 1.3 && Math.hypot(p.x, p.y) < 0.6) return 0.13 * (0.3 + 0.7 * ss(0.18, 0.36, Math.hypot(Math.abs(p.x) - 0.36, p.y - 0.02, p.z - 1.66))); if (p.z > -0.35) return 0.15 + 0.03 * n[1] + 0.12 * ss(0.95, 1.3, p.z); return 0.115 * (0.45 + 0.55 * ss(-2.4, -1.9, p.z)); }, { curl: 0.30, density: 0.24 });
+  s.tube([[0, -0.20, 1.84], [0, -0.36, 2.00], [0, -0.48, 1.90], [0, -0.42, 1.78], [0, -0.34, 1.85]], [0.045, 0.042, 0.038, 0.032, 0.020], { col: magenta, bone: 20 }, 5, 12);
+  const l1 = (u: number): number => 0.46 + 0.44 * Math.sin(u * 1.9) - 1.00 * u * u, l2 = (u: number): number => 0.10 - 0.55 * u, scal = (u: number, n: number): number => 0.075 * Math.abs(Math.sin(u * n)) * Math.min(1, u * 3);
+  wingPair(s, { root: [0.42, 0.22, 0.62], len: 3.65, lead: l1, trail: (u) => l1(u) - lerp(0.72, 1.95, Math.sin(u * 1.75)) * Math.pow(Math.max(0, 1 - Math.pow(u, 3.6)), 0.6) - scal(u, 17), bones: [10, 11, 12], pat: PAT.hawkFore, col: night, col2: saff, nu: 30, nv: 5 }, [13, 14, 15]);
+  wingPair(s, { root: [0.40, 0.10, 0.02], len: 2.35, lead: l2, trail: (u) => l2(u) - lerp(0.70, 1.70, Math.sin(u * 1.9)) * Math.pow(Math.max(0, 1 - Math.pow(u, 3)), 0.6) - scal(u, 13), bones: [16, 17], pat: PAT.hawkHind, col: saff, col2: IVORY, nu: 20, nv: 5 }, [18, 19]);
+  let b = 22; for (const [zz, fz, ph] of [[0.92, 0.45, 0], [0.55, 0.05, 0.5], [0.18, -0.5, 0]] as const) for (const d of [1, -1]) { const h: V3 = [0.42 * d, -0.36, zz], k: V3 = [0.86 * d, -0.55, zz + fz * 0.6], f: V3 = [0.80 * d, -1.18, zz + fz]; s.limb(h, k, 0.10, 0.085, { col: plum, bone: b }, { n: 6, m: 4 }); s.tube([k, [(k[0] + f[0]) / 2 + 0.04 * d, (k[1] + f[1]) / 2, (k[2] + f[2]) / 2], f], [0.080, 0.070, 0.035], { col: plum, col2: black, pat: PAT.trim, a2: 0.45, bone: b + 1 }, 6, 4); legs.push(new Leg({ hip: h, knee: k, foot: f, bone: b, ph: (ph + (d > 0 ? 0 : 0.5)) % 1 })); b += 2; }
+  crown(s, [0, 0.47, 1.40], 0.22, 2); void lil; void GOLD;
   return {
-    type: 'hawkmoth', bones: b, body: s.build(), wing: w.build(), fur, top: 1.4, foot: [2.2, 1.8], dieDur: 2.6, dust: '#f0a01e', dust2: '#5a3a26', half: 1.8, flying: true,
+    type: 'hawkmoth', bones: b, body: s.build(), top: 1.5, head: [2, 0, 0.62, 1.45], foot: [2.2, 1.8], dieDur: 2.4, dust: '#ffd27a', dust2: '#5c3596', half: 1.8, flying: true,
     pose(r, v) {
-      const gust = v.act === 'gust' ? v.actW : 0, dive = v.act === 'dive' ? v.actW : 0, dim = v.act === 'dim' || v.act === 'roar' ? v.actW : 0; if (!v.mem) v.mem = new Float32Array([v.seed * 6]);
-      v.mem[0] = (v.mem[0] + v.dt * (v.death >= 0 ? 13 : lerp(6.6, 12.5, gust) * (1 - 0.55 * dive))) % 628.318; const ph = v.mem[0];
-      const amp = v.death >= 0 ? 0.8 * Math.max(0.12, 1 - v.death * 0.8) : lerp(0.72, 1.0, gust) * (1 - 0.75 * dive) * (1 - 0.5 * v.sleep), mid = 0.16 + 0.35 * dim + 0.55 * dive - 0.1 * gust;
-      fly(r, v, { pitch: -0.20 - 0.55 * gust + 0.45 * dive - 0.25 * dim, bob: 0.16, wob: 0.03, lift: -Math.cos(ph) * 0.12 * amp }); // the heavy body rises on the downstroke
-      r.joint(2, 1, 0, 0, 1.25, 0.18 + Math.sin(v.clock * 1.9) * 0.05 + 0.25 * gust, Math.sin(v.clock * 1.1 + v.seed * 6) * 0.20, 0);
-      for (let i = 0; i < 3; i++) r.joint(3 + i, i ? 2 + i : 1, 0, -0.05, z[i] + 0.12, 0.07 + Math.sin(ph - 0.9 - i * 0.7) * 0.07 * amp + 0.22 * gust * (i ? 1 : 0.5), v.turn * -0.05 + Math.sin(v.clock * 1.3 - i) * 0.04, 0);
+      const gust = v.act === 'gust' ? v.actW : 0, dive = v.act === 'dive' ? v.actW : 0, dim = v.act === 'dim' ? v.actW : 0, roar = v.act === 'roar' || v.act === 'summon' ? v.actW : 0, dead = v.death >= 0; if (!v.mem) v.mem = new Float32Array([v.seed * 6]);
+      const coil = gust * (1 - ease(v.actP / 0.45)); // draws the wings right back before the blow
+      v.mem[0] = (v.mem[0] + v.dt * (dead ? 9 : lerp(5.4 + 1.2 * v.phase, 11, gust * (1 - coil)) * (1 - 0.55 * dive) * (1 - 0.6 * roar) * (1 - 0.8 * coil))) % 628.318; const ph = v.mem[0];
+      const amp = dead ? 0.7 * Math.max(0.12, 1 - v.death * 0.7) : lerp(0.66, 1.0, gust) * (1 - 0.75 * dive) * (1 - 0.5 * v.sleep) * (1 - 0.6 * roar) * (1 - 0.7 * coil), mid = 0.16 + 0.50 * dim + 0.55 * dive + 0.70 * coil + 0.34 * roar;
+      fly(r, v, { pitch: -0.16 - 0.60 * coil + 0.10 * gust + 0.45 * dive - 0.35 * dim - 0.62 * roar, bob: 0.16, wob: 0.03, lift: -Math.cos(ph) * 0.14 * amp + 0.35 * roar, big: true }); // the heavy body rises on the downstroke; for a bow she stands up in the air
+      if (dead) { const t = clamp01(v.death / 1.0), g = -v.alt * ease(t) + 0.4 * ease(t); r.joint(1, 0, 0, 0, 0, 0.35 * Math.sin(v.death * 5) * (1 - t), v.deathDir * 2.6 * t, v.deathDir * 0.35 * Math.sin(v.death * 7) * (1 - t), Math.sin(v.death * 4) * 0.5 * (1 - t), v.y > -50 ? g / v.scale : 0, 0); }
+      r.joint(2, 1, 0, 0, 1.18, 0.16 + Math.sin(v.clock * 1.9) * 0.05 + 0.3 * coil + 0.45 * roar - 0.1 * Math.max(0, flinch(v)), Math.sin(v.clock * 1.1 + v.seed * 6) * 0.20 * (1 - roar), 0.10 * Math.sin(v.clock * 0.8) * (1 - roar)); const fan = 1 + 0.05 * Math.sin(v.clock * 1.9) + 0.22 * roar + 0.12 * v.phase; r.joint(21, 1, 0, 0.08, 1.12, -0.10 + 0.05 * Math.sin(v.clock * 1.9 + 1) - 0.15 * roar, 0, 0, 0, 0, 0, fan);
+      for (let i = 0; i < 3; i++) r.joint(3 + i, i ? 2 + i : 1, 0, -0.05, z[i] + 0.12, 0.09 + Math.sin(ph - 0.9 - i * 0.7) * 0.08 * amp + 0.30 * coil * (i ? 1 : 0.5) + 0.22 * roar, v.turn * -0.05 + Math.sin(v.clock * 1.3 - i) * 0.05, 0);
       for (const d of [1, -1]) {
-        const [x, y] = feel(v, d, 0.7); r.joint(d > 0 ? 6 : 7, 2, 0.20 * d, 0.30, 1.72, x, y * 0.8, 0); r.joint(d > 0 ? 8 : 9, d > 0 ? 6 : 7, 0.78 * d, 0.62, 2.38, Math.sin(v.clock * 4 + d) * 0.16, 0, 0);
-        const F = d > 0 ? 10 : 13, tw = Math.cos(ph) * 0.30 * amp; r.joint(F, 1, 0.42 * d, 0.22, 0.72, tw, d * (-0.10 - 0.35 * dive + 0.15 * gust), d * (Math.sin(ph) * amp + mid)); r.joint(F + 1, F, 1.7 * d, 0.22, 0.72, tw * 0.5, 0, d * Math.sin(ph - 0.75) * 0.34 * amp); r.joint(F + 2, F + 1, 2.9 * d, 0.22, 0.5, tw * 0.5, 0, d * Math.sin(ph - 1.4) * 0.40 * amp);
-        const H = d > 0 ? 16 : 18; r.joint(H, 1, 0.40 * d, 0.12, 0.12, tw * 0.6, d * -0.30 * dive, d * (Math.sin(ph - 0.40) * amp * 0.85 + mid * 0.7)); r.joint(H + 1, H, 1.45 * d, 0.12, -0.2, tw * 0.4, 0, d * Math.sin(ph - 1.2) * 0.34 * amp);
+        const [x, y] = feel(v, d, 0.7); r.joint(d > 0 ? 6 : 7, 2, 0.20 * d, 0.42, 1.52, x * 0.7, y * 0.8, 0); r.joint(d > 0 ? 8 : 9, d > 0 ? 6 : 7, 0.86 * d, 1.20, 1.80, Math.sin(v.clock * 4 + d) * 0.16, 0, 0);
+        const F = d > 0 ? 10 : 13, tw = Math.cos(ph) * 0.28 * amp; r.joint(F, 1, 0.42 * d, 0.22, 0.62, tw, d * (-0.10 - 0.40 * dive + 0.15 * gust), d * (Math.sin(ph) * amp + mid)); r.joint(F + 1, F, 1.7 * d, 0.22, 0.62, tw * 0.5, 0, d * (Math.sin(ph - 0.75) * 0.32 * amp - 0.10 * dim)); r.joint(F + 2, F + 1, 2.9 * d, 0.22, 0.5, tw * 0.5, 0, d * Math.sin(ph - 1.4) * 0.38 * amp);
+        const H = d > 0 ? 16 : 18; r.joint(H, 1, 0.40 * d, 0.10, 0.02, tw * 0.6, d * -0.30 * dive, d * (Math.sin(ph - 0.40) * amp * 0.80 + mid * 0.55)); r.joint(H + 1, H, 1.45 * d, 0.10, -0.2, tw * 0.4, 0, d * Math.sin(ph - 1.2) * 0.32 * amp);
       }
-      r.joint(20, 2, 0, -0.20, 1.88, -0.9 * v.attack + Math.sin(v.clock * 1.7) * 0.06, 0, 0);
-      for (let i = 0; i < legs.length; i++) { const l = legs[i], F = l.d.foot, q = Math.sin(v.clock * 2.1 + i * 1.3) * 0.08; r.pt(1, F[0] * (1 - 0.15 * v.run), F[1] + q + 0.25 * v.run + 0.35 * dive, F[2] - 0.20 * v.run + q); r.leg(l, 1, r.px, r.py, r.pz, v.scale); }
-      v.glow = dim;
+      r.joint(20, 2, 0, -0.20, 1.84, -0.9 * v.attack + Math.sin(v.clock * 1.7) * 0.06, 0, 0);
+      for (let i = 0; i < legs.length; i++) { const l = legs[i], F = l.d.foot, q = Math.sin(v.clock * 2.1 + i * 1.3) * 0.08, sx = 1 / v.scale; void sx; r.pt(1, F[0] * (1 - 0.15 * v.run + 0.25 * roar), F[1] + q + 0.25 * v.run + 0.35 * dive, F[2] - 0.20 * v.run + q); r.leg(l, 1, r.px, r.py, r.pz, v.scale); }
+      v.glow = Math.max(v.glow, dim, roar); v.mouth = Math.max(v.mouth, 0.7 * coil);
     },
   };
 }
+void INK; void feelers; void ({} as Skin);

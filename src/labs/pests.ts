@@ -1,7 +1,7 @@
 /** Specimen lab.  `show=all` board · `type=beetle&flags=burning,elite` close-up · `show=set&types=a,b` · `show=crowd` 200 walkers.
  *  extras: `die=1.2` killed 1.2 s ago · `act=eat&actp=0.5` · `alt=2` · `day=0|0.75` · `bg=paper|grass|sand|snow|dirt|stone|dark` · `walk=0` · `move=12` walk a winding road, camera follows
  *  `spin=30` yaw deg · `hp=0.5` · `shield=0.4` · `hit=0.03` · `born=0.2` (age) · `pre=1` seconds simulated before the first picture.
- *  `specimen=beetle,moth` the self-animating drawer version (buildPestSpecimen).
+ *  `specimen=beetle,moth` the self-animating drawer version (buildPestSpecimen) · `pics=whole|face` the portraits for the interface (pestPicture), `&elite` gilded, `&px=160` size; `pics=mini` the test at 30 px, in colour and as bare silhouettes, on light and dark.
  *  Every parameter can be changed through set(), so tools/shot.mjs --views can photograph the whole cabinet from one load. */
 import * as THREE from 'three';
 import type { LabFactory } from './index';
@@ -12,7 +12,7 @@ import { DEFAULT_ATMO } from '@/render/engine';
 import { Path } from '@/sim/path';
 import { EF, ENEMY_IDS, TICK, type Enemy, type EnemyId, type SimEvent } from '@/sim/types';
 import { createEnemies } from '@/view/enemies';
-import { buildPestSpecimen, type PestSpecimen } from '@/view/pests';
+import { buildPestSpecimen, pestPicture, type PestSpecimen } from '@/view/pests';
 import { Vfx } from '@/view/vfx';
 import type { ViewCtx } from '@/view/types';
 import type { AtmoKey } from '@/levels/types';
@@ -46,7 +46,16 @@ const lab: LabFactory = (engine, base0) => {
     if (t >= dieAt) { dieAt = 1e9; for (const e of enemies) sys.onEvent!({ e: 'die', id: e.id, type: e.type, x: e.x, y: e.alt, z: e.z, dir: e.dir, scale: e.scale, by: 0 } as SimEvent, ctx); enemies.length = 0; spots.length = 0; }
     const s0 = performance.now(); sys.update(ctx); cpu += performance.now() - s0; frames++;
   }
-  let drawer: PestSpecimen[] = [];
+  let drawer: PestSpecimen[] = [], sheet: HTMLElement | null = null;
+  const pictures = (p: URLSearchParams): void => {
+    sheet?.remove(); sheet = null; if (!p.get('pics')) return; const px = Number(p.get('px') ?? 200), b = (sheet = document.createElement('div')); b.style.cssText = 'position:fixed;inset:0;z-index:99;background:conic-gradient(#fffdf6 25%,#e9e2d2 0 50%,#fffdf6 0 75%,#e9e2d2 0) 0 0/40px 40px;display:flex;flex-wrap:wrap;align-content:flex-start;gap:4px;padding:8px';
+    if (p.get('pics') === 'mini') {
+      const all = ENEMY_IDS.map((id) => pestPicture(engine.renderer, id, { size: 120, line: 3 })); b.style.background = '#fffdf6'; b.style.zoom = p.get('zoom') ?? '1';
+      for (const [bg, f] of [['#e9e0cd', 'none'], ['#e9e0cd', 'brightness(0)'], ['#28324f', 'none'], ['#28324f', 'brightness(0) invert(1)']]) { const row = document.createElement('div'); row.style.cssText = `display:flex;gap:6px;padding:8px;background:${bg};width:100%`; for (const a of all) { const c = document.createElement('canvas'); c.width = c.height = 30; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(a, 0, 0, 30, 30); c.style.filter = f; row.append(c); } b.append(row); }
+      document.body.append(b); return;
+    }
+    const t0 = performance.now(); for (const id of ENEMY_IDS) b.append(pestPicture(engine.renderer, id, { size: px, crop: p.get('pics') === 'face' ? 'face' : 'whole', elite: p.has('elite'), line: Math.max(1.5, px / 110) })); (window as unknown as { __picMs: number }).__picMs = Math.round(performance.now() - t0); document.body.append(b);
+  };
   function set(q: URLSearchParams): void {
     const p = new URLSearchParams(base0); if (q !== base0) { if (q.has('type') || q.has('types') || q.has('show')) for (const k of ['type', 'types', 'show']) p.delete(k); q.forEach((v, k) => p.set(k, v)); }
     enemies.length = 0; spots.length = 0; dieAt = 1e9; hit = -1; follow = null; for (let i = 0; i < 40; i++) sim(1 / 10); // clear the table
@@ -68,7 +77,7 @@ const lab: LabFactory = (engine, base0) => {
       rows.forEach((r, j) => { const w = j === 2 ? 9.5 : j === 1 ? 3.1 : 2.6; r.forEach((y, i) => mk(y, (i - (r.length - 1) / 2) * w, Z[j], j === 3 ? Math.PI / 2 : 0.5)); }); camFromParams(engine, p, [0, 42, 46, 0, 0, 0.5, 30]);
     }
     if (p.has('hit')) hit = Number(p.get('hit')); const die = p.has('die') ? Number(p.get('die')) : -1; const lead = Math.max(pre, die + 0.6); if (die >= 0) dieAt = t + lead - die; engine.setDay(day);
-    for (let left = lead; left > 1e-4; left -= 1 / 30) sim(Math.min(left, 1 / 30)); cpu = 0; frames = 0;
+    pictures(p); for (let left = lead; left > 1e-4; left -= 1 / 30) sim(Math.min(left, 1 / 30)); cpu = 0; frames = 0;
   }
   set(base0);
   return { set, update(dt) { engine.setDay(day); sim(dt); }, dispose() { sys.dispose?.(); } };

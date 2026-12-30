@@ -1,9 +1,9 @@
 /**
- * Procedural sculpting toolkit for the pests. A `Sculpt` collects closed surfaces (lofts, thick sheets, tubes, SDF blobs)
- * into one indexed geometry whose vertices know their colour, surface, bone(s) and pattern.
+ * Procedural sculpting toolkit for the pests. A `Sculpt` collects closed surfaces (lofts, thick sheets, tubes, SDF blobs), tufts and drawn patches
+ * (eyes, mouths) into one indexed geometry whose vertices know their two flat colours, gloss, bone(s) and pattern.
  *
- * Attributes:  position f32x3 · normal i8x4n · aCol u8x4n (rgb = sqrt(linear), a = baked occlusion)
- *              aSurf u8x4n (roughness, metalness, iridescence, fuzz) · aBone u8x4 (bone0, bone1, weight1*255, pattern id) · aUv f32x2
+ * Attributes:  position f32x3 · normal i8x4n · aGloss i8x4n (x = gloss, or the slant of an eye) · aCol u8x4n (rgb = sqrt(linear), a = painted shade: 1 = none)
+ *              aCol2 u8x4n (second colour, a = pattern parameter) · aBone u8x4 (bone0, bone1, weight1*255, pattern id) · aUv f32x2 (pattern space)
  */
 import * as THREE from 'three';
 import { clamp, clamp01, lerp } from '@/core/math';
@@ -18,15 +18,21 @@ export const mixc = (a: Col, b: Col, t: number): Col => { t = clamp01(t); return
 export const mulc = (a: Col, k: number): Col => [a[0] * k, a[1] * k, a[2] * k];
 export const ss = (a: number, b: number, x: number): number => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
-/** Pattern ids, interpreted by the fragment shader (see shader.ts). */
-export const PAT = { plain: 0, elytra: 1, mosaic: 2, felt: 3, scales: 4, eye: 5, soft: 6, glow: 7, soil: 8, metal: 9, jewel: 10, auger: 11, band: 12, lacquer: 13 } as const;
+/** Drawn patterns, all flat colours with clean edges (see shader.ts). `col` is the ground, `col2` the figure, `a2` the parameter. */
+export const PAT = {
+  plain: 0, /** bands across uv.y, a2 = share of col2 */ stripe: 1, /** staggered dots, a2 = radius */ dots: 2, /** planar uv -1..1 */ carpet: 3, /** uv.x round, uv.y along 0..1 */ knit: 4,
+  /** uv -1..1 on a lens; col iris, col2 lid, a2 darkness of the white, gloss = slant */ eye: 5, /** same, dark all over */ bead: 6, /** same, a lamp behind a slit */ lamp: 7, /** uv -1..1, col skin, col2 fang side */ mouth: 8,
+  wingArgyle: 9, wingGlass: 10, hawkFore: 11, hawkHind: 12, /** planar uv -1..1 */ skull: 13, wallpaper: 14, /** lantern cap: uv.x round, uv.y rim 0 → top 1 */ cap: 15, auger: 16, /** uv.y 0 front → 1 hem, col2 trim, a2 how late it glows */ plate: 17,
+  /** uv.x 0 root → 1 tip */ tuft: 18, crown: 19, /** gives light of its own */ glow: 20, /** planar uv: a robber's mask */ mask: 21, /** trim where uv.y > a2 */ trim: 22, /** disc with four holes, uv -1..1 */ button: 23, coin: 24, /** planar uv */ damask: 25,
+} as const;
 
 export interface Pt { x: number; y: number; z: number; u: number; v: number }
 export type BoneW = [number, number, number];
 export interface Skin {
-  col: Col | ((p: Pt) => Col);
-  rough?: number; metal?: number; irid?: number; fuzz?: number;
-  pat?: number;
+  col: Col | ((p: Pt) => Col); col2?: Col | ((p: Pt) => Col); /** pattern parameter 0..1 */ a2?: number | ((p: Pt) => number);
+  /** strength of the hard highlight 0..1 */ gloss?: number;
+  pat?: number; /** pattern space, default the surface's own u,v */ uv?: (p: Pt) => [number, number];
+  /** painted shade, 1 = none */ shade?: number | ((p: Pt) => number);
   bone?: number | ((p: Pt) => BoneW);
 }
 /** Piecewise profile through [t, value] knots, monotone-ish smooth. */
@@ -60,8 +66,8 @@ const norm = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; retur
 export const vec = { sub, cross, dot, norm };
 
 /** Mesh density while sculpting. pestModel() lowers it for the version seen from the play camera. */
-export const DETAIL = { q: 1, fur: 1 };
-const around = (n: number): number => (n <= 5 ? n : Math.max(5, Math.round(n * DETAIL.q))), along = (m: number): number => (m <= 3 ? m : Math.max(3, Math.round(m * DETAIL.q)));
+export const DETAIL = { q: 1, tuft: 1 };
+/** negative = exactly so many */ const around = (n: number): number => (n < 0 ? -n : n <= 5 ? n : Math.max(5, Math.round(n * DETAIL.q))), along = (m: number): number => (m < 0 ? -m : m <= 3 ? m : Math.max(3, Math.round(m * DETAIL.q)));
 
 export interface LoftOpts {
   /** centre line */
@@ -83,19 +89,18 @@ export interface LoftOpts {
 export interface SdfPrim { d: (x: number, y: number, z: number) => number; k?: number; skin: Skin; cut?: boolean }
 
 export class Sculpt {
-  pos: number[] = []; nrm: number[] = []; col: number[] = []; surf: number[] = []; bone: number[] = []; uv: number[] = []; idx: number[] = [];
+  pos: number[] = []; nrm: number[] = []; col: number[] = []; col2: number[] = []; gloss: number[] = []; bone: number[] = []; uv: number[] = []; idx: number[] = [];
   /** default bone for surfaces that do not say */
   cur = 0;
   get count(): number { return this.pos.length / 3; }
 
   private push(p: V3, u: number, v: number, s: Skin): number {
     const q: Pt = { x: p[0], y: p[1], z: p[2], u, v };
-    const c = typeof s.col === 'function' ? s.col(q) : s.col;
-    const b = typeof s.bone === 'function' ? s.bone(q) : ([s.bone ?? this.cur, 0, 0] as BoneW);
-    this.pos.push(p[0], p[1], p[2]); this.nrm.push(0, 0, 0); this.uv.push(u, v);
-    this.col.push(c[0], c[1], c[2], 1);
-    this.surf.push(s.rough ?? 0.5, s.metal ?? 0, s.irid ?? 0, s.fuzz ?? 0);
-    this.bone.push(b[0], b[1], b[2], s.pat ?? 0);
+    const c = typeof s.col === 'function' ? s.col(q) : s.col, c2 = s.col2 === undefined ? c : typeof s.col2 === 'function' ? s.col2(q) : s.col2;
+    const b = typeof s.bone === 'function' ? s.bone(q) : ([s.bone ?? this.cur, 0, 0] as BoneW), w = s.uv ? s.uv(q) : null;
+    this.pos.push(p[0], p[1], p[2]); this.nrm.push(0, 0, 0); this.uv.push(w ? w[0] : u, w ? w[1] : v);
+    this.col.push(c[0], c[1], c[2], typeof s.shade === 'function' ? s.shade(q) : s.shade ?? 1); this.col2.push(c2[0], c2[1], c2[2], typeof s.a2 === 'function' ? s.a2(q) : s.a2 ?? 0);
+    this.gloss.push(s.gloss ?? 0); this.bone.push(b[0], b[1], b[2], s.pat ?? 0);
     return this.count - 1;
   }
   /** recompute smooth normals for vertices from v0 on, welding coincident positions */
@@ -211,6 +216,11 @@ export class Sculpt {
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = v0 + j * W + i, b = a + 1, c = a + W, d = c + 1; if (flip) this.idx.push(a, c, b, b, c, d); else this.idx.push(a, b, c, b, d, c); }
     this.smooth(v0, i0); return this;
   }
+  /** A ring round the z axis (collars, cuffs). u runs round it. */
+  ring(c: V3, R: number, r: number, s: Skin, n = 14, m = 6): this {
+    n = around(n); m = around(m); const v0 = this.count, i0 = this.idx.length; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2, b = (j / m) * Math.PI * 2, q = R + r * Math.cos(b); this.push([c[0] + Math.cos(a) * q, c[1] + Math.sin(a) * q, c[2] + r * Math.sin(b)], i / n, j / m, s); }
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = v0 + j * (n + 1) + i, b = a + 1, d = a + n + 1; this.idx.push(a, b, d, b, d + 1, d); } this.smooth(v0, i0); return this;
+  }
   /** Append a three geometry (torus, box...) */
   geo(g: THREE.BufferGeometry, m: THREE.Matrix4, s: Skin): this {
     const h = g.clone().applyMatrix4(m); if (!h.index) h.setIndex([...Array(h.attributes.position.count).keys()]);
@@ -252,67 +262,63 @@ export class Sculpt {
     void i0; return this;
   }
   private pushBlend(p: V3, prims: SdfPrim[]): number {
-    // inverse-distance weights over the closest primitives
-    let W = 0; const c: Col = [0, 0, 0], s = [0, 0, 0, 0]; const bw = new Map<number, number>(); let best = -1e9, pat = 0;
+    // bones blend over the seam; colours do not: a drawn figure has edges
+    const bw = new Map<number, number>(); let best = -1e9, sk: Skin | null = null;
     const q: Pt = { x: p[0], y: p[1], z: p[2], u: Math.atan2(p[0], p[1]) / (Math.PI * 2) + 0.5, v: p[2] };
     let dmin = 1e9; const ds = prims.map((r) => { const d = r.cut ? 1e9 : r.d(...p); dmin = Math.min(dmin, d); return d; });
     prims.forEach((r, i) => {
-      if (r.cut) return; const k = Math.max(0.02, r.k ?? 0.1), w = Math.exp(-Math.max(0, ds[i] - dmin) / (k * 0.45)); if (w < 0.02) return;
-      const sk = r.skin, cc = typeof sk.col === 'function' ? sk.col(q) : sk.col; W += w; for (let j = 0; j < 3; j++) c[j] += cc[j] * w;
-      s[0] += (sk.rough ?? 0.5) * w; s[1] += (sk.metal ?? 0) * w; s[2] += (sk.irid ?? 0) * w; s[3] += (sk.fuzz ?? 0) * w; if (w > best) { best = w; pat = sk.pat ?? 0; }
-      const b = typeof sk.bone === 'function' ? sk.bone(q) : ([sk.bone ?? this.cur, 0, 0] as BoneW);
+      if (r.cut) return; const k = Math.max(0.02, r.k ?? 0.1), w = Math.exp(-Math.max(0, ds[i] - dmin) / (k * 0.45)); if (w < 0.02) return; if (w > best) { best = w; sk = r.skin; }
+      const b = typeof r.skin.bone === 'function' ? r.skin.bone(q) : ([r.skin.bone ?? this.cur, 0, 0] as BoneW);
       bw.set(b[0], (bw.get(b[0]) ?? 0) + w * (1 - b[2])); if (b[2] > 0) bw.set(b[1], (bw.get(b[1]) ?? 0) + w * b[2]);
     });
     const bs = [...bw].sort((a, b) => b[1] - a[1]); const b0 = bs[0], b1 = bs[1] ?? [0, 0];
-    return this.push(p, q.u, q.v, { col: [c[0] / W, c[1] / W, c[2] / W], rough: s[0] / W, metal: s[1] / W, irid: s[2] / W, fuzz: s[3] / W, pat, bone: () => [b0[0], b1[0], b1[1] / (b0[1] + b1[1])] });
+    return this.push(p, q.u, q.v, { ...(sk as Skin | null)!, bone: () => [b0[0], b1[0], b1[1] / (b0[1] + b1[1])] });
   }
 
-  /** Voxel ambient occlusion: cheap contact darkening between legs, plates and belly. */
-  bakeAO(strength = 1, ground = true, v0 = 0): this {
-    const { pos, nrm, idx, col } = this; const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-    for (let i = 0; i < pos.length; i++) { lo[i % 3] = Math.min(lo[i % 3], pos[i]); hi[i % 3] = Math.max(hi[i % 3], pos[i]); }
-    const cell = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 56; const N = [0, 1, 2].map((k) => Math.ceil((hi[k] - lo[k]) / cell) + 1);
-    const G = new Uint8Array(N[0] * N[1] * N[2]); const at = (x: number, y: number, z: number): number => { const i = Math.floor((x - lo[0]) / cell), j = Math.floor((y - lo[1]) / cell), k = Math.floor((z - lo[2]) / cell); return i < 0 || j < 0 || k < 0 || i >= N[0] || j >= N[1] || k >= N[2] ? -1 : i + j * N[0] + k * N[0] * N[1]; };
-    for (let t = 0; t < idx.length; t += 3) {
-      const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3; const L = Math.max(Math.hypot(pos[a] - pos[b], pos[a + 1] - pos[b + 1], pos[a + 2] - pos[b + 2]), Math.hypot(pos[a] - pos[c], pos[a + 1] - pos[c + 1], pos[a + 2] - pos[c + 2])), n = Math.min(24, Math.max(1, Math.ceil(L / (cell * 0.7))));
-      for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const u = i / n, v = j / n, w = 1 - u - v; const g = at(pos[a] * w + pos[b] * u + pos[c] * v, pos[a + 1] * w + pos[b + 1] * u + pos[c + 1] * v, pos[a + 2] * w + pos[b + 2] * u + pos[c + 2] * v); if (g >= 0) G[g] = 1; }
-    }
-    const D: V3[] = []; for (let i = 0; i < 22; i++) { const y = 1 - (i + 0.5) / 11, r = Math.sqrt(1 - y * y), a = i * 2.39996; D.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
-    for (let i = v0; i < this.count; i++) {
-      const n: V3 = [nrm[i * 3], nrm[i * 3 + 1], nrm[i * 3 + 2]]; let o = 0, w = 0;
-      for (const d of D) {
-        const c = dot(n, d); if (c < 0.08) continue; w += c; const x0 = pos[i * 3] + n[0] * cell * 1.6, y0 = pos[i * 3 + 1] + n[1] * cell * 1.6, z0 = pos[i * 3 + 2] + n[2] * cell * 1.6;
-        for (let q = 1; q <= 9; q++) { const r = q * cell * 1.15, y = y0 + d[1] * r; if (ground && y < 0) { o += c * 0.5 * (1 - q / 14); break; } const g = at(x0 + d[0] * r, y, z0 + d[2] * r); if (g >= 0 && G[g]) { o += c * (1 - q / 12); break; } }
-      }
-      col[i * 4 + 3] *= clamp(1 - (o / Math.max(1e-3, w)) * strength, 0.12, 1);
+  /** Drawn features sit on small lenses. `yaw` turns outwards (+x side), `pitch` looks up. uv = -1..1 across the lens, u to the pest's left (+x). */
+  lens(c: V3, r: [number, number, number], yaw: number, pitch: number, s: Skin, n = 12, m = 2, roll = 0): this {
+    n = around(n); if (DETAIL.q < 0.75) m = Math.max(1, m - 1); if (DETAIL.q > 1.3) m++; const v0 = this.count, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const F: V3 = [sy * cp, sp, cy * cp], X0: V3 = [cy, 0, -sy], Y0: V3 = [-sy * sp, cp, -cy * sp], cr = Math.cos(roll), sr = Math.sin(roll);
+    const X: V3 = [X0[0] * cr + Y0[0] * sr, X0[1] * cr + Y0[1] * sr, X0[2] * cr + Y0[2] * sr], Y: V3 = [Y0[0] * cr - X0[0] * sr, Y0[1] * cr - X0[1] * sr, Y0[2] * cr - X0[2] * sr];
+    const put = (q: number, a: number): void => {
+      const x = q * Math.cos(a), y = q * Math.sin(a), h = Math.sqrt(Math.max(0, 1 - q * q)), p = [0, 1, 2].map((k) => c[k] + X[k] * x * r[0] + Y[k] * y * r[1] + F[k] * h * r[2]) as V3, i = this.push(p, x, y, s);
+      const nn = norm([0, 1, 2].map((k) => (X[k] * x) / r[0] + (Y[k] * y) / r[1] + (F[k] * h) / r[2]) as V3); this.nrm[i * 3] = nn[0]; this.nrm[i * 3 + 1] = nn[1]; this.nrm[i * 3 + 2] = nn[2];
+    };
+    put(0, 0); for (let j = 1; j <= m; j++) for (let i = 0; i < n; i++) put(Math.sin((j / m) * Math.PI * 0.5), (i / n) * Math.PI * 2);
+    for (let i = 0; i < n; i++) { const k = (i + 1) % n; this.idx.push(v0, v0 + 1 + i, v0 + 1 + k); for (let j = 1; j < m; j++) { const A = v0 + 1 + (j - 1) * n, B = A + n; this.idx.push(A + i, B + i, A + k, B + i, B + k, A + k); } } return this;
+  }
+  /** One lock of fluff: a flattened, bent spike that shades like the body it grows from (normal nn). */
+  tuft(c: V3, dir: V3, len: number, w: number, nn: V3, s: Skin, o: { bend?: V3; flat?: number; sides?: number; roll?: number } = {}): this {
+    const n = o.sides ?? (DETAIL.q > 1.3 ? 4 : 3), d = norm(dir); let X = cross(d, nn); if (Math.hypot(...X) < 0.1) X = cross(d, [0.3, 0.2, 1]); X = norm(X); let Y = cross(X, d);
+    if (o.roll) { const a = Math.cos(o.roll), b = Math.sin(o.roll), P = X, Q = Y; X = [P[0] * a + Q[0] * b, P[1] * a + Q[1] * b, P[2] * a + Q[2] * b]; Y = [Q[0] * a - P[0] * b, Q[1] * a - P[1] * b, Q[2] * a - P[2] * b]; }
+    const v0 = this.count, B = o.bend ?? [0, 0, 0], f = o.flat ?? 0.6, at = (t: number): V3 => [0, 1, 2].map((k) => c[k] + d[k] * len * t + B[k] * len * t * t) as V3;
+    const N = norm([nn[0] + d[0] * 0.35, nn[1] + d[1] * 0.35, nn[2] + d[2] * 0.35]); const put = (p: V3, t: number, k: number): void => { const i = this.push(p, t, k, { ...s, pat: s.pat ?? PAT.tuft }); this.nrm[i * 3] = N[0]; this.nrm[i * 3 + 1] = N[1]; this.nrm[i * 3 + 2] = N[2]; };
+    for (const [t, q] of [[0, 0.86], [0.42, 1]]) { const p = at(t); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + Math.PI / 2; put([0, 1, 2].map((k) => p[k] + (X[k] * Math.cos(a) + Y[k] * Math.sin(a) * f) * w * q) as V3, t, i / n); } } put(at(1), 1, 0.5);
+    for (let i = 0; i < n; i++) { const k = (i + 1) % n; this.idx.push(v0 + i, v0 + k, v0 + n + i, v0 + k, v0 + n + k, v0 + n + i, v0 + n + i, v0 + n + k, v0 + 2 * n); } return this;
+  }
+  /** Fluff all over an ellipsoid: a few big locks, evenly spread. `skip` leaves faces free. */
+  fluff(c: V3, R: V3, count: number, len: number, w: number, s: Skin, o: { comb?: V3; skip?: (d: V3) => boolean; vary?: number; bend?: V3; flat?: number; lenAt?: (d: V3) => number; seed?: number } = {}): this {
+    count = Math.round(count * DETAIL.tuft); w /= Math.sqrt(DETAIL.tuft); const comb = o.comb ?? [0, 0.1, -0.35], h = (i: number, k: number): number => { const x = Math.sin((i + 1) * 12.9898 + k * 78.233 + (o.seed ?? 0) * 3.7) * 43758.5453; return x - Math.floor(x); };
+    for (let i = 0; i < count; i++) {
+      const y = 1 - ((i + 0.5) / count) * 2, q = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.399963 + (o.seed ?? 0), d: V3 = [Math.cos(a) * q, y, Math.sin(a) * q]; if (o.skip?.(d)) continue;
+      const nn = norm([d[0] / R[0], d[1] / R[1], d[2] / R[2]]), v = 1 + (h(i, 1) - 0.5) * 2 * (o.vary ?? 0.3), L = len * v * (o.lenAt ? o.lenAt(d) : 1); if (L < 1e-3) continue;
+      this.tuft([c[0] + d[0] * R[0] * 0.93, c[1] + d[1] * R[1] * 0.93, c[2] + d[2] * R[2] * 0.93], [nn[0] + comb[0], nn[1] + comb[1], nn[2] + comb[2]], L, w * (0.75 + 0.5 * h(i, 2)), nn, s, { bend: o.bend ?? [0, -0.25, 0], flat: o.flat, roll: (h(i, 3) - 0.5) * 0.8 });
     }
     return this;
   }
-  build(): THREE.BufferGeometry { return pack(this.pos, this.nrm, this.col, this.surf, this.bone, this.uv, this.idx); }
-
-  /** Fur: `layers` shells grown from this surface. len(p) in units; aSurf becomes (height 0..1, length/lenMax, curl, density). */
-  shells(layers: number, lenMax: number, len: (p: Pt, n: V3) => number, o: { curl?: number; density?: number | ((p: Pt) => number); v0?: number } = {}): THREE.BufferGeometry {
-    const L = Math.max(4, Math.round(layers * DETAIL.fur)), pos: number[] = [], nrm: number[] = [], col: number[] = [], surf: number[] = [], bone: number[] = [], uv: number[] = [], idx: number[] = []; const v0 = o.v0 ?? 0;
-    const keep = new Int32Array(this.count).fill(-1); let n = 0; const ln: number[] = [], dn: number[] = []; const dens = typeof o.density === 'function' ? o.density : ((k) => () => k)(o.density ?? 0.5);
-    for (let i = v0; i < this.count; i++) { const q: Pt = { x: this.pos[i * 3], y: this.pos[i * 3 + 1], z: this.pos[i * 3 + 2], u: this.uv[i * 2], v: this.uv[i * 2 + 1] }, l = len(q, [this.nrm[i * 3], this.nrm[i * 3 + 1], this.nrm[i * 3 + 2]]); if (l > 0) { keep[i] = n++; ln.push(l); dn.push(dens(q)); } }
-    const tri: number[] = []; for (let t = 0; t < this.idx.length; t += 3) { const a = keep[this.idx[t]], b = keep[this.idx[t + 1]], c = keep[this.idx[t + 2]]; if (a >= 0 && b >= 0 && c >= 0) tri.push(a, b, c); }
-    for (let k = 0; k < L; k++) {
-      const h = (k + 0.6) / L;
-      for (let i = v0; i < this.count; i++) { const q = keep[i]; if (q < 0) continue; for (let c = 0; c < 3; c++) { pos.push(this.pos[i * 3 + c]); nrm.push(this.nrm[i * 3 + c]); } for (let c = 0; c < 4; c++) { col.push(this.col[i * 4 + c]); bone.push(this.bone[i * 4 + c]); } uv.push(this.uv[i * 2], this.uv[i * 2 + 1]); surf.push(h, clamp01(ln[q] / lenMax), o.curl ?? 0.2, dn[q]); }
-      for (const t of tri) idx.push(t + k * n);
-    }
-    return pack(pos, nrm, col, surf, bone, uv, idx);
-  }
+  /** Painted light: everything below y0 is `lo`, above y1 untouched. */
+  paint(y0: number, y1: number, lo = 0.62, v0 = 0): this { for (let i = v0; i < this.count; i++) this.col[i * 4 + 3] *= lerp(lo, 1, ss(y0, y1, this.pos[i * 3 + 1])); return this; }
+  build(): THREE.BufferGeometry { return pack(this); }
 }
-function pack(pos: number[], nrm: number[], col: number[], surf: number[], bone: number[], uv: number[], idx: number[]): THREE.BufferGeometry {
-  const g = new THREE.InstancedBufferGeometry(), n = pos.length / 3; const N = new Int8Array(n * 4), C = new Uint8Array(n * 4), S = new Uint8Array(n * 4), B = new Uint8Array(n * 4);
+function pack({ pos, nrm, col, col2, gloss, bone, uv, idx }: Sculpt): THREE.BufferGeometry {
+  const g = new THREE.InstancedBufferGeometry(), n = pos.length / 3; const G = new Int8Array(n * 4), N = new Int8Array(n * 4), C = new Uint8Array(n * 4), S = new Uint8Array(n * 4), B = new Uint8Array(n * 4);
   for (let i = 0; i < n; i++) {
-    for (let k = 0; k < 3; k++) { N[i * 4 + k] = Math.round(clamp(nrm[i * 3 + k], -1, 1) * 127); C[i * 4 + k] = Math.round(Math.sqrt(clamp01(col[i * 4 + k])) * 255); }
-    C[i * 4 + 3] = Math.round(clamp01(col[i * 4 + 3]) * 255); for (let k = 0; k < 4; k++) S[i * 4 + k] = Math.round(clamp01(surf[i * 4 + k]) * 255);
+    for (let k = 0; k < 3; k++) { N[i * 4 + k] = Math.round(clamp(nrm[i * 3 + k], -1, 1) * 127); C[i * 4 + k] = Math.round(Math.sqrt(clamp01(col[i * 4 + k])) * 255); S[i * 4 + k] = Math.round(Math.sqrt(clamp01(col2[i * 4 + k])) * 255); }
+    G[i * 4] = Math.round(clamp(gloss[i], -1, 1) * 127); C[i * 4 + 3] = Math.round(clamp01(col[i * 4 + 3]) * 255); S[i * 4 + 3] = Math.round(clamp01(col2[i * 4 + 3]) * 255);
     B[i * 4] = bone[i * 4]; B[i * 4 + 1] = bone[i * 4 + 1]; B[i * 4 + 2] = Math.round(clamp01(bone[i * 4 + 2]) * 255); B[i * 4 + 3] = bone[i * 4 + 3];
   }
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true));
-  g.setAttribute('aCol', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('aSurf', new THREE.BufferAttribute(S, 4, true)); g.setAttribute('aBone', new THREE.BufferAttribute(B, 4, false));
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('aGloss', new THREE.BufferAttribute(G, 4, true));
+  g.setAttribute('aCol', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('aCol2', new THREE.BufferAttribute(S, 4, true)); g.setAttribute('aBone', new THREE.BufferAttribute(B, 4, false));
   g.setAttribute('aUv', new THREE.BufferAttribute(new Float32Array(uv), 2));
   g.setIndex(n > 65535 ? new THREE.BufferAttribute(new Uint32Array(idx), 1) : new THREE.BufferAttribute(new Uint16Array(idx), 1));
   return g;

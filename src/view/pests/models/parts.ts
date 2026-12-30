@@ -1,30 +1,44 @@
-/** Anatomy shared by most insects. */
-import { Leg, type LegDef } from '../rig';
-import { hex, PAT, Sculpt, type Skin, type V3 } from '../sculpt';
+/** Anatomy shared by many: faces, bowed legs, feelers, the crown of a fine specimen. */
+import { Peg } from '../rig';
+import { hex, PAT, type Col, type Sculpt, type Skin, type V3 } from '../sculpt';
 
-export const EYE: Skin = { col: hex('#0d0a0c'), rough: 0.06, pat: PAT.eye };
-export interface LegStyle { hip: V3; knee: V3; foot: V3; ankle?: V3; r: [number, number, number, number]; femur: Skin; tibia: Skin; belly?: number; n?: number; m?: number; claw?: number; spur?: number }
-/** A mirrored pair of jointed legs. Tripod phase: left = ph, right = ph + 0.5. */
-export function legPair(s: Sculpt, legs: Leg[], bone: number, ph: number, o: LegStyle): number {
-  for (const sd of [1, -1]) {
-    const m = (p: V3): V3 => [p[0] * sd, p[1], p[2]]; const h = m(o.hip), k = m(o.knee), f = m(o.foot), a = o.ankle && m(o.ankle);
-    const [r0, r1, r2, r3] = o.r, n = o.n ?? 6, e = a ?? f;
-    s.limb(h, k, r0, r1, { ...o.femur, bone }, { n, m: o.m ?? 6, belly: o.belly ?? r0 * 0.35 });
-    s.limb(k, e, r1 * 1.02, r2, { ...o.tibia, bone: bone + 1 }, { n, m: o.m ?? 6, bow: [sd * 0.02, 0.01, 0] });
-    if (o.spur) for (const q of [0.45, 0.62, 0.8]) { const p: V3 = [k[0] + (e[0] - k[0]) * q, k[1] + (e[1] - k[1]) * q, k[2] + (e[2] - k[2]) * q]; s.tube([p, [p[0] + sd * o.spur, p[1] - o.spur * 0.5, p[2] - o.spur * 0.35]], [r2 * 0.7, r2 * 0.12], { ...o.tibia, bone: bone + 1 }, 4, 2); }
-    const last = a ? bone + 2 : bone + 1;
-    if (a) s.limb(a, f, r2, r3, { ...o.tibia, bone: last }, { n, m: 5 });
-    if (o.claw) { const l = Math.hypot(f[0] - k[0], f[2] - k[2]) || 1, ux = (f[0] - k[0]) / l, uz = (f[2] - k[2]) / l; s.limb([f[0] - ux * o.claw * 0.2, f[1] + r3, f[2] - uz * o.claw * 0.2], [f[0] + ux * o.claw, f[1] + r3 * 0.6, f[2] + uz * o.claw], r3 * 1.15, r3 * 0.5, { ...o.tibia, bone: last }, { n: 5, m: 4 }); }
-    const def: LegDef = { hip: h, knee: k, foot: f, bone, ph: (ph + (sd > 0 ? 0 : 0.5)) % 1 }; if (a) def.ankle = a; legs.push(new Leg(def));
-    bone += a ? 3 : 2;
+export const IVORY = hex('#fff8ea'), GOLD = hex('#ffc02e'), INK = hex('#231a2e');
+/** point, and the way out, on an ellipsoid at yaw (towards +x) and pitch (up) */
+export function onHead(c: V3, R: V3, yaw: number, pitch: number, sink = 0.92): { p: V3; yaw: number; pitch: number } {
+  const d: V3 = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)], n: V3 = [d[0] / R[0], d[1] / R[1], d[2] / R[2]], l = Math.hypot(...n);
+  return { p: [c[0] + d[0] * R[0] * sink, c[1] + d[1] * R[1] * sink, c[2] + d[2] * R[2] * sink], yaw: Math.atan2(n[0], n[2]), pitch: Math.asin(n[1] / l) };
+}
+export interface EyeOpts { yaw: number; pitch: number; r: [number, number]; bulge?: number; iris: Col; /** colour of the lid: the skin around the eye */ lid: Col; /** how angry it was born, 0..1 */ slant?: number; kind?: number; /** 0 ivory white … 1 dark white */ dark?: number; bone: number; roll?: number; n?: number; /** overrides the way the lens looks */ up?: number; out?: number }
+/** A pair of drawn eyes on a head. */
+export function eyePair(s: Sculpt, c: V3, R: V3, o: EyeOpts): void {
+  for (const d of [1, -1]) { const h = onHead(c, R, o.yaw * d, o.pitch); s.lens(h.p, [o.r[0], o.r[1], o.bulge ?? o.r[0] * 0.55], o.out !== undefined ? o.out * d : h.yaw, o.up ?? h.pitch, { col: o.iris, col2: o.lid, a2: o.dark ?? 0, gloss: Math.max(0.02, o.slant ?? 0.2) * d, pat: o.kind ?? PAT.eye, bone: o.bone }, o.n ?? 14, 2, (o.roll ?? 0) * d); }
+}
+/** The drawn mouth. fang 0.5 = one, 1 = two */
+export function mouth(s: Sculpt, c: V3, R: V3, o: { pitch: number; r: [number, number]; skin: Col; fang?: number; bone: number; yaw?: number; sink?: number }): void {
+  const h = onHead(c, R, o.yaw ?? 0, o.pitch, o.sink ?? 0.95); s.lens(h.p, [o.r[0], o.r[1], o.r[1] * 0.35], h.yaw, h.pitch, { col: o.skin, a2: o.fang ?? 0.5, pat: PAT.mouth, bone: o.bone }, 12, 1);
+}
+/** A mirrored pair of short bowed legs. Tripod phase: left = ph, right = ph + 0.5. Returns the next free bone. */
+export function pegPair(s: Sculpt, legs: Peg[], bone: number, ph: number, o: { hip: V3; knee: V3; foot: V3; r: [number, number, number]; skin: Skin; /** colour of the foot */ sock?: Col; n?: number; m?: number }): number {
+  for (const d of [1, -1]) {
+    const f = (p: V3): V3 => [p[0] * d, p[1], p[2]], h = f(o.hip), k = f(o.knee), t = f(o.foot), end: V3 = [t[0], t[1] + o.r[2] * 0.7, t[2]];
+    s.tube([h, k, end, [t[0] + d * o.r[2] * 0.9, t[1] + o.r[2] * 0.35, t[2] + o.r[2] * 1.1]], [o.r[0], o.r[1], o.r[2], o.r[2] * 0.75], { pat: o.sock ? PAT.trim : PAT.plain, a2: 0.58, col2: o.sock, ...o.skin, bone }, o.n ?? 6, o.m ?? 6);
+    legs.push(new Peg({ hip: h, knee: k, foot: t, bone, ph: (ph + (d > 0 ? 0 : 0.5)) % 1 })); bone++;
   }
   return bone;
 }
-export const eyes = (s: Sculpt, c: V3, r: number | V3, bone: number, n = 10, m = 8): void => { for (const d of [1, -1]) s.ball([c[0] * d, c[1], c[2]], r, { ...EYE, bone }, n, m); };
+/** Thick feelers with a bobble at the end. */
+export function feelers(s: Sculpt, pts: V3[], r: [number, number], bob: number, a: Skin, b: Skin, bones: [number, number], m = 5): void {
+  for (const d of [1, -1]) { const q = pts.map((p) => [p[0] * d, p[1], p[2]] as V3), bone = d > 0 ? bones[0] : bones[1]; s.tube(q, [r[0], r[1]], { ...a, bone }, 5, m); if (bob) s.ball(q[q.length - 1], bob, { ...b, bone }, 8, 6); }
+}
+/** Five points of gold, a little askew. Folded away on everybody who is not a fine specimen. */
+export function crown(s: Sculpt, c: V3, r: number, bone: number, tilt = 0.12): void {
+  const N = 10, skin: Skin = { col: GOLD, col2: hex('#ff5a3c'), gloss: 1, pat: PAT.crown, bone }, v0 = s.count, h = r * 1.15;
+  const f = (u: number, v: number): V3 => { const a = u * Math.PI * 2, k = Math.round(u * N) % 2, y = v * (k ? 0.52 : 1), R = r * (0.86 + 0.30 * v * (k ? 0.5 : 1)); return [c[0] + Math.sin(a) * R, c[1] + y * h, c[2] + Math.cos(a) * R]; };
+  s.film(f, -N, -1, skin); s.film(f, -N, -1, skin, true); void v0; for (let i = v0; i < s.count; i++) { const x = s.pos[i * 3] - c[0], y = s.pos[i * 3 + 1] - c[1]; s.pos[i * 3] = c[0] + x * Math.cos(tilt) + y * Math.sin(tilt); s.pos[i * 3 + 1] = c[1] + y * Math.cos(tilt) - x * Math.sin(tilt); }
+}
 /** Weight along a chain of bones whose joints sit at z positions (front → back, descending z). */
 export const spine = (z: number[], first: number, soft = 0.5) => (p: { z: number }): [number, number, number] => {
   let i = 0; while (i < z.length - 1 && p.z < z[i + 1]) i++;
-  // blend across each joint over +-soft of the spacing
   const next = z[i + 1], span = i < z.length - 1 ? z[i] - next : 1; const dn = i < z.length - 1 ? (p.z - next) / span : 1, up = i > 0 ? (z[i] - p.z) / (z[i - 1] - z[i]) : 1;
   if (dn < soft) return [first + i, first + i + 1, 0.5 * (1 - dn / soft)];
   if (up < soft) return [first + i, first + i - 1, 0.5 * (1 - up / soft)];

@@ -23,6 +23,16 @@ export class Leg {
 /** columns: e1, n x e1, n (stored as 9 floats e1,e2,n) */
 function basis(E: Float64Array, x: number, y: number, z: number, nx: number, ny: number, nz: number): void { E[0] = x; E[1] = y; E[2] = z; E[3] = ny * z - nz * y; E[4] = nz * x - nx * z; E[5] = nx * y - ny * x; E[6] = nx; E[7] = ny; E[8] = nz; }
 
+/** A short bowed leg made of one piece: hip to foot, knee pushed out towards `knee`. */
+export interface PegDef { hip: V3; knee: V3; foot: V3; bone: number; ph: number }
+export class Peg {
+  readonly len: number; readonly E = new Float64Array(9); readonly side: number;
+  constructor(readonly d: PegDef) {
+    const h = d.hip, f = d.foot, k = d.knee; this.side = Math.sign(h[0]) || 1; const x = f[0] - h[0], y = f[1] - h[1], z = f[2] - h[2]; this.len = Math.sqrt(x * x + y * y + z * z);
+    const px = k[0] - (h[0] + f[0]) / 2, py = k[1] - (h[1] + f[1]) / 2, pz = k[2] - (h[2] + f[2]) / 2; let nx = y * pz - z * py, ny = z * px - x * pz, nz = x * py - y * px; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l; basis(this.E, x / this.len, y / this.len, z / this.len, nx, ny, nz);
+  }
+}
+
 const T = new Float64Array(12), B = new Float64Array(9);
 export class Rig {
   M!: Float32Array; o = 0;
@@ -50,6 +60,12 @@ export class Rig {
   pt(i: number, x: number, y: number, z: number): this { const M = this.M, o = this.o + i * 12; this.px = M[o] * x + M[o + 1] * y + M[o + 2] * z + M[o + 3]; this.py = M[o + 4] * x + M[o + 5] * y + M[o + 6] * z + M[o + 7]; this.pz = M[o + 8] * x + M[o + 9] * y + M[o + 10] * z + M[o + 11]; return this; }
   dir(i: number, x: number, y: number, z: number): this { const M = this.M, o = this.o + i * 12; this.px = M[o] * x + M[o + 1] * y + M[o + 2] * z; this.py = M[o + 4] * x + M[o + 5] * y + M[o + 6] * z; this.pz = M[o + 8] * x + M[o + 9] * y + M[o + 10] * z; return this; }
 
+  /** One-piece leg from body bone `b` to the foot (fx,fy,fz) in parent space; stretches a little when it must. */
+  peg(l: Peg, b: number, fx: number, fy: number, fz: number, s: number): void {
+    const d = l.d, h = d.hip, k = d.knee, f = d.foot; this.dir(b, k[0] - (h[0] + f[0]) / 2, k[1] - (h[1] + f[1]) / 2, k[2] - (h[2] + f[2]) / 2); const kx = this.px, ky = this.py, kz = this.pz;
+    this.pt(b, h[0], h[1], h[2]); const hx = this.px, hy = this.py, hz = this.pz, ax = fx - hx, ay = fy - hy, az = fz - hz; let nx = ay * kz - az * ky, ny = az * kx - ax * kz, nz = ax * ky - ay * kx; const n = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= n; ny /= n; nz /= n;
+    this.seg(d.bone, l.E, h, hx, hy, hz, ax, ay, az, nx, ny, nz, l.len, s);
+  }
   /** Two (or three) segment IK. Body bone `b` carries the hip; the foot tip goes to (fx,fy,fz) in parent space. s = world scale. */
   leg(l: Leg, b: number, fx: number, fy: number, fz: number, s: number, lean = 0): void {
     const d = l.d; this.pt(b, d.hip[0], d.hip[1], d.hip[2]); const hx = this.px, hy = this.py, hz = this.pz;

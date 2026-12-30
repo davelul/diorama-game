@@ -1,80 +1,74 @@
-/** House spider (boss) and her many children. */
-import { clamp01, lerp, noise2 } from '@/core/math';
-import { bite, ease, fract, pulse, stand, stepFeet, walkLegs } from '../anim';
-import { Leg } from '../rig';
-import { FUR, FURMAX } from '../shader';
-import { hex, mixc, PAT, prof, Sculpt, ss, type Col, type Pt, type Skin, type V3 } from '../sculpt';
+/** The house spider, a grande dame of 1974, and her many children. */
+import { clamp01, lerp } from '@/core/math';
+import { bite, chomp, ease, feel, flinch, fract, pulse, stand, stepFeet, walkPegs } from '../anim';
+import { Leg, type Peg } from '../rig';
+import { hex, PAT, prof, Sculpt, ss, type Skin, type V3 } from '../sculpt';
 import type { PestModel } from '../types';
-import { EYE, legPair } from './parts';
+import { crown, eyePair, GOLD, IVORY, mouth, onHead, pegPair } from './parts';
 
 export function spiderling(): PestModel {
-  const s = new Sculpt(), legs: Leg[] = []; const honey = hex('#e9b25c'), cream = hex('#fbe6b4'), choc = hex('#5a2c14');
-  // bones: 1 thorax, 2 abdomen, 3.. legs
-  s.ball([0, 0.20, 0.06], [0.125, 0.10, 0.14], { col: (p) => mixc(honey, choc, ss(0.030, 0.050, Math.abs(p.x)) * (1 - ss(0.070, 0.085, Math.abs(p.x))) * 0.8), rough: 0.35, pat: PAT.band, bone: 1 }, 14, 9);
-  s.ball([0, 0.245, -0.18], [0.165, 0.155, 0.195], { col: (p) => { const z = (p.z + 0.18) / 0.195, x = Math.abs(p.x) / 0.165; const chev = fract(z * 2.4 + x * 1.1); return mixc(mixc(choc, hex('#8a4a1e'), ss(0.30, 0.20, p.y)), cream, (1 - ss(0.17, 0.26, Math.abs(chev - 0.5))) * ss(0.23, 0.28, p.y) * (1 - ss(0.62, 0.78, x))); }, rough: 0.4, pat: PAT.band, bone: 2 }, 20, 14);
-  for (const d of [1, -1]) { s.ball([0.052 * d, 0.235, 0.165], [0.050, 0.054, 0.042], { ...EYE, bone: 1 }, 11, 8); s.ball([0.098 * d, 0.258, 0.118], 0.024, { ...EYE, bone: 1 }, 7, 5); s.limb([0.035 * d, 0.17, 0.18], [0.035 * d, 0.10, 0.205], 0.030, 0.015, { col: choc, rough: 0.2, pat: PAT.lacquer, bone: 1 }, { n: 6, m: 5 }); s.tube([[0.07 * d, 0.17, 0.16], [0.085 * d, 0.20, 0.24], [0.07 * d, 0.12, 0.29]], [0.016, 0.017, 0.012], { col: honey, rough: 0.4, bone: 1 }, 5, 5); }
-  const F: Skin = { col: (p) => mixc(honey, choc, ss(0.70, 0.8, p.v)), rough: 0.35, pat: PAT.band }, T: Skin = { col: (p) => mixc(mixc(cream, honey, p.v), choc, (1 - ss(0.05, 0.10, Math.abs(p.v - 0.55))) * 0.9), rough: 0.4, pat: PAT.band };
-  let b = 3; const L: [V3, V3, V3, number][] = [[[0.08, 0.20, 0.13], [0.22, 0.42, 0.26], [0.33, 0, 0.44], 0], [[0.10, 0.20, 0.07], [0.29, 0.44, 0.11], [0.46, 0, 0.15], 0.5], [[0.10, 0.20, 0.02], [0.28, 0.42, -0.06], [0.45, 0, -0.16], 0], [[0.08, 0.20, -0.02], [0.23, 0.44, -0.20], [0.34, 0, -0.46], 0.5]];
-  for (const [hip, knee, foot, ph] of L) b = legPair(s, legs, b, ph, { hip, knee, foot, r: [0.026, 0.022, 0.010, 0.008], femur: F, tibia: T, n: 5, m: 6, belly: 0.008 });
-  s.bakeAO(0.9);
+  const s = new Sculpt(), legs: Peg[] = []; const rust = hex('#e8642a'), cream = hex('#ffdf9e'), choc = hex('#5a2030'); // 1 body, 2 abdomen, 3.. legs
+  const C: V3 = [0, 0.255, 0.10], R: V3 = [0.205, 0.180, 0.185]; s.ball(C, R, { col: rust, bone: 1 }, 10, 7); s.ball([0, 0.285, -0.17], [0.185, 0.175, 0.20], { col: rust, col2: cream, pat: PAT.stripe, a2: 0.42, uv: (p) => [0, p.v * 3 + Math.abs(p.x) * 3.2], gloss: 0.6, bone: 2 }, 10, 7);
+  for (let i = 0; i < 6; i++) { const a = (i / 5 - 0.5) * 2.0; s.tuft([Math.sin(a) * 0.12, 0.40, 0.08 - 0.04 * Math.cos(a)], [Math.sin(a) * 0.9, 0.8, -0.8], 0.14, 0.050, [Math.sin(a), 0.9, 0], { col: choc, bone: 1 }); }
+  eyePair(s, C, R, { yaw: 0.46, pitch: 0.20, r: [0.108, 0.122], iris: hex('#7be03c'), lid: choc, slant: 0.10, bone: 1, up: 0.42 }); for (const d of [1, -1]) { const h = onHead(C, R, 1.12 * d, 0.62); s.lens(h.p, [0.042, 0.042, 0.03], h.yaw, h.pitch, { col: hex('#7be03c'), col2: choc, gloss: 0.02 * d, pat: PAT.bead, bone: 1 }, 7, 1); } mouth(s, C, R, { pitch: -0.48, r: [0.066, 0.052], skin: rust, fang: 1, bone: 1 });
+  let b = 3; for (const [z, kx, kz, fx, fz, ph] of [[0.14, 0.26, 0.30, 0.32, 0.42, 0], [0.07, 0.36, 0.12, 0.45, 0.15, 0.5], [0.0, 0.35, -0.10, 0.44, -0.18, 0], [-0.06, 0.26, -0.28, 0.32, -0.46, 0.5]] as const) b = pegPair(s, legs, b, ph, { hip: [0.10, 0.23, z], knee: [kx, 0.46, z * 0.4 + kz], foot: [fx, 0, fz], r: [0.036, 0.034, 0.026], skin: { col: choc }, sock: cream, n: 5, m: 5 });
+  s.paint(0.03, 0.30, 0.6);
   return {
-    type: 'spiderling', bones: b, body: s.build(), top: 0.5, foot: [0.40, 0.42], dieDur: 0.95, dust: '#e9b25c', dust2: '#fbe6b4', half: 0.28,
-    pose(r, v) { stand(r, v, { h: 0.20, back: 0.18, stride: 0.40, bob: 0.03, lunge: 0.14 }); r.joint(2, 1, 0, 0.21, -0.05, 0.05 * Math.sin(v.clock * 5 + v.seed * 9) - 0.1 * v.run, 0.12 * Math.sin(v.walk * 8), 0, 0, 0, 0, 1 + 0.03 * Math.sin(v.clock * 4)); walkLegs(r, v, legs, { stride: 0.40, duty: 0.55, lift: 0.10 }); },
+    type: 'spiderling', bones: b, body: s.build(), top: 0.58, head: [1, 0, 0.42, 0.12], foot: [0.36, 0.38], dieDur: 0.24, dust: '#ffdf9e', dust2: '#e8642a', half: 0.28,
+    pose(r, v) { stand(r, v, { h: 0.22, stride: 0.55, bob: 0.05, lunge: 0.18, waddle: 0.05 }); r.joint(2, 1, 0, 0.26, -0.02, 0.08 * Math.sin(v.clock * 5 + v.seed * 9) - 0.12 * v.run, 0.16 * Math.sin((v.walk / v.scale) * 9), 0, 0, 0, 0, 1 + 0.03 * Math.sin(v.clock * 4)); walkPegs(r, v, legs, { stride: 0.55, duty: 0.52, lift: 0.13 }); },
   };
 }
 
 export function spider(): PestModel {
-  const s = new Sculpt(), f = new Sculpt(), legs: Leg[] = []; const tan = hex('#a88558'), sand = hex('#e3c793'), choc = hex('#2b1a12'), umber = hex('#6a4a30'), cream = hex('#f3deae');
-  // bones: 1 carapace, 2 abdomen, 3 spinnerets, 4/5 chelicerae, 6 7 / 8 9 palps, 10.. legs (3 each)
-  const cc = (p: Pt): Col => { const x = Math.abs(p.x), k = ss(0.12, 0.17, x) * (1 - ss(0.30, 0.38, x)); let c = mixc(tan, sand, 1 - ss(0.0, 0.11, x)); c = mixc(c, choc, k * 0.92); const ray = Math.abs(Math.sin(Math.atan2(p.x, p.z - 0.32) * 7)); c = mixc(c, umber, 0.4 * ss(0.75, 1, ray)); return mixc(c, sand, ss(0.50, 0.58, x) * 0.8); };
-  s.ball([0, 1.12, 0.42], [0.62, 0.38, 0.72], { col: cc, rough: 0.45, bone: 1 }, 26, 16); f.ball([0, 1.12, 0.42], [0.62, 0.38, 0.72], { col: cc, bone: 1 }, 26, 16);
-  s.ball([0, 1.22, 0.94], [0.36, 0.30, 0.34], { col: (p) => mixc(tan, choc, ss(1.34, 1.46, p.y) * 0.8), rough: 0.45, bone: 1 }, 20, 13); f.ball([0, 1.22, 0.93], [0.355, 0.295, 0.32], { col: tan, bone: 1 }, 18, 12);
-  const as = prof([[0, 0.10], [0.10, 0.44], [0.35, 0.80], [0.62, 0.86], [0.86, 0.52], [1, 0.08]]), ap = (t: number): V3 => [0, 1.22 + 0.26 * Math.sin(t * 2.6), -0.16 - 1.86 * t];
-  const ac = (p: Pt): Col => { const side = Math.abs(p.u - 0.5) * 2, t = p.v; let c = mixc(tan, umber, ss(0.35, 0.75, noise2(p.x * 7 + 3, p.z * 7)) * 0.35); c = mixc(c, choc, ss(0.42, 0.62, side) * 0.55); const back = 1 - ss(0.24, 0.32, side); const ch = fract(t * 5.0 + side * 2.6); const chev = (1 - ss(0.20, 0.27, Math.abs(ch - 0.5))) * back * ss(0.18, 0.26, t); c = mixc(c, choc, back * 0.8); c = mixc(c, cream, chev); const mid = (1 - ss(0.03, 0.06, side)) * (1 - ss(0.35, 0.45, t)); return mixc(c, cream, mid); };
-  s.loft({ path: ap, sec: (t) => [as(t) * 0.97, as(t) * 0.91], n: 20, m: 15 }, { col: ac, rough: 0.8, bone: 2 }); f.loft({ path: ap, sec: (t) => [as(t), as(t) * 0.94], n: 36, m: 28 }, { col: ac, bone: 2 });
+  const s = new Sculpt(), legs: Leg[] = []; const aub = hex('#6b2f56'), plum = hex('#8d3f6c'), beige = hex('#f4d9a2'), sand = hex('#e8b860'), hair = hex('#3a1c38'), orange = hex('#ff7a1f'), web = hex('#fbf6ff'), must = hex('#ffc93a');
+  // 1 thorax, 2 abdomen, 3 spinnerets, 4/5 fangs, 6 7 / 8 9 arms, 10 head, 11 bun, 12.. legs (3 each)
+  s.ball([0, 1.14, 0.30], [0.66, 0.46, 0.66], { col: aub, bone: 1 }, 14, 9);
+  const as = prof([[0, 0.10], [0.10, 0.60], [0.35, 1.02], [0.62, 1.10], [0.86, 0.70], [1, 0.08]]), ap = (t: number): V3 => [0, 1.42 + 0.34 * Math.sin(t * 2.6), -0.10 - 2.10 * t];
+  s.loft({ path: ap, sec: (t) => [as(t), as(t) * 0.97], n: 20, m: 15 }, { col: beige, col2: sand, pat: PAT.wallpaper, uv: (p) => [p.u * 8, p.v * 5.0 + 0.2], gloss: 0.8, bone: 2 }); // four seams of wallpaper, well hung
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283; s.tuft([Math.sin(a) * 0.16, 1.42 + Math.cos(a) * 0.16, -2.12], [Math.sin(a) * 0.5, Math.cos(a) * 0.5, -1], 0.42, 0.12, [Math.sin(a), Math.cos(a), -0.2], { col: hair, col2: orange, bone: 3 }, { flat: 0.7 }); }
+  // the ruff, tatted by herself
+  for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283, x = Math.sin(a), y = Math.cos(a), w = i % 2 ? 0.05 : -0.05; s.loft({ path: [[x * 0.34, 1.26 + y * 0.30, 0.72], [x * 0.62, 1.28 + y * 0.56, 0.78 + w], [x * 0.86, 1.30 + y * 0.78, 0.72 + w]], sec: (t) => [0.155 * Math.sin(Math.PI * (0.25 + 0.70 * t)) + 0.02, 0.028], n: 5, m: 3, ts: 'lin', up: [0, 0, 1] }, { col: web, col2: hex('#cdb4ee'), pat: PAT.stripe, a2: 0.22, uv: (p) => [0, p.v * 3 + 0.1], bone: 1 }); }
+  const C: V3 = [0, 1.40, 1.12], R: V3 = [0.56, 0.50, 0.46]; s.ball(C, R, { col: plum, bone: 10 }, 16, 11);
+  eyePair(s, C, R, { yaw: 0.52, pitch: 0.06, r: [0.250, 0.270], iris: hex('#3ee07a'), lid: hex('#c9a2ff'), slant: 0.34, bone: 10, up: 0.24, n: 18 }); mouth(s, C, R, { pitch: -0.52, r: [0.185, 0.130], skin: plum, fang: 1, bone: 10 });
   for (const d of [1, -1]) {
-    // eight eyes: two that look at you, six that keep watch
-    s.ball([0.135 * d, 1.345, 1.225], [0.132, 0.142, 0.095], { ...EYE, bone: 1 }, 18, 13); s.ball([0.310 * d, 1.370, 1.095], [0.072, 0.078, 0.062], { ...EYE, bone: 1 }, 12, 9); s.ball([0.105 * d, 1.520, 1.040], [0.056, 0.056, 0.050], { ...EYE, bone: 1 }, 11, 8); s.ball([0.250 * d, 1.500, 0.965], [0.052, 0.052, 0.048], { ...EYE, bone: 1 }, 10, 7);
-    const cb = d > 0 ? 4 : 5; s.limb([0.13 * d, 1.13, 1.17], [0.15 * d, 0.72, 1.33], 0.165, 0.120, { col: (p) => mixc(hex('#7a2f14'), choc, p.v), rough: 0.22, pat: PAT.lacquer, bone: cb }, { n: 14, m: 11, belly: 0.03 }); s.tube([[0.16 * d, 0.67, 1.38], [0.13 * d, 0.54, 1.43], [0.06 * d, 0.45, 1.35]], [0.058, 0.040, 0.006], { col: hex('#1a0c08'), rough: 0.08, pat: PAT.lacquer, bone: cb }, 8, 7);
-    const pb = d > 0 ? 6 : 8; const P: Skin = { col: (p) => mixc(tan, choc, ss(0.6, 0.9, p.v) * 0.8), rough: 0.55, fuzz: 0.6, pat: PAT.band }; s.limb([0.30 * d, 1.04, 1.06], [0.44 * d, 1.22, 1.52], 0.085, 0.072, { ...P, bone: pb }, { n: 9, m: 7 }); s.limb([0.44 * d, 1.22, 1.52], [0.38 * d, 0.76, 1.86], 0.074, 0.105, { ...P, bone: pb + 1 }, { n: 9, m: 8 }); f.limb([0.44 * d, 1.20, 1.55], [0.38 * d, 0.76, 1.86], 0.074, 0.105, { col: umber, bone: pb + 1 }, { n: 9, m: 7 });
-    for (const [x, z, l] of [[0.10, -1.98, 0.20], [0.18, -1.90, 0.15]] as const) s.limb([x * d, 1.28, z], [x * 1.3 * d, 1.26, z - l], 0.060, 0.030, { col: sand, rough: 0.5, pat: PAT.band, bone: 3 }, { n: 8, m: 5 });
+    for (const [ya, pi, q] of [[0.30, 0.58, 0.085], [0.88, 0.50, 0.080], [1.16, 0.14, 0.070]] as const) { const h = onHead(C, R, ya * d, pi); s.lens(h.p, [q, q, q * 0.6], h.yaw, h.pitch, { col: hex('#3ee07a'), col2: hair, gloss: 0.3 * d, pat: PAT.bead, bone: 10 }, 9, 1); } // six more that keep watch
+    for (const [ya, pi, k] of [[0.94, 0.30, 0.9], [0.88, 0.42, 1.0], [0.76, 0.52, 0.9]] as const) { const h = onHead(C, R, ya * d, pi, 1.02); s.tuft(h.p, [d * 1.0, 0.65 * k, 0.45], 0.25, 0.042, [0, 0.4, 1], { col: hair, bone: 10 }, { flat: 0.5 }); }
+    const cb = d > 0 ? 4 : 5; s.tube([[0.15 * d, 1.08, 1.42], [0.20 * d, 0.90, 1.52], [0.16 * d, 0.74, 1.50], [0.08 * d, 0.62, 1.42]], [0.110, 0.105, 0.070, 0.006], { col: hair, col2: orange, pat: PAT.trim, a2: 0.62, gloss: 0.9, bone: cb }, 8, 8);
+    s.ball([0.55 * d, 1.22, 1.14], 0.075, { col: GOLD, gloss: 1, bone: 10 }, 7, 5); s.ball([0.57 * d, 1.08, 1.14], [0.060, 0.080, 0.060], { col: orange, gloss: 1, bone: 10 }, 7, 5); // earrings, though she has no ears
+    const pb = d > 0 ? 6 : 8; s.limb([0.36 * d, 1.02, 0.98], [0.62 * d, 0.98, 1.48], 0.10, 0.085, { col: aub, bone: pb }, { n: 7, m: 5 }); s.limb([0.62 * d, 0.98, 1.48], [0.50 * d, 0.92, 1.92], 0.090, 0.120, { col: web, bone: pb + 1 }, { n: 7, m: 5 }); // gloves
   }
-  const seg = (n: number, dark: Col, base: Col): ((p: Pt) => Col) => (p) => { const k = fract(p.v * n + 0.25); return mixc(base, dark, ss(0.50, 0.58, k) * (1 - ss(0.92, 1, k)) * 0.92); };
-  const femur: Skin = { col: seg(2.6, choc, tan), rough: 0.5, fuzz: 0.7, pat: PAT.band }, tibia: Skin = { col: seg(2.2, umber, sand), rough: 0.5, fuzz: 0.7, pat: PAT.band };
-  let b = 10; const L: { hip: V3; knee: V3; ankle: V3; foot: V3; ph: number }[] = [
-    { hip: [0.40, 1.08, 0.88], knee: [0.98, 2.06, 1.62], ankle: [1.42, 0.92, 2.48], foot: [1.62, 0, 2.98], ph: 0 }, { hip: [0.54, 1.06, 0.58], knee: [1.50, 2.14, 0.92], ankle: [2.36, 0.90, 1.22], foot: [2.72, 0, 1.36], ph: 0.5 },
-    { hip: [0.54, 1.06, 0.26], knee: [1.46, 1.98, 0.02], ankle: [2.24, 0.84, -0.26], foot: [2.56, 0, -0.40], ph: 0 }, { hip: [0.42, 1.08, -0.02], knee: [1.12, 2.16, -0.92], ankle: [1.66, 0.94, -2.02], foot: [1.88, 0, -2.58], ph: 0.5 }];
-  for (const o of L) {
-    b = legPair(s, legs, b, o.ph, { ...o, r: [0.125, 0.092, 0.058, 0.034], femur, tibia, n: 9, m: 11, belly: 0.03, claw: 0.05 });
-    for (const d of [1, -1]) { // coxa plus stiff bristles
-      const bn = d > 0 ? b - 6 : b - 3; s.ball([o.hip[0] * d, o.hip[1], o.hip[2]], [0.15, 0.13, 0.15], { col: umber, rough: 0.5, pat: PAT.band, bone: 1 }, 10, 7); f.limb([o.hip[0] * d, o.hip[1], o.hip[2]], [o.knee[0] * d, o.knee[1], o.knee[2]], 0.122, 0.090, { col: seg(2.6, choc, tan), bone: bn }, { n: 9, m: 8, belly: 0.03 });
-      for (let i = 0; i < 9; i++) { const lo = i >= 4, A = lo ? o.knee : o.hip, B = lo ? o.ankle : o.knee, q = lo ? (i - 3.6) / 5.6 : 0.3 + i * 0.18, a = i * 2.4; const p: V3 = [lerp(A[0], B[0], q) * d, lerp(A[1], B[1], q), lerp(A[2], B[2], q)], l = 0.19; s.tube([p, [p[0] + Math.cos(a) * l * 0.8 * d, p[1] + l * 0.75, p[2] + Math.sin(a) * l * 0.8]], [0.013, 0.003], { col: choc, rough: 0.5, bone: bn + (lo ? 1 : 0) }, 3, 1); }
-    }
+  const H = (y: number, q: number): void => { s.ball([0, y, 0.98 - (y - 1.7) * 0.14], [q, 0.185, q * 0.94], { col: hair, col2: hex('#6a3a70'), pat: PAT.stripe, a2: 0.24, uv: (p) => [0, p.u * 9 + p.v * 3], bone: 11 }, 11, 7); }; H(1.80, 0.46); H(2.04, 0.40); H(2.26, 0.30); H(2.44, 0.18);
+  s.tube([[0.52, 2.30, 1.02], [-0.02, 2.10, 1.10], [-0.56, 1.90, 1.18]], 0.030, { col: hex('#d8dfec'), gloss: 1, bone: 11 }, 5, 2); s.ball([0.60, 2.33, 1.01], 0.105, { col: orange, gloss: 1, bone: 11 }, 9, 6);
+  let b = 12; const L: { hip: V3; knee: V3; ankle: V3; foot: V3; ph: number }[] = [
+    { hip: [0.42, 1.06, 0.72], knee: [1.00, 2.10, 1.62], ankle: [1.42, 0.92, 2.42], foot: [1.62, 0, 2.90], ph: 0 }, { hip: [0.56, 1.06, 0.48], knee: [1.52, 2.20, 0.92], ankle: [2.34, 0.90, 1.22], foot: [2.70, 0, 1.36], ph: 0.5 },
+    { hip: [0.56, 1.06, 0.18], knee: [1.50, 2.06, 0.02], ankle: [2.24, 0.84, -0.26], foot: [2.56, 0, -0.40], ph: 0 }, { hip: [0.44, 1.08, -0.10], knee: [1.16, 2.22, -0.92], ankle: [1.70, 0.94, -2.02], foot: [1.92, 0, -2.58], ph: 0.5 }];
+  const stock = (k: number, o = 0): Skin => ({ col: aub, col2: must, pat: PAT.stripe, a2: 0.46, uv: (p) => [0, p.v * k + o] });
+  for (const o of L) for (const d of [1, -1]) {
+    const m = (p: V3): V3 => [p[0] * d, p[1], p[2]], hip = m(o.hip), knee = m(o.knee), ankle = m(o.ankle), foot = m(o.foot);
+    s.limb(hip, knee, 0.165, 0.125, { col: aub, gloss: 0.5, bone: b }, { n: 9, m: 7, belly: 0.05 }); s.ball(knee, 0.145, { col: must, gloss: 0.7, bone: b + 1 }, 8, 5); s.limb(knee, ankle, 0.115, 0.078, { ...stock(5, 0.3), bone: b + 1 }, { n: 8, m: 7 }); s.tube([ankle, [(ankle[0] + foot[0]) / 2, (ankle[1] + foot[1]) / 2, (ankle[2] + foot[2]) / 2], [foot[0], 0.05, foot[2]]], [0.078, 0.062, 0.050], { col: hair, bone: b + 2 }, 7, 4); s.ball([foot[0], 0.07, foot[2]], [0.105, 0.075, 0.125], { col: hair, gloss: 0.9, bone: b + 2 }, 7, 5);
+    legs.push(new Leg({ hip, knee, ankle, foot, bone: b, ph: o.ph + (d > 0 ? 0 : 0.5) })); b += 3;
   }
-  s.bakeAO(0.95); for (let i = 3; i < f.bone.length; i += 4) f.bone[i] = FUR.hair;
-  const fur = f.shells(12, FURMAX, (p, n) => { const face = p.z > 0.78 && Math.hypot(p.x, p.y - 1.22) < 0.5; if (face) return 0.07 * (1 - ss(1.12, 1.22, p.z)) + 0.012; if (p.z < -0.14 && Math.abs(p.x) < 0.95 && p.y > 0.3) return 0.15 * (0.7 + 0.3 * n[1]) * (1 - 0.6 * ss(-1.7, -2.0, p.z)); return 0.075; }, { curl: 0.75, density: (p) => (p.z < -0.14 && Math.abs(p.x) < 0.95 && p.y > 0.3 ? 0.375 : 0.625) });
-  const mid = [0, 1, 1, 0, 0, 1, 1, 0]; const NF = 8 * 10;
+  crown(s, [0, 2.52, 0.88], 0.24, 11); s.paint(0.15, 1.0, 0.6); const mid = [0, 1, 1, 0, 0, 1, 1, 0], NF = 80;
   return {
-    type: 'spider', bones: b, body: s.build(), fur, top: 2.6, foot: [1.5, 1.7], dieDur: 2.6, dust: '#8a5a2c', dust2: '#f3deae', half: 1.4,
+    type: 'spider', bones: b, body: s.build(), top: 3.0, head: [10, 0, 2.6, 1.0], foot: [1.5, 1.7], dieDur: 2.4, dust: '#f4d9a2', dust2: '#8d3f6c', half: 1.4,
     pose(r, v, env) {
-      if (!v.mem) { v.mem = new Float32Array(NF + 4); }
-      const born = ease(v.age / 0.9), rear = Math.max(v.act === 'roar' ? v.actW : 0, v.act === 'spit' ? v.actW * 0.55 * pulse(Math.min(1, v.actP * 1.05)) : 0, v.attack * 0.30), brood = v.act === 'summon' ? v.actW : 0, spit = v.act === 'spit' ? pulse(v.actP) * v.actW : 0;
-      const dead = v.death >= 0, k = dead ? ease(v.death / 0.75) : 0, tw = dead ? Math.sin(v.death * 22) * 0.06 * Math.max(0, 1 - v.death / 1.4) : 0;
-      r.root(0, v.x, v.y, v.z, v.yaw, v.pitch * 0.5, v.roll * 0.5, v.scale);
-      const br = Math.sin(v.clock * 1.7 + v.seed * 6), step = v.walk * 1.9; let y = 0.035 * br + 0.05 * Math.sin(step * 2) * v.run - 0.42 * v.sleep - (1 - born) * 1.6 - 0.10 * brood + 0.12 * rear, p = -0.05 - 0.42 * rear + 0.10 * brood + 0.10 * v.hit, ro = Math.sin(step) * 0.045 * v.run + Math.sin(v.clock * 8) * 0.10 * v.stun, z = 0.10 * v.hit * -1 + 0.35 * spit; const yw = v.turn * 0.05 + Math.sin(step) * 0.04 * v.run + v.confuse * 0.4 * Math.sin(v.clock * 3) + 0.05 * Math.sin(v.clock * 23) * (v.act === 'roar' ? v.actW : 0);
-      if (v.attack > 0.01) { const q = fract(v.clock * 1.4 + v.seed); z += (q < 0.6 ? -0.25 * ease(q / 0.6) : 0.55 * pulse((q - 0.6) / 0.4)) * v.attack; p += (q > 0.6 ? 0.25 * pulse((q - 0.6) / 0.4) : 0) * v.attack; }
-      if (dead) { y = Math.sin(Math.PI * clamp01(v.death / 0.75)) * 0.7 - 0.42 * k; ro = v.deathDir * Math.PI * k; p = 0.1 * k; z = 0; }
-      r.joint(1, 0, 0, 1.12, 0.40, p, yw, ro, 0, y, z);
-      r.joint(2, 1, 0, 1.18, -0.16, 0.05 * br - 0.45 * brood + 0.25 * rear + 0.12 * Math.sin(step * 2 + 1) * v.run * 0.4 + 0.12 * k, -yw * 0.8 + 0.05 * Math.sin(v.clock * 1.1), Math.sin(step + 0.8) * 0.05 * v.run, 0, 0, 0, 1 + 0.018 * br + 0.07 * brood * Math.sin(v.clock * 13)); r.joint(3, 2, 0, 1.28, -1.92, 0.3 * Math.sin(v.clock * 3) + 0.6 * brood, 0.2 * Math.sin(v.clock * 2.3), 0);
-      const gape = Math.max(bite(v) * 0.8, rear * 0.9, spit); for (const d of [1, -1]) { r.joint(d > 0 ? 4 : 5, 1, 0.13 * d, 1.13, 1.17, -0.45 * gape, d * (0.10 + 0.30 * gape), 0); const w = Math.sin(v.clock * 5.3 + d * 1.4) * 0.16 + Math.sin(v.clock * 2.1 + d) * 0.12; const pb = d > 0 ? 6 : 8; r.joint(pb, 1, 0.30 * d, 1.04, 1.06, w * 0.7 - 0.4 * rear, d * 0.1, 0); r.joint(pb + 1, pb, 0.44 * d, 1.22, 1.52, -w - 0.3 * rear, d * w * 0.5, 0); }
-      stepFeet(r, v, env, legs, v.mem, { group: mid, reach: 0.62, dur: 0.26, lift: 0.55, lead: 0.26 }); const M = v.mem;
+      if (!v.mem) v.mem = new Float32Array(NF + 4); const dead = v.death >= 0, rear = Math.max(v.act === 'roar' ? v.actW : 0, v.act === 'spit' ? v.actW * 0.6 * ease(v.actP / 0.4) * (1 - ease((v.actP - 0.85) / 0.15)) : 0, v.attack * 0.25), brood = v.act === 'summon' ? v.actW : 0, spit = v.act === 'spit' ? pulse((v.actP - 0.45) / 0.5) * v.actW : 0;
+      const k = dead ? ease(v.death / 0.75) : 0, tw = dead ? Math.sin(v.death * 22) * 0.06 * Math.max(0, 1 - v.death / 1.4) : 0; r.root(0, v.x, v.y, v.z, v.yaw, v.pitch * 0.5, v.roll * 0.5, v.scale);
+      const br = Math.sin(v.clock * 1.7 + v.seed * 6), step = (v.walk / v.scale) * 1.9, f = flinch(v); let y = 0.045 * br + 0.07 * Math.sin(step * 2) * v.run - 0.42 * v.sleep - 0.16 * brood + 0.22 * rear, p = -0.05 - 0.40 * rear + 0.16 * brood - 0.05 * f, ro = Math.sin(step) * 0.055 * v.run + Math.sin(v.clock * 6) * 0.10 * v.stun, z = 0.45 * spit - 0.06 * f; const yw = v.turn * 0.05 + Math.sin(step) * 0.05 * v.run + v.confuse * 0.4 * Math.sin(v.clock * 3) + 0.06 * Math.sin(v.clock * 14) * (v.act === 'roar' ? v.actW : 0);
+      if (v.attack > 0.01) { const q = chomp(v); z += (q < 0 ? q * 0.25 : q * 0.55) * v.attack; p += (q > 0 ? 0.25 * q : 0) * v.attack; } if (dead) { y = Math.sin(Math.PI * clamp01(v.death / 0.75)) * 0.7 - 0.30 * k; ro = v.deathDir * Math.PI * k; p = 0.1 * k; z = 0; }
+      r.joint(1, 0, 0, 1.12, 0.30, p, yw, ro, 0, y, z);
+      r.joint(2, 1, 0, 1.22, -0.10, 0.06 * br - 0.50 * brood + 0.28 * rear + 0.06 * Math.sin(step * 2 + 1) * v.run + 0.12 * k, -yw * 0.8 + 0.07 * Math.sin(v.clock * 1.1), Math.sin(step + 0.8) * 0.08 * v.run, 0, 0, 0, 1 + 0.018 * br + 0.09 * brood * Math.sin(v.clock * 11) + 0.10 * (v.act === 'spit' ? v.actW * (1 - spit) * ease(v.actP / 0.4) : 0)); r.joint(3, 2, 0, 1.42, -2.10, 0.3 * Math.sin(v.clock * 3) + 0.6 * brood, 0.2 * Math.sin(v.clock * 2.3), 0);
+      r.joint(10, 1, 0, 1.22, 0.76, 0.06 * Math.sin(v.clock * 1.3) + 0.30 * rear + 0.35 * v.sleep - 0.25 * spit, 0.20 * Math.sin(v.clock * 0.8 + v.seed * 5) * (1 - rear) * (1 - v.sleep), 0.10 * Math.sin(v.clock * 0.6) + (dead ? 0 : 0.05 * Math.sin(step) * v.run)); r.joint(11, 10, 0, 1.68, 0.98, -0.05 * Math.sin(step * 2 - 0.8) * v.run - 0.12 * f - 0.10 * rear, 0, 0.07 * Math.sin(step - 0.9) * v.run + 0.03 * Math.sin(v.clock * 1.6));
+      const gape = Math.max(bite(v) * 0.8, rear, spit); for (const d of [1, -1]) { r.joint(d > 0 ? 4 : 5, 10, 0.15 * d, 1.08, 1.42, -0.45 * gape, d * (0.05 + 0.30 * gape), 0); const w = Math.sin(v.clock * 3.3 + d * 1.4) * 0.16 + Math.sin(v.clock * 2.1 + d) * 0.12, pb = d > 0 ? 6 : 8; r.joint(pb, 1, 0.36 * d, 1.02, 0.98, w * 0.7 - 0.8 * rear, d * (0.1 + 0.3 * rear), 0); r.joint(pb + 1, pb, 0.62 * d, 0.98, 1.48, -w - 0.6 * rear, d * (w * 0.5 - 0.3), 0); }
+      stepFeet(r, v, env, legs, v.mem, { group: mid, reach: 0.66, dur: 0.24, lift: 0.60, lead: 0.26 }); const M = v.mem;
       for (let i = 0; i < legs.length; i++) {
-        const l = legs[i], F = l.d.foot, H = l.d.hip, d = l.side; let x = M[i * 10], fy = M[i * 10 + 1], fz = M[i * 10 + 2];
-        if (dead) { const c = ease((v.death - 0.05) / 0.7); r.pt(1, lerp(F[0], H[0] + d * 0.55, c), lerp(F[1], -0.10 + tw * (1 + (i % 3)), c), lerp(F[2], H[2] * 1.5 + 0.2, c)); x = lerp(x, r.px, c); fy = lerp(fy, r.py, c); fz = lerp(fz, r.pz, c); }
-        else if (i < 2 && rear > 0.02) { const w = Math.sin(v.clock * 7 + i * 1.7) * 0.18; r.pt(1, d * 1.35, 2.35 + w, 2.55 - w * 0.5); const q = ease(Math.min(1, rear * 1.5)); x = lerp(x, r.px, q); fy = lerp(fy, r.py, q); fz = lerp(fz, r.pz, q); }
-        else if (v.act === 'sweep') { fy += 0.5 * pulse(fract(v.actP * 2 + i * 0.2)) * v.actW; }
+        const l = legs[i], F = l.d.foot, H2 = l.d.hip, d = l.side; let x = M[i * 10], fy = M[i * 10 + 1], fz = M[i * 10 + 2];
+        if (dead) { const c = ease((v.death - 0.05) / 0.7); r.pt(1, lerp(F[0], H2[0] + d * 0.55, c), lerp(F[1], -0.10 + tw * (1 + (i % 3)), c), lerp(F[2], H2[2] * 1.5 + 0.2, c)); x = lerp(x, r.px, c); fy = lerp(fy, r.py, c); fz = lerp(fz, r.pz, c); }
+        else if (i < 2 && rear > 0.02) { const w = Math.sin(v.clock * 7 + i * 1.7) * 0.18; r.pt(1, d * 1.45, 2.55 + w, 2.35 - w * 0.5); const q = ease(Math.min(1, rear * 1.5)); x = lerp(x, r.px, q); fy = lerp(fy, r.py, q); fz = lerp(fz, r.pz, q); } else if (v.act === 'sweep') fy += 0.5 * pulse(fract(v.actP * 2 + i * 0.2)) * v.actW;
         r.leg(l, 1, x, fy, fz, v.scale, 0.0);
       }
+      if (!dead && !v.act && v.attack < 0.1) v.blink = Math.max(v.blink, 0.30 * (1 - v.phase)); // heavy lidded, until she is not
     },
   };
 }
+void ss; void feel; void IVORY;
