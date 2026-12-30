@@ -15,10 +15,10 @@ export const GLOW_PARS = /* glsl */`uniform highp sampler3D tForge; uniform vec3
   /** xyz = where the melt's light comes from × strength, w = strength regardless of direction */
   vec4 forgeField(vec3 p){ return texture(tForge, (p - vec3(${LO.map((v) => v.toFixed(1)).join(', ')}))/vec3(${SIZE.map((v) => v.toFixed(1)).join(', ')})); }`;
 export const glowPatch: Patch = {
-  key: 'forgeglow1', uniforms: GLOW, fragPars: GLOW_PARS,
+  key: 'forgeglow2', uniforms: GLOW, fragPars: GLOW_PARS,
   fragLight: /* glsl */`
     vec4 fg_ = forgeField(vWPos + vWNrm*0.15); vec3 fn_ = inverseTransformDirection(normal, viewMatrix); float fl_ = length(fg_.xyz); vec3 fd_ = fg_.xyz/max(fl_, 1e-4);
-    float fc_ = dot(fn_, fd_), fe_ = max(0.0, fc_*0.72 + 0.28)*max(0.0, fc_*0.72 + 0.28)*fl_ + 0.05*fg_.w; float fo_ = mix(0.35, 1.0, gAO);
+    float fc_ = dot(fn_, fd_), fe_ = max(0.0, fc_*0.72 + 0.28)*max(0.0, fc_*0.72 + 0.28)*fl_*0.92 + (0.05 + 0.145*max(0.0, fn_.y))*fg_.w; float fo_ = mix(0.35, 1.0, gAO);
     reflectedLight.indirectDiffuse += material.diffuseContribution*uForgeK*(fe_*fo_*0.3183);
     vec3 fv_ = normalize(uCamPosF - vWPos), fr_ = reflect(-fv_, fn_); float fq_ = max(0.0, dot(fr_, fd_)*0.5 + 0.5), fk_ = mix(26.0, 3.0, material.roughness); float fz_ = pow(1.0 - max(dot(fn_, fv_), 0.0), 5.0)*(1.0 - material.roughness*0.8);
     reflectedLight.indirectSpecular += (material.specularColorBlended + (1.0 - material.specularColorBlended)*fz_)*uForgeK*(pow(fq_, fk_)*fl_*mix(0.75, 0.32, material.roughness)*fo_);`,

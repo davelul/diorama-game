@@ -116,7 +116,10 @@ const decks = BRIDGES.map((b) => {
   return { x: m.x, z: m.z, r: r - 0.2, edge: at((x, z) => { const n = P.nearest(x, z); return Math.max(n.d - ROAD_W / 2 - 0.12, b.a - n.s, n.s - b.b); }), y: at((x, z) => deckY(b, P.nearest(x, z).s)) };
 });
 export function height(x: number, z: number): number {
-  let h = ground(x, z); for (const n of decks) if (Math.abs(x - n.x) < n.r && Math.abs(z - n.z) < n.r && n.edge(x, z) <= 0) h = Math.max(h, n.y(x, z)); return h;
+  let h = ground(x, z); for (const n of decks) if (Math.abs(x - n.x) < n.r && Math.abs(z - n.z) < n.r && n.edge(x, z) <= 0) h = Math.max(h, n.y(x, z));
+  // inside the rock under the opening nobody walks; what flies in goes over the sill, not through it
+  if (z < -21.1 && Math.abs(x - CLEFT.x) < CLEFT.w + 1.4) h += (CLEFT.sill - 1.9) * smooth(-21.1, -22.8, z);
+  return h;
 }
 /** rock wall, melt, and everything past the edge */
 const solid = gridHeight((x, z) => Math.min(wallD(x, z) - 0.75, shoreD(x, z) - 0.42), 33, 29, 0.25);

@@ -109,13 +109,13 @@ function shellMaterial(engine: Engine): THREE.MeshStandardMaterial {
 export function basaltMaterial(engine: Engine): THREE.MeshStandardMaterial {
   const bank = landBank(engine); const m = new THREE.MeshStandardMaterial({ roughness: 1 }); m.name = 'basalt-columns';
   return patchMaterial(m, {
-    key: 'fbasalt3', uniforms: { ...bankUniforms(engine), uGL: { value: new THREE.Vector4(bank.layer('basalt'), 1 / 3.4, bank.layer('gravel'), 1 / 3) } },
+    key: 'fbasalt5', uniforms: { ...bankUniforms(engine), uGL: { value: new THREE.Vector4(bank.layer('basalt'), 1 / 3.4, bank.layer('gravel'), 1 / 3) } },
     vertexPars: 'attribute vec3 aTop; varying vec3 vTop; varying float vId;', vertexPos: 'vTop = aTop; vId = fract(sin(instanceMatrix[3].x*12.9898 + instanceMatrix[3].z*78.233)*43758.5453);',
     fragPars: /* glsl */`${BANK_PARS} varying vec3 vTop; varying float vId; uniform vec4 uGL; vec3 gDn; float gR, gAo;`,
     fragColor: /* glsl */`vec3 px = dFdx(vWPos), py = dFdy(vWPos), n0 = normalize(vWNrm), c, dn; float h, r, ao; vec3 q = vWPos + vec3(vId*7.0, vId*3.0, vId*11.0); lb_surf(uGL.x, uGL.y, q, px, py, n0, 1.0, 0.0, c, h, dn, r, ao);
-      float up = smoothstep(0.6, 0.95, n0.y); vec4 nz = texture2D(tLandNoise, vWPos.xz*0.23), nq = texture2D(tLandNoise, q.xz*0.5 + q.y*0.21); c = mix(vec3(0.098, 0.098, 0.116)*(0.65 + 0.7*nq.g), c, 0.28); dn *= 0.45; r = mix(0.62, r, 0.4); ao = mix(1.0, ao, 0.35); c *= mix(vec3(0.72, 0.72, 0.86), vec3(1.0, 1.0, 1.12), vId); c *= mix(0.58, 1.25, up); c = mix(c, vec3(0.26, 0.255, 0.285), up*smoothstep(0.42, 0.75, nz.g)*0.65);
+      float up = smoothstep(0.6, 0.95, n0.y); vec4 nz = texture2D(tLandNoise, vWPos.xz*0.23), nq = texture2D(tLandNoise, q.xz*0.5 + q.y*0.21); c = mix(vec3(0.060, 0.066, 0.090)*(0.6 + 0.8*nq.g), c, 0.12); dn *= 0.22; r = mix(0.80, r, 0.35); ao = mix(1.0, ao, 0.35); c *= mix(vec3(0.72, 0.72, 0.86), vec3(1.0, 1.0, 1.12), vId); c *= mix(vec3(0.80), vec3(0.34, 0.42, 0.62), smoothstep(0.8, 5.5, vWPos.y)*(1.0 - up)); c *= mix(0.9, 2.1, up); c = mix(c, vec3(0.235, 0.24, 0.285), up*smoothstep(0.42, 0.75, nz.g)*0.65);
       // joints across the column, chipped arrises
-      float jo = smoothstep(0.035, 0.0, abs(fract(vWPos.y*0.62 + vId*3.0) - 0.5))*(1.0 - up); c *= 1.0 - 0.45*jo; float ed = smoothstep(0.86, 1.0, vTop.x)*smoothstep(0.35, 0.8, nz.b + 0.25); c = mix(c, vec3(0.34, 0.34, 0.39), ed*0.6); gR = r; gDn = dn*0.9; gAo = ao*mix(0.42, 1.0, smoothstep(0.0, 1.6, vTop.y))*mix(1.0, 0.55, jo); diffuseColor.rgb = c;`,
+      float jo = smoothstep(0.035, 0.0, abs(fract(vWPos.y*0.62 + vId*3.0) - 0.5))*(1.0 - up)*step(0.55, nq.b); c *= 1.0 - 0.3*jo; float ed = smoothstep(0.86, 1.0, vTop.x)*smoothstep(0.35, 0.8, nz.b + 0.25); c = mix(c, vec3(0.34, 0.34, 0.39), ed*0.6); gR = r; gDn = dn*0.9; gAo = ao*mix(0.42, 1.0, smoothstep(0.0, 1.6, vTop.y))*mix(1.0, 0.55, jo); diffuseColor.rgb = c;`,
     fragRough: 'roughnessFactor = clamp(gR, 0.1, 1.0);', fragNormal: 'normal = normalize((viewMatrix*vec4(normalize(vWNrm) + gDn, 0.0)).xyz);',
     fragLight: 'reflectedLight.indirectDiffuse *= gAo; reflectedLight.indirectSpecular *= gAo; reflectedLight.directDiffuse *= mix(1.0, gAo, 0.4);',
   });
@@ -138,6 +138,8 @@ export function buildColumns(engine: Engine, rng: Rng): { mesh: THREE.InstancedM
     const rd = Math.min(roads[0].nearest(x, z).d, roads[1].nearest(x, z).d);
     if (s < 1.25 && s > -0.62 && !bridgeAt(x, z, -0.2)) { const g = ground(x, z); if (s < 0.25) { const f = 1 - clamp01((0.25 - s) / 0.95); if (causeway(x, z) > 0.4 && n2 < 0.42 * (1 - f) + (n < 0.42 ? 0.35 : 0)) continue; top = LAVA_Y + 0.15 + f * f * 1.45 + n2 * 0.55; if (causeway(x, z) < 0.35) top = 0.12 + n2 * 0.09; } else if (rd > 1.75) { let clear = 1; for (const p of plots) if (p.kind === 'std' && Math.hypot(p.x - x, p.z - z) < 1.95) clear = 0; if (!clear || n < 0.3 + (s - 0.25) * 0.3) continue; top = g + 0.03 + n2 * 0.13; } }
     if (w < 1.15 && w > -1.0 && z < 9 && Math.hypot((x - ADIT.x), z - ADIT.z) > 3.4 && rd > 2.1) { const lim = Math.max(1.2, topY(x, z) - 1.2), a = noise2(x * 0.23 + 11, z * 0.23) ** 1.4; const up = smooth(1.15, -0.8, w); const hh = (0.5 + 8.5 * a * up + 1.0 * n2 * up + up * 1.1) * Math.min(1, lim / 9); if (up > 0.05 && n2 < 0.96) top = Math.max(top, ground(x, z) + Math.min(hh, lim)); }
+    // the high plots stand on basalt steps
+    if (rd > 1.75) for (const p of plots) if (p.bonus === 'high') { const d = Math.hypot(p.x - x, p.z - z), g = ground(x, z), pg = ground(p.x, p.z); if (d > 2.0 && d < 4.1 && g < pg - 0.1 && g > pg - (1.5 - n2 * 0.5)) top = Math.max(top, g + 0.08 + n2 * 0.16); }
     if (top < -50) continue; const len = top + 2.4; e.set((r.next() - 0.5) * 0.03, 0, (r.next() - 0.5) * 0.03); q.setFromEuler(e); ms.push(m4().compose(new THREE.Vector3(x, top, z), q, new THREE.Vector3(R * 0.985, len, R * 0.985)));
   }
   const g = columnGeometry(), mat = basaltMaterial(engine), mesh = new THREE.InstancedMesh(g, mat, ms.length); ms.forEach((m, i) => mesh.setMatrixAt(i, m)); mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'columns'; mesh.computeBoundingSphere(); return { mesh, dispose() { g.dispose(); mat.dispose(); mesh.dispose(); } };
@@ -147,13 +149,13 @@ export function buildColumns(engine: Engine, rng: Rng): { mesh: THREE.InstancedM
 export function crystalMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.1 }); m.name = 'amethyst'; m.userData.noWet = true;
   return patchMaterial(m, {
-    key: 'amethyst2', vertexPars: 'attribute vec3 aC; varying vec3 vC; varying float vI;', vertexPos: 'vC = aC; vI = fract(sin(instanceMatrix[3].x*31.7 + instanceMatrix[3].y*11.3 + instanceMatrix[3].z*57.1)*43758.5453);',
+    key: 'amethyst3', vertexPars: 'attribute vec3 aC; varying vec3 vC; varying float vI;', vertexPos: 'vC = aC; vI = fract(sin(instanceMatrix[3].x*31.7 + instanceMatrix[3].y*11.3 + instanceMatrix[3].z*57.1)*43758.5453);',
     fragPars: /* glsl */`varying vec3 vC; varying float vI;`,
     fragColor: /* glsl */`vec3 V = normalize(cameraPosition - vWPos), N = normalize(vWNrm); float t = clamp(vC.y, 0.0, 1.0); vec3 deep = mix(vec3(0.045, 0.010, 0.13), vec3(0.09, 0.016, 0.19), vI), lite = mix(vec3(0.25, 0.10, 0.60), vec3(0.50, 0.26, 0.74), vI); float zone = 0.5 + 0.5*sin(t*22.0 + vI*9.0); diffuseColor.rgb = mix(deep, lite, smoothstep(0.15, 1.05, t + 0.06*zone)); diffuseColor.rgb *= 0.40 + 0.95*vC.x;`,
     fragRough: 'roughnessFactor = mix(0.09, 0.32, smoothstep(0.35, 0.0, vC.y));',
     fragLight: /* glsl */`vec3 V = normalize(cameraPosition - vWPos), N = normalize(vWNrm); vec4 fg = forgeField(vWPos); float fl = length(fg.xyz); vec3 fd = fg.xyz/max(fl, 1e-4); float thin = mix(0.25, 1.0, smoothstep(0.1, 1.0, vC.y));
       // light that went in the back and came out here
-      vec3 body = mix(vec3(0.22, 0.03, 0.70), vec3(0.62, 0.34, 1.0), vC.y); reflectedLight.indirectDiffuse += body*thin*mix(0.35, 1.2, vC.x)*(uForgeK*vec3(0.30, 0.55, 1.15)*fl*0.13*(0.35 + 0.65*pow(max(0.0, dot(-V, fd)*0.5 + 0.5), 2.0)) + uSunColor*gSun*0.55*pow(max(0.0, dot(-V, uSunDir)*0.5 + 0.5), 2.0) + (uSkyMid*0.5 + uSkyTop*0.4)*0.22);`,
+      vec3 body = mix(vec3(0.22, 0.03, 0.70), vec3(0.62, 0.34, 1.0), vC.y); reflectedLight.indirectDiffuse += body*thin*mix(0.35, 1.2, vC.x)*(uForgeK*vec3(0.30, 0.55, 1.15)*fl*0.13*(0.35 + 0.65*pow(max(0.0, dot(-V, fd)*0.5 + 0.5), 2.0)) + uSunColor*gSun*0.55*pow(max(0.0, dot(-V, uSunDir)*0.5 + 0.5), 2.0) + (uSkyMid*0.5 + uSkyTop*0.4)*0.22 + vec3(0.30, 0.10, 0.95)*0.5*smoothstep(0.76, 0.89, uDay)*smoothstep(1.0, 0.93, uDay)*(0.7 + 0.3*sin(uTime*0.6 + vI*40.0)));`,
   });
 }
 function crystalGeometry(): THREE.BufferGeometry { // unit crystal along +Y, height 1, radius 1, flat facets
@@ -168,10 +170,10 @@ export function buildCrystals(shell: Shell, clusters: Druse[], rng: Rng, density
   const r = rng.fork('crystals'), ms: THREE.Matrix4[] = [], up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), d = new THREE.Vector3(), j3 = (): THREE.Vector3 => new THREE.Vector3(r.gauss(), r.gauss(), r.gauss());
   const put = (p: THREE.Vector3, dir: THREE.Vector3, L: number, R: number): void => { q.setFromUnitVectors(up, d.copy(dir).normalize()); ms.push(new THREE.Matrix4().compose(p, q, new THREE.Vector3(R, L, R)).multiply(new THREE.Matrix4().makeRotationY(r.next() * 6.28))); };
   const tw = new THREE.Vector3(), side = new THREE.Vector3(); for (const s of shell.spots) {
-    if ((s.p.x < -24 && Math.abs(s.p.z - ADIT.z) < 3.3 && s.p.y < 7.4) || (s.p.x > 25 && Math.abs(s.p.z + 10) < 2.6 && s.p.y < 8)) continue;
+    if ((s.p.x < -24 && Math.abs(s.p.z - ADIT.z) < 3.3 && s.p.y < 7.4) || (s.p.x > 25 && Math.abs(s.p.z + 10) < 2.6 && s.p.y < 8) || (s.p.z < -18 && s.p.y > CLEFT.sill - 0.6 && Math.abs(Math.abs(s.p.x - CLEFT.x) - CLEFT.w) < 1.1)) continue;
     const n = noise2(s.p.x * 0.27 + s.p.y * 0.17, s.p.z * 0.27 + s.p.y * 0.25), cover = smooth(0.40, 0.95, s.k + (n - 0.5) * 0.7) * density;
     // small druse: short points shoulder to shoulder
-    for (let e = 0; e < 4; e++) if (r.next() < cover * 0.62) { const L = (0.17 + 0.36 * r.next() ** 1.6) * (0.7 + 0.6 * s.k); put(s.p.clone().addScaledVector(s.n, -0.06).addScaledVector(j3(), 0.17), tw.copy(s.n).addScaledVector(j3(), 0.42), L * 1.25, L * (0.24 + 0.1 * r.next())); }
+    for (let e = 0; e < 4; e++) if (r.next() < cover * 0.62) { const L = (0.25 + 0.44 * r.next() ** 1.6) * (0.7 + 0.6 * s.k); put(s.p.clone().addScaledVector(s.n, -0.06).addScaledVector(j3(), 0.17), tw.copy(s.n).addScaledVector(j3(), 0.42), L * 1.25, L * (0.24 + 0.1 * r.next())); }
     // sprays: one long point and its brood, leaning every which way
     if (r.next() < cover * 0.034) { const S = (0.75 + 1.55 * r.next() ** 2.2) * (0.6 + 0.55 * Math.min(1, s.p.y / 9)), lean = j3().multiplyScalar(0.55).add(new THREE.Vector3(0, 0.25, 0)), m = r.int(4, 8); lean.addScaledVector(s.n, -lean.dot(s.n));
       for (let i = 0; i < m; i++) { const f = i / m; side.copy(j3()); side.addScaledVector(s.n, -side.dot(s.n)); const L = S * (i ? 0.85 - 0.5 * f : 1.15) * (0.8 + 0.4 * r.next()); put(s.p.clone().addScaledVector(side, 0.13 * S * (i ? 1 : 0)).addScaledVector(s.n, -0.12 * S), tw.copy(s.n).add(lean).addScaledVector(side, i ? 0.5 : 0.05), L * 1.2, L * (0.115 + 0.065 * r.next())); } }
