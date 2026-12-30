@@ -105,13 +105,18 @@ function columnGeometry(h = 1): THREE.BufferGeometry {
   void h; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('aTop', new THREE.Float32BufferAttribute(t, 3)); g.setIndex(ix); return g;
 }
 /** Basalt columns along the melt and up the foot of the wall, on one honeycomb so they always fit each other. */
+/** organ pipes: bundles a few steps apart, one of them tall, the next one hardly there. 0 … 9 */
+function bundle(x: number, z: number): number {
+  const C = 4.3, I = Math.floor(x / C), J = Math.floor(z / C); let best = 0; for (let i = I - 1; i <= I + 1; i++) for (let j = J - 1; j <= J + 1; j++) { const h = (k: number): number => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); }; const d = Math.hypot(x - (i + 0.2 + 0.6 * h(1)) * C, z - (j + 0.2 + 0.6 * h(2)) * C), k = h(3), peak = k < 0.3 ? 1.2 : k < 0.62 ? 4.2 : 9; best = Math.max(best, peak * (1 - (d / 3.1) ** 2)); }
+  return best;
+}
 export function buildColumns(engine: Engine, rng: Rng): { mesh: THREE.InstancedMesh; dispose(): void } {
   const R = 0.5, dx = R * Math.sqrt(3), dz = R * 1.5; const ms: THREE.Matrix4[] = []; const e = new THREE.Euler(), q = new THREE.Quaternion(), m4 = (): THREE.Matrix4 => new THREE.Matrix4(); const r = rng.fork('columns');
   for (let j = -18 * 2; j <= 36; j++) for (let i = -36; i <= 36; i++) {
     const x = (i + (j & 1) * 0.5) * dx, z = j * dz; if (outlineSdf(BOUNDS, x, z) > -0.62) continue; const s = shoreD(x, z), w = wallD(x, z), n = noise2(x * 0.42 + 5, z * 0.42), n2 = r.next(); let top = -99;
     const rd = Math.min(roads[0].nearest(x, z).d, roads[1].nearest(x, z).d); if (inside(x, z, 0, 0.9) || inside(x, z, 1, 1.4)) continue;
     if (s < 1.25 && s > -0.62 && !bridgeAt(x, z, -0.2)) { const g = ground(x, z); if (s < 0.25) { const f = 1 - clamp01((0.25 - s) / 0.95); if (causeway(x, z) > 0.4 && n2 < 0.42 * (1 - f) + (n < 0.42 ? 0.35 : 0)) continue; top = LAVA_Y + 0.15 + f * f * 1.45 + n2 * 0.55; if (causeway(x, z) < 0.35) top = 0.12 + n2 * 0.09; } else if (rd > 1.75) { let clear = 1; for (const p of plots) if (p.kind === 'std' && Math.hypot(p.x - x, p.z - z) < 1.95) clear = 0; if (!clear || n < 0.3 + (s - 0.25) * 0.3) continue; top = g + 0.03 + n2 * 0.13; } }
-    if (w < 1.15 && w > -1.0 && z < 9 && !inside(x, z, 0, 1.5) && rd > 2.4) { const lim = Math.max(1.2, topY(x, z) - 1.2), a = noise2(x * 0.23 + 11, z * 0.23) ** 1.4; const up = smooth(1.15, -0.8, w); const hh = (0.5 + 8.5 * a * up + 1.0 * n2 * up + up * 1.1) * Math.min(1, lim / 9); if (up > 0.05 && n2 < 0.96) top = Math.max(top, ground(x, z) + Math.min(hh, lim)); }
+    if (w < 1.15 && w > -1.0 && z < 9 && !inside(x, z, 0, 1.5) && rd > 2.4) { const lim = Math.max(1.2, topY(x, z) - 1.2), up = smooth(1.15, -0.8, w); const hh = (0.35 + (bundle(x, z) + 0.9 * n2) * up) * Math.min(1, lim / 9); if (up > 0.05 && n2 < 0.96) top = Math.max(top, ground(x, z) + Math.min(hh, lim)); }
     // the high plots stand on basalt steps
     if (rd > 1.75 && Math.hypot(x - 6.9, z + 9.0) > 1.35) for (const p of plots) if (p.bonus === 'high') { const d = Math.hypot(p.x - x, p.z - z), g = ground(x, z), pg = ground(p.x, p.z); if (d > 2.0 && d < 4.1 && g < pg - 0.1 && g > pg - (1.5 - n2 * 0.5)) top = Math.max(top, g + 0.08 + n2 * 0.16); }
     if (top < -50) continue; const len = top + 2.4; e.set((r.next() - 0.5) * 0.03, 0, (r.next() - 0.5) * 0.03); q.setFromEuler(e); ms.push(m4().compose(new THREE.Vector3(x, top, z), q, new THREE.Vector3(R * 0.985, len, R * 0.985)));

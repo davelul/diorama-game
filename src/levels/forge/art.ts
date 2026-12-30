@@ -25,14 +25,14 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   const seams = (x: number, z: number): number => { const n = noise2(x * 0.15 + 9.3, z * 0.15 + 2.1), d = shoreD(x, z), r = 0.5 + 1.7 * smooth(0.5, 0.8, n); return 1 - smooth(r - 0.2, r + 0.2, d); };
   const land = buildTerrain(engine, def, {
     ground, ledge: null, macro: { a: '#f4f2ff', b: '#dcdcf2', amount: 0.4 },
-    road: { tex: 'road', color: '#e3cca4', rut: 0.4, wobble: 0.16 }, plot: { tex: 'road', color: '#9da5c6' },
+    road: { tex: 'road', color: '#e3cca4', rut: 0.4, wobble: 0.16 }, plot: { tex: 'road', color: '#8f99c0' },
     layers: [
-      { tex: 'dirt', color: '#727ca6' },
-      { tex: 'basalt', color: '#646e9a', mask: m.patches(0.05, 0.36, 0.03, 2) },
-      { tex: 'sand', color: '#8a92b4', mask: m.patches(0.06, 0.26, 0.04, 6) },
-      { tex: 'basalt', color: '#454d78', mask: (x, z) => { const d = shoreD(x, z) + (noise2(x * 0.45, z * 0.45) - 0.5) * 1.4; return 1 - smooth(1.7, 1.95, d); } },
-      { tex: 'basalt', color: '#3f4066', glow: '#ff6a1c', mask: seams },
-      { tex: 'rock', color: '#525c8a', mask: (x, z, _h, sl) => Math.max(0, Math.min(1, 1.2 - wallD(x, z)), shoreD(x, z) > 1.4 ? smooth(0.42, 0.8, sl) : 0) },
+      { tex: 'dirt', color: '#56618f' },
+      { tex: 'basalt', color: '#4b5684', mask: m.patches(0.05, 0.36, 0.03, 2) },
+      { tex: 'sand', color: '#66719e', mask: m.patches(0.06, 0.26, 0.04, 6) },
+      { tex: 'basalt', color: '#3a4270', mask: (x, z) => { const d = shoreD(x, z) + (noise2(x * 0.45, z * 0.45) - 0.5) * 1.4; return 1 - smooth(1.7, 1.95, d); } },
+      { tex: 'basalt', color: '#35355c', glow: '#ff6a1c', mask: seams },
+      { tex: 'rock', color: '#48527e', mask: (x, z, _h, sl) => Math.max(0, Math.min(1, 1.2 - wallD(x, z)), shoreD(x, z) > 1.4 ? smooth(0.42, 0.8, sl) : 0) },
     ],
   });
   const plinth = buildPlinth(engine, def, { strata: [{ tex: 'gravel', thick: 0.25, tint: '#8089b0', out: 0.04 }, { tex: 'rock', tint: '#6c76a4', thick: 2.2, out: 0.0 }, { tex: 'basalt', scale: 1.1, tint: '#565f8c', thick: 1.0, flat: 1, out: 0.08, glow: '#e8541c', bump: 1.0 }], wood: 'ebony', metal: 'copper', depth: 2.2 });
@@ -64,8 +64,8 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   const rk = { tex: 'basalt', color: '#5f6a98', terrain: land } as const, avoid = { road: 0.35, plot: 0.35, collider: 0.3 }, dry = (x: number, z: number): number => (shoreD(x, z) > 0.7 && wallD(x, z) > 0.3 ? 1 : 0);
   group.add(rocks(engine, 'boulder', scatter({ def, rng, count: 14, radius: 2.0, avoid: { ...avoid, road: 1.0, plot: 0.9 }, mask: (x, z) => dry(x, z) * (wallD(x, z) < 3.2 ? 1 : 0.12), scale: [0.8, 1.4] }), rk), rocks(engine, 'rubble', scatter({ def, rng, count: 12, radius: 1.4, avoid, mask: dry, cluster: { freq: 0.12, amount: 0.95 }, scale: [0.6, 1.2] }), rk), rocks(engine, 'stone', scatter({ def, rng, count: 34, radius: 0.6, avoid: { ...avoid, road: 0.05 }, mask: dry, cluster: { freq: 0.16, amount: 0.95 }, scale: [0.9, 1.7] }), rk));
   // kerbs: broken column ends set on their side, all the way except over the bridges
-  const other = (q: Spot): boolean => roads.every((r) => r.nearest(q.x, q.z).d > 1.62) && !bridgeAt(q.x, q.z, 0.7) && shoreD(q.x, q.z) > 0.6 && wallD(q.x, q.z) > 0.8 && !inside(q.x, q.z, 0, 0.8) && !inside(q.x, q.z, 1, 0.8);
-  group.add(rocks(engine, 'stone', along(def, rng, { every: 1.05, jitter: 0.25, off: [0.2, 0.34], scale: [1.3, 1.9] }).filter(other), { ...rk, color: '#a3acd0', seed: 'kerb' }));
+  const other = (q: Spot): boolean => noise2(q.x * 0.32 + 3, q.z * 0.32 + 8) > 0.6 && roads.every((r) => r.nearest(q.x, q.z).d > 1.62) && !bridgeAt(q.x, q.z, 0.7) && shoreD(q.x, q.z) > 0.6 && wallD(q.x, q.z) > 0.8 && !inside(q.x, q.z, 0, 0.8) && !inside(q.x, q.z, 1, 0.8);
+  group.add(rocks(engine, 'stone', along(def, rng, { every: 0.8, jitter: 0.25, off: [0.2, 0.4], scale: [1.4, 2.3], chance: 0.9 }).filter(other), { ...rk, color: '#8d97c0', seed: 'kerb' }));
   // the mountain has a weather side
   const wood: Spot[] = []; for (const l of shell.ledges) if (rng.next() < 0.16 && l.y > 8.5 && !wood.some((w) => Math.hypot(w.x - l.x, w.z - l.z) < 0.75)) wood.push({ x: l.x, y: l.y - 0.08, z: l.z, rot: rng.next() * 6.28, scale: rng.range(0.16, 0.34), nx: 0, ny: 1, nz: 0, r: rng.next() });
   group.add(plant(engine, 'spruce', wood, { snow: 0.7, lod: 2 }));

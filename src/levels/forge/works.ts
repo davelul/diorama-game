@@ -24,7 +24,7 @@ function bridges(b: Batch): void {
   }
 }
 // ------------------------------------------------------------------ ore railway on a trestle along the east wall
-const RAIL: V3[] = [[29.0, 4.3, -11.4], [27.6, 4.2, -8.6], [26.95, 4.0, -4.5], [27.0, 3.7, 0.5], [27.35, 3.3, 6], [27.6, 2.95, 12], [27.35, 2.75, 17], [26.6, 2.65, 20.4]];
+const RAIL: V3[] = [[29.0, 4.3, -11.4], [27.6, 4.2, -8.6], [26.95, 4.0, -4.5], [27.0, 3.7, 0.5], [27.35, 3.3, 6], [27.6, 3.0, 11], [27.5, 2.9, 13.4]];
 const railCurve = new THREE.CatmullRomCurve3(RAIL.map((p) => new THREE.Vector3(...p)));
 function railway(b: Batch): void {
   const L = railCurve.getLength(), n = Math.round(L / 0.62), p = new THREE.Vector3(), t = new THREE.Vector3(); const pts = Array.from({ length: 41 }, (_, i) => railCurve.getPointAt(i / 40)), tan = Array.from({ length: 41 }, (_, i) => railCurve.getTangentAt(i / 40));
