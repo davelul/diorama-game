@@ -51,6 +51,7 @@ export class Bot {
     this.t -= 1 / 30; if (this.t > 0) { this.steer(s); return out; } this.t = this.skill.react * this.r.range(0.8, 1.2); const K = this.skill, r = this.r;
     if (s.draft) this.draft(s, out);
     if (K.idle) { this.idle(s, out); return out; }
+    this.watch(s);
     // ---- look around
     let close = 0, n8 = 0, lead: (typeof s.enemies)[0] | null = null, lv = 1e9, nearest = 1e9, nx = 0, nz = 0; for (const e of s.enemies) {
       if (e.flags & 32) continue; const d = Math.hypot(e.x - h.x, e.z - h.z); if (d < 2.4 + ENEMIES[e.type].radius && e.alt < 1.8) close++; if (d < 9) n8++; if (d < nearest) { nearest = d; nx = e.x; nz = e.z; }
@@ -79,17 +80,21 @@ export class Bot {
       if (n8 >= (h.hero === 'flint' ? 3 : 4) || (s.bossId && nearest < 9)) { if (h.qCd <= 0 && r.chance(K.cast)) out.push({ t: 'q' }); }
       if (h.rCharge >= 1 && r.chance(K.cast * 0.6)) { const crowd = n8 >= 7 || s.bossId > 0 || lv < 14 || (h.hero === 'naal' && s.lampHp < s.lampMaxHp * 0.7); if (crowd) out.push({ t: 'r' }); }
     }
-    if (!wave && !s.draft && K.early && s.buildT > 1 && s.towers.length > 0 && s.gold < 60 && s.lampHp > s.lampMaxHp * 0.6) out.push({ t: 'ready', on: true }); else if (!wave && s.buildT < 0) out.push({ t: 'ready', on: true });
-    if (wave && s.canCall && K.early && !s.draft && !s.bossId && s.lampHp > s.lampMaxHp * 0.5 && !pour && s.waveLeft <= 3) out.push({ t: 'ready', on: true });
+    if (!wave && !s.draft && K.early && s.buildT > 1 && s.towers.length > 0 && s.gold < 60 && this.ease(s)) out.push({ t: 'ready', on: true }); else if (!wave && s.buildT < 0) out.push({ t: 'ready', on: true });
+    if (wave && s.canCall && K.early && !s.draft && !s.bossId && !pour && s.gold < 60 && this.ease(s)) out.push({ t: 'ready', on: true });
     this.mind = goal; this.input.pour = pour; this.steer(s); return out;
   }
+  /** How far they got in the last wave, 0..1. The next one is called early only when it was not far, and never before a big one. */
+  private far = 0; private farNow = 0; private farW = 0;
+  private ease(s: GameState): boolean { const big = s.nextWave.some((g) => ENEMIES[g.enemy].cost >= 12); return Math.max(this.far, s.phase === 'wave' ? this.farNow : 0) < 0.62 && !big && s.lampHp > s.lampMaxHp * 0.6; }
+  private watch(s: GameState): void { if (s.wave !== this.farW) { this.farW = s.wave; this.far = this.farNow; this.farNow = 0; } for (const e of s.enemies) if (!(e.flags & 65536)) { const p = e.alt > 0.5 ? null : this.paths[e.path]; if (p) this.farNow = Math.max(this.farNow, e.s / p.length); else this.farNow = Math.max(this.farNow, 1 - Math.hypot(e.x - this.def.lamp.x, e.z - this.def.lamp.z) / 40); } }
   /** One watchtower at the plot nearest to the start, then a long look at the scenery. */
   private idle(s: GameState, out: Command[]): void {
     const h = s.heroes[this.slot]; this.mind = null; this.input = { mx: 0, mz: 0, pour: false, focus: 0 }; if (s.phase === 'build' && s.buildT < 0) out.push({ t: 'ready', on: true }); if (s.towers.length) return; let b = 0, bd = 1e9; this.def.plots.forEach((p, i) => { const d = (p.x - this.def.spawn.x) ** 2 + (p.z - this.def.spawn.z) ** 2; if (p.kind === 'std' && d < bd) { bd = d; b = i; } });
     if (h.nearPlot === b) { if (s.plots[b].want !== 'watch') out.push({ t: 'select', plot: b, tower: 'watch' }); this.input.pour = true; } else { this.mind = this.def.plots[b]; this.steer(s); }
   }
   /** Wedged somewhere? Step aside for a moment. */
-  private stuck = 0; private aside = 0; private sx = 0; private sz = 0;
+  private draftAt = -1; private readT = 0; private stuck = 0; private aside = 0; private sx = 0; private sz = 0;
   private steer(s: GameState): void { const h = s.heroes[this.slot], g = this.mind; if (!g || this.input.pour) { this.input.mx = this.input.mz = 0; return; } const d = this.nav.dir(h.x, h.z, g.x, g.z); if (d.d < 0.7) { this.input.mx = this.input.mz = 0; return; } if (this.aside > 0) { this.aside--; this.input.mx = Math.cos(this.lane + s.tick * 0.002 + this.stuck); this.input.mz = Math.sin(this.lane + s.tick * 0.002 + this.stuck); return; } if (Math.hypot(h.x - this.sx, h.z - this.sz) > 0.4) { this.sx = h.x; this.sz = h.z; this.stuck = 0; } else if (++this.stuck > 25) { this.aside = 12; this.stuck = this.r.range(0, 6); this.sx = h.x + 9; }
     this.input.mx = d.x; this.input.mz = d.z; }
   /** Where to wait: by the road, about where the towers are. */
@@ -108,7 +113,7 @@ export class Bot {
     void towerStats; return best;
   }
   private draft(s: GameState, out: Command[]): void {
-    const d = s.draft!; if (d.picked[this.slot] !== null || !d.options[this.slot]?.length) return; if (d.t < 0 && this.skill.react > 0 && s.tick % 60) return; let b = '', bv = -1; const h = s.heroes[this.slot];
+    const d = s.draft!; if (d.picked[this.slot] !== null || !d.options[this.slot]?.length) return; if (this.draftAt !== d.round) { this.draftAt = d.round; this.readT = s.tick + 90; } if (s.tick < this.readT) return; let b = '', bv = -1; const h = s.heroes[this.slot];
     for (const id of d.options[this.slot]) { const c = CHARMS[id]; if (!c || (this.avoid.includes(id) && b)) continue; let v = 1 + c.rarity * 0.5 + (c.tags.includes('bow') ? 0.5 : 0) + (c.kind === 'evolution' ? 0.7 : 0) + (c.kind === 'partner' ? 0.4 * Math.min(3, s.towers.filter((t) => c.towers!.includes(t.type)).length) : 0) + this.r.range(0, 0.6);
       if (c.kind === 'coin' && s.wave > s.waves * 0.5) v *= 0.5; if (c.tags.includes('steady') && this.skill.dodge > 0.5) v *= 0.85; v *= 1 + 0.12 * charmCount(h.charms, id); if (this.skill.build < 0.8) v = this.r.next(); if (v > bv) { bv = v; b = id; } }
     if (b) out.push({ t: 'charm', id: b });

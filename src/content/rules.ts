@@ -5,7 +5,7 @@ export const RULES = {
   /** seconds of calm before the first wave, and before every later one */ firstBuild: 20, build: 25,
   lampHp: 100,
   /** a wave called early pays this much gold per second saved */ earlyPerSec: 1.1,
-  /** gold for clearing wave w: base + per·w; perfect waves add */ clearBase: 26, clearPer: 5, perfect: 15,
+  /** gold for clearing wave w: base + per·w; perfect waves add */ clearBase: 14, clearPer: 2.5, perfect: 10,
   /** refund share when selling */ sell: 0.75,
   /** charm drafts: after the first wave, then after every third; a felled mini-boss adds one more */ draftFirst: 1, draftEvery: 3, draftTime: 45, rerollCost: 20, rerollStep: 20, options: 3,
   /** share of the price one hero pours per second, and the floor in coins per second */ pourShare: 0.75, pourMin: 45,

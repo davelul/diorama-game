@@ -10,7 +10,7 @@ import type { Branch, TowerId } from '@/sim/types';
 import { standIn } from './layouts';
 
 const g = (enemy: WaveGroup['enemy'], count: number, every: number, at: number): WaveGroup => ({ enemy, count, every, at, path: 0 });
-const TRAFFIC: Record<string, WaveGroup[]> = {
+export const TRAFFIC: Record<string, WaveGroup[]> = {
   mixed: [g('beetle', 16, 0.6, 0), g('silverfish', 20, 0.2, 5), g('dustbunny', 9, 0.8, 9), g('ant', 20, 0.26, 14), g('larva', 7, 0.8, 18), g('pillbug', 7, 0.9, 21)],
   swarm: [g('silverfish', 40, 0.16, 0), g('ant', 40, 0.2, 7), g('silverfish', 40, 0.16, 15), g('ant', 30, 0.2, 21)],
   armour: [g('pillbug', 14, 0.7, 0), g('stag', 2, 2, 6), g('pillbug', 12, 0.7, 12), g('stag', 2, 2, 18)],

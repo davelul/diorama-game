@@ -6,6 +6,7 @@
  *     [--only watch,pins|none] [--ban leyden] [--fav lens:5]   restrict or bias what the bots build     [--alltowers]
  *     [--lamp 0]  how keen the bots are on the Lamp's steps   [--value charms|perks|id,id [--tune 1.5]]  what single upgrades are worth: the same runs with and without
  *     [--waves] [--towers] [--hero] [--charms]   extra tables    [--noearly]   [--threads 3]   [--json out.json]
+ *     [--pick charms|general|evo|perks|id,id [--seeds 2] [--heroes linnea]]  how much stronger one upgrade makes a halfway board, in percent (quiet; money not included)
  *     [--range [--gold 1800]]  firing range: strength of every tower at equal cost
  *     [--lint]  how much of every road and air route heroes and towers can reach on the real layouts
  *     [--fit [--target 0.8] [--write]]  finds the pest health at which the competent bot wins that often (default: 98 % on the first diorama, down to 90 % from the sixth, averaged with 45 % for the mediocre bot); --write stores it as `tune` in src/content/rosters.ts

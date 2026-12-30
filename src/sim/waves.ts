@@ -37,8 +37,10 @@ export function composeWave(roster: Roster, w: number, waveCount: number, diffic
   let budget = WAVE.budget * countScale(w, roster.threat, difficulty, players, waveCount, mods) * THEME_SIZE[theme] * r.range(0.94, 1.06);
   if (w > 1 && !isFinal && roster.miniboss && ((w - 2) % waveCount) + 1 === roster.miniboss.wave) budget *= 0.85;   // a breather after the big one
   const span = Math.min(WAVE.spanMax, WAVE.span + WAVE.spanPer * Math.min(w, 14)); const groups: WaveGroup[] = [];
-  const routes = w === 1 ? 1 : w < 4 ? Math.min(2, nP) : nP; const first = r.int(0, nP - 1);
-  const road = (k: number): number => (first + (k % routes)) % nP, sky = (k: number): number => (first + k) % nA;
+  const routes = w === 1 ? 1 : w < 4 ? Math.min(2, nP) : nP;
+  // every wave has a main road that takes about half of it, and the next wave has another: something to look at the preview for, and no corner of a diorama that never sees a pest
+  const first = (hashStr(`${seed}:roads`) + w) % nP, TURN = [0, 1, 0, 2, 0, 1, 0, 2];
+  const road = (k: number): number => (first + (TURN[k % 8] % routes)) % nP, sky = (k: number): number => (first + k) % nA;
   const eliteOdds = w < 3 ? 0 : Math.min(0.6, (D.elite + mods.elite) * (0.6 + w * 0.07));
   /** `share` of the budget as one group */
   const add = (enemy: EnemyId, share: number, at: number, every: number, k: number, min = 1): void => {
@@ -68,6 +70,10 @@ export function composeWave(roster: Roster, w: number, waveCount: number, diffic
   if (mods.moths > 0) { const n = Math.max(2, Math.round((budget * mods.moths) / ENEMIES.moth.cost)); groups.push({ enemy: 'moth', count: n, every: 0.6, at: span * 0.3, path: sky(1) }); }
   if (mods.thieves > 0 && w > 1) { const n = Math.max(1, Math.round((budget * mods.thieves) / ENEMIES.earwig.cost)); groups.push({ enemy: 'earwig', count: n, every: 1.6, at: span * 0.35, path: road(1) }); }
   if (difficulty === 'calm' && w === 1) for (const g of groups) g.every *= 1.4;
+  // the slow ones set out first, so that nobody waits for a lone straggler at the end
+  for (const g of groups) if (!isBoss(g.enemy)) g.at *= Math.max(0.35, Math.min(1, ENEMIES[g.enemy].speed / 2.3));
+  // the third wave always has a fine specimen in it: worth a detour
+  if (w === 3 && !groups.some((g) => g.elite)) { const g = groups.filter((q) => ENEMIES[q.enemy].cost >= 0.9 && !isFlyer(q.enemy))[0]; if (g) g.elite = 1; }
   groups.sort((a, b) => a.at - b.at);
   return { groups, theme, boss: theme === 'boss' ? roster.boss.enemy : theme === 'miniboss' ? roster.miniboss.enemy : null, hp: hpScale(w, roster.threat, difficulty, players, waveCount, mods) * (o.tune ?? 1) };
 }
