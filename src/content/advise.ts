@@ -31,6 +31,12 @@ const ANSWER: Record<Trouble, [TowerId, L][]> = {
   jam: [['lens', l('it finishes them before they have aimed.', 'det gjør dem ferdig før de har siktet.')], ['toybox', l('soldiers hold them where the others can reach.', 'soldatene holder dem der de andre rekker til.')], ['thimble', l('it reaches them where they stand and spit.', 'den når dem der de står og spytter.')]],
   big: [['lens', l('the longer it looks, the hotter it gets.', 'jo lenger det ser, jo varmere blir det.')], ['globe', l('it gives everything else more time.', 'den gir alt det andre bedre tid.')], ['thimble', l('a flatiron makes an impression.', 'et strykejern gjør inntrykk.')], ['musicbox', l('everyone nearby works faster.', 'alle i nærheten jobber fortere.')]],
 };
+/** Alone at the table, another figure is something new to try: who struggles with what, and who does not. */
+const FIGURE: Partial<Record<Trouble, [from: HeroId[], to: HeroId, L]>> = {
+  air: [['saga'], 'linnea', l('Saga has to jump for what flies. Linnea does not.', 'Saga må hoppe etter det som flyr. Det slipper Linnea.')],
+  shell: [['linnea', 'flint', 'naal', 'saga'], 'rune', l('Rune writes straight through shells. A thought for next time.', 'Rune skriver tvers gjennom skall. En tanke til neste gang.')],
+  crowd: [['linnea'], 'saga', l('Saga sweeps a whole crowd at a time. A thought for next time.', 'Saga feier en hel flokk om gangen. En tanke til neste gang.')],
+};
 /** Bosses come one at a time and by name. */
 const BIG: Partial<Record<EnemyId, L>> = { spider: l('The House Spider', 'Husedderkoppen'), centipede: l('The Centipede', 'Skolopenderen'), mouse: l('The Mouse', 'Musa'), hawkmoth: l("The Death's-Head Hawkmoth", 'Dødninghodet') };
 
@@ -58,7 +64,7 @@ export function advise(s: GameState, profile: Profile, def?: Pick<LevelDef, 'plo
   }
   // ---- one habit
   const habits: [number, Advice][] = []; const add = (w: number, a: Advice): void => { habits.push([w, a]); }; const share = (s.wave - 1) / Math.max(1, s.waves), std = s.towers.filter((t) => TOWERS[t.type].plot === 'std'), cheapest = Math.min(...have.filter((t) => TOWERS[t].plot === 'std').map((t) => towerCost(s, t)), ...s.towers.filter((t) => t.level < 3).map((t) => upgradeCost(s, t)));
-  if (s.gold >= Math.max(90, cheapest * 1.5)) add(9, { text: fill(l('You had {n} coins left. They do nothing in the purse.', 'Du hadde {n} mynter igjen. De gjør ingenting i pungen.'), { n: String(Math.floor(s.gold)) }) });
+  if (s.gold >= Math.max(90, cheapest * 1.5)) add(10, { text: fill(l('You had {n} coins left. They do nothing in the purse.', 'Du hadde {n} mynter igjen. De gjør ingenting i pungen.'), { n: String(Math.floor(s.gold)) }) });
   if (def) { const v = plotViews(def), taken = new Set(s.towers.map((t) => t.plot)), order = v.map((x, i) => [x, i]).filter(([x]) => x > 0).sort((a, b) => b[0] - a[0]); const free = order.find(([, i]) => !taken.has(i)), poor = std.filter((t) => free && v[t.plot] < free[0] * 0.7).length; if (free && poor && order.indexOf(free) < Math.max(3, order.length * 0.4)) add(8, { plot: free[1], text: l('One of the best plots stood empty: it sees more of the road than some you used.', 'En av de beste tomtene sto tom: den ser mer av veien enn flere du brukte.') });
     if (s.stats.mechs === 0 && s.wave > 3 && def.mechs.some((m) => m.kind === 'interact')) add(4.5, { text: l('The mechanism was never pulled. Wait until the road is full, then do.', 'Mekanismen ble aldri brukt. Vent til veien er full, og bruk den da.') }); }
   const crowd = [...new Set(std.map((t) => t.type))].map((t) => [t, sameKind(s, t)] as const).sort((a, b) => b[1] - a[1])[0]; if (crowd && crowd[1] >= 4 && crowd[1] > std.length * 0.6) add(7, { tower: crowd[0], text: fill(l('{n} of the same kind: each one more costs more. Another kind is cheaper, and sees other things.', '{n} av samme slag: hvert nytt blir dyrere. Et annet slag er billigere og ser andre ting.'), { n: String(crowd[1]) }) });
@@ -68,6 +74,8 @@ export function advise(s: GameState, profile: Profile, def?: Pick<LevelDef, 'plo
   if (kind === 'jam' && s.stats.freed < 2) add(6.2, { enemy: 'weevil', text: l('Stand beside a tower that is stuck, and it comes loose much sooner.', 'Stå ved siden av et tårn som sitter fast, så løsner det mye før.') });
   const stars = benchStars(profile), free = Object.values(PERKS).filter((p) => p && canBuyPerk(p.id, profile.perks, stars)); if (free.length) { const spare = stars - perksCost(profile.perks); add(spare > 2 ? 8.5 : 5, { text: fill(l('There is something for you at the workbench: {n} to spend.', 'Det ligger noe til deg på arbeidsbenken: {n} å bruke.'), { n: spare === 1 ? l('one star', 'én stjerne') : l(`${spare} stars`, `${spare} stjerner`) }) }); }
   if (share < 0.45 && s.mode === 'campaign' && s.difficulty !== 'calm') add(4, { text: s.difficulty === 'infestation' ? l('Proper is the same evening with fewer guests. No shame in it.', 'Ordentlig er samme kveld med færre gjester. Ingen skam i det.') : l('Calm is the same evening with fewer guests. It still counts.', 'Rolig er samme kveld med færre gjester. Den teller likevel.') });
+  const only = s.heroes.length === 1 ? s.heroes[0].hero : '', other = kind && FIGURE[kind]; if (other && only && other[0].includes(only)) add(5.8, { hero: other[1], text: other[2] });
   if (!habits.length) add(1, { text: l('Build where the road bends. A tower there sees the same pests twice.', 'Bygg der veien svinger. Et tårn der ser de samme skadedyrene to ganger.') });
-  habits.sort((a, b) => b[0] - a[0]); for (const [, a] of habits) if (out.length < 3) out.push(a); return out.slice(0, 3);
+  // of those that matter about as much, not the same one every evening
+  habits.sort((a, b) => b[0] - a[0]); const near = habits.filter(([w]) => w > habits[0][0] - 1.2), first = near[Math.abs(s.seed) % near.length]; for (const h of [first, ...habits.filter((x) => x !== first)]) if (out.length < 3) out.push(h[1]); return out;
 }

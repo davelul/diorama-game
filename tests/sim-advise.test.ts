@@ -33,5 +33,6 @@ describe('advise', () => {
   it('never recommends what cannot be had, now or next', () => {
     for (const e of Object.keys(ENEMIES) as EnemyId[]) for (let n = 0; n < 6; n++) { const a = advise(lost({ [e]: 40 }, (s) => { s.unlocked = towersAfter(n); }), cleared(n)); const next = Math.min(...(Object.keys(TOWERS) as TowerId[]).map((t) => TOWERS[t].unlock).filter((u) => u > n)); for (const x of a) if (x.tower) expect(TOWERS[x.tower].unlock, `${e} ${n} ${x.tower}`).toBeLessThanOrEqual(next); }
   });
+  it('suggests another figure to somebody who is alone, when there is one who would mind less', () => { const s = lost({ moth: 30 }, (q) => { q.heroes[0].hero = 'saga'; }), p = cleared(0); const seen = (): (string | undefined)[] => [1, 2, 3, 4, 5, 6].flatMap((seed) => { s.seed = seed; return advise(s, p).map((a) => a.hero); }); expect(seen()).toContain('linnea'); s.heroes[0].hero = 'linnea'; expect(seen().some(Boolean)).toBe(false); });
   it('sees coins in the purse, and has nothing to say after a victory', () => { const s = lost({ ant: 10 }); s.gold = 400; expect(advise(s, cleared(2)).some((a) => a.text.en.includes('400 coins'))).toBe(true); s.phase = 'victory'; expect(advise(s, cleared(2))).toEqual([]); });
 });
