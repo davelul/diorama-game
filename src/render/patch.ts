@@ -1,0 +1,95 @@
+/**
+ * Composable shader patches on top of MeshStandard/MeshPhysicalMaterial.
+ * Several systems (triplanar textures, wind, wetness, caustics, hit-flash...) can add code to the same material without fighting over onBeforeCompile.
+ *
+ * Always available in patched materials:
+ *   vertex:   `vWPos`, `vWNrm` varyings are written for you (world space, after your displacement)
+ *   fragment: `vWPos`, `vWNrm`, all shared uniforms `U` (uTime, uSunDir, ...)
+ */
+import * as THREE from 'three';
+import { U } from './shared';
+
+export interface Patch {
+  /** unique cache key; include option values that change the generated code */
+  key: string;
+  uniforms?: Record<string, THREE.IUniform>;
+  defines?: Record<string, string | number>;
+  vertexPars?: string;
+  /** after beginnormal_vertex: may modify `objectNormal` */
+  vertexNormal?: string;
+  /** after begin_vertex: may modify `transformed` (object space) */
+  vertexPos?: string;
+  fragPars?: string;
+  /** after color_fragment: may modify `diffuseColor` */
+  fragColor?: string;
+  /** after metalnessmap_fragment: may modify `roughnessFactor`, `metalnessFactor` */
+  fragRough?: string;
+  /** after normal_fragment_maps: may modify view-space `normal` */
+  fragNormal?: string;
+  /** after emissivemap_fragment: may modify `totalEmissiveRadiance` */
+  fragEmissive?: string;
+  /** after lights_fragment_end: may modify `reflectedLight` */
+  fragLight?: string;
+  /** before opaque_fragment: may modify `outgoingLight` */
+  fragOut?: string;
+}
+
+const SHARED_DECL = /* glsl */`
+uniform float uTime; uniform vec4 uWind; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uDay; uniform float uNight;
+uniform float uWetness; uniform float uCloud; uniform float uWaterY; uniform sampler2D tCaustics; uniform vec4 uCausticsRect; uniform sampler2D tWater;
+uniform vec3 uSkyTop; uniform vec3 uSkyMid; uniform vec3 uSkyLow;
+`;
+const SHARED_KEYS = ['uTime', 'uWind', 'uSunDir', 'uSunColor', 'uDay', 'uNight', 'uWetness', 'uCloud', 'uWaterY', 'tCaustics', 'uCausticsRect', 'tWater', 'uSkyTop', 'uSkyMid', 'uSkyLow'] as const;
+
+const join = (ps: Patch[], k: keyof Patch): string => ps.map((p) => (p[k] ? `{ ${p[k]} }\n` : '')).join('');
+const raw = (ps: Patch[], k: keyof Patch): string => ps.map((p) => p[k] ?? '').join('\n');
+
+/** Global patches applied to every patched material (cloud shadows, wetness, caustics...). Filled by the render module. */
+export const GLOBAL_PATCHES: Patch[] = [];
+
+export function patchMaterial<T extends THREE.Material>(mat: T, ...patches: Patch[]): T {
+  const all = (): Patch[] => [...patches, ...((mat.userData.noGlobal as boolean) ? [] : GLOBAL_PATCHES)];
+  mat.userData.patches = patches;
+  mat.onBeforeCompile = (sh) => {
+    const ps = all();
+    for (const k of SHARED_KEYS) sh.uniforms[k] = U[k];
+    for (const p of ps) { if (p.uniforms) Object.assign(sh.uniforms, p.uniforms); if (p.defines) Object.assign((sh as any).defines ??= {}, p.defines); }
+    let v = sh.vertexShader, f = sh.fragmentShader;
+    v = v.replace('#include <common>', `#include <common>\n${SHARED_DECL}\nvarying vec3 vWPos; varying vec3 vWNrm;\n${raw(ps, 'vertexPars')}`);
+    v = v.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${join(ps, 'vertexNormal')}`);
+    v = v.replace('#include <begin_vertex>', `#include <begin_vertex>\n${join(ps, 'vertexPos')}`);
+    v = v.replace('#include <project_vertex>', /* glsl */`#include <project_vertex>
+      { vec4 wp_ = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          wp_ = instanceMatrix * wp_;
+        #endif
+        vWPos = (modelMatrix * wp_).xyz;
+        #ifdef HAS_NORMAL_
+          vWNrm = inverseTransformDirection(transformedNormal, viewMatrix);
+        #else
+          vWNrm = vec3(0.0, 1.0, 0.0);
+        #endif
+      }`);
+    if (v.includes('#include <defaultnormal_vertex>')) v = '#define HAS_NORMAL_\n' + v;
+    f = f.replace('#include <common>', `#include <common>\n${SHARED_DECL}\nvarying vec3 vWPos; varying vec3 vWNrm;\n${raw(ps, 'fragPars')}`);
+    f = f.replace('#include <color_fragment>', `#include <color_fragment>\n${join(ps, 'fragColor')}`);
+    f = f.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${join(ps, 'fragRough')}`);
+    f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${join(ps, 'fragNormal')}`);
+    f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${join(ps, 'fragEmissive')}`);
+    f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${join(ps, 'fragLight')}`);
+    f = f.replace('#include <opaque_fragment>', `${join(ps, 'fragOut')}\n#include <opaque_fragment>`);
+    sh.vertexShader = v; sh.fragmentShader = f;
+  };
+  mat.customProgramCacheKey = () => all().map((p) => p.key).join('|');
+  return mat;
+}
+
+/** Depth material carrying the same vertex displacement (and alpha test via fragColor when `alpha`), so shadows match wind/animation.
+ *  Assign to mesh.customDepthMaterial. */
+export function depthMaterialFor(src: THREE.Material): THREE.MeshDepthMaterial {
+  const d = new THREE.MeshDepthMaterial({ side: src.side });
+  const ps = ((src.userData.patches as Patch[]) ?? []).filter((p) => p.vertexPos).map((p) => ({ key: p.key + '#d', uniforms: p.uniforms, defines: p.defines, vertexPars: p.vertexPars, vertexPos: p.vertexPos }));
+  d.userData.noGlobal = true;
+  patchMaterial(d, ...ps);
+  return d;
+}
