@@ -83,7 +83,7 @@ export const COVE: SceneScore = {
   form: {
     build: 'I:- A:harp H:flute,harp=cnt I:- A2:fiddle B:reed B2:flute,fiddle/h H2:mbox,low=cnt C:low,harp=cnt I:- A:mbox A2:harp,flute/h H:reed,harp=cnt B:dulc',
     wave: 'A:fiddle H:fiddle,flute,low=cnt H2:fiddle,whistle,reed=cnt B:flute,reed=cnt A2:reed,fiddle/h C:horn,harp=cnt H:whistle,ens,horn=cnt H2:ens,fiddle,horn=cnt A:flute,low=cnt B2:fiddle,low=cnt A2:dulc,fiddle/h H^2:fiddle,ens,horn=cnt H2^2:ens,flute,fiddle/h,horn=cnt C:fiddle,low=cnt',
-    boss: 'X:horn,low=cnt X2:fiddle,horn=cnt X:fiddle,horn,reed=cnt X2:fiddle,flute/h,horn=cnt', draft: 'S:mbox S:harp',
+    boss: 'X:horn,low=cnt X2:fiddle,horn=cnt X:fiddle,horn,reed=cnt X2:fiddle,flute/h,horn=cnt X^1:horn,low=cnt X2^1:ens,fiddle/h,horn=cnt', draft: 'S:mbox S:harp',
   },
 };
 
@@ -166,7 +166,7 @@ export const MILL: SceneScore = {
   form: {
     build: 'I:- A:pizz H:clar,celesta=cnt I:- A2:flute B:ocarina B2:celesta,clar/h H2:flute,chal=cnt I:- C:viola A:dulc H:ocarina,chal=cnt B:marimba A2:celesta,flute/h B2:clar',
     wave: 'A:flute H:flute,clar/h,cello=cnt H2:ens,flute,cello=cnt B:clar,cello=cnt B2:violin,flute/h A2:dulc,flute C:violin,cello=cnt H:clar,ens,horn=cnt H2:flute,ens,horn=cnt A:marimba,pizz/h A2:ocarina,clar/h C:flute,violin/h,chal=cnt H^2:ens,flute,horn=cnt H2^2:ens,flute,clar/h,horn=cnt B:horn,flute=cnt',
-    boss: 'X:horn,cello=cnt X2:violin,dulc/h X:violin,horn,cello=cnt C:dulc,violin/h X2:flute,violin/h,horn=cnt', draft: 'S:celesta S:ocarina',
+    boss: 'X:horn,cello=cnt X2:violin,dulc/h X:violin,horn,cello=cnt C:dulc,violin/h X2:flute,violin/h,horn=cnt X^1:ens,horn,cello=cnt X2^1:violin,dulc/h,horn=cnt', draft: 'S:celesta S:ocarina',
   },
 };
 
@@ -248,7 +248,7 @@ export const STAVE: SceneScore = {
   form: {
     build: 'I:- A:viola H:glass,harp=cnt I:- B:flute A2:felt C:harp=cnt H2:viola,piano=cnt I:- A:flute B2:viola,glass=cnt C:mbox H:piano,viola=cnt A2:glass,harp=cnt',
     wave: 'A:violin H:ens,choir,viola=cnt H2:ens,violin,horn=cnt A2:fiddle,viola/h B:flute,viola=cnt B2:horn,choir,viola=cnt C:glass,horn=cnt H:fiddle,ens,horn=cnt H2:ens,flute,aah,horn=cnt A:horn,choir B:violin,glass,viola=cnt A2:piano,violin/h H^2:ens,violin,horn=cnt H2^2:ens,aah,violin/h,horn=cnt',
-    boss: 'X:horn,viola=cnt X2:fiddle,horn=cnt X:choir,horn,violin X2:violin,fiddle/h,horn=cnt', draft: 'S:glass S:harp',
+    boss: 'X:horn,viola=cnt X2:fiddle,horn=cnt X:choir,horn,violin X2:violin,fiddle/h,horn=cnt X^1:ens,horn,viola=cnt X2^1:ens,violin,horn=cnt', draft: 'S:glass S:harp',
   },
 };
 
@@ -329,6 +329,6 @@ export const AURORA: SceneScore = {
   form: {
     build: 'I:- A:celesta H:piano,glass=cnt I:- B:glass A2:mbox H2:harp,viola=cnt I:- B2:harp A:felt,glass=cnt H:celesta,viola=cnt B:violin,celesta=cnt',
     wave: 'A:mbox,viola=cnt H:ens,celesta,viola=cnt H2:ens,violin,horn=cnt B:glass,harp=cnt A2:violin,viola=cnt B2:celesta,viola=cnt H:piano,aah,viola=cnt H2:ens,aah,horn=cnt A:choir,celesta A2:harp,glock B:violin,choir=cnt H^2:ens,violin,horn=cnt H2^2:ens,aah,violin/h,horn=cnt B2:horn,glass=cnt',
-    boss: 'X:horn,viola=cnt X2:violin,horn=cnt X:choir,horn,viola=cnt X2:violin,choir/h,horn=cnt', draft: 'S:celesta S:glass',
+    boss: 'X:horn,viola=cnt X2:violin,horn=cnt X:choir,horn,viola=cnt X2:violin,choir/h,horn=cnt X^1:ens,horn,viola=cnt X2^1:ens,violin,horn=cnt', draft: 'S:celesta S:glass',
   },
 };

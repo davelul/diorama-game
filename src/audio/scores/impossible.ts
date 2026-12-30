@@ -72,7 +72,7 @@ export const FORGE: SceneScore = {
   form: {
     build: 'I:- A:tongue H:horn,viola=cnt I:- A2:felt B:viola H2:piano,viola=cnt I:- A:horn B:dulc,viola=cnt H:dulc,horn=cnt',
     wave: 'A:horn,viola=cnt H:brass,ens,low=cnt H2:brass,ens,low=cnt B:violin,viola=cnt A2:horn,low/h A:dulc,viola=cnt H:ens,piano,horn=cnt H2:ens,brass,horn=cnt B:choir,horn=cnt A2:viola,violin A:low,horn H^2:brass,ens,low=cnt H2^2:brass,ens,violin/h,low=cnt B:horn,violin/h A2:tongue,horn=cnt',
-    boss: 'X:low,viola=cnt X2:horn,violin,viola=cnt X:choir,low,horn=cnt X2:dulc,violin,horn=cnt', draft: 'S:felt S:tongue',
+    boss: 'X:low,viola=cnt X2:horn,violin,viola=cnt X:choir,low,horn=cnt X2:dulc,violin,horn=cnt X^1:ens,low,viola=cnt X2^1:ens,horn=cnt', draft: 'S:felt S:tongue',
   },
 };
 
@@ -146,7 +146,7 @@ export const AQUARIUM: SceneScore = {
   form: {
     build: 'I:- A:tongue H:piano,glass=cnt I:- B:glass A2:harp H2:vib,glass=cnt I:- A:choir B:celesta,glass=cnt A2:mbox H:harp,viola=cnt',
     wave: 'A:tongue,viola=cnt H:ens,vib,viola=cnt H2:ens,viola,horn=cnt A2:glass,tongue=cnt B:viola,choir=cnt A:mbox,viola=cnt H:piano,aah,viola=cnt H2:ens,aah,horn=cnt A2:flute,viola=cnt B:harp,glass=cnt A:choir,tongue A2:viola,flute/h H^2:ens,vib,horn=cnt H2^2:ens,aah,horn=cnt B:celesta,horn=cnt',
-    boss: 'X:horn,viola=cnt X2:viola,horn=cnt X:choir,horn,viola=cnt X2:glass,flute,horn=cnt', draft: 'S:glass S:tongue',
+    boss: 'X:horn,viola=cnt X2:viola,horn=cnt X:choir,horn,viola=cnt X2:glass,flute,horn=cnt X^1:ens,horn,viola=cnt X2^1:ens,glass,horn=cnt', draft: 'S:glass S:tongue',
   },
 };
 
@@ -223,6 +223,6 @@ export const CLOUDS: SceneScore = {
   form: {
     build: 'I:- A:whistle H:piano,flute=cnt I:- A2:harp B:celesta H2:whistle,viola=cnt I:- C:choir A:ocarina B:flute,viola=cnt H:flute,viola=cnt A2:mbox',
     wave: 'A:whistle,viola=cnt H:ens,whistle,viola=cnt H2:ens,flute,horn=cnt B:violin,viola=cnt A2:whistle,flute/h C:choir,celesta=cnt H:piano,aah,horn=cnt H2:ens,aah,horn=cnt A:nylon,flute=cnt B:whistle,choir=cnt A2:flute,violin/h H^2:ens,whistle,horn=cnt H2^2:ens,aah,violin/h,horn=cnt C:violin,harp=cnt A:ocarina,viola=cnt A2:horn,whistle',
-    boss: 'X:horn,viola=cnt X2:violin,horn=cnt X:choir,horn,viola=cnt X2:whistle,violin,horn=cnt', draft: 'S:harp S:choir',
+    boss: 'X:horn,viola=cnt X2:violin,horn=cnt X:choir,horn,viola=cnt X2:whistle,violin,horn=cnt X^1:ens,horn,viola=cnt X2^1:ens,whistle/h,horn=cnt', draft: 'S:harp S:choir',
   },
 };

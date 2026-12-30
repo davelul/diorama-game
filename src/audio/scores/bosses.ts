@@ -97,7 +97,7 @@ export const CENTIPEDE: Boss = {
 };
 
 export const MOUSE: Boss = {
-  id: 'mouse', title: 'The King of the Crumbs', key: 'd', scale: 'harmonic', bpm: 184, bar: 12, accents: [1, 0.5, 0.64, 0.84, 0.5, 0.64, 0.94, 0.5, 0.64, 0.84, 0.5, 0.66], g: 0.8, safe: 'd f a',
+  id: 'mouse', title: 'The King of the Crumbs', key: 'd', scale: 'harmonic', bpm: 184, bar: 12, accents: [1, 0.5, 0.64, 0.84, 0.5, 0.64, 0.94, 0.5, 0.64, 0.84, 0.5, 0.66], g: 0.92, safe: 'd f a',
   leads: { ...LEADS, tuba: { inst: 'brass', oct: -12, g: 0.6, pan: -0.15, send: 0.25 }, clar: { inst: 'clar', g: 0.62, pan: 0.22, send: 0.3, orn: 0.4 }, squeak: { inst: 'whistle', g: 0.4, pan: 0.35, send: 0.4, orn: 0.5 }, pizz: { inst: 'pizz', g: 0.8, pan: -0.25, send: 0.3 } },
   parts: [
     { id: 'strut', role: 'bass', inst: 'ebass', lo: 33, pat: 'R _ - 5 _ - 8 _ - 5 _ a | R _ - 5 _ R 8 _ 5 u _ l', alts: ['R _ 3 5 _ - 8 _ 5 3 _ a'], cell: 1, send: 0.06, when: { w: 0.9 } },

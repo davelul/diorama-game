@@ -116,7 +116,7 @@ export const WORKSHOP: SceneScore = {
   form: {
     build: 'I:- A:mbox H:piano,cello=cnt A2:mbox,viola/h B:felt B2:clar,cello=cnt H2:mbox,cello=cnt I:- C:glass,cello=cnt A:toy A2:koto,cello=cnt H:vib,cello=cnt B:flute B2:violin,cello=cnt C:mbox',
     wave: 'A:mbox,cello=cnt H:ens,mbox,cello=cnt H2:ens,brass,cello=cnt A2:violin,viola/h B:horn,flute/h B2:clar,violin/h,cello=cnt A3:toy H:koto,ens,horn=cnt H2:ens,aah,horn=cnt C:choir,harp=cnt A:dulc,cello=cnt A3:flute A2:mbox,violin/h,cello=cnt B:viola,celesta/h B2:whistle,horn/h,cello=cnt H^2:ens,brass,horn=cnt H2^2:ens,aah,mbox,horn=cnt C:violin,cello=cnt A3:dulc,toy/h A2:horn,violin,cello=cnt',
-    boss: 'X:horn,cello=cnt X2:violin,horn/h X:choir,violin,cello=cnt A3:dulc,violin X2:horn,choir/h,cello=cnt A2:horn,violin,cello=cnt', draft: 'S:glass S:mbox',
+    boss: 'X:horn,cello=cnt X2:violin,horn/h X:choir,violin,cello=cnt A3:dulc,violin X2:horn,choir/h,cello=cnt A2:horn,violin,cello=cnt X^1:ens,horn,cello=cnt X2^1:ens,violin,cello=cnt', draft: 'S:glass S:mbox',
   },
 };
 // the menu's harp counter-line in the C section

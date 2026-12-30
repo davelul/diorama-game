@@ -51,8 +51,8 @@ describe('bosses', () => {
 
 describe('arranger', () => {
   it('nothing comes round in less than a minute', () => {
-    const long = (s: (typeof all)[number] | ReturnType<typeof bossScore>, m: Situation['mode']): number => parseForm(s.form[m]).reduce((t, st) => t + parseSection(s.sections[st.sec], s, st.sec).bars, 0) * s.bar * 30 / s.bpm;
-    for (const s of all) for (const m of s.id === 'menu' ? ['build' as const] : ['build' as const, 'wave' as const]) { expect(long(s, m), `${s.id} ${m}`).toBeGreaterThan(60); } for (const k of Object.keys(BOSSES) as BossId[]) expect(long(BOSSES[k] as never, 'wave'), k).toBeGreaterThan(60);
+    const long = (s: (typeof all)[number] | ReturnType<typeof bossScore>, m: Situation['mode']): number => parseForm(s.form[m]).reduce((t, st) => t + parseSection(s.sections[st.sec], s, st.sec).bars, 0) * s.bar * 30 / (s.bpm * (s.tempo?.[m as 'wave'] ?? 1));
+    for (const s of all) for (const m of s.id === 'menu' ? ['build' as const] : ['build' as const, 'wave' as const, 'boss' as const]) { expect(long(s, m), `${s.id} ${m}`).toBeGreaterThan(60); } for (const k of Object.keys(BOSSES) as BossId[]) expect(long(BOSSES[k] as never, 'wave'), k).toBeGreaterThan(60);
   });
   it('a won fight is followed by the refrain', () => { const a = new Arranger(SCORES.cove, 1); a.next(S('wave')); a.next(S('wave')); a.refrain('wave'); expect(a.next(S('wave')).section[0]).toBe('H'); });
   it('is deterministic for a seed', () => { const run = (seed: number): string => { const a = new Arranger(SCORES.cove, seed); return JSON.stringify(Array.from({ length: 20 }, (_, i) => a.next(S(i < 8 ? 'build' : 'wave', 0.8)))); }; expect(run(4)).toBe(run(4)); expect(run(4)).not.toBe(run(5)); });

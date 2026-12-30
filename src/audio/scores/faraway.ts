@@ -80,7 +80,7 @@ export const GARDEN: SceneScore = {
   form: {
     build: 'I:- A:koto H:shaku,koto=cnt I:- A2:pipe B:glass,harp=cnt H2:koto,fiddle=cnt I:- A:low B2:koto,glass=cnt H:harp,glass=cnt A2:harp',
     wave: 'A:koto,fiddle=cnt H:shaku,fiddle,low=cnt H2:shaku,ens,koto=cnt A2:shami,low=cnt B:pipe,fiddle=cnt B2:flute,koto=cnt H:koto,ens,low=cnt H2:shaku,ens,fiddle=cnt A:marimba,shami B:koto,shaku A2:fiddle,koto=cnt H^2:shami,ens,fiddle=cnt H2^2:shaku,ens,fiddle=cnt B2:shaku,fiddle=cnt',
-    boss: 'X:low,fiddle=cnt X2:koto,fiddle=cnt X:fiddle,low,pipe=cnt X2:flute,koto,fiddle=cnt', draft: 'S:glass S:koto',
+    boss: 'X:low,fiddle=cnt X2:koto,fiddle=cnt X:fiddle,low,pipe=cnt X2:flute,koto,fiddle=cnt X^1:ens,low,fiddle=cnt X2^1:ens,koto,fiddle=cnt', draft: 'S:glass S:koto',
   },
 };
 
@@ -156,7 +156,7 @@ export const TEMPLE: SceneScore = {
   form: {
     build: 'I:- A:kalimba H:flute,marimba=cnt I:- C:flute A2:ocarina H2:kalimba,viola=cnt I:- B:tongue A:marimba H:ocarina,tongue=cnt C:choir',
     wave: 'A:flute,viola=cnt H:ocarina,ens,viola=cnt H2:ens,flute,horn=cnt C:ocarina,marimba=cnt A2:flute,viola=cnt B:saron,ocarina,viola=cnt H:flute,aah,horn=cnt H2:ens,aah,horn=cnt A:marimba,kalimba A2:choir,kalimba C:tongue,marimba=cnt B:viola,flute/h H^2:ocarina,ens,horn=cnt H2^2:ens,aah,flute,horn=cnt',
-    boss: 'X:horn,viola=cnt X2:marimba,horn=cnt X:choir,horn,viola=cnt X2:viola,flute,horn=cnt', draft: 'S:kalimba S:choir',
+    boss: 'X:horn,viola=cnt X2:marimba,horn=cnt X:choir,horn,viola=cnt X2:viola,flute,horn=cnt X^1:ens,horn,viola=cnt X2^1:ens,marimba,horn=cnt', draft: 'S:kalimba S:choir',
   },
 };
 
@@ -230,7 +230,7 @@ export const OASIS: SceneScore = {
   form: {
     build: 'I:- C:oud H:ney,viola=cnt I:- A:low A2:oud H2:santur,viola=cnt I:- B:ney C:santur A:oud,viola=cnt H:oud,viola=cnt',
     wave: 'A:oud,viola=cnt H:ens,oud,viola=cnt H2:ens,ney,horn=cnt B:ney,viola=cnt A2:santur,ney A:violin,oud B:violin,oud=cnt H:ens,ensl,oud,horn=cnt H2:ens,ensl,santur,horn=cnt C:oud A:ney,oud A2:violin,viola/h H^2:ens,ensl,oud,horn=cnt H2^2:ens,ensl,ney,horn=cnt B:santur,ney/h,viola=cnt',
-    boss: 'X:horn,viola=cnt X2:violin,oud,horn=cnt X:choir,horn,viola=cnt X2:ney,santur,horn=cnt', draft: 'S:ney S:santur',
+    boss: 'X:horn,viola=cnt X2:violin,oud,horn=cnt X:choir,horn,viola=cnt X2:ney,santur,horn=cnt X^1:ens,horn,viola=cnt X2^1:ens,oud,horn=cnt', draft: 'S:ney S:santur',
   },
 };
 
@@ -314,6 +314,6 @@ export const RAINCITY: SceneScore = {
   form: {
     build: 'I:- A:rhodes H:clar,rhodes=cnt I:- A2:piano B:vib B2:rhodes,viola=cnt H2:vib,viola=cnt I:- C:piano A:whistle A2:rhodes H:piano,vib=cnt C:vib',
     wave: 'A:rhodes,viola=cnt H:clar,vib,viola=cnt H2:ens,clar,rhodes=cnt A2:violin,vib/h B:clar,viola=cnt B2:vib,viola=cnt C:piano H:ens,piano,horn=cnt H2:ens,clar,horn=cnt A:reed,viola=cnt A2:clar,violin/h C:vib B:piano,viola=cnt B2:violin,clar/h H^2:ens,vib,horn=cnt H2^2:ens,clar,piano,horn=cnt C:violin A:whistle,vib=cnt',
-    boss: 'X:horn,viola=cnt X2:violin,horn=cnt C:felt,horn=cnt X:reed,horn,viola=cnt X2:rhodes,violin,horn=cnt', draft: 'S:vibes S:rhodes',
+    boss: 'X:horn,viola=cnt X2:violin,horn=cnt C:felt,horn=cnt X:reed,horn,viola=cnt X2:rhodes,violin,horn=cnt X^1:ens,horn,viola=cnt X2^1:ens,rhodes/h,horn=cnt', draft: 'S:vibes S:rhodes',
   },
 };
