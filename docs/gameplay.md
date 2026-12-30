@@ -97,7 +97,7 @@ Three levels, then one of two branches. `describeTower()` gives the rows for a c
 | Hornet | 86 | 3 | 2.9 | 3.6 | flies to a tower, settles and stings it out of action | stand by the tower: it gives up after two seconds |
 | Stag Beetle | 440 | 9 | 1.3 | 12 | charges barricades, ignores soldiers | armour-piercing towers, brittle, time |
 
-¹ In beetles, what the wave composer pays. Health × `hpScale` for the wave. Armour is subtracted from every hit; at least 25 % always gets through. *Fine specimens* have 3.4 × health and 4 × bounty, and drop oil.
+¹ In beetles, what the wave composer pays. Health × `hpScale` for the wave. Armour is subtracted from every hit; at least 25 % always gets through. *Fine specimens* have 3.4 × health and 4 × bounty, and drop oil; a stag beetle, heavy to begin with, 1.8 × and 2 ×.
 
 **Bosses** announce every heavy move with an `act` (animation) and a `tell` (floor marker, ≥ 0.8 s, with the towers it will stop): *Spider* webs towers and breeds · *Centipede* gets faster as it is hurt, curls at 75/50/25 %, then stampedes, and its tail knocks towers out of true · *Mouse* eats barricades, pockets coins (returned when it falls), tramples · *Hawkmoth* slows towers with dust, dims the lights (range −35 %), dives low enough for ground towers.
 

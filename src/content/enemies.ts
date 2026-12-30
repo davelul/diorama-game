@@ -79,7 +79,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     l('A saboteur. Lands on a tower and stings it out of action. Stand by the tower, and it soon gives up.', 'En sabotør. Setter seg på et tårn og stikker det ut av drift. Stå ved tårnet, så gir den seg fort.'),
     l('Will not bother you. Is, on the other hand, very bothered by machinery.', 'Plager ikke deg. Er derimot svært plaget av maskiner.')),
   stag: E('stag', l('Stag Beetle', 'Eikehjort'), l('Stag Beetles', 'Eikehjorter'), 'Lucanus cervus',
-    { hp: 440, speed: 1.3, armour: 9, bounty: 35, bite: 22, lamp: 8, radius: 1, height: 1.2, cost: 12, tags: ['tank', 'armour'], cc: 0.6, pinAt: 12 },
+    { hp: 440, speed: 1.3, armour: 9, bounty: 35, bite: 22, lamp: 5, radius: 1, height: 1.2, cost: 12, tags: ['tank', 'armour'], cc: 0.6, pinAt: 12 },
     l('Heavily armoured. Charges barricades and walks through soldiers.', 'Tungt pansret. Stormer sperringer og går rett gjennom soldater.'),
     l('Protected by law. The law does not extend to this cabinet.', 'Fredet ved lov. Loven gjelder ikke i dette skapet.')),
   spiderling: E('spiderling', l('Spiderling', 'Edderkoppunge'), l('Spiderlings', 'Edderkoppunger'), 'Tegenaria juv.',
@@ -106,4 +106,4 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
 export const isFlyer = (t: EnemyId): boolean => ENEMIES[t].alt > 0;
 export const isBoss = (t: EnemyId): boolean => !!ENEMIES[t].boss;
 /** Elite versions: rarer, larger, worth it. */
-export const ELITE = { hp: 3.4, scale: 1.32, bounty: 4, bite: 1.5, lamp: 1.6, speed: 0.94, armour: 2, cc: 0.7, name: l('Fine specimen', 'Praktfullt eksemplar') };
+export const ELITE = { hp: 3.4, scale: 1.32, bounty: 4, /** the same for pests that are heavy to begin with (cost 8 and up): 3.4 times a stag beetle was a boss nobody had announced */ heavyHp: 1.8, heavyBounty: 2, bite: 1.5, lamp: 1.6, speed: 0.94, armour: 2, cc: 0.7, name: l('Fine specimen', 'Praktfullt eksemplar') };

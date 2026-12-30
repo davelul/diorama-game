@@ -47,7 +47,7 @@ export function composeWave(roster: Roster, w: number, waveCount: number, diffic
   /** `share` of the budget as one group */
   const add = (enemy: EnemyId, share: number, at: number, every: number, k: number, min = 1): void => {
     const d = ENEMIES[enemy]; /** a stag beetle is an event by itself: never two at a time just because small pests come in pairs */ const n = Math.max(d.cost >= 8 ? 1 : min, Math.round((budget * share) / d.cost)); const g: WaveGroup = { enemy, count: Math.min(n, 60), every: Math.max(0.16, Math.min(every, (span * 1.1) / Math.max(1, n))), at, path: d.alt > 0 ? sky(k) : road(k) };
-    if (!d.boss && !d.tags.includes('minion') && r.chance(eliteOdds)) g.elite = 1 + (w > 9 && r.chance(0.4) ? 1 : 0); groups.push(g);
+    if (!d.boss && !d.tags.includes('minion') && r.chance(eliteOdds) && !(d.cost >= 8 && theme === 'debut')) g.elite = 1 + (w > 9 && r.chance(0.4) ? 1 : 0); groups.push(g);
   };
   const ground = avail.filter((i) => !isFlyer(i.enemy)), base = has('base').filter((i) => !isFlyer(i.enemy)); const fill = base.length ? base : ground.length ? ground : avail;
   const beats = Math.min(5, 2 + Math.floor(w / 3)), beat = span / beats;
@@ -66,7 +66,7 @@ export function composeWave(roster: Roster, w: number, waveCount: number, diffic
   }
   function big(enemy: EnemyId, count: number, at: number, asMini: number): void {
     const n = isBoss(enemy) ? count + (lap > 1 ? 1 : 0) : Math.round(count * (1 + 0.35 * (players - 1)));
-    const hp = isBoss(enemy) ? asMini * Math.pow(n, -0.35) * ((1 + RULES.coopBoss * (players - 1)) / (1 + RULES.coopHp * (players - 1))) * Math.pow(1.25, lap) * crowd / bossDiscount(w, waveCount) : ENEMIES[enemy].cost >= 8 ? 0.5 : 1;
+    const hp = isBoss(enemy) ? asMini * Math.pow(n, -0.35) * ((1 + RULES.coopBoss * (players - 1)) / (1 + RULES.coopHp * (players - 1))) * Math.pow(1.25, lap) * crowd / bossDiscount(w, waveCount) : ENEMIES[enemy].cost >= 8 ? 0.7 : 1;
     for (let i = 0; i < n; i++) groups.push({ enemy, count: 1, every: 1, at: at + i * (isBoss(enemy) ? 11 : 2.6), path: isFlyer(enemy) ? sky(i) : road(i), hp, elite: isBoss(enemy) ? 0 : i === 0 ? 1 : 0 });
   }
   if (mods.moths > 0) { const n = Math.max(2, Math.round((budget * mods.moths) / ENEMIES.moth.cost)); groups.push({ enemy: 'moth', count: n, every: 0.6, at: span * 0.3, path: sky(1) }); }
