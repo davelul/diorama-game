@@ -231,7 +231,7 @@ export class HeroFigure {
       p.dr = u < 0.10 ? ring(age, 9, 14) * -0.10 : dr; p.ar = u < 0.40 ? 0 : smooth(0.40, 0.46, u); p.rn = u < 0.02 ? 1 - u * 50 : nock;
       // release: hand flicks back past the ear, then a round arc down to the quiver at the right hip and up to the string
       const Q = this.spec.weapon.reach ?? DEF_REACH; p.rx = lerp(lerp(-0.42, -1.02, smooth(0, 0.10, u)), Q[0], reach); p.ry = lerp(0.10 + 0.26 * Math.sin(clamp01(u / 0.2) * Math.PI), Q[1], reach); p.rz = lerp(-0.50, Q[2], reach);
-      const br = smooth(0.46, 0.60, u); p.rx = lerp(p.rx, -0.30, br); p.ry = lerp(p.ry, -0.1 + 0.3 * Math.sin(br * Math.PI), br); p.rz = lerp(p.rz, 0.45, br);
+      const br = smooth(0.46, 0.60, u), wide = Math.max(0, Q[1]) * 2.2 * smooth(0.34, 0.45, u) * (1 - smooth(0.52, 0.64, u)) /* from behind the shoulder the arrow travels around the neck, not through it */; p.rx = lerp(p.rx, -0.30, br) - wide; p.ry = lerp(p.ry, -0.1 + 0.3 * Math.sin(br * Math.PI), br); p.rz = lerp(p.rz, 0.45, br);
       const ext = lerp(1.02, 1.2, Math.max(p.dr, 0)); p.bx = -0.10; p.by = -0.02 - rec * 0.06 + (1 - smooth(0.4, 0.75, u)) * -0.10; p.bz = ext + rec * 0.07; p.bp = rec * 0.42; p.bw = 0; p.br = 0.62 + sd * -0.04 + rec * 0.14; p.er = lerp(0.55, 1, dr); p.el = 0.35;
       p.cp += -0.07 * dr + rec * 0.10; p.hy += -0.018 * dr - sd * 0.060; p.hz += -0.020 * dr + rec * 0.012; if (sd > 0.5) { p.flz += 0.05 * sd; p.frz -= 0.06 * sd; }
     } else {

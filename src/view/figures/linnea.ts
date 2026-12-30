@@ -87,13 +87,13 @@ function build(b: FigureBuilder, d: Dims): void {
   b.add(lathe([[0.024, -0.068], [0.031, -0.060, 0], [0.031, 0.060, 0], [0.024, 0.068]], 8), { bone: 'bow', at: [0, 0, 0.008], mat: M.cloth, tint: true, ao: '' });
   strings(b, 0.0055, '#fff6df'); arrow(b, 'arrow', { tint: true, len: 0.52, size: 1.1 });
   // hunting horn for The Wild Hunt
-  b.add(tube([[0, 0, 0], [0, -0.015, 0.05], [0, -0.012, 0.10], [0, 0.018, 0.155], [0, 0.085, 0.195]], (t) => lerp(0.012, 0.056, t * t), 8, 9), { bone: 'horn', mat: M.horn, color: '#fbe6bd', ao: '' }); b.add(tube([[0, 0.066, 0.188], [0, 0.090, 0.197]], 0.060, 8, 1), { bone: 'horn', mat: M.brass, color: BRASS, ao: '' });
+  b.add(tube([[0, 0, 0], [0, -0.015, 0.05], [0, -0.012, 0.10], [0, 0.018, 0.155], [0, 0.085, 0.195]], (t) => lerp(0.012, 0.056, t * t), 8, 9), { bone: 'horn', mat: M.horn, color: '#fbe6bd', ao: '' }); b.add(tube([[0, 0.066, 0.188], [0, 0.090, 0.197]], 0.060, 8, 1), { bone: 'horn', mat: M.brass, color: BRASS, ao: '' }); b.add(tube([[0, 0.088, 0.196], [0, 0.0925, 0.1978]], 0.046, 8, 1), { bone: 'horn', mat: M.flat, color: '#5a3324', ao: '', ink: 0.4 });
   b.add(rbox(0.040, 0.042, 0.028, 0.012), { bone: 'hips', at: [-0.095, -0.02, 0.110], rot: [0, -0.7, 0], mat: M.leather, color: '#a9633a', ao: '', fine: true });
   props(b, d);
 }
 
 const draw = track([0, 0], [0.09, 0], [0.32, 1, 'out'], [0.52, 1.04], [0.545, -0.12, 'lin'], [0.60, 0.04], [0.68, 0]);
-const hp = new V3(), hs1 = new V3();
+const hp = new V3(), hs1 = new V3(), hg = new V3(), hq = new THREE.Quaternion(), HK = 1.35, HORN = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.10, -1.0, 0, 'YXZ'));
 export const linnea: HeroSpec = {
   id: 'linnea', name: 'Linnea', dims: D, weapon: W, face: FACE,
   style: { cycle: 2.15, stride: 0.50, lift: 0.20, bounce: 0.036, lean: 0.27, width: 0.9, sway: 1, stance: 0.092 },
@@ -110,15 +110,16 @@ export const linnea: HeroSpec = {
   perf: {
     /** Arrow Rain: down into the knees, one enormous sky-high draw that is held, then she lifts off the ground */
     q: { dur: 1.0, in: 0.07, out: 0.22, run(p, t, f) {
-      const dr = draw(t), pre = smooth(0, 0.16, t), rel = t > 0.52 ? ring(t - 0.52, 3, 7) : 0, up = lerp(-0.2, 1.16, smooth(0.03, 0.26, t)), ar = f.arNow; p.uy = ar; p.up = up; p.cy = ar - 0.75; p.ny = ar - 0.1; p.np = -0.60 * pre; p.nr = 0.12; p.cp = -0.26 * pre + rel * 0.10; p.hy = -0.11 * smooth(0, 0.18, t) * (1 - smooth(0.40, 0.54, t)) + 0.02 * smooth(0.5, 0.56, t); p.lift = Math.max(0, Math.sin(clamp01((t - 0.52) / 0.32) * Math.PI)) * 0.24;
-      p.lb = 1; p.rn = t < 0.53 ? smooth(0.04, 0.10, t) : 0; p.dr = dr; p.ar = t < 0.53 ? 1.25 : 0; p.bx = -0.12; p.by = 0.02 - rel * 0.04; p.bz = 0.95; p.br = 0.55; p.bp = rel * 0.35; p.er = 1; p.rx = -0.9; p.ry = 0.5; p.rz = -0.6; p.flz += 0.10; p.frz -= 0.10; p.flp = p.frp = p.lift * 3; f.want = t < 0.5 ? 'determined' : 'shout'; f.gaze = [0, 0.8]; if (f.cue(0.52)) f.kick(2.4); if (f.cue(0.84)) f.kick(-1.8); } },
+      const dr = draw(t), pre = smooth(0, 0.16, t), side = pre * (1 - smooth(0.58, 0.84, t)) /* side-on and leaning away, so the arrow passes beside the right cheek */, rel = t > 0.52 ? ring(t - 0.52, 3, 7) : 0, up = lerp(-0.2, 1.16, smooth(0.03, 0.26, t)), ar = f.arNow; p.uy = ar; p.up = up; p.cy = ar - lerp(0.75, 1.35, side); p.cr = -0.20 * side; p.ny = ar - 0.1; p.np = -0.60 * pre; p.nr = lerp(0.12, -0.16, side); p.cp = -0.26 * pre + 0.10 * side + rel * 0.10; p.hy = -0.11 * smooth(0, 0.18, t) * (1 - smooth(0.40, 0.54, t)) + 0.02 * smooth(0.5, 0.56, t); p.lift = Math.max(0, Math.sin(clamp01((t - 0.52) / 0.32) * Math.PI)) * 0.24;
+      p.lb = 1; p.rn = t < 0.53 ? smooth(0.04, 0.10, t) : 0; p.dr = dr; p.ar = t < 0.53 ? 1.25 : 0; p.bx = lerp(-0.12, -0.70, side); p.by = 0.02 - rel * 0.04; p.bz = 0.95; p.br = lerp(0.55, 0.20, side); p.bp = rel * 0.35; p.er = 1; p.rx = -0.9; p.ry = 0.5; p.rz = -0.6; p.flz += 0.10; p.frz -= 0.10; p.flp = p.frp = p.lift * 3; f.want = t < 0.5 ? 'determined' : 'shout'; f.gaze = [0, 0.8]; if (f.cue(0.52)) f.kick(2.4); if (f.cue(0.84)) f.kick(-1.8); } },
     /** The Wild Hunt: she blows the horn, then points her bow down the road */
     r: { dur: 1.5, in: 0.10, out: 0.28, run(p, t, f) {
       const ar = f.arNow, blow = smooth(0.10, 0.30, t) * (1 - smooth(0.82, 0.94, t)), pt = smooth(0.86, 1.00, t), puff = Math.max(0, Math.sin((t - 0.3) * 30)) * 0.012 * blow; p.uy = ar; p.cy = ar - 0.25 + pt * -0.5; p.ny = ar; p.cp = -0.30 * blow + 0.16 * smooth(0, 0.12, t) * (1 - blow) + 0.20 * pt; p.np = -0.30 * blow + 0.04 * pt; p.rn = 0; p.ar = 0; p.dr = 0; p.up = 0;
-      p.rx = lerp(-0.5, -0.05, blow); p.ry = lerp(-0.4, 0.46 + puff, blow); p.rz = lerp(-0.4, 1.02, blow); p.er = 0.75; p.sp = blow; p.bx = lerp(0.95, 0.05, pt); p.by = lerp(0.10, 0.05, pt); p.bz = lerp(-0.25, 1.04, pt); p.bp = lerp(-0.5, 1.45, pt); p.br = lerp(-0.5, 0, pt); p.el = 0.8; p.hy = 0.02 * blow - 0.08 * pt; p.hz = -0.03 * blow + 0.05 * pt; p.flz += 0.15 * pt; p.frz -= 0.11 * pt; p.bl = blow > 0.8 ? 1 : 0; f.want = pt > 0.4 ? 'shout' : 'determined'; if (f.cue(0.30)) f.kick(1.6); if (f.cue(0.92)) f.kick(-1.2); } },
+      p.rx = lerp(-0.5, -0.42, blow); p.ry = lerp(-0.4, 0.57 + puff, blow); p.rz = lerp(0.3, 0.80, blow); p.er = 0.75; p.sp = blow; p.bx = lerp(0.95, 0.05, pt); p.by = lerp(0.10, 0.05, pt); p.bz = lerp(-0.25, 1.04, pt); p.bp = lerp(-0.5, 1.45, pt); p.br = lerp(-0.5, 0, pt); p.el = 0.8; p.hy = 0.02 * blow - 0.08 * pt; p.hz = -0.03 * blow + 0.05 * pt; p.flz += 0.15 * pt; p.frz -= 0.11 * pt; p.bl = blow > 0.8 ? 1 : 0; f.want = pt > 0.4 ? 'shout' : 'determined'; if (f.cue(0.30)) f.kick(1.6); if (f.cue(0.92)) f.kick(-1.2); } },
   },
   early(f) {
     const r = f.rig, q = r.index('quiver'); r.fk(q, 0.50 + Math.sin(f.phase * 12.566) * 0.05 * f.mv, 0, 0.42); const h = r.index('horn'), b = f.bi;
-    if (f.perf?.name === 'r' && f.pose.sp > 0.05) { hp.set(0, 0.120, 0.225).applyMatrix4(r.world[b.head]); r.set(h, hp, r.quat[b.head], hs1.setScalar(clamp(f.pose.sp * 1.3, 0, 1.2))); } else r.hide(h);
+    // the horn comes up from the belt in her hand, at its full size, and sweeps out past the right cheek: seen from the front it must never pass for a nose
+    if (f.perf?.name === 'r' && f.perf.t < 0.98) { const k = f.pose.sp; hp.set(-0.030, 0.105, 0.225).applyMatrix4(r.world[b.head]); hq.copy(r.quat[b.head]).multiply(HORN); hg.set(0, -0.012, 0.10).multiplyScalar(HK).applyQuaternion(hq); hs1.copy(r.pos[b.handR]).sub(hg); r.set(h, hs1.lerp(hp, k), hq, hg.setScalar(HK * smooth(0.02, 0.08, f.perf.t) * (1 - smooth(0.90, 0.98, f.perf.t)))); } else r.hide(h);
   },
 };

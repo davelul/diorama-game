@@ -20,6 +20,19 @@ describe('figures', () => {
       const a = run(60), b = run(165); let worst = 0; for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.abs(a[i] - b[i])); console.log(h, 'worst difference', worst.toFixed(4)); expect(worst, h).toBeLessThan(0.09);
     }
   }, 60000);
+  it('keeps the arrow clear of the head through the whole draw, whatever way the hero aims, runs or looks', async () => {
+    const { heroes, HeroFigure } = await import('@/view/figures'), { Act } = await import('@/view/figures/act'), THREE = await import('three'), R = 0.25, C = new THREE.Vector3(), q = new THREE.Vector3(), line = new THREE.Line3();
+    for (const h of ['linnea', 'flint', 'naal'] as const) for (const pose of ['aim', 'runaim', 'steady', 'q'] as const) {
+      let gap = 9, seen = 0, at = '';
+      for (const turn of [-2.4, -1.2, 0, 0.8, 1.6, 2.6]) for (const from of [0, 1.6, 3.1, -1.6]) {
+        const f = new HeroFigure(heroes[h], '#c23a26'), a = new Act(f), arrow = f.rig.index('arrow');
+        for (let t = 0; t < 1.2; t += 1 / 60) { f.showFace(from, 0.30); a.step(1 / 60, pose, turn, 99); if (t < 0.1 || f.pose.ar < 0.3) continue; seen++;
+          line.start.copy(f.rig.pos[arrow]); line.end.copy(f.arrowTip); line.closestPointToPoint(C.set(0, 0.25, 0).applyMatrix4(f.rig.world[f.bi.head]), true, q); const d = q.distanceTo(C) - R; if (d < gap) { gap = d; at = `turn ${turn} seen from ${from} t ${t.toFixed(2)}`; } }
+        f.dispose();
+      }
+      if (h !== 'flint' || pose !== 'q') { expect(seen, `${h} ${pose} shows an arrow`).toBeGreaterThan(100); expect(gap, `${h} ${pose} ${at}`).toBeGreaterThan(0.02); }
+    }
+  }, 60000);
   it('soldiers fall into pieces that lie down on the ground and are gone within four seconds', async () => {
     const { Troop } = await import('@/view/figures/troops'); let s = 5; const rnd = (): number => (s = (s * 16807) % 2147483647) / 2147483647;
     for (const k of ['tin', 'drummer', 'guard', 'nutcracker'] as const) {
