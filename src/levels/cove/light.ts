@@ -12,7 +12,7 @@ export const DAYLIGHT: AtmoKey[] = [
   atmo(PRESET.noon, 0.2, { ...seaSky, sunAz: 40, sunEl: 52, sunColor: '#fff6e6', sunI: 5.0, skyI: 1.25, exposure: 0.99, clouds: 0.12, fog: { color: '#e6f1f8', density: 0.002, y: 0, h: 5, g: 0.6, rays: 0.8, noise: 0.6 }, grade: day, back: { top: '#42586b', low: '#8fa6b3' } }),
   atmo(PRESET.golden, 0.44, { sunAz: -48, sunEl: 23, sunColor: '#ffd09a', sunI: 6.2, skyI: 1.4, exposure: 1.06, fog: { color: '#fbe6d6', density: 0.004, y: 0, h: 4, g: 0.72, rays: 1.5, noise: 0.75 }, grade: { sat: 1.08, vignette: 0.26 }, back: { top: '#4a4152', low: '#b98a72' } }),
   atmo(PRESET.blue, 0.58, { back: { top: '#1b2338', low: '#4a4f74' } }),
-  atmo(PRESET.moonlit, 0.69, { fog: { color: '#8fa9e0', density: 0.012, y: 0, h: 6, g: 0.5, rays: 1.2, noise: 0.8 }, back: { top: '#0e1220', low: '#1f2a44' } }),
-  atmo(PRESET.moonlit, 0.92, { sunAz: 30, fog: { color: '#8fa9e0', density: 0.012, y: 0, h: 6, g: 0.5, rays: 1.2, noise: 0.8 }, back: { top: '#0e1220', low: '#1f2a44' } }),
+  atmo(PRESET.moonlit, 0.69, { sunI: 2.2, skyI: 1.35, fog: { color: '#8fa9e0', density: 0.012, y: 0, h: 6, g: 0.5, rays: 1.2, noise: 0.8 }, back: { top: '#0e1220', low: '#1f2a44' } }),
+  atmo(PRESET.moonlit, 0.92, { sunAz: 30, sunI: 2.2, skyI: 1.35, fog: { color: '#8fa9e0', density: 0.012, y: 0, h: 6, g: 0.5, rays: 1.2, noise: 0.8 }, back: { top: '#0e1220', low: '#1f2a44' } }),
   atmo(PRESET.dawn, 1, { skyI: 1.15, fog: { ...PRESET.dawn.fog, density: 0.006 }, back: { top: '#5d6480', low: '#d3ab9c' } }),
 ];
