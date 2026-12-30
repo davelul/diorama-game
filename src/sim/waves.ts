@@ -57,7 +57,7 @@ export function composeWave(roster: Roster, w: number, waveCount: number, diffic
     case 'hunt': { const l = has('hunter'); for (let i = 0; i < beats; i++) add(pickW(l), 0.48 / beats, i * beat + 1, 0.7, i); escort(0.52, 0, Math.max(2, beats - 1)); break; }
     case 'siege': { const l = has('siege', 'support'); add(pickW(l), 0.3, 1.5, 1.8, 0); add(pickW(l), 0.2, span * 0.5, 1.8, 1); escort(0.5, 0, Math.max(2, beats - 1)); break; }
     case 'debut': { const e = debut[r.int(0, debut.length - 1)].enemy; add(e, 0.3, 0, ENEMIES[e].cost < 0.8 ? 0.35 : 1.3, 0, 2); for (const x of debut) if (x.enemy !== e) add(x.enemy, 0.3, beat, 1, 1); add(e, 0.25, span * 0.55, ENEMIES[e].cost < 0.8 ? 0.3 : 1, 1, 2); escort(debut.length > 1 ? 0.2 : 0.45, beat * 0.7, 2); break; }
-    case 'miniboss': { const m = roster.miniboss; escort(0.5, 0, 2); big(m.enemy, m.count ?? 1, 5, 0.55); for (const x of m.with ?? []) big(x.enemy, x.count, 9, 0.55); escort(0.5, beat, Math.max(2, beats - 1)); break; }
+    case 'miniboss': { const m = roster.miniboss; escort(0.5, 0, 2); big(m.enemy, m.count ?? 1, 5, 0.48); for (const x of m.with ?? []) big(x.enemy, x.count, 9, 0.48); escort(0.5, beat, Math.max(2, beats - 1)); break; }
     case 'boss': { const m = roster.boss; escort(0.35, 0, 2); big(m.enemy, m.count ?? 1, 7, 1); for (const x of m.with ?? []) big(x.enemy, x.count, 16, 0.7); escort(0.65, beat, beats + 1); break; }
   }
   function big(enemy: EnemyId, count: number, at: number, asMini: number): void {

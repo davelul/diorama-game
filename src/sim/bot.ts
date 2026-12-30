@@ -71,7 +71,10 @@ export class Bot {
     if (!wave && !s.draft && K.early && s.buildT > 1 && s.towers.length > 0 && s.gold < 60 && s.lampHp > s.lampMaxHp * 0.6 && h.hp > h.maxHp * 0.7) out.push({ t: 'ready', on: true }); else if (!wave && s.buildT < 0) out.push({ t: 'ready', on: true });
     this.mind = goal; this.input.pour = pour; this.steer(s); return out;
   }
-  private steer(s: GameState): void { const h = s.heroes[this.slot], g = this.mind; if (!g || this.input.pour) { this.input.mx = this.input.mz = 0; return; } const d = this.nav.dir(h.x, h.z, g.x, g.z); if (d.d < 0.7) { this.input.mx = this.input.mz = 0; return; } this.input.mx = d.x; this.input.mz = d.z; }
+  /** Wedged somewhere? Step aside for a moment. */
+  private stuck = 0; private aside = 0; private sx = 0; private sz = 0;
+  private steer(s: GameState): void { const h = s.heroes[this.slot], g = this.mind; if (!g || this.input.pour) { this.input.mx = this.input.mz = 0; return; } const d = this.nav.dir(h.x, h.z, g.x, g.z); if (d.d < 0.7) { this.input.mx = this.input.mz = 0; return; } if (this.aside > 0) { this.aside--; this.input.mx = Math.cos(this.lane + s.tick * 0.002 + this.stuck); this.input.mz = Math.sin(this.lane + s.tick * 0.002 + this.stuck); return; } if (Math.hypot(h.x - this.sx, h.z - this.sz) > 0.4) { this.sx = h.x; this.sz = h.z; this.stuck = 0; } else if (++this.stuck > 25) { this.aside = 12; this.stuck = this.r.range(0, 6); this.sx = h.x + 9; }
+    this.input.mx = d.x; this.input.mz = d.z; }
   /** Where to wait: by the road, about where the towers are. */
   private post(s: GameState): { x: number; z: number } { if (!s.towers.length) return this.def.spawn; this.lane = (s.nextWave[0]?.path ?? 0) % this.paths.length; const p = this.paths[this.lane]; let b = p.length * 0.5, bs = -1; for (let k = p.length * 0.25; k < p.length * 0.75; k += 3) { const c = p.at(k); let v = 0; for (const t of s.towers) if ((t.x - c.x) ** 2 + (t.z - c.z) ** 2 < 100) v += t.invested; if (v > bs) { bs = v; b = k; } } const c = p.at(b, p.width * 0.5 + 2.5); return { x: c.x, z: c.z }; }
   private plan(s: GameState): Job | null {
