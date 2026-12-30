@@ -80,6 +80,7 @@ export function pillbug(): PestModel {
   const s = new Sculpt(), N = 10, D = 0.118, z0 = 0.52; // bones 1..10 plates front→back, 11/12 feelers, 13.. single-bone legs (14)
   const slate = hex('#4d6076'), deep = hex('#26303f'), cream = hex('#f0d9a0'), rust = hex('#b0622c');
   const wide = prof([[0, 0.25], [0.12, 0.335], [0.3, 0.41], [0.55, 0.42], [0.8, 0.34], [1, 0.20]]), tall = prof([[0, 0.26], [0.15, 0.36], [0.4, 0.44], [0.6, 0.43], [0.85, 0.32], [1, 0.20]]);
+  const over = (f: (t: number) => number, i: number): number => Math.max(f(i / (N - 1)), f(Math.max(0, i - 1) / (N - 1)), f(Math.max(0, i - 2) / (N - 1))) * 1.06; // a bone also carries the hems of the two plates before it
   const along = (p: { z: number }): [number, number, number] => { const q = Math.min(N - 1, Math.max(0, (z0 - p.z) / D)), i = Math.min(N - 2, Math.floor(q)); return [1 + i, 2 + i, q - i]; }; // armour bends as one shell
   for (let i = 0; i < N; i++) {
     const t = i / (N - 1), w = wide(t), h = tall(t), zc = z0 - i * D, L = D * (i === 0 ? 1.35 : i === N - 1 ? 1.5 : 2.0);
@@ -97,10 +98,10 @@ export function pillbug(): PestModel {
 const curl = ease(v.curl), live = v.death < 0, M = 5, y0 = 0.10;
       stand(r, live ? v : DEADSTILL(v), { h: 0.2, back: 0.4, bob: 0.015, stride: 0.6, lunge: 0.12 });
       // the hinge line bends into a circle; plates slide apart over the longer outer rim, so the ball closes without gaps
-      const kap = Math.max(1e-3, (curl * Math.PI * 2 * 0.985) / (N * D)), rho = 1 / kap, rb = 0.19 + 0.335, roll = (live ? (v.walk / v.scale / rb) % 6.28318 : v.deathDir * 5 * (1 - Math.exp(-v.death * 2.4))) * ease((v.curl - 0.6) / 0.4), cyc = lerp(y0 - rho, rb, curl > 0.001 ? curl : 0), par = live ? 1 : 0;
+      const kap = Math.max(1e-3, (curl * Math.PI * 2 * 0.985) / (N * D)), rho = 1 / kap, rb = 0.19 + 0.335, roll = (live ? (v.walk / v.scale / rb) % 6.28318 : v.deathDir * 5 * (1 - Math.exp(-v.death * 2.4))) * ease((v.curl - 0.6) / 0.4), cyc = lerp(y0 - rho, rb, curl > 0.001 ? curl : 0), par = live ? 1 : 0, tuck = ease((curl - 0.6) / 0.4), hub = lerp(rho, 0.06, tuck); // hub: the skirts draw in towards the axle and close the ball's sides
       for (let i = N - 1; i >= 0; i--) { // plate 0 shares bone 1 with the body frame, so it is written last
-        const z = z0 - i * D, sq = (M - i) * D, f = kap * sq + roll, wob = (1 - curl) * v.run; let ty: number, tz: number; if (curl > 0.001) { const mid = lerp(y0, rb + rho, curl); ty = roll ? cyc + rho * Math.cos(f) : mid - rho * (1 - Math.cos(f)); tz = lerp(z0 - M * D, 0, curl) + rho * Math.sin(f); } else { ty = y0; tz = z; }
-        r.joint(1 + i, par, 0, y0, z, f * (curl > 0.001 ? 1 : 0) + 0.02 * Math.sin(v.walk * 9 - i) * wob, (v.turn * -0.05 * (i - M) + (i === 0 ? Math.sin(v.clock * 1.4 + v.seed * 5) * 0.12 : 0)) * (1 - curl), 0, 0.03 * v.turn * (1 - curl) * Math.pow((i - M) / M, 2), ty - y0, tz - z, lerp(1, lerp(1, 0.345 / wide(i / (N - 1)), 0.95), curl), lerp(1, 0.335 / tall(i / (N - 1)), curl), 1);
+        const z = z0 - i * D, sq = (M - i) * D, f = kap * sq + roll, wob = (1 - curl) * v.run; let ty: number, tz: number; if (curl > 0.001) { ty = cyc + hub * Math.cos(f); tz = lerp(z0 - M * D, 0, curl) + hub * Math.sin(f); } else { ty = y0; tz = z; }
+        r.joint(1 + i, par, 0, y0, z, f * (curl > 0.001 ? 1 : 0) + 0.02 * Math.sin(v.walk * 9 - i) * wob, (v.turn * -0.05 * (i - M) + (i === 0 ? Math.sin(v.clock * 1.4 + v.seed * 5) * 0.12 : 0)) * (1 - curl), 0, 0.03 * v.turn * (1 - curl) * Math.pow((i - M) / M, 2), ty - y0, tz - z, lerp(1, 0.46 / over(wide, i), curl), lerp(1, lerp(0.335, 0.335 + rho - hub, tuck) / over(tall, i), curl), 1);
       }
       for (const d of [1, -1]) { const [x, y] = feel(v, d, 1.3); r.joint(d > 0 ? 11 : 12, 1, 0.08 * d, 0.13, 0.62, x, y - d * curl * 1.2, 0, 0, 0, -0.1 * curl, 1 - 0.7 * curl); }
       const c = v.walk / v.scale / 0.42; for (const l of L) { const a = (c + l.ph) * 6.283; r.joint(l.b, l.p, l.x, 0.11, l.z, 0, -l.d * Math.sin(a) * 0.42 * v.run, l.d * (Math.max(0, Math.cos(a)) * 0.35 * v.run - curl * 1.9), 0, 0.02 * curl, 0, 1 - 0.55 * curl); }

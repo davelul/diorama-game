@@ -29,9 +29,9 @@ describe('pests', () => {
   test('a rolling pillbug closes into a ball on the ground', () => {
     const m = pestModel('pillbug'), r = new Rig(), M = new Float32Array(m.bones * 12), P = m.body.attributes.position.array as Float32Array, B = m.body.attributes.aBone.array as Uint8Array;
     for (const walk of [0, 0.7, 1.9]) {
-      const v = new PestView(); Object.assign(v, { type: 'pillbug', model: m, curl: 1, run: 1, walk, age: 9, seed: 0.3 }); m.pose(r.at(M, 0), v, { ground: () => 0, time: 0 }); let lo = 9, hi = -9, zl = 9, zh = -9;
-      for (let i = 0; i < P.length / 3; i++) { if (B[i * 4] > 10) continue; const w = B[i * 4 + 2] / 255; r.pt(B[i * 4], P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); let y = r.py, z = r.pz; if (w > 0) { r.pt(B[i * 4 + 1], P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); y += (r.py - y) * w; z += (r.pz - z) * w; } lo = Math.min(lo, y); hi = Math.max(hi, y); zl = Math.min(zl, z); zh = Math.max(zh, z); }
-      expect(lo).toBeGreaterThan(-0.12); expect(lo).toBeLessThan(0.12); expect(hi - lo).toBeLessThan(1.3); expect(zh - zl).toBeLessThan(1.3); expect(Math.abs((hi - lo) / (zh - zl) - 1)).toBeLessThan(0.25);
+      const v = new PestView(); Object.assign(v, { type: 'pillbug', model: m, curl: 1, run: 1, walk, age: 9, seed: 0.3 }); m.pose(r.at(M, 0), v, { ground: () => 0, time: 0 }); let lo = 9, hi = -9, zl = 9, zh = -9, wide = 0;
+      for (let i = 0; i < P.length / 3; i++) { if (B[i * 4] > 10) continue; const w = B[i * 4 + 2] / 255; r.pt(B[i * 4], P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); let x = r.px, y = r.py, z = r.pz; if (w > 0) { r.pt(B[i * 4 + 1], P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); x += (r.px - x) * w; y += (r.py - y) * w; z += (r.pz - z) * w; } wide = Math.max(wide, Math.abs(x)); lo = Math.min(lo, y); hi = Math.max(hi, y); zl = Math.min(zl, z); zh = Math.max(zh, z); }
+      expect(wide).toBeGreaterThan(0.40); expect(wide).toBeLessThan(0.56); expect(lo).toBeGreaterThan(-0.12); expect(lo).toBeLessThan(0.12); expect(hi - lo).toBeLessThan(1.3); expect(zh - zl).toBeLessThan(1.3); expect(Math.abs((hi - lo) / (zh - zl) - 1)).toBeLessThan(0.25);
     }
   });
   test('table', () => { if (process.env.PEST_TRIS) writeFileSync(process.env.PEST_TRIS, rows.join('\n')); });
