@@ -66,7 +66,7 @@ export function observatory(b: Batch): Obs {
     b.add(lathe([[0, 0.56], [0.34, 0.56], [0.36, 0.62], [0.2, 0.7], [0.1, 0.8], [0.1, 0.94], [0.2, 1.0], [0.27, 1.06], [0.27, 1.14], [0.12, 1.18], [0, 1.18]], 24, { bevel: 0.01 }), 'brass.polished'); b.add(ring(0.3, 0.018, 28, 6), 'brass', { at: [0, 1.12, 0] });
     for (const s of [-1, 1]) lantern(b, { at: [s * 1.75, 0, 0.35], kind: 'post', h: 1.55, light: 0.9 });
   });
-  st.update = (dt, t, night) => { st.open = damp(st.open, 0.8 + 0.2 * smooth(0.30, 0.62, night), 0.9, dt); state.turn = 0.26 * Math.sin(t * 0.045) * (0.35 + 0.65 * st.open) + 0.1; state.aim = 0.5 + 0.5 * Math.sin(t * 0.07 + 1); const c = t % 6.7, w = Math.min(Math.abs(c - 0.5), Math.abs(c - 4.1), Math.abs(c - 4.45)); state.blink = clamp01(1 - w / 0.13); };
+  st.update = (dt, t, night) => { st.open = damp(st.open, 0.8 + 0.2 * smooth(0.30, 0.62, night), 0.9, dt); state.turn = 0.26 * Math.sin(t * 0.045) * (0.35 + 0.65 * st.open) + 0.1; state.aim = 0.5 + 0.5 * Math.sin(t * 0.07 + 1); const c = t % 6.7, w = Math.min(Math.abs(c - 0.7), Math.abs(c - 4.1)); state.blink = smooth(0.42, 0.06, w); /* a slow, drowsy blink: the lids ease in and out */ };
   return st;
 }
 
