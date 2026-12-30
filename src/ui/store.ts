@@ -13,7 +13,7 @@ export interface Settings {
   /** 'auto' follows prefers-reduced-motion */ calm: 'auto' | 'on' | 'off';
   uiScale: number;                 // 0.85..1.3
   pour: 'hold' | 'tap';            // tap = pay at once
-  clickMove: boolean; invertCam: boolean; hints: boolean; showFps: boolean;
+  clickMove: boolean; invertCam: boolean; hints: boolean; showFps: boolean; /** the picture strip when you use your great ability */ cutin: boolean;
   binds: Partial<Record<Scheme, Binds>>;
 }
 export interface SaveData {
@@ -22,7 +22,7 @@ export interface SaveData {
   lastLevel: LevelId; lastDifficulty: Difficulty;
   /** one-time things already shown: tutorial steps, first encounters, new badges */ seen: string[];
 }
-export const defaultSettings = (): Settings => ({ quality: 'auto', master: 0.8, music: 0.7, sfx: 0.9, ambience: 0.8, damageNumbers: true, shake: 0.7, rumble: true, calm: 'auto', uiScale: 1, pour: 'hold', clickMove: true, invertCam: false, hints: true, showFps: false, binds: {} });
+export const defaultSettings = (): Settings => ({ quality: 'auto', master: 0.8, music: 0.7, sfx: 0.9, ambience: 0.8, damageNumbers: true, shake: 0.7, rumble: true, calm: 'auto', uiScale: 1, pour: 'hold', clickMove: true, invertCam: false, hints: true, showFps: false, cutin: true, binds: {} });
 export const defaultSave = (): SaveData => ({ v: 1, settings: defaultSettings(), profile: emptyProfile(), name: '', hero: 'linnea', color: 0, lastLevel: 'cove', lastDifficulty: 'proper', seen: [] });
 
 const KEY = 'vitrine.save.v1';

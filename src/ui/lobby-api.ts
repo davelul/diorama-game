@@ -51,4 +51,6 @@ export interface LobbyApi {
 /** Share link: `?join=ABCDE`. */
 export const LOBBY_CODE_LENGTH = 5;
 export const normaliseCode = (s: string): string => s.toUpperCase().replace(/[^A-Z]/g, '').slice(0, LOBBY_CODE_LENGTH);
+/** A code typed, or found in a pasted link or message. */
+export const codeIn = (s: string): string => { const m = /[?&]join=([a-z]{5})\b/i.exec(s); return m ? m[1].toUpperCase() : normaliseCode(s); };
 export const joinLink = (code: string): string => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('join', code); return u.toString(); };

@@ -46,6 +46,7 @@ const UI = {
   check: p('M9 25l10 10L39 12'),
   close: p('M12 12l24 24M36 12 12 36'),
   back: p('M29 9 14 24l15 15'),
+  save: b('M7 30v11h34V30h-8l-3 5H18l-3-5Z') + p('M24 6v20M15 18l9 9 9-9'),
   next: p('M19 9l15 15-15 15'),
   plus: p('M24 9v30M9 24h30'), minus: p('M9 24h30'),
   copy: b('M16 15h22v26H16Z') + p('M11 34V7h21') + k('M21 22h12M21 27h12M21 32h8'),
@@ -147,7 +148,7 @@ export const ABILITY_ICON: Record<HeroId, { q: UiIcon; r: UiIcon }> = { linnea: 
 /** colours: see the head of this file. What is not listed is white with ink marks. */
 const TINT: Record<string, string> = {
   coin: 'y', heart: 'r', star: 'w', starSolid: 'y', lamp: 'w|y', oil: 'y|w', flame: 'y', shield: 'b', crown: 'y', hourglass: 'w|y', bell: 'y', hammer: 's', sell: 'n', up: 'y', ff: 'y', play: 'y', ping: 'r|w', mech: 's', lock: 'y', gear: 's', people: 'kbkr', person: 'kb', invite: 'kb',
-  book: 'w', drawer: 'n', cabinet: 'n', trophy: 'y', wrench: 's', camera: 's|r', sound: 'b', mute: 's', sun: 'y', moon: 'y', home: 'r', flag: 'r', pin: 'r', warn: 'y', leaf: 'g', pad: 's', sting: 'y', thief: 'i|w', arrowrain: '|b', hunt: 'b', punchbolt: '|y', holdline: 'r', strike: 'y|r', bonfire: 'r|y', stitch: 's', patchwork: 'rb', bow: '|y', steady: '|r',
+  save: 'y', book: 'w', drawer: 'n', cabinet: 'n', trophy: 'y', wrench: 's', camera: 's|r', sound: 'b', mute: 's', sun: 'y', moon: 'y', home: 'r', flag: 'r', pin: 'r', warn: 'y', leaf: 'g', pad: 's', sting: 'y', thief: 'i|w', arrowrain: '|b', hunt: 'b', punchbolt: '|y', holdline: 'r', strike: 'y|r', bonfire: 'r|y', stitch: 's', patchwork: 'rb', bow: '|y', steady: '|r',
   watch: 'wnr', thimble: 'sr', globe: 'bn|w', lens: 'b|n', leyden: 'b|y', lavender: 'n|p', toybox: 'by', musicbox: 'n', moneybox: 'k', pins: 'ry|w',
   'watch:a': 'n|r', 'watch:b': 'r|y', 'thimble:a': 's', 'thimble:b': 's', 'globe:a': 'b', 'globe:b': 'b', 'lens:a': 'b', 'lens:b': 'y|w', 'leyden:a': 'b|y', 'leyden:b': 'y', 'lavender:a': 'p', 'lavender:b': 'p', 'toybox:a': 'ir', 'toybox:b': 'r|n', 'musicbox:a': 'kpk', 'musicbox:b': 'y', 'moneybox:a': 'w', 'moneybox:b': 'r', 'pins:a': '|g', 'pins:b': 'y',
   linnea: 'ck', tinn: 'kcc|y', flint: 'yc', naal: 'nkc',

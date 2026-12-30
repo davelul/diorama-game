@@ -8,7 +8,7 @@ import { Screen, headRow } from './screen';
 
 /** The instruction sheet: six engraved plates on one piece of paper. */
 export class HowScreen extends Screen {
-  constructor(ui: ConstructorParameters<typeof Screen>[0]) { super(ui, 'how'); }
+  constructor(ui: ConstructorParameters<typeof Screen>[0]) { super(ui, 'page how'); }
   protected build(): void {
     const art = [
       `<span class="a1">${pestArt('beetle')}</span><span class="a2">${icon('lamp')}</span><i class="road"></i>`,
@@ -18,6 +18,6 @@ export class HowScreen extends Screen {
       `<i class="cardlet p0">${thingIcon('string')}</i><i class="cardlet p1">${thingIcon('arrowhead')}</i><i class="cardlet p2">${thingIcon('shoe')}</i>`,
       `<span class="d1">${icon('bell')}</span><span class="d2">${pestArt('silverfish')}</span><i class="rings"></i>`,
     ];
-    this.root.append(headRow(t(S.how.title), () => this.close()), h('div.scroll.howsheet', null, h('ol.paper.ruled', null, S.how.steps.map((x, i) => h('li', null, h('div.fig', { html: art[i], class: 'f' + i }), h('h2', null, h('span.num', null, `${i + 1}`), t(x.t)), h('p', null, t(x.d)))))), h('div.foot', null, button(t(S.common.ok), { kind: 'brass', auto: true, on: () => this.close() })));
+    this.root.append(headRow(t(S.how.title), () => this.close()), h('div.scroll.howsheet', null, h('ol.pnl.paper', null, S.how.steps.map((x, i) => h('li', null, h('div.fig', { html: art[i], class: 'f' + i }), h('h2', null, h('span.num', null, `${i + 1}`), t(x.t)), h('p', null, t(x.d)))))), h('div.foot', null, button(t(S.common.ok), { kind: 'brass', auto: true, on: () => this.close() })));
   }
 }

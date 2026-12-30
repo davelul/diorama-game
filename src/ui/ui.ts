@@ -1,16 +1,18 @@
 /** The front of house: owns fonts, materials, the save, input, the stack of screens and the HUD. One per page. */
-import '@fontsource-variable/besley/wght.css';
-import '@fontsource-variable/familjen-grotesk/wght.css';
-import './theme.css';
-import './hud.css';
-import './screens.css';
+import '@fontsource/dela-gothic-one/latin-400.css';
+import '@fontsource/kaisei-tokumin/latin-400.css';
+import '@fontsource/kaisei-tokumin/latin-800.css';
+import './style/fonts.css';
+import './style/base.css';
+import './style/hud.css';
+import './style/screens.css';
 import { InputManager } from '@/core/input';
 import { getLang, onLang } from '@/core/i18n';
 import { PLAYER_COLORS } from '@/core/palette';
 import type { LevelId } from '@/sim/types';
 import type { LevelDef } from '@/levels/types';
 import { h, setClass } from './dom';
-import { installTextures } from './textures';
+import { installPatterns } from './patterns';
 import { FocusNav } from './nav';
 import { Store } from './store';
 import { uiBus, type UiSound } from './widgets';
@@ -32,9 +34,9 @@ export class UI {
     this.layer = document.createElement('div'); this.layer.className = 'screens'; root.append(this.layer);
     const apply = (): void => this.apply(); this.store.onChange(apply); this.mq.addEventListener('change', apply); addEventListener('resize', apply); apply();
     document.documentElement.lang = getLang() === 'no' ? 'nb' : 'en'; onLang(() => { document.documentElement.lang = getLang() === 'no' ? 'nb' : 'en'; });
-    this.ready = Promise.all([installTextures(), ...['600 16px "Besley Variable"', '500 16px "Familjen Grotesk Variable"'].map(async (f) => { try { await document.fonts.load(f); } catch { /* falls back */ } })]).then(() => undefined);
+    installPatterns(); this.ready = Promise.all(['400 16px "Dela Gothic One"', '400 16px "Kaisei Tokumin"', '560 16px "M PLUS 1 Variable"'].map(async (f) => { try { await document.fonts.load(f); } catch { /* falls back */ } })).then(() => undefined);
     root.addEventListener('click', (e) => { const b = (e.target as Element).closest?.('[data-snd]') as HTMLElement | null; if (b && !(b as HTMLButtonElement).disabled) uiBus.sound(b.dataset.snd as UiSound); });
-    let over: Element | null = null; root.addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const b = (e.target as Element).closest?.('.btn,.lead,.niche,.menuitem,.tool,.cell'); if (b && b !== over) uiBus.sound('hover'); over = b; });
+    let over: Element | null = null; root.addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const b = (e.target as Element).closest?.('.btn,.lead,.niche,.menuitem,.tool,.cell,.charm'); if (b && b !== over) uiBus.sound('hover'); over = b; });
     this.input.onNav = (n) => { const slotPad = this.input.device(0) === 'pad'; this.nav.fromPad = slotPad; if (n === 'confirm') this.nav.confirm(); else if (n === 'back') this.back(); else if (n === 'tabNext') this.nav.tab(1); else if (n === 'tabPrev') this.nav.tab(-1); else if (n === 'pause') { if (this.stack.some((s) => s instanceof PauseScreen)) this.back(); } else this.nav.move(n); };
     this.input.onNavUp = () => this.nav.release();
   }

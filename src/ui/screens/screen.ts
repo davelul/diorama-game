@@ -22,7 +22,7 @@ export abstract class Screen extends View {
   protected remember<T>(f: () => T): T { const k = (document.activeElement as HTMLElement | null)?.closest?.<HTMLElement>('[data-k]')?.dataset.k; const inside = this.root.contains(document.activeElement); const r = f(); if (inside && k) this.root.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }); if (inside && !this.root.contains(document.activeElement)) this.ui.nav.focusFirst(); return r; }
   override rebuild(): void { this.remember(() => super.rebuild()); }
 }
-/** Round brass back button + engraved title, used by every full page. */
+/** Back, a big title on a stroke of the brush, and something to the right. */
 export function headRow(title: string, onBack: () => void, right: Child = null, sub?: string): HTMLElement {
-  return h('header.head', null, h('button.port.backb', { 'data-back': true, 'data-snd': 'close', 'data-k': 'back', 'aria-label': t(S.common.back), title: t(S.common.back), html: icon('back'), on: { click: onBack } }), h('div.ht', null, h('h1.leaf', null, title), sub ? h('p', null, sub) : null), h('div.hr', null, right));
+  return h('header.head', null, h('button.backb', { 'data-back': true, 'data-snd': 'close', 'data-k': 'back', 'aria-label': t(S.common.back), title: t(S.common.back), html: icon('back'), on: { click: onBack } }), h('div.ht', null, h('h1', null, title), sub ? h('p.latin', null, sub) : null), h('div.hr', null, right));
 }

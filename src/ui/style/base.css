@@ -6,6 +6,7 @@
   --lamp: #ffc93c; --lamp-2: #f0a01f; --coral: #ff5c4d; --coral-2: #c22a1f; /* words and thin lines on paper, 5.7:1 */
   --good: #0b7a62; --good-d: #74e3b4;  /* a change for the better: on paper, on ink. Always with an arrow or a plus */
   --lv: #5aa3dc; --lv-2: #26357a;      /* the colours of the diorama; UI writes them (levels-info.ts) */
+  --c-y: #ffd24d; --c-r: #ff8a78; --c-b: #8fd3f2; --c-g: #93d99a; --c-p: #c7a8f0; --c-n: #e2ac7c; --c-s: #c3cde0;
   --p0: #c23a26; --p1: #17807e; --p2: #d0901c; --p3: #7a4aa8; /* src/core/palette.ts; UI writes them at start */
   --disp: 'Dela Gothic One', 'Arial Black', Impact, sans-serif;
   --mincho: 'Kaisei Tokumin', 'Hiragino Mincho ProN', Georgia, serif;
@@ -89,7 +90,7 @@
 .v-ui .btn.ghost { padding-inline: .75rem; } .btn.ghost::before { background-color: transparent; border-color: transparent; } .btn.ghost:not(.icon) > span { border-bottom: .125rem solid currentColor; padding-bottom: .0625rem; }
 .v-ui .btn.big { min-height: 3.5rem; font-size: 1.3125rem; padding-inline: 2rem; }
 .v-ui .btn.small { min-height: 2.25rem; padding: .25rem 1rem; font-size: var(--fs-s); }
-.btn:disabled { color: var(--pale); } .btn:disabled::before { background: var(--ink); border-color: var(--ink-3); } .paper .btn:disabled, .pnl:not(.ink) .btn:disabled { color: var(--soft); } .paper .btn:disabled::before, .pnl:not(.ink) .btn:disabled::before { background: var(--paper-2); border-color: var(--paper-3); }
+.v-ui .btn:disabled { color: var(--pale); } .btn:disabled::before { background: var(--ink); border-color: var(--ink-3); } .v-ui .paper .btn:disabled, .v-ui .pnl:not(.ink) .btn:disabled { color: var(--soft); } .paper .btn:disabled::before, .pnl:not(.ink) .btn:disabled::before { background: var(--paper-2); border-color: var(--paper-3); }
 .btn:not(:disabled):active::before, .btn.down::before { transform: skewX(var(--slant)) scale(.96, .92); }
 @media (hover: hover) { .btn:not(:disabled):hover::before { background-size: 100% 100%; } }
 .v-ui .btn:focus-visible, .v-ui.v-nav .btn:focus { outline: none; } .btn:focus-visible::before, .v-nav .btn:focus::before { outline: .1875rem solid var(--lamp); outline-offset: .1875rem; background-size: 100% 100%; } .paper .btn:focus-visible::before, .v-nav .paper .btn:focus::before, .v-ui .btn.brass:focus-visible::before, .v-nav .btn.brass:focus::before { outline-color: var(--coral); }
@@ -115,7 +116,7 @@
 .slider::-moz-range-track { height: .5rem; background: linear-gradient(90deg, var(--lamp) var(--v), var(--rail) var(--v)); border: .125rem solid var(--ink-2); }
 .slider::-webkit-slider-thumb { -webkit-appearance: none; width: 1rem; height: 1.75rem; margin-top: -.75rem; background: var(--knob); border: .15625rem solid var(--ink-2); transform: skewX(var(--slant)); }
 .slider::-moz-range-thumb { width: .75rem; height: 1.5rem; border-radius: 0; background: var(--knob); border: .15625rem solid var(--ink-2); transform: skewX(var(--slant)); }
-.paper .slider, .pnl:not(.ink) .slider { --rail: var(--paper-3); } .railed { display: flex; align-items: center; gap: .75rem; } .railed output { min-width: 2.75rem; text-align: right; }
+.paper .slider, .pnl:not(.ink) .slider { --rail: var(--paper-3); } .railed { display: flex; align-items: center; gap: .75rem; } .railed output { min-width: 3.625rem; text-align: right; white-space: nowrap; }
 
 .v-ui .field { width: 100%; min-height: 2.875rem; padding: .375rem .875rem; border: var(--line) solid var(--ink); border-radius: .125rem; pointer-events: auto; background: #fff; color: var(--ink); font-weight: 650; user-select: text; -webkit-user-select: text; }
 .field::placeholder { color: #6a7396; opacity: 1; }

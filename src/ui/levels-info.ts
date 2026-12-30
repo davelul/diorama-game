@@ -28,6 +28,10 @@ const INFO: Record<LevelId, LevelInfo> = Object.fromEntries([
   I('workshop', l('The Workshop', 'Verkstedet'), l('Fig. 12 — Behind the cabinet, 1:1', 'Fig. 12 — Bak skapet, 1:1'), l('This is where the others were made. It was never meant to be shown. The lamp is an ordinary desk lamp.', 'Her ble de andre laget. Det var aldri meningen å vise det fram. Lampen er en vanlig skrivebordslampe.'), ['#3a2a1c', '#f0b765', '#5a3b22'], p('M10 42h16M18 42V30l-6-12') + b('M9 21 20 7l9 7-6 8Z') + p('M31 24l-3 4M36 20l-1 5M26 20l4 1') + p('M29 42h14') + b('M31 42v-7h10v7Z') + p('M33 35V25l3-3 3 3v10') + k('M14 17l8-9M16 19l9-9')),
 ].map((x) => [x.id, x])) as Record<LevelId, LevelInfo>;
 
+/** main and deep colour of each diorama; the interface wears them (--lv, --lv-2) */
+const COLOURS: Record<LevelId, [string, string]> = { cove: ['#4fb8dd', '#1a4f7d'], mill: ['#e9b949', '#5c4a16'], stave: ['#6cc07c', '#1c5141'], aurora: ['#58dcb4', '#13466a'], garden: ['#f497b0', '#46326f'], temple: ['#4cccbd', '#0f5054'], oasis: ['#ffb057', '#7d3f1a'], raincity: ['#ff7b9c', '#372a63'], forge: ['#ff8748', '#611b1b'], aquarium: ['#4cc4e6', '#0e4568'], clouds: ['#a5c0ff', '#43458f'], workshop: ['#f0b068', '#56311e'] } as Record<LevelId, [string, string]>;
+export const levelColours = (id: LevelId): [string, string] => COLOURS[id] ?? COLOURS.cove;
+export const tint = (id: LevelId): void => { const [a, b] = levelColours(id), s = document.documentElement.style; s.setProperty('--lv', a); s.setProperty('--lv-2', b); };
 export const levelInfo = (id: LevelId): LevelInfo => INFO[id] ?? INFO.cove;
 export const levelEmblem = (id: LevelId, cls = ''): string => wrap(levelInfo(id).emblem, cls);
 /** Takes the wording from the level modules themselves; resolves when all present ones are read. */

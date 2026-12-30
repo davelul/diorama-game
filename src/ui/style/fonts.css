@@ -1,0 +1,2 @@
+/* M PLUS 1: only the letters we use (the package's own css lists a hundred Japanese files) */
+@font-face { font-family: 'M PLUS 1 Variable'; font-style: normal; font-display: swap; font-weight: 100 900; src: url('@fontsource-variable/m-plus-1/files/m-plus-1-latin-wght-normal.woff2') format('woff2-variations'); }
