@@ -1,10 +1,16 @@
-/** Bevelled solids: boxes, planks, beams, wedges, extrusions, stones. Bevels share normals with the faces, so they shade as soft rounded edges. */
+/**
+ * Solids: boxes, planks, beams, wedges, extrusions, stones. Ordinary edges are sharp and get a drawn light or dark stroke from the shader (see `Geo.face`), which stays crisp at any distance and
+ * costs no triangles. Only wide bevels (from SOFT up) are modelled: those are shapes, not edges.
+ */
 import * as THREE from 'three';
 import { Rng } from '@/core/rng';
 import { bevelled, detail } from '@/core/detail';
 import { Geo, type V2, type V3 } from './core';
 
 const DEF = new Rng('kit-geo');
+/** bevels from this width up are modelled */
+export const SOFT = 0.055;
+const soft = (r: number, side = 1e9): number => (r < SOFT && r < side * 0.22 ? 0 : bevelled(r, side));
 export interface BoxOpts {
   /** chamfer width. Default 7 % of the thinnest side, 0.012–0.05 */
   bevel?: number;
@@ -25,7 +31,7 @@ export interface BoxOpts {
 const autoBevel = (a: number, b: number, c: number): number => Math.min(0.05, Math.max(0.012, Math.min(a, b, c) * 0.13), Math.min(a, b, c) * 0.32);
 
 /**
- * Bevelled box centred on the origin, 44 triangles (less with `skip`). Grain follows the longest side and the ends show end-grain.
+ * Box centred on the origin, 12 triangles (less with `skip`; 44 with a bevel wide enough to be modelled). Grain follows the longest side and the ends show end-grain.
  */
 export function box(w: number, h: number, d: number, o: BoxOpts = {}): Geo {
   const grain = o.grain ?? (w >= h && w >= d ? 'x' : h >= d ? 'y' : 'z');
@@ -35,7 +41,7 @@ export function box(w: number, h: number, d: number, o: BoxOpts = {}): Geo {
   const put: (L: number, a: number, b: number) => V3 = grain === 'x' ? (L, a, b) => [L, a, b] : grain === 'y' ? (L, a, b) => [b, L, a] : (L, a, b) => [-b, a, L];
   const nameOf = (axis: 0 | 1 | 2, s: number): string => { const v = put(axis === 0 ? s : 0, axis === 1 ? s : 0, axis === 2 ? s : 0); return v[0] ? (v[0] > 0 ? 'x' : '-x') : v[1] ? (v[1] > 0 ? 'y' : '-y') : v[2] > 0 ? 'z' : '-z'; };
   const sk = o.skip; const no = (axis: 0 | 1 | 2, s: number): boolean => !!sk && sk.includes(nameOf(axis, s));
-  const r = bevelled(o.bevel ?? autoBevel(w, h, d), Math.min(w, h, d)), seg = Math.max(1, o.seg ?? (o.bow ? 6 : 1)), wob = o.wobble ?? 0, R = o.rng ?? DEF; const tp = o.taper === undefined ? [1, 1] : typeof o.taper === 'number' ? [o.taper, o.taper] : o.taper;
+  const r = soft(o.bevel ?? autoBevel(w, h, d), Math.min(w, h, d)), seg = Math.max(1, o.seg ?? (o.bow ? 6 : 1)), wob = o.wobble ?? 0, R = o.rng ?? DEF; const tp = o.taper === undefined ? [1, 1] : typeof o.taper === 'number' ? [o.taper, o.taper] : o.taper;
   const g = new Geo(); const ha = A / 2, hb = B / 2, hl = len / 2;
   // skip flags: +a -a +b -b (sides), +L -L (ends)
   const sa = no(1, 1), sA = no(1, -1), sb = no(2, 1), sB = no(2, -1), e1 = no(0, 1), e0 = no(0, -1);
@@ -48,6 +54,12 @@ export function box(w: number, h: number, d: number, o: BoxOpts = {}): Geo {
     const a = s0 * (ha * ka - ia) + ja + (o.bow ? o.bow * Math.sin(Math.PI * t) * bowA : 0), b = s1 * (hb * kb - ib) + jb; const x = L + endL; const P = put(x, a, b), N = put(nl, na, nb);
     return g.v(P[0], P[1], P[2], N[0], N[1], N[2], x, a, b, nl, na, nb);
   };
+  if (r <= 0 && seg === 1) { // six flat faces
+    const c = (e: number, ci: number, na: number, nb: number, nl: number): number => vert(e, e ? hl : -hl, ci, 0, 0, na, nb, nl, JL[ci + e * 4] * (e ? 1 : -1)); const q = (a: number, b: number, cc: number, d2: number): void => { g.face(); g.quad(a, b, cc, d2); };
+    if (!sa) q(c(0, 0, 1, 0, 0), c(1, 0, 1, 0, 0), c(1, 1, 1, 0, 0), c(0, 1, 1, 0, 0)); if (!sB) q(c(0, 1, 0, -1, 0), c(1, 1, 0, -1, 0), c(1, 2, 0, -1, 0), c(0, 2, 0, -1, 0));
+    if (!sA) q(c(0, 2, -1, 0, 0), c(1, 2, -1, 0, 0), c(1, 3, -1, 0, 0), c(0, 3, -1, 0, 0)); if (!sb) q(c(0, 3, 0, 1, 0), c(1, 3, 0, 1, 0), c(1, 0, 0, 1, 0), c(0, 0, 0, 1, 0));
+    if (!e1) q(c(1, 0, 0, 0, 1), c(1, 3, 0, 0, 1), c(1, 2, 0, 0, 1), c(1, 1, 0, 0, 1)); if (!e0) q(c(0, 1, 0, 0, -1), c(0, 2, 0, 0, -1), c(0, 3, 0, 0, -1), c(0, 0, 0, 0, -1)); return g;
+  }
   // side rings: for each corner two verts: one on the ±a face, one on the ±b face
   const rings: number[][] = []; const L0 = -hl + (e0 ? 0 : r), L1 = hl - (e1 ? 0 : r);
   for (let k = 0; k <= seg; k++) { const f = k / seg, L = L0 + (L1 - L0) * f, t = (L + hl) / len; const ring: number[] = []; for (let ci = 0; ci < 4; ci++) { const [s0, s1] = S[ci]; const aSk = s0 > 0 ? sa : sA, bSk = s1 > 0 ? sb : sB; ring.push(vert(t, L, ci, 0, bSk ? 0 : r, s0, 0, 0), vert(t, L, ci, aSk ? 0 : r, 0, 0, s1, 0)); } rings.push(ring); }
@@ -83,12 +95,13 @@ export function beam(from: V3, to: V3, w: number, h = w, o: BoxOpts & { up?: V3 
  * Bevel any convex solid. verts + faces (counter-clockwise from outside, planar). Good for wedges, voussoirs, hexagonal columns, slanted gable planks, anvils.
  */
 export function convex(verts: V3[], faces: number[][], o: { bevel?: number; grain?: 'x' | 'y' | 'z'; skip?: number[] } = {}): Geo {
-  const g = new Geo(); const r = bevelled(o.bevel ?? 0.03); const ax = o.grain ?? 'x'; const L = (p: V3): V3 => (ax === 'x' ? p : ax === 'y' ? [p[1], p[0], p[2]] : [p[2], p[1], p[0]]);
+  const g = new Geo(); const r = soft(o.bevel ?? 0.03); const ax = o.grain ?? 'x'; const L = (p: V3): V3 => (ax === 'x' ? p : ax === 'y' ? [p[1], p[0], p[2]] : [p[2], p[1], p[0]]);
   const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; const nrm = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }; const crs = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const at = new Map<string, number>(); const nor: V3[] = [];
   faces.forEach((f, fi) => {
     let n: V3 = [0, 0, 0]; for (let k = 0; k < f.length; k++) { const c = crs(verts[f[k]], verts[f[(k + 1) % f.length]]); n = [n[0] + c[0], n[1] + c[1], n[2] + c[2]]; } n = nrm(n); nor.push(n); const ln = L(n); const idx: number[] = [];
     for (let k = 0; k < f.length; k++) { const p = verts[f[k]], a = nrm(sub(verts[f[(k + 1) % f.length]], p)), b = nrm(sub(verts[f[(k + f.length - 1) % f.length]], p)); const s = Math.max(0.35, Math.hypot(...crs(a, b))); const q: V3 = [p[0] + ((a[0] + b[0]) * r) / s, p[1] + ((a[1] + b[1]) * r) / s, p[2] + ((a[2] + b[2]) * r) / s]; const l = L(q); const id = g.v(...q, ...n, ...l, ...ln); at.set(fi + ':' + f[k], id); idx.push(id); }
+    if (r <= 0 && (f.length === 4 || f.length === 3)) { if (f.length === 3) { const q = verts[f[2]]; g.v(...q, ...n, ...L(q), ...ln); } g.face(); }
     if (!o.skip?.includes(fi)) for (let k = 1; k < idx.length - 1; k++) g.tri(idx[0], idx[k], idx[k + 1]);
   });
   if (r > 0) {
