@@ -19,6 +19,7 @@ import { growForest } from './forest';
 import { gates as makeGates } from './gates';
 import { Birds, Fox, Lamp } from './life';
 import { birdhouse, fund, owl } from './wit';
+import { rays } from './rays';
 import { plant } from '@/kit/flora';
 import type { V3 } from '@/kit';
 
@@ -32,7 +33,7 @@ function layGround(engine: Parameters<ArtBuilder>[0]['engine'], def: Parameters<
     { tex: 'rock', tint: '#c9cbc4', mask: m.onSlope(0.85, 1.25) },
     { tex: 'pebbles', color: '#a5a596', mask: m.any(m.all((x, z) => smooth(1.0, 0.5, lineD(x, z, BROOK)), m.above(-0.2)), m.all(m.shore(-0.55, 0.12, 0.1), m.patches(0.3, 0.4, 0.1, 5))) },
     { tex: 'soil', tint: '#8f8270', mask: m.shore(-9, -0.35, 0.2) },
-  ], road: { tex: 'dirt', color: '#cfc2a4', scale: 0.55, rut: 0.6, wobble: 0.3, soft: 0.26, strip: 0.22 }, plot: { tex: 'cobble', color: '#a9aca0', scale: 0.8 }, macro: { a: '#f2f0c8', b: '#a3c8b0', amount: 0.6 } });
+  ], road: { tex: 'dirt', color: '#cfc2a4', scale: 0.55, rut: 0.6, wobble: 0.3, soft: 0.26, strip: 0 }, plot: { tex: 'cobble', color: '#a9aca0', scale: 0.8 }, macro: { a: '#f2f0c8', b: '#a3c8b0', amount: 0.6 } });
   // things press the light out of the ground they stand on
   { const [cx, cz] = churchPt(0, 0); T.shadeBox(cx, cz, SVX, 4.9, CHURCH.rot, 1.3, 0.6); const [ax, az] = churchPt(0, -8); T.shadeBox(ax, az, 3.0, 3.6, CHURCH.rot, 1.2, 0.6); } T.shadeBox(BELFRY.x, BELFRY.z, 1.6, 1.6, BELFRY.rot, 1, 0.55); T.shadeBox(STABBUR.x, STABBUR.z, 1.5, 1.7, STABBUR.rot, 1.1, 0.6); T.shade(TROLL.x, TROLL.z, 2.1, 0.6); for (const p of BOULDERS) T.shade(p.x, p.z, p.r * 1.7, 0.55); return T;
 }
@@ -58,6 +59,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
 
   // ---- life
   const gates = makeGates(engine, def); group.add(gates.group); const lamp = new Lamp(engine); group.add(lamp.group); const ridgeY = CHURCH.y + 10.95, ridge = [-1.9, -1.2, 0.95, 1.7].map((z, i) => { const [x, wz] = churchPt(0, z); return { at: [x, ridgeY, wz] as V3, yaw: CHURCH.rot + Math.PI / 2 + (i % 2 ? Math.PI : 0) }; }); for (const z of [-7.2, -6.5]) { const [x, wz] = churchPt(0, z); ridge.push({ at: [x, CHURCH.y + 9.15, wz], yaw: CHURCH.rot + 1.2 }); } ridge.push({ at: [GATE.x, ground(GATE.x, GATE.z) + 4.72, GATE.z + 0.7], yaw: 0.6 });
+  const beams = rays(engine.quality.name === 'low'); group.add(beams.mesh);
   const birds = new Birds(ridge, [...GIANTS.map((t): V3 => [t.x, ground(t.x, t.z) + t.h * 0.62, t.z]), ...SPRUCES.filter((_, i) => i % 2 === 0).map(([x, z, s]): V3 => [x, ground(x, z) + 5.2 * s, z])], engine.quality.name === 'low' ? 26 : 54); group.add(birds.mesh);
   const fox = new Fox([[-26.6, -18.6], [-24.0, -17.2], [-20.2, -16.6], [-16.4, -14.4], [-13.0, -13.9], [-11.6, -15.4], [-11.2, -17.2], [-13.6, -18.4], [-17.4, -20.8], [-20.6, -21.8], [-24.2, -21.4], [-26.0, -20.4]], [{ u: 0.36, secs: 9, sit: true, look: 1.9 }, { u: 0.62, secs: 2.6, sit: false, look: -2.6 }]); group.add(fox.mesh);
   // the boulder has hair, a beard and, on top, a young tree with prospects
@@ -66,10 +68,10 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
 
   let swing = 0, vel = 0, pull = 0, ringing = 0, clock = 0, fish = 5; const lineY = built.nodes.rope?.position.y ?? 0; const bell = built.nodes.bell, little = built.nodes.ridgebell, line = built.nodes.rope, boat = built.nodes.boat;
   return {
-    group, gates, atmosphere: DAYLIGHT(), wind: { dir: 70, strength: 0.22, gust: 0.35 }, wetness: (d) => 0.32 * smooth(0.2, 0.0, d) + 0.25 * smooth(0.86, 1, d),
+    group, gates, atmosphere: DAYLIGHT(), wind: { dir: 70, strength: 0.22, gust: 0.35 },
     weather: [{ kind: 'pollen', amount: (d) => 0.9 * smooth(0.62, 0.5, d) + 0.6 * smooth(0.94, 1, d) }, { kind: 'fireflies', amount: (d) => 0.75 * smooth(0.52, 0.66, d) * smooth(1, 0.93, d) }],
-    update(dt, t, _day, night) {
-      clock = t; water.update(dt, t); brook.update(dt, t); built.update(dt, t, night); lamp.update(t, dt, night); birds.update(dt, t); fox.update(dt, t);
+    update(dt, t, day, night) {
+      clock = t; beams.update(day); water.update(dt, t); brook.update(dt, t); built.update(dt, t, night); lamp.update(t, dt, night); birds.update(dt, t); fox.update(dt, t);
       // the big bell is a pendulum with a grudge: pulled by the rope, forgiven slowly
       vel += (-swing * 9.5 - vel * (ringing > 0 ? 0.12 : 0.7) + Math.sin(t * 0.7) * 0.012) * dt; swing += vel * dt; if (ringing > 0) ringing -= dt; if (bell) bell.rotation.x = swing; if (little) little.rotation.z = Math.sin(t * 3.6) * Math.min(0.5, Math.abs(swing) * 0.8) + Math.sin(t * 0.9) * 0.02;
       pull = damp(pull, 0, 3.4, dt); if (line) { line.position.y = lineY - pull * 0.85 - Math.max(0, swing) * 0.35; line.rotation.z = Math.sin(t * 0.8) * 0.025; line.rotation.x = Math.sin(t * 0.63 + 1) * 0.02; }
@@ -78,7 +80,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
     },
     onMech(_i, phase, p) { if (phase === 'warn') pull = Math.max(pull, smooth(0, 0.7, p)); else if (phase === 'active' && ringing <= 0 && p < 0.5) { ringing = 2.6; vel = 4.4; birds.ring(clock); fox.spook(); } },
     onLamp(hp, age) { lamp.set(hp, age); },
-    dispose() { water.dispose(); brook.dispose(); T.dispose(); built.dispose(); lamp.dispose(); birds.dispose(); fox.dispose(); },
+    dispose() { water.dispose(); brook.dispose(); T.dispose(); built.dispose(); lamp.dispose(); birds.dispose(); fox.dispose(); beams.dispose(); },
     beauty: [
       { pos: [-15.5, 9.2, 24], look: [1.5, 6.2, -9], fov: 34, day: 0.02, focus: 36, aperture: 0.28 },
       { pos: [-10.6, 1.9, 21.6], look: [-3.4, 3.2, -6], fov: 34, day: 0.45, focus: 5.6, aperture: 0.26 },

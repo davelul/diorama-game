@@ -102,7 +102,7 @@ const roadProfile = (p: number, s0: number, h: number): number => { const s = s0
 const shaped = shapeGround(terrain, daylight, plots, { profile: roadProfile, shoulder: 1.7, pad: 1.55, padFade: 1.3 });
 const MOUTHS = roads.map((p) => p.at(MOUTH));
 /** the hill is hollow where a tunnel runs: under the gate's own mound the ground lies below its floor, so that no turf looks in */
-const hollow = (x: number, z: number, h: number): number => { for (let i = 0; i < 2; i++) { const m = MOUTHS[i], g = paths[i].gate!, dx = x - m.x, dz = z - m.z, d = dx * m.tx + dz * m.tz, D = Math.min(g.depth! - 0.05, 3.8), W = g.w! / 2 - 0.2 * i; if (d > 0 || d < -D) continue; const k = smooth(-0.1, -0.4, d) * smooth(-D, -D + 0.4, d) * smooth(W + 0.3, W - 0.05, Math.abs(dx * m.tz - dz * m.tx)); if (k > 0) h += (Math.min(h, SILL[i] - 0.14) - h) * k; } return h; };
+const hollow = (x: number, z: number, h: number): number => { for (let i = 0; i < 2; i++) { const m = MOUTHS[i], g = paths[i].gate!, dx = x - m.x, dz = z - m.z, d = dx * m.tx + dz * m.tz, D = Math.min(g.depth! + 0.15, 4), W = g.w! / 2 - 0.2 * i; if (d > 0 || d < -D) continue; const k = smooth(-0.1, -0.4, d) * smooth(-D, -D + 0.4, d) * smooth(W + 0.3, W - 0.05, Math.abs(dx * m.tz - dz * m.tx)); if (k > 0) h += (Math.min(h, SILL[i] - 0.14) - h) * k; } return h; };
 /** the ground without the bridge: what the terrain mesh and the bed of the water show */
 export const ground = gridHeight((x, z) => {
   let h = hollow(x, z, shaped(x, z));
