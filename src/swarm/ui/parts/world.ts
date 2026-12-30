@@ -1,0 +1,62 @@
+/** Things that hang in the world: the bar under your feet, friends' names, what the place beside you is for, and arrows at the edge to what cannot be seen. Positions are transforms; nothing is measured. */
+import { View, el, h, q, setClass, setHidden, setHtml, setText, setVar, t } from '@/ui/dom';
+import { playerSign } from '@/ui/icons';
+import { heroPic, pestPic } from '@/ui/pictures';
+import { FF, type Shrine, type SwarmHero } from '../../types';
+import { playerName } from '../book';
+import { dropIcon, eventIcon, shrineIcon } from '../icons';
+import { N } from '../strings';
+import { isTouch, keyCap, mine, move, type Ctx } from './ctx';
+
+interface Mark { el: HTMLElement; arr: HTMLElement; x: number; y: number; seen: number; off: boolean }
+class Tag extends View { // over a friend's head
+  private name!: HTMLElement; private bar!: HTMLElement; private ring!: HTMLElement; private num!: HTMLElement; private key = '';
+  constructor(readonly slot: number) { super('n-tag'); }
+  protected build(): void { this.key = ''; this.name = h('b'); this.bar = h('i'); this.num = h('span.num'); this.ring = h('div.n-help', { hidden: true }, this.num); this.root.append(this.name, h('div.n-tbar', null, this.bar), this.ring); }
+  set(x: SwarmHero, own: boolean): void {
+    const k = x.name + x.color + x.hero; if (k !== this.key) { this.key = k; this.name.innerHTML = own ? '' : playerSign(x.id); if (!own) this.name.append(playerName(x)); setVar(this.root, '--pc', `var(--p${x.color})`); }
+    move(this.bar, `scaleX(${q(x.maxHp > 0 ? x.hp / x.maxHp : 0, 60)})`); setClass(this.root, 'low', x.hp < x.maxHp * 0.3); const down = x.state === 'down' && x.downT > 0; setClass(this.root, 'down', x.state === 'down'); setHidden(this.ring, !down); if (down) { setText(this.num, Math.ceil(x.downT)); setVar(this.ring, '--f', q(x.reviveP, 60)); }
+  }
+}
+export class WorldMarks extends View {
+  private tags: Tag[] = []; private marks = new Map<number, Mark>(); private frame = 0; private chests: { id: number; x: number; z: number; gold: boolean }[] = []; private thief = -1; /** a lamp or fountain one stands at: it needs no key, but it says how far it has come */ private inside = -1; private slowT = 0; private place: Shrine | null = null; private stall: Shrine | null = null; private use!: HTMLElement; private useK!: HTMLElement; private useT!: HTMLElement; private useI!: HTMLElement; private nearId = -2; private site: { x: number; z: number; t: number; id: 'siege' | 'rain' } | null = null; private pings: { x: number; z: number; t: number; by: number; id: number }[] = []; private pid = 0; private dt = 0;
+  private solid: DOMRect[] = []; private solidT = 0;
+  constructor(private c: Ctx, /** what an arrow must not lie on */ private corners: () => Element[]) { super('n-world'); }
+  protected build(): void { this.tags = []; this.marks.clear(); this.nearId = -2; this.useI = h('span.n-ui'); this.useK = h('span.kb'); this.useT = h('b'); this.use = h('button.n-use', { hidden: true, tabindex: -1, on: { click: () => this.c.send({ t: 'use' }) } }, this.useI, this.useK, this.useT); this.root.append(this.use); }
+  protected override onDispose(): void { for (const x of this.tags) x.dispose(); }
+  ping(x: number, z: number, by: number): void { this.pings.push({ x, z, t: 4, by, id: 900000 + this.pid++ % 50 }); }
+  spot(x: number, z: number, dur: number, id: 'siege' | 'rain'): void { this.site = { x, z, t: dur, id }; }
+  update(dt: number): void {
+    const { s, slot } = this.c, me = mine(this.c); if (!me) return; this.frame++; this.dt = dt;
+    for (let i = 0; i < s.heroes.length; i++) { const x = s.heroes[i]; let g = this.tags[i]; if (!g) this.tags[i] = g = new Tag(i).mount(this.root); const own = i === slot, p = x.state === 'gone' ? null : this.c.project(x.x, own && x.state === 'alive' ? 0 : 2.5, x.z), show = !!p && p.on && (!own || x.state === 'down' || x.hp < x.maxHp * 0.995); setHidden(g.root, !show); setClass(g.root, 'own', own); if (show && p) { g.set(x, own); move(g.root, `translate(${Math.round(p.x)}px, ${Math.round(p.y + (own && x.state === 'alive' ? 16 : 0))}px)`); }
+      if (!own && x.state !== 'gone' && p && !p.on) this.mark(10 + i, x.x, 1, x.z, () => heroPic(x.hero) + playerSign(x.id), x.state === 'down' ? 'mate bad' : 'mate', `var(--p${x.color})`); }
+    if ((this.slowT -= dt) <= 0) this.look(me); if ((this.solidT -= dt) <= 0) { this.solidT = 1.2; this.solid = this.corners().map((e) => e.getBoundingClientRect()); }
+    for (let i = 0; i < s.bosses.length; i++) { const f = s.foes.find((y) => y.id === s.bosses[i]); if (f) this.mark(f.id, f.x, 1.2, f.z, () => pestPic(f.type, false), 'bad big'); }
+    if (this.thief >= 0) { const f = s.foes.find((y) => y.id === this.thief); if (f) this.mark(f.id, f.x, 1, f.z, () => eventIcon('thief', 'sm'), 'loot'); }
+    for (const c of this.chests) this.mark(c.id, c.x, 0.6, c.z, () => dropIcon(c.gold ? 'goldchest' : 'chest', 'sm'), 'loot');
+    if (this.place) { const p = this.place; this.mark(2000 + p.id, p.x, 1, p.z, () => shrineIcon(p.kind, 'sm'), 'place'); } if (this.stall) { const p = this.stall; this.mark(2000 + p.id, p.x, 1, p.z, () => shrineIcon('stall', 'sm'), 'place'); }
+    if (s.spot && s.event === 'siege') this.mark(1, s.spot.x, 0.5, s.spot.z, () => eventIcon('siege', 'sm'), 'loot big'); else if (this.site) { if ((this.site.t -= dt) <= 0 || !s.event) this.site = null; else { const { x, z, id } = this.site; this.mark(1, x, 0.5, z, () => eventIcon(id, 'sm'), 'loot big'); } }
+    for (let i = this.pings.length - 1; i >= 0; i--) { const p = this.pings[i]; if ((p.t -= dt) <= 0) { this.pings.splice(i, 1); continue; } const x = s.heroes[p.by]; this.mark(p.id, p.x, 0.5, p.z, () => playerSign(p.by), 'pinged', `var(--p${x?.color ?? 0})`, true); }
+    for (const [id, m] of this.marks) if (m.seen !== this.frame) { m.el.remove(); this.marks.delete(id); }
+    this.prompt(me);
+  }
+  /** a few times a second: which chests lie about, which place is worth an arrow */
+  private look(me: SwarmHero): void {
+    const s = this.c.s; this.slowT = 0.25; this.chests.length = 0; for (const d of s.drops) if ((d.kind === 'chest' || d.kind === 'goldchest') && this.chests.length < 4) this.chests.push({ id: d.id, x: d.x, z: d.z, gold: d.kind === 'goldchest' });
+    this.inside = -1; for (const p of s.shrines) if ((p.kind === 'lamp' || p.kind === 'fountain') && p.state !== 'done' && p.t <= 0 && (p.kind === 'lamp' || me.hp < me.maxHp) && (p.x - me.x) ** 2 + (p.z - me.z) ** 2 < p.r * p.r) this.inside = p.id;
+    this.thief = -1; for (const f of s.foes) if (f.flags & FF.THIEF) { this.thief = f.id; break; } this.place = this.stall = null; let best = 70;
+    for (const p of s.shrines) { if (p.state === 'done') continue; const d = Math.hypot(p.x - me.x, p.z - me.z); if (p.kind === 'stall') { if (s.event === 'calm' || p.state === 'busy') this.stall = p; } else if (p.kind !== 'secret' && d < best && (p.kind !== 'fountain' || me.hp < me.maxHp * 0.6) && p.t <= 0) { best = d; this.place = p; } }
+  }
+  private mark(id: number, x: number, y: number, z: number, html: () => string, cls: string, color = '', always = false): void {
+    const p = this.c.project(x, y, z), W = this.c.w, H = this.c.h, pad = 40, top = 74; if (p.on && !always) return; let m = this.marks.get(id);
+    if (!m) { const arr = h('i.arr'); m = { el: h('div.edge', null, h('i.disc', { html: html() }), arr), arr, x: NaN, y: 0, seen: 0, off: false }; if (color) m.el.style.setProperty('--pc', color); this.marks.set(id, m); this.root.append(m.el); } m.seen = this.frame; if (m.el.dataset.c !== cls) { m.el.dataset.c = cls; m.el.className = `edge ${cls}${m.off ? ' off' : ''}`; }
+    const cx = W / 2, cy = H / 2, dx = p.x - cx, dy = p.y - cy; let ex = p.x, ey = p.y - 30; if (!p.on) { const k = Math.min((cx - pad) / (Math.abs(dx) || 1), (dy < 0 ? cy - top : cy - pad) / (Math.abs(dy) || 1)); ex = cx + dx * k; ey = cy + dy * k; for (const r of this.solid) if (ex > r.left - 30 && ex < r.right + 30 && ey > r.top - 30 && ey < r.bottom + 30) { if (r.left > pad * 3 && r.right < W - pad * 3) ey = r.bottom + 30; else { const side = r.left > cx ? r.left - 30 : r.right + 30, up = r.top > cy ? r.top - 30 : r.bottom + 30; if (Math.abs(up - ey) <= Math.abs(side - ex)) ey = up; else ex = side; } break; } if (!Number.isNaN(m.x)) { const g = 1 - Math.exp(-14 * this.dt); ex = m.x + (ex - m.x) * g; ey = m.y + (ey - m.y) * g; } m.x = ex; m.y = ey; } else m.x = NaN;
+    if (m.off !== !p.on) { m.off = !p.on; m.el.classList.toggle('off', m.off); } move(m.el, `translate(${Math.round(ex)}px, ${Math.round(ey)}px)`); if (!p.on) move(m.arr, `rotate(${Math.round((Math.atan2(dx, -dy) * 180) / Math.PI)}deg) translateY(${cls.includes('big') ? -2.125 : -1.75}rem)`);
+  }
+  private prompt(me: SwarmHero): void {
+    const id = me.near >= 0 ? me.near : this.inside, p = id >= 0 && me.state === 'alive' && this.c.s.phase === 'play' ? this.c.s.shrines.find((y) => y.id === id) : undefined, ok = !!p && p.state !== 'done'; setHidden(this.use, !ok); if (!ok) { this.nearId = -2; return; }
+    if (this.nearId !== p.id) { this.nearId = p.id; setHtml(this.useI, shrineIcon(p.kind, 'sm')); setText(this.useT, t(N.hud.use[p.kind])); const free = p.kind === 'lamp' || p.kind === 'fountain'; setHtml(this.useK, free || isTouch(this.c) ? '' : keyCap(this.c, 'interact')); setClass(this.use, 'still', free); }
+    setVar(this.use, '--f', q(p.p, 60)); const a = this.c.project(p.x, 3.4, p.z); move(this.use, `translate(${Math.round(Math.max(150, Math.min(this.c.w - 150, a.x)))}px, ${Math.round(Math.max(120, Math.min(this.c.h - 120, a.y)))}px) translate(-50%, -100%)`);
+  }
+}
+export { el };
