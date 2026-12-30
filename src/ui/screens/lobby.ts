@@ -90,7 +90,8 @@ export class LobbyScreen extends Screen {
     return [pic, this.other(s, t(L.change), t(L.hostPicks), () => { this.f.levelId = s.levelId; this.f.difficulty = s.difficulty; this.ui.open(new CabinetScreen(this.f, true)); })];
   }
   private night(s: LobbyState): [HTMLElement, HTMLElement] {
-    const L = S.lobby, n = s.night, [a, b] = NIGHTS[n.stage], pic = h('div.bigpic.nightpic', { style: { '--lv': a, '--lv-2': b } }, h('i.dots'), h('div.bt', null, h('small.latin', null, [n.mode === 'endless' ? t(L.stay) : `${t(L.night, { n: n.night })}, ${t(twist(n.night).name).toLowerCase()}`, n.vows.length ? (n.vows.length === 1 ? t(L.vow1) : t(L.vows, { n: n.vows.length })) : ''].filter(Boolean).join(' · ')), h('h2', null, t(nightName(n.stage) ?? S.menu.swarm)))); photo(pic, n.stage);
+    const L = S.lobby, n = s.night, [a, b] = NIGHTS[n.stage], pic = h('div.bigpic.nightpic', { style: { '--lv': a, '--lv-2': b } }, h('i.poster'), h('i.dots'), h('div.bt', null, h('small.latin', null, [n.mode === 'endless' ? t(L.stay) : `${t(L.night, { n: n.night })}, ${t(twist(n.night).name).toLowerCase()}`, n.vows.length ? (n.vows.length === 1 ? t(L.vow1) : t(L.vows, { n: n.vows.length })) : ''].filter(Boolean).join(' · ')), h('h2', null, t(nightName(n.stage) ?? S.menu.swarm)))); photo(pic, n.stage);
+    void import('@/swarm/ui/icons').then((m) => { pic.querySelector('.poster')!.innerHTML = m.placeArt(n.stage); }, () => {});   // read behind the loading screen already
     return [pic, this.other(s, t(L.changeNight), t(L.hostNight), () => this.f.desk({ room: true }))];
   }
   private other(s: LobbyState, label: string, guest: string, on: () => void): HTMLElement { const e = s.isHost ? button(label, { size: 'small', on }) : h('small.latin', null, guest); e.dataset.k = 'level'; return e; }
