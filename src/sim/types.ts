@@ -56,6 +56,11 @@ export interface Hero {
   nearMech: number;         // mechanism index in reach, or -1
   pourP: number;            // 0..1 progress of the current pour at nearPlot
   kills: number; damage: number; coins: number; revives: number; built: number;
+  // --- motion (everything `stepHeroMotion` in sim/move.ts needs, so clients can predict) ---
+  speed: number;            // max walking speed right now, after charms, webs, dust...
+  dashDir: number; dashV: number;   // direction and speed of the current dash / knockback
+  stillT: number;           // seconds standing still (steady aim from 0.4 s)
+  rerolls: number;          // draft rerolls used this run (the price rises)
 }
 
 export interface Enemy {
@@ -73,7 +78,12 @@ export interface Enemy {
   scale: number;
   hitT: number;             // sim time of the last damage (for flash)
   bornT: number;
+  act: EnemyAct;            // special action being performed ('' = just walking)
+  actT: number;             // sim time the action started
+  actD: number;             // its duration in seconds
 }
+/** Special actions, for animation. Each harmful one is preceded by a 'tell' event with the area it will hit. */
+export type EnemyAct = '' | 'windup' /* about to charge */ | 'charge' | 'spit' | 'summon' | 'eat' | 'sweep' /* tail / legs */ | 'gust' /* wings: dust storm */ | 'dim' /* darkens the lights */ | 'dive' | 'curl' | 'roar' /* phase change */ | 'steal' | 'jam' | 'chew' /* at the Lamp or a barricade */;
 
 export interface Tower {
   id: number; plot: number; type: TowerId;
@@ -113,6 +123,9 @@ export interface Zone { id: number; kind: ZoneKind; x: number; z: number; r: num
 /** Runtime state of a diorama mechanism. */
 export interface Mech { id: string; cd: number; cdMax: number; warnT: number /* >0: telegraphing, seconds left */; activeT: number /* >0 while acting */; uses: number }
 
+/** Pouring state of a plot (index = LevelDef.plots). `want` is what coins poured here will become. */
+export interface PlotState { want: TowerId | ''; branch: Branch; /** true when `want` upgrades the standing tower */ up: boolean; poured: number; cost: number }
+
 export interface Draft { round: number; options: string[][] /* per hero slot: charm ids */; picked: (string | null)[]; t: number /* seconds left */ }
 
 export type Phase = 'build' | 'wave' | 'victory' | 'defeat';
@@ -127,6 +140,9 @@ export interface GameState {
   day: number;              // 0..1 continuous time of day for the atmosphere (sim eases it with wave progress)
   gold: number; goldEarned: number;
   lampHp: number; lampMaxHp: number; lampHitT: number;
+  lampShield: number;       // temporary extra health (Patchwork)
+  dim: number;              // 0..1 how much the Hawkmoth is darkening the lights
+  plots: PlotState[];       // what is being poured into each plot
   heroes: Hero[]; enemies: Enemy[]; towers: Tower[]; projectiles: Projectile[]; pickups: Pickup[]; soldiers: Soldier[]; zones: Zone[]; mechs: Mech[];
   draft: Draft | null;
   waveLeft: number;         // enemies left to spawn + alive in this wave
@@ -136,14 +152,23 @@ export interface GameState {
   speed: number;            // 1 or 2 (host-controlled fast forward), 0 = paused
   stars: number;            // filled in on victory
   score: number;
-  stats: { kills: number; leaked: number; built: number; time: number };
+  unlocked: TowerId[];      // towers that may be built this run
+  stats: RunStats;
+}
+
+export interface RunStats {
+  kills: number; leaked: number; built: number; time: number;
+  byType: Partial<Record<EnemyId, number>>;   // kills per pest, for the specimen drawer
+  perfect: number;          // waves without a scratch on the Lamp
+  lampDmg: number;          // total damage the Lamp took
+  bosses: number; elites: number; sold: number; early: number /* waves called early */; mechs: number /* mechanism uses by heroes */; downs: number; spent: number;
 }
 
 /** Continuous input, sent every tick. mx/mz in world space, magnitude 0..1. */
 export interface MoveInput { mx: number; mz: number; pour: boolean; focus: number /* enemy id to prioritise or 0 */ }
 
 export type Command =
-  | { t: 'select'; plot: number; tower: TowerId }      // choose what to build at plot; coins pour while MoveInput.pour
+  | { t: 'select'; plot: number; tower: TowerId; branch?: Branch }   // choose what to build at plot (or the branch to upgrade to); coins pour while MoveInput.pour
   | { t: 'build'; plot: number; tower: TowerId }       // instant build if affordable
   | { t: 'upgrade'; plot: number; branch?: Branch }
   | { t: 'sell'; plot: number }
@@ -181,6 +206,12 @@ export type SimEvent =
   | { e: 'wave'; wave: number; boss: EnemyId | null }
   | { e: 'waveclear'; wave: number; bonus: number; perfect: boolean }
   | { e: 'boss'; id: number; type: EnemyId }
+  | { e: 'act'; id: number; act: EnemyAct; x: number; z: number; dur: number }          // special action starts
+  /** Telegraph on the ground: the area will hurt after `dur` seconds. r = radius; when `len` > 0 it is a lane from (x,z) toward `dir`, r wide each side. */
+  | { e: 'tell'; id: number; x: number; z: number; r: number; dir: number; len: number; dur: number }
+  | { e: 'steal'; id: number; x: number; z: number; value: number }                    // a pest pockets coins
+  | { e: 'heal'; what: 'hero' | 'lamp' | 'enemy'; id: number; x: number; z: number; value: number }
+  | { e: 'charmfx'; by: number; id: string; x: number; z: number; r: number }          // a charm did something visible
   | { e: 'phase'; phase: Phase }
   | { e: 'dash'; by: number; x: number; z: number; dir: number }
   | { e: 'q'; by: number; hero: HeroId; x: number; z: number; dir: number }

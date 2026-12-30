@@ -2,7 +2,7 @@
 import type { LevelDef } from '@/levels/types';
 import { Rng } from '@/core/rng';
 import { Path } from './path';
-import { ENEMY_IDS, EF, TICK, type Command, type Enemy, type GameState, type Hero, type MoveInput, type PlayerSetup, type RunSetup, type SimEvent } from './types';
+import { ENEMY_IDS, TOWER_IDS, EF, TICK, type Command, type Enemy, type GameState, type Hero, type MoveInput, type PlayerSetup, type RunSetup, type SimEvent } from './types';
 
 export interface SlotCommand { slot: number; cmd: Command }
 
@@ -17,15 +17,15 @@ export class Sim {
     this.state = {
       tick: 0, time: 0, levelId: def.id, mode: setup.mode, difficulty: setup.difficulty, seed: setup.seed, mutators: setup.mutators,
       phase: 'build', wave: 1, waves: def.waveCount, buildT: 5, ready: setup.players.map(() => false), day: 0, gold: def.startGold, goldEarned: 0,
-      lampHp: 100, lampMaxHp: 100, lampHitT: -99, heroes: setup.players.map((p, i) => this.mkHero(p, i)),
+      lampHp: 100, lampMaxHp: 100, lampHitT: -99, lampShield: 0, dim: 0, plots: def.plots.map(() => ({ want: '', branch: '', up: false, poured: 0, cost: 0 })), unlocked: [...TOWER_IDS], heroes: setup.players.map((p, i) => this.mkHero(p, i)),
       enemies: [], towers: [], projectiles: [], pickups: [], soldiers: [], zones: [], mechs: def.mechs.map((m) => ({ id: m.id, cd: 0, cdMax: m.cd, warnT: 0, activeT: 0, uses: 0 })),
-      draft: null, waveLeft: 0, waveSize: 0, bossId: 0, nextWave: [], speed: 1, stars: 0, score: 0, stats: { kills: 0, leaked: 0, built: 0, time: 0 },
+      draft: null, waveLeft: 0, waveSize: 0, bossId: 0, nextWave: [], speed: 1, stars: 0, score: 0, stats: { kills: 0, leaked: 0, built: 0, time: 0, byType: {}, perfect: 0, lampDmg: 0, bosses: 0, elites: 0, sold: 0, early: 0, mechs: 0, downs: 0, spent: 0 },
     };
   }
   private mkHero(p: PlayerSetup, i: number): Hero {
     const x = this.def.spawn.x + (i % 2) * 1.6 - 0.8, z = this.def.spawn.z + Math.floor(i / 2) * 1.6;
     return { id: i, playerId: p.playerId, name: p.name, hero: p.hero, color: p.color, x, z, px: x, pz: z, dir: 0, pdir: 0, aim: 0, moving: 0, hp: 100, maxHp: 100, shield: 0, state: 'alive', downT: 0, reviveP: 0,
-      shotT: -9, shotPeriod: 0.7, targetId: 0, range: 11, dashT: 0, dashCd: 0, dashCdMax: 2.5, qCd: 0, qCdMax: 10, rCharge: 0, flags: 0, charms: [], nearPlot: -1, nearMech: -1, pourP: 0, kills: 0, damage: 0, coins: 0, revives: 0, built: 0 };
+      shotT: -9, shotPeriod: 0.7, targetId: 0, range: 11, dashT: 0, dashCd: 0, dashCdMax: 2.5, qCd: 0, qCdMax: 10, rCharge: 0, flags: 0, charms: [], nearPlot: -1, nearMech: -1, pourP: 0, kills: 0, damage: 0, coins: 0, revives: 0, built: 0, speed: 6, dashDir: 0, dashV: 0, stillT: 0, rerolls: 0 };
   }
   addPlayer(p: PlayerSetup): number { const i = this.state.heroes.length; this.state.heroes.push(this.mkHero(p, i)); this.state.ready.push(false); return i; }
   removePlayer(slot: number): void { const h = this.state.heroes[slot]; if (h) h.state = 'gone'; }
@@ -70,7 +70,7 @@ export class Sim {
     const s = this.state; const type = ENEMY_IDS[s.tick % ENEMY_IDS.length]; const fly = type === 'moth' || type === 'hornet' || type === 'hawkmoth';
     const path = this.rng.int(0, (fly ? this.airPaths : this.paths).length - 1); const p = (fly ? this.airPaths : this.paths)[path];
     const lane = this.rng.range(-0.4, 0.4) * p.width; const q = p.at(0, lane);
-    const e: Enemy = { id: this.nextId++, type, x: q.x, z: q.z, px: q.x, pz: q.z, dir: Math.atan2(q.tx, q.tz), pdir: Math.atan2(q.tx, q.tz), alt: fly ? 2.4 : 0, hp: 40, maxHp: 40, shield: 0, maxShield: 0, path, s: 0, lane, speed: this.rng.range(1.5, 2.6), walk: 0, flags: 0, scale: 1, hitT: -9, bornT: s.time };
+    const e: Enemy = { id: this.nextId++, type, x: q.x, z: q.z, px: q.x, pz: q.z, dir: Math.atan2(q.tx, q.tz), pdir: Math.atan2(q.tx, q.tz), alt: fly ? 2.4 : 0, hp: 40, maxHp: 40, shield: 0, maxShield: 0, path, s: 0, lane, speed: this.rng.range(1.5, 2.6), walk: 0, flags: 0, scale: 1, hitT: -9, bornT: s.time, act: '', actT: 0, actD: 0 };
     s.enemies.push(e); this.ev.push({ e: 'spawn', id: e.id, type, x: e.x, z: e.z });
   }
   private command(slot: number, c: Command): void {

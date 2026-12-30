@@ -24,9 +24,10 @@ export interface MechDef {
 export interface Roster {
   /** enemies in the order they are introduced, weight 0..1 */
   intro: { enemy: EnemyId; wave: number; weight: number }[];
-  miniboss: { enemy: EnemyId; wave: number; count?: number };
-  boss: { enemy: EnemyId; count?: number };
-  /** 1 = first level … grows ~1.22x per level */
+  miniboss: { enemy: EnemyId; wave: number; count?: number; with?: { enemy: EnemyId; count: number }[] };
+  /** `with`: more big names for the last wave, e.g. boss hawkmoth with a spider and a mouse */
+  boss: { enemy: EnemyId; count?: number; with?: { enemy: EnemyId; count: number }[] };
+  /** 1 = first diorama … 12 = last. The sim turns this into health and head-count. */
   threat: number;
 }
 export interface WaveGroup { enemy: EnemyId; count: number; every: number; at: number; path: number; hp?: number }
