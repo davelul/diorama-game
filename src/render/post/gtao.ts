@@ -71,10 +71,10 @@ export class GTAO {
         o = vec4(min(gi, vec3(8.0)), clamp(pow(clamp(vis, 0.0, 1.0), uPower), 0.02, 1.0));
       }`, { ...g, tLo: { value: this.lo.texture }, uRadius: { value: 3.2 }, uPower: { value: 1.35 } }, { SLICES: 3, STEPS: 5 });
     this.pBlur = new Pass('aoBlur', /* glsl */`${GLSL_GEO} uniform sampler2D t; uniform vec2 dir;
-      void main(){ vec4 g = textureLod(tGeo, vUv, 0.0); vec2 px = dir / vec2(textureSize(tGeo, 0)); float z = g.a + uZRef; vec4 s = textureLod(t, vUv, 0.0); float w = 1.0; vec3 P = viewPos(vUv, z);
+      void main(){ vec4 g = textureLod(tGeo, vUv, 0.0); vec2 px = dir / vec2(textureSize(tGeo, 0)); float z = g.a + uZRef; float w = 0.3; vec4 s = textureLod(t, vUv, 0.0) * w; vec3 P = viewPos(vUv, z);   // low self weight: a lone bad normal (thin edges, grass) is outvoted by its neighbours
         for (int i = -3; i <= 3; i++) { if (i == 0) continue; vec2 uv = vUv + px * float(i); vec4 h = textureLod(tGeo, uv, 0.0);
           float pd = abs(dot(viewPos(uv, h.a + uZRef) - P, g.rgb));
-          float k = exp(-float(i * i) * 0.10 - pd * pd * 14.0) * pow(max(dot(g.rgb, h.rgb), 0.0), 6.0) + 1e-5; s += textureLod(t, uv, 0.0) * k; w += k; }
+          float k = exp(-float(i * i) * 0.10 - pd * pd * 14.0) * pow(max(dot(g.rgb, h.rgb), 0.0), 6.0) + 0.09 / (1.0 + 16.0 * (h.a - g.a) * (h.a - g.a)); s += textureLod(t, uv, 0.0) * k; w += k; }
         o = s / w; }`, { ...g, t: { value: null }, dir: { value: new THREE.Vector2() } });
     this.pUp = new Pass('aoUp', /* glsl */`${GLSL_GEO} uniform sampler2D t, tDepth;
       void main(){ float d = texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r, z = uProj.z * uProj.w / (uProj.w - d * (uProj.w - uProj.z)) - uZRef;

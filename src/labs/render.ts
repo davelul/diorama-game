@@ -45,10 +45,13 @@ const lab: LabFactory = (engine, p) => {
     for (let i = 0; i < 9; i++) if (i % 3 !== 1) add(new THREE.BoxGeometry(2.4, 0.3, 12), roof, -19 + i * 2.7, 10.4, 0.5); add(new THREE.BoxGeometry(24, 10, 1), stone, -8.8, 5, -5.6);
   }
   if (p.get('set') === 'none') g.visible = false;
-  engine.scene.add(g); const name = p.get('p') as PresetName | null; engine.setAtmosphere(name ? [atmo(PRESET[name], 0), atmo(PRESET[name], 1)] : DAY());
-  U.uWetness.value = Number(p.get('wet') ?? 0); const day = Number(p.get('day') ?? 0);
-  if (p.has('ap')) engine.dof.aperture = Number(p.get('ap'));
-  camFromParams(engine, p, [0, 46, 52, 0, 0, 0, 30]);
-  return { update() { engine.setDay(day); lit.emissiveIntensity = 0.15 + 9 * engine.night; } };
+  engine.scene.add(g); let day = 0;
+  const set = (q: URLSearchParams): void => {
+    const name = (q.get('p') ?? (q.has('day') ? null : 'morning')) as PresetName | null; if (q.has('p') || !engine.atmosphere.length || q.has('day')) engine.setAtmosphere(name && PRESET[name] ? [atmo(PRESET[name], 0), atmo(PRESET[name], 1)] : DAY());
+    if (q.has('wet')) U.uWetness.value = Number(q.get('wet')); day = Number(q.get('day') ?? 0); engine.dof.aperture = Number(q.get('ap') ?? 0.25); engine.debug = (q.get('dbg') ?? '') as typeof engine.debug;
+    camFromParams(engine, q, [0, 48, 46, 0, 1, 0, 30]);
+  };
+  set(p);
+  return { set, update() { engine.setDay(day); lit.emissiveIntensity = 0.15 + 9 * engine.night; } };
 };
 export default lab;

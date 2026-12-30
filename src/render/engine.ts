@@ -68,7 +68,7 @@ export class Engine {
   private gtao: GTAO; private fog: Fog; private bloom = new Bloom(); private bokeh: Dof; private composite: Pass; private develop: Pass; private output: Pass; private dbg: Pass | null = null;
   private lastDt = 0; private frame = 0; private lost = false; private zero = false; private aoValid = false; private fitIn = 1; private nChildren = 0; private contentRoot: THREE.Object3D | null = null;
   private lastPos = new THREE.Vector3(1e9, 0, 0); private lastDir = new THREE.Vector3(); private focusZ = -1; private vp = new THREE.Matrix4(); private v = new THREE.Vector3();
-  private scale = 1; private slow = 0; private fast = 0; private hold = 0; private lastT = 0; private raise = 3;
+  private scale = 1; private slow = 0; private fast = 0; private hold = 0; private lastT = 0; private raise = 3; private stalled = false;
   private tq: { ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }; free: WebGLQuery[]; busy: WebGLQuery[] } | null = null;
 
   constructor(readonly container: HTMLElement, public quality: Quality = QUALITY.high, opts: { preserve?: boolean } = {}) {
@@ -165,14 +165,14 @@ export class Engine {
   }
 
   private dynamicScale(now: number, cpu: number): void {
-    const s = this.stats, dt = this.lastT ? now - this.lastT : 16.7; this.lastT = now; if (dt > 250) return;
+    const s = this.stats, dt = this.lastT ? now - this.lastT : 16.7; this.lastT = now; const hitch = dt > 250 && !this.stalled; this.stalled = dt > 250; if (hitch) return;   // one long frame is a hitch, two are a slow machine
     s.frameMs += (dt - s.frameMs) * 0.06; s.fps = 1000 / s.frameMs; s.cpuMs += (cpu - s.cpuMs) * 0.06;
     if (!this.autoScale) { if (this.scale !== 1) { this.scale = 1; this.resize(); } return; }
     if ((this.hold -= dt) > 0) return;
     const T = this.targetMs, gpu = s.gpuMs > 0 ? s.gpuMs : -1, over = gpu > 0 ? gpu > T * 0.94 : s.frameMs > T * 1.16, under = gpu > 0 ? gpu < T * 0.66 : s.frameMs < T * 1.04;
     this.slow = over ? this.slow + dt : 0; this.fast = under ? this.fast + dt : 0;
     let n = this.scale;
-    if (this.slow > 500 && n > 0.6) { n = Math.max(0.6, n - (s.frameMs > T * 1.7 ? 0.2 : 0.1)); this.raise = Math.min(60, this.raise * 1.8); }
+    if (this.slow > 500 && n > 0.6) { n = Math.max(0.6, n - (s.frameMs > T * 1.7 || dt > T * 3 ? 0.2 : 0.1)); this.raise = Math.min(60, this.raise * 1.8); }
     else if (this.fast > this.raise * 1000 && n < 1) n = Math.min(1, n + 0.1);
     n = Math.round(n * 10) / 10; if (n !== this.scale) { this.scale = n; this.slow = this.fast = 0; this.hold = 1500; this.resize(); }
   }
