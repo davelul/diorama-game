@@ -15,7 +15,7 @@ export function puffin(b: Batch): void {
 }
 /** Harbour seal, head and shoulders; the rest is assumed. */
 export function seal(b: Batch): void {
-  const c = '#6f6c68'; b.add(lathe([[0, -0.6], [0.34, -0.55], [0.32, -0.25], [0.21, 0.05], [0.19, 0.2], [0.17, 0.34], [0.1, 0.43], [0, 0.46]], 18), 'lacquer', { color: c }); b.add(ball(0.135, 12, 0.72).scale(1, 1, 1.15), 'lacquer', { at: [0, 0.22, 0.17], color: '#8d8780' }); b.add(ball(0.034, 8, 0.7), 'lacquer', { at: [0, 0.27, 0.315], color: '#17161a' });
+  const c = '#6f6c68'; b.add(lathe([[0, -1.1], [0.16, -1.0], [0.27, -0.6], [0.29, -0.28], [0.21, 0.05], [0.19, 0.2], [0.17, 0.34], [0.1, 0.43], [0, 0.46]], 18), 'lacquer', { color: c }); b.add(ball(0.135, 12, 0.72).scale(1, 1, 1.15), 'lacquer', { at: [0, 0.22, 0.17], color: '#8d8780' }); b.add(ball(0.034, 8, 0.7), 'lacquer', { at: [0, 0.27, 0.315], color: '#17161a' });
   for (const s of [-1, 1]) { b.add(ball(0.036, 10), 'lacquer', { at: [s * 0.1, 0.335, 0.125], color: '#0d0c10' }); for (let i = 0; i < 3; i++) b.add(tube([[s * 0.07, 0.21 + i * 0.012, 0.27], [s * 0.17, 0.2 + i * 0.03, 0.29], [s * 0.25, 0.16 + i * 0.04, 0.27]], 0.004, { around: 3 }), 'linen'); }
 }
 /** A cod in mid-air, nose +Z. */
