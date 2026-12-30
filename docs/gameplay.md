@@ -133,7 +133,32 @@ node tools/balance.mjs --pick towers                          strength per 100 c
 node tools/balance.mjs --pick perfume --traffic               the same, split by kind of traffic
 node tools/balance.mjs --value one,lamp --tune 1.0 --alltowers   the same whole runs with and without: exactly one of each tower; Lamp steps early or never; also towers, ban, or ids of charms and perks (`coins` = what they earn)
 ```
-Bots play whole runs in worker threads by the same rules as everyone. `*` marks real layouts; the rest use stand-ins. *Competent* spends well (the Lamp included), goes where it is needed, uses abilities and mechanisms, shakes towers free, chases thieves, calls waves early when the last one was easy. *Mediocre* reacts slowly, builds at random-ish and forgets abilities. *Passive* builds one watchtower and stands beside it. Targets on Proper: competent wins 85–90 % (more on the first dioramas), mediocre about 50 %, passive under 10 % and with a hurt Lamp by wave three or four everywhere. Calm nearly always; Infestation about 50 / 15 %. A run takes 9–16 minutes. **Run `--fit --write` again after a layout changes.**
+Bots play whole runs in worker threads by the same rules as everyone. `*` marks real layouts; the rest use stand-ins. *Competent* spends well (the Lamp included), goes where it is needed, uses abilities and mechanisms, shakes towers free, chases thieves, calls waves early when the last one was easy. *Mediocre* reacts slowly, builds at random-ish and forgets abilities. *Passive* builds one watchtower and stands beside it. Targets on Proper: competent wins 85–90 % (95 % in the cove), mediocre about 50 %, passive under 10 %. Calm: mediocre 85 % or more. Infestation: competent 30–50 %. A run takes 9–16 minutes. **Run `--fit --write` again after a layout changes**, and judge the result on evenings the fit has not seen (`--from 201`).
+
+### How it stands
+Measured on real layouts, on evenings no fit has seen. 18 runs per cell on Proper and Infestation, 9 for the passive bot and on Calm. One run is 6 points, and chance alone moves a cell by about 10 (one standard error), so this table finds what is wrong and does not rank what is right. **Bold** = outside a tolerant reading of the target, give or take one run's rounding: competent 80–95 (cove from 90), mediocre 40–60, Infestation 30–50 competent and at most 30 mediocre. The mill, the stave church, the temple and the rain city were corrected after a first round and judged again on new evenings.
+
+| Diorama | Proper: competent | mediocre | passive | minutes | Calm: mediocre | Infestation: competent | mediocre |
+|---|---|---|---|---|---|---|---|
+| Cove | 89 % | **89 %** | 0 % | 8 | 100 % | **78 %** | **39 %** |
+| Mill | 94 % | 39 % | 0 % | 11 | 100 % | **56 %** | 6 % |
+| Stave church | 94 % | **67 %** | 0 % | 16 | 100 % | 44 % | 11 % |
+| Aurora | 89 % | 61 % | 0 % | 12 | 100 % | **61 %** | 11 % |
+| Garden | 94 % | 44 % | 0 % | 17 | 100 % | 39 % | 0 % |
+| Temple | 83 % | **89 %** | 0 % | 11 | 100 % | 33 % | 17 % |
+| Oasis | 83 % | 56 % | 0 % | 12 | 100 % | 28 % | 6 % |
+| Rain city | 94 % | 39 % | 0 % | 14 | 100 % | **67 %** | 6 % |
+| Forge | 83 % | 56 % | 0 % | 16 | 100 % | 28 % | 11 % |
+| Aquarium | 83 % | 56 % | 0 % | 14 | 100 % | 33 % | 11 % |
+| Clouds | **100 %** | 61 % | 0 % | 13 | 100 % | 33 % | 17 % |
+| Workshop | **100 %** | 61 % | 0 % | 16 | 100 % | **56 %** | 11 % |
+| *All* | 90 % | 60 % | 0 % | | 100 % | 46 % | 12 % |
+
+| Two players, Proper | Competent (alone) | Mediocre (alone) |
+|---|---|---|
+| Cove | 96 % (89 %) | 78 % (89 %) |
+| Stave church | 100 % (94 %) | 72 % (67 %) |
+| Workshop | 100 % (100 %) | 33 % (61 %) |
 
 ## 10. Cheats (development)
 `{ t: 'cheat', what, v }`: `gold` +v · `day` fix the time · `wave` go to v · `start` · `win` · `lose` · `killall` · `ult` · `draft` · `zoo` · `spawn:<pest>` ×v · `elite:<pest>` · `charm:<id>`. In the browser: `/?level=cove&cheat=gold:500,wave:6`.
