@@ -123,6 +123,14 @@ export const BOULDERS: { x: number; z: number; r: number }[] = [
   { x: -21.6, z: -14.6, r: 1.3 }, { x: -11.6, z: -19.4, r: 1.1 }, { x: -21.8, z: 9.4, r: 0.8 }, { x: -6.6, z: 18.8, r: 0.95 }, { x: 24.8, z: 14.6, r: 1.1 }, { x: 10.6, z: -3.2, r: 0.7 }, { x: 20.8, z: -19.4, r: 1.2 }, { x: -14, z: -19.6, r: 0.9 }, { x: 17.8, z: 23.2, r: 0.8 }, { x: -25.4, z: 14.6, r: 0.9 }, { x: 14.8, z: -0.9, r: 0.6 },
 ];
 
+/** Loose things you bump into: x, z, r. They are drawn in buildings.ts. */
+const LOOSE: [number, number, number][] = [
+  [-5.9, -13.0, 0.2], [-7.6, -13.7, 0.35], [-6.4, -15.6, 0.2], [-8.5, -11.9, 0.3], [-4.7, -17.2, 0.25], [-6.7, -17.5, 0.35], [-3.4, -19.4, 0.2], [10.2, -15.8, 0.2], [11.6, -17.4, 0.3], [9.7, -18.2, 0.25], [11.9, -14.8, 0.35], [6.9, -4.7, 0.2], [8.3, -5.6, 0.3], [9.9, -4.9, 0.25],   // graves
+  [-19.4, 21.5, 0.5], [-3.8, 21.4, 0.55], [24.4, 11.2, 0.42], [-26.6, -10.6, 0.45], [12.2, -13.4, 0.4],   // stumps
+  [-7.0, -0.2, 0.65], [-5.4, -1.9, 0.5], [-14.4, 19.4, 0.4], [-13.4, 19.15, 0.4], [-8.2, -7.0, 0.45], [15.8, 6.7, 0.35], [15.1, 6.45, 0.35], [-4.4, 22.6, 0.15],   // stone pile, wheelbarrow, mailboxes, roof fund, drowned spruce, birdhouse
+];
+const FALLEN: [number, number, number, number, number][] = [[-24.4, -19.6, 0.5, 5.6, 0.42], [-13.2, -23.0, -0.3, 4.2, 0.34], [20.2, -23.6, 0.8, 4.8, 0.38], [26.2, 11.6, 1.1, 3.0, 0.26], [-26.8, 13.8, -0.6, 3.2, 0.3], [23.6, 21.0, 0.25, 3.4, 0.28]];
+
 const wallColliders = (): Collider[] => { const o: Collider[] = []; for (const w of WALLS) for (let i = 0; i < w.length - 1; i++) { const [a, b] = [w[i], w[i + 1]], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); o.push({ c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], h: [0.32, l / 2], rot: Math.atan2(dx, dz) }); } return o; };
 const boxAt = (lx: number, lz: number, hx: number, hz: number): Collider => ({ c: churchPt(lx, lz), h: [hx, hz], rot: CHURCH.rot });
 export const colliders: Collider[] = [
@@ -131,5 +139,6 @@ export const colliders: Collider[] = [
   { c: [GATE.x, GATE.z - 2.15], r: 0.42 }, { c: [GATE.x, GATE.z + 2.15], r: 0.42 },
   { c: [TROLL.x, TROLL.z], r: 1.45 }, { c: [RUNE.x, RUNE.z], r: 0.5 },
   ...GIANTS.map((g): Collider => ({ c: [g.x, g.z], r: g.r * 1.25 })), ...SPRUCES.map(([x, z, s]): Collider => ({ c: [x, z], r: 0.42 * s })), ...BOULDERS.map((b): Collider => ({ c: [b.x, b.z], r: b.r * 0.95 })),
+  ...LOOSE.map(([x, z, r]): Collider => ({ c: [x, z], r })), ...FALLEN.map(([x, z, yaw, l, r]): Collider => ({ c: [x, z], h: [l / 2, r], rot: yaw })), { c: churchPt(-3.1, 6.2), h: [0.95, 0.24], rot: CHURCH.rot - 0.42 }, { c: churchPt(4.9, 6.0), r: 0.36 },
   ...wallColliders(),
 ];
