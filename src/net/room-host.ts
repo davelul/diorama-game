@@ -61,7 +61,7 @@ export class HostRoom {
   // ---------- arrivals ----------
   private greet(link: Link): void {
     if (this.visitors >= 8) { link.close(); return; } this.visitors++; let m: Member | null = null; let first = true;
-    const done = (): void => { if (first) { first = false; this.visitors--; stop(); } }; const stop = patient(this.clock, 10000, () => { if (first) { done(); link.close(); } });
+    const done = (): void => { if (first) { first = false; this.visitors--; stop(); } }; const stop = patient(this.clock, 30000, () => { if (first) { done(); link.close(); } });
     link.onClose = () => { done(); if (m && m.link === link) this.lost(m); };
     link.onMessage = (lane, d) => {
       if (m) { if (m.link === link) this.receive(m, lane, d); return; }

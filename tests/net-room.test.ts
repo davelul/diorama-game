@@ -96,6 +96,10 @@ describe('run', { timeout: 60000 }, () => {
   it('a host that vanishes without a word is given up on after a while', async () => {
     const w = new World(BAD, 7), [a, b] = await party(w, ['A', 'B']); a.lobby.start(); await w.run(3000); w.pcs = [b]; for (const l of w.net.links) if (l.open) l.drop('lost'); a.lobby['host']!['listener'].close(); await w.run(4000); expect(b.s!.net.phase).toBe('reconnecting'); await w.run(12000); expect(b.s!.net).toMatchObject({ phase: 'ended', error: 'host-left' });
   });
+  it('a connection that breaks during the greeting is tried again', async () => {
+    const w = new World({}, 17), a = w.pc('A'), b = w.pc('B'); const made = a.lobby.create({ name: 'A', hero: 'linnea', color: 0 }); await w.run(500); const code = await made; let cuts = 0; const join = b.lobby.join(code, { name: 'B', hero: 'tinn', color: 1 }); join.catch(() => {});
+    for (let k = 0; k < 400 && b.lobby.state.status !== 'open'; k++) { await w.run(16); if (cuts < 2) for (const l of w.net.links) if (l.open) { l.drop('lost'); cuts++; break; } } await join; expect(cuts).toBe(2); expect(b.lobby.state.status).toBe('open'); await w.run(200); expect(a.lobby.state.players.length).toBe(2);
+  });
   it('a hiccup in the lobby does not cost anyone their "ready"', async () => {
     const w = new World(BAD, 16), [a, b] = await party(w, ['A', 'B']); b.lobby.setReady(true); await w.run(400); expect(a.lobby.state.players[1].ready).toBe(true);
     for (const l of w.net.links) if (l.open) l.drop('lost'); await w.run(50); expect(a.lobby.state.players[1]).toMatchObject({ ready: false, away: true }); await w.run(4000); expect(a.lobby.state.players[1]).toMatchObject({ ready: true, away: false }); expect(b.lobby.state.players[1].ready).toBe(true);

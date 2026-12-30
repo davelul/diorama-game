@@ -9,6 +9,7 @@ import { infoFromWire, notices, rosterFromWire, sameRoster, type NetLaunch, type
 import type { Lane, Link, Transport } from './transport';
 
 const HELLO_LIMIT = 10000, RUN_SILENCE = 6000, LOBBY_SILENCE = 20000, GIVE_UP_RUN = 45000, GIVE_UP_LOBBY = 25000;
+const GREETING_CUT = 'closed during hello';
 interface Run { id: number; session: NetClientSession | null; hash: number; live: boolean; loaded: boolean; go: (() => void)[]; fail: ((e: NetError) => void)[] }
 
 export class GuestRoom {
@@ -21,7 +22,8 @@ export class GuestRoom {
   async open(known = false): Promise<void> {
     const t0 = this.clock.now();
     for (let i = 0; ; i++) { try { await this.dial(); break; } catch (e) {
-      const c = e instanceof NetError ? e.code : 'unknown', hiccup = c === 'network' && i < 1 && this.clock.now() - t0 < 5000; // a broker that says no at once deserves a second try
+      const c = e instanceof NetError ? e.code : 'unknown', cut = e instanceof NetError && e.detail === GREETING_CUT;
+      const hiccup = c === 'network' && i < 2 && (cut || this.clock.now() - t0 < 5000); // a broker that says no at once deserves a second try, and so does a greeting that broke off
       if (!hiccup && (!known || i >= 3 || (c !== 'not-found' && c !== 'network' && c !== 'timeout'))) throw e; if (this.closed || this.error) throw e; await new Promise<void>((ok) => { this.clock.after(1000 + i * 1000, ok); }); if (this.closed) throw new NetError('unknown', 'cancelled');
     } }
     this.stop.push(every(this.clock, 1000, () => this.watch()));
@@ -69,7 +71,7 @@ export class GuestRoom {
   private finish(e: NetError): void { const r = this.run; if (!r) return; this.run = null; this.roster = null; const f = r.fail; r.fail = []; r.go = []; for (const x of f) x(e); r.session?.end(e.detail ? undefined : e.code); }
 
   // ---------- holding on ----------
-  private lost(): void { this.link = null; this.run?.session?.setLink(null); if (this.welcome) { this.welcome(new NetError('network', 'closed during hello')); return; } if (!this.closed && !this.error) void this.retry(); }
+  private lost(): void { this.link = null; this.run?.session?.setLink(null); if (this.welcome) { this.welcome(new NetError('network', GREETING_CUT)); return; } if (!this.closed && !this.error) void this.retry(); }
   private watched = 0;
   private watch(): void {
     const now = this.clock.now(), stalled = now - this.watched > 3500; this.watched = now; if (stalled) { this.heard = now; return; } // we were frozen or busy loading ourselves
