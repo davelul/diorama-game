@@ -1,11 +1,12 @@
 /** Crates, shrines, the circle round somebody who is down, and the chest while it opens. */
 import { clamp } from '@/core/math';
 import { col, rnd } from '@/view/fx/common';
-import { BRASS, C_BUTTONS, PLAYER, T, groundWave } from '@/view/fx/recipes';
+import { BRASS, C_BUTTONS, T, groundWave } from '@/view/fx/recipes';
 import { P } from './palette';
 import { yawQ, mulQ, Q } from '@/view/fx/solids';
 import type { Shrine, ShrineKind } from '../../types';
 import type { MakeSystem } from '../types';
+import { SEAT } from '../marks';
 import { CHEST } from './drops';
 import { FK, FO } from './flats';
 import { TAU, WHITE, kitOf, smoothstep, type Kit } from './kit';
@@ -54,7 +55,7 @@ export const places: MakeSystem = (c0) => {
       for (const r of c.state.crates) { if (r.hp <= 0 || !kit.near(r.x, r.z)) continue; const y = core.ground.y(r.x, r.z), t = now - r.hitT, w = t >= 0 && t < 0.4 ? Math.sin(t * 34) * 0.16 * (1 - t / 0.4) : 0, yaw = (r.id * 2.399) % 0.9 - 0.45; yawQ(yaw); mulQ(Q.x, Q.y, Q.z, Q.w, 0, 0, Math.sin(w), Math.cos(w)); things.push(CRATE[r.kind] ?? ST.URN, r.x, y - 0.02, r.z, Q.x, Q.y, Q.z, Q.w, 1, 1, 1, WHITE, WHITE, 1); }
       for (const s of c.state.shrines) shrine(s, now, dt);
       // somebody is down: a circle in his colour that fills while a friend stands in it, and a thin one that runs out
-      for (const h of c.state.heroes) if (h.state === 'down') { const x = kit.hx(h), z = kit.hz(h), y = core.ground.y(x, z), cc = col(PLAYER[h.color] ?? '#ffd27a'), help = h.reviveP > 0.001; under.push(PK.CIRCLE, x, y, z, 2.4, cc, WHITE, 1, h.reviveP, now * (h.downT < 5 ? 2 : 1), 0, help ? 1 : 0); flats.push(FK.COLUMN, FO.STANDING, x, y + 0.3, z, 0, 0.5, 2.6, cc, cc, 0.4, 1, 0, 1.4, 1); if (help && Math.random() < dt * 14) core.wheel(P.firefly, 1, x, z, 2.2, 0.2, -2, 1.4, 1, 1, cc, WHITE); }
+      if (c.state.phase === 'play' && c.state.heroes.some((q) => q.state === 'alive')) for (const h of c.state.heroes) if (h.state === 'down') { const x = kit.hx(h), z = kit.hz(h), y = core.ground.y(x, z), cc = col(SEAT[h.color % 4]), help = h.reviveP > 0.001; under.push(PK.CIRCLE, x, y, z, 2.4, cc, WHITE, 1, h.reviveP, now * (h.downT < 5 ? 2 : 1), 0, help ? 1 : 0); flats.push(FK.COLUMN, FO.STANDING, x, y + 0.3, z, 0, 0.5, 2.6, cc, cc, 0.4, 1, 0, 1.4, 1); if (help && Math.random() < dt * 14) core.wheel(P.firefly, 1, x, z, 2.2, 0.2, -2, 1.4, 1, 1, cc, WHITE); }
       // a place to be held (siege): the circle fills while somebody stands in it, and a pennant of light says where from afar
       const spot = c.state.spot; if (spot && kit.near(spot.x, spot.z, 6)) { const y = core.ground.y(spot.x, spot.z), held = spot.p > (p01.get(-1) ?? 0) + 1e-6; if (dt > 0) p01.set(-1, spot.p); stand = Math.max(0, held ? 0.25 : stand - dt); under.push(PK.CIRCLE, spot.x, y, spot.z, spot.r, col('#ffd45a'), WHITE, 1, spot.p, now, 0, 1); under.push(PK.HALO, spot.x, y, spot.z, spot.r * (0.35 + 0.65 * (now * 0.45 % 1)), col('#ffd45a'), WHITE, (stand > 0 ? 0.7 : 0.35) * (1 - now * 0.45 % 1), 1, now, 0); flats.push(FK.COLUMN, FO.STANDING, spot.x, y + 0.1, spot.z, 0, 0.7, 4.2, col('#fff0c0'), col('#ffb93c'), stand > 0 ? 0.35 : 0.75, 1, 0, 1.2, 1); if (stand > 0 && Math.random() < dt * 10) core.wheel(P.firefly, 1, spot.x, spot.z, spot.r * 0.95, 0.2, -1.2, 1.2, 0.6, 0.9, col('#ffe9a8'), col('#ffb03a')); } else if (!spot) p01.delete(-1);
       // the chest opens where it stood

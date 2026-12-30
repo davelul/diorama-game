@@ -11,6 +11,7 @@ import { patchMaterial } from '@/render/patch';
 import { FX as FXU, Ground, vfxSettings } from '@/view/fx/common';
 import { heroes, idleInput, PLAYER_COLORS, type FigInput, type HeroFigure, type PerfName } from '@/view/figures';
 import { Afterimages, PARTY, xrayMesh } from '@/view/figures/ghost';
+import { SEAT } from './marks';
 import { Markers, NameTag, Pointer } from '@/view/figures/marker';
 import { makeSwarmHero } from '@/view/figures/swarm';
 import { HERO_SCALE } from '@/view/heroes';
@@ -88,8 +89,7 @@ class Actor {
   dispose(c: SwarmCtx): void { PARTY.value[this.slot].w = 0; this.fig.object.removeFromParent(); this.top.dispose(); this.xray.dispose(); (this.xray.material as THREE.Material).dispose(); this.ghosts.mesh.removeFromParent(); this.ghosts.dispose(); this.tag.mesh.removeFromParent(); this.tag.dispose(); this.ptr.mesh.removeFromParent(); this.ptr.dispose(); this.fig.dispose(); c.engine.lights.remove(this.light); this.lanterns.hide(this.slot); setBend(this.slot, 0, -999, 0, 0); }
 }
 const ONEC = new THREE.Color(1, 0.92, 0.8);
-/** The marks on the ground and above a head. The red seat is rose here: red-orange on the ground means danger, and nothing else. */
-const MARK = ['#ff86a8', '#2bb7ac', '#f0b53a', '#a06fdc'].map((c) => new THREE.Color(c));
+const MARK = SEAT.map((c) => new THREE.Color(c));
 
 export interface FiguresView extends SwarmSystem { /** where the light of figure i hangs, in the world */ lamp(slot: number): THREE.Vector3; /** a figure out of sight for a while (Saga as a whirl of shards) */ hide(slot: number, seconds: number): void }
 export function makeFigures(ctx: SwarmCtx): FiguresView {
