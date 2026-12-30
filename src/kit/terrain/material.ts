@@ -71,7 +71,7 @@ export function dye(v: THREE.ColorRepresentation): THREE.Color { const c = new T
 
 /** GLSL that finds the paint at vWPos: sets `gdC` (linear albedo), `ldN` (calm world normal), `gdGlow` (light in the cracks), `gdH`. Used by the material and by the map the grass reads. */
 function groundGlsl(I: TerrainMatInput, glowI: number): { pars: string; main: string } {
-  const N = I.layers.length, w = (i: number): string => (i < 4 ? `s0.${'rgba'[i]}` : `s1.${'rgba'[i - 4]}`);
+  const N = I.layers.length, green = I.layers.findIndex((l) => ['grass', 'moss', 'dryGrass', 'jungle'].includes(l.tex)), w = (i: number): string => (i < 4 ? `s0.${'rgba'[i]}` : `s1.${'rgba'[i - 4]}`);
   const pars = /* glsl */`${BANK_PARS}${MACRO_GLSL}
       uniform sampler2D tSplat0, tSplat1, tField, tExtra; uniform vec4 uRect; uniform vec4 uLayL[${N + 2}], uLayT[${N + 2}], uLayX[${N + 2}]; uniform vec4 uRoad;
       vec3 gdC, ldN; float gdH, gdGlow; vec2 gdM, gdL; vec3 gdC2; float gdPx;
@@ -82,7 +82,7 @@ function groundGlsl(I: TerrainMatInput, glowI: number): { pars: string; main: st
       vec2 fuv = (vWPos.xz - uRect.xy)/uRect.zw; vec4 fld = texture2D(tField, fuv), ex = texture2D(tExtra, fuv); ldN = normalize(vec3(fld.z, sqrt(max(0.02, 1.0-dot(fld.zw, fld.zw))), fld.w));
       vec4 nz = texture2D(tLandNoise, vWPos.xz*0.075), nz2 = texture2D(tLandNoise, vWPos.xz*0.031 + 0.17); vec4 s0 = texture2D(tSplat0, fuv), s1 = ${N > 4 ? 'texture2D(tSplat1, fuv)' : 'vec4(0.0)'};
       vec3 dpx = dFdx(vWPos), dpy = dFdy(vWPos), drx = dFdx(vRoad.xzy), dry = dFdy(vRoad.xzy); gdPx = max(length(dpx), length(dpy)); float wr = 0.0, wp = 0.0, wall = 0.0; vec2 off = lb_h2(floor(nz2.b*4.0)*3.7);
-      ${I.road.on ? /* glsl */`float rd = fld.x + (nz2.g-0.5)*uRoad.z*0.8, al = abs(vRoad.x); wr = smoothstep(uRoad.y*1.3, -uRoad.y*1.3, rd); if (uRoad.w > 0.0) wr *= 1.0 - uRoad.w*1.15*smoothstep(0.42, 0.12, al + (nz.r-0.5)*0.5)*smoothstep(0.42, 0.56, nz.g);` : ''}
+      ${I.road.on ? /* glsl */`float rd = fld.x + (nz2.g-0.5)*uRoad.z*0.8, al = abs(vRoad.x); wr = smoothstep(uRoad.y*1.3, -uRoad.y*1.3, rd);` : ''}
       ${I.plot.on ? 'wp = smoothstep(0.36, -0.06, fld.y + (nz.g-0.5)*0.25)*(1.0-wr*0.4);' : ''}
       float wk = (1.0-wr)*(1.0-wp); gdM = vec2(-1.0); gdL = vec2(0.0); gdC = gdC2 = vec3(0.0); gdH = 0.5; gdGlow = 0.0; float gls = -1.0;
       ${Array.from({ length: N }, (_, i) => `{ float w = ${w(i)}*wk; if (w > 0.012){ vec4 q = gdLay(${i}, vWPos, dpx, dpy, ldN, off); float s = w*1.7 + (q.a-0.5)*min(w*6.0, 1.0)*uLayX[${i}].y + 0.4*min(w*6.0, 1.0); gdPut(s, q.rgb, uLayX[${i}].x, q.a);${i === glowI ? ' gls = s;' : ''} } }`).join('\n')}
@@ -90,7 +90,8 @@ function groundGlsl(I: TerrainMatInput, glowI: number): { pars: string; main: st
       ${I.road.on ? /* glsl */`if (wr > 0.012){ vec4 q = gdLay(${N}, ${I.road.aligned ? 'vec3(vRoad.x, vWPos.y, vRoad.y), drx, dry, vec3(0.0, 1.0, 0.0)' : 'vWPos, dpx, dpy, ldN'}, off);
         // two wheel tracks, drawn with a brush that lifts now and then
         float brk = texture2D(tLandNoise, vec2(vRoad.y*0.021, 0.5 + 0.11*sign(vRoad.x))).g, wid = (0.05 + 0.20*smoothstep(0.34, 0.62, brk))*uRoad.x; float tr = abs(al - 0.74 - (nz2.r-0.5)*0.30); q.rgb *= mix(vec3(1.0), vec3(0.89, 0.86, 0.83), smoothstep(wid, wid - 0.02 - gdPx, tr)*step(0.02, wid)*min(1.0, uRoad.x*2.0));
-        float s = wr*1.7 + (q.a-0.5)*0.35 + 0.4; gdPut(s, q.rgb, ${lift(I.road.tex)}, q.a); if (s >= gdM.x){ nat = 0.0; wall = smoothstep(-0.42, -0.42 + 0.03 + gdPx, rd); } }` : ''}
+        float s = wr*1.7 + (q.a-0.5)*0.35 + 0.4; gdPut(s, q.rgb, ${lift(I.road.tex)}, q.a); if (s >= gdM.x){ nat = 0.0; wall = smoothstep(-0.42, -0.42 + 0.03 + gdPx, rd); } }${green >= 0 && I.road.strip > 0 ? /* long green tongues between the wheels, never whatever happens to lie under the road */ `
+        float tongue = uRoad.w*0.95*smoothstep(0.46, 0.74, texture2D(tLandNoise, vec2(vRoad.y*0.017, 0.83)).r) - abs(vRoad.x + (nz.r-0.5)*0.36) - 0.02; if (max(abs(dFdx(vRoad.x)), abs(dFdy(vRoad.x))) > gdPx*1.5) tongue = -1.0; /* where two roads meet, the middle jumps */ if (wr > 0.5 && tongue > -0.2){ vec4 q = gdLay(${green}, vWPos, dpx, dpy, ldN, off); float s = 2.1 + tongue*6.0 + (q.a-0.5)*1.7; gdPut(s, q.rgb, uLayX[${green}].x, q.a); if (s >= gdM.x){ nat = 1.0; wall = 0.0; } }` : ''}` : ''}
       ${I.plot.on ? /* glsl */`if (wp > 0.012){ vec4 q = gdLay(${N + 1}, vWPos, dpx, dpy, ldN, off); float s = wp*1.7 + (q.a-0.5)*0.35 + 0.4; gdPut(s, q.rgb, ${lift(I.plot.tex)}, q.a); if (s >= gdM.x){ nat = 0.0; wall = smoothstep(-0.22, -0.19 + gdPx, fld.y); } }` : ''}
       // the drawn edge: one clean step, a cool shade where something higher overhangs, a light lip on the higher one
       float D = gdM.x - gdM.y, fw = clamp(gdPx*3.0, 0.012, 0.25), up = gdL.x - gdL.y; vec3 top = gdC;
@@ -100,8 +101,8 @@ function groundGlsl(I: TerrainMatInput, glowI: number): { pars: string; main: st
       // painted tone patches, ridges picked out light, hollows and the feet of things cool
       vec3 mac = landMacro(tLandNoise, vWPos.xz); gdC *= mix(vec3(1.0), mac, 0.20 + 0.40*nat); float ed = 0.012 + gdPx*0.012;
       // wide patches of bluer and of yellower green
-      float gn = nat*clamp((gdC.g - max(gdC.r, gdC.b))*14.0, 0.0, 1.0), hp = texture2D(tLandNoise, vWPos.zx*0.023 + 0.61).g + (gdH-0.5)*0.05; gdC *= mix(vec3(1.0), vec3(0.80, 0.95, 1.14), gn*smoothstep(0.43 + ed, 0.43 - ed, hp)); gdC *= mix(vec3(1.0), vec3(1.20, 1.07, 0.92), gn*smoothstep(0.59 - ed, 0.59 + ed, hp));
-      gdC *= mix(vec3(1.0), vec3(1.07, 1.05, 0.94), nat*smoothstep(0.60 - ed, 0.60 + ed, nz2.r + (gdH-0.5)*0.05)); gdC *= mix(vec3(1.0), vec3(0.90, 0.95, 0.98), nat*smoothstep(0.37 + ed, 0.37 - ed, nz2.r + (gdH-0.5)*0.05));
+      float gn = nat*clamp((gdC.g - max(gdC.r, gdC.b))*14.0, 0.0, 1.0), hp = texture2D(tLandNoise, vWPos.zx*0.023 + 0.61).g + (gdH-0.5)*0.05; gdC *= mix(vec3(1.0), vec3(0.78, 0.94, 1.24), gn*smoothstep(0.44 + ed, 0.44 - ed, hp)); gdC *= mix(vec3(1.0), vec3(1.20, 1.02, 1.06), gn*smoothstep(0.58 - ed, 0.58 + ed, hp));
+      float ol = texture2D(tLandNoise, vWPos.zx*0.029 + 0.41).r + (gdH-0.5)*0.05; gdC *= mix(vec3(1.0), vec3(1.00, 0.88, 0.84), gn*smoothstep(0.60 - ed, 0.60 + ed, ol)); gdC = mix(gdC, vec3(dot(gdC, vec3(0.25, 0.65, 0.10))), 0.12*gn);
       float cv = ex.g*2.0-1.0 + (gdH-0.5)*0.10; gdC *= mix(vec3(1.0), vec3(1.12, 1.11, 1.06), nat*smoothstep(0.30, 0.36, cv)); gdC *= mix(vec3(1.0), vec3(0.88, 0.90, 0.96), nat*smoothstep(-0.30, -0.36, cv));
       float ft = ex.b*mix(0.80, 1.0, smoothstep(0.25, 0.75, ex.r)) + (gdH-0.5)*0.09; gdC *= mix(vec3(0.74, 0.77, 0.88), vec3(1.0), 0.5*(smoothstep(0.62, 0.66, ft) + smoothstep(0.80, 0.86, ft)));
       { float mx = max(gdC.r, max(gdC.g, gdC.b)); gdC += 0.10*mx*(1.0 - smoothstep(vec3(0.0), vec3(0.30*mx), gdC)); } /* never a burning colour: some of every pigment in every paint */`;
@@ -117,7 +118,7 @@ export function terrainMaterial(engine: Engine, I: TerrainMatInput): GroundPaint
   const uniforms: Record<string, THREE.IUniform> = { tLandA: bank.uA, tLandB: bank.uB, tLandNoise: { value: noiseTex() }, tSplat0: { value: I.splat0 }, tSplat1: { value: I.splat1 }, tField: { value: I.field }, tExtra: { value: I.extra }, uRect: { value: I.rect }, uLayL: { value: L }, uLayT: { value: T }, uLayX: { value: X },
     uRoad: { value: new THREE.Vector4(I.road.rut, I.road.soft, I.road.wobble, I.road.strip) }, uMacroA: { value: I.macro.a }, uMacroB: { value: I.macro.b }, uMacroK: { value: I.macro.amount }, uGlow: { value: glow } };
   const patch: Patch = {
-    key: `ground:${N}:${I.road.on ? 1 : 0}${I.road.aligned ? 1 : 0}:${I.plot.on ? 1 : 0}:${glowI}:${lift(I.road.tex)}:${lift(I.plot.tex)}`, uniforms,
+    key: `ground:${N}:${I.road.on ? 1 : 0}${I.road.aligned ? 1 : 0}:${I.plot.on ? 1 : 0}:${glowI}:${I.road.strip > 0 ? I.layers.findIndex((l) => ['grass', 'moss', 'dryGrass', 'jungle'].includes(l.tex)) : -1}:${lift(I.road.tex)}:${lift(I.plot.tex)}`, uniforms,
     vertexPars: 'attribute vec3 aRoad; varying vec3 vRoad;', vertexPos: 'vRoad = aRoad;', fragPars: `varying vec3 vRoad; uniform vec3 uGlow; ${src.pars}`,
     fragColor: `${src.main} diffuseColor.rgb = gdC;`, fragRough: 'roughnessFactor = 0.95; metalnessFactor = 0.0;', fragNormal: 'normal = normalize((viewMatrix*vec4(ldN, 0.0)).xyz);',
     fragEmissive: glowI >= 0 ? 'totalEmissiveRadiance += uGlow*gdGlow*(0.8+0.2*sin(uTime*0.7+vWPos.x*0.6+vWPos.z*0.8));' : '',

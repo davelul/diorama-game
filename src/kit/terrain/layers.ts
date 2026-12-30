@@ -82,11 +82,13 @@ const BARK = (n: string, seed: number, dark: string, base: string, light: string
   float w = 0.035*fbm(uv, 3, 2, ${seed + 5}); float a = abs(gna(vec2(uv.x + w, uv.y)*vec2(${n}), ivec2(${n}), ${seed})), b = gna(vec2(uv.x + w, uv.y)*vec2(${n}), ivec2(${n}), ${seed + 3}); c = ${base}; if (b > 0.16) c = ${light}; if (a < ${wid.toFixed(3)}) c = ${dark}; h = a < ${wid.toFixed(3)} ? 0.15 : 0.6; r = 0.95;`;
 
 export const LAYERS = {
-  grass: L(5.6, 0, 0.6, TURF(11, 'C(138.,188.,98.)', 'C(112.,166.,92.)', 'C(170.,212.,116.)', 10, 0.42), { lobe: 1.15 }),
+  grass: L(5.6, 0, 0.6, TURF(11, 'C(142.,184.,110.)', 'C(116.,162.,102.)', 'C(174.,206.,132.)', 10, 0.42), { lobe: 1.15 }),
   dryGrass: L(5.6, 0, 0.6, TURF(211, 'C(198.,194.,122.)', 'C(172.,166.,102.)', 'C(224.,218.,150.)', 10, 0.42), { lobe: 1.15 }),
-  /** cushions: round lobes in three greens */
-  moss: L(4.4, 1, 0.7, /* glsl */`
-    vec4 v = vor(uv, 7, 0.85, 21), v2 = vor(uv + vec2(0.02, 0.035), 7, 0.85, 21); vec4 k = vor(uv, 17, 0.9, 27); c = C(122.,164.,72.); if (v.x > 0.52) c = C(96.,142.,66.); if (v2.x < 0.30) c = C(148.,186.,82.); if (k.x < 0.16 && k.z > 0.72) c = C(172.,204.,98.); h = 0.10 + 0.85*sat(1.05 - v.x); r = 0.96;`),
+  /** calm green in wide tones, here and there a cushion with a light crown and its own shade: never a row of them */
+  moss: L(7, 1, 0.7, /* glsl */`
+    vec2 q = uv + 0.040*vec2(gn(uv*5.0, 5, 22), gn(uv*5.0, 5, 23)); vec4 l = vor(q, 11, 0.95, 24); float lobe = 0.55 - l.x, b = fbm(uv, 3, 2, 25) + 0.10*lobe; c = C(132.,164.,92.); if (b > 0.10) c = C(114.,150.,94.); if (b < -0.13) c = C(152.,174.,100.);
+    vec4 v = vor(q, 5, 0.95, 21), u = vor(q + vec2(0.006, 0.022), 5, 0.95, 21), w = vor(q - vec2(0.004, 0.018), 5, 0.95, 21); float R = 0.18 + 0.20*fract(v.z*7.3); bool on = v.z > 0.74; if (w.z > 0.74 && w.x < 0.18 + 0.20*fract(w.z*7.3)) c = C(108.,142.,92.); if (on && v.x < R){ c = C(140.,172.,98.); if (u.z != v.z || u.x > R) c = C(160.,188.,110.); }
+    vec4 t = fan(uv + 0.21, 8, 0.22, 0.5, 0.07, 28); if (t.x > 0.0 && !(on && v.x < R)) c = t.z > 0.4 ? C(162.,186.,110.) : C(112.,146.,92.); h = 0.15 + 0.55*sat(1.1 - l.x) + (on && v.x < R ? 0.25 : 0.0); r = 0.96;`),
   /** trodden earth with a few flat stones */
   dirt: L(5, 1, 0.2, /* glsl */`
     c = C(186.,146.,104.); if (dash(uv, 7, 0.45, 0.42, 0.055, 0.0, 0.10, 31) > 0.0) c = C(164.,124.,88.); if (dash(uv + 0.31, 6, 0.35, 0.36, 0.05, 0.0, 0.10, 33) > 0.0) c = C(206.,168.,124.); vec3 p = cob(uv, 9, 0.22, 0.10, 0.24, 36); if (p.z > 0.0) c = C(150.,112.,80.); if (p.x > 0.0) c = p.x > 2.5 ? C(222.,204.,178.) : p.x > 1.5 ? C(200.,180.,154.) : C(168.,146.,126.); h = 0.40 + 0.30*fbm(uv, 7, 2, 34) + (p.x > 0.0 ? 0.3 : 0.0); r = 0.94;`),
