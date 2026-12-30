@@ -91,7 +91,7 @@ export function wedge(b: Batch): void {
 export function maskingTape(group: THREE.Group, rng: Rng): void {
   const path = new Path(paths[2].pts, paths[2].width); const s0 = 27.5, s1 = 41.6, len = s1 - s0, W = 2048, px = W / len, H = Math.round(2.86 * px); const [cv, c] = canvas(W, H); c.fillStyle = '#d9c49a'; c.fillRect(0, 0, W, H);
   for (let i = 0; i < 900; i++) { const y = rng.next() * H, x = rng.next() * W; c.fillStyle = rng.chance(0.5) ? 'rgba(120,90,50,0.05)' : 'rgba(255,245,220,0.10)'; c.fillRect(x, 0, rng.range(1, 3), H); void y; }
-  c.save(); c.translate(W * 0.62, H * 0.5); c.rotate(Math.PI); hand(c, 'IKKE RØR!', -W * 0.15, -H * 0.02, H * 0.25, rng, { color: '#75694f', width: H * 0.026 }); hand(c, 'gjelder også deg', -W * 0.13, H * 0.3, H * 0.15, rng, { color: '#75694f', width: H * 0.015 }); c.restore();
+  c.save(); c.translate(W * 0.60, H * 0.5); hand(c, 'IKKE RØR!', -W * 0.15, -H * 0.02, H * 0.25, rng, { color: '#75694f', width: H * 0.026 }); hand(c, 'gjelder også deg', -W * 0.13, H * 0.3, H * 0.15, rng, { color: '#75694f', width: H * 0.015 }); c.restore();
   footprints(c, 0, 0, W, H, px, rng, 34, (u) => 0.34 * (1 - u) + 0.08, '#4a68b0'); footprints(c, 0, 0, W, H, px, rng, 20, () => 0.16, '#5b4630');
   c.globalCompositeOperation = 'destination-out'; for (const e of [0, W]) { c.beginPath(); c.moveTo(e, -5); let y = -5; while (y < H + 10) { c.lineTo(e + (e ? -1 : 1) * rng.range(4, 26), y); y += rng.range(5, 22); } c.lineTo(e, H + 10); c.closePath(); c.fill(); }
   const g = ribbon(stations(path, s0, s1, 0.012, 0.35), 2.86, { thick: 0.03 }); const m = new THREE.Mesh(g, paperMat(texture(cv, { aniso: 8 }), { cut: true, rough: 0.74, tooth: 1.8 })); m.receiveShadow = true; m.name = 'masking-tape'; group.add(m);

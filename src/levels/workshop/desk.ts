@@ -6,7 +6,7 @@ import { LAYER, U } from '@/render/shared';
 import type { ArtContext } from '../types';
 import { BOUNDS, PROPS } from './land';
 import { SANS, canvas, paperMat, put, skin, texture } from './print';
-import { cap, clay, ell, smin } from './sculpt';
+import { cap, clay, ell, smax, smin } from './sculpt';
 
 /** how far down the floor is: a desk is 75 cm high */
 export const FLOOR = -46.5;
@@ -98,7 +98,7 @@ export function room(ctx: ArtContext, g: THREE.Group): Room {
   // the shelf, and on it a very small cabinet with twelve very small lights
   const sx = 23, sy = 4.6; b.add(box(35, 1.1, 8.5, { bevel: 0.2 }), 'wood.walnut', { at: [sx, sy, Z + 4.4] }); for (const x of [-13, 13]) b.add(box(0.9, 6, 6, { bevel: 0.2 }), 'wood.walnut', { at: [sx + x, sy - 3.4, Z + 3.2] });
   cabinet(b, [11.6, sy + 0.55, Z + 4.8], 0.84); const cols = ['#5b2f28', '#33473f', '#8a6a35', '#2c3a55', '#6b2f33', '#b9a98a', '#3b4a3a', '#7a4a2a']; let bx = 18.6; for (let k = 0; k < 14; k++) { const t = b.rng.range(1.0, 2.1), h = b.rng.range(7, 11.5); b.add(box(t, h, 6.4, { bevel: 0.12 }), 'linen', { at: [bx + t / 2, sy + 0.55 + h / 2, Z + 3.9], color: cols[(k * 5) % 8], rot: [0, 0, k === 8 ? -0.2 : 0] }); bx += t + (k === 8 ? 1.4 : 0.08); }
-  theCat(b, [-20.5, 2.6, Z + 3.4]); const built = b.build(); r.add(built.group);
+  theCat(b, [-21.0, 2.6, Z + 3.2]); const built = b.build(); r.add(built.group);
   r.traverse((o) => { o.userData.noFit = true; o.castShadow = false; }); g.add(r); built.install(ctx.engine);
   return { update(dt, t, day, night) { built.update(dt, t, night); pm.uniforms.uMoon.value = Math.max(0, night * 1.25 - 0.25); pm.uniforms.uGold.value = Math.max(0, 1 - day * 3.2) + Math.max(0, (day - 0.93) / 0.07) * 0.55; } };
 }
@@ -125,16 +125,20 @@ function cabinet(b: Batch, at: V3, k: number): void {
 /** Curled up in the window since page one. Thirty centimetres of indifference. */
 function theCat(b: Batch, at: V3): void {
   const f = (x: number, y: number, z: number): number => {
-    let d = ell(x, y, z, [2.2, 4.6, -0.4], [8.6, 4.9, 4.4]); d = smin(d, ell(x, y, z, [7.0, 4.3, 0.2], [5.0, 4.6, 4.4]), 2.2); // body, haunch
-    d = smin(d, ell(x, y, z, [-6.6, 3.5, 1.6], [3.1, 2.75, 3.0]), 1.2); d = smin(d, ell(x, y, z, [-7.4, 2.7, 3.8], [1.5, 1.15, 1.5]), 0.8); // head, muzzle
-    for (const [ex, ez] of [[-8.3, 0.4], [-5.0, 0.9]]) d = smin(d, cap(x, y, z, [ex, 5.0, ez], [ex + (ex < -7 ? -0.5 : 0.5), 7.3, ez - 0.2], 1.0, 0.12), 0.35);
-    d = smin(d, cap(x, y, z, [-2.5, 1.1, 3.6], [-7.8, 0.95, 4.6], 1.25, 1.0), 0.6); // paw under the chin
-    let px = 11.2, py = 1.4, pz = 0.4; for (let i = 1; i <= 7; i++) { const a = 0.35 + i * 0.27, nx = 2.0 + Math.cos(a) * 9.6, nz = Math.sin(a) * 5.4; d = smin(d, cap(x, y, z, [px, py, pz], [nx, 1.2, nz], 1.25, 1.2), 0.4); px = nx; py = 1.2; pz = nz; } return Math.max(d, -y);
+    let d = ell(x, y, z, [-1.6, 4.5, -0.6], [8.4, 4.7, 4.3]); d = smin(d, ell(x, y, z, [-7.2, 4.2, 0.2], [4.9, 4.5, 4.7]), 2.2); d = smin(d, ell(x, y, z, [4.6, 3.9, 0.4], [4.0, 3.7, 3.9]), 1.8); // ribs, haunch, shoulders
+    let h = ell(x, y, z, [8.0, 4.4, 2.6], [3.15, 2.7, 2.9]); for (const s of [-1, 1]) h = smin(h, ell(x, y, z, [8.2 + s * 1.15, 3.55, 4.6], [1.45, 1.15, 1.2]), 0.7); h = smin(h, ell(x, y, z, [8.2, 3.0, 4.7], [1.0, 0.7, 0.9]), 0.4); // skull, cheeks, chin
+    for (const s of [-1, 1]) { const ax = 8.0 + s * 1.75, bx = 8.0 + s * 2.35; let e = cap(x, y, z, [ax, 5.9, 2.2], [bx, 8.0, 1.9], 1.15, 0.10); e = smax(e, -cap(x, y, z, [ax, 6.0, 3.2], [bx, 8.0, 2.55], 0.95, 0.05), 0.15); h = smin(h, e, 0.4); }
+    d = smin(d, h, 0.9); d = smin(d, cap(x, y, z, [4.6, 1.15, 3.6], [9.4, 1.0, 5.4], 1.2, 1.05), 0.35); d = smin(d, cap(x, y, z, [12.2, 1.1, 1.2], [10.4, 1.0, 5.0], 1.15, 1.0), 0.35); // chin on folded paws
+    let px = -11.6, py = 1.5, pz = 0.6; for (let i = 1; i <= 7; i++) { const a = 3.0 - i * 0.26, nx = -3.2 + Math.cos(a) * 8.8, nz = Math.sin(a) * 5.6; d = smin(d, cap(x, y, z, [px, py, pz], [nx, 1.2, nz], 1.25, 1.2), 0.35); px = nx; py = 1.2; pz = nz; } return Math.max(d, -y);
   };
-  const g = clay(f, [-11, -0.4, -6], [13.5, 10.5, 8], 0.42).paint((x, y, z) => { if (y < 1.5 && z > 1.8 && x < -1) return [2.6, 2.4, 2.1]; const st = Math.sin(x * 1.5 + 1.7 * Math.sin(y * 0.8 + x * 0.31) + y * 0.25), k = Math.max(0, Math.min(1, (st - 0.1) * 1.8)) * Math.min(1, Math.max(0, (y - 1.4) * 0.7)); return [1 - 0.55 * k, 1 - 0.57 * k, 1 - 0.6 * k]; });
-  b.node('cat', at, 0, (q) => q.add(g, 'felt', { color: '#5d564f', jitter: 0 }), (o, t) => { o.scale.y = 1.012 + 0.014 * Math.sin(t * 1.15); });
+  const g = clay(f, [-13, -0.4, -6], [14, 10, 8], 0.36).paint((x, y, z) => {
+    if (z > 4.7 && y < 3.7 && x > 6.6 && x < 9.8 && y > 2.2) return [3.0, 2.8, 2.5]; if (y < 2.0 && x > 7.8 && z > 3.4) return [2.9, 2.7, 2.4]; // white muzzle and socks
+    const head = Math.max(0, 1 - Math.hypot(x - 8, y - 5.4, z - 3) / 3.2), st = head > 0.05 ? Math.cos((x - 8) * 3.4) - 0.25 : Math.sin(x * 1.5 + 1.7 * Math.sin(y * 0.8 + x * 0.31) + y * 0.25), k = Math.max(0, Math.min(1, (st - 0.1) * 1.8)) * Math.min(1, Math.max(0, (y - 1.4) * 0.7)); return [1.12 - 0.6 * k, 1.05 - 0.6 * k, 0.98 - 0.58 * k]; });
+  b.node('cat', at, 0, (q) => { q.add(g, 'felt', { color: '#665c52', jitter: 0 }); q.add(ball(0.30, 10).scale(1.2, 0.8, 0.8), 'felt', { at: [8.2, 4.35, 5.78], color: '#c07a70' });
+    for (const s of [-1, 1]) q.add(tube([[8.15 + s * 0.75, 4.75, 5.38], [8.1 + s * 1.2, 4.50, 5.36], [8.0 + s * 1.7, 4.62, 5.02], [8.0 + s * 2.0, 4.86, 4.66]], 0.085, { seg: 6 }), 'coal', { color: '#1c1815' }); // two contented lines
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) q.add(tube([[8.2 + s * 1.5, 3.7 - i * 0.18, 5.4], [8.2 + s * 3.4, 3.9 - i * 0.35, 5.9], [8.2 + s * 5.0, 3.5 - i * 0.6, 5.7]], (t) => 0.045 * (1.15 - t), { seg: 5 }), 'bone', { color: '#f2ece0' }); }, (o, t) => { o.scale.y = 1.012 + 0.014 * Math.sin(t * 1.15); });
   // once in a while, at night, it turns out not to be asleep
-  for (const s of [-1, 1]) b.node('eye' + s, [at[0] - 6.75 + s * 1.05, at[1] + 3.75, at[2] + 4.25], 0, (q) => q.add(ball(0.42, 12), 'glow.always', { color: '#d8f04a' }), (o, t, _dt, night) => { const w = night > 0.8 ? Math.max(0, Math.min(1, (Math.sin(t * 0.21) - 0.55) * 6)) * (Math.sin(t * 3.1 + Math.sin(t)) > 0.985 ? 0 : 1) : 0; o.scale.set(1, 0.02 + 0.55 * w, 0.5); o.visible = w > 0.02; });
+  for (const s of [-1, 1]) b.node('eye' + s, [at[0] + 8.05 + s * 1.38, at[1] + 4.82, at[2] + 4.98], 0, (q) => q.add(ball(0.44, 12), 'glow.always', { color: '#d8f04a' }), (o, t, _dt, night) => { const w = night > 0.8 ? Math.max(0, Math.min(1, (Math.sin(t * 0.21) - 0.55) * 6)) * (Math.sin(t * 3.1 + Math.sin(t)) > 0.985 ? 0 : 1) : 0; o.scale.set(1.25, 0.02 + 0.6 * w, 0.6); o.visible = w > 0.02; });
 }
 
 export function desk(g: THREE.Group, b: Batch): void {

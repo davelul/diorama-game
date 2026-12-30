@@ -93,15 +93,14 @@ export function hand(c: Ctx, s: string, x: number, y: number, size: number, rng:
 /** patchMaterial with the shared noise texture at hand (tNoise: r soft fbm, g fine fbm, b veins, a blobs) */
 export const skin = <M extends THREE.Material>(m: M, p: Patch): M => { patchMaterial(m, { ...p, uniforms: { tNoise: U.tNoise, ...p.uniforms }, fragPars: `uniform sampler2D tNoise; ${p.fragPars ?? ''}` }); return keep(m); };
 /** Flat colour prints (pages, labels, cards): paper fibre, a little tooth, soft light through the sheet. `cut` = alpha-tested label shapes. */
-export function paperMat(map: THREE.Texture, o: { rough?: number; tooth?: number; cut?: boolean; decal?: boolean; side?: THREE.Side; through?: number; metal?: boolean; color?: string } = {}): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ map: o.metal ? null : map, color: o.color ?? '#ffffff', roughness: o.rough ?? 0.82, metalness: o.metal ? 1 : 0, side: o.side ?? THREE.FrontSide, transparent: !!o.decal, depthWrite: !o.decal, polygonOffset: !!o.decal, polygonOffsetFactor: -2, polygonOffsetUnits: -4, alphaTest: o.cut ? 0.5 : 0 });
-  if (o.metal) m.alphaMap = null; const patch: Patch = { key: `wsPaper${o.metal ? 'M' : ''}`, uniforms: { uTooth: { value: new THREE.Vector2(o.tooth ?? 1, o.through ?? 0) }, ...(o.metal ? { tFoil: { value: map } } : {}) },
+export function paperMat(map: THREE.Texture, o: { rough?: number; tooth?: number; cut?: boolean; decal?: boolean; side?: THREE.Side; metal?: boolean; color?: string } = {}): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ map: o.metal ? null : map, color: o.color ?? '#ffffff', roughness: o.rough ?? 0.82, metalness: o.metal ? 1 : 0, side: o.side ?? THREE.FrontSide, transparent: !!o.decal, depthWrite: !o.decal, polygonOffset: !!o.decal, polygonOffsetFactor: -2, polygonOffsetUnits: -4, alphaTest: o.decal ? 0 : 0.5 });
+  if (o.metal) m.alphaMap = null; const patch: Patch = { key: `wsPaper${o.metal ? 'M' : ''}`, uniforms: { uTooth: { value: new THREE.Vector2(o.tooth ?? 1, 0) }, ...(o.metal ? { tFoil: { value: map } } : {}) },
     vertexPars: o.metal ? 'varying vec2 vFoil;' : '', vertexPos: o.metal ? 'vFoil = uv;' : undefined,
     fragPars: `uniform vec2 uTooth; ${o.metal ? 'uniform sampler2D tFoil; varying vec2 vFoil;' : ''} vec2 wsG(vec2 p){ float e = 0.004; float a = texture2D(tNoise, p).g, b = texture2D(tNoise, p + vec2(e, 0.0)).g, c = texture2D(tNoise, p + vec2(0.0, e)).g; return vec2(b - a, c - a); }`,
     fragColor: o.metal ? 'float fa = texture2D(tFoil, vFoil).a; float ww = texture2D(tNoise, vWPos.xz * 0.9 + vWPos.y).g; diffuseColor.a = smoothstep(0.35, 0.65, fa) * smoothstep(0.24, 0.34, ww); if (diffuseColor.a < 0.02) discard;' : 'float fb = texture2D(tNoise, vWPos.xz * 1.7 + vWPos.y * 0.7).g; diffuseColor.rgb *= 1.0 + (fb - 0.5) * 0.09 * uTooth.x;',
     fragRough: 'roughnessFactor *= 0.92 + 0.16 * texture2D(tNoise, vWPos.xz * 0.6).r;',
-    fragNormal: 'vec2 g_ = wsG(vWPos.xz * 1.1 + vWPos.y * 0.31) * uTooth.x * 0.26; normal = normalize(normal + (viewMatrix * vec4(g_.x, 0.0, g_.y, 0.0)).xyz);',
-    fragLight: o.through ? 'reflectedLight.directDiffuse += diffuseColor.rgb * diffuseColor.rgb * uSunColor * saturate(-dot(normal, (viewMatrix * vec4(uSunDir, 0.0)).xyz)) * uTooth.y * 0.32;' : undefined };
+    fragNormal: 'vec2 g_ = wsG(vWPos.xz * 1.1 + vWPos.y * 0.31) * uTooth.x * 0.26; normal = normalize(normal + (viewMatrix * vec4(g_.x, 0.0, g_.y, 0.0)).xyz);' };
   return skin(m, patch);
 }
 
@@ -110,46 +109,38 @@ export interface LinePrint { base: string; inkA: string; inkB: string; stain: st
 const KIND = { cloth: 0, steel: 1, mat: 2, wood: 3 };
 export function lineMat(map: THREE.Texture, o: LinePrint, extra: Record<string, THREE.IUniform> = {}): THREE.MeshStandardMaterial {
   const C = (s: string): THREE.Color => new THREE.Color(s); const m = new THREE.MeshStandardMaterial({ roughness: o.rough, metalness: o.metal ?? 0 });
-  const patch: Patch = { key: 'wsLine:' + o.kind, defines: { WS_KIND: KIND[o.kind] }, uniforms: { tLine: { value: map }, uBase: { value: C(o.base) }, uInkA: { value: C(o.inkA) }, uInkB: { value: C(o.inkB) }, uStain: { value: C(o.stain) }, ...extra },
-    vertexPars: 'attribute vec2 aPos; varying vec2 vUvL; varying vec2 vPL; uniform vec4 uWave;', vertexPos: /* glsl */`vUvL = uv; vPL = aPos;
-      #if WS_KIND == 0
+  const patch: Patch = { key: 'wsLine', uniforms: { uKind: { value: KIND[o.kind] }, uWave: { value: new THREE.Vector4(0, 0, 1, 0) }, tLine: { value: map }, uBase: { value: C(o.base) }, uInkA: { value: C(o.inkA) }, uInkB: { value: C(o.inkB) }, uStain: { value: C(o.stain) }, ...extra },
+    vertexPars: 'attribute vec2 aPos; attribute vec2 aTan; varying vec2 vUvL; varying vec2 vPL; uniform vec4 uWave;', vertexPos: /* glsl */`vUvL = uv; vPL = aPos;
         { float d_ = (aPos.x - uWave.x) / uWave.z; transformed.y += exp(-d_ * d_ * 3.0) * uWave.y; }
-      #endif
 `,
-    vertexNormal: /* glsl */`
-      #if WS_KIND == 0
-        { float d_ = (aPos.x - uWave.x) / uWave.z; float s_ = -6.0 * d_ * exp(-d_ * d_ * 3.0) * uWave.y / uWave.z; objectNormal = normalize(objectNormal - vec3(aTan.x, 0.0, aTan.y) * s_); }
-      #endif
-`,
-    fragPars: /* glsl */`uniform sampler2D tLine; uniform vec3 uBase, uInkA, uInkB, uStain; varying vec2 vUvL, vPL; vec3 gL; float gBump; vec2 gSlope;
+    vertexNormal: /* glsl */`{ float d_ = (aPos.x - uWave.x) / uWave.z; float s_ = -6.0 * d_ * exp(-d_ * d_ * 3.0) * uWave.y / uWave.z; objectNormal = normalize(objectNormal - vec3(aTan.x, 0.0, aTan.y) * s_); }`,
+    fragPars: /* glsl */`uniform sampler2D tLine; uniform int uKind; uniform vec3 uBase, uInkA, uInkB, uStain; varying vec2 vUvL, vPL; vec3 gL; float gBump; vec2 gSlope;
       float crisp(float v){ vec2 px_ = fwidth(vUvL) * vec2(textureSize(tLine, 0)); float far_ = smoothstep(0.7, 1.6, max(px_.x, px_.y)), w = clamp(fwidth(v) * 0.75, 0.04, 0.5); return mix(smoothstep(0.5 - w, 0.5 + w, v), min(1.0, v * 1.25), far_); }
       float gridL(float x, float wid){ float f = abs(fract(x - 0.5) - 0.5), w = fwidth(x); return (1.0 - smoothstep(wid - w, wid + w, f)) * min(1.0, wid * 2.2 / max(w, 1e-5)); }`,
     fragColor: /* glsl */`vec4 q = texture2D(tLine, vUvL); vec2 wp = vPL; float n0 = texture2D(tNoise, wp * 0.043).r, n1 = texture2D(tNoise, wp * 0.21 + 0.3).g, n2 = texture2D(tNoise, wp * 0.93).g; gBump = 0.0; gSlope = vec2(0.0); vec3 col = uBase; float a = crisp(q.r), b = crisp(q.g), wr = 0.0;
-      #if WS_KIND == 0
-        vec2 wv = wp * vec2(11.0, 14.0); float far = max(fwidth(wv.x), fwidth(wv.y)); float th = abs(sin(wv.x * 3.14159)) * 0.5 + abs(sin(wv.y * 3.14159 + floor(wv.x) * 3.14159)) * 0.5; float wk = smoothstep(0.9, 0.25, far); col *= 0.93 + 0.14 * n1; col *= mix(1.0, 0.72 + 0.42 * th, wk); a *= mix(1.0, 0.72 + 0.4 * th, wk) * (0.86 + 0.2 * n2); b *= 0.8 + 0.3 * n2; gSlope = wk * 0.35 * vec2(cos(wv.x * 3.14159), cos(wv.y * 3.14159)); wr = smoothstep(0.55, 0.8, n0) * 0.25;
+      if (uKind == 0) {
+        vec2 wv = wp * vec2(11.0, 14.0); float far = max(fwidth(wv.x), fwidth(wv.y)); float th = abs(sin(wv.x * 3.14159)) * 0.5 + abs(sin(wv.y * 3.14159 + floor(wv.x) * 3.14159)) * 0.5; float wk = smoothstep(0.42, 0.12, far); col *= 0.93 + 0.14 * n1; col *= mix(1.0, 0.80 + 0.32 * th, wk); a *= mix(1.0, 0.78 + 0.34 * th, wk) * (0.86 + 0.2 * n2); b *= 0.8 + 0.3 * n2; gSlope = wk * 0.35 * vec2(cos(wv.x * 3.14159), cos(wv.y * 3.14159)); wr = smoothstep(0.55, 0.8, n0) * 0.25;
         col = mix(col, uInkA, clamp(a * (1.0 - wr), 0.0, 1.0)); col = mix(col, uInkB, clamp(b * (1.0 - wr), 0.0, 1.0)); col = mix(col, uStain, q.b * 0.6);
-      #elif WS_KIND == 1
+      } else if (uKind == 1) {
         float br = texture2D(tNoise, vec2(wp.x * 0.022, wp.y * 1.9)).b, br2 = texture2D(tNoise, vec2(wp.x * 0.07, wp.y * 7.0)).b; col *= 0.86 + 0.22 * br + 0.1 * br2; wr = smoothstep(0.62, 0.8, n1) * 0.35; col = mix(col, uInkA, a * (1.0 - wr)); col = mix(col, uInkB, b * (1.0 - wr)); float sm = smoothstep(0.5, 0.75, n0); col *= 1.0 - 0.12 * sm; col = mix(col, uStain, q.b * 0.8); gBump = max(a, b) * 0.6; gSlope = vec2(0.0, (br2 - 0.5) * 0.22); gL = vec3(sm, max(a, b), q.b);
-      #elif WS_KIND == 2
+      } else if (uKind == 2) {
         float cell = ${CM.toFixed(4)}; vec2 g = (wp + vec2(20.3125, 14.0625)) / cell; float fine = max(gridL(g.x, 0.018), gridL(g.y, 0.018)), bold = max(gridL(g.x / 5.0, 0.0085), gridL(g.y / 5.0, 0.0085)); vec2 e = abs(wp) - vec2(20.3125, 14.0625); float inside = step(max(e.x, e.y), 0.02);
         float frame = (1.0 - smoothstep(0.02, 0.02 + fwidth(wp.x) + fwidth(wp.y), abs(max(e.x, e.y)))); float pr = max(max(fine * 0.62, bold * 0.80) * inside, max(frame, a));
-        wr = smoothstep(0.42, 0.72, n0 * 0.55 + n1 * 0.35 + q.b * 0.35); pr *= 1.0 - 0.78 * wr; pr *= 0.78 + 0.3 * n2; float cut = b; col *= 0.9 + 0.2 * n0 + 0.06 * (n2 - 0.5); col = mix(col, uStain, 0.22 * smoothstep(0.5, 0.8, n1) * wr); col = mix(col, uInkA, clamp(pr, 0.0, 1.0)); col = mix(col, uInkB, cut * 0.75); gBump = -cut; float pb = texture2D(tNoise, wp * 2.9).a; gSlope = (vec2(texture2D(tNoise, wp * 2.9 + vec2(0.012, 0.0)).a, texture2D(tNoise, wp * 2.9 + vec2(0.0, 0.012)).a) - pb) * 1.1; gL = vec3(wr, cut, pr);
-      #else
+        wr = smoothstep(0.36, 0.86, n0 * 0.55 + n1 * 0.35 + q.b * 0.35); pr *= 1.0 - 0.72 * wr; pr *= 0.78 + 0.3 * n2; float cut = b; col *= 0.9 + 0.2 * n0 + 0.06 * (n2 - 0.5); col = mix(col, uStain, 0.16 * smoothstep(0.35, 0.95, n1) * wr); col = mix(col, uInkA, clamp(pr, 0.0, 1.0)); col = mix(col, uInkB, cut * 0.75); gBump = -cut; float pb = texture2D(tNoise, wp * 2.9).a; gSlope = (vec2(texture2D(tNoise, wp * 2.9 + vec2(0.012, 0.0)).a, texture2D(tNoise, wp * 2.9 + vec2(0.0, 0.012)).a) - pb) * 1.1; gL = vec3(wr, cut, pr);
+      } else {
         float gr = texture2D(tNoise, vec2(wp.x * 0.03, wp.y * 0.55)).b, gr2 = texture2D(tNoise, vec2(wp.x * 0.10, wp.y * 2.6)).b; wr = smoothstep(0.66, 0.92, n0 * 0.5 + n1 * 0.3 + q.b * 0.6); vec3 wood = uStain * (0.72 + 0.35 * gr + 0.25 * gr2); a *= 1.0 - wr * 0.9; b *= 1.0 - wr * 0.9; col *= 0.93 + 0.1 * gr2; col = mix(col, uInkA, a); col = mix(col, uInkB, b); col = mix(col, wood, wr * 0.85); gL = vec3(wr, 0.0, 0.0); gSlope = vec2(0.0, (gr2 - 0.5) * 0.3);
-      #endif
+      }
       diffuseColor.rgb = col;`,
     fragRough: /* glsl */`
-      #if WS_KIND == 1
+      if (uKind == 1) {
         roughnessFactor = clamp(roughnessFactor + 0.16 * gL.x + 0.35 * gL.y, 0.1, 1.0); metalnessFactor *= 1.0 - max(gL.y * 0.9, gL.z);
-      #elif WS_KIND == 2
+      } else if (uKind == 2) {
         roughnessFactor = clamp(roughnessFactor + 0.12 * gL.x - 0.10 * gL.z + 0.2 * gL.y, 0.1, 1.0);
-      #elif WS_KIND == 3
+      } else if (uKind == 3) {
         roughnessFactor = clamp(roughnessFactor + 0.25 * gL.x, 0.1, 1.0);
-      #endif
+      }
 `,
     fragNormal: /* glsl */`{ vec3 sx_ = dFdx(-vViewPosition), sy_ = dFdy(-vViewPosition); vec3 r1_ = cross(sy_, normal), r2_ = cross(normal, sx_); float dt_ = dot(sx_, r1_); float hx_ = dFdx(gBump) * 0.03, hy_ = dFdy(gBump) * 0.03; normal = normalize(abs(dt_) * normal - sign(dt_) * (hx_ * r1_ + hy_ * r2_)); vec3 nw_ = vec3(gSlope.x, 0.0, gSlope.y); normal = normalize(normal + (viewMatrix * vec4(nw_, 0.0)).xyz * 0.5); }`,
   };
-  if (o.kind === 'cloth') patch.vertexPars = 'attribute vec2 aPos; attribute vec2 aTan; varying vec2 vUvL; varying vec2 vPL; uniform vec4 uWave;'; else patch.vertexPars = 'attribute vec2 aPos; varying vec2 vUvL; varying vec2 vPL;';
-  if (o.kind !== 'cloth') { patch.vertexNormal = undefined; patch.vertexPos = 'vUvL = uv; vPL = aPos;'; }
   return skin(m, patch);
 }
