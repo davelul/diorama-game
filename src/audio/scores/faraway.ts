@@ -3,7 +3,7 @@ import type { Score } from './types';
 
 /** Moon Garden: hirajoshi on A (A B C E F). Five notes and a lot of air; a large bronze bell; a bamboo pipe that tips when it is full. */
 export const GARDEN: Score = {
-  id: 'garden', title: 'Månehagen', key: 'a', scale: 'hirajoshi', bpm: 66, bar: 8, accents: [1, 0.5, 0.7, 0.55, 0.82, 0.5, 0.7, 0.55], room: 'outdoors', wet: 1, g: 1, tempo: { build: 0.92, wave: 1.18, boss: 1.55 }, safe: 'a b c e f',
+  id: 'garden', title: 'Månehagen', key: 'a', scale: 'hirajoshi', bpm: 66, bar: 8, accents: [1, 0.5, 0.7, 0.55, 0.82, 0.5, 0.7, 0.55], room: 'outdoors', wet: 1, g: 0.88, tempo: { build: 0.92, wave: 1.18, boss: 1.55 }, safe: 'a b c e f',
   leads: {
     koto: { inst: 'koto', oct: 0, g: 0.85, pan: -0.15, send: 0.4, orn: 0.5 }, low: { inst: 'koto', oct: -12, g: 0.8, pan: 0.2, send: 0.4, orn: 0.3 }, pipe: { inst: 'ocarina', oct: 0, g: 0.58, pan: 0.2, send: 0.55, orn: 0.35, late: 0.03 }, flute: { inst: 'flute', g: 0.58, pan: 0.15, send: 0.55, orn: 0.5, late: 0.03 },
     glass: { inst: 'glass', g: 0.52, pan: -0.2, send: 0.65 }, harp: { inst: 'harp', g: 0.72, pan: -0.35, send: 0.45 }, fiddle: { inst: 'violin', oct: -12, g: 0.55, pan: 0.25, send: 0.5 }, marimba: { inst: 'marimba', oct: 0, g: 0.7, pan: 0.3, send: 0.4 },
@@ -69,7 +69,7 @@ export const GARDEN: Score = {
 
 /** The Drowned Temple: G dorian in 12/8. The marimba counts in four, the kalimba in three, and the water does not count. */
 export const TEMPLE: Score = {
-  id: 'temple', title: 'Det druknede tempelet', key: 'g', scale: 'dorian', bpm: 142, bar: 12, accents: [1, 0.5, 0.6, 0.8, 0.5, 0.6, 0.9, 0.5, 0.6, 0.8, 0.5, 0.62], room: 'hall', wet: 0.75, g: 1, tempo: { build: 0.86, wave: 1, boss: 1.1 }, safe: 'g a c d f',
+  id: 'temple', title: 'Det druknede tempelet', key: 'g', scale: 'dorian', bpm: 142, bar: 12, accents: [1, 0.5, 0.6, 0.8, 0.5, 0.6, 0.9, 0.5, 0.6, 0.8, 0.5, 0.62], room: 'hall', wet: 0.75, g: 0.83, tempo: { build: 0.86, wave: 1, boss: 1.1 }, safe: 'g a c d f',
   leads: {
     ocarina: { inst: 'ocarina', oct: 12, g: 0.6, pan: 0.12, send: 0.5, orn: 0.35 }, kalimba: { inst: 'kalimba', oct: 0, g: 0.95, pan: -0.15, send: 0.35, orn: 0.2 }, flute: { inst: 'flute', oct: 0, g: 0.68, pan: 0.2, send: 0.5, orn: 0.4 }, marimba: { inst: 'marimba', oct: 0, g: 0.85, pan: 0.25, send: 0.35 }, choir: { inst: 'choir', oct: 0, g: 0.48, send: 0.6 },
     tongue: { inst: 'tongue', g: 0.85, pan: -0.2, send: 0.45 }, horn: { inst: 'horn', oct: -12, g: 0.66, pan: 0.2, send: 0.5 }, viola: { inst: 'violin', g: 0.45, pan: -0.25, send: 0.45 },
@@ -128,7 +128,7 @@ export const TEMPLE: Score = {
 
 /** The Oasis: D hijaz over a maqsum. In this mode the turn is already a sigh. */
 export const OASIS: Score = {
-  id: 'oasis', title: 'Oasen', key: 'd', scale: 'hijaz', bpm: 98, bar: 8, accents: [1, 0.55, 0.7, 0.6, 0.88, 0.5, 0.72, 0.6], room: 'outdoors', wet: 0.7, g: 1, tempo: { build: 0.86, wave: 1.02, boss: 1.22 }, safe: 'd g a c',
+  id: 'oasis', title: 'Oasen', key: 'd', scale: 'hijaz', bpm: 98, bar: 8, accents: [1, 0.55, 0.7, 0.6, 0.88, 0.5, 0.72, 0.6], room: 'outdoors', wet: 0.7, g: 0.99, tempo: { build: 0.86, wave: 1.02, boss: 1.22 }, safe: 'd g a c',
   leads: {
     oud: { inst: 'oud', oct: 0, g: 0.95, pan: -0.12, send: 0.25, orn: 0.5 }, low: { inst: 'oud', oct: -12, g: 0.9, pan: 0.15, send: 0.25, orn: 0.4 }, ney: { inst: 'flute', oct: 0, g: 0.62, pan: 0.2, send: 0.5, orn: 0.6, late: 0.025 }, violin: { inst: 'violin', oct: 0, g: 0.5, pan: -0.3, send: 0.4, orn: 0.4 }, viola: { inst: 'violin', oct: -12, g: 0.55, pan: -0.2, send: 0.4, orn: 0.3 },
     santur: { inst: 'dulcimer', oct: 0, g: 0.75, pan: 0.35, send: 0.35, orn: 0.4 }, horn: { inst: 'horn', oct: -12, g: 0.62, pan: 0.2, send: 0.4 }, choir: { inst: 'choir', oct: -12, g: 0.45, send: 0.6 },
@@ -187,7 +187,7 @@ export const OASIS: Score = {
 
 /** Rain City: a C minor jazz waltz heard through a wet window. Brushes, upright bass, a tired electric piano. */
 export const RAINCITY: Score = {
-  id: 'raincity', title: 'Regnbyen', key: 'c', scale: 'dorian', bpm: 128, bar: 6, swing: 0.64, accents: [0.95, 0.55, 0.8, 0.6, 0.86, 0.66], room: 'cabinet', wet: 0.9, g: 1, tempo: { build: 0.88, wave: 1, boss: 1.16 }, safe: 'c eb f g',
+  id: 'raincity', title: 'Regnbyen', key: 'c', scale: 'dorian', bpm: 128, bar: 6, swing: 0.64, accents: [0.95, 0.55, 0.8, 0.6, 0.86, 0.66], room: 'cabinet', wet: 0.9, g: 0.94, tempo: { build: 0.88, wave: 1, boss: 1.16 }, safe: 'c eb f g',
   leads: {
     rhodes: { inst: 'rhodes', oct: 0, g: 0.85, pan: 0.12, send: 0.3, late: 0.018 }, vibes: { inst: 'celesta', oct: 0, g: 0.75, pan: 0.3, send: 0.4, late: 0.012 }, violin: { inst: 'violin', oct: 0, g: 0.52, pan: -0.25, send: 0.4, orn: 0.3, late: 0.03 }, viola: { inst: 'violin', oct: -12, g: 0.55, pan: -0.2, send: 0.4, late: 0.02 }, felt: { inst: 'felt', oct: 0, g: 0.9, pan: -0.1, send: 0.25, late: 0.015 },
     reed: { inst: 'reed', oct: 0, g: 0.45, pan: 0.25, send: 0.35, orn: 0.4, late: 0.01 }, whistle: { inst: 'whistle', oct: 0, g: 0.42, pan: 0.1, send: 0.5, orn: 0.3, late: 0.03 }, horn: { inst: 'horn', oct: -12, g: 0.66, pan: 0.2, send: 0.4 }, toy: { inst: 'toypiano', oct: 0, g: 0.5, pan: 0.35, send: 0.3 },

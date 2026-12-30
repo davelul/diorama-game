@@ -57,7 +57,7 @@ export const MENU: Score = {
 
 /** The full workshop: every instrument that has been hiding on the shelves, and the clock that has been counting all along. */
 export const WORKSHOP: Score = {
-  id: 'workshop', title: 'The Workshop', key: 'd', scale: 'harmonic', bpm: 120, bar: 6, accents: [1, 0.55, 0.72, 0.55, 0.78, 0.6], room: 'cabinet', wet: 0.9, g: 1, tempo: { build: 1, wave: 1.05, boss: 1.18 }, safe: 'd f a',
+  id: 'workshop', title: 'The Workshop', key: 'd', scale: 'harmonic', bpm: 120, bar: 6, accents: [1, 0.55, 0.72, 0.55, 0.78, 0.6], room: 'cabinet', wet: 0.9, g: 0.82, tempo: { build: 1, wave: 1.05, boss: 1.18 }, safe: 'd f a',
   leads: {
     mbox: { inst: 'mbox', g: 0.95, pan: 0.05, send: 0.3, orn: 0.3 }, violin: { inst: 'violin', oct: 0, g: 0.6, pan: -0.3, send: 0.4 }, viola: { inst: 'violin', oct: -12, g: 0.6, pan: 0.2, send: 0.4 }, felt: { inst: 'felt', oct: -12, g: 0.8, pan: 0.1, send: 0.25 }, toy: { inst: 'toypiano', g: 0.6, pan: 0.35, send: 0.25, orn: 0.3 },
     celesta: { inst: 'celesta', g: 0.7, pan: -0.2, send: 0.35 }, horn: { inst: 'horn', oct: -12, g: 0.62, pan: 0.25, send: 0.45 }, flute: { inst: 'flute', g: 0.52, pan: 0.3, send: 0.4, orn: 0.3 }, choir: { inst: 'choir', oct: -12, g: 0.5, send: 0.6 }, dulc: { inst: 'dulcimer', oct: -12, g: 0.7, pan: -0.35, send: 0.35 }, whistle: { inst: 'whistle', g: 0.42, pan: -0.1, send: 0.45 }, cello: { inst: 'violin', g: 0.42, pan: 0.3, send: 0.4 }, glass: { inst: 'glass', g: 0.5, pan: 0.2, send: 0.6 },

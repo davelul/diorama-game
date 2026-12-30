@@ -3,10 +3,10 @@ import type { Score } from './types';
 
 /** Lighthouse Cove: a D mixolydian shanty over hardanger drones. The turn rocks like a rowing boat; the leap is the beam coming round. */
 export const COVE: Score = {
-  id: 'cove', title: 'Kystfyret', key: 'd', scale: 'mixolydian', bpm: 118, bar: 6, accents: [1, 0.5, 0.62, 0.85, 0.5, 0.66], room: 'outdoors', wet: 0.8, g: 1, tempo: { build: 0.9, wave: 1.02, boss: 1.12 }, safe: 'd e g a',
+  id: 'cove', title: 'Kystfyret', key: 'd', scale: 'mixolydian', bpm: 118, bar: 6, accents: [1, 0.5, 0.62, 0.85, 0.5, 0.66], room: 'outdoors', wet: 0.8, g: 0.89, tempo: { build: 0.9, wave: 1.02, boss: 1.12 }, safe: 'd e g a',
   leads: {
-    fiddle: { inst: 'fiddle', oct: 0, g: 0.62, pan: -0.15, send: 0.4, orn: 0.45, legato: 0.98 }, low: { inst: 'fiddle', oct: -12, g: 0.55, pan: 0.2, send: 0.4 }, reed: { inst: 'reed', oct: -12, g: 0.55, pan: 0.25, send: 0.3 }, flute: { inst: 'flute', g: 0.6, pan: 0.15, send: 0.45, orn: 0.35 },
-    mbox: { inst: 'mbox', g: 0.85, pan: 0.05, send: 0.4 }, harp: { inst: 'harp', g: 0.75, pan: -0.25, send: 0.4 }, horn: { inst: 'horn', oct: -12, g: 0.7, pan: 0.2, send: 0.45 }, dulc: { inst: 'dulcimer', oct: -12, g: 0.7, pan: -0.3, send: 0.35 },
+    fiddle: { inst: 'fiddle', oct: 0, g: 0.67, pan: -0.15, send: 0.4, orn: 0.45, legato: 0.98 }, low: { inst: 'fiddle', oct: -12, g: 0.59, pan: 0.2, send: 0.4 }, reed: { inst: 'reed', oct: -12, g: 0.59, pan: 0.25, send: 0.3 }, flute: { inst: 'flute', g: 0.65, pan: 0.15, send: 0.45, orn: 0.35 },
+    mbox: { inst: 'mbox', g: 0.92, pan: 0.05, send: 0.4 }, harp: { inst: 'harp', g: 0.81, pan: -0.25, send: 0.4 }, horn: { inst: 'horn', oct: -12, g: 0.76, pan: 0.2, send: 0.45 }, dulc: { inst: 'dulcimer', oct: -12, g: 0.76, pan: -0.3, send: 0.35 },
   },
   parts: [
     { id: 'organ', role: 'drone', inst: 'reed', notes: 'd3 a3', every: 4, pan: 0.2, send: 0.35, when: { b: 0.26, w: 0.2, d: 0.26 } },
@@ -73,7 +73,7 @@ export const COVE: Score = {
 
 /** The Mill: a ländler in F with flour on its shoes. The water wheel keeps time in wood. */
 export const MILL: Score = {
-  id: 'mill', title: 'Kornmølla', key: 'f', scale: 'major', bpm: 140, bar: 6, accents: [1, 0.5, 0.7, 0.55, 0.74, 0.58], room: 'outdoors', wet: 0.7, g: 1, tempo: { build: 0.88, wave: 1, boss: 1.12 }, safe: 'f g a c d',
+  id: 'mill', title: 'Kornmølla', key: 'f', scale: 'major', bpm: 140, bar: 6, accents: [1, 0.5, 0.7, 0.55, 0.74, 0.58], room: 'outdoors', wet: 0.7, g: 1.05, tempo: { build: 0.88, wave: 1, boss: 1.12 }, safe: 'f g a c d',
   leads: {
     flute: { inst: 'flute', g: 0.62, pan: 0.15, send: 0.4, orn: 0.4 }, pizz: { inst: 'pizz', g: 0.8, pan: -0.15, send: 0.35 }, celesta: { inst: 'celesta', g: 0.75, pan: 0.25, send: 0.35 }, violin: { inst: 'violin', g: 0.52, pan: -0.25, send: 0.4 }, viola: { inst: 'violin', oct: -12, g: 0.52, pan: -0.1, send: 0.4 }, dulc: { inst: 'dulcimer', oct: -12, g: 0.75, pan: -0.3, send: 0.3, orn: 0.2 },
     ocarina: { inst: 'ocarina', g: 0.55, pan: 0.1, send: 0.4, orn: 0.3 }, marimba: { inst: 'marimba', oct: -12, g: 0.8, pan: 0.2, send: 0.3 }, cello: { inst: 'violin', g: 0.4, pan: 0.3, send: 0.4 }, horn: { inst: 'horn', oct: -12, g: 0.62, pan: 0.2, send: 0.4 },
@@ -140,10 +140,10 @@ export const MILL: Score = {
 
 /** Stave Church Pines: E dorian, long breaths, parallel fifths on purpose, and a bell from the next valley. */
 export const STAVE: Score = {
-  id: 'stave', title: 'Stavkirkeskogen', key: 'e', scale: 'dorian', bpm: 76, bar: 8, accents: [1, 0.5, 0.68, 0.5, 0.86, 0.5, 0.68, 0.55], room: 'hall', wet: 1, g: 1, tempo: { build: 0.92, wave: 1.08, boss: 1.3 }, safe: 'e f# a b d',
+  id: 'stave', title: 'Stavkirkeskogen', key: 'e', scale: 'dorian', bpm: 76, bar: 8, accents: [1, 0.5, 0.68, 0.5, 0.86, 0.5, 0.68, 0.55], room: 'hall', wet: 1, g: 0.78, tempo: { build: 0.92, wave: 1.08, boss: 1.3 }, safe: 'e f# a b d',
   leads: {
-    violin: { inst: 'violin', g: 0.6, pan: -0.15, send: 0.5, legato: 1 }, viola: { inst: 'violin', oct: -12, g: 0.62, pan: 0.15, send: 0.5 }, glass: { inst: 'glass', g: 0.6, pan: 0.15, send: 0.6 }, felt: { inst: 'felt', oct: -12, g: 0.85, pan: 0.1, send: 0.35 }, choir: { inst: 'choir', g: 0.45, send: 0.6 },
-    flute: { inst: 'flute', g: 0.58, pan: 0.2, send: 0.5, orn: 0.35 }, fiddle: { inst: 'fiddle', g: 0.55, pan: -0.25, send: 0.45, orn: 0.5 }, horn: { inst: 'horn', oct: -12, g: 0.72, pan: 0.2, send: 0.5 }, harp: { inst: 'harp', g: 0.75, pan: -0.3, send: 0.45 }, mbox: { inst: 'mbox', g: 0.8, pan: 0.05, send: 0.5 },
+    violin: { inst: 'violin', g: 0.84, pan: -0.15, send: 0.5, legato: 1 }, viola: { inst: 'violin', oct: -12, g: 0.87, pan: 0.15, send: 0.5 }, glass: { inst: 'glass', g: 0.84, pan: 0.15, send: 0.6 }, felt: { inst: 'felt', oct: -12, g: 1.19, pan: 0.1, send: 0.35 }, choir: { inst: 'choir', g: 0.63, send: 0.6 },
+    flute: { inst: 'flute', g: 0.81, pan: 0.2, send: 0.5, orn: 0.35 }, fiddle: { inst: 'fiddle', g: 0.77, pan: -0.25, send: 0.45, orn: 0.5 }, horn: { inst: 'horn', oct: -12, g: 1.01, pan: 0.2, send: 0.5 }, harp: { inst: 'harp', g: 1.05, pan: -0.3, send: 0.45 }, mbox: { inst: 'mbox', g: 1.12, pan: 0.05, send: 0.5 },
   },
   parts: [
     { id: 'drone', role: 'drone', inst: 'strings', notes: 'e3 b3', every: 4, pan: -0.1, send: 0.5, when: { b: 0.3, w: 0.26, d: 0.3 } },
@@ -205,7 +205,7 @@ export const STAVE: Score = {
 
 /** Aurora Fjord: E-flat lydian. Almost nothing happens, slowly and in colour. */
 export const AURORA: Score = {
-  id: 'aurora', title: 'Nordlysfjorden', key: 'eb', scale: 'lydian', bpm: 64, bar: 8, accents: [1, 0.5, 0.66, 0.5, 0.8, 0.5, 0.66, 0.55], room: 'hall', wet: 1.15, g: 1, tempo: { build: 0.94, wave: 1.12, boss: 1.5 }, safe: 'f g bb c d',
+  id: 'aurora', title: 'Nordlysfjorden', key: 'eb', scale: 'lydian', bpm: 64, bar: 8, accents: [1, 0.5, 0.66, 0.5, 0.8, 0.5, 0.66, 0.55], room: 'hall', wet: 1.15, g: 0.73, tempo: { build: 0.94, wave: 1.12, boss: 1.5 }, safe: 'f g bb c d',
   leads: {
     celesta: { inst: 'celesta', g: 0.85, pan: 0.1, send: 0.55 }, glass: { inst: 'glass', g: 0.6, pan: -0.1, send: 0.65 }, violin: { inst: 'violin', g: 0.48, pan: -0.2, send: 0.6, legato: 1 }, mbox: { inst: 'mbox', g: 0.85, pan: 0.15, send: 0.5 }, harp: { inst: 'harp', g: 0.75, pan: -0.3, send: 0.5 }, viola: { inst: 'violin', oct: -12, g: 0.5, pan: 0.2, send: 0.55 },
     choir: { inst: 'choir', oct: 0, g: 0.42, send: 0.65 }, horn: { inst: 'horn', oct: -12, g: 0.62, pan: 0.15, send: 0.6 }, felt: { inst: 'felt', oct: -12, g: 0.85, pan: 0.1, send: 0.45 }, glock: { inst: 'glock', oct: 12, g: 0.45, pan: 0.35, send: 0.6 },

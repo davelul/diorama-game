@@ -1,16 +1,61 @@
 /** Public face of the sound department. Every call is a harmless no-op until `init()` has run after a user gesture. */
 import type { GameState, LevelId, SimEvent } from '@/sim/types';
+import { Ambience } from './ambience';
+import type { Situation } from './arranger';
+import { Bank } from './bank';
+import { clamp, smooth01 } from './dsp/core';
+import { Effects } from './effects';
+import { Mix, NOMINAL, type Volumes } from './mix';
+import { Music, type SceneId } from './music';
 
-export interface Volumes { master: number; music: number; sfx: number; ambience: number }
+export type { Volumes } from './mix';
+/** 0 in daylight, 1 in the blue of night; the last breath of the day curve is dawn again. */
+export const nightAt = (day: number): number => smooth01((day - 0.52) / 0.24) * (1 - smooth01((day - 0.92) / 0.07));
+
 export class AudioEngine {
-  muted = false; protected vol: Volumes = { master: 0.8, music: 0.7, sfx: 0.8, ambience: 0.7 };
-  async init(): Promise<void> { /* landing in the next commit */ }
-  setVolumes(v: Partial<Volumes>): void { Object.assign(this.vol, v); }
-  setScene(_id: 'menu' | LevelId): void { /* */ }
-  setListener(_x: number, _z: number, _dist: number, _yaw = 0): void { /* */ }
-  ui(_id: string, _n = 0): void { /* */ }
-  onEvents(_events: readonly SimEvent[], _state: GameState, _localSlots: readonly number[]): void { /* */ }
+  private vol: Volumes = { ...NOMINAL }; private mute = false; private ctx: BaseAudioContext | null = null; private booting: Promise<void> | null = null; private scene: SceneId | null = null; private lastScene: SceneId | null = null; private hushed = false; private smooth = 0.2; private lampT = -99; private sit: Situation = { mode: 'build', intensity: 0.2, night: 0 };
+  bank: Bank | null = null; mix: Mix | null = null; music: Music | null = null; fx: Effects | null = null; air: Ambience | null = null;
+
+  /** Call from a user gesture. Safe to call again: it also wakes a context the browser has put to sleep. */
+  init(): Promise<void> {
+    if (this.ctx) { this.wake(); return Promise.resolve(); } return (this.booting ??= (async () => {
+      const AC = globalThis.AudioContext ?? (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; if (!AC) return;
+      try { const ctx = new AC({ latencyHint: 'interactive' }); this.attach(ctx); document.addEventListener('visibilitychange', () => { if (document.hidden) void ctx.suspend(); else this.wake(); }); this.wake(); } catch (e) { console.warn('[audio] silent:', e); }
+    })());
+  }
+  private wake(): void { const c = this.ctx as AudioContext | null; if (c && 'resume' in c && c.state !== 'running' && !(typeof document !== 'undefined' && document.hidden)) void (c as AudioContext).resume().catch(() => undefined); }
+  /** Build the desk on any context; tests hand in an offline one. */
+  attach(ctx: BaseAudioContext, bank = this.bank ?? this.newBank()): void {
+    this.ctx = ctx; this.bank = bank; bank.attach(ctx); this.mix = new Mix(ctx, bank); this.music = new Music(this.mix, bank); this.fx = new Effects(this.mix, bank, this.music); this.air = new Ambience(this.mix, bank); this.mix.setVolumes(this.vol, this.mute, 0.25); this.lastScene = null; if (this.scene) this.enter(this.scene);
+  }
+  private newBank(): Bank { const small = typeof navigator !== 'undefined' && ((navigator as unknown as { deviceMemory?: number }).deviceMemory ?? 8) <= 3; return new Bank(small ? 32000 : 48000); }
+  private enter(id: SceneId): void { if (id === this.lastScene) { this.music!.setScene(id); return; } this.lastScene = id; this.fx!.silence(); this.fx!.prepare(id); this.music!.setScene(id); this.air!.setScene(id); }
+
+  get muted(): boolean { return this.mute; }
+  set muted(m: boolean) { this.mute = m; this.mix?.setVolumes({}, m); }
+  setVolumes(v: Partial<Volumes>): void { Object.assign(this.vol, v); this.mix?.setVolumes(this.vol, this.mute); }
+  setScene(id: SceneId): void { this.scene = id; this.smooth = 0.2; if (this.mix) this.enter(id); }
+  /** What the camera looks at, how far away it is, and its heading in degrees. */
+  setListener(x: number, z: number, dist: number, yaw = 0): void { const L = this.fx?.listener; if (L) { L.x = x; L.z = z; L.dist = dist; L.yaw = yaw; } }
+  /** hover, press, stamp, dial, open, close, deny, coin, type, tie, switch, tick, star (n = 0..2), page, card, lock, pin */
+  ui(id: string, n = 0): void { this.guard(() => this.fx?.ui(id, n)); }
+  onEvents(events: readonly SimEvent[], state: GameState, localSlots: readonly number[]): void { if (events.length) this.guard(() => { for (const e of events) if (e.e === 'lamp' && e.dmg > 0) this.lampT = state.time; this.fx?.onEvents(events, state, localSlots); }); }
   /** `null` = menu, paused or photo mode: ducks, never stops. */
-  update(_state: GameState | null, _dt: number): void { /* */ }
+  update(s: GameState | null, dt: number): void {
+    if (!this.mix) return; this.guard(() => {
+      const hush = !s && this.scene !== 'menu'; if (hush !== this.hushed) { this.hushed = hush; this.mix!.glass(hush); if (hush) this.fx!.silence(); }
+      if (s) { this.read(s, dt); this.fx!.update(s, dt); } else if (this.scene === 'menu') this.sit = { mode: 'build', intensity: 0, night: 0.35 }; this.music!.update(this.sit); this.air!.update(this.sit.night, this.fx!.listener.dist, dt);
+    });
+  }
+  /** How exciting is it, really? */
+  private read(s: GameState, dt: number): void {
+    const run = clamp(s.wave / Math.min(12, s.waves), 0, 1), crowd = 1 - Math.exp(-s.enemies.length / 16), hurt = (1 - s.lampHp / Math.max(1, s.lampMaxHp)) * 0.15 + 0.28 * Math.exp(-Math.max(0, s.time - this.lampT) / 5), elite = s.enemies.some((e) => e.type === 'stag' || e.type === 'hornet') ? 0.06 : 0;
+    const want = s.phase === 'wave' ? clamp(0.1 + 0.42 * run + 0.42 * crowd + hurt + elite, 0, 1) : 0.15; this.smooth += (want - this.smooth) * (1 - Math.exp(-dt / (want > this.smooth ? 1.6 : 4.5)));
+    this.sit = { mode: s.draft ? 'draft' : s.phase === 'wave' ? (s.bossId ? 'boss' : 'wave') : 'build', intensity: this.smooth, night: nightAt(s.day) };
+  }
+  /** Sound must never take the game down with it. */
+  private guard(f: () => void): void { try { f(); } catch (e) { if (this.oops++ < 5) console.warn('[audio]', e); } }
+  private oops = 0;
+  get situation(): Situation { return this.sit; }
 }
 export const audio = new AudioEngine();

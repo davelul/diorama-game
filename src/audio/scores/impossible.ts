@@ -3,7 +3,7 @@ import type { Score } from './types';
 
 /** The Forge: E minor in five, three steps and two hammer blows. The tune is a work song for low brass. */
 export const FORGE: Score = {
-  id: 'forge', title: 'Smia', key: 'e', scale: 'aeolian', bpm: 136, bar: 10, accents: [1, 0.5, 0.65, 0.5, 0.7, 0.5, 0.92, 0.5, 0.72, 0.55], room: 'hall', wet: 0.7, g: 1, tempo: { build: 0.84, wave: 1, boss: 1.14 }, safe: 'e g a b d',
+  id: 'forge', title: 'Smia', key: 'e', scale: 'aeolian', bpm: 136, bar: 10, accents: [1, 0.5, 0.65, 0.5, 0.7, 0.5, 0.92, 0.5, 0.72, 0.55], room: 'hall', wet: 0.7, g: 0.83, tempo: { build: 0.84, wave: 1, boss: 1.14 }, safe: 'e g a b d',
   leads: {
     horn: { inst: 'horn', oct: 0, g: 0.75, pan: 0.15, send: 0.45 }, low: { inst: 'horn', oct: -12, g: 0.75, pan: -0.15, send: 0.4 }, viola: { inst: 'violin', oct: 0, g: 0.55, pan: -0.25, send: 0.4 }, violin: { inst: 'violin', oct: 12, g: 0.5, pan: 0.25, send: 0.4 }, dulc: { inst: 'dulcimer', oct: 0, g: 0.8, pan: -0.3, send: 0.3, orn: 0.2 },
     felt: { inst: 'felt', oct: 0, g: 0.9, pan: 0.1, send: 0.25 }, tongue: { inst: 'tongue', oct: 0, g: 0.9, pan: 0.25, send: 0.4 }, choir: { inst: 'choir', oct: 0, g: 0.5, send: 0.55 }, bell: { inst: 'glock', oct: 24, g: 0.45, pan: 0.35, send: 0.5 },
@@ -62,10 +62,10 @@ export const FORGE: Score = {
 
 /** The Aquarium: A-flat lydian, now and then leaning into whole tones, as if the glass bent it. */
 export const AQUARIUM: Score = {
-  id: 'aquarium', title: 'Akvariet', key: 'ab', scale: 'lydian', bpm: 58, bar: 6, accents: [1, 0.5, 0.65, 0.5, 0.75, 0.55], room: 'hall', wet: 1.2, g: 1, tempo: { build: 0.95, wave: 1.18, boss: 1.65 }, safe: 'bb c eb f g',
+  id: 'aquarium', title: 'Akvariet', key: 'ab', scale: 'lydian', bpm: 58, bar: 6, accents: [1, 0.5, 0.65, 0.5, 0.75, 0.55], room: 'hall', wet: 1.2, g: 0.60, tempo: { build: 0.95, wave: 1.18, boss: 1.65 }, safe: 'bb c eb f g',
   leads: {
-    tongue: { inst: 'tongue', oct: 0, g: 0.95, pan: 0.1, send: 0.55 }, glass: { inst: 'glass', oct: 0, g: 0.62, pan: -0.15, send: 0.65 }, harp: { inst: 'harp', oct: 0, g: 0.8, pan: -0.3, send: 0.5 }, celesta: { inst: 'celesta', oct: 12, g: 0.72, pan: 0.25, send: 0.6 }, choir: { inst: 'choir', oct: 0, g: 0.5, send: 0.7 }, viola: { inst: 'violin', oct: 0, g: 0.45, pan: -0.2, send: 0.6 },
-    mbox: { inst: 'mbox', oct: 12, g: 0.8, pan: 0.2, send: 0.55 }, horn: { inst: 'horn', oct: 0, g: 0.6, pan: 0.15, send: 0.6 }, flute: { inst: 'flute', oct: 0, g: 0.55, pan: 0.2, send: 0.6 }, bell: { inst: 'bell', oct: 0, g: 0.4, pan: 0.4, send: 0.8 },
+    tongue: { inst: 'tongue', oct: 0, g: 1.06, pan: 0.1, send: 0.55 }, glass: { inst: 'glass', oct: 0, g: 0.69, pan: -0.15, send: 0.65 }, harp: { inst: 'harp', oct: 0, g: 0.9, pan: -0.3, send: 0.5 }, celesta: { inst: 'celesta', oct: 12, g: 0.81, pan: 0.25, send: 0.6 }, choir: { inst: 'choir', oct: 0, g: 0.56, send: 0.7 }, viola: { inst: 'violin', oct: 0, g: 0.5, pan: -0.2, send: 0.6 },
+    mbox: { inst: 'mbox', oct: 12, g: 0.9, pan: 0.2, send: 0.55 }, horn: { inst: 'horn', oct: 0, g: 0.67, pan: 0.15, send: 0.6 }, flute: { inst: 'flute', oct: 0, g: 0.62, pan: 0.2, send: 0.6 }, bell: { inst: 'bell', oct: 0, g: 0.45, pan: 0.4, send: 0.8 },
   },
   parts: [
     { id: 'tide', role: 'pad', inst: 'glass', n: 3, lo: 58, hi: 79, pan: 0.1, send: 0.65, when: { b: 0.4, w: 0.34, d: 0.45, x: 0.2 } },
@@ -121,10 +121,10 @@ export const AQUARIUM: Score = {
 
 /** Cloud Isles: A major with the third left open to the wind. Someone is whistling, and has nowhere to be. */
 export const CLOUDS: Score = {
-  id: 'clouds', title: 'Skyøyene', key: 'a', scale: 'major', bpm: 92, bar: 8, accents: [1, 0.5, 0.68, 0.55, 0.84, 0.5, 0.7, 0.58], room: 'outdoors', wet: 1.1, g: 1, tempo: { build: 0.9, wave: 1.06, boss: 1.3 }, safe: 'a b c# e f#',
+  id: 'clouds', title: 'Skyøyene', key: 'a', scale: 'major', bpm: 92, bar: 8, accents: [1, 0.5, 0.68, 0.55, 0.84, 0.5, 0.7, 0.58], room: 'outdoors', wet: 1.1, g: 0.72, tempo: { build: 0.9, wave: 1.06, boss: 1.3 }, safe: 'a b c# e f#',
   leads: {
-    whistle: { inst: 'whistle', oct: 0, g: 0.52, pan: 0.1, send: 0.5, orn: 0.35, late: 0.015 }, flute: { inst: 'flute', oct: 0, g: 0.55, pan: 0.2, send: 0.5, orn: 0.35 }, harp: { inst: 'harp', oct: 0, g: 0.85, pan: -0.3, send: 0.45 }, choir: { inst: 'choir', oct: -12, g: 0.52, send: 0.65 }, celesta: { inst: 'celesta', oct: 0, g: 0.75, pan: 0.3, send: 0.5 }, violin: { inst: 'violin', oct: 0, g: 0.45, pan: -0.25, send: 0.5 }, viola: { inst: 'violin', oct: -12, g: 0.5, pan: -0.15, send: 0.5 },
-    ocarina: { inst: 'ocarina', oct: 0, g: 0.55, pan: 0.15, send: 0.5, orn: 0.3 }, mbox: { inst: 'mbox', oct: 0, g: 0.85, pan: 0.2, send: 0.45 }, horn: { inst: 'horn', oct: -12, g: 0.6, pan: 0.2, send: 0.55 }, nylon: { inst: 'nylon', oct: -12, g: 0.9, pan: -0.2, send: 0.35 },
+    whistle: { inst: 'whistle', oct: 0, g: 0.73, pan: 0.1, send: 0.5, orn: 0.35, late: 0.015 }, flute: { inst: 'flute', oct: 0, g: 0.77, pan: 0.2, send: 0.5, orn: 0.35 }, harp: { inst: 'harp', oct: 0, g: 1.19, pan: -0.3, send: 0.45 }, choir: { inst: 'choir', oct: -12, g: 0.73, send: 0.65 }, celesta: { inst: 'celesta', oct: 0, g: 1.05, pan: 0.3, send: 0.5 }, violin: { inst: 'violin', oct: 0, g: 0.63, pan: -0.25, send: 0.5 }, viola: { inst: 'violin', oct: -12, g: 0.7, pan: -0.15, send: 0.5 },
+    ocarina: { inst: 'ocarina', oct: 0, g: 0.77, pan: 0.15, send: 0.5, orn: 0.3 }, mbox: { inst: 'mbox', oct: 0, g: 1.19, pan: 0.2, send: 0.45 }, horn: { inst: 'horn', oct: -12, g: 0.84, pan: 0.2, send: 0.55 }, nylon: { inst: 'nylon', oct: -12, g: 1.26, pan: -0.2, send: 0.35 },
   },
   parts: [
     { id: 'harp', role: 'arp', inst: 'harp', n: 4, lo: 52, hi: 76, pat: 'R 1 2 3 4 3 2 1 | R 2 3 4 5 4 3 2', cell: 1, ring: 8, vel: 0.5, pan: -0.35, send: 0.45, when: { b: 0.62, w: 0.55, d: 0.4 } },

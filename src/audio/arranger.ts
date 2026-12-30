@@ -33,6 +33,8 @@ export function partGain(w: When, s: Situation, pass: number): number {
   if (w.turn && !w.turn.slice(1).includes(pass % w.turn[0])) return 0;
   return g * (1 + ((w.night ?? 1) - 1) * s.night) * (1 + ((w.day ?? 1) - 1) * (1 - s.night));
 }
+/** The tune steps forward as the band fills up behind it. */
+const LIFT: Record<Mode, number> = { build: 1, wave: 1.2, boss: 1.55, draft: 1 };
 const VEL: Record<string, number> = { X: 1, x: 0.74, o: 0.48, ',': 0.27 };
 
 export class Arranger {
@@ -72,12 +74,12 @@ export class Arranger {
     // ---- the tune
     const nextStep = last ? this.peek(sit.mode) : null, np = nextStep?.voices.length ? this.sections[nextStep.sec] : null;
     st.voices.forEach((v, vi) => {
-      const L = sc.leads[v.lead]; if (!L) throw new Error(`${sc.id}: no lead "${v.lead}"`); const src = v.line ? sec.lines[v.line] : sec.mel; bar.gains['L:' + v.lead] = L.g; if (!src) return;
+      const L = sc.leads[v.lead]; if (!L) throw new Error(`${sc.id}: no lead "${v.lead}"`); const src = v.line ? sec.lines[v.line] : sec.mel; bar.gains['L:' + v.lead] = L.g * LIFT[sit.mode]; if (!src) return;
       let notes = src[bi]; if (!v.line && np?.pu) notes = cut(notes, sc.bar - np.puLen);
       if (v.harm) { const k = v.lead; notes = harmonize(notes, chordAt, sec.scale, this.harm[k] ?? null); this.harm[k] = notes.length ? notes[notes.length - 1].midi : null; }
       this.play(bar, notes, L, v, sec, { time, accent, arch, push, unit, human, put, soft: v.line ? 0.62 : v.harm ? 0.66 : vi > 0 ? 0.8 : 1, pass });
     });
-    if (np?.pu) { const at = sc.bar - np.puLen; nextStep!.voices.forEach((v, vi) => { if (v.line) return; const L = sc.leads[v.lead]; bar.gains['L:' + v.lead] = L.g; let ns = np.pu!.map((n) => ({ ...n, t: n.t + at })); if (v.harm) ns = harmonize(ns, chordAt, np.scale, null); this.play(bar, ns, L, v, np, { time, accent, arch: 0.92, push, unit, human, put, soft: v.harm ? 0.66 : vi > 0 ? 0.8 : 1, pass }); }); }
+    if (np?.pu) { const at = sc.bar - np.puLen; nextStep!.voices.forEach((v, vi) => { if (v.line) return; const L = sc.leads[v.lead]; bar.gains['L:' + v.lead] = L.g * LIFT[sit.mode]; let ns = np.pu!.map((n) => ({ ...n, t: n.t + at })); if (v.harm) ns = harmonize(ns, chordAt, np.scale, null); this.play(bar, ns, L, v, np, { time, accent, arch: 0.92, push, unit, human, put, soft: v.harm ? 0.66 : vi > 0 ? 0.8 : 1, pass }); }); }
 
     // ---- everybody else
     for (const part of sc.parts) {
