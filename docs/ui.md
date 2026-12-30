@@ -23,8 +23,8 @@ const flow = new MenuFlow(ui, {
   lobby,                                          // LobbyApi from src/net, or null (hides online)
   startRun(req) { … },                            // player pressed Begin (or the host did; also fired on guests when lobby.state.starting turns true)
   backdrop?(levelId, view) { … },                 // 'menu' | 'cabinet' | 'hero': show/orbit this diorama behind the UI (optional)
-  portrait?(hero, rect) { … },                    // draw the 3D figure in this CSS-px rect; null = nothing (optional)
-  capture?…                                       // see photo mode
+  portrait?(hero, rect, color) { … },             // draw the 3D figure in this CSS-px rect with this player ribbon; hero null = nothing (optional)
+  lastRoom?() { … },                              // `lastRoom` from '@/net': offers "Back to ABCDE" at the lobby door after a reload (optional)
 });
 flow.menu();                                      // main menu. ?join=ABCDE goes straight to the lobby: flow.start()
 flow.cabinet();                                   // level select (use after a run)
@@ -38,6 +38,7 @@ For couch play the input slots are already assigned (`ui.input.assign`), input s
 ```ts
 const load = ui.loading({ levelId, def? });       // museum label; def (name, place, blurb) may come later: load.def(def)
 load.progress(0.4);                               // 0..1
+load.team([{ name, color, progress }]);           // online: who has unpacked how much (optional)
 await load.done();                                // fades out
 ```
 
@@ -66,14 +67,28 @@ The HUD turns every button (keyboard, pad, touch, HUD clicks) into `send()`: das
 
 Clicks on the world: `ui.input.onTap = (x, y, kind) => { const hit = pick(x, y); … }`. Suggested: if a plot is within 2 u of the hit → `if (!hud.tapPlot(plot)) ui.input.moveTo(0, plotPos)`; near a mechanism → `hud.tapMech(i)`; else if `settings.clickMove && kind === 'mouse'` → `ui.input.moveTo(0, hit)`.
 
-`hud.announce(title, line, kind)`, `hud.toast(text)`, `hud.setHidden(bool)`, `hud.menuOpen`. `ui.stopHud()` when the run ends.
+`hud.announce(title, line, kind)`, `hud.toast(text)`, `hud.setHidden(bool)`, `hud.menuOpen`. `ui.stopHud()` when the run ends. `ui.toast(text)` works with no HUD (menus, after a lost connection).
+While any page is open over the HUD (`v-covered` on the root, `hud.covered`), specimen cards, hints and announcements are hidden and their clocks stand still, so nothing is missed.
+
+### Building, exactly
+`settings.pour` is `hold` (default) or `tap` ("pay at once"). A hero pours `max(RULES.pourMin, price × RULES.pourShare)` coins per second: 1.1 s for a 50-coin tower, 1.33 s from 60 coins up.
+| | hold (default) | tap |
+|---|---|---|
+| keyboard, at an empty plot | **hold 1–9** until it stands; the hoop is not needed | tap 1–9 |
+| keyboard, with the hoop | tap E (hoop opens) → **hold 1–9**. Or tap 1–9 (chosen, hoop closes, the plate says "Hold E") → **hold E** | tap E → tap 1–9 |
+| pad | tap A (hoop opens) → right stick or LB/RB to the tower → **hold A** | tap A |
+| mouse | click the plate or the plot → **hold** the button on the tower | click |
+| touch | tap the plate or the plot → tap a tower to read about it → **hold** it (on a small screen the first tap only selects) | second tap |
+
+When the tower stands the pour ends, also if the button is still down: it never runs on into the upgrade. Holding E at a standing tower pours into its next level.
+Letting go early keeps the coins on the plot (`plot.poured`); the plate shows `40 / 90` and nudges.
 
 ## Pause, results, photo, failure
 ```ts
 ui.pause({ state, localSlots, online, isHost, onResume, onRestart, onQuit, onPhoto });     // settings and how-to are inside; closes itself
 ui.result({ state, def, localSlots, online, isHost, date, onNext?(id), onRetry, onCabinet, onEndless?, onLobby?, onPhoto? });
    // reads phase victory/defeat, runs applyRun, saves the profile, stamps the stars, lists what was unlocked
-ui.photo({ day, aperture, focus, fov, onChange(p), capture(): Promise<Blob>, onExit });
+const ph = ui.photo({ day, aperture, focus, fov, onChange(p), capture(): Promise<Blob>, onExit, def? });   // with def, the picture can carry the museum label; ph.setFocus(v) after a click in the world
 ui.fail('webgl' | 'crash' | 'context', detail?);
 ui.webglOk()                                                                                // false → ui.fail('webgl')
 ```
@@ -89,5 +104,16 @@ result: onNext(id) → startRun for that level · onRetry → same setup, new se
 ## Input slots
 `ui.input.solo()` = one player on every device (default). Couch: `assign(slot, { kind:'kb', scheme:'left'|'right' } | { kind:'pad', index })`. `glyph(slot, action)` gives the right key cap for the device used last. `rumble(slot, strength, ms)`.
 
-## Lab
-`/?lab=ui&screen=hud|wave|boss|radial|branch|draft|touch|menu|cabinet|hero|couch|lobby|workbench|drawer|badges|settings|pause|victory|defeat|how|photo|loading|fail|icons|icons2|things|pests` + `&lang=no&players=4&couch=2&touch=1&bg=dark&scene=1`.
+**One press does one thing.** Each physical press has a number; the first action that has an effect spends it (Esc is both `cancel` and `pause`, but either closes the hoop or opens the pause sign, never both).
+**Pages get input alone.** While `ui.input.menuMode` is on, presses go only to the page (arrows, Enter, Esc/B, Tab/shoulders); releases still reach the HUD, so nothing stays held. P / Start closes a page only when the pause sign is in the stack. Tests: `tests/input.test.ts`.
+
+## Adding a page
+Extend `Screen` (`src/ui/screens/screen.ts`): build DOM in `build()`, it is rebuilt on language change; `onBack()` returns true when it handled Esc/B itself. Mark the control that should have focus first with `auto: true` (`data-auto`), the back control with `back: true`. Arrow keys find the nearest control by geometry; sliders keep left/right for themselves and up/down walks them in reading order. Scrolling boxes get class `cue` for the fade that says there is more. Strings go in `src/ui/strings.ts` as `l(en, no)`.
+Level pictures: `public/previews/<levelId>.jpg` (about 960×600) replaces the engraved stand-in in the cabinet, the lobby and the loading label.
+
+## Lab and screenshots
+`/?lab=ui&screen=…` shows any page over the real renderer. `/?page=ui&screen=…` (dev only, not in a release build) shows the same page as plain DOM: no engine, no WebGL.
+`node tools/shot-ui.mjs <outPrefix> [--size 390x844] [--still picture.png] "screen=menu&progress=1" "screen=radial&lang=no" …` takes screenshots of the latter outside the render queue, one browser at a time.
+
+Screens: `hud wave boss radial branch draft touch · menu cabinet hero couch lobby workbench drawer badges settings how · pause victory defeat photo loading fail · icons icons2 things pests`.
+Parameters: `lang=no progress=1 touch=1 pad=1 nav=1 players=4 couch=2 hints=1 near=1 plot=5 tower=thimble lvl=2 gold=600 want=globe poured=40 pick=stave live=1 join=1 room=1 code=ABCDE tab=controls bg=dark fresh=1 t=3` (`t` = seconds to run before the picture).

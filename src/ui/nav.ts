@@ -22,6 +22,8 @@ export class FocusNav {
     this.ui.classList.add('v-nav'); const cur = this.current(); if (!cur) { this.focusFirst(); return; }
     // sliders take left/right themselves
     if (cur instanceof HTMLInputElement && cur.type === 'range' && (d === 'left' || d === 'right')) { const st = Number(cur.step) || 0.05; cur.value = String(Number(cur.value) + (d === 'right' ? st : -st)); cur.dispatchEvent(new Event('input', { bubbles: true })); uiBus.sound('tick'); return; }
+    // sideways is spoken for, so sliders laid out in columns are walked in reading order
+    if (cur instanceof HTMLInputElement && cur.type === 'range') { const l = this.list(), n = l[l.indexOf(cur) + (d === 'down' ? 1 : -1)]; if (n instanceof HTMLInputElement && n.type === 'range') { n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' }); uiBus.sound('hover'); return; } }
     const a = cur.getBoundingClientRect(); const ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best: HTMLElement | null = null, bs = Infinity;
     for (const e of this.list()) {
       if (e === cur) continue; const b = e.getBoundingClientRect(); const bx = b.left + b.width / 2, by = b.top + b.height / 2; let main: number, off: number;

@@ -3,6 +3,8 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { setLang } from '@/core/i18n';
 import { HERO_IDS, TOWER_IDS, ENEMY_IDS, type LevelId, type TowerId } from '@/sim/types';
 import { ENEMIES } from '@/content';
+import { RULES } from '@/content/rules';
+import { towerCost } from '@/content/towers';
 import { loadDef } from '@/levels';
 import type { LevelDef } from '@/levels/types';
 import { MenuFlow, UI } from '@/ui';
@@ -47,7 +49,10 @@ export function uiDev(root: HTMLElement, stage: HTMLElement, first: URLSearchPar
   function hud(p: URLSearchParams, screen: string, np: number, couch: number): void {
     const s = fakeState(def, Math.max(np, couch)); s.heroes[0].charms = ['waxstring', 'waxstring', 'brasstip', 'baton', 'thorncoat', 'papercrane', 'coldthread']; let after: (() => void) | null = null;
     if (couch > 1) { input.assign(0, { kind: 'kb', scheme: 'left' }); input.assign(1, { kind: 'kb', scheme: 'right' }); s.heroes[1].charms = ['sock', 'hardwood', 'echo']; }
-    const view = face.startHud({ def, localSlots: Array.from({ length: couch }, (_, i) => i), project, send: (_s, cmd) => console.log('[v] cmd', JSON.stringify(cmd)), onPreview: nop, onPause: () => { face.pause({ state: s, localSlots: [0], online: false, isHost: true, onResume: nop, onRestart: nop, onQuit: nop, onPhoto: nop }); }, online: np > couch });
+    // just enough of the rules to try building by hand: choose, pour, stand
+    const raise = (i: number): void => { const q = s.plots[i]; s.gold -= q.cost - q.poured; s.towers.push(fakeTower(def, i, q.want as TowerId)); Object.assign(q, { want: '', cost: 0, poured: 0 }); };
+    const pour = (dt: number): void => { for (let i = 0; i < couch; i++) { const q = s.plots[s.heroes[i].nearPlot]; if (!q?.want || !view.pour(i)) continue; const n = Math.min(Math.max(RULES.pourMin, q.cost * RULES.pourShare) * dt, q.cost - q.poured, s.gold); q.poured += n; s.gold -= n; if (q.poured >= q.cost - 0.01) raise(s.heroes[i].nearPlot); } };
+    const view = face.startHud({ def, localSlots: Array.from({ length: couch }, (_, i) => i), project, send: (_s, cmd) => { console.log('[v] cmd', JSON.stringify(cmd)); if ((cmd.t === 'select' || cmd.t === 'build') && !s.towers.some((t) => t.plot === cmd.plot)) { Object.assign(s.plots[cmd.plot], { want: cmd.tower, cost: towerCost(s, cmd.tower) }); if (cmd.t === 'build') raise(cmd.plot); } }, onPreview: nop, onPause: () => { face.pause({ state: s, localSlots: [0], online: false, isHost: true, onResume: nop, onRestart: nop, onQuit: nop, onPhoto: nop }); }, online: np > couch });
     const plot = Number(p.get('plot') ?? 5); if (p.has('gold')) s.gold = Number(p.get('gold'));
     if (p.has('want') && s.plots?.[plot]) Object.assign(s.plots[plot], { want: p.get('want'), cost: 90, poured: Number(p.get('poured') ?? 0) });
     if (screen === 'hud') { s.heroes[0].nearPlot = p.has('near') ? plot : -1; if (np > 1) s.ready[1] = true; }
@@ -55,7 +60,7 @@ export function uiDev(root: HTMLElement, stage: HTMLElement, first: URLSearchPar
     if (screen === 'boss') { s.wave = 12; s.lampHp = 24; s.enemies = [fakeEnemy(9, 'spider', 80, -40)]; s.bossId = 9; after = () => { view.event({ e: 'wave', wave: 12, boss: 'spider' }); view.event({ e: 'lamp', dmg: 2, x: 0, z: 0 }); }; }
     if (screen === 'radial' || screen === 'branch') { s.heroes[0].nearPlot = plot; if (couch > 1) s.heroes[1].nearPlot = Number(p.get('plot2') ?? 1); if (screen === 'branch') { s.towers = [fakeTower(def, plot, (p.get('tower') ?? 'thimble') as TowerId, Number(p.get('lvl') ?? 3) as 3)]; s.gold = 600; } after = () => { for (let i = 0; i < couch; i++) input.tap(i, 'interact'); }; }
     if (screen === 'draft') s.draft = { round: 1, options: s.heroes.map((_, i) => (i ? ['whetstone', 'ricochet', 'gilder'] : ['brasstip', 'baton', 'papercrane'])), picked: s.heroes.map((_, i) => (i === 2 ? 'gilder' : null)), t: 21, price: s.heroes.map(() => 20) };
-    let n = 0; tick = (dt) => { if (n === 2) after?.(); n++; s.time += dt; view.update(s, dt, { ping: 42 }); };
+    let n = 0; tick = (dt) => { if (n === 2) after?.(); n++; s.time += dt; pour(dt); view.update(s, dt, { ping: 42 }); };
   }
   function menus(p: URLSearchParams, screen: string, np: number, couch: number): void {
     if (p.has('progress')) store.update((d) => { d.name = 'Ada'; d.lastLevel = 'stave'; const r = (a: number, b: number, c: number, w = 0) => ({ stars: { calm: a, proper: b, infestation: c }, endlessWave: w, endlessScore: 0, best: 12400 }); d.profile.levels = { cove: r(3, 3, 1, 19), mill: r(3, 2, 0, 14), stave: r(0, 1, 0) }; d.profile.perks = ['yew1', 'varnish1', 'purse1']; d.profile.achievements = ['firstlight', 'untouched', 'shelf1']; (Object.keys(ENEMIES) as (keyof typeof ENEMIES)[]).slice(0, 11).forEach((e, i) => { d.profile.kills[e] = i % 3 === 2 ? 4 : 900; }); });
