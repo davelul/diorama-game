@@ -33,7 +33,7 @@ export const CRACK: P2[][] = [[[-16.4, 2.6], [-11, 4.6], [-4.4, 6.4], [-0.6, 6.5
 export const CRACK_HALF = 1.65;
 const crackL = CRACK.map(line);
 /** signed distance to the seam, positive inside */
-export const crackD = (x: number, z: number): number => Math.max(...crackL.map((f) => CRACK_HALF * smooth(-17.5, -13, x) - f(x, z))) + (noise2(x * 0.9 + 9, z * 0.9) - 0.5) * 0.5;
+export const crackD = (x: number, z: number): number => { const c = Math.max(...crackL.map((f) => CRACK_HALF * smooth(-17.5, -13, x) - f(x, z))) + (noise2(x * 0.9 + 9, z * 0.9) - 0.5) * 0.5; return c > -0.6 ? Math.min(c, 0.05 - landD(x, z)) : c; /* the crack ends at the shore, never under it */ };
 
 // ------------------------------------------------------------------ the ship
 /** centre, heading (bow toward −X, a little toward the camera), length and beam at the rail, deck height */
