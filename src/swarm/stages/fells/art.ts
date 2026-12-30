@@ -1,0 +1,83 @@
+/**
+ * The Fells, put on the table. land.ts where things stand · light.ts the night · snow.ts snow and the frozen lake · ice.ts the glacier · camp.ts what people built · wild.ts stones, sticks, reindeer, paper mountains · air.ts the squall.
+ */
+import * as THREE from 'three';
+import type { ArtBuilder } from '../types';
+import { Batch, setWorldTop, type Built, type V3 } from '@/kit';
+import { plant } from '@/kit/flora';
+import { rocks } from '@/kit/rocks';
+import { buildPlinth } from '@/kit/plinth';
+import { buildTerrain, mask as m, type Spot } from '@/kit/terrain';
+import type { LevelDef } from '@/levels/types';
+import { Tracks, iceTexture } from '@/levels/aurora/tex';
+import { vapour } from '@/levels/aurora/air';
+import { Curtains, uAur } from '@/levels/aurora/aurora';
+import { paperHorizon } from '@/levels/aurora/panel';
+import { Path } from '@/sim/path';
+import { Rng } from '@/core/rng';
+import { damp, smooth } from '@/core/math';
+import { InView, cutGround } from '../kit/cull';
+import { Dusk } from '../kit/dusk';
+import { BIRCHES, BOUNDS, CABIN, CAMPFIRE, COLLIDERS, LAVVOS, ROCKS, HERD, SIGN, SNOWHOLE, SPRING, SPRING_Y, SUMMIT, TRAILS, VARDE, bare, glacier, ground, height, lichen, sheetIce, BARE, BOATHOUSE, FENCES } from './land';
+import { Lake, paintSnow, pools, uFells } from './snow';
+import { buildGlacier, caveAt } from './ice';
+import { boathouse, cabin, camp, roundup, signpost, snowhole } from './camp';
+import { birchLamps, cotton, erratic, middle, paperRange, reindeer, summit } from './wild';
+import { Squall } from './air';
+import { NIGHT } from './light';
+
+type P2 = [number, number];
+/** everything anybody did in this snow: the staked routes, a few long ski tracks, one hare */
+function tracks(): Tracks {
+  const T = new Tracks(), R = new Rng('fells-tracks');
+  TRAILS.forEach((t, i) => T.ribbon(t, i < 3 ? 0.66 : 0.5, 3, 0, 1.4));
+  { const P = new Path(HERD, 1), n = Math.floor(P.length * 7); for (let i = 0; i < n; i++) { const s = R.next() * P.length, o = (R.next() + R.next() - 1) * 2.1, c = P.at(s, o); T.mark('paw', c.x, c.z, 0.15, 0.17, Math.atan2(c.tx, c.tz) + R.range(-0.3, 0.3), 0.085, 0.35); } T.ribbon(HERD, 1.5, 3, 4, 5); }
+  for (const [x, z, r, n] of [[VARDE.x, VARDE.z, 2.6, 15], [CAMPFIRE.x, CAMPFIRE.z, 2.5, 20], [CABIN.x - 1.4, CABIN.z + 4.6, 1.9, 12]]) for (let i = 0; i < n; i++) { const a = i * 2.4, q = r * (0.5 + 0.5 * R.next()); T.mark('boot', x + Math.sin(a) * q, z + Math.cos(a) * q, 0.17, 0.32, a + R.range(0.8, 2), 0.09, 0.4); }
+  for (const [x, z, yaw, k] of LAVVOS) { T.ribbon([[x + Math.sin(yaw) * 2.4 * k, z + Math.cos(yaw) * 2.4 * k], [CAMPFIRE.x + Math.sign(x - CAMPFIRE.x) * 2.2, CAMPFIRE.z + Math.sign(z - CAMPFIRE.z) * 1.6]], 0.7, 3, 0, 0.6); T.mark('hollow', x, z, 2.5 * k, 2.5 * k, 0, 0.05, 0.4); }
+  const ski = (p: P2[]): void => { T.ribbon(p, 0.75, 1, 0, 0.8); };
+  ski([[41, -1.6], [33, -8], [24, -13.4], [15, -21], [8, -30], [5.4, -38]]); ski([[-32, -36], [-22, -41], [-10, -46.4], [-1.6, -44]]); ski([[-30, 24], [-27, 12], [-29.4, -1], [-26.4, -9.4], [-31, -24]]); ski([[46, 18], [38, 23.4], [30, 27], [16, 27.2], [7.6, 30]]); ski([[-9.6, 41], [-21, 41.6], [-30, 45], [-41, 47.6]]);
+  T.walk(R, [[53, -36], [44, -26], [34, -21], [27, -20.6], [18.4, -27], [9, -26.4], [-3, -27.6], [-14, -25], [-21, -31]], { kind: 'hare', stride: 2.1, gauge: 0.05, size: 2.3, depth: 0.1 }); T.walk(R, [[-51, -26], [-43, -14], [-47, -5]], { stride: 1.2, gauge: 0.2, size: 1.7, depth: 0.09 }); T.walk(R, [[-33, 5], [-25, 11.6], [-14, 10], [-7, 15.4], [-12, 24], [-13, 36]], { stride: 1.25, gauge: 0.2, size: 1.7, depth: 0.09 });
+  for (const c of COLLIDERS) { const r = 'r' in c ? c.r : Math.min(2.6, Math.max(...c.h)); if (r > 0.5 && glacier(c.c[0], c.c[1])[0] > 0) T.mark('hollow', c.c[0], c.c[1], r * 0.95, r * 0.95, 0, 0.05, 0.35); } return T;
+}
+const spot = ([x, z, k, r]: readonly number[], i: number): Spot => ({ x, z, y: height(x, z) - 0.05, rot: r ?? i * 2.4, scale: k, nx: 0, ny: 1, nz: 0, r: (i * 0.618) % 1 });
+
+export const buildArt: ArtBuilder = async ({ def, engine }) => {
+  const T0 = performance.now(), took: string[] = [], lap = (s: string): void => { took.push(`${s} ${(performance.now() - T0).toFixed(0)}`); }, low = engine.quality.name === 'low';
+  const group = new THREE.Group(); group.name = 'fells'; setWorldTop('snow', 0.8);
+  const tIce = iceTexture(engine), tTracks = tracks().bake(engine, BOUNDS); uFells.tIce.value = tIce.texture; uFells.tTracks.value = tTracks.texture; lap('textures');
+  const land = buildTerrain(engine, def, { ground, step: low ? 0.5 : undefined, ledge: null, road: null, plot: null, layers: [{ tex: 'snow', color: '#dfe9fa' }, { tex: 'rock', color: '#7d83a8', mask: m.onSlope(1.15, 1.35) }, { tex: 'dryGrass', color: '#77607a', mask: (x, z) => (bare(x, z) > 0 ? 1 : 0) }, { tex: 'dryGrass', color: '#a69c88', mask: (x, z) => (lichen(x, z) > 0 ? 1 : 0) }, { tex: 'ice', color: '#6fb6d6', mask: (x, z) => (sheetIce(x, z) > 0 ? 1 : 0) }, { tex: 'pebbles', color: '#54708f', mask: (x, z) => (height(x, z) - ground(x, z) > 0.35 ? 1 : 0) }], macro: { a: '#ffffff', b: '#ffffff', amount: 0 } });
+  paintSnow(land); group.add(land.group); lap('ground');
+  const lake = new Lake(engine); group.add(lake.group); const glacierMesh = buildGlacier(low); group.add(glacierMesh); lap('ice');
+  const bottom: LevelDef = { ...def, height: ground }, plinth = buildPlinth(engine, bottom, { strata: 'snow', wood: 'ebony', metal: 'silver', depth: 4.6 }); plinth.group.traverse((o) => { if (o.parent?.name === 'embeds') o.castShadow = false; }); group.add(plinth.group); lap('plinth');
+  // the light each place throws on the snow: its own colour, its own shape
+  const lit = pools(); lit.pool(VARDE.x, VARDE.z, 4.6, '#ffb45a', 0.42); lit.pool(CAMPFIRE.x, CAMPFIRE.z, 6.4, '#ff7a2c', 0.62, 9, 0.34); for (const [x, z, yaw, k] of LAVVOS) lit.fan(x + Math.sin(yaw) * 2.2 * k, z + Math.cos(yaw) * 2.2 * k, yaw, 0.8, 4.2, 1.1, '#ff9a3c', 0.6);
+  for (const [o, w] of [[0.5, 1.2], [2.1, 1.2]]) lit.pane(CABIN.x + o, CABIN.z + 2.5, 0, w, 3.6, '#ffc860', 0.75); lit.pane(CABIN.x - 3.4, CABIN.z, -Math.PI / 2, 1.2, 3, '#ffc860', 0.6);
+  { const [x, , z] = caveAt(0.4, 0); lit.fan(x, z, Math.atan2(-0.6402, 0.7682), 4.6, 11.5, 3.2, '#28d8dc', 0.62); } lit.pool(SUMMIT.x, SUMMIT.z, 7.2, '#dfe8ff', 0.36, 4, 0.72, 0); lit.pool(BOATHOUSE.x + 3.2, BOATHOUSE.z + 0.9, 4.4, '#5fe07a', 0.5);
+  for (const [ax, az, bx, bz] of FENCES) for (const [x, z] of [[ax, az], [bx, bz]]) lit.pool(x, z, 1.7, '#c06aff', 0.6); lit.pool(SIGN.x, SIGN.z, 4.0, '#ff6fa0', 0.5, 8, 0.4); lit.fan(SNOWHOLE.x, SNOWHOLE.z + 2, 0, 2.2, 4.6, 0.9, '#ffb04a', 0.6); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) lit.pool(SNOWHOLE.x + s * (1.9 + i * 0.7), SNOWHOLE.z + 2.6 + i * 1.3, 0.8, '#ffb04a', 0.6);
+  lit.pool(SPRING.x, SPRING.z, 4.2, '#30c8b8', 0.5); for (const [x, z, k] of BIRCHES.slice(0, 4)) lit.pool(x + 0.55 * k, z + 0.75, 2.3, '#ffd84a', 0.55, 6, 0.3); uFells.tPool.value = lit.done().tex; lap('light');
+  // what stands on it, in pieces the camera can leave out
+  const built: Built[] = [], make = (seed: string, fn: (b: Batch) => void, o: { free?: boolean } = {}): Built => { const b = new Batch({ seed, ground: o.free ? null : height }); fn(b); const q = b.build(); q.group.name = seed; built.push(q); group.add(q.group); q.install(engine); lap(`${seed} ${(q.tris / 1000).toFixed(0)}k`); return q; };
+  make('middle', middle); const tents = make('camp', camp), hut = make('cabin', (b) => { cabin(b); signpost(b); }); make('shore', boathouse); make('fence', roundup); make('deer', reindeer); make('snowhole', snowhole); make('summit', (b) => { summit(b); }); make('erratic', (b) => { erratic(b); birchLamps(b); });
+  const far = make('far', (b) => { paperRange(b, plinth.tableY, plinth.reach); cotton(b, plinth.tableY, plinth.reach); }, { free: true }); far.group.traverse((o) => { o.userData.noFit = o.userData.noContact = true; });
+  group.add(plant(engine, 'fellBirch', BIRCHES.map((p, i) => spot([p[0], p[1], p[2]], i)), { terrain: land, snow: 0.35, seed: 'fells' }), rocks(engine, 'boulder', ROCKS.map(spot), { top: 'snow', topAmount: 1, tint: '#8f94bc', terrain: land }));
+  { const R = new Rng('tufts'), T: Spot[] = [], S: Spot[] = []; for (const [cx, cz, a, b, t] of BARE) for (let i = 0; i < 13; i++) { const u = R.range(-0.85, 0.85) * a, v = R.range(-0.85, 0.85) * b, x = cx + u * Math.cos(t) - v * Math.sin(t), z = cz + u * Math.sin(t) + v * Math.cos(t); if (bare(x, z) < 0.12 || Math.abs(x) > 54 || Math.abs(z) > 54) continue; (i % 4 ? T : S).push({ ...spot([x, z, i % 4 ? R.range(0.8, 1.5) : R.range(0.3, 0.6), R.range(0, 6)], i) }); }
+    group.add(plant(engine, 'dryTuft', T, { terrain: land, leaf: '#8a5a62', leaf2: '#c08a68', snow: 0.2, seed: 'heath' }), rocks(engine, 'stone', S, { top: 'snow', topAmount: 0.7, tint: '#8f94bc', terrain: land })); } lap('plants');
+  const smoke = [...(tents.anchors.smoke ?? [])] as V3[], chim = (hut.anchors.smoke ?? []) as V3[]; group.add(vapour([...smoke.map((p): [number, number, number, number, number, number] => [...p, 0.24, 4.2, 0.25]), ...chim.map((p): [number, number, number, number, number, number] => [...p, 0.26, 4.6, 0.2]), [SPRING.x - 0.5, SPRING_Y, SPRING.z - 0.3, 0.42, 2.4, 0.1], [SPRING.x + 0.7, SPRING_Y, SPRING.z + 0.4, 0.36, 2.0, 0.1]]));
+  { const [x, y, z] = caveAt(2.2, 1.7); engine.lights.add({ x, y, z, color: '#4fe6e6', intensity: 22, radius: 12, night: 0.75, flicker: 0.02, priority: 1.6 }); }
+  // the sky far behind everything: only for those who lift their eyes
+  const sky = new Curtains(engine), horizon = paperHorizon(), vault = new THREE.Group(); sky.group.scale.setScalar(2.3); sky.group.position.set(0, 2, -52); horizon.scale.setScalar(2.15); horizon.position.y = -4; vault.add(horizon, sky.group); vault.userData.noFit = true; group.add(vault);
+  const squall = new Squall(low); group.add(squall.mesh); const seen = new InView(), dusk = new Dusk(engine, { light: 0.58, shade: 0.52, wash: 0.5, from: [0.05, 0.25], to: [0.82, 0.95] });
+  // snow, lake and glacier darken by themselves (snow.ts); the rest of the scenery follows here
+  group.traverse((o) => { const q = (o as THREE.Mesh).material as THREE.Material | undefined; if (q && q !== land.mesh.material && q !== glacierMesh.material && !(q as THREE.ShaderMaterial).isShaderMaterial && !lake.group.getObjectById(o.id)) dusk.add(o); }); land.settle(group); cutGround(land); seen.add(group); lap('all'); console.info('[fells]', took.join(' · '));
+  const wind = { dir: 90, strength: 0.32, gust: 0.5 }; let blow = 0;
+  return {
+    group, atmosphere: NIGHT, weather: [{ kind: 'snow', amount: (d) => 0.05 + 0.05 * smooth(0.2, 0.5, d) }], wind,
+    onEvent(e) { if (e.e === 'arena' && e.what === 'gust') squall.blow(e); },
+    update(dt, t, day, night) {
+      lake.update(t); for (const b of built) b.update(dt, t, night); blow = damp(blow, squall.update(dt), 3, dt);
+      const a = smooth(0.16, 0.4, day) * smooth(0.97, 0.82, day) * (0.9 + 0.1 * Math.sin(t * 0.11)); uFells.uAur.value.set(a, 1 + 0.25 * Math.sin(t * 0.07), 0, 0); uAur.value.set(a, 1.7, 0.3, 0); sky.group.visible = a > 0.002; dusk.update(day); seen.update(engine);
+    },
+    dispose() { setWorldTop('none'); dusk.dispose(); lake.dispose(); sky.dispose(); uAur.value.set(0, 0, 0, 0); lit.dispose(); squall.dispose(); glacierMesh.geometry.dispose(); for (const b of built) b.dispose(); land.dispose(); plinth.dispose(); tIce.dispose(); tTracks.dispose(); uFells.uAur.value.set(0, 1, 0, 0); },
+    beauty: [{ pos: [16, 9, 34], look: [-12, 1.5, -20], fov: 42, day: 0.42, aperture: 0.04 }, { pos: [30, 4, 16], look: [43, 2, -6], fov: 40, day: 0.3, aperture: 0.05 }, { pos: [-24, 5, -16], look: [-40, 1.8, -37], fov: 42, day: 0.5, aperture: 0.06 }],
+  };
+};
