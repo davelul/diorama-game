@@ -65,7 +65,7 @@ Roads: three entries (up a ruler, along a tape measure, over a book). Mechanism 
 2. **Layout** `def.ts`: design the plan like a game designer (chokepoints, double-coverage plots, risky shortcuts, the mechanism where it matters). Run `node tools/check-level.mjs <id>` and look at the plan PNG until it is an interesting *drawing* with 0 errors. Commit.
 3. **Blockout** `art.ts`: terrain, water, landmark massing, big trees, atmosphere keys. Shoot from the default gameplay camera (`/?level=<id>`) and the beauty angle. Fix composition and light *now*. Commit.
 4. **Craft**: landmark first, then the middle ground, then vegetation, props, story details, ambient animation, mechanism animation, Lamp, edges.
-5. **Light every hour**: contact sheet of all atmosphere keys. Night legibility. Weather.
+5. **Light every hour**: contact sheet of all atmosphere keys with one command: `node tools/shot.mjs "lab=level&level=<id>&q=medium" out.png --step 1 --size 800x450 --views "day=0;day=0.2;day=0.4;day=0.6;day=0.8;day=1"`. Night legibility. Weather.
 6. **Critique loop** (at least 6 rounds): look at the images with the Read tool, write down the three weakest things, fix, repeat. Compare with a photograph of an award-winning museum model, not with other browser games.
 7. **Play it**: `/?level=<id>` with builds and a running wave (`--step 40`), check that road, plots, pests and hero read clearly, that nothing hides the action, that the hero can't walk through walls or on air, and that things in front don't occlude.
 8. Budgets: ≤ 250 calls, ≤ 2 M tris at high, build time ≤ 3–4 s on SwiftShader-class CPU, no per-frame garbage. Honour `quality`.

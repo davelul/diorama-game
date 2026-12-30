@@ -1,0 +1,65 @@
+/** Balance bench. Launch through tools/balance.mjs (see the usage there). */
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+import os from 'node:os'; import fs from 'node:fs'; import { pathToFileURL } from 'node:url';
+import { CABINET } from '@/content/progress';
+import { HEROES } from '@/content/heroes';
+import { PERKS, PERK_IDS } from '@/content/workbench';
+import { TOWERS, towersAfter } from '@/content/towers';
+import { Bot, COMPETENT, MEDIOCRE } from '@/sim/bot';
+import { Nav } from '@/sim/nav';
+import { Sim } from '@/sim/sim';
+import type { Difficulty, GameMode, HeroId, LevelId, TowerId } from '@/sim/types';
+import type { LevelDef } from '@/levels/types';
+import { standIn } from './layouts';
+import { rangeReport } from './range';
+
+interface Job { level: number; diff: Difficulty; bot: 'competent' | 'mediocre'; seed: number; hero: HeroId; players: number; mode: GameMode; perks: string[]; towers: TowerId[]; fav: Partial<Record<TowerId, number>>; def?: string; mutators: string[]; early: boolean }
+interface Res { job: Job; won: boolean; wave: number; lamp: number; stars: number; time: number; earned: number; hero: number; tower: number; downs: number; byTower: Record<string, { dmg: number; gold: number; n: number }>; waves: { w: number; dur: number; gold: number; lamp: number; tdmg: number; hdmg: number; size: number }[]; peak: number; ms: number; charms: string[]; lampBy: Record<string, number> }
+
+const defs = new Map<string, LevelDef>(); const navs = new Map<string, Nav>();
+async function getDef(j: Job): Promise<LevelDef> { const id = CABINET[j.level - 1] as Exclude<LevelId, 'testbed'>, k = j.def ?? id; let d = defs.get(k); if (!d) { d = j.def ? ((await import(pathToFileURL(j.def).href)) as { def: LevelDef }).def : standIn(id, j.level); defs.set(k, d); } return d; }
+async function run(j: Job): Promise<Res> {
+  const def = await getDef(j); const nk = j.def ?? def.id; let nav = navs.get(nk); if (!nav) navs.set(nk, (nav = new Nav(def)));
+  const all: HeroId[] = ['linnea', 'tinn', 'flint', 'naal']; const players = Array.from({ length: j.players }, (_, i) => ({ playerId: `p${i}`, name: `p${i}`, hero: i === 0 ? j.hero : all[(all.indexOf(j.hero) + i) % 4], color: i, perks: j.perks }));
+  const sim = new Sim({ levelId: def.id, mode: j.mode, difficulty: j.diff, seed: j.seed * 1013 + j.level, mutators: j.mutators, players, unlockedTowers: j.towers }, def); const sk = j.bot === 'competent' ? { ...COMPETENT, early: j.early } : MEDIOCRE;
+  const bots = players.map((_, i) => { const b = new Bot(def, i, sk, j.seed * 77 + i, nav); b.bias = j.fav; return b; }); const s = sim.state;
+  const by: Res['byTower'] = {}, waves: Res['waves'] = []; let t0 = 0, peak = 0, lastT = 0, lastH = 0; const gone = new Map<number, (typeof s.towers)[0]>(); const c0 = performance.now(); const cap = j.mode === 'endless' ? 150000 : 60000; let n = 0;
+  while (n++ < cap && s.phase !== 'victory' && s.phase !== 'defeat') {
+    const cmds = bots.flatMap((b, i) => b.think(s).map((cmd) => ({ slot: i, cmd }))); const ev = sim.step(bots.map((b) => b.input), cmds); if (s.enemies.length > peak) peak = s.enemies.length; if (n % 30 === 0) for (const t of s.towers) gone.set(t.id, t);
+    for (const e of ev) { if (e.e === 'wave') t0 = s.time; if (e.e === 'waveclear') { let td = 0; for (const t of gone.values()) td += t.damage; const hd = s.heroes.reduce((a, h) => a + h.damage, 0); waves.push({ w: e.wave, dur: s.time - t0, gold: s.goldEarned, lamp: s.lampHp / s.lampMaxHp, tdmg: td - lastT, hdmg: hd - lastH, size: s.waveSize }); lastT = td; lastH = hd; } }
+  }
+  for (const t of gone.values()) { const k = t.type + (t.level === 4 ? '4' + t.branch : ''); const o = (by[k] ??= { dmg: 0, gold: 0, n: 0 }); o.dmg += t.damage; o.gold += t.invested; o.n++; }
+  return { job: j, won: s.phase === 'victory', wave: s.wave, lamp: s.lampHp / s.lampMaxHp, stars: s.stars, time: s.time, earned: s.goldEarned, hero: s.heroes.reduce((a, h) => a + h.damage, 0), tower: [...gone.values()].reduce((a, t) => a + t.damage, 0), downs: s.stats.downs, byTower: by, waves, peak, ms: (performance.now() - c0) / n, charms: s.heroes[0].charms, lampBy: sim.w.lampBy };
+}
+/** What a player who gets about two stars per diorama owns by the time they reach level n. */
+const ORDER = ['yew1', 'purse1', 'varnish1', 'wick1', 'discount', 'soles', 'yew2', 'reroll', 'purse2', 'warmup', 'metronome', 'longerpins', 'luck', 'tumble', 'fourth', 'wick2', 'glue', 'receipts', 'magnet'];
+function autoPerks(level: number, diff: Difficulty): string[] { let stars = (level - 1) * 2.2 + (diff === 'infestation' ? 6 + level * 1.5 : 0); const out: string[] = []; for (const id of ORDER) { if (PERKS[id].cost <= stars) { out.push(id); stars -= PERKS[id].cost; } else break; } return out; }
+
+if (!isMainThread) parentPort!.on('message', async (j: Job) => { try { parentPort!.postMessage(await run(j)); } catch (e) { console.error(e); parentPort!.postMessage(null); } });
+else void main();
+async function main(): Promise<void> {
+  const A = process.argv.slice(2); const arg = (k: string, d = ''): string => { const i = A.indexOf('--' + k); return i < 0 ? d : A[i + 1] === undefined || A[i + 1].startsWith('--') ? '1' : A[i + 1]; }; const flag = (k: string): boolean => A.includes('--' + k);
+  if (flag('range')) { for (const l of arg('lvl', '4,2').split(',')) rangeReport(Number(arg('gold', l === '4' ? '1800' : '700')), Number(l)); process.exit(0); }
+  const lv = (p: string): number => (/^\d+$/.test(p) ? Number(p) : CABINET.indexOf(p as LevelId) + 1); const levels = arg('levels', '1-12').split(',').flatMap((p) => { const m = /^(\d+)-(\d+)$/.exec(p); return m ? Array.from({ length: +m[2] - +m[1] + 1 }, (_, i) => +m[1] + i) : [lv(p)]; }).filter((n) => n > 0);
+  const diffs = arg('diff', 'proper').split(',') as Difficulty[], botsA = arg('bots', 'competent,mediocre').split(',') as Job['bot'][], seeds = Number(arg('seeds', '8')), players = Number(arg('players', '1')), heroArg = arg('heroes'), mode = arg('mode', 'campaign') as GameMode;
+  const fav: Job['fav'] = {}; for (const p of arg('fav').split(',').filter(Boolean)) { const [t, v] = p.split(':'); fav[t as TowerId] = Number(v); }
+  const real: Record<string, string> = flag('standin') ? {} : JSON.parse(process.env.VITRINE_DEFS ?? '{}'); const jobs: Job[] = [];
+  for (const level of levels) for (const diff of diffs) for (const bot of botsA) for (let i = 1; i <= seeds; i++) {
+    const stars = (level - 1) * 2.2; const pool = heroArg ? (heroArg.split(',') as HeroId[]) : (Object.keys(HEROES) as HeroId[]).filter((h) => HEROES[h].stars <= stars); let towers = flag('alltowers') ? (Object.keys(TOWERS) as TowerId[]) : towersAfter(level - 1); if (flag('only')) towers = arg('only').split(',').filter((t) => t !== 'none') as TowerId[]; if (flag('ban')) towers = towers.filter((t) => !arg('ban').split(',').includes(t));
+    const pk = arg('perks', 'auto'); jobs.push({ level, diff, bot, seed: i, hero: pool[i % pool.length], players, mode, perks: pk === 'all' ? PERK_IDS : pk === 'none' ? [] : autoPerks(level, diff), towers, fav, def: real[CABINET[level - 1]], mutators: arg('mut').split(',').filter(Boolean), early: !flag('noearly') });
+  }
+  const res: Res[] = []; const N = Math.max(1, Math.min(Number(arg('threads', String(Math.max(1, os.cpus().length - 1)))), jobs.length)); let next = 0;
+  await Promise.all(Array.from({ length: N }, () => new Promise<void>((ok) => { const w = new Worker(process.argv[1]); const go = (): void => { if (next >= jobs.length) { void w.terminate(); ok(); return; } w.postMessage(jobs[next++]); }; w.on('message', (r: Res | null) => { if (r) res.push(r); go(); }); w.on('error', (e) => { console.error(e); ok(); }); go(); })));
+  const avg = (a: number[]): number => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length); const pc = (v: number): string => `${Math.round(v * 100)}%`.padStart(5); const f = (v: number, n = 6, d = 0): string => v.toFixed(d).padStart(n);
+  console.log('lvl  id         diff        bot         win  stars  lamp  wave  minutes  gold   hero%  downs peak  ms/tick'); const tot: Record<string, number[]> = {};
+  for (const level of levels) for (const diff of diffs) for (const bot of botsA) { const r = res.filter((q) => q.job.level === level && q.job.diff === diff && q.job.bot === bot); if (!r.length) continue; (tot[diff + ' ' + bot] ??= []).push(avg(r.map((q) => +q.won)));
+    console.log(`${String(level).padStart(3)}${r[0].job.def ? '*' : ' '} ${CABINET[level - 1].padEnd(10)} ${diff.padEnd(11)} ${bot.padEnd(10)}${pc(avg(r.map((q) => +q.won)))} ${f(avg(r.map((q) => q.stars)), 5, 1)} ${pc(avg(r.map((q) => q.lamp)))} ${f(avg(r.map((q) => q.wave)), 5, 1)} ${f(avg(r.map((q) => q.time / 60)), 7, 1)} ${f(avg(r.map((q) => q.earned)), 6)} ${pc(avg(r.map((q) => q.hero / (q.hero + q.tower + 1))))}  ${f(avg(r.map((q) => q.downs)), 5, 1)} ${f(Math.max(...r.map((q) => q.peak)), 4)} ${f(avg(r.map((q) => q.ms)), 7, 3)}`); }
+  for (const k in tot) console.log(`all  ${k}: ${pc(avg(tot[k]))}`);
+  const byHero = new Map<string, Res[]>(); for (const r of res) { const k = r.job.hero + ' ' + r.job.bot; byHero.set(k, [...(byHero.get(k) ?? []), r]); }
+  if (byHero.size > 1 && flag('hero')) { console.log('\nhero                  win   wave  hero%'); for (const [k, r] of [...byHero].sort()) console.log(`${k.padEnd(20)} ${pc(avg(r.map((q) => +q.won)))} ${f(avg(r.map((q) => q.wave)), 5, 1)} ${pc(avg(r.map((q) => q.hero / (q.hero + q.tower + 1))))}  n=${r.length}`); }
+  if (flag('waves')) { console.log('\nwave  dur   size  gold(cum)  lamp  towerDmg  heroDmg  reached'); for (let w = 1; w <= 60; w++) { const a = res.flatMap((r) => r.waves.filter((q) => q.w === w)); if (!a.length) break; console.log(`${f(w, 4)} ${f(avg(a.map((q) => q.dur)), 5)} ${f(avg(a.map((q) => q.size)), 5)} ${f(avg(a.map((q) => q.gold)), 8)}   ${pc(avg(a.map((q) => q.lamp)))} ${f(avg(a.map((q) => q.tdmg)), 8)} ${f(avg(a.map((q) => q.hdmg)), 8)}   ${pc(a.length / res.length)}`); } }
+  if (flag('towers')) { const m = new Map<string, { dmg: number; gold: number; n: number }>(); for (const r of res) for (const k in r.byTower) { const o = m.get(k) ?? { dmg: 0, gold: 0, n: 0 }; o.dmg += r.byTower[k].dmg; o.gold += r.byTower[k].gold; o.n += r.byTower[k].n; m.set(k, o); } console.log('\ntower        built/run   dmg share   dmg per gold'); const T = [...m.values()].reduce((a, b) => a + b.dmg, 0); for (const [k, o] of [...m].sort((a, b) => b[1].dmg - a[1].dmg)) console.log(`${k.padEnd(12)} ${f(o.n / res.length, 8, 2)}   ${pc(o.dmg / T)}  ${f(o.dmg / o.gold, 9, 1)}`); }
+  if (flag('leaks')) { const m = new Map<string, number>(); for (const r of res) for (const k in r.lampBy) m.set(k, (m.get(k) ?? 0) + r.lampBy[k] / res.length); console.log('\nlamp damage per run: ' + [...m].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')); }
+  if (flag('charms')) { const m = new Map<string, [number, number]>(); for (const r of res) for (const c of new Set(r.charms)) { const o = m.get(c) ?? [0, 0]; o[0]++; o[1] += +r.won; m.set(c, o); } console.log('\ncharm              n    win when held'); for (const [k, o] of [...m].sort((a, b) => b[1][1] / b[1][0] - a[1][1] / a[1][0])) console.log(`${k.padEnd(18)} ${f(o[0], 4)} ${pc(o[1] / o[0])}`); }
+  if (flag('json')) fs.writeFileSync(arg('json'), JSON.stringify(res)); process.exit(0);
+}

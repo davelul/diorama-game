@@ -27,7 +27,7 @@ export async function quickRun(engine: Engine, p: URLSearchParams): Promise<(dt:
   const bots = new Map<number, Bot>(); const skill = { ...COMPETENT, early: false };
   for (let i = p.has('bot') ? 0 : 1; i < n; i++) bots.set(i, new Bot(def, i, skill, 7));
   const keys = new Set<string>(); addEventListener('keydown', (e) => keys.add(e.code)); addEventListener('keyup', (e) => keys.delete(e.code));
-  if (window.__v) window.__v.game = { session, view };
+  if (window.__v) { window.__v.game = { session, view }; window.__v.set = (q) => { const v = new URLSearchParams(q); if (v.has('day')) view.dayOverride = Number(v.get('day')); if (v.has('yaw')) view.cam.yawOff = Number(v.get('yaw')); if (v.has('zoom')) view.cam.zoom = Number(v.get('zoom')); if (v.has('hero')) { const h = session.state.heroes[0], [x, z] = v.get('hero')!.split(',').map(Number); h.x = h.px = x; h.z = h.pz = z; } }; }
   return (dt) => {
     for (const [i, b] of bots) { for (const c of b.think(session.state)) session.send(i, c); session.setInput(i, b.input); }
     if (!bots.has(0)) { const mx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), mz = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0), l = Math.hypot(mx, mz) || 1; session.setInput(0, { mx: mx / l, mz: mz / l, pour: keys.has('KeyE'), focus: 0 }); }

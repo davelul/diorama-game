@@ -2,7 +2,7 @@
 import { Engine } from '@/render/engine';
 import { QUALITY, type QualityName } from '@/render/quality';
 
-declare global { interface Window { __v?: { ready: Promise<void>; error?: string; step(sec: number, frames?: number): Promise<void>; engine: Engine; game?: unknown } } }
+declare global { interface Window { __v?: { ready: Promise<void>; error?: string; step(sec: number, frames?: number): Promise<void>; set?(q: string): void; engine: Engine; game?: unknown } } }
 
 export async function boot(): Promise<void> {
   const p = new URLSearchParams(location.search);
@@ -12,7 +12,7 @@ export async function boot(): Promise<void> {
   let tick: (dt: number) => void = () => {};
   const step = async (sec: number, frames = 1): Promise<void> => { const n = Math.max(1, Math.round(sec * 30)); for (let i = 0; i < n; i++) { tick(1 / 30); if (i < n - frames) for (const f of engine.preRender) f(engine.renderer, 1 / 30); else engine.render(); } };
   const ready = (async () => {
-    if (p.has('lab')) { const { openLab } = await import('./labs'); const lab = await openLab(p.get('lab')!, engine, p); tick = (dt) => { lab.update(dt, engine.time); engine.update(dt); }; }
+    if (p.has('lab')) { const { openLab } = await import('./labs'); const lab = await openLab(p.get('lab')!, engine, p); tick = (dt) => { lab.update(dt, engine.time); engine.update(dt); }; if (window.__v) window.__v.set = (q) => lab.set?.(new URLSearchParams(q)); }
     else { const { startApp } = await import('./game/app'); tick = await startApp(engine, p); }
   })();
   window.__v = { ready, step, engine };

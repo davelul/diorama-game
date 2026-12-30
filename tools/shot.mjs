@@ -2,14 +2,16 @@
 /**
  * Render the game headlessly (SwiftShader) and save a PNG.
  *   node tools/shot.mjs "level=cove&day=0.4" out.png [--step 4] [--frames 2] [--size 1280x720] [--eval "js run after ready"] [--ui] [--timeout 180]
- *   several: node tools/shot.mjs --batch jobs.json   ([{url,out,step,size,frames,eval}])
+ *   several: node tools/shot.mjs --batch jobs.json   ([{url,out,step,size,frames,eval,views}])
+ *   MANY VIEWS FROM ONE LOAD (much faster, prefer this): --views "day=0.1;day=0.5&cam=0,45,60;beauty=1" → out-0.png, out-1.png ... plus a contact sheet out.png
+ *     works in ?lab=level (cam, day, beauty, mech), in ?level= runs (day, yaw, zoom, hero=x,z) and in any lab that returns set(params). Each view advances --vstep seconds (default 0.3).
  * Needs the shared dev server on :5173 (npm run dev). At most VITRINE_JOBS (default 3) shots run at once machine-wide.
  */
 import { createRequire } from 'node:module';
-import fs from 'node:fs'; import path from 'node:path';
+import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 const { chromium } = createRequire('/')('playwright');
 const a = process.argv.slice(2); const opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; };
-const jobs = a.includes('--batch') ? JSON.parse(fs.readFileSync(opt('batch'), 'utf8')) : [{ url: a[0], out: a[1], step: +opt('step', 1), frames: +opt('frames', 2), size: opt('size', '1280x720'), eval: opt('eval', ''), ui: a.includes('--ui') }];
+const jobs = a.includes('--batch') ? JSON.parse(fs.readFileSync(opt('batch'), 'utf8')) : [{ url: a[0], out: a[1], step: +opt('step', 1), frames: +opt('frames', 2), size: opt('size', '1280x720'), eval: opt('eval', ''), ui: a.includes('--ui'), views: opt('views', '') ? opt('views').split(';') : null, vstep: +opt('vstep', 0.3) }];
 const timeout = +opt('timeout', 240) * 1000; const base = process.env.VITRINE_URL ?? 'http://127.0.0.1:5173/';
 // machine-wide semaphore
 const N = +(process.env.VITRINE_JOBS ?? 3); const dir = '/tmp/vitrine-locks'; fs.mkdirSync(dir, { recursive: true }); let mine = null;
@@ -33,7 +35,10 @@ for (const j of jobs) {
     if (j.after) { const r = await page.evaluate(j.after); if (r !== undefined) console.log('after →', typeof r === 'string' ? r : JSON.stringify(r)); }
     fs.mkdirSync(path.dirname(path.resolve(j.out)), { recursive: true });
     if (!j.ui) await page.addStyleTag({ content: '#ui{display:none!important}' });
-    await page.screenshot({ path: j.out, timeout });
+    if (j.views?.length) {
+      const outs = []; for (let i = 0; i < j.views.length; i++) { await page.evaluate(async ([q, s, f]) => { window.__v.set?.(q); await window.__v.step(s, f); }, [j.views[i], j.vstep ?? 0.3, j.frames ?? 2]); const o = j.out.replace(/(\.\w+)$/, `-${i}$1`); await page.screenshot({ path: o, timeout }); outs.push(o); }
+      const cols = outs.length > 4 ? 3 : outs.length > 1 ? 2 : 1; execFileSync('montage', [...outs, '-tile', `${cols}x`, '-geometry', `${Math.round(1440 / cols)}x+4+4`, '-background', '#111', '-depth', '8', 'PNG24:' + j.out]);
+    } else await page.screenshot({ path: j.out, timeout });
     const info = await page.evaluate(() => { const i = window.__v.engine.renderer.info; return { calls: i.render.calls, tris: i.render.triangles, geos: i.memory.geometries, tex: i.memory.textures, programs: i.programs?.length }; });
     console.log(`ok ${j.out} ${w}x${h} ${((Date.now() - t0) / 1000).toFixed(1)}s last-pass:${JSON.stringify(info)}`);
   } catch (e) { bad++; console.log('FAIL', j.url, String(e).slice(0, 2500)); }

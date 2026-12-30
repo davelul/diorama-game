@@ -1,6 +1,6 @@
 /** Isolated proving grounds: `/?lab=<file>&...`. Each lab only imports what it needs, so a broken module elsewhere cannot break it. */
 import type { Engine } from '@/render/engine';
-export interface Lab { update(dt: number, t: number): void; dispose?(): void }
+export interface Lab { update(dt: number, t: number): void; dispose?(): void; /** change view parameters without reloading (tools/shot.mjs views) */ set?(p: URLSearchParams): void }
 export type LabFactory = (engine: Engine, params: URLSearchParams) => Lab | Promise<Lab>;
 const mods = import.meta.glob<{ default: LabFactory }>(['./*.ts', '!./index.ts']);
 export async function openLab(name: string, engine: Engine, params: URLSearchParams): Promise<Lab> {
