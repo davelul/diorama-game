@@ -86,7 +86,8 @@ export const PROPS = {
   mug: { x: 2.9, z: -22.6, r: 2.6 }, saucer: { x: 25.1, z: 20.7, r: 4.1 }, candle: { x: -2.6, z: -22.7, r: 1.8 },
   drawer: { x: CASE.x - Math.sin(CASE.rot) * 6.15, z: CASE.z - Math.cos(CASE.rot) * 6.15, rot: CASE.rot, hx: 2.3, hz: 6.1 },
   glue: { a: [8.7, 6.4] as P2, b: [14.4, 13.0] as P2 },
-  glasses: { x: -9.4, z: -10.2, rot: 0.25, hx: 3.0, hz: 1.0 },
+  /** laid down on their front, below the road over the atlas: standing up they hid whoever walked behind them */
+  glasses: { x: -10.2, z: -9.95, rot: -0.06, hx: 3.0, hz: 1.4 },
   /** thimble, eraser, sharpener */
   small: [[-6.0, 21.4, 0.65], [-27.6, 4.2, 0.85], [21.0, 24.2, 0.75]] as [number, number, number][],
   pigment: { x: JAR.x - Math.sin(JAR.rot) * 1.6, z: JAR.z - Math.cos(JAR.rot) * 1.6, r: 1.25 }, letter: { x: -23.4, z: 20.6 },

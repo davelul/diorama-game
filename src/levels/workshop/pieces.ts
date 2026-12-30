@@ -45,16 +45,15 @@ export function specimens(ctx: ArtContext, group: THREE.Group, b: Batch, labels:
 
 // ------------------------------------------------------------------ spectacles
 export function spectacles(group: THREE.Group, b: Batch): void {
-  const G = PROPS.glasses, y = pageY(local(ATLAS, G.x, G.z)[0]) + 0.03, R = 1.42, lean = -0.26, M = '#c0562e';
-  const lg = lathe([[0, -0.10], [0.5, -0.088], [1.0, -0.05], [R - 0.04, 0.0], [1.0, 0.05], [0.5, 0.088], [0, 0.10]], 44, { bevel: 0, crease: 180, exact: true }).rot(Math.PI / 2, 0, 0).toBuffer(), lm = mat('glass', { color: '#eef7f4', bend: 1.2, density: 0.1 });
-  const root = new THREE.Group(); root.position.set(G.x, y, G.z); root.rotation.set(lean, G.rot, 0, 'YXZ'); group.add(root); for (const s of [-1, 1]) { const m = new THREE.Mesh(lg, lm); m.position.set(s * 1.66, R + 0.07, 0); m.castShadow = false; setLayer(m, LAYER.REFRACT); m.name = 'lens'; root.add(m); }
-  b.at([G.x, y, G.z], G.rot, () => {
-    b.at([0, 0, 0], [lean, 0, 0], () => {
-      for (const s of [-1, 1]) { b.add(ring(R, 0.13, 44, 9), 'lacquer', { at: [s * 1.66, R + 0.07, 0], rot: [Math.PI / 2, 0, 0], color: M }); b.add(box(0.3, 0.26, 0.16, { bevel: 0.05 }), 'brass', { at: [s * 3.14, R + 0.42, -0.06] }); b.add(tube([[s * 0.42, R - 0.25, -0.02], [s * 0.34, R - 0.6, -0.36], [s * 0.42, R - 0.8, -0.42]], 0.035, { around: 6, seg: 8 }), 'brass'); b.add(ball(0.15, 10, 1.6), 'bone', { at: [s * 0.45, R - 0.85, -0.42], scale: [0.5, 1, 1], color: '#e9dcc0' }); }
-      b.add(tube([[-0.36, R + 0.45, 0], [-0.16, R + 0.68, 0.08], [0.16, R + 0.68, 0.08], [0.36, R + 0.45, 0]], 0.12, { around: 8, seg: 12 }), 'lacquer', { color: M });
-    });
-    for (const s of [-1, 1]) { const z = -0.42 - (s > 0 ? 0.24 : 0), y1 = R + 0.38; b.add(tube([[s * 3.12, y1 + 0.02, -0.22], [s * 2.9, y1, z], [s * 0.4, y1 - 0.12, z - 0.04], [-s * 1.9, y1 - 0.22, z - 0.05], [-s * 2.7, y1 - 0.55, z - 0.06], [-s * 3.05, y1 - 1.15, z - 0.08]], (t) => 0.09 + 0.045 * t, { around: 9, seg: 34 }), 'lacquer', { color: M }); } // folded one over the other
-  });
+  // face down, the way one should not: rims and lenses lie on the page, the legs are folded across the top, on the side away from the road
+  const G = PROPS.glasses, R = 1.42, C = R + 0.07, roll = -0.05, y = pageY(local(ATLAS, G.x, G.z)[0]) + 0.19, M = '#c0562e';
+  const lg = lathe([[0, -0.10], [0.5, -0.088], [1.0, -0.05], [R - 0.04, 0.0], [1.0, 0.05], [0.5, 0.088], [0, 0.10]], 44, { bevel: 0, crease: 180, exact: true }).toBuffer(), lm = mat('glass', { color: '#eef7f4', bend: 1.2, density: 0.1 });
+  const root = new THREE.Group(); root.position.set(G.x, y, G.z); root.rotation.set(0, G.rot, roll, 'YXZ'); group.add(root); for (const s of [-1, 1]) { const m = new THREE.Mesh(lg, lm); m.position.x = s * 1.66; m.castShadow = false; setLayer(m, LAYER.REFRACT); m.name = 'lens'; root.add(m); }
+  b.at([G.x, y, G.z], G.rot, () => b.at([0, 0, 0], [0, 0, roll], () => b.at([0, 0, -C], [Math.PI / 2, 0, 0], () => { // as they would stand: x along the frame, y up it, -z behind it
+    for (const s of [-1, 1]) { b.add(ring(R, 0.13, 44, 9), 'lacquer', { at: [s * 1.66, C, 0], rot: [Math.PI / 2, 0, 0], color: M }); b.add(box(0.3, 0.26, 0.16, { bevel: 0.05 }), 'brass', { at: [s * 3.14, R + 0.42, -0.06] }); b.add(tube([[s * 0.42, R - 0.25, -0.02], [s * 0.34, R - 0.6, -0.36], [s * 0.42, R - 0.8, -0.42]], 0.035, { around: 6, seg: 8 }), 'brass'); b.add(ball(0.15, 10, 1.6), 'bone', { at: [s * 0.45, R - 0.85, -0.42], scale: [0.5, 1, 1], color: '#e9dcc0' }); }
+    b.add(tube([[-0.36, R + 0.45, 0], [-0.16, R + 0.68, 0.08], [0.16, R + 0.68, 0.08], [0.36, R + 0.45, 0]], 0.12, { around: 8, seg: 12 }), 'lacquer', { color: M });
+    for (const s of [-1, 1]) { const z = -0.3 - (s > 0 ? 0.2 : 0), y1 = R + 0.38; b.add(tube([[s * 3.12, y1 + 0.02, -0.16], [s * 2.9, y1 + 0.08, z], [s * 0.4, y1 + 0.2, z - 0.02], [-s * 1.9, y1 + 0.3, z - 0.02], [-s * 2.7, y1 + 0.12, z - 0.02], [-s * 3.05, y1 - 0.4, z - 0.02]], (t) => 0.09 + 0.045 * t, { around: 9, seg: 34 }), 'lacquer', { color: M }); } // folded one over the other
+  })));
 }
 
 /** Number 88 itself. By day it sits on the window frame and pretends to be bark; at night it explains to the pane that there is a moon outside. */
