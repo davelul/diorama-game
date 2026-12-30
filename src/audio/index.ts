@@ -4,7 +4,7 @@ import { Ambience } from './ambience';
 import type { Situation } from './arranger';
 import { Bank } from './bank';
 import { clamp, smooth01 } from './dsp/core';
-import { Effects } from './effects';
+import { Effects, uiKeys } from './effects';
 import { Mix, NOMINAL, type Volumes } from './mix';
 import { Music, type SceneId } from './music';
 import { scoreFor } from './scores';
@@ -15,13 +15,16 @@ export const nightAt = (day: number): number => smooth01((day - 0.52) / 0.24) * 
 
 export class AudioEngine {
   private vol: Volumes = { ...NOMINAL }; private mute = false; private ctx: BaseAudioContext | null = null; private booting: Promise<void> | null = null; private scene: SceneId | null = null; private lastScene: SceneId | null = null; private hushed = false; private smooth = 0.2; private lampT = -99; private sit: Situation = { mode: 'build', intensity: 0.2, night: 0 };
+  private live: AudioContext | null = null;
+  /** A sleeping context has a frozen clock: anything started now would all sound at once later. */
+  private get awake(): boolean { return !!this.mix && (!this.live || this.live.state === 'running'); }
   bank: Bank | null = null; mix: Mix | null = null; music: Music | null = null; fx: Effects | null = null; air: Ambience | null = null;
 
   /** Call from a user gesture. Safe to call again: it also wakes a context the browser has put to sleep. */
   init(): Promise<void> {
     if (this.ctx) { this.wake(); return Promise.resolve(); } return (this.booting ??= (async () => {
       const AC = globalThis.AudioContext ?? (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; if (!AC) return;
-      try { const ctx = new AC({ latencyHint: 'interactive' }); this.attach(ctx); document.addEventListener('visibilitychange', () => { if (document.hidden) void ctx.suspend(); else this.wake(); }); this.wake(); } catch (e) { console.warn('[audio] silent:', e); }
+      try { const ctx = new AC({ latencyHint: 'interactive' }); this.attach(ctx); this.live = ctx; document.addEventListener('visibilitychange', () => { if (document.hidden) void ctx.suspend(); else this.wake(); }); addEventListener('pointerdown', () => { this.wake(); }, { passive: true, capture: true }); this.wake(); } catch (e) { console.warn('[audio] silent:', e); }
     })());
   }
   private wake(): void { const c = this.ctx as AudioContext | null; if (c && 'resume' in c && c.state !== 'running' && !(typeof document !== 'undefined' && document.hidden)) void (c as AudioContext).resume().catch(() => undefined); }
@@ -37,15 +40,15 @@ export class AudioEngine {
   setVolumes(v: Partial<Volumes>): void { Object.assign(this.vol, v); this.mix?.setVolumes(this.vol, this.mute); }
   setScene(id: SceneId): void { this.scene = id; this.smooth = 0.2; if (this.mix) this.enter(id); else this.foresee(id); }
   /** Before the first gesture: no sound allowed yet, but the instruments can be built already. */
-  private foresee(id: SceneId): void { if (typeof Worker === 'undefined' || typeof navigator === 'undefined' || navigator.webdriver) return; const b = (this.bank ??= this.newBank()); void b.plan(scoreFor(id).id).then((p) => { b.want(p.first, 2); b.want(p.calm, 4); }); }
+  private foresee(id: SceneId): void { if (typeof Worker === 'undefined' || typeof navigator === 'undefined' || navigator.webdriver) return; const b = (this.bank ??= this.newBank()); void b.plan(scoreFor(id).id).then((p) => { b.want(p.first, 2); b.want(uiKeys(), 3); b.want(p.calm, 4); }); }
   /** What the camera looks at, how far away it is, and its heading in degrees. */
   setListener(x: number, z: number, dist: number, yaw = 0): void { const L = this.fx?.listener; if (L) { L.x = x; L.z = z; L.dist = dist; L.yaw = yaw; } }
   /** hover, press, stamp, dial, open, close, deny, coin, type, tie, switch, tick, star (n = 0..2), page, card, lock, pin */
-  ui(id: string, n = 0): void { this.guard(() => this.fx?.ui(id, n)); }
-  onEvents(events: readonly SimEvent[], state: GameState, localSlots: readonly number[]): void { if (events.length) this.guard(() => { for (const e of events) if (e.e === 'lamp' && e.dmg > 0) this.lampT = state.time; this.fx?.onEvents(events, state, localSlots); }); }
+  ui(id: string, n = 0): void { if (this.awake) this.guard(() => this.fx?.ui(id, n)); }
+  onEvents(events: readonly SimEvent[], state: GameState, localSlots: readonly number[]): void { if (events.length && this.awake) this.guard(() => { for (const e of events) if (e.e === 'lamp' && e.dmg > 0) this.lampT = state.time; this.fx?.onEvents(events, state, localSlots); }); }
   /** `null` = menu, paused or photo mode: ducks, never stops. */
   update(s: GameState | null, dt: number): void {
-    if (!this.mix) return; this.guard(() => {
+    if (!this.awake) return; this.guard(() => {
       const hush = !s && this.scene !== 'menu'; if (hush !== this.hushed) { this.hushed = hush; this.mix!.glass(hush); if (hush) this.fx!.silence(); }
       if (s) { this.read(s, dt); this.fx!.update(s, dt); } else if (this.scene === 'menu') this.sit = { mode: 'build', intensity: 0, night: 0.35 }; this.music!.update(this.sit); this.air!.update(this.sit.night, this.fx!.listener.dist, dt);
     });

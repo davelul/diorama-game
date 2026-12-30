@@ -19,7 +19,8 @@ export class Mix {
     const G = (g = 1): GainNode => { const n = ctx.createGain(); n.gain.value = g; return n; };
     this.master = G(0); this.musicVol = G(); this.sfxVol = G(); this.ambVol = G(); this.music = G(); this.sting = G(); this.sfx = G(); this.amb = G(); this.duckMusic = G(); this.duckAmb = G(); this.musicSend = G(); this.sfxSend = G(); this.roomIn = G();
     this.veil = ctx.createBiquadFilter(); this.veil.type = 'lowpass'; this.veil.frequency.value = 20000; this.veil.Q.value = 0.5;
-    const warm = ctx.createBiquadFilter(), air = ctx.createBiquadFilter(); warm.type = 'lowshelf'; warm.frequency.value = 95; warm.gain.value = -1.8; air.type = 'highshelf'; air.frequency.value = 3600; air.gain.value = 4.5; this.music.connect(warm).connect(air).connect(this.duckMusic).connect(this.veil).connect(this.musicVol); this.sting.connect(this.musicVol); this.musicVol.connect(this.master); this.sfx.connect(this.sfxVol).connect(this.master); this.amb.connect(this.duckAmb).connect(this.ambVol).connect(this.master);
+    // leave the middle of the table to the effects, and let some light in at the top
+    const warm = ctx.createBiquadFilter(), air = ctx.createBiquadFilter(), room = ctx.createBiquadFilter(); room.type = 'peaking'; room.frequency.value = 390; room.Q.value = 0.8; room.gain.value = -2.6; warm.type = 'lowshelf'; warm.frequency.value = 95; warm.gain.value = -1.8; air.type = 'highshelf'; air.frequency.value = 3600; air.gain.value = 4.5; this.music.connect(warm).connect(room).connect(air).connect(this.duckMusic).connect(this.veil).connect(this.musicVol); this.sting.connect(this.musicVol); this.musicVol.connect(this.master); this.sfx.connect(this.sfxVol).connect(this.master); this.amb.connect(this.duckAmb).connect(this.ambVol).connect(this.master);
     // sends obey the same faders as their dry signals
     const mS = G(), sS = G(), aS = G(); this.ambSend = G(); this.musicSend.connect(mS).connect(this.roomIn); this.sfxSend.connect(sS).connect(this.roomIn); this.ambSend.connect(aS).connect(this.roomIn); this.sends = [mS, sS, aS];
     const lowcut = ctx.createBiquadFilter(); lowcut.type = 'highpass'; lowcut.frequency.value = 170; lowcut.Q.value = 0.5; this.roomIn.connect(lowcut); this.roomBus = lowcut;
@@ -33,7 +34,7 @@ export class Mix {
   get now(): number { return this.ctx.currentTime; }
   setVolumes(v: Partial<Volumes>, muted: boolean, first = false): void {
     Object.assign(this.vol, v); this.mute = muted; const t = this.now, V = this.vol, to = (p: AudioParam, g: number): void => { p.cancelScheduledValues(t); if (first && p !== this.master.gain) p.value = g; else p.setTargetAtTime(g, t, first ? 0.2 : 0.04); };
-    to(this.master.gain, this.mute ? 0 : taper(V.master, NOMINAL.master)); const m = taper(V.music, NOMINAL.music), s = taper(V.sfx, NOMINAL.sfx); to(this.musicVol.gain, m); to(this.sends[0].gain, m); to(this.sfxVol.gain, s); to(this.sends[1].gain, s); const a = taper(V.ambience, NOMINAL.ambience); to(this.ambVol.gain, a); to(this.sends[2].gain, a);
+    to(this.master.gain, this.mute ? 0 : taper(V.master, NOMINAL.master)); const m = 0.84 * taper(V.music, NOMINAL.music), s = 1.12 * taper(V.sfx, NOMINAL.sfx); to(this.musicVol.gain, m); to(this.sends[0].gain, m); to(this.sfxVol.gain, s); to(this.sends[1].gain, s); const a = taper(V.ambience, NOMINAL.ambience); to(this.ambVol.gain, a); to(this.sends[2].gain, a);
   }
   /** Move the diorama into another room. */
   async room(id: RoomId, wet: number): Promise<void> {

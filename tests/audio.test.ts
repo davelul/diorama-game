@@ -8,9 +8,11 @@ import { INST, renderNote, type InstId } from '@/audio/dsp/instruments';
 import { PERC, renderPerc, type PercId } from '@/audio/dsp/perc';
 import { renderKey } from '@/audio/dsp/render';
 import { renderSfx, SFX } from '@/audio/dsp/sfx';
+import { mechCue } from '@/audio/effects';
 import { planFor } from '@/audio/plan';
 import { DEFEAT, SCORES, scoreFor, VICTORY } from '@/audio/scores';
 import { pcOf, scaleSet } from '@/audio/theory';
+import { LEVEL_ORDER, loadDef } from '@/levels';
 import type { GameState } from '@/sim/types';
 
 const SR = 24000; const all = Object.values(SCORES); const S = (mode: Situation['mode'], intensity = 0.5, night = 0): Situation => ({ mode, intensity, night });
@@ -62,5 +64,6 @@ describe('engine', () => {
   it('does nothing, quietly, without a sound card', async () => {
     const e = new AudioEngine(); e.setVolumes({ master: 0.5 }); e.setScene('cove'); e.setListener(1, 2, 40, 0); e.ui('press'); e.ui('nonsense'); e.onEvents([{ e: 'wave', wave: 1, boss: null }], {} as GameState, [0]); e.update(null, 0.016); e.muted = true; await expect(e.init()).resolves.toBeUndefined(); expect(e.mix).toBeNull(); expect(audio).toBeInstanceOf(AudioEngine);
   });
+  it('every mechanism in the cabinet has a voice of its own', async () => { for (const id of LEVEL_ORDER) { const d = await loadDef(id); for (const m of d.mechs) expect(mechCue(m.id, id), `${id}: ${m.id}`).toBe(m.id.replace(/\d+$/, '')); } }, 60000);
   it('knows day from night', () => { expect(nightAt(0.2)).toBe(0); expect(nightAt(0.85)).toBeGreaterThan(0.95); expect(nightAt(1)).toBe(0); });
 });

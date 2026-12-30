@@ -14,7 +14,7 @@ const LIMIT: Record<string, [number, number]> = {
   hit_chitin: [0.045, 4], hit_lint: [0.05, 4], hit_shell: [0.05, 4], hit_crit: [0.09, 3], hit_frost: [0.32, 2], hit_spark: [0.06, 3], hit_melee: [0.07, 3], thorn: [0.09, 2],
   die_pop: [0.035, 6], die_poof: [0.045, 5], die_flutter: [0.06, 4], die_heavy: [0.09, 3], die_spore: [0.12, 2], split: [0.08, 2], shield_break: [0.1, 2],
   bow_long: [0.05, 4], bow_cross: [0.05, 4], bow_match: [0.05, 4], bow_needle: [0.05, 4], watch_shot: [0.05, 4], pin_fan: [0.07, 3], long_shot: [0.08, 3], thimble_shot: [0.06, 4], thimble_land: [0.05, 4], bead_land: [0.04, 4], iron_slam: [0.12, 2], moth_land: [0.08, 3], moth_throw: [0.08, 3],
-  leyden_zap: [0.07, 4], static_pulse: [0.15, 2], globe_pulse: [0.45, 2], frost_burst: [0.2, 2], lav_puff: [0.18, 3], rain_hit: [0.035, 5], web_land: [0.1, 2], spit: [0.09, 3], coin_drop: [0.06, 3], coin_slot: [0.035, 4], chew: [0.16, 3], lamp_hit: [0.28, 2], mech_warn: [0.5, 2], toy_march: [0.8, 1], step: [0.09, 3], step_tin: [0.09, 3], spawn_big: [0.5, 1], ui_hover: [0.03, 3], ui_dial: [0.02, 4], squeak: [0.4, 1], hero_hit: [0.12, 2],
+  leyden_zap: [0.07, 4], static_pulse: [0.15, 2], globe_pulse: [0.45, 2], frost_burst: [0.2, 2], lav_puff: [0.18, 3], rain_hit: [0.035, 5], web_land: [0.1, 2], spit: [0.09, 3], coin_drop: [0.06, 3], coin_slot: [0.035, 4], chew: [0.16, 3], lamp_hit: [0.28, 2], mech_warn: [0.5, 2], mech_tram: [8, 1], mech_pass: [0.6, 2], toy_march: [0.8, 1], step: [0.09, 3], step_tin: [0.09, 3], spawn_big: [0.5, 1], ui_hover: [0.03, 3], ui_dial: [0.02, 4], squeak: [0.4, 1], hero_hit: [0.12, 2],
 };
 const CAP = 36;
 const LINT = new Set<EnemyId>(['dustbunny', 'dustling', 'moth', 'larva', 'mold', 'mouse', 'hawkmoth']), SHELL = new Set<EnemyId>(['pillbug', 'stag', 'weevil', 'hornet', 'centipede']), WINGS = new Set<EnemyId>(['moth', 'hornet']);
@@ -24,10 +24,19 @@ const DEATH: Record<EnemyId, [id: string, rate: number, g: number]> = {
 };
 const BUILT: Record<TowerId, string> = { watch: 'built_wood', thimble: 'built_metal', globe: 'built_glass', lens: 'built_glass', leyden: 'built_glass', lavender: 'built_metal', toybox: 'built_wood', musicbox: 'built_wood', moneybox: 'built_metal', pins: 'built_metal' };
 const BOW: Record<HeroId, string> = { linnea: 'bow_long', tinn: 'bow_cross', flint: 'bow_match', naal: 'bow_needle' };
-const MECH_LEVEL: Record<LevelId, string> = { cove: 'water', mill: 'wind', stave: 'bell', aurora: 'light', garden: 'water', temple: 'stone', oasis: 'sand', raincity: 'tram', forge: 'heavy', aquarium: 'bubbles', clouds: 'wind', workshop: 'toy', testbed: 'toy' };
-const MECH_WORD: [RegExp, string][] = [[/bell|church|gong/, 'bell'], [/tram|train|rail/, 'tram'], [/bubble|vent|filter|pump/, 'bubbles'], [/tide|wave|surge|sluice|flood|water|rain|geyser|koi/, 'water'], [/fire|bellow|lava|furnace|spark/, 'fire'], [/hammer|anvil|drop|weight|stamp/, 'heavy'], [/sand|dune|dust/, 'sand'], [/wind|gust|sail|storm|fan|breeze/, 'wind'], [/light|beam|lens|aurora|moon|sun|mirror|lantern/, 'light'], [/stone|statue|gate|temple|idol|boulder|pillar/, 'stone'], [/toy|clock|key|cuckoo|gear|spring|music/, 'toy']];
+/** What each diorama's mechanism sounds like: while it gathers itself, and when it goes. Several pieces may sound together: [effect, delay, gain]. */
+type Cue = readonly [id: string, delay: number, g: number][];
+const T = (id: string, g = 1, delay = 0): Cue[number] => [id, delay, g];
+const MECH: Record<string, { warn?: Cue; go: Cue; chime?: true }> = {
+  tide: { go: [T('mech_water')] }, gust: { go: [T('mech_wind', 1.25)] }, bell: { go: [T('mech_heavy', 0.35)] }, icebreak: { warn: [T('mech_saw')], go: [T('mech_ice')] }, lanterns: { go: [T('mech_lantern')], chime: true }, sluice: { warn: [T('mech_stone', 0.75)], go: [T('mech_water')] }, sandstorm: { warn: [T('mech_wind', 0.7)], go: [T('mech_sand', 1.2), T('mech_wind', 0.5, 0.2)] },
+  tram: { warn: [T('mech_tram')], go: [T('mech_pass')] }, hammer: { go: [T('mech_heavy', 1.15)] }, pump: { go: [T('mech_bubbles', 1.2)] }, storm: { warn: [T('mech_wind', 0.8)], go: [T('mech_storm')] }, glue: { go: [T('mech_glue')] }, tape: { go: [T('mech_tape')] }, toy: { go: [T('mech_toy')] },
+};
+const MECH_LEVEL: Record<LevelId, string> = { cove: 'tide', mill: 'gust', stave: 'bell', aurora: 'icebreak', garden: 'lanterns', temple: 'sluice', oasis: 'sandstorm', raincity: 'tram', forge: 'hammer', aquarium: 'pump', clouds: 'storm', workshop: 'toy', testbed: 'toy' };
+/** Unknown ids fall back to what the diorama is about. */
+export const mechCue = (id: string, level: LevelId): string => { const k = id.replace(/[\d_-]+$/, ''); return k in MECH ? k : MECH_LEVEL[level]; };
 const CORE = ['ui_', 'hit_', 'die_pop', 'die_poof', 'coin_', 'hammer', 'built_', 'ratchet', 'lamp_hit', 'dash', 'hero_hit', 'step', 'watch_shot', 'heartbeat', 'sell'];
 const BOSS_SFX: Partial<Record<EnemyId, string>> = { spider: 'boss_spider', centipede: 'boss_centipede', mouse: 'boss_mouse', hawkmoth: 'boss_hawkmoth' };
+export const uiKeys = (): string[] => Object.keys(SFX).filter((k) => k.startsWith('ui_')).flatMap(keys);
 const keys = (id: string): string[] => Array.from({ length: SFX[id].n }, (_, v) => `s:${id}:${v}`);
 
 /** A bed that follows the state of play: started on demand, tuned and panned while it runs. */
@@ -39,7 +48,7 @@ export class Effects {
 
   /** Most likely sounds first. */
   prepare(scene: 'menu' | LevelId): void {
-    const all = Object.keys(SFX), core = all.filter((k) => CORE.some((c) => k.startsWith(c))), ui = all.filter((k) => k.startsWith('ui_')); this.bank.want(ui.flatMap(keys), 1); if (scene === 'menu') return; this.level = scene; this.reset(); this.bank.want(core.flatMap(keys), 3); this.bank.want(all.filter((k) => k.startsWith('bow_')).flatMap(keys), 3); this.bank.want(all.filter((k) => !core.includes(k) && !k.startsWith('loop_')).flatMap(keys), 6); this.bank.want(all.filter((k) => k.startsWith('loop_')).flatMap(keys), 7);
+    const all = Object.keys(SFX), core = all.filter((k) => CORE.some((c) => k.startsWith(c))), ui = all.filter((k) => k.startsWith('ui_')); this.bank.want(ui.flatMap(keys), 1); if (scene === 'menu') return; this.level = scene; this.reset(); this.bank.want(core.flatMap(keys), 3); this.bank.want(all.filter((k) => k.startsWith('bow_')).flatMap(keys), 3); const here = new Set((scene === 'workshop' ? ['glue', 'tape'] : [MECH_LEVEL[scene]]).flatMap((k) => [...(MECH[k].warn ?? []), ...MECH[k].go]).map((q) => q[0])); this.bank.want(all.filter((k) => !core.includes(k) && !k.startsWith('loop_') && (!k.startsWith('mech_') || k === 'mech_warn' || here.has(k))).flatMap(keys), 6); this.bank.want(all.filter((k) => k.startsWith('loop_')).flatMap(keys), 7);
   }
   private reset(): void { this.types.clear(); this.spots.clear(); this.hp.clear(); this.feet.clear(); this.soldiers.clear(); this.streak = { n: 0, t: -9, next: 0 }; }
 
@@ -113,7 +122,7 @@ export class Effects {
       case 'herohit': this.play('hero_hit', { x: e.x, z: e.z, g: who(e.by), prio: 2 }); break;
       case 'herodown': this.play('hero_down', { x: e.x, z: e.z, g: who(e.by), prio: 3 }); if (mine(e.by)) this.mix.duck(-6, 0.8, 2); break;
       case 'herorevive': { this.play('revive', { x: e.x, z: e.z, prio: 2 }); this.music.safe(this.music.tonic(67), 5).forEach((m, i) => this.tone('kalimba', m, 0.3 + i * 0.07, 0.5 + 0.06 * i, e.x, e.z)); break; }
-      case 'mechwarn': this.play('mech_warn', { rate: clamp(1.4 / Math.max(0.7, e.dur), 0.55, 1.4), prio: 2, vary: 0 }); break;
+      case 'mechwarn': this.mechWarn(s, e.index, e.dur); break;
       case 'mech': this.mech(s, e.index); break;
       case 'draft': this.music.draft(); this.play('ui_page', { prio: 3, delay: 0.1 }); break;
       case 'charm': if (mine(e.by)) { this.play('ui_pin', { prio: 3 }); this.music.chime(4, 0.06, 0.5, 'mbox'); } break;
@@ -153,10 +162,15 @@ export class Effects {
     switch (e.act) { case 'windup': this.play('spawn_big', { ...p, g: 1.1, prio: 2, rate: 1.1 }); break; case 'charge': case 'dive': this.play('iron_throw', { ...p, g: 1.6, prio: 2, rate: 1.2 }); if (t === 'mouse') this.play('squeak', { ...p, prio: 2 }); break; case 'sweep': this.play('iron_throw', { ...p, g: 1.7, prio: 2, rate: 0.85, delay: e.dur * 0.4 }); break; case 'gust': this.play('mech_wind', { ...p, g: 1, prio: 2, rate: 1.1 }); break; case 'summon': this.play('split', { ...p, g: 1.2, prio: 2, rate: 0.8 }); break; case 'eat': this.play('chew', { ...p, g: 1.8, prio: 2, rate: 0.7 }); this.play('chew', { ...p, g: 1.6, prio: 2, rate: 0.75, delay: 0.5 }); break; case 'roar': if (roar) this.play(roar, { ...p, g: 0.75, prio: 3, rate: 1.12, send: 0.3 }); this.mix.duck(-6, 0.9, 2); break; case 'dim': this.play('r_naal', { g: 1.5, prio: 2, rate: 0.6 }); break; case 'curl': this.play('hit_shell', { ...p, g: 1, rate: 0.7 }); break; default: break; }
   }
   /** Each great gesture gets two bars' worth of melody in the level's own key. */
-  private ult(h: HeroId): void { const k = this.music.tonic(62), s = this.music.safe(k, 8); if (h === 'linnea') { [0, 2, 3].forEach((i, n) => this.music.play('horn', s[i] - 5 + 5, this.mix.now + 0.12 + n * 0.2, n === 2 ? 1.3 : 0.2, 0.7)); } else if (h === 'tinn') [0, 0, 2].forEach((i, n) => this.music.play('horn', s[i], this.mix.now + 0.95 + n * 0.11, n === 2 ? 0.7 : 0.09, 0.65)); else if (h === 'naal') s.forEach((m, i) => { this.music.play('harp', m, this.mix.now + 0.1 + i * 0.09, 1.5, 0.6); if (i % 2) this.music.play('mbox', m + 12, this.mix.now + 0.14 + i * 0.09, 1, 0.5); }); }
+  private ult(h: HeroId): void { const k = this.music.tonic(62), s = this.music.safe(k, 8); if (h === 'linnea') { [0, 2, 3].forEach((i, n) => this.music.play('horn', s[i], this.mix.now + 0.12 + n * 0.2, n === 2 ? 1.3 : 0.2, 0.7)); } else if (h === 'tinn') [0, 0, 2].forEach((i, n) => this.music.play('horn', s[i], this.mix.now + 0.95 + n * 0.11, n === 2 ? 0.7 : 0.09, 0.65)); else if (h === 'naal') s.forEach((m, i) => { this.music.play('harp', m, this.mix.now + 0.1 + i * 0.09, 1.5, 0.6); if (i % 2) this.music.play('mbox', m + 12, this.mix.now + 0.14 + i * 0.09, 1, 0.5); }); }
+  private mechAt(s: GameState, i: number): { kind: string; cue: (typeof MECH)[string] } { const kind = mechCue(s.mechs[i]?.id ?? '', this.level ?? s.levelId); return { kind, cue: MECH[kind] }; }
+  private mechWarn(s: GameState, i: number, dur: number): void {
+    const { cue } = this.mechAt(s, i); this.play('mech_warn', { rate: clamp(1.4 / Math.max(0.7, dur), 0.55, 1.4), prio: 2, vary: 0, g: cue.warn ? 0.5 : 1 }); for (const [id, delay, g] of cue.warn ?? []) this.play(id, { delay, g, prio: 3, send: 0.3, vary: 0.3 });
+  }
   private mech(s: GameState, i: number): void {
-    const id = s.mechs[i]?.id ?? '', kind = MECH_WORD.find(([re]) => re.test(id))?.[1] ?? MECH_LEVEL[this.level ?? s.levelId]; if (kind === 'bell') { const k = Math.max(48, this.music.tonic(55)); this.play('mech_heavy', { g: 0.35, prio: 2 }); [0, 1.35, 2.7].forEach((d, n) => { this.tone('bell', k, d, 1 - n * 0.18, undefined, undefined, 0.7); this.tone('bell', k - 5 < 48 ? k + 7 : k - 5, d + 0.02, 0.4, undefined, undefined, 0.7); }); this.mix.duck(-4, 2, 2); return; }
-    this.play(`mech_${kind}`, { prio: 3, send: 0.3, vary: 0.4 }); this.mix.duck(-4, 0.9, 1.8);
+    const { kind, cue } = this.mechAt(s, i); for (const [id, delay, g] of cue.go) this.play(id, { delay, g, prio: 3, send: 0.3, vary: 0.4 });
+    if (kind === 'bell') { const k = Math.max(48, this.music.tonic(55)); [0, 1.35, 2.7].forEach((d, n) => { this.tone('bell', k, d, 1 - n * 0.18, undefined, undefined, 0.7); this.tone('bell', k - 5 < 48 ? k + 7 : k - 5, d + 0.02, 0.4, undefined, undefined, 0.7); }); }
+    if (cue.chime) this.music.safe(this.music.tonic(67), 5).forEach((m, n) => this.tone('kalimba', m, [0.04, 0.26, 0.45, 0.62, 0.84][n], 0.62, undefined, undefined, 0.45)); if (kind !== 'tram') this.mix.duck(-4, kind === 'bell' ? 2 : 0.9, kind === 'bell' ? 2 : 1.8);
   }
 
   /* ---------------------------------------------------------------- things that sound for as long as they are true */
