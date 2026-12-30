@@ -5,13 +5,11 @@
  *   node tools/coop-e2e.mjs [outDir] [--level cove] [--shots]
  * The game loop runs without drawing, so it is bearable on a software renderer; screenshots draw single frames.
  */
-import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path'; import { startBroker } from './peer-broker.mjs';
+import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path'; import { startBroker } from './peer-broker.mjs'; import { takeSlot } from './slot.mjs';
 const { chromium } = createRequire('/')('playwright');
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; };
 const out = a[0] && !a[0].startsWith('--') ? a[0] : '/tmp/vitrine-e2e', shots = a.includes('--shots'), level = opt('level', 'cove'); fs.mkdirSync(out, { recursive: true });
-const N = +(process.env.VITRINE_JOBS ?? 3), dir = '/tmp/vitrine-locks'; fs.mkdirSync(dir, { recursive: true }); let mine = null;
-process.on('exit', () => { if (mine) try { fs.rmSync(mine); } catch {} }); process.on('SIGTERM', () => process.exit(1)); process.on('SIGINT', () => process.exit(1));
-while (!mine) { for (let i = 0; i < N && !mine; i++) { const f = path.join(dir, 'slot' + i); try { fs.writeFileSync(f, String(process.pid), { flag: 'wx' }); mine = f; } catch { try { const p = +fs.readFileSync(f, 'utf8'); try { process.kill(p, 0); } catch { fs.rmSync(f); } } catch {} } } if (!mine) await new Promise((r) => setTimeout(r, 500)); }
+await takeSlot();
 const t0 = Date.now(), say = (...x) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6) + 's', ...x); let bad = 0;
 const check = (ok, what, extra = '') => { say(ok ? 'ok  ' : 'FAIL', what, extra); if (!ok) bad++; return ok; }; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const broker = await startBroker(0), base = process.env.VITRINE_URL ?? 'http://127.0.0.1:5173/', errs = new Set();

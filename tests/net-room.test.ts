@@ -40,8 +40,11 @@ describe('names', { timeout: 60000 }, () => {
 
 describe('patience', () => {
   it('a frozen page does not run into its own timeouts, but gives up in the end', () => {
-    const run = (steps: number[]): number => { const c = new ManualClock(); let at = -1; patient(c, 10000, () => { at = c.now(); }); let i = 0; /* a freeze: timers fire late, all at once */ const now = c.now.bind(c); let skew = 0; c.now = () => now() + skew; for (let k = 0; k < 400 && at < 0; k++) { skew += steps[i++ % steps.length]; c.advance(500); } return at; };
-    expect(run([0])).toBe(10000); expect(run([20000, ...Array<number>(100).fill(0)])).toBeGreaterThan(29000); expect(run([30000])).toBeLessThanOrEqual(61500);
+    // `skew` = a freeze: timers fire late, all at once
+    const run = (steps: number[], rest = 0): number => { const c = new ManualClock(), now = c.now.bind(c); let at = -1, skew = 0; c.now = () => now() + skew; patient(c, 10000, () => { at = c.now(); }); for (let k = 0; k < 1000 && at < 0; k++) { skew += steps[k] ?? rest; c.advance(500); } return at; };
+    expect(run([])).toBe(10000); expect(run([10000, 0, 40000])).toBeGreaterThan(58000); // two freezes as measured on a software renderer
+    const zeros = Array<number>(19).fill(0); expect(run([...zeros, 30000])).toBeGreaterThan(40000); // not in the very moment it wakes up
+    expect(run([], 500)).toBeLessThan(16000); expect(run([], 60000)).toBeLessThan(400000); // a hidden tab still gives up
   });
 });
 describe('lobby', { timeout: 60000 }, () => {

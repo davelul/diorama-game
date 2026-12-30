@@ -10,12 +10,17 @@ export function every(c: Clock, ms: number, fn: () => void): () => void {
   loop(); return () => { dead = true; stop(); };
 }
 /**
- * Like `after`, but time during which the page was frozen (building a diorama, compiling shaders) hardly counts: whatever we were waiting for
- * may have arrived meanwhile and be queued behind us. Never waits longer than five times `ms`.
+ * Like `after`, but time during which the page was frozen (building a diorama, compiling shaders) hardly counts, and it never fires straight
+ * after a freeze: whatever we were waiting for may have arrived meanwhile and be queued behind us. Gives up after ten times `ms` at the latest.
  */
 export function patient(c: Clock, ms: number, fn: () => void): () => void {
-  const STEP = 500, t0 = c.now(); let awake = 0, last = t0, stop = (): void => {}, dead = false;
-  const loop = (): void => { stop = c.after(Math.min(STEP, Math.max(1, ms - awake)), () => { if (dead) return; const n = c.now(); awake += Math.min(n - last, STEP * 1.5); last = n; if (awake >= ms || n - t0 >= ms * 5) { dead = true; fn(); } else loop(); }); };
+  const STEP = 500, t0 = c.now(); let awake = 0, last = t0, held = 0, stop = (): void => {}, dead = false;
+  const loop = (): void => {
+    stop = c.after(Math.min(STEP, Math.max(50, ms - awake)), () => {
+      if (dead) return; const n = c.now(), froze = n - last > STEP * 3; awake += Math.min(n - last, STEP * 1.5); last = n;
+      if ((awake >= ms || n - t0 >= ms * 10) && (!froze || ++held > 3)) { dead = true; fn(); } else loop(); // `held`: timers of a hidden tab always look frozen
+    });
+  };
   loop(); return () => { dead = true; stop(); };
 }
 export class ManualClock implements Clock {
