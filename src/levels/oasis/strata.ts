@@ -24,5 +24,7 @@ vec3 strata(sampler2D nt, vec3 p){
 /** recolour a kit batch of plain 'sandstone' (keep part colours near white; they still tint) */
 export const strataPatch: Patch = {
   key: 'oasis-strata', uniforms: { tNoiseS: U.tNoise }, fragPars: `uniform sampler2D tNoiseS;\n${STRATA_GLSL}`,
-  fragColor: /* glsl */`{ vec3 s = strata(tNoiseS, vWPos); float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); vec3 t = diffuseColor.rgb/max(l, 1e-3); diffuseColor.rgb = s*clamp(l*2.1, 0.12, 1.5)*mix(vec3(1.0), t, 0.16); }`,
+  fragColor: /* glsl */`{ vec3 s = strata(tNoiseS, vWPos); vec3 fN = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
+    // seen from above the bands would run in rings like wood; there the wind has left a skin of sand
+    float lie = textureLod(tNoiseS, vWPos.xz*0.07 + 0.3, 0.0).r; s = mix(s, oC(229., 184., 140.)*(0.86 + 0.28*lie), smoothstep(0.50, 0.86, abs(fN.y) + (lie - 0.5)*0.25)*0.86); float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); vec3 t = diffuseColor.rgb/max(l, 1e-3); diffuseColor.rgb = s*clamp(l*2.1, 0.12, 1.5)*mix(vec3(1.0), t, 0.16); }`,
 };

@@ -79,7 +79,9 @@ const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
       // slip face: thin tongues of sand that have just let go
       if (lee > 0.02) { vec2 dn = normalize(gn.xz + 1e-4), ac = vec2(-dn.y, dn.x); vec2 q = vec2(dot(vWPos.xz, ac), dot(vWPos.xz, dn)); float a = textureLod(tLandNoise, q*vec2(0.16, 0.016), 0.0).g, b = textureLod(tLandNoise, q*vec2(0.16, 0.016) + vec2(0.004, 0.0), 0.0).g; ldN = normalize(ldN + vec3(ac.x, 0.0, ac.y)*(a - b)*5.0*lee*dry); diffuseColor.rgb *= 1.0 + (a - 0.5)*0.16*lee*dry; }
       // the two faces of a dune are two colours: bleached to windward, rose where it has just fallen
-      float side = max(cr.a, lee*oCrest); diffuseColor.rgb *= mix(vec3(1.05, 1.035, 1.00), vec3(0.82, 0.69, 0.66), side*dry)*(1.0 + 0.16*oCrest*(1.0 - lee));
+      float side = max(cr.a, lee*oCrest); diffuseColor.rgb *= mix(vec3(1.05, 1.035, 1.00), vec3(0.82, 0.69, 0.66), side*dry);
+      // the edge itself: a bright lip to windward, the deepest shade just below it to leeward
+      { float lip = smoothstep(0.62, 0.04, abs(cr.r))*cr.g*dry, down = smoothstep(0.02, 0.16, dot(gn.xz, uSandW)); diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(1.24, 1.21, 1.15), vec3(0.66, 0.60, 0.66), down), lip); }
       // hollows keep the shade, shoulders are swept pale: the relief has to read from across the table
       diffuseColor.rgb *= mix(vec3(1.0), cr.b < 0.0 ? mix(vec3(1.0), vec3(0.74, 0.70, 0.74), smoothstep(0.0, 0.8, -cr.b)) : mix(vec3(1.0), vec3(1.12, 1.10, 1.06), smoothstep(0.0, 0.7, cr.b)), dry);
     }
