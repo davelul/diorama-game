@@ -22,6 +22,11 @@ describe('kit geometry', () => {
     check('tube', K.tube([[0, 0, 0], [1, 1, 0], [2, 0, 1]], 0.2)); check('tube x', K.tube([[0, 0, 0], [2, 0, 0]], 0.2)); check('log', K.log(3, 0.2)); check('rope', K.rope([0, 1, 0], [2, 1, 0], 0.05, 0.4), false); check('chain', K.chain([0, 1, 0], [1, 1, 0]));
     check('sweep', K.sweep(K.rrect(0.4, 0.2), [[0, 0, 0], [1, 0.5, 0], [2, 0, 0.5]])); check('sheet thick', K.sheet(6, 4, (u, v) => [u * 2, Math.sin(u * 3) * 0.3, -v * 2], { thick: 0.1 }));
   });
+  it('thick triplanar sheets project texture along each face, rim included (no smears)', () => {
+    const g = K.sheet(4, 3, (u, v) => [u * 2, Math.sin(u * 3) * 0.2, -v * 2], { thick: 0.2, map: 'tri' }); let worst = 1;
+    for (let k = 0; k < g.verts; k++) worst = Math.min(worst, g.n[k * 3] * g.ln[k * 3] + g.n[k * 3 + 1] * g.ln[k * 3 + 1] + g.n[k * 3 + 2] * g.ln[k * 3 + 2]);
+    expect(worst).toBeGreaterThan(0.99);
+  });
   it('box triangle budget', () => { expect(K.box(1, 1, 1).tris).toBe(44); });
 });
 
