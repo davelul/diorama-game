@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Does every diorama load and run? One picture of each in play, one contact sheet, every complaint from the console.
- *   node tools/smoke.mjs <outPrefix> [--dist dir (a built site, served here with a strict security policy)] [--levels cove,mill] [--q low] [--size 640x360] [--extra "bot&players=2&cheat=wave:5"] [--step 3]
+ *   node tools/smoke.mjs <outPrefix> [--dist dir (a built site, served here with a strict security policy)] [--levels cove,mill,night:meadow] [--q low] [--size 640x360] [--extra "bot&players=2&cheat=wave:5"] [--step 3] [--nights "bot&t=200" (for the arenas of Night Swarm, named night:<id>)]
  */
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { execFileSync } from 'node:child_process';
 import { releaseSlot, takeSlot } from './slot.mjs'; import { closeServer, openServer } from './server.mjs';
@@ -18,9 +18,9 @@ for (const l of levels) {
   const p = await b.newPage({ viewport: { width, height }, deviceScaleFactor: 1 }), L = new Map(), t = Date.now(); p.setDefaultTimeout(240000); const note = (s) => L.set(s, (L.get(s) ?? 0) + 1);
   p.on('pageerror', (e) => note('pageerror: ' + String(e.stack ?? e).slice(0, 500))); p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|parallel_shader/.test(m.text())) note(m.type() + ': ' + m.text().slice(0, 300)); });
   try {
-    await p.goto(`${base}?shot=1&level=${l}&q=${opt('q', 'low')}&${opt('extra', 'bot&cheat=gold:900,wave:4')}`); await p.waitForFunction(() => !!window.__v); const err = await p.evaluate(() => window.__v.ready.then(() => null, (e) => String(e?.stack ?? e))); if (err) throw new Error(err);
+    const night = l.startsWith('night:') ? l.slice(6) : ''; await p.goto(`${base}?shot=1&${night ? `swarm=${night}` : `level=${l}`}&q=${opt('q', 'low')}&${night ? opt('nights', 'bot&t=200') : opt('extra', 'bot&cheat=gold:900,wave:4')}`); await p.waitForFunction(() => !!window.__v); const err = await p.evaluate(() => window.__v.ready.then(() => null, (e) => String(e?.stack ?? e))); if (err) throw new Error(err);
     await p.evaluate((s) => window.__v.step(s, 2), +opt('step', 3)); const i = await p.evaluate(() => { const r = window.__v.engine.renderer.info; return `${r.programs.length} programs, ${r.memory.geometries} geometries, ${r.memory.textures} textures`; }); await p.addStyleTag({ content: '#ui{display:none!important}' });
-    const f = `${out}-${l}.png`; await p.screenshot({ path: f }); shots.push(f); console.log(`ok   ${l}  ${((Date.now() - t) / 1000).toFixed(0)}s  ${i}`);
+    const f = `${out}-${l.replace(':', '-')}.png`; await p.screenshot({ path: f }); shots.push(f); console.log(`ok   ${l}  ${((Date.now() - t) / 1000).toFixed(0)}s  ${i}`);
   } catch (e) { bad++; console.log(`FAIL ${l}  ${String(e).slice(0, 900)}`); }
   for (const [s, n] of L) { if (!s.startsWith('warning')) bad++; console.log(`     ×${n} ${s}`); } await p.close();
 }
