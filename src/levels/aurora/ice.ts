@@ -65,6 +65,8 @@ function surfacePatch(floes?: { uT: THREE.IUniform; uQ: THREE.IUniform; n: numbe
       // rock where the snow cannot hold on: two flat tones, cut on the slant
       { float rk = celStep(.5, vSurf.y + (fin - .5)*.5, .02), fc = texture2D(tNoiseA, vec2(vRest.x*.05 + vRest.y*.09, vRest.z*.05 - vRest.y*.04)).r; col = mix(col, mix(ROCK_A, ROCK_B, celStep(.52, fc, .02)), rk); gI *= 1. - rk; }
       ${floes ? /* glsl */`{ float sd = vSurf.z + (fin - .5)*.05, open = uFloe.x, warn = uFloe.y; float ln = iceLine(sd, .035 + .05*warn + .10*open, fw); col = mix(col, mix(mix(ICE_C, ICE_W, warn), ICE_W, open), ln*mix(.75, 1., max(open, warn))); }` : ''}
+      // after dark the snow and the ice sink into blue and the road stays: still the lightest shape in the picture
+      col *= mix(vec3(1.), mix(vec3(.46, .56, .78), vec3(.96, .97, 1.), R*(1. - I)), uNight);
       gAlb = col; diffuseColor.rgb = col;`,
     fragRough: 'roughnessFactor = mix(.95, .34, gI);',
     fragNormal: /* glsl */`{ vec3 wn = normalize(normalize(vWNrm) - vec3(gSl.x, 0., gSl.y)*.55*(1. - gI)); normal = normalize((viewMatrix*vec4(wn, 0.)).xyz); }`,
@@ -83,7 +85,7 @@ function wallPatch(floes?: { uT: THREE.IUniform; uQ: THREE.IUniform; n: number }
     fragColor: /* glsl */`{ float s = vRest.x + vRest.z, y = vRest.y, dep = vTop - y, fw = length(fwidth(vRest))*.7 + 1e-4; float a = texture2D(tNoiseA, vec2(s*.022, .23)).r, b = texture2D(tNoiseA, vec2(s*.075, y*.03 + .6)).r;
       gCap = 1. - celStep(mix(.05, .20, smoothstep(.02, .12, vTop)) + (b - .5)*.16, dep, .008); float t = dep*.52 + (a - .5)*.46 + (b - .5)*.10; vec4 k = texture2D(tIce, vec2(s*.050, y*.085 + .3));
       vec3 c = iceTone(t, .012); c = mix(ICE_W, c, celStep(.10, t, .012)); float sl = fract(s*.17 + y*.30 + a*.6), sw = max(fwidth(s*.17 + y*.30), .004); c = mix(c, ICE_A, (celStep(.62, sl, sw) - celStep(.80, sl, sw))*.30);
-      c = mix(c, ICE_W, iceLine(k.r*${REACH}, .012 + .07*k.a*k.a, fw)*.8); c = mix(c, ICE_W, celStep(.34, k.b, .05)*.45*smoothstep(.09, .03, fw)); gAlb = mix(c, mix(SNOW_B, SNOW, celStep(.5, b, .02)), gCap); diffuseColor.rgb = gAlb; }`,
+      c = mix(c, ICE_W, iceLine(k.r*${REACH}, .012 + .07*k.a*k.a, fw)*.8); c = mix(c, ICE_W, celStep(.34, k.b, .05)*.45*smoothstep(.09, .03, fw)); gAlb = mix(c, mix(SNOW_B, SNOW, celStep(.5, b, .02)), gCap)*mix(vec3(1.), vec3(.54, .63, .82), uNight); diffuseColor.rgb = gAlb; }`,
     fragRough: 'roughnessFactor = mix(.40, .95, gCap);',
     // ice in the shade is not violet like everything else: a little of the day comes through it
     fragLight: /* glsl */`reflectedLight.indirectDiffuse += gAlb*(1. - gCap)*(vec3(.02, .14, .17) + vec3(.03, .12, .14)*uFloe.x)*(1. - .55*gLit) + aurLight(vWPos, vec3(0., .5, 0.))*gAlb*uAur.z*.7;`,
@@ -161,7 +163,7 @@ export function blockMaterial(): THREE.MeshStandardMaterial {
     fragPars: /* glsl */`${AURORA_GLSL}${PAINT} varying vec2 vIce; varying vec3 vRest; vec3 gAlb; float gCap;`,
     fragColor: /* glsl */`{ vec3 N = normalize(vWNrm); float s = vRest.x*.8 + vRest.z, y = vRest.y, a = texture2D(tNoiseA, vec2(s*.050, y*.020 + .1)).r, b = texture2D(tNoiseA, vec2(s*.11, y*.10 + .5)).r; gCap = celStep(.70, N.y + vIce.y*.35 + (b - .5)*.10, .015);
       // long upright planes, one tone each
-      float t = .96 - vIce.x*.72 - smoothstep(-.2, 5.5, y)*.55 + (a - .5)*.60; vec3 c = iceTone(t, .012); c = mix(c, ICE_A, celStep(.62, a, .015)*.35); c = mix(c, ICE_W, iceEdge(N, vRest)*.85); gAlb = mix(c, mix(SNOW, SNOW_B, celStep(.60, b, .02)*.6), gCap); diffuseColor.rgb = gAlb; gInk = .32; }`,
+      float t = .96 - vIce.x*.72 - smoothstep(-.2, 5.5, y)*.55 + (a - .5)*.60; vec3 c = iceTone(t, .012); c = mix(c, ICE_A, celStep(.62, a, .015)*.35); c = mix(c, ICE_W, iceEdge(N, vRest)*.85); gAlb = mix(c, mix(SNOW, SNOW_B, celStep(.60, b, .02)*.6), gCap)*mix(vec3(1.), vec3(.60, .68, .85), uNight); diffuseColor.rgb = gAlb; gInk = .32; }`,
     fragRough: 'roughnessFactor = mix(.40, .95, gCap);',
     fragLight: /* glsl */`reflectedLight.indirectDiffuse += gAlb*(1. - gCap)*vec3(.02, .13, .16)*(1. - .55*gLit) + aurLight(vWPos, normalize(vWNrm))*gAlb*uAur.z*.8;`,
   }); m.name = 'aurora-block'; m.userData.noCaustics = m.userData.noWet = m.userData.noSSR = true; m.userData.ink = 0.32; return m;
