@@ -199,6 +199,8 @@ export class InputManager {
     const s = this.slots[slot]; if (!this.vibrate || !s || s.last !== 'pad') return;
     const g = this.pads().find((p) => p.index === s.padIndex) as any; g?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: strong * 0.6 })?.catch?.(() => { /* unsupported */ });
   }
+  /** The key that picks number `n` (1–10) from a list for this player, or '' for those who have none. The right half of the keyboard has its numbers on the keypad. */
+  number(slot: number, n: number): string { return this.device(slot) === 'kbm' ? this.glyph(slot, `slot${n}` as Action).label : ''; }
   glyph(slot: number, a: Action): Glyph {
     const s = this.slots[slot]; const kind = s?.last ?? 'kbm';
     if (kind === 'touch') return { kind: 'touch', label: '' };
