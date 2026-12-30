@@ -60,7 +60,7 @@ class TowerView {
   update(c: ViewCtx, fx: TowerFx, byId: Map<number, Enemy>, hover: number): void {
     const { t, rig: r, f } = this, dt = c.dt, now = c.now, D = r.data; this.seen = c.state.tick;
     const work = c.state.speed === 0 ? 0 : 1; f.t = c.engine.time; f.dt = dt; f.tower = t; f.night = c.engine.night; f.shot = Math.max(0, now - t.shotT); f.period = Math.max(0.05, t.period / Math.max(0.2, t.boost));
-    if (t.jam) this.jam = t.jam; const stuck = t.disabledT > 0; f.dis = damp(f.dis, stuck ? 1 : 0, stuck ? 14 : 9, dt); if (f.dis < 0.002) f.dis = 0; f.boost = damp(f.boost, t.boost, 5, dt); f.ramp = damp(f.ramp, t.ramp, 10, dt); f.spin += dt * work * f.boost * (1 - f.dis);
+    if (t.jam) this.jam = t.jam; const stuck = t.disabledT > 0; f.dis = damp(f.dis, stuck ? 1 : 0, stuck ? 14 : 9, dt); if (f.dis < 0.002) f.dis = 0; f.boost = damp(f.boost, t.boost, 5, dt); f.ramp = damp(f.ramp, t.ramp, 10, dt); f.spin += dt * work * f.boost * (1 - f.dis); f.heat += dt * work * f.ramp; if (f.shot < 1.6) f.whirl += dt * work * 5 * Math.exp(-5 * f.shot); if (now - this.eventT < 1.6) f.whirl += dt * work * 5 * Math.exp(-5 * (now - this.eventT));
     // the breath before the shot: only with somebody to shoot at, and never longer than a third of the pause
     { const lead = Math.min(0.24, f.period * 0.34), u = f.period - f.shot, a = t.period > 0.05 && t.targetId && !stuck && f.shot < f.period + 0.4 ? clamp01(1 - u / lead) : 0; f.ant = a > f.ant ? a : damp(f.ant, a, f.shot < 0.05 ? 60 : 12, dt); }
     this.aim += wrap(t.aim - this.yaw - this.aim) * (1 - Math.exp(-16 * dt)); f.aim = wrap(this.aim); f.pitch = damp(f.pitch, t.pitch, 14, dt);

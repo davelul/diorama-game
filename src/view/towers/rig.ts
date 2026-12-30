@@ -17,6 +17,7 @@ export interface Frame {
   /** 0..1 drawing breath: rises in the last moments before the next shot, only when there is something to shoot at */ ant: number;
   /** turret heading and elevation in the tower's own frame, smoothed */ aim: number; pitch: number;
   /** accumulated working time: runs faster with boost, stops when disabled */ spin: number; /** plain time */ t: number; dt: number;
+  /** never multiply `t` or `spin` by something that changes, the phase would whip. Add these instead: ramp summed up over time · extra turns from shots, 1 per shot */ heat: number; whirl: number;
   /** out of action, 0..1 eased */ dis: number; night: number; ramp: number; /** hp fraction */ hp: number; boost: number; /** seconds since the barricade was bitten */ chew: number;
   /** 0..1 value of money invested / whatever grows */ wealth: number; /** a soldier just climbed out, coins just fell in: seconds ago */ event: number;
   live: boolean; tower: Tower | null; seed: number; /** world positions of pests under a beam */ targets: THREE.Vector3[]; nt: number;
@@ -98,4 +99,4 @@ export class Rig {
   dispose(): void { this.tex.dispose(); this.root.removeFromParent(); }
 }
 /** Neutral frame for icons and labs. */
-export const stillFrame = (over: Partial<Frame> = {}): Frame => ({ shot: 9, period: 1, ant: 0, aim: 0.5, pitch: 0, spin: 2, t: 2, dt: 0, dis: 0, night: 0, ramp: 0, hp: 1, boost: 1, chew: 99, wealth: 0.5, event: 99, live: false, tower: null, seed: 1, targets: [], nt: 0, ...over });
+export const stillFrame = (over: Partial<Frame> = {}): Frame => ({ shot: 9, period: 1, ant: 0, aim: 0.5, pitch: 0, spin: 2, t: 2, dt: 0, heat: 0, whirl: 0, dis: 0, night: 0, ramp: 0, hp: 1, boost: 1, chew: 99, wealth: 0.5, event: 99, live: false, tower: null, seed: 1, targets: [], nt: 0, ...over });
