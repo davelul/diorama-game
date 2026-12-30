@@ -138,9 +138,12 @@ export class HostRoom {
   private wave = 0;
   private sweep(): void {
     const now = this.clock.now(), run = this.run, gap = now - this.swept; this.swept = now; if (gap > 20000) this.listener.refresh?.(); // slept: the meeting point has most likely forgotten us
-    for (const m of this.members) m.quiet++; if (gap > 3500) return; // we were frozen or busy loading: their messages are still queued behind us
-    for (const m of [...this.members]) { if (m === this.self || !m.link) continue; if (this.silent(m, !run ? LOBBY_SILENCE : m.loaded ? RUN_SILENCE : LOADING_SILENCE)) { const l = m.link; this.lost(m); l.close(); } }
+    for (const m of this.members) m.quiet++; if (gap > 3500) this.clock.after(500, () => this.cull()); else this.cull(); // we were frozen or busy loading: their messages are still queued behind us, read those first
     if (run) { this.save(); for (const m of this.members) { const p = run.session?.peers.get(m.id); if (p?.rtt) m.ping = p.rtt; } this.publish(); const w = run.session?.state.wave ?? 0; if (w !== this.wave) { this.wave = w; this.changed(); } }
+  }
+  /** Let go of lines that have been silent for too long. */
+  private cull(): void {
+    if (this.closed) return; const run = this.run; for (const m of [...this.members]) { if (m === this.self || !m.link) continue; if (this.silent(m, !run ? LOBBY_SILENCE : m.loaded ? RUN_SILENCE : LOADING_SILENCE)) { const l = m.link; this.lost(m); l.close(); } }
   }
 
   // ---------- runs ----------
