@@ -25,25 +25,26 @@ export interface PauseOptions {
 }
 /** Everything about the run on one page: what to do on the left, what you have on the right. */
 export class PauseScreen extends Screen {
-  private sure: 'restart' | 'quit' | 'room' | null = null; private side: 'run' | 'invite' = 'run'; private busy = false; private err = ''; private code = ''; private off: (() => void) | null = null; private who = '';
-  constructor(ui: UI, private o: PauseOptions) { super(ui, 'page pause'); this.watch(); }
+  private sure: 'restart' | 'quit' | 'room' | null = null; private side: 'run' | 'invite' = 'run'; private busy = false; private err = ''; private code = ''; private off: (() => void) | null = null; private who = ''; private went = false; private clock = 0;
+  constructor(ui: UI, private o: PauseOptions) { super(ui, 'page pause'); this.watch(); this.clock = window.setInterval(() => { if (this.alive && !this.root.hidden && !this.busy && this.goesOn !== this.went) this.rebuild(); }, 400); }
+  /** friends are playing, so nothing stops for us */ private get goesOn(): boolean { return this.online && (this.company || (!!this.o.online && this.o.isHost === false)); }
   private get online(): boolean { return !!this.o.online || !!this.code; }
   /** somebody else is really here */ private get company(): boolean { return this.o.lobby ? this.o.lobby.state.players.filter((p) => !p.away).length > 1 : !!this.o.online; }
   private watch(): void { this.off ??= this.o.lobby?.onChange(() => { const k = this.o.lobby!.state.players.map((p) => p.id + p.name + p.hero + (p.away ? 'x' : '')).join(); if (this.alive && this.side === 'invite' && k !== this.who && !this.root.hidden) { this.who = k; this.rebuild(); } }) ?? null; }
-  protected override onDispose(): void { this.off?.(); }
+  protected override onDispose(): void { this.off?.(); clearInterval(this.clock); }
   private resume(): void { this.close(); this.o.onResume(); }
   private async invite(): Promise<void> { this.sure = null; this.side = 'invite'; const have = this.o.lobby?.state.status === 'open' ? this.o.lobby.state.code : ''; if (have || !this.o.onInvite) { this.code = have; this.rebuild(); return; } this.busy = true; this.err = ''; this.rebuild(); try { this.code = await this.o.onInvite(); this.watch(); uiBus.sound('tie'); } catch (e) { this.err = (e as Error).message; uiBus.sound('deny'); } this.busy = false; if (this.alive) this.rebuild(); }
   protected build(): void {
-    const { state: s } = this.o, P = S.pause, online = this.online; const row = (label: string, o: BtnOpts & { k: string }): HTMLElement => { const b = button(label, o); b.dataset.k = o.k; return b; };
+    const { state: s } = this.o, P = S.pause, online = this.online; this.went = this.goesOn; const row = (label: string, o: BtnOpts & { k: string }): HTMLElement => { const b = button(label, o); b.dataset.k = o.k; return b; };
     const ask = (k: 'restart' | 'quit' | 'room', f: () => void) => (): void => { if (this.sure === k) { this.close(); f(); } else { this.sure = k; uiBus.sound('deny'); this.rebuild(); } }; const can = !!this.o.onInvite || !!this.o.lobby;
-    this.root.append(h('section.pmenu', null, h('h1', null, t(this.o.online && this.company ? P.titleOnline : P.title)), h('p.when', null, `${s.waves > 900 ? t(S.common.waveN, { n: s.wave }) : `${t(S.common.waveN, { n: s.wave })} ${t(S.common.of)} ${s.waves}`} · ${mmss(s.stats.time)}`),
+    this.root.append(h('section.pmenu', null, h('h1', null, t(this.went ? P.titleOnline : P.title)), h('p.when', null, `${s.waves > 900 ? t(S.common.waveN, { n: s.wave }) : `${t(S.common.waveN, { n: s.wave })} ${t(S.common.of)} ${s.waves}`} · ${mmss(s.stats.time)}`), h('p.pstate', { class: this.went ? 'on' : '', role: 'status' }, t(this.went ? P.goesOn : P.stands)),
       h('div.stackb', null, row(t(P.resume), { k: 'resume', kind: 'brass', size: 'big', icon: 'play', auto: true, back: true, on: () => this.resume() }),
         can ? row(t(S.lobby.invite), { k: 'invite', icon: 'invite', cls: this.side === 'invite' ? 'cur' : '', on: () => { if (this.side === 'invite' && !this.busy && !this.err) { this.side = 'run'; this.rebuild(); } else void this.invite(); } }) : null,
         row(t(P.settings), { k: 'settings', icon: 'gear', on: () => this.ui.open(new SettingsScreen(this.ui)) }), row(t(P.how), { k: 'how', icon: 'book', on: () => this.ui.open(new HowScreen(this.ui)) }),
         this.o.onPhoto ? row(t(P.photo), { k: 'photo', icon: 'camera', on: () => { this.close(); this.o.onPhoto!(); } }) : null,
         this.o.onRestart && (!online || this.o.isHost !== false) ? row(t(this.sure === 'restart' ? P.restartSure : P.restart), { k: 'restart', kind: this.sure === 'restart' ? 'red' : 'green', icon: 'reroll', on: ask('restart', this.o.onRestart) }) : null,
         this.o.onLobby && this.company ? row(t(this.sure === 'room' ? P.roomSure : P.room), { k: 'room', kind: this.sure === 'room' ? 'red' : 'green', icon: 'people', on: ask('room', this.o.onLobby) }) : null,
-        row(t(this.sure === 'quit' ? (online && this.company ? P.quitSureOnline : P.quitSure) : online ? P.quitOnline : P.quit), { k: 'quit', kind: this.sure === 'quit' ? 'red' : 'green', icon: online ? 'home' : 'cabinet', on: ask('quit', this.o.onQuit) }))),
+        row(t(this.sure === 'quit' ? (online && this.company ? P.quitSureOnline : s.mode === 'endless' && s.wave > 0 ? P.quitCounts : P.quitSure) : online ? P.quitOnline : P.quit), { k: 'quit', kind: this.sure === 'quit' ? 'red' : 'green', icon: online ? 'home' : 'cabinet', on: ask('quit', this.o.onQuit) }))),
       this.side === 'invite' ? this.inviting() : this.overview());
   }
   private inviting(): HTMLElement {

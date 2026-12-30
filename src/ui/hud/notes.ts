@@ -23,7 +23,7 @@ export class Slips extends View {
   /** a card to read is up */ get reading(): boolean { return this.cards > 0; }
   private get cards(): number { let n = 0; for (const x of this.list) if (x.el.classList.contains('spec')) n++; return n; }
   add(key: string, node: HTMLElement, secs = 4): void { const same = this.list.find((x) => x.key === key); if (same) { same.t = secs; return; } if (this.list.length >= 4) this.drop(this.list[0]); this.list.push({ el: node, t: secs, key }); this.root.append(node); }
-  text(key: string, ico: UiIcon, s: string, secs = 3.2, kind = ''): void { const same = this.list.find((x) => x.key === key)?.el.lastElementChild; if (same) setText(same as HTMLElement, s); this.add(key, h('div.slip', { class: kind }, el(icon(ico, 'sm')), h('span', null, s)), secs); }
+  text(key: string, ico: UiIcon, s: string, secs = 3.2, kind = ''): void { const same = this.list.find((x) => x.key === key)?.el; if (same) { /* the same matter, but perhaps better or worse news by now */ setText(same.lastElementChild as HTMLElement, s); same.className = `slip ${kind}`; same.firstElementChild?.replaceWith(el(icon(ico, 'sm'))); } this.add(key, h('div.slip', { class: kind }, el(icon(ico, 'sm')), h('span', null, s)), secs); }
   private card(key: string, art: string, small: L, title: string, text: string, secs: number): void { const has = (x: { key: string }): boolean => x.key === key; if (this.list.some(has) || this.queue.some(has)) return; this.queue.push({ key, t: secs, el: h('div.slip.spec.pnl.paper', null, h('div.pin', { html: art }), h('div', null, h('small', null, t(small)), h('b', null, title), h('span', null, text))) }); }
   specimen(id: EnemyId): void { const e = ENEMIES[id]; this.card('new' + id, pestArt(id), S.hud.firstSeen, t(e.name), t(e.trait), 7); }
   /** the works of the diorama, the first time they matter */ mechanism(id: string, name: string, desc: string): void { this.card('mech' + id, icon('mech'), S.mech.label, name, desc, 9); }
@@ -37,13 +37,13 @@ export class Slips extends View {
 }
 
 export const JAM_ICON: Record<Exclude<JamKind, ''>, UiIcon> = { glue: 'oil', web: 'web', sting: 'sting', dust: 'warn', knock: 'wrench' };
-interface Mark { el: HTMLElement; arrow: HTMLElement; /** half its size, for wide ones */ hw?: number; hh?: number }
+interface Mark { el: HTMLElement; arrow: HTMLElement; /** half its size, for wide ones */ hw?: number; hh?: number; /** where it is drawn (at the edge it glides) */ x?: number; y?: number; /** signs of gates: place along the rim, and the side it dodged to */ s?: number; dir?: number }
 /** a gate's notice on screen, CSS px (src/view/gates-signs.ts) */
 export interface CardRect { x0: number; y0: number; x1: number; y1: number; behind: boolean }
 /** Markers over things in the world that slide along the edge of the picture when the thing is outside it. */
 export class EdgeMarks extends View {
   private m = new Map<string, Mark>(); private pings: { x: number; z: number; t: number; by: number; id: number }[] = []; private pid = 0; private seen = new Set<string>(); private jamMax = new Map<number, number>(); private warned = new Map<number, number>(); private mouths: { x: number; y: number; z: number }[] | null = null;
-  private taken: number[] = []; private solid: DOMRect[] = []; private solidT = 0;
+  private taken: number[] = []; private solid: DOMRect[] = []; private solidT = 0; private dt = 0; /** the panels in the corners */ get panels(): readonly DOMRect[] { return this.solid; }
   /** what every gate says about the wave to come, the same list as on its notice */ private lists: { key: string; boss: boolean; list: { enemy: EnemyId; count: number }[] }[] = []; private away: boolean[] = [];
   /** what a hint must not cover: left, top, right, bottom of every notice that can be seen and of every sign for one that cannot */ readonly notices: number[] = [];
   constructor(private o: { def: LevelDef; slot: number; /** where a gate's notice hangs */ notice?(gate: number): CardRect | null; project(x: number, y: number, z: number): Projected; /** the panels in the corners */ corners(): HTMLElement[] }) { super('edges'); }
@@ -61,7 +61,7 @@ export class EdgeMarks extends View {
     let k = this.m.get(key); if (!k) { const arrow = h('i.arr'); k = { el: h('div.edge', { class: cls }, h('i.disc', { html: html() }), arrow), arrow }; if (color) k.el.style.setProperty('--pc', color); this.m.set(key, k); this.root.append(k.el); }
     let px = p.x, py = p.y; const cx = W / 2, cy = H / 2; if (p.behind) { px = 2 * cx - px; py = H + 200; } const dx = px - cx, dy = py - cy; let ex = px, ey = Math.max(34, py - lift);
     if (off) { const s = Math.min((W / 2 - pad) / (Math.abs(dx) || 1), (dy < 0 ? H / 2 - top : H / 2 - pad) / (Math.abs(dy) || 1)); ex = cx + dx * s; ey = cy + dy * s; for (const r of this.solid) if (ex > r.left - 34 && ex < r.right + 34 && ey > r.top - 34 && ey < r.bottom + 34) { const right = r.left > cx, low = r.top > cy, ny = low ? r.top - 36 : r.bottom + 36, nx = right ? r.left - 36 : r.right + 36; if (Math.abs(ny - ey) <= Math.abs(nx - ex)) ey = ny; else ex = nx; break; } const T = this.taken; for (let i = 0; i < T.length; i += 4) if (Math.abs(T[i] - ex) < 17 + T[i + 2] && Math.abs(T[i + 1] - ey) < 17 + T[i + 3]) { if (ex < pad * 2 || ex > W - pad * 2) ey = T[i + 1] + (ey > cy ? -36 : 36); else ex = T[i] + (ex > cx ? -36 : 36); } T.push(ex, ey, 17, 17); }
-    setClass(k.el, 'off', off); k.el.style.transform = `translate(${Math.round(ex)}px, ${Math.round(ey)}px)`; if (off) setVar(k.arrow, '--r', `${Math.round((Math.atan2(dx, -dy) * 180) / Math.PI)}deg`); return k;
+    if (off && k.x !== undefined && k.y !== undefined) { const g = 1 - Math.exp(-14 * this.dt); ex = k.x + (ex - k.x) * g; ey = k.y + (ey - k.y) * g; } k.x = off ? ex : undefined; k.y = off ? ey : undefined; setClass(k.el, 'off', off); k.el.style.transform = `translate(${Math.round(ex)}px, ${Math.round(ey)}px)`; if (off) setVar(k.arrow, '--r', `${Math.round((Math.atan2(dx, -dy) * 180) / Math.PI)}deg`); return k;
   }
   /** The gates hang out their own notices in the calm before a wave. Here only those are drawn that nobody can see: outside the picture or behind a panel. One sign at the edge, with the same pests and numbers. */
   private gates(s: GameState): void {
@@ -77,12 +77,14 @@ export class EdgeMarks extends View {
   }
   private sign(key: string, l: { boss: boolean; list: { enemy: EnemyId; count: number }[] }, tx: number, ty: number): void {
     const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2; this.seen.add(key); let k = this.m.get(key);
-    if (!k) { const arrow = h('i.arr'), card = h('div.gcard', null, l.list.slice(0, 3).map((n) => h('span', { class: ENEMIES[n.enemy].boss ? 'boss' : '' }, el(pestArt(n.enemy, true)), n.count > 1 ? h('b.num', null, `×${n.count}`) : null))); k = { el: h('div.edge.off.gate', { class: l.boss ? 'bad' : '' }, card, arrow), arrow }; this.m.set(key, k); this.root.append(k.el); k.hw = card.offsetWidth / 2; k.hh = card.offsetHeight / 2; }
-    // on the rim of the picture where the line to the gate leaves it; if that place is taken, the nearest free one along the rim
+    if (!k) { const arrow = h('i.arr'), card = h('div.gcard', null, l.list.slice(0, 3).map((n) => h('span', { class: ENEMIES[n.enemy].boss ? 'boss' : '' }, el(pestArt(n.enemy, true)), n.count > 1 ? h('b.num', null, n.count) : null))); k = { el: h('div.edge.off.gate', { class: l.boss ? 'bad' : '' }, card, arrow), arrow }; this.m.set(key, k); this.root.append(k.el); k.hw = card.offsetWidth / 2; k.hh = card.offsetHeight / 2; }
+    // on the rim of the picture where the line to the gate leaves it; if that place is taken, the nearest free one along the rim. It keeps to the side it dodged to unless the other one is much nearer, and it glides
     const hw = k.hw || 30, hh = k.hh || 18, mx = hw + 18, my = hh + 18, w = Math.max(1, W - 2 * mx), v = Math.max(1, H - 2 * my), round = 2 * (w + v), dx = tx - cx || 1e-3, dy = ty - cy || 1e-3, f = Math.min(w / 2 / Math.abs(dx), v / 2 / Math.abs(dy)), px = dx * f + w / 2, py = dy * f + v / 2;
-    const s0 = py <= 0.5 ? px : px >= w - 0.5 ? w + py : py >= v - 0.5 ? w + v + (w - px) : 2 * w + v + (v - py); let ex = 0, ey = 0;
-    for (let n = 0; n < 160; n++) { let q = (s0 + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 10) % round; if (q < 0) q += round; if (q < w) { ex = q; ey = 0; } else if (q < w + v) { ex = w; ey = q - w; } else if (q < 2 * w + v) { ex = 2 * w + v - q; ey = v; } else { ex = 0; ey = round - q; } ex += mx; ey += my; if (this.free(ex, ey, hw, hh)) break; }
-    this.taken.push(ex, ey, hw, hh); this.notices.push(ex - hw - 4, ey - hh - 4, ex + hw + 4, ey + hh + 4);
+    const s0 = py <= 0.5 ? px : px >= w - 0.5 ? w + py : py >= v - 0.5 ? w + v + (w - px) : 2 * w + v + (v - py); let ex = 0, ey = 0, to = s0;
+    const spot = (at: number): number => { const q = ((at % round) + round) % round; if (q < w) { ex = q; ey = 0; } else if (q < w + v) { ex = w; ey = q - w; } else if (q < 2 * w + v) { ex = 2 * w + v - q; ey = v; } else { ex = 0; ey = round - q; } ex += mx; ey += my; return q; };
+    const dodge = (sign: number): number => { for (let n = 8; n < round / 2; n += 8) { spot(s0 + sign * n); if (this.free(ex, ey, hw, hh)) return n; } return round; };
+    spot(s0); if (!this.free(ex, ey, hw, hh)) { const a = dodge(1), b = dodge(-1), d = k.dir ?? 0, dir = a - (d > 0 ? 90 : 0) <= b - (d < 0 ? 90 : 0) ? 1 : -1, n = dir > 0 ? a : b; k.dir = dir; if (n < round) to = s0 + dir * n; }
+    spot(to); this.taken.push(ex, ey, hw, hh); if (k.s !== undefined) { const d = ((((to - k.s) % round) + round * 1.5) % round) - round / 2; const most = round * 0.3 * this.dt; to = k.s + Math.max(-most, Math.min(most, d * (1 - Math.exp(-9 * this.dt)))); } k.s = spot(to); this.notices.push(ex - hw - 4, ey - hh - 4, ex + hw + 4, ey + hh + 4);
     const ax = tx - ex, ay = ty - ey, d = Math.hypot(ax, ay) || 1, u = Math.min((hw + 9) / (Math.abs(ax / d) || 1e-3), (hh + 9) / (Math.abs(ay / d) || 1e-3)); k.el.style.transform = `translate(${Math.round(ex)}px, ${Math.round(ey)}px)`; k.arrow.style.transform = `translate(${Math.round((ax / d) * u)}px, ${Math.round((ay / d) * u)}px) rotate(${Math.round((Math.atan2(ax, -ay) * 180) / Math.PI)}deg)`;
   }
   private free(x: number, y: number, hw: number, hh: number): boolean {
@@ -97,6 +99,7 @@ export class EdgeMarks extends View {
   }
   /** `last`: the pests to point at because hardly any are left · `mech`: the mechanism a hint is talking about, or -1 */
   update(s: GameState, dt: number, lampHurt: boolean, last: readonly Enemy[], mech = -1): void {
+    this.dt = dt;
     if ((this.solidT -= dt) <= 0) { this.solidT = 0.5; this.solid = this.o.corners().map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0); this.sort(s); /* a turned phone or a resized window changes the type size */ this.m.forEach((k) => { if (k.hw) { const c = k.el.firstElementChild as HTMLElement; k.hw = c.offsetWidth / 2; k.hh = c.offsetHeight / 2; } }); }
     const y = (x: number, z: number): number => this.o.def.height(x, z); this.seen.clear(); this.taken.length = 0; const l = this.o.def.lamp, d = this.o.def.mechs[mech]; if (d) this.put('mech', d.x, y(d.x, d.z) + 2.6, d.z, () => icon('mech', 'sm'), 'mechm', true);
     if (lampHurt) this.put('lamp', l.x, l.y + 1.4, l.z, () => icon('lamp', 'sm'), 'bad');
@@ -122,7 +125,7 @@ const ORDER: HintId[] = ['move', 'plot', 'build', 'pour', 'lamp', 'ready', 'coin
 export interface HintPlaces { bell(): HTMLElement; tile(a: 'q' | 'r' | 'dash'): HTMLElement; /** a menu is open in the world */ busy(): boolean; /** a title card lies low on the left */ card(): boolean; /** a specimen card is up: only one thing to read at a time */ reading(): boolean; /** the foot of the price plate over a build site, on the screen */ tag(): { x: number; y: number } | null; /** round buttons for the right thumb are up */ thumb(): boolean; /** the notices at the gates and the signs for them: left, top, right, bottom of each */ notices(): readonly number[] }
 /** First-run notes, one at a time, each beside the thing it is about. It appears when it becomes true and leaves when you have done it. */
 export class Hints extends View {
-  private cur: HintId | null = null; private txt!: HTMLElement; private card!: HTMLElement; private ring!: HTMLElement; private walked = 0; private steadyT = 0; private shownT = 0; private gap = 0.8; private kind = ''; private spot = 0; private w = 0; private hgt = 0;
+  private cur: HintId | null = null; private txt!: HTMLElement; private card!: HTMLElement; private ring!: HTMLElement; private walked = 0; private steadyT = 0; private shownT = 0; private gap = 0.8; private kind = ''; private spot = 0; /** out of the way of something else to read: its clock stands still */ private waits = false; private w = 0; private hgt = 0;
   constructor(private o: { store: Store; input: InputManager; def: LevelDef; slot: number; places: HintPlaces; project(x: number, y: number, z: number): Projected }) { super('hints'); }
   protected build(): void {
     this.txt = h('p', { 'aria-live': 'polite' }); this.ring = h('i.hring'); this.card = h('div.hint.pnl.paper', null, this.txt, h('div.hb', null, h('button.hx', { tabindex: -1, on: { click: () => this.finish() } }, t(S.hints.dismiss)), h('button.hx.quiet', { tabindex: -1, on: { click: () => { this.o.store.set('hints', false); this.hide(); } } }, t(S.hints.skip))), h('i.tail'), h('i.hgo')); this.card.hidden = this.ring.hidden = true; this.root.append(this.ring, this.card); this.cur = null;
@@ -147,7 +150,7 @@ export class Hints extends View {
       mech: [this.o.def.mechs.some((m) => m.kind === 'interact') && (x.nearMech >= 0 || s.wave >= 3), s.stats.mechs > 0], ult: [x.rCharge >= 1 && fight, false],
     };
     if (this.cur) {
-      this.shownT += dt; const [when, ok] = W[this.cur];
+      if (!this.waits) this.shownT += dt; const [when, ok] = W[this.cur];
       if (ok && (this.shownT > 2.5 || FIRST.includes(this.cur) || this.cur === 'ready')) { this.o.store.once('hint:' + this.cur); uiBus.sound('stamp'); this.hide(); this.gap = 0.6; }
       else if (!when && this.shownT > 2) { if (!this.read()) this.hide(); this.gap = 0.5; } else if (this.cur === 'lamp' ? this.shownT > 6 : this.shownT > 12 && this.cur !== 'ready' && !FIRST.includes(this.cur)) this.finish();
       if (this.cur) { if (this.o.input.device(0) !== this.kind) this.write(x.hero, s.buildT < 0); this.place(s); } return;
@@ -157,7 +160,7 @@ export class Hints extends View {
   }
   /** Beside its subject: `above` when the words should stand over it. A DOM place wins over the world. */
   private place(s: GameState): void {
-    const id = this.cur!, x = s.heroes[this.o.slot], P = this.o.places, H = (a: number, b: number): number => this.o.def.height(a, b); const tile = id === 'ability' || id === 'ult' || id === 'dash', aside = P.busy() || (tile && P.card()); setClass(this.card, 'aside', aside); if (aside) { this.ring.hidden = true; return; }
+    const id = this.cur!, x = s.heroes[this.o.slot], P = this.o.places, H = (a: number, b: number): number => this.o.def.height(a, b); const tile = id === 'ability' || id === 'ult' || id === 'dash', aside = P.busy() || (tile && P.card()); setClass(this.card, 'aside', aside); this.waits = aside; if (aside) { this.ring.hidden = true; return; }
     let at: { x: number; y: number } | null = null, below = false, ring = false, side = false; const w3 = (a: number, y: number, b: number): void => { const p = this.o.project(a, y, b); at = p.behind ? { x: innerWidth - p.x, y: innerHeight + 400 } : p; };
     if (id === 'ready') { const r = P.bell().getBoundingClientRect(); at = { x: r.left, y: r.top + r.height / 2 }; side = true; } else if (tile) { const r = P.tile(id === 'ability' ? 'q' : id === 'ult' ? 'r' : 'dash').getBoundingClientRect(); if (r.width) at = { x: r.left + r.width / 2, y: r.top - 6 }; }
     else if (id === 'plot') { let b = -1, bd = 1e9; this.o.def.plots.forEach((p, i) => { if (p.kind !== 'std' || s.towers.some((w) => w.plot === i)) return; const d = Math.hypot(p.x - x.x, p.z - x.z); if (d < bd) { bd = d; b = i; } }); const p = this.o.def.plots[b]; if (p) { w3(p.x, H(p.x, p.z) + 0.6, p.z); ring = true; } }

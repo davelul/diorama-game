@@ -1,7 +1,7 @@
 import { HERO_IDS, type EnemyId, type GameState, type LevelId } from '@/sim/types';
 import type { L } from '@/core/i18n';
 import type { LevelDef } from '@/levels/types';
-import { ACHIEVEMENTS, CABINET, DIFFICULTIES, ENEMIES, HEROES, TOWERS, applyRun, summarise, unlockedLevels, type RunGains } from '@/content';
+import { ACHIEVEMENTS, CABINET, DIFFICULTIES, ENEMIES, HEROES, RULES, TOWERS, applyRun, summarise, unlockedLevels, type RunGains } from '@/content';
 import { el, h, mmss, t } from '../dom';
 import { S } from '../strings';
 import { icon, playerSign, towerIcon } from '../icons';
@@ -45,6 +45,7 @@ export class ResultScreen extends Screen {
     this.root.append(h('i.rpic'), h('i.rband'), h('i.rdots'), h('div.scroll.rwrap', null, h('div.report', null,
       h('header.rhead', null, h('p.rwhere', null, h('b', null, t(def.name)), h('span', null, `${t(DIFFICULTIES[s.difficulty].name)}${s.mode === 'daily' ? ` · ${t(S.menu.daily)}` : ''}`)), h('h1', null, title), sub ? h('p.rnote.latin', null, sub) : null),
       s.mode === 'campaign' && this.won ? h('div.rstars', { role: 'img', 'aria-label': t(S.common.starsN, { n: s.stars }) }, [0, 1, 2].map((i) => h('span', { class: i < s.stars ? 'got' : '', style: { '--i': i, '--rot': `${[-9, 4, 11][i]}deg` }, html: `<svg viewBox="0 0 48 48"><path class="bk" d="${STAR}"/><path class="st" d="${STAR}"/>${i < s.stars ? `<path class="sh" d="M24 34.200 36.200 40.700 33.600 27.700 43 18.700 29.600 17.100 24 5Z"/>` : ''}</svg>` }))) : null,
+      s.mode === 'campaign' && this.won && s.stars < 3 ? h('p.rwhy', null, t(s.stars === 2 ? R.starThree : R.starTwo, { n: Math.floor(s.lampHp), m: Math.round(s.lampMaxHp), k: Math.ceil(s.lampMaxHp * RULES.star2) })) : null,
       h('dl.rstats', null, endless ? stat(t(R.survived), t(S.common.waveN, { n: s.wave })) : null, h('div.main', null, h('dt', null, t(R.score)), h('dd.num', null, fmt(s.score), g.record ? h('em.rec', null, t(R.record)) : null)), stat(t(R.time), mmss(s.stats.time)), stat(t(R.kills), fmt(s.stats.kills)), stat(t(R.built), s.stats.built)),
       people.length > 1 ? h('ul.rteam', { 'aria-label': t(R.team) }, people.map((x) => h('li', { style: { '--pc': `var(--p${x.color})` } }, h('span.mc', { html: heroPic(x.hero) }), h('b', null, el(playerSign(x.id)), x.name || t(HEROES[x.hero].name)), h('span', null, `${fmt(x.kills)} ${t(R.kills).toLowerCase()} · ${fmt(x.damage)} ${t(R.damage).toLowerCase()}${x.freed ? ` · ${t(R.freed).toLowerCase()} ${x.freed}` : ''}`)))) : null,
       !this.won && !endless ? h('p.rtip', null, h('b', null, `${t(R.tip)}: `), t(tips[(Math.abs(s.seed) + s.stats.kills) % tips.length])) : null),

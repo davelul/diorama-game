@@ -12,7 +12,7 @@ export interface FigUniforms extends FaceUniforms {
   uPlayer: { value: THREE.Color };
   /** x flash 0..1 (white frame), y ember 0..1.25, z glow multiplier, w how much brighter than its surroundings it stays in the shade (share of full light) */
   uFx: { value: THREE.Vector4 };
-  /** xyz: figure space, how far the trailing side is smeared (dash) */
+  /** xyz: figure space, how far the trailing side is smeared (dash); w: how far it is drawn in front of what hides it, units */
   uSmear: { value: THREE.Vector4 };
 }
 export const figUniforms = (bt: BoneTexture, row = 0, face?: { id: string; style: FaceStyle }): FigUniforms => ({ tBones: { value: bt.tex }, uRow: { value: row }, uPlayer: { value: new THREE.Color('#c8452e') }, uFx: { value: new THREE.Vector4(0, 0, 1, 0) }, uSmear: { value: new THREE.Vector4() }, ...faceUniforms(face?.id, face?.style) });
@@ -101,10 +101,11 @@ vec3 fg_surface(){
 /** The figure patch. Uniform objects are per figure; code (and program) is shared by everyone. */
 export function figurePatch(u: FigUniforms): Patch {
   return {
-    key: 'figure22', uniforms: u as unknown as Record<string, THREE.IUniform>,
+    key: 'figure23', uniforms: u as unknown as Record<string, THREE.IUniform>,
     vertexPars: VERT_PARS,
     vertexNormal: `objectNormal = mat3(figM(gl_InstanceID + int(uRow + 0.5))) * objectNormal;`,
     vertexPos: `transformed = figSmear((figM(gl_InstanceID + int(uRow + 0.5)) * vec4(transformed, 1.0)).xyz); vAtl = aUv; vMatl = aMat; vPaint = color; vLine = aBone.w;`,
+    vertexShadow: `if (uSmear.w > 0.01) { vec4 q_ = projectionMatrix * (mvPosition + vec4(0.0, 0.0, uSmear.w, 0.0)); gl_Position.z = q_.z / q_.w * gl_Position.w; }`,
     fragPars: FRAG_PARS,
     fragColor: `gInk = vLine; diffuseColor.rgb = fg_surface(); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.97, 0.92), uFx.x);`,
     fragRough: `roughnessFactor = fg_rough; metalnessFactor = fg_metal;`,

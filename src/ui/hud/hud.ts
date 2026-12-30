@@ -59,8 +59,9 @@ export class Hud extends View {
     this.root.append(h('div.vign'), world, tl, tr, tc, bl, over, this.touchLayer);
     this.lamp = new LampBox().mount(tl); tl.append(this.coins, this.people); this.wave = new WaveBox({ def: o.def }).mount(top); top.append(h('div.btns', null, this.speedB, pause)); tr.append(top, this.net); this.next = new NextBox({ input: o.input, slot, onReady: (on) => this.ready(on) }).mount(tr); this.slips = new Slips().mount(tr);
     this.foe = new FoePlate().mount(tc); this.cluster = new HeroCluster({ input: o.input, slot }).mount(bl); this.titles = new Titles().mount(over); this.edges = new EdgeMarks({ def: o.def, slot, project, notice: o.notice, corners: () => [tl, tr, bl, ...(this.touch ? [this.touch.tile('q'), this.touch.tile('r'), this.touch.tile('dash')] : [])] }).mount(world);
-    this.menu = new PlotMenu({ input: o.input, slot, def: o.def, send, project, onPreview: (p) => o.onPreview(0, p), payAtOnce }).mount(world); this.lampMenu = new LampMenu({ input: o.input, slot, def: o.def, send, project, payAtOnce }).mount(world);
-    this.hints = new Hints({ store: o.store, input: o.input, def: o.def, slot, project, places: { bell: () => this.next.button, tile: (a) => (this.touch && this.kindNow === 'touch' ? this.touch.tile(a) : this.cluster.tile(a)), busy: () => this.menuOpen, card: () => this.titles.cardUp, reading: () => this.slips.reading, tag: () => this.menu.plate, thumb: () => this.kindNow === 'touch', notices: () => this.edges.notices } }).mount(over);
+    const at = { project, ground: (x: number, z: number) => o.def.height(x, z), panels: () => this.edges.panels };
+    this.menu = new PlotMenu({ input: o.input, slot, def: o.def, send, world: at, project, onPreview: (p) => o.onPreview(0, p), payAtOnce }).mount(world); this.lampMenu = new LampMenu({ input: o.input, slot, def: o.def, send, world: at, project, payAtOnce }).mount(world);
+    this.hints = new Hints({ store: o.store, input: o.input, def: o.def, slot, project, places: { bell: () => this.next.button, tile: (a) => (this.touch && this.kindNow === 'touch' ? this.touch.tile(a) : this.cluster.tile(a)), busy: () => this.menuOpen || this.lampMenu.reading, card: () => this.titles.cardUp, reading: () => this.slips.reading, tag: () => this.menu.plate, thumb: () => this.kindNow === 'touch', notices: () => this.edges.notices } }).mount(over);
     this.draft = new DraftView({ input: o.input, slot, send, perks: () => o.store.profile.perks }).mount(this.root);
   }
   protected onDispose(): void { this.off(); for (const v of this.parts()) v?.dispose(); }
@@ -108,8 +109,8 @@ export class Hud extends View {
       case 'flare': this.titles.show(t(S.lamp.flare), t(S.lamp.flareSub), 'warn', 2600); break;
       case 'mechwarn': { const d = this.o.def.mechs[e.index]; if (d?.kind === 'periodic') this.explain(d); break; }
       case 'spawn': this.met(e.type); break;
-      case 'steal': this.slips.text('steal', 'thief', t(S.hud.stole, { n: Math.round(e.value) }), 4, 'bad'); replay(this.coins, 'nope'); break;
-      case 'escaped': this.slips.text('steal', 'thief', t(S.hud.escaped, { n: Math.round(e.value) }), 4.5, 'bad'); break;
+      case 'steal': this.slips.text('steal', 'thief', t(Math.round(e.value) === 1 ? S.hud.stoleOne : S.hud.stole, { n: Math.round(e.value) }), 4, 'bad'); replay(this.coins, 'nope'); break;
+      case 'escaped': this.slips.text('steal', 'thief', t(Math.round(e.value) === 1 ? S.hud.escapedOne : S.hud.escaped, { n: Math.round(e.value) }), 4.5, 'bad'); break;
       case 'jam': { const n = tower(e.tower); if (n) this.slips.text('jam' + e.tower, JAM_ICON[e.kind || 'knock'], t(S.jammed[e.kind || 'knock'], { tower: n }), 3.4, 'bad'); break; }
       case 'free': if (e.by >= 0) { const n = tower(e.tower); if (n) this.slips.text('jam' + e.tower, 'wrench', mine(e.by) ? t(S.hud.freed, { tower: n }) : t(S.hud.freedBy, { name: who(e.by), tower: n }), 2.4, 'good'); } break;
       case 'broke': this.slips.text('broke', 'warn', t(S.hud.broke), 3.2, 'bad'); break;
