@@ -132,10 +132,12 @@ export class HeroFigure {
   /** ends a held performance */ stop(name: PerfName): void { if (this.perf?.name === name) { const s = this.spec.perf[name] ?? GENERIC[name]!; if (s.hold) this.perf = null; } }
   kick(v: number): void { this.sq.v += v; }
   /** the running performance passes second x in this very frame */ cue(x: number): boolean { return !!this.perf && this.perf.t0 < x && this.perf.t >= x; }
+  /** the blade meets something: it sticks for a moment and then makes up for it. Once per stroke; seconds */ bite(s: number): void { if (this.bitten) return; this.bitten = true; this.biteT = s; } private bitten = false; private biteT = 0; private held = 0; private age0 = 0;
   get rootY(): number { return this.object.position.y; }
 
   update(dt: number, i: FigInput): void {
     dt = Math.min(Math.max(dt, 1e-5), 0.08); this.t += dt; const k = this.pose; this.want = null; this.wink = 0; this.gaze = null; this.wide = this.long = 1;
+    if (i.shotAge < this.age0) { this.held = this.biteT = 0; this.bitten = false; } this.age0 = i.shotAge; if (this.biteT > 0) { this.held += Math.min(dt, this.biteT); this.biteT -= dt; } else this.held = Math.max(0, this.held - dt * 0.5); if (this.held > 0) i.shotAge = Math.max(0, i.shotAge - this.held);
     // ---- state weights
     this.mv = damp(this.mv, i.moving, 13, dt); const mv = this.mv;
     const wantAim = !i.pouring && (i.hasTarget || i.shotAge < Math.min(0.5, i.shotPeriod)); this.aimW = damp(this.aimW, wantAim ? 1 : 0, wantAim ? 16 : 4.5, dt); if (i.shotAge < 0.05) this.aimW = Math.max(this.aimW, 0.9);

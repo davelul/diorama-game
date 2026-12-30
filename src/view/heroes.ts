@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { detail } from '@/core/detail';
 import { clamp, clamp01, damp, lerp, lerpAngle, wrapAngle } from '@/core/math';
 import { HF, type Hero, type HeroId, type SimEvent } from '@/sim/types';
+import { SWING_HIT } from '@/content/heroes';
 import type { LogicalLight } from '@/render/lights';
 import { setBend } from '@/kit/grass';
 import { HeroFigure, heroes, idleInput, PLAYER_COLORS, type FigInput, type PerfName } from './figures';
@@ -30,6 +31,8 @@ class Actor {
     this.fig.uniforms.uFx.value.w = 0.13; this.fig.ground = (x, z) => ctx.y(x, z) - this.y;
   }
   play(name: PerfName, dir = 0): void { this.fig.play(name, dir); }
+  /** Saga's stroke lands on something near her: the blade sticks for three frames, five for the heavy one */
+  bite(x: number, z: number): void { const n = this.i.step, t = this.i.shotAge; if (this.hero !== 'saga' || !n || t < SWING_HIT[n] - 0.03 || t > SWING_HIT[n] + 0.1 || Math.hypot(x - this.lx, z - this.lz) > 5.5) return; this.fig.bite(n === 3 ? 0.080 : 0.048); if (n === 3) this.fig.kick(-0.8); }
   cheer(delay: number): void { this.cheerAt = delay; }
   /** somebody got to the Lamp: everyone looks over there, but nobody jumps at every single blow */
   startle(dir: number, now: number): void { if (now - this.startled > 2.4 || now < this.startled) { this.startled = now; this.fig.play('startle', dir); } }
@@ -81,6 +84,7 @@ export function createHeroes(ctx: ViewCtx): ViewSystem {
       switch (e.e) {
         case 'q': case 'r': actors.get(e.by)?.play(e.e, e.dir); break;
         case 'swing': { const a = actors.get(e.by); if (a) { a.up = e.up; a.full = e.arc > 3; } break; }
+        case 'hit': if (e.src === 'blade') actors.forEach((a) => a.bite(e.x, e.z)); break;
         case 'burst': if (e.kind === 'shards') actors.get(e.by)?.play('mend'); break;
         case 'build': case 'upgrade': actors.get(e.by)?.play('build'); break;
         case 'charm': actors.get(e.by)?.cheer(0.15); break;

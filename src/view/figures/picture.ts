@@ -26,8 +26,9 @@ export const PICTURES: Record<HeroId, { face: PictureOpts; q: PictureOpts; r: Pi
   tinn: { face: face({ expr: 'proud', span: 1.02, eyes: [0.49, 0.66] }), q: cut({ pose: 'q', t: 0.8, eyes: [0.30, 0.56], expr: 'shout' }), r: cut({ pose: 'r', t: 0.6, eyes: [0.30, 0.56], expr: 'determined' }) },
   flint: { face: face({ expr: 'smirk', span: 1.02, eyes: [0.49, 0.64] }), q: cut({ pose: 'q', t: 0.8, span: 0.70, eyes: [0.30, 0.58], expr: 'joy' }), r: cut({ pose: 'r', t: 0.9, span: 0.70, eyes: [0.30, 0.58], expr: 'shout' }) },
   naal: { face: face({ expr: 'smirk', span: 0.90, eyes: [0.51, 0.58] }), q: cut({ pose: 'q', t: 0.2 }), r: cut({ pose: 'r', t: 1.3, pitch: -4, expr: 'smirk' }) },
-  saga: { face: face({ expr: 'proud', t: 0.6, span: 0.88, eyes: [0.50, 0.57] }), q: cut({ pose: 'swing1', t: 0.02, yaw: 30, span: 0.70, turn: 0 }), r: cut({ pose: 'mend', t: 0.62, yaw: 22, pitch: -4, span: 0.68, expr: 'shout' }) },
-  rune: { face: face({ expr: 'smirk', t: 0.6, span: 1.12, eyes: [0.50, 0.70] }), q: cut({ pose: 'q', t: 0.15, yaw: 24, span: 0.78, eyes: [0.30, 0.60] }), r: cut({ pose: 'r', t: 0.66, yaw: 28, pitch: -6, span: 0.78, eyes: [0.30, 0.60], expr: 'shout' }) },
+  // hers turns a little the other way: the mended side belongs in the picture
+  saga: { face: face({ expr: 'happy', t: 0.6, yaw: -6, gaze: [0.6, 0.1], span: 0.88, eyes: [0.50, 0.57] }), q: cut({ pose: 'q', t: 0.17, yaw: 32, pitch: -8, span: 0.78, turn: 0, eyes: [0.30, 0.46], expr: 'shout' }), r: cut({ pose: 'idle', t: 5.0, yaw: -12, pitch: -4, span: 0.72 }) },
+  rune: { face: face({ expr: 'smirk', t: 0.6, yaw: 18, span: 1.14, eyes: [0.53, 0.70] }), q: cut({ pose: 'q', t: 0.3, yaw: -16, pitch: -8, span: 0.80, eyes: [0.30, 0.60] }), r: cut({ pose: 'r', t: 0.66, yaw: 28, pitch: -6, span: 0.78, eyes: [0.30, 0.60], expr: 'shout' }) },
 };
 
 /** noon in a bright room */
