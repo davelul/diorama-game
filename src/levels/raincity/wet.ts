@@ -21,13 +21,13 @@ vec4 ribbon(vec3 p, float w, float cut){
   float a = textureLod(tMirror, uv, 0.0).a; vec2 e = smoothstep(vec2(0.0), vec2(0.03), uv)*smoothstep(vec2(1.0), vec2(0.97), uv);
   float l = max(m.r, max(m.g, m.b)); if (l < 0.02) return vec4(0.0, 0.0, 0.0, a); vec3 hue = m/l; hue = mix(hue, hue*hue, 0.45);
   // two flat tones that pale along the tail; near the light the brush never lifts, far out it leaves a few long gaps
-  float near = smoothstep(0.10, 1.25, l), s = (0.36*celStep(0.14, l, 0.03) + 0.50*celStep(0.80, l, 0.06))*mix(0.42, 1.0, near)*celStep(mix(0.15, -1.6, near), cut, 0.05); return vec4(hue*s*e.x*e.y, a);
+  float near = smoothstep(0.10, 1.25, l), s = (0.36*celStep(0.10, l, 0.03) + 0.50*celStep(0.80, l, 0.06))*mix(0.30, 1.0, near)*celStep(mix(0.15, -1.6, near), cut, 0.05); return vec4(hue*s*e.x*e.y, a);
 }
 `;
 /** The ground's own skin: opts out of the general wetness, does everything itself. */
 export function streetSkin(paint: THREE.Texture, field: THREE.Texture, mirror: Mirror, ...more: Patch[]): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, name: 'street' }); Object.assign(m.userData, { ink: 0, noWet: true, noCaustics: true });
-  return patchMaterial(m, { key: 'rc-street3', uniforms: { ...mirror.uniforms, tPave: { value: paint }, tField: { value: field }, uRain: U.uRain }, fragPars: /* glsl */`${RIBBON_GLSL}
+  return patchMaterial(m, { key: 'rc-street4', uniforms: { ...mirror.uniforms, tPave: { value: paint }, tField: { value: field }, uRain: U.uRain }, fragPars: /* glsl */`${RIBBON_GLSL}
       uniform sampler2D tPave, tField; uniform float uRain; vec4 rcF = vec4(0.0); float rcPool = 0.0;
       float rcHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }
       /** drawn rings where drops strike */
@@ -43,8 +43,8 @@ export function streetSkin(paint: THREE.Texture, field: THREE.Texture, mirror: M
       float z_ = vWPos.z, x_ = vWPos.x, tn_ = uTime, w_ = sin(z_*2.7 + x_*0.5 + tn_*0.95)*0.68 + sin(z_*5.9 - x_*0.9 - tn_*1.5)*0.32; float in_ = clamp(uWetness*1.4 - 0.35, 0.0, 1.0);
       // on stone the far end of a ribbon breaks into long strokes, on the street everything is fainter, in a puddle it is whole
       float st_ = 0.72*sin(z_*2.6 + 1.5*sin(x_*0.8 + z_*0.25) + tn_*0.4) + 0.28*sin(z_*1.3 - x_*0.4 - tn_*0.25);
-      vec4 r_ = ribbon(vWPos, w_*mix(0.20, 0.11, rcPool), mix(st_, 2.0, rcPool));
-      reflectedLight.indirectSpecular += r_.rgb*mix(mix(0.70, 0.34, rcF.g), 1.0, rcPool)*in_*uNight;
+      vec4 r_ = ribbon(vWPos, w_*mix(0.15, 0.10, rcPool), mix(st_, 2.0, rcPool));
+      reflectedLight.indirectSpecular += r_.rgb*mix(mix(0.72, 0.27, rcF.g), 1.0, rcPool)*in_*uNight;
       vec3 sky_ = celDeep(uCelSky)*mix(0.60, 0.42, uNight), low_ = sky_*vec3(0.34, 0.42, 0.52); float hs_ = celStep(0.28, r_.a, 0.03), sheen_ = celStep(0.55, sin(x_*0.55 + z_*0.9 + 0.5*sin(x_*0.8)), 0.02)*(1.0 - hs_);
       vec3 pool_ = mix(sky_*mix(0.84, 1.0, sheen_), low_, hs_); float edge_ = rcF.r - 0.5 - 0.16*(1.0 - uWetness), rim_ = (1.0 - celStep(0.032, edge_, 0.004));
       pool_ += uCelGlint*rim_*0.16;
