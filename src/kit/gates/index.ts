@@ -37,12 +37,16 @@ export interface Gate {
 export interface GateSet { group: THREE.Group; gates: Gate[]; tris: number; update(dt: number, t: number, night: number): void; dispose(): void }
 export interface GateOpts { /** for every gate */ all?: Partial<GateLook>; /** per gate: roads first, then air routes */ looks?: (Partial<GateLook> | undefined)[]; /** ground the stones stand on; default def.height */ ground?: (x: number, z: number) => number; /** level art has its own model for these: only dark, eyes and sign are made */ own?: number[]; /** where the audience sits, radians (0 = +Z); signposts look there. Default the level's camera */ face?: number }
 
-/** Everything that would hang over the edge of the slab is cut flush with it. */
-function trim(group: THREE.Group, b: Bounds): void {
-  const e = 0.02, v = new THREE.Vector3(); group.updateMatrixWorld(true); group.traverse((o) => {
-    const m = o as THREE.Mesh; if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh) return; const p = m.geometry.getAttribute('position') as THREE.BufferAttribute, inv = m.matrixWorld.clone().invert(); let any = false;
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); let d = edgeDistance(b, v.x, v.z); if (d <= -0.01) continue; for (let k = 0; k < 3 && d > -0.01; k++) { const gx = (edgeDistance(b, v.x + e, v.z) - edgeDistance(b, v.x - e, v.z)) / (2 * e), gz = (edgeDistance(b, v.x, v.z + e) - edgeDistance(b, v.x, v.z - e)) / (2 * e); v.x -= gx * (d + 0.01); v.z -= gz * (d + 0.01); d = edgeDistance(b, v.x, v.z); } v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z); any = true; }
-    if (any) { p.needsUpdate = true; m.geometry.computeBoundingSphere(); m.geometry.computeBoundingBox(); }
+/** Everything that would hang over the edge of the slab is cut flush with it: just inside the skin of its side, so nothing shows through below ground, with a face that looks outward. */
+function trim(group: THREE.Group, b: Bounds, gap = 0.08): void {
+  const e = 0.02, v = new THREE.Vector3(), n = new THREE.Vector3(); group.updateMatrixWorld(true); group.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh) return; const p = m.geometry.getAttribute('position') as THREE.BufferAttribute, nr = m.geometry.getAttribute('normal') as THREE.BufferAttribute | undefined, inv = m.matrixWorld.clone().invert(); let any = false;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const d0 = edgeDistance(b, v.x, v.z); let d = d0; if (d <= -gap) continue;
+      for (let k = 0; k < 3 && d > -gap; k++) { n.set((edgeDistance(b, v.x + e, v.z) - edgeDistance(b, v.x - e, v.z)) / (2 * e), 0, (edgeDistance(b, v.x, v.z + e) - edgeDistance(b, v.x, v.z - e)) / (2 * e)); v.addScaledVector(n, -(d + gap)); d = edgeDistance(b, v.x, v.z); }
+      v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z); any = true; if (nr && d0 > 0.05) { n.normalize().transformDirection(inv); nr.setXYZ(i, n.x, n.y, n.z); }
+    }
+    if (any) { p.needsUpdate = true; if (nr) nr.needsUpdate = true; m.geometry.computeBoundingSphere(); m.geometry.computeBoundingBox(); }
   });
 }
 

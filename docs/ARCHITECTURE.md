@@ -46,6 +46,7 @@ The sun shadow map is in two parts (`src/render/shadows.ts`): what stands still 
 | water, waterfalls, streams, lava, caustics | water | `src/render/water/**`, `docs/kit-water.md` |
 | material library, geometry toolkit, building & prop kit | kit | `src/kit/{textures,materials,batch,geo,build,props,index}*`, `docs/kit-build.md` |
 | terrain, slab edge, plinth, roads, vegetation | land | `src/kit/{terrain,plinth,flora,grass,trees,rocks}*`, `docs/kit-land.md` |
+| gates: openings pests come out of, their life, how pests leave the dark | gates | `src/kit/gates/**`, `src/view/gates*.ts`, `src/labs/gates.ts`, `docs/LEVELS.md` "Gates" |
 | rules, content, balance | sim | `src/sim/*` (not `path.ts` signature), `src/content/**`, `tests/sim*` , `tools/balance*` |
 | pest models & animation | pests | `src/view/enemies*`, `src/view/pests/**` |
 | hero, soldier models & animation | heroes | `src/view/{heroes,soldiers}*`, `src/view/figures/**` |
