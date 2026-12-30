@@ -49,8 +49,8 @@ export class Showcase {
   take(id: LevelId): LevelArt | null {
     if (this.work || this.level !== id || !this.art || this.made !== this.engine.quality.name) return null; const art = this.art; this.want = null; this.dropFigure(); this.figWant = null; this.engine.camera.clearViewOffset(); this.art = null; this.def = null; this.level = null; return art;
   }
-  /** … and get it back afterwards. */
-  adopt(def: LevelDef, art: LevelArt): void { this.want = null; this.clearLevel(); this.hold(def, art); setTimeout(() => { if (this.art === art) void this.warm(); }); }
+  /** … and get it back afterwards. Its shaders have been in use all along, and so have those of the figures: nothing to make anew. */
+  adopt(def: LevelDef, art: LevelArt): void { this.want = null; this.clearLevel(); this.hold(def, art); }
   /** the picture that hangs there when nothing stands on the plinth, a path under public/ */
   cloth = ''; private sheet: HTMLElement | null = null; private hung = '';
   private hang(): void {
