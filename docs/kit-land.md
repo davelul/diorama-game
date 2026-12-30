@@ -63,7 +63,7 @@ export const buildArt: ArtBuilder = ({ def, engine, rng }) => {
 
 ## Slab and plinth — `buildPlinth(engine, def, opts)`
 
-`strata`: `loam forest sand snow ice basalt coral jungle wood`, or your own list (max 5) `{ tex, thick, tint, flat 0..1, out, dry, glow }` from the surface down. `depth` (2.4), `relief` (1), `wood`: `walnut oak ebony mahogany ash painted` (+ `paint` colour), `metal`: `brass silver copper`; `embed: { stones, roots, fossils, stoneTint } | false` (stones, roots and ammonites showing in the cut; on by default, stones take the tint of their bed and skip beds with a `color`), `plate: false` to omit the nameplate. The plate engraves `def.name` / `def.place` and follows the language. Returns `{ group, baseY, tableY, reach }`. The water area draws the water's own cut edge; the strata show the seabed below it.
+`strata`: `loam forest sand snow ice basalt coral jungle wood`, or your own list (max 5) `{ tex, thick, tint, flat 0..1, out, dry, glow }` from the surface down. `depth` (2.4), `relief` (1; `wood` 0.1), `wood`: `walnut oak ebony mahogany ash painted` (+ `paint` colour), `metal`: `brass silver copper`; `embed: { stones, roots, fossils, stoneTint } | false` (stones, roots and ammonites showing in the cut; on by default, stones take the tint of their bed and skip beds with a `color`), `plate: false` to omit the nameplate. The plate engraves `def.name` / `def.place` and follows the language. Returns `{ group, baseY, tableY, reach }`. The water area draws the water's own cut edge; the strata show the seabed below it.
 
 ## Grass and field crops — `buildGrass(engine, def, opts)`
 
@@ -144,5 +144,7 @@ Snow or moss on trees and rocks (`snow`, `moss`, `top`) has a matching switch fo
 | tree lod 0 / 1 / 2 | 2–5 k / 1–2 k / 0.4–1 k (bamboo 8 k / 4 k / 0.7 k) | 1 per variant, plus 1 in the shadow pass |
 | flower clump lod 0 / 1 / 2 | 1–2 k / 0.5–0.8 k / 0.15–0.5 k (lupin more) | 1 per variant |
 | boulder / cliff unit | 0.2–0.3 k / 1–4.5 k | 1 per variant |
+
+The dressed testbed, everything above plus water: 168 draw calls and 1.84 M triangles for one whole frame, all passes.
 
 Cut draw calls with `variants: 2`; cut triangles with `lod: 2`. Rough ceiling per level: 60 large trees, 250 small plants, 60 rocks.

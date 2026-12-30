@@ -120,7 +120,7 @@ function nameplate(def: LevelDef, mat: THREE.MeshStandardMaterial, curve: number
 export function buildPlinth(engine: Engine, def: LevelDef, o: PlinthOpts = {}): Plinth {
   const f = landOf(def), rim = rimOf(f), g = new THREE.Group(); let lo = 1e9, front = 0, nf = 0; for (const r of rim) { lo = Math.min(lo, r.y); if (r.nz > 0.7) { front += r.y; nf++; } } front = nf ? front / nf : lo;
   const baseY = Math.min(lo - 0.7, front - (o.depth ?? 2.4)); const strata: Stratum[] = typeof o.strata === 'object' ? o.strata : STRATA[o.strata ?? 'loam'];
-  const wall = buildStrata(engine, f, rim, baseY, strata, o.relief ?? 1); g.add(wall); if (o.embed !== false) g.add(buildEmbeds(engine, wall, strata, STRATA_ROWS, perimeter(def.bounds), def.id, o.embed));
+  const wall = buildStrata(engine, f, rim, baseY, strata, o.relief ?? (o.strata === 'wood' ? 0.1 : 1)); g.add(wall); if (o.embed !== false) g.add(buildEmbeds(engine, wall, strata, STRATA_ROWS, perimeter(def.bounds), def.id, o.embed));
   const sw = sweep(def, baseY); const boards = def.bounds.type === 'rect' ? 4 : 6; const wood = new THREE.Mesh(sw.geo, woodMaterial(o.wood ?? 'walnut', sw.per, boards, o.paint)); wood.castShadow = wood.receiveShadow = true; wood.name = 'plinth'; g.add(wood);
   const metal = plateMetal(o.metal); const disposers: (() => void)[] = [() => { wall.geometry.dispose(); (wall.material as THREE.Material).dispose(); sw.geo.dispose(); (wood.material as THREE.Material).dispose(); metal.dispose(); }];
   const fz = def.bounds.type === 'rect' ? def.bounds.hz : def.bounds.r;
