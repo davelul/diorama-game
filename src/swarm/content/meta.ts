@@ -30,7 +30,7 @@ export const META: MetaDef[] = [
   M('skip', 2, 3, 150, 2.4, l('No, Thank You', 'Nei takk'), l('One more hand per step that may be passed over, for a little light instead.', 'Én hånd til per trinn som kan stå over, mot litt lys i stedet.')),
   M('packed', 2, 3, 400, 2.8, l('Packed Bag', 'Ferdigpakket'), l('Begin with a keepsake of your choice: out of two, three, then four.', 'Begynn med et tilbehør etter eget valg: av to, tre, så fire.')),
   M('haggle', 2, 4, 180, 2.6, l('Friend of the Magpie', 'Skjæras venn'), l('The stall is 10 % cheaper per step.', 'Boden er 10 % billigere per trinn.')),
-  M('window', 2, 5, 220, 2.6, l('Open Window', 'Åpent vindu'), l('6 % more pests per step, tougher ones, and more of everything they leave.', '6 % flere skadedyr per trinn, seigere, og mer av alt de legger igjen.'), (s, n) => { s.curse += 0.06 * n; }),
+  M('window', 2, 5, 220, 2.6, l('Open Window', 'Åpent vindu'), l('6 % more pests per step, and glimmers and gold count for 6 % more.', '6 % flere skadedyr per trinn, og glimt og gull teller 6 % mer.'), (s, n) => { s.curse += 0.06 * n; s.growth += 0.06 * n; s.greed += 0.06 * n; }),
   M('fourth', 2, 1, 20000, 1, l('Wider Table', 'Bredere bord'), l('Four cards in every hand.', 'Fire kort i hver hånd.')),
   M('extra', 2, 1, 50000, 1, l('One for Luck', 'Én for sikkerhets skyld'), l('One more of everything that is thrown, shot or sent.', 'Én til av alt som kastes, skytes eller sendes.'), (s) => { s.amount += 1; }),
 ];

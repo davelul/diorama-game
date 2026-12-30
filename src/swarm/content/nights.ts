@@ -7,10 +7,13 @@ import { VOWS_BY } from './vows';
 
 // ------------------------------------------------------------------------------------------------ the course of a night
 /** heads to keep up and how many a second may come, by minute (alone, night 1) */
-export const HEADS = [18, 30, 46, 64, 82, 98, 124, 155, 185, 210, 230, 250, 270, 285, 295, 300];
-export const RATE = [1.5, 2.1, 2.7, 3.6, 4.6, 5.4, 7, 9, 12, 14, 16, 18, 20, 21, 22, 23];
-/** how tough at this minute: a beetle's health times this */ export const toughness = (min: number): number => (min <= 15 ? 1 + 0.35 * min + 0.03 * min * min + 0.025 * min ** 3 : 97.4 * 1.17 ** (min - 15));
-/** how hard they hit */ export const bite = (min: number): number => Math.min(1, 0.5 + min * 0.1) + Math.min(1.5, min * 0.1) + Math.max(0, min - 15) * 0.09;
+export const HEADS = [18, 30, 46, 64, 82, 96, 118, 152, 195, 232, 252, 265, 275, 285, 295, 300];
+export const RATE = [1.5, 2.1, 2.7, 3.6, 4.6, 5.4, 7, 9.5, 13.5, 17, 18.5, 19.5, 20.5, 21, 22, 23];
+/** how tough at this minute: a beetle's health times this. Gentle until the first evolutions, then it follows them up. */ const TOUGH = [1, 1.4, 1.95, 2.75, 4, 6, 9.2, 14.5, 22.5, 33, 45, 57, 69, 80, 89, 97.4];
+export const toughness = (min: number): number => (min <= 15 ? curve(TOUGH, min) : 97.4 * 1.17 ** (min - 15));
+/** how hard they hit */ export const bite = (min: number): number => Math.min(1, 0.5 + min * 0.1) + Math.min(1.5, min * 0.1) + Math.min(0.42, Math.max(0, min - 8) * 0.07) + Math.max(0, min - 15) * 0.09;
+/** something to do between the first great pest and the seventh minute, whatever else happens: one that has not been there yet tonight. In seconds; `last` = even if the great one still stands. */
+export const ERRAND: { from: number; last: number; of: SwarmEventId[] } = { from: 332, last: 385, of: ['siege', 'hunt', 'thief'] };
 export const curve = (t: readonly number[], min: number): number => { const i = Math.min(t.length - 1, Math.floor(min)), j = Math.min(t.length - 1, i + 1); return t[i] + (t[j] - t[i]) * Math.min(1, min - i); };
 /** glimmers from level n to n + 1, alone */
 export const xpNeed = (n: number): number => (n < 2 ? 6 : n <= 10 ? 2 + (n - 1) * 17 : n <= 17 ? 155 + (n - 10) * 35 : 400 + (n - 17) * 32);

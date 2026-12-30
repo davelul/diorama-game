@@ -34,6 +34,7 @@ export const PESTS: Record<EnemyId, PestDef> = {
 };
 /** A fine specimen: larger, tougher, carries a chest. Heavy ones grow less. */
 /** nobody walks faster than this, however late it is: a figure can always walk away (rushes, which are announced, are another matter) */ export const FASTEST = 5.2;
+/** announced blows (lanes and circles) of ordinary pests at one figure: so many at a time, one more from `late` on, and at least `gap` seconds between two */ export const AIMS = { most: 3, late: 720, gap: 0.35 };
 export const FINE = { hp: 9, heavyHp: 3.2, scale: 1.55, heavyScale: 1.25, dmg: 1.35, speed: 1.06, mass: 3, xp: 8, cc: 0.6 };
 /** The golden thief. */ export const THIEF = { hp: 16, scale: 1.3, speed: 1.25, gold: 60 };
 /** Whoever winds up for one of these has made up their mind: a straight line, so fast (units a second), for so long (seconds). Guests' screens (net/foes.ts) reckon with the same table. */

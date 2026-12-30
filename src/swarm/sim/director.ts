@@ -1,6 +1,7 @@
 /** Directs the night: who comes when and from where, formations, fine specimens, bosses, things that happen, dawn. The plan stands in content/nights.ts. */
-import { BOSS_AT, CASTS, DAWN, DAYLIGHT, curve, ELITE_EVERY, ELITE_FROM, EVENT_EVERY, EVENT_FROM, EVENTS, HEADS, RATE, bite, toughness, xpNeed, type NightRules, type Shape } from '../content/nights';
+import { BOSS_AT, CASTS, ERRAND, DAWN, DAYLIGHT, curve, ELITE_EVERY, ELITE_FROM, EVENT_EVERY, EVENT_FROM, EVENTS, HEADS, RATE, bite, toughness, xpNeed, type NightRules, type Shape } from '../content/nights';
 import { PESTS } from '../content/pests';
+import { temperOf } from './bosses';
 import { FF, type EnemyId, type SwarmEventId } from '../types';
 import type { Heroes } from './heroes';
 import type { Mob, SpawnOpts, World } from './world';
@@ -13,17 +14,17 @@ import type { Mob, SpawnOpts, World } from './world';
 /** who there is most of */ const most = (l: Partial<Record<EnemyId, number>>): EnemyId => (Object.keys(l) as EnemyId[]).reduce((a, b) => (l[b]! > l[a]! ? b : a));
 
 export class Director {
-  private acc = 0; private formT = 26; private eliteT = ELITE_FROM; eventT = EVENT_FROM; bossN = 0; private warned = false; private readonly plans: { t: number; f: () => void }[] = []; private last: SwarmEventId | '' = ''; private hunted: Mob[] = []; private thiefM: Mob | null = null; private stallId = -1; private readonly seen = new Set<SwarmEventId>(); private lullT = 0; private again = 0;
+  private acc = 0; private formT = 26; private eliteT = ELITE_FROM; eventT = EVENT_FROM; bossN = 0; private warned = false; private readonly plans: { t: number; f: () => void }[] = []; private last: SwarmEventId | '' = ''; private hunted: Mob[] = []; private thiefM: Mob | null = null; private stallId = -1; private readonly seen = new Set<SwarmEventId>(); private lullT = 0; private again = 0; /** the errand between the first boss and the seventh minute has been handed out */ private extra = false;
   private readonly yaw: number; readonly cast; private readonly spot = { x: 0, z: 0, ok: false };
   constructor(readonly w: World, readonly rules: NightRules, readonly heroes: Heroes) { this.cast = CASTS[w.state.stage]; this.yaw = (w.stage.camera?.yaw ?? 0) * Math.PI / 180; this.eliteT /= rules.elites; w.visit = (slot, n) => this.rouse(slot, n); }
   rouse(slot: number, n: number): void { for (let i = 0; i < n; i++) this.come(this.any(), {}, slot); }
   /** minutes into the night */ get min(): number { return this.w.state.time / 60; }
   /** minutes for the choice of who comes */ private get castMin(): number { return Math.min(14.9, this.min + (this.min < 14 ? this.rules.early * Math.min(1, this.min / 2) : 0)); }
   get party(): number { let n = 0; for (const h of this.w.heroes) if (h.here) n++; return Math.max(1, Math.min(4, n)); }
-  private get curse(): number { let k = 0; for (const h of this.w.heroes) if (h.here) k += h.h.stats.curse; return k / this.party; }
+  /** so many times the usual crowd; what each of them carries adds up */ private get curse(): number { let k = 1; for (const h of this.w.heroes) if (h.here) k += h.h.stats.curse - 1; return k; }
   private plan(delay: number, f: () => void): void { this.plans.push({ t: this.w.now + delay, f }); }
   /** the factors of this hour */
-  tune(): void { const w = this.w, m = this.min, n = this.party - 1, c = this.curse; w.hpK = toughness(m) * this.rules.hp * HP_BY[n] * (0.6 + 0.4 * c); w.dmgK = bite(m) * this.rules.dmg; w.speedK = this.rules.speed * (1.1 + Math.min(0.4, m * 0.032) + Math.max(0, m - 15) * 0.012); w.armourK = 1 + m * 0.42; }
+  tune(): void { const w = this.w, m = this.min, n = this.party - 1; w.hpK = toughness(m) * this.rules.hp * HP_BY[n]; w.dmgK = bite(m) * this.rules.dmg; w.speedK = this.rules.speed * (1.1 + Math.min(0.4, m * 0.032) + Math.max(0, m - 15) * 0.012); w.armourK = 1 + m * 0.42; }
   private pick(l: Partial<Record<EnemyId, number>>): EnemyId { let t = 0; const ks = Object.keys(l) as EnemyId[]; for (const k of ks) t += l[k]!; let r = this.w.rng.next() * t; for (const k of ks) if ((r -= l[k]!) <= 0) return k; return ks[0]; }
   /** somebody of this hour, now and then of the hour before */ any(): EnemyId { const c = this.cast.mix, i = Math.min(c.length - 1, Math.floor(this.castMin)); return this.pick(c[i > 0 && this.w.rng.next() < 0.2 ? i - 1 : i]); }
   fine(): EnemyId { return this.w.rng.pick(this.cast.fine[Math.min(2, Math.floor(this.min / 5))]); }
@@ -46,11 +47,12 @@ export class Director {
     if (s.mode !== 'endless' && t > DAWN + DAYLIGHT.after && Math.floor(t) !== Math.floor(t - dt)) for (const m of w.mobs) if (m.boss && !m.dead) w.hurt(m, m.f.maxHp * DAYLIGHT.share, { by: -1, src: 'event', pure: true });
     if (s.event) this.during(dt); if (!going) return; const m = Math.min(15, this.min), fight = s.bosses.length > 0;
     if (s.event !== 'calm') {
-      const c = 0.5 + 0.5 * this.curse, heads = Math.min(CAP[n], curve(HEADS, m) * HEADS_BY[n] * r.heads * c * (fight ? 0.6 : 1) * (this.min > 15 ? 1.1 : 1)), rate = curve(RATE, m) * HEADS_BY[n] * r.rate * c * (fight ? 0.6 : 1) * (s.event === 'eclipse' ? 1.25 : 1) + Math.max(0, heads - s.foes.length) * REFILL * (fight ? 0.5 : 1);
+      const c = this.curse, heads = Math.min(CAP[3], CAP[n] * c, curve(HEADS, m) * HEADS_BY[n] * r.heads * c * (fight ? this.bossN > 1 ? 0.6 : 0.75 : 1) * (this.min > 15 ? 1.1 : 1)), rate = curve(RATE, m) * HEADS_BY[n] * r.rate * c * (fight ? 0.6 : 1) * (s.event === 'eclipse' ? 1.25 : 1) + Math.max(0, heads - s.foes.length) * REFILL * (fight ? 0.5 : 1);
       this.acc = Math.min(8, this.acc + rate * dt); while (this.acc >= 1) { this.acc--; if (s.foes.length < heads) this.come(this.any()); }
       if ((this.formT -= dt) <= 0) { this.formT = w.rng.range(17, 25) * (m > 10 ? 0.55 : m > 6 ? 0.7 : 1) / Math.sqrt(r.rate); if (!fight) for (let i = m > 11 ? 2 : 1; i > 0; i--) if (s.foes.length < CAP[n] - 20) this.formation(); }
       if ((this.eliteT -= dt) <= 0) { this.eliteT = ELITE_EVERY / r.elites * w.rng.range(0.85, 1.15); this.elite(); }
     }
+    if (!this.extra && t > ERRAND.from && !s.event && (!fight || t > ERRAND.last)) { this.extra = true; const l = ERRAND.of.filter((id) => !this.seen.has(id)), id = w.rng.pick(l.length ? l : ERRAND.of); this.eventT = Math.max(this.eventT, EVENTS[id].dur + 35); this.start(id); }
     const next = BOSS_AT[this.bossN]; if (!s.event && (this.eventT -= dt * r.events) <= 0) { if ((next !== undefined && next - r.bossSoon - t < 22) || fight) this.eventT = 12; else { this.eventT = w.rng.range(EVENT_EVERY[0], EVENT_EVERY[1]); this.start(this.choose()); } }
     if (next !== undefined) { const at = next - (this.bossN < 2 ? r.bossSoon : 0); if (t >= at - 4 && !this.warned) { this.warned = true; w.emit({ e: 'warn', what: 'boss', type: this.cast.bosses[this.bossN], dur: 4 }); } if (t >= at) { this.warned = false; this.boss(this.bossN++); } }
     else if (s.mode === 'endless' && t >= this.again) { if (this.again) this.boss(3); this.again = Math.max(t, 900) + 150; }
@@ -61,8 +63,8 @@ export class Director {
   /** 0, 1, 2 = the three of the night (2 is the great one); more = those who come after dawn */
   boss(i: number, type?: EnemyId): void {
     const w = this.w, n = this.party - 1, great = i >= 2, kind = type ?? (i > 2 ? w.rng.pick(['spider', 'centipede', 'mouse', 'hawkmoth'] as const) : this.cast.bosses[i]), slot = this.anyone(), h = w.heroes[slot].h;
-    const put = (k: EnemyId, hp: number, a?: number): void => { const p = this.place(slot, a), m = w.spawn(k, h.x + (p.x - h.x) * 0.72, h.z + (p.z - h.z) * 0.72, { boss: true, rising: true, to: slot, hp: this.rules.bossHp * BOSS_BY[n] / HP_BY[n] * hp, scale: great ? 1.3 : 1, dmg: [0.65, 0.85, 1.05][Math.min(2, i)], dir: Math.atan2(h.x - p.x, h.z - p.z) }); m.rise = 1; if (great) m.phase = 9; w.emit({ e: 'boss', id: m.f.id, type: k, x: m.f.x, z: m.f.z }); };
-    put(kind, great ? 1.7 : i === 0 ? 0.65 : 1); if (i >= 1 && this.rules.pairs) put(this.cast.bosses[(i + 1) % 3], 0.55, w.rng.next() * 6.283);
+    const put = (k: EnemyId, hp: number, a?: number): void => { const p = this.place(slot, a), m = w.spawn(k, h.x + (p.x - h.x) * 0.72, h.z + (p.z - h.z) * 0.72, { boss: true, rising: true, to: slot, hp: this.rules.bossHp * BOSS_BY[n] / HP_BY[n] * hp, scale: great ? 1.3 : 1, dmg: [0.65, 0.85, 1.05][Math.min(2, i)], dir: Math.atan2(h.x - p.x, h.z - p.z) }); m.rise = 1; if (great) m.phase = 9; else if (i === 0) { m.phase = 8; const b = temperOf(m); b.rage = -1; b.t = 1; } w.emit({ e: 'boss', id: m.f.id, type: k, x: m.f.x, z: m.f.z }); };
+    put(kind, great ? 1.7 : i === 0 ? 0.7 : 0.88); if (i >= 1 && this.rules.pairs) put(this.cast.bosses[(i + 1) % 3], 0.55, w.rng.next() * 6.283);
   }
   get greatDown(): boolean { return this.bossN >= BOSS_AT.length && this.w.state.bosses.length === 0; }
 
@@ -100,7 +102,7 @@ export class Director {
   }
   /** a file of them straight across the picture, announced on the ground */
   private stampede(slot: number, dir: number, n: number): void {
-    const w = this.w, h = w.heroes[slot].h, s = Math.sin(dir), c = Math.cos(dir), x = h.x - s * 21, z = h.z - c * 21, warn = 1.5, k = this.cast.rush, kind: EnemyId = this.min < 2.5 ? most(this.cast.mix[0]) : this.min > 9 && k === 'silverfish' ? 'earwig' : k; w.emit({ e: 'tell', id: -1, x, z, r: 3.4, dir, len: 42, dur: warn });
+    const w = this.w, h = w.heroes[slot].h, s = Math.sin(dir), c = Math.cos(dir), x = h.x - s * 21, z = h.z - c * 21, warn = 1.5, k = this.cast.rush, kind: EnemyId = this.min < 2.5 ? most(this.cast.mix[0]) : this.min > 9 && k === 'silverfish' ? 'earwig' : k; w.emit({ e: 'tell', id: -1, x, z, r: 3.4, dir, len: 42, dur: warn }); w.hold(h.x, h.z, warn + 2.4);
     this.plan(warn, () => { for (let i = 0; i < n; i++) { const a = (i % 5 - 2) * 1.35 + w.rng.range(-0.3, 0.3), b = Math.floor(i / 5) * 0.95 + w.rng.next() * 0.6, px = x + c * a - s * b, pz = z - s * a - c * b, out = !w.grid.inside(px, pz, 0.5), q = w.free(px, pz, 0.5); w.spawn(kind, q.x, q.z, { dir, form: 5.2, ev: true, speed: 9 / PESTS[kind].speed, dmg: 1.15, xp: 0.8, rising: out }); } });
   }
   private during(dt: number): void {
@@ -112,5 +114,5 @@ export class Director {
   }
   end(won: boolean): void { const s = this.w.state, id = s.event; if (!id) return; s.event = ''; s.eventT = 0; s.spot = null; this.thiefM = null; if (id === 'calm' && this.stallId >= 0) { const i = s.shrines.findIndex((q) => q.id === this.stallId); if (i >= 0) s.shrines.splice(i, 1); this.stallId = -1; } this.w.emit({ e: 'eventend', id, won }); }
   /** clocks, for a night that is taken up again elsewhere */ clocks(): number[] { return [this.formT, this.eliteT, this.eventT, this.bossN, this.again]; }
-  wind(c: readonly number[]): void { [this.formT, this.eliteT, this.eventT, this.bossN, this.again] = c; }
+  wind(c: readonly number[]): void { [this.formT, this.eliteT, this.eventT, this.bossN, this.again] = c; this.extra = this.w.state.time > ERRAND.from; }
 }

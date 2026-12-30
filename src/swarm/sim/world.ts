@@ -2,7 +2,7 @@
 import type { Rng } from '@/core/rng';
 import { TAU, wrapAngle } from '@/core/math';
 import type { StageDef } from '../stages/types';
-import { FASTEST, FINE, PESTS, THIEF, type PestDef } from '../content/pests';
+import { AIMS, FASTEST, FINE, PESTS, THIEF, type PestDef } from '../content/pests';
 import { FF, SHF, type Area, type BuffId, type Crate, type DropKind, type EnemyId, type Foe, type Helper, type HelperKind, type HurtSrc, type Shot, type SwarmEvent, type SwarmState } from '../types';
 import type { Ailment, AreaSpec, FoeX, HurtOpts, ShotSpec, SwarmWorld } from './api';
 import { Grid } from './grid';
@@ -37,6 +37,12 @@ export class World implements SwarmWorld {
   constructor(readonly state: SwarmState, readonly stage: StageDef, readonly rng: Rng) { this.grid = new Grid(stage); }
   get now(): number { return this.state.time; }
   emit(e: SwarmEvent): void { this.ev.push(e); }
+  /** Blows that are announced at each figure, so that they can be read and answered: until when each lasts, when the last one began, and until when the ordinary ones hold back because something bigger is being announced. */
+  private readonly aims = [0, 1, 2, 3].map(() => ({ ends: [] as number[], last: -9, hush: -9 }));
+  /** An ordinary pest asks for its turn to announce a blow at that figure; true = it has it, for so many seconds. The others go round and wait. */
+  mayAim(slot: number, secs: number): boolean { const q = this.aims[slot], t = this.now; if (!q) return false; let n = 0; for (const e of q.ends) if (e > t) q.ends[n++] = e; q.ends.length = n; if (t < q.hush || t - q.last < AIMS.gap || n >= (t < AIMS.late ? AIMS.most : AIMS.most + 1)) return false; q.ends.push(t + secs); q.last = t; return true; }
+  /** a boss or a stampede announces something: the ordinary ones hold back so long */
+  hold(x: number, z: number, secs: number): void { for (const h of this.heroes) if ((h.h.x - x) ** 2 + (h.h.z - z) ** 2 < 26 * 26) { const q = this.aims[h.slot]; q.hush = Math.max(q.hush, this.now + secs); } }
   ground(x: number, z: number): number { return this.stage.land.height(x, z); }
   heal(slot: number, v: number): void { this.healBy(slot, v, 'other'); }
   after(seconds: number, f: () => void): void { this.later.push({ t: this.now + seconds, f, src: this.src }); }

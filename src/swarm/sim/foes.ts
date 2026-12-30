@@ -9,7 +9,7 @@ import { World, type Mob } from './world';
 const FLAGS_AIL = FF.FROZEN | FF.SLOWED | FF.BURNING | FF.POISONED | FF.STUNNED | FF.INKED | FF.ASLEEP;
 /** how many of the foes' own shots and patches may be about at once: more is not harder, only a mess */ const FOE_SHOTS = 26, FOE_PATCHES = 16;
 export const act = (w: World, m: Mob, a: FoeAct, dur: number): void => { m.f.act = a; m.f.actT = w.now; m.f.actD = dur; if (a) w.emit({ e: 'act', id: m.f.id, act: a, x: m.f.x, z: m.f.z, dur }); };
-export const tell = (w: World, m: Mob, x: number, z: number, r: number, dur: number, dir = 0, len = 0): void => w.emit({ e: 'tell', id: m.f.id, x, z, r, dir, len, dur });
+export const tell = (w: World, m: Mob, x: number, z: number, r: number, dur: number, dir = 0, len = 0): void => { w.emit({ e: 'tell', id: m.f.id, x, z, r, dir, len, dur }); if (m.boss) w.hold(x, z, dur + 0.3); };
 /** hurts every figure in a circle, or in a lane when len > 0 */
 export function blast(w: World, m: Mob | null, x: number, z: number, r: number, dmg: number, dir = 0, len = 0): void {
   const s = Math.sin(dir), c = Math.cos(dir); for (const h of w.heroes) { const f = h.h; if (f.state !== 'alive') continue; const dx = f.x - x, dz = f.z - z, al = Math.max(0, Math.min(len, dx * s + dz * c)), ex = dx - s * al, ez = dz - c * al; if (ex * ex + ez * ez < (r + 0.35) ** 2) w.strike(h, x + s * al, z + c * al, dmg, m); }
@@ -88,7 +88,7 @@ function mind(w: World, m: Mob, T: Hand | undefined, d: number, dt: number): voi
     case 'flank':
       if (m.cool <= 0 && d < 8) { aim(T, m, 0.15); m.cool = w.rng.range(2.6, 4.4) * quick; rush(w, m, m.pace * 2, 0.85); return; } if (d < 7.5) orbit(m, d < 5 ? -0.55 : d > 6 ? 0.5 : 0); return;
     case 'burrow':
-      if (f.act === 'burrow') { m.t -= dt; if (m.phase === 0) { want.v = m.pace * 1.9; if (m.t <= 0 || d < 0.9) { m.phase = 1; m.t = 0.8; tell(w, m, f.x, f.z, 1.6, 0.8); } } else { want.v = 0; if (m.t <= 0) { m.phase = -1; m.t = 0.7; act(w, m, '', 0); m.cool = w.rng.range(5, 7.5) * quick; w.emit({ e: 'burst', what: 'foe', x: f.x, z: f.z, r: 1.6 }); blast(w, m, f.x, f.z, 1.6, m.dmg * 1.3); } } return; }
+      if (f.act === 'burrow') { m.t -= dt; if (m.phase === 0) { want.v = m.pace * 1.9; if ((m.t <= 0 || d < 0.9) && w.mayAim(m.to, 0.8)) { m.phase = 1; m.t = 0.8; tell(w, m, f.x, f.z, 1.6, 0.8); } else if (m.t < -2.5) { m.phase = -1; m.t = 0.4; act(w, m, '', 0); m.cool = 2; } } else { want.v = 0; if (m.t <= 0) { m.phase = -1; m.t = 0.7; act(w, m, '', 0); m.cool = w.rng.range(5, 7.5) * quick; w.emit({ e: 'burst', what: 'foe', x: f.x, z: f.z, r: 1.6 }); blast(w, m, f.x, f.z, 1.6, m.dmg * 1.3); } } return; }
       if (d < 11 && d > 3 && m.cool <= 0) { act(w, m, 'burrow', 3); m.t = 2.2; m.phase = 0; f.flags &= ~(FF.BURNING | FF.POISONED); m.burnT = m.poisonT = 0; } return;
     case 'spit':
       if (f.act === 'spit') { want.v = 0; const a = Math.atan2(T.h.x - f.x, T.h.z - f.z); f.dir = lerpAngle(f.dir, a, 0.3); if ((m.t -= dt) <= 0) { f.flags &= ~FF.WINDUP; act(w, m, '', 0); spit(w, m, a, 7.5, m.dmg); if (m.elite) { spit(w, m, a - 0.3, 7.5, m.dmg); spit(w, m, a + 0.3, 7.5, m.dmg); } m.cool = w.rng.range(3.4, 5) * quick; } return; }
@@ -97,10 +97,10 @@ function mind(w: World, m: Mob, T: Hand | undefined, d: number, dt: number): voi
       if (f.act === 'summon' && (m.t -= dt) <= 0) act(w, m, '', 0); if (m.cool <= 0) { m.cool = 2.4; let n = 0; for (const q of w.query(f.x, f.z, 4)) if (q !== m && q.f.hp < q.f.maxHp && !q.boss) { q.f.hp = Math.min(q.f.maxHp, q.f.hp + Math.min(q.f.maxHp * 0.15, f.maxHp * 0.12)); n++; } if (n) { act(w, m, 'summon', 0.5); m.t = 0.5; } } return;
     case 'dive':
       if (f.act === 'windup') { want.v = 0; f.dir = Math.atan2(m.fx, m.fz); if ((m.t -= dt) <= 0) rush(w, m, ...RUSHES.hornet); return; }
-      if (m.cool <= 0 && d < 9) { aim(T, m, 0.25); m.cool = w.rng.range(3.6, 5.4) * quick; windup(w, m, 'windup', 0.8); tell(w, m, f.x, f.z, 0.75, 0.8, Math.atan2(m.fx, m.fz), 11.5); return; } if (d < 7.5) orbit(m, d < 5.5 ? -0.6 : 0.1); return;
+      if (m.cool <= 0 && d < 9 && w.mayAim(m.to, 0.8 + RUSHES.hornet[1])) { aim(T, m, 0.25); m.cool = w.rng.range(3.6, 5.4) * quick; windup(w, m, 'windup', 0.8); tell(w, m, f.x, f.z, 0.75, 0.8, Math.atan2(m.fx, m.fz), 11.5); return; } if (d < 7.5) orbit(m, d < 5.5 ? -0.6 : 0.1); return;
     case 'charge':
       if (f.act === 'windup') { want.v = 0; f.dir = Math.atan2(m.fx, m.fz); if ((m.t -= dt) <= 0) rush(w, m, ...RUSHES.stag); return; }
-      if (d < 11 && d > 2 && m.cool <= 0 && !m.way) { aim(T, m, 0.2); m.cool = w.rng.range(4.5, 6.5) * quick; windup(w, m, 'windup', 0.95); tell(w, m, f.x, f.z, m.r + 0.2, 0.95, Math.atan2(m.fx, m.fz), 13); } return;
+      if (d < 11 && d > 2 && m.cool <= 0 && !m.way) { if (!w.mayAim(m.to, 0.95 + RUSHES.stag[1])) { if (d < 7) { orbit(m, 0.1); want.v *= 0.7; } return; } aim(T, m, 0.2); m.cool = w.rng.range(4.5, 6.5) * quick; windup(w, m, 'windup', 0.95); tell(w, m, f.x, f.z, m.r + 0.2, 0.95, Math.atan2(m.fx, m.fz), 13); } return;
     case 'jump':
       if (f.act === 'windup') { want.v = 0; if ((m.t -= dt) <= 0) { aim(T, m, 0.1); rush(w, m, 9.5, 0.42); } return; } if (f.id % 9 === 0 && m.b < now) { m.b = now + w.rng.range(5, 8); if (d < 12) patch(w, 'web', f.x, f.z, 1.5, 6, 0.55); }
       if (d < 4.8 && d > 1.4 && m.cool <= 0) { m.cool = w.rng.range(2.4, 4); windup(w, m, 'windup', 0.38); } return;

@@ -66,6 +66,25 @@ describe('a stampede', () => {
   it('runs straight through and then goes on at a walk: nobody can be hunted by something faster than they are', () => { const sim = quiet(), w = sim.world; sim.cheat(0, 'god'); sim.cheat(0, 'time', 200); const m = put(sim, 'earwig', 0, -20, { dir: 0, form: 2, ev: true, speed: 3 }); expect(m.pace).toBeGreaterThan(8); run(sim, 1); expect(m.f.z).toBeGreaterThan(-13); run(sim, 1.5); expect(m.pace).toBeLessThan(sim.state.heroes[0].speed); w.speedK = 2; for (const t of Object.keys(PESTS) as EnemyId[]) if (!bosses.includes(t)) expect(put(sim, t, 30, 30).pace, t).toBeLessThanOrEqual(5.52); });
 });
 
+describe('what is announced can be answered', () => {
+  it('deals out turns: three at a figure, four late in the night, a breath between two, and quiet while something bigger is coming', () => {
+    const sim = quiet(), w = sim.world; let t = 100; const ask = (dt: number): boolean => { t += dt; sim.state.time = t; return w.mayAim(0, 10); }; expect([ask(0), ask(0.1), ask(0.3), ask(0.4), ask(0.4)]).toEqual([true, false, true, true, false]); t = 800; expect([ask(0), ask(0.4), ask(0.4), ask(0.4), ask(0.4)]).toEqual([true, true, true, true, false]);
+    t = sim.state.time = 900; w.hold(sim.state.heroes[0].x, sim.state.heroes[0].z, 1); expect([ask(0), ask(0.5), ask(0.6)]).toEqual([false, false, true]);
+  });
+  it('holds with forty hornets, stags and woodworms about', () => {
+    const sim = quiet(), l: [from: number, to: number][] = []; sim.cheat(0, 'god'); for (let i = 0; i < 42; i++) put(sim, (['hornet', 'stag', 'woodworm'] as EnemyId[])[i % 3], Math.sin(i) * 8, Math.cos(i) * 8);
+    for (let i = 0; i < 30 * 20; i++) for (const e of sim.step(still.slice(0, 1), answer(sim))) if (e.e === 'tell') { const t = sim.state.time; expect(l.filter((q) => q[1] > t + 0.05).length).toBeLessThan(3); if (l.length) expect(t - l[l.length - 1][0]).toBeGreaterThan(0.33); l.push([t, t + e.dur]); } expect(l.length).toBeGreaterThan(12);
+  });
+});
+
+describe('the first great pest', () => {
+  it('comes with helpers, calls more at half its health, and leaves everybody a curiosity of their choice; afterwards there is an errand', () => {
+    const sim = new SwarmSim(setup(['linnea', 'saga']), stage), s = sim.state; sim.cheat(0, 'god'); s.time = 297; for (const h of sim.world.heroes) h.h.weapons.length = 0; const m = (): typeof sim.world.mobs[number] | undefined => sim.world.mobs.find((q) => q.boss && !q.dead); for (let i = 0; i < 30 * 6 && !m(); i++) { sim.step(still, answer(sim)); }
+    const b = m()!; expect(b.phase).toBe(8); let fine = false; const roars = (sec: number): number => { let n = 0; for (let i = 0; i < 30 * sec; i++, fine ||= sim.world.mobs.some((q) => q.elite && !q.dead)) for (const e of sim.step(still, answer(sim))) if (e.e === 'act' && e.id === b.f.id && e.act === 'roar') n++; return n; }; expect(roars(5)).toBe(1); b.f.hp = b.f.maxHp * 0.45; expect(roars(14)).toBe(1); expect(fine).toBe(true);
+    sim.world.hurt(b, 1e9, { by: 0, src: 'longbow' }); let dealt = 0, errand = ''; for (let i = 0; i < 30 * 70; i++) { if (s.draft?.why === 'boss') { dealt = s.draft.options.length; expect(s.draft.options.every((o) => o.length === 3 && o.every((c) => c.kind === 'relic'))).toBe(true); } for (const e of sim.step(still, answer(sim))) if (e.e === 'event' && s.time > 330 && !errand) errand = e.id; } expect(dealt).toBe(2); expect(['siege', 'hunt', 'thief']).toContain(errand);
+  }, 20000);
+});
+
 describe('the morning', () => {
   it('comes in the end to whoever lives through the night: daylight wears at the great one', () => { const sim = new SwarmSim(setup(['saga']), stage), h = sim.world.heroes[0]; sim.cheat(0, 'god'); sim.cheat(0, 'time', 839); for (let t = 0; t < 30 * 300 && sim.state.phase !== 'victory'; t++) { h.h.weapons.length = 0; sim.step(still.slice(0, 1), answer(sim)); } expect(sim.state.phase).toBe('victory'); expect(sim.state.time).toBeGreaterThan(900); expect(sim.state.time).toBeLessThan(1080); }, 20000);
 });

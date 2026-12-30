@@ -7,9 +7,9 @@ Sizes in metres, times in seconds, as they are at level 1 → level 8 → evolve
 |---|---|---|---|---|
 | longbow | each draw, 0.7 → 0.55 | `arrow` 1 → 3, every 4th draw twice as many | | evolved: `splitarrow` ×3 where an arrow first lands, 0.34 long |
 | opener | each stroke, `step` 1/2/3 (3 = the heavy one), `r` 3.3 → 4.6, `arc` 2.6 (heavy 1.9); front, back, front … | evolved: `wave` 0.62 long | | `fire` is the START of the stroke, the blade lands `SWING_HIT[step]` later |
-| quill | 1.4 → 1.1 | `ink` 2 → 4, curved | | `boom` r 1.5 → 2.2 where a drop bursts, and for inked pests that fall (≤ 6 a step) |
-| matches | 2 → 1.7 | `matches` 1 → 3, lobbed 0.5 to 0.7 | `fire` r 2 → 2.3 → 3.1, 3 → 4.2 long | `boom` on landing from level 5; evolved fires pull |
-| needle | 1.45 → 1.3 | `needle` 1 → 3, leaps 3 → 8 times | `thread` from (x,z) along `dir`, `len`; 1.3 → 2.2 → 3.5 long | |
+| quill | 1.2 → 1 | `ink` 2 → 4, curved | | `boom` r 1.6 → 2.3 where a drop bursts, and for inked pests that fall (≤ 6 a step) |
+| matches | 1.7 → 1.5 | `matches` 1 → 3, lobbed 0.5 to 0.7 | `fire` r 2.1 → 2.4 → 3.3, 3 → 4.2 long | `boom` on landing from level 5; evolved fires pull |
+| needle | 1.25 → 1.2 | `needle` 1 → 3, leaps 4 → 8 times | `thread` from (x,z) along `dir`, `len`; 1.3 → 2.2 → 3.5 long | |
 | musket | 1.35 → 1.1; `r` 9.5, `arc` 0.62 (evolved 2π); `step` 1 = the second barrel | `ball` 7 → 14 → 23, 0.3 long | | |
 | mortar | 2 → 1.7 | `shell` 1 → 4, lobbed 0.75 to 1; evolved 7 `bead` each | | `boom` r 2.2 → 3.1, beads 0.62 of that |
 | globe | each beat 1.15 → 0.9, real `r` 3.7 → 5.1 → 7.7; `step` 2 = the one that freezes | | `frost` / `blizzard` attached, stays for good | with more amount an echo 0.22 later |

@@ -30,7 +30,7 @@ export class Table {
     }
     return false;
   }
-  private hand(me: Hand, why: Why): Choice[] { switch (why) { case 'lamp': return this.boons(me, 3); case 'cursed': return this.relics(me, 3); case 'scales': return this.trades(me); case 'start': return this.startHand(me); default: return this.cards(me); } }
+  private hand(me: Hand, why: Why): Choice[] { switch (why) { case 'lamp': return this.boons(me, 3); case 'cursed': case 'boss': return this.relics(me, 3); case 'scales': return this.trades(me); case 'start': return this.startHand(me); default: return this.cards(me); } }
   /** one from a list by weight, taken out of it */
   private draw<T extends { w: number }>(l: T[]): T | null { let t = 0; for (const q of l) t += q.w; if (!(t > 0)) return null; let r = this.w.rng.next() * t; for (let i = 0; i < l.length; i++) if ((r -= l[i].w) <= 0) return l.splice(i, 1)[0]; return l.pop() ?? null; }
   private deal(l: Card[], n: number): Choice[] { const out: Choice[] = []; while (out.length < n) { const c = this.draw(l); if (!c) break; out.push(plain(c)); } return out; }

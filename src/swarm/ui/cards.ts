@@ -63,8 +63,8 @@ export class Hand extends View {
   }
   private sig(o: Choice[] | undefined): string { return o ? o.map((c) => c.kind + c.id + c.level).join() : ''; }
   private words(): void {
-    const s = this.c.s, d = s.draft; if (!d) return; const C = N.cards, w = d.why, n = d.more; setText(this.title, this.banning ? t(C.banishing) : w === 'level' ? t(C.level, { n: s.level - n }) : t(w === 'lamp' ? C.lamp : w === 'cursed' ? C.cursed : w === 'scales' ? C.scales : w === 'stall' ? N.stall.title : C.start));
-    setText(this.sub, w === 'level' ? (n > 1 ? `${t(C.choose)}. ${t(C.more, { n })}` : n === 1 ? `${t(C.choose)}. ${t(C.more1)}` : t(C.choose)) : t(w === 'lamp' ? C.lampSub : w === 'cursed' ? C.cursedSub : w === 'scales' ? C.scalesSub : w === 'stall' ? N.stall.sub : C.startSub));
+    const s = this.c.s, d = s.draft; if (!d) return; const C = N.cards, w = d.why, n = d.more; setText(this.title, this.banning ? t(C.banishing) : w === 'level' ? t(C.level, { n: s.level - n }) : t(w === 'lamp' ? C.lamp : w === 'cursed' ? C.cursed : w === 'boss' ? C.boss : w === 'scales' ? C.scales : w === 'stall' ? N.stall.title : C.start));
+    setText(this.sub, w === 'level' ? (n > 1 ? `${t(C.choose)}. ${t(C.more, { n })}` : n === 1 ? `${t(C.choose)}. ${t(C.more1)}` : t(C.choose)) : t(w === 'lamp' ? C.lampSub : w === 'cursed' || w === 'boss' ? C.cursedSub : w === 'scales' ? C.scalesSub : w === 'stall' ? N.stall.sub : C.startSub));
   }
   private tools(): void {
     const x = mine(this.c)!, d = this.c.s.draft, lvl = !!d && d.why !== 'scales'; const set = (b: HTMLButtonElement, n: number, a: Action): void => { setHidden(b, n <= 0 || !lvl || !this.list.length); b.disabled = this.picked; setText(b.querySelector('.n-cnt')!, n); b.querySelector('.kb')!.innerHTML = keyCap(this.c, a); }; set(this.re, x.rerolls, 'r'); set(this.ban, x.banishes, this.banKey); set(this.skip, x.skips, 'q');

@@ -15,19 +15,19 @@ export const FIGURES: Record<HeroId, FigureDef> = {
     traits: [
       { id: 'linnea1', at: 5, name: l('Long Sight', 'Langsynt'), desc: l('Whatever is more than eight steps away takes 25 % more damage.', 'Alt som er mer enn åtte skritt unna, tar 25 % mer skade.') },
       { id: 'linnea2', at: 12, name: l('Light Feet', 'Lett på foten'), desc: l('Every dash is followed by two seconds in which all weapons work 50 % faster.', 'Hver rulle følges av to sekunder der alle våpen jobber 50 % raskere.') }] },
-  saga: { id: 'saga', weapon: 'opener', hp: 130, speed: 6.2, stats: (st, n) => { st.armour += 1 + Math.floor(n / 6); },
+  saga: { id: 'saga', weapon: 'opener', hp: 120, speed: 6.2, stats: (st, n) => { st.armour += 1 + Math.floor(n / 6); },
     trait: l('More health than the others. One armour from the start, and one more for every six levels.', 'Mer helse enn de andre. Én rustning fra starten, og én til for hvert sjette nivå.'),
     ult: { name: l('Shards', 'Skår'), desc: l('Six seconds as whirling porcelain. Nothing can hurt what is already in pieces.', 'Seks sekunder som virvlende porselen. Det som alt er i biter, kan ingen skade.') },
     traits: [
       { id: 'saga1', at: 5, name: l('Mended With Gold', 'Lappet med gull'), desc: l('Every thirtieth pest she fells mends her by 4 health.', 'Hvert trettiende skadedyr hun feller, lapper henne med 4 helse.') },
       { id: 'saga2', at: 12, name: l('Fine Cracks', 'Fine sprekker'), desc: l('The less health she has left, the harder she hits: up to 50 % more damage.', 'Jo mindre helse hun har igjen, jo hardere slår hun: opptil 50 % mer skade.') }] },
-  rune: { id: 'rune', weapon: 'quill', hp: 90, speed: 5.9, stats: (st, n) => { st.area += Math.min(0.4, n * 0.01); },
+  rune: { id: 'rune', weapon: 'quill', hp: 100, speed: 5.9, stats: (st, n) => { st.area += Math.min(0.4, n * 0.01); },
     trait: l('Everything he does reaches one per cent further for every level, up to forty.', 'Alt han gjør, rekker én prosent lenger for hvert nivå, opptil førti.'),
     ult: { name: l('The Last Chapter', 'Siste kapittel'), desc: l('Signs fall from the sky, one after another, where they stand thickest.', 'Tegn faller fra himmelen, ett etter ett, der de står tettest.') },
     traits: [
       { id: 'rune1', at: 5, name: l('Second Edition', 'Andre utgave'), desc: l('Two more chances every night to have the cards dealt again, and one to strike a card out.', 'To ekstra muligheter hver natt til å få kortene delt ut på nytt, og én til å stryke et kort.') },
       { id: 'rune2', at: 12, name: l('Footnotes', 'Fotnoter'), desc: l('Every twelfth pest he fells bursts, and takes its neighbours with it.', 'Hvert tolvte skadedyr han feller, sprekker og tar med seg naboene.') }] },
-  flint: { id: 'flint', weapon: 'matches', hp: 95, speed: 6.6, stats: (st) => { st.ails += 0.15; },
+  flint: { id: 'flint', weapon: 'matches', hp: 105, speed: 6.6, stats: (st) => { st.ails += 0.15; },
     trait: l('What burns, spreads: when a burning pest falls, the nearest ones catch fire. All fire and poison work 15 % harder.', 'Det som brenner, sprer seg: Når et brennende skadedyr faller, tar de nærmeste fyr. All ild og gift virker 15 % hardere.'),
     ult: { name: l('Bonfire', 'Bål'), desc: l('A ring of fire that stays where he lit it.', 'En ring av ild som blir der han tente den.') },
     traits: [
