@@ -28,10 +28,10 @@ export class Koi {
   constructor(count: number, private water: Water) {
     const R = this.rng, n = Math.min(count, SCHOOL.length); for (let x = -16.5; x < -3; x += 0.7) for (let z = -10.5; z < 26; z += 0.7) if (Math.hypot(x, z) < 26.8 && inland(x, z) < -1.15 && ground(x, z) < -0.55) this.spots.push([x, z]);
     const g = koiGeometry(), st = new Float32Array(n * 4); this.dyn = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.dyn.setUsage(THREE.DynamicDrawUsage);
-    for (let i = 0; i < n; i++) { let c = R.pick(this.spots); for (let k = 0; k < 8 && !(i % 4 ? c[1] > 0 && c[1] < 10 : true); k++) c = R.pick(this.spots); this.fish.push({ x: c[0], z: c[1], y: -0.4, a: R.next() * 6.28, v: 0.5, ph: R.next() * 9, tx: c[0], tz: c[1], turn: 0, size: R.range(0.86, 1.22), wait: R.range(0, 6), deep: R.range(0.2, 0.55) }); st.set([KIND[SCHOOL[i]], R.next() * 10, 0, 0], i * 4); }
+    for (let i = 0; i < n; i++) { let c = R.pick(this.spots); for (let k = 0; k < 8 && !(i % 4 ? c[1] > 0 && c[1] < 10 : true); k++) c = R.pick(this.spots); this.fish.push({ x: c[0], z: c[1], y: -0.4, a: R.next() * 6.28, v: 0.5, ph: R.next() * 9, tx: c[0], tz: c[1], turn: 0, size: R.range(1.1, 1.6), wait: R.range(0, 6), deep: R.range(0.08, 0.34) }); st.set([KIND[SCHOOL[i]], R.next() * 10, 0, 0], i * 4); }
     g.setAttribute('aS', new THREE.InstancedBufferAttribute(st, 4)); g.setAttribute('aD', this.dyn);
     const mat = patchMaterial(new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.32, side: THREE.DoubleSide, clearcoat: 0.6, clearcoatRoughness: 0.2 }), {
-      key: 'koi2', uniforms: { tNz: U.tNoise },
+      key: 'koi3', uniforms: { tNz: U.tNoise },
       vertexPars: `attribute vec2 aK; attribute vec4 aS, aD; varying vec3 vKo; varying vec2 vKk; varying vec4 vKs;`,
       vertexPos: /* glsl */`{ float s = aK.x; float w = 0.012 + 0.10*s*s; float a = aD.x - s*5.2; transformed.x += sin(a)*w*aD.z + aD.y*(s - 0.35)*(s - 0.35)*0.75*sign(s - 0.35); transformed.z += abs(aD.y)*s*0.05; if (aK.y > 0.5 && abs(position.x) > 0.07 && s < 0.3) transformed.y += sin(aD.x*0.6 + position.x*6.0)*0.03; vKo = position; vKk = aK; vKs = aS; }`,
       fragPars: /* glsl */`uniform sampler2D tNz; varying vec3 vKo; varying vec2 vKk; varying vec4 vKs; float kN(vec2 p){ return texture(tNz, p).r; }`,
@@ -43,7 +43,7 @@ export class Koi {
         // scales, eyes, a paler spine
         vec2 g = vec2(s*34.0, vKo.x*50.0); g.y += mod(floor(g.x), 2.0)*0.5; c *= 1.0 - 0.10*body*smoothstep(0.2, 0.5, length(fract(g) - 0.5))*smoothstep(0.16, 0.24, s); float ey = smoothstep(0.016, 0.012, length(vec2(s - 0.062, abs(vKo.x) - 0.053)))*step(-0.01, vKo.y); c = mix(c, vec3(0.01), ey*body);
         if (vKk.y > 0.5) c = mix(c, c*1.1 + 0.05, 0.5); diffuseColor.rgb = c; }`,
-      fragEmissive: /* glsl */`totalEmissiveRadiance += diffuseColor.rgb*(uSkyMid*0.10 + uSunColor*0.02);`,
+      fragEmissive: /* glsl */`totalEmissiveRadiance += diffuseColor.rgb*(uSkyMid*0.42 + uSunColor*0.045);`,
     });
     this.mesh = new THREE.InstancedMesh(g, mat, n); this.mesh.castShadow = false; this.mesh.receiveShadow = true; this.mesh.name = 'koi'; this.mesh.frustumCulled = false; for (let i = 0; i < 90; i++) this.update(1 / 6, i / 6);
   }
@@ -53,7 +53,7 @@ export class Koi {
       // steer toward the target, but away from anything shallow ahead
       let want = Math.atan2(dx, dz); const look = 1.1; const probe = (a: number): number => inland(f.x + Math.sin(a) * look, f.z + Math.cos(a) * look); const c0 = probe(f.a); if (c0 > -0.55) want = probe(f.a + 0.8) < probe(f.a - 0.8) ? f.a + 1.4 : f.a - 1.4; let da = want - f.a; da -= Math.round(da / 6.28318) * 6.28318; const tr = clamp(da * 1.4, -1.5, 1.5); f.turn += (tr - f.turn) * Math.min(1, dt * 3); f.a += f.turn * dt;
       const sp = (0.38 + 0.32 * Math.sin(t * 0.23 + i * 2.1) ** 2) * (c0 > -0.3 ? 0.45 : 1); f.v += (sp - f.v) * Math.min(1, dt * 1.5); const nx = f.x + Math.sin(f.a) * f.v * dt, nz = f.z + Math.cos(f.a) * f.v * dt; if (inland(nx, nz) < -0.3 && Math.hypot(nx, nz) < 27.6) { f.x = nx; f.z = nz; } else f.a += 2.5 * dt * (f.turn >= 0 ? 1 : -1);
-      const bed = ground(f.x, f.z), rise = smooth(0.93, 1, Math.sin(t * 0.17 + i * 1.7)); const wy = Math.max(bed + 0.2, -0.2 - f.deep * (1 - rise)); const dy = Math.min(wy, -0.13) - f.y; f.y += dy * Math.min(1, dt * 0.8); f.ph += dt * (3.2 + f.v * 7); if (rise > 0.98 && R.chance(dt * 0.5)) this.water.splash(f.x + Math.sin(f.a) * 0.4, f.z + Math.cos(f.a) * 0.4, 0.22, 0.14);
+      const bed = ground(f.x, f.z), rise = smooth(0.93, 1, Math.sin(t * 0.17 + i * 1.7)); const wy = Math.max(bed + 0.24, -0.22 - f.deep * (1 - rise)); const dy = Math.min(wy, -0.19) - f.y; f.y += dy * Math.min(1, dt * 0.8); f.ph += dt * (3.2 + f.v * 7); if (rise > 0.98 && R.chance(dt * 0.5)) this.water.splash(f.x + Math.sin(f.a) * 0.4, f.z + Math.cos(f.a) * 0.4, 0.22, 0.14);
       this.e.set(clamp(-dy * 0.6, -0.3, 0.3), f.a, -f.turn * 0.18); this.m.compose(this.p.set(f.x, f.y, f.z), this.q.setFromEuler(this.e), this.s.setScalar(f.size)); this.mesh.setMatrixAt(i, this.m); this.dyn.setXYZW(i, f.ph, -f.turn * 0.55, 0.5 + f.v * 1.1, 0);
     }); this.mesh.instanceMatrix.needsUpdate = true; this.dyn.needsUpdate = true;
   }

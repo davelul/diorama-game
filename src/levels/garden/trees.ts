@@ -8,7 +8,7 @@ const TAU = Math.PI * 2, GA = 2.39996; const pick = <T>(l: number, a: [T, T, T])
 
 /** Weeping cherry: a dark leaning trunk, limbs thrown out like an umbrella, and blossom falling from them in strings. Leans toward local −X */
 function shidare(b: Brush): void {
-  const { s, r, lod } = b, H = 5.2; s.swayTop = H; s.swayAmt = 0.10; const leaf = b.col('leaf', '#eba3ba'), leaf2 = b.col('leaf2', '#f7d3dd'), bark = b.col('bark', '#6f625f');
+  const { s, r, lod } = b, H = 5.2; s.swayTop = H; s.swayAmt = 0.10; const leaf = b.col('leaf', '#eba3ba'), leaf2 = b.col('leaf2', '#f7d3dd'), bark = b.col('bark', '#94847e');
   s.use({ bark: 'barkOak', size: 1.3 }); s.tint = bark; s.rough = 0.88; s.branch = 0; const fk: V3 = [-0.55, 2.35, 0.12]; const tr: V3[] = [[0, -0.2, 0], [-0.04, 0.45, 0.05], [-0.32, 1.0, 0.0], [-0.35, 1.65, 0.14], fk];
   s.tube(tr, (t) => lerp(0.30, 0.21, t) + 0.24 * Math.exp(-t * 9), { sides: pick(lod, [16, 11, 8]), lump: 0.14, rng: r, lobes: 6, lobeAmt: (t) => 0.2 + 0.5 * Math.exp(-t * 6), aoFn: (t) => lerp(0.55, 1, smooth(0, 0.2, t)) });
   const N = pick(lod, [9, 8, 7]), tips: { p: V3; o: V3; L: number }[] = [], cl: Clump[] = []; const C: V3 = [-0.8, 3.1, 0.1], RR: V3 = [3.3, 2.3, 3.0];
@@ -29,7 +29,7 @@ function shidare(b: Brush): void {
 }
 /** Yoshino cherry on a dark, forked trunk: flat drifts of small pale blossom with sky between them */
 function sakura(b: Brush): void {
-  const { s, r, lod } = b, H = 4.7 * r.range(0.95, 1.06), W = H * 0.56; s.swayTop = H; s.swayAmt = 0.11; const bark = b.col('bark', '#6a5d5a'), a0 = r.next() * TAU, fk: V3 = [Math.cos(a0) * 0.3, H * 0.27, Math.sin(a0) * 0.3]; s.use({ bark: 'barkOak', size: 1.3 }); s.tint = bark; s.rough = 0.85; s.branch = 0;
+  const { s, r, lod } = b, H = 4.7 * r.range(0.95, 1.06), W = H * 0.56; s.swayTop = H; s.swayAmt = 0.11; const bark = b.col('bark', '#8a7a75'), a0 = r.next() * TAU, fk: V3 = [Math.cos(a0) * 0.3, H * 0.27, Math.sin(a0) * 0.3]; s.use({ bark: 'barkOak', size: 1.3 }); s.tint = bark; s.rough = 0.85; s.branch = 0;
   s.tube(limb(r, [0, -0.15, 0], fk, 6, 0.1), (t) => lerp(0.24, 0.19, t) + 0.17 * Math.exp(-t * 8), { sides: pick(lod, [14, 10, 7]), lump: 0.11, rng: r, lobes: 5, lobeAmt: (t) => 0.15 + 0.4 * Math.exp(-t * 5), aoFn: (t) => lerp(0.55, 1, smooth(0, 0.2, t)) });
   const n = pick(lod, [17, 14, 9]), cl: Clump[] = [], ends: V3[][] = [], main = 5; for (let i = 0; i < main; i++) { const a = a0 + (i / main) * TAU + r.range(-0.3, 0.3), q = W * r.range(0.55, 0.72), p = limb(r, add(fk, [0, -0.1, 0]), [fk[0] + Math.cos(a) * q, H * r.range(0.58, 0.8), fk[2] + Math.sin(a) * q], 8, 0.15, -0.06); ends.push(p); s.phase = i; s.branch = 0.02; s.tube(p, (t) => lerp(0.145, 0.04, Math.pow(t, 0.8)), { sides: pick(lod, [9, 7, 5]), lump: 0.09, rng: r, aoFn: (t) => lerp(0.9, 0.55, t), branchFn: (t) => t }); }
   for (let i = 0; i < n; i++) { const a = a0 + i * GA, q = Math.sqrt((i + 0.35) / n) * W, y = H * 0.9 - (q / W) ** 2 * H * 0.30 + r.range(-0.28, 0.22), k = W * r.range(0.23, 0.36) * lerp(1.1, 0.85, q / W); cl.push({ c: [Math.cos(a) * q, y, Math.sin(a) * q], r: [k * 1.12, k * 0.52, k * 1.12] }); }

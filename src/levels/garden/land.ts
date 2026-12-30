@@ -126,7 +126,7 @@ export function height(x: number, z: number): number {
 export const verandaY = (_x: number, _z: number): number => -99;
 /** deep water, the steep of the falls, the rim */
 export function blocked(x: number, z: number): boolean {
-  if (x * x + z * z > 28.2 * 28.2) return true;
+  if (x * x + z * z > 28.2 * 28.2 || inGrove(x, z)) return true;
   const h = height(x, z); if (h < WATER_Y - 0.6) return true; if (h < 1.6) return false;
   const e = 0.4; return Math.hypot(ground(x + e, z) - ground(x - e, z), ground(x, z + e) - ground(x, z - e)) / (2 * e) > 1.2;
 }
@@ -138,10 +138,23 @@ export const KOGETSU = { x: 14.0, z: 3.4, r: 1.15, top: 0.5, h: 1.05 };
 
 const wallBox = (x0: number, x1: number): Collider => { const c = Math.cos(GATE.rot), s = Math.sin(GATE.rot), m = (x0 + x1) / 2; return { c: [GATE.x + c * m, GATE.z - s * m], h: [(x1 - x0) / 2, 0.45], rot: GATE.rot }; };
 export const WALL = { left: -7.6, right: 6.6 };
+/** the roots of the four cherries; petals lie thick below them */
+export const CHERRIES: { x: number; z: number; s: number; rot: number }[] = [
+  { x: -2.9, z: -8.7, s: 1.12, rot: 0.25 }, { x: -18.9, z: 8.5, s: 1.05, rot: 2.2 }, { x: -3.3, z: 11.0, s: 0.72, rot: 1.1 }, { x: 4.6, z: -13.4, s: 0.95, rot: 4.0 },
+];
+/** the other trees with a trunk to walk round: [x, z, scale, turn] */
+export const NIWAKI: [number, number, number, number][] = [[-14.0, 6.1, 1.0, 2.4], [8.2, -13.9, 1.12, 0.4], [-23.9, -4.3, 0.95, 1.2]];
+export const MOMIJI: [number, number, number, number][] = [[-12.9, -15.6, 1.05, 0.4], [-4.4, -14.6, 1.12, 2.1], [1.8, -17.6, 0.95, 4.2], [-17.0, -17.2, 0.9, 5.3], [22.8, -12.4, 0.9, 1]];
+export const PINES: [number, number, number, number][] = [[-10.4, -24.4, 0.86, 0.3], [-4.6, -25.2, 1.0, 1.9], [-1.2, -24.0, 0.78, 4.4], [5.0, -24.6, 0.82, 2.7]];
+/** the fence in front of the bamboo; nobody goes in */
+export const FENCE: [number, number][] = [[21.4, -9.6], [22.1, -6.4], [23.3, -3.2], [23.9, 0.2], [23.7, 3.4]];
+const inGrove = (x: number, z: number): boolean => { if (x < 21.3 || z < -9.7 || z > 3.5) return false; for (let i = 1; i < FENCE.length; i++) { const [ax, az] = FENCE[i - 1], [bx, bz] = FENCE[i]; if (z <= bz || i === FENCE.length - 1) return x > ax + ((bx - ax) * (z - az)) / (bz - az) - 0.25; } return false; };
+
 export const colliders: Collider[] = [
   { c: [HOUSE.x - 0.67, HOUSE.z + 0.7], h: [4.98, 3.62], rot: HOUSE.rot },
   wallBox(WALL.left, -GATE.r), wallBox(GATE.r, WALL.right),
   { c: [LANTERN.x, LANTERN.z], r: 0.55 },
   { c: [KOGETSU.x, KOGETSU.z], r: KOGETSU.r },
   ...COURT_ROCKS.filter((r) => r[3] > 0.45).map((r): Collider => ({ c: [r[0], r[1]], r: r[2] })),
+  ...CHERRIES.map((c): Collider => ({ c: [c.x, c.z], r: 0.42 * c.s })), ...[...NIWAKI, ...MOMIJI, ...PINES].map(([x, z, s]): Collider => ({ c: [x, z], r: 0.3 * s })),
 ];

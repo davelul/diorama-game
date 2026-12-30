@@ -4,8 +4,7 @@ import type { ArtContext } from '../types';
 import { plant } from '@/kit/flora';
 import { buildGrass } from '@/kit/grass';
 import { mask as m, scatter, type Mask, type Spot, type Terrain } from '@/kit/terrain';
-import { COURT, WATER_Y, ground, height, inland, terraceD } from './land';
-import { CHERRIES } from './ground';
+import { CHERRIES, COURT, MOMIJI, NIWAKI, PINES, WATER_Y, ground, height, inland, terraceD } from './land';
 import './trees';
 
 const S = (x: number, z: number, scale = 1, rot = 0, y = ground(x, z)): Spot => ({ x, y, z, rot, scale, nx: 0, ny: 1, nz: 0, r: Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1 });
@@ -14,9 +13,9 @@ export function planting({ def, engine, rng }: ArtContext, land: Terrain, parent
   const T = { terrain: land }, add = (...o: THREE.Object3D[]): void => { parent.add(...o); };
   // --- trees that carry the picture
   const [w, ...rest] = CHERRIES; add(plant(engine, 'shidare', [S(w.x, w.z, w.s, w.rot)], { ...T, lod: 0 }), plant(engine, 'sakura', rest.map((c) => S(c.x, c.z, c.s, c.rot)), { ...T, lod: 0 }));
-  add(plant(engine, 'niwaki', [S(-14.0, 6.1, 1.0, 2.4), S(8.2, -13.9, 1.12, 0.4), S(-23.9, -4.3, 0.95, 1.2)], { ...T, lod: 0 }));
-  const maples = [S(-12.9, -15.6, 1.05, 0.4), S(-4.4, -14.6, 1.12, 2.1), S(1.8, -17.6, 0.95, 4.2), S(-17.0, -17.2, 0.9, 5.3), S(22.8, -12.4, 0.9, 1)]; add(plant(engine, 'momiji', maples, { ...T, lod: 0 }));
-  add(plant(engine, 'pine', [S(-10.4, -24.4, 0.86, 0.3), S(-4.6, -25.2, 1.0, 1.9), S(-1.2, -24.0, 0.78, 4.4), S(5.0, -24.6, 0.82, 2.7), S(-19.6, -22.2, 0.0001)].filter((q) => q.scale > 0.1), { ...T, lod: 1 }));
+  add(plant(engine, 'niwaki', NIWAKI.map((a) => S(...a)), { ...T, lod: 0 }));
+  add(plant(engine, 'momiji', MOMIJI.map((a) => S(...a)), { ...T, lod: 0 }));
+  add(plant(engine, 'pine', PINES.map((a) => S(...a)), { ...T, lod: 1 }));
   const grove: Mask = m.any(m.box(24.6, -3.6, 3.4, 9.2, 0, 0.8), m.box(17.6, -24.0, 5.0, 1.4, -0.3, 0.6)); const bam = scatter({ def, rng: rng.fork('bamboo'), count: 30, radius: 1.35, avoid: { road: 1.0, plot: 1.0, edge: 0.7, collider: 0.7 }, mask: grove, scale: [0.72, 1.08], slope: 1.2, area: { x0: 10, z0: -28, x1: 29, z1: 8 } }); add(plant(engine, 'bamboo', bam, { ...T, lod: 1, leaf: '#58793c', leaf2: '#93a95c' }));
   // --- clipped cushions: waves along the hill's foot, along the lower road, round the mounds
   const domes: Spot[] = []; const wave = (x: number, z: number, n: number, dir: number, s0 = 1): void => { const R = rng.fork('wave' + x); for (let i = 0; i < n; i++) { const t = i - (n - 1) / 2, k = s0 * R.range(0.72, 1.3) * (1 - 0.1 * Math.abs(t)), d = 1.05 * s0, px = x + Math.cos(dir) * t * d + (i % 2 ? 1 : -1) * 0.28 * s0, pz = z - Math.sin(dir) * t * d + R.range(-0.25, 0.25); if (inland(px, pz) < 0.35) continue; domes.push({ ...S(px, pz, k, R.next() * 6), y: ground(px, pz) - 0.06 }); } };

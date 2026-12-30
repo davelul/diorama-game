@@ -35,12 +35,12 @@ export class Moon {
       fragmentShader: /* glsl */`uniform sampler2D tWater, tNz; uniform vec4 uCausticsRect, uMoon, uBr, uWind; uniform float uGain, uTime, uBy; varying vec3 vW; ${FACE}
         float H(vec2 p){ return textureLod(tWater, (p - uCausticsRect.xy)/uCausticsRect.zw, 0.0).r; }
         void main(){ vec2 p = vW.xz; vec4 w0 = texture(tWater, (p - uCausticsRect.xy)/uCausticsRect.zw); if (w0.g < 0.02) discard; const float e = 0.12; vec2 s = vec2(H(p + vec2(e, 0.0)) - H(p - vec2(e, 0.0)), H(p + vec2(0.0, e)) - H(p - vec2(0.0, e)))/(2.0*e);
-          float t = uTime; vec4 a = texture(tNz, p*0.075 + t*vec2(0.011, 0.007)), b = texture(tNz, p*0.19 - t*vec2(0.017, -0.013)), c = texture(tNz, p*0.47 + t*vec2(-0.03, 0.022)); s += (a.rg - 0.5)*0.042 + (b.rg - 0.5)*0.030 + (c.gr - 0.5)*0.022*(0.5 + uWind.z);
+          float t = uTime; vec4 a = texture(tNz, p*0.075 + t*vec2(0.011, 0.007)), b = texture(tNz, p*0.19 - t*vec2(0.017, -0.013)), c = texture(tNz, p*0.47 + t*vec2(-0.03, 0.022)); s = s*0.30/(1.0 + 6.0*length(s)); s += (a.rg - 0.5)*0.020 + (b.rg - 0.5)*0.014 + (c.gr - 0.5)*0.010*(0.5 + uWind.z);
           vec3 N = normalize(vec3(-s.x, 1.0, -s.y)), V = normalize(vW - cameraPosition), R = reflect(V, N); if (R.y < 0.02) discard; vec3 d = uMoon.xyz - vW; float L = length(d); d /= L; vec3 X = normalize(cross(d, vec3(0.0, 1.0, 0.0))), Y = cross(X, d); float k = dot(R, d); if (k < 0.2) discard; vec2 q = vec2(dot(R, X), dot(R, Y))/k*L/uMoon.w; float r = length(q);
           float disc = smoothstep(1.03, 0.94, r), halo = exp(-max(r - 1.0, 0.0)*2.6)*0.11*(1.0 - disc);
           // the bridge stands in front of it from some places
           float tb = (uBr.y - vW.z)/R.z; if (tb > 0.0) { vec2 h = vec2(vW.x + R.x*tb - uBr.x, vW.y + R.y*tb); float dk = uBy + uBr.w*max(0.0, 1.0 - (h.x*h.x)/(uBr.z*uBr.z)); if (abs(h.x) < uBr.z) { float o = smoothstep(dk - 0.62, dk - 0.5, h.y)*smoothstep(dk + 0.22, dk + 0.1, h.y); o = max(o, smoothstep(0.09, 0.05, abs(h.y - dk - 0.79))); disc *= 1.0 - 0.94*o; } }
-          vec3 col = moonFace(clamp(q, -1.0, 1.0), tNz)*vec3(1.0, 0.97, 0.90)*disc*1.25 + vec3(0.72, 0.80, 1.0)*halo; float sh = smoothstep(0.02, 0.2, w0.g); gl_FragColor = vec4(col*uGain*sh, 1.0); }` });
+          vec3 col = moonFace(clamp(q, -1.0, 1.0), tNz)*vec3(1.0, 0.97, 0.90)*disc*0.60 + vec3(0.72, 0.80, 1.0)*halo*0.7; float sh = smoothstep(0.02, 0.2, w0.g); gl_FragColor = vec4(col*uGain*sh, 1.0); }` });
     this.pool = new THREE.Mesh(top, p); this.pool.layers.set(LAYER.FX); this.pool.renderOrder = -5; this.pool.name = 'moonpool'; this.pool.frustumCulled = false; this.pool.position.copy((water.group.children[0] as THREE.Mesh).position); this.group.add(this.ball, this.rod, this.pool); this.update(0, 0);
   }
   private a = new THREE.Vector3(); private q = new THREE.Vector3(0, 1, 0);

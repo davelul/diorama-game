@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import type { ArtBuilder } from '../types';
 import { createStream, createWater, createWaterfall, type Obstacle } from '@/render/water';
 import { Batch } from '@/kit';
-import { BRIDGE, HOUSE, ISLE, KOGETSU, LANTERN, WATER_Y, ground, roadA, roadB } from './land';
+import { BRIDGE, FENCE, HOUSE, ISLE, KOGETSU, LANTERN, WATER_Y, ground, roadA, roadB } from './land';
 import { layGround } from './ground';
 import { DAYLIGHT } from './light';
 import { teahouse } from './teahouse';
@@ -30,7 +30,7 @@ export const buildArt: ArtBuilder = async (ctx) => {
   b.at([HOUSE.x, HOUSE.y - 0.04, HOUSE.z], HOUSE.rot, () => teahouse(b)); vermilionBridge(b); yatsuhashi(b); moonGate(b); await breathe();
   setRocks(b, obstacles); kerb(b); b.at([KOGETSU.x, 0.61, KOGETSU.z], 0, () => kogetsudai(b, KOGETSU.r, KOGETSU.top, KOGETSU.h));
   b.at(on(LANTERN.x, LANTERN.z, -0.05), 0.35, () => kasuga(b, { s: 1.25, light: 1.3 })); b.at(on(ISLE.x + 1.9, ISLE.z - 1.35, -0.02), 0.6, () => yukimi(b, { s: 1.0 })); b.at(on(-18.4, -12.6, -0.05), 0.5, () => kasuga(b, { s: 0.86, moss: 0.7 })); b.at(on(6.6, 16.7, -0.05), 0.2, () => kasuga(b, { s: 0.72, moss: 0.6 })); b.at(on(-19.0, 10.6, -0.04), 0.9, () => yukimi(b, { s: 0.85 }));
-  b.at(on(8.0, -12.9, 0.02), 0.7, () => tsukubai(b)); yotsume(b, [[21.4, -9.6], [22.1, -6.4], [23.3, -3.2], [23.9, 0.2], [23.7, 3.4]], ground); yotsume(b, [[-21.9, 5.4], [-21.3, 7.6], [-20.6, 9.6]], ground, 0.55); await breathe();
+  b.at(on(8.0, -12.9, 0.02), 0.7, () => tsukubai(b)); yotsume(b, FENCE, ground); yotsume(b, [[-21.9, 5.4], [-21.3, 7.6], [-20.6, 9.6]], ground, 0.55); await breathe();
   for (const r of obstacles) if ('r' in r) land.shade(r.x, r.z, r.r + 0.3, 0.35);
   const mount = shakkei(b, ground); group.add(mount);
   b.at([HOUSE.x - 3.1, HOUSE.y - 0.04 + 0.64, HOUSE.z + 3.62], 0.5, () => sleepingCat(b)); b.at([-14.9, -0.42, 16.3], 2.2, () => heron(b, 0.42)); b.at(on(-17.6, 1.2, 0), 1.75, () => shishiOdoshi(b));
@@ -55,9 +55,9 @@ export const buildArt: ArtBuilder = async (ctx) => {
     onMech(_i, phase) { if (phase === 'warn') want = 0.55; else if (phase === 'active') { if (want < 1) sky.fire(); want = 1; } else want = 0; },
     onLamp(hp, age) { lamp.onLamp(hp, age); },
     beauty: [
-      { pos: [-16, 15, 45], look: [-0.5, 2.4, -3.5], fov: 32, day: 0.42, aperture: 0.8 },
-      { pos: [-6.4, 1.25, 11.6], look: [-9.4, 1.5, -1], fov: 34, day: 0.12, aperture: 1.4 },
-      { pos: [2.5, 6.8, 15.5], look: [-9.5, 2.6, -4.5], fov: 36, day: 0.8, aperture: 1.0 },
+      { pos: [-13, 15.5, 44], look: [-1.2, 1.4, -3.5], fov: 32, day: 0.42, aperture: 0.32 },
+      { pos: [-5.7, 2.5, 13.2], look: [-9.7, 0.95, 0.5], fov: 36, day: 0.14, aperture: 0.6 },
+      { pos: [-3, 12, 45], look: [-6.5, 4.6, 0], fov: 50, day: 0.8, aperture: 0.25 },
     ],
     dispose() { water.dispose(); land.dispose(); built.dispose(); moon.dispose(); lamp.dispose(); sky.dispose(); for (const f of falls) f.dispose(); koi.mesh.geometry.dispose(); raft.geometry.dispose(); },
   };
