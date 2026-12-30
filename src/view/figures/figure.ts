@@ -50,7 +50,7 @@ export interface FigInput {
 }
 export const idleInput = (): FigInput => ({ dir: 0, aim: 0, moving: 0, dist: 0, hasTarget: false, shotAge: 99, shotPeriod: 0.8, steady: false, dash: 0, pouring: false, down: false, revive: 0, hp: 1, shield: 0, night: 0, ult: 0, qReady: 1, ground: null });
 
-export const COMMON = (d: Dims, w: WeaponDef): BoneDef[] => {
+const COMMON = (d: Dims, w: WeaponDef): BoneDef[] => {
   const s = d.shoulderW, h = d.hipW, sy = d.shoulderY, bo: [number, number, number] = [0, 1, 0];
   const lim = (sg: number): [number, number, number] => (w.kind === 'bow' ? [bo[0], bo[1] + sg * w.limbAt, w.limbZ ?? 0] : [bo[0] + sg * w.limbAt, bo[1] + w.tipU[1], w.limbZ ?? 0]);
   return [
