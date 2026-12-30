@@ -4,7 +4,7 @@ import type { InstId } from './dsp/instruments';
 import { INST } from './dsp/instruments';
 import { renderKey, zoneOf } from './dsp/render';
 import { planFor, type Plan } from './plan';
-import { SCORES, type ScoreId } from './scores';
+import { scoreById } from './scores';
 
 export interface Baked { buf: AudioBuffer; loop?: [number, number] }
 interface Entry { sound: Sound | null; baked: Baked | null; bytes: number; used: number }
@@ -36,7 +36,7 @@ export class Bank {
     const left = new Set(keys.filter((k) => !this.have.has(k) && !this.bad.has(k))); if (!left.size) return Promise.resolve(); return new Promise((res) => { const w = { keys: left, done: res }; this.waiting.push(w); setTimeout(() => { this.waiting = this.waiting.filter((x) => x !== w); res(); }, timeoutMs); });
   }
   /** Everything a score will ask for. */
-  plan(id: ScoreId): Promise<Plan> { let e = this.plans.get(id); if (!e) { let ok: (p: Plan) => void = () => undefined; const p = new Promise<Plan>((r) => { ok = r; }); e = { p, ok }; this.plans.set(id, e); this.want([`plan:${id}`], 0); } return e.p; }
+  plan(id: string): Promise<Plan> { let e = this.plans.get(id); if (!e) { let ok: (p: Plan) => void = () => undefined; const p = new Promise<Plan>((r) => { ok = r; }); e = { p, ok }; this.plans.set(id, e); this.want([`plan:${id}`], 0); } return e.p; }
   get pending(): number { return this.busy.size + this.queue.reduce((a, q) => a + (q?.size ?? 0), 0); }
   /** Keep memory below `cap` bytes, dropping the least recently used first. */
   prune(cap: number, keep: (key: string) => boolean): void {
@@ -58,7 +58,7 @@ export class Bank {
   }
   private ticking = false;
   private slow(): void {
-    if (this.ticking) return; this.ticking = true; const step = (): void => { const k = this.next(); if (!k) { this.ticking = false; return; } if (k.startsWith('plan:')) this.finish({ key: k, plan: planFor(SCORES[k.slice(5) as ScoreId]) }); else if (k[0] === 'b') { this.finish({ key: k, error: 'too large to bake here' }); } else try { this.finish({ key: k, sound: renderKey(k, k[0] === 'i' && this.ctx ? this.ctx.sampleRate : this.rate / 2) }); } catch (e) { this.finish({ key: k, error: String(e) }); } setTimeout(step, 24); }; setTimeout(step, 0);
+    if (this.ticking) return; this.ticking = true; const step = (): void => { const k = this.next(); if (!k) { this.ticking = false; return; } if (k.startsWith('plan:')) this.finish({ key: k, plan: planFor(scoreById(k.slice(5))) }); else if (k[0] === 'b') { this.finish({ key: k, error: 'too large to bake here' }); } else try { this.finish({ key: k, sound: renderKey(k, k[0] === 'i' && this.ctx ? this.ctx.sampleRate : this.rate / 2) }); } catch (e) { this.finish({ key: k, error: String(e) }); } setTimeout(step, 24); }; setTimeout(step, 0);
   }
   private finish(r: Reply): void {
     this.busy.delete(r.key); if (r.plan) { this.plans.get(r.key.slice(5))?.ok(r.plan); this.pump(); return; } if (r.sound) { const bytes = r.sound.ch.length * r.sound.ch[0].length * 4, e: Entry = { sound: r.sound, baked: null, bytes, used: ++this.clock }; this.have.set(r.key, e); this.bytes += bytes; this.adopt(e); } else this.bad.add(r.key);

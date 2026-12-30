@@ -50,6 +50,7 @@ export interface Score<I extends string = string> {
   parts: Part[];
   sections: Record<string, Section>;
   sig?: Pick<Lead, 'inst' | 'oct' | 'orn'>;   // the instrument this diorama lends to whatever boss walks in
+  up?: number;                         // semitones added in performance: written in one key, played in another
   form: Record<Mode, string>;          // `A:fiddle A2:fiddle,reed/h H^2:violin B:- …` (^n = n semitones up)
 }
 

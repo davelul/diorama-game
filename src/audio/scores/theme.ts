@@ -47,7 +47,7 @@ export const THEME: Record<'I' | 'J' | 'A' | 'A2' | 'B' | 'B2' | 'C' | 'H' | 'H2
 export const MENU: SceneScore = {
   id: 'menu', title: 'Vitrine', key: 'd', scale: 'harmonic', bpm: 104, bar: 6, accents: [1, 0.55, 0.72, 0.55, 0.78, 0.6], room: 'cabinet', wet: 1, g: 1, safe: 'd f a',
   leads: {
-    piano: { inst: 'piano', g: 0.85, pan: -0.06, send: 0.35 }, ens: { inst: 'ens', g: 0.5, pan: -0.1, send: 0.5, legato: 1 }, aah: { inst: 'aah', oct: -12, g: 0.4, pan: 0.1, send: 0.55, legato: 1 }, clar: { inst: 'clar', g: 0.5, pan: 0.2, send: 0.45 },
+    piano: { inst: 'piano', g: 0.85, pan: -0.06, send: 0.35 }, ens: { inst: 'ens', g: 0.67, pan: -0.1, send: 0.5, legato: 1 }, aah: { inst: 'aah', oct: -12, g: 0.50, pan: 0.1, send: 0.55, legato: 1 }, clar: { inst: 'clar', g: 0.5, pan: 0.2, send: 0.45 },
     mbox: { inst: 'mbox', g: 1, pan: 0.05, send: 0.35, orn: 0.25 }, celesta: { inst: 'celesta', g: 0.75, pan: -0.2, send: 0.4 }, violin: { inst: 'violin', oct: -12, g: 0.62, pan: -0.25, send: 0.5, legato: 1 }, felt: { inst: 'felt', oct: -12, g: 0.85, pan: 0.1, send: 0.3 },
     glass: { inst: 'glass', g: 0.55, pan: 0.2, send: 0.6 }, cello: { inst: 'violin', g: 0.42, pan: 0.3, send: 0.5 }, harp: { inst: 'harp', g: 0.6, pan: -0.3, send: 0.4 }, flute: { inst: 'flute', g: 0.5, pan: 0.25, send: 0.5 }, toy: { inst: 'toypiano', oct: 0, g: 0.42, pan: 0.35, send: 0.3 },
   },
@@ -77,7 +77,7 @@ export const MENU: SceneScore = {
 export const WORKSHOP: SceneScore = {
   id: 'workshop', title: 'The Workshop', key: 'd', scale: 'harmonic', bpm: 120, bar: 6, accents: [1, 0.55, 0.72, 0.55, 0.78, 0.6], room: 'cabinet', wet: 0.9, g: 0.82, tempo: { build: 1, wave: 1.05, boss: 1.18 }, safe: 'd f a', sig: { inst: 'mbox', orn: 0.3 },
   leads: {
-    piano: { inst: 'piano', g: 0.85, pan: -0.06, send: 0.3 }, ens: { inst: 'ens', g: 0.5, pan: -0.12, send: 0.4, legato: 1 }, brass: { inst: 'brass', oct: -12, g: 0.55, pan: 0.18, send: 0.35 }, clar: { inst: 'clar', g: 0.56, pan: 0.22, send: 0.35, orn: 0.3 }, aah: { inst: 'aah', oct: -12, g: 0.46, pan: 0.05, send: 0.5, legato: 1 }, vib: { inst: 'vibes', g: 0.72, pan: 0.25, send: 0.4 }, koto: { inst: 'koto', g: 0.72, pan: -0.25, send: 0.35, orn: 0.4 },
+    piano: { inst: 'piano', g: 0.85, pan: -0.06, send: 0.3 }, ens: { inst: 'ens', g: 0.67, pan: -0.12, send: 0.4, legato: 1 }, brass: { inst: 'brass', oct: -12, g: 0.55, pan: 0.18, send: 0.35 }, clar: { inst: 'clar', g: 0.56, pan: 0.22, send: 0.35, orn: 0.3 }, aah: { inst: 'aah', oct: -12, g: 0.58, pan: 0.05, send: 0.5, legato: 1 }, vib: { inst: 'vibes', g: 0.72, pan: 0.25, send: 0.4 }, koto: { inst: 'koto', g: 0.72, pan: -0.25, send: 0.35, orn: 0.4 },
     mbox: { inst: 'mbox', g: 0.95, pan: 0.05, send: 0.3, orn: 0.3 }, violin: { inst: 'violin', oct: 0, g: 0.6, pan: -0.3, send: 0.4 }, viola: { inst: 'violin', oct: -12, g: 0.6, pan: 0.2, send: 0.4 }, felt: { inst: 'felt', oct: -12, g: 0.8, pan: 0.1, send: 0.25 }, toy: { inst: 'toypiano', g: 0.6, pan: 0.35, send: 0.25, orn: 0.3 },
     celesta: { inst: 'celesta', g: 0.7, pan: -0.2, send: 0.35 }, horn: { inst: 'horn', oct: -12, g: 0.62, pan: 0.25, send: 0.45 }, flute: { inst: 'flute', g: 0.52, pan: 0.3, send: 0.4, orn: 0.3 }, choir: { inst: 'choir', oct: -12, g: 0.5, send: 0.6 }, dulc: { inst: 'dulcimer', oct: -12, g: 0.7, pan: -0.35, send: 0.35 }, whistle: { inst: 'whistle', g: 0.42, pan: -0.1, send: 0.45 }, cello: { inst: 'violin', g: 0.42, pan: 0.3, send: 0.4 }, glass: { inst: 'glass', g: 0.5, pan: 0.2, send: 0.6 },
   },
@@ -91,9 +91,9 @@ export const WORKSHOP: SceneScore = {
     { id: 'bass', role: 'bass', inst: 'ebass', lo: 28, pat: 'R _ _ _ 5 - | R _ _ 5 a _', alts: ['R _ 5 _ 8 a', 'R _ 3 _ 5 _'], cell: 1, pan: 0, send: 0.06, when: { b: 0.46, w: 0.85, x: 0 } },
     { id: 'pad', role: 'pad', inst: 'strings', n: 4, lo: 48, hi: 72, send: 0.4, when: { b: 0.24, w: 0.36, x: 0.42, d: 0.4, night: 1.2 } },
     { id: 'choir', role: 'pad', inst: 'choir', n: 3, lo: 55, hi: 74, send: 0.6, when: { w: 0.26, min: 0.75, x: 0.42, d: 0.2, out: 'H H2' } },
-    { id: 'kit', role: 'perc', hits: { bd: 'X.....|X...o.', brush: '..x.x.|..x.xo', shaker: 'oooooo' }, cell: 1, fill: { bd: 'X...x.', brush: '..xxxx' }, fillEvery: 8, pan: 0.05, send: 0.15, when: { w: 0.55, min: 0.12 } },
-    { id: 'toys', role: 'perc', hits: { sn: '..,.X.|..o.X,', tin: '....x.|..x...', hat: 'x.oxo.|x.oxoo' }, cell: 1, fill: { sn: 'x.xxXx' }, fills: [{ snare: 'xoxoxx' }, { tom_h: '..xx..', tom_l: '....xx' }], fillEvery: 4, pan: -0.12, send: 0.2, when: { w: 0.46, min: 0.42, x: 0.5 } },
-    { id: 'lid', role: 'perc', hits: {}, cell: 1, into: 'H', pan: 0.2, send: 0.35, when: { w: 0.4, min: 0.1, b: 0.14 } },
+    { id: 'kit', role: 'perc', hits: { bd: 'X.....|X...o.', brush: '..x.x.|..x.xo', shaker: 'oooooo' }, cell: 1, fill: { bd: 'X...x.', brush: '..xxxx' }, fillEvery: 8, pan: 0.05, send: 0.15, when: { w: 0.74, min: 0.12 } },
+    { id: 'toys', role: 'perc', hits: { sn: '..,.X.|..o.X,', tin: '....x.|..x...', hat: 'x.oxo.|x.oxoo' }, cell: 1, fill: { sn: 'x.xxXx' }, fills: [{ snare: 'xoxoxx' }, { tom_h: '..xx..', tom_l: '....xx' }], fillEvery: 4, pan: -0.12, send: 0.2, when: { w: 0.62, min: 0.42, x: 0.5 } },
+    { id: 'lid', role: 'perc', hits: {}, cell: 1, into: 'H', pan: 0.2, send: 0.35, when: { w: 0.60, min: 0.1, b: 0.14 } },
     { id: 'pulse', role: 'arp', inst: 'spic', n: 3, lo: 57, hi: 74, pat: '0 1 2 1 2 1 | 0 2 1 2 1 2', cell: 1, ring: 1, vel: 0.58, pan: 0.38, send: 0.2, when: { w: 0.44, min: 0.62, x: 0.5 } },
     { id: 'gears', role: 'bass', inst: 'bass', lo: 28, pat: 'R u l R 5 5 | R u l R 8 5', cell: 1, stac: true, send: 0.1, when: { x: 0.95 } },
     { id: 'gears2', role: 'bass', inst: 'horn', lo: 38, pat: 'R _ _ _ _ _', cell: 1, send: 0.35, when: { x: 0.42 } },

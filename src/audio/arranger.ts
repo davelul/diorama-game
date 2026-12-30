@@ -44,7 +44,9 @@ const VEL: Record<string, number> = { X: 1, x: 0.74, o: 0.48, ',': 0.27 };
 export class Arranger {
   readonly sections: Record<string, Parsed> = {}; private forms: Record<Mode, Step[]>; private pos: Record<Mode, { i: number; bar: number; pass: number; cycle: number }>;
   private mode: Mode = 'build'; private r: Rand; private voicing: Record<string, number[] | null> = {}; private harm: Record<string, number | null> = {}; private barNo = 0; private drift = 0; private lastDrone: Record<string, number> = {}; private tempo = 1; private lastTr = 0;
-  constructor(readonly score: Score, seed = 1, readonly transpose = 0) {
+  readonly transpose: number;
+  constructor(readonly score: Score, seed = 1, transpose = 0) {
+    this.transpose = transpose + (score.up ?? 0);
     this.r = new Rand(seed); for (const [k, s] of Object.entries(score.sections)) this.sections[k] = parseSection(s, score, `${score.id}.${k}`);
     this.forms = { build: parseForm(score.form.build), wave: parseForm(score.form.wave), boss: parseForm(score.form.boss), draft: parseForm(score.form.draft) };
     const p = (): { i: number; bar: number; pass: number; cycle: number } => ({ i: 0, bar: 0, pass: 0, cycle: 0 }); this.pos = { build: p(), wave: p(), boss: p(), draft: p() };
