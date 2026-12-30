@@ -24,8 +24,8 @@ export const HOOKS: Record<string, Hooks> = {
   // ---- dashing, walking, standing
   bell: { dash: (w, me) => { const h = me.h; tell(w, me, 'bell', 5); const q = blow(me, 'relic', { ...PLAIN, knock: 1.4 }, h); for (const m of w.query(h.x, h.z, 5)) if (!w.hurt(m, force(w, me, 0.5), q)) w.ail(m, 'stun', 1); } },
   inkwell: {
-    tick: (w, me) => { const h = me.h; if (!(h.flags & SHF.DASHING)) return; for (const m of w.query(h.x, h.z, 1.5)) { if (m.inkT > 5) continue; w.hurt(m, force(w, me, 0.8), blow(me, 'relic', PLAIN)); w.ail(m, 'ink', 6); } },
-    kill: (w, me, m) => { if (!(m.inkT > 0) || !spark(w, me, 'iw', 7)) return; const x = m.f.x, z = m.f.z; w.after(0.09, () => { blast(w, x, z, 2.1 * me.h.stats.area, force(w, me, 1), blow(me, 'relic', PLAIN)); }); } },
+    tick: (w, me) => { const h = me.h; if (!(h.flags & SHF.DASHING)) return; for (const m of w.query(h.x, h.z, 1.5)) { if (m.inkT > 5) continue; w.hurt(m, force(w, me, 0.6), blow(me, 'relic', PLAIN)); w.ail(m, 'ink', 6); } },
+    kill: (w, me, m) => { if (!(m.inkT > 0) || !spark(w, me, 'iw', 5)) return; const x = m.f.x, z = m.f.z; w.after(0.09, () => { blast(w, x, z, 2.1 * me.h.stats.area, force(w, me, 0.75), blow(me, 'relic', PLAIN)); }); } },
   sock: { tick: (w, me) => { const h = me.h, M = me.mem, d = Math.hypot(h.x - (M.sx ?? h.x), h.z - (M.sz ?? h.z)); M.sx = h.x; M.sz = h.z; if (d > 2) return; M.sock = (M.sock ?? 0) + d; if (M.sock < 30) return; const t = w.nearest(h.x, h.z, 11); if (!t) return; M.sock = 0; tell(w, me, 'sock', 1); bolt(w, me, 'relic', h.x, h.z, t, 5, 7, { ...PLAIN, dmg: force(w, me, 2.6) }, 1, 0.4); } },
   ribbon: { deal: (_w, me, _m, d) => d * (me.h.stillT > 0.3 ? 0.9 : 1 + 1.5 * Math.max(0, me.h.stats.speed - 1)) },
   paperweight: { deal: (_w, me, _m, d) => d * (me.h.stillT >= STILL ? 1.4 : 0.92), hurt: (_w, me, d) => (me.h.stillT >= STILL ? Math.max(1, d - 3) : d) },
@@ -40,9 +40,9 @@ export const HOOKS: Record<string, Hooks> = {
   mothjar: { hurt: (w, me, d) => { if (!w.rng.chance(0.2)) return d; tell(w, me, 'mothjar', 1.2); return 0; } },
   // ---- partnerships
   icetongs: { deal: (w, me, m, d, o) => { if (!(m.freezeT > 0) || smoulder(o)) return d; m.freezeT = 0; m.f.flags &= ~FF.FROZEN; if (limit(w, me, 'it', 4)) tell(w, me, 'icetongs', 0.8, m.f.x, m.f.z); return d * 3; } },
-  paraffin: { hurt: (_w, _me, d) => d * 1.1, kill: (w, me, m, o) => { if (!(m.burnT > 0) && o.src !== 'burn') return; if (!spark(w, me, 'pf', 7)) return; const x = m.f.x, z = m.f.z, dps = Math.max(m.burnDps * 0.8, force(w, me, 0.25)); w.after(0.09, () => { blast(w, x, z, 2 * me.h.stats.area, force(w, me, 0.8), blow(me, 'relic', PLAIN), false, (q) => w.ail(q, 'burn', 2.5, dps / me.h.stats.ails, me.slot)); }); } },
+  paraffin: { hurt: (_w, _me, d) => d * 1.1, kill: (w, me, m, o) => { if (!(m.burnT > 0) && o.src !== 'burn') return; if (!spark(w, me, 'pf', 5)) return; const x = m.f.x, z = m.f.z, dps = Math.max(m.burnDps * 0.8, force(w, me, 0.25)); w.after(0.09, () => { blast(w, x, z, 2 * me.h.stats.area, force(w, me, 0.6), blow(me, 'relic', PLAIN), false, (q) => w.ail(q, 'burn', 2.5, dps / me.h.stats.ails, me.slot)); }); } },
   pillow: { hit: (w, _me, m, _d, o) => { if (o.src === 'poison') w.ail(m, 'slow', 1.1, 0.67); }, kill: (w, me, m) => { if (!(m.poisonT > 0) || !spark(w, me, 'pl', 10)) return; let n = 0; for (const q of w.query(m.f.x, m.f.z, 2.6)) { if (q.poisonT > 1) continue; w.ail(q, 'poison', 3, m.poisonDps / me.h.stats.ails, me.slot); if (++n >= 3) break; } } },
-  thorns: { hurt: (w, me, d, from) => { if (from && !from.dead) { const q = blow(me, 'relic', { ...PLAIN, knock: 1 }, me.h), x = from.f.x, z = from.f.z; tell(w, me, 'thorns', 2.2, x, z); for (const m of w.query(x, z, 2.2)) w.hurt(m, force(w, me, 0.9 * (1 + me.h.stats.armour)), q); } return d; } },
+  thorns: { hurt: (w, me, d, from) => { if (from && !from.dead) { const q = blow(me, 'relic', { ...PLAIN, knock: 1 }, me.h), x = from.f.x, z = from.f.z; tell(w, me, 'thorns', 2.2, x, z); for (const m of w.query(x, z, 2.2)) w.hurt(m, force(w, me, 0.6 * (1 + me.h.stats.armour)), q); } return d; } },
   stray: {
     tick: (w, me) => {
       const h = me.h, M = me.mem, n = Math.max(0, Math.min(4, 1 + Math.floor((h.kills - (M.stray0 ??= h.kills)) / 120) - (M.scared ?? 0))); let l = strays.get(me); if (!l) strays.set(me, l = []); for (let i = l.length - 1; i >= 0; i--) if (l[i].ttl <= 0) l.splice(i, 1); while (l.length > n) l.pop()!.ttl = 0; for (const q of l) q.ttl = 0.6;
