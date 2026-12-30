@@ -102,9 +102,11 @@ function floor(x: number, z: number): number {
 /** roads and plot pads pressed into the floor, still without lava */
 const dry = gridHeight(shapeGround(floor, paths, plots, { shoulder: 1.6 }), 33, 29);
 const MOUTH_Y = MOUTHS.map((q) => dry(q.x, q.z));
+/** the talus is dug out where the old mine runs in, so that its dark floor lies on top */
+const dug = (x: number, z: number, h: number): number => { const M = MOUTHS[0], dx = x - M.x, dz = z - M.z, d = dx * M.tx + dz * M.tz, k = smooth(-0.1, -0.6, d) * smooth(-4.8, -4.1, d) * smooth(1.9, 1.45, Math.abs(dx * M.tz - dz * M.tx)); return k > 0 ? h + (Math.min(h, MOUTH_Y[0] - 0.3) - h) * k : h; };
 /** what the terrain mesh and the melt's bed show */
 export const ground = gridHeight((x, z) => {
-  const s = shoreD(x, z), h = dry(x, z); if (s > 1.2) return h;
+  const s = shoreD(x, z), h = dug(x, z, dry(x, z)); if (s > 1.2) return h;
   const bed = -2.9 + 0.35 * noise2(x * 0.8, z * 0.8), cw = causeway(x, z); let top = h; if (cw < 1) top = Math.min(h, h + (0.15 - h) * smooth(1, -0.4, cw) * smooth(1.2, -0.6, melt(x, z)));
   return bed + (top - bed) * smooth(-0.55, 0.5, s);
 }, 33, 29, 0.2);
