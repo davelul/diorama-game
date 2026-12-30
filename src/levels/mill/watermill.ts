@@ -49,7 +49,7 @@ export interface WheelState { angle: number }
 export function watermill(b: Batch, st: WheelState): void {
   const K = Q.kvern, R = b.rng, y = Math.max(ground(K.x, K.z - K.hz), ground(K.x - K.hx, K.z), 1.55);
   b.at([K.x, y, K.z], K.rot, () => {
-    house(b, { w: K.hx * 2 - 0.15, d: K.hz * 2 - 0.15, h: 2.0, kind: 'log', color: '#6b5a49', trim: '#5d4d3f', foundation: 0.35, footing: 2.3, roof: { cover: 'turf', rise: 1.35, overGable: 0.4, overEave: 0.38, color: '#8a9447' }, front: { windows: [{ x: -0.55, y: 0.95, w: 0.6, h: 0.65 }] }, left: { door: { w: 0.85, h: 1.65, color: BLUE, style: 'plank' }, attic: true }, right: { windows: 1, attic: true }, back: { windows: 1 }, window: { panes: [2, 2], frame: '#d9d2bf', lit: 1, w: 0.6, h: 0.7 }, chimney: { x: 0.95, z: -0.35, w: 0.5, d: 0.5, kind: 'stone' }, lights: 3 });
+    house(b, { w: K.hx * 2 - 0.15, d: K.hz * 2 - 0.15, h: 2.0, kind: 'log', color: '#6b5a49', trim: '#5d4d3f', foundation: 0.35, footing: 2.3, roof: { cover: 'turf', rise: 1.35, overGable: 0.4, overEave: 0.38, color: '#7f9c56' }, front: { windows: [{ x: -0.55, y: 0.95, w: 0.6, h: 0.65 }] }, left: { door: { w: 0.85, h: 1.65, color: BLUE, style: 'plank' }, attic: true }, right: { windows: 1, attic: true }, back: { windows: 1 }, window: { panes: [2, 2], frame: '#d9d2bf', lit: 1, w: 0.6, h: 0.7 }, chimney: { x: 0.95, z: -0.35, w: 0.5, d: 0.5, kind: 'stone' }, lights: 3 });
     // his half of the bench, propped up on a stone
     b.at([-K.hx - 0.62, -0.02, 0.95], PI / 2 + 0.06, () => halfBench(b, BLUE)); sack(b, [-K.hx - 0.4, 0, -1.05], 0.8, 0.4); sack(b, [-K.hx - 0.85, 0, -1.2], 0.72, -0.3);
     lantern(b, { at: [-K.hx - 0.02, 2.1, 0.62], rot: -PI / 2, kind: 'wall', light: 0.8 });

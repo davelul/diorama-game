@@ -70,7 +70,7 @@ export function stabbur(b: Batch): void {
     staves(b, [ux, uz], [ux, -uz], u0 + 0.1, u0 + h2, { w: 0.24, color: '#5a3d27' }); staves(b, [-ux, -uz], [-ux, uz], u0 + 0.1, u0 + h2, { w: 0.24, color: '#5a3d27' }); staves(b, [ux, -uz], [-ux, -uz], u0 + 0.1, (t) => u0 + h2 + 1.25 * (1 - Math.abs(t * 2 - 1)), { w: 0.24, color: '#5a3d27' });
     staves(b, [-ux, uz], [ux, uz], u0 + 0.1, u0 + 0.72, { w: 0.2, color: '#5a3d27' }); b.add(box(ux * 2 + 0.1, 0.1, 0.2), 'wood.tar', { at: [0, u0 + 0.74, uz], color: HONEY, wear: 0.1 }); const U = (ux * 2) / 5; b.add(extrude([[-ux, 0.76], [ux, 0.76], [ux, h2], [-ux, h2]], 0.1, { bevel: 0.025, holes: [-2, -1, 0, 1, 2].map((k) => archHole(k * U, 0.82, U * 0.72, h2 - 0.94)) }), 'wood.tar', { at: [0, u0, uz - 0.02], color: HONEY, wear: 0.08 }); for (let k = 0; k <= 5; k++) column(b, h2 - 0.98, 0.05, { at: [(k - 2.5) * U, u0 + 0.78, uz + 0.05], seg: 8, color: HONEY }); staves(b, [-ux, uz], [ux, uz], u0 + h2, (t) => u0 + h2 + 1.25 * (1 - Math.abs(t * 2 - 1)), { w: 0.22, color: '#5a3d27' });
     b.add(box(ux * 2 - 0.2, h2, 0.1), 'wood.tar', { at: [0, u0 + h2 / 2, uz - 0.8], color: TAR_DARK });
-    b.at([0, u0 + h2, 0], Math.PI / 2, () => gableRoof(b, { w: uz * 2, d: ux * 2, rise: 1.3, cover: 'turf', overGable: 0.5, overEave: 0.5, barge: HONEY }));
+    b.at([0, u0 + h2, 0], Math.PI / 2, () => gableRoof(b, { w: uz * 2, d: ux * 2, rise: 1.3, cover: 'turf', color: '#6f9858', overGable: 0.5, overEave: 0.5, barge: HONEY }));
     lantern(b, [0.78, f + h1 - 0.42, hz + 0.5], 0.95); b.light([0.78, f + h1 - 0.5, hz + 0.75], { color: '#ffae58', intensity: 8, radius: 6, flicker: 0.12 });
     b.anchor('stabbur', [0, u0 + h2 + 1.5, uz + 0.5]);
   });
