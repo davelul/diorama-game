@@ -74,7 +74,9 @@ The HUD turns every button (keyboard, pad, touch, HUD clicks) into `send()`: das
 Clicks on the world: `ui.input.onTap = (x, y, kind) => { const hit = pick(x, y); … }`. Suggested: if a plot is within 2 u of the hit → `if (!hud.tapPlot(plot)) ui.input.moveTo(0, plotPos)`; near a mechanism → `hud.tapMech(i)`; else if `settings.clickMove && kind === 'mouse'` → `ui.input.moveTo(0, hit)`.
 
 `hud.announce(title, line, kind)`, `hud.toast(text)`, `hud.setHidden(bool)`, `hud.menuOpen`. `ui.stopHud()` when the run ends. `ui.toast(text)` works with no HUD (menus, after a lost connection).
-While any page is open over the HUD (`v-covered` on the root, `hud.covered`), specimen cards, hints and announcements are hidden and their clocks stand still, so nothing is missed.
+While any page is open over the HUD (`v-covered` on the root, `hud.covered`), specimen cards, hints and announcements are hidden and their clocks stand still, so nothing is missed. Cards to read (`Slips.card`) come two at a time and the rest wait; a hint that stood for three seconds counts as read and does not come back, except the first steps, which stay until they are done.
+
+Two things about CSS here: `scale`, `rotate` and `translate` are applied outside `transform`, so an element that animates `scale` must be placed with `translate`, never with `transform`. Signs at the edge of the picture share their places through `EdgeMarks.taken`, so none hides another.
 
 ### Building, exactly
 `settings.pour` is `hold` (default) or `tap` ("pay at once"). A hero pours `max(RULES.pourMin, price × RULES.pourShare)` coins per second: 1.1 s for a 50-coin tower, 1.33 s from 60 coins up.
