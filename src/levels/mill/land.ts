@@ -88,7 +88,7 @@ export const ground = gridHeight((x, z) => {
 export const BRIDGE = (() => { const A = P[0]; let bs = 0, bd = 1e9; for (let s = 40; s < A.length - 25; s += 0.25) { const q = A.at(s), d = brookAt(q.x, q.z).d; if (d < bd) { bd = d; bs = s; } } const q = A.at(bs); return { s: bs, x: q.x, z: q.z, tx: q.tx, tz: q.tz, rot: Math.atan2(q.tx, q.tz), half: 3.9, w: 1.75, y0: 1.78, rise: 0.78 }; })();
 /** local coordinates on the bridge: u along the road, v across it */
 export const onBridge = (x: number, z: number): { u: number; v: number } => { const dx = x - BRIDGE.x, dz = z - BRIDGE.z; return { u: dx * BRIDGE.tx + dz * BRIDGE.tz, v: dx * BRIDGE.tz - dz * BRIDGE.tx }; };
-export const deckY = (u: number): number => { const t = Math.min(1, Math.abs(u) / BRIDGE.half); return BRIDGE.y0 + BRIDGE.rise * (1 - t * t * (3 - 2 * t)); };
+export const deckY = (u: number): number => { const t = Math.min(1, Math.abs(u) / BRIDGE.half); return BRIDGE.y0 + BRIDGE.rise * (1 - t * t); };
 export function height(x: number, z: number): number {
   const h = ground(x, z); const dx = x - BRIDGE.x, dz = z - BRIDGE.z; if (dx * dx + dz * dz > 30) return h;
   const { u, v } = onBridge(x, z), a = Math.abs(u); if (a > BRIDGE.half + 0.6 || Math.abs(v) > BRIDGE.w) return h; const y = deckY(u); return a <= BRIDGE.half ? Math.max(h, y) : Math.max(h, h + (y - h) * smooth(BRIDGE.half + 0.6, BRIDGE.half, a));
