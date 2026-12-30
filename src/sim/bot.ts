@@ -38,7 +38,7 @@ const PIERCING = new Set(['thimble', 'lens', 'leyden', 'lavender', 'watcha', 'th
 export class Bot {
   input: MoveInput = { mx: 0, mz: 0, pour: false, focus: 0 };
   /** restrict or bias what it builds (balance experiments) */
-  bias: Partial<Record<TowerId, number>> = {};
+  bias: Partial<Record<TowerId, number>> = {}; /** exactly one of these, early */ single: TowerId | '' = '';
   /** the same for the Lamp's steps, 0 = never */ lampBias = 1;
   /** never picks these (experiments) */ avoid: readonly string[] = [];
   private paths: Path[]; private nav: Nav; private r: Rng; private t = 0; private job: Job | null = null; private jobT = 0; private cover: number[]; private mind: { x: number; z: number } | null = null; private lane = 0;
@@ -103,7 +103,7 @@ export class Bot {
     const K = this.skill.build, r = this.r; let best: Job | null = null, bv = 0; const has = (t: TowerId): number => s.towers.reduce((n, q) => n + (q.type === t ? 1 : 0), 0); let air = 0, all = 0; for (const g of s.nextWave) { const c = ENEMIES[g.enemy].cost * g.count; all += c; if (ENEMIES[g.enemy].alt > 0) air += c; } let hard = 0; for (const g of s.nextWave) if (ENEMIES[g.enemy].armour >= 5) hard += ENEMIES[g.enemy].cost * g.count; const airShare = all ? air / all : 0, hardShare = all ? hard / all : 0; let aa = 0, sum = 1; for (const t of s.towers) { sum += t.invested; if (TOWERS[t.type].air) aa += t.invested; } const needAir = Math.max(0, airShare * 1.1 + 0.25 - aa / sum); const left = Math.max(1, (s.waves > 900 ? s.wave + 10 : s.waves) - s.wave + 1); const income = 60 + s.wave * 16;
     const consider = (plot: number, tower: TowerId, level: number, branch: Branch, cost: number, up: boolean): void => {
       const w = WORTH[tower], i = level === 4 ? (branch === 'b' ? 4 : 3) : level - 1; let gain = w[i] - (level > 1 ? w[level - 2] : 0); const cov = this.cover[plot] / 14; if (tower === 'moneybox') gain *= left < 4 ? 0 : (0.25 * left) / (1 + has('moneybox') * 1.2); else if (tower === 'pins') gain *= 0.9; else if (tower === 'musicbox') { let near = 0; for (const t of s.towers) if (t.plot !== plot && (t.x - this.def.plots[plot].x) ** 2 + (t.z - this.def.plots[plot].z) ** 2 < 60) near += t.level; gain *= near * 0.22; } else gain *= cov * (tower === 'globe' ? 1.1 : 1);
-      if (!up) gain *= 1 / (1 + 0.45 * has(tower)); if (TOWERS[tower].air) gain *= 1 + needAir * 1.6 * K; if (PIERCING.has(tower + (level === 4 ? branch : ''))) gain *= 1 + hardShare * 1.2 * K; gain *= this.bias[tower] ?? 1; if (gain <= 0) return;
+      if (!up) gain *= 1 / (1 + 0.45 * has(tower)); if (TOWERS[tower].air) gain *= 1 + needAir * 1.6 * K; if (PIERCING.has(tower + (level === 4 ? branch : ''))) gain *= 1 + hardShare * 1.2 * K; gain *= this.bias[tower] ?? 1; if (tower === this.single && !up) gain *= has(tower) ? 0 : s.towers.length ? 12 : 1; if (gain <= 0) return;
       const wait = Math.max(0, cost - s.gold) / income; let v = (gain / cost) * Math.pow(gain, 0.15) / (1 + wait * 0.8); v *= 1 + (1 - K) * r.range(-0.85, 0.85) + K * r.range(-0.06, 0.06); if (v > bv) { bv = v; best = { plot, tower, branch, cost, up }; }
     };
     for (const t of s.towers) { if (t.level >= 4) continue; if (t.level < 3) consider(t.plot, t.type, t.level + 1, '', upgradeCost(s, t), true); else for (const b of ['a', 'b'] as const) consider(t.plot, t.type, 4, b, upgradeCost(s, t, b), true); }

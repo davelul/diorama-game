@@ -12,25 +12,27 @@ import { standIn } from './layouts';
 import { TRAFFIC } from './range';
 
 export interface PickJob { pick: string[]; hero: HeroId; board: Board; /** stands by the Lamp instead of halfway */ lamp?: boolean; night: boolean; traffic: string; seed: number }
-export type Board = 'plain' | 'partners' | 'perfume' | 'thermal' | 'fuse' | 'parade' | 'tollbar' | 'spotter';
+export type Board = 'plain' | 'extra' | 'partners' | 'perfume' | 'thermal' | 'fuse' | 'parade' | 'tollbar' | 'spotter';
 type B = [TowerId, number, Branch][];
 /** what stands there: about 600 coins, as in wave six */
 const BOARDS: Record<Board, B> = {
-  plain: [['watch', 3, ''], ['thimble', 2, ''], ['lavender', 2, ''], ['watch', 1, '']], partners: [['watch', 2, ''], ['thimble', 2, ''], ['toybox', 2, ''], ['pins', 2, ''], ['pins', 2, '']],
+  extra: [['watch', 2, ''], ['thimble', 2, ''], ['lavender', 2, ''], ['watch', 3, '']], plain: [['watch', 3, ''], ['thimble', 2, ''], ['lavender', 2, ''], ['watch', 1, '']], partners: [['watch', 2, ''], ['thimble', 2, ''], ['toybox', 2, ''], ['pins', 2, ''], ['pins', 2, '']],
   perfume: [['leyden', 2, ''], ['lavender', 2, ''], ['watch', 2, ''], ['thimble', 1, '']], thermal: [['lens', 2, ''], ['globe', 2, ''], ['watch', 2, ''], ['thimble', 1, '']], fuse: [['thimble', 2, ''], ['thimble', 2, ''], ['watch', 2, ''], ['lavender', 1, '']],
   parade: [['toybox', 2, ''], ['musicbox', 1, ''], ['watch', 2, ''], ['thimble', 1, '']], tollbar: [['pins', 2, ''], ['pins', 2, ''], ['watch', 2, ''], ['thimble', 2, '']], spotter: [['watch', 3, ''], ['watch', 2, ''], ['thimble', 1, ''], ['lavender', 1, '']],
 };
 /** plots two and two side by side: partners stand next to one another, as anybody would build them */
-const PLOTS: Partial<Record<Board, number[]>> = { perfume: [2, 5, 1, 4], thermal: [2, 5, 1, 4], fuse: [2, 5, 1, 4], parade: [2, 5, 1, 4], spotter: [2, 5, 1, 4] };
-export const boardFor = (id: string): Board => (id in BOARDS ? (id as Board) : id === 'sewingkit' || id === 'longerpins' ? 'partners' : 'plain');
+const PLOTS: Partial<Record<Board, number[]>> = { extra: [5, 12, 1, 4, 2], perfume: [2, 5, 1, 4], thermal: [2, 5, 1, 4], fuse: [2, 5, 1, 4], parade: [2, 5, 1, 4], spotter: [2, 5, 1, 4] };
+export const boardFor = (id: string): Board => (id[0] === '+' ? 'extra' : id in BOARDS ? (id as Board) : id === 'sewingkit' || id === 'longerpins' ? 'partners' : 'plain');
 /** health at which about half of each kind gets through on the plain board */
 const MID: Record<string, number> = { mixed: 11, swarm: 20, armour: 5.5, air: 9, boss: 1.3 };
 const G = 1.55, N = 7, K = Array.from({ length: N }, (_, i) => Math.pow(G, i - (N - 1) / 2)), STEP = Math.log(G);
+/** `+lens`, `+lens3`, `+lens4b`: one more tower, where three others and the road are close by */
+export const extraOf = (p: string): B[number] => { const m = /^\+([a-z]+)(\d?)([ab]?)$/.exec(p)!; return [m[1] as TowerId, Number(m[2] || 1), m[3] as Branch]; };
 /** area under "share stopped" over ln(health) */
 export function area(j: PickJob): number {
   const base = standIn('cove', 1), road = base.paths[0]; void road; let sum = 0;
   for (const k of K) {
-    const def = { ...base, waves: [TRAFFIC[j.traffic].map((q) => ({ ...q, hp: k * MID[j.traffic] }))], waveCount: 1, mechs: [] }; const perks = j.pick.filter((p) => PERKS[p]), charms = j.pick.filter((p) => CHARMS[p]), extra: B = j.pick.filter((p) => p[0] === '+').map((p) => [p.slice(1) as TowerId, 1, '']), roam = charms.includes('restless');
+    const def = { ...base, waves: [TRAFFIC[j.traffic].map((q) => ({ ...q, hp: k * MID[j.traffic] }))], waveCount: 1, mechs: [] }; const perks = j.pick.filter((p) => PERKS[p]), charms = j.pick.filter((p) => CHARMS[p]), extra: B = j.pick.filter((p) => p[0] === '+').map(extraOf), roam = charms.includes('restless');
     const sim = new Sim({ levelId: 'testbed', mode: 'campaign', difficulty: 'proper', seed: j.seed, mutators: [], players: [{ playerId: 'x', name: 'x', hero: j.hero, color: 0, perks }] }, def), s = sim.state, h = s.heroes[0];
     const c: Parameters<Sim['step']>[1] = [{ slot: 0, cmd: { t: 'cheat', what: 'gold', v: 99999 } }]; let p = 0, pp = def.plots.findIndex((q) => q.kind === 'path'); for (const [t, lv, b] of [...BOARDS[j.board], ...extra]) { const plot = t === 'pins' ? pp++ : PLOTS[j.board]?.[p] ?? p; if (t !== 'pins') p++; c.push({ slot: 0, cmd: { t: 'build', plot, tower: t } }); for (let l = 1; l < lv; l++) c.push({ slot: 0, cmd: { t: 'upgrade', plot, branch: l === 3 ? b : undefined } }); } sim.step([], c);
     // the Lamp has two of its steps, so that charms about its light can be measured with the others
