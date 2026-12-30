@@ -19,6 +19,7 @@ import { AFLOAT, afloat, canal } from './canal';
 import { street } from './street';
 import { Tram } from './tram';
 import { litter, trees } from './green';
+import { life } from './life';
 import { drips, vapour, type Puff } from './fx';
 import { DAYLIGHT, rain, wetness } from './light';
 
@@ -36,7 +37,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
   const paving = pave(); lap('paving'); await tick();
   const b = new Batch({ seed: 'raincity', ground, jitter: 0.05 }), floor = new Batch({ seed: 'floor', ground: null, jitter: 0, ao: 0, castShadow: false }), road = new Batch({ seed: 'road', ground: null, jitter: 0, ao: 0, castShadow: false }), panes = new Panes(glow, proxy);
   road.add(paving.streets, 'granite', { color: '#8f8c8a', aligned: true }); floor.add(paving.stones, 'granite', { color: '#8f8c8a', aligned: true }); floor.add(paving.kerbs, 'granite', { color: '#8f8c8a', aligned: true }); floor.add(paving.bed, 'asphalt', { color: '#5a5a5c', aligned: true }); floor.add(paving.rails, 'steel', { color: '#8d9298', aligned: true });
-  town(b, panes); lap('town'); await tick(); tower(b, panes, signs, glow); hands(b); corner(b, panes, signs, glow); lap('corner'); await tick(); canal(b, panes, signs, glow); afloat(b); street(b, panes, signs, glow); litter(b, glow); lap('street'); await tick();
+  town(b, panes); lap('town'); await tick(); tower(b, panes, signs, glow); hands(b); corner(b, panes, signs, glow); lap('corner'); await tick(); canal(b, panes, signs, glow); afloat(b); street(b, panes, signs, glow); litter(b, glow); life(b, signs); lap('street'); await tick();
   for (const h of HOUSES) { const f = Math.abs(Math.sin(h.rot)) > 0.5, y = pavement(h.x, h.z); proxy.box(h.x, y + h.h / 2, h.z, (f ? h.d : h.w) / 2 - (f ? 0.2 : 0), h.h / 2, (f ? h.w : h.d) / 2 - (f ? 0 : 0.2), '#4a4240'); } for (const g of glow) if (g.halo && !g.n) { const k = g.halo < 0.6 ? 0.4 : 1; proxy.box(g.x, g.y, g.z, 0.13 * k, 0.2 * k, 0.13 * k, g.color, 9); }
   // --- light
   const volume = new LightVolume(glow); lap('light'); await tick(); const mirror = new Mirror(engine); mirror.scene.add(proxy.mesh(mirror.material));
@@ -54,7 +55,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
 
   const boats = AFLOAT.map((s) => ({ ...s, o: built.nodes[s.name], q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw), px: s.x, pz: s.z })), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), q = new THREE.Quaternion(), yq = new THREE.Quaternion(); let heard = false;
   return {
-    group, atmosphere: DAYLIGHT, wetness, weather: [{ kind: 'rain', amount: rain }], wind: { dir: 250, strength: 0.28, gust: 0.35 },
+    group, atmosphere: DAYLIGHT, wetness, weather: [{ kind: 'rain', amount: rain, color: '#a9bacd' }], wind: { dir: 250, strength: 0.28, gust: 0.35 },
     update(dt, t, day, night) {
       water.update(dt, t); built.update(dt, t, night); wet.value = clamp01(0.25 + rain(day)); tram.update(dt, t, night); tm.visible = tram.visible; tm.matrixAutoUpdate = false; tm.matrix.copy(tram.group.matrixWorld);
       const d = dial.update(dt, t, day, night); dialLight.intensity = 20 * d.k; dialLight.color.copy(d.color);

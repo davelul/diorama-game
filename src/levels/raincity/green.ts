@@ -11,7 +11,7 @@ import type { Glow } from './glow';
 /** x, z, size: none of them stands between the camera and a road or a plot */
 export const TREES: [number, number, number][] = [[-26.4, 6.2, 0.74], [-14.2, 6.6, 0.66], [3.4, -14.6, 0.7], [8.2, -9.4, 0.66], [21.8, -15.4, 0.74], [25.0, -11.6, 0.68], [-4.2, 22.4, 0.58]];
 export function trees(engine: Engine): THREE.Group {
-  return plant(engine, 'roundTree', TREES.map(([x, z, s], i) => ({ x, y: pavement(x, z) - 0.02, z, scale: s, rot: i * 2.3, nx: 0, ny: 1, nz: 0, r: (i * 0.37) % 1 })), { leaf: '#b5701c', leaf2: '#e6ad3c', vary: 0.2, variants: 3 });
+  return plant(engine, 'roundTree', TREES.map(([x, z, s], i) => ({ x, y: pavement(x, z) - 0.02, z, scale: s, rot: i * 2.3, nx: 0, ny: 1, nz: 0, r: (i * 0.37) % 1 })), { leaf: '#a0682a', leaf2: '#cf9d48', vary: 0.2, variants: 3 });
 }
 export function litter(b: Batch, glow: Glow[]): void {
   const R = new Rng('october'); for (const [x, z] of TREES) b.at([x, pavement(x, z), z], 0, () => { b.add(ring(0.62, 0.03, 24, 5), 'iron', { at: [0, 0.03, 0], color: '#2b3a37' }); for (let k = 0; k < 18; k++) { const a = (k / 18) * 6.2832; b.add(box(0.4, 0.03, 0.03, { bevel: 0.006 }), 'iron', { at: [Math.cos(a) * 0.42, 0.03, Math.sin(a) * 0.42], rot: -a, color: '#2b3a37' }); } b.add(cyl(0.6, 0.6, 0.02, 24), 'dirt', { at: [0, 0.0, 0], color: '#5a4636' }); for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.2832; b.add(cyl(0.012, 0.012, 1.0, 5), 'iron', { at: [Math.cos(a) * 0.2, 0.02, Math.sin(a) * 0.2], color: '#2b3a37' }); } for (const y of [0.35, 0.98]) b.add(ring(0.2, 0.014, 16, 4), 'iron', { at: [0, y, 0], color: '#2b3a37' }); });
