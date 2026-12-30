@@ -84,7 +84,7 @@ export class EdgeMarks extends View {
     const ax = tx - ex, ay = ty - ey, d = Math.hypot(ax, ay) || 1, u = Math.min((hw + 9) / (Math.abs(ax / d) || 1e-3), (hh + 9) / (Math.abs(ay / d) || 1e-3)); k.el.style.transform = `translate(${Math.round(ex)}px, ${Math.round(ey)}px)`; k.arrow.style.transform = `translate(${Math.round((ax / d) * u)}px, ${Math.round((ay / d) * u)}px) rotate(${Math.round((Math.atan2(ax, -ay) * 180) / Math.PI)}deg)`;
   }
   private free(x: number, y: number, hw: number, hh: number): boolean {
-    for (const r of this.solid) if (x + hw + 8 > r.left && x - hw - 8 < r.right && y + hh + 8 > r.top && y - hh - 8 < r.bottom) return false;
+    for (const r of this.solid) if (x + hw + 18 > r.left && x - hw - 18 < r.right && y + hh + 18 > r.top && y - hh - 18 < r.bottom) return false;
     const T = this.taken; for (let i = 0; i < T.length; i += 4) if (Math.abs(T[i] - x) < hw + 6 + T[i + 2] && Math.abs(T[i + 1] - y) < hh + 6 + T[i + 3]) return false; return true;
   }
   /** the wave to come, sorted by the gate it comes out of, dearest first: the way src/view/gates.ts does it */
@@ -95,7 +95,7 @@ export class EdgeMarks extends View {
   }
   /** `last`: the pests to point at because hardly any are left · `mech`: the mechanism a hint is talking about, or -1 */
   update(s: GameState, dt: number, lampHurt: boolean, last: readonly Enemy[], mech = -1): void {
-    if ((this.solidT -= dt) <= 0) { this.solidT = 0.5; this.solid = this.o.corners().map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0); this.sort(s); }
+    if ((this.solidT -= dt) <= 0) { this.solidT = 0.5; this.solid = this.o.corners().map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0); this.sort(s); /* a turned phone or a resized window changes the type size */ this.m.forEach((k) => { if (k.hw) { const c = k.el.firstElementChild as HTMLElement; k.hw = c.offsetWidth / 2; k.hh = c.offsetHeight / 2; } }); }
     const y = (x: number, z: number): number => this.o.def.height(x, z); this.seen.clear(); this.taken.length = 0; const l = this.o.def.lamp, d = this.o.def.mechs[mech]; if (d) this.put('mech', d.x, y(d.x, d.z) + 2.6, d.z, () => icon('mech', 'sm'), 'mechm', true);
     if (lampHurt) this.put('lamp', l.x, l.y + 1.4, l.z, () => icon('lamp', 'sm'), 'bad');
     for (const e of s.enemies) {
