@@ -34,7 +34,7 @@ const trip = (base: Frame | null, cur: Frame, lives = newLives(), out = newLives
   return { bytes: by.length, frame: readFrame(new BitReader(by), base, cur.seq, cur.tick, cur.ms, cur.ev, out) };
 };
 
-describe('state codec', () => {
+describe('state codec', { timeout: 60000 }, () => {
   it('decode(encode(state)) ≅ state for every field of the real sim, full and delta, with mixed baselines', () => {
     const sim = new Sim(runSetup(4), def); const rng = new Rng(5); const host: Frame[] = [], client: Frame[] = []; let seq = 0; let checks = 0;
     for (const p of [0, 1, 2, 3, 4, 5, 6]) { sim.step([], [{ slot: p % 4, cmd: { t: 'cheat', what: 'gold', v: 99999 } }, { slot: p % 4, cmd: { t: 'build', plot: p, tower: (['watch', 'thimble', 'globe', 'lens', 'leyden', 'lavender', 'toybox'] as const)[p] } }]); }

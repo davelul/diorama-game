@@ -1,12 +1,16 @@
 /** Runs the local hero ahead of the host with the Sim's own motion code, and folds corrections in so gently that nobody notices. */
 import type { LevelDef } from '@/levels/types';
-import { nearMechAt, nearPlotAt, startDash, stepHeroMotion } from '@/sim/move';
+import { ABILITY } from '@/content/heroes';
+import { nearMechAt, nearPlotAt, pushHero, startDash, stepHeroMotion } from '@/sim/move';
 import { HF, TICK, type GameState, type Hero, type MoveInput } from '@/sim/types';
 import { lerpAngle } from '@/core/math';
 import { entity, type Frame } from './codec';
 import { HEROES, TABLES } from './schema';
 
-export interface Pending { seq: number; in: MoveInput[]; dash: boolean[] }
+/** `lunge`: Flint's strike carries him toward a point, so it moves the hero like a dash does. */
+export interface Pending { seq: number; in: MoveInput[]; dash: boolean[]; lunge: ({ x: number; z: number } | null)[] }
+/** Same rule as `doQ` in the sim; tests/net-session checks that they agree. */
+function lunge(h: Hero, to: { x: number; z: number }): void { if (h.state !== 'alive') return; const dx = to.x - h.x, dz = to.z - h.z, dir = Math.atan2(dx, dz); pushHero(h, dir, Math.min(ABILITY.strike.reach, Math.max(4, Math.hypot(dx, dz) + 1.5)), 0.28); h.dir = dir; }
 /** Corrections larger than this are teleports (revival, level mechanisms): show them as such. */
 const SNAP = 9;
 /** Motion fields owned by the prediction; everything else on the hero stays the host's word. */
@@ -20,21 +24,23 @@ export class Predictor {
   gapX = 0; gapZ = 0;
   constructor(readonly slot: number, readonly index: number, private readonly def: LevelDef) {}
   get ready(): boolean { return this.h !== null; }
+  /** where the hero really stands by our reckoning, without smoothing */
+  get at(): { x: number; z: number; dir: number } | null { return this.h; }
   /** Start over from the host's truth and replay what it has not seen yet. */
   reconcile(f: Frame, pending: Pending[], towers: GameState['towers']): void {
     const rec = f.tabs[HEROES]?.recs.get(this.slot); if (!rec) return;
     const n = entity(TABLES[HEROES], this.slot, rec) as unknown as Hero, was = this.h; let prev = { x: n.x, z: n.z, dir: n.dir };
-    for (const e of pending) { prev = { x: n.x, z: n.z, dir: n.dir }; this.apply(n, e.in[this.index], e.dash[this.index], towers); }
+    for (const e of pending) { prev = { x: n.x, z: n.z, dir: n.dir }; this.apply(n, e, towers); }
     if (was) {
       const ex = was.x - n.x, ez = was.z - n.z, d = Math.hypot(ex, ez); this.error = d;
       if (d > SNAP) this.ox = this.oz = this.od = 0; else { this.ox += ex; this.oz += ez; this.od += lerpAngle(n.dir, was.dir, 1) - n.dir; }
     }
     this.p = pending.length ? prev : { x: n.x, z: n.z, dir: n.dir }; this.h = n;
   }
-  private apply(h: Hero, i: MoveInput | undefined, dash: boolean, towers: GameState['towers']): boolean { const d = dash && startDash(h, i); stepHeroMotion(h, i, this.def, TICK, towers); return d; }
+  private apply(h: Hero, e: Pending, towers: GameState['towers']): boolean { const i = e.in[this.index], to = e.lunge[this.index], d = e.dash[this.index] && startDash(h, i); if (to) lunge(h, to); stepHeroMotion(h, i, this.def, TICK, towers); return d; }
   /** One local tick. Returns the dash start when one began. */
-  step(i: MoveInput, dash: boolean, towers: GameState['towers']): { x: number; z: number; dir: number } | null {
-    const h = this.h; if (!h) return null; this.p = { x: h.x, z: h.z, dir: h.dir }; const x = h.x, z = h.z; return this.apply(h, i, dash, towers) ? { x, z, dir: h.dashDir } : null;
+  step(e: Pending, towers: GameState['towers']): { x: number; z: number; dir: number } | null {
+    const h = this.h; if (!h) return null; this.p = { x: h.x, z: h.z, dir: h.dir }; const x = h.x, z = h.z; return this.apply(h, e, towers) ? { x, z, dir: h.dashDir } : null;
   }
   /** Write the predicted motion into the displayed hero. `a` = fraction of the current local tick, `alpha` = the view's interpolation factor. */
   show(o: Hero, a: number, alpha: number, dt: number, s: GameState): void {

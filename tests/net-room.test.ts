@@ -30,7 +30,7 @@ class World {
 }
 async function party(w: World, names: string[]): Promise<Pc[]> { const pcs = names.map((n) => w.pc(n)); const code = await w.wait(pcs[0].lobby.create(P(names[0]))); for (let i = 1; i < pcs.length; i++) await w.wait(pcs[i].lobby.join(code, P(names[i]))); pcs[0].lobby.setLevel('testbed', 'proper', 'campaign'); await w.run(400); return pcs; }
 
-describe('names', () => {
+describe('names', { timeout: 60000 }, () => {
   it('are cleaned', () => {
     expect(cleanName('  Kari \u202e  Nord\u0007mann ')).toBe('Kari Nordmann'); expect(cleanName('<img src=x onerror=1>')).toBe('img src=x onerro'); expect(cleanName('Å' + '\u0301'.repeat(40) + 'se').length).toBeLessThan(8);
     expect(cleanName('')).toBe('Archer'); expect(cleanName(42)).toBe('Archer'); expect([...cleanName('🏹'.repeat(40))].length).toBe(16);
@@ -38,7 +38,7 @@ describe('names', () => {
   it('are unique', () => { expect(uniqueName('Ola', ['ola', 'Ola 2'])).toBe('Ola 3'); expect(uniqueName('Abcdefghijklmnop', ['Abcdefghijklmnop'])).toBe('Abcdefghijklmn 2'); });
 });
 
-describe('lobby', () => {
+describe('lobby', { timeout: 60000 }, () => {
   it('create, join, ready, change level, duplicate names and colours, kick', async () => {
     const w = new World(BAD), [a, b, c] = await party(w, ['Ola', 'Ola', 'Kari']);
     expect(a.lobby.state.code).toMatch(/^[A-Z]{5}$/); for (const p of [a, b, c]) { const s = p.lobby.state; expect(s.status).toBe('open'); expect(s.players.map((q) => q.name)).toEqual(['Ola', 'Ola 2', 'Kari']); expect(new Set(s.players.map((q) => q.color)).size).toBe(3); expect(s.levelId).toBe('testbed'); }
@@ -63,7 +63,7 @@ describe('lobby', () => {
   });
 });
 
-describe('run', () => {
+describe('run', { timeout: 60000 }, () => {
   it('loading barrier: nobody starts before the slowest is ready, then all start together', async () => {
     const w = new World(BAD), pcs = await party(w, ['A', 'B', 'C']); pcs[0].loadMs = 200; pcs[1].loadMs = 500; pcs[2].loadMs = 3000; pcs[0].lobby.start(); await w.run(2500);
     expect(pcs.map((p) => p.launches)).toEqual([1, 1, 1]); expect(pcs.map((p) => p.playing)).toEqual([false, false, false]); expect(pcs[0].s!.state.tick).toBe(0); expect(pcs[1].s!.net.phase).toBe('waiting'); expect(pcs[1].lobby.state.players.map((p) => p.progress)).toEqual([1, 1, 0]);

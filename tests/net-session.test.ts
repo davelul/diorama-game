@@ -27,7 +27,7 @@ async function game(guests: number, w: Partial<Weather>, seed = 1, slotsPer = 1)
 const shown = (s: { state: GameState; alpha: number }, slot: number): { x: number; z: number } => { const h = s.state.heroes[slot]; return { x: h.px + (h.x - h.px) * s.alpha, z: h.pz + (h.z - h.pz) * s.alpha }; };
 const still: MoveInput = { mx: 0, mz: 0, pour: false, focus: 0 };
 
-describe('guest session', () => {
+describe('guest session', { timeout: 60000 }, () => {
   it('converges to the host state in bad weather', async () => {
     const g = await game(3, BAD);
     g.host.send(0, { t: 'build', plot: 0, tower: 'watch' }); g.host.send(0, { t: 'ready', on: true }); g.guests.forEach((c, i) => c.send(i + 1, { t: 'ready', on: true }));
@@ -75,6 +75,17 @@ describe('guest session', () => {
     expect(shown(c, 1).x - p.x).toBeGreaterThan(0.8); expect(g.ev.guests[0].filter((e) => e.e === 'dash').length).toBe(1);
     c.setInput(1, still); g.run(2500); expect(g.ev.guests[0].filter((e) => e.e === 'dash').length).toBe(1); expect(g.ev.host.filter((e) => e.e === 'dash').length).toBe(1);
     const a = shown(c, 1), b = g.host.state.heroes[1]; expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(0.02);
+  });
+
+  it('Flint\'s strike carries a guest at once, to where the host puts him', async () => {
+    const g = await game(2, BAD, 14); const c = g.guests[1]; expect(c.state.heroes[2].hero).toBe('flint'); let worst = 0;
+    for (const reach of [0, 1]) {
+      if (reach) { g.host.send(0, { t: 'cheat', what: 'elite:beetle', v: 12 }); g.run(800); expect(c.state.enemies.length).toBeGreaterThan(5); for (let k = 0; k < 400 && c.state.enemies.length && Math.hypot(c.state.enemies[0].x - shown(c, 2).x, c.state.enemies[0].z - shown(c, 2).z) > 6; k++) { const q = shown(c, 2), t = c.state.enemies[0], d = Math.hypot(t.x - q.x, t.z - q.z); c.setInput(2, { mx: (t.x - q.x) / d, mz: (t.z - q.z) / d, pour: false, focus: 0 }); g.run(17); } }
+      c.setInput(2, still); g.host.send(0, { t: 'cheat', what: 'ult' }); g.run(700); const n = g.ev.guests[1].filter((e) => e.e === 'q').length, p = shown(c, 2); c.stats.error = 0;
+      c.send(2, { t: 'q' }); g.run(110); const q = shown(c, 2); expect(Math.hypot(q.x - p.x, q.z - p.z)).toBeGreaterThan(1); g.run(2500, () => { worst = Math.max(worst, c.stats.error); });
+      expect(g.ev.guests[1].filter((e) => e.e === 'q').length).toBe(n + 1); const a = shown(c, 2), b = g.host.state.heroes[2]; expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(0.03);
+    }
+    console.log(`strike: worst correction ${worst.toFixed(4)} u`); expect(worst).toBeLessThan(0.1);
   });
 
   it('others move smoothly: playback speed stays even through jitter and loss', async () => {

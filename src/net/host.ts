@@ -150,7 +150,7 @@ export class NetHostSession implements NetSession {
   attach(id: string, link: Link, slots: number[], resume = false): HostPeer {
     const now = this.clock.now(), old = this.peers.get(id); old?.stop?.();
     let p: HostPeer; if (old && resume) { p = old; p.relink(link, now); } else { p = new HostPeer(id, link, slots, now, this.evNext); this.peers.set(id, p); }
-    p.stop = null; if (p.gone || old?.gone) { p.gone = false; for (const s of slots) (this.sim as { restorePlayer?(slot: number): void }).restorePlayer?.(s); }
+    p.stop = null; if (p.gone || old?.gone) { p.gone = false; for (const s of slots) this.sim.restorePlayer(s); }
     this.lastSend = -1e9; return p;
   }
   /** The connection broke. The heroes wait a moment, then leave the stage; the places stay reserved. */

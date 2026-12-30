@@ -57,7 +57,8 @@ export function cleanCommand(v: unknown, def: LevelDef): Command | null {
   const at = (): { x?: number; z?: number } => (typeof c.x === 'number' && typeof c.z === 'number' && Math.abs(c.x) <= B + 5 && Math.abs(c.z) <= B + 5 ? { x: c.x, z: c.z } : {});
   const branch = c.branch === 'a' || c.branch === 'b' ? c.branch : undefined;
   switch (c.t) {
-    case 'select': case 'build': return plot >= 0 && TOWER_IDS.includes(c.tower as TowerId) ? { t: c.t, plot, tower: c.tower as TowerId } : null;
+    case 'select': return plot >= 0 && TOWER_IDS.includes(c.tower as TowerId) ? { t: 'select', plot, tower: c.tower as TowerId, ...(branch && { branch }) } : null;
+    case 'build': return plot >= 0 && TOWER_IDS.includes(c.tower as TowerId) ? { t: 'build', plot, tower: c.tower as TowerId } : null;
     case 'upgrade': return plot >= 0 ? (branch ? { t: 'upgrade', plot, branch } : { t: 'upgrade', plot }) : null;
     case 'sell': return plot >= 0 ? { t: 'sell', plot } : null;
     case 'dash': case 'reroll': return { t: c.t };

@@ -1,7 +1,9 @@
 /** A guest's session: plays back the host's world, predicts its own heroes, and sends inputs and commands. */
+import { ENEMIES } from '@/content/enemies';
+import { ABILITY } from '@/content/heroes';
 import type { LevelDef } from '@/levels/types';
 import { Sim } from '@/sim/sim';
-import { TICK, type Command, type GameState, type Hero, type MoveInput, type Projectile, type RunSetup, type SimEvent } from '@/sim/types';
+import { EF, TICK, type Command, type GameState, type Hero, type MoveInput, type Projectile, type RunSetup, type SimEvent } from '@/sim/types';
 import { BitReader, BitWriter, WireError } from './bits';
 import { realClock, type Clock } from './clock';
 import { readEvents, readFrame, type Frame } from './codec';
@@ -24,29 +26,38 @@ export class NetClientSession implements NetSession {
   readonly predictors: Predictor[]; readonly run: number;
   private readonly clock: Clock; private link: Link | null = null; private frames = new Map<number, Frame>(); private newest = 0; private ack = 0; private live = false; private heard = 0; private last: number; private lastSent = 0;
   private acc = 0; private seq = 0; private used = 0; private low = 1; private lowAt = 0; private inputs: MoveInput[]; private pending: Pending[] = [];
-  private cmdId = 0; private cmds: WireCmd[] = []; private dashNext: boolean[]; private readonly w = new BitWriter(256); private dead = false;
+  private cmdId = 0; private cmds: WireCmd[] = []; private dashNext: boolean[]; private lungeNext: Pending['lunge']; private readonly w = new BitWriter(256); private dead = false;
   /** effects shown ahead of the host's word: swallow the echo, and hold the cooldown dial until the host has caught up */
   private echo: { e: 'dash' | 'q' | 'r'; slot: number; at: number }[] = []; private cast = new Map<number, { q: number; r: number; cmd: number }>(); private shots = new Map<number, { gx: number; gz: number; gy: number; tick: number }>();
 
   constructor(setup: RunSetup, readonly def: LevelDef, readonly localSlots: number[], o: ClientOptions = {}) {
     this.clock = o.clock ?? realClock; this.run = o.run ?? 1; this.last = this.heard = this.clock.now();
     this.state = new Sim(setup, def).state; this.timeline = new Timeline(this.state); this.timeline.onTick = (k) => this.nudge(k);
-    this.predictors = localSlots.map((s, i) => new Predictor(s, i, def)); this.inputs = localSlots.map(() => IDLE); this.dashNext = localSlots.map(() => false);
+    this.predictors = localSlots.map((s, i) => new Predictor(s, i, def)); this.inputs = localSlots.map(() => IDLE); this.dashNext = localSlots.map(() => false); this.lungeNext = localSlots.map(() => null);
   }
   get alpha(): number { return this.timeline.alpha; }
   setInput(slot: number, i: MoveInput): void { const k = this.localSlots.indexOf(slot); if (k >= 0) this.inputs[k] = quantInput(i); }
   send(slot: number, cmd: Command): void {
     const k = this.localSlots.indexOf(slot); if (k < 0 || cmd.t === 'speed' || cmd.t === 'cheat' || this.cmds.length >= 48) return;
+    if ((cmd.t === 'q' || cmd.t === 'r') && (cmd.x === undefined || cmd.z === undefined)) cmd = { ...cmd, ...this.aim(this.predictors[k]) };
     this.cmds.push({ id: ++this.cmdId, seq: this.seq + 1, slot: k, cmd });
     if (cmd.t === 'dash') this.dashNext[k] = true;
-    if (cmd.t === 'q' || cmd.t === 'r') this.foresee(slot, cmd);
+    if (cmd.t === 'q' || cmd.t === 'r') this.foresee(slot, k, cmd);
+  }
+  /** Where an ability without a given point goes: the sim's `aimAt`, but judged by what this player sees, and leading by the age of the picture. Deciding here lets the effect appear in the right place at once. */
+  private aim(p: Predictor): { x?: number; z?: number } {
+    const o = this.state.heroes[p.slot], h = p.at ?? o; if (!h) return {}; const near = this.state.enemies.filter((e) => !(e.flags & EF.BURROWED) && Math.hypot(e.x - h.x, e.z - h.z) < ABILITY.arrowRain.reach + ENEMIES[e.type].radius); let b: (typeof near)[0] | null = null, best = -1;
+    for (const e of near) { let v = ENEMIES[e.type].boss ? 5 : e.flags & EF.ELITE ? 2 : 1; for (const q of near) if (q !== e && (q.x - e.x) ** 2 + (q.z - e.z) ** 2 < 10) v++; if (e.id === o.targetId) v += 0.5; if (v > best) { best = v; b = e; } }
+    if (!b) return { x: Math.fround(h.x + Math.sin(h.dir) * 6), z: Math.fround(h.z + Math.cos(h.dir) * 6) };
+    const lead = Math.min(1, 0.5 + (this.timeline.delay + this.net.rtt / 2) / 1000) / TICK; return { x: Math.fround(b.x + (b.x - b.px) * lead), z: Math.fround(b.z + (b.z - b.pz) * lead) };
   }
   /** Show our own ability at once if the last word from the host says it is ready. */
-  private foresee(slot: number, cmd: Command & { t: 'q' | 'r' }): void {
+  private foresee(slot: number, k: number, cmd: Command & { t: 'q' | 'r' }): void {
     const h = this.state.heroes[slot], n = this.hostHero(slot); if (!h || !n || h.state !== 'alive' || !this.live) return; const c = this.cast.get(slot) ?? { q: -1, r: -1, cmd: 0 };
     if (cmd.t === 'q' ? n.qCd > 0 || c.q >= 0 : n.rCharge < 1 || c.r >= 0) return;
     c[cmd.t] = this.clock.now(); c.cmd = this.cmdId; this.cast.set(slot, c);
-    const x = cmd.x ?? h.px + (h.x - h.px) * this.alpha, z = cmd.z ?? h.pz + (h.z - h.pz) * this.alpha, dir = cmd.x !== undefined ? Math.atan2(x - h.x, z - h.z) : h.targetId ? h.aim : h.dir;
+    const me = this.predictors[k].at ?? h, tx = cmd.x ?? me.x, tz = cmd.z ?? me.z, dx = tx - me.x, dz = tz - me.z, d = Math.hypot(dx, dz), dir = d > 1e-3 ? Math.atan2(dx, dz) : me.dir; let x = h.px + (h.x - h.px) * this.alpha, z = h.pz + (h.z - h.pz) * this.alpha;
+    if (cmd.t === 'q') { if (h.hero === 'linnea') { const r = Math.min(1, ABILITY.arrowRain.reach / (d || 1)); x = me.x + dx * r; z = me.z + dz * r; } else if (h.hero === 'naal') { x = tx; z = tz; } else if (h.hero === 'flint') this.lungeNext[k] = { x: tx, z: tz }; }
     this.show({ e: cmd.t, by: slot, hero: h.hero, x, z, dir });
   }
   private show(ev: SimEvent & { e: 'dash' | 'q' | 'r' }): void { this.mine.add(ev); this.timeline.emit(ev); this.echo.push({ e: ev.e, slot: ev.by, at: this.clock.now() }); }
@@ -109,8 +120,8 @@ export class NetClientSession implements NetSession {
   private truth = new Map<number, { x: number; z: number }>();
   private restore(slot: number, h: Hero): void { const t = this.truth.get(slot); if (t) { h.x = t.x; h.z = t.z; } }
   private tick(): void {
-    const e: Pending = { seq: ++this.seq, in: this.inputs.map((i) => (this.paused ? IDLE : i)), dash: this.dashNext }; this.dashNext = this.localSlots.map(() => false); this.pending.push(e); if (this.pending.length > 90) this.pending.shift();
-    for (const p of this.predictors) { const d = p.step(e.in[p.index], e.dash[p.index], this.state.towers); if (d) this.show({ e: 'dash', by: p.slot, ...d }); }
+    const e: Pending = { seq: ++this.seq, in: this.inputs.map((i) => (this.paused ? IDLE : i)), dash: this.dashNext, lunge: this.lungeNext }; this.dashNext = this.localSlots.map(() => false); this.lungeNext = this.localSlots.map(() => null); this.pending.push(e); if (this.pending.length > 90) this.pending.shift();
+    for (const p of this.predictors) { const d = p.step(e, this.state.towers); if (d) this.show({ e: 'dash', by: p.slot, ...d }); }
   }
   private transmit(now: number): void {
     this.lastSent = now; const l = this.link; if (!l?.open) return; const from = Math.max(0, this.pending.length - REDUNDANCY);
