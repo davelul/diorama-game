@@ -12,7 +12,7 @@ import { rimAt } from '../terrain/outline';
 
 export interface Stratum { tex: LayerName; /** thickness in units (ignored on the last) */ thick?: number; tint?: THREE.ColorRepresentation; color?: THREE.ColorRepresentation; /** 0 follows the surface, 1 lies level */ flat?: number; scale?: number; /** only where the ground is above still water */ dry?: boolean; /** light leaking from the cracks */ glow?: THREE.ColorRepresentation; bump?: number; rough?: number; /** pushes this band in (−) or out (+), units */ out?: number }
 export const STRATA = {
-  loam: [{ tex: 'grass', thick: 0.16, dry: true, tint: '#c9c9a0', out: 0.10 }, { tex: 'soil', thick: 0.75, out: -0.10 }, { tex: 'dirt', thick: 0.95, flat: 0.35, tint: '#e8c8a0', out: -0.02 }, { tex: 'clay', thick: 0.9, flat: 0.7, out: 0.02 }, { tex: 'rock', flat: 1, out: 0.10 }],
+  loam: [{ tex: 'grass', thick: 0.16, dry: true, tint: '#c9c9a0', out: 0.10 }, { tex: 'soil', thick: 0.75, out: -0.10 }, { tex: 'dirt', thick: 0.95, flat: 0.35, tint: '#f0dcc4', out: -0.02 }, { tex: 'clay', thick: 0.9, flat: 0.7, out: 0.02 }, { tex: 'rock', flat: 1, out: 0.10 }],
   forest: [{ tex: 'moss', thick: 0.2, dry: true, out: 0.12 }, { tex: 'soil', thick: 1.1, tint: '#c8b8a8', out: -0.12 }, { tex: 'gravel', thick: 0.5, flat: 0.3, tint: '#b8a890', out: 0.0 }, { tex: 'rock', flat: 1, out: 0.10 }],
   sand: [{ tex: 'sand', thick: 0.7, out: 0.02 }, { tex: 'sandstone', thick: 2.4, flat: 0.8, out: 0.04 }, { tex: 'rock', flat: 1, tint: '#e8c8a4', out: 0.08 }],
   snow: [{ tex: 'snow', thick: 0.5, dry: true, out: 0.12 }, { tex: 'soil', thick: 0.7, tint: '#a8a4a8', out: -0.12 }, { tex: 'rock', flat: 1, tint: '#d4dce8', out: 0.06 }],

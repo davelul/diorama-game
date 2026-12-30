@@ -49,24 +49,25 @@ function profile(): { o: number; y: number; nx: number; ny: number; ao: number }
   return out;
 }
 const WOOD: Record<WoodName, { a: string; b: string; c: string; ring: number; rough: number; coat: number }> = {
-  walnut: { a: '#2e1a10', b: '#6d4228', c: '#8c5c38', ring: 2.6, rough: 0.42, coat: 0.9 },
-  oak: { a: '#7d5228', b: '#b98548', c: '#d6aa6c', ring: 3.4, rough: 0.5, coat: 0.6 },
-  ebony: { a: '#0b0807', b: '#1d1512', c: '#33241c', ring: 4, rough: 0.3, coat: 1 },
-  mahogany: { a: '#3c140c', b: '#7e3320', c: '#a04c2e', ring: 2.2, rough: 0.36, coat: 1 },
-  ash: { a: '#a48a68', b: '#d2bc98', c: '#e8d8bc', ring: 3, rough: 0.55, coat: 0.45 },
-  painted: { a: '#5a3a22', b: '#a87848', c: '#c89c68', ring: 3, rough: 0.4, coat: 0.7 },
+  walnut: { a: '#2c1b12', b: '#5e4030', c: '#7d5a42', ring: 5.2, rough: 0.42, coat: 0.9 },
+  oak: { a: '#75522e', b: '#ad8250', c: '#cda872', ring: 6.0, rough: 0.5, coat: 0.6 },
+  ebony: { a: '#0b0908', b: '#1c1613', c: '#30251f', ring: 7, rough: 0.3, coat: 1 },
+  mahogany: { a: '#34140d', b: '#6e3424', c: '#8f4d34', ring: 4.6, rough: 0.36, coat: 1 },
+  ash: { a: '#a48c6e', b: '#cfbc9c', c: '#e6d9c0', ring: 5.4, rough: 0.55, coat: 0.45 },
+  painted: { a: '#5a3e28', b: '#a07a50', c: '#c29c70', ring: 5, rough: 0.4, coat: 0.7 },
 };
 export function woodMaterial(name: WoodName, per: number, boards: number, paint?: THREE.ColorRepresentation): THREE.MeshPhysicalMaterial {
   const w = WOOD[name]; const painted = name === 'painted';
   const patch: Patch = { key: `plinthwood:${painted ? 1 : 0}`, uniforms: { tWNoise: { value: noiseTex() }, uWA: { value: new THREE.Color(w.a) }, uWB: { value: new THREE.Color(w.b) }, uWC: { value: new THREE.Color(w.c) }, uWP: { value: new THREE.Vector4(per, boards, w.ring, w.rough) }, uPaint: { value: new THREE.Color(paint ?? '#1d3b36') } },
     vertexPars: 'attribute vec4 aWood; varying vec4 vWood;', vertexPos: 'vWood = aWood;',
     fragPars: /* glsl */`varying vec4 vWood; uniform sampler2D tWNoise; uniform vec3 uWA, uWB, uWC, uPaint; uniform vec4 uWP; float wdR, wdAO, wdCoat; vec2 wdN;
-      float wdRing(vec3 q, float id){ vec2 pith = vec2(-3.4 - 2.0*fract(id*0.37), -6.5 + 5.0*fract(id*0.61)); float w1 = texture2D(tWNoise, vec2(q.x*0.011 + id*0.31, 0.13+id*0.17)).r - 0.5, w2 = texture2D(tWNoise, vec2(q.x*0.045 + id*0.7, (q.y+q.z)*0.03)).g - 0.5; return length(q.yz - pith + vec2(w1*2.4, w1*1.7))*uWP.z + w2*1.5; }`,
-    fragColor: /* glsl */`float seg = uWP.x/uWP.y; float bs = vWood.x + seg*0.5; float id = mod(floor(bs/seg), uWP.y); float js = abs(fract(bs/seg)-0.5)*seg; js = seg*0.5 - js; vec3 q = vWood.xyz; float R = wdRing(q, id); float f = fract(R); float late = smoothstep(0.45, 0.93, f)*smoothstep(1.0, 0.965, f); float fw = fwidth(R); late = mix(late, 0.32, smoothstep(0.35, 0.9, fw));
-      float fine = texture2D(tWNoise, vec2(q.x*0.07, (q.y*1.3+q.z)*1.9 + id*0.2)).b, pore = texture2D(tWNoise, vec2(q.x*0.16+0.4, (q.y+q.z*1.2)*5.3)).b; float big = texture2D(tWNoise, vec2(q.x*0.008+id*0.21, (q.y+q.z)*0.05)).r;
-      vec3 wc = mix(uWB, uWC, clamp(big*1.3-0.2 + (fine-0.5)*0.7, 0.0, 1.0)); wc = mix(wc, uWA, late*0.72); wc *= 0.80 + 0.40*fine; float po = smoothstep(0.66, 0.86, pore); wc = mix(wc, uWA*0.55, po*0.5); wc *= 0.92 + 0.16*fract(id*0.618);
-      wdR = uWP.w + 0.10*late + 0.16*po; wdCoat = 1.0; wdN = vec2(0.0); float jn = smoothstep(0.018, 0.004, js); wc *= 1.0 - 0.7*jn;
-      ${painted ? /* glsl */`float wear = smoothstep(0.55, 0.95, vWood.w*0.9 + (big-0.5)*0.9 + (fine-0.5)*0.5); vec3 pc = uPaint*(0.92+0.16*fine); wc = mix(pc, wc, wear); wdR = mix(0.34 + 0.1*pore, wdR, wear); wdCoat = 1.0-wear;` : /* glsl */`float hi = smoothstep(0.55, 1.0, vWood.w); wc *= 1.0 + 0.28*hi;`}
+      float wdRing(vec3 q, float id){ vec2 pith = vec2(-2.6 - 1.4*fract(id*0.37+0.2), -4.4 + 3.0*fract(id*0.61)); float w1 = texture2D(tWNoise, vec2(q.x*0.0055 + id*0.31, 0.13+id*0.17)).r - 0.5, w2 = texture2D(tWNoise, vec2(q.x*0.021 + id*0.7, (q.y+q.z)*0.018)).g - 0.5; return length((q.yz - pith)*vec2(1.0, 1.25) + vec2(w1*1.7, w1*1.2))*uWP.z + w2*1.1; }`,
+    fragColor: /* glsl */`float seg = uWP.x/uWP.y; float bs = vWood.x + seg*0.5; float id = mod(floor(bs/seg), uWP.y); float js = abs(fract(bs/seg)-0.5)*seg; js = seg*0.5 - js; vec3 q = vec3((fract(bs/seg)-0.5)*seg, vWood.yz); float R = wdRing(q, id); float f = fract(R); float rw = 0.55 + 0.9*fract(sin(floor(R)*12.9898 + id*4.1)*437.58); float fw = fwidth(R); float late = smoothstep(0.30, 0.90, f)*smoothstep(1.0, 0.96 - 0.5*fw, f); late = mix(late*rw, 0.33, smoothstep(0.30, 0.85, fw));
+      float s1 = q.y*1.3 + q.z; float fine = texture2D(tWNoise, vec2(q.x*0.045, s1*1.7 + id*0.2)).b, fib = texture2D(tWNoise, vec2(q.x*0.10+0.4, (q.y+q.z*1.2)*4.7)).b, pore = texture2D(tWNoise, vec2(q.x*0.42+0.17, (q.y*1.1+q.z)*13.0)).b; float big = texture2D(tWNoise, vec2(q.x*0.007+id*0.21, (q.y+q.z)*0.04)).r;
+      vec3 wc = mix(uWB, uWC, clamp(big*1.5-0.35 + (fine-0.5)*0.5, 0.0, 1.0)); wc = mix(wc, uWA, late*0.55); wc *= 0.84 + 0.32*fib; float po = smoothstep(0.70, 0.88, pore)*(0.4+0.6*late); wc = mix(wc, uWA*0.6, po*0.45); wc *= 0.93 + 0.14*fract(id*0.618);
+      vec3 vd = normalize(cameraPosition - vWPos); float fig = texture2D(tWNoise, vec2(q.x*0.062 + dot(vd.xz, vec2(0.7, 0.3))*0.10, (q.y+q.z)*0.025 + id*0.3)).g; wc *= 0.88 + 0.26*smoothstep(0.25, 0.8, fig);
+      wdR = uWP.w + 0.08*late + 0.18*po; wdCoat = 1.0; wdN = vec2(0.0); float jn = smoothstep(0.018, 0.004, js); wc *= 1.0 - 0.7*jn;
+      ${painted ? /* glsl */`float wear = smoothstep(0.62, 1.0, vWood.w*0.85 + (big-0.5)*0.9 + (fine-0.5)*0.6); vec3 pc = uPaint*(0.90+0.20*fib); wc = mix(pc, wc, wear); wdR = mix(0.34 + 0.1*pore, wdR, wear); wdCoat = 1.0-wear;` : /* glsl */`float hi = smoothstep(0.4, 1.0, vWood.w); wc *= 1.0 + 0.30*hi;`}
       float dust = texture2D(tWNoise, vWPos.xz*0.09).r*smoothstep(0.7, 1.0, vWNrm.y); wdR += 0.18*dust; wdAO = 1.0; diffuseColor.rgb = wc;`,
     fragRough: 'roughnessFactor = clamp(wdR, 0.08, 1.0);',
     fragPhys: 'material.clearcoat *= wdCoat; material.clearcoatRoughness = clamp(material.clearcoatRoughness + 0.10*texture2D(tWNoise, vWPos.xz*0.13 + vWPos.y*0.2).r, 0.03, 1.0);',
@@ -75,7 +76,7 @@ export function woodMaterial(name: WoodName, per: number, boards: number, paint?
 }
 const METAL = { brass: '#d9a441', silver: '#cfd3d6', copper: '#d07a4a' };
 export function plateMetal(metal: keyof typeof METAL = 'brass', extra: Partial<THREE.MeshStandardMaterialParameters> = {}): THREE.MeshStandardMaterial {
-  const m = patchMaterial(new THREE.MeshStandardMaterial({ color: METAL[metal], metalness: 1, roughness: 0.3, ...extra }), { key: 'plinthmetal', uniforms: { tWNoise: { value: noiseTex() } }, fragPars: 'uniform sampler2D tWNoise;', fragRough: 'float sm_ = texture2D(tWNoise, vWPos.xy*0.23+vWPos.z*0.11).r, sc_ = texture2D(tWNoise, vec2(vWPos.x*0.35+vWPos.z*0.2, vWPos.y*6.0)).b; if (metalnessFactor > 0.5){ roughnessFactor = clamp(roughnessFactor + (sm_-0.5)*0.22 + (sc_-0.5)*0.14, 0.12, 1.0); diffuseColor.rgb *= mix(vec3(0.82, 0.74, 0.62), vec3(1.04), smoothstep(0.2, 0.6, sm_)); }' });
+  const m = patchMaterial(new THREE.MeshStandardMaterial({ color: METAL[metal], metalness: 1, roughness: 0.3, ...extra }), { key: 'plinthmetal', uniforms: { tWNoise: { value: noiseTex() } }, fragPars: 'uniform sampler2D tWNoise;', fragRough: 'float sm_ = texture2D(tWNoise, vWPos.xy*0.23+vWPos.z*0.11).r, sc_ = texture2D(tWNoise, vec2(vWPos.x*0.35+vWPos.z*0.2, vWPos.y*6.0)).b; if (metalnessFactor > 0.5){ roughnessFactor = clamp(roughnessFactor + (sm_-0.5)*0.16 + (sc_-0.5)*0.16, 0.12, 1.0); diffuseColor.rgb *= mix(vec3(0.90, 0.85, 0.76), vec3(1.05), smoothstep(0.15, 0.55, sm_)); }' });
   m.userData.noWet = true; m.userData.noCaustics = true; m.name = 'plinth-metal'; return m;
 }
 
