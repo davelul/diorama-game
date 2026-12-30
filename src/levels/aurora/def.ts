@@ -12,7 +12,7 @@ export const def: LevelDef = {
     no: 'Polarskuta «Tålmod», innefrosset siden oktober. Mannskapet beskriver situasjonen som stabil. Nordlyset er håndfarget silke og skal ikke berøres, men alle prøver.',
   },
   bounds: BOUNDS, height, waterY: WATER_Y, blocked, colliders, paths, airPaths,
-  plots, lamp: LAMP, spawn: { x: -8, z: 1.6 },
+  plots, lamp: LAMP, spawn: { x: -6.2, z: -2.8 },
   mechs: [{
     id: 'icebreak', name: { en: 'Break the Ice', no: 'Knus isen' },
     desc: { en: 'The crew keep an ice saw rigged over the tide crack. One good pull, and the road is a fjord again for a while.', no: 'Mannskapet har issaga klar over tidevannssprekken. Ett godt drag, og veien er fjord igjen en stund.' },

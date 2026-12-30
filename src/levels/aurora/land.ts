@@ -87,14 +87,13 @@ export const airPaths: PathDef[] = [
 export const roads = paths.map((p, i) => new Path(p.pts, p.width, i));
 /** arc lengths where road `i` runs over the tide crack: what the ice saw opens under it */
 export const CROSSINGS: { path: number; from: number; to: number }[] = roads.flatMap((q, path) => { const o: { path: number; from: number; to: number }[] = []; let on = -1; for (let s = 0; s <= q.length; s += 0.1) { const c = q.at(s), w = crackD(c.x, c.z) > 0.1; if (w && on < 0) on = s; else if (!w && on >= 0) { if (s - on > 1) o.push({ path, from: on, to: s }); on = -1; } } return o; });
-const deckPlot = fromShip(5.3, 0.1);
 export const plots: PlotDef[] = [
   // the hamlet
   { x: -22.4, z: -9.2, kind: 'std' }, { x: -9.4, z: -11.4, kind: 'std', bonus: 'high' }, { x: -16.6, z: -5.6, kind: 'std' }, { x: -5.6, z: -7.4, kind: 'std' },
   // out on the ice, to the left of the crack
   { x: -17.4, z: 7.6, kind: 'std' }, { x: -14.6, z: 12.8, kind: 'std' }, { x: -27.2, z: 8.6, kind: 'std' }, { x: -9.4, z: 10.8, kind: 'std' }, { x: -0.6, z: 11.8, kind: 'std' },
   // the skerry, the middle, the right
-  { x: 6.4, z: 6.4, kind: 'std', bonus: 'high' }, { x: -0.2, z: 1.8, kind: 'std' }, { x: 16.4, z: 2.6, kind: 'std' }, { x: 26.0, z: 2.6, kind: 'std' }, { x: deckPlot[0], z: deckPlot[1], kind: 'std', bonus: 'high' }, { x: 14.4, z: 14.2, kind: 'std' }, { x: 3.6, z: 20.4, kind: 'std' }, { x: 19.4, z: -5.2, kind: 'std' },
+  { x: 6.4, z: 6.4, kind: 'std', bonus: 'high' }, { x: -0.2, z: 1.8, kind: 'std' }, { x: 16.4, z: 2.6, kind: 'std' }, { x: 26.0, z: 2.6, kind: 'std' }, { x: -7.2, z: 1.6, kind: 'std' }, { x: 14.4, z: 14.2, kind: 'std' }, { x: 3.6, z: 20.4, kind: 'std' }, { x: 19.4, z: -5.2, kind: 'std' },
   // on the road; the second and third hold up the queue on the ice that is going to break
   pathPlot(paths, 0, 18.5), pathPlot(paths, 0, CROSSINGS[0].to + 1.2), pathPlot(paths, 1, CROSSINGS.find((c) => c.path === 1)!.to + 1.2), pathPlot(paths, 0, roads[0].length - 0.8),
 ];
@@ -117,7 +116,7 @@ function terrain(x: number, z: number): number {
 }
 /** only the road one sees is cut into the snow; behind the mouths the hill goes on */
 const FROM = MOUTH - 0.8, daylight: PathDef[] = roads.map((q) => ({ width: q.width, pts: Array.from({ length: Math.ceil((q.length - FROM) / 2) + 1 }, (_, i): P2 => { const c = q.at(Math.min(q.length, FROM + i * 2)); return [c.x, c.z]; }) }));
-const top = shapeGround(terrain, daylight, plots.filter((_, i) => i !== 13), { lift: 0.0, shoulder: 1.7, pad: 1.55, padFade: 1.3, profile: (p, s, h) => (p === 0 && s < 12 ? Math.min(h, 1.7 - 0.05 * s) : h) });
+const top = shapeGround(terrain, daylight, plots, { lift: 0.0, shoulder: 1.7, pad: 1.55, padFade: 1.3, profile: (p, s, h) => (p === 0 && s < 12 ? Math.min(h, 1.7 - 0.05 * s) : h) });
 /** visible surface: snow and ice, without ship and gangway; open water is not in here (use bayD) */
 export const surface = gridHeight(top, 30, 26, 0.2);
 /** rock and sea bed under the ice; equals the land surface on shore. Drives the cut face of the slab. */
