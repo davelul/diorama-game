@@ -30,7 +30,7 @@ export const TIERS: Tier[] = [
 ];
 export const STAIR = { hw: 2.5, z0: 5.4, z1: 9.7, y0: 0.9, y1: 3.4, n: 11 };
 const lampAt = toWorld(0, 3.55);
-export const LAMP = { x: lampAt[0], y: 5.05, z: lampAt[1] };
+export const LAMP = { x: lampAt[0], y: 4.8, z: lampAt[1] };
 
 // ------------------------------------------------------------------ the sluice: a dam across the head of the processional way
 /** middle of the gate opening; `yaw` = the way the water leaves */
@@ -149,7 +149,7 @@ function terrain(x: number, z: number): number {
 }
 // ground under and around the temple is built up level; the pads must not lift the seabed under the daises
 const landPlots = plots.filter((p) => p.kind === 'std' && !DAISES.some((q) => q.x === p.x && q.z === p.z) && p.x !== RUIN.x);
-const levelled = (x: number, z: number): number => { let h = terrain(x, z); const [lx, lz] = toLocal(x, z); const q = Math.max(Math.abs(lx) - 9.2, Math.abs(lz - 2.8) - 8.6); if (q < 1.6) h += (0.62 - h) * smooth(1.6, 0.1, q) * smooth(13.2, 11.2, lz); return h; };
+const levelled = (x: number, z: number): number => { let h = terrain(x, z); const [lx, lz] = toLocal(x, z); const q = Math.max(Math.abs(lx) - 9.2, Math.abs(lz - 2.8) - 8.6); if (q < 1.6) h += (0.62 - h) * smooth(1.6, 0.1, q) * smooth(13.2, 11.2, lz); if (lz > 10.8) h = Math.min(h, 0.6 - 1.75 * smooth(11.0, 12.6, lz) + 6 * smooth(9.3, 11.2, Math.abs(lx))); return h; };
 /** the stretches of road that lie on land; elsewhere the paving stands on its own feet */
 const cut = (p: Path, s0: number, s1: number): PathDef => { const n = Math.max(2, Math.round((s1 - s0) / 2.2)); return { pts: Array.from({ length: n + 1 }, (_, i): P2 => { const q = p.at(s0 + ((s1 - s0) * i) / n); return [q.x, q.z]; }), width: 3 }; };
 const LAND_STRETCH: [number, number, number][] = [[0, 0, 9.5], [0, WAY.s1 - 0.5, PLAZA_S[0]], [1, 0, 6], [1, sNear(roadB, [23, 5.4]), sNear(roadB, [21.6, -8.8])]];
@@ -182,10 +182,10 @@ export function wet(x: number, z: number): number { for (const c of CULVERTS) { 
 
 /** half-sunken faces: x, z, yaw, size, y of the chin, lean */
 export const HEADS: { x: number; z: number; yaw: number; s: number; y: number; tilt: [number, number] }[] = [
-  { x: -6.0, z: 11.4, yaw: 0.42, s: 1.55, y: -1.55, tilt: [-0.12, 0.13] },     // the great one, in the middle of the court
-  { x: 10.4, z: 1.8, yaw: -0.35, s: 1.15, y: -1.2, tilt: [0.1, -0.2] },        // between the roads
-  { x: 24.4, z: 8.6, yaw: -0.9, s: 0.95, y: -0.55, tilt: [-0.06, 0.1] },       // on the right bank, up to its lip
-  { x: -24.2, z: 15.6, yaw: 0.9, s: 1.0, y: 0.35, tilt: [0.02, -0.07] },       // on guard where the road comes out of the jungle
+  { x: -2.6, z: 12.4, yaw: -0.36, s: 2.0, y: -1.75, tilt: [-0.78, 0.1] },     // the great one, on its back in the middle of the lagoon, lips just clear of the water
+  { x: 10.4, z: 1.6, yaw: -0.3, s: 1.2, y: -1.35, tilt: [-0.42, -0.16] },        // between the roads
+  { x: 24.4, z: 8.4, yaw: -0.8, s: 0.95, y: -0.7, tilt: [-0.4, 0.1] },       // on the right bank, up to its lip
+  { x: -24.2, z: 15.6, yaw: 0.8, s: 1.0, y: 0.25, tilt: [-0.3, -0.07] },       // on guard where the road comes out of the jungle
 ];
 const wall = (lx: number, lz: number, hx: number, hz: number): Collider => { const [x, z] = toWorld(lx, lz); return { c: [x, z], h: [hx, hz], rot: TEMPLE.rot }; };
 const damWall = (x0: number, x1: number): Collider => { const [x, z] = damWorld((x0 + x1) / 2, 0); return { c: [x, z], h: [(x1 - x0) / 2, DAM.ht], rot: GATE.yaw }; };

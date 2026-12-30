@@ -1,0 +1,41 @@
+/** The strangler fig. It sat down on the temple's left shoulder as a seed in a bird dropping, and has been getting comfortable for four hundred years.
+ *  Sculpted in the temple's own frame (front along +Z), y in world units. */
+import { definePlants } from '@/kit/flora/plant';
+import { foliage, limb, vine, type Clump } from '@/kit/trees';
+import { clamp01, lerp, smooth } from '@/core/math';
+import type { Rng } from '@/core/rng';
+
+type V3 = [number, number, number];
+const cat = (p: V3[], per = 4): V3[] => { const o: V3[] = [], n = p.length; for (let i = 0; i < n - 1; i++) { const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(n - 1, i + 2)]; for (let k = 0; k < per; k++) { const t = k / per, u = t * t, v = u * t; o.push([0, 1, 2].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * u + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * v)) as V3); } } o.push(p[n - 1]); return o; };
+/** the way down over the front of the basins at x, `r` = thickness (keeps the root lying on the stone) */
+const front = (x: (y: number) => number, r: number, R: Rng, stop = 99): V3[] => { const j = (k = 0.1): number => R.range(-k, k), a = r * 0.55, p: V3[] = [[x(8.9), 8.75, 0.2], [x(8.5), 8.62 + a, 1.05 + j()], [x(8), 8.0, 1.4 + a], [x(7.1), 7.1, 1.33 + a], [x(6.4), 6.35, 1.4 + a], [x(6.2), 6.12 + a, 1.95 + j(0.2)], [x(6.05), 6.1 + a, 2.45], [x(5.6), 5.55, 2.8 + a], [x(4.6), 4.6, 2.66 + a], [x(3.8), 3.8, 2.75 + a], [x(3.6), 3.5 + a, 3.4 + j(0.2)], [x(3.55), 3.46 + a, 4.6 + j(0.2)], [x(3.5), 3.5 + a, 5.4], [x(3), 2.95, 5.78 + a], [x(2), 2.0, 5.62 + a], [x(1.2), 1.15, 5.85 + a], [x(1) + j(0.3), 0.92 + a * 0.6, 6.7 + j(0.3)], [x(0.7) + j(0.8), 0.86, 7.7 + j(0.5)]]; return p.slice(0, Math.min(p.length, stop)); };
+const side = (z: (y: number) => number, r: number, R: Rng): V3[] => { const j = (k = 0.1): number => R.range(-k, k), a = r * 0.55; return [[-4.3, 8.6, z(8.6)], [-5.05, 8.4 + a, z(8.4)], [-5.2 - a, 7.4, z(7.4)], [-5.2 - a, 6.5, z(6.5)], [-5.9, 6.12 + a, z(6.2)], [-6.6, 6.08 + a, z(6)], [-6.95 - a, 5.4, z(5.4)], [-6.8 - a, 4.4, z(4.4)], [-7.0 - a, 3.65, z(3.7)], [-7.8, 3.46 + a, z(3.5)], [-8.4, 3.45 + a, z(3.4)], [-8.62 - a, 2.7, z(2.7)], [-8.5 - a, 1.7, z(1.7)], [-8.9, 0.75, z(0.8)], [-9.9 + j(0.4), 0.45, z(0.4) + j(0.6)]]; };
+
+definePlants({ templeFig: { variants: 1, h: 18, vary: 0, sink: 0, lean: 0, build(b) {
+  const { s, r, lod } = b, pick = <T>(a: T[]): T => a[lod], bark = b.col('bark', '#d8cbb2'), mossy: V3 = [bark[0] * 0.55, bark[1] * 0.68, bark[2] * 0.42]; s.swayTop = 19; s.swayAmt = 0.16; s.use({ bark: 'barkSmooth', size: 1.7 }); s.tint = bark; s.trans = 0; s.rough = 0.82;
+  const T0: V3 = [-3.95, 8.4, -1.3], fork: V3 = [-4.3, 12.2, -1.6];
+  const wood = (p: V3[], ra: number, rb: number, sides: number, lump = 0.09): void => { s.tube(p, (t) => lerp(ra, rb, Math.pow(t, 0.8)), { sides, lump, rng: r, cap: true, aoFn: (_t, a) => 0.72 + 0.28 * Math.sin(a) ** 2, tintFn: (t) => { const k = 0.35 * (0.5 + 0.5 * Math.sin(t * 23 + ra * 40)); return [lerp(bark[0], mossy[0], k), lerp(bark[1], mossy[1], k), lerp(bark[2], mossy[2], k)]; } }); };
+  // the trunk is not one trunk: it is a crowd of roots that met
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283 + r.range(-0.2, 0.2), R0 = r.range(0.95, 1.5), tw = 1.1, f = (q: number, y: number, k: number): V3 => [lerp(T0[0], fork[0], k) + Math.sin(a + tw * k) * q, y, lerp(T0[2], fork[2], k) + Math.cos(a + tw * k) * q * 0.85]; wood(cat([f(R0 * 1.5, 8.15, -0.05), f(R0 * 0.95, 8.75, 0.08), f(0.62, 9.8, 0.3), f(0.46, 11.0, 0.65), f(0.42, 12.3, 1)], 4), r.range(0.34, 0.46), r.range(0.22, 0.3), pick([10, 8, 6]), 0.12); }
+  s.tube([[T0[0], 8.2, T0[2]], [lerp(T0[0], fork[0], 0.5), 10.3, -1.45], fork], (t) => lerp(0.85, 0.55, t), { sides: 9, lump: 0.12, rng: r, aoFn: () => 0.45 });
+  // crown: wide, layered, leaning out over the left side, a lighter sleeve reaching behind the crest
+  const c: V3 = [-5.6, 15.3, -1.9], cl: Clump[] = []; const A: [number, number, number, number][] = [[-5.4, 17.2, -2.0, 2.5], [-8.2, 16.2, -0.9, 2.2], [-3.4, 16.3, -3.6, 2.2], [-7.4, 16.0, -4.4, 2.1], [-4.6, 15.9, 0.7, 1.9], [-10.4, 14.9, -2.6, 2.0], [-9.6, 14.6, 0.9, 1.8], [-7.0, 14.6, 2.1, 1.8], [-1.3, 15.2, -4.9, 1.8], [0.9, 14.4, -5.4, 1.5], [-11.6, 13.7, -0.6, 1.5], [-9.2, 14.2, -5.0, 1.8], [-4.6, 14.4, -5.4, 1.7], [-3.0, 14.6, 2.0, 1.4], [-8.9, 13.3, 2.9, 1.3]];
+  for (const [x, y, z, k] of A) cl.push({ c: [x + r.range(-0.2, 0.2), y, z + r.range(-0.2, 0.2)], r: [k, k * 0.62, k] });
+  s.branch = 0.02; cl.forEach((k, i) => { const a: V3 = [fork[0] + (k.c[0] - fork[0]) * 0.03, 11.6 + (i % 4) * 0.25, fork[2]], thick = lerp(0.36, 0.2, clamp01(Math.hypot(k.c[0] - a[0], k.c[2] - a[2]) / 8)); s.phase = i; s.tube(cat([a, [lerp(a[0], k.c[0], 0.35), lerp(a[1], k.c[1], 0.55) + 0.2, lerp(a[2], k.c[2], 0.35)], [lerp(a[0], k.c[0], 0.72), lerp(a[1], k.c[1], 0.85) + 0.1, lerp(a[2], k.c[2], 0.72)], k.c], 4), (t) => lerp(thick, 0.06, t), { sides: pick([9, 7, 5]), lump: 0.07, rng: r, branchFn: (t) => t, aoFn: (t) => lerp(0.9, 0.5, t) }); });
+  s.branch = 0;
+  // roots over the front, prying at the courses
+  const way = (x0: number, x1: number, x2: number, x3: number): ((y: number) => number) => { const ph = r.range(0, 6), am = r.range(0.1, 0.26); return (y) => (y > 6 ? lerp(x1, x0, clamp01((y - 6) / 2.7)) : y > 3.4 ? lerp(x2, x1, clamp01((y - 3.4) / 2.6)) : lerp(x3, x2, clamp01((y - 0.8) / 2.6))) + Math.sin(y * 1.9 + ph) * am; };
+  const F: [number, number, number, number, number, number][] = [[-3.7, -4.5, -4.7, -5.0, 0.42, 99], [-3.2, -3.3, -3.6, -4.1, 0.27, 99], [-4.3, -5.4, -5.9, -6.4, 0.33, 99], [-2.7, -2.4, -2.75, -3.3, 0.2, 14], [-4.4, -6.0, -7.0, -7.6, 0.24, 99], [-3.4, -4.0, -5.3, -5.6, 0.18, 99], [-2.2, -1.1, -2.3, -2.4, 0.13, 13], [-1.5, 0.5, 2.3, 2.9, 0.1, 13], [-3.0, -3.0, -4.3, -3.7, 0.14, 99], [-3.9, -5.0, -5.2, -7.0, 0.15, 99]];
+  for (const [a, m, z, e, th, stop] of F) { const p = cat(front(way(a, m, z, e), th, r, stop), pick([4, 3, 2])); wood([[T0[0] * 0.6 + a * 0.4, 9.2, -0.7], ...p], th * 1.15, th * 0.34, th > 0.25 ? pick([11, 8, 6]) : pick([8, 6, 5])); }
+  // … and over the left side
+  for (const [a, m, z, th] of [[-0.4, 0.3, 0.9, 0.36], [-1.3, -1.0, -1.6, 0.3], [0.3, 1.4, 2.6, 0.22], [-2.2, -2.8, -3.4, 0.24], [-0.9, -0.2, -0.3, 0.16]]) { const ph = r.range(0, 6), g = (y: number): number => (y > 6 ? lerp(m, a, clamp01((y - 6) / 2.6)) : lerp(z, m, clamp01((y - 0.5) / 5.5))) + Math.sin(y * 1.7 + ph) * 0.2; wood(cat(side(g, th, r), pick([4, 3, 2])), th * 1.15, th * 0.34, th > 0.25 ? pick([11, 8, 6]) : 6); }
+  // bridges where two roots grew together
+  for (let i = 0; i < 12; i++) { const y = r.pick([7.6, 7.1, 5.3, 4.7, 4.3, 2.7, 2.1, 1.6]), z = y > 6 ? 1.45 : y > 3.4 ? 2.85 : 5.85, x = r.range(-6.2, -3.4) + (y > 6 ? 1.2 : 0); wood(limb(r, [x, y, z], [x + r.range(0.7, 1.4), y - r.range(0.2, 0.7), z], 4, 0.1), 0.085, 0.06, 5); }
+  // one root found the lagoon: down the plaza steps and in
+  wood(cat([[-5.3, 1.0, 6.9], [-6.0, 1.0, 8.6], [-5.6, 1.02, 10.4], [-6.1, 0.95, 11.9], [-6.2, 0.5, 13.0], [-6.7, 0.0, 14.2], [-6.6, -0.6, 15.4]], 4), 0.17, 0.07, 7);
+  // aerial roots hanging from the crown, still looking for something to hold
+  s.use({ bark: 'barkSmooth', size: 1.4 }); for (let i = 0; i < pick([18, 14, 8]); i++) { const k = cl[r.int(1, cl.length - 1)], a: V3 = [k.c[0] + r.range(-0.8, 0.8), k.c[1] - k.r[1] * 0.4, k.c[2] + r.range(-0.8, 0.8)], l = r.range(1.8, 5.5); s.branch = 0.1; s.phase = i; s.tint = bark; s.tube(limb(r, a, [a[0] + r.range(-0.2, 0.2), a[1] - l, a[2] + r.range(-0.2, 0.2)], 6, 0.025), (t) => lerp(0.05, 0.018, t), { sides: 5, branchFn: (t) => t }); }
+  const leaf = b.col('leaf', '#3f6a38'), leaf2 = b.col('leaf2', '#87a347'); foliage(s, r, cl, { spray: 'broad', cards: pick([1500, 1050, 560]), size: pick([0.92, 1.08, 1.4]), centre: [c[0], c[1] - 1.6, c[2]], radius: [7.2, 3.9, 6.6], leaf, leaf2, upright: 0.25, fold: pick([0.3, 0, 0]), trans: 0.8, ragged: 0.45, flutter: 0.04, under: 0.15, soft: 0.6 });
+  for (let i = 0; i < pick([16, 12, 6]); i++) { const k = cl[r.int(3, cl.length - 1)]; vine(s, r, [k.c[0] + r.range(-0.9, 0.9), k.c[1] - k.r[1] * 0.5, k.c[2] + r.range(-0.9, 0.9)], r.range(1.4, 4.2), [0.22, 0.18, 0.1], leaf2, r.chance(0.75)); }
+  void smooth;
+} } });
