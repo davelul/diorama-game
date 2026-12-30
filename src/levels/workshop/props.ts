@@ -29,7 +29,7 @@ function jar(b: Batch, s: Sheet, at: V3, o: { r: number; h: number; color: strin
     b.add(lathe([[0, 0], [R * 0.92, 0], [R, 0.1], [R, h * 0.72], [R * 0.93, h * 0.82], [R * 0.8, h * 0.88]], 28, { bevel: 0.03 }), 'lacquer', { color, jitter: 0 }); b.add(cyl(R * 0.98, R * 0.95, h * 0.17, 28, { bevel: 0.06 }), 'tin', { at: [0, h * 0.85, 0], color: '#e2e0e6' });
     b.add(lathe([[0, 0], [R * 0.62, 0], [R * 0.5, 0.05], [0, 0.07]], 18, { shape: (a) => 1 + 0.16 * Math.sin(a * 3 + r * 9) }), 'lacquer', { at: [0, h * 1.02, 0], color, jitter: 0 }); drip(b, R, 1.35, h * 0.84, h * 0.42, color); drip(b, R, 1.75, h * 0.84, h * 0.2, color, 0.1);
   });
-  const a = s.area(400, 210, (c, W, H) => { label(c, W, H, { cut: true, border: color, paper: CREAM }); put(c, o.name, W / 2, H * 0.68, { size: H * 0.46, align: 'center', weight: 800, fit: W * 0.8, color: INK }); }); s.wrap(a, [at[0], at[1] + h * 0.17, at[2]], R + 0.014, o.yaw ?? 0, h * 0.46, 1.85);
+  const a = s.area(400, 210, (c, W, H) => { label(c, W, H, { cut: true, border: color, paper: CREAM }); put(c, o.name, W / 2, H * 0.68, { size: H * 0.46, align: 'center', weight: 800, fit: W * 0.72, color: INK }); }); s.wrap(a, [at[0], at[1] + h * 0.17, at[2]], R + 0.014, o.yaw ?? 0, h * 0.46, 1.6);
 }
 /** a brush: handle, ferrule, and hair that has kept its point */
 function brush(b: Batch, from: V3, dir: V3, o: { len: number; r: number; handle: string; hair: string; tip: string; flat?: boolean; hl: number }): void {

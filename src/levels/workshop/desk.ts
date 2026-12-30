@@ -48,15 +48,14 @@ function carcass(b: Batch, g: THREE.Group): void {
   const lg = new THREE.Group(); lg.userData.noFit = true; const wm = mat('wood.walnut'); for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const l = new THREE.Mesh(lathe([[0, FLOOR + 12], [1.0, FLOOR + 12], [1.25, FLOOR + 15], [0.95, FLOOR + 17], [1.9, -14], [2.1, -12.6], [2.1, -10], [0, -10]], 20).toBuffer(), wm); l.position.set(sx * 26.2, 0, sz > 0 ? 22.6 : -21); lg.add(l); } lg.traverse((o) => { o.userData.noFit = true; }); g.add(lg);
 }
 
-/** What the window shows: the painted sky of the hour, three rows of roofs, a moon, and light that slides down the glass. */
+/** What the window shows: the painted sky of the hour, three rows of roofs, the moon, and light that slides down the glass. */
 function pane(): THREE.ShaderMaterial {
-  const m = new THREE.ShaderMaterial({ name: 'ws-window', uniforms: { ...PAINTED_SKY_UNIFORMS, uNight: U.uNight, uLow: U.uSkyLow, uMid: U.uSkyMid, uCamPos: U.uCamPos, uMoon: { value: 1 } },
+  const m = new THREE.ShaderMaterial({ name: 'ws-window', uniforms: { ...PAINTED_SKY_UNIFORMS, uNight: U.uNight, uLow: U.uSkyLow, uMid: U.uSkyMid, uCamPos: U.uCamPos },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: /* glsl */`varying vec3 vW; uniform vec3 uLow, uMid, uCamPos; uniform float uMoon, uNight; ${PAINTED_SKY_GLSL}
+    fragmentShader: /* glsl */`varying vec3 vW; uniform vec3 uLow, uMid, uCamPos; uniform float uNight, uTime; uniform sampler2D tNoise; ${PAINTED_SKY_GLSL}
       float h1(float n){ return fract(sin(n * 91.345) * 47453.5453); }
       float roofs(float x, float s, float o){ float i = floor(x * s), f = fract(x * s), h = h1(i + o), g = 0.5 - abs(f - 0.5); return 0.35 * h + (h1(i + o + 5.0) > 0.45 ? g * 0.7 : 0.12) + (step(0.62, f) * step(f, 0.74)) * step(0.5, h) * 0.32; }
-      void main(){ vec3 d = normalize(vW - uCamPos); vec2 v = vec2((vW.x + 22.0) / 48.0, (vW.y - 3.0) / 48.0) + 0.10 * vec2(d.x, d.y) / max(-d.z, 0.3); vec3 c = paintedSky(normalize(vec3(v.x * 0.9, 0.02 + v.y * 0.62, -1.0)));
-        vec2 mo = v - vec2(0.22, 0.60); float r = length(mo), w = fwidth(r); c += uMoon * vec3(0.95, 0.92, 0.72) * (1.6 * (1.0 - smoothstep(0.062 - w, 0.062 + w, r)) + 0.10 * (1.0 - smoothstep(0.105 - w, 0.105 + w, r)));
+      void main(){ vec3 d = normalize(vW - uCamPos); vec2 v = vec2((vW.x + 22.0) / 48.0, (vW.y - 3.0) / 48.0) + 0.10 * vec2(d.x, d.y) / max(-d.z, 0.3); vec3 c = paintedSky(normalize(vec3(v.x * 0.9 - 0.26, 0.02 + v.y * 0.62, -1.0)));
         for (int k = 0; k < 3; k++) { float s = 7.0 - float(k) * 1.6, top_ = 0.24 - 0.07 * float(k) + 0.10 * roofs(v.x + float(k) * 0.37, s, float(k) * 17.0), w2 = fwidth(v.y); vec3 day = mix(vec3(0.42, 0.50, 0.72), vec3(0.62, 0.26, 0.22), float(k) * 0.5), roof = mix(mix(uLow, day, 0.45 + 0.25 * float(k)), mix(uMid * 0.55, vec3(0.03, 0.035, 0.09), 0.35 + 0.3 * float(k)), smoothstep(0.1, 0.8, uNight)); c = mix(c, roof, 1.0 - smoothstep(top_ - w2, top_ + w2, v.y));
           vec2 q = vec2(v.x * 34.0 + float(k) * 3.0, v.y * 26.0), i = floor(q), f = abs(fract(q) - 0.5); float on = step(0.66, h1(i.x * 3.1 + i.y * 17.7 + float(k) * 5.0)) * step(v.y, top_ - 0.05); c = mix(c, vec3(1.5, 0.86, 0.34), on * step(f.x, 0.22) * step(f.y, 0.28) * smoothstep(0.3, 0.7, uNight)); }
         float g = vW.x * 0.8 + vW.y, s1 = fract((g + 6.0) / 26.0), w3 = fwidth(g) / 26.0; float gl = smoothstep(0.30 - w3, 0.30 + w3, s1) * (1.0 - smoothstep(0.46 - w3, 0.46 + w3, s1)) + smoothstep(0.50 - w3, 0.50 + w3, s1) * (1.0 - smoothstep(0.53 - w3, 0.53 + w3, s1)); c += gl * (uMid * 0.10 + 0.015);
@@ -80,7 +79,7 @@ export function room(ctx: ArtContext, g: THREE.Group): Room {
   cabinet(b, [11.6, sy + 0.55, Z + 4.8], 0.84); const cols = ['#5b2f28', '#33473f', '#8a6a35', '#2c3a55', '#6b2f33', '#b9a98a', '#3b4a3a', '#7a4a2a']; let bx = 18.6; for (let k = 0; k < 14; k++) { const t = b.rng.range(1.0, 2.1), h = b.rng.range(7, 11.5); b.add(box(t, h, 6.4, { bevel: 0.12 }), 'linen', { at: [bx + t / 2, sy + 0.55 + h / 2, Z + 3.9], color: cols[(k * 5) % 8], rot: [0, 0, k === 8 ? -0.2 : 0] }); bx += t + (k === 8 ? 1.4 : 0.08); }
   theCat(b, [-21.0, 2.6, Z + 3.2]); const built = b.build(); r.add(built.group);
   r.traverse((o) => { o.userData.noFit = true; o.castShadow = false; }); g.add(r); built.install(ctx.engine);
-  return { update(dt, t, day, night) { built.update(dt, t, night); pm.uniforms.uMoon.value = Math.max(0, night * 1.6 - 0.6); void day; } };
+  return { update(dt, t, day, night) { built.update(dt, t, night); void day; } };
 }
 
 /** twelve windows, twelve weathers */
@@ -104,9 +103,9 @@ function theCat(b: Batch, at: V3): void {
     let px = -11.6, py = 1.5, pz = 0.6; for (let i = 1; i <= 9; i++) { const a = 3.0 - i * 0.262, nx = -3.2 + Math.cos(a) * 9.2, nz = 0.4 + Math.sin(a) * 5.9, r = 1.32 - i * 0.055; d = smin(d, cap(x, y, z, [px, py, pz], [nx, r, nz], r + 0.055, r), 0.3); px = nx; py = r; pz = nz; } return Math.max(d, -y);
   };
   const g = clay(f, [-13, -0.4, -6], [14, 10, 8], 0.36).paint((x, y, z) => {
-    if (z > 4.7 && y < 3.7 && x > 6.6 && x < 9.8 && y > 2.2) return [3.0, 2.8, 2.5]; if (y < 2.0 && x > 7.8 && z > 3.4) return [2.9, 2.7, 2.4]; // white muzzle and socks
-    const head = Math.max(0, 1 - Math.hypot(x - 8, y - 5.4, z - 3) / 3.2), st = head > 0.05 ? Math.cos((x - 8) * 3.4) - 0.25 : Math.sin(x * 1.5 + 1.7 * Math.sin(y * 0.8 + x * 0.31) + y * 0.25), k = Math.max(0, Math.min(1, (st - 0.1) * 1.8)) * Math.min(1, Math.max(0, (y - 1.4) * 0.7)); const eye = Math.min(Math.hypot(x - 9.4, (y - 4.8) * 1.3, z - 5.0), Math.hypot(x - 6.7, (y - 4.8) * 1.3, z - 5.0)); if (eye < 1.0) return [2.6, 2.4, 2.05]; const lift = 1 + 0.45 * head; return [(1.3 - 0.95 * k) * lift, (1.2 - 0.9 * k) * lift, (1.08 - 0.82 * k) * lift]; });
-  b.node('cat', at, 0, (q) => { q.add(g, 'felt', { color: '#7d6d5c', jitter: 0 }); q.add(ball(0.30, 10).scale(1.2, 0.8, 0.8), 'felt', { at: [8.2, 4.35, 5.78], color: '#c07a70' });
+    if (z > 4.7 && y < 3.7 && x > 6.6 && x < 9.8 && y > 2.2) return [1.27, 2.3, 5.0]; if (y < 2.0 && x > 7.8 && z > 3.4) return [1.27, 2.3, 5.0]; // white muzzle and socks
+    const head = Math.max(0, 1 - Math.hypot(x - 8, y - 5.4, z - 3) / 3.2), st = head > 0.05 ? Math.cos((x - 8) * 3.4) - 0.25 : Math.sin(x * 1.5 + 1.7 * Math.sin(y * 0.8 + x * 0.31) + y * 0.25), k = Math.max(0, Math.min(1, (st - 0.1) * 5)) * Math.min(1, Math.max(0, (y - 1.4) * 0.7)); const eye = Math.min(Math.hypot(x - 9.4, (y - 4.8) * 1.3, z - 5.0), Math.hypot(x - 6.7, (y - 4.8) * 1.3, z - 5.0)); if (eye < 1.0) return [1.2, 1.9, 3.4]; const lift = 1 + 0.15 * head; return [(1 - 0.47 * k) * lift, (1 - 0.70 * k) * lift, (1 - 0.76 * k) * lift]; });
+  b.node('cat', at, 0, (q) => { q.add(g, 'felt', { color: '#e0a468', jitter: 0 }); q.add(ball(0.30, 10).scale(1.2, 0.8, 0.8), 'felt', { at: [8.2, 4.35, 5.78], color: '#e8857c' });
     for (const s of [-1, 1]) q.add(tube([[8.15 + s * 0.75, 4.75, 5.38], [8.1 + s * 1.2, 4.50, 5.36], [8.0 + s * 1.7, 4.62, 5.02], [8.0 + s * 2.0, 4.86, 4.66]], 0.11, { seg: 6 }), 'coal', { color: '#1c1815' }); // two contented lines
     for (const s of [-1, 1]) for (let i = 0; i < 3; i++) q.add(tube([[8.2 + s * 1.5, 3.7 - i * 0.18, 5.4], [8.2 + s * 3.4, 3.9 - i * 0.35, 5.9], [8.2 + s * 5.0, 3.5 - i * 0.6, 5.7]], (t) => 0.045 * (1.15 - t), { seg: 5 }), 'bone', { color: '#f2ece0' }); }, (o, t) => { o.scale.y = 1.012 + 0.014 * Math.sin(t * 1.15); });
   // once in a while, at night, it turns out not to be asleep

@@ -91,7 +91,6 @@ export function lineMat(map: THREE.Texture, o: LinePrint, extra: Record<string, 
         float n = texture2D(tNoise, vec2(wp.x * 0.012, wp.y * 0.10)).r * 7.0, f = abs(fract(n) - 0.5); col = mix(col, uStain, 0.34 * (1.0 - smoothstep(0.05, 0.05 + fwidth(n) * 1.2, f)) * smoothstep(0.6, 0.2, fwidth(n))); col = mix(col, uStain, 0.5 * edge(1.32, abs(wp.y))); col = mix(col, uInkA, a); col = mix(col, uInkB, b);
       }
       diffuseColor.rgb = col;`,
-    fragRough: 'if (uKind == 1) metalnessFactor *= 1.0 - max(a, b);',
   };
   const r = skin(m, patch); r.userData.ink = o.ink ?? 0.4; return r;
 }
