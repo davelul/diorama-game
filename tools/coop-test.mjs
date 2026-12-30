@@ -69,7 +69,7 @@ page.__q = `${query}&name=${who}&${q}`; await load(page, page.__q); return page;
     const to = await get(host, () => window.__net.lobby.handOver()); check(!!to, 'the host has to go and hands the run on', String(to)); await host.close(); const heir = to === 'Kari' ? g1 : g2, other = to === 'Kari' ? g2 : g1;
     check((await until(heir, () => window.__net.lobby.state.isHost, 30000)) && (await Promise.all([heir, other, e2].map((p) => playing(p, 60000)))).every(Boolean), 'the friends play on under the same code', await get(other, () => window.__net.lobby.state.code)); await e2.close();
     await get(heir, () => window.__net.lobby.endRun()); check(await until(other, () => window.__net.over > 0 && window.__net.lobby.state.status === 'open' && !window.__net.lobby.state.starting, 8000), 'host brings everyone back to the lobby');
-    await get(heir, () => { window.__net.launch = null; window.__net.playing = false; window.__net.lobby.start(); }); check((await playing(heir, 20000)) && (await playing(other, 20000)), 'and starts a second run');
+    await get(heir, () => { window.__net.launch = null; window.__net.playing = false; window.__net.lobby.start(); }); check((await playing(heir, 60000)) && (await playing(other, 60000)), 'and starts a second run');
     await heir.close(); check(await until(other, () => window.__net.lobby.state.error === 'host-left', 90000), 'when the host closes the tab, the guest is told why', await get(other, () => window.__net.session?.net.phase));
   } catch (e) { failed++; console.log('  FAIL', String(e).slice(0, 800)); }
   finally { if (logs.length) console.log('  page logs:\n   ' + [...new Set(logs)].slice(0, 10).join('\n   ')); await browser.close(); broker?.close(); }

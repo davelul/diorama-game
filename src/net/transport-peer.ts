@@ -92,7 +92,7 @@ class PeerListener implements Listener {
     // the library's own sign of life runs on a page timer, which browsers slow down to once a minute in hidden tabs: too seldom for the broker
     this.beat = backgroundTicker(15000, () => { if (this.reachable) try { (peer.socket as { send?(m: unknown): void } | null)?.send?.({ type: 'HEARTBEAT' }); } catch { /* 'disconnected' will follow */ } });
   }
-  private bye = (e: PageTransitionEvent): void => { if (!e.persisted) this.close(); };
+  private bye = (e: PageTransitionEvent): void => { if (!e.persisted) { this.close(); this.peer.destroy(); } };   // at once: nothing runs later
   private now = (): void => { if (this.reachable) { this.refresh(); return; } clearTimeout(this.timer); this.timer = undefined; this.wait = 250; this.retry(0); };
   /** Back from the chat app where the link was sent: on a phone the page has slept, and the line to the broker is most likely dead without knowing it. */
   private seen = (): void => { if (document.hidden) { this.hiddenAt = performance.now(); return; } if (!this.reachable || performance.now() - this.hiddenAt > 20000) this.now(); };
@@ -120,9 +120,11 @@ export const peerTransport: Transport = {
     const peer = await makePeer('vitrine-guest-' + uid()); await opened(peer, 12000);
     const conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'raw', label: 'ctl' });
     if (!conn) { peer.destroy(); throw new NetError('network', 'broker dropped', netAdvice.broker); }
-    const link = new PeerLink(conn, 'host', () => peer.destroy());
+    // a closed or reloaded page hangs up properly, so that the host need not wait for silence
+    const bye = (e: PageTransitionEvent): void => { if (!e.persisted) peer.destroy(); }; addEventListener('pagehide', bye);
+    const link = new PeerLink(conn, 'host', () => { removeEventListener('pagehide', bye); peer.destroy(); });
     return new Promise<Link>((ok, no) => {
-      const fail = (c: NetError): void => { stop(); no(c); peer.destroy(); };
+      const fail = (c: NetError): void => { stop(); no(c); removeEventListener('pagehide', bye); peer.destroy(); };
       const stop = patient(realClock, 25000, () => fail(new NetError('timeout', 'no direct route', link.why)));
       peer.on('error', (e) => { if (typeOf(e) === 'peer-unavailable') fail(new NetError('not-found', '', netAdvice.gone)); });
       void link.whenOpen.then((up) => {
