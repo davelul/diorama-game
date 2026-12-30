@@ -45,8 +45,9 @@ export class Hand extends View {
   private shut(): void { this.off?.(); this.off = null; this.c.input?.stepping.delete(0); this.shown = false; this.seq = -1; this.key = ''; }
   private keys(a: Action, down: boolean, rep: boolean): boolean {
     if (!this.shown || a === 'pause') return false; if (a === 'cancel') { if (!this.banning) return false; if (down) this.setBan(false); return true; } if (!down) return a === 'interact' || a === 'confirm'; if (this.picked) return true; const n = this.cards.length;
-    if (a === 'left' || a === 'prev' || a === 'up') this.hi((this.at + n - 1) % n); else if (a === 'right' || a === 'next' || a === 'down') this.hi((this.at + 1) % n); else if (rep) return true; else if (a === 'interact' || a === 'confirm') this.take(this.at); else if (a === 'r') this.reroll(); else if (a === 'q') this.pass(); else if (a === 'sell') this.setBan(!this.banning); const m = /^slot(\d)$/.exec(a); if (m && this.list[Number(m[1]) - 1]) this.take(Number(m[1]) - 1); return true;
+    if (a === 'left' || a === 'prev' || a === 'up') this.hi((this.at + n - 1) % n); else if (a === 'right' || a === 'next' || a === 'down') this.hi((this.at + 1) % n); else if (rep) return true; else if (a === 'interact' || a === 'confirm') this.take(this.at); else if (a === 'r') this.reroll(); else if (a === 'q') this.pass(); else if (a === this.banKey) this.setBan(!this.banning); const m = /^slot(\d)$/.exec(a); if (m && this.list[Number(m[1]) - 1]) this.take(Number(m[1]) - 1); return true;
   }
+  /** on a pad the cross is for choosing, so striking out sits on the trigger */ private get banKey(): Action { return this.c.input?.device(0) === 'pad' ? 'ping' : 'sell'; }
   private hi(i: number, quiet = false): void { this.at = i; this.cards.forEach((c, k) => setClass(c, 'hi', k === i)); if (!quiet) uiBus.sound('dial'); }
   private mark(i: number): void { this.picked = true; this.cards.forEach((c, k) => setClass(c, k === i ? 'taken' : 'gone', true)); this.setBan(false); this.tools(); }
   private take(i: number): void { if (this.grace > 0 || this.picked || !this.list[i]) return; this.hi(i, true); if (this.banning) { uiBus.sound('stamp'); replay(this.cards[i], 'struck'); this.c.send({ t: 'banish', seq: this.seq, i }); this.setBan(false); return; } uiBus.sound('tie'); this.mark(i); this.c.send({ t: 'pick', seq: this.seq, i }); }
@@ -66,7 +67,7 @@ export class Hand extends View {
     setText(this.sub, w === 'level' ? (n > 1 ? `${t(C.choose)}. ${t(C.more, { n })}` : n === 1 ? `${t(C.choose)}. ${t(C.more1)}` : t(C.choose)) : t(w === 'lamp' ? C.lampSub : w === 'cursed' ? C.cursedSub : w === 'scales' ? C.scalesSub : w === 'stall' ? N.stall.sub : C.startSub));
   }
   private tools(): void {
-    const x = mine(this.c)!, d = this.c.s.draft, lvl = !!d && d.why !== 'scales'; const set = (b: HTMLButtonElement, n: number, a: Action): void => { setHidden(b, n <= 0 || !lvl || !this.list.length); b.disabled = this.picked; setText(b.querySelector('.n-cnt')!, n); b.querySelector('.kb')!.innerHTML = keyCap(this.c, a); }; set(this.re, x.rerolls, 'r'); set(this.ban, x.banishes, 'sell'); set(this.skip, x.skips, 'q');
+    const x = mine(this.c)!, d = this.c.s.draft, lvl = !!d && d.why !== 'scales'; const set = (b: HTMLButtonElement, n: number, a: Action): void => { setHidden(b, n <= 0 || !lvl || !this.list.length); b.disabled = this.picked; setText(b.querySelector('.n-cnt')!, n); b.querySelector('.kb')!.innerHTML = keyCap(this.c, a); }; set(this.re, x.rerolls, 'r'); set(this.ban, x.banishes, this.banKey); set(this.skip, x.skips, 'q');
   }
   private deal(d: SwarmDraft, me: SwarmHero, fresh: boolean): void {
     this.list = d.options[this.c.slot] ?? []; this.picked = false; this.banning = false; setClass(this.root, 'banning', false); setText(this.ban.querySelector('span')!, t(N.cards.banish)); if (fresh) this.grace = 0.35; this.root.dataset.why = d.why; this.words();
