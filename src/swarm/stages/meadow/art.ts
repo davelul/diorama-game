@@ -26,14 +26,14 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   const group = new THREE.Group(); group.name = 'meadow'; const T0 = performance.now(), took: string[] = []; const lap = (s: string): void => { took.push(`${s} ${(performance.now() - T0).toFixed(0)}`); };
   // ---- ground: one calm green, two drifts of it, the mown field, sand
   const field = m.box(FIELD.x, FIELD.z, FIELD.hx, FIELD.hz, FIELD.rot, 0.8), stripe = (x: number, z: number): number => (Math.sin((x * Math.sin(0.35) + z * Math.cos(0.35)) * 1.9) > 0 ? 1 : 0), rim = m.shore(-9, 0.42, 0.14);
-  const tr = trails(def, { grow: 0.55 }), ring = (x: number, z: number): number => { const d = Math.abs(Math.hypot(x - POLE.x, z - POLE.z) - 5.2) + 0.9 * (noise2(x * 0.4, z * 0.4) - 0.5); return 1 - smooth(0.42, 0.6, d); }; // where they danced round the pole
+  const tr = trails(def, { grow: 0.5 }), ring = (x: number, z: number): number => { const r = Math.hypot(x - POLE.x, z - POLE.z); if (r < 3.6 || r > 6.8) return 0; const d = Math.abs(r - 5.2) + 1.3 * (noise2(x * 0.5, z * 0.5) - 0.5) + 0.6 * (noise2(x * 1.8, z * 1.8) - 0.5) + 1.2 * smooth(0.6, 0.8, noise2(x * 0.9 + 3, z * 0.9)); return 1 - smooth(0.34, 0.46, d); }; // where they danced round the pole
   const land = buildTerrain(engine, def, { ground, layers: [
-    { tex: 'grass', color: '#7fae58' }, { tex: 'grass', color: '#5f9450', mask: m.patches(0.035, 0.4, 0.05, 3) }, { tex: 'grass', color: '#a3bf66', mask: m.any(tr.worn, m.all(m.patches(0.045, 0.2, 0.05, 11), m.not(field)), m.disc(POLE.x, POLE.z, 6.4, 0.7)) },
+    { tex: 'grass', color: '#7aaa5a' }, { tex: 'grass', color: '#649850', mask: (x, z, h, sl, p) => m.patches(0.035, 0.4, 0.05, 3)(x, z, h, sl, p) * smooth(19, 27, Math.hypot(x - POLE.x, z - POLE.z)) }, { tex: 'grass', color: '#a3bf66', mask: m.any(tr.worn, m.all(m.patches(0.045, 0.2, 0.05, 11), m.not(field), (x, z) => smooth(19, 27, Math.hypot(x - POLE.x, z - POLE.z))), m.disc(POLE.x, POLE.z, 6, 1.8)) },
     { tex: 'dryGrass', color: '#b8b86c', mask: field }, { tex: 'dryGrass', color: '#ccc884', mask: (x, z, h, s, p) => field(x, z, h, s, p) * stripe(x, z) },
-    { tex: 'dirt', color: '#b6a988', mask: m.any(tr.bare, ring, m.box(BARN.x, BARN.z + 7.2, 5.4, 2.2, 0, 1.6), m.disc(FIRE.x, FIRE.z, 3.7, 1.3)) },
+    { tex: 'dirt', color: '#9ea08c', mask: m.any(tr.bare, ring, m.box(BARN.x, BARN.z + 7.2, 5.4, 2.2, 0, 1.6), m.disc(FIRE.x, FIRE.z, 3.7, 1.3)) },
     { tex: 'sand', color: '#dcc8a2', mask: rim },
     { tex: 'pebbles', color: '#8f9488', mask: (x, z) => (z < 41 && Math.abs(x - brookX(z)) < BROOK_HALF + 0.35 ? 1 : 0) },
-  ], road: null, plot: null, macro: { a: '#f4f4cc', b: '#bcdcd8', amount: 0.62 } });
+  ], road: null, plot: null, ledge: null, step: 0.32, shore: WATER_Y, macro: { a: '#f4f4cc', b: '#bcdcd8', amount: 0.62 } });
   group.add(land.group); lap('ground');
   land.shadeBox(BARN.x, BARN.z, BARN.hx, BARN.hz, 0, 1.2, 0.6); land.shadeBox(BOATHOUSE.x, BOATHOUSE.z, BOATHOUSE.hx, BOATHOUSE.hz, 0, 1, 0.6); land.shadeBox(STAGE.x, STAGE.z, STAGE.hx, STAGE.hz, 0, 0.8, 0.5);
   // ---- water: the sea with its long swell, and the brook that has somewhere to be
@@ -51,7 +51,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   const swell = (x: number, z: number): number => (sea.heightAt(x, z) ?? WATER_Y) - WATER_Y; maypole(mid); crossing(mid); lamps(q); dance(q(1, -1)); glade(q(-1, -1)); farm(q); fields(q, low); shore(q, swell);
   const built: Built[] = [mid, ...quarters].map((b) => b.build()); for (const b of built) { group.add(b.group); b.install(engine); } lap('built');
   const fire = bonfire(engine, FIRE.x, FIRE.z, 1.35), flies = fireflies(low ? 90 : 220), hay = new Rolling(engine); group.add(fire, flies, hay.group);
-  const see = [seeThrough(plants.tall, engine), ...built.map((b) => seeThrough(b.group, engine, { rx: 4.6, rz: 4, from: 2.3, to: 3.4 }))]; land.settle(group); cutGround(land); const seen = new InView().add(group), dusk = new Dusk(engine).add(group); lap('all');
+  const see = [seeThrough(plants.tall, engine), ...built.map((b) => seeThrough(b.group, engine, { rx: 4.6, rz: 4, from: 2.3, to: 3.4 }))]; land.settle(group); cutGround(land); const seen = new InView().add(group), dusk = new Dusk(engine, { shade: 0.46 }).add(group); lap('all');
   console.info('[v] meadow', took.join(' · '), '· kit', built.map((b) => (b.tris / 1e3).toFixed(0)).join('+') + 'k');
   return {
     group, atmosphere: NIGHT, wind: { dir: 20, strength: 0.4, gust: 0.7 },

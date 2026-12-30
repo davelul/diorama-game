@@ -40,7 +40,9 @@ export const TRAILS: PathDef[] = ([
 ] as P2[][]).map((pts) => ({ pts, width: 1.6 }));
 /** lamps: trail, how far along, side */
 const LAMPS: [number, number, 1 | -1][] = [[0, 12, 1], [0, 28, -1], [0, 45, 1], [0, 59, -1], [0, 65, 1], [1, 16, 1], [2, 12, -1], [2, 28, 1], [3, 12, -1], [4, 10, 1]];
-export const lampPosts: P2[] = LAMPS.map(([i, at, side]) => { const o = new Path(TRAILS[i].pts, TRAILS[i].width, i).at(at, side * 1.8); return [o.x, o.z]; });
+/** and those that stand on their own, so that no clearing is without a warm light in sight */
+const STRAY: P2[] = [[-41, -13.4], [-24.6, -11.4], [-14.6, -34.6], [-47.6, -28.6], [-49.6, 31], [-27.4, 47.6], [12.4, -34.8], [50.6, -37.4], [50.6, 9.6], [26.4, 7.4], [44.4, 29.4], [28.4, 37], [-22.4, -46.4], [24.4, -49], [-4.4, 50.4], [-52.4, 13.6]];
+export const lampPosts: P2[] = LAMPS.map(([i, at, side]) => { const o = new Path(TRAILS[i].pts, TRAILS[i].width, i).at(at, side * 1.8); return [o.x, o.z] as P2; }).concat(STRAY);
 /** Five groves, and light between them: x, z, half width, half depth. */
 const GROVES: [number, number, number, number][] = [[-31, -21, 13, 8], [19, -42, 9, 11], [38, 4, 13, 6], [-24, 33, 11, 9.5], [35, 41, 14, 7.5], [-51, 0, 5, 15]];
 /** 1 deep in a grove, 0 at its edge, negative in the clearings */

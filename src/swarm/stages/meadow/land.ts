@@ -109,6 +109,8 @@ export const COLLIDERS: Collider[] = [
   ...TABLES.map(([x, z, rot]): Collider => ({ c: [x, z], h: [2.5, 0.95], rot })), ...RACKS.map(([x, z, l, rot]): Collider => ({ c: [x, z], h: [l / 2, 0.55], rot })), ...BALES.map(([x, z]): Collider => ({ c: [x, z], r: 1.05 })), ...WALLS.map((w) => line(w, 0.45)),
   ...BIRCHES.map((b): Collider => ({ c: [b.x, b.z], r: 0.42 * b.s })), ...APPLES.map((b): Collider => ({ c: [b.x, b.z], r: 0.4 })), ...RUNES.map(([a]): Collider => ({ c: runeAt(a), r: 0.5 })),
 ];
-export const lampPosts: [number, number, number][] = LAMPS.map(([i, at, side]) => { const o = new Path(TRAILS[i].pts, TRAILS[i].width, i).at(at, side * 1.9); return [o.x, o.z, Math.atan2(o.tx, o.tz)]; });
+/** and those that stand on their own, so that no place is without a warm light in sight */
+const STRAY: P2[] = [[-46, -22], [-47.6, -10.4], [-18.4, -33.2], [12.2, -36.4], [36.4, -13], [51, -12.6], [47.6, 8.8], [33, 20.6], [-51.6, 8], [-31.8, 25.6], [-46.4, 32], [-27, 33.4], [25.2, 26], [52, -21]];
+export const lampPosts: [number, number, number][] = LAMPS.map(([i, at, side]): [number, number, number] => { const o = new Path(TRAILS[i].pts, TRAILS[i].width, i).at(at, side * 1.9); return [o.x, o.z, Math.atan2(o.tx, o.tz)]; }).concat(STRAY.map(([x, z], i): [number, number, number] => [x, z, i * 1.9]));
 export const at3 = (x: number, z: number, y = 0): [number, number, number] => [x, ground(x, z) + y, z];
 export const wet = (x: number, z: number): number => clamp(WATER_Y - ground(x, z), 0, 9);
