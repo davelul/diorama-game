@@ -3,7 +3,7 @@ import { BOONS } from '../content/boons';
 import { PASSIVES } from '../content/passives';
 import { RELICS } from '../content/relics';
 import { WEAPONS } from '../content/weapons';
-import type { NightRules } from '../content/nights';
+import { EVOLVE, type NightRules } from '../content/nights';
 import { PASSIVE_IDS, WEAPON_IDS, type Choice, type PassiveId, type SwarmCommand, type SwarmDraft, type SwarmHero, type SwarmState, type WeaponId } from '../types';
 import type { Hand } from './hand';
 import type { World } from './world';
@@ -34,11 +34,13 @@ export class Table {
   /** one from a list by weight, taken out of it */
   private draw<T extends { w: number }>(l: T[]): T | null { let t = 0; for (const q of l) t += q.w; if (!(t > 0)) return null; let r = this.w.rng.next() * t; for (let i = 0; i < l.length; i++) if ((r -= l[i].w) <= 0) return l.splice(i, 1)[0]; return l.pop() ?? null; }
   private deal(l: Card[], n: number): Choice[] { const out: Choice[] = []; while (out.length < n) { const c = this.draw(l); if (!c) break; out.push(plain(c)); } return out; }
+  /** The dark must be deep before a weapon turns into something else, and it does so one at a time: each evolution is an event of the night. */
+  ripe(me: Hand): boolean { const t = this.s.time; return t >= EVOLVE.from && t - (me.mem.evoT ?? -999) >= EVOLVE.gap; }
   /** everything that may be dealt at a new level, with weights */
   pool(me: Hand, upgradesOnly = false): Card[] {
-    const h = me.h, l: Card[] = [], ban = this.banned[me.slot], luck = Math.max(0.5, h.stats.luck), rare = (r: number): number => (r === 0 ? 1 : Math.min(1.6, [1, 0.75, 0.5, 0.3][r] * luck ** r)), slots = this.rules.slots;
+    const h = me.h, l: Card[] = [], ban = this.banned[me.slot], luck = Math.max(0.5, h.stats.luck), rare = (r: number): number => (r === 0 ? 1 : Math.min(1.6, [1, 0.75, 0.5, 0.3][r] * luck ** r)), slots = this.rules.slots, ripe = this.ripe(me);
     const uses = new Set<string>(h.weapons.flatMap((o) => WEAPONS[o.id].uses));
-    for (const o of h.weapons) { const d = WEAPONS[o.id]; if (o.level < DRAFT.weapon) l.push({ kind: 'weapon', id: o.id, level: o.level + 1, fresh: false, rarity: 0, w: 1.45 }); else if (!o.evolved && h.passives.some((p) => p.id === d.evo.with)) l.push({ kind: 'evolve', id: o.id, level: 9, fresh: false, rarity: 3, w: 2.5 }); }
+    for (const o of h.weapons) { const d = WEAPONS[o.id]; if (o.level < DRAFT.weapon) l.push({ kind: 'weapon', id: o.id, level: o.level + 1, fresh: false, rarity: 0, w: 1.45 }); else if (!o.evolved && ripe && h.passives.some((p) => p.id === d.evo.with)) l.push({ kind: 'evolve', id: o.id, level: 9, fresh: false, rarity: 3, w: 2.5 }); }
     for (const p of h.passives) if (p.level < DRAFT.passive) l.push({ kind: 'passive', id: p.id, level: p.level + 1, fresh: false, rarity: 0, w: 1.1 }); if (upgradesOnly) return l;
     if (h.weapons.length < slots) for (const id of WEAPON_IDS) { const d = WEAPONS[id]; if (!me.kit.weapons.includes(id) || ban.has(id) || h.weapons.some((o) => o.id === id)) continue; l.push({ kind: 'weapon', id, level: 1, fresh: true, rarity: d.rarity, w: d.weight * rare(d.rarity) * (h.weapons.length < 3 ? 0.85 : 0.55) }); }
     if (h.passives.length < slots) for (const id of PASSIVE_IDS) { const d = PASSIVES[id]; if (!me.kit.passives.includes(id) || ban.has(id) || h.passives.some((o) => o.id === id)) continue; const evo = h.weapons.some((o) => WEAPONS[o.id].evo.with === id), of = KEY[id]; l.push({ kind: 'passive', id, level: 1, fresh: true, rarity: d.rarity, w: d.weight * rare(d.rarity) * (evo ? 1 : 0.5) * (!of || uses.has(of) ? 1 : 0.35) }); }
@@ -68,7 +70,7 @@ export class Table {
     switch (c.kind) {
       case 'weapon': { const o = h.weapons.find((q) => q.id === c.id); if (o) o.level = Math.min(DRAFT.weapon, Math.max(o.level + 1, c.level)); else h.weapons.push({ id: c.id as WeaponId, level: Math.max(1, c.level), evolved: false, cd: 0.2, cdMax: 1, damage: 0, kills: 0, a: 0, b: 0 }); break; }
       case 'passive': { const p = h.passives.find((q) => q.id === c.id); if (p) p.level = Math.min(DRAFT.passive, Math.max(p.level + 1, c.level)); else h.passives.push({ id: c.id as PassiveId, level: Math.max(1, c.level) }); break; }
-      case 'evolve': { const o = h.weapons.find((q) => q.id === c.id); if (o && !o.evolved) { o.level = DRAFT.weapon; o.evolved = true; s.stats.evolved.push(o.id); this.w.emit({ e: 'evolve', by: h.id, weapon: o.id }); } break; }
+      case 'evolve': { const o = h.weapons.find((q) => q.id === c.id); if (o && !o.evolved) { o.level = DRAFT.weapon; o.evolved = true; me.mem.evoT = s.time; s.stats.evolved.push(o.id); this.w.emit({ e: 'evolve', by: h.id, weapon: o.id }); } break; }
       case 'relic': if (!h.relics.includes(c.id)) { h.relics.push(c.id); (s.stats.relics ??= []).push(c.id); } break;
       case 'boon': me.boons[c.id] = (me.boons[c.id] ?? 0) + 1; s.stats.boons = (s.stats.boons ?? 0) + 1; break;
       case 'gold': h.gold += c.v ?? 0; break; case 'heal': this.w.healBy(h.id, c.v ?? 30, 'other'); break;

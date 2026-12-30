@@ -7,7 +7,7 @@ import type { Mob, SpawnOpts, World } from './world';
 
 /** more at once than this is only a mess: alone, in company */ export const CAP = [300, 370, 420, 450];
 /** a table of one to four: heads, health, a boss's health, and light for a level, times */ const HEADS_BY = [1, 1.35, 1.65, 1.9], HP_BY = [1, 1.28, 1.5, 1.7], BOSS_BY = [1, 1.75, 2.45, 3.1]; export const XP_BY = [1, 1.5, 1.95, 2.35];
-/** share of the missing heads made up for in a second */ const REFILL = 0.2;
+/** share of the missing heads made up for in a second */ const REFILL = 0.3;
 /** just outside of what a figure sees */ const VX = 24.5, VZ = 17.5, YARD = 3.5;
 
 export class Director {
@@ -21,7 +21,7 @@ export class Director {
   private get curse(): number { let k = 0; for (const h of this.w.heroes) if (h.here) k += h.h.stats.curse; return k / this.party; }
   private plan(delay: number, f: () => void): void { this.plans.push({ t: this.w.now + delay, f }); }
   /** the factors of this hour */
-  tune(): void { const w = this.w, m = this.min, n = this.party - 1, c = this.curse; w.hpK = toughness(m) * this.rules.hp * HP_BY[n] * (0.6 + 0.4 * c); w.dmgK = bite(m) * this.rules.dmg; w.speedK = this.rules.speed * (1.1 + Math.min(0.35, m * 0.025) + Math.max(0, m - 15) * 0.012); w.armourK = 1 + m * 0.42; }
+  tune(): void { const w = this.w, m = this.min, n = this.party - 1, c = this.curse; w.hpK = toughness(m) * this.rules.hp * HP_BY[n] * (0.6 + 0.4 * c); w.dmgK = bite(m) * this.rules.dmg; w.speedK = this.rules.speed * (1.1 + Math.min(0.4, m * 0.032) + Math.max(0, m - 15) * 0.012); w.armourK = 1 + m * 0.42; }
   private pick(l: Partial<Record<EnemyId, number>>): EnemyId { let t = 0; const ks = Object.keys(l) as EnemyId[]; for (const k of ks) t += l[k]!; let r = this.w.rng.next() * t; for (const k of ks) if ((r -= l[k]!) <= 0) return k; return ks[0]; }
   /** somebody of this hour, now and then of the hour before */ any(): EnemyId { const c = this.cast.mix, i = Math.min(c.length - 1, Math.floor(this.castMin)); return this.pick(c[i > 0 && this.w.rng.next() < 0.2 ? i - 1 : i]); }
   fine(): EnemyId { return this.w.rng.pick(this.cast.fine[Math.min(2, Math.floor(this.min / 5))]); }
@@ -45,7 +45,7 @@ export class Director {
     if (s.event !== 'calm') {
       const c = 0.5 + 0.5 * this.curse, heads = Math.min(CAP[n], curve(HEADS, m) * HEADS_BY[n] * r.heads * c * (fight ? 0.6 : 1) * (this.min > 15 ? 1.1 : 1)), rate = curve(RATE, m) * HEADS_BY[n] * r.rate * c * (fight ? 0.6 : 1) * (s.event === 'eclipse' ? 1.25 : 1) + Math.max(0, heads - s.foes.length) * REFILL * (fight ? 0.5 : 1);
       this.acc = Math.min(8, this.acc + rate * dt); while (this.acc >= 1) { this.acc--; if (s.foes.length < heads) this.come(this.any()); }
-      if ((this.formT -= dt) <= 0) { this.formT = w.rng.range(17, 25) * (m > 9 ? 0.75 : 1) / Math.sqrt(r.rate); if (s.foes.length < CAP[n] - 20 && !fight) this.formation(); }
+      if ((this.formT -= dt) <= 0) { this.formT = w.rng.range(17, 25) * (m > 10 ? 0.55 : m > 6 ? 0.7 : 1) / Math.sqrt(r.rate); if (!fight) for (let i = m > 11 ? 2 : 1; i > 0; i--) if (s.foes.length < CAP[n] - 20) this.formation(); }
       if ((this.eliteT -= dt) <= 0) { this.eliteT = ELITE_EVERY / r.elites * w.rng.range(0.85, 1.15); this.elite(); }
     }
     const next = BOSS_AT[this.bossN]; if (!s.event && (this.eventT -= dt * r.events) <= 0) { if ((next !== undefined && next - r.bossSoon - t < 22) || fight) this.eventT = 12; else { this.eventT = w.rng.range(EVENT_EVERY[0], EVENT_EVERY[1]); this.start(this.choose()); } }

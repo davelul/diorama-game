@@ -1,6 +1,7 @@
 /** How the crowd moves and what each kind is up to. One pass over all of them per step; nothing is allocated for those that merely walk. Bosses: bosses.ts. */
 import { lerpAngle } from '@/core/math';
 import { FF, SHF, type FoeAct } from '../types';
+import { RUSHES } from '../content/pests';
 import type { Hand } from './hand';
 import { bossThink } from './bosses';
 import { World, type Mob } from './world';
@@ -95,10 +96,10 @@ function mind(w: World, m: Mob, T: Hand | undefined, d: number, dt: number): voi
     case 'mend':
       if (f.act === 'summon' && (m.t -= dt) <= 0) act(w, m, '', 0); if (m.cool <= 0) { m.cool = 2.4; let n = 0; for (const q of w.query(f.x, f.z, 4)) if (q !== m && q.f.hp < q.f.maxHp && !q.boss) { q.f.hp = Math.min(q.f.maxHp, q.f.hp + Math.min(q.f.maxHp * 0.15, f.maxHp * 0.12)); n++; } if (n) { act(w, m, 'summon', 0.5); m.t = 0.5; } } return;
     case 'dive':
-      if (f.act === 'windup') { want.v = 0; f.dir = Math.atan2(m.fx, m.fz); if ((m.t -= dt) <= 0) rush(w, m, 15.5, 0.75); return; }
+      if (f.act === 'windup') { want.v = 0; f.dir = Math.atan2(m.fx, m.fz); if ((m.t -= dt) <= 0) rush(w, m, ...RUSHES.hornet); return; }
       if (m.cool <= 0 && d < 9) { aim(T, m, 0.25); m.cool = w.rng.range(3.6, 5.4) * quick; windup(w, m, 'windup', 0.8); tell(w, m, f.x, f.z, 0.75, 0.8, Math.atan2(m.fx, m.fz), 11.5); return; } if (d < 7.5) orbit(m, d < 5.5 ? -0.6 : 0.1); return;
     case 'charge':
-      if (f.act === 'windup') { want.v = 0; f.dir = Math.atan2(m.fx, m.fz); if ((m.t -= dt) <= 0) rush(w, m, 12.5, 1); return; }
+      if (f.act === 'windup') { want.v = 0; f.dir = Math.atan2(m.fx, m.fz); if ((m.t -= dt) <= 0) rush(w, m, ...RUSHES.stag); return; }
       if (d < 11 && d > 2 && m.cool <= 0 && !m.way) { aim(T, m, 0.2); m.cool = w.rng.range(4.5, 6.5) * quick; windup(w, m, 'windup', 0.95); tell(w, m, f.x, f.z, m.r + 0.2, 0.95, Math.atan2(m.fx, m.fz), 13); } return;
     case 'jump':
       if (f.act === 'windup') { want.v = 0; if ((m.t -= dt) <= 0) { aim(T, m, 0.1); rush(w, m, 9.5, 0.42); } return; } if (f.id % 9 === 0 && m.b < now) { m.b = now + w.rng.range(5, 8); if (d < 12) patch(w, 'web', f.x, f.z, 1.5, 6, 0.55); }

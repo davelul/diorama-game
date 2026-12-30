@@ -7,15 +7,16 @@ import { VOWS_BY } from './vows';
 
 // ------------------------------------------------------------------------------------------------ the course of a night
 /** heads to keep up and how many a second may come, by minute (alone, night 1) */
-export const HEADS = [18, 30, 46, 64, 82, 96, 118, 142, 166, 190, 205, 230, 255, 275, 290, 300];
-export const RATE = [1.5, 2.1, 2.7, 3.6, 4.6, 5.4, 6.6, 7.8, 9, 10, 11, 12.5, 14, 15.5, 17, 18];
-/** how tough at this minute: a beetle's health times this */ export const toughness = (min: number): number => (min <= 15 ? 1 + 0.35 * min + 0.03 * min * min + 0.009 * min ** 3 : 43.4 * 1.17 ** (min - 15));
+export const HEADS = [18, 30, 46, 64, 82, 98, 124, 155, 185, 210, 230, 250, 270, 285, 295, 300];
+export const RATE = [1.5, 2.1, 2.7, 3.6, 4.6, 5.4, 7, 9, 12, 14, 16, 18, 20, 21, 22, 23];
+/** how tough at this minute: a beetle's health times this */ export const toughness = (min: number): number => (min <= 15 ? 1 + 0.35 * min + 0.03 * min * min + 0.025 * min ** 3 : 97.4 * 1.17 ** (min - 15));
 /** how hard they hit */ export const bite = (min: number): number => Math.min(1, 0.65 + min * 0.08) + Math.min(1.2, min * 0.055) + Math.max(0, min - 15) * 0.09;
 export const curve = (t: readonly number[], min: number): number => { const i = Math.min(t.length - 1, Math.floor(min)), j = Math.min(t.length - 1, i + 1); return t[i] + (t[j] - t[i]) * Math.min(1, min - i); };
 /** glimmers from level n to n + 1, alone */
 export const xpNeed = (n: number): number => (n < 2 ? 6 : n <= 10 ? 2 + (n - 1) * 17 : n <= 17 ? 155 + (n - 10) * 35 : 400 + (n - 17) * 32);
+/** a weapon turns into something else from this second on, and so long after the one before it (each figure for itself) */ export const EVOLVE = { from: 450, gap: 95 };
 export const BOSS_AT = [300, 600, 840]; export const DAWN = 900;
-export const ELITE_FROM = 90, ELITE_EVERY = 58; /** seconds between two things that happen */ export const EVENT_EVERY: [number, number] = [70, 100]; export const EVENT_FROM = 75;
+export const ELITE_FROM = 90, ELITE_EVERY = 54; /** seconds between two things that happen */ export const EVENT_EVERY: [number, number] = [70, 100]; export const EVENT_FROM = 75;
 
 export type Shape = 'wall' | 'circle' | 'wedge' | 'column' | 'shield';
 interface Cast { /** who comes in this minute, with weights */ mix: Partial<Record<EnemyId, number>>[]; /** formations: from minute, shape, who leads, who follows */ shapes: [number, Shape, EnemyId, EnemyId][]; bosses: [EnemyId, EnemyId, EnemyId]; /** fine specimens by third of the night */ fine: EnemyId[][]; /** what is likelier here */ events: Partial<Record<SwarmEventId, number>>; /** how much harder than the meadow */ hp: number; dmg: number; rush: EnemyId; cloud: EnemyId }
