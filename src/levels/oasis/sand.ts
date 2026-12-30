@@ -51,7 +51,7 @@ function sharpen(T: Terrain): void {
 }
 
 const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
-  key: 'oasis-sand', uniforms: { tCrest: { value: crest }, uEmber: glow, uSandW: { value: new THREE.Vector2(...WIND) }, uTrod: { value: new THREE.Color('#f8ecd6') } },
+  key: 'oasis-sand', uniforms: { tCrest: { value: crest }, uEmber: glow, uSandW: { value: new THREE.Vector2(...WIND) }, uTrod: { value: new THREE.Color('#f9e9cc') } },
   fragPars: /* glsl */`uniform sampler2D tCrest; uniform float uEmber; uniform vec2 uSandW; uniform vec3 uTrod; float oSand, oCrest, oGlint; ${STRATA_GLSL}
     vec2 oWarp(vec2 p){ vec2 q = vec2(dot(p, uSandW), dot(p, vec2(-uSandW.y, uSandW.x))); return vec2(q.x*2.7 + textureLod(tLandNoise, q*vec2(0.021, 0.012), 0.0).r*13.0 + textureLod(tLandNoise, q*vec2(0.085, 0.05) + 0.37, 0.0).g*2.6, q.y); }
     float oRip(vec2 p){ float a = oWarp(p).x*6.2831853; return sin(a + 0.55*sin(a)) * 0.5 + 0.5; }`,
@@ -59,7 +59,7 @@ const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
     vec2 ou = (vWPos.xz - uRect.xy)/uRect.zw; vec4 cr = texture2D(tCrest, ou), fl = texture2D(tField, ou), sp = texture2D(tSplat0, ou), sq = texture2D(tSplat1, ou); vec2 px1 = 1.0/uRect.zw;
     float open = smoothstep(-0.15, 0.45, fl.x)*smoothstep(-0.2, 0.4, fl.y), dry = (sp.r + sp.g)*open; oSand = max(dry, 0.45*(1.0 - open)); oCrest = smoothstep(1.7, 0.0, abs(cr.r))*cr.g;
     // hard-trodden ground: the kit's road and earth are full of little stones; here most of them are under the dust
-    { float lane = smoothstep(0.35, -0.1, fl.x), trod = max(max(lane, smoothstep(0.3, -0.1, fl.y)), sp.b*0.8)*0.74; vec3 mean = mix(uTrod*vec3(0.80, 0.68, 0.55), uTrod, lane); mean *= 1.0 - 0.10*smoothstep(-0.55, 0.0, fl.x)*lane; mean *= 0.88 + 0.26*textureLod(tLandNoise, vWPos.xz*0.05, 0.0).r; diffuseColor.rgb = mix(diffuseColor.rgb, mean, trod); ldN = normalize(mix(ldN, vec3(fl.z, sqrt(max(0.02, 1.0 - dot(fl.zw, fl.zw))), fl.w), trod*0.8)); }
+    { float lane = smoothstep(0.35, -0.1, fl.x), trod = max(max(lane, smoothstep(0.3, -0.1, fl.y)), sp.b*0.8)*0.86; vec3 mean = mix(uTrod*vec3(0.80, 0.68, 0.55), uTrod, lane); mean *= 1.0 - 0.10*smoothstep(-0.55, 0.0, fl.x)*lane; mean *= 0.88 + 0.26*textureLod(tLandNoise, vWPos.xz*0.05, 0.0).r; diffuseColor.rgb = mix(diffuseColor.rgb, mean, trod); ldN = normalize(mix(ldN, vec3(fl.z, sqrt(max(0.02, 1.0 - dot(fl.zw, fl.zw))), fl.w), trod*0.8)); }
     // knife edge: on either side of the crest read the slope a hand's breadth away from it
     vec2 sl = fl.zw; if (cr.g > 0.02 && abs(cr.r) < 0.30) { vec2 e = vec2(0.13, 0.0); vec2 g = vec2(texture2D(tCrest, ou + e.xy*px1).r - texture2D(tCrest, ou - e.xy*px1).r, texture2D(tCrest, ou + e.yx*px1).r - texture2D(tCrest, ou - e.yx*px1).r); g /= max(length(g), 1e-4); sl = mix(sl, texture2D(tField, ou + g*sign(cr.r)*(0.32 - abs(cr.r))*px1).zw, smoothstep(0.02, 0.2, cr.g)); }
     vec3 gn = vec3(sl.x, sqrt(max(0.02, 1.0 - dot(sl, sl))), sl.y), g0 = vec3(fl.z, sqrt(max(0.02, 1.0 - dot(fl.zw, fl.zw))), fl.w); ldN = normalize(ldN + (gn - g0)); 
