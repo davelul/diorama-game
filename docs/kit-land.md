@@ -98,7 +98,7 @@ Drawn like the background of an animated film (`src/kit/trees`, `src/kit/flora`)
 
 Lab: `/?lab=trees&set=trees|needles|leaves|hot|small|sprays` or `&only=oak,birch`, with `&n= &lod= &day= &snow= &moss= &sil=1 &gap= &per= &cam=yaw,pitch,dist,x,y,z,fov`; it prints the triangles of each plant.
 
-Options: `terrain`; colours `leaf leaf2 bark flower flower2`; `snow` 0..1, `moss` 0..1, `wind` multiplier, `glow` against the sun; `lod` 0 hero · 1 normal · 2 forest (default: the finest that fits a triangle allowance per species, 36 k on High); `variants`, `seed`, `vary` (tint spread), `castShadow`. Heights in units at scale 1.
+Options: `terrain`; colours `leaf leaf2 bark flower flower2`; `snow` 0..1, `moss` 0..1, `wind` multiplier, `glow` against the sun; `lod` 0 hero · 1 normal · 2 forest (default: the finest that fits a triangle allowance per species, 36 k on High); `variants`, `seed`, `vary` (tint spread), `castShadow`. Heights in units at scale 1. A planting set small (mean scale below 0.88) gets larger leaf clusters by itself, so that its edge can still be seen from the play camera.
 
 | group | names |
 |---|---|
@@ -116,7 +116,7 @@ Options: `terrain`; colours `leaf leaf2 bark flower flower2`; `snow` 0..1, `moss
 | climbers | `ivy` 2.2 × 2.4 panel (y = 0 at the foot) · `ivyHang`, `lianas` (y = top edge). Local +Z faces away from the wall: `rot = atan2(nx, nz)` |
 | reef | `kelp` 6 · `staghorn` · `fingerCoral` · `brainCoral` · `tableCoral` · `fanCoral` · `tubeSponge` · `anemone` · `starfish` · `shell` · `urchin` |
 
-Autumn: `plant(engine, 'birch', s, { leaf: '#c08a2a', leaf2: '#e0b84a' })`. Snow-laden: `{ snow: 0.8 }`. 
+Autumn: `plant(engine, 'birch', s, { leaf: '#c08a2a', leaf2: '#e0b84a' })`. Snow-laden: `{ snow: 0.8 }` (it lies in one piece on clumps and boughs, the tips of the leaves stay green; 0.35 a dusting, 0.55 a winter wood). 
 
 ### Your own species
 
