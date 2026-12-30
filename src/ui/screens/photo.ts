@@ -31,10 +31,17 @@ export class PhotoScreen extends Screen {
   }
   override onBack(): boolean { if (this.bare) this.hide(false); else this.leave(); return true; }
   protected override onDispose(): void { this.tapOff?.(); }
+  /** Where the host forbids downloads: hang the picture up large, so it can be saved by hand (right click, long press). */
+  private hang(b: Blob): void {
+    const src = URL.createObjectURL(b), im = h<HTMLImageElement>('img', { src, alt: '', style: 'max-width:min(92vw,1400px);max-height:80vh;box-shadow:0 1.5rem 4rem #000a;border-radius:2px' });
+    const box = h('div', { style: 'position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:1rem;background:#0b110ee6;pointer-events:auto;z-index:20', on: { click: (e: Event) => { if (e.target !== im) { box.remove(); URL.revokeObjectURL(src); } } } }, im, h('p', { style: 'color:#efe6d0;margin:0' }, t(S.photo.byHand)));
+    this.root.append(box);
+  }
   private async shoot(): Promise<void> {
     this.root.classList.add('flash'); setTimeout(() => this.root.classList.remove('flash'), 400);
     try {
-      let b = await this.o.capture(); if (this.label && this.o.def) b = await withLabel(b, this.o.def); const a = h<HTMLAnchorElement>('a'); a.href = URL.createObjectURL(b); const p = (n: number): string => String(n).padStart(2, '0'); const d = new Date();
+      let b = await this.o.capture(); if (this.label && this.o.def) b = await withLabel(b, this.o.def); if (import.meta.env.VITE_OFFLINE) { this.hang(b); return; }
+      const a = h<HTMLAnchorElement>('a'); a.href = URL.createObjectURL(b); const p = (n: number): string => String(n).padStart(2, '0'); const d = new Date();
       a.download = `vitrine-${this.o.def?.id ?? 'diorama'}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); this.note.textContent = t(S.photo.saved);
     } catch (e) { console.warn('[ui] photo', e); this.note.textContent = t(S.errors.unknown); }
   }

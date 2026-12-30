@@ -35,7 +35,8 @@ export class Game {
     this.ui = new UI(document.getElementById('ui')!, document.getElementById('stage')!);
     this.show = new Showcase(engine); this.auto = new AutoQuality(engine);
     this.flow = new MenuFlow(this.ui, {
-      lobby: this.lobby, lastRoom,
+      // some hosts (claude.ai artifacts) block WebRTC altogether: offer solo and same-screen play only
+      lobby: import.meta.env.VITE_OFFLINE ? null : this.lobby, lastRoom,
       startRun: (req) => { if (!req.online) void this.start(req); },          // online runs arrive through lobby.onLaunch on every machine
       backdrop: (level, view) => { this.show.view = view; void this.show.show(this.pickDisplay(level)); },
       portrait: (hero, rect, color) => this.show.portrait(hero, rect, color ?? this.ui.store.data.color),
