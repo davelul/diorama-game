@@ -7,7 +7,7 @@ import type { Heroes } from './heroes';
 import type { Mob, SpawnOpts, World } from './world';
 
 /** more at once than this is only a mess: alone, in company */ export const CAP = [300, 370, 420, 450];
-/** a table of one to four: heads, health, a boss's health, and light for a level, times */ const HEADS_BY = [1, 1.35, 1.65, 1.9], HP_BY = [1, 1.28, 1.5, 1.7], BOSS_BY = [1, 1.75, 2.45, 3.1]; export const XP_BY = [1, 1.5, 1.95, 2.35];
+/** a table of one to four: heads, health, a boss's health, and light for a level, times */ const HEADS_BY = [1, 1.35, 1.65, 1.9], HP_BY = [1, 1.42, 1.85, 2.3], BOSS_BY = [1, 1.85, 2.7, 3.5]; export const XP_BY = [1, 1.5, 1.95, 2.35];
 /** share of the missing heads made up for in a second */ const REFILL = 0.3;
 /** just outside of what a figure sees */ const VX = 24.5, VZ = 17.5, YARD = 3.5;
 
@@ -24,7 +24,7 @@ export class Director {
   /** so many times the usual crowd; what each of them carries adds up */ private get curse(): number { let k = 1; for (const h of this.w.heroes) if (h.here) k += h.h.stats.curse - 1; return k; }
   private plan(delay: number, f: () => void): void { this.plans.push({ t: this.w.now + delay, f }); }
   /** the factors of this hour */
-  tune(): void { const w = this.w, m = this.min, n = this.party - 1; w.hpK = toughness(m) * this.rules.hp * HP_BY[n]; w.dmgK = bite(m) * this.rules.dmg; w.speedK = this.rules.speed * (1.1 + Math.min(0.4, m * 0.032) + Math.max(0, m - 15) * 0.012); w.armourK = 1 + m * 0.42; }
+  tune(): void { const w = this.w, m = this.min, n = this.party - 1; w.hpK = toughness(m) * this.rules.hp * HP_BY[n] * (1 + this.rules.grow * Math.max(0, Math.min(15, m) - 6)); w.dmgK = bite(m) * this.rules.dmg; w.speedK = this.rules.speed * (1.1 + Math.min(0.4, m * 0.032) + Math.max(0, m - 15) * 0.012); w.armourK = 1 + m * 0.42; }
   private pick(l: Partial<Record<EnemyId, number>>): EnemyId { let t = 0; const ks = Object.keys(l) as EnemyId[]; for (const k of ks) t += l[k]!; let r = this.w.rng.next() * t; for (const k of ks) if ((r -= l[k]!) <= 0) return k; return ks[0]; }
   /** somebody of this hour, now and then of the hour before */ any(): EnemyId { const c = this.cast.mix, i = Math.min(c.length - 1, Math.floor(this.castMin)); return this.pick(c[i > 0 && this.w.rng.next() < 0.2 ? i - 1 : i]); }
   fine(): EnemyId { return this.w.rng.pick(this.cast.fine[Math.min(2, Math.floor(this.min / 5))]); }

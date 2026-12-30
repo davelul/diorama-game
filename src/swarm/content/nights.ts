@@ -9,7 +9,7 @@ import { VOWS_BY } from './vows';
 /** heads to keep up and how many a second may come, by minute (alone, night 1) */
 export const HEADS = [18, 30, 46, 64, 82, 98, 126, 166, 208, 236, 252, 265, 275, 285, 295, 300];
 export const RATE = [1.5, 2.1, 2.7, 3.6, 4.6, 5.5, 7.5, 10.5, 14.5, 17, 18.5, 19.5, 20.5, 21, 22, 23];
-/** how tough at this minute: a beetle's health times this. Gentle until the first evolutions, then it follows them up. */ const TOUGH = [1, 1.4, 1.95, 2.8, 4.3, 6.9, 11, 17, 25, 35, 46, 57, 69, 80, 89, 97.4];
+/** how tough at this minute: a beetle's health times this. Gentle until the first evolutions, then it follows them up. */ const TOUGH = [1, 1.4, 1.95, 2.8, 4.3, 6.9, 11.2, 17.8, 26.5, 37.5, 49, 60, 71, 80, 89, 97.4];
 export const toughness = (min: number): number => (min <= 15 ? curve(TOUGH, min) : 97.4 * 1.17 ** (min - 15));
 /** how hard they hit */ export const bite = (min: number): number => Math.min(1, 0.5 + min * 0.1) + Math.min(1.5, min * 0.1) + Math.min(0.42, Math.max(0, min - 8) * 0.07) + Math.max(0, min - 15) * 0.09;
 /** something to do between the first great pest and the seventh minute, whatever else happens: one that has not been there yet tonight. In seconds; `last` = even if the great one still stands. */
@@ -31,7 +31,7 @@ export const CASTS: Record<StageId, Cast> = {
   pines: { hp: 1.05, dmg: 1.02, bosses: ['mouse', 'hawkmoth', 'spider'], rush: 'spiderling', cloud: 'moth', events: { cloud: 1.4, eclipse: 1.3 },
     mix: ['ant:4 beetle:1', 'ant:3 spiderling:2 beetle:1', 'spiderling:3 moth:1.5 beetle:2', 'woodworm:0.8 ant:3 beetle:2 moth:1', 'dustbunny:2 spiderling:3 woodworm:0.8', 'moth:3 beetle:3 ant:2', 'woodworm:1.2 weevil:0.7 spiderling:3 beetle:2', 'mold:0.5 ant:5 moth:2 beetle:2', 'pillbug:1.5 spiderling:4 woodworm:1.2', 'moth:4 hornet:0.7 beetle:3', 'mold:0.7 woodworm:1.6 spiderling:3 ant:3', 'stag:0.4 ant:5 moth:2 weevil:0.8', 'hornet:1.2 spiderling:4 beetle:3 mold:0.5', 'woodworm:2 stag:0.4 moth:3 ant:3', 'spiderling:5 pillbug:1.6 mold:0.6 hornet:1'].map(M),
     shapes: [[1, 'column', 'ant', 'ant'], [2.5, 'circle', 'spiderling', 'spiderling'], [4, 'wall', 'ant', 'ant'], [7, 'shield', 'mold', 'beetle'], [9, 'circle', 'beetle', 'ant'], [11, 'wedge', 'stag', 'spiderling'], [12, 'wall', 'pillbug', 'ant']], fine: [['ant', 'spiderling', 'beetle'], ['woodworm', 'dustbunny', 'mold'], ['stag', 'hornet', 'woodworm', 'pillbug']] },
-  fells: { hp: 1.1, dmg: 1.04, bosses: ['centipede', 'spider', 'hawkmoth'], rush: 'dustbunny', cloud: 'moth', events: { hunt: 1.3, eclipse: 1.4 },
+  fells: { hp: 1.12, dmg: 1.04, bosses: ['centipede', 'spider', 'hawkmoth'], rush: 'dustbunny', cloud: 'moth', events: { hunt: 1.3, eclipse: 1.4 },
     mix: ['silverfish:4 beetle:1', 'dustbunny:2 silverfish:3', 'larva:2 silverfish:3 beetle:2', 'larva:2 dustbunny:2 moth:1.5', 'pillbug:1.4 silverfish:4 beetle:2', 'hornet:0.7 dustbunny:3 beetle:2', 'larva:3 earwig:1.4 silverfish:3', 'stag:0.3 dustbunny:3 beetle:3', 'hornet:1.2 moth:2.4 larva:2', 'pillbug:2.2 silverfish:5 weevil:0.6', 'stag:0.4 earwig:2 beetle:3 dustbunny:2', 'mold:0.7 larva:3 silverfish:4', 'hornet:1.6 pillbug:2 dustbunny:3', 'stag:0.6 weevil:1 silverfish:5 beetle:2', 'larva:3 hornet:1.4 earwig:2 dustbunny:3'].map(M),
     shapes: [[1.5, 'wall', 'silverfish', 'silverfish'], [3.5, 'wedge', 'larva', 'dustbunny'], [5.5, 'shield', 'larva', 'beetle'], [7, 'wedge', 'stag', 'dustbunny'], [8.5, 'wall', 'pillbug', 'pillbug'], [10, 'circle', 'dustbunny', 'larva'], [12, 'shield', 'pillbug', 'weevil']], fine: [['dustbunny', 'larva', 'silverfish'], ['pillbug', 'hornet', 'earwig'], ['stag', 'mold', 'hornet', 'larva']] },
   dunes: { hp: 1.16, dmg: 1.06, bosses: ['hawkmoth', 'mouse', 'centipede'], rush: 'earwig', cloud: 'silverfish', events: { rush: 1.4, thief: 1.4 },
@@ -59,8 +59,8 @@ export const EVENTS: Record<SwarmEventId, { weight: number; from: number; dur: n
 
 // ------------------------------------------------------------------------------------------------ ten nights, one twist each
 /** What nights and vows change; everything multiplies or adds up. */
-export interface NightRules { heads: number; rate: number; hp: number; dmg: number; speed: number; elites: number; bossHp: number; /** two at a time from the second on */ pairs: boolean; /** minutes the later cast comes earlier */ early: number; jam: number; heal: number; dark: boolean; events: number; cards: number; slots: number; dash: number; lives: boolean; pay: number; health: number; bossSoon: number; rerolls: boolean }
-const plainRules = (): NightRules => ({ heads: 1, rate: 1, hp: 1, dmg: 1, speed: 1, elites: 1, bossHp: 1, pairs: false, early: 0, jam: 1, heal: 1, dark: false, events: 1, cards: 3, slots: 6, dash: 1, lives: true, pay: 1, health: 1, bossSoon: 0, rerolls: true });
+export interface NightRules { heads: number; rate: number; hp: number; /** how much tougher they get by the minute after the sixth, on top: the far arenas begin like the near ones and grow a longer shadow */ grow: number; dmg: number; speed: number; elites: number; bossHp: number; /** two at a time from the second on */ pairs: boolean; /** minutes the later cast comes earlier */ early: number; jam: number; heal: number; dark: boolean; events: number; cards: number; slots: number; dash: number; lives: boolean; pay: number; health: number; bossSoon: number; rerolls: boolean }
+const plainRules = (): NightRules => ({ heads: 1, rate: 1, hp: 1, grow: 0, dmg: 1, speed: 1, elites: 1, bossHp: 1, pairs: false, early: 0, jam: 1, heal: 1, dark: false, events: 1, cards: 3, slots: 6, dash: 1, lives: true, pay: 1, health: 1, bossSoon: 0, rerolls: true });
 export interface NightDef { n: number; name: L; desc: L; /** gold, times */ pay: number; twist?(r: NightRules): void }
 /** toughness and bite of night n before twists */ const HARDER = [1, 1.3, 1.66, 2.1, 2.6, 3.1, 3.65, 4.2, 4.8, 5.5], SHARPER = [1, 1.07, 1.14, 1.21, 1.28, 1.34, 1.4, 1.46, 1.52, 1.58];
 const N = (n: number, pay: number, name: L, desc: L, twist?: NightDef['twist']): NightDef => ({ n, name, desc, pay, twist });
@@ -79,6 +79,6 @@ export const NIGHTS: NightDef[] = [
 export const twist = (night: number): NightDef => NIGHTS[Math.max(0, Math.min(9, night - 1))];
 /** all twists up to this night, and the vows */
 export function rulesOf(s: Pick<SwarmSetup, 'stage' | 'night' | 'vows'>): NightRules {
-  const r = plainRules(), n = Math.max(1, Math.min(10, s.night)), c = CASTS[s.stage]; r.hp = c.hp * HARDER[n - 1]; r.dmg = c.dmg * SHARPER[n - 1]; for (let i = 0; i < n; i++) NIGHTS[i].twist?.(r); r.pay = NIGHTS[n - 1].pay * (1 + (Object.keys(CASTS).indexOf(s.stage)) * 0.05); let more = 0; for (const v of s.vows) { const d = VOWS_BY[v]; if (d) { d.rule(r); more += d.pay; } } r.pay *= 1 + more; return r;
+  const r = plainRules(), n = Math.max(1, Math.min(10, s.night)), c = CASTS[s.stage]; r.hp = c.hp * HARDER[n - 1]; r.grow = (c.hp - 1) * 0.36; r.dmg = c.dmg * SHARPER[n - 1]; for (let i = 0; i < n; i++) NIGHTS[i].twist?.(r); r.pay = NIGHTS[n - 1].pay * (1 + (Object.keys(CASTS).indexOf(s.stage)) * 0.05); let more = 0; for (const v of s.vows) { const d = VOWS_BY[v]; if (d) { d.rule(r); more += d.pay; } } r.pay *= 1 + more; return r;
 }
 /** the highest night that may be chosen */ export const nightOpen = (p: SwarmProfile, stage: StageId): number => Math.min(10, (p.nights[stage] ?? 0) + 1);
