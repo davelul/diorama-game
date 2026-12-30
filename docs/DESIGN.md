@@ -9,7 +9,7 @@ They want the light. You are a carved wooden archer the size of a thumb.
 
 You **walk** the diorama as an active character, your **bow fires by itself** at whatever is in range, dead pests drop **coins**
 (brass buttons), and you pour coins into **plots** to raise contraptions made from things found in a sewing box, a toy chest and a
-physics cabinet. Up to four friends online, or two on one couch.
+physics cabinet. Up to four friends online, each on their own screen.
 
 Reference feel: Thronefall (walk + fixed plots + pour coins), Vampire Survivors (auto-attack, draft-of-3 charms), Kingdom Rush
 (path, personality of units, tier-4 branches). Reference look: high-end macro photography of museum-grade scale models.

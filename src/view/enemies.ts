@@ -42,7 +42,7 @@ export function createEnemies(ctx: ViewCtx): EnemiesView {
   function sync(v: PestView, e: Enemy, c: ViewCtx, dt: number): void {
     const a = c.alpha, f = e.flags, m = v.model, k = v.fresh ? 1e3 : 1, boss = BOSS.has(e.type), x = e.px + (e.x - e.px) * a, z = e.pz + (e.z - e.pz) * a; F = f; KD = k * dt;
     v.age = Math.max(0, c.now - e.bornT); v.scale = e.scale * pestScale(e.type); v.hp = e.hp / Math.max(1, e.maxHp);
-    v.speed = e.speed; const moved = Math.hypot(e.x - e.px, e.z - e.pz) / TICK; v.run = damp(v.run, clamp01(moved / 1.2), 9 * k, dt); v.walk = e.walk - e.speed * TICK * (1 - a);
+    v.speed = e.speed; const moved = Math.hypot(e.x - e.px, e.z - e.pz) / TICK; v.run = damp(v.run, clamp01(moved / 1.2), 9 * k, dt); v.walk = e.walk - moved * TICK * (1 - a);
     v.s = e.s - e.speed * TICK * (1 - a); v.lane = e.lane; v.road = roads[e.path] ?? null; v.gate = gateIndex(!!m.flying, e.path, v.s, e.type === 'centipede' ? 10 : m.half * v.scale); if (v.gate) v.age = Math.max(v.age, 1); // through a gate nobody grows out of the ground
     const yaw = lerpAngle(e.pdir, e.dir, a), ny = v.fresh ? yaw : lerpAngle(v.yaw, yaw, 1 - Math.exp(-14 * dt)); v.turn = dt > 1e-4 ? damp(v.turn, clamp(wrapAngle(ny - v.yaw) / dt, -6, 6), 8, dt) : v.turn; v.yaw = ny;
     v.frozen = to(v.frozen, on(EF.FROZEN), f & EF.FROZEN ? 22 : 10); v.slow = to(v.slow, on(EF.SLOWED)); v.frost = Math.max(v.frozen, (m.flying ? 0.08 : 0.24) * v.slow); v.burn = to(v.burn, on(EF.BURNING), 7); v.poison = to(v.poison, on(EF.POISONED), 6); v.sleep = to(v.sleep, on(EF.ASLEEP), 5); v.stun = to(v.stun, on(EF.STUNNED)); v.dazzle = to(v.dazzle, on(EF.DAZZLED), 5); v.hurry = to(v.hurry, on(EF.HURRY), 4); v.loot = to(v.loot, on(EF.LOADED), 8);

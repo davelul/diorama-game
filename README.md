@@ -6,7 +6,7 @@ A tower defense game on twelve handmade dioramas. An old conservator's display c
 lamp burning inside. The household pests want the light. You are a carved wooden archer the size of a thumb.
 
 You walk the diorama yourself, your bow fires on its own, dead pests drop coins, and you pour the coins into foundations to raise
-contraptions made of things from a sewing box, a toy chest and a physics cabinet. Alone, two on one couch, or up to four online.
+contraptions made of things from a sewing box, a toy chest and a physics cabinet. Alone, or up to four friends online, each on their own screen.
 
 Three.js, TypeScript, WebGL2. No downloaded assets: every mesh, texture, sound and note of music is made by the code.
 
