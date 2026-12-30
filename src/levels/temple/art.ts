@@ -23,11 +23,11 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   // --- ground: dark leaf mould and moss on land, pale coral sand under the lagoon, warm wet rock where it is steep
   const under: Mask = (x, z, h) => smooth(0.05, -0.35, h) * (basinD(x, z) > -0.6 ? 0.3 : 1);
   const land = buildTerrain(engine, def, { ground, road: null, plot: null, layers: [
-    { tex: 'jungle', tint: '#c9e0b4' },
+    { tex: 'jungle', tint: '#a6c79a' },
     { tex: 'moss', tint: '#a9c98a', mask: m.patches(0.075, 0.55, 0.2, 2) },
     { tex: 'rock', tint: '#efe5cb', scale: 1.3, mask: m.any(m.onSlope(0.8, 1.2), (x, z) => smooth(-1.2, 0, basinD(x, z))) },
     { tex: 'mud', tint: '#c8c39a', mask: m.shore(-0.5, 0.22, 0.12) },
-    { tex: 'coralSand', tint: '#fbf3dc', mask: under },
+    { tex: 'coralSand', tint: '#f3f4ec', mask: under },
     { tex: 'pebbles', tint: '#d8d8c0', mask: m.all(m.shore(-0.9, 0.05, 0.2), m.patches(0.24, 0.3, 0.08, 5)) },
   ], macro: { a: '#f7f2d6', b: '#cfe0c4', amount: 0.35 } });
   group.add(land.group, buildPlinth(engine, def, { strata: 'jungle', wood: 'mahogany' }).group); await pause();
@@ -42,7 +42,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   // --- water: the lagoon, two streams that jump, and the basin behind the dam
   // for the solver the dam is simply a wall: no film of lagoon on its far side or in the gate
   const lagoonBed = (x: number, z: number): number => { const [lx, lz] = damLocal(x, z); return lz < 0.95 && lx > -5.7 && lx < 9 || basinD(x, z) > -1.5 && lz < 1 ? 5 : wet(x, z); };
-  const water = createWater(engine, { kind: 'lagoon', density: 0.085, absorb: [0.44, 0.052, 0.045], ripple: 0.068, caustics: 1.9, bed: lagoonBed, waterY: WATER_Y, bounds: def.bounds, swell: { dir: 196, amp: 0.05 }, obstacles, runup: 1.6 }); group.add(water.group); (water.caustics.u.uFocus as { value: number }).value = 1.8;
+  const water = createWater(engine, { kind: 'lagoon', density: 0.085, absorb: [0.44, 0.052, 0.045], ripple: 0.068, caustics: 1.9, foam: 0.45, foamLife: 3.2, bed: lagoonBed, waterY: WATER_Y, bounds: def.bounds, swell: { dir: 196, amp: 0.05 }, obstacles, runup: 1.6 }); group.add(water.group); (water.caustics.u.uFocus as { value: number }).value = 1.8; group.userData.water = water;
   const gate = new Sluice(engine, built.nodes, water, def.bounds); group.add(gate.group);
   const lip = (f: typeof FALL_L, back: [number, number]): [number, number][] => { const a = (f.dir * Math.PI) / 180; return [back, [f.x - Math.sin(a) * 3.2, f.z - Math.cos(a) * 3.2], [f.x + Math.sin(a) * 0.1, f.z + Math.cos(a) * 0.1]]; };
   const brooks = [createStream(engine, { path: lip(FALL_L, [-22.2, -26]), width: 3.2, bed: ground, depth: 0.32, speed: 1.5, kind: 'lagoon', cut: 'start', fade: { end: 0.25 } }), createStream(engine, { path: lip(FALL_R, [22.0, -26]), width: 2.7, bed: ground, depth: 0.32, speed: 1.4, kind: 'lagoon', cut: 'start', fade: { end: 0.25 } })];

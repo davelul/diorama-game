@@ -59,7 +59,7 @@ export function sluice(b: Batch): void {
 
 /** runtime: gate, wheel, basin, jet and the wave that runs down the processional way */
 /** u³/s fed in at each spring: enough to stand knee-deep on the paving and pour over both kerbs, not enough to raise the lagoon */
-const RATE = 1.55;
+const RATE = 1.3;
 export class Sluice {
   readonly group = new THREE.Group(); readonly basin: Water; readonly jet: Waterfall; private open = 0; private want = 0; private src: { s: Source; d: number }[] = []; private mist: { m: Motes; d: number }[] = []; private phase: 'warn' | 'active' | 'idle' = 'idle'; private t = 0; private low = false; private leak: Waterfall[] = [];
   /** seconds since the water broke loose, -1 = not running */
@@ -89,7 +89,7 @@ export class Sluice {
     this.t += dt; const was = this.open; this.open = damp(this.open, this.want, this.want > this.open ? 6 : 2.2, dt); if (Math.abs(this.open - this.want) < 0.002) this.open = this.want; if (was !== this.open) this.pose();
     this.basin.update(dt, t); this.jet.update(dt, t); for (const f of this.leak) f.update(dt, t);
     if (this.run >= 0) { this.run += dt; const front = this.run * 13.5, pour = smooth(0, 0.25, this.run) * smooth(5.6, 4.2, this.run); this.jet.setFlow(1.35 * pour);
-      for (const k of this.src) { const on = clamp01((front - k.d) / 1.2) * smooth(5.4 - 0.5 + k.d * 0.03, 3.6 + k.d * 0.03, this.run); k.s.enabled = on > 0.02; k.s.rate = RATE * on * (k.d < 1 ? 1.5 : 1); const since = this.run - k.d / 13.5; k.s.foam = 0.16 + 2.6 * smooth(0.55, 0.1, since); }
+      for (const k of this.src) { const on = clamp01((front - k.d) / 1.2) * smooth(5.4 - 0.5 + k.d * 0.03, 3.6 + k.d * 0.03, this.run); k.s.enabled = on > 0.02; k.s.rate = RATE * on * (k.d < 1 ? 1.5 : 1); const since = this.run - k.d / 13.5; k.s.foam = 0.03 + 1.9 * smooth(0.55, 0.1, since); }
       for (const k of this.mist) k.m.amount = clamp01((front - k.d) / 2) * smooth(4.6, 2.6, this.run - k.d / 13.5) * 0.9;
       if (!this.low) { this.low = true; this.basin.setLevel(RESERVOIR.y - 0.75, 3.2); }
       if (this.run > 6.2) { this.run = -1; this.low = false; this.basin.setLevel(RESERVOIR.y, 14); this.jet.setFlow(0); for (const k of this.src) k.s.enabled = false; for (const k of this.mist) k.m.amount = 0; }
