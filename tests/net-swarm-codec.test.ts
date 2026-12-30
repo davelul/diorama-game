@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '@/core/rng';
 import { BitReader, BitWriter } from '@/net/bits';
+import type { Json } from '@/net/value';
 import { cleanSwarmCommand } from '@/swarm/net/commands';
 import { event, isCarried } from '@/swarm/net/events';
 import { blankWord, foeFix, foeFull, foeNews, stride } from '@/swarm/net/foes';
 import { In, Out, type Io } from '@/swarm/net/io';
 import { ENEMIES, FOE_ACTS } from '@/swarm/net/names';
+import { Papers, readAffairs } from '@/swarm/net/papers';
 import { KINDS, type Line } from '@/swarm/net/things';
 import { Watch } from '@/swarm/net/watch';
 import { swarmBot } from '@/swarm/sim/bot';
@@ -40,6 +42,11 @@ describe('words of the night', { timeout: 60000 }, () => {
       if (k % 5 === 0) w.tables.forEach((t, i) => { for (const q of t.all.values()) { const l = { ...t.kind.take(q.e, w.p, w, q.l, q.r0) } as Line & { x: number; z: number }; seen[i]++; const [a, b] = both<Line>((io, v) => t.kind.code(io, v, true, w.p), l, Object.assign(t.kind.blank(), { id: l.id })); expect(b).toEqual(a); const made = t.kind.make(b, w) as { x: number; z: number; id: number }; expect(made.id).toBe(l.id); } });
     }
     for (const [i, n] of seen.entries()) expect(n, w.tables[i].kind.key).toBeGreaterThan(10); expect(kinds.size).toBeGreaterThan(10);
+  });
+  it('a stall that was only passing through goes from the paper too', () => {
+    const host = new SwarmSim(nightSetup(2, 3), stage), guest = new SwarmSim(nightSetup(2, 3), stage).state, p = new Papers(), first = host.state.shrines.length; const say = (was: Json): Json => { const v = p.affairs(host.state); readAffairs(guest, v, was, host.state.tick); return v; };
+    host.state.shrines.push({ ...host.state.shrines[0], id: 9999, kind: 'stall' }); const v = structuredClone(say(null)); expect(guest.shrines.map((x) => x.id)).toEqual(host.state.shrines.map((x) => x.id)); expect(guest.shrines).toHaveLength(first + 1);
+    host.state.shrines.pop(); say(v); expect(guest.shrines.map((x) => [x.id, x.kind])).toEqual(host.state.shrines.map((x) => [x.id, x.kind]));
   });
   it('a guest may only ask for what a guest may do', () => {
     expect(cleanSwarmCommand({ t: 'dash', extra: 1 })).toEqual({ t: 'dash' }); expect(cleanSwarmCommand({ t: 'pick', seq: 4, i: 2, x: 'y' })).toEqual({ t: 'pick', seq: 4, i: 2 });

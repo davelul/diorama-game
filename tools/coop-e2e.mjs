@@ -3,7 +3,7 @@
  * Plays online co-op through the real menus of a finished build, served from a sub-path like GitHub Pages does, in separate browser contexts (WebRTC, introduced by
  * tools/peer-broker.mjs): a run alone → invite from the pause page → a friend comes in through the link → another one → reloads, by guest and host → the host leaves
  * and a friend keeps the room → report → lobby → second run → the host disappears → and what happens when only one of them has the new release.
- *   node tools/coop-e2e.mjs [outDir] [--level cove] [--shots] [--site dir --newer dir]     default: builds twice into outDir
+ *   node tools/coop-e2e.mjs [outDir] [--level cove] [--shots] [--size 800x450] [--site dir --newer dir]     default: builds twice into outDir
  *   --only run | swarm | release     one part of it; `swarm` is a night of Night Swarm the same way: alone, invite, cards, drop out and come back, the host leaves, dawn, again
  * The game loop runs without drawing, so it is bearable on a software renderer; screenshots draw single frames.
  */
@@ -11,7 +11,7 @@ import { createRequire } from 'node:module'; import fs from 'node:fs'; import pa
 import { startBroker } from './peer-broker.mjs'; import { openSite } from './pages.mjs'; import { takeSlot } from './slot.mjs';
 const { chromium } = createRequire('/')('playwright');
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; };
-const out = a[0] && !a[0].startsWith('--') ? path.resolve(a[0]) : '/tmp/vitrine-e2e', shots = a.includes('--shots'), level = opt('level', 'cove'), only = opt('only', ''); fs.mkdirSync(out, { recursive: true });
+const out = a[0] && !a[0].startsWith('--') ? path.resolve(a[0]) : '/tmp/vitrine-e2e', shots = a.includes('--shots'), level = opt('level', 'cove'), only = opt('only', ''), [W, H] = opt('size', '800x450').split('x').map(Number); fs.mkdirSync(out, { recursive: true });
 const t0 = Date.now(), say = (...x) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6) + 's', ...x); let bad = 0;
 const check = (ok, what, extra = '') => { say(ok ? 'ok  ' : 'FAIL', what, extra); if (!ok) bad++; return ok; }; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const build = (name, env) => { const d = path.join(out, name), root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); for (let i = 0; ; i++) try { execFileSync('npx', ['vite', 'build', '--outDir', d, '--emptyOutDir', '--logLevel', 'error'], { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'inherit', 'pipe'], encoding: 'utf8' }); break; } catch (e) { if (i > 20 || !/another Vite build/.test(e.stderr ?? '')) { console.error(e.stderr); throw e; } execFileSync('sleep', ['6']); } /* one build at a time: wait for our turn */ say('built', name, fs.readFileSync(path.join(d, 'version.json'), 'utf8')); return d; };
@@ -22,7 +22,7 @@ const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-un
 const boot = async (p) => { // the real app, with a plain timer in place of drawing
   await p.waitForFunction(() => !!window.__v); await p.evaluate(async () => { await window.__v.ready; if (window.__ticking) return; window.__ticking = true; let last = performance.now(); setInterval(() => { const n = performance.now(), dt = Math.min(0.05, (n - last) / 1000); last = n; window.__v.game.tick(dt); }, 33); }); };
 const DEV = `shot=1&q=low&net=peer&broker=localhost:${broker.port}`;
-const open = async (who, link = site.url) => { const p = await (await b.newContext({ viewport: { width: 1100, height: 640 }, locale: 'en-GB' })).newPage(); p.setDefaultTimeout(300000); p.on('pageerror', (e) => errs.add(`${who} ${(e.stack ?? e).toString().slice(0, 700)}`)); p.on('console', (m) => { if (m.type() === 'error' || /\[net\]/.test(m.text())) errs.add(`${who} ${m.text().slice(0, 700)}`); }); await p.goto(link + (link.includes('?') ? '&' : '?') + DEV); await boot(p); return p; };
+const open = async (who, link = site.url) => { const p = await (await b.newContext({ viewport: { width: W, height: H }, locale: 'en-GB' })).newPage(); p.setDefaultTimeout(300000); p.on('pageerror', (e) => errs.add(`${who} ${(e.stack ?? e).toString().slice(0, 700)}`)); p.on('console', (m) => { if (m.type() === 'error' || /\[net\]/.test(m.text())) errs.add(`${who} ${m.text().slice(0, 700)}`); }); await p.goto(link + (link.includes('?') ? '&' : '?') + DEV); await boot(p); return p; };
 const until = async (p, what, f, ms = 60000, arg) => { const ok = await p.waitForFunction(f, arg, { timeout: ms, polling: 100 }).then(() => true, () => false); if (what) { check(ok, what); if (!ok) say('     ', await why(p)); } return ok; };
 const shot = async (p, n) => { if (!shots) return; await p.evaluate(() => { document.getAnimations().forEach((x) => { try { x.finish(); } catch {} }); window.__v.engine.render(); }); await p.screenshot({ path: `${out}/coop-${n}.png` }); say('shot', n); };
 const click = async (p, sel) => { await p.waitForFunction((s) => { const e = document.querySelector(s); return !!e && !e.disabled; }, sel, { timeout: 30000, polling: 100 }).catch(() => { throw new Error('nothing to click: ' + sel); }); await p.evaluate((s) => document.querySelector(s).click(), sel); };
