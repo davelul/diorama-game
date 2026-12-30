@@ -89,8 +89,8 @@ function terrain(x: number, z: number): number {
   h += land * (2.5 * bump(x, z, -16, -15.5, 10) + 1.5 * bump(x, z, -21.5, -19, 4) + 1.1 * bump(x, z, 1, -18, 9));
   // Lofoten in the back row: one sharp peak, a shoulder, a long tail
   const back = smooth(-18.4, -25, z + noise2(x * 0.35, 4.2) * 2.2) * smooth(9, 3, x) * (1 - 0.55 * smooth(-6, 2, x));
-  const peak = 6.4 * Math.exp(-(((x + 13.5) / 6.2) ** 2)) + 4.4 * Math.exp(-(((x + 26) / 5) ** 2)) + 3.2 * Math.exp(-(((x + 3.5) / 5) ** 2));
-  h += back * peak * (0.62 + 0.62 * ridge2(x * 0.16 + 3, z * 0.16, 4));
+  const peak = 9.2 * Math.exp(-((Math.abs(x + 14) / 5.4) ** 1.5)) + 6.6 * Math.exp(-((Math.abs(x + 26.5) / 4.6) ** 1.5)) + 3.4 * Math.exp(-(((x + 5.5) / 3.6) ** 2));
+  h += back * peak * (0.5 + 0.8 * ridge2(x * 0.17 + 3, z * 0.17, 4));
   // the lighthouse rock
   const isle = smooth(7.2, 3.2, Math.hypot(x - 21.4, (z + 14.4) * 1.05)) * smooth(-0.3, 1.9, d); h += Math.max(0, 3.85 + n * 0.3 - h) * isle;
   h += 0.9 * bump(x, z, 20.6, -7.7, 2.6) * smooth(0, 1.5, d);

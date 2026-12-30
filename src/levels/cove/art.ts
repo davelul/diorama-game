@@ -5,19 +5,18 @@
 import * as THREE from 'three';
 import type { ArtBuilder } from '../types';
 import { createWater, type Obstacle } from '@/render/water';
-import { buildTerrain, along, mask as m, scatter, type Mask, type Terrain } from '@/kit/terrain';
+import { buildTerrain, mask as m, scatter, type Mask, type Terrain } from '@/kit/terrain';
 import { buildPlinth } from '@/kit/plinth';
 import { buildGrass } from '@/kit/grass';
 import { plant } from '@/kit/flora';
-import { Batch, ball, box, cyl, lathe, log, ring, rope, stone, type V3 } from '@/kit';
-import { Rng } from '@/core/rng';
-import { clamp01, damp, lerp } from '@/core/math';
-import { DECKS, LAMP, MOLE, PLACES as P, ROCK_Y, WATER_Y, coastPoints, ground, height, inland, sandy } from './land';
+import { Batch, ball, box, cyl, lathe, log, ring, stone, type V3 } from '@/kit';
+import { clamp01, damp, lerp, smooth } from '@/core/math';
+import { DECKS, LAMP, MOLE, PLACES as P, ROCK_Y, WATER_Y, coastPoints, ground, height, plots, roadPath, sandy } from './land';
 import { DAYLIGHT } from './light';
 import { FLAME, keeperStore, lighthouse } from './lighthouse';
 import { barrel, bollard, crate, float, lampPost, naust, netHeap, pile, planking, pot, rorbu, washing } from './harbour';
 import { faering, flag, sleeper, smack } from './boats';
-import { boulder, cat, driftwood, rack, shells, skirt, wrack } from './shore';
+import { boulder, cat, driftwood, rack, ropeRail, shells, skirt, wrack } from './shore';
 import { Beam, Gulls, smoke } from './air';
 import { OCHRE, RED, RED_OLD, WHITE, lantern } from './parts';
 
@@ -30,15 +29,15 @@ const BOATS = [{ name: 'smack', x: -11.95, z: 18.4, yaw: 0.02, span: 1.6 }, { na
 function layGround(engine: Parameters<ArtBuilder>[0]['engine'], def: Parameters<ArtBuilder>[0]['def']): Terrain {
   const sand: Mask = (x, z) => sandy(x, z), rocky: Mask = (x, z) => 1 - sandy(x, z);
   return buildTerrain(engine, def, { ground, layers: [
-    { tex: 'grass', tint: '#cdd2ae' },
+    { tex: 'grass', tint: '#c2c3aa' },
     { tex: 'dryGrass', tint: '#d8cdb4', mask: m.patches(0.09, 0.42, 0.15) },
-    { tex: 'moss', tint: '#c4c79a', mask: m.all(m.patches(0.13, 0.4, 0.1, 3), m.inHollow(0, 0.3)) },
-    { tex: 'gravel', tint: '#d9cfbd', mask: m.any(...[P.house, P.barn, P.naust, P.keeper].map((p) => m.disc(p.x, p.z, 2.9, 0.8)), m.alongLine([[-21, 8.6], [-17, 11.2], [-12, 12.4]], 1.3, 0.7)) },
+        { tex: 'gravel', tint: '#d9cfbd', mask: m.any(...[P.house, P.barn, P.naust, P.keeper].map((p) => m.disc(p.x, p.z, 2.9, 0.8)), m.alongLine([[-21, 8.6], [-17, 11.2], [-12, 12.4]], 1.3, 0.7)) },
     { tex: 'rock', mask: m.any(m.onSlope(0.6, 0.95), m.all(rocky, m.shore(-9, 0.8, 0.35)), m.all(m.patches(0.16, 0.24, 0.06, 8), m.above(1.2)), m.all(m.disc(P.lighthouse.x, P.lighthouse.z, 6.4, 1.6), m.patches(0.2, 0.6, 0.1, 2))) },
     { tex: 'pebbles', mask: m.all(m.shore(-0.7, 0.55, 0.25), m.any(m.patches(0.3, 0.4, 0.1, 5), m.disc(8.5, 4.4, 3.6, 0.8))) },
+    { tex: 'snow', mask: m.all(m.above(6.6, 1.2), m.patches(0.34, 0.42, 0.06, 11), m.not(m.onSlope(1.5, 2.2))) },          // last winter, still hiding in the gullies
     { tex: 'sand', mask: m.any(m.all(sand, m.shore(-9, 0.95, 0.3), m.onFlat(0.7, 1.1)), m.shore(-9, -1.7, 0.4)) },
     { tex: 'wetSand', mask: m.all(sand, m.shore(-9, 0.1, 0.12), m.onFlat(0.7, 1.1)) },
-  ], road: { tex: 'gravel', color: '#d9ccb4', rut: 0.45, wobble: 0.4 }, macro: { a: '#fff0d8', b: '#c6d6cc', amount: 0.6 } });
+  ], road: { tex: 'gravel', color: '#d9ccb4', rut: 0.45, wobble: 0.4 }, plot: { tex: 'pebbles', tint: '#b8ab95' }, macro: { a: '#fff0d8', b: '#c6d6cc', amount: 0.6 } });
 }
 
 /** the lighthouse on its rock, the keeper's store, and the road's end */
@@ -74,11 +73,10 @@ function village(b: Batch): void {
 /** rocks, skerries, wrack, driftwood, racks, the cat */
 function shoreline(b: Batch, obstacles: Obstacle[]): V3[] {
   const R = b.rng, M = new THREE.Matrix4(), weed: THREE.Matrix4[] = [], tops: V3[] = [];
-  SKERRIES.forEach(([x, z, r, y], i) => { const g = boulder(r, 'skerry' + i, { flat: 0.72, wet: -y + 0.02 }); M.makeTranslation(x, y, z); b.add(g, 'rock', { m: M, color: i % 3 ? '#8f8c88' : '#9a938a', jitter: 0.05 }); skirt(g, M, -y, Math.round(r * 26), R, weed); let top = 0; for (let k = 1; k < g.p.length; k += 3) top = Math.max(top, g.p[k]); tops.push([x, y + top, z]); obstacles.push({ x, z, r: r * 0.95, top: y + top * 0.8 }); });
+  SKERRIES.forEach(([x, z, r, y], i) => { const g = boulder(r, 'skerry' + i, { flat: 0.72, wet: -y + 0.02 }); M.makeTranslation(x, y, z); b.add(g, 'rock', { m: M, color: i % 3 ? '#8f8c88' : '#9a938a', jitter: 0.05 }); skirt(g, M, -y, Math.round(r * 12), R, weed); let top = 0; for (let k = 1; k < g.p.length; k += 3) top = Math.max(top, g.p[k]); tops.push([x, y + top, z]); obstacles.push({ x, z, r: r * 0.95, top: y + top * 0.8 }); });
   // boulders along the rocky coast, half in, half out
-  for (const q of coastPoints(1.15)) { const s = sandy(q.x, q.z); if (R.next() < s * 1.15 || (q.x > -21.5 && q.x < -10 && q.z > 8) || Math.abs(q.x) > 28.6 || q.z < -25 || q.z > 24.5) continue; for (let k = 0; k < 2; k++) { const o = R.range(-0.9, 0.55), x = q.x + q.nx * o + R.range(-0.4, 0.4), z = q.z + q.nz * o + R.range(-0.4, 0.4), r = R.range(0.35, 0.85) * (k ? 0.6 : 1), y = ground(x, z) + r * 0.12; const g = boulder(r, x * 7 + z * 13 + k, { wet: 0.02 - y }); M.makeRotationY(0).setPosition(x, y, z); b.add(g, 'rock', { m: M, color: '#928f8a', jitter: 0.09, top: y + r * 0.5 > 0.7 ? 'moss' : 'none', topAmount: 0.35 }); if (y - r * 0.6 < 0 && y + r * 0.6 > 0) skirt(g, M, -y, Math.round(r * 13), R, weed); } }
+  for (const q of coastPoints(1.15)) { const s = sandy(q.x, q.z); if (R.next() < s * 1.15 || (q.x > -21.5 && q.x < -10 && q.z > 8) || Math.abs(q.x) > 28.6 || q.z < -25 || q.z > 24.5) continue; for (let k = 0; k < 2; k++) { const o = R.range(-0.9, 0.55), x = q.x + q.nx * o + R.range(-0.4, 0.4), z = q.z + q.nz * o + R.range(-0.4, 0.4), r = R.range(0.35, 0.85) * (k ? 0.6 : 1), y = ground(x, z) + r * 0.12; const g = boulder(r, x * 7 + z * 13 + k, { wet: 0.02 - y }); M.makeRotationY(0).setPosition(x, y, z); b.add(g, 'rock', { m: M, color: '#928f8a', jitter: 0.09, top: y + r * 0.5 > 0.7 ? 'moss' : 'none', topAmount: 0.35 }); if (y - r * 0.6 < 0 && y + r * 0.6 > 0) skirt(g, M, -y, Math.round(r * 8), R, weed); } }
   b.instanced(weed, (q) => wrack(q), { ground: null, castShadow: false });
-  // inland: erratics with moss caps
   // a table of rock round the holm, so the plot stands on stone and not on a cake
   for (let i = 0; i < 15; i++) { const a = (i / 15) * 6.283 + R.range(-0.1, 0.1), d = R.range(2.15, 2.45), x = 8.5 + Math.sin(a) * d, z = 4.4 + Math.cos(a) * d, r = R.range(0.62, 0.95), y = 0.42 + R.range(-0.12, 0.05); const g = boulder(r, 'holm' + i, { flat: 0.8, wet: 0.04 - y }); M.makeRotationY(a).setPosition(x, y, z); b.add(g, 'rock', { m: M, color: '#969189', jitter: 0.06, top: 'moss', topAmount: 0.25 }); }
   // tideline: driftwood, shells, dried wrack
@@ -91,6 +89,23 @@ function shoreline(b: Batch, obstacles: Obstacle[]): V3[] {
 }
 const COAST_SAND = coastPoints(0.6).filter((q) => sandy(q.x, q.z) > 0.75 && q.z > -5);
 
+/** the road and the building sites, set out with what the tide brought */
+function edging(b: Batch): void {
+  const R = b.rng, rail: V3[] = [], logs: { at: V3; rot: V3; scale: V3 }[] = [], ring: { at: V3; rot: number; scale: V3 }[] = [];
+  const side = (s: number, o: number): V3 => { const q = roadPath.at(s), x = q.x + q.tz * o, z = q.z - q.tx * o; return [x, ground(x, z), z]; };
+  const sea = inlandSide(76); for (let s = 73; s <= 90.5; s += 2.15) rail.push(side(s, sea * 1.8)); ropeRail(b, rail);
+  for (let s = 3; s < 96; s += 1.75) for (const o of [-1, 1]) { if (R.next() < 0.36 || (o === sea && s > 71 && s < 92)) continue; const p = side(s, o * (1.68 + R.range(0, 0.14))), q = roadPath.at(s), e = side(s + 0.7, o * 1.7), f = side(s - 0.7, o * 1.7); logs.push({ at: [p[0], p[1] + 0.05, p[2]], rot: [0, Math.atan2(-q.tz, q.tx) + R.range(-0.09, 0.09), Math.atan2(e[1] - f[1], 1.4)], scale: [R.range(0.75, 1.1), R.range(0.8, 1.25), R.range(0.8, 1.25)] }); }
+  b.instanced(logs, (q) => q.add(log(1.5, 0.095, 0.07, { wob: 0.05, seg: 6 }), 'wood.drift'), { ground: null });
+  for (const p of plots) if (p.kind === 'std') for (let i = 0, n = 15; i < n; i++) { if (R.chance(0.12)) continue; const a = (i / n) * 6.283 + R.range(-0.08, 0.08), d = 1.52 + R.range(-0.05, 0.08), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; ring.push({ at: [x, ground(x, z) + 0.03, z], rot: R.range(0, 6.28), scale: [R.range(0.7, 1.35), R.range(0.6, 1.1), R.range(0.7, 1.2)] }); }
+  b.instanced(ring, (q) => q.add(boulder(0.16, 5, { detail: 1 }), 'rock', { color: '#b7b2a8' }), { ground: null });
+}
+const inlandSide = (s: number): number => { const q = roadPath.at(s); return ground(q.x + q.tz * 3, q.z - q.tx * 3) < ground(q.x - q.tz * 3, q.z + q.tx * 3) ? 1 : -1; };
+/** lean a planting downwind (toward −X −Z, as the sea wind blows), roots stay put */
+function windbent(g: THREE.Group, angle: number): THREE.Group {
+  const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), L = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(-0.57, 0, 0.82), angle);
+  g.traverse((o) => { const im = o as THREE.InstancedMesh; if (!im.isInstancedMesh) return; for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, M); M.decompose(P, Q, S); im.setMatrixAt(i, M.compose(P, Q.premultiply(L), S)); } im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }); return g;
+}
+
 /** boats and the bell buoy: own pivots, moved by the water */
 function afloat(b: Batch): void {
   const make: Record<string, (q: Batch) => void> = {
@@ -101,30 +116,32 @@ function afloat(b: Batch): void {
 }
 
 export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
-  const group = new THREE.Group(); group.name = 'cove'; const night01 = { v: 0 };
+  const group = new THREE.Group(); group.name = 'cove'; 
   const land = layGround(engine, def); group.add(land.group, buildPlinth(engine, def, { wood: 'walnut', strata: [{ tex: 'dryGrass', thick: 0.16, dry: true, out: 0.1, tint: '#d8d0b0' }, { tex: 'soil', thick: 0.7, dry: true, out: -0.1 }, { tex: 'sand', thick: 0.5, flat: 0.3, out: -0.02 }, { tex: 'rock', flat: 1, out: 0.08 }] }).group);
 
   // --- models
-  const obstacles: Obstacle[] = [], b = new Batch({ seed: 'cove', ground }); headland(b); village(b); const tops = shoreline(b, obstacles); afloat(b);
+  const obstacles: Obstacle[] = [], b = new Batch({ seed: 'cove', ground }); headland(b); village(b); const tops = shoreline(b, obstacles); edging(b); afloat(b);
   for (const p of [...Object.values(P).flat()]) if ('hx' in p) land.shadeBox(p.x, p.z, p.hx, p.hz, p.rot, 0.8, 0.55); else land.shade(p.x, p.z, p.r + 1.3, 0.7);
-  const built = b.build(); group.add(built.group); const lights = built.install(engine); void lights;
+  const built = b.build(); group.add(built.group); built.install(engine);
   await new Promise((r) => setTimeout(r));
 
   // --- things that grow (after the buildings, so they keep out of the way)
   const birches = scatter({ def, rng: rng.fork('birch'), count: 13, radius: 1.6, tall: 4.5, avoid: { road: 1.2, plot: 1.3, edge: 1.2, collider: 1.0 }, water: [1.4, 6], mask: (x, z) => (x < 7 && z < 2 ? 1 : 0), cluster: { freq: 0.12, amount: 0.9, seed: 4 }, scale: [0.42, 0.66], slope: 0.8 });
-  group.add(plant(engine, 'birch', birches, { terrain: land }));
+  group.add(windbent(plant(engine, 'birch', birches, { terrain: land, leaf: '#76803f', leaf2: '#a3a65c' }), 0.24));
   const wild: Mask = m.not(m.any(m.nearRoad(0.25, 0.25), m.nearPlot(0.2, 0.25))), heath: Mask = m.all(m.patches(0.12, 0.5, 0.1, 6), m.above(1.5, 0.3), wild), noDeck: Mask = (x, z) => (height(x, z) - ground(x, z) > 0.2 ? 0 : 1);
-  group.add(buildGrass(engine, def, { kind: 'heather', mask: heath, on: ['grass', 'dryGrass', 'moss'], head: '#a65a93', height: 0.95 }).group);
-  group.add(buildGrass(engine, def, { kind: 'meadow', mask: m.all(m.not(m.times(heath, 0.8)), noDeck), root: '#47542a', tip: '#94a457', dry: '#cdbb7a', dryness: 0.42, height: 0.85 }).group);
+  group.add(buildGrass(engine, def, { kind: 'heather', mask: heath, on: ['grass', 'dryGrass'], root: '#3b3a26', tip: '#6f6d48', head: '#94607f', height: 0.9 }).group);
+  group.add(buildGrass(engine, def, { kind: 'meadow', mask: m.all(m.not(m.times(heath, 0.8)), noDeck), root: '#474d33', tip: '#8d9566', dry: '#c8ba8a', dryness: 0.5, height: 0.85 }).group);
   group.add(buildGrass(engine, def, { kind: 'dune', on: ['sand', 'grass', 'dryGrass'], mask: m.all((x, z) => sandy(x, z), m.shore(0.42, 1.5, 0.15), m.patches(0.35, 0.6, 0.15, 2), m.not(m.nearRoad(0.3, 0.2))) }).group);
 
   // --- the sea
-  for (const s of [...DECKS]) void s; const water = createWater(engine, { kind: 'sea', bed: ground, waterY: WATER_Y, bounds: def.bounds, swell: { dir: 238, amp: 0.25 }, obstacles, runup: 3 }); group.add(water.group);
+  const water = createWater(engine, { kind: 'sea', bed: ground, waterY: WATER_Y, bounds: def.bounds, swell: { dir: 238, amp: 0.25 }, obstacles, runup: 3 }); group.add(water.group);
 
   // --- air
   const chimneys = built.anchors.smoke ?? []; group.add(smoke(chimneys)); const flame: V3 = [LAMP.x, ROCK_Y + FLAME, LAMP.z], beam = new Beam(flame); group.add(beam.group);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 14), new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#ffcf8a', emissiveIntensity: 8 })); bulb.position.set(...flame); bulb.scale.y = 1.35; group.add(bulb);
-  const lampGlow = engine.lights.add({ x: flame[0], y: flame[1], z: flame[2], color: '#ffc983', intensity: 60, radius: 15, night: 0.7, priority: 4 }), sweep = engine.lights.add({ x: 0, y: 5, z: 0, color: '#ffdca8', intensity: 95, radius: 13, night: 1, priority: 6 });
+  const lampGlow = engine.lights.add({ x: flame[0], y: flame[1], z: flame[2], color: '#ffc983', intensity: 60, radius: 15, night: 0.7, priority: 4 });
+  // the beam also touches what it passes over: one real spotlight, no shadow, tilted down so it rakes the hill
+  const sweep = new THREE.SpotLight('#ffdca8', 0, 70, 0.3, 1, 0.6); sweep.position.set(...flame); sweep.layers.enableAll(); group.add(sweep, sweep.target);
   const perch = (p: V3, yaw: number): { at: V3; yaw: number } => ({ at: p, yaw }); const gulls = new Gulls([perch(tops[0], 0.6), perch(tops[3], -0.4), perch(tops[5], 0.2), perch(built.anchors.perch[0], -0.7), perch([-16.85, 1.38, 21.2], 0.5), perch([P.house.x + 1.6, ground(P.house.x, P.house.z) + 4.75, P.house.z + 0.2], 0.3), perch(tops[1], 1)], 11, [[18, 9, 6], [-14, 8, 17], [20, 15, -10], [6, 10, 12]]); group.add(gulls.mesh);
 
   // --- motion
@@ -133,15 +150,15 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   return {
     group, atmosphere: DAYLIGHT, wind: { dir: 235, strength: 0.42, gust: 0.45 },
     weather: [{ kind: 'pollen', amount: (d) => (d < 0.5 ? 0.35 : 0.1) }],
-    update(dt, t, _day, night) {
-      water.update(dt, t); built.update(dt, t, night); gulls.update(dt, t); night01.v = night;
+    update(dt, t, day, night) {
+      water.update(dt, t); built.update(dt, t, night); gulls.update(dt, t);
       for (const s of boats) { const y = water.heightAt(s.x, s.z); if (y === null) continue; water.normalAt(s.x, s.z, n, s.span); const k = s.span < 0.8 ? 9 : 5; s.o.position.y = damp(s.o.position.y, y, k, dt); s.o.quaternion.slerp(q.setFromUnitVectors(up, n).multiply(s.yawQ), 1 - Math.exp(-k * 0.7 * dt)); }
       // the light: steady when healthy, reddening and fluttering as it is eaten
       const flutter = hit < 0.9 ? 0.35 + 0.65 * Math.abs(Math.sin(t * 31) * Math.sin(t * 17)) : 1 - (1 - hp) * 0.35 * (0.5 + 0.5 * Math.sin(t * 9) * Math.sin(t * 5.3)); blaze = damp(blaze, flutter * lerp(0.35, 1, hp), 18, dt); tint.copy(warm).lerp(red, clamp01(0.9 - hp) * 0.8);
       (bulb.material as THREE.MeshStandardMaterial).emissive.copy(tint); (bulb.material as THREE.MeshStandardMaterial).emissiveIntensity = (7 + 16 * night) * blaze; lampGlow.intensity = 60 * blaze; lampGlow.color.copy(tint);
-      const yaw = P.lighthouse.rot + t * 0.36, k = lerp(0.1, 1, night) * blaze; built.nodes.optic.rotation.y = t * 0.36; beam.color.copy(tint); beam.update(yaw, k);
-      // whichever beam points into the picture also lights what it passes over
-      const s = Math.cos(yaw + 0.6) > 0 ? 1 : -1, d = 13 + 3 * Math.sin(yaw * 2); sweep.pos.set(flame[0] + Math.sin(yaw) * s * d, 5.5, flame[2] + Math.cos(yaw) * s * d); sweep.intensity = 95 * blaze * clamp01(Math.abs(Math.cos(yaw + 0.6)) * 3); sweep.color.copy(tint);
+      const yaw = P.lighthouse.rot + t * 0.36, k = Math.max(night, 0.22 * smooth(0.1, 0, day), 0.012) * blaze; built.nodes.optic.rotation.y = t * 0.36; beam.color.copy(tint); beam.update(yaw, k);
+      // whichever of the two beams points into the picture gets the light
+      const s = Math.cos(yaw + 0.75) > 0 ? 1 : -1; sweep.target.position.set(flame[0] + Math.sin(yaw) * s * 26, 1, flame[2] + Math.cos(yaw) * s * 26); sweep.intensity = 60 * night * blaze * clamp01(Math.abs(Math.cos(yaw + 0.75)) * 3); sweep.color.copy(tint);
     },
     onMech(_i, phase) {
       if (phase === tide) return; tide = phase; const M = def.mechs[0];
@@ -158,4 +175,3 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     ],
   };
 };
-void rope; void inland; void along; void Rng;
