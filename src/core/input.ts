@@ -157,7 +157,9 @@ export class InputManager {
   }
   isTaken(d: Device): boolean { return this.slots.some((s) => s && ((s.device.kind === 'pad' && d.kind === 'pad' && s.device.index === d.index) || (s.device.kind === 'kb' && d.kind === 'kb' && s.device.scheme === d.scheme))); }
   device(slot: number): DeviceKind { return this.slots[slot]?.last ?? 'kbm'; }
-  pads(): Gamepad[] { return typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads().filter((g): g is Gamepad => !!g && g.connected) : []; }
+  /** Some hosts forbid gamepads in embedded pages: the call then throws, so ask once and remember the answer. */
+  private padsOk = typeof navigator !== 'undefined' && !!navigator.getGamepads;
+  pads(): Gamepad[] { if (!this.padsOk) return []; try { return navigator.getGamepads().filter((g): g is Gamepad => !!g && g.connected); } catch { this.padsOk = false; return []; } }
 
   // ---- reading -----------------------------------------------------------------------------------------------
   /** World-space movement for a camera yaw in degrees (0 = looking toward −Z). `pos` enables click-to-move goals. */
