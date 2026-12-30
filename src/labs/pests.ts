@@ -1,6 +1,7 @@
 /** Specimen lab.  `show=all` board · `type=beetle&flags=burning,elite` close-up · `show=set&types=a,b` · `show=crowd` 200 walkers.
- *  extras: `die=1.2` killed 1.2 s ago · `act=eat&actp=0.5` · `alt=2` · `day=0|0.75` · `bg=paper|grass|sand|snow|dark` · `walk=0` · `move=12` walk a winding road, camera follows
+ *  extras: `die=1.2` killed 1.2 s ago · `act=eat&actp=0.5` · `alt=2` · `day=0|0.75` · `bg=paper|grass|sand|snow|dirt|stone|dark` · `walk=0` · `move=12` walk a winding road, camera follows
  *  `spin=30` yaw deg · `hp=0.5` · `shield=0.4` · `hit=0.03` · `born=0.2` (age) · `pre=1` seconds simulated before the first picture.
+ *  `specimen=beetle,moth` the self-animating drawer version (buildPestSpecimen).
  *  Every parameter can be changed through set(), so tools/shot.mjs --views can photograph the whole cabinet from one load. */
 import * as THREE from 'three';
 import type { LabFactory } from './index';
@@ -11,22 +12,23 @@ import { DEFAULT_ATMO } from '@/render/engine';
 import { Path } from '@/sim/path';
 import { EF, ENEMY_IDS, TICK, type Enemy, type EnemyId, type SimEvent } from '@/sim/types';
 import { createEnemies } from '@/view/enemies';
+import { buildPestSpecimen, type PestSpecimen } from '@/view/pests';
 import { Vfx } from '@/view/vfx';
 import type { ViewCtx } from '@/view/types';
 import type { AtmoKey } from '@/levels/types';
 
-const BG: Record<string, string> = { paper: '#e9e0cd', grass: '#6d8a45', sand: '#d9bd86', snow: '#e8eef4', dark: '#3a3430' };
+const BG: Record<string, string> = { paper: '#e9e0cd', grass: '#6d8a45', sand: '#d9bd86', snow: '#e8eef4', dark: '#3a3430', dirt: '#8f6d49', stone: '#4b4a4d' };
 const WIND: [number, number][] = [[-26, -10], [-17, -7], [-10, 0], [-2, 3.5], [7, 0], [13, -6], [22, -4], [30, 4]];
 const HOLD = EF.FROZEN | EF.ASLEEP | EF.STUNNED | EF.ATTACKING;
 const lab: LabFactory = (engine, base0) => {
   const d0 = DEFAULT_ATMO; const keys: AtmoKey[] = [d0, { ...d0, t: 0.45, sunAz: 100, sunEl: 14, sunColor: '#ff9a52', sunI: 3, skyMid: '#f1b58a' }, { ...d0, t: 0.75, sunAz: -60, sunEl: 42, sunColor: '#8fb0ff', sunI: 1.1, skyTop: '#0b1430', skyMid: '#22345c', skyLow: '#2f3b58', skyI: 0.6, night: 1, back: { top: '#0a0c14', low: '#141a28' } }, { ...d0, t: 1 }];
   engine.setAtmosphere(keys);
-  let hilly = false; const height = (x: number, z: number): number => (hilly ? 0.5 * Math.sin(x * 0.25) * Math.cos(z * 0.22) : 0);
+  let hilly = false; const height = (x: number, z: number): number => (hilly ? 0.6 + 0.5 * Math.sin(x * 0.25) * Math.cos(z * 0.22) : 0);
   const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.95 })); const floors = [false, true].map((h) => { hilly = h; const n = h ? 160 : 1, g = new THREE.PlaneGeometry(90, 90, n, n).rotateX(-Math.PI / 2), gp = g.attributes.position; for (let i = 0; i < gp.count; i++) gp.setY(i, height(gp.getX(i), gp.getZ(i))); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; engine.scene.add(m); return m; });
   type Spot = { pr?: Path }; const enemies: Enemy[] = [], spots: Spot[] = []; const state = { enemies, time: 0, heroes: [] } as unknown as ViewCtx['state'];
   const ctx = { engine, def: { paths: [{ pts: WIND, width: 3 }], roster: { intro: [], miniboss: { enemy: 'beetle', wave: 6 }, boss: { enemy: 'beetle' }, threat: 1 }, height }, art: null, y: height, state, alpha: 1, now: 0, dt: 0, localSlots: [], vfx: new Vfx() } as unknown as ViewCtx;
   const b0 = performance.now(), sys = createEnemies(ctx), boot = performance.now() - b0; let t = 0, acc = 0, day = 0, walk = true, frames = 0, cpu = 0, dieAt = 1e9, hit = -1, still = 0, follow: { cam: THREE.Vector3; road: Path } | null = null;
-  (window as unknown as Record<string, unknown>).__pests = { ctx, sys, get stats() { return { bootMs: Math.round(boot), cpuMs: +(cpu / Math.max(1, frames)).toFixed(3), n: enemies.length }; } };
+  (window as unknown as Record<string, unknown>).__pests = { ctx, sys, get stats() { return {  bootMs: Math.round(boot), cpuMs: +(cpu / Math.max(1, frames)).toFixed(3), n: enemies.length }; } };
 
   function sim(dt: number): void {
     t += dt; acc += dt; state.time = t; ctx.now = t; ctx.dt = dt;
@@ -44,10 +46,12 @@ const lab: LabFactory = (engine, base0) => {
     if (t >= dieAt) { dieAt = 1e9; for (const e of enemies) sys.onEvent!({ e: 'die', id: e.id, type: e.type, x: e.x, y: e.alt, z: e.z, dir: e.dir, scale: e.scale, by: 0 } as SimEvent, ctx); enemies.length = 0; spots.length = 0; }
     const s0 = performance.now(); sys.update(ctx); cpu += performance.now() - s0; frames++;
   }
+  let drawer: PestSpecimen[] = [];
   function set(q: URLSearchParams): void {
     const p = new URLSearchParams(base0); if (q !== base0) { if (q.has('type') || q.has('types') || q.has('show')) for (const k of ['type', 'types', 'show']) p.delete(k); q.forEach((v, k) => p.set(k, v)); }
     enemies.length = 0; spots.length = 0; dieAt = 1e9; hit = -1; follow = null; for (let i = 0; i < 40; i++) sim(1 / 10); // clear the table
-    const show = p.get('show') ?? (p.has('types') ? 'set' : p.has('type') ? 'one' : 'all'); hilly = show === 'crowd'; floors[0].visible = !hilly; floors[1].visible = hilly; mat.color.set(BG[p.get('bg') ?? 'paper'] ?? '#' + p.get('bg')); day = Number(p.get('day') ?? 0); walk = p.get('walk') !== '0'; still = p.has('actp') ? Number(p.get('actp')) : -1;
+    for (const g of drawer) g.userData.dispose(); drawer = (p.get('specimen') ?? '').split(',').filter(Boolean).map((y, i, l) => { const g = buildPestSpecimen(y as EnemyId); g.position.x = (i - (l.length - 1) / 2) * Number(p.get('gap') ?? 2.4); g.rotation.y = 0.6; engine.scene.add(g); return g; });
+    const show = p.has('specimen') ? 'none' : p.get('show') ?? (p.has('types') ? 'set' : p.has('type') ? 'one' : 'all'); hilly = show === 'crowd'; floors[0].visible = !hilly; floors[1].visible = hilly; mat.color.set(BG[p.get('bg') ?? 'paper'] ?? '#' + p.get('bg')); day = Number(p.get('day') ?? 0); walk = p.get('walk') !== '0'; still = p.has('actp') ? Number(p.get('actp')) : -1;
     let flags = 0; for (const f of (p.get('flags') ?? '').split(',').filter(Boolean)) flags |= (EF as Record<string, number>)[f.toUpperCase()] ?? 0;
     const spin = Number(p.get('spin') ?? 35) * Math.PI / 180, age = p.has('born') ? Number(p.get('born')) : 9, pre = Number(p.get('pre') ?? 1);
     const mk = (type: EnemyId, x: number, z: number, yaw: number, pr?: Path, path = -1): void => {
@@ -58,6 +62,7 @@ const lab: LabFactory = (engine, base0) => {
     if (show === 'one') { const type = (p.get('type') ?? 'beetle') as EnemyId, L = ENEMIES[type]; camFromParams(engine, p, [0, 28, 5 + L.radius * 5.5, 0, 0.35 * L.height + (L.alt ? 0.9 : 0), 0, 26]); if (p.has('move')) { const road = new Path(WIND, 3); follow = { cam: engine.camera.position.clone(), road }; mk(type, 0, 0, 0, road, 0); } else mk(type, 0, 0, spin); }
     else if (show === 'set') { const l = (p.get('types') ?? 'silverfish,beetle,ant').split(',') as EnemyId[], gap = Number(p.get('gap') ?? 2.2), per = Number(p.get('per') ?? 4); l.forEach((y, i) => mk(y, (i % per - (Math.min(per, l.length) - 1) / 2) * gap, (Math.floor(i / per) - (Math.ceil(l.length / per) - 1) / 2) * gap * 0.9, spin)); camFromParams(engine, p, [0, 38, 13, 0, 0.2, 0, 26]); }
     else if (show === 'crowd') { const n = Number(p.get('n') ?? 200); const ps = [11, 14, 17, 20].map((r, i) => new Path(Array.from({ length: 33 }, (_, k) => { const a = (k / 32) * Math.PI * 2 + i; return [Math.sin(a) * r * 1.25, Math.cos(a) * r * 0.8] as [number, number]; }), 3)); const small = ENEMY_IDS.filter((y) => !ENEMIES[y].boss); for (let i = 0; i < n; i++) mk(small[i % small.length], 0, 0, 0, ps[i % 4]); camFromParams(engine, p, [0, 48, 46, 0, 0, 0, 30]); }
+    else if (show === 'none') camFromParams(engine, p, [0, 28, 14, 0, 0.5, 0, 26]);
     else { // board, roughly by size
       const rows: EnemyId[][] = [['silverfish', 'ant', 'beetle', 'spiderling', 'dustling', 'dustbunny', 'moth'], ['pillbug', 'earwig', 'larva', 'woodworm', 'weevil', 'mold', 'hornet', 'stag'], ['mouse', 'spider', 'hawkmoth'], ['centipede']], Z = [8.5, 5, -1.5, -8.5];
       rows.forEach((r, j) => { const w = j === 2 ? 9.5 : j === 1 ? 3.1 : 2.6; r.forEach((y, i) => mk(y, (i - (r.length - 1) / 2) * w, Z[j], j === 3 ? Math.PI / 2 : 0.5)); }); camFromParams(engine, p, [0, 42, 46, 0, 0, 0.5, 30]);

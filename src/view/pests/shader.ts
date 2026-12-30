@@ -68,13 +68,13 @@ vec3 pestSky(vec3 d){ float u = d.y; vec3 c = mix(uSkyLow, uSkyMid, smoothstep(-
 void pestStatus(inout vec3 b){
   float t = vS3.x, sd = vS2.x * 17.0; vec3 q = vRest;
   if (vS1.y > 0.01) { /* gold leaf */
-    float n = pvn(q * 3.1 + sd) * 0.65 + pvn(q * 8.3 + sd) * 0.35; float vein = 1.0 - smoothstep(0.0, 0.045, abs(n - 0.5)); float leaf = smoothstep(0.60, 0.64, n) * step(0.35, pvn(q * 26.0));
-    float g = max(vein, leaf) * vS1.y; b = mix(b, vec3(1.0, 0.66, 0.22), g); peMe = mix(peMe, 1.0, g); peRo = mix(peRo, 0.26 + 0.2 * pvn(q * 40.0), g); peCC_ *= 1.0 - g; peIr *= 1.0 - g; peFz *= 1.0 - g; peEm += vec3(0.30, 0.16, 0.03) * g * 0.35; }
+    float n = pvn(q * 3.1 + sd) * 0.65 + pvn(q * 8.3 + sd) * 0.35; float vein = 1.0 - smoothstep(0.012, 0.034, abs(n - 0.5)); float leaf = smoothstep(0.66, 0.69, n) * step(0.30, pvn(q * 26.0));
+    float g = max(vein, leaf) * vS1.y; b = mix(b, vec3(1.0, 0.56, 0.12), g); peMe = mix(peMe, 0.85, g); peRo = mix(peRo, 0.22 + 0.16 * pvn(q * 40.0), g); peCC_ *= 1.0 - g; peIr *= 1.0 - g; peFz *= 1.0 - g; peEm += vec3(0.42, 0.20, 0.03) * g * 0.40; }
   if (vS2.y > 0.01) { /* red thread */
     float k = min(abs(fract((q.z + q.x * 0.45 + q.y * 0.2) * 3.2) - 0.5), abs(fract((q.z * 0.8 - q.x * 0.6 + q.y * 0.1) * 2.6 + 0.3) - 0.5)); float g = (1.0 - smoothstep(0.045, 0.075, k)) * vS2.y;
     b = mix(b, vec3(0.62, 0.02, 0.03) * (0.7 + 0.6 * fract((q.x + q.z) * 34.0)), g); peMe *= 1.0 - g; peRo = mix(peRo, 0.7, g); peCC_ *= 1.0 - g; peIr *= 1.0 - g; }
   if (vS0.z > 0.01) { /* poison: bruised violet with sour green blooms */
-    float n = pvn(q * 4.5 + vec3(0.0, t * 0.35, sd)); vec3 pc = mix(vec3(0.20, 0.06, 0.34), vec3(0.34, 0.62, 0.10), smoothstep(0.42, 0.66, n)); float l = dot(b, vec3(0.3, 0.5, 0.2));
+    float n = pvn(q * 4.5 + vec3(0.0, t * 0.35, sd)); vec3 pc = mix(vec3(0.27, 0.06, 0.42), vec3(0.42, 0.72, 0.08), smoothstep(0.58, 0.74, n)); float l = dot(b, vec3(0.3, 0.5, 0.2));
     b = mix(b, pc * (0.45 + 1.3 * l), 0.72 * vS0.z); peEm += pc * 0.16 * vS0.z * (0.6 + 0.4 * sin(t * 4.0 + n * 9.0)); peMe *= 1.0 - 0.6 * vS0.z; }
   if (vS0.y > 0.01) { /* burning: char with live embers in the cracks */
     float n = pvn(q * 6.0 + vec3(sd, -t * 1.6, 0.0)) * 0.6 + pvn(q * 15.0 - vec3(0.0, t * 2.6, sd)) * 0.4; float e = smoothstep(0.46, 0.78, n);
@@ -87,9 +87,10 @@ void pestStatus(inout vec3 b){
 }
 /* rim/hit/shield emission, needs view-space normal */
 vec3 pestRim(vec3 b, float ndv){ float f = 1.0 - ndv, f3 = f * f * f; vec3 e = vec3(0.0);
-  e += vec3(1.0, 0.86, 0.62) * vS0.x * (0.28 + 2.0 * f3 + 0.8 * f);
+  e += vec3(1.0, 0.86, 0.62) * vS0.x * (0.13 + 2.0 * f3 + 0.75 * f);
   e += mix(vec3(0.35, 0.62, 1.0), vec3(1.0, 0.75, 0.95), 0.5 + 0.5 * sin(vRest.y * 7.0 + vRest.z * 3.0 + vS3.x * 1.7)) * f3 * 1.5 * vS1.z;
-  e += (b * 0.9 + 0.05) * uSkyMid * (f * f) * uNight * 0.9;
+  e += (b * 0.75 + 0.035) * f * f * mix(vec3(1.0), uSkyMid, 0.4) * (1.0 - uNight) * (0.35 + 0.65 * clamp(vWNrm.y + 0.35, 0.0, 1.0)); /* showcase light: a clean edge against any ground */
+  e += (b * 1.1 + 0.05) * uSkyMid * (f * f) * uNight * 0.9 + (b * 0.30 + vec3(0.10, 0.13, 0.20) * f3) * uNight * 0.55; /* moon rim, so nothing dark disappears */
   return e; }
 void pestDissolve(){ float d = vS1.w; if (d > 0.002) { float n = pvn(vRest * 9.0 + vS2.x * 31.0) * 0.7 + pvn(vRest * 31.0) * 0.3; if (n < d * 1.02) discard; peEm += vec3(1.0, 0.62, 0.25) * (1.0 - smoothstep(0.0, 0.07, n - d)) * 0.7 * step(0.01, d); } }
 `;

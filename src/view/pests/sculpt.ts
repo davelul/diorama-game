@@ -59,6 +59,10 @@ const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const norm = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 export const vec = { sub, cross, dot, norm };
 
+/** Mesh density while sculpting. pestModel() lowers it for the version seen from the play camera. */
+export const DETAIL = { q: 1, fur: 1 };
+const around = (n: number): number => (n <= 5 ? n : Math.max(5, Math.round(n * DETAIL.q))), along = (m: number): number => (m <= 3 ? m : Math.max(3, Math.round(m * DETAIL.q)));
+
 export interface LoftOpts {
   /** centre line */
   path: ((t: number) => V3) | V3[];
@@ -109,7 +113,7 @@ export class Sculpt {
   }
 
   loft(o: LoftOpts, s: Skin): this {
-    const f = typeof o.path === 'function' ? o.path : curve(o.path), n = o.n ?? 12, m = o.m ?? 12, e = 2 / (o.e ?? 2), v0 = this.count, i0 = this.idx.length;
+    const f = typeof o.path === 'function' ? o.path : curve(o.path), n = around(o.n ?? 12), m = along(o.m ?? 12), e = 2 / (o.e ?? 2), v0 = this.count, i0 = this.idx.length;
     let up: V3 = o.up ?? [0, 1, 0];
     const rows: number[][] = [];
     for (let j = 0; j <= m; j++) {
@@ -183,7 +187,7 @@ export class Sculpt {
   move(v0: number, d: V3): this { for (let i = v0; i < this.count; i++) for (let k = 0; k < 3; k++) this.pos[i * 3 + k] += d[k]; return this; }
   /** Thick parametric sheet: outer surface f(u,v), inner = f - n*th. Rounded rim. `flip` when f's u×v normal points inwards. */
   sheet(f: (u: number, v: number) => V3, nu: number, nv: number, th: number | ((u: number, v: number) => number), s: Skin, flip = false, inner?: Skin): this {
-    const v0 = this.count, i0 = this.idx.length; const T = typeof th === 'number' ? () => th : th;
+    nu = around(nu); nv = along(nv); const v0 = this.count, i0 = this.idx.length; const T = typeof th === 'number' ? () => th : th;
     const P: V3[] = [], N: V3[] = []; const h = 1e-3;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const u = i / nu, v = j / nv, p = f(u, v); P.push(p);
@@ -203,7 +207,7 @@ export class Sculpt {
   }
   /** Single-layer film (wings). f's u x v normal faces up. */
   film(f: (u: number, v: number) => V3, nu: number, nv: number, s: Skin, flip = false): this {
-    const v0 = this.count, i0 = this.idx.length, W = nu + 1; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) this.push(f(i / nu, j / nv), i / nu, j / nv, s);
+    nu = around(nu); nv = along(nv); const v0 = this.count, i0 = this.idx.length, W = nu + 1; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) this.push(f(i / nu, j / nv), i / nu, j / nv, s);
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = v0 + j * W + i, b = a + 1, c = a + W, d = c + 1; if (flip) this.idx.push(a, c, b, b, c, d); else this.idx.push(a, b, c, b, d, c); }
     this.smooth(v0, i0); return this;
   }
@@ -216,7 +220,7 @@ export class Sculpt {
   }
   /** Smooth-blended implicit sculpture, meshed with surface nets. Colours, surface and bones follow the blend weights. */
   sdf(prims: SdfPrim[], cell: number, box: [V3, V3], disp?: (x: number, y: number, z: number) => number): this {
-    const [lo, hi] = box, nx = Math.ceil((hi[0] - lo[0]) / cell) + 1, ny = Math.ceil((hi[1] - lo[1]) / cell) + 1, nz = Math.ceil((hi[2] - lo[2]) / cell) + 1;
+    cell /= DETAIL.q; const [lo, hi] = box, nx = Math.ceil((hi[0] - lo[0]) / cell) + 1, ny = Math.ceil((hi[1] - lo[1]) / cell) + 1, nz = Math.ceil((hi[2] - lo[2]) / cell) + 1;
     const ev = (x: number, y: number, z: number): number => {
       let d = 1e9;
       for (const p of prims) { const q = p.d(x, y, z), k = p.k ?? 0.1; if (p.cut) { const h = clamp01(0.5 - (0.5 * (d + q)) / k); d = lerp(d, -q, h) + k * h * (1 - h); } else { if (q - d > k) continue; const h = clamp01(0.5 + (0.5 * (d - q)) / k); d = lerp(d, q, h) - k * h * (1 - h); } }
@@ -288,7 +292,7 @@ export class Sculpt {
 
   /** Fur: `layers` shells grown from this surface. len(p) in units; aSurf becomes (height 0..1, length/lenMax, curl, density). */
   shells(layers: number, lenMax: number, len: (p: Pt, n: V3) => number, o: { curl?: number; density?: number | ((p: Pt) => number); v0?: number } = {}): THREE.BufferGeometry {
-    const L = layers, pos: number[] = [], nrm: number[] = [], col: number[] = [], surf: number[] = [], bone: number[] = [], uv: number[] = [], idx: number[] = []; const v0 = o.v0 ?? 0;
+    const L = Math.max(4, Math.round(layers * DETAIL.fur)), pos: number[] = [], nrm: number[] = [], col: number[] = [], surf: number[] = [], bone: number[] = [], uv: number[] = [], idx: number[] = []; const v0 = o.v0 ?? 0;
     const keep = new Int32Array(this.count).fill(-1); let n = 0; const ln: number[] = [], dn: number[] = []; const dens = typeof o.density === 'function' ? o.density : ((k) => () => k)(o.density ?? 0.5);
     for (let i = v0; i < this.count; i++) { const q: Pt = { x: this.pos[i * 3], y: this.pos[i * 3 + 1], z: this.pos[i * 3 + 2], u: this.uv[i * 2], v: this.uv[i * 2 + 1] }, l = len(q, [this.nrm[i * 3], this.nrm[i * 3 + 1], this.nrm[i * 3 + 2]]); if (l > 0) { keep[i] = n++; ln.push(l); dn.push(dens(q)); } }
     const tri: number[] = []; for (let t = 0; t < this.idx.length; t += 3) { const a = keep[this.idx[t]], b = keep[this.idx[t + 1]], c = keep[this.idx[t + 2]]; if (a >= 0 && b >= 0 && c >= 0) tri.push(a, b, c); }

@@ -17,11 +17,11 @@ export function elytron(s: Sculpt, sd: number, o: { c: V3; r: V3; cut: number; b
 export function silverfish(): PestModel {
   const s = new Sculpt(), legs: Leg[] = []; const zs = [0.50, 0.26, 0.08, -0.12, -0.32, -0.52], first = 1; // bones 1..6 spine
   const w = prof([[0, 0.02], [0.05, 0.115], [0.16, 0.165], [0.32, 0.20], [0.5, 0.18], [0.75, 0.115], [0.93, 0.05], [1, 0.02]]); const Z = (t: number): number => 0.52 - 1.08 * t;
-  const hi = hex('#c9d6e6'), lo = hex('#5f7592'); const bone = spine(zs, first, 0.5);
+  const hi = hex('#f4f1e6'), lo = hex('#8d98a0'); const bone = spine(zs, first, 0.5);
   s.loft({ path: (t) => [0, 0.165 - 0.05 * t * t, Z(t)], sec: (t) => { const seg = fract(t * 11), k = t > 0.13 ? 1 + 0.11 * (seg - 0.5) : 1; return [w(t) * k, w(t) * 0.74 * k, w(t) * 0.45]; }, n: 14, m: 44, ts: 'lin' },
-    { col: (p) => mixc(mixc(lo, hi, ss(0.08, 0.24, p.y + 0.02 * Math.cos(p.x * 9))), hex('#33445e'), 0.45 * ss(0.75, 0.98, fract(p.v * 11)) * (p.v > 0.13 ? 1 : 0)), rough: 0.3, metal: 0.62, irid: 0.42, pat: PAT.scales, bone });
+    { col: (p) => mixc(mixc(lo, hi, ss(0.08, 0.24, p.y + 0.02 * Math.cos(p.x * 9))), hex('#46525c'), 0.42 * ss(0.75, 0.98, fract(p.v * 11)) * (p.v > 0.13 ? 1 : 0)), rough: 0.26, metal: 0.70, irid: 0.22, pat: PAT.scales, bone });
   // pearly head shield
-  s.ball([0, 0.165, 0.475], [0.108, 0.082, 0.085], { col: hex('#aebccd'), rough: 0.35, metal: 0.4, pat: PAT.scales, bone: first }, 12, 8);
+  s.ball([0, 0.165, 0.475], [0.108, 0.082, 0.085], { col: hex('#dcdcd2'), rough: 0.35, metal: 0.4, pat: PAT.scales, bone: first }, 12, 8);
   eyes(s, [0.082, 0.185, 0.508], 0.034, first);
   const pale: Skin = { col: hex('#d8c7a4'), rough: 0.5 };
   for (const d of [1, -1]) { // whip feelers: bones 7,8
@@ -32,7 +32,7 @@ export function silverfish(): PestModel {
   let b = 9; for (const [z, x, f, ph] of [[0.34, 0.13, 0.10, 0], [0.22, 0.155, 0.0, 0.5], [0.08, 0.15, -0.14, 0]] as const) b = legPair(s, legs, b, ph, { hip: [x, 0.11, z], knee: [x + 0.10, 0.13, z + f * 0.5], foot: [x + 0.17, 0, z + f], r: [0.034, 0.024, 0.014, 0.012], femur: pale, tibia: pale, n: 5, m: 4 });
   s.bakeAO(0.9);
   return {
-    type: 'silverfish', bones: b, body: s.build(), top: 0.62, foot: [0.27, 0.6], dieDur: 0.85, dust: '#c9d6e6', dust2: '#7f93b0', half: 0.45,
+    type: 'silverfish', bones: b, body: s.build(), top: 0.62, foot: [0.27, 0.6], dieDur: 0.85, dust: '#e6e6dc', dust2: '#a9b2b8', half: 0.45,
     pose(r, v) {
       stand(r, v, { h: 0.14, back: 0.06, bob: 0.02, stride: 0.55, lunge: 0.1 });
       const p = v.walk / v.scale * 6.4, live = v.death >= 0 ? Math.max(0, 1 - v.death * 1.6) : 1, a = (0.05 + 0.20 * v.run) * live;
@@ -76,15 +76,15 @@ export function beetle(): PestModel {
 }
 
 export function ant(): PestModel {
-  const s = new Sculpt(), legs: Leg[] = []; const mah = hex('#963a1c'), dk = hex('#1a0d0c'), gold = hex('#c98b34');
+  const s = new Sculpt(), legs: Leg[] = []; const mah = hex('#c4481c'), dk = hex('#1a0d0c'), gold = hex('#eeb04a');
   const lac: Skin = { col: mah, rough: 0.28, pat: PAT.lacquer };
   // bones: 1 thorax, 2 head, 3 gaster, 4/5 antenna base, 6/7 antenna tips, 8/9 mandibles, 10 cargo leaf, 11 cargo sugar, 12 cargo sequin, 13.. legs
   const tw = prof([[0, 0.02], [0.12, 0.085], [0.32, 0.118], [0.55, 0.085], [0.75, 0.085], [0.93, 0.05], [1, 0.03]]), gw = prof([[0, 0.0], [0.05, 0.08], [0.25, 0.185], [0.5, 0.21], [0.78, 0.14], [0.95, 0.05], [1, 0]]), hw = prof([[0, 0.02], [0.12, 0.12], [0.4, 0.175], [0.7, 0.155], [0.92, 0.09], [1, 0.03]]);
   s.loft({ path: (t) => [0, 0.30 + 0.05 * Math.sin(t * 5) - 0.03 * t, 0.24 - 0.42 * t], sec: (t) => { const r = tw(t); return [r, r * 1.05]; }, n: 12, m: 14, ts: 'lin' }, { ...lac, bone: 1 });
   s.ball([0, 0.29, -0.215], [0.045, 0.085, 0.035], { ...lac, bone: 1 }, 8, 6);
   s.loft({ path: (t) => [0, 0.335 - 0.05 * t, -0.23 - 0.50 * t], sec: (t) => { const r = gw(t), k = 1 + 0.05 * (fract(t * 4.2) - 0.5); return [r * k, r * 0.95 * k]; }, n: 16, m: 20 },
-    { col: (p) => { const b = fract(p.v * 4.2); return mixc(mixc(dk, hex('#3b1410'), ss(0.0, 0.4, b)), gold, 0.95 * ss(0.70, 0.84, b) * (p.v < 0.9 ? 1 : 0)); }, rough: 0.2, pat: PAT.lacquer, bone: 3 });
-  s.loft({ path: (t) => [0, 0.355 - 0.03 * t, 0.20 + 0.36 * t], sec: (t) => { const r = hw(t); return [r, r * 0.78]; }, n: 14, m: 12, e: 2.3 }, { col: (p) => mixc(mah, hex('#6a2010'), ss(0.3, 0.42, p.y)), rough: 0.26, pat: PAT.lacquer, bone: 2 });
+    { col: (p) => { const b = fract(p.v * 4.2); return mixc(mixc(dk, hex('#3b1410'), ss(0.0, 0.4, b)), gold, 0.95 * ss(0.56, 0.70, b) * (p.v < 0.9 ? 1 : 0)); }, rough: 0.2, pat: PAT.lacquer, bone: 3 });
+  s.loft({ path: (t) => [0, 0.355 - 0.03 * t, 0.20 + 0.36 * t], sec: (t) => { const r = hw(t); return [r, r * 0.78]; }, n: 14, m: 12, e: 2.3 }, { col: (p) => mixc(mah, hex('#8e2c12'), ss(0.33, 0.44, p.y)), rough: 0.26, pat: PAT.lacquer, bone: 2 });
   eyes(s, [0.145, 0.395, 0.40], [0.042, 0.052, 0.058], 2);
   for (const d of [1, -1]) {
     const a = d > 0 ? 4 : 5; s.tube([[0.065 * d, 0.41, 0.49], [0.17 * d, 0.55, 0.56], [0.24 * d, 0.62, 0.60]], [0.021, 0.017, 0.018], { col: mah, rough: 0.35, bone: a }, 5, 5);

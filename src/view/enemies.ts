@@ -6,6 +6,7 @@ import { Crowd } from './pests/crowd';
 import { Overlay } from './pests/overlay';
 import { pestModel } from './pests';
 import { Rig } from './pests/rig';
+import { pestScale } from './pests/size';
 import { PestView, type PoseEnv } from './pests/types';
 import type { ViewCtx, ViewSystem } from './types';
 
@@ -15,7 +16,7 @@ const seedOf = (id: number): number => { let n = Math.imul(id ^ 0x5bd1e995, 0x27
 
 export function createEnemies(ctx: ViewCtx): ViewSystem {
   const crowd = new Crowd(new Rig()), contact = new Overlay('contact'), bars = new Overlay('bar'); const scene = ctx.engine.scene;
-  scene.add(crowd.group, contact.mesh, bars.mesh);
+  scene.add(crowd.group, contact.mesh, bars.mesh); crowd.fine = (t) => pestModel(t, 'fine');
   // sculpt what this diorama will need up front, anything else on first sight
   const R = ctx.def.roster, want = new Set<EnemyId>([...R.intro.map((i) => i.enemy), R.miniboss.enemy, R.boss.enemy]); for (const t of [...want]) for (const k of KIN[t] ?? []) want.add(k);
   for (const t of want) crowd.ensure(pestModel(t));
@@ -27,7 +28,7 @@ export function createEnemies(ctx: ViewCtx): ViewSystem {
 
   function sync(v: PestView, e: Enemy, c: ViewCtx, dt: number): void {
     const a = c.alpha, f = e.flags, m = v.model, k = v.fresh ? 1e3 : 1; const x = e.px + (e.x - e.px) * a, z = e.pz + (e.z - e.pz) * a;
-    v.age = Math.max(0, c.now - e.bornT); v.scale = e.scale; v.hp = e.hp / Math.max(1, e.maxHp);
+    v.age = Math.max(0, c.now - e.bornT); v.scale = e.scale * pestScale(e.type); v.hp = e.hp / Math.max(1, e.maxHp);
     v.speed = e.speed; const moved = Math.hypot(e.x - e.px, e.z - e.pz) / TICK; v.run = damp(v.run, clamp01(moved / 1.2), 9 * k, dt); v.walk = e.walk - e.speed * TICK * (1 - a);
     v.s = e.s - e.speed * TICK * (1 - a); v.lane = e.lane; v.road = roads[e.path] ?? null;
     const yaw = lerpAngle(e.pdir, e.dir, a); const ny = v.fresh ? yaw : lerpAngle(v.yaw, yaw, 1 - Math.exp(-14 * dt)); v.turn = dt > 1e-4 ? damp(v.turn, clamp(wrapAngle(ny - v.yaw) / dt, -6, 6), 8, dt) : v.turn; v.yaw = ny;
@@ -67,10 +68,11 @@ export function createEnemies(ctx: ViewCtx): ViewSystem {
   return {
     update(c) {
       frame++; const dt = clamp(c.now - last, 0, 0.12); last = c.now; env.time = c.now; env.ground = c.y;
+      const cam = c.engine.camera; crowd.eye.copy(cam.position); crowd.px = c.engine.renderer.domElement.height / (2 * Math.tan((cam.fov * Math.PI) / 360));
       crowd.begin(); contact.begin(); bars.begin();
       for (const e of c.state.enemies) {
         let v = views.get(e.id); if (!v || v.type !== e.type) v = make(e.id, e.type); if (v.death >= 0) continue; v.stage = 0; v.dissolve = 0;
-        sync(v, e, c, dt); v.seen = frame; if (v.slow > 0.02) v.frost = Math.max(v.frost, 0.30 * v.slow);
+        sync(v, e, c, dt); v.seen = frame; if (v.slow > 0.02) v.frost = Math.max(v.frost, 0.44 * v.slow);
         crowd.add(v, env); shade(v);
         const full = e.hp >= e.maxHp && (e.maxShield <= 0 || e.shield >= e.maxShield); v.lag = damp(v.lag, v.hp, 4, dt); if (v.lag < v.hp) v.lag = v.hp;
         const top = v.y + (v.model.top + 0.16) * v.scale + (v.model.flying ? 0 : 0);
@@ -81,7 +83,7 @@ export function createEnemies(ctx: ViewCtx): ViewSystem {
       crowd.end(); contact.end(c.now); bars.end(c.now);
     },
     onEvent(e: SimEvent, c) {
-      if (e.e === 'die') { let v = views.get(e.id); if (!v) { v = make(e.id, e.type); v.x = e.x; v.z = e.z; v.yaw = e.dir; v.y = e.y; v.scale = e.scale; v.age = 9; v.alt = Math.max(0, e.y - c.y(e.x, e.z)); } if (v.death < 0) { v.death = 0; v.stage = 0; v.dissolve = 0; v.deathDir = v.seed > 0.5 ? 1 : -1; v.age = Math.max(v.age, 9); } }
+      if (e.e === 'die') { let v = views.get(e.id); if (!v) { v = make(e.id, e.type); v.x = e.x; v.z = e.z; v.yaw = e.dir; v.y = e.y; v.scale = e.scale * pestScale(e.type); v.age = 9; v.alt = Math.max(0, e.y - c.y(e.x, e.z)); } if (v.death < 0) { v.death = 0; v.stage = 0; v.dissolve = 0; v.deathDir = v.seed > 0.5 ? 1 : -1; v.age = Math.max(v.age, 9); } }
       else if (e.e === 'shieldbreak') { const v = views.get(e.id); if (v) { v.glow = 1; c.vfx.burst({ x: e.x, y: v.y + 0.4, z: e.z, count: 12, color: v.model.dust, color2: v.model.dust2, kind: 'lint', speed: 2.6, up: 2.4, size: 0.16, life: 1.2, gravity: 3 }); } }
     },
     dispose() { crowd.dispose(); contact.dispose(); bars.dispose(); views.clear(); },

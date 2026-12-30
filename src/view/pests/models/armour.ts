@@ -84,7 +84,7 @@ export function stag(): PestModel {
   // bones: 1 body, 2 pronotum, 3 head, 4/5 mandibles, 6/7 scape, 8/9 comb, 10/11 elytra, 12.. legs (3 bones each)
   s.loft({ path: (t) => [0, 0.40, 0.25 - 1.32 * t], sec: (t) => { const r = 0.46 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.95 + 0.025)), 0.5); return [r, r * 0.45, r * 0.42]; }, n: 16, m: 12 }, { col: dark, rough: 0.35, pat: PAT.band, bone: 1 });
   const ep = prof([[0, 0.80], [0.1, 0.94], [0.35, 1], [0.6, 0.95], [0.82, 0.68], [0.95, 0.32], [1, 0.02]]);
-  const shell: Skin = { col: (p) => mixc(mixc(hex('#3a1226'), hex('#1d2a3f'), ss(0.25, 0.95, p.u)), hex('#0c0709'), (1 - ss(0.0, 0.05, p.u)) * 0.8 + 0.7 * ss(0.93, 1, p.u)), rough: 0.26, metal: 0.5, irid: 0.62, pat: PAT.elytra };
+  const shell: Skin = { col: (p) => mixc(mixc(hex('#4a1638'), hex('#174a4a'), ss(0.20, 0.90, p.u)), hex('#0c0709'), (1 - ss(0.0, 0.05, p.u)) * 0.8 + 0.7 * ss(0.93, 1, p.u)), rough: 0.26, metal: 0.5, irid: 0.62, pat: PAT.elytra };
   for (const d of [1, -1]) elytron(s, d, { c: [0, 0.40, -0.45], r: [0.535, 0.36, 0.72], cut: 0.10, bone: d > 0 ? 10 : 11, skin: shell, inner: { col: hex('#4a2012'), rough: 0.6 }, th: 0.06, nu: 14, nv: 22, prof: ep });
   // pronotum: a broad polished yoke with a rim
   s.loft({ path: (t) => [0, 0.44, 0.16 + 0.44 * t], sec: (t) => { const q = Math.min(1, Math.min(t, 1 - t) * 8 + 0.55), rim = 1 + 0.05 * (Math.exp(-Math.pow((t - 0.06) * 24, 2)) + Math.exp(-Math.pow((t - 0.94) * 24, 2))); const w = prof([[0, 0.52], [0.35, 0.57], [0.75, 0.55], [1, 0.45]])(t); return [w * q * rim, lerp(0.32, 0.26, t) * q * rim, 0.22 * q]; }, e: 2.5, n: 24, m: 18 }, { col: (p) => mixc(body, rich, ss(0.36, 0.5, Math.abs(p.x)) * 0.8), rough: 0.2, metal: 0.4, irid: 0.5, pat: PAT.lacquer, bone: 2 });

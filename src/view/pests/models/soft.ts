@@ -93,26 +93,20 @@ export function pillbug(): PestModel {
   return {
     type: 'pillbug', bones: b, body: s.build(), top: 0.85, foot: [0.46, 0.62], dieDur: 1.1, dust: '#7d8ea3', dust2: '#f0d9a0', half: 0.5,
     pose(r, v) {
-      const curl = ease(v.curl), R = 0.46, live = v.death < 0;
+const curl = ease(v.curl), live = v.death < 0, M = 5, y0 = 0.10;
       stand(r, live ? v : DEADSTILL(v), { h: 0.2, back: 0.4, bob: 0.015, stride: 0.6, lunge: 0.12 });
-      // ball frame: lift so the ring sits on the ground, spin with distance
-      const spin = curl > 0.02 ? (v.walk / v.scale / R) * ease((v.curl - 0.55) / 0.45) + (live ? 0 : v.death * 5 * Math.exp(-v.death * 2.2)) : 0; const M = 5; // hinge in the middle
-      r.joint(1 + M, live ? 1 : 0, 0, 0.12, z0 - M * D, 0, 0, live ? 0 : Math.sin(v.death * 9) * 0.15 * Math.exp(-v.death * 2), 0, curl * (R - 0.10) + curl * 0.0, 0); // middle plate first
-      const roll = curl > 0.02 ? spin : 0; if (roll) { const cy = 0.12 + R - 0.115, y0 = 0.12; r.joint(1 + M, live ? 1 : 0, 0, y0 + (0.44 - R) * 0, z0 - M * D, roll, 0, 0, 0, (R - 0.0) - y0 - (cy - y0 - 0.0) * 0 , 0); offsetBall(r, 1 + M, y0, z0 - M * D, R, roll, curl, live ? 1 : 0); }
-      const per = (Math.PI * 2 * 0.96) / N; for (let i = M - 1; i >= 0; i--) r.joint(1 + i, 2 + i, 0, 0.10, z0 - (i + 0.5) * D, per * curl + 0.015 * Math.sin(v.walk * 9 - i) * v.run, i === 0 ? Math.sin(v.clock * 1.4 + v.seed * 5) * 0.12 * (1 - curl) : v.turn * 0.02, 0); for (let i = M + 1; i < N; i++) r.joint(1 + i, i, 0, 0.10, z0 - (i - 0.5) * D, -per * curl + 0.015 * Math.sin(v.walk * 9 - i) * v.run, -v.turn * 0.03, 0);
+      // the hinge line bends into a circle; plates slide apart over the longer outer rim, so the ball closes without gaps
+      const kap = Math.max(1e-3, (curl * Math.PI * 2 * 0.985) / (N * D)), rho = 1 / kap, rb = 0.19 + 0.335, roll = (live ? (v.walk / v.scale / rb) % 6.28318 : v.deathDir * 5 * (1 - Math.exp(-v.death * 2.4))) * ease((v.curl - 0.6) / 0.4), cyc = lerp(y0 - rho, rb, curl > 0.001 ? curl : 0), par = live ? 1 : 0;
+      for (let i = 0; i < N; i++) {
+        const z = z0 - i * D, sq = (M - i) * D, f = kap * sq + roll, wob = (1 - curl) * v.run; let ty: number, tz: number; if (curl > 0.001) { const mid = lerp(y0, rb + rho, curl); ty = roll ? cyc + rho * Math.cos(f) : mid - rho * (1 - Math.cos(f)); tz = lerp(z0 - M * D, 0, curl) + rho * Math.sin(f); } else { ty = y0; tz = z; }
+        r.joint(1 + i, par, 0, y0, z, f * (curl > 0.001 ? 1 : 0) + 0.02 * Math.sin(v.walk * 9 - i) * wob, (v.turn * -0.05 * (i - M) + (i === 0 ? Math.sin(v.clock * 1.4 + v.seed * 5) * 0.12 : 0)) * (1 - curl), 0, 0.03 * v.turn * (1 - curl) * Math.pow((i - M) / M, 2), ty - y0, tz - z, lerp(1, lerp(1, 0.40 / wide(i / (N - 1)), 0.85), curl), lerp(1, 0.335 / tall(i / (N - 1)), curl), 1 + 0.85 * curl);
+      }
       for (const d of [1, -1]) { const [x, y] = feel(v, d, 1.3); r.joint(d > 0 ? 11 : 12, 1, 0.08 * d, 0.13, 0.62, x, y - d * curl * 1.2, 0, 0, 0, -0.1 * curl, 1 - 0.7 * curl); }
       const c = v.walk / v.scale / 0.42; for (const l of L) { const a = (c + l.ph) * 6.283; r.joint(l.b, l.p, l.x, 0.11, l.z, 0, -l.d * Math.sin(a) * 0.42 * v.run, l.d * (Math.max(0, Math.cos(a)) * 0.35 * v.run - curl * 1.9), 0, 0.02 * curl, 0, 1 - 0.55 * curl); }
     },
   };
 }
 const still = Object.create(null) as PestView; const DEADSTILL = (v: PestView): PestView => { Object.assign(still, v); still.death = -1; still.age = 9; return still; };
-/** Re-place the hinge plate so the curled ring rotates about its own centre, at height R. */
-function offsetBall(r: Rig, i: number, y0: number, z0: number, R: number, roll: number, curl: number, parent: number): void {
-  // ring centre sits R - y0 above... the plates' hinge line lies on a circle of radius rh around the centre, which is above the belly side
-  const rh = (0.118 * 10) / (Math.PI * 2 * 0.96); const cx = Math.cos(roll), sx = Math.sin(roll); // hinge point relative to centre when unrolled: straight up by rh (belly faces the centre)
-  const y = R * curl + (rh * cx) * curl + (1 - curl) * y0, z = rh * sx * curl; r.joint(i, parent, 0, y0, z0, roll, 0, 0, 0, y - y0, z - z0 * curl);
-}
-
 // ------------------------------------------------------------------ case-bearer
 export function larva(): PestModel {
   const s = new Sculpt(), f = new Sculpt(), legs: Leg[] = []; // bones: 1 thorax, 2 head, 3 case, 4 5 6 soft body, 7.. legs
