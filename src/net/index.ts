@@ -1,4 +1,6 @@
 /** Public entry of the network layer. See docs/net.md. */
+import { swarm } from '@/swarm/net/game';
+import { guard } from './guard';
 import { NetLobby } from './lobby';
 import { pickTransport } from './transport-auto';
 export { NetLobby, lastRoom, type NetLobbyState } from './lobby';
@@ -11,4 +13,4 @@ export { NetClientSession } from './client';
 export { localTransport } from './transport-local';
 export { peerTransport, configurePeer } from './transport-peer';
 export { autoTransport, pickTransport } from './transport-auto';
-export const createLobby = (p: URLSearchParams = new URLSearchParams(typeof location === 'undefined' ? '' : location.search)): NetLobby => new NetLobby(pickTransport(p));
+export const createLobby = (p: URLSearchParams = new URLSearchParams(typeof location === 'undefined' ? '' : location.search)): NetLobby => new NetLobby(pickTransport(p), { games: { guard, swarm } });

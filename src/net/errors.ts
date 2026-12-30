@@ -8,7 +8,7 @@ export class NetError extends Error {
 }
 export const netErrorText: Record<LobbyError, L> = {
   'not-found': { en: 'No open room has that code. Check the letters, or ask your friend to open a new one.', no: 'Ingen åpne rom har den koden. Sjekk bokstavene, eller be vennen din åpne et nytt.' },
-  full: { en: 'That room already has four archers.', no: 'Det rommet har allerede fire bueskyttere.' },
+  full: { en: 'That room is full: four are in there.', no: 'Rommet er fullt: fire er der inne.' },
   started: { en: 'That run is already under way and has no free place.', no: 'Den runden er i gang og har ingen ledig plass.' },
   timeout: { en: 'You found each other, but could not connect.', no: 'Dere fant hverandre, men fikk ikke forbindelse.' },
   kicked: { en: 'The host removed you from the room.', no: 'Verten tok deg ut av rommet.' },

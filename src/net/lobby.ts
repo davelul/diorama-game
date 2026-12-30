@@ -73,7 +73,8 @@ export class NetLobby implements LobbyApi {
     const mine = (f: () => void) => (): void => { if (turn === this.turn) f(); };
     return {
       changed: mine(() => this.refresh()), over: mine(() => { this.starting = false; this.legacy = null; this.kept.at = 0; this.refresh(); if (!this.host) this.onRunOver(); }), advice: (a) => { if (turn === this.turn) { this.advice = a; this.refresh(); } },
-      launch: (l, game) => { if (turn !== this.turn) return; this.starting = true; this.advice = undefined; this.refresh(); if (game === 'swarm') this.onNight(l as NightLaunch); else this.onLaunch(l as NetLaunch); if (this.real) place(this.state.code); },
+      launch: (l, game) => { if (turn !== this.turn) return; this.starting = true; this.advice = undefined; this.refresh(); if (this.real) place(this.state.code); if (game !== 'swarm') { this.onLaunch(l as NetLaunch); return; }
+        const go = mine(() => this.onNight(l as NightLaunch)); this.games.swarm!.load!().then(go, go); }, // what could not be fetched is reported by createSession
       saved: (l) => { if (turn === this.turn) { this.legacy = l; this.kept.at = 0; this.keep(); } },
     };
   }
@@ -110,7 +111,7 @@ export class NetLobby implements LobbyApi {
   }
   private async adopt(id: GameId, profile: LobbyProfile, going: () => Parameters<HostRoom['adopt']>[1]): Promise<unknown> {
     const game = this.games[id]; if (!game) throw new NetError('unsupported', 'no such game'); const c = choice({ ...chosen(this.state), game: id, ...game.choice(going().setup) });
-    await this.openRoom(profile, (h) => { h.choice = c; }, c); return this.host!.adopt(id, going());
+    await game.load?.(); await this.openRoom(profile, (h) => { h.choice = c; }, c); return this.host!.adopt(id, going());
   }
   private readonly extras = (g: GameId): object => (g === 'swarm' ? this.nightExtras() : this.runExtras());
   async join(code: string, profile: LobbyProfile): Promise<void> {

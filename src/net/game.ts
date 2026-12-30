@@ -30,6 +30,7 @@ export interface Progress { wave: number; waves: number; time?: number; dawn?: n
  */
 export interface RoomGame {
   readonly id: GameId; /** hash of everything that decides the bits on the wire */ readonly sig: number;
+  /** what is not fetched with the page; called before a session is made */ load?(): Promise<void>;
   /** a figure at the table */ seat(id: string, p: CleanProfile, color: number): Seat;
   /** the run that `start` begins. `extras`: what the app adds */ setup(c: Choice, seats: Seat[], players: CleanProfile[], extras: any): AnySetup;
   /** what the host has chosen, read from a run */ choice(s: AnySetup): Partial<Choice>;
