@@ -11,6 +11,8 @@ export const LIME = '#cdc3a4', LIME_COOL = '#b3b196', LIME_DARK = '#8f907a', ALG
 /** jade set into the stone. Dull green by day; after dark it remembers the sun (or something in it is alive) */
 export const JADE: [string, { emissive: number; night: number; flicker: number }] = ['glow', { emissive: 2.6, night: 1, flicker: 0.05 }];
 export const JADE_TINT = '#3fbfa6';
+/** how finely the faces are cut: 1 on a good machine, less on a slow one. Set before building */
+export const chisel = { fine: 1 };
 const HEX = [[0, 1, 2, 3], [7, 6, 5, 4], [4, 5, 1, 0], [5, 6, 2, 1], [6, 7, 3, 2], [7, 4, 0, 3]];
 /** paving stone from its four corners seen from above, counter-clockwise; ys = height of each corner */
 export function slab(c: P2[], y: number | number[], depth: number, bevel = 0.045): Geo {
@@ -66,12 +68,12 @@ function relief(x: number, y: number): [number, number] {
     return [f, Math.min(1, k)];
 }
 /** a slab with eyes, brow and nose only, from the tip of the nose up; the mouth is somewhere else. w wide, foot at y = 0, faces +Z */
-export function brow(w: number, h: number, d: number, nu = 90, nv = 50): Geo {
+export function brow(w: number, h: number, d: number, nu = 90, nv = 50): Geo { nu = Math.round(nu * chisel.fine); nv = Math.round(nv * chisel.fine);
   const g = new Geo(), y0 = -0.24, y1 = 1.02, dark: number[] = []; for (let j = 0; j <= nv + 2; j++) for (let i = 0; i <= nu + 2; i++) { const ei = i === 0 || i === nu + 2, ej = j === 0 || j === nv + 2, u = Math.min(1, Math.max(0, (i - 1) / nu)), v = Math.min(1, Math.max(0, (j - 1) / nv)), x = u * 2 - 1, y = lerp(y0, y1, v); const edge = smooth(0, 0.07, Math.min(u, 1 - u)) * smooth(0, 0.06, 1 - v) * smooth(-0.01, 0.03, v), [f, k] = relief(x * 0.93, y); g.v(x * w / 2 + (i === 0 ? -0.02 : i === nu + 2 ? 0.02 : 0), v * h + (j === 0 ? -0.02 : j === nv + 2 ? 0.02 : 0), ei || ej ? -d : (f * 1.15 - 0.1 * x * x) * edge * d * 1.5 - 0.1 * (1 - edge), 0, 0, 1, x * w / 2, v * h, 0); dark.push(k * edge); }
   const W = nu + 3; for (let j = 0; j < nv + 2; j++) for (let i = 0; i < nu + 2; i++) { const p = j * W + i; g.tri(p, p + 1, p + W + 1); g.tri(p, p + W + 1, p + W); } g.smooth(50).remap('y'); return g.paint((_x, _y, _z, i) => { const m = 1 - 0.62 * dark[i]; return [m, m, m * 0.98]; });
 }
 /** About 2 wide, 2.4 high, chin at y = 0, looking along +Z. Closed lids, a long nose, cheeks full of air. */
-export function face(nu = 84, nv = 62): Geo {
+export function face(nu = 84, nv = 62): Geo { nu = Math.round(nu * chisel.fine); nv = Math.round(nv * chisel.fine);
   const g = new Geo(), HX = 1, HY = 1.18, HZ = 0.9, P = 3.1; const dark: number[] = [];
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
     const s = (i / nu) * 2 - 1, a = Math.PI * (0.52 * s + 0.48 * s * s * s), e = ((j / nv) * 2 - 1) * Math.PI * 0.5, ce = Math.cos(e), dx = Math.sin(a) * ce, dy = Math.sin(e), dz = Math.cos(a) * ce;
@@ -81,11 +83,11 @@ export function face(nu = 84, nv = 62): Geo {
   const W = nu + 1; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const p = j * W + i; if (j) g.tri(p, p + 1, p + W + 1); if (j < nv - 1) g.tri(p, p + W + 1, p + W); }
   g.smooth().remap('y'); return g.paint((_x, y, _z, i) => { const d = 1 - 0.62 * dark[i], m = 1 - 0.16 * smooth(0.7, 0.0, y); return [d * m, d * m * (1 + 0.02 * (1 - m)), d * m * 0.98]; });
 }
-let faceCache: Geo | null = null;
+let faceCache: Geo | null = null, cachedAt = 0;
 export interface HeadOpts { cap?: boolean; ears?: boolean; color?: string; moss?: number; detail?: [number, number] }
 /** the whole head: face, earrings, and the stepped hat. Chin at y = 0, about 3 high */
 export function head(b: Batch, o: HeadOpts = {}): void {
-  const c = o.color ?? LIME, f = o.detail ? face(...o.detail) : (faceCache ??= face()); b.add(f, 'limestone', { color: c, jitter: 0, top: 'moss', topAmount: o.moss ?? 0.5, wear: 0.05 });
+  const c = o.color ?? LIME, f = o.detail ? face(...o.detail) : (faceCache && cachedAt === chisel.fine ? faceCache : ((cachedAt = chisel.fine), (faceCache = face()))); b.add(f, 'limestone', { color: c, jitter: 0, top: 'moss', topAmount: o.moss ?? 0.5, wear: 0.05 });
   if (o.ears !== false) for (const s of [-1, 1]) { b.add(disc(0.4, 0.2, 22, 2).rot(0, (s * Math.PI) / 2, 0), 'limestone', { at: [s * 0.94, 1.12, -0.12], color: c, jitter: 0.04 }); b.add(extrude(dropShape(0.3, 0.5), 0.16, { bevel: 0.03 }).rot(0, (s * Math.PI) / 2, 0), 'limestone', { at: [s * 1.03, 0.42, -0.1], color: c }); }
   if (o.cap !== false) [[1.06, 0.8, 0.26], [0.82, 0.62, 0.24], [0.56, 0.44, 0.22]].reduce((y, [w, d, h]) => { b.add(prism(rr(w, d, 0.2), h, { bevel: 0.05, top: 0.96 }), 'limestone', { at: [0, y, -0.02], color: c, top: 'moss', topAmount: (o.moss ?? 0.5) * 1.2 }); return y + h - 0.01; }, 2.22);
 }
