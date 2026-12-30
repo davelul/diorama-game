@@ -1,6 +1,6 @@
 /** Found objects shared between contraptions: matches, reels, buttons, pins, books, coins, bunting… */
 import { circle, rrect, turned, type Mod, type V2, type V3 } from './mod';
-import { M, cloth, felt, metal, paint, paper, pearl, thread, wood, wound, type Surf } from './surf';
+import { M, cloth, felt, foil, metal, paint, paper, pearl, thread, wood, wound, type Surf } from './surf';
 import type { InkName } from './ink';
 import { noise2 } from '@/core/math';
 
@@ -46,7 +46,9 @@ export function book(b: Mod, S: Surf, w: number, h: number, d: number, y: number
     for (const s of [-0.36, 0.36]) b.box(M.gold, 0.03, h * 1.0, 0.012, s * w, 0, d / 2 + h * 0.2, { b: 0.002 });
   }, [0, rot, 0]);
 }
-export function coin(b: Mod, r = 0.16, t = 0.045, S: Surf = M.gold): void { b.lathe(S, [[0, 0], [r, 0], [r, t], [r * 0.84, t], [r * 0.8, t * 0.72], [0, t * 0.72]], 0, 0, 0, { b: t * 0.18, seg: 16 }); }
+/** struck brass: not a pure mirror, so heaps of it keep their colour whatever they reflect */
+export const MINT = foil('#ffc95c', 0.32, 0.04), MINT_S = foil('#e6e4dc', 0.32, 0.04);
+export function coin(b: Mod, r = 0.16, t = 0.045, S: Surf = MINT): void { b.lathe(S, [[0, 0], [r, 0], [r, t], [r * 0.84, t], [r * 0.8, t * 0.72], [0, t * 0.72]], 0, 0, 0, { b: t * 0.18, seg: 16 }); }
 /** untidy heap of coins as steps of growing piles; n coins, deterministic */
 export function coins(b: Mod, n: number, R: number, y = 0, r = 0.15): void { for (let i = 0; i < n; i++) { const a = i * 2.39996, q = R * Math.sqrt((i + 0.4) / n), h = Math.max(0, (1 - q / R)) * n * 0.012; b.at([Math.cos(a) * q, y + h + b.rng.range(0, 0.02), Math.sin(a) * q], () => coin(b, r * b.rng.range(0.85, 1.12)), [b.rng.range(-0.35, 0.35), 0, b.rng.range(-0.35, 0.35)]); } }
 /** triangular pennants strung between a and e, sagging */

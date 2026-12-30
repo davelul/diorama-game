@@ -4,10 +4,10 @@ import { circle, turned, type Mod, type V2, type V3 } from '../mod';
 import type { Build, Frame, Rig } from '../rig';
 import { M, foil, metal, paint, porcelain, wood, type Surf } from '../surf';
 import { Q, R, type TowerFx } from '../fx';
-import { TAU, book, clamp01, coin, kick, plinth, screw, wob } from '../parts';
+import { MINT, MINT_S, TAU, book, clamp01, coin, kick, plinth, screw, wob } from '../parts';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), GOLDC = new THREE.Color('#ffd36b'), MAG = new THREE.Color('#ff8a6a');
-const GOLD2 = metal('#f6bf4e', 0.2, 0.35), SILV = metal('#e6e4dd', 0.2, 0.4), COP = metal('#d98a58', 0.28, 0.5);
+const GOLD2 = MINT, SILV = MINT_S, COP = foil('#d98a58', 0.34, 0.04);
 const lite = (b: Mod, r: number, S: Surf, t = 0.045): void => { b.lathe(S, [[0, 0], [r, 0], [r, t], [r * 0.82, t], [r * 0.8, t * 0.75], [0, t * 0.75]], 0, 0, 0, { b: 0, seg: 13 }); };
 const pick = (b: Mod): Surf => { const q = b.rng.next(); return q < 0.72 ? GOLD2 : q < 0.88 ? SILV : COP; };
 /** neat tower of coins */
