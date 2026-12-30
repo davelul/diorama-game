@@ -27,7 +27,7 @@ export class DeskScreen extends Screen {
   private hero: HeroId; private color: number; private stage: StageId; private night: number; private mode: SwarmMode = 'night'; private vows: string[]; private date = today(); private day: Daily = daily(this.date);
   constructor(private f: MenuFlow, private room = false) {
     super(f.ui, `page nd-page nd-desk${room ? ' room' : ''}`); const d = f.ui.store.data, p = d.swarm, figs = openFigures(p), st = openStages(p), n = room && f.o.lobby ? f.o.lobby.state.night : { ...p.last, mode: 'night' as SwarmMode };
-    this.hero = figs.includes(d.hero) ? d.hero : figs[0]; this.color = d.color; this.stage = st.includes(n.stage) && hasStage(n.stage) ? n.stage : 'meadow'; this.night = Math.max(1, Math.min(n.night, nightOpen(p, this.stage))); this.mode = n.mode === 'endless' ? 'endless' : 'night'; this.vows = [...n.vows]; tintNight(this.stage);
+    this.hero = figs.includes(d.hero) ? d.hero : figs[0]; this.color = d.color; this.stage = st.includes(n.stage) && hasStage(n.stage) ? n.stage : 'meadow'; /* the last one was won: the next lies on the table */ this.night = Math.max(1, Math.min(!room && p.nights[n.stage] === n.night ? n.night + 1 : n.night, nightOpen(p, this.stage))); this.mode = n.mode === 'endless' ? 'endless' : 'night'; this.vows = [...n.vows]; tintNight(this.stage);
     void readStages().then(() => { if (!this.alive || this.root.hidden) return; const early = (document.activeElement as HTMLElement | null)?.dataset?.k === 'back'; this.rebuild(); if (early) this.ui.nav.focusFirst(); });
   }
   override onReturn(): void { this.rebuild(); }
