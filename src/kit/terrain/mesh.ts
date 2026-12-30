@@ -23,9 +23,10 @@ export function rimS(b: Bounds, x: number, z: number): number {
 
 /**
  * `tol`: where the ground is that flat (units), squares of the grid are joined, up to 16 × 16. Nothing is lost but triangles: the shading reads its slope from the field texture, not from the mesh.
+ * `shore`: a height where water ends on this ground. There the squares stay five times as true, or the line of the water shows their corners.
  * `keep` holds on to every vertex where somebody wants to move them afterwards.
  */
-export function buildTerrainGeometry(f: LandField, lift: (x: number, z: number) => number, step = 0.25, tol = 0, keep?: (x: number, z: number) => boolean): THREE.BufferGeometry {
+export function buildTerrainGeometry(f: LandField, lift: (x: number, z: number) => number, step = 0.25, tol = 0, keep?: (x: number, z: number) => boolean, shore = -1e9): THREE.BufferGeometry {
   const b = f.def.bounds, [hx, hz] = boundsHalf(b); const nx = Math.ceil((hx * 2) / step) + 1, nz = Math.ceil((hz * 2) / step) + 1, sx = (hx * 2) / (nx - 1), sz = (hz * 2) / (nz - 1);
   const X = new Float32Array(nx * nz), Z = new Float32Array(nx * nz), D = new Float32Array(nx * nz);
   const pos: number[] = [], road: number[] = [], idx: number[] = []; const vid = new Int32Array(nx * nz).fill(-1); const rim: Rim[] = [];
@@ -52,7 +53,7 @@ export function buildTerrainGeometry(f: LandField, lift: (x: number, z: number) 
     for (let s = 2, ok = true; s <= 16 && ok; s *= 2) { ok = false; for (let j = 0; j + s < nz; j += s) next: for (let i = 0; i + s < nx; i += s) {
       const a = j * nx + i, b = a + s, c = a + s * nx, d = c + s; if (s > 2) { const h = s / 2; if (!(big[a] === h && big[a + h] === h && big[a + h * nx] === h && big[a + h * nx + h] === h)) continue; }
       for (let v = 0; v <= s; v++) for (let u = 0; u <= s; u++) if (!(D[a + v * nx + u] < 0) || kept?.[a + v * nx + u]) continue next;
-      for (let v = 0; v <= s; v++) for (let u = 0; u <= s; u++) { const k = a + v * nx + u, p = u / s, q = v / s, w0 = (1 - p) * (1 - q), w1 = p * (1 - q), w2 = (1 - p) * q, w3 = p * q; if (Math.abs(P(a, 1) * w0 + P(b, 1) * w1 + P(c, 1) * w2 + P(d, 1) * w3 - P(k, 1)) > tol) continue next; if (Math.abs(R(k, 0)) - R(k, 2) < 1.2) for (const e of [0, 1, 2]) if (Math.abs(R(a, e) * w0 + R(b, e) * w1 + R(c, e) * w2 + R(d, e) * w3 - R(k, e)) > Math.max(0.01, tol)) continue next; }
+      for (let v = 0; v <= s; v++) for (let u = 0; u <= s; u++) { const k = a + v * nx + u, p = u / s, q = v / s, w0 = (1 - p) * (1 - q), w1 = p * (1 - q), w2 = (1 - p) * q, w3 = p * q; if (Math.abs(P(a, 1) * w0 + P(b, 1) * w1 + P(c, 1) * w2 + P(d, 1) * w3 - P(k, 1)) > (Math.abs(P(k, 1) - shore) < 0.14 ? tol * 0.2 : tol)) continue next; if (Math.abs(R(k, 0)) - R(k, 2) < 1.2) for (const e of [0, 1, 2]) if (Math.abs(R(a, e) * w0 + R(b, e) * w1 + R(c, e) * w2 + R(d, e) * w3 - R(k, e)) > Math.max(0.01, tol)) continue next; }
       big[a] = s; ok = true;
     } }
     for (let s = 16; s >= 2; s /= 2) for (let j = 0; j + s < nz; j += s) for (let i = 0; i + s < nx; i += s) { const a = j * nx + i; if (big[a] !== s) continue; if (covered[a]) { big[a] = 0; continue; } for (let v = 0; v < s; v++) for (let u = 0; u < s; u++) covered[a + v * nx + u] = 1; used[a] = used[a + s] = used[a + s * nx] = used[a + s * nx + s] = 1; }

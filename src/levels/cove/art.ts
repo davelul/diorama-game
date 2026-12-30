@@ -25,7 +25,7 @@ function layGround(engine: Parameters<ArtBuilder>[0]['engine'], def: Parameters<
   // Few, large, quiet shapes: turf, one rock spine, sand. Everything lively (heather, shells, stones) sits at the borders between them.
   const spine: Mask = m.all(m.patches(0.085, 0.10, 0.03, 8), m.above(1.2)), holm = m.disc(HOLM.x, HOLM.z, 3.1, 0.3);
   // The road is packed shell sand: a dry, matt wetSand (fine grain, a few fragments, no clouds) with two faint ruts; all irregularity is in its edge.
-  return buildTerrain(engine, def, { ground, layers: [
+  return buildTerrain(engine, def, { ground, shore: WATER_Y, layers: [
     { tex: 'grass', tint: '#c6dcae' },
     { tex: 'dryGrass', tint: '#cfd6a4', mask: m.patches(0.055, 0.26, 0.1) },
     { tex: 'gravel', tint: '#e0d3bb', mask: m.any(m.times(m.nearRoad(0.05, 0.25), 0.8), ...[P.house, P.barn, P.naust, P.keeper].map((p) => m.disc(p.x, p.z, 2.9, 0.8)), m.alongLine([[-21, 8.6], [-17, 11.2], [-12, 12.4]], 1.3, 0.7)) },

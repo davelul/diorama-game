@@ -82,7 +82,9 @@ const facesUp = (s: Slope): boolean => { const v = s.L * 0.4, x = sub3(s.P(0.05,
 function turf(b: Batch, s: Slope, o: CoverOpts, s2: Slope | null = null): void {
   const R = b.rng, col = o.color ?? DEFC.turf.color, nu = Math.max(4, Math.round(s.half(0) * 2 / 0.5)), nv = Math.max(3, Math.round(s.L / 0.45)); const ph = R.next() * 9; const lump = (u: number, v: number): number => 0.2 + 0.05 * Math.sin(u * 2.1 + ph) * Math.sin(v * 2.7 + ph * 2) + 0.035 * Math.sin(u * 5.3 + v * 3.1);
   const f = blanket(s, s2, (u, v, i, j) => lump(u, v) * Math.min(1, Math.min(i, 1 - i) * nu * 0.9 + 0.35, j * nv * 0.8 + 0.45), 0), jm = s2 ? 2 : 1, up = facesUp(s);
-  b.add(sheet(nu, nv * jm, (i, j) => f(up ? i : 1 - i, j * jm), { thick: 0.2, map: 'tri' }), o.surface ?? 'grass', { color: col, top: 'none' });
+  const sod = sheet(nu, nv * jm, (i, j) => f(up ? i : 1 - i, j * jm), { thick: 0.2, map: 'tri' }); /* hollows in the sod are deeper green, or a roof in the sun is one flat bright board */
+  sod.paint((x, y, z) => { const q = Math.sin(x * 1.9 + ph) * Math.sin(z * 2.3 + y * 1.4 + ph * 2) + 0.5 * Math.sin(x * 4.3 - z * 3.7 + ph), t = 0.88 + 0.12 * Math.max(-1, Math.min(1, q * 1.3)); return [t * t, t, t]; });
+  b.add(sod, o.surface ?? 'grass', { color: col, top: 'none' });
   const n = Math.round(s.L * s.half(0) * 2 * 5 * jm); for (let k = 0; k < n; k++) { const j = R.next() * jm, i = R.next() < 0.2 ? (R.next() < 0.5 ? 0.01 : 0.99) : R.next(); const p = f(i, j); tuft(b, p, { h: R.range(0.14, 0.3), color: mixc(col, R.next() < 0.14 ? '#d2c468' : '#b4cc5e', R.next() * 0.7), blades: 3 }); if (R.next() < 0.1) b.add(stone(0.07, 0.05, 0.07, { rng: R, detail: 2, round: 1 }), 'matte', { at: add3(p, [0, 0.27, 0]), color: R.pick(['#fff4e0', '#f2c230', '#c8a2e8']) }); }
 }
 /** A small tuft of broad grass blades (6 triangles each) for roofs, cracks and planters. Shaded like the ground they stand on, light at the tip. */

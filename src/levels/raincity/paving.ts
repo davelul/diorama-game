@@ -121,5 +121,5 @@ export function pave(): Paving {
 /** Lamps, barrels, benches and doorsteps get a dark foot on the stone: how much sky each patch of paving keeps goes into the free channel of its field. Once, when everything stands. */
 export function feet(def: LevelDef, root: THREE.Object3D, tex: THREE.DataTexture, skip: THREE.Object3D[]): void {
   const f = landOf(def), sky = contact(f, root, new Set(skip)), { data: d, width: w, height: h } = tex.image as { data: Uint8Array; width: number; height: number };
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) d[(j * w + i) * 4 + 3] = clamp(f.grid(sky, ((i + 0.5) / w) * 2 * HX - HX, ((j + 0.5) / h) * 2 * HZ - HZ), 0, 1) * 255; tex.needsUpdate = true;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = ((i + 0.5) / w) * 2 * HX - HX, z = ((j + 0.5) / h) * 2 * HZ - HZ; d[(j * w + i) * 4 + 3] = onBridge(x, z, -0.45) ? 255 : clamp(f.grid(sky, x, z), 0, 1) * 255; } tex.needsUpdate = true; // the quays under the bridge are not things on its road
 }

@@ -50,6 +50,8 @@ export interface BatchOpts {
   /** strength of baked ambient occlusion, 0..1 */
   ao?: number;
   castShadow?: boolean; receiveShadow?: boolean;
+  /** 0..1 how much these things print into the contact shade of the ground: thin poles 0.3, whole things 1 */
+  contact?: number;
 }
 export type NodeAnim = (o: THREE.Group, t: number, dt: number, night: number) => void;
 export interface Built {
@@ -171,7 +173,7 @@ export class Batch {
 
   private meshes(cast: boolean, receive: boolean, ms?: THREE.Matrix4[]): THREE.Mesh[] {
     const out: THREE.Mesh[] = []; const aoK = this.opts.ao ?? 1; if (aoK > 0) bakeAO([...this.buckets.values()], this.opts.ground === undefined ? () => 0 : this.opts.ground, aoK);
-    for (const [v, bk] of this.buckets) { if (!bk.k) continue; const casts = bk.order(), all = bk.k, g = bk.geometry(), m = kitMaterial(v); let o: THREE.Mesh; if (ms) { const im = new THREE.InstancedMesh(g, m, ms.length); ms.forEach((x, i) => im.setMatrixAt(i, x)); im.computeBoundingSphere(); o = im; } else o = new THREE.Mesh(g, m); o.castShadow = cast && casts > 0 && v !== 'glass' && v !== 'window'; if (casts < all) { o.onBeforeShadow = () => g.setDrawRange(0, casts); o.onAfterShadow = () => g.setDrawRange(0, Infinity); } o.receiveShadow = receive; const d = kitDepthMaterial(v); if (d) o.customDepthMaterial = d; o.layers.set(variantLayer(v)); o.name = 'batch:' + v; out.push(o); }
+    for (const [v, bk] of this.buckets) { if (!bk.k) continue; const casts = bk.order(), all = bk.k, g = bk.geometry(), m = kitMaterial(v); let o: THREE.Mesh; if (ms) { const im = new THREE.InstancedMesh(g, m, ms.length); ms.forEach((x, i) => im.setMatrixAt(i, x)); im.computeBoundingSphere(); o = im; } else o = new THREE.Mesh(g, m); o.castShadow = cast && casts > 0 && v !== 'glass' && v !== 'window'; if (casts < all) { o.onBeforeShadow = () => g.setDrawRange(0, casts); o.onAfterShadow = () => g.setDrawRange(0, Infinity); } o.receiveShadow = receive; const d = kitDepthMaterial(v); if (d) o.customDepthMaterial = d; o.layers.set(variantLayer(v)); o.name = 'batch:' + v; if (this.opts.contact !== undefined) o.userData.contact = this.opts.contact; out.push(o); }
     return out;
   }
   /** Bake AO and create the meshes. The batch can be thrown away afterwards. */
