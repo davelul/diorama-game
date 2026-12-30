@@ -2,15 +2,13 @@
  * The game as a whole: menus over a living diorama ⇄ runs (solo, couch, online) ⇄ results.
  * Everything here is wiring; rules live in sim, looks in view, words in ui.
  */
-import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
-import type { QualityName } from '@/render/quality';
 import type { LevelDef } from '@/levels/types';
 import { hasLevel, loadDef } from '@/levels';
 import { breathe, GameView } from '@/view/gameview';
 import { vfxSettings } from '@/view/vfx';
 import { setPlotPreview } from '@/view/plots';
-import { createLobby, netErrorText, type NetLaunch, type NetSession } from '@/net';
+import { createLobby, NetError, netErrorText, type NetLaunch, type NetSession } from '@/net';
 import { MenuFlow, UI, type RunRequest } from '@/ui';
 import { unlockedTowers } from '@/content/progress';
 import { audio } from '@/audio';
@@ -86,7 +84,9 @@ export class Game {
       try { await l.ready(); } catch { view.dispose(); await load.done(); if (me === this.token) { this.menuScene(); this.flow.lobby(); } return; }
       if (me !== this.token) { view.dispose(); return; }
       this.enter({ session, net: session, view, def, req: { setup: l.setup, localSlots: session.localSlots, online: true } }); await load.done();
-    } catch (e) { console.error(e); await load.done(); this.lobby.leave(); this.ui.fail('crash', String((e as Error)?.stack ?? e)); }
+    } catch (e) {
+      if (e instanceof NetError) { await load.done(); this.lobby.leave(); this.leave(() => this.flow.menu()); this.ui.toast(tr(netErrorText[e.code])); return; }
+      console.error(e); await load.done(); this.lobby.leave(); this.ui.fail('crash', String((e as Error)?.stack ?? e)); }
   }
   private enter(r: Pick<Run, 'session' | 'net' | 'view' | 'def' | 'req'>): void {
     const { session, net, view, def } = r; const cam = this.engine;
@@ -97,6 +97,7 @@ export class Game {
     });
     this.run = { ...r, hud, endT: 0, over: false, paused: null, photo: null, slow: 1 };
     this.engine.dof.aperture = 0.25; audio.setScene(def.id);
+    const shot = view.ctx.art.beauty?.[0]; if (shot && !this.ui.calm) view.cam.startIntro(shot);
     this.ui.store.update((d) => { d.lastLevel = def.id; });
     net?.net.on((n) => { if (n) hud.toast(tr(n.t === 'joined' ? { en: '{n} joined', no: '{n} ble med' } : n.t === 'back' ? { en: '{n} is back', no: '{n} er tilbake' } : n.t === 'left' ? { en: '{n} left', no: '{n} gikk' } : { en: '{n} lost the connection', no: '{n} mistet forbindelsen' }, { n: n.name })); });
   }
@@ -107,7 +108,7 @@ export class Game {
     r.paused = this.ui.pause({
       state: r.session.state, localSlots: r.session.localSlots, online: !!r.net, isHost: r.session.isHost,
       onResume: () => { r.paused = null; r.session.paused = false; },
-      onRestart: () => { r.paused = null; void this.start(this.again(r.req)); },
+      onRestart: () => { r.paused = null; if (r.net) { this.lobby.endRun(); this.lobby.start(); } else void this.start(this.again(r.req)); },
       onQuit: () => { r.paused = null; if (r.net) { if (r.session.isHost) { this.lobby.endRun(); this.leave(() => this.flow.lobby()); } else { this.lobby.leave(); this.leave(() => this.flow.menu()); } } else this.leave(() => this.flow.cabinet()); },
       onPhoto: () => { r.paused = null; this.photo(); },
     });
@@ -152,7 +153,8 @@ export class Game {
     else if (!r.over) { const lim = 180; rig.yawOff = clamp(rig.yawOff + c.yaw, -lim, lim); rig.zoom = clamp(rig.zoom * c.zoom, 0.55, 1.45); }
     else { rig.yawOff += dt * 3.2; rig.zoom = damp(rig.zoom, 1.25, 0.6, dt); }
     const s = session.state;
-    session.localSlots.forEach((slot, i) => { const free = r.photo || r.over || r.paused; const h = s.heroes[slot]; session.setInput(slot, free || !h ? { mx: 0, mz: 0, pour: false, focus: 0 } : { ...input.move(i, rig.yaw, h), pour: hud.pour(i), focus: 0 }); });
+    if (rig.inIntro && (c.yaw || c.zoom !== 1 || Math.hypot(input.move(0, 0).mx, input.move(0, 0).mz) > 0.2)) rig.skipIntro();
+    session.localSlots.forEach((slot, i) => { const free = r.photo || r.over || r.paused; const h = s.heroes[slot]; const m = free || !h ? { mx: 0, mz: 0 } : input.move(i, rig.yaw, h); if (Math.hypot(m.mx, m.mz) > 0.2) rig.skipIntro(); session.setInput(slot, { mx: m.mx, mz: m.mz, pour: !free && !!h && hud.pour(i), focus: 0 }); });
     const ended = s.phase === 'victory' || s.phase === 'defeat'; r.slow = damp(r.slow, ended && r.endT < 1.4 ? 0.35 : 1, 6, dt);
     session.update(r.net ? dt : dt * r.slow); const ev: SimEvent[] = session.drainEvents();
     view.events(ev); for (const e of ev) if (!r.over) hud.event(e); audio.onEvents(ev, session.state, session.localSlots);
@@ -161,7 +163,6 @@ export class Game {
     audio.setListener(this.engine.focus.x, this.engine.focus.z, rig.dist, rig.yaw); audio.update(r.paused || r.photo ? null : session.state, dt);
     this.auto.update(dt);
     if (ended && !r.over && !r.paused) { r.endT += dt; if (r.endT > 2.4) this.finish(r); }
-    if (r.net && r.net.net.phase === 'ended' && r.net.net.error && !r.over) { const code = r.net.net.error as keyof typeof netErrorText; const text = tr(netErrorText[code] ?? netErrorText.unknown); this.leave(() => this.flow.menu()); this.ui.toast?.(text); }
+    if (r.net && r.net.net.phase === 'ended' && r.net.net.error && !r.over) { const code = r.net.net.error as keyof typeof netErrorText; const text = tr(netErrorText[code] ?? netErrorText.unknown); this.leave(() => this.flow.menu()); this.ui.toast(text); }
   }
 }
-void THREE; void ({} as QualityName);
