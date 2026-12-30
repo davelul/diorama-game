@@ -28,8 +28,9 @@ describe('vfx', () => {
       if (f % 300 === 0) for (const [n, m] of [['light', fx.light.mesh], ['rich', fx.rich.mesh]] as const) { const a = m.instanceMatrix.array; for (let i = 0; i < m.count * 16; i++) if (!Number.isFinite(a[i])) { errors.push(`${n} NaN @${f}`); break; } }
     }
     const sp = fx.sprites.mesh.geometry.getAttribute('a0') as import('three').InterleavedBufferAttribute, a = sp.data.array; for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) { errors.push(`sprite NaN at field ${i % 28}`); break; }
-    let draws = 0; scene.traverse((o) => { if ((o as import('three').Mesh).isMesh) draws++; });
+    // layers nobody needs just now (Saga's arcs, the tone and edge over the picture) are hidden and cost no call
+    let draws = 0, layers = 0; scene.traverse((o) => { if ((o as import('three').Mesh).isMesh) { layers++; if (o.visible) draws++; } });
     if (process.env.VFX_LOG) (await import('node:fs')).writeFileSync(process.env.VFX_LOG, JSON.stringify({ seen, avg: +(ms / frames).toFixed(3), worst: +worst.toFixed(1), maxE, maxLight, maxRich, maxDecals, draws, lights: lights / frames }, null, 1));
-    expect(errors).toEqual([]); expect(draws).toBeLessThanOrEqual(12); expect(maxLight).toBeLessThan(fx.light.cap); expect(maxRich).toBeLessThan(fx.rich.cap); for (const k of ['hit', 'die', 'shot', 'pickup', 'build']) expect(seen[k], k).toBeGreaterThan(0);
+    expect(errors).toEqual([]); expect(draws).toBeLessThanOrEqual(12); expect(layers).toBeLessThanOrEqual(13); expect(maxLight).toBeLessThan(fx.light.cap); expect(maxRich).toBeLessThan(fx.rich.cap); for (const k of ['hit', 'die', 'shot', 'pickup', 'build']) expect(seen[k], k).toBeGreaterThan(0);
   }, 120000);
 });
