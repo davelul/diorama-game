@@ -68,7 +68,10 @@ export const GALLERY: V3[] = [[-3.4, F + 1.75, 3.4], [-3.4, F + 1.75, 0.6], [-3.
 const GLOW: [string, object] = ['glow', { tex: 'plank', emissive: 2.6, night: 0.93, flicker: 0.1 }];
 /** Boards that carry the lanterns' light as painted-in emission: the gallery glows without costing a single real light. */
 function litBoards(b: Batch, nu: number, nv: number, fn: (u: number, v: number) => V3, n: V3, gain = 1, o: { from?: V3[]; color?: string; night?: number; tex?: string; reach?: number } = {}): void {
-  const g = sheet(nu, nv, fn, { map: 'uv' }); const hot: number[] = [];
+  const g = sheet(nu, nv, fn, { map: 'uv' }), wall = n[1] === 0; const hot: number[] = [];
+  if (wall && !o.color) { // boards stand up, and a thin dark batten covers every joint
+    for (let k = 0; k < g.l.length; k += 3) { const q = g.l[k]; g.l[k] = g.l[k + 1]; g.l[k + 1] = q; } const a = fn(0, 0), e = fn(1, 0), m = Math.max(1, Math.round(Math.hypot(e[0] - a[0], e[2] - a[2]) / 0.3)); for (let i = 1; i < m; i++) { const p = fn(i / m, 0), q = fn(i / m, 1); b.add(beam([p[0] + n[0] * 0.015, p[1], p[2] + n[2] * 0.015], [q[0] + n[0] * 0.015, q[1], q[2] + n[2] * 0.015], 0.055, 0.055, { bevel: 0 } as never), 'wood.tar', { color: TAR_WARM }); }
+  }
   g.paint((x, y, z) => { let s = 0; for (const l of o.from ?? GALLERY) { const dx = l[0] - x, dy = l[1] - y, dz = l[2] - z, d2 = dx * dx + dy * dy + dz * dz, c = Math.max(0.12, (dx * n[0] + dy * n[1] + dz * n[2]) / Math.sqrt(d2 + 1e-4)); s += (0.5 * c) / (0.18 + d2 * (o.reach ?? 1.1)); } s = Math.min(1, s * gain) ** 1.0; hot.push(s); return [s, s * (0.5 + 0.28 * s), s * (0.18 + 0.3 * s * s)]; });
   b.add(g, o.night !== undefined || o.tex ? ['glow', { tex: o.tex ?? 'plank', emissive: 2.6, night: o.night ?? 0.93, flicker: 0.1 }] : GLOW as [string, object], { color: o.color ?? '#ffb45c', jitter: 0, bucket: 'solid' });
 }

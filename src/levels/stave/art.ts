@@ -30,7 +30,7 @@ function layGround(engine: Parameters<ArtBuilder>[0]['engine'], def: Parameters<
     { tex: 'rock', tint: '#c9cbc4', mask: m.any(m.onSlope(0.85, 1.25), m.all(m.patches(0.21, 0.14, 0.04, 8), m.above(2.6))) },
     { tex: 'pebbles', tint: '#b3aa98', mask: m.any(m.all((x, z) => smooth(1.0, 0.5, lineD(x, z, BROOK)), m.above(-0.2)), m.all(m.shore(-0.55, 0.12, 0.1), m.patches(0.3, 0.4, 0.1, 5))) },
     { tex: 'soil', tint: '#8f8270', mask: m.any(m.shore(-9, -0.35, 0.2), (x, z) => { const [lx, lz] = churchLocal(x, z); return smooth(1.2, 0.2, Math.max(Math.abs(lx) - 4.6, Math.abs(lz + 2) - 8.2)) * 0.6; }) },
-  ], road: { tex: 'dirt', color: '#c0a680', scale: 0.8, bump: 0.25, rut: 0.95, wobble: 0.3, soft: 0.3, strip: 0.5 }, plot: { tex: 'cobble', color: '#92938a', scale: 0.8, bump: 0.55 }, macro: { a: '#fff0c8', b: '#a9c4a4', amount: 0.7 } });
+  ], road: { tex: 'dirt', color: '#c0a680', scale: 0.55, bump: 0.2, rut: 0.95, wobble: 0.3, soft: 0.3, strip: 0.5 }, plot: { tex: 'cobble', color: '#92938a', scale: 0.8, bump: 0.55 }, macro: { a: '#fff0c8', b: '#a9c4a4', amount: 0.7 } });
   // things press the light out of the ground they stand on
   { const [cx, cz] = churchPt(0, 0); T.shadeBox(cx, cz, SVX, 4.9, CHURCH.rot, 1.3, 0.6); const [ax, az] = churchPt(0, -8); T.shadeBox(ax, az, 3.0, 3.6, CHURCH.rot, 1.2, 0.6); } T.shadeBox(BELFRY.x, BELFRY.z, 1.6, 1.6, BELFRY.rot, 1, 0.55); T.shadeBox(STABBUR.x, STABBUR.z, 1.5, 1.7, STABBUR.rot, 1.1, 0.6); T.shade(TROLL.x, TROLL.z, 2.1, 0.6); for (const p of BOULDERS) T.shade(p.x, p.z, p.r * 1.7, 0.55); return T;
 }
@@ -80,8 +80,8 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
     dispose() { water.dispose(); brook.dispose(); T.dispose(); built.dispose(); lamp.dispose(); birds.dispose(); fox.dispose(); },
     beauty: [
       { pos: [-15.5, 9.2, 24], look: [1.5, 6.2, -9], fov: 34, day: 0.02, focus: 36, aperture: 0.35 },
-      { pos: [-10.6, 1.9, 21.6], look: [-3.4, 3.2, -6], fov: 34, day: 0.45, focus: 5.4, aperture: 0.7 },
-      { pos: [-7.6, 4.4, 3.4], look: [0.9, 5.6, -9], fov: 33, day: 0.6, focus: 12, aperture: 0.45 },
+      { pos: [-10.6, 1.9, 21.6], look: [-3.4, 3.2, -6], fov: 34, day: 0.45, focus: 5.6, aperture: 0.26 },
+      { pos: [12.8, 2.7, 1.4], look: [2.2, 5.3, -10], fov: 39, day: 0.74, focus: 11.5, aperture: 0.35 },
     ],
   };
 };
