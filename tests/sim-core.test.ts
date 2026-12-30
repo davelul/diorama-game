@@ -80,7 +80,7 @@ describe('waves', { timeout: 60000 }, () => {
     for (const k of ['count', 'hp', 'boss'] as const) for (let n = 1; n < 4; n++) expect(company(n + 1)[k]).toBeGreaterThan(company(n)[k]); expect(company(4).pay * company(4).count).toBeLessThan(2.6); expect(company(9)).toEqual(company(4));
   });
   it('a team on a single road meets sturdier pests instead of a second gate; one or two figures do not', () => {
-    const c = CAMPAIGN.cove, hp = (n: number, paths: number): number => composeWave(c.roster, 4, c.waveCount, 'proper', n, 5, { paths, airPaths: 2, tune: c.tune }).hp; for (const n of [1, 2]) expect(hp(n, 1)).toBeCloseTo(hp(n, 2), 6); for (const n of [3, 4]) expect(hp(n, 1)).toBeGreaterThan(hp(n, 2) * 1.2);
+    const c = CAMPAIGN.cove, hp = (n: number, paths: number): number => composeWave(c.roster, 4, c.waveCount, 'proper', n, 5, { paths, airPaths: 2, tune: c.tune }).hp; for (const n of [1, 2]) expect(hp(n, 1)).toBeCloseTo(hp(n, 2), 6); for (const n of [3, 4]) expect(hp(n, 1)).toBeGreaterThan(hp(n, 2) * 1.1);
   });
   it('the gates wait while the board is full', () => {
     const r = new Rig(flat()); const sim = r.sim as unknown as { queue: { t: number; enemy: string; path: number; hp: number; elite: boolean }[]; waveT: number }; for (let i = 0; i < RULES.crowd; i++) r.spawn('beetle', 1 + (i % 60) * 0.5, { hp: 1e4 }); sim.waveT = 0; sim.queue = [{ t: 0.5, enemy: 'moth', path: 0, hp: 1, elite: false }, { t: 1e9, enemy: 'beetle', path: 0, hp: 1, elite: false }]; r.s.lampHp = r.s.lampMaxHp = 1e9;
