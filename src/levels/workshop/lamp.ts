@@ -7,7 +7,7 @@ import type { ArtContext } from '../types';
 import { LAMP, PROPS } from './land';
 
 const V = (a: V3): THREE.Vector3 => new THREE.Vector3(...a);
-const BLUE = '#1f3f9c';
+const BLUE = '#0e47a6';
 export interface LampRig { update(t: number, night: number): void; health(hp: number, hit: number): void; /** 0..1.2 brightness right now */ level(): number; /** true while the lamp must not cast key-light shadows (it is the key light) */ asKey(on: boolean): void }
 
 export function lamp(ctx: ArtContext, group: THREE.Group, b: Batch): LampRig {
@@ -33,7 +33,7 @@ export function lamp(ctx: ArtContext, group: THREE.Group, b: Batch): LampRig {
     own.add(lathe([[0, 2.9], [0.55, 2.9], [0.58, 2.2], [0.5, 2.0], [0, 2.0]], 18), 'brass');
   });
   own.add(beam([L.x + 1.35, L.y + 4.2, L.z - 1.35], neck, 0.4, 0.4), 'brass');
-  const inner = new THREE.Mesh(new THREE.LatheGeometry([[0.2, 3.0], [1.32, 2.86], [2.02, 2.26], [2.76, 1.28], [3.28, 0.18], [3.5, -0.4], [3.6, -0.6]].map(([x, y]) => new THREE.Vector2(x, y)), 48), new THREE.ShaderMaterial({ name: 'ws-shade', side: THREE.DoubleSide, uniforms: { uI: { value: 1 } }, vertexShader: 'varying float vY; varying vec3 vN, vP; void main(){ vY = position.y; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'uniform float uI; varying float vY; varying vec3 vN, vP; void main(){ float k = smoothstep(-0.9, 2.4, vY); float f = abs(dot(normalize(vN), normalize(vP))); gl_FragColor = vec4(mix(vec3(1.0, 0.70, 0.38), vec3(1.0, 0.84, 0.60), k) * (0.35 + 2.0 * k * k) * (0.75 + 0.35 * f) * uI + vec3(0.045, 0.042, 0.038), 1.0); }' })); inner.applyMatrix4(tilt); inner.name = 'shade-inside'; group.add(inner);
+  const inner = new THREE.Mesh(new THREE.LatheGeometry([[0.2, 3.0], [1.32, 2.86], [2.02, 2.26], [2.76, 1.28], [3.28, 0.18], [3.5, -0.4], [3.6, -0.6]].map(([x, y]) => new THREE.Vector2(x, y)), 48), new THREE.ShaderMaterial({ name: 'ws-shade', side: THREE.DoubleSide, uniforms: { uI: { value: 1 } }, vertexShader: 'varying float vY; varying vec3 vN, vP; void main(){ vY = position.y; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'uniform float uI; varying float vY; varying vec3 vN, vP; void main(){ float k = smoothstep(-0.9, 2.4, vY); float f = abs(dot(normalize(vN), normalize(vP))); gl_FragColor = vec4(mix(vec3(1.0, 0.70, 0.38), vec3(1.0, 0.84, 0.60), k) * (0.30 + 1.35 * k * k) * (0.75 + 0.35 * f) * uI + vec3(0.045, 0.042, 0.038), 1.0); }' })); inner.applyMatrix4(tilt); inner.name = 'shade-inside'; group.add(inner);
   // bulb with a visible filament
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.82, 24, 16).scale(1, 1.18, 1), new THREE.ShaderMaterial({ name: 'ws-bulb', uniforms: { uI: { value: 1 }, uTime: U.uTime }, vertexShader: 'varying vec3 vN, vP; void main(){ vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'uniform float uI; varying vec3 vN, vP; void main(){ float f = max(dot(normalize(vN), -normalize(vP)), 0.0); gl_FragColor = vec4(mix(vec3(1.0, 0.55, 0.2) * 1.6, vec3(1.0, 0.86, 0.62) * 9.0, pow(f, 1.6)) * uI + vec3(0.05), 1.0); }' })); bulb.position.set(0, 1.05, 0).applyMatrix4(tilt); bulb.name = 'bulb'; group.add(bulb);
   // light you can see: a cone of lit dust
@@ -44,7 +44,7 @@ export function lamp(ctx: ArtContext, group: THREE.Group, b: Batch): LampRig {
       void main(){ vec3 ro = cameraPosition, rd = vW - ro; float L = length(rd); rd /= L; float d = texture2D(tD, gl_FragCoord.xy / uRes).r, z = uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); float far = min(L, z * L / vZ); // march the last stretch in front of the far wall of the cone
         float t0 = max(L - 24.0, 0.0), S = 0.0; float st = (far - t0) / 14.0; if (st <= 0.0) discard; float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
         for (int i = 0; i < 14; i++) { vec3 p = ro + rd * (t0 + (float(i) + j) * st); vec3 q = p - uA; float h = dot(q, uAx); if (h < 1.4 || p.y > ${(L.y - 0.3).toFixed(2)}) continue; float r = length(q - uAx * h), k = r / (h * 0.92 + 0.2); float e = smoothstep(1.0, 0.72, k); float n = texture2D(tNoise, p.xz * 0.05 + vec2(p.y * 0.05, -uTime * 0.012)).r; S += e * (0.55 + 0.9 * n) / (3.0 + h * h * 0.16); }
-        gl_FragColor = vec4(vec3(1.0, 0.72, 0.40) * S * st * 0.052 * uI, 1.0); }` })); cone.position.set(L.x, L.y - 0.35, L.z); cone.scale.set(1.25, 1.06, 1.25); cone.layers.set(LAYER.FX); cone.renderOrder = 4; cone.name = 'cone'; group.add(cone);
+        gl_FragColor = vec4(vec3(1.0, 0.72, 0.40) * S * st * 0.030 * uI, 1.0); }` })); cone.position.set(L.x, L.y - 0.35, L.z); cone.scale.set(1.25, 1.06, 1.25); cone.layers.set(LAYER.FX); cone.renderOrder = 4; cone.name = 'cone'; group.add(cone);
   const built = own.build(); group.add(built.group);
   const li: LogicalLight = ctx.engine.lights.add({ x: L.x - 0.2, y: L.y - 0.1, z: L.z + 0.2, color: '#ffb868', intensity: 150, radius: 24, night: 0, flicker: 0.015, priority: 9 } as never);
   // dust in the light

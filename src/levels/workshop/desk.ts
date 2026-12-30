@@ -21,19 +21,19 @@ function walnut(): THREE.MeshPhysicalMaterial {
       vec2 pith = vec2(-2.2 - 3.4 * wsH(id + 1.0), (wsH(id + 7.0) - 0.5) * 6.4); float w1 = texture2D(tNoise, vec2(q.x * 0.0046 + id * 0.31, 0.13 + id * 0.17)).r - 0.5, w2 = texture2D(tNoise, vec2(q.x * 0.019, (q.y + q.z) * 0.021 + id * 0.2)).g - 0.5, w3 = texture2D(tNoise, vec2(q.x * 0.07, (q.y + q.z) * 0.09)).r - 0.5;
       float R = length((q.yz - pith) * vec2(1.0, 0.86) + vec2(w1 * 5.0, w1 * 2.6) + w3 * 0.22) * 2.3 + w2 * 1.7, f = fract(R), rw = 0.45 + 0.9 * wsH(floor(R) + id * 5.0), fw = fwidth(R); float late = smoothstep(0.18, 0.92, f) * smoothstep(1.0, 0.95 - 0.5 * fw, f) * rw; late = mix(late, 0.42, smoothstep(0.35, 0.95, fw));
       float fib = texture2D(tNoise, vec2(q.x * 0.075, (q.y + q.z) * 1.9 + id * 0.3)).b, fine = texture2D(tNoise, vec2(q.x * 0.19, (q.y * 1.1 + q.z) * 6.1)).b, pore = texture2D(tNoise, vec2(q.x * 0.45, (q.y + q.z) * 9.0)).b, big = texture2D(tNoise, vec2(q.x * 0.006 + id * 0.41, q.z * 0.03)).r;
-      vec3 A = vec3(0.036, 0.016, 0.0085), B = vec3(0.150, 0.071, 0.036), C = vec3(0.275, 0.145, 0.077); vec3 col = mix(B, C, clamp(big * 1.5 - 0.35 + (fib - 0.5) * 0.7, 0.0, 1.0)); col = mix(col, A, late * 0.62); col *= 0.80 + 0.36 * fine; float po = smoothstep(0.66, 0.86, pore) * (0.35 + 0.65 * late); col = mix(col, A * 0.55, po * 0.55); col *= 0.88 + 0.26 * wsH(id + 11.0);
+      vec3 A = vec3(0.020, 0.0092, 0.0050), B = vec3(0.078, 0.036, 0.0165), C = vec3(0.150, 0.076, 0.036); vec3 col = mix(B, C, clamp(big * 1.5 - 0.35 + (fib - 0.5) * 0.7, 0.0, 1.0)); col = mix(col, A, late * 0.62); col *= 0.80 + 0.36 * fine; float po = smoothstep(0.66, 0.86, pore) * (0.35 + 0.65 * late); col = mix(col, A * 0.55, po * 0.55); col *= 0.88 + 0.26 * wsH(id + 11.0);
       vec3 vd = normalize(cameraPosition - P); float fig = texture2D(tNoise, vec2(q.x * 0.05 + vd.x * 0.09, q.z * 0.02 + id * 0.3 + vd.z * 0.05)).g; col *= 0.86 + 0.30 * smoothstep(0.25, 0.8, fig);
       float jn = smoothstep(0.035, 0.008, jd); col *= 1.0 - 0.75 * jn;
       // a working life: rings, a burn, ink, pale rubbed patches along the front edge
       float up = smoothstep(0.7, 1.0, vWNrm.y); vec2 X = P.xz; float cof = max(wsRing(X, vec2(${(c.x - 7.2).toFixed(2)}, ${(c.z + 3.4).toFixed(2)}), 2.55, 0.17), wsRing(X, vec2(${(c.x - 5.4).toFixed(2)}, ${(c.z + 5.6).toFixed(2)}), 2.6, 0.14) * 0.7); cof = max(cof, wsRing(X, vec2(-23.4, -3.6), 2.5, 0.15) * 0.6); col = mix(col, vec3(0.021, 0.0085, 0.0038), cof * 0.82 * up);
       float heat = smoothstep(2.4, 1.5, length((X - vec2(-25.5, 14.6)) * vec2(1.0, 0.94) + texture2D(tNoise, X * 0.08).r)) * up; col = mix(col, col * 1.5 + vec3(0.05, 0.045, 0.04), heat * 0.35);
-      float rub = smoothstep(22.0, 26.2, P.z) * smoothstep(0.38, 0.68, texture2D(tNoise, X * 0.035).r + 0.18 * fib) * up; col = mix(col, vec3(0.30, 0.17, 0.095) * (0.75 + 0.4 * fine), rub * 0.6);
-      float sw = texture2D(tNoise, X * 0.02).r; float scr = smoothstep(0.80, 0.86, texture2D(tNoise, vec2(dot(X, vec2(0.96, 0.28)) * 0.012, dot(X, vec2(-0.28, 0.96)) * 1.7)).b) * smoothstep(0.45, 0.65, sw); scr = max(scr, smoothstep(0.82, 0.88, texture2D(tNoise, vec2(dot(X, vec2(0.8, -0.6)) * 0.016 + 0.4, dot(X, vec2(0.6, 0.8)) * 1.3)).b) * smoothstep(0.5, 0.68, 1.0 - sw)); col = mix(col, vec3(0.30, 0.185, 0.115), scr * 0.38 * up);
+      float rub = smoothstep(22.0, 26.2, P.z) * smoothstep(0.38, 0.68, texture2D(tNoise, X * 0.035).r + 0.18 * fib) * up; col = mix(col, vec3(0.20, 0.112, 0.060) * (0.75 + 0.4 * fine), rub * 0.5);
+      float sw = texture2D(tNoise, X * 0.02).r; float scr = smoothstep(0.80, 0.86, texture2D(tNoise, vec2(dot(X, vec2(0.96, 0.28)) * 0.012, dot(X, vec2(-0.28, 0.96)) * 1.7)).b) * smoothstep(0.45, 0.65, sw); scr = max(scr, smoothstep(0.82, 0.88, texture2D(tNoise, vec2(dot(X, vec2(0.8, -0.6)) * 0.016 + 0.4, dot(X, vec2(0.6, 0.8)) * 1.3)).b) * smoothstep(0.5, 0.68, 1.0 - sw)); col = mix(col, vec3(0.20, 0.118, 0.068), scr * 0.32 * up);
       float dust = texture2D(tNoise, X * 0.09).r * up; dR = 0.27 + 0.10 * late + 0.22 * po + 0.14 * dust + 0.30 * rub + 0.12 * heat + 0.25 * scr - 0.06 * cof; dC = (1.0 - 0.75 * rub) * (1.0 - 0.6 * scr) * (1.0 - 0.8 * jn); diffuseColor.rgb = col;`,
     fragRough: 'roughnessFactor = clamp(dR + 0.12, 0.1, 1.0);',
     fragPhys: 'material.clearcoat *= dC; material.clearcoatRoughness = clamp(dR * 0.62, 0.08, 1.0);',
   };
-  return skin(new THREE.MeshPhysicalMaterial({ roughness: 0.5, clearcoat: 0.55, clearcoatRoughness: 0.2 }), p);
+  return skin(new THREE.MeshPhysicalMaterial({ roughness: 0.5, clearcoat: 0.32, clearcoatRoughness: 0.24 }), p);
 }
 
 function top(): THREE.BufferGeometry {
@@ -68,10 +68,10 @@ function pane(): THREE.ShaderMaterial {
     fragmentShader: /* glsl */`precision highp float; varying vec3 vW; varying vec2 vP; uniform float uTime, uNight, uMoon, uGold; uniform sampler2D tNoise; uniform vec3 uTop, uMid, uLow, uSun, uCamPos;
       vec3 h3(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
       vec3 outside(vec3 d){
-        float y = d.y / max(length(d.xz), 0.05), a = d.x / max(-d.z, 0.05); vec3 c = mix(uLow, uMid, smoothstep(-0.05, 0.35, y)); c = mix(c, uTop, smoothstep(0.2, 1.1, y)) * 0.55;
+        float y = d.y / max(length(d.xz), 0.05), a = d.x / max(-d.z, 0.05); vec3 c = mix(uLow, uMid, smoothstep(-0.05, 0.35, y)); c = mix(c, uTop, smoothstep(0.2, 1.1, y)) * mix(1.15, 0.55, uNight);
         float cl = texture2D(tNoise, vec2(a * 0.09 + uTime * 0.0012, y * 0.16)).r; c *= 0.72 + 0.6 * cl;
-        vec2 m = vec2(a + 0.36, y - 0.40); float r = length(m), cr = texture2D(tNoise, m * 1.9 + 0.21).r; float disc = smoothstep(0.066, 0.061, r); c += uMoon * vec3(0.80, 0.88, 1.0) * (disc * (1.1 + 1.6 * smoothstep(0.35, 0.62, cr)) + 0.30 * exp(-r * 7.0) + 0.08 * exp(-r * 2.4)) * smoothstep(0.75, 0.42, cl * 0.8 + 0.1);
-        c += uGold * vec3(1.6, 0.86, 0.36) * exp(-pow(length(vec2(a + 0.55, (y - 0.5) * 1.2)) * 1.6, 2.0)) * 1.5;
+        vec2 m = vec2(a + 0.05, y - 0.19); float r = length(m), cr = texture2D(tNoise, m * 1.9 + 0.21).r; float disc = smoothstep(0.066, 0.061, r); c += uMoon * vec3(0.80, 0.88, 1.0) * (disc * (1.1 + 1.6 * smoothstep(0.35, 0.62, cr)) + 0.30 * exp(-r * 7.0) + 0.08 * exp(-r * 2.4)) * smoothstep(0.75, 0.42, cl * 0.8 + 0.1);
+        c += uGold * vec3(1.6, 0.86, 0.36) * exp(-pow(length(vec2(a + 0.36, (y - 0.30) * 1.2)) * 1.9, 2.0)) * 1.5;
         // roofs and trees across the yard
         float roof = 0.03 + 0.07 * step(0.45, fract(a * 1.3 + 0.2)) + 0.05 * abs(fract(a * 2.6) - 0.5) + 0.03 * texture2D(tNoise, vec2(a * 0.6, 0.3)).g, tree = 0.02 + 0.26 * smoothstep(0.42, 0.75, texture2D(tNoise, vec2(a * 0.35 + 0.1, 0.7)).r) * (0.8 + 0.4 * texture2D(tNoise, vec2(a, y) * 1.6).a);
         c = mix(c, uLow * mix(0.10, 0.045, uNight), smoothstep(0.02, -0.02, y - max(roof, tree))); vec2 wc = vec2(a * 16.0, y * 34.0), wi = floor(wc); vec3 h = h3(wi + 7.0); float lit = step(0.80, h.x) * step(y, roof - 0.02) * step(0.0, y + 0.06); vec2 wf = abs(fract(wc) - 0.5); c += lit * smoothstep(0.34, 0.28, max(wf.x * 1.4, wf.y)) * vec3(1.0, 0.62, 0.26) * uNight * 1.1 * h.y; return c;
@@ -83,11 +83,11 @@ function pane(): THREE.ShaderMaterial {
       void main(){ vec3 d = normalize(vW - uCamPos), D = drops(vP); vec3 r = d; r.xy -= D.xy * 0.42 * D.z; vec3 c = outside(normalize(r)); float mist = texture2D(tNoise, vP * 0.03).r; c = mix(c, (uMid + uLow) * 0.22, 0.10 + 0.18 * smoothstep(0.45, 0.75, mist) * (1.0 - D.z)); float hi = smoothstep(0.55, 0.95, dot(normalize(vec3(D.xy, 0.8)), normalize(vec3(-0.5, 0.7, 0.5)))) * D.z; c += hi * (uMid * 0.55 + uGold * vec3(1.0, 0.6, 0.3) * 0.5); c *= 1.0 - 0.35 * smoothstep(0.55, 0.95, length(D.xy)) * D.z; gl_FragColor = vec4(max(c, vec3(0.0)), 1.0); }` });
 }
 
-export interface Room { update(t: number, day: number, night: number): void }
+export interface Room { update(dt: number, t: number, day: number, night: number): void }
 /** Wall, window and sill, a shelf with a cabinet on it, and someone asleep in the window. All of it out of focus, none of it in the way: front faces only. */
 export function room(ctx: ArtContext, g: THREE.Group): Room {
-  const r = new THREE.Group(); r.name = 'room'; const Z = -33.5, X0 = -43, X1 = 5, Y0 = 3.2, Y1 = 50; const b = new Batch({ seed: 'room', ground: null, castShadow: false, ao: 0.7 });
-  const wall = skin(new THREE.MeshStandardMaterial({ color: '#33473f', roughness: 0.92 }), { key: 'wsWall', fragColor: /* glsl */`vec2 w = vWPos.xy; float n = texture2D(tNoise, w * 0.02).r; vec2 k = vec2(w.x / 5.0, w.y / 7.0); k.x += 0.5 * mod(floor(k.y), 2.0); vec2 f = fract(k) - 0.5; float a = atan(f.y * 1.4, f.x), rr = length(f * vec2(1.0, 1.4)); float leaf = smoothstep(0.03, 0.0, abs(rr - 0.24 - 0.09 * cos(a * 4.0)) - 0.012) + smoothstep(0.02, 0.0, rr - 0.05); diffuseColor.rgb *= 0.82 + 0.36 * n; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.55 + vec3(0.02, 0.018, 0.008), leaf * 0.55); if (w.y < 0.6) diffuseColor.rgb = vec3(0.13, 0.115, 0.095) * (0.85 + 0.3 * n);` });
+  const r = new THREE.Group(); r.name = 'room'; const Z = -33.5, X0 = -46, X1 = 2, Y0 = 3.2, Y1 = 50; const b = new Batch({ seed: 'room', ground: null, castShadow: false, ao: 0.7 });
+  const wall = skin(new THREE.MeshStandardMaterial({ color: '#4d6a5d', roughness: 0.92 }), { key: 'wsWall', fragColor: /* glsl */`vec2 w = vWPos.xy; float n = texture2D(tNoise, w * 0.02).r; vec2 k = vec2(w.x / 5.0, w.y / 7.0); k.x += 0.5 * mod(floor(k.y), 2.0); vec2 f = fract(k) - 0.5; float a = atan(f.y * 1.4, f.x), rr = length(f * vec2(1.0, 1.4)); float leaf = smoothstep(0.03, 0.0, abs(rr - 0.24 - 0.09 * cos(a * 4.0)) - 0.012) + smoothstep(0.02, 0.0, rr - 0.05); diffuseColor.rgb *= 0.82 + 0.36 * n; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.55 + vec3(0.02, 0.018, 0.008), leaf * 0.55); if (w.y < 0.6) diffuseColor.rgb = vec3(0.13, 0.115, 0.095) * (0.85 + 0.3 * n);` });
   const quad = (x0: number, x1: number, y0: number, y1: number, z: number, m: THREE.Material): THREE.Mesh => { const q = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), m); q.position.set((x0 + x1) / 2, (y0 + y1) / 2, z); return q; };
   const S = 130; r.add(quad(-S, X0 - 1, FLOOR, 95, Z, wall), quad(X1 + 1, S, FLOOR, 95, Z, wall), quad(X0 - 1, X1 + 1, FLOOR, Y0 - 1, Z, wall), quad(X0 - 1, X1 + 1, Y1 + 1, 95, Z, wall));
   const pm = pane(), P = 'wood.paint.new', w = '#e4dccb', cx = (X0 + X1) / 2, W = X1 - X0; r.add(quad(X0, X1, Y0, Y1, Z - 2.6, pm));
@@ -96,25 +96,25 @@ export function room(ctx: ArtContext, g: THREE.Group): Room {
   for (const s of [-1, 1]) for (const y of [18.4, 33.8]) b.add(box(W / 2 - 2, 0.9, 1.1, { bevel: 0.2 }), P, { at: [cx + (s * W) / 4, y, Z - 1.7], color: w }); for (const s of [-1, 1]) b.add(box(0.8, 46, 1.0, { bevel: 0.2 }), P, { at: [cx + (s * W) / 4, 26, Z - 1.7], color: w });
   b.add(box(W + 12, 1.5, 11.5, { bevel: 0.3 }), P, { at: [cx, 1.9, Z + 2.6], color: w }); b.add(box(W + 9, 2.4, 1.0, { bevel: 0.2 }), P, { at: [cx, 0.2, Z + 0.5], color: w }); b.add(box(0.9, 4.2, 1.1, { bevel: 0.25 }), 'brass', { at: [cx + 0.2, 24, Z + 0.5] }); b.add(tube([[cx, 23, Z + 1.0], [cx + 0.4, 21.5, Z + 2.0], [cx + 3.6, 20.9, Z + 2.2]], 0.42, { around: 10 }), 'brass');
   // the shelf, and on it a very small cabinet with twelve very small lights
-  const sx = 24, sy = 23.5; b.add(box(34, 1.1, 8.5, { bevel: 0.2 }), 'wood.walnut', { at: [sx + 6, sy, Z + 4.4] }); for (const x of [-7, 19]) b.add(box(0.9, 6, 6, { bevel: 0.2 }), 'wood.walnut', { at: [sx + x, sy - 3.4, Z + 3.2] });
-  cabinet(b, [sx - 1.5, sy + 0.55, Z + 4.6]); const cols = ['#5b2f28', '#33473f', '#8a6a35', '#2c3a55', '#6b2f33', '#b9a98a', '#3b4a3a', '#7a4a2a']; let bx = sx + 7.6; for (let k = 0; k < 9; k++) { const t = b.rng.range(1.0, 2.1), h = b.rng.range(7, 10.5); b.add(box(t, h, 6.4, { bevel: 0.12 }), 'linen', { at: [bx + t / 2, sy + 0.55 + h / 2, Z + 3.9], color: cols[k % 8], rot: [0, 0, k === 8 ? -0.22 : 0] }); bx += t + 0.08; }
-  const built = b.build(); r.add(built.group); const cat = theCat(); cat.group.position.set(-20.5, 2.6, Z + 3.4); r.add(cat.group);
+  const sx = 23, sy = 4.6; b.add(box(35, 1.1, 8.5, { bevel: 0.2 }), 'wood.walnut', { at: [sx, sy, Z + 4.4] }); for (const x of [-13, 13]) b.add(box(0.9, 6, 6, { bevel: 0.2 }), 'wood.walnut', { at: [sx + x, sy - 3.4, Z + 3.2] });
+  cabinet(b, [11.6, sy + 0.55, Z + 4.8], 0.84); const cols = ['#5b2f28', '#33473f', '#8a6a35', '#2c3a55', '#6b2f33', '#b9a98a', '#3b4a3a', '#7a4a2a']; let bx = 18.6; for (let k = 0; k < 14; k++) { const t = b.rng.range(1.0, 2.1), h = b.rng.range(7, 11.5); b.add(box(t, h, 6.4, { bevel: 0.12 }), 'linen', { at: [bx + t / 2, sy + 0.55 + h / 2, Z + 3.9], color: cols[(k * 5) % 8], rot: [0, 0, k === 8 ? -0.2 : 0] }); bx += t + (k === 8 ? 1.4 : 0.08); }
+  theCat(b, [-20.5, 2.6, Z + 3.4]); const built = b.build(); r.add(built.group);
   r.traverse((o) => { o.userData.noFit = true; o.castShadow = false; }); g.add(r); built.install(ctx.engine);
-  return { update(t, day, night) { pm.uniforms.uMoon.value = Math.max(0, night * 1.25 - 0.25); pm.uniforms.uGold.value = Math.max(0, 1 - day * 3.2) + Math.max(0, (day - 0.93) / 0.07) * 0.55; cat.update(t, night); } };
+  return { update(dt, t, day, night) { built.update(dt, t, night); pm.uniforms.uMoon.value = Math.max(0, night * 1.25 - 0.25); pm.uniforms.uGold.value = Math.max(0, 1 - day * 3.2) + Math.max(0, (day - 0.93) / 0.07) * 0.55; } };
 }
 
 /** The shadow of the window bars on the desk: the real bars, slid along the light to just in front of it (the shadow frustum hugs the desk). */
 export function bars(g: THREE.Group): { update(sun: THREE.Vector3, on: boolean): void } {
-  const geo: THREE.BufferGeometry[] = []; const add = (w: number, h: number, x: number, y: number): void => { geo.push(new THREE.PlaneGeometry(w, h).translate(x, y, -33)); }; for (const x of [-70, -44.5, -19, 6.5, 32]) add(2.0, 130, x, 50); for (const x of [-57, -31.7, -6.3, 19.2]) add(0.8, 130, x, 50); for (const y of [2, 18.4, 34, 50, 66, 82]) add(150, 0.9, -19, y);
+  const geo: THREE.BufferGeometry[] = []; const add = (w: number, h: number, x: number, y: number): void => { geo.push(new THREE.PlaneGeometry(w, h).translate(x, y, -33)); }; for (const x of [-70, -44.5, -19, 6.5, 32]) add(2.0, 130, x, 50); for (const y of [2, 18.4, 34, 50, 66, 82]) add(150, 0.9, -19, y);
   const P: number[] = [], I: number[] = []; for (const q of geo) { const o = P.length / 3; P.push(...(q.attributes.position.array as Float32Array)); for (const i of q.index!.array) I.push(i + o); q.dispose(); } const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); m.setIndex(I);
   const o = new THREE.Mesh(m, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); o.layers.set(LAYER.SHADOW); o.castShadow = true; o.frustumCulled = false; o.matrixAutoUpdate = false; o.userData.noFit = true; o.name = 'window-bars'; g.add(o);
   return { update(d, on) { o.visible = on; if (!on) return; const D = Math.abs(d.x) * 30 + d.y * 17 + Math.abs(d.z) * 26 + 1.5; o.matrix.set(1 - d.x * d.x, -d.x * d.y, -d.x * d.z, d.x * D, -d.y * d.x, 1 - d.y * d.y, -d.y * d.z, d.y * D, -d.z * d.x, -d.z * d.y, 1 - d.z * d.z, d.z * D, 0, 0, 0, 1); o.matrixWorldNeedsUpdate = true; } };
 }
 
 /** twelve windows, twelve weathers */
-function cabinet(b: Batch, at: V3): void {
+function cabinet(b: Batch, at: V3, k: number): void {
   const C = ['#ffd08a', '#ffe08a', '#ffb060', '#7dffc8', '#ffb7d0', '#7fe6c8', '#ffc074', '#ff9a50', '#ff6a30', '#58c8ff', '#ffd8c0', '#ffc27a']; const W = 11, H = 11.4, D = 3.8;
-  b.at(at, 0.12, () => {
+  b.within(new THREE.Matrix4().makeRotationY(0.12).scale(new THREE.Vector3(k, k, k)).setPosition(...at), () => {
     b.add(box(W + 1.2, 0.7, D + 0.9, { bevel: 0.15 }), 'wood.walnut', { at: [0, 0.35, 0] }); b.add(box(W + 1.2, 0.7, D + 0.9, { bevel: 0.15 }), 'wood.walnut', { at: [0, H + 1.0, 0] }); b.add(lathe([[0, 0], [3.6, 0], [3.0, 0.7], [0, 1.5]], 4), 'wood.walnut', { at: [0, H + 1.3, 0], rot: Math.PI / 4, scale: [1.7, 1, 0.7] }); b.add(box(W, H, 0.3), 'wood.dark', { at: [0, H / 2 + 0.7, -D / 2] });
     for (const x of [-W / 2, W / 2]) b.add(box(0.5, H, D), 'wood.walnut', { at: [x, H / 2 + 0.7, 0] }); for (let j = 1; j < 3; j++) b.add(box(W, 0.22, D), 'brass', { at: [0, 0.7 + (H * j) / 3, 0] });
     for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 2.6, y = 0.9 + ((2 - j) * H) / 3, c = C[j * 4 + i]; b.add(box(2.1, 0.35, 2.2, { bevel: 0.06 }), 'wood.walnut', { at: [x, y + 0.1, 0.2] }); b.add(lathe([[0, 0], [0.7, 0], [0.5, 0.5 + 0.3 * ((i * 7 + j) % 3)], [0.14, 1.5 + 0.35 * ((i + j) % 3)], [0, 1.7]], 9), 'matte', { at: [x + (((i * 5 + j) % 3) - 1) * 0.3, y + 0.25, 0], color: ['#4a6a4a', '#6a5a48', '#54606e'][(i + j) % 3] }); b.add(ball(0.24, 8), 'glow.always', { at: [x + 0.35, y + 0.95, 0.75], color: c }); b.add(box(2.3, 2.7, 0.05), 'glow.paper', { at: [x, y + 1.6, -1.6], color: c }); }
@@ -123,7 +123,7 @@ function cabinet(b: Batch, at: V3): void {
 }
 
 /** Curled up in the window since page one. Thirty centimetres of indifference. */
-function theCat(): { group: THREE.Group; update(t: number, night: number): void } {
+function theCat(b: Batch, at: V3): void {
   const f = (x: number, y: number, z: number): number => {
     let d = ell(x, y, z, [2.2, 4.6, -0.4], [8.6, 4.9, 4.4]); d = smin(d, ell(x, y, z, [7.0, 4.3, 0.2], [5.0, 4.6, 4.4]), 2.2); // body, haunch
     d = smin(d, ell(x, y, z, [-6.6, 3.5, 1.6], [3.1, 2.75, 3.0]), 1.2); d = smin(d, ell(x, y, z, [-7.4, 2.7, 3.8], [1.5, 1.15, 1.5]), 0.8); // head, muzzle
@@ -131,10 +131,10 @@ function theCat(): { group: THREE.Group; update(t: number, night: number): void 
     d = smin(d, cap(x, y, z, [-2.5, 1.1, 3.6], [-7.8, 0.95, 4.6], 1.25, 1.0), 0.6); // paw under the chin
     let px = 11.2, py = 1.4, pz = 0.4; for (let i = 1; i <= 7; i++) { const a = 0.35 + i * 0.27, nx = 2.0 + Math.cos(a) * 9.6, nz = Math.sin(a) * 5.4; d = smin(d, cap(x, y, z, [px, py, pz], [nx, 1.2, nz], 1.25, 1.2), 0.4); px = nx; py = 1.2; pz = nz; } return Math.max(d, -y);
   };
-  const g = clay(f, [-11, -0.4, -6], [13.5, 10.5, 8], 0.42).toBuffer(); const br = { value: 0 }, m = skin(new THREE.MeshStandardMaterial({ color: '#57514b', roughness: 0.95 }), { key: 'wsCat', uniforms: { uBr: br }, vertexPars: 'uniform float uBr; varying vec3 vC;', vertexPos: 'vC = position; transformed += normal * uBr * smoothstep(-3.0, 3.0, position.x) * smoothstep(1.0, 6.0, position.y);', fragPars: 'varying vec3 vC;',
-    fragColor: 'float st = sin(vC.x * 1.5 + 2.2 * texture2D(tNoise, vC.xy * 0.03).r * 4.0 + vC.y * 0.25); float fu = texture2D(tNoise, vec2(vC.x * 0.5 + vC.z * 0.3, vC.y * 0.12)).b; diffuseColor.rgb *= mix(1.0, 0.45, smoothstep(0.1, 0.7, st) * smoothstep(1.4, 3.0, vC.y)); diffuseColor.rgb *= 0.7 + 0.6 * fu; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.50, 0.44), smoothstep(1.7, 0.8, vC.y) * step(1.8, vC.z) * step(vC.x, -1.0));', fragLight: 'float fr_ = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5); reflectedLight.indirectDiffuse *= 1.0 + 3.0 * fr_; reflectedLight.directDiffuse *= 1.0 + 2.0 * fr_;' });
-  const body = new THREE.Mesh(g, m), group = new THREE.Group(); group.add(body); const eye = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 1.0, 0.28).multiplyScalar(2.2) }), eg = new THREE.SphereGeometry(0.42, 12, 8), eyes = [-1, 1].map((s) => { const e = new THREE.Mesh(eg, eye); e.position.set(-6.75 + s * 1.05, 3.75, 4.25 - Math.abs(s) * 0.0); e.scale.set(1, 0.02, 0.5); group.add(e); return e; });
-  return { group, update(t, night) { br.value = 0.16 + 0.16 * Math.sin(t * 1.15); const blink = Math.sin(t * 0.21) > 0.55 && night > 0.8 ? 1 : 0, w = Math.max(0, Math.min(1, (Math.sin(t * 0.21) - 0.55) * 6)) * blink * (Math.sin(t * 3.1 + Math.sin(t)) > 0.985 ? 0 : 1); eyes.forEach((e) => { e.scale.y = 0.02 + 0.55 * w; e.visible = w > 0.02; }); } };
+  const g = clay(f, [-11, -0.4, -6], [13.5, 10.5, 8], 0.42).paint((x, y, z) => { if (y < 1.5 && z > 1.8 && x < -1) return [2.6, 2.4, 2.1]; const st = Math.sin(x * 1.5 + 1.7 * Math.sin(y * 0.8 + x * 0.31) + y * 0.25), k = Math.max(0, Math.min(1, (st - 0.1) * 1.8)) * Math.min(1, Math.max(0, (y - 1.4) * 0.7)); return [1 - 0.55 * k, 1 - 0.57 * k, 1 - 0.6 * k]; });
+  b.node('cat', at, 0, (q) => q.add(g, 'felt', { color: '#5d564f', jitter: 0 }), (o, t) => { o.scale.y = 1.012 + 0.014 * Math.sin(t * 1.15); });
+  // once in a while, at night, it turns out not to be asleep
+  for (const s of [-1, 1]) b.node('eye' + s, [at[0] - 6.75 + s * 1.05, at[1] + 3.75, at[2] + 4.25], 0, (q) => q.add(ball(0.42, 12), 'glow.always', { color: '#d8f04a' }), (o, t, _dt, night) => { const w = night > 0.8 ? Math.max(0, Math.min(1, (Math.sin(t * 0.21) - 0.55) * 6)) * (Math.sin(t * 3.1 + Math.sin(t)) > 0.985 ? 0 : 1) : 0; o.scale.set(1, 0.02 + 0.55 * w, 0.5); o.visible = w > 0.02; });
 }
 
 export function desk(g: THREE.Group, b: Batch): void {

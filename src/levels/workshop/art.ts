@@ -24,14 +24,14 @@ export const buildArt: ArtBuilder = async (ctx) => {
   desk(group, b); const shade = bars(group); const view = room(ctx, group); cuttingMat(ctx, group); await breathe();
   const leaves = new Leaves(), foil = new Foil(); atlas(ctx, group, b, leaves); await breathe(); closedBooks(ctx, group, b, leaves, foil); group.add(leaves.mesh(), foil.mesh());
   const tape = tailorsTape(ctx, group, b); steelRuler(group, b, rng.fork('steel')); foldingRule(group, b, rng.fork('fold')); wedge(b); maskingTape(group, rng.fork('mask')); await breathe();
-  const rig = lamp(ctx, group, b); thirteenth(b); const sheet = new Sheet(2048), places = props(b, sheet, rng.fork('props')); await breathe();
+  const rig = lamp(ctx, group, b); thirteenth(b); const hi = ctx.quality.name === 'high' || ctx.quality.name === 'ultra', sheet = new Sheet(hi ? 3072 : 2048, hi ? 1.2 : 0.8), places = props(b, sheet, rng.fork('props')); await breathe();
   const moths = specimens(ctx, group, b, sheet), tubeOf = glue(ctx, group, b), fire = flame(ctx, group, places.flame); spectacles(group, b); pigment(ctx, group, b, sheet); steam(ctx, group, places.steam); coffeeTop(group); tug(b); group.add(sheet.mesh('labels')); await breathe();
   const built = b.build(); group.add(built.group); built.install(engine); const pull = built.nodes.tug, home = pull.position.clone(), moving = [moths, tubeOf, fire]; tubeOf.puddle(0.35, 0);
   let key = false;
   return {
     group, atmosphere: HOURS, wind: { dir: 200, strength: 0.05, gust: 0.1 },
     update(dt, t, day, night) {
-      engine.backdrop.setFootprint(30, 26, 2.2, FLOOR, 13, 34); built.update(dt, t, night); view.update(t, day, night); rig.update(t, night); for (const m of moving) m.update(dt, t);
+      engine.backdrop.setFootprint(30, 26, 2.2, FLOOR, 13, 34); built.update(dt, t, night); view.update(dt, t, day, night); rig.update(t, night); for (const m of moving) m.update(dt, t);
       shade.update(U.uSunDir.value, night < 0.82); const k = night > 0.82; if (k !== key) { key = k; rig.asKey(k); }
     },
     onMech(i, phase, p) {
@@ -42,9 +42,9 @@ export const buildArt: ArtBuilder = async (ctx) => {
     onLamp(hp, age) { rig.health(hp, age); },
     dispose() { built.dispose(); },
     beauty: [
-      { pos: [-13, 15, 44], look: [2, 1.5, -5], fov: 32, day: 0.45, aperture: 0.8 },
-      { pos: [-13.5, 1.6, 13], look: [8, 2.6, -8], fov: 36, day: 0.12, aperture: 1.2 },
-      { pos: [2, 6, 2], look: [15, 2.2, -14], fov: 30, day: 0.8, aperture: 1.1 },
+      { pos: [-15, 11.5, 45], look: [4, 4.2, -8], fov: 34, day: 0.42, aperture: 0.8 },
+      { pos: [-1.2, 1.5, 17.2], look: [11.5, 2.6, -6], fov: 34, day: 0.24, focus: 11, aperture: 1.2 },
+      { pos: [6.8, 3.2, -5.2], look: [14.2, 2.0, -14.8], fov: 30, day: 0.84, aperture: 1.0 },
     ],
   };
 };

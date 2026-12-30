@@ -97,7 +97,7 @@ export function paperMat(map: THREE.Texture, o: { rough?: number; tooth?: number
     fragPars: `uniform vec2 uTooth; ${o.metal ? 'uniform sampler2D tFoil; varying vec2 vFoil;' : ''} vec2 wsG(vec2 p){ float e = 0.004; float a = texture2D(tNoise, p).g, b = texture2D(tNoise, p + vec2(e, 0.0)).g, c = texture2D(tNoise, p + vec2(0.0, e)).g; return vec2(b - a, c - a); }`,
     fragColor: o.metal ? 'float fa = texture2D(tFoil, vFoil).a; float ww = texture2D(tNoise, vWPos.xz * 0.9 + vWPos.y).g; diffuseColor.a = smoothstep(0.35, 0.65, fa) * smoothstep(0.24, 0.34, ww); if (diffuseColor.a < 0.02) discard;' : 'float fb = texture2D(tNoise, vWPos.xz * 1.7 + vWPos.y * 0.7).g; diffuseColor.rgb *= 1.0 + (fb - 0.5) * 0.09 * uTooth.x;',
     fragRough: 'roughnessFactor *= 0.92 + 0.16 * texture2D(tNoise, vWPos.xz * 0.6).r;',
-    fragNormal: 'vec2 g_ = wsG(vWPos.xz * 1.1 + vWPos.y * 0.31) * uTooth.x * 0.55; normal = normalize(normal + (viewMatrix * vec4(g_.x, 0.0, g_.y, 0.0)).xyz);',
+    fragNormal: 'vec2 g_ = wsG(vWPos.xz * 1.1 + vWPos.y * 0.31) * uTooth.x * 0.26; normal = normalize(normal + (viewMatrix * vec4(g_.x, 0.0, g_.y, 0.0)).xyz);',
     fragLight: o.through ? 'reflectedLight.directDiffuse += diffuseColor.rgb * diffuseColor.rgb * uSunColor * saturate(-dot(normal, (viewMatrix * vec4(uSunDir, 0.0)).xyz)) * uTooth.y * 0.32;' : undefined };
   return skin(m, patch);
 }
@@ -119,7 +119,7 @@ export function lineMat(map: THREE.Texture, o: LinePrint, extra: Record<string, 
       #endif
 `,
     fragPars: /* glsl */`uniform sampler2D tLine; uniform vec3 uBase, uInkA, uInkB, uStain; varying vec2 vUvL, vPL; vec3 gL; float gBump; vec2 gSlope;
-      float crisp(float v){ float w = clamp(fwidth(v) * 0.75, 0.04, 0.5); return smoothstep(0.5 - w, 0.5 + w, v); }
+      float crisp(float v){ vec2 px_ = fwidth(vUvL) * vec2(textureSize(tLine, 0)); float far_ = smoothstep(0.7, 1.6, max(px_.x, px_.y)), w = clamp(fwidth(v) * 0.75, 0.04, 0.5); return mix(smoothstep(0.5 - w, 0.5 + w, v), min(1.0, v * 1.25), far_); }
       float gridL(float x, float wid){ float f = abs(fract(x - 0.5) - 0.5), w = fwidth(x); return (1.0 - smoothstep(wid - w, wid + w, f)) * min(1.0, wid * 2.2 / max(w, 1e-5)); }`,
     fragColor: /* glsl */`vec4 q = texture2D(tLine, vUvL); vec2 wp = vPL; float n0 = texture2D(tNoise, wp * 0.043).r, n1 = texture2D(tNoise, wp * 0.21 + 0.3).g, n2 = texture2D(tNoise, wp * 0.93).g; gBump = 0.0; gSlope = vec2(0.0); vec3 col = uBase; float a = crisp(q.r), b = crisp(q.g), wr = 0.0;
       #if WS_KIND == 0
@@ -129,10 +129,10 @@ export function lineMat(map: THREE.Texture, o: LinePrint, extra: Record<string, 
         float br = texture2D(tNoise, vec2(wp.x * 0.022, wp.y * 1.9)).b, br2 = texture2D(tNoise, vec2(wp.x * 0.07, wp.y * 7.0)).b; col *= 0.86 + 0.22 * br + 0.1 * br2; wr = smoothstep(0.62, 0.8, n1) * 0.35; col = mix(col, uInkA, a * (1.0 - wr)); col = mix(col, uInkB, b * (1.0 - wr)); float sm = smoothstep(0.5, 0.75, n0); col *= 1.0 - 0.12 * sm; col = mix(col, uStain, q.b * 0.8); gBump = max(a, b) * 0.6; gSlope = vec2(0.0, (br2 - 0.5) * 0.22); gL = vec3(sm, max(a, b), q.b);
       #elif WS_KIND == 2
         float cell = ${CM.toFixed(4)}; vec2 g = (wp + vec2(20.3125, 14.0625)) / cell; float fine = max(gridL(g.x, 0.018), gridL(g.y, 0.018)), bold = max(gridL(g.x / 5.0, 0.0085), gridL(g.y / 5.0, 0.0085)); vec2 e = abs(wp) - vec2(20.3125, 14.0625); float inside = step(max(e.x, e.y), 0.02);
-        float frame = (1.0 - smoothstep(0.02, 0.02 + fwidth(wp.x) + fwidth(wp.y), abs(max(e.x, e.y)))); float pr = max(max(fine * 0.42, bold * 0.85) * inside, max(frame, a));
+        float frame = (1.0 - smoothstep(0.02, 0.02 + fwidth(wp.x) + fwidth(wp.y), abs(max(e.x, e.y)))); float pr = max(max(fine * 0.62, bold * 0.80) * inside, max(frame, a));
         wr = smoothstep(0.42, 0.72, n0 * 0.55 + n1 * 0.35 + q.b * 0.35); pr *= 1.0 - 0.78 * wr; pr *= 0.78 + 0.3 * n2; float cut = b; col *= 0.9 + 0.2 * n0 + 0.06 * (n2 - 0.5); col = mix(col, uStain, 0.22 * smoothstep(0.5, 0.8, n1) * wr); col = mix(col, uInkA, clamp(pr, 0.0, 1.0)); col = mix(col, uInkB, cut * 0.75); gBump = -cut; float pb = texture2D(tNoise, wp * 2.9).a; gSlope = (vec2(texture2D(tNoise, wp * 2.9 + vec2(0.012, 0.0)).a, texture2D(tNoise, wp * 2.9 + vec2(0.0, 0.012)).a) - pb) * 1.1; gL = vec3(wr, cut, pr);
       #else
-        float gr = texture2D(tNoise, vec2(wp.x * 0.03, wp.y * 0.55)).b, gr2 = texture2D(tNoise, vec2(wp.x * 0.10, wp.y * 2.6)).b; wr = smoothstep(0.46, 0.72, n0 * 0.5 + n1 * 0.3 + q.b * 0.6); vec3 wood = uStain * (0.72 + 0.35 * gr + 0.25 * gr2); a *= 1.0 - wr * 0.9; b *= 1.0 - wr * 0.9; col *= 0.93 + 0.1 * gr2; col = mix(col, uInkA, a); col = mix(col, uInkB, b); col = mix(col, wood, wr * 0.85); gL = vec3(wr, 0.0, 0.0); gSlope = vec2(0.0, (gr2 - 0.5) * 0.3);
+        float gr = texture2D(tNoise, vec2(wp.x * 0.03, wp.y * 0.55)).b, gr2 = texture2D(tNoise, vec2(wp.x * 0.10, wp.y * 2.6)).b; wr = smoothstep(0.66, 0.92, n0 * 0.5 + n1 * 0.3 + q.b * 0.6); vec3 wood = uStain * (0.72 + 0.35 * gr + 0.25 * gr2); a *= 1.0 - wr * 0.9; b *= 1.0 - wr * 0.9; col *= 0.93 + 0.1 * gr2; col = mix(col, uInkA, a); col = mix(col, uInkB, b); col = mix(col, wood, wr * 0.85); gL = vec3(wr, 0.0, 0.0); gSlope = vec2(0.0, (gr2 - 0.5) * 0.3);
       #endif
       diffuseColor.rgb = col;`,
     fragRough: /* glsl */`

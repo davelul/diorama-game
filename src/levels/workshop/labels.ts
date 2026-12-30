@@ -6,12 +6,12 @@ import { canvas, paperMat, texture, type Ctx } from './print';
 export interface Area { u0: number; v0: number; u1: number; v1: number }
 export class Sheet {
   private cv: HTMLCanvasElement; private c: Ctx; private rows: { y: number; h: number; x: number }[] = []; private top = 0; private P: number[] = []; private N: number[] = []; private UV: number[] = []; private I: number[] = [];
-  constructor(readonly S = 2048, readonly o: Parameters<typeof paperMat>[1] = { cut: true, rough: 0.7 }) { [this.cv, this.c] = canvas(S, S); }
+  constructor(readonly S = 2048, readonly k = 1, readonly o: Parameters<typeof paperMat>[1] = { cut: true, rough: 0.7 }) { [this.cv, this.c] = canvas(S, S); }
   /** draw something w × h px; returns where it is on the sheet */
   area(w: number, h: number, draw: (c: Ctx, w: number, h: number) => void): Area {
-    w = Math.round(w); h = Math.round(h); const S = this.S; let r = this.rows.filter((q) => q.h >= h && q.h < h * 1.7 + 40 && q.x + w <= S).sort((p, q) => p.h - q.h)[0];
+    const k = this.k, W = w, H = h; w = Math.round(w * k); h = Math.round(h * k); const S = this.S; let r = this.rows.filter((q) => q.h >= h && q.h < h * 1.7 + 40 && q.x + w <= S).sort((p, q) => p.h - q.h)[0];
     if (!r) { if (this.top + h <= S) { this.rows.push((r = { y: this.top, h, x: 0 })); this.top += h + 8; } else { r = this.rows.filter((q) => q.h >= h && q.x + w <= S)[0]; if (!r) { console.warn('[workshop] label sheet full'); r = { y: 0, h, x: 0 }; } } }
-    const c = this.c, x = r.x, y = r.y; r.x += w + 8; c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); draw(c, w, h); c.restore(); return { u0: (x + 0.5) / S, v0: 1 - (y + h - 0.5) / S, u1: (x + w - 0.5) / S, v1: 1 - (y + 0.5) / S };
+    const c = this.c, x = r.x, y = r.y; r.x += w + 8; c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); c.scale(w / W, h / H); draw(c, W, H); c.restore(); return { u0: (x + 0.5) / S, v0: 1 - (y + h - 0.5) / S, u1: (x + w - 0.5) / S, v1: 1 - (y + 0.5) / S };
   }
   /** any surface: f(u, v) with v = 0 at the bottom of the picture */
   patch(a: Area, nu: number, nv: number, f: (u: number, v: number) => V3, m?: THREE.Matrix4): void {
