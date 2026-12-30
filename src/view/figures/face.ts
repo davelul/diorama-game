@@ -7,7 +7,7 @@ import { detail } from '@/core/detail';
 
 export const EYE = { open: 0, determined: 1, surprised: 2, half: 3, closed: 4, happy: 5, squeeze: 6, sad: 7 } as const;
 export const MOUTH = { neutral: 0, smile: 1, laugh: 2, oh: 3, tight: 4, grin: 5, shout: 6, sad: 7 } as const;
-export type Expression = 'neutral' | 'focused' | 'happy' | 'joy' | 'surprised' | 'determined' | 'shout' | 'sad' | 'effort' | 'proud' | 'cool' | 'smirk';
+export type Expression = 'hurt' | 'dizzy' | 'neutral' | 'focused' | 'happy' | 'joy' | 'surprised' | 'determined' | 'shout' | 'sad' | 'effort' | 'proud' | 'cool' | 'smirk';
 interface Look { eye: keyof typeof EYE; mouth: keyof typeof MOUTH; /** brows: raised (+) and tilted, + = angry */ lift: number; tilt: number; /** size of the iris */ iris: number; blush: number }
 export const EXPRESSIONS: Record<Expression, Look> = {
   neutral: { eye: 'open', mouth: 'neutral', lift: 0, tilt: 0, iris: 1, blush: 0.35 },
@@ -21,6 +21,8 @@ export const EXPRESSIONS: Record<Expression, Look> = {
   effort: { eye: 'squeeze', mouth: 'grin', lift: -0.020, tilt: 0.40, iris: 1, blush: 0.6 },
   proud: { eye: 'happy', mouth: 'smile', lift: 0.016, tilt: -0.04, iris: 1, blush: 0.8 },
   smirk: { eye: 'open', mouth: 'grin', lift: -0.004, tilt: 0.16, iris: 1, blush: 0.5 },
+  hurt: { eye: 'squeeze', mouth: 'oh', lift: 0.006, tilt: 0.30, iris: 1, blush: 0.7 },
+  dizzy: { eye: 'closed', mouth: 'oh', lift: 0.016, tilt: -0.30, iris: 1, blush: 0.6 },
   cool: { eye: 'half', mouth: 'smile', lift: 0.004, tilt: 0.06, iris: 1, blush: 0.4 },
 };
 

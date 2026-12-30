@@ -29,7 +29,8 @@ const CHAINS: ChainDef[] = [
   { name: 'scarfA', parent: 'chest', pts: [[-0.070, SC, -0.120], [-0.100, SC - 0.075, -0.205], [-0.120, SC - 0.185, -0.245], [-0.130, SC - 0.305, -0.255], [-0.135, SC - 0.420, -0.245]], hz: 1.35, damp: 0.30, lag: 0.085, max: 1.15, hang: 0.3, wave: 0.07, soft: 0.88 },
   { name: 'scarfB', parent: 'chest', pts: [[-0.020, SC, -0.130], [0.010, SC - 0.090, -0.205], [0.030, SC - 0.190, -0.230], [0.040, SC - 0.290, -0.225]], hz: 1.5, damp: 0.30, lag: 0.080, max: 1.15, hang: 0.3, wave: 0.07, soft: 0.88 },
 ];
-function build(b: FigureBuilder, d: Dims): void {
+/** everything but what he carries */
+export function flintBody(b: FigureBuilder, d: Dims): void {
   head(b, d, { skin: FACE.skin.base, cheek: 0.226, skull: 0.240, jaw: 0.066 });
   // ---- hair: a bonfire. Every lock starts dark red and ends in flame
   const c: P3 = [0, 0.27, -0.02], R = { root: 1.0, belly: 0.16, th: 0.55 }, top: LockDef[] = [
@@ -64,11 +65,14 @@ function build(b: FigureBuilder, d: Dims): void {
   b.add(tube([[0, -0.030, 0.128], [0.100, -0.028, 0.088], [0.134, -0.012, 0.0], [0.096, 0.004, -0.092], [0, 0.012, -0.124], [-0.096, 0.004, -0.092], [-0.134, -0.012, 0.0], [-0.100, -0.030, 0.088], [0, -0.036, 0.130]], (t) => 0.043 + 0.006 * Math.sin(t * 40), 7, 20, 0.95, [0, 1, 0]), { bone: 'chest', abs: true, at: [0, d.neckY + 0.002, 0], mat: M.cloth, tint: true, ao: 'body', aoMul: 0.6 }); b.add(ball(0.044, 7, 1, 0.8), { bone: 'chest', abs: true, at: [-0.050, SC + 0.008, -0.126], mat: M.cloth, tint: true, ao: '' });
   ribbon(b, 'scarfA', 4, CHAINS[2].pts, (t) => 0.034 + 0.028 * t, { mat: M.cloth, tint: true, ao: '', side: [1, 0, 0.1], cut: 0.20, nv: 9, pat: 'stripes', pal: 'cream', uv: (_p, u, v) => [u, v > 0.80 ? 0.5 + (v - 0.80) * 1.0 : 0.12] });
   ribbon(b, 'scarfB', 3, CHAINS[3].pts, (t) => 0.032 + 0.024 * t, { mat: M.cloth, tint: true, color: '#e6e0e8', ao: '', side: [1, 0, -0.1], cut: 0.20, nv: 7 });
+  props(b, d);
+}
+function build(b: FigureBuilder, d: Dims): void {
+  flintBody(b, d);
   // ---- bow: a branch from last night's fire, still glowing at both ends
   bowLimbs(b, W, { mat: M.darkwood, color: (_p, _u, v) => (v > 0.90 ? '#ffb23c' : v > 0.80 ? '#ff6a1e' : '#43323c'), pts: [[0, 0, 0.004], [0, 0.09, 0.030], [0, 0.20, 0.016], [0, 0.32, -0.052], [0, 0.42, -0.112], [0.01, 0.52, -0.088]], r: (t) => lerp(0.030, 0.010, t) + 0.004 * Math.sin(t * 17), flat: 0.85, steps: 13, pat: 'wood', pal: 'orange' });
   b.add(lathe([[0.026, -0.060], [0.034, -0.052, 0], [0.034, 0.052, 0], [0.026, 0.060]], 8), { bone: 'bow', at: [0, 0, 0.010], mat: M.cloth, tint: true, ao: '' });
   strings(b, 0.0055, '#ffd9a0'); arrow(b, 'arrow', { tip: 'match', tint: true, len: 0.47, r: 0.011, shaft: WOOD });
-  props(b, d);
 }
 const curl = track([0, 0], [0.30, 1, 'io'], [0.50, 1.05], [0.60, -0.55, 'out'], [0.80, -0.55], [0.98, 0]);
 export const flint: HeroSpec = {

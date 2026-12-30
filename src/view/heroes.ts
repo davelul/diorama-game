@@ -15,7 +15,7 @@ import type { ViewCtx, ViewSystem } from './types';
 /** Heroes are drawn larger than the rules think they are: they must be the first thing the eye finds. */
 export const HERO_SCALE = 1.35;
 const P = new THREE.Vector3();
-/** modelling per quality, 1 = as fine as on the shelf */ const COARSE: Record<string, number> = { low: 1.7, medium: 1.2 };
+/** modelling per quality, 1 = as fine as on the shelf */ export const COARSE: Record<string, number> = { low: 1.7, medium: 1.2 };
 /** quick runs fill empty seats with these; they need no name label */
 const isBot = (h: Hero): boolean => /^Bot \d+$/.test(h.name);
 export const makeHero = (hero: HeroId, color: THREE.ColorRepresentation): HeroFigure => new HeroFigure(heroes[hero], color, { bones: charmBones(hero, heroes[hero].dims), build: buildCharms, key: '+charms' + detail.name, low: true, coarse: COARSE[detail.name] ?? 1, scale: HERO_SCALE });

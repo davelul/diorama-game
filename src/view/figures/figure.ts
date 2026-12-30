@@ -30,7 +30,7 @@ export interface Style {
   cycle: number; stride: number; lift: number; bounce: number; lean: number; width: number; sway: number;
   stance: number /* idle feet half width */; limp?: number;
 }
-export type PerfName = 'q' | 'r' | 'mend' | 'cheer' | 'build' | 'startle' | 'victory' | 'defeat' | 'hello';
+export type PerfName = 'q' | 'r' | 'mend' | 'cheer' | 'build' | 'startle' | 'victory' | 'defeat' | 'hello' | /** where figures can be hurt: a blow (`dir` = the way it pushes), flat on the back until told to stop, up again */ 'hurt' | 'fall' | 'rise';
 interface Perf { dur: number; run(p: Pose, t: number, f: HeroFigure): void; in?: number; out?: number; /** ends only when told to */ hold?: boolean }
 export interface HeroSpec {
   id: string; name: string; dims: Dims; weapon: WeaponDef; style: Style; face: FaceStyle;
@@ -94,7 +94,7 @@ export class HeroFigure {
   /** squash & stretch */ readonly sq = new Springy(1, 3.3, 0.42);
   /** how the body leans into speeding up and stopping */ private leanF = new Springy(0, 2.2, 0.45); private leanS = new Springy(0, 2.2, 0.5); private spd = 0;
   private foot = [{ x: 0, z: 0, yaw: 0, t: 1, fx: 0, fz: 0, fy: 0 }, { x: 0, z: 0, yaw: 0, t: 1, fx: 0, fz: 0, fy: 0 }]; private feetLive = false;
-  perf: { name: PerfName; t: number; t0: number; dur: number } | null = null; private startT = 9; private startDir = 0;
+  perf: { name: PerfName; t: number; t0: number; dur: number } | null = null; private startT = 9; private startDir = 0; private hurtT = 9; private hurtDir = 0;
   private prev = new THREE.Matrix4(); private hasPrev = false; readonly frame: FrameDelta = { m: new THREE.Matrix4(), q: new THREE.Quaternion(), teleport: true };
   readonly rootVel = X(); private lastPos = X();
   /** step callback: world position of a foot plant */
@@ -126,8 +126,8 @@ export class HeroFigure {
   }
   setColor(col: THREE.ColorRepresentation): void { this.uniforms.uPlayer.value.set(col); }
   play(name: PerfName, dir = 0): void {
-    const now = this.perf; if (name === 'startle') { this.startT = 0; this.startDir = dir; this.kick(1.6); if (now) return; }
-    const s = this.spec.perf[name] ?? GENERIC[name]; if (!s) return; if (now && (now.name === 'q' || now.name === 'r') && name !== 'q' && name !== 'r') return; if (now?.name === name && s.hold) return; this.perf = { name, t: 0, t0: -1, dur: s.dur };
+    const now = this.perf; if (name === 'startle') { this.startT = 0; this.startDir = dir; this.kick(1.6); if (now) return; } if (name === 'hurt') { this.hurtT = 0; this.hurtDir = dir; this.kick(-1.5); return; }
+    const s = this.spec.perf[name] ?? GENERIC[name]; if (!s) return; if (now && (now.name === 'q' || now.name === 'r') && name !== 'q' && name !== 'r' && name !== 'fall') return; if (now?.name === name && s.hold) return; this.perf = { name, t: 0, t0: -1, dur: s.dur };
   }
   /** ends a held performance */ stop(name: PerfName): void { if (this.perf?.name === name) { const s = this.spec.perf[name] ?? GENERIC[name]!; if (s.hold) this.perf = null; } }
   kick(v: number): void { this.sq.v += v; }
@@ -158,15 +158,17 @@ export class HeroFigure {
     if (this.pourW > 0.01) { pourPose(this.aimP.copy(k), this.t); this.spec.offhand?.(this.aimP, this); k.mix(this.aimP, this.pourW); }
     if (this.freeW > 0.01) { freePose(this.aimP.copy(k), this.t); this.spec.offhand?.(this.aimP, this); k.mix(this.aimP, this.freeW); }
     // ---- performances
-    const pf = this.perf; if (pf) { const sp = this.spec.perf[pf.name] ?? GENERIC[pf.name]!; pf.t0 = pf.t || -1; pf.t += dt; if (pf.t >= pf.dur && !sp.hold) this.perf = null; else { sp.run(this.per.copy(k), pf.t, this); if (!this.spec.perf[pf.name]) this.spec.offhand?.(this.per, this); k.mix(this.per, sp.hold ? ease.io(clamp01(pf.t / (sp.in ?? 0.2))) : env(pf.t, pf.dur, sp.in ?? 0.08, sp.out ?? 0.2)); } }
+    const pf = this.perf; if (pf) { const sp = this.spec.perf[pf.name] ?? GENERIC[pf.name]!; pf.t0 = pf.t || -1; pf.t += dt; if (pf.t >= pf.dur && !sp.hold) this.perf = null; else { sp.run(this.per.copy(k), pf.t, this); if (!this.spec.perf[pf.name] && pf.name !== 'fall' && pf.name !== 'rise') this.spec.offhand?.(this.per, this); k.mix(this.per, sp.hold ? ease.io(clamp01(pf.t / (sp.in ?? 0.2))) : env(pf.t, pf.dur, sp.in ?? 0.08, sp.out ?? 0.2)); } }
     if (this.dashW > 0.01) { this.dashPose(this.per.copy(k)); this.spec.dash?.(this.per, this); k.mix(this.per, this.dashW); }
     // the Lamp is hit somewhere: a jump of the shoulders, a look over there
     this.startT += dt; if (this.startT < 0.8) { const T = this.startT, h = ring(T, 2.0, 5.5) * smooth(0, 0.05, T), w = smooth(0, 0.08, T) * (1 - smooth(0.5, 0.8, T)); k.hy += 0.035 * h; k.lift += Math.max(0, Math.sin(clamp01(T / 0.24) * Math.PI)) * 0.05 * (1 - mv); k.cp -= 0.16 * h; k.np -= 0.10 * h; k.ny = lerp(k.ny, clamp(wrapAngle(this.startDir - this.hipYaw), -1.1, 1.1), w * 0.8 * (1 - 0.6 * aw)); k.er += 0.3 * w; k.el += 0.3 * w; }
-    if (this.slopeF || this.slopeS) { const sl = 1 - 0.6 * this.dashW; k.cp += clamp(this.slopeF, -0.8, 0.8) * 0.34 * sl; k.hp += clamp(this.slopeF, -0.8, 0.8) * 0.12 * sl; k.cr += clamp(this.slopeS, -0.8, 0.8) * 0.22 * sl; k.hy -= Math.min(0.10, Math.abs(this.slopeF) * 0.10 + Math.abs(this.slopeS) * 0.07); }
+    // a blow: thrown the way it pushes, the head comes after
+    this.hurtT += dt; if (this.hurtT < 0.36) { const T = this.hurtT, w = smooth(0, 0.035, T) * (1 - smooth(0.11, 0.36, T)) * (1 - k.lay), hd = w * (1 - 2.2 * smooth(0.06, 0.20, T)), r = this.hurtDir - this.hipYaw, s = Math.sin(r), c = Math.cos(r); k.hx += 0.11 * s * w; k.hz += 0.11 * c * w; k.hy -= 0.045 * w; k.cp += 0.52 * c * w; k.cr -= 0.46 * s * w; k.hp += 0.16 * c * w; k.hr -= 0.14 * s * w; k.np -= 0.42 * c * hd; k.nr += 0.36 * s * hd; k.er += 0.5 * w; k.el += 0.5 * w; k.ry += 0.30 * w; k.ly += 0.30 * w; }
+    if (this.slopeF || this.slopeS) { const sl = (1 - 0.6 * this.dashW) * (1 - k.lay); k.cp += clamp(this.slopeF, -0.8, 0.8) * 0.34 * sl; k.hp += clamp(this.slopeF, -0.8, 0.8) * 0.12 * sl; k.cr += clamp(this.slopeS, -0.8, 0.8) * 0.22 * sl; k.hy -= Math.min(0.10, Math.abs(this.slopeF) * 0.10 + Math.abs(this.slopeS) * 0.07); }
     // ---- starts and stops: the body lags behind the feet, then overshoots
     const v = i.dist / this.size / dt, acc = clamp((v - this.spd) * 0.10, -0.5, 0.5); this.spd = damp(this.spd, v, 11, dt); this.leanF.step(acc * mz, dt); this.leanS.step(acc * mx, dt); k.cp += this.leanF.x * 0.9; k.np -= this.leanF.x * 0.45; k.cr -= this.leanS.x * 0.8;
     // ---- squash
-    const st = clamp(this.sq.step(1, dt), 0.72, 1.32) * (1 + this.dashW * 0.04), w = 1 / Math.sqrt(st); this.pivot.scale.set(w, st, w); this.pivot.position.y = k.lift;
+    const st = clamp(this.sq.step(1, dt), 0.72, 1.32) * (1 + this.dashW * 0.04), w = 1 / Math.sqrt(st); this.pivot.scale.set(w, st, w); this.pivot.position.set(0, k.lift + 0.235 * k.lay, 0.66 * k.lay); this.pivot.rotation.set(-k.lay * (Math.PI / 2 + Math.atan(this.slopeF)), 0, k.lay * Math.atan(this.slopeS));
     // ---- inertia frame
     this.object.updateWorldMatrix(true, true); const W = this.pivot.matrixWorld; inv.copy(W).invert(); if (this.hasPrev) { this.frame.m.multiplyMatrices(inv, this.prev); this.frame.q.setFromRotationMatrix(rot.extractRotation(this.frame.m)); const E = this.frame.m.elements; this.frame.teleport = Math.hypot(E[12], E[13], E[14]) > 1.6; } else this.frame.teleport = true;
     this.prev.copy(W); this.hasPrev = true;
@@ -184,7 +186,7 @@ export class HeroFigure {
  
   arNow = 0; /** scratch state for specs */ readonly st: Record<string, number> = {};
   private faceStep(k: Pose, i: FigInput, ar: number, dt: number): void {
-    const u = this.uniforms, want: Expression = this.faceLock ?? (this.startT < 0.55 ? 'surprised' : this.want ?? (i.dash > 0 ? 'determined' : i.pouring ? 'happy' : i.freeing ? 'effort' : this.aimW > 0.5 ? (i.steady || i.shotAge < 0.12 ? 'determined' : 'focused') : 'neutral'));
+    const u = this.uniforms, want: Expression = this.faceLock ?? (this.hurtT < 0.34 ? 'hurt' : this.startT < 0.55 ? 'surprised' : this.want ?? (i.dash > 0 ? 'determined' : i.pouring ? 'happy' : i.freeing ? 'effort' : this.aimW > 0.5 ? (i.steady || i.shotAge < 0.12 ? 'determined' : 'focused') : 'neutral'));
     this.exprT += dt; if (want !== this.expr && this.exprT > 0.07) { this.expr = want; this.exprT = 0; } const x = EXPRESSIONS[this.expr];
     this.bLift = damp(this.bLift, x.lift, 26, dt); this.bTilt = damp(this.bTilt, x.tilt, 26, dt); this.irisK = damp(this.irisK, x.iris, 22, dt); this.blushK = damp(this.blushK, x.blush, 6, dt);
     // blinks are drawn: half shut, shut, half shut, each held for a moment
@@ -285,7 +287,7 @@ export class HeroFigure {
     const G = this.ground, cs = Math.cos(this.hipYaw), sn = Math.sin(this.hipYaw), ox = this.object.position.x / this.size, oz = this.object.position.z / this.size, sp = p.spin, cS = Math.cos(sp), sS = Math.sin(sp);
     for (let k = 0; k < 2; k++) {
       const sg = k ? -1 : 1; let fx = sg * D.hipW + (k ? p.frx : p.flx), fz = k ? p.frz : p.flz; if (sp) { const t = fx * cS + fz * sS; fz = -fx * sS + fz * cS; fx = t; } const fy = D.ankleY + (k ? p.fry : p.fly), pit = k ? p.frp : p.flp, yw = (k ? p.frw : p.flw) + sp;
-      let gy = 0; if (G) gy = clamp(G((ox + fx * cs + fz * sn) * this.size, (oz - fx * sn + fz * cs) * this.size) / this.size, -0.32, 0.32);
+      let gy = 0; if (G && p.lay < 0.5) gy = (1 - 2 * p.lay) * clamp(G((ox + fx * cs + fz * sn) * this.size, (oz - fx * sn + fz * cs) * this.size) / this.size, -0.32, 0.32);
       a.set(fx, fy + gy + Math.max(0, pit) * 0.10, fz); const U_ = k ? B.legUR : B.legUL, L_ = k ? B.legLR : B.legLL, F_ = k ? B.footR : B.footL; pole.set(Math.sin(yw) * 0.6 + sg * 0.12, 0.1, 1).applyQuaternion(r.quat[B.hips]); r.anchor(U_, sh); r.limb(U_, L_, sh, a, D.legU, D.legL, pole, 1, c); r.set(F_, c, qE(q, pit, yw, 0));
     }
     // props
@@ -306,6 +308,7 @@ function freePose(p: Pose, t: number): void { const s = Math.sin(t * 24); p.cp =
 
 const hm = track([0, 0], [0.16, 1, 'out'], [0.25, -0.35, 'in'], [0.42, 0.95, 'out'], [0.51, -0.35, 'in'], [0.69, 1.1, 'out'], [0.78, -0.4, 'in'], [1, 0.1]);
 const ch = track([0, 0], [0.14, -1, 'out'], [0.42, 1.6, 'out'], [0.72, -0.7, 'in'], [0.82, -0.2], [1.1, 1.1, 'out'], [1.36, -0.5, 'in'], [1.6, 0]);
+const top = track([0, 0], [0.12, 0.10, 'out'], [0.50, 1, 'in']), stand = track([0, 1], [0.16, 1], [0.46, 0, 'io']);
 const vic = track([0, 0], [0.12, -1, 'out'], [0.34, 1.7, 'out'], [0.62, -0.6, 'in'], [0.78, 0, 'back']);
 const GENERIC: Partial<Record<PerfName, Perf>> = {
   build: { dur: 1, run(p, t, f) { const h = hm(t); p.hm = 1; p.rn = 0; p.ar = 0; p.dr = 0; p.uy = 0; p.cy = 0.25 * h; p.cp = 0.28 - 0.24 * h; p.np = 0.24; p.ny = 0; p.rx = -0.28; p.ry = lerp(-0.42, 0.85, clamp01(h * 0.5 + 0.35)); p.rz = lerp(0.95, 0.15, clamp01(h)); p.er = 0.5 + h * 0.5; p.bx = 0.8; p.by = -0.55; p.bz = -0.15; p.hy -= 0.04 - 0.04 * h; f.want = t > 0.75 ? 'happy' : 'effort'; for (const k of [0.25, 0.51, 0.78]) if (f.cue(k)) f.kick(-1.0); } },
@@ -313,6 +316,17 @@ const GENERIC: Partial<Record<PerfName, Perf>> = {
   startle: { dur: 0.01, run() { /* additive, see update */ } },
   victory: { dur: 9, hold: true, in: 0.12, run(p, t, f) { const h = vic(t), j = Math.max(0, h) * (t < 0.7 ? 1 : 0), b = Math.sin(f.t * 4.2) * 0.5 + 0.5, w = smooth(0.45, 0.75, t); p.lift += j * 0.34; p.hy += Math.min(0, h) * 0.12 - 0.012 * b * w; p.uy = 0; p.cy = 0.18 * w; p.ny = -0.10 * w; p.np = -0.20 * j - 0.10 * w; p.nr = 0.10 * w; p.cp = -0.12; p.cr = -0.05 * w; p.rn = 0; p.ar = p.dr = 0; p.rx = lerp(-0.7, -0.60, w); p.ry = lerp(-0.1, lerp(0.76, -0.42, w), smooth(0.1, 0.3, t)); p.rz = lerp(0.2, 0.06, w); p.er = lerp(0.6, 0.35, w); p.bx = 0.86; p.by = lerp(-0.1, 0.74, smooth(0.1, 0.3, t)) + 0.03 * b; p.bz = 0.20; p.br = -0.30; p.el = 0.6; p.flp = 0.6 * j; p.frp = 0.7 * j; f.want = t > 0.2 && t < 3.6 ? 'joy' : 'happy'; if (f.cue(0.13)) f.kick(2.6); if (f.cue(0.62)) f.kick(-2.2); } },
   defeat: { dur: 9, hold: true, in: 0.5, run(p, t, f) { const s = ease.io(clamp01(t / 0.9)), br = Math.sin(f.t * 1.5); p.cp = 0.30 * s + br * 0.02; p.np = 0.42 * s; p.nr = 0.10; p.ny = -0.12; p.cy = p.uy = 0; p.hy -= 0.045 * s; p.rn = 0; p.ar = p.dr = 0; p.rx = -0.34; p.ry = -0.98; p.rz = 0.10; p.er = 0; p.bx = 0.62; p.by = -0.88; p.bz = 0.02; p.bp = 0.25; p.br = -0.3; p.flw = 0.1; p.frw = -0.1; f.want = 'sad'; } },
+  fall: { dur: 9, hold: true, in: 0.07, run(p, t, f) {
+    // staggers, topples like a doll, bounces once and stays; one knee up, one hand on the heart, breathing
+    const g = top(t), l = smooth(0.30, 0.52, t), b = t > 0.50 ? Math.max(0, Math.sin(clamp01((t - 0.50) / 0.20) * Math.PI)) * 0.075 : 0, br = Math.sin(f.t * 2.1) * l, w = f.spec.weapon.kind; p.lay = g * (1 - b * 0.5); p.lift = b; p.hx = p.hz = p.hyw = p.hr = p.hp = 0; p.hy = -0.075 * smooth(0, 0.12, t) * (1 - l);
+    p.cp = lerp(-0.34, 0.10, l) + 0.025 * br; p.cy = p.uy = p.cr = 0; p.np = lerp(-0.30, 0.20, l) + 0.02 * br; p.ny = 0.30 * l; p.nr = 0.14 * l; p.dr = p.ar = p.pu = p.hm = 0; p.rn = 0; p.lb = 1 - smooth(0.16, 0.30, t);
+    p.rx = lerp(-1.0, -0.98, l); p.ry = lerp(0.35, 0.16, l); p.rz = lerp(0.30, -0.26, l); p.er = lerp(0.8, 0.25, l); p.lx = lerp(0.9, 0.06, l); p.ly = lerp(0.3, -0.50, l) + 0.01 * br; p.lz = lerp(0.4, 0.50, l) + 0.02 * br; p.el = lerp(0.8, 0.30, l);
+    if (w === 'bow') { p.bx = lerp(0.9, 1.45, l); p.by = lerp(0.1, -0.40, l); p.bz = lerp(0.35, -0.44, l); p.bp = 0; p.bw = -Math.PI / 2 * l; p.br = 0.35 * l; } else { p.bx = lerp(0.8, 0.95, l); p.by = lerp(0.1, -0.35, l); p.bz = lerp(0.35, -0.40, l); p.bw = lerp(0.4, Math.PI / 2, l); p.bp = lerp(-0.4, 1.0, l); p.br = 0; }
+    p.flx = 0.02 + 0.06 * l; p.flz = 0.02 * l + 0.10 * (1 - l) * g; p.fly = 0.06 * l; p.flp = 0.55 * l; p.flw = 0.35 * l; p.frx = 0.01; p.frz = lerp(0.10 * g, 0.24, l); p.fry = 0.17 * l; p.frp = -0.15 * l; p.frw = -0.10; f.want = t < 0.5 ? 'hurt' : 'dizzy'; if (f.cue(0.50)) f.kick(-1.8); } },
+  rise: { dur: 0.9, in: 0.01, out: 0.18, run(p, t, f) {
+    // sits up, rolls onto its feet, a hop, and shakes it off
+    const g = stand(t), c = smooth(0.02, 0.18, t) * (1 - smooth(0.46, 0.60, t)), h = Math.sin(clamp01((t - 0.50) / 0.26) * Math.PI), s = smooth(0.66, 0.72, t) * (1 - smooth(0.80, 0.90, t)); p.lay = g; p.hx = p.hz = p.hyw = p.hr = 0; p.hp = 0.20 * c; p.hy = -0.17 * c; p.lift = 0.15 * h; p.cp = 0.55 * c - 0.14 * h; p.cy = p.uy = p.cr = 0; p.np = 0.45 * c - 0.18 * h; p.ny = Math.sin(t * 46) * 0.22 * s; p.nr = 0; p.dr = p.ar = p.pu = p.hm = 0; p.rn = 0; p.lb = smooth(0.18, 0.36, t);
+    p.rx = lerp(-0.62, -0.95, h); p.ry = lerp(-0.55, 0.45, h); p.rz = lerp(0.55, 0.15, h); p.er = 0.6; p.lx = 0.6; p.ly = -0.5; p.lz = 0.6; p.bx = 0.85; p.by = lerp(-0.45, 0.30, h); p.bz = 0.30; p.bp = 0.3 * (1 - h); p.bw = 0; p.br = -0.3 * h; p.el = 0.6; p.flz = p.frz = 0.10 * c; p.fly = 0.10 * g; p.fry = 0.17 * g + 0.02 * h; p.flp = 0.55 * h; p.frp = 0.65 * h; f.want = t < 0.5 ? 'effort' : 'determined'; if (f.cue(0.50)) f.kick(2.2); if (f.cue(0.76)) f.kick(-1.8); } },
   hello: { dur: 1.7, in: 0.16, out: 0.3, run(p, t, f) { const w = Math.sin(t * 15) * 0.16; p.rn = 0; p.ar = p.dr = 0; p.rx = -0.90 + w * 0.6; p.ry = 0.62; p.rz = 0.30; p.er = 0.85; p.nr = 0.12; p.np = -0.05; p.cr = 0.06; p.uy = 0; p.hy += 0.01 * Math.abs(w); f.want = 'happy'; f.gaze = [0, 0.3]; } },
 };
 export { ring, track, env, ease };

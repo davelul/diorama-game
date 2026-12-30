@@ -30,7 +30,8 @@ const CHAINS: ChainDef[] = [
   { name: 'tail', parent: 'head', pts: [L([0, 0.145, -0.215]), L([0.010, 0.040, -0.285]), L([0.020, -0.085, -0.300]), L([0.030, -0.200, -0.270])], hz: 1.75, damp: 0.20, lag: 0.035, max: 1.0, hang: 0.35 },
   ...[1, -1].map((s): ChainDef => ({ name: s > 0 ? 'coatL' : 'coatR', parent: 'hips', pts: [tp(s, 0), tp(s, 0.5), tp(s, 1)], hz: 1.7, damp: 0.35, lag: 0.050, max: 0.9, hang: 0.2, wave: 0.015 })),
 ];
-function build(b: FigureBuilder, d: Dims): void {
+/** everything but what he carries */
+export function tinnBody(b: FigureBuilder, d: Dims): void {
   head(b, d, { skin: FACE.skin.base, cheek: 0.222 });
   const F: LockDef[] = [
     { pts: [[-0.070, 0.470, 0.120], [-0.020, 0.420, 0.205], [0.060, 0.352, 0.250], [0.130, 0.280, 0.228]], w: 0.064 }, { pts: [[-0.060, 0.470, 0.120], [-0.058, 0.420, 0.206], [-0.022, 0.355, 0.256], [0.030, 0.300, 0.264]], w: 0.050 },
@@ -69,13 +70,16 @@ function build(b: FigureBuilder, d: Dims): void {
   // white cross belts and a cartridge box
   for (const s of [1, -1]) b.add(tube([[s * 0.112, 0.838, 0.010], [s * 0.098, 0.796, 0.112], [0, 0.690, 0.140], [s * -0.092, 0.600, 0.116], [s * -0.132, 0.580, 0.020], [s * -0.080, 0.610, -0.110], [s * 0.040, 0.740, -0.128], [s * 0.112, 0.838, -0.010]], 0.023, 4, 18, 0.30, [0, 0, 1]), { bone: 'chest', abs: true, mat: M.cloth, color: WHITE, ao: '' });
   b.add(rbox(0.056, 0.046, 0.032, 0.010), { bone: 'chest', abs: true, at: [0, 0.640, -0.150], mat: M.enamel, color: BLACK, ao: '' }); b.add(ball(0.016, 7, 1, 0.5), { bone: 'chest', abs: true, at: [0, 0.632, -0.184], mat: M.brass, color: BRASS, ao: '', fine: true });
+  props(b, d);
+}
+function build(b: FigureBuilder, d: Dims): void {
+  tinnBody(b, d);
   // ---- crossbow
   const C = 'bow'; b.add(loft([{ y: -0.220, w: 0.024, f: 0.046, b: 0.052, z: -0.018, e: 3 }, { y: -0.130, w: 0.024, f: 0.034, b: 0.034, z: -0.010, e: 3 }, { y: -0.040, w: 0.026, f: 0.026, b: 0.030, e: 3 }, { y: 0.160, w: 0.028, f: 0.026, b: 0.030, e: 3 }, { y: 0.300, w: 0.030, f: 0.024, b: 0.026, e: 3 }], { seg: 8, sub: 1, top: true, bot: true }).rotateX(Math.PI / 2).rotateZ(Math.PI), { bone: C, mat: M.paintwood, color: '#b8683a', ao: '', pat: 'wood', pal: 'brown' });
   b.add(rbox(0.034, 0.016, 0.040, 0.008), { bone: C, at: [0, 0.004, 0.268], mat: M.brass, color: BRASS, ao: '' }); b.add(rbox(0.010, 0.030, 0.012, 0.004), { bone: C, at: [0, -0.052, -0.055], mat: M.brass, color: BRASS, ao: '', fine: true }); b.add(rbox(0.031, 0.020, 0.018, 0.006), { bone: C, at: [0, 0.012, -0.045], mat: M.steel, color: '#c9d3e4', ao: '', fine: true });
   b.add(tube([[-0.034, -0.02, 0.292], [-0.040, -0.02, 0.345], [0, -0.02, 0.372], [0.040, -0.02, 0.345], [0.034, -0.02, 0.292]], 0.009, 5, 8), { bone: C, mat: M.steel, color: '#c9d3e4', ao: '', fine: true });
   for (const sg of [1, -1]) b.add(tube([[0, 0.012, 0.272], [sg * 0.12, 0.012, 0.284], [sg * 0.25, 0.012, 0.240], [sg * 0.345, 0.012, 0.176], [sg * 0.385, 0.012, 0.186]], (t) => lerp(0.032, 0.016, t), 6, 10, 0.62, [0, 0, 1]), { bone: C, bone2: sg > 0 ? 'limbU' : 'limbL', w: (x) => { const t = (Math.abs(x) - 0.02) / 0.34; return t <= 0 ? 0 : Math.min(1, Math.sqrt(t) * 1.02); }, mat: M.steel, color: '#cfd9ec', ao: '' });
   strings(b, 0.0065, '#fff6df'); arrow(b, 'arrow', { tint: true, len: 0.30, r: 0.012, tip: 'bolt', vanes: 2 });
-  void lathe; void rod; void bowLimbs; props(b, d);
 }
 export function star(n: number, r: number, q: number): [number, number][] { return Array.from({ length: n * 2 }, (_, i) => { const a = (i / (n * 2)) * Math.PI * 2, k = i % 2 ? q : r; return [Math.sin(a) * k, Math.cos(a) * k]; }); }
 

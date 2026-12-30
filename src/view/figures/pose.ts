@@ -24,6 +24,8 @@ export class Pose {
   pu = 0; hm = 0; sp = 0;
   /** purse tilt; whole-body yaw spin added to everything, body lift */
   pt = 0; spin = 0; lift = 0;
+  /** 0 = upright … 1 = flat on its back */
+  lay = 0;
   /** hero specific gauges */
   g0 = 0; g1 = 0;
   reset(): this { for (const k of KEYS) this[k] = ZERO[k]; return this; }
@@ -41,7 +43,7 @@ export class Pose {
     this.bp += (o.bp - this.bp) * w; this.bw += (o.bw - this.bw) * w; this.br += (o.br - this.br) * w; this.dr += (o.dr - this.dr) * w; this.ar += (o.ar - this.ar) * w;
     this.el += (o.el - this.el) * w; this.er += (o.er - this.er) * w; this.bl += (o.bl - this.bl) * w; this.pu += (o.pu - this.pu) * w; this.hm += (o.hm - this.hm) * w;
     this.sp += (o.sp - this.sp) * w; this.pt += (o.pt - this.pt) * w; this.spin += (o.spin - this.spin) * w; this.lift += (o.lift - this.lift) * w; this.g0 += (o.g0 - this.g0) * w;
-    this.g1 += (o.g1 - this.g1) * w;
+    this.g1 += (o.g1 - this.g1) * w; this.lay += (o.lay - this.lay) * w;
     return this;
   }
 }

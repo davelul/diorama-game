@@ -1,6 +1,7 @@
 /**
  * Figure studio. `?lab=heroes&hero=linnea&pose=aim&day=0.2&t=1.2&yaw=20&shot=1`
  *   show=turn (default) | round | all | poses (key poses of one hero, &hero=) | line (one pose, all heroes, front and three-quarter) | faces (all expressions of one hero) | anim | far | display | soldiers (&kind=tin) | stag
+ *   swarm: the figures of the second game with their weapons
  *   show=pics: the pictures for the interface over a chequered ground; also on window.__heroPics as data URIs
  */
 import * as THREE from 'three';
@@ -13,6 +14,7 @@ import { Act, type ActPose } from '@/view/figures/act';
 import { CharmRack } from '@/view/figures/charms';
 import { EXPRESSIONS, type Expression } from '@/view/figures/face';
 import { heroPicture, PICTURES } from '@/view/figures/picture';
+import { makeSwarmHero } from '@/view/figures/swarm';
 import { makeHero } from '@/view/heroes';
 import { Troop, type TroopKind } from '@/view/figures/troops';
 import { Stags } from '@/view/figures/stag';
@@ -24,13 +26,13 @@ const TURN: Partial<Record<ActPose, number>> = { runaim: 1.2, aim: 0.6 };
 const KEYS: [ActPose, number][] = [['idle', 1.6], ['run', 0.62], ['run', 0.80], ['aim', 0.52], ['aim', 0.72], ['runaim', 0.7], ['steady', 0.9], ['dash', 0.22], ['q', 0.16], ['q', 0.42], ['r', 0.22], ['r', 0.60], ['cheer', 0.42], ['build', 0.36], ['pour', 1.0], ['free', 0.8], ['startle', 0.14], ['hello', 0.6], ['victory', 1.2], ['defeat', 1.6]];
 class Actor {
   readonly fig: HeroFigure; readonly act: Act;
-  constructor(hero: HeroId, color: number, readonly pose: ActPose, readonly yaw: number, game = false, charms: string[] = []) { this.fig = game ? makeHero(hero, PLAYER_COLORS[color]) : new HeroFigure(heroes[hero], PLAYER_COLORS[color]); if (game) { const r = new CharmRack(hero); r.set(charms); this.fig.onRigid = (f, dt) => r.update(f, dt); } this.act = new Act(this.fig, yaw); }
+  constructor(hero: HeroId, color: number, readonly pose: ActPose, readonly yaw: number, game = false, charms: string[] = [], night = false) { this.fig = night ? makeSwarmHero(hero, PLAYER_COLORS[color]) : game ? makeHero(hero, PLAYER_COLORS[color]) : new HeroFigure(heroes[hero], PLAYER_COLORS[color]); if (game && !night) { const r = new CharmRack(hero); r.set(charms); this.fig.onRigid = (f, dt) => r.update(f, dt); } this.act = new Act(this.fig, yaw); }
   step(dt: number): void { this.act.step(dt, this.pose, TURN[this.pose]); const i = this.act.i, o = this.fig.object.position; o.x += Math.sin(this.yaw) * i.dist; o.z += Math.cos(this.yaw) * i.dist; }
 }
 const lab: LabFactory = (engine, P) => {
   const day = Number(P.get('day') ?? 0), D = DEFAULT_ATMO; engine.setAtmosphere([D, { ...D, t: 0.5, sunAz: 100, sunEl: 14, sunColor: '#ff9a52', sunI: 3, skyMid: '#f1b58a' }, { ...D, t: 0.8, sunAz: -50, sunEl: 40, sunColor: '#8fb0ff', sunI: 0.9, skyTop: '#0b1430', skyMid: '#22345c', skyLow: '#2f3b58', skyI: 0.5, night: 1, back: { top: '#0a0c14', low: '#141a28' } }, { ...D, t: 1, night: 1 }]);
   const show = P.get('show') ?? 'turn', hero = (P.get('hero') ?? 'linnea') as HeroId, pose = (P.get('pose') ?? 'idle') as ActPose, color = Number(P.get('color') ?? 0), at = Number(P.get('t') ?? 1.2), yaw = Number(P.get('yaw') ?? 0) * Math.PI / 180;
-  const game = P.has('game') || P.has('charms'), charms = (P.get('charms') ?? '').split(',').filter(Boolean), mk = (h: HeroId, c: number, p: ActPose, y: number): Actor => new Actor(h, c, p, y, game, charms); const shelf: ReturnType<typeof buildHeroFigure>[] = [];
+  const game = P.has('game') || P.has('charms'), charms = (P.get('charms') ?? '').split(',').filter(Boolean), mk = (h: HeroId, c: number, p: ActPose, y: number): Actor => new Actor(h, c, p, y, game, charms, P.has('swarm')); const shelf: ReturnType<typeof buildHeroFigure>[] = [];
   const g = new THREE.Mesh(new THREE.CircleGeometry(show === 'far' ? 30 : 14, 64).rotateX(-Math.PI / 2), patchMaterial(new THREE.MeshStandardMaterial({ color: show === 'far' ? '#7f9a55' : '#b9a48a', roughness: 0.92 }))); g.receiveShadow = true; engine.scene.add(g); engine.sceneRadius = show === 'far' ? 20 : 6;
   const actors: { a: Actor; x: number; z: number; to: number }[] = []; const put = (a: Actor, x: number, z: number, to: number): void => { a.fig.object.position.set(x, 0, z); engine.scene.add(a.fig.object); actors.push({ a, x, z, to }); };
   if (show === 'turn') { put(mk(hero, color, pose, yaw), 0, 0, at); camFromParams(engine, P, [18, 12, 5.2, 0, 0.82, 0, 26]); }

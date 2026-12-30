@@ -29,7 +29,8 @@ const CHAINS: ChainDef[] = [
   ...[1, -1].map((s): ChainDef => ({ name: s > 0 ? 'ribL' : 'ribR', parent: 'head', pts: [L([s * 0.030, 0.400, -0.235]), L([s * 0.070, 0.270, -0.310]), L([s * 0.095, 0.110, -0.330]), L([s * 0.105, -0.050, -0.315])], hz: 1.4, damp: 0.30, lag: 0.075, max: 1.1, hang: 0.3, wave: 0.05, soft: 0.88 })),
   ...[1, -1].map((s): ChainDef => ({ name: s > 0 ? 'tapeL' : 'tapeR', parent: 'chest', pts: [[s * 0.070, 0.845, 0.100], [s * 0.074, 0.745, 0.135], [s * 0.078, 0.650, 0.145], s > 0 ? [0.082, 0.510, 0.230] : [-0.082, 0.570, 0.200]], hz: 1.8, damp: 0.32, lag: 0.045, max: 0.9, hang: 0.4, wave: 0.02 })),
 ];
-function build(b: FigureBuilder, d: Dims): void {
+/** everything but what she carries */
+export function naalBody(b: FigureBuilder, d: Dims): void {
   head(b, d, { skin: PORC, cheek: 0.218, jaw: 0.052, ears: false, neck: 0.046 });
   // ---- hair: straight fringe, long side locks, a smooth cap, a pincushion for a bun
   const fr: LockDef[] = [-2, -1, 0, 1, 2].map((i): LockDef => ({ pts: [[i * 0.030, 0.535, 0.040], [i * 0.062, 0.485, 0.165 - Math.abs(i) * 0.010], [i * 0.076, 0.390, 0.245 - Math.abs(i) * 0.022], [i * 0.079, 0.318, 0.252 - Math.abs(i) * 0.026]], w: 0.047, root: 0.85, blunt: 0.80, belly: 0.6, th: 0.36, steps: 5 }));
@@ -64,12 +65,15 @@ function build(b: FigureBuilder, d: Dims): void {
   // ---- the measuring tape round her shoulders
   b.add(tube([[0.074, 0.838, 0.092], [0.120, 0.872, 0.020], [0.080, 0.880, -0.078], [0, 0.878, -0.104], [-0.080, 0.880, -0.078], [-0.120, 0.872, 0.020], [-0.074, 0.838, 0.092]], 0.030, 4, 14, 0.24, [0, 1, 0.3]), { bone: 'chest', abs: true, mat: M.cloth, color: '#ffd755', ao: '' });
   b.both((s, t) => ribbon(b, 'tape' + t, 3, CHAINS[s > 0 ? 4 : 5].pts, () => 0.029, { mat: M.cloth, color: '#ffd755', ao: '', side: [1, 0, s * -0.35], nv: 7, thick: 0.010, pat: 'tape', pal: 'ink', uv: (_p, u, v) => [s > 0 ? u : 1 - u, v * (s > 0 ? 1.0 : 0.85)] }));
+  props(b, d);
+}
+function build(b: FigureBuilder, d: Dims): void {
+  naalBody(b, d);
   // ---- the needle bow: silver, an eye at either end, strung with light
   bowLimbs(b, W, { mat: M.steel, color: SILVER, pts: [[0, 0, 0.004], [0, 0.12, 0.034], [0, 0.26, 0.012], [0, 0.40, -0.060], [0, 0.52, -0.140], [0, 0.60, -0.205]], r: (t) => lerp(0.0225, 0.0085, t), flat: 1, steps: 12 });
   for (const sg of [1, -1]) { b.add(new THREE.TorusGeometry(0.026, 0.0085, 4, 9), { bone: sg > 0 ? 'limbU' : 'limbL', at: [0, sg * (0.565 - 0.05), -0.172], rot: [sg * 0.6, Math.PI / 2, 0], mat: M.steel, color: SILVER, ao: '' }); }
   b.add(lathe([[0.022, -0.060], [0.036, -0.052, 0], [0.036, 0.052, 0], [0.022, 0.060]], 8), { bone: 'bow', at: [0, 0, 0.010], mat: M.thread, tint: true, along: 7, ao: '' });
   strings(b, 0.0060, '#ff9fd2', M.glow); arrow(b, 'arrow', { tip: 'needle', len: 0.50, r: 0.0095, tint: true, vanes: 2, matShaft: M.steel, shaft: SILVER });
-  props(b, d);
 }
 const sew = track([0, 0], [0.12, -0.6, 'out'], [0.24, 1, 'out'], [0.36, -0.7, 'io'], [0.46, 1, 'out'], [0.58, -0.8, 'io'], [0.68, 1.15, 'out'], [0.88, 1.10], [1.02, 0]), sq = new THREE.Vector3();
 export const naal: HeroSpec = {

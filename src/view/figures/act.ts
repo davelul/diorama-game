@@ -3,7 +3,7 @@ import type { HeroFigure } from './figure';
 import { idleInput, type FigInput, type PerfName } from './figure';
 
 export type ActPose = 'idle' | 'aim' | 'run' | 'runaim' | 'steady' | 'dash' | 'pour' | 'free' | 'swing1' | 'swing2' | 'swing3' | 'leap' | 'chain' | PerfName;
-const PERFS: readonly string[] = ['q', 'r', 'mend', 'cheer', 'build', 'startle', 'victory', 'defeat', 'hello'];
+const PERFS: readonly string[] = ['q', 'r', 'mend', 'cheer', 'build', 'startle', 'victory', 'defeat', 'hello', 'hurt', 'fall', 'rise'];
 /** running speed in units a second, as in the game */ export const RUN = 6;
 export class Act {
   readonly i: FigInput = idleInput(); private last = '' as ActPose | ''; private shot = 0; private again = 0;
@@ -13,7 +13,7 @@ export class Act {
     const i = this.i, f = this.fig, sword = f.spec.weapon.kind === 'blade', T = i.shotPeriod = f.spec.weapon.kind === 'crossbow' ? 1.4 : sword ? (i.step === 3 ? 0.8 : 0.5) : 1.0, fresh = pose !== this.last; this.last = pose;
     const run = pose === 'run' || pose === 'runaim' || pose === 'dash', single = pose.startsWith('swing') || pose === 'leap', aim = pose === 'aim' || pose === 'runaim' || pose === 'steady' || pose === 'chain' || single; i.moving = run ? 1 : 0; i.dist = run ? (pose === 'dash' ? 2.6 : 1) * RUN * dt : 0; i.dash = pose === 'dash' ? 1 : 0; i.pouring = pose === 'pour'; i.freeing = pose === 'free'; i.steady = pose === 'steady';
     i.hasTarget = aim; i.aim = aim ? i.dir + turn : i.dir; if (aim) { this.shot = fresh ? (sword ? 0 : T * 0.35) : this.shot + dt; if (fresh) i.step = pose === 'swing2' || pose === 'leap' ? 2 : pose === 'swing3' ? 3 : 1; if (this.shot > T && !single) { this.shot -= T; i.step = (i.step % 3) + 1; } i.up = pose === 'leap'; i.shotAge = this.shot; } else i.shotAge = 99;
-    if (fresh) { f.stop('victory'); f.stop('defeat'); } if (PERFS.includes(pose)) { this.again -= dt; if (fresh || this.again <= 0) { f.play(pose as PerfName, i.dir + turn); this.again = (f.perf?.dur ?? 0.8) + replay; } }
+    if (fresh) { f.stop('victory'); f.stop('defeat'); f.stop('fall'); } if (PERFS.includes(pose)) { this.again -= dt; if (fresh || this.again <= 0) { f.play(pose as PerfName, i.dir + turn); this.again = (f.perf?.dur ?? 0.8) + replay; } }
     f.update(Math.min(dt, 0.05), i);
   }
   /** straight to second t of a pose */
