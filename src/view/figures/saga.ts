@@ -134,14 +134,16 @@ function attack(p: Pose, i: FigInput, ar: number, f: HeroFigure): void {
   const plant = (1 - f.mv) * (up ? 0.3 : 1); p.flz += (0.10 + 0.12 * lunge) * plant; p.frz -= (0.11 + 0.07 * lunge) * plant; p.frp += 0.35 * lunge * plant; p.flx += 0.02 * plant; p.frx -= 0.03 * plant;
 }
 
-const sq = new THREE.Quaternion(), se = new THREE.Euler(), sv = new THREE.Vector3(), ss = new THREE.Vector3();
 export const saga: HeroSpec = {
   id: 'saga', name: 'Saga', dims: D, weapon: W, face: FACE, side: 0.18,
   style: { cycle: 2.30, stride: 0.56, lift: 0.19, bounce: 0.030, lean: 0.30, width: 0.85, sway: 1.05, stance: 0.088 },
   bones: [], chains: CHAINS, balls: [{ bone: 'chest', at: [0, 0.20, -0.01], r: 0.150 }, { bone: 'chest', at: [0, 0.08, 0], r: 0.135 }, { bone: 'hips', at: [0, -0.04, 0], r: 0.180 }, { bone: 'hips', at: [0, -0.16, 0], r: 0.215 }, { bone: 'head', at: [0, 0.24, -0.02], r: 0.262 }],
   build, attack,
-  /** while she is in pieces the blade stands in the middle and goes round by itself */
-  late(f) { if (!f.broken) return; const r = f.rig; sq.setFromEuler(se.set(-0.10, f.t * 15, 0.25, 'YXZ')); r.set(f.bi.bow, sv.set(0, 0.62 + 0.05 * Math.sin(f.t * 6), 0), sq, ss.setScalar(1.25)); },
+  /** in pieces: what is left of her turns on one toe with the blade held out, and never stops until the porcelain is back */
+  whirl(p, f) {
+    p.reset(); const b = Math.sin(f.t * 6); p.spin = (f.t * 13) % TAU; p.lb = p.rn = 1; p.bx = -0.08; p.by = -0.12 + 0.04 * b; p.bz = 1.0; p.bw = -0.12; p.bp = -0.04; p.br = -0.2; p.el = p.er = 0.3; p.cy = p.uy = -0.10; p.cp = 0.08; p.np = -0.06; p.lift = 0.20 + 0.03 * b;
+    p.flp = 1.0; p.fly = 0.02; p.frp = 0.5; p.fry = 0.17; p.frz = 0.06; f.st.gold = 1.3; f.wide = 1.7; f.long = 1.12; f.want = 'determined';
+  },
   idle(p, t, f) {
     // the blade rests on her shoulder; now and then she turns it to the light and looks along the edge, or touches the seam on her cheek
     p.lb = 0; p.rn = 1; p.er = 0.30; p.el = 0.2; p.bx = -0.60; p.by = -0.42 + Math.sin(f.t * 1.9) * 0.012; p.bz = 0.56; p.bp = -2.16 + Math.sin(f.t * 0.62) * 0.02; p.bw = 0.46; p.br = 0.25; p.lx = 0.60; p.ly = -0.66; p.lz = 0.06; p.hr -= 0.05; p.hx += 0.020; p.cr += 0.03; p.nr -= 0.03; p.np -= 0.05;

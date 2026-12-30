@@ -1,6 +1,6 @@
 /**
  * What belongs to Saga and Rune: porcelain, gold, and ink that glows.
- * Saga: white arcs with a golden heart, a seam that hangs in the air and bursts, splinters that whirl. Rune: violet ink that splashes, a full stop that swallows, signs that come down from the sky.
+ * Saga: blue arcs with a golden heart and an ink edge, a seam that hangs in the air and bursts, splinters that whirl. Rune: violet ink that splashes, a full stop that swallows, signs that come down from the sky.
  * `Dolls` holds what lives longer than one frame (the whirl, the signs, the dart); everything else is a function of an event.
  */
 import * as THREE from 'three';
@@ -19,7 +19,7 @@ import { SH } from './shapes';
 import { Q, lookQ, mulQ, yawQ } from './solids';
 import type { SpriteDef } from './sprites';
 
-export const GOLD = '#ffc43a', GOLD_DEEP = '#e8871a', CHINA = '#fbfaff', VIOLET = '#8a4dff', LILAC = '#cdb0ff', NIGHTINK = '#1b1348';
+export const GOLD = '#ffc43a', GOLD_DEEP = '#e8871a', /** the glaze she is painted with, and what her blade looks like in the air */ GLAZE = '#4f9cff', CHINA = '#fbfaff', VIOLET = '#8a4dff', LILAC = '#cdb0ff', NIGHTINK = '#1b1348';
 const WHITE = col('#ffffff');
 /** a piece of her: white on both sides, gold where it was broken */
 const SHARD: DebrisDef = { shape: SH.SHARD, size: [0.2, 0.42], rest: 0.06, bounce: 0.42, life: [1, 1.9] };
@@ -35,9 +35,9 @@ const EDGE: SpriteDef = { ...P.star, color: '#ffffff', color2: GOLD, form: [6, 0
 /** the stroke itself, at the moment it starts; damage lands SWING_HIT seconds later, and so does the crescent */
 export function swing(c: Core, e: Extract<SimEvent, { e: 'swing' }>, color: number, loud: number): void {
   const g = c.y(e.x, e.z), pc = col(PLAYER[color % 4]), hit = SWING_HIT[e.step] ?? 0.09, round = e.arc > 3, up = e.up ? 0.9 : 0, sx = Math.sin(e.dir), sz = Math.cos(e.dir), a = 0.45 + 0.55 * loud;
-  if (e.step < 3) { c.arcs.add(ARC.SWEEP, e.by, e.x, g + 1.05 + up, e.z, e.dir, e.reach, e.arc + 0.12, e.step === 1 ? 1 : -1, 0.30, col('#fff0c0'), pc, a, hit - 0.055); return; }
+  if (e.step < 3) { c.arcs.add(ARC.SWEEP, e.by, e.x, g + 1.05 + up, e.z, e.dir, e.reach, e.arc + 0.12, e.step === 1 ? 1 : -1, 0.30, col(GLAZE), pc, a, hit - 0.055); return; }
   if (round) { c.arcs.add(ARC.ROUND, e.by, e.x, g + 0.95 + up, e.z, e.dir, e.reach, Math.PI * 1.02, 1, 0.46, col(GOLD), pc, a, hit - 0.09); c.later(hit, () => { c.decals.add(D.RING, e.x, e.z, e.reach, col('#ffe9b0'), 0.4, { p: 1, alpha: a }); c.wheel(P.skirt, 9 * loud, e.x, e.z, e.reach * 0.6, 0.14, 2.6, 0.5, 1.6, 1.1, c.dust); }); return; }
-  c.arcs.add(ARC.CHOP, e.by, e.x, g + 0.95 + up * 0.4, e.z, e.dir, e.reach, e.arc, 1, 0.36, col('#ffdf8a'), pc, a, hit - 0.075);
+  c.arcs.add(ARC.CHOP, e.by, e.x, g + 0.95 + up * 0.4, e.z, e.dir, e.reach, e.arc, 1, 0.36, col('#ffb52e'), pc, a, hit - 0.075);
   c.later(hit, () => { // the blade meets the floor: a star, a crack with gold in it, dust thrown on ahead
     const r = e.reach * 0.78, x = e.x + sx * r, z = e.z + sz * r, y = c.y(x, z); if (c.ground.edge(x, z) < 0) return; if (c.ground.isWater(x, z)) { c.puff(P.drop, 8, x, y, z, 3, 4, 0.2, 1.4); return; }
     c.decals.add(D.SEAM, e.x + sx * r * 1.05, e.z + sz * r * 1.05, 1.0, col(GOLD), 0.42, { rot: e.dir, hz: r * 0.62, p: 1, alpha: a }); c.decals.add(D.CRACK, x, z, 1.5, c.dustDark, 1.1, { alpha: 0.8 * a }); c.sprites.emit(EDGE, x, y + 0.25, z, 0, 1, 0, 2.1 * (0.7 + 0.3 * loud));
@@ -69,11 +69,11 @@ export function seamBurst(c: Core, x: number, z: number, hz: number, dir: number
 /** porcelain going round and round. s = seconds since she broke, left = until she is whole again */
 export function whirl(c: Core, id: number, x: number, z: number, r: number, s: number, left: number, pc: THREE.Color, loud: number): void {
   const g = c.y(x, z), o = Math.min(1, s / 0.35), grow = (1 - (1 - o) * (1 - o)) * (left < 0.3 ? 0.12 + 0.88 * Math.max(0, left / 0.3) : 1), fast = 1 + (left < 0.5 ? (0.5 - left) * 2 : 0), n = Math.round((loud > 0.9 ? 40 : 26) * (0.6 + 0.4 * c.sprites.k)), R = r * grow;
-  c.decals.push(D.DUST, x, g, z, r * (0.4 + 0.6 * grow), r * (0.4 + 0.6 * grow), 0, col('#e9f2ff'), 0.62 * loud + 0.2, 0.5, s * 2.2, j1(id), WHITE);
-  for (let i = 0; i < n; i++) { // three rings, the outer one slowest; every piece turns about an axis of its own
-    const j = i % 3, a = i / n * 6.2832 * 3.0 + j * 1.1 + s * fast * (7.4 - j * 1.35) + id, d = R * (0.34 + 0.28 * j + 0.08 * Math.sin(s * 3 + i * 2.1)), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d, y = Math.max(g, c.y(px, pz)) + 0.35 + (0.25 + 1.5 * j1(i * 3.3)) * (1.15 - 0.22 * j) + 0.12 * Math.sin(s * 5 + i), z0 = (0.52 + 0.5 * j1(i * 7.1)) * Math.min(1, s / 0.12), sp = s * (6 + 5 * j1(i)) + i; lookQ(Math.cos(a), 0.25, -Math.sin(a), 0); mulQ(Q.x, Q.y, Q.z, Q.w, Math.sin(sp / 2) * 0.8, 0, Math.sin(sp / 2) * 0.6, Math.cos(sp / 2)); c.light.push(SH.SHARD, px, y, pz, Q.x, Q.y, Q.z, Q.w, z0, z0, z0, i % 7 === 0 ? pc : WHITE, col(GOLD), 0.9);
+  c.decals.push(D.DUST, x, g, z, r * (0.4 + 0.6 * grow), r * (0.4 + 0.6 * grow), 0, col('#8fb8f0'), 0.62 * loud + 0.2, 0.5, s * 2.2, j1(id), WHITE);
+  for (let i = 0; i < n; i++) { // three rings, the outer one slowest, and room in the middle for what is left of her; every piece turns about an axis of its own
+    const j = i % 3, a = i / n * 6.2832 * 3.0 + j * 1.1 + s * fast * (7.4 - j * 1.35) + id, d = R * (0.46 + 0.23 * j + 0.06 * Math.sin(s * 3 + i * 2.1)), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d, y = Math.max(g, c.y(px, pz)) + 0.35 + (0.25 + 1.5 * j1(i * 3.3)) * (1.15 - 0.22 * j) + 0.12 * Math.sin(s * 5 + i), z0 = (0.52 + 0.5 * j1(i * 7.1)) * Math.min(1, s / 0.12), sp = s * (6 + 5 * j1(i)) + i; lookQ(Math.cos(a), 0.25, -Math.sin(a), 0); mulQ(Q.x, Q.y, Q.z, Q.w, Math.sin(sp / 2) * 0.8, 0, Math.sin(sp / 2) * 0.6, Math.cos(sp / 2)); c.light.push(SH.SHARD, px, y, pz, Q.x, Q.y, Q.z, Q.w, z0, z0, z0, i % 7 === 0 ? pc : WHITE, col(GOLD), 0.9);
   }
-  for (let i = 0; i < 5; i++) { const j = i % 2, w = 5.6 - j * 1.2, a = i * 1.2566 + s * fast * w + id, d = R * (j ? 0.96 : 0.6), y = g + 0.7 + 0.5 * j1(i + 3) + 0.4 * j; c.ribbons.begin(RB.LIGHT, j ? 0.26 : 0.2, col(i === 2 ? GOLD : '#f2f7ff'), 0.9 * loud + 0.1, 1, j1(i)); for (let q = 0; q <= 9; q++) { const u = q / 9, b = a - (1 - u) * 1.5; c.ribbons.pt(x + Math.sin(b) * d, y + 0.1 * Math.sin(b * 2), z + Math.cos(b) * d, 0.12 + 0.88 * u, Math.sin(Math.PI * Math.min(0.97, 0.08 + u * 0.9))); } }
+  for (let i = 0; i < 5; i++) { const j = i % 2, w = 5.6 - j * 1.2, a = i * 1.2566 + s * fast * w + id, d = R * (j ? 0.98 : 0.68), y = g + 0.7 + 0.5 * j1(i + 3) + 0.4 * j; for (let ink = 1; ink >= 0; ink--) { c.ribbons.begin(ink ? RB.BRUSH : RB.LIGHT, (j ? 0.26 : 0.2) + 0.07 * ink, col(ink ? NIGHTINK : i % 2 ? GLAZE : GOLD), 0.9 * loud + 0.1, 1, j1(i)); for (let q = 0; q <= 9; q++) { const u = q / 9, b = a - (1 - u) * 1.5; c.ribbons.pt(x + Math.sin(b) * d, y + 0.1 * Math.sin(b * 2), z + Math.cos(b) * d, 0.12 + 0.88 * u, Math.sin(Math.PI * Math.min(0.97, 0.08 + u * 0.9))); } } }
   if (Math.random() < 20 * c.dt * loud) { const a = Math.random() * 6.28, d = r * rnd(0.3, 0.95); c.sprites.emit(Math.random() < 0.5 ? P.glint : LEAFGOLD, x + Math.sin(a) * d, g + rnd(0.4, 1.8), z + Math.cos(a) * d, Math.cos(a) * 4, 0.6, -Math.sin(a) * 4, 1, WHITE); }
 }
 export function shatter(c: Core, x: number, z: number, loud: number): void { // the moment she goes to pieces

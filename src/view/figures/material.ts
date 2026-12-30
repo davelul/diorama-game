@@ -14,8 +14,9 @@ export interface FigUniforms extends FaceUniforms {
   uFx: { value: THREE.Vector4 };
   /** xyz: figure space, how far the trailing side is smeared (dash); w: how far it is drawn in front of what hides it, units */
   uSmear: { value: THREE.Vector4 };
+  /** 1 = without its porcelain: everything but the gold is flat blue light */ uBare: { value: number };
 }
-export const figUniforms = (bt: BoneTexture, row = 0, face?: { id: string; style: FaceStyle }): FigUniforms => ({ tBones: { value: bt.tex }, uRow: { value: row }, uPlayer: { value: new THREE.Color('#c8452e') }, uFx: { value: new THREE.Vector4(0, 0, 1, 0) }, uSmear: { value: new THREE.Vector4() }, ...faceUniforms(face?.id, face?.style) });
+export const figUniforms = (bt: BoneTexture, row = 0, face?: { id: string; style: FaceStyle }): FigUniforms => ({ tBones: { value: bt.tex }, uRow: { value: row }, uPlayer: { value: new THREE.Color('#c8452e') }, uFx: { value: new THREE.Vector4(0, 0, 1, 0) }, uSmear: { value: new THREE.Vector4() }, uBare: { value: 0 }, ...faceUniforms(face?.id, face?.style) });
 
 /** `mat4 figM(int row)`: the skin matrix of this vertex. Needs aBone, aBone2, tBones. */
 export const SKIN_GLSL = /* glsl */`
@@ -45,7 +46,7 @@ const PALS = PAL_HEX.map((c) => { const k = new THREE.Color(c); return `vec3(${k
 
 const FRAG_PARS = /* glsl */`
 varying vec2 vAtl; varying vec4 vMatl; varying vec3 vPaint; varying float vLine;
-uniform vec3 uPlayer; uniform vec4 uFx;
+uniform vec3 uPlayer; uniform vec4 uFx; uniform float uBare;
 const vec3 FG_PAL[${PALS.length}] = vec3[](${PALS.join(', ')});
 float fg_rough = 1.0, fg_metal = 0.0; vec3 fg_emi = vec3(0.0);
 ${FACE_GLSL}
@@ -53,6 +54,8 @@ float fg_st(float e, float x){ float w = max(fwidth(x) * 0.75, 1e-4); return smo
 /* line of half width h around 0, never thinner than a pixel: it fades instead */
 float fg_ln(float x, float h){ float w = max(fwidth(x), 1e-5), k = min(1.0, h / w * 1.4); h = max(h, w * 0.7); return (1.0 - smoothstep(h - w * 0.5, h + w * 0.5, abs(x))) * k; }
 float fg_h(float n){ return fract(sin(n * 91.7) * 43758.5453); }
+/* Saga in pieces: the seams stay gold, all the rest is light in her own blue, deep enough for snow and bright enough for the night */
+vec3 fg_bare(vec3 c){ float gold = smoothstep(0.24, 0.36, (c.g - c.b) / max(c.r, 0.02)) * step(c.b, c.r), y = dot(c, vec3(0.2126, 0.7152, 0.0722)); vec3 b = mix(vec3(0.020, 0.060, 0.36), vec3(0.10, 0.36, 1.00), smoothstep(0.10, 0.48, y)); b = mix(b, vec3(0.26, 0.60, 1.00), smoothstep(0.70, 0.90, y)); b = mix(b, vec3(1.00, 0.60, 0.12), gold); fg_emi += b * 0.55; fg_metal = 0.0; fg_rough = 1.0; return b * 0.55; }
 vec3 fg_deep(vec3 c){ return celDeep(c) * vec3(0.66, 0.60, 0.70); }
 /* the seams of something mended: borders between scattered cells, about every other one left out */
 float fg_crack(vec2 u){ vec2 n = floor(u), f = fract(u), a = vec2(0.0), ia = vec2(0.0); float d = 9.0, e = 9.0, id = 0.0;
@@ -114,13 +117,13 @@ vec3 fg_surface(){
 /** The figure patch. Uniform objects are per figure; code (and program) is shared by everyone. */
 export function figurePatch(u: FigUniforms): Patch {
   return {
-    key: 'figure25', uniforms: u as unknown as Record<string, THREE.IUniform>,
+    key: 'figure26', uniforms: u as unknown as Record<string, THREE.IUniform>,
     vertexPars: VERT_PARS,
     vertexNormal: `objectNormal = mat3(figM(gl_InstanceID + int(uRow + 0.5))) * objectNormal;`,
     vertexPos: `transformed = figSmear((figM(gl_InstanceID + int(uRow + 0.5)) * vec4(transformed, 1.0)).xyz); vAtl = aUv; vMatl = aMat; vPaint = color; vLine = aBone.w;`,
     vertexShadow: `if (uSmear.w > 0.01) { vec4 q_ = projectionMatrix * (mvPosition + vec4(0.0, 0.0, uSmear.w, 0.0)); gl_Position.z = q_.z / q_.w * gl_Position.w; }`,
     fragPars: FRAG_PARS,
-    fragColor: `gInk = vLine; diffuseColor.rgb = fg_surface(); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.97, 0.92), uFx.x);`,
+    fragColor: `gInk = vLine; diffuseColor.rgb = fg_surface(); if (uBare > 0.5) diffuseColor.rgb = fg_bare(diffuseColor.rgb); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.97, 0.92), uFx.x);`,
     fragRough: `roughnessFactor = fg_rough; metalnessFactor = fg_metal;`,
     fragLight: `if (uFx.w > 0.0) reflectedLight.indirectDiffuse += celDeep(diffuseColor.rgb) * uCelKey * uFx.w * (1.0 - gLit) * (1.0 - fg_metal);
 #if NUM_POINT_LIGHTS > 0

@@ -44,6 +44,7 @@ export interface HeroSpec {
   attack?(p: Pose, i: FigInput, ar: number, f: HeroFigure): void;
   /** how far the hips turn away from the target (default: 0.72 with a bow, 0.25 with a crossbow) */ side?: number;
   dash?(p: Pose, f: HeroFigure): void;
+  /** the whole body while the figure is `broken` */ whirl?(p: Pose, f: HeroFigure): void;
   /** the weapon goes to the left hand while the right one is busy with something everybody does the same way */ offhand?(p: Pose, f: HeroFigure): void;
   /** after the core bones are solved, before chains swing: extra rigid bones */
   early?(f: HeroFigure, dt: number): void;
@@ -100,7 +101,7 @@ export class HeroFigure {
   /** step callback: world position of a foot plant */
   onStep: ((x: number, z: number, side: number, force: number) => void) | null = null; private wasStance = [true, true];
   ember = 0; glow = 1; flash = 0;
-  /** in pieces: nothing of the figure is drawn except what it holds in its hands */ broken = false;
+  /** the porcelain is off and flies round: what is left is gold and light, in a shape of its own (spec.whirl) */ broken = false;
   /** world-space points for effects, updated every frame (figure space) */
   readonly arrowTip = X(); readonly headTop = X(); /** both ends of the blade, or of the wet part of the quill */ readonly tipA = X(); readonly tipB = X();
   /** the weapon drawn wider or longer than it is, for the few frames in which it is fastest; set every frame it is needed */ wide = 1; long = 1;
@@ -161,6 +162,7 @@ export class HeroFigure {
     if (this.freeW > 0.01) { freePose(this.aimP.copy(k), this.t); this.spec.offhand?.(this.aimP, this); k.mix(this.aimP, this.freeW); }
     // ---- performances
     const pf = this.perf; if (pf) { const sp = this.spec.perf[pf.name] ?? GENERIC[pf.name]!; pf.t0 = pf.t || -1; pf.t += dt; if (pf.t >= pf.dur && !sp.hold) this.perf = null; else { sp.run(this.per.copy(k), pf.t, this); if (!this.spec.perf[pf.name] && pf.name !== 'fall' && pf.name !== 'rise') this.spec.offhand?.(this.per, this); k.mix(this.per, sp.hold ? ease.io(clamp01(pf.t / (sp.in ?? 0.2))) : env(pf.t, pf.dur, sp.in ?? 0.08, sp.out ?? 0.2)); } }
+    if (this.broken) this.spec.whirl?.(k, this); this.uniforms.uBare.value = this.broken ? 1 : 0;
     if (this.dashW > 0.01) { this.dashPose(this.per.copy(k)); this.spec.dash?.(this.per, this); k.mix(this.per, this.dashW); }
     // the Lamp is hit somewhere: a jump of the shoulders, a look over there
     this.startT += dt; if (this.startT < 0.8) { const T = this.startT, h = ring(T, 2.0, 5.5) * smooth(0, 0.05, T), w = smooth(0, 0.08, T) * (1 - smooth(0.5, 0.8, T)); k.hy += 0.035 * h; k.lift += Math.max(0, Math.sin(clamp01(T / 0.24) * Math.PI)) * 0.05 * (1 - mv); k.cp -= 0.16 * h; k.np -= 0.10 * h; k.ny = lerp(k.ny, clamp(wrapAngle(this.startDir - this.hipYaw), -1.1, 1.1), w * 0.8 * (1 - 0.6 * aw)); k.er += 0.3 * w; k.el += 0.3 * w; }
@@ -177,7 +179,7 @@ export class HeroFigure {
     down.set(0, -1, 0).transformDirection(inv); const uw = U.uWind.value, g = uw.z * (1.2 + uw.w * Math.sin(this.t * 1.3) * Math.sin(this.t * 0.37 + 2)); wind.set(uw.x, 0.1, uw.y).transformDirection(inv).multiplyScalar(g * 1.6);
     if (this.frame.teleport) { this.lastPos.copy(this.object.position); this.rootVel.set(0, 0, 0); } else { a.subVectors(this.object.position, this.lastPos).divideScalar(dt); this.rootVel.lerp(a, 1 - Math.exp(-14 * dt)); this.lastPos.copy(this.object.position); }
     this.solve(k); this.spec.early?.(this, dt); this.onRigid?.(this, dt);
-    const speed = this.rootVel.length() / this.size; for (const s of this.chains) s.update(this.rig, dt, this.frame, down, wind, speed); this.spec.late?.(this, dt); this.bones.put(this.rig, 0); if (this.broken) { const d = this.bones.data, keep = this.bi.bow; for (let n = 0; n < this.rig.n; n++) if (n !== keep && this.rig.parent[n] !== keep) d.fill(0, n * 12, n * 12 + 12); }
+    const speed = this.rootVel.length() / this.size; for (const s of this.chains) s.update(this.rig, dt, this.frame, down, wind, speed); this.spec.late?.(this, dt); this.bones.put(this.rig, 0);
     // ---- smear: only while the dash is on, against the direction of travel
     const S = this.uniforms.uSmear.value; if (this.dashW > 0.02) { const l = -clamp(speed * 0.035, 0, 0.55) * smooth(0.25, 1, this.dashW), ph = i.dir - this.hipYaw; S.set(Math.sin(ph) * l, 0, Math.cos(ph) * l, 0); } else S.set(0, 0, 0, 0);
     this.flash = Math.max(0, this.flash - dt * 6); const f = this.uniforms.uFx.value; f.x = this.flash * this.flash; f.y = this.ember; f.z = this.glow; this.faceStep(k, i, ar, dt);

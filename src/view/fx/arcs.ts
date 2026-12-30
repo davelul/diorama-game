@@ -1,4 +1,7 @@
-/** Swept strokes of a blade, drawn in the world where the blade really goes: a crescent that runs ahead, hangs for a moment and dries out from behind. One draw call, and only while a stroke is in the air. */
+/**
+ * Swept strokes of a blade, drawn in the world where the blade really goes: a crescent that runs ahead, hangs for a moment and dries out from behind. One draw call, and only while a stroke is in the air.
+ * Painted like porcelain that was mended: ink round the edge, a body of colour, a core of another. Never plain white, or it is gone on snow.
+ */
 import * as THREE from 'three';
 import { LAYER } from '@/render/shared';
 import { FX_FRAG, FX_PARS, PREMUL, fxUniforms } from './common';
@@ -20,8 +23,8 @@ const FRAG = /* glsl */`
 varying vec2 vU; varying vec3 vP; varying float vS; flat varying vec4 vA, vC, vE;
 ${FX_PARS}${FX_FRAG}
 void main(){ float k = vA.x, v = vU.y, dry = smoothstep(.22, 1., k), n = texture(tFxN, vec2(vU.x * .42 + vA.y, v * .22 + vA.y * 3.)).r, st = texture(tFxN, vec2(vU.x * .10 + vA.y * 2., v * 1.35 + vA.y)).r; /* st: the hairs of the brush, running along the stroke */
-  float h = n * .45 + st * .75 + v * .80 + vS * .22 - .52, t = mix(.10, 1.30, dry), body = edge(h - t); if (body < .01) discard;
-  float mid = edge(v - .40 + (st - .5) * .55), heart = edge(v - .70 + .22 * dry + (st - .5) * .40) * edge(h - t - .12); vec3 c = mix(vE.rgb, vC.rgb, mid); c = mix(c, vec3(1.), heart); float a = body * vA.z * mix(.80, 1., mid); gl_FragColor = vec4(celGlow(c) * a, a); }`;
+  float h = n * .45 + st * .75 + v * .80 + vS * .22 - .52, t = mix(.10, 1.30, dry), all = edge(h - t), lw = max(.075, fwidth(v) * 1.7), body = edge(h - t - .13) * edge(1. - lw - v); if (all < .01) discard; /* what is not body is ink */
+  float mid = edge(v - .24 + (st - .5) * .40), heart = edge(v - .70 + .22 * dry + (st - .5) * .40) * edge(h - t - .12); vec3 c = mix(vE.rgb, vC.rgb, mid); c = mix(c, vA.w < .5 ? vec3(1., .66, .16) : vec3(1., .95, .76), heart); /* light strokes are blue with gold in them, heavy ones gold with light in them */ c = mix(vec3(.020, .016, .085), c, body); float a = all * vA.z * mix(.90, 1., mid); gl_FragColor = vec4(celGlow(c) * a, a); }`;
 
 export class Arcs {
   readonly mesh: THREE.Mesh; readonly live: Arc[] = []; private buf = new Float32Array(CAP * ST); private ib: THREE.InstancedInterleavedBuffer; private geo = new THREE.InstancedBufferGeometry(); private pool: Arc[] = [];
