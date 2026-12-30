@@ -4,6 +4,7 @@ import type { Engine } from '@/render/engine';
 import type { LevelDef } from '@/levels/types';
 import { clamp01, noise2, smooth } from '@/core/math';
 import { CELL, LandField, landOf, newSample } from './field';
+import { contact } from './contact';
 import { buildTerrainGeometry, ledges } from './mesh';
 import { MAX_LAYERS, terrainMaterial, type LayerOpts } from './material';
 import type { LayerName } from './layers';
@@ -52,6 +53,10 @@ export interface Terrain {
   map: THREE.IUniform<THREE.Texture>; rect: THREE.Vector4;
   /** 0..1 how much shade things standing here have laid on the ground (1 = none): tells where trees, houses and rocks have their feet */
   foot(x: number, z: number): number;
+  /** A plant with its foot at x, z: the ground under it lies in its shade. `k` 0..1 how dense it is there (a lawn 0.4, the inside of a wheat field 1), r = how far. Grass and flowers call it by themselves */
+  cover(x: number, z: number, r: number, k: number): void;
+  /** Print the feet of everything in the finished diorama into the paint. Runs by itself before the first frame; call it again only if something large was added or taken away later */
+  settle(root?: THREE.Object3D): void;
   dispose(): void;
 }
 const LIFT: Partial<Record<LayerName, number>> = { grass: 0.05, dryGrass: 0.05, moss: 0.07, snow: 0.12, needles: 0.03, leaves: 0.05, jungle: 0.05, sand: 0.03, coralSand: 0.03 };
@@ -72,7 +77,7 @@ export function buildTerrain(engine: Engine, def: LevelDef, o: TerrainOpts): Ter
   const splat = [new Uint8Array(n * 4), new Uint8Array(n * 4)]; const extra = new Uint8Array(n * 4); const shadeA = new Float32Array(n).fill(1);
   const mkTex = (d: Uint8Array): THREE.DataTexture => { const t = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, f.nx, f.nz); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
   const writeSplat = (k: number): void => { for (let l = 0; l < N; l++) splat[l >> 2][k * 4 + (l & 3)] = W[l][k] * 255; };
-  for (let k = 0; k < n; k++) { writeSplat(k); extra[k * 4] = f.aoGrid[k] * 255; extra[k * 4 + 1] = (f.curvGrid[k] * 0.5 + 0.5) * 255; extra[k * 4 + 2] = 255; extra[k * 4 + 3] = 255; }
+  for (let k = 0; k < n; k++) { writeSplat(k); extra[k * 4] = f.aoGrid[k] * 255; extra[k * 4 + 1] = (f.curvGrid[k] * 0.5 + 0.5) * 255; extra[k * 4 + 2] = 255; extra[k * 4 + 3] = 0; }
   const fd = new Uint16Array(n * 4), H = THREE.DataUtils.toHalfFloat, nn: [number, number, number] = [0, 1, 0];
   for (let k = 0; k < n; k++) { const a = -f.cx[k], b = -f.cz[k], l = 1 / Math.sqrt(1 + a * a + b * b); fd[k * 4] = H(f.drawn(k)); fd[k * 4 + 1] = H(f.plotD[k]); fd[k * 4 + 2] = H(a * l); fd[k * 4 + 3] = H(b * l); } void nn;
   const field = new THREE.DataTexture(fd as Uint16Array<ArrayBuffer>, f.nx, f.nz, THREE.RGBAFormat, THREE.HalfFloatType); field.minFilter = field.magFilter = THREE.LinearFilter; field.needsUpdate = true;
@@ -85,12 +90,17 @@ export function buildTerrain(engine: Engine, def: LevelDef, o: TerrainOpts): Ter
   const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.castShadow = true; mesh.name = 'terrain'; mesh.matrixAutoUpdate = false; const group = new THREE.Group(); group.add(mesh);
   // the paint seen from above, for grass and whoever wants to melt into the ground
   const k0 = 1024 / Math.max(f.nx, f.nz), above = new THREE.WebGLRenderTarget(Math.round(f.nx * k0), Math.round(f.nz * k0), { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false }), stage = new THREE.Scene(), eye = new THREE.OrthographicCamera(), twin = new THREE.Mesh(geo, bake); twin.frustumCulled = false; stage.add(twin); let stale = true;
-  const redraw = (r: THREE.WebGLRenderer): void => { if (!stale) return; stale = false; const old = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; r.setRenderTarget(above); r.setClearColor(0x808080, 1); r.clear(); r.setClearColor(0x000000, 1); r.render(stage, eye); r.setRenderTarget(old); r.autoClear = ac; }, again = (): void => { stale = true; };
+  // the diorama is complete when it stands in the scene: then everything that touches the ground leaves its print
+  let sky: Float32Array | null = null; const topOf = (): THREE.Object3D | null => { let o: THREE.Object3D = group; while (o.parent && !(o.parent as THREE.Scene).isScene) o = o.parent; return o.parent ? o : null; };
+  const foot = (k: number): void => { extra[k * 4 + 2] = Math.max(0.1, Math.min(sky ? sky[k] : 1, 0.45 + 0.55 * shadeA[k])) * 255; };
+  const settle = (root: THREE.Object3D | null): void => { if (!root) return; const t = performance.now(); sky = contact(f, root, new Set<THREE.Object3D>([mesh])); for (let k = 0; k < n; k++) foot(k); tx.needsUpdate = stale = true; if (import.meta.env.DEV) console.info(`[v] contact ${(performance.now() - t).toFixed(0)} ms, ${root.name || root.type} ${root.children.length}, ${sky.reduce((a, v) => a + (v < 0.8 ? 1 : 0), 0)} dark of ${n}`); };
+  const redraw = (r: THREE.WebGLRenderer): void => { if (!sky) settle(topOf()); if (!stale) return; stale = false; const old = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; r.setRenderTarget(above); r.setClearColor(0x808080, 0); r.clear(); r.setClearColor(0x000000, 1); r.render(stage, eye); r.setRenderTarget(old); r.autoClear = ac; }, again = (): void => { stale = true; };
   engine.preRender.add(redraw); engine.onRestore.add(again);
   const disc = (x: number, z: number, r: number, fn: (k: number, x: number, z: number) => void): void => { const i0 = Math.max(0, Math.floor((x - r - f.x0) / CELL)), i1 = Math.min(f.nx - 1, Math.ceil((x + r - f.x0) / CELL)), j0 = Math.max(0, Math.floor((z - r - f.z0) / CELL)), j1 = Math.min(f.nz - 1, Math.ceil((z + r - f.z0) / CELL)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(j * f.nx + i, f.x0 + i * CELL, f.z0 + j * CELL); };
-  const dark = (k: number, a: number): void => { shadeA[k] *= 1 - a; extra[k * 4 + 2] = Math.max(0.18, shadeA[k]) * 255; };
+  const dark = (k: number, a: number): void => { shadeA[k] *= 1 - a; foot(k); };
   const T: Terrain = {
-    mesh, group, field: f, macro, map: { value: above.texture }, rect, foot(x, z) { return f.grid(shadeA, x, z); },
+    mesh, group, field: f, macro, map: { value: above.texture }, rect, foot(x, z) { return f.grid(shadeA, x, z); }, settle(root) { settle(root ?? topOf()); },
+    cover(x, z, r, a) { const R = r / CELL, u = (x - f.x0) / CELL, v = (z - f.z0) / CELL, i0 = Math.max(0, Math.ceil(u - R)), i1 = Math.min(f.nx - 1, Math.floor(u + R)), j0 = Math.max(0, Math.ceil(v - R)), j1 = Math.min(f.nz - 1, Math.floor(v + R)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(i - u, j - v) / R; if (d >= 1) continue; const q = a * Math.min(1, (1 - d) * 2) * 255, k = (j * f.nx + i) * 4 + 3; if (q > extra[k]) extra[k] = q; } if (!stale) stale = true; tx.needsUpdate = true; },
     weight(tex, x, z) { const names = Array.isArray(tex) ? tex : [tex], k = f.idx(x, z); let v = 0; for (let l = 0; l < N; l++) if (names.includes(o.layers[l].tex)) v += W[l][k]; if (roadOn) v *= smooth(-0.1, 0.25, f.drawn(k)); if (plotOn) v *= smooth(-0.1, 0.35, f.plotD[k]); return v; },
     shade(x, z, r, a = 0.6) { disc(x, z, r, (k, px, pz) => { const d = Math.hypot(px - x, pz - z) / r; if (d < 1) dark(k, a * (1 - d) * (1 - d)); }); tx.needsUpdate = stale = true; },
     shadeBox(x, z, hx, hz, rot = 0, reach = 0.9, a = 0.6) { const c = Math.cos(rot), sn = Math.sin(rot); disc(x, z, Math.hypot(hx, hz) + reach, (k, px, pz) => { const dx = px - x, dz = pz - z, u = Math.abs(dx * c - dz * sn) - hx, v = Math.abs(dx * sn + dz * c) - hz; const d = Math.min(Math.max(u, v), 0) + Math.hypot(Math.max(u, 0), Math.max(v, 0)); if (d < reach) dark(k, a * (d <= 0 ? 1 : (1 - d / reach) ** 2)); }); tx.needsUpdate = stale = true; },

@@ -13,7 +13,7 @@ import { createStream, createWaterfall, Motes } from '@/render/water';
 import { U } from '@/render/shared';
 import { clamp01, damp, lerp, smooth } from '@/core/math';
 import { BRIDGE, BROOK, CART, LAMP, LANTERNS, MILL, PLACES as Q, PLANKS, WATER_Y, bedHalf, brookPath, ground, onBridge } from './land';
-import { Gale, Swallows, bees, breeze, smoke } from './air';
+import { Gale, Swallows, bees, smoke } from './air';
 import { farm } from './farm';
 import { gates as makeGates } from './gates';
 import { barley, highField, plantFields, scarecrow, stubble, wheat } from './fields';
@@ -33,10 +33,10 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
   // ---- ground
   const K = Q.kvern, near = m.any(m.disc(MILL.x, MILL.z, 4.9, 0.7), m.disc(K.x - 1.6, K.z, 2.3, 0.6), m.box(Q.house.x + 0.6, Q.house.z + 3.4, 3.2, 1.5, 0.1, 0.7), m.box(Q.barn.x - 1.3, Q.barn.z + 3.8, 2.2, 1.0, Q.barn.rot, 0.6));
   const land = buildTerrain(engine, def, { ground, layers: [
-    { tex: 'grass', tint: '#dfe0a0' }, { tex: 'dryGrass', tint: '#efdc98', mask: m.patches(0.075, 0.42, 0.1) },
+    { tex: 'grass', tint: '#dfe0a0' }, { tex: 'dryGrass', color: '#a8ad5c', mask: m.patches(0.075, 0.42, 0.1) },
     { tex: 'dirt', color: '#c9a878', mask: near }, { tex: 'tilled', color: '#a5824e', mask: m.box(-27.4, -1.4, 1.7, 1.7, 0, 0.25) },
     // the fields are sown in their own gold: whatever shows between the stalks belongs to the field
-    { tex: 'dryGrass', color: '#dfae4e', mask: m.any(wheat, highField) }, { tex: 'dryGrass', color: '#e6cd92', mask: m.any(barley, stubble) },
+    { tex: 'dryGrass', color: '#d2a24c', mask: m.any(wheat, highField) }, { tex: 'dryGrass', color: '#e6cd92', mask: m.any(barley, stubble) },
     { tex: 'rock', mask: m.onSlope(0.95, 1.3) }, { tex: 'pebbles', color: '#a39a86', scale: 1.5, mask: m.shore(-9, 0.16, 0.16) },
   ], road: { tex: 'wetSand', color: '#dcc394', rough: 0.6, scale: 0.9, rut: 0.55, wobble: 0.34, strip: 0.12 }, plot: { tex: 'road', color: '#cdb084' }, macro: { a: '#fff0c8', b: '#d6d8a8', amount: 0.5 } });
   group.add(land.group);
@@ -73,7 +73,7 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
     for (const o of [{ kind: 'drops', count: 46, from: [w.x - w.r * 0.95, w.y + 0.5, w.z], to: [w.x - w.r * 0.45, w.y - w.r * 0.7, w.z], jitter: 0.32, vel: [-0.2, 0.1, 0], spread: 0.35, life: 0.7, size: 0.05 }, { kind: 'drops', count: 14, from: [24.3, 3.8, -1.2], to: [24.26, 3.8, -1.1], jitter: 0.05, vel: [0, 0, 0], spread: 0.08, life: 0.8, size: 0.04 }] as const) { const q = new Motes(engine, o as never); group.add(q.object); off.push(() => q.dispose()); }
   }
   // ---- air
-  const birds = want('air') ? new Swallows(7) : null, gale = new Gale(quality.name === 'low' ? 110 : 240); if (birds) { group.add(birds.mesh, smoke(built.anchors.smoke ?? []), bees(built.anchors.bees?.[0] ?? [Q.hives.x, 2.5, Q.hives.z]), breeze(4)); } group.add(gale.mesh);
+  const birds = want('air') ? new Swallows(7) : null, gale = new Gale(quality.name === 'low' ? 110 : 240); if (birds) { group.add(birds.mesh, smoke(built.anchors.smoke ?? []), bees(built.anchors.bees?.[0] ?? [Q.hives.x, 2.5, Q.hives.z])); } group.add(gale.mesh);
   // ---- the Lamp: a miller's lantern in the open door. The mill's windows are its gauge
   const glow = engine.lights.add({ x: LAMP.x, y: LAMP.y, z: LAMP.z, color: '#ffb45a', intensity: 5, radius: 11, priority: 6 });
   console.info(`[mill] built ${(b.tris / 1e3).toFixed(0)}k, plants ${(tris / 1e3).toFixed(0)}k tris, batch ${(performance.now() - T0).toFixed(0)} ms`);

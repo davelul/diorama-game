@@ -20,6 +20,7 @@ Lab: `/?lab=land&show=…` with `terrain`, `plinth` (`&strata= &wood=`), `grass`
 - **Colours**: write what you want to see *in the sun*. The kit stores it a little darker, because the light lifts it. A `tint` turns the hue at two thirds of its strength and never darkens or burns; a `color` replaces the mean and is used nearly as given.
 - Grass has wide patches of bluer and yellower green by itself, roads have a darker rim and two wheel tracks that lift like a brush. Do not add noise to get "life": add a drift of flowers, a stone, a third layer.
 - `T.map` / `T.rect` is the finished paint seen from above (square roots of linear colour, `uv = (xz - rect.xy) / rect.zw`); grass takes the colour of its feet from it. `T.foot(x, z)` is 1 in the open and lower where things stand.
+- **Everything stands on something.** There is no screen-space occlusion; it is painted. Before the first frame the terrain looks once at the finished diorama (whatever hangs in the same root under the scene: batches, plants, rocks, gates, and the ring of every plot), notes what touches the ground and paints two deeper, richer tones around it (`src/kit/terrain/contact.ts`, some 50 ms, no frame cost). You do nothing for it. `mesh.userData.noContact = true` keeps something out (what flies, walks or is a floor), `userData.contact = 0..1` makes it count for less; `T.settle()` prints again after something large was added. Grass and flowers lay their own shade with `T.cover(x, z, r, k)`: a lawn a little, the inside of a corn field the full tone. The alpha of `T.map` is that shade; feet of blades take it with them, tips do not. Plants, rocks and batches carry a dark foot in their vertices.
 
 ## Compose a landscape
 
@@ -56,7 +57,7 @@ export const buildArt: ArtBuilder = ({ def, engine, rng }) => {
 | option | meaning |
 |---|---|
 | `layers` | 1–8 `{ tex, mask?, tint?, color?, scale?, bump?, rough?, glow? }`. `tint` multiplies, `color` replaces the mean colour, `glow` lights the cracks (lava). `bump` and `rough` are kept for old levels and do next to nothing. |
-| `road` | `{ tex='road', rut=0.6, soft=0.22, wobble=0.32, aligned, strip, tint… }` along `def.paths`; `rut` = strength of the wheel tracks; `null` = none. `aligned: true` for cobble/paver/planks, `strip` 0..1 = long green tongues between the wheel tracks, drawn with the first grass, dryGrass, moss or jungle layer of the level (none = nothing). |
+| `road` | `{ tex='road', rut=0.6, soft=0.22, wobble=0.32, aligned, strip, tint… }` along `def.paths`; `rut` = strength of the wheel tracks; `null` = none. `aligned: true` for cobble/paver/planks, `strip` 0..1 = sods of grass between the wheel tracks, 0.12 is a country lane, drawn with the first grass, dryGrass, moss or jungle layer of the level (none = nothing). |
 | `plot` | `{ tex='dirt', tint… }` pad under standard plots, `null` = none |
 | `ground` | visual height if `def.height` contains bridges or decks |
 | `macro` | `{ a, b, amount }` large, slow tint drift (grass follows it) |
@@ -76,12 +77,12 @@ export const buildArt: ArtBuilder = ({ def, engine, rng }) => {
 ## Grass and field crops — `buildGrass(engine, def, opts)`
 
 Kinds: `lawn meadow wild wheat barley reeds dune seagrass heather lavender rice stubble`.
-Tufts of 4 to 9 broad blades. Their feet have the colour of the ground beneath, their tips are the same paint with more light in it, and the whole meadow is lit by the calm slope of the ground, so it shades as one surface. Build the terrain first.
+Tufts of 4 to 9 broad blades. Their feet have the colour of the ground beneath, their tips are the same paint with more light in it, and the whole meadow is lit by the calm slope of the ground, so it shades as one surface. Build the terrain first. A field (`wheat barley lavender rice`) is a volume: broad dark leaves fill the space under the ears, it is dark inside and ends in a wall, so give its mask a clear edge.
 
 Options: `mask`, `on` (terrain layers it grows on; `[]` = ignore layers), `thin`, `density`, `height` (shorter plants are slimmer and carry smaller heads), `tip` and `dry` (grasses mix them half and half with the lifted ground colour; crops, reeds, dune grass and heather use them as given), `root` (crops only), `head`, `dryness` 0..1, `road` / `plot` clearance, `overhang`, `castShadow`, `slope`, `seed`, `flowers`.
 
 - **Flowers**: `lawn`, `meadow` and `wild` carry drifts of blossoms by themselves, one draw call. `flowers: { colors: ['#fffaf0', '#f7a8c4'], amount: 0.6 }` chooses, `flowers: false` leaves them out.
-- **Height** follows the place: short where one walks and around plots, long drifts along road edges and around whatever has called `T.shade` (trees, houses, stones). Call those before `buildGrass`.
+- **Height** follows the place: short where one walks and around plots, long drifts along road edges and around whatever has called `T.shade` (trees, houses, stones). Call those before `buildGrass`: `T.shade` is for the height of the grass, the dark foot of things comes by itself.
 - Field: `buildGrass(engine, def, { kind: 'wheat', mask: m.box(-8, 4, 6, 4, 0.2) })`. Reeds in the shallows: `{ kind: 'reeds', mask: m.shore(-0.4, 0.15) }`.
 - **Wind**: bands of lighter grass travel with `uWind` (z = strength, w = gusts). Their way is summed frame by frame, so a level may change the wind at any time.
 - **Trails**: `setBend(slot 0..7, x, y, z, radius)` each frame, radius 0 frees the slot (heroes use 0–3; radii over 3 act as one big gust, slot 7 only). Anything else that walks calls `tread(x, y, z, radius, stepX, stepZ)` once per frame. Blades lie down and rise again within some two seconds. Flowers and ferns of the plant kit follow the slots only.

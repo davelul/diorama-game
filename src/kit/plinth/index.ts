@@ -131,5 +131,5 @@ export function buildPlinth(engine: Engine, def: LevelDef, o: PlinthOpts = {}): 
   for (let i = 0; i < nFeet; i++) { let r: RimPoint; if (def.bounds.type === 'rect') { const s = [1, 1, -1, -1][i], t = [1, -1, -1, 1][i]; const b = def.bounds, q = b.r * 0.72; r = { x: s * (b.hx - q * 0.42), z: t * (b.hz - q * 0.42), nx: s * 0.7, nz: t * 0.7, s: 0 }; } else r = rimAt(def.bounds, (per * (i + 0.5)) / nFeet); feet.setMatrixAt(i, M.makeTranslation(r.x, baseY - 3.46, r.z)); }
   feet.receiveShadow = true; feet.name = 'feet'; g.add(feet); disposers.push(() => fg.dispose());
   void outlinePoints;
-  return { group: g, baseY, tableY: baseY - 4.4, reach: 1.76, dispose: () => disposers.forEach((d) => d()) };
+  g.userData.noContact = true; return { group: g, baseY, tableY: baseY - 4.4, reach: 1.76, dispose: () => disposers.forEach((d) => d()) };
 }

@@ -52,6 +52,14 @@ export interface TerrainMatInput {
   splat0: THREE.Texture; splat1: THREE.Texture; field: THREE.Texture; extra: THREE.Texture; rect: THREE.Vector4;
   macro: { a: THREE.Color; b: THREE.Color; amount: number };
 }
+/** the shade that plants and things lay on the ground and on the feet of the grass */
+export const DEEP_GLSL = /* glsl */`
+#ifndef LAND_DEEP
+#define LAND_DEEP
+/** the painter's second tone for what lies in the shade of plants and things, k 0..1: deeper, richer, a trace cooler */
+vec3 landDeep(vec3 c, float k){ float m = max(c.r, max(c.g, c.b)); return c*mix(vec3(1.0), mix(vec3(1.0), c/max(m, 1e-3), 0.45)*vec3(0.52, 0.50, 0.58), k); }
+#endif
+`;
 /** tone patches shared by everything that lies on the ground: three clear steps with a soft edge */
 export const MACRO_GLSL = /* glsl */`
 #ifndef LAND_MACRO
@@ -72,9 +80,9 @@ export function dye(v: THREE.ColorRepresentation): THREE.Color { const c = new T
 /** GLSL that finds the paint at vWPos: sets `gdC` (linear albedo), `ldN` (calm world normal), `gdGlow` (light in the cracks), `gdH`. Used by the material and by the map the grass reads. */
 function groundGlsl(I: TerrainMatInput, glowI: number): { pars: string; main: string } {
   const N = I.layers.length, green = I.layers.findIndex((l) => ['grass', 'moss', 'dryGrass', 'jungle'].includes(l.tex)), w = (i: number): string => (i < 4 ? `s0.${'rgba'[i]}` : `s1.${'rgba'[i - 4]}`);
-  const pars = /* glsl */`${BANK_PARS}${MACRO_GLSL}
+  const pars = /* glsl */`${BANK_PARS}${MACRO_GLSL}${DEEP_GLSL}
       uniform sampler2D tSplat0, tSplat1, tField, tExtra; uniform vec4 uRect; uniform vec4 uLayL[${N + 2}], uLayT[${N + 2}], uLayX[${N + 2}]; uniform vec4 uRoad;
-      vec3 gdC, ldN; float gdH, gdGlow; vec2 gdM, gdL; vec3 gdC2; float gdPx;
+      vec3 gdC, ldN, gdB; float gdH, gdGlow, gdO; vec2 gdM, gdL; vec3 gdC2; float gdPx;
       vec4 gdLay(int i, vec3 p, vec3 px, vec3 py, vec3 n, vec2 off){ vec4 A = lb_flat(uLayL[i].x, uLayL[i].w, uLayL[i].y, p, px, py, n, uLayL[i].z, off*uLayX[i].w); A.rgb = uLayT[i].a > 0.5 ? A.rgb*uLayT[i].rgb/max(lb_mean(uLayL[i].z > 0.5 ? uLayL[i].x : uLayL[i].w), vec3(0.01)) : A.rgb*uLayT[i].rgb; return A; }
       /** keep the two highest coats: gdM = scores, gdL = how high they lie */
       void gdPut(float s, vec3 c, float lift, float h){ if (s > gdM.x){ gdM.y = gdM.x; gdL.y = gdL.x; gdC2 = gdC; gdM.x = s; gdL.x = lift; gdC = c; gdH = h; } else if (s > gdM.y){ gdM.y = s; gdL.y = lift; gdC2 = c; } }`;
@@ -89,9 +97,9 @@ function groundGlsl(I: TerrainMatInput, glowI: number): { pars: string; main: st
       ${glowI >= 0 ? 'if (gls >= gdM.x) gdGlow = smoothstep(0.24, 0.05, gdH);' : ''} float nat = 1.0;
       ${I.road.on ? /* glsl */`if (wr > 0.012){ vec4 q = gdLay(${N}, ${I.road.aligned ? 'vec3(vRoad.x, vWPos.y, vRoad.y), drx, dry, vec3(0.0, 1.0, 0.0)' : 'vWPos, dpx, dpy, ldN'}, off);
         // two wheel tracks, drawn with a brush that lifts now and then
-        float brk = texture2D(tLandNoise, vec2(vRoad.y*0.021, 0.5 + 0.11*sign(vRoad.x))).g, wid = (0.05 + 0.20*smoothstep(0.34, 0.62, brk))*uRoad.x; float tr = abs(al - 0.74 - (nz2.r-0.5)*0.30); q.rgb *= mix(vec3(1.0), vec3(0.89, 0.86, 0.83), smoothstep(wid, wid - 0.02 - gdPx, tr)*step(0.02, wid)*min(1.0, uRoad.x*2.0));
-        float s = wr*1.7 + (q.a-0.5)*0.35 + 0.4; gdPut(s, q.rgb, ${lift(I.road.tex)}, q.a); if (s >= gdM.x){ nat = 0.0; wall = smoothstep(-0.42, -0.42 + 0.03 + gdPx, rd); } }${green >= 0 && I.road.strip > 0 ? /* long green tongues between the wheels, never whatever happens to lie under the road */ `
-        float tongue = uRoad.w*0.95*smoothstep(0.46, 0.74, texture2D(tLandNoise, vec2(vRoad.y*0.017, 0.83)).r) - abs(vRoad.x + (nz.r-0.5)*0.36) - 0.02; if (max(abs(dFdx(vRoad.x)), abs(dFdy(vRoad.x))) > gdPx*1.5) tongue = -1.0; /* where two roads meet, the middle jumps */ if (wr > 0.5 && tongue > -0.2){ vec4 q = gdLay(${green}, vWPos, dpx, dpy, ldN, off); float s = 2.1 + tongue*6.0 + (q.a-0.5)*1.7; gdPut(s, q.rgb, uLayX[${green}].x, q.a); if (s >= gdM.x){ nat = 1.0; wall = 0.0; } }` : ''}` : ''}
+        float brk = texture2D(tLandNoise, vec2(vRoad.y*0.021, 0.5 + 0.11*sign(vRoad.x))).g, wid = (0.05 + 0.20*smoothstep(0.34, 0.62, brk))*uRoad.x; float tr = abs(al - 0.74 - (nz2.r-0.5)*0.30); if (max(abs(dFdx(vRoad.x)), abs(dFdy(vRoad.x))) > gdPx*1.5) wid = 0.0; /* where two roads meet, the middle jumps */ q.rgb *= mix(vec3(1.0), vec3(0.89, 0.86, 0.83), smoothstep(wid, wid - 0.02 - gdPx, tr)*step(0.02, wid)*min(1.0, uRoad.x*2.0));
+        float s = wr*1.7 + (q.a-0.5)*0.35 + 0.4; gdPut(s, q.rgb, ${lift(I.road.tex)}, q.a); if (s >= gdM.x){ nat = 0.0; wall = smoothstep(-0.42, -0.42 + 0.03 + gdPx, rd); } }${green >= 0 && I.road.strip > 0 ? /* what the wheels leave standing between them: single sods of grass, each a drawn lens, with bare road between them. Never whatever happens to lie under the road */ `
+        vec4 sod = texture2D(tLandNoise, vec2(vRoad.y*0.083, 0.83)); float sw = uRoad.w*(0.45 + 1.4*sod.g)*smoothstep(0.50, 0.62, sod.r)*smoothstep(0.36, 0.52, nz2.r), tongue = sw*smoothstep(0.05, 0.08, sw) - abs(vRoad.x + (nz.r-0.5)*0.5 + (sod.b-0.5)*0.4) - 0.03; if (max(abs(dFdx(vRoad.x)), abs(dFdy(vRoad.x))) > gdPx*1.5) tongue = -1.0; if (wr > 0.5 && tongue > -0.2){ vec4 q = gdLay(${green}, vWPos, dpx, dpy, ldN, off); float s = 2.1 + tongue*6.0 + (q.a-0.5)*1.7; gdPut(s, q.rgb, uLayX[${green}].x, q.a); if (s >= gdM.x){ nat = 1.0; wall = 0.0; } }` : ''}` : ''}
       ${I.plot.on ? /* glsl */`if (wp > 0.012){ vec4 q = gdLay(${N + 1}, vWPos, dpx, dpy, ldN, off); float s = wp*1.7 + (q.a-0.5)*0.35 + 0.4; gdPut(s, q.rgb, ${lift(I.plot.tex)}, q.a); if (s >= gdM.x){ nat = 0.0; wall = smoothstep(-0.22, -0.19 + gdPx, fld.y); } }` : ''}
       // the drawn edge: one clean step, a cool shade where something higher overhangs, a light lip on the higher one
       float D = gdM.x - gdM.y, fw = clamp(gdPx*3.0, 0.012, 0.25), up = gdL.x - gdL.y; vec3 top = gdC;
@@ -101,16 +109,19 @@ function groundGlsl(I: TerrainMatInput, glowI: number): { pars: string; main: st
       // painted tone patches, ridges picked out light, hollows and the feet of things cool
       vec3 mac = landMacro(tLandNoise, vWPos.xz); gdC *= mix(vec3(1.0), mac, 0.20 + 0.40*nat); float ed = 0.012 + gdPx*0.012;
       // wide patches of bluer and of yellower green
-      float gn = nat*clamp((gdC.g - max(gdC.r, gdC.b))*14.0, 0.0, 1.0), hp = texture2D(tLandNoise, vWPos.zx*0.023 + 0.61).g + (gdH-0.5)*0.05; gdC *= mix(vec3(1.0), vec3(0.78, 0.94, 1.24), gn*smoothstep(0.44 + ed, 0.44 - ed, hp)); gdC *= mix(vec3(1.0), vec3(1.20, 1.02, 1.06), gn*smoothstep(0.58 - ed, 0.58 + ed, hp));
-      float ol = texture2D(tLandNoise, vWPos.zx*0.029 + 0.41).r + (gdH-0.5)*0.05; gdC *= mix(vec3(1.0), vec3(1.00, 0.88, 0.84), gn*smoothstep(0.60 - ed, 0.60 + ed, ol)); gdC = mix(gdC, vec3(dot(gdC, vec3(0.25, 0.65, 0.10))), 0.12*gn);
+      float gn = nat*clamp((gdC.g - max(gdC.r, gdC.b))*14.0, 0.0, 1.0), lob = (nz.b-0.5)*0.10 + (gdH-0.5)*0.12, hp = texture2D(tLandNoise, vWPos.zx*0.023 + 0.61).g + lob; gdC *= mix(vec3(1.0), vec3(0.84, 0.95, 1.14), gn*smoothstep(0.44 + ed, 0.44 - ed, hp)); gdC *= mix(vec3(1.0), vec3(1.12, 1.02, 1.00), gn*smoothstep(0.58 - ed, 0.58 + ed, hp));
+      float ol = texture2D(tLandNoise, vWPos.zx*0.029 + 0.41).r - lob; gdC *= mix(vec3(1.0), vec3(1.00, 0.90, 0.86), gn*smoothstep(0.60 - ed, 0.60 + ed, ol)); gdC = mix(gdC, vec3(dot(gdC, vec3(0.25, 0.65, 0.10))), 0.12*gn);
       float cv = ex.g*2.0-1.0 + (gdH-0.5)*0.10; gdC *= mix(vec3(1.0), vec3(1.12, 1.11, 1.06), nat*smoothstep(0.30, 0.36, cv)); gdC *= mix(vec3(1.0), vec3(0.88, 0.90, 0.96), nat*smoothstep(-0.30, -0.36, cv));
-      float ft = ex.b*mix(0.80, 1.0, smoothstep(0.25, 0.75, ex.r)) + (gdH-0.5)*0.09; gdC *= mix(vec3(0.74, 0.77, 0.88), vec3(1.0), 0.5*(smoothstep(0.62, 0.66, ft) + smoothstep(0.80, 0.86, ft)));
-      { float mx = max(gdC.r, max(gdC.g, gdC.b)); gdC += 0.10*mx*(1.0 - smoothstep(vec3(0.0), vec3(0.30*mx), gdC)); } /* never a burning colour: some of every pigment in every paint */`;
+      // where things stand and plants grow close the ground lies in their shade: drawn tones with a lobed rim, deeper and richer, never grey. gdB = the paint without it, gdO = how much of it (for the feet of the grass)
+      float ft = ex.b*mix(0.88, 1.0, smoothstep(0.25, 0.75, ex.r)) + (gdH-0.5)*0.10, fe = 0.02 + gdPx*0.5, sh = 0.55*(1.0 - smoothstep(0.74 - fe, 0.74 + fe, ft)) + 0.45*(1.0 - smoothstep(0.46, 0.56, ft));
+      float cv2 = ex.a + (gdH-0.5)*0.22*step(0.01, ex.a), co = 0.42*smoothstep(0.24, 0.24 + 0.10 + gdPx, cv2) + 0.58*smoothstep(0.60, 0.74 + gdPx, cv2);
+      { float mx = max(gdC.r, max(gdC.g, gdC.b)); gdC += 0.10*mx*(1.0 - smoothstep(vec3(0.0), vec3(0.30*mx), gdC)); } /* never a burning colour: some of every pigment in every paint */
+      gdB = gdC; gdO = max(sh, co); gdC = landDeep(gdC, gdO);`;
   return { pars, main };
 }
 const lift = (t: LayerName): string => layerRecipe(t).lift.toFixed(2);
 
-export interface GroundPaint { mat: THREE.MeshStandardMaterial; /** draws the paint alone, seen from above, onto a map that covers `rect` (square roots of linear colour) */ bake: THREE.ShaderMaterial }
+export interface GroundPaint { mat: THREE.MeshStandardMaterial; /** draws the paint alone, seen from above, onto a map that covers `rect` (square roots of linear colour; alpha = how much it lies in the shade of what stands there, see landDeep) */ bake: THREE.ShaderMaterial }
 export function terrainMaterial(engine: Engine, I: TerrainMatInput): GroundPaint {
   const bank = landBank(engine); const all: LayerOpts[] = [...I.layers, I.road, I.plot]; const N = I.layers.length; const L: THREE.Vector4[] = [], T: THREE.Vector4[] = [], X: THREE.Vector4[] = [];
   for (const l of all) { const r = layerRecipe(l.tex), slot = bank.layer(l.tex), c = l.color ? pigment(l.color) : dye(l.tint ?? '#ffffff'); L.push(new THREE.Vector4(slot, 1 / (r.size * Math.max(0.55, l.scale ?? 1)), r.tri, r.top ? bank.layer(r.top as LayerName) : slot)); T.push(new THREE.Vector4(c.r, c.g, c.b, l.color ? 1 : 0)); X.push(new THREE.Vector4(r.lift, r.lobe, 0, DIRECTIONAL.includes(l.tex) ? 0 : 1)); }
@@ -125,6 +136,6 @@ export function terrainMaterial(engine: Engine, I: TerrainMatInput): GroundPaint
   };
   const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), patch); mat.name = 'land-terrain'; mat.userData.ink = 0; mat.userData.noSSR = true;
   const bake = new THREE.ShaderMaterial({ uniforms, depthTest: true, depthWrite: true, side: THREE.DoubleSide, vertexShader: 'attribute vec3 aRoad; varying vec3 vWPos, vRoad; uniform vec4 uRect; void main(){ vWPos = position; vRoad = aRoad; vec2 q = (position.xz - uRect.xy)/uRect.zw; gl_Position = vec4(q*2.0-1.0, 0.0, 1.0); }',
-    fragmentShader: `precision highp sampler2DArray; varying vec3 vWPos, vRoad; ${src.pars} void main(){ ${src.main} gl_FragColor = vec4(sqrt(clamp(gdC, 0.0, 1.0)), 1.0); }` });
+    fragmentShader: `precision highp sampler2DArray; varying vec3 vWPos, vRoad; ${src.pars} void main(){ ${src.main} gl_FragColor = vec4(sqrt(clamp(gdB, 0.0, 1.0)), gdO); }` });
   return { mat, bake };
 }
