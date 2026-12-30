@@ -61,7 +61,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
   const fox = new Fox([[-26.6, -18.6], [-24.0, -17.2], [-20.2, -16.6], [-16.4, -14.4], [-13.0, -13.9], [-11.6, -15.4], [-11.2, -17.2], [-13.6, -18.4], [-17.4, -20.8], [-20.6, -21.8], [-24.2, -21.4], [-26.0, -20.4]], [{ u: 0.36, secs: 9, sit: true, look: 1.9 }, { u: 0.62, secs: 2.6, sit: false, look: -2.6 }]); group.add(fox.mesh);
   // the boulder has hair, a beard and, on top, a young tree with prospects
   for (const [x, y, z] of built.anchors.trollhead ?? []) { const s = (dx: number, dy: number, dz: number, scale: number, rot: number) => ({ x: x + dx, y: y + dy, z: z + dz, rot, scale, nx: 0, ny: 1, nz: 0, r: (rot * 0.37) % 1 }); group.add(plant(engine, 'sapling', [s(0.1, -0.05, 0, 0.42, 1), s(-0.5, -0.15, 0.1, 0.2, 2)], { lod: 1 }), plant(engine, 'fern', [s(-0.45, -0.12, 0.35, 0.8, 1), s(0.6, -0.15, 0.2, 0.75, 3), s(0.1, -0.05, 0.5, 0.6, 5), s(-0.9, -0.5, -0.2, 0.8, 4)], { lod: 1 }), plant(engine, 'staveLichen', [-0.6, -0.25, 0.1, 0.4].map((k, i) => { const a = TROLL.rot; return s(-0.2 + Math.cos(a) * k + Math.sin(a) * 1.28, -1.62, 0.3 - Math.sin(a) * k + Math.cos(a) * 1.28, 0.75, i); }), { lod: 1 })); }
-  const tEnd = performance.now(); console.warn(`[v] stave: ground ${(t1 - t0).toFixed(0)} parts ${(tb - t1).toFixed(0)} merge ${(t2 - tb).toFixed(0)} forest ${(t3 - t2).toFixed(0)} plinth+water ${(t4 - t3).toFixed(0)} life ${(tEnd - t4).toFixed(0)} ms; build ${Math.round(built.tris / 1000)}k forest ${Math.round(wood.tris / 1000)}k tris`);
+  const tEnd = performance.now(); if (import.meta.env.DEV) console.warn(`[v] stave: ground ${(t1 - t0).toFixed(0)} parts ${(tb - t1).toFixed(0)} merge ${(t2 - tb).toFixed(0)} forest ${(t3 - t2).toFixed(0)} plinth+water ${(t4 - t3).toFixed(0)} life ${(tEnd - t4).toFixed(0)} ms; build ${Math.round(built.tris / 1000)}k forest ${Math.round(wood.tris / 1000)}k tris`);
 
   let swing = 0, vel = 0, pull = 0, ringing = 0, clock = 0, fish = 5; const lineY = built.nodes.rope?.position.y ?? 0; const bell = built.nodes.bell, little = built.nodes.ridgebell, line = built.nodes.rope, boat = built.nodes.boat;
   return {
@@ -79,7 +79,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
     onLamp(hp, age) { lamp.set(hp, age); },
     dispose() { water.dispose(); brook.dispose(); T.dispose(); built.dispose(); lamp.dispose(); birds.dispose(); fox.dispose(); },
     beauty: [
-      { pos: [-15.5, 9.2, 24], look: [1.5, 6.2, -9], fov: 34, day: 0.02, focus: 36, aperture: 0.35 },
+      { pos: [-15.5, 9.2, 24], look: [1.5, 6.2, -9], fov: 34, day: 0.02, focus: 36, aperture: 0.28 },
       { pos: [-10.6, 1.9, 21.6], look: [-3.4, 3.2, -6], fov: 34, day: 0.45, focus: 5.6, aperture: 0.26 },
       { pos: [12.8, 2.7, 1.4], look: [2.2, 5.3, -10], fov: 39, day: 0.74, focus: 11.5, aperture: 0.35 },
     ],
