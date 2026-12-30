@@ -42,7 +42,7 @@ export class Overlay {
   constructor(scene: THREE.Scene, private cam: THREE.PerspectiveCamera) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     const mk = (f: string, order: number, name: string): THREE.Mesh => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...PREMUL, depthTest: false, uniforms: fxUniforms(this.u), vertexShader: VERT, fragmentShader: f, name })); m.name = name; m.frustumCulled = false; m.renderOrder = order; m.layers.set(LAYER.FX); m.visible = false; scene.add(m); return m; };
-    this.low = mk(LOW, 5, 'fx-tone'); this.top = mk(TOP, 88, 'fx-edge');
+    this.low = mk(LOW, 5, 'fx-tone'); this.top = mk(TOP, 88, 'fx-edge'); this.low.onBeforeRender = () => { this.u.uUnproj.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); }; // the camera may have moved since update()
   }
   /** the room takes one colour for `dur` seconds, except `hole` units round (x,y,z). A stronger one that is still running wins. */
   tone(x: number, y: number, z: number, color: string, strength: number, dur: number, hole = 5): void { if (this.toneT < this.toneD && this.toneA > strength) return; const c = col(color); this.at.set(x, y, z); this.toneA = strength * (vfxSettings.reduceFlashes ? 0.5 : 1); this.toneT = 0; this.toneD = dur; this.hole = hole; this.u.uTone.value.set(c.r, c.g, c.b, 0); }
@@ -58,7 +58,6 @@ export class Overlay {
     const u = this.u; u.uAspect.value = this.cam.aspect; let low = false, top = false;
     if (this.toneT < this.toneD) { this.toneT += dt; const k = this.toneT / this.toneD, a = Math.min(1, this.toneT / 0.07) * (1 - Math.max(0, (k - 0.6) / 0.4) ** 2); u.uTone.value.w = Math.max(0, this.toneA * a); u.uHole.value.set(this.at.x, this.at.y, this.at.z, this.hole * (0.55 + 0.45 * (1 - Math.pow(1 - Math.min(1, k * 2.5), 3)))); low = u.uTone.value.w > 0.004; } else u.uTone.value.w = 0;
     if (this.rayT < this.rayD) { this.rayT += dt; const k = this.rayT / this.rayD, s = this.scr(this.rayP); u.uAt.value.set(s.x, s.y, 0, 0); u.uRays.value.set(1 - Math.max(0, (k - 0.75) / 0.25), 0.2 + 3.2 * (1 - Math.pow(1 - Math.min(1, this.rayT / 0.9), 3)), 0, 0); low = true; } else u.uRays.value.x = 0;
-    if (low) u.uUnproj.value.multiplyMatrices(this.cam.matrixWorld, this.cam.projectionMatrixInverse);
     if (this.lineT < this.lineD) { this.lineT += dt; const k = this.lineT / this.lineD, s = this.scr(this.lineP); u.uAt2.value.set(s.x, s.y, 0, 0); u.uLines.value.set(k < 1 ? this.lineA : 0, Math.max(0, (k - 0.4) / 0.6), 0, 0); top = k < 1; } else u.uLines.value.x = 0;
     if (this.edgeT < this.edgeD) { this.edgeT += dt; const k = Math.min(1, this.edgeT / this.edgeD), s = this.scr(this.edgeP), x = s.x * this.cam.aspect, y = s.y, l = Math.hypot(x, y) || 1, off = Math.min(1, Math.max(0, (Math.max(Math.abs(s.x), Math.abs(s.y)) - 0.5) / 0.5)); u.uAt3.value.set(s.x, s.y, off, 0); u.uEdge.value.x = x / l; u.uEdge.value.y = y / l; u.uEdge.value.z = this.edgeA * (1 - k) * (1 - k); top = true; } else u.uEdge.value.z = 0;
     this.low.visible = low; this.top.visible = top;

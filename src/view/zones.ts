@@ -23,6 +23,10 @@ const SAND: SpriteDef = { ...R.P.skirt, life: [0.6, 1.1], size: [0.26, 0.46], op
 const SPORES: SpriteDef = { ...R.P.powder, frames: [FL.SPORE, FL.POWDER], life: [1.4, 2.4], size: [0.1, 0.17], gravity: -0.35, turb: 0.35, color: '#f0f6b0', color2: '#9cc24a', glow: 0.7 };
 const MILDEW: SpriteDef = { ...FOG, size: [0.2, 0.34], color: '#d6e89a', color2: '#8fae52', life: [0.9, 1.5] };
 
+/** arrow rain on the move: where the middle was when each arrow was let go */
+interface Walk { at: Float32Array; x: number; z: number; seen: number }
+const CAP = 110;
+
 export function createZones(ctx: ViewCtx): ViewSystem {
   const fx = ctx.vfx.init(ctx), S = fx.sprites, white = col('#ffffff'); let lights = 0, now = 0, dt = 0;
   /** the last spot found by `spot` */
@@ -72,14 +76,16 @@ export function createZones(ctx: ViewCtx): ViewSystem {
     }
   };
   const ground = (z: Zone, type: number, y: number, c: ReturnType<typeof col>, alpha: number, k: number, seed: number, c2 = white, p = 0): void => fx.decals.push(type, z.x, y, z.z, z.r, z.r, 0, c, alpha, k, z.t, seed, c2, p);
+  const walks = new Map<number, Walk>(), idle: Walk[] = [], forget = (w: Walk, id: number): void => { if (now - w.seen > 0.5) { walks.delete(id); idle.push(w); } };
   /** arrow rain: shafts come in on one slant with a clean streak, strike with a small star, quiver, stay a moment */
   const arrows = (z: Zone, y: number, k: number, seed: number, area: number): void => {
-    ground(z, D.TARGET, y, col('#d8f08a'), Math.min(1, (z.dur - z.t) / 0.4), k, seed); const N = Math.round(26 + area * 2), sx = 0.3, sz = 0.16;
+    let w = walks.get(z.id); if (!w) { w = idle.pop() ?? { at: new Float32Array(CAP * 2), x: 0, z: 0, seen: 0 }; w.at.fill(NaN); w.x = z.x; w.z = z.z; walks.set(z.id, w); } w.seen = now; const f = 1 - Math.exp(-14 * dt); w.x += (z.x - w.x) * f; w.z += (z.z - w.z) * f; // the target may walk along: arrows stay where they fell
+    fx.decals.push(D.TARGET, w.x, y, w.z, z.r, z.r, 0, col('#d8f08a'), Math.min(1, (z.dur - z.t) / 0.4), k, z.t, seed); const N = Math.min(CAP, Math.round(26 + area * 2)), sx = 0.3, sz = 0.16;
     for (let i = 0; i < N; i++) {
-      const t = z.t - (i + h(i * 1.3 + z.id)) / N * (z.dur - 0.3); if (t < -0.26 || t > 1.05) continue; const a = h(z.id * 3.7 + i * 1.1) * 6.283, d = Math.sqrt(h(z.id * 2.3 + i * 2.1)) * z.r * 0.97, gx = z.x + Math.sin(a) * d, gz = z.z + Math.cos(a) * d; if (fx.ground.edge(gx, gz) < 0.1) continue; const gy = fx.y(gx, gz), jx = sx + (h(i + 5) - 0.5) * 0.14, jz = sz + (h(i + 7) - 0.5) * 0.14;
+      const t = z.t - (i + h(i * 1.3 + z.id)) / N * (z.dur - 0.3); if (t < -0.26 || t > 1.05) continue; if (Number.isNaN(w.at[i * 2])) { w.at[i * 2] = w.x; w.at[i * 2 + 1] = w.z; } const a = h(z.id * 3.7 + i * 1.1) * 6.283, d = Math.sqrt(h(z.id * 2.3 + i * 2.1)) * z.r * 0.97, gx = w.at[i * 2] + Math.sin(a) * d, gz = w.at[i * 2 + 1] + Math.cos(a) * d; if (fx.ground.edge(gx, gz) < 0.1) continue; const gy = fx.y(gx, gz), jx = sx + (h(i + 5) - 0.5) * 0.14, jz = sz + (h(i + 7) - 0.5) * 0.14;
       if (t < 0) { const u = -t * 38, x = gx - jx * u, yy = gy + u, zz = gz - jz * u; lookQ(jx, -1, jz, i); fx.light.push(SH.RAINARROW, x, yy, zz, Q.x, Q.y, Q.z, Q.w, 1.1, 1.1, 1.1, white); fx.ribbons.begin(RB.STREAK, 0.085, col('#f4ffc0'), 1, 1); fx.ribbons.pt(x - jx * 4.6, yy + 4.6, zz - jz * 4.6, 1, 0.05); fx.ribbons.pt(x - jx * 0.6, yy + 0.6, zz - jz * 0.6, 1, 1); fx.ribbons.pt(x, yy, zz, 1, 0.3); }
       else { const q = Math.exp(-t * 10) * 0.2 * Math.sin(t * 60), o = Math.min(1, (1.05 - t) / 0.15); lookQ(jx + q, -1, jz + q * 0.5, i); fx.light.push(SH.RAINARROW, gx + jx * 0.18, gy - 0.18, gz + jz * 0.18, Q.x, Q.y, Q.z, Q.w, o, o, o, white); if (t - dt < 0) { S.emit(R.P.star, gx, gy + 0.12, gz, 0, 1, 0, 0.62, col('#f8ffd0'), col('#9ad04a')); if (i % 2 === 0) fx.puff(R.P.dust, 1, gx, gy + 0.05, gz, 1, 0.6, 0.05, 0.7, fx.dust, null, 0, 0.7); } }
     }
   };
-  return { update(c) { lights = 0; dt = c.dt; now = c.now; for (const z of c.state.zones) zone(c, z); } };
+  return { update(c) { lights = 0; dt = c.dt; now = c.now; for (const z of c.state.zones) zone(c, z); if (walks.size) walks.forEach(forget); } };
 }
