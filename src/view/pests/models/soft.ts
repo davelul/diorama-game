@@ -80,10 +80,11 @@ export function pillbug(): PestModel {
   const s = new Sculpt(), N = 10, D = 0.118, z0 = 0.52; // bones 1..10 plates front→back, 11/12 feelers, 13.. single-bone legs (14)
   const slate = hex('#4d6076'), deep = hex('#26303f'), cream = hex('#f0d9a0'), rust = hex('#b0622c');
   const wide = prof([[0, 0.25], [0.12, 0.335], [0.3, 0.41], [0.55, 0.42], [0.8, 0.34], [1, 0.20]]), tall = prof([[0, 0.26], [0.15, 0.36], [0.4, 0.44], [0.6, 0.43], [0.85, 0.32], [1, 0.20]]);
+  const along = (p: { z: number }): [number, number, number] => { const q = Math.min(N - 1, Math.max(0, (z0 - p.z) / D)), i = Math.min(N - 2, Math.floor(q)); return [1 + i, 2 + i, q - i]; }; // armour bends as one shell
   for (let i = 0; i < N; i++) {
     const t = i / (N - 1), w = wide(t), h = tall(t), zc = z0 - i * D, L = D * (i === 0 ? 1.35 : i === N - 1 ? 1.5 : 2.0);
     s.sheet((u, v) => { const a = (u * 2 - 1) * 1.66, sx = Math.sin(a), cy = Math.cos(a); const flare = 1 + 0.085 * v * v, tip = i === N - 1 ? 1 - 0.55 * v * v : i === 0 ? 0.72 + 0.28 * Math.pow(v, 0.6) : 1; const skirt = Math.max(0, Math.abs(u * 2 - 1) - 0.72) * 0.35; return [sx * (w * flare * tip + skirt * 0.25), 0.10 + Math.max(-0.05, cy) * h * flare * tip - skirt * 0.06, zc + D * 0.5 - v * L - Math.abs(sx) * 0.035]; }, 16, 5, (u, v) => 0.034 * (0.5 + 0.5 * Math.sin(Math.PI * v)), {
-      col: (p) => { const e = Math.abs(p.u * 2 - 1); let c = mixc(slate, deep, ss(0.2, 0.9, p.v) * 0.55 + 0.25 * (1 - Math.abs(Math.sin(p.u * 26)))); const sp = Math.min(Math.hypot((e - 0.30) * 2.2, (p.v - 0.36) * 1.1), Math.hypot((e - 0.60) * 2.2, (p.v - 0.42) * 1.2)); c = mixc(c, cream, 1 - ss(0.10, 0.17, sp)); return mixc(c, rust, 0.75 * ss(0.86, 0.94, e)); }, rough: 0.30, metal: 0.12, irid: 0.16, pat: PAT.lacquer, bone: 1 + i }, false, { col: hex('#8a8472'), rough: 0.7, bone: 1 + i });
+      col: (p) => { const e = Math.abs(p.u * 2 - 1); let c = mixc(slate, deep, ss(0.2, 0.9, p.v) * 0.55 + 0.25 * (1 - Math.abs(Math.sin(p.u * 26)))); const sp = Math.min(Math.hypot((e - 0.30) * 2.2, (p.v - 0.36) * 1.1), Math.hypot((e - 0.60) * 2.2, (p.v - 0.42) * 1.2)); c = mixc(c, cream, 1 - ss(0.13, 0.23, sp)); return mixc(c, rust, 0.75 * ss(0.86, 0.94, e)); }, rough: 0.30, metal: 0.12, irid: 0.16, pat: PAT.lacquer, bone: along }, false, { col: hex('#8a8472'), rough: 0.7, bone: along });
     s.ball([0, 0.10, zc - 0.02], [w * 0.72, 0.075, D * 0.72], { col: hex('#a59b84'), rough: 0.6, pat: PAT.soft, bone: 1 + i }, 10, 5);
   }
   s.ball([0, 0.17, 0.58], [0.155, 0.095, 0.075], { col: deep, rough: 0.35, pat: PAT.lacquer, bone: 1 }, 12, 7); eyes(s, [0.135, 0.205, 0.60], [0.036, 0.042, 0.036], 1);
@@ -97,9 +98,9 @@ const curl = ease(v.curl), live = v.death < 0, M = 5, y0 = 0.10;
       stand(r, live ? v : DEADSTILL(v), { h: 0.2, back: 0.4, bob: 0.015, stride: 0.6, lunge: 0.12 });
       // the hinge line bends into a circle; plates slide apart over the longer outer rim, so the ball closes without gaps
       const kap = Math.max(1e-3, (curl * Math.PI * 2 * 0.985) / (N * D)), rho = 1 / kap, rb = 0.19 + 0.335, roll = (live ? (v.walk / v.scale / rb) % 6.28318 : v.deathDir * 5 * (1 - Math.exp(-v.death * 2.4))) * ease((v.curl - 0.6) / 0.4), cyc = lerp(y0 - rho, rb, curl > 0.001 ? curl : 0), par = live ? 1 : 0;
-      for (let i = 0; i < N; i++) {
+      for (let i = N - 1; i >= 0; i--) { // plate 0 shares bone 1 with the body frame, so it is written last
         const z = z0 - i * D, sq = (M - i) * D, f = kap * sq + roll, wob = (1 - curl) * v.run; let ty: number, tz: number; if (curl > 0.001) { const mid = lerp(y0, rb + rho, curl); ty = roll ? cyc + rho * Math.cos(f) : mid - rho * (1 - Math.cos(f)); tz = lerp(z0 - M * D, 0, curl) + rho * Math.sin(f); } else { ty = y0; tz = z; }
-        r.joint(1 + i, par, 0, y0, z, f * (curl > 0.001 ? 1 : 0) + 0.02 * Math.sin(v.walk * 9 - i) * wob, (v.turn * -0.05 * (i - M) + (i === 0 ? Math.sin(v.clock * 1.4 + v.seed * 5) * 0.12 : 0)) * (1 - curl), 0, 0.03 * v.turn * (1 - curl) * Math.pow((i - M) / M, 2), ty - y0, tz - z, lerp(1, lerp(1, 0.40 / wide(i / (N - 1)), 0.85), curl), lerp(1, 0.335 / tall(i / (N - 1)), curl), 1 + 0.85 * curl);
+        r.joint(1 + i, par, 0, y0, z, f * (curl > 0.001 ? 1 : 0) + 0.02 * Math.sin(v.walk * 9 - i) * wob, (v.turn * -0.05 * (i - M) + (i === 0 ? Math.sin(v.clock * 1.4 + v.seed * 5) * 0.12 : 0)) * (1 - curl), 0, 0.03 * v.turn * (1 - curl) * Math.pow((i - M) / M, 2), ty - y0, tz - z, lerp(1, lerp(1, 0.40 / wide(i / (N - 1)), 0.85), curl), lerp(1, 0.335 / tall(i / (N - 1)), curl), 1);
       }
       for (const d of [1, -1]) { const [x, y] = feel(v, d, 1.3); r.joint(d > 0 ? 11 : 12, 1, 0.08 * d, 0.13, 0.62, x, y - d * curl * 1.2, 0, 0, 0, -0.1 * curl, 1 - 0.7 * curl); }
       const c = v.walk / v.scale / 0.42; for (const l of L) { const a = (c + l.ph) * 6.283; r.joint(l.b, l.p, l.x, 0.11, l.z, 0, -l.d * Math.sin(a) * 0.42 * v.run, l.d * (Math.max(0, Math.cos(a)) * 0.35 * v.run - curl * 1.9), 0, 0.02 * curl, 0, 1 - 0.55 * curl); }

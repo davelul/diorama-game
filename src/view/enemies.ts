@@ -58,8 +58,8 @@ export function createEnemies(ctx: ViewCtx): ViewSystem {
     const m = v.model, D = m.dieDur, t0 = v.death; v.death += dt; v.dt = dt; v.clock += dt; v.hit = Math.max(0, 1 - v.death / 0.22) * 0.9; v.frost = damp(v.frost, 0, 3, dt); v.burn = damp(v.burn, 0, 1, dt); v.run = damp(v.run, 0, 10, dt); v.attack = 0; v.actW = damp(v.actW, 0, 10, dt); v.sleep = damp(v.sleep, 0, 8, dt); v.stun = 0; v.curl = damp(v.curl, v.type === 'pillbug' ? 1 : 0, 9, dt);
     if (m.flying) { const T = 0.55, k = clamp01(v.death / T); const g = c.y(v.x, v.z); v.y = g + v.alt * (1 - k * k) + 0.12; if (t0 < T && v.death >= T) { c.vfx.burst({ x: v.x, y: g + 0.1, z: v.z, count: 6, color: m.dust, kind: 'dust', speed: 1.6, size: 0.4, life: 0.6 }); } }
     const s = v.scale, cut = D * 0.60; v.dissolve = clamp01((v.death - cut) / (D - cut)) ** 1.3;
-    if (v.stage === 0) { v.stage = 1; c.vfx.burst({ x: v.x, y: v.y + 0.4 * s, z: v.z, count: 5, color: m.dust, color2: m.dust2, kind: 'lint', speed: 1.8, up: 1.6, size: 0.12, life: 0.9, gravity: 3 }); }
-    if (v.stage === 1 && v.death > cut) { v.stage = 2; const big = BOSS.has(v.type), r = m.half * s; const bl = m.blobs?.(v); for (let i = 0; i < (big ? 6 : 1); i++) { const o = big ? (i / 5 - 0.5) * 1.6 * r : 0, q = Math.floor((i / 5) * ((bl?.length ?? 4) / 4 - 1)) * 4, x = bl ? bl[q] : v.x + Math.sin(v.yaw) * o, z = bl ? bl[q + 2] : v.z + Math.cos(v.yaw) * o; c.vfx.burst({ x, y: v.y + 0.25 * s, z, count: big ? 16 : 9, color: m.dust, color2: m.dust2, kind: 'dust', speed: 1.4 + r * 0.5, up: 1.1, size: 0.35 + r * 0.18, life: 0.9, spread: r * 0.6 }); c.vfx.burst({ x, y: v.y + 0.3 * s, z, count: big ? 14 : 5, color: m.dust, color2: m.dust2, kind: 'lint', speed: 2.2, up: 2.2, size: 0.10, life: 1.3, gravity: 2.4, spread: r * 0.5 }); } }
+    if (v.stage === 0) v.stage = 1; // the kill itself is dressed by vfx (recipes.death); here only the crumbling, timed to the mesh
+    if (v.stage === 1 && v.death > cut) { v.stage = 2; const big = BOSS.has(v.type), r = m.half * s; const bl = m.blobs?.(v); for (let i = 0; i < (big ? 6 : 1); i++) { const o = big ? (i / 5 - 0.5) * 1.6 * r : 0, q = Math.floor((i / 5) * ((bl?.length ?? 4) / 4 - 1)) * 4, x = bl ? bl[q] : v.x + Math.sin(v.yaw) * o, z = bl ? bl[q + 2] : v.z + Math.cos(v.yaw) * o; c.vfx.burst({ x, y: v.y + 0.25 * s, z, count: big ? 14 : 5, color: m.dust, color2: m.dust2, kind: 'dust', speed: 1.4 + r * 0.5, up: 1.1, size: 0.35 + r * 0.18, life: 0.9, spread: r * 0.6 }); c.vfx.burst({ x, y: v.y + 0.3 * s, z, count: big ? 10 : 3, color: m.dust, color2: m.dust2, kind: 'lint', speed: 1.6, up: 2.2, size: 0.10, life: 1.3, gravity: 2.4, spread: r * 0.5 }); } }
     return v.death < D;
   }
   /** Reached the Lamp or removed without a kill: shrink quietly. */
@@ -84,7 +84,7 @@ export function createEnemies(ctx: ViewCtx): ViewSystem {
     },
     onEvent(e: SimEvent, c) {
       if (e.e === 'die') { let v = views.get(e.id); if (!v) { v = make(e.id, e.type); v.x = e.x; v.z = e.z; v.yaw = e.dir; v.y = e.y; v.scale = e.scale * pestScale(e.type); v.age = 9; v.alt = Math.max(0, e.y - c.y(e.x, e.z)); } if (v.death < 0) { v.death = 0; v.stage = 0; v.dissolve = 0; v.deathDir = v.seed > 0.5 ? 1 : -1; v.age = Math.max(v.age, 9); } }
-      else if (e.e === 'shieldbreak') { const v = views.get(e.id); if (v) { v.glow = 1; c.vfx.burst({ x: e.x, y: v.y + 0.4, z: e.z, count: 12, color: v.model.dust, color2: v.model.dust2, kind: 'lint', speed: 2.6, up: 2.4, size: 0.16, life: 1.2, gravity: 3 }); } }
+      else if (e.e === 'shieldbreak') { const v = views.get(e.id); if (v) v.hit = 1; }
     },
     dispose() { crowd.dispose(); contact.dispose(); bars.dispose(); views.clear(); },
   };

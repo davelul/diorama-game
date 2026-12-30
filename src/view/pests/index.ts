@@ -16,7 +16,7 @@ import { dustbunny, dustling, larva, mold, pillbug, woodworm } from './models/so
 const FACT: Record<EnemyId, () => PestModel> = { silverfish, beetle, ant, earwig, weevil, stag, dustbunny, dustling, larva, mold, pillbug, woodworm, moth, hornet, hawkmoth, spiderling, spider, centipede, mouse };
 /** Sculpted twice at most: `play` for the game camera, `fine` for photo mode, the cabinet and anything seen up close. */
 export type PestLod = 'play' | 'fine';
-const PLAY: Partial<Record<EnemyId, [number, number]>> = { spider: [0.74, 0.5], mouse: [0.78, 0.55], hawkmoth: [0.66, 0.45], centipede: [0.86, 1], dustbunny: [0.62, 0.40], mold: [0.54, 0.45], larva: [0.60, 0.5], moth: [0.66, 0.5], woodworm: [0.66, 1], stag: [0.64, 1], dustling: [0.72, 0.55] };
+const PLAY: Partial<Record<EnemyId, [number, number]>> = { spider: [0.74, 0.5], mouse: [0.78, 0.55], hawkmoth: [0.66, 0.45], centipede: [0.86, 1], dustbunny: [0.62, 0.40], mold: [0.54, 0.45], larva: [0.60, 0.5], moth: [0.66, 0.5], woodworm: [0.66, 1], stag: [0.64, 1], dustling: [0.72, 0.55], pillbug: [0.88, 1] };
 const cache = new Map<string, PestModel>();
 export function pestModel(t: EnemyId, lod: PestLod = 'play'): PestModel {
   const k = `${t}:${lod}`; let m = cache.get(k); if (m) return m; if (lod === 'play') [DETAIL.q, DETAIL.fur] = PLAY[t] ?? [0.80, 0.6]; try { m = FACT[t](); } finally { DETAIL.q = DETAIL.fur = 1; } cache.set(k, m); return m;
