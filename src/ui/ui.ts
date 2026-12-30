@@ -59,7 +59,7 @@ export class UI {
   private lastBinds: unknown = null;
   private apply(): void {
     const s = this.store.settings, w = innerWidth, hgt = innerHeight; this.calm = s.calm === 'on' || (s.calm === 'auto' && this.mq.matches); const de = document.documentElement; de.classList.toggle('v-calm', this.calm);
-    const auto = w >= 2500 && hgt >= 1300 ? 1.5 : w >= 1880 && hgt >= 1000 ? 1.22 : w >= 1560 && hgt >= 840 ? 1.1 : w <= hgt ? 1 : Math.round(Math.max(0.82, Math.min(1, hgt / 620, w / 1080)) * 50) / 50; const base = 16 * auto, rem = Math.max(Math.min(base, base * s.uiScale), Math.min(base * s.uiScale, w / 22.5, hgt / 26, w > hgt ? base * w / 622 : 99)); de.style.fontSize = `${rem.toFixed(2)}px`; this.breaks(Math.max(1, rem / base));
+    const auto = w >= 2500 && hgt >= 1300 ? 1.5 : w >= 1880 && hgt >= 1000 ? 1.3 : w >= 1560 && hgt >= 840 ? 1.1 : w <= hgt ? Math.round(Math.max(0.8, Math.min(1, w / 440)) * 50) / 50 : Math.round(Math.max(0.82, Math.min(1, hgt / 620, w / 1080)) * 50) / 50; const base = 16 * auto, rem = Math.max(Math.min(base, base * s.uiScale), Math.min(base * s.uiScale, w / 22.5, hgt / 26, w > hgt ? base * w / 622 : 99)); de.style.fontSize = `${rem.toFixed(2)}px`; this.breaks(Math.max(1, rem / base));
     this.input.invertCam = s.invertCam; this.input.vibrate = s.rumble; if (s.binds !== this.lastBinds) { this.lastBinds = s.binds; this.input.loadBinds(s.binds); }
   }
 
