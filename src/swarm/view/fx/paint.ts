@@ -2,7 +2,7 @@
  * What the night draws on the ground itself: danger that fills up, the light of the lantern, cold, storms, staves, the circles of the shrines.
  * Boxes that read the opaque depth buffer, like src/view/fx/decals.ts, with two differences that a crowd of 400 asks for:
  *   - our own fields RECOLOUR the ground instead of covering it (what lies there stays readable), only their rims are painted;
- *   - danger goes on across whatever stands on it: the outline of a circle is seen through the crowd.
+ *   - danger lies on the ground: a figure is always above it (depth, by its exact shape), and through a crowd only the outline is seen, never the filled inside.
  * One program, two calls: ours below, danger above everything else that shines.
  */
 import * as THREE from 'three';
@@ -36,8 +36,10 @@ vec3 seen(){ return texture(tOpaque, gl_FragCoord.xy / uResolution).rgb; }
 vec3 lit(vec3 tint, float b){ vec3 g = seen(); float l = dot(g, vec3(.3, .55, .15)); return mix(g, vec3(l), .45) * tint * b + tint * .012 * uInvExp; }
 void main(){
   int ty = int(v0.w + .5); float dz = sceneDepth(); vec3 ray = vW - cameraPosition, fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]), P = cameraPosition + ray * (dz / dot(ray, fwd));
+  float mark = texture(tOpaque, gl_FragCoord.xy / uResolution).a * 7.2165, body = step(5., mark) * step(mark, 7.1); /* the ink of figures and pests (cel.ts): their exact shape, down to the feet */
   float above = P.y - groundY(P.xz), thru = 0.; bool shines = ty == ${PK.BEAM} || ty == ${PK.LIGHT};
-  if (above > (shines ? 2.6 : .27)) { if (ty > ${PK.NOOSE}) discard; float y = v0.y - 1.; for (int i = 0; i < 3; i++) { P = cameraPosition + ray * ((y - cameraPosition.y) / ray.y); y = groundY(P.xz); } thru = 1.; dz = dot(P - cameraPosition, fwd); } /* somebody stands there: danger is drawn across him */
+  if (above > (shines ? 2.6 : .27) || body > .5 && ty <= ${PK.NOOSE}) { if (ty > ${PK.NOOSE}) discard; float y = v0.y - 1.; for (int i = 0; i < 3; i++) { P = cameraPosition + ray * ((y - cameraPosition.y) / ray.y); y = groundY(P.xz); } thru = 1.; dz = dot(P - cameraPosition, fwd); } /* somebody stands there: only the edge of the danger goes on across him (ins = share of the filled inside) */
+  gl_FragDepth = (uCamNearFar.y - uCamNearFar.x * uCamNearFar.y / max(dz - 9., uCamNearFar.x * 1.01)) / (uCamNearFar.y - uCamNearFar.x); /* before everything but the shapes of the figures, which stand 14 units before themselves (ontop.ts) */
   float bd = boundD(P.xz); if (bd < 0. || thru < .5 && above < (bd < .35 ? -.12 : -.9)) discard;
   vec3 L = P - v0.xyz; vec2 q = vec2(L.x * cos(v1.w) - L.z * sin(v1.w), L.x * sin(v1.w) + L.z * cos(v1.w)); if (abs(q.x) > v1.x || abs(q.y) > v1.z) discard;
   float k = v3.x, age = v3.y, seed = v3.z, R = v3.w; px = max(vPx * dz, .004) * .8;
@@ -46,13 +48,13 @@ void main(){
     float ed, lead, pat; bool lane = ty == ${PK.LANE};
     if (lane) { float len = v1.z * 2. - .6, s = q.y + len * .5, hw = R; ed = min(hw - abs(q.x), min(s, len - s)); lead = s - len * k; pat = step(fract((s - abs(q.x) * .85 - age * 7.) / 2.5), .36); }
     else { ed = R - d; lead = d - R * sqrt(k); pat = I((.5 - abs(fract((P.x + P.z) * .5) - .5) * 2.) * .5); }
-    float wo = min(max(.13, px * 2.2), .26), day = 1. - uNight, br = smoothstep(.16, .5, dot(seen(), vec3(.3, .55, .15)) / uInvExp); if (ed < -wo - px) discard; float in_ = I(ed), fill = I(-lead), born = smoothstep(0., .05, k), hot = smoothstep(.86, .9, k) * (1. - .5 * uCalm);
-    float a = in_ * (.20 + .10 * pat + fill * (.24 + .14 * pat)); a = mix(a, in_ * .78, hot) * mix(1., .28, thru); vec3 red = mix(C1, vec3(1., .16, .035), hot);
-    o = paint(vec3(.09, .012, .022) * uInvExp, in_ * (.10 + .38 * br) * mix(1., .35, thru)); o = over(o, paint(celGlow(red), a)); vec3 cream = mix(C1, vec3(1., .92, .76), .9);
-    o = over(o, paint(celGlow(cream), I(.075 - abs(lead + .075)) * step(.30, ed) * step(.02, k) * mix(.95, .5, thru)));
-    float w = .13 + .06 * hot; o = over(o, paint(vec3(.05, .008, .018) * uInvExp, I(ed + wo) * I(w * 2. + .07 - ed) * mix(.88, .5, thru))); o = over(o, paint(celGlow(mix(mix(C1, vec3(1., .30, .06), .3), vec3(.93, .055, .02), day * .65)), I(ed) * I(w * 2. - ed) * mix(1., .8, thru))); o = over(o, paint(celGlow(cream), ln(ed - w * 2. - .07, .028 + .05 * hot) * mix(.8, .35, thru)));
+    float wo = min(max(.13, px * 2.2), .26), day = 1. - uNight, br = smoothstep(.16, .5, dot(seen(), vec3(.3, .55, .15)) / uInvExp); if (ed < -wo - px) discard; float ins = body > .5 ? 0. : mix(1., .28, thru), in_ = I(ed) * step(.01, ins), fill = I(-lead), born = smoothstep(0., .05, k), hot = smoothstep(.86, .9, k) * (1. - .5 * uCalm);
+    float a = in_ * (.20 + .10 * pat + fill * (.24 + .14 * pat)); a = mix(a, in_ * .78, hot) * ins; vec3 red = mix(C1, vec3(1., .16, .035), hot);
+    o = paint(vec3(.09, .012, .022) * uInvExp, in_ * (.10 + .38 * br) * ins); o = over(o, paint(celGlow(red), a)); vec3 cream = mix(C1, vec3(1., .92, .76), .9);
+    o = over(o, paint(celGlow(cream), I(.075 - abs(lead + .075)) * step(.30, ed) * step(.02, k) * mix(.95, .5, thru) * step(.01, ins)));
+    float w = (.13 + .06 * hot) * clamp(R * .9, .5, 1.); o = over(o, paint(vec3(.05, .008, .018) * uInvExp, I(ed + wo) * I(w * 2. + .07 - ed) * mix(.88, .42, thru))); o = over(o, paint(celGlow(mix(mix(C1, vec3(1., .30, .06), .3), vec3(.93, .055, .02), day * .65)), I(ed) * I(w * 2. - ed) * mix(1., .5, thru))); o = over(o, paint(celGlow(cream), ln(ed - w * 2. - .07, .028 + .05 * hot) * mix(.8, .0, thru)));
     o *= born * al; }
-  else if (ty == ${PK.MARK}) { float b = .5 + .5 * sin(age * 14.); o = paint(vec3(.05, .01, .015) * uInvExp, I(R - d) * .66); o = over(o, paint(celGlow(C1), ln(d - R * (.80 + .08 * b), .055))); o *= al * mix(1., .55, thru); }
+  else if (ty == ${PK.MARK}) { float b = .5 + .5 * sin(age * 14.); o = paint(vec3(.05, .01, .015) * uInvExp, I(R - d) * .66 * (1. - body)); o = over(o, paint(celGlow(C1), ln(d - R * (.80 + .08 * b), .055))); o *= al * mix(1., .55, thru); }
   else if (ty == ${PK.NOOSE}) { float rr = R * p0, x = d - rr, n = floor(rr * 2.4), u = (an / TAU + .5) * n, f = abs(fract(u) - .5) * TAU / n * d, tri = I((.55 - abs(x - .1)) * .5 - f + .1) * step(-.5, x) * step(x, .65); o = paint(celGlow(C1), I(x) * step(.42 + .55 * x / (1.5 + 1.1 * h11(mod(floor((an / TAU + .5) * floor(n * .5) - x * .22), floor(n * .5)))), fract((an / TAU + .5) * floor(n * .5) - x * .22)) * .26); o = over(o, paint(vec3(.05, .01, .015) * uInvExp, I(.26 - abs(x)) * .85)); o = over(o, paint(celGlow(C1), max(ln(x, .10), tri))); o = over(o, paint(celGlow(vec3(1., .9, .72)), ln(x + .2, .03) * .8)); o *= al * mix(1., .6, thru); }
   else if (ty == ${PK.BAD}) { // ground that belongs to the others: a broken red-orange rim always, and a body of its own
     float en = smoothstep(0., .1, k) * (1. - smoothstep(.9, 1., k)), n = around(an, 9., seed * 20.), lim = R * en * (.88 + .10 * n), x = lim - d; vec2 g = P.xz * 1.5 + seed * 7., gi = floor(g), gf = fract(g) - .5; float h = h11(dot(gi, vec2(7.1, 57.3)) + seed); vec2 of = (h31(h * 91.).xy - .5) * .5; float rad = (.12 + .2 * h) * (.8 + .2 * sin(age * 3. + h * 20.)), dots = I((rad - length(gf - of)) / 1.5);
@@ -98,10 +100,10 @@ const ST = 24;
 const WHITE = new THREE.Color(1, 1, 1);
 export class Paint {
   readonly mesh: THREE.Mesh; private buf: Float32Array; private ib: THREE.InstancedInterleavedBuffer; private geo: THREE.InstancedBufferGeometry; private n = 0;
-  constructor(scene: THREE.Scene, private cap: number, order: number, calm: THREE.IUniform, name: string) {
+  constructor(scene: THREE.Scene, private cap: number, order: number, calm: THREE.IUniform, name: string, /** never over a figure, by its exact shape */ behind = false) {
     this.buf = new Float32Array(cap * ST); const box = new THREE.BoxGeometry(1, 1, 1); this.geo = new THREE.InstancedBufferGeometry(); this.geo.setIndex(box.index); this.geo.setAttribute('position', box.attributes.position);
     this.ib = new THREE.InstancedInterleavedBuffer(this.buf, ST, 1); this.ib.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < 6; i++) this.geo.setAttribute('d' + i, new THREE.InterleavedBufferAttribute(this.ib, 4, i * 4)); this.geo.instanceCount = 0;
-    this.mesh = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({ ...PREMUL, uniforms: fxUniforms({ uCalm: calm, uGuard }), vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide, depthTest: false, name: 'swarm-paint' }));
+    this.mesh = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({ ...PREMUL, uniforms: fxUniforms({ uCalm: calm, uGuard }), vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide, depthTest: behind, name: 'swarm-paint' }));
     this.mesh.name = name; this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.layers.set(LAYER.FX); this.mesh.visible = false; scene.add(this.mesh);
   }
   /** for this frame only. r = radius or half width, k = progress 0..1, hz = half length for lanes and beams (then x, z is the middle) */

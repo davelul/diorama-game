@@ -34,7 +34,7 @@ export class Kit {
   private list: Moment[] = []; private pool: Moment[] = []; private seen: SwarmCtx['seen']; private ctx: SwarmCtx;
   constructor(ctx: SwarmCtx) {
     this.ctx = ctx; this.seen = ctx.seen; this.slot = ctx.slot; const s = ctx.engine.scene; this.core = new Core({ engine: ctx.engine, def: ctx.stage.land, art: ctx.art } as unknown as ViewCtx);
-    this.under = new Paint(s, 200, 11, this.calm, 'swarm-ground'); this.over = new Paint(s, 120, 60, this.calm, 'swarm-danger'); this.flats = new Flats(s, 900, 46, this.calm, 'swarm-flats'); this.top = new Flats(s, 260, 62, this.calm, 'swarm-top'); this.glims = new Glims(s, 900, 48);
+    this.under = new Paint(s, 200, 11, this.calm, 'swarm-ground'); this.over = new Paint(s, 120, 60, this.calm, 'swarm-danger', true); this.flats = new Flats(s, 900, 46, this.calm, 'swarm-flats'); this.top = new Flats(s, 260, 62, this.calm, 'swarm-top'); this.glims = new Glims(s, 900, 48);
     this.small = new Lit(s, smallShapes(), 700, 'swarm-small', false); this.things = new Lit(s, thingShapes(), 90, 'swarm-things'); this.places = new Lit(s, placeShapes(), 24, 'swarm-places'); this.numbers = new Numbers(this.core.texts);
     // the particles of the tower game, thinned out over the figures (this Core is ours alone)
     const m = this.core.sprites.mesh.material as THREE.ShaderMaterial; m.uniforms.uGuard = uGuard; m.name = 'swarm-sprites'; m.fragmentShader = m.fragmentShader.replace('void main(){', `${GUARD}void drawn(){`) + '\nvoid main(){ drawn(); gl_FragColor *= guard(); }';
