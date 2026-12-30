@@ -15,12 +15,12 @@ export const GLOW_PARS = /* glsl */`uniform highp sampler3D tForge; uniform vec3
   /** xyz = where the melt's light comes from × strength, w = strength regardless of direction */
   vec4 forgeField(vec3 p){ return texture(tForge, (p - vec3(${LO.map((v) => v.toFixed(1)).join(', ')}))/vec3(${SIZE.map((v) => v.toFixed(1)).join(', ')})); }`;
 export const glowPatch: Patch = {
-  key: 'forgeglow5', uniforms: GLOW, fragPars: GLOW_PARS,
+  key: 'forgeglow6', uniforms: GLOW, fragPars: GLOW_PARS,
   // two hard steps of orange on whatever turns toward the melt (the near one reaches a unit, the far one three), one on the floor beside it, and a drawn rim along silhouettes
   fragLight: /* glsl */`
     vec4 fg_ = forgeField(vWPos + vWNrm*0.15); vec3 fn_ = inverseTransformDirection(normal, viewMatrix), fv_ = normalize(cameraPosition - vWPos); float fl_ = length(fg_.xyz); vec3 fd_ = fg_.xyz/max(fl_, 1e-4);
-    float fc_ = dot(fn_, fd_), fw_ = max(0.0, fc_*0.80 + 0.20), fe_ = fw_*fw_*fl_*0.95 + 0.22*max(0.0, fn_.y)*fg_.w, fp_ = clamp(uForgeK.r*0.125, 0.0, 2.0);
-    float fs_ = 0.50*celStep(0.40, fe_, 0.025) + 1.05*celStep(0.92, fe_, 0.03) + 0.06*fg_.w/(fg_.w + 0.6); vec3 fa_ = mix(diffuseColor.rgb, vec3(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))), 0.55);
+    float fc_ = dot(fn_, fd_), fw_ = max(0.0, fc_*0.80 + 0.20), fe_ = fw_*fw_*fl_*0.95 + 0.17*max(0.0, fn_.y)*fg_.w, fp_ = clamp(uForgeK.r*0.125, 0.0, 2.0);
+    float fs_ = 0.70*celStep(0.33, fe_, 0.02) + 1.30*celStep(0.64, fe_, 0.025) + 0.05*fg_.w/(fg_.w + 0.6); vec3 fa_ = mix(diffuseColor.rgb, vec3(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))), 0.55) + 0.035; fs_ *= step(${(LAVA_Y + 0.12).toFixed(2)}, vWPos.y);   // never on the crust itself: its plates stay dark
     reflectedLight.indirectDiffuse += fa_*(1.0 - 0.6*metalnessFactor)*(uForgeK/max(uForgeK.r, 1e-3))*fs_*fp_;
     float fr_ = celStep(0.60, 1.0 - max(dot(fn_, fv_), 0.0), 0.03)*celStep(0.12, fc_, 0.04)*smoothstep(0.03, 0.30, fl_)*(1.0 - 0.8*smoothstep(0.7, 0.95, fn_.y)); reflectedLight.indirectSpecular += uForgeK*fr_*0.045*(0.4 + 0.6*fg_.w/(fg_.w + 0.4));`,
 };
