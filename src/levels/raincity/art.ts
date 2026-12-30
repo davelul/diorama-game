@@ -9,7 +9,8 @@ import { Batch } from '@/kit';
 import { clamp01, damp } from '@/core/math';
 import { CANAL, HX, HZ, WATER_Y, HOUSES, ground, pavement } from './plan';
 import { pave } from './paving';
-import { LightVolume, Mirror, Proxy, cutAt, halos, kitWith, puddles, type Glow } from './glow';
+import { LightVolume, Mirror, Proxy, cutAt, halos, kitWith, type Glow } from './glow';
+import { canalSheet, streetSkin } from './wet';
 import { Panes } from './rooms';
 import { DRIPS, town } from './town';
 import { Signs } from './signs';
@@ -22,11 +23,12 @@ import { litter, trees } from './green';
 import { life } from './life';
 import { under } from './under';
 import { drips, vapour, type Puff } from './fx';
+import { neon } from './neon';
 import { DAYLIGHT, rain, wetness } from './light';
 import { gates as openGates } from './gates';
 
 /** outline of the canal's surface: two arms and the rounded inner corner */
-function canalSheet(): THREE.BufferGeometry {
+function canalOutline(): THREE.BufferGeometry {
   const C = CANAL, c = C.corner, o: [number, number][] = [[-HX, C.z0], [C.x1, C.z0], [C.x1, HZ], [C.x0, HZ]]; for (let k = 0; k <= 8; k++) { const a = (k / 8) * Math.PI / 2; o.push([C.x0 - c + Math.cos(a) * c, C.z1 + c - Math.sin(a) * c]); } o.push([-HX, C.z1]);
   const g = new THREE.ShapeGeometry(new THREE.Shape(o.map(([x, z]) => new THREE.Vector2(x, -z)))); g.rotateX(-Math.PI / 2); g.translate(0, WATER_Y + 0.05, 0); return g;
 }
@@ -36,29 +38,29 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
   const glow: Glow[] = [], proxy = new Proxy(), signs = new Signs(); DRIPS.length = 0; U.uWaterY.value = WATER_Y; await signs.ready();
   // --- the slab
   landOf(def, ground); group.add(buildPlinth(engine, def, { wood: 'ebony', metal: 'brass', strata: [{ tex: 'cobble', thick: 0.2, dry: true, out: 0.06, tint: '#8f97a6' }, { tex: 'gravel', thick: 0.35, dry: true, out: -0.06, tint: '#9a938c' }, { tex: 'soil', thick: 0.95, out: -0.1, tint: '#a08f84' }, { tex: 'clay', thick: 0.8, flat: 0.6, tint: '#a9a6b0' }, { tex: 'rock', flat: 1, out: 0.08, tint: '#8f98a8' }] }).group); lap('plinth'); await tick();
-  const paving = pave(engine.quality.name === 'low'); lap('paving'); await tick();
-  const b = new Batch({ seed: 'raincity', ground, jitter: 0.05 }), floor = new Batch({ seed: 'floor', ground: null, jitter: 0, ao: 0, castShadow: false }), road = new Batch({ seed: 'road', ground: null, jitter: 0, ao: 0, castShadow: false }), pool = new Batch({ seed: 'pool', ground: null, jitter: 0, ao: 0, castShadow: false }), panes = new Panes(glow, proxy);
-  road.add(paving.streets, 'granite', { color: '#8f8c8a', aligned: true }); floor.add(paving.stones, 'granite', { color: '#8f8c8a', aligned: true }); floor.add(paving.kerbs, 'granite', { color: '#8f8c8a', aligned: true }); floor.add(paving.bed, 'asphalt', { color: '#5a5a5c', aligned: true }); pool.add(paving.pools, 'asphalt', { color: '#5a5a5c', aligned: true }); floor.add(paving.rails, 'steel', { color: '#8d9298', aligned: true });
-  town(b, panes); lap('town'); await tick(); tower(b, panes, signs, glow); hands(b); corner(b, panes, signs, glow); lap('corner'); await tick(); canal(b, panes, signs, glow); afloat(b); street(b, panes, signs, glow); litter(b, glow); life(b, signs); under(b, panes); lap('street'); await tick();
+  const paving = pave(); lap('paving'); await tick();
+  const b = new Batch({ seed: 'raincity', ground, jitter: 0.05 }), floor = new Batch({ seed: 'floor', ground: null, jitter: 0, ao: 0, castShadow: false }), panes = new Panes(glow, proxy);
+  floor.add(paving.kerbs, 'limestone', { color: '#c3c4bd', aligned: true }); floor.add(paving.rails, 'steel', { color: '#8d9aa4', aligned: true });
+  town(b, panes); lap('town'); await tick(); tower(b, panes, signs, glow); hands(b); corner(b, panes, signs, glow); lap('corner'); await tick(); canal(b, panes, signs, glow); afloat(b); street(b, panes, signs, glow); litter(b, glow); life(b, signs); under(b, panes); const signsNeon = neon(b, proxy, glow); lap('street'); await tick();
   for (const h of HOUSES) { const f = Math.abs(Math.sin(h.rot)) > 0.5, y = pavement(h.x, h.z); proxy.box(h.x, y + h.h / 2, h.z, (f ? h.d : h.w) / 2 - (f ? 0.2 : 0), h.h / 2, (f ? h.w : h.d) / 2 - (f ? 0 : 0.2), '#4a4240'); } for (const g of glow) if (g.halo && !g.n) { const k = g.halo < 0.6 ? 0.4 : 1; proxy.box(g.x, g.y, g.z, 0.13 * k, 0.2 * k, 0.13 * k, g.color, 9); }
   // --- light
   const volume = new LightVolume(glow); lap('light'); await tick(); const mirror = new Mirror(engine); mirror.scene.add(proxy.mesh(mirror.material));
-  const vp = volume.patch(), wall = kitWith(vp, cutAt(99)), rolling = kitWith(vp, cutAt(HX - 0.04)), mp = mirror.patch(), paved = kitWith(vp, mp, puddles(0.9)), quiet = kitWith(vp, mp, puddles(0)), still = kitWith(vp, mp, puddles(2));
+  const vp = volume.patch(), wall = kitWith(vp, cutAt(99)), rolling = kitWith(vp, cutAt(HX - 0.04)), skin = streetSkin(paving.paint, paving.field, mirror, vp), sheet = new THREE.Mesh(paving.sheet, skin); sheet.receiveShadow = true; sheet.name = 'street'; group.add(sheet);
   const gates = openGates(engine, def); group.add(gates.group);
-  const built = b.build(), fl = floor.build(), rd = road.build(), pl = pool.build(); lap('batch ' + Math.round((built.tris + fl.tris + rd.tris) / 1000) + 'k'); await tick();
-  const dress = (o: THREE.Object3D, m: THREE.Material): void => o.traverse((q) => { const s = q as THREE.Mesh; if (s.isMesh && s.name === 'batch:solid') s.material = m; }); dress(built.group, wall); dress(fl.group, paved); dress(rd.group, quiet); dress(pl.group, still); const board = signs.build(vp, cutAt(99)); group.add(trees(engine), built.group, fl.group, rd.group, pl.group, panes.build(), board, halos(glow)); built.install(engine);
+  const built = b.build(), fl = floor.build(); lap('batch ' + Math.round((built.tris + fl.tris) / 1000) + 'k'); await tick();
+  const dress = (o: THREE.Object3D, m: THREE.Material): void => o.traverse((q) => { const s = q as THREE.Mesh; if (s.isMesh && s.name === 'batch:solid') s.material = m; }); dress(built.group, wall); dress(fl.group, wall); const board = signs.build(vp, cutAt(99)); group.add(trees(engine), built.group, fl.group, panes.build(), board, halos(glow), signsNeon.build()); built.install(engine);
   const spark = new THREE.Color('#bfe0ff'); const tram = await new Tram(engine, rolling, [vp, cutAt(HX - 0.04)], (p) => engine.lights.flash(p.x, p.y, p.z, spark, 40, 7, 4)).init(); group.add(tram.group); lap('tram');
   // its reflection: a red box with a row of lit panes
   const tp = new Proxy(); for (const s of [-1, 1]) { tp.quad([s * 0.98, 0.4, -3.6], [s * 0.98, 0.4, 3.6], [s * 0.98, 1.3, 3.6], [s * 0.98, 1.3, -3.6], '#a8201a', 0.35); for (let k = 0; k < 7; k++) { const z = -2.4 + k * 0.8; tp.quad([s * 1.0, 1.42, z - 0.34], [s * 1.0, 1.42, z + 0.34], [s * 1.0, 2.18, z + 0.34], [s * 1.0, 2.18, z - 0.34], '#ffc67a', 2.2); } } tp.box(0, 1.6, 0, 0.94, 1.1, 3.55, '#3a2018'); tp.box(0, 0.86, 3.85, 0.15, 0.15, 0.03, '#fff0cc', 24); const tm = tp.mesh(mirror.material); mirror.scene.add(tm);
   const dial = new Dial((board.material as THREE.MeshStandardMaterial).map!, signs.art('dial', 3.24, 3.24, () => undefined), { hour: built.nodes.hour, minute: built.nodes.minute }); group.add(dial.group); const dialLight = engine.lights.add({ x: def.lamp.x, y: def.lamp.y - 1, z: def.lamp.z + 2.2, color: '#ffd9a0', intensity: 20, radius: 13, night: 0.75, priority: 4 });
-  const water = createWater(engine, { kind: 'canal', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-30, -4.5, -5.5, 26], flow: { '-x': 0.12, '+z': -0.12 }, tones: ['#7db4b0', '#478a96', '#2e677d', '#214e69'], clear: 0.8, crest: '#9ad0c8', ripple: 0.062 }); group.add(water.group, mirror.sheet(canalSheet())); lap('water');
+  const water = createWater(engine, { kind: 'canal', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-30, -4.5, -5.5, 26], flow: { '-x': 0.12, '+z': -0.12 }, tones: ['#7db4b0', '#478a96', '#2e677d', '#214e69'], clear: 0.8, crest: '#9ad0c8', ripple: 0.062 }); group.add(water.group, canalSheet(canalOutline(), mirror)); lap('water');
   // --- air
   const wet = { value: 1 }, wind = { value: new THREE.Vector2(-0.32, 0.12) }; const puffs: Puff[] = [...(built.anchors.smoke ?? []).filter((_, i) => i % 3 !== 2).map((at): Puff => ({ at, kind: 1 })), ...(built.anchors.grate ?? []).map((at): Puff => ({ at, kind: 0, size: 1.15 })), ...(built.anchors.steam ?? []).map((at): Puff => ({ at, kind: 0, size: 0.5 }))]; group.add(drips(DRIPS, wet), vapour(puffs, wind));
   console.log('[v] raincity ' + log.join(' · '));
 
   const boats = AFLOAT.map((s) => ({ s, f: water.floater(built.nodes[s.name], s) }));
   return {
-    group, gates, atmosphere: DAYLIGHT, wetness, weather: [{ kind: 'rain', amount: rain, color: '#a9bacd' }], wind: { dir: 250, strength: 0.28, gust: 0.35 },
+    group, gates, atmosphere: DAYLIGHT, wetness, weather: [{ kind: 'rain', amount: rain, color: '#e4f4fa' }], wind: { dir: 250, strength: 0.28, gust: 0.35 },
     update(dt, t, day, night) {
       water.update(dt, t); built.update(dt, t, night); wet.value = clamp01(0.25 + rain(day)); tram.update(dt, t, night); tm.visible = tram.visible; tm.matrixAutoUpdate = false; tm.matrix.copy(tram.group.matrixWorld);
       const d = dial.update(dt, t, day, night); dialLight.intensity = 20 * d.k; dialLight.color.copy(d.color);
@@ -71,7 +73,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
       if (i !== 0) return; const M = def.mechs[0]; tram.set(phase === 'warn' ? p * M.warn : phase === 'active' ? M.warn + p * M.dur : null);
     },
     onLamp(h, age) { dial.lamp(h, age); },
-    dispose() { water.dispose(); mirror.dispose(); volume.dispose(); built.dispose(); fl.dispose(); rd.dispose(); tram.dispose(); },
+    dispose() { water.dispose(); mirror.dispose(); volume.dispose(); built.dispose(); fl.dispose(); paving.sheet.dispose(); paving.paint.dispose(); paving.field.dispose(); skin.dispose(); tram.dispose(); },
     beauty: [
       { pos: [-16.5, 10, 35], look: [1.9, 4.5, -5], fov: 32, day: 0.66, aperture: 0.14, focus: 38 },
       { pos: [1.5, 2.2, 14.5], look: [9.4, 2.1, 2], fov: 35, day: 0.6, aperture: 0.2, focus: 9.5 },
