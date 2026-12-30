@@ -1,5 +1,5 @@
 /** Scenes for the kit lab. Each fills the batch and returns a default camera [yaw, pitch, dist, x, y, z, fov]. */
-import { Batch, box, lathe, log, rope, chain, stone, extrude, hexa, coil, ring, prism, tube, beam, sheet, type V2 } from '@/kit';
+import { gableRoof, hipRoof, coneRoof, type Cover, Batch, box, lathe, log, rope, chain, stone, extrude, hexa, coil, ring, prism, tube, beam, sheet, type V2 } from '@/kit';
 
 type Cam = [number, number, number, number?, number?, number?, number?];
 export const SHOWS: Record<string, (b: Batch) => Cam> = {
@@ -15,4 +15,13 @@ export const SHOWS: Record<string, (b: Batch) => Cam> = {
     b.add(sheet(10, 6, (u, v) => [u * 2, 2.6 - v * 1.3, -3], { sway: (u) => [0.12, 0, 0, u] }), 'linen', { at: [2.5, 0, 0], color: '#c9483a' }); b.add(box(0.12, 3, 0.12), 'wood', { at: [2.45, 1.5, -3] });
     return [15, 32, 26, 0, 0.8, 0, 30];
   },
+};
+const slab = (b: Batch, w: number, d: number): void => { b.add(box(w, 0.3, d, { bevel: 0.1 }), 'plaster', { at: [0, -0.15, 0], color: '#8d877c' }); };
+SHOWS.roofs = (b) => {
+  slab(b, 34, 22); const C: Cover[] = ['shingle', 'slate', 'scale', 'tile', 'barrel', 'thatch', 'turf', 'plank', 'metal'];
+  C.forEach((c, i) => gableRoof(b, { at: [((i % 5) - 2) * 6.4, 1, i < 5 ? 4.5 : -2], w: 4, d: 3.4, rise: 1.9, cover: c, sag: 0.08, finial: i === 2 ? 'dragon' : i % 2 ? 'cross' : 'none', barge: i % 3 === 0 ? '#e8e0d0' : undefined }));
+  gableRoof(b, { at: [12.8, 1, -2], w: 4, d: 3.4, rise: 1.9, cover: 'shingle', snow: 0.9 });
+  coneRoof(b, { at: [-12, 0.6, -8], r: 1.4, h: 3.2 }); coneRoof(b, { at: [-7, 0.6, -8], r: 1.4, h: 3.6, sides: 8, cover: 'scale', finial: 'spear' }); coneRoof(b, { at: [-2, 0.6, -8], r: 1.4, h: 2.4, cover: 'metal', profile: [[1.7, -0.1], [2.0, 0.6], [1.5, 1.4], [0.5, 1.9], [0.15, 2.5], [0.03, 3.2]], sides: 12 });
+  hipRoof(b, { at: [4, 0.8, -8], w: 4, d: 4, rise: 2, cover: 'tile', curve: 0.8, lift: 0.5, finial: 'ball', color: '#55625f' }); hipRoof(b, { at: [11, 0.8, -8], w: 4.5, d: 3, rise: 1.7, cover: 'slate' });
+  return [0, 38, 44, 0, 0.5, -1.5, 30];
 };

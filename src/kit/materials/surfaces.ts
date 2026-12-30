@@ -125,7 +125,7 @@ const DEFS = {
   'brass.polished': { tex: 'metal', color: '#e3b45c', metal: 1, rough: 0.55, core: '#ffdf96', coreMetal: 1, coreRough: 0.12, edge: 0.3, dirt: 0.5, dirtColor: '#4a3410', macro: 0.1 },
   'gold': { tex: 'metal', color: '#f0bb55', metal: 1, rough: 0.7, core: '#a3482c', coreMetal: 0, coreRough: 0.7, edge: 0.32, wear: 0.05, dirt: 0.6, dirtColor: '#4a2c10' },
   'copper': { tex: 'metal', color: '#b87455', metal: 1, core: '#f2a67c', coreMetal: 1, coreRough: 0.22, edge: 0.5, wear: 0.14, dirt: 0.6, dirtColor: '#2e1a12', macro: 0.3 },
-  'copper.patina': { tex: 'patina', color: '#6fae98', metal: 0, core: '#a8633f', coreMetal: 1, coreRough: 0.45, edge: 0.4, wear: 0.36, dirt: 0.5, dirtColor: '#3d3a2c', macro: 0.4 },
+  'copper.patina': { tex: 'patina', color: '#6fae98', metal: 0, core: '#8f6546', coreMetal: 0.9, coreRough: 0.5, edge: 0.4, wear: 0.24, dirt: 0.5, dirtColor: '#3d3a2c', macro: 0.4 },
   'steel': { tex: 'metal', color: '#a9adb3', metal: 1, core: '#e4e8ec', coreMetal: 1, coreRough: 0.2, edge: 0.5, wear: 0.12, dirt: 0.6, dirtColor: '#2a2724', macro: 0.15 },
   'tin': { tex: 'metal', color: '#c3c2bd', metal: 1, rough: 1.2, core: '#f0efe8', coreMetal: 1, coreRough: 0.28, edge: 0.4, dirt: 0.6, dirtColor: '#3a362f', macro: 0.2 },
   'iron': { tex: 'iron', color: '#4b4c50', metal: 0.85, core: '#9b9ca0', coreMetal: 1, coreRough: 0.35, edge: 0.5, dirt: 0.5, dirtColor: '#2a1c14', macro: 0.2 },
