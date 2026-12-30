@@ -1,0 +1,39 @@
+/** Time source, injectable so that tests run whole matches in virtual time. */
+export interface Clock { now(): number; after(ms: number, fn: () => void): () => void }
+export const realClock: Clock = {
+  now: () => performance.now(),
+  after: (ms, fn) => { const h = setTimeout(fn, ms); return () => clearTimeout(h); },
+};
+export function every(c: Clock, ms: number, fn: () => void): () => void {
+  let stop = (): void => {}, dead = false;
+  const loop = (): void => { if (dead) return; stop = c.after(ms, () => { fn(); loop(); }); };
+  loop(); return () => { dead = true; stop(); };
+}
+export class ManualClock implements Clock {
+  private t = 0; private q: { at: number; n: number; fn: () => void }[] = []; private n = 0;
+  now(): number { return this.t; }
+  after(ms: number, fn: () => void): () => void { const j = { at: this.t + Math.max(0, ms), n: this.n++, fn }; this.q.push(j); return () => { const i = this.q.indexOf(j); if (i >= 0) this.q.splice(i, 1); }; }
+  /** Runs everything due within the next `ms`, in order. */
+  advance(ms: number): void {
+    const end = this.t + ms;
+    for (;;) {
+      let b = -1; for (let i = 0; i < this.q.length; i++) { const j = this.q[i]; if (j.at <= end && (b < 0 || j.at < this.q[b].at || (j.at === this.q[b].at && j.n < this.q[b].n))) b = i; }
+      if (b < 0) break; const j = this.q.splice(b, 1)[0]; this.t = Math.max(this.t, j.at); j.fn();
+    }
+    this.t = end;
+  }
+}
+/**
+ * Calls `fn` about every `ms` even when the tab is hidden: page timers are throttled to 1 Hz (or worse) in the background, worker timers are not,
+ * and a posted message always wakes the page. Falls back to setInterval where workers are unavailable.
+ */
+export function backgroundTicker(ms: number, fn: () => void): () => void {
+  try {
+    const url = URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${ms | 0})`], { type: 'text/javascript' }));
+    const w = new Worker(url); let live = false, fallback: ReturnType<typeof setInterval> | undefined;
+    w.onmessage = () => { live = true; if (fallback) { clearInterval(fallback); fallback = undefined; } fn(); };
+    // a strict CSP may block blob workers without throwing
+    const t = setTimeout(() => { if (!live) fallback = setInterval(fn, ms); }, 1500);
+    return () => { clearTimeout(t); if (fallback) clearInterval(fallback); w.terminate(); URL.revokeObjectURL(url); };
+  } catch { const h = setInterval(fn, ms); return () => clearInterval(h); }
+}
