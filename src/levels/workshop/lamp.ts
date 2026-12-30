@@ -10,6 +10,13 @@ const V = (a: V3): THREE.Vector3 => new THREE.Vector3(...a);
 const BLUE = '#0e47a6';
 export interface LampRig { update(t: number, night: number): void; health(hp: number, hit: number): void; /** 0..1.2 brightness right now */ level(): number; /** true while the lamp must not cast key-light shadows (it is the key light) */ asKey(on: boolean): void }
 
+/** what shines by itself: 0 the enamel inside the shade, 1 the bulb */
+const glow = (mode: number): THREE.ShaderMaterial => new THREE.ShaderMaterial({ name: 'ws-glow', side: THREE.DoubleSide, uniforms: { uI: { value: 1 }, uMode: { value: mode } },
+  vertexShader: 'varying float vY; varying vec3 vN, vP; void main(){ vY = position.y; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }',
+  fragmentShader: /* glsl */`uniform float uI, uMode; varying float vY; varying vec3 vN, vP; void main(){ float d = dot(normalize(vN), normalize(vP)), k = smoothstep(-0.9, 2.4, vY);
+    vec3 shade = mix(vec3(1.0, 0.70, 0.38), vec3(1.0, 0.84, 0.60), k) * (0.30 + 1.35 * k * k) * (0.75 + 0.35 * abs(d)) * uI + vec3(0.045, 0.042, 0.038), bulb = mix(vec3(1.6, 0.88, 0.32), vec3(9.0, 7.74, 5.58), pow(max(-d, 0.0), 1.6)) * uI + vec3(0.05);
+    gl_FragColor = vec4(mix(shade, bulb, uMode), 1.0); }` });
+
 export function lamp(ctx: ArtContext, group: THREE.Group, b: Batch): LampRig {
   const B = PROPS.lampBase, L = LAMP; const own = new Batch({ seed: 'lamp', ground: null, ao: 0.8 }); // its own batch: it stops casting shadows when it becomes the light
   // weighted foot
@@ -33,9 +40,9 @@ export function lamp(ctx: ArtContext, group: THREE.Group, b: Batch): LampRig {
     own.add(lathe([[0, 2.9], [0.55, 2.9], [0.58, 2.2], [0.5, 2.0], [0, 2.0]], 18), 'brass');
   });
   own.add(beam([L.x + 1.35, L.y + 4.2, L.z - 1.35], neck, 0.4, 0.4), 'brass');
-  const inner = new THREE.Mesh(new THREE.LatheGeometry([[0.2, 3.0], [1.32, 2.86], [2.02, 2.26], [2.76, 1.28], [3.28, 0.18], [3.5, -0.4], [3.6, -0.6]].map(([x, y]) => new THREE.Vector2(x, y)), 48), new THREE.ShaderMaterial({ name: 'ws-shade', side: THREE.DoubleSide, uniforms: { uI: { value: 1 } }, vertexShader: 'varying float vY; varying vec3 vN, vP; void main(){ vY = position.y; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'uniform float uI; varying float vY; varying vec3 vN, vP; void main(){ float k = smoothstep(-0.9, 2.4, vY); float f = abs(dot(normalize(vN), normalize(vP))); gl_FragColor = vec4(mix(vec3(1.0, 0.70, 0.38), vec3(1.0, 0.84, 0.60), k) * (0.30 + 1.35 * k * k) * (0.75 + 0.35 * f) * uI + vec3(0.045, 0.042, 0.038), 1.0); }' })); inner.applyMatrix4(tilt); inner.name = 'shade-inside'; group.add(inner);
+  const inner = new THREE.Mesh(new THREE.LatheGeometry([[0.2, 3.0], [1.32, 2.86], [2.02, 2.26], [2.76, 1.28], [3.28, 0.18], [3.5, -0.4], [3.6, -0.6]].map(([x, y]) => new THREE.Vector2(x, y)), 48), glow(0)); inner.applyMatrix4(tilt); inner.name = 'shade-inside'; group.add(inner);
   // bulb with a visible filament
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.82, 24, 16).scale(1, 1.18, 1), new THREE.ShaderMaterial({ name: 'ws-bulb', uniforms: { uI: { value: 1 }, uTime: U.uTime }, vertexShader: 'varying vec3 vN, vP; void main(){ vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'uniform float uI; varying vec3 vN, vP; void main(){ float f = max(dot(normalize(vN), -normalize(vP)), 0.0); gl_FragColor = vec4(mix(vec3(1.0, 0.55, 0.2) * 1.6, vec3(1.0, 0.86, 0.62) * 9.0, pow(f, 1.6)) * uI + vec3(0.05), 1.0); }' })); bulb.position.set(0, 1.05, 0).applyMatrix4(tilt); bulb.name = 'bulb'; group.add(bulb);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.82, 24, 16).scale(1, 1.18, 1), glow(1)); bulb.position.set(0, 1.05, 0).applyMatrix4(tilt); bulb.name = 'bulb'; group.add(bulb);
   // light you can see: a cone of lit dust
   const H = L.y - 0.55, cone = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 9.2, H, 64, 1, true).translate(0, -H / 2, 0), new THREE.ShaderMaterial({ name: 'ws-cone', transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
     uniforms: { uI: { value: 1 }, uTime: U.uTime, tNoise: U.tNoise, tD: U.tOpaqueDepth, uRes: U.uResolution, uNF: U.uCamNearFar, uA: { value: new THREE.Vector3(L.x, L.y + 1.2, L.z) }, uAx: { value: new THREE.Vector3(-0.22, -0.95, 0.22).normalize() } },
@@ -46,7 +53,7 @@ export function lamp(ctx: ArtContext, group: THREE.Group, b: Batch): LampRig {
         for (int i = 0; i < 14; i++) { vec3 p = ro + rd * (t0 + (float(i) + j) * st); vec3 q = p - uA; float h = dot(q, uAx); if (h < 1.4 || p.y > ${(L.y - 0.3).toFixed(2)}) continue; float r = length(q - uAx * h), k = r / (h * 0.92 + 0.2); float e = smoothstep(1.0, 0.72, k); float n = texture2D(tNoise, p.xz * 0.05 + vec2(p.y * 0.05, -uTime * 0.012)).r; S += e * (0.55 + 0.9 * n) / (3.0 + h * h * 0.16); }
         gl_FragColor = vec4(vec3(1.0, 0.72, 0.40) * S * st * 0.030 * uI * mix(0.32, 1.0, smoothstep(0.7, 2.2, length(ro.xz - uA.xz) / 9.2)), 1.0); }` })); cone.position.set(L.x, L.y - 0.35, L.z); cone.scale.set(1.25, 1.06, 1.25); cone.layers.set(LAYER.FX); cone.renderOrder = 4; cone.name = 'cone'; group.add(cone);
   const built = own.build(); group.add(built.group);
-  const li: LogicalLight = ctx.engine.lights.add({ x: L.x - 0.2, y: L.y - 0.1, z: L.z + 0.2, color: '#ffb868', intensity: 150, radius: 24, night: 0, flicker: 0.015, priority: 9 } as never);
+  const li: LogicalLight = ctx.engine.lights.add({ x: L.x - 0.2, y: L.y - 0.1, z: L.z + 0.2, color: '#ffb868', intensity: 200, radius: 25, night: 0, flicker: 0.015, priority: 9 } as never);
   // dust in the light
   const n = Math.round(420 * Math.max(0.4, ctx.quality.particles)), dg = new THREE.InstancedBufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); dg.setIndex([0, 1, 2, 0, 2, 3]); dg.instanceCount = n; dg.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 60);
   const dust = new THREE.Mesh(dg, new THREE.ShaderMaterial({ name: 'ws-dust', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: U.uTime, uNight: U.uNight, uI: { value: 1 }, uSunColor: U.uSunColor }, vertexShader: /* glsl */`uniform float uTime, uNight; varying vec2 q; varying float vA, vSun; vec4 h4(float n){ vec4 p=fract(vec4(n)*vec4(.1031,.1030,.0973,.1099)); p+=dot(p,p.wzxy+33.33); return fract((p.xxyz+p.yzzw)*p.zywx); }
@@ -58,7 +65,7 @@ export function lamp(ctx: ArtContext, group: THREE.Group, b: Batch): LampRig {
     health(h, a) { hp = h; hit = a; }, level: () => I, asKey(on) { built.group.traverse((o) => { if ((o as THREE.Mesh).isMesh && !(o.layers.mask & (1 << LAYER.REFRACT))) o.castShadow = !on; }); },
     update(t, night) {
       const weak = 1 - hp; let k = 0.62 + 0.38 * hp; if (hp <= 0) k = 0.02; const buzz = Math.sin(t * 47) * Math.sin(t * 31.7 + 1) * Math.sin(t * 3.1); k *= 1 - 0.12 * weak * Math.max(0, buzz); if (hp < 0.35 && hp > 0 && Math.sin(t * 2.3) + Math.sin(t * 5.9) > 1.55) k *= 0.45; if (hit < 0.5) k *= 1 - 0.55 * (1 - hit / 0.5) * (0.5 + 0.5 * Math.sin(hit * 60)); I = k;
-      const day = 0.34 + 0.66 * night; cm.uniforms.uI.value = k * (0.25 + 0.75 * night); im.uniforms.uI.value = k * (0.7 + 0.5 * night); bm.uniforms.uI.value = k * (0.8 + 0.4 * night); dm.uniforms.uI.value = k * day; li.intensity = 150 * k * (0.30 + 0.70 * night);
+      const day = 0.34 + 0.66 * night; cm.uniforms.uI.value = k * (0.25 + 0.75 * night); im.uniforms.uI.value = k * (0.7 + 0.5 * night); bm.uniforms.uI.value = k * (0.8 + 0.4 * night); dm.uniforms.uI.value = k * day; li.intensity = 200 * k * (0.30 + 0.70 * night);
     },
   };
 }

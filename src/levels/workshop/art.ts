@@ -43,7 +43,7 @@ export const buildArt: ArtBuilder = async (ctx) => {
     dispose() { built.dispose(); group.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (m?.isShaderMaterial) m.dispose(); }); for (const x of bin) x.dispose(); bin.clear(); },
     beauty: [
       { pos: [10, 23, 51], look: [-2.5, 5.2, -11], fov: 33, day: 0.66, aperture: 0.42 },
-      { pos: [-1.6, 1.7, 17.6], look: [9.5, 3.3, -6], fov: 34, day: 0.3, focus: 6.0, aperture: 0.7 },
+      { pos: [-1.9, 1.7, 17.4], look: [10.6, 3.2, -4], fov: 36, day: 0.3, focus: 6.2, aperture: 0.6 },
       { pos: [6.8, 3.2, -5.2], look: [14.2, 2.0, -14.8], fov: 30, day: 0.84, aperture: 0.85 },
     ],
   };

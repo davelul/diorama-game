@@ -105,8 +105,8 @@ export function paperMat(map: THREE.Texture, o: { rough?: number; tooth?: number
 }
 
 /** Line prints that must stay sharp at any distance: r = first ink, g = second ink / cuts, b = wear, stains. Edges are re-sharpened per pixel, so a modest texture survives a macro shot. */
-export interface LinePrint { base: string; inkA: string; inkB: string; stain: string; kind: 'cloth' | 'steel' | 'mat' | 'wood'; rough: number; metal?: number; repeat?: boolean }
-const KIND = { cloth: 0, steel: 1, mat: 2, wood: 3 };
+export interface LinePrint { base: string; inkA: string; inkB: string; stain: string; kind: keyof typeof KIND; rough: number; metal?: number; repeat?: boolean }
+const KIND = { cloth: 0, steel: 1, mat: 2, wood: 3, leaves: 4 };
 export function lineMat(map: THREE.Texture, o: LinePrint, extra: Record<string, THREE.IUniform> = {}): THREE.MeshStandardMaterial {
   const C = (s: string): THREE.Color => new THREE.Color(s); const m = new THREE.MeshStandardMaterial({ roughness: o.rough, metalness: o.metal ?? 0 });
   const patch: Patch = { key: 'wsLine', uniforms: { uKind: { value: KIND[o.kind] }, uWave: { value: new THREE.Vector4(0, 0, 1, 0) }, tLine: { value: map }, uBase: { value: C(o.base) }, uInkA: { value: C(o.inkA) }, uInkB: { value: C(o.inkB) }, uStain: { value: C(o.stain) }, ...extra },
@@ -114,7 +114,7 @@ export function lineMat(map: THREE.Texture, o: LinePrint, extra: Record<string, 
         { float d_ = (aPos.x - uWave.x) / uWave.z; transformed.y += exp(-d_ * d_ * 3.0) * uWave.y; }
 `,
     vertexNormal: /* glsl */`{ float d_ = (aPos.x - uWave.x) / uWave.z; float s_ = -6.0 * d_ * exp(-d_ * d_ * 3.0) * uWave.y / uWave.z; objectNormal = normalize(objectNormal - vec3(aTan.x, 0.0, aTan.y) * s_); }`,
-    fragPars: /* glsl */`uniform sampler2D tLine; uniform int uKind; uniform vec3 uBase, uInkA, uInkB, uStain; varying vec2 vUvL, vPL; vec3 gL; float gBump; vec2 gSlope;
+    fragPars: /* glsl */`float lfH(float n){ return fract(sin(n * 12.9898) * 43758.5453); } uniform sampler2D tLine; uniform int uKind; uniform vec3 uBase, uInkA, uInkB, uStain; varying vec2 vUvL, vPL; vec3 gL; float gBump; vec2 gSlope;
       float crisp(float v){ vec2 px_ = fwidth(vUvL) * vec2(textureSize(tLine, 0)); float far_ = smoothstep(0.7, 1.6, max(px_.x, px_.y)), w = clamp(fwidth(v) * 0.75, 0.04, 0.5); return mix(smoothstep(0.5 - w, 0.5 + w, v), min(1.0, v * 1.25), far_); }
       float gridL(float x, float wid){ float f = abs(fract(x - 0.5) - 0.5), w = fwidth(x); return (1.0 - smoothstep(wid - w, wid + w, f)) * min(1.0, wid * 2.2 / max(w, 1e-5)); }`,
     fragColor: /* glsl */`vec4 q = texture2D(tLine, vUvL); vec2 wp = vPL; float n0 = texture2D(tNoise, wp * 0.043).r, n1 = texture2D(tNoise, wp * 0.21 + 0.3).g, n2 = texture2D(tNoise, wp * 0.93).g; gBump = 0.0; gSlope = vec2(0.0); vec3 col = uBase; float a = crisp(q.r), b = crisp(q.g), wr = 0.0;
@@ -127,6 +127,9 @@ export function lineMat(map: THREE.Texture, o: LinePrint, extra: Record<string, 
         float cell = ${CM.toFixed(4)}; vec2 g = (wp + vec2(20.3125, 14.0625)) / cell; float fine = max(gridL(g.x, 0.018), gridL(g.y, 0.018)), bold = max(gridL(g.x / 5.0, 0.0085), gridL(g.y / 5.0, 0.0085)); vec2 e = abs(wp) - vec2(20.3125, 14.0625); float inside = step(max(e.x, e.y), 0.02);
         float frame = (1.0 - smoothstep(0.02, 0.02 + fwidth(wp.x) + fwidth(wp.y), abs(max(e.x, e.y)))); float pr = max(max(fine * 0.40, bold * 0.62) * inside, max(frame, a));
         wr = smoothstep(0.36, 0.86, n0 * 0.55 + n1 * 0.35 + q.b * 0.35); pr *= 1.0 - 0.72 * wr; pr *= 0.78 + 0.3 * n2; float cut = b; col *= 0.9 + 0.2 * n0 + 0.06 * (n2 - 0.5); col = mix(col, uStain, 0.16 * smoothstep(0.35, 0.95, n1) * wr); col = mix(col, uInkA, clamp(pr, 0.0, 1.0)); col = mix(col, uInkB, cut * 0.52); gBump = -cut; float pb = texture2D(tNoise, wp * 2.9).a; gSlope = (vec2(texture2D(tNoise, wp * 2.9 + vec2(0.012, 0.0)).a, texture2D(tNoise, wp * 2.9 + vec2(0.0, 0.012)).a) - pb) * 1.1; gL = vec3(wr, cut, pr);
+      } else if (uKind == 4) {
+        float x = wp.y + (texture2D(tNoise, vec2(wp.x * 0.05, wp.y * 0.013)).r - 0.5) * 3.2, id = floor(x), f = fract(x), w = fwidth(x), r = lfH(id), fade = smoothstep(1.1, 0.35, w); float gap = smoothstep(0.34 + 0.2 * r, 0.0, f) + smoothstep(0.8, 1.0, f) * 0.5, sig = smoothstep(0.24, 0.0, abs(fract(x / 16.0) - 0.5) * 16.0 - 0.1);
+        float lum = 0.86 + 0.26 * (r - 0.5) * fade - gap * 0.50 * fade - 0.09 * (1.0 - fade) - sig * 0.3; float st = texture2D(tNoise, vec2(wp.x * 0.03, wp.y * 0.004)).r, st2 = texture2D(tNoise, vec2(wp.x * 0.35, wp.y * 0.05)).g; col *= lum * (0.92 + 0.15 * st2); col = mix(col, col * vec3(0.78, 0.62, 0.42), smoothstep(0.5, 0.85, st) * 0.34); gL.x = (f - 0.45) * fade * (0.5 + r) + (lfH(id + 3.0) - 0.5) * fade;
       } else {
         float gr = texture2D(tNoise, vec2(wp.x * 0.03, wp.y * 0.55)).b, gr2 = texture2D(tNoise, vec2(wp.x * 0.10, wp.y * 2.6)).b; wr = smoothstep(0.66, 0.92, n0 * 0.5 + n1 * 0.3 + q.b * 0.6); vec3 wood = uStain * (0.72 + 0.35 * gr + 0.25 * gr2); a *= 1.0 - wr * 0.9; b *= 1.0 - wr * 0.9; col *= 0.93 + 0.1 * gr2; col = mix(col, uInkA, a); col = mix(col, uInkB, b); col = mix(col, wood, wr * 0.85); gL = vec3(wr, 0.0, 0.0); gSlope = vec2(0.0, (gr2 - 0.5) * 0.3);
       }
@@ -140,7 +143,7 @@ export function lineMat(map: THREE.Texture, o: LinePrint, extra: Record<string, 
         roughnessFactor = clamp(roughnessFactor + 0.25 * gL.x, 0.1, 1.0);
       }
 `,
-    fragNormal: /* glsl */`{ vec3 sx_ = dFdx(-vViewPosition), sy_ = dFdy(-vViewPosition); vec3 r1_ = cross(sy_, normal), r2_ = cross(normal, sx_); float dt_ = dot(sx_, r1_); float hx_ = dFdx(gBump) * 0.03, hy_ = dFdy(gBump) * 0.03; normal = normalize(abs(dt_) * normal - sign(dt_) * (hx_ * r1_ + hy_ * r2_)); vec3 nw_ = vec3(gSlope.x, 0.0, gSlope.y); normal = normalize(normal + (viewMatrix * vec4(nw_, 0.0)).xyz * 0.5); }`,
+    fragNormal: /* glsl */`{ vec3 sx_ = dFdx(-vViewPosition), sy_ = dFdy(-vViewPosition); vec3 r1_ = cross(sy_, normal), r2_ = cross(normal, sx_); float dt_ = dot(sx_, r1_); float hx_ = dFdx(gBump) * 0.03, hy_ = dFdy(gBump) * 0.03; normal = normalize(abs(dt_) * normal - sign(dt_) * (hx_ * r1_ + hy_ * r2_)); vec3 nw_ = vec3(gSlope.x, 0.0, gSlope.y); normal = normalize(normal + (viewMatrix * vec4(nw_, 0.0)).xyz * 0.5); if (uKind == 4) { vec3 up_ = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz; normal = normalize(normal + (up_ - normal * dot(up_, normal)) * gL.x * 0.45); } }`,
   };
   return skin(m, patch);
 }

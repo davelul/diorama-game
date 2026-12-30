@@ -7,7 +7,7 @@ import type { ArtContext } from '../types';
 import { ATLAS, NOTE, SLIM, STACK, STACK_LOW, height, local, pageY, paths, type Slab } from './land';
 import { clothPrint, coverStrip, footprints } from './rules';
 import { mothTone, type MothId } from './moths';
-import { SANS, SERIF, canvas, engrave, paperMat, put, skin, texture, typeset, type Ctx } from './print';
+import { SANS, SERIF, canvas, engrave, lineMat, paperMat, put, texture, typeset, type Ctx } from './print';
 
 /** Edges of paper: aPos = (along the edge, leaf number). Hundreds of leaves, no two quite flush. */
 export class Leaves {
@@ -16,9 +16,7 @@ export class Leaves {
   grid(nu: number, nv: number, f: (u: number, v: number) => { p: V3; n: V3; a: [number, number] }): void { const o = this.P.length / 3; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const q = f(i / nu, j / nv); this.P.push(...q.p); this.N.push(...q.n); this.A.push(...q.a); } for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = o + j * (nu + 1) + i, b = a + nu + 1; const e = (k: number): THREE.Vector3 => new THREE.Vector3(this.P[k * 3], this.P[k * 3 + 1], this.P[k * 3 + 2]); const n = e(a + 1).sub(e(a)).cross(e(b).sub(e(a))), nn = new THREE.Vector3(this.N[a * 3], this.N[a * 3 + 1], this.N[a * 3 + 2]); if (n.dot(nn) > 0) this.I.push(a, a + 1, b + 1, a, b + 1, b); else this.I.push(a, b + 1, a + 1, a, b, b + 1); } }
   mesh(): THREE.Mesh {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.N, 3)); g.setAttribute('aPos', new THREE.Float32BufferAttribute(this.A, 2)); g.setIndex(this.I);
-    const m = skin(new THREE.MeshStandardMaterial({ color: '#eadcbd', roughness: 0.88 }), { key: 'wsLeaves', vertexPars: 'attribute vec2 aPos; varying vec2 vLf;', vertexPos: 'vLf = aPos;', fragPars: 'varying vec2 vLf; float lfS; float lfH(float n){ return fract(sin(n * 12.9898) * 43758.5453); }',
-      fragColor: /* glsl */`float x = vLf.y + (texture2D(tNoise, vec2(vLf.x * 0.05, vLf.y * 0.013)).r - 0.5) * 3.2, id = floor(x), f = fract(x), w = fwidth(x), r = lfH(id), fade = smoothstep(1.1, 0.35, w); float gap = smoothstep(0.34 + 0.2 * r, 0.0, f) + smoothstep(0.8, 1.0, f) * 0.5; float sig = smoothstep(0.24, 0.0, abs(fract(x / 16.0) - 0.5) * 16.0 - 0.1); float lum = 0.86 + 0.26 * (r - 0.5) * fade - gap * 0.50 * fade - 0.09 * (1.0 - fade) - sig * 0.3; float st = texture2D(tNoise, vec2(vLf.x * 0.03, vLf.y * 0.004)).r, st2 = texture2D(tNoise, vec2(vLf.x * 0.35, vLf.y * 0.05)).g; lum *= 0.92 + 0.15 * st2; diffuseColor.rgb *= lum; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.78, 0.62, 0.42), smoothstep(0.5, 0.85, st) * 0.34); lfS = (f - 0.45) * fade * (0.5 + r) + (lfH(id + 3.0) - 0.5) * fade;`,
-      fragNormal: 'vec3 up_ = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz; normal = normalize(normal + (up_ - normal * dot(up_, normal)) * lfS * 0.45);' });
+    const m = lineMat(texture(canvas(4, 4, '#000')[0], { srgb: false }), { base: '#eadcbd', inkA: '#000000', inkB: '#000000', stain: '#000000', kind: 'leaves', rough: 0.88 });
     const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.name = 'leaves'; return o;
   }
 }
