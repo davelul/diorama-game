@@ -12,7 +12,7 @@ import type { Legacy } from './room-host';
 import { infoFromWire, notices, rosterFromWire, sameRoster, type NetLaunch, type RoomHooks, type RoomInfo } from './room';
 import type { Lane, Link, Transport } from './transport';
 
-const HELLO_LIMIT = 10000, RUN_SILENCE = 6000, LOBBY_SILENCE = 20000, LOADING_SILENCE = 60000, GIVE_UP_RUN = 45000, GIVE_UP_LOADING = 90000, GIVE_UP_LOBBY = 25000;
+const HELLO_LIMIT = 10000, RUN_SILENCE = 6000, LOBBY_SILENCE = 20000, LOADING_SILENCE = 60000, GIVE_UP_RUN = 45000, GIVE_UP_LOADING = 90000, GIVE_UP_LOBBY = 25000, GIVE_UP_BUSY = 150000;
 const GREETING_CUT = 'closed during hello';
 interface Run { id: number; level: string; slot: number; session: NetClientSession | null; hash: number; live: boolean; loaded: boolean; go: (() => void)[]; fail: ((e: NetError) => void)[] }
 
@@ -108,7 +108,8 @@ export class GuestRoom {
         awake(30000); const c = e instanceof NetError ? e.code : 'unknown'; if (this.error || this.closed) break; missing = c === 'not-found' ? missing + 1 : 0; const spent = this.clock.now() - t0, still = this.clock.now() - this.moving < 60000;
         if (c === 'version' || c === 'kicked' || c === 'full' || c === 'started') { this.fail(c, e instanceof NetError ? e.advice : undefined); break; }
         // the host may have reloaded the page by mistake and will be back with the room in a moment
-        if (!still && ((missing >= 3 && spent > (this.run?.live ? 40000 : 20000)) || spent > (!this.run ? GIVE_UP_LOBBY : this.run.live ? GIVE_UP_RUN : GIVE_UP_LOADING))) { this.fail('host-left', this.run && c === 'timeout' && e instanceof NetError ? e.advice : undefined); break; }
+        // 'timeout': the meeting point still knows the host, who does not come to the door: busy building the diorama, most likely
+        if (!still && ((missing >= 3 && spent > (this.run?.live ? 40000 : 20000)) || spent > (c === 'timeout' && this.run ? GIVE_UP_BUSY : !this.run ? GIVE_UP_LOBBY : this.run.live ? GIVE_UP_RUN : GIVE_UP_LOADING))) { this.fail('host-left', this.run && c === 'timeout' && e instanceof NetError ? e.advice : undefined); break; }
       }
     }
     this.retrying = false; if (!this.closed && !this.error) { if (this.run?.loaded && !this.run.live) this.tell({ m: 'loaded', run: this.run.id, def: this.run.hash }); this.hooks.changed(); }

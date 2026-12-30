@@ -55,7 +55,7 @@ export class Game {
     this.ui.store.onChange(() => this.applySettings()); this.applySettings();
     this.lobby.runExtras = () => ({ unlockedTowers: unlockedTowers(this.ui.store.profile) });
     this.lobby.onLaunch = (l) => this.launch(l);
-    this.lobby.onHanded = (from, to) => { this.news = tr(to === null ? netStatusText.handedToYou : netStatusText.handed, { host: from, name: to ?? '' }); };
+    this.lobby.onHanded = (from, to) => { this.news = tr(to === null ? netStatusText.handedToYou : netStatusText.handed, { host: from, name: to ?? '' }); this.run?.hud.toast(this.news); };
     // an old page cannot fetch pieces of itself that a new release has replaced, and cannot play with friends who have the new one: get it, keeping the address
     this.lobby.onOutdated = () => { void newestRelease(5000).then((n) => { if (isOld(n)) void refresh(n); }); };
     new ReleaseWatch((n) => { if (this.idle) void refresh(n); }, (n) => { if (!this.run) void refresh(n); });

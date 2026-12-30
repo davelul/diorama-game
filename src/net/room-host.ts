@@ -18,7 +18,7 @@ interface Member {
   rate: Bucket; fast: Bucket; strikes: number; bye: (() => void) | null;
 }
 interface Run { id: number; setup: RunSetup; slots: Map<string, number>; session: NetHostSession | null; hash: number; hostReady: boolean; live: boolean; go: (() => void)[]; fail: ((e: NetError) => void)[]; timer: (() => void) | null; late: Set<string>; from: Checkpoint | null }
-const LOBBY_SILENCE = 45000, RUN_SILENCE = 10000, LOADING_SILENCE = 150000, LOAD_LIMIT = 45000, LONG_GONE = 60000;
+const LOBBY_SILENCE = 45000, RUN_SILENCE = 10000, LOADING_SILENCE = 150000, LOAD_LIMIT = 45000, LONG_GONE = 60000, GATHER = 8000;
 
 /** A run that is going on already, to be opened to friends. */
 export interface Going { setup: RunSetup; def: LevelDef; slot: number; sim: Sim; alpha: number; paused: boolean }
@@ -96,8 +96,8 @@ export class HostRoom {
     }
     this.recolor(); this.tell(m, { m: 'welcome', id: m.id, info: infoToWire(this.info) });
     if (run && run.slots.has(m.id)) { const same = int(h.resume, 1, 255, 0) === run.id && m.loaded; if (same) { run.session?.attach(m.id, link, run.slots.get(m.id)!, true); if (run.live) this.tell(m, { m: 'go', run: run.id }); } else { m.loaded = false; m.progress = 0; if (run.live) run.late.add(m.id); this.invite(m, run); } }
-    const past = int(h.run, 1, 255, 0); if (past && !run) this.tell(m, { m: 'over', run: past });   // we lost that run, with the page or before
-    this.changed(); this.publish(); return m;
+    const past = int(h.run, 1, 255, 0); if (past && !run && !this.waking) this.tell(m, { m: 'over', run: past });   // we lost that run, with the page or before
+    this.gathered(); this.changed(); this.publish(); return m;
   }
   private setupFor(m: Member): PlayerSetup { return { playerId: m.id, name: m.player.name, hero: m.player.hero, color: m.color, perks: m.player.perks }; }
   /** A place on the stage for someone who comes in the middle of a run: a new one, or that of somebody who has left. Their towers can be built from now on. */
@@ -143,7 +143,7 @@ export class HostRoom {
 
   // ---------- runs ----------
   start(): void {
-    if (this.run) return; this.members = this.members.filter((x) => x === this.self || x.link); this.recolor();
+    if (this.run || this.waking) return; this.members = this.members.filter((x) => x === this.self || x.link); this.recolor();
     const x = this.extras(), slots = new Map<string, number>(), players: PlayerSetup[] = []; for (const m of this.members) { slots.set(m.id, players.length); players.push(this.setupFor(m)); }
     const setup: RunSetup = { seed: Math.floor(Math.random() * 0x7fffffff), mutators: [], ...x, ...(x.unlockedTowers ? { unlockedTowers: together(this.members.map((m) => m.player), x.unlockedTowers) } : {}), levelId: this.levelId, mode: this.mode, difficulty: this.difficulty, players };
     this.kickOff(setup, slots, null);
@@ -163,8 +163,11 @@ export class HostRoom {
   resume(l: Legacy): void {
     const c = l.check; this.runs = l.run; this.n = Math.max(this.n, ...l.members.map((m) => (+m.id.slice(1) || 0) + 1)); this.levelId = c.setup.levelId; this.difficulty = c.setup.difficulty; this.mode = c.setup.mode; const slots = new Map<string, number>();
     for (const x of l.members) { slots.set(x.id, x.slot); if (x.id === this.selfId) { this.self.player = x.player; this.self.color = x.color; continue; } const m = this.member(x.id, x.key, null, x.player); m.color = x.color; this.members.push(m); }
-    this.kickOff(structuredClone(c.setup), slots, c);
+    // Building a diorama keeps a slow machine too busy to answer the door, so let the friends in first.
+    const go = this.waking = (): void => { if (this.waking !== go || this.closed) return; this.waking = null; this.kickOff(structuredClone(c.setup), slots, c); }; this.clock.after(GATHER, go); this.gathered(); this.changed();
   }
+  /** a run that broke off is about to go on */ private waking: (() => void) | null = null;
+  private gathered(): void { const go = this.waking; if (go && this.members.every((m) => m === this.self || m.link)) this.clock.after(60, go); }
   private invite(m: Member, run: Run): void { this.tell(m, { m: 'start', run: run.id, setup: run.setup, slot: run.slots.get(m.id), late: run.late.has(m.id) }); }
   private openSession(run: Run, def: LevelDef, sim?: Sim, alpha?: number): NetHostSession {
     const s = run.session = new NetHostSession(structuredClone(run.setup), def, run.slots.get(this.selfId)!, { clock: this.clock, run: run.id, background: typeof document !== 'undefined', sim, alpha }); run.hash = defHash(def); if (run.from) s.state.heroes.forEach((_, i) => { if (![...run.slots.values()].includes(i)) s.away(i); }); s.onDispose = () => { if (this.run === run && !this.closed) this.endRun(); };

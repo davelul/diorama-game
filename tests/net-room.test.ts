@@ -173,6 +173,11 @@ describe('a run that is going already', { timeout: 60000 }, () => {
     asleep = true; w.pcs = [a]; for (const l of w.net.links) l.drop('lost'); for (let k = 0; k < 10; k++) await w.run(30000); expect(a.s!.state.heroes[1].state).toBe('gone');
     asleep = false; w.pcs = [a, b]; w.net.cut = true; for (const f of held.splice(0)) f(); await w.run(4000); expect(b.lobby.state.status).not.toBe('error'); w.net.cut = false; await w.run(8000); expect(b.s!.net.phase).toBe('ok'); expect(b.s!.slot).toBe(1); expect(a.s!.state.heroes[1].state).toBe('alive'); expect(b.launches).toBe(1);
   });
+  it('a host who is there but too busy to answer is waited for', async () => {
+    const w = new World({}, 29), [a] = await party(w, ['A']), wire = w.net.transport(); let busy = false; const b = new Pc(w, 'B', { ...wire, connect: (code) => (busy ? new Promise((_, no) => { w.clock.after(25000, () => no(new NetError('timeout'))); }) : wire.connect(code)) }); w.pcs.push(b);
+    await w.wait(b.lobby.join(a.lobby.state.code, P('B'))); b.lobby.setReady(true); await w.run(300); a.lobby.start(); await w.run(2500); expect(b.playing).toBe(true); busy = true; for (const l of w.net.links) l.drop('lost'); await w.run(90000); expect(b.s!.net.phase).toBe('reconnecting');
+    busy = false; await w.run(35000); expect(b.s!.net.phase).toBe('ok'); expect(b.launches).toBe(1);
+  });
   it('a tab that was closed without a word keeps its place for a minute, not for ever', async () => {
     const w = new World({}, 27), [a, b, c] = await party(w, ['A', 'B', 'C']); const wire = w.net.transport(); let dead = false; const d = new Pc(w, 'D', { ...wire, connect: (code) => (dead ? new Promise(() => {}) : wire.connect(code)) }); w.pcs.push(d);
     await w.wait(d.lobby.join(a.lobby.state.code, P('D'))); await w.run(300); for (const p of [b, c, d]) p.lobby.setReady(true); await w.run(300); a.lobby.start(); await w.run(2500); expect(d.playing).toBe(true); expect(a.s!.state.heroes.length).toBe(4);

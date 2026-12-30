@@ -105,12 +105,12 @@ saved: (l) => { if (turn === this.turn) { this.legacy = l; this.kept.at = 0; thi
   /** Our page went away while we were the host. The friends are still knocking; a run carries on from the last calm. */
   private async reopen(m: Hosted, profile: LobbyProfile): Promise<void> {
     const check = readCheckpoint(m.legacy?.check), again = check && legacy({ ...m.legacy, check }, m.code), w = again ? again.check.setup : { levelId: m.level, difficulty: m.difficulty, mode: m.mode }; this.forget();
-    await this.openRoom(profile, (h) => { h.levelId = w.levelId; h.difficulty = w.difficulty; h.mode = w.mode; }, { levelId: w.levelId, difficulty: w.difficulty, mode: w.mode, code: m.code }, { code: m.code, self: m.self }); if (again) this.host!.resume(again);
+    await this.openRoom(profile, (h) => { h.levelId = w.levelId; h.difficulty = w.difficulty; h.mode = w.mode; }, { levelId: w.levelId, difficulty: w.difficulty, mode: w.mode, code: m.code }, { code: m.code, self: m.self }); if (again) { this.starting = true; this.host!.resume(again); }
   }
   /** The host has left the room to us. */
   private async inherit(g: GuestRoom, l: Legacy, from: string): Promise<void> {
     const turn = ++this.turn, h = new HostRoom(this.clock, this.hooks(turn), this.me, { release: this.o.release, selfId: g.selfId, key: this.key }); h.extras = () => this.runExtras(); this.onHanded(from, null);
-    try { await h.open(this.transport, l.code); if (turn !== this.turn) { h.close(); return; } this.guest = null; g.close(); this.host = h; if (this.real) remember(''); h.resume(l); }
+    try { await h.open(this.transport, l.code); if (turn !== this.turn) { h.close(); return; } this.guest = null; g.close(); this.host = h; if (this.real) remember(''); this.starting = true; h.resume(l); }
     catch (e) { h.close(); if (turn !== this.turn) return; console.warn('[net] could not take over', e); g.give(); this.refresh(); }
   }
   private failed(turn: number, e: unknown, code = ''): NetError { const n = e instanceof NetError ? e : new NetError('unknown', String(e)); if (n.detail) console.warn('[net]', n.code, n.detail); if (turn === this.turn) { this.set({ status: 'error', error: n.code as LobbyError, advice: n.advice, starting: false }); this.settle(n.code, n.advice, code); } return n; }
