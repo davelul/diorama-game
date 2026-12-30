@@ -1,0 +1,111 @@
+/**
+ * The players' figures at night: the six of the tower game, each with a small lantern on a bent stick over the shoulder (the light the pests are after, and the light one sees by).
+ * They read above the crowd: drawn a little in front of what presses against them, a silhouette where something hides them, a ring in their colour, a warm pool of light on the ground.
+ */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { clamp, clamp01, damp, lerp, lerpAngle, smooth, wrapAngle } from '@/core/math';
+import { setBend } from '@/kit/grass';
+import type { LogicalLight } from '@/render/lights';
+import { patchMaterial } from '@/render/patch';
+import { FX as FXU, Ground, vfxSettings } from '@/view/fx/common';
+import { heroes, idleInput, PLAYER_COLORS, type FigInput, type HeroFigure, type PerfName } from '@/view/figures';
+import { Afterimages, PARTY, xrayMesh } from '@/view/figures/ghost';
+import { Markers, NameTag, Pointer } from '@/view/figures/marker';
+import { HERO_SCALE, makeHero } from '@/view/heroes';
+import { SHF, type HeroId, type SwarmEvent, type SwarmHero } from '../types';
+import type { SwarmCtx, SwarmSystem } from './types';
+
+const P = new THREE.Vector3(), Q = new THREE.Vector3(), M = new THREE.Matrix4(), QT = new THREE.Quaternion(), UP = new THREE.Vector3(0, -1, 0), ONE = new THREE.Vector3(1, 1, 1), HID = new THREE.Matrix4().makeScale(0, 0, 0);
+const isBot = (h: SwarmHero): boolean => /^Bot \d+$/.test(h.name);
+/** performances the figures may not have learnt yet, and what does instead */ const STANDBY: Record<string, PerfName> = { hurt: 'startle', fall: 'defeat', rise: 'cheer' };
+const perform = (f: HeroFigure, name: string, dir = 0): void => { f.play(name as PerfName, dir); if (f.perf?.name !== name && STANDBY[name]) f.play(STANDBY[name], dir); };
+const cease = (f: HeroFigure, name: string): void => { if (f.perf?.name === name) f.stop(name as PerfName); else if (STANDBY[name] && f.perf?.name === STANDBY[name]) f.stop(STANDBY[name]); };
+
+// ------------------------------------------------------------------ the lantern over the shoulder: one stick, one lamp, one flame per figure, three draws for the whole party
+const TIP: [number, number, number] = [-0.20, 0.60, -0.40]; /** from the chest: where the stick ends */
+const tint = (g: THREE.BufferGeometry, c: string): THREE.BufferGeometry => { const n = g.attributes.position.count, k = new THREE.Color(c), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(a, i * 3); const o = g.index ? g.toNonIndexed() : g; o.deleteAttribute('uv'); o.setAttribute('color', new THREE.BufferAttribute(g.index ? spread(a, g.index.array) : a, 3)); return o; };
+const spread = (a: Float32Array, ix: ArrayLike<number>): Float32Array => { const o = new Float32Array(ix.length * 3); for (let i = 0; i < ix.length; i++) for (let k = 0; k < 3; k++) o[i * 3 + k] = a[ix[i] * 3 + k]; return o; };
+class Lanterns {
+  readonly group = new THREE.Group(); private stick: THREE.InstancedMesh; private frame: THREE.InstancedMesh; private glass: THREE.InstancedMesh; private bob = Array.from({ length: 4 }, () => ({ p: new THREE.Vector3(), q: new THREE.Vector3(), live: false })); readonly at = Array.from({ length: 4 }, () => new THREE.Vector3());
+  constructor() {
+    const wood = new THREE.CatmullRomCurve3([[0.09, -0.16, -0.17], [0.02, 0.16, -0.19], [-0.09, 0.44, -0.24], TIP].map((v) => new THREE.Vector3(...(v as [number, number, number]))));
+    const stick = tint(new THREE.TubeGeometry(wood, 12, 0.017, 6), '#6a4326'), hook = tint(new THREE.TorusGeometry(0.028, 0.009, 5, 10).translate(TIP[0], TIP[1] - 0.02, TIP[2]), '#d8a640'), strap = tint(new THREE.CylinderGeometry(0.034, 0.034, 0.05, 8).translate(0.045, 0.06, -0.185), '#a03a2a');
+    // hangs from its top at (0,0,0), about 0.26 high
+    const brass = '#c98f30', dark = '#7c4d1c', cap = tint(new THREE.ConeGeometry(0.105, 0.075, 6).translate(0, -0.055, 0), brass), top = tint(new THREE.TorusGeometry(0.026, 0.009, 5, 9).translate(0, -0.008, 0), brass), base = tint(new THREE.CylinderGeometry(0.075, 0.085, 0.032, 6).translate(0, -0.245, 0), brass), bars = Array.from({ length: 6 }, (_, i) => tint(new THREE.CylinderGeometry(0.0085, 0.0085, 0.15, 4).translate(Math.sin((i * Math.PI) / 3) * 0.076, -0.165, Math.cos((i * Math.PI) / 3) * 0.076), dark));
+    const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), { key: 'swarm-lantern' }); mat.userData.ink = 0.9; mat.userData.rim = 0.6;
+    const mk = (g: THREE.BufferGeometry, m: THREE.Material): THREE.InstancedMesh => { const o = new THREE.InstancedMesh(g, m, 4); o.frustumCulled = false; for (let i = 0; i < 4; i++) o.setMatrixAt(i, HID); this.group.add(o); return o; };
+    this.stick = mk(mergeGeometries([stick, hook, strap]), mat); this.frame = mk(mergeGeometries([cap, top, base, ...bars]), mat); this.glass = mk(new THREE.CylinderGeometry(0.066, 0.066, 0.145, 6).translate(0, -0.165, 0), new THREE.MeshBasicMaterial({ color: 0xffffff })); for (let i = 0; i < 4; i++) this.glass.setColorAt(i, new THREE.Color(1, 1, 1)); this.group.name = 'lanterns'; this.group.matrixAutoUpdate = false;
+  }
+  put(i: number, chest: THREE.Matrix4, size: number, glow: number, warm: THREE.Color, dt: number): void {
+    this.stick.setMatrixAt(i, chest); P.set(TIP[0], TIP[1] - 0.045, TIP[2]).applyMatrix4(chest); const b = this.bob[i], len = 0.2 * size; if (!b.live || b.p.distanceToSquared(P) > 9) { b.p.copy(P).y -= len; b.q.copy(b.p); b.live = true; }
+    // a weight on a thread: it lags, swings out in turns and comes to rest
+    const h = Math.min(dt, 0.05); if (h > 0) { const k = Math.exp(-2.6 * h); Q.copy(b.p); b.p.x += (b.p.x - b.q.x) * k; b.p.y += (b.p.y - b.q.y) * k - 20 * h * h; b.p.z += (b.p.z - b.q.z) * k; b.q.copy(Q); } Q.subVectors(b.p, P); const l = Q.length() || 1; Q.multiplyScalar(1 / l); if (Q.y > -0.25) { Q.y = -0.25; Q.normalize(); } b.p.copy(P).addScaledVector(Q, len);
+    M.compose(P, QT.setFromUnitVectors(UP, Q), ONE.setScalar(size)); this.frame.setMatrixAt(i, M); this.glass.setMatrixAt(i, M); this.at[i].copy(P).addScaledVector(Q, 0.17 * size); this.glass.setColorAt(i, C.copy(warm).multiplyScalar(0.25 + 3.4 * glow));
+  }
+  hide(i: number): void { this.bob[i].live = false; this.stick.setMatrixAt(i, HID); this.frame.setMatrixAt(i, HID); this.glass.setMatrixAt(i, HID); }
+  sync(): void { for (const m of [this.stick, this.frame, this.glass]) m.instanceMatrix.needsUpdate = true; this.glass.instanceColor!.needsUpdate = true; }
+  dispose(): void { this.group.removeFromParent(); for (const m of [this.stick, this.frame, this.glass]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); m.dispose(); } }
+}
+const C = new THREE.Color(), WARM = new THREE.Color(1.0, 0.62, 0.24), PALE = new THREE.Color(0.55, 0.72, 1.0);
+
+class Actor {
+  readonly fig: HeroFigure; private readonly xray: THREE.InstancedMesh; private readonly ghosts: Afterimages; private readonly tag: NameTag; private readonly ptr: Pointer; private readonly light: LogicalLight; private called: string; private readonly chest: number; private i: FigInput = idleInput(); private size = 1;
+  private y = 0; private vy = 0; private air = false; private live = false; private lx = 0; private lz = 0; private nx = 0; private nz = 0; private tagK = 0; private ptrK = 0; private was = 'alive'; private glow = 1; private big = 1; private hurt = -9; private warm = WARM.clone(); private flare = 0; hidden = 0;
+  constructor(readonly hero: HeroId, readonly slot: number, h: SwarmHero, ctx: SwarmCtx, private readonly lanterns: Lanterns) {
+    const css = PLAYER_COLORS[h.color % 4], S = ctx.engine.scene; this.fig = makeHero(hero, css); this.size = this.fig.object.scale.x; S.add(this.fig.object); this.xray = xrayMesh(this.fig.low!, this.fig.bones.tex, this.fig.uniforms.uPlayer); this.fig.pivot.add(this.xray); this.ghosts = new Afterimages(this.fig.low!, this.fig.bones, this.fig.uniforms.uPlayer); S.add(this.ghosts.mesh);
+    this.called = h.name; this.tag = new NameTag(h.name || heroes[hero].name, css, slot); this.ptr = new Pointer(this.fig.uniforms.uPlayer, slot); S.add(this.tag.mesh, this.ptr.mesh); this.chest = this.fig.rig.index('chest');
+    this.light = ctx.engine.lights.add({ x: 0, y: 0, z: 0, color: '#ffb35c', intensity: 0, radius: 11, flicker: 0.06, priority: slot === ctx.slot ? 9 : 5 }); this.fig.uniforms.uFx.value.w = 0.16; this.fig.ground = (x, z) => ctx.y(x, z) - this.y;
+  }
+  play(name: string, dir = 0): void { perform(this.fig, name, dir); } stop(name: string): void { cease(this.fig, name); } shine(k: number): void { this.flare = Math.max(this.flare, k); }
+  hit(dir: number, now: number): void { if (now - this.hurt > 0.3 || now < this.hurt) { this.hurt = now; perform(this.fig, 'hurt', dir); } }
+  update(h: SwarmHero, c: SwarmCtx, m: Markers): void {
+    const f = this.fig, gone = h.state === 'gone', st = m.s[this.slot], dt = c.dt; f.object.visible = !gone && this.hidden <= 0; if (gone) { PARTY.value[this.slot].w = 0; this.ghosts.mesh.visible = this.tag.mesh.visible = this.ptr.mesh.visible = false; st.show = 0; this.light.intensity = 0; this.lanterns.hide(this.slot); setBend(this.slot, 0, -999, 0, 0); this.live = false; return; }
+    const mine = h.id === c.slot, a = c.alpha, x = lerp(h.px, h.x, a), z = lerp(h.pz, h.z, a), g = c.y(x, z), i = this.i, play = c.state.phase === 'play', down = h.state === 'down', dash = play && (h.dashT > 0 || (h.flags & SHF.DASHING) !== 0), jump = !this.live || Math.hypot(x - this.lx, z - this.lz) > 3.5;
+    if (h.state !== this.was || !this.live) { if (down) perform(f, 'fall', h.dir); else if (this.was === 'down') { cease(f, 'fall'); perform(f, 'rise', h.dir); this.flare = 1; } this.was = h.state; }
+    // height: legs soak up small rises, drops are real falls with a landing
+    if (jump) { this.y = g; this.vy = 0; this.air = false; } else if (this.air) { this.vy -= 26 * dt; this.y += this.vy * dt; if (this.y <= g) { f.kick(clamp(this.vy * 0.42, -4.5, -0.6)); this.y = g; this.vy = 0; this.air = false; } } else if (g < this.y - 0.22) { this.air = true; this.vy = 0.4; } else this.y = damp(this.y, g, 20, dt);
+    const e = 0.42, gx = (c.y(x + e, z) - c.y(x - e, z)) / (2 * e), gz = (c.y(x, z + e) - c.y(x, z - e)) / (2 * e); this.nx = damp(this.nx, clamp(gx, -1, 1), 9, dt); this.nz = damp(this.nz, clamp(gz, -1, 1), 9, dt); const sn = Math.sin(f.hipYaw), cs = Math.cos(f.hipYaw); f.slopeF = this.nx * sn + this.nz * cs; f.slopeS = this.nx * cs - this.nz * sn;
+    this.big = damp(this.big, h.flags & SHF.GIANT ? 1.55 : 1, 7, dt); f.object.scale.setScalar(this.size * this.big); f.object.position.set(x, this.y, z);
+    i.dir = lerpAngle(h.pdir, h.dir, a); i.aim = h.aim; i.dist = jump || !play ? 0 : Math.hypot(x - this.lx, z - this.lz); i.moving = play && !down ? clamp01(Math.max(h.moving, dash ? 1 : 0)) : 0; i.shotAge = down || !play ? 99 : Math.max(0, c.now - h.shotT); i.shotPeriod = h.shotPeriod || 0.6; i.hasTarget = !down && play && i.shotAge < i.shotPeriod + 0.35; i.step = h.combo > 0 ? ((h.combo - 1) % 3) + 1 : 0;
+    i.dash = dash ? 1 : 0; i.dashDir = h.dashDir; i.night = c.engine.night; i.ult = h.ult; i.qReady = h.dashCd <= 0 ? 1 : 0; this.lx = x; this.lz = z; this.live = true;
+    const cp = c.engine.camera.position; f.showFace(Math.atan2(cp.x - x, cp.z - z), down ? 0 : 0.34); f.update(dt, i); f.pivot.updateWorldMatrix(true, false); this.ghosts.update(dt, dash && !this.hidden, f.pivot.matrixWorld);
+    // in front of whatever presses against it; a soft shimmer while nothing can touch it
+    f.uniforms.uSmear.value.w = 1.1; /* more, and the silhouette would take the figure itself for cover */ const F = f.uniforms.uFx.value, safe = (h.flags & SHF.INVULNERABLE) !== 0 && !dash && !down; if (safe) F.x = Math.max(F.x, (vfxSettings.reduceFlashes ? 0.10 : 0.20) * (0.5 + 0.5 * Math.sin(c.now * 15)));
+    setBend(this.slot, x, this.y, z, this.air || this.hidden > 0 ? 0 : (0.75 + 0.3 * f.dashW) * this.big);
+    // ---- the light it carries
+    const night = c.engine.night, want = down ? 0.16 + 0.5 * h.reviveP : c.state.phase === 'defeat' ? 0 : 1; this.glow = damp(this.glow, want, down ? 2.2 : 5, dt); this.flare = Math.max(0, this.flare - dt * 1.4); this.warm.lerp(down ? PALE : WARM, 1 - Math.exp(-4 * dt));
+    M.multiplyMatrices(f.pivot.matrixWorld, f.rig.world[this.chest]); if (this.hidden > 0) this.lanterns.hide(this.slot); else this.lanterns.put(this.slot, M, this.size * this.big, this.glow * (1 + this.flare), this.warm, dt);
+    const L = this.light, w = this.glow * (0.12 + 0.88 * smooth(0.05, 0.6, night)); L.color.copy(this.warm); L.color.lerp(ONEC, 0.25); L.pos.set(x, this.y + 2.3 * this.big, z); L.intensity = w * (mine ? 13 : 8) * (1 + 1.6 * this.flare); L.radius = (mine ? 12 : 9) * (1 + 0.25 * this.flare);
+    // ---- ring on the ground, label, arrow
+    PARTY.value[this.slot].set(x, this.y, z, HERO_SCALE * this.big); st.x = x; st.z = z; st.show = damp(st.show, down ? 0.25 : this.air ? 0.4 : 1, 10, dt); st.aim = jump ? h.aim : st.aim + wrapAngle(h.aim - st.aim) * (1 - Math.exp(-18 * dt)); st.steady = 0; st.dash = h.dashCdMax > 0 ? clamp01(1 - h.dashCd / h.dashCdMax) : 1; st.ult = h.ult; st.local = mine ? 1 : 0; m.col[this.slot].copy(f.uniforms.uPlayer.value);
+    let humans = 0, all = 0; for (const q of c.state.heroes) if (q.state !== 'gone') { all++; if (!isBot(q)) humans++; } if (h.name !== this.called) { this.called = h.name; this.tag.paint(h.name || heroes[this.hero].name, PLAYER_COLORS[h.color % 4], this.slot); }
+    const top = this.y + (f.d.neckY + f.d.topY + 0.42 + f.pose.lift * 0.5) * HERO_SCALE * this.big; this.tagK = damp(this.tagK, humans > 1 && !isBot(h) && !mine ? 1 : 0, 6, dt); this.tag.set(x, top, z, this.tagK); this.ptrK = damp(this.ptrK, mine && all > 1 && !down ? 1 : 0, 6, dt); this.ptr.set(x, top, z, this.ptrK, mine && !down ? 1 : 0);
+  }
+  dispose(c: SwarmCtx): void { PARTY.value[this.slot].w = 0; this.fig.object.removeFromParent(); this.xray.dispose(); (this.xray.material as THREE.Material).dispose(); this.ghosts.mesh.removeFromParent(); this.ghosts.dispose(); this.tag.mesh.removeFromParent(); this.tag.dispose(); this.ptr.mesh.removeFromParent(); this.ptr.dispose(); this.fig.dispose(); c.engine.lights.remove(this.light); this.lanterns.hide(this.slot); setBend(this.slot, 0, -999, 0, 0); }
+}
+const ONEC = new THREE.Color(1, 0.92, 0.8);
+
+export interface FiguresView extends SwarmSystem { /** where the light of figure i hangs, in the world */ lamp(slot: number): THREE.Vector3; /** a figure out of sight for a while (Saga as a whirl of shards) */ hide(slot: number, seconds: number): void }
+export function makeFigures(ctx: SwarmCtx): FiguresView {
+  const actors: (Actor | undefined)[] = [], markers = new Markers(), lanterns = new Lanterns(), S = ctx.engine.scene; S.add(markers.mesh, lanterns.group); let map: Ground | null = null, stage: string = ctx.state.phase;
+  const get = (h: SwarmHero, c: SwarmCtx): Actor => { const i = h.id & 3; let a = actors[i]; if (a && a.hero !== h.hero) { a.dispose(c); a = undefined; } return (a ??= actors[i] = new Actor(h.hero, i, h, c, lanterns)); }; for (const h of ctx.state.heroes) get(h, ctx);
+  return {
+    lamp: (i) => lanterns.at[i & 3], hide(i, s) { const a = actors[i & 3]; if (a) a.hidden = s; },
+    update(c) {
+      if (!map && (FXU.tGround.value.image as { width: number }).width < 8) map = new Ground(c.stage.land); // the rings lie on this height map; the toolbox of `fx` makes one as well, whoever comes first
+      const ph = c.state.phase; if (ph !== stage) { if (ph === 'victory') actors.forEach((a) => { a?.play('victory'); a?.shine(1); }); else if (stage === 'victory') actors.forEach((a) => a?.stop('victory')); stage = ph; }
+      for (const h of c.state.heroes) { const a = get(h, c); if (a.hidden > 0) a.hidden = Math.max(0, a.hidden - c.dt); a.update(h, c, markers); } for (let i = 0; i < 4; i++) if (actors[i] && !c.state.heroes.some((h) => (h.id & 3) === i)) { actors[i]!.dispose(c); actors[i] = undefined; markers.s[i].show = 0; } markers.sync(); lanterns.sync();
+    },
+    onEvent(e: SwarmEvent, c) {
+      switch (e.e) {
+        case 'hurt': { const h = c.state.heroes[e.by], a = actors[e.by & 3], q = e.from > 0 ? c.state.foes.find((f) => f.id === e.from) : undefined; if (h && a) a.hit(q ? Math.atan2(h.x - q.x, h.z - q.z) : h.dir + Math.PI, c.now); break; }
+        case 'ult': actors[e.by & 3]?.play('r', e.dir); actors[e.by & 3]?.shine(1); break;
+        case 'evolve': case 'chest': actors[e.by & 3]?.play('cheer'); actors[e.by & 3]?.shine(1); break;
+        case 'level': actors.forEach((a) => a?.shine(0.7)); break;
+        case 'bossdown': actors.forEach((a) => a?.play('cheer')); break;
+      }
+    },
+    dispose() { for (const a of actors) a?.dispose(ctx); markers.mesh.removeFromParent(); markers.dispose(); lanterns.dispose(); map?.dispose(); },
+  };
+}

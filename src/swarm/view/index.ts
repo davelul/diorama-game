@@ -1,42 +1,53 @@
-/** Builds and drives everything visible in a night. STAND-IN by the lead (boxes, a plain camera); owned by `crowd` from here on: keep `SwarmView.create/warm/events/update/dispose` and the fields the glue uses. */
+/**
+ * Everything visible of a night: the arena's art, the crowd (crowd/), the large ones (crowd/bosses.ts), the figures and their helpers, the camera, and what `fx` draws on top.
+ * The page only knows SwarmView: create, warm, events, update, dispose; `dayOverride`, `zoom`, `yawOff` for photos and keys, `yaw` and `dist` for steering and ears, `pointer` for pings.
+ */
 import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import { Rng } from '@/core/rng';
-import { DEG, damp } from '@/core/math';
+import { DEG } from '@/core/math';
 import { U } from '@/render/shared';
 import { breathe, disposeArt } from '@/view/gameview';
 import { loadStageArt, type StageDef } from '../stages';
-import type { SwarmEvent, SwarmState } from '../types';
 import type { StageArt } from '../stages/types';
+import type { SwarmEvent, SwarmState } from '../types';
+import { SwarmCamera } from './camera';
 import { makeCrowd, type CrowdView } from './crowd';
-import { FX } from './fx';
-import type { MakeSystem, SwarmCtx, SwarmSystem } from './types';
+import { makeBosses } from './crowd/bosses';
+import { makeFigures, type FiguresView } from './figures';
+import * as fx from './fx';
+import { makeHelpers } from './helpers';
+import type { SwarmCtx, SwarmSystem } from './types';
 
-const boxes: MakeSystem = (c) => {
-  const heroes = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.45, 0.9).translate(0, 0.9, 0), new THREE.MeshLambertMaterial({ color: '#ffd27a' }), 4); heroes.frustumCulled = false; heroes.count = 0; c.engine.scene.add(heroes); const m4 = new THREE.Matrix4();
-  return { update(c) { const a = c.alpha, L = (u: number, v: number): number => u + (v - u) * a; c.state.heroes.forEach((h, i) => { const x = L(h.px, h.x), z = L(h.pz, h.z); heroes.setMatrixAt(i, m4.makeRotationY(h.dir).setPosition(x, c.y(x, z), z)); }); heroes.count = c.state.heroes.length; heroes.instanceMatrix.needsUpdate = true; },
-    dispose() { c.engine.scene.remove(heroes); heroes.geometry.dispose(); heroes.dispose(); } };
-};
+/** the toolbox of `fx`, once it is there: how much the picture should tremble */ const kitOf = (c: SwarmCtx): { shake: number } | null => (fx as unknown as { kitOf?: (c: SwarmCtx) => { shake: number } | null }).kitOf?.(c) ?? null;
+const RAY = new THREE.Vector3();
 
 export class SwarmView {
-  /** override the time of the night 0..1 (photos) */ dayOverride: number | null = null; zoom = 1; yawOff = 0; private cx = 0; private cz = 0; private first = true;
-  private constructor(readonly ctx: SwarmCtx, private readonly systems: SwarmSystem[], readonly crowd: CrowdView) {}
+  /** override the time of the night 0..1 (photos) */ dayOverride: number | null = null; /** the glide into the morning */ private dawn = -1; private gloom = 0; readonly cam = new SwarmCamera();
+  private constructor(readonly ctx: SwarmCtx, private readonly systems: SwarmSystem[], readonly crowd: CrowdView, readonly figures: FiguresView) {}
   static async create(engine: Engine, stage: StageDef, state: SwarmState, slot: number, progress: (p: number) => void = () => {}): Promise<SwarmView> {
     const build = await loadStageArt(stage.id); progress(0.1); await breathe();
     const art = await build({ def: stage.land, rng: new Rng(stage.id), engine, quality: engine.quality }); progress(0.6); await breathe();
     engine.scene.add(art.group); engine.setContent(art.group); engine.setAtmosphere(art.atmosphere); const b = stage.land.bounds; engine.sceneRadius = b.type === 'rect' ? Math.hypot(b.hx, b.hz) + 2 : b.r + 2;
     if (art.wind) U.uWind.value.set(Math.sin(art.wind.dir * DEG), Math.cos(art.wind.dir * DEG), art.wind.strength, art.wind.gust); U.uWaterY.value = stage.land.waterY ?? -1000;
     const ctx: SwarmCtx = { engine, stage, art, y: stage.land.height, state, alpha: 1, now: state.time, dt: 0, slot, seen: { x: 0, z: 0, hx: 24, hz: 18 } };
-    const crowd = makeCrowd(ctx), systems: SwarmSystem[] = [crowd]; await breathe(); for (const f of [boxes, ...FX]) { systems.push(f(ctx)); await breathe(); } progress(0.9); return new SwarmView(ctx, systems, crowd);
+    const crowd = makeCrowd(ctx); progress(0.68); await breathe(); const bosses = makeBosses(ctx, crowd); progress(0.74); await breathe(); const figures = makeFigures(ctx); progress(0.8); await breathe(); const helpers = makeHelpers(ctx, crowd); await breathe();
+    const systems: SwarmSystem[] = [crowd, bosses, figures, helpers]; for (const f of fx.FX) { systems.push(f(ctx)); await breathe(); } progress(0.92); return new SwarmView(ctx, systems, crowd, figures);
   }
-  /** for the keys and the ears */ get yaw(): number { return (this.ctx.stage.camera?.yaw ?? 0) + this.yawOff; } get dist(): number { return (this.ctx.stage.camera?.dist ?? 48) * this.zoom; }
-  async warm(state: SwarmState): Promise<void> { this.update(state, 1, 0); await this.ctx.engine.warmup({ extra: this.systems.flatMap((s) => s.warm?.() ?? []), wet: false }); }
-  events(ev: readonly SwarmEvent[]): void { const art = this.ctx.art as StageArt; for (const e of ev) { for (const s of this.systems) s.onEvent?.(e, this.ctx); art.onEvent?.(e, this.ctx.now); } }
+  get zoom(): number { return this.cam.zoom; } set zoom(v: number) { this.cam.zoom = v; } get yawOff(): number { return this.cam.yawOff; } set yawOff(v: number) { this.cam.yawOff = v; }
+  /** degrees, for the keys and the ears */ get yaw(): number { return (this.ctx.stage.camera?.yaw ?? 0) + this.cam.yawOff; } /** distance of the eye now */ get dist(): number { return this.cam.dist; }
+  /** where a point of the picture (css pixels) lies on the ground, null = over the rim */
+  pointer(px: number, py: number): { x: number; z: number } | null {
+    const { engine: e, y, stage } = this.ctx, w = e.container.clientWidth, h = e.container.clientHeight, o = e.camera.position, d = RAY.set((px / w) * 2 - 1, 1 - (py / h) * 2, 0.5).unproject(e.camera).sub(o).normalize(); if (d.y > -0.02) return null; let t = (y(this.ctx.seen.x, this.ctx.seen.z) - o.y) / d.y; for (let i = 0; i < 5; i++) t = (y(o.x + d.x * t, o.z + d.z * t) - o.y) / d.y;
+    const x = o.x + d.x * t, z = o.z + d.z * t, b = stage.land.bounds; return (b.type === 'rect' ? Math.abs(x) <= b.hx && Math.abs(z) <= b.hz : Math.hypot(x, z) <= b.r) ? { x, z } : null;
+  }
+  async warm(state: SwarmState): Promise<void> { this.update(state, 1, 0); const extra: THREE.Object3D[] = []; for (const s of this.systems) extra.push(...(s.warm?.() ?? [])); await this.ctx.engine.warmup({ extra, wet: false }); }
+  events(ev: readonly SwarmEvent[]): void { const c = this.ctx, art = c.art as StageArt; for (const e of ev) { this.cam.onEvent(e, c); for (const s of this.systems) s.onEvent?.(e, c); art.onEvent?.(e, c.now); } }
   update(state: SwarmState, alpha: number, dt: number): void {
-    const c = this.ctx, e = c.engine; c.state = state; c.alpha = alpha; c.dt = dt; c.now = state.time - (1 - alpha) / 30; e.setDay(this.dayOverride ?? state.day); const w = c.art.wetness; U.uWetness.value = typeof w === 'function' ? w(e.day) : w ?? 0;
-    const h = state.heroes[c.slot], hx = h.px + (h.x - h.px) * alpha, hz = h.pz + (h.z - h.pz) * alpha; this.cx = this.first ? hx : damp(this.cx, hx, 7, dt); this.cz = this.first ? hz : damp(this.cz, hz, 7, dt); this.first = false; c.seen.x = this.cx; c.seen.z = this.cz;
-    const k = c.stage.camera ?? {}, yaw = ((k.yaw ?? 0) + this.yawOff) * DEG, pitch = (k.pitch ?? 56) * DEG, d = (k.dist ?? 48) * this.zoom, y = c.y(this.cx, this.cz) + 0.8;
-    e.camera.fov = 30; e.camera.updateProjectionMatrix(); e.camera.position.set(this.cx + Math.sin(yaw) * Math.cos(pitch) * d, y + Math.sin(pitch) * d, this.cz + Math.cos(yaw) * Math.cos(pitch) * d); e.camera.lookAt(this.cx, y, this.cz); e.focus.set(this.cx, y, this.cz);
+    const c = this.ctx, e = c.engine; c.state = state; c.alpha = alpha; c.dt = dt; c.now = state.time - (1 - alpha) / 30;
+    // the hour: the rules say it, but the last of the night becomes morning in one long breath, whatever the clock stood at
+    if (state.phase === 'victory') this.dawn = this.dawn < 0 ? Math.min(state.day, 0.97) : this.dawn + (1 - this.dawn) * (1 - Math.exp(-0.9 * dt)); else this.dawn = -1; e.setDay(this.dayOverride ?? (this.dawn >= 0 ? this.dawn : state.day));
+    const w = c.art.wetness; U.uWetness.value = typeof w === 'function' ? w(e.day) : w ?? 0; this.cam.update(c, kitOf(c)?.shake ?? 0); this.gloom = this.cam.gloom; if (this.gloom > 0.002) { const a = e.air, g = this.gloom; a.exposure *= 1 - 0.62 * g; a.sat *= 1 - 0.55 * g; a.vignette += 0.35 * g; }
     for (const s of this.systems) s.update(c); this.crowd.finish(); c.art.update?.(dt, e.time + dt, e.day, e.night); e.update(dt);
   }
   dispose(): void { for (const s of this.systems) s.dispose?.(); disposeArt(this.ctx.engine, this.ctx.art); }
