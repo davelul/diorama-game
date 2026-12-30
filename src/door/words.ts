@@ -9,7 +9,7 @@ export const NAMES: Record<string, L2> = {
 /** `{n}` is the name of a diorama */
 export const WORDS: Record<DoorWord, L2> = {
   core: ['Finding the key to the cabinet', 'Leter etter nøkkelen til skapet'], previews: ['Dusting the shelves', 'Tørker støv av hyllene'], heroes: ['Waking the figures', 'Vekker figurene'], pests: ['Counting the pests', 'Teller skadedyrene'],
-  level: ['Unpacking {n}', 'Pakker ut {n}'], swarm: ['Letting the night in', 'Slipper inn natten'], code: ['Winding everything up', 'Trekker opp alt som skal trekkes opp'],
+  level: ['Unpacking {n}', 'Pakker ut {n}'], swarm: ['Letting the night in', 'Slipper inn natta'], code: ['Winding everything up', 'Trekker opp alt som skal trekkes opp'],
   place: ['Setting up {n}', 'Setter opp {n}'], paint: ['Mixing the paint', 'Blander malingen'], unpack: ['Hanging the pictures straight', 'Retter på bildene'], lamp: ['Lighting the Lamp', 'Tenner Lampen'],
 };
 export const SAY = {

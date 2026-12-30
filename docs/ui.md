@@ -17,7 +17,7 @@ Every frame, **before** reading input: `ui.update(dt)` (polls pads, edge-trigger
 `Settings`: `quality('auto'|low|medium|high|ultra) master music sfx ambience damageNumbers shake rumble calm uiScale pour clickMove invertCam hints cutin showFps binds`.
 `ui.calm` = reduced motion is on (setting or OS): also use it for camera shake.
 
-Portraits (`@/ui/pictures`): screens draw the ink icon at once and the painted picture takes its place. Heroes are files in `public/heroes` (`node tools/hero-pics.mjs` draws them anew); pests are drawn when first needed by `setPainter({ hero(id, kind), pest(id) })`, one at a time while the page is idle, a run's bosses behind the loading page.
+Portraits (`@/ui/pictures`): screens draw the ink icon at once and the painted picture takes its place. Heroes are files in `public/heroes` (`node tools/hero-pics.mjs` draws them anew); pests in `public/pests` (`node tools/menu-pics.mjs pests`). Only a missing file is drawn on the visitor's machine, by `setPainter({ hero(id, kind), pest(id) })`.
 
 ## The look
 Paper white, deep ink blue, one lamp yellow, one coral, and two colours per diorama (`tint(levelId)` sets `--lv --lv-2`). Slanted panels (`--slant`), brush ends, halftone (`--ht`) and speed lines (`--sl`, `--sh`) in small doses. Dela Gothic One for headings and numbers, Kaisei Tokumin for labels and Latin, M PLUS 1 for reading (all @fontsource, open licence).
@@ -115,6 +115,13 @@ run: pause ⇄ ui.pause; phase 'victory'|'defeat' (wait ~1.6 s for the moment to
 result: onNext(id) → startRun for that level · onRetry → same setup, new seed · onCabinet → dispose view, flow.cabinet() · online → flow.lobby()
 ```
 
+## The loading screen (`src/door`)
+A small script of its own, bundled and written into `index.html` by `vite.config.ts` together with its CSS, so it is there from the first paint (about 14 kB over the line). It must not import the game; what it shares with it are `colours.ts`, `logo.ts`, `patterns.ts`, `scale.ts`, `style/brand.css` and `core/i18n.ts`.
+It fetches every file of the build (`window.__files`, made at build time with sizes), shows progress in bytes, tries again with pauses, and keeps the pictures as blobs (`window.__door.files`; the interface reads them through `src/ui/files.ts`). The dioramas' code comes with it.
+The game tells it how its own part goes: `await window.__door?.work(0.26, 'place', 0.88, levelId)` in `src/game/ready.ts` (figures, the diorama played last with its shaders, pictures); `door.open()` plays the way into the room, `door.close()` takes it away at once. New words: `src/door/words.ts`, `tests/door.test.ts`.
+What fails is asked for four times, then the game opens without it and fetches it when it is needed. If the line is slow, a button lets the visitor in as soon as the game itself is ready. A page older than the files on the server reloads itself once.
+`?door=0.4` (`&slow=1`) holds it still to be looked at. It is absent with `shot`, `level`, `lab`, `page` and `swarm` in the address. `node tools/menus.mjs <dist> [--mbit 10]` prints its steps in ms and what every click in the menus costs.
+
 ## Input
 One player on every device: keyboard and mouse, any pad, touch, whichever was used last (`device(0)`). The slot number in the calls is always 0. `glyph(slot, action)` gives the right key cap for the device used last. `rumble(slot, strength, ms)`.
 
@@ -123,7 +130,7 @@ One player on every device: keyboard and mouse, any pad, touch, whichever was us
 
 ## Adding a page
 Extend `Screen` (`src/ui/screens/screen.ts`): build DOM in `build()`, it is rebuilt on language change; `onBack()` returns true when it handled Esc/B itself. Mark the control that should have focus first with `auto: true` (`data-auto`), the back control with `back: true`. Arrow keys find the nearest control by geometry; sliders keep left/right for themselves and up/down walks them in reading order. Scrolling boxes get class `cue` for the fade that says there is more. Strings go in `src/ui/strings.ts` as `l(en, no)`.
-Level pictures: `public/previews/<levelId>.jpg` (about 960×600) replaces the drawn emblem in the cabinet, the room, the loading page and the report.
+Pictures of dioramas: `public/previews/<levelId>.webp` (1200×800, `node tools/menu-pics.mjs previews <id>`), of arenas: `public/swarm/<stageId>.webp` (`… nights <id>`). They stand in the cabinet, the room, the loading page and the report, and behind the menus as long as no diorama is built (`photo()` in `src/ui/levels-info.ts`).
 
 ## Lab and screenshots
 `/?lab=ui&screen=…` shows any page over the real renderer. `/?page=ui&screen=…` (dev only, not in a release build) shows the same page as plain DOM: no engine, no WebGL.

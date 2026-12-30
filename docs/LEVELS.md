@@ -137,5 +137,5 @@ Cost: all gates of a diorama together are 2 draw calls plus one per pair of door
 6. **Critique loop** (at least 6 rounds): look at the images with the Read tool, write down the three weakest things, fix, repeat. Compare with a photograph of an award-winning museum model, not with other browser games.
 7. **Play it**: `/?level=<id>` with builds and a running wave (`--step 40`), check that road, plots, pests and hero read clearly, that nothing hides the action, that the hero can't walk through walls or on air, and that things in front don't occlude.
 8. Budgets: ≤ 250 calls, ≤ 2 M tris at high, build time ≤ 3–4 s on SwiftShader-class CPU, no per-frame garbage. Honour `quality`.
-9. `beauty` shots; save shot 0 as `public/previews/<id>.jpg` (1200×800, quality ~88, < 350 kB).
+9. `beauty` shots; save shot 0 with `node tools/menu-pics.mjs previews <id>` (`public/previews/<id>.webp`, 1200×800, about 110 kB).
 Use only your own folder `src/levels/<id>/` (split into several files if it grows) plus your preview. Missing something in a kit? Build it locally in your folder; if it would benefit everybody, say so in your report. Report kit bugs to the owning agent via your final report, or work around them.

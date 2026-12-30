@@ -3,12 +3,15 @@
  * Draws the pictures the menus show and writes them as files, so that no visitor's machine has to draw them.
  *   node tools/menu-pics.mjs pests [moth,mouse]        → public/pests/<id>.webp, 320 × 320, transparent (src/view/pests/picture.ts)
  *   node tools/menu-pics.mjs previews [cove,mill] [--q high] [--n 0]   → public/previews/<id>.webp, 1200 × 800, the diorama's beauty shot number n
+ *   node tools/menu-pics.mjs nights [meadow] [--view "day=0.5&cam=20,38,46,0,1,0,32"]          → public/swarm/<id>.webp, 1200 × 800, an arena of Night Swarm (view: see src/swarm/quickrun.ts)
  * Run it again when a pest or a diorama has changed its looks. Figures have a tool of their own: hero-pics.mjs. `--sheet out.png` puts everything on one page to look at.
  */
 import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 import { releaseSlot, takeSlot } from './slot.mjs'; import { closeServer, openServer } from './server.mjs';
 const { chromium } = createRequire('/')('playwright'), a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, what = a[0], pub = path.resolve(import.meta.dirname, '../public');
-const LEVELS = 'cove,mill,stave,aurora,garden,temple,oasis,raincity,forge,aquarium,clouds,workshop', some = a[1] && !a[1].startsWith('--') ? a[1].split(',') : null; if (!['pests', 'previews'].includes(what)) { console.error('pests or previews?'); process.exit(2); }
+const LEVELS = 'cove,mill,stave,aurora,garden,temple,oasis,raincity,forge,aquarium,clouds,workshop', some = a[1] && !a[1].startsWith('--') ? a[1].split(',') : null; if (!['pests', 'previews', 'nights'].includes(what)) { console.error('pests, previews or nights?'); process.exit(2); }
+const NIGHTS = ['meadow', 'pines', 'fells', 'dunes', 'cinders', 'attic'].filter((id) => fs.existsSync(path.resolve(import.meta.dirname, `../src/swarm/stages/${id}/art.ts`)));
+/** where the camera stands for the picture of each arena: cam=yaw,pitch,distance,x,y,z,field of view */ const VIEWS = { meadow: 'day=0.62&cam=28,24,62,0,3,0,30' };
 await takeSlot(); const base = await openServer(), b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] }), done = [];
 const open = async (q, w, h) => { const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 }); p.setDefaultTimeout(300000); p.on('pageerror', (e) => console.log('error', e.message)); await p.goto(`${base}?shot=1&${q}`); await p.waitForFunction(() => !!window.__v); await p.evaluate(() => window.__v.ready); return p; };
 const write = (dir, id, uri) => { const f = path.join(pub, dir, id + '.webp'), d = Buffer.from(uri.split(',')[1], 'base64'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, d); done.push(f); console.log(id, (d.length / 1024).toFixed(1) + ' kB'); };
@@ -16,6 +19,9 @@ try {
   if (what === 'pests') {
     const p = await open('lab=heroes&show=turn&q=medium', 320, 200), ids = some ?? await p.evaluate(async () => (await import('/src/sim/types.ts')).ENEMY_IDS);
     for (const id of ids) write('pests', id, await p.evaluate(async (id) => (await import('/src/view/pests/picture.ts')).pestPicture(window.__v.engine.renderer, id, { size: 320 }).toDataURL('image/webp', 0.86), id));
+  } else if (what === 'nights') for (const id of some ?? NIGHTS) {
+    const p = await open(`swarm=${id}&hud=0&fake=none&foes=0&q=${opt('q', 'high')}&${opt('view', '') || VIEWS[id] || VIEWS.meadow}`, 1200, 800); await p.evaluate(() => window.__v.step(1, 2)); await p.addStyleTag({ content: '#ui{display:none!important}' });
+    write('swarm', id, await p.evaluate(() => window.__v.engine.renderer.domElement.toDataURL('image/webp', 0.82))); await p.close();
   } else for (const id of some ?? LEVELS.split(',')) {
     const p = await open(`lab=level&level=${id}&beauty=${opt('n', 0)}&q=${opt('q', 'high')}`, 1200, 800); await p.evaluate(() => window.__v.step(1, 2)); await p.addStyleTag({ content: '#ui{display:none!important}' });
     write('previews', id, await p.evaluate(() => window.__v.engine.renderer.domElement.toDataURL('image/webp', 0.84))); await p.close();

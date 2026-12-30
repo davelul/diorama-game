@@ -6,6 +6,7 @@ import { PLAYER_COLORS } from '@/core/palette';
 import type { Difficulty, HeroId, LevelId } from '@/sim/types';
 import type { Binds, Scheme } from '@/core/input';
 import { emptySwarm, type SwarmProfile } from '@/swarm/content/profile';
+import { STAGE_IDS } from '@/swarm/types';
 
 export interface Settings {
   quality: 'auto' | QualityName;
@@ -52,7 +53,16 @@ export function migrate(raw: unknown): SaveData {
   const blank: LevelRecord = { stars: {}, endlessWave: 0, endlessScore: 0, best: 0 };
   p.levels = Object.fromEntries(Object.entries(p.levels).filter(([, v]) => isObj(v)).map(([id, v]) => { const x = merge(blank, v); x.stars = Object.fromEntries(Object.entries(counts(x.stars)).map(([k, n]) => [k, Math.min(3, Math.floor(n))])); const far = (v as LevelRecord).far; if (typeof far === 'number' && far > 0) x.far = Math.min(1, far); return [id, x]; }));
   const m = migrateProfile(p as Profile & Record<string, unknown>); d.profile = m.profile; if (m.refunded.length && !d.seen.includes(TIDIED)) d.seen.push(TIDIED);   // told once, on the next menu
-  return d;
+  tidyNights(d.swarm); return d;
+}
+/** what is kept between the nights of Night Swarm: the same care */
+function tidyNights(w: SwarmProfile): void {
+  const z = emptySwarm(), some = <T extends object>(m: unknown, base: T): Record<string, T> => Object.fromEntries(Object.entries(isObj(m) ? m : {}).filter(([, v]) => isObj(v)).map(([k, v]) => [k, merge(base, v)]));
+  for (const k of ['gold', 'earned', 'runs', 'dawns', 'time'] as const) w[k] = Number.isFinite(w[k]) ? Math.max(0, w[k]) : 0;
+  w.meta = counts(w.meta); w.nights = counts(w.nights) as SwarmProfile['nights']; w.daily = counts(w.daily); w.errands = counts(w.errands); w.kills = counts(w.kills) as SwarmProfile['kills'];
+  w.heroes = some(w.heroes, { xp: 0, trait: 0, dawns: 0, best: 0 }) as SwarmProfile['heroes']; w.best = some(w.best, { time: 0, score: 0, level: 0 }) as SwarmProfile['best']; w.endless = some(w.endless, { time: 0, score: 0 }) as SwarmProfile['endless'];
+  for (const k of ['done', 'weapons', 'passives', 'relics', 'figures', 'stages', 'seenRelics', 'evolved', 'secrets'] as const) (w[k] as string[]) = texts(w[k]);
+  const l = w.last; if (!STAGE_IDS.includes(l.stage)) l.stage = z.last.stage; l.night = clamp(Math.round(l.night) || 1, 1, 10); if (!own(HEROES, l.hero)) l.hero = z.last.hero; l.vows = texts(l.vows);
 }
 
 export class Store {
