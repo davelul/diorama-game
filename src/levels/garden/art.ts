@@ -57,7 +57,7 @@ export const buildArt: ArtBuilder = async (ctx) => {
     beauty: [
       { pos: [-13.5, 16, 45], look: [-1.9, 0.9, -3.5], fov: 32, day: 0.42, aperture: 0.28 },
       { pos: [-5.7, 2.5, 13.2], look: [-9.7, 0.95, 0.5], fov: 36, day: 0.14, aperture: 0.6 },
-      { pos: [-3, 12, 45], look: [-6.5, 4.6, 0], fov: 50, day: 0.8, aperture: 0.25 },
+      { pos: [-7, 12, 44], look: [-7.5, 5.0, 0], fov: 50, day: 0.8, aperture: 0.25 },
     ],
     dispose() { water.dispose(); land.dispose(); built.dispose(); moon.dispose(); lamp.dispose(); sky.dispose(); for (const f of falls) f.dispose(); koi.mesh.geometry.dispose(); raft.geometry.dispose(); },
   };
