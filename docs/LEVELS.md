@@ -60,6 +60,15 @@ The finale, on the conservator's own desk: green **cutting mat** with grid as gr
 Roads: three entries (up a ruler, along a tape measure, over a book). Mechanism `glue` "The Glue Tube / Limtuben", interact: a slow squeeze of glue across the crossing: slow 0.25 for 8 s. Palette: walnut, mat green, brass, paper; accent cobalt. Late afternoon window sun → dusk → deep night with only the desk lamp → dawn. Roster: everything; mini mouse (wave 7); boss hawkmoth + spider + mouse. 14 waves. threat 12.
 
 ---
+# Lessons from the pilot (read these before you light or texture anything)
+1. **Two different pictures, one scene.** The postcard angle (menu, opening shot) may be moody. The play view (default camera × 0.85 distance, follows the hero) must be clean, bright and saturated through day 0–0.6, where most waves are played. Put haze, darkness and drama in the backdrop, the edges and the sky, not on the ground the player reads.
+2. **Roads are quiet.** Fine, low-contrast surface, one clear value (lighter than the ground on dark levels, darker on snow/sand), the character at the borders. No salt-and-pepper gravel: small pests must pop on it.
+3. **Group the ground.** Large calm patches and a few accents instead of an even carpet of detail. The eye must find hero → pests → plots → road → everything else, in that order.
+4. **Sightlines**: check every road metre and plot from hero positions all over the map with `--views "hero=-18,10;hero=0,0;hero=18,-10;hero=0,18"` in `/?level=<id>`, not only from the default view. Trees between camera and road: move them or keep the crown above/below the line of sight.
+5. Shader programs cost loading time on players' machines: reuse kit materials; ≤ 65 programs for the whole scene.
+6. The opening shot of every run glides from `beauty[0]` to the play camera: choose beauty[0] so that this move is clear of geometry.
+
+---
 # Process for a level artist
 1. Read DESIGN, ARCHITECTURE, this file (shared rules + your diorama), `docs/kit-*.md`, `docs/gameplay.md` if present, `src/levels/types.ts`, `src/levels/helpers.ts`, testbed level.
 2. **Layout** `def.ts`: design the plan like a game designer (chokepoints, double-coverage plots, risky shortcuts, the mechanism where it matters). Run `node tools/check-level.mjs <id>` and look at the plan PNG until it is an interesting *drawing* with 0 errors. Commit.
