@@ -7,7 +7,7 @@ import { PERC, type PercId } from './dsp/perc';
 import { noteKey } from './dsp/render';
 import type { Channel, Mix } from './mix';
 import type { Plan } from './plan';
-import { DEFEAT, scoreFor, VICTORY, type Score } from './scores';
+import { DEFEAT, scoreFor, VICTORY, type SceneScore, type Score } from './scores';
 import { above, pcOf, voice, type Chord } from './theory';
 import type { LevelId } from '@/sim/types';
 
@@ -53,14 +53,14 @@ export class Music {
   constructor(private readonly mix: Mix, private readonly bank: Bank) { this.freshStings(); }
   /** Whatever fanfare is still sounding belongs to the scene we are leaving. */
   private freshStings(): void { const now = this.mix.now, m = this.mix; for (const c of [this.stingBus, this.wide]) if (c) { c.in.gain.setTargetAtTime(0, now, 0.25); setTimeout(() => { c.pan.disconnect(); c.send.disconnect(); }, 2500); } this.stingBus = m.channel(m.sting, m.musicSend, 0, 0.35); this.wide = m.channel(m.sting, m.musicSend, 0.3, 0.4); this.stingBus.in.gain.value = this.wide.in.gain.value = 0.84; }
-  get score(): Score { return scoreFor(this.scene ?? 'menu'); }
+  get score(): SceneScore { return scoreFor(this.scene ?? 'menu'); }
   /** semitones from D to this level's tonic, the short way round */
   private get shift(): number { const d = (pcOf(this.score.key) - 2 + 12) % 12; return d > 6 ? d - 12 : d; }
 
   setScene(id: SceneId): void {
     const same = this.scene === id && this.deck?.running && !this.over; this.scene = id; this.over = ''; if (same) return; if (this.quiet) this.freshStings(); this.quiet = false; this.resumeAt = 0; this.landing = 0; this.mode = 'build'; const token = ++this.token; if (this.deck) this.retire(this.deck, 1.4); this.deck = null; const sc = this.score; void this.mix.room(sc.room, sc.wet); void this.load(sc, id === 'menu', () => token === this.token);
   }
-  private async load(sc: Score, menu: boolean, current: () => boolean): Promise<void> {
+  private async load(sc: SceneScore, menu: boolean, current: () => boolean): Promise<void> {
     const k: Plan = await this.bank.plan(sc.id); if (!current()) return; const sting = this.stingKeys(); this.bank.cancel(2); this.bank.cancel(4); this.bank.cancel(5); this.bank.want(k.first, 2); this.bank.want(k.calm, 4); this.bank.want(sting, menu ? 5 : 4); this.bank.want(k.rest, 5);
     const keep = new Set([...k.first, ...k.calm, ...k.rest, ...sting]); this.bank.prune(140e6, (q) => keep.has(q) || q[0] === 's' || q[0] === 'i'); await this.bank.ready(k.first, 12000); if (!current()) return;
     const d = new Deck(sc, this.mix, 7 + this.seed++ * 13); this.deck = d; d.fade(1, menu ? 2.4 : 1.6); d.start(Math.max(this.mix.now + 0.12, this.resumeAt));
