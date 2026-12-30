@@ -6,7 +6,7 @@
 import type { Branch, Command, GameState, Tower, TowerId } from '@/sim/types';
 import { TOWER_IDS } from '@/sim/types';
 import type { LevelDef } from '@/levels/types';
-import { TOWERS, describeTower, sellValue, towerCost, towerDesc, towerName, upgradeCost } from '@/content';
+import { SAME, TOWERS, describeTower, sameKind, sellValue, towerCost, towerDesc, towerName, upgradeCost } from '@/content';
 import type { Action, InputManager } from '@/core/input';
 import { View, el, h, q, replay, setClass, setHidden, setHtml, setText, setVar, t } from '../dom';
 import { S } from '../strings';
@@ -113,14 +113,16 @@ export class PlotMenu extends View {
     if (it.kind === 'sell') return [head(icon('sell'), t(TOWERS[it.tower].name), t(S.plot.sell), null), h('p', null, t(S.plot.refund, { n: tw ? sellValue(this.s!, tw) : 0 })), h('p.foot', null, richText(t(S.plot.sellHold), { key: glyphHtml(this.o.input.glyph(0, 'interact')) }))];
     if (it.kind === 'build') {
       const rows = describeTower(it.tower, 1, '').slice(0, 4), std = p?.kind === 'std';
-      return [head(it.locked ? icon('lock') : towerIcon(it.tower), t(d.role), t(d.name), it.cost), h('p', null, t(d.desc)), ...(it.locked ? [h('p.foot.lk', null, it.locked)] : [h('dl.rows', null, rows.map((r) => h('div', null, h('dt', null, t(r.label)), h('dd.num', null, t(r.value))))), ...(p?.bonus === 'high' ? [h('p.foot.good', null, t(S.plot.high))] : []), ...(std ? [h('p.foot', null, t(S.plot.later, { a: t(d.a.name), b: t(d.b.name) }))] : [])])];
+      return [head(it.locked ? icon('lock') : towerIcon(it.tower), t(d.role), t(d.name), it.cost), h('p', null, t(d.desc)), ...(it.locked ? [h('p.foot.lk', null, it.locked)] : [h('dl.rows', null, rows.map((r) => h('div', null, h('dt', null, t(r.label)), h('dd.num', null, t(r.value))))), ...this.dear(it.tower, '', SAME.build), ...(p?.bonus === 'high' ? [h('p.foot.good', null, t(S.plot.high))] : []), ...(std ? [h('p.foot', null, t(S.plot.later, { a: t(d.a.name), b: t(d.b.name) }))] : [])])];
     }
     if (!it.branch) { const rows = describeTower(it.tower, this.level, '', { level: this.level + 1, branch: '' }).slice(0, 7); return [head(towerIcon(it.tower), t(S.plot.upgrade, { n: this.level + 1 }), t(d.name), it.cost), h('dl.rows', null, rows.map((r) => { const ch = r.next && t(r.next) !== t(r.value), up = (r.better ?? 0) > 0; return h('div', { class: ch ? (up ? 'up' : r.better ? 'dn' : 'ch') : '' }, h('dt', null, t(r.label)), h('dd.num', null, ch ? [h('span.old', null, t(r.value)), h('span.arr', null, '→'), t(r.next!)] : t(r.value))); })), ...(this.level === 2 ? [h('p.foot', null, t(S.plot.later, { a: t(d.a.name), b: t(d.b.name) }))] : [])]; }
     const A = describeTower(it.tower, 3, '', { level: 4, branch: 'a' }), B = describeTower(it.tower, 3, '', { level: 4, branch: 'b' }); const keys = [...new Set([...A, ...B].map((r) => r.key))]; const cell = (r: (typeof A)[number] | undefined, on: boolean): Node => { const ch = r?.next && t(r.next) !== t(r.value); return h('td.num', { class: `${on ? 'on ' : ''}${ch ? ((r!.better ?? 0) > 0 ? 'up' : r!.better ? 'dn' : 'ch') : ''}` }, r ? t(r.next ?? r.value) : '–'); };
     const on = it.branch, cost = (b: Branch): number => upgradeCost(this.s!, tw!, b);
     return [h('p.role', null, t(S.plot.branch)), h('table.cmp', null, h('thead', null, h('tr', null, h('td'), h('th.now', { scope: 'col' }, h('span.rico', { html: towerIcon(it.tower) }), h('b', null, t(S.plot.now))), (['a', 'b'] as const).map((b) => h('th', { scope: 'col', class: on === b ? 'on' : '' }, h('span.rico', { html: towerIcon(it.tower, b) }), h('b', { style: { '--n': Math.max(...soft(t(d[b].name)).split(/[ \u00ad-]/).map((w) => w.length)) } }, soft(t(d[b].name))), tw ? price(cost(b)) : null)))),
-      h('tbody', null, keys.slice(0, 8).map((k) => { const a = A.find((r) => r.key === k), b = B.find((r) => r.key === k); return h('tr', null, h('th', { scope: 'row' }, t((a ?? b)!.label)), h('td.num.now', null, a && a.value ? t(a.value) : '–'), cell(a, on === 'a'), cell(b, on === 'b')); }))), h('p.cdesc', null, t(d[on].desc))];
+      h('tbody', null, keys.slice(0, 8).map((k) => { const a = A.find((r) => r.key === k), b = B.find((r) => r.key === k); return h('tr', null, h('th', { scope: 'row' }, t((a ?? b)!.label)), h('td.num.now', null, a && a.value ? t(a.value) : '–'), cell(a, on === 'a'), cell(b, on === 'b')); }))), h('p.cdesc', null, t(d[on].desc)), ...this.dear(it.tower, on, SAME.expert)];
   }
+  /** why it costs more than last time */
+  private dear(tower: TowerId, b: Branch, share: number): Node[] { const n = sameKind(this.s!, tower, b); return n ? [h('p.foot.dear', null, t(S.plot.same, { n: n + 1, p: Math.round(n * share * 100) }))] : []; }
   private fillInfo(): void { const it = this.items[this.hi]; if (!it) return; this.info.hidden = false; this.info.replaceChildren(...this.card(it)); setClass(this.info, 'wide', it.kind === 'up' && !!it.branch); this.place(); }
   private place(): void {
     const p = this.o.def.plots[this.openPlot]; if (!p) return; const c = this.o.project(p.x, this.o.def.height(p.x, p.z) + 0.8, p.z); const rem = parseFloat(document.documentElement.style.fontSize) || 16; const R = (this.compact ? 7.9 : 9.4) * rem;
