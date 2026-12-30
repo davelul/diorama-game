@@ -96,7 +96,7 @@ The balance assumes:
 - **Clusters** of three or four plots within 8 u give Music Boxes, batons and drummers something to do.
 - **High plots**: 2–4. Do not put them all at the best bends.
 - **Road plots** 2–4, on straight pieces with 8+ u of road before them (stag beetles need a run-up), inside the reach of at least two ordinary plots.
-- **Air routes** should pass over ground the hero can reach and within 9 u of several plots for at least a third of their length. A route over open water that nobody can reach makes moths unfair: this is the most common way for a layout to be too hard.
+- **Air routes** may be short: flyers slow down to match (down to 62 % of their speed at 38 u). They should pass over ground the hero can reach and within 9 u of several plots for at least a third of their length. A route over open water that nobody can reach makes moths unfair: this is the most common way for a layout to be too hard.
 - **Hero start** near the first cluster, not at the Lamp.
 - Leave gaps of at least 1.6 u between colliders. Thin railings are fine.
 
@@ -107,6 +107,7 @@ The balance assumes:
 node tools/balance.mjs --levels cove,mill --seeds 8           win rate, stars, Lamp, minutes, purse, hero share, downs
 node tools/balance.mjs --levels garden --waves --towers --leaks   where it hurts, and what does the work
 node tools/balance.mjs --fit --levels garden --seeds 8 --write    set `tune` so that Proper is fair on the real layout
+node tools/balance.mjs --lint                                 what heroes and towers can reach on the real layouts
 node tools/balance.mjs --range                                every tower at equal cost against five kinds of traffic
 ```
 Bots play whole runs in worker threads by the same rules as everyone. `*` marks real layouts; the rest use stand-ins. *Competent* spends well, dodges, uses abilities and mechanisms, calls waves early. *Mediocre* reacts slowly, builds at random-ish and forgets abilities. Targets on Proper: competent wins 98 % on the first diorama falling to 80 % from the fifth on; mediocre about half of that at the end. Calm is meant to be won. Infestation wants a workbench and a plan. **Run `--fit --write` again after a layout changes.**

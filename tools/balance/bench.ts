@@ -12,6 +12,7 @@ import { Sim } from '@/sim/sim';
 import type { Difficulty, GameMode, HeroId, LevelId, TowerId } from '@/sim/types';
 import type { LevelDef } from '@/levels/types';
 import { standIn } from './layouts';
+import { lint } from './lint';
 import { rangeReport } from './range';
 
 interface Job { level: number; diff: Difficulty; bot: 'competent' | 'mediocre'; seed: number; hero: HeroId; players: number; mode: GameMode; perks: string[]; towers: TowerId[]; fav: Partial<Record<TowerId, number>>; def?: string; mutators: string[]; early: boolean; tune?: number }
@@ -50,6 +51,7 @@ async function main(): Promise<void> {
     const stars = (level - 1) * 2.2; const pool = heroArg ? (heroArg.split(',') as HeroId[]) : (Object.keys(HEROES) as HeroId[]).filter((h) => HEROES[h].stars <= stars); let towers = flag('alltowers') ? (Object.keys(TOWERS) as TowerId[]) : towersAfter(level - 1); if (flag('only')) towers = arg('only').split(',').filter((t) => t !== 'none') as TowerId[]; if (flag('ban')) towers = towers.filter((t) => !arg('ban').split(',').includes(t));
     const pk = arg('perks', 'auto'); jobs.push({ level, diff, bot, seed: i, hero: pool[i % pool.length], players, mode, perks: pk === 'all' ? PERK_IDS : pk === 'none' ? [] : autoPerks(level, diff), towers, fav, def: real[CABINET[level - 1]], mutators: arg('mut').split(',').filter(Boolean), early: !flag('noearly') });
   }
+  if (flag('lint')) { for (const level of levels) { const j = jobs.find((q) => q.level === level); if (j?.def) console.log(lint(await getDef(j)).join('\n')); } process.exit(0); }
   const fit = flag('fit'); const grid = arg('grid', '0.6,0.75,0.93,1.15,1.42,1.76').split(',').map(Number); if (fit) { const base = [...jobs]; jobs.length = 0; for (const j of base) for (const t of grid) jobs.push({ ...j, tune: t }); }
   const res: Res[] = []; const N = Math.max(1, Math.min(Number(arg('threads', String(Math.max(1, os.cpus().length - 1)))), jobs.length)); let next = 0;
   await Promise.all(Array.from({ length: N }, () => new Promise<void>((ok) => { const w = new Worker(process.argv[1]); const go = (): void => { if (next >= jobs.length) { void w.terminate(); ok(); return; } w.postMessage(jobs[next++]); }; w.on('message', (r: Res | null) => { if (r) res.push(r); go(); }); w.on('error', (e) => { console.error(e); ok(); }); go(); })));

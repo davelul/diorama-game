@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** Bundle a TypeScript entry that uses the project's `@/` alias and run it in plain Node: node tools/run-ts.mjs <file.ts> [args…] */
 import { rolldown } from 'rolldown'; import path from 'node:path'; import os from 'node:os'; import fs from 'node:fs'; import { fileURLToPath, pathToFileURL } from 'node:url';
+process.setMaxListeners(40);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export async function bundle(entry, tag = '') {
   const out = path.join(os.tmpdir(), `vitrine-${path.basename(entry, '.ts')}${tag}-${process.pid}.mjs`); const b = await rolldown({ input: path.resolve(entry), platform: 'node', resolve: { alias: { '@': path.join(root, 'src') } }, logLevel: 'warn' });

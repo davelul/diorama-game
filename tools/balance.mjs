@@ -6,6 +6,7 @@
  *     [--only watch,pins|none] [--ban leyden] [--fav lens:5]   restrict or bias what the bots build     [--alltowers]
  *     [--waves] [--towers] [--hero] [--charms]   extra tables    [--noearly]   [--threads 3]   [--json out.json]
  *     [--range [--gold 1800]]  firing range: strength of every tower at equal cost
+ *     [--lint]  how much of every road and air route heroes and towers can reach on the real layouts
  *     [--fit [--target 0.8] [--write]]  finds the pest health at which the competent bot wins that often (default: 98 % on the first diorama, down to 80 % from the fifth); --write stores it as `tune` in src/content/rosters.ts
  * Uses src/levels/<id>/def.ts where it exists (marked *), a stand-in layout otherwise; --standin forces stand-ins.
  */
