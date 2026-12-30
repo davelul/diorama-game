@@ -7,7 +7,7 @@ import { ENEMIES } from '@/content/enemies';
 import type { Collider, LevelDef } from '@/levels/types';
 import { Rig } from './sim-util';
 
-const hits = (c: Collider, x: number, z: number, pad = 0): boolean => { const dx = x - c.c[0], dz = z - c.c[1]; if (c.r !== undefined) return Math.hypot(dx, dz) < c.r + pad; const s = Math.sin(c.rot), k = Math.cos(c.rot); return Math.abs(dx * k - dz * s) < c.h[0] + pad && Math.abs(dx * s + dz * k) < c.h[1] + pad; };
+const hits = (c: Collider, x: number, z: number, pad = 0): boolean => { const dx = x - c.c[0], dz = z - c.c[1]; if ('r' in c) return Math.hypot(dx, dz) < c.r + pad; const s = Math.sin(c.rot), k = Math.cos(c.rot); return Math.abs(dx * k - dz * s) < c.h[0] + pad && Math.abs(dx * s + dz * k) < c.h[1] + pad; };
 
 describe('gates', { timeout: 120000 }, () => {
   it.each(LEVEL_ORDER.map((id) => [id]))('%s: every road and air route begins in a gate on the slab, clear of roads, plots and heroes', async (id) => {
