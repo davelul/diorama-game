@@ -13,7 +13,7 @@ import { Rng } from '@/core/rng';
 import { detail } from '@/core/detail';
 import type { Engine } from '@/render/engine';
 import type { LogicalLight } from '@/render/lights';
-import { FACE, Geo, type V3 } from './geo/core';
+import { FACE, Geo, LIP, type V3 } from './geo/core';
 import { EDGE_MAX, SURFACES, kitDepthMaterial, kitMaterial, surfaceId, toPalette, topId, variantLayer, type SurfaceDef, type SurfaceName, type TopKind, type Variant } from './materials';
 import { bakeAO } from './ao';
 
@@ -96,12 +96,12 @@ const _z: [number, number] = [0, 0]; const flat0 = (): number => 0;
  * Distances from the four corners of a flat face (vertices n … n+3) to its edges, sorted by how a painter treats them: the upper edge gets a light stroke, the lower one a dark one,
  * the sides a hint of light. On floors and table tops the near edge (+z) is the light one. Linear over the face, so the stroke is equally wide everywhere.
  */
-function edges(pos: Float32Array, nrm: Int16Array, out: Uint16Array, n: number): void {
+function edges(pos: Float32Array, nrm: Int16Array, out: Uint16Array, n: number, lip: boolean): void {
   const a = n * 3, cx = (pos[a] + pos[a + 3] + pos[a + 6] + pos[a + 9]) / 4, cy = (pos[a + 1] + pos[a + 4] + pos[a + 7] + pos[a + 10]) / 4, cz = (pos[a + 2] + pos[a + 5] + pos[a + 8] + pos[a + 11]) / 4; const ny = nrm[n * 4 + 1] / 32767, steep = Math.sqrt(Math.max(0, 1 - ny * ny)), lies = steep < 0.35; let sides = 0;
   for (let k = 0; k < 4; k++) {
     const p = a + k * 3, q = a + ((k + 1) % 4) * 3; let dx = pos[q] - pos[p], dy = pos[q + 1] - pos[p + 1], dz = pos[q + 2] - pos[p + 2]; const l = Math.sqrt(dx * dx + dy * dy + dz * dz); if (l < 1e-4) continue; dx /= l; dy /= l; dz /= l;
     // outward = from the middle of the face to the nearest point of the edge's line
-    const mx = pos[p] - cx, my = pos[p + 1] - cy, mz = pos[p + 2] - cz, t = mx * dx + my * dy + mz * dz, ox = mx - dx * t, oy = my - dy * t, oz = mz - dz * t, ol = Math.sqrt(ox * ox + oy * oy + oz * oz) || 1; const u = lies ? (ny > 0 ? oz / ol : 0) : oy / ol / steep;
+    const mx = pos[p] - cx, my = pos[p + 1] - cy, mz = pos[p + 2] - cz, t = mx * dx + my * dy + mz * dz, ox = mx - dx * t, oy = my - dy * t, oz = mz - dz * t, ol = Math.sqrt(ox * ox + oy * oy + oz * oz) || 1; let u = lies ? (ny > 0 ? oz / ol : 0) : oy / ol / steep; if (lip) { u = -u; if (u < -0.6) continue; }
     if (lies && (ny < 0 || u < -0.6)) continue; const slot = u > 0.6 ? 0 : u < -0.6 ? 1 : 2 + (sides++ & 1);
     for (let j = 0; j < 4; j++) { const o = (n + j) * 4 + slot; let d = 0; if (j !== k && j !== (k + 1) % 4) { const r = a + j * 3, x = pos[r] - pos[p], y = pos[r + 1] - pos[p + 1], z = pos[r + 2] - pos[p + 2], h = x * dx + y * dy + z * dz; d = Math.sqrt(Math.max(0, x * x + y * y + z * z - h * h)); } const v = Math.min(65535, (d / EDGE_MAX) * 65535) | 0; if (v < out[o] || out[o] === 65535) out[o] = v; }
   }
@@ -150,7 +150,7 @@ export class Batch {
       if (o.data) { bk.srf[f] = o.data[0]; bk.srf[f + 1] = o.data[1]; bk.srf[f + 2] = o.data[2]; bk.srf[f + 3] = o.data[3]; } else { bk.srf[f] = sid; bk.srf[f + 1] = md; bk.srf[f + 2] = tid; bk.srf[f + 3] = ta; }
       if (bk.sway) { if (sway) { const sx = sway[f - n0 * 4], sy = sway[f - n0 * 4 + 1], sz = sway[f - n0 * 4 + 2]; const u = Math.cbrt(Math.abs(det)) / 1, le = Math.hypot(sx, sy, sz); let tx = e[0] * sx + e[4] * sy + e[8] * sz, ty = e[1] * sx + e[5] * sy + e[9] * sz, tz = e[2] * sx + e[6] * sy + e[10] * sz; const tl = Math.hypot(tx, ty, tz) || 1; tx *= (le * u) / tl; ty *= (le * u) / tl; tz *= (le * u) / tl; bk.sway[f] = tx; bk.sway[f + 1] = ty; bk.sway[f + 2] = tz; bk.sway[f + 3] = sway[f - n0 * 4 + 3]; } else bk.sway.fill(0, f, f + 4); }
     }
-    if (!o.data) for (let i = 0; i < N; ) if (g.m[i] & FACE) { edges(bk.pos, bk.nrm, bk.edge, n0 + i); i += 4; } else i++;
+    if (!o.data) for (let i = 0; i < N; ) if (g.m[i] & FACE) { edges(bk.pos, bk.nrm, bk.edge, n0 + i, (g.m[i] & LIP) > 0); i += 4; } else i++;
     const gi = g.i, bi = bk.idx, k0 = bk.k; if (det < 0) for (let i = 0; i < I; i += 3) { bi[k0 + i] = gi[i] + n0; bi[k0 + i + 1] = gi[i + 2] + n0; bi[k0 + i + 2] = gi[i + 1] + n0; } else for (let i = 0; i < I; i++) bi[k0 + i] = gi[i] + n0;
     bk.n += N; bk.k += I; return this;
   }

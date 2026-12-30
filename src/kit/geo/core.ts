@@ -11,6 +11,8 @@ export type V2 = [number, number];
 export type MapMode = 1 | 2 | 3;
 /** added to a vertex' mapping mode: it is one of four consecutive corners (in order around) of a flat face, which gets drawn edge strokes */
 export const FACE = 8;
+/** such a face with its light stroke along the *lower* edge: shingles, clapboards, anything with a lip that catches the light */
+export const LIP = 16;
 
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3();
 
@@ -28,7 +30,7 @@ export class Geo {
     this.p.push(x, y, z); this.n.push(nx, ny, nz); this.l.push(lx, ly, lz); this.ln.push(a, b, c); this.m.push(mode); return this.m.length - 1;
   }
   /** the last four vertices are the corners, in order around, of a flat face: light and dark strokes are drawn along its edges */
-  face(): void { const m = this.m, n = m.length; for (let k = n - 4; k < n; k++) m[k] |= FACE; }
+  face(lip = 0): void { const m = this.m, n = m.length; for (let k = n - 4; k < n; k++) m[k] |= FACE | lip; }
   tri(a: number, b: number, c: number): void { this.i.push(a, b, c); }
   quad(a: number, b: number, c: number, d: number): void { this.i.push(a, b, c, a, c, d); }
 
@@ -83,7 +85,7 @@ export class Geo {
   remap(grain: 'x' | 'y' | 'z' = 'x'): this {
     const { p, n, l, ln, m } = this; const o = grain === 'x' ? [0, 1, 2] : grain === 'y' ? [1, 0, 2] : [2, 1, 0];
     for (let k = 0; k < p.length; k += 3) for (let q = 0; q < 3; q++) { l[k + q] = p[k + o[q]]; ln[k + q] = n[k + o[q]]; }
-    for (let k = 0; k < m.length; k++) m[k] = 2 | (m[k] & FACE); return this;
+    for (let k = 0; k < m.length; k++) m[k] = 2 | (m[k] & (FACE | LIP)); return this;
   }
   bounds(): THREE.Box3 { const b = new THREE.Box3(); for (let k = 0; k < this.p.length; k += 3) b.expandByPoint(_v.set(this.p[k], this.p[k + 1], this.p[k + 2])); return b; }
 
