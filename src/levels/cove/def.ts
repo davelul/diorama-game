@@ -1,16 +1,9 @@
 /** 1 · Lighthouse Cove / Kystfyret — gameplay half. The land itself lives in land.ts. */
 import type { Collider, LevelDef } from '../types';
-import { BOUNDS, LAMP, LOW_ROAD, PLACES as P, WATER_Y, blocked, height, paths, plots } from './land';
+import { BOUNDS, LAMP, LOW_ROAD, PLACES as P, WATER_Y, blocked, height, paths, plots, type Place } from './land';
 
-const colliders: Collider[] = [
-  { c: [P.lighthouse.x, P.lighthouse.z], r: P.lighthouse.r },
-  { c: [P.keeper.x, P.keeper.z], h: [P.keeper.hx, P.keeper.hz], rot: P.keeper.rot },
-  ...P.rorbuer.map((r): Collider => ({ c: [r.x, r.z], h: [1.75, 2.3], rot: r.rot })),
-  { c: [P.naust.x, P.naust.z], h: [P.naust.hx, P.naust.hz], rot: P.naust.rot },
-  { c: [P.house.x, P.house.z], h: [P.house.hx, P.house.hz], rot: P.house.rot },
-  { c: [P.barn.x, P.barn.z], h: [P.barn.hx, P.barn.hz], rot: P.barn.rot },
-  ...P.racks.map((r): Collider => ({ c: [r.x, r.z], h: [1.9, 0.8], rot: r.rot })),
-];
+const site = (p: Place): Collider => ({ c: [p.x, p.z], h: [p.hx, p.hz], rot: p.rot });
+const colliders: Collider[] = [{ c: [P.lighthouse.x, P.lighthouse.z], r: P.lighthouse.r }, ...[P.keeper, P.naust, P.house, P.barn, ...P.rorbuer, ...P.racks].map(site)];
 
 export const def: LevelDef = {
   id: 'cove', index: 1,
