@@ -68,6 +68,11 @@ describe('the morning', () => {
 describe('places and company', () => {
   const stand = (sim: SwarmSim, kind: string): void => { const q = sim.state.shrines.find((p) => p.kind === kind)!, h = sim.state.heroes[0]; h.x = h.px = q.x; h.z = h.pz = q.z; };
   it('a lamp burns when one stands there long enough, and deals a boon', () => { const sim = quiet(); sim.cheat(0, 'god'); stand(sim, 'lamp'); let why = ''; run(sim, 20, () => { if (sim.state.draft) why = sim.state.draft.why; return why === 'lamp'; }); expect(why).toBe('lamp'); expect(sim.state.draft!.options[0].every((c) => c.kind === 'boon')).toBe(true); });
+  it('vows keep their word: no jam anywhere, no second chances of any kind', () => {
+    const jam = (vows: string[]): string => { const sim = quiet(undefined, { vows }); put(sim, 'spider', 6, 0, { boss: true }); const m = sim.world.mobs[sim.world.mobs.length - 1]; sim.drops.fell(m); sim.cheat(0, 'stall'); return [sim.state.drops.some((d) => d.kind === 'jam'), sim.state.shop!.offers.some((o) => o.kind === 'heal')].join(); };
+    expect(jam([])).toBe('true,true'); expect(jam(['fasting'])).toBe('false,false');
+    const thread = (vows: string[]): boolean => { const sim = new SwarmSim(setup(undefined, { vows }, kit({ relics: ['loosethread'] })), stage); return sim.table.relics(sim.world.heroes[0], 99).some((c) => c.id === 'loosethread'); }; expect(thread([])).toBe(true); expect(thread(['once'])).toBe(false);
+  });
   it('the scales, the stall, the fountain and the secret do what they say', () => {
     const sim = quiet(), h = sim.state.heroes[0]; run(sim, 0.1); stand(sim, 'scales'); sim.step(still, []); sim.step(still, [{ slot: 0, c: { t: 'use' } }]); expect(sim.state.draft!.why).toBe('scales'); expect(sim.state.draft!.options[0].every((c) => c.take)).toBe(true); run(sim, 0.2);
     sim.cheat(0, 'gold', 500); stand(sim, 'stall'); sim.step(still, []); sim.step(still, [{ slot: 0, c: { t: 'use' } }]); const shop = sim.state.shop!, g = h.gold; expect(shop.offers.length).toBeGreaterThan(1); sim.step(still, [{ slot: 0, c: { t: 'buy', seq: shop.seq, i: 0 } }, { slot: 0, c: { t: 'buy', seq: shop.seq, i: 0 } }]); expect(shop.offers[0].price).toBe(-1); expect(h.gold).toBeLessThan(g); run(sim, 0.2); expect(sim.state.shop).toBeNull();

@@ -20,7 +20,7 @@ export const openPassives = (p: SwarmProfile): PassiveId[] => PASSIVE_IDS.filter
 export const openRelics = (p: SwarmProfile): RelicId[] => RELIC_IDS.filter((id) => RELICS[id].start || p.relics.includes(id));
 /** one line on how something is opened, for the locked ones */
 export function how(kind: 'weapon' | 'passive' | 'relic' | 'figure' | 'stage' | 'night' | 'trait', id: string): L {
-  const e = ERRANDS.find((q) => q.gives.some((g) => g.kind === kind && g.id === id)); if (kind === 'stage') { const i = STAGE_IDS.indexOf(id as StageId); if (i < 1) return l('Open from the start.', 'Åpen fra starten.'); const n = STAGE_NAMES[STAGE_IDS[i - 1]]; return l(`See a morning in ${n.en}.`, `Se en morgen: ${n.no}.`); }
-  if (kind === 'night') return l('Win the night before it.', 'Vinn natta før.'); if (kind === 'trait') { const t = HERO_IDS.flatMap((h) => FIGURES[h].traits).find((q) => q.id === id); return t ? l(`Mastery ${t.at}.`, `Mestring ${t.at}.`) : l('Practice.', 'Øvelse.'); }
+  const e = ERRANDS.find((q) => q.gives.some((g) => g.kind === kind && g.id === id)); if (kind === 'stage') { const i = STAGE_IDS.indexOf(id as StageId); if (i < 1) return l('Open from the start.', 'Åpen fra starten.'); const n = STAGE_IDS[i - 1]; return l(`Last until dawn in ${STAGE_NAMES[n].en}.`, `Hold ut til daggry ${n === 'meadow' || n === 'fells' || n === 'attic' ? 'på' : 'i'} ${STAGE_NAMES[n].no}.`); }
+  if (kind === 'night') return l('Win the night before it.', 'Vinn natta før denne.'); if (kind === 'trait') { const t = HERO_IDS.flatMap((h) => FIGURES[h].traits).find((q) => q.id === id); return t ? l(`Mastery ${t.at}.`, `Mesterskap ${t.at}.`) : l('Practice.', 'Øvelse.'); }
   if (e) return e.desc; if (kind === 'weapon') { const h = HERO_IDS.find((q) => FIGURES[q].weapon === id && !START_FIGURES.includes(q)); if (h) return l('Comes with its figure.', 'Følger med figuren sin.'); } return l('There from the start.', 'Der fra starten.');
 }

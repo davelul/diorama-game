@@ -10,7 +10,7 @@ const LIST: BoonDef[] = [
   B('longshadow', ['Long Shadow', 'Lang skygge'], ['Areas are 12 % larger.', 'Områder er 12 % større.'], { stats: (s, n) => { s.area += 0.12 * n; } }),
   B('steadyflame', ['Steady Flame', 'Stø flamme'], ['Things last 15 % longer, fire and poison are 15 % stronger.', 'Ting varer 15 % lenger, ild og gift er 15 % sterkere.'], { weight: 0.8, stats: (s, n) => { s.lasting += 0.15 * n; s.ails += 0.15 * n; } }),
   B('lightstep', ['Light Step', 'Lett på tå'], ['Walk 8 % faster.', 'Går 8 % raskere.'], { stats: (s, n) => { s.speed += 0.08 * n; } }),
-  B('goodsupper', ['A Good Supper', 'God kveldsmat'], ['25 more health, and you have them at once.', '25 mer helse, og du får dem med en gang.'], { hp: 25 }),
+  B('goodsupper', ['A Good Supper', 'God kveldsmat'], ['25 more health, and you have it at once.', '25 mer helse, og du får den med en gang.'], { hp: 25 }),
   B('nightlight', ['Night Light', 'Nattlys'], ['Mends 0.4 a second.', 'Lapper 0,4 i sekundet.'], { weight: 0.8, stats: (s, n) => { s.regen += 0.4 * n; } }),
   B('thickwool', ['Thick Wool', 'Tykk ull'], ['Every blow is felt 2 less.', 'Hvert slag kjennes 2 mindre.'], { weight: 0.8, stats: (s, n) => { s.armour += 2 * n; } }),
   B('mothlight', ['Moth Light', 'Møllys'], ['Glimmers come from half as far again.', 'Glimt kommer fra halvannen gang så langt unna.'], { weight: 0.8, stats: (s, n) => { s.magnet *= 1 + 0.5 * n; } }),

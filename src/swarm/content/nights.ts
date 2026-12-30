@@ -69,7 +69,7 @@ export const NIGHTS: NightDef[] = [
   N(5, 1.42, l('No Crumbs', 'Ingen smuler'), l('Half as much jam in the jars.', 'Halvparten så mye syltetøy i krukkene.'), (r) => { r.jam *= 0.5; }),
   N(6, 1.55, l('Bad Temper', 'Dårlig humør'), l('Everybody walks 8 % faster. You excepted.', 'Alle går 8 % raskere. Bortsett fra deg.'), (r) => { r.speed *= 1.08; }),
   N(7, 1.7, l('Never a Dull Moment', 'Aldri kjedelig'), l('Things happen a third more often.', 'Ting skjer en tredel oftere.'), (r) => { r.events *= 1.35; }),
-  N(8, 1.85, l('Two by Two', 'To og to'), l('The second boss brings company.', 'Den andre sjefen tar med seg selskap.'), (r) => { r.pairs = true; }),
+  N(8, 1.85, l('Two by Two', 'To og to'), l('From the second boss on, they bring company.', 'Fra den andre sjefen av har de med seg selskap.'), (r) => { r.pairs = true; }),
   N(9, 2, l('Cold Hands', 'Kalde hender'), l('All mending is worth a third less.', 'All lapping er verdt en tredel mindre.'), (r) => { r.heal *= 0.67; }),
   N(10, 2.2, l('The Longest Night', 'Den lengste natta'), l('Everything above, and the bosses have eaten well.', 'Alt det over, og sjefene har spist godt.'), (r) => { r.bossHp *= 1.35; r.heads *= 1.08; }),
 ];
