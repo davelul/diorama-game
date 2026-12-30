@@ -161,7 +161,9 @@ export function ironSlam(c: Core, x: number, y: number, z: number, r: number): v
 /** flames roll outward from a centre (Bonfire, Last Match) */
 export function bonfire(c: Core, x: number, z: number, r: number): void {
   const y = c.y(x, z); c.flash(x, y + 1.6, z, '#ff9a3c', 60, r * 2.3, 0.75, 0.25); c.decals.add(D.SCORCH, x, z, r * 0.95, col('#5a3a26'), 9, { alpha: 0.95, p: 1 }); c.decals.add(D.RING, x, z, r * 1.08, col('#ff7a26'), 0.6, { alpha: 1, p: 2.4 });
-  for (let i = 0; i < 4; i++) c.later(i * 0.055, () => c.wheel(P.flame, 13 + i * 9, x, z, 0.5 + i * r * 0.23, 0.05, r * 1.15, 1.6, 0.5, 1.9 - i * 0.16, null, null, 0, 1.15));
+  for (let i = 0; i < 4; i++) c.later(i * 0.055, () => { // the front runs outward in uneven tongues: a tall one with small ones leaning on it
+    for (let n = c.sprites.count(5 + i * 3); n > 0; n--) { const a = Math.random() * 6.2832, d = 0.4 + i * r * 0.24 * rnd(0.7, 1.2), v = r * rnd(0.5, 1.25); for (let q = 0; q < 3; q++) { const b = a + (q ? rnd(-0.3, 0.3) / (0.6 + d * 0.3) : 0), e = d + (q ? rnd(-0.3, 0.3) : 0), px = x + Math.cos(b) * e, pz = z + Math.sin(b) * e; c.sprites.emit(P.flame, px, c.y(px, pz) + 0.05, pz, Math.cos(b) * v, q ? 1 : 2.2, Math.sin(b) * v, (q ? rnd(0.8, 1.3) : rnd(1.7, 2.5)) - i * 0.12, null, null, 0, q ? 0.9 : 1.25); } }
+  });
   c.puff(P.flame, 10, x, y + 0.2, z, 1.2, 3.4, 0.7, 2.7, null, null, 0, 1.3); c.wheel(P.soot, 13, x, z, r * 0.42, 0.7, r * 0.62, 2.1, 0.4, 1.7, null, null, 0.16); c.puff(P.soot, 6, x, y + 1.2, z, 1.2, 3.8, 0.8, 1.9, null, null, 0.1);
   c.puff(P.ember, 44, x, y + 0.4, z, r * 0.95, 4.2, 1, 1.15); c.puff(P.spark, 34, x, y + 0.5, z, r * 1.5, 6.5, 0.4, 1.2); c.puff(P.halo, 1, x, y + 1, z, 0, 0, 0, 4.6);
 }

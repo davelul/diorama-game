@@ -59,7 +59,7 @@ void main(){
 const RAIN_F = /* glsl */`varying vec2 vUv; varying float vM, vA, vK; varying vec3 vL; uniform sampler2D tFlake; uniform vec3 uCol;
 void main(){ float a; if (vM < .5) { float y = vUv.y * .5 + .5; a = (1. - vUv.x * vUv.x) * smoothstep(0., .12, y) * (1. - y) * (1. - y) * 1.0 * .62 * vA; }
   else if (vM < 1.5) { vec2 q = vec2(vUv.x, -vUv.y) * .5 + .5; a = texture(tFlake, (vec2(${FL.CROWN % FLAKE_COLS}., ${Math.floor(FL.CROWN / FLAKE_COLS)}.) + clamp(q, .01, .99)) / vec2(${FLAKE_COLS}., ${FLAKE_ROWS}.)).a * (1. - vK) * .85; }
-  else { float r = length(vUv); a = (smoothstep(.72, .86, r) - smoothstep(.88, 1., r)) * (1. - vK) * .5; }
+  else { float r = length(vUv); a = (smoothstep(.84, .93, r) - smoothstep(.93, 1., r)) * (1. - vK) * .42; }
   if (a < .004) discard; gl_FragColor = vec4(uCol * vL * a, a * .75); }`;
 
 /** Light-catching specks: pollen, fireflies, embers, spores. uF.x = mode 0..3 */
