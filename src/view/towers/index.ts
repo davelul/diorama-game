@@ -112,7 +112,7 @@ export function createTowers(ctx: ViewCtx): ViewSystem {
       lamp.update(c, fx); fx.end(); first = false;
     },
     onEvent(e) { if (e.e === 'income') { const v = views.get(e.tower); if (v) { v.eventT = ctx.now; v.earned += e.value; v.rig.data.flash = 0.6; } } else if (e.e === 'free') { const v = views.get(e.tower); if (v) v.rig.data.flash = 0.8; } else if (e.e === 'lampup') lamp.lampup(); else if (e.e === 'flare') lamp.flared(); },
-    warm() { const r = new Rig(lampDesign(3)); r.update(); r.root.updateMatrixWorld(true); spare.push(r); return [r.root]; },
+    warm() { const r = new Rig(lampDesign(3), false); r.update(); r.root.updateMatrixWorld(true); spare.push(r); return [r.root]; },
     dispose() { for (const r of spare) r.dispose(); for (const v of views.values()) { v.dispose(); v.rig.dispose(); } for (const r of leaving) r.dispose(); views.clear(); lamp.dispose(); fx.dispose(); group.removeFromParent(); fx.group.removeFromParent(); queue.length = 0; },
   };
 }

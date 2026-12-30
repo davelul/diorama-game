@@ -1,5 +1,5 @@
 /**
- * Building plots: the sites, the coins poured onto them, their lines, and the cut-out of what might be built (ghost + range). Also the ground round the Lamp: gauge and reach.
+ * Building plots: the sites, the coins poured onto them, their lines, and the cut-out of what might be built (ghost + range). Also the ground round the Lamp: how far it reaches (its gauge: towers/lamp.ts).
  * HUD hooks: `setPlotPreview(p | null, who?)`, `plotUi.hover`. Cost: 1 draw + 1 shadow for all sites, 1 + 1 for coins (only while pouring), 1 for all lines, 2–4 for a ghost.
  */
 import * as THREE from 'three';
@@ -25,7 +25,7 @@ export function createPlots(ctx: ViewCtx): ViewSystem {
   const scene = ctx.engine.scene, defs = ctx.def.plots, yaws = defs.map((_, i) => plotYaw(ctx, i)), ys = defs.map((p) => ctx.y(p.x, p.z)), yawTo = ctx.def.camera.yaw * (Math.PI / 180); ctx.vfx.init(ctx);
   const base = foundations(ctx.def, ctx.y, (i) => yaws[i]); if (defs.length) scene.add(base.root); const rings = new Rings(scene), ghosts = [new Ghost(), new Ghost()]; for (const g of ghosts) scene.add(g.group);
   const coins = new THREE.InstancedMesh(trinket('coin'), uberMaterial(), COINS * 8); coins.castShadow = coins.receiveShadow = true; coins.frustumCulled = false; coins.count = 0; scene.add(coins);
-  const study = [true, true], st = defs.map(() => ({ glow: 0, wake: 0, sel: 0, k: 0, sink: 0, ages: new Float32Array(COINS), any: false })), rg = [{ key: '', t: 0 }, { key: '', t: 0 }], lp = { glow: 0, k: 0, r: 0 };
+  const study = [true, true], st = defs.map(() => ({ glow: 0, wake: 0, sel: 0, k: 0, sink: 0, ages: new Float32Array(COINS), any: false })), rg = [{ key: '', t: 0 }, { key: '', t: 0 }], lp = { glow: 0, r: 0 };
   const tw = new Map<number, Tower>(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s3 = new THREE.Vector3();
   const reach = (i: number, type: Tower['type'], level: number, branch: Branch): number => towerStats(type, level, branch).range * (defs[i].bonus === 'high' ? 1 + HIGH_BONUS : 1);
   return {
@@ -61,8 +61,8 @@ export function createPlots(ctx: ViewCtx): ViewSystem {
         if (w.tower === 'musicbox' && R > 0) for (const o of S.towers) if (o.plot !== w.plot && Math.hypot(o.x - d.x, o.z - d.z) < R) { const od = defs[o.plot]; if (od.kind === 'std') rings.round(o.x, ys[o.plot], o.z, 1.58, ROSE, 1, 0, 0, 1); }
       });
       { // the Lamp: how far its light reaches, how far it will after the next step, and the coins poured in
-        const L = S.lamp, l = c.def.lamp; if (L && l) { const y0 = c.y(l.x, l.z), nl = c.localSlots.some((q) => S.heroes[q]?.nearLamp) && L.cost > 0, step = LAMP_STEPS[L.level], k = L.cost > 0 ? Math.min(1, L.poured / L.cost) : 0; lp.glow = damp(lp.glow, nl ? 1 : k > 0 ? 0.4 : 0, 9, dt); lp.k = k < lp.k - 0.02 ? k : damp(lp.k, k, 18, dt); lp.r = damp(lp.r, L.r, 3, dt);
-          if (lp.r > 0.5) rings.light(l.x, y0, l.z, lp.r, SUN, 0.7); if (lp.glow > 0.02) { rings.round(l.x, y0, l.z, 2.3, GOLD, lp.glow, lp.k, lp.glow, 1); if (step && step.r > L.r && nl) rings.range(l.x, y0, l.z, step.r, GOLD, 0.8 * lp.glow, 1, 0.8); } }
+        const L = S.lamp, l = c.def.lamp; if (L && l) { const y0 = c.y(l.x, l.z), nl = c.localSlots.some((q) => S.heroes[q]?.nearLamp) && L.cost > 0, step = LAMP_STEPS[L.level], k = L.cost > 0 ? Math.min(1, L.poured / L.cost) : 0; lp.glow = damp(lp.glow, nl ? 1 : k > 0 ? 0.4 : 0, 9, dt); lp.r = damp(lp.r, L.r, 3, dt);
+          if (lp.r > 0.5) rings.light(l.x, y0, l.z, lp.r, SUN, 0.7); if (lp.glow > 0.02) { rings.round(l.x, y0, l.z, 2.3, GOLD, lp.glow, 0, 0, 1); if (step && step.r > L.r && nl) rings.range(l.x, y0, l.z, step.r, GOLD, 0.8 * lp.glow, 1, 0.8); } }
       }
       base.update(); st.forEach((v, i) => { const r = 1 - v.wake; base.tag('base' + i, r); base.tag('m' + i, r); }); coins.count = nc; coins.visible = nc > 0; if (nc) { coins.instanceMatrix.clearUpdateRanges(); coins.instanceMatrix.addUpdateRange(0, nc * 16); coins.instanceMatrix.needsUpdate = true; } rings.flush();
     },
