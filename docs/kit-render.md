@@ -89,17 +89,17 @@ node tools/shot.mjs "lab=render&p=morning" out.png --step 0.1 --size 960x540 --v
 
 ## Writing an atmosphere
 
-- **Decide the shade first.** Shadows are lit by the sky, so `skyTop`/`skyMid` set their colour and `skyI` their depth. Warm sun needs a cool sky, or the picture turns into one brown.
-- **Ratio, not brightness.** Day: `sunI` 4–6 with `skyI` about 1. Night: `sunI` 1.3–1.8 with `skyI` 1.1–1.5 and `exposure` 1.2–1.35. If it looks flat, lower `skyI`. If shade is black, raise `skyI`, not `exposure`.
-- **`sunEl` below 15 is mostly shadow** on a dense board. 17–20 already reads as sunset.
-- **`sunAz`** 0 is the camera side, 90 is from the right. 40–75 to either side models forms best. Beyond 120 is backlight: beautiful, harder to read.
-- **Light colours are stronger than they look.** `#ffbe82` as a colour is peach; as a lamp it has 4.5 times more red than blue and paints everything orange. Golden hour lives between `#ffd9b0` and `#ffc48c`.
-- **Golden hour is balanced for you.** Under a low warm sun (day, `sunEl` below about 30) the engine corrects the white balance about halfway, keeps the horizon opposite the sun cool, and lights haze mostly from the sky. So do not cool `grade.tint` to compensate, and do not push `sunColor` further to win the orange back. `engine.adapt = 0` shows the raw light.
-- **`fog.density`** 0.003–0.007 clear, 0.008–0.013 misty, above 0.02 only under water. Keep `fog.h` (falloff height) at 3–6 so mist lies in the hollows and the board stays crisp.
-- **`fog.rays`** is the strength of light shafts, independent of density. A shaft appears where lit air is surrounded by shade: between trees, through windows, arches and broken roofs. Open ground never hazes over. Give it something to pass through.
-- **`night`** switches on lamps, windows, stars. Key it a little before the sky is dark (0.5–0.7 at blue hour).
+An `AtmoKey` describes the light, not its brightness: the engine squeezes every key into a painter's range (day about 1.4× paint, night about 0.7×), so nothing you write can come out black or burnt.
+
+- **`sunColor`** gives the sunlit side its tint. Above `sunEl` 28 or so the sun always turns towards a fresh white-yellow; only a low sun may be amber, between `#ffd9b0` and `#ffc48c`. A warm `sunColor` (blue below about 60 % of red, linear) also makes a golden sky outside the window.
+- **`skyTop` / `skyMid`** colour the shade. The engine always leans them towards violet by day and indigo at night, and keeps shade between a quarter and a half of the light. `skyI` moves it within that.
+- **`sunI`, `skyI`, `exposure`**: together one brightness. Day: `sunI` 4–6, `skyI` about 1. Night: `sunI` 1.3–2.2, `skyI` 1.1–1.5, `exposure` about 1.2.
+- **`sunEl`** below 15 is mostly shadow on a dense board; 17–20 already reads as sunset. **`sunAz`** 0 is the camera side, 90 from the right; 40–75 to either side models forms best.
+- **`fog`**: one even veil of sky colour that thickens with distance and lies in the hollows. `density` 0.002–0.007 clear, 0.008–0.013 misty, above 0.02 only under water; `h` 3–6. `rays` is the strength of the light shafts (medium and up), independent of density: a beam appears where lit air is surrounded by shade, so give it a gap to fall through. `g` and `noise` are ignored.
+- **`night`** switches on lamps, windows, the lamp of the room, moon and stars. Key it a little before the sky is dark (0.5–0.7 at blue hour).
+- **`clouds`** sets how much of the board lies under cloud shadows (big painted shapes) and how many small clouds pass outside. **`aurora`** hangs curtains outside the window.
 - **Neighbouring keys** are interpolated. Swinging the key light by more than 75° while `night` changes is treated as sun handing over to moon: the light dips, moves, returns.
-- **`back`** is the cabinet behind the piece. Keep it dark and brownish; it should never compete with the diorama.
+- **`back`** only tints the desk a trace. Desk, windows, curtains and sky follow the light on their own (`src/render/{backdrop,painted}.ts`).
 - **`grade`**: stay within `sat` 1–1.08, `contrast` 0.97–1.04. `lift` in the 0–10 range (`#02040a`).
 
 ## Lamps
@@ -124,18 +124,18 @@ node tools/shot.mjs "lab=render&p=morning" out.png --step 0.1 --size 960x540 --v
 
 `setLayer(obj, LAYER.X)`; put things on exactly one.
 
-- `OPAQUE`: solid, incl. alpha test. The only layer that receives AO, casts and gets reflected.
-- `REFRACT`: water, glass, ice. May sample `U.tOpaque` (linear HDR; mipmapped on high and ultra, so `textureLod(tOpaque, uv, 3.0)` is frosted glass there and clear glass below) and `U.tOpaqueDepth`.
-- `FX`: particles, beams, rings. Drawn last, premultiplied linear HDR, then haze, lens and film on top.
+- `OPAQUE`: solid, incl. alpha test. The only layer that gets ink lines, casts and gets reflected. Its alpha channel carries the lines, so a raw ShaderMaterial here must write `gl_FragColor.a = 1.0` (no line) or `celInk(...)`.
+- `REFRACT`: water, glass, ice. Drawn after the ink. May sample `U.tOpaque` (linear HDR, no mipmaps: frosted glass takes a few taps of its own) and `U.tOpaqueDepth`.
+- `FX`: particles, beams, rings. Drawn last, premultiplied linear HDR, then air, glow and paint curve on top.
 - `SHADOW`: invisible, only casts. Cheap proxies for dense foliage or refractive objects.
 
-Custom shaders get sun shadow and clouds from `src/render/sunshadow.ts` (`SUN_SHADOW_GLSL`, `sunShadow(p)`), and the sky from `src/render/sky.ts` (`SKY_GLSL`, `skyRadiance(dir, roughness)`).
+Custom shaders get sun shadow and clouds from `src/render/sunshadow.ts` (`SUN_SHADOW_GLSL`, `sunShadow(p)`), the cel light from `src/render/cel.ts` (`CEL_GLSL`), the sky as light from `src/render/sky.ts` (`SKY_GLSL`, `skyRadiance(dir, roughness)`), and the sky as a picture, with clouds and stars, from `src/render/painted.ts` (`PAINTED_SKY_GLSL`, `paintedSky(dir)`).
 
 ## Camera and lens
 
 - `engine.focus`: what the camera looks at. Drives focus distance and lamp priority. Set it every frame.
-- `engine.dof.aperture`: 0.25 in play (the whole playfield is sharp, only the far cabinet melts), 0.5–0.8 for beauty shots, 1 for a macro extreme. `dof.band` overrides the depth of the sharp zone, `dof.focusDistance` the focus itself.
-- Jumping the camera is fine: temporal data is dropped for one frame.
+- `engine.dof.aperture`: play is always sharp. Only above 0.32, on high and ultra, does the lens open: 0.5–0.8 for beauty shots, 1 for a macro extreme. `dof.band` overrides the depth of the sharp zone, `dof.focusDistance` the focus itself.
+- Jumping the camera is fine: no pass remembers the last frame, so nothing smears or settles.
 
 ## Engine API
 
@@ -161,22 +161,25 @@ On Windows every shader first needed mid-fight is a freeze of 50–300 ms. After
 - **Never change these at run time**: the number or visibility of lights (use intensity 0), `defines`, `transparent`, `side`, `vertexColors`, `alphaTest`, `castShadow` on a light. Each one is a new shader.
 - Colour and shadow are separate shaders. The same material on an instanced and a plain mesh is also two.
 
-The diorama's bounds are measured once after `setAtmosphere`. They fit the shadow map, the haze volume and the shelf. Things that travel far outside should be `noFit`.
+The diorama's bounds are measured once after `setAtmosphere`. They fit the shadow map, the air and the place on the desk. Things that travel far outside should be `noFit`.
 
 Never at runtime: change the number of lights in the scene, toggle `castShadow` on lights, or add a second shadow-casting light. All of these recompile every material.
 
 ## Looking at one thing
 
-Add `&dbg=` to any page: `ao`, `gi`, `fog`, `shadow`, `depth`, `normal`, `bloom`, `coc`, or `nofx` (no lens, no bloom). `&q=low|medium|high|ultra` picks the quality.
+Add `&dbg=` to any page: `ink` (the line channel), `noink`, `fog` (shafts and lamp glow), `shadow`, `depth`, `bloom`, `coc`, `nofx` (no lens, no glow) or `raw`. `&q=low|medium|high|ultra` picks the quality. `/?lab=render&set=strip` is the target strip, `&set=none` the empty room.
 
 ## Quality
+
+Every level is the same painting. Two-tone light, ink lines, the veil of air, glow, desk and sky are always there; what changes is how finely they are drawn.
 
 | | low | medium | high | ultra |
 | --- | --- | --- | --- | --- |
 | pixel ratio cap, MSAA | 1, none | 1.25, 2× | 1.5, 4× | 2, 4× |
-| shadow map, filter | 1024, fixed, every 2nd frame | 2048, soft, every 2nd frame | 4096, soft | 4096, softest |
-| AO and bounce | no | yes | yes | yes |
-| haze | closed form | ¼ res, 16 steps | ½ res, 28 | ½ res, 48 |
-| shafts | no | yes | yes | yes |
-| bokeh, reflections | no | no | yes | yes |
+| shadow map, taps | 1024, 5, every 2nd frame | 2048, 9, every 2nd frame | 4096, 9 | 4096, 9 |
+| light shafts, lamp glow (¼ size) | no | 14 steps | 20 | 32 |
+| lens blur (photo mode only) | no | no | yes | yes, finer |
+| water looks for reflections on screen | no | no | yes | yes |
 | lamps | 4 | 6 | 8 | 12 |
+
+Full-size passes: ink, develop, output. No environment map, no ambient occlusion, no temporal pass, no noise that moves.
