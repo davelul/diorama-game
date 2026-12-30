@@ -19,12 +19,12 @@ export function planking(b: Batch, w: number, l: number, y: number, o: { along?:
 }
 /** Board-and-batten wall of length w (along X) facing +Z; top(x) = height of the wall there. */
 /** fresh paint once a year; the red cabins only when somebody remembers */
-export const LIMEWASH = '#f3eee0';
+export const LIMEWASH = '#fffdf6';
 function boards(b: Batch, w: number, top: (x: number) => number, color: string, y0 = 0): void {
   const R = b.rng, n = Math.max(3, Math.round(w / 0.3)), s = w / n;
   const slat = (x: number, sw: number, z: number, t: number): Geo => { const a = x - sw / 2, c = x + sw / 2, u = top(a), v = top(c), lo = y0 + R.range(-0.035, 0.015); return hexa([[a, lo, z + t], [c, lo, z + t], [c, v, z + t], [a, u, z + t], [a, lo, z], [c, lo, z], [c, v, z], [a, u, z]], { bevel: 0.01, grain: 'y' }); };
-  for (let i = 0; i < n; i++) b.add(slat((i + 0.5) * s - w / 2, s - 0.008, 0, 0.045), color === LIMEWASH ? 'wood.paint.new' : 'wood.paint', { color, jitter: 0.1 });
-  for (let i = 0; i <= n; i++) b.add(slat(Math.max(-w / 2 + 0.035, Math.min(w / 2 - 0.035, i * s - w / 2)), 0.07, 0.035, 0.035), color === LIMEWASH ? 'wood.paint.new' : 'wood.paint', { color, jitter: 0.12 });
+  for (let i = 0; i < n; i++) b.add(slat((i + 0.5) * s - w / 2, s - 0.008, 0, 0.045), color === LIMEWASH ? 'wood.paint.new' : 'wood.paint', { color, jitter: color === LIMEWASH ? 0.03 : 0.1, wear: color === LIMEWASH ? 0 : undefined });
+  for (let i = 0; i <= n; i++) b.add(slat(Math.max(-w / 2 + 0.035, Math.min(w / 2 - 0.035, i * s - w / 2)), 0.07, 0.035, 0.035), color === LIMEWASH ? 'wood.paint.new' : 'wood.paint', { color, jitter: color === LIMEWASH ? 0.03 : 0.12, wear: color === LIMEWASH ? 0 : undefined });
 }
 export interface Rorbu { w?: number; d?: number; h?: number; rise?: number; floor?: number; color: string; cover: Cover; roof?: string; trim?: string; legs?: number; loft?: boolean; bareBack?: boolean; chimney?: number }
 /** Fisherman's cabin on stilts. Front gable (door, hoist) toward +Z. */

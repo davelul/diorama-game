@@ -48,7 +48,7 @@ export const HOLM = { x: 8.5, z: 4.4 };
 export const MOLE: [P2, P2] = [[-3.6, 18.6], [-9.6, 23.2]];
 export const plots: PlotDef[] = [
   // on the hill
-  { x: -23, z: -8, kind: 'std' }, { x: -21.4, z: -18.4, kind: 'std', bonus: 'high' }, { x: -12.7, z: -10.9, kind: 'std' }, { x: -2.2, z: -12.6, kind: 'std' }, { x: -6.6, z: -3.4, kind: 'std' },
+  { x: -23, z: -8, kind: 'std' }, { x: -21.8, z: -18.8, kind: 'std', bonus: 'high' }, { x: -12.7, z: -10.9, kind: 'std' }, { x: -2.2, z: -12.6, kind: 'std' }, { x: -6.6, z: -3.4, kind: 'std' },
   // round the harbour
   { x: -14.9, z: 1.2, kind: 'std' }, { x: -8.8, z: 3.2, kind: 'std' }, { x: -24, z: 1.6, kind: 'std' }, { x: -17.2, z: 10, kind: 'std' }, { x: -9.9, z: 12.2, kind: 'std' },
   // above the beach
@@ -86,7 +86,7 @@ function terrain(x: number, z: number): number {
   let h = rock + (sand - rock) * s;
   const land = smooth(0.2, 5, d);
   h += land * (n * 0.45 + 0.35);
-  h += land * (2.5 * bump(x, z, -16, -15.5, 10) + 1.5 * bump(x, z, -21.5, -19, 4) + 1.1 * bump(x, z, 1, -18, 9));
+  h += land * (2.5 * bump(x, z, -16, -15.5, 10) + 1.0 * bump(x, z, -21.9, -19.6, 3.6) + 1.1 * bump(x, z, 1, -18, 9));
   // Lofoten in the back row: one sharp peak, a shoulder, a long tail
   const back = smooth(-18.4, -25, z + noise2(x * 0.35, 4.2) * 2.2) * smooth(9, 3, x) * (1 - 0.55 * smooth(-6, 2, x));
   const peak = 9.2 * Math.exp(-((Math.abs(x + 14) / 5.4) ** 1.5)) + 6.6 * Math.exp(-((Math.abs(x + 26.5) / 4.6) ** 1.5)) + 3.4 * Math.exp(-(((x + 5.5) / 3.6) ** 2));

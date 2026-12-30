@@ -9,7 +9,7 @@ import { buildTerrain, mask as m, scatter, type Mask, type Terrain } from '@/kit
 import { buildPlinth } from '@/kit/plinth';
 import { buildGrass } from '@/kit/grass';
 import { plant } from '@/kit/flora';
-import { Batch, ball, box, cyl, lathe, log, ring, stone, type V3 } from '@/kit';
+import { Batch, ball, box, cyl, lathe, log, ring, type V3 } from '@/kit';
 import { clamp01, damp, lerp, smooth } from '@/core/math';
 import { DECKS, HOLM, LAMP, MOLE, PLACES as P, ROCK_Y, WATER_Y, coastPoints, ground, height, plots, roadPath, sandy } from './land';
 import { DAYLIGHT } from './light';
@@ -40,7 +40,7 @@ function layGround(engine: Parameters<ArtBuilder>[0]['engine'], def: Parameters<
     { tex: 'snow', mask: m.all(m.above(6.6, 1.2), m.patches(0.34, 0.42, 0.06, 11), m.not(m.onSlope(1.5, 2.2))) },          // last winter, still hiding in the gullies
     { tex: 'sand', tint: '#f4f2ea', mask: m.any(m.all(sand, m.shore(-9, 0.95, 0.3), m.onFlat(0.7, 1.1)), m.shore(-9, -1.7, 0.4)) },
     { tex: 'wetSand', mask: m.all(sand, m.shore(-9, 0.1, 0.12), m.onFlat(0.7, 1.1)) },
-  ], road: { tex: 'road', color: '#dcd3c0', scale: 0.7, bump: 0.45, rut: 0.35, wobble: 0.45, soft: 0.3 }, plot: { tex: 'road', color: '#a39882', scale: 0.7, bump: 0.6 }, macro: { a: '#fbf4e4', b: '#d6e2da', amount: 0.55 } });
+  ], road: { tex: 'road', color: '#d3c9b5', scale: 0.7, bump: 0.45, rut: 0.35, wobble: 0.45, soft: 0.3 }, plot: { tex: 'road', color: '#a39882', scale: 0.7, bump: 0.6 }, macro: { a: '#fbf4e4', b: '#d6e2da', amount: 0.55 } });
 }
 
 /** the lighthouse on its rock, the keeper's store, and the road's end */
@@ -67,7 +67,7 @@ function village(b: Batch): void {
   // boathouse with a gig half out on its rollers
   b.at([P.naust.x, ground(P.naust.x, P.naust.z), P.naust.z], P.naust.rot, () => { naust(b, P.naust.hx, P.naust.hz); b.at([0.1, 0.34, 1.15], [0.03, Math.PI, 0.09], () => faering(b, ['#6d5136', '#6d5136', '#86684a', '#e6dfcf'], { oars: false })); for (let i = 0; i < 5; i++) b.add(log(1.5, 0.07), 'log.old', { at: [0, 0.06, 0.5 + i * 0.75], rot: 0.05 * (i % 2 ? 1 : -1) }); });
   // breakwater of tipped blocks and its little light
-  const [a, c] = MOLE, dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz), nx = -dz / L, nz = dx / L; for (let i = 0; i < 74; i++) { const t = R.next() * 1.02, s = R.range(-1.9, 1.9), x = a[0] + dx * t + nx * s, z = a[1] + dz * t + nz * s, k = R.range(0.5, 1.0); b.add(stone(k * 1.25, k * 0.8, k, { rng: R, round: 0.12, rough: 0.07, detail: 2, cuts: 4 }).paint((_x, y) => { const w = clamp01((0.35 - (y + ground(x, z))) * 2); return [1 - 0.6 * w, 1 - 0.55 * w, 1 - 0.6 * w]; }), 'granite', { at: [x, ground(x, z) + k * 0.06, z], rot: [R.range(-0.3, 0.3), R.range(0, 6), R.range(-0.3, 0.3)], jitter: 0.16, color: '#94908a' }); }
+  const [a, c] = MOLE, dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz), nx = -dz / L, nz = dx / L; for (let i = 0; i < 74; i++) { const t = R.next() * 1.02, s = R.range(-1.9, 1.9), x = a[0] + dx * t + nx * s, z = a[1] + dz * t + nz * s, k = R.range(0.5, 1.0); b.add(boulder(k * 0.66, 'mole' + i, { flat: 0.78, long: R.range(1.05, 1.4), cuts: 14, detail: 3, wet: 0.25 - ground(x, z) }), 'granite', { at: [x, ground(x, z) + k * 0.06, z], rot: [0, R.range(0, 6), 0], jitter: 0.14, color: '#a5a19b' }); }
   b.at([c[0] + 0.3, 0.85, c[1] - 0.25], 0, () => { b.add(lathe([[0, 0], [0.42, 0], [0.36, 0.3], [0.2, 0.42], [0.15, 1.5], [0.2, 1.55], [0.2, 1.62], [0, 1.62]], 14), 'enamel', { color: '#2f7a55' }); b.add(lathe([[0.1, 1.62], [0.13, 1.76], [0.1, 1.9]], 12), 'glow', { color: '#4dffa0' }); b.add(lathe([[0.15, 1.9], [0.17, 1.93], [0, 2.05]], 12), 'enamel', { color: '#2f7a55' }); b.light([0, 1.8, 0], { color: '#46f09a', intensity: 9, radius: 6, night: 1 }); b.anchor('perch', [0, 2.05, 0]); });
   // the flag, the washing, the woodpile
   const f = at(-1.6, -17.8); b.at(f, 0, () => { b.add(log(5.4, 0.06, 0.035), 'wood.paint.new', { at: [0, 2.7, 0], rot: [0, 0, Math.PI / 2], color: WHITE }); b.add(ball(0.075, 10), 'gold', { at: [0, 5.44, 0] }); flag(b, [0.03, 5.25, 0], -0.5, 1.35); }); washing(b, at(4.6, -18.6, 1.75), at(8.1, -17.5, 1.75));
@@ -94,15 +94,13 @@ function shoreline(b: Batch, obstacles: Obstacle[]): V3[] {
 }
 const COAST_SAND = coastPoints(0.6).filter((q) => sandy(q.x, q.z) > 0.75 && q.z > -5);
 
-/** the road and the building sites, set out with what the tide brought */
+/** the road, set out with what the tide brought */
 function edging(b: Batch): void {
-  const R = b.rng, rail: V3[] = [], logs: { at: V3; rot: V3; scale: V3 }[] = [], ring: { at: V3; rot: number; scale: V3 }[] = [];
+  const R = b.rng, rail: V3[] = [], logs: { at: V3; rot: V3; scale: V3 }[] = [];
   const side = (s: number, o: number): V3 => { const q = roadPath.at(s), x = q.x + q.tz * o, z = q.z - q.tx * o; return [x, ground(x, z), z]; };
   const sea = inlandSide(76); for (let s = 73; s <= 90.5; s += 2.15) rail.push(side(s, sea * 1.8)); ropeRail(b, rail);
   for (let s = 3; s < 96; s += 1.75) for (const o of [-1, 1]) { if (R.next() < 0.36 || (o === sea && s > 71 && s < 92)) continue; const p = side(s, o * (1.68 + R.range(0, 0.14))), q = roadPath.at(s), e = side(s + 0.7, o * 1.7), f = side(s - 0.7, o * 1.7); logs.push({ at: [p[0], p[1] + 0.05, p[2]], rot: [0, Math.atan2(-q.tz, q.tx) + R.range(-0.09, 0.09), Math.atan2(e[1] - f[1], 1.4)], scale: [R.range(0.75, 1.1), R.range(0.8, 1.25), R.range(0.8, 1.25)] }); }
   b.instanced(logs, (q) => q.add(log(1.5, 0.095, 0.07, { wob: 0.05, seg: 6 }), 'wood.drift'), { ground: null });
-  for (const p of plots) if (p.kind === 'std') for (let i = 0, n = 15; i < n; i++) { if (R.chance(0.12)) continue; const a = (i / n) * 6.283 + R.range(-0.08, 0.08), d = 1.52 + R.range(-0.05, 0.08), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; ring.push({ at: [x, ground(x, z) + 0.03, z], rot: R.range(0, 6.28), scale: [R.range(0.7, 1.35), R.range(0.6, 1.1), R.range(0.7, 1.2)] }); }
-  b.instanced(ring, (q) => q.add(boulder(0.16, 5, { detail: 1 }), 'rock', { color: '#b7b2a8' }), { ground: null });
 }
 const inlandSide = (s: number): number => { const q = roadPath.at(s); return ground(q.x + q.tz * 3, q.z - q.tx * 3) < ground(q.x - q.tz * 3, q.z + q.tx * 3) ? 1 : -1; };
 /** lean a planting downwind (toward −X −Z, as the sea wind blows), roots stay put */
@@ -138,7 +136,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   group.add(windbent(plant(engine, 'birch', birches, { terrain: land, leaf: '#76803f', leaf2: '#a3a65c' }), 0.24));
   const wild: Mask = m.not(m.any(m.nearRoad(0.25, 0.25), m.nearPlot(0.2, 0.25))), heath: Mask = m.all(m.patches(0.075, 0.42, 0.05, 6), m.above(1.3, 0.3), wild), noDeck: Mask = (x, z) => (height(x, z) - ground(x, z) > 0.2 ? 0 : 1);
   group.add(buildGrass(engine, def, { kind: 'heather', mask: heath, on: ['grass', 'dryGrass'], root: '#3b3a26', tip: '#6c7048', dry: '#77754c', head: '#93667f', height: 0.85 }).group);
-  group.add(buildGrass(engine, def, { kind: 'meadow', mask: m.all(m.not(m.times(heath, 0.8)), noDeck, m.not(m.disc(HOLM.x, HOLM.z, 3.4, 0.2))), root: '#4d5a34', tip: '#90a25f', dry: '#b9b683', dryness: 0.4, height: 0.5, density: 0.8 }).group);
+  group.add(buildGrass(engine, def, { kind: 'meadow', mask: m.all(m.not(m.times(heath, 0.8)), noDeck, m.not(m.disc(HOLM.x, HOLM.z, 3.4, 0.2))), root: '#536238', tip: '#84975a', dry: '#aeae7c', dryness: 0.4, height: 0.64, density: 0.85 }).group);
   group.add(buildGrass(engine, def, { kind: 'dune', on: ['sand', 'grass', 'dryGrass'], mask: m.all((x, z) => sandy(x, z), m.shore(0.42, 1.5, 0.15), m.patches(0.35, 0.6, 0.15, 2), m.not(m.nearRoad(0.3, 0.2))) }).group);
 
   // --- the sea
@@ -181,7 +179,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     dispose() { water.dispose(); land.dispose(); built.dispose(); beam.dispose(); gulls.dispose(); },
     beauty: [
       { pos: [-15, 13.5, 47], look: [3.5, 3.2, -2], fov: 30, day: 0.42, aperture: 0.32, focus: 52 },              // the whole cove in the last sun
-      { pos: [25.6, 2.2, 13], look: [22.9, 4.7, 0], fov: 44, day: 0.03, aperture: 0.5, focus: 8.6 },                 // committee meeting under the light
+      { pos: [25.4, 1.9, 12.2], look: [23.2, 4.2, 0], fov: 46, day: 0.03, aperture: 0.2, focus: 7.6 },                 // committee meeting under the light
       { pos: [-13, 5.2, 27.5], look: [-20, 0.9, 17.5], fov: 26, day: 0.62, aperture: 0.7 },                           // nothing biting
     ],
   };
