@@ -4,7 +4,7 @@ import type { ArtContext } from '../types';
 import { plant } from '@/kit/flora';
 import { buildGrass } from '@/kit/grass';
 import { mask as m, scatter, type Mask, type Spot, type Terrain } from '@/kit/terrain';
-import { CHERRIES, COURT, MOMIJI, NIWAKI, PINES, WATER_Y, ground, height, inland, terraceD } from './land';
+import { CHERRIES, COURT, MOMIJI, NIWAKI, PINES, WATER_Y, ground, height, inland, roadA, roadB, terraceD } from './land';
 import './trees';
 
 const S = (x: number, z: number, scale = 1, rot = 0, y = ground(x, z)): Spot => ({ x, y, z, rot, scale, nx: 0, ny: 1, nz: 0, r: Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1 });
@@ -20,6 +20,8 @@ export function planting({ def, engine, rng, quality }: ArtContext, land: Terrai
   // --- clipped cushions: waves along the hill's foot, along the lower road, round the mounds
   const domes: Spot[] = []; const wave = (x: number, z: number, n: number, dir: number, s0 = 1): void => { const R = rng.fork('wave' + x); n = Math.ceil(n * 0.72); for (let i = 0; i < n; i++) { const t = i - (n - 1) / 2, k = s0 * R.range(0.95, 1.65) * (1 - 0.1 * Math.abs(t)), d = 1.45 * s0, px = x + Math.cos(dir) * t * d + (i % 2 ? 1 : -1) * 0.28 * s0, pz = z - Math.sin(dir) * t * d + R.range(-0.25, 0.25); if (inland(px, pz) < 0.35) continue; domes.push({ ...S(px, pz, k, R.next() * 6), y: ground(px, pz) - 0.06 }); } };
   wave(-3.4, -12.2, 5, 0.5, 1.1); wave(-17.9, -10.2, 3, 1.4); wave(4.2, -9.9, 5, 0.7, 1.05); wave(11.0, -9.2, 3, -0.8, 0.9); wave(-0.9, 21.6, 5, -0.5, 1.0); wave(4.8, 23.9, 7, 0.05, 1.15); wave(12.6, 21.3, 5, 0.6, 0.95); wave(18.2, 15.3, 3, 0.7, 0.95); wave(24.2, 9.4, 5, 1.2, 1.0); wave(6.4, 11.9, 3, 0.2, 0.75); wave(-0.9, 11.2, 3, 0.9, 0.8); wave(5.2, -2.8, 2, 0.4, 0.7); wave(-20.4, 16.4, 4, 0.9, 1.0); wave(-22.0, 5.4, 4, 1.2, 0.9); wave(-16.6, -14.9, 3, 0.2, 0.9);
+  // a cushion hangs over the edge of the road a little, but does not stand in it
+  for (const d of domes) for (const p of [roadA, roadB]) { const q = p.nearest(d.x, d.z), over = p.width / 2 + 0.6 * d.scale - q.d; if (over > 0 && q.d > 0.2) { const c = p.at(q.s), k = over / q.d; d.x += (d.x - c.x) * k; d.z += (d.z - c.z) * k; d.y = ground(d.x, d.z) - 0.06; } }
   const clear = domes.filter((d) => Math.hypot(d.x, d.z) < 27.6 && def.plots.every((p) => p.kind === 'path' || Math.hypot(p.x - d.x, p.z - d.z) > 1.55 + 0.75 * d.scale)); add(plant(engine, 'karikomi', clear, { ...T, lod: clear.length > 30 ? 1 : 0, variants: 3 }));
   // --- the wet edge: irises at the zigzag bridge, lotus in the bay, lilies where the fish want shade
   const wet: Mask = (x, z) => (height(x, z) - ground(x, z) > 0.1 ? 0 : 1); add(plant(engine, 'iris', scatter({ def, rng: rng.fork('iris'), count: 46, radius: 0.6, avoid: { road: 0.05, plot: 0.3, edge: 0.4 }, mask: m.all(wet, m.any(m.disc(-15.6, 13.4, 3.4, 1), m.disc(-7.4, 13.6, 3.0, 1), m.disc(-15.2, 18.6, 2.0, 0.6))), water: [-0.42, 0.3], scale: [1.25, 1.7], slope: 2 }), { ...T, flower: '#5a4ad0', flower2: '#ffd95a', variants: 3 }));

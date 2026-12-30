@@ -73,7 +73,9 @@ export function buildReef(ctx: ArtContext, land: Terrain): { group: THREE.Group;
   const f = land.field, clearOfGate = (x: number, z: number, r: number): boolean => MOUTHS.every((g) => { const dx = x - g.x, dz = z - g.z, d = dx * g.tx + dz * g.tz, l = Math.abs(dx * g.tz - dz * g.tx); return d < -5.6 || d > 5 || l > 3.6 + r; }) && Math.hypot(x - P.cowl.x, z - P.cowl.z) > 2.2 + r && Math.hypot(x - P.arch.x, z - P.arch.z) > 3.4 + r;
   const room = (x: number, z: number, r: number): boolean => LET.every(([ax, az, s]) => Math.hypot(ax - x, az - z) > s * 0.36 + r) && f.road(x, z) > r && f.plot(x, z) > r && Math.abs(x) < 29.3 - r * 0.5 && Math.abs(z) < 25.3 - r * 0.5 && clearOfGate(x, z, r * 0.6);
   const beds = new Map<K, Spots>(), spot = (x: number, z: number, scale: number, y = height(x, z)): Spots[number] => { const e = 0.15, nx = -(height(x + e, z) - height(x - e, z)) / (2 * e), nz = -(height(x, z + e) - height(x, z - e)) / (2 * e), l = Math.hypot(nx, 1, nz); return { x, y, z, rot: R.range(0, TAU), scale, nx: nx / l, ny: 1 / l, nz: nz / l, r: R.next() }; };
-  const put = (k: K, s: Spots[number]): void => { let b = beds.get(k); if (!b) beds.set(k, (b = [])); b.push(s); };
+  // nothing grows in front of a building site, seen from the player: the taller it is the further off it stays
+  const veils = (k: K, s: Spots[number]): boolean => { const h = s.scale * (/^(tube|vase|stag|fan)/.test(k) ? 0.85 : 0.5), w = 1.1 + KINDS[k].r * s.scale * 0.5; return plots.some((p) => p.kind !== 'path' && Math.abs(p.x - s.x) < w && s.z > p.z && s.z < p.z + 1.15 + h * 0.9); };
+  const put = (k: K, s: Spots[number]): void => { if (veils(k, s)) return; let b = beds.get(k); if (!b) beds.set(k, (b = [])); b.push(s); };
 
   // ---- reef heads: a few big round rocks, one tall thing off centre, its shoulders, and a low skirt on the side toward the light
   const big: Spots = [];
@@ -89,7 +91,7 @@ export function buildReef(ctx: ArtContext, land: Terrain): { group: THREE.Group;
   // ---- strays between the heads: a dozen families, thin on purpose
   const sow = (seed: string, count: number, radius: number, w: (x: number, z: number) => number, scale: [number, number], o: { road?: number; plot?: number; tall?: number; edge?: number; cluster?: number } = {}): Spots => scatter({ def, rng: R.fork(seed), count: Math.round(count * kQ), radius, avoid: { road: o.road ?? 0.35, plot: o.plot ?? 0.3, collider: 0.2, edge: o.edge ?? 0.8 }, mask: (x: number, z: number) => (clearOfGate(x, z, 0.8) ? w(x, z) : 0), cluster: { freq: 0.12, amount: o.cluster ?? 0.9, seed: seed.length * 3.1 }, scale, tall: o.tall });
   const warm = (x: number): number => smooth(4, -8, x);
-  for (const [k, n, hot] of [['finger', 14, 1], ['cloudRose', 8, 1], ['cloudGold', 6, 1], ['cloudVio', 8, 0], ['cloudPearl', 12, 0], ['stagBlue', 5, 0]] as [K, number, number][]) for (const s of sow(k, n, 1.7, (x, z) => (hot ? warm(x) : 1 - warm(x)) * drift(x, z, k.length + hot), [0.9, 1.7])) if (!plots.some((p) => p.kind !== 'path' && s.z > p.z && Math.hypot(p.x - s.x, (p.z - s.z) * 0.62) < 1.95)) put(k, s); /* nor in front of a building site, seen from the player */
+  for (const [k, n, hot] of [['finger', 14, 1], ['cloudRose', 8, 1], ['cloudGold', 6, 1], ['cloudVio', 8, 0], ['cloudPearl', 12, 0], ['stagBlue', 5, 0]] as [K, number, number][]) for (const s of sow(k, n, 1.7, (x, z) => (hot ? warm(x) : 1 - warm(x)) * drift(x, z, k.length + hot), [0.9, 1.7])) put(k, s);
   for (const [k, s] of beds) { const d: Kind = KINDS[k], g = plant(engine, d.name, s, { terrain: land, vary: 0.06, variants: 2, castShadow: true, ...d.o }); alight(g, glow(d.bio[0], d.bio[1])); group.add(g); }
 
   // ---- kelp: a wood along the back, thinning down the sides
