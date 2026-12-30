@@ -26,11 +26,11 @@ export function createPlots(ctx: ViewCtx): ViewSystem {
   const base = foundations(ctx.def, ctx.y, (i) => yaws[i]); if (defs.length) scene.add(base.root); const rings = new Rings(scene), ghosts = [new Ghost(), new Ghost()]; for (const g of ghosts) scene.add(g.group);
   const coins = new THREE.InstancedMesh(trinket('coin'), uberMaterial(), COINS * 8); coins.castShadow = coins.receiveShadow = true; coins.frustumCulled = false; coins.count = 0; scene.add(coins);
   const study = [true, true], st = defs.map(() => ({ glow: 0, wake: 0, sel: 0, k: 0, sink: 0, ages: new Float32Array(COINS), any: false })), rg = [{ key: '', t: 0 }, { key: '', t: 0 }], lp = { glow: 0, k: 0, r: 0 };
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s3 = new THREE.Vector3();
+  const tw = new Map<number, Tower>(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s3 = new THREE.Vector3();
   const reach = (i: number, type: Tower['type'], level: number, branch: Branch): number => towerStats(type, level, branch).range * (defs[i].bonus === 'high' ? 1 + HIGH_BONUS : 1);
   return {
     update(c) {
-      const S = c.state, dt = c.dt, night = c.engine.night, tw = new Map<number, Tower>(); for (const t of S.towers) tw.set(t.plot, t); let nc = 0; const want: (PlotPreview | null)[] = [plotUi.preview, plotUi.preview2];
+      const S = c.state, dt = c.dt, night = c.engine.night; tw.clear(); for (const t of S.towers) tw.set(t.plot, t); let nc = 0; const want: (PlotPreview | null)[] = [plotUi.preview, plotUi.preview2];
       study[0] = study[1] = true; const near = (i: number): number => { let v = 0; S.heroes.forEach((h, k) => { if (h.nearPlot === i) v = Math.max(v, c.localSlots.includes(k) ? 1 : 0.45); }); return v; };
       // pouring without the dial open: show what the coins are becoming
       c.localSlots.forEach((slot, w) => { const h = S.heroes[slot]; if (w > 1 || want[w] || !h || h.nearPlot < 0) return; const o = S.plots[h.nearPlot]; if (o?.want && o.poured > 0) { const t = tw.get(h.nearPlot); study[w] = !t; want[w] = { plot: h.nearPlot, tower: o.want, level: t ? t.level + 1 : 1, branch: o.branch }; } });
@@ -39,8 +39,8 @@ export function createPlots(ctx: ViewCtx): ViewSystem {
       const wakeOf = (i: number): number => { const d = defs[i], rich = S.gold >= (d.kind === 'path' ? leastPath : least), R = rich ? 4.6 : 3; let v = 0; for (const s of c.localSlots) { const h = S.heroes[s]; if (!h) continue; const x = h.px + (h.x - h.px) * c.alpha, z = h.pz + (h.z - h.pz) * c.alpha; v = Math.max(v, 1 - smooth(R - 0.6, R + 0.9, Math.hypot(x - d.x, z - d.z))); } return v; };
       for (let i = 0; i < defs.length; i++) {
         const d = defs[i], o = S.plots[i], v = st[i], t = tw.get(i), n = near(i), hov = plotUi.hover === i ? 0.7 : 0, pv = want[0]?.plot === i || want[1]?.plot === i ? 1 : 0, y = ys[i], path = d.kind === 'path', k = o && o.cost > 0 ? Math.min(1, o.poured / o.cost) : 0;
-        v.glow = damp(v.glow, Math.max(n, hov, pv), 10, dt); { const w = Math.max(wakeOf(i), pv, hov, k > 0 ? 1 : 0); v.wake = damp(v.wake, w, w > v.wake ? 5 : 2, dt); } v.sel = damp(v.sel, k > 0 || (n > 0.9 && !!o?.want && o.cost > 0) ? 1 : 0, 9, dt); v.k = k < v.k - 0.02 ? k : damp(v.k, k, 18, dt); v.sink = damp(v.sink, t ? 1 : 0, 8, dt);
-        const mk = base.j('m' + i); const up = v.wake * (1 - v.sink), bob = Math.sin(c.engine.time * 2.6 + i * 1.7); mk.y = -v.sink * 0.3 + up * ((path ? 0.42 : 0.62) + 0.07 * bob) + v.glow * up * 0.16; mk.rx = up * (1.05 + 0.06 * bob); mk.ry = (path ? 0 : yawTo - yaws[i]) * up + 0.32 * Math.sin(c.engine.time * 1.1 + i) * up; mk.s = (1 + 0.16 * v.glow) * (1 - 0.6 * v.sink) * (1 - 0.5 * pv); if (d.bonus === 'high') base.j('flag' + i).ry = Math.atan2(-U.uWind.value.y, U.uWind.value.x) - yaws[i] + Math.sin(c.engine.time * 0.7 + i) * 0.22;
+        v.glow = damp(v.glow, Math.max(n, hov, pv), 10, dt); { const w = Math.max(wakeOf(i), pv, hov, k > 0 ? 1 : 0); v.wake = damp(v.wake, w, w > v.wake ? 5 : 2, dt); } v.sel = damp(v.sel, k > 0 || (n > 0.9 && !!o?.want && o.cost > 0) ? 1 : 0, 9, dt); v.k = k < v.k - 0.02 ? k : damp(v.k, k, 18, dt); v.sink = damp(v.sink, t || pv || k > 0 ? 1 : 0, 11, dt); /* the plus makes way for what is coming */
+        const mk = base.j('m' + i); const up = v.wake * (1 - v.sink), bob = Math.sin(c.engine.time * 2.6 + i * 1.7); mk.y = -v.sink * 0.3 + up * ((path ? 0.42 : 0.62) + 0.07 * bob) + v.glow * up * 0.16; mk.rx = up * (1.05 + 0.06 * bob); mk.ry = (path ? 0 : yawTo - yaws[i]) * up + 0.32 * Math.sin(c.engine.time * 1.1 + i) * up; mk.s = (1 + 0.16 * v.glow) * Math.max(0.001, 1 - v.sink); if (d.bonus === 'high') base.j('flag' + i).ry = Math.atan2(-U.uWind.value.y, U.uWind.value.x) - yaws[i] + Math.sin(c.engine.time * 0.7 + i) * 0.22;
         // light
         const idle = t ? 0 : 0.16 + 0.5 * v.wake + night * 0.12, al = Math.max(idle, v.glow * (t ? 0.7 : 1)), live = v.glow;
         if (path) rings.sill(d.x, y, d.z, SILL_X + 0.3, SILL_Z + 0.12, yaws[i], t ? CREAM : GOLD, al, v.k, v.sel, live); else rings.round(d.x, y, d.z, 1.58, t ? CREAM : GOLD, al, v.k, v.sel, live);
@@ -64,9 +64,9 @@ export function createPlots(ctx: ViewCtx): ViewSystem {
         const L = S.lamp, l = c.def.lamp; if (L && l) { const y0 = c.y(l.x, l.z), nl = c.localSlots.some((q) => S.heroes[q]?.nearLamp) && L.cost > 0, step = LAMP_STEPS[L.level], k = L.cost > 0 ? Math.min(1, L.poured / L.cost) : 0; lp.glow = damp(lp.glow, nl ? 1 : k > 0 ? 0.4 : 0, 9, dt); lp.k = k < lp.k - 0.02 ? k : damp(lp.k, k, 18, dt); lp.r = damp(lp.r, L.r, 3, dt);
           if (lp.r > 0.5) rings.light(l.x, y0, l.z, lp.r, SUN, 0.7); if (lp.glow > 0.02) { rings.round(l.x, y0, l.z, 2.3, GOLD, lp.glow, lp.k, lp.glow, 1); if (step && step.r > L.r && nl) rings.range(l.x, y0, l.z, step.r, GOLD, 0.8 * lp.glow, 1, 0.8); } }
       }
-      base.update(); st.forEach((v, i) => { const r = 1 - v.wake; base.tag('base' + i, r); base.tag('m' + i, r); }); coins.count = nc; coins.instanceMatrix.needsUpdate = nc > 0; rings.flush();
+      base.update(); st.forEach((v, i) => { const r = 1 - v.wake; base.tag('base' + i, r); base.tag('m' + i, r); }); coins.count = nc; coins.visible = nc > 0; if (nc) { coins.instanceMatrix.clearUpdateRanges(); coins.instanceMatrix.addUpdateRange(0, nc * 16); coins.instanceMatrix.needsUpdate = true; } rings.flush();
     },
-    warm() { ghosts[0].show(ctx.state.unlocked[0] ?? 'watch', 1, 0, -60, 0, 0); return []; },   // cleared by the next update
+    warm() { ghosts[0].show(ctx.state.unlocked[0] ?? 'watch', 1, 0, -60, 0, 0); const w = new THREE.InstancedMesh(trinket('coin'), uberMaterial(), 1); w.castShadow = w.receiveShadow = true; w.setMatrixAt(0, m.identity()); return [w]; },   // cleared by the next update
     dispose() { base.dispose(); base.d.solid.dispose(); coins.removeFromParent(); coins.dispose(); rings.dispose(); for (const g of ghosts) { g.dispose(); g.group.removeFromParent(); } plotUi.preview = plotUi.preview2 = null; plotUi.hover = -1; },
   };
 }

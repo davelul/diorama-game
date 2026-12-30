@@ -20,7 +20,7 @@ function crossbow(b: Make, k: number, tier: number): void {
 function animBow(r: Rig, f: Frame, tier: number): void {
   const load = f.shot < 0.06 ? 0 : ease((f.shot - 0.1) / Math.max(0.14, f.period * 0.55)), rec = kick(f.shot, 0.02, 0.07), a = r.j('arrow'), bl = r.j('barrel'), s = r.j('str');
   r.j('turret').ry = f.aim + f.dis * wob(f.t, 2) * 0.5; bl.rx = -f.pitch + droop(f) * 0.42 - rec * 0.2 + f.ant * 0.05; bl.z = -rec * 0.2 - f.ant * 0.07; bl.sy = 1 + rec * 0.12;
-  const D = 0.62 * (load + f.ant * 0.12); s.sy = 0.04 + (load + f.ant * 0.12) * 0.96; a.z = 0.3 - D; a.s = f.shot < 0.14 ? 0.001 : back((f.shot - 0.14) / 0.16, 2.6); a.rz = (1 - clamp01((f.shot - 0.14) / 0.2)) * 5;
+  const D = 0.62 * (load + f.ant * 0.12); s.ly = 0.04 + (load + f.ant * 0.12) * 0.96; a.z = 0.3 - D; a.s = f.shot < 0.14 ? 0.001 : back((f.shot - 0.14) / 0.16, 2.6); a.rz = (1 - clamp01((f.shot - 0.14) / 0.2)) * 5;
   for (let q = 0; q < tier; q++) { const l = r.j('limbs' + (q || '')); l.rx = boing(f.shot, 9, 9) * 0.22 * (f.shot < 1 ? 1 : 0); l.sy = 1; l.z = -0.05 * load; }
 }
 
@@ -59,7 +59,7 @@ export const watch: Build = (b, v) => {
       b.part('hood', [0, 1.5, -0.66], () => { b.sheet(GREEN, 8, 4, (u, w) => { const x = (u - 0.5) * 2; return [x * 0.92, 0.32 * (1 - x * x) - w * 0.16 * (1 - x * x * 0.3) - Math.abs(x) ** 3 * 0.34 - Math.max(0, w - 0.8) * 0.5, -0.4 + w * 1.35]; }, { fl: (_u, w) => w * 0.1, len: [2, 1.4] }); b.at([0.0, 0.32, -0.36], () => leafSheet(b, cloth('#8fe070', 0.6), 0.6, 0.34, 0.9), [-0.9, Math.PI - 0.4, 0]); });
     }), undefined, KT); }));
     b.at([-0.85, H + 0.1, -0.62], () => b.drop(4, () => pole(b, CREAM, [0, 0, 0], 2.5, 1.0, 0.54, true)));
-    return (r, f, fx) => { void fx; const load = f.shot < 0.08 ? 0 : ease((f.shot - 0.25) / Math.max(0.25, f.period * 0.6)), k = kick(f.shot, 0.025, 0.14), bl = r.j('barrel'), n = r.j('needle'); r.j('turret').ry = f.aim + f.dis * wob(f.t, 2) * 0.3; bl.rx = -f.pitch + droop(f) * 0.32 - k * 0.24 + f.ant * 0.03 * Math.sin(f.t * 50) * 0; bl.z = -k * 0.42 - f.ant * 0.1; r.j('str').sy = 0.04 + load * 0.96; r.j('limbs').rx = f.shot < 0.8 ? boing(f.shot, 7, 8) * 0.26 : 0; n.z = 0.42 - load * 0.6; n.s = f.shot < 0.35 ? 0.001 : back((f.shot - 0.35) / 0.25, 2.2); const h = r.j('hood'); h.rx = -k * 0.25 + 0.03 * Math.sin(f.t * 1.3) + droop(f) * 0.3; h.sy = 1 - k * 0.15; };
+    return (r, f, fx) => { void fx; const load = f.shot < 0.08 ? 0 : ease((f.shot - 0.25) / Math.max(0.25, f.period * 0.6)), k = kick(f.shot, 0.025, 0.14), bl = r.j('barrel'), n = r.j('needle'); r.j('turret').ry = f.aim + f.dis * wob(f.t, 2) * 0.3; bl.rx = -f.pitch + droop(f) * 0.32 - k * 0.24 + f.ant * 0.03 * Math.sin(f.t * 50) * 0; bl.z = -k * 0.42 - f.ant * 0.1; r.j('str').ly = 0.04 + load * 0.96; r.j('limbs').rx = f.shot < 0.8 ? boing(f.shot, 7, 8) * 0.26 : 0; n.z = 0.42 - load * 0.6; n.s = f.shot < 0.35 ? 0.001 : back((f.shot - 0.35) / 0.25, 2.2); const h = r.j('hood'); h.rx = -k * 0.25 + 0.03 * Math.sin(f.t * 1.3) + droop(f) * 0.3; h.sy = 1 - k * 0.15; };
   }
   // ---- Pincushion
   stand(b, 5, M.red, M.pine); b.at([0, 0.43, 0], () => b.drop(1, () => reel(b, 0, 0.86, 0.95, M.lGreen, M.pine, 0.78)));

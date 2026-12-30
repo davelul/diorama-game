@@ -36,7 +36,7 @@ export function design(type: TowerId, v: Variant): Design {
 export function finish(b: Make, key: string, type: TowerId, v: Variant, anim: Anim): Design { const f = b.finish(); return { key, type, v, solid: f.solid, glass: f.glass, joints: b.joints, anchors: b.anchors, anim, height: f.height, tris: f.tris, maxDrop: Math.max(...b.joints.map((j) => j.drop)), light: b.light, ms: 0 }; }
 export const hasDesign = (type: TowerId, v: Variant): boolean => cache.has(type + v + detail.name);
 
-export class Pose { x = 0; y = 0; z = 0; rx = 0; ry = 0; rz = 0; /** uniform scale */ s = 1; /** … times this along y, and the inverse root of it across: volume stays */ sy = 1; reset(): void { this.x = this.y = this.z = this.rx = this.ry = this.rz = 0; this.s = this.sy = 1; } }
+export class Pose { x = 0; y = 0; z = 0; rx = 0; ry = 0; rz = 0; /** uniform scale */ s = 1; /** … times this along y, and the inverse root of it across: volume stays */ sy = 1; /** … and this along y alone: strings, bars, columns of liquid */ ly = 1; reset(): void { this.x = this.y = this.z = this.rx = this.ry = this.rz = 0; this.s = this.sy = this.ly = 1; } }
 class RigSkeleton extends THREE.Skeleton { constructor(tex: THREE.DataTexture, m: Float32Array) { super([], []); this.boneTexture = tex; this.boneMatrices = m; } override update(): void { /* the rig writes the matrices */ } override computeBoneTexture(): this { return this; } }
 const _m = new THREE.Matrix4(), _l = new THREE.Matrix4(), _g = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), NOP = new Pose();
 /** a struck spring: 0 → overshoots → 0; n = swings per second */
@@ -74,7 +74,7 @@ export class Rig {
     const g = this.gone, fold = g >= 0 && !this.wreck; if (fold) { const u = g / FOLD_T; if (u < 0.2) { gy = 1 + 0.12 * Math.sin((u / 0.2) * Math.PI * 0.5); gx = 1 - 0.06 * (u / 0.2); } else { const w = Math.min(1, (u - 0.2) / 0.8), e = w * w * (3 - 2 * w); gy = 1.12 - 1.1 * e; gx = 0.94 + 0.2 * Math.sin(e * Math.PI) - Math.max(0, w - 0.78) * 4.2; gr = e * 3.6; } gx = Math.max(0.001, gx); gy = Math.max(0.001, gy); }
     const whole = gy !== 1 || gx !== 1 || gr !== 0 || this.lean !== 0 || this.shake !== 0; if (whole) { _q.setFromEuler(_e.set(0, gr, 0)); if (this.lean) { const c = Math.cos(this.leanDir), n = Math.sin(this.leanDir); _q.premultiply(_q2.setFromAxisAngle(_p.set(c, 0, -n), this.lean)); _p.set(n * this.lean * 0.4 + this.shake, Math.abs(this.lean) * 0.55, c * this.lean * 0.4); } else _p.set(this.shake, 0, 0); _g.compose(_p, _q, _s.set(gx, gy, gx)); }
     for (let i = 1; i < J.length; i++) {
-      const d = J[i], p = this.poses[i], w = this.world[i]; let x = p.x, y = p.y, z = p.z, rx = p.rx, ry = p.ry, rz = p.rz, sy = p.s * p.sy, sx = p.sy === 1 ? p.s : p.s / Math.sqrt(Math.max(0.05, p.sy));
+      const d = J[i], p = this.poses[i], w = this.world[i]; let x = p.x, y = p.y, z = p.z, rx = p.rx, ry = p.ry, rz = p.rz, sy = p.s * p.sy * p.ly, sx = p.sy === 1 ? p.s : p.s / Math.sqrt(Math.max(0.05, p.sy));
       if (d.drop >= 0) {
         if (busy && up) { const u = (a - 0.03 * d.drop) / 0.3, k = u <= 0 ? 0.35 : 0.35 + 0.65 * back(u, 2.6); sx *= k; sy *= k; ry += (1 - Math.min(1, Math.max(0, u))) * (i % 2 ? 0.9 : -0.9) * +(d.drop > 0); }
         else if (busy) {

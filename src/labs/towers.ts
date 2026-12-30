@@ -22,7 +22,7 @@ interface Item { type: TowerId; v: Variant; x: number; z: number }
 function layout(p: URLSearchParams): Item[] {
   const o: Item[] = [], list = (p.get('types') ?? p.get('type') ?? 'watch').split(',') as TowerId[];
   if (p.get('show') === 'all') TOWER_IDS.forEach((t, i) => { for (let v = 1; v <= 5; v++) o.push({ type: t, v: v as Variant, x: (v - 3) * 3.7 + (i % 2 ? 9.9 : -9.9), z: (Math.floor(i / 2) - 2) * 5.6 }); });
-  else if (p.get('level')) o.push({ type: list[0], v: L[p.get('level')!], x: 0, z: 0 });
+  else if (p.get('level')) list.forEach((type, i) => o.push({ type, v: L[p.get('level')!], x: (i % 5 - (Math.min(5, list.length) - 1) / 2) * 4.2, z: (Math.floor(i / 5) - (Math.ceil(list.length / 5) - 1) / 2) * 5.5 }));
   else list.forEach((type, r) => { for (let v = 1; v <= 5; v++) o.push({ type, v: v as Variant, x: (v - 3) * (type === 'pins' ? 4.4 : 3.5), z: (r - (list.length - 1) / 2) * 5.5 }); });
   return o;
 }

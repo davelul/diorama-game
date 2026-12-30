@@ -8,7 +8,7 @@ import { vfxSettings } from '../fx/common';
 /** ribbons. BEAM and WIDEBEAM: colour = rim, white-hot core · ARC lightning · SMOKE a curl that breaks into holes · DASH marching strokes · RAINBOW · THREAD silk, goo (thick) */
 export const R = { BEAM: 0, ARC: 1, SMOKE: 2, DASH: 3, RAINBOW: 4, THREAD: 5, WIDEBEAM: 6 } as const;
 /** pictures. All face the camera except RING, SCORCH and BLOB, which lie on the ground */
-export const Q = { GLOW: 0, FLARE: 1, BURST: 2, NOTE: 3, PUFF: 4, SCORCH: 5, STAR: 6, ZZZ: 7, SPARK: 8, MOTE: 9, RING: 10, FLAKE: 11, HEART: 12, BLOB: 13, PETAL: 14, SWIRL: 15, HALO: 16 } as const;
+export const Q = { GLOW: 0, FLARE: 1, BURST: 2, NOTE: 3, PUFF: 4, SCORCH: 5, STAR: 6, ZZZ: 7, SPARK: 8, MOTE: 9, RING: 10, FLAKE: 11, HEART: 12, BLOB: 13, PETAL: 14, SWIRL: 15, HALO: 16, WEB: 17 } as const;
 type V = { x: number; y: number; z: number };
 const MAXR = 260, MAXQ = 480, SEG = 22;
 
@@ -75,7 +75,8 @@ void main(){
   else if (k == 12) { vec2 p = vUv*1.22 + vec2(0., -.10); float q = dot(p, p) - 1., s = q*q*q - p.x*p.x*p.y*p.y*p.y; al = (1. - celStep(0., s, .01))*min(I, 1.); c = mix(c, c*1.3 + .12, in_(.13, length(vUv - vec2(-.38, .36)))); }
   else if (k == 13) { float n = texture2D(tBrush, vUv*.3 + sd).r; al = in_(.62 + .36*n, d)*min(I, 1.); c = celPaint(c, 1., 1.)*(1. + .3*in_(.16, length(vUv - vec2(-.25, .28)))); }
   else if (k == 14) { float s = length(vec2(vUv.x*1.9, vUv.y)) - .9; al = (1. - celStep(0., s, .01))*min(I, 1.); c = celPaint(c, step(0., vUv.x + .1), .5); }
-  else if (k == 16) { float a = atan(vUv.y, vUv.x)/6.2831853*sd, i = mod(floor(a), 2.), f = abs(fract(a) - .5)*2., len = i < .5 ? 1. : .74; float w = 1. - celStep(.72*(1. - .35*d/len), f, .02); al = max(w*in_(len*.97, d), in_(.36, d))*(d < .36 ? 1. : .75)*I; }
+  else if (k == 17) { float q = .7854, a = atan(vUv.y, vUv.x) + sd, b = abs(mod(a + q*.5, q) - q*.5), r = d*(1. + .5*b/(q*.5)), g = (abs(fract(r*3.1 - .1) - .5) - .0)/3.1; g = .16 - g; al = in_(.034, min(d*sin(b), g))*in_(1.0, r)*min(I, 1.); }
+  else if (k == 16) { float a = atan(vUv.y, vUv.x)/6.2831853*sd, i = mod(floor(a), 2.), f = abs(fract(a) - .5)*2., len = i < .5 ? 1. : .74; float w = 1. - celStep(.86*(1. - .86*d/len), f, .02); al = max(w*in_(len*.97, d), in_(.36, d))*(d < .36 ? 1. : .75)*I; }
   else { float a = atan(vUv.y, vUv.x), s = sin(a + d*13. - uTime*7.); al = celStep(.15, s, .02)*in_(.95, d)*celStep(.12, d, .02)*min(I, 1.); }
   if (al < .004) discard; gl_FragColor = vec4(c*al, al);
 }`;
