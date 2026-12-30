@@ -1,4 +1,4 @@
-/** Ten bridges and two landing stages. Everything that hangs is one mesh with one shader: it swings in the wind and gives under the feet of whoever crosses. */
+/** Ten bridges. Everything that hangs is one mesh with one shader: it swings in the wind and gives under the feet of whoever crosses. */
 import * as THREE from 'three';
 import { patchMaterial, depthMaterialFor } from '@/render/patch';
 import { Batch, ball, beam, box, kitSolid, lantern, lathe, plank, rope, tube, type Built, type V3 } from './kit';
@@ -37,17 +37,8 @@ function anchors(b: Batch, k: Deck, i: number): void {
     if (road && (i + (e > 0 ? 1 : 0)) % 2 === 0) { const s = e, p = at(k, e * (k.half + 0.42), s * (W / 2 + 0.13), hp - 0.02); b.at(p, yawOf(k) + (s > 0 ? Math.PI : 0), () => { b.add(tube([[0, -0.1, 0], [0, 0.0, 0.2], [0, 0.02, 0.36]], 0.018, { around: 5 }), 'brass'); lantern(b, { at: [0, 0.0, 0.36], kind: 'hang', swing: true, light: 1.15 }); }); }
   }
 }
-/** landing stage: stout, dry, does not move */
-function stage(b: Batch, k: Deck): void {
-  const R = b.rng, L = k.half * 2 + 0.7, u0 = -k.half, n = Math.round(L / 0.3); for (let j = 0; j < n; j++) { const u = u0 + ((j + 0.5) / n) * L; b.add(plank(k.w + R.range(-0.05, 0.12), 0.28, 0.09, { rng: R }), 'wood', { at: at(k, u, 0, -0.045), rot: [0, yawOf(k) + Math.PI / 2 + R.range(-0.01, 0.01), 0], color: WOODS[(j * 3) % 5] }); }
-  for (const v of [-1.5, 0, 1.5]) b.add(beam(at(k, u0 + 0.05, v, -0.2), at(k, u0 + L, v, -0.2), 0.16, 0.2), 'wood.dark'); for (const u of [u0 + 0.35, u0 + L * 0.55]) b.add(beam(at(k, u, -1.8, -0.4), at(k, u, 1.8, -0.4), 0.18, 0.2), 'wood.dark');
-  // braces back to the rock
-  for (const v of [-1.3, 1.3]) { b.add(beam(at(k, u0 + 0.45, v, -0.45), at(k, k.half + 0.5, v * 0.9, -2.2), 0.15), 'wood.dark'); b.add(beam(at(k, u0 + 1.5, v, -0.45), at(k, k.half + 0.35, v * 0.9, -1.55), 0.12), 'wood.dark'); }
-  for (const s of [-1, 1]) for (const u of [u0 + 0.12, u0 + L * 0.62]) { const p = at(k, u, s * (k.w / 2 + 0.02), 0); b.add(lathe([[0.1, -0.5], [0.1, 0.86], [0.13, 0.9], [0.13, 0.98], [0.05, 1.08], [0, 1.1]], 9), 'wood.dark', { at: p }); } for (const s of [-1, 1]) { b.add(rope(at(k, u0 + 0.12, s * (k.w / 2 + 0.02), 0.82), at(k, u0 + L * 0.62, s * (k.w / 2 + 0.02), 0.82), 0.04, 0.12), 'rope'); }
-}
-
 export interface Bridges { group: THREE.Group; still(b: Batch): void; dispose(): void }
-/** posts and stages go into the level's big batch, the hanging part gets its own mesh */
+/** posts go into the level's big batch, the hanging part gets its own mesh */
 export function buildBridges(): Bridges {
   const b = new Batch({ seed: 'bridges', ground: null, ao: 0.7 }); DECKS.forEach((k, i) => { if (k.bridge) hanging(b, k, i); }); const built: Built = b.build(), mesh = built.group.children[0] as THREE.Mesh, g = mesh.geometry;
   // where each vertex hangs: along 0..1, sideways, above the planks, which bridge
@@ -61,5 +52,5 @@ export function buildBridges(): Bridges {
       for (int i = 0; i < 8; i++) { vec4 w = uBend[i]; if (w.w <= 0.0) continue; vec2 d = position.xz - w.xz; float k = exp(-dot(d, d)/mix(1.1, 0.8, loose))*step(abs(position.y - w.y), 2.0)*min(1.0, e*2.5); transformed.y -= k*mix(0.035, 0.06, loose)*(1.0 + 0.35*sin(uTime*11.0 + float(i)))*(1.0 - 0.6*clamp(aHang.z, 0.0, 1.0)); }` });
   mat.name = 'cloudbridge'; mat.userData.sways = true; const src = kitSolid(); (mat as unknown as { defaultAttributeValues: object }).defaultAttributeValues = (src as unknown as { defaultAttributeValues: object }).defaultAttributeValues; mat.onBeforeRender = src.onBeforeRender;
   mesh.material = mat; const dm = depthMaterialFor(mat); (dm as unknown as { defaultAttributeValues: object }).defaultAttributeValues = (mat as unknown as { defaultAttributeValues: object }).defaultAttributeValues; mesh.customDepthMaterial = dm; mesh.name = 'bridges';
-  return { group: built.group, still(q) { DECKS.forEach((k, i) => { if (k.bridge) anchors(q, k, i); else stage(q, k); }); }, dispose() { built.dispose(); mat.dispose(); dm.dispose(); } };
+  return { group: built.group, still(q) { DECKS.forEach((k, i) => { if (k.bridge) anchors(q, k, i); }); }, dispose() { built.dispose(); mat.dispose(); dm.dispose(); } };
 }

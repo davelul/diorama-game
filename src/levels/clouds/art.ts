@@ -20,6 +20,7 @@ import { buildIsles } from './isles';
 import { CloudSea } from './sea';
 import { dock } from './dock';
 import { flight } from './flight';
+import { gates as placed } from './gates';
 import { planting, roots, useRims } from './green';
 
 /** `?craft=sea,isles` builds only those crafts, for quick looks at the bench */
@@ -53,9 +54,10 @@ export const buildArt: ArtBuilder = ({ def, rng, engine }) => {
   // the cloud makes room: gaps to see the chart through, hollows round the things that would drown
   sea.wells[0].set(9.8, 1.6, 2.4, 1); sea.wells[1].set(-7.5, 8.9, 1.6, 0.9); sea.wells[2].set(-10.4, -11.6, 2.2, 1); sea.wells[3].set(11.4, -13.4, 2.2, 1);
   if (import.meta.env.DEV) console.info(`[v] clouds built in ${(performance.now() - T0).toFixed(0)} ms, batch ${(built.tris / 1000).toFixed(0)}k, rock ${(isles.tris / 1000).toFixed(0)}k`); void LAMP; void POND_Y;
+  const gates = placed(engine, def); group.add(gates.group); off.push(() => gates.dispose());
   let frames = 0; const list = import.meta.env.DEV && typeof location !== 'undefined' && /programs|part=/.test(location.search);
   return {
-    group, atmosphere: HOURS, wind: { dir: 70, strength: 0.42, gust: 0.45 },
+    group, gates, atmosphere: HOURS, wind: { dir: 70, strength: 0.42, gust: 0.45 },
     update(dt, t, _day, night) { if (list && ++frames === 4) console.info('[v] programs ' + (engine.renderer.info.programs ?? []).map((p) => p.name).join(' ')); obs?.update(dt, t, night); storm.update(dt, t, night); drowned.update(dt, t, night, lamp.power); sea.thin = night; sea.update(dt); base?.update(t, night); built.update(dt, t, night); falls?.update(dt, t); geese.update(t, night); lamp.update(dt, t, night); },
     onMech(i, phase, p) { if (i !== 0) return; storm.phase = phase; storm.p = p; },
     onLamp(hp, age) { lamp.set(hp, age); },

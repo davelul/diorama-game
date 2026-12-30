@@ -1,7 +1,7 @@
 /** The inhabited part: harbour office for ships that never touch water, a shepherd who counts for a living, the post, and a bench with a view of the weather. */
 import { Batch, barrel, beam, bench, box, bunting, cyl, crate, flag, house, lantern, laundry, lathe, plank, ring, rope, sack, sheet, tube, type V2, type V3 } from './kit';
 import { lerp } from '@/core/math';
-import { DECKS, ISLETS, PLACES, POND_Y, deckY, ground } from './land';
+import { ISLETS, PLACES, POND_Y, ground } from './land';
 import { sheepOne } from './life';
 import type { Signs } from './signs';
 
@@ -16,10 +16,8 @@ export function dock(b: Batch, S: Signs): void {
     bench(b, { at: [0.55, 0.0, O.hz + 0.32], w: 0.95, color: '#f1e2c6' });
   });
   // mail waiting for wind
-  b.at([-19.7, ground(-19.7, -10.35), -10.35], 0.25, () => { crate(b, { at: [0, 0, 0], w: 0.7, h: 0.5 }); crate(b, { at: [0.08, 0.5, 0.02], w: 0.5, h: 0.38, rot: 0.3 }); sack(b, { at: [0.72, 0, 0.12], h: 0.6 }); sack(b, { at: [0.62, 0, 0.56], h: 0.5, rot: 1 }); barrel(b, { at: [-0.72, 0, 0.1], h: 0.72 }); });
-  flag(b, { at: [-14.5, ground(-14.5, -5.5), -5.5], h: 3.6, w: 1.15, fh: 0.62, kind: 'swallow', color: '#f0745a', color2: '#f7ecd8', pattern: 'stripe' });
-  // piers: posts with knobs, lamps at the end where the visitors come in
-  for (const k of DECKS) if (k.pier) { const sx = k.uz, sz = -k.ux; for (const s of [-1, 1]) for (const t of [0.06, 0.5, 0.94]) { const u = (t - 0.5) * 2 * k.half, x = k.x + k.ux * u + sx * s * (k.w / 2 - 0.05), z = k.z + k.uz * u + sz * s * (k.w / 2 - 0.05), Y = deckY(k, t); b.add(cyl(0.075, 0.085, 1.5, 9), 'wood.dark', { at: [x, Y - 0.6, z] }); b.add(lathe([[0.1, 0], [0.11, 0.03], [0.05, 0.08], [0.08, 0.15], [0.05, 0.22], [0, 0.24]], 12), 'brass.polished', { at: [x, Y + 0.88, z] }); } for (const s of [-1, 1]) { const q = (t: number, h: number): V3 => { const u = (t - 0.5) * 2 * k.half; return [k.x + k.ux * u + sx * s * (k.w / 2 - 0.05), deckY(k, t) + h, k.z + k.uz * u + sz * s * (k.w / 2 - 0.05)]; }; for (const [a, c] of [[0.06, 0.5], [0.5, 0.94]]) b.add(rope(q(a, 0.8), q(c, 0.8), 0.026, 0.16), 'rope'); } }
+  b.at([-18.8, ground(-18.8, -12.0), -12.0], 0.25, () => { crate(b, { at: [0, 0, 0], w: 0.7, h: 0.5 }); crate(b, { at: [0.08, 0.5, 0.02], w: 0.5, h: 0.38, rot: 0.3 }); sack(b, { at: [0.72, 0, 0.12], h: 0.6 }); sack(b, { at: [0.62, 0, 0.56], h: 0.5, rot: 1 }); barrel(b, { at: [-0.72, 0, 0.1], h: 0.72 }); });
+  flag(b, { at: [-25.9, ground(-25.9, -4.6), -4.6], h: 3.6, w: 1.15, fh: 0.62, kind: 'swallow', color: '#f0745a', color2: '#f7ecd8', pattern: 'stripe' });
   // ---- the shepherd's hut on wheels, because the island is small but one can dream
   const H = PLACES.shed, hy = ground(H.x, H.z); b.at([H.x, hy, H.z], H.rot, () => {
     const W = H.hx * 2 - 0.25, D = H.hz * 2 - 0.3; for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.at([sx * (W / 2 - 0.28), 0.27, sz * (D / 2 + 0.02)], 0, () => { b.add(ring(0.25, 0.035, 22, 6).rot(PI / 2, 0, 0), 'iron'); b.add(cyl(0.06, 0.06, 0.1, 10).move(0, -0.05, 0).rot(PI / 2, 0, 0), 'wood.dark'); for (let i = 0; i < 4; i++) b.add(cyl(0.02, 0.02, 0.48, 5).move(0, -0.24, 0).rot(0, 0, (i / 4) * PI), 'wood', {}); });
