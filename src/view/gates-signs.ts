@@ -27,7 +27,7 @@ function picture(id: EnemyId): Promise<HTMLImageElement> {
 export class Signs {
   readonly mesh: THREE.InstancedMesh | THREE.Mesh; private readonly cv = document.createElement('canvas'); private readonly tex: THREE.CanvasTexture; private readonly state = { value: Array.from({ length: MAX_GATES }, () => new THREE.Vector4()) };
   private readonly said: string[] = []; private gone = false;
-  /** size now, shift right and down, how far it is drawn in front of what stands there */ private readonly size = { value: Array.from({ length: MAX_GATES }, () => new THREE.Vector4(1, 0, 0, 0)) };
+  /** size now, shift right and down, how far it is drawn in front of what stands there */ private readonly size = { value: Array.from({ length: MAX_GATES }, () => new THREE.Vector4(1, 0, 0, 0.7)) };
   private readonly grow: Growth[]; private readonly wide: number[]; /** height of its smallest count, units */ private readonly tall: number[];
   /** at: where the card's nail is, world space; yaw: the way the audience sits; rooms: how each may grow */
   constructor(private readonly at: (THREE.Vector3 | null)[], private readonly yaw: number, private readonly rooms: (Room | null)[] = []) {
@@ -40,7 +40,7 @@ export class Signs {
         void main(){ int i = int(iAt.w + 0.5); vec4 S = uSign[i]; float a = 0.05 * sin(uTime * 1.7 + iAt.w * 2.1) * S.x + S.y; vec4 G = uSize[i]; vec2 p = position.xy * G.x; p = (vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a)) + vec2(G.y, -G.z)) * S.x;
           /* leans back so that it can be read from the seats */ float ly = p.y * ${NOTICE_DOWN}, lz = -p.y * ${NOTICE_LEAN} + 0.12; vec3 w = iAt.xyz + vec3(uYaw.y * p.x + uYaw.x * lz, ly, -uYaw.x * p.x + uYaw.y * lz);
           vUv = (uv + vec2(float(i % ${COLS}), float(${ROWS} - 1 - i / ${COLS}))) / vec2(${COLS}.0, ${ROWS}.0); vH = uv.y; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
-          /* a grown card hangs lower than its post is tall: it still lies on top */ vec4 q = projectionMatrix * viewMatrix * vec4(w + normalize(cameraPosition - w) * G.w, 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }`,
+          /* it lies on top of the grass and stones around it, also when it hangs lower than its post is tall */ vec4 q = projectionMatrix * viewMatrix * vec4(w + normalize(cameraPosition - w) * G.w, 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }`,
       fragmentShader: /* glsl */`uniform sampler2D uMap; uniform float uNight; varying vec2 vUv; varying float vH; void main(){ vec4 t = texture2D(uMap, vUv); if (t.a < 0.5) discard; gl_FragColor = vec4(t.rgb / max(t.a, 0.01) * mix(vec3(0.98, 0.97, 0.95), vec3(0.62, 0.60, 0.74), uNight) * (0.93 + 0.07 * vH), 1.0); }` });
     m.userData.ink = 0; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.name = 'gates:signs'; this.mesh.visible = false; this.mesh.userData.card = (i: number, cam: THREE.Camera) => this.card(i, cam);
   }
@@ -49,7 +49,7 @@ export class Signs {
   /** Far away the cards are drawn larger, so that a count is never less than READABLE pixels tall, as far as there is room. `high`: height of the picture in CSS pixels. */
   fit(cam: THREE.PerspectiveCamera, high: number): void {
     const e = cam.matrixWorldInverse.elements, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), lean = Math.abs(e[1] * sy * NOTICE_LEAN - e[5] * NOTICE_DOWN + e[9] * cy * NOTICE_LEAN);
-    for (let i = 0; i < this.at.length; i++) { const p = this.at[i], g = this.grow[i]; if (!p || !this.state.value[i].x) continue; const far = -v.copy(p).applyMatrix4(cam.matrixWorldInverse).z, px = far > 0.1 ? (this.tall[i] * lean * cam.projectionMatrix.elements[5] * high) / (2 * far) : READABLE, k = Math.min(g.k, Math.max(1, READABLE / Math.max(1, px))); this.size.value[i].set(k, g.x * (1 - k), g.y * (1 - k), (k - 1) * 2.2); }
+    for (let i = 0; i < this.at.length; i++) { const p = this.at[i], g = this.grow[i]; if (!p || !this.state.value[i].x) continue; const far = -v.copy(p).applyMatrix4(cam.matrixWorldInverse).z, px = far > 0.1 ? (this.tall[i] * lean * cam.projectionMatrix.elements[5] * high) / (2 * far) : READABLE, k = Math.min(g.k, Math.max(1, READABLE / Math.max(1, px))); this.size.value[i].set(k, g.x * (1 - k), g.y * (1 - k), 0.7 + (k - 1) * 2.2); }
   }
   /** where card i is on screen (as it hangs when it has come to rest), null if the gate has none */
   card(i: number, cam: THREE.Camera): CardOnScreen | null {
