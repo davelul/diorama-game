@@ -5,7 +5,7 @@
 .tr { position: absolute; right: calc(var(--edge) + var(--sa-r)); top: calc(var(--edge) + var(--sa-t)); display: grid; justify-items: end; gap: .5rem; width: max-content; min-width: 18.25rem; max-width: 22rem; }
 .tc { position: absolute; left: 0; right: 0; top: calc(var(--edge) + var(--sa-t)); display: grid; justify-items: center; }
 .bl { position: absolute; left: calc(var(--edge) + var(--sa-l)); bottom: calc(var(--edge) + var(--sa-b)); }
-.v-covered .overlayer { visibility: hidden; }
+.v-covered .overlayer, .v-covered .hud > * { visibility: hidden; }
 
 /* ---------- the Lamp ---------- */
 .lampbox { position: relative; display: grid; grid-template-columns: 3.625rem 11.5rem; column-gap: .375rem; align-items: end; }
