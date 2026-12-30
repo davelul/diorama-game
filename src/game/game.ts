@@ -65,7 +65,7 @@ export class Game {
   // ---------------------------------------------------------------- starting
   private async start(req: RunRequest): Promise<void> {
     if (this.loading) return; this.loading = true; const me = ++this.token;
-    this.flow.close(); const load = this.ui.loading({ levelId: req.setup.levelId });
+    this.flow.close(); audio.prepare(req.setup.levelId); const load = this.ui.loading({ levelId: req.setup.levelId });
     try {
       this.endRun(); await breathe(); const def = await loadDef(req.setup.levelId); load.def(def); this.show.clear();
       const session = new LocalSession(req.setup, def, req.localSlots);
@@ -78,7 +78,7 @@ export class Game {
   }
   /** Host and guests alike; may also interrupt a run when rejoining. */
   private async launch(l: NetLaunch): Promise<void> {
-    const me = ++this.token; this.flow.close(); const load = this.ui.loading({ levelId: l.setup.levelId });
+    const me = ++this.token; this.flow.close(); audio.prepare(l.setup.levelId); const load = this.ui.loading({ levelId: l.setup.levelId });
     try {
       this.endRun(); await breathe(); const def = await loadDef(l.setup.levelId); load.def(def); l.progress(0.1); this.show.clear();
       const session = l.createSession(def);
