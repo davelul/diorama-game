@@ -16,11 +16,26 @@ Code is the source of truth: numbers and words in `src/content/*`, behaviour in 
 - **Stars**: 1 won · 2 Lamp ≥ 60 % · 3 Lamp whole at the end (mending it back counts).
 - **Endless**: the roster laps, health grows 13 % per wave after the last regular one, bosses come back in greater numbers. The night breathes between about 0.61 and 0.89 and never ends.
 - **Daily**: diorama, two mutators and a seed from the date (`dailySpecimen`).
-- **Co-op**: per extra hero +50 % pests, +75 % health (bosses +100 %), +25 % clear bonus. One shared purse.
-- **No waiting for the last one**: when everything is out of the gates and only a few are left, those nobody is hitting hurry (`EF.HURRY`, up to 2.6 ×), and `ready` calls the next wave on top of them.
+- **Co-op**: more to do rather than tougher shells (`company()` in `content/rules.ts`). One shared purse, +25 % clear bonus per extra hero.
+
+  | Figures | Pests | Health of each | Bosses | Pay per pest | |
+  |---|---|---|---|---|---|
+  | 1 | 1 × | 1 × | 1 × | 100 % |  |
+  | 2 | 1.5 × | 1.75 × | 1.7 × | 100 % |  |
+  | 3 | 2.5 × | 2.2 × | 2.7 × | 81 % | two gates at once, 1 thief |
+  | 4 | 3.5 × | 2.8 × | 3.4 × | 72 % | two gates at once, 3 thieves |
+
+  From three on, half of every larger group comes through the next gate at the same moment, and thieves come along from the third wave (from the aurora on, where the cabinet introduces them). On a diorama with a single road, the cove, no second gate can open: pests there have 1.4 × the health of the table instead.
+- **A full board**: with 150 pests in play the gates wait until there is room. Drawing and network are made for 200, and some pests split or breed.
+- **No waiting for the last one**: when everything is out of the gates and only a few are left, those nobody is hitting hurry (`EF.HURRY`, up to 2.6 ×); the last two hurry under fire as well (1.6 ×). `ready` calls the next wave on top of them, with its full bonus, and from that moment `nextWave` shows that wave. A mini-boss that walks slowly (the stag) opens its wave, and half of its company comes after it.
 
 ### Gates
 Pests are born behind the opening at `gate.s` (3 u along the road unless the level says otherwise) and are `EF.INSIDE` until their body has passed it: not to be seen, aimed at, or harmed. For the next 4 u they are `EF.FRESH`: in plain sight, but bows and towers hold their fire. Bosses wait in the dark for the `entrance`, step out, take a bow (`act: 'roar'`) and walk on. The `spawn` event comes when a pest steps out. A `gate` event announces what is coming at the start of a wave and after every longer pause.
+
+**Brisk** (`gate.brisk = { to, mul }`): pests walk `mul` times their pace up to arc length `to`, easing off over the last 6 u; bosses do not. For a road whose first bends would otherwise decide everything. The cove uses it (44 u, 1.75 ×): pests fall at about 40 % of the road there instead of 30 %, and the low road and its tide have something to do.
+
+### Coming late
+Whoever joins during a run (or comes back) gets the picks the others have had, all but one: one more draft in every calm until they have caught up. It is an ordinary `state.draft`; for everybody else `options[slot]` is empty and `picked[slot]` is `''`. It follows from the number of rounds and of charms held, so a change of host does not lose it.
 
 ### Time of day
 `state.day` moves with wave progress and never jumps: 0 morning · 0.25 noon · 0.45 golden hour · 0.55 dusk · 0.7+ night · 0.89 deepest, at the boss · then dawn, reaching 1 about six seconds after victory. Nightcap works from 0.52. Burning Glasses follow `daylight(day)`, except in the light of an improved Lamp.
@@ -99,7 +114,7 @@ Three levels, then one of two branches. `describeTower()` gives the rows for a c
 
 ¹ In beetles, what the wave composer pays. Health × `hpScale` for the wave. Armour is subtracted from every hit; at least 25 % always gets through. *Fine specimens* have 3.4 × health and 4 × bounty, and drop oil; a stag beetle, heavy to begin with, 1.8 × and 2 ×.
 
-**Bosses** announce every heavy move with an `act` (animation) and a `tell` (floor marker, ≥ 0.8 s, with the towers it will stop): *Spider* webs towers and breeds · *Centipede* gets faster as it is hurt, curls at 75/50/25 %, then stampedes, and its tail knocks towers out of true · *Mouse* eats barricades, pockets coins (returned when it falls), tramples · *Hawkmoth* slows towers with dust, dims the lights (range −35 %), dives low enough for ground towers.
+**Bosses** announce every heavy move with an `act` (animation) and a `tell` (floor marker, ≥ 0.8 s, with the towers it will stop): *Spider* webs towers and breeds (never more than two towers in silk at once, and at least 8.5 s between throws, half a second more per further hero; `WEB` in `sim/bosses.ts`) · *Centipede* gets faster as it is hurt, curls at 75/50/25 %, then stampedes, and its tail knocks towers out of true · *Mouse* eats barricades, pockets coins (returned when it falls), tramples · *Hawkmoth* slows towers with dust, dims the lights (range −35 %), dives low enough for ground towers.
 
 Statuses: slows take the strongest; burn stacks three times; poison is the strongest only; hard control fades with repetition (×0.62 each time, reset after 6 s) and bosses take 30 % of it.
 
@@ -119,11 +134,12 @@ The balance assumes:
 - **Hero start** near the first cluster, not at the Lamp.
 - Leave gaps of at least 1.6 u between colliders. Thin railings are fine.
 
-**Mechanisms** (`MechDef`): author numbers for *wave 1 health*. `burst` and `dps` grow with (pest health multiplier)^0.85. Reasonable: burst 20–40, dps 4–12, stun 1.5–2.5 s, slow 0.45–0.6, push 1.5–5 u/s; cooldown 28–45 s, warning ≥ 0.8 s. Bosses take 60 % of a burst and 30 % of a stun. Heroes are never harmed. `buffRate` speeds up heroes and towers inside the shapes. Interact ones are pressed within 2.2 u of `x, z` (`hero.nearMech`). Periodic ones only run during waves, and once ready they *wait* (`mech.waiting`) until pests will be inside their area when they go off; those whose ids differ only in a number at the end (tram, tram2) go together.
+**Mechanisms** (`MechDef`): author numbers for *wave 1 health*. `burst` and `dps` grow with (pest health multiplier)^0.85. Reasonable: burst 20–40, dps 4–12, stun 1.5–2.5 s, slow 0.45–0.6, push 1.5–5 u/s; cooldown 28–45 s, warning ≥ 0.8 s; at most half as much again where only a few pests pass at a time. A mechanism should be worth 10–20 points of win rate to somebody who uses it well (`--mechs`, table below). Bosses take 60 % of a burst and 30 % of a stun. Heroes are never harmed. `buffRate` speeds up heroes and towers inside the shapes. Interact ones are pressed within 2.2 u of `x, z` (`hero.nearMech`). Periodic ones only run during waves, and once ready they *wait* (`mech.waiting`) until pests will be inside their area when they go off (one with a warning longer than 3 s never goes off for a single straggler); those whose ids differ only in a number at the end (tram, tram2) go together.
 
 ## 9. Balance tools
 ```
 node tools/balance.mjs --levels cove,mill --seeds 8           win rate, stars, Lamp, minutes, purse, hero share, where pests fall, share of the mechanisms
+node tools/balance.mjs --mechs --diff infestation --seeds 24     what every mechanism is worth: the same evenings with and without it
 node tools/balance.mjs --levels garden --waves --towers --leaks   where it hurts, and what does the work
 node tools/balance.mjs --fit --levels garden --seeds 8 --write    set `tune` so that Proper is fair on the real layout
 node tools/balance.mjs --lint                                 what heroes and towers can reach on the real layouts, and a walk to every plot looking for snags (`!` = fix it)
@@ -136,29 +152,52 @@ node tools/balance.mjs --value one,lamp --tune 1.0 --alltowers   the same whole 
 Bots play whole runs in worker threads by the same rules as everyone. `*` marks real layouts; the rest use stand-ins. *Competent* spends well (the Lamp included), goes where it is needed, uses abilities and mechanisms, shakes towers free, chases thieves, calls waves early when the last one was easy. *Mediocre* reacts slowly, builds at random-ish and forgets abilities. *Passive* builds one watchtower and stands beside it. Targets on Proper: competent wins 85–90 % (95 % in the cove), mediocre about 50 %, passive under 10 %. Calm: mediocre 85 % or more. Infestation: competent 30–50 %. A run takes 9–16 minutes. **Run `--fit --write` again after a layout changes**, and judge the result on evenings the fit has not seen (`--from 201`).
 
 ### How it stands
-Measured on real layouts, on evenings no fit has seen. 18 runs per cell on Proper and Infestation, 9 for the passive bot and on Calm. One run is 6 points, and chance alone moves a cell by about 10 (one standard error), so this table finds what is wrong and does not rank what is right. **Bold** = outside a tolerant reading of the target, give or take one run's rounding: competent 80–95 (cove from 90), mediocre 40–60, Infestation 30–50 competent and at most 30 mediocre. The mill, the stave church, the temple and the rain city were corrected after a first round and judged again on new evenings.
+Measured on real layouts after the last change to the rules, on evenings no fit has seen: 12 runs per cell on Proper and Infestation (24 on the aurora and in the aquarium), 9 for the passive bot and on Calm (those two from an earlier round of the same day). One run is 8 points, and chance alone moves a cell by about 12 (one standard error), so this table finds what is wrong and does not rank what is right. **Bold** = outside a tolerant reading of the target, give or take one run's rounding: competent 80–95 (cove from 90), mediocre 40–60, Infestation 30–50 competent and at most 30 mediocre. The mediocre bot never pulls a lever, by definition: a mechanism that shows no damage for it is not a weak mechanism.
 
 | Diorama | Proper: competent | mediocre | passive | minutes | Calm: mediocre | Infestation: competent | mediocre |
 |---|---|---|---|---|---|---|---|
-| Cove | 89 % | **89 %** | 0 % | 8 | 100 % | **78 %** | **39 %** |
-| Mill | 94 % | 39 % | 0 % | 11 | 100 % | **56 %** | 6 % |
-| Stave church | 94 % | **67 %** | 0 % | 16 | 100 % | 44 % | 11 % |
-| Aurora | 89 % | 61 % | 0 % | 12 | 100 % | **61 %** | 11 % |
-| Garden | 94 % | 44 % | 0 % | 17 | 100 % | 39 % | 0 % |
-| Temple | 83 % | **89 %** | 0 % | 11 | 100 % | 33 % | 17 % |
-| Oasis | 83 % | 56 % | 0 % | 12 | 100 % | 28 % | 6 % |
-| Rain city | 94 % | 39 % | 0 % | 14 | 100 % | **67 %** | 6 % |
-| Forge | 83 % | 56 % | 0 % | 16 | 100 % | 28 % | 11 % |
-| Aquarium | 83 % | 56 % | 0 % | 14 | 100 % | 33 % | 11 % |
-| Clouds | **100 %** | 61 % | 0 % | 13 | 100 % | 33 % | 17 % |
-| Workshop | **100 %** | 61 % | 0 % | 16 | 100 % | **56 %** | 11 % |
-| *All* | 90 % | 60 % | 0 % | | 100 % | 46 % | 12 % |
+| Cove | 100 % | **75 %** | 0 % | 8 | 100 % | 33 % | 0 % |
+| Mill | 92 % | 42 % | 0 % | 10 | 100 % | 42 % | 0 % |
+| Stave church | **100 %** | 50 % | 0 % | 16 | 100 % | 33 % | 8 % |
+| Aurora | **100 %** | **75 %** | 0 % | 12 | 100 % | **62 %** | 8 % |
+| Garden | 83 % | **67 %** | 0 % | 15 | 100 % | 50 % | 17 % |
+| Temple | **75 %** | **67 %** | 0 % | 11 | 100 % | **75 %** | 17 % |
+| Oasis | 92 % | **75 %** | 0 % | 12 | 100 % | **8 %** | 17 % |
+| Rain city | 92 % | **67 %** | 0 % | 14 | 100 % | 33 % | 0 % |
+| Forge | 83 % | 42 % | 0 % | 15 | 100 % | 33 % | 0 % |
+| Aquarium | 96 % | **66 %** | 0 % | 15 | 100 % | 34 % | 4 % |
+| Clouds | 92 % | 50 % | 0 % | 13 | 100 % | 42 % | 8 % |
+| Workshop | **100 %** | 58 % | 0 % | 17 | 100 % | **67 %** | 0 % |
+| *All* | 92 % | 61 % | 0 % | | 100 % | 43 % | 7 % |
 
-| Two players, Proper | Competent (alone) | Mediocre (alone) |
-|---|---|---|
-| Cove | 96 % (89 %) | 78 % (89 %) |
-| Stave church | 100 % (94 %) | 72 % (67 %) |
-| Workshop | 100 % (100 %) | 33 % (61 %) |
+In company, Proper, competent / mediocre in percent. Only 4 to 6 evenings per cell for teams, so single cells say little: read the last row.
+
+| Diorama | Alone | Two | Three | Four |
+|---|---|---|---|---|
+| Cove | 100 / 75 | – | – | – |
+| Mill | 92 / 42 | – | – | 100 / 50 |
+| Stave church | 100 / 50 | – | – | 100 / 75 |
+| Aurora | 100 / 75 | – | – | 100 / 40 |
+| Garden | 83 / 67 | – | – | – |
+| Temple | 75 / 67 | – | – | 100 / 100 |
+| Oasis | 92 / 75 | – | – | – |
+| Rain city | 92 / 67 | – | – | 80 / 80 |
+| Forge | 83 / 42 | – | – | 75 / 50 |
+| Aquarium | 96 / 66 | – | – | – |
+| Clouds | 92 / 50 | – | – | – |
+| Workshop | 100 / 58 | – | – | 100 / 20 |
+| *All* | 92 / 61 | 0 / 0 | 0 / 0 | 94 / 59 |
+| *Most pests at once* | | 0 | 0 | 153 |
+
+### What the mechanisms are worth
+The same evenings with and without the mechanism, competent bot alone on Infestation. One standard error of the difference is about 10 points. A competent player has to want to walk there: the bot looks ahead at who will be standing in the way, and counts what the bow gives up meanwhile.
+
+| Diorama | Mechanism | Used per run | Pests met each time | Share of the damage | Stun, pest-seconds | Slowness | Pushed back, units | Won with | without |
+|---|---|---|---|---|---|---|---|---|---|
+| Cove | Spring Tide (by itself) | 6 | 1.8 | 2 % | 0 | 6 | 26 | 36 % | 7 % |
+| Garden | Light the Lanterns | 8 | – | 0 % | 0 | 0 | 0 | 29 % | 21 % |
+| Forge | The Trip-Hammer | 8 | 3.2 | 12 % | 53 | 0 | 0 | 29 % | 21 % |
+| *All* | | | | | | | | 31 % | 16 % |
 
 ## 10. Cheats (development)
 `{ t: 'cheat', what, v }`: `gold` +v · `day` fix the time · `wave` go to v · `start` · `win` · `lose` · `killall` · `ult` · `draft` · `zoo` · `spawn:<pest>` ×v · `elite:<pest>` · `charm:<id>`. In the browser: `/?level=cove&cheat=gold:500,wave:6`.

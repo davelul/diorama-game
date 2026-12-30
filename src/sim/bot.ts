@@ -88,11 +88,11 @@ export class Bot {
   private lever(s: GameState, lv: number, out: Command[]): { x: number; z: number } | null {
     const h = s.heroes[this.slot]; let best: { x: number; z: number } | null = null, bv = 0; for (let i = 0; i < s.mechs.length; i++) {
       const m = s.mechs[i], d = this.def.mechs[i]; if (d.kind !== 'interact' || m.cd > 6 || m.warnT > 0 || m.activeT > 0) continue; const air = Math.hypot(d.x - h.x, d.z - h.z); if (air > 30) continue;
-      /** a lever that is soon ready again may be spent on less */ const need = ((2.4 + 0.24 * Math.min(16, s.wave)) * (d.shapes.includes('all') ? 1.6 : 1) * d.cd) / 30, at = d.warn + Math.min(1.5, d.dur * 0.4);
+      /** what makes the walk worth while; once there, a lever that is soon ready again may be spent on less */ const worth = (2.8 + 0.3 * Math.min(16, s.wave)) * (d.shapes.includes('all') ? 1.6 : 1), need = worth * Math.min(1, d.cd / 32), at = d.warn + Math.min(1.5, d.dur * 0.4);
       if (air < 2 && m.cd <= 0) { const now = this.caught(s, d, at); if (now >= need && now >= 0.95 * Math.max(this.caught(s, d, at + 0.8), this.caught(s, d, at + 1.6), this.caught(s, d, at + 2.4))) { out.push({ t: 'mech', index: i }); continue; } }
-      let v = 0; const way = air < 2 ? 0 : this.nav.dir(h.x, h.z, d.x, d.z).d; if (way > 34 || (lv < 12 && way > 10)) continue; const walk = Math.max(m.cd, way / 6); for (let k = 0; k < 5; k++) v = Math.max(v, this.caught(s, d, walk + at + k)); if (v < need) continue;
+      let v = 0; const way = air < 2 ? 0 : this.nav.dir(h.x, h.z, d.x, d.z).d; if (way > 34 || (lv < 12 && way > 10)) continue; const walk = Math.max(m.cd, way / 6); for (let k = 0; k < 5; k++) v = Math.max(v, this.caught(s, d, walk + at + k)); if (v < (air < 2 ? need : worth)) continue;
       /** what the bow gives up by going there */ let here = 0, there = 0; for (const e of s.enemies) { if (e.flags & 65568) continue; const E = ENEMIES[e.type], p = E.alt > 0.5 ? e : this.paths[e.path].at(Math.min(this.paths[e.path].length, e.s + E.speed * walk)), c = E.boss ? 6 : E.cost; if ((e.x - h.x) ** 2 + (e.z - h.z) ** 2 < h.range * h.range) here += c; if ((p.x - d.x) ** 2 + (p.z - d.z) ** 2 < h.range * h.range) there += c; }
-      v -= way * 0.1 + Math.max(0, here - there) * 0.35; if (v >= need && v > bv) { bv = v; best = d; }
+      v -= way * 0.1 + Math.max(0, here - there) * 0.35; if (v >= (air < 2 ? need : worth) && v > bv) { bv = v; best = d; }
     }
     return best;
   }
