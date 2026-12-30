@@ -49,14 +49,16 @@ class Deck {
 
 /* ---------------------------------------------------------------- the conductor */
 export class Music {
-  scene: SceneId | null = null; private deck: Deck | null = null; private old: { d: Deck; until: number }[] = []; private stingBus: Channel; private wide: Channel; private resumeAt = 0; private seed = 1; private quiet = false; private over: '' | 'victory' | 'defeat' = ''; private mode: Situation['mode'] = 'build'; private landing = 0; private token = 0;
-  constructor(private readonly mix: Mix, private readonly bank: Bank) { this.stingBus = mix.channel(mix.sting, mix.musicSend, 0, 0.35); this.wide = mix.channel(mix.sting, mix.musicSend, 0.3, 0.4); this.stingBus.in.gain.value = this.wide.in.gain.value = 0.84; }
+  scene: SceneId | null = null; private deck: Deck | null = null; private old: { d: Deck; until: number }[] = []; private stingBus!: Channel; private wide!: Channel; private resumeAt = 0; private seed = 1; private quiet = false; private over: '' | 'victory' | 'defeat' = ''; private mode: Situation['mode'] = 'build'; private landing = 0; private token = 0;
+  constructor(private readonly mix: Mix, private readonly bank: Bank) { this.freshStings(); }
+  /** Whatever fanfare is still sounding belongs to the scene we are leaving. */
+  private freshStings(): void { const now = this.mix.now, m = this.mix; for (const c of [this.stingBus, this.wide]) if (c) { c.in.gain.setTargetAtTime(0, now, 0.25); setTimeout(() => { c.pan.disconnect(); c.send.disconnect(); }, 2500); } this.stingBus = m.channel(m.sting, m.musicSend, 0, 0.35); this.wide = m.channel(m.sting, m.musicSend, 0.3, 0.4); this.stingBus.in.gain.value = this.wide.in.gain.value = 0.84; }
   get score(): Score { return scoreFor(this.scene ?? 'menu'); }
   /** semitones from D to this level's tonic, the short way round */
   private get shift(): number { const d = (pcOf(this.score.key) - 2 + 12) % 12; return d > 6 ? d - 12 : d; }
 
   setScene(id: SceneId): void {
-    const same = this.scene === id && this.deck?.running && !this.over; this.scene = id; this.over = ''; if (same) return; const token = ++this.token; if (this.deck) this.retire(this.deck, 1.4); this.deck = null; const sc = this.score; void this.mix.room(sc.room, sc.wet); void this.load(sc, id === 'menu', () => token === this.token);
+    const same = this.scene === id && this.deck?.running && !this.over; this.scene = id; this.over = ''; if (same) return; if (this.quiet) this.freshStings(); this.quiet = false; this.resumeAt = 0; this.landing = 0; this.mode = 'build'; const token = ++this.token; if (this.deck) this.retire(this.deck, 1.4); this.deck = null; const sc = this.score; void this.mix.room(sc.room, sc.wet); void this.load(sc, id === 'menu', () => token === this.token);
   }
   private async load(sc: Score, menu: boolean, current: () => boolean): Promise<void> {
     const k: Plan = await this.bank.plan(sc.id); if (!current()) return; const sting = this.stingKeys(); this.bank.cancel(2); this.bank.cancel(4); this.bank.cancel(5); this.bank.want(k.first, 2); this.bank.want(k.calm, 4); this.bank.want(sting, menu ? 5 : 4); this.bank.want(k.rest, 5);

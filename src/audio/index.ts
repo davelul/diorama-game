@@ -30,7 +30,7 @@ export class AudioEngine {
     this.ctx = ctx; this.bank = bank; bank.attach(ctx); this.mix = new Mix(ctx, bank); this.music = new Music(this.mix, bank); this.fx = new Effects(this.mix, bank, this.music); this.air = new Ambience(this.mix, bank); this.mix.setVolumes(this.vol, this.mute, true); this.lastScene = null; if (this.scene) this.enter(this.scene);
   }
   private newBank(): Bank { const small = typeof navigator !== 'undefined' && ((navigator as unknown as { deviceMemory?: number }).deviceMemory ?? 8) <= 3; return new Bank(small ? 32000 : 48000); }
-  private enter(id: SceneId): void { if (id === this.lastScene) { this.music!.setScene(id); return; } this.lastScene = id; this.fx!.silence(); this.fx!.prepare(id); this.music!.setScene(id); this.air!.setScene(id); }
+  private enter(id: SceneId): void { if (id === this.lastScene) { this.fx!.silence(); this.fx!.prepare(id); this.music!.setScene(id); return; } this.lastScene = id; this.fx!.silence(); this.fx!.prepare(id); this.music!.setScene(id); this.air!.setScene(id); }
 
   get muted(): boolean { return this.mute; }
   set muted(m: boolean) { this.mute = m; this.mix?.setVolumes({}, m); }
