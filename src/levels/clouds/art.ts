@@ -58,8 +58,8 @@ export const buildArt: ArtBuilder = ({ def, rng, engine }) => {
     onLamp(hp, age) { lamp.set(hp, age); },
     dispose() { for (const f of off) f(); },
     beauty: [
-      { pos: [19, 12.5, 41], look: [0, -0.4, -1], fov: 36, day: 0 },
-      { pos: [-22, 3.1, 18.2], look: [-18.9, 2.5, 11], fov: 36, day: 0.2, focus: 6.4, aperture: 1.5 },
+      { pos: [19, 12.5, 41], look: [1.7, -0.3, -1.7], fov: 38.5, day: 0, focus: 39, aperture: 0.2 },
+      { pos: [-22, 3.1, 18.2], look: [-18.9, 2.5, 11], fov: 36, day: 0.2, focus: 4.8, aperture: 1.0 },
       { pos: [-2.5, 11.2, -4.6], look: [-1.5, 10.2, -19], fov: 44, day: 0.8, focus: 13, aperture: 0.8 },
     ],
   };
