@@ -112,7 +112,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     onLamp(h, age) { hp = h; hit = age; },
     dispose() { water.dispose(); land.dispose(); built.dispose(); beam.dispose(); gulls.dispose(); },
     beauty: [
-      { pos: [-17, 9.5, 46], look: [3.4, 6.6, -6], fov: 34, day: 0.12, aperture: 0.12, focus: 50 },              // the postcard: summer, everything on the table, towers of cloud behind the light
+      { pos: [-16, 6.2, 40.5], look: [4.4, 7.0, -9.5], fov: 35, day: 0.12, aperture: 0.1, focus: 50 },              // the postcard: summer, everything on the table, towers of cloud behind the light
       { pos: [25.1, 1.75, 10.4], look: [23.1, 4.0, -1.8], fov: 46, day: 0.03, aperture: 0.16, focus: 5.6 },                 // committee meeting under the light
       { pos: [-13, 5.2, 27.5], look: [-20, 0.9, 17.5], fov: 26, day: 0.62, aperture: 0.7 },                           // nothing biting
     ],
