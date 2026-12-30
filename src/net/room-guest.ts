@@ -105,9 +105,9 @@ export class GuestRoom {
       await new Promise<void>((ok) => { const stop = this.clock.after(wait, ok); this.wake = () => { stop(); wait = 300; ok(); }; }); this.wake = null; awake(6000); wait = Math.min(5000, wait * 2); if (this.closed || this.error) break;
       try { await this.dial(); break; }
       catch (e) {
-        awake(30000); const c = e instanceof NetError ? e.code : 'unknown'; if (this.error || this.closed) break; missing = c === 'not-found' ? missing + 1 : 0; const spent = this.clock.now() - t0, still = this.clock.now() - this.moving < 60000;
+        awake(30000); const c = e instanceof NetError ? e.code : 'unknown'; if (this.error || this.closed) break; missing = c === 'not-found' ? missing + 1 : 0; if (missing) wait = Math.min(wait, 2000); const spent = this.clock.now() - t0, still = this.clock.now() - this.moving < 60000;
         if (c === 'version' || c === 'kicked' || c === 'full' || c === 'started') { this.fail(c, e instanceof NetError ? e.advice : undefined); break; }
-        // the host may have reloaded the page by mistake and will be back with the room in a moment
+        // the host may have reloaded the page by mistake and will be back with the room in a moment; then the door is open for a few seconds only, so knock often
         // 'timeout': the meeting point still knows the host, who does not come to the door: busy building the diorama, most likely
         if (!still && ((missing >= 3 && spent > (this.run?.live ? 40000 : 20000)) || spent > (c === 'timeout' && this.run ? GIVE_UP_BUSY : !this.run ? GIVE_UP_LOBBY : this.run.live ? GIVE_UP_RUN : GIVE_UP_LOADING))) { this.fail('host-left', this.run && c === 'timeout' && e instanceof NetError ? e.advice : undefined); break; }
       }
