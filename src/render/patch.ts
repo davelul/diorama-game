@@ -28,6 +28,8 @@ export interface Patch {
   fragNormal?: string;
   /** after emissivemap_fragment: may modify `totalEmissiveRadiance` */
   fragEmissive?: string;
+  /** after lights_physical_fragment: may modify the PhysicalMaterial `material` (clearcoat, sheenColor, iridescence... need the matching material feature on) */
+  fragPhys?: string;
   /** after lights_fragment_end: may modify `reflectedLight` */
   fragLight?: string;
   /** before opaque_fragment: may modify `outgoingLight` */
@@ -76,6 +78,7 @@ export function patchMaterial<T extends THREE.Material>(mat: T, ...patches: Patc
     f = f.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${join(ps, 'fragRough')}`);
     f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${join(ps, 'fragNormal')}`);
     f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${join(ps, 'fragEmissive')}`);
+    f = f.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${join(ps, 'fragPhys')}`);
     f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${join(ps, 'fragLight')}`);
     f = f.replace('#include <opaque_fragment>', `${join(ps, 'fragOut')}\n#include <opaque_fragment>`);
     sh.vertexShader = v; sh.fragmentShader = f;
