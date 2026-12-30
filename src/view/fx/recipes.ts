@@ -197,9 +197,9 @@ export function ironSlam(c: Core, x: number, y: number, z: number, r: number): v
 /** flames roll outward from a centre (Bonfire, Last Match) */
 export function bonfire(c: Core, x: number, z: number, r: number): void {
   const y = c.y(x, z); c.flash(x, y + 1.6, z, '#ff9a3c', 50, r * 2.3, 0.75, 0.15); c.decals.add(D.SCORCH, x, z, r * 0.95, col('#6a4030'), 7, { p: 1 }); c.decals.add(D.RING, x, z, r * 1.1, col('#ff7a1e'), 0.55, { p: 1 }); c.decals.add(D.RING, x, z, r * 0.8, col('#ffd23c'), 0.5, { p: 1, delay: 0.08 }); c.decals.add(D.BURST, x, z, r * 1.3, col('#ffcf5a'), 0.5, { p: 1 });
-  for (let i = 0; i < 4; i++) c.later(i * 0.06, () => { const n = c.sprites.count(7 + i * 3), o = Math.random() * 6.28; for (let j = 0; j < n; j++) { // a wall of tongues runs outward, tall ones between short ones
+  for (let i = 0; i < 4; i++) c.later(i * 0.06, () => { const n = c.sprites.count(5 + i * 2), o = Math.random() * 6.28; for (let j = 0; j < n; j++) { // a wall of tongues runs outward, tall ones between short ones
     const a = o + (j + rnd(-0.25, 0.25)) / n * 6.2832, d = 0.5 + i * r * 0.25, v = r * 0.75, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; c.sprites.emit(P.flame, px, c.y(px, pz), pz, Math.cos(a) * v, 1.2, Math.sin(a) * v, j % 2 ? 2.5 - i * 0.15 : 1.5, null, null, 0, 1.1); } });
-  c.puff(P.flame, 5, x, y + 0.1, z, 0.9, 2.6, 0.5, 3.6, null, null, 0, 1.25); c.wheel(P.soot, 8, x, z, r * 0.45, 0.8, r * 0.6, 2.4, 0.4, 1.9, null, null, 0.18); c.puff(P.ember, 26, x, y + 0.4, z, r * 0.95, 4.2, 1, 1.15); c.puff(P.spark, 16, x, y + 0.5, z, r * 1.5, 6.5, 0.4, 1.2);
+  c.wheel(P.flame, 5, x, z, 1.5, 0.1, 0.9, 2, 0, 2.6, null, null, 0, 1.1); c.wheel(P.soot, 4, x, z, r * 0.7, 0.8, r * 0.6, 2.4, 0.4, 1.4, null, null, 0.18); c.puff(P.ember, 14, x, y + 0.4, z, r * 0.95, 4.2, 1, 1.15); c.puff(P.spark, 16, x, y + 0.5, z, r * 1.5, 6.5, 0.4, 1.2);
 }
 export function frostPulse(c: Core, x: number, z: number, r: number): void {
   const y = c.y(x, z); c.decals.add(D.FROSTRING, x, z, r, col('#bfe2ff'), 0.75, { alpha: 0.92 }); c.decals.add(D.RING, x, z, r * 1.06, col('#bfe6ff'), 0.45, { p: 1 }); c.wheel(P.mist, 4 + r, x, z, 0.8, 0.2, r * 2.1, 0.2, 0.5, 0.95 + r * 0.05); c.wheel(P.rime, 5 + r * 1.3, x, z, 0.8, 0.5, r * 1.6, 1.5, 1.2, 1.15); c.puff(P.rime, 3, x, y + 2.4, z, 1.6, 1.6, 0.6, 1.3); c.flash(x, y + 1.6, z, '#a9d2ff', 5, r + 2, 0.35);
