@@ -44,9 +44,9 @@ export const buildArt: ArtBuilder = async (ctx) => {
     onLamp(hp, age) { rig.health(hp, age); },
     dispose() { built.dispose(); group.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (m?.isShaderMaterial) m.dispose(); }); for (const x of mine) x.dispose(); },
     beauty: [
-      { pos: [10, 23, 51], look: [-2.5, 5.2, -11], fov: 35, day: 0.66, aperture: 0.42 },
-      { pos: [-1.9, 1.7, 17.4], look: [11.8, 3.2, -4], fov: 36, day: 0.3, focus: 6.2, aperture: 0.6 },
-      { pos: [6.8, 3.2, -5.2], look: [14.2, 2.0, -14.8], fov: 30, day: 0.84, aperture: 0.85 },
+      { pos: [12.5, 18, 49], look: [-3.4, 6.4, -12], fov: 35, day: 0.62, aperture: 0.3, focus: 60 },          // the whole evening: window, cat, lamp, and the table everything has come from
+      { pos: [-14.6, 4.4, 3.6], look: [-22.4, 5.2, -21], fov: 44, day: 0.3, focus: 21, aperture: 0.4 },       // the first page, and the one who sleeps through it
+      { pos: [6.8, 3.2, -5.2], look: [14.2, 2.0, -14.8], fov: 30, day: 0.84, aperture: 0.6 },                 // number thirteen, unfinished
     ],
   };
 };
