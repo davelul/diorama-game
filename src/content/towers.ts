@@ -150,9 +150,12 @@ export const towerDesc = (type: TowerId, level = 1, branch: Branch = ''): L => (
 export const buildCost = (type: TowerId): number => TOWERS[type].levels[0].cost;
 /** List price of going from `level` to the next one (3 → branch). 0 when finished. */
 export const upgradeListCost = (type: TowerId, level: number, branch: Branch = ''): number => (level >= 4 ? 0 : lvl(type, level + 1, level === 3 ? branch || 'a' : '').cost);
-/** What this team pays right now (perks, charms, mutators). */
-export const towerCost = (s: GameState, type: TowerId): number => Math.max(1, Math.round(buildCost(type) * costMul(s, false)));
-export const upgradeCost = (s: GameState, t: Pick<Tower, 'type' | 'level'>, branch: Branch = ''): number => (t.level >= 4 ? 0 : Math.max(1, Math.round(upgradeListCost(t.type, t.level, branch) * costMul(s, true))));
+/** The more of a kind, the dearer the next: every tower that stands adds this share to the price of another of the same kind, and every specialist (level 4) to that of another one just like it. A board of many kinds is cheaper than a row of the same. Barricades keep their price. */
+export const SAME = { build: 0.25, expert: 0.3 };
+export const sameKind = (s: Pick<GameState, 'towers'>, type: TowerId, branch: Branch = ''): number => (type === 'pins' ? 0 : s.towers.reduce((n, t) => n + (t.type === type && (!branch || t.branch === branch) ? 1 : 0), 0));
+/** What this team pays right now (perks, charms, mutators, how many there are already). */
+export const towerCost = (s: GameState, type: TowerId): number => Math.max(1, Math.round(buildCost(type) * costMul(s, false) * (1 + SAME.build * sameKind(s, type))));
+export const upgradeCost = (s: GameState, t: Pick<Tower, 'type' | 'level'>, branch: Branch = ''): number => (t.level >= 4 ? 0 : Math.max(1, Math.round(upgradeListCost(t.type, t.level, branch) * costMul(s, true) * (t.level === 3 ? 1 + SAME.expert * sameKind(s, t.type, branch || 'a') : 1))));
 /** Second thoughts: a new tower goes back for its full price this many seconds, as long as nothing has been added to it. */
 export const REGRET = 12;
 /** Refund for selling. */

@@ -1,4 +1,4 @@
-import { ACHIEVEMENTS, CABINET, ENEMIES, MUTATORS, isCleared, isPinned, perksCost, totalStars, unlockedLevels } from '@/content';
+import { ACHIEVEMENTS, CABINET, ENEMIES, MUTATORS, isCleared, isPinned, starsLeft, unlockedLevels } from '@/content';
 import { getLang, setLang } from '@/core/i18n';
 import { HERO_IDS, type EnemyId } from '@/sim/types';
 import { h, t } from '../dom';
@@ -23,7 +23,7 @@ import { LobbyScreen } from './lobby';
 export class MenuScreen extends Screen {
   constructor(private f: MenuFlow) { super(f.ui, 'menu'); }
   protected build(): void {
-    const { f, ui } = this, p = ui.store.profile, M = S.menu, d0 = ui.store.data; const spare = totalStars(p) - perksCost(p.perks); const pins = (Object.keys(ENEMIES) as EnemyId[]).filter((e) => isPinned(p, e)).length;
+    const { f, ui } = this, p = ui.store.profile, M = S.menu, d0 = ui.store.data; const spare = starsLeft(p); const pins = (Object.keys(ENEMIES) as EnemyId[]).filter((e) => isPinned(p, e)).length;
     const item = (k: string, ic: UiIcon, label: string, on: () => void, note?: string, hot = false): HTMLElement => h('button.menuitem', { 'data-k': k, 'data-snd': 'open', on: { click: on } }, h('span.mi', { html: icon(ic) }), h('span.mt', null, label, note ? h('em', { class: hot ? 'hot' : '' }, note) : null));
     const way = (k: string, cls: string, art: string, title: string, sub: string, on: () => void, auto = false): HTMLElement => h('button.lead', { class: cls, 'data-auto': auto || undefined, 'data-k': k, 'data-snd': 'open', on: { click: on } }, h('i.wdots'), h('span.wart', { html: art }), h('span.wt', null, h('b', null, title), h('small', null, sub)), h('span.wgo', { html: icon('play') }));
     const started = Object.keys(p.levels).length > 0, open = unlockedLevels(p), next = !isCleared(p, f.levelId) ? f.levelId : CABINET.find((id) => open.includes(id) && !isCleared(p, id)); /* the one to play next; none when all are won */ const date = today(), d = f.dailySpec(date), best = p.daily[date], [a, b] = levelColours(d.levelId);

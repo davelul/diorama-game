@@ -14,9 +14,11 @@ export interface ComposeOpts { paths?: number; airPaths?: number; mods?: Mutator
 /** Tuning. `budget` is measured in beetles. */
 /** Beyond this a diorama's `tune` is met with more pests instead of tougher ones: nobody likes sponges. */
 export const TUNE_HP = 1.5;
-export const WAVE = { budget: 9, growth: 1.185, hp1: 0.15, hp2: 0.018, threatCount: 0.03, threatHp: 0.07, lateCount: 1.045, lateHp: 1.13, span: 11, spanPer: 1.75, spanMax: 34 };
+export const WAVE = { budget: 9, growth: 1.185, hp1: 0.15, hp2: 0.018, threatCount: 0.03, threatHp: 0.07, shell: 0.08, lateCount: 1.045, lateHp: 1.13, span: 11, spanPer: 1.75, spanMax: 34 };
 const THEME_SIZE: Record<WaveTheme, number> = { mixed: 1, rush: 0.95, column: 1.05, armour: 1.05, air: 0.9, hunt: 0.95, siege: 1, debut: 0.85, miniboss: 0.72, boss: 0.62 };
 
+/** Armour of a pest in wave w, as a multiple of what its card says: shells grow with everything else, or by the last waves nobody would notice them. */
+export const shellAt = (w: number, waveCount: number): number => 1 + WAVE.shell * (Math.min(w, waveCount + 10) - 1) * (12 / Math.max(6, waveCount));
 export function hpScale(w: number, threat: number, d: Difficulty, players: number, waveCount: number, mods: MutatorMods = NO_MODS): number {
   const k = Math.min(w, waveCount) - 1, late = Math.max(0, w - waveCount); const s = 12 / Math.max(6, waveCount);
   return (1 + WAVE.hp1 * k * s + WAVE.hp2 * k * k * s * s) * Math.pow(WAVE.lateHp, late) * (1 + WAVE.threatHp * (threat - 1)) * DIFFICULTIES[d].hp * company(players).hp * mods.hp;

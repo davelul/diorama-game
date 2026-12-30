@@ -57,7 +57,7 @@ export class Bot {
       if (e.flags & 32) continue; const d = Math.hypot(e.x - h.x, e.z - h.z); if (d < 2.4 + ENEMIES[e.type].radius && e.alt < 1.8) close++; if (d < 9) n8++; if (d < nearest) { nearest = d; nx = e.x; nz = e.z; }
       const p = e.alt > 0.5 ? null : this.paths[e.path]; const rem = p ? p.length - e.s : Math.hypot(e.x - this.def.lamp.x, e.z - this.def.lamp.z) * 1.15; const v = rem + d * 0.45 - (ENEMIES[e.type].boss ? 6 : 0); if (v < lv) { lv = v; lead = e; }
     }
-    this.input.focus = 0; const wave = s.phase === 'wave'; let goal: { x: number; z: number } | null = null; let pour = false;
+    this.input.focus = 0; const blade = h.hero === 'saga'; const wave = s.phase === 'wave'; let goal: { x: number; z: number } | null = null; let pour = false;
     // ---- spend
     const chewed = wave && s.enemies.some((e) => e.act === 'chew'), calm = !wave || (nearest > 7 && lv > 26 && !chewed); if (!this.job || this.jobT <= 0) { this.job = this.plan(s); this.jobT = 6; } this.jobT -= K.react;
     const job = this.job; if (job) {
@@ -67,7 +67,7 @@ export class Bot {
     if (pour && this.input.pour && !(h.flags & 32) && s.gold > 0) { pour = false; this.job = null; }   // finished: let go of the button
     // ---- fight
     if (wave && !goal && !pour) {
-      if (lead) { const d = Math.hypot(lead.x - h.x, lead.z - h.z), want = h.range * 0.72; if (d > h.range * 0.9) goal = { x: lead.x, z: lead.z }; else if (nearest < want * 0.55 && K.dodge > 0.5) { const l = Math.hypot(h.x - nx, h.z - nz) || 1; goal = { x: h.x + ((h.x - nx) / l) * 4, z: h.z + ((h.z - nz) / l) * 4 }; } }
+      if (lead) { const d = Math.hypot(lead.x - h.x, lead.z - h.z), want = h.range * 0.72; if (d > h.range * (blade ? 0.55 : 0.9)) { goal = { x: lead.x, z: lead.z }; if (blade && d > 5 && d < 10 && h.dashCd <= 0 && r.chance(K.dodge * 0.15)) out.push({ t: 'dash' }); } else if (!blade && nearest < want * 0.55 && K.dodge > 0.5) { const l = Math.hypot(h.x - nx, h.z - nz) || 1; goal = { x: h.x + ((h.x - nx) / l) * 4, z: h.z + ((h.z - nz) / l) * 4 }; } }
       // a thief with a full bag, a tower that has been stung
       if (K.dodge > 0.5) { let bd = 20; for (const e of s.enemies) if (e.flags & 262144 && !(e.flags & 65536)) { const d = Math.hypot(e.x - h.x, e.z - h.z); if (d < bd) { bd = d; if (d > h.range * 0.85) goal = { x: e.x, z: e.z }; this.input.focus = e.id; } } }
       if (nearest > 5 || K.dodge > 0.5) for (const t of s.towers) if (t.jam && t.disabledT > 2.5 && t.invested > 90) { const d = Math.hypot(t.x - h.x, t.z - h.z); if (d < (K.dodge > 0.5 ? 14 : 6) && d > 2.6 && lv > 12) goal = { x: t.x, z: t.z }; else if (d <= 2.6 && lv > 9) goal = { x: h.x, z: h.z }; }
@@ -76,7 +76,7 @@ export class Bot {
     }
     if (!wave && !goal && !pour) goal = this.post(s);
     if (wave) {
-      if (close >= (K.dodge > 0.5 ? 1 : 3) && h.dashCd <= 0 && r.chance(K.dodge * 0.1)) { const l = Math.hypot(h.x - nx, h.z - nz) || 1; this.mind = { x: h.x + ((h.x - nx) / l) * 5, z: h.z + ((h.z - nz) / l) * 5 }; goal = this.mind; this.input = { mx: (h.x - nx) / l, mz: (h.z - nz) / l, pour: false, focus: 0 }; out.push({ t: 'dash' }); }
+      if (!blade && close >= (K.dodge > 0.5 ? 1 : 3) && h.dashCd <= 0 && r.chance(K.dodge * 0.1)) { const l = Math.hypot(h.x - nx, h.z - nz) || 1; this.mind = { x: h.x + ((h.x - nx) / l) * 5, z: h.z + ((h.z - nz) / l) * 5 }; goal = this.mind; this.input = { mx: (h.x - nx) / l, mz: (h.z - nz) / l, pour: false, focus: 0 }; out.push({ t: 'dash' }); }
       if (n8 >= (h.hero === 'flint' || h.hero === 'saga' ? 3 : 4) || (s.bossId && nearest < 9)) { if (h.qCd <= 0 && r.chance(K.cast)) out.push({ t: 'q' }); }
       if (h.rCharge >= 1 && r.chance(K.cast * 0.6)) { const crowd = n8 >= 7 || s.bossId > 0 || lv < 14 || (h.hero === 'naal' && s.lampHp < s.lampMaxHp * 0.7); if (crowd) out.push({ t: 'r' }); }
     }
