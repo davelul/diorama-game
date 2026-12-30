@@ -172,7 +172,7 @@ reflectedLight.directDiffuse += twCol*twTrans*uSunColor*.318*(max(0., dot(-vWNrm
 const FRAG_OUT = /* glsl */`
 outgoingLight += twEmis; float fz = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.2);
 if (vD.x > .003) { float l = dot(outgoingLight, vec3(.3,.55,.15)); outgoingLight = mix(outgoingLight, vec3(.50,.55,.60)*l*.75, vD.x*.8); }
-if (vD.y > .003) { float b = fract(vWPos.y*.16 - uTime*.38 + vWPos.x*.03); b = smoothstep(.80,.97,b)*smoothstep(1.,.97,b); outgoingLight += vec3(1.,.66,.24)*(b*(.35 + 1.3*fz) + .10*fz)*vD.y; }
+if (vD.y > .003) { float b = fract(vWPos.y*.16 - uTime*.38 + vWPos.x*.03); b = smoothstep(.90,.98,b)*smoothstep(1.,.98,b); outgoingLight += vec3(1.,.66,.24)*(b*(.12 + 1.1*fz) + .08*fz)*vD.y; }
 outgoingLight += vec3(1.,.74,.36)*(vD.w*(.12 + 1.6*fz) + vE.x*(.03 + .55*fz)); outgoingLight = mix(outgoingLight, outgoingLight*vec3(1.35,.55,.45), vE.z*.6);`;
 
 export const uberPatch: Patch = {

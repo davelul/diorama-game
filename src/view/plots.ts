@@ -23,15 +23,15 @@ export function createPlots(ctx: ViewCtx): ViewSystem {
   const base = foundations(ctx.def, ctx.y, (i) => yaws[i]); if (defs.length) scene.add(base.root); const rings = new Rings(scene), ghosts = [new Ghost(), new Ghost()]; for (const g of ghosts) scene.add(g.group);
   const cg = new THREE.LatheGeometry([[0, 0], [0.105, 0], [0.118, 0.008], [0.118, 0.034], [0.108, 0.042], [0.094, 0.042], [0.088, 0.034], [0, 0.034]].map(([x, y]) => new THREE.Vector2(x, y)), 14), cm = patchMaterial(new THREE.MeshStandardMaterial({ color: '#ffcf70', metalness: 0.74, roughness: 0.3 }));
   const coins = new THREE.InstancedMesh(cg, cm, COINS * 12); coins.castShadow = coins.receiveShadow = true; coins.frustumCulled = false; coins.count = 0; scene.add(coins);
-  const st = defs.map((_, i) => ({ glow: 0, sel: 0, k: 0, sink: 0, spin: i * 1.7, done: -9, ages: new Float32Array(COINS), any: false })), rg = [{ key: '', t: 0 }, { key: '', t: 0 }];
+  const study = [true, true], st = defs.map((_, i) => ({ glow: 0, sel: 0, k: 0, sink: 0, spin: i * 1.7, done: -9, ages: new Float32Array(COINS), any: false })), rg = [{ key: '', t: 0 }, { key: '', t: 0 }];
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s3 = new THREE.Vector3();
   const reach = (i: number, type: Tower['type'], level: number, branch: Branch): number => towerStats(type, level, branch).range * (defs[i].bonus === 'high' ? 1 + HIGH_BONUS : 1);
   return {
     update(c) {
       const S = c.state, dt = c.dt, night = c.engine.night, tw = new Map<number, Tower>(); for (const t of S.towers) tw.set(t.plot, t); let nc = 0; const want: (PlotPreview | null)[] = [plotUi.preview, plotUi.preview2];
-      const near = (i: number): number => { let v = 0; S.heroes.forEach((h, k) => { if (h.nearPlot === i) v = Math.max(v, c.localSlots.includes(k) ? 1 : 0.45); }); return v; };
+      study[0] = study[1] = true; const near = (i: number): number => { let v = 0; S.heroes.forEach((h, k) => { if (h.nearPlot === i) v = Math.max(v, c.localSlots.includes(k) ? 1 : 0.45); }); return v; };
       // pouring without the dial open: show what the coins are becoming
-      c.localSlots.forEach((slot, w) => { const h = S.heroes[slot]; if (w > 1 || want[w] || !h || h.nearPlot < 0) return; const o = S.plots[h.nearPlot]; if (o?.want && o.poured > 0 && (h.pourP > 0 || !o.up)) { const t = tw.get(h.nearPlot); want[w] = { plot: h.nearPlot, tower: o.want, level: t ? t.level + 1 : 1, branch: o.branch }; } });
+      c.localSlots.forEach((slot, w) => { const h = S.heroes[slot]; if (w > 1 || want[w] || !h || h.nearPlot < 0) return; const o = S.plots[h.nearPlot]; if (o?.want && o.poured > 0) { const t = tw.get(h.nearPlot); study[w] = !t; want[w] = { plot: h.nearPlot, tower: o.want, level: t ? t.level + 1 : 1, branch: o.branch }; } });
       for (let i = 0; i < defs.length; i++) {
         const d = defs[i], o = S.plots[i], v = st[i], t = tw.get(i), n = near(i), hov = plotUi.hover === i ? 0.7 : 0, pv = want[0]?.plot === i || want[1]?.plot === i ? 1 : 0, y = ys[i], path = d.kind === 'path', k = o && o.cost > 0 ? Math.min(1, o.poured / o.cost) : 0;
         v.glow = damp(v.glow, Math.max(n, hov, pv), 10, dt); v.sel = damp(v.sel, k > 0 || (n > 0.9 && !!o?.want && o.cost > 0) ? 1 : 0, 9, dt); v.k = k < v.k - 0.02 ? k : damp(v.k, k, 18, dt); v.sink = damp(v.sink, t ? 1 : 0, 8, dt); v.spin += dt * (0.15 + v.glow * 1.1);
@@ -51,7 +51,7 @@ export function createPlots(ctx: ViewCtx): ViewSystem {
       // what is being considered
       want.forEach((w, k) => {
         const g = ghosts[k], r = rg[k]; if (!w || !defs[w.plot]) { g.clear(); r.key = ''; return; } const d = defs[w.plot], t = tw.get(w.plot), lvl = Math.min(4, Math.max(1, w.level ?? (t ? t.level + 1 : 1))), br: Branch = lvl > 3 ? w.branch || 'a' : '', key = `${w.plot}${w.tower}${lvl}${br}`; if (r.key !== key) { r.key = key; r.t = 0; } r.t += dt;
-        g.show(w.tower, variantOf(lvl, br), d.x, ys[w.plot] + (d.kind === 'path' ? BASE_PATH : BASE_STD), d.z, yaws[w.plot], !!t); g.progress = st[w.plot].k; g.update(dt, c.engine.time, night);
+        if (!study[k]) g.clear(); else { g.strength = t ? 0.7 : 1; g.show(w.tower, variantOf(lvl, br), d.x, ys[w.plot] + (d.kind === 'path' ? BASE_PATH : BASE_STD), d.z, yaws[w.plot], !!t); g.progress = st[w.plot].k; g.update(dt, c.engine.time, night); }
         const R = reach(w.plot, w.tower, lvl, br), u = Math.min(1, r.t * 3.2), grow = 1 - Math.pow(1 - u, 3) * 0.45 + Math.sin(u * Math.PI) * 0.03; if (R > 0 && w.tower !== 'pins') { rings.range(d.x, ys[w.plot], d.z, R, GOLD, Math.min(1, r.t * 6), grow); if (t && Math.abs(t.range - R) > 0.2) rings.range(d.x, ys[w.plot], d.z, t.range, OLD, 0.4, 1, 0.7); }
         if (w.tower === 'musicbox' && R > 0) for (const o of S.towers) if (o.plot !== w.plot && Math.hypot(o.x - d.x, o.z - d.z) < R) { const od = defs[o.plot]; if (od.kind === 'std') rings.round(o.x, ys[o.plot], o.z, 1.56, ROSE, 0.9, 0, 0, 1); }
       });

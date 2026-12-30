@@ -22,7 +22,7 @@ function round(b: Mod, high: boolean): void {
   }
   b.vary = 0; const T = high ? stone('#27364d', 1, 0.3) : stone('#574a42', 1, 0.3); b.lathe(T, [[0, -0.2], [1.26, -0.2], [1.26, 0.122], [0, 0.122]], 0, 0, 0, { b: 0, seg: 44 });
   b.lathe(BRASS, [[1.19, 0.1], [1.19, 0.136], [1.245, 0.136], [1.245, 0.1]], 0, 0, 0, { b: 0.004, seg: 52 }); b.lathe(BRASS, [[0.5, 0.1], [0.5, 0.128], [0.53, 0.128], [0.53, 0.1]], 0, 0, 0, { b: 0, seg: 36 });
-  b.at([0, 0.122, 0], () => { b.ext(BRASS, star(8, 1.1, 0.56, Math.PI / 2), 0.012, { b: 0.002 }); }, [-Math.PI / 2, 0, 0]); b.at([0, 0.126, 0], () => b.ext(high ? stone('#7f95ad', 1, 0.3) : stone('#9a6a45', 1, 0.3), star(8, 1.03, 0.532, Math.PI / 2), 0.012, { b: 0 }), [-Math.PI / 2, 0, 0]);
+  b.at([0, 0.122, 0], () => { b.ext(BRASS, star(8, 1.1, 0.56, Math.PI / 2), 0.012, { b: 0.002 }); }, [-Math.PI / 2, 0, 0]); b.at([0, 0.126, 0], () => b.ext(high ? stone('#7f95ad', 1, 0.3) : stone('#8c674a', 1, 0.3), star(8, 1.03, 0.532, Math.PI / 2), 0.012, { b: 0 }), [-Math.PI / 2, 0, 0]);
   for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * TAU; b.cyl(BRASS, 0.035, 0.035, 0.014, Math.sin(a) * 1.0, 0.12, Math.cos(a) * 1.0, { seg: 10, b: 0.003 }); }
   b.at([0, 0.128, 0], () => b.part('m', [0, 0, 0], () => marker(b, 0.44)));
   // museum label, screwed to the front stones
