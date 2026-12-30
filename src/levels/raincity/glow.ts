@@ -62,8 +62,8 @@ export function kitWith(...extra: Patch[]): THREE.MeshStandardMaterial {
 /** hides what sticks out past the slab (the tram in its tunnels). Same shader for everyone: buildings simply get a limit nothing reaches. */
 export const cutAt = (x: number): Patch => ({ key: 'rc-cut', uniforms: { uCutX: { value: x } }, fragPars: 'uniform float uCutX;', fragColor: 'if (abs(vWPos.x) > uCutX) discard;' });
 
-/** how much standing water a pavement may carry: overcast skies turn every puddle into a white blot, so roads get none and yards few by day. 2 = this IS standing water. */
-export const puddles = (k: number): Patch => ({ key: 'rc-puddle', uniforms: { uPuddle: { value: k } }, fragRough: 'if (uPuddle > 1.5) { gWet.y = 0.94*smoothstep(0.1, 0.5, uWetness); roughnessFactor = mix(roughnessFactor, 0.05, gWet.y); diffuseColor.rgb *= 1.0 - 0.45*gWet.y; } else { float o_ = gWet.y, k_ = uPuddle*mix(0.25, 1.0, uNight); gWet.y *= k_; diffuseColor.rgb *= (1.0 - 0.25*gWet.y)/(1.0 - 0.25*o_); roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.24), o_*(1.0 - k_)); }' });
+/** how much standing water a pavement may carry: overcast skies turn every puddle into a white blot, so roads get none and yards few by day. 2 = this IS standing water. (fragNormal: the surface core decides about puddles after fragRough and flattens the normal right after this.) */
+export const puddles = (k: number): Patch => ({ key: 'rc-puddle2', uniforms: { uPuddle: { value: k } }, fragNormal: 'if (uPuddle > 1.5) { gWet.y = 0.94*smoothstep(0.1, 0.5, uWetness); roughnessFactor = mix(roughnessFactor, 0.05, gWet.y); diffuseColor.rgb *= 1.0 - 0.45*gWet.y; } else { float o_ = gWet.y, k_ = uPuddle*mix(0.45, 1.0, uNight); gWet.y *= k_; diffuseColor.rgb *= (1.0 - 0.25*gWet.y)/(1.0 - 0.25*o_); roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.24), o_*(1.0 - k_)); }' });
 
 // ------------------------------------------------------------------ mirror
 /** quads and boxes that stand in for the town in reflections. Colour is linear; glow is multiplied by night. */

@@ -3,11 +3,11 @@
  * a conductor, five passengers and one dog. Local frame: nose toward +Z, wheels on y = 0, middle of the car at the origin.
  */
 import * as THREE from 'three';
-import {  type Patch } from '@/render/patch';
+import type { Patch } from '@/render/patch';
 import { LAYER, U } from '@/render/shared';
 import type { Engine } from '@/render/engine';
 import type { LogicalLight } from '@/render/lights';
-import { Batch, ball, box, cyl, lathe, ring, tube, type Built, type Geo, type V2, type V3 } from '@/kit';
+import { Batch, ball, box, cyl, lathe, mat, ring, tube, type Built, type Geo, type V2, type V3 } from '@/kit';
 import { damp } from '@/core/math';
 import { GAUGE, HX, S_STOP, TRAM_LEN, TRAM_T, pavement, railAt, tramS } from './plan';
 import { loft, person, plan4 } from './parts';
@@ -47,7 +47,7 @@ function body(b: Batch, S: Signs): void {
 const nine = (g: CanvasRenderingContext2D, w: number, h: number): void => { g.clearRect(-4, -4, w + 8, h + 8); g.fillStyle = '#f3e7c8'; g.beginPath(); g.arc(w / 2, h / 2, w * 0.48, 0, 7); g.fill(); g.strokeStyle = '#a4201a'; g.lineWidth = w * 0.05; g.beginPath(); g.arc(w / 2, h / 2, w * 0.42, 0, 7); g.stroke(); g.fillStyle = '#a4201a'; g.font = `900 ${w * 0.66}px ${FONT}`; g.fillText('9', w / 2, h * 0.53); };
 
 export class Tram {
-  readonly group = new THREE.Group(); private built!: Built; private doors: THREE.Object3D[] = []; private cone!: THREE.Mesh; private light!: LogicalLight; private room!: LogicalLight; private t = 0; private running = false; private want = 0; private open = 1; private seen = -1; private q = { x: 0, z: 0, tx: 0, tz: 0 }; private q2 = { x: 0, z: 0, tx: 0, tz: 0 }; private roll = 0; private beam = 0.35; private spark = 0; private signs = new Signs(1024);
+  readonly group = new THREE.Group(); private built!: Built; private doors: THREE.Object3D[] = []; private cone!: THREE.Mesh; private light!: LogicalLight; private room!: LogicalLight; private t = 0; private running = false; private want = 0; private open = 1; private seen = -1; private q = { x: 0, z: 0, tx: 0, tz: 0 }; private q2 = { x: 0, z: 0, tx: 0, tz: 0 }; private roll = 0; private beam = 0.12; private spark = 0; private signs = new Signs(1024);
   /** world position of the nose and speed, for whoever wants to jump aside */
   nose = new THREE.Vector3(); v = 0; visible = true;
   constructor(private engine: Engine, private solid: THREE.Material, private signPatches: Patch[], private onSpark: (p: THREE.Vector3) => void) {}
@@ -56,7 +56,7 @@ export class Tram {
     const pane = (h: number, y: number): void => { const g = loft((k) => outline(k), [[-0.045, y], [-0.05, y + h]]); b.add(g, 'matte', { bucket: 'glass', data: [0, 0, 0, 0] }); }; pane(0.82, 1.4);
     for (const s of [-1, 1]) for (const k of [-1, 1]) b.node('door', [s * (HW + 0.03), 0.5, s * 2.62 + k * 0.21], 0, (q) => { q.add(box(0.045, 0.72, 0.4, { bevel: 0.012 }), 'enamel', { at: [0, 0.4, 0], color: RED }); q.add(box(0.045, 0.1, 0.4, { bevel: 0.012 }), 'enamel', { at: [0, 0.82, 0], color: CREAM }); for (const e of [-1, 1]) q.add(box(0.045, 0.78, 0.055, { bevel: 0.01 }), 'enamel', { at: [0, 1.24, e * 0.172], color: CREAM }); q.add(box(0.045, 0.08, 0.4, { bevel: 0.012 }), 'enamel', { at: [0, 1.64, 0], color: CREAM }); q.add(tube([[s * 0.045, 0.7, -k * 0.14], [s * 0.045, 1.0, -k * 0.14]], 0.012, { around: 5, smooth: false }), 'brass.polished'); });
     this.built = b.build(); this.group.add(this.built.group); for (const [n, o] of Object.entries(this.built.nodes)) if (n.startsWith('door')) this.doors.push(o); this.doors.forEach((d) => (d.userData.z = d.position.z));
-    const m = this.solid; this.group.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh && q.name === 'batch:solid') q.material = m; }); this.group.add(this.signs.build(...this.signPatches));
+    const m = this.solid; this.group.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh && q.name === 'batch:solid') q.material = m; else if (q.isMesh && q.name === 'batch:glass') q.material = mat('glass', { color: '#e9f3ee', bend: 0.03, density: 0.2 }); }); this.group.add(this.signs.build(...this.signPatches));
     // the beam of the headlamp in the rain
     const cg = new THREE.CylinderGeometry(1, 0.05, 1, 28, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2); const cm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uK: { value: 0 }, uTime: U.uTime }, vertexShader: 'varying float vZ; varying vec3 vN, vV, vW; void main(){ vZ = position.z; vec4 w = modelMatrix*vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix)*vec3(normal.xy, 0.0)); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix*viewMatrix*w; }', fragmentShader: 'varying float vZ; varying vec3 vN, vV, vW; uniform float uK, uTime; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5); } void main(){ if (abs(vW.x) > 29.9) discard; float e = pow(abs(dot(vN, vV)), 1.6); float st = 0.7 + 0.6*h(floor(vec2(vW.x*9.0 + vW.z*9.0, vW.y*2.2 + uTime*19.0))); gl_FragColor = vec4(vec3(1.0, 0.85, 0.58)*uK*e*st*pow(1.0 - vZ, 2.0)*0.34, 1.0); }' }); this.cone = new THREE.Mesh(cg, cm); this.cone.scale.set(1.7, 1.1, 8); this.cone.position.set(0, 0.86, L + 0.12); this.cone.rotation.x = 0.045; this.cone.layers.set(LAYER.FX); this.cone.frustumCulled = false; this.group.add(this.cone);
     this.light = this.engine.lights.add({ x: 0, y: 1, z: 0, color: '#ffe0a8', intensity: 26, radius: 8, night: 0.9, priority: 3 }); this.room = this.engine.lights.add({ x: 0, y: 1.6, z: 0, color: '#ffc87c', intensity: 16, radius: 6.5, night: 0.85, priority: 2.4 }); this.pose(S_STOP, 0); return this;
@@ -66,7 +66,7 @@ export class Tram {
   update(dt: number, t: number, night: number): void {
     if (this.running) { this.t += dt; if (Math.abs(this.want - this.t) > 0.12) this.t = this.want; else this.t += (this.want - this.t) * Math.min(1, dt * 6); } else this.t = 0;
     const m = this.running ? tramS(Math.min(this.t, TRAM_T)) : { s: S_STOP, leg: 'wait' as const, v: 0 }; this.v = m.v; this.visible = m.leg !== 'away'; this.group.visible = this.visible; const parked = !this.running || this.t > TRAM_T - 0.05; this.open = damp(this.open, parked ? 1 : 0, parked ? 3 : 7, dt); this.doors.forEach((d, i) => { const k = i % 2 ? 1 : -1; d.position.z = (d.userData.z as number) + k * this.open * 0.36; });
-    if (m.s !== this.seen) this.pose(m.s, t); this.seen = m.s; const w = m.v > 0 ? 1 : 0; this.roll = damp(this.roll, w * Math.sin(t * 6.1) * 0.012, 8, dt); this.built.group.rotation.z = this.roll; const k = this.visible && Math.abs(this.group.position.x) < HX ? 1 : 0; const roll = m.v > 0 ? 1 : 0.35; this.beam = damp(this.beam, roll, 5, dt); this.light.intensity = 26 * k * this.beam; this.room.intensity = 16 * k; (this.cone.material as THREE.ShaderMaterial).uniforms.uK.value = k * this.beam * (0.25 + 0.75 * night); this.cone.visible = k > 0;
+    if (m.s !== this.seen) this.pose(m.s, t); this.seen = m.s; const w = m.v > 0 ? 1 : 0; this.roll = damp(this.roll, w * Math.sin(t * 6.1) * 0.012, 8, dt); this.built.group.rotation.z = this.roll; const k = this.visible && Math.abs(this.group.position.x) < HX ? 1 : 0; const roll = m.v > 0 ? 1 : 0.12; this.beam = damp(this.beam, roll, 5, dt); this.light.intensity = 26 * k * this.beam; this.room.intensity = 16 * k; (this.cone.material as THREE.ShaderMaterial).uniforms.uK.value = k * this.beam * (0.25 + 0.75 * night); this.cone.visible = k > 0;
     if (m.v > 3 && (this.spark -= dt) < 0) { this.spark = 0.14 + 0.5 * Math.abs(Math.sin(t * 13.7)); const p = new THREE.Vector3(0, WIRE_Y - 0.02, -3.08).applyMatrix4(this.group.matrixWorld); if (Math.abs(p.x) < HX) this.onSpark(p); }
   }
   private pose(s: number, _t: number): void {
