@@ -14,7 +14,7 @@ export interface HeroMods {
   socks: number; socksN: number; socksMul: number; pennies: number; penniesR: number;
   pickup: number; coin: number; q: number; ult: number; dash: number; lavender: number; lavenderR: number; lavenderT: number;
   baton: number; batonR: number; foreman: number; foremanR: number; key: number; keyR: number; keyT: number; echo: number; echoDelay: number;
-  /** Saga: her third stroke, extra; and does it go all the way round? */ chop: number; turn: boolean; /** Rune: how much more the ink splashes */ ink: number;
+  /** Saga: her third stroke, extra; and more than 0 when it goes all the way round: how much harder it hits then */ chop: number; turn: number; /** Rune: how much more the ink splashes */ ink: number;
   /** charge of the great ability per drop of oil */ oil: number;
   /** new forms of the abilities: charm ids, or '' */ qe: string; re: string;
   /** Watchtowers aim along: extra damage */ spotter: number;
@@ -45,7 +45,7 @@ export function heroMods(hero: HeroId, charms: readonly string[], perks: readonl
     pickup: HERO_COMMON.pickup * (1 + stack('deeppockets', 'pickup') + (has('magnet') ? pv('magnet').pickup : 0)), coin: stack('deeppockets', 'coin'), q: less('quickfingers', 'q'), ult: 1 + stack('pocketwatch', 'ult'),
     dash: DASH.cd * less('feltsoles', 'dash') * (has('tumble') ? 1 - pv('tumble').dash : 1), lavender: stack('lavendersachet', 'mul'), lavenderR: v('lavendersachet').r, lavenderT: v('lavendersachet').dur,
     baton: stack('baton', 'rate'), batonR: v('baton').r, foreman: has('foreman') ? pv('foreman').rate : 0, foremanR: pv('foreman').r, key: stack('masterkey', 'rate'), keyR: v('masterkey').r, keyT: v('masterkey').dur, echo: stack('echo', 'mul'), echoDelay: v('echo').delay,
-    chop: stack('waltz', 'dmg') + (hero === 'saga' && has('metronome') ? pv('metronome').chop : 0), turn: n('fullturn') > 0, ink: stack('indelible', 'mul'),
+    chop: stack('waltz', 'dmg') + (hero === 'saga' && has('metronome') ? pv('metronome').chop : 0), turn: stack('fullturn', 'dmg'), ink: stack('indelible', 'mul'),
     oil: stack('oilcan', 'charge'), qe: evo('q'), re: evo('r'), spotter: stack('spotter', 'dmg'),
     free: 1 + (has('loosen') ? pv('loosen').free * 1.5 : 0), startCharge: has('warmup') ? pv('warmup').charge : 0, options: 3 + (has('fourth') ? pv('fourth').n : 0), freeRerolls: has('reroll') ? pv('reroll').n : 0, luck: has('luck') ? pv('luck').luck : 0,
   };

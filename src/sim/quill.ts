@@ -41,12 +41,12 @@ export function drawIn(w: World, x: ZoneX): void {
 // ---------- The Last Chapter ----------
 const C = ABILITY.chapter;
 export function castChapter(w: World, x: HeroX, dmg: number): void {
-  const by = x.h.id, open: { x: number; z: number; t: number }[] = [], again = x.m.re === 'errata', pools = x.m.re === 'epilogue', E = CHARMS.epilogue.v; let left: number = C.n, extra = again ? CHARMS.errata.v.n : 0, n = 0, idle = 0;
+  const by = x.h.id, open: { x: number; z: number; t: number }[] = [], again = x.m.re === 'errata', hard = C.mul * (again ? 1 + CHARMS.errata.v.dmg : 1), pools = x.m.re === 'epilogue', E = CHARMS.epilogue.v; let left: number = C.n, extra = again ? CHARMS.errata.v.n : 0, n = 0, idle = 0;
   const write = (): void => {
     if (left <= 0) return; const t = w.time; let b: Mob | null = null, bv = 0; const L = w.mobs.filter((m) => !m.dead && !w.safe(m) && m.burrow <= 0);
     for (const m of L) { let v = 0; for (const o of L) if ((o.e.x - m.e.x) ** 2 + (o.e.z - m.e.z) ** 2 < C.r * C.r) v += o.boss ? 6 : Math.min(4, o.d.cost); v *= 1 + 0.5 * Math.min(1, m.e.s / m.path.length); for (const o of open) if (o.t > t && (o.x - m.e.x) ** 2 + (o.z - m.e.z) ** 2 < 6) v *= m.boss ? 0.8 : 0.35; if (v > bv) { bv = v; b = m; } }
     if (!b) { if (++idle < 12) w.after(C.gap, write); return; } left--; const p = w.predict(b, C.warn), sx = p.x, sz = p.z, last = left <= 0; open.push({ x: sx, z: sz, t: t + C.warn }); w.emit({ e: 'sign', by, n: n++, x: sx, z: sz, r: C.r, dur: C.warn, last });
-    w.after(C.warn, () => { let fell = false; w.emit({ e: 'burst', kind: 'sign', x: sx, z: sz, r: C.r, dir: 0, by }); for (const m of [...w.query(sx, sz, C.r, 3)]) { wet(w, m, spillOf(w, x), by); w.damage(m, dmg * C.mul, 'ink', by, 99); if (m.dead) fell = true; } if (pools) w.addZone('ink', sx, sz, C.r, E.dur, by, { dps: dmg * E.mul, slow: 1 - E.slow, src: 'ink' }); if (fell && extra > 0) { extra--; if (left++ <= 0) w.after(C.gap, write); } });
+    w.after(C.warn, () => { let fell = false; w.emit({ e: 'burst', kind: 'sign', x: sx, z: sz, r: C.r, dir: 0, by }); for (const m of [...w.query(sx, sz, C.r, 3)]) { wet(w, m, spillOf(w, x), by); w.damage(m, dmg * hard, 'ink', by, 99); if (m.dead) fell = true; } if (pools) w.addZone('ink', sx, sz, C.r, E.dur, by, { dps: dmg * E.mul, slow: 1 - E.slow, src: 'ink' }); if (fell && extra > 0) { extra--; if (left++ <= 0) w.after(C.gap, write); } });
     if (left > 0) w.after(C.gap, write);
   }; write();
 }

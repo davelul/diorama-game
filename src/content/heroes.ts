@@ -74,7 +74,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     bow: { name: l('Crossbow', 'Armbrøst'), desc: l('Heavy bolts that pass through up to four pests in a line and care little for armour.', 'Tunge bolter som går gjennom opptil fire skadedyr på rad, og som bryr seg lite om panser.') },
     q: { name: l('Punch Bolt', 'Dundrebolt'), cd: 9, desc: l('One enormous bolt through everything in a line. What survives is moved back a good way.', 'Én diger bolt gjennom alt på rekke. Det som overlever, blir flyttet et godt stykke tilbake.') },
     r: { name: l('Hold the Line', 'Hold linja'), cd: 75, desc: fill(l('Four tin guards block the road for {dur} seconds, and everything that stands guard is mended.', 'Fire tinnvakter sperrer veien i {dur} sekunder, og alt som står vakt, blir reparert.'), { dur: A.holdLine.dur }) },
-    stars: 4, speed: 5.5, range: 10, dmg: 20, period: 1.28, arrow: 'bolt', arrowSpeed: 34, crit: 0.05, critMul: 2, pierce: 3, bounce: 0, bounceMul: 0, ap: 6, burn: 0, burnT: 0, knock: 0.35,
+    stars: 4, speed: 5.5, range: 10, dmg: 20.4, period: 1.28, arrow: 'bolt', arrowSpeed: 34, crit: 0.05, critMul: 2, pierce: 3, bounce: 0, bounceMul: 0, ap: 6, burn: 0, burnT: 0, knock: 0.35,
     ratings: { power: 4, reach: 3, crowd: 4, control: 5, support: 2 },
   },
   flint: {

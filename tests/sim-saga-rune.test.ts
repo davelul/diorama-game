@@ -55,7 +55,7 @@ describe('Rune', () => {
     const go = (...c: string[]): SimEvent[] => { const r = charm(at('rune', 20), ...c); [29, 30, 31].forEach((s) => r.dummy('beetle', s)); r.dummy('beetle', 10); r.cmd({ t: 'cheat', what: 'ult' }); return [...r.cmd({ t: 'r' }), ...r.run(7)]; };
     const ev = go(), signs = of(ev, 'sign'), landed = of(ev, 'burst').filter((e) => e.kind === 'sign'); expect(signs.length).toBe(ABILITY.chapter.n); expect(landed.length).toBe(signs.length); expect(Math.abs(signs[0].x)).toBeLessThan(1.5); expect(signs[signs.length - 1].last).toBe(true); expect(signs.filter((s) => Math.abs(s.x) < 3).length).toBeGreaterThan(4);
     const r = charm(at('rune', 20), 'epilogue'); r.dummy('beetle', 30); r.cmd({ t: 'cheat', what: 'ult' }); r.cmd({ t: 'r' }); r.run(3); expect(r.s.zones.some((z) => z.kind === 'ink')).toBe(true);
-    const e = charm(at('rune', 20), 'errata'); for (let i = 0; i < 40; i++) { e.dummy('beetle', 12 + i, 58); e.dummy('beetle', 12 + i, 110); }; e.cmd({ t: 'cheat', what: 'ult' }); expect(of([...e.cmd({ t: 'r' }), ...e.run(9)], 'sign').length).toBe(ABILITY.chapter.n + CHARMS.errata.v.n);
+    const e = charm(at('rune', 20), 'errata'); for (let i = 0; i < 40; i++) { e.dummy('beetle', 12 + i, 60); e.dummy('beetle', 12 + i, 125); e.dummy('beetle', 12 + i, 190); }; e.cmd({ t: 'cheat', what: 'ult' }); expect(of([...e.cmd({ t: 'r' }), ...e.run(9)], 'sign').length).toBe(ABILITY.chapter.n + CHARMS.errata.v.n);
   });
 });
 
