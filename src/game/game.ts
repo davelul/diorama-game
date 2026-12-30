@@ -45,7 +45,7 @@ export class Game {
       startRun: (req) => { if (!req.online) void this.start(req); },          // online runs arrive through lobby.onLaunch on every machine
       backdrop: (level, view) => { this.show.view = view; void this.show.show(this.pickDisplay(level)); },
       portrait: (hero, rect, color) => this.show.portrait(hero, rect, color ?? this.ui.store.data.color),
-      ...{ onReload: () => { void newestRelease(5000).then((n) => refresh(n, true)); } },
+      onReload: () => { void newestRelease(5000).then((n) => refresh(n, true)); },
     });
     setPainter({
       hero: async (id, kind) => { const m = await import('@/view/figures/picture'); return m.heroPicture(engine.renderer, id, m.PICTURES[id][kind]); },
