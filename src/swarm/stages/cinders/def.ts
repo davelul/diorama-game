@@ -7,7 +7,7 @@ export const stage: StageDef = {
   id: 'cinders', index: 5, name: { en: 'The Cinders', no: 'Askeheia' },
   place: { en: 'Fig. V — below the smithy, after the fire', no: 'Fig. V — nedenfor smia, etter brannen' },
   blurb: { en: 'The smith has left. The work has not been told. Follow the cold ground, use the bridges, and do not trust anything that breathes in before you do.', no: 'Smeden har gått. Arbeidet har ikke fått beskjed. Hold deg på den kalde bakken, bruk broene, og stol ikke på noe som trekker pusten før du gjør det.' },
-  land: stageLand('cinders', { bounds: BOUNDS, height, waterY: -20, colliders: COLLIDERS }),
+  land: stageLand('cinders', { bounds: BOUNDS, height, waterY: null, colliders: COLLIDERS }),
   spawn: SPAWN,
   shrines: [at('lamp', P.anvil), at('lamp', P.slag), at('lamp', P.chain), at('lamp', P.columns), at('lamp', P.bellows), at('cursed', P.crucible), at('cursed', P.graves), at('scales', P.scales), at('fountain', P.quench), at('fountain', P.trough), at('stall', P.stall), at('secret', P.pond)],
   crates: { kind: 'slagpot', spots: [

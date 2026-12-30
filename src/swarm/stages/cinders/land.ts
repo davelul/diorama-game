@@ -82,6 +82,11 @@ export const TRAILS: P2[][] = [
 export const SULPHUR: Blot[] = [[-47.4, -13, 9, 7.6, 0.2], [-51.6, 2.4, 4, 4.4, 0], [-37.6, -21.4, 4.4, 2, 0.4], [42, -46, 13, 5, 0.12], [27.4, -52.6, 4.6, 2, 0], [3.6, 49.6, 14, 4.4, 0.04], [-11.6, 38.6, 5, 2, 0.2], [30, 5.4, 6, 2.6, 0.5], [22.6, -4.2, 2.6, 1.3, 0.3], [-14.6, 13.4, 5.4, 2.2, 0.2], [52, 34, 4.6, 6, 0]];
 /** plates of cooled melt, smooth, dark as old iron */
 export const PLATES: Blot[] = [[5.6, -27.6, 13, 4.6, 0.08], [-6.6, -36.6, 5, 2.2, 0.2], [29.6, -13.6, 5.4, 8, 0.5], [18.4, -13.4, 3.4, 1.7, 0.2], [-26.4, 10.4, 4.4, 8.4, -0.15], [-21, 30.6, 8.4, 4.4, 0.4], [-10.6, 19, 3.4, 1.6, 0.4], [42.6, 41.4, 9, 7, 0.3], [21.6, 33.6, 4, 6, 0.2], [-41, 48.6, 8, 4, 0.1], [-24, -47, 5.4, 6, 0.3], [48, -33.4, 5, 2.6, 0]];
+/** soot, where the forge has breathed out for two hundred years: broad tongues, nearly black */
+export const SOOTS: Blot[] = [[-6, -13.6, 15, 5.4, 0.42], [14, 12.6, 14, 5.2, -0.34], [-13, 26.4, 11, 4.6, 0.3], [40, -36, 12, 5.4, 0.3], [-46, 12.6, 9, 6.4, 0.5], [46, 27.4, 9, 5, -0.2], [-42, -46.6, 12, 6, 0.1], [8, 43.6, 15, 4.4, -0.16], [16.6, -45, 9, 5.4, 0.2], [-48, 33, 7, 9, 0.1], [-24, 48, 8, 4, 0.2]];
+/** and the pale ash that came down last, drifted up against whatever was in its way */
+export const GREYS: Blot[] = [[8.6, -6, 12, 3.8, 0.24], [-14.6, 7.4, 11, 3.8, 0.12], [20, 25.6, 11, 4.6, 0.16], [-7, 34.6, 10, 3.4, -0.1], [-46, -4.4, 6, 8, 0.2], [46, -20, 9, 5, 0.2], [-34, -31, 9, 4.6, 0.3], [47, 9.6, 8, 9, 0.2], [-45, 43, 9, 4.6, 0.1], [2.6, -46, 11, 4, 0.1], [20, 50, 9, 3.4, 0.1], [29, -4, 5, 7, 0.4]];
+export const soot = blots(SOOTS, 41, { ragged: 0.85, along: 0.10, across: 0.30, gaps: 0.18 }), grey = blots(GREYS, 67, { ragged: 0.9, along: 0.09, across: 0.34, gaps: 0.22 });
 export const sulphur = blots(SULPHUR, 5, { ragged: 0.8, along: 0.14, across: 0.42, gaps: 0.3 }), plate = blots(PLATES, 23, { ragged: 0.75, along: 0.2, across: 0.26 });
 
 const box = (o: { x: number; z: number; rot: number; hx: number; hz: number }): Collider => ({ c: [o.x, o.z], h: [o.hx, o.hz], rot: o.rot });

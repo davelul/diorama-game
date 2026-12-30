@@ -10,7 +10,7 @@ import { buildPlinth } from '@/kit/plinth';
 import { buildTerrain, mask as m, type Spot } from '@/kit/terrain';
 import type { LevelDef } from '@/levels/types';
 import { Motes, createLava, createWaterfall } from '@/render/water';
-import { Tracks } from '@/levels/aurora/tex';
+import { Tracks, iceTexture } from '@/levels/aurora/tex';
 import { Rng } from '@/core/rng';
 import { damp, smooth } from '@/core/math';
 import { InView, cutGround } from '../kit/cull';
@@ -33,7 +33,7 @@ const spot = ([x, z, k, r]: readonly number[], i: number): Spot => ({ x, z, y: h
 
 export const buildArt: ArtBuilder = async ({ def, engine }) => {
   const T0 = performance.now(), took: string[] = [], lap = (s: string): void => { took.push(`${s} ${(performance.now() - T0).toFixed(0)}`); }, low = engine.quality.name === 'low', group = new THREE.Group(); group.name = 'cinders'; setWorldTop('ash', 0.5, '#8d95bd');
-  const tTracks = tracks().bake(engine, BOUNDS), tMelt = meltTexture(); uAsh.tTracks.value = tTracks.texture; uAsh.tMelt.value = tMelt; lap('textures');
+  const tTracks = tracks().bake(engine, BOUNDS), tMelt = meltTexture(), tCrack = iceTexture(engine); uAsh.tCrack.value = tCrack.texture; uAsh.tTracks.value = tTracks.texture; uAsh.tMelt.value = tMelt; lap('textures');
   const land = buildTerrain(engine, def, { ground, step: low ? 0.5 : undefined, ledge: null, road: null, plot: null, macro: { a: '#f4f2ff', b: '#dcdcf2', amount: 0.25 }, layers: [{ tex: 'gravel', color: '#6c6b92' }, { tex: 'dirt', color: '#7c8078', mask: (x, z) => (sulphur(x, z) > 0 ? 1 : 0) }, { tex: 'dirt', color: '#aba774', mask: (x, z) => (sulphur(x, z) > 0.45 ? 1 : 0) }, { tex: 'basalt', color: '#4c4a72', mask: (x, z) => (plate(x, z) > 0 ? 1 : 0) }, { tex: 'basalt', color: '#3c4470', mask: m.onSlope(1.0, 1.25) }, { tex: 'basalt', color: '#30355e', mask: (x, z) => smooth(-0.55, -0.35, meltD(x, z)) }] });
   paintAsh(land); group.add(land.group); lap('ground');
   const bottom: LevelDef = { ...def, height: ground }, plinth = buildPlinth(engine, bottom, { strata: [{ tex: 'gravel', thick: 0.3, tint: '#8089b0', out: 0.04 }, { tex: 'rock', tint: '#6c76a4', thick: 2.2, out: 0 }, { tex: 'basalt', scale: 1.1, tint: '#565f8c', thick: 1, flat: 1, out: 0.08, glow: '#e8541c', bump: 1 }], wood: 'ebony', metal: 'copper', depth: 4.6 }); plinth.group.traverse((o) => { if (o.parent?.name === 'embeds') o.castShadow = false; }); group.add(plinth.group); lap('plinth');
@@ -61,12 +61,12 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
   const vent = new Geysers(low); group.add(vent.group); const seen = new InView(), dusk = new Dusk(engine, { light: 0.6, shade: 0.54, wash: 0.35, from: [0.05, 0.25], to: [0.82, 0.95] }); lap('air');
   // the ground and the melt keep their own night (ash.ts); the rest of the scenery follows here
   { const own = new Set<unknown>([land.mesh.material]); for (const q of melt) q.group.traverse((o) => own.add((o as THREE.Mesh).material)); group.traverse((o) => { const q = (o as THREE.Mesh).material as THREE.Material | undefined; if (q && !own.has(q) && !(q as THREE.ShaderMaterial).isShaderMaterial) dusk.add(o); }); }
-  land.settle(group); cutGround(land); seen.add(group); lap('all'); console.info('[cinders]', took.join(' · ')); let heat = 0;
+  land.settle(group); cutGround(land); seen.add(group); lap('all'); console.info('[v] cinders', took.join(' · ')); let heat = 0;
   return {
     group, atmosphere: NIGHT, weather: [{ kind: 'ash', amount: (d) => 0.16 + 0.10 * smooth(0.2, 0.5, d) }], wind: { dir: 90, strength: 0.22, gust: 0.4 },
     onEvent(e) { if (e.e === 'tell') vent.tell(e.x, e.z, e.dur); else if (e.e === 'arena' && e.what === 'geyser') vent.burst(e.x, e.z); },
     update(dt, t, day, night) { for (const q of melt) q.update(dt); for (const f of falls) f.update(dt); for (const b of built) b.update(dt, t, night); heat = damp(heat, vent.update(engine, dt, t), 4, dt); const k = 1 + 0.05 * Math.sin(t * 0.9) + 0.25 * heat; uAsh.uHeat.value = k; for (const q of melt) q.setHeat(0.94 * k); dusk.update(day); seen.update(engine); },
-    dispose() { setWorldTop('none'); dusk.dispose(); for (const q of melt) q.dispose(); for (const f of falls) f.dispose(); for (const a of air) a.dispose(); for (const b of built) b.dispose(); vent.dispose(); stones.dispose(); lit.dispose(); land.dispose(); plinth.dispose(); tTracks.dispose(); tMelt.dispose(); },
+    dispose() { setWorldTop('none'); dusk.dispose(); for (const q of melt) q.dispose(); for (const f of falls) f.dispose(); for (const a of air) a.dispose(); for (const b of built) b.dispose(); vent.dispose(); stones.dispose(); lit.dispose(); land.dispose(); plinth.dispose(); tTracks.dispose(); tMelt.dispose(); tCrack.dispose(); },
     beauty: [{ pos: [16, 9, 20], look: [-6, 1.5, -30], fov: 42, day: 0.42, aperture: 0.04 }, { pos: [-12, 7, -24], look: [-2, 3, -47], fov: 42, day: 0.3, aperture: 0.05 }, { pos: [-20, 6, 22], look: [-46, 1, 34], fov: 42, day: 0.5, aperture: 0.05 }],
   };
 };
