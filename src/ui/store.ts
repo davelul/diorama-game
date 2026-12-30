@@ -50,7 +50,7 @@ export function migrate(raw: unknown): SaveData {
   if (!own(HEROES, d.hero)) d.hero = z.hero; if (!CABINET.includes(d.lastLevel)) d.lastLevel = z.lastLevel; if (!own(DIFFICULTIES, d.lastDifficulty)) d.lastDifficulty = z.lastDifficulty; if (!(d.color in PLAYER_COLORS)) d.color = z.color; if (d.lastGame !== 'swarm') d.lastGame = 'guard';
   d.seen = texts(d.seen); p.achievements = texts(p.achievements); p.perks = texts(p.perks); p.kills = counts(p.kills); p.heroWins = counts(p.heroWins); p.daily = counts(p.daily);
   const blank: LevelRecord = { stars: {}, endlessWave: 0, endlessScore: 0, best: 0 };
-  p.levels = Object.fromEntries(Object.entries(p.levels).filter(([, v]) => isObj(v)).map(([id, v]) => { const x = merge(blank, v); x.stars = Object.fromEntries(Object.entries(counts(x.stars)).map(([k, n]) => [k, Math.min(3, Math.floor(n))])); return [id, x]; }));
+  p.levels = Object.fromEntries(Object.entries(p.levels).filter(([, v]) => isObj(v)).map(([id, v]) => { const x = merge(blank, v); x.stars = Object.fromEntries(Object.entries(counts(x.stars)).map(([k, n]) => [k, Math.min(3, Math.floor(n))])); const far = (v as LevelRecord).far; if (typeof far === 'number' && far > 0) x.far = Math.min(1, far); return [id, x]; }));
   const m = migrateProfile(p as Profile & Record<string, unknown>); d.profile = m.profile; if (m.refunded.length && !d.seen.includes(TIDIED)) d.seen.push(TIDIED);   // told once, on the next menu
   return d;
 }
