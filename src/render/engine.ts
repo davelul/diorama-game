@@ -142,7 +142,7 @@ export class Engine {
   private fitContent(): void {
     const b = new THREE.Box3(), t = new THREE.Box3(), feet: [THREE.Mesh, number][] = [], lim = Math.max(6, this.sceneRadius * 1.5); (this.contentRoot ?? this.scene).updateMatrixWorld();
     (this.contentRoot ?? this.scene).traverseVisible((o) => {
-      const m = o as THREE.InstancedMesh; if (!m.isMesh || !(o.layers.mask & 1) || o.userData.noFit) return;
+      const m = o as THREE.InstancedMesh; if (!m.isMesh || !(o.layers.mask & 1 || o.userData.fit) || o.userData.noFit) return; // fit: part of the diorama even while it is left out of the picture (swarm/stages/kit/cull.ts)
       for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p.userData.backdrop || p.userData.noFit) return;
       if (m.isInstancedMesh) { m.computeBoundingBox(); t.copy(m.boundingBox!); } else { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); t.copy(m.geometry.boundingBox!); }
       t.applyMatrix4(o.matrixWorld); if (t.isEmpty() || !Number.isFinite(t.min.x) || Math.max(-t.min.x, t.max.x, -t.min.z, t.max.z) > lim || t.min.y < -60) return; b.union(t); if (!m.isInstancedMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh && t.max.x - t.min.x > 10 && t.min.y < -0.5) feet.push([m, t.min.y]);

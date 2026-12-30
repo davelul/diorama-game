@@ -3,7 +3,7 @@
  *   cutGround(T)             the terrain in squares with bounds of their own, one material
  *   const seen = new InView(); seen.add(group); … seen.update(engine)   every InstancedMesh below `group` (plants, rocks) keeps ONE draw call and holds only the instances in view.
  * It also takes the squares of ground and grass and the cut edge of the land (its layers, stones and wooden foot): squares are tested by their boxes, which lie flat, not by the balls round them;
- * the edge is only drawn when the picture reaches it. Whatever is left out this way goes on throwing its shadow.
+ * the edge is only drawn when the picture reaches it. Whatever is left out this way goes on throwing its shadow, and the engine still counts it when it measures how high the land stands (userData.fit).
  * Shadows are cast by stand-ins that keep all instances: they stand still, so the kept shadow map draws them once.
  * Order: build everything → T.settle(group) (contact marks need all of it) → seen.add(group) → every frame seen.update(engine).
  */
@@ -33,10 +33,10 @@ export class InView {
     const found: THREE.InstancedMesh[] = []; root.updateWorldMatrix(true, true); root.traverse((o) => { const m = o as THREE.InstancedMesh; if (m.isInstancedMesh && m.count >= least && m.layers.mask === 1 << LAYER.OPAQUE && !m.userData.keep) found.push(m); });
     root.traverse((o) => {
       const m = o as THREE.Mesh, g = m.geometry; if (!m.isMesh || m.layers.mask !== 1 << LAYER.OPAQUE) return;
-      if ((m.name === 'grass' || m.name === 'terrain') && g.boundingBox && m.matrixWorld.equals(I4)) { const box = g.boundingBox.clone().expandByScalar(this.slack * 0.5 + 0.3); box.max.y += 2; /* ground that heaves */ this.squares.push({ m, box }); m.frustumCulled = false; }
+      if ((m.name === 'grass' || m.name === 'terrain') && g.boundingBox && m.matrixWorld.equals(I4)) { const box = g.boundingBox.clone().expandByScalar(this.slack * 0.5 + 0.3); box.max.y += 2; /* ground that heaves */ this.squares.push({ m, box }); m.frustumCulled = false; m.userData.fit = true; }
       else if (m.name === 'strata' && m.matrixWorld.equals(I4)) { g.computeBoundingBox(); this.land = g.boundingBox!.clone(); }
     });
-    if (this.land) root.traverse((o) => { if (['strata', 'plinth', 'feet', 'nameplate'].includes(o.name) || o.parent?.name === 'embeds') { this.rim.push(o); if ((o as THREE.InstancedMesh).isInstancedMesh) o.userData.keep = true; } });
+    if (this.land) root.traverse((o) => { if (['strata', 'plinth', 'feet', 'nameplate'].includes(o.name) || o.parent?.name === 'embeds') { this.rim.push(o); o.userData.fit = true; if ((o as THREE.InstancedMesh).isInstancedMesh) o.userData.keep = true; } });
     for (const m of found) { if (m.userData.keep) continue;
       const n = m.count, src = (m.instanceMatrix.array as Float32Array).slice(0, n * 16), g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const s = g.boundingSphere!, ball = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) { M.fromArray(src, i * 16); C.copy(s.center).applyMatrix4(M); ball[i * 4] = C.x; ball[i * 4 + 1] = C.y; ball[i * 4 + 2] = C.z; ball[i * 4 + 3] = s.radius * M.getMaxScaleOnAxis(); }
@@ -50,7 +50,7 @@ export class InView {
     const cam = e.camera; cam.updateMatrixWorld(); M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     if (!this.fresh) { const a = cam.matrixWorld.elements, b = this.last, d = Math.abs(a[12] - b[12]) + Math.abs(a[13] - b[13]) + Math.abs(a[14] - b[14]), t = Math.abs(a[8] - b[8]) + Math.abs(a[9] - b[9]) + Math.abs(a[10] - b[10]), p = cam.projectionMatrix.elements, q = this.old.elements; if (d < this.slack * 0.5 && t < 0.01 && p[0] === q[0] && p[5] === q[5]) return; }
     this.fresh = false; this.last.set(cam.matrixWorld.elements); this.old.copy(cam.projectionMatrix); F.setFromProjectionMatrix(M); const P = F.planes, sl = this.slack;
-    const show = (o: THREE.Object3D, on: boolean): void => { o.layers.set(on ? LAYER.OPAQUE : LAYER.SHADOW); }; for (const q of this.squares) show(q.m, F.intersectsBox(q.box)); if (this.land) { const on = this.past(cam); for (const o of this.rim) show(o, on); }
+    const show = (o: THREE.Object3D, on: boolean): void => { o.layers.mask = (o.layers.mask & ~((1 << LAYER.OPAQUE) | (1 << LAYER.SHADOW))) | (1 << (on ? LAYER.OPAQUE : LAYER.SHADOW)); /* the higher bits belong to render/shadows.ts */ }; for (const q of this.squares) show(q.m, F.intersectsBox(q.box)); if (this.land) { const on = this.past(cam); for (const o of this.rim) show(o, on); }
     for (const p of this.packs) {
       const B = p.ball, to = p.m.instanceMatrix.array as Float32Array, tc = p.col ? (p.m.instanceColor!.array as Float32Array) : null; let k = 0;
       next: for (let i = 0, o = 0; i < p.n; i++, o += 4) {
