@@ -38,7 +38,7 @@ export interface GateSet { group: THREE.Group; gates: Gate[]; tris: number; upda
 export interface GateOpts { /** for every gate */ all?: Partial<GateLook>; /** per gate: roads first, then air routes */ looks?: (Partial<GateLook> | undefined)[]; /** ground the stones stand on; default def.height */ ground?: (x: number, z: number) => number; /** level art has its own model for these: only dark, eyes and sign are made */ own?: number[]; /** where the audience sits, radians (0 = +Z); signposts look there. Default the level's camera */ face?: number }
 
 /** Everything that would hang over the edge of the slab is cut flush with it: just inside the skin of its side, so nothing shows through below ground, with a face that looks outward. */
-function trim(group: THREE.Group, b: Bounds, gap = 0.08): void {
+function trim(group: THREE.Group, b: Bounds, gap = 0.2): void {
   const e = 0.02, v = new THREE.Vector3(), n = new THREE.Vector3(); group.updateMatrixWorld(true); group.traverse((o) => {
     const m = o as THREE.Mesh; if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh) return; const p = m.geometry.getAttribute('position') as THREE.BufferAttribute, nr = m.geometry.getAttribute('normal') as THREE.BufferAttribute | undefined, inv = m.matrixWorld.clone().invert(); let any = false;
     for (let i = 0; i < p.count; i++) {
