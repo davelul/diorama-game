@@ -1,7 +1,7 @@
 /** Woodcarver's bench: dragon heads, pierced ridge crests, interlaced portal planks, turned columns. Everything is real relief, cut slightly too deep, as on any good model. */
 import { Batch, ball, box, cyl, extrude, lathe, rrect, sweep, tube, type V2, type V3 } from '@/kit';
 
-export const TAR = '#3a2a1f', TAR_DARK = '#281c15', TAR_WARM = '#664529', HONEY = '#9c6836', GILT = '#e0ac4c';
+export const TAR = '#2c211b', TAR_DARK = '#1f1713', TAR_WARM = '#4b3424', HONEY = '#9c6836', GILT = '#e0ac4c';
 const TAU = Math.PI * 2;
 
 /**
@@ -60,6 +60,7 @@ export function interlace(b: Batch, w: number, h: number, o: { at?: V3; rot?: V3
       // heads biting at the top
       const e = pts[pts.length - 1]; b.add(ball(w * 0.095, 9, 1.25), 'wood.tar', { at: [e[0], e[1] + w * 0.05, 0.05], color: line, wear: 0.2 }); b.add(ball(w * 0.026, 6), 'gold', { at: [e[0] + (s ? -1 : 1) * w * 0.05, e[1] + w * 0.08, 0.05 + w * 0.09] });
     }
+    { const v: V3[] = []; for (let i = 0; i <= N; i++) { const t = i / N, ph = t * turns * Math.PI + Math.PI / 2; v.push([Math.sin(ph) * a * 1.28, 0.08 + t * (h - 0.2), 0.03 + 0.034 * Math.cos(ph * 4)]); } for (const s of [1, -1]) b.add(tube(v.map((q): V3 => [q[0] * s, q[1], q[2] + (s > 0 ? 0 : 0.006)]), (t) => w * (0.03 - 0.008 * t), { around: 5, seg: N * 2 }), 'wood.tar', { color: line, wear: 0.3 }); }
     for (let i = 0; i < turns; i++) for (const s of [-1, 1]) { // tendrils curling into leaves
       const y = 0.1 + ((i + 0.5) / turns) * (h - 0.24), q = s * a * 0.98; const c: V3[] = []; for (let k = 0; k <= 7; k++) { const t = k / 7, an = t * 4.4 + (s > 0 ? 0 : Math.PI), r = w * 0.15 * (1 - t * 0.75); c.push([q * 1.06 + Math.cos(an) * r * -1, y + Math.sin(an) * r * (o.flip ? -1 : 1), 0.02]); }
       b.add(tube(c, (t) => w * (0.034 - 0.012 * t), { around: 5, seg: 9 }), 'wood.tar', { color: line, wear: 0.25 }); b.add(ball(w * 0.045, 6), 'wood.tar', { at: c[7], color: line, wear: 0.3 }); void R;

@@ -1,4 +1,4 @@
-/** What moves when nobody is fighting: a fox with an errand, crows with opinions, an owl that never blinks first, and the flame in the porch. Nothing here allocates per frame. */
+/** What moves when nobody is fighting: a fox with an errand, crows with opinions, and the flame in the porch. Nothing here allocates per frame. */
 import * as THREE from 'three';
 import { depthMaterialFor, patchMaterial } from '@/render/patch';
 import { Rng } from '@/core/rng';
@@ -60,7 +60,7 @@ export class Birds {
       const P = Array.from(g.attributes.position.array), N = Array.from(g.attributes.normal.array), C = Array.from(g.attributes.color.array), A = Array.from(g.attributes.aPart.array), I = Array.from(g.index!.array), c = new THREE.Color(B); const sp = [0.0, 0.18, 0.4, 0.62, 0.8], ld = [0.1, 0.13, 0.13, 0.05, -0.08], ch = [0.2, 0.21, 0.19, 0.15, 0.03]; for (const s of [-1, 1]) { const base = A.length; sp.forEach((w, k) => { for (const z of [ld[k], ld[k] - ch[k]]) { P.push(s * w, 0.035, z); N.push(0, 1, 0); C.push(c.r, c.g, c.b); A.push(s * Math.max(0.002, w)); } }); for (let k = 0; k < 4; k++) { const q = base + k * 2; I.push(q, q + 2, q + 3, q, q + 3, q + 1); } }
       g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('aPart', new THREE.Float32BufferAttribute(A, 1)); g.setIndex(I); }
     const N = ridge.length + n; this.a = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2); g.setAttribute('aFly', this.a); const m = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: THREE.DoubleSide }), { key: 'stave-bird', vertexPars: 'attribute vec2 aFly; attribute float aPart;', vertexPos: BIRD_VERT });
-    this.mesh = new THREE.InstancedMesh(g, m, N); this.mesh.customDepthMaterial = depthMaterialFor(m); this.mesh.castShadow = true; this.mesh.frustumCulled = false; this.mesh.name = 'birds';
+    this.mesh = new THREE.InstancedMesh(g, m, N); this.mesh.customDepthMaterial = depthMaterialFor(m); this.mesh.castShadow = true; this.mesh.frustumCulled = false; this.mesh.name = 'birds'; this.mesh.userData.noFit = true;
     for (let i = 0; i < N; i++) { const p = ridge[i], home = p?.at ?? (crowns[i % crowns.length].map((v, k) => v + R.range(-1.6, 1.6) * (k === 1 ? 1.4 : 1)) as V3); this.b.push({ home, yaw: p?.yaw ?? 0, crow: !!p, ph: R.range(0, 6.28), sp: R.range(0.75, 1.15), r: R.range(5, 13), h: R.range(11, 18), delay: 0.1 + R.next() * 1.1, c: [R.range(-3, 7), R.range(-9, -2)], dir: R.next() < 0.75 ? 1 : -1, hop: R.range(20, 60) }); this.last.push(new THREE.Vector3(...home)); }
   }
   ring(t: number): void { if (t - this.bell > 12) this.bell = t; }
@@ -75,14 +75,6 @@ export class Birds {
     } this.mesh.instanceMatrix.needsUpdate = true; this.a.needsUpdate = true;
   }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose(); }
-}
-
-/** Pairs of eyes in the dark: the owl in the hollow giant, and one boulder that ought not to have any. */
-export class Eyes {
-  readonly mesh: THREE.InstancedMesh; private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private P = new THREE.Vector3(); private S = new THREE.Vector3(); private mat = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }); private base = new THREE.Color('#ffc23a');
-  constructor(private list: { at: V3; r: number; every: number; shy?: boolean }[]) { this.mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), this.mat, list.length); this.mesh.name = 'eyes'; this.mesh.frustumCulled = false; }
-  update(t: number, night: number): void { this.mat.color.copy(this.base).multiplyScalar(0.05 + 4.5 * smooth(0.45, 1, night)); this.list.forEach((e, i) => { const c = (t + (i >> 1) * 3.7) % e.every, blink = Math.min(1, Math.abs(c - 0.12) / 0.09) * (c > 0.32 && c < 0.55 ? Math.min(1, Math.abs(c - 0.43) / 0.09) : 1); const open = e.shy ? smooth(0.5, 0.95, night) * smooth(0.2, 0.34, c / e.every) * smooth(0.96, 0.9, c / e.every) : 1; this.P.set(...e.at); this.S.set(e.r, Math.max(0.0001, e.r * blink * open), e.r * 0.5); this.mesh.setMatrixAt(i, this.M.compose(this.P, this.Q, this.S)); }); this.mesh.instanceMatrix.needsUpdate = true; }
-  dispose(): void { this.mesh.geometry.dispose(); this.mat.dispose(); this.mesh.dispose(); }
 }
 
 /** The Lamp: a big eight-sided church lantern in the mouth of the porch. What everything in this forest is walking toward. */

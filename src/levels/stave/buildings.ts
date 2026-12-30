@@ -1,7 +1,7 @@
 /** Everything else that has been built, stacked, carved or dragged into the clearing. World frame unless noted; `ground` tells feet where to stand. */
-import { Batch, ball, beam, box, chain, coil, cyl, extrude, gableRoof, lathe, log, ring, rope, sheet, stone, sweep, rrect, tube, tuft, walk, type V2, type V3 } from '@/kit';
-import { lerp, noise2 } from '@/core/math';
-import { BELFRY, BOULDERS, BRIDGE, GATE, ROPE, RUNE, STABBUR, TROLL, WALLS, churchPt, ground } from './land';
+import { Batch, ball, beam, box, chain, coil, cyl, extrude, gableRoof, lathe, log, ring, rope, rowboat, sheet, stone, sweep, rrect, tube, tuft, walk, type V2, type V3 } from '@/kit';
+import { lerp, noise2, smooth } from '@/core/math';
+import { BELFRY, BOULDERS, BRIDGE, GATE, ROPE, RUNE, STABBUR, TROLL, WALLS, churchPt, ground, plots, roads } from './land';
 import { HONEY, TAR, TAR_DARK, TAR_WARM, archHole, column, crest, dragon, interlace } from './carving';
 import { bell, cross, gable, lantern, plane, post, staves } from './church';
 
@@ -142,7 +142,8 @@ export function troll(b: Batch): void {
     S(0.5, 0.9, 0.42, [-1.35, 1.1, -0.1], [0, 0, 0.35], 0.85, 0.5); S(0.5, 0.9, 0.42, [1.38, 1.08, -0.12], [0, 0, -0.35], 0.85, 0.5);     // ears
     b.add(box(1.35, 0.06, 0.12), 'coal', { at: [0, 0.6, 1.04], rot: [0.1, 0, 0.03] }); for (const [x, h] of [[-0.38, 0.17], [0.42, 0.13]]) b.add(stone(0.13, h, 0.1, { rng: R, round: 0.4, detail: 1 }), 'bone', { at: [x, 0.6 + h * 0.3, 1.1], color: '#d8cfb4' });   // a tooth on either side of the argument
     for (const s of [-1, 1]) { b.add(ball(0.2, 12), 'coal', { at: [s * 0.52, 1.3, 0.83], scale: [1.15, 0.8, 0.6] }); }
-    b.anchor('eyeL', [-0.52, 1.28, 0.96]); b.anchor('eyeR', [0.52, 1.28, 0.96]); b.anchor('trollhead', [0.2, 2.15, -0.3]);
+    b.node('trolleyes', [0, 1.29, 0.95], 0, (n) => { for (const s of [-1, 1]) n.add(ball(0.085, 12), ['glow', { emissive: 3, night: 0.95 }], { at: [s * 0.52, 0, 0], scale: [1, 1, 0.5], color: '#ffc23a' }); }, (o, t, _dt, night) => { const c = t % 17, open = smooth(0.5, 0.95, night) * smooth(3.4, 5.8, c) * smooth(16.4, 15.4, c), b2 = c > 9 && c < 9.2 ? 0.05 : 1; o.scale.y = Math.max(0.001, open * b2); o.position.x = 0.03 * Math.sin(Math.floor(t * 0.6) * 2.1); });   // only at night, and only when it thinks nobody is looking
+    b.anchor('trollhead', [0.2, 2.15, -0.3]);
     S(1.0, 0.6, 0.7, [-1.25, 0.12, 1.0], [0, 0.6, 0], 0.8, 0.7); S(0.8, 0.5, 0.7, [1.35, 0.1, 0.95], [0, -0.4, 0], 0.8, 0.7);
   });
 }
@@ -174,3 +175,22 @@ export function yard(b: Batch): void {
   const lp = at(5.35, 1.8); b.at(lp, -0.42 + Math.PI / 2, () => { b.at([0, 0, 0], [-0.24, 0, 0], () => { for (const s of [-0.24, 0.24]) b.add(beam([s, 0, 0], [s * 0.9, 4.1, 0], 0.07, 0.05), 'wood.old'); for (let i = 0; i < 11; i++) b.add(cyl(0.022, 0.022, 0.46, 6), 'wood.old', { at: [-0.23, 0.3 + i * 0.36, 0], rot: [0, 0, -Math.PI / 2] }); }); });
 }
 void chain; void sheet; void sweep; void rrect; void crest;
+
+/** The tarn's own furniture: the sexton's boat, a spruce that lost an argument with the bank, and three trout who know exactly where he fishes. */
+export function tarn(b: Batch): void {
+  const R = b.rng; b.node('boat', [9.6, -0.16, 2.7], 0.32, (n) => { rowboat(n, { len: 2.9, color: TAR_WARM, inside: '#a9784a', stripe: '#b23a2a', oars: true }); n.add(tube([[-0.5, 0.5, 0.1], [0.4, 0.92, 0.5], [1.0, 1.42, 1.15]], (t) => 0.018 * (1 - 0.75 * t) + 0.003, { around: 5 }), 'wood', { color: '#b98a4e' }); n.add(tube([[1.0, 1.42, 1.15], [1.08, 0.8, 1.3], [1.12, 0.16, 1.36]], 0.0035, { around: 3, smooth: false }), 'linen'); n.add(ball(0.05, 9), 'enamel', { at: [1.12, 0.18, 1.36], color: '#d23a22' }); });
+  { const x = 7.7, z = 0.5, y = ground(x, z); b.add(log(1.25, 0.075, 0.065, { rng: R }), 'log.old', { at: [x, y + 0.4, z], rot: [0, 0, Math.PI / 2 + 0.08], ...MOSS, topAmount: 0.5 }); b.add(rope([x + 0.05, y + 0.72, z], [10.75, 0.22, 2.28], 0.018, 0.3), 'rope'); }
+  // the drowned spruce: half bridge, half sculpture
+  b.at([13.7, -0.12, 6.0], [0, -0.32, 0.15], () => { b.add(log(5.0, 0.27, 0.17, { rng: R, wob: 0.03, around: 14 }).rot(0, Math.PI, 0), 'bark.dark', { color: '#7d6d5e', ...MOSS, topAmount: 0.7 }); for (let i = 0; i < 9; i++) { const u = lerp(-2.1, 1.5, i / 8), a = R.range(-1.2, 1.2), l = R.range(0.35, 0.8); b.add(tube([[u, Math.cos(a) * 0.18, Math.sin(a) * 0.18], [u - 0.1, Math.cos(a) * (0.2 + l * 0.6), Math.sin(a) * (0.2 + l * 0.6)], [u - 0.26, Math.cos(a) * (0.2 + l), Math.sin(a) * (0.2 + l)]], (t) => 0.042 * (1 - 0.75 * t), { around: 5 }), 'bark.dark', { color: '#8a7b6b' }); } });
+  for (let i = 0; i < 26; i++) { const a = R.next() * 6.28, q = R.range(0.8, 1.15), x = 9.6 + Math.cos(a) * 7.4 * q, z = 4.8 + Math.sin(a) * 4.5 * q, y = ground(x, z), r = R.range(0.16, 0.42); if (y > 0.12 || y < -0.8 || Math.hypot(x - 9.6, z - 2.7) < 1.9) continue; b.add(stone(r * 2, r * 1.2, r * 1.7, { rng: R, round: 0.75, detail: 2 }), 'rock', { at: [x, y + r * 0.2, z], rot: R.next() * 6, color: '#8a877c', top: 'moss', topAmount: y > -0.25 ? 0.5 : 0 }); }
+  for (let k = 0; k < 3; k++) { const cx = [10.8, 12.4, 9.4][k], cz = [7.0, 4.4, 5.0][k], rx = [1.7, 1.5, 2.2][k], w = [0.33, -0.27, 0.22][k], s = [1, 0.8, 1.15][k]; b.node(`trout${k}`, [cx, -0.3, cz], 0, (n) => { n.add(tube([[0, 0, -0.42], [0, 0, -0.2], [0, 0, 0.1], [0, 0.0, 0.3], [0, 0, 0.42]], (t) => 0.014 + 0.085 * Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.02)) ** 0.8, { around: 8, seg: 10 }), 'ceramic', { color: '#6b5a34', scale: [s * 0.8, s * 1.1, s] }); n.add(extrude([[0, -0.02], [0.16, 0.12], [0.12, 0], [0.16, -0.12], [0, 0.02]], 0.012), 'ceramic', { at: [0, 0, -0.4 * s], rot: [0, Math.PI / 2, 0], color: '#8a5a2c' }); }, (o, t) => { const a = t * w + k * 2.1 + 0.5 * Math.sin(t * 0.31 + k); o.position.x = cx + Math.cos(a) * rx; o.position.z = cz + Math.sin(a) * rx * 0.62; o.position.y = -0.34 + 0.07 * Math.sin(t * 0.6 + k * 2); o.rotation.y = Math.atan2(-Math.sin(a) * rx * w, Math.cos(a) * rx * 0.62 * w) + 0.16 * Math.sin(t * 5.2 + k); }); }
+}
+
+/** Road edging: spruce poles, pegged down by parish work days. They stop wherever that year's money did. */
+export function edging(b: Batch): void {
+  const R = b.rng; for (const [k, road] of roads.entries()) for (const side of [-1, 1]) { let s = R.range(1.5, 4);
+    while (s < road.length - 6) { const L = R.range(1.5, 2.5), run = noise2(s * 0.085 + k * 7, side * 3 + 11) > 0.42; if (!run) { s += 1.6; continue; }
+      const sm = s + L / 2, q = road.at(sm), a0 = road.at(s), a1 = road.at(s + L), off = 1.62 + R.range(-0.04, 0.05), at = (p: { x: number; z: number; tx: number; tz: number }): [number, number] => [p.x - p.tz * side * off, p.z + p.tx * side * off], A = at(a0), Z = at(a1), M = at(q); s += L + 0.08;
+      if (Math.hypot(Z[0] - A[0], Z[1] - A[1]) < L * 0.62) continue; if (plots.some((p) => p.kind !== 'path' && Math.hypot(p.x - M[0], p.z - M[1]) < 2.1) || (k === 1 && Math.abs(sm - BRIDGE.s) < 3.6) || Math.hypot(M[0] - GATE.x, M[1] - GATE.z) < 3.2 || Math.abs(M[0]) > 29 || Math.abs(M[1]) > 25) continue; if (roads.some((o, j) => j !== k && o.nearest(M[0], M[1]).d < 1.75) || road.nearest(M[0], M[1]).d < 1.4) continue;
+      const r = R.range(0.085, 0.125), ya = ground(A[0], A[1]), yz = ground(Z[0], Z[1]), len = Math.hypot(Z[0] - A[0], Z[1] - A[1]); b.at([(A[0] + Z[0]) / 2, (ya + yz) / 2 + r * 0.45, (A[1] + Z[1]) / 2], [0, Math.atan2(-(Z[1] - A[1]), Z[0] - A[0]), Math.atan2(yz - ya, len)], () => { b.add(log(len, r, r * 0.86, { rng: R, wob: 0.015, around: 8 }), 'log.old', { color: '#8b7052', ...MOSS, topAmount: R.range(0, 0.5) }); for (const e of [-1, 1]) b.add(log(0.3, 0.04, 0.035, { around: 6 }), 'log.old', { at: [e * (len / 2 - 0.16), 0.06, r * 1.15], rot: [0, 0, Math.PI / 2 + 0.06 * e], color: '#7b6248' }); }); } }
+}

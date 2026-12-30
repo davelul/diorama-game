@@ -10,7 +10,7 @@ import { GILT, HONEY, TAR, TAR_DARK, TAR_WARM, archHole, column, crest, dragon, 
 const F = 0.55;                                   // floor on its boulders
 const SV = { x: 4.05, z: 4.7 }, AI = { x: 2.8, z: 3.45 }, NA = { x: 1.75, z: 2.4 };   // half sizes: gallery, aisle, nave
 const CH = { x: 2.8, z0: -4.4, z1: -8.8 }, CI = { x: 1.65, z1: -8.6 };                // chancel gallery, chancel
-const Y = { sill: F + 0.92, arch: F + 1.86, g0: F + 2.02, g1: F + 3.45, a0: F + 4.3, a1: F + 5.85, n0: F + 6.75, ridge: F + 10.1 };
+const Y = { sill: F + 0.8, arch: F + 2.1, g0: F + 2.32, g1: F + 3.58, a0: F + 4.3, a1: F + 5.85, n0: F + 6.75, ridge: F + 10.1 };
 type Side = { a: V3; b: V3 };                      // left and right end seen from outside
 
 const lerp3 = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -52,7 +52,7 @@ function arcade(b: Batch, a: V2, e: V2, o: { skip?: [number, number]; bay?: numb
   b.at([(a[0] + e[0]) / 2, 0, (a[1] + e[1]) / 2], yaw, () => {
     const seg: [number, number][] = o.skip ? [[-L / 2, o.skip[0]], [o.skip[1], L / 2]] : [[-L / 2, L / 2]];
     for (const [x0, x1] of seg) {
-      const len = x1 - x0; if (len < 0.3) continue; const n = Math.max(1, Math.round(len / (o.bay ?? 0.62))), u = len / n, c = (x0 + x1) / 2;
+      const len = x1 - x0; if (len < 0.3) continue; const n = Math.max(1, Math.round(len / (o.bay ?? 0.7))), u = len / n, c = (x0 + x1) / 2;
       staves(b, [x0, 0], [x1, 0], F - 0.02, Y.sill - 0.04, { w: 0.21 });
       b.add(box(len, 0.13, 0.24, { bevel: 0.03, rng: b.rng, wobble: 0.008 }), 'wood.tar', { at: [c, Y.sill, 0.02], color: TAR_WARM, wear: 0.12 }); b.add(box(len, 0.12, 0.2, { bevel: 0.03 }), 'wood.tar', { at: [c, F + 0.04, 0.02], color: TAR_WARM });
       const H = Y.g0 - Y.sill, holes = Array.from({ length: n }, (_, i) => archHole((i + 0.5 - n / 2) * u, 0.13, u * 0.7, H - 0.32));
@@ -67,10 +67,10 @@ function arcade(b: Batch, a: V2, e: V2, o: { skip?: [number, number]; bay?: numb
 export const GALLERY: V3[] = [[-3.4, F + 1.75, 3.4], [-3.4, F + 1.75, 0.6], [-3.4, F + 1.75, -2.6], [3.4, F + 1.75, 3.4], [3.4, F + 1.75, 0.6], [3.4, F + 1.75, -2.6], [2.2, F + 1.75, -6.4], [-2.2, F + 1.75, -6.4], [-2.0, F + 1.75, 4.1], [2.0, F + 1.75, 4.1]];
 const GLOW: [string, object] = ['glow', { tex: 'plank', emissive: 2.6, night: 0.93, flicker: 0.1 }];
 /** Boards that carry the lanterns' light as painted-in emission: the gallery glows without costing a single real light. */
-function litBoards(b: Batch, nu: number, nv: number, fn: (u: number, v: number) => V3, n: V3, gain = 1): void {
+function litBoards(b: Batch, nu: number, nv: number, fn: (u: number, v: number) => V3, n: V3, gain = 1, o: { from?: V3[]; color?: string; night?: number; tex?: string; reach?: number } = {}): void {
   const g = sheet(nu, nv, fn, { map: 'uv' }); const hot: number[] = [];
-  g.paint((x, y, z) => { let s = 0; for (const l of GALLERY) { const dx = l[0] - x, dy = l[1] - y, dz = l[2] - z, d2 = dx * dx + dy * dy + dz * dz, c = Math.max(0.12, (dx * n[0] + dy * n[1] + dz * n[2]) / Math.sqrt(d2 + 1e-4)); s += (0.5 * c) / (0.18 + d2 * 1.1); } s = Math.min(1, s * gain) ** 1.0; hot.push(s); return [s, s * (0.5 + 0.28 * s), s * (0.18 + 0.3 * s * s)]; });
-  b.add(g, GLOW as [string, object], { color: '#ffb45c', jitter: 0, bucket: 'solid' });
+  g.paint((x, y, z) => { let s = 0; for (const l of o.from ?? GALLERY) { const dx = l[0] - x, dy = l[1] - y, dz = l[2] - z, d2 = dx * dx + dy * dy + dz * dz, c = Math.max(0.12, (dx * n[0] + dy * n[1] + dz * n[2]) / Math.sqrt(d2 + 1e-4)); s += (0.5 * c) / (0.18 + d2 * (o.reach ?? 1.1)); } s = Math.min(1, s * gain) ** 1.0; hot.push(s); return [s, s * (0.5 + 0.28 * s), s * (0.18 + 0.3 * s * s)]; });
+  b.add(g, o.night !== undefined || o.tex ? ['glow', { tex: o.tex ?? 'plank', emissive: 2.6, night: o.night ?? 0.93, flicker: 0.1 }] : GLOW as [string, object], { color: o.color ?? '#ffb45c', jitter: 0, bucket: 'solid' });
 }
 function lantern(b: Batch, p: V3, s = 1): void {
   b.at(p, 0, () => { b.add(chain([0, 0.42 * s, 0], [0, 0.14 * s, 0], { link: 0.07 * s, r: 0.009 * s }), 'iron'); b.add(lathe([[0, 0.15], [0.035, 0.13], [0.1, 0.07], [0.115, 0.04], [0, 0.04]].map(([r, y]): V2 => [r * s, y * s]), 6, { bevel: 0.004 }), 'iron'); b.add(lathe([[0, -0.17], [0.09, -0.17], [0.1, -0.13], [0, -0.13]].map(([r, y]): V2 => [r * s, y * s]), 6, { bevel: 0.004 }), 'iron'); b.add(lathe([[0.078, -0.13], [0.09, -0.05], [0.078, 0.04]].map(([r, y]): V2 => [r * s, y * s]), 6, { bevel: 0 }), 'glow', { color: '#ffb24e' }); for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; b.add(cyl(0.008 * s, 0.008 * s, 0.18 * s, 4, { bevel: 0 }), 'iron', { at: [Math.sin(a) * 0.095 * s, -0.14 * s, Math.cos(a) * 0.095 * s] }); } });
@@ -115,7 +115,7 @@ export function church(b: Batch): void {
   for (const p of GALLERY) lantern(b, p);
   // glowing inner walls, floor and soffit
   const fr = (p: V3, q: V3, y0: number, y1: number): ((u: number, v: number) => V3) => (u, v) => [p[0] + (q[0] - p[0]) * u, y0 + (y1 - y0) * v, p[2] + (q[2] - p[2]) * u]; const top = Y.g1 - 0.1;
-  litBoards(b, 26, 6, fr([AI.x + 0.02, 0, AI.z], [AI.x + 0.02, 0, -SV.z], F, top), [1, 0, 0]); litBoards(b, 26, 6, fr([-AI.x - 0.02, 0, -SV.z], [-AI.x - 0.02, 0, AI.z], F, top), [-1, 0, 0]); litBoards(b, 18, 6, fr([-AI.x, 0, AI.z + 0.02], [AI.x, 0, AI.z + 0.02], F, top), [0, 0, 1]);
+  litBoards(b, 26, 6, fr([AI.x + 0.02, 0, AI.z], [AI.x + 0.02, 0, -SV.z], F, top), [1, 0, 0]); litBoards(b, 26, 6, fr([-AI.x - 0.02, 0, -SV.z], [-AI.x - 0.02, 0, AI.z], F, top), [-1, 0, 0]); for (const s of [-1, 1]) litBoards(b, 7, 6, fr([s < 0 ? -AI.x : 0.98, 0, AI.z + 0.02], [s < 0 ? -0.98 : AI.x, 0, AI.z + 0.02], F, top), [0, 0, 1]); litBoards(b, 7, 3, fr([-0.98, 0, AI.z + 0.02], [0.98, 0, AI.z + 0.02], F + 2.3, top), [0, 0, 1]);
   litBoards(b, 14, 6, fr([CI.x + 0.1, 0, -SV.z + 0.2], [CI.x + 0.1, 0, CH.z1], F, top), [1, 0, 0]); litBoards(b, 14, 6, fr([-CI.x - 0.1, 0, CH.z1], [-CI.x - 0.1, 0, -SV.z + 0.2], F, top), [-1, 0, 0]);
   for (const s of [1, -1]) litBoards(b, 22, 4, (u, v) => { const x = AI.x + (SV.x - AI.x) * v; return [s * x, F + 0.02, s > 0 ? SV.z - u * 2 * SV.z : -SV.z + u * 2 * SV.z]; }, [0, 1, 0], 0.8);
   litBoards(b, 18, 4, (u, v) => [(u * 2 - 1) * SV.x, F + 0.021, SV.z - v * 1.25], [0, 1, 0], 0.8);
@@ -173,6 +173,13 @@ export function bell(b: Batch, r: number): void { // hangs from its origin
   b.add(lathe([[0, -r * 0.25], [r * 0.34, -r * 0.27], [r * 0.5, -r * 0.42], [r * 0.56, -r * 0.8], [r * 0.66, -r * 1.35], [r * 0.9, -r * 1.75], [r, -r * 1.86], [r * 0.98, -r * 1.95], [r * 0.88, -r * 1.94], [r * 0.6, -r * 1.3], [r * 0.46, -r * 0.6], [0, -r * 0.42]], 20, { bevel: 0.01, crease: 50 }), 'brass', { color: '#9a7a42' }); for (const y of [0.72, 1.5]) b.add(ring(r * (y < 1 ? 0.56 : 0.78), r * 0.035, 20, 5), 'brass', { at: [0, -r * y, 0] }); b.add(cyl(r * 0.05, r * 0.07, r * 1.3, 6), 'iron', { at: [0, -r * 1.95, 0] }); b.add(ball(r * 0.17, 8), 'iron', { at: [0, -r * 1.98, 0] }); b.add(box(r * 0.3, r * 0.4, r * 0.3), 'iron', { at: [0, -r * 0.1, 0] });
 }
 
+/** What you see through the open door: a red runner, candles in rows, and an altar somebody has polished. Lit by paint; the only cost is a second look. */
+function sanctuary(b: Batch): void {
+  const z1 = AI.z, z0 = -1.7, w = 1.28, h = 3.0, L = z1 - z0, C: V3[] = []; for (const z of [2.5, 1.2, -0.1]) for (const s of [-1, 1]) C.push([s * 0.98, F + 1.25, z]); for (const x of [-0.5, -0.25, 0.25, 0.5]) C.push([x, F + 1.22, z0 + 0.5]); const O = { from: C, night: 0.45, reach: 1.5 };
+  for (const s of [-1, 1]) litBoards(b, 16, 8, (u, v) => [s * w, F + v * h, s > 0 ? z1 - u * L : z0 + u * L], [-s, 0, 0], 0.8, O); litBoards(b, 10, 10, (u, v) => [(u * 2 - 1) * w, F + v * h, z0], [0, 0, 1], 1.0, O); litBoards(b, 8, 16, (u, v) => [(u * 2 - 1) * w, F + 0.03, z1 - v * L], [0, 1, 0], 0.7, O); litBoards(b, 4, 16, (u, v) => [(u * 2 - 1) * 0.36, F + 0.045, z1 + 1.6 - v * (L + 0.9)], [0, 1, 0], 1.1, { ...O, color: '#e04024', tex: 'linen' });
+  for (const c of C) { const y = c[1] - 0.18; b.add(cyl(0.026, 0.024, 0.2, 7), 'paper', { at: [c[0], y - 0.08, c[2]], color: '#f4e6c4' }); b.add(lathe([[0, 0], [0.02, 0.025], [0.022, 0.05], [0.007, 0.11], [0, 0.13]], 7, { bevel: 0 }), 'glow.always', { at: [c[0], y + 0.13, c[2]], color: '#ffc46a' }); if (Math.abs(c[0]) > 0.9) { b.add(lathe([[0, 0], [0.13, 0], [0.05, 0.05], [0.03, 0.5], [0.05, 0.9], [0.09, 0.94], [0, 0.94]], 9), 'gold', { at: [c[0], F + 0.02, c[2]], color: '#b8862f' }); } }
+  b.add(box(1.3, 0.92, 0.5, { bevel: 0.03 }), 'wood.paint', { at: [0, F + 0.48, z0 + 0.42], color: '#7a2418' }); b.add(box(1.4, 0.07, 0.6, { bevel: 0.02 }), 'linen', { at: [0, F + 0.97, z0 + 0.42] }); b.add(extrude([[-0.62, 0], [0.62, 0], [0.62, 0.95], [0.4, 1.3], [0, 1.5], [-0.4, 1.3], [-0.62, 0.95]], 0.08, { bevel: 0.025 }), 'gold', { at: [0, F + 1.02, z0 + 0.1], color: '#a87a2c' }); b.add(extrude([[-0.5, 0.08], [0.5, 0.08], [0.5, 0.9], [0.32, 1.18], [0, 1.34], [-0.32, 1.18], [-0.5, 0.9]], 0.05, { bevel: 0.01 }), ['glow', { tex: 'paintwood', emissive: 0.7, night: 0.4 }], { at: [0, F + 1.02, z0 + 0.15], color: '#3a62a0' }); cross(b, [0, F + 1.05, z0 + 0.28], 1.05);
+}
 /** Porch with the carved portal: the road ends here, and so does patience. */
 function porch(b: Batch): void {
   const z = SV.z, zf = 5.95, w = 1.62, R = b.rng, hIn = 2.75;
@@ -191,8 +198,8 @@ function porch(b: Batch): void {
   const tri = (t: number): number => F + hIn + 0.1 + 1.6 * (1 - Math.abs(t * 2 - 1)); staves(b, [-w + 0.05, zf - 0.08], [w - 0.05, zf - 0.08], F + hIn - 0.1, tri, { w: 0.22, color: TAR_WARM }); b.add(box(w * 2 + 0.24, 0.17, 0.22, { bevel: 0.035 }), 'wood.tar', { at: [0, F + hIn + 0.06, zf - 0.04], color: HONEY, wear: 0.12 });
   cross(b, [0, F + hIn + 0.42, zf + 0.06], 0.62);
   // inner walls and the church door, standing open
-  litBoards(b, 6, 6, (u, v) => [-0.95 + u * 1.9, F + v * 2.3, AI.z + 0.1], [0, 0, 1], 1.6);
-  for (const s of [-1, 1]) { b.at([s * 0.95, F, AI.z + 0.16], s * 1.15, () => { for (let i = 0; i < 4; i++) b.add(box(0.22, 2.2, 0.07, { grain: 'y', bevel: 0.015 }), 'wood.tar', { at: [-s * (0.12 + i * 0.225), 1.12, 0], color: HONEY }); for (const y of [0.4, 1.7]) b.add(tube([[0, y, 0.05], [-s * 0.5, y, 0.05], [-s * 0.66, y + 0.14, 0.05], [-s * 0.56, y + 0.22, 0.05]], 0.022, { around: 5, seg: 8 }), 'iron'); }); }
+  sanctuary(b);
+  for (const s of [-1, 1]) { b.at([s * 0.98, F, AI.z + 0.16], s * 1.5, () => { for (let i = 0; i < 4; i++) b.add(box(0.22, 2.2, 0.07, { grain: 'y', bevel: 0.015 }), 'wood.tar', { at: [-s * (0.12 + i * 0.225), 1.12, 0], color: HONEY }); for (const y of [0.4, 1.7]) b.add(tube([[0, y, 0.05], [-s * 0.5, y, 0.05], [-s * 0.66, y + 0.14, 0.05], [-s * 0.56, y + 0.22, 0.05]], 0.022, { around: 5, seg: 8 }), 'iron'); }); }
 }
 export { F as FLOOR, SV, cross, lantern, staves, skirt, gable, post, plane };
 void THREE; void Geo; void log;
