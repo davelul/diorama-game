@@ -165,7 +165,7 @@ export class Effects {
   private ult(h: HeroId): void { const k = this.music.tonic(62), s = this.music.safe(k, 8); if (h === 'linnea') { [0, 2, 3].forEach((i, n) => this.music.play('horn', s[i], this.mix.now + 0.12 + n * 0.2, n === 2 ? 1.3 : 0.2, 0.7)); } else if (h === 'tinn') [0, 0, 2].forEach((i, n) => this.music.play('horn', s[i], this.mix.now + 0.95 + n * 0.11, n === 2 ? 0.7 : 0.09, 0.65)); else if (h === 'naal') s.forEach((m, i) => { this.music.play('harp', m, this.mix.now + 0.1 + i * 0.09, 1.5, 0.6); if (i % 2) this.music.play('mbox', m + 12, this.mix.now + 0.14 + i * 0.09, 1, 0.5); }); }
   private mechAt(s: GameState, i: number): { kind: string; cue: (typeof MECH)[string] } { const kind = mechCue(s.mechs[i]?.id ?? '', this.level ?? s.levelId); return { kind, cue: MECH[kind] }; }
   private mechWarn(s: GameState, i: number, dur: number): void {
-    const { cue } = this.mechAt(s, i); this.play('mech_warn', { rate: clamp(1.4 / Math.max(0.7, dur), 0.55, 1.4), prio: 2, vary: 0, g: cue.warn ? 0.5 : 1 }); for (const [id, delay, g] of cue.warn ?? []) this.play(id, { delay, g, prio: 3, send: 0.3, vary: 0.3 });
+    const { kind, cue } = this.mechAt(s, i); if (kind !== 'tram') this.play('mech_warn', { rate: clamp(1.4 / Math.max(0.7, dur), 0.55, 1.4), prio: 2, vary: 0, g: cue.warn ? 0.5 : 1 }); for (const [id, delay, g] of cue.warn ?? []) this.play(id, { delay, g, prio: 3, send: 0.3, vary: 0.3 });
   }
   private mech(s: GameState, i: number): void {
     const { kind, cue } = this.mechAt(s, i); for (const [id, delay, g] of cue.go) this.play(id, { delay, g, prio: 3, send: 0.3, vary: 0.4 });

@@ -39,8 +39,10 @@ export class AudioEngine {
   set muted(m: boolean) { this.mute = m; this.mix?.setVolumes({}, m); }
   setVolumes(v: Partial<Volumes>): void { Object.assign(this.vol, v); this.mix?.setVolumes(this.vol, this.mute); }
   setScene(id: SceneId): void { this.scene = id; this.smooth = 0.2; if (this.mix) this.enter(id); else this.foresee(id); }
+  /** Optional: call when a level starts loading, and its instruments are ready by the time the curtain goes up. */
+  prepare(id: SceneId): void { this.foresee(id); }
   /** Before the first gesture: no sound allowed yet, but the instruments can be built already. */
-  private foresee(id: SceneId): void { if (typeof Worker === 'undefined' || typeof navigator === 'undefined' || navigator.webdriver) return; const b = (this.bank ??= this.newBank()); void b.plan(scoreFor(id).id).then((p) => { b.want(p.first, 2); b.want(uiKeys(), 3); b.want(p.calm, 4); }); }
+  private foresee(id: SceneId): void { if (typeof Worker === 'undefined' || typeof navigator === 'undefined' || (navigator.webdriver && !this.mix)) return; const b = (this.bank ??= this.newBank()); void b.plan(scoreFor(id).id).then((p) => { b.want(p.first, 2); b.want(uiKeys(), 3); b.want(p.calm, 4); }); }
   /** What the camera looks at, how far away it is, and its heading in degrees. */
   setListener(x: number, z: number, dist: number, yaw = 0): void { const L = this.fx?.listener; if (L) { L.x = x; L.z = z; L.dist = dist; L.yaw = yaw; } }
   /** hover, press, stamp, dial, open, close, deny, coin, type, tie, switch, tick, star (n = 0..2), page, card, lock, pin */
