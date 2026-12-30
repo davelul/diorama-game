@@ -29,7 +29,7 @@ varying vec2 vT; varying vec4 vC; varying float vI; uniform sampler2D tGlyph; un
 void main(){ vec2 t = texture(tGlyph, vT).rg; float up = texture(tGlyph, vT - vec2(0., 2.6 / ${H}.)).r, f = smoothstep(.35, .65, t.r), o = smoothstep(.3, .7, t.g);
   vec3 ink = vec3(.035, .022, .018); vec3 c = vC.rgb * mix(1., .62, f * (1. - smoothstep(.2, .8, up))); c = mix(ink, c * vI, f); float a = max(f, o * .82) * vC.a; if (a < .01) discard; gl_FragColor = vec4(c * uInvExp * a, a); }`;
 
-interface Entry { s: string; x: number; y: number; z: number; dx: number; t: number; life: number; size: number; r: number; g: number; b: number; hdr: number; key: number; sum: number; crit: boolean; pop: number; pr: number }
+interface Entry { s: string; x: number; y: number; z: number; dx: number; t: number; life: number; size: number; r: number; g: number; b: number; hdr: number; key: number; sum: number; crit: boolean; pop: number; pr: number; age: number }
 export class Texts {
   readonly mesh: THREE.Mesh; private buf = new Float32Array(CAP * ST); private ib: THREE.InstancedInterleavedBuffer; private geo = new THREE.InstancedBufferGeometry(); private e: Entry[] = []; private pool: Entry[] = []; private map: Map<string, Glyph>;
   constructor(scene: THREE.Scene) {
@@ -39,19 +39,19 @@ export class Texts {
   }
   add(s: string, x: number, y: number, z: number, c: THREE.Color, size: number, life = 1.1, hdr = 1, pr = 1): Entry {
     if (this.e.length >= 80) { let w = 0; for (let i = 1; i < this.e.length; i++) if (this.e[i].pr < this.e[w].pr || (this.e[i].pr === this.e[w].pr && this.e[i].t / this.e[i].life > this.e[w].t / this.e[w].life)) w = i; this.pool.push(this.e.splice(w, 1)[0]); }
-    const e = this.pool.pop() ?? ({} as Entry); e.s = s; e.x = x; e.y = y; e.z = z; e.dx = rnd(-0.35, 0.35); e.t = 0; e.life = life; e.size = size; e.r = c.r; e.g = c.g; e.b = c.b; e.hdr = hdr; e.key = 0; e.sum = 0; e.crit = false; e.pop = 0; e.pr = pr; this.e.push(e); return e;
+    const e = this.pool.pop() ?? ({} as Entry); e.s = s; e.x = x; e.y = y; e.z = z; e.dx = rnd(-0.35, 0.35); e.t = 0; e.life = life; e.size = size; e.r = c.r; e.g = c.g; e.b = c.b; e.hdr = hdr; e.key = 0; e.sum = 0; e.crit = false; e.pop = 0; e.pr = pr; e.age = 0; this.e.push(e); return e;
   }
   /** damage on one target: grows the number already hanging over it */
   damage(id: number, x: number, y: number, z: number, dmg: number, crit: boolean, c: THREE.Color): void {
-    for (const e of this.e) if (e.key === id && e.crit === crit && e.t < (crit ? 0.35 : 0.55)) { e.sum += dmg; e.s = String(Math.max(1, Math.round(e.sum))); e.pop = 0; e.t = Math.min(e.t, 0.1); e.r = c.r; e.g = c.g; e.b = c.b; return; }
+    for (const e of this.e) if (e.key === id && e.crit === crit && e.age < 1.1 && e.t < (crit ? 0.35 : 0.55)) { e.sum += dmg; e.s = String(Math.max(1, Math.round(e.sum))); e.pop = 0; e.t = Math.min(e.t, 0.1); e.r = c.r; e.g = c.g; e.b = c.b; return; }
     // a crowd hit by one blast reads as one sum, not a wall of type
-    if (!crit) for (const e of this.e) if (e.pr === 0 && e.sum > 0 && e.t < 0.45 && (e.x - x) * (e.x - x) + (e.z - z) * (e.z - z) < 3.2) { e.sum += dmg; e.s = String(Math.max(1, Math.round(e.sum))); e.t = Math.min(e.t, 0.18); e.y = Math.max(e.y, y); e.size = Math.min(0.78, e.size + 0.015); return; }
+    if (!crit) for (const e of this.e) if (e.pr === 0 && e.sum > 0 && e.age < 0.8 && e.t < 0.45 && (e.x - x) * (e.x - x) + (e.z - z) * (e.z - z) < 3.2) { e.sum += dmg; e.s = String(Math.max(1, Math.round(e.sum))); e.t = Math.min(e.t, 0.18); e.y = Math.max(e.y, y); e.size = Math.min(0.78, e.size + 0.015); return; }
     const e = this.add(String(Math.max(1, Math.round(dmg))), x + rnd(-0.25, 0.25), y, z, c, crit ? 1.05 : 0.6, crit ? 0.95 : 0.7, crit ? 1.25 : 0.95, crit ? 3 : 0); e.key = id; e.sum = dmg; e.crit = crit;
   }
   flush(dt: number): void {
     let n = 0, w = 0; const f = this.buf;
     for (const e of this.e) {
-      e.t += dt; e.pop += dt; if (e.t >= e.life) { this.pool.push(e); continue; } this.e[w++] = e; const k = e.t / e.life, p = Math.min(1, e.pop / 0.16), sc = e.size * (1 + 0.42 * Math.sin(p * Math.PI) * (e.crit ? 1.3 : 0.7)) * (0.5 + 0.5 * Math.min(1, e.t / 0.05)), rise = (1 - Math.pow(1 - k, 2.4)) * (0.7 + e.size * 0.5), al = 1 - Math.max(0, (k - 0.66) / 0.34);
+      e.t += dt; e.age += dt; e.pop += dt; if (e.t >= e.life) { this.pool.push(e); continue; } this.e[w++] = e; const k = e.t / e.life, p = Math.min(1, e.pop / 0.16), sc = e.size * (1 + 0.42 * Math.sin(p * Math.PI) * (e.crit ? 1.3 : 0.7)) * (0.5 + 0.5 * Math.min(1, e.t / 0.05)), rise = (1 - Math.pow(1 - k, 2.4)) * (0.7 + e.size * 0.5), al = 1 - Math.max(0, (k - 0.66) / 0.34);
       let adv = 0; for (let i = 0; i < e.s.length; i++) adv += (this.map.get(e.s[i]) ?? this.map.get('•')!).adv / PX; let x = -adv / 2;
       for (let i = 0; i < e.s.length && n < CAP; i++) { const gl = this.map.get(e.s[i]) ?? this.map.get('•')!; if (e.s[i] !== ' ') { const o = n++ * ST; f[o] = e.x + e.dx * k; f[o + 1] = e.y + rise; f[o + 2] = e.z; f[o + 3] = al; f[o + 4] = x - PAD / PX; f[o + 5] = -0.5; f[o + 6] = gl.w / PX; f[o + 7] = RH / PX; f[o + 8] = e.r; f[o + 9] = e.g; f[o + 10] = e.b; f[o + 11] = sc * 0.72; f[o + 12] = e.hdr; f[o + 13] = sc; f[o + 14] = gl.u; f[o + 15] = gl.v; } x += gl.adv / PX; }
     }
