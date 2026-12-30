@@ -52,7 +52,7 @@ export interface TeamMods {
   build: number; upgrade: number; sell: number; barrier: number; /** barricades mend, share per second */ mend: number; lampHp: number; lampHeal: number; towerRate: number; gold: number; early: number;
   /** pay per pest; share that is banked at once; extra for a clean wave (and nothing for others); lucky large coins: odds and value; oil odds */ bounty: number; atOnce: number; stakes: number; gild: number; gildValue: number; oilOdds: number; oilAlways: boolean;
   /** the Lamp's steps: price, health they add, reach, burn and dazzle of the light, extra damage pests in it take */ lampCost: number; lampSteps: number; lampLight: number; lampBurn: number; lampDazzle: number; lampExpose: number;
-  /** partnerships, 0 = not made */ perfume: number; perfumeR: number; perfumeIcd: number; thermal: number; fuse: number; parade: number; paradeLess: number; toll: number; tollR: number;
+  /** partnerships, 0 = not made */ perfume: number; perfumeR: number; perfumeIcd: number; perfumeSplash: number; thermal: number; fuse: number; parade: number; paradeLess: number; toll: number; tollR: number;
   /** how long towers stay jammed */ jam: number;
 }
 /** Effects shared by the whole team: perks count once, charms add up over players, partnerships count once. */
@@ -65,6 +65,6 @@ export function teamMods(heroes: readonly { charms: readonly string[]; perks: re
     towerRate: on('grandfatherclock', 'rate'), gold: (any('purse1') ? pv('purse1').gold : 0) + (any('purse2') ? pv('purse2').gold : 0), early: any('earlybird') ? 1 + pv('earlybird').more : 1,
     bounty: (1 + on('openpurse', 'more')) * Math.pow(1 - v('advance').less, Math.min(4, sum('advance'))), atOnce: sum('openpurse') ? 0 : 1, stakes: on('stakes', 'win'), gild: sum('gilder') ? Math.min(3, sum('gilder')) / v('gilder').odds : 0, gildValue: v('gilder').value, oilOdds: sum('oilcan') ? v('oilcan').odds : 1, oilAlways: sum('oilcan') > 0,
     lampCost: cost * (any('lampdeal') ? 1 - pv('lampdeal').cost : 1), lampSteps: 1, lampLight: 1 + on('readinglight', 'r'), lampBurn: 1, lampDazzle: 1, lampExpose: on('readinglight', 'dmg'),
-    perfume: on('perfume', 'dmg'), perfumeR: v('perfume').r, perfumeIcd: v('perfume').icd, thermal: on('thermal', 'dmg'), fuse: on('fuse', 'dmg'), parade: on('parade', 'dmg'), paradeLess: on('parade', 'less'), toll: on('tollbar', 'more'), tollR: v('tollbar').r, jam: 1,
+    perfume: on('perfume', 'dmg'), perfumeR: v('perfume').r, perfumeIcd: v('perfume').icd, perfumeSplash: v('perfume').splash, thermal: on('thermal', 'dmg'), fuse: on('fuse', 'dmg'), parade: on('parade', 'dmg'), paradeLess: on('parade', 'less'), toll: on('tollbar', 'more'), tollR: v('tollbar').r, jam: 1,
   };
 }

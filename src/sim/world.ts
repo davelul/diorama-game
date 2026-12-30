@@ -105,7 +105,7 @@ export class World {
     if (m.dead || m.inside || m.fresh || (m.burrow > 0 && src !== 'mech') || !(amt > 0)) return 0; const t = this.time, e = m.e;
     if (m.brittleT > t) amt *= 1 + m.brittle; if (m.sleepT > t) amt *= 1.4;
     // partnerships between towers (charms)
-    const T = this.team; if (T.perfume > 0 && src === 'spark' && m.poisonT > t && m.perfT <= t) { m.perfT = t + T.perfumeIcd; amt *= 1 + T.perfume; const d = amt * 0.5, x = e.x, z = e.z, skip = e.id; this.later.push({ t, f: () => { this.blast(x, z, T.perfumeR, d, 'smoke', by, { skip, flat: true }); this.emit({ e: 'charmfx', by: 0, id: 'perfume', x, z, r: T.perfumeR }); } }); }
+    const T = this.team; if (T.perfume > 0 && src === 'spark' && m.poisonT > t && m.perfT <= t) { m.perfT = t + T.perfumeIcd; amt *= 1 + T.perfume; const d = amt * T.perfumeSplash, x = e.x, z = e.z, skip = e.id; this.later.push({ t, f: () => { this.blast(x, z, T.perfumeR, d, 'smoke', by, { skip, flat: true }); this.emit({ e: 'charmfx', by: 0, id: 'perfume', x, z, r: T.perfumeR }); } }); }
     if (by >= 100) { if (T.fuse > 0 && src === 'blast' && m.burnT > t) amt *= 1 + T.fuse; if (T.thermal > 0 && src === 'beam' && m.coldT > t) { amt *= 1 + T.thermal; ap = 99; } }
     const a = src === 'smoke' ? 0 : Math.max(0, m.armour + (m.roll > 0 ? 8 : 0) + (e.act === 'curl' ? 25 : 0) - ap);
     if (dot) amt *= 1 - a / (a + 22); else amt = Math.max(amt * 0.25, amt - a);
