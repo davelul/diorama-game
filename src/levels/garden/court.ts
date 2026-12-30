@@ -25,7 +25,7 @@ export function rakedGravel(): THREE.Mesh {
         vec2 a = uPaw.xy, b = uPaw.zw, u = normalize(b - a), v = vec2(-u.y, u.x); float s0 = dot(p - a, u), o0 = dot(p - a, v) - 0.35*sin(s0*0.55);
         if (s0 > -0.1 && s0 < length(b - a)) { float n = floor(s0/0.42); vec2 q = vec2(s0 - (n + 0.5)*0.42, o0 - (mod(n, 2.0) < 0.5 ? 0.12 : -0.12)); float d = length(q*vec2(1.1, 0.95) + vec2(0.026, 0.0)) - 0.066; for (int i = 0; i < 4; i++){ float an = (float(i) - 1.5)*0.52; d = min(d, length(q - vec2(cos(an), sin(an))*0.118) - 0.029); } float f = max(fwidth(p.x) + fwidth(p.y), 0.004); k = mix(k, 1.0, smoothstep(0.075 + f, 0.075 - f, d)); k = mix(k, 0.0, smoothstep(f, -f, d)); }
         return k; }`,
-    fragColor: `diffuseColor.rgb = mix(vec3(0.60, 0.62, 0.80), vec3(0.905, 0.885, 0.85), rake(vWPos.xz));`,
+    fragColor: `diffuseColor.rgb = mix(vec3(0.53, 0.54, 0.70), vec3(0.74, 0.71, 0.68), rake(vWPos.xz));`,
   });
   const m = new THREE.Mesh(g, mat); m.position.set(COURT.x, COURT.y + 0.022, COURT.z); m.receiveShadow = true; m.name = 'raked'; return m;
 }

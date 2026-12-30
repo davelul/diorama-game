@@ -36,26 +36,26 @@ const extr = (o: V2[], hole: V2[], t: number): Geo => extrude(o, t, { holes: [ho
 
 /** Standing lantern in the Kasuga manner: base with lotus petals, ringed shaft, platform, firebox, roof, jewel. ~2.2 high at s = 1 */
 export function kasuga(b: Batch, o: LanternOpts = {}): void {
-  const s = o.s ?? 1, c = o.color ?? '#a7a5a8', G = 'granite', T = { color: c, top: 'moss' as const, topAmount: o.moss ?? 0.45 };
+  const s = o.s ?? 1, c = o.color ?? '#a7a5a8', G = 'granite', T = { color: c, top: 'moss' as const, topAmount: o.moss ?? 0.25 };
   b.add(prism(hex(0.46 * s), 0.16 * s, { bevel: 0.025 * s }), G, T); b.add(prism(hex(0.38 * s), 0.1 * s, { bevel: 0.02 * s }), G, { ...T, at: [0, 0.16 * s, 0] });
   const petal = (y: number, r0: number, r1: number, h: number, up: number): void => { b.add(lathe([[r0, 0], [r1, h * 0.25], [r1 * 0.98, h * 0.6], [r0 * 0.8, h], [0, h]], 48, { bevel: 0, crease: 50, shape: (a, t) => 1 + 0.075 * (Math.abs(Math.cos(a * 6)) - 0.5) * Math.sin(Math.PI * Math.min(1, t * 1.1)) }).scale(1, up, 1), G, { at: [0, y, 0], color: c }); };
   petal(0.26 * s, 0.34 * s, 0.35 * s, 0.13 * s, 1);
   const shaft: V2[] = [[0.17, 0], [0.165, 0.03], [0.15, 0.06], [0.142, 0.4], [0.165, 0.42], [0.172, 0.455], [0.165, 0.49], [0.142, 0.51], [0.15, 0.86], [0.165, 0.89], [0.17, 0.92]]; b.add(lathe([[0, 0], ...shaft, [0, 0.92]].map(([r, y]): V2 => [r * s, y * s]), 20, { bevel: 0 }), G, { at: [0, 0.38 * s, 0], color: c });
   petal(1.44 * s, 0.35 * s, 0.35 * s, -0.14 * s, 1); b.add(lathe([[0, 0], [0.16 * s, 0], [0.32 * s, 0.13 * s], [0, 0.13 * s]], 30, { bevel: 0.01, shape: (a) => 1 + 0.05 * Math.abs(Math.cos(a * 6)) }), G, { at: [0, 1.29 * s, 0], color: c }); b.add(prism(hex(0.42 * s), 0.12 * s, { bevel: 0.02 * s }), G, { at: [0, 1.42 * s, 0], color: c });
   firebox(b, 1.54 * s, 0.27 * s, 0.36 * s, c, s); b.add(kasa(0.62 * s, 0.34 * s, 0.17 * s), G, { ...T, at: [0, 1.9 * s, 0] }); for (let i = 0; i < 6; i++) { const a = ((i + 0) / 6) * TAU; b.add(ring(0.045 * s, 0.022 * s, 10, 5, 4.4).rot(0, 0, Math.PI / 2), G, { at: [Math.sin(a) * 0.575 * s, 2.09 * s, Math.cos(a) * 0.575 * s], rot: a - Math.PI / 2, color: c }); }
-  b.add(lathe(jewel(s), 16, { bevel: 0.004 }), G, { at: [0, 2.22 * s, 0], color: c }); b.light([0, 1.72 * s, 0], { color: '#ffae58', intensity: 9 * (o.light ?? 1) * s, radius: 5.5 * s, priority: 2 });
+  b.add(lathe(jewel(s), 16, { bevel: 0.004 }), G, { at: [0, 2.22 * s, 0], color: c }); b.light([0, 1.72 * s, 0], { color: '#ffae58', intensity: 20 * (o.light ?? 1) * s, radius: 7 * s, priority: 2 });
 }
 /** Snow-viewing lantern: a wide low roof on three curved legs, made to lean over water. ~1 high at s = 1 */
 export function yukimi(b: Batch, o: LanternOpts = {}): void {
   const s = o.s ?? 1, c = o.color ?? '#aba8aa', G = 'granite'; for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + 0.5, S = Math.sin(a), C = Math.cos(a); b.add(tube([[S * 0.42 * s, -0.05, C * 0.42 * s], [S * 0.44 * s, 0.12 * s, C * 0.44 * s], [S * 0.36 * s, 0.26 * s, C * 0.36 * s], [S * 0.2 * s, 0.34 * s, C * 0.2 * s]], (t) => (0.075 + 0.015 * Math.sin(t * 3)) * s, { around: 8 }), G, { color: c }); }
-  b.add(prism(hex(0.36 * s), 0.09 * s, { bevel: 0.02 * s }), G, { at: [0, 0.33 * s, 0], color: c }); firebox(b, 0.42 * s, 0.24 * s, 0.25 * s, c, s * 0.85); b.add(kasa(0.72 * s, 0.24 * s, 0.05 * s), G, { at: [0, 0.68 * s, 0], color: c, top: 'moss', topAmount: o.moss ?? 0.75 }); b.add(lathe(jewel(s * 0.62), 14, { bevel: 0.004 }), G, { at: [0, 0.9 * s, 0], color: c });
-  b.light([0, 0.58 * s, 0], { color: '#ffae58', intensity: 8 * (o.light ?? 1), radius: 5, priority: 2 });
+  b.add(prism(hex(0.36 * s), 0.09 * s, { bevel: 0.02 * s }), G, { at: [0, 0.33 * s, 0], color: c }); firebox(b, 0.42 * s, 0.24 * s, 0.25 * s, c, s * 0.85); b.add(kasa(0.72 * s, 0.24 * s, 0.05 * s), G, { at: [0, 0.68 * s, 0], color: c, top: 'moss', topAmount: o.moss ?? 0.4 }); b.add(lathe(jewel(s * 0.62), 14, { bevel: 0.004 }), G, { at: [0, 0.9 * s, 0], color: c });
+  b.light([0, 0.58 * s, 0], { color: '#ffae58', intensity: 17 * (o.light ?? 1), radius: 6.5, priority: 2 });
 }
 /** Small path lantern: a square post with a lit box and a hipped cap */
 export function andon(b: Batch, o: LanternOpts = {}): void {
   const s = o.s ?? 1, c = o.color ?? '#5b4330'; for (const x of [-1, 1]) for (const z of [-1, 1]) b.add(box(0.035 * s, 0.62 * s, 0.035 * s, { grain: 'y', bevel: 0.006 }), 'wood.tar', { at: [x * 0.14 * s, 0.31 * s, z * 0.14 * s], color: c }); b.add(box(0.27 * s, 0.36 * s, 0.27 * s, { bevel: 0.004 }).paint((_x, y) => { const k = 0.8 + 0.6 * smooth(0.18 * s, -0.18 * s, y); return [k, k, k * 0.95]; }), 'glow.paper', { at: [0, 0.38 * s, 0], color: '#ffdca4', jitter: 0 });
   for (const y of [0.19, 0.57]) for (const q of [0, 1]) for (const e of [-1, 1]) b.add(box(0.3 * s, 0.025 * s, 0.025 * s, { bevel: 0.004 }), 'wood.tar', { at: q ? [e * 0.14 * s, y * s, 0] : [0, y * s, e * 0.14 * s], rot: q ? Math.PI / 2 : 0, color: c }); b.add(prism([[-0.2 * s, -0.2 * s], [0.2 * s, -0.2 * s], [0.2 * s, 0.2 * s], [-0.2 * s, 0.2 * s]], 0.09 * s, { top: 0.35, bevel: 0.01 }), 'wood.tar', { at: [0, 0.62 * s, 0], color: '#3a2a1e' });
-  b.light([0, 0.36 * s, 0.1], { color: '#ffb868', intensity: 5 * (o.light ?? 1), radius: 3.6, priority: 1 });
+  b.light([0, 0.36 * s, 0.1], { color: '#ffb868', intensity: 13 * (o.light ?? 1), radius: 5.2, priority: 1 });
 }
 /** Stone basin fed by a bamboo spout, with a ladle laid across it */
 export function tsukubai(b: Batch): void {
@@ -63,7 +63,7 @@ export function tsukubai(b: Batch): void {
   b.add(cyl(0.27, 0.27, 0.01, 24, { bevel: 0 }), 'ceramic', { at: [0, 0.415, 0], color: '#26383a' });
   b.at([-0.62, 0, -0.18], 0.35, () => { bambooPole(b, [0, -0.1, 0], [0, 0.98, 0], 0.055); bambooPole(b, [-0.12, 0.9, 0], [0.72, 0.68, 0], 0.036); b.anchor('spout', [0.72, 0.67, 0]); });
   b.add(tube([[0.5, 0.52, 0.1], [-0.18, 0.49, 0.02]], 0.014, { around: 6 }), 'wood.light', {}); b.add(cyl(0.062, 0.062, 0.09, 12, { bevel: 0.006 }), 'wood.light', { at: [-0.22, 0.46, 0.015], color: '#d9b98a' });
-  for (const [x, z, r] of [[0.75, 0.35, 0.3], [-0.55, 0.55, 0.26], [0.1, 0.85, 0.34], [0.62, -0.42, 0.33]]) b.add(rock(r, 'tk' + x, { flat: 0.5 }), 'rock', { at: [x, 0.02, z], rot: R.next() * 6, color: '#9d9b9e', top: 'moss', topAmount: 0.5 }); for (let i = 0; i < 26; i++) b.add(stone(0.11, 0.07, 0.1, { rng: R, round: 1, detail: 2 }), 'stone', { at: [R.range(-0.4, 0.45), 0.02, R.range(0.45, 0.75)], rot: R.next() * 6, color: R.pick(['#5d6468', '#7d838f', '#4b5257']) });
+  for (const [x, z, r] of [[0.75, 0.35, 0.3], [-0.55, 0.55, 0.26], [0.1, 0.85, 0.34], [0.62, -0.42, 0.33]]) b.add(rock(r, 'tk' + x, { flat: 0.5 }), 'rock', { at: [x, 0.02, z], rot: R.next() * 6, color: '#9d9b9e', top: 'moss', topAmount: 0.3 }); for (let i = 0; i < 26; i++) b.add(stone(0.11, 0.07, 0.1, { rng: R, round: 1, detail: 2 }), 'stone', { at: [R.range(-0.4, 0.45), 0.02, R.range(0.45, 0.75)], rot: R.next() * 6, color: R.pick(['#5d6468', '#7d838f', '#4b5257']) });
 }
 /** a culm with its nodes */
 export function bambooPole(b: Batch, a: V3, c: V3, r = 0.04, color = '#9aa556'): void { const L = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]), n = Math.max(1, Math.round(L / 0.42)); b.add(tube([a, c], r, { around: 9, seg: 1, smooth: false }), 'lacquer', { color, jitter: 0.1 }); const d = new THREE.Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2]).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); for (let i = 0; i <= n; i++) { const t = (i + (i === 0 ? 0.06 : i === n ? -0.06 : 0)) / n; b.add(ring(r * 1.0, r * 0.17, 10, 4), 'lacquer', { m: new THREE.Matrix4().compose(new THREE.Vector3(a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, a[2] + (c[2] - a[2]) * t), q, new THREE.Vector3(1, 1, 1)), color: '#7c8644' }); } }
