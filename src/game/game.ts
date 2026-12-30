@@ -32,6 +32,7 @@ import type { NetNight, NightHost, NightRun } from '@/swarm/run';
 import type { NightRequest } from '@/swarm/ui/api';
 import type { SwarmSession } from '@/swarm/types';
 import type { StageDef } from '@/swarm/stages';
+import { openDesk } from '@/swarm/ui';
 
 interface Run {
   session: Session; net: NetSession | null; view: GameView; def: LevelDef; hud: ReturnType<UI['startHud']>; req: RunRequest;
@@ -51,7 +52,7 @@ export class Game {
     this.flow = new MenuFlow(this.ui, {
       // some hosts (claude.ai artifacts) block WebRTC altogether: offer playing alone only
       lobby: import.meta.env.VITE_OFFLINE ? null : this.lobby, lastRoom,
-      startNight: (req) => { if (!req.online) void this.startNight(req); },
+      desk: openDesk, startNight: (req) => { if (!req.online) void this.startNight(req); },
       startRun: (req) => { if (!req.online) void this.start(req); },          // online runs arrive through lobby.onLaunch on every machine
       backdrop: (_level, view) => { this.show.view = view; return this.show.level; },   // choosing builds nothing: what stands there stays
       portrait: (hero, rect, color) => this.show.portrait(hero, rect, color ?? this.ui.store.data.color),
