@@ -49,7 +49,7 @@ export function height(x: number, z: number): number {
 }
 
 // ---------- roads
-const MERGED: [number, number][] = [[9.5, 16], [18, 14.8], [21.6, 9], [21.6, -1], [18.6, -9.2], [12.6, -13], [9.6, -16.2]];
+const MERGED: [number, number][] = [[9.5, 16], [18, 14.8], [21.6, 9], [21.6, -1], [18.6, -9.2], [12.8, -13], [9.6, -17.3]];
 export const PATHS: PathDef[] = [
   { width: 3, pts: [[-30.4, -12.2], [-17, -12.2], [-7.5, -12], [-3.2, -8.6], [-3, 1], [-2.4, 9.5], [2.2, 15], ...MERGED] },
   { width: 3, pts: [[-20, 26.4], [-20.4, 20.5], [-24.6, 14.4], [-22.4, 7.8], [-17.2, 7.2], [-15.6, 11.6], [-13.4, 14], [-9.5, 14], [-5, 14.1], [1.4, 15.4], ...MERGED] },
@@ -79,12 +79,25 @@ export function railAt(s: number, out: { x: number; z: number; tx: number; tz: n
 }
 export function railNear(x: number, z: number): { d: number; s: number } { let d = 1e9, s = 0; for (let i = 1; i < RAILS.length; i++) { const [ax, az] = RAILS[i - 1], [bx, bz] = RAILS[i]; const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz; const t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1); const e = Math.hypot(x - ax - dx * t, z - az - dz * t); if (e < d) { d = e; s = cum[i - 1] + Math.sqrt(l2) * t; } } return { d, s }; }
 
-/** The whole crossing takes TRAM_T seconds from the first bell to the empty rails. Front bumper position by time: a gentle start, a long glide, gone. */
-export const TRAM_T = 9.6, TRAM_GO = 1.2;
-const S0 = 10, S1 = RAIL_LEN - 2; // nose just inside the east tunnel → tail out of sight in the west tunnel
-export function tramS(t: number): number { const u = clamp((t - TRAM_GO) / (TRAM_T - TRAM_GO), 0, 1), a = 0.16; const v = 1 / (1 - a / 2); return S0 + (S1 - S0) * (u < a ? (v * u * u) / (2 * a) : v * (u - a / 2)); }
+/**
+ * Timetable. Between runs Number 9 waits at the stop in front of the corner house. TRAM_T seconds pass from the first bell until the next car stands there:
+ * doors close, it leaves west and north and disappears into the west portal; the next car comes in from the east portal, crosses the road and brakes.
+ */
+export const STOP_X = 9.4, TRAM_T = 12.6, TRAM_GO = 1.3;
+/** arc length of the nose when parked, and of both portals' far ends */
+export const S_STOP = 44 - (STOP_X - TRAM_LEN / 2), S_OUT = RAIL_LEN - 14 + TRAM_LEN + 0.5, S_IN = 13.6;
+const ACC = 4.6, VMAX = 10.6, BRAKE = 5.4;
+const T_OUT = ((): number => { const t1 = VMAX / ACC, d1 = 0.5 * ACC * t1 * t1; return t1 + (S_OUT - S_STOP - d1) / VMAX; })();
+const T_IN = ((): number => { const t2 = VMAX / BRAKE, d2 = 0.5 * BRAKE * t2 * t2; return t2 + (S_STOP - S_IN - d2) / VMAX; })();
+/** nose position by seconds since the first bell; `leaving` until it is out of sight, then `arriving` */
+export function tramS(t: number): { s: number; leg: 'wait' | 'leaving' | 'away' | 'arriving'; v: number } {
+  const u = t - TRAM_GO; if (u <= 0 || t >= TRAM_T) return { s: S_STOP, leg: 'wait', v: 0 };
+  if (u < T_OUT) { const t1 = VMAX / ACC; return u < t1 ? { s: S_STOP + 0.5 * ACC * u * u, leg: 'leaving', v: ACC * u } : { s: S_STOP + 0.5 * ACC * t1 * t1 + VMAX * (u - t1), leg: 'leaving', v: VMAX }; }
+  const left = TRAM_T - t; if (left > T_IN) return { s: S_OUT, leg: 'away', v: 0 }; const t2 = VMAX / BRAKE;
+  return left < t2 ? { s: S_STOP - 0.5 * BRAKE * left * left, leg: 'arriving', v: BRAKE * left } : { s: S_STOP - 0.5 * BRAKE * t2 * t2 - VMAX * (left - t2), leg: 'arriving', v: VMAX };
+}
 /** when does the nose reach arc length s */
-export function tramTime(s: number): number { let a = 0, b = TRAM_T; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (tramS(m) < s) a = m; else b = m; } return (a + b) / 2; }
+export function tramTime(s: number): number { const out = s >= S_STOP; let a = out ? TRAM_GO : TRAM_T - T_IN, b = out ? TRAM_GO + T_OUT : TRAM_T; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (tramS(m).s < s) a = m; else b = m; } return (a + b) / 2; }
 
 // ---------- houses
 export interface House {
@@ -107,5 +120,7 @@ for (const [id, z, w, h, roof] of [['e1', -17.6, 4.6, 8.4, 2.4], ['e2', -13.2, 4
 // three small wooden houses along the island's edge
 for (const [id, z, w, h] of [['s1', 5.2, 3.6, 2.3], ['s2', 9.4, 3.5, 2.1], ['s3', 13.6, 3.6, 2.3]] as [string, number, number, number][]) HOUSES.push({ id, x: -28.6, z, w, d: 2.3, rot: Math.PI / 2, h, roof: 1.2 });
 
-export const TOWER = { x: 9.6, z: -21.2, w: 5.2, plinth: 6.4, lampY: 16.6 };
-export const GATE_E = { x: 28.4, z: RAIL_Z, hx: 1.6, hz: 2.5 }, GATE_W = { x: -28.6, z: RAIL_N, hx: 1.4 };
+/** the clock tower. Its luminous dial is the Lamp. */
+export const TOWER = { x: 9.6, z: -21.4, w: 5.0, top: 15.4, dial: 7.5 };
+/** tram portals */
+export const GATE_E = { x: 28.5, z: RAIL_Z, hx: 1.5, hz: 1.95 }, GATE_W = { x: -28.7, z: RAIL_N, hx: 1.3, hz: 1.85 };

@@ -2,7 +2,7 @@
 import type { Collider, LevelDef, MechDef, PlotDef } from '../types';
 import { pathPlot } from '../helpers';
 import { CAMPAIGN } from '@/content/rosters';
-import { AIR, BRIDGE, HOUSES, HX, HZ, PATHS, R, TERRACES, TOWER, TRAM_T, WATER_Y, canalSd, height, onBridge, railNear, tramTime } from './plan';
+import { AIR, GATE_E, GATE_W, HOUSES, HX, HZ, PATHS, R, TERRACES, TOWER, TRAM_T, UPPER, WATER_Y, canalSd, height, onBridge, railNear, tramTime, RAIL_Z } from './plan';
 
 const plots: PlotDef[] = [
   // upper street
@@ -26,7 +26,9 @@ const hit = (id: string, x: number, z: number, r: number): MechDef => { const wa
 
 const colliders: Collider[] = [
   ...HOUSES.map((h): Collider => ({ c: [h.x, h.z], h: [h.w / 2, h.d / 2], rot: h.rot })),
-  { c: [TOWER.x, TOWER.z], h: [TOWER.w / 2, TOWER.w / 2], rot: 0 },
+  { c: [TOWER.x, TOWER.z], h: [TOWER.w / 2 + 0.1, TOWER.w / 2 + 0.1], rot: 0 },
+  // piers of the two tram portals; the arch itself stays shut to people
+  { c: [GATE_E.x, GATE_E.z], h: [GATE_E.hx, GATE_E.hz], rot: 0 }, { c: [GATE_W.x, GATE_W.z], h: [GATE_W.hx, GATE_W.hz], rot: 0 },
 ];
 
 export const def: LevelDef = {
@@ -35,8 +37,7 @@ export const def: LevelDef = {
   bounds: { type: 'rect', hx: HX, hz: HZ, r: R }, height, waterY: WATER_Y,
   blocked: (x, z) => Math.abs(x) > HX - 0.6 || Math.abs(z) > HZ - 0.6 || (canalSd(x, z) < 0.35 && !onBridge(x, z, -0.45)),
   colliders, paths: PATHS, airPaths: AIR, plots,
-  lamp: { x: TOWER.x, z: TOWER.z + 3.6, y: TOWER.lampY }, spawn: { x: 8.6, z: 11.4 },
-  mechs: [hit('tram', 21.6, 7.5, 3), hit('tram2', -3, 0.5, 2.6), hit('tram3', -3, -4.6, 2.6), hit('tram4', -3.6, -9.6, 2.6)],
+  lamp: { x: TOWER.x, z: TOWER.z + TOWER.w / 2 + 0.25, y: UPPER + TOWER.dial }, spawn: { x: 8.6, z: 11.4 },
+  mechs: [hit('tram', -2.9, 0.6, 2.7), hit('tram2', -3, -4.6, 2.7), hit('tram3', -3.5, -9.7, 2.7), hit('tram4', 21.6, RAIL_Z, 3)],
   ...CAMPAIGN.raincity, camera: { yaw: 0, pitch: 48, dist: 46 },
 };
-void BRIDGE;
