@@ -4,6 +4,7 @@
  */
 import { CHARM_IDS, CHARMS, charmCount, rarityOdds } from '@/content/charms';
 import { ENEMIES } from '@/content/enemies';
+import { tuneOf } from '@/content/rosters';
 import { RULES, starsFor, earlyBonus } from '@/content/rules';
 import { boxIncome, sellValue, towerCost, TOWERS, upgradeCost } from '@/content/towers';
 import { clamp, clamp01 } from '@/core/math';
@@ -149,9 +150,9 @@ export class Sim {
   /** Compose (or re-compose, when somebody joins) the coming wave and its preview. */
   private prepare(): void {
     const s = this.state; if (s.phase !== 'build') return; const n = Math.max(1, this.active().length); const key = `${s.wave}:${n}`; if (key === this.planKey) return; this.planKey = key; const d = this.def;
-    const given = d.waves?.[s.wave - 1]; const mods = this.w.mut; const players = n;
-    if (given) this.plan = { groups: given.map((g) => ({ ...g, count: Math.max(1, Math.round(g.count * (1 + RULES.coopCount * (players - 1)) * this.w.diff.count * mods.count)) })), theme: 'mixed', boss: given.find((g) => ENEMIES[g.enemy].boss)?.enemy ?? null, hp: hpScale(s.wave, d.roster.threat, s.difficulty, players, d.waveCount, mods) };
-    else this.plan = composeWave(d.roster, s.wave, d.waveCount, s.difficulty, players, s.seed, { paths: this.paths.length, airPaths: this.airPaths.length, mods });
+    const given = d.waves?.[s.wave - 1]; const mods = this.w.mut, players = n, tune = tuneOf(d.id);
+    if (given) this.plan = { groups: given.map((g) => ({ ...g, count: Math.max(1, Math.round(g.count * (1 + RULES.coopCount * (players - 1)) * this.w.diff.count * mods.count)) })), theme: 'mixed', boss: given.find((g) => ENEMIES[g.enemy].boss)?.enemy ?? null, hp: hpScale(s.wave, d.roster.threat, s.difficulty, players, d.waveCount, mods) * tune };
+    else this.plan = composeWave(d.roster, s.wave, d.waveCount, s.difficulty, players, s.seed, { paths: this.paths.length, airPaths: this.airPaths.length, mods, tune });
     s.nextWave = previewOf(this.plan.groups); s.waveSize = this.plan.groups.reduce((a, g) => a + g.count, 0);
   }
   private startWave(): void {
@@ -264,7 +265,7 @@ export class Sim {
   /** The day never jumps: it eases toward where the run is, and creeps during the calm. */
   private sky(): void {
     const s = this.state; if (this.dayFix >= 0) { s.day = this.dayFix; return; } const start = this.w.mut.dayStart;
-    if (s.phase === 'victory') { s.day = Math.min(1, s.day + 0.024 * TICK * (1 + (1 - s.day) * 4)); return; } if (s.phase === 'defeat') return;
+    if (s.phase === 'victory') { s.day = Math.min(1, s.day + 0.012 * TICK * (1 + (1 - s.day) * 8)); return; } if (s.phase === 'defeat') return;
     const W = this.def.waveCount; const p = s.phase === 'wave' ? 0.3 + 0.7 * (s.waveSize ? 1 - s.waveLeft / s.waveSize : 0) : 0.3 * (1 - clamp01(s.buildT / Math.max(1, RULES.build))); const want = dayAt(s.wave, W, clamp01(p), start);
     this.dayTo = s.wave > W ? want : Math.max(this.dayTo, want); s.day += clamp(this.dayTo - s.day, -0.012 * TICK, 0.0055 * TICK);
   }

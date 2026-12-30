@@ -50,7 +50,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     air: false, ground: true, plot: 'std', unlock: 0,
     levels: [{ cost: 90, range: 11, period: 2.3, dmg: 24, radius: 2.1 }, { cost: 75, range: 11.5, period: 2.15, dmg: 39, radius: 2.3 }, { cost: 120, range: 12, period: 2, dmg: 60, radius: 2.5 }],
     a: { cost: 200, range: 12.5, period: 2, dmg: 62, radius: 2.5, count: 6, name: l('Bead Hail', 'Perlehagl'), desc: l('The button bursts into beads, and then the beads burst too.', 'Knappen sprekker i perler, og så sprekker perlene også.') },
-    b: { cost: 210, range: 12, period: 4.2, dmg: 270, radius: 3.4, stun: 1.2, ap: 14, name: l('Flatiron', 'Strykejern'), desc: l('A flatiron, dropped from a great height. Creases are removed.', 'Et strykejern, sluppet fra stor høyde. Alle folder forsvinner.') },
+    b: { cost: 210, range: 12, period: 4.3, dmg: 240, radius: 3.4, stun: 1.2, ap: 14, name: l('Flatiron', 'Strykejern'), desc: l('A flatiron, dropped from a great height. Creases are removed.', 'Et strykejern, sluppet fra stor høyde. Alle folder forsvinner.') },
   },
   globe: {
     id: 'globe', name: l('Snow Globe', 'Snøkule'), object: l('Souvenir from a town nobody remembers visiting', 'Suvenir fra en by ingen husker å ha besøkt'), role: l('Slows', 'Bremser'),
@@ -72,9 +72,9 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     id: 'leyden', name: l('Leyden Jar', 'Leidnerflaske'), object: l('Glass, tinfoil, brass, and an unanswered letter to a professor', 'Glass, tinnfolie, messing og et ubesvart brev til en professor'), role: l('Chain lightning', 'Kjedelyn'),
     desc: l('Stores a small thunderstorm. The lightning jumps from pest to pest.', 'Oppbevarer et lite tordenvær. Lynet hopper fra skadedyr til skadedyr.'),
     air: true, ground: true, plot: 'std', unlock: 5,
-    levels: [{ cost: 120, range: 8.5, period: 1.7, dmg: 21, count: 4 }, { cost: 95, range: 9, period: 1.6, dmg: 32, count: 5 }, { cost: 150, range: 9.5, period: 1.5, dmg: 47, count: 6 }],
-    a: { cost: 230, range: 10.5, period: 1.4, dmg: 56, count: 13, name: l('Storm Jar', 'Stormflaske'), desc: l('The lightning keeps jumping until it runs out of pests.', 'Lynet hopper til det går tomt for skadedyr.') },
-    b: { cost: 210, range: 7.6, period: 2.3, dmg: 85, stun: 0.8, name: l('Static Field', 'Statisk felt'), desc: l('Discharges in every direction and stuns whatever is close.', 'Lader ut i alle retninger og lammer alt som er nær.') },
+    levels: [{ cost: 115, range: 8.5, period: 1.7, dmg: 23, count: 4 }, { cost: 95, range: 9, period: 1.6, dmg: 36, count: 5 }, { cost: 145, range: 9.5, period: 1.5, dmg: 53, count: 6 }],
+    a: { cost: 220, range: 10.5, period: 1.4, dmg: 66, count: 13, name: l('Storm Jar', 'Stormflaske'), desc: l('The lightning keeps jumping until it runs out of pests.', 'Lynet hopper til det går tomt for skadedyr.') },
+    b: { cost: 210, range: 7.6, period: 2.2, dmg: 92, stun: 0.8, name: l('Static Field', 'Statisk felt'), desc: l('Discharges in every direction and stuns whatever is close.', 'Lader ut i alle retninger og lammer alt som er nær.') },
   },
   lavender: {
     id: 'lavender', name: l('Lavender Censer', 'Lavendelkar'), object: l('A sugar bowl, dried lavender, great determination', 'En sukkerskål, tørket lavendel, stor besluttsomhet'), role: l('Poison, ignores armour', 'Gift, ignorerer panser'),

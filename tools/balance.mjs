@@ -5,9 +5,13 @@
  *     [--heroes linnea,tinn] [--players 1..4] [--mode campaign|endless] [--perks auto|none|all] [--mut haste,solo]
  *     [--only watch,pins|none] [--ban leyden] [--fav lens:5]   restrict or bias what the bots build     [--alltowers]
  *     [--waves] [--towers] [--hero] [--charms]   extra tables    [--noearly]   [--threads 3]   [--json out.json]
+ *     [--range [--gold 1800]]  firing range: strength of every tower at equal cost
+ *     [--fit [--target 0.8] [--write]]  finds the pest health at which the competent bot wins that often (default: 98 % on the first diorama, down to 80 % from the fifth); --write stores it as `tune` in src/content/rosters.ts
  * Uses src/levels/<id>/def.ts where it exists (marked *), a stand-in layout otherwise; --standin forces stand-ins.
  */
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { bundle } from './run-ts.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const a = process.argv.slice(2); const defs = {};
 if (!a.includes('--standin')) for (const id of fs.readdirSync(path.join(root, 'src/levels'))) { const f = path.join(root, 'src/levels', id, 'def.ts'); if (id !== 'testbed' && fs.existsSync(f)) { try { defs[id] = await bundle(f, id); } catch (e) { console.error(`${id}/def.ts does not build, using the stand-in: ${String(e).slice(0, 200)}`); } } }
-process.env.VITRINE_DEFS = JSON.stringify(defs); const file = await bundle(path.join(root, 'tools/balance/bench.ts')); process.argv.splice(1, process.argv.length - 1, file, ...a); await import(pathToFileURL(file).href);
+process.env.VITRINE_DEFS = JSON.stringify(defs); const fitFile = path.join(root, `node_modules/.vitrine-fit-${process.pid}.json`); process.env.VITRINE_FIT = fitFile;
+if (a.includes('--write')) process.on('exit', () => { if (!fs.existsSync(fitFile)) return; const fit = JSON.parse(fs.readFileSync(fitFile, 'utf8')); fs.rmSync(fitFile); const p = path.join(root, 'src/content/rosters.ts'); let s = fs.readFileSync(p, 'utf8'); for (const id in fit) s = s.replace(new RegExp(`(  ${id}: \\{[^\\n]*?tune: )[\\d.]+`), `$1${fit[id]}`); fs.writeFileSync(p, s); console.log('tune written to src/content/rosters.ts'); });
+ const file = await bundle(path.join(root, 'tools/balance/bench.ts')); process.argv.splice(1, process.argv.length - 1, file, ...a); await import(pathToFileURL(file).href);

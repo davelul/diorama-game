@@ -9,10 +9,10 @@ import type { Difficulty, EnemyId } from './types';
 
 export type WaveTheme = 'mixed' | 'rush' | 'column' | 'armour' | 'air' | 'hunt' | 'siege' | 'debut' | 'miniboss' | 'boss';
 export interface WavePlan { groups: WaveGroup[]; theme: WaveTheme; boss: EnemyId | null; /** health multiplier of ordinary pests */ hp: number }
-export interface ComposeOpts { paths?: number; airPaths?: number; mods?: MutatorMods }
+export interface ComposeOpts { paths?: number; airPaths?: number; mods?: MutatorMods; /** this diorama's own health factor (content/rosters.ts) */ tune?: number }
 
 /** Tuning. `budget` is measured in beetles. */
-export const WAVE = { budget: 9, growth: 1.185, hp1: 0.15, hp2: 0.018, threatCount: 0.045, threatHp: 0.1, lateCount: 1.045, lateHp: 1.13, span: 11, spanPer: 1.75, spanMax: 34 };
+export const WAVE = { budget: 9, growth: 1.185, hp1: 0.15, hp2: 0.018, threatCount: 0.03, threatHp: 0.07, lateCount: 1.045, lateHp: 1.13, span: 11, spanPer: 1.75, spanMax: 34 };
 const THEME_SIZE: Record<WaveTheme, number> = { mixed: 1, rush: 0.95, column: 1.05, armour: 1.05, air: 0.9, hunt: 0.95, siege: 1, debut: 0.85, miniboss: 0.72, boss: 0.62 };
 
 export function hpScale(w: number, threat: number, d: Difficulty, players: number, waveCount: number, mods: MutatorMods = NO_MODS): number {
@@ -68,7 +68,7 @@ export function composeWave(roster: Roster, w: number, waveCount: number, diffic
   if (mods.moths > 0) { const n = Math.max(2, Math.round((budget * mods.moths) / ENEMIES.moth.cost)); groups.push({ enemy: 'moth', count: n, every: 0.6, at: span * 0.3, path: sky(1) }); }
   if (difficulty === 'calm' && w === 1) for (const g of groups) g.every *= 1.4;
   groups.sort((a, b) => a.at - b.at);
-  return { groups, theme, boss: theme === 'boss' ? roster.boss.enemy : theme === 'miniboss' ? roster.miniboss.enemy : null, hp: hpScale(w, roster.threat, difficulty, players, waveCount, mods) };
+  return { groups, theme, boss: theme === 'boss' ? roster.boss.enemy : theme === 'miniboss' ? roster.miniboss.enemy : null, hp: hpScale(w, roster.threat, difficulty, players, waveCount, mods) * (o.tune ?? 1) };
 }
 /** Boss health in the tables is meant for the fight itself, so most of the ordinary per-wave growth is taken back out. */
 const bossDiscount = (w: number, waveCount: number): number => { const k = Math.min(w, waveCount) - 1, s = 12 / Math.max(6, waveCount); return 1 + WAVE.hp1 * k * s + WAVE.hp2 * k * k * s * s; };

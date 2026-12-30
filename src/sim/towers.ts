@@ -9,14 +9,14 @@ export function makeTower(w: World, plot: number, type: TowerId, invested: numbe
   const p = w.def.plots[plot], s = w.state; let aim = p.rot ?? 0; const blocks: { path: number; s: number }[] = []; let rally: TowerX['rally'] = null, bd = 1e9;
   w.paths.forEach((q, i) => { const n = q.nearest(p.x, p.z); if (p.kind === 'path' && n.d < q.width * 0.5 + 0.8) blocks.push({ path: i, s: n.s }); if (n.d < bd) { bd = n.d; const c = q.at(n.s); rally = { x: c.x, z: c.z, path: i, s: n.s }; if (p.kind !== 'path') aim = Math.atan2(c.x - p.x, c.z - p.z); } });
   const t: Tower = { id: w.nextId++, plot, type, level: 1, branch: '', x: p.x, z: p.z, hp: 100, maxHp: 100, aim, pitch: 0, targetId: 0, shotT: -9, period: 1, ramp: 0, disabledT: 0, boost: 1, range: 10, builtT: s.time, invested, kills: 0, damage: 0, beams: [] };
-  const x: TowerX = { t, st: towerStats(type, 1), cd: 0.3, rate: 1, mechRate: 1, keyT: -1, key: 0, sleepCd: 2, pulse: 0, targets: [], ramps: [], sweep: 0, drum: 0, music: 0, soldiers: [], respawn: 0, rally, blocks, zone: null, high: p.bonus === 'high', dust: 1, range: 0, tick: 0 };
+  const x: TowerX = { t, st: towerStats(type, 1), cd: 0.3, rate: 1, mechRate: 1, keyT: -1, key: 0, sleepCd: 2, pulse: 0, targets: [], ramps: [], sweep: 0, drum: 0, music: 0, soldiers: [], respawn: 0, muster: 0, rally, blocks, zone: null, high: p.bonus === 'high', dust: 1, range: 0, tick: 0 };
   s.towers.push(t); w.towers.push(x); refresh(w, x, true); return x;
 }
 /** Re-derive stats after a level change. */
 export function refresh(w: World, x: TowerX, heal = false): void {
   const t = x.t, st = (x.st = towerStats(t.type, t.level, t.branch)); x.range = t.range = st.range * (x.high ? 1 + HIGH_BONUS : 1); t.period = st.period || 1;
   if (t.type === 'pins') { const mh = Math.round(st.hp * w.team.barrier); const f = heal ? 1 : t.hp / t.maxHp; t.maxHp = mh; t.hp = mh * f; } else t.hp = t.maxHp = 100;
-  if (t.type === 'toybox') { for (const s of w.soldiers) if (s.src === x) { s.s.hp = 0; } x.soldiers = []; x.respawn = 0; }
+  if (t.type === 'toybox') { for (const s of w.soldiers) if (s.src === x) { s.s.hp = 0; } x.soldiers = []; x.respawn = 0; x.muster = st.count; }
   if (x.zone) { x.zone.dur = 0; x.zone = null; } x.targets.length = 0; x.ramps.length = 0; t.beams = [];
 }
 export function removeTower(w: World, x: TowerX): void {
@@ -114,6 +114,6 @@ function toybox(w: World, x: TowerX, D: number): void {
   if (x.soldiers.length < st.count && x.respawn <= 0) {
     const i = [0, 1, 2, 3, 4, 5].find((k) => !x.soldiers.some((s) => s.slot === k)) ?? 0; const p = w.paths[r.path], drum = t.branch === 'b' && i === 0; const c = p.at(clamp(r.s + (drum ? 1.8 : i > 2 ? 1.1 : 0), 0, p.length), nut || drum ? 0 : (((i % 3) + (i > 2 ? 0.5 : 0)) - 1) * 1.05);
     const sx = addSoldier(w, nut ? 'nutcracker' : drum ? 'drummer' : 'tin', t.x, t.z, c.x, c.z, st.hp * w.team.barrier, { owner: 100 + t.id, by: 100 + t.id, dmg: st.dmg * D, period: st.period, cleave: nut ? st.radius : 0, ap: st.ap, src: x, slot: i }); x.soldiers.push(sx);
-    x.respawn = x.soldiers.length < st.count ? (w.state.phase === 'build' ? 0.5 : nut ? 14 : 5) : 5; t.shotT = w.time;
+    if (x.muster > 0) x.muster--; x.respawn = x.muster > 0 || w.state.phase === 'build' ? 0.5 : nut ? 14 : 5; t.shotT = w.time;
   } else if (x.soldiers.length >= st.count) x.respawn = Math.max(x.respawn, nut ? 14 : 5);
 }

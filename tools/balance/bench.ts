@@ -3,6 +3,7 @@ import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import os from 'node:os'; import fs from 'node:fs'; import { pathToFileURL } from 'node:url';
 import { CABINET } from '@/content/progress';
 import { HEROES } from '@/content/heroes';
+import { CAMPAIGN } from '@/content/rosters';
 import { PERKS, PERK_IDS } from '@/content/workbench';
 import { TOWERS, towersAfter } from '@/content/towers';
 import { Bot, COMPETENT, MEDIOCRE } from '@/sim/bot';
@@ -13,13 +14,14 @@ import type { LevelDef } from '@/levels/types';
 import { standIn } from './layouts';
 import { rangeReport } from './range';
 
-interface Job { level: number; diff: Difficulty; bot: 'competent' | 'mediocre'; seed: number; hero: HeroId; players: number; mode: GameMode; perks: string[]; towers: TowerId[]; fav: Partial<Record<TowerId, number>>; def?: string; mutators: string[]; early: boolean }
+interface Job { level: number; diff: Difficulty; bot: 'competent' | 'mediocre'; seed: number; hero: HeroId; players: number; mode: GameMode; perks: string[]; towers: TowerId[]; fav: Partial<Record<TowerId, number>>; def?: string; mutators: string[]; early: boolean; tune?: number }
 interface Res { job: Job; won: boolean; wave: number; lamp: number; stars: number; time: number; earned: number; hero: number; tower: number; downs: number; byTower: Record<string, { dmg: number; gold: number; n: number }>; waves: { w: number; dur: number; gold: number; lamp: number; tdmg: number; hdmg: number; size: number }[]; peak: number; ms: number; charms: string[]; lampBy: Record<string, number> }
 
 const defs = new Map<string, LevelDef>(); const navs = new Map<string, Nav>();
 async function getDef(j: Job): Promise<LevelDef> { const id = CABINET[j.level - 1] as Exclude<LevelId, 'testbed'>, k = j.def ?? id; let d = defs.get(k); if (!d) { d = j.def ? ((await import(pathToFileURL(j.def).href)) as { def: LevelDef }).def : standIn(id, j.level); defs.set(k, d); } return d; }
 async function run(j: Job): Promise<Res> {
   const def = await getDef(j); const nk = j.def ?? def.id; let nav = navs.get(nk); if (!nav) navs.set(nk, (nav = new Nav(def)));
+  if (j.tune) CAMPAIGN[CABINET[j.level - 1] as Exclude<LevelId, 'testbed'>].tune = j.tune;
   const all: HeroId[] = ['linnea', 'tinn', 'flint', 'naal']; const players = Array.from({ length: j.players }, (_, i) => ({ playerId: `p${i}`, name: `p${i}`, hero: i === 0 ? j.hero : all[(all.indexOf(j.hero) + i) % 4], color: i, perks: j.perks }));
   const sim = new Sim({ levelId: def.id, mode: j.mode, difficulty: j.diff, seed: j.seed * 1013 + j.level, mutators: j.mutators, players, unlockedTowers: j.towers }, def); const sk = j.bot === 'competent' ? { ...COMPETENT, early: j.early } : MEDIOCRE;
   const bots = players.map((_, i) => { const b = new Bot(def, i, sk, j.seed * 77 + i, nav); b.bias = j.fav; return b; }); const s = sim.state;
@@ -48,9 +50,15 @@ async function main(): Promise<void> {
     const stars = (level - 1) * 2.2; const pool = heroArg ? (heroArg.split(',') as HeroId[]) : (Object.keys(HEROES) as HeroId[]).filter((h) => HEROES[h].stars <= stars); let towers = flag('alltowers') ? (Object.keys(TOWERS) as TowerId[]) : towersAfter(level - 1); if (flag('only')) towers = arg('only').split(',').filter((t) => t !== 'none') as TowerId[]; if (flag('ban')) towers = towers.filter((t) => !arg('ban').split(',').includes(t));
     const pk = arg('perks', 'auto'); jobs.push({ level, diff, bot, seed: i, hero: pool[i % pool.length], players, mode, perks: pk === 'all' ? PERK_IDS : pk === 'none' ? [] : autoPerks(level, diff), towers, fav, def: real[CABINET[level - 1]], mutators: arg('mut').split(',').filter(Boolean), early: !flag('noearly') });
   }
+  const fit = flag('fit'); const grid = arg('grid', '0.6,0.75,0.93,1.15,1.42,1.76').split(',').map(Number); if (fit) { const base = [...jobs]; jobs.length = 0; for (const j of base) for (const t of grid) jobs.push({ ...j, tune: t }); }
   const res: Res[] = []; const N = Math.max(1, Math.min(Number(arg('threads', String(Math.max(1, os.cpus().length - 1)))), jobs.length)); let next = 0;
   await Promise.all(Array.from({ length: N }, () => new Promise<void>((ok) => { const w = new Worker(process.argv[1]); const go = (): void => { if (next >= jobs.length) { void w.terminate(); ok(); return; } w.postMessage(jobs[next++]); }; w.on('message', (r: Res | null) => { if (r) res.push(r); go(); }); w.on('error', (e) => { console.error(e); ok(); }); go(); })));
   const avg = (a: number[]): number => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length); const pc = (v: number): string => `${Math.round(v * 100)}%`.padStart(5); const f = (v: number, n = 6, d = 0): string => v.toFixed(d).padStart(n);
+  if (fit) {   // logistic fit of win rate against pest health, per diorama and bot
+    const targetAt = (level: number): number => Number(arg('target', '0')) || ({ 1: 0.98, 2: 0.94, 3: 0.88, 4: 0.84 }[level] ?? 0.8); const logit = (r: Res[]): [number, number] => { let b: [number, number] = [0, 4], bl = -1e9; for (let c = -1.2; c <= 1.2; c += 0.02) for (const a of [3, 4, 5, 6, 8, 10, 13]) { let l = -((a - 6) ** 2) * 0.01; for (const q of r) { const p = 1 / (1 + Math.exp(a * (Math.log(q.job.tune!) - c))); l += Math.log(Math.max(1e-6, q.won ? p : 1 - p)); } if (l > bl) { bl = l; b = [c, a]; } } return b; }; const P = (f: [number, number], t: number): number => 1 / (1 + Math.exp(f[1] * (Math.log(t) - f[0])));
+    const out: Record<string, number> = {}; console.log(`lvl  id          target  tune   mediocre there   raw: tune→win competent | mediocre`); for (const level of levels) { const id = CABINET[level - 1], target = targetAt(level); const of = (b: string): Res[] => res.filter((r) => r.job.level === level && r.job.bot === b); const c = logit(of('competent')), t = Math.exp(c[0] - Math.log(target / (1 - target)) / c[1]); out[id] = Math.round(t * 100) / 100; const m = of('mediocre').length ? P(logit(of('mediocre')), t) : NaN; const raw = (b: string): string => grid.map((g) => { const q = of(b).filter((r) => r.job.tune === g); return q.length ? `${g}:${Math.round((100 * q.filter((r) => r.won).length) / q.length)}` : ''; }).join(' '); console.log(`${String(level).padStart(3)}${of('competent')[0]?.job.def ? '*' : ' '} ${id.padEnd(10)} ${(target * 100).toFixed(0).padStart(5)}% ${t.toFixed(2).padStart(6)}   ${(m * 100).toFixed(0).padStart(8)}%    ${raw('competent')} | ${raw('mediocre')}`); }
+    if (flag('write')) fs.writeFileSync(process.env.VITRINE_FIT!, JSON.stringify(out)); process.exit(0);
+  }
   console.log('lvl  id         diff        bot         win  stars  lamp  wave  minutes  gold   hero%  downs peak  ms/tick'); const tot: Record<string, number[]> = {};
   for (const level of levels) for (const diff of diffs) for (const bot of botsA) { const r = res.filter((q) => q.job.level === level && q.job.diff === diff && q.job.bot === bot); if (!r.length) continue; (tot[diff + ' ' + bot] ??= []).push(avg(r.map((q) => +q.won)));
     console.log(`${String(level).padStart(3)}${r[0].job.def ? '*' : ' '} ${CABINET[level - 1].padEnd(10)} ${diff.padEnd(11)} ${bot.padEnd(10)}${pc(avg(r.map((q) => +q.won)))} ${f(avg(r.map((q) => q.stars)), 5, 1)} ${pc(avg(r.map((q) => q.lamp)))} ${f(avg(r.map((q) => q.wave)), 5, 1)} ${f(avg(r.map((q) => q.time / 60)), 7, 1)} ${f(avg(r.map((q) => q.earned)), 6)} ${pc(avg(r.map((q) => q.hero / (q.hero + q.tower + 1))))}  ${f(avg(r.map((q) => q.downs)), 5, 1)} ${f(Math.max(...r.map((q) => q.peak)), 4)} ${f(avg(r.map((q) => q.ms)), 7, 3)}`); }
