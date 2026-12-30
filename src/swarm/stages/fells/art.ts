@@ -18,7 +18,7 @@ import { Rng } from '@/core/rng';
 import { damp, smooth } from '@/core/math';
 import { InView, cutGround } from '../kit/cull';
 import { Dusk } from '../kit/dusk';
-import { BIRCHES, BOUNDS, CABIN, CAMPFIRE, COLLIDERS, LAVVOS, ROCKS, HERD, SIGN, SNOWHOLE, SPRING, SPRING_Y, SUMMIT, TRAILS, VARDE, bare, glacier, ground, height, lichen, sheetIce, BARE, BOATHOUSE, FENCES } from './land';
+import { BIRCHES, BOUNDS, CABIN, CAMPFIRE, COLLIDERS, LAVVOS, ROCKS, HERD, SIGN, SNOWHOLE, SPRING, SPRING_Y, SUMMIT, TRAILS, VARDE, bare, glacier, ground, heath, height, lichen, thin, sheetIce, BARE, BOATHOUSE, FENCES } from './land';
 import { Lake, paintSnow, pools, uFells } from './snow';
 import { buildGlacier, caveAt } from './ice';
 import { boathouse, cabin, camp, roundup, signpost, snowhole } from './camp';
@@ -45,7 +45,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
   const T0 = performance.now(), took: string[] = [], lap = (s: string): void => { took.push(`${s} ${(performance.now() - T0).toFixed(0)}`); }, low = engine.quality.name === 'low';
   const group = new THREE.Group(); group.name = 'fells'; setWorldTop('snow', 0.8);
   const tIce = iceTexture(engine), tTracks = tracks().bake(engine, BOUNDS); uFells.tIce.value = tIce.texture; uFells.tTracks.value = tTracks.texture; lap('textures');
-  const land = buildTerrain(engine, def, { ground, step: low ? 0.5 : undefined, ledge: null, road: null, plot: null, layers: [{ tex: 'snow', color: '#dfe9fa' }, { tex: 'rock', color: '#7d83a8', mask: m.onSlope(1.15, 1.35) }, { tex: 'dryGrass', color: '#77607a', mask: (x, z) => (bare(x, z) > 0 ? 1 : 0) }, { tex: 'dryGrass', color: '#a69c88', mask: (x, z) => (lichen(x, z) > 0 ? 1 : 0) }, { tex: 'ice', color: '#6fb6d6', mask: (x, z) => (sheetIce(x, z) > 0 ? 1 : 0) }, { tex: 'pebbles', color: '#54708f', mask: (x, z) => (height(x, z) - ground(x, z) > 0.35 ? 1 : 0) }], macro: { a: '#ffffff', b: '#ffffff', amount: 0 } });
+  const land = buildTerrain(engine, def, { ground, step: low ? 0.5 : undefined, ledge: null, road: null, plot: null, layers: [{ tex: 'snow', color: '#dfe9fa' }, { tex: 'rock', color: '#7d83a8', mask: m.onSlope(1.15, 1.35) }, { tex: 'snow', color: '#a09cbc', mask: (x, z) => (thin(x, z) > 0 ? 1 : 0) }, { tex: 'dryGrass', color: '#77607a', mask: (x, z) => (heath(x, z) ? 1 : 0) }, { tex: 'dryGrass', color: '#a69c88', mask: (x, z) => (lichen(x, z) > 0 ? 1 : 0) }, { tex: 'ice', color: '#6fb6d6', mask: (x, z) => (sheetIce(x, z) > 0 ? 1 : 0) }, { tex: 'pebbles', color: '#54708f', mask: (x, z) => (height(x, z) - ground(x, z) > 0.35 ? 1 : 0) }], macro: { a: '#ffffff', b: '#ffffff', amount: 0 } });
   paintSnow(land); group.add(land.group); lap('ground');
   const lake = new Lake(engine); group.add(lake.group); const glacierMesh = buildGlacier(low); group.add(glacierMesh); lap('ice');
   const bottom: LevelDef = { ...def, height: ground }, plinth = buildPlinth(engine, bottom, { strata: 'snow', wood: 'ebony', metal: 'silver', depth: 4.6 }); plinth.group.traverse((o) => { if (o.parent?.name === 'embeds') o.castShadow = false; }); group.add(plinth.group); lap('plinth');
@@ -68,7 +68,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
   const sky = new Curtains(engine), horizon = paperHorizon(), vault = new THREE.Group(); sky.group.scale.setScalar(2.3); sky.group.position.set(0, 2, -52); horizon.scale.setScalar(2.15); horizon.position.y = -4; vault.add(horizon, sky.group); vault.userData.noFit = true; group.add(vault);
   const squall = new Squall(low); group.add(squall.mesh); const seen = new InView(), dusk = new Dusk(engine, { light: 0.58, shade: 0.52, wash: 0.5, from: [0.05, 0.25], to: [0.82, 0.95] });
   // snow, lake and glacier darken by themselves (snow.ts); the rest of the scenery follows here
-  group.traverse((o) => { const q = (o as THREE.Mesh).material as THREE.Material | undefined; if (q && q !== land.mesh.material && q !== glacierMesh.material && !(q as THREE.ShaderMaterial).isShaderMaterial && !lake.group.getObjectById(o.id)) dusk.add(o); }); land.settle(group); cutGround(land); seen.add(group); lap('all'); console.info('[fells]', took.join(' · '));
+  group.traverse((o) => { const q = (o as THREE.Mesh).material as THREE.Material | undefined; if (q && q !== land.mesh.material && q !== glacierMesh.material && !(q as THREE.ShaderMaterial).isShaderMaterial && !lake.group.getObjectById(o.id)) dusk.add(o); }); land.settle(group); cutGround(land); seen.add(group); lap('all'); console.info('[v] fells', took.join(' · '));
   const wind = { dir: 90, strength: 0.32, gust: 0.5 }; let blow = 0;
   return {
     group, atmosphere: NIGHT, weather: [{ kind: 'snow', amount: (d) => 0.05 + 0.05 * smooth(0.2, 0.5, d) }], wind,

@@ -31,9 +31,10 @@ float ribZ(float k, float x){ float t = uTime*.035; return (k < .5 ? -14. : 17.)
 /** q = where one looks on the ceiling of the sky */
 vec3 aurSky(vec2 q){ vec3 s = vec3(0.); if (uAur.x < .003) return s; for (int i = 0; i < 2; i++){ float k = float(i), d = q.y - ribZ(k, q.x), n = textureLod(tNoise2, vec2(q.x*.020 + uTime*.004*(k*2. - 1.), .2 + k*.4), 0.).r, r = textureLod(tNoise2, vec2(q.x*.075 - uTime*.006, .7 + k*.2), 1.).r, H = 13. + 9.*r;
     float v = d/H; if (v < 0. || v > 1.) continue; vec3 c = mix(mix(AUR_G*1.25, AUR_G*.8, smoothstep(.05, .09, v)), AUR_T*.75, smoothstep(.36, .42, v)); c = mix(c, AUR_V*.6, smoothstep(.64, .70, v)); s += c*smoothstep(0., .015, v)*smoothstep(1., .85, v)*smoothstep(.30, .58, n)*(k < .5 ? 1. : .7); } return s*uAur.x*uAur.y; }
-/** and what they lay on the snow: two broad bands that wander slowly, green with a violet hem, each in two clean steps */
-vec3 aurOnSnow(vec3 p, vec3 n){ if (uAur.x < .003) return vec3(0.); vec3 s = vec3(0.); float t = uTime*.030, m = (texture2D(tNoise2, p.xz*.012 + t*.05).r - .5)*9.; for (int i = 0; i < 2; i++){ float k = float(i), x = p.x*.94 + p.z*.34, z = p.z*.94 - p.x*.34, c = (k < .5 ? -20. : 20.) + 15.*sin(t*.8 + k*2.6) + 7.*sin(x*.052 + t + k*2.) + m, d = z - c, w = 9. + 3.5*sin(x*.071 - t*1.3 + k*3.), e = .35;
-    float a = smoothstep(w + e, w - e, abs(d)), b = smoothstep(w*.52 + e, w*.52 - e, abs(d + 1.5)), h = smoothstep(w + 4.2 + e, w + 4.2 - e, abs(d - 1.)) - a; s += (AUR_G*(.55*a + .60*b) + AUR_V*.80*h)*(k < .5 ? 1. : .75); } return s*(.62 + .38*n.y)*.36*uAur.x*uAur.y; }
+/** and what they lay on the snow: broad bands that wander slantwise over the whole plain, green with a violet hem, each in two clean steps; along their way they fade and come again */
+vec3 aurOnSnow(vec3 p, vec3 n){ if (uAur.x < .003) return vec3(0.); float x = p.x*.88 + p.z*.47, z = p.z*.88 - p.x*.47, y = z - uTime*.55 + 11.*sin(x*.043 + uTime*.035) + 5.*sin(x*.097 - uTime*.05) + (texture2D(tNoise2, p.xz*.012 + uTime*.0012).r - .5)*10., id = floor(y/46.), d = y - (id + .5)*46., w = 9.5 + 3.5*sin(x*.061 - uTime*.04 + id*3.), e = .35;
+  float a = smoothstep(w + e, w - e, abs(d)), b = smoothstep(w*.52 + e, w*.52 - e, abs(d + 1.5)), h = smoothstep(w + 4.6 + e, w + 4.6 - e, abs(d - 1.4)) - a, on = .30 + .70*smoothstep(.34, .54, texture2D(tNoise2, vec2(x*.0075 + id*.37, .31 + uTime*.0016)).r); vec3 c = mix(AUR_G, AUR_T, .06 + .26*step(.5, fract(id*.5)));
+  return (c*(.55*a + .65*b) + AUR_V*.90*max(h, 0.))*on*(.62 + .38*n.y)*.62*uAur.x*uAur.y; }
 `;
 const PAINT = /* glsl */`
 const vec3 SNOW = ${ink('#dfe9fa')}, SNOW_B = ${ink('#c3d3f5')}, SNOW_V = ${ink('#a9b7ec')}, ROAD = ${ink('#f1f0f6')}, ROAD_B = ${ink('#cfc6e2')};
@@ -45,7 +46,7 @@ float gustAt(vec2 p){ if (uGust.w < .003) return 0.; vec2 d = vec2(sin(uGust.z),
 /** snow that runs along the ground with the wind */
 float spindrift(vec2 p, float k){ float n = texture2D(tNoise2, vec2(p.x*.017 - uTime*.085, p.y*.115 + .03*sin(p.x*.11 + uTime*.4))).r, m = texture2D(tNoise2, p*.011 + vec2(-uTime*.012, .4)).g; return smoothstep(.60 - .10*k, .66 - .08*k, n)*smoothstep(.40 - .3*k, .62 - .3*k, m); }
 `;
-const NIGHT = 'vec3(.15, .205, .36)';
+const NIGHT = 'vec3(.135, .182, .335)';
 
 /** lay the second coat on the kit's ground (call before the ground is cut into squares) */
 export function paintSnow(T: Terrain): void {
@@ -68,7 +69,7 @@ export function paintSnow(T: Terrain): void {
       col *= mix(vec3(1.), mix(mix(vec3(.36, .31, .40), ${NIGHT}, fSn), vec3(.34, .42, .62), R*fSn*.55), uNight);
       fAlb = col; diffuseColor.rgb = col;`,
     fragNormal: /* glsl */`{ vec3 wn = normalize(inverseTransformDirection(normal, viewMatrix) - vec3(fSl.x, 0., fSl.y)*.5*fSn); normal = normalize((viewMatrix*vec4(wn, 0.)).xyz); }`,
-    fragLight: /* glsl */`{ vec3 wn = inverseTransformDirection(normal, viewMatrix); reflectedLight.indirectDiffuse += (aurOnSnow(vWPos, wn)*mix(.35, 1., fSn) + poolLight(vWPos.xz)*uNight*3.0)*fAlb; }`,
+    fragLight: /* glsl */`{ vec3 wn = inverseTransformDirection(normal, viewMatrix); reflectedLight.indirectDiffuse += aurOnSnow(vWPos, wn)*mix(fAlb*.35, fAlb*.4 + .105, fSn) /* on nearly white snow, so that green stays green */ + poolLight(vWPos.xz)*uNight*3.0*fAlb; }`,
   });
 }
 

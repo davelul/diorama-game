@@ -41,7 +41,7 @@ export function buildGlacier(low: boolean): THREE.Mesh {
       float up = celStep(.52 + (b - .5)*.2, n.y, .02); c = mix(c, mix(SB, SN, celStep(.80, n.y, .02)), up); fIn = vI.y*(1. - up*.4); c = mix(c, vec3(.36, .86, .92), fIn*.5);
       c *= mix(vec3(1.), mix(vec3(.25, .42, .68), vec3(.19, .26, .45), up), uNight); fAlb = c; diffuseColor.rgb = c;`,
     fragEmissive: 'totalEmissiveRadiance += mix(vec3(.02, .22, .30), vec3(.16, .95, .92), celStep(.55, fIn, .04))*smoothstep(.02, .5, fIn)*mix(.30, .95, uNight)*(.92 + .08*sin(uTime*.7));',
-    fragLight: 'reflectedLight.indirectDiffuse += aurOnSnow(vWPos, normalize(vWNrm))*fAlb*1.4 + fAlb*vec3(.01, .07, .09);' });
+    fragLight: 'reflectedLight.indirectDiffuse += aurOnSnow(vWPos, normalize(vWNrm))*fAlb*.8 + fAlb*vec3(.01, .07, .09);' });
   mat.shadowSide = THREE.FrontSide /* the depth shader everything else uses */; mat.name = 'fells-glacier'; mat.userData.ink = 0.35; mat.userData.noWet = true; const m = new THREE.Mesh(g, mat); m.name = 'glacier'; m.castShadow = m.receiveShadow = true; return m;
 }
 /** middle of the cave's mouth, a little inside */

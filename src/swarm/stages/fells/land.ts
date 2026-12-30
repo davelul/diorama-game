@@ -92,6 +92,8 @@ export const BARE: Blot[] = [[-10, -30.6, 14, 4.6, 0.16], [-25, -24, 5.4, 2.2, 0
 /** blue ice, where water ran and froze */
 export const SHEETS: Blot[] = [[-35, -14, 8.4, 3.4, 0.35], [-27.6, -9.4, 3.6, 1.5, 0.3], [18.6, -32.6, 7.4, 4, 0.5], [-3.6, 34.4, 7, 2.9, 0.9], [-7.4, 28.6, 2.6, 1.3, 0.5], [9.4, 15.4, 4.4, 2.0, 0.3], [47, -4.6, 3.4, 5.4, 0.1], [-47, 40, 5.6, 2.6, -0.4]];
 export const bare = blots(BARE, 3, { ragged: 0.85, along: 0.10, across: 0.32, gaps: 0.36 }), sheetIce = blots(SHEETS, 17, { ragged: 0.6, along: 0.18, across: 0.4 });
+/** round the bare ground the snow lies thin, with heather through it */
+export const thin = (x: number, z: number): number => bare(x, z) + 0.26 + 0.5 * fbm2(x * 0.3 + 9, z * 0.8 + 2, 2), heath = (x: number, z: number): boolean => { const b = bare(x, z); return b > 0 || (b > -0.26 && fbm2(x * 0.8 + 7, z * 1.9 + 3, 2) > 0.2); };
 /** where lichen has the upper hand */
 export const lichen = (x: number, z: number): number => Math.min(bare(x, z) - 0.24, 0.9 * fbm2(x * 0.13 + 31, z * 0.36 + 5, 2) + 0.12);
 

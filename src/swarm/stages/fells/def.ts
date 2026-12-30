@@ -7,7 +7,7 @@ export const stage: StageDef = {
   id: 'fells', index: 3, name: { en: 'The Fells', no: 'Vidda' },
   place: { en: 'Fig. III — above the tree line, January', no: 'Fig. III — over tregrensa, i januar' },
   blurb: { en: 'Follow the sticks and you will find people. Leave them and you will find the wind. The lake is safe to walk on; something large has checked it from below.', no: 'Følg kvistene, så finner du folk. Forlat dem, så finner du vinden. Isen på vannet er trygg; noe stort har kontrollert den fra undersiden.' },
-  land: stageLand('fells', { bounds: BOUNDS, height, waterY: -20, colliders: COLLIDERS }),
+  land: stageLand('fells', { bounds: BOUNDS, height, waterY: null, colliders: COLLIDERS }),
   spawn: SPAWN,
   shrines: [at('lamp', P.summit), at('lamp', P.camp), at('lamp', P.ring), at('lamp', P.birches), at('lamp', P.boathouse), at('cursed', P.cave), at('cursed', P.boulder), at('scales', P.sign), at('fountain', P.spring), at('fountain', P.snowhole), at('stall', P.stall), at('secret', P.rowboat)],
   crates: { kind: 'snowlantern', spots: [
