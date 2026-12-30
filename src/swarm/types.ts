@@ -3,9 +3,10 @@
  * The rules are pure TypeScript (no three.js, no DOM). `SwarmState` stays plain data (structured-clonable). Add fields if you must; never rename or remove without checking every reader.
  * Conventions as in src/sim/types.ts: 30 steps a second, forward for angle a is [sin a, cos a], everything that moves carries its place of the previous step (px, pz), times are seconds of the run.
  */
-import type { EnemyId, HeroId, MoveInput } from '@/sim/types';
+import type { EnemyId, HeroId } from '@/sim/types';
 export { TICK } from '@/sim/types';
-export type { EnemyId, HeroId, MoveInput };
+export type { EnemyId, HeroId };
+/** where a figure wants to go: a direction no longer than 1 */ export interface MoveInput { mx: number; mz: number }
 
 // ------------------------------------------------------------------------------------------------ names of things
 export type StageId = 'meadow' | 'pines' | 'fells' | 'dunes' | 'cinders' | 'attic';
