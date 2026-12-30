@@ -14,13 +14,13 @@ Measured on screen (`/?lab=render&set=strip&p=noon`), sun first, shade second; t
 
 | painted | noon | morning | golden | moonlit |
 | --- | --- | --- | --- | --- |
-| grey `#808080` | `#9c9a97` 61 · `#596285` 52 | `#9a938a` 60 · `#5a617e` 49 | `#a99a8c` 66 · `#5b669b` 61 | `#526086` 53 · `#354371` 44 |
-| white `#f2ece0` | `#f3e8d5` 95 · `#939dcb` 80 | `#f2dfc3` 95 · `#9097bd` 74 | `#f8dbba` 97 · `#8899df` 87 | `#95a8db` 86 · `#596ca8` 66 |
-| grass `#7fa63c` | `#96c732` 78 · `#54784c` 47 | `#95bd31` 74 · `#55754b` 46 | `#a5c633` 78 · `#557c5a` 49 | `#4e7c43` 49 · `#325347` 33 |
-| sand `#dcc089` | `#ecc781` 93 · `#8b837b` 55 | `#eabf77` 92 · `#897f74` 54 | `#f2be72` 95 · `#888790` 57 | `#8f8d8a` 56 · `#555b6a` 42 |
-| water `#3aa6b0` | `#2dc7cf` 81 · `#2f78ad` 68 | `#36bdbd` 74 · `#3374a1` 63 | `#41c5c0` 77 · `#347bc8` 78 | `#007bb5` 71 · `#135390` 56 |
-| stone `#8a8f9c` | `#a6aab7` 72 · `#5d6a9c` 61 | `#a4a2a7` 65 · `#5d6892` 57 | `#b3a8a9` 70 · `#5c6db4` 71 | `#576aa1` 63 · `#384982` 51 |
-| red `#c0432f` | `#e14a32` 88 · `#844551` 52 | `#df4a32` 87 · `#82474f` 51 | `#e8462e` 91 · `#81485e` 51 | `#813340` 51 · `#52304b` 32 |
+| grey `#808080` | `#9b9894` 61 · `#565e82` 51 | `#999186` 60 · `#545b79` 47 | `#a39485` 64 · `#525f94` 58 | `#525f82` 51 · `#374672` 45 |
+| white `#f2ece0` | `#f3e8d4` 95 · `#919bc9` 79 | `#f2dfc2` 95 · `#8e94bb` 73 | `#f7dab9` 97 · `#8495dc` 86 | `#96a9da` 85 · `#5e73b0` 69 |
+| grass `#7fa63c` | `#95c623` 78 · `#507545` 46 | `#94bc1a` 74 · `#4f7040` 44 | `#9fc11f` 76 · `#4c7550` 46 | `#4e7c35` 49 · `#335740` 34 |
+| sand `#dcc089` | `#ecc67f` 93 · `#8a8178` 54 | `#ebbe73` 92 · `#867b6f` 53 | `#f1bc6e` 95 · `#818189` 54 | `#908e86` 56 · `#5a606b` 42 |
+| water `#3aa6b0` | `#25c6ce` 81 · `#2675aa` 67 | `#2bbcbb` 74 · `#27709f` 62 | `#37c0b9` 75 · `#2575c1` 76 | `#007bb3` 70 · `#0d5795` 58 |
+| stone `#8a8f9c` | `#a5a9b5` 71 · `#5a6699` 60 | `#a3a1a4` 64 · `#58628e` 56 | `#ada3a3` 68 · `#5566ae` 68 | `#586a9e` 62 · `#3a4c86` 53 |
+| red `#c0432f` | `#e14525` 88 · `#823e49` 51 | `#df421f` 87 · `#7f3c45` 50 | `#e5401b` 90 · `#7b3e54` 48 | `#823031` 51 · `#572e43` 34 |
 
 Per material, in `mat.userData`, before the first render. None of them costs a shader of its own:
 
@@ -97,6 +97,7 @@ An `AtmoKey` describes the light, not its brightness: the engine squeezes every 
 - **`sunEl`** below 15 is mostly shadow on a dense board; 17–20 already reads as sunset. **`sunAz`** 0 is the camera side, 90 from the right; 40–75 to either side models forms best.
 - **`fog`**: one even veil of sky colour that thickens with distance and lies in the hollows. `density` 0.002–0.007 clear, 0.008–0.013 misty, above 0.02 only under water; `h` 3–6. `rays` is the strength of the light shafts (medium and up), independent of density: a beam appears where lit air is surrounded by shade, so give it a gap to fall through. `g` and `noise` are ignored.
 - **`night`** switches on lamps, windows, the lamp of the room, moon and stars. Key it a little before the sky is dark (0.5–0.7 at blue hour).
+- A level with a moon of its own names that object `moon`; then none hangs outside the window.
 - **`clouds`** sets how much of the board lies under cloud shadows (big painted shapes) and how many small clouds pass outside. **`aurora`** hangs curtains outside the window.
 - **Neighbouring keys** are interpolated. Swinging the key light by more than 75° while `night` changes is treated as sun handing over to moon: the light dips, moves, returns.
 - **`back`** only tints the desk a trace. Desk, windows, curtains and sky follow the light on their own (`src/render/{backdrop,painted}.ts`).

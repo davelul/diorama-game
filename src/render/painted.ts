@@ -12,12 +12,12 @@ const grey = new THREE.DataTexture(new Uint8Array([128, 128, 255, 0]), 1, 1); gr
 const col = (): THREE.IUniform<THREE.Color> => ({ value: new THREE.Color() });
 export const PAINTED_SKY_UNIFORMS = {
   tPuff: { value: grey as THREE.Texture }, uPkTop: col(), uPkMid: col(), uPkLow: col(), uPkLit: col(), uPkShade: col(), uPkSun: col(), uPkAir: { value: new THREE.Vector4(0, 0, 0, 0) } /* night, cover, aurora, golden */,
-  uPkSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.4).normalize() }, uTime: U.uTime, tNoise: U.tNoise,
+  uPkSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.4).normalize() }, uPkMoon: { value: 1 }, uTime: U.uTime, tNoise: U.tNoise,
 };
 export const PAINTED_SKY_GLSL = /* glsl */`
 #ifndef VIT_PAINTED_SKY
 #define VIT_PAINTED_SKY
-uniform sampler2D tPuff; uniform vec3 uPkTop, uPkMid, uPkLow, uPkLit, uPkShade, uPkSun, uPkSunDir; uniform vec4 uPkAir;
+uniform sampler2D tPuff; uniform vec3 uPkTop, uPkMid, uPkLow, uPkLit, uPkShade, uPkSun, uPkSunDir; uniform vec4 uPkAir; uniform float uPkMoon;
 float pkHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.5453); }
 // one bank of clouds. uv: x along the horizon, y up, rows lo..hi of the strip. l = light in the picture plane, z toward the viewer
 vec4 pkBank(vec2 uv, float lo, float hi, vec3 l, float soft){
@@ -41,7 +41,7 @@ vec3 paintedSky(vec3 d){
     c += (st * 0.75 + vec3(0.10, 0.12, 0.22) * river) * night * smoothstep(0.02, 0.25, y);
     // the moon stands where the window shows it
     vec3 md = normalize(vec3(-0.40, 0.42, -0.90)); float q = dot(d, md), w = max(fwidth(q), 2e-5); vec3 mc = vec3(1.0, 0.97, 0.86); float disc = smoothstep(0.99885 - w, 0.99885 + w, q), bite = texture2D(tNoise, (d.xy - md.xy) * 2.4 + 0.3).a;
-    c = mix(c, mc * (0.92 - 0.14 * smoothstep(0.50, 0.56, bite)), disc * smoothstep(0.2, 0.6, night)); c += vec3(0.30, 0.38, 0.62) * night * (0.30 * smoothstep(0.985, 0.9985, q) + 0.16 * smoothstep(0.93, 0.99, q)) * (1.0 - disc);
+    c = mix(c, mc * (0.92 - 0.14 * smoothstep(0.50, 0.56, bite)), disc * smoothstep(0.2, 0.6, night) * uPkMoon); c += vec3(0.30, 0.38, 0.62) * night * uPkMoon * (0.30 * smoothstep(0.985, 0.9985, q) + 0.16 * smoothstep(0.93, 0.99, q)) * (1.0 - disc);
     if (uPkAir.z > 0.0) for (int k = 0; k < 2; k++) { // aurora: hanging curtains with a sharp lower hem
       float fk = float(k), cu = 0.20 + 0.14 * fk + 0.07 * sin(az * (2.3 + fk) + uTime * 0.05 + fk * 2.0) + 0.03 * sin(az * 7.0 - uTime * 0.08), up = (y - cu) / (0.30 + 0.10 * fk), fold = texture2D(tNoise, vec2(az * (0.55 + 0.2 * fk) + uTime * 0.004, 0.2 + fk * 0.3)).g;
       float b = smoothstep(-0.03, 0.02, up) * exp(-max(up, 0.0) * 2.4) * (0.35 + 0.9 * smoothstep(0.35, 0.65, fold)); c += uPkAir.z * night * b * mix(vec3(0.10, 0.95, 0.55), vec3(0.45, 0.28, 0.95), smoothstep(0.1, 0.8, up)) * (0.50 - 0.16 * fk);

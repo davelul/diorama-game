@@ -144,6 +144,7 @@ export class Engine {
       if (m.isInstancedMesh) { m.computeBoundingBox(); t.copy(m.boundingBox!); } else { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); t.copy(m.geometry.boundingBox!); }
       t.applyMatrix4(o.matrixWorld); if (t.isEmpty() || !Number.isFinite(t.min.x) || Math.max(-t.min.x, t.max.x, -t.min.z, t.max.z) > lim || t.min.y < -60) return; b.union(t); if (!m.isInstancedMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh && t.max.x - t.min.x > 10 && t.min.y < -0.5) feet.push([m, t.min.y]);
     });
+    let moon = 1; this.scene.traverse((o) => { if (o.name === 'moon') moon = 0; }); this.backdrop.moon = moon;
     if (b.isEmpty()) return;
     this.content.copy(b); this.shadowDirty = true;
     const hx = Math.max(-b.min.x, b.max.x), hz = Math.max(-b.min.z, b.max.z), v = this.v;

@@ -86,7 +86,7 @@ export class Backdrop {
         float pane = 46.0, x = abs(mod(q.x + pane * 0.5, pane) - pane * 0.5);
         float lit = smoothstep(69.0 + e, 69.0 - e, abs(q.x)) * smoothstep(1.6 - e, 1.6 + e, pane * 0.5 - x) * smoothstep(96.0 + e, 96.0 - e, abs(q.y + 6.0)) * smoothstep(1.4 - e, 1.4 + e, abs(q.y - 52.0)) * smoothstep(1.4 - e, 1.4 + e, abs(q.y + 58.0));
         lit = min(lit, smoothstep(0.34, 0.60, fallen(vW)));
-        vec3 sc = celShade(alb, 1.0), c = mix(mix(sc, alb * uCelKey, uFill), alb * uCelKey, lit);
+        vec3 key = mix(vec3(dot(uCelKey, vec3(0.2126, 0.7152, 0.0722))), uCelKey, 0.55), sc = celShade(alb, 1.0), c = mix(mix(sc, alb * key, uFill), alb * key, lit);   // the wood is warm already: an evening sun must not turn it salmon
         // where it touches the wood: one soft painted band
         c = mix(c, sc * 0.62, 0.80 * smoothstep(1.7, 0.2, d) + 0.22 * smoothstep(uH.x * 1.1, 0.0, d) * (1.0 - lit));
         // evening: the lamp of the room lies over the right end of the desk
@@ -103,6 +103,8 @@ export class Backdrop {
   setFootprint(hx: number, hz: number, corner: number, y: number, plinth: number, tall: number): void {
     this.u.uFoot.value.set(hx, hz, Math.min(corner, hx, hz), 0); this.u.uH.value.set(Math.max(0.5, plinth), Math.max(1, tall)); this.u.uTable.value = y; this.group.children[0].position.y = y; this.group.updateMatrixWorld(true);
   }
+  /** 1 = a moon outside the window at night. The engine sets 0 when something in the level is named 'moon' */
+  set moon(v: number) { PAINTED_SKY_UNIFORMS.uPkMoon.value = v; }
   /** the cloud strip is lost with the graphics context */
   rebake(): void { this.baked = false; }
   sync(r: THREE.WebGLRenderer, a: AirState): void {
