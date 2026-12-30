@@ -22,7 +22,7 @@ export interface SaveData {
   lastLevel: LevelId; lastDifficulty: Difficulty;
   /** one-time things already shown: tutorial steps, first encounters, new badges */ seen: string[];
 }
-export const defaultSettings = (): Settings => ({ quality: 'auto', master: 0.8, music: 0.7, sfx: 0.9, ambience: 0.8, damageNumbers: true, shake: 0.7, rumble: true, calm: 'auto', uiScale: 1, pour: 'hold', clickMove: true, invertCam: false, hints: true, showFps: false, cutin: true, binds: {} });
+export const defaultSettings = (): Settings => ({ quality: 'auto', master: 0.8, music: 0.7, sfx: 0.9, ambience: 0.8, damageNumbers: true, shake: 0.5, rumble: true, calm: 'auto', uiScale: 1, pour: 'hold', clickMove: true, invertCam: false, hints: true, showFps: false, cutin: true, binds: {} });
 export const defaultSave = (): SaveData => ({ v: 1, settings: defaultSettings(), profile: emptyProfile(), name: '', hero: 'linnea', color: 0, lastLevel: 'cove', lastDifficulty: 'proper', seen: [] });
 
 const KEY = 'vitrine.save.v1';

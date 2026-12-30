@@ -233,7 +233,7 @@ export class Game {
     if (!r.over) hud.update(session.state, dt, r.net ? { ping: r.net.net.rtt, pings: this.pings(r.net), reconnecting: r.net.net.phase === 'reconnecting', note: this.note(r.net) } : undefined);
     audio.setListener(this.engine.focus.x, this.engine.focus.z, rig.dist, rig.yaw); audio.update(r.paused || r.photo || (r.over && session.paused) ? null : session.state, dt);
     this.auto.update(dt);
-    if (ended && !r.over && !r.paused && !r.photo) { r.endT += dt; if (r.endT > 2.4) this.finish(r); }
+    if (ended && !r.over && !r.paused && !r.photo) { r.endT += dt; if (r.endT > (s.phase === 'victory' ? 4 : 3)) this.finish(r); }
     if (r.over && r.recall && (r.endT += dt) > 8.4) { this.leave(() => this.flow.lobby()); return; }
     if (r.over && r.net?.net.error && !r.told) { r.told = true; this.ui.toast(tr(netErrorText[r.net.net.error])); }
     if (r.net && r.net.net.phase === 'ended' && r.net.net.error && !r.over) { const code = r.net.net.error as keyof typeof netErrorText; const text = tr(netErrorText[code] ?? netErrorText.unknown); this.leave(() => this.flow.menu()); this.ui.toast(text, 9000); }

@@ -45,9 +45,13 @@ export class CameraRig {
   private peek = { x: 0, z: 0, t: 9, dur: 0 };
   /** Lean toward something worth seeing (a boss in its gate) and back again; the hero stays in the picture. */
   glance(x: number, z: number, dur: number): void { this.peek = { x, z, t: 0, dur }; }
+  private end: { x: number; z: number; t: number } | null = null;
+  /** It is over, one way or the other: glide to the Lamp and stay there. */
+  finale(x: number, z: number): void { this.end ??= { x, z, t: 0 }; }
+  get glancing(): boolean { return this.peek.t < this.peek.dur; }
   skipIntro(): void { if (this.intro) this.intro.t = Math.max(this.intro.t, this.intro.dur * 0.72); }
   get inIntro(): boolean { return !!this.intro; }
-  private fx = new Follow(6.4); private fy = new Follow(3); private fz = new Follow(6.4); private fd = new Follow(6); private fyaw = new Follow(14); private fzoom = new Follow(8);
+  private fx = new Follow(6.4); private fy = new Follow(3); private fz = new Follow(6.4); private fd = new Follow(6); private fyaw = new Follow(14); private fzoom = new Follow(8); private flamp = new Follow(4);
   private up = new Swing(38, 0.26, 0.34); private side = new Swing(31, 0.3, 0.13); private lr = 1;
   update(c: ViewCtx): void {
     const cam = c.engine.camera, d = c.def.camera;
@@ -56,18 +60,25 @@ export class CameraRig {
     const b = c.def.bounds, bx = b.type === 'rect' ? b.hx : b.r, bz = b.type === 'rect' ? b.hz : b.r;
     const g = this.peek, look = g.t < g.dur ? smooth(0.2, 1.1, (g.t += c.dt)) * (1 - smooth(g.dur - 1.1, g.dur, g.t)) : 0;
     // lean toward the centre so the whole object stays readable
+    const n = this.end, last = n ? smooth(0.5, 2.6, (n.t += c.dt)) : 0, to = (a: number, b: number): number => a + (b - a) * last;
     const tx = clamp(x * 0.82, -bx * 0.62, bx * 0.62) + clamp((g.x - x) * 0.45, -8, 8) * look, tz = clamp(z * 0.82, -bz * 0.58, bz * 0.58) + clamp((g.z - z) * 0.45, -6, 5) * look, ty = c.y(x, z) * 0.6;
     const dist = Math.max(d.dist * FRAME, 18) * this.zoom;
     const yawT = d.yaw + this.yawOff; if (!this.init) { this.fx.set(tx); this.fy.set(ty); this.fz.set(tz); this.fd.set(dist); this.fyaw.set(yawT); this.fzoom.set(this.zoom); this.init = true; }
-    this.target.set(this.fx.to(tx, c.dt), this.fy.to(ty, c.dt), this.fz.to(tz, c.dt)); this.dist = this.fd.to(dist, c.dt); this.yaw = this.fyaw.to(yawT, c.dt);
+    this.target.set(this.fx.to(n ? to(tx, n.x) : tx, c.dt), this.fy.to(n ? to(ty, c.y(n.x, n.z) + 1.6) : ty, c.dt), this.fz.to(n ? to(tz, n.z) : tz, c.dt)); this.dist = this.fd.to(dist * (1 - 0.14 * last), c.dt); this.yaw = this.fyaw.to(yawT, c.dt);
     // closer = lower and more intimate, further = more of a plan
     this.pitch = d.pitch + clamp((this.fzoom.to(this.zoom, c.dt) - 1) * 16, -11, 7);
     const kick = c.vfx.takeKick(); if (kick > 0.03) { this.lr = -this.lr; this.up.push(-0.34 * Math.pow(kick, 1.25)); this.side.push(this.lr * 0.12 * Math.pow(kick, 1.25)); }
     const yw = this.yaw * DEG, pt = this.pitch * DEG, cp = Math.cos(pt), up = this.up.step(c.dt), sd = this.side.step(c.dt);
+    // beside the Lamp the picture climbs until its light is clear of the upper edge, as far as the figure stays in it
+    let climb = 0; if (h && h.nearLamp && h.state === 'alive' && !this.end) {
+      const l = c.def.lamp, t = Math.tan((d.fov ?? 30) * DEG * 0.5), sp = Math.sin(pt), need = (px: number, py: number, pz: number, k: number): number => { const away = (tx - px) * Math.sin(yw) + (tz - pz) * Math.cos(yw), dy = py - ty; return (dy * cp + away * sp - k * t * (dist + away * cp - dy * sp)) / (cp + k * t * sp); };
+      climb = Math.max(0, Math.min(need(l.x, l.y + 1, l.z, 0.52), need(x, c.y(x, z), z, -0.66)));
+    }
+    this.target.y += this.flamp.to(climb, c.dt);
     // the picture swings as a whole: eye and look-at move together, nothing turns
     this.target.x += Math.cos(yw) * sd; this.target.z -= Math.sin(yw) * sd; this.target.y += up;
     cam.position.set(this.target.x + Math.sin(yw) * cp * this.dist, this.target.y + Math.sin(pt) * this.dist, this.target.z + Math.cos(yw) * cp * this.dist);
-    this.look.copy(this.target); let fov = d.fov ?? 30; c.engine.focus.set(x, c.y(x, z) + 0.8, z);
+    this.look.copy(this.target); let fov = d.fov ?? 30; c.engine.focus.set(n ? to(x, n.x) : x, c.y(x, z) + 0.8, n ? to(z, n.z) : z);
     const it = this.intro;
     if (it) {
       it.t += Math.min(c.dt, 0.05); const u = clamp(it.t / it.dur, 0, 1), k = u * u * u * (u * (u * 6 - 15) + 10), a = 1 - k;

@@ -52,11 +52,20 @@ export class GameView {
     this.update(state, 1, 0); const w = this.ctx.art.wetness; let wet = false; for (let d = 0; d <= 1; d += 0.05) wet ||= (typeof w === 'function' ? w(d) : w ?? 0) > 0.02;
     await this.ctx.engine.warmup({ extra: this.systems.flatMap((s) => s.warm?.() ?? []), wet });
   }
-  events(ev: SimEvent[]): void { for (const e of ev) { if (e.e === 'entrance' && !vfxSettings.reduceFlashes) this.cam.glance(e.x, e.z, e.dur + 1.9); for (const s of this.systems) s.onEvent?.(e, this.ctx); } }
+  private readonly seen = new Set<number>(); /** 0..1: how far morning has come after a victory */ private dawn = 0;
+  /** Where the picture should look by itself: a boss in its gate, a gate that opens for the first time far from here, and the Lamp when it is over. */
+  private direct(e: SimEvent): void {
+    const { def, state } = this.ctx;
+    if (e.e === 'phase') { if (e.phase === 'victory' || e.phase === 'defeat') this.cam.finale(def.lamp.x, def.lamp.z); return; }
+    if (vfxSettings.reduceFlashes) return; if (e.e === 'entrance') this.cam.glance(e.x, e.z, e.dur + 1.9);
+    else if (e.e === 'gate' && !this.seen.has(e.gate) && !this.cam.glancing) { const p = def.paths[e.gate]?.pts[0], h = state.heroes[this.ctx.localSlots[0]]; if (!p || !h) return; this.seen.add(e.gate); if (Math.hypot(p[0] - h.x, p[1] - h.z) > 11) this.cam.glance(p[0], p[1], 2.8); }
+  }
+  events(ev: SimEvent[]): void { for (const e of ev) { if (e.e === 'entrance' || e.e === 'gate' || e.e === 'phase') this.direct(e); for (const s of this.systems) s.onEvent?.(e, this.ctx); } }
   update(state: GameState, alpha: number, dt: number): void {
     const c = this.ctx; c.state = state; c.alpha = alpha; c.dt = dt; c.now = state.time - (1 - alpha) / 30;
     const e = c.engine, a = c.art;
-    e.setDay(this.dayOverride ?? state.day);
+    if (state.phase === 'victory') this.dawn = Math.min(1, this.dawn + dt / 3.4); const up = this.dawn * this.dawn * (3 - 2 * this.dawn);
+    e.setDay(this.dayOverride ?? state.day + (1 - state.day) * up);
     const w = a.wetness; U.uWetness.value = typeof w === 'function' ? w(e.day) : w ?? 0;
     for (const s of this.systems) s.update(c);
     a.update?.(dt, e.time + dt, e.day, e.night);   // engine.update adds dt below: same moment as the shaders

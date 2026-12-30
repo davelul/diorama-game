@@ -17,7 +17,7 @@ void main(){
     float dz = sceneDepth(); vec4 h = uUnproj * vec4(vQ, 1., 1.); vec3 dir = h.xyz / h.w - cameraPosition, fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); vec3 P = cameraPosition + dir * (dz / dot(dir, fwd));
     vec2 q = P.xz - uHole.xz; float an = atan(q.y, q.x), d = uHole.w * (1. + .035 * sin(an * 9. + uFx * 3.) + .02 * sin(an * 23. - uFx * 5.)) - length(q), in_ = clamp(d / max(fwidth(length(q)), .002) + .5, 0., 1.); // only the ground and the room take it: whatever stands on the board (heroes, pests, towers, the Lamp) keeps its own colours
     vec3 gr = ground3(P.xz); float stands = step(0., boundD(P.xz)) * step(.3, P.y - max(gr.r, gr.g)), a = uTone.a * (1. - in_) * (1. - stands); o = vec4(celGlow(uTone.rgb) * a, a); }
-  if (uRays.x > 0.) { vec2 d = (vQ - uAt.xy) * vec2(uAspect, 1.); float r = length(d), an = atan(d.y, d.x), N = 14., u = (an / TAU + .5) * N + uFx * .10, f = abs(fract(u) - .5), w = mix(.10, .24, h11(mod(floor(u), N) + 3.)), aa = N / TAU / max(r, .05) * fwidth(r) , ray = clamp((w - f) / max(aa, .002) + .5, 0., 1.) * step(r, uRays.y) * step(.06, r); float a = ray * uRays.x * .34; vec4 l = vec4(celGlow(uRayC) * a, a); o = o * (1. - a) + l; }
+  if (uRays.x > 0.) { vec2 d = (vQ - uAt.xy) * vec2(uAspect, 1.); float r = length(d), an = atan(d.y, d.x), N = 14., u = (an / TAU + .5) * N + uFx * .10, f = abs(fract(u) - .5), w = mix(.05, .15, h11(mod(floor(u), N) + 3.)), aa = N / TAU / max(r, .05) * fwidth(r) , ray = clamp((w - f) / max(aa, .002) + .5, 0., 1.) * step(r, uRays.y) * step(.06, r); float a = ray * uRays.x * .30 * (1. - smoothstep(.10, 1.05, r)); vec4 l = vec4(celGlow(uRayC) * a, a); o = o * (1. - a) + l; }
   if (o.a < .003) discard; gl_FragColor = o;
 }`;
 const TOP = /* glsl */`
