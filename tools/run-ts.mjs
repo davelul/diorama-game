@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /** Bundle a TypeScript entry that uses the project's `@/` alias and run it in plain Node: node tools/run-ts.mjs <file.ts> [args…] */
+import os from 'node:os';
 import { rolldown } from 'rolldown'; import path from 'node:path'; import os from 'node:os'; import fs from 'node:fs'; import { fileURLToPath, pathToFileURL } from 'node:url';
+try { os.setPriority(12); } catch { /* not allowed here */ }   // reckoning gives way to pictures: the render queue is what everybody waits for
 process.setMaxListeners(40);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export async function bundle(entry, tag = '') {
