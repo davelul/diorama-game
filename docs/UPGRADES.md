@@ -48,9 +48,9 @@ No card is dealt that does nothing for this figure, with these towers, now (`cha
 | Charm | Kind | Max | What it does | Strength | Verdict | Why |
 |---|---|---|---|---|---|---|
 | **Split Quill** · Delt fjær | style | 2 | Every attack sends one more shot at another pest, for 42 % damage. | +7 % | change | 45 % became 42 %: it was the card everybody took. |
-| **Waltz Time** · Valsetakt | style | 2 | Every third stroke hits 45 % harder and stuns 45 % longer. One, two, three. | @waltz | new | Saga's own: the third stroke is what she is remembered for. |
-| **Full Turn** · Hel omdreining | style | 1 | Every third stroke goes all the way round. | @fullturn | new | Saga's own: for those who jump into the middle of it. |
-| **Indelible** · Vannfast | style | 2 | When an inked pest falls, the ink splashes 60 % harder and 25 % further. | @indelible | new | Rune's own: one death leads to the next, in ink. |
+| **Waltz Time** · Valsetakt | style | 2 | Every third stroke hits 45 % harder and stuns 45 % longer. One, two, three. | +4 % | new | Saga's own: the third stroke is what she is remembered for. |
+| **Full Turn** · Hel omdreining | style | 1 | Every third stroke goes all the way round, and hits 25 % harder. | +6 % | new | Saga's own: for those who jump into the middle of it. |
+| **Indelible** · Vannfast | style | 2 | When an inked pest falls, the ink splashes 100 % harder and 35 % further. | +4 % | new | Rune's own: one death leads to the next, in ink. |
 | **Ricochet Button** · Sprettknapp | style | 2 | Shots bounce on to one more pest for 75 % damage. | +4 % | change | From 50 to 75 %. Weak against a lone boss, strong in a queue: that is what a style should be. No longer offered to Tinn, whose bolts go through anyway. |
 | **Lavender Sachet** · Lavendelpose | style | 1 | Dashing leaves lavender smoke behind for 4 seconds. It goes through armour. | +7 % | change | The dash is no longer an escape, so it became a weapon: a bigger, longer cloud across the road. |
 | **Steady Hand** · Stø hånd | style | 2 | While you stand still, shots pass through one more pest and hit 28 % harder. | +5 % | change | The standing style, from 20 to 28 %. Rules out Restless. |
@@ -98,14 +98,14 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 | Linnea | Q | **Following Rain** · Regn på hælene | Arrow Rain: moves along with the pests under it, and does 45 % more damage. | +5 % | For open roads, where the rain used to be left behind. |
 | Linnea | R | **The Whole Herd** · Hele flokken | The Wild Hunt: three stags, spread over the roads, each 50 % as strong. | +10 % | For dioramas with two or three roads. |
 | Linnea | R | **Rime Riders** · Rimryttere | The Wild Hunt: whatever survives is frozen for 3 seconds and takes 60 % more damage for 8 seconds. | +6 % | For bosses and tough waves: the towers get eight seconds of brittle pests. |
-| Saga | Q | **Gold Wire** · Gulltråd | Gold Seam: hangs in the air for 5 seconds before it bursts, and cuts whoever crosses it. | @goldwire | A trap across the road instead of a blow. |
-| Saga | Q | **Good as New** · God som ny | Gold Seam: every pest that falls to it makes it ready 1.2 seconds sooner. | @goodasnew | For crowds: the more that falls, the sooner she goes again. |
-| Saga | R | **The Whole Service** · Hele serviset | Shards: reach 30 % further and whirl 40 % longer. There were more plates. | @dinnerservice | Wider and longer: a road closed for a while. |
-| Saga | R | **Stronger at the Joins** · Sterkest i skjøtene | Shards: once she is whole again, Saga strikes 80 % faster for 10 seconds. | @strongermended | The great ability as a beginning, not an end. |
-| Rune | Q | **Ellipsis** · Tre prikker | Full Stop: 3 smaller ones along the road, half a second apart. | @ellipsis | Along the road, where a queue is longer than one blot. |
-| Rune | Q | **Exclamation Mark** · Utropstegn | Full Stop: closes with 60 % more damage, and stuns for 1.4 seconds. | @exclamation | One spot, and no doubt about it. |
-| Rune | R | **Epilogue** · Etterord | The Last Chapter: every sign leaves a pool of ink on the road for 6 seconds. Pests in it are 35 % slower. | @epilogue | Time for the towers. |
-| Rune | R | **Errata** · Trykkfeil | The Last Chapter: a sign that fells something is written once more, up to 7 times. | @errata | For swarms: signs that hit are written again. |
+| Saga | Q | **Gold Wire** · Gulltråd | Gold Seam: hangs in the air for 5 seconds before it bursts, and cuts whoever crosses it. | +4 % | A trap across the road instead of a blow. |
+| Saga | Q | **Good as New** · God som ny | Gold Seam: every pest she darts through makes it ready 0.9 seconds sooner, 5 pests at most. | +4 % | For crowds: the longer the queue she goes through, the sooner she goes again. |
+| Saga | R | **The Whole Service** · Hele serviset | Shards: reach 30 % further, whirl 40 % longer and cut 100 % deeper. There were more plates. | +2 % | Wider and longer: a road closed for a while. Measures low for its rarity: the board of the measurement has no gate to close, and it wants another look. |
+| Saga | R | **Stronger at the Joins** · Sterkest i skjøtene | Shards: once she is whole again, Saga strikes 80 % faster for 14 seconds. | +5 % | The great ability as a beginning, not an end. |
+| Rune | Q | **Ellipsis** · Tre prikker | Full Stop: 3 smaller ones along the road, half a second apart. | +4 % | Along the road, where a queue is longer than one blot. |
+| Rune | Q | **Exclamation Mark** · Utropstegn | Full Stop: closes with 40 % more damage, and stuns for 0.9 seconds. | +7 % | One spot, and no doubt about it. |
+| Rune | R | **Epilogue** · Etterord | The Last Chapter: every sign leaves a pool of ink on the road for 6 seconds. Pests in it are 35 % slower. | +9 % | Time for the towers. |
+| Rune | R | **Errata** · Trykkfeil | The Last Chapter: signs hit 35 % harder, and one that fells something is written once more, up to 8 times. | +7 % | For swarms: signs that hit are written again. |
 | Tinn | Q | **Double Load** · Dobbel ladning | Punch Bolt: a second bolt follows the first, 75 % as strong. | +6 % | Damage. |
 | Tinn | Q | **Nailed Down** · Naglet fast | Punch Bolt: stuns for 1.6 seconds instead of pushing, and leaves shells cracked: 40 % more damage for 6 seconds. | +6 % | Control: they stay where the towers are. |
 | Tinn | R | **The Reserves** · Reservene | Hold the Line: 6 guards instead of four, and they stay 25 % longer. | +9 % | A wall that stands for longer. |
@@ -134,7 +134,9 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 *Per 100 coins*: strength added by one more tower at that level on a board that has three (about 600 coins), five kinds of traffic, divided by everything it cost to get there. A level is worth its price when the number does not drop much from one row to the next: a tower's own plot is worth something too, so improving may cost a little more than building anew. Things that hold a crowd (barricade, soldiers, globe) look enormous here, because the range lasts one wave and nothing has to be rebuilt. Level 2 was not measured by itself (–), nor were the Money Box's branches, which depend on the evening.
 
-*Points*: whole runs on five real dioramas at a health where two of three are won, with exactly one of this tower built early, against the same runs without that order. ±6. The aim is that no tower is a mistake and none is a must.
+The column was measured again in the third round (two figures, one seed: ± 2 for what shoots, ± 4 for what holds a crowd). A second tower of the same kind costs 30 % more than the first, the next 60 %, which these numbers leave out.
+
+*Points* (second round, before pests grew tougher; read them as an order, not as sizes): whole runs on five real dioramas at a health where two of three are won, with exactly one of this tower built early, against the same runs without that order. ±6. The aim is that no tower is a mistake and none is a must.
 
 ### Watchtower · Utkikkstårn
 
@@ -142,11 +144,11 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 | Level | Price | So far | Numbers | Per 100 coins | Verdict and why |
 |---|---|---|---|---|---|
-| 1 | 50 | 50 | reach 10, damage 10, every (s) 0.8 | 12 % | Keep. |
+| 1 | 50 | 50 | reach 10, damage 10, every (s) 0.8 | 10 % | Keep. |
 | 2 | 45 | 95 | reach 10.5, damage 16, every (s) 0.72 | – | Keep. |
-| 3 | 80 | 175 | reach 11, damage 25, every (s) 0.63 | 8 % | Change: was the worst buy in the box; more damage. |
-| 4 Marksman's Nest · Skarpskytterrede | 175 | 350 | reach 13.5, damage 112, every (s) 1.9, ignores armour 14 | 9 % | Change. Reach 17 → 13.5: it covered the whole diorama from one plot. Hits just as hard. |
-| 4 Pincushion · Nålepute | 165 | 340 | reach 9, damage 15, every (s) 0.75, count 7, ignores armour 2 | 9 % | Keep. For the bend where everything passes. |
+| 3 | 80 | 175 | reach 11, damage 25, every (s) 0.63 | 6 % | Change: was the worst buy in the box; more damage. |
+| 4 Marksman's Nest · Skarpskytterrede | 175 | 350 | reach 13.5, damage 112, every (s) 1.9, ignores armour 14 | 8 % | Change. Reach 17 → 13.5: it covered the whole diorama from one plot. Hits just as hard. |
+| 4 Pincushion · Nålepute | 165 | 340 | reach 9, damage 15, every (s) 0.75, count 7, ignores armour 2 | 8 % | Keep. For the bend where everything passes. |
 
 ### Thimble Mortar · Fingerbølmorter
 
@@ -154,11 +156,11 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 | Level | Price | So far | Numbers | Per 100 coins | Verdict and why |
 |---|---|---|---|---|---|
-| 1 | 85 | 85 | reach 10.5, damage 27, every (s) 2.3, burst 2.1 | 13 % | Change: the arc is slow, so it needed the damage. |
+| 1 | 85 | 85 | reach 10.5, damage 27, every (s) 2.3, burst 2.1 | 12 % | Change: the arc is slow, so it needed the damage. |
 | 2 | 75 | 160 | reach 11, damage 44, every (s) 2.15, burst 2.3 | – | Change. |
-| 3 | 120 | 280 | reach 11.5, damage 67, every (s) 2, burst 2.5 | 9 % | Change. |
-| 4 Bead Hail · Perlehagl | 200 | 480 | reach 12, damage 66, every (s) 2, count 6, burst 2.5 | 9 % | Change. Many small bursts: for swarms. |
-| 4 Flatiron · Strykejern | 210 | 490 | reach 11.5, damage 260, every (s) 4.2, burst 3.4, stun (s) 1.2, ignores armour 14 | 10 % | Change. One very large one, for armour and stags. Slow, so it needs somebody to hold them. |
+| 3 | 120 | 280 | reach 11.5, damage 67, every (s) 2, burst 2.5 | 8 % | Change. |
+| 4 Bead Hail · Perlehagl | 200 | 480 | reach 12, damage 66, every (s) 2, count 6, burst 2.5 | 8 % | Change. Many small bursts: for swarms. |
+| 4 Flatiron · Strykejern | 210 | 490 | reach 11.5, damage 260, every (s) 4.2, burst 3.4, stun (s) 1.2, ignores armour 14 | 9 % | Change. One very large one, for armour and stags. Slow, so it needs somebody to hold them. |
 
 ### Snow Globe · Snøkule
 
@@ -166,7 +168,7 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 | Level | Price | So far | Numbers | Per 100 coins | Verdict and why |
 |---|---|---|---|---|---|
-| 1 | 75 | 75 | reach 6.2, per second 8, slows to 65 % | 23 % | Change: slows harder and hurts a little. |
+| 1 | 75 | 75 | reach 6.2, per second 8, slows to 65 % | 25 % | Change: slows harder and hurts a little. |
 | 2 | 65 | 140 | reach 6.8, per second 14, slows to 56 % | – | Change. |
 | 3 | 100 | 240 | reach 7.4, per second 22, slows to 48 % | 20 % | Change. |
 | 4 Blizzard · Snøstorm | 180 | 420 | reach 7.6, damage 58, per second 21, every (s) 4.5, slows to 48 %, stun (s) 1.5 | 16 % | Keep. Freezes everything near, again and again: time. |
@@ -178,11 +180,11 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 | Level | Price | So far | Numbers | Per 100 coins | Verdict and why |
 |---|---|---|---|---|---|
-| 1 | 95 | 95 | reach 9.5, per second 21, count 1 | 13 % | Keep. |
+| 1 | 95 | 95 | reach 9.5, per second 21, count 1 | 16 % | Keep. |
 | 2 | 85 | 180 | reach 10, per second 37, count 1 | – | Keep. |
-| 3 | 135 | 315 | reach 10.5, per second 62, count 1 | 9 % | Keep. |
-| 4 Prism · Prisme | 215 | 530 | reach 11, per second 51, count 3 | 8 % | Keep. Three at once: for a queue. |
-| 4 Sun Mirror · Solspeil | 220 | 535 | reach 12, per second 131, count 1, burst 1.1 | 8 % | Change: more damage. Sweeps the road: for a crowd. |
+| 3 | 135 | 315 | reach 10.5, per second 62, count 1 | 10 % | Keep. |
+| 4 Prism · Prisme | 215 | 530 | reach 11, per second 51, count 3 | 9 % | Keep. Three at once: for a queue. |
+| 4 Sun Mirror · Solspeil | 220 | 535 | reach 12, per second 131, count 1, burst 1.1 | 9 % | Change: more damage. Sweeps the road: for a crowd. |
 
 ### Leyden Jar · Leidnerflaske
 
@@ -190,11 +192,11 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 | Level | Price | So far | Numbers | Per 100 coins | Verdict and why |
 |---|---|---|---|---|---|
-| 1 | 105 | 105 | reach 8.5, damage 34, every (s) 1.7, count 4 | 12 % | Keep. |
+| 1 | 105 | 105 | reach 8.5, damage 34, every (s) 1.7, count 4 | 14 % | Keep. |
 | 2 | 90 | 195 | reach 9, damage 55, every (s) 1.6, count 5 | – | Keep. |
-| 3 | 140 | 335 | reach 9.5, damage 82, every (s) 1.5, count 6 | 10 % | Keep. |
-| 4 Storm Jar · Stormflaske | 220 | 555 | reach 10.5, damage 100, every (s) 1.4, count 13 | 9 % | Keep. Far, and through a whole crowd. |
-| 4 Static Field · Statisk felt | 210 | 545 | reach 8, damage 140, every (s) 2.1, stun (s) 0.8 | 11 % | Change. Close and on all sides, with a stun. Wider and quicker than it was. |
+| 3 | 140 | 335 | reach 9.5, damage 82, every (s) 1.5, count 6 | 11 % | Keep. |
+| 4 Storm Jar · Stormflaske | 220 | 555 | reach 10.5, damage 100, every (s) 1.4, count 13 | 10 % | Keep. Far, and through a whole crowd. |
+| 4 Static Field · Statisk felt | 210 | 545 | reach 8, damage 140, every (s) 2.1, stun (s) 0.8 | 12 % | Change. Close and on all sides, with a stun. Wider and quicker than it was. |
 
 ### Lavender Censer · Lavendelkar
 
@@ -202,11 +204,11 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 | Level | Price | So far | Numbers | Per 100 coins | Verdict and why |
 |---|---|---|---|---|---|
-| 1 | 85 | 85 | reach 8.5, per second 12.5, every (s) 2.6, burst 2.4 | 14 % | Keep. |
+| 1 | 85 | 85 | reach 8.5, per second 12.5, every (s) 2.6, burst 2.4 | 16 % | Keep. |
 | 2 | 75 | 160 | reach 9, per second 20, every (s) 2.4, burst 2.6 | – | Keep. |
-| 3 | 115 | 275 | reach 9.5, per second 32, every (s) 2.2, burst 2.8 | 12 % | Keep. |
-| 4 Mothball · Møllkule | 190 | 465 | reach 12, damage 132, per second 36, every (s) 2.1, burst 2.5, bonus 120 % | 9 % | Change. The one against wings, and further than smoke reaches. |
-| 4 Drowsy Smoke · Døsig røyk | 190 | 465 | reach 9.5, per second 34, every (s) 2.4, burst 3, stun (s) 1.6 | 12 % | Keep. They turn round and walk the road again. |
+| 3 | 115 | 275 | reach 9.5, per second 32, every (s) 2.2, burst 2.8 | 13 % | Keep. |
+| 4 Mothball · Møllkule | 190 | 465 | reach 12, damage 132, per second 36, every (s) 2.1, burst 2.5, bonus 120 % | 10 % | Change. The one against wings, and further than smoke reaches. |
+| 4 Drowsy Smoke · Døsig røyk | 190 | 465 | reach 9.5, per second 34, every (s) 2.4, burst 3, stun (s) 1.6 | 13 % | Keep. They turn round and walk the road again. |
 
 ### Toy Box · Lekekiste
 
@@ -214,10 +216,10 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 | Level | Price | So far | Numbers | Per 100 coins | Verdict and why |
 |---|---|---|---|---|---|
-| 1 | 85 | 85 | reach 6.8, damage 17, every (s) 0.9, count 3, health 130 | 49 % | Change: soldiers were swept aside too early. |
+| 1 | 85 | 85 | reach 6.8, damage 17, every (s) 0.9, count 3, health 130 | 53 % | Change: soldiers were swept aside too early. |
 | 2 | 75 | 160 | reach 7.1, damage 31, every (s) 0.9, count 3, health 235 | – | Change. |
-| 3 | 115 | 275 | reach 7.4, damage 43, every (s) 0.9, count 4, health 340 | 18 % | Change. |
-| 4 Nutcracker · Nøtteknekker | 200 | 475 | reach 8, damage 170, every (s) 1.1, count 1, burst 2, health 1900, ignores armour 10 | 13 % | Change. One giant that holds a boss. |
+| 3 | 115 | 275 | reach 7.4, damage 43, every (s) 0.9, count 4, health 340 | 20 % | Change. |
+| 4 Nutcracker · Nøtteknekker | 200 | 475 | reach 8, damage 170, every (s) 1.1, count 1, burst 2, health 1900, ignores armour 10 | 12 % | Change. One giant that holds a boss. |
 | 4 Drum Corps · Trommekorps | 200 | 475 | reach 8, damage 41, every (s) 0.85, count 5, health 290, towers +20 % | 12 % | Change. Soldiers that hurry up the towers round them. |
 
 ### Music Box · Spilledåse
@@ -226,9 +228,9 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 | Level | Price | So far | Numbers | Per 100 coins | Verdict and why |
 |---|---|---|---|---|---|
-| 1 | 70 | 70 | reach 8, towers +30 %, figures +15 % | 10 % | Change: hardly paid for itself. Bows hear it too now. |
+| 1 | 70 | 70 | reach 8, towers +30 %, figures +15 % | 12 % | Change: hardly paid for itself. Bows hear it too now. |
 | 2 | 60 | 130 | reach 8.8, towers +47 %, figures +22 % | – | Change. |
-| 3 | 90 | 220 | reach 9.6, towers +66 %, figures +30 % | 8 % | Change. |
+| 3 | 90 | 220 | reach 9.6, towers +66 %, figures +30 % | 9 % | Change. |
 | 4 Waltz · Vals | 160 | 380 | reach 11, towers +120 %, figures +55 % | 9 % | Change. Much faster, and that is all it does. |
 | 4 Lullaby · Vuggesang | 160 | 380 | reach 11, every (s) 6, count 9, stun (s) 2.8, towers +66 %, figures +30 % | 12 % | Change. A little sleep for the toughest, instead of more speed. |
 
@@ -250,11 +252,11 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 | Level | Price | So far | Numbers | Per 100 coins | Verdict and why |
 |---|---|---|---|---|---|
-| 1 | 30 | 30 | reach 1.8, damage 6, health 200 | 72 % | Change: fell too fast. |
+| 1 | 30 | 30 | reach 1.8, damage 6, health 200 | 94 % | Change: fell too fast. |
 | 2 | 40 | 70 | reach 1.8, damage 11, health 370 | – | Change. |
-| 3 | 65 | 135 | reach 1.8, damage 18, health 620 | 29 % | Change. |
-| 4 Thorns · Torner | 120 | 255 | reach 2.6, damage 34, every (s) 0.8, health 700 | 18 % | Keep. Damage, from the most. |
-| 4 Flypaper · Fluepapir | 120 | 255 | reach 3.4, damage 12, slows to 38 %, health 780 | 16 % | Keep. Time, from the longest. |
+| 3 | 65 | 135 | reach 1.8, damage 18, health 620 | 33 % | Change. |
+| 4 Thorns · Torner | 120 | 255 | reach 2.6, damage 34, every (s) 0.8, health 700 | 19 % | Keep. Damage, from the most. |
+| 4 Flypaper · Fluepapir | 120 | 255 | reach 3.4, damage 12, slows to 38 %, health 780 | 19 % | Keep. Time, from the longest. |
 
 ## The Lamp
 
