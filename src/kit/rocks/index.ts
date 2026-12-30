@@ -77,7 +77,7 @@ export function rockMaterial(engine: Engine, o: RockLook = {}): THREE.MeshStanda
     fragColor: /* glsl */`
       vec3 N = normalize(vWNrm), px = dFdx(vWPos), py = dFdy(vWPos); float pw = max(length(px), length(py)); vec4 A = lb_flat(uRk.x, uRk.z, uRk.y, vWPos, px, py, N, 1.0, vec2(vRk.z*3.7, vRk.z*1.9)); vec3 c = ${o.color ? 'A.rgb*uRkC/max(lb_mean(uRk.x), vec3(0.01))' : 'A.rgb*uRkC'};
       // each block one tone; crown light and warm, flanks plain, undersides and the foot cool: all in steps
-      vec4 nz = texture2D(tLandNoise, vWPos.xz*0.11 + vWPos.y*0.07); c *= vRk.z > 0.66 ? vec3(1.06, 1.05, 1.03) : vRk.z < 0.33 ? vec3(0.94, 0.94, 0.96) : vec3(1.0); c *= mix(vec3(1.0), vec3(1.10, 1.08, 1.02), smoothstep(0.60, 0.66, N.y)); c *= mix(vec3(1.0), vec3(0.88, 0.90, 0.97), smoothstep(0.12, 0.06, N.y));
+      vec4 nz = texture2D(tLandNoise, vWPos.xz*0.11 + vWPos.y*0.07); c *= vRk.z > 0.66 ? vec3(1.06, 1.05, 1.03) : vRk.z < 0.33 ? vec3(0.92, 0.92, 0.95) : vec3(1.0); float fk = fract(dot(floor(N*2.2 + 0.5), vec3(0.37, 0.61, 0.23)) + vRk.z*3.1); c *= fk > 0.62 ? 1.05 : fk < 0.30 ? 0.93 : 1.0; c *= mix(vec3(0.80, 0.83, 0.91), vec3(1.02, 1.0, 0.95), smoothstep(0.52, 0.58, N.y)); c *= mix(vec3(0.84, 0.86, 0.95), vec3(1.0), smoothstep(0.06, 0.12, N.y));
       float ao = vRk.x + (nz.g-0.5)*0.16; c *= mix(vec3(0.72, 0.75, 0.86), vec3(1.0), 0.5*(smoothstep(0.50, 0.54, ao) + smoothstep(0.70, 0.75, ao))); rkGl = 0.0;
       // the light stroke along an arris, lifted here and there
       float ed = smoothstep(0.36, 0.42, clamp(vRk.y, 0.0, 1.0) + (nz.b-0.5)*0.30)*smoothstep(0.38, 0.46, nz.r + 0.25*N.y)*uWear*step(-0.1, N.y); c = mix(c, c*1.22 + 0.05, min(1.0, ed*1.5)*(1.0 - smoothstep(0.03, 0.10, pw)));
