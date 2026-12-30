@@ -62,6 +62,9 @@ export function kitWith(...extra: Patch[]): THREE.MeshStandardMaterial {
 /** hides what sticks out past the slab (the tram in its tunnels). Same shader for everyone: buildings simply get a limit nothing reaches. */
 export const cutAt = (x: number): Patch => ({ key: 'rc-cut', uniforms: { uCutX: { value: x } }, fragPars: 'uniform float uCutX;', fragColor: 'if (abs(vWPos.x) > uCutX) discard;' });
 
+/** how much standing water a pavement may carry: overcast skies turn every puddle into a white blot, so roads get none and yards few by day */
+export const puddles = (k: number): Patch => ({ key: 'rc-puddle', uniforms: { uPuddle: { value: k } }, fragPars: 'uniform float uPuddle;', fragRough: '{ float o_ = gWet.y, k_ = uPuddle*mix(0.25, 1.0, uNight); gWet.y *= k_; diffuseColor.rgb *= (1.0 - 0.25*gWet.y)/(1.0 - 0.25*o_); roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.24), o_*(1.0 - k_)); }' });
+
 // ------------------------------------------------------------------ mirror
 /** quads and boxes that stand in for the town in reflections. Colour is linear; glow is multiplied by night. */
 export class Proxy {
@@ -89,10 +92,20 @@ export class Mirror {
   }
   /** for up-facing wet surfaces near street level */
   patch(): Patch {
-    return { key: 'rc-mirror3', uniforms: this.uni, fragPars: /* glsl */`uniform sampler2D tMirror; uniform mat4 uMirrorVP; uniform float uMirrorGain, uMirrorPx;
+    return { key: 'rc-mirror4', uniforms: this.uni, fragPars: /* glsl */`uniform sampler2D tMirror; uniform mat4 uMirrorVP; uniform float uMirrorGain, uMirrorPx;
       vec4 rcMirror(vec3 p, vec3 r, float d, float rough){ vec3 q = p + r*d; vec4 c = uMirrorVP*vec4(q, 1.0); vec2 uv = c.xy/c.w*0.5 + 0.5; if (c.w < 0.1 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0); float px = rough*rough*d*0.9/c.w*uMirrorPx; return textureLod(tMirror, uv, clamp(log2(max(px, 1.0)), 0.0, 5.0))*smoothstep(0.0, 0.05, uv.y)*smoothstep(1.0, 0.95, uv.y); }`,
       fragLight: /* glsl */`{ vec3 mn_ = inverseTransformDirection(normal, viewMatrix); vec3 mv_ = normalize(vWPos - cameraPosition); vec3 mr_ = reflect(mv_, mn_); if (mr_.y > 0.02 && uWetness > 0.01) { float mw_ = saturate(uWetness*1.4 - 0.2)*smoothstep(0.75, 0.2, roughnessFactor); vec4 m_ = 0.5*rcMirror(vWPos, mr_, 5.0, roughnessFactor) + 0.25*rcMirror(vWPos, normalize(mr_ + vec3(0.0, 0.22*roughnessFactor, 0.0)), 5.0, roughnessFactor) + 0.25*rcMirror(vWPos, normalize(mr_ - vec3(0.0, 0.22*roughnessFactor, 0.0)), 5.0, roughnessFactor);
-        float mf_ = mix(0.10, 0.26, smoothstep(0.4, 0.14, roughnessFactor)); mf_ += (1.0 - mf_)*pow(1.0 - saturate(dot(-mv_, mn_)), 5.0); reflectedLight.indirectSpecular = reflectedLight.indirectSpecular*mix(1.0, mf_/0.05, mw_*0.7)*(1.0 - m_.a*mw_*0.9) + m_.rgb*mf_*mw_*uMirrorGain; } }` };
+        float mf_ = mix(0.10, 0.26, smoothstep(0.4, 0.14, roughnessFactor)); mf_ += (1.0 - mf_)*pow(1.0 - saturate(dot(-mv_, mn_)), 5.0); reflectedLight.indirectSpecular = reflectedLight.indirectSpecular*mix(1.0, mf_/0.05, mw_*0.7*uNight)*(1.0 - m_.a*mw_*0.9) + m_.rgb*mf_*mw_*uMirrorGain; } }` };
+  }
+  /** The canal at night: a thin sheet just above the water that drags every lit window out into a long, broken ribbon. */
+  sheet(g: THREE.BufferGeometry): THREE.Mesh {
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...this.uni, uTime: U.uTime, uNight: U.uNight, uRain: U.uRain, tNoise: U.tNoise }, vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
+      fragmentShader: /* glsl */`varying vec3 vW; uniform sampler2D tMirror, tNoise; uniform mat4 uMirrorVP; uniform float uTime, uNight, uRain;
+        vec4 tap(vec3 p, vec3 r, float d, float lod){ vec4 c = uMirrorVP*vec4(p + r*d, 1.0); vec2 uv = c.xy/c.w*0.5 + 0.5; if (c.w < 0.1) return vec4(0.0); vec2 e = smoothstep(vec2(0.0), vec2(0.04), uv)*smoothstep(vec2(1.0), vec2(0.96), uv); return textureLod(tMirror, clamp(uv, 0.0, 1.0), lod)*e.x*e.y; }
+        void main(){ vec2 q = vW.xz; float w1 = texture(tNoise, q*vec2(0.10, 0.23) + uTime*vec2(0.013, 0.021)).r - 0.5, w2 = texture(tNoise, q*vec2(0.27, 0.61) - uTime*vec2(0.017, 0.011)).g - 0.5; vec3 v = normalize(vW - cameraPosition); vec2 s = vec2(w1*0.075 + w2*0.05, w1*0.16 + w2*0.13)*(1.0 + 0.5*uRain);
+          vec4 a = vec4(0.0); for (int i = 0; i < 5; i++) { float k = float(i)/4.0 - 0.5; vec3 n = normalize(vec3(s.x, 1.0, s.y + k*0.17)); a += tap(vW, reflect(v, n), 6.0, 0.8)*(1.0 - abs(k)*0.9); } a /= 3.2;
+          float nv = clamp(-v.y, 0.0, 1.0), f = 0.16 + 0.84*pow(1.0 - nv, 5.0); float glint = 0.72 + 0.9*max(0.0, w2 + w1); gl_FragColor = vec4(a.rgb*f*1.9*glint*mix(0.5, 1.0, uNight), a.a*mix(0.32, 0.16, uNight)); }` });
+    const o = new THREE.Mesh(g, m); o.layers.set(LAYER.FX); o.renderOrder = -2; o.name = 'canal-mirror'; return o;
   }
   dispose(): void { this.engine.preRender.delete(this.hook); this.rt.dispose(); this.material.dispose(); this.scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); }
 }

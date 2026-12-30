@@ -49,18 +49,18 @@ function sett(g: Geo, c: P2[], top: number, col: V3, dome = 0.24, inset = INSET,
 }
 const lin = (r: number, g: number, b: number): V3 => [r, g, b];
 // stone families, as multipliers on the granite surface
-const STREET = [lin(1.16, 1.15, 1.12), lin(1.1, 1.1, 1.09), lin(1.2, 1.17, 1.12)];
-const YARD = [lin(0.62, 0.58, 0.56), lin(0.58, 0.56, 0.56), lin(0.66, 0.59, 0.55)];
-const SLAB = [lin(0.98, 0.95, 0.9), lin(0.92, 0.9, 0.87), lin(1.02, 0.97, 0.9)];
-const BAND = [lin(0.4, 0.42, 0.47), lin(0.44, 0.45, 0.49)];
+const STREET = [lin(2.05, 2.0, 1.9), lin(1.94, 1.92, 1.88), lin(2.12, 2.04, 1.9)];
+const YARD = [lin(1.08, 0.66, 0.54), lin(0.96, 0.62, 0.54), lin(1.16, 0.74, 0.58), lin(0.9, 0.64, 0.6)];
+const SLAB = [lin(1.66, 1.58, 1.46), lin(1.54, 1.5, 1.42), lin(1.74, 1.62, 1.46)];
+const BAND = [lin(0.66, 0.7, 0.82), lin(0.74, 0.77, 0.86)];
 
-export interface Paving { stones: Geo; kerbs: Geo; bed: Geo; rails: Geo; count: number }
+export interface Paving { streets: Geo; stones: Geo; kerbs: Geo; bed: Geo; rails: Geo; count: number }
 /** builds all ground geometry in world space */
 export function pave(): Paving {
-  const R = new Rng('paviour'), g = new Geo(); g.c = []; const kerbs = new Geo(); kerbs.c = []; let count = 0;
+  const R = new Rng('paviour'), g = new Geo(), st = new Geo(); g.c = []; st.c = []; const kerbs = new Geo(); kerbs.c = []; let count = 0;
   const tone = (fam: V3[], x: number, z: number): V3 => { const quiet = fam === STREET, c = R.pick(fam), big = fbm2(x * 0.09, z * 0.09, 2), k = (quiet ? 0.965 + 0.07 * R.next() : 0.92 + 0.16 * R.next()) * (1 + (quiet ? 0.06 : 0.3) * big), warm = quiet ? 0 : 0.07 * fbm2(x * 0.07 + 9, z * 0.07, 2); return [c[0] * k * (1 + warm), c[1] * k, c[2] * k * (1 - warm)]; };
   const wob = (x: number, z: number): P2 => [x + (noise2(x * 3.1, z * 3.3) - 0.5) * 0.05, z + (noise2(x * 2.9 + 7, z * 3.5) - 0.5) * 0.05];
-  const put = (c: P2[], fam: V3[], o: { top?: number; dome?: number; inset?: number; to?: Geo } = {}): void => { const x = (c[0][0] + c[2][0]) / 2, z = (c[0][1] + c[2][1]) / 2; if (!inSlab(x, z, 0.03)) return; for (const p of c) { p[0] = clamp(p[0], -HX, HX); p[1] = clamp(p[1], -HZ, HZ); } sett(o.to ?? g, c, (o.top ?? 0) + (R.next() - 0.5) * 0.022, tone(fam, x, z), o.dome, o.inset); count++; };
+  const put = (c: P2[], fam: V3[], o: { top?: number; dome?: number; inset?: number; to?: Geo } = {}): void => { const x = (c[0][0] + c[2][0]) / 2, z = (c[0][1] + c[2][1]) / 2; if (!inSlab(x, z, 0.03)) return; for (const p of c) { p[0] = clamp(p[0], -HX, HX); p[1] = clamp(p[1], -HZ, HZ); } sett(o.to ?? (fam === STREET ? st : g), c, (o.top ?? 0) + (R.next() - 0.5) * 0.022, tone(fam, x, z), o.dome, o.inset); count++; };
   const dry = (x: number, z: number): boolean => canalSd(x, z) > 0.5 || onBridge(x, z, -0.25);
   const lineFree = (x: number, z: number): boolean => dry(x, z) && houseD(x, z) > 0.02;
 
@@ -116,6 +116,6 @@ export function pave(): Paving {
   const rails = new Geo(); const prof: P2[] = [[-0.07, -0.12], [-0.07, 0.016], [-0.06, 0.026], [-0.005, 0.03], [0.005, 0.022], [0.012, -0.03], [0.034, -0.03], [0.04, 0.012], [0.05, 0.02], [0.06, 0.012], [0.065, -0.12]];
   for (const sd of [-1, 1]) { const base = rails.verts; let n = 0; for (let s = 13.98; s <= RAIL_LEN - 13.97; s += 0.5) { const q = railAt(s); prof.forEach(([a, y], k) => { const l = sd * (GAUGE / 2 - a); const x = clamp(q.x - q.tz * l, -HX, HX), z = q.z + q.tx * l; const p0 = prof[Math.max(0, k - 1)], p1 = prof[Math.min(prof.length - 1, k + 1)]; let na = -(p1[1] - p0[1]), ny = p1[0] - p0[0]; const L = Math.hypot(na, ny); na /= L; ny /= L; rails.v(x, topY(x, z) + y + 0.012, z, q.tz * sd * na * 1, ny, -q.tx * sd * na, s, a, y, 0, ny, na, 2); }); n++; }
     const w = prof.length; for (let k = 0; k < n - 1; k++) for (let j = 0; j < w - 1; j++) { const a = base + k * w + j; if (sd > 0) rails.quad(a, a + 1, a + w + 1, a + w); else rails.quad(a, a + w, a + w + 1, a + 1); } }
-  return { stones: g, kerbs, bed, rails, count };
+  return { streets: st, stones: g, kerbs, bed, rails, count };
 }
 void BRIDGE; void railNear;
