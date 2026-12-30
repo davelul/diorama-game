@@ -26,7 +26,7 @@ export class Nav {
   walkable(x: number, z: number): boolean { return this.free[this.cell(x, z)] === 1; }
   /** Closest walkable spot. */
   snap(x: number, z: number): { x: number; z: number } { const k0 = this.cell(x, z), k = this.near(k0); return k === k0 ? { x, z } : { x: ((k % N) + 0.5) * C - HALF, z: (((k / N) | 0) + 0.5) * C - HALF }; }
-  /** how many distance fields to remember (74 kB each); the balance bench can afford more */ keep = 400;
+  /** how many distance fields to remember (74 kB each); the balance bench can afford more */ keep = 120;
   private field(goal: number): Uint16Array {
     let f = this.fields.get(goal); if (f) return f; if (this.fields.size > this.keep) this.fields.clear(); f = new Uint16Array(N * N).fill(65535); let q = [goal]; f[goal] = 0; let d = 0;
     // two-cost flood: straight 2, diagonal 3

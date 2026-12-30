@@ -72,8 +72,10 @@ export class Game {
   }
   /** Nothing would be lost if the page were loaded anew. */
   private get idle(): boolean { return !this.run && !this.loading && (this.lobby.state.status === 'idle' || this.lobby.state.status === 'error'); }
-  /** Nobody else is in this game: it is ours to stop. Also true for a run that is open to friends as long as none has come. */
-  private mine(r: Run): boolean { return !r.net || (r.session.isHost && this.lobby.state.players.length < 2); }
+  /** Nobody else is in this game: it is ours to stop. Also true for a run that is open to friends as long as none is here; one whose line is down (`away`) finds it standing still. */
+  private mine(r: Run): boolean { const l = this.lobby.state; return !r.net || (r.session.isHost && !l.players.some((p) => p.id !== l.selfId && !p.away)); }
+  /** … and nobody has a figure to come back to either: the room can be closed without a word. */
+  private solo(r: Run): boolean { return !r.net || (r.session.isHost && this.lobby.state.players.length < 2); }
   private wait(): void { const r = this.run; if (r && this.mine(r) && !r.over && !r.paused && !r.photo) this.pause(); }
   static async create(engine: Engine): Promise<Game> { const g = new Game(engine); await g.ui.ready; g.menuScene(); g.flow.start(); return g; }
 
@@ -158,7 +160,7 @@ export class Game {
   }
   /** Leaving in the middle. Friends play on without us; a run of our own that counts for something gets its report. */
   private quit(r: Run): void {
-    if (r.net && !this.mine(r)) { if (r.session.isHost) this.lobby.handOver(); else this.lobby.leave(); this.leave(() => this.flow.menu()); return; }
+    if (r.net && !this.solo(r)) { if (r.session.isHost) this.lobby.handOver(); else this.lobby.leave(); this.leave(() => this.flow.menu()); return; }
     if (this.unbanked(r)) this.finish(r); else { this.lobby.leave(); this.leave(() => this.flow.cabinet()); }
   }
   private canInvite(r: Run): boolean { return !import.meta.env.VITE_OFFLINE && !r.net && r.req.setup.mode !== 'daily' && r.session instanceof LocalSession && (r.session.state.phase === 'build' || r.session.state.phase === 'wave'); }
@@ -182,7 +184,7 @@ export class Game {
   /** The same again, with what has been won since. */
   private again(req: RunRequest): RunRequest { const setup: RunSetup = { ...req.setup, unlockedTowers: req.setup.mode === 'daily' ? undefined : unlockedTowers(this.ui.store.profile), seed: req.setup.mode === 'daily' ? req.setup.seed : (req.setup.seed * 48271 + 11) >>> 0 }; return { ...req, setup }; }
   private finish(r: Run): void {
-    r.over = true; keepAwake(false); this.ui.stopHud(); if (r.net && this.mine(r)) { this.lobby.leave(); r.net = null; } const s = r.session.state; const go = (id: LevelId): void => { void this.start(this.again({ ...r.req, setup: { ...r.req.setup, levelId: id, mode: 'campaign', mutators: [] } })); };
+    r.over = true; keepAwake(false); this.ui.stopHud(); if (r.net && this.solo(r)) { this.lobby.leave(); r.net = null; } const s = r.session.state; const go = (id: LevelId): void => { void this.start(this.again({ ...r.req, setup: { ...r.req.setup, levelId: id, mode: 'campaign', mutators: [] } })); };
     this.ui.result({
       state: s, def: r.def, localSlots: r.session.localSlots, online: !!r.net, isHost: r.session.isHost, date: r.req.date,
       onNext: r.net ? undefined : go, onRetry: () => { if (r.net) { this.lobby.endRun(); this.leave(() => this.flow.lobby()); } else void this.start(this.again(r.req)); },
@@ -223,6 +225,7 @@ export class Game {
     const s = session.state;
     if (rig.inIntro && (c.yaw || c.zoom !== 1 || Math.hypot(input.move(0, 0).mx, input.move(0, 0).mz) > 0.2)) rig.skipIntro();
     const free = r.photo || r.over || r.paused, h = s.heroes[session.slot], m = free || !h ? { mx: 0, mz: 0 } : input.move(0, rig.yaw, h); if (Math.hypot(m.mx, m.mz) > 0.2) rig.skipIntro(); session.setInput(session.slot, { mx: m.mx, mz: m.mz, pour: !free && !!h && hud.pour(0), focus: 0 });
+    if (r.net && !session.paused && !r.over && (r.paused || r.photo) && this.mine(r)) session.paused = true;   // the last friend dropped out while our pause page was open
     const ended = s.phase === 'victory' || s.phase === 'defeat'; r.slow = damp(r.slow, ended && r.endT < 1.4 ? 0.35 : 1, 6, dt);
     session.update(r.net ? dt : this.engine.busy ? 0 : dt * r.slow); const ev: SimEvent[] = session.drainEvents();
     view.events(ev); for (const e of ev) if (!r.over) hud.event(e); audio.onEvents(ev, session.state, session.localSlots);
