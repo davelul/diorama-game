@@ -10,7 +10,7 @@ import { buildTerrain, mask as m, type Mask, type Terrain } from '@/kit/terrain'
 import { noiseTex } from '@/kit/terrain/bank';
 import { clamp01, smooth } from '@/core/math';
 import { STRATA_GLSL } from './strata';
-import { CRESTS, REPOSE, WIND, ground, lee, pool, rock } from './land';
+import { CRESTS, REPOSE, WIND, bored, ground, lee, pool, rock } from './land';
 import { shadePatch, type Cloth } from './shade';
 
 export interface Sand { terrain: Terrain; /** 0..1 heat given back at dusk */ glow: { value: number }; dispose(): void }
@@ -19,7 +19,7 @@ export function laySand(engine: Engine, def: LevelDef, cloths: Cloth[], bazaar: 
   const stone: Mask = (x, z) => smooth(-0.35, 0.1, rock(x, z)), damp: Mask = (x, z) => smooth(1.34, 1.1, pool(x, z));
   const near = crestPoints(), byCrest = (x: number, z: number): boolean => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of near.get(key(x + a * S, z + b * S)) ?? []) if ((q[0] - x) ** 2 + (q[1] - z) ** 2 < 0.04) return true; return false; };
   const T = buildTerrain(engine, def, {
-    ground, ledge: null, step: 0.25, keep: byCrest,
+    ground: bored, ledge: null, step: 0.25, keep: byCrest,
     layers: [
       { tex: 'sand', color: '#ebd0a0', bump: 0.16, scale: 1.3 },
       { tex: 'sand', color: '#ebc79c', bump: 0.16, scale: 1.7, mask: m.all(m.patches(0.028, 0.5, 0.10, 3), m.not(stone)) },              // rose drift

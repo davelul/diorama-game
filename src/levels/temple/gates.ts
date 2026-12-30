@@ -16,6 +16,7 @@ export function yawn(b: Batch): void {
   const R = b.rng, M = MOUTHS[1], y = roadY(1, M.s), S = 'limestone', pale = '#d9cfb1'; b.at([M.at[0], y, M.at[1]], Math.atan2(M.out[0], M.out[1]), () => {
     // what the face is carved out of: two shoulders that stand in the lagoon, a roof over the throat
     for (const s of [-1, 1]) { b.add(box(1.5, 6.4, 2.5, { bevel: 0.16, wobble: 0.03, rng: R }), S, { at: [s * (W / 2 + 0.78), 0.55, -1.12], color: LIME_COOL, top: 'moss', topAmount: 0.5 }); b.add(box(1.05, 2.6, 1.3, { bevel: 0.14, wobble: 0.03, rng: R }), S, { at: [s * (W / 2 + 0.62), -1.32, 0.2], color: '#a7ab8d', top: 'moss', topAmount: 0.3 }); }
+    for (const s of [-1, 1]) b.add(box(1.3, 1.5, 1.0, { bevel: 0.1 }), S, { at: [s * 2.12, 2.5, -0.1], color: '#a7ab8d' });
     b.add(box(W + 2.6, 1.9, 2.4, { bevel: 0.14 }), S, { at: [0, H + 1.12, -1.1], color: LIME_COOL });
     for (const s of [-1, 1]) { b.add(ball(1.28, 30), S, { at: [s * 2.56, 1.28, 0.12], scale: [0.86, 1.04, 0.78], color: pale, jitter: 0.02, top: 'moss', topAmount: 0.22 }); b.at([s * 2.66, 1.22, 1.02], [0, s * 0.16, 0], () => b.add(disc(0.56, 0.12, 24, 2), S, { color: '#cfc5a5', jitter: 0 })); }
     b.add(tube([[-1.62, -0.35, 0.22], [-1.68, 0.7, 0.36], [-1.58, 1.6, 0.46], [-1.18, 2.24, 0.54], [-0.55, 2.52, 0.6], [0, 2.58, 0.62], [0.55, 2.52, 0.6], [1.18, 2.24, 0.54], [1.58, 1.6, 0.46], [1.68, 0.7, 0.36], [1.62, -0.35, 0.22]], (t) => 0.22 + 0.09 * Math.sin(Math.PI * t), { around: 12, seg: 36 }), S, { color: '#e2d8ba', jitter: 0, top: 'none' });

@@ -16,7 +16,7 @@ function tower(b: Batch, m: (typeof AIR)[0], foot: number, wash: string, deep: s
   const R = 1.32, y0 = foot - m.y - 0.35, y1 = 1.18, O = 0.7; const rad = (y: number): number => (y < 0 ? R + 0.42 * (y / y0) ** 1.4 : R - 0.10 * (y / y1)) + 0.025 * Math.sin(y * 3.1);
   const f: Sdf = (x, y, z) => {
     const q = Math.hypot(x, z + R); let d = smaxd(q - rad(y), y - y1, 0.12); d = smin(d, Math.hypot(Math.max(0, Math.abs(q - R + 0.04) - 0.06), y - y1) - 0.15, 0.1); d = smin(d, (Math.hypot(q / 1.06, (y - y1) / 0.92) - 1) * 0.92, 0.12);
-    if (z > -2.1 && Math.abs(x) < 1 && Math.abs(y) < 1) { const arch = y > 0.1 ? Math.hypot(x, (y - 0.02) * 1.02) - O : Math.abs(x) - O; d = smaxd(d, -Math.max(arch, -(y + O), -(z + 1.86)), 0.07); } return d;
+    if (z > -2.1 && Math.abs(x) < 1 && Math.abs(y) < 1) { const arch = (y > 0.1 ? Math.hypot(x, (y - 0.02) * 1.02) : Math.abs(x)) - O - 0.02; d = smaxd(d, -Math.max(arch, -(y + O + 0.12), -(z + 1.86)), 0.07); } return d;
   };
   b.at([m.at[0], m.y, m.at[1]], (m.deg * Math.PI) / 180, () => {
     const g = skin(f, [-2.0, y0, -R - 2.0], [2.0, y1 + 1.1, 0.75], 0.14), w = lin(wash), d = lin(deep), lime = lin(LIME);
@@ -32,9 +32,9 @@ function tower(b: Batch, m: (typeof AIR)[0], foot: number, wash: string, deep: s
 }
 /** The cellar in the market: a loaf of mud with a limewashed brow, indigo doors thrown wide, four air-holes along its back. Origin on the sill, +Z the way out */
 function cellar(b: Batch): void {
-  const m = MOUTHS[2], W = 1.92, O = 1.4, Y = 0.82, D = 3.5, y = ground(m.at[0] + m.out[0] * 0.3, m.at[1] + m.out[1] * 0.3); const f: Sdf = (x, q, z) => {
+  const m = MOUTHS[2], W = 1.92, O = 1.4, Y = 0.82, D = 3.75, y = ground(m.at[0] + m.out[0] * 0.3, m.at[1] + m.out[1] * 0.3); const f: Sdf = (x, q, z) => {
     const r = q > Y ? Math.hypot(x, (q - Y) * 0.98) : Math.abs(x), w = W + 0.10 * Math.max(0, 1 - q) ** 2; let d = smaxd(smaxd(r - w, z - 0.02, 0.22), -(z + D), 0.3); d = smin(d, Math.hypot(Math.max(0, Math.abs(r - w + 0.02) - 0.12), z + 0.10) - 0.17, 0.12);
-    return z > -2.9 && r < O + 0.6 ? smaxd(d, -Math.max(r - O, -(z + 2.6)), 0.07) : d; };
+    return z > -3.6 && r < O + 0.6 ? smaxd(d, -Math.max(r - O, -(z + 3.3)), 0.07) : d; };
   b.at([m.at[0], y, m.at[1]], (m.deg * Math.PI) / 180, () => {
     const g = skin(f, [-2.4, -0.5, -D - 0.3], [2.4, 3.2, 0.5], 0.15), w = lin('#e8c092'), d = lin('#cf9b6a'), lime = lin(LIME);
     g.paint((x, q, z) => { const r = q > Y ? Math.hypot(x, q - Y) : Math.abs(x), brow = z > -0.34 ? 1 : 0, inside = r < O + 0.03 && z < -0.4 ? 1 : 0; let c = mixv(d, w, smooth(0.1, 1.3, q)); c = mixv(c, lime, brow * 0.96); if (inside) c = mixv(c, d, 0.8); return c; });

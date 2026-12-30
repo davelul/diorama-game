@@ -180,6 +180,8 @@ function shape(land: (x: number, z: number) => number): (x: number, z: number) =
 const solid = gridHeight(ground, 30, 26), SILL = MOUTHS.map((m) => ground(m.at[0] + m.out[0] * 0.3, m.at[1] + m.out[1] * 0.3));
 /** inside the gates the floor stays level, whatever the dune above does */
 export function height(x: number, z: number): number { for (let i = 0; i < 3; i++) { const { at: [mx, mz], out: [ox, oz] } = MOUTHS[i], d = (x - mx) * ox + (z - mz) * oz; if (d < 0.05 && d > -4.6 && Math.abs((x - mx) * oz - (z - mz) * ox) < 1.7) return SILL[i]; } return solid(x, z); }
+/** the land as the terrain shows it: hollow where a gate runs into it, so that no sand stands in the dark. Under the gate's own mass, never outside it */
+export function bored(x: number, z: number): number { let h = ground(x, z); for (let i = 0; i < MOUTHS.length; i++) { const { at: [mx, mz], out: [ox, oz] } = MOUTHS[i], d = (x - mx) * ox + (z - mz) * oz; if (d > 0.3 || d < -3.85) continue; const v = Math.abs((x - mx) * oz - (z - mz) * ox), k = smooth(0.3, 0.05, d) * smooth(-3.85, -3.45, d) * smooth(i === 1 ? 2.3 : 1.95, i === 1 ? 2.0 : 1.62, v) * smooth(0.12, 0.3, 30 - Math.abs(x)); if (k > 0) h += (Math.min(h, SILL[i] - 0.16) - h) * k; } return h; }
 /** half-buried house, coin and so on want the sand itself */
 export const isRock = (x: number, z: number): boolean => rock(x, z) > -0.25;
 export const blocked = (x: number, z: number): boolean => Math.abs(x) > 29.2 || Math.abs(z) > 25.2 || rock(x, z) > -0.35 || (poolR(x, z) < 1 && height(x, z) < WATER_Y - 0.6);

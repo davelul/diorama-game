@@ -10,7 +10,7 @@ import { buildPlinth } from '@/kit/plinth';
 import { Batch } from '@/kit';
 import { clamp01, damp, lerp, smooth } from '@/core/math';
 import { patchMaterial, type Patch } from '@/render/patch';
-import { COURT, DAISES, FALL_L, FALL_R, GATE, HEADS, LAMP, RESERVOIR, SUNKEN, TEMPLE, WATER_Y, basinD, damLocal, ground, inland, masonry, wet } from './land';
+import { COURT, bored, DAISES, FALL_L, FALL_R, GATE, HEADS, LAMP, RESERVOIR, SUNKEN, TEMPLE, WATER_Y, basinD, damLocal, ground, inland, masonry, wet } from './land';
 import { chisel } from './carve';
 import { CAM, CANOE, build } from './stone';
 import { Sluice } from './sluice';
@@ -33,7 +33,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const group = new THREE.Group(); group.name = 'temple'; const laps: string[] = []; let T = performance.now(); const lap = (n: string): void => { const t = performance.now(); laps.push(`${n} ${(t - T).toFixed(0)}`); T = t; };
   // --- ground: dark leaf mould and moss on land, pale coral sand under the lagoon, warm wet rock where it is steep
   const under: Mask = (x, z, h) => smooth(0.05, -0.35, h) * (basinD(x, z) > -0.6 ? 0.3 : 1);
-  const land = buildTerrain(engine, def, { ground, road: null, plot: null, layers: [
+  const land = buildTerrain(engine, def, { ground: bored, road: null, plot: null, layers: [
     { tex: 'jungle', tint: '#8fbf86' },
     { tex: 'moss', tint: '#9cc98a', mask: m.patches(0.05, 0.6, 0.08, 2) },
     { tex: 'rock', tint: '#efe5cb', scale: 1.3, mask: m.any(m.onSlope(0.8, 1.2), (x, z) => smooth(-1.2, 0, basinD(x, z))) },
