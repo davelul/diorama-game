@@ -50,7 +50,7 @@ const lab: LabFactory = (engine, base0) => {
   const pictures = (p: URLSearchParams): void => {
     sheet?.remove(); sheet = null; if (!p.get('pics')) return; const px = Number(p.get('px') ?? 200), b = (sheet = document.createElement('div')); b.style.cssText = 'position:fixed;inset:0;z-index:99;background:conic-gradient(#fffdf6 25%,#e9e2d2 0 50%,#fffdf6 0 75%,#e9e2d2 0) 0 0/40px 40px;display:flex;flex-wrap:wrap;align-content:flex-start;gap:4px;padding:8px';
     if (p.get('pics') === 'mini') {
-      const all = ENEMY_IDS.map((id) => pestPicture(engine.renderer, id, { size: 120, line: 3 })); b.style.background = '#fffdf6'; b.style.zoom = p.get('zoom') ?? '1';
+      const all = ENEMY_IDS.map((id) => pestPicture(engine.renderer, id, { size: 120, line: 3, yaw: Number(p.get('yaw') ?? 62), pitch: 42 })); b.style.background = '#fffdf6'; b.style.zoom = p.get('zoom') ?? '1';
       for (const [bg, f] of [['#e9e0cd', 'none'], ['#e9e0cd', 'brightness(0)'], ['#28324f', 'none'], ['#28324f', 'brightness(0) invert(1)']]) { const row = document.createElement('div'); row.style.cssText = `display:flex;gap:6px;padding:8px;background:${bg};width:100%`; for (const a of all) { const c = document.createElement('canvas'); c.width = c.height = 30; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(a, 0, 0, 30, 30); c.style.filter = f; row.append(c); } b.append(row); }
       document.body.append(b); return;
     }

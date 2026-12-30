@@ -1,6 +1,6 @@
 /** Fluff, wool and spores: dust bunny and dustling, pillbug, the larva in its jumper, woodworm, mould. */
 import { clamp01, lerp } from '@/core/math';
-import { bite, chomp, ease, feel, flinch, fract, popping, pulse, stand, walkPegs } from '../anim';
+import { bite, chomp, ease, feel, flinch, fract, popping, pulse, stand, walkPegs, outBack } from '../anim';
 import type { Peg, Rig } from '../rig';
 import { hex, PAT, prof, Sculpt, ss, type Skin, type V3 } from '../sculpt';
 import type { PestModel, PestView } from '../types';
@@ -62,20 +62,23 @@ export function pillbug(): PestModel {
   const C: V3 = [0, 0.245, 0.60], R: V3 = [0.245, 0.185, 0.17]; s.ball(C, R, { col: cream, bone: 1 }, 11, 7); eyePair(s, C, R, { yaw: 0.56, pitch: 0.18, r: [0.112, 0.120], iris: hex('#18b6a8'), lid: navy, slant: 0.10, bone: 1, up: 0.40 }); mouth(s, C, R, { pitch: -0.50, r: [0.075, 0.055], skin: cream, fang: 0.5, bone: 1 });
   feelers(s, [[0.11, 0.33, 0.68], [0.22, 0.42, 0.84], [0.38, 0.36, 0.92]], [0.026, 0.020], 0.040, { col: navy }, { col: trim }, [10, 11]);
   let b = 12; for (let i = 0; i < 5; i++) for (const d of [1, -1]) { const p = 1 + i, z = z0 - (i + 0.8) * D, x = 0.24; s.tube([[x * d, 0.13, z], [(x + 0.18) * d, 0.12, z], [(x + 0.24) * d, 0.03, z + 0.01]], [0.050, 0.044, 0.040], { col: cream, col2: navy, pat: PAT.trim, a2: 0.60, bone: b }, 5, 3); legs.push({ b, p, x: x * d, z, d, ph: i * 0.17 + (d > 0 ? 0 : 0.5) }); b++; }
-  crown(s, [0, 0.495, 0.40], 0.125, 2); s.paint(0.03, 0.42, 0.55); const NB = b;
+  const BR = 0.53; s.loft({ path: (t) => [lerp(-0.47, 0.47, t), BR, 0], up: [0, 1, 0], sec: (t) => { const q = BR * Math.pow(Math.max(0, 1 - (2 * t - 1) ** 2), 0.40); return [q, q]; }, n: 18, m: 8, ts: 'lin' }, { col: cobalt, col2: trim, pat: PAT.stripe, a2: 0.30, uv: (p) => [0, p.u * 9], gloss: 1, bone: b }); // what it becomes: one ball, nine bands
+  for (const d of [1, -1]) s.lens([0.462 * d, BR, 0], [0.20, 0.20, 0.03], d * Math.PI / 2, 0, { col: navy, col2: trim, pat: PAT.trim, a2: 0.74, bone: b }, 10, 1); const NB = b + 1;
+  crown(s, [0, 0.495, 0.40], 0.125, 2); s.paint(0.03, 0.42, 0.55);
   return {
     type: 'pillbug', bones: NB, body: s.build(), top: 0.86, head: [1, 0, 0.45, 0.62], foot: [0.46, 0.66], dieDur: 0.24, dust: '#bfe4ff', dust2: '#2f62d8', half: 0.5,
     pose(r, v) {
-      const curl = ease(v.curl); stand(r, v, { h: 0.2, bob: 0.02 * (1 - curl), stride: 0.6, lunge: 0.14, waddle: 0.03 * (1 - curl) });
+      const curl = ease(v.curl), shut = ease((curl - 0.72) / 0.16), open = Math.max(0.001, 1 - shut); stand(r, v, { h: 0.2, bob: 0.02 * (1 - curl), stride: 0.6, lunge: 0.14, waddle: 0.03 * (1 - curl) });
       // the hinge line bends into a circle; plates slide apart over the longer outer rim, so the ball closes without gaps
       const kap = Math.max(1e-3, (curl * Math.PI * 2 * 0.985) / (N * D)), rho = 1 / kap, rb = 0.17 + 0.36, roll = (v.death < 0 ? (v.walk / v.scale / rb) % 6.28318 : 0) * ease((v.curl - 0.6) / 0.4), cyc = lerp(y0 - rho, rb, curl > 0.001 ? curl : 0), tuck = ease((curl - 0.6) / 0.4), hub = lerp(rho, 0.06, tuck);
       for (let i = N - 1; i >= 0; i--) { // plate 0 shares bone 1 with the body frame, so it is written last
         const z = z0 - i * D, sq = (M - i) * D, f = kap * sq + roll, wob = (1 - curl) * v.run; let ty = y0, tz = z; if (curl > 0.001) { ty = cyc + hub * Math.cos(f); tz = lerp(z0 - M * D, 0, curl) + hub * Math.sin(f); }
         const lift = i === 0 ? (1 - curl) * (-0.05 - 0.20 * Math.max(0, chomp(v)) * v.attack + 0.10 * v.sleep) : 0, tall_ = tall(at(i)), k = v.death >= 0 && i > 0 ? 1 : 1;
-        r.joint(1 + i, v.death >= 0 && i !== 0 ? 1 : i === 0 ? 1 : 0, 0, y0, z, f * (curl > 0.001 ? 1 : 0) + 0.035 * Math.sin((v.walk / v.scale) * 9 - i * 0.9) * wob + lift, (v.turn * -0.05 * (i - M) + (i === 0 ? Math.sin(v.clock * 1.4 + v.seed * 5) * 0.14 : 0)) * (1 - curl), 0, 0.03 * v.turn * (1 - curl) * Math.pow((i - M) / M, 2), ty - y0 + 0.012 * Math.sin((v.walk / v.scale) * 9 - i * 0.9) * wob, tz - z, lerp(1, 0.46 / wide(at(i)), curl) * k, lerp(1, lerp(0.36, 0.335 + rho - hub, tuck) / tall_, curl) * k, i === 0 ? 1 : Math.max(1, kap * lerp(rho + tall_, 0.55, tuck) * 0.86)); // and grow longer over the outer rim, or the ball would show gaps
+        r.joint(1 + i, v.death >= 0 && i !== 0 ? 1 : i === 0 ? 1 : 0, 0, y0, z, f * (curl > 0.001 ? 1 : 0) + 0.035 * Math.sin((v.walk / v.scale) * 9 - i * 0.9) * wob + lift, (v.turn * -0.05 * (i - M) + (i === 0 ? Math.sin(v.clock * 1.4 + v.seed * 5) * 0.14 : 0)) * (1 - curl), 0, 0.03 * v.turn * (1 - curl) * Math.pow((i - M) / M, 2), ty - y0 + 0.012 * Math.sin((v.walk / v.scale) * 9 - i * 0.9) * wob, tz - z, lerp(1, 0.46 / wide(at(i)), curl) * k * open, lerp(1, lerp(0.36, 0.335 + rho - hub, tuck) / tall_, curl) * k * open, (i === 0 ? 1 : Math.max(1, kap * lerp(rho + tall_, 0.55, tuck) * 0.86)) * open); // and grow longer over the outer rim, or the ball would show gaps
       }
-      for (const d of [1, -1]) { const [x, y] = feel(v, d, 1.3); r.joint(d > 0 ? 10 : 11, 1, 0.11 * d, 0.33, 0.68, x, y - d * curl * 1.2, 0, 0, 0, -0.1 * curl, 1 - 0.9 * curl); }
-      const c = v.walk / v.scale / 0.42; for (const l of legs) { const a = (c + l.ph) * 6.283; r.joint(l.b, l.p, l.x, 0.13, l.z, 0, -l.d * Math.sin(a) * 0.55 * v.run, l.d * (Math.max(0, Math.cos(a)) * 0.45 * v.run - curl * 1.9), 0, 0.02 * curl, 0, 1 - 0.8 * curl); }
+      if (shut > 0.01) r.joint(NB - 1, 0, 0, BR, 0, roll, 0, 0, 0, rb - BR, 0, 0.6 + 0.4 * outBack(shut)); else r.hide(NB - 1);
+      for (const d of [1, -1]) { const [x, y] = feel(v, d, 1.3); r.joint(d > 0 ? 10 : 11, 1, 0.11 * d, 0.33, 0.68, x, y - d * curl * 1.2, 0, 0, 0, -0.1 * curl, (1 - 0.9 * curl) * open); }
+      const c = v.walk / v.scale / 0.42; for (const l of legs) { const a = (c + l.ph) * 6.283; r.joint(l.b, l.p, l.x, 0.13, l.z, 0, -l.d * Math.sin(a) * 0.55 * v.run, l.d * (Math.max(0, Math.cos(a)) * 0.45 * v.run - curl * 1.9), 0, 0.02 * curl, 0, (1 - 0.8 * curl) * open); }
     },
   };
 }
@@ -87,7 +90,7 @@ export function larva(): PestModel {
   s.loft({ path: (t) => [0, 0.265 - 0.05 * t, 0.36 - 1.04 * t], sec: (t) => { const q = prof([[0, 0.10], [0.10, 0.215], [0.35, 0.245], [0.65, 0.235], [0.9, 0.16], [1, 0.05]])(t) * (0.94 + 0.09 * Math.abs(Math.sin(t * Math.PI * 5.5))); return [q, q]; }, n: 10, m: 18, ts: 'lin' }, { col: pink, col2: rose, a2: 0.18, pat: PAT.stripe, uv: (p) => [p.u, p.v * 5.5 + 0.5], bone: (p) => { const [a, b, w] = bw(p); return [ids[a], ids[b], w]; } });
   const C: V3 = [0, 0.36, 0.46], R: V3 = [0.285, 0.265, 0.25]; s.ball(C, R, { col: pink, gloss: 0.5, bone: 2 }, 13, 9);
   eyePair(s, C, R, { yaw: 0.52, pitch: 0.10, r: [0.128, 0.150], iris: hex('#7a3cd8'), lid: rose, slant: 0.16, bone: 2, up: 0.34 }); mouth(s, C, R, { pitch: -0.48, r: [0.095, 0.070], skin: pink, fang: 0.5, bone: 2 });
-  feelers(s, [[0.10, 0.58, 0.48], [0.15, 0.72, 0.50], [0.23, 0.76, 0.54]], [0.026, 0.022], 0.052, { col: rose }, { col: red, gloss: 0.6 }, [10, 11]);
+  feelers(s, [[0.10, 0.58, 0.48], [0.17, 0.78, 0.48], [0.28, 0.92, 0.50]], [0.030, 0.026], 0.105, { col: rose }, { col: red, gloss: 0.6 }, [10, 11]);
   const js = prof([[0, 0.245], [0.10, 0.315], [0.45, 0.375], [0.80, 0.345], [0.95, 0.31], [1, 0.30]]), jp = (t: number): V3 => [0, 0.33 + 0.03 * Math.sin(t * 3), 0.27 - 0.92 * t];
   s.loft({ path: jp, sec: (t) => { const q = js(t); return [q, q * 0.96, q * 0.82]; }, n: 15, m: 11, ts: 'lin' }, { col: pine, col2: wool, pat: PAT.knit, uv: (p) => [p.u, 1 - p.v], bone: 3 });
   s.ring([0, 0.345, 0.27], 0.215, 0.080, { col: red, col2: hex('#8f1420'), pat: PAT.stripe, a2: 0.40, uv: (p) => [0, p.u * 14], bone: 4 }, 14, 6); s.ring([0, 0.345, -0.63], 0.245, 0.070, { col: red, col2: hex('#8f1420'), pat: PAT.stripe, a2: 0.40, uv: (p) => [0, p.u * 14], bone: 3 }, 13, 5);
@@ -95,7 +98,7 @@ export function larva(): PestModel {
   let b = 12; for (const [z, fz, ph] of [[0.24, 0.10, 0], [0.08, 0.0, 0.5], [-0.12, -0.08, 0]] as const) b = pegPair(s, legs, b, ph, { hip: [0.12, 0.12, z], knee: [0.23, 0.11, z + fz * 0.5], foot: [0.26, 0, z + fz], r: [0.058, 0.052, 0.050], skin: { col: rose }, m: 4, n: 5 });
   crown(s, [0, 0.605, 0.42], 0.125, 2); s.paint(0.03, 0.42, 0.55);
   return {
-    type: 'larva', bones: b, body: s.build(), top: 1.0, head: [2, 0, 0.60, 0.46], foot: [0.42, 0.68], dieDur: 0.24, dust: '#fff1d6', dust2: '#12705e', half: 0.5,
+    type: 'larva', bones: b, body: s.build(), top: 1.12, head: [2, 0, 0.60, 0.46], foot: [0.42, 0.68], dieDur: 0.24, dust: '#fff1d6', dust2: '#12705e', half: 0.5,
     pose(r, v) {
       const clad = v.shield > 0.001 && v.death < 0; if (!v.mem) v.mem = new Float32Array([clad ? 1 : 0]); if (clad) v.mem[0] = 1; else v.mem[0] = Math.max(0, v.mem[0] - v.dt * 2.6); const off = 1 - v.mem[0]; v.shield = 0; // the jumper is the shield
       const stride = clad ? 0.56 : 0.90; stand(r, v, { h: 0.24, bob: clad ? 0.02 : 0.07, stride, waddle: clad ? 0.10 : 0.14, lunge: 0.16 }); const c = (v.walk / (stride * v.scale)) * 6.283, inch = v.run * (clad ? 0.6 : 1);
@@ -118,7 +121,7 @@ export function woodworm(): PestModel {
   s.loft({ path: (t) => [0, 0.345, 0.30 + 0.105 * t], sec: (t) => { const q = 0.320 - 0.01 * t; return [q, q * 0.96]; }, n: 14, m: 1, ts: 'lin' }, { col: brown, col2: hex('#5e2e14'), pat: PAT.stripe, a2: 0.35, uv: (p) => [0, p.u * 18], bone: 1 }); // goggle strap
   eyePair(s, C, R, { yaw: 0.62, pitch: 0.46, r: [0.140, 0.140], iris: hex('#19a7e0'), lid: brown, slant: 0.28, bone: 1, up: 0.42, bulge: 0.075, out: 0.34 }); for (const d of [1, -1]) { const h = onHead(C, R, 0.62 * d, 0.46, 0.90); s.lens(h.p, [0.172, 0.172, 0.055], 0.34 * d, 0.42, { col: hex('#f2b233'), gloss: 0.8, bone: 1 }, 13, 2); }
   s.loft({ path: (t) => [0, 0.255, 0.43 + 0.075 * t], sec: () => [0.205, 0.195], n: 12, m: 1, ts: 'lin' }, { col: dark, col2: steel, pat: PAT.stripe, a2: 0.45, uv: (p) => [0, p.u * 12], gloss: 0.6, bone: 1 }); // the chuck
-  s.loft({ path: (t) => [0, 0.255, 0.49 + 0.62 * t], sec: (t) => { const q = prof([[0, 0.185], [0.2, 0.165], [0.6, 0.095], [0.9, 0.032], [1, 0.004]])(t); return [q, q]; }, n: 10, m: 14, ts: 'lin', disp: (t, a) => 0.036 * Math.max(0, Math.cos(a - t * 15)) * Math.min(1, (1 - t) * 3) }, { col: steel, col2: dark, pat: PAT.auger, a2: 0.40, uv: (p) => [p.u, p.v * 0.80], gloss: 1, bone: 5 });
+  s.loft({ path: (t) => [0, 0.255, 0.49 + 0.90 * t], sec: (t) => { const q = prof([[0, 0.185], [0.15, 0.190], [0.55, 0.115], [0.9, 0.036], [1, 0.004]])(t); return [q, q]; }, n: 10, m: 16, ts: 'lin', disp: (t, a) => 0.044 * Math.max(0, Math.cos(a - t * 17)) * Math.min(1, (1 - t) * 3) }, { col: steel, col2: dark, pat: PAT.auger, a2: 0.40, uv: (p) => [p.u, p.v * 0.80], gloss: 1, bone: 5 });
   for (const d of [1, -1]) s.loft({ path: [[0.04 * d, 0.45, 0.10], [0.13 * d, 0.50, -0.05], [0.20 * d, 0.44, -0.22]], sec: () => [0.045, 0.014], n: 5, m: 3, ts: 'lin' }, { col: brown, bone: d > 0 ? 7 : 8 });
   s.loft({ path: (t) => [0, 0.0, 0.62 - 1.6 * t], sec: (t) => { const q = prof([[0, 0.05], [0.18, 0.44], [0.5, 0.52], [0.8, 0.34], [1, 0.05]])(t); return [q, q * 0.55, 0.04]; }, n: 9, m: 7, disp: (t, a) => 0.05 * Math.sin(a * 5 + t * 11) }, { col: hex('#eab872'), col2: hex('#b87a3c'), pat: PAT.dots, a2: 0.25, uv: (p) => [p.x * 5, p.z * 5], bone: 6 });
   let b = 9; for (const [z, fz, ph] of [[0.22, 0.12, 0], [0.04, 0.0, 0.5], [-0.14, -0.10, 0]] as const) b = pegPair(s, legs, b, ph, { hip: [0.18, 0.14, z], knee: [0.34, 0.15, z + fz * 0.5], foot: [0.38, 0, z + fz], r: [0.066, 0.058, 0.054], skin: { col: tan }, sock: brown, m: 4, n: 5 });

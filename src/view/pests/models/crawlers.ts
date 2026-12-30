@@ -130,9 +130,9 @@ export function weevil(): PestModel {
   s.lens([0, 0.775, -0.12], [0.022, 0.40, 0.06], 0, 1.52, { col: dark, bone: 1 }, 8, 1); // the seam down its back
   const C: V3 = [0, 0.46, 0.34], R: V3 = [0.235, 0.22, 0.215]; s.ball(C, R, { col: lime, gloss: 0.7, bone: 2 }, 12, 8);
   eyePair(s, C, R, { yaw: 0.70, pitch: 0.46, r: [0.128, 0.140], iris: hex('#d8357c'), lid: leaf, slant: 0.10, bone: 2, up: 0.55 });
-  const N: V3[] = [[0, 0.44, 0.50], [0, 0.45, 0.66], [0, 0.36, 0.84], [0, 0.29, 0.98], [0, 0.33, 1.12], [0, 0.40, 1.20]]; const nb = (p: { z: number }): [number, number, number] => (p.z < 0.62 ? [2, 3, ss(0.52, 0.62, p.z) * 0.5] : p.z < 0.78 ? [3, 2, 0.5 - 0.5 * ss(0.62, 0.74, p.z)] : p.z < 0.92 ? [3, 4, ss(0.80, 0.92, p.z) * 0.5] : [4, 3, 0.5 - 0.5 * ss(0.92, 1.0, p.z)]);
-  s.tube(N, [0.100, 0.078, 0.066, 0.066, 0.092, 0.150], { col: brass, col2: hex('#ffe07a'), pat: PAT.stripe, a2: 0.18, uv: (p) => [p.u, p.v * 3.5 + 0.2], gloss: 1, bone: nb }, 9, 14); // it is not a trunk
-  s.lens([0, 0.402, 1.204], [0.118, 0.118, 0.012], 0, 0.72, { col: wine, bone: 4 }, 9, 1);
+  const N: V3[] = [[0, 0.44, 0.50], [0, 0.46, 0.70], [0, 0.41, 0.92], [0, 0.42, 1.12], [0, 0.56, 1.29], [0, 0.74, 1.39]]; const nb = (p: { z: number }): [number, number, number] => (p.z < 0.62 ? [2, 3, ss(0.52, 0.62, p.z) * 0.5] : p.z < 0.78 ? [3, 2, 0.5 - 0.5 * ss(0.62, 0.74, p.z)] : p.z < 0.92 ? [3, 4, ss(0.80, 0.92, p.z) * 0.5] : [4, 3, 0.5 - 0.5 * ss(0.92, 1.0, p.z)]);
+  s.tube(N, [0.100, 0.082, 0.070, 0.072, 0.105, 0.190], { col: brass, col2: hex('#ffe07a'), pat: PAT.stripe, a2: 0.18, uv: (p) => [p.u, p.v * 4.5 + 0.2], gloss: 1, bone: nb }, 9, 16); // it is not a trunk
+  s.lens([0, 0.744, 1.393], [0.155, 0.155, 0.012], 0, 1.06, { col: wine, bone: 4 }, 9, 1);
   feelers(s, [[0.06, 0.48, 0.62], [0.20, 0.62, 0.66], [0.30, 0.60, 0.80]], [0.024, 0.022], 0.050, { col: dark }, { col: brass, gloss: 0.6 }, [5, 6]);
   let b = 7; for (const [z, kz, fz, ph] of [[0.16, 0.10, 0.20, 0], [-0.08, 0, -0.06, 0.5], [-0.32, -0.08, -0.32, 0]] as const) b = pegPair(s, legs, b, ph, { hip: [0.24, 0.26, z], knee: [0.47, 0.30, z + kz], foot: [0.50, 0, z + fz], r: [0.072, 0.064, 0.056], skin: { col: leaf }, sock: wine });
   crown(s, [0, 0.665, 0.32], 0.115, 2); s.paint(0.05, 0.50, 0.55);
