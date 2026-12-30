@@ -4,6 +4,11 @@ export const realClock: Clock = {
   now: () => performance.now(),
   after: (ms, fn) => { const h = setTimeout(fn, ms); return () => clearTimeout(h); },
 };
+/**
+ * Frame time. Moves on by the length of each picture (`step`, ms) and is drawn toward the real clock so gently that nobody sees it: the moment our code runs
+ * within a frame wanders by several milliseconds, and everything that moves would tremble with it. After a stall or a stay in the background it jumps.
+ */
+export function glide(last: number, step: number, now: number): number { const t = last + step, e = now - t, a = Math.abs(e); return a > 90 ? Math.max(last, now) : Math.max(last, t + e * Math.min(1, 0.008 + (a / 60) ** 2)); }
 export function every(c: Clock, ms: number, fn: () => void): () => void {
   let stop = (): void => {}, dead = false;
   const loop = (): void => { if (dead) return; stop = c.after(ms, () => { fn(); loop(); }); };

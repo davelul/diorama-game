@@ -22,12 +22,14 @@ export interface Listener {
   readonly reachable: boolean;
   onReachable?: () => void;
   onLink: (l: Link) => void;
+  /** the machine has slept or changed networks: make sure that the meeting point still knows us */
+  refresh?(): void;
   close(): void;
 }
 export interface Transport {
   readonly kind: string;
-  /** Open a room under a fresh code. Rejects with NetError. */
-  listen(): Promise<Listener>;
+  /** Open a room, under a fresh code or under the one of a room that broke off. Rejects with NetError. */
+  listen(code?: string): Promise<Listener>;
   /** Resolves once both lanes are open. Rejects with NetError: 'not-found' | 'timeout' | 'network' | 'unsupported'. */
   connect(code: string): Promise<Link>;
 }

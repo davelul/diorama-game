@@ -1,19 +1,24 @@
 /** Shared between the two ends of a room. */
+import type { L } from '@/core/i18n';
 import type { LevelDef } from '@/levels/types';
-import type { Difficulty, GameMode, LevelId, RunSetup } from '@/sim/types';
+import { TOWER_IDS, type Difficulty, type GameMode, type LevelId, type RunSetup, type TowerId } from '@/sim/types';
 import type { LobbyPlayer } from '@/ui/lobby-api';
 import type { CleanProfile } from './names';
 import type { Dict } from './protocol';
 import type { NetNotice, NetPlayer, NetSession, PlayerLink } from './view';
 import { difficulty, int, level, mode, num, text } from './protocol';
 import { cleanProfile } from './names';
+import type { Legacy } from './room-host';
 
-export interface RoomPlayer extends LobbyPlayer { /** the connection this player sits at; two on a couch share it */ member: string; /** loading progress 0..1 while starting */ progress: number; /** connection lost, place kept */ away: boolean }
-export interface RoomInfo { code: string; players: RoomPlayer[]; levelId: LevelId; difficulty: Difficulty; mode: GameMode; running: boolean }
+/** Everybody at the table, one per machine. `id` is the connection's. */
+export interface RoomPlayer extends LobbyPlayer { progress: number; away: boolean; stars: number; towers: TowerId[]; perks: number; cleared: LevelId[] }
+export interface RoomInfo { code: string; players: RoomPlayer[]; levelId: LevelId; difficulty: Difficulty; mode: GameMode; running: boolean; /** while running */ wave: number; waves: number }
+/** What one of us has unlocked, all of us can build. */
+export const together = (ps: readonly { towers: readonly TowerId[] }[], base: readonly TowerId[] = []): TowerId[] => TOWER_IDS.filter((t) => base.includes(t) || ps.some((p) => p.towers.includes(t)));
 
 /** Handed to the app on every machine when a run starts. */
 export interface NetLaunch {
-  readonly setup: RunSetup; readonly localSlots: number[]; readonly isHost: boolean;
+  readonly setup: RunSetup; /** our hero */ readonly slot: number; readonly isHost: boolean;
   /** joined while the run was already going: skip the "everyone is loading" screen */
   readonly late: boolean;
   /** Call once, after `loadDef(setup.levelId)`. Rejecting versions happens here: throws NetError('version'). */
@@ -30,16 +35,20 @@ export interface RoomHooks {
   launch(l: NetLaunch): void;
   /** the host went back to the lobby; the session is finished but the room lives on */
   over(): void;
+  /** something the player should read although nothing is wrong with the room itself */
+  advice?(a: L): void;
+  /** host: what is needed to raise the run again should this page go away; null when it is decided */
+  saved?(l: Legacy | null): void;
 }
-export const infoToWire = (i: RoomInfo): Dict => ({ code: i.code, levelId: i.levelId, difficulty: i.difficulty, mode: i.mode, running: i.running, players: i.players.map((p) => ({ id: p.id, member: p.member, name: p.name, hero: p.hero, color: p.color, ready: p.ready, isHost: p.isHost, ping: p.ping, progress: Math.round(p.progress * 100), away: p.away })) });
+export const infoToWire = (i: RoomInfo): Dict => ({ code: i.code, levelId: i.levelId, difficulty: i.difficulty, mode: i.mode, running: i.running, wave: i.wave, waves: i.waves, players: i.players.map((p) => ({ id: p.id, name: p.name, hero: p.hero, color: p.color, ready: p.ready, isHost: p.isHost, ping: p.ping, progress: Math.round(p.progress * 100), away: p.away, stars: p.stars, towers: p.towers, perks: p.perks, cleared: p.cleared })) });
 export function infoFromWire(v: unknown): RoomInfo {
   const d = (typeof v === 'object' && v !== null ? v : {}) as Dict, a = Array.isArray(d.players) ? d.players.slice(0, 8) : [];
-  return { code: text(d.code, 5), levelId: level(d.levelId), difficulty: difficulty(d.difficulty), mode: mode(d.mode), running: d.running === true, players: a.map((x) => { const p = (x ?? {}) as Dict, c = cleanProfile(p); return { id: text(p.id, 24), member: text(p.member, 24), name: c.name, hero: c.hero, color: Math.max(0, c.color), ready: p.ready === true, isHost: p.isHost === true, ping: num(p.ping, 0, 60000, 0), progress: int(p.progress, 0, 100, 0) / 100, away: p.away === true }; }) };
+  return { code: text(d.code, 5), levelId: level(d.levelId), difficulty: difficulty(d.difficulty), mode: mode(d.mode), running: d.running === true, wave: int(d.wave, 0, 99999, 0), waves: int(d.waves, 0, 99999, 0), players: a.map((x) => { const p = (x ?? {}) as Dict, c = cleanProfile(p); return { id: text(p.id, 24), name: c.name, hero: c.hero, color: Math.max(0, c.color), ready: p.ready === true, isHost: p.isHost === true, ping: num(p.ping, 0, 60000, 0), progress: int(p.progress, 0, 100, 0) / 100, away: p.away === true, stars: c.stars, towers: c.towers, perks: int(p.perks, 0, 200, 0), cleared: c.cleared }; }) };
 }
-export const rosterToWire = (r: NetPlayer[]): Dict[] => r.map((p) => ({ id: p.id, name: p.name, slots: p.slots, color: p.color, ping: p.ping, link: p.link, isHost: p.isHost }));
+export const rosterToWire = (r: NetPlayer[]): Dict[] => r.map((p) => ({ id: p.id, name: p.name, slot: p.slot, color: p.color, ping: p.ping, link: p.link, isHost: p.isHost }));
 const LINKS: PlayerLink[] = ['ok', 'lagging', 'loading', 'away'];
 export function rosterFromWire(v: unknown, self: string): NetPlayer[] {
-  return (Array.isArray(v) ? v.slice(0, 8) : []).map((x) => { const p = (x ?? {}) as Dict, c = cleanProfile(p), id = text(p.id, 24); return { id, name: c.name, slots: Array.isArray(p.slots) ? p.slots.filter((s): s is number => Number.isInteger(s)).slice(0, 4) : [], color: Math.max(0, c.color), ping: num(p.ping, 0, 60000, 0), link: LINKS.includes(p.link as PlayerLink) ? (p.link as PlayerLink) : 'ok', isHost: p.isHost === true, isSelf: id === self }; });
+  return (Array.isArray(v) ? v.slice(0, 8) : []).map((x) => { const p = (x ?? {}) as Dict, c = cleanProfile(p), id = text(p.id, 24); return { id, name: c.name, slot: int(p.slot, 0, 3, -1), color: Math.max(0, c.color), ping: num(p.ping, 0, 60000, 0), link: LINKS.includes(p.link as PlayerLink) ? (p.link as PlayerLink) : 'ok', isHost: p.isHost === true, isSelf: id === self }; });
 }
 /** Turns two rosters into "Ola left", "Kari is back". */
 export function notices(a: readonly NetPlayer[], b: readonly NetPlayer[]): NetNotice[] {
@@ -48,5 +57,5 @@ export function notices(a: readonly NetPlayer[], b: readonly NetPlayer[]): NetNo
   for (const p of a) if (!B.has(p.id)) out.push({ t: 'left', name: p.name });
   return out;
 }
-export const sameRoster = (a: readonly NetPlayer[], b: readonly NetPlayer[]): boolean => a.length === b.length && a.every((p, i) => { const q = b[i]; return p.id === q.id && p.name === q.name && p.link === q.link && p.slots.join() === q.slots.join() && Math.abs(p.ping - q.ping) < 10; });
+export const sameRoster = (a: readonly NetPlayer[], b: readonly NetPlayer[]): boolean => a.length === b.length && a.every((p, i) => { const q = b[i]; return p.id === q.id && p.name === q.name && p.link === q.link && p.slot === q.slot && Math.abs(p.ping - q.ping) < 10; });
 export type { CleanProfile };

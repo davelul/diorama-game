@@ -8,7 +8,7 @@ import { entity, type Frame } from './codec';
 import { HEROES, TABLES } from './schema';
 
 /** `lunge`: Flint's strike carries him toward a point, so it moves the hero like a dash does. */
-export interface Pending { seq: number; in: MoveInput[]; dash: boolean[]; lunge: ({ x: number; z: number } | null)[] }
+export interface Pending { seq: number; in: MoveInput; dash: boolean; lunge: { x: number; z: number } | null }
 /** Same rule as `doQ` in the sim; tests/net-session checks that they agree. */
 function lunge(h: Hero, to: { x: number; z: number }): void { if (h.state !== 'alive') return; const dx = to.x - h.x, dz = to.z - h.z, dir = Math.atan2(dx, dz); pushHero(h, dir, Math.min(ABILITY.strike.reach, Math.max(4, Math.hypot(dx, dz) + 1.5)), 0.28); h.dir = dir; }
 /** Corrections larger than this are teleports (revival, level mechanisms): show them as such. */
@@ -22,7 +22,7 @@ export class Predictor {
   error = 0;
   /** where the hero is drawn, minus where the host's (delayed) picture has it */
   gapX = 0; gapZ = 0;
-  constructor(readonly slot: number, readonly index: number, private readonly def: LevelDef) {}
+  constructor(readonly slot: number, private readonly def: LevelDef) {}
   get ready(): boolean { return this.h !== null; }
   /** where the hero really stands by our reckoning, without smoothing */
   get at(): { x: number; z: number; dir: number } | null { return this.h; }
@@ -37,7 +37,7 @@ export class Predictor {
     }
     this.p = pending.length ? prev : { x: n.x, z: n.z, dir: n.dir }; this.h = n;
   }
-  private apply(h: Hero, e: Pending, towers: GameState['towers']): boolean { const i = e.in[this.index], to = e.lunge[this.index], d = e.dash[this.index] && startDash(h, i); if (to) lunge(h, to); stepHeroMotion(h, i, this.def, TICK, towers); return d; }
+  private apply(h: Hero, e: Pending, towers: GameState['towers']): boolean { const d = e.dash && startDash(h, e.in); if (e.lunge) lunge(h, e.lunge); stepHeroMotion(h, e.in, this.def, TICK, towers); return d; }
   /** One local tick. Returns the dash start when one began. */
   step(e: Pending, towers: GameState['towers']): { x: number; z: number; dir: number } | null {
     const h = this.h; if (!h) return null; this.p = { x: h.x, z: h.z, dir: h.dir }; const x = h.x, z = h.z; return this.apply(h, e, towers) ? { x, z, dir: h.dashDir } : null;

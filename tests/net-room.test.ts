@@ -9,7 +9,11 @@ import { cleanName, uniqueName } from '@/net/names';
 import { NetError } from '@/net/errors';
 import type { Transport } from '@/net/transport';
 import { SIGNATURE, ctl } from '@/net/protocol';
+import type { Release } from '@/game/release';
 import { def } from '@/levels/testbed/def';
+import { LocalSession } from '@/game/session';
+import { TOWER_IDS } from '@/sim/types';
+import { runSetup } from './net-util';
 import type { LobbyProfile } from '@/ui/lobby-api';
 
 const P = (name: string, x: Partial<LobbyProfile> = {}): LobbyProfile => ({ name, hero: 'linnea', ...x });
@@ -17,8 +21,8 @@ const BAD: Partial<Weather> = { latency: 60, jitter: 40, loss: 0.05 };
 /** One machine: a lobby plus the glue the app will have. */
 class Pc {
   lobby: NetLobby; s: NetSession | null = null; launch: NetLaunch | null = null; playing = false; notices: NetNotice[] = []; launches = 0; over = 0; loadMs = 300; rejected = '';
-  constructor(readonly w: World, key: string, transport = w.net.transport()) {
-    this.lobby = new NetLobby(transport, { clock: w.clock, key: key.padEnd(32, '-') });
+  constructor(readonly w: World, key: string, transport = w.net.transport(), release?: Release) {
+    this.lobby = new NetLobby(transport, { clock: w.clock, key: key.padEnd(32, '-'), release });
     this.lobby.onLaunch = (l) => { this.launches++; this.launch = l; this.playing = false; this.w.clock.after(this.loadMs, () => { if (this.launch !== l) return; l.progress(0.5); this.s = l.createSession(def); this.s.net.on((n) => { if (n) this.notices.push(n); }); l.ready().then(() => { this.playing = true; }, (e: Error) => { this.rejected = e.message; }); }); };
     this.lobby.onRunOver = () => { this.over++; };
   }
@@ -61,12 +65,13 @@ describe('lobby', { timeout: 60000 }, () => {
   it('refuses wrong codes, a fifth player and other versions', async () => {
     const w = new World(), pcs = await party(w, ['A', 'B', 'C', 'D']); const e = w.pc('E'); await expect(w.wait(e.lobby.join('QQQQQ', P('E')))).rejects.toThrow('not-found'); expect(e.lobby.state).toMatchObject({ status: 'error', error: 'not-found' });
     await expect(w.wait(e.lobby.join(pcs[0].lobby.state.code, P('E')))).rejects.toThrow('full'); await expect(w.wait(e.lobby.join('nope', P('E')))).rejects.toThrow('not-found');
-    const l = await w.wait(w.net.transport().connect(pcs[0].lobby.state.code)); let closed = false; const got: number[] = []; l.onClose = () => { closed = true; }; l.onMessage = (_, d) => got.push(d.length); l.send('ctl', ctl({ m: 'hello', sig: SIGNATURE + 1, key: 'x'.repeat(32), players: [] })); await w.run(500); expect(closed).toBe(true); expect(got.length).toBe(1);
+    const l = await w.wait(w.net.transport().connect(pcs[0].lobby.state.code)); let closed = false; const got: number[] = []; l.onClose = () => { closed = true; }; l.onMessage = (_, d) => got.push(d.length); l.send('ctl', ctl({ m: 'hello', sig: SIGNATURE + 1, key: 'x'.repeat(32), player: null })); await w.run(500); expect(closed).toBe(true); expect(got.length).toBe(1);
   });
-  it('a couch player sits at the same connection', async () => {
-    const w = new World(), a = w.pc('A'), b = w.pc('B'); b.lobby.setCouch(P('Bjørn', { hero: 'tinn' })); const code = await w.wait(a.lobby.create(P('A'))); await w.wait(b.lobby.join(code, P('B'))); await w.run(300);
-    expect(a.lobby.state.players.map((p) => p.name)).toEqual(['A', 'B', 'Bjørn']); a.lobby.setLevel('testbed', 'calm', 'campaign'); a.lobby.start(); await w.run(2500); expect(b.s!.localSlots).toEqual([1, 2]); expect(b.playing).toBe(true); expect(a.s!.state.heroes.length).toBe(3);
+  it('everyone sees who the others are and what they have achieved', async () => {
+    const w = new World(BAD), a = w.pc('A'), b = w.pc('B'); const code = await w.wait(a.lobby.create(P('A', { stars: 3, towers: ['watch', 'pins'], cleared: ['cove'], perks: ['x', 'y'] }))); await w.wait(b.lobby.join(code, P('B', { stars: 41, towers: ['watch', 'lens'], cleared: ['cove', 'mill'] }))); await w.run(400);
+    for (const p of [a, b]) { const s = p.lobby.state; expect(s.players.map((q) => [q.stars, q.perks, q.cleared])).toEqual([[3, 2, ['cove']], [41, 0, ['cove', 'mill']]]); expect(s.towers).toEqual(TOWER_IDS.filter((t) => ['watch', 'pins', 'lens'].includes(t))); }
   });
+
   it('host leaving closes the room for everyone', async () => { const w = new World(BAD), [a, b] = await party(w, ['A', 'B']); a.lobby.leave(); await w.run(1500); expect(b.lobby.state).toMatchObject({ status: 'error', error: 'host-left' }); expect(a.lobby.state.status).toBe('idle'); });
   it('a guest leaving frees the place; a dropped link in the lobby heals by itself', async () => {
     const w = new World(BAD), [a, b, c] = await party(w, ['A', 'B', 'C']); c.lobby.leave(); await w.run(800); expect(a.lobby.state.players.length).toBe(2);
@@ -87,11 +92,11 @@ describe('run', { timeout: 60000 }, () => {
   it('a reloaded page gets the same hero back, even after the hero stepped off stage', async () => {
     const w = new World(BAD, 4), [a, b] = await party(w, ['A', 'B']); a.lobby.start(); await w.run(3000); a.s!.send(0, { t: 'build', plot: 0, tower: 'watch' }); await w.run(500);
     w.pcs = [a]; for (const l of w.net.links) if (l.open && l.remote) l.drop('closed'); b.lobby['turn']++; b.lobby['guest']!['closed'] = true; await w.run(6000); expect(a.s!.state.heroes[1].state).toBe('gone');
-    const b2 = w.pc('B'); await w.wait(b2.lobby.join(a.lobby.state.code, P('B'))); await w.run(2500); expect(b2.launch!.late).toBe(true); expect(b2.playing).toBe(true); expect(b2.s!.localSlots).toEqual([1]); expect(a.s!.state.heroes.length).toBe(2); expect(a.s!.state.heroes[1].state).not.toBe('gone'); expect(b2.s!.state.towers.length).toBe(a.s!.state.towers.length); expect(b2.s!.state.tick).toBeGreaterThan(100);
+    const b2 = w.pc('B'); await w.wait(b2.lobby.join(a.lobby.state.code, P('B'))); await w.run(2500); expect(b2.launch!.late).toBe(true); expect(b2.playing).toBe(true); expect(b2.s!.slot).toBe(1); expect(a.s!.state.heroes.length).toBe(2); expect(a.s!.state.heroes[1].state).not.toBe('gone'); expect(b2.s!.state.towers.length).toBe(a.s!.state.towers.length); expect(b2.s!.state.tick).toBeGreaterThan(100);
   });
   it('a newcomer mid-run gets a new hero until the stage is full', async () => {
     const w = new World(BAD, 5), [a, b] = await party(w, ['A', 'B']); a.lobby.start(); await w.run(3000); const c = w.pc('C'); await w.wait(c.lobby.join(a.lobby.state.code, P('C', { hero: 'naal' }))); await w.run(2500);
-    expect(c.playing).toBe(true); expect(c.s!.localSlots).toEqual([2]); for (const p of [a, b, c]) expect(p.s!.state.heroes.map((h) => h.name)).toEqual(['A', 'B', 'C']); expect(c.s!.state.heroes[2].hero).toBe('naal'); expect(b.notices).toContainEqual({ t: 'joined', name: 'C' });
+    expect(c.playing).toBe(true); expect(c.s!.slot).toBe(2); for (const p of [a, b, c]) expect(p.s!.state.heroes.map((h) => h.name)).toEqual(['A', 'B', 'C']); expect(c.s!.state.heroes[2].hero).toBe('naal'); expect(b.notices).toContainEqual({ t: 'joined', name: 'C' });
     const d = w.pc('D'), e = w.pc('E'); await w.wait(d.lobby.join(a.lobby.state.code, P('D'))); await w.run(2000); await expect(w.wait(e.lobby.join(a.lobby.state.code, P('E')))).rejects.toThrow('started');
   });
   it('host leaving mid-run ends the session with a reason; a guest leaving does not', async () => {
@@ -99,7 +104,7 @@ describe('run', { timeout: 60000 }, () => {
     a.lobby.leave(); await w.run(1500); expect(b.s!.net).toMatchObject({ phase: 'ended', error: 'host-left' }); expect(b.lobby.state).toMatchObject({ status: 'error', error: 'host-left' });
   });
   it('a host that vanishes without a word is given up on after a while', async () => {
-    const w = new World(BAD, 7), [a, b] = await party(w, ['A', 'B']); a.lobby.start(); await w.run(3000); w.pcs = [b]; for (const l of w.net.links) if (l.open) l.drop('lost'); a.lobby['host']!['listener'].close(); await w.run(4000); expect(b.s!.net.phase).toBe('reconnecting'); await w.run(12000); expect(b.s!.net).toMatchObject({ phase: 'ended', error: 'host-left' });
+    const w = new World(BAD, 7), [a, b] = await party(w, ['A', 'B']); a.lobby.start(); await w.run(3000); w.pcs = [b]; for (const l of w.net.links) if (l.open) l.drop('lost'); a.lobby['host']!['listener'].close(); await w.run(4000); expect(b.s!.net.phase).toBe('reconnecting'); await w.run(25000); expect(b.s!.net.phase).toBe('reconnecting'); await w.run(25000); expect(b.s!.net).toMatchObject({ phase: 'ended', error: 'host-left' });
   });
   it('a connection that breaks during the greeting is tried again', async () => {
     const w = new World({}, 17), a = w.pc('A'), b = w.pc('B'); const made = a.lobby.create({ name: 'A', hero: 'linnea', color: 0 }); await w.run(500); const code = await made; let cuts = 0; const join = b.lobby.join(code, { name: 'B', hero: 'tinn', color: 1 }); join.catch(() => {});
@@ -137,5 +142,52 @@ describe('run', { timeout: 60000 }, () => {
   it('a flood of junk gets the sender thrown out and nobody else hurt', async () => {
     const w = new World({}, 10), [a, b, c] = await party(w, ['A', 'B', 'C']); a.lobby.start(); await w.run(2000); const l = w.net.links.filter((x) => x.open)[2]; for (let i = 0; i < 400; i++) l.send(i % 2 ? 'fast' : 'ctl', new Uint8Array(40).map(() => w.rng.int(0, 255)) as Uint8Array<ArrayBuffer>); await w.run(3000);
     expect(a.s!.net.players.length).toBe(2); expect(a.s!.net.phase).toBe('ok'); expect([b, c].filter((p) => p.s!.net.phase === 'ok').length).toBe(1);
+  });
+});
+
+describe('a run that is going already', { timeout: 60000 }, () => {
+  /** Somebody playing alone, some way into the first wave. */
+  async function alone(w: World, players = 1): Promise<{ a: Pc; local: LocalSession; setup: ReturnType<typeof runSetup> }> {
+    const a = w.pc('A'), setup = { ...runSetup(players), unlockedTowers: ['watch' as const] }, local = new LocalSession(setup, def, 0); a.s = local as unknown as NetSession;
+    await w.run(500); local.send(0, { t: 'build', plot: 0, tower: 'watch' }); local.send(0, { t: 'ready', on: true }); await w.run(6000); expect(local.state.phase).toBe('wave'); return { a, local, setup };
+  }
+  it('is opened to friends without starting over; they come in as latecomers and bring their towers', async () => {
+    const w = new World(BAD, 21), { a, local, setup } = await alone(w); local.paused = true; const tick = local.state.tick, state = local.state;
+    const s = await w.wait(a.lobby.openRun(P('Ola', { towers: ['watch'] }), () => ({ setup, def, slot: 0, sim: local.sim, alpha: local.alpha, paused: true }))); a.s = s; expect(s.state).toBe(state); expect(a.lobby.state).toMatchObject({ status: 'open', isHost: true, levelId: 'testbed', run: { wave: 1 } }); expect(a.launches).toBe(0);
+    const b = w.pc('B'); await w.wait(b.lobby.join(a.lobby.state.code, P('Kari', { hero: 'tinn', towers: ['watch', 'lens'] }))); await w.run(1500); expect(s.state.tick).toBe(tick); expect(b.playing).toBe(true); expect(b.s!.net.hostPaused).toBe(true); expect(b.launch!.late).toBe(true); expect(b.s!.state.towers.length).toBe(1);
+    s.paused = false; await w.run(2000); expect(s.state.tick).toBeGreaterThan(tick + 50); expect(b.s!.net.phase).toBe('ok'); expect(b.s!.state.enemies.length).toBeGreaterThan(0); expect(s.state.heroes.map((h) => [h.name, h.hero])).toEqual([[setup.players[0].name, 'linnea'], ['Kari', 'tinn']]); expect(s.state.unlocked).toEqual(['watch', 'lens']); expect(b.s!.state.unlocked).toEqual(['watch', 'lens']);
+    a.lobby.endRun(); await w.run(600); expect(b.over).toBe(1); a.lobby.start(); await w.run(2500); expect(b.playing).toBe(true); expect(b.s!.state.heroes.length).toBe(2);
+  });
+  it('a room that cannot be opened leaves the lonely run alone', async () => {
+    const w = new World({}, 22), { a, local, setup } = await alone(w); const dead: Transport = { kind: 'dead', listen: () => Promise.reject(new NetError('network', 'x', { en: 'e', no: 'n' })), connect: () => Promise.reject(new NetError('network')) }; const lobby = new NetLobby(dead, { clock: w.clock, key: 'k'.repeat(32) });
+    await expect(w.wait(lobby.openRun(P('A'), () => ({ setup, def, slot: 0, sim: local.sim, alpha: 0, paused: false })))).rejects.toThrow('network'); expect(lobby.state).toMatchObject({ status: 'error', advice: { en: 'e' } }); const t = local.state.tick; await w.run(500); expect(local.state.tick).toBeGreaterThan(t + 10); void a;
+  });
+  it('four places, however many come and go: a newcomer carries on with the figure of someone who left', async () => {
+    const w = new World({}, 23), [a, b, c, d] = await party(w, ['A', 'B', 'C', 'D']); a.lobby.start(); await w.run(2500); a.s!.state.heroes[2].charms.push('x'); c.lobby.leave(); await w.run(500); expect(a.s!.state.heroes[2].state).toBe('gone');
+    const e = w.pc('E'); await w.wait(e.lobby.join(a.lobby.state.code, P('Eva', { hero: 'flint' }))); await w.run(2500); expect(e.s!.slot).toBe(2); expect(e.playing).toBe(true); expect(a.s!.state.heroes.map((h) => [h.name, h.state])).toEqual([['A', 'alive'], ['B', 'alive'], ['Eva', 'alive'], ['D', 'alive']]); expect(e.s!.state.heroes[2].charms).toEqual(['x']); expect(a.lobby.state.players.length).toBe(4); void b; void d;
+    await expect(w.wait(w.pc('C').lobby.join(a.lobby.state.code, P('C')))).rejects.toThrow('started');
+  });
+  it('someone who comes while the host is still loading gets a place too', async () => {
+    const w = new World({}, 24), [a, b] = await party(w, ['A', 'B']); a.loadMs = 4000; a.lobby.start(); await w.run(500); const c = w.pc('C'); await w.wait(c.lobby.join(a.lobby.state.code, P('C'))); await w.run(6000); expect(c.playing).toBe(true); expect(b.playing).toBe(true); expect(a.s!.state.heroes.map((h) => h.name)).toEqual(['A', 'B', 'C']); expect(c.s!.slot).toBe(2); expect(c.s!.net.phase).toBe('ok');
+  });
+  it('outlives a host who has to go: a friend keeps the room, the others follow, the wave starts over', async () => {
+    const w = new World(BAD, 25), [a, b, c] = await party(w, ['A', 'B', 'C']); a.lobby.start(); await w.run(2500); const s = a.s!; s.send(0, { t: 'build', plot: 0, tower: 'watch' }); await w.run(1200); s.send(0, { t: 'cheat', what: 'gold', v: 500 }); s.send(0, { t: 'upgrade', plot: 0 }); await w.run(1500);
+    for (const [i, p] of [a, b, c].entries()) p.s!.send(i, { t: 'ready', on: true }); await w.run(5000); expect(s.state.phase).toBe('wave'); const gold = s.state.gold, code = a.lobby.state.code, handed: (string | null)[] = []; for (const p of [b, c]) p.lobby.onHanded = (_from, to) => handed.push(to); s.state.heroes[1].charms.push('x');
+    expect(a.lobby.handOver()).toBe('B'); w.pcs = [b, c]; await w.run(9000); expect(handed.sort()).toEqual(['B', null]); expect(b.lobby.state).toMatchObject({ status: 'open', isHost: true, code }); expect(c.lobby.state).toMatchObject({ status: 'open', isHost: false, code }); expect(b.playing && c.playing).toBe(true); expect(c.launches).toBe(2);
+    for (const p of [b, c]) { const t = p.s!.state; expect(p.s!.net.phase).toBe('ok'); expect(t).toMatchObject({ phase: 'build', wave: 1 }); expect(t.gold).toBeGreaterThan(gold - 100); expect(t.towers.map((q) => [q.type, q.level, q.plot])).toEqual([['watch', 2, 0]]); expect(t.heroes.map((h) => h.state)).toEqual(['gone', 'alive', 'alive']); }
+    expect([b.s!.slot, c.s!.slot]).toEqual([1, 2]); const t0 = b.s!.state.tick; await w.run(20000); expect(c.s!.state.tick).toBeGreaterThan(t0 + 500); expect(b.s!.state.phase).toBe('wave');
+    // the one who left may come back like anyone else
+    const a2 = w.pc('A'); await w.wait(a2.lobby.join(code, P('A'))); await w.run(2500); expect(a2.playing).toBe(true); expect(b.s!.state.heroes.filter((h) => h.state === 'alive').length).toBe(3);
+  });
+  it('with nobody to take over, leaving simply closes the room', async () => { const w = new World({}, 26), { a, local, setup } = await alone(w); a.s = await w.wait(a.lobby.openRun(P('A'), () => ({ setup, def, slot: 0, sim: local.sim, alpha: 0, paused: false }))); await w.run(2000); expect(a.lobby.handOver()).toBe(null); expect(a.lobby.state.status).toBe('idle'); });
+});
+
+describe('releases', { timeout: 60000 }, () => {
+  const old: Release = { build: '2026-01-01', rules: 'r1' }, young: Release = { build: '2026-02-01', rules: 'r2' };
+  it('another release with the same rules may play along, one with others is told who has to reload', async () => {
+    for (const [ha, gu, ok, who] of [[old, { ...young, rules: 'r1' }, true, ''], [old, young, false, 'your friend has not'], [young, old, false, 'Reload this page']] as const) {
+      const w = new World({}, 30), a = new Pc(w, 'A', w.net.transport(), ha), b = new Pc(w, 'B', w.net.transport(), gu); let outdated = 0; b.lobby.onOutdated = () => { outdated++; }; w.pcs.push(a, b); const code = await w.wait(a.lobby.create(P('A'))), j = w.wait(b.lobby.join(code, P('B'))); if (ok) { await j; continue; }
+      await expect(j).rejects.toThrow('version'); expect(b.lobby.state.advice!.en).toContain(who); expect(outdated).toBe(gu === old ? 1 : 0); expect(a.lobby.state.advice?.en ?? '').toContain(gu === young ? 'Reload this page' : ''); expect(a.lobby.state.status).toBe('open');
+    }
   });
 });

@@ -1,31 +1,41 @@
 /** A guest's end of a room. Holds on through broken connections and page-long silences until the host is clearly gone. */
+import { RELEASE, type Release } from '@/game/release';
+import type { L } from '@/core/i18n';
 import type { LevelDef } from '@/levels/types';
 import { NetClientSession } from './client';
 import { every, patient, type Clock } from './clock';
-import { NetError, netErrorText, type LobbyError } from './errors';
-import type { CleanProfile } from './names';
+import { NetError, netAdvice, netErrorText, type LobbyError } from './errors';
+import { cleanProfile, type CleanProfile } from './names';
 import { SIGNATURE, ctl, defHash, int, readCtl, runSetup, text, type Dict } from './protocol';
+import { readCheckpoint } from './revive';
+import type { Legacy } from './room-host';
 import { infoFromWire, notices, rosterFromWire, sameRoster, type NetLaunch, type RoomHooks, type RoomInfo } from './room';
 import type { Lane, Link, Transport } from './transport';
 
 const HELLO_LIMIT = 10000, RUN_SILENCE = 6000, LOBBY_SILENCE = 20000, LOADING_SILENCE = 60000, GIVE_UP_RUN = 45000, GIVE_UP_LOADING = 90000, GIVE_UP_LOBBY = 25000;
 const GREETING_CUT = 'closed during hello';
-interface Run { id: number; level: string; slots: string; session: NetClientSession | null; hash: number; live: boolean; loaded: boolean; go: (() => void)[]; fail: ((e: NetError) => void)[] }
+interface Run { id: number; level: string; slot: number; session: NetClientSession | null; hash: number; live: boolean; loaded: boolean; go: (() => void)[]; fail: ((e: NetError) => void)[] }
 
 export class GuestRoom {
-  selfId = ''; info: RoomInfo; /** set once the room is lost for good */ error: LobbyError | null = null;
+  selfId = ''; info: RoomInfo; /** set once the room is lost for good */ error: LobbyError | null = null; /** what helps */ advice: L | undefined;
+  /** the host has to go and leaves the room to us */ onHeir: (l: Legacy, from: string) => void = () => {};
+  /** the room has moved to another player's machine; we follow by ourselves */ onMoved: (from: string, to: string) => void = () => {};
   private link: Link | null = null; private run: Run | null = null; private heard = 0; private closed = false; private stop: (() => void)[] = []; private retrying = false; private welcome: ((e?: NetError) => void) | null = null;
-  constructor(private readonly clock: Clock, private readonly hooks: RoomHooks, private readonly transport: Transport, readonly code: string, private readonly key: string, private players: CleanProfile[]) {
-    this.info = { code, players: [], levelId: 'cove', difficulty: 'proper', mode: 'campaign', running: false };
+  constructor(private readonly clock: Clock, private readonly hooks: RoomHooks, private readonly transport: Transport, readonly code: string, private readonly key: string, private player: CleanProfile, private readonly o: { release?: Release } = {}) {
+    this.info = { code, players: [], levelId: 'cove', difficulty: 'proper', mode: 'campaign', running: false, wave: 0, waves: 0 };
   }
-  /** `known`: this tab was in the room moments ago, so it exists; the host may just be between two broker connections. */
-  async open(known = false): Promise<void> {
+  /**
+   * `known`: this tab was in the room moments ago, so it exists; the host may just be between two broker connections.
+   * `linked`: we came through a friend's link, so there is no typing error either; the friend's phone may still be showing the chat, with the game asleep behind it.
+   */
+  async open(known = false, linked = false): Promise<void> {
     const t0 = this.clock.now(); let froze = false, beat = t0; const pulse = every(this.clock, 500, () => { const n = this.clock.now(); if (n - beat > 5000) froze = true; beat = n; });
     try { for (let i = 0; ; i++) { froze = false; try { await this.dial(); break; } catch (e) {
       const c = e instanceof NetError ? e.code : 'unknown', cut = e instanceof NetError && e.detail === GREETING_CUT;
       froze ||= this.clock.now() - beat > 5000; // a page that froze in the middle of the handshake has let the other end's patience run out: not the network's fault
       const hiccup = i < 2 && (c === 'network' ? froze || cut || this.clock.now() - t0 < 5000 : c === 'timeout' && froze); // a broker that says no at once deserves a second try, and so does a greeting that broke off
-      if (!hiccup && (!known || i >= 3 || (c !== 'not-found' && c !== 'network' && c !== 'timeout'))) throw e; if (this.closed || this.error) throw e; await new Promise<void>((ok) => { this.clock.after(1000 + i * 1000, ok); }); if (this.closed) throw new NetError('unknown', 'cancelled');
+      const again = known ? i < 3 && (c === 'not-found' || c === 'network' || c === 'timeout') : linked && c === 'not-found' && this.clock.now() - t0 < 25000;
+      if (!hiccup && !again) throw e; if (this.closed || this.error) throw e; await new Promise<void>((ok) => { this.clock.after(Math.min(3000, 1000 + i * 1000), ok); }); if (this.closed) throw new NetError('unknown', 'cancelled');
     } } } finally { pulse(); }
     this.stop.push(every(this.clock, 1000, () => this.watch()));
   }
@@ -36,11 +46,12 @@ export class GuestRoom {
     await new Promise<void>((ok, no) => {
       const t = patient(this.clock, HELLO_LIMIT, () => { this.welcome = null; if (this.link === link) this.link = null; link.close(); no(new NetError('timeout', 'no welcome')); });
       this.welcome = (e) => { t(); this.welcome = null; if (e) no(e); else ok(); };
-      link.send('ctl', ctl({ m: 'hello', sig: SIGNATURE, key: this.key, players: this.players, resume: this.run?.session && this.run.loaded ? this.run.id : 0 }));
+      link.send('ctl', ctl({ m: 'hello', sig: SIGNATURE, rules: this.release.rules, build: this.release.build, key: this.key, player: this.player, resume: this.run?.session && this.run.loaded ? this.run.id : 0 }));
     });
   }
+  private get release(): Release { return this.o.release ?? RELEASE; }
   private tell(d: Record<string, unknown>): void { this.link?.send('ctl', ctl(d)); }
-  setPlayers(p: CleanProfile[]): void { this.players = p; this.tell({ m: 'profile', players: p }); }
+  setPlayer(p: CleanProfile): void { this.player = p; this.tell({ m: 'profile', player: p }); }
   setReady(on: boolean): void { this.tell({ m: 'ready', on }); }
 
   private receive(lane: Lane, d: Uint8Array): void {
@@ -53,19 +64,23 @@ export class GuestRoom {
       case 'go': if (this.run && c.run === this.run.id) { this.run.live = true; for (const f of this.run.go) f(); this.run.go = []; this.run.fail = []; } break;
       case 'over': if (this.run && c.run === this.run.id) { this.finish(new NetError('unknown', 'run is over')); this.hooks.over(); } break;
       case 'roster': { const s = this.run?.session; if (!s) { this.roster = c.players; break; } this.applyRoster(c.players); break; }
-      case 'bye': { const w = text(c.why, 20) as LobbyError; this.fail(w in netErrorText ? w : 'unknown'); break; }
+      case 'bye': { const w = text(c.why, 20) as LobbyError, theirs = text(c.build, 40); this.fail(w in netErrorText ? w : 'unknown', w === 'version' ? (theirs && theirs < this.release.build ? netAdvice.theyOld : netAdvice.guestOld) : undefined); break; }
+      case 'heir': { const l = legacy(c.legacy, this.code); if (l) this.onHeir(l, this.hostName); break; }
+      case 'moved': this.moving = this.clock.now(); this.onMoved(this.hostName, text(c.to, 40)); break;
     }
   }
+  private get hostName(): string { return this.info.players.find((p) => p.isHost)?.name ?? ''; }
+  /** when we were told that the room is moving to another machine */ private moving = -1e9;
   private roster: unknown = null;
   private applyRoster(v: unknown): void { const s = this.run?.session; if (!s) return; const a = rosterFromWire(v, this.selfId), was = s.net.players; if (sameRoster(was, a)) return; s.net.players = a; const l = notices(was, a); if (l.length) for (const n of l) s.net.fire(n); else s.net.fire(); }
   private begin(c: Dict): void {
-    const setup = runSetup(c.setup), id = int(c.run, 1, 255, 0), slots = Array.isArray(c.slots) ? c.slots.filter((s): s is number => Number.isInteger(s) && (s as number) >= 0 && (s as number) < 4) : []; if (!setup || !id || !slots.length || slots.some((s) => s >= setup.players.length)) { this.fail('version'); return; }
+    const setup = runSetup(c.setup), id = int(c.run, 1, 255, 0), slot = int(c.slot, 0, 3, -1); if (!setup || !id || slot < 0 || slot >= setup.players.length) { this.fail('version'); return; }
     // the line broke while we were loading, and the host invites us again: carry on, or a slow machine would start over forever
-    const was = this.run; if (was && was.id === id && !was.live && was.level === setup.levelId && was.slots === slots.join()) { if (was.loaded) this.tell({ m: 'loaded', run: id, def: was.hash }); return; }
-    this.finish(new NetError('unknown', 'superseded')); const run: Run = this.run = { id, level: setup.levelId, slots: slots.join(), session: null, hash: 0, live: false, loaded: false, go: [], fail: [] }, room = this; let sent = 0;
+    const was = this.run; if (was && was.id === id && !was.live && was.level === setup.levelId && was.slot === slot) { if (was.loaded) this.tell({ m: 'loaded', run: id, def: was.hash }); return; }
+    this.finish(new NetError('unknown', 'superseded')); const run: Run = this.run = { id, level: setup.levelId, slot, session: null, hash: 0, live: false, loaded: false, go: [], fail: [] }, room = this; let sent = 0;
     const l: NetLaunch = {
-      setup, localSlots: slots, isHost: false, late: c.late === true, get players() { return room.info.players; },
-      createSession: (def: LevelDef) => { if (run.session) return run.session; if (def.id !== setup.levelId) throw new NetError('version', 'wrong level'); run.hash = defHash(def); const s = run.session = new NetClientSession(setup, def, slots, { clock: this.clock, run: id }); if (this.link) s.setLink(this.link); if (this.roster) this.applyRoster(this.roster); return s; },
+      setup, slot, isHost: false, late: c.late === true, get players() { return room.info.players; },
+      createSession: (def: LevelDef) => { if (run.session) return run.session; if (def.id !== setup.levelId) throw new NetError('version', 'wrong level'); run.hash = defHash(def); const s = run.session = new NetClientSession(setup, def, slot, { clock: this.clock, run: id }); if (this.link) s.setLink(this.link); if (this.roster) this.applyRoster(this.roster); return s; },
       progress: (p) => { if (this.run === run && (p - sent >= 0.03 || p >= 1)) { sent = p; this.tell({ m: 'progress', run: id, p: Math.max(0, Math.min(1, p)) }); } },
       ready: () => new Promise<void>((ok, no) => { if (this.run !== run || this.closed) return no(new NetError(this.error ?? 'unknown')); run.loaded = true; run.go.push(ok); run.fail.push(no); this.tell({ m: 'loaded', run: id, def: run.hash }); if (run.live) { ok(); run.go = []; run.fail = []; } }),
     };
@@ -75,7 +90,9 @@ export class GuestRoom {
 
   // ---------- holding on ----------
   private lost(): void { this.link = null; this.run?.session?.setLink(null); if (this.welcome) { this.welcome(new NetError('network', GREETING_CUT)); return; } if (!this.closed && !this.error) void this.retry(); }
-  private watched = 0;
+  private watched = 0; private wake: (() => void) | null = null;
+  /** The network is back, or the page is in view again after a while: do not wait for our turn. */
+  nudge(): void { this.wake?.(); if (this.link && this.clock.now() - this.heard > 3000 && this.run?.live) { const l = this.link; this.lost(); l.close(); } }
   private watch(): void {
     const now = this.clock.now(), stalled = now - this.watched > 3500; this.watched = now; if (stalled) { this.heard = now; return; } // we were frozen or busy loading ourselves
     if (this.link && !this.welcome && this.clock.now() - this.heard > (!this.run ? LOBBY_SILENCE : this.run.live ? RUN_SILENCE : LOADING_SILENCE)) { const l = this.link; this.lost(); l.close(); }
@@ -83,19 +100,27 @@ export class GuestRoom {
   private async retry(): Promise<void> {
     if (this.retrying) return; this.retrying = true; const t0 = this.clock.now(); let wait = 300, missing = 0; this.hooks.changed();
     while (!this.closed && !this.error && !this.link) {
-      await new Promise<void>((ok) => { this.clock.after(wait, ok); }); wait = Math.min(5000, wait * 2); if (this.closed || this.error) break;
+      await new Promise<void>((ok) => { const stop = this.clock.after(wait, ok); this.wake = () => { stop(); wait = 300; ok(); }; }); this.wake = null; wait = Math.min(5000, wait * 2); if (this.closed || this.error) break;
       try { await this.dial(); break; }
       catch (e) {
-        const c = e instanceof NetError ? e.code : 'unknown'; if (this.error || this.closed) break; missing = c === 'not-found' ? missing + 1 : 0; const spent = this.clock.now() - t0;
-        if (c === 'version' || c === 'kicked' || c === 'full' || c === 'started') { this.fail(c); break; }
-        if ((missing >= 3 && spent > 8000) || spent > (!this.run ? GIVE_UP_LOBBY : this.run.live ? GIVE_UP_RUN : GIVE_UP_LOADING)) { this.fail('host-left'); break; }
+        const c = e instanceof NetError ? e.code : 'unknown'; if (this.error || this.closed) break; missing = c === 'not-found' ? missing + 1 : 0; const spent = this.clock.now() - t0, still = this.clock.now() - this.moving < 60000;
+        if (c === 'version' || c === 'kicked' || c === 'full' || c === 'started') { this.fail(c, e instanceof NetError ? e.advice : undefined); break; }
+        // the host may have reloaded the page by mistake and will be back with the room in a moment
+        if (!still && ((missing >= 3 && spent > (this.run?.live ? 40000 : 8000)) || spent > (!this.run ? GIVE_UP_LOBBY : this.run.live ? GIVE_UP_RUN : GIVE_UP_LOADING))) { this.fail('host-left', this.run && c === 'timeout' && e instanceof NetError ? e.advice : undefined); break; }
       }
     }
     this.retrying = false; if (!this.closed && !this.error) { if (this.run?.loaded && !this.run.live) this.tell({ m: 'loaded', run: this.run.id, def: this.run.hash }); this.hooks.changed(); }
   }
   get reconnecting(): boolean { return this.retrying; }
-  private fail(why: LobbyError): void {
-    if (this.error || this.closed) return; this.error = why; const l = this.link; this.link = null; if (this.welcome) this.welcome(new NetError(why)); l?.close(); this.finish(new NetError(why)); for (const s of this.stop) s(); this.hooks.changed();
+  /** the room is lost */ give(): void { this.fail('host-left'); }
+  private fail(why: LobbyError, advice?: L): void {
+    if (this.error || this.closed) return; this.error = why; this.advice = advice; const l = this.link; this.link = null; if (this.welcome) this.welcome(new NetError(why, '', advice)); l?.close(); this.finish(new NetError(why)); for (const s of this.stop) s(); this.hooks.changed();
   }
   close(): void { if (this.closed) return; this.closed = true; for (const s of this.stop) s(); this.tell({ m: 'bye' }); const l = this.link; this.link = null; l?.close(); this.finish(new NetError('unknown', 'left')); }
+}
+/** What the departing host hands over, checked. */
+export function legacy(v: unknown, code: string): Legacy | null {
+  const d = (typeof v === 'object' && v !== null ? v : {}) as Dict, check = readCheckpoint(d.check), run = int(d.run, 1, 255, 0); if (!check || !run || !Array.isArray(d.members)) return null; const n = check.setup.players.length;
+  const members = d.members.slice(0, 8).map((x) => { const m = (x ?? {}) as Dict, player = cleanProfile(m.player); return { id: text(m.id, 24), key: text(m.key, 64), slot: int(m.slot, 0, n - 1, -1), player, color: int(m.color, 0, 3, 0) }; }).filter((m) => /^p\d{1,4}$/.test(m.id) && m.slot >= 0);
+  return members.length ? { code, run, check, members } : null;
 }

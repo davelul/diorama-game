@@ -75,7 +75,7 @@ export class Game {
     this.flow.close(); audio.prepare(req.setup.levelId); const load = this.ui.loading({ levelId: req.setup.levelId });
     try {
       this.endRun(); await breathe(); const def = await loadDef(req.setup.levelId); load.def(def);
-      const session = new LocalSession(req.setup, def, req.localSlots);
+      const session = new LocalSession(req.setup, def);
       const view = await this.assemble(me, def, () => session, (p) => load.progress(p)); if (!view) return; load.progress(1);
       this.enter({ session, net: null, view, def, req }); void load.done();
     } catch (e) { console.error(e); await load.done(); this.ui.fail('crash', String((e as Error)?.stack ?? e)); }

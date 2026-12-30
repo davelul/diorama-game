@@ -3,7 +3,7 @@ import type { Session } from '@/game/session';
 import type { LobbyError } from './errors';
 
 export type PlayerLink = 'ok' | 'lagging' | 'loading' | 'away' /* connection lost, place kept */;
-export interface NetPlayer { id: string; name: string; slots: number[]; color: number; ping: number; link: PlayerLink; isHost: boolean; isSelf: boolean }
+export interface NetPlayer { id: string; name: string; /** their hero */ slot: number; color: number; ping: number; link: PlayerLink; isHost: boolean; isSelf: boolean }
 export type NetNotice = { t: 'joined' | 'left' | 'back' | 'away' | 'kicked'; name: string };
 export type NetPhase = 'waiting' /* loading barrier */ | 'ok' | 'lagging' | 'reconnecting' | 'ended';
 export interface NetView {

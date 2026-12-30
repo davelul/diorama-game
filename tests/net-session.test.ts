@@ -11,17 +11,17 @@ import { bigState, runSetup } from './net-util';
 
 const BAD: Weather = { latency: 60, jitter: 40, loss: 0.05 }; // 120 ms round trip ± 40 each way, 5 % loss
 interface Game { clock: ManualClock; net: LoopNet; host: NetHostSession; guests: NetClientSession[]; ev: { host: SimEvent[]; guests: SimEvent[][] }; links: Link[]; run(ms: number, f?: (t: number) => void): void }
-async function game(guests: number, w: Partial<Weather>, seed = 1, slotsPer = 1): Promise<Game> {
-  const clock = new ManualClock(), rng = new Rng(seed), net = new LoopNet(clock, () => rng.next(), w), n = 1 + guests * slotsPer, setup = runSetup(n);
-  const host = new NetHostSession(setup, def, [0], { clock, selfCheck: true }), cs: NetClientSession[] = [], links: Link[] = [];
+async function game(guests: number, w: Partial<Weather>, seed = 1): Promise<Game> {
+  const clock = new ManualClock(), rng = new Rng(seed), net = new LoopNet(clock, () => rng.next(), w), n = 1 + guests, setup = runSetup(n);
+  const host = new NetHostSession(setup, def, 0, { clock, selfCheck: true }), cs: NetClientSession[] = [], links: Link[] = [];
   const t = net.transport(), room = await t.listen(); let i = 0;
-  room.onLink = (l) => { const id = 'g' + i, slots = Array.from({ length: slotsPer }, (_, k) => 1 + i * slotsPer + k); i++; l.onMessage = (lane, d) => { if (lane === 'fast') expect(host.receive(id, d)).toBe(true); }; l.onClose = () => host.detach(id); host.attach(id, l, slots); };
+  room.onLink = (l) => { const id = 'g' + i, slot = ++i; l.onMessage = (lane, d) => { if (lane === 'fast') expect(host.receive(id, d)).toBe(true); }; l.onClose = () => host.detach(id); host.attach(id, l, slot); };
   for (let k = 0; k < guests; k++) {
-    const c = new NetClientSession(setup, def, Array.from({ length: slotsPer }, (_, q) => 1 + k * slotsPer + q), { clock }); cs.push(c); const p = t.connect(room.code); clock.advance(1000); const l = await p; links.push(l);
+    const c = new NetClientSession(setup, def, 1 + k, { clock }); cs.push(c); const p = t.connect(room.code); clock.advance(1000); const l = await p; links.push(l);
     l.onMessage = (_lane, d) => { expect(c.receive(d)).toBe(true); }; c.setLink(l);
   }
   const ev = { host: [] as SimEvent[], guests: cs.map(() => [] as SimEvent[]) };
-  const g: Game = { clock, net, host, guests: cs, ev, links, run(ms, f) { const end = clock.now() + ms; while (clock.now() < end) { clock.advance(1000 / 60); f?.(clock.now()); host.update(); ev.host.push(...host.drainEvents()); cs.forEach((c, k) => { c.update(); ev.guests[k].push(...c.drainEvents()); }); } } };
+  const g: Game = { clock, net, host, guests: cs, ev, links, run(ms, f) { const end = clock.now() + ms; while (clock.now() < end) { clock.advance(1000 / 60); f?.(clock.now()); host.update(1 / 60); ev.host.push(...host.drainEvents()); cs.forEach((c, k) => { c.update(1 / 60); ev.guests[k].push(...c.drainEvents()); }); } } };
   g.run(600); host.begin(); g.run(600); return g;
 }
 const shown = (s: { state: GameState; alpha: number }, slot: number): { x: number; z: number } => { const h = s.state.heroes[slot]; return { x: h.px + (h.x - h.px) * s.alpha, z: h.pz + (h.z - h.pz) * s.alpha }; };
@@ -95,12 +95,6 @@ describe('guest session', { timeout: 60000 }, () => {
     expect(st[Math.floor(st.length * 0.01)]).toBeGreaterThan(0.3); expect(st[st.length - 1]).toBeLessThan(0.75); expect(c.timeline.delay).toBeLessThan(160);
   });
 
-  it('two heroes on one connection', async () => {
-    const g = await game(1, BAD, 6, 2); const c = g.guests[0]; const a = shown(c, 1), b = shown(c, 2);
-    c.setInput(1, { mx: 1, mz: 0, pour: false, focus: 0 }); c.setInput(2, { mx: 0, mz: 1, pour: false, focus: 0 }); g.run(1000); c.setInput(1, still); c.setInput(2, still); g.run(1500);
-    expect(shown(c, 1).x).toBeGreaterThan(a.x + 2); expect(shown(c, 2).z).toBeGreaterThan(b.z + 2);
-    for (const s of [1, 2]) { const h = g.host.state.heroes[s]; expect(Math.hypot(shown(c, s).x - h.x, shown(c, s).z - h.z)).toBeLessThan(0.02); }
-  });
 
   it('host pause stops the world, resume starts it again', async () => {
     const g = await game(1, BAD, 7); const c = g.guests[0]; g.host.paused = true; g.run(1500); expect(c.net.hostPaused).toBe(true); const t = c.state.tick; g.run(1000); expect(c.state.tick).toBe(t); expect(t).toBe(g.host.state.tick);

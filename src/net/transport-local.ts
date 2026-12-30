@@ -18,7 +18,7 @@ class LocalLink implements Link {
 }
 export const localTransport: Transport = {
   kind: 'local',
-  async listen() { return listenLocal(newCode()); },
+  async listen(code) { return listenLocal(code ?? newCode()); },
   connect: (code) => connectLocal(code, 1500),
 };
 export function listenLocal(code: string): Listener {

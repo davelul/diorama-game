@@ -15,15 +15,15 @@ describe('bots in co-op', () => {
   for (const [label, wave] of [['from the first wave', 0], ['late waves', 9]] as const) it(`play ${label}`, { timeout: 120000 }, async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {}), fail = vi.spyOn(console, 'error').mockImplementation(() => {});
     const clock = new ManualClock(), rng = new Rng(21), net = new LoopNet(clock, () => rng.next(), { latency: 60, jitter: 40, loss: 0.05 }), setup = { ...runSetup(4), difficulty: 'infestation' as const };
-    const host = new NetHostSession(setup, def, [0], { clock, selfCheck: true }), guests: NetClientSession[] = [], room = await net.transport().listen(); let n = 0;
-    room.onLink = (l) => { const id = 'g' + ++n; l.onMessage = (_, d) => { expect(host.receive(id, d)).toBe(true); }; host.attach(id, l, [n]); };
-    for (let k = 1; k < 4; k++) { const c = new NetClientSession(setup, def, [k], { clock }); guests.push(c); const p = net.transport().connect(room.code); clock.advance(500); const l = await p; l.onMessage = (_, d) => { expect(c.receive(d)).toBe(true); }; c.setLink(l); }
+    const host = new NetHostSession(setup, def, 0, { clock, selfCheck: true }), guests: NetClientSession[] = [], room = await net.transport().listen(); let n = 0;
+    room.onLink = (l) => { const id = 'g' + ++n; l.onMessage = (_, d) => { expect(host.receive(id, d)).toBe(true); }; host.attach(id, l, n); };
+    for (let k = 1; k < 4; k++) { const c = new NetClientSession(setup, def, k, { clock }); guests.push(c); const p = net.transport().connect(room.code); clock.advance(500); const l = await p; l.onMessage = (_, d) => { expect(c.receive(d)).toBe(true); }; c.setLink(l); }
     const all = [host, ...guests], bots = all.map((_, i) => new Bot(def, i, COMPETENT, 5)), crit = { host: [] as SimEvent[], guests: guests.map(() => [] as SimEvent[]) }; let left = 0;
     const jumps: number[] = [], own: number[] = [], big: string[] = [], last = all.map(() => ({ x: 0, z: 0, vx: 0, vz: 0, calm: 0 })), kb: number[] = [], bytes = guests.map(() => 0); let most = 0, sec = 0, ticks = 0, cpu = 0;
     const keep = (e: SimEvent): boolean => !isCosmetic(e) && e.e !== 'dash' && e.e !== 'q' && e.e !== 'r';
     const frame = (): void => {
       clock.advance(1000 / 60); left += 0.5; if (left >= 1) { left--; ticks++; all.forEach((s, i) => { for (const c of bots[i].think(s.state)) s.send(i, c); s.setInput(i, bots[i].input); }); }
-      const t0 = performance.now(); for (const s of all) s.update(); cpu += performance.now() - t0; crit.host.push(...host.drainEvents().filter(keep));
+      const t0 = performance.now(); for (const s of all) s.update(1 / 60); cpu += performance.now() - t0; crit.host.push(...host.drainEvents().filter(keep));
       guests.forEach((c, i) => { crit.guests[i].push(...c.drainEvents().filter(keep)); });
       all.forEach((c, i) => {
         const h = c.state.heroes[i], a = c.alpha, x = h.px + (h.x - h.px) * a, z = h.pz + (h.z - h.pz) * a, p = last[i], vx = x - p.x, vz = z - p.z;

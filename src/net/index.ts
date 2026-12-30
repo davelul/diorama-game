@@ -3,6 +3,7 @@ import { NetLobby } from './lobby';
 import { pickTransport } from './transport-auto';
 export { NetLobby, lastRoom, type NetLobbyState } from './lobby';
 export type { NetLaunch, RoomPlayer } from './room';
+export type { Going } from './room-host';
 export type { NetNotice, NetPhase, NetPlayer, NetSession, NetView, PlayerLink } from './view';
 export { NetError, describeNetError, netErrorText, netStatusText } from './errors';
 export { NetHostSession } from './host';

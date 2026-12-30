@@ -14,7 +14,7 @@ export class LoopNet {
   transport(): Transport {
     return {
       kind: 'loop',
-      listen: async () => { let code = newCode(this.random); while (this.rooms.has(code)) code = newCode(this.random); const l = new LoopListener(code, () => this.rooms.delete(code)); this.rooms.set(code, l); return l; },
+      listen: async (again) => { if (again && this.rooms.has(again)) throw new NetError('network', 'unavailable-id'); let code = again ?? newCode(this.random); while (!again && this.rooms.has(code)) code = newCode(this.random); const l = new LoopListener(code, () => this.rooms.delete(code)); this.rooms.set(code, l); return l; },
       connect: (code) => new Promise((ok, no) => {
         this.clock.after(this.weather.latency * 4 + 1, () => {
           const l = this.rooms.get(code); if (this.cut) return no(new NetError('timeout')); if (!l) return no(new NetError('not-found'));
