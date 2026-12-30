@@ -146,7 +146,7 @@ export function buildCrystals(shell: Shell, clusters: Druse[], rng: Rng, density
   const put = (p: THREE.Vector3, dir: THREE.Vector3, L: number, R: number): void => { q.setFromUnitVectors(up, d.copy(dir).normalize()); ms.push(new THREE.Matrix4().compose(p, q, new THREE.Vector3(R, L, R)).multiply(new THREE.Matrix4().makeRotationY(r.next() * 6.28))); };
   // the lining: a sparse row of big points under the rim, in families, so that the rock between them stays calm
   const tw = new THREE.Vector3(), side = new THREE.Vector3(), taken: THREE.Vector3[] = []; for (const s of shell.spots) {
-    if (s.k < 0.80 || inside(s.p.x, s.p.z, 0, 1.5) || (s.p.x > 25 && Math.abs(s.p.z + 10) < 2.6 && s.p.y < 8) || (s.p.z < -18 && s.p.y > CLEFT.sill - 0.6 && Math.abs(Math.abs(s.p.x - CLEFT.x) - CLEFT.w) < 1.1)) continue;
+    if (s.k < 0.80 || inside(s.p.x, s.p.z, 0, 1.5) || Math.hypot(s.p.x - MOUTHS[0].x + 1, s.p.z - MOUTHS[0].z) < 5.2 || (s.p.x > 25 && Math.abs(s.p.z + 10) < 2.6 && s.p.y < 8) || (s.p.z < -18 && s.p.y > CLEFT.sill - 0.6 && Math.abs(Math.abs(s.p.x - CLEFT.x) - CLEFT.w) < 1.1)) continue;
     const n = noise2(s.p.x * 0.16 + 4, s.p.z * 0.16 + 9); if (n < 0.56 || r.next() > 0.2 * density || taken.some((q) => q.distanceToSquared(s.p) < 4.4)) continue; taken.push(s.p); const S = 1.35 + 2.4 * (n - 0.5) * 2 * r.next(), m = r.int(4, 6);
     for (let i = 0; i < m; i++) { const f = i / m; side.copy(j3()); side.addScaledVector(s.n, -side.dot(s.n)); const L = S * (i ? 0.9 - 0.5 * f : 1.25); put(s.p.clone().addScaledVector(side, 0.2 * S * (i ? 1 : 0)).addScaledVector(s.n, -0.16 * S), tw.copy(s.n).addScaledVector(up, 0.35).addScaledVector(side, i ? 0.42 : 0.04), L * 1.2, L * 0.21); }
   }

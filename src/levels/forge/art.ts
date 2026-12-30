@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { ArtBuilder } from '../types';
 import { buildTerrain, along, mask as m, scatter, type Spot } from '@/kit/terrain';
 import { buildPlinth } from '@/kit/plinth';
+import { dressRoad } from './road';
 import { Motes, createLava, createWaterfall } from '@/render/water';
 import { GLOW, bakeGlow } from './glow';
 import { ATMOSPHERE, heatAt } from './hours';
@@ -25,7 +26,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   const seams = (x: number, z: number): number => { const n = noise2(x * 0.15 + 9.3, z * 0.15 + 2.1), d = shoreD(x, z), r = 0.5 + 1.7 * smooth(0.5, 0.8, n); return 1 - smooth(r - 0.2, r + 0.2, d); };
   const land = buildTerrain(engine, def, {
     ground, ledge: null, macro: { a: '#f4f2ff', b: '#dcdcf2', amount: 0.4 },
-    road: { tex: 'road', color: '#e3cca4', rut: 0.4, wobble: 0.16 }, plot: { tex: 'road', color: '#8f99c0' },
+    road: { tex: 'road', color: '#d0ab86', rut: 0, wobble: 0.16 }, plot: { tex: 'road', color: '#8f99c0' },
     layers: [
       { tex: 'dirt', color: '#56618f' },
       { tex: 'basalt', color: '#4b5684', scale: 1.7, mask: m.patches(0.05, 0.29, 0.03, 2) },
@@ -36,7 +37,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
     ],
   });
   const plinth = buildPlinth(engine, def, { strata: [{ tex: 'gravel', thick: 0.25, tint: '#8089b0', out: 0.04 }, { tex: 'rock', tint: '#6c76a4', thick: 2.2, out: 0.0 }, { tex: 'basalt', scale: 1.1, tint: '#565f8c', thick: 1.0, flat: 1, out: 0.08, glow: '#e8541c', bump: 1.0 }], wood: 'ebony', metal: 'copper', depth: 2.2 });
-  group.add(land.group, plinth.group); bin.push(land, plinth);
+  dressRoad(land.mesh); group.add(land.group, plinth.group); bin.push(land, plinth);
   const lava = createLava(engine, { bounds: BOUNDS, y: LAVA_Y, bed: (x, z) => (melt(x, z) < 0.6 ? Math.min(ground(x, z), LAVA_Y + 0.4 + Math.max(0, melt(x, z)) * 3) : 9), crust: 0.44, speed: 0.14, scale: 0.38, lights: 0, embers: 1 });
   group.add(lava.group); bin.push(lava);
   const fall = createWaterfall(engine, { kind: 'lava', x: -19.6, y: 9.2, z: -20.2, dir: 12, width: 2.2, bottomY: LAVA_Y, speed: 0.8, into: undefined }); group.add(fall.group); bin.push(fall);
@@ -65,7 +66,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   group.add(rocks(engine, 'boulder', scatter({ def, rng, count: 14, radius: 2.0, avoid: { ...avoid, road: 1.0, plot: 0.9 }, mask: (x, z) => dry(x, z) * (wallD(x, z) < 3.2 ? 1 : 0.12), scale: [0.8, 1.4] }), rk), rocks(engine, 'rubble', scatter({ def, rng, count: 12, radius: 1.4, avoid, mask: dry, cluster: { freq: 0.12, amount: 0.95 }, scale: [0.6, 1.2] }), rk), rocks(engine, 'stone', scatter({ def, rng, count: 34, radius: 0.6, avoid: { ...avoid, road: 0.05 }, mask: dry, cluster: { freq: 0.16, amount: 0.95 }, scale: [0.9, 1.7] }), rk));
   // kerbs: broken column ends set on their side, all the way except over the bridges
   const other = (q: Spot): boolean => noise2(q.x * 0.32 + 3, q.z * 0.32 + 8) > 0.6 && roads.every((r) => r.nearest(q.x, q.z).d > 1.62) && !bridgeAt(q.x, q.z, 0.7) && shoreD(q.x, q.z) > 0.6 && wallD(q.x, q.z) > 0.8 && !inside(q.x, q.z, 0, 0.8) && !inside(q.x, q.z, 1, 0.8);
-  group.add(rocks(engine, 'stone', along(def, rng, { every: 0.8, jitter: 0.25, off: [0.2, 0.4], scale: [1.4, 2.3], chance: 0.9 }).filter(other), { ...rk, color: '#8d97c0', seed: 'kerb' }));
+  group.add(rocks(engine, 'stone', along(def, rng, { every: 0.8, jitter: 0.25, off: [0.2, 0.4], scale: [1.4, 2.3], chance: 0.9 }).filter(other), { ...rk, color: '#7480ae', seed: 'kerb' }));
   // the mountain has a weather side
   const wood: Spot[] = []; for (const l of shell.ledges) if (rng.next() < 0.16 && l.y > 8.5 && !wood.some((w) => Math.hypot(w.x - l.x, w.z - l.z) < 0.75)) wood.push({ x: l.x, y: l.y - 0.08, z: l.z, rot: rng.next() * 6.28, scale: rng.range(0.16, 0.34), nx: 0, ny: 1, nz: 0, r: rng.next() });
   group.add(plant(engine, 'spruce', wood, { snow: 0.7, lod: 2 }));
