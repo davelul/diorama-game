@@ -233,6 +233,6 @@ export class Game {
     if (ended && !r.over && !r.paused && !r.photo) { r.endT += dt; if (r.endT > 2.4) this.finish(r); }
     if (r.over && r.recall && (r.endT += dt) > 8.4) { this.leave(() => this.flow.lobby()); return; }
     if (r.over && r.net?.net.error && !r.told) { r.told = true; this.ui.toast(tr(netErrorText[r.net.net.error])); }
-    if (r.net && r.net.net.phase === 'ended' && r.net.net.error && !r.over) { const code = r.net.net.error as keyof typeof netErrorText; const text = tr(netErrorText[code] ?? netErrorText.unknown); this.leave(() => this.flow.menu()); this.ui.toast(text); }
+    if (r.net && r.net.net.phase === 'ended' && r.net.net.error && !r.over) { const code = r.net.net.error as keyof typeof netErrorText; const text = tr(netErrorText[code] ?? netErrorText.unknown); this.leave(() => this.flow.menu()); this.ui.toast(text, 9000); }
   }
 }
