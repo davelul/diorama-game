@@ -20,11 +20,11 @@ const LIMIT: Record<string, [number, number]> = {
   bow_long: [0.05, 4], bow_cross: [0.05, 4], bow_match: [0.05, 4], bow_needle: [0.05, 4], watch_shot: [0.05, 4], pin_fan: [0.07, 3], long_shot: [0.08, 3], thimble_shot: [0.06, 4], thimble_land: [0.05, 4], bead_land: [0.04, 4], iron_slam: [0.12, 2], moth_land: [0.08, 3], moth_throw: [0.08, 3],
   leyden_zap: [0.07, 4], static_pulse: [0.15, 2], globe_pulse: [0.45, 2], frost_burst: [0.2, 2], lav_puff: [0.18, 3], rain_hit: [0.035, 5], web_land: [0.1, 2], spit: [0.09, 3], coin_drop: [0.06, 3], coin_slot: [0.035, 4], chew: [0.16, 3], lamp_hit: [0.28, 2], mech_warn: [0.5, 2], mech_tram: [8, 1], mech_pass: [0.6, 2], toy_march: [0.8, 1], step: [0.09, 3], step_tin: [0.09, 3], spawn_big: [0.5, 1], ui_hover: [0.03, 3], ui_dial: [0.02, 4], squeak: [0.4, 1], gate: [0.3, 3],
   hit_blade: [0.06, 3], saga_sweep: [0.08, 3], saga_chop: [0.12, 2], saga_shard: [0.07, 3], rune_cast: [0.08, 3], ink_land: [0.07, 3], ink_splash: [0.09, 3], rune_write: [0.12, 3], rune_sign: [0.07, 4],
+  sw_musket: [0.07, 3], sw_snip: [0.09, 2], sw_top: [0.16, 2], sw_marble: [0.08, 3], sw_plane: [0.09, 3], sw_cuckoo: [0.7, 1], sw_button: [0.06, 3], sw_light: [0.5, 1], sw_boom: [0.09, 3], sw_many: [0.13, 3], sw_hurt: [0.13, 2], sw_jar: [0.07, 3],
   thief_jingle: [0.16, 2], thief_grab: [0.12, 2], coin_rain: [0.1, 3], unjam: [0.08, 3], jam_glue: [0.2, 2], jam_web: [0.2, 2], jam_sting: [0.2, 2], jam_dust: [0.25, 2], jam_knock: [0.2, 2], evo_keg: [0.09, 3], evo_zip: [0.12, 2],
 };
-const CAP = 36;
-const LINT = new Set<EnemyId>(['dustbunny', 'dustling', 'moth', 'larva', 'mold', 'mouse', 'hawkmoth']), SHELL = new Set<EnemyId>(['pillbug', 'stag', 'weevil', 'hornet', 'centipede']), WINGS = new Set<EnemyId>(['moth', 'hornet']);
-const DEATH: Record<EnemyId, [id: string, rate: number, g: number]> = {
+export const LINT = new Set<EnemyId>(['dustbunny', 'dustling', 'moth', 'larva', 'mold', 'mouse', 'hawkmoth']), SHELL = new Set<EnemyId>(['pillbug', 'stag', 'weevil', 'hornet', 'centipede']), WINGS = new Set<EnemyId>(['moth', 'hornet']);
+export const DEATH: Record<EnemyId, [id: string, rate: number, g: number]> = {
   silverfish: ['die_pop', 1.35, 0.7], beetle: ['die_pop', 1, 1], dustbunny: ['die_poof', 0.9, 1], dustling: ['die_poof', 1.4, 0.7], moth: ['die_flutter', 1, 1], pillbug: ['die_pop', 0.72, 1.15], ant: ['die_pop', 1.2, 0.8], earwig: ['die_pop', 0.85, 1], larva: ['die_poof', 1.05, 1], woodworm: ['die_pop', 0.9, 0.9],
   weevil: ['die_pop', 0.8, 1.05], mold: ['die_spore', 1, 1], hornet: ['die_flutter', 0.8, 1.25], stag: ['die_heavy', 1, 1], spiderling: ['die_pop', 1.5, 0.65], spider: ['die_boss', 1.05, 1], centipede: ['die_boss', 1, 1], mouse: ['die_boss', 0.9, 1], hawkmoth: ['die_boss', 0.95, 1],
 };
@@ -56,14 +56,15 @@ export const EVO: Record<string, Cue> = {
 };
 /** evolutions of the great ability; the others belong to the small one */
 const GREAT = new Set(['herd', 'frostriders', 'reserves', 'powderkegs', 'midsummer', 'beacon', 'lining', 'tailorsrush', 'dinnerservice', 'strongermended', 'epilogue', 'errata']);
-const BOSS_SFX: Partial<Record<EnemyId, string>> = { spider: 'boss_spider', centipede: 'boss_centipede', mouse: 'boss_mouse', hawkmoth: 'boss_hawkmoth' };
+export const BOSS_SFX: Partial<Record<EnemyId, string>> = { spider: 'boss_spider', centipede: 'boss_centipede', mouse: 'boss_mouse', hawkmoth: 'boss_hawkmoth' };
 export const uiKeys = (): string[] => Object.keys(SFX).filter((k) => k.startsWith('ui_')).flatMap(keys);
-const keys = (id: string): string[] => Array.from({ length: SFX[id].n }, (_, v) => `s:${id}:${v}`);
+export const keys = (id: string): string[] => Array.from({ length: SFX[id].n }, (_, v) => `s:${id}:${v}`);
 
 /** A bed that follows the state of play: started on demand, tuned and panned while it runs. */
 interface Loop { src: AudioBufferSourceNode; g: GainNode; pan: StereoPannerNode; quiet: number }
 
 export class Effects {
+  /** voices at once; Night Swarm makes do with fewer */ cap = 36;
   listener: Listener = { x: 0, z: 0, dist: 46, yaw: 0 }; private voices: { id: string; end: number; prio: number; g: GainNode }[] = []; private last = new Map<string, number>(); private heat = new Map<string, { v: number; t: number }>(); private loops = new Map<string, Loop>(); private types = new Map<number, EnemyId>(); private spots = new Map<number, { x: number; z: number }>(); private hp = new Map<number, number>(); private feet = new Map<number, { x: number; z: number; d: number }>(); private soldiers = new Set<number>(); private beat = 0; private streak = { n: 0, t: -9, next: 0 }; private thud = 0; private marching = 0; private loopT = 0; private lastPhrase = -9; private r = new Rand(77); private level: LevelId | null = null; private warned = 0; private loaded = new Set<number>(); private stuck = new Map<number, number>(); private doors: Door[] = []; private roared = -9; private jingle = 0; private pours = { n: 0, t: -9 }; private pace = 1;
   constructor(private readonly mix: Mix, private readonly bank: Bank, private readonly music: Music) {}
 
@@ -74,7 +75,9 @@ export class Effects {
   private reset(): void { this.types.clear(); this.spots.clear(); this.hp.clear(); this.feet.clear(); this.soldiers.clear(); this.streak = { n: 0, t: -9, next: 0 }; this.loaded.clear(); this.stuck.clear(); this.roared = -9; }
 
   /* ---------------------------------------------------------------- one voice */
-  private place(x: number, z: number): { g: number; pan: number; far: number } {
+  /** tuned notes that still ring */ private rings: number[] = [];
+  /** how many are sounding, noises and notes together */ get busy(): number { const now = this.mix.now; let n = 0; for (const v of this.voices) if (v.end > now) n++; if (this.rings.length) this.rings = this.rings.filter((t) => t > now); return n + this.rings.length; }
+  place(x: number, z: number): { g: number; pan: number; far: number } {
     const L = this.listener, dx = x - L.x, dz = z - L.z, a = L.yaw * Math.PI / 180, right = dx * Math.cos(a) - dz * Math.sin(a), d = Math.hypot(dx, dz), R = Math.max(10, L.dist * 0.5); return { g: (1 / (1 + (d / (R * 1.15)) ** 2)) * clamp((46 / Math.max(14, L.dist)) ** 0.4, 0.75, 1.35), pan: clamp(right / R, -1, 1) * 0.72, far: clamp(d / R, 0, 1.6) };
   }
   /** Make room without cutting anybody off in mid-wave. */
@@ -83,15 +86,15 @@ export class Effects {
     const spec = SFX[id]; if (!spec) return false; const now = this.mix.now, t = now + (o.delay ?? 0), lim = LIMIT[id], prio = o.prio ?? 1; if (lim && t - (this.last.get(id) ?? -9) < lim[0]) return false;
     const b = this.bank.get(`s:${id}:${this.mix.variant(id, spec.n)}`) ?? this.bank.get(`s:${id}:0`); if (!b) { this.bank.want(keys(id), 3); return false; } let same = 0; for (let i = this.voices.length - 1; i >= 0; i--) { const v = this.voices[i]; if (v.end < now) this.voices.splice(i, 1); else if (v.id === id) same++; }
     if (lim && same >= lim[1]) { if (prio < 2) return false; const v = this.voices.find((q) => q.id === id)!; this.hushVoice(v.g); this.voices.splice(this.voices.indexOf(v), 1); }
-    if (this.voices.length >= CAP) { let k = -1; this.voices.forEach((v, i) => { if (v.prio < prio && (k < 0 || v.prio < this.voices[k].prio)) k = i; }); if (k < 0) { if (prio < 3) return false; k = 0; } this.hushVoice(this.voices[k].g); this.voices.splice(k, 1); }
+    if (this.busy >= this.cap) { let k = -1; this.voices.forEach((v, i) => { if (v.prio < prio && (k < 0 || v.prio < this.voices[k].prio)) k = i; }); if (k < 0) { if (prio < 3) return false; k = 0; } if (this.voices[k]) { this.hushVoice(this.voices[k].g); this.voices.splice(k, 1); } }
     // a crowd gets quieter per head, or two hundred beetles become a machine gun
     const h = this.heat.get(id) ?? { v: 0, t: now }; h.v = h.v * Math.exp(-(now - h.t) / 0.5) + 1; h.t = now; this.heat.set(id, h); const crowd = 1 / (1 + 0.16 * Math.max(0, h.v - 1.5)); const p = o.x === undefined ? { g: 1, pan: 0, far: 0 } : this.place(o.x, o.z!); const g = (o.g ?? 1) * (prio > 2 ? Math.max(0.6, p.g) : p.g) * (prio >= 2 ? 1 : crowd * this.r.range(0.84, 1.12)); if (g < 0.02) return false;
     const c = this.mix.ctx, a = c.createGain(), s = c.createBufferSource(), rate = (o.rate ?? 1) * 2 ** ((this.r.next() - 0.5) * (o.vary ?? 1.2) / 12); s.buffer = b.buf; s.playbackRate.value = rate; a.gain.value = g; let head: AudioNode = s; const cut = o.cut ?? (p.far > 0.9 ? 15000 - 6000 * p.far : 0); if (cut) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = 0.4; s.connect(f); head = f; } head.connect(a); let end: AudioNode = a; if (Math.abs(p.pan) > 0.03) { const q = c.createStereoPanner(); q.pan.value = p.pan; a.connect(q); end = q; } end.connect(prio >= 2 ? this.mix.sfx : this.mix.chat); if (prio > 2 && !id.startsWith('ui_')) this.mix.hush(-6, 0.45); const sd = o.send ?? 0.12 + 0.16 * p.far; let w: GainNode | null = null; if (sd > 0.01) { w = c.createGain(); w.gain.value = sd; end.connect(w).connect(this.mix.sfxSend); }
     const from = o.from ?? 0; if (from > 0.01) { a.gain.value = 0; a.gain.setValueAtTime(0, t); a.gain.setTargetAtTime(g, t, 0.015); } s.start(t, from); s.onended = () => { end.disconnect(); w?.disconnect(); }; this.last.set(id, t); this.voices.push({ id, end: t + (b.buf.duration - from) / rate, prio, g: a }); return true;
   }
   /** a tuned note on the effects bus */
-  private tone(inst: InstId, midi: number, delay: number, vel: number, x?: number, z?: number, send = 0.25): void {
-    const c = this.mix.ctx, g = c.createGain(), q = c.createStereoPanner(), w = c.createGain(), p = x === undefined ? { g: 1, pan: 0 } : this.place(x, z!); g.gain.value = 0.35 + 0.65 * p.g; q.pan.value = p.pan; w.gain.value = send; g.connect(q).connect(this.mix.sfx); q.connect(w).connect(this.mix.sfxSend); this.mix.note(g, inst, midi, this.mix.now + delay, 0.5, vel); setTimeout(() => { q.disconnect(); w.disconnect(); }, 6000 + delay * 1000);
+  tone(inst: InstId, midi: number, delay: number, vel: number, x?: number, z?: number, send = 0.25): void {
+    if (this.busy >= this.cap) return; const c = this.mix.ctx, g = c.createGain(), q = c.createStereoPanner(), w = c.createGain(), p = x === undefined ? { g: 1, pan: 0 } : this.place(x, z!); g.gain.value = 0.35 + 0.65 * p.g; q.pan.value = p.pan; w.gain.value = send; g.connect(q).connect(this.mix.sfx); q.connect(w).connect(this.mix.sfxSend); const from = this.mix.now, end = this.mix.note(g, inst, midi, from + delay, 0.5, vel) ? Math.min(this.mix.until, from + delay + 6) : from; this.rings.push(end); setTimeout(() => { q.disconnect(); w.disconnect(); }, (end - from) * 1000 + 400);
   }
 
   /* ---------------------------------------------------------------- the interface */
@@ -137,6 +140,7 @@ export class Effects {
       case 'lamp': { const heavy = e.dmg / Math.max(1, s.lampMaxHp); this.play('lamp_hit', { x: e.x, z: e.z, g: clamp(0.5 + heavy * 9, 0.5, 1.15), prio: 3, vary: 0.2 }); this.mix.duck(heavy > 0.03 ? -6 : -3, 0.3, 0.9, 0.015); if (this.ok('lampnote', 0.6)) { const k = this.music.safe(84, 2); this.tone('glock', k[1], 0.06, 0.62, e.x, e.z, 0.3); this.tone('glock', k[0], 0.19, 0.72, e.x, e.z, 0.3); } break; }
       case 'lampup': this.lampUp(e.level, who(e.by)); break;
       case 'flare': this.flare(e.x, e.z); break;
+      case 'ember': { this.play('lamp_ember', { x: e.x, z: e.z, prio: 3, vary: 0, send: 0.4 }); this.mix.duck(-7, 1.6, 2.6); const k = this.music.safe(this.music.tonic(50), 4); [k[3], k[1], k[0]].forEach((m, i) => this.music.play('horn', m, this.mix.now + 0.45 + i * 0.42, i === 2 ? 1.5 : 0.4, 0.5 - 0.05 * i)); break; }
       case 'gate': this.gate(s, e); break;
       case 'entrance': this.entrance(s, e); break;
       case 'wave': if (early) this.music.early(); else this.music.waveHorn(!!e.boss); break;
@@ -166,7 +170,7 @@ export class Effects {
       case 'denied': if (mine(e.by)) this.play('ui_denied', { prio: 3 }); break;
     }
   }
-  private ok(id: string, gap: number): boolean { const now = this.mix.now; if (now - (this.last.get(id) ?? -9) < gap) return false; this.last.set(id, now); return true; }
+  ok(id: string, gap: number): boolean { const now = this.mix.now; if (now - (this.last.get(id) ?? -9) < gap) return false; this.last.set(id, now); return true; }
   private hit(e: Extract<SimEvent, { e: 'hit' }>): void {
     const p = { x: e.x, z: e.z, prio: 0 }, t = this.types.get(e.id) ?? 'beetle'; if (e.crit) { this.play('hit_crit', { ...p, prio: 1 }); if (this.ok('crit', 0.12)) this.tone('button', this.r.pick(this.music.chordTones(this.mix.now, 86, 3)), 0.012, 0.42, e.x, e.z); return; }
     switch (e.src) { case 'arrow': case 'bolt': case 'needle': this.play(LINT.has(t) ? 'hit_lint' : SHELL.has(t) ? 'hit_shell' : 'hit_chitin', { ...p, g: e.src === 'bolt' ? 1.25 : 1, rate: e.src === 'needle' ? 1.12 : 1, vary: 3 }); break; case 'frost': this.play('hit_frost', { ...p, g: 0.55 }); break; case 'melee': this.play('hit_melee', p); break; case 'thorn': this.play('thorn', p); break; case 'blade': this.play('hit_blade', { ...p, rate: SHELL.has(t) ? 0.82 : 1, vary: 3 }); break; default: break; }
@@ -230,7 +234,7 @@ export class Effects {
     switch (e.act) { case 'windup': this.play('spawn_big', { ...p, g: 1.1, prio: 2, rate: 1.1 }); break; case 'charge': case 'dive': this.play('iron_throw', { ...p, g: 1.6, prio: 2, rate: 1.2 }); if (t === 'mouse') this.play('squeak', { ...p, prio: 2 }); break; case 'sweep': this.play('iron_throw', { ...p, g: 1.7, prio: 2, rate: 0.85, delay: e.dur * 0.4 }); break; case 'gust': this.play('mech_wind', { ...p, g: 1, prio: 2, rate: 1.1 }); break; case 'summon': this.play('split', { ...p, g: 1.2, prio: 2, rate: 0.8 }); break; case 'eat': this.play('chew', { ...p, g: 1.8, prio: 2, rate: 0.7 }); this.play('chew', { ...p, g: 1.6, prio: 2, rate: 0.75, delay: 0.5 }); break; case 'roar': if (roar && this.mix.now - this.roared > 4) this.play(roar, { ...p, g: 0.75, prio: 3, rate: 1.12, send: 0.3 }); if (this.mix.now - this.roared > 4) this.mix.duck(-6, 0.9, 2); break; case 'dim': this.play('r_naal', { g: 1.5, prio: 2, rate: 0.6 }); break; case 'curl': this.play('hit_shell', { ...p, g: 1, rate: 0.7 }); break; default: break; }
   }
   /** Each great gesture gets two bars' worth of melody in the level's own key. */
-  private ult(h: HeroId): void { const k = this.music.tonic(62), s = this.music.safe(k, 8); if (h === 'linnea') { [0, 2, 3].forEach((i, n) => this.music.play('horn', s[i], this.mix.now + 0.12 + n * 0.2, n === 2 ? 1.3 : 0.2, 0.7)); } else if (h === 'tinn') [0, 0, 2].forEach((i, n) => this.music.play('horn', s[i], this.mix.now + 0.95 + n * 0.11, n === 2 ? 0.7 : 0.09, 0.65)); else if (h === 'naal') s.forEach((m, i) => { this.music.play('harp', m, this.mix.now + 0.1 + i * 0.09, 1.5, 0.6); if (i % 2) this.music.play('mbox', m + 12, this.mix.now + 0.14 + i * 0.09, 1, 0.5); }); else if (h === 'saga') [7, 5, 4, 2, 0].forEach((i, n) => this.music.play('mbox', s[i] + 12, this.mix.now + 0.1 + n * 0.07 + n * n * 0.012, 0.9, 0.6 - 0.05 * n)); else if (h === 'rune') [0, 1, 0].forEach((i, n) => this.music.play('horn', s[i] - (s[i] > 65 ? 12 : 0), this.mix.now + 0.12 + n * 0.26, n === 2 ? 1.2 : 0.24, 0.55)); }
+  ult(h: HeroId): void { const k = this.music.tonic(62), s = this.music.safe(k, 8); if (h === 'linnea') { [0, 2, 3].forEach((i, n) => this.music.play('horn', s[i], this.mix.now + 0.12 + n * 0.2, n === 2 ? 1.3 : 0.2, 0.7)); } else if (h === 'tinn') [0, 0, 2].forEach((i, n) => this.music.play('horn', s[i], this.mix.now + 0.95 + n * 0.11, n === 2 ? 0.7 : 0.09, 0.65)); else if (h === 'naal') s.forEach((m, i) => { this.music.play('harp', m, this.mix.now + 0.1 + i * 0.09, 1.5, 0.6); if (i % 2) this.music.play('mbox', m + 12, this.mix.now + 0.14 + i * 0.09, 1, 0.5); }); else if (h === 'saga') [7, 5, 4, 2, 0].forEach((i, n) => this.music.play('mbox', s[i] + 12, this.mix.now + 0.1 + n * 0.07 + n * n * 0.012, 0.9, 0.6 - 0.05 * n)); else if (h === 'rune') [0, 1, 0].forEach((i, n) => this.music.play('horn', s[i] - (s[i] > 65 ? 12 : 0), this.mix.now + 0.12 + n * 0.26, n === 2 ? 1.2 : 0.24, 0.55)); }
   /** The pieces are one again: the chord she fell apart from, all at once. */
   private whole(g: number): void { const t = this.mix.now + 0.27, c = this.music.safe(this.music.tonic(55), 6); [0, 2, 4].forEach((k) => this.music.play('horn', c[k], t, 0.9, 0.55 * g)); [0, 2, 4, 5].forEach((k, i) => this.music.play('mbox', c[k] + 24, t + i * 0.03, 1, 0.6 * g)); }
   private mechAt(s: GameState, i: number): { kind: string; cue: (typeof MECH)[string] } { const kind = mechCue(s.mechs[i]?.id ?? '', this.level ?? s.levelId); return { kind, cue: MECH[kind] }; }
@@ -244,7 +248,7 @@ export class Effects {
   }
 
   /* ---------------------------------------------------------------- things that sound for as long as they are true */
-  private loop(id: string, g: number, x: number, z: number, rate = 1, tau = 0.12): void {
+  loop(id: string, g: number, x: number, z: number, rate = 1, tau = 0.12): void {
     let L = this.loops.get(id); const now = this.mix.now; if (!L) { if (g < 0.01) return; const b = this.bank.get(`s:${id}:0`); if (!b) { this.bank.want([`s:${id}:0`], 3); return; } const c = this.mix.ctx, src = c.createBufferSource(), a = c.createGain(), pan = c.createStereoPanner(); src.buffer = b.buf; src.loop = true; if (b.loop) { src.loopStart = b.loop[0]; src.loopEnd = b.loop[1]; } a.gain.value = 0; src.connect(a).connect(pan).connect(this.mix.sfx); src.start(now, Math.random() * b.buf.duration); src.onended = () => { pan.disconnect(); }; L = { src, g: a, pan, quiet: now }; this.loops.set(id, L); }
     const p = this.place(x, z), v = g * p.g; L.g.gain.setTargetAtTime(v, now, v > L.g.gain.value ? tau : tau * 2.2); L.pan.pan.setTargetAtTime(p.pan, now, 0.1); L.src.playbackRate.setTargetAtTime(rate, now, 0.08); if (v > 0.01) L.quiet = now; else if (now - L.quiet > 3) { settle(L.g.gain, now); L.g.gain.setTargetAtTime(0, now, 0.05); L.src.stop(now + 0.4); this.loops.delete(id); }
   }

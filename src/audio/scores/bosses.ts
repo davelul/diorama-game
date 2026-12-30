@@ -5,7 +5,7 @@
  * They run in `wave` mode: intensity is how much of the boss is gone, and the band fills up with it.
  */
 import { pcOf } from '../theory';
-import type { BossId, SceneScore, Score } from './types';
+import type { BossId, Score } from './types';
 
 type Boss = Omit<Score<BossId>, 'room' | 'wet'>;
 const same = (f: string): Score['form'] => ({ build: f, wave: f, boss: f, draft: f });
@@ -183,7 +183,7 @@ export const BOSSES: Record<BossId, Boss> = { spider: SPIDER, centipede: CENTIPE
 export const isBoss = (t: string): t is BossId => t in BOSSES;
 const PC = ['c', 'c#', 'd', 'eb', 'e', 'f', 'f#', 'g', 'ab', 'a', 'bb', 'b'];
 /** The boss as it sounds in this diorama: in its key, in its room, and with one of its own instruments answering. */
-export function bossScore(kind: BossId, host: SceneScore): Score<`${BossId}@${string}`> {
+export function bossScore(kind: BossId, host: Score): Score<`${BossId}@${string}`> {
   const b = BOSSES[kind], d = (pcOf(host.key) - pcOf(b.key) + 12) % 12, up = d > 6 ? d - 12 : d;
   return { ...b, id: `${kind}@${host.id}`, room: host.room, wet: Math.min(1, host.wet), up, safe: b.safe.split(' ').map((p) => PC[(pcOf(p) + up + 12) % 12]).join(' '), key: PC[(pcOf(b.key) + up + 12) % 12], leads: { ...b.leads, sig: { inst: 'violin', g: 0.7, pan: -0.15, send: 0.35, ...host.sig } } };
 }

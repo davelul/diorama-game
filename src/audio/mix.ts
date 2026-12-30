@@ -56,8 +56,8 @@ export class Mix {
   private hushEnd = 0;
   /** The crowd falls silent for a moment, so that one thing can be heard. */
   hush(depthDb: number, hold: number): void { const t = this.now, g = this.chat.gain, to = db(depthDb); if (t + hold < this.hushEnd && g.value <= to * 1.05) return; this.hushEnd = t + hold; settle(g, t); g.setTargetAtTime(to, t, 0.012); g.setTargetAtTime(1, t + hold, 0.16); }
-  /** Paused: the music goes on behind the glass. */
-  glass(on: boolean): void { const t = this.now; settle(this.veil.frequency, t); this.veil.frequency.setTargetAtTime(on ? 900 : 20000, t, on ? 0.12 : 0.3); this.music.gain.setTargetAtTime(on ? 0.6 : 1, t, 0.2); this.amb.gain.setTargetAtTime(on ? 0.5 : 1, t, 0.3); }
+  /** Paused: the music goes on behind the glass. `ajar`: only the cards are on the table, the feet keep going. */
+  glass(on: boolean | 'ajar'): void { const t = this.now, half = on === 'ajar'; settle(this.veil.frequency, t); this.veil.frequency.setTargetAtTime(half ? 2400 : on ? 900 : 20000, t, on ? 0.12 : 0.3); this.music.gain.setTargetAtTime(half ? 0.74 : on ? 0.6 : 1, t, 0.2); this.amb.gain.setTargetAtTime(on ? 0.5 : 1, t, 0.3); }
 
   channel(out: AudioNode, sendTo: AudioNode, pan = 0, send = 0.2): Channel { const c = this.ctx, i = c.createGain(), p = c.createStereoPanner(), s = c.createGain(); p.pan.value = pan; s.gain.value = send; i.connect(p).connect(out); p.connect(s).connect(sendTo); return { in: i, pan: p, send: s }; }
   playing = 0;
@@ -69,8 +69,9 @@ export class Mix {
     const a = amp.gain; if (m.a > 0) { a.value = 0 /* or the first sample slips through at full height, before the clock reaches t */; a.setValueAtTime(0, t); a.linearRampToValueAtTime(g, t + Math.min(peakT, Math.max(0.01, dur * 0.8))); } else a.value = g;
     let stop = t + life; const cutShort = life < z.b.buf.duration / rate - 0.001; if (ends < stop) { a.setTargetAtTime(0, ends, m.r / 4); if (stop >= ends + m.r * 1.7) stop = ends + m.r * 1.7; else if (cutShort) { stop = Math.max(stop, ends + 0.12); a.setTargetAtTime(0, stop - 0.12, 0.02); } } else if (cutShort) a.setTargetAtTime(0, stop - 0.12, 0.02);
     let tail: AudioNode = src; const f0 = 440 * 2 ** ((midi - 69) / 12), cut = m.touch ? Math.max(f0 * 2.6, 18000 * 2 ** (-(1 - vel) * m.touch * 3.6)) : 2e4; if (cut < 9500) { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = 0.45; src.connect(f); tail = f; }
-    tail.connect(amp).connect(out); src.start(t, off); if (stop < Infinity) src.stop(stop + 0.02); this.playing++; src.onended = () => { this.playing--; amp.disconnect(); }; return true;
+    tail.connect(amp).connect(out); src.start(t, off); if (stop < Infinity) src.stop(stop + 0.02); this.until = stop; this.playing++; src.onended = () => { this.playing--; amp.disconnect(); }; return true;
   }
+  /** when the last note will have rung out */ until = 0;
   private rr = new Map<string, number>();
   /** Never the same stroke twice in a row. */
   variant(id: string, n: number): number { if (n < 2) return 0; const last = this.rr.get(id) ?? -1; let v = Math.floor(Math.random() * (n - 1)); if (v >= last && last >= 0) v++; v %= n; this.rr.set(id, v); return v; }
