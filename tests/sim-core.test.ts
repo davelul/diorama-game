@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN } from '@/content/rosters';
 import { ENEMIES } from '@/content/enemies';
-import { TOWERS, towerCost } from '@/content/towers';
+import { REGRET, TOWERS, towerCost } from '@/content/towers';
 import { RULES } from '@/content/rules';
 import { MUTATORS } from '@/content/mutators';
 import { Bot, COMPETENT } from '@/sim/bot';
@@ -36,7 +36,8 @@ describe('economy', () => {
     const r = new Rig(); r.s.gold = 1e5; const t = r.tower(1, 'watch', 3); const h = r.s.heroes[0]; h.x = 0; h.z = 6; r.input[0].pour = true; r.run(1); expect(t.t.level).toBe(3); expect(r.has('denied')).toBe(true); r.cmd({ t: 'select', plot: 1, tower: 'watch', branch: 'b' }); r.input[0].pour = false; r.run(0.1); r.input[0].pour = true; r.run(3); expect(t.t.level).toBe(4); expect(t.t.branch).toBe('b');
   });
   it('sells for a share and refuses what cannot be afforded or does not fit', () => {
-    const r = new Rig(); r.s.gold = 60; r.cmd({ t: 'build', plot: 0, tower: 'watch' }); expect(r.s.gold).toBe(10); r.cmd({ t: 'build', plot: 1, tower: 'watch' }); expect(r.s.towers.length).toBe(1); r.s.gold = 1000; r.cmd({ t: 'build', plot: 1, tower: 'pins' }); r.cmd({ t: 'build', plot: 3, tower: 'watch' }); expect(r.s.towers.length).toBe(1); r.s.gold = 10; r.cmd({ t: 'sell', plot: 0 }); expect(r.s.gold).toBe(10 + Math.round(50 * RULES.sell)); expect(r.s.towers.length).toBe(0);
+    const r = new Rig(); r.s.gold = 60; r.cmd({ t: 'build', plot: 0, tower: 'watch' }); expect(r.s.gold).toBe(10); r.cmd({ t: 'build', plot: 1, tower: 'watch' }); expect(r.s.towers.length).toBe(1); r.s.gold = 1000; r.cmd({ t: 'build', plot: 1, tower: 'pins' }); r.cmd({ t: 'build', plot: 3, tower: 'watch' }); expect(r.s.towers.length).toBe(1); r.s.gold = 10; r.cmd({ t: 'sell', plot: 0 }); expect(r.s.gold).toBe(60); expect(r.s.towers.length).toBe(0);   // second thoughts are free
+    r.cmd({ t: 'build', plot: 0, tower: 'watch' }); r.run(REGRET + 1); r.s.gold = 10; r.cmd({ t: 'sell', plot: 0 }); expect(r.s.gold).toBe(10 + Math.round(50 * RULES.sell));
   });
   it('locked towers stay locked', () => { const r = new Rig(flat(), { unlockedTowers: ['watch'] }); r.s.gold = 1000; r.cmd({ t: 'build', plot: 1, tower: 'lens' }); expect(r.s.towers.length).toBe(0); });
   it('pays for kills: some at once, the rest in coins that must be fetched', () => { const r = new Rig(); const m = r.spawn('stag', 30); r.s.gold = 0; r.sim.w.kill(m, 0); r.run(1); expect(r.s.pickups.some((p) => p.kind === 'bigcoin' || p.kind === 'coin')).toBe(true); const now = r.s.gold; expect(now).toBeGreaterThan(5); expect(now).toBeLessThan(20); const h = r.s.heroes[0]; h.x = 0; h.z = 1; r.run(2.5); expect(r.s.gold).toBeGreaterThan(now * 1.6); });

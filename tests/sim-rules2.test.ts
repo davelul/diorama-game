@@ -22,7 +22,7 @@ describe('gates', { timeout: 60000 }, () => {
     }
   });
   it('heroes and towers hold their fire until the grace is over', () => {
-    const r = new Rig(flat({ paths: [{ pts: [[-30, 0], [-10, 0], [10, 0], [30, 0]], width: 3, gate: { s: 24, w: 3 } }] })); const h = r.s.heroes[0]; h.x = h.px = -2; h.z = h.pz = 5; r.tower(1, 'watch', 3); const m = r.spawn('beetle', 18, { hp: 1e4, out: false }); let first = -1; r.run(12, () => { if (first < 0 && lost(m) > 0) first = m.e.s; }); expect(first).toBeGreaterThan(24 + m.r + GATE_GRACE - 0.01); expect(first).toBeLessThan(24 + m.r + GATE_GRACE + 4);
+    const r = new Rig(flat({ paths: [{ pts: [[-30, 0], [-10, 0], [10, 0], [30, 0]], width: 3, gate: { s: 24, w: 3, h: 2.6, style: 'test' } }] })); const h = r.s.heroes[0]; h.x = h.px = -2; h.z = h.pz = 5; r.tower(1, 'watch', 3); const m = r.spawn('beetle', 18, { hp: 1e4, out: false }); let first = -1; r.run(12, () => { if (first < 0 && lost(m) > 0) first = m.e.s; }); expect(first).toBeGreaterThan(24 + m.r + GATE_GRACE - 0.01); expect(first).toBeLessThan(24 + m.r + GATE_GRACE + 4);
   });
   it('no push carries anyone back through the opening', () => { const r = rig(); const m = r.spawn('silverfish', 9, { hp: 1e4 }); for (let i = 0; i < 60; i++) { m.push = 30; r.run(1 / 30); } expect(m.e.s).toBeGreaterThanOrEqual(m.path.gate + m.r); expect(m.inside).toBe(false); });
   it('says who is coming, from where, and when', () => {

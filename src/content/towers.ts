@@ -16,7 +16,7 @@ export interface TowerStats {
   /** seconds of stun / freeze / sleep / confusion */ stun: number;
   /** barricade or soldier health */ hp: number;
   /** attack speed bonus given to neighbours */ rate: number;
-  /** hero health per second */ heal: number;
+  /** attack speed bonus given to bows nearby */ bow: number;
   /** coins after each wave */ income: number;
   /** extra coins from pests in range (moneybox b), interest share (moneybox a) */ bonus: number;
   /** extra damage taken by pests */ brittle: number;
@@ -41,7 +41,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     desc: l('Quick pins, one pest at a time. The sensible first purchase.', 'Raske nåler, ett skadedyr om gangen. Det fornuftige førstekjøpet.'),
     air: true, ground: true, plot: 'std', unlock: 0,
     levels: [{ cost: 50, range: 10, period: 0.8, dmg: 10 }, { cost: 45, range: 10.5, period: 0.72, dmg: 16 }, { cost: 80, range: 11, period: 0.65, dmg: 22 }],
-    a: { cost: 175, range: 17, period: 1.9, dmg: 112, ap: 14, name: l("Marksman's Nest", 'Skarpskytterrede'), desc: l('One shot. Very far, very hard. Picks the largest.', 'Ett skudd. Svært langt, svært hardt. Velger den største.') },
+    a: { cost: 175, range: 13.5, period: 1.9, dmg: 112, ap: 14, name: l("Marksman's Nest", 'Skarpskytterrede'), desc: l('One shot. Very far, very hard. Picks the largest.', 'Ett skudd. Svært langt, svært hardt. Velger den største.') },
     b: { cost: 165, range: 9, period: 0.75, dmg: 15, count: 7, ap: 2, name: l('Pincushion', 'Nålepute'), desc: l('A whole fan of pins at once. Best at close quarters.', 'En hel vifte av nåler på én gang. Best på kloss hold.') },
   },
   thimble: {
@@ -62,7 +62,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   },
   lens: {
     id: 'lens', name: l('Burning Glass', 'Brennglass'), object: l("A reading glass, borrowed from the conservator's desk", 'Et leseglass, lånt fra konservatorens pult'), role: l('Beam', 'Stråle'),
-    desc: l('A beam that grows hotter the longer it holds still. Loves sunshine, sulks at night.', 'En stråle som blir varmere jo lenger den holder. Elsker sol, furter om natta.'),
+    desc: l('A beam that grows hotter the longer it holds still. Loves sunshine, sulks at night, unless it stands in the light of an improved Lamp.', 'En stråle som blir varmere jo lenger den holder. Elsker sol, furter om natta, med mindre den står i lyset fra en forbedret Lampe.'),
     air: true, ground: true, plot: 'std', unlock: 4,
     levels: [{ cost: 105, range: 9.5, dps: 16, count: 1 }, { cost: 85, range: 10, dps: 26, count: 1 }, { cost: 140, range: 10.5, dps: 42, count: 1 }],
     a: { cost: 220, range: 11, dps: 40, count: 3, name: l('Prism', 'Prisme'), desc: l('Splits the light. Three beams, three problems fewer.', 'Deler lyset. Tre stråler, tre problemer mindre.') },
@@ -94,11 +94,11 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   },
   musicbox: {
     id: 'musicbox', name: l('Music Box', 'Spilledåse'), object: l('Rosewood, a steel comb, a waltz with one note missing', 'Rosentre, en stålkam, en vals der én tone mangler'), role: l('Support', 'Støtte'),
-    desc: l('Towers nearby keep better time. Heroes nearby feel better.', 'Tårn i nærheten holder takten bedre. Helter i nærheten kommer seg.'),
+    desc: l('Towers nearby keep better time. So do bows.', 'Tårn i nærheten holder takten bedre. Det gjør buer også.'),
     air: false, ground: false, plot: 'std', unlock: 6,
-    levels: [{ cost: 80, range: 8, rate: 0.2, heal: 3 }, { cost: 65, range: 8.6, rate: 0.3, heal: 5 }, { cost: 100, range: 9.2, rate: 0.42, heal: 7 }],
-    a: { cost: 160, range: 10.5, rate: 0.7, heal: 10, name: l('Waltz', 'Vals'), desc: l('Faster still, in three-four time.', 'Enda raskere, i trefjerdedelstakt.') },
-    b: { cost: 160, range: 10.5, rate: 0.42, heal: 9, period: 6, count: 9, stun: 2.8, name: l('Lullaby', 'Vuggesang'), desc: l('Every so often a few pests lie down and sleep.', 'Med jevne mellomrom legger noen skadedyr seg ned og sover.') },
+    levels: [{ cost: 80, range: 8, rate: 0.2, bow: 0.1 }, { cost: 65, range: 8.6, rate: 0.3, bow: 0.15 }, { cost: 100, range: 9.2, rate: 0.42, bow: 0.2 }],
+    a: { cost: 160, range: 10.5, rate: 0.7, bow: 0.35, name: l('Waltz', 'Vals'), desc: l('Faster still, in three-four time.', 'Enda raskere, i trefjerdedelstakt.') },
+    b: { cost: 160, range: 10.5, rate: 0.42, bow: 0.2, period: 6, count: 9, stun: 2.8, name: l('Lullaby', 'Vuggesang'), desc: l('Every so often a few pests lie down and sleep.', 'Med jevne mellomrom legger noen skadedyr seg ned og sover.') },
   },
   moneybox: {
     id: 'moneybox', name: l('Money Box', 'Sparebøsse'), object: l('Painted tin. The key is lost, which is rather the point', 'Malt blikk. Nøkkelen er borte, og det er vel litt av poenget'), role: l('Income', 'Inntekt'),
@@ -133,7 +133,7 @@ export const HIGH_BONUS = 0.2;
 export const MONEY_FALLOFF = 0.65;
 export const INTEREST_CAP = 70;
 
-const ZERO: TowerStats = { range: 0, period: 0, dmg: 0, dps: 0, radius: 0, count: 0, slow: 1, stun: 0, hp: 0, rate: 0, heal: 0, income: 0, bonus: 0, brittle: 0, ap: 0 };
+const ZERO: TowerStats = { range: 0, period: 0, dmg: 0, dps: 0, radius: 0, count: 0, slow: 1, stun: 0, hp: 0, rate: 0, bow: 0, income: 0, bonus: 0, brittle: 0, ap: 0 };
 const cache = new Map<string, TowerStats>();
 const lvl = (type: TowerId, level: number, branch: Branch): TowerLevel => { const d = TOWERS[type]; return level >= 4 ? (branch === 'b' ? d.b : d.a) : d.levels[Math.max(0, Math.min(2, level - 1))]; };
 /** Full stat block; cached, do not mutate. */
@@ -153,8 +153,10 @@ export const upgradeListCost = (type: TowerId, level: number, branch: Branch = '
 /** What this team pays right now (perks, charms, mutators). */
 export const towerCost = (s: GameState, type: TowerId): number => Math.max(1, Math.round(buildCost(type) * costMul(s, false)));
 export const upgradeCost = (s: GameState, t: Pick<Tower, 'type' | 'level'>, branch: Branch = ''): number => (t.level >= 4 ? 0 : Math.max(1, Math.round(upgradeListCost(t.type, t.level, branch) * costMul(s, true))));
-/** Refund for selling. The full price is returned while nothing has happened since it was built. */
-export const sellValue = (s: GameState, t: Pick<Tower, 'invested' | 'builtT'>): number => Math.round(t.invested * sellShare(s));
+/** Second thoughts: a new tower goes back for its full price this many seconds, as long as nothing has been added to it. */
+export const REGRET = 12;
+/** Refund for selling. */
+export const sellValue = (s: GameState, t: Pick<Tower, 'invested' | 'builtT' | 'level'>): number => (t.level === 1 && s.time - t.builtT < REGRET ? t.invested : Math.round(t.invested * sellShare(s)));
 /** Income of all money boxes right now, as paid after the next wave. */
 export function incomeAfterWave(s: GameState): number {
   let sum = 0; for (const v of boxIncome(s)) sum += v.value; return sum;
@@ -198,7 +200,7 @@ const ROWS: Record<TowerId, Row[]> = {
   leyden: [R.dmg, R.every, count('Pests per bolt', 'Skadedyr per lyn'), R.range, R.stun],
   lavender: [{ ...R.dps, label: l('Poison per second', 'Gift per sekund') }, { ...R.dmg, label: l('Impact damage', 'Treffskade') }, R.area, R.range, { ...R.stun, label: l('Confusion', 'Forvirring') }],
   toybox: [count('Soldiers', 'Soldater'), R.hp, R.dmg, { key: 'rate', label: l('Speed for neighbours', 'Fart til naboer'), v: (s) => s.rate, fmt: plus }],
-  musicbox: [{ key: 'rate', label: l('Speed for neighbours', 'Fart til naboer'), v: (s) => s.rate, fmt: plus }, { key: 'heal', label: l('Mends heroes, per second', 'Lapper helter, per sekund'), v: (s) => s.heal, fmt: one }, { ...R.range, label: l('Earshot', 'Hørevidde') }, { ...R.stun, label: l('Sleep', 'Søvn') }],
+  musicbox: [{ key: 'rate', label: l('Speed for neighbours', 'Fart til naboer'), v: (s) => s.rate, fmt: plus }, { key: 'bow', label: l('Speed for bows', 'Fart til buer'), v: (s) => s.bow, fmt: plus }, { ...R.range, label: l('Earshot', 'Hørevidde') }, { ...R.stun, label: l('Sleep', 'Søvn') }],
   moneybox: [{ key: 'income', label: l('Coins per wave', 'Mynter per bølge'), v: (s) => s.income, fmt: whole }, { key: 'bonus', label: l('Bonus', 'Bonus'), v: (s) => s.bonus, fmt: plus }, R.range],
   pins: [R.hp, { ...R.dmg, label: l('Prick', 'Stikk') }, R.slow],
 };

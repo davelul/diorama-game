@@ -66,6 +66,7 @@ export function composeWave(roster: Roster, w: number, waveCount: number, diffic
     for (let i = 0; i < n; i++) groups.push({ enemy, count: 1, every: 1, at: at + i * (isBoss(enemy) ? 11 : 2.6), path: isFlyer(enemy) ? sky(i) : road(i), hp, elite: isBoss(enemy) ? 0 : i === 0 ? 1 : 0 });
   }
   if (mods.moths > 0) { const n = Math.max(2, Math.round((budget * mods.moths) / ENEMIES.moth.cost)); groups.push({ enemy: 'moth', count: n, every: 0.6, at: span * 0.3, path: sky(1) }); }
+  if (mods.thieves > 0 && w > 1) { const n = Math.max(1, Math.round((budget * mods.thieves) / ENEMIES.earwig.cost)); groups.push({ enemy: 'earwig', count: n, every: 1.6, at: span * 0.35, path: road(1) }); }
   if (difficulty === 'calm' && w === 1) for (const g of groups) g.every *= 1.4;
   groups.sort((a, b) => a.at - b.at);
   return { groups, theme, boss: theme === 'boss' ? roster.boss.enemy : theme === 'miniboss' ? roster.miniboss.enemy : null, hp: hpScale(w, roster.threat, difficulty, players, waveCount, mods) * (o.tune ?? 1) };

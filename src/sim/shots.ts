@@ -1,7 +1,7 @@
 /** Arrows, buttons, webs and lingering clouds. */
 import { onArrowHit } from './heroes';
 import { hurtSoldier } from './soldiers';
-import { TICK, type Mob, type Shot, type World } from './world';
+import { TICK, type Mob, type Shot, type World, type ZoneX } from './world';
 
 /** Closest distance² from point c to segment a→b, and where along it. */
 function seg(ax: number, az: number, bx: number, bz: number, cx: number, cz: number): number { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz; let t = l > 0 ? ((cx - ax) * dx + (cz - az) * dz) / l : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = ax + dx * t - cx, ez = az + dz * t - cz; return ex * ex + ez * ez; }
@@ -24,7 +24,7 @@ export function updateShots(w: World): void {
     if (near.length) {
       if (near.length > 1) near.sort((a, b) => (a.e.x - ax) ** 2 + (a.e.z - az) ** 2 - (b.e.x - ax) ** 2 - (b.e.z - az) ** 2 || a.e.id - b.e.id);
       for (const m of [...near]) {
-        if (m.dead || s.hits.includes(m.e.id)) continue; const rr = m.r + s.w; let d2 = seg(ax, az, p.x, p.z, m.e.x, m.e.z); if (d2 > rr * rr && m.segs) for (let k = 0; k < m.segs.length; k += 2) d2 = Math.min(d2, seg(ax, az, p.x, p.z, m.segs[k], m.segs[k + 1])); if (d2 > rr * rr) continue;
+        if (m.dead || s.hits.includes(m.e.id)) continue; const rr = m.r + s.w; let d2 = seg(ax, az, p.x, p.z, m.e.x, m.e.z); if (d2 > rr * rr && m.segs) for (let k = 0; k < m.segN * 2; k += 2) d2 = Math.min(d2, seg(ax, az, p.x, p.z, m.segs[k], m.segs[k + 1])); if (d2 > rr * rr) continue;
         const dy = Math.abs(p.y - m.y); if (dy > (w.isAir(m) ? 1.1 : 1.5) + m.h * 0.5 && m.e.id !== s.target) continue;
         hit = m; strike(w, s, m); if (s.ttl <= -50) break;
       }
@@ -34,7 +34,7 @@ export function updateShots(w: World): void {
   if (gone) { w.shots = w.shots.filter((s) => s.ttl > -50); w.state.projectiles = w.shots.map((s) => s.p); }
 }
 function strike(w: World, s: Shot, m: Mob): void {
-  const p = s.p, by = p.owner; s.hits.push(m.e.id); let dmg = s.dmg; if (s.hero) dmg = onArrowHit(w, s.hero, s, m, dmg); if (s.knock > 0) w.knock(m, s.knock); if (s.stun > 0) w.stun(m, s.stun, 'stun');
+  const p = s.p, by = p.owner; s.hits.push(m.e.id); let dmg = s.dmg; if (s.hero) dmg = onArrowHit(w, s.hero, s, m, dmg); if (s.knock > 0) w.knock(m, s.knock); if (s.stun > 0) w.stun(m, s.stun, 'stun'); if (s.crack > 0) { m.brittle = Math.max(m.brittleT > w.time ? m.brittle : 0, s.crack); m.brittleT = Math.max(m.brittleT, w.time + s.crackT); }
   w.damage(m, dmg, s.src, by, s.ap, p.crit);
   if (s.splash > 0) { w.blast(p.x, p.z, s.splashR, dmg * s.splash, 'blast', by, { ap: s.ap, skip: m.e.id, flat: true }); w.emit({ e: 'impact', kind: p.kind, x: m.e.x, y: m.y, z: m.e.z, r: s.splashR }); }
   if (s.pierce > 0) { s.pierce--; s.dmg *= 0.87; s.target = 0; return; }
@@ -45,12 +45,17 @@ function strike(w: World, s: Shot, m: Mob): void {
   s.ttl = -99;
 }
 
+/** Rain that keeps to the pests under it. */
+function chase(w: World, x: ZoneX): void {
+  const z = x.z; if (!x.prey || x.prey.dead || x.prey.burrow > 0) { x.prey = null; let bd = 1e9; for (const m of w.query(z.x, z.z, z.r + 4, 3)) { const d = (m.e.x - z.x) ** 2 + (m.e.z - z.z) ** 2 - (m.boss ? 40 : 0); if (d < bd) { bd = d; x.prey = m; } } }
+  const m = x.prey; if (!m) return; const dx = m.e.x - z.x, dz = m.e.z - z.z, d = Math.hypot(dx, dz), v = Math.min(d, x.chase * TICK); if (d > 0.01) { z.x += (dx / d) * v; z.z += (dz / d) * v; }
+}
 export function updateZones(w: World): void {
   const s = w.state; let gone = false;
   for (const x of w.zones) {
-    const z = x.z; if (x.follow) { z.x = x.follow.x; z.z = x.follow.z; } z.t += TICK; if (z.t >= z.dur) { gone = true; continue; } x.tick -= TICK; const beat = x.tick <= 0;
+    const z = x.z; if (x.follow) { z.x = x.follow.x; z.z = x.follow.z; } if (x.chase > 0) chase(w, x); if (x.boost > 0) for (const t of w.towers) if ((t.t.x - z.x) ** 2 + (t.t.z - z.z) ** 2 < x.boostR ** 2) { t.key = Math.max(t.keyT > w.time ? t.key : 0, x.boost); t.keyT = Math.max(t.keyT, w.time + 0.2); } z.t += TICK; if (z.t >= z.dur) { gone = true; continue; } x.tick -= TICK; const beat = x.tick <= 0;
     switch (z.kind) {
-      case 'fire': if (beat) { x.tick = 0.25; for (const m of [...w.query(z.x, z.z, z.r, 3)]) if (!w.isAir(m)) { w.damage(m, x.dps * 0.25, 'fire', x.by, 0, false, true); w.burn(m, x.dps * 0.25, 1.2, x.by); } } break;
+      case 'fire': if (beat) { x.tick = 0.25; for (const m of [...w.query(z.x, z.z, z.r, 3)]) if (!w.isAir(m)) { if (x.slow < 1) w.slow(m, x.slow, 0.4); w.damage(m, x.dps * 0.25, 'fire', x.by, 0, false, true); w.burn(m, x.dps * 0.25, 1.2, x.by); } } break;
       case 'smoke': if (beat) { x.tick = 0.2; for (const m of w.query(z.x, z.z, z.r, 3)) w.poison(m, x.dps, 1.6, x.by); } break;
       case 'drowsy': if (beat) { x.tick = 0.2; for (const m of w.query(z.x, z.z, z.r, 3)) { w.poison(m, x.dps, 1.6, x.by); m.expose += 0.2; if (m.boss) w.slow(m, 0.6, 0.5); else if (m.expose > 0.7 && w.confuse(m, x.mul)) m.expose = 0; } } break;
       case 'rainarrows': if (beat) { x.tick = 0.26; for (const m of [...w.query(z.x, z.z, z.r, 3)]) { w.slow(m, x.slow, 0.6); w.damage(m, x.dps, 'arrow', x.by, 2); } for (let i = 0; i < 2; i++) { const a = w.rng.range(0, 6.283), d = Math.sqrt(w.rng.next()) * z.r, ix = z.x + Math.sin(a) * d, iz = z.z + Math.cos(a) * d; w.emit({ e: 'impact', kind: 'rainarrow', x: ix, y: w.ground(ix, iz), z: iz, r: 0 }); } } break;

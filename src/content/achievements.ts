@@ -1,6 +1,7 @@
 import type { L } from '@/core/i18n';
 import type { EnemyId, HeroId } from '@/sim/types';
 import type { Profile, RunSummary } from './progress';
+import { CHARMS } from './charms';
 import { ENEMIES } from './enemies';
 import { l } from './text';
 
@@ -38,5 +39,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'endless35', icon: 'moon', name: l('Night Watchman', 'Nattevakt'), desc: l('Reach wave 35 in Endless.', 'Nå bølge 35 i Endeløs.'), test: (r) => r.mode === 'endless' && r.wave >= 35 },
   { id: 'company', icon: 'friends', name: l('Good Company', 'Godt selskap'), desc: l('Win with friends.', 'Vinn sammen med venner.'), test: (r) => r.won && r.players > 1 },
   { id: 'firstaid', icon: 'glue', name: l('Wood Glue', 'Trelim'), desc: l('Shake thirty jammed towers free.', 'Løsne tretti tårn som har satt seg fast.'), test: (_, p) => p.freed >= 30, progress: (p) => frac(p.freed, 30) },
+  { id: 'greatlens', icon: 'greatlens', name: l('Lighthouse Keeper', 'Fyrvokter'), desc: l('Win with all three improvements on the Lamp.', 'Vinn med alle tre forbedringene på Lampen.'), test: (r) => r.won && r.lampLevel >= 3 },
+  { id: 'evolved', icon: 'figures', name: l('Old Dog, New Tricks', 'Gammel hund, nye triks'), desc: l('Win holding a new form of both abilities.', 'Vinn med en ny form av begge evnene.'), test: (r) => r.won && r.charms.some((c) => CHARMS[c]?.evo === 'q') && r.charms.some((c) => CHARMS[c]?.evo === 'r') },
+  { id: 'partners', icon: 'baton', name: l('House Band', 'Husorkester'), desc: l('Win with two partnerships between towers.', 'Vinn med to samarbeid mellom tårn.'), test: (r) => r.won && r.charms.filter((c) => CHARMS[c]?.kind === 'partner').length >= 2 },
+  { id: 'oil100', icon: 'oil', name: l('Every Drop', 'Hver dråpe'), desc: l('Mend the Lamp by a hundred with oil you fetched.', 'Lapp Lampen med hundre i alt, med olje du har hentet.'), test: (_, p) => p.oil >= 100, progress: (p) => frac(p.oil, 100) },
+  { id: 'secondwind', icon: 'candle', name: l('Not Today', 'Ikke i dag'), desc: l('Win after the Great Lens has blazed up.', 'Vinn etter at Den store linsen har blusset opp.'), secret: true, test: (r) => r.won && r.lampLevel >= 3 && r.flared },
   { id: 'daily7', icon: 'calendar', name: l('Regular Visitor', 'Fast gjest'), desc: l('Play seven Daily Specimens.', 'Spill sju dagens eksemplar.'), test: (_, p) => Object.keys(p.daily).length >= 7, progress: (p) => frac(Object.keys(p.daily).length, 7) },
 ];

@@ -20,5 +20,5 @@ export const RULES = {
 export const costMul = (s: GameState, upgrade: boolean): number => (upgrade ? s.prices.upgrade : s.prices.build);
 export const sellShare = (s: GameState): number => s.prices.sell;
 /** Gold you get for starting the wave now. */
-export const earlyBonus = (s: GameState): number => (s.phase === 'build' && s.buildT > 0.5 && !s.draft ? Math.round(s.buildT * RULES.earlyPerSec) : 0);
+export const earlyBonus = (s: GameState): number => (s.phase === 'build' && s.buildT > 0.5 && !s.draft ? Math.round(s.buildT * RULES.earlyPerSec * (s.prices.early ?? 1)) : 0);
 export const starsFor = (lampHp: number, lampMaxHp: number): number => (lampHp <= 0 ? 0 : lampHp >= lampMaxHp - 0.5 ? 3 : lampHp >= lampMaxHp * RULES.star2 ? 2 : 1);

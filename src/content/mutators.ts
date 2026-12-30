@@ -9,9 +9,9 @@ export interface MutatorMods {
   heroDmg: number; heroSpeed: number; heroRate: number; towerDmg: number; towerCost: number;
   /** every tower makes the next this much dearer */ inflation: number;
   lampHp: number; draftEvery: number; /** the day starts here */ dayStart: number;
-  /** extra share of flyers */ moths: number; elite: number; sell: number; buildTime: number;
+  /** extra share of flyers */ moths: number; /** extra share of thieves */ thieves: number; elite: number; sell: number; buildTime: number;
 }
-export const NO_MODS: MutatorMods = { hp: 1, count: 1, speed: 1, armour: 0, bounty: 1, scale: 1, heroDmg: 1, heroSpeed: 1, heroRate: 1, towerDmg: 1, towerCost: 1, inflation: 0, lampHp: 1, draftEvery: 0, dayStart: 0, moths: 0, elite: 0, sell: 0, buildTime: 1 };
+export const NO_MODS: MutatorMods = { hp: 1, count: 1, speed: 1, armour: 0, bounty: 1, scale: 1, heroDmg: 1, heroSpeed: 1, heroRate: 1, towerDmg: 1, towerCost: 1, inflation: 0, lampHp: 1, draftEvery: 0, dayStart: 0, moths: 0, thieves: 0, elite: 0, sell: 0, buildTime: 1 };
 export interface MutatorDef { id: string; name: L; desc: L; /** makes it harder (1), easier (-1) or just odd (0) */ mood: -1 | 0 | 1; m: Partial<MutatorMods>; not?: string[] }
 const LIST: MutatorDef[] = [
   { id: 'haste', name: l('Late for Dinner', 'Sent ute til middag'), desc: l('Pests are a third faster and a fifth weaker.', 'Skadedyrene er en tredel raskere og en femdel svakere.'), mood: 1, m: { speed: 1.32, hp: 0.8 } },
@@ -19,6 +19,7 @@ const LIST: MutatorDef[] = [
   { id: 'longnight', name: l('The Long Night', 'Den lange natta'), desc: l('It is already dark. Burning Glasses sulk, pests pay better.', 'Det er allerede mørkt. Brennglassene furter, men skadedyrene betaler bedre.'), mood: 0, m: { dayStart: 0.66, bounty: 1.2 } },
   { id: 'cheapbrass', name: l('Brass Sale', 'Messingsalg'), desc: l('Towers cost a fifth less. Nobody wants them back.', 'Tårn koster en femdel mindre. Ingen vil ha dem tilbake.'), mood: -1, m: { towerCost: 0.8, sell: -0.45 } },
   { id: 'openwindow', name: l('Open Window', 'Åpent vindu'), desc: l('Somebody left it open. Every wave brings moths.', 'Noen har glemt å lukke det. Hver bølge har med seg møll.'), mood: 1, m: { moths: 0.3 } },
+  { id: 'lightfingers', name: l('Light Fingers', 'Lange fingre'), desc: l('Every wave brings thieves. Coins are worth more, while you still have them.', 'Hver bølge har med seg tyver. Myntene er mer verdt, så lenge du har dem.'), mood: 1, m: { thieves: 0.22, bounty: 1.2 } },
   { id: 'thinglass', name: l('Thin Glass', 'Tynt glass'), desc: l('The Lamp has half its health. Coins are worth more.', 'Lampen har halv helse. Myntene er mer verdt.'), mood: 1, m: { lampHp: 0.5, bounty: 1.25 } },
   { id: 'magnifier', name: l('Magnifying Glass', 'Forstørrelsesglass'), desc: l('Half as many pests, all of them far too large.', 'Halvparten så mange skadedyr, og alle er altfor store.'), mood: 0, m: { count: 0.52, hp: 2, scale: 1.35, bounty: 1.95, speed: 0.92 }, not: ['fullhouse'] },
   { id: 'fullhouse', name: l('Full House', 'Fullt hus'), desc: l('Far more pests, each of them rather frail.', 'Langt flere skadedyr, alle nokså skrøpelige.'), mood: 0, m: { count: 1.75, hp: 0.6, bounty: 0.6, scale: 0.88 }, not: ['magnifier'] },
@@ -36,7 +37,7 @@ export function mutatorMods(ids: readonly string[]): MutatorMods {
   const o: MutatorMods = { ...NO_MODS };
   for (const id of ids) {
     const m = MUTATORS[id]?.m; if (!m) continue;
-    for (const k of Object.keys(m) as (keyof MutatorMods)[]) { const v = m[k]!; if (k === 'armour' || k === 'inflation' || k === 'moths' || k === 'elite' || k === 'sell') o[k] += v; else if (k === 'dayStart' || k === 'draftEvery') o[k] = v; else o[k] *= v; }
+    for (const k of Object.keys(m) as (keyof MutatorMods)[]) { const v = m[k]!; if (k === 'armour' || k === 'inflation' || k === 'moths' || k === 'thieves' || k === 'elite' || k === 'sell') o[k] += v; else if (k === 'dayStart' || k === 'draftEvery') o[k] = v; else o[k] *= v; }
   }
   return o;
 }

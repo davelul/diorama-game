@@ -2,7 +2,7 @@
  * VITRINE's rules. Pure, deterministic, no DOM and no three.js.
  * `new Sim(setup, def)`, then `step(inputs, commands)` thirty times a second. `state` is plain data for view, UI, audio and net.
  */
-import { CHARM_IDS, CHARMS, charmCount, rarityOdds } from '@/content/charms';
+import { CHARM_IDS, CHARMS, charmFits, EVO_ROUND, rarityOdds } from '@/content/charms';
 import { ENEMIES } from '@/content/enemies';
 import { tuneOf } from '@/content/rosters';
 import { RULES, starsFor, earlyBonus } from '@/content/rules';
@@ -41,7 +41,7 @@ export class Sim {
     const s: GameState = (this.state = {
       tick: 0, time: 0, levelId: def.id, mode: setup.mode, difficulty: setup.difficulty, seed: setup.seed, mutators: [...setup.mutators],
       phase: 'build', wave: 1, waves: endless ? 9999 : def.waveCount, buildT: setup.patient ? -1 : RULES.firstBuild, ready: [], day: w.mut.dayStart, gold: Math.round(def.startGold + w.team.gold), goldEarned: 0,
-      lampHp: lamp, lampMaxHp: lamp, lampHitT: -99, lampShield: 0, lamp: { level: 0, poured: 0, cost: 0, r: 0, spare: false }, gates: this.gates.list(), dim: 0, plots: def.plots.map(() => ({ want: '', branch: '', up: false, poured: 0, cost: 0 })), prices: { build: 1, upgrade: 1, sell: RULES.sell, lamp: 1 },
+      lampHp: lamp, lampMaxHp: lamp, lampHitT: -99, lampShield: 0, lamp: { level: 0, poured: 0, cost: 0, r: 0, spare: false }, gates: this.gates.list(), dim: 0, plots: def.plots.map(() => ({ want: '', branch: '', up: false, poured: 0, cost: 0 })), prices: { build: 1, upgrade: 1, sell: RULES.sell, lamp: 1, early: 1 },
       heroes: [], enemies: [], towers: [], projectiles: [], pickups: [], soldiers: [], zones: [], mechs: def.mechs.map((m) => ({ id: m.id, cd: m.kind === 'periodic' ? m.cd * 0.6 : 0, cdMax: m.cd, warnT: 0, activeT: 0, uses: 0 })),
       draft: null, waveLeft: 0, waveSize: 0, canCall: false, bossId: 0, nextWave: [], speed: 1, unlocked: [...(setup.unlockedTowers ?? TOWER_IDS)], stars: 0, score: 0,
       stats: { kills: 0, leaked: 0, built: 0, time: 0, byType: {}, perfect: 0, lampDmg: 0, lampBy: {}, bosses: 0, elites: 0, sold: 0, early: 0, mechs: 0, spent: 0, stolen: 0, freed: 0, oil: 0 },
@@ -55,7 +55,7 @@ export class Sim {
     const w = this.w, s = this.state, i = s.heroes.length, sp = this.spawnPoint(i); const perks = [...p.perks]; const m = heroMods(p.hero, [], perks);
     const h: Hero = { id: i, playerId: p.playerId, name: p.name, hero: p.hero, color: p.color, x: sp.x, z: sp.z, px: sp.x, pz: sp.z, dir: 0, pdir: 0, aim: 0, moving: 0, state: 'alive', shotT: -9, shotPeriod: 0.6, targetId: 0, range: m.range, dashT: 0, dashCd: 0, dashCdMax: m.dash, qCd: 0, qCdMax: 10, rCharge: m.startCharge, flags: 0, charms: [], nearPlot: -1, nearMech: -1, nearLamp: false, pourP: 0, kills: 0, damage: 0, coins: 0, built: 0, freed: 0, oil: 0, speed: m.speed, dashDir: 0, dashV: 0, stillT: 0, rerolls: 0 };
     s.heroes.push(h); s.ready.push(false);
-    w.heroes.push({ h, perks, m, cd: 0, crane: 0, hasteT: -1, haste: 0, dashEnd: -99, walked: 0, charged: false, shots: 0, bigReady: false, latch: false, mechRate: 1, aura: 0, deniedT: -1, strike: null, pourAcc: 0, pourEv: 0, qx: 0, qz: 0, input: undefined });
+    w.heroes.push({ h, perks, m, cd: 0, crane: 0, hasteT: -1, haste: 0, dashEnd: -99, walked: 0, charged: false, shots: 0, bigReady: false, latch: false, mechRate: 1, aura: 0, deniedT: -1, strike: null, again: false, pourAcc: 0, pourEv: 0, qx: 0, qz: 0, input: undefined });
     this.reteam(); return i;
   }
   private spawnPoint(i: number): { x: number; z: number } { const o = [[0, 0], [1.5, 0.4], [-1.5, 0.4], [0, 1.6]][i % 4]; return { x: this.def.spawn.x + o[0], z: this.def.spawn.z + o[1] }; }
@@ -70,7 +70,7 @@ export class Sim {
   private reteam(): void {
     const w = this.w; w.team = teamMods(this.active().map((x) => ({ charms: x.h.charms, perks: x.perks }))); this.reprice(); for (const t of w.towers) if (t.t.type === 'pins') refresh(w, t);
   }
-  private reprice(): void { const s = this.state, w = this.w, inf = 1 + w.mut.inflation * s.towers.length; s.prices.build = w.team.build * w.mut.towerCost * inf; s.prices.upgrade = w.team.upgrade * w.mut.towerCost * inf; s.prices.sell = clamp(w.team.sell + w.mut.sell, 0.1, 1); s.prices.lamp = w.team.lampCost * w.mut.towerCost; s.lamp.cost = lampCost(s); }
+  private reprice(): void { const s = this.state, w = this.w, inf = 1 + w.mut.inflation * s.towers.length; s.prices.build = w.team.build * w.mut.towerCost * inf; s.prices.upgrade = w.team.upgrade * w.mut.towerCost * inf; s.prices.sell = clamp(w.team.sell + w.mut.sell, 0.1, 1); s.prices.lamp = w.team.lampCost * w.mut.towerCost; s.prices.early = w.team.early; s.lamp.cost = lampCost(s); }
 
   // ---------- the tick ----------
   step(inputs: (MoveInput | undefined)[], cmds: SlotCommand[]): SimEvent[] {
@@ -202,7 +202,7 @@ export class Sim {
   /** `call`: the next wave is wanted while the last few of this one are still walking. */
   private waveClear(call = false): void {
     const s = this.state, w = this.w, W = s.wave; const perfect = s.stats.lampDmg <= this.lampAtStart + 1e-6; if (perfect) s.stats.perfect++;
-    const bonus = Math.round((RULES.clearBase + RULES.clearPer * Math.min(W, 20) + (perfect ? RULES.perfect : 0)) * w.diff.gold * (1 + 0.25 * (this.active().length - 1))); s.gold += bonus; s.goldEarned += bonus; s.score += (40 * W + (perfect ? 100 : 0)) * w.diff.score; w.emit({ e: 'waveclear', wave: W, bonus, perfect });
+    const bonus = Math.round((RULES.clearBase + RULES.clearPer * Math.min(W, 20) + (perfect ? RULES.perfect + w.team.stakes : 0)) * (w.team.stakes > 0 && !perfect ? 0 : 1) * w.diff.gold * (1 + 0.25 * (this.active().length - 1))); s.gold += bonus; s.goldEarned += bonus; s.score += (40 * W + (perfect ? 100 : 0)) * w.diff.score; w.emit({ e: 'waveclear', wave: W, bonus, perfect });
     for (const { tower, value } of boxIncome(s)) { s.gold += value; s.goldEarned += value; w.emit({ e: 'income', tower: tower.id, value }); }
     mendLamp(w, w.team.lampHeal);
     for (const t of w.towers) if (t.t.type === 'pins') t.t.hp = t.t.maxHp; if (!call) for (const z of w.zones) if (z.z.dur < 1e5) z.z.dur = Math.min(z.z.dur, z.z.t + 1.5); w.dimT = -1; s.lampShield = 0;
@@ -222,16 +222,19 @@ export class Sim {
   }
   private rerollPrice(x: HeroX): number { const k = x.h.rerolls - x.m.freeRerolls; return k < 0 ? 0 : RULES.rerollCost + RULES.rerollStep * k; }
   private deal(x: HeroX, avoid: readonly string[] = []): string[] {
-    const r = this.w.rng, odds = rarityOdds(this.rounds, x.m.luck), out: string[] = []; const ok = (id: string): boolean => { const c = CHARMS[id]; return !out.includes(id) && charmCount(x.h.charms, id) < c.max && (!c.heroes || c.heroes.includes(x.h.hero)); };
-    for (let i = 0; i < x.m.options; i++) {
-      let rar = r.next(); let want = rar < odds[2] ? 2 : rar < odds[2] + odds[1] ? 1 : 0; let pool: string[] = []; for (let k = 0; k < 4 && !pool.length; k++) { pool = CHARM_IDS.filter((id) => CHARMS[id].rarity === want && ok(id) && !avoid.includes(id)); if (!pool.length) want = (want + 2) % 3; } if (!pool.length) pool = CHARM_IDS.filter(ok); if (!pool.length) break; void rar;
-      let sum = 0; const wt = pool.map((id) => { const c = CHARMS[id]; const synergy = x.h.charms.some((o) => CHARMS[o]?.tags.some((t) => t !== 'bow' && c.tags.includes(t))) ? 1.35 : 1; const v = (c.bias?.[x.h.hero] ?? 1) * synergy; sum += v; return v; }); rar = r.next() * sum; let k = 0; while (k < pool.length - 1 && (rar -= wt[k]) > 0) k++; out.push(pool[k]);
-    } return out;
+    const s = this.state, r = this.w.rng, odds = rarityOdds(this.rounds, x.m.luck), out: string[] = [], slot = x.h.id; const ok = (id: string): boolean => !out.includes(id) && !CHARMS[id].not?.some((n) => out.includes(n) && !CHARMS[id].evo) && charmFits(id, s, slot);
+    const draw = (pool: string[]): string => { let sum = 0; const wt = pool.map((id) => { const c = CHARMS[id]; const synergy = x.h.charms.some((o) => CHARMS[o]?.tags.some((t) => t !== 'bow' && c.tags.includes(t))) ? 1.35 : 1; const v = (c.bias?.[x.h.hero] ?? 1) * synergy * (c.kind === 'partner' ? 1.6 : 1); sum += v; return v; }); let q = r.next() * sum, k = 0; while (k < pool.length - 1 && (q -= wt[k]) > 0) k++; return pool[k]; };
+    // one card is a new form of an ability, when its turn has come
+    for (const k of ['q', 'r'] as const) if (!out.length && this.rounds >= EVO_ROUND[k]) { const l = CHARM_IDS.filter((id) => CHARMS[id].evo === k && ok(id)); if (l.length) { const f = l.filter((id) => !avoid.includes(id)); out.push(draw(f.length ? f : l)); } }
+    while (out.length < x.m.options) {
+      const rar = r.next(); let want = rar < odds[2] ? 2 : rar < odds[2] + odds[1] ? 1 : 0, pool: string[] = []; const all = CHARM_IDS.filter((id) => !CHARMS[id].evo && ok(id)); for (let k = 0; k < 4 && !pool.length; k++) { pool = all.filter((id) => CHARMS[id].rarity === want && !avoid.includes(id)); if (!pool.length) want = (want + 2) % 3; } if (!pool.length) pool = all; if (!pool.length) break; out.push(draw(pool));
+    }
+    for (let i = out.length - 1; i > 0; i--) { const j = r.int(0, i); [out[i], out[j]] = [out[j], out[i]]; } return out;
   }
   private draftTick(): void { const d = this.state.draft!; if (d.t > 0) d.t = Math.max(0, d.t - TICK); if (d.t === 0) for (let i = 0; i < d.picked.length; i++) if (d.picked[i] === null) this.pick(i, d.options[i][0] ?? ''); if (d.picked.every((p) => p !== null)) this.state.draft = null; }
   private pick(slot: number, id: string): void { const d = this.state.draft, x = this.w.heroes[slot]; if (!d || !x || d.picked[slot] !== null) return; if (id && !d.options[slot].includes(id)) return; d.picked[slot] = id; if (id) this.give(x, id); }
   private give(x: HeroX, id: string): void {
-    const h = x.h, w = this.w; h.charms.push(id); x.m = heroMods(h.hero, h.charms, x.perks); this.reteam(); this.plotCosts(); w.emit({ e: 'charm', by: h.id, id });
+    const h = x.h, w = this.w; h.charms.push(id); x.m = heroMods(h.hero, h.charms, x.perks); if (id === 'advance') { const g = CHARMS.advance.v.gold; w.bank(g, h.x, h.z, 'bigcoin', h.id); } this.reteam(); const st = LAMP_STEPS[w.state.lamp.level - 1]; if (st) w.state.lamp.r = st.r * w.team.lampLight; this.plotCosts(); w.emit({ e: 'charm', by: h.id, id });
   }
   private reroll(slot: number): void { const s = this.state, d = s.draft, x = this.w.heroes[slot]; if (!d || !x || d.picked[slot] !== null) return; const p = d.price[slot]; if (p < 0 || s.gold < p) { this.denied(x, 'gold'); return; } s.gold -= p; s.stats.spent += p; x.h.rerolls++; const old = d.options[slot]; d.options[slot] = this.deal(x, old); d.price[slot] = this.rerollPrice(x); if (d.t >= 0) d.t = Math.max(d.t, 15); }
 
@@ -271,11 +274,13 @@ export class Sim {
   private onKill(m: Mob, by: number): void {
     const s = this.state, w = this.w, e = m.e; w.flushDot(m); w.emit({ e: 'die', id: e.id, type: e.type, x: e.x, y: w.ground(e.x, e.z) + Math.max(0, e.alt), z: e.z, dir: e.dir, scale: e.scale, by });
     s.stats.kills++; s.stats.byType[e.type] = (s.stats.byType[e.type] ?? 0) + 1; if (m.elite) s.stats.elites++; s.score += m.d.cost * 10 * (m.elite ? 3 : 1) * w.diff.score; if (by >= 0 && by < 100) { const h = w.heroes[by]; if (h) h.h.kills++; } else { const t = w.towerOf(by); if (t) t.t.kills++; }
-    let v = m.bounty * w.diff.gold * w.mut.bounty; let mag = 0; for (const t of w.towers) if (t.t.type === 'moneybox' && t.st.range > 0 && (t.t.x - e.x) ** 2 + (t.t.z - e.z) ** 2 < t.range * t.range) mag = Math.max(mag, t.st.bonus); v *= 1 + mag;
+    let v = m.bounty * w.diff.gold * w.mut.bounty * w.team.bounty; if (w.team.toll > 0 && w.towers.some((t) => t.t.type === 'pins' && (t.t.x - e.x) ** 2 + (t.t.z - e.z) ** 2 < w.team.tollR ** 2)) v *= 1 + w.team.toll; let mag = 0; for (const t of w.towers) if (t.t.type === 'moneybox' && t.st.range > 0 && (t.t.x - e.x) ** 2 + (t.t.z - e.z) ** 2 < t.range * t.range) mag = Math.max(mag, t.st.bonus); v *= 1 + mag;
     // part of it goes straight into the purse, the rest has to be fetched before a thief does
-    this.coinHalf += v * RULES.atOnce; const now = Math.floor(this.coinHalf); this.coinHalf -= now; w.bank(now, e.x, e.z, 'coin', -1); w.dropCoins(e.x, e.z, v * (1 - RULES.atOnce) + m.bag, m.boss ? 3.2 : m.elite ? 1.6 : 0.7);
-    for (const x of w.heroes) { if (x.h.state !== 'alive') continue; const near = (x.h.x - e.x) ** 2 + (x.h.z - e.z) ** 2 < 15 * 15; if (near || by === x.h.id) x.h.rCharge = Math.min(1, x.h.rCharge + Math.min(0.08, 0.0042 * m.d.cost) * x.m.ult); if (by === x.h.id && x.m.gild > 0 && w.rng.chance(x.m.gild)) w.pickup('bigcoin', e.x, e.z, x.m.gildValue, 0.6); }
-    if (m.elite || m.boss) w.pickup('spark', e.x, e.z, 1, 1); if (s.lampHp < s.lampMaxHp && (m.elite || m.boss || w.rng.chance(RULES.oilOdds * m.d.cost))) w.pickup('oil', e.x, e.z, m.boss ? RULES.oil * 5 : m.elite ? RULES.oil * 2 : RULES.oil, 0.8);
+    const atOnce = RULES.atOnce * w.team.atOnce; this.coinHalf += v * atOnce; const now = Math.floor(this.coinHalf); this.coinHalf -= now; w.bank(now, e.x, e.z, 'coin', -1); w.dropCoins(e.x, e.z, v * (1 - atOnce) + m.bag, m.boss ? 3.2 : m.elite ? 1.6 : 0.7);
+    for (const x of w.heroes) { if (x.h.state !== 'alive') continue; const near = (x.h.x - e.x) ** 2 + (x.h.z - e.z) ** 2 < 15 * 15; if (near || by === x.h.id) x.h.rCharge = Math.min(1, x.h.rCharge + Math.min(0.08, 0.0042 * m.d.cost) * x.m.ult); }
+    if (w.team.gild > 0 && w.rng.chance(w.team.gild)) w.pickup('bigcoin', e.x, e.z, w.team.gildValue, 0.6);
+    if (m.tinderT > w.time) { const { x: tx, z: tz } = e, d = m.tinder, hb = m.tinderBy, r = CHARMS.midsummer.v.r; w.after(0.12, () => { w.emit({ e: 'charmfx', by: hb, id: 'midsummer', x: tx, z: tz, r }); w.blast(tx, tz, r, d, 'fire', hb, { ap: 4 }); }); }
+    if (m.elite || m.boss) w.pickup('spark', e.x, e.z, 1, 1); if ((s.lampHp < s.lampMaxHp || w.team.oilAlways) && (m.elite || m.boss || w.rng.chance(RULES.oilOdds * w.team.oilOdds * m.d.cost))) w.pickup('oil', e.x, e.z, m.boss ? RULES.oil * 5 : m.elite ? RULES.oil * 2 : RULES.oil, 0.8);
     if (m.d.id === 'dustbunny') { w.emit({ e: 'split', x: e.x, z: e.z }); for (let i = 0; i < 3; i++) { const k = w.spawn('dustling', e.path, Math.max(0.1, e.s + (i - 1) * 0.5), { hp: m.hpMul * (m.elite ? 1.6 : 1), lane: e.lane, out: true }); k.laneT = clamp(e.lane + (i - 1) * 1.1, -1.4, 1.4); k.kb = 0.4 * i; } }
     if (m.d.id === 'mold') w.addZone('spore', e.x, e.z, 2.8 * e.scale, 5.5, -1);
     if (m.boss) { s.stats.bosses++; s.score += 500 * w.diff.score; w.dimT = Math.min(w.dimT, w.time); if (!w.mobs.some((o) => o !== m && !o.dead && o.boss) && s.phase === 'wave' && s.wave % this.def.waveCount !== 0) this.bonus = true; }
@@ -295,7 +300,7 @@ export class Sim {
   }
   private coinBits: number[] = [];
   private collect(x: HeroX, kind: GameState['pickups'][0]['kind'], value: number, px: number, pz: number): void {
-    const w = this.w, h = x.h; if (kind === 'oil') { const v = mendLamp(w, value, h.id); h.oil += v; w.state.stats.oil += v; w.emit({ e: 'pickup', kind, x: px, z: pz, value: Math.round(v), by: h.id }); return; } if (kind === 'spark') { h.rCharge = Math.min(1, h.rCharge + 0.12); w.emit({ e: 'pickup', kind, x: px, z: pz, value: 1, by: h.id }); return; }
+    const w = this.w, h = x.h; if (kind === 'oil') { const v = mendLamp(w, value, h.id); h.oil += v; w.state.stats.oil += v; if (x.m.oil > 0) h.rCharge = Math.min(1, h.rCharge + x.m.oil); w.emit({ e: 'pickup', kind, x: px, z: pz, value: Math.round(v), by: h.id }); return; } if (kind === 'spark') { h.rCharge = Math.min(1, h.rCharge + 0.12); w.emit({ e: 'pickup', kind, x: px, z: pz, value: 1, by: h.id }); return; }
     const extra = (this.coinBits[h.id] ?? 0) + value * x.m.coin, k = Math.floor(extra); this.coinBits[h.id] = extra - k; w.bank(value + k, px, pz, kind, h.id); hotPenny(w, x);
   }
   private sweep(): void { const s = this.state, w = this.w; if (!w.mobs.some((m) => m.dead)) return; for (const m of w.mobs) if (m.dead) w.byId.delete(m.e.id); w.mobs = w.mobs.filter((m) => !m.dead); s.enemies = w.mobs.map((m) => m.e); }

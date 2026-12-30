@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * Balance bench: bots play whole runs in parallel worker threads; prints win rate, stars, lamp, gold, damage shares.
- *   node tools/balance.mjs [--levels 1-12 | cove,mill] [--diff calm,proper,infestation] [--bots competent,mediocre] [--seeds 8]
+ *   node tools/balance.mjs [--levels 1-12 | cove,mill] [--diff calm,proper,infestation] [--bots competent,mediocre,passive] [--seeds 8]
  *     [--heroes linnea,tinn] [--players 1..4] [--mode campaign|endless] [--perks auto|none|all] [--mut haste,solo]
  *     [--only watch,pins|none] [--ban leyden] [--fav lens:5]   restrict or bias what the bots build     [--alltowers]
+ *     [--lamp 0]  how keen the bots are on the Lamp's steps   [--value charms|perks|id,id [--tune 1.5]]  what single upgrades are worth: the same runs with and without
  *     [--waves] [--towers] [--hero] [--charms]   extra tables    [--noearly]   [--threads 3]   [--json out.json]
  *     [--range [--gold 1800]]  firing range: strength of every tower at equal cost
  *     [--lint]  how much of every road and air route heroes and towers can reach on the real layouts

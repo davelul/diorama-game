@@ -34,7 +34,7 @@ export const ABILITY = {
   strike: { reach: 7.5, mul: 2.2, fireR: 1.35, fireDur: 4, fireMul: 0.95 },
   bonfire: { r: 7, mul: 9, burnMul: 1.4, fireR: 3.2, fireDur: 5 },
   stitch: { n: 6, r: 11, dur: 5, share: 0.45, slow: 0.5, mul: 1.1 },
-  patchwork: { lampHeal: 6, lampShield: 20, dur: 8, haste: 0.4 },
+  patchwork: { lampHeal: 5, lampShield: 20, dur: 8, haste: 0.4 },
 } as const;
 /** Steady aim: stand still this long for this much more fire rate. */
 export const STEADY = { t: 0.4, rate: 0.35 };

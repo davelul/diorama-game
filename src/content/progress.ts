@@ -5,6 +5,7 @@ import { HEROES } from './heroes';
 import { towersAfter } from './towers';
 import { DIFFICULTIES } from './difficulty';
 import { ACHIEVEMENTS } from './achievements';
+import { mendPerks, perksCost } from './workbench';
 
 export const CABINET: LevelId[] = ['cove', 'mill', 'stave', 'aurora', 'garden', 'temple', 'oasis', 'raincity', 'forge', 'aquarium', 'clouds', 'workshop'];
 export interface LevelRecord { stars: Partial<Record<Difficulty, number>>; endlessWave: number; endlessScore: number; best: number }
@@ -21,7 +22,7 @@ export const emptyProfile = (): Profile => ({ levels: {}, kills: {}, perks: [], 
 /** One player's view of a finished run. Build it with `summarise` on phase victory/defeat (or when leaving an endless run). */
 export interface RunSummary {
   levelId: LevelId; mode: GameMode; difficulty: Difficulty; won: boolean; stars: number; score: number; wave: number; time: number;
-  hero: HeroId; charms: string[]; players: number; level: number; freed: number; oil: number; stolen: number; lampLevel: number; kills: number; heroDamage: number; towerDamage: number;
+  hero: HeroId; charms: string[]; players: number; level: number; freed: number; oil: number; stolen: number; lampLevel: number; /** the spare flame was needed */ flared: boolean; kills: number; heroDamage: number; towerDamage: number;
   byType: Partial<Record<EnemyId, number>>; perfect: number; lampDmg: number; lampHp: number; bosses: number; elites: number; early: number; mechs: number; built: number; sold: number;
   coins: number; goldLeft: number; towers: { type: TowerId; level: number; branch: string }[]; mutators: string[]; date?: string;
 }
@@ -29,7 +30,7 @@ export function summarise(s: GameState, slot = 0, date?: string): RunSummary {
   const h = s.heroes[slot] ?? s.heroes[0]; const won = s.phase === 'victory';
   return {
     levelId: s.levelId, mode: s.mode, difficulty: s.difficulty, won, stars: won && s.mode === 'campaign' ? s.stars : 0, score: s.score, wave: s.wave, time: s.stats.time,
-    hero: h.hero, charms: [...h.charms], players: s.heroes.filter((q) => q.state !== 'gone').length, level: CABINET.indexOf(s.levelId) + 1, freed: h.freed, oil: h.oil, stolen: s.stats.stolen, lampLevel: s.lamp.level, kills: s.stats.kills,
+    hero: h.hero, charms: [...h.charms], players: s.heroes.filter((q) => q.state !== 'gone').length, level: CABINET.indexOf(s.levelId) + 1, freed: h.freed, oil: h.oil, stolen: s.stats.stolen, lampLevel: s.lamp.level, flared: s.lamp.level >= 3 && !s.lamp.spare, kills: s.stats.kills,
     heroDamage: s.heroes.reduce((a, q) => a + q.damage, 0), towerDamage: s.towers.reduce((a, t) => a + t.damage, 0),
     byType: { ...s.stats.byType }, perfect: s.stats.perfect, lampDmg: s.stats.lampDmg, lampHp: s.lampHp, bosses: s.stats.bosses, elites: s.stats.elites, early: s.stats.early, mechs: s.stats.mechs, built: s.stats.built, sold: s.stats.sold,
     coins: s.goldEarned, goldLeft: s.gold, towers: s.towers.map((t) => ({ type: t.type, level: t.level, branch: t.branch })), mutators: [...s.mutators], date,
@@ -64,3 +65,11 @@ export const unlockedLevels = (p: Profile): LevelId[] => { const n = clearedCoun
 export const difficultyUnlocked = (p: Profile, id: LevelId, d: Difficulty): boolean => DIFFICULTIES[d].needs === 0 || levelStars(p, id, 'proper') >= DIFFICULTIES[d].needs;
 export const endlessUnlocked = (p: Profile, id: LevelId): boolean => isCleared(p, id);
 export const isPinned = (p: Profile, e: EnemyId): boolean => (p.kills[e] ?? 0) >= ENEMIES[e].pinAt;
+/** Stars earned minus stars on the bench. */
+export const starsLeft = (p: Profile): number => totalStars(p) - perksCost(p.perks);
+/** A profile from any earlier version of the rules, made whole: counters that did not exist start at 0, ids that no longer exist are dropped (a dropped perk gives its stars back by itself: `perksCost` only counts what is owned),
+ *  and a bench that no longer adds up is taken apart from the newest purchase back. `refunded` is what the player got back, for one friendly sentence. */
+export function migrateProfile(x: Partial<Profile> & Record<string, unknown>): { profile: Profile; refunded: string[] } {
+  const p = { ...emptyProfile() } as Profile & Record<string, unknown>; for (const k of Object.keys(p)) if (x[k] !== undefined && x[k] !== null && typeof x[k] === typeof p[k]) p[k] = structuredClone(x[k]);
+  const had = Array.isArray(p.perks) ? p.perks.filter((q): q is string => typeof q === 'string') : []; const known = new Set(ACHIEVEMENTS.map((a) => a.id)); p.achievements = (Array.isArray(p.achievements) ? p.achievements : []).filter((a) => known.has(a)); p.perks = mendPerks(had, totalStars(p)); return { profile: p, refunded: had.filter((q) => !p.perks.includes(q)) };
+}

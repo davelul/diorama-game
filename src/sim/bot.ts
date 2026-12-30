@@ -2,8 +2,9 @@
  * A stand-in player. Reads only `state` and `def`, answers with ordinary input and commands, so it plays by the same rules as everyone else.
  * Used by tools/balance.ts, by the fuzz tests, and available for attract mode or an empty chair in co-op.
  */
-import { CHARMS } from '@/content/charms';
+import { CHARMS, charmCount } from '@/content/charms';
 import { ENEMIES } from '@/content/enemies';
+import { LAMP_STEPS, lampCost } from '@/content/lamp';
 import { towerCost, TOWERS, towerStats, upgradeCost } from '@/content/towers';
 import { Rng } from '@/core/rng';
 import type { LevelDef } from '@/levels/types';
@@ -18,11 +19,15 @@ export interface BotSkill {
   /** odds per decision of using a ready ability */ cast: number;
   /** calls waves early when things look fine */ early: boolean;
   /** uses mechanisms */ mech: boolean;
+  /** builds one tower next to where it stands, and that is all it ever does */ idle?: boolean;
 }
 export const COMPETENT: BotSkill = { react: 0.2, build: 1, dodge: 0.9, cast: 0.5, early: true, mech: true };
 export const MEDIOCRE: BotSkill = { react: 0.6, build: 0.45, dodge: 0.35, cast: 0.07, early: false, mech: false };
 
-interface Job { plot: number; tower: TowerId; branch: Branch; cost: number; up: boolean }
+/** Presses as little as possible: what the rules must not let through. */
+export const PASSIVE: BotSkill = { react: 1, build: 0, dodge: 0, cast: 0, early: false, mech: false, idle: true };
+
+interface Job { /** -1 = the Lamp */ plot: number; tower: TowerId; branch: Branch; cost: number; up: boolean; /** Lamp level when this was decided */ level?: number }
 /** Rough worth of a tower at level 1..4a/4b, in "damage that matters" per second. */
 const WORTH: Record<TowerId, number[]> = {
   watch: [13, 24, 40, 88, 92], thimble: [22, 40, 66, 125, 120], globe: [15, 27, 42, 74, 78], lens: [22, 38, 60, 115, 110], leyden: [28, 48, 76, 135, 120], lavender: [20, 36, 60, 100, 100],
@@ -34,6 +39,8 @@ export class Bot {
   input: MoveInput = { mx: 0, mz: 0, pour: false, focus: 0 };
   /** restrict or bias what it builds (balance experiments) */
   bias: Partial<Record<TowerId, number>> = {};
+  /** the same for the Lamp's steps, 0 = never */ lampBias = 1;
+  /** never picks these (experiments) */ avoid: readonly string[] = [];
   private paths: Path[]; private nav: Nav; private r: Rng; private t = 0; private job: Job | null = null; private jobT = 0; private cover: number[]; private mind: { x: number; z: number } | null = null; private lane = 0;
   constructor(readonly def: LevelDef, readonly slot: number, readonly skill: BotSkill, seed = 1, nav?: Nav) {
     this.paths = def.paths.map((p, i) => new Path(p.pts, p.width, i)); this.nav = nav ?? navOf(def); this.r = new Rng(seed * 7919 + slot * 31);
@@ -43,22 +50,26 @@ export class Bot {
     const h = s.heroes[this.slot], out: Command[] = []; if (!h || h.state !== 'alive' || s.phase === 'victory' || s.phase === 'defeat') { this.input = { mx: 0, mz: 0, pour: false, focus: 0 }; if (h && s.draft) this.draft(s, out); return out; }
     this.t -= 1 / 30; if (this.t > 0) { this.steer(s); return out; } this.t = this.skill.react * this.r.range(0.8, 1.2); const K = this.skill, r = this.r;
     if (s.draft) this.draft(s, out);
+    if (K.idle) { this.idle(s, out); return out; }
     // ---- look around
     let close = 0, n8 = 0, lead: (typeof s.enemies)[0] | null = null, lv = 1e9, nearest = 1e9, nx = 0, nz = 0; for (const e of s.enemies) {
       if (e.flags & 32) continue; const d = Math.hypot(e.x - h.x, e.z - h.z); if (d < 2.4 + ENEMIES[e.type].radius && e.alt < 1.8) close++; if (d < 9) n8++; if (d < nearest) { nearest = d; nx = e.x; nz = e.z; }
       const p = e.alt > 0.5 ? null : this.paths[e.path]; const rem = p ? p.length - e.s : Math.hypot(e.x - this.def.lamp.x, e.z - this.def.lamp.z) * 1.15; const v = rem + d * 0.45 - (ENEMIES[e.type].boss ? 6 : 0); if (v < lv) { lv = v; lead = e; }
     }
-    const wave = s.phase === 'wave'; let goal: { x: number; z: number } | null = null; let pour = false;
+    this.input.focus = 0; const wave = s.phase === 'wave'; let goal: { x: number; z: number } | null = null; let pour = false;
     // ---- spend
     const chewed = wave && s.enemies.some((e) => e.act === 'chew'), calm = !wave || (nearest > 7 && lv > 26 && !chewed); if (!this.job || this.jobT <= 0) { this.job = this.plan(s); this.jobT = 6; } this.jobT -= K.react;
     const job = this.job; if (job) {
-      const p = this.def.plots[job.plot], d = Math.hypot(p.x - h.x, p.z - h.z), q = s.plots[job.plot]; const need = job.cost - (q?.poured ?? 0); const rich = s.gold >= need || (!wave && s.gold > 12 && s.buildT < 6);
-      if (rich && (calm || (d < 5 && nearest > 3 && !(chewed && lead && Math.hypot(lead.x - h.x, lead.z - h.z) > h.range)))) { if (d > 2.2) goal = p; else { goal = null; if (h.nearPlot === job.plot) { if (q.want !== job.tower || (job.branch && q.branch !== job.branch)) out.push({ t: 'select', plot: job.plot, tower: job.tower, branch: job.branch || undefined }); pour = true; } else goal = p; const done = s.towers.find((t) => t.plot === job.plot); if (done && (!job.up || done.level >= 4)) this.job = null; if (h.flags & 32 && q.poured >= q.cost - 1) this.jobT = 0; } }
+      const onLamp = job.plot < 0, p = onLamp ? this.nav.snap(this.def.lamp.x, this.def.lamp.z) : this.def.plots[job.plot], d = Math.hypot(p.x - h.x, p.z - h.z), q = s.plots[job.plot]; const need = job.cost - ((onLamp ? s.lamp.poured : q?.poured) ?? 0); const rich = s.gold >= need || (!wave && s.gold > 12 && s.buildT < 6);
+      if (rich && (calm || (d < 5 && nearest > 3 && !(chewed && lead && Math.hypot(lead.x - h.x, lead.z - h.z) > h.range)))) { if (onLamp) { if (h.nearLamp) { goal = null; pour = true; } else goal = p; if (s.lamp.level !== job.level) this.job = null; } else if (d > 2.2) goal = p; else { goal = null; if (h.nearPlot === job.plot) { if (q.want !== job.tower || (job.branch && q.branch !== job.branch)) out.push({ t: 'select', plot: job.plot, tower: job.tower, branch: job.branch || undefined }); pour = true; } else goal = p; const done = s.towers.find((t) => t.plot === job.plot); if (done && (!job.up || done.level >= 4)) this.job = null; if (h.flags & 32 && q.poured >= q.cost - 1) this.jobT = 0; } }
     }
     if (pour && this.input.pour && !(h.flags & 32) && s.gold > 0) { pour = false; this.job = null; }   // finished: let go of the button
     // ---- fight
     if (wave && !goal && !pour) {
       if (lead) { const d = Math.hypot(lead.x - h.x, lead.z - h.z), want = h.range * 0.72; if (d > h.range * 0.9) goal = { x: lead.x, z: lead.z }; else if (nearest < want * 0.55 && K.dodge > 0.5) { const l = Math.hypot(h.x - nx, h.z - nz) || 1; goal = { x: h.x + ((h.x - nx) / l) * 4, z: h.z + ((h.z - nz) / l) * 4 }; } }
+      // a thief with a full bag, a tower that has been stung
+      if (K.dodge > 0.5) { let bd = 20; for (const e of s.enemies) if (e.flags & 262144 && !(e.flags & 65536)) { const d = Math.hypot(e.x - h.x, e.z - h.z); if (d < bd) { bd = d; if (d > h.range * 0.85) goal = { x: e.x, z: e.z }; this.input.focus = e.id; } } }
+      if (nearest > 5 || K.dodge > 0.5) for (const t of s.towers) if (t.jam && t.disabledT > 2.5 && t.invested > 90) { const d = Math.hypot(t.x - h.x, t.z - h.z); if (d < (K.dodge > 0.5 ? 14 : 6) && d > 2.6 && lv > 12) goal = { x: t.x, z: t.z }; else if (d <= 2.6 && lv > 9) goal = { x: h.x, z: h.z }; }
       if (nearest > 6 && !chewed) { let bd = 14 * 14, c: { x: number; z: number } | null = null; for (const p of s.pickups) if (p.to < 0 && (p.kind !== 'oil' || s.lampHp < s.lampMaxHp)) { const d = (p.x - h.x) ** 2 + (p.z - h.z) ** 2; if (d < bd) { bd = d; c = p; } } if (c && (lv > 18 || bd < 25)) goal = { x: c.x, z: c.z }; }
       if (K.mech) s.mechs.forEach((m, i) => { const d = this.def.mechs[i]; if (d.kind !== 'interact' || m.cd > 0 || m.warnT > 0 || m.activeT > 0) return; const reach = Math.hypot(d.x - h.x, d.z - h.z); let n = 0; for (const e of s.enemies) for (const sh of d.shapes) if (sh === 'all' || ('r' in sh ? (e.x - sh.x) ** 2 + (e.z - sh.z) ** 2 < sh.r ** 2 : e.path === sh.path && e.s > sh.from && e.s < sh.to)) { n += ENEMIES[e.type].cost; break; } if (d.effect.buffRate) n = n8 * 0.5; if (reach < 2 && n > 3) out.push({ t: 'mech', index: i }); else if (reach < 13 && n > 7) goal = d; });
     }
@@ -69,7 +80,13 @@ export class Bot {
       if (h.rCharge >= 1 && r.chance(K.cast * 0.6)) { const crowd = n8 >= 7 || s.bossId > 0 || lv < 14 || (h.hero === 'naal' && s.lampHp < s.lampMaxHp * 0.7); if (crowd) out.push({ t: 'r' }); }
     }
     if (!wave && !s.draft && K.early && s.buildT > 1 && s.towers.length > 0 && s.gold < 60 && s.lampHp > s.lampMaxHp * 0.6) out.push({ t: 'ready', on: true }); else if (!wave && s.buildT < 0) out.push({ t: 'ready', on: true });
+    if (wave && s.canCall && K.early && !s.draft && !s.bossId && s.lampHp > s.lampMaxHp * 0.5 && !pour && s.waveLeft <= 3) out.push({ t: 'ready', on: true });
     this.mind = goal; this.input.pour = pour; this.steer(s); return out;
+  }
+  /** One watchtower at the plot nearest to the start, then a long look at the scenery. */
+  private idle(s: GameState, out: Command[]): void {
+    const h = s.heroes[this.slot]; this.mind = null; this.input = { mx: 0, mz: 0, pour: false, focus: 0 }; if (s.phase === 'build' && s.buildT < 0) out.push({ t: 'ready', on: true }); if (s.towers.length) return; let b = 0, bd = 1e9; this.def.plots.forEach((p, i) => { const d = (p.x - this.def.spawn.x) ** 2 + (p.z - this.def.spawn.z) ** 2; if (p.kind === 'std' && d < bd) { bd = d; b = i; } });
+    if (h.nearPlot === b) { if (s.plots[b].want !== 'watch') out.push({ t: 'select', plot: b, tower: 'watch' }); this.input.pour = true; } else { this.mind = this.def.plots[b]; this.steer(s); }
   }
   /** Wedged somewhere? Step aside for a moment. */
   private stuck = 0; private aside = 0; private sx = 0; private sz = 0;
@@ -86,9 +103,14 @@ export class Bot {
     };
     for (const t of s.towers) { if (t.level >= 4) continue; if (t.level < 3) consider(t.plot, t.type, t.level + 1, '', upgradeCost(s, t), true); else for (const b of ['a', 'b'] as const) consider(t.plot, t.type, 4, b, upgradeCost(s, t, b), true); }
     this.def.plots.forEach((p, i) => { if (s.towers.some((t) => t.plot === i)) return; const part = s.plots[i].poured; for (const t of s.unlocked) if ((TOWERS[t].plot === 'path') === (p.kind === 'path')) consider(i, t, 1, '', Math.max(5, towerCost(s, t) - part), false); });
+    // the Lamp: worth more the more it has been through, and the more towers there are to do the rest
+    const st = LAMP_STEPS[s.lamp.level]; if (st && (K > 0.8 || s.lampHp < s.lampMaxHp * 0.8)) { const cost = Math.max(5, lampCost(s) - s.lamp.poured), hurt = 1 - s.lampHp / s.lampMaxHp, late = Math.min(1, s.wave / Math.min(12, s.waves)); const gain = [14, 26, 46][s.lamp.level] * (0.35 + 1.5 * hurt + 0.75 * late) * (sum > cost * 2.2 ? 1 : 0.2); const v = (gain / cost) * Math.pow(gain, 0.15) / (1 + (Math.max(0, cost - s.gold) / income) * 0.8) * (this.lampBias) * (1 + (1 - K) * r.range(-0.85, 0.4)); if (v > bv) best = { plot: -1, tower: 'watch', branch: '', cost, up: true, level: s.lamp.level }; }
     void towerStats; return best;
   }
   private draft(s: GameState, out: Command[]): void {
-    const d = s.draft!; if (d.picked[this.slot] !== null || !d.options[this.slot]?.length) return; if (d.t < 0 && this.skill.react > 0 && s.tick % 60) return; let b = '', bv = -1; for (const id of d.options[this.slot]) { const c = CHARMS[id]; if (!c) continue; let v = 1 + c.rarity * 0.8 + (c.tags.includes('bow') ? 0.8 : 0) + this.r.range(0, 0.6); if (this.skill.build < 0.8) v = this.r.next(); if (v > bv) { bv = v; b = id; } } if (b) out.push({ t: 'charm', id: b });
+    const d = s.draft!; if (d.picked[this.slot] !== null || !d.options[this.slot]?.length) return; if (d.t < 0 && this.skill.react > 0 && s.tick % 60) return; let b = '', bv = -1; const h = s.heroes[this.slot];
+    for (const id of d.options[this.slot]) { const c = CHARMS[id]; if (!c || (this.avoid.includes(id) && b)) continue; let v = 1 + c.rarity * 0.5 + (c.tags.includes('bow') ? 0.5 : 0) + (c.kind === 'evolution' ? 0.7 : 0) + (c.kind === 'partner' ? 0.4 * Math.min(3, s.towers.filter((t) => c.towers!.includes(t.type)).length) : 0) + this.r.range(0, 0.6);
+      if (c.kind === 'coin' && s.wave > s.waves * 0.5) v *= 0.5; if (c.tags.includes('steady') && this.skill.dodge > 0.5) v *= 0.85; v *= 1 + 0.12 * charmCount(h.charms, id); if (this.skill.build < 0.8) v = this.r.next(); if (v > bv) { bv = v; b = id; } }
+    if (b) out.push({ t: 'charm', id: b });
   }
 }

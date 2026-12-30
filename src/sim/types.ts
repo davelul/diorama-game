@@ -159,7 +159,7 @@ export interface GameState {
   gates: Gate[];
   dim: number;              // 0..1 how much the Hawkmoth is darkening the lights
   plots: PlotState[];       // what is being poured into each plot
-  prices: { build: number; upgrade: number; sell: number; lamp: number };   // multipliers on list prices / refund share (see content/towers.ts and lamp.ts helpers)
+  prices: { build: number; upgrade: number; sell: number; lamp: number; /** on the bonus for calling a wave early */ early?: number };   // multipliers on list prices / refund share (see content/towers.ts and lamp.ts helpers)
   heroes: Hero[]; enemies: Enemy[]; towers: Tower[]; projectiles: Projectile[]; pickups: Pickup[]; soldiers: Soldier[]; zones: Zone[]; mechs: Mech[];
   draft: Draft | null;
   waveLeft: number;         // enemies left to spawn + alive in this wave

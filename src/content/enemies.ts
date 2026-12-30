@@ -13,7 +13,7 @@ export interface EnemyDef {
   /** flat reduction of every hit (smoke ignores it); hits always do at least 25 % */ armour: number;
   shield: number;
   /** coins */ bounty: number;
-  /** damage per bite against heroes, soldiers, barricades */ bite: number;
+  /** damage per bite against soldiers and barricades */ bite: number;
   /** damage per bite on the Lamp */ lamp: number;
   /** collision radius and body height for hits */ radius: number; height: number;
   /** flying height, 0 = walks */ alt: number;
@@ -56,8 +56,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     l('Excellent organisation, unclear objectives. Would do well in the public sector.', 'Glimrende organisering, uklare mål. Ville gjort det bra i det offentlige.')),
   earwig: E('earwig', l('Earwig', 'Saksedyr'), l('Earwigs', 'Saksedyr'), 'Forficula auricularia',
     { hp: 60, speed: 3, armour: 1, bounty: 5, bite: 11, lamp: 3, radius: 0.5, height: 0.45, cost: 1.9, tags: ['hunter', 'fast'], pinAt: 40 },
-    l('Leaves the road to look for you.', 'Forlater veien for å lete etter deg.'),
-    l('Does not crawl into ears. Does, however, hold grudges.', 'Kryper ikke inn i ører. Bærer derimot nag.')),
+    l('A thief. Fills its pockets at the Lamp, then makes for the exit. Fell it, and you have the coins back.', 'En tyv. Fyller lommene ved Lampen og setter kursen mot utgangen. Fell den, så får du myntene tilbake.'),
+    l('Does not crawl into ears. Does, however, go through coats.', 'Kryper ikke inn i ører. Går derimot gjennom frakkelommer.')),
   larva: E('larva', l('Case-bearer', 'Møll-larve'), l('Case-bearers', 'Møll-larver'), 'Tinea pellionella',
     { hp: 46, speed: 1.6, shield: 62, bounty: 5, bite: 5, lamp: 3, radius: 0.5, height: 0.55, cost: 2, tags: ['base', 'armour'], pinAt: 40 },
     l('Its woollen case soaks up damage. Runs once it has lost it.', 'Ullkappen tar støyten. Løper når den er borte.'),
@@ -76,8 +76,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     l('Neither plant nor animal. Has been here longer than the curator.', 'Verken plante eller dyr. Har vært her lenger enn konservatoren.')),
   hornet: E('hornet', l('Hornet', 'Geitehams'), l('Hornets', 'Geitehamser'), 'Vespa crabro',
     { hp: 86, speed: 2.9, armour: 3, bounty: 8, bite: 13, lamp: 3, radius: 0.6, height: 0.6, alt: 2.1, cost: 3.6, tags: ['air', 'hunter'], pinAt: 30 },
-    l('Armoured, airborne, and mostly interested in you.', 'Pansret, flyvende og mest interessert i deg.'),
-    l('Will not bother you if you do not bother it. It is easily bothered.', 'Plager deg ikke hvis du ikke plager den. Den er lett å plage.')),
+    l('A saboteur. Lands on a tower and stings it out of action. Keep a bow near the tower, and it will not settle.', 'En sabotør. Setter seg på et tårn og stikker det ut av drift. Stå ved tårnet, så får den ikke ro til å sette seg.'),
+    l('Will not bother you. Is, on the other hand, very bothered by machinery.', 'Plager ikke deg. Er derimot svært plaget av maskiner.')),
   stag: E('stag', l('Stag Beetle', 'Eikehjort'), l('Stag Beetles', 'Eikehjorter'), 'Lucanus cervus',
     { hp: 440, speed: 1.3, armour: 9, bounty: 28, bite: 22, lamp: 8, radius: 1, height: 1.2, cost: 12, tags: ['tank', 'armour'], cc: 0.6, pinAt: 12 },
     l('Heavily armoured. Charges barricades and walks through soldiers.', 'Tungt pansret. Stormer sperringer og går rett gjennom soldater.'),
@@ -88,19 +88,19 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     l('One of roughly sixty siblings. Never remembered by name.', 'Ett av omtrent seksti søsken. Ingen husker hva det heter.')),
   spider: E('spider', l('House Spider', 'Husedderkopp'), l('House Spiders', 'Husedderkopper'), 'Tegenaria domestica',
     { hp: 4000, speed: 1.25, armour: 3, bounty: 130, bite: 20, lamp: 7, radius: 1.5, height: 2, cost: 30, tags: ['boss'], cc: 0.3, pinAt: 3, boss: true },
-    l('Webs towers and leaves spiderlings in her wake. A web comes off faster if you stand by it.', 'Spinner inn tårn og slipper unger etter seg. Nettet løsner fortere hvis du står ved det.'),
+    l('Spins towers in and leaves spiderlings in her wake. Stand by a webbed tower, and it is free in no time.', 'Spinner inn tårn og slipper unger etter seg. Stå ved et innspunnet tårn, så er det løst i en fei.'),
     l('Rent-free tenant since 1974. Considers the cabinet hers, and has a case.', 'Har bodd her gratis siden 1974. Regner skapet som sitt, og har et poeng.')),
   centipede: E('centipede', l('Centipede', 'Skolopender'), l('Centipedes', 'Skolopendere'), 'Scolopendra cingulata',
     { hp: 4400, speed: 1.35, armour: 5, bounty: 130, bite: 18, lamp: 7, radius: 1.1, height: 1, cost: 30, tags: ['boss'], cc: 0.3, pinAt: 3, boss: true },
-    l('Gets faster the more it hurts. Curls up before it runs.', 'Blir raskere jo mer det gjør vondt. Krøller seg sammen før den løper.'),
+    l('Gets faster the more it hurts. Curls up before it runs, and its tail knocks towers out of true.', 'Blir raskere jo mer det gjør vondt. Krøller seg sammen før den løper, og halen slår tårn ut av stilling.'),
     l('Forty-two legs, counted twice. The assistant who counted has since changed careers.', 'Førtito bein, talt to ganger. Assistenten som talte, har siden skiftet yrke.')),
   mouse: E('mouse', l('The Mouse', 'Musa'), l('Mice', 'Mus'), 'Mus musculus',
     { hp: 5200, speed: 1.3, armour: 0, bounty: 150, bite: 30, lamp: 8, radius: 1.9, height: 2.6, cost: 34, tags: ['boss'], cc: 0.3, pinAt: 3, boss: true },
-    l('Enormous. Eats barricades, pockets coins, and charges when it has had enough. Drops what it took.', 'Diger. Spiser sperringer, stikker av med mynter og stormer når den har fått nok. Mister alt den har tatt.'),
+    l('Enormous. Eats barricades, fills its cheeks with your coins and tramples whatever stands in the road. Drops what it took.', 'Diger. Spiser sperringer, fyller kinnene med myntene dine og tramper ned alt som står i veien. Mister alt den har tatt.'),
     l('To scale. We measured it once and did not go back.', 'I riktig målestokk. Vi målte den én gang og gikk aldri tilbake.')),
   hawkmoth: E('hawkmoth', l("Death's-Head Hawkmoth", 'Dødninghode'), l("Death's-Head Hawkmoths", 'Dødninghoder'), 'Acherontia atropos',
     { hp: 4300, speed: 1.35, armour: 3, bounty: 160, bite: 18, lamp: 7, radius: 1.7, height: 1.4, alt: 3, cost: 36, tags: ['boss', 'air'], cc: 0.3, pinAt: 3, boss: true },
-    l('Raises dust storms and dims the lights. When it dives, everything can reach it.', 'Virvler opp støvstormer og demper lysene. Når den stuper, kan alt nå den.'),
+    l('Its dust slows towers down, and its wings dim the lights. When it dives, everything can reach it.', 'Støvet gjør tårn trege, og vingene demper lysene. Når den stuper, kan alt nå den.'),
     l('Squeaks when disturbed. Wears a skull on its back, and has been told it is a bit much.', 'Piper når den forstyrres. Har hodeskalle på ryggen, og har fått høre at det er i overkant.')),
 };
 export const isFlyer = (t: EnemyId): boolean => ENEMIES[t].alt > 0;
