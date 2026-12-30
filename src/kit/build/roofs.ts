@@ -19,8 +19,8 @@ export interface CoverOpts {
   surface?: string;
 }
 const DEFC: Record<Cover, { s: string; color: string; w: number; l: number }> = {
-  shingle: { s: 'shingle', color: '#9a7d63', w: 0.34, l: 0.34 }, slate: { s: 'slate', color: '#62686a', w: 0.42, l: 0.34 }, scale: { s: 'shingle.tar', color: '#3a2c22', w: 0.3, l: 0.3 }, tile: { s: 'terracotta', color: '#ad6243', w: 0.36, l: 0.42 }, barrel: { s: 'terracotta', color: '#c77a52', w: 0.34, l: 0.46 },
-  thatch: { s: 'thatch', color: '#c9a86e', w: 0.34, l: 0.42 }, turf: { s: 'grass', color: '#7f9450', w: 1, l: 1 }, plank: { s: 'wood.old', color: '#8b7d6c', w: 0.36, l: 9 }, metal: { s: 'copper.patina', color: '#6fae98', w: 0.55, l: 9 },
+  shingle: { s: 'shingle', color: '#9a7d63', w: 0.34, l: 0.34 }, slate: { s: 'slate', color: '#62686a', w: 0.42, l: 0.34 }, scale: { s: 'shingle.tar', color: '#3a2c22', w: 0.36, l: 0.35 }, tile: { s: 'terracotta', color: '#ad6243', w: 0.36, l: 0.42 }, barrel: { s: 'terracotta', color: '#c77a52', w: 0.34, l: 0.46 },
+  thatch: { s: 'thatch', color: '#c9a86e', w: 0.4, l: 0.5 }, turf: { s: 'grass', color: '#7f9450', w: 1, l: 1 }, plank: { s: 'wood.old', color: '#8b7d6c', w: 0.36, l: 9 }, metal: { s: 'copper.patina', color: '#6fae98', w: 0.55, l: 9 },
 };
 
 /** A slope: P(u,v) with u metres along the eave (0 = middle), v metres up from the eave. half(v) = half width there. */
@@ -68,7 +68,7 @@ function turf(b: Batch, s: Slope, o: CoverOpts, s2: Slope | null = null): void {
   const R = b.rng, col = o.color ?? DEFC.turf.color, nu = Math.max(4, Math.round(s.half(0) * 2 / 0.5)), nv = Math.max(3, Math.round(s.L / 0.45)); const ph = R.next() * 9; const lump = (u: number, v: number): number => 0.2 + 0.05 * Math.sin(u * 2.1 + ph) * Math.sin(v * 2.7 + ph * 2) + 0.035 * Math.sin(u * 5.3 + v * 3.1);
   const f = blanket(s, s2, (u, v, i, j) => lump(u, v) * Math.min(1, Math.min(i, 1 - i) * nu * 0.9 + 0.35, j * nv * 0.8 + 0.45), 0), jm = s2 ? 2 : 1, up = facesUp(s);
   b.add(sheet(nu, nv * jm, (i, j) => f(up ? i : 1 - i, j * jm), { thick: 0.2, map: 'tri' }), o.surface ?? 'grass', { color: col, top: 'none' });
-  const n = Math.round(s.L * s.half(0) * 2 * 16 * jm); for (let k = 0; k < n; k++) { const j = R.next() * jm, i = R.next() < 0.2 ? (R.next() < 0.5 ? 0.01 : 0.99) : R.next(); const p = f(i, j); tuft(b, p, { h: R.range(0.14, 0.34), color: mixc(col, R.next() < 0.3 ? '#c3b264' : '#a3b85a', R.next() * 0.7) }); if (R.next() < 0.05) b.add(stone(0.07, 0.05, 0.07, { rng: R, detail: 2, round: 1 }), 'matte', { at: add3(p, [0, 0.27, 0]), color: R.pick(['#fff4e0', '#f2c230', '#c8a2e8']) }); }
+  const n = Math.round(s.L * s.half(0) * 2 * 12 * jm); for (let k = 0; k < n; k++) { const j = R.next() * jm, i = R.next() < 0.2 ? (R.next() < 0.5 ? 0.01 : 0.99) : R.next(); const p = f(i, j); tuft(b, p, { h: R.range(0.14, 0.34), color: mixc(col, R.next() < 0.3 ? '#c3b264' : '#a3b85a', R.next() * 0.7), blades: R.next() < 0.4 ? 2 : 3 }); if (R.next() < 0.05) b.add(stone(0.07, 0.05, 0.07, { rng: R, detail: 2, round: 1 }), 'matte', { at: add3(p, [0, 0.27, 0]), color: R.pick(['#fff4e0', '#f2c230', '#c8a2e8']) }); }
 }
 /** A small tuft of grass blades (3 blades, 9 tris) for roofs, cracks and planters. */
 export function tuft(b: Batch, p: V3, o: { h?: number; color?: Color; blades?: number } = {}): void {

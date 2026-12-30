@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import * as K from '../src/kit/geo';
+import * as K from '../src/kit/index';
 
 /** outward winding + unit normals agreeing with the faces */
 function check(name: string, g: K.Geo, vol = true): void {
@@ -24,3 +24,22 @@ describe('kit geometry', () => {
   });
   it('box triangle budget', () => { expect(K.box(1, 1, 1).tris).toBe(44); });
 });
+
+const CATALOGUE: Record<string, [number, (b: K.Batch) => void]> = {
+  'house plank/slate': [26000, (b) => K.house(b, { w: 5, d: 4, stilts: 1.1, roof: { cover: 'slate' }, dormers: [{ x: -1 }] })],
+  'house stone/turf': [30000, (b) => K.house(b, { w: 5.4, d: 4.2, h: 2.2, kind: 'stone', roof: { cover: 'turf' } })],
+  'house timber/tile 2 floors': [36000, (b) => K.house(b, { w: 4.4, d: 4, kind: 'plaster', upper: { kind: 'timber' }, ridge: 'z', roof: { cover: 'tile', rise: 2.9 }, window: { shutters: '#4f6b58' } })],
+  'house log/thatch': [28000, (b) => K.house(b, { w: 5.4, d: 4.4, kind: 'log', roof: { cover: 'thatch' } })], 'house brick/hip': [26000, (b) => K.house(b, { w: 5, d: 5, kind: 'brick', roof: { hip: true, cover: 'slate' } })],
+  tower: [26000, (b) => K.tower(b)], 'tower battlements': [26000, (b) => K.tower(b, { battlements: true, roof: false })], porch: [9000, (b) => K.porch(b, { w: 5 })], balcony: [2500, (b) => K.balcony(b)],
+  window: [900, (b) => K.window(b)], 'window shutters+flowers': [4500, (b) => K.window(b, { shutters: '#345', flowers: true })], door: [1500, (b) => K.door(b)], chimney: [2500, (b) => K.chimney(b)],
+  'wall plank 5 m': [2500, (b) => K.wall(b, { w: 5, h: 2.5 })], 'wall stone 5 m': [4500, (b) => K.wall(b, { w: 5, h: 2.5, kind: 'stone' })], 'gableRoof shingle 5x4': [12000, (b) => K.gableRoof(b, { w: 5, d: 4 })], 'gableRoof turf 5x4': [22000, (b) => K.gableRoof(b, { w: 5, d: 4, cover: 'turf' })],
+  ...Object.fromEntries((['picket', 'rail', 'plank', 'wattle', 'skigard', 'rope', 'iron'] as const).map((k) => [`fence ${k} 5 m`, [9000, (b: K.Batch) => K.fence(b, [[0, 0], [5, 0]], { kind: k })]])), 'stoneWall 5 m': [6000, (b) => K.stoneWall(b, [[0, 0], [5, 0]])], 'cobbles 5 m': [9000, (b) => K.cobbles(b, [[0, 0], [5, 0]])],
+  'plankBridge 7 m': [9000, (b) => K.plankBridge(b, { len: 7 })], 'stoneBridge 7 m': [16000, (b) => K.stoneBridge(b, { len: 7 })], 'ropeBridge 7 m': [9000, (b) => K.ropeBridge(b, { len: 7 })], 'jetty 6 m': [12000, (b) => K.jetty(b, { len: 6, water: -0.5, lantern: true })],
+  ...Object.fromEntries((['hang', 'wall', 'post', 'street', 'paper', 'stone', 'candle'] as const).map((k) => [`lantern ${k}`, [2500, (b: K.Batch) => K.lantern(b, { kind: k })]])), 'bunting 5 m': [1500, (b) => K.bunting(b, [0, 3, 0], [5, 3, 0])], pillar: [2500, (b) => K.pillar(b)], 'stairs stone': [1500, (b) => K.stairs(b, { rise: 1.2, kind: 'stone' })],
+  ...Object.fromEntries((['barrel', 'crate', 'sack', 'bucket', 'pot', 'shrub', 'firewood', 'choppingBlock', 'wheel', 'cart', 'haystack', 'well', 'bench', 'table', 'stool', 'stall', 'sign', 'bell', 'anchor', 'net', 'trap', 'rowboat', 'flag', 'vane', 'statue', 'clutter', 'tool', 'axe', 'cabbage', 'bottle', 'fish'] as const).map((k) => [k, [9000, (b: K.Batch) => (K[k] as (b: K.Batch, o?: object) => void)(b, {})]])),
+};
+it('every catalogue item builds clean and within budget', () => {
+  const rows: string[] = [], over: string[] = []; for (const [n, [max, fn]] of Object.entries(CATALOGUE)) { const b = new K.Batch({ seed: n, ao: 0 }); fn(b); const t = b.tris; rows.push(`${String(Math.round(t)).padStart(7)}  ${n}`); expect(t, n).toBeGreaterThan(0); if (t >= max) over.push(`${n}: ${t} >= ${max}`); const B = b.build(); B.group.traverse((o) => { const p = (o as unknown as { geometry?: { attributes: { position: { array: ArrayLike<number> } } } }).geometry?.attributes.position.array; if (p) for (let i = 0; i < p.length; i++) if (!Number.isFinite(p[i])) throw new Error('NaN in ' + n); }); }
+  if (process.env.KIT_COSTS) console.log(rows.join('\n'));
+  expect(over).toEqual([]);
+}, 60000);
