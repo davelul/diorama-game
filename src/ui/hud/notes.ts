@@ -33,7 +33,8 @@ interface Mark { el: HTMLElement; arrow: HTMLElement }
 /** Markers over things in the world that slide along the edge of the picture when the thing is outside it. */
 export class EdgeMarks extends View {
   private m = new Map<string, Mark>(); private pings: { x: number; z: number; t: number; by: number; id: number }[] = []; private pid = 0; private seen = new Set<string>(); private jamMax = new Map<number, number>(); private warned = new Map<number, number>(); private mouths: { x: number; y: number; z: number }[] | null = null;
-  constructor(private o: { def: LevelDef; slot: number; project(x: number, y: number, z: number): Projected }) { super('edges'); }
+  private solid: DOMRect[] = []; private solidT = 0;
+  constructor(private o: { def: LevelDef; slot: number; project(x: number, y: number, z: number): Projected; /** the panels in the corners */ corners(): HTMLElement[] }) { super('edges'); }
   protected build(): void { this.m.clear(); }
   ping(x: number, z: number, by: number): void { this.pings.push({ x, z, t: 4, by, id: ++this.pid }); }
   /** a boss is about to hit these towers */ warn(towers: readonly number[], secs: number): void { for (const id of towers) this.warned.set(id, secs); }
@@ -47,11 +48,12 @@ export class EdgeMarks extends View {
     const p = this.o.project(x, y, z), W = innerWidth, H = innerHeight, pad = 44, top = 58; const off = p.behind || p.x < pad * 0.5 || p.x > W - pad * 0.5 || p.y < 14 || p.y > H - 20; if (!off && !always) return null; this.seen.add(key);
     let k = this.m.get(key); if (!k) { const arrow = h('i.arr'); k = { el: h('div.edge', { class: cls }, h('i.disc', { html: html() }), arrow), arrow }; if (color) k.el.style.setProperty('--pc', color); this.m.set(key, k); this.root.append(k.el); }
     let px = p.x, py = p.y; const cx = W / 2, cy = H / 2; if (p.behind) { px = 2 * cx - px; py = H + 200; } const dx = px - cx, dy = py - cy; let ex = px, ey = Math.max(34, py - lift);
-    if (off) { const s = Math.min((W / 2 - pad) / (Math.abs(dx) || 1), (dy < 0 ? H / 2 - top : H / 2 - pad) / (Math.abs(dy) || 1)); ex = cx + dx * s; ey = cy + dy * s; }
+    if (off) { const s = Math.min((W / 2 - pad) / (Math.abs(dx) || 1), (dy < 0 ? H / 2 - top : H / 2 - pad) / (Math.abs(dy) || 1)); ex = cx + dx * s; ey = cy + dy * s; for (const r of this.solid) if (ex > r.left - 24 && ex < r.right + 24 && ey > r.top - 24 && ey < r.bottom + 24) { const right = r.left > cx, low = r.top > cy, ny = low ? r.top - 26 : r.bottom + 26, nx = right ? r.left - 26 : r.right + 26; if (Math.abs(ny - ey) <= Math.abs(nx - ex)) ey = ny; else ex = nx; break; } }
     setClass(k.el, 'off', off); k.el.style.transform = `translate(${Math.round(ex)}px, ${Math.round(ey)}px)`; if (off) setVar(k.arrow, '--r', `${Math.round((Math.atan2(dx, -dy) * 180) / Math.PI)}deg`); return k;
   }
   /** `last`: the pests to point at because hardly any are left · `mech`: the mechanism a hint is talking about, or -1 */
   update(s: GameState, dt: number, lampHurt: boolean, last: readonly Enemy[], mech = -1): void {
+    if ((this.solidT -= dt) <= 0) { this.solidT = 0.5; this.solid = this.o.corners().map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0); }
     const y = (x: number, z: number): number => this.o.def.height(x, z); this.seen.clear(); const l = this.o.def.lamp, d = this.o.def.mechs[mech]; if (d) this.put('mech', d.x, y(d.x, d.z) + 2.6, d.z, () => icon('mech', 'sm'), 'mechm', true);
     if (lampHurt) this.put('lamp', l.x, l.y + 1.4, l.z, () => icon('lamp', 'sm'), 'bad');
     for (const e of s.enemies) {
