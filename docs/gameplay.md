@@ -209,7 +209,7 @@ Real layouts, all six figures, evenings no fit has seen. In brackets: before the
 
 So: where a tower stands decides most, and the towers one starts with no longer carry an evening by themselves.
 
-**Figures**, six dioramas, Proper, competent, 72 runs each (± 6): Nål 71, Rune 69, Linnea 64, Saga 64, Flint 63, Tinn 63 %. (Nål lost 5 % of his damage and Rune gained 3 % after a first run at 81 and 53; those two were run again.) A mediocre bot gets 27 % with Saga, Nål and Linnea, 21 with Tinn, 17 with Rune and Flint (± 6).
+**Figures**, six dioramas, Proper, competent, 72 runs each (± 6): Nål 71, Rune 69, Linnea 64, Saga 64, Flint 63, Tinn 63 %. (Nål was given 5 % less damage and Rune 3 % more after a first run at 81 and 53; those two were run again.) A mediocre bot gets 27 % with Saga, Nål and Linnea, 21 with Tinn, 17 with Rune and Flint (± 6).
 
 **In company**, five dioramas, Proper, 60 runs a cell (± 6):
 
