@@ -6,7 +6,7 @@ import { Batch, SURFACES, box, lathe, setWorldTop, type Built, type TopKind } fr
 import { DEFAULT_ATMO } from '@/render/engine';
 
 const lab: LabFactory = async (engine, p) => {
-  const show = p.get('show') ?? 'materials'; const day = Number(p.get('day') ?? 0.12); const D = DEFAULT_ATMO;
+  const show = p.get('show') ?? 'materials'; let day = Number(p.get('day') ?? 0.12); const D = DEFAULT_ATMO;
   engine.setAtmosphere([{ ...D, sunAz: 52, sunEl: 40, sunI: 3.6 }, { ...D, t: 0.5, sunAz: 100, sunEl: 13, sunColor: '#ff9a52', sunI: 3.2, skyMid: '#f1b58a' }, { ...D, t: 0.75, sunAz: -60, sunEl: 40, sunColor: '#8fb0ff', sunI: 0.9, skyTop: '#0b1430', skyMid: '#22345c', skyLow: '#2f3b58', skyI: 0.5, night: 1, exposure: 1.1, back: { top: '#0a0c14', low: '#141a28' } }, { ...D, t: 1 }]);
   engine.sceneRadius = Number(p.get('rad') ?? 16); const t0 = performance.now(); if (p.has('top')) { const [k, a] = p.get('top')!.split(','); setWorldTop(k as TopKind, Number(a ?? 0.7)); }
   const b = new Batch({ seed: p.get('seed') ?? 'lab' }); let cam: [number, number, number, number?, number?, number?, number?] = [20, 40, 30];
@@ -21,6 +21,6 @@ const lab: LabFactory = async (engine, p) => {
   const t1 = performance.now(); const built: Built = b.build(); const t2 = performance.now(); engine.scene.add(built.group); built.install(engine);
   console.warn(`[v] kit ${show}: ${Math.round(built.tris)} tris, ${built.group.children.length} meshes, parts ${(t1 - t0).toFixed(0)} ms, merge+AO ${(t2 - t1).toFixed(0)} ms, ${built.lights.length} lights`);
   camFromParams(engine, p, cam); void THREE;
-  return { update(dt, t) { engine.setDay(day); built.update(dt, t, engine.night); } };
+  return { update(dt, t) { engine.setDay(day); built.update(dt, t, engine.night); }, set(q) { if (q.has('day')) day = Number(q.get('day')); camFromParams(engine, q, cam); } };
 };
 export default lab;

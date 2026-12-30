@@ -118,8 +118,8 @@ export const TEX = {
     vec3 bc = mix(vec3(1.0, 0.86, 0.76), vec3(0.82, 0.7, 0.72), id.x)*(0.62 + 0.5*id.y); bc = mix(bc, vec3(0.42, 0.36, 0.4), ss(0.88, 0.97, id.x)*0.8); bc *= 1.0 + 0.14*grit + 0.16*big; s.c = mix(vec3(0.92, 0.9, 0.86)*(0.8 + 0.25*grit), bc*(1.0 - 0.3*pit), rd); s.r = 0.88 + 0.06*grit; s.m = sat(0.45 + 0.55*big + 0.2*grit)*mix(0.9, 1.0, rd);` },
 
   stone: { tile: [2, 2], amp: 0.035, range: 0.9, glsl: /* glsl */`
-    float big = fbm(u, vec2(4), 5, 1.0), grit = fbmg(u, vec2(60), 3, 0.8, 9.0); vec3 ch = strokes(u, vec2(22, 22), 0.9, 0.7, 0.7, 0.35, 12.0); vec4 sp = voroF(u*vec2(64), vec2(64), 1.0, 4.0); float pit = ss(0.4, 0.62, gn(u*40.0, vec2(40), 33.0));
-    s.h = 0.55 + 0.22*big + 0.12*grit + 0.1*ch.x - 0.28*pit; s.c = vec3(0.9, 0.89, 0.87)*(1.0 + 0.14*big + 0.08*grit); s.c *= mix(vec3(1.0), mix(vec3(0.6, 0.6, 0.64), vec3(1.15, 1.12, 1.08), step(0.5, sp.z)), ss(0.34, 0.2, sp.x)*step(0.55, sp.w)*0.55);
+    float big = fbm(u, vec2(4), 5, 1.0), grit = fbmg(u, vec2(60), 3, 0.8, 9.0); vec3 ch = strokes(u, vec2(22, 22), 0.9, 0.7, 0.7, 0.35, 12.0); vec4 sp = voroF(u*vec2(64), vec2(64), 1.0, 4.0); float pit = ss(0.46, 0.7, gn(u*56.0, vec2(56), 33.0))*ss(-0.1, 0.35, gn(u*7.0, vec2(7), 5.0));
+    s.h = 0.55 + 0.24*big + 0.12*grit + 0.13*ch.x - 0.16*pit; s.c = vec3(0.9, 0.89, 0.87)*(1.0 + 0.14*big + 0.08*grit); s.c *= mix(vec3(1.0), mix(vec3(0.6, 0.6, 0.64), vec3(1.15, 1.12, 1.08), step(0.5, sp.z)), ss(0.34, 0.2, sp.x)*step(0.55, sp.w)*0.55);
     s.c = mix(s.c, s.c*vec3(0.96, 0.88, 0.76), ss(0.1, 0.6, fbm(u, vec2(3), 4, 22.0))*0.6); s.c *= 1.0 - 0.3*pit; s.r = 0.85 + 0.08*grit; s.m = sat(0.5 + 0.45*big + 0.25*grit);` },
 
   rock: { tile: [6, 6], amp: 0.4, range: 1.8, cavity: 1.0, glsl: /* glsl */`
