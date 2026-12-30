@@ -33,7 +33,7 @@ export function breeze(n = 6): THREE.Mesh {
       void main(){ float cyc = uTime*0.115 + aS.x, k = fract(cyc), e = h1(floor(cyc) + aS.y*17.0), f = h1(floor(cyc)*1.7 + aS.y*29.0); vec2 d = normalize(uWind.xy + vec2(1e-4, 0.0)), o = vec2(mix(-20.0, 20.0, e), mix(-6.0, 20.0, f)) - d*8.0;
         float head = k*2.6, tail = head - 0.62, s = clamp(mix(tail, head, position.x), 0.0, 1.0); vec3 P = way(s, d, o, e), T = normalize(way(s + 0.01, d, o, e) - way(s - 0.01, d, o, e)), sd = normalize(cross(T, normalize(cameraPosition - P)));
         float w = 0.048*sin(3.1416*position.x)*smoothstep(0.0, 0.05, s)*smoothstep(1.0, 0.95, s); P += sd*position.y*w; v = vec3(position.y, position.x, 1.0); gl_Position = projectionMatrix*viewMatrix*vec4(P, 1.0); }`,
-    fragmentShader: /* glsl */`${CEL_GLSL} uniform float uNight; varying vec3 v; void main(){ float a = 0.46*(1.0 - 0.75*uNight); gl_FragColor = vec4(vec3(0.95, 0.93, 0.86)*uCelKey*a, a); }` }), 'breeze');
+    fragmentShader: /* glsl */`${CEL_GLSL} uniform float uNight; varying vec3 v; void main(){ float a = 0.38*(1.0 - 0.75*uNight); gl_FragColor = vec4(vec3(0.95, 0.93, 0.86)*uCelKey*a, a); }` }), 'breeze');
 }
 
 /** Swallows. They hunt low over the wheat and climb around the sails; every so often the wings stop and they just fall forward. */

@@ -106,7 +106,7 @@ const FROM = MOUTH - 0.8, SILL = [2.75, 1.75], daylight = P.map((p, i): PathDef 
 const dry = shapeGround(terrain, daylight, plots, { shoulder: 1.9, profile: (p, s, h) => { const e = P[p].length - s - FROM; h += (SILL[p] - h) * smooth(11, 5, s); return h + (climb(e) - h) * smooth(46, 40, e); } });
 const MOUTHS = P.map((p) => p.at(MOUTH));
 /** the hill is hollow where a tunnel runs: under the gate's own mound the ground lies below its floor, so that no turf looks in */
-const hollow = (x: number, z: number, h: number): number => { for (let i = 0; i < 2; i++) { const m = MOUTHS[i], g = paths[i].gate!, dx = x - m.x, dz = z - m.z, d = dx * m.tx + dz * m.tz, D = Math.min(g.depth! - 0.05, 3.6), W = g.w! / 2; if (d > 0 || d < -D) continue; const k = smooth(-0.1, -0.4, d) * smooth(-D, -D + 0.4, d) * smooth(W + 0.3, W - 0.05, Math.abs(dx * m.tz - dz * m.tx)); if (k > 0) h += (Math.min(h, SILL[i] - 0.14) - h) * k; } return h; };
+const hollow = (x: number, z: number, h: number): number => { for (let i = 0; i < 2; i++) { const m = MOUTHS[i], g = paths[i].gate!, dx = x - m.x, dz = z - m.z, d = dx * m.tx + dz * m.tz, D = Math.min(g.depth! + 0.15, 3.8), W = g.w! / 2; if (d > 0 || d < -D) continue; const k = smooth(-0.1, -0.4, d) * smooth(-D, -D + 0.4, d) * smooth(W + 0.3, W - 0.05, Math.abs(dx * m.tz - dz * m.tx)); if (k > 0) h += (Math.min(h, SILL[i] - 0.14) - h) * k; } return h; };
 /** the ground without the bridge: what the terrain mesh and the brook's bed show */
 export const ground = gridHeight((x, z) => {
   let h = hollow(x, z, dry(x, z)); const { d, s } = brookAt(x, z), w = bedHalf(s); if (d > w + 4) return h;
