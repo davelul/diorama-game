@@ -9,6 +9,7 @@ import { SUN_SHADOW_GLSL, SUN_SHADOW_UNIFORMS } from '@/render/sunshadow';
 import { buildTerrain, mask as m, type Mask, type Terrain } from '@/kit/terrain';
 import { noiseTex } from '@/kit/terrain/bank';
 import { clamp01, fbm2, smooth } from '@/core/math';
+import { trails } from '../kit/trail';
 import { CRESTS, FIRE, HALF, PLACES, REPOSE, WIND, ground, lee, onFloor, pool } from './land';
 
 export interface Sand { terrain: Terrain; /** 0..1 heat given back at dusk */ glow: { value: number }; dispose(): void }
@@ -16,6 +17,7 @@ export function laySand(engine: Engine, def: LevelDef): Sand {
   const camp: Mask = (x, z) => smooth(9, 5.5, Math.hypot(x - FIRE.x, (z - FIRE.z) * 1.1)), plain: Mask = (x, z) => smooth(19, 13, Math.hypot(x, z + 1) + 3.2 * Math.sin(Math.atan2(z + 1, x) * 3 + 0.8)), cistern = m.disc(PLACES.cistern[0], PLACES.cistern[1], 4.4, 1.2);
   // the desert in four large washes, so that one knows which part of it this is: rose-grey under the great dune, pale straw round the bones, ochre by the tents, and the white plain
   const wash = (x: number, z: number): number => 7 * (fbm2(x * 0.026 + 3, z * 0.026, 2)) + 1.6 * fbm2(x * 0.13, z * 0.13 + 7, 2), mauve: Mask = (x, z) => smooth(-0.5, 0.5, -0.82 * x - 0.5 * z - 19 + wash(x, z)), ochre: Mask = (x, z) => smooth(-0.5, 0.5, 0.42 * x + 0.86 * z - 24 + wash(z, x)), straw: Mask = (x, z) => smooth(-0.5, 0.5, 0.62 * x - 0.8 * z - 27 + wash(x + 40, z));
+  const feet = trails(def, { grow: 0.35, runout: 6, wide: 0.4 });
   const near = crestPoints(), byCrest = (x: number, z: number): boolean => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of near.get(key(x + a * S, z + b * S)) ?? []) if ((q[0] - x) ** 2 + (q[1] - z) ** 2 < 0.04) return true; return false; };
   const T = buildTerrain(engine, def, {
     ground, ledge: null, step: 0.25, keep: byCrest,
@@ -27,8 +29,9 @@ export function laySand(engine: Engine, def: LevelDef): Sand {
       { tex: 'sand', color: '#f1e4c2', scale: 1.5, mask: m.all(straw, m.not(plain)) },
       { tex: 'grass', tint: '#d4d894', mask: m.all((x, z) => smooth(1.5, 1.3, pool(x, z)), m.above(0.02, 0.05), m.patches(0.13, 0.46, 0.05, 2)) },
       { tex: 'sand', color: '#f0dcb6', mask: (x, z) => smooth(1.10, 1.0, pool(x, z)) },                                                   // washed pale under water
+      { tex: 'dirt', color: '#efdcb8', mask: feet.bare },
     ],
-    road: { tex: 'sand', color: '#efd6aa', rut: 0.35, soft: 1.1, wobble: 0.7 }, plot: null, macro: { a: '#fff6e2', b: '#f8e4e0', amount: 0.4 },
+    road: null, plot: null, macro: { a: '#fff6e2', b: '#f8e4e0', amount: 0.4 },
   });
   sharpen(T, near);
   const f = T.field, n = f.nx * f.nz, H = THREE.DataUtils.toHalfFloat, d = new Float32Array(n).fill(9), h = new Float32Array(n), R = 2.2, c = 0.125;
@@ -69,11 +72,11 @@ function sharpen(T: Terrain, near: Map<number, [number, number][]>): void {
 
 /** Sand is two colours with a drawn edge between them, a light line on every crest, and here and there a few ripples somebody has put in with a brush. */
 const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
-  key: 'dunes-sand4', uniforms: { tCrest: { value: crest }, uEmber: glow, uSandW: { value: new THREE.Vector2(...WIND) } },
+  key: 'dunes-sand5', uniforms: { tCrest: { value: crest }, uEmber: glow, uSandW: { value: new THREE.Vector2(...WIND) } },
   fragPars: /* glsl */`uniform sampler2D tCrest; uniform float uEmber; uniform vec2 uSandW; float oSand, oCrest;`,
   fragColor: /* glsl */`
     vec2 ou = (vWPos.xz - uRect.xy)/uRect.zw; vec4 cr = texture2D(tCrest, ou), fl = texture2D(tField, ou), sp = texture2D(tSplat0, ou); vec2 px1 = 1.0/uRect.zw; float foot = max(length(dFdx(vWPos)), length(dFdy(vWPos)));
-    float open = smoothstep(-0.05, 0.05, fl.x), dry = smoothstep(0.35, 0.55, dot(sp, vec4(1.0)) + texture2D(tSplat1, ou).r)*open; oSand = dry;
+    float dry = smoothstep(0.35, 0.55, dot(sp, vec4(1.0)) + dot(texture2D(tSplat1, ou), vec4(1.0, 0.0, 0.0, 1.0))); oSand = dry;
     // knife edge: on either side of the crest read the slope a hand's breadth away from it
     vec2 sl = fl.zw; if (cr.g > 0.02 && abs(cr.r) < 0.30) { vec2 e = vec2(0.13, 0.0); vec2 g = vec2(texture2D(tCrest, ou + e.xy*px1).r - texture2D(tCrest, ou - e.xy*px1).r, texture2D(tCrest, ou + e.yx*px1).r - texture2D(tCrest, ou - e.yx*px1).r); g /= max(length(g), 1e-4); sl = mix(sl, texture2D(tField, ou + g*sign(cr.r)*(0.32 - abs(cr.r))*px1).zw, smoothstep(0.02, 0.2, cr.g)); ldN = normalize(vec3(sl.x, sqrt(max(0.02, 1.0 - dot(sl, sl))), sl.y)); }
     vec2 q = vec2(dot(vWPos.xz, uSandW), dot(vWPos.xz, vec2(-uSandW.y, uSandW.x))); float w1 = textureLod(tLandNoise, q*vec2(0.021, 0.012), 0.0).r, w2 = textureLod(tLandNoise, q*vec2(0.085, 0.05) + 0.37, 0.0).g, e1 = 0.02 + foot*0.03;
