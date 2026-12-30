@@ -29,5 +29,5 @@ export const def: LevelDef = {
     miniboss: { enemy: 'spider', wave: 6 }, boss: { enemy: 'centipede' }, threat: 3,
   },
   waveCount: 12, startGold: 210,
-  camera: { yaw: 0, pitch: 38, dist: 46, fov: 35 },   // lower and wider than its neighbours: the roofs are the reason to be here
+  camera: { yaw: 0, pitch: 38, dist: 46, fov: 35, turn: 110 },   // lower and wider than its neighbours: the roofs are the reason to be here
 };

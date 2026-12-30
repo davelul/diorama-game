@@ -297,7 +297,7 @@ export class Game {
     if (!r) { if (!this.loading) { this.show.update(dt); this.auto.update(dt); } else { this.show.away(); this.engine.update(dt); } audio.update(null, dt); return; }
     const { session, view, hud, def } = r, input = this.ui.input, rig = view.cam, c = input.takeCamera();
     if (r.photo) { const m = input.move(0, r.photo.yaw); r.photo.update(dt, c, m); }
-    else if (!r.over) { const lim = 180; rig.yawOff = clamp(rig.yawOff + c.yaw, -lim, lim); rig.zoom = clamp(rig.zoom * c.zoom, 0.55, 1.45); }
+    else if (!r.over) { const lim = def.camera.turn ?? 180; rig.yawOff = clamp(rig.yawOff + c.yaw, -lim, lim); rig.zoom = clamp(rig.zoom * c.zoom, 0.55, 1.45); }
     else { rig.yawOff += dt * 3.2; rig.zoom = damp(rig.zoom, 1.25, 0.6, dt); }
     const s = session.state;
     if (rig.inIntro && (c.yaw || c.zoom !== 1 || Math.hypot(input.move(0, 0).mx, input.move(0, 0).mz) > 0.2)) rig.skipIntro();

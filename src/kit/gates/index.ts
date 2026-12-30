@@ -61,7 +61,7 @@ export function raiseGates(engine: Engine | null, id: LevelId, plans: readonly G
       hole: (kind: MouthKind, q = {}): Outline => { const l = outline(kind, q.w ?? p.w, q.h ?? p.h, { ...q, rng }); return p.air ? l.map(([x, y]) => [x, y - p.h / 2]) : l; },
       door: (at: V3, rot, fn, set) => { if (own) return; const name = `gate${p.i}-${hinges.length}`; T.node(name, at, rot, fn); hinges.push({ gate: p.i, name, set }); },
     };
-    const make = (p.air ? AIR[p.style] ?? AIR.hollow : GROUND[p.style] ?? GROUND.tunnel)!; let got!: Raised; T.within(m, () => { got = make(r); });
+    const make = (p.air ? AIR[p.style] ?? AIR.hollow : GROUND[p.style] ?? GROUND.tunnel)!; let got!: Raised; T.within(m, () => { got = make(r); }); if (look.tube) got.tube = { ...got.tube, ...look.tube };
     darkTube(got.tube, p.i, m, pos, dat, idx); const D = -got.tube.z1, world = (q: V3): THREE.Vector3 => new THREE.Vector3(...q).applyMatrix4(m);
     // three pairs of eyes at most: middle, left and lower, right and higher
     const spots: V3[] = p.air ? [[0, 0.02, 0], [-p.w * 0.2, -p.h * 0.2, -0.2], [p.w * 0.2, p.h * 0.18, -0.35]] : [[0.05, p.h * 0.36, 0], [-p.w * 0.25, p.h * 0.24, -0.25], [p.w * 0.24, p.h * 0.6, -0.45]]; const roof = look.stand === 'roof', back = roof ? 0.5 : Math.min(D - 0.25, 1.35);

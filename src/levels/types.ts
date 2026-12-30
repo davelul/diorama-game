@@ -55,7 +55,7 @@ export interface LevelDef {
   waves?: WaveGroup[][];
   waveCount: number;
   startGold: number;
-  camera: { yaw: number /* deg, 0 = looking toward -Z */; pitch: number /* deg down */; dist: number; fov?: number };
+  camera: { yaw: number /* deg, 0 = looking toward -Z */; pitch: number /* deg down */; dist: number; fov?: number; /** how far the player may turn it to either side, deg (180 = all the way round) */ turn?: number };
 }
 
 /** ---------- Art half ---------- */
