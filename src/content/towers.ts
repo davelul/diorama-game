@@ -41,7 +41,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     desc: l('Quick pins, one pest at a time. The sensible first purchase.', 'Raske nåler, ett skadedyr om gangen. Det fornuftige førstekjøpet.'),
     air: true, ground: true, plot: 'std', unlock: 0,
     levels: [{ cost: 50, range: 10, period: 0.8, dmg: 10 }, { cost: 45, range: 10.5, period: 0.72, dmg: 16 }, { cost: 80, range: 11, period: 0.65, dmg: 24 }],
-    a: { cost: 150, range: 17, period: 1.9, dmg: 150, ap: 20, name: l("Marksman's Nest", 'Skarpskytterrede'), desc: l('One shot. Very far, very hard. Picks the largest.', 'Ett skudd. Svært langt, svært hardt. Velger den største.') },
+    a: { cost: 160, range: 17, period: 1.9, dmg: 130, ap: 14, name: l("Marksman's Nest", 'Skarpskytterrede'), desc: l('One shot. Very far, very hard. Picks the largest.', 'Ett skudd. Svært langt, svært hardt. Velger den største.') },
     b: { cost: 150, range: 9, period: 0.75, dmg: 17, count: 7, ap: 2, name: l('Pincushion', 'Nålepute'), desc: l('A whole fan of pins at once. Best at close quarters.', 'En hel vifte av nåler på én gang. Best på kloss hold.') },
   },
   thimble: {
@@ -66,7 +66,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     air: true, ground: true, plot: 'std', unlock: 4,
     levels: [{ cost: 110, range: 9.5, dps: 13, count: 1 }, { cost: 90, range: 10, dps: 21, count: 1 }, { cost: 150, range: 10.5, dps: 33, count: 1 }],
     a: { cost: 240, range: 11, dps: 32, count: 3, name: l('Prism', 'Prisme'), desc: l('Splits the light. Three beams, three problems fewer.', 'Deler lyset. Tre stråler, tre problemer mindre.') },
-    b: { cost: 240, range: 12.5, dps: 62, count: 1, radius: 0.9, name: l('Sun Mirror', 'Solspeil'), desc: l('One broad beam, swept slowly back and forth along the road.', 'Én bred stråle som sveiper langsomt fram og tilbake over veien.') },
+    b: { cost: 230, range: 13, dps: 95, count: 1, radius: 1.1, name: l('Sun Mirror', 'Solspeil'), desc: l('One broad beam, swept slowly back and forth along the road.', 'Én bred stråle som sveiper langsomt fram og tilbake over veien.') },
   },
   leyden: {
     id: 'leyden', name: l('Leyden Jar', 'Leidnerflaske'), object: l('Glass, tinfoil, brass, and an unanswered letter to a professor', 'Glass, tinnfolie, messing og et ubesvart brev til en professor'), role: l('Chain lightning', 'Kjedelyn'),
@@ -74,7 +74,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     air: true, ground: true, plot: 'std', unlock: 5,
     levels: [{ cost: 120, range: 8.5, period: 1.7, dmg: 21, count: 4 }, { cost: 95, range: 9, period: 1.6, dmg: 32, count: 5 }, { cost: 150, range: 9.5, period: 1.5, dmg: 47, count: 6 }],
     a: { cost: 230, range: 10.5, period: 1.4, dmg: 56, count: 13, name: l('Storm Jar', 'Stormflaske'), desc: l('The lightning keeps jumping until it runs out of pests.', 'Lynet hopper til det går tomt for skadedyr.') },
-    b: { cost: 230, range: 6.6, period: 2.8, dmg: 62, stun: 0.8, name: l('Static Field', 'Statisk felt'), desc: l('Discharges in every direction and stuns whatever is close.', 'Lader ut i alle retninger og lammer alt som er nær.') },
+    b: { cost: 210, range: 7.6, period: 2.3, dmg: 85, stun: 0.8, name: l('Static Field', 'Statisk felt'), desc: l('Discharges in every direction and stuns whatever is close.', 'Lader ut i alle retninger og lammer alt som er nær.') },
   },
   lavender: {
     id: 'lavender', name: l('Lavender Censer', 'Lavendelkar'), object: l('A sugar bowl, dried lavender, great determination', 'En sukkerskål, tørket lavendel, stor besluttsomhet'), role: l('Poison, ignores armour', 'Gift, ignorerer panser'),
@@ -96,9 +96,9 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     id: 'musicbox', name: l('Music Box', 'Spilledåse'), object: l('Rosewood, a steel comb, a waltz with one note missing', 'Rosentre, en stålkam, en vals der én tone mangler'), role: l('Support', 'Støtte'),
     desc: l('Towers nearby keep better time. Heroes nearby feel better.', 'Tårn i nærheten holder takten bedre. Helter i nærheten kommer seg.'),
     air: false, ground: false, plot: 'std', unlock: 6,
-    levels: [{ cost: 90, range: 7, rate: 0.16, heal: 3 }, { cost: 75, range: 7.6, rate: 0.23, heal: 5 }, { cost: 115, range: 8.2, rate: 0.31, heal: 7 }],
-    a: { cost: 190, range: 9, rate: 0.5, heal: 10, name: l('Waltz', 'Vals'), desc: l('Faster still, in three-four time.', 'Enda raskere, i trefjerdedelstakt.') },
-    b: { cost: 180, range: 9, rate: 0.31, heal: 9, period: 6.5, count: 7, stun: 2.6, name: l('Lullaby', 'Vuggesang'), desc: l('Every so often a few pests lie down and sleep.', 'Med jevne mellomrom legger noen skadedyr seg ned og sover.') },
+    levels: [{ cost: 80, range: 8, rate: 0.2, heal: 3 }, { cost: 65, range: 8.6, rate: 0.3, heal: 5 }, { cost: 100, range: 9.2, rate: 0.42, heal: 7 }],
+    a: { cost: 160, range: 10.5, rate: 0.7, heal: 10, name: l('Waltz', 'Vals'), desc: l('Faster still, in three-four time.', 'Enda raskere, i trefjerdedelstakt.') },
+    b: { cost: 160, range: 10.5, rate: 0.42, heal: 9, period: 6, count: 9, stun: 2.8, name: l('Lullaby', 'Vuggesang'), desc: l('Every so often a few pests lie down and sleep.', 'Med jevne mellomrom legger noen skadedyr seg ned og sover.') },
   },
   moneybox: {
     id: 'moneybox', name: l('Money Box', 'Sparebøsse'), object: l('Painted tin. The key is lost, which is rather the point', 'Malt blikk. Nøkkelen er borte, og det er vel litt av poenget'), role: l('Income', 'Inntekt'),
@@ -112,9 +112,9 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     id: 'pins', name: l('Pin Barricade', 'Knappenålsperre'), object: l('Eighty-four dressmaker’s pins, bent on purpose', 'Åttifire knappenåler, bøyd med vilje'), role: l('Barricade', 'Sperring'),
     desc: l('Goes across the road. Pests must chew their way through. Mended after every wave.', 'Settes tvers over veien. Skadedyrene må gnage seg gjennom. Repareres etter hver bølge.'),
     air: false, ground: true, plot: 'path', unlock: 0,
-    levels: [{ cost: 30, range: 1.8, hp: 170, dmg: 4 }, { cost: 30, range: 1.8, hp: 320, dmg: 7 }, { cost: 55, range: 1.8, hp: 560, dmg: 12 }],
-    a: { cost: 90, range: 2.6, hp: 760, dmg: 38, period: 0.8, name: l('Thorns', 'Torner'), desc: l('Everything that bites it regrets it.', 'Alt som biter i den, angrer.') },
-    b: { cost: 90, range: 3.4, hp: 820, dmg: 12, slow: 0.38, name: l('Flypaper', 'Fluepapir'), desc: l('Sticky on all sides. Nobody leaves in a hurry.', 'Klissete på alle kanter. Ingen har det travelt herfra.') },
+    levels: [{ cost: 35, range: 1.8, hp: 170, dmg: 4 }, { cost: 40, range: 1.8, hp: 310, dmg: 7 }, { cost: 65, range: 1.8, hp: 520, dmg: 12 }],
+    a: { cost: 120, range: 2.6, hp: 700, dmg: 34, period: 0.8, name: l('Thorns', 'Torner'), desc: l('Everything that bites it regrets it.', 'Alt som biter i den, angrer.') },
+    b: { cost: 120, range: 3.4, hp: 780, dmg: 12, slow: 0.38, name: l('Flypaper', 'Fluepapir'), desc: l('Sticky on all sides. Nobody leaves in a hurry.', 'Klissete på alle kanter. Ingen har det travelt herfra.') },
   },
 };
 /** Where shots, sparks and smoke leave a tower: [height above ground, distance along aim] for levels 1, 2, 3, 4a, 4b. Matches the models. */

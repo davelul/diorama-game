@@ -7,7 +7,7 @@ import { ENEMIES } from '@/content/enemies';
 import { towerCost, TOWERS, towerStats, upgradeCost } from '@/content/towers';
 import { Rng } from '@/core/rng';
 import type { LevelDef } from '@/levels/types';
-import { Nav } from './nav';
+import { navOf, type Nav } from './nav';
 import { Path } from './path';
 import type { Branch, Command, GameState, MoveInput, TowerId } from './types';
 
@@ -34,7 +34,7 @@ export class Bot {
   bias: Partial<Record<TowerId, number>> = {};
   private paths: Path[]; private nav: Nav; private r: Rng; private t = 0; private job: Job | null = null; private jobT = 0; private cover: number[]; private mind: { x: number; z: number } | null = null; private lane = 0;
   constructor(readonly def: LevelDef, readonly slot: number, readonly skill: BotSkill, seed = 1, nav?: Nav) {
-    this.paths = def.paths.map((p, i) => new Path(p.pts, p.width, i)); this.nav = nav ?? new Nav(def); this.r = new Rng(seed * 7919 + slot * 31);
+    this.paths = def.paths.map((p, i) => new Path(p.pts, p.width, i)); this.nav = nav ?? navOf(def); this.r = new Rng(seed * 7919 + slot * 31);
     this.cover = def.plots.map((p) => { let n = 0; for (const q of this.paths) for (let s = 6; s < q.length - 2; s += 1) { const c = q.at(s); if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 < 81) n += 1; } return (n / this.paths.length) * (p.bonus ? 1.25 : 1); });
   }
   think(s: GameState): Command[] {

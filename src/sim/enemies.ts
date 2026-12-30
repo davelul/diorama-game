@@ -95,7 +95,7 @@ function lampStep(w: World, m: Mob, out: boolean): void {
   const e = m.e, s = w.state; const lx = w.lampX, lz = w.lampZ;
   if (m.air) { m.ang += (m.boss ? 0.55 : 1.3) * TICK * (m.tie > 0.5 ? 1 : -1); const R = (m.boss ? 3.4 : 1.7) + m.tie * 0.9; const tx = lx + Math.sin(m.ang) * R, tz = lz + Math.cos(m.ang) * R; if (!out) { const k = Math.min(1, TICK * 3); e.x += (tx - e.x) * k; e.z += (tz - e.z) * k; } e.dir = wrapAngle(lerpAngle(e.dir, Math.atan2(tx - e.x, tz - e.z), 0.15)); }
   else { const p = m.path.at(e.s, e.lane, ps); const k = Math.min(1, TICK * 6); e.x += (p.x - e.x) * k; e.z += (p.z - e.z) * k; e.lane += clamp(m.laneT - e.lane, -1.1 * TICK, 1.1 * TICK); e.dir = wrapAngle(lerpAngle(e.dir, Math.atan2(lx - e.x, lz - e.z), 0.12)); }
-  if (!out && m.atk <= 0 && m.burrow <= 0 && s.phase === 'wave') { m.atk = LAMP_BITE; if (e.act !== 'chew') w.act(m, 'chew', 1e4); hurtLamp(w, m.lamp, e.x, e.z); }
+  if (!out && m.atk <= 0 && m.burrow <= 0 && s.phase === 'wave') { m.atk = LAMP_BITE; if (e.act !== 'chew') w.act(m, 'chew', 1e4); w.lampBy[e.type] = (w.lampBy[e.type] ?? 0) + m.lamp; hurtLamp(w, m.lamp, e.x, e.z); }
 }
 export function hurtLamp(w: World, dmg: number, x: number, z: number): void {
   const s = w.state; if (s.phase !== 'wave' || s.lampHp <= 0) return; if (s.lampShield > 0) { const k = Math.min(s.lampShield, dmg); s.lampShield -= k; dmg -= k; }

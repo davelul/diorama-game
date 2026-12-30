@@ -6,8 +6,8 @@ import type { TowerStats } from '@/content/towers';
 import { clamp } from '@/core/math';
 import { Rng } from '@/core/rng';
 import type { LevelDef } from '@/levels/types';
-import { canStand } from './move';
 import type { HeroMods, TeamMods } from './mods';
+import { navOf, type Nav } from './nav';
 import { Path } from './path';
 import { EF, TICK, type EnemyAct, type EnemyId, type GameState, type Hero, type MoveInput, type Pickup, type Projectile, type ProjectileKind, type RunSetup, type SimEvent, type Soldier, type Tower, type Zone, type ZoneKind } from './types';
 
@@ -47,12 +47,13 @@ export class World {
   rng: Rng; ev: SimEvent[] = []; nextId = 1; time = 0;
   mobs: Mob[] = []; byId = new Map<number, Mob>(); shots: Shot[] = []; heroes: HeroX[] = []; towers: TowerX[] = []; zones: ZoneX[] = []; soldiers: SoldierX[] = [];
   team!: TeamMods; mut: MutatorMods; diff: DifficultyDef; hpMul = 1; biteMul = 1; coinCarry = 0; lampX: number; lampZ: number;
-  dimT = -1; later: { t: number; f: () => void }[] = [];
+  dimT = -1; /** tools: lamp damage per species */ lampBy: Record<string, number> = {}; later: { t: number; f: () => void }[] = [];
   private head = new Int32Array(W * W).fill(-1); private next = new Int32Array(1024); private cellMob: Mob[] = []; private cx = new Float32Array(1024); private cz = new Float32Array(1024); private nCell = 0; private stamp = 1;
+  readonly nav: Nav;
   private hGrid = new Float32Array(385 * 385).fill(NaN);
   constructor(readonly setup: RunSetup, readonly def: LevelDef) {
     this.rng = new Rng(setup.seed); this.paths = def.paths.map((p, i) => new Path(p.pts, p.width, i)); this.airPaths = (def.airPaths.length ? def.airPaths : def.paths).map((p, i) => new Path(p.pts, p.width, i, true));
-    this.mut = mutatorMods(setup.mutators); this.diff = DIFFICULTIES[setup.difficulty]; this.lampX = def.lamp.x; this.lampZ = def.lamp.z;
+    this.mut = mutatorMods(setup.mutators); this.diff = DIFFICULTIES[setup.difficulty]; this.lampX = def.lamp.x; this.lampZ = def.lamp.z; this.nav = navOf(def);
   }
   emit(e: SimEvent): void { this.ev.push(e); }
   /** Ground height, cached on a quarter-unit grid. */
@@ -161,12 +162,12 @@ export class World {
   dropCoins(x: number, z: number, value: number, spread = 0.8): void {
     this.coinCarry += value; let n = Math.floor(this.coinCarry); if (n <= 0) return; this.coinCarry -= n; const s = this.state;
     if (s.pickups.length > 160) { for (const p of s.pickups) if (p.kind === 'bigcoin' && p.to < 0) { p.value += n; return; } }
-    if (!canStand(this.def, x, z, 0.2)) { let b = 1e9, bx = x, bz = z; for (const p of this.paths) { const q = p.nearest(x, z); if (q.d < b) { b = q.d; const a = p.at(q.s, 0); bx = a.x; bz = a.z; } } x = bx; z = bz; }
+const q = this.nav.snap(x, z); x = q.x; z = q.z;   // never where nobody can fetch them
     if (n >= 8) { const k = Math.min(12, Math.ceil(n / 7)), each = Math.floor(n / k); for (let i = 0; i < k; i++) this.pickup('bigcoin', x, z, each, spread); n -= k * each; }
     while (n > 0) { const k = n > 5 ? 2 : 1; this.pickup('coin', x, z, k, spread); n -= k; }
   }
   pickup(kind: Pickup['kind'], x: number, z: number, value: number, spread: number): void {
-    const r = this.rng, a = r.range(0, 6.283), d = Math.sqrt(r.next()) * spread; let px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d; if (!canStand(this.def, px, pz, 0.2)) { px = x; pz = z; }
+    const r = this.rng, a = r.range(0, 6.283), d = Math.sqrt(r.next()) * spread; let px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d; if (!this.nav.walkable(px, pz)) { px = x; pz = z; }
     this.state.pickups.push({ id: this.nextId++, kind, x: px, z: pz, px, pz, value, bornT: this.time, to: -1 }); if (kind === 'coin' || kind === 'bigcoin') this.emit({ e: 'coin', x: px, z: pz, value });
   }
 

@@ -8,3 +8,4 @@ export * from './mutators';
 export * from './workbench';
 export * from './progress';
 export * from './achievements';
+export * from './rosters';

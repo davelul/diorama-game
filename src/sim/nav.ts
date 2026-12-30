@@ -7,9 +7,16 @@ export class Nav {
   private free = new Uint8Array(N * N); private fields = new Map<number, Uint16Array>();
   constructor(readonly def: LevelDef) {
     const p = { x: 0, z: 0 }; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { p.x = (i + 0.5) * C - HALF; p.z = (j + 0.5) * C - HALF; const x = p.x, z = p.z; this.free[j * N + i] = canStand(def, x, z) && pushOut(def.colliders, p, 0.45) < 0.25 ? 1 : 0; }
+    // keep only what can be walked to from where the heroes start
+    const start = this.near(this.cell(def.spawn.x, def.spawn.z)), seen = new Uint8Array(N * N), q = [start]; seen[start] = 1;
+    while (q.length) { const k = q.pop()!, i = k % N; for (const n of [i > 0 ? k - 1 : -1, i < N - 1 ? k + 1 : -1, k - N, k + N]) if (n >= 0 && n < N * N && !seen[n] && this.free[n]) { seen[n] = 1; q.push(n); } } this.free = seen;
   }
   private cell(x: number, z: number): number { const i = Math.max(0, Math.min(N - 1, Math.floor((x + HALF) / C))), j = Math.max(0, Math.min(N - 1, Math.floor((z + HALF) / C))); return j * N + i; }
-  private near(k: number): number { if (this.free[k]) return k; const ci = k % N, cj = (k / N) | 0; for (let r = 1; r < 10; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const a = ci + i, b = cj + j; if (a >= 0 && b >= 0 && a < N && b < N && this.free[b * N + a]) return b * N + a; } return k; }
+  private near(k: number): number { if (this.free[k]) return k; const ci = k % N, cj = (k / N) | 0; for (let r = 1; r < 30; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const a = ci + i, b = cj + j; if (a >= 0 && b >= 0 && a < N && b < N && this.free[b * N + a]) return b * N + a; } return k; }
+  /** Can a hero walk here (from the starting point)? */
+  walkable(x: number, z: number): boolean { return this.free[this.cell(x, z)] === 1; }
+  /** Closest walkable spot. */
+  snap(x: number, z: number): { x: number; z: number } { const k0 = this.cell(x, z), k = this.near(k0); return k === k0 ? { x, z } : { x: ((k % N) + 0.5) * C - HALF, z: (((k / N) | 0) + 0.5) * C - HALF }; }
   private field(goal: number): Uint16Array {
     let f = this.fields.get(goal); if (f) return f; if (this.fields.size > 160) this.fields.clear(); f = new Uint16Array(N * N).fill(65535); let q = [goal]; f[goal] = 0; let d = 0;
     // two-cost flood: straight 2, diagonal 3
@@ -24,3 +31,6 @@ export class Nav {
   private line(a: number, b: number): boolean { const ai = a % N, aj = (a / N) | 0, bi = b % N, bj = (b / N) | 0; for (let t = 1; t <= 4; t++) { const i = Math.round(ai + ((bi - ai) * t) / 4), j = Math.round(aj + ((bj - aj) * t) / 4); if (!this.free[j * N + i]) return false; } return true; }
   reachable(x: number, z: number, gx: number, gz: number): boolean { return this.field(this.near(this.cell(gx, gz)))[this.near(this.cell(x, z))] < 65535; }
 }
+const cache = new WeakMap<LevelDef, Nav>();
+/** One grid per diorama, shared. */
+export function navOf(def: LevelDef): Nav { let n = cache.get(def); if (!n) cache.set(def, (n = new Nav(def))); return n; }

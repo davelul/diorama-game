@@ -12,7 +12,7 @@ export interface WavePlan { groups: WaveGroup[]; theme: WaveTheme; boss: EnemyId
 export interface ComposeOpts { paths?: number; airPaths?: number; mods?: MutatorMods }
 
 /** Tuning. `budget` is measured in beetles. */
-export const WAVE = { budget: 8.5, growth: 1.165, hp1: 0.105, hp2: 0.0062, threatCount: 0.045, threatHp: 0.1, lateCount: 1.045, lateHp: 1.13, span: 11, spanPer: 1.75, spanMax: 34 };
+export const WAVE = { budget: 9, growth: 1.185, hp1: 0.15, hp2: 0.018, threatCount: 0.045, threatHp: 0.1, lateCount: 1.045, lateHp: 1.13, span: 11, spanPer: 1.75, spanMax: 34 };
 const THEME_SIZE: Record<WaveTheme, number> = { mixed: 1, rush: 0.95, column: 1.05, armour: 1.05, air: 0.9, hunt: 0.95, siege: 1, debut: 0.85, miniboss: 0.72, boss: 0.62 };
 
 export function hpScale(w: number, threat: number, d: Difficulty, players: number, waveCount: number, mods: MutatorMods = NO_MODS): number {
