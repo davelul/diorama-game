@@ -33,7 +33,7 @@ export const buildArt: ArtBuilder = async (ctx) => {
   b.at(on(8.0, -12.9, 0.02), 0.7, () => tsukubai(b)); yotsume(b, FENCE, ground); yotsume(b, [[-21.9, 5.4], [-21.3, 7.6], [-20.6, 9.6]], ground, 0.55); await breathe();
   for (const r of obstacles) if ('r' in r) land.shade(r.x, r.z, r.r + 0.3, 0.35);
   const mount = shakkei(b, ground); group.add(mount);
-  b.at([HOUSE.x - 3.1, HOUSE.y - 0.04 + 0.64, HOUSE.z + 3.62], 0.5, () => sleepingCat(b)); b.at([-14.9, -0.42, 16.3], 2.2, () => heron(b, 0.42)); b.at(on(-17.6, 1.2, 0), 1.75, () => shishiOdoshi(b));
+  b.at([HOUSE.x - 3.1, HOUSE.y - 0.04 + 0.64, HOUSE.z + 3.62], 0.5, () => sleepingCat(b)); b.at([-7.0, -0.52, 17.3], -1.95, () => heron(b, 0.52)); b.at(on(-17.6, 1.2, 0), 1.75, () => shishiOdoshi(b));
   b.at(on(-3.5, 19.5, 0.02), -1.35, () => bench(b)); b.at([9.05, 0.66, 6.4], 2.05, () => rake(b));
   for (const [p, s, e] of [[roadA, 13.5, -1.95], [roadA, 47, 1.95], [roadA, 61, -1.95], [roadA, 74, 1.95], [roadB, 7, 1.95], [roadB, 41, 1.95]] as const) { const q = p.at(s, e); b.at(on(q.x, q.z, 0), s, () => andon(b, { s: 0.95 })); }
   const built = b.build(); group.add(built.group); const engineLights = built.install(engine); await breathe();

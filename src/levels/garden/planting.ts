@@ -15,7 +15,7 @@ export function planting({ def, engine, rng, quality }: ArtContext, land: Terrai
   const [w, ...rest] = CHERRIES; add(plant(engine, 'shidare', [S(w.x, w.z, w.s, w.rot)], { ...T, lod: lite ? 1 : 0 }), plant(engine, 'sakura', rest.map((c) => S(c.x, c.z, c.s, c.rot)), { ...T, lod: lite ? 1 : 0 }));
   add(plant(engine, 'niwaki', NIWAKI.map((a) => S(...a)), { ...T, lod: lite ? 1 : 0 }));
   add(plant(engine, 'momiji', MOMIJI.map((a) => S(...a)), { ...T, lod: lite ? 1 : 0 }));
-  add(plant(engine, 'pine', PINES.map((a) => S(...a)), { ...T, lod: 1 }));
+  add(plant(engine, 'pine', PINES.map((a) => S(...a)), { ...T, lod: lite ? 1 : 0 }));
   const grove: Mask = m.any(m.box(24.6, -3.6, 3.4, 9.2, 0, 0.8), m.box(17.6, -24.0, 5.0, 1.4, -0.3, 0.6)); const bam = scatter({ def, rng: rng.fork('bamboo'), count: 30, radius: 1.35, avoid: { road: 1.0, plot: 1.0, edge: 0.7, collider: 0.7 }, mask: grove, scale: [0.72, 1.08], slope: 1.2, area: { x0: 10, z0: -28, x1: 29, z1: 8 } }); add(plant(engine, 'bamboo', bam, { ...T, lod: lite ? 2 : 1, leaf: '#58793c', leaf2: '#93a95c' }));
   // --- clipped cushions: waves along the hill's foot, along the lower road, round the mounds
   const domes: Spot[] = []; const wave = (x: number, z: number, n: number, dir: number, s0 = 1): void => { const R = rng.fork('wave' + x); for (let i = 0; i < n; i++) { const t = i - (n - 1) / 2, k = s0 * R.range(0.72, 1.3) * (1 - 0.1 * Math.abs(t)), d = 1.05 * s0, px = x + Math.cos(dir) * t * d + (i % 2 ? 1 : -1) * 0.28 * s0, pz = z - Math.sin(dir) * t * d + R.range(-0.25, 0.25); if (inland(px, pz) < 0.35) continue; domes.push({ ...S(px, pz, k, R.next() * 6), y: ground(px, pz) - 0.06 }); } };

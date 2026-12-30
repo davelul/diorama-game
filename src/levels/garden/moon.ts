@@ -30,7 +30,7 @@ export class Moon {
           float disc = smoothstep(1.06, 0.90, r), halo = exp(-max(r - 1.0, 0.0)*2.6)*0.11*(1.0 - disc);
           // the bridge stands in front of it from some places
           float tb = (uBr.y - vW.z)/R.z; if (tb > 0.0) { vec2 h = vec2(vW.x + R.x*tb - uBr.x, vW.y + R.y*tb); float dk = uBy + uBr.w*max(0.0, 1.0 - (h.x*h.x)/(uBr.z*uBr.z)); if (abs(h.x) < uBr.z) { float o = smoothstep(dk - 0.62, dk - 0.5, h.y)*smoothstep(dk + 0.22, dk + 0.1, h.y); o = max(o, smoothstep(0.09, 0.05, abs(h.y - dk - 0.79))); disc *= 1.0 - 0.94*o; } }
-          vec3 col = pow(moonFace(clamp(q, -1.0, 1.0), tNz), vec3(1.25))*vec3(1.0, 0.95, 0.84)*disc*0.36 + vec3(0.72, 0.80, 1.0)*halo*0.7; float sh = smoothstep(0.02, 0.2, w0.g); gl_FragColor = vec4(col*uGain*sh, 1.0); }` });
+          vec3 col = pow(moonFace(clamp(q, -1.0, 1.0), tNz), vec3(1.25))*vec3(1.0, 0.95, 0.84)*disc*0.25 + vec3(0.72, 0.80, 1.0)*halo*0.7; float sh = smoothstep(0.02, 0.2, w0.g); gl_FragColor = vec4(col*uGain*sh, 1.0); }` });
     this.pool = new THREE.Mesh(top, p); this.pool.layers.set(LAYER.FX); this.pool.renderOrder = -5; this.pool.name = 'moonpool'; this.pool.frustumCulled = false; this.pool.position.copy((water.group.children[0] as THREE.Mesh).position); this.group.add(this.ball, this.rod, this.pool); this.update(0, 0);
   }
   private warm = 3; private a = new THREE.Vector3(); private q = new THREE.Vector3(0, 1, 0);
