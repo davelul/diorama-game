@@ -29,11 +29,13 @@ function edge(r: Rng): string { let d = 'M0 0'; let x = 0; while (x < 1000) { co
 export const CEL: Record<string, [string, string]> = {
   y: ['#ffd24d', '#f3a326'], r: ['#ff7a66', '#e2473c'], b: ['#8fd3f2', '#5aa3dc'], g: ['#93d99a', '#4fae7b'], w: ['#ffffff', '#d7def4'], p: ['#c7a8f0', '#9575d6'], n: ['#d99b66', '#b06f42'], i: ['#4a5fb0', '#2f3f86'], k: ['#ffc6b8', '#f09a8e'], s: ['#c3cde0', '#8f9dbd'],
 };
+/** halftone fading downward, for --ht: the page's loading screen needs it before the rest is here */
+export const halftoneMask = (): string => uri(12, 96, halftone(12, 16), false);
 let done = false;
 export function installPatterns(): void {
   if (done) return; done = true; const r = new Rng('ink'), root = document.documentElement.style, set = (n: string, v: string): void => root.setProperty(n, v);
   set('--br', uri(1000, 100, brush(r, 1000, 100, 0.28))); set('--br2', uri(1000, 100, brush(r, 1000, 100, 0.62, { lead: 0.05, tail: 0.3 })));
-  set('--be', uri(100, 1000, `<g transform="translate(0 1000) rotate(-90)"><path d="M0 0H1000V52H0Z"/><g transform="translate(-40 40) scale(1.08 1)">${edge(r)}</g></g>`)); set('--ht', uri(12, 96, halftone(12, 16), false)); set('--sl', uri(1000, 1000, burst(r, 110, 0.72))); set('--sh', uri(1000, 200, streaks(r, 34)));
+  set('--be', uri(100, 1000, `<g transform="translate(0 1000) rotate(-90)"><path d="M0 0H1000V52H0Z"/><g transform="translate(-40 40) scale(1.08 1)">${edge(r)}</g></g>`)); set('--ht', halftoneMask()); set('--sl', uri(1000, 1000, burst(r, 110, 0.72))); set('--sh', uri(1000, 200, streaks(r, 34)));
   const defs = document.createElement('div'); defs.setAttribute('aria-hidden', 'true'); defs.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
   defs.innerHTML = `<svg width="0" height="0"><defs>${Object.entries(CEL).map(([k, [a, b]]) => `<linearGradient id="cel-${k}" x1=".12" y1=".05" x2=".88" y2=".95"><stop offset=".6" stop-color="${a}"/><stop offset=".6" stop-color="${b}"/></linearGradient>`).join('')}<linearGradient id="cel-sh" x1=".12" y1=".05" x2=".88" y2=".95"><stop offset=".6" stop-color="#17224f" stop-opacity="0"/><stop offset=".6" stop-color="#17224f" stop-opacity=".24"/></linearGradient></defs></svg>`;
   document.body.prepend(defs);

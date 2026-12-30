@@ -1,5 +1,5 @@
 /** What a player keeps between nights. Kept inside the save of the tower game (`SaveData.swarm`, src/ui/store.ts). Pure data and pure functions; `core` fills in the rules, the shapes below are what the interface builds on. */
-import type { EnemyId, HeroId, PassiveId, RelicId, StageId, SwarmMode, SwarmState, WeaponId } from '../types';
+import type { EnemyId, HeroId, PassiveId, RelicId, StageId, SwarmKit, SwarmMode, SwarmState, WeaponId } from '../types';
 
 export interface SwarmProfile {
   v: 1; gold: number; /** all gold ever carried home */ earned: number;
@@ -19,3 +19,5 @@ export const emptySwarm = (): SwarmProfile => ({ v: 1, gold: 0, earned: 0, meta:
 /** What one night gave: computed by `settle` (content/settle.ts, core) and shown by the report. */
 export interface NightReport { stage: StageId; night: number; mode: SwarmMode; won: boolean; time: number; score: number; hero: HeroId; gold: number; mastery: { before: number; after: number; xp: number }; errands: string[] /* done now */; unlocked: { kind: 'weapon' | 'passive' | 'relic' | 'figure' | 'stage' | 'night' | 'trait'; id: string }[]; best: boolean }
 export type Settle = (p: SwarmProfile, s: SwarmState, slot: number, date?: string) => { profile: SwarmProfile; report: NightReport };
+/** What a figure carries into the night. First version, for the menus: `core` puts the real level of mastery in. */
+export const kitOf = (p: SwarmProfile, hero: HeroId): SwarmKit => ({ meta: { ...p.meta }, mastery: 0, trait: p.heroes[hero]?.trait ?? 0, weapons: [...p.weapons], passives: [...p.passives], relics: [...p.relics] });

@@ -4,10 +4,12 @@
  */
 import type { L } from '@/core/i18n';
 import type { LevelId } from '@/sim/types';
+import type { StageId } from '@/swarm/types';
 import { CABINET } from '@/content';
 import { hasLevel, loadDef } from '@/levels';
 import { CAMPAIGN } from '@/content/rosters';
 import { draw } from './icons';
+import { COLOURS, NIGHTS } from './colours';
 import { fileReady, fileUrl, wantFile } from './files';
 
 const { p, k, s, c, b, o, wrap } = draw; const l = (en: string, no: string): L => ({ en, no });
@@ -29,10 +31,10 @@ const INFO: Record<LevelId, LevelInfo> = Object.fromEntries([
   I('workshop', l('The Workshop', 'Verkstedet'), l('Fig. 12 — This desk, 1:1', 'Fig. 12 — Dette bordet, 1:1'), l('The conservator\'s own desk, at actual size. The coffee is still warm. Everything the pests have learned in the other eleven, they learned from here.', 'Konservatorens eget skrivebord, i full størrelse. Kaffen er fortsatt varm. Alt skadedyrene kan fra de elleve andre, lærte de her.'), ['#3a2a1c', '#f0b765', '#5a3b22'], p('M10 42h16M18 42V30l-6-12') + b('M9 21 20 7l9 7-6 8Z') + p('M31 24l-3 4M36 20l-1 5M26 20l4 1') + p('M29 42h14') + b('M31 42v-7h10v7Z') + p('M33 35V25l3-3 3 3v10') + k('M14 17l8-9M16 19l9-9')),
 ].map((x) => [x.id, x])) as Record<LevelId, LevelInfo>;
 
-/** main and deep colour of each diorama; the interface wears them (--lv, --lv-2) */
-const COLOURS: Record<LevelId, [string, string]> = { cove: ['#4fb8dd', '#1a4f7d'], mill: ['#e9b949', '#5c4a16'], stave: ['#6cc07c', '#1c5141'], aurora: ['#58dcb4', '#13466a'], garden: ['#f497b0', '#46326f'], temple: ['#4cccbd', '#0f5054'], oasis: ['#ffb057', '#7d3f1a'], raincity: ['#ff7b9c', '#372a63'], forge: ['#ff8748', '#611b1b'], aquarium: ['#4cc4e6', '#0e4568'], clouds: ['#a5c0ff', '#43458f'], workshop: ['#f0b068', '#56311e'] } as Record<LevelId, [string, string]>;
 export const levelColours = (id: LevelId): [string, string] => COLOURS[id] ?? COLOURS.cove;
-export const tint = (id: LevelId): void => { const [a, b] = levelColours(id), s = document.documentElement.style; s.setProperty('--lv', a); s.setProperty('--lv-2', b); };
+const wear = ([a, b]: [string, string]): void => { const s = document.documentElement.style; s.setProperty('--lv', a); s.setProperty('--lv-2', b); };
+export const tint = (id: LevelId): void => wear(levelColours(id));
+/** the interface wears the colours of an arena of Night Swarm */ export const tintNight = (id: StageId): void => wear(NIGHTS[id]);
 export const levelInfo = (id: LevelId): LevelInfo => INFO[id] ?? INFO.cove;
 export const levelEmblem = (id: LevelId, cls = ''): string => wrap(levelInfo(id).emblem, cls);
 /** Takes the wording from the level modules themselves; resolves when all present ones are read. */
@@ -40,10 +42,10 @@ let loaded: Promise<void> | null = null;
 export const readLevelInfo = (): Promise<void> => (loaded ??= Promise.all(CABINET.filter(hasLevel).map(async (id) => { try { const d = await loadDef(id); Object.assign(INFO[id], { name: d.name, place: d.place, blurb: d.blurb, waves: d.waveCount }); } catch (e) { console.warn('[ui] label for', id, e); } })).then(() => undefined));
 export const isBuilt = hasLevel;
 void s;
-/** Painted pictures of the dioramas: `public/previews/<id>.webp`, made by tools/menu-pics.mjs. Resolves false when there is none (the engraved emblem stays). */
-const shot = (id: LevelId): string => `previews/${id}.webp`;
-export const previewUrl = (id: LevelId): string => fileUrl(shot(id));
-export const previewReady = (id: LevelId): boolean => fileReady(shot(id));
-export const hasPreview = (id: LevelId): Promise<boolean> => wantFile(shot(id));
-/** Hang the picture of a diorama on an element (`--pic`, class `photo`): at once when it is there, otherwise when it comes. */
-export function photo(e: HTMLElement, id: LevelId): void { const put = (): void => { e.style.setProperty('--pic', `url("${previewUrl(id)}")`); e.classList.add('photo'); }; if (previewReady(id)) put(); else void hasPreview(id).then((ok) => { if (ok) put(); }); }
+/** Painted pictures: `public/previews/<diorama>.webp`, made by tools/menu-pics.mjs, and `public/swarm/<arena>.webp`. Without one the engraved emblem stays. */
+const shot = (id: LevelId | StageId): string => `${id in NIGHTS ? 'swarm' : 'previews'}/${id}.webp`;
+export const previewUrl = (id: LevelId | StageId): string => fileUrl(shot(id));
+export const previewReady = (id: LevelId | StageId): boolean => fileReady(shot(id));
+export const hasPreview = (id: LevelId | StageId): Promise<boolean> => wantFile(shot(id));
+/** Hang the picture of a diorama or an arena on an element (`--pic`, class `photo`): at once when it is there, otherwise when it comes. */
+export function photo(e: HTMLElement, id: LevelId | StageId): void { const put = (): void => { e.style.setProperty('--pic', `url("${previewUrl(id)}")`); e.classList.add('photo'); }; if (previewReady(id)) put(); else void hasPreview(id).then((ok) => { if (ok) put(); }); }

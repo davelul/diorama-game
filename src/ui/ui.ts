@@ -4,16 +4,19 @@ import '@fontsource/kaisei-tokumin/latin-400.css';
 import '@fontsource/kaisei-tokumin/latin-800.css';
 import './style/fonts.css';
 import './style/base.css';
+import './style/brand.css';
 import './style/hud.css';
 import './style/screens.css';
 import { InputManager } from '@/core/input';
 import { getLang, onLang } from '@/core/i18n';
 import { PLAYER_COLORS } from '@/core/palette';
 import type { LevelId } from '@/sim/types';
+import type { StageId } from '@/swarm/types';
 import type { LevelDef } from '@/levels/types';
 import { h, setClass } from './dom';
 import { installPatterns } from './patterns';
 import { FocusNav } from './nav';
+import { rootSize } from './scale';
 import { Store } from './store';
 import { uiBus, type UiSound } from './widgets';
 import { Hud, type HudOptions } from './hud/hud';
@@ -59,7 +62,7 @@ export class UI {
   private lastBinds: unknown = null;
   private apply(): void {
     const s = this.store.settings, w = innerWidth, hgt = innerHeight; this.calm = s.calm === 'on' || (s.calm === 'auto' && this.mq.matches); const de = document.documentElement; de.classList.toggle('v-calm', this.calm);
-    const auto = w >= 2500 && hgt >= 1300 ? 1.5 : w >= 1880 && hgt >= 1000 ? 1.3 : w >= 1560 && hgt >= 840 ? 1.1 : w <= hgt ? Math.round(Math.max(0.8, Math.min(1, w / 440)) * 50) / 50 : Math.round(Math.max(0.82, Math.min(1, hgt / 620, w / 1080)) * 50) / 50; const base = 16 * auto, rem = Math.max(Math.min(base, base * s.uiScale), Math.min(base * s.uiScale, w / 22.5, hgt / 26, w > hgt ? base * w / 622 : 99)); de.style.fontSize = `${rem.toFixed(2)}px`; this.breaks(Math.max(1, rem / base));
+    const { rem, base } = rootSize(w, hgt, s.uiScale); de.style.fontSize = `${rem.toFixed(2)}px`; this.breaks(Math.max(1, rem / base));
     this.input.invertCam = s.invertCam; this.input.vibrate = s.rumble; if (s.binds !== this.lastBinds) { this.lastBinds = s.binds; this.input.loadBinds(s.binds); }
   }
 
@@ -75,7 +78,9 @@ export class UI {
     this.cover(); this.input.menuMode = !!t && !t.passive; this.input.releaseAll();
   }
   /** the HUD's slips, hints and announcements wait while a page is up */
-  private cover(): void { const on = this.stack.length > 0; this.root.classList.toggle('v-covered', on); if (this.hud) this.hud.covered = on; this.input.freeCam = this.top instanceof PhotoScreen; }
+  private cover(): void { const on = this.stack.length > 0; this.root.classList.toggle('v-covered', on); if (this.hud) this.hud.covered = on; if (this.bed) this.bed.covered = on; this.input.freeCam = this.top instanceof PhotoScreen; }
+  /** the other game's HUD lies under the screens: news go to it, and it knows when a page covers it */
+  lay(bed: { covered: boolean; toast(text: string): void } | null): void { this.bed = bed; if (bed) this.root.append(this.layer); this.cover(); } private bed: { covered: boolean; toast(text: string): void } | null = null;
   closeAll(): void { while (this.stack.length) this.drop(this.top!); this.cover(); this.input.menuMode = false; this.input.releaseAll(); }
   back(): void { const t = this.top; if (t && !t.onBack()) this.nav.back(); }
 
@@ -83,14 +88,14 @@ export class UI {
   private lastDef: LevelDef | null = null;
   startHud(o: Omit<HudOptions, 'input' | 'store'>): Hud { this.stopHud(); this.lastDef = o.def; this.hud = new Hud({ input: this.input, store: this.store, ...o }); this.hud.mount(this.root); this.root.append(this.layer); this.cover(); return this.hud; }
   stopHud(): void { this.hud?.dispose(); this.hud = null; }
-  loading(o: { levelId?: LevelId; def?: LevelDef } = {}): LoadingScreen { return this.open(new LoadingScreen(this, o)); }
+  loading(o: { levelId?: LevelId; def?: LevelDef; stage?: StageId } = {}): LoadingScreen { return this.open(new LoadingScreen(this, o)); }
   pause(o: PauseOptions): PauseScreen { return this.open(new PauseScreen(this, o)); }
   result(o: ResultOptions): ResultScreen { return this.open(new ResultScreen(this, o)); }
   /** `def` (for the museum label on the picture) defaults to the diorama of the last HUD */
   photo(o: PhotoOptions): PhotoScreen { return this.open(new PhotoScreen(this, { def: this.lastDef ?? undefined, ...o })); }
   fail(kind: FailKind, detail?: string): void { this.closeAll(); this.open(new FailScreen(this, kind, detail)); }
   /** a slip of paper at the top, for news outside a run */
-  toast(text: string, ms = 5200): void { if (this.hud && !this.hud.covered) { this.hud.toast(text); return; } this.slip?.remove(); const e = (this.slip = h('div.uislip.paper', { role: 'status' }, text)); this.root.append(e); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 400); }, ms); }
+  toast(text: string, ms = 5200): void { const bed = this.hud ?? this.bed; if (bed && !bed.covered) { bed.toast(text); return; } this.slip?.remove(); const e = (this.slip = h('div.uislip.paper', { role: 'status' }, text)); this.root.append(e); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 400); }, ms); }
   private slip: HTMLElement | null = null; private meter: HTMLElement | null = null; private meterT = 0;
   /** frames per second in the corner, for those who asked for it */
   fps(n: number): void { const on = this.store.settings.showFps, now = performance.now(); if (!on) { this.meter?.remove(); this.meter = null; return; } if (now < this.meterT) return; this.meterT = now + 400; if (!this.meter) this.root.append((this.meter = h('div.fps.num', { 'aria-hidden': 'true' }))); this.meter.textContent = String(Math.round(n)); }

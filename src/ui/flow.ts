@@ -1,7 +1,8 @@
 /** Wires the menu pages to each other and hands the app one finished request: start this run. */
 import type { Difficulty, GameMode, HeroId, LevelId, PlayerSetup, RunSetup } from '@/sim/types';
 import { CABINET, dailySpecimen, endlessUnlocked, isCleared, totalStars, unlockedHeroes, unlockedLevels, unlockedTowers } from '@/content';
-import type { LobbyApi, LobbyProfile } from './lobby-api';
+import type { LobbyApi, LobbyProfile, NightPick } from './lobby-api';
+import { kitOf } from '@/swarm/content/profile';
 import { normaliseCode } from './lobby-api';
 import { t } from './dom';
 import { S } from './strings';
@@ -18,6 +19,7 @@ export interface FlowOptions {
   lobby: LobbyApi | null;
   startRun(r: RunRequest): void;
   /** the other game, alone: a night of Nattsverm */ startNight?(r: NightRequest): void;
+  /** the pages of Night Swarm (`openDesk`, src/swarm/ui) */ desk?(f: MenuFlow, o?: { room?: boolean }): void;
   /** a room this window was in a moment ago (reload, crash): offered as "Back to ABCDE" */ lastRoom?(): string | null;
   /** which diorama to show (blurred, slowly turning) behind the glass, if the app can */ backdrop?(id: LevelId, view: 'menu' | 'cabinet' | 'hero'): void;
   /** fetch the newest release and reload (keeps `?join=…`) */ onReload?(): void;
@@ -36,23 +38,29 @@ export class MenuFlow {
   settle(): void { const { data: d, profile: p } = this.ui.store; if (!unlockedLevels(p).includes(this.levelId)) this.levelId = 'cove'; if (!unlockedHeroes(p).includes(d.hero)) this.ui.store.update((x) => { x.hero = 'linnea'; }); }
   setParty(p: Party): void { this.party = p; }
   get canOnline(): boolean { return !!this.o.lobby; }
-  profile(): LobbyProfile { const d = this.ui.store.data; return { name: d.name || t(S.common.player, { n: 1 }), hero: d.hero, color: d.color, perks: d.profile.perks, stars: totalStars(d.profile), towers: unlockedTowers(d.profile), cleared: CABINET.filter((id) => isCleared(d.profile, id)) }; }
+  profile(): LobbyProfile { const d = this.ui.store.data; return { name: d.name || t(S.common.player, { n: 1 }), hero: d.hero, color: d.color, perks: d.profile.perks, stars: totalStars(d.profile), towers: unlockedTowers(d.profile), cleared: CABINET.filter((id) => isCleared(d.profile, id)), kit: kitOf(d.swarm, d.hero) }; }
   /** The colours of the interface follow the diorama. */
   look(id: LevelId, view: 'menu' | 'cabinet' | 'hero'): void { tint(id); this.o.backdrop?.(id, view); }
 
   /** First screen: the menu, or straight into the room when the link carries a code. */
   start(): void { const code = normaliseCode(new URLSearchParams(location.search).get('join') ?? ''); if (code.length === 5 && this.o.lobby) this.lobby(code); else this.menu(); }
   menu(): void { this.reset(); this.look(this.levelId, 'menu'); this.ui.open(new MenuScreen(this)); const st = this.ui.store; if (st.seen(TIDIED)) { st.update((d) => { d.seen = d.seen.filter((x) => x !== TIDIED); }); setTimeout(() => this.ui.toast(t(S.bench.tidied), 7000), 900); } }
-  /** The desk of Night Swarm: figure, arena, sewing box. STAND-IN by the lead: the front page. */
-  nightDesk(): void { this.menu(); }
-  /** the same people again, with what they have won since */ nightPlayers(p: SwarmPlayer[]): SwarmPlayer[] { return p; }
+  /** The desk of Night Swarm (figure, arena, sewing box) over the menu, so "back" leads there. */
+  nightDesk(): void { this.reset(); this.ui.open(new MenuScreen(this)); this.desk(); }
+  /** `room`: only to choose arena and night for the room */ desk(o?: { room?: boolean }): void { this.ui.store.update((d) => { d.lastGame = 'swarm'; }); this.o.desk?.(this, o); }
+  /** the same people again, with what they have won since */ nightPlayers(p: SwarmPlayer[]): SwarmPlayer[] { const kit = kitOf(this.ui.store.data.swarm, this.ui.store.data.hero); return p.map((x) => (x.playerId === 'local0' ? { ...x, kit } : x)); }
+  /** One night, alone. The desk has made its choices; name, figure and what it owns come from the save. */
+  beginSwarm(n: NightPick & { seed?: number; /** the night of the day: the date it belongs to */ date?: string }): void {
+    const d = this.ui.store.data; this.ui.store.update((x) => { x.lastGame = 'swarm'; }); this.close();
+    this.o.startNight?.({ setup: { game: 'swarm', stage: n.stage, night: n.night, mode: n.mode, vows: [...n.vows], seed: n.seed ?? (Math.random() * 0x7fffffff) | 0, players: [{ playerId: 'local0', name: d.name, hero: d.hero, color: d.color, kit: kitOf(d.swarm, d.hero) }] }, online: false, date: n.date });
+  }
   /** Level select over the menu, so "back" leads there. */
   cabinet(): void { this.reset(); const d = this.ui.store.data; if (unlockedLevels(this.ui.store.profile).includes(d.lastLevel)) this.levelId = d.lastLevel; this.ui.open(new MenuScreen(this)); this.ui.open(new CabinetScreen(this)); }
   lobby(code = ''): void { this.reset(); this.ui.open(new MenuScreen(this)); this.setParty('online'); this.ui.open(new LobbyScreen(this, code)); }
   close(): void { this.o.portrait?.(null, null, 0); this.ui.closeAll(); }
   private reset(): void { this.close(); this.setParty('solo'); }
   pickHero(): void { this.ui.open(new HeroScreen(this)); }
-  setHero(id: HeroId, color: number): void { this.ui.store.update((d) => { d.hero = id; d.color = color; }); if (this.o.lobby?.state.status === 'open') this.o.lobby.setProfile({ hero: id, color }); }
+  setHero(id: HeroId, color: number): void { this.ui.store.update((d) => { d.hero = id; d.color = color; }); if (this.o.lobby?.state.status === 'open') this.o.lobby.setProfile({ hero: id, color, kit: kitOf(this.ui.store.data.swarm, id) }); }
 
   // ---- starting ------------------------------------------------------------------------------------------------------
   private players(): PlayerSetup[] {
@@ -60,7 +68,7 @@ const d = this.ui.store.data, perks = [...d.profile.perks];
     return [{ playerId: 'local0', name: d.name, hero: d.hero, color: d.color, perks }];
   }
   begin(): void {
-    const mode = this.mode === 'endless' && !endlessUnlocked(this.ui.store.profile, this.levelId) ? 'campaign' : this.mode; this.ui.store.update((d) => { d.lastLevel = this.levelId; d.lastDifficulty = this.difficulty; });
+    const mode = this.mode === 'endless' && !endlessUnlocked(this.ui.store.profile, this.levelId) ? 'campaign' : this.mode; this.ui.store.update((d) => { d.lastLevel = this.levelId; d.lastDifficulty = this.difficulty; d.lastGame = 'guard'; });
     this.go({ levelId: this.levelId, mode, difficulty: this.difficulty, seed: (Math.random() * 0x7fffffff) | 0, mutators: [], players: this.players(), unlockedTowers: unlockedTowers(this.ui.store.profile), patient: this.ui.store.settings.hints && !this.ui.store.profile.runs });
   }
   daily(): void { const date = today(), d = this.dailySpec(date); this.go({ levelId: d.levelId, mode: 'daily', difficulty: 'proper', seed: d.seed, mutators: [...d.mutators], players: this.players() }, date); }
