@@ -36,7 +36,7 @@
 .ico .s { fill: currentColor; stroke: none; }
 .ico.sm { stroke-width: 3; } .ico.sm .k { display: none; }
 .pest { stroke-width: 2.1; }
-.pest .w { fill: var(--wash); fill-opacity: .78; stroke: none; }
+.pest .w { fill: var(--wash); fill-opacity: .78; stroke: var(--wash); stroke-width: .5; stroke-opacity: .6; }
 .pest .w2 { fill: #f3e6c4; stroke: none; }
 .pest .l { stroke-width: 2.6; }
 .pest .k { stroke-width: .9; stroke-opacity: .72; }

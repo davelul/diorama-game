@@ -26,8 +26,8 @@ export function installTextures(): Promise<void> {
   return (done ??= (async () => {
     const r = new Rng('cabinet'); const set = (n: string, url: string): void => document.documentElement.style.setProperty(n, `url("${url}")`);
     // paper: warm, faintly mottled, a few fibres
-    const pa = lattice(r, 8, 8), pb = lattice(r, 64, 64), pc = lattice(r, 128, 128); const p0 = hex('#e6dabd'), p1 = hex('#f3ebd8');
-    const paper = paint(256, 256, (x, y) => { const n = pa(x / 32, y / 32) * 0.5 + pb(x / 4, y / 4) * 0.28 + pc(x / 2, y / 2) * 0.22; const g = (r.next() - 0.5) * 7; const c = mix(p0, p1, n * 1.15); return [c[0] + g, c[1] + g, c[2] + g]; }, (c) => {
+    const pa = lattice(r, 8, 8), pb = lattice(r, 64, 64), pc = lattice(r, 128, 128); const p0 = hex('#e7dcc0'), p1 = hex('#f2ead6');
+    const paper = paint(256, 256, (x, y) => { const n = pa(x / 32, y / 32) * 0.2 + pb(x / 4, y / 4) * 0.42 + pc(x / 2, y / 2) * 0.38; const g = (r.next() - 0.5) * 7; const c = mix(p0, p1, n * 1.15); return [c[0] + g, c[1] + g, c[2] + g]; }, (c) => {
       for (let i = 0; i < 70; i++) { const x = r.range(6, 250), y = r.range(6, 250), a = r.range(0, 6.28), l = r.range(3, 11); c.strokeStyle = r.chance(0.6) ? `rgba(120,96,58,${r.range(0.06, 0.2)})` : `rgba(255,255,250,${r.range(0.2, 0.5)})`; c.lineWidth = r.range(0.4, 0.9); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + r.range(-2, 2), y + Math.sin(a) * l * 0.5 + r.range(-2, 2), x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); }
       for (let i = 0; i < 9; i++) { c.fillStyle = `rgba(126,90,40,${r.range(0.08, 0.2)})`; c.beginPath(); c.arc(r.range(4, 252), r.range(4, 252), r.range(0.4, 1.1), 0, 7); c.fill(); }
     });
