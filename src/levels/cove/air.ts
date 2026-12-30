@@ -4,6 +4,7 @@ import { patchMaterial, depthMaterialFor } from '@/render/patch';
 import { LAYER, U } from '@/render/shared';
 import { Rng } from '@/core/rng';
 import { damp, lerp, smooth } from '@/core/math';
+import { turn } from '@/render/water/float';
 import type { V3 } from '@/kit';
 
 /** Wood smoke from a list of chimneys: soft puffs that rise, lean with the wind and thin out. All motion on the GPU. */
@@ -58,18 +59,20 @@ export class Beam {
 
 /** Herring gulls. Each circles on its own ellipse, now and then comes in to its perch, folds up, and is bored for a while. */
 export class Gulls {
-  readonly mesh: THREE.InstancedMesh; private a: THREE.InstancedBufferAttribute; private birds: { c: V3; rx: number; rz: number; w: number; ph: number; perch: V3 | null; yaw: number; cyc: number; off: number }[] = []; private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(); private P = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private last: THREE.Vector3[] = [];
+  readonly mesh: THREE.InstancedMesh; private a: THREE.InstancedBufferAttribute; private birds: { c: V3; rx: number; rz: number; w: number; ph: number; perch: V3 | null; yaw: number; cyc: number; off: number }[] = []; private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(); private P = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private last: THREE.Vector3[] = []; private head: { x: number; v: number }[] = [];
   constructor(perches: { at: V3; yaw: number }[], n: number, centres: V3[]) {
     const R = new Rng('gulls'); const g = gull(); this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); g.setAttribute('aFly', this.a);
     const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }), { key: 'cove-gull', vertexPars: 'attribute vec2 aFly; attribute float aWing;', vertexPos: /* glsl */`{ float s = sign(aWing), w = abs(aWing), flap = aFly.x, open = aFly.y; if (w > 0.001) { float a1 = flap*0.75*open + 0.12*open, a2 = (flap*0.55 - 0.32)*open; float inner = min(w, 0.42), outer = max(0.0, w - 0.42); vec2 q = vec2(cos(a1), sin(a1))*inner + vec2(cos(a1 + a2), sin(a1 + a2))*outer; vec3 fly = vec3(s*(0.05 + q.x), transformed.y + q.y, transformed.z - outer*0.35); vec3 fold = vec3(s*(0.085 + 0.012*w), transformed.y + 0.02 + transformed.z*0.25, transformed.z*0.55 - w*0.42 + 0.06); transformed = mix(fold, fly, open); } else if (transformed.y < -0.09) transformed.y = mix(transformed.y, -0.06, open); }` });
     this.mesh = new THREE.InstancedMesh(g, mat, n); this.mesh.customDepthMaterial = depthMaterialFor(mat); this.mesh.castShadow = true; this.mesh.frustumCulled = false; this.mesh.name = 'gulls';
-    for (let i = 0; i < n; i++) { const p = perches[i]; const c = centres[i % centres.length]; this.birds.push({ c: [c[0] + R.range(-3, 3), c[1] + R.range(-1.5, 2.5), c[2] + R.range(-3, 3)], rx: R.range(4, 8.5), rz: R.range(3, 6.5), w: R.range(0.32, 0.5) * R.sign(), ph: R.range(0, 6.28), perch: p?.at ?? null, yaw: p?.yaw ?? 0, cyc: R.range(38, 70), off: R.range(0, 60) }); this.last.push(new THREE.Vector3()); }
+    for (let i = 0; i < n; i++) { const p = perches[i]; const c = centres[i % centres.length]; this.birds.push({ c: [c[0] + R.range(-3, 3), c[1] + R.range(-1.5, 2.5), c[2] + R.range(-3, 3)], rx: R.range(4, 8.5), rz: R.range(3, 6.5), w: R.range(0.32, 0.5) * R.sign(), ph: R.range(0, 6.28), perch: p?.at ?? null, yaw: p?.yaw ?? 0, cyc: R.range(38, 70), off: R.range(0, 60) }); this.last.push(new THREE.Vector3()); this.head.push({ x: NaN, v: 0 }); }
   }
   update(dt: number, t: number): void {
     this.birds.forEach((b, i) => {
       const a = b.ph + t * b.w, x = b.c[0] + Math.sin(a) * b.rx, z = b.c[2] + Math.cos(a) * b.rz, y = b.c[1] + 0.8 * Math.sin(t * 0.37 + b.ph) + 0.5 * Math.sin(a * 2); let sit = 0; if (b.perch) { const c = ((t + b.off) % b.cyc) / b.cyc; sit = smooth(0.42, 0.52, c) * smooth(1.0, 0.94, c); }
       const P = this.P; if (b.perch) { const lift = Math.sin(Math.PI * sit) * 0.9; P.set(lerp(x, b.perch[0], sit), lerp(y, b.perch[1] + 0.15, sit) + lift * (sit < 0.999 ? 1 : 0), lerp(z, b.perch[2], sit)); } else P.set(x, y, z);
-      const L = this.last[i], vx = P.x - L.x, vz = P.z - L.z, sp = Math.hypot(vx, vz); const head = sit > 0.985 ? b.yaw + 0.35 * Math.sin(t * 0.3 + i * 2) * Math.max(0, Math.sin(t * 0.11 + i)) : sp > 1e-4 && dt > 0 ? Math.atan2(vx, vz) : a + (b.w > 0 ? Math.PI / 2 : -Math.PI / 2); L.copy(P); const bank = sit > 0.9 ? 0 : -0.42 * Math.sign(b.w) * (1 - sit);
+      const L = this.last[i], vx = P.x - L.x, vz = P.z - L.z, sp = Math.hypot(vx, vz); const H = this.head[i], goal = sit > 0.9 ? b.yaw + 0.35 * Math.sin(t * 0.3 + i * 2) * Math.max(0, Math.sin(t * 0.11 + i)) : sp > dt * 0.3 && dt > 0 ? Math.atan2(vx, vz) : a + (b.w > 0 ? Math.PI / 2 : -Math.PI / 2);
+      // it turns on the wing instead of snapping round on its perch
+      const head = H.x === H.x && dt > 0 ? turn(H, goal, 5, dt) : (H.x = goal); L.copy(P); const bank = -0.42 * Math.sign(b.w) * (1 - sit);
       this.E.set(sit > 0.9 ? -0.12 : 0.02 - 0.5 * Math.sin(Math.PI * sit), head, bank, 'YXZ'); this.mesh.setMatrixAt(i, this.M.compose(P, this.Q.setFromEuler(this.E), this.S));
       const busy = Math.max(smooth(0.1, 0.7, Math.sin(t * 0.55 + b.ph * 3)), smooth(0.05, 0.5, sit)); const open = sit > 0.985 ? 0 : 1; this.a.setXY(i, Math.sin(t * (7.5 + (i % 3)) + b.ph) * busy, damp(this.a.getY(i), open, 7, dt || 1));
     }); this.mesh.instanceMatrix.needsUpdate = true; this.a.needsUpdate = true;

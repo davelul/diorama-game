@@ -85,12 +85,12 @@ export function buildFurnace(b: Batch): (built: Built, engine: Engine) => Furnac
     const lampM = flameMat(1), lg = new THREE.PlaneGeometry(1.9, 2.6).translate(0, 1.25, 0); bin.push(lampM, lg); const flame = new THREE.Mesh(lg, lampM); flame.position.set(LAMP.x, LAMP.y - 0.28, LAMP.z); flame.renderOrder = 4; setLayer(flame, LAYER.FX); built.group.add(flame);
     const lampL = engine.lights.add({ x: LAMP.x, y: LAMP.y + 0.9, z: LAMP.z + 0.7, color: '#ffe0b0', intensity: 14, radius: 12, night: 0, flicker: 0.06, priority: 4 }); const mouthL = engine.lights.add({ x: F.x, y: g + 1.35, z: F.z + 3.7, color: FIRE, intensity: 30, radius: 9, night: 0, flicker: 0.2, priority: 3 });
     const sm = built.anchors.smoke[0]; const smoke = new Motes(engine, { kind: 'steam', count: 26, from: sm, jitter: 0.12, vel: [0.12, 1.0, 0.1], spread: 0.18, life: 5, size: 1.0, opacity: 0.16, color: '#c9b8b4' }); const em = new Motes(engine, { kind: 'embers', count: 26, from: [LAMP.x, LAMP.y + 0.7, LAMP.z], jitter: 0.25, vel: [0, 1.3, 0.1], spread: 0.4, life: 2.2, size: 0.045, color: '#ffd8a0' }); built.group.add(smoke.object, em.object); bin.push(smoke, em);
-    const lids = [built.nodes.lidL, built.nodes.lidR], base = lids.map((l) => l.quaternion.clone()), rx = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), look = eyeMat.uniforms.uLook.value as THREE.Vector2; let k = 1;
+    const lids = [built.nodes.lidL, built.nodes.lidR], base = lids.map((l) => l.quaternion.clone()), rx = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), look = eyeMat.uniforms.uLook.value as THREE.Vector2; let k = 1, air = 0;
     const white = new THREE.Color('#ffe0b0'), red = new THREE.Color('#ff6a3a');
     return {
       lamp(hp, age) { S.hp = hp; S.hit = age; }, dispose() { engine.lights.remove(lampL); engine.lights.remove(mouthL); for (const d of bin) d.dispose(); },
       update(dt, t, heat) {
-        const hurt = S.hit < 1.1 ? 1 - S.hit / 1.1 : 0; S.breath = 0.5 + 0.5 * Math.sin(t * (0.9 + 0.9 * heat + 2.5 * hurt)); S.next -= dt; if (S.next < 0) { S.next = 2.2 + ((Math.sin(t * 91.7) * 43758.5) % 1 + 1) % 1 * 4.5; S.blink = 1; } S.blink = Math.max(0, S.blink - dt * 4.6);
+        const hurt = S.hit < 1.1 ? 1 - S.hit / 1.1 : 0; air += dt * (0.9 + 0.9 * heat + 2.5 * hurt); S.breath = 0.5 + 0.5 * Math.sin(air); S.next -= dt; if (S.next < 0) { S.next = 2.2 + ((Math.sin(t * 91.7) * 43758.5) % 1 + 1) % 1 * 4.5; S.blink = 1; } S.blink = Math.max(0, S.blink - dt * 4.6);
         // sleepy by night, wide awake at noon, cross when somebody chews on the Lamp
         const lid = lerp(0.62, 0.12, heat) + 0.18 * (1 - S.hp); S.lid = damp(S.lid, hurt > 0 ? 0.05 : lid, 7, dt); const shut = Math.max(S.lid, S.blink > 0 ? Math.sin(S.blink * Math.PI) : 0);
         for (let i = 0; i < 2; i++) lids[i].quaternion.copy(base[i]).multiply(rx.setFromAxisAngle(X, lerp(-0.55, 1.45, clamp01(shut)))); void smooth;
