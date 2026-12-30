@@ -1,5 +1,5 @@
 /** Everything that survives a reload: versioned, tolerant of missing storage, exportable as a short text. */
-import { CABINET, DIFFICULTIES, emptyProfile, HEROES, PERK_IDS, type LevelRecord, type Profile } from '@/content';
+import { CABINET, DIFFICULTIES, emptyProfile, HEROES, migrateProfile, type LevelRecord, type Profile } from '@/content';
 import { QUALITY, type QualityName } from '@/render/quality';
 import { clamp } from '@/core/math';
 import { PLAYER_COLORS } from '@/core/palette';
@@ -26,6 +26,8 @@ export const defaultSettings = (): Settings => ({ quality: 'auto', master: 0.8, 
 export const defaultSave = (): SaveData => ({ v: 1, settings: defaultSettings(), profile: emptyProfile(), name: '', hero: 'linnea', color: 0, lastLevel: 'cove', lastDifficulty: 'proper', seen: [] });
 
 const KEY = 'vitrine.save.v1';
+/** in `seen` while there is something to say about improvements that no longer exist */
+export const TIDIED = 'note:bench';
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 /** Keep the shape of `base`, take values of matching type from `x`; unknown extra keys of open maps survive. */
 function merge<T>(base: T, x: unknown): T {
@@ -43,9 +45,10 @@ export function migrate(raw: unknown): SaveData {
   if (s.quality !== 'auto' && !own(QUALITY, s.quality)) s.quality = z.settings.quality; if (!['auto', 'on', 'off'].includes(s.calm)) s.calm = 'auto'; if (s.pour !== 'tap') s.pour = 'hold';
   for (const k of ['master', 'music', 'sfx', 'ambience', 'shake'] as const) s[k] = clamp(s[k], 0, 1); s.uiScale = clamp(s.uiScale, 0.85, 1.3);
   if (!own(HEROES, d.hero)) d.hero = z.hero; if (!CABINET.includes(d.lastLevel)) d.lastLevel = z.lastLevel; if (!own(DIFFICULTIES, d.lastDifficulty)) d.lastDifficulty = z.lastDifficulty; if (!(d.color in PLAYER_COLORS)) d.color = z.color;
-  d.seen = texts(d.seen); p.achievements = texts(p.achievements); p.perks = texts(p.perks).filter((x) => PERK_IDS.includes(x)); p.kills = counts(p.kills); p.heroWins = counts(p.heroWins); p.daily = counts(p.daily);
+  d.seen = texts(d.seen); p.achievements = texts(p.achievements); p.perks = texts(p.perks); p.kills = counts(p.kills); p.heroWins = counts(p.heroWins); p.daily = counts(p.daily);
   const blank: LevelRecord = { stars: {}, endlessWave: 0, endlessScore: 0, best: 0 };
   p.levels = Object.fromEntries(Object.entries(p.levels).filter(([, v]) => isObj(v)).map(([id, v]) => { const x = merge(blank, v); x.stars = Object.fromEntries(Object.entries(counts(x.stars)).map(([k, n]) => [k, Math.min(3, Math.floor(n))])); return [id, x]; }));
+  const m = migrateProfile(p as Profile & Record<string, unknown>); d.profile = m.profile; if (m.refunded.length && !d.seen.includes(TIDIED)) d.seen.push(TIDIED);   // told once, on the next menu
   return d;
 }
 

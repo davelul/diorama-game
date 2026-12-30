@@ -7,32 +7,40 @@ The UI owns `#ui` (HUD, menus) and listens on `#stage` (pointer, wheel, touch). 
 ```ts
 import { UI, MenuFlow } from '@/ui';
 const ui = new UI(document.getElementById('ui')!, document.getElementById('stage')!);
-await ui.ready;                 // textures + fonts, ~100 ms
+await ui.ready;                 // patterns + fonts, ~100 ms
 ui.onSound = (id) => audio.ui(id);          // 'hover' | 'press' | 'stamp' | 'dial' | 'open' | 'close' | 'deny' | 'coin' | 'type' | 'tie' | 'switch' | 'tick'
 ui.store.onChange((d) => applySettings(d.settings));     // quality, volumes, shake, damageNumbers, showFps… also call once at boot
 ```
 Every frame, **before** reading input: `ui.update(dt)` (polls pads, edge-triggers, menu navigation).
 
 `ui.store` (`Store`): `data`, `settings`, `profile`, `update(fn)`, `set(key, v)`, `once(id)`, `export()/import()/reset()`. Versioned localStorage, survives blocked storage.
-`Settings`: `quality('auto'|low|medium|high|ultra) master music sfx ambience damageNumbers shake rumble calm uiScale pour clickMove invertCam hints showFps binds`.
+`Settings`: `quality('auto'|low|medium|high|ultra) master music sfx ambience damageNumbers shake rumble calm uiScale pour clickMove invertCam hints cutin showFps binds`.
 `ui.calm` = reduced motion is on (setting or OS): also use it for camera shake.
+
+Portraits: `setPainter((heroId, 'face'|'q'|'r', color) => canvas)` from `@/ui/pictures`. Screens draw the ink icon at once and the painted picture takes its place; it is asked for one at a time, when the page is idle. Without a painter the ink drawings stay.
+
+## The look
+Paper white, deep ink blue, one lamp yellow, one coral, and two colours per diorama (`tint(levelId)` sets `--lv --lv-2`). Slanted panels (`--slant`), brush ends, halftone (`--ht`) and speed lines (`--sl`, `--sh`) in small doses. Dela Gothic One for headings and numbers, Zen Antique for labels and Latin, Nunito Sans for reading.
+`src/ui/style/`: `base.css` (variables, buttons, type), `hud.css`, `screens.css`, `fonts.css`. Everything is sized in rem; `UI.apply()` sets the root size from the window: 16 px from 520 px to about 840 px high, larger above, down to 13 px on phones. No transition takes longer than 200 ms; the ability strip lasts 0.62 s and can be turned off (`cutin`).
+Nothing covers the middle of the picture during a fight: the Lamp and coins top left, the wave box top right, the hero's keys bottom left, title cards at the left edge, one plate at the top for a boss, a fine specimen or the last ones left. `EdgeMarks` (hud/notes.ts) points at whatever matters outside the picture.
+What charms do for each other stands in `src/ui/charm-links.ts`, one sentence per true pair; add a line there when a rule in `src/sim` ties two charms together.
 
 ## Menu flow (menus, cabinet, lobby, all sub-screens wired together)
 ```ts
 const flow = new MenuFlow(ui, {
   lobby,                                          // LobbyApi from src/net, or null (hides online)
-  startRun(req) { … },                            // player pressed Begin (or the host did; also fired on guests when lobby.state.starting turns true)
+  startRun(req) { … },                            // player pressed Begin (alone; a room starts through the lobby)
   backdrop?(levelId, view) { … },                 // 'menu' | 'cabinet' | 'hero': show/orbit this diorama behind the UI (optional)
   portrait?(hero, rect, color) { … },             // draw the 3D figure in this CSS-px rect with this player ribbon; hero null = nothing (optional)
   lastRoom?() { … },                              // `lastRoom` from '@/net': offers "Back to ABCDE" at the lobby door after a reload (optional)
 });
-flow.menu();                                      // main menu. ?join=ABCDE goes straight to the lobby: flow.start()
+flow.menu();                                      // main menu. ?join=ABCDE goes straight to the room with only the name to fill in: flow.start()
 flow.cabinet();                                   // level select (use after a run)
 flow.lobby();                                     // back to the room after an online run
 flow.close();                                     // remove all menu screens (call when the run starts)
 ```
 `RunRequest = { setup: RunSetup; localSlots: number[]; online: boolean; date?: string }`. `setup.players[i].perks` and `unlockedTowers` are filled from the save.
-For couch play the input slots are already assigned (`ui.input.assign`), input slot *i* ↔ `localSlots[i]`.
+There is one player per screen. Friends play over the net and nowhere else; with `lobby: null` (a build with `VITE_OFFLINE=1`) the entry explains that this needs the web page.
 
 ## Loading
 ```ts
@@ -56,10 +64,8 @@ const hud = ui.startHud({
 ui.update(dt);
 const cam = ui.input.takeCamera();                          // { yaw: deg, zoom: factor } since last call
 rig.yawOff += cam.yaw; rig.zoom = clamp(rig.zoom * cam.zoom, 0.6, 1.4);
-localSlots.forEach((slot, i) => {
-  const h = state.heroes[slot];
-  session.setInput(slot, { ...ui.input.move(i, rig.yaw, h), pour: hud.pour(i), focus: 0 });   // yaw in degrees
-});
+const slot = localSlots[0], h = state.heroes[slot];
+session.setInput(slot, { ...ui.input.move(0, rig.yaw, h), pour: hud.pour(0), focus: 0 });   // yaw in degrees
 session.update(dt); const ev = session.drainEvents(); for (const e of ev) hud.event(e);
 hud.update(session.state, dt, { ping, pings, reconnecting });
 ```
@@ -85,7 +91,7 @@ Letting go early keeps the coins on the plot (`plot.poured`); the plate shows `4
 
 ## Pause, results, photo, failure
 ```ts
-ui.pause({ state, localSlots, online, isHost, onResume, onRestart, onQuit, onPhoto });     // settings and how-to are inside; closes itself
+ui.pause({ state, localSlots, online, isHost, onResume, onRestart, onQuit, onPhoto, onInvite?, onLobby? });     // settings and how-to are inside; closes itself. onInvite(): opens the run to friends and returns the code
 ui.result({ state, def, localSlots, online, isHost, date, onNext?(id), onRetry, onCabinet, onEndless?, onLobby?, onPhoto? });
    // reads phase victory/defeat, runs applyRun, saves the profile, stamps the stars, lists what was unlocked
 const ph = ui.photo({ day, aperture, focus, fov, onChange(p), capture(): Promise<Blob>, onExit, def? });   // def = the museum label on the picture, default the last HUD's; ph.setFocus(v) after a click in the world
@@ -101,19 +107,19 @@ run: pause ⇄ ui.pause; phase 'victory'|'defeat' (wait ~1.6 s for the moment to
 result: onNext(id) → startRun for that level · onRetry → same setup, new seed · onCabinet → dispose view, flow.cabinet() · online → flow.lobby()
 ```
 
-## Input slots
-`ui.input.solo()` = one player on every device (default). Couch: `assign(slot, { kind:'kb', scheme:'left'|'right' } | { kind:'pad', index })`. `glyph(slot, action)` gives the right key cap for the device used last. `rumble(slot, strength, ms)`.
+## Input
+One player on every device: keyboard and mouse, any pad, touch, whichever was used last (`device(0)`). The slot number in the calls is always 0. `glyph(slot, action)` gives the right key cap for the device used last. `rumble(slot, strength, ms)`.
 
 **One press does one thing.** Each physical press has a number; the first action that has an effect spends it (Esc is both `cancel` and `pause`, but either closes the hoop or opens the pause sign, never both).
 **Pages get input alone.** While `ui.input.menuMode` is on, presses go only to the page (arrows, Enter, Esc/B, Tab/shoulders); releases still reach the HUD, so nothing stays held. P / Start closes a page only when the pause sign is in the stack. Tests: `tests/input.test.ts`.
 
 ## Adding a page
 Extend `Screen` (`src/ui/screens/screen.ts`): build DOM in `build()`, it is rebuilt on language change; `onBack()` returns true when it handled Esc/B itself. Mark the control that should have focus first with `auto: true` (`data-auto`), the back control with `back: true`. Arrow keys find the nearest control by geometry; sliders keep left/right for themselves and up/down walks them in reading order. Scrolling boxes get class `cue` for the fade that says there is more. Strings go in `src/ui/strings.ts` as `l(en, no)`.
-Level pictures: `public/previews/<levelId>.jpg` (about 960×600) replaces the engraved stand-in in the cabinet, the lobby and the loading label.
+Level pictures: `public/previews/<levelId>.jpg` (about 960×600) replaces the drawn emblem in the cabinet, the room, the loading page and the report.
 
 ## Lab and screenshots
 `/?lab=ui&screen=…` shows any page over the real renderer. `/?page=ui&screen=…` (dev only, not in a release build) shows the same page as plain DOM: no engine, no WebGL.
 `node tools/shot-ui.mjs <outPrefix> [--size 390x844] [--still picture.png] "screen=menu&progress=1" "screen=radial&lang=no" …` takes screenshots of the latter outside the render queue, one browser at a time.
 
-Screens: `hud wave boss radial branch draft touch · menu cabinet hero couch lobby workbench drawer badges settings how · pause victory defeat photo loading fail · icons icons2 things pests`.
-Parameters: `lang=no progress=1 touch=1 pad=1 nav=1 players=4 couch=2 hints=1 near=1 plot=5 tower=thimble lvl=2 gold=600 want=globe poured=40 pick=stave live=1 join=1 room=1 code=ABCDE tab=controls bg=dark fresh=1 t=3` (`t` = seconds to run before the picture).
+Screens: `hud wave boss radial branch draft touch · menu cabinet hero lobby workbench drawer badges settings how · pause victory defeat photo loading fail · icons icons2 things pests`.
+Parameters: `lang=no progress=1 stars=14 touch=1 pad=1 nav=1 players=4 hints=1 near=1 plot=5 tower=thimble lvl=2 gold=600 want=globe poured=40 card=1 cut=1 jam=1 pick=stave live=1 pic=1 clean=1 t=3` (`t` = seconds to run before the picture, `card` a boss card, `cut` the ability strip, `jam` a tower that does not work and thieves); the room: `room=1 code=ABCDE last=1 name=Ada guest=1 err=network offline=1 invite=1`; `tab=controls bg=dark`.

@@ -1,5 +1,6 @@
 import type { GameState } from '@/sim/types';
-import { HEROES, LAMP_STEPS, charmStacks, lampCost, towerName } from '@/content';
+import { CHARMS, HEROES, LAMP_STEPS, charmStacks, charmSummary, lampCost, towerName } from '@/content';
+import { heroMods } from '@/sim/mods';
 import { el, h, mmss, t } from '../dom';
 import { S } from '../strings';
 import { ABILITY_ICON, icon, towerIcon } from '../icons';
@@ -49,20 +50,21 @@ export class PauseScreen extends Screen {
     const L = S.lobby, e = (this.err in S.errors ? this.err : 'unknown') as LobbyError, st = this.o.lobby?.state;
     if (this.busy) return h('aside.pside.pinv', { role: 'status' }, h('h2', null, t(L.inviteOpening)), h('i.dotsrun', null, h('i'), h('i'), h('i')), h('p', null, t(L.patience)));
     if (this.err) return h('aside.pside.pinv', { role: 'alert' }, h('h2', null, t(S.errors[e])), h('p', null, t(S.help[e])), st?.advice ? h('p', null, t(st.advice)) : null, button(t(L.retry), { kind: 'brass', on: () => void this.invite() }));
-    const code = this.code || st?.code || ''; return h('aside.pside.pinv.scroll', null, h('h2', null, t(L.invite)), h('p', null, t(L.inviteSub)), inviteCard(code), st ? h('ul.inhere', null, st.players.map((p) => h('li', { style: { '--pc': `var(--p${p.color})` } }, h('span.mc', { html: heroPic(p.hero) }), p.name))) : null, this.o.onInvite ? h('p.quiet', null, t(L.inviteWait)) : null);
+    const code = this.code || st?.code || ''; return h('aside.pside.pinv.scroll', null, h('h2', null, t(L.invite)), h('p', null, t(L.inviteSub)), inviteCard(code), st ? h('ul.inhere', null, st.players.map((p) => h('li', { style: { '--pc': `var(--p${p.color})` } }, h('span.mc', { html: heroPic(p.hero, p.color) }), p.name))) : null, this.o.onInvite ? h('p.quiet', null, t(L.inviteWait)) : null);
   }
   /** what you have: the Lamp, your figure, the charms and what they do together, the towers */
   private overview(): HTMLElement {
     const { state: s } = this.o, P = S.pause, x = s.heroes[this.o.localSlots[0]], H = x && HEROES[x.hero], stacks = x ? charmStacks(x.charms) : []; const step = LAMP_STEPS[s.lamp.level - 1], next = LAMP_STEPS[s.lamp.level], cost = lampCost(s);
     const tw = new Map<string, { n: number; w: (typeof s.towers)[number]; kills: number }>(); for (const w of s.towers) { const k = w.type + w.branch + w.level; const e = tw.get(k); if (e) { e.n++; e.kills += w.kills; } else tw.set(k, { n: 1, w, kills: w.kills }); }
     const pairs = stacks.flatMap(({ def }, i) => partners(def.id, stacks.slice(i + 1).map((y) => y.def.id)).map((p) => ({ a: def.id, b: p.with, x: `${t(def.name)} + ${t(stacks.find((y) => y.def.id === p.with)!.def.name)}`, y: t(p.text), ia: def.icon, ib: stacks.find((y) => y.def.id === p.with)!.def.icon }))).slice(0, 6);
+    const sums = x ? charmSummary(x.hero, x.charms, this.ui.store.profile.perks) : [], form = (id: string): string => (id && CHARMS[id] ? ` · ${t(CHARMS[id].name)}` : ''), hm = x ? heroMods(x.hero, x.charms, this.ui.store.profile.perks) : null;
     const ab = (ic: string, name: string, desc: string): Node => h('li', null, h('span.abi', { html: ic }), h('div', null, h('b', null, name), h('p', null, desc)));
     return h('aside.pside.scroll.cue', null,
       h('section.plamp', null, h('div.lart', { html: LANTERN, style: { '--hp': (s.lampHp / s.lampMaxHp).toFixed(2) } }), h('div', null, h('h2', null, t(S.hud.lampDir), h('span.num', null, ` ${Math.ceil(s.lampHp)}`), h('small', null, `/ ${Math.round(s.lampMaxHp)}`)), h('p', null, step ? `${t(step.name)}. ${t(P.lampLight, { n: s.lamp.r })}.` : t(P.lampNone, { n: cost })), step && next ? h('p', null, t(P.lampNext, { name: t(next.name), n: cost })) : null)),
       h('section.pch', null, h('h2', null, t(P.charms)), stacks.length ? h('ul.chl', null, stacks.map(({ def, n }) => h('li', { class: `r${def.rarity}` }, h('span.chip', { style: { '--hue': `var(--c-${charmHue(def)})` } }, el(thingIcon(def.icon))), h('div', null, h('b', null, t(def.name), n > 1 ? h('span.num', null, ` ×${n}`) : null), h('p', null, t(def.desc)))))) : h('p.none', null, t(P.noCharms)),
         pairs.length ? h('div.pairs', null, h('h3', null, t(P.pairs)), h('ul', null, pairs.map((p) => h('li', null, el(thingIcon(p.ia, 'sm')), el(thingIcon(p.ib, 'sm')), h('span', null, h('b', null, p.x), h('small', null, p.y)))))) : null),
       h('section.ptw', null, h('h2', null, t(P.towers)), tw.size ? h('ul.standing', null, [...tw.values()].map(({ n, w, kills }) => h('li', null, h('span', { html: towerIcon(w.type, w.level > 3 ? w.branch : '') }), h('div', null, h('b', null, t(towerName(w.type, w.level, w.branch)), n > 1 ? h('span.num', null, ` ×${n}`) : null), h('small', null, `${w.level > 3 ? t(S.plot.final) : t(S.plot.level, { n: w.level })} · ${kills} ${t(S.result.kills).toLowerCase()}`))))) : h('p.none', null, t(P.noTowers))),
-      H ? h('section.pab', null, h('h2', null, t(H.name)), h('ul.abils', null, ab(icon(ABILITY_ICON[x.hero].q), t(H.q.name), t(H.q.desc)), ab(icon(ABILITY_ICON[x.hero].r), t(H.r.name), t(H.r.desc)))) : null);
+      H ? h('section.pab', null, h('h2', null, t(H.name)), sums.length ? h('dl.sums', null, sums.map((r) => h('div', null, h('dt', null, t(r.label)), h('dd.num', null, t(r.value))))) : null, h('ul.abils', null, ab(icon(ABILITY_ICON[x.hero].q), t(H.q.name) + form(hm!.qe), t(H.q.desc)), ab(icon(ABILITY_ICON[x.hero].r), t(H.r.name) + form(hm!.re), t(H.r.desc)))) : null);
   }
   override onBack(): boolean { if (this.sure) { this.sure = null; this.rebuild(); return true; } if (this.side === 'invite') { this.side = 'run'; this.rebuild(); return true; } this.resume(); return true; }
 }

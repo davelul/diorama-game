@@ -6,7 +6,7 @@ import { normaliseCode } from './lobby-api';
 import { t } from './dom';
 import { S } from './strings';
 import { isBuilt, readLevelInfo, tint } from './levels-info';
-import { today } from './store';
+import { TIDIED, today } from './store';
 import { MenuScreen } from './screens/menu';
 import { CabinetScreen } from './screens/cabinet';
 import { HeroScreen } from './screens/hero';
@@ -39,7 +39,7 @@ export class MenuFlow {
 
   /** First screen: the menu, or straight into the room when the link carries a code. */
   start(): void { const code = normaliseCode(new URLSearchParams(location.search).get('join') ?? ''); if (code.length === 5 && this.o.lobby) this.lobby(code); else this.menu(); }
-  menu(): void { this.reset(); this.look(this.levelId, 'menu'); this.ui.open(new MenuScreen(this)); }
+  menu(): void { this.reset(); this.look(this.levelId, 'menu'); this.ui.open(new MenuScreen(this)); const st = this.ui.store; if (st.seen(TIDIED)) { st.update((d) => { d.seen = d.seen.filter((x) => x !== TIDIED); }); setTimeout(() => this.ui.toast(t(S.bench.tidied), 7000), 900); } }
   /** Level select over the menu, so "back" leads there. */
   cabinet(): void { this.reset(); const d = this.ui.store.data; if (unlockedLevels(this.ui.store.profile).includes(d.lastLevel)) this.levelId = d.lastLevel; this.ui.open(new MenuScreen(this)); this.ui.open(new CabinetScreen(this)); }
   lobby(code = ''): void { this.reset(); this.ui.open(new MenuScreen(this)); this.setParty('online'); this.ui.open(new LobbyScreen(this, code)); }

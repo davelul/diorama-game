@@ -46,6 +46,9 @@ const T: Record<string, string> = {
   clover: b('M24 23c-9 2-14-2-13-7 1-4 5-5 8-3-1-4 1-8 5-8s6 4 5 8c3-2 7-1 8 3 1 5-4 9-13 7Z') + b('M24 23c-8-2-14 1-14 6 0 4 5 6 9 3 0 0 3-2 5-9ZM24 23c8-2 14 1 14 6 0 4-5 6-9 3 0 0-3-2-5-9Z') + p('M24 23c0 9 1 15 6 21') + k('M24 9v11M14 16l7 4M34 16l-7 4'),
   // --- achievements ---
   glass: b('M10 6h28v36H10Z') + p('M10 6h28v36H10Z') + k('M16 20l10-10M16 28 33 11M22 34l12-12') + p('M30 37l3-3'),
+  wick: b('M14 34h20v8H14Z') + b('M21 19h6v15h-6Z') + b('M24 3c5 5 6 8 6 10.500a6 6 0 0 1-12 0C18 11 19 8 24 3Z') + p('M21 23l6 3M21 28l6 3') + k('M18 38h12') + p('M36 14l7-6M36 14l8 2') + o(45, 6, 2) + o(46, 17, 2),
+  reflector: b('M7 6c17 3 17 33 0 36Z') + b('M21 18h7v12h-7Z') + p('M33 24h12M32 16l11-7M32 32l11 7') + k('M10 11c8 6 8 20 0 26') + p('M7 24h12'),
+  greatlens: b('M24 3c9 0 15 9 15 21s-6 21-15 21S9 36 9 24 15 3 24 3Z') + b('M24 15c5 0 8 4 8 9s-3 9-8 9-8-4-8-9 3-9 8-9Z') + p('M24 9c7 0 11 6 11 15s-4 15-11 15-11-6-11-15 4-15 11-15Z') + k('M20 21c1-2 2-3 4-3') + p('M2 24h4M42 24h4'),
   candle: b('M17 22h14v18H17Z') + p('M11 40h26c0 4-26 4-26 0ZM24 22v-4') + b('M24 5c4 4 5 6 5 8.500a5 5 0 0 1-10 0C19 11 20 9 24 5Z') + p('M17 26c2 0 2 5 4 5s1-4 3-4') + k('M28 25v12'),
   shelf: p('M4 41h40M4 24h40') + b('M8 11h6v13H8ZM16 7h5v17h-5ZM24 13l6-2 4 12-6 2Z') + b('M9 32h12v9H9ZM28 28h8v13h-8Z') + p('M8 41v4M40 41v4') + k('M11 14v7M32 31v7'),
   broom: p('M39 4 25 23') + b('M20 18l12 9c-2 9-8 15-16 17L4 35c7-2 13-8 16-17Z') + k('M21 23 11 37M25 26l-9 16M18 22 8 34M29 28l-7 11') + p('M18 21l12 9'),
@@ -59,7 +62,7 @@ const T: Record<string, string> = {
 };
 const TINT: Record<string, string> = {
   arrowhead: 's', grain: 'n', shoe: 'n', log: 'nw', thimble: 's', pocket: 'by', whetstone: 's', match: 'r|y', watch: 'w', button: 'r', needle: 's', feather: 'b', bounce: 'y|r', lavender: '|p', baton: 'r', thorn: '|g', stamp: 'nr', sock: 'r', pinned: 'yr', metronome: 'n|y', key: 'y', hands: 'k', bead: 'p', crane: 'wb', gold: 'y', echo: 'y', curtain: 'r', clock: 'nwy',
-  glue: 'r', purse: 'p|y', magnet: 'r', screwdriver: 'y', dice: 'w', clover: 'g', glass: 'b', candle: 'wy', shelf: 'rbyg', broom: 'y', figures: 'kkkbr', dustpan: 's', plot: 'gr', toolbox: 'r', coins: 'y', lever: 'sr', friends: 'kkb|r', snowflake: 'b',
+  glue: 'r', purse: 'p|y', magnet: 'r', screwdriver: 'y', dice: 'w', clover: 'g', glass: 'b', candle: 'wy', wick: 'nwy', reflector: 'sy', greatlens: 'by', shelf: 'rbyg', broom: 'y', figures: 'kkkbr', dustpan: 's', plot: 'gr', toolbox: 'r', coins: 'y', lever: 'sr', friends: 'kkb|r', snowflake: 'b',
 };
 /** Accepts any `icon` key from the content tables; falls back to a plain button so nothing is ever blank. */
 export function thingIcon(key: string, cls = ''): string {

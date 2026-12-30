@@ -60,7 +60,7 @@ export class Hud extends View {
     this.foe = new FoePlate().mount(tc); this.cluster = new HeroCluster({ input: o.input, slot }).mount(bl); this.titles = new Titles().mount(over); this.edges = new EdgeMarks({ def: o.def, slot, project }).mount(world);
     this.menu = new PlotMenu({ input: o.input, slot, def: o.def, send, project, onPreview: (p) => o.onPreview(0, p), payAtOnce }).mount(world); this.lampMenu = new LampMenu({ input: o.input, slot, def: o.def, send, project, payAtOnce }).mount(world);
     this.hints = new Hints({ store: o.store, input: o.input, def: o.def, slot, project, places: { bell: () => this.next.button, tile: (a) => (this.touch ? this.touch.tile(a) : this.cluster.tile(a)), busy: () => this.menuOpen } }).mount(over);
-    this.draft = new DraftView({ input: o.input, slot, send }).mount(this.root);
+    this.draft = new DraftView({ input: o.input, slot, send, perks: () => o.store.profile.perks }).mount(this.root);
   }
   protected onDispose(): void { this.off(); for (const v of this.parts()) v?.dispose(); }
 
@@ -102,7 +102,7 @@ export class Hud extends View {
       case 'waveclear': this.titles.show(t(S.hud.clear, { n: e.wave }), [e.perfect ? t(S.hud.perfect) : '', e.bonus ? t(S.hud.clearBonus, { n: e.bonus }) : ''].filter(Boolean).join(' · '), 'clear', 1900); break;
       case 'entrance': this.titles.bossCard(e.type, e.dur, !!s && s.wave === s.waves); this.shown = e.id; this.o.store.once('enemy:' + e.type); break;
       case 'boss': if (this.shown !== e.id) this.titles.bossCard(e.type, 2, !!s && s.wave === s.waves); this.shown = e.id; break;
-      case 'lamp': this.lampT = s?.time ?? 0; replay(this.root, 'lamphurt'); if (s && s.phase === 'wave' && s.lampHp <= s.lampMaxHp * 0.3) this.slips.text('lamp', 'lamp', t(S.hud.lampLow), 2.6, 'bad'); break;
+      case 'lamp': this.lampT = s?.time ?? 0; if (s && s.phase === 'wave' && s.lampHp <= s.lampMaxHp * 0.3) this.slips.text('lamp', 'lamp', t(S.hud.lampLow), 2.6, 'bad'); break;
       case 'lampup': this.titles.show(t(S.lamp.done), mine(e.by) || !who(e.by) ? '' : who(e.by), 'clear', 1700); this.hints.used('lampup'); break;
       case 'flare': this.titles.show(t(S.lamp.flare), t(S.lamp.flareSub), 'warn', 2600); break;
       case 'mechwarn': { const d = this.o.def.mechs[e.index]; if (d?.kind === 'periodic') this.explain(d); break; }

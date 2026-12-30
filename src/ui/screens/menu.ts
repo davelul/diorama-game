@@ -1,6 +1,6 @@
 import { ACHIEVEMENTS, ENEMIES, MUTATORS, isPinned, perksCost, totalStars } from '@/content';
 import { getLang, setLang } from '@/core/i18n';
-import type { EnemyId } from '@/sim/types';
+import { HERO_IDS, type EnemyId } from '@/sim/types';
 import { h, t } from '../dom';
 import { S } from '../strings';
 import { icon, type UiIcon } from '../icons';
@@ -30,8 +30,8 @@ export class MenuScreen extends Screen {
     this.root.setAttribute('aria-label', t(S.title));
     this.root.append(h('i.slab', { 'aria-hidden': 'true' }), h('i.slabdots', { 'aria-hidden': 'true' }),
       h('div.brand', null, h('h1', { 'aria-label': t(S.title), html: logo('biglogo') }), h('p.latin', null, t(S.tagline))),
-      h('nav.ways2', null, way('play', 'alone', heroPic(d0.hero), t(M.alone), started ? t(M.cont, { name: t(levelInfo(f.levelId).name) }) : t(M.aloneSub), () => ui.open(new CabinetScreen(f)), true),
-        way('online', 'friends', icon('people'), t(M.friends), t(M.friendsSub), () => { f.setParty('online'); ui.open(new LobbyScreen(f)); })),
+      h('nav.ways2', null, way('play', 'alone', heroPic(d0.hero, d0.color), t(M.alone), started ? t(M.cont, { name: t(levelInfo(f.levelId).name) }) : t(M.aloneSub), () => ui.open(new CabinetScreen(f)), true),
+        way('online', 'friends', HERO_IDS.filter((x) => x !== d0.hero).slice(0, 2).map((x) => heroPic(x, HERO_IDS.indexOf(x))).join(''), t(M.friends), t(M.friendsSub), () => { f.setParty('online'); ui.open(new LobbyScreen(f)); })),
       h('nav.mlist', null,
         item('bench', 'wrench', t(M.bench), () => ui.open(new BenchScreen(ui)), spare > 0 ? t(M.sparePl, { n: spare }) : undefined, true),
         item('drawer', 'drawer', t(M.drawer), () => ui.open(new DrawerScreen(ui)), pins ? `${pins}/${Object.keys(ENEMIES).length}` : undefined),

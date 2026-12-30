@@ -15,6 +15,7 @@ import { audio } from '@/audio';
 import { tr, type L } from '@/core/i18n';
 import { clamp, damp } from '@/core/math';
 import { S } from '@/ui/strings';
+import { setPainter } from '@/ui/pictures';
 import { applyRun, summarise } from '@/content/progress';
 import type { LevelId, RunSetup, SimEvent } from '@/sim/types';
 import { AutoQuality } from './autoquality';
@@ -45,6 +46,10 @@ export class Game {
       backdrop: (level, view) => { this.show.view = view; void this.show.show(this.pickDisplay(level)); },
       portrait: (hero, rect, color) => this.show.portrait(hero, rect, color ?? this.ui.store.data.color),
       ...{ onReload: () => { void newestRelease(5000).then((n) => refresh(n, true)); } },
+    });
+    setPainter({
+      hero: async (id, kind, color) => { const m = await import('@/view/figures/picture'); return m.heroPicture(engine.renderer, id, { ...m.PICTURES[id][kind], color }); },
+      pest: async (id) => (await import('@/view/pests/picture')).pestPicture(engine.renderer, id, { size: 320 }),
     });
     this.ui.onSound = (id) => audio.ui(id);
     this.ui.store.onChange(() => this.applySettings()); this.applySettings();

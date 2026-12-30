@@ -38,7 +38,7 @@ export class HeroCluster extends View {
   /** where a hint about an ability points */ tile(a: 'q' | 'r' | 'dash'): HTMLElement { return (a === 'q' ? this.qd : a === 'r' ? this.rd : this.dash).root; }
   update(s: GameState): void {
     const x = s.heroes[this.o.slot]; if (!x) return; const here = x.state === 'alive', i = this.o.input;
-    if (this.hero !== x.hero) { this.hero = x.hero; const d = HEROES[x.hero], ic = ABILITY_ICON[x.hero]; this.face.innerHTML = heroPic(x.hero); this.face.setAttribute('aria-label', t(d.name)); this.qd.icon(icon(ic.q), t(d.q.name), `${t(d.q.name)}: ${t(d.q.desc)}`); this.rd.icon(icon(ic.r), t(d.r.name), `${t(d.r.name)}: ${t(d.r.desc)}`); setVar(this.root, '--pc', `var(--p${x.color})`); }
+    if (this.hero !== x.hero) { this.hero = x.hero; const d = HEROES[x.hero], ic = ABILITY_ICON[x.hero]; this.face.innerHTML = heroPic(x.hero, x.color); this.face.setAttribute('aria-label', t(d.name)); this.qd.icon(icon(ic.q), t(d.q.name), `${t(d.q.name)}: ${t(d.q.desc)}`); this.rd.icon(icon(ic.r), t(d.r.name), `${t(d.r.name)}: ${t(d.r.desc)}`); setVar(this.root, '--pc', `var(--p${x.color})`); }
     setClass(this.face, 'steady', here && !!(x.flags & HF.STEADY)); this.qd.update(x.qCdMax ? x.qCd / x.qCdMax : 0, x.qCd, here); this.dash.update(x.dashCdMax ? x.dashCd / x.dashCdMax : 0, x.dashCd > 1.2 ? x.dashCd : 0, here); this.rd.update(1 - x.rCharge, 0, here); setClass(this.rd.root, 'charged', x.rCharge >= 0.999);
     this.qd.key(glyphHtml(i.glyph(0, 'q'))); this.rd.key(glyphHtml(i.glyph(0, 'r'))); this.dash.key(glyphHtml(i.glyph(0, 'dash'))); const ck = x.charms.join(); if (ck !== this.ck) { this.ck = ck; this.fill(x); }
   }
