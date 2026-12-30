@@ -49,7 +49,7 @@ export function createGates(ctx: ViewCtx): ViewSystem {
       else if (e.e === 'escaped') { const l = lives.find((q) => !q.g.air && Math.hypot(q.g.mouth.x - e.x, q.g.mouth.z - e.z) < 5); if (l) puff(l, 0.8); }
     },
     update(c: ViewCtx) {
-      const s = c.state, dt = Math.min(0.1, c.dt), t = c.now, build = s.phase === 'build', key = build ? `${s.wave}:${s.nextWave.length}` : `w${s.wave}`; if (key !== known) { known = key; if (build) read(c); }
+      const s = c.state, dt = Math.min(0.1, c.dt), t = c.now, build = s.phase === 'build', key = build ? `${s.wave}:${s.nextWave.length}:${s.waveSize}` : `w${s.wave}`; if (key !== known) { known = key; if (build) read(c); }
       if (doors) for (const e of s.enemies) if (e.flags & EF.LOADED && e.path < roads) { const l = lives[e.path]; if (e.s < l.g.plan.s + 7) l.guest = t; }
       for (let i = 0; i < lives.length; i++) {
         const l = lives[i], g = l.g, q = s.gates?.[i], left = q?.left ?? 0, eta = q && q.eta >= 0 ? q.eta : 99, awake = left > 0, since = l.t0 >= 0 ? t - l.t0 : 99, run = clamp01(since / l.dur), opening = l.t0 >= 0 && since < l.dur;
@@ -65,6 +65,7 @@ export function createGates(ctx: ViewCtx): ViewSystem {
         if (l.boss && opening && Math.floor(since * 2.6) !== Math.floor((since - dt) * 2.6)) c.vfx.addShake(0.12 + 0.3 * run);
         // the moment it gives way
         if (l.t0 >= 0 && !l.blown && since >= l.dur - 0.25) { l.blown = true; l.doorV = l.boss ? 16 : 9; puff(l, l.boss ? 2.6 : Math.min(1.8, 0.7 + l.n * 0.06)); if (l.boss || l.n > 7) c.vfx.ring(g.mouth.x + g.out.x, g.mouth.z + g.out.z, l.boss ? 7 : 4, '#fff0cc', 0.6); if (l.boss) { for (const p of g.crumbs) c.vfx.burst({ x: p.x, y: p.y, z: p.z, count: 8, kind: 'splinter', speed: 5, up: 3, size: 1.2 }); c.vfx.addShake(0.5); } else c.vfx.addShake(0.14); }
+        if (l.boss && since > l.dur + 1.5) l.boss = '';   // whoever joined late never heard it step out
         if (l.t0 >= 0 && l.blown && !awake && since > l.dur + 2.2) { l.t0 = -1; l.blown = false; l.boss = ''; }
         // doors: a gap to peek through while they wait, a rattle, then wide open with a swing; they close by themselves
         const ajar = awake && build ? 0.3 * smooth(0.25, 0.7, l.stir) : 0, wide = l.blown || t - l.guest < 0.9, goal = wide ? 1 : ajar; const D = spring(l.door, l.doorV, goal, wide ? 90 : 14, wide ? 9 : 7, dt); l.door = D.x; l.doorV = D.v; if (l.door < 0) { l.door = 0; l.doorV *= -0.2; } if (l.door > 1.12) { l.door = 1.12; l.doorV *= -0.35; } if (!goal && l.door < 0.002 && Math.abs(l.doorV) < 0.02) l.door = l.doorV = 0;
