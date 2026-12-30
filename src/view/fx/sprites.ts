@@ -100,15 +100,15 @@ void main(){
   if (mode < .5) {
     vec2 uv = (vFr + clamp(vUv * .5 + .5, .02, .98)) / vec2(${SMOKE_COLS}., ${SMOKE_ROWS}.);
     vec4 A = texture(tSmokeA, uv), B = texture(tSmokeB, uv);
-    float n = texture(tFxN, vUv * .19 + seed * 7. + vec2(0., -k * .12)).g;
-    float e = k * k * .85 + .03, d = B.a * (.55 + .75 * n); a = smoothstep(e, e + .42 - .2 * k, d) * vC.a * smoothstep(0., .05, k) * (1. - smoothstep(.7, 1., k));
+    float n = texture(tFxN, vUv * .19 + seed * 7. + vec2(0., -k * .12)).g, fib = texture(tFxN, vUv * .62 + seed * 3.).r;
+    float e = k * k * .8 + .02, d = B.a * (.5 + .55 * n + .34 * fib); a = smoothstep(e, e + .72 - .3 * k, d); a *= vC.a * smoothstep(0., .05, k) * (1. - smoothstep(.62, 1., k));
     if (a < .004) discard;
-    vec3 L = normalize(vL); float s = six(A, B, L); s *= 1. + 1.6 * pow(max(-L.z, 0.), 3.) * (1. - B.b);
+    vec3 L = normalize(vL); float s = six(A, B, L); s *= mix(.42, 1.12, B.b) * mix(1., .82 + .36 * fib, .8); s *= 1. + 2.2 * pow(max(-L.z, 0.), 3.) * (1. - B.a);
     vec3 U = normalize(vUp + 1e-4); float au = six(A, B, U), ad = six(A, B, -U);
-    vec3 alb = mix(vC2.rgb, vC.rgb, smoothstep(.1, .9, s)), amb = uSkyMid * .42 + uSkyTop * .42 * au + uSkyLow * .22 * ad;
+    vec3 alb = mix(vC2.rgb, vC.rgb, smoothstep(.05, .7, s)), amb = (uSkyMid * .34 + uSkyTop * .5 * au + uSkyLow * .22 * ad) * mix(.55, 1.05, B.b); amb = mix(vec3(dot(amb, vec3(.3, .5, .2))), amb, .6);
     float fl = length(vF); vec3 fc = vFc * (fl > .01 ? six(A, B, vF / fl) : .5) * .55;
-    c = alb * (vSun * s * 1.55 + amb * .8 + fc);
-    if (vC2.a > 0.) { float hot = smoothstep(.55, 0., k) * smoothstep(.35, .95, n * B.b * 1.7); c += vec3(3.2, .85, .14) * vC2.a * hot; } // still burning inside
+    c = alb * (vSun * s * 1.7 + amb * .8 + fc);
+    if (vC2.a > 0.) { float hot = smoothstep(.55, 0., k) * smoothstep(.3, .95, n * mix(1.5, .75, B.b) * B.a * 1.25); c += vec3(3.2, .85, .14) * vC2.a * hot; } // still burning inside
     a *= softFade(.7); gl_FragColor = vec4(c * a, a); return;
   }
   if (mode < 1.5 || mode > 4.5) {
@@ -127,9 +127,9 @@ void main(){
   }
   if (mode < 3.5) { float r2 = dot(vUv, vUv); if (r2 > 1.) discard; float f = 1. - r2; f = f * f * f * .6 + .4 * pow(f, 9.); c = mix(vC.rgb, vC2.rgb, k) * vC2.a; gl_FragColor = vec4(c * f * (1. - k) * (1. - k) * vC.a * softFade(.6), 0.); return; }
   { // flame tongue: a teardrop torn by upward-scrolling noise. Coloured by its own heat, so it keeps a drawn shape instead of blooming to white
-    vec2 p = vUv; float y = p.y * .5 + .5; float n1 = texture(tFxN, vec2(p.x * .16 + seed * 3.7, y * .2 - uFx * .42 - seed)).r, n2 = texture(tFxN, vec2(p.x * .33 - seed * 5.1, y * .42 - uFx * .85)).g;
-    p.x += (n1 - .5) * 1.25 * y * y + sin(uFx * 5. + seed * 40.) * .1 * y; float w = .62 * pow(1. - y, .62) * smoothstep(-.02, .22, y) + .02;
-    float d = 1. - abs(p.x) / max(w, .001); d = d * (1. - y * .35) - (n2 - .38) * (.35 + 1.1 * y) - k * k * 1.1; float body = smoothstep(.0, .22, d) * smoothstep(0., .08, k); if (body < .01) discard;
+    vec2 p = vUv; float y = p.y * .5 + .5; float n1 = texture(tFxN, vec2(p.x * .12 + seed * 3.7, y * .17 - uFx * .36 - seed)).r, n2 = texture(tFxN, vec2(p.x * .26 - seed * 5.1, y * .3 - uFx * .7)).g;
+    p.x += (n1 - .5) * 1.5 * y + sin(uFx * 5. + seed * 40.) * .12 * y; float yb = (y - .2) / .2; float w = y < .2 ? .74 * sqrt(max(0., 1. - yb * yb)) : .74 * pow(max(0., 1. - (y - .2) / .8), .85) * (1. + .16 * sin(y * 7. + seed * 30. - uFx * 9.));
+    float d = 1. - abs(p.x) / max(w, .001); d = d * (1. - y * .25) - (n2 - .36) * (.25 + 1.25 * y) - k * k * 1.15; float body = smoothstep(.0, .2, d) * smoothstep(0., .1, k); if (body < .01) discard;
     float heat = clamp(d * 1.05 - y * .28 + .12 - k * .3, 0., 1.); vec3 lo = vC2.rgb, hi = vC.rgb;
     c = mix(lo * .55, lo * 1.6, smoothstep(0., .25, heat)); c = mix(c, hi * 2.4, smoothstep(.2, .55, heat)); c = mix(c, vec3(1., .86, .52) * 3.8, smoothstep(.55, .95, heat));
     a = body * vC.a * softFade(.22); gl_FragColor = vec4(c * vC2.a * a, a * .62); return; }

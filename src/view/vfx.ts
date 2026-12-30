@@ -36,7 +36,7 @@ export class Vfx implements ViewSystem {
   private goldText: ReturnType<Core['texts']['add']> | null = null;
 
   /** called by the systems that share this toolbox; idempotent */
-  init(ctx: ViewCtx): Core { this.ctx = ctx; return (this.fx ??= new Core(ctx)); }
+  init(ctx: ViewCtx): Core { this.ctx = ctx; if (!this.fx) { const c = this.fx = new Core(ctx); c.debris.onSplash = (x, y, z, s) => R.splash(c, x, y, z, 0.35 + s); } return this.fx; }
 
   burst(o: BurstOpts): void {
     const c = this.fx; if (!c) return; const n = o.count ?? 10, v = o.speed ?? 3, up = o.up ?? v * 0.8, s = o.size ?? 1, life = o.life ?? 1, a = o.color ? col(o.color) : null, b = o.color2 ? col(o.color2) : a; const { x, y, z } = o, r = 0.12 + (o.spread ?? 0) * 0.5;
@@ -115,6 +115,7 @@ export class Vfx implements ViewSystem {
       if (h.state === 'gone') continue; const x = h.px + (h.x - h.px) * a, z = h.pz + (h.z - h.pz) * a, y = c.y(x, z);
       if (h.dashT > 0 || h.flags & HF.DASHING) { c.trail(9000 + h.id, x, y + 0.75, z, 0.42, col(R.PLAYER[h.color % 4]), 0.34, RB.STREAK, 0, 0.6); c.trail(9010 + h.id, x, y + 1.25, z, 0.13, col('#fff3dd'), 0.28, RB.STREAK, 0, 0.7); if (Math.random() < 40 * dt) c.puff(R.P.dust, 1, x, y + 0.1, z, 0.8, 0.5, 0.15, 0.7, c.dust, null, 0, 0.7); }
       if (h.state === 'down' && Math.random() < 1.6 * dt) c.puff(R.P.wisp, 1, x, y + 0.6, z, 0.05, 0.6, 0.05, 1.2);
+      if (h.moving > 0.3 && dt > 0 && ctx.def.waterY !== null && c.ground.isWater(x, z)) c.wade(x, z, (h.x - h.px) * 30, (h.z - h.pz) * 30, 0.55);
       if (h.moving > 0.5 && h.state === 'alive' && !(h.flags & HF.DASHING) && Math.random() < 3.2 * dt * c.sprites.k) { if (ctx.def.waterY !== null && c.ground.y(x, z) < ctx.def.waterY - 0.02) R.splash(c, x, ctx.def.waterY, z, 0.55); else c.puff(R.P.dust, 1, x, y + 0.05, z, 0.35, 0.25, 0.1, 0.42, c.dust, null, 0, 0.6); }
       if (h.flags & HF.HASTE && Math.random() < 5 * dt) c.puff(R.P.foil, 1, x, y + 0.5, z, 0.3, 0.9, 0.35, 0.8);
       if (h.shield > 0 && Math.random() < 1.4 * dt) c.puff(R.P.glint, 1, x, y + 0.9, z, 0.1, 0.2, 0.5, 0.55, col('#ffe9c8'));
@@ -198,14 +199,14 @@ export class Vfx implements ViewSystem {
   }
   private chain(pts: [number, number, number][], c: Core): void {
     const bc = col('#7fb4ff'), p0 = pts[0]; if (!p0) return; c.flash(p0[0], p0[1], p0[2], '#a8ccff', 12, 7, 0.18, 0.6); c.puff(R.P.cold, 5, p0[0], p0[1], p0[2], 3, 2.4, 0.1);
-    for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], q = pts[i]; c.bolt(p[0], p[1], p[2], q[0], q[1], q[2], bc, i === 1 ? 0.085 : 0.06, 0.26, i === 1 ? 3 : 1); c.puff(R.P.cold, 7, q[0], q[1], q[2], 6, 4, 0.08, 1.1); c.puff(R.P.flare, 1, q[0], q[1], q[2], 0, 0, 0, 0.8, col('#cfe2ff'), bc); if (i < 4) c.flash(q[0], q[1] + 0.4, q[2], '#9cc4ff', 11, 6.5, 0.2, 0.6); if (Math.random() < 0.5) c.puff(R.P.wisp, 1, q[0], q[1], q[2], 0.2, 0.6, 0.1, 0.9); }
+    for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], q = pts[i]; c.bolt(p[0], p[1], p[2], q[0], q[1], q[2], bc, i === 1 ? 0.12 : 0.09, 0.26, i === 1 ? 3 : 1); c.puff(R.P.cold, 7, q[0], q[1], q[2], 6, 4, 0.08, 1.1); c.puff(R.P.flare, 1, q[0], q[1], q[2], 0, 0, 0, 0.8, col('#cfe2ff'), bc); if (i < 4) c.flash(q[0], q[1] + 0.4, q[2], '#9cc4ff', 11, 6.5, 0.2, 0.6); if (Math.random() < 0.5) c.puff(R.P.wisp, 1, q[0], q[1], q[2], 0.2, 0.6, 0.1, 0.9); }
   }
   private pulse(e: Extract<SimEvent, { e: 'pulse' }>, ctx: ViewCtx, c: Core): void {
     const { x, z, r } = e, y = c.y(x, z);
     if (e.type === 'globe') R.frostPulse(c, x, z, r);
     else if (e.type === 'musicbox') { const t = ctx.state.towers.find((q) => q.id === e.tower); R.musicPulse(c, x, z, r, t?.branch === 'b' && t.level === 4); }
     else if (e.type === 'lavender') { c.wheel(R.P.lavender, 6 + r * 1.5, x, z, 0.6, 0.5, r * 1.5, 0.3, 0.3, 1.1); c.puff(R.P.lavender, 4, x, y + 1.9, z, 0.7, 0.7, 0.3, 0.8); }
-    else if (e.type === 'leyden') { c.decals.add(D.RING, x, z, r, col('#9cc4ff'), 0.45, { alpha: 0.9, p: 2 }); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + Math.random(), q = r * rnd(0.6, 0.95), bx = x + Math.cos(a) * q, bz = z + Math.sin(a) * q, by = c.y(bx, bz); c.bolt(x, y + 2.4, z, bx, by + 0.1, bz, col('#7fb4ff'), 0.055, 0.22, 1); c.puff(R.P.cold, 3, bx, by + 0.15, bz, 3, 2, 0.05); } c.flash(x, y + 2, z, '#9cc4ff', 14, r + 3, 0.22, 0.5); }
+    else if (e.type === 'leyden') { c.decals.add(D.STATIC, x, z, r, col('#8fbcff'), 0.7); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + Math.random(), q = r * rnd(0.6, 0.95), bx = x + Math.cos(a) * q, bz = z + Math.sin(a) * q, by = c.y(bx, bz); c.bolt(x, y + 2.4, z, bx, by + 0.1, bz, col('#7fb4ff'), 0.08, 0.24, 1); c.puff(R.P.cold, 3, bx, by + 0.15, bz, 3, 2, 0.05); } c.flash(x, y + 2, z, '#9cc4ff', 14, r + 3, 0.22, 0.5); }
     else if (e.type === 'toybox') c.wheel(R.P.foil, 8, x, z, 0.6, 1.6, 1, 2.6, 0.6);
     else c.decals.add(D.RING, x, z, r, col(R.BRASS), 0.8, { alpha: 0.6 });
   }

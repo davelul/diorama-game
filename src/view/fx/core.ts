@@ -13,6 +13,7 @@ import { Texts } from './text';
 
 interface Bolt { n: number; p: Float32Array; w: number; t: number; dur: number; c: THREE.Color; a: number; seed: number }
 interface Trail { key: number; n: number; p: Float32Array /* x,y,z,age */; w: number; c: THREE.Color; life: number; kind: number; glow: number; alpha: number; used: boolean }
+interface Fluid { heightAt(x: number, z: number): number | null; splash?(x: number, z: number, r?: number, strength?: number): void; disturb?(x: number, z: number, vx: number, vz: number, r?: number, amount?: number): void }
 const TRAIL_N = 22;
 export const FWD = { x: 0, z: 1 };
 
@@ -21,17 +22,26 @@ export class Core {
   /** colour of kicked-up dust here: the diorama's bounce colour, bleached */
   readonly dust = new THREE.Color('#cdbfa6'); readonly dustDark = new THREE.Color('#8d7c63');
   private bolts: Bolt[] = []; private trails: Trail[] = []; private timers: { t: number; f: () => void }[] = [];
-  /** world units per second of the last frame, for emitters */
+  /** fluids of this diorama (`group.userData.water` / `.stream`), so what falls in makes real waves */
+  private fluids: { b: Fluid; kind: 'water' | 'lava' | 'stream' }[] = []; private pokes = 0;
+  /** seconds covered by this frame */
   dt = 0;
   constructor(readonly ctx: ViewCtx) {
     initAtlas(); const s = this.scene = ctx.engine.scene, q = ctx.engine.quality.particles; FX.uFx.value = 0;
     this.ground = new Ground(ctx.def); this.sprites = new Sprites(s, q); this.light = new Solids(s, lightShapes(), 900, 'fx-light'); this.rich = new Solids(s, richShapes(), 520, 'fx-rich');
     this.debris = new Debris(this.ground, this.light, this.rich); this.decals = new Decals(s, this.ground); this.ribbons = new Ribbons(s); this.texts = new Texts(s); this.flashes = new Flashes(ctx.engine);
+    ctx.art?.group?.traverse((o) => { const w = (o.userData.water ?? o.userData.stream) as Fluid | undefined; if (w && typeof w.heightAt === 'function') this.fluids.push({ b: w, kind: o.userData.stream ? 'stream' : /lava/.test(o.name) ? 'lava' : 'water' }); });
   }
   get now(): number { return FX.uFx.value; }
   /** run something a little later (rare, scripted effects only) */
   later(delay: number, f: () => void): void { this.timers.push({ t: this.now + delay, f }); }
   y(x: number, z: number): number { return this.ground.surface(x, z); }
+  /** something falls in: moves the solver there (0.4 arrow, 1 stone, 3 barrel, 5 cannonball) and says what it fell into, '' = dry or unknown */
+  plop(x: number, z: number, r: number, strength: number): '' | 'water' | 'lava' | 'stream' {
+    for (const f of this.fluids) { if (f.b.heightAt(x, z) === null) continue; if (f.b.splash && this.pokes < 24) { this.pokes++; f.b.splash(x, z, r, strength); } return f.kind; } return '';
+  }
+  /** something wades through, with its velocity */
+  wade(x: number, z: number, vx: number, vz: number, r: number): void { if (this.pokes < 24) for (const f of this.fluids) if (f.b.disturb && f.b.heightAt(x, z) !== null) { this.pokes++; f.b.disturb(x, z, vx, vz, r); return; } }
 
   /** n sprites thrown out of a point: `out` horizontal speed, `up` vertical speed, both randomised; r = start radius */
   puff(d: SpriteDef, n: number, x: number, y: number, z: number, out: number, up: number, r = 0.1, size = 1, c1?: THREE.Color | null, c2?: THREE.Color | null, delay = 0, life = 1): void {
@@ -64,7 +74,7 @@ export class Core {
   }
   flash(x: number, y: number, z: number, c: string | THREE.Color, i: number, r: number, dur = 0.25, flick = 0): void { this.flashes.add(x, y, z, c, i, r, dur, flick); }
 
-  begin(dt: number): void { this.dt = dt; FX.uFx.value += dt; syncFx(this.ctx.engine); const b = col(this.ctx.engine.atmo.bounce); this.dust.setRGB(0.55 + b.r * 0.35, 0.48 + b.g * 0.35, 0.39 + b.b * 0.35).multiplyScalar(0.92); this.dustDark.copy(this.dust).multiplyScalar(0.55); }
+  begin(dt: number): void { this.dt = dt; this.pokes = 0; FX.uFx.value += dt; syncFx(this.ctx.engine); const b = col(this.ctx.engine.atmo.bounce); this.dust.setRGB(0.4 + b.r * 0.4, 0.34 + b.g * 0.4, 0.265 + b.b * 0.4); this.dustDark.copy(this.dust).multiplyScalar(0.55); }
   /** simulate what lives on the CPU and upload everything */
   end(dt: number): void {
     if (this.timers.length) { let w = 0; const n = this.now, due: (() => void)[] = []; for (const t of this.timers) if (t.t <= n) due.push(t.f); else this.timers[w++] = t; this.timers.length = w; for (const f of due) f(); }

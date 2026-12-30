@@ -3,6 +3,7 @@
  * `P` = particle materials, `T` = things that bounce, functions = events.
  */
 import * as THREE from 'three';
+import { PLAYER_COLORS } from '@/core/palette';
 import type { EnemyId, HeroId, TowerId } from '@/sim/types';
 import { FL } from './atlas';
 import { col, rnd, vfxSettings } from './common';
@@ -15,7 +16,7 @@ import { RS, SH } from './shapes';
 const BILLOW = [0, 1, 2, 3], WISP = [4, 5, 6, 7];
 export const P = {
   /** dry dust kicked off the ground */ dust: { mode: M.SMOKE, frames: BILLOW, life: [0.5, 1.1], size: [0.28, 0.5], grow: 2.3, drag: 3.6, gravity: -0.25, opacity: 0.62, wind: 0.5, ground: G.SLIDE, spin: 0.5 },
-  /** low, wide dust that runs along the ground */ skirt: { mode: M.SMOKE, frames: BILLOW, life: [0.7, 1.3], size: [0.4, 0.7], grow: 2.1, drag: 3.1, gravity: -0.12, opacity: 0.6, wind: 0.35, ground: G.SLIDE, spin: 0.4 },
+  /** low, wide dust that runs along the ground */ skirt: { mode: M.SMOKE, frames: BILLOW, life: [0.6, 1.3], size: [0.28, 0.72], grow: 2.1, drag: 3.1, gravity: -0.12, opacity: 0.5, wind: 0.35, ground: G.SLIDE, spin: 0.4 },
   smoke: { mode: M.SMOKE, frames: BILLOW, life: [1.2, 2.2], size: [0.4, 0.7], grow: 2.8, drag: 1.7, gravity: -1.1, opacity: 0.6, wind: 0.9, turb: 0.12, spin: 0.35, color: '#6a635c', color2: '#2b2725' },
   soot: { mode: M.SMOKE, frames: BILLOW, life: [1, 1.9], size: [0.45, 0.8], grow: 2.6, drag: 1.9, gravity: -1.7, opacity: 0.78, wind: 0.9, turb: 0.15, spin: 0.5, color: '#4a4440', color2: '#141212', glow: 1 },
   steam: { mode: M.SMOKE, frames: WISP, life: [0.9, 1.7], size: [0.45, 0.8], grow: 2.6, drag: 2.1, gravity: -2.2, opacity: 0.5, wind: 0.8, turb: 0.12, spin: 0.4, color: '#ffffff', color2: '#c9ced6' },
@@ -48,7 +49,7 @@ export const P = {
   halo: { mode: M.GLOW, life: [0.5, 0.8], size: [0.8, 1.1], grow: 1.4, color: '#ffc27a', color2: '#ff7a20', glow: 0.5 },
   glint: { mode: M.SPRITE, frames: [FL.GLINT], life: [0.22, 0.4], size: [0.16, 0.3], color: '#ffe9b8', glow: 3.4 },
   needles: { mode: M.SPRITE, frames: [FL.NEEDLES], life: [0.1, 0.16], size: [0.36, 0.5], grow: 1.6, color: '#fff0cc', glow: 4 },
-  flame: { mode: M.FLAME, life: [0.35, 0.7], size: [0.32, 0.55], grow: 0.75, gravity: -1.5, drag: 1.5, turb: 0.06, wind: 0.35, stretch: 0.62, color: '#ffa02e', color2: '#e2350a', glow: 1.15 },
+  flame: { mode: M.FLAME, life: [0.4, 0.75], size: [0.3, 0.52], grow: 0.8, gravity: -1.2, drag: 1.5, turb: 0.06, wind: 0.35, stretch: 0.72, color: '#ffa02e', color2: '#e2350a', glow: 1.15 },
   firefly: { mode: M.GLOW, life: [0.8, 1.4], size: [0.09, 0.14], gravity: -0.5, drag: 1, turb: 0.4, color: '#ffe9a0', color2: '#ffc040', glow: 5 },
 } satisfies Record<string, SpriteDef>;
 
@@ -69,7 +70,7 @@ export const T = {
   patch: { shape: RS.PATCH, rich: true, size: [0.34, 0.46], rest: 0.08, bounce: 0.08, drag: 2, gravity: 9, spin: 7, life: [2.2, 3.4] },
 } satisfies Record<string, DebrisDef>;
 
-export const PLAYER = ['#c8432f', '#2f6f8f', '#d99a2b', '#5f8a4a'];
+export const PLAYER = PLAYER_COLORS;
 export const BUTTONS = ['#c8432f', '#e9dcc0', '#2f6f8f', '#e0a83c', '#4f7a52', '#7b3f5c'];
 export const BRASS = '#eab04a', BRASS_DEEP = '#b97a24', ENAMEL = '#bf2a1c', THREAD = '#c21f22', MUSIC = '#f3dca6';
 /** colour sets for toss() */
@@ -125,9 +126,9 @@ export function hit(c: Core, src: string, x: number, y: number, z: number, crit:
 /** a pest comes apart into dust, lint and small parts */
 export function death(c: Core, type: EnemyId, x: number, y: number, z: number, scale: number, few: boolean): void {
   const r = PEST[type], s = r.size * scale, k = few ? 0.5 : 1, big = s > 2.2, h = y + 0.3 * s; const a = col(r.chip), b = col(r.chip2), l1 = col(r.lint), l2 = col(r.lint2);
-  c.puff(P.dust, (big ? 14 : 2.6) * k, x, h, z, 1.1 + s * 0.5, 0.9 + s * 0.3, 0.12 * s, 0.75 + 0.3 * s, col(r.smoke), null, 0, big ? 1.3 : 0.85);
-  if (r.chips) c.toss(T.chip, r.chips * k, x, h, z, 1.8 + s * 0.7, 3.4 + s * 0.6, a, b, 0.75 + s * 0.22);
-  if (r.chips > 2 && !few) c.toss(T.chip, r.chips * 0.4, x, h, z, 1.6 + s * 0.6, 3 + s * 0.6, b, a, 0.6 + s * 0.16);
+  c.puff(P.dust, (big ? 14 : 3) * k, x, h, z, 1.3 + s * 0.5, 0.9 + s * 0.3, 0.16 * s, 0.36 + 0.24 * s, col(r.smoke), null, 0, big ? 1.3 : 0.85);
+  if (r.chips) c.toss(T.chip, r.chips * k, x, h, z, 1.8 + s * 0.7, 3.4 + s * 0.6, a, b, 1.05 + s * 0.22);
+  if (r.chips > 2 && !few) c.toss(T.chip, r.chips * 0.4, x, h, z, 1.6 + s * 0.6, 3 + s * 0.6, b, a, 0.85 + s * 0.16);
   if (r.lints) { c.puff(P.lint, r.lints * k, x, h, z, 2.4 + s * 0.4, 2 + s * 0.4, 0.2 * s, 0.75 + s * 0.24, l1, l2); c.puff(P.fibre, Math.min(8, 1 + r.lints * 0.3) * k, x, h, z, 2.2, 2, 0.15 * s, 1, l1, l2); }
   if (r.scale) { c.puff(P.scale, r.scales * k, x, h, z, 2.4 + s * 0.3, 2.2 + s * 0.3, 0.2 * s, 0.9 + s * 0.2, col(r.scale[0]), col(r.scale[1])); if (r.scales > 10) c.puff(P.powder, r.scales * 0.18 * k, x, h, z, 1.2, 0.8, 0.2 * s, 1 + s * 0.25, col(r.scale[0]), col(r.scale[1])); }
   if (r.thing) c.toss(r.thing, (r.n ?? 3) * k, x, h, z, 2.4 + s * 0.4, 4 + s * 0.4, type === 'mouse' ? C_BUTTONS : col('#ecca94'), type === 'mouse' ? undefined : col('#b98a52'));
@@ -154,7 +155,7 @@ export function mortar(c: Core, x: number, y: number, z: number, r: number, bead
 }
 export function ironSlam(c: Core, x: number, y: number, z: number, r: number): void {
   groundWave(c, x, z, r, c.dust, 1.25); c.later(0.07, () => c.wheel(P.skirt, 14, x, z, r * 0.5, 0.2, r * 1.3, 0.9, 0, 1.1, c.dust)); c.decals.add(D.CRACK, x, z, r * 1.05, c.dustDark, 6.5, { alpha: 0.95 });
-  c.wheel(P.steam, 11, x, z, 0.75, 0.15, 3.2, 1.2, 0, 1.15); c.puff(P.steam, 5, x, y + 0.4, z, 0.8, 2.6, 0.5, 1.3); c.toss(T.pebble, 14, x, y + 0.15, z, 5, 7, c.dustDark, c.dust, 1.25); c.toss(T.splinter, 4, x, y + 0.15, z, 4, 6, col('#c99a62'), col('#8a5a33')); c.puff(P.spark, 16, x, y + 0.2, z, 7, 5, 0.3, 1.1);
+  c.wheel(P.steam, 9, x, z, 0.75, 0.15, 3.6, 1.6, 0, 0.75, null, null, 0, 0.7); c.puff(P.steam, 3, x, y + 0.4, z, 0.8, 2.6, 0.5, 0.8, null, null, 0, 0.7); c.toss(T.pebble, 14, x, y + 0.15, z, 5, 7, c.dustDark, c.dust, 1.25); c.toss(T.splinter, 4, x, y + 0.15, z, 4, 6, col('#c99a62'), col('#8a5a33')); c.puff(P.spark, 16, x, y + 0.2, z, 7, 5, 0.3, 1.1);
   c.flash(x, y + 1, z, '#ffc98a', 12, 9, 0.22);
 }
 /** flames roll outward from a centre (Bonfire, Last Match) */
@@ -172,7 +173,9 @@ export function musicPulse(c: Core, x: number, z: number, r: number, lullaby: bo
   const cc = col(lullaby ? '#cdd4f2' : MUSIC); c.decals.add(D.STAVES, x, z, r, cc, 1.5, { alpha: 0.9 }); const y = c.y(x, z); c.wheel(lullaby ? P.note : P.noteBrass, 3.4, x, z, 0.7, 2.1, 1.5, 1.6, 0.9, 1, lullaby ? col('#5b6294') : null, null, 0.2); void y;
 }
 export function splash(c: Core, x: number, y: number, z: number, s: number): void {
-  c.sprites.emit(P.crown, x, y + 0.2 * s, z, 0, 0.4, 0, s); c.puff(P.drop, 7, x, y + 0.05, z, 1.8 * s, 3.4 * Math.sqrt(s), 0.05, s); c.decals.add(D.RIPPLE, x, z, 1.1 * s, col('#e6f3f8'), 0.9, { alpha: 0.5 }).y = y;
+  const f = c.plop(x, z, 0.35 + s * 0.4, Math.min(5, s * 1.1)), q = f === 'water' ? 0.6 : 1; // the solver throws its own droplets
+  if (f === 'lava') { c.puff(P.spark, 9 * s, x, y + 0.05, z, 2.4 * s, 4 * Math.sqrt(s), 0.05, 1.2); c.puff(P.flame, 2, x, y, z, 0.4, 0.8, 0.1, 0.8 * s); c.puff(P.soot, 1, x, y + 0.2, z, 0.3, 1, 0.1, 0.45 * s); return; }
+  c.sprites.emit(P.crown, x, y + 0.2 * s * q, z, 0, 0.4, 0, s * q); c.puff(P.drop, 7 * q, x, y + 0.05, z, 1.8 * s, 3.4 * Math.sqrt(s), 0.05, s); if (f !== 'water') c.decals.add(D.RIPPLE, x, z, 1.1 * s, col('#e6f3f8'), 0.9, { alpha: 0.5 }).y = y;
 }
 
 // ---------------------------------------------------------------- building

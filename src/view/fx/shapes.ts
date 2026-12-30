@@ -77,7 +77,9 @@ export function richShapes(): ShapeBuilder[] {
   S[RS.BIGBUTTON] = button([[0, -0.06], [0.62, -0.06], [0.7, -0.2], [0.84, -0.22], [1, -0.1], [1, 0.1], [0.84, 0.22], [0.7, 0.2], [0.62, 0.06], [0, 0.06]], 4, 0.1, 0.24, 16, { tint: 1, rough: 0.2, metal: 1 }, { tint: 2, rough: 0.1 }, 0.05);
   S[RS.NBUTTON] = button(RIM, 2, 0.12, 0.24, 14, { tint: 1, rough: 0.22 });
   S[RS.HEART] = heart();
-  S[RS.SPARK] = new ShapeBuilder().add(new THREE.OctahedronGeometry(0.62, 1), { tint: 1, rough: 0.05, glow: 1 }, [0, 0, 0], [0, 0, 0], [0.8, 1.2, 0.8], true);
+  S[RS.SPARK] = new ShapeBuilder().add(new THREE.IcosahedronGeometry(0.56, 1), { tint: 1, rough: 0.05, glow: 1 }, [0, 0, 0], [0, 0, 0], 1, true) // a charged bead between two brass ferrules
+    .add(new THREE.CylinderGeometry(0.3, 0.44, 0.16, 14), { color: '#e2a33c', metal: 1, rough: 0.25 }, [0, 0.44, 0]).add(new THREE.CylinderGeometry(0.44, 0.3, 0.16, 14), { color: '#e2a33c', metal: 1, rough: 0.25 }, [0, -0.44, 0])
+    .add(new THREE.SphereGeometry(0.13, 10, 8), { color: '#f0c266', metal: 1, rough: 0.2 }, [0, 0.6, 0]).add(new THREE.SphereGeometry(0.13, 10, 8), { color: '#f0c266', metal: 1, rough: 0.2 }, [0, -0.6, 0]);
   { // flatiron: boat-shaped sole, stepped body, turned handle on two posts. Points +Z, sole at y=0
     const b = new ShapeBuilder(), foot = (w: number, l: number): THREE.Shape => { const s = new THREE.Shape(); s.moveTo(-w, -l * 0.72); s.lineTo(w, -l * 0.72); s.bezierCurveTo(w * 1.02, l * 0.2, w * 0.5, l * 0.75, 0, l); s.bezierCurveTo(-w * 0.5, l * 0.75, -w * 1.02, l * 0.2, -w, -l * 0.72); return s; };
     const ex = (w: number, l: number, h: number): THREE.BufferGeometry => new THREE.ExtrudeGeometry(foot(w, l), { depth: h, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 5 }).rotateX(Math.PI / 2).rotateY(0).scale(1, -1, 1);

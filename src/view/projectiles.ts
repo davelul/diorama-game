@@ -13,7 +13,10 @@ interface Stuck { shape: number; x: number; y: number; z: number; dx: number; dy
 const STICKS: Partial<Record<ProjectileKind, number>> = { arrow: SH.ARROW, bolt: SH.BOLT, firearrow: SH.FIREARROW, needle: SH.NEEDLE, pin: SH.PIN, longshot: SH.LONGSHOT, rainarrow: SH.RAINARROW };
 const SIZE: Partial<Record<ProjectileKind, number>> = { arrow: 1.05, bolt: 1.05, firearrow: 1.05, needle: 0.95, pin: 0.8, longshot: 1.05, rainarrow: 1 };
 const STREAK: Partial<Record<ProjectileKind, [string, number, number]>> = { arrow: ['#fff4dc', 0.045, 0.5], bolt: ['#ffe9c8', 0.07, 0.55], pin: ['#ffffff', 0.025, 0.5], longshot: ['#ffe2a6', 0.06, 0.75], rainarrow: ['#fff4dc', 0.04, 0.45] };
-const VANES = ['#d8452e', '#3f86a8', '#e6ab36', '#6f9a55'];
+
+/** the flame that clings to a burning arrow head */
+const FLICK = { ...R.P.flame, life: [0.12, 0.22] as const, size: [0.26, 0.36] as const, grow: 0.5, stretch: 0.7, drag: 4 };
+const SOOTY = new THREE.Color('#9a9088'), SOOTY2 = new THREE.Color('#3b3532');
 
 export function createProjectiles(ctx: ViewCtx): ViewSystem {
   const fx = ctx.vfx.init(ctx), tracks = new Map<number, Track>(), pool: Track[] = [];
@@ -25,7 +28,7 @@ export function createProjectiles(ctx: ViewCtx): ViewSystem {
     }
   };
   const near = (x: number, y: number, z: number, kinds: (k: ProjectileKind) => boolean): Track | null => { let b: Track | null = null, bd = 6; for (const t of tracks.values()) { if (!kinds(t.kind)) continue; const d = (t.x - x) ** 2 + (t.y - y) ** 2 + (t.z - z) ** 2; if (d < bd) { bd = d; b = t; } } return b; };
-  const heroTint = (c: ViewCtx, owner: number): THREE.Color => (owner >= 0 && owner < 100 ? col(VANES[(c.state.heroes[owner]?.color ?? 0) % 4]) : col('#e9dcc0'));
+  const heroTint = (c: ViewCtx, owner: number): THREE.Color => (owner >= 0 && owner < 100 ? col(R.PLAYER[(c.state.heroes[owner]?.color ?? 0) % 4]) : col('#e9dcc0'));
 
   function draw(c: ViewCtx, p: Projectile, t: Track): void {
     const a = c.alpha, x = p.px + (p.x - p.px) * a, y = p.py + (p.y - p.py) * a, z = p.pz + (p.z - p.pz) * a, L = fx.light; const sp = Math.hypot(p.vx, p.vy, p.vz) || 1, ux = p.vx / sp, uy = p.vy / sp, uz = p.vz / sp; const spin = c.now * t.spin + t.seed * 6;
@@ -34,13 +37,13 @@ export function createProjectiles(ctx: ViewCtx): ViewSystem {
     switch (p.kind) {
       case 'arrow': case 'bolt': case 'longshot': case 'pin': case 'rainarrow': { lookQ(ux, uy, uz, p.kind === 'pin' ? 0 : spin); const s = SIZE[p.kind]!; L.push(STICKS[p.kind]!, x, y, z, Q.x, Q.y, Q.z, Q.w, s, s, s, p.kind === 'pin' ? R.C_BEADS[p.id % 6] : heroTint(c, p.owner)); break; }
       case 'firearrow': lookQ(ux, uy, uz, spin); L.push(SH.FIREARROW, x, y, z, Q.x, Q.y, Q.z, Q.w, 1.05, 1.05, 1.05, col('#ffffff'), undefined, 7);
-        if (Math.random() < 34 * c.dt) fx.sprites.emit(R.P.flame, x, y - 0.06, z, p.vx * 0.12, p.vy * 0.1, p.vz * 0.12, 0.5); if (Math.random() < 26 * c.dt) fx.sprites.emit(R.P.ember, x, y, z, p.vx * 0.1 + rnd(-0.4, 0.4), rnd(-0.2, 0.6), p.vz * 0.1 + rnd(-0.4, 0.4), 0.75, null, null, 0, 0.5); if (Math.random() < 9 * c.dt) fx.sprites.emit(R.P.wisp, x, y, z, 0, 0.2, 0, 0.8);
+        fx.sprites.emit(FLICK, x - ux * 0.16, y - 0.1, z - uz * 0.16, p.vx * 0.72, p.vy * 0.6, p.vz * 0.72, 1); if (Math.random() < 26 * c.dt) fx.sprites.emit(R.P.ember, x, y, z, p.vx * 0.1 + rnd(-0.4, 0.4), rnd(-0.2, 0.6), p.vz * 0.1 + rnd(-0.4, 0.4), 0.75, null, null, 0, 0.5); if (Math.random() < 10 * c.dt) fx.sprites.emit(R.P.wisp, x - ux * 0.6, y, z - uz * 0.6, 0, 0.2, 0, 0.5, SOOTY, SOOTY2, 0, 0.7);
         c.engine.lights.flash(x, y + 0.2, z, col('#ff9440'), 3.2, 4.5, 0.8); fx.trail(100000 + p.id, x, y, z, 0.07, col('#ff8a30'), 0.12, RB.STREAK, 3.4, 0.7); break;
       case 'needle': { lookQ(ux, uy, uz, 0); L.push(SH.NEEDLE, x, y, z, Q.x, Q.y, Q.z, Q.w, 0.95, 0.95, 0.95, col('#ffffff')); // the thread is still coming off the spool: waves travel down it
         const l = Math.min(3.4, t.age * sp), n = 10; if (l > 0.3) { fx.ribbons.begin(RB.THREAD, 0.032, col(R.THREAD), 1, 0.1); for (let i = 0; i <= n; i++) { const k = i / n, w = k * k * 0.34, q = 0.95 + k * l; fx.ribbons.pt(x - ux * q + Math.sin(k * 11 - c.now * 26 + t.seed * 9) * w * uz, y - uy * q + Math.cos(k * 9 - c.now * 22) * w * 0.7 - k * k * 0.3, z - uz * q - Math.sin(k * 11 - c.now * 26 + t.seed * 9) * w * ux, 1 - k * k, 1); } } break; }
       case 'button': mulQ(...ax(t.seed), Math.sin(spin / 2) * 0.8, 0, Math.sin(spin / 2) * 0.6, Math.cos(spin / 2)); fx.rich.push(RS.NBUTTON, x, y, z, Q.x, Q.y, Q.z, Q.w, 0.34, 0.34, 0.34, R.C_BUTTONS[p.id % 6]); fx.trail(100000 + p.id, x, y, z, 0.13, col('#efe4cf'), 0.2, RB.STREAK, 0, 0.35); break;
       case 'bead': mulQ(...ax(t.seed), Math.sin(spin / 2), 0, 0, Math.cos(spin / 2)); L.push(SH.BEAD, x, y, z, Q.x, Q.y, Q.z, Q.w, 0.36, 0.36, 0.36, R.C_BEADS[p.id % 6]); fx.trail(100000 + p.id, x, y, z, 0.08, R.C_BEADS[p.id % 6], 0.16, RB.STREAK, 0, 0.35); break;
-      case 'iron': { const yaw = Math.atan2(p.vx, p.vz), pitch = Math.max(-0.7, Math.min(0.5, -uy * 0.6)); yawQ(yaw); const qx = Q.x, qy = Q.y, qz = Q.z, qw = Q.w; mulQ(qx, qy, qz, qw, Math.sin(pitch / 2), 0, 0, Math.cos(pitch / 2)); fx.rich.push(RS.IRON, x, y - 0.35, z, Q.x, Q.y, Q.z, Q.w, 1.15, 1.15, 1.15, col('#ffffff')); if (Math.random() < 30 * c.dt) fx.sprites.emit(R.P.steam, x - ux * 0.5, y - 0.1, z - uz * 0.5, rnd(-0.3, 0.3), 0.3, rnd(-0.3, 0.3), 0.7, null, null, 0, 0.6); break; }
+      case 'iron': { const yaw = Math.atan2(p.vx, p.vz), pitch = Math.max(-0.7, Math.min(0.5, -uy * 0.6)); yawQ(yaw); const qx = Q.x, qy = Q.y, qz = Q.z, qw = Q.w; mulQ(qx, qy, qz, qw, Math.sin(pitch / 2), 0, 0, Math.cos(pitch / 2)); fx.rich.push(RS.IRON, x, y - 0.35, z, Q.x, Q.y, Q.z, Q.w, 1.15, 1.15, 1.15, col('#ffffff')); if (Math.random() < 20 * c.dt) fx.sprites.emit(R.P.steam, x - ux * 0.7, y - 0.1, z - uz * 0.7, rnd(-0.3, 0.3), 0.3, rnd(-0.3, 0.3), 0.36, null, null, 0, 0.5); break; }
       case 'mothball': mulQ(...ax(t.seed), Math.sin(spin / 2), 0, 0, Math.cos(spin / 2)); L.push(SH.MOTHBALL, x, y, z, Q.x, Q.y, Q.z, Q.w, 0.5, 0.5, 0.5, col('#ffffff')); if (Math.random() < 40 * c.dt) fx.sprites.emit(R.P.powder, x, y, z, rnd(-0.4, 0.4), 0, rnd(-0.4, 0.4), 1, col('#ffffff'), col('#dfe6e2')); if (Math.random() < 14 * c.dt) fx.sprites.emit(R.P.mist, x, y, z, 0, 0, 0, 0.45); break;
       case 'web': lookQ(ux, uy, uz, spin); L.push(SH.WEB, x, y, z, Q.x, Q.y, Q.z, Q.w, 0.6, 0.6, 0.75, col('#ffffff')); fx.trail(100000 + p.id, x, y, z, 0.035, col('#ffffff'), 0.4, RB.THREAD, 0.1, 0.9); break;
       case 'spit': { const w = 1 + 0.18 * Math.sin(c.now * 24 + t.seed * 9); lookQ(ux, uy, uz, 0); L.push(SH.GLOB, x, y, z, Q.x, Q.y, Q.z, Q.w, 0.3 * w, 0.3 / w, 0.44, col('#c2ab44'), undefined, 0.1); if (Math.random() < 14 * c.dt) fx.sprites.emit(R.P.drop, x, y, z, p.vx * 0.2, 0, p.vz * 0.2, 1, col('#c9b45a')); break; }

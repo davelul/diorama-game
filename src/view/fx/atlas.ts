@@ -37,10 +37,10 @@ function v2per(a: Float32Array, n: number, x: number, y: number, per: number): n
 export const SMOKE_COLS = 4, SMOKE_ROWS = 2;
 /**
  * Eight little volumes, each lit from ±x ±y ±z and integrated toward the viewer.
- * A = light from (+x, -x, +y, -y), B = light from (+z toward viewer, -z behind, thickness, alpha).
+ * A = light from (+x, -x, +y, -y), B = light from (+z toward viewer, -z behind, crease shadow, alpha). The lobes' own normals are baked in, so a puff reads like teased cotton.
  */
 function makeSmoke(rng: Rng): [THREE.DataTexture, THREE.DataTexture] {
-  const N = 72, D = 34, W = N * SMOKE_COLS, H = N * SMOKE_ROWS, A = new Uint8Array(W * H * 4), B = new Uint8Array(W * H * 4);
+  const N = 80, D = 32, W = N * SMOKE_COLS, H = N * SMOKE_ROWS, A = new Uint8Array(W * H * 4), B = new Uint8Array(W * H * 4);
   const L = lattice(rng, 32, 3), den = new Float32Array(N * N * D), T = [0, 1, 2, 3, 4, 5].map(() => new Float32Array(N * N * D));
   for (let q = 0; q < 8; q++) {
     const wisp = q >= 4, ox = rng.range(0, 32), oy = rng.range(0, 32), oz = rng.range(0, 32), sx = rng.range(0.85, 1.1), sy = rng.range(0.85, 1.1);
@@ -51,9 +51,9 @@ function makeSmoke(rng: Rng): [THREE.DataTexture, THREE.DataTexture] {
         const X = x * f + ox + w, Y = y * f + oy - w * 0.6, Z = z * f * 0.8 + oz;
         const n1 = v3(L, 32, X, Y, Z), n2 = v3(L, 32, X * 2.1 + 5, Y * 2.1, Z * 2.1), n3 = v3(L, 32, X * 4.3, Y * 4.3 + 9, Z * 4.3);
         // cauliflower lobes for dust, torn sheets for steam
-        const b = wisp ? n1 * 0.62 + n2 * 0.28 + n3 * 0.1 : 1 - (Math.abs(n1 * 2 - 1) * 0.55 + Math.abs(n2 * 2 - 1) * 0.3 + Math.abs(n3 * 2 - 1) * 0.15);
-        const e = wisp ? b * 1.75 - 0.42 - r * r * 0.95 : 0.98 - r * 1.12 + (b - 0.62) * 0.95;
-        v = Math.max(0, Math.min(1, e * (wisp ? 2.2 : 4.5))) * Math.min(1, (1 - r) * 5);
+        const b = wisp ? n1 * 0.62 + n2 * 0.28 + n3 * 0.1 : Math.sqrt(Math.abs(n1 * 2 - 1)) * 0.6 + Math.sqrt(Math.abs(n2 * 2 - 1)) * 0.28 + n3 * 0.12;
+        const e = wisp ? b * 1.75 - 0.42 - r * r * 0.95 : 0.94 - r * 1.14 + (b - 0.55) * 0.9;
+        v = Math.max(0, Math.min(1, e * (wisp ? 2 : 3.2))) * Math.min(1, (1 - r) * 3.2);
       }
       den[(k * N + j) * N + i] = v;
     }
@@ -61,13 +61,17 @@ function makeSmoke(rng: Rng): [THREE.DataTexture, THREE.DataTexture] {
     for (let k = 0; k < D; k++) for (let j = 0; j < N; j++) { let a = 0, b = 0; for (let i = 0; i < N; i++) { const p = at(N - 1 - i, j, k), m = at(i, j, k); T[0][p] = a; a += den[p] * kx; T[1][m] = b; b += den[m] * kx; } }
     for (let k = 0; k < D; k++) for (let i = 0; i < N; i++) { let a = 0, b = 0; for (let j = 0; j < N; j++) { const p = at(i, N - 1 - j, k), m = at(i, j, k); T[2][p] = a; a += den[p] * kx; T[3][m] = b; b += den[m] * kx; } }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let a = 0, b = 0; for (let k = 0; k < D; k++) { const p = at(i, j, D - 1 - k), m = at(i, j, k); T[4][p] = a; a += den[p] * kz; T[5][m] = b; b += den[m] * kz; } }
-    const cx = (q % SMOKE_COLS) * N, cy = Math.floor(q / SMOKE_COLS) * N, c = new Float32Array(6);
+    const cx = (q % SMOKE_COLS) * N, cy = Math.floor(q / SMOKE_COLS) * N, c = new Float32Array(6), zf = new Float32Array(N * N), zb = new Float32Array(N * N);
+    // depth of the visible skin and a blurred copy: their difference is the crease between lobes
+    for (let o = 0; o < N * N; o++) { let tr = 1, z = 0, w = 0; for (let k = D - 1; k >= 0; k--) { const d = den[k * N * N + o]; if (d <= 0) continue; const a = tr * (1 - Math.exp(-d * 14 / D)); z += a * (k / D * 2 - 1); w += a; tr -= a; } zf[o] = w > 0.02 ? z / w : -0.4; }
+    { const t = new Float32Array(N * N), R = 7; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let a = 0, n = 0; for (let e = -R; e <= R; e++) { const q2 = i + e; if (q2 < 0 || q2 >= N) continue; a += zf[j * N + q2]; n++; } t[j * N + i] = a / n; } for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let a = 0, n = 0; for (let e = -R; e <= R; e++) { const q2 = j + e; if (q2 < 0 || q2 >= N) continue; a += t[q2 * N + i]; n++; } zb[j * N + i] = a / n; } }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       c.fill(0); let tr = 1, sum = 0, th = 0;
-      for (let k = D - 1; k >= 0; k--) { const o = at(i, j, k), d = den[o]; if (d <= 0) continue; const a = 1 - Math.exp(-d * 8 / D), w = tr * a; for (let s = 0; s < 6; s++) { const t = T[s][o]; c[s] += w * (0.62 * Math.exp(-t) + 0.38 * Math.exp(-t * 0.28)); } sum += w; tr *= 1 - a; th += d / D; }
+      for (let k = D - 1; k >= 0; k--) { const o = at(i, j, k), d = den[o]; if (d <= 0) continue; const a = 1 - Math.exp(-d * 6.5 / D), w = tr * a; for (let s = 0; s < 6; s++) { const t = T[s][o]; c[s] += w * (0.62 * Math.exp(-t) + 0.38 * Math.exp(-t * 0.28)); } sum += w; tr *= 1 - a; th += d / D; }
       const o = ((cy + j) * W + cx + i) * 4, g = sum > 1e-4 ? 255 / sum : 0; if (!g) c.fill(0);
-      A[o] = c[0] * g || 200; A[o + 1] = c[1] * g || 200; A[o + 2] = c[2] * g || 200; A[o + 3] = c[3] * g || 200;
-      B[o] = c[4] * g || 200; B[o + 1] = c[5] * g || 200; B[o + 2] = Math.min(1, th * 2.2) * 255; B[o + 3] = Math.min(1, sum * 1.03) * 255;
+      const F = j * N + i, h = 2 / N, zx = (zf[j * N + Math.min(N - 1, i + 1)] - zf[j * N + Math.max(0, i - 1)]) / (2 * h), zy = (zf[Math.min(N - 1, j + 1) * N + i] - zf[Math.max(0, j - 1) * N + i]) / (2 * h), nl = 1 / Math.hypot(zx, zy, 1.15), nx = -zx * nl, ny = -zy * nl, nz = 1.15 * nl, wr = (v: number): number => 0.34 + 0.66 * Math.max(0, Math.min(1, v * 0.62 + 0.42)); const cav = Math.max(0, Math.min(1, 0.62 + (zf[F] - zb[F]) * 2.4));
+      A[o] = c[0] * g * wr(nx) || 120; A[o + 1] = c[1] * g * wr(-nx) || 120; A[o + 2] = c[2] * g * wr(ny) || 120; A[o + 3] = c[3] * g * wr(-ny) || 120; c[4] *= wr(nz);
+      void th; B[o] = c[4] * g || 160; B[o + 1] = c[5] * g || 90; B[o + 2] = cav * 255; B[o + 3] = Math.min(1, sum * 1.03) * 255;
     }
   }
   const mk = (d: Uint8Array): THREE.DataTexture => { const t = new THREE.DataTexture(d, W, H); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };

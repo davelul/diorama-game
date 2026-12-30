@@ -13,7 +13,7 @@ import type { SpriteDef } from './fx/sprites';
 const h = (n: number): number => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 const FOG: SpriteDef = { ...R.P.lavender, life: [1.8, 2.8], size: [0.75, 1.1], grow: 1.5, opacity: 0.36, turb: 0.35, wind: 0.12, gravity: -0.05 };
 const DREAM: SpriteDef = { ...FOG, color: '#c9d3ee', color2: '#6b7aa8', opacity: 0.38 };
-const SAND: SpriteDef = { ...R.P.skirt, life: [0.9, 1.6], size: [0.6, 1], opacity: 0.42, color: '#e6cd9c', color2: '#9c7a48' };
+const SAND: SpriteDef = { ...R.P.skirt, frames: [4, 5, 6, 7], life: [0.9, 1.6], size: [0.6, 1], opacity: 0.26, color: '#e6cd9c', color2: '#9c7a48' };
 const SPORES: SpriteDef = { ...R.P.powder, frames: [FL.SPORE, FL.POWDER], life: [1.6, 2.8], size: [0.05, 0.1], gravity: -0.35, turb: 0.35, color: '#e4ebbd', color2: '#8fa56a' };
 
 export function createZones(ctx: ViewCtx): ViewSystem {
@@ -25,7 +25,7 @@ export function createZones(ctx: ViewCtx): ViewSystem {
     switch (z.kind) {
       case 'fire': {
         dec(D.FIRE, '#ffffff', fade); const burn = fade * (0.6 + 0.4 * Math.min(1, (1 - k) * 3)); // two layers: a low licking carpet and a few tall tongues near the middle
-        rate((9 + area * 5.5) * burn, dt, (x, yy, zz) => S.emit(R.P.flame, x, yy - 0.05, zz, rnd(-0.15, 0.15), 0.5, rnd(-0.15, 0.15), rnd(0.65, 1.05)), z); rate((2.5 + area * 1.1) * burn, dt, (x, yy, zz) => { const q = 1 - Math.hypot(x - z.x, zz - z.z) / z.r; S.emit(R.P.flame, z.x + (x - z.x) * 0.75, yy, z.z + (zz - z.z) * 0.75, 0, 1.1, 0, 1 + q * 0.95); }, z);
+        rate((12 + area * 8) * burn, dt, (x, yy, zz) => S.emit(R.P.flame, x, yy - 0.05, zz, rnd(-0.15, 0.15), 0.5, rnd(-0.15, 0.15), rnd(0.7, 1.2)), z); rate((3 + area * 1.7) * burn, dt, (x, yy, zz) => { const q = 1 - Math.hypot(x - z.x, zz - z.z) / z.r; S.emit(R.P.flame, z.x + (x - z.x) * 0.75, yy, z.z + (zz - z.z) * 0.75, 0, 1.1, 0, 1.15 + q * 1.15); }, z);
         rate(4 + area * 0.8, dt, (x, yy, zz) => S.emit(R.P.ember, x, yy + 0.3, zz, rnd(-0.4, 0.4), rnd(0.8, 2), rnd(-0.4, 0.4), 0.9), z); rate((0.8 + area * 0.2) * burn, dt, (x, yy, zz) => S.emit(R.P.smoke, x, yy + 0.9, zz, 0, 0.9, 0, 0.75, col('#5d5650'), col('#221f1d')), z);
         if (lights++ < 6) c.engine.lights.flash(z.x, y + 0.9 + z.r * 0.12, z.z, col('#ff8b30'), (3.5 + z.r * 3) * burn * (0.85 + 0.15 * Math.sin(c.now * 13 + seed * 40) * Math.sin(c.now * 7.7 + seed * 9)), 3.5 + z.r * 2, 1.6); break;
       }
