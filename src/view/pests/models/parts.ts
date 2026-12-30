@@ -14,7 +14,7 @@ export function legPair(s: Sculpt, legs: Leg[], bone: number, ph: number, o: Leg
     if (o.spur) for (const q of [0.45, 0.62, 0.8]) { const p: V3 = [k[0] + (e[0] - k[0]) * q, k[1] + (e[1] - k[1]) * q, k[2] + (e[2] - k[2]) * q]; s.tube([p, [p[0] + sd * o.spur, p[1] - o.spur * 0.5, p[2] - o.spur * 0.35]], [r2 * 0.7, r2 * 0.12], { ...o.tibia, bone: bone + 1 }, 4, 2); }
     const last = a ? bone + 2 : bone + 1;
     if (a) s.limb(a, f, r2, r3, { ...o.tibia, bone: last }, { n, m: 5 });
-    if (o.claw) { const l = Math.hypot(f[0] - k[0], f[2] - k[2]) || 1, ux = (f[0] - k[0]) / l, uz = (f[2] - k[2]) / l; s.limb([f[0] - ux * o.claw * 0.2, r3, f[2] - uz * o.claw * 0.2], [f[0] + ux * o.claw, r3 * 0.6, f[2] + uz * o.claw], r3 * 1.15, r3 * 0.5, { ...o.tibia, bone: last }, { n: 5, m: 4 }); }
+    if (o.claw) { const l = Math.hypot(f[0] - k[0], f[2] - k[2]) || 1, ux = (f[0] - k[0]) / l, uz = (f[2] - k[2]) / l; s.limb([f[0] - ux * o.claw * 0.2, f[1] + r3, f[2] - uz * o.claw * 0.2], [f[0] + ux * o.claw, f[1] + r3 * 0.6, f[2] + uz * o.claw], r3 * 1.15, r3 * 0.5, { ...o.tibia, bone: last }, { n: 5, m: 4 }); }
     const def: LegDef = { hip: h, knee: k, foot: f, bone, ph: (ph + (sd > 0 ? 0 : 0.5)) % 1 }; if (a) def.ankle = a; legs.push(new Leg(def));
     bone += a ? 3 : 2;
   }

@@ -17,13 +17,13 @@ export function elytron(s: Sculpt, sd: number, o: { c: V3; r: V3; cut: number; b
 export function silverfish(): PestModel {
   const s = new Sculpt(), legs: Leg[] = []; const zs = [0.50, 0.26, 0.08, -0.12, -0.32, -0.52], first = 1; // bones 1..6 spine
   const w = prof([[0, 0.02], [0.05, 0.115], [0.16, 0.165], [0.32, 0.20], [0.5, 0.18], [0.75, 0.115], [0.93, 0.05], [1, 0.02]]); const Z = (t: number): number => 0.52 - 1.08 * t;
-  const hi = hex('#f4f1e6'), lo = hex('#8d98a0'); const bone = spine(zs, first, 0.5);
+  const hi = hex('#f4f1e6'), lo = hex('#3d4a58'); const bone = spine(zs, first, 0.5); // bright back for dirt and stone, slate flanks for snow
   s.loft({ path: (t) => [0, 0.165 - 0.05 * t * t, Z(t)], sec: (t) => { const seg = fract(t * 11), k = t > 0.13 ? 1 + 0.11 * (seg - 0.5) : 1; return [w(t) * k, w(t) * 0.74 * k, w(t) * 0.45]; }, n: 14, m: 44, ts: 'lin' },
-    { col: (p) => mixc(mixc(lo, hi, ss(0.08, 0.24, p.y + 0.02 * Math.cos(p.x * 9))), hex('#46525c'), 0.42 * ss(0.75, 0.98, fract(p.v * 11)) * (p.v > 0.13 ? 1 : 0)), rough: 0.26, metal: 0.70, irid: 0.22, pat: PAT.scales, bone });
+    { col: (p) => mixc(mixc(lo, hi, ss(0.12, 0.25, p.y + 0.02 * Math.cos(p.x * 9))), hex('#36424e'), 0.62 * ss(0.75, 0.98, fract(p.v * 11)) * (p.v > 0.13 ? 1 : 0)), rough: 0.26, metal: 0.70, irid: 0.22, pat: PAT.scales, bone });
   // pearly head shield
   s.ball([0, 0.165, 0.475], [0.108, 0.082, 0.085], { col: hex('#dcdcd2'), rough: 0.35, metal: 0.4, pat: PAT.scales, bone: first }, 12, 8);
   eyes(s, [0.082, 0.185, 0.508], 0.034, first);
-  const pale: Skin = { col: hex('#d8c7a4'), rough: 0.5 };
+  const pale: Skin = { col: hex('#b27f42'), rough: 0.5 };
   for (const d of [1, -1]) { // whip feelers: bones 7,8
     const b = d > 0 ? 7 : 8; s.tube([[0.045 * d, 0.19, 0.54], [0.12 * d, 0.27, 0.68], [0.24 * d, 0.27, 0.86], [0.38 * d, 0.20, 1.0]], [0.017, 0.013, 0.010, 0.005], { ...pale, bone: b }, 5, 9);
     s.tube([[0.04 * d, 0.10, -0.54], [0.12 * d, 0.13, -0.70], [0.25 * d, 0.13, -0.86], [0.36 * d, 0.09, -0.96]], [0.017, 0.013, 0.010, 0.005], { ...pale, bone: 6 }, 5, 8);
