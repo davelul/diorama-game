@@ -12,7 +12,7 @@ export function windowPatch(): Patch {
     vertexPars: /* glsl */`attribute vec4 color; attribute vec3 aLoc; attribute vec4 aLN; attribute vec4 aSurf; varying vec3 vKLoc; varying vec3 vWT; flat varying vec4 vWH; flat varying vec4 vWS; varying vec4 vKCol;`,
     vertexPos: /* glsl */`vKLoc = aLoc; vWH = vec4(aLN.xy*4.0, 0.0, 0.0); vWS = aSurf; vKCol = color; vec3 on_ = normalize(normal); vec3 ot_ = abs(on_.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), on_)); vWT = mat3(modelMatrix)*ot_;
       #ifdef USE_INSTANCING
-        vWT = mat3(modelMatrix)*mat3(instanceMatrix)*ot_; vKLoc.z += fract(instanceMatrix[3].x*3.17 + instanceMatrix[3].z*7.31);
+        vWT = mat3(modelMatrix)*mat3(instanceMatrix)*ot_; vKLoc.z += fract(float(gl_InstanceID)*0.618034);
       #endif
 `,
     fragPars: /* glsl */`

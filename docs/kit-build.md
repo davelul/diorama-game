@@ -105,6 +105,19 @@ Every function: `(b, opts)`, opts take `at` and `rot`. Origins are in the commen
 `barrel{open,fill,lying}` · `crate{open,fill}` · `sack{open}` · `bucket{kind}` · `pot{kind,surface,plant}` · `shrub{r,blossom}` · `cabbage bottle fish` · `firewood{w,h,roof}` · `choppingBlock axe tool{kind}` (`spade rake broom fork oar pick`) · `wheel cart{load,canopy}` · `haystack{pole}` · `well{cover}` · `bench{kind,back}` `table{cloth,round}` `stool` · `awning{w,d}` `stall{goods,color}` · `sign{kind,icon}` (`wall post board arrow`; `fish mug anchor star key bread boot moon arrow`) `icon` · `bell{kind,ring}` · `anchor{chain}` · `net{from,to | heap}` `trap` · `rowboat{len,color,stripe,oars,upturned}` · `laundry(b,from,to)` · `flag{kind,pattern,icon}` (`rect pennant swallow banner`) · `vane{kind}` · `statue{kind}` (`toad cat bear obelisk ball`) · `clutter{kind}` (`quay farm market`).
 Most are 150–1500 tris; `well stall rowboat clutter` 6–7k.
 
+## Living things
+
+All need `built.update(dt, t, night)` every frame. Coordinates are batch-local; they do not react to heroes or pests.
+
+| Function | Notes |
+|---|---|
+| `flock(b,{at:[x,height,z],kind,n,r,dy,speed})` | circling birds that flap, glide and bank: `gull crow pigeon swallow crane parrot bat`. 3 draw calls per flock |
+| `bird(b,{kind,look})` | standing: put them on ridges, posts, bollards |
+| `wanderers(b,{at,kind,n,r,ground})` | `hen duck sheep` strolling, stopping, pecking or grazing. For ducks pass `ground: () => waterY`. 2 draw calls |
+| `shoal(b,{at:[x,depth,z],n,r,len,colors})` · `butterflies(b,{at,n,r,color})` | 1 and 2 draw calls |
+| `cat(b,{pose:'sit' \| 'sleep',color})` · `smallfry(b,{kind})` | cat turns its head, flicks its tail, breathes. `frog snail hedgehog` stand still |
+| `swarm(b,name,n,parts,pose)` | make your own: rigid parts, `pose(i,t,part,matrix)` each frame |
+
 ## Rules of thumb
 
 - Budget a diorama at 300–600k triangles from this kit; spend it near the path and on two or three landmarks.

@@ -72,7 +72,7 @@ export function uberPatch(o: { sway?: boolean; cut?: boolean }, own: { uKitPlain
       if (aSurf.y < 0.5){ vKSurf = vec4(uKitPlain.x, uKitPlain.y, uKitPlainTop.xy); vKCol = vec4(sqrt(uKitTint.rgb*color.rgb), 1.0); vKLN = vec4(normal, uKitPlain.w); vKLoc = uKitPlain.y < 1.5 ? vec3(uv, 0.0)*uKitPlain.z : position*uKitPlain.z; }
       else { vKSurf = aSurf; vKCol = color; vKLN = aLN; vKLoc = aLoc; }
       #ifdef USE_INSTANCING
-        vec3 io_ = instanceMatrix[3].xyz; if (vKSurf.y < 2.5) vKLoc += fract(sin(vec3(dot(io_, vec3(12.98, 78.23, 37.71)), dot(io_, vec3(39.34, 11.13, 83.15)), dot(io_, vec3(73.15, 52.23, 9.15))))*437.58)*7.0;
+        /* by index, not position: moving instances must keep their texture */ if (vKSurf.y < 2.5) vKLoc += fract(vec3(0.754878, 0.569840, 0.381966)*float(gl_InstanceID))*7.0;
       #endif
 `,
     fragPars: (o.cut ? '#define KIT_CUT\n' : '') + FRAG_PARS,

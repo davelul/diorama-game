@@ -43,3 +43,13 @@ it('every catalogue item builds clean and within budget', () => {
   if (process.env.KIT_COSTS) console.log(rows.join('\n'));
   expect(over).toEqual([]);
 }, 60000);
+it('critters move, stay finite and face where they go', () => {
+  const runs: [string, (b: K.Batch) => void, number][] = [['flock', (b) => K.flock(b, { n: 5, at: [0, 10, 0] }), 0], ['hen', (b) => K.wanderers(b, { kind: 'hen', ground: () => 2 }), 2], ['sheep', (b) => K.wanderers(b, { kind: 'sheep', ground: () => 2 }), 2], ['duck', (b) => K.wanderers(b, { kind: 'duck', ground: () => 2 }), 2], ['shoal', (b) => K.shoal(b), 0], ['butterflies', (b) => K.butterflies(b), 0]];
+  for (const [n, fn, floor] of runs) {
+    const b = new K.Batch({ seed: n }); fn(b); const B = b.build(); const im: { count: number; instanceMatrix: { array: ArrayLike<number> } }[] = []; B.group.traverse((o) => { if ((o as unknown as { isInstancedMesh?: boolean }).isInstancedMesh) im.push(o as never); }); expect(im.length, n + ' draw calls').toBeLessThanOrEqual(3); expect(im.length).toBeGreaterThan(0);
+    const at = (t: number): number[][] => { B.update(0.02, t, 0); return Array.from({ length: im[0].count }, (_, i) => Array.from(im[0].instanceMatrix.array).slice(i * 16, i * 16 + 16)); }; let dist = 0;
+    for (let k = 0; k < 400; k++) { const p = at(k * 0.1), q = at(k * 0.1 + 0.02); p.forEach((m, i) => { expect(m.every(Number.isFinite), n).toBe(true); const dx = q[i][12] - m[12], dz = q[i][14] - m[14], v = Math.hypot(dx, dz) / 0.02; dist += v; expect(v, n + ' speed').toBeLessThan(9); if (floor) expect(m[13]).toBeGreaterThan(floor - 0.02); if (v > 0.5 && n !== 'shoal' && n !== 'butterflies') { const f = Math.hypot(m[8], m[10]) || 1; expect((dx * m[8] + dz * m[10]) / (Math.hypot(dx, dz) * f), n + ' faces its way').toBeGreaterThan(0.6); } }); }
+    expect(dist, n + ' moves').toBeGreaterThan(1); B.dispose();
+  }
+  for (const f of [(b: K.Batch) => K.cat(b), (b: K.Batch) => K.cat(b, { pose: 'sleep' }), (b: K.Batch) => K.smallfry(b, { kind: 'hedgehog' }), (b: K.Batch) => K.bird(b, { kind: 'crane' })]) { const b = new K.Batch(); f(b); expect(b.tris).toBeLessThan(4000); const B = b.build(); B.update(0.02, 3, 0); B.dispose(); }
+}, 60000);

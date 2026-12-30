@@ -70,3 +70,8 @@ SHOWS.props = (b) => {
   P.cart(b, { at: [-8, 0, -6.6], load: 'cabbage', canopy: '#4f7f86', wheelColor: '#a8483a' }); P.pot(b, { at: [-4.6, 0, -6.6], kind: 'urn', h: 0.8 }); P.pot(b, { at: [-3.4, 0, -6.6], kind: 'jar', surface: 'terracotta.glazed', color: '#3f7f83', h: 0.7 }); P.bench(b, { at: [-1.2, 0, -6.6], kind: 'stone' }); P.bench(b, { at: [1, 0, -6.6], kind: 'log' }); P.table(b, { at: [3.2, 0, -6.6], round: true, w: 1 }); P.clutter(b, { at: [6, 0, -6.6], kind: 'market' });
   return [0, 36, 30, 0, 0.5, 0, 34];
 };
+SHOWS.critters = (b) => {
+  slab(b, 16, 10); (['gull', 'crow', 'pigeon', 'swallow', 'crane', 'parrot'] as const).forEach((k, i) => P.bird(b, { at: [-6 + i * 1.1, 0, 3], kind: k })); P.cat(b, { at: [1, 0, 3], color: '#c9803e' }); P.cat(b, { at: [2, 0, 3], pose: 'sleep', color: '#8d8780' }); (['snail', 'frog', 'hedgehog'] as const).forEach((k, i) => P.smallfry(b, { at: [3.2 + i * 0.7, 0, 3], kind: k }));
+  P.wanderers(b, { at: [-4.5, 0, 0], kind: 'hen' }); P.wanderers(b, { at: [0, 0, 0], kind: 'sheep', n: 3 }); P.wanderers(b, { at: [4.5, 0, 0], kind: 'duck' }); P.shoal(b, { at: [-4, 1, -3], r: 1.4 }); P.butterflies(b, { at: [0, 0.7, 2.2] }); P.flock(b, { at: [2, 3.6, -2.5], r: 3.5, dy: 1.2 }); P.flock(b, { at: [-3, 3.6, -3], r: 2.5, kind: 'crow', n: 3 });
+  return [0, 22, 18, 0, 1, 0, 34];
+};
