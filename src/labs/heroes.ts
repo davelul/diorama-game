@@ -38,6 +38,6 @@ const lab: LabFactory = (engine, P) => {
   let done = false;
   if (P.has('shot')) { for (const k of actors) { const n = Math.round(k.to * 60); if (['run', 'runaim', 'dash'].includes(k.a.pose)) { const o = k.a.fig.object.position, d = (n * 6) / 60; o.x -= Math.sin(k.a.yaw) * d; o.z -= Math.cos(k.a.yaw) * d; } for (let t = 0; t < n; t++) k.a.step(1 / 60); } done = true; }
   console.log('[v] tris ' + actors.slice(0, 1).map((k) => k.a.fig.geometry.userData.tris + ' ' + JSON.stringify(k.a.fig.geometry.userData.byBone)).join());
-  return { update(dt) { engine.setDay(day); if (!done) for (const k of actors) k.a.step(dt); } };
+  return { set(q: URLSearchParams) { if (q.has('cam')) camFromParams(engine, q, [18, 12, 5.2, 0, 0.82, 0, 26]); }, update(dt) { engine.setDay(day); if (!done) for (const k of actors) k.a.step(dt); } };
 };
 export default lab;
