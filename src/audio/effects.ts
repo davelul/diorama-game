@@ -40,13 +40,13 @@ const MECH_LEVEL: Record<LevelId, string> = { cove: 'tide', mill: 'gust', stave:
 export const mechCue = (id: string, level: LevelId): string => { const k = id.replace(/[\d_-]+$/, ''); return k in MECH ? k : MECH_LEVEL[level]; };
 const CORE = ['ui_', 'hit_', 'die_pop', 'die_poof', 'coin_', 'hammer', 'built_', 'ratchet', 'lamp_hit', 'dash', 'step', 'cutin', 'thief_', 'jam_', 'unjam', 'coin_rain', 'watch_shot', 'heartbeat', 'sell'];
 /** What a gate is made of, by ear: [recording, pitch]. A shell is thin stone, a jar is thinner still, a mine door is wood with iron on it. */
-const GATE: Record<GateStyle, readonly [string, number]> = {
+export const GATE: Record<GateStyle, readonly [string, number]> = {
   tunnel: ['gate_stone', 1], culvert: ['gate_stone', 0.92], idol: ['gate_stone', 0.82], drain: ['gate_metal', 1.1], jar: ['gate_stone', 1.28], shell: ['gate_stone', 1.18], burrow: ['gate_soft', 0.9], hedge: ['gate_soft', 1.12], nest: ['gate_soft', 1.2], cloud: ['gate_soft', 1], log: ['gate_wood', 0.9], hatch: ['gate_wood', 1.06], crate: ['gate_wood', 1.16],
   mousehole: ['gate_wood', 1.2], loft: ['gate_wood', 1], hollow: ['gate_wood', 0.84], mine: ['gate_metal', 0.9], pipe: ['gate_metal', 1.18], furnace: ['gate_metal', 0.8], vent: ['gate_metal', 1.24], wreck: ['gate_metal', 0.86], ice: ['gate_ice', 1], book: ['gate_paper', 1], lantern: ['gate_paper', 1.2],
 };
 interface Door { id: string; rate: number; x: number; z: number }
 /** The rolled gesture of an ability after its evolution: laid over the ordinary one. */
-const EVO: Record<string, Cue> = {
+export const EVO: Record<string, Cue> = {
   cloudburst: [T('evo_thunder')], followingrain: [T('evo_thunder', 0.4), T('dash', 0.9, 0.3), T('dash', 0.8, 0.75)], herd: [T('evo_hooves', 1.1, 0.1)], frostriders: [T('evo_frost', 1, 0.15), T('evo_hooves', 0.4, 0.3)], doubleload: [T('q_tinn', 0.7, 0.35)], naileddown: [T('evo_nails', 1, 0.14)], reserves: [T('drum_roll', 1.3, 0.3), T('toy_march', 1.4, 0.9)], powderkegs: [T('evo_keg', 0.4, 0.35), T('built_wood', 0.8, 0.5)],
   twostrokes: [T('bow_match', 1, 0.1)], slowburn: [T('evo_ember', 1.1, 0.15)], midsummer: [T('evo_ember', 1, 0.3), T('evo_keg', 0.5, 0.25)], beacon: [T('evo_ember', 1, 0.4), T('lamp_up', 0.6, 0.1)], overlock: [T('evo_sew', 1, 0.08)], drawstring: [T('evo_zip', 1, 0.1)], lining: [T('evo_quilt', 1, 0.15)], tailorsrush: [T('evo_snip', 1, 0.1), T('evo_sew', 0.6, 0.45)],
 };

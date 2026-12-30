@@ -42,7 +42,7 @@ const gate = (sr: number, r: Rand, voice: [number, number, number][], rate: [num
   const w = buf(OPEN, sr), k = q.range(1.6, 2.3), p2 = q.range(0, 6); creak(w, sr, 0.42 + side * 0.012, q, OPEN - 0.5, (t) => (rate[0] + (rate[1] - rate[0]) * (t / OPEN)) * (1 + 0.55 * Math.sin(TAU * k * t + p2)), voice, 1); add(x, env(w, sr, (t) => (0.35 + 0.65 * smooth01(0.5 + 0.9 * Math.sin(TAU * k * t + p2 - 0.6))) * (0.4 + 0.6 * t / OPEN)), g); open(x, q); return x;
 });
 /** glass and brass that begin to glow: a wide soft chord of nothing in particular */
-const plateGlow = (x: Buf, sr: number, t: number, r: Rand, g: number): void => { ring(x, sr, t, J(r, [[523, 0.5, 1.5], [789, 0.4, 1.3], [1187, 0.3, 1.1], [1780, 0.26, 0.9], [2660, 0.16, 0.7]], 6), 1.7 * g, 0.008); };
+const plateGlow = (x: Buf, sr: number, t: number, r: Rand, g: number): void => { const o = buf(1.8, sr); ring(o, sr, 0, J(r, [[523, 0.5, 1.5], [789, 0.4, 1.3], [1187, 0.32, 1.1], [1780, 0.24, 0.9], [2660, 0.14, 0.7]], 6), 0.34 * g, 0.0005); add(x, env(o, sr, (u) => smooth01(u / 0.07)), 1, Math.round(t * sr)); };
 
 const S: Record<string, SfxSpec> = {
   /* ------------------------------------------------------------ bows */
