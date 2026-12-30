@@ -39,7 +39,7 @@ export class Game {
       lobby: this.lobby,
       startRun: (req) => { if (!req.online) void this.start(req); },          // online runs arrive through lobby.onLaunch on every machine
       backdrop: (level, view) => { this.show.view = view; void this.show.show(this.pickDisplay(level)); },
-      portrait: (hero, rect) => this.show.portrait(hero, rect, this.ui.store.data.color),
+      portrait: (hero, rect, color) => this.show.portrait(hero, rect, color ?? this.ui.store.data.color),
     });
     this.ui.onSound = (id) => audio.ui(id);
     this.ui.store.onChange(() => this.applySettings()); this.applySettings();
