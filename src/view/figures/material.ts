@@ -59,6 +59,8 @@ float fg_crack(vec2 u){ vec2 n = floor(u), f = fract(u), a = vec2(0.0), ia = vec
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), c = n + g, r = g + vec2(fg_h(c.x + c.y * 17.0), fg_h(c.x * 7.0 + c.y * 3.0 + 5.0)) * 0.86 + 0.07 - f; float q = dot(r, r); if (q < d) { d = q; a = r; ia = c; } }
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), c = n + g, r = g + vec2(fg_h(c.x + c.y * 17.0), fg_h(c.x * 7.0 + c.y * 3.0 + 5.0)) * 0.86 + 0.07 - f, k = r - a; if (dot(k, k) > 1e-4) { float q = dot(0.5 * (a + r), normalize(k)); if (q < e) { e = q; vec2 s = c + ia; id = fg_h(s.x * 1.7 + s.y * 5.3); } } }
   return fg_ln(e, 0.034 + 0.020 * id) * step(0.42, id); }
+/* an old map: above zero is water */
+float fg_land(vec2 u){ vec2 q = u * 3.0; return 0.6 * (sin(q.x * 1.5 + 0.9 * sin(q.y * 1.3 + 0.4)) + sin(q.y * 1.3 + 1.2 * sin(q.x * 0.9 + 1.0))) - 0.18 + 0.10 * sin(q.x * 5.3 + 2.0 * sin(q.y * 4.1)); }
 /* painted details in the second colour: 0..1 */
 float fg_pat(int p, vec2 u){
   if (p == 1) return fg_ln(u.y - 0.16, 0.055);
@@ -75,8 +77,8 @@ float fg_pat(int p, vec2 u){
   if (p == 12) { float x = u.x * 3.0 + 0.22 * sin(u.y * 7.0); return fg_ln(fract(x) - 0.5, 0.05) * fg_st(0.18, abs(fract(u.y * 1.3 + floor(x) * 0.37) - 0.5)) * 0.8; }
   if (p == 13) return fg_crack(u);
   if (p == 14) { vec2 q = abs(u * 2.0 - 1.0); return max(fg_st(0.86, max(q.x, q.y)), fg_crack(u * vec2(1.7, 2.1) + 3.0)); }
-  if (p == 15) { vec2 q = u * 3.0; float h = sin(q.x * 1.9 + 0.7 * sin(q.y * 2.3)) + sin(q.y * 1.7 + 1.1 * sin(q.x * 1.3 + 1.0)), k = clamp(1.6 - fwidth(h) * 3.0, 0.0, 1.0), y = q.y - 1.35 - 0.45 * sin(q.x * 2.1); return max(fg_ln(fract(h * 1.6) - 0.5, 0.045) * 0.55 * k, fg_ln(y, 0.040) * fg_st(0.30, abs(fract(q.x * 3.2) - 0.5) * 1.2) * k); }
-  if (p == 16) { float l = u.y * 7.0, i = floor(l), y = fract(l) - 0.5, x = u.x * 30.0 + i * 7.3, k = clamp(1.5 - fwidth(x) * 0.55, 0.0, 1.0), w = step(0.16, fg_h(floor(x / 5.0) + i * 3.0)) * step(fract(u.x), 0.93 - 0.35 * step(4.5, mod(i, 6.0))); return mix(0.45 * (1.0 - fg_st(0.16, abs(y))), fg_ln(y - 0.17 * sin(x * 1.9) - 0.10 * sin(x * 3.7 + i), 0.075), k) * w; }
+  if (p == 15) { float h = fg_land(u), w = clamp(1.6 - fwidth(h) * 3.0, 0.0, 1.0), y = u.y * 3.0 - 1.35 - 0.45 * sin(u.x * 6.3); return max(max(fg_ln(h, 0.045), fg_ln(h - 0.16, 0.020) * 0.5) * w, fg_ln(y, 0.050) * fg_st(0.30, abs(fract(u.x * 9.6) - 0.5) * 1.2) * step(h, -0.1) * w); }
+  if (p == 16) { float l = u.y * 6.0, i = floor(l), y = fract(l) - 0.5, x = u.x * 64.0 + i * 11.3, k = clamp(1.7 - fwidth(x) * 0.42, 0.0, 1.0), w = step(0.14, fg_h(floor(x / 11.0) + i * 3.0)) * step(0.9, mod(x, 11.0)) * step(fract(u.x), 0.95 - 0.40 * step(3.5, mod(i, 5.0))); return mix(0.50 * (1.0 - fg_st(0.11, abs(y))), fg_ln(y - 0.085 * sin(x * 1.7) - 0.060 * sin(x * 2.9 + i) - 0.10 * step(0.80, fg_h(floor(x / 3.7) + i)) * abs(sin(x * 0.85)), 0.055), k) * w; }
   if (p == 17) { float x = fract(u.x * 9.0) - 0.5, y = u.y; float s = fg_ln(length(vec2(x * 1.25, (y - 0.30) * 2.4)) - 0.46, 0.060) * step(0.30, y), d = 1.0 - fg_st(0.115, length(vec2(x, (y - 0.42) * 2.2))); return max(max(s, d), max(fg_ln(y - 0.16, 0.026), max(fg_ln(y - 0.24, 0.012), fg_ln(y - 0.80, 0.030)))); }
   return 0.0;
 }
@@ -84,6 +86,7 @@ float fg_pat(int p, vec2 u){
 vec3 fg_warm(vec3 c){ vec3 k = uCelKey / max(dot(uCelKey, vec3(0.2126, 0.7152, 0.0722)), 1e-3); return c * mix(vec3(1.0), clamp(1.0 / max(k, vec3(1e-3)), 0.72, 1.55), 0.72 * smoothstep(0.08, 0.50, k.b - k.r)); }
 vec3 fg_surface(){
   vec3 c = vPaint; int m = int(mod(vMatl.x + 0.5, 64.0)); if (vMatl.x > 63.5) c *= uPlayer; float oc = 1.0 - clamp(vMatl.w, 0.0, 1.0); vec2 u = vAtl; float pt = floor(vMatl.z + 0.5); int p = int(mod(pt, 32.0));
+  if (p == 15) { c = mix(c, vec3(0.36, 0.62, 0.72), fg_st(0.0, fg_land(u)) * 0.70); vec2 f = abs(fract(u * 1.5 + 0.25) - 0.5); c = mix(c, c * 0.80, max(fg_ln(f.x, 0.010), fg_ln(f.y, 0.010))); }
   if (p > 0) { float w = fg_pat(p, u); c = mix(c, FG_PAL[int(pt / 32.0)], w); if (p == 13 || p == 14) fg_emi += vec3(1.0, 0.70, 0.24) * w * (0.10 + uFx.y * 1.6); } // gold seams shine when the ember says so
   if (m == 4 || m == 5 || m == 13) { fg_metal = 1.0; fg_rough = m == 13 ? 0.20 : 0.26; }
   else if (m == 3 || m == 10 || m == 15 || m == 21) fg_rough = m == 15 ? 0.10 : 0.24;
