@@ -1,13 +1,31 @@
 /** Every diorama's gates: where they stand, what they block, and that nobody on the cove is touched before the audience has seen them. docs/LEVELS.md, "Gates". */
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import { LEVEL_ORDER, loadDef } from '@/levels';
 import { Path } from '@/sim/path';
 import { AIR_STYLES, GROUND_STYLES, edgeDistance, gateColliders, planGates } from '@/kit/gates/plan';
+import { Batch } from '@/kit/batch';
+import { GROUND } from '@/kit/gates/ground';
+import { AIR } from '@/kit/gates/air';
+import { lookOf } from '@/kit/gates/look';
+import { outline } from '@/kit/gates/shapes';
+import { Rng } from '@/core/rng';
 import { ENEMIES } from '@/content/enemies';
 import type { Collider, LevelDef } from '@/levels/types';
 import { Rig } from './sim-util';
 
 const hits = (c: Collider, x: number, z: number, pad = 0): boolean => { const dx = x - c.c[0], dz = z - c.c[1]; if ('r' in c) return Math.hypot(dx, dz) < c.r + pad; const s = Math.sin(c.rot), k = Math.cos(c.rot); return Math.abs(dx * k - dz * s) < c.h[0] + pad && Math.abs(dx * s + dz * k) < c.h[1] + pad; };
+
+/** What stands in the dark of a gate: rays down the middle 60 % of it, following taper and bend. Faces turned away do not count: they are not drawn. */
+function inTheDark(style: string, air: boolean, w: number, depth: number): string[] {
+  const h = air ? w * 0.9 : 2.3, b = new Batch({ seed: 'dark', ground: null }), rng = new Rng(style), got = (air ? AIR : GROUND)[style as never] as (typeof GROUND)['tunnel'];
+  const t = got!({ b, w, h, depth, look: lookOf('oasis', {}), rng, stand: air ? 2.3 : 0, ground: () => 0, hole: (k, q = {}) => { const l = outline(k, q.w ?? w, q.h ?? h, { ...q, rng }); return air ? l.map(([x, y]) => [x, y - h / 2]) : l; }, door: () => {} }).tube;
+  const built = b.build(), tris: THREE.Vector3[] = [], both: boolean[] = [], hit = new THREE.Vector3(), fl = t.floor ?? 0.03, ys = t.hole.map((p) => p[1]), xs = t.hole.map((p) => p[0]), top = Math.max(...ys), cy = fl + (top - fl) * 0.48, hw = Math.max(...xs), out: string[] = []; built.group.updateMatrixWorld(true);
+  built.group.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const p = m.geometry.getAttribute('position'), ix = m.geometry.index!; for (let i = 0; i < ix.count; i += 3) { const q = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(p, ix.getX(i + k)).applyMatrix4(m.matrixWorld)); if (q.some((v) => v.z < t.z0) && q.some((v) => v.z > t.z1)) { tris.push(...q); both.push((m.material as THREE.Material).side === THREE.DoubleSide); } } });
+  const at = (u: number, v: number, k: number): THREE.Vector3 => { const s = (1 + ((t.taper ?? 0.85) - 1) * k) * 0.6; return new THREE.Vector3(u * hw * s + (t.bend?.[0] ?? 0) * k * k, cy + v * (top - cy) * s + (t.bend?.[1] ?? 0) * k * k, t.z0 + (t.z1 - t.z0) * k); };
+  for (let i = 0; i < 24; i++) { const a = i * 2.4, q = Math.sqrt((i + 0.5) / 24), u = Math.cos(a) * q, v = Math.sin(a) * q; for (let j = 0; j < 4; j++) { const from = at(u, v, 0.04 + j * 0.23), to = at(u, v, 0.04 + (j + 1) * 0.23), ray = new THREE.Ray(from, to.clone().sub(from).normalize()), far = from.distanceTo(to); for (let k = 0; k < tris.length; k += 3) if (ray.intersectTriangle(tris[k], tris[k + 1], tris[k + 2], !both[k / 3], hit) && hit.distanceTo(from) <= far) { out.push(hit.toArray().map((c) => c.toFixed(2)).join(' ')); break; } } }
+  built.dispose(); return out;
+}
 
 describe('gates', { timeout: 120000 }, () => {
   it.each(LEVEL_ORDER.map((id) => [id]))('%s: every road and air route begins in a gate on the slab, clear of roads, plots and heroes', async (id) => {
@@ -19,6 +37,9 @@ describe('gates', { timeout: 120000 }, () => {
     // the road is free from the doorway on, and no gate stands on another road
     def.paths.forEach((p, i) => { const q = new Path(p.pts, p.width, i); for (let s = plans[i].s; s < q.length; s += 0.5) { const a = q.at(s); for (const w of walls) expect(hits(w, a.x, a.z), `road ${i} at ${s.toFixed(1)}`).toBe(false); } });
     for (const w of walls) { expect(hits(w, def.spawn.x, def.spawn.z, 0.5)).toBe(false); def.plots.forEach((p, i) => expect(hits(w, p.x, p.z, 1), `plot ${i}`).toBe(false)); }
+  });
+  it.each([...GROUND_STYLES.map((s) => [s, false] as const), ...AIR_STYLES.map((s) => [s, true] as const)])('%s: nothing stands in its dark', (style, air) => {
+    for (const depth of [1.5, 3, 4.5]) for (const w of air ? [1.4, 2.3] : [2.6, 3.4]) expect(inTheDark(style, air, w, depth), `${w} wide, ${depth} deep`).toEqual([]);
   });
   it('on the cove nobody is hurt before all of it stands in the light, wherever heroes and towers wait', async () => {
     const def = await loadDef('cove'), plans = planGates(def), seen = new Map<string, number>();
