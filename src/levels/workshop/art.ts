@@ -31,8 +31,8 @@ export const buildArt: ArtBuilder = async (ctx) => {
   return {
     group, atmosphere: HOURS, wind: { dir: 200, strength: 0.05, gust: 0.1 },
     update(dt, t, day, night) {
-      engine.backdrop.setFootprint(10, 7, 6, FLOOR, 26, 34); built.update(dt, t, night); view.update(dt, t, day, night); rig.update(t, night); for (const m of moving) m.update(dt, t);
-      shade.update(U.uSunDir.value, night < 0.82); const k = night > 0.82; if (k !== key) { key = k; rig.asKey(k); }
+      engine.backdrop.setFootprint(24, 18, 8, FLOOR, 0.5, 46); built.update(dt, t, night); view.update(dt, t, day, night); rig.update(t, night); for (const m of moving) m.update(dt, t);
+      shade.update(U.uSunDir.value, night < 0.82 && ctx.quality.name !== 'low'); const k = night > 0.82; if (k !== key) { key = k; rig.asKey(k); }
     },
     onMech(i, phase, p) {
       if (i === 0) { if (phase === 'warn') { tubeOf.squeeze(p); tubeOf.puddle(0.35, 0.2 * p); } else if (phase === 'active') { tubeOf.squeeze(p < 0.75 ? 1 : (1 - p) * 4); tubeOf.puddle(1, p < 0.86 ? 1 : 0.4); } else { tubeOf.squeeze(0); tubeOf.puddle(0.35, 0); } return; }
