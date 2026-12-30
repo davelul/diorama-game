@@ -1,7 +1,7 @@
 /** 9 · The Forge / Smia — gameplay half. The land itself lives in land.ts. */
 import { CAMPAIGN } from '@/content/rosters';
 import type { LevelDef } from '../types';
-import { BOUNDS, LAMP, PLACES as P, blocked, colliders, height, paths, plots } from './land';
+import { BOUNDS, FLUE, INTAKE, LAMP, PLACES as P, blocked, colliders, height, paths, plots } from './land';
 
 export const def: LevelDef = {
   id: 'forge', index: 9,
@@ -13,8 +13,10 @@ export const def: LevelDef = {
   },
   bounds: BOUNDS, height, waterY: null, blocked, colliders, paths,
   airPaths: [
-    { pts: [[-4.8, -26.5], [-7, -17], [-13, -4], [-9, 9], [2, 12], [12, 6], [16, -4], [15.2, -15.6]], width: 4 },  // in by the opening, with the moonlight
-    { pts: [[30.5, 20], [21, 19], [12, 12], [2, 6], [2, -4], [9, -10], [15.2, -15.6]], width: 4 },                  // over the slag field
+    // out of the bellows' intake high on the back wall, over the hammer and the lake
+    { pts: [[INTAKE.x - 0.5, INTAKE.z - 2.96], [INTAKE.x, INTAKE.z], [INTAKE.x + 0.2, INTAKE.z + 1.4], [-10.6, -8], [-13, 1], [-7, 10], [2, 11.6], [12, 6], [16, -4], [15.2, -15.6]], width: 4, gate: { s: 3, style: 'vent', w: 1.7, h: 1.7, y: INTAKE.y } },
+    // down the flue by the slag field
+    { pts: [[FLUE.x + 1.1, FLUE.z - 2.8], [FLUE.x, FLUE.z], [FLUE.x - 0.6, FLUE.z + 1.5], [21.6, 20.6], [12.6, 14.4], [2, 7], [2, -4], [9, -10], [15.2, -15.6]], width: 4, gate: { s: 3, style: 'vent', w: 1.6, h: 1.6, y: FLUE.y } },
   ],
   plots, lamp: LAMP, spawn: { x: 6.6, z: -1.6 },
   mechs: [{

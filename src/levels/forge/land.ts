@@ -12,12 +12,12 @@ export const BOUNDS: Bounds = { type: 'rect', hx: 30, hz: 26, r: 3 };
 export const LAVA_Y = -1.15;
 
 // ---------------------------------------------------------------- roads
-/** Out of the old adit in the west wall, down the bank, over the first bridge, past the anvil, up to the furnace. */
-const ROAD_A: P2[] = [[-30.5, -5.2], [-25.4, -3.2], [-24.6, 5], [-24.8, 11.6], [-19, 15.6], [-12.6, 12.6], [-10.6, 6.6], [-8.6, 0.6], [-3.2, -2.7], [3.4, -2.9], [8.6, -5.2], [14, -7.9], [20, -8.4], [22.8, -12.4], [19.6, -15.9], [15.4, -15.2]];
-/** In over the front edge, across the second bridge, the long way round the slag field, and in at the anvil from the other side. */
-const ROAD_B: P2[] = [[-10.4, 26.5], [-9.4, 20.6], [-3.4, 17.4], [4.2, 17.4], [11.6, 18.8], [19.6, 18.8], [24.6, 13.6], [22, 7], [15.2, 3.7], [8.2, 3.4], [4.4, 0.2], [8.6, -5.2], [14, -7.9], [20, -8.4], [22.8, -12.4], [19.6, -15.9], [15.4, -15.2]];
+/** Out of the old mine in the west wall, down the bank, over the first bridge, past the anvil, up to the furnace. */
+const ROAD_A: P2[] = [[-29.2, -9.6], [-27.1, -6.2], [-26.4, -4.9], [-24.9, 0.2], [-24.5, 6], [-24.6, 11.6], [-19, 15.6], [-12.6, 12.6], [-10.6, 6.6], [-8.6, 0.6], [-3.2, -2.7], [3.4, -2.9], [8.6, -5.2], [14, -7.9], [20, -8.4], [22.8, -12.4], [19.6, -15.9], [15.4, -15.2]];
+/** Out of the old slag furnace by the front, across the second bridge, round the slag field, and in at the anvil from the other side. */
+const ROAD_B: P2[] = [[-27.9, 15.7], [-25.6, 18.6], [-24.5, 20.0], [-21.4, 21.9], [-16.2, 21.8], [-9.4, 19.6], [-3.2, 17.4], [4.2, 17.4], [11.6, 18.6], [18.6, 18.5], [23.4, 13.5], [21.4, 7.2], [15.2, 3.7], [8.2, 3.4], [4.4, 0.2], [8.6, -5.2], [14, -7.9], [20, -8.4], [22.8, -12.4], [19.6, -15.9], [15.4, -15.2]];
 export const ROAD_W = 3;
-export const paths: PathDef[] = [{ pts: ROAD_A, width: ROAD_W }, { pts: ROAD_B, width: ROAD_W }];
+export const paths: PathDef[] = [{ pts: ROAD_A, width: ROAD_W, gate: { s: 3, style: 'mine', w: 2.8, h: 2.35 } }, { pts: ROAD_B, width: ROAD_W, gate: { s: 3, style: 'furnace', w: 2.7, h: 2.2, depth: 3.4 } }];
 export const roads = paths.map((p, i) => new Path(p.pts, p.width, i));
 
 // ---------------------------------------------------------------- the melt
@@ -50,8 +50,12 @@ function wallExact(x: number, z: number): number { let d = 1e9, side = 1; for (l
 export const cutY = (z: number): number => 5.0 - 0.5 * z;
 /** the opening the moon comes in by: centre x, half width, sill height */
 export const CLEFT = { x: -4.6, w: 3.6, sill: 7.4 };
-/** the adit in the west wall */
-export const ADIT = { x: -28.6, z: -4.5, w: 2.0, h: 4.3 };
+/** the mouths of the two roads: x, z of the threshold and the way out */
+export const MOUTHS = roads.map((p) => { const q = p.at(3); return { x: q.x, z: q.z, tx: q.tx, tz: q.tz }; });
+/** inside the mountain behind a mouth (or on its threshold) */
+export const inside = (x: number, z: number, i = 0, pad = 0): boolean => { const M = MOUTHS[i], dx = x - M.x, dz = z - M.z, d = dx * M.tx + dz * M.tz; return d < pad && d > -5.4 && Math.abs(dx * M.tz - dz * M.tx) < 1.75 + pad; };
+/** vents of the two air routes: the bellows' intake high on the back wall, the flue by the slag field */
+export const INTAKE = { x: -8.4, y: 6.6, z: -19.9 }, FLUE = { x: 25.9, y: 3.9, z: 17.0 };
 
 // ---------------------------------------------------------------- where things stand
 export const PLACES = {
@@ -69,16 +73,16 @@ export const LAMP = { x: 14.92, y: 5.12, z: -16.62 };
 
 export const plots: PlotDef[] = [
   // the west bank
-  { x: -25.0, z: -8.9, kind: 'std', bonus: 'high' }, { x: -21.4, z: 3.0, kind: 'std' }, { x: -20.9, z: 9.6, kind: 'std' }, { x: -22.6, z: 19.8, kind: 'std' }, { x: -14.6, z: 18.4, kind: 'std' }, { x: -15.9, z: 9.6, kind: 'std' },
+  { x: -21.2, z: 2.6, kind: 'std' }, { x: -20.4, z: 8.6, kind: 'std', bonus: 'high' }, { x: -15.4, z: 10.0, kind: 'std' }, { x: -13.8, z: 17.6, kind: 'std' },
   // round the lake
-  { x: -7.0, z: 15.6, kind: 'std' }, { x: 0.0, z: 21.6, kind: 'std' }, { x: 8.6, z: 14.2, kind: 'std' }, { x: -5.6, z: 1.9, kind: 'std' },
+  { x: -7.2, z: 15.8, kind: 'std' }, { x: -5.6, z: 22.2, kind: 'std' }, { x: -0.2, z: 21.6, kind: 'std' }, { x: 8.6, z: 14.4, kind: 'std' }, { x: -5.6, z: 1.9, kind: 'std' },
   // the slag field
-  { x: 15.8, z: 14.4, kind: 'std' }, { x: 20.0, z: 11.6, kind: 'std', bonus: 'high' }, { x: 15.0, z: 8.0, kind: 'std' },
+  { x: 13.8, z: 22.6, kind: 'std' }, { x: 14.6, z: 14.4, kind: 'std' }, { x: 18.6, z: 11.8, kind: 'std', bonus: 'high' }, { x: 15.0, z: 8.0, kind: 'std' },
   // at the anvil
   { x: 10.6, z: -0.7, kind: 'std' }, { x: 18.4, z: -4.0, kind: 'std' }, { x: -13.0, z: -2.2, kind: 'std' },
   // under the furnace
   { x: 18.4, z: -12.2, kind: 'std' }, { x: PLACES.knoll.x, z: PLACES.knoll.z, kind: 'std', bonus: 'high' },
-  ...([[0, 31], [0, 72], [1, 34]] as const).map(([p, s]): PlotDef => { const q = roads[p].at(s); return { x: q.x, z: q.z, rot: Math.atan2(q.tx, q.tz), kind: 'path' }; }),
+  ...([[0, 0.36], [0, 0.785], [1, 0.42]] as const).map(([p, k]): PlotDef => { const s = roads[p].length * k; const q = roads[p].at(s); return { x: q.x, z: q.z, rot: Math.atan2(q.tx, q.tz), kind: 'path' }; }),
 ];
 
 const bump = (x: number, z: number, cx: number, cz: number, r: number): number => Math.exp(-(((x - cx) ** 2 + (z - cz) ** 2) / (r * r)) * 1.6);
@@ -89,14 +93,15 @@ function floor(x: number, z: number): number {
   h += 0.5 * smooth(6, -4, z) + 0.35 * smooth(-16, -24, x);
   h += 1.25 * smooth(-10.5, -15.5, z) * smooth(8, 14, x);                                              // the furnace terrace
   h += 1.5 * flatDisc(x, z, PLACES.knoll.x, PLACES.knoll.z, 2.2, 1.7);                                  // knoll between anvil and furnace
-  h += 1.5 * flatDisc(x, z, -25.6, -9.6, 2.7, 1.8);                                                     // ledge over the adit
-  h += 1.15 * flatDisc(x, z, 20.0, 11.6, 2.3, 1.7);                                                      // slag heap, levelled
+  h += 1.2 * flatDisc(x, z, -20.4, 8.6, 2.0, 1.2);                                                      // the island of slag inside the first bend
+  h += 1.15 * flatDisc(x, z, 18.6, 11.8, 2.2, 1.5);                                                      // slag heap, levelled
   h += 0.7 * bump(x, z, 12, 23, 5) + 0.6 * bump(x, z, 26, 20, 5) + 0.5 * bump(x, z, -26, 22, 5);
   const w = wallD(x, z); h += 1.5 * smooth(2.4, -0.6, w) * (0.6 + 0.6 * noise2(x * 0.5, z * 0.5));      // talus at the foot of the wall
   return h;
 }
 /** roads and plot pads pressed into the floor, still without lava */
 const dry = gridHeight(shapeGround(floor, paths, plots, { shoulder: 1.6 }), 33, 29);
+const MOUTH_Y = MOUTHS.map((q) => dry(q.x, q.z));
 /** what the terrain mesh and the melt's bed show */
 export const ground = gridHeight((x, z) => {
   const s = shoreD(x, z), h = dry(x, z); if (s > 1.2) return h;
@@ -107,7 +112,7 @@ export const ground = gridHeight((x, z) => {
 /** Iron bridges: where a road meets the melt. a..b = arc length of the deck, the deck cambers a little. */
 export interface Bridge { path: number; a: number; b: number; rise: number }
 const span = (path: number, from: number, to: number, rise: number): Bridge => { const P = roads[path]; let a = 1e9, b = -1e9; for (let s = from; s <= to; s += 0.1) { const q = P.at(s); if (melt(q.x, q.z) < 0.35) { a = Math.min(a, s); b = Math.max(b, s); } } return { path, a: a - 0.7, b: b + 0.7, rise }; };
-export const BRIDGES: Bridge[] = [span(0, 40, 62, 0.42), span(1, 14, 34, 0.42)];
+export const BRIDGES: Bridge[] = [span(0, 36, 70, 0.42), span(1, 24, 50, 0.42)];
 export const bridgeAt = (x: number, z: number, pad = 0): { b: Bridge; s: number; d: number } | null => { for (const b of BRIDGES) { const n = roads[b.path].nearest(x, z); if (n.d < ROAD_W / 2 + 0.12 + pad && n.s > b.a - pad && n.s < b.b + pad) return { b, s: n.s, d: n.d }; } return null; };
 export const deckY = (b: Bridge, s: number): number => { const P = roads[b.path], A = P.at(b.a), B = P.at(b.b), t = clamp01((s - b.a) / (b.b - b.a)); const ha = dry(A.x, A.z), hb = dry(B.x, B.z); return ha + (hb - ha) * t + 0.06 + b.rise * (1 - (2 * t - 1) ** 2); };
 // decks baked into two little grids each: signed distance to the deck's edge, and its height carried on past the edge
@@ -116,14 +121,14 @@ const decks = BRIDGES.map((b) => {
   return { x: m.x, z: m.z, r: r - 0.2, edge: at((x, z) => { const n = P.nearest(x, z); return Math.max(n.d - ROAD_W / 2 - 0.12, b.a - n.s, n.s - b.b); }), y: at((x, z) => deckY(b, P.nearest(x, z).s)) };
 });
 export function height(x: number, z: number): number {
+  if (x < -22) for (let i = 0; i < 2; i++) if (inside(x, z, i, 0.3)) return MOUTH_Y[i];
   let h = ground(x, z); for (const n of decks) if (Math.abs(x - n.x) < n.r && Math.abs(z - n.z) < n.r && n.edge(x, z) <= 0) h = Math.max(h, n.y(x, z));
-  // inside the rock under the opening nobody walks; what flies in goes over the sill, not through it
-  if (z < -21.1 && Math.abs(x - CLEFT.x) < CLEFT.w + 1.4) h += (CLEFT.sill - 1.9) * smooth(-21.1, -22.8, z);
   return h;
 }
 /** rock wall, melt, and everything past the edge */
 const solid = gridHeight((x, z) => Math.min(wallD(x, z) - 0.75, shoreD(x, z) - 0.42), 33, 29, 0.25);
 export function blocked(x: number, z: number): boolean {
+  if (x < -22 && (inside(x, z, 0) || inside(x, z, 1))) return true;
   if (Math.abs(x) > 29.3 || Math.abs(z) > 25.3) return true;
   if (solid(x, z) > 0) return false;
   return !bridgeAt(x, z, -0.05);
@@ -136,5 +141,5 @@ export const colliders: Collider[] = [
   { c: [PLACES.furnace.x, PLACES.furnace.z], h: [4.2, 2.35], rot: PLACES.furnace.rot },
   { c: [PLACES.bench.x, PLACES.bench.z], h: [1.6, 0.6], rot: PLACES.bench.rot }, { c: [23.8, -17.0], h: [1.4, 0.25], rot: -0.35 },
   // ingots, crates, the big crystals, somebody's camp chair
-  ...([[20.9, -17.9, 0.8], [23.4, -3.8, 0.8], [24.0, -1.6, 0.8], [-10.2, -5.2, 0.8], [-11.5, 21.8, 0.8], [-20.0, -1.6, 0.6], [25.8, 22.0, 0.65], [24.4, 22.6, 0.55], [6.9, -9.0, 0.7], [-9.4, 10.9, 0.65], [22.6, -18.2, 1.1], [6.4, -20.6, 1.0], [-25.2, -15.2, 0.9], [27.6, 9.6, 0.7]] as const).map(([x, z, r]): Collider => ({ c: [x, z], r })),
+  ...([[20.9, -17.9, 0.8], [23.4, -3.8, 0.8], [24.0, -1.6, 0.8], [-10.2, -5.2, 0.8], [-9.6, 23.6, 0.8], [-20.0, -1.6, 0.6], [27.4, 22.4, 0.65], [26.2, 23.2, 0.55], [6.9, -9.0, 0.7], [-9.4, 10.9, 0.65], [22.6, -18.2, 1.1], [6.4, -20.6, 1.0], [-25.2, -15.2, 0.9], [27.6, 9.6, 0.7]] as const).map(([x, z, r]): Collider => ({ c: [x, z], r })),
 ];

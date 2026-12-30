@@ -15,16 +15,14 @@ export const GLOW_PARS = /* glsl */`uniform highp sampler3D tForge; uniform vec3
   /** xyz = where the melt's light comes from × strength, w = strength regardless of direction */
   vec4 forgeField(vec3 p){ return texture(tForge, (p - vec3(${LO.map((v) => v.toFixed(1)).join(', ')}))/vec3(${SIZE.map((v) => v.toFixed(1)).join(', ')})); }`;
 export const glowPatch: Patch = {
-  key: 'forgeglow2', uniforms: GLOW, fragPars: GLOW_PARS,
+  key: 'forgeglow4', uniforms: GLOW, fragPars: GLOW_PARS,
+  // orange in soft steps on whatever turns toward the melt, and one drawn rim along its silhouette
   fragLight: /* glsl */`
-    vec4 fg_ = forgeField(vWPos + vWNrm*0.15); vec3 fn_ = inverseTransformDirection(normal, viewMatrix); float fl_ = length(fg_.xyz); vec3 fd_ = fg_.xyz/max(fl_, 1e-4);
-    float fc_ = dot(fn_, fd_), fe_ = max(0.0, fc_*0.72 + 0.28)*max(0.0, fc_*0.72 + 0.28)*fl_*0.92 + (0.05 + 0.145*max(0.0, fn_.y))*fg_.w; float fo_ = mix(0.35, 1.0, gAO);
-    reflectedLight.indirectDiffuse += material.diffuseContribution*uForgeK*(fe_*fo_*0.3183);
-    vec3 fv_ = normalize(uCamPosF - vWPos), fr_ = reflect(-fv_, fn_); float fq_ = max(0.0, dot(fr_, fd_)*0.5 + 0.5), fk_ = mix(26.0, 3.0, material.roughness); float fz_ = pow(1.0 - max(dot(fn_, fv_), 0.0), 5.0)*(1.0 - material.roughness*0.8);
-    reflectedLight.indirectSpecular += (material.specularColorBlended + (1.0 - material.specularColorBlended)*fz_)*uForgeK*(pow(fq_, fk_)*fl_*mix(0.75, 0.32, material.roughness)*fo_);`,
+    vec4 fg_ = forgeField(vWPos + vWNrm*0.15); vec3 fn_ = inverseTransformDirection(normal, viewMatrix), fv_ = normalize(cameraPosition - vWPos); float fl_ = length(fg_.xyz); vec3 fd_ = fg_.xyz/max(fl_, 1e-4);
+    float fc_ = dot(fn_, fd_), fw_ = max(0.0, fc_*0.80 + 0.20), fe_ = fw_*fw_*fl_*0.95 + (0.03 + 0.10*max(0.0, fn_.y))*fg_.w;
+    reflectedLight.indirectDiffuse += diffuseColor.rgb*(1.0 - 0.6*metalnessFactor)*celBands(uForgeK*(fe_*0.3183));
+    float fr_ = celStep(0.60, 1.0 - max(dot(fn_, fv_), 0.0), 0.03)*celStep(0.12, fc_, 0.04)*smoothstep(0.03, 0.30, fl_)*(1.0 - 0.8*smoothstep(0.7, 0.95, fn_.y)); reflectedLight.indirectSpecular += uForgeK*fr_*0.045*(0.4 + 0.6*fg_.w/(fg_.w + 0.4));`,
 };
-// the patch needs the camera; three provides cameraPosition in fragments
-glowPatch.fragLight = glowPatch.fragLight!.replace('uCamPosF', 'cameraPosition');
 
 /** Bake the field. `extra` = lava falls, furnace mouth and other glowing things that are not part of the lake. */
 export function bakeGlow(extra: GlowSource[]): { dispose(): void } {
