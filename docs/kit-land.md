@@ -63,7 +63,7 @@ export const buildArt: ArtBuilder = ({ def, engine, rng }) => {
 
 ## Slab and plinth — `buildPlinth(engine, def, opts)`
 
-`strata`: `loam forest sand snow ice basalt coral jungle wood`, or your own list (max 5) `{ tex, thick, tint, flat 0..1, out, dry, glow }` from the surface down. `depth` (2.4), `relief` (1), `wood`: `walnut oak ebony mahogany ash painted` (+ `paint` colour), `metal`: `brass silver copper`, `plate: false` to omit the nameplate. The plate engraves `def.name` / `def.place` and follows the language. Returns `{ group, baseY, tableY, reach }`. The water area draws the water's own cut edge; the strata show the seabed below it.
+`strata`: `loam forest sand snow ice basalt coral jungle wood`, or your own list (max 5) `{ tex, thick, tint, flat 0..1, out, dry, glow }` from the surface down. `depth` (2.4), `relief` (1), `wood`: `walnut oak ebony mahogany ash painted` (+ `paint` colour), `metal`: `brass silver copper`; `embed: { stones, roots, fossils, stoneTint } | false` (stones, roots and ammonites showing in the cut; on by default, stones take the tint of their bed and skip beds with a `color`), `plate: false` to omit the nameplate. The plate engraves `def.name` / `def.place` and follows the language. Returns `{ group, baseY, tableY, reach }`. The water area draws the water's own cut edge; the strata show the seabed below it.
 
 ## Grass and field crops — `buildGrass(engine, def, opts)`
 
@@ -76,7 +76,7 @@ Options: `mask`, `on` (terrain layers it grows on; `[]` = ignore layers), `densi
 
 ## Plants — `plant(engine, name, spots, opts)`
 
-Options: `terrain`; colours `leaf leaf2 bark flower flower2` (two tones alternate between clumps); `snow` 0..1, `moss` 0..1, `wind` multiplier, `glow` against the sun; `lod` 0 hero · 1 normal · 2 forest (default picks by count: ≤4, ≤26, more); `variants`, `seed`, `vary` (tint spread), `castShadow`. Heights in units at scale 1.
+Options: `terrain`; colours `leaf leaf2 bark flower flower2` (two tones alternate between clumps); `snow` 0..1, `moss` 0..1, `wind` multiplier, `glow` against the sun; `lod` 0 hero · 1 normal · 2 forest (default: the finest that fits a triangle allowance per species, 48 k on High); `variants`, `seed`, `vary` (tint spread), `castShadow`. Heights in units at scale 1.
 
 | group | names |
 |---|---|
@@ -94,7 +94,24 @@ Options: `terrain`; colours `leaf leaf2 bark flower flower2` (two tones alternat
 | climbers | `ivy` 2.2 × 2.4 panel (y = 0 at the foot) · `ivyHang`, `lianas` (y = top edge). Local +Z faces away from the wall: `rot = atan2(nx, nz)` |
 | reef | `kelp` 6 · `staghorn` · `fingerCoral` · `brainCoral` · `tableCoral` · `fanCoral` · `tubeSponge` · `anemone` · `starfish` · `shell` · `urchin` |
 
-Autumn: `plant(engine, 'birch', s, { leaf: '#c08a2a', leaf2: '#e0b84a' })`. Snow-laden: `{ snow: 0.8 }`. Own species: `definePlants({ name: { build(brush) {…}, variants, h } })`.
+Autumn: `plant(engine, 'birch', s, { leaf: '#c08a2a', leaf2: '#e0b84a' })`. Snow-laden: `{ snow: 0.8 }`. 
+
+### Your own species
+
+`definePlants({ millStaur: { build, variants, h, shade, floor, vary, sink, lean, bend } })` registers a name for `plant()`. Prefix it with your level id. `build({ s, r, lod, col })` sculpts one variant around the origin, foot at y = 0:
+
+```ts
+build({ s, r, lod, col }) {
+  s.swayTop = 3; s.swayAmt = 0.1;                                        // the whole thing leans 0.1 u at y = 3
+  s.use({ bark: 'barkOak', size: 1.1 }); s.tint = col('bark', '#b8aa98');  // any terrain layer works as bark; size = units per tile
+  s.tube([[0, -0.1, 0], [0.1, 1.5, 0], [0, 3, 0]], (t) => 0.15 - 0.1 * t, { sides: [11, 8, 6][lod], rng: r, lump: 0.05 });
+  s.use({ spray: 'oak' }); s.trans = 0.8; s.flutter = 0.05; s.branch = 0.05;  // leaf card from the spray atlas
+  s.card([0, 3, 0], [1, 0.4, 0], [0, 1, 0], 0.8, 0.8, { bend: 0.4, tint: col('leaf', '#5d793c'), nrm: () => [0, 1, 0] });
+  s.use(null); s.rough = 0.4; s.tint = col('flower', '#c02a1a');          // plain painted parts
+  s.blob([0.3, 2.6, 0], [0.08, 0.08, 0.08], { seg: 8, rings: 5 });
+}
+```
+Brush state: `tint ao trans rough flutter branch phase snow`. Shapes: `tube card petal blob v tri quad move`. Sprays: `broad oak birch laurel jungle maple spruce fir pine cypress blossom willow palm bamboo fern ivy clover kelp fan monstera straw`. Helpers `limb`, `foliage`, `vine` come from `@/kit/trees`.
 
 ## Rocks — `rocks(engine, name, spots, opts)`
 
@@ -107,19 +124,23 @@ Options: `tex` any terrain layer (`rock sandstone basalt coral ice`…), `tint`/
 ## Placement
 
 `scatter({ def, rng, count, radius, avoid: { road, plot, collider, edge, lamp, spots }, mask, cluster: { freq, amount, seed }, scale, slope, water: [lo, hi], tall, area })` → spots. Plants standing in water need `water: [-0.6, 0.1]`.
-`along(def, rng, { every, off: [from, to], side, jitter, scale, path, chance })` along road edges. `ring(def, rng, { every, inset, scale, mask })` around the slab. A spot by hand: `{ x, y, z, rot, scale, nx: 0, ny: 1, nz: 0, r: Math.random-free 0..1 }`.
+`along(def, rng, { every, off: [from, to], side, jitter, scale, path, chance })` along road edges. `ring(def, rng, { every, inset, scale, mask })` around the slab. A spot by hand: `{ x, y, z, rot, scale, nx: 0, ny: 1, nz: 0, r: 0.3 }` (`r` picks the variant).
 
 Large things (trees, boulders over ~0.8 u, cliffs) that heroes should not walk through need colliders in `def`.
 
-## Cost guide (High)
+Snow or moss on trees and rocks (`snow`, `moss`, `top`) has a matching switch for buildings and towers: `setWorldTop('snow', 0.8)`, see docs/kit-build.md.
+
+## Cost guide (High, measured on the testbed slab)
 
 | thing | triangles | draw calls |
 |---|---|---|
-| terrain 60 × 44 | ~90 k | 1 |
-| plinth and strata | ~25 k | 5 |
-| meadow over a whole level | ~0.7 M total, about half in view | ≤ 20 chunks |
-| tree lod 0 / 1 / 2 | 2–6 k / 1–2 k / 0.5–1 k | 1 per variant, plus 1 in the shadow pass |
-| flower clump | 0.3–0.9 k | 1 per variant |
-| boulder / cliff unit | 0.2 k / 1–4 k | 1 per variant |
+| terrain (testbed) | 100 k (156 k ultra) | 1 |
+| plinth, strata, plate, embeds | 106 k: strata 43 k, embedded stones and roots 38 k, wood 17 k, feet 6 k (84 k on low) | 12 |
+| meadow over the whole testbed | 0.82 M (0.35 / 0.70 / 1.6 M on low / medium / ultra) | ≤ 20 chunks, culled |
+| lawn, same area | 0.22 M | ≤ 20 |
+| dune, reeds, wheat, same area | 0.59 / 0.75 / 2.3 M: keep wheat to a part of the slab, or set `density` | ≤ 21 |
+| tree lod 0 / 1 / 2 | 2–5 k / 1–2 k / 0.4–1 k (bamboo 8 k / 4 k / 0.7 k) | 1 per variant, plus 1 in the shadow pass |
+| flower clump lod 0 / 1 / 2 | 1–2 k / 0.5–0.8 k / 0.15–0.5 k (lupin more) | 1 per variant |
+| boulder / cliff unit | 0.2–0.3 k / 1–4.5 k | 1 per variant |
 
 Cut draw calls with `variants: 2`; cut triangles with `lod: 2`. Rough ceiling per level: 60 large trees, 250 small plants, 60 rocks.

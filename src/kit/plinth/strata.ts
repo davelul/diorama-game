@@ -24,10 +24,12 @@ export const STRATA = {
 } satisfies Record<string, Stratum[]>;
 export type StrataName = keyof typeof STRATA;
 
+/** vertices per column of the cut */
+export const STRATA_ROWS = 26;
 export function buildStrata(engine: Engine, f: LandField, rim: Rim[], baseY: number, strata: Stratum[], relief: number): THREE.Mesh {
   const N = strata.length, wy = f.def.waterY; const flatRef: number[] = []; let mean = 0; for (const r of rim) mean += r.y; mean /= rim.length; const land = Math.max(mean, wy ?? -99);
   { let acc = 0; for (const s of strata) { acc += s.thick ?? 0; flatRef.push(land - acc); } }
-  const rows = 26, cols = rim.length + 1; const P = new Float32Array(rows * cols * 3), Nn = new Float32Array(rows * cols * 3), uv = new Float32Array(rows * cols * 2), bn = new Float32Array(rows * cols * 4), tp = new Float32Array(rows * cols * 2);
+  const rows = STRATA_ROWS, cols = rim.length + 1; const P = new Float32Array(rows * cols * 3), Nn = new Float32Array(rows * cols * 3), uv = new Float32Array(rows * cols * 2), bn = new Float32Array(rows * cols * 4), tp = new Float32Array(rows * cols * 2);
   const per = rim[rim.length - 1].s + Math.hypot(rim[0].x - rim[rim.length - 1].x, rim[0].z - rim[rim.length - 1].z);
   const B: number[] = [];
   const bounds = (r: Rim, s: number): void => { B.length = 0; let acc = 0; const dry = wy === null ? 1 : smooth(-0.05, 0.35, r.y - wy); strata.forEach((q, i) => { if (i === N - 1) return; const th = (q.thick ?? 0) * (q.dry ? dry : 1); acc += th; const wob = (noise2(s * 0.13 + i * 9.1, i * 3.7) - 0.5) * 0.55 * Math.min(1, (q.thick ?? 0) * 1.4) + (noise2(s * 0.6 + i * 5.1, 7.7) - 0.5) * 0.12 * Math.min(1, th * 4); const follow = r.y - acc, fl = q.flat ?? 0; let y = follow * (1 - fl) + Math.min(flatRef[i], follow + 0.2) * fl + wob; if (i > 0) y = Math.min(y, B[i - 1] - 0.02); B.push(Math.min(y, r.y - (q.dry ? 0 : 0.03))); }); };

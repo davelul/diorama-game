@@ -1,7 +1,6 @@
 /** Registry of plants and the one function that puts them on the ground: `plant(engine, 'spruce', spots, opts)`. */
 import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
-import type { LevelDef } from '@/levels/types';
 import { Rng } from '@/core/rng';
 import type { Spot } from '../terrain/scatter';
 import type { Terrain } from '../terrain';
@@ -28,7 +27,7 @@ export const PLANTS: Record<string, PlantSpec> = {};
 export const definePlants = <K extends string>(o: Record<K, PlantSpec>): Record<K, PlantSpec> => { Object.assign(PLANTS, o); return o; };
 
 export interface PlantOpts extends PlantStyle, FloraLook {
-  /** geometry detail: 0 hero (macro shots, ≤6 of them), 1 normal, 2 forest. 'auto' picks by count and quality */
+  /** geometry detail: 0 hero, 1 normal, 2 forest. 'auto' (default) picks the finest that fits the triangle allowance of the quality level */
   lod?: Lod | 'auto'; variants?: number; seed?: string; vary?: number; castShadow?: boolean;
   /** give it the terrain to darken the ground underneath and paint needles/leaves */
   terrain?: Terrain;
@@ -40,11 +39,14 @@ export function plantGeometry(engine: Engine, name: string, variant: number, lod
   let m = geoCache.get(engine.renderer); if (!m) geoCache.set(engine.renderer, m = new Map()); const key = [name, variant, lod, seed, style.leaf, style.leaf2, style.bark, style.flower, style.flower2].join('|'); let g = m.get(key); if (g) return g;
   const s = new Sculpt(), r = new Rng(`${name}:${variant}:${seed}`); spec.build({ s, r, lod, style, col: (k, d) => rgb(style[k] ?? d) }); g = s.build(floraMaterial(engine, look).resolve); m.set(key, g); return g;
 }
-const ground = new WeakMap<THREE.Object3D, LevelDef>(); void ground;
+/** triangles one species may spend before it drops a level of detail */
+const TRI_CAP: Record<string, number> = { low: 12e3, medium: 26e3, high: 48e3, ultra: 150e3 };
 export function plant(engine: Engine, name: string, spots: Spot[], o: PlantOpts = {}): THREE.Group {
   const spec = PLANTS[name]; if (!spec) throw new Error(`No plant "${name}". Have: ${Object.keys(PLANTS).join(', ')}`); const group = new THREE.Group(); group.name = 'plant:' + name; if (!spots.length) return group;
-  const q = engine.quality.name; let lod: Lod = o.lod === undefined || o.lod === 'auto' ? (spots.length <= 4 ? 0 : spots.length <= 26 ? 1 : 2) : o.lod; if (o.lod === undefined || o.lod === 'auto') { if (q === 'low') lod = Math.min(2, lod + 1) as Lod; if (q === 'ultra') lod = Math.max(0, lod - 1) as Lod; }
-  const nv = Math.min(o.variants ?? spec.variants, spots.length); const look: FloraLook = { snow: o.snow, moss: o.moss, wind: o.wind, underwater: o.underwater ?? spec.underwater, bend: o.bend ?? spec.bend, glow: o.glow }; const fm = floraMaterial(engine, look); const vary = o.vary ?? spec.vary ?? 0.12; const rng = new Rng('tint:' + name + (o.seed ?? ''));
+  const nv = Math.min(o.variants ?? spec.variants, spots.length); const look: FloraLook = { snow: o.snow, moss: o.moss, wind: o.wind, underwater: o.underwater ?? spec.underwater, bend: o.bend ?? spec.bend, glow: o.glow };
+  // auto: the finest detail whose total stays within the triangle allowance for one species
+  let lod: Lod = 2; if (o.lod !== undefined && o.lod !== 'auto') lod = o.lod; else { const cap = TRI_CAP[engine.quality.name] ?? 48e3; for (const l of [0, 1, 2] as const) { lod = l; if (l < 2 && spots.length * (l ? 90 : 220) > cap) continue; /* no point sculpting it to find out */ if (l === 2 || (plantGeometry(engine, name, 0, l, o, look, o.seed).index!.count / 3) * spots.length <= cap) break; } }
+  const fm = floraMaterial(engine, look); const vary = o.vary ?? spec.vary ?? 0.12; const rng = new Rng('tint:' + name + (o.seed ?? ''));
   const bins: Spot[][] = Array.from({ length: nv }, () => []); spots.forEach((s, i) => bins[nv > 1 ? (spots.length <= nv * 2 ? i % nv : Math.min(nv - 1, Math.floor(s.r * nv))) : 0].push(s)); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), N = new THREE.Vector3(), P = new THREE.Vector3(), S = new THREE.Vector3(), Q2 = new THREE.Quaternion(), C = new THREE.Color();
   bins.forEach((b, v) => { if (!b.length) return; const g = plantGeometry(engine, name, v, lod, o, look, o.seed); const im = new THREE.InstancedMesh(g, fm.mat, b.length); b.forEach((s, i) => { Q.setFromAxisAngle(Y, s.rot); if (spec.lean) { N.set(s.nx, s.ny, s.nz).lerp(Y, 1 - spec.lean).normalize(); Q2.setFromUnitVectors(Y, N); Q.premultiply(Q2); } P.set(s.x, s.y - (spec.sink ?? 0.03) * s.scale, s.z); S.setScalar(s.scale); im.setMatrixAt(i, M.compose(P, Q, S)); const l = 1 + (rng.next() - 0.5) * 2 * vary, w = (rng.next() - 0.5) * vary; C.setRGB(l * (1 + w), l, l * (1 - w * 1.2)); im.setColorAt(i, C); if (o.terrain) { if (spec.shade) o.terrain.shade(s.x, s.z, spec.shade[0] * s.scale, spec.shade[1]); if (spec.floor) o.terrain.paint(spec.floor[0], s.x, s.z, spec.floor[1] * s.scale, 0.85); } });
     im.castShadow = o.castShadow ?? spec.shadow !== false; im.receiveShadow = true; im.customDepthMaterial = fm.depth; im.computeBoundingSphere(); im.name = `${name}#${v}`; group.add(im); });

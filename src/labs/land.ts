@@ -28,8 +28,9 @@ const lab: LabFactory = async (engine, p) => {
   const d0 = DEFAULT_ATMO; engine.setAtmosphere([d0, { ...d0, t: 0.5, sunAz: 100, sunEl: 12, sunColor: '#ff9a52', sunI: 3, skyMid: '#f1b58a' }, { ...d0, t: 0.6, sunAz: 165, sunEl: 22, sunColor: '#ffc88a', sunI: 3.4 }, { ...d0, t: 0.75, sunAz: -60, sunEl: 40, sunColor: '#8fb0ff', sunI: 0.9, skyTop: '#0b1430', skyMid: '#22345c', skyLow: '#2f3b58', skyI: 0.5, night: 1, back: { top: '#0a0c14', low: '#141a28' } }, { ...d0, t: 1 }]);
   U.uWaterY.value = def.waterY!;
   const { terrainScene } = await import('./land-scenes');
-  const s = await terrainScene(engine, def, show, p); engine.scene.add(s.group);
-  camFromParams(engine, p, s.cam ?? [0, 48, 46, 0, 0, 0, 30]);
-  return { update(dt, t) { engine.setDay(day); s.update?.(dt, t); } };
+  let cur: ReturnType<typeof terrainScene> | null = null, key = '', now = p;
+  const apply = (q: URLSearchParams): void => { now = q; const k = [...q].filter(([a]) => a !== 'cam' && a !== 'day').join('&'); if (k !== key) { key = k; if (cur) { engine.scene.remove(cur.group); cur.group.traverse((o) => { (o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.InstancedMesh).dispose(); }); } cur = terrainScene(engine, def, q.get('show') ?? 'terrain', q); engine.scene.add(cur.group); landBank(engine).flush(); /* views render in this very tick */ } camFromParams(engine, q, cur!.cam ?? [0, 48, 46, 0, 0, 0, 30]); };
+  apply(p);
+  return { update(dt, t) { engine.setDay(Number(now.get('day') ?? 0)); cur!.update?.(dt, t); }, /** views start from the page's own parameters; each view overrides some of them */ set(v) { const q = new URLSearchParams(p); v.forEach((x, k) => q.set(k, x)); apply(q); } };
 };
 export default lab;

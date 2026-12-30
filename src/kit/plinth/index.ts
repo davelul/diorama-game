@@ -11,6 +11,8 @@ import { rimOf } from '../terrain/mesh';
 import { noiseTex } from '../terrain/bank';
 import { outlinePoints, perimeter, rimAt, type RimPoint } from '../terrain/outline';
 import { buildStrata, STRATA, type StrataName, type Stratum } from './strata';
+import { STRATA_ROWS } from './strata';
+import { buildEmbeds, type EmbedOpts } from './embed';
 export { STRATA, type Stratum, type StrataName } from './strata';
 
 export type WoodName = 'walnut' | 'oak' | 'ebony' | 'mahogany' | 'ash' | 'painted';
@@ -26,6 +28,8 @@ export interface PlinthOpts {
   paint?: THREE.ColorRepresentation;
   metal?: 'brass' | 'silver' | 'copper';
   plate?: boolean;
+  /** stones, roots and fossils showing in the cut; false = a clean cut */
+  embed?: EmbedOpts | false;
 }
 export interface Plinth { group: THREE.Group; /** y where the slab meets the wood */ baseY: number; /** y of the table the feet stand on */ tableY: number; /** outline offset of the widest part of the wood */ reach: number; dispose(): void }
 
@@ -81,7 +85,7 @@ export function plateMetal(metal: keyof typeof METAL = 'brass', extra: Partial<T
 }
 
 function sweep(def: LevelDef, y0: number): { geo: THREE.BufferGeometry; per: number } {
-  const b = def.bounds, pr = profile(); const pts: RimPoint[] = []; const per = perimeter(b); { let s = 0; while (s < per - 1e-3) { pts.push(rimAt(b, s)); const a = rimAt(b, s + 0.01), c = rimAt(b, s + 0.6); s += Math.abs(a.nx - c.nx) + Math.abs(a.nz - c.nz) > 1e-3 ? (b.type === 'circle' ? 0.55 : Math.max(0.16, b.r * 0.09)) : 1.1; } }
+  const b = def.bounds, pr = profile(); const pts: RimPoint[] = []; const per = perimeter(b); { let s = 0; while (s < per - 1e-3) { pts.push(rimAt(b, s)); const a = rimAt(b, s + 0.01), c = rimAt(b, s + 0.6), far = rimAt(b, s + 4.4); if (Math.abs(a.nx - far.nx) + Math.abs(a.nz - far.nz) < 1e-3) { s += 4.4; continue; } /* straight runs need no more */ s += Math.abs(a.nx - c.nx) + Math.abs(a.nz - c.nz) > 1e-3 ? (b.type === 'circle' ? 0.55 : Math.max(0.16, b.r * 0.09)) : 1.1; } }
   const C = pts.length + 1, R = pr.length; const P = new Float32Array(C * R * 3), N = new Float32Array(C * R * 3), W = new Float32Array(C * R * 4), uv = new Float32Array(C * R * 2); let len = 0; const cum = pr.map((p, i) => (i ? (len += Math.hypot(p.o - pr[i - 1].o, p.y - pr[i - 1].y)) : 0));
   const convex = pr.map((p, i) => { const a = pr[Math.max(0, i - 1)], c = pr[Math.min(R - 1, i + 1)]; return Math.max(0, Math.min(1, (a.nx * c.ny - a.ny * c.nx) * -2.2)); });
   for (let c = 0; c < C; c++) { const r = pts[c % pts.length], s = c === C - 1 ? per : r.s; for (let j = 0; j < R; j++) { const p = pr[j], k = c * R + j; P[k * 3] = r.x + r.nx * p.o; P[k * 3 + 1] = y0 + p.y; P[k * 3 + 2] = r.z + r.nz * p.o; N[k * 3] = r.nx * p.nx; N[k * 3 + 1] = p.ny; N[k * 3 + 2] = r.nz * p.nx; W[k * 4] = s; W[k * 4 + 1] = p.o; W[k * 4 + 2] = p.y; W[k * 4 + 3] = convex[j]; uv[k * 2] = s; uv[k * 2 + 1] = cum[j]; } }
@@ -116,7 +120,7 @@ function nameplate(def: LevelDef, mat: THREE.MeshStandardMaterial, curve: number
 export function buildPlinth(engine: Engine, def: LevelDef, o: PlinthOpts = {}): Plinth {
   const f = landOf(def), rim = rimOf(f), g = new THREE.Group(); let lo = 1e9, front = 0, nf = 0; for (const r of rim) { lo = Math.min(lo, r.y); if (r.nz > 0.7) { front += r.y; nf++; } } front = nf ? front / nf : lo;
   const baseY = Math.min(lo - 0.7, front - (o.depth ?? 2.4)); const strata: Stratum[] = typeof o.strata === 'object' ? o.strata : STRATA[o.strata ?? 'loam'];
-  const wall = buildStrata(engine, f, rim, baseY, strata, o.relief ?? 1); g.add(wall);
+  const wall = buildStrata(engine, f, rim, baseY, strata, o.relief ?? 1); g.add(wall); if (o.embed !== false) g.add(buildEmbeds(engine, wall, strata, STRATA_ROWS, perimeter(def.bounds), def.id, o.embed));
   const sw = sweep(def, baseY); const boards = def.bounds.type === 'rect' ? 4 : 6; const wood = new THREE.Mesh(sw.geo, woodMaterial(o.wood ?? 'walnut', sw.per, boards, o.paint)); wood.castShadow = wood.receiveShadow = true; wood.name = 'plinth'; g.add(wood);
   const metal = plateMetal(o.metal); const disposers: (() => void)[] = [() => { wall.geometry.dispose(); (wall.material as THREE.Material).dispose(); sw.geo.dispose(); (wood.material as THREE.Material).dispose(); metal.dispose(); }];
   const fz = def.bounds.type === 'rect' ? def.bounds.hz : def.bounds.r;
