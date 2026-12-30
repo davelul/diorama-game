@@ -1,0 +1,50 @@
+/**
+ * 12 · The Workshop — the desk itself, at 1:1.
+ *   land.ts where things stand · print.ts canvases, type, engraving, printed materials · rules.ts roads that measure · mat.ts · books.ts · moths.ts
+ *   desk.ts desk top, drawers, window, shelf, cat · lamp.ts the Lamp and number thirteen · props.ts everything else · hours.ts the light
+ */
+import * as THREE from 'three';
+import { Batch } from '@/kit';
+import { U } from '@/render/shared';
+import type { ArtBuilder } from '../types';
+import { atlas, closedBooks, Foil, Leaves } from './books';
+import { FLOOR, bars, desk, room } from './desk';
+import { HOURS } from './hours';
+import { lamp, thirteenth } from './lamp';
+import { height } from './land';
+import { cuttingMat } from './mat';
+import { fontsReady } from './print';
+import { Sheet } from './labels';
+import { coffeeTop, flame, glue, pigment, specimens, spectacles, steam, tug } from './pieces';
+import { props } from './props';
+import { foldingRule, maskingTape, steelRuler, tailorsTape, wedge } from './rules';
+
+export const buildArt: ArtBuilder = async (ctx) => {
+  const { engine, rng } = ctx; await fontsReady(); const group = new THREE.Group(); group.name = 'workshop'; const b = new Batch({ seed: 'workshop', ground: height }); const breathe = (): Promise<void> => new Promise((r) => setTimeout(r));
+  desk(group, b); const shade = bars(group); const view = room(ctx, group); cuttingMat(ctx, group); await breathe();
+  const leaves = new Leaves(), foil = new Foil(); atlas(ctx, group, b, leaves); await breathe(); closedBooks(ctx, group, b, leaves, foil); group.add(leaves.mesh(), foil.mesh());
+  const tape = tailorsTape(ctx, group, b); steelRuler(group, b, rng.fork('steel')); foldingRule(group, b, rng.fork('fold')); wedge(b); maskingTape(group, rng.fork('mask')); await breathe();
+  const rig = lamp(ctx, group, b); thirteenth(b); const sheet = new Sheet(2048), places = props(b, sheet, rng.fork('props')); await breathe();
+  const moths = specimens(ctx, group, b, sheet), tubeOf = glue(ctx, group, b), fire = flame(ctx, group, places.flame); spectacles(group, b); pigment(ctx, group, b, sheet); steam(ctx, group, places.steam); coffeeTop(group); tug(b); group.add(sheet.mesh('labels')); await breathe();
+  const built = b.build(); group.add(built.group); built.install(engine); const pull = built.nodes.tug, home = pull.position.clone(), moving = [moths, tubeOf, fire]; tubeOf.puddle(0.35, 0);
+  let key = false;
+  return {
+    group, atmosphere: HOURS, wind: { dir: 200, strength: 0.05, gust: 0.1 },
+    update(dt, t, day, night) {
+      engine.backdrop.setFootprint(30, 26, 2.2, FLOOR, 13, 34); built.update(dt, t, night); view.update(t, day, night); rig.update(t, night); for (const m of moving) m.update(dt, t);
+      shade.update(U.uSunDir.value, night < 0.82); const k = night > 0.82; if (k !== key) { key = k; rig.asKey(k); }
+    },
+    onMech(i, phase, p) {
+      if (i === 0) { if (phase === 'warn') { tubeOf.squeeze(p); tubeOf.puddle(0.35, 0.2 * p); } else if (phase === 'active') { tubeOf.squeeze(p < 0.75 ? 1 : (1 - p) * 4); tubeOf.puddle(1, p < 0.86 ? 1 : 0.4); } else { tubeOf.squeeze(0); tubeOf.puddle(0.35, 0); } return; }
+      const k = phase === 'warn' ? p : phase === 'active' ? Math.max(0, 1 - p * 3) : 0; pull.position.set(home.x - 0.75 * k, home.y + 0.25 * k, home.z - 0.35 * k); // a tug toward the button
+      if (phase === 'active') tape.wave.set(tape.length - 2 - p * 46, 1.5 * Math.min(1, p * 12) * (1 - p * 0.55), 2.6, 0); else tape.wave.y = 0;
+    },
+    onLamp(hp, age) { rig.health(hp, age); },
+    dispose() { built.dispose(); },
+    beauty: [
+      { pos: [-13, 15, 44], look: [2, 1.5, -5], fov: 32, day: 0.45, aperture: 0.8 },
+      { pos: [-13.5, 1.6, 13], look: [8, 2.6, -8], fov: 36, day: 0.12, aperture: 1.2 },
+      { pos: [2, 6, 2], look: [15, 2.2, -14], fov: 30, day: 0.8, aperture: 1.1 },
+    ],
+  };
+};
