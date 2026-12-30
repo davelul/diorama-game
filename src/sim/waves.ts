@@ -46,7 +46,7 @@ export function composeWave(roster: Roster, w: number, waveCount: number, diffic
   const eliteOdds = w < 3 ? 0 : Math.min(0.6, (D.elite + mods.elite) * (0.6 + w * 0.07));
   /** `share` of the budget as one group */
   const add = (enemy: EnemyId, share: number, at: number, every: number, k: number, min = 1): void => {
-    const d = ENEMIES[enemy]; const n = Math.max(min, Math.round((budget * share) / d.cost)); const g: WaveGroup = { enemy, count: Math.min(n, 60), every: Math.max(0.16, Math.min(every, (span * 1.1) / Math.max(1, n))), at, path: d.alt > 0 ? sky(k) : road(k) };
+    const d = ENEMIES[enemy]; /** a stag beetle is an event by itself: never two at a time just because small pests come in pairs */ const n = Math.max(d.cost >= 8 ? 1 : min, Math.round((budget * share) / d.cost)); const g: WaveGroup = { enemy, count: Math.min(n, 60), every: Math.max(0.16, Math.min(every, (span * 1.1) / Math.max(1, n))), at, path: d.alt > 0 ? sky(k) : road(k) };
     if (!d.boss && !d.tags.includes('minion') && r.chance(eliteOdds)) g.elite = 1 + (w > 9 && r.chance(0.4) ? 1 : 0); groups.push(g);
   };
   const ground = avail.filter((i) => !isFlyer(i.enemy)), base = has('base').filter((i) => !isFlyer(i.enemy)); const fill = base.length ? base : ground.length ? ground : avail;

@@ -67,6 +67,9 @@ describe('waves', { timeout: 60000 }, () => {
     const r = new Rig(flat(), {}, false); let prev = r.s.day, jump = 0; r.cmd({ t: 'cheat', what: 'win' }); expect(r.s.phase).toBe('victory'); expect(r.s.stars).toBe(3); r.run(45, () => { jump = Math.max(jump, Math.abs(r.s.day - prev)); prev = r.s.day; }); expect(r.s.day).toBeGreaterThan(0.98); expect(jump).toBeLessThan(0.02);
     const q = new Rig(flat()); q.noHero(); for (let i = 0; i < 60; i++) q.spawn('beetle', 50); q.run(40); expect(q.s.phase).toBe('defeat'); expect(q.s.stars).toBe(0); expect(q.s.stats.lampBy.beetle).toBeGreaterThan(0);
   });
+  it('stag beetles make their first appearance one at a time', () => {
+    for (const id of ['oasis', 'forge', 'clouds', 'workshop'] as const) { const c = CAMPAIGN[id], w = c.roster.intro.find((i) => i.enemy === 'stag')!.wave; for (let seed = 1; seed <= 40; seed++) { const g = composeWaves(c.roster, c.waveCount, 'proper', 1, seed, { paths: 2, airPaths: 2, tune: c.tune })[w - 1].filter((x) => x.enemy === 'stag'); expect(g.length).toBeGreaterThan(0); expect(Math.max(...g.map((x) => x.count))).toBe(1); expect(g.length).toBeLessThanOrEqual(3); } }
+  });
   it('a mini-boss gives an extra draft; the first and every third wave give one', () => {
     const r = new Rig(flat(), {}, false); const waves: number[] = []; for (let w = 1; w <= 6; w++) { r.cmd({ t: 'ready', on: true }); r.run(0.2); (r.sim as unknown as { queue: unknown[] }).queue = []; for (const m of [...r.sim.w.mobs]) r.sim.w.kill(m, -1); r.run(0.2); for (const m of [...r.sim.w.mobs]) r.sim.w.kill(m, -1); r.run(0.2); if (r.s.draft) waves.push(w); while (r.s.draft) { r.cmd({ t: 'charm', id: r.s.draft.options[0][0] }); r.run(0.1); } } expect(waves).toEqual([1, 3]); expect(r.s.heroes[0].charms.length).toBeGreaterThanOrEqual(2); expect(r.s.phase).toBe('victory');
   });
