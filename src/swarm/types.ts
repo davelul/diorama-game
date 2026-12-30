@@ -35,13 +35,13 @@ export interface SwarmState {
   /** 1 or 2, 0 = paused */ speed: number;
   heroes: SwarmHero[]; foes: Foe[]; shots: Shot[]; areas: Area[]; helpers: Helper[]; drops: Drop[]; crates: Crate[]; shrines: Shrine[];
   draft: SwarmDraft | null; chest: ChestShow | null; shop: ShopState | null;
-  /** what the night is up to right now, '' = nothing special */ event: SwarmEventId | ''; eventT: number /* seconds left */;
+  /** what the night is up to right now, '' = nothing special */ event: SwarmEventId | ''; eventT: number /* seconds left */; /** the place to hold during a siege, p = 0..1 */ spot: { x: number; z: number; r: number; p: number } | null;
   /** foe ids of living bosses */ bosses: number[];
   kills: number; score: number;
   stats: SwarmStats;
 }
 export type SwarmMode = 'night' | 'endless' | 'daily';
-export interface SwarmStats { time: number; kills: number; byType: Partial<Record<EnemyId, number>>; elites: number; bosses: number; gold: number; chests: number; crates: number; shrines: number; evolved: WeaponId[]; level: number; downs: number; revives: number; events: number; maxCombo: number }
+export interface SwarmStats { time: number; kills: number; byType: Partial<Record<EnemyId, number>>; elites: number; bosses: number; gold: number; chests: number; crates: number; shrines: number; evolved: WeaponId[]; level: number; downs: number; revives: number; events: number; maxCombo: number; /** found the arena's secret */ secret?: boolean; /** who hurt whom last, per slot */ hurtBy?: (EnemyId | '')[]; /** boons taken */ boons?: number; /** relics taken, all players */ relics?: RelicId[]; /** cards dealt again */ rerolls?: number }
 
 /** Flags of a figure. */
 export const SHF = { DASHING: 1, INVULNERABLE: 2, FRENZY: 4, GIANT: 8, CLOAKED: 16, ULT_READY: 32, REVIVING: 64, SLOWED: 128 } as const;
@@ -102,7 +102,7 @@ export interface Shrine { id: number; kind: ShrineKind; x: number; z: number; r:
 
 // ------------------------------------------------------------------------------------------------ choosing
 export type ChoiceKind = 'weapon' | 'passive' | 'evolve' | 'relic' | 'boon' /* a buff for the rest of the night, content/boons.ts */ | 'gold' | 'heal';
-export interface Choice { kind: ChoiceKind; id: string; /** the level it will have */ level: number; fresh: boolean /* not owned yet */; rarity: 0 | 1 | 2 | 3; v?: number; price?: number }
+export interface Choice { kind: ChoiceKind; id: string; /** the level it will have */ level: number; fresh: boolean /* not owned yet */; rarity: 0 | 1 | 2 | 3; v?: number; /** in gold (the stall); -1 = sold */ price?: number; /** the scales take something for it: `health` = share of all health (v 0.2), a weapon or passive (id) loses v levels, or gold */ take?: { kind: 'health' | 'weapon' | 'passive' | 'gold'; id?: string; v: number } }
 /** `seq` numbers the hands dealt: a command that answers an old one is ignored. All players choose at the same time. */
 export interface SwarmDraft { seq: number; why: 'level' | 'lamp' | 'cursed' | 'scales' | 'start' | 'stall'; options: Choice[][] /* per slot */; picked: (number | null)[] /* index, -1 skipped */; t: number /* seconds left in company, -1 alone */; more: number /* hands still waiting after this one */ }
 export interface ChestShow { seq: number; by: number; x: number; z: number; prizes: Choice[] /* 1, 3 or 5, handed out already */; gold: number; t: number; dur: number }
