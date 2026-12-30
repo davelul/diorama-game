@@ -1,24 +1,23 @@
-/** A living figurine: geometry + bones + cloth + the shared humanoid animator. Heroes are data (`HeroSpec`) plus a few performances. */
+/** A living figure: one mesh, bones, swinging chains and the shared animator. Heroes are data (`HeroSpec`) plus a few performances. */
 import * as THREE from 'three';
 import { clamp, clamp01, damp, lerp, smooth, wrapAngle, TAU } from '@/core/math';
 import { LAYER, U } from '@/render/shared';
-import { FigureBuilder } from './builder';
-import { ClothMesh, type Ball, type SheetDef } from './cloth';
+import { FigureBuilder, LOD } from './builder';
+import { Chain, chainBones, type Ball, type ChainDef } from './chain';
+import { EXPRESSIONS, EYE, MOUTH, type Expression, type FaceStyle } from './face';
 import { figUniforms, figureDepth, figureMaterial, type FigUniforms } from './material';
-import { Flames } from './flame';
-import { LOD } from './sdf';
-import { BoneTexture, Rig, Spring, type BoneDef, type FrameDelta } from './rig';
+import { BoneTexture, Rig, Springy, type BoneDef, type FrameDelta } from './rig';
 import { Pose, ease, env, ring, track } from './pose';
 
 export interface Dims {
-  hipY: number; hipW: number; legU: number; legL: number; ankleY: number; waistY: number; neckY: number; shoulderY: number; shoulderW: number; armU: number; armL: number /* elbow → palm */; eyeY: number; headY: number; headR: number;
+  hipY: number; hipW: number; legU: number; legL: number; ankleY: number; waistY: number; neckY: number; shoulderY: number; shoulderW: number; armU: number; armL: number /* elbow → palm */; /** line of the eyes and top of the skull above the neck */ eyeY: number; topY: number;
 }
 export interface WeaponDef {
   kind: 'bow' | 'crossbow';
   /** limb tips at rest in weapon space */
   tipU: [number, number, number]; tipL: [number, number, number]; limbAt: number /* pivot distance from the grip */; limbZ?: number;
   /** where the free hand fetches the next arrow (upper frame, arm lengths) */ reach?: [number, number, number];
-  brace: number; draw: number; bend: number /* limb rotation at full draw */;
+  brace: number; draw: number; bend: number /* limb rotation at full draw */; len?: number /* of the arrow */;
   /** trigger hand / fore hand positions (crossbow) */
   trigger?: [number, number, number]; fore?: [number, number, number];
 }
@@ -27,47 +26,45 @@ export interface Style {
   cycle: number; stride: number; lift: number; bounce: number; lean: number; width: number; sway: number;
   stance: number /* idle feet half width */; limp?: number;
 }
-export type PerfName = 'q' | 'r' | 'cheer' | 'build' | 'hit' | 'fidget';
+export type PerfName = 'q' | 'r' | 'cheer' | 'build' | 'startle' | 'victory' | 'defeat' | 'hello';
+interface Perf { dur: number; run(p: Pose, t: number, f: HeroFigure): void; in?: number; out?: number; /** ends only when told to */ hold?: boolean }
 export interface HeroSpec {
-  id: string; name: string; dims: Dims; weapon: WeaponDef; style: Style;
+  id: string; name: string; dims: Dims; weapon: WeaponDef; style: Style; face: FaceStyle;
   bones: BoneDef[]; build(b: FigureBuilder, d: Dims): void;
-  sheets?(d: Dims): SheetDef[]; balls?(r: Rig, d: Dims): Ball[]; springs?(r: Rig): Spring[];
+  chains?: ChainDef[]; balls?: Ball[];
   /** Personality: called on top of the generic breathing pose. t = seconds idle */
   idle(p: Pose, t: number, f: HeroFigure): void;
   carry(p: Pose, t: number, f: HeroFigure): void /* arms & weapon while running without a target */;
-  perf: Partial<Record<PerfName, { dur: number; run(p: Pose, t: number, f: HeroFigure): void; in?: number; out?: number }>>;
-  /** after the core bones are solved, before springs run: extra rigid bones */
+  perf: Partial<Record<PerfName, Perf>>;
+  /** after the core bones are solved, before chains swing: extra rigid bones */
   early?(f: HeroFigure, dt: number): void;
-  /** living flames, placed in `late` through f.flames */ flames?: number;
-  /** after springs: effects that need final positions */
+  /** after everything: effects that need final positions */
   late?(f: HeroFigure, dt: number): void;
 }
 export interface FigInput {
   dir: number; aim: number; moving: number; dist: number; hasTarget: boolean; shotAge: number; shotPeriod: number;
-  steady: boolean; dash: number /* 0..1 */; pouring: boolean; down: boolean; revive: number; hp: number; shield: number; night: number; ult: number; qReady: number;
-  /** ground height at figure-world xz relative to the root, or null on a pedestal */
-  ground: ((x: number, z: number) => number) | null;
+  steady: boolean; dash: number /* 0..1 */; dashDir: number; pouring: boolean; /** shaking a jammed tower free */ freeing: boolean; night: number; ult: number; qReady: number;
 }
-export const idleInput = (): FigInput => ({ dir: 0, aim: 0, moving: 0, dist: 0, hasTarget: false, shotAge: 99, shotPeriod: 0.8, steady: false, dash: 0, pouring: false, down: false, revive: 0, hp: 1, shield: 0, night: 0, ult: 0, qReady: 1, ground: null });
+export const idleInput = (): FigInput => ({ dir: 0, aim: 0, moving: 0, dist: 0, hasTarget: false, shotAge: 99, shotPeriod: 0.8, steady: false, dash: 0, dashDir: 0, pouring: false, freeing: false, night: 0, ult: 0, qReady: 1 });
 
 const COMMON = (d: Dims, w: WeaponDef): BoneDef[] => {
   const s = d.shoulderW, h = d.hipW, sy = d.shoulderY, bo: [number, number, number] = [0, 1, 0];
   const lim = (sg: number): [number, number, number] => (w.kind === 'bow' ? [bo[0], bo[1] + sg * w.limbAt, w.limbZ ?? 0] : [bo[0] + sg * w.limbAt, bo[1] + w.tipU[1], w.limbZ ?? 0]);
   return [
-    { name: 'fig', at: [0, 0, 0] }, { name: 'hips', parent: 'fig', at: [0, d.hipY, 0] }, { name: 'chest', parent: 'hips', at: [0, d.waistY, 0] }, { name: 'head', parent: 'chest', at: [0, d.neckY, 0] }, { name: 'eyes', parent: 'head', at: [0, d.neckY + d.eyeY, 0] },
+    { name: 'fig', at: [0, 0, 0] }, { name: 'hips', parent: 'fig', at: [0, d.hipY, 0] }, { name: 'chest', parent: 'hips', at: [0, d.waistY, 0] }, { name: 'head', parent: 'chest', at: [0, d.neckY, 0] },
     { name: 'armUL', parent: 'chest', at: [s, sy, 0] }, { name: 'armLL', parent: 'armUL', at: [s, sy - d.armU, 0] }, { name: 'handL', parent: 'armLL', at: [s, sy - d.armU - d.armL, 0] },
     { name: 'armUR', parent: 'chest', at: [-s, sy, 0] }, { name: 'armLR', parent: 'armUR', at: [-s, sy - d.armU, 0] }, { name: 'handR', parent: 'armLR', at: [-s, sy - d.armU - d.armL, 0] },
     { name: 'legUL', parent: 'hips', at: [h, d.ankleY + d.legL + d.legU, 0] }, { name: 'legLL', parent: 'legUL', at: [h, d.ankleY + d.legL, 0] }, { name: 'footL', parent: 'legLL', at: [h, d.ankleY, 0] },
     { name: 'legUR', parent: 'hips', at: [-h, d.ankleY + d.legL + d.legU, 0] }, { name: 'legLR', parent: 'legUR', at: [-h, d.ankleY + d.legL, 0] }, { name: 'footR', parent: 'legLR', at: [-h, d.ankleY, 0] },
     { name: 'bow', parent: 'fig', at: bo }, { name: 'limbU', parent: 'bow', at: lim(1) }, { name: 'limbL', parent: 'bow', at: lim(-1) }, { name: 'strU', parent: 'bow', at: bo }, { name: 'strL', parent: 'bow', at: bo }, { name: 'arrow', parent: 'bow', at: bo },
-    { name: 'base', parent: 'fig', at: [0, 0, 0] }, { name: 'purse', parent: 'fig', at: [0, 0, 0] }, { name: 'coin0', parent: 'fig', at: [0, 0, 0] }, { name: 'coin1', parent: 'fig', at: [0, 0, 0] }, { name: 'coin2', parent: 'fig', at: [0, 0, 0] }, { name: 'hammer', parent: 'fig', at: [0, 0, 0] },
+    { name: 'purse', parent: 'fig', at: [0, 0, 0] }, { name: 'coin0', parent: 'fig', at: [0, 0, 0] }, { name: 'coin1', parent: 'fig', at: [0, 0, 0] }, { name: 'coin2', parent: 'fig', at: [0, 0, 0] }, { name: 'hammer', parent: 'fig', at: [0, 0, 0] },
   ];
 };
 /** Bone names every hero has. */
-export type CoreBone = 'fig' | 'hips' | 'chest' | 'head' | 'eyes' | 'armUL' | 'armLL' | 'handL' | 'armUR' | 'armLR' | 'handR' | 'legUL' | 'legLL' | 'footL' | 'legUR' | 'legLR' | 'footR' | 'bow' | 'limbU' | 'limbL' | 'strU' | 'strL' | 'arrow' | 'base' | 'purse' | 'coin0' | 'coin1' | 'coin2' | 'hammer';
+export type CoreBone = 'fig' | 'hips' | 'chest' | 'head' | 'armUL' | 'armLL' | 'handL' | 'armUR' | 'armLR' | 'handR' | 'legUL' | 'legLL' | 'footL' | 'legUR' | 'legLR' | 'footR' | 'bow' | 'limbU' | 'limbL' | 'strU' | 'strL' | 'arrow' | 'purse' | 'coin0' | 'coin1' | 'coin2' | 'hammer';
 
 const X = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
-const a = X(), b = X(), c = X(), pole = X(), endL = X(), endR = X(), tU = X(), tL = X(), nk = X(), sh = X(), q = new THREE.Quaternion(), qu = new THREE.Quaternion(), qb = new THREE.Quaternion(), e = new THREE.Euler(), sc = X(), inv = new THREE.Matrix4(), old = new THREE.Matrix4(), down = X(), wind = X(), I = new THREE.Quaternion();
+const a = X(), b = X(), c = X(), pole = X(), endL = X(), endR = X(), tU = X(), tL = X(), nk = X(), sh = X(), q = new THREE.Quaternion(), qu = new THREE.Quaternion(), qb = new THREE.Quaternion(), e = new THREE.Euler(), sc = X(), inv = new THREE.Matrix4(), down = X(), wind = X(), I = new THREE.Quaternion();
 const qE = (out: THREE.Quaternion, p: number, y: number, r: number): THREE.Quaternion => out.setFromEuler(e.set(p, y, r, 'YXZ'));
 
 const DEF_REACH: [number, number, number] = [-0.62, -0.92, -0.38];
@@ -76,187 +73,190 @@ const cache = new Map<string, Cached>();
 
 export class HeroFigure {
   readonly object = new THREE.Group();
-  /** tilts & squashes the figure about its base */
+  /** squashes, stretches and tilts the figure about its feet */
   readonly pivot = new THREE.Group();
-  readonly rig: Rig; readonly bones: BoneTexture; readonly uniforms: FigUniforms; readonly material: THREE.MeshPhysicalMaterial; readonly mesh: THREE.InstancedMesh; readonly cloth: ClothMesh | null; readonly clothMesh: THREE.InstancedMesh | null;
-  readonly geometry: THREE.BufferGeometry; readonly springs: Spring[]; readonly bi: Record<CoreBone, number>; readonly d: Dims;
+  readonly rig: Rig; readonly bones: BoneTexture; readonly uniforms: FigUniforms; readonly material: THREE.MeshStandardMaterial; readonly mesh: THREE.InstancedMesh;
+  readonly geometry: THREE.BufferGeometry; readonly chains: Chain[]; readonly bi: Record<CoreBone, number>; readonly d: Dims;
   readonly pose = new Pose(); private tmp = new Pose(); private aimP = new Pose(); private per = new Pose();
   /** clocks */
-  t = Math.random() * 0; idleT = 0; phase = 0;
-  mv = 0; aimW = 0; steadyW = 0; dashW = 0; pourW = 0; hipYaw = 0; private back = false; private yawInit = false; private lastAimRel = 0;
-  /** squash spring */ sq = 1; private sqV = 0;
+  t = 0; idleT = 0; phase = 0;
+  mv = 0; aimW = 0; steadyW = 0; dashW = 0; pourW = 0; freeW = 0; hipYaw = 0; private back = false; private yawInit = false; private lastAimRel = 0;
+  /** squash & stretch */ readonly sq = new Springy(1, 3.3, 0.42);
+  /** how the body leans into speeding up and stopping */ private leanF = new Springy(0, 2.2, 0.45); private leanS = new Springy(0, 2.2, 0.5); private spd = 0;
   private foot = [{ x: 0, z: 0, yaw: 0, t: 1, fx: 0, fz: 0, fy: 0 }, { x: 0, z: 0, yaw: 0, t: 1, fx: 0, fz: 0, fy: 0 }]; private feetLive = false;
-  perf: { name: PerfName; t: number; dur: number } | null = null; private hitT = 9; private hitDir = 0;
-  downT = -1; upT = 9; private toppleSide = 1; baseShow = 0;
+  perf: { name: PerfName; t: number; t0: number; dur: number } | null = null; private startT = 9; private startDir = 0;
   private prev = new THREE.Matrix4(); private hasPrev = false; readonly frame: FrameDelta = { m: new THREE.Matrix4(), q: new THREE.Quaternion(), teleport: true };
-  readonly rootVel = X(); private lastPos = X(); private blinkT = 2;
+  readonly rootVel = X(); private lastPos = X();
   /** step callback: world position of a foot plant */
   onStep: ((x: number, z: number, side: number, force: number) => void) | null = null; private wasStance = [true, true];
-  ember = 0; glow = 1; flash = 0; soot = 0; /** strength of the edge light that lifts a hero off the ground (in exposed units) */ rim = 0;
+  ember = 0; glow = 1; flash = 0;
   /** world-space points for effects, updated every frame (figure space) */
   readonly arrowTip = X(); readonly headTop = X();
+  // ---- face
+  /** ask for an expression this frame (performances, idle); wins over what the state suggests */ want: Expression | null = null; /** keeps this face whatever happens (portraits) */ faceLock: Expression | null = null;
+  private exprT = 9; private expr: Expression = 'neutral'; private blinkT = 2; private bLift = 0; private bTilt = 0; private irisK = 1; private blushK = 0.35; private gx = 0; private gy = 0; private gT = 0; private gX = 0; private gY = 0; /** where the eyes go, −1..1; null = they wander */ gaze: [number, number] | null = null; /** shut one eye: 1 = left, 2 = right */ wink = 0;
 
-  /** low-detail copy sharing the same bones (shadows, silhouettes, afterimages); null unless asked for */ readonly low: THREE.BufferGeometry | null; readonly lowMesh: THREE.InstancedMesh | null = null;
+  /** coarse copy sharing the same bones (shadows, silhouette, afterimages); null unless asked for */ readonly low: THREE.BufferGeometry | null; readonly lowMesh: THREE.InstancedMesh | null = null;
   /** world units per figure unit */ readonly size: number;
-  readonly flames: Flames | null; /** runs after everything rigid is placed (charms) */ onRigid: ((f: HeroFigure, dt: number) => void) | null = null;
+  /** runs after everything rigid is placed (charms) */ onRigid: ((f: HeroFigure, dt: number) => void) | null = null;
   constructor(readonly spec: HeroSpec, color: THREE.ColorRepresentation, extra: { bones?: BoneDef[]; build?(b: FigureBuilder, d: Dims): void; key?: string; low?: boolean; /** coarser modelling for figures seen from afar (1 = full) */ coarse?: number; /** size in the world; everything inside stays in figure units */ scale?: number } = {}) {
     const key = spec.id + (extra.key ?? ''); let k = cache.get(key);
-    if (!k) { const defs = [...COMMON(spec.dims, spec.weapon), ...spec.bones, ...(extra.bones ?? [])]; const make = (all = true): FigureBuilder => { const fb = new FigureBuilder(new Rig(defs)); spec.build(fb, spec.dims); if (all) extra.build?.(fb, spec.dims); return fb; }; LOD.k = extra.coarse ?? 1; let fb: FigureBuilder; try { fb = make(); } finally { LOD.k = 1; } k = { rig: defs, geo: fb.build(), low: null, make: () => { LOD.k = 2.7; try { return make(false).build({ ao: false }); } finally { LOD.k = 1; } } }; k.geo.userData.byBone = fb.tris; cache.set(key, k); }
+    if (!k) { const defs = [...COMMON(spec.dims, spec.weapon), ...spec.bones, ...chainBones(spec.chains ?? []), ...(extra.bones ?? [])], make = (all: boolean, lod: number, ao: boolean): THREE.BufferGeometry => { LOD.k = lod; try { const fb = new FigureBuilder(new Rig(defs)); spec.build(fb, spec.dims); if (all) extra.build?.(fb, spec.dims); const g = fb.build({ ao }); g.userData.byBone = fb.tris; return g; } finally { LOD.k = 1; } }; k = { rig: defs, geo: make(true, extra.coarse ?? 1, true), low: null, make: () => make(false, 2.4, false) }; cache.set(key, k); }
     if (extra.low && !k.low) k.low = k.make(); this.low = extra.low ? k.low : null;
-    this.size = extra.scale ?? 1; this.object.scale.setScalar(this.size); this.d = spec.dims; this.geometry = k.geo; this.rig = new Rig(k.rig); this.bones = new BoneTexture(this.rig.n, 1); this.uniforms = figUniforms(this.bones); this.uniforms.uPlayer.value.set(color);
+    this.size = extra.scale ?? 1; this.object.scale.setScalar(this.size); this.d = spec.dims; this.geometry = k.geo; this.rig = new Rig(k.rig); this.bones = new BoneTexture(this.rig.n, 1); this.uniforms = figUniforms(this.bones, 0, { id: spec.id, style: spec.face }); this.uniforms.uPlayer.value.set(color);
     this.bi = Object.fromEntries(this.rig.names.map((n, i) => [n, i])) as Record<CoreBone, number>;
     this.material = figureMaterial(this.uniforms); const depth = figureDepth(this.material);
-    const mk = (g: THREE.BufferGeometry, side: THREE.Side): THREE.InstancedMesh => { const m = new THREE.InstancedMesh(g, this.material, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.customDepthMaterial = depth; void side; return m; };
-    this.mesh = mk(this.geometry, THREE.FrontSide); this.pivot.add(this.mesh);
-    if (spec.sheets) { this.cloth = new ClothMesh(this.rig, spec.sheets(spec.dims), spec.balls?.(this.rig, spec.dims) ?? []); this.clothMesh = mk(this.cloth.geometry, THREE.FrontSide); this.pivot.add(this.clothMesh); } else { this.cloth = null; this.clothMesh = null; }
-    if (this.low) { const m = mk(this.low, THREE.FrontSide); m.layers.set(LAYER.SHADOW); m.receiveShadow = false; this.mesh.castShadow = false; this.lowMesh = m; this.pivot.add(m); }
-    this.flames = spec.flames ? new Flames(spec.flames) : null; if (this.flames) this.pivot.add(this.flames.mesh);
-    this.springs = spec.springs?.(this.rig) ?? []; this.object.add(this.pivot); this.object.layers.set(LAYER.OPAQUE);
+    const mk = (g: THREE.BufferGeometry): THREE.InstancedMesh => { const m = new THREE.InstancedMesh(g, this.material, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.customDepthMaterial = depth; m.name = 'hero ' + spec.id; return m; };
+    this.mesh = mk(this.geometry); this.pivot.add(this.mesh);
+    if (this.low) { const m = mk(this.low); m.layers.set(LAYER.SHADOW); m.receiveShadow = false; this.mesh.castShadow = false; this.lowMesh = m; this.pivot.add(m); }
+    const balls = (spec.balls ?? []).map((w) => ({ b: this.rig.index(w.bone), at: X(...w.at), r: w.r })); this.chains = (spec.chains ?? []).map((w) => new Chain(this.rig, w, w.wave || (w.hang ?? 0) > 0.3 ? balls : [])); this.object.add(this.pivot); this.object.layers.set(LAYER.OPAQUE);
     this.blinkT = 1 + (spec.id.length % 3);
   }
   setColor(col: THREE.ColorRepresentation): void { this.uniforms.uPlayer.value.set(col); }
   play(name: PerfName, dir = 0): void {
-    if (name === 'hit') { this.hitT = 0; this.hitDir = dir; this.flash = 1; this.kick(-1.2); if (this.perf && this.perf.name !== 'fidget') return; }
-    const s = this.spec.perf[name] ?? GENERIC[name]; if (!s) return; if (this.perf && (this.perf.name === 'q' || this.perf.name === 'r') && name !== 'q' && name !== 'r') return; this.perf = { name, t: 0, dur: s.dur };
+    const now = this.perf; if (name === 'startle') { this.startT = 0; this.startDir = dir; this.kick(1.6); if (now) return; }
+    const s = this.spec.perf[name] ?? GENERIC[name]; if (!s) return; if (now && (now.name === 'q' || now.name === 'r') && name !== 'q' && name !== 'r') return; if (now?.name === name && s.hold) return; this.perf = { name, t: 0, t0: -1, dur: s.dur };
   }
-  kick(v: number): void { this.sqV += v; }
+  /** ends a held performance */ stop(name: PerfName): void { if (this.perf?.name === name) { const s = this.spec.perf[name] ?? GENERIC[name]!; if (s.hold) this.perf = null; } }
+  kick(v: number): void { this.sq.v += v; }
+  /** the running performance passes second x in this very frame */ cue(x: number): boolean { return !!this.perf && this.perf.t0 < x && this.perf.t >= x; }
   get rootY(): number { return this.object.position.y; }
 
   update(dt: number, i: FigInput): void {
-    dt = Math.min(dt, 0.06); this.t += dt; const s = this.spec.style, D = this.d, k = this.pose;
+    dt = Math.min(Math.max(dt, 1e-5), 0.08); this.t += dt; const k = this.pose; this.want = null; this.wink = 0; this.gaze = null;
     // ---- state weights
-    this.mv = damp(this.mv, i.down ? 0 : i.moving, 13, dt); const mv = this.mv;
-    const wantAim = !i.down && !i.pouring && (i.hasTarget || i.shotAge < Math.min(0.5, i.shotPeriod)); this.aimW = damp(this.aimW, wantAim ? 1 : 0, wantAim ? 16 : 4.5, dt); if (i.shotAge < 0.05 && !i.down) this.aimW = Math.max(this.aimW, 0.9);
-    this.steadyW = damp(this.steadyW, i.steady && !i.down ? 1 : 0, 7, dt); this.dashW = damp(this.dashW, i.dash > 0 ? 1 : 0, i.dash > 0 ? 30 : 9, dt); this.pourW = damp(this.pourW, i.pouring ? 1 : 0, 9, dt);
-    this.idleT = mv > 0.15 || this.aimW > 0.4 || i.down || i.pouring ? 0 : this.idleT + dt; const aw = this.aimW;
+    this.mv = damp(this.mv, i.moving, 13, dt); const mv = this.mv;
+    const wantAim = !i.pouring && (i.hasTarget || i.shotAge < Math.min(0.5, i.shotPeriod)); this.aimW = damp(this.aimW, wantAim ? 1 : 0, wantAim ? 16 : 4.5, dt); if (i.shotAge < 0.05) this.aimW = Math.max(this.aimW, 0.9);
+    this.steadyW = damp(this.steadyW, i.steady ? 1 : 0, 7, dt); this.dashW = damp(this.dashW, i.dash > 0 ? 1 : 0, i.dash > 0 ? 34 : 10, dt); this.pourW = damp(this.pourW, i.pouring ? 1 : 0, 9, dt); this.freeW = damp(this.freeW, i.freeing ? 1 : 0, 9, dt);
+    this.idleT = mv > 0.15 || this.aimW > 0.4 || i.pouring || i.freeing ? 0 : this.idleT + dt; const aw = this.aimW;
     // ---- hips: face travel, compromise with the aim, back-pedal when shooting behind
     let hip = i.dir; const side = this.spec.weapon.kind === 'bow' ? 0.72 : 0.25;
-    if (aw > 0.25 && !i.down) {
-      if (mv > 0.2) { const dl = wrapAngle(i.aim - side * 0.7 - i.dir); if (Math.abs(dl) > (this.back ? 1.75 : 2.15)) this.back = true; else this.back = false; hip = this.back ? i.dir + Math.PI + wrapAngle(dl - Math.PI) * 0.45 : i.dir + dl * 0.42; } else { hip = i.aim - side; this.back = false; }
+    if (aw > 0.25) {
+      if (mv > 0.2) { const dl = wrapAngle(i.aim - side * 0.7 - i.dir); this.back = Math.abs(dl) > (this.back ? 1.75 : 2.15); hip = this.back ? i.dir + Math.PI + wrapAngle(dl - Math.PI) * 0.45 : i.dir + dl * 0.42; } else { hip = i.aim - side; this.back = false; }
     } else this.back = false;
     if (this.dashW > 0.5) hip = i.dir;
     if (!this.yawInit) { this.hipYaw = hip; this.yawInit = true; }
-    const turn = wrapAngle(hip - this.hipYaw), dy = turn * (1 - Math.exp(-(mv > 0.2 ? 15 : 9) * dt)); this.hipYaw = wrapAngle(this.hipYaw + dy); this.object.rotation.y = this.hipYaw; const yawRate = clamp(dy / Math.max(dt, 1e-3), -8, 8);
-    const md = wrapAngle(i.dir - this.hipYaw), mx = Math.sin(md), mz = Math.cos(md); let ar = wrapAngle(i.aim - this.hipYaw); if (ar - this.lastAimRel > Math.PI) ar -= TAU; else if (this.lastAimRel - ar > Math.PI) ar += TAU; if (Math.abs(ar) > 3.4) ar = wrapAngle(ar); this.lastAimRel = ar;
+    const turn = wrapAngle(hip - this.hipYaw), dy = turn * (1 - Math.exp(-(mv > 0.2 ? 15 : 9) * dt)); this.hipYaw = wrapAngle(this.hipYaw + dy); this.object.rotation.y = this.hipYaw; const yawRate = clamp(dy / dt, -8, 8);
+    const md = wrapAngle(i.dir - this.hipYaw), mx = Math.sin(md), mz = Math.cos(md); let ar = wrapAngle(i.aim - this.hipYaw); if (ar - this.lastAimRel > Math.PI) ar -= TAU; else if (this.lastAimRel - ar > Math.PI) ar += TAU; if (Math.abs(ar) > 3.4) ar = wrapAngle(ar); this.lastAimRel = ar; this.arNow = ar;
     // ---- base: idle + run
-    k.reset(); this.idlePose(k, i); if (mv > 0.01) { this.runPose(this.tmp.reset(), i, mx, mz, yawRate, dt); k.mix(this.tmp, smooth(0.05, 0.75, mv)); } else this.feet(k, i, dt, 1);
-    if (mv > 0.01) this.feet(this.tmp, i, dt, 0);
+    k.reset(); this.idlePose(k); if (mv > 0.01) { this.runPose(this.tmp.reset(), i, mx, mz, yawRate); k.mix(this.tmp, smooth(0.05, 0.75, mv)); } else this.feet(k, dt, 1);
+    if (mv > 0.01) this.feet(this.tmp, dt, 0);
     // ---- upper body aim
     if (aw > 0.01) { this.aimPose(this.aimP.copy(k), i, ar); k.mix(this.aimP, aw); }
     if (this.pourW > 0.01) { pourPose(this.aimP.copy(k), this.t); k.mix(this.aimP, this.pourW); }
+    if (this.freeW > 0.01) { freePose(this.aimP.copy(k), this.t); k.mix(this.aimP, this.freeW); }
     // ---- performances
-    if (this.perf) { const p = this.perf, sp = this.spec.perf[p.name] ?? GENERIC[p.name]!; p.t += dt; if (p.t >= p.dur) this.perf = null; else { this.arNow = ar; sp.run(this.per.copy(k), p.t, this); k.mix(this.per, env(p.t, p.dur, sp.in ?? 0.08, sp.out ?? 0.2)); } }
-    if (this.dashW > 0.01) { this.dashPose(this.per.copy(k), i); k.mix(this.per, this.dashW); }
-    this.hitT += dt; if (this.hitT < 0.5) { const h = ring(this.hitT, 2.6, 8), r = wrapAngle(this.hitDir - this.hipYaw); k.cp += -h * 0.32 * Math.cos(r); k.cr += h * 0.32 * Math.sin(r); k.np += -h * 0.45 * Math.cos(r); k.nr += h * 0.4 * Math.sin(r); k.hy -= 0.03 * Math.abs(h); k.bl = Math.max(k.bl, this.hitT < 0.22 ? 1 : 0); }
-    if (this.slopeF || this.slopeS) { const sl = 1 - 0.6 * this.dashW; k.cp += clamp(this.slopeF, -0.8, 0.8) * 0.34 * sl; k.hp += clamp(this.slopeF, -0.8, 0.8) * 0.12 * sl; k.cr += clamp(this.slopeS, -0.8, 0.8) * 0.22 * sl; k.hy -= Math.min(0.10, (Math.abs(this.slopeF) * 0.10 + Math.abs(this.slopeS) * 0.07)); }
-    // blink
-    this.blinkT -= dt; if (this.blinkT < 0) this.blinkT = 1.6 + 3 * Math.abs(Math.sin(this.t * 12.9898)); if (this.blinkT < 0.11 && !i.down) k.bl = Math.max(k.bl, Math.sin((this.blinkT / 0.11) * Math.PI));
-    // ---- figurine topple
-    this.topple(k, i, dt);
-    // ---- squash spring
-    this.sqV += (-(this.sq - 1) * 420 - this.sqV * 19) * dt; this.sq = clamp(this.sq + this.sqV * dt, 0.72, 1.3); const st = this.sq * (1 + this.dashW * 0.03), w = 1 / Math.sqrt(st);
-    this.pivot.scale.set(w, st, w); this.pivot.position.y = k.lift;
+    const pf = this.perf; if (pf) { const sp = this.spec.perf[pf.name] ?? GENERIC[pf.name]!; pf.t0 = pf.t || -1; pf.t += dt; if (pf.t >= pf.dur && !sp.hold) this.perf = null; else { sp.run(this.per.copy(k), pf.t, this); k.mix(this.per, sp.hold ? ease.io(clamp01(pf.t / (sp.in ?? 0.2))) : env(pf.t, pf.dur, sp.in ?? 0.08, sp.out ?? 0.2)); } }
+    if (this.dashW > 0.01) { this.dashPose(this.per.copy(k)); k.mix(this.per, this.dashW); }
+    // the Lamp is hit somewhere: a jump of the shoulders, a look over there
+    this.startT += dt; if (this.startT < 0.8) { const T = this.startT, h = ring(T, 2.0, 5.5) * smooth(0, 0.05, T), w = smooth(0, 0.08, T) * (1 - smooth(0.5, 0.8, T)); k.hy += 0.035 * h; k.lift += Math.max(0, Math.sin(clamp01(T / 0.24) * Math.PI)) * 0.05 * (1 - mv); k.cp -= 0.16 * h; k.np -= 0.10 * h; k.ny = lerp(k.ny, clamp(wrapAngle(this.startDir - this.hipYaw), -1.1, 1.1), w * 0.8 * (1 - 0.6 * aw)); k.er += 0.3 * w; k.el += 0.3 * w; }
+    if (this.slopeF || this.slopeS) { const sl = 1 - 0.6 * this.dashW; k.cp += clamp(this.slopeF, -0.8, 0.8) * 0.34 * sl; k.hp += clamp(this.slopeF, -0.8, 0.8) * 0.12 * sl; k.cr += clamp(this.slopeS, -0.8, 0.8) * 0.22 * sl; k.hy -= Math.min(0.10, Math.abs(this.slopeF) * 0.10 + Math.abs(this.slopeS) * 0.07); }
+    // ---- starts and stops: the body lags behind the feet, then overshoots
+    const v = i.dist / this.size / dt, acc = clamp((v - this.spd) * 0.10, -0.5, 0.5); this.spd = damp(this.spd, v, 11, dt); this.leanF.step(acc * mz, dt); this.leanS.step(acc * mx, dt); k.cp += this.leanF.x * 0.9; k.np -= this.leanF.x * 0.45; k.cr -= this.leanS.x * 0.8;
+    // ---- squash
+    const st = clamp(this.sq.step(1, dt), 0.72, 1.32) * (1 + this.dashW * 0.04), w = 1 / Math.sqrt(st); this.pivot.scale.set(w, st, w); this.pivot.position.y = k.lift;
     // ---- inertia frame
-    this.object.updateWorldMatrix(true, true); const W = this.pivot.matrixWorld; inv.copy(W).invert(); if (this.hasPrev) { this.frame.m.multiplyMatrices(inv, this.prev); old.copy(this.frame.m); this.frame.q.setFromRotationMatrix(old); const tr = Math.hypot(old.elements[12], old.elements[13], old.elements[14]); this.frame.teleport = tr > 1.6; } else this.frame.teleport = true;
+    this.object.updateWorldMatrix(true, true); const W = this.pivot.matrixWorld; inv.copy(W).invert(); if (this.hasPrev) { this.frame.m.multiplyMatrices(inv, this.prev); this.frame.q.setFromRotationMatrix(rot.extractRotation(this.frame.m)); const E = this.frame.m.elements; this.frame.teleport = Math.hypot(E[12], E[13], E[14]) > 1.6; } else this.frame.teleport = true;
     this.prev.copy(W); this.hasPrev = true;
-    down.set(0, -1, 0).transformDirection(inv); const uw = U.uWind.value, g = uw.z * (1.2 + uw.w * Math.sin(this.t * 1.3) * Math.sin(this.t * 0.37 + 2)); wind.set(uw.x, 0.1, uw.y).transformDirection(inv).multiplyScalar(g * 2.2);
-    if (this.frame.teleport) { this.lastPos.copy(this.object.position); this.rootVel.set(0, 0, 0); } else { a.subVectors(this.object.position, this.lastPos).divideScalar(Math.max(dt, 1e-3)); this.rootVel.lerp(a, 1 - Math.exp(-9 * dt)); this.lastPos.copy(this.object.position); }
-    this.solve(k, dt); this.spec.early?.(this, dt); this.onRigid?.(this, dt);
-    for (const s2 of this.springs) s2.update(this.rig, dt, this.frame, wind); this.spec.late?.(this, dt); this.flames?.update();
-    this.cloth?.update(dt, this.frame, down, wind); this.bones.put(this.rig, 0);
-    this.flash = Math.max(0, this.flash - dt * 5); const f = this.uniforms.uFx.value; f.x = this.flash * this.flash; f.y = this.ember; f.z = this.glow; const f2 = this.uniforms.uFx2.value; f2.x = this.baseShow; f2.y = damp(f2.y, i.shield > 0 ? 1 : 0, 6, dt); f2.z = this.soot; f2.w = this.rim; void s; void D;
+    down.set(0, -1, 0).transformDirection(inv); const uw = U.uWind.value, g = uw.z * (1.2 + uw.w * Math.sin(this.t * 1.3) * Math.sin(this.t * 0.37 + 2)); wind.set(uw.x, 0.1, uw.y).transformDirection(inv).multiplyScalar(g * 1.6);
+    if (this.frame.teleport) { this.lastPos.copy(this.object.position); this.rootVel.set(0, 0, 0); } else { a.subVectors(this.object.position, this.lastPos).divideScalar(dt); this.rootVel.lerp(a, 1 - Math.exp(-14 * dt)); this.lastPos.copy(this.object.position); }
+    this.solve(k); this.spec.early?.(this, dt); this.onRigid?.(this, dt);
+    const speed = this.rootVel.length() / this.size; for (const s of this.chains) s.update(this.rig, dt, this.frame, down, wind, speed); this.spec.late?.(this, dt); this.bones.put(this.rig, 0);
+    // ---- smear: only while the dash is on, against the direction of travel
+    const S = this.uniforms.uSmear.value; if (this.dashW > 0.02) { const l = -clamp(speed * 0.035, 0, 0.55) * smooth(0.25, 1, this.dashW), ph = i.dir - this.hipYaw; S.set(Math.sin(ph) * l, 0, Math.cos(ph) * l, 0); } else S.set(0, 0, 0, 0);
+    this.flash = Math.max(0, this.flash - dt * 6); const f = this.uniforms.uFx.value; f.x = this.flash * this.flash; f.y = this.ember; f.z = this.glow; this.faceStep(k, i, ar, dt);
   }
-  /** heads tip back a little: the audience sits above */ lookUp = 0.05;
+  /** heads tip back: the audience sits above */ lookUp = 0.05;
   arNow = 0; /** scratch state for specs */ readonly st: Record<string, number> = {};
+  private faceStep(k: Pose, i: FigInput, ar: number, dt: number): void {
+    const u = this.uniforms, want: Expression = this.faceLock ?? (this.startT < 0.55 ? 'surprised' : this.want ?? (i.dash > 0 ? 'determined' : i.pouring ? 'happy' : i.freeing ? 'effort' : this.aimW > 0.5 ? (i.steady || i.shotAge < 0.12 ? 'determined' : 'focused') : 'neutral'));
+    this.exprT += dt; if (want !== this.expr && this.exprT > 0.07) { this.expr = want; this.exprT = 0; } const x = EXPRESSIONS[this.expr];
+    this.bLift = damp(this.bLift, x.lift, 26, dt); this.bTilt = damp(this.bTilt, x.tilt, 26, dt); this.irisK = damp(this.irisK, x.iris, 22, dt); this.blushK = damp(this.blushK, x.blush, 6, dt);
+    // blinks are drawn: half shut, shut, half shut, each held for a moment
+    this.blinkT -= dt; if (this.blinkT < -0.15) this.blinkT = 1.8 + 2.8 * Math.abs(Math.sin(this.t * 12.9898)) - (Math.sin(this.t * 5.7) > 0.86 ? 1.75 : 0); let eye: number = EYE[x.eye]; const shut = eye >= EYE.closed && eye <= EYE.squeeze; const B = -this.blinkT;
+    if (!shut) { if (k.bl > 0.5) eye = EYE.closed; else if (B > 0 && this.exprT > 0.3) eye = B < 0.04 || B > 0.11 ? EYE.half : EYE.closed; else if (this.exprT < 0.045 && this.expr !== 'surprised') eye = EYE.half; }
+    u.uFaceA.value.set(this.wink === 1 ? EYE.happy : eye, this.wink === 2 ? EYE.happy : eye, MOUTH[x.mouth], this.blushK);
+    // where the eyes go: at the target, at whatever the head turns to, or here and there in quick little jumps
+    this.gT -= dt; if (this.gT < 0) { this.gT = 0.7 + 1.9 * Math.abs(Math.sin(this.t * 7.13)); this.gX = Math.sin(this.t * 3.7) * (Math.sin(this.t * 1.9) > 0.1 ? 0.9 : 0.15); this.gY = Math.sin(this.t * 2.3) * 0.45; }
+    const tx = this.gaze ? this.gaze[0] : this.aimW > 0.5 ? clamp((ar - k.ny) * 1.6, -1, 1) : this.gX, ty = this.gaze ? this.gaze[1] : this.aimW > 0.5 ? 0 : this.gY; this.gx = damp(this.gx, tx, 38, dt); this.gy = damp(this.gy, ty, 38, dt);
+    u.uFaceB.value.set(this.gx * 0.011, this.gy * 0.009, this.bLift, this.bTilt); u.uFaceC.value.w = this.irisK;
+  }
 
   // ---- clips -----------------------------------------------------------------------------------------------------
-  private idlePose(p: Pose, i: FigInput): void {
+  private idlePose(p: Pose): void {
     const t = this.t, st = this.spec.style, br = Math.sin(t * 1.9), sw = Math.sin(t * 0.62);
-    p.hx = sw * 0.022 * st.sway; p.hy = -0.012 + br * 0.004; p.hr = -sw * 0.035 * st.sway; p.cr = sw * 0.03 * st.sway; p.cp = 0.02 + br * 0.018; p.cy = Math.sin(t * 0.41) * 0.06; p.nr = -sw * 0.05; p.np = -br * 0.012;
+    p.hx = sw * 0.020 * st.sway; p.hy = -0.012 + br * 0.005; p.hr = -sw * 0.035 * st.sway; p.cr = sw * 0.03 * st.sway; p.cp = 0.01 + br * 0.022; p.cy = Math.sin(t * 0.41) * 0.06; p.nr = -sw * 0.05; p.np = -br * 0.016;
     const lk = Math.sin(t * 0.33) * Math.sin(t * 0.71 + 1.3); p.ny = clamp(lk * 1.4, -0.6, 0.6) * 0.8; p.flw = 0.22; p.frw = -0.22; p.uy = p.cy;
-    this.spec.idle(p, this.idleT, this); void i;
+    this.spec.idle(p, this.idleT, this);
   }
   /** Idle feet stay where they are in the world until the body has turned or drifted too far; then they step. blend=0 just re-seeds them. */
-  private feet(p: Pose, i: FigInput, dt: number, blend: number): void {
-    const st = this.spec.style, D = this.d, sn = Math.sin(this.hipYaw), cs = Math.cos(this.hipYaw), ox = this.object.position.x / this.size, oz = this.object.position.z / this.size, stag = lerp(0.02, 0.09, this.aimW), wide = st.stance - D.hipW + this.steadyW * 0.05;
+  private feet(p: Pose, dt: number, blend: number): void {
+    const st = this.spec.style, D = this.d, sn = Math.sin(this.hipYaw), cs = Math.cos(this.hipYaw), ox = this.object.position.x / this.size, oz = this.object.position.z / this.size, stag = lerp(0.02, 0.09, this.aimW);
     for (let s = 0; s < 2; s++) {
       const f = this.foot[s], sg = s ? -1 : 1, lx = sg * st.stance + sg * this.steadyW * 0.05, lz = sg * stag, wx = ox + lx * cs + lz * sn, wz = oz - lx * sn + lz * cs;
-      if (!this.feetLive || !blend || this.frame.teleport || i.down) { f.x = f.fx = wx; f.z = f.fz = wz; f.yaw = f.fy = this.hipYaw; f.t = 1; if (!blend) continue; }
+      if (!this.feetLive || !blend || this.frame.teleport) { f.x = f.fx = wx; f.z = f.fz = wz; f.yaw = f.fy = this.hipYaw; f.t = 1; if (!blend) continue; }
       const err = Math.hypot(wx - f.x, wz - f.z) + Math.abs(wrapAngle(this.hipYaw - f.yaw)) * 0.16, o = this.foot[1 - s];
       if (f.t >= 1 && o.t >= 0.75 && err > 0.075) { f.t = 0; f.fx = f.x; f.fz = f.z; f.fy = f.yaw; }
       let up = 0; if (f.t < 1) { f.t = Math.min(1, f.t + dt / 0.17); const u = ease.io(f.t); f.x = lerp(f.fx, wx, u); f.z = lerp(f.fz, wz, u); f.yaw = f.fy + wrapAngle(this.hipYaw - f.fy) * u; up = Math.sin(f.t * Math.PI) * 0.07; if (f.t >= 1) this.onStep?.(f.x * this.size, f.z * this.size, sg, 0.25); }
       const dx = f.x - ox, dz = f.z - oz, X0 = dx * cs - dz * sn - sg * D.hipW, Z0 = dx * sn + dz * cs, yw = clamp(wrapAngle(f.yaw - this.hipYaw), -0.9, 0.9) + sg * 0.25;
-      if (s) { p.frx = X0; p.frz = Z0; p.fry = up; p.frp = up * 3; p.frw = yw; } else { p.flx = X0; p.flz = Z0; p.fly = up; p.flp = up * 3; p.flw = yw; }
+      if (s) { p.frx += X0; p.frz += Z0; p.fry += up; p.frp += up * 3; p.frw = yw; } else { p.flx += X0; p.flz += Z0; p.fly += up; p.flp += up * 3; p.flw = yw; }
     }
-    this.feetLive = blend > 0; void wide;
+    this.feetLive = blend > 0;
   }
-  private runPose(p: Pose, i: FigInput, mx: number, mz: number, yawRate: number, dt: number): void {
-    const s = this.spec.style, sp = clamp(i.moving, 0.25, 1), L = s.cycle * lerp(0.55, 1, sp), S = s.stride * lerp(0.7, 1, sp), duty = S / L; this.phase = (this.phase + i.dist / this.size / L) % 1; void dt;
+  private runPose(p: Pose, i: FigInput, mx: number, mz: number, yawRate: number): void {
+    const s = this.spec.style, sp = clamp(i.moving, 0.25, 1), L = s.cycle * lerp(0.55, 1, sp), S = s.stride * lerp(0.7, 1, sp), duty = S / L; this.phase = (this.phase + i.dist / this.size / L) % 1;
     const ph = this.phase, tw = Math.cos(ph * TAU), lim = s.limp ?? 0;
     for (let k = 0; k < 2; k++) {
       const sg = k ? -1 : 1, f = (ph + k * 0.5) % 1; let along: number, up = 0, pit = 0;
       if (f < duty) { const u = f / duty; along = S * (0.5 - u); pit = lerp(-0.28, 0, clamp01(u * 5)) + smooth(0.55, 1, u) * 0.75; up = smooth(0.7, 1, u) * 0.03; }
-      else { const u = (f - duty) / (1 - duty), v = ease.io(u); along = S * lerp(-0.5, 0.5, v) + Math.sin(u * Math.PI) * 0.03; up = s.lift * (Math.sin(Math.PI * Math.pow(u, 0.72)) + 0.35 * Math.sin(TAU * u) * 0.5); if (k === 1 && lim) up *= 1 - lim; pit = lerp(0.9, -0.3, smooth(0, 0.95, u)) * (1 - 0.15 * u); }
+      else { const u = (f - duty) / (1 - duty), v = ease.io(u); along = S * lerp(-0.5, 0.5, v) - Math.sin(u * Math.PI) * 0.05 * (1 - u) + Math.sin(u * Math.PI) * 0.06 * u; up = s.lift * (Math.sin(Math.PI * Math.pow(u, 0.72)) + 0.35 * Math.sin(TAU * u) * 0.5); if (k === 1 && lim) up *= 1 - lim; pit = lerp(1.15, -0.3, smooth(0, 0.95, u)) * (1 - 0.15 * u); }
       const st = f < duty; if (st && !this.wasStance[k] && this.mv > 0.4) { const sn = Math.sin(this.hipYaw), cs = Math.cos(this.hipYaw), lx = sg * this.d.hipW * s.width + mx * along, lz = mz * along; this.onStep?.(this.object.position.x + (lx * cs + lz * sn) * this.size, this.object.position.z + (lz * cs - lx * sn) * this.size, sg, sp); } this.wasStance[k] = st;
-      const fx = mx * along + sg * this.d.hipW * (s.width - 1), fz = mz * along; if (k) { p.frx = fx; p.frz = fz; p.fry = up; p.frp = pit * mz; p.frw = clamp(Math.asin(clamp(mx, -1, 1)) * (mz < 0 ? -1 : 1), -0.7, 0.7) - 0.05; } else { p.flx = fx; p.flz = fz; p.fly = up; p.flp = pit * mz; p.flw = clamp(Math.asin(clamp(mx, -1, 1)) * (mz < 0 ? -1 : 1), -0.7, 0.7) + 0.05; }
+      const fx = mx * along + sg * this.d.hipW * (s.width - 1), fz = mz * along, yw = clamp(Math.asin(clamp(mx, -1, 1)) * (mz < 0 ? -1 : 1), -0.7, 0.7) + sg * 0.05; if (k) { p.frx = fx; p.frz = fz; p.fry = up; p.frp = pit * mz; p.frw = yw; } else { p.flx = fx; p.flz = fz; p.fly = up; p.flp = pit * mz; p.flw = yw; }
     }
     // body rides the legs: lowest just after contact, floating in the air phase
-    const bob = -Math.cos((ph - duty * 0.55) * 2 * TAU); p.hy = bob * s.bounce - 0.035 * sp + (lim ? -lim * 0.05 * Math.max(0, Math.cos((ph - 0.5) * TAU)) : 0); p.hx = -tw * 0.018 * s.sway; p.hr = tw * 0.06 * s.sway; p.hyw = tw * 0.16 * mz; p.hp = s.lean * 0.5 * mz;
-    p.cp = s.lean * mz + 0.03 * bob; p.cr = -s.lean * mx * 0.8 - tw * 0.05 * s.sway - clamp(yawRate, -6, 6) * 0.045; p.cy = -tw * 0.24 * mz; p.np = -s.lean * 0.25 - 0.05 * bob; p.ny = clamp(yawRate * 0.06, -0.35, 0.35); p.nr = -clamp(yawRate, -6, 6) * 0.03 + tw * 0.03;
+    const bob = -Math.cos((ph - duty * 0.55) * 2 * TAU); p.hy = bob * s.bounce - 0.035 * sp + (lim ? -lim * 0.05 * Math.max(0, Math.cos((ph - 0.5) * TAU)) : 0); p.lift = Math.max(0, bob) * s.bounce * 0.5; p.hx = -tw * 0.018 * s.sway; p.hr = tw * 0.06 * s.sway; p.hyw = tw * 0.18 * mz; p.hp = s.lean * 0.5 * mz;
+    p.cp = s.lean * mz + 0.045 * bob; p.cr = -s.lean * mx * 0.8 - tw * 0.05 * s.sway - clamp(yawRate, -6, 6) * 0.05; p.cy = -tw * 0.26 * mz; p.np = -s.lean * 0.45 - 0.07 * bob; p.ny = clamp(yawRate * 0.06, -0.35, 0.35); p.nr = -clamp(yawRate, -6, 6) * 0.03 + tw * 0.03;
     p.uy = p.cy; p.g0 = ph; p.lz = -0.15 - tw * 0.55; p.ly = -0.72; p.lx = 0.42; p.rz = -0.15 + tw * 0.6; p.ry = -0.66 + Math.abs(tw) * 0.14; p.rx = -0.40; p.lb = 1; this.spec.carry(p, this.t, this);
   }
-  /** Draw – hold – release, driven only by the age of the last shot so it can never drift from the sim. */
+  /** Draw – hold – release, driven only by the age of the last shot so it can never drift from the rules. */
   private aimPose(p: Pose, i: FigInput, ar: number): void {
     const cross = this.spec.weapon.kind === 'crossbow', T = Math.max(0.16, i.shotPeriod), age = i.shotAge, u = clamp(age / T, 0, 1.4), sd = this.steadyW, idleish = age > T + 0.6 && !i.hasTarget ? 1 : 0;
-    p.uy = ar; p.lb = 1; const rec = age < 0.4 ? ring(age, 3.2, 11) * smooth(0, 0.02, age) : 0;
+    p.uy = ar; p.lb = 1; const rec = age < 0.45 ? ring(age, 2.9, 9) * smooth(0, 0.02, age) : 0;
     if (!cross) {
       const twist = 0.92; p.cy = ar - twist; p.cp += 0.03 + sd * 0.05; p.cr += 0.04; p.ny = ar - 0.10 - sd * 0.03; p.np = 0.04 + sd * 0.03; p.nr = 0.16 + sd * 0.05;
-      const hold = 1 - idleish, reach = track([0, 0], [0.10, 0.16, 'out'], [0.34, 1], [0.46, 1])(u), nock = smooth(0.46, 0.62, u), dr = ease.io(smooth(0.60, 0.94, u)) * hold;
+      const hold = 1 - idleish, reach = track4(u, 0.10, 0.16, 0.34), nock = smooth(0.46, 0.62, u), dr = ease.io(smooth(0.60, 0.94, u)) * hold;
       p.dr = u < 0.10 ? ring(age, 9, 14) * -0.10 : dr; p.ar = u < 0.40 ? 0 : smooth(0.40, 0.46, u); p.rn = u < 0.02 ? 1 - u * 50 : nock;
       // release: hand flicks back past the ear, then a round arc down to the quiver at the right hip and up to the string
-      const Q = this.spec.weapon.reach ?? DEF_REACH; p.rx = lerp(lerp(-0.42, -0.95, smooth(0, 0.12, u)), Q[0], reach); p.ry = lerp(0.10 + 0.22 * Math.sin(clamp01(u / 0.2) * Math.PI), Q[1], reach); p.rz = lerp(-0.45, Q[2], reach);
+      const Q = this.spec.weapon.reach ?? DEF_REACH; p.rx = lerp(lerp(-0.42, -1.02, smooth(0, 0.10, u)), Q[0], reach); p.ry = lerp(0.10 + 0.26 * Math.sin(clamp01(u / 0.2) * Math.PI), Q[1], reach); p.rz = lerp(-0.50, Q[2], reach);
       const br = smooth(0.46, 0.60, u); p.rx = lerp(p.rx, -0.30, br); p.ry = lerp(p.ry, -0.1 + 0.3 * Math.sin(br * Math.PI), br); p.rz = lerp(p.rz, 0.45, br);
-      const ext = lerp(1.02, 1.2, Math.max(p.dr, 0)); p.bx = -0.10; p.by = -0.02 - rec * 0.05 + (1 - smooth(0.4, 0.75, u)) * -0.10; p.bz = ext + rec * 0.05; p.bp = rec * 0.34; p.bw = 0; p.br = 0.62 + sd * -0.04 + rec * 0.10; p.er = lerp(0.55, 1, dr); p.el = 0.35;
-      p.cp += -0.05 * dr + rec * 0.07; p.hy += -0.012 * dr - sd * 0.055; p.hz += -0.015 * dr; if (dr > 0.98 && !i.hasTarget) p.by += Math.sin(this.t * 9) * 0.004;
+      const ext = lerp(1.02, 1.2, Math.max(p.dr, 0)); p.bx = -0.10; p.by = -0.02 - rec * 0.06 + (1 - smooth(0.4, 0.75, u)) * -0.10; p.bz = ext + rec * 0.07; p.bp = rec * 0.42; p.bw = 0; p.br = 0.62 + sd * -0.04 + rec * 0.14; p.er = lerp(0.55, 1, dr); p.el = 0.35;
+      p.cp += -0.07 * dr + rec * 0.10; p.hy += -0.018 * dr - sd * 0.060; p.hz += -0.020 * dr + rec * 0.012; if (sd > 0.5) { p.flz += 0.05 * sd; p.frz -= 0.06 * sd; }
     } else {
-      p.cy = ar - 0.34; p.ny = ar - 0.04; p.cp += 0.06 + sd * 0.06 - rec * 0.22; p.np = 0.06 + sd * 0.05; p.nr = -0.12 - sd * 0.06;
+      p.cy = ar - 0.34; p.ny = ar - 0.04; p.cp += 0.06 + sd * 0.06 - rec * 0.26; p.np = 0.06 + sd * 0.05; p.nr = -0.12 - sd * 0.06;
       const lo = smooth(0.14, 0.32, u) * (1 - smooth(0.68, 0.86, u)) * (1 - idleish), pull = smooth(0.34, 0.62, u); p.rn = 1; p.lb = 1; p.er = 0.35 + lo * 0.5; p.el = 0.1;
-      p.dr = age < 0.03 ? 1 - age / 0.03 : pull; p.ar = smooth(0.66, 0.72, u); p.bx = lerp(-0.22, -0.02, lo); p.by = lerp(-0.10, -0.62, lo) + rec * 0.05; p.bz = lerp(0.62, 0.52, lo) - Math.max(0, rec) * 0.26; p.bp = lerp(0, 0.62, lo) - Math.max(0, rec) * 0.30; p.bw = 0; p.br = lerp(0, 0.10, lo); p.g1 = lo * pull; p.g0 = lo;
-      p.cp += lo * 0.16 - Math.sin(clamp01((u - 0.34) / 0.28) * Math.PI) * 0.12 * lo; p.np += lo * 0.28; p.hy -= lo * 0.03 + sd * 0.05; p.hz -= Math.max(0, rec) * 0.03;
+      p.dr = age < 0.03 ? 1 - age / 0.03 : pull; p.ar = smooth(0.66, 0.72, u); p.bx = lerp(-0.22, -0.02, lo); p.by = lerp(-0.10, -0.62, lo) + rec * 0.07; p.bz = lerp(0.62, 0.52, lo) - Math.max(0, rec) * 0.30; p.bp = lerp(0, 0.62, lo) - Math.max(0, rec) * 0.36; p.bw = 0; p.br = lerp(0, 0.10, lo); p.g1 = lo * pull; p.g0 = lo;
+      p.cp += lo * 0.16 - Math.sin(clamp01((u - 0.34) / 0.28) * Math.PI) * 0.14 * lo; p.np += lo * 0.28; p.hy -= lo * 0.03 + sd * 0.05; p.hz -= Math.max(0, rec) * 0.045;
     }
     p.up = 0.02;
   }
-  private dashPose(p: Pose, i: FigInput): void { p.cp = 0.95; p.hp = 0.6; p.np = 0.15; p.cy = 0; p.ny = 0; p.hy = -0.10; p.hz = 0.02; p.uy = 0; p.lb = 1; p.bx = 0.75; p.by = -0.35; p.bz = -0.75; p.bp = -1.2; p.br = 0.3; p.rn = 0; p.rx = -0.55; p.ry = -0.35; p.rz = -0.8; p.flz = -0.34; p.fly = 0.18; p.flp = 1.2; p.frz = 0.26; p.fry = 0.14; p.frp = -0.2; p.ar = 0; p.dr = 0; void i; }
-  /** Defeat: the hero turns back into a figurine on its base, wobbles, topples, bounces. Revive runs it backwards with a hop. */
-  private topple(p: Pose, i: FigInput, dt: number): void {
-    if (i.down && this.downT < 0) { this.downT = 0; this.upT = 9; this.toppleSide = Math.sin(this.t * 7) > 0 ? 1 : -1; this.perf = null; } else if (!i.down && this.downT >= 0) { this.downT = -1; this.upT = 0; this.kick(2.4); }
-    if (this.downT >= 0) {
-      this.downT += dt; const t = this.downT, w = ease.io(clamp01(t / 0.14)); this.per.reset(); figurine(this.per); p.mix(this.per, w); this.baseShow = Math.max(this.baseShow, ease.back(clamp01(t / 0.22)));
-      // rim wobble, then fall with two bounces
-      let an = 0; const t0 = 0.75; if (t < t0) an = Math.sin(t * 13) * 0.10 * smooth(0.05, 0.6, t) * (1 + t); else { const u = t - t0, F = Math.PI / 2 + 0.05; const f1 = 0.36; an = u < f1 ? lerp(0.07, F, (u / f1) ** 2.4) : F - Math.abs(Math.sin(((u - f1) / 0.26) * Math.PI)) * 0.20 * Math.exp(-(u - f1) * 5.2); if (u >= f1 && u - dt < f1) this.kick(-1.5); }
-      const wig = i.revive > 0 ? Math.sin(this.t * 26) * 0.05 * i.revive : 0, ang = (an + wig) * this.toppleSide, R = 0.34; this.pivot.rotation.z = -ang; const sg = Math.sign(ang) || 1; this.pivot.position.x = sg * R * (1 - Math.cos(ang)); p.lift += Math.abs(Math.sin(ang)) * R; this.pivot.rotation.y = 0; p.bl = 0;
-    } else {
-      if (this.upT < 1) { this.upT += dt; const u = clamp01(this.upT / 0.42), ang = (Math.PI / 2) * (1 - ease.back(u)) * this.toppleSide, R = 0.34; this.pivot.rotation.z = -ang; this.pivot.position.x = (Math.sign(ang) || 1) * R * (1 - Math.cos(ang)); p.lift += Math.abs(Math.sin(ang)) * R + Math.sin(u * Math.PI) * 0.45; this.per.reset(); figurine(this.per); p.mix(this.per, 1 - smooth(0.7, 1, this.upT / 0.6)); if (this.upT >= 0.42 && this.upT - dt < 0.42) { this.kick(-2.6); } this.baseShow = 1 - ease.io(clamp01((this.upT - 0.42) / 0.3)); }
-      else { this.pivot.rotation.z = 0; this.pivot.position.x = 0; this.baseShow = 0; }
-    }
-  }
+  private dashPose(p: Pose): void { p.cp = 0.98; p.hp = 0.6; p.np = -0.30; p.cy = 0; p.ny = 0; p.nr = 0; p.hy = -0.10; p.hz = 0.02; p.uy = 0; p.lb = 1; p.bx = 0.75; p.by = -0.35; p.bz = -0.75; p.bp = -1.2; p.br = 0.3; p.rn = 0; p.rx = -0.55; p.ry = -0.35; p.rz = -0.9; p.flz = -0.40; p.fly = 0.16; p.flp = 1.3; p.frz = 0.28; p.fry = 0.10; p.frp = -0.2; p.ar = 0; p.dr = 0; }
 
   // ---- solver ------------------------------------------------------------------------------------------------------
-  private solve(p: Pose, dt: number): void {
-    const r = this.rig, B = this.bi, D = this.d, A = D.armU + D.armL, W = this.spec.weapon; void dt;
+  private solve(p: Pose): void {
+    const r = this.rig, B = this.bi, D = this.d, A = D.armU + D.armL, W = this.spec.weapon;
     r.set(B.fig, a.set(0, 0, 0), I);
     r.set(B.hips, a.set(p.hx, D.hipY + p.hy, p.hz), qE(q, p.hp, p.hyw + p.spin, p.hr));
     r.anchor(B.chest, a); r.set(B.chest, a, qE(q, p.cp, p.cy + p.spin, p.cr)); r.anchor(B.head, a); r.set(B.head, a, qE(q, p.np - this.lookUp, p.ny + p.spin, p.nr));
-    r.anchor(B.eyes, a); r.set(B.eyes, a, r.quat[B.head], sc.set(1, lerp(1, 0.1, clamp01(p.bl)), 1)); this.headTop.set(0, D.headY + D.headR, 0).applyMatrix4(r.world[B.head]);
+    this.headTop.set(0, D.topY, 0).applyMatrix4(r.world[B.head]);
     // upper frame
     sh.set(0, D.shoulderY - D.waistY, 0).applyMatrix4(r.world[B.chest]); qE(qu, -p.up, p.uy + p.spin, 0);
     a.set(p.bx * A, p.by * A, p.bz * A).applyQuaternion(qu).add(sh); qE(qb, p.bp, p.bw, p.br).premultiply(qu); r.set(B.bow, a, qb);
     // string & limbs
     const cross = W.kind === 'crossbow', bend = p.dr * W.bend; if (cross) { r.fk(B.limbU, 0, bend, 0); r.fk(B.limbL, 0, -bend, 0); } else { r.fk(B.limbU, -bend, 0, 0); r.fk(B.limbL, bend, 0, 0); }
-    const lim = W.limbAt, bw = r.world[B.bow]; const lz = W.limbZ ?? 0; if (cross) { tU.set(W.tipU[0] - lim, 0, W.tipU[2] - lz); tL.set(W.tipL[0] + lim, 0, W.tipL[2] - lz); } else { tU.set(W.tipU[0], W.tipU[1] - lim, W.tipU[2] - lz); tL.set(W.tipL[0], W.tipL[1] + lim, W.tipL[2] - lz); }
+    const lim = W.limbAt, bw = r.world[B.bow], lz = W.limbZ ?? 0; if (cross) { tU.set(W.tipU[0] - lim, 0, W.tipU[2] - lz); tL.set(W.tipL[0] + lim, 0, W.tipL[2] - lz); } else { tU.set(W.tipU[0], W.tipU[1] - lim, W.tipU[2] - lz); tL.set(W.tipL[0], W.tipL[1] + lim, W.tipL[2] - lz); }
     tU.applyMatrix4(r.world[B.limbU]); tL.applyMatrix4(r.world[B.limbL]); nk.set(0, cross ? W.tipU[1] : 0, cross ? W.brace - p.dr * W.draw : -W.brace - p.dr * W.draw).applyMatrix4(bw);
     r.span(B.strU, tU, nk); r.span(B.strL, tL, nk);
-    if (p.ar > 0.02) { if (p.rn > 0.3 || cross) c.copy(nk); r.set(B.arrow, c, r.quat[B.bow], sc.setScalar(p.ar)); this.arrowTip.set(0, 0, 0.6).applyMatrix4(r.world[B.arrow]); } else { r.hide(B.arrow); this.arrowTip.set(0, -99, 0); }
+    if (p.ar > 0.02) { if (p.rn > 0.3 || cross) c.copy(nk); r.set(B.arrow, c, r.quat[B.bow], sc.setScalar(p.ar)); this.arrowTip.set(0, 0, W.len ?? 0.55).applyMatrix4(r.world[B.arrow]); } else { r.hide(B.arrow); this.arrowTip.set(0, -99, 0); }
     // arms
     const tl = b; if (cross) tl.set(...W.fore!).applyMatrix4(bw); else tl.copy(r.pos[B.bow]); if (p.lb < 1) { a.set(p.lx * A, p.ly * A, p.lz * A).applyQuaternion(qu).add(sh); tl.lerp(a, 1 - p.lb); }
     pole.set(lerp(0.55, 0.9, p.el), lerp(-0.75, 0.35, p.el), -0.55).applyQuaternion(r.quat[B.chest]); r.anchor(B.armUL, sh); r.limb(B.armUL, B.armLL, sh, tl, D.armU, D.armL, pole, -1, endL); r.fk(B.handL);
@@ -264,31 +264,37 @@ export class HeroFigure {
     pole.set(-lerp(0.55, 0.85, p.er), lerp(-0.75, 0.42, p.er), lerp(-0.55, -0.6, p.er)).applyQuaternion(r.quat[B.chest]); r.anchor(B.armUR, sh); r.limb(B.armUR, B.armLR, sh, a, D.armU, D.armL, pole, -1, endR); r.fk(B.handR);
     if (p.ar > 0.02 && p.rn <= 0.3 && !cross) { qE(q, 0.35, 0, 0).premultiply(qu); r.set(B.arrow, endR, q, sc.setScalar(p.ar)); }
     // legs
-    const G = this.ground; const cs = Math.cos(this.hipYaw), sn = Math.sin(this.hipYaw), ox = this.object.position.x / this.size, oz = this.object.position.z / this.size, sp = p.spin, cS = Math.cos(sp), sS = Math.sin(sp);
+    const G = this.ground, cs = Math.cos(this.hipYaw), sn = Math.sin(this.hipYaw), ox = this.object.position.x / this.size, oz = this.object.position.z / this.size, sp = p.spin, cS = Math.cos(sp), sS = Math.sin(sp);
     for (let k = 0; k < 2; k++) {
       const sg = k ? -1 : 1; let fx = sg * D.hipW + (k ? p.frx : p.flx), fz = k ? p.frz : p.flz; if (sp) { const t = fx * cS + fz * sS; fz = -fx * sS + fz * cS; fx = t; } const fy = D.ankleY + (k ? p.fry : p.fly), pit = k ? p.frp : p.flp, yw = (k ? p.frw : p.flw) + sp;
       let gy = 0; if (G) gy = clamp(G((ox + fx * cs + fz * sn) * this.size, (oz - fx * sn + fz * cs) * this.size) / this.size, -0.32, 0.32);
-      const pi = Math.max(0, pit) * 0.10; a.set(fx, fy + gy + pi, fz); const U_ = k ? B.legUR : B.legUL, L_ = k ? B.legLR : B.legLL, F_ = k ? B.footR : B.footL; pole.set(Math.sin(yw) * 0.6 + sg * 0.12, 0.1, 1).applyQuaternion(r.quat[B.hips]); r.anchor(U_, sh); r.limb(U_, L_, sh, a, D.legU, D.legL, pole, 1, c); r.set(F_, c, qE(q, pit, yw, 0));
+      a.set(fx, fy + gy + Math.max(0, pit) * 0.10, fz); const U_ = k ? B.legUR : B.legUL, L_ = k ? B.legLR : B.legLL, F_ = k ? B.footR : B.footL; pole.set(Math.sin(yw) * 0.6 + sg * 0.12, 0.1, 1).applyQuaternion(r.quat[B.hips]); r.anchor(U_, sh); r.limb(U_, L_, sh, a, D.legU, D.legL, pole, 1, c); r.set(F_, c, qE(q, pit, yw, 0));
     }
-    // base & props
-    const bs = Math.max(this.baseShow, 0); if (bs > 0.02) r.set(B.base, a.set(0, 0, 0), I, sc.set(bs, Math.min(1, bs), bs)); else r.hide(B.base);
+    // props
     if (p.pu > 0.02) { qE(q, 0.2, 0, p.pt).premultiply(qu); r.set(B.purse, endR, q, sc.setScalar(p.pu)); a.set(-0.075, 0.03, 0).applyMatrix4(r.world[B.purse]); for (let k = 0; k < 3; k++) { const u = (this.t * 1.9 + k / 3) % 1, bi = B.coin0 + k; if (p.pt > 1.2 && p.pu > 0.8) { b.copy(a); b.y -= u * u * 0.95; b.x += (k - 1) * 0.02 - u * 0.06; if (b.y < 0.02) r.hide(bi); else r.set(bi, b, qE(q, u * 9 + k, k, u * 5), sc.setScalar(smooth(0, 0.1, u))); } else r.hide(bi); } } else { r.hide(B.purse); r.hide(B.coin0); r.hide(B.coin1); r.hide(B.coin2); }
     if (p.hm > 0.02) r.set(B.hammer, endR, r.quat[B.armLR], sc.setScalar(p.hm)); else r.hide(B.hammer);
   }
   /** ground rise per unit walked forward / to the figure's left: leans into hills */ slopeF = 0; slopeS = 0;
-  /** relative ground sampler (set by the view each frame) */
+  /** relative ground sampler (set by the view) */
   ground: ((x: number, z: number) => number) | null = null;
-  dispose(): void { this.bones.tex.dispose(); this.material.dispose(); this.cloth?.geometry.dispose(); this.flames?.dispose(); this.mesh.dispose(); this.lowMesh?.dispose(); this.clothMesh?.dispose(); }
+  dispose(): void { this.bones.tex.dispose(); this.material.dispose(); (this.mesh.customDepthMaterial as THREE.Material | undefined)?.dispose(); this.mesh.dispose(); this.lowMesh?.dispose(); }
 }
-/** Straight-backed museum pose. */
-function figurine(p: Pose): void { p.flw = 0.3; p.frw = -0.3; p.lb = 1; p.bx = 0.75; p.by = -0.62; p.bz = 0.22; p.br = -0.06; p.rx = -0.5; p.ry = -0.8; p.rz = 0.12; }
-function pourPose(p: Pose, t: number): void { p.cp = 0.30; p.np = 0.34; p.ny = -0.1; p.cy = 0.2; p.uy = 0; p.hy -= 0.05; p.rn = 0; p.rx = -0.22; p.ry = 0.02 + Math.sin(t * 11) * 0.03; p.rz = 0.82; p.er = 0.9; p.pu = 1; p.pt = 1.95 + Math.sin(t * 13) * 0.22; p.ar = 0; p.dr = 0; p.bx = 0.75; p.by = -0.6; p.bz = 0; }
+const rot = new THREE.Matrix4();
+/** 0 until a, eases out to v at b … 1 at c */
+const track4 = (u: number, b_: number, v: number, c_: number): number => (u <= 0 ? 0 : u < b_ ? v * ease.out(u / b_) : u < c_ ? lerp(v, 1, ease.io((u - b_) / (c_ - b_))) : 1);
+function pourPose(p: Pose, t: number): void { p.cp = 0.30; p.np = 0.30; p.ny = -0.1; p.cy = 0.2; p.uy = 0; p.hy -= 0.05; p.rn = 0; p.rx = -0.22; p.ry = 0.02 + Math.sin(t * 11) * 0.03; p.rz = 0.82; p.er = 0.9; p.pu = 1; p.pt = 1.95 + Math.sin(t * 13) * 0.22; p.ar = 0; p.dr = 0; p.bx = 0.75; p.by = -0.6; p.bz = 0; }
+/** both hands on the thing, shaking it */
+function freePose(p: Pose, t: number): void { const s = Math.sin(t * 24); p.cp = 0.42 + s * 0.05; p.np = -0.10; p.cy = 0; p.ny = 0; p.uy = 0; p.hy -= 0.09; p.hz = 0.03; p.rn = 0; p.rx = -0.30; p.ry = 0.02 + s * 0.05; p.rz = 0.88; p.er = 0.7; p.bx = 0.75; p.by = -0.45; p.bz = -0.35; p.bp = 0.9; p.ar = p.dr = 0; p.flz += 0.10; p.frz -= 0.12; p.nr = s * 0.06; }
 
 const hm = track([0, 0], [0.16, 1, 'out'], [0.25, -0.35, 'in'], [0.42, 0.95, 'out'], [0.51, -0.35, 'in'], [0.69, 1.1, 'out'], [0.78, -0.4, 'in'], [1, 0.1]);
 const ch = track([0, 0], [0.14, -1, 'out'], [0.42, 1.6, 'out'], [0.72, -0.7, 'in'], [0.82, -0.2], [1.1, 1.1, 'out'], [1.36, -0.5, 'in'], [1.6, 0]);
-const GENERIC: Partial<Record<PerfName, { dur: number; run(p: Pose, t: number, f: HeroFigure): void; in?: number; out?: number }>> = {
-  build: { dur: 1, run(p, t, f) { const h = hm(t); p.hm = 1; p.rn = 0; p.ar = 0; p.dr = 0; p.uy = 0; p.cy = 0.25 * h; p.cp = 0.28 - 0.22 * h; p.np = 0.3; p.ny = 0; p.rx = -0.28; p.ry = lerp(-0.42, 0.85, clamp01(h * 0.5 + 0.35)); p.rz = lerp(0.95, 0.15, clamp01(h)); p.er = 0.5 + h * 0.5; p.bx = 0.8; p.by = -0.55; p.bz = -0.15; p.hy -= 0.04 - 0.03 * h; for (const k of [0.25, 0.51, 0.78]) if (t >= k && t - 0.034 < k) f.kick(-0.9); } },
-  cheer: { dur: 1.6, run(p, t, f) { const h = ch(t), j = Math.max(0, h); p.lift += j * 0.28; p.hy += Math.min(0, h) * 0.12; p.uy = p.cy = Math.sin(t * 8) * 0.2; p.ny = p.cy * 0.5; p.np = -0.3 * j; p.cp = -0.12 * j + 0.1 * Math.max(0, -h); p.rn = 0; p.ar = 0; p.dr = 0; p.rx = -0.55; p.ry = lerp(-0.3, 1.05, clamp01(j + 0.3)); p.rz = 0.15; p.er = 0.9; p.el = 0.9; p.bx = 0.55; p.by = lerp(-0.3, 1.0, clamp01(j + 0.3)); p.bz = 0.12; p.bp = -0.3; p.br = -0.5 + Math.sin(t * 16) * 0.12; p.flz = 0.05 * j; p.fly = 0.12 * j; p.flp = 0.7 * j; p.frz = -0.10 * j; p.fry = 0.05 * j; p.frp = 0.8 * j; p.bl = j > 0.5 ? 1 : p.bl; p.spin = 0; if (t > 0.72 && t - 0.034 < 0.72) f.kick(-2); if (t > 1.36 && t - 0.034 < 1.36) f.kick(-1.4); } },
-  hit: { dur: 0.01, run() { /* additive, see update */ } },
+const vic = track([0, 0], [0.12, -1, 'out'], [0.34, 1.7, 'out'], [0.62, -0.6, 'in'], [0.78, 0, 'back']);
+const GENERIC: Partial<Record<PerfName, Perf>> = {
+  build: { dur: 1, run(p, t, f) { const h = hm(t); p.hm = 1; p.rn = 0; p.ar = 0; p.dr = 0; p.uy = 0; p.cy = 0.25 * h; p.cp = 0.28 - 0.24 * h; p.np = 0.24; p.ny = 0; p.rx = -0.28; p.ry = lerp(-0.42, 0.85, clamp01(h * 0.5 + 0.35)); p.rz = lerp(0.95, 0.15, clamp01(h)); p.er = 0.5 + h * 0.5; p.bx = 0.8; p.by = -0.55; p.bz = -0.15; p.hy -= 0.04 - 0.04 * h; f.want = t > 0.75 ? 'happy' : 'effort'; for (const k of [0.25, 0.51, 0.78]) if (f.cue(k)) f.kick(-1.0); } },
+  cheer: { dur: 1.6, run(p, t, f) { const h = ch(t), j = Math.max(0, h); p.lift += j * 0.30; p.hy += Math.min(0, h) * 0.13; p.uy = p.cy = Math.sin(t * 8) * 0.2; p.ny = p.cy * 0.5; p.np = -0.26 * j; p.cp = -0.12 * j + 0.12 * Math.max(0, -h); p.rn = 0; p.ar = 0; p.dr = 0; p.rx = -0.55; p.ry = lerp(-0.3, 1.05, clamp01(j + 0.3)); p.rz = 0.15; p.er = 0.9; p.el = 0.9; p.bx = 0.55; p.by = lerp(-0.3, 1.0, clamp01(j + 0.3)); p.bz = 0.12; p.bp = -0.3; p.br = -0.5 + Math.sin(t * 16) * 0.12; p.flz = 0.05 * j; p.fly = 0.12 * j; p.flp = 0.7 * j; p.frz = -0.10 * j; p.fry = 0.05 * j; p.frp = 0.8 * j; f.want = 'joy'; if (f.cue(0.16)) f.kick(2.4); if (f.cue(0.72)) f.kick(-2); if (f.cue(1.36)) f.kick(-1.4); } },
+  startle: { dur: 0.01, run() { /* additive, see update */ } },
+  victory: { dur: 9, hold: true, in: 0.12, run(p, t, f) { const h = vic(t), j = Math.max(0, h) * (t < 0.7 ? 1 : 0), b = Math.sin(f.t * 4.2) * 0.5 + 0.5, w = smooth(0.45, 0.75, t); p.lift += j * 0.34; p.hy += Math.min(0, h) * 0.12 - 0.012 * b * w; p.uy = 0; p.cy = 0.18 * w; p.ny = -0.10 * w; p.np = -0.20 * j - 0.10 * w; p.nr = 0.10 * w; p.cp = -0.12; p.cr = -0.05 * w; p.rn = 0; p.ar = p.dr = 0; p.rx = -0.42; p.ry = lerp(0.2, 1.02, smooth(0.1, 0.3, t)) + 0.03 * b; p.rz = 0.12; p.er = 0.9; p.bx = 0.80; p.by = -0.52; p.bz = 0.22; p.br = -0.18; p.flp = 0.6 * j; p.frp = 0.7 * j; f.want = t > 0.2 && t < 3.6 ? 'joy' : 'happy'; if (f.cue(0.13)) f.kick(2.6); if (f.cue(0.62)) f.kick(-2.2); } },
+  defeat: { dur: 9, hold: true, in: 0.5, run(p, t, f) { const s = ease.io(clamp01(t / 0.9)), br = Math.sin(f.t * 1.5); p.cp = 0.30 * s + br * 0.02; p.np = 0.42 * s; p.nr = 0.10; p.ny = -0.12; p.cy = p.uy = 0; p.hy -= 0.045 * s; p.rn = 0; p.ar = p.dr = 0; p.rx = -0.34; p.ry = -0.98; p.rz = 0.10; p.er = 0; p.bx = 0.62; p.by = -0.88; p.bz = 0.02; p.bp = 0.25; p.br = -0.3; p.flw = 0.1; p.frw = -0.1; f.want = 'sad'; } },
+  hello: { dur: 1.7, in: 0.16, out: 0.3, run(p, t, f) { const w = Math.sin(t * 15) * 0.16; p.rn = 0; p.ar = p.dr = 0; p.rx = -0.62 + w * 0.6; p.ry = 0.86; p.rz = 0.30; p.er = 0.85; p.nr = 0.12; p.np = -0.05; p.cr = 0.06; p.uy = 0; p.hy += 0.01 * Math.abs(w); f.want = 'happy'; f.gaze = [0, 0.3]; } },
 };
 export { ring, track, env, ease };

@@ -48,6 +48,11 @@ export class Rig {
     for (let i = 0; i < this.n; i++) { const e = this.world[i].elements, x = r[i * 3], y = r[i * 3 + 1], z = r[i * 3 + 2]; for (let k = 0; k < 3; k++) { out[o++] = e[k]; out[o++] = e[4 + k]; out[o++] = e[8 + k]; out[o++] = e[12 + k] - e[k] * x - e[4 + k] * y - e[8 + k] * z; } }
   }
 }
+/** A number on a spring, solved exactly over the frame: the same swing at every refresh rate. */
+export class Springy {
+  v = 0; constructor(public x: number, readonly hz: number, readonly damp: number) {}
+  step(target: number, dt: number): number { const w = this.hz * 6.2832, a = this.damp * w, wd = w * Math.sqrt(Math.max(1e-4, 1 - this.damp * this.damp)), e = Math.exp(-a * dt), c = Math.cos(wd * dt), s = Math.sin(wd * dt) / wd, y = this.x - target, v = this.v; this.x = target + e * (y * c + (v + a * y) * s); this.v = e * (v * c - (a * v + w * w * y) * s); return this.x; }
+}
 const AX = new THREE.Vector3(), AY = new THREE.Vector3(), AZ = new THREE.Vector3(), SC = new THREE.Vector3();
 
 /** Bone texture for `rows` instances of a rig. */
@@ -58,22 +63,5 @@ export class BoneTexture {
   copyRow(from: BoneTexture, a: number, b: number): void { const n = this.stride * 4; this.data.set(from.data.subarray(a * n, a * n + n), b * n); this.tex.needsUpdate = true; }
 }
 
-/** Pendulum-like spring for a dangling bone (braid, plume, hood tip). Simulated in world orientation via figure-space frame deltas. */
-export class Spring {
-  readonly tip = new THREE.Vector3(); private vel = new THREE.Vector3(); private live = false;
-  constructor(readonly bone: number, readonly dir: THREE.Vector3 /* rest direction in parent space */, readonly len: number, public k = 90, public damp = 9, public grav = 3, public maxBend = 1.1) {}
-  update(rig: Rig, dt: number, frame: FrameDelta, wind: THREE.Vector3): void {
-    const b = this.bone, p = rig.parent[b], base = rig.anchor(b, S1), rest = S2.copy(this.dir).applyQuaternion(rig.quat[p]);
-    if (!this.live || frame.teleport) { this.tip.copy(base).addScaledVector(rest, this.len); this.vel.set(0, 0, 0); this.live = true; } else { this.tip.applyMatrix4(frame.m); this.vel.applyQuaternion(frame.q); }
-    const n = dt > 0.02 ? 3 : 2, h = Math.min(dt, 0.05) / n;
-    for (let i = 0; i < n; i++) {
-      S3.copy(base).addScaledVector(rest, this.len).sub(this.tip).multiplyScalar(this.k); S3.y -= this.grav; S3.addScaledVector(wind, 1); this.vel.addScaledVector(S3, h).multiplyScalar(Math.exp(-this.damp * h)); this.tip.addScaledVector(this.vel, h);
-      S3.subVectors(this.tip, base); const l = S3.length() || 1; S3.divideScalar(l); const c = S3.dot(rest), cm = Math.cos(this.maxBend); if (c < cm) { S4.copy(S3).addScaledVector(rest, -c).normalize(); S3.copy(rest).multiplyScalar(cm).addScaledVector(S4, Math.sin(this.maxBend)); this.vel.multiplyScalar(0.8); }
-      this.tip.copy(base).addScaledVector(S3, this.len);
-    }
-    Q1.setFromUnitVectors(rest, S3); Q1.multiply(rig.quat[p]); rig.set(b, base, Q1, rig.scale[p]);
-  }
-}
 /** How the root frame moved since last frame: old figure space → new figure space. */
 export interface FrameDelta { m: THREE.Matrix4; q: THREE.Quaternion; teleport: boolean }
-const S1 = new THREE.Vector3(), S2 = new THREE.Vector3(), S3 = new THREE.Vector3(), S4 = new THREE.Vector3(), Q1 = new THREE.Quaternion();
