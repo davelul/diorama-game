@@ -31,6 +31,7 @@ export interface HudOptions {
   /** the hero slot played on this machine: always exactly one */ localSlots: number[];
   send(slot: number, c: Command): void;
   /** world position → CSS pixels */ project(x: number, y: number, z: number): Projected;
+  /** where a gate hangs its notice (the nail, world space); null = it has none */ notice?(gate: number): { x: number; y: number; z: number } | null;
   /** ghost to show on a plot while choosing; null clears it */ onPreview(localIndex: number, p: PlotPreview | null): void;
   onPause(): void;
   /** may this player change speed? (alone or host) */ canSpeed?: boolean;
@@ -57,9 +58,9 @@ export class Hud extends View {
     this.mechKey = h('span.kb'); this.mechTxt = h('b'); this.mech = h('button.plottag.mechtag', { tabindex: -1, on: { click: () => this.useMech() } }, h('i.fillbar'), h('span.tico', { html: icon('mech', 'sm') }), this.mechKey, h('span.tt', null, this.mechTxt)); this.mech.hidden = true; world.append(this.mech);
     this.root.append(h('div.vign'), world, tl, tr, tc, bl, over, this.touchLayer);
     this.lamp = new LampBox().mount(tl); tl.append(this.coins, this.people); this.wave = new WaveBox({ def: o.def }).mount(top); top.append(h('div.btns', null, this.speedB, pause)); tr.append(top, this.net); this.next = new NextBox({ input: o.input, slot, onReady: (on) => this.ready(on) }).mount(tr); this.slips = new Slips().mount(tr);
-    this.foe = new FoePlate().mount(tc); this.cluster = new HeroCluster({ input: o.input, slot }).mount(bl); this.titles = new Titles().mount(over); this.edges = new EdgeMarks({ def: o.def, slot, project, corners: () => [tl, tr, bl, ...(this.touch ? [this.touch.tile('q'), this.touch.tile('r'), this.touch.tile('dash')] : [])] }).mount(world);
+    this.foe = new FoePlate().mount(tc); this.cluster = new HeroCluster({ input: o.input, slot }).mount(bl); this.titles = new Titles().mount(over); this.edges = new EdgeMarks({ def: o.def, slot, project, notice: o.notice, corners: () => [tl, tr, bl, ...(this.touch ? [this.touch.tile('q'), this.touch.tile('r'), this.touch.tile('dash')] : [])] }).mount(world);
     this.menu = new PlotMenu({ input: o.input, slot, def: o.def, send, project, onPreview: (p) => o.onPreview(0, p), payAtOnce }).mount(world); this.lampMenu = new LampMenu({ input: o.input, slot, def: o.def, send, project, payAtOnce }).mount(world);
-    this.hints = new Hints({ store: o.store, input: o.input, def: o.def, slot, project, places: { bell: () => this.next.button, tile: (a) => (this.touch && this.kindNow === 'touch' ? this.touch.tile(a) : this.cluster.tile(a)), busy: () => this.menuOpen, card: () => this.titles.cardUp, reading: () => this.slips.reading, tag: () => this.menu.plate, thumb: () => this.kindNow === 'touch' } }).mount(over);
+    this.hints = new Hints({ store: o.store, input: o.input, def: o.def, slot, project, places: { bell: () => this.next.button, tile: (a) => (this.touch && this.kindNow === 'touch' ? this.touch.tile(a) : this.cluster.tile(a)), busy: () => this.menuOpen, card: () => this.titles.cardUp, reading: () => this.slips.reading, tag: () => this.menu.plate, thumb: () => this.kindNow === 'touch', notices: () => this.edges.notices } }).mount(over);
     this.draft = new DraftView({ input: o.input, slot, send, perks: () => o.store.profile.perks }).mount(this.root);
   }
   protected onDispose(): void { this.off(); for (const v of this.parts()) v?.dispose(); }

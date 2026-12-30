@@ -8,6 +8,11 @@ export function project(engine: Engine, x: number, y: number, z: number): { x: n
   v.set(x, y, z).project(engine.camera); const c = engine.container;
   return { x: (v.x * 0.5 + 0.5) * c.clientWidth, y: (0.5 - v.y * 0.5) * c.clientHeight, behind: v.z > 1 };
 }
+/** The nail that gate `i` hangs its notice from (src/view/gates-signs.ts), or null. */
+export function noticeAt(engine: Engine, i: number): { x: number; y: number; z: number } | null {
+  const at = (engine.scene.getObjectByName('gates:signs') as THREE.Mesh | undefined)?.geometry.getAttribute('iAt'); if (!at || i >= at.count || at.getY(i) < -90) return null;
+  return { x: at.getX(i), y: at.getY(i), z: at.getZ(i) };
+}
 /** March the view ray against the height function. */
 export function pickGround(engine: Engine, def: LevelDef, px: number, py: number): { x: number; z: number } | null {
   const c = engine.container; o.copy(engine.camera.position); d.set((px / c.clientWidth) * 2 - 1, 1 - (py / c.clientHeight) * 2, 0.5).unproject(engine.camera).sub(o).normalize();

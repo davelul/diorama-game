@@ -20,7 +20,7 @@ import { applyRun, summarise } from '@/content/progress';
 import type { LevelId, RunSetup, SimEvent } from '@/sim/types';
 import { AutoQuality } from './autoquality';
 import { keepAwake } from './awake';
-import { pickGround, project } from './ground';
+import { noticeAt, pickGround, project } from './ground';
 import { LocalSession, type Session } from './session';
 import { PhotoRig } from './photo';
 import { ReleaseWatch, isOld, newestRelease, refresh } from './release';
@@ -131,7 +131,7 @@ export class Game {
     // the session may be exchanged while the run goes on (see `invite`): always ask the run
     run.hud = this.ui.startHud({
       def, localSlots: session.localSlots, get online() { return !!run.net; }, canSpeed: session.isHost,
-      send: (slot, cmd) => run.session.send(slot, cmd), project: (x, y, z) => project(cam, x, y, z),
+      send: (slot, cmd) => run.session.send(slot, cmd), project: (x, y, z) => project(cam, x, y, z), notice: (gate) => noticeAt(cam, gate),
       onPreview: (_i, p) => setPlotPreview(p), onPause: () => this.pause(), pick: (x, y) => pickGround(cam, def, x, y),
     });
     this.engine.dof.aperture = 0.25; audio.setScene(def.id);
