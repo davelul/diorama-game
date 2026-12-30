@@ -1,4 +1,4 @@
-/** Everything people have carried in: bridges, the old adit, the ore railway, lanterns, ingots, and the small lives in between. */
+/** Everything people have carried in: bridges, the ore railway, lanterns, ingots, and the small lives in between. */
 import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import { ball, beam, box, catenary, chain, cyl, extrude, hexa, lantern, lathe, plank, prism, ring, rope, rrect, sheet, sweep, tube, type Batch, type Built, type V2, type V3 } from '@/kit';
@@ -103,7 +103,7 @@ export function buildWorks(b: Batch): (built: Built, engine: Engine) => Works {
   const post = (path: number, s0: number, side0: number, off = 0.75): void => {
     // the nearest spot along the road, on either side, that no build site, no melt and no other road wants
     let x = 0, z = 0, side = side0, q = roads[path].at(s0); for (let k = 0; k < 40; k++) { const s = s0 + (k >> 2) * (k & 2 ? -1 : 1); side = k & 1 ? -side0 : side0; q = roads[path].at(s); x = q.x + q.tz * side * (1.5 + off); z = q.z - q.tx * side * (1.5 + off); if (plots.every((p) => Math.hypot(p.x - x, p.z - z) > (p.kind === 'path' ? 1.4 : 2.0)) && roads.every((r) => r.nearest(x, z).d > 1.9) && shoreD(x, z) > 0.9 && Math.abs(x) < 28.6 && Math.abs(z) < 24.6) break; }
-    b.at([x, ground(x, z) - 0.05, z], Math.atan2(q.tx, q.tz) + (side > 0 ? 0 : Math.PI) + Math.PI, () => { b.add(cyl(0.3, 0.24, 0.24, 8), 'granite', { color: GRANITE }); lantern(b, { at: [0, 0.12, 0], kind: 'post', h: 2.35, glow: LAMPLIGHT, light: 0.85, swing: true }); }); };
+    b.at([x, ground(x, z) - 0.05, z], Math.atan2(q.tx, q.tz) + (side > 0 ? 0 : Math.PI) + Math.PI, () => { b.add(cyl(0.3, 0.24, 0.24, 8), 'granite', { color: GRANITE }); lantern(b, { at: [0, 0.12, 0], kind: 'post', h: 2.35, glow: LAMPLIGHT, light: 0.85 }); }); };
   post(0, 15, 1); post(0, 24.5, 1); post(0, 53, 1); post(0, 81, 1); post(1, 6, -1); post(1, 29.5, -1); post(1, 44, -1); post(1, 58, 1);
   // no swimming
   b.at([SIGN[0], ground(SIGN[0], SIGN[2]), SIGN[2]], -0.35, () => { for (const s of [-1, 1]) b.add(box(0.16, 2.6, 0.16, { grain: 'y' }), 'wood.rough', { at: [s * 1.2, 1.2, 0], color: TIMBER }); b.add(box(2.9, 1.35, 0.12, { bevel: 0.03 }), 'wood.paint', { at: [0, 1.95, 0.1], color: '#2f4f48' }); b.add(box(3.1, 0.12, 0.3), 'copper.patina', { at: [0, 2.68, 0.08], rot: [0.2, 0, 0], color: GREEN }); b.anchor('days', [0, 1.95, 0.17]); });

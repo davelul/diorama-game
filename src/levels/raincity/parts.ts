@@ -1,5 +1,6 @@
 /** Small shared makers: lofted shells, people, umbrellas, gas lamps. */
 import { Geo, ball, box, cyl, lathe, ring, shade, tube, type Batch, type V2, type V3 } from '@/kit';
+import { detail } from '@/core/detail';
 import type { Glow } from './glow';
 import { DRIPS } from './town';
 
@@ -25,8 +26,8 @@ export function person(b: Batch, o: { coat?: string; hat?: string | null; skin?:
 /** open umbrella, handle foot at the origin, canopy 1.05 above; rain runs off its tips */
 export function umbrella(b: Batch, color: string, o: { r?: number; h?: number; tilt?: V3; drip?: boolean; second?: string } = {}): void {
   const r = o.r ?? 0.52, h = o.h ?? 0.95, n = 8; b.at([0, 0, 0], o.tilt ?? 0, () => {
-    const g = new Geo(); g.c = []; const rows = 5; for (let j = 0; j <= rows; j++) for (let i = 0; i <= n * 3; i++) { const a = (i / (n * 3)) * 6.28319, t = j / rows, sc = 1 - 0.09 * t * Math.abs(Math.sin((i / 3) * Math.PI)); const q = Math.sin(t * 1.25) / Math.sin(1.25) * r * sc, y = h + r * 0.5 * (Math.cos(t * 1.25) - Math.cos(1.25)) + 0.035 * t * Math.abs(Math.sin((i / 3) * Math.PI)); g.v(Math.cos(a) * q, y, Math.sin(a) * q, 0, 1, 0, a, t, 0, 0, 1, 0, 1); const alt = o.second && Math.floor(i / 3) % 2 ? 0.45 : 1; g.c.push(alt, alt, alt); }
-    const W = n * 3 + 1; for (let j = 0; j < rows; j++) for (let i = 0; i < n * 3; i++) g.quad(j * W + i, j * W + i + 1, (j + 1) * W + i + 1, (j + 1) * W + i); g.smooth(60); const under = g.clone().flip(); for (let k = 0; k < under.n.length; k++) under.n[k] *= -1; under.move(0, -0.012, 0); b.add(g, 'silk', { color, bucket: 'solid' }); b.add(under, 'silk', { color: shade(color, 0.55), bucket: 'solid' });
+    const g = new Geo(); g.c = []; const rows = detail.name === 'low' ? 3 : 5, per = detail.name === 'low' ? 2 : 3; for (let j = 0; j <= rows; j++) for (let i = 0; i <= n * per; i++) { const a = (i / (n * per)) * 6.28319, t = j / rows, sc = 1 - 0.09 * t * Math.abs(Math.sin((i / per) * Math.PI)); const q = Math.sin(t * 1.25) / Math.sin(1.25) * r * sc, y = h + r * 0.5 * (Math.cos(t * 1.25) - Math.cos(1.25)) + 0.035 * t * Math.abs(Math.sin((i / per) * Math.PI)); g.v(Math.cos(a) * q, y, Math.sin(a) * q, 0, 1, 0, a, t, 0, 0, 1, 0, 1); const alt = o.second && Math.floor(i / per) % 2 ? 0.45 : 1; g.c.push(alt, alt, alt); }
+    const W = n * per + 1; for (let j = 0; j < rows; j++) for (let i = 0; i < n * per; i++) g.quad(j * W + i, j * W + i + 1, (j + 1) * W + i + 1, (j + 1) * W + i); g.smooth(60); const under = g.clone().flip(); for (let k = 0; k < under.n.length; k++) under.n[k] *= -1; under.move(0, -0.012, 0); b.add(g, 'silk', { color, bucket: 'solid' }); b.add(under, 'silk', { color: shade(color, 0.55), bucket: 'solid' });
     b.add(cyl(0.013, 0.013, h + r * 0.4, 6), 'steel', {}); b.add(cyl(0.012, 0.004, 0.09, 6), 'steel', { at: [0, h + r * 0.35, 0] }); b.add(tube([[0, 0.05, 0], [0, -0.03, 0], [0.03, -0.065, 0], [0.065, -0.03, 0]], 0.02, { around: 6, seg: 6 }), 'wood.walnut'); for (let i = 0; i < n; i++) { const a = (i / n) * 6.28319; b.add(ball(0.016, 5), 'steel', { at: [Math.cos(a) * r, h + r * 0.02, Math.sin(a) * r] }); if (o.drip && i % 2 === 0) { const p = b.point([Math.cos(a) * r * 1.02, h, Math.sin(a) * r * 1.02]); DRIPS.push({ x: p[0], y: p[1], z: p[2], ground: p[1] - h - 0.6 }); } }
   });
 }
