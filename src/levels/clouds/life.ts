@@ -1,0 +1,54 @@
+/** Sheep, clouds that have been mistaken for sheep, sheep that have been mistaken for clouds, and geese passing underneath. */
+import * as THREE from 'three';
+import { patchMaterial } from '@/render/patch';
+import { Batch, ball, lathe, mat, ring, rope, tube, cyl, type V2, type V3 } from './kit';
+import { clamp01, lerp, smooth } from '@/core/math';
+import { ground } from './land';
+
+const PI = Math.PI, WOOL = '#f3ece0', DARK = '#3d332f';
+type Pose = 'graze' | 'stand' | 'lie';
+/** wool is rolled cotton: small balls laid in a spiral over a fat one */
+function wool(b: Batch, k: number, y: number, long = 1, n = 34): void { const R = b.rng; b.add(ball(0.3 * k, 14, 0.86), 'felt', { at: [0, y, 0], scale: [0.86, 1, 1.32 * long], color: WOOL, jitter: 0.02 }); for (let i = 0; i < n; i++) { const v = 1 - (2 * (i + 0.5)) / n, q = Math.sqrt(1 - v * v), a = i * 2.39996 + R.range(-0.2, 0.2), r = R.range(0.095, 0.145) * k; b.add(ball(r, 8), 'felt', { at: [Math.cos(a) * q * 0.23 * k, y + v * 0.21 * k, Math.sin(a) * q * 0.36 * k * long], color: WOOL, jitter: 0.04 }); } }
+const head = (h: Batch, k: number, o: { horns?: boolean } = {}): void => {
+  h.add(lathe([[0, -0.05], [0.082, 0], [0.092, 0.1], [0.06, 0.24], [0.035, 0.285], [0, 0.29]].map(([r, y]): V2 => [r * k, y * k]), 12, { bevel: 0, crease: 150 }).rot(PI / 2 + 0.55, 0, 0), 'felt', { color: DARK }); h.add(ball(0.1 * k, 10, 0.75), 'felt', { at: [0, 0.075 * k, -0.01], color: WOOL }); for (let i = 0; i < 5; i++) h.add(ball(0.05 * k, 7), 'felt', { at: [Math.sin(i * 1.3) * 0.06 * k, (0.12 + 0.02 * (i % 2)) * k, Math.cos(i * 1.3) * 0.05 * k], color: WOOL });
+  for (const s of [1, -1]) { h.add(ball(0.052 * k, 8, 0.4), 'felt', { at: [s * 0.125 * k, 0.03 * k, 0.02 * k], rot: [0, 0, -s * 0.45], scale: [1.5, 1, 0.8], color: DARK }); h.add(ball(0.014 * k, 6), 'lacquer', { at: [s * 0.06 * k, 0.015 * k, 0.12 * k], color: '#0c0a08' }); if (o.horns) h.add(tube(Array.from({ length: 12 }, (_, i): V3 => { const a = 0.4 + (i / 11) * 5.2, r = (0.13 - 0.006 * i) * k; return [s * (0.09 + 0.008 * i) * k, 0.03 * k + Math.cos(a) * r, -0.05 * k + -Math.sin(a) * r + 0.02 * k]; }), (t) => 0.038 * k * (1 - 0.75 * t), { around: 7 }), 'bone', { color: '#d9c7a0' }); }
+};
+function legs(b: Batch, k: number): void { for (const s of [1, -1]) for (const q of [1, -1]) { b.add(tube([[s * 0.13 * k, 0.46 * k, q * 0.25 * k], [s * 0.135 * k, 0.05 * k, q * 0.26 * k]], (t) => (0.042 - 0.012 * t) * k, { around: 7 }), 'felt', { color: DARK }); b.add(cyl(0.034 * k, 0.03 * k, 0.05 * k, 7), 'lacquer', { at: [s * 0.135 * k, 0, q * 0.26 * k], color: '#1c1512' }); } }
+export function sheepOne(b: Batch, pose: Pose, k = 1, o: { horns?: boolean; live?: number } = {}): void {
+  const y = pose === 'lie' ? 0.26 * k : 0.6 * k; wool(b, k, y); b.add(ball(0.06 * k, 7), 'felt', { at: [0, y + 0.02 * k, -0.45 * k], color: WOOL }); if (pose !== 'lie') legs(b, k); else for (const s of [1, -1]) b.add(tube([[s * 0.16 * k, 0.05 * k, 0.2 * k], [s * 0.18 * k, 0.04 * k, 0.42 * k]], 0.032 * k, { around: 6 }), 'felt', { color: DARK });
+  const hy = pose === 'lie' ? 0.4 * k : 0.74 * k, hz = 0.44 * k; if (o.live === undefined) { b.at([0, pose === 'graze' ? hy - 0.36 * k : hy, hz + (pose === 'graze' ? 0.12 * k : 0)], [pose === 'graze' ? 0.95 : 0, 0.15, 0], () => head(b, k, o)); if (pose === 'graze') b.add(ball(0.13 * k, 9, 1.2), 'felt', { at: [0, y - 0.03 * k, 0.4 * k], color: WOOL }); return; }
+  const ph = o.live; b.add(ball(0.12 * k, 9), 'felt', { at: [0, y + 0.06 * k, 0.36 * k], color: WOOL }); b.node('sheep', [0, hy, hz], 0, (q) => head(q, k, o), (n, t) => { const g = pose === 'graze' ? smooth(-0.35, 0.15, Math.sin(t * 0.21 + ph)) : 0; n.rotation.x = 1.05 * g + 0.07 * Math.sin(t * 5.4 + ph) * g + (pose === 'lie' ? 0.06 * Math.sin(t * 0.9 + ph) : 0); n.rotation.y = (1 - g) * 0.55 * Math.sin(t * 0.37 + ph * 2) * smooth(0.1, 0.5, Math.sin(t * 0.19 + ph)); n.position.y = hy - 0.36 * k * g; n.position.z = hz + 0.1 * k * g; });
+}
+/** a small cloud of rolled cotton, the size of a sheep */
+export function puff(b: Batch, k = 1, n = 11): void { const R = b.rng; for (let i = 0; i < n; i++) { const a = i * 2.39996, q = Math.sqrt(i / n), r = lerp(0.27, 0.13, q) * R.range(0.85, 1.15) * k; b.add(ball(r, 12, 0.92), 'felt', { at: [Math.cos(a) * q * 0.46 * k, r * 0.72 + (1 - q) * 0.10 * k, Math.sin(a) * q * 0.27 * k], color: '#f8f5ee', jitter: 0.02 }); } }
+
+/** [x, z, heading, pose, size, live phase] on the sheep isle and a few who went for a walk */
+const FLOCK: [number, number, number, Pose, number, number?][] = [
+  [-18.6, 6.6, 0.6, 'graze', 1.0, 0.4], [-22.6, 7.6, 2.4, 'stand', 0.95, 1.9], [-22.0, 11.6, -0.8, 'lie', 1.0, 3.3], [-17.6, 14.6, 1.9, 'graze', 1.05, 5.1], [-12.6, 14.0, -2.2, 'graze', 0.95], [-11.0, 8.6, 0.9, 'lie', 0.9], [-18.9, 11.2, -1.4, 'stand', 0.72, 2.6], [-19.6, 11.9, 0.4, 'graze', 1.0], [-13.0, 11.0, 2.9, 'lie', 0.95],
+];
+export function flock(b: Batch): void {
+  for (const [x, z, a, p, k, l] of FLOCK) b.at([x, ground(x, z) - 0.01, z], a, () => sheepOne(b, p, k, { live: l }));
+  // three that are in fact clouds. They have not been told
+  for (const [x, z, k] of [[-16.9, 6.0, 1.0], [-21.0, 5.8, 0.85], [-15.0, 14.9, 0.9]] as const) { const y = ground(x, z); b.node('stray', [x, y + 0.16, z], x, (q) => puff(q, k), (n, t) => { n.position.y = y + 0.13 + 0.07 * Math.sin(t * 0.6 + x); n.rotation.y = x + 0.2 * Math.sin(t * 0.23 + z); }); }
+  // one asleep on a cloud of its own, tied to a peg like a boat
+  const px = -10.9, pz = 7.9, py = ground(px, pz); b.add(cyl(0.05, 0.035, 0.42, 8), 'wood.dark', { at: [px, py - 0.08, pz] }); b.add(ring(0.055, 0.016, 12, 5), 'rope', { at: [px, py + 0.24, pz] });
+  b.node('sleeper', [px + 0.4, py + 1.75, pz + 1.3], 0.5, (q) => { puff(q, 1.65, 15); q.at([0, 0.5, 0], 0.4, () => sheepOne(q, 'lie', 0.92, { live: 7.7 })); }, (n, t) => { n.position.y = py + 1.75 + 0.18 * Math.sin(t * 0.47); n.rotation.z = 0.05 * Math.sin(t * 0.39 + 1); n.rotation.y = 0.5 + 0.16 * Math.sin(t * 0.21); }); b.add(rope([px, py + 0.26, pz], [px + 0.4, py + 1.85, pz + 1.25], 0.018, 0.25), 'rope');
+}
+
+/** Geese in a V, seen from above, which is how one sees geese here. */
+export class Geese {
+  readonly mesh: THREE.InstancedMesh; private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private V = new THREE.Vector3(); private S = new THREE.Vector3(1, 1, 1); private n = 9;
+  constructor() {
+    const p: number[] = [], w: number[] = [], c: number[] = [], idx: number[] = []; const tri = (a: V3, b: V3, d: V3, wa: number[], col: number[]): void => { for (const [q, i] of [[a, 0], [b, 1], [d, 2]] as [V3, number][]) { idx.push(p.length / 3); p.push(...q); w.push(wa[i]); c.push(...col); } }; const GR = [0.42, 0.37, 0.33], LT = [0.80, 0.77, 0.72], BK = [0.08, 0.075, 0.075];
+    const seg: [number, number, number[]][] = [[0.95, 0.012, BK], [0.84, 0.035, BK], [0.5, 0.045, BK], [0.36, 0.12, GR], [0.05, 0.17, GR], [-0.3, 0.1, LT], [-0.52, 0.09, LT]]; for (let i = 0; i < seg.length - 1; i++) { const [z0, r0, k] = seg[i], [z1, r1] = seg[i + 1]; const R0: V3[] = [], R1: V3[] = []; for (let j = 0; j < 6; j++) { const a = (j / 6) * 2 * PI; R0.push([Math.cos(a) * r0, Math.sin(a) * r0 * 0.85, z0]); R1.push([Math.cos(a) * r1, Math.sin(a) * r1 * 0.85, z1]); } for (let j = 0; j < 6; j++) { const e = (j + 1) % 6; tri(R0[j], R1[e], R1[j], [0, 0, 0], k); tri(R0[j], R0[e], R1[e], [0, 0, 0], k); } }
+    for (const s of [1, -1]) { const A: V3 = [s * 0.1, 0.05, 0.26], B: V3 = [s * 0.1, 0.05, -0.2], C: V3 = [s * 0.62, 0.05, 0.3], D: V3 = [s * 0.62, 0.05, -0.12], T: V3 = [s * 1.3, 0.05, -0.12]; for (const f of [0, 1]) { const o = (a: V3, b: V3, d: V3, k: number[], col: number[]): void => ((s > 0) === (f === 0) ? tri(a, b, d, k, col) : tri(a, d, b, [k[0], k[2], k[1]], col)); o(A, C, B, [0, 0.5, 0], GR); o(B, C, D, [0, 0.5, 0.5], GR); o(C, T, D, [0.5, 1, 0.5], BK.map((v) => v * 2.2)); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(w, 1)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(idx); g.computeVertexNormals(); g.setAttribute('aPh', new THREE.InstancedBufferAttribute(new Float32Array(this.n).map((_, i) => i * 0.7), 1));
+    const m = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), { key: 'geese', vertexPars: 'attribute float aW, aPh;', vertexPos: 'float fl = sin(uTime*5.2 - aPh - aW*1.1); transformed.y += aW*aW*0.55*fl + aW*0.12*fl; transformed.x *= 1.0 - 0.12*abs(fl)*aW;' }); m.name = 'geese'; this.mesh = new THREE.InstancedMesh(g, m, this.n); this.mesh.frustumCulled = false; this.mesh.castShadow = false; this.mesh.userData.noFit = true; this.mesh.name = 'geese';
+  }
+  update(t: number, night: number): void {
+    // a wide lap over the cloud tops, low past the outer islands
+    const T = t * 0.085; for (let i = 0; i < this.n; i++) { const r = Math.ceil(i / 2), s = i % 2 ? 1 : -1, a = T - r * 0.045, R = 25.3 + s * r * 0.95 + 1.2 * Math.sin(T * 0.7), x = Math.sin(a) * R, z = Math.cos(a) * R * 0.98 , y = -0.35 + 0.35 * Math.sin(T * 1.7) + 0.12 * Math.sin(t * 1.3 + i); this.E.set(0, a + PI / 2, -0.10); this.mesh.setMatrixAt(i, this.M.compose(this.V.set(x, y, z), this.Q.setFromEuler(this.E), this.S)); } this.mesh.instanceMatrix.needsUpdate = true; this.mesh.visible = night < 0.75;
+  }
+  dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+}
+void mat; void clamp01;

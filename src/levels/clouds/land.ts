@@ -119,10 +119,10 @@ export const LAMP = { x: PLACES.porch.x, z: PLACES.porch.z, y: 7.35 };
 /** trees big enough to stop a hero: [x, z, trunk radius, scale] */
 export const PINES: [number, number, number, number][] = [
   [-6.9, -3.9, 0.34, 1.0], [6.9, 5.0, 0.3, 0.8], [7.9, 1.0, 0.24, 0.62],
-  [-24.6, -1.4, 0.28, 0.72], [-15.2, -8.0, 0.26, 0.66],
+  [-26.3, -2.7, 0.26, 0.66], [-15.2, -8.0, 0.26, 0.66],
   [-22.4, 5.4, 0.3, 0.84], [-10.6, 10.0, 0.22, 0.56],
-  [-6.6, 18.2, 0.3, 0.78], [9.4, 19.4, 0.26, 0.66],
-  [13.7, 8.8, 0.24, 0.6], [23.7, 1.9, 0.28, 0.74],
+  [-6.3, 20.3, 0.28, 0.7], [9.4, 19.4, 0.26, 0.66],
+  [13.4, 9.3, 0.24, 0.6], [23.7, 1.9, 0.28, 0.74],
   [16.2, -13.4, 0.3, 0.82], [26.0, -12.6, 0.24, 0.6],
   [-9.0, -18.6, 0.34, 0.96], [6.9, -18.8, 0.34, 1.0], [2.8, -21.6, 0.28, 0.74],
 ];
@@ -184,6 +184,8 @@ export const deckY = (k: Deck, t: number): number => k.ya + (k.yb - k.ya) * t - 
 const deckAt = (x: number, z: number, side: number, end: number): number => {
   let y = -1e9; for (const k of DECKS) { const dx = x - k.x, dz = z - k.z, u = dx * k.ux + dz * k.uz; if (u > k.half + end || u < -k.half - end) continue; const v = dx * k.uz - dz * k.ux; if (v > k.w / 2 + side || v < -k.w / 2 - side) continue; y = Math.max(y, deckY(k, clamp(u / (2 * k.half) + 0.5, 0, 1))); } return y;
 };
+/** the turf under a bridge is dug away so that it never comes up between the planks */
+export const dug = (x: number, z: number, y: number): number => { for (const k of DECKS) { const dx = x - k.x, dz = z - k.z, u = dx * k.ux + dz * k.uz, v = Math.abs(dx * k.uz - dz * k.ux) - k.w / 2; if (Math.abs(u) > k.half + 0.1 || v > 0.5) continue; const t = clamp(u / (2 * k.half) + 0.5, 0, 1), e = (1 - Math.abs(2 * t - 1)) * k.half; y = Math.min(y, deckY(k, t) - 0.09 - 0.16 * smooth(0, 0.5, e) + Math.max(0, v) * 0.9); } return y; };
 export function height(x: number, z: number): number { const d = deckAt(x, z, 0.1, 0); return d > -1e8 ? d : ground(x, z); }
 /** signed distance to the nearest shore of walkable turf (negative on an island) */
 export const shore = gridHeight((x, z) => { let d = 1e9; for (const i of ISLES) d = Math.min(d, sdRaw(i, x, z)); return d; }, R + 2, R + 2);
