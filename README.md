@@ -19,7 +19,7 @@ npm run dev        # http://localhost:5173
 
 | | Keyboard | Gamepad |
 |---|---|---|
-| Walk | WASD (arrows too, when alone) | left stick |
+| Walk | WASD or arrows | left stick |
 | Build / upgrade | walk onto a foundation, **hold** 1–9 (or E to browse, then hold E) | A |
 | Dash | Space or Shift | B or right trigger |
 | Special / ultimate | Q / R | X / Y |
@@ -30,8 +30,13 @@ npm run dev        # http://localhost:5173
 Standing still for a moment steadies your aim. Touch screens work too. All keys can be changed under Settings; the language switches
 between English and Norwegian there as well. Progress is kept in the browser.
 
-**With friends:** choose *Play together* and send the link or the room code. The game runs on the host's machine and connects directly
-between browsers (WebRTC). If the host leaves, the run ends.
+**With friends:** choose *Play with friends* and send the link, the QR code or the five letters; or invite somebody into a run you started
+alone, from the pause page. The game runs on the host's machine and connects directly between browsers (WebRTC); nothing is stored
+anywhere. Friends can come in late and come back after a reload. If the host leaves, a friend takes the run over and the wave starts again.
+
+**The rules in one breath:** the pests want the Lamp, not you. They crawl in through a hole at the rim of the diorama, nothing can touch
+them before they are out in the light, and only what you protect can be hurt: the Lamp. Some pests jam a tower for a while, and some run
+off with coins.
 
 ## Build and publish
 
@@ -41,7 +46,8 @@ npm run preview
 VITE_OFFLINE=1 npm run build   # without online play and downloads, for hosts that block WebRTC
 ```
 
-`.github/workflows/pages.yml` publishes to GitHub Pages. It only runs when somebody starts it by hand.
+`.github/workflows/pages.yml` publishes to GitHub Pages when `.github/release` changes on `main`, or when somebody starts it by hand, so
+ordinary commits never replace the game people are playing.
 
 ## Work on it
 
@@ -63,4 +69,5 @@ node tools/balance.mjs --levels cove --seeds 4        # bots play the rules only
 ```
 
 `/?level=cove&bot` watches the game play itself; `/?lab=…` opens the workbenches (materials, water, figures, sound). Start with
-[docs/DESIGN.md](docs/DESIGN.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); [docs/LEVELS.md](docs/LEVELS.md) tells how to make a diorama.
+[docs/DESIGN.md](docs/DESIGN.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); [docs/LEVELS.md](docs/LEVELS.md) tells how to make a diorama,
+[docs/UPGRADES.md](docs/UPGRADES.md) judges every upgrade, and [docs/gameplay.md](docs/gameplay.md) holds the numbers.
