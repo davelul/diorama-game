@@ -64,7 +64,7 @@ function core(pt: (i: number, j: number) => V3 | null, nx: number, nz: number): 
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = v(i, j), b = v(i + 1, j), c = v(i, j + 1), d = v(i + 1, j + 1); if (a >= 0 && b >= 0 && c >= 0) M.idx.push(a, b, c); if (b >= 0 && c >= 0 && d >= 0) M.idx.push(b, d, c); } return M;
 }
 
-export const STONE: RockLook = { tex: 'sandstone', color: '#d8b99b', wear: 0.7, top: 'grass', topAmount: 0.18, topTint: '#dfe6b4' };
+export const STONE: RockLook = { tex: 'sandstone', color: '#d8b99b', wear: 0.7, top: 'grass', topAmount: 0.18, topTint: '#eef2c8' };
 export function buildIsles(engine: Engine, T: Terrain, rng: Rng): Isles {
   const group = new THREE.Group(); group.name = 'isles'; const { geo, loops } = cut(T.mesh.geometry as THREE.BufferGeometry); T.mesh.geometry.dispose(); T.mesh.geometry = geo; group.add(T.group);
   const q = engine.quality.name, chips = q === 'low' ? 2 : q === 'medium' ? 4 : 6; const rock: RockMesh[] = [], soil: RockMesh = { p: [], n: [], a: [], idx: [] };
@@ -100,7 +100,7 @@ export function buildIsles(engine: Engine, T: Terrain, rng: Rng): Isles {
     const b = tops.p.length / 3, R = 5; for (let j = 0; j <= R; j++) for (let i = 0; i < n; i++) { const p = l.pts[i], f = j / R, x = lerp(t.x, p.x, f), z = lerp(t.z, p.z, f), y = f === 1 ? p.y : top(x, z), e = 0.08, gx = (top(x + e, z) - top(x - e, z)) / (2 * e), gz = (top(x, z + e) - top(x, z - e)) / (2 * e), L = Math.hypot(gx, 1, gz); tops.p.push(x, y + 0.012, z); tops.n.push(-gx / L, 1 / L, -gz / L); tops.a.push(1, 0, 0.55); } for (let j = 0; j < R; j++) for (let i = 0; i < n; i++) { const a = b + j * n + i, c = b + j * n + ((i + 1) % n); tops.idx.push(a, c, a + n, c, c + n, a + n); }
   });
   let tris = geo.getIndex()!.count / 3; const add = (g: THREE.BufferGeometry, look: RockLook, name: string): void => { const m = new THREE.Mesh(g, rockMaterial(engine, look)); m.castShadow = m.receiveShadow = true; m.name = name; m.matrixAutoUpdate = false; group.add(m); tris += g.getIndex()!.count / 3; geos.push(g); }; const geos: THREE.BufferGeometry[] = [geo];
-  add(merge(rock), STONE, 'bedrock'); add(merge([soil]), { tex: 'soil', tint: '#c9a184', wear: 0.2, top: 'grass', topAmount: 0.62, topTint: '#dfe6b4' }, 'soil'); add(merge([tops]), { tex: 'grass', tint: '#e2e6b2', wear: 0 }, 'islet-turf');
+  add(merge(rock), STONE, 'bedrock'); add(merge([soil]), { tex: 'soil', tint: '#c9a184', wear: 0.2, top: 'grass', topAmount: 0.62, topTint: '#eef2c8' }, 'soil'); add(merge([tops]), { tex: 'grass', color: '#98ac68', bump: 0.6, wear: 0 }, 'islet-turf');
   // a triangle fan has to face the sky
   { const g = geos[geos.length - 1], I = g.getIndex()!, P = g.getAttribute('position'); const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(); for (let i = 0; i < I.count; i += 3) { A.fromBufferAttribute(P, I.getX(i)); B.fromBufferAttribute(P, I.getX(i + 1)); C.fromBufferAttribute(P, I.getX(i + 2)); if (B.sub(A).cross(C.sub(A)).y < 0) { const t = I.getX(i + 1); I.setX(i + 1, I.getX(i + 2)); I.setX(i + 2, t); } } }
   return { group, loops, tris, dispose() { for (const g of geos) g.dispose(); } };

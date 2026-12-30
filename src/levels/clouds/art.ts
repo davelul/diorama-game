@@ -30,14 +30,14 @@ export const buildArt: ArtBuilder = ({ def, rng, engine }) => {
   /** one craft at a time; a craft that fails leaves a gap in the shelf, not in the evening */
   const craft = <R>(name: string, f: () => R): R | null => { if (!want(name)) return null; try { return f(); } catch (e) { console.error(`[v] clouds: ${name} failed`, e); return null; } finally { const t = performance.now(); if (import.meta.env.DEV) console.info(`[v] clouds ${name} ${(t - T1).toFixed(0)} ms`); T1 = t; } };
   const T = buildTerrain(engine, def, { ground, ledge: null, layers: [
-    { tex: 'grass', tint: '#e6ecc4' }, { tex: 'dryGrass', tint: '#f2e6c0', mask: m.patches(0.10, 0.36, 0.16) }, { tex: 'moss', tint: '#dfe8c0', mask: m.patches(0.13, 0.26, 0.12, 4) },
-    { tex: 'dirt', tint: '#f6dcc0', mask: (x, z) => Math.max(0.8 * Math.max(0, 1 + shore(x, z) / 0.5), pondSd(x, z) < 0.1 ? 0.9 : 0) }, { tex: 'needles', mask: () => 0 }, { tex: 'rock', mask: m.onSlope(0.9, 1.3) },
+    { tex: 'grass', color: '#9fb26e', bump: 0.6 }, { tex: 'dryGrass', color: '#bdb67c', bump: 0.6, mask: m.patches(0.055, 0.34, 0.2) }, { tex: 'moss', color: '#8fa765', bump: 0.6, mask: m.patches(0.07, 0.22, 0.16, 4) },
+    { tex: 'dirt', color: '#b3906c', mask: (x, z) => Math.max(0.8 * Math.max(0, 1 + shore(x, z) / 0.5), pondSd(x, z) < 0.1 ? 0.9 : 0) }, { tex: 'needles', mask: () => 0 }, { tex: 'rock', mask: m.onSlope(0.9, 1.3) },
   ], road: { tex: 'road', color: '#ecd6b6', scale: 0.7, bump: 0.4, rut: 0.28, wobble: 0.34, soft: 0.28 }, plot: { tex: 'road', color: '#cfae8a', scale: 0.7, bump: 0.5 }, macro: { a: '#fff4d8', b: '#d2e4d6', amount: 0.6 } }); off.push(() => T.dispose());
   const isles = buildIsles(engine, T, rng); group.add(isles.group); off.push(() => isles.dispose()); useRims(isles);
   const sea = new CloudSea(engine); if (want('sea')) group.add(sea.mesh); off.push(() => sea.dispose());
   const base: Base | null = craft('base', () => buildBase(engine, def, rng, sea)); if (base) { group.add(base.group); off.push(() => base.dispose()); }
   // ---- everything made of wood, brass, rope and wool shares one batch
-  const st: CockState = { a: 0, v: 0, wheel: 0 }, b = new Batch({ seed: 'clouds', ground: null, ao: 0.55 }), signs = new Signs(); off.push(() => signs.dispose()); let obs: Obs | null = null;
+  const st: CockState = { a: 2.8, v: 0, wheel: 0 }, b = new Batch({ seed: 'clouds', ground: null, ao: 0.55 }), signs = new Signs(); off.push(() => signs.dispose()); let obs: Obs | null = null;
   const bridges = craft('bridges', () => { const q = buildBridges(); q.still(b); return q; }); if (bridges) { group.add(bridges.group); off.push(() => bridges.dispose()); }
   craft('observatory', () => { obs = observatory(b); }); craft('flight', () => flight(b)); craft('cock', () => weathercock(b, st)); craft('dock', () => dock(b, signs)); craft('flock', () => flock(b)); craft('roots', () => roots(b, rng));
   const built = craft('build', () => { const q = b.build(); group.add(q.group, signs.build()); q.install(engine); return q; }) ?? b.build(); off.push(() => built.dispose());
