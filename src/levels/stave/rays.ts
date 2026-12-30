@@ -27,7 +27,7 @@ export function rays(low: boolean): { mesh: THREE.Mesh; update(day: number): voi
         q = vec3(position.x, position.y, aP.w); s = uK*aS.x*smoothstep(0.15, 0.5, l)*(0.8 + 0.2*sin(uTime*0.35 + aS.y*6.2832)); gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.0); }`,
     fragmentShader: /* glsl */`${CEL_GLSL} varying vec3 q; varying float s;
       void main(){ float e = abs(q.x), w = max(fwidth(q.x), 0.004), side = 1.0 - smoothstep(0.97 - w, 0.97 + w*0.5, e), core = 1.0 - smoothstep(0.5 - w, 0.5 + w, abs(q.x + 0.22));
-        float along = smoothstep(0.0, 0.16, q.y)*smoothstep(1.0, 0.45, q.y); gl_FragColor = vec4(uCelKey*vec3(1.0, 0.97, 0.86)*(0.075 + 0.055*core)*side*along*s, 0.0); }`,
+        float along = smoothstep(0.0, 0.16, q.y)*smoothstep(1.0, 0.45, q.y); gl_FragColor = vec4(uCelKey*vec3(1.0, 0.94, 0.76)*(0.088 + 0.066*core)*side*along*s, 0.0); }`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.layers.set(LAYER.FX); mesh.name = 'planks of light';
   return { mesh, update(day) { k.value = strength(day); }, dispose() { g.dispose(); m.dispose(); } };
