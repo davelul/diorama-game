@@ -1,6 +1,6 @@
 /** Books: an open atlas one can read and walk on, and closed ones with cloth covers, gilt titles and pages one can count. */
 import * as THREE from 'three';
-import { Batch, box, extrude, sheet, type V2, type V3 } from '@/kit';
+import { Batch, box, cyl, extrude, sheet, type V2, type V3 } from '@/kit';
 import type { Rng } from '@/core/rng';
 import { Path } from '@/sim/path';
 import type { ArtContext } from '../types';
@@ -85,7 +85,7 @@ export function atlas(ctx: ArtContext, group: THREE.Group, b: Batch, leaves: Lea
 }
 
 // ------------------------------------------------------------------ closed books
-interface Volume { s: Slab; y0: number; cover: string; cloth: 'linen' | 'leather'; spine: 1 | -1; board?: number; over?: number; tint?: string }
+interface Volume { s: Slab; y0: number; cover: string; cloth: 'linen' | 'leather'; spine: 1 | -1; board?: number; over?: number; band?: string }
 function volume(b: Batch, leaves: Leaves, o: Volume): void {
   const { s, y0 } = o, t = o.board ?? 0.16, ov = o.over ?? 0.2, h = s.h - y0; const W = s.hx * 2, D = s.hz * 2, sp = o.spine;
   b.at([s.x, y0, s.z], s.rot, () => {
@@ -93,6 +93,9 @@ function volume(b: Batch, leaves: Leaves, o: Volume): void {
     // rounded back with raised bands
     const R: V2[] = []; const n = 10; for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + (Math.PI * i) / n; R.push([Math.cos(a) * 0.42, Math.sin(a) * (h / 2)]); } for (let i = n; i >= 0; i--) { const a = -Math.PI / 2 + (Math.PI * i) / n; R.push([Math.cos(a) * 0.30 - 0.05, Math.sin(a) * (h / 2 - 0.1)]); }
     b.add(extrude(R, D - 0.02, { smooth: 40 }), o.cloth, { at: [sp * (s.hx - 0.02), h / 2, 0], rot: [0, sp > 0 ? 0 : Math.PI, 0], color: o.cover }); for (const z of [-0.36, -0.2, 0.2, 0.36]) b.add(extrude(R.map(([x, y]) => [x * 1.12 + 0.03, y * 1.01] as V2), 0.16, { smooth: 40 }), o.cloth, { at: [sp * (s.hx - 0.02), h / 2, z * D], rot: [0, sp > 0 ? 0 : Math.PI, 0], color: o.cover });
+    // glue, mull and a striped headband close the hollow back
+    const hb = h / 2 - t, M: V2[] = [[-ov - 0.12, -hb]]; for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + (Math.PI * i) / 8; M.push([Math.cos(a) * 0.27 - 0.02, Math.sin(a) * hb]); } M.push([-ov - 0.12, hb]); const dz = (s.hz - ov) * 2, turn: V3 = [0, sp > 0 ? 0 : Math.PI, 0];
+    b.add(extrude(M, dz + 0.012, { smooth: 40 }), 'linen', { at: [sp * (s.hx - 0.02), h / 2, 0], rot: turn, color: '#cdbb94' }); for (const e of [-1, 1]) for (let k = 0; k < 9; k++) b.add(cyl(0.05, 0.05, (2 * hb) / 9 + 0.004, 8), 'silk', { at: [sp * (s.hx - 0.02 - ov * 0.55), t + ((k + 0.5) * 2 * hb) / 9, e * (dz / 2 + 0.01)], color: k % 2 ? '#f0e4c8' : o.band ?? '#a5281c' });
   });
   const f = new THREE.Vector3(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.rot); const P = (u: number, y: number, v: number): V3 => { f.set(u, y, v).applyQuaternion(q); return [f.x + s.x, f.y + y0, f.z + s.z]; }, N = (x: number, z: number): V3 => { f.set(x, 0, z).applyQuaternion(q); return [f.x, f.y, f.z]; }; const nL = Math.round((h - 2 * t) * 78), hx = s.hx - ov, hz = s.hz - ov;
   for (const e of [-1, 1]) leaves.grid(12, 4, (a, v) => { const y = t + v * (h - 2 * t); return { p: P(sp * (hx + 0.05) - sp * a * (2 * hx), y, e * hz), n: N(0, e), a: [a * W, v * nL] }; });

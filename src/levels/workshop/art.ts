@@ -13,7 +13,7 @@ import { HOURS } from './hours';
 import { lamp, thirteenth } from './lamp';
 import { height } from './land';
 import { cuttingMat } from './mat';
-import { fontsReady } from './print';
+import { bin, fontsReady } from './print';
 import { Sheet } from './labels';
 import { coffeeTop, flame, glue, pigment, specimens, spectacles, steam, tug } from './pieces';
 import { props } from './props';
@@ -40,7 +40,7 @@ export const buildArt: ArtBuilder = async (ctx) => {
       if (phase === 'active') tape.wave.set(tape.length - 2 - p * 46, 1.5 * Math.min(1, p * 12) * (1 - p * 0.55), 2.6, 0); else tape.wave.y = 0;
     },
     onLamp(hp, age) { rig.health(hp, age); },
-    dispose() { built.dispose(); },
+    dispose() { built.dispose(); group.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (m?.isShaderMaterial) m.dispose(); }); for (const x of bin) x.dispose(); bin.clear(); },
     beauty: [
       { pos: [-15, 11.5, 45], look: [4, 4.2, -8], fov: 34, day: 0.42, aperture: 0.8 },
       { pos: [-1.2, 1.5, 17.2], look: [11.5, 2.6, -6], fov: 34, day: 0.24, focus: 11, aperture: 1.2 },

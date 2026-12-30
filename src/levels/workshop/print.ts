@@ -13,8 +13,11 @@ export const SERIF = '"Besley Variable", Besley, Rockwell, Georgia, serif', SANS
 export type Ctx = CanvasRenderingContext2D & { letterSpacing: string };
 export const canvas = (w: number, h: number, bg?: string): [HTMLCanvasElement, Ctx] => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: false }) as Ctx; if (bg) { x.fillStyle = bg; x.fillRect(0, 0, w, h); } x.textBaseline = 'alphabetic'; return [c, x]; };
 export async function fontsReady(): Promise<void> { try { await Promise.all([`500 40px ${SERIF}`, `italic 500 40px ${SERIF}`, `700 40px ${SERIF}`, `500 40px ${SANS}`, `700 40px ${SANS}`].map((f) => document.fonts.load(f, 'Aaæøå0'))); } catch { /* fall back to system faces */ } }
+/** everything this level made for itself and has to clear away again */
+export const bin = new Set<{ dispose(): void }>();
+export const keep = <T extends { dispose(): void }>(x: T): T => { bin.add(x); return x; };
 export function texture(cv: HTMLCanvasElement, o: { srgb?: boolean; aniso?: number; repeat?: boolean } = {}): THREE.CanvasTexture {
-  const t = new THREE.CanvasTexture(cv); if (o.srgb !== false) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = o.aniso ?? 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; if (o.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  const t = new THREE.CanvasTexture(cv); if (o.srgb !== false) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = o.aniso ?? 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; if (o.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return keep(t);
 }
 
 // ------------------------------------------------------------------ typesetting
@@ -88,7 +91,7 @@ export function hand(c: Ctx, s: string, x: number, y: number, size: number, rng:
 
 // ------------------------------------------------------------------ materials
 /** patchMaterial with the shared noise texture at hand (tNoise: r soft fbm, g fine fbm, b veins, a blobs) */
-export const skin = <M extends THREE.Material>(m: M, p: Patch): M => { patchMaterial(m, { ...p, uniforms: { tNoise: U.tNoise, ...p.uniforms }, fragPars: `uniform sampler2D tNoise; ${p.fragPars ?? ''}` }); return m; };
+export const skin = <M extends THREE.Material>(m: M, p: Patch): M => { patchMaterial(m, { ...p, uniforms: { tNoise: U.tNoise, ...p.uniforms }, fragPars: `uniform sampler2D tNoise; ${p.fragPars ?? ''}` }); return keep(m); };
 /** Flat colour prints (pages, labels, cards): paper fibre, a little tooth, soft light through the sheet. `cut` = alpha-tested label shapes. */
 export function paperMat(map: THREE.Texture, o: { rough?: number; tooth?: number; cut?: boolean; decal?: boolean; side?: THREE.Side; through?: number; metal?: boolean; color?: string } = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map: o.metal ? null : map, color: o.color ?? '#ffffff', roughness: o.rough ?? 0.82, metalness: o.metal ? 1 : 0, side: o.side ?? THREE.FrontSide, transparent: !!o.decal, depthWrite: !o.decal, polygonOffset: !!o.decal, polygonOffsetFactor: -2, polygonOffsetUnits: -4, alphaTest: o.cut ? 0.5 : 0 });
