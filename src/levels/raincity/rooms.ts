@@ -57,9 +57,9 @@ vec3 rcRoom(out float on){
   vec3 lamp = vec3((rh(seed + 1.0) - 0.5)*w, h + 0.05, 1.0); float dl = length(q - lamp); float face = tt.z <= t + 1e-4 ? 1.0 : tt.y <= t + 1e-4 ? (rd.y > 0.0 ? 1.1 : 0.5) : 0.72;
   float pat = rh(seed + 5.0); vec3 paper = mix(vec3(1.0), vec3(0.72, 0.64, 0.58), (pat < 0.4 ? step(0.5, fract(q.x*5.0)) : pat < 0.7 ? step(0.72, fract(q.x*4.0 + q.y*4.0)*fract(q.x*4.0 - q.y*4.0) + 0.3) : 0.3)*0.45*step(tt.z, t + 1e-4));
   vec3 c = tint*paper*face*(0.22 + 1.25/(1.0 + 2.2*dl*dl)); if (tt.z <= t + 1e-4) { vec2 f = abs(q.xy - vec2((rh(seed + 7.0) - 0.5)*w, h*0.62)) - vec2(0.2, 0.16); if (max(f.x, f.y) < 0.0) c *= max(f.x, f.y) > -0.035 ? 0.35 : 0.6; }
-  float S = max(w, h)*1.25, lod = log2(max(length(fwidth(p))*512.0/S, 1.0));
+  float low = step(15.5, cell), S = mix(max(w, h)*1.25, h*1.2, low), lod = log2(max(length(fwidth(p))*512.0/S, 1.0));
   { vec3 b = ro + rd*(0.9/rd.z); vec2 d2 = b.xy - vec2(lamp.x, h - 0.05); float bulb = exp(-dot(d2, d2)*90.0); c += vec3(1.0, 0.86, 0.6)*bulb*2.2; }
-  if (cell > 0.5) { float sill = step(9.5, cell)*step(cell, 15.5), z = mix(0.5, 0.1, sill); vec2 m = p + rd.xy*(z/rd.z); vec4 s = rcCell(cell, vec2(m.x/S + 0.5, m.y/S + 0.07), lod); c = mix(c, s.rgb*tint*mix(1.05, 0.75, sill), s.a); }
+  if (cell > 0.5) { float sill = step(9.5, cell)*step(cell, 15.5), z = mix(mix(0.5, 0.1, sill), 0.16, low); vec2 m = p + rd.xy*(z/rd.z); vec4 s = rcCell(cell, vec2(m.x/S + 0.5, m.y/S + 0.07), lod); c = mix(c, s.rgb*tint*mix(1.05, 0.75, sill), s.a); }
   // drapes, sometimes a café curtain
   if (vRCurt.a < 1.4) { vec2 m = p + rd.xy*(0.055/rd.z); float yy = m.y/h; float edge = vRCurt.a*w*0.5*(0.82 + 0.3*(1.0 - yy)*(1.0 - yy)) - 0.02*sin(m.y*9.0 + seed); float half_ = rh(seed + 11.0); float cov = smoothstep(edge - 0.012, edge + 0.012, abs(m.x)); if (half_ > 0.75) cov = max(cov, smoothstep(0.47, 0.45, yy)*0.85); if (half_ < 0.25) cov = max(cov, smoothstep(0.8, 0.82, yy + 0.02*sin(m.x*40.0)));
     float fold = 0.55 + 0.45*sin(m.x*46.0 + sin(m.y*3.0 + seed)*1.3); vec3 cc = vRCurt.rgb*(tint*0.85 + 0.12)*(0.32 + 0.5*fold)*(0.75 + 0.4*yy); c = mix(c, cc, cov); }
@@ -81,7 +81,7 @@ export class Panes {
   build(): THREE.Mesh {
     const g = new THREE.BufferGeometry(); const A = (n: string, a: number[], s: number): void => { g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); }; A('position', this.p, 3); A('normal', this.n, 3); A('aRUv', this.uv, 2); A('aRDim', this.d, 4); A('aRTint', this.t, 4); A('aRCurt', this.c, 4); g.setIndex(this.i);
     const m = new THREE.MeshStandardMaterial({ color: '#04060a', roughness: 0.09, metalness: 0 });
-    patchMaterial(m, { key: 'rc-rooms3', uniforms: { tRooms: { value: atlas() }, uRoomGain: { value: 2.6 } }, vertexPars: `attribute vec2 aRUv; attribute vec4 aRDim, aRTint, aRCurt; varying vec2 vRUv; varying vec4 vRDim, vRTint, vRCurt; varying vec3 vRay;`,
+    patchMaterial(m, { key: 'rc-rooms4', uniforms: { tRooms: { value: atlas() }, uRoomGain: { value: 2.6 } }, vertexPars: `attribute vec2 aRUv; attribute vec4 aRDim, aRTint, aRCurt; varying vec2 vRUv; varying vec4 vRDim, vRTint, vRCurt; varying vec3 vRay;`,
       vertexPos: `vRUv = aRUv; vRDim = aRDim; vRTint = aRTint; vRCurt = aRCurt; vec3 rw = (modelMatrix*vec4(position, 1.0)).xyz - cameraPosition; vec3 rx = normalize(cross(vec3(0.0, 1.0, 0.0), normal)); vRay = vec3(dot(rw, rx), rw.y, -dot(rw, normal));`,
       fragPars: FRAG_PARS, fragRough: `{ vec2 dq = vRUv*26.0; vec2 di = floor(dq); float dr = fract(sin(dot(di, vec2(12.9898, 78.233)) + vRDim.z)*43758.5453); float dd = length(fract(dq) - 0.5 - 0.25*vec2(sin(dr*40.0), cos(dr*31.0))); roughnessFactor = mix(roughnessFactor, 0.3, smoothstep(0.32, 0.2, dd)*step(0.62, dr)*uWetness); }`,
       fragEmissive: `float on_; vec3 rm_ = rcRoom(on_); totalEmissiveRadiance += rm_*(on_*uRoomGain*mix(0.75, 1.0, uNight) + (1.0 - on_)*0.05*dot(uSkyMid + uSunColor*0.05, vec3(0.33)));` });

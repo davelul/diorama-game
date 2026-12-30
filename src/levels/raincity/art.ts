@@ -36,15 +36,15 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
   // --- the slab
   landOf(def, ground); group.add(buildPlinth(engine, def, { wood: 'ebony', metal: 'brass', strata: [{ tex: 'cobble', thick: 0.2, dry: true, out: 0.06, tint: '#8f97a6' }, { tex: 'gravel', thick: 0.35, dry: true, out: -0.06, tint: '#9a938c' }, { tex: 'soil', thick: 0.95, out: -0.1, tint: '#a08f84' }, { tex: 'clay', thick: 0.8, flat: 0.6, tint: '#a9a6b0' }, { tex: 'rock', flat: 1, out: 0.08, tint: '#8f98a8' }] }).group); lap('plinth'); await tick();
   const paving = pave(); lap('paving'); await tick();
-  const b = new Batch({ seed: 'raincity', ground, jitter: 0.05 }), floor = new Batch({ seed: 'floor', ground: null, jitter: 0, ao: 0, castShadow: false }), road = new Batch({ seed: 'road', ground: null, jitter: 0, ao: 0, castShadow: false }), panes = new Panes(glow, proxy);
-  road.add(paving.streets, 'granite', { color: '#8f8c8a', aligned: true }); floor.add(paving.stones, 'granite', { color: '#8f8c8a', aligned: true }); floor.add(paving.kerbs, 'granite', { color: '#8f8c8a', aligned: true }); floor.add(paving.bed, 'asphalt', { color: '#5a5a5c', aligned: true }); floor.add(paving.rails, 'steel', { color: '#8d9298', aligned: true });
+  const b = new Batch({ seed: 'raincity', ground, jitter: 0.05 }), floor = new Batch({ seed: 'floor', ground: null, jitter: 0, ao: 0, castShadow: false }), road = new Batch({ seed: 'road', ground: null, jitter: 0, ao: 0, castShadow: false }), pool = new Batch({ seed: 'pool', ground: null, jitter: 0, ao: 0, castShadow: false }), panes = new Panes(glow, proxy);
+  road.add(paving.streets, 'granite', { color: '#8f8c8a', aligned: true }); floor.add(paving.stones, 'granite', { color: '#8f8c8a', aligned: true }); floor.add(paving.kerbs, 'granite', { color: '#8f8c8a', aligned: true }); floor.add(paving.bed, 'asphalt', { color: '#5a5a5c', aligned: true }); pool.add(paving.pools, 'asphalt', { color: '#5a5a5c', aligned: true }); floor.add(paving.rails, 'steel', { color: '#8d9298', aligned: true });
   town(b, panes); lap('town'); await tick(); tower(b, panes, signs, glow); hands(b); corner(b, panes, signs, glow); lap('corner'); await tick(); canal(b, panes, signs, glow); afloat(b); street(b, panes, signs, glow); litter(b, glow); life(b, signs); under(b, panes); lap('street'); await tick();
   for (const h of HOUSES) { const f = Math.abs(Math.sin(h.rot)) > 0.5, y = pavement(h.x, h.z); proxy.box(h.x, y + h.h / 2, h.z, (f ? h.d : h.w) / 2 - (f ? 0.2 : 0), h.h / 2, (f ? h.w : h.d) / 2 - (f ? 0 : 0.2), '#4a4240'); } for (const g of glow) if (g.halo && !g.n) { const k = g.halo < 0.6 ? 0.4 : 1; proxy.box(g.x, g.y, g.z, 0.13 * k, 0.2 * k, 0.13 * k, g.color, 9); }
   // --- light
   const volume = new LightVolume(glow); lap('light'); await tick(); const mirror = new Mirror(engine); mirror.scene.add(proxy.mesh(mirror.material));
-  const vp = volume.patch(), wall = kitWith(vp, cutAt(99)), rolling = kitWith(vp, cutAt(HX - 0.04)), mp = mirror.patch(), paved = kitWith(vp, mp, puddles(0.9)), quiet = kitWith(vp, mp, puddles(0));
-  const built = b.build(), fl = floor.build(), rd = road.build(); lap('batch ' + Math.round((built.tris + fl.tris + rd.tris) / 1000) + 'k'); await tick();
-  const dress = (o: THREE.Object3D, m: THREE.Material): void => o.traverse((q) => { const s = q as THREE.Mesh; if (s.isMesh && s.name === 'batch:solid') s.material = m; }); dress(built.group, wall); dress(fl.group, paved); dress(rd.group, quiet); const board = signs.build(vp, cutAt(99)); group.add(trees(engine), built.group, fl.group, rd.group, panes.build(), board, halos(glow)); built.install(engine);
+  const vp = volume.patch(), wall = kitWith(vp, cutAt(99)), rolling = kitWith(vp, cutAt(HX - 0.04)), mp = mirror.patch(), paved = kitWith(vp, mp, puddles(0.9)), quiet = kitWith(vp, mp, puddles(0)), still = kitWith(vp, mp, puddles(2));
+  const built = b.build(), fl = floor.build(), rd = road.build(), pl = pool.build(); lap('batch ' + Math.round((built.tris + fl.tris + rd.tris) / 1000) + 'k'); await tick();
+  const dress = (o: THREE.Object3D, m: THREE.Material): void => o.traverse((q) => { const s = q as THREE.Mesh; if (s.isMesh && s.name === 'batch:solid') s.material = m; }); dress(built.group, wall); dress(fl.group, paved); dress(rd.group, quiet); dress(pl.group, still); const board = signs.build(vp, cutAt(99)); group.add(trees(engine), built.group, fl.group, rd.group, pl.group, panes.build(), board, halos(glow)); built.install(engine);
   const spark = new THREE.Color('#bfe0ff'); const tram = await new Tram(engine, rolling, [vp, cutAt(HX - 0.04)], (p) => engine.lights.flash(p.x, p.y, p.z, spark, 40, 7, 4)).init(); group.add(tram.group); lap('tram');
   // its reflection: a red box with a row of lit panes
   const tp = new Proxy(); for (const s of [-1, 1]) { tp.quad([s * 0.98, 0.4, -3.6], [s * 0.98, 0.4, 3.6], [s * 0.98, 1.3, 3.6], [s * 0.98, 1.3, -3.6], '#a8201a', 0.35); for (let k = 0; k < 7; k++) { const z = -2.4 + k * 0.8; tp.quad([s * 1.0, 1.42, z - 0.34], [s * 1.0, 1.42, z + 0.34], [s * 1.0, 2.18, z + 0.34], [s * 1.0, 2.18, z - 0.34], '#ffc67a', 2.2); } } tp.box(0, 1.6, 0, 0.94, 1.1, 3.55, '#3a2018'); tp.box(0, 0.86, 3.85, 0.15, 0.15, 0.03, '#fff0cc', 24); const tm = tp.mesh(mirror.material); mirror.scene.add(tm);
@@ -70,6 +70,12 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
     },
     onLamp(h, age) { dial.lamp(h, age); },
     dispose() { water.dispose(); mirror.dispose(); volume.dispose(); built.dispose(); fl.dispose(); rd.dispose(); tram.dispose(); },
-    beauty: [{ pos: [-16.5, 10, 35], look: [1.2, 4.9, -5], fov: 33, day: 0.66, aperture: 0.5 }, { pos: [1.4, 1.5, 12.6], look: [9.6, 2.0, 3.0], fov: 36, day: 0.62, aperture: 0.9 }, { pos: [-8.9, -0.4, 15.6], look: [-9.7, -0.05, 4], fov: 42, day: 0.68, aperture: 0.9 }],
+    beauty: [
+      { pos: [-16.5, 10, 35], look: [1.2, 4.9, -5], fov: 33, day: 0.66, aperture: 0.14, focus: 38 },
+      { pos: [3.3, 1.5, 4.1], look: [12, 1.15, 4.7], fov: 42, day: 0.62, aperture: 0.3, focus: 4.6 },
+      { pos: [-8.2, -0.72, 12.4], look: [-9.3, -0.62, 7.5], fov: 40, day: 0.68, aperture: 0.4, focus: 2.9 },
+      { pos: [2.2, 1.7, 9.6], look: [8.8, 1.5, 3.6], fov: 40, day: 0.62, aperture: 0.3, focus: 7 },
+      { pos: [-7.3, 0.9, 12.6], look: [-9.2, -0.95, 8.4], fov: 38, day: 0.68, aperture: 0.35, focus: 3.6 },
+      { pos: [1.5, 2.4, 14.5], look: [9.6, 2.2, 2], fov: 36, day: 0.62, aperture: 0.25, focus: 11 }],
   };
 };

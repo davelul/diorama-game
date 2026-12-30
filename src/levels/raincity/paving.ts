@@ -54,7 +54,7 @@ const YARD = [lin(1.2, 0.66, 0.46), lin(1.06, 0.62, 0.47), lin(1.28, 0.75, 0.5),
 const SLAB = [lin(1.66, 1.58, 1.46), lin(1.54, 1.5, 1.42), lin(1.74, 1.62, 1.46)];
 const BAND = [lin(0.66, 0.7, 0.82), lin(0.74, 0.77, 0.86)];
 
-export interface Paving { streets: Geo; stones: Geo; kerbs: Geo; bed: Geo; rails: Geo; count: number }
+export interface Paving { streets: Geo; stones: Geo; kerbs: Geo; /** what shows in the joints */ bed: Geo; /** where water stands over the stones */ pools: Geo; rails: Geo; count: number }
 /** builds all ground geometry in world space */
 export function pave(): Paving {
   const R = new Rng('paviour'), g = new Geo(), st = new Geo(); g.c = []; st.c = []; const kerbs = new Geo(); kerbs.c = []; let count = 0;
@@ -106,15 +106,15 @@ export function pave(): Paving {
   for (let k = 0; k < 3; k++) { const a0 = (k / 3) * (Math.PI / 2), a1 = ((k + 1) / 3) * (Math.PI / 2) - 0.012; const P = (a: number, r: number): P2 => [-14.1 + Math.sin(a) * r, 4.1 - Math.cos(a) * r]; put([P(a0, 1.68), P(a1, 1.68), P(a1, 1.08), P(a0, 1.08)], SLAB, { top: 0.09, dome: 0.1, to: kerbs }); }
 
   // ---- bed: dark, wet, sometimes higher than the stones
-  const bed = new Geo(), bs = 0.5, bx = Math.round((2 * HX) / bs), bz = Math.round((2 * HZ) / bs), id = new Int32Array((bx + 1) * (bz + 1)).fill(-1);
-  const bv = (i: number, j: number): number => { const k = j * (bx + 1) + i; if (id[k] >= 0) return id[k]; const x = i * bs - HX, z = j * bs - HZ; const y = topY(x, z) + puddle(x, z); return (id[k] = bed.v(x, y, z, 0, 1, 0, x, z, 0, 0, 0, 1, 2)); };
-  for (let j = 0; j < bz; j++) for (let i = 0; i < bx; i++) { const x = (i + 0.5) * bs - HX, z = (j + 0.5) * bs - HZ; if ((canalSd(x, z) < 0.02 && !onBridge(x, z, 0.0)) || !inSlab(x, z, 0.02) || houseD(x, z) < -0.35) continue; bed.quad(bv(i, j), bv(i, j + 1), bv(i + 1, j + 1), bv(i + 1, j)); }
-  bed.smooth(); for (let k = 0; k < bed.n.length; k += 3) { bed.ln[k] = bed.n[k]; bed.ln[k + 1] = bed.n[k + 2]; bed.ln[k + 2] = bed.n[k + 1]; }
+  const bed = new Geo(), pools = new Geo(), bs = 0.5, bx = Math.round((2 * HX) / bs), bz = Math.round((2 * HZ) / bs), ids = new Map([bed, pools].map((g) => [g, new Int32Array((bx + 1) * (bz + 1)).fill(-1)]));
+  const bv = (bed: Geo, i: number, j: number): number => { const k = j * (bx + 1) + i, id = ids.get(bed)!; if (id[k] >= 0) return id[k]; const x = i * bs - HX, z = j * bs - HZ; const y = topY(x, z) + puddle(x, z); return (id[k] = bed.v(x, y, z, 0, 1, 0, x, z, 0, 0, 0, 1, 2)); };
+  for (let j = 0; j < bz; j++) for (let i = 0; i < bx; i++) { const x = (i + 0.5) * bs - HX, z = (j + 0.5) * bs - HZ; if ((canalSd(x, z) < 0.02 && !onBridge(x, z, 0.0)) || !inSlab(x, z, 0.02) || houseD(x, z) < -0.35) continue; let up = -1; for (const a of [-0.25, 0.25]) for (const c of [-0.25, 0.25]) up = Math.max(up, puddle(x + a, z + c)); const g = up > -0.035 ? pools : bed; g.quad(bv(g, i, j), bv(g, i, j + 1), bv(g, i + 1, j + 1), bv(g, i + 1, j)); }
+  for (const g of [bed, pools]) { g.smooth(); for (let k = 0; k < g.n.length; k += 3) { g.ln[k] = g.n[k]; g.ln[k + 1] = g.n[k + 2]; g.ln[k + 2] = g.n[k + 1]; } }
 
   // ---- grooved rails
   const rails = new Geo(); const prof: P2[] = [[-0.07, -0.12], [-0.07, 0.016], [-0.06, 0.026], [-0.005, 0.03], [0.005, 0.022], [0.012, -0.03], [0.034, -0.03], [0.04, 0.012], [0.05, 0.02], [0.06, 0.012], [0.065, -0.12]];
   for (const sd of [-1, 1]) { const base = rails.verts; let n = 0; for (let s = 13.98; s <= RAIL_LEN - 13.97; s += 0.5) { const q = railAt(s); prof.forEach(([a, y], k) => { const l = sd * (GAUGE / 2 - a); const x = clamp(q.x - q.tz * l, -HX, HX), z = q.z + q.tx * l; const p0 = prof[Math.max(0, k - 1)], p1 = prof[Math.min(prof.length - 1, k + 1)]; let na = -(p1[1] - p0[1]), ny = p1[0] - p0[0]; const L = Math.hypot(na, ny); na /= L; ny /= L; rails.v(x, topY(x, z) + y + 0.012, z, q.tz * sd * na * 1, ny, -q.tx * sd * na, s, a, y, 0, ny, na, 2); }); n++; }
     const w = prof.length; for (let k = 0; k < n - 1; k++) for (let j = 0; j < w - 1; j++) { const a = base + k * w + j; if (sd > 0) rails.quad(a, a + 1, a + w + 1, a + w); else rails.quad(a, a + w, a + w + 1, a + 1); } }
-  return { streets: st, stones: g, kerbs, bed, rails, count };
+  return { streets: st, stones: g, kerbs, bed, pools, rails, count };
 }
 

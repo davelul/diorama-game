@@ -62,8 +62,8 @@ export function kitWith(...extra: Patch[]): THREE.MeshStandardMaterial {
 /** hides what sticks out past the slab (the tram in its tunnels). Same shader for everyone: buildings simply get a limit nothing reaches. */
 export const cutAt = (x: number): Patch => ({ key: 'rc-cut', uniforms: { uCutX: { value: x } }, fragPars: 'uniform float uCutX;', fragColor: 'if (abs(vWPos.x) > uCutX) discard;' });
 
-/** how much standing water a pavement may carry: overcast skies turn every puddle into a white blot, so roads get none and yards few by day */
-export const puddles = (k: number): Patch => ({ key: 'rc-puddle', uniforms: { uPuddle: { value: k } }, fragRough: '{ float o_ = gWet.y, k_ = uPuddle*mix(0.25, 1.0, uNight); gWet.y *= k_; diffuseColor.rgb *= (1.0 - 0.25*gWet.y)/(1.0 - 0.25*o_); roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.24), o_*(1.0 - k_)); }' });
+/** how much standing water a pavement may carry: overcast skies turn every puddle into a white blot, so roads get none and yards few by day. 2 = this IS standing water. */
+export const puddles = (k: number): Patch => ({ key: 'rc-puddle', uniforms: { uPuddle: { value: k } }, fragRough: 'if (uPuddle > 1.5) { gWet.y = 0.94*smoothstep(0.1, 0.5, uWetness); roughnessFactor = mix(roughnessFactor, 0.05, gWet.y); diffuseColor.rgb *= 1.0 - 0.45*gWet.y; } else { float o_ = gWet.y, k_ = uPuddle*mix(0.25, 1.0, uNight); gWet.y *= k_; diffuseColor.rgb *= (1.0 - 0.25*gWet.y)/(1.0 - 0.25*o_); roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.24), o_*(1.0 - k_)); }' });
 
 // ------------------------------------------------------------------ mirror
 /** quads and boxes that stand in for the town in reflections. Colour is linear; glow is multiplied by night. */
@@ -95,7 +95,7 @@ export class Mirror {
     return { key: 'rc-mirror5', uniforms: this.uni, fragPars: /* glsl */`uniform float uPuddle; uniform sampler2D tMirror; uniform mat4 uMirrorVP; uniform float uMirrorGain, uMirrorPx;
       vec4 rcMirror(vec3 p, vec3 r, float d, float rough){ vec3 q = p + r*d; vec4 c = uMirrorVP*vec4(q, 1.0); vec2 uv = c.xy/c.w*0.5 + 0.5; if (c.w < 0.1 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0); float px = rough*rough*d*0.9/c.w*uMirrorPx; return textureLod(tMirror, uv, clamp(log2(max(px, 1.0)), 0.0, 5.0))*smoothstep(0.0, 0.05, uv.y)*smoothstep(1.0, 0.95, uv.y); }`,
       fragLight: /* glsl */`{ vec3 mn_ = normalize(mix(inverseTransformDirection(normal, viewMatrix), vec3(0.0, 1.0, 0.0), 0.62)); vec3 mv_ = normalize(vWPos - cameraPosition); vec3 mr_ = reflect(mv_, mn_); if (mr_.y > 0.02 && uWetness > 0.01) { float mw_ = saturate(uWetness*1.4 - 0.2)*smoothstep(0.75, 0.2, roughnessFactor); vec4 m_ = 0.5*rcMirror(vWPos, mr_, 5.0, roughnessFactor) + 0.25*rcMirror(vWPos, normalize(mr_ + vec3(0.0, 0.5*roughnessFactor, 0.0)), 5.0, roughnessFactor) + 0.25*rcMirror(vWPos, normalize(mr_ - vec3(0.0, 0.5*roughnessFactor, 0.0)), 5.0, roughnessFactor);
-        float mf_ = mix(0.10, 0.26, smoothstep(0.4, 0.14, roughnessFactor)); mf_ += (1.0 - mf_)*pow(1.0 - saturate(dot(-mv_, mn_)), 5.0); reflectedLight.indirectSpecular = reflectedLight.indirectSpecular*mix(1.0, mf_/0.05, mw_*0.7*uNight)*(1.0 - m_.a*mw_*0.9) + m_.rgb*mf_*mw_*uMirrorGain*mix(1.0, mix(1.5, 2.6, uPuddle), uNight); } }` };
+        float mf_ = mix(0.10, 0.26, smoothstep(0.4, 0.14, roughnessFactor)); mf_ += (1.0 - mf_)*pow(1.0 - saturate(dot(-mv_, mn_)), 5.0); reflectedLight.indirectSpecular = reflectedLight.indirectSpecular*mix(1.0, mf_/0.05, mw_*0.7*uNight)*(1.0 - m_.a*mw_*0.9) + m_.rgb*mf_*mw_*uMirrorGain*mix(1.0, mix(1.5, 2.6, min(uPuddle, 1.0)), uNight); } }` };
   }
   /** The canal at night: a thin sheet just above the water that drags every lit window out into a long, broken ribbon. */
   sheet(g: THREE.BufferGeometry): THREE.Mesh {
