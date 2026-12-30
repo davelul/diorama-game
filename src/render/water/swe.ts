@@ -145,7 +145,7 @@ export class Swe {
   private splatPass: MeshPass; private splatGeo: THREE.InstancedBufferGeometry; private sa: THREE.InstancedBufferAttribute; private sb: THREE.InstancedBufferAttribute; private sc: THREE.InstancedBufferAttribute;
   private queue: Splat[] = [];
   private bedTex: THREE.DataTexture; private booted = false;
-  readonly maxDt: number; readonly uMax: number; private kick = 0;
+  readonly maxDt: number; readonly uMax: number; private kick = 1;   /* one empty pass at birth: the splash shader is ready before the first splash */
   constructor(readonly cfg: SweConfig, renderer: THREE.WebGLRenderer) {
     const { nx, nz, dx } = cfg, type = simType(renderer);
     this.state = new PingPong(() => target(nx, nz, { type, linear: false }));
