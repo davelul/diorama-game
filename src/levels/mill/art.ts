@@ -37,7 +37,7 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
     { tex: 'tilled', color: '#a5824e', mask: m.any(wheat, highField, barley, m.box(-27.4, -1.4, 1.7, 1.7, 0, 0.25)) },
     { tex: 'dryGrass', tint: '#ffdf9a', mask: stubble },
     { tex: 'rock', mask: m.onSlope(0.95, 1.3) }, { tex: 'pebbles', color: '#8f8672', scale: 1.5, bump: 0.8, mask: m.shore(-9, 0.16, 0.16) },
-  ], road: { tex: 'road', color: '#c6ab80', bump: 0.6, rut: 0.5, wobble: 0.4, strip: 0.35 }, plot: { tex: 'road', color: '#ae9064', bump: 0.7 }, macro: { a: '#fff0c8', b: '#d6d8a8', amount: 0.6 } });
+  ], road: { tex: 'wetSand', color: '#c4a97d', rough: 0.6, scale: 0.9, bump: 0.6, rut: 0.65, wobble: 0.4, strip: 0.35 }, plot: { tex: 'road', color: '#ae9064', bump: 0.7 }, macro: { a: '#fff0c8', b: '#d6d8a8', amount: 0.6 } });
   group.add(land.group);
   land.shade(MILL.x, MILL.z, 4.6, 0.6); for (const p of [Q.house, Q.barn, Q.privy, Q.kvern]) land.shadeBox(p.x, p.z, p.hx, p.hz, p.rot, 1.1, 0.6); land.shadeBox(CART.x, CART.z, 1.2, 0.5, CART.rot, 0.9, 0.55);
   // ---- everything that was built
@@ -54,10 +54,10 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
     const R = rng.fork?.('stones') ?? rng, small: Spot[] = [], big: Spot[] = []; const put = (l: Spot[], x: number, z: number, k: number, sink = 0): void => { if (Math.abs(x) < 29.4 && Math.abs(z) < 25.6) l.push({ x, z, y: ground(x, z) - sink, rot: R.next() * 6.28, scale: k, nx: 0, ny: 1, nz: 0, r: R.next() }); };
     for (let s = 6; s < brookPath.length - 6; s += 0.34) { const q = brookPath.at(s), w = bedHalf(s), sd = R.sign(), o = (w + R.range(0.25, 1.15)) * sd, x = q.x - q.tz * o, z = q.z + q.tx * o; if (Math.hypot(x - BRIDGE.x, z - BRIDGE.z) < 3.4 && Math.abs(onBridge(x, z).v) < 1.9) continue; put(small, x, z, R.range(0.8, 2.1) * (R.chance(0.2) ? 1.5 : 1)); if (R.chance(0.09)) put(big, x + q.tz * 0.25 * sd, z - q.tx * 0.25 * sd, R.range(0.45, 0.85), 0.05); }
     for (const [x, z, r] of BROOKROCKS) put(big, x, z, r * 1.5, -0.12); for (const [x, z, k] of [[-28.4, -17.4, 1.1], [23.4, -22.8, 1.2], [28.0, -21.6, 0.9], [13.6, -8.9, 0.7], [-1.9, -13.4, 0.8], [-10.6, -20.2, 0.8], [27.8, 12.4, 0.9], [-29.0, -8.4, 0.8]]) put(big, x, z, k);
-    group.add(rocks(engine, 'stone', small, { tint: '#d9d2c4', terrain: land }), rocks(engine, 'boulder', big, { tint: '#cfc9bd', top: 'moss', topAmount: 0.42, terrain: land }));
+    group.add(rocks(engine, 'stone', small, { variants: 4, tint: '#d9d2c4', terrain: land }), rocks(engine, 'boulder', big, { variants: 3, tint: '#cfc9bd', top: 'moss', topAmount: 0.42, terrain: land }));
   }
   // ---- plants, plinth
-  const tris = want('green') ? plantFields(engine, def, rng, land, group) : 0; group.add(buildPlinth(engine, def, { strata: 'loam', wood: 'oak' }).group);
+  const tris = want('green') ? plantFields(engine, def, rng, land, group) : 0; const plinth = buildPlinth(engine, def, { strata: 'loam', wood: 'oak' }).group; plinth.traverse((o) => { if (o.parent?.name === 'embeds') o.castShadow = false; }); group.add(plinth);
   // ---- water: the brook, the flume, the wheel at work
   const wet: { update(dt: number, t?: number): void }[] = [];
   if (want('water')) {
@@ -90,7 +90,7 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
     dispose() { setBend(7, 0, -999, 0, 0); for (const f of off) f(); built.dispose(); },
     beauty: [
       { pos: [25.5, 8.2, 24.5], look: [2.2, 7.2, -9], fov: 30, day: 0.61, focus: 34, aperture: 0.35 },
-      { pos: [5.9, 3.0, 13.2], look: [2.7, 4.3, 3], fov: 34, day: 0.6, focus: 5.5, aperture: 0.55 },
+      { pos: [5.9, 3.0, 13.2], look: [2.7, 4.3, 3], fov: 34, day: 0.49, focus: 5.5, aperture: 0.55 },
       { pos: [11.2, 1.75, 4.6], look: [18.2, 2.1, 0.5], fov: 37, day: 0.31, focus: 7.6, aperture: 0.35 },
     ],
   };
