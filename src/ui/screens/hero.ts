@@ -23,7 +23,7 @@ export class HeroScreen extends Screen {
     const take = button(lit ? t(H.choose, { name: t(d.name) }) : t(H.unlock, { n: d.stars }), { kind: 'brass', size: 'big', disabled: !lit, snd: 'tie', on: () => { this.f.setHero(this.hero, this.color); this.close(); } }); take.dataset.k = 'take';
     this.root.append(headRow(t(H.title), () => this.close()), h('div.herogrid', null, figs, h('div.jarcol', null, this.bell, ribbons),
       h('div.herocol', null, h('article.pnl.paper.hlabel', null, h('div.scroll.cue', null, h('small.latin', null, t(d.object)), h('h2', null, t(d.name)), h('p', null, t(d.desc)),
-        h('dl.rates', null, ([['power', H.power], ['reach', H.reach], ['crowd', H.crowd], ['control', H.control], ['support', H.support]] as const).map(([k, l]) => h('div', null, h('dt', null, t(l)), h('dd', null, pips((d.ratings as Record<string, number>)[k] ?? (d.ratings as Record<string, number>).toughness))))),
+        h('dl.rates', null, ([['power', H.power], ['reach', H.reach], ['crowd', H.crowd], ['control', H.control], ['support', H.support]] as const).map(([k, l]) => h('div', null, h('dt', null, t(l)), h('dd', null, pips(d.ratings[k]))))),
         h('ul.abils', null, ab(icon('bow'), t(H.bow), t(d.bow.name), t(d.bow.desc)), ab(icon(ABILITY_ICON[this.hero].q), t(H.ability), t(d.q.name), t(d.q.desc)), ab(icon(ABILITY_ICON[this.hero].r), t(H.great), t(d.r.name), t(d.r.desc))))),
         h('div.go', null, lit ? null : h('span.have', null, t(H.have, { n: have })), take))));
     this.place();
