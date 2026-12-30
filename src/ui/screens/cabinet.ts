@@ -23,9 +23,9 @@ export class CabinetScreen extends Screen {
   }
   private photo(id: LevelId, el: HTMLElement): HTMLElement { const [a, b] = levelColours(id); el.style.setProperty('--lv', a); el.style.setProperty('--lv-2', b); photo(el, id); return el; }
   private niche(id: LevelId): HTMLElement {
-    const lit = this.open.has(id), i = levelInfo(id), n = levelStars(this.ui.store.profile, id), sel = id === this.f.levelId;
+    const lit = this.open.has(id), i = levelInfo(id), /* long words may be parted, or a phone writes them in six pixels */ name = t(i.name).replace(/^(Stavkirke|Nordlys)(?=[a-z])/, '$1\u00AD'), n = levelStars(this.ui.store.profile, id), sel = id === this.f.levelId;
     return this.photo(id, h('button.niche', { class: `${lit ? '' : 'locked'} ${sel ? 'sel' : ''}`, 'data-k': id, 'data-auto': sel, 'data-snd': lit ? 'dial' : 'deny', 'aria-pressed': String(sel), 'aria-label': `${i.index}. ${t(i.name)}. ${lit ? `${n}/9 ${t(S.common.stars)}` : t(S.cabinet.locked)}`, on: { click: () => this.pick(id), dblclick: () => { if (lit) this.begin(); } } },
-      h('span.box', null, h('span.em', { html: levelEmblem(id) }), lit ? null : h('span.lk', { html: icon('lock') })), h('span.no.num', null, String(i.index)), lit && n ? h('span.nst.num', null, String(n), h('span', { html: icon('starSolid') })) : null, h('span.np', null, h('b', { style: { '--n': Math.max(8, Math.ceil(t(i.name).length / 2) + 1, ...t(i.name).split(' ').map((w) => w.length)) } }, t(i.name))))) as HTMLElement;
+      h('span.box', null, h('span.em', { html: levelEmblem(id) }), lit ? null : h('span.lk', { html: icon('lock') })), h('span.no.num', null, String(i.index)), lit && n ? h('span.nst.num', null, String(n), h('span', { html: icon('starSolid') })) : null, h('span.np', null, h('b', { style: { '--n': Math.max(8, Math.ceil(name.length / 2) + 1, ...name.split(/[ \u00AD]/).map((w, k, all) => w.length + (k < all.length - 1 && name.includes('\u00AD') ? 1 : 0))) } }, name)))) as HTMLElement;
   }
   private begin(): void {
     const f = this.f; if (!this.open.has(f.levelId) || !isBuilt(f.levelId)) { uiBus.sound('deny'); return; }
