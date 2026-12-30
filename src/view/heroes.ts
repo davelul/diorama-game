@@ -34,7 +34,7 @@ class Actor {
 
   update(h: Hero, c: ViewCtx, m: Markers): void {
     const f = this.fig, gone = h.state === 'gone', st = m.s[this.slot]; f.object.visible = !gone; if (gone) { PARTY.value[this.slot].w = 0; this.ghosts.mesh.visible = false; this.tag.mesh.visible = false; st.show = 0; if (this.light) this.light.intensity = 0; if (this.lamp) this.lamp.intensity = 0; setBend(this.slot, 0, -999, 0, 0); this.live = false; return; }
-    const local = c.localSlots.includes(h.id), dt = c.dt, a = c.alpha, x = lerp(h.px, h.x, a), z = lerp(h.pz, h.z, a), g = c.y(x, z), i = this.i, down = h.state === 'down', dash = h.dashT > 0 || (h.flags & HF.DASHING) !== 0;
+    const local = c.localSlots.includes(h.id), dt = c.dt, a = c.alpha, x = lerp(h.px, h.x, a), z = lerp(h.pz, h.z, a), g = c.y(x, z), i = this.i, down = false, dash = h.dashT > 0 || (h.flags & HF.DASHING) !== 0;
     const jump = !this.live || Math.hypot(x - this.lx, z - this.lz) > 2.5;
     // ---- height: legs soak up small rises, drops are real falls with a landing
     if (jump) { this.y = g; this.vy = 0; this.air = false; }
@@ -45,7 +45,7 @@ class Actor {
     f.object.position.set(x, this.y, z);
     // ---- drive the figure
     i.dir = lerpAngle(h.pdir, h.dir, a); i.aim = h.aim; i.dist = jump ? 0 : Math.hypot(x - this.lx, z - this.lz); i.moving = down ? 0 : clamp01(Math.max(h.moving, dash ? 1 : 0)); i.hasTarget = h.targetId > 0; i.shotAge = Math.max(0, c.now - h.shotT); i.shotPeriod = h.shotPeriod || 0.6;
-    i.steady = (h.flags & HF.STEADY) !== 0; i.dash = dash ? 1 : 0; i.pouring = (h.flags & HF.POURING) !== 0; i.down = down; i.revive = h.reviveP; i.hp = h.hp / Math.max(1, h.maxHp); i.shield = h.shield; i.night = c.engine.night; i.ult = h.rCharge; i.qReady = h.qCd <= 0 ? 1 : 0;
+    i.steady = (h.flags & HF.STEADY) !== 0; i.dash = dash ? 1 : 0; i.pouring = (h.flags & HF.POURING) !== 0; i.down = down; i.revive = 0; i.hp = 1; i.shield = 0; i.night = c.engine.night; i.ult = h.rCharge; i.qReady = h.qCd <= 0 ? 1 : 0;
     this.lx = x; this.lz = z; this.live = true; if (this.cheerAt >= 0) { this.cheerAt -= dt; if (this.cheerAt < 0 && !down) f.play('cheer'); }
     this.rack.set(h.charms); f.rim = down ? 0.25 : FX.uInvExp.value * (local ? 1 : 0.7); f.update(dt, i); f.pivot.updateWorldMatrix(true, false); this.ghosts.update(dt, dash, f.pivot.matrixWorld);
     setBend(this.slot, x, this.y, z, down ? 1.0 : this.air ? 0 : 0.75 + 0.3 * f.dashW);
@@ -53,9 +53,9 @@ class Actor {
     if (this.light) { P.copy(f.headTop).applyMatrix4(f.pivot.matrixWorld); this.light.pos.copy(P).setY(P.y + 0.15); this.light.intensity = f.ember * (2.2 + 4.2 * c.engine.night); this.light.radius = 4 + 3 * f.ember; }
     const lm = this.rack.lamp; if (lm > 0.05) { this.lamp ??= c.engine.lights.add({ x, y: 0, z, color: '#ffb060', intensity: 0, radius: 4.5, flicker: 0.1, priority: 1 }); this.lamp.pos.set(x, this.y + 0.75, z); this.lamp.intensity = lm * (0.8 + 2.4 * c.engine.night); } else if (this.lamp) this.lamp.intensity = 0;
     // ---- marker
-    const hp = clamp01(h.hp / Math.max(1, h.maxHp)); this.hurt = Math.max(0, this.hurt - dt * 1.6); if (hp < this.hpLag) { if (this.hurt < 0.5) this.hpLag = Math.max(hp, this.hpLag - dt * 0.7); } else this.hpLag = hp;
-    this.hpShow = damp(this.hpShow, !down && (hp < 0.995 || h.shield > 0) ? 1 : !down && !local ? 0.35 : 0, 6, dt); if (down) this.downMax = Math.max(this.downMax, h.downT); else this.downMax = 0.1;
-    PARTY.value[this.slot].set(x, this.y, z, HERO_SCALE); st.x = x; st.z = z; st.show = damp(st.show, this.air ? 0.4 : 1, 10, dt); st.aim = jump ? h.aim : st.aim + wrapAngle(h.aim - st.aim) * (1 - Math.exp(-18 * dt)); st.steady = f.steadyW; st.dash = h.dashCdMax > 0 ? clamp01(1 - h.dashCd / h.dashCdMax) : 1; st.hp = hp; st.hpLag = this.hpLag; st.hpShow = this.hpShow; st.shield = clamp01(h.shield / Math.max(1, h.maxHp)); st.revive = h.reviveP; st.down = clamp01(h.downT / this.downMax); st.isDown = damp(st.isDown, down ? 1 : 0, 9, dt); st.ult = h.rCharge; st.local = local ? 1 : 0; st.hurt = this.hurt; m.col[this.slot].copy(f.uniforms.uPlayer.value);
+    const hp = 1; this.hurt = Math.max(0, this.hurt - dt * 1.6); if (hp < this.hpLag) { if (this.hurt < 0.5) this.hpLag = Math.max(hp, this.hpLag - dt * 0.7); } else this.hpLag = hp;
+    this.hpShow = damp(this.hpShow, 0, 6, dt); this.downMax = 0.1;
+    PARTY.value[this.slot].set(x, this.y, z, HERO_SCALE); st.x = x; st.z = z; st.show = damp(st.show, this.air ? 0.4 : 1, 10, dt); st.aim = jump ? h.aim : st.aim + wrapAngle(h.aim - st.aim) * (1 - Math.exp(-18 * dt)); st.steady = f.steadyW; st.dash = h.dashCdMax > 0 ? clamp01(1 - h.dashCd / h.dashCdMax) : 1; st.hp = hp; st.hpLag = this.hpLag; st.hpShow = this.hpShow; st.shield = 0; st.revive = 0; st.down = 0; st.isDown = damp(st.isDown, down ? 1 : 0, 9, dt); st.ult = h.rCharge; st.local = local ? 1 : 0; st.hurt = this.hurt; m.col[this.slot].copy(f.uniforms.uPlayer.value);
     // ---- name label: only when several people play, and never for the one who owns this screen
     let humans = 0; for (const q of c.state.heroes) if (q.state !== 'gone' && !isBot(q)) humans++;
     const want = humans > 1 && !isBot(h) && (!local || c.localSlots.length > 1) ? 1 : 0; this.tagK = damp(this.tagK, want, 6, dt); this.tag.set(x, this.y + (down ? 1.0 : 2.02 + f.pose.lift * 0.5) * HERO_SCALE, z, this.tagK);
@@ -73,7 +73,6 @@ export function createHeroes(ctx: ViewCtx): ViewSystem {
     onEvent(e: SimEvent, c) {
       switch (e.e) {
         case 'q': case 'r': actors.get(e.by)?.play(e.e, e.dir); break;
-        case 'herohit': { const a = actors.get(e.by), h = c.state.heroes.find((q) => q.id === e.by); if (a && h) { let d = h.dir, b = 9; for (const q of c.state.enemies) { const l = (q.x - h.x) ** 2 + (q.z - h.z) ** 2; if (l < b) { b = l; d = Math.atan2(q.x - h.x, q.z - h.z); } } a.play('hit', d); a.hit(); } break; }
         case 'build': case 'upgrade': actors.get(e.by)?.play('build'); break;
         case 'charm': actors.get(e.by)?.cheer(0.15); break;
         case 'waveclear': actors.forEach((a) => a.cheer(0.15 + a.slot * 0.13)); break;
