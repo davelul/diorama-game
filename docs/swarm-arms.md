@@ -6,17 +6,17 @@ Sizes in metres, times in seconds, as they are at level 1 → level 8 → evolve
 | weapon | `fire` | shots | areas | also |
 |---|---|---|---|---|
 | longbow | each draw, 0.7 → 0.55 | `arrow` 1 → 3, every 4th draw twice as many | | evolved: `splitarrow` ×3 where an arrow first lands, 0.34 long |
-| opener | each stroke, `step` 1/2/3 (3 = the heavy one), `r` 3.2 → 4.5, `arc` 2.6 (heavy 1.9); front, back, front … | evolved: `wave` 0.62 long | | `fire` is the START of the stroke, the blade lands `SWING_HIT[step]` later |
+| opener | each stroke, `step` 1/2/3 (3 = the heavy one), `r` 3.3 → 4.6, `arc` 2.6 (heavy 1.9); front, back, front … | evolved: `wave` 0.62 long | | `fire` is the START of the stroke, the blade lands `SWING_HIT[step]` later |
 | quill | 1.4 → 1.1 | `ink` 2 → 4, curved | | `boom` r 1.5 → 2.2 where a drop bursts, and for inked pests that fall (≤ 6 a step) |
 | matches | 2 → 1.7 | `matches` 1 → 3, lobbed 0.5 to 0.7 | `fire` r 2 → 2.3 → 3.1, 3 → 4.2 long | `boom` on landing from level 5; evolved fires pull |
 | needle | 1.45 → 1.3 | `needle` 1 → 3, leaps 3 → 8 times | `thread` from (x,z) along `dir`, `len`; 1.3 → 2.2 → 3.5 long | |
-| musket | 1.35 → 1.1; `r` 9.5, `arc` 0.62 (evolved 2π); `step` 1 = the second barrel | `ball` 7 → 12 → 21, 0.3 long | | |
+| musket | 1.35 → 1.1; `r` 9.5, `arc` 0.62 (evolved 2π); `step` 1 = the second barrel | `ball` 7 → 14 → 23, 0.3 long | | |
 | mortar | 2 → 1.7 | `shell` 1 → 4, lobbed 0.75 to 1; evolved 7 `bead` each | | `boom` r 2.2 → 3.1, beads 0.62 of that |
 | globe | each beat 1.15 → 0.9, real `r` 3.7 → 5.1 → 7.7; `step` 2 = the one that freezes | | `frost` / `blizzard` attached, stays for good | with more amount an echo 0.22 later |
 | lens | when it lights, 2.9 → 0.65 dark in between | | `lens` attached: `dir`, `len` 9 → 12, `r` = half width; evolved `sunmirror` len 23, stays for good | |
 | leyden | each discharge 1.25 → 1.05 | | | `chain` src `leyden`, one per bolt, up to 15 points, evolved 18; evolved comes from above: a small `boom` r 1.2 at its first pest |
 | censer | each puff, 0.5 while walking | | `smoke` r 1.4 → 2.1, 2.6 → 4.4 long; evolved `mothball` rolls 0.75, then `boom` and `smoke` | |
-| toybox | never: read `shotT` of the helpers | `soldierball` | | helpers `tin` 2 → 5, `drummer` from level 7; evolved `nutcracker`, blow = `boom` r 1.7 |
+| toybox | never: read `shotT` of the helpers | `soldierball` | | helpers `tin` 2 → 5, `drummer` from level 7; evolved `nutcracker`, blow = `boom` r 1.4 |
 | musicbox | each ring 2.4 → 2, real `r` 5.4 → 7.6 → 9.5; `step` 2 = stuns | | `notes` attached, `r` grows from 0.6 to its last size, which is in `v` (`len` is 0), about 0.6 long; evolved = lullaby | |
 | pins | evolved only: when they shoot out, `r` 10.6, `step` 1; 0.95 out and back | | `pinsring` attached, `v` = how many, `dir` = turn, `r` = where they are right now | |
 | iron | 2.4 → 2 | `iron` falls from h 9 in 0.5 | `fire` r 2 to 2.3, 1.8 long, `v` 1 = steam, not flames | `boom` r 1.95 → 2.6 → 3; evolved falls again up to 4 times, 0.32 apart |
