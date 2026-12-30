@@ -10,7 +10,7 @@ import { buildTerrain, mask as m, type Mask, type Terrain } from '@/kit/terrain'
 import { noiseTex } from '@/kit/terrain/bank';
 import { clamp01, smooth } from '@/core/math';
 import { STRATA_GLSL } from './strata';
-import { CRESTS, REPOSE, WIND, ground, pool, rock } from './land';
+import { CRESTS, REPOSE, WIND, ground, lee, pool, rock } from './land';
 import { shadePatch, type Cloth } from './shade';
 
 export interface Sand { terrain: Terrain; /** 0..1 heat given back at dusk */ glow: { value: number }; dispose(): void }
@@ -35,9 +35,9 @@ export function laySand(engine: Engine, def: LevelDef, cloths: Cloth[], bazaar: 
   const f = T.field, n = f.nx * f.nz, H = THREE.DataUtils.toHalfFloat, d = new Float32Array(n).fill(9), h = new Float32Array(n), R = 2.2, c = 0.125;
   for (const crest of CRESTS) for (let k = 0; k < crest.length - 1; k++) { const [ax, az, ha] = crest[k], [bx, bz, hb] = crest[k + 1], ux = bx - ax, uz = bz - az, l2 = ux * ux + uz * uz; const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - R - f.x0) / c)), i1 = Math.min(f.nx - 1, Math.ceil((Math.max(ax, bx) + R - f.x0) / c)), j0 = Math.max(0, Math.floor((Math.min(az, bz) - R - f.z0) / c)), j1 = Math.min(f.nz - 1, Math.ceil((Math.max(az, bz) + R - f.z0) / c));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = f.x0 + i * c - ax, z = f.z0 + j * c - az, t = clamp01((x * ux + z * uz) / l2), dx = x - ux * t, dz = z - uz * t, q = Math.hypot(dx, dz), o = j * f.nx + i; if (q < Math.abs(d[o]) && q < R) { const ht = ha + (hb - ha) * t; const flat = smooth(0.3, 1.6, Math.min(f.road(ax + x, az + z), f.plot(ax + x, az + z))); d[o] = q * (ux * z - uz * x > 0 ? 1 : -1); h[o] = smooth(0.25, 0.9, ht) * flat; } } }
-  // the shape of the dunes without their ripples: how far a spot stands above its surroundings, and which side of the hill it is on
-  const wide = blur(blur(f.h, f.nx, f.nz, 11), f.nx, f.nz, 11), broad = blur(blur(f.h, f.nx, f.nz, 4), f.nx, f.nz, 4), at = (i: number, j: number): number => broad[Math.min(f.nz - 1, Math.max(0, j)) * f.nx + Math.min(f.nx - 1, Math.max(0, i))];
-  const px = new Uint16Array(n * 4); for (let j = 0, k = 0; j < f.nz; j++) for (let i = 0; i < f.nx; i++, k++) { px[k * 4] = H(d[k]); px[k * 4 + 1] = H(h[k]); px[k * 4 + 2] = H(Math.max(-1, Math.min(1, (f.h[k] - wide[k]) * 2.4))); px[k * 4 + 3] = H(smooth(0.10, 0.34, -((at(i + 2, j) - at(i - 2, j)) * WIND[0] + (at(i, j + 2) - at(i, j - 2)) * WIND[1]) / (4 * c))); }
+  // how far a spot stands above its surroundings, and the outline of every falling side (roads and pads cut into it)
+  const wide = blur(blur(f.h, f.nx, f.nz, 11), f.nx, f.nz, 11);
+  const px = new Uint16Array(n * 4); for (let j = 0, k = 0; j < f.nz; j++) for (let i = 0; i < f.nx; i++, k++) { px[k * 4] = H(d[k]); px[k * 4 + 1] = H(h[k]); px[k * 4 + 2] = H(Math.max(-1, Math.min(1, (f.h[k] - wide[k]) * 2.4))); const x = f.x0 + i * c, z = f.z0 + j * c, l = lee(x, z); px[k * 4 + 3] = H(l <= -1 ? -1 : Math.max(-1, Math.min(1, l, (Math.min(f.road(x, z), f.plot(x, z)) - 0.45) * 0.8))); }
   const crest = new THREE.DataTexture(px as Uint16Array<ArrayBuffer>, f.nx, f.nz, THREE.RGBAFormat, THREE.HalfFloatType); crest.minFilter = crest.magFilter = THREE.LinearFilter; crest.needsUpdate = true;
   const glow = { value: 0 }, mat = T.mesh.material as THREE.MeshStandardMaterial;
   patchMaterial(mat, ...(mat.userData.patches as Patch[]), sandPatch(crest, glow), shadePatch(cloths));
@@ -69,7 +69,7 @@ function sharpen(T: Terrain, near: Map<number, [number, number][]>): void {
 
 /** Sand is two colours with a drawn edge between them, a light line on every crest, and here and there a few ripples somebody has put in with a brush. */
 const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
-  key: 'oasis-sand3', uniforms: { tCrest: { value: crest }, uEmber: glow, uSandW: { value: new THREE.Vector2(...WIND) } },
+  key: 'oasis-sand4', uniforms: { tCrest: { value: crest }, uEmber: glow, uSandW: { value: new THREE.Vector2(...WIND) } },
   fragPars: /* glsl */`uniform sampler2D tCrest; uniform float uEmber; uniform vec2 uSandW; float oSand, oCrest; ${STRATA_GLSL}`,
   fragColor: /* glsl */`
     vec2 ou = (vWPos.xz - uRect.xy)/uRect.zw; vec4 cr = texture2D(tCrest, ou), fl = texture2D(tField, ou), sp = texture2D(tSplat0, ou); vec2 px1 = 1.0/uRect.zw; float foot = max(length(dFdx(vWPos)), length(dFdy(vWPos)));
@@ -77,13 +77,12 @@ const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
     // knife edge: on either side of the crest read the slope a hand's breadth away from it
     vec2 sl = fl.zw; if (cr.g > 0.02 && abs(cr.r) < 0.30) { vec2 e = vec2(0.13, 0.0); vec2 g = vec2(texture2D(tCrest, ou + e.xy*px1).r - texture2D(tCrest, ou - e.xy*px1).r, texture2D(tCrest, ou + e.yx*px1).r - texture2D(tCrest, ou - e.yx*px1).r); g /= max(length(g), 1e-4); sl = mix(sl, texture2D(tField, ou + g*sign(cr.r)*(0.32 - abs(cr.r))*px1).zw, smoothstep(0.02, 0.2, cr.g)); ldN = normalize(vec3(sl.x, sqrt(max(0.02, 1.0 - dot(sl, sl))), sl.y)); }
     vec2 q = vec2(dot(vWPos.xz, uSandW), dot(vWPos.xz, vec2(-uSandW.y, uSandW.x))); float w1 = textureLod(tLandNoise, q*vec2(0.021, 0.012), 0.0).r, w2 = textureLod(tLandNoise, q*vec2(0.085, 0.05) + 0.37, 0.0).g, e1 = 0.02 + foot*0.03;
-    float lee = smoothstep(0.30, 0.34, dot(sl, uSandW) + (w2 - 0.5)*0.05);
     if (dry > 0.02) {
       vec3 c = vec3(1.0);
       // shoulders a tone paler: one step, its edge drawn by the wind
       c = mix(c, vec3(1.07, 1.06, 1.03), smoothstep(0.30 - e1, 0.30 + e1, cr.b + (w1 - 0.5)*0.35));
       // the side that has just fallen is rose, whatever the sun does
-      float fall = max(smoothstep(0.45 - e1, 0.45 + e1, cr.a), lee*step(0.05, cr.g)); c = mix(c, vec3(0.87, 0.70, 0.67), fall);
+      float fall = smoothstep(-foot*0.7, foot*0.7, cr.a + (w2 - 0.5)*0.35*smoothstep(0.12, 0.6, cr.a)); c = mix(c, vec3(0.87, 0.70, 0.67), fall);
       // ripples: thin strokes that swell and die out, in a few places only
       float ph = q.x*1.25 + w1*8.0 + w2*1.5, id = floor(ph), f = abs(fract(ph) - 0.5), pw = textureLod(tLandNoise, vec2(q.y*0.035 + id*0.37, 0.13 + id*0.21), 0.0).b, pl = textureLod(tLandNoise, vWPos.xz*0.022 + 0.2, 0.0).r;
       float wd = 0.15*smoothstep(0.47, 0.66, pw)*smoothstep(0.50, 0.60, pl)*(1.0 - fall), aa = foot*1.0; if (wd > 0.01) c *= mix(vec3(1.0), vec3(0.90, 0.80, 0.77), smoothstep(wd + aa, wd - aa, f)*smoothstep(0.14, 0.07, foot));

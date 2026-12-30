@@ -85,11 +85,10 @@ const DUNES: Dune[] = [
   { long: 3.6, crest: [[27.2, 11.6, 0], [27.6, 14.2, 1.1], [29.0, 17.2, 1.5], [28.8, 21.4, 1.3], [30.6, 25.6, 0.7]] },                                                       // at the camels' backs
   { long: 3.0, crest: [[-1.4, 25.9, 0.7], [-0.2, 24.6, 1.2], [1.4, 23.6, 1.3], [3.2, 23.4, 0.9], [4.8, 23.9, 0]] },                                                         // three small ones that got left behind: by the south road,
   { long: 3.0, crest: [[12.4, 26.0, 0.6], [14.6, 24.7, 1.1], [17.2, 24.5, 1.0], [19.4, 25.4, 0.2]] },                                                                       // at the front edge, so the cut shows one in section,
-  { long: 3.2, crest: [[-10.6, -1.9, 0], [-9.8, -3.1, 0.7], [-8.4, -4.2, 1.0], [-7.0, -4.3, 0.7], [-6.0, -3.4, 0]] },                                                       // and in the middle of the loop
+  { long: 3.6, crest: [[-11.3, -2.6, 0], [-12.3, -1.2, 0.9], [-12.1, 0.4, 1.05], [-10.6, 1.7, 0]] },                                                     // and in the middle of the loop
   // long low ones drawn across the empty places, so that there is always a clean line to look at
-  { long: 4.4, crest: [[-13.0, 1.9, 0], [-10.8, 0.9, 0.62], [-7.6, 1.5, 0.85], [-4.4, 1.7, 0.7], [-2.2, 1.0, 0]] },
-  { long: 4.2, crest: [[-22.2, -8.6, 0], [-20.6, -6.8, 0.75], [-19.3, -3.2, 1.0], [-19.8, 0.6, 0.95], [-20.6, 3.6, 0.6], [-20.0, 5.6, 0]] },
-  { long: 4.2, crest: [[13.4, -14.4, 0], [12.2, -12.6, 0.8], [12.6, -9.6, 1.0], [11.4, -7.6, 0.5], [10.8, -6.6, 0]] },
+  { long: 3.4, crest: [[-18.0, -1.0, 0], [-18.7, 1.6, 1.0], [-18.5, 4.4, 1.4], [-17.6, 7.0, 1.1], [-16.2, 9.6, 0]] },
+  { long: 3.4, crest: [[13.4, -13.6, 0], [11.2, -12.0, 1.2], [9.6, -9.6, 1.5], [8.8, -7.4, 0.9], [9.0, -6.2, 0]] },
   { long: 3.4, crest: [[-31, 8.2, 1.1], [-27.6, 9.8, 1.5], [-25.4, 13.0, 1.7], [-25.7, 17.0, 1.4], [-24.2, 20.6, 0.9], [-24.6, 24.0, 0.2]] },                                  // west of the pool
 ];
 interface Seg { ax: number; az: number; bx: number; bz: number; ha: number; hb: number; t: number; d2: number }
@@ -109,6 +108,11 @@ export function dune(x: number, z: number): number {
     if (S / W > best) best = S / W;                                                         // seen from above with the crest running left → right, the lee is in front
   }
   return best;
+}
+/** the falling side of the dunes, drawn: > 0 on it, 0 along its outline (crest above, foot below), in units */
+export function lee(x: number, z: number): number {
+  let v = -1; for (const D of DUNE_SEGS) { if (x < D.x0 || x > D.x1 || z < D.z0 || z > D.z1) continue; let near = 1e9, side = 1, H = 0; for (const s of D.segs) { const ux = s.bx - s.ax, uz = s.bz - s.az, px = x - s.ax, pz = z - s.az, t = clamp01((px * ux + pz * uz) / (ux * ux + uz * uz)), dx = px - ux * t, dz = pz - uz * t, d2 = dx * dx + dz * dz; if (d2 < near) { near = d2; side = ux * pz - uz * px; H = s.ha + (s.hb - s.ha) * t; } } const q = Math.sqrt(near); v = Math.max(v, side > 0 ? Math.min(q + 0.02, (H / REPOSE) * 0.94 - q) : -q); }
+  return v;
 }
 
 // ---------------------------------------------------------------- cliff
