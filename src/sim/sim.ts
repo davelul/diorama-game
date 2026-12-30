@@ -17,6 +17,7 @@ import { flare, improveLamp, lampLight, lampReach, mendLamp } from './lamp';
 import { heroMods, teamMods } from './mods';
 import { nearMechAt, nearPlotAt, startDash, stepHeroMotion } from './move';
 import type { Path } from './path';
+import { spill } from './quill';
 import { updateShots, updateZones } from './shots';
 import { updateSoldiers } from './soldiers';
 import { makeTower, refresh, removeTower, updateTowers } from './towers';
@@ -55,7 +56,7 @@ export class Sim {
     const w = this.w, s = this.state, i = s.heroes.length, sp = this.spawnPoint(i); const perks = [...p.perks]; const m = heroMods(p.hero, [], perks);
     const h: Hero = { id: i, playerId: p.playerId, name: p.name, hero: p.hero, color: p.color, x: sp.x, z: sp.z, px: sp.x, pz: sp.z, dir: 0, pdir: 0, aim: 0, moving: 0, state: 'alive', shotT: -9, shotPeriod: 0.6, targetId: 0, range: m.range, dashT: 0, dashCd: 0, dashCdMax: m.dash, qCd: 0, qCdMax: 10, rCharge: m.startCharge, flags: 0, charms: [], nearPlot: -1, nearMech: -1, nearLamp: false, pourP: 0, kills: 0, damage: 0, coins: 0, built: 0, freed: 0, oil: 0, speed: m.speed, dashDir: 0, dashV: 0, stillT: 0, rerolls: 0, step: 0 };
     s.heroes.push(h); s.ready.push(false);
-    w.heroes.push({ h, perks, m, cd: 0, crane: 0, hasteT: -1, haste: 0, dashEnd: -99, walked: 0, charged: false, shots: 0, bigReady: false, latch: false, mechRate: 1, aura: 0, deniedT: -1, strike: null, again: false, pourAcc: 0, pourEv: 0, qx: 0, qz: 0, input: undefined });
+    w.heroes.push({ h, perks, m, cd: 0, crane: 0, hasteT: -1, haste: 0, dashEnd: -99, walked: 0, charged: false, shots: 0, bigReady: false, latch: false, mechRate: 1, aura: 0, deniedT: -1, strike: null, dart: null, shards: null, again: false, pourAcc: 0, pourEv: 0, qx: 0, qz: 0, input: undefined });
     this.reteam(); return i;
   }
   private spawnPoint(i: number): { x: number; z: number } { const o = [[0, 0], [1.5, 0.4], [-1.5, 0.4], [0, 1.6]][i % 4]; return { x: this.def.spawn.x + o[0], z: this.def.spawn.z + o[1] }; }
@@ -290,6 +291,7 @@ export class Sim {
     for (const x of w.heroes) { if (x.h.state !== 'alive') continue; const near = (x.h.x - e.x) ** 2 + (x.h.z - e.z) ** 2 < 15 * 15; if (near || by === x.h.id) x.h.rCharge = Math.min(1, x.h.rCharge + Math.min(0.08, 0.0042 * m.d.cost) * x.m.ult); }
     if (w.team.gild > 0 && w.rng.chance(w.team.gild)) w.pickup('bigcoin', e.x, e.z, w.team.gildValue, 0.6);
     if (m.tinderT > w.time) { const { x: tx, z: tz } = e, d = m.tinder, hb = m.tinderBy, r = CHARMS.midsummer.v.r; w.after(0.12, () => { w.emit({ e: 'charmfx', by: hb, id: 'midsummer', x: tx, z: tz, r }); w.blast(tx, tz, r, d, 'fire', hb, { ap: 4 }); }); }
+    if (m.inkT > w.time) spill(w, m);
     if (m.elite || m.boss) w.pickup('spark', e.x, e.z, 1, 1); if ((s.lampHp < s.lampMaxHp || w.team.oilAlways) && (m.elite || m.boss || w.rng.chance(RULES.oilOdds * w.team.oilOdds * m.d.cost))) w.pickup('oil', e.x, e.z, m.boss ? RULES.oil * 5 : m.elite ? RULES.oil * 2 : RULES.oil, 0.8);
     if (m.d.id === 'dustbunny') { w.emit({ e: 'split', x: e.x, z: e.z }); for (let i = 0; i < 3; i++) { const k = w.spawn('dustling', e.path, Math.max(0.1, e.s + (i - 1) * 0.5), { hp: m.hpMul * (m.elite ? 1.6 : 1), lane: e.lane, out: true }); k.laneT = clamp(e.lane + (i - 1) * 1.1, -1.4, 1.4); k.kb = 0.4 * i; } }
     if (m.d.id === 'mold') w.addZone('spore', e.x, e.z, 2.8 * e.scale, 5.5, -1);

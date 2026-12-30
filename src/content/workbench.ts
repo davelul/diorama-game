@@ -15,17 +15,17 @@ const P = (id: string, group: PerkDef['group'], scope: PerkDef['scope'], cost: n
   const p = (s: string): string => s.replace(/\{(\w+)%\}/g, (_, k: string) => `${Math.round(Math.abs(v[k]) * 100)} %`); const vars: Record<string, L> = {}; for (const k in v) vars[k] = num(v[k], 2);
   return { id, group, scope, cost, icon, name, v, requires, not, desc: fill({ en: p(desc.en), no: p(desc.no) }, vars) };
 };
-const M = { t: 0.2, rate: 0.3 };
+const M = { t: 0.2, rate: 0.3, chop: 0.5 };
 const LIST: PerkDef[] = [
-  P('yew1', 'bow', 'hero', 2, 'bow', l('Better Yew', 'Bedre barlind'), l('Bows do {dmg%} more damage.', 'Buer gjør {dmg%} mer skade.'), { dmg: 0.1 }),
-  P('yew2', 'bow', 'hero', 5, 'bow', l('Best Yew', 'Den beste barlinda'), l('Another {dmg%} on top.', '{dmg%} til på toppen.'), { dmg: 0.12 }, 'yew1'),
-  P('metronome', 'bow', 'hero', 6, 'metronome', l('Metronome', 'Metronom'), l('Steady aim takes {after} seconds instead of {before}, and gives {now%} more speed instead of {was%}.', 'Stø sikting tar {after} sekunder i stedet for {before}, og gir {now%} mer fart i stedet for {was%}.'), { ...M, after: Math.round((STEADY.t - M.t) * 100) / 100, before: STEADY.t, now: STEADY.rate + M.rate, was: STEADY.rate }, 'yew1'),
+  P('yew1', 'bow', 'hero', 2, 'bow', l('Better Materials', 'Bedre emner'), l('Your weapon does {dmg%} more damage.', 'Våpenet ditt gjør {dmg%} mer skade.'), { dmg: 0.1 }),
+  P('yew2', 'bow', 'hero', 5, 'bow', l('The Best Materials', 'De beste emnene'), l('Another {dmg%} on top.', '{dmg%} til på toppen.'), { dmg: 0.12 }, 'yew1'),
+  P('metronome', 'bow', 'hero', 6, 'metronome', l('Metronome', 'Metronom'), l('Steady aim takes {after} seconds instead of {before}, and gives {now%} more speed instead of {was%}. Saga, who never stands still, hits {chop%} harder with every third stroke.', 'Stø sikting tar {after} sekunder i stedet for {before}, og gir {now%} mer fart i stedet for {was%}. Saga, som aldri står stille, slår {chop%} hardere hver tredje gang.'), { ...M, after: Math.round((STEADY.t - M.t) * 100) / 100, before: STEADY.t, now: STEADY.rate + M.rate, was: STEADY.rate }, 'yew1'),
   P('warmup', 'bow', 'hero', 4, 'curtain', l('Dress Rehearsal', 'Generalprøve'), l('Begin with the great ability ready.', 'Begynn med den store evnen klar.'), { charge: 1 }),
   P('soles', 'body', 'hero', 2, 'shoe', l('New Soles', 'Nye såler'), l('Walk {speed%} faster.', 'Går {speed%} raskere.'), { speed: 0.08 }),
   P('tumble', 'body', 'hero', 3, 'spring', l('Tumbling Lessons', 'Turntimer'), l('Dash again {dash%} sooner.', 'Kan rulle igjen {dash%} raskere.'), { dash: 0.2 }, 'soles'),
   P('loosen', 'body', 'hero', 3, 'screwdriver', l('Small Screwdriver', 'Liten skrutrekker'), l('Jammed towers you stand beside come loose {free%} faster.', 'Tårn som har satt seg fast, løsner {free%} raskere når du står ved dem.'), { free: 0.7 }, 'soles'),
-  P('bowyer', 'body', 'hero', 6, 'arrowhead', l('Bowyer', 'Buemaker'), l('Bows shoot {rate%} faster. You are either this or a Foreman.', 'Buer skyter {rate%} raskere. Man er enten dette eller formann.'), { rate: 0.24 }, 'soles', 'foreman'),
-  P('foreman', 'body', 'hero', 6, 'baton', l('Foreman', 'Formann'), l('Towers within {r} steps of you work {rate%} faster. You are either this or a Bowyer.', 'Tårn innen {r} skritt fra deg jobber {rate%} raskere. Man er enten dette eller buemaker.'), { rate: 0.28, r: 8 }, 'soles', 'bowyer'),
+  P('bowyer', 'body', 'hero', 6, 'arrowhead', l('Armourer', 'Våpensmed'), l('Attack {rate%} faster. You are either this or a Foreman.', 'Angriper {rate%} raskere. Man er enten dette eller formann.'), { rate: 0.24 }, 'soles', 'foreman'),
+  P('foreman', 'body', 'hero', 6, 'baton', l('Foreman', 'Formann'), l('Towers within {r} steps of you work {rate%} faster. You are either this or an Armourer.', 'Tårn innen {r} skritt fra deg jobber {rate%} raskere. Man er enten dette eller våpensmed.'), { rate: 0.28, r: 8 }, 'soles', 'bowyer'),
   P('purse1', 'purse', 'team', 2, 'purse', l('Small Change', 'Småpenger'), l('{gold} more coins to begin with.', '{gold} flere mynter til å begynne med.'), { gold: 40 }),
   P('purse2', 'purse', 'team', 6, 'purse', l('Emergency Fund', 'Nødfond'), l('Another {gold} coins to begin with.', '{gold} mynter til fra start.'), { gold: 70 }, 'purse1'),
   P('magnet', 'purse', 'hero', 2, 'magnet', l('Horseshoe Magnet', 'Hesteskomagnet'), l('Coins and oil come from {pickup%} further away.', 'Mynter og olje kommer fra {pickup%} lenger unna.'), { pickup: 0.5 }),

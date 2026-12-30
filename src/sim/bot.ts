@@ -40,8 +40,8 @@ export class Bot {
   /** restrict or bias what it builds (balance experiments) */
   bias: Partial<Record<TowerId, number>> = {}; /** exactly one of these, early */ single: TowerId | '' = '';
   /** the same for the Lamp's steps, 0 = never */ lampBias = 1;
-  /** never picks these (experiments) */ avoid: readonly string[] = [];
-  private paths: Path[]; private nav: Nav; private r: Rng; private t = 0; private job: Job | null = null; private jobT = 0; private cover: number[]; private mind: { x: number; z: number } | null = null; private lane = 0;
+  /** never picks these (experiments) */ avoid: readonly string[] = []; /** builds on these plots only */ only: ReadonlySet<number> | null = null;
+  private paths: Path[]; private nav: Nav; private r: Rng; private t = 0; private job: Job | null = null; private jobT = 0; /** how much road each plot overlooks */ readonly cover: number[]; private mind: { x: number; z: number } | null = null; private lane = 0;
   constructor(readonly def: LevelDef, readonly slot: number, readonly skill: BotSkill, seed = 1, nav?: Nav) {
     this.paths = def.paths.map((p, i) => new Path(p.pts, p.width, i)); this.nav = nav ?? navOf(def); this.r = new Rng(seed * 7919 + slot * 31);
     this.cover = def.plots.map((p) => { let n = 0; for (const q of this.paths) for (let s = 6; s < q.length - 2; s += 1) { const c = q.at(s); if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 < 81) n += 1; } return (n / this.paths.length) * (p.bonus ? 1.25 : 1); });
@@ -77,7 +77,7 @@ export class Bot {
     if (!wave && !goal && !pour) goal = this.post(s);
     if (wave) {
       if (close >= (K.dodge > 0.5 ? 1 : 3) && h.dashCd <= 0 && r.chance(K.dodge * 0.1)) { const l = Math.hypot(h.x - nx, h.z - nz) || 1; this.mind = { x: h.x + ((h.x - nx) / l) * 5, z: h.z + ((h.z - nz) / l) * 5 }; goal = this.mind; this.input = { mx: (h.x - nx) / l, mz: (h.z - nz) / l, pour: false, focus: 0 }; out.push({ t: 'dash' }); }
-      if (n8 >= (h.hero === 'flint' ? 3 : 4) || (s.bossId && nearest < 9)) { if (h.qCd <= 0 && r.chance(K.cast)) out.push({ t: 'q' }); }
+      if (n8 >= (h.hero === 'flint' || h.hero === 'saga' ? 3 : 4) || (s.bossId && nearest < 9)) { if (h.qCd <= 0 && r.chance(K.cast)) out.push({ t: 'q' }); }
       if (h.rCharge >= 1 && r.chance(K.cast * 0.6)) { const crowd = n8 >= 7 || s.bossId > 0 || lv < 14 || (h.hero === 'naal' && s.lampHp < s.lampMaxHp * 0.7); if (crowd) out.push({ t: 'r' }); }
     }
     if (!wave && !s.draft && K.early && s.buildT > 1 && s.towers.length > 0 && s.gold < 60 && this.ease(s)) out.push({ t: 'ready', on: true }); else if (!wave && s.buildT < 0) out.push({ t: 'ready', on: true });
@@ -128,7 +128,7 @@ export class Bot {
       const wait = Math.max(0, cost - s.gold) / income; let v = (gain / cost) * Math.pow(gain, 0.15) / (1 + wait * 0.8); v *= 1 + (1 - K) * r.range(-0.85, 0.85) + K * r.range(-0.06, 0.06); if (v > bv) { bv = v; best = { plot, tower, branch, cost, up }; }
     };
     for (const t of s.towers) { if (t.level >= 4) continue; if (t.level < 3) consider(t.plot, t.type, t.level + 1, '', upgradeCost(s, t), true); else for (const b of ['a', 'b'] as const) consider(t.plot, t.type, 4, b, upgradeCost(s, t, b), true); }
-    this.def.plots.forEach((p, i) => { if (s.towers.some((t) => t.plot === i)) return; const part = s.plots[i].poured; for (const t of s.unlocked) if ((TOWERS[t].plot === 'path') === (p.kind === 'path')) consider(i, t, 1, '', Math.max(5, towerCost(s, t) - part), false); });
+    this.def.plots.forEach((p, i) => { if (s.towers.some((t) => t.plot === i) || (this.only && !this.only.has(i))) return; const part = s.plots[i].poured; for (const t of s.unlocked) if ((TOWERS[t].plot === 'path') === (p.kind === 'path')) consider(i, t, 1, '', Math.max(5, towerCost(s, t) - part), false); });
     // the Lamp: worth more the more it has been through, and the more towers there are to do the rest
     const st = LAMP_STEPS[s.lamp.level]; if (st && (K > 0.8 || s.lampHp < s.lampMaxHp * 0.8)) { const cost = Math.max(5, lampCost(s) - s.lamp.poured), hurt = 1 - s.lampHp / s.lampMaxHp, late = Math.min(1, s.wave / Math.min(12, s.waves)); const gain = [40, 74, 130][s.lamp.level] * (0.35 + 1.5 * hurt + 0.75 * late) * (sum > cost * 2.2 ? 1 : 0.2); const v = (gain / cost) * Math.pow(gain, 0.15) / (1 + (Math.max(0, cost - s.gold) / income) * 0.8) * (this.lampBias) * (1 + (1 - K) * r.range(-0.85, 0.4)); if (v > bv) best = { plot: -1, tower: 'watch', branch: '', cost, up: true, level: s.lamp.level }; }
     void towerStats; return best;

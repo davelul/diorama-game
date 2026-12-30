@@ -1,8 +1,9 @@
-import { ENEMY_IDS, HERO_IDS, type GameState, type RunSetup } from '@/sim/types';
+import { ENEMY_IDS, type GameState, type HeroId, type RunSetup } from '@/sim/types';
 import { Sim } from '@/sim/sim';
 import { def } from '@/levels/testbed/def';
 
-export const runSetup = (n: number): RunSetup => ({ levelId: 'testbed', mode: 'campaign', difficulty: 'proper', seed: 11, mutators: [], players: Array.from({ length: n }, (_, i) => ({ playerId: 'p' + i, name: 'P' + i, hero: HERO_IDS[i], color: i, perks: [] })) });
+const FOUR: HeroId[] = ['linnea', 'tinn', 'flint', 'naal'];
+export const runSetup = (n: number, heroes: readonly HeroId[] = FOUR): RunSetup => ({ levelId: 'testbed', mode: 'campaign', difficulty: 'proper', seed: 11, mutators: [], players: Array.from({ length: n }, (_, i) => ({ playerId: 'p' + i, name: 'P' + i, hero: heroes[i % heroes.length], color: i, perks: [] })) });
 /** A crowded, hand-made state, independent of how the sim balances things. */
 export function bigState(players: number, enemies: number): GameState {
   const sim = new Sim(runSetup(players), def); sim.step([], []); const s = sim.state;

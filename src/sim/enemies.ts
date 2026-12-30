@@ -31,7 +31,7 @@ export function updateMobs(w: World): void {
     const out = m.stunT > t || m.freezeT > t || m.sleepT > t; const conf = m.confT > t; let flags = m.elite ? EF.ELITE : 0;
     let mul = m.aura; m.aura = 1; if (m.slowT > t && m.slow < mul) mul = m.slow; if (m.stitchT > t && mul > 0.5) mul = 0.5; mul = 1 - (1 - mul) * (0.25 + 0.75 * m.cc);
     if (mul < 0.98) flags |= EF.SLOWED; if (m.freezeT > t) flags |= EF.FROZEN; if (m.stunT > t) flags |= EF.STUNNED; if (m.sleepT > t) flags |= EF.ASLEEP; if (m.burnT > t) flags |= EF.BURNING; if (m.poisonT > t) flags |= EF.POISONED; if (m.stitchT > t) flags |= EF.STITCHED; if (m.brittleT > t) flags |= EF.BRITTLE; if (conf) flags |= EF.CONFUSED; if (m.healT > t) flags |= EF.HEALING; if (e.shield > 0) flags |= EF.SHIELDED;
-    if (m.dazzleT > t) flags |= EF.DAZZLED; if (m.bag > 0) flags |= EF.LOADED; if (m.hurry > 1.05) flags |= EF.HURRY;
+    if (m.dazzleT > t) flags |= EF.DAZZLED; if (m.inkT > t) flags |= EF.INKED; if (m.bag > 0) flags |= EF.LOADED; if (m.hurry > 1.05) flags |= EF.HURRY;
     let speed = out ? 0 : m.base * mul * m.haste * m.hurry; const brisk = m.path.brisk; if (brisk && !m.boss && m.mode === 'road' && !conf && e.s < brisk.to) speed *= 1 + (brisk.mul - 1) * Math.min(1, (brisk.to - e.s) / 6);
     if (m.inside || m.fresh) speed = m.inside ? Math.max(speed, Math.min(2.2, m.base * 1.6) * m.haste) : e.act === 'roar' ? 0 : speed;   // nobody dawdles in the doorway
     else if (m.boss) { if (!out) speed = bossThink(w, m, speed); }

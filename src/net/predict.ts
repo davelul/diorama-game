@@ -1,16 +1,15 @@
 /** Runs the local hero ahead of the host with the Sim's own motion code, and folds corrections in so gently that nobody notices. */
 import type { LevelDef } from '@/levels/types';
-import { ABILITY } from '@/content/heroes';
-import { nearMechAt, nearPlotAt, pushHero, startDash, stepHeroMotion } from '@/sim/move';
+import { lunge as carry, nearMechAt, nearPlotAt, startDash, stepHeroMotion } from '@/sim/move';
 import { HF, TICK, type GameState, type Hero, type MoveInput } from '@/sim/types';
 import { lerpAngle } from '@/core/math';
 import { entity, type Frame } from './codec';
 import { HEROES, TABLES } from './schema';
 
-/** `lunge`: Flint's strike carries him toward a point, so it moves the hero like a dash does. */
+/** `lunge`: Flint's strike and Saga's dart carry the figure toward a point, so they move the hero like a dash does. */
 export interface Pending { seq: number; in: MoveInput; dash: boolean; lunge: { x: number; z: number } | null }
 /** Same rule as `doQ` in the sim; tests/net-session checks that they agree. */
-function lunge(h: Hero, to: { x: number; z: number }): void { if (h.state !== 'alive') return; const dx = to.x - h.x, dz = to.z - h.z, dir = Math.atan2(dx, dz); pushHero(h, dir, Math.min(ABILITY.strike.reach, Math.max(4, Math.hypot(dx, dz) + 1.5)), 0.28); h.dir = dir; }
+function lunge(h: Hero, to: { x: number; z: number }): void { if (h.state !== 'alive') return; const dx = to.x - h.x, dz = to.z - h.z; carry(h, Math.atan2(dx, dz), Math.hypot(dx, dz)); }
 /** Corrections larger than this are teleports (revival, level mechanisms): show them as such. */
 const SNAP = 9;
 /** Motion fields owned by the prediction; everything else on the hero stays the host's word. */

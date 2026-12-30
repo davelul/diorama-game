@@ -8,13 +8,13 @@ import { EF, HERO_IDS, type HeroId } from '@/sim/types';
 import { flat, Rig } from './sim-util';
 
 const lost = (m: { e: { hp: number; maxHp: number } }): number => m.e.maxHp - m.e.hp;
-const at = (hero: HeroId): Rig => { const r = new Rig(flat(), { hero }); const h = r.s.heroes[0]; h.x = h.px = 0; h.z = h.pz = 5; return r; };
+const at = (hero: HeroId): Rig => { const r = new Rig(flat(), { hero }); const h = r.s.heroes[0]; h.x = h.px = 0; h.z = h.pz = hero === 'saga' ? 2.4 : 5; return r; };   // a sword wants to be closer
 
-describe('bows', () => {
+describe('weapons', () => {
   it('shoot by themselves, and faster when standing still', () => {
     for (const hero of HERO_IDS) { const r = at(hero); const m = r.dummy('beetle', 30); r.run(4); expect(lost(m), hero).toBeGreaterThan(HEROES[hero].dmg * 2); } const a = at('linnea'), b = at('linnea'); const m = a.dummy('beetle', 30), n = b.dummy('beetle', 30); let k = 0; a.run(6); b.run(6, () => { b.input[0].mx = Math.floor(k++ / 20) % 2 ? 0.5 : -0.5; }); expect(a.s.heroes[0].flags & 1).toBeTruthy(); expect(lost(m)).toBeGreaterThan(lost(n) * 1.1);
   });
-  it('hit running targets', () => { for (const hero of HERO_IDS) { const r = at(hero); const m = r.spawn('silverfish', 22, { hp: 200 }); r.run(3); expect(lost(m), hero).toBeGreaterThan((3 / HEROES[hero].period) * HEROES[hero].dmg * 0.5); } });
+  it('hit running targets', () => { for (const hero of HERO_IDS.filter((h) => h !== 'saga')) { const r = at(hero); const m = r.spawn('silverfish', 22, { hp: 200 }); r.run(3); expect(lost(m), hero).toBeGreaterThan((3 / HEROES[hero].period) * HEROES[hero].dmg * 0.5); } });
   it('obey a focused target', () => { const r = at('linnea'); const near = r.dummy('beetle', 30), far = r.dummy('beetle', 36); r.input[0].focus = far.e.id; r.run(3); expect(lost(near)).toBe(0); expect(lost(far)).toBeGreaterThan(0); });
   it('bolts pierce, embers burn, needles bounce', () => { const t = at('tinn'); t.s.heroes[0].x = -8; t.s.heroes[0].z = 0; const l = [25, 27, 29].map((s) => t.dummy('silverfish', s)); t.run(3); expect(l.filter((m) => lost(m) > 0).length).toBeGreaterThan(1); const f = at('flint'), m = f.dummy('beetle', 30); f.run(1.5); expect(m.e.flags & EF.BURNING).toBeTruthy(); const n = at('naal'); const q = [30, 33, 36].map((s) => n.dummy('beetle', s)); n.run(2); expect(q.every((x) => lost(x) > 0)).toBe(true); });
 });

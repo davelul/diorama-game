@@ -3,6 +3,7 @@ import { ENEMIES } from '@/content/enemies';
 import { ABILITY } from '@/content/heroes';
 import type { LevelDef } from '@/levels/types';
 import { Sim } from '@/sim/sim';
+import { lunges } from '@/sim/move';
 import { EF, TICK, type Command, type GameState, type MoveInput, type Projectile, type RunSetup, type SimEvent } from '@/sim/types';
 import { BitReader, BitWriter, WireError } from './bits';
 import { glide, realClock, type Clock } from './clock';
@@ -57,7 +58,7 @@ export class NetClientSession implements NetSession {
     if (cmd.t === 'q' ? n.qCd > 0 || c.q >= 0 : n.rCharge < 1 || c.r >= 0) return;
     c[cmd.t] = this.clock.now(); c.cmd = this.cmdId; this.cast = c;
     const me = this.predictor.at ?? h, tx = cmd.x ?? me.x, tz = cmd.z ?? me.z, dx = tx - me.x, dz = tz - me.z, d = Math.hypot(dx, dz), dir = d > 1e-3 ? Math.atan2(dx, dz) : me.dir; let x = h.px + (h.x - h.px) * this.alpha, z = h.pz + (h.z - h.pz) * this.alpha;
-    if (cmd.t === 'q') { if (h.hero === 'linnea') { const r = Math.min(1, ABILITY.arrowRain.reach / (d || 1)); x = me.x + dx * r; z = me.z + dz * r; } else if (h.hero === 'naal') { x = tx; z = tz; } else if (h.hero === 'flint') this.lungeNext = { x: tx, z: tz }; }
+    if (cmd.t === 'q') { if (h.hero === 'linnea') { const r = Math.min(1, ABILITY.arrowRain.reach / (d || 1)); x = me.x + dx * r; z = me.z + dz * r; } else if (h.hero === 'naal') { x = tx; z = tz; } else if (h.hero === 'rune') { const r = Math.min(1, ABILITY.blot.reach / (d || 1)); x = me.x + dx * r; z = me.z + dz * r; } else if (lunges(h)) this.lungeNext = { x: tx, z: tz }; }
     this.show({ e: cmd.t, by: slot, hero: h.hero, x, z, dir });
   }
   private show(ev: SimEvent & { e: 'dash' | 'q' | 'r' }): void { this.mine.add(ev); this.timeline.emit(ev); this.echo.push({ e: ev.e, at: this.clock.now() }); }

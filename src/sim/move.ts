@@ -2,7 +2,7 @@
  * Hero locomotion as pure functions, shared by the Sim and by client-side prediction.
  * They touch only the motion fields of `h` (x, z, px, pz, dir, pdir, moving, stillT, dashT, dashCd, dashV, flags DASHING/STEADY).
  */
-import { DASH, HERO_COMMON } from '@/content/heroes';
+import { ABILITY, DASH, HERO_COMMON } from '@/content/heroes';
 import { RULES } from '@/content/rules';
 import { clamp, lerpAngle } from '@/core/math';
 import type { Collider, LevelDef } from '@/levels/types';
@@ -57,6 +57,9 @@ export function startDash(h: Hero, input: MoveInput | undefined): boolean {
   const m = input ? Math.hypot(input.mx, input.mz) : 0; if (m > 0.1) h.dir = Math.atan2(input!.mx, input!.mz);
   pushHero(h, h.dir, DASH.dist, DASH.time); h.dashCd = h.dashCdMax; h.flags |= HF.DASHING; return true;
 }
+/** Flint's strike and Saga's dart: a first ability that carries the figure toward a point `d` units away. The guest's prediction uses the same rule. */
+export function lunge(h: Hero, dir: number, d: number): void { const A = ABILITY; if (h.hero === 'saga') pushHero(h, dir, Math.min(A.seam.reach, Math.max(A.seam.least, d + A.seam.past)), A.seam.time); else pushHero(h, dir, Math.min(A.strike.reach, Math.max(4, d + 1.5)), 0.28); h.dir = dir; }
+export const lunges = (h: Hero): boolean => h.hero === 'saga' || h.hero === 'flint';
 /** Carry a hero `dist` units toward `dir` over `time` seconds (dash, strike, knockback). */
 export function pushHero(h: Hero, dir: number, dist: number, time: number): void { h.dashDir = dir; h.dashT = time; h.dashV = dist / time; h.stillT = 0; }
 

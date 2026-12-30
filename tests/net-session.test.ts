@@ -6,13 +6,13 @@ import { NetHostSession } from '@/net/host';
 import { LoopNet, type Weather } from '@/net/transport-loop';
 import type { Link } from '@/net/transport';
 import { def } from '@/levels/testbed/def';
-import type { GameState, MoveInput, SimEvent } from '@/sim/types';
+import type { GameState, HeroId, MoveInput, SimEvent } from '@/sim/types';
 import { bigState, runSetup } from './net-util';
 
 const BAD: Weather = { latency: 60, jitter: 40, loss: 0.05 }; // 120 ms round trip ± 40 each way, 5 % loss
 interface Game { clock: ManualClock; net: LoopNet; host: NetHostSession; guests: NetClientSession[]; ev: { host: SimEvent[]; guests: SimEvent[][] }; links: Link[]; run(ms: number, f?: (t: number) => void): void }
-async function game(guests: number, w: Partial<Weather>, seed = 1): Promise<Game> {
-  const clock = new ManualClock(), rng = new Rng(seed), net = new LoopNet(clock, () => rng.next(), w), n = 1 + guests, setup = runSetup(n);
+async function game(guests: number, w: Partial<Weather>, seed = 1, heroes?: HeroId[]): Promise<Game> {
+  const clock = new ManualClock(), rng = new Rng(seed), net = new LoopNet(clock, () => rng.next(), w), n = 1 + guests, setup = runSetup(n, heroes);
   const host = new NetHostSession(setup, def, 0, { clock, selfCheck: true }), cs: NetClientSession[] = [], links: Link[] = [];
   const t = net.transport(), room = await t.listen(); let i = 0;
   room.onLink = (l) => { const id = 'g' + i, slot = ++i; l.onMessage = (lane, d) => { if (lane === 'fast') expect(host.receive(id, d)).toBe(true); }; l.onClose = () => host.detach(id); host.attach(id, l, slot); };
@@ -77,8 +77,8 @@ describe('guest session', { timeout: 60000 }, () => {
     const a = shown(c, 1), b = g.host.state.heroes[1]; expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(0.02);
   });
 
-  it('Flint\'s strike carries a guest at once, to where the host puts him', async () => {
-    const g = await game(2, BAD, 14); const c = g.guests[1]; expect(c.state.heroes[2].hero).toBe('flint'); let worst = 0;
+  it.each(['flint', 'saga'] as const)('%s: a first ability that carries a guest does so at once, to where the host puts them', async (who) => {
+    const g = await game(2, BAD, 14, ['linnea', 'tinn', who]); const c = g.guests[1]; expect(c.state.heroes[2].hero).toBe(who); let worst = 0;
     for (const reach of [0, 1]) {
       if (reach) { g.host.send(0, { t: 'cheat', what: 'elite:beetle', v: 12 }); g.run(800); expect(c.state.enemies.length).toBeGreaterThan(5); for (let k = 0; k < 400 && c.state.enemies.length && Math.hypot(c.state.enemies[0].x - shown(c, 2).x, c.state.enemies[0].z - shown(c, 2).z) > 6; k++) { const q = shown(c, 2), t = c.state.enemies[0], d = Math.hypot(t.x - q.x, t.z - q.z); c.setInput(2, { mx: (t.x - q.x) / d, mz: (t.z - q.z) / d, pour: false, focus: 0 }); g.run(17); } }
       c.setInput(2, still); g.host.send(0, { t: 'cheat', what: 'ult' }); g.run(700); const n = g.ev.guests[1].filter((e) => e.e === 'q').length, p = shown(c, 2); c.stats.error = 0;

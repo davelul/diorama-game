@@ -94,7 +94,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
   },
   musicbox: {
     id: 'musicbox', name: l('Music Box', 'Spilledåse'), object: l('Rosewood, a steel comb, a waltz with one note missing', 'Rosentre, en stålkam, en vals der én tone mangler'), role: l('Support', 'Støtte'),
-    desc: l('Towers nearby keep better time. So do bows.', 'Tårn i nærheten holder takten bedre. Det gjør buer også.'),
+    desc: l('Towers nearby keep better time. So do figures.', 'Tårn i nærheten holder takten bedre. Det gjør figurer også.'),
     air: false, ground: false, plot: 'std', unlock: 6,
     levels: [{ cost: 80, range: 8, rate: 0.24, bow: 0.12 }, { cost: 65, range: 8.8, rate: 0.38, bow: 0.18 }, { cost: 90, range: 9.6, rate: 0.55, bow: 0.25 }],
     a: { cost: 160, range: 11, rate: 1.1, bow: 0.5, name: l('Waltz', 'Vals'), desc: l('Faster still, in three-four time.', 'Enda raskere, i trefjerdedelstakt.') },
@@ -200,7 +200,7 @@ const ROWS: Record<TowerId, Row[]> = {
   leyden: [R.dmg, R.every, count('Pests per bolt', 'Skadedyr per lyn'), R.range, R.stun],
   lavender: [{ ...R.dps, label: l('Poison per second', 'Gift per sekund') }, { ...R.dmg, label: l('Impact damage', 'Treffskade') }, R.area, R.range, { ...R.stun, label: l('Confusion', 'Forvirring') }],
   toybox: [count('Soldiers', 'Soldater'), R.hp, R.dmg, { key: 'rate', label: l('Speed for neighbours', 'Fart til naboer'), v: (s) => s.rate, fmt: plus }],
-  musicbox: [{ key: 'rate', label: l('Speed for neighbours', 'Fart til naboer'), v: (s) => s.rate, fmt: plus }, { key: 'bow', label: l('Speed for bows', 'Fart til buer'), v: (s) => s.bow, fmt: plus }, { ...R.range, label: l('Earshot', 'Hørevidde') }, { ...R.stun, label: l('Sleep', 'Søvn') }],
+  musicbox: [{ key: 'rate', label: l('Speed for neighbours', 'Fart til naboer'), v: (s) => s.rate, fmt: plus }, { key: 'bow', label: l('Speed for figures', 'Fart til figurer'), v: (s) => s.bow, fmt: plus }, { ...R.range, label: l('Earshot', 'Hørevidde') }, { ...R.stun, label: l('Sleep', 'Søvn') }],
   moneybox: [{ key: 'income', label: l('Coins per wave', 'Mynter per bølge'), v: (s) => s.income, fmt: whole }, { key: 'bonus', label: l('Bonus', 'Bonus'), v: (s) => s.bonus, fmt: plus }, R.range],
   pins: [R.hp, { ...R.dmg, label: l('Prick', 'Stikk') }, R.slow],
 };
