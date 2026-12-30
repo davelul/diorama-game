@@ -104,10 +104,10 @@ export function readInput(d: Uint8Array): InputPacket {
 // ---------- host → guest ----------
 export interface SnapHead { run: number; seq: number; base: number; tick: number; ms: number; ev: number; paused: boolean; live: boolean; used: number /* newest input consumed, 0 = none */; low: number /* fewest inputs left waiting lately */; cmdAck: number; echo: number; hold: number }
 export function writeHead(w: BitWriter, h: SnapHead): void {
-  w.bits(MSG.SNAP, 8); w.bits(h.run, 8); w.uv(h.seq); w.uv(h.base ? h.seq - h.base : 0); w.uv(h.tick); w.uv(Math.round(h.ms * 4)); w.uv(h.ev); w.bit(h.paused); w.bit(h.live); w.uv(h.used); w.bits(Math.min(15, h.low), 4); w.uv(h.cmdAck); w.bits(h.echo, 32); w.uv(Math.min(65535, Math.round(h.hold))); w.align();
+  w.bits(MSG.SNAP, 8); w.bits(h.run, 8); w.uv(h.seq); w.uv(h.base ? h.seq - h.base : 0); w.uv(h.tick); w.uv(Math.round(h.ms * 16)); w.uv(h.ev); w.bit(h.paused); w.bit(h.live); w.uv(h.used); w.bits(Math.min(15, h.low), 4); w.uv(h.cmdAck); w.bits(h.echo, 32); w.uv(Math.min(65535, Math.round(h.hold))); w.align();
 }
 export function readHead(r: BitReader): SnapHead {
   if (r.bits(8) !== MSG.SNAP) throw new WireError('type');
-  const run = r.bits(8), seq = r.uv(), d = r.uv(), tick = r.uv(0x3fffffff), ms = r.uv() / 4, ev = r.uv(), paused = r.bit(), live = r.bit(), used = r.uv(), low = r.bits(4), cmdAck = r.uv(), echo = r.bits(32), hold = r.uv(); r.align();
+  const run = r.bits(8), seq = r.uv(), d = r.uv(), tick = r.uv(0x3fffffff), ms = r.uv() / 16, ev = r.uv(), paused = r.bit(), live = r.bit(), used = r.uv(), low = r.bits(4), cmdAck = r.uv(), echo = r.bits(32), hold = r.uv(); r.align();
   if (d > seq) throw new WireError('base'); return { run, seq, base: d ? seq - d : 0, tick, ms, ev, paused, live, used, low, cmdAck, echo, hold };
 }

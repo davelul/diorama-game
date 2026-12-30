@@ -8,13 +8,14 @@ import { ENEMY_IDS, HERO_IDS, TOWER_IDS, type EnemyAct, type Hero, type JamKind,
 import { WireError, type BitReader, type BitWriter } from './bits';
 import { canon, equal, readDelta, writeDelta, type Json } from './value';
 
-export const ANG = 1024;
+/** Fine enough that a rounded position never shows: 1/256 unit is a fifth of a pixel, and a pest's line of travel does not flicker between two directions. */
+export const ANG = 4096;
 const TAU = Math.PI * 2;
 /** sin(i / ANG turns) * 16384, from a Taylor polynomial so it is identical in every engine. */
 const SIN = new Int32Array(ANG);
 for (let i = 0; i < ANG; i++) {
   let t = i > ANG / 2 ? i - ANG : i; const neg = t < 0; if (neg) t = -t; if (t > ANG / 4) t = ANG / 2 - t;
-  const x = t * 0.006135923151542565, x2 = x * x;
+  const x = t * 0.0015339807878856412, x2 = x * x;
   const s = x * (1 - x2 / 6 * (1 - x2 / 20 * (1 - x2 / 42 * (1 - x2 / 72))));
   SIN[i] = Math.round((neg ? -s : s) * 16384);
 }
@@ -43,10 +44,10 @@ const JAM: JamKind[] = ['', 'glue', 'web', 'sting', 'dust', 'knock'];
 const STATE: Hero['state'][] = ['alive', 'gone'];
 const SRC = ['arrow', 'bolt', 'fire', 'needle', 'blast', 'frost', 'beam', 'spark', 'smoke', 'melee', 'mech', 'thorn'];
 
-/** walking at `speed` (1/32 u/s) along `dir`, positions in 1/64 u, dt in ticks */
+/** walking at `speed` (1/128 u/s) along `dir`, positions in 1/256 u, dt in ticks */
 const walkX: Opt = { lerp: true, pred: (ix) => (b, dt) => Math.round(b[ix.x] + b[ix.speed] * dt * SIN[b[ix.dir]] / 245760) };
 const walkZ: Opt = { lerp: true, pred: (ix) => (b, dt) => Math.round(b[ix.z] + b[ix.speed] * dt * SIN[(b[ix.dir] + ANG / 4) % ANG] / 245760) };
-const run = (k: string): Opt => ({ lerp: true, pred: (ix) => (b, dt) => Math.round(b[ix[k]] + b[ix.speed] * dt / 60) });
+const run = (k: string): Opt => ({ lerp: true, pred: (ix) => (b, dt) => Math.round(b[ix[k]] + b[ix.speed] * dt / 15) });
 const fly = (k: string, v: string): Opt => ({ lerp: true, pred: (ix) => (b, dt) => Math.round(b[ix[k]] + b[ix[v]] * dt / 15) });
 /** seconds counting down to 0, in 1/60 */
 const down = (k: string): Opt => ({ pred: (ix) => (b, dt) => (b[ix[k]] > 0 ? Math.max(0, b[ix[k]] - 2 * dt) : b[ix[k]]) });
@@ -60,17 +61,17 @@ export const TABLES: Layout[] = [
     ['hero', 'e', HERO_IDS, 3], ['color', 'i', 1, 3], ['state', 'e', STATE, 3], ['range', 'q', 64, 3], ['dashCdMax', 'q', 240, 3], ['qCdMax', 'q', 60, 3], ['freed', 'i', 1, 3], ['oil', 'q', 8, 3], ['built', 'i', 1, 3], ['rerolls', 'i', 1, 3],
   ], MOTION),
   layout('enemies', [
-    ['x', 'q', 64, 0, walkX], ['z', 'q', 64, 0, walkZ], ['dir', 'a', 0, 0, L], ['s', 'q', 16, 0, run('s')], ['walk', 'q', 16, 0, run('walk')],
-    ['hp', 'q', 8, 1], ['hitT', 't', 60, 1], ['flags', 'i', 1, 1], ['speed', 'q', 32, 1], ['alt', 'q', 32, 1, L], ['shield', 'q', 8, 1],
+    ['x', 'q', 256, 0, walkX], ['z', 'q', 256, 0, walkZ], ['dir', 'a', 0, 0, L], ['s', 'q', 256, 0, run('s')], ['walk', 'q', 256, 0, run('walk')],
+    ['hp', 'q', 8, 1], ['hitT', 't', 60, 1], ['flags', 'i', 1, 1], ['speed', 'q', 128, 1], ['alt', 'q', 256, 1, L], ['shield', 'q', 8, 1],
     ['type', 'e', ENEMY_IDS, 2], ['maxHp', 'q', 8, 2], ['maxShield', 'q', 8, 2], ['path', 'i', 1, 2], ['lane', 'q', 64, 2, L], ['scale', 'q', 128, 2, { lerp: true, def: 128 }], ['bornT', 't', 60, 2], ['act', 'e', ACT, 2], ['actT', 't', 60, 2], ['actD', 'q', 60, 2],
   ], MOTION),
   layout('projectiles', [
-    ['x', 'q', 32, 0, fly('x', 'vx')], ['z', 'q', 32, 0, fly('z', 'vz')], ['y', 'q', 32, 0, fly('y', 'vy')], ['vy', 'q', 16, 0],
-    ['vx', 'q', 16, 1], ['vz', 'q', 16, 1], ['kind', 'e', PROJ, 1], ['owner', 'i', 1, 1], ['crit', 'b', 1, 1],
+    ['x', 'q', 128, 0, fly('x', 'vx')], ['z', 'q', 128, 0, fly('z', 'vz')], ['y', 'q', 128, 0, fly('y', 'vy')], ['vy', 'q', 64, 0],
+    ['vx', 'q', 64, 1], ['vz', 'q', 64, 1], ['kind', 'e', PROJ, 1], ['owner', 'i', 1, 1], ['crit', 'b', 1, 1],
   ], MOTION),
-  layout('pickups', [['x', 'q', 32, 0, L], ['z', 'q', 32, 0, L], ['to', 'i', 1, 1, { def: -1 }], ['kind', 'e', PICK, 1], ['value', 'i', 1, 1, { def: 1 }], ['bornT', 't', 60, 1]], MOTION),
+  layout('pickups', [['x', 'q', 128, 0, L], ['z', 'q', 128, 0, L], ['to', 'i', 1, 1, { def: -1 }], ['kind', 'e', PICK, 1], ['value', 'i', 1, 1, { def: 1 }], ['bornT', 't', 60, 1]], MOTION),
   layout('soldiers', [
-    ['x', 'q', 64, 0, L], ['z', 'q', 64, 0, L], ['dir', 'a', 0, 0, L], ['moving', 'q', 64, 0, L],
+    ['x', 'q', 256, 0, L], ['z', 'q', 256, 0, L], ['dir', 'a', 0, 0, L], ['moving', 'q', 64, 0, L],
     ['hp', 'q', 8, 1], ['shotT', 't', 60, 1], ['ttl', 'q', 60, 1, down('ttl')], ['kind', 'e', SOLD, 1], ['owner', 'i', 1, 1], ['maxHp', 'q', 8, 1],
   ], MOTION),
   layout('zones', [['x', 'q', 32, 0, L], ['z', 'q', 32, 0, L], ['r', 'q', 64, 0, L], ['t', 'q', 60, 0, { lerp: true, pred: (ix) => (b, dt) => b[ix.t] + 2 * dt }], ['kind', 'e', ZONE, 1], ['dur', 'q', 60, 1], ['owner', 'i', 1, 1]], MOTION),

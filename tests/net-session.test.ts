@@ -122,7 +122,7 @@ describe('guest session', { timeout: 60000 }, () => {
     };
     g.run(2000); const b0 = g.guests.map((c) => c.stats.bytes), s0 = g.host.sent, n0 = g.guests[0].stats.snaps; const t0 = performance.now(); g.run(10000); const cpu = performance.now() - t0;
     const per = g.guests.map((c, i) => (c.stats.bytes - b0[i]) / 10 / 1000); const rate = (g.guests[0].stats.snaps - n0) / 10;
-    console.log(`200 pests, 90 hits/s, 60 shots/s: ${per.map((v) => v.toFixed(1)).join(' / ')} kB/s received per guest at ${rate.toFixed(1)} snapshots/s, host sends ${((g.host.sent - s0) / 10000).toFixed(1)} kB/s in total; 10 s of host + 3 guests took ${cpu.toFixed(0)} ms CPU`);
+    process.stderr.write(`200 pests, 90 hits/s, 60 shots/s: ${per.map((v) => v.toFixed(1)).join(' / ')} kB/s received per guest at ${rate.toFixed(1)} snapshots/s, host sends ${((g.host.sent - s0) / 10000).toFixed(1)} kB/s in total; 10 s of host + 3 guests took ${cpu.toFixed(0)} ms CPU` + "\n");
     for (const v of per) expect(v).toBeLessThan(40);
   });
 
