@@ -4,12 +4,11 @@
  *   node tools/e2e.mjs [outDir] [--level cove] [--q low] [--shots] [--size 1280x720] [--hash "&lang=no"]
  */
 import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path';
+import { takeSlot } from './slot.mjs';
 const { chromium } = createRequire('/')('playwright');
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; };
 const out = a[0] && !a[0].startsWith('--') ? a[0] : '/tmp/vitrine-e2e', shots = a.includes('--shots'); fs.mkdirSync(out, { recursive: true });
-const N = +(process.env.VITRINE_JOBS ?? 3), dir = '/tmp/vitrine-locks'; fs.mkdirSync(dir, { recursive: true }); let mine = null;
-process.on('exit', () => { if (mine) try { fs.rmSync(mine); } catch {} });
-while (!mine) { for (let i = 0; i < N && !mine; i++) { const f = path.join(dir, 'slot' + i); try { fs.writeFileSync(f, String(process.pid), { flag: 'wx' }); mine = f; } catch { try { const p = +fs.readFileSync(f, 'utf8'); try { process.kill(p, 0); } catch { fs.rmSync(f); } } catch {} } } if (!mine) await new Promise((r) => setTimeout(r, 500)); }
+await takeSlot();
 const t0 = Date.now(), say = (...x) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6) + 's', ...x); let bad = 0;
 const check = (ok, what) => { say(ok ? 'ok  ' : 'FAIL', what); if (!ok) bad++; };
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });

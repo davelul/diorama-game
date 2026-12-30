@@ -10,15 +10,12 @@
  */
 import { createRequire } from 'node:module';
 import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
+import { releaseSlot, takeSlot } from './slot.mjs';
 const { chromium } = createRequire('/')('playwright');
 const a = process.argv.slice(2); const opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; };
 const jobs = a.includes('--batch') ? JSON.parse(fs.readFileSync(opt('batch'), 'utf8')) : [{ url: a[0], out: a[1], step: +opt('step', 1), frames: +opt('frames', 2), size: opt('size', '1280x720'), eval: opt('eval', ''), ui: a.includes('--ui'), views: opt('views', '') ? opt('views').split(';') : null, vstep: +opt('vstep', 0.3) }];
 const timeout = +opt('timeout', 240) * 1000; const base = process.env.VITRINE_URL ?? 'http://127.0.0.1:5173/';
-// machine-wide semaphore
-const N = +(process.env.VITRINE_JOBS ?? 3); const dir = '/tmp/vitrine-locks'; fs.mkdirSync(dir, { recursive: true }); let mine = null;
-const release = () => { if (mine) { try { fs.rmSync(mine); } catch {} mine = null; } }; process.on('exit', release); process.on('SIGINT', () => process.exit(1)); process.on('SIGTERM', () => process.exit(1));
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-while (!mine) { for (let i = 0; i < N && !mine; i++) { const f = path.join(dir, 'slot' + i); try { fs.writeFileSync(f, String(process.pid), { flag: 'wx' }); mine = f; } catch { try { const pid = +fs.readFileSync(f, 'utf8'); if (pid && !alive(pid)) fs.rmSync(f); } catch {} } } if (!mine) await new Promise((r) => setTimeout(r, 400 + Math.random() * 400)); }
+await takeSlot();
 const t0 = Date.now(); let bad = 0;
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
 for (const j of jobs) {
@@ -53,4 +50,4 @@ for (const j of jobs) {
   const uniq = [...new Set(logs)]; if (uniq.length) console.log(uniq.slice(0, 12).join('\n'));
   await page.close();
 }
-await browser.close(); release(); process.exit(bad ? 1 : 0);
+await browser.close(); releaseSlot(); process.exit(bad ? 1 : 0);
