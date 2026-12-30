@@ -10,14 +10,18 @@ import { DEFAULT_ATMO } from '@/render/engine';
 import { disposeArt } from '@/view/gameview';
 import type { HeroId, LevelId } from '@/sim/types';
 import { buildHeroFigure } from '@/view/figures';
+import { PLAYER_COLORS } from '@/core/palette';
+import type { LogicalLight } from '@/render/lights';
 
 export type ShowcaseView = 'menu' | 'cabinet' | 'hero';
+const right = new THREE.Vector3(), fwd = new THREE.Vector3();
+const place = (l: LogicalLight, x: number, y: number, z: number, i: number): void => { l.pos.set(x, y, z); l.intensity = i; };
 type Rect = { left: number; top: number; width: number; height: number };
 
 export class Showcase {
   level: LevelId | null = null; view: ShowcaseView = 'menu'; still = false;
   private art: LevelArt | null = null; private def: LevelDef | null = null; private t = 0; private day = 0.3; private busy = false; private want: LevelId | null = null;
-  private fig: { id: HeroId; f: ReturnType<typeof buildHeroFigure>; group: THREE.Group; t: number } | null = null; private rect: Rect | null = null; private figWant: { id: HeroId; color: number } | null = null;
+  private fig: { id: HeroId; f: ReturnType<typeof buildHeroFigure>; group: THREE.Group; t: number; color: number; key: LogicalLight; rim: LogicalLight } | null = null; private rect: Rect | null = null; private figWant: { id: HeroId; color: number } | null = null;
   constructor(readonly engine: Engine) {}
   /** Put a diorama on display. Loads in the background; keeps the old one until the new one is ready to build. */
   async show(id: LevelId): Promise<void> {
@@ -37,7 +41,7 @@ export class Showcase {
   /** Hero select: the figure stands in this CSS rectangle. null hides it. */
   portrait(id: HeroId | null, rect: Rect | null, color = 0): void { this.figWant = id && rect ? { id, color } : null; this.rect = rect; }
   private clearLevel(): void { if (this.art) disposeArt(this.engine, this.art); this.art = null; this.def = null; this.level = null; }
-  private dropFigure(): void { if (this.fig) { this.engine.scene.remove(this.fig.group); (this.fig.f as { dispose?(): void }).dispose?.(); this.fig = null; } }
+  private dropFigure(): void { if (this.fig) { this.engine.scene.remove(this.fig.group); this.fig.f.dispose(); this.engine.lights.remove(this.fig.key); this.engine.lights.remove(this.fig.rim); this.fig = null; } }
   clear(): void { this.want = null; this.dropFigure(); this.figWant = null; this.engine.camera.clearViewOffset(); this.clearLevel(); }
   get visible(): boolean { return !!this.art || !!this.fig; }
 
@@ -61,12 +65,17 @@ export class Showcase {
   /** The figure stands on the diorama's lamp-lit air in front of the camera, sized to the rectangle; the world behind falls out of focus. */
   private stageFigure(dt: number): void {
     const want = this.figWant; if (!want || !this.rect) { this.dropFigure(); return; }
-    if (!this.fig || this.fig.id !== want.id) { this.dropFigure(); const f = buildHeroFigure(want.id, want.color); const group = new THREE.Group(); group.userData.noFit = true; group.add(f.object); this.engine.scene.add(group); this.fig = { id: want.id, f, group, t: 0 }; }
+    if (!this.fig || this.fig.id !== want.id) { this.dropFigure(); const f = buildHeroFigure(want.id, want.color); const group = new THREE.Group(); group.userData.noFit = true; group.add(f.object); this.engine.scene.add(group);
+      const L = this.engine.lights, key = L.add({ x: 0, y: 0, z: 0, color: '#ffe2b4', intensity: 1, radius: 12, priority: 99 }), rim = L.add({ x: 0, y: 0, z: 0, color: '#8fc2ff', intensity: 1, radius: 12, priority: 98 }); this.fig = { id: want.id, f, group, t: 0, color: want.color, key, rim }; }
+    if (this.fig.color !== want.color) { this.fig.color = want.color; this.fig.f.setColor(PLAYER_COLORS[want.color]); }
     const g = this.fig, e = this.engine, cam = e.camera, c = e.container, r = this.rect; g.t += dt;
     const dist = 9, H = 2 * Math.tan((cam.fov * DEG) / 2) * dist; const size = ((r.height / c.clientHeight) * H * 0.78) / 1.9;
     cam.updateMatrixWorld(); const nx = ((r.left + r.width / 2) / c.clientWidth) * 2 - 1, ny = 1 - ((r.top + r.height * 0.9) / c.clientHeight) * 2;
     g.group.position.set((nx * H * cam.aspect) / 2, (ny * H) / 2, -dist).applyMatrix4(cam.matrixWorld); g.group.scale.setScalar(size);
     g.group.rotation.set(0, Math.atan2(cam.position.x - g.group.position.x, cam.position.z - g.group.position.z) + Math.sin(g.t * 0.5) * 0.5, 0);
+    // studio light: warm key from the front left, cool rim from behind right
+    const R = right.setFromMatrixColumn(cam.matrixWorld, 0), P = g.group.position, back = fwd.setFromMatrixColumn(cam.matrixWorld, 2);
+    place(g.key, P.x - R.x * 2.2 * size + back.x * 2.6 * size, P.y + 2.9 * size, P.z - R.z * 2.2 * size + back.z * 2.6 * size, 13 * size * size); place(g.rim, P.x + R.x * 1.7 * size - back.x * 1.9 * size, P.y + 2.3 * size, P.z + R.z * 1.7 * size - back.z * 1.9 * size, 16 * size * size);
     g.f.update(dt, g.t % 9 > 6.4 ? 'aim' : 'idle'); e.focus.copy(g.group.position);
   }
 }
