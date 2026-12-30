@@ -59,7 +59,7 @@ export class GameView {
     e.setDay(this.dayOverride ?? state.day);
     const w = a.wetness; U.uWetness.value = typeof w === 'function' ? w(e.day) : w ?? 0;
     for (const s of this.systems) s.update(c);
-    a.update?.(dt, e.time, e.day, e.night);
+    a.update?.(dt, e.time + dt, e.day, e.night);   // engine.update adds dt below: same moment as the shaders
     if (a.onMech) state.mechs.forEach((m, i) => { const d = c.def.mechs[i]; if (m.warnT > 0) a.onMech!(i, 'warn', 1 - m.warnT / Math.max(0.01, d.warn)); else if (m.activeT > 0) a.onMech!(i, 'active', 1 - m.activeT / Math.max(0.01, d.dur)); else a.onMech!(i, 'idle', -1); });
     a.onLamp?.(state.lampHp / state.lampMaxHp, c.now - state.lampHitT);
     this.cam.update(c);

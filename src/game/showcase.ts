@@ -53,7 +53,7 @@ export class Showcase {
     if (!this.art && e.atmosphere.length === 0) e.setAtmosphere([DEFAULT_ATMO]);
     e.setDay(this.day); const art = this.art, def = this.def;
     if (art && def) {
-      const w = art.wetness; U.uWetness.value = typeof w === 'function' ? w(e.day) : w ?? 0; art.update?.(dt, e.time, e.day, e.night); art.gates?.update(dt, e.time, e.night); art.onLamp?.(1, 99);
+      const w = art.wetness; U.uWetness.value = typeof w === 'function' ? w(e.day) : w ?? 0; art.update?.(dt, e.time + dt, e.day, e.night); art.gates?.update(dt, e.time + dt, e.night); art.onLamp?.(1, 99);
       const s = art.beauty?.[0]; const a = Math.sin(this.t * 0.055) * (this.still ? 0 : 9) * DEG; const far = this.view === 'cabinet' ? 1.12 : 1;
       if (s) {
         const lx = s.look[0], lz = s.look[2], dx = (s.pos[0] - lx) * far, dz = (s.pos[2] - lz) * far;
