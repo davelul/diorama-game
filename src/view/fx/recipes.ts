@@ -15,13 +15,13 @@ import { RS, SH } from './shapes';
 
 const BILLOW = [0, 1, 2, 3], WISP = [4, 5, 6, 7];
 export const P = {
-  /** dry dust kicked off the ground */ dust: { mode: M.SMOKE, frames: BILLOW, life: [0.5, 1.1], size: [0.28, 0.5], grow: 2.3, drag: 3.6, gravity: -0.25, opacity: 0.62, wind: 0.5, ground: G.SLIDE, spin: 0.5 },
-  /** low, wide dust that runs along the ground */ skirt: { mode: M.SMOKE, frames: BILLOW, life: [0.6, 1.3], size: [0.28, 0.72], grow: 2.1, drag: 3.1, gravity: -0.12, opacity: 0.5, wind: 0.35, ground: G.SLIDE, spin: 0.4 },
+  /** dry dust kicked off the ground */ dust: { mode: M.SMOKE, frames: BILLOW, life: [0.5, 1.1], size: [0.28, 0.5], grow: 2.3, drag: 3.6, gravity: -0.25, opacity: 0.6, wind: 0.5, ground: G.SLIDE, spin: 0.5, stretch: 0.12 },
+  /** low, wide dust that runs along the ground */ skirt: { mode: M.SMOKE, frames: BILLOW, life: [0.6, 1.3], size: [0.28, 0.72], grow: 2.1, drag: 3.1, gravity: -0.12, opacity: 0.46, wind: 0.35, ground: G.SLIDE, spin: 0.4, stretch: 0 },
   smoke: { mode: M.SMOKE, frames: BILLOW, life: [1.2, 2.2], size: [0.4, 0.7], grow: 2.8, drag: 1.7, gravity: -1.1, opacity: 0.6, wind: 0.9, turb: 0.12, spin: 0.35, color: '#6a635c', color2: '#2b2725' },
   soot: { mode: M.SMOKE, frames: BILLOW, life: [1, 1.9], size: [0.45, 0.8], grow: 2.6, drag: 1.9, gravity: -1.7, opacity: 0.78, wind: 0.9, turb: 0.15, spin: 0.5, color: '#4a4440', color2: '#141212', glow: 1 },
-  steam: { mode: M.SMOKE, frames: WISP, life: [0.9, 1.7], size: [0.45, 0.8], grow: 2.6, drag: 2.1, gravity: -2.2, opacity: 0.5, wind: 0.8, turb: 0.12, spin: 0.4, color: '#ffffff', color2: '#c9ced6' },
-  mist: { mode: M.SMOKE, frames: WISP, life: [0.9, 1.6], size: [0.5, 0.8], grow: 2, drag: 2.7, gravity: 0.1, opacity: 0.4, wind: 0.4, ground: G.SLIDE, spin: 0.3, color: '#f2f8ff', color2: '#a9c3dd' },
-  wisp: { mode: M.SMOKE, frames: WISP, life: [0.8, 1.5], size: [0.16, 0.26], grow: 3.2, drag: 1.6, gravity: -1.3, opacity: 0.5, wind: 0.9, turb: 0.1, spin: 0.6, color: '#d8d4cf', color2: '#77706a' },
+  steam: { mode: M.SMOKE, frames: WISP, life: [0.9, 1.7], size: [0.45, 0.8], grow: 2.6, drag: 2.1, gravity: -2.2, opacity: 0.5, wind: 0.8, turb: 0.12, spin: 0.4, stretch: 0.45, color: '#ffffff', color2: '#c9ced6' },
+  mist: { mode: M.SMOKE, frames: WISP, life: [0.9, 1.6], size: [0.5, 0.8], grow: 2, drag: 2.7, gravity: 0.1, opacity: 0.4, wind: 0.4, ground: G.SLIDE, spin: 0.3, stretch: 0.35, color: '#f2f8ff', color2: '#a9c3dd' },
+  wisp: { mode: M.SMOKE, frames: WISP, life: [0.8, 1.5], size: [0.16, 0.26], grow: 3.2, drag: 1.6, gravity: -1.3, opacity: 0.4, wind: 0.9, turb: 0.1, spin: 0.6, stretch: 0.4, color: '#d8d4cf', color2: '#77706a' },
   sulphur: { mode: M.SMOKE, frames: WISP, life: [0.7, 1.4], size: [0.25, 0.42], grow: 2.8, drag: 2.2, gravity: -1.4, opacity: 0.6, wind: 0.8, turb: 0.12, spin: 0.5, color: '#efe6cf', color2: '#a8977a' },
   lavender: { mode: M.SMOKE, frames: WISP, life: [1.3, 2.3], size: [0.5, 0.8], grow: 2.1, drag: 1.5, gravity: -0.12, opacity: 0.42, wind: 0.35, turb: 0.2, ground: G.SLIDE, spin: 0.35, color: '#c9b4e6', color2: '#6f5a96' },
   powder: { mode: M.CARD, frames: [FL.POWDER], life: [0.8, 1.6], size: [0.22, 0.45], grow: 1.7, drag: 2.6, gravity: 0.5, opacity: 0.9, wind: 0.5, turb: 0.15, spin: 1.5, color: '#e9dfc6', color2: '#b99a5a' },

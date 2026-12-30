@@ -8,7 +8,7 @@ import { Decals } from './decals';
 import { Ribbons, RB } from './ribbons';
 import { lightShapes, richShapes } from './shapes';
 import { Solids } from './solids';
-import { Sprites, type SpriteDef } from './sprites';
+import { M, Sprites, type SpriteDef } from './sprites';
 import { Texts } from './text';
 
 interface Bolt { n: number; p: Float32Array; w: number; t: number; dur: number; c: THREE.Color; a: number; seed: number }
@@ -49,7 +49,7 @@ export class Core {
   }
   /** n sprites evenly on a circle, moving outward (or tangentially with `swirl`) */
   wheel(d: SpriteDef, n: number, x: number, z: number, r: number, h: number, out: number, up: number, swirl = 0, size = 1, c1?: THREE.Color | null, c2?: THREE.Color | null, delay = 0, life = 1): void {
-    const m = this.sprites.count(n), o = Math.random() * 6.28; for (let i = 0; i < m; i++) { const a = o + (i + rnd(-0.35, 0.35)) / m * 6.2832, cx = Math.cos(a), cz = Math.sin(a), k = rnd(0.75, 1.15), px = x + cx * r, pz = z + cz * r; this.sprites.emit(d, px, this.y(px, pz) + h, pz, (cx * out - cz * swirl) * k, up * k, (cz * out + cx * swirl) * k, size, c1, c2, delay * rnd(0.7, 1.3), life); }
+    const m = this.sprites.count(n), o = Math.random() * 6.28; for (let i = 0; i < m; i++) { const a = o + (i + rnd(-0.35, 0.35)) / m * 6.2832, cx = Math.cos(a), cz = Math.sin(a), sm = d.mode === M.SMOKE, k = sm ? rnd(0.45, 1.2) : rnd(0.75, 1.15), px = x + cx * r, pz = z + cz * r; this.sprites.emit(d, px, this.y(px, pz) + h, pz, (cx * out - cz * swirl) * k, up * k, (cz * out + cx * swirl) * k, sm ? size * rnd(0.55, 1.25) : size, c1, c2, delay * rnd(0.7, 1.3), life); }
   }
   toss(d: DebrisDef, n: number, x: number, y: number, z: number, out: number, up: number, c1: THREE.Color | readonly THREE.Color[], c2?: THREE.Color, size = 1, delay = 0): void {
     const q = Math.min(1, 0.4 + this.sprites.k * 0.6); for (let i = Math.max(1, Math.round(n * q)); i > 0; i--) { const a = Math.random() * 6.2832, v = out * rnd(0.3, 1), c = Array.isArray(c1) ? (c1 as THREE.Color[])[(Math.random() * c1.length) | 0] : c1 as THREE.Color; this.debris.spawn(d, x + Math.cos(a) * 0.1, y, z + Math.sin(a) * 0.1, Math.cos(a) * v, up * rnd(0.55, 1.1), Math.sin(a) * v, c, c2 ?? c, size, delay * Math.random()); }
@@ -74,7 +74,7 @@ export class Core {
   }
   flash(x: number, y: number, z: number, c: string | THREE.Color, i: number, r: number, dur = 0.25, flick = 0): void { this.flashes.add(x, y, z, c, i, r, dur, flick); }
 
-  begin(dt: number): void { this.dt = dt; this.pokes = 0; FX.uFx.value += dt; syncFx(this.ctx.engine); const b = col(this.ctx.engine.atmo.bounce); this.dust.setRGB(0.4 + b.r * 0.4, 0.34 + b.g * 0.4, 0.265 + b.b * 0.4); this.dustDark.copy(this.dust).multiplyScalar(0.55); }
+  begin(dt: number): void { this.dt = dt; this.pokes = 0; this.sprites.k = this.ctx.engine.quality.particles; FX.uFx.value += dt; syncFx(this.ctx.engine); const b = col(this.ctx.engine.atmo.bounce); this.dust.setRGB(0.4 + b.r * 0.4, 0.34 + b.g * 0.4, 0.265 + b.b * 0.4); this.dustDark.copy(this.dust).multiplyScalar(0.55); }
   /** simulate what lives on the CPU and upload everything */
   end(dt: number): void {
     if (this.timers.length) { let w = 0; const n = this.now, due: (() => void)[] = []; for (const t of this.timers) if (t.t <= n) due.push(t.f); else this.timers[w++] = t; this.timers.length = w; for (const f of due) f(); }

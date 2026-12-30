@@ -27,7 +27,7 @@ export interface SpriteDef {
   glow?: number;
   wind?: number; turb?: number; spin?: number;
   ground?: number;
-  /** SPARK: seconds of motion smear. CARD/SPRITE: aspect. */
+  /** SPARK: seconds of motion smear. CARD/SPRITE: aspect. SMOKE: 1 cotton wool .. 0 dry powder. */
   stretch?: number;
 }
 
@@ -84,7 +84,7 @@ void main(){
     if (mode > 3.5 && mode < 4.5) wp = p + (R * c.x * a6.z + vec3(0., 1., 0.) * (c.y + .75)) * s;
     vp = viewMatrix * vec4(wp, 1.);
     vL = vec3(dot(uSunDir, r), dot(uSunDir, u), dot(uSunDir, F)); vUp = vec3(r.y, u.y, F.y);
-    if (mode < .5) { vec3 fd; vFc = flashAt(p, fd); vF = vec3(dot(fd, r), dot(fd, u), dot(fd, F)); }
+    if (mode < .5) { vQ.w = a6.z; vec3 fd; vFc = flashAt(p, fd); vF = vec3(dot(fd, r), dot(fd, u), dot(fd, F)); }
   }
   if (mode > .5 && mode < 1.5 || mode > 4.5) { vec3 fd; vFc = flashAt(p, fd); vF = fd; }
   vSun = uSunColor * (mode < 1.5 || mode > 4.5 ? sunVis(p + vec3(0., .15, 0.)) : 1.) / PI;
@@ -101,9 +101,10 @@ void main(){
     vec2 uv = (vFr + clamp(vUv * .5 + .5, .02, .98)) / vec2(${SMOKE_COLS}., ${SMOKE_ROWS}.);
     vec4 A = texture(tSmokeA, uv), B = texture(tSmokeB, uv);
     float n = texture(tFxN, vUv * .19 + seed * 7. + vec2(0., -k * .12)).g, fib = texture(tFxN, vUv * .62 + seed * 3.).r;
-    float e = k * k * .8 + .02, d = B.a * (.5 + .55 * n + .34 * fib); a = smoothstep(e, e + .72 - .3 * k, d); a *= vC.a * smoothstep(0., .05, k) * (1. - smoothstep(.62, 1., k));
+    float pw = 1. - vQ.w, grain = texture(tFxN, vUv * 1.7 + seed * 5.).a; // pw: 0 cotton wool, 1 dry powder
+    float e = k * k * (.8 - .25 * pw) + .02, d = B.a * (.5 + .55 * n + .34 * fib); a = smoothstep(e, e + .72 - .3 * k + .55 * pw, d * mix(1., .72 + .56 * grain, pw)); a *= vC.a * smoothstep(0., .05, k) * (1. - smoothstep(.62, 1., k));
     if (a < .004) discard;
-    vec3 L = normalize(vL); float s = six(A, B, L); s *= mix(.42, 1.12, B.b) * mix(1., .82 + .36 * fib, .8); s *= 1. + 2.2 * pow(max(-L.z, 0.), 3.) * (1. - B.a);
+    vec3 L = normalize(vL); float s = six(A, B, L); s *= mix(.42, 1.12, B.b) * mix(1., .82 + .36 * fib, .8); s = mix(s, .34 + .34 * s + .16 * grain, pw * .8); s *= 1. + 2.2 * pow(max(-L.z, 0.), 3.) * (1. - B.a);
     vec3 U = normalize(vUp + 1e-4); float au = six(A, B, U), ad = six(A, B, -U);
     vec3 alb = mix(vC2.rgb, vC.rgb, smoothstep(.05, .7, s)), amb = (uSkyMid * .34 + uSkyTop * .5 * au + uSkyLow * .22 * ad) * mix(.55, 1.05, B.b); amb = mix(vec3(dot(amb, vec3(.3, .5, .2))), amb, .48);
     float fl = length(vF); vec3 fc = vFc * (fl > .01 ? six(A, B, vF / fl) : .5) * .55;

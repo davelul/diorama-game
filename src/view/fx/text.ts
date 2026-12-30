@@ -44,6 +44,8 @@ export class Texts {
   /** damage on one target: grows the number already hanging over it */
   damage(id: number, x: number, y: number, z: number, dmg: number, crit: boolean, c: THREE.Color): void {
     for (const e of this.e) if (e.key === id && e.crit === crit && e.t < (crit ? 0.35 : 0.55)) { e.sum += dmg; e.s = String(Math.max(1, Math.round(e.sum))); e.pop = 0; e.t = Math.min(e.t, 0.1); e.r = c.r; e.g = c.g; e.b = c.b; return; }
+    // a crowd hit by one blast reads as one sum, not a wall of type
+    if (!crit) for (const e of this.e) if (e.pr === 0 && e.sum > 0 && e.t < 0.45 && (e.x - x) * (e.x - x) + (e.z - z) * (e.z - z) < 3.2) { e.sum += dmg; e.s = String(Math.max(1, Math.round(e.sum))); e.t = Math.min(e.t, 0.18); e.y = Math.max(e.y, y); e.size = Math.min(0.78, e.size + 0.015); return; }
     const e = this.add(String(Math.max(1, Math.round(dmg))), x + rnd(-0.25, 0.25), y, z, c, crit ? 1.05 : 0.6, crit ? 0.95 : 0.7, crit ? 1.25 : 0.95, crit ? 3 : 0); e.key = id; e.sum = dmg; e.crit = crit;
   }
   flush(dt: number): void {
