@@ -8,7 +8,8 @@ import type { Music } from './music';
 import { isBoss } from './scores';
 import { planGates, type GateStyle } from '@/kit/gates/plan';
 import { loadDef } from '@/levels';
-import { EF, type EnemyId, type GameState, type HeroId, type LevelId, type SimEvent, type TowerId } from '@/sim/types';
+import { SWING_HIT } from '@/content/heroes';
+import { EF, type BurstKind, type EnemyId, type GameState, type HeroId, type LevelId, type SimEvent, type TowerId } from '@/sim/types';
 
 export interface Listener { x: number; z: number; dist: number; yaw: number /* degrees */ }
 interface Opt { x?: number; z?: number; g?: number; rate?: number; delay?: number; send?: number; prio?: number /* 0 chatter … 3 must be heard */; cut?: number; vary?: number; from?: number /* start this far into the recording */ }
@@ -18,6 +19,7 @@ const LIMIT: Record<string, [number, number]> = {
   die_pop: [0.035, 6], die_poof: [0.045, 5], die_flutter: [0.06, 4], die_heavy: [0.09, 3], die_spore: [0.12, 2], split: [0.08, 2], shield_break: [0.1, 2],
   bow_long: [0.05, 4], bow_cross: [0.05, 4], bow_match: [0.05, 4], bow_needle: [0.05, 4], watch_shot: [0.05, 4], pin_fan: [0.07, 3], long_shot: [0.08, 3], thimble_shot: [0.06, 4], thimble_land: [0.05, 4], bead_land: [0.04, 4], iron_slam: [0.12, 2], moth_land: [0.08, 3], moth_throw: [0.08, 3],
   leyden_zap: [0.07, 4], static_pulse: [0.15, 2], globe_pulse: [0.45, 2], frost_burst: [0.2, 2], lav_puff: [0.18, 3], rain_hit: [0.035, 5], web_land: [0.1, 2], spit: [0.09, 3], coin_drop: [0.06, 3], coin_slot: [0.035, 4], chew: [0.16, 3], lamp_hit: [0.28, 2], mech_warn: [0.5, 2], mech_tram: [8, 1], mech_pass: [0.6, 2], toy_march: [0.8, 1], step: [0.09, 3], step_tin: [0.09, 3], spawn_big: [0.5, 1], ui_hover: [0.03, 3], ui_dial: [0.02, 4], squeak: [0.4, 1], gate: [0.3, 3],
+  hit_blade: [0.06, 3], saga_sweep: [0.08, 3], saga_chop: [0.12, 2], saga_shard: [0.07, 3], rune_cast: [0.08, 3], ink_land: [0.07, 3], ink_splash: [0.09, 3], rune_write: [0.12, 3], rune_sign: [0.07, 4],
   thief_jingle: [0.16, 2], thief_grab: [0.12, 2], coin_rain: [0.1, 3], unjam: [0.08, 3], jam_glue: [0.2, 2], jam_web: [0.2, 2], jam_sting: [0.2, 2], jam_dust: [0.25, 2], jam_knock: [0.2, 2], evo_keg: [0.09, 3], evo_zip: [0.12, 2],
 };
 const CAP = 36;
@@ -27,7 +29,8 @@ const DEATH: Record<EnemyId, [id: string, rate: number, g: number]> = {
   weevil: ['die_pop', 0.8, 1.05], mold: ['die_spore', 1, 1], hornet: ['die_flutter', 0.8, 1.25], stag: ['die_heavy', 1, 1], spiderling: ['die_pop', 1.5, 0.65], spider: ['die_boss', 1.05, 1], centipede: ['die_boss', 1, 1], mouse: ['die_boss', 0.9, 1], hawkmoth: ['die_boss', 0.95, 1],
 };
 const BUILT: Record<TowerId, string> = { watch: 'built_wood', thimble: 'built_metal', globe: 'built_glass', lens: 'built_glass', leyden: 'built_glass', lavender: 'built_metal', toybox: 'built_wood', musicbox: 'built_wood', moneybox: 'built_metal', pins: 'built_metal' };
-const BOW: Record<HeroId, string> = { linnea: 'bow_long', tinn: 'bow_cross', flint: 'bow_match', naal: 'bow_needle', saga: 'bow_cross', rune: 'bow_needle' };
+const BOW: Record<HeroId, string> = { linnea: 'bow_long', tinn: 'bow_cross', flint: 'bow_match', naal: 'bow_needle', saga: 'saga_shard', rune: 'rune_cast' };
+const MADE: Record<BurstKind, string> = { seam: 'saga_seam', shards: 'saga_whole', splash: 'ink_splash', blot: 'rune_blot', sign: 'rune_sign' };
 /** What each diorama's mechanism sounds like: while it gathers itself, and when it goes. Several pieces may sound together: [effect, delay, gain]. */
 type Cue = readonly [id: string, delay: number, g: number][];
 const T = (id: string, g = 1, delay = 0): Cue[number] => [id, delay, g];
@@ -49,9 +52,10 @@ interface Door { id: string; rate: number; x: number; z: number }
 export const EVO: Record<string, Cue> = {
   cloudburst: [T('evo_thunder')], followingrain: [T('evo_thunder', 0.4), T('dash', 0.9, 0.3), T('dash', 0.8, 0.75)], herd: [T('evo_hooves', 1.1, 0.1)], frostriders: [T('evo_frost', 1, 0.15), T('evo_hooves', 0.4, 0.3)], doubleload: [T('q_tinn', 0.7, 0.35)], naileddown: [T('evo_nails', 1, 0.14)], reserves: [T('drum_roll', 1.3, 0.3), T('toy_march', 1.4, 0.9)], powderkegs: [T('evo_keg', 0.4, 0.35), T('built_wood', 0.8, 0.5)],
   twostrokes: [T('bow_match', 1, 0.1)], slowburn: [T('evo_ember', 1.1, 0.15)], midsummer: [T('evo_ember', 1, 0.3), T('evo_keg', 0.5, 0.25)], beacon: [T('evo_ember', 1, 0.4), T('lamp_up', 0.6, 0.1)], overlock: [T('evo_sew', 1, 0.08)], drawstring: [T('evo_zip', 1, 0.1)], lining: [T('evo_quilt', 1, 0.15)], tailorsrush: [T('evo_snip', 1, 0.1), T('evo_sew', 0.6, 0.45)],
+  goldwire: [T('evo_zip', 0.8, 0.22)], goodasnew: [T('hit_crit', 0.8, 0.2), T('saga_shard', 1.2, 0.3)], dinnerservice: [T('r_saga', 0.5, 1.15)], strongermended: [T('lamp_up', 0.45, 3.35)], ellipsis: [T('ink_splash', 0.9, 0.5), T('ink_splash', 0.8, 1), T('ink_splash', 0.7, 1.5)], exclamation: [T('hit_crit', 1, 0.06), T('iron_throw', 1, 0.02)], epilogue: [T('q_rune', 0.6, 0.9)], errata: [T('ui_page', 1.8, 0.4), T('rune_write', 1.4, 0.7)],
 };
 /** evolutions of the great ability; the others belong to the small one */
-const GREAT = new Set(['herd', 'frostriders', 'reserves', 'powderkegs', 'midsummer', 'beacon', 'lining', 'tailorsrush']);
+const GREAT = new Set(['herd', 'frostriders', 'reserves', 'powderkegs', 'midsummer', 'beacon', 'lining', 'tailorsrush', 'dinnerservice', 'strongermended', 'epilogue', 'errata']);
 const BOSS_SFX: Partial<Record<EnemyId, string>> = { spider: 'boss_spider', centipede: 'boss_centipede', mouse: 'boss_mouse', hawkmoth: 'boss_hawkmoth' };
 export const uiKeys = (): string[] => Object.keys(SFX).filter((k) => k.startsWith('ui_')).flatMap(keys);
 const keys = (id: string): string[] => Array.from({ length: SFX[id].n }, (_, v) => `s:${id}:${v}`);
@@ -149,6 +153,11 @@ export class Effects {
       case 'q': this.play(`q_${e.hero}`, { x: e.x, z: e.z, g: who(e.by), prio: 2, send: 0.25 }); this.evolved(s, e.by, 'q', e.x, e.z, who(e.by)); break;
       case 'r': { const own = mine(e.by); if (own) { this.play('cutin', { prio: 3, send: 0.2, vary: 0.2 }); const c = this.music.chordTones(this.mix.now + CUT, 64, 6); c.slice(0, 5).forEach((m, i) => this.tone(i % 2 ? 'glock' : 'harp', i % 2 ? m + 24 > 98 ? m + 12 : m + 24 : m, CUT + i * 0.018, 0.75 - 0.06 * i, undefined, undefined, 0.35)); }
         this.play(`r_${e.hero}`, { x: e.x, z: e.z, delay: own ? CUT : 0, g: 0.35 + 0.65 * who(e.by), prio: 3, send: 0.35, vary: 0.2 }); this.mix.duck(-5, 1.0, 1.8); this.ult(e.hero); this.evolved(s, e.by, 'r', e.x, e.z, who(e.by)); break; }
+      // the recording of the chop has its own way down; if the blade is quicker or slower than that, it starts further in
+      case 'swing': if (e.step === 3) { const lands = 0.17, from = Math.max(0, lands - SWING_HIT[3]); this.play('saga_chop', { x: e.x, z: e.z, g: who(e.by), prio: 2, from, vary: 0.6 }); } else this.play('saga_sweep', { x: e.x, z: e.z, g: who(e.by), rate: e.step === 2 ? 0.9 : 1.02, vary: 0.8 }); break;
+      case 'burst': { const id = MADE[e.kind], big = e.kind === 'seam' || e.kind === 'shards' || e.kind === 'blot'; this.play(id, { x: e.x, z: e.z, g: big || e.kind === 'sign' ? 0.4 + 0.6 * who(e.by) : 0.8, prio: big ? 2 : 1, send: big ? 0.3 : 0.18, vary: big ? 0.3 : 2 }); if (e.kind === 'shards') this.whole(who(e.by)); if (e.kind === 'seam' && this.ok('seamnote', 0.4)) this.music.chordTones(this.mix.now, 79, 3).forEach((m, i) => this.tone('glock', m, 0.012 * i, 0.5 * who(e.by), e.x, e.z, 0.4)); break; }
+      // nine signs climb nine steps, and the last one brings the horn
+      case 'sign': { this.play('rune_write', { x: e.x, z: e.z, g: who(e.by), vary: 1 }); const L = this.music.safe(this.music.tonic(62), 9), m = L[Math.min(8, e.n % 9)]; this.tone('harp', m, e.dur, 0.7 * who(e.by), e.x, e.z, 0.4); if (e.last) [0, 2, 4].forEach((k) => this.music.play('horn', L[k] > 72 ? L[k] - 12 : L[k], this.mix.now + e.dur, 1, 0.55 * who(e.by))); break; }
       case 'mechwarn': this.mechWarn(s, e.index, e.dur); break;
       case 'mech': this.mech(s, e.index); break;
       case 'draft': this.music.draft(); this.play('ui_page', { prio: 3, delay: 0.1 }); break;
@@ -160,16 +169,16 @@ export class Effects {
   private ok(id: string, gap: number): boolean { const now = this.mix.now; if (now - (this.last.get(id) ?? -9) < gap) return false; this.last.set(id, now); return true; }
   private hit(e: Extract<SimEvent, { e: 'hit' }>): void {
     const p = { x: e.x, z: e.z, prio: 0 }, t = this.types.get(e.id) ?? 'beetle'; if (e.crit) { this.play('hit_crit', { ...p, prio: 1 }); if (this.ok('crit', 0.12)) this.tone('button', this.r.pick(this.music.chordTones(this.mix.now, 86, 3)), 0.012, 0.42, e.x, e.z); return; }
-    switch (e.src) { case 'arrow': case 'bolt': case 'needle': this.play(LINT.has(t) ? 'hit_lint' : SHELL.has(t) ? 'hit_shell' : 'hit_chitin', { ...p, g: e.src === 'bolt' ? 1.25 : 1, rate: e.src === 'needle' ? 1.12 : 1, vary: 3 }); break; case 'frost': this.play('hit_frost', { ...p, g: 0.55 }); break; case 'melee': this.play('hit_melee', p); break; case 'thorn': this.play('thorn', p); break; default: break; }
+    switch (e.src) { case 'arrow': case 'bolt': case 'needle': this.play(LINT.has(t) ? 'hit_lint' : SHELL.has(t) ? 'hit_shell' : 'hit_chitin', { ...p, g: e.src === 'bolt' ? 1.25 : 1, rate: e.src === 'needle' ? 1.12 : 1, vary: 3 }); break; case 'frost': this.play('hit_frost', { ...p, g: 0.55 }); break; case 'melee': this.play('hit_melee', p); break; case 'thorn': this.play('thorn', p); break; case 'blade': this.play('hit_blade', { ...p, rate: SHELL.has(t) ? 0.82 : 1, vary: 3 }); break; default: break; }
   }
   private shot(e: Extract<SimEvent, { e: 'shot' }>, s: GameState, who: (n: number) => number): void {
-    const p = { x: e.x, z: e.z }; if (e.owner >= 0 && e.owner < 100) { const h = s.heroes[e.owner]; const id = h ? BOW[h.hero] : 'bow_long'; if (e.kind === 'arrow' || e.kind === 'bolt' || e.kind === 'firearrow' || e.kind === 'needle') this.play(id, { ...p, g: who(e.owner), prio: 1, vary: 0.8 }); return; }
+    const p = { x: e.x, z: e.z }; if (e.owner >= 0 && e.owner < 100) { const h = s.heroes[e.owner]; const id = h ? BOW[h.hero] : 'bow_long'; if (e.kind === 'arrow' || e.kind === 'bolt' || e.kind === 'firearrow' || e.kind === 'needle' || e.kind === 'ink' || e.kind === 'shard') this.play(id, { ...p, g: who(e.owner), prio: 1, vary: 0.8 }); return; }
     const tw = e.owner >= 100 ? s.towers.find((t) => t.id === e.owner - 100) : null;
     switch (e.kind) { case 'pin': this.play(tw?.branch === 'b' ? 'pin_fan' : 'watch_shot', p); break; case 'longshot': this.play('long_shot', p); break; case 'button': this.play('thimble_shot', { ...p, rate: 1 - 0.04 * ((tw?.level ?? 1) - 1) }); break; case 'iron': this.play('iron_throw', p); break; case 'mothball': this.play('moth_throw', p); break; case 'web': this.play('web_shot', { ...p, prio: 2 }); break; case 'spit': this.play('spit', p); break; default: break; }
   }
   private impact(e: Extract<SimEvent, { e: 'impact' }>): void {
     const p = { x: e.x, z: e.z };
-    switch (e.kind) { case 'button': this.play('thimble_land', { ...p, vary: 2 }); break; case 'bead': this.play('bead_land', { ...p, prio: 0, vary: 2 }); break; case 'iron': this.play('iron_slam', { ...p, prio: 2 }); if (this.ok('slamduck', 1.5)) this.mix.duck(-3, 0.15, 0.7, 0.02); break; case 'mothball': this.play('moth_land', p); break; case 'web': case 'spit': this.play('web_land', { ...p, rate: e.kind === 'spit' ? 1.3 : 1 }); break; case 'rainarrow': this.play('rain_hit', { ...p, prio: 0, vary: 4 }); break; case 'spark': this.play('hit_spark', { ...p, prio: 0 }); break; default: break; }
+    switch (e.kind) { case 'button': this.play('thimble_land', { ...p, vary: 2 }); break; case 'bead': this.play('bead_land', { ...p, prio: 0, vary: 2 }); break; case 'iron': this.play('iron_slam', { ...p, prio: 2 }); if (this.ok('slamduck', 1.5)) this.mix.duck(-3, 0.15, 0.7, 0.02); break; case 'mothball': this.play('moth_land', p); break; case 'web': case 'spit': this.play('web_land', { ...p, rate: e.kind === 'spit' ? 1.3 : 1 }); break; case 'rainarrow': this.play('rain_hit', { ...p, prio: 0, vary: 4 }); break; case 'spark': this.play('hit_spark', { ...p, prio: 0 }); break; case 'ink': this.play('ink_land', { ...p, vary: 2.5 }); break; case 'shard': this.play('hit_blade', { ...p, prio: 0, rate: 1.2 }); break; default: break; }
   }
   private pulse(e: Extract<SimEvent, { e: 'pulse' }>, s: GameState): void {
     const t = s.towers.find((q) => q.id === e.tower), p = { x: e.x, z: e.z };
@@ -221,7 +230,9 @@ export class Effects {
     switch (e.act) { case 'windup': this.play('spawn_big', { ...p, g: 1.1, prio: 2, rate: 1.1 }); break; case 'charge': case 'dive': this.play('iron_throw', { ...p, g: 1.6, prio: 2, rate: 1.2 }); if (t === 'mouse') this.play('squeak', { ...p, prio: 2 }); break; case 'sweep': this.play('iron_throw', { ...p, g: 1.7, prio: 2, rate: 0.85, delay: e.dur * 0.4 }); break; case 'gust': this.play('mech_wind', { ...p, g: 1, prio: 2, rate: 1.1 }); break; case 'summon': this.play('split', { ...p, g: 1.2, prio: 2, rate: 0.8 }); break; case 'eat': this.play('chew', { ...p, g: 1.8, prio: 2, rate: 0.7 }); this.play('chew', { ...p, g: 1.6, prio: 2, rate: 0.75, delay: 0.5 }); break; case 'roar': if (roar && this.mix.now - this.roared > 4) this.play(roar, { ...p, g: 0.75, prio: 3, rate: 1.12, send: 0.3 }); if (this.mix.now - this.roared > 4) this.mix.duck(-6, 0.9, 2); break; case 'dim': this.play('r_naal', { g: 1.5, prio: 2, rate: 0.6 }); break; case 'curl': this.play('hit_shell', { ...p, g: 1, rate: 0.7 }); break; default: break; }
   }
   /** Each great gesture gets two bars' worth of melody in the level's own key. */
-  private ult(h: HeroId): void { const k = this.music.tonic(62), s = this.music.safe(k, 8); if (h === 'linnea') { [0, 2, 3].forEach((i, n) => this.music.play('horn', s[i], this.mix.now + 0.12 + n * 0.2, n === 2 ? 1.3 : 0.2, 0.7)); } else if (h === 'tinn') [0, 0, 2].forEach((i, n) => this.music.play('horn', s[i], this.mix.now + 0.95 + n * 0.11, n === 2 ? 0.7 : 0.09, 0.65)); else if (h === 'naal') s.forEach((m, i) => { this.music.play('harp', m, this.mix.now + 0.1 + i * 0.09, 1.5, 0.6); if (i % 2) this.music.play('mbox', m + 12, this.mix.now + 0.14 + i * 0.09, 1, 0.5); }); }
+  private ult(h: HeroId): void { const k = this.music.tonic(62), s = this.music.safe(k, 8); if (h === 'linnea') { [0, 2, 3].forEach((i, n) => this.music.play('horn', s[i], this.mix.now + 0.12 + n * 0.2, n === 2 ? 1.3 : 0.2, 0.7)); } else if (h === 'tinn') [0, 0, 2].forEach((i, n) => this.music.play('horn', s[i], this.mix.now + 0.95 + n * 0.11, n === 2 ? 0.7 : 0.09, 0.65)); else if (h === 'naal') s.forEach((m, i) => { this.music.play('harp', m, this.mix.now + 0.1 + i * 0.09, 1.5, 0.6); if (i % 2) this.music.play('mbox', m + 12, this.mix.now + 0.14 + i * 0.09, 1, 0.5); }); else if (h === 'saga') [7, 5, 4, 2, 0].forEach((i, n) => this.music.play('mbox', s[i] + 12, this.mix.now + 0.1 + n * 0.07 + n * n * 0.012, 0.9, 0.6 - 0.05 * n)); else if (h === 'rune') [0, 1, 0].forEach((i, n) => this.music.play('horn', s[i] - (s[i] > 65 ? 12 : 0), this.mix.now + 0.12 + n * 0.26, n === 2 ? 1.2 : 0.24, 0.55)); }
+  /** The pieces are one again: the chord she fell apart from, all at once. */
+  private whole(g: number): void { const t = this.mix.now + 0.27, c = this.music.safe(this.music.tonic(55), 6); [0, 2, 4].forEach((k) => this.music.play('horn', c[k], t, 0.9, 0.55 * g)); [0, 2, 4, 5].forEach((k, i) => this.music.play('mbox', c[k] + 24, t + i * 0.03, 1, 0.6 * g)); }
   private mechAt(s: GameState, i: number): { kind: string; cue: (typeof MECH)[string] } { const kind = mechCue(s.mechs[i]?.id ?? '', this.level ?? s.levelId); return { kind, cue: MECH[kind] }; }
   private mechWarn(s: GameState, i: number, dur: number): void {
     const { kind, cue } = this.mechAt(s, i); if (kind !== 'tram') this.play('mech_warn', { rate: clamp(1.4 / Math.max(0.7, dur), 0.55, 1.4), prio: 2, vary: 0, g: cue.warn ? 0.5 : 1 }); for (const [id, delay, g] of cue.warn ?? []) this.play(id, { delay, g, prio: 3, send: 0.3, vary: 0.3 });
