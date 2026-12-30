@@ -19,7 +19,7 @@ group.add(water.group);
 // LevelArt.update:
 water.update(dt, t);
 ```
-That is a GPU shallow-water simulation: waves shoal, break, run up beaches, drain back, bounce off walls and bend round rocks. Foam, spray, caustics, wet sand, refraction, reflections and the slab's cut face all follow from it. Nothing else to wire up: it registers its own `engine.preRender` hook and publishes `U.tWater`, `U.tCaustics`, `U.uCausticsRect`, `U.uWaterY`, so every material in the level gets caustics and a wet shoreline.
+That is a GPU shallow-water simulation: waves shoal, break, run up beaches, drain back, bounce off walls and bend round rocks. Foam, spray, caustics, wet sand, reflections and the slab's cut face all follow from it. The simulation decides *where*; a palette decides *what it looks like*: flat tones by depth, white foam with hard edges and holes, sky in lens-shaped patches, stars in the path of the sun. Nothing else to wire up: it registers its own `engine.preRender` hook and publishes `U.tWater`, `U.tCaustics`, `U.uCausticsRect`, `U.uWaterY`, so every material in the level gets caustics and a wet shoreline.
 
 ## `createWater(engine, options): Water`
 | option | default | notes |
@@ -37,7 +37,7 @@ That is a GPU shallow-water simulation: waves shoal, break, run up beaches, drai
 | `side` | `true` | draw the resin cut face |
 | `runup` | `2.6` | ground higher than `waterY + runup` is skipped entirely; raise it for big surges |
 | `global` | `true` | publish caustics/wetness. One water per level may be global: give the largest one `true`, the others `false` |
-| any look field | preset | `absorb, scatter, density, sss, rough, ripple, foam, foamLife, caustics, gravity, friction, spread, cell, spray` |
+| any look field | preset | `tones, steps, clear, crest, ripple, foam, foamLife, caustics, gravity, friction, spread, cell, spray` |
 
 ### Presets (`WATER_PRESETS`)
 | kind | character |
@@ -50,13 +50,23 @@ That is a GPU shallow-water simulation: waves shoal, break, run up beaches, drai
 | `canal` | dense green city water; add `flow` |
 | `murky` | swamp / flooded street |
 
-Colour knobs: `absorb` = light removed per unit of water for R,G,B (bigger = darker, and the smallest channel is the colour of depth); `scatter` = colour the water body glows with; `density` = how milky (0.15 gin … 1.2 soup); `sss` = colour of light through thin crests; `caustics` = contrast of the light net on the bed (0 off, 1 physical, presets about 2 because the view through the surface softens it).
+**Paint.** What you write is what you see at noon; light, shade, dusk and night come from the cel light by themselves.
+| field | |
+|---|---|
+| `tones` | four colours from the shallows down, e.g. `['#aef6de', '#54dfd2', '#24b4d0', '#1d80b8']`. Neighbours should differ clearly in lightness: they are drawn as flat bands |
+| `steps` | the three depths (units) where one tone gives way to the next |
+| `clear` | depth at which about two thirds of the bottom are lost: 0.35 soup … 2.8 gin |
+| `crest` | light that comes through the tops of waves |
+| `caustics` | strength of the light net on the bed (0 off, presets about 2) |
+
+`setPaint(water.uniforms, { tones, … })` repaints at run time. To animate, lerp the four vectors in `water.uniforms.uTone.value` (temple does, at sunset); `water.uniforms.uFoamTint` is the colour of foam (glowing plankton: a colour above 1).
 
 ### Methods
 | call | what for |
 |---|---|
 | `update(dt, t)` | every frame, from `LevelArt.update` |
-| `heightAt(x,z): number \| null` | surface y for bobbing things; `null` when dry. 1–3 frames old |
+| `floater(object, {x, z, yaw, span, lift, tilt}): Floater` | **anything that floats.** Change `f.x, f.z, f.yaw, f.lift` as you like and call `f.update(dt)` once a frame |
+| `heightAt(x,z): number \| null` | surface y; `null` when dry. A smooth curve in time, no steps |
 | `normalAt(x,z,out,span=0.8)` | surface normal averaged over the footprint |
 | `foamAt(x,z)` | 0..1 |
 | `splash(x,z,r,strength)` | something fell in. 1 = stone, 3 = barrel, 5 = cannonball |
@@ -71,7 +81,7 @@ Colour knobs: `absorb` = light removed per unit of water for R,G,B (bigger = dar
 | `dispose()` | level teardown |
 
 ## `createWaterfall(engine, options): Waterfall`
-Ballistic sheet from a lip to `bottomY`. The pattern is tied to each parcel's fall time, so it stretches, tears into strands and whitens the way falling water does. Add `fall.group`, call `fall.update(dt, t)`.
+Ballistic sheet from a lip to `bottomY`, drawn as strands in three flat tones. The pattern is tied to each parcel's fall time, so it stretches, tears into strands and whitens the way falling water does. Add `fall.group`, call `fall.update(dt, t)`.
 ```ts
 const fall = createWaterfall(engine, { x: 0.5, y: lipY, z: -4.7, dir: 0, width: 2.6, bottomY: water.level, into: water });
 ```
@@ -86,7 +96,7 @@ const fall = createWaterfall(engine, { x: 0.5, y: lipY, z: -4.7, dir: 0, width: 
 | `kind` | `'lake'` | optics preset, or `'lava'` for a lava fall (opaque, glowing, embers) |
 | `into` | – | the `Water` it lands in: adds inflow, churn, foam. Without it a foam disc is drawn (`pool: false` to skip) |
 | `rate` | 0.35·width·flow | u³/s added to `into`. A closed pond needs a matching drain (`addSource({... rate: -r})`), an `open` edge, or `rate: 0` |
-| `mist` | 1 | mist + droplets at the foot, faint rainbow when the sun is behind the camera |
+| `mist` | 1 | round puffs and drops at the foot |
 | `fade` | false | dissolves into mist before `bottomY`: water falling off a floating island |
 | `gravity` | 7 | 3 for lava |
 
@@ -113,7 +123,7 @@ const brook = createStream(engine, { path: [[-9,-11],[-1,-4],[1,11]], width: 3.6
 `stream.heightAt(x,z)`, `stream.velocityAt(x,z,out: Vector2)` for drifting things and for pushing enemies.
 
 ## `createLava(engine, options): Lava`
-Opaque PBR: basalt plates form, drift, founder and re-form; seams glow by temperature. River **or** lake:
+Dark plates with a lighter rim form, drift, founder and re-form; the melt between them lies in flat bands from red to white-yellow. A Standard material, so lamps and shadows apply. River **or** lake:
 ```ts
 const lake  = createLava(engine, { bounds: def.bounds, y: 0, bed: def.height });          // everything below y, glowing cut face at the slab edge
 const river = createLava(engine, { path: [[-13,-7],[-3,-2]], width: 2.4, bed: def.height, depth: 0.32 });
@@ -130,17 +140,20 @@ const river = createLava(engine, { path: [[-13,-7],[-3,-2]], width: 2.4, bed: de
 `lava.splash(x,z,r,strength)` breaks the crust: glowing hole that skins over in ~4 s (impacts, boss stamps). `heightAt` as usual.
 
 ## `new Motes(engine, options)`
-Stateless particles for steady emitters: `kind: 'mist' | 'drops' | 'embers' | 'steam'`, `count`, `from`, `to` (a line), `jitter`, `vel`, `spread`, `life`, `size`, `opacity`, `color`. Add `motes.object`; nothing to update. `motes.amount = 0..1`.
+Stateless particles for steady emitters, drawn as cel puffs with a shade side, drops and sparks (never thinner than a pixel and a half, so they do not glitter): `kind: 'mist' | 'drops' | 'embers' | 'steam'`, `count`, `from`, `to` (a line), `jitter`, `vel`, `spread`, `life`, `size`, `opacity`, `color`. Add `motes.object`; nothing to update. `motes.amount = 0..1`.
 
 **Finding water from outside a level** (effects, characters): traverse `art.group`; `Water` and `Lava` put themselves in `group.userData.water`, `Stream` in `group.userData.stream`. All have `heightAt(x,z)` (null = not here); `Water` and `Lava` have `splash`, which does nothing on dry ground; only `Water` has `disturb`; only `Stream` has `velocityAt`.
 
 ## Recipes
-**Boat**
+**Boat, buoy, duck, lily pad, seal**
 ```ts
-const n = new THREE.Vector3(), up = new THREE.Vector3(0,1,0), q = new THREE.Quaternion(), yaw = new THREE.Quaternion().setFromAxisAngle(up, heading);
-const y = water.heightAt(boat.position.x, boat.position.z);
-if (y !== null) { water.normalAt(boat.position.x, boat.position.z, n, 1.2); boat.position.y = damp(boat.position.y, y, 7, dt); boat.quaternion.slerp(q.setFromUnitVectors(up, n).multiply(yaw), 1 - Math.exp(-5*dt)); }
+const f = water.floater(built.nodes.boat, { x: 4, z: 9, yaw: 0.3, span: 1.2 });   // span = half the length of water it rides on: 0.3 a buoy, 2 a ship. lift: above (+) or below (−) the surface
+// update: f.yaw = …; f.update(dt);
 ```
+Never put `heightAt` straight into a position, and never damp it yourself with a factor per frame: heights come back from the graphics card a few frames late and 30 times a second, and the floater knows how to make a calm ride of that at any refresh rate.
+
+**Swimmers** (koi, seals, ducks on a course): move by speed × dt, take the heading from the course and turn it with `turn(state, goal, omega, dt)` from `@/render/water`: the short way round, without a flip.
+
 Hulls need no obstacle; add one (updated rarely) only for big moored ships.
 
 **Tide-surge mechanism**: in `onMech(i,'warn',p)` ramp `water.swellScale = 1 + p`; on the first `active` frame call `water.surge(0.9, dur)`, and set `runup: 4`.
@@ -150,6 +163,21 @@ Hulls need no obstacle; add one (updated rarely) only for big moored ships.
 **Tide going out over a level**: `water.setLevel(waterY - 1.2, 20)`; wet sand and stranded foam lines appear by themselves.
 
 **Aquarium / glass tank**: `edges: {'-x':'wall','+x':'wall','-z':'wall','+z':'wall'}, swell: null` and stir with `splash`.
+
+## Does it tremble?
+```
+node tools/jitter.mjs cove temple --rates 60,120,144,165,uneven,dips     # things and heights, with uneven frames too
+node tools/jitter.mjs cove --sec 0 --film 10 --views "cam=0,52,72,0,0,2"   # pixels that flicker from frame to frame, as a picture
+node tools/jitter.mjs cove --sec 0 --film 10 --age 600 --views …              # the same after ten minutes of play
+```
+Unrest is the second difference of a position, corrected for uneven frames. Under 0.002 units nobody sees it, over 0.006 the tool fails. What makes water and swimmers shake, in the order we met it:
+0. `sin(uTime * (a + b * gust))`: time × something that varies. The frequency grows for as long as the diorama is open; for cloth in the wind it works out at over 20 Hz after five minutes. One constant speed and let the strength vary, or add the phase up yourself. `--age 600` finds it;
+1. a position taken straight from a late or quantised reading (use `floater`), or damped with a factor that ignores `dt`;
+2. a pattern moved by `velocity * time` where velocity differs from place to place: it is sheared a little more every second until it is noise. Carry patterns in the drift field (`Fields.drift`, see `topside.ts`) or let two copies take turns;
+3. a pattern moved by the velocity of the moment: it whips when a wave passes;
+4. marching rays that hit in one frame and miss in the next. One displaced look that is always there beats eight clever ones;
+5. thin bright lines and thresholds without a width in pixels. `edge(e, x, w)` with `w ≥ 0.75 fwidth(x)`, and fade what is smaller than a pixel;
+6. headings from `atan2` of a tiny movement, and yaw that is constant per piece of a path.
 
 ## Gotchas
 - `bed` must continue sensibly ~3 u outside the slab on open edges: the wave maker hides there. (Pure functions do; lookup tables must clamp.)

@@ -49,7 +49,7 @@ void topside(vec2 P2, vec4 f, float h, vec2 foam, float crestH, vec4 dr, float w
   // --- faces of the waves: toward the sun they borrow the tone of shallower water, away from it that of deeper
   float sw = smoothstep(0.03,0.30,h), form = (dot(Nb,uCelDir)-uCelDir.y)/max(0.35,length(uCelDir.xz)), bw = 0.010+0.4*lost*R, up = edge(0.045,form,bw)*0.6+edge(0.13,form,bw*1.5)*0.4, dn = edge(0.05,-form,bw)*0.6+edge(0.15,-form,bw*1.5)*0.4, tw = max(px*0.35,0.035);
   tone = mix(tone, toneAt(dw*0.50,tw)*1.04, up*sw*0.62); tone = mix(tone, toneAt(dw*1.7+0.25,tw)*0.90, dn*sw*0.75); vec3 body = paintLight(tone, lit);
-  vec3 col = mix(bg*mix(vec3(1.0),uTone[0]/max(uTone[0].r,max(uTone[0].g,uTone[0].b)),min(1.0,0.30+d*1.1)), body, clamp(1.0-exp(-(d+0.05*milk)/uClear)+0.10*(up+dn)*sw,0.0,1.0));
+  vec3 col = mix(bg*mix(vec3(1.0),uTone[0]/max(uTone[0].r,max(uTone[0].g,uTone[0].b)),min(1.0,0.16+d*1.2)), body, clamp(1.0-exp(-(d+0.05*milk)/uClear)+0.20*smoothstep(0.012,0.09,d)*exp(-d*2.2)+0.10*(up+dn)*sw,0.0,1.0));   // even a hand of water has its own pale colour, or wet sand turns olive
   // --- crests glow: the light comes through where they are thin
   float crest = clamp(crestH/uAmp,0.0,1.7)*(0.45+0.75*smoothstep(0.06,0.6,length(f.xy)))+(l.a-0.5)*0.35+dot(rn,vec2(0.04)); float back = 0.55+0.45*clamp(dot(normalize(V.xz+1e-4),-normalize(uCelDir.xz+1e-4)),0.0,1.0);
   float cr = (edge(0.62,crest,0.03)*0.6+edge(0.98,crest,0.03)*0.4)*smoothstep(0.1,0.45,h); col = mix(col, uCrest*mix(uCelShade*1.7,uCelKey*1.05,lit), cr*back*0.80);

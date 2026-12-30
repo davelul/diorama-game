@@ -19,8 +19,9 @@ export class Fields {
   readonly clock = { value: 0 };
   readonly surface: THREE.WebGLRenderTarget; readonly flow: THREE.WebGLRenderTarget; readonly foam: PingPong; readonly drift: PingPong; private pd: Pass;
   private p1: Pass; private p2: Pass; private pf: Pass; readonly u: Uniforms;
-  constructor(readonly swe: Swe, foamScale: number, lace: THREE.Texture) {
-    const c = swe.cfg; this.surface = target(c.nx, c.nz); this.flow = target(c.nx, c.nz);
+  /** fine: heights in full floats. With halves a surface at y = -1.2 moves in steps of a millimetre, enough to make the slopes tremble */
+  constructor(readonly swe: Swe, foamScale: number, lace: THREE.Texture, fine: boolean) {
+    const c = swe.cfg; this.surface = target(c.nx, c.nz, { type: fine ? THREE.FloatType : THREE.HalfFloatType }); this.flow = target(c.nx, c.nz);
     this.foam = new PingPong(() => target(Math.round(c.nx * foamScale), Math.round(c.nz * foamScale)));
     const rect = swe.u.uRect; this.drift = new PingPong(() => target(c.nx, c.nz));
     this.pd = new Pass('water-drift', DRIFT_GLSL + /* glsl */`uniform sampler2D tD, tV; uniform vec4 uRect; uniform float uDt, uOld; out vec4 o;

@@ -23,7 +23,7 @@ class Unrest {
   }
   rms(i: number): number { return Math.sqrt(this.sum[i] / Math.max(1, this.count)); }
 }
-const half = THREE.DataUtils.fromHalfFloat;
+const num = (a: Uint16Array | Float32Array, i: number): number => (a instanceof Uint16Array ? THREE.DataUtils.fromHalfFloat(a[i]) : a[i]);
 
 const lab: LabFactory = async (engine, p) => {
   const id = (p.get('level') ?? 'cove') as LevelId, def = await loadDef(id), art = await (await loadArt(id))({ def, rng: new Rng(id), engine, quality: engine.quality });
@@ -31,11 +31,15 @@ const lab: LabFactory = async (engine, p) => {
   if (art.wind) U.uWind.value.set(Math.sin(art.wind.dir * Math.PI / 180), Math.cos(art.wind.dir * Math.PI / 180), art.wind.strength, art.wind.gust);
   const c = def.camera; let day = +(p.get('day') ?? 0.1), mech: string[] | null = p.get('mech')?.split(',') ?? null; engine.dof.aperture = 0.25; camFromParams(engine, p, [c.yaw, c.pitch, c.dist * 1.5, 0, 0, 0, c.fov]);
   const update = (dt: number, t: number): void => { engine.setDay(day); const w = art.wetness; U.uWetness.value = typeof w === 'function' ? w(day) : w ?? 0; art.update?.(dt, t, day, engine.night); art.onLamp?.(1, 99); if (mech) art.onMech?.(+mech[0], mech[1] as never, +mech[2]); };
+  /** late=1: hand the diorama the time of the frame before together with the length of this one, as view/gameview.ts does. With uneven frames everything that goes by t then trembles */
+  const late = p.get('late') === '1';
   /** one frame; without a picture unless asked */
-  const frame = (dt: number, draw = false): void => { update(dt, engine.time); engine.update(dt); if (draw) engine.render(); else for (const f of engine.preRender) f(engine.renderer, dt); };
+  const frame = (dt: number, draw = false): void => { update(dt, engine.time + (late ? 0 : dt)); engine.update(dt); if (draw) engine.render(); else for (const f of engine.preRender) f(engine.renderer, dt); };
   /** frame lengths of a screen, seconds */
   const rng = new Rng('frames'), next = (mode: string, i: number): number => mode === 'uneven' ? (rng.next() < 0.7 ? 1 / 144 : rng.pick([2, 3, 4, 6]) / 144) * rng.range(0.97, 1.03) : mode === 'dips' ? (i % 23 === 22 ? 0.05 : 1 / 60) : (1 / +mode) * rng.range(0.985, 1.015);
 
+  // a diorama that has been on the table for a while: finds what goes by time × something that varies, which shakes more the longer you play
+  engine.time += +(p.get('age') ?? 0);
   const waters: Water[] = []; art.group.traverse((o) => { const w = o.userData.water as Water | undefined; if (w?.fields && !waters.includes(w)) waters.push(w); });
   const settle = (sec: number): void => { for (let i = 0; i < sec * 60; i++) frame(1 / 60); };
   const run = async (mode: string, sec: number): Promise<unknown> => {
@@ -49,14 +53,14 @@ const lab: LabFactory = async (engine, p) => {
       else objs.push({ name: path, get: (v, at) => put(o.matrixWorld, v, at, 0.5) });
     });
     const pos = new Float32Array(objs.length * 6), ob = new Unrest(pos.length);
-    const W = waters.map((w) => { const t = w.fields.surface, n = t.width * t.height; return { w, t, raw: new Uint16Array(n * 4), e: new Float32Array(n), eta: new Unrest(n), foam: new Unrest(n), cpu: new Unrest(400), c: new Float32Array(400), wet: new Uint8Array(n), flips: new Uint16Array(n) }; });
+    const W = waters.map((w) => { const t = w.fields.surface, n = t.width * t.height; return { w, t, raw: t.texture.type === THREE.FloatType ? new Float32Array(n * 4) : new Uint16Array(n * 4), e: new Float32Array(n), eta: new Unrest(n), foam: new Unrest(n), cpu: new Unrest(400), c: new Float32Array(400), wet: new Uint8Array(n), flips: new Uint16Array(n) }; });
     const n = Math.round(sec / (mode === 'uneven' ? 0.0115 : mode === 'dips' ? 0.018 : 1 / +mode));
     for (let i = 0; i < n; i++) {
       const dt = next(mode, i); frame(dt); art.group.updateMatrixWorld(true);
       objs.forEach((o, k) => o.get(pos, k * 6)); ob.add(pos, dt);
       for (const s of W) {
-        engine.renderer.readRenderTargetPixels(s.t, 0, 0, s.t.width, s.t.height, s.raw); for (let k = 0; k < s.e.length; k++) { const h = s.raw[k * 4 + 1]; s.e[k] = h ? half(s.raw[k * 4]) : NaN; const wet = h ? 1 : 0; if (i && wet !== s.wet[k]) s.flips[k]++; s.wet[k] = wet; } s.eta.add(s.e, dt);
-        for (let k = 0; k < s.e.length; k++) s.e[k] = half(s.raw[k * 4 + 2]); s.foam.add(s.e, dt);
+        engine.renderer.readRenderTargetPixels(s.t, 0, 0, s.t.width, s.t.height, s.raw); for (let k = 0; k < s.e.length; k++) { const h = s.raw[k * 4 + 1]; s.e[k] = h ? num(s.raw, k * 4) : NaN; const wet = h ? 1 : 0; if (i && wet !== s.wet[k]) s.flips[k]++; s.wet[k] = wet; } s.eta.add(s.e, dt);
+        for (let k = 0; k < s.e.length; k++) s.e[k] = num(s.raw, k * 4 + 2); s.foam.add(s.e, dt);
         const R = s.w.rect; for (let k = 0; k < 400; k++) s.c[k] = s.w.heightAt(R.x + R.z * ((k % 20) + 0.5) / 20, R.y + R.w * (Math.floor(k / 20) + 0.5) / 20) ?? NaN; s.cpu.add(s.c, dt);
       }
       if (i % 8 === 7) await new Promise((r) => setTimeout(r));

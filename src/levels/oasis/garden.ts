@@ -63,7 +63,7 @@ export function walkRill(step: number): { x: number; y: number; z: number; nx: n
   const c = new THREE.CatmullRomCurve3(RILL.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), n = Math.round(c.getLength() / step), P = c.getSpacedPoints(n); let y = ground(P[0].x, P[0].z) + 0.10; const ys = P.map((p) => ground(p.x, p.z) + 0.08); for (let q = 0; q < 6; q++) for (let i = 1; i < ys.length - 1; i++) ys[i] = (ys[i - 1] + ys[i] * 2 + ys[i + 1]) / 4;
   return P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz); y = Math.min(y - 0.004, Math.max(ys[i], i > P.length - 4 ? WATER_Y - 0.05 : -9)); return { x: p.x, y, z: p.z, nx: dz / l, nz: -dx / l, yaw: Math.atan2(dx, dz) }; });
 }
-export function rill(engine: Engine): Stream { const p = walkRill(0.9); return createStream(engine, { path: p.map((q): V3 => [q.x, q.y + 0.075, q.z]), width: 0.56, bed: (x, z) => { let d = 9, y = 0; for (const q of p) { const e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < d) { d = e; y = q.y; } } return y - 0.06; }, speed: 0.7, white: 0.35, kind: 'lagoon', steps: [0.06, 0.2, 0.5], clear: 0.25, fade: { start: 0.2, end: 0.5 } }); }
+export function rill(engine: Engine): Stream { const p = walkRill(0.9); return createStream(engine, { path: p.map((q): V3 => [q.x, q.y + 0.075, q.z]), width: 0.56, bed: (x, z) => { let d = 9, y = 0; for (const q of p) { const e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < d) { d = e; y = q.y; } } return y - 0.06; }, speed: 0.7, white: 0.35, kind: 'lagoon', steps: [0.036, 0.12, 0.3], clear: 0.15, fade: { start: 0.2, end: 0.5 } }); }
 
 export const SHADUF: V3 = [-19.6, 0, 11.0];
 /** The lever that lifts water into the rill: dips, fills, rises, tips. */

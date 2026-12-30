@@ -95,7 +95,7 @@ export class Water {
     }
     // --- derived fields
     const lace = laceTexture(r, q.name === 'low' ? 512 : 1024);
-    this.fields = new Fields(this.swe, q.water >= 384 ? 1.5 : 2, lace); (this.fields.u.uLife.value as THREE.Vector3).set(0.5, look.foamLife, 14); this.fields.u.uAmt.value = look.foam;
+    this.fields = new Fields(this.swe, q.water >= 384 ? 1.5 : 2, lace, q.name !== 'low' && r.extensions.has('EXT_color_buffer_float') && r.extensions.has('OES_texture_float_linear')); (this.fields.u.uLife.value as THREE.Vector3).set(0.5, look.foamLife, 14); this.fields.u.uAmt.value = look.foam;
     const rd = sd[0] || sd[1] ? sd : [U.uWind.value.x, U.uWind.value.y];
     this.ripples = new Ripples({ size: q.name === 'low' ? 128 : 192, waves: q.name === 'low' ? 16 : 22, tileA: 12.7, tileB: 3.9, dir: [rd[0], rd[1]], spread: look.spread, depth: Math.max(0.6, maxDepth * 0.6), gravity: look.gravity });
     const uRip = { value: new THREE.Vector2(look.ripple, 0) };
@@ -196,7 +196,7 @@ export class Water {
   }
 
   private buildTop(b: Bounds, o: WaterOptions): THREE.Mesh {
-    const c = this.swe.cfg, q = this.engine.quality, st = { low: 2.2, medium: 1.6, high: 1.15, ultra: 1.2 }[q.name], nx = Math.ceil(c.nx / st), nz = Math.ceil(c.nz / st), sx = c.w / nx, sz = c.d / nz, lim = this.level + (o.runup ?? 2.6);
+    const c = this.swe.cfg, q = this.engine.quality, st = { low: 2.2, medium: 1.7, high: 1.35, ultra: 1.2 }[q.name], nx = Math.ceil(c.nx / st), nz = Math.ceil(c.nz / st), sx = c.w / nx, sz = c.d / nz, lim = this.level + (o.runup ?? 2.6);
     const keep = new Uint8Array(nx * nz), id = new Int32Array((nx + 1) * (nz + 1)).fill(-1), diag = Math.hypot(sx, sz); const pos: number[] = [], idx: number[] = [];
     const wetAt = (x: number, z: number): boolean => { const i = clamp(Math.floor((x - c.x) / c.dx), 0, c.nx - 1), j = clamp(Math.floor((z - c.z) / c.dx), 0, c.nz - 1); return this.baseBed[j * c.nx + i] < lim; };
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = c.x + (i + 0.5) * sx, z = c.z + (j + 0.5) * sz; if (sdf(b, x, z) < diag * 0.72 && wetAt(x, z)) keep[j * nx + i] = 1; }

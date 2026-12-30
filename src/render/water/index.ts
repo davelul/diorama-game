@@ -11,6 +11,9 @@ export type { WaterOptions, Obstacle, Source, EdgeName } from './water';
 export type { WaterfallOptions, StreamOptions, LavaOptions };
 export type { PathPoint } from './ribbon';
 export { WATER_PRESETS } from './presets';
+export { Floater, spring, turn } from './float';
+export type { FloatOptions, Floats } from './float';
+export { setPaint, type Paint } from './shading';
 export type { WaterKind, WaterLook, SwellOptions } from './presets';
 /** Simulated body of water cut to the slab: sea, lake, pond, canal, lagoon, fjord, murky. */
 export function createWater(engine: Engine, opts: WaterOptions): Water { return new Water(engine, opts); }

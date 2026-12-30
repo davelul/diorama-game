@@ -47,7 +47,8 @@ export class Stream {
     const maxW = S.reduce((a, p) => Math.max(a, p.w), 0), nl = clamp(Math.round(maxW / 0.1), 12, 96), ns = clamp(Math.round(L / 0.1), 16, NMAX);
     this.tex = this.solve(ns, nl, look.foam * (o.white ?? 1), look.gravity);
     const rip = sharedRipples(engine.renderer);
-    this.u = fluidUniforms({ ...look, steps: look.steps.map((d) => d * 0.6) as [number, number, number], clear: look.clear * 0.6 }, laceTexture(engine.renderer, q.name === 'low' ? 512 : 1024), {
+    const sh = Math.min(0.6, depth * 0.85);   // a preset's bands are meant for a sea: draw them in to what a brook has of depth
+    this.u = fluidUniforms({ ...look, steps: o.steps ?? look.steps.map((d) => d * sh) as [number, number, number], clear: o.clear ?? look.clear * Math.max(0.25, sh * 1.2) }, laceTexture(engine.renderer, q.name === 'low' ? 512 : 1024), {
       tRipA: { value: rip.r.texA }, tRipB: { value: rip.r.texB }, tMap: { value: this.tex }, uMap: { value: new THREE.Vector4(L, 1 / ns, 1 / nl, maxW) }, uRip: { value: new THREE.Vector2(look.ripple * 1.5, 0) }, uTile: { value: new THREE.Vector2(12.7, 3.9) }, uT: { value: 0 }, uAmp: { value: 0.35 }, uFlow: { value: v0 },
       uBnd: { value: new THREE.Vector4(1e4, 1e4, 1, 0) }, uEnds: { value: new THREE.Vector2(o.cut === 'start' || o.cut === 'both' ? 0 : (o.fade?.start ?? 0.8), o.cut === 'end' || o.cut === 'both' ? 0 : (o.fade?.end ?? 0.8)) } });
     const geo = ribbonGeometry(S, clamp(Math.round(maxW / 0.22), 6, 40), spd, (x, z, y, l) => (o.bed ? Math.max(0, y - o.bed(x, z)) : depth * Math.pow(Math.max(0, 1 - l * l), 0.7)));
