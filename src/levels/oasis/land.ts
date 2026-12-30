@@ -132,8 +132,10 @@ const RILL_Y = [9, 9, 9, 9, 0.52, 0.42, 0.33, 0.20, 0.02, -0.34];
 /** where the channel runs through the toe of the dune somebody has shovelled it open */
 const dig = (x: number, z: number, h: number): number => { if (x < -27.5 || x > -16.5 || z < 1.4 || z > 15) return h; let d = 1e9, y = 0; for (let k = 4; k < RILL.length - 1; k++) { const [ax, az] = RILL[k], ux = RILL[k + 1][0] - ax, uz = RILL[k + 1][1] - az, t = clamp01(((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz)), q = Math.hypot(x - ax - ux * t, z - az - uz * t); if (q < d) { d = q; y = RILL_Y[k] + (RILL_Y[k + 1] - RILL_Y[k]) * t; } } return -smax(-h, -(y + 0.62 * Math.max(0, d - 0.42)), 0.10); };
 // ---------------------------------------------------------------- ground
+/** carpets laid out on the sand: design, x, z, width, length, rotation */
+export const LAID: [number, number, number, number, number, number][] = [[5, 19.9, 0.2, 1.3, 2.3, 0.5], [2, 25.3, 4.0, 1.25, 2.1, -0.9], [0, 23.4, 4.6, 1.2, 2.0, 1.35], [3, 13.0, 1.9, 1.25, 2.1, 1.45], [4, 2.5, 12.5, 1.25, 2.1, 0.7], [1, 9.3, 12.9, 1.2, 2.0, -0.4], [3, 20.1, 19.2, 1.0, 1.7, 0.9], [1, 22.7, 20.9, 1.0, 1.7, -1.1]];
 /** Wind waves a stride high: long backs, short steep fronts. They keep clear of water, rock and whatever people have built. */
-const KEEP: [number, number, number, number][] = [...Object.values(HOUSES), ...Object.values(STALLS)].map((q) => [q.x, q.z, Math.max(q.hx, q.hz * 0.6), Math.max(q.hz, q.hx * 0.6)]);
+const KEEP: [number, number, number, number][] = [...Object.values(HOUSES), ...Object.values(STALLS)].map((q) => [q.x, q.z, Math.max(q.hx, q.hz * 0.6), Math.max(q.hz, q.hx * 0.6)]); for (const [, x, z] of LAID) KEEP.push([x, z, 0.7, 0.7]);
 function waves(x: number, z: number, dn: number): number {
   let m = smooth(1.3, 0.4, dn) * smooth(1.35, 1.8, poolR(x, z)) * smooth(2.4, 3.8, -rock(x, z)) * smooth(5.0, 7.5, Math.hypot(x - FIRE.x, z - FIRE.z)); if (x < -19 && z > -1 && z < 12) m *= smooth(-20.4, -19, x); if (m <= 0) return 0;
   for (const [cx, cz, hx, hz] of KEEP) { const d = Math.max(Math.abs(x - cx) - hx, Math.abs(z - cz) - hz); if (d < 1.7) { m *= smooth(0.5, 1.7, d); if (m <= 0) return 0; } }

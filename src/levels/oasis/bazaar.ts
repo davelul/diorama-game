@@ -3,7 +3,7 @@ import { Batch, Geo, ball, box, cyl, lathe, log, ring, rope, sheet, tube, xform,
 import { sack, stool } from '@/kit';
 import type { Rng } from '@/core/rng';
 import { clamp, lerp, noise2 } from '@/core/math';
-import { HOUSES, STALLS, type Stall, ground } from './land';
+import { HOUSES, LAID, STALLS, type Stall, ground } from './land';
 import { INDIGO, LIME } from './town';
 import type { Cloth } from './shade';
 import { SIGN, type Rugs } from './rugs';
@@ -52,7 +52,6 @@ export function cushion(b: Batch, w: number, d: number, h: number, at: V3, rot: 
 const SPICE = ['#d99a1c', '#b5341c', '#8a4a22', '#6f7d2c', '#e0c05a', '#7a1f2a', '#c96a1e', '#e8d9a8', '#3b4aa0', '#4d2c1c', '#d4581f'];
 export function bazaar(b: Batch, cloths: Cloth[], rugs: Rugs): void {
   const R = b.rng; const site = (s: Stall, fn: (foot: (x: number, z: number) => number) => void): void => { const y = ground(s.x, s.z), c = Math.cos(s.rot) * s.k, n = Math.sin(s.rot) * s.k; b.within(xform([s.x, y, s.z], s.rot, s.k), () => fn((x, z) => (ground(s.x + x * c + z * n, s.z - x * n + z * c) - y) / s.k)); };
-  const flat = (design: number, x: number, z: number, w: number, l: number, rot: number, lift = 0.025): void => { const c = Math.cos(rot), s = Math.sin(rot), ph = R.next() * 9; rugs.add(design, (u, v) => { const p = (u - 0.5) * w, q = (v - 0.5) * l, X = x + p * c + q * s, Z = z - p * s + q * c; return [X, ground(X, Z) + lift + 0.012 * Math.sin(q * 7 + ph) * Math.sin(p * 3), Z]; }, 5, 9); };
   // spices, set out where the noses pass
   site(STALLS.spice, (foot) => {
     awning(b, cloths, { w: 3.2, d: 1.95, front: 1.72, back: 2.25, a: SAFFRON, b: CREAM, foot }); board(b, 2.7, 0.62, 0.52, [0, 0, -0.25]); board(b, 2.9, 0.55, 0.24, [0, 0, 0.42]);
@@ -81,7 +80,7 @@ export function bazaar(b: Batch, cloths: Cloth[], rugs: Rugs): void {
     for (let k = 0; k < 5; k++) { const x = -1.15 + (k % 3) * 0.36, y = foot(x, 0.62) + 0.11 + (k > 2 ? 0.2 : 0), l = 1.15; b.at([x + (k > 2 ? 0.18 : 0), y, 0.62], [0, Math.PI / 2 + R.range(-0.05, 0.05), 0], () => { const c = ['#7c2230', '#22356f', '#b7652f', '#1f5a5c', '#4a1d2d'][k]; b.add(cyl(0.115, 0.115, l, 14, { shape: (a) => 1 + 0.02 * Math.sin(a * 5) }).rot(0, 0, Math.PI / 2).move(l / 2, 0, 0), 'knit', { color: c }); for (const e of [-1, 1]) for (let q = 0; q < 3; q++) b.add(ring(0.035 + q * 0.03, 0.009, 14, 5).rot(0, 0, Math.PI / 2), 'knit', { at: [e * (l / 2 + 0.002), 0, 0], color: q % 2 ? c : '#e8d3a4' }); }); }
   }); const c = Math.cos(s.rot) * s.k, n = Math.sin(s.rot) * s.k, y = ground(s.x, s.z), W = (x: number, h: number, z: number): V3 => [s.x + x * c + z * n, y + h * s.k, s.z - x * n + z * c];
     [0, 1, 4, 3].forEach((d, k) => { const x0 = -1.2 + k * 0.8; rugs.add(d, (u, v) => { const t = v * 2.0, over = 0.35; const f = 0.03 * Math.sin(u * 9 + k) * Math.min(1, t); return t < over ? W(x0 + (u - 0.5) * 0.70, 1.72 - (over - t), -0.35 - 0.05 + f) : W(x0 + (u - 0.5) * 0.70, 1.77 - (t - over) * 0.86, -0.35 + 0.055 + f + 0.03 * v); }, 7, 14, (_u, v) => Math.max(0, v - 0.25) * 0.5); }); }
-  flat(5, 19.9, 0.2, 1.3, 2.3, 0.5); flat(2, 25.3, 4.0, 1.25, 2.1, -0.9); flat(0, 23.4, 4.6, 1.2, 2.0, 1.35); flat(3, 13.0, 1.9, 1.25, 2.1, 1.45); flat(4, 2.5, 12.5, 1.25, 2.1, 0.7); flat(1, 9.3, 12.9, 1.2, 2.0, -0.4);
+  for (const r of LAID) rugs.lay(r);
   // brass, polished every morning, sanded every afternoon
   site(STALLS.brass, (foot) => {
     awning(b, cloths, { w: 2.6, d: 1.75, front: 1.5, back: 1.95, a: TEAL, b: CREAM, foot }); board(b, 2.2, 0.5, 0.42, [0, 0, -0.2]); coffeePot(b, 0.42, [-0.85, 0.445, -0.2], 0.4); coffeePot(b, 0.34, [-0.45, 0.445, -0.12], 2.6, 'copper'); coffeePot(b, 0.5, [0.05, 0.445, -0.22], -0.3); for (let k = 0; k < 4; k++) b.add(lathe([[0, 0], [0.04, 0], [0.055, 0.07], [0.05, 0.07], [0, 0.015]], 10), 'brass.polished', { at: [0.35 + (k % 2) * 0.13, 0.445, -0.28 + (k >> 1) * 0.14] }); jar(b, 'squat', 0.34, { at: [0.85, 0.445, -0.2], surface: 'copper', color: '#c67a4c' });

@@ -4,6 +4,7 @@ import { getLang } from '@/core/i18n';
 import { Rng } from '@/core/rng';
 import { patchMaterial, type Patch } from '@/render/patch';
 import type { V3 } from '@/kit';
+import { LAID, ground } from './land';
 
 const W = 256, H = 512, COLS = 4;                                                             // 4 × 2 cells
 const DYES = [['#7c2230', '#e8d3a4', '#1f2f63', '#c97a35'], ['#22356f', '#efe0bd', '#a83a32', '#d69a45'], ['#b7652f', '#f0e2c4', '#5d1f2b', '#2d5b62'], ['#1f5a5c', '#ecdcb6', '#8a2a33', '#d9a24e'], ['#4a1d2d', '#e3c48d', '#b5482f', '#31508c'], ['#c2a26a', '#6d2430', '#24376e', '#f3e7cf']];
@@ -32,6 +33,11 @@ export class Rugs {
   /** fn maps (u, v) 0..1 to a point; the rug's length runs along v. free = how much the point may move in the wind */
   add(design: number, fn: (u: number, v: number) => V3, nu = 6, nv = 12, free: (u: number, v: number) => number = () => 0): void {
     const o = this.p.length / 3, sign = design === SIGN, u0 = (design % COLS) / COLS, v0 = 1 - Math.floor(design / COLS) * 0.5; for (let b = 0; b <= nv; b++) for (let a = 0; a <= nu; a++) { this.p.push(...fn(a / nu, b / nv)); this.s.push(free(a / nu, b / nv)); this.uv.push(u0 + (0.004 + (0.992 * a) / nu) / COLS, v0 - (0.002 + (0.996 * b) / nv) * (sign ? 0.25 : 0.5)); } for (let b = 0; b < nv; b++) for (let a = 0; a < nu; a++) { const k = o + b * (nu + 1) + a; this.i.push(k, k + nu + 1, k + 1, k + 1, k + nu + 1, k + nu + 2); }
+  }
+  /** spread on the sand: rests on the highest grain within reach, so nothing pokes through */
+  lay([design, x, z, w, l, rot]: (typeof LAID)[number]): void {
+    const c = Math.cos(rot), s = Math.sin(rot), e = 0.15;
+    this.add(design, (u, v) => { const p = (u - 0.5) * w, q = (v - 0.5) * l, X = x + p * c + q * s, Z = z - p * s + q * c; return [X, Math.max(ground(X, Z), ground(X + e, Z), ground(X - e, Z), ground(X, Z + e), ground(X, Z - e)) + 0.03 + 0.012 * Math.sin(q * 7 + x) * Math.sin(p * 3), Z]; }, 8, 14);
   }
   build(...extra: Patch[]): { mesh: THREE.Mesh; dispose(): void } {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('aFree', new THREE.Float32BufferAttribute(this.s, 1)); g.setIndex(this.i); g.computeVertexNormals(); const map = paint(), m = new THREE.MeshStandardMaterial({ map, roughness: 0.95, side: THREE.DoubleSide, alphaTest: 0.5 });
