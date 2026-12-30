@@ -48,21 +48,23 @@ function chartMaps(n: number, rng: Rng): { col: THREE.CanvasTexture; orm: THREE.
 
 /** a bank of pale haze lying on the shelf round the slab, so that the whole piece floats. Near the slab it takes the light of the hour, far out it becomes the room */
 function haze(engine: Engine): { mesh: THREE.Mesh; update(night: number): void; dispose(): void } {
-  const g = new THREE.RingGeometry(R + 0.2, 190, 96, 1).rotateX(-Math.PI / 2), back = new THREE.Color(), m = new THREE.ShaderMaterial({
-    name: 'cloudhaze', transparent: true, depthWrite: false, toneMapped: false, uniforms: { ...SKY_UNIFORMS, uSunColor: U.uSunColor, uSunDir: U.uSunDir, tNoise: U.tNoise, uTime: U.uTime, uBack: { value: back }, uK: { value: 1 } },
+  const g = new THREE.RingGeometry(R + 0.2, 190, 96, 1).rotateX(-Math.PI / 2), back = new THREE.Color(), top = new THREE.Color(), m = new THREE.ShaderMaterial({
+    name: 'cloudhaze', transparent: true, depthWrite: false, toneMapped: false, uniforms: { ...SKY_UNIFORMS, uSunColor: U.uSunColor, uSunDir: U.uSunDir, tNoise: U.tNoise, uTime: U.uTime, uBack: { value: back }, uTop: { value: top }, uLampI: { value: 0.75 }, uK: { value: 1 } },
     vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }',
-    fragmentShader: /* glsl */`precision highp float; varying vec3 p; uniform vec3 uSunColor, uSunDir, uBack; uniform sampler2D tNoise; uniform float uTime, uK; ${SKY_GLSL}
+    fragmentShader: /* glsl */`precision highp float; varying vec3 p; uniform vec3 uSunColor, uSunDir, uBack, uTop; uniform float uLampI; uniform sampler2D tNoise; uniform float uTime, uK; ${SKY_GLSL}
       void main(){
         float r = length(p.xz), d = r - ${R.toFixed(1)}; vec2 q = p.xz*0.0045 + vec2(uTime*0.0009, 0.0); float n = texture2D(tNoise, q).r*0.6 + texture2D(tNoise, q*2.7 + 0.3).a*0.4;
         vec3 sky = skyIrradiance(vec3(0.0, 1.0, 0.0))*0.3183, sun = uSunColor*0.3183*max(uSunDir.y, 0.0);
+        // the wall behind, as the cabinet paints it at eye level: lamplight on the left, so that shelf and room meet without a line
+        float az = atan(p.x, -p.z), w = exp(-pow((az + 0.75)*1.05, 2.0))*0.15 + exp(-pow((az - 1.7)*1.5, 2.0))*0.045; vec3 room = mix(uBack, uTop, 0.09) + vec3(1.0, 0.62, 0.32)*uLampI*w;
         // the piece hangs well clear of it: one wide soft shadow, away from the sun
         float sh = 1.0 - 0.34*smoothstep(1.25, 0.55, length(p.xz + uSunDir.xz/max(uSunDir.y, 0.35)*9.0)/${R.toFixed(1)});
-        vec3 near = (sky*vec3(0.92, 0.98, 1.06) + sun*0.55)*sh*(0.60 + 0.34*n), c = mix(near, uBack*(0.92 + 0.16*n), smoothstep(6.0, 78.0, d));
-        float a = mix(0.80 + 0.18*n, 1.0, smoothstep(10.0, 60.0, d))*uK; gl_FragColor = vec4(c, a);
+        vec3 near = (sky*vec3(0.92, 0.98, 1.06) + sun*0.55)*sh*(0.60 + 0.34*n), c = mix(near, room*(0.94 + 0.12*n), smoothstep(6.0, 78.0, d));
+        float a = mix((0.80 + 0.18*n)*uK, 1.0, smoothstep(10.0, 60.0, d))*(1.0 - smoothstep(88.0, 158.0, d)); gl_FragColor = vec4(c, a);
       }`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.position.y = CHART_Y - 0.55; mesh.name = 'haze'; mesh.frustumCulled = false; mesh.renderOrder = 1002; mesh.userData.noFit = true;
-  return { mesh, update(night) { back.copy(engine.air.backLow); m.uniforms.uK.value = 1 - 0.25 * night; }, dispose() { g.dispose(); m.dispose(); } };
+  return { mesh, update(night) { back.copy(engine.air.backLow); top.copy(engine.air.backTop); m.uniforms.uLampI.value = 0.75 + 0.45 * night; m.uniforms.uK.value = 1 - 0.25 * night; }, dispose() { g.dispose(); m.dispose(); } };
 }
 
 export interface Base { group: THREE.Group; update(t: number, night: number): void; dispose(): void }

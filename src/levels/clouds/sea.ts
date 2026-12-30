@@ -65,7 +65,7 @@ void main(){
   float h = -4.65 + 1.1*(n0 - 0.5) + 2.5*b1*(0.7 + 0.6*n0) + 2.0*b2*(0.5 + 0.55*b1) + 0.62*b3*(0.25 + 0.9*b2);
   h += uSwell*(0.35 + 0.55*b1);
   // it laps at the roots: slow rings run in toward every shore
-  float nr = exp(-max(sd, 0.0)*max(sd, 0.0)/5.0); h += nr*(0.10 + 0.26*sin(sd*1.7 + uT*0.42 + n0*9.0));
+  float nr = exp(-max(sd, 0.0)*max(sd, 0.0)/5.0); h += nr*(0.42 + 0.26*sin(sd*1.7 + uT*0.42 + n0*9.0));
   { float m = ${(CLOUD_TOP - 0.3).toFixed(2)} - 0.4*nr, k = 0.9, e = sat(0.5 + 0.5*(m - h)/k); h = mix(m, h, e) - k*e*(1.0 - e); }
   // breaks in the cover, where the chart shows through
   float wob = (b1 - 0.45)*1.9 + (b2 - 0.5)*0.8 + (b3 - 0.5)*0.3, cov = 1.0; for (int i = 0; i < ${N_WELL}; i++) { vec4 k = uWell[i]; if (k.w <= 0.0) continue; float d = length((p - k.xy)*vec2(1.0, 1.25)) + wob, R = k.z*(1.0 + 0.35*uThin); cov *= 1.0 - k.w*(1.0 - smoothstep(R*0.55, R*1.5, d)); }
@@ -113,7 +113,7 @@ void main(){
   float ry = abs(rd.y) < 1e-4 ? -1e-4 : rd.y; float ta = (TOP - ro.y)/ry, tb = (LOW - ro.y)/ry, t0 = max(min(ta, tb), 0.0), t1 = max(ta, tb);
   float A = dot(rd.xz, rd.xz), B = dot(ro.xz, rd.xz), C = dot(ro.xz, ro.xz) - 29.4*29.4, D = B*B - A*C; if (D <= 0.0) return; D = sqrt(D); t0 = max(t0, (-B - D)/A); t1 = min(min(t1, (-B + D)/A), tEnd); if (t1 <= t0) return;
   float cs = dot(rd, uSunDir), fw = pow(0.5 + 0.5*cs, 5.0); vec3 sunE = uSunColor*0.3183, sky = skyIrradiance(vec3(0.0, 1.0, 0.0))*0.3183, side = skyIrradiance(normalize(vec3(-rd.x, 0.25, -rd.z)))*0.3183;
-  const vec3 LW = vec3(0.3, 0.55, 0.15); float lu = dot(sky, LW), ls = dot(sunE, LW); vec3 grey = vec3(1.0, 0.98, 1.09)*lu;
+  const vec3 LW = vec3(0.3, 0.55, 0.15); float lu = dot(sky, LW), ls = dot(sunE, LW); vec3 grey = vec3(1.0, 0.98, 1.09)*lu, lean = vec3(uSunDir.xz/(max(length(uSunDir.xz), 1e-3)*1.35), 0.67).xzy;
   float hz = sqrt(A)*1.35 + abs(rd.y), pd = 0.0, pt = t0, tin = t0, fine = t0*0.0022; float t = t0 + ign(gl_FragCoord.xy)*0.10, T = 1.0, wd = 0.0, ws = 0.0, front = 1e4; vec3 c = vec3(0.0); vec3 dr = vec3(uDrift.x, uT*0.035, uDrift.y);
   for (int i = 0; i < STEPS + 14; i++) {
     if (t >= t1 || T < 0.02) break;
@@ -135,10 +135,11 @@ void main(){
       float over = max(l.x - p.y, 0.0), dp = max(over + (0.5 - f)*0.22, 0.0);
       float lam = sat(dot(N, uSunDir)*0.95 + 0.05), sh = 0.55*exp(-2.0*dp) + 0.45*exp(-0.55*dp);
       float edge = exp(-3.2*dp)*(1.0 - k*0.55), cr = exp(-max(g.a - p.y + 0.05, 0.0)*1.25), ao = cr*exp(-max(-up, 0.0)*0.25);   // thin places let the light through; creases keep it out
-      vec3 s = sunE*l.y*(sh*lam*mix(0.86, 1.12, dl)*mix(0.72, 1.36, cr) + edge*fw*3.0);
+      // even in the shade of an island a little sun gets through, and the sky is brighter on its side: that is what keeps the billows round
+      vec3 s = sunE*(0.26 + 0.74*l.y)*(sh*lam*mix(0.86, 1.12, dl)*mix(0.62, 1.36, cr) + edge*fw*3.0); float dome = 0.80 + 0.42*dot(N, lean);
       // light wanders about inside a cloud, so its hollows go blue and violet, never brown and never dark
-      vec3 open = mix(mix(side, sky, 0.60 + 0.40*N.y), grey, 0.35)*1.3 + sunE*(0.05 + 0.11*l.y), hollow = vec3(0.68, 0.76, 1.06)*(lu*1.12 + ls*(0.075 + 0.10*l.y));
-      vec3 am = mix(hollow, open, ao)*(0.92 + 0.16*f);
+      vec3 open = mix(mix(side, sky, 0.60 + 0.40*N.y), grey, 0.35)*1.3 + sunE*(0.05 + 0.11*l.y), hollow = vec3(0.68, 0.76, 1.06)*(lu*0.95 + ls*(0.07 + 0.09*l.y));
+      vec3 am = mix(hollow, open*dome, ao)*(0.92 + 0.16*f);
       vec3 gl = g.rgb*uGlowK*(0.22 + 0.95*(1.0 - exp(-over*1.5)))*mix(1.12, 0.84, f);
       vec3 col = s + am + gl; if (front > 9e3) front = t;
       c += T*al*col; ws += T*al; wd += T*al*t; T *= 1.0 - al;
