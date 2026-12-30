@@ -6,16 +6,16 @@
  *   MANY VIEWS FROM ONE LOAD (much faster, prefer this): --views "day=0.1;day=0.5&cam=0,45,60;beauty=1" → out-0.png, out-1.png ... plus a contact sheet out.png
  *     works in ?lab=level (cam, day, beauty, mech), in ?level= runs (day, yaw, zoom, hero=x,z) and in any lab that returns set(params). Each view advances --vstep seconds (default 0.3).
  *   --perf: prints what one whole frame costs, per pass (draw calls, triangles, target size)
- * Needs the shared dev server on :5173 (npm run dev). At most VITRINE_JOBS (default 3) shots run at once machine-wide.
+ * Starts its own short-lived dev server. At most VITRINE_JOBS (default 3) shots run at once machine-wide.
  */
 import { createRequire } from 'node:module';
 import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
-import { releaseSlot, takeSlot } from './slot.mjs';
+import { releaseSlot, takeSlot } from './slot.mjs'; import { closeServer, openServer } from './server.mjs';
 const { chromium } = createRequire('/')('playwright');
 const a = process.argv.slice(2); const opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; };
 const jobs = a.includes('--batch') ? JSON.parse(fs.readFileSync(opt('batch'), 'utf8')) : [{ url: a[0], out: a[1], step: +opt('step', 1), frames: +opt('frames', 2), size: opt('size', '1280x720'), eval: opt('eval', ''), ui: a.includes('--ui'), views: opt('views', '') ? opt('views').split(';') : null, vstep: +opt('vstep', 0.3) }];
-const timeout = +opt('timeout', 240) * 1000; const base = process.env.VITRINE_URL ?? 'http://127.0.0.1:5173/';
-await takeSlot();
+const timeout = +opt('timeout', 240) * 1000;
+await takeSlot(); const base = await openServer();
 const t0 = Date.now(); let bad = 0;
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
 for (const j of jobs) {
@@ -50,4 +50,4 @@ for (const j of jobs) {
   const uniq = [...new Set(logs)]; if (uniq.length) console.log(uniq.slice(0, 12).join('\n'));
   await page.close();
 }
-await browser.close(); releaseSlot(); process.exit(bad ? 1 : 0);
+await browser.close(); await closeServer(); releaseSlot(); process.exit(bad ? 1 : 0);

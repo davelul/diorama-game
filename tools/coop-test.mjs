@@ -5,13 +5,13 @@
  *   local   BroadcastChannel between pages of one browser context
  *   webrtc  PeerJS + real RTCDataChannels between separate browser contexts, introduced by tools/peer-broker.mjs on loopback
  *   public  the same through the public broker 0.peerjs.com (HTTPS_PROXY is honoured)
- * Needs the shared dev server on :5173. With VITRINE_URL it tests that built site instead (through ?lab=net), as players get it.
+ * Starts its own short-lived dev server. With VITRINE_URL it tests that built site instead (through ?lab=net), as players get it.
  */
-import { createRequire } from 'node:module'; import { startBroker } from './peer-broker.mjs';
+import { createRequire } from 'node:module'; import { startBroker } from './peer-broker.mjs'; import { openServer } from './server.mjs';
 const { chromium } = createRequire('/')('playwright');
 const modes = process.argv.slice(2).filter((a) => ['local', 'webrtc', 'public'].includes(a)); if (!modes.length) modes.push('local', 'webrtc');
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
-const base = process.env.VITRINE_URL ?? 'http://127.0.0.1:5173/'; let failed = 0;
+const base = await openServer(); let failed = 0;
 const check = (ok, what, extra = '') => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${extra ? '  ' + extra : ''}`); if (!ok) failed++; return ok; };
 /** Load the lab without the 3D engine. On the dev server any script URL gives us an empty same-origin page to import it into. */
 const built = !!process.env.VITRINE_URL;

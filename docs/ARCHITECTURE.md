@@ -27,7 +27,7 @@ Pass order: preRender GPU sims → shadows → OPAQUE layer (HDR+MSAA) → copy 
 No per-frame allocations in hot paths. Level load ≤ 4 s on a normal laptop (generate geometry smartly; yield with `await` if long).
 
 ## Tools
-- Shared dev server is **already running** on http://127.0.0.1:5173 (no HMR). Don't start or kill another.
+- There is no shared dev server. Every tool in `tools/` opens its own short-lived one on a free port and closes it when done (`tools/server.mjs`), always serving the files as they are at that moment. `VITRINE_URL=http://…/` points a tool at an already built site instead. For a browser of your own: `npm run dev`.
 - `node tools/shot.mjs "<query>" out.png [--step seconds] [--frames n] [--size WxH] [--eval js] [--ui]` — headless render (SwiftShader, CPU). Also `--batch jobs.json`. A machine-wide semaphore queues shots: keep sizes ≤ 1280×720, batch related shots, don't loop wildly. Put shots in the scratchpad dir, not the repo.
 - **The box has 4 cores for everyone: get many pictures out of one page load.** `--views "day=0.05;day=0.5&cam=30,20,40;beauty=1"` renders each view from the same load (`out-0.png`, `out-1.png`, … + contact sheet `out.png`). Works for `?lab=level`, for runs (`day`, `yaw`, `zoom`, `hero=x,z`) and any lab returning `set(params)`. Iterate at 960×540 or 800×450 with `q=medium`; use high only for final checks. Keep your scratch files in your own subfolder of the scratchpad (it is shared).
 - Labs: `/?lab=<file>` → `src/labs/<file>.ts` default-exports a `LabFactory`. Make your own lab; it isolates you from other people's half-finished files. `?lab=level&level=<id>&day=0.4&cam=yaw,pitch,dist,tx,ty,tz,fov` views a diorama; `&beauty=n` uses its beauty shot; `&mech=i,active,0.5`.

@@ -5,14 +5,14 @@
  *   node tools/coop-e2e.mjs [outDir] [--level cove] [--shots]
  * The game loop runs without drawing, so it is bearable on a software renderer; screenshots draw single frames.
  */
-import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path'; import { startBroker } from './peer-broker.mjs'; import { takeSlot } from './slot.mjs';
+import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path'; import { startBroker } from './peer-broker.mjs'; import { openServer } from './server.mjs'; import { takeSlot } from './slot.mjs';
 const { chromium } = createRequire('/')('playwright');
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; };
 const out = a[0] && !a[0].startsWith('--') ? a[0] : '/tmp/vitrine-e2e', shots = a.includes('--shots'), level = opt('level', 'cove'); fs.mkdirSync(out, { recursive: true });
 await takeSlot();
 const t0 = Date.now(), say = (...x) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6) + 's', ...x); let bad = 0;
 const check = (ok, what, extra = '') => { say(ok ? 'ok  ' : 'FAIL', what, extra); if (!ok) bad++; return ok; }; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const broker = await startBroker(0), base = process.env.VITRINE_URL ?? 'http://127.0.0.1:5173/', errs = new Set();
+const broker = await startBroker(0), base = await openServer(), errs = new Set();
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
 const boot = async (p) => { // the real app, with a plain timer in place of drawing
   await p.waitForFunction(() => !!window.__v); await p.evaluate(async () => { await window.__v.ready; let last = performance.now(); setInterval(() => { const n = performance.now(), dt = Math.min(0.05, (n - last) / 1000); last = n; window.__v.game.tick(dt); }, 33); }); };

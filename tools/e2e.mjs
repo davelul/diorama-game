@@ -4,11 +4,11 @@
  *   node tools/e2e.mjs [outDir] [--level cove] [--q low] [--shots] [--size 1280x720] [--hash "&lang=no"]
  */
 import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path';
-import { takeSlot } from './slot.mjs';
+import { takeSlot } from './slot.mjs'; import { closeServer, openServer } from './server.mjs';
 const { chromium } = createRequire('/')('playwright');
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; };
 const out = a[0] && !a[0].startsWith('--') ? a[0] : '/tmp/vitrine-e2e', shots = a.includes('--shots'); fs.mkdirSync(out, { recursive: true });
-await takeSlot();
+await takeSlot(); const base = await openServer();
 const t0 = Date.now(), say = (...x) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6) + 's', ...x); let bad = 0;
 const check = (ok, what) => { say(ok ? 'ok  ' : 'FAIL', what); if (!ok) bad++; };
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
@@ -19,7 +19,7 @@ const shot = async (n) => { if (!shots) return; await page.evaluate(() => docume
 const tap = async (sel) => { try { await page.click(sel, { timeout: 6000 }); } catch { check(false, `${sel} can be clicked where it is`); await page.evaluate((q) => document.querySelector(q)?.click(), sel); } };
 const until = async (what, fn, tries = 60) => { for (let i = 0; i < tries; i++) { if (await page.evaluate(fn)) return check(true, what); await step(0.034); await page.waitForTimeout(120); } check(false, what); };
 try {
-  await page.goto(`${process.env.VITRINE_URL ?? 'http://127.0.0.1:5173/'}?shot=1&q=${opt('q', 'low')}${opt('hash', '')}`); await page.waitForFunction(() => !!window.__v); await page.evaluate(() => window.__v.ready);
+  await page.goto(`${base}?shot=1&q=${opt('q', 'low')}${opt('hash', '')}`); await page.waitForFunction(() => !!window.__v); await page.evaluate(() => window.__v.ready);
   check(await page.locator('[data-k=play]').count() > 0, 'menu is up'); await until('a diorama stands behind the menu', () => !!window.__v.game.show.level, 90); await step(0.2); await shot('1-menu');
   await tap('[data-k=play]'); check(await page.locator('.niche').count() === 12, 'cabinet shows 12 niches'); const lvl = opt('level', 'cove'); await tap(`.niche[data-k=${lvl}]`); await step(0.3); await shot('2-cabinet');
   await tap('[data-k=hero]'); await step(0.4); await shot('3-hero'); check(await page.locator('.figbtn').count() === 4, 'four figures to choose from'); await page.keyboard.press('Escape'); await step(0.05);
@@ -34,4 +34,4 @@ try {
   const mem = await page.evaluate(() => { const i = window.__v.engine.renderer.info; return { ...i.memory, programs: i.programs.length }; }); say('memory after second load', JSON.stringify(mem));
 } catch (e) { bad++; say('FAIL', String(e).slice(0, 1200)); await page.screenshot({ path: `${out}/fail.png` }).catch(() => {}); }
 for (const e of errs) if (!/GPU stall|Performance/.test(e)) { bad++; say('ERROR', e); }
-await b.close(); say(bad ? `${bad} problem(s)` : 'all good'); process.exit(bad ? 1 : 0);
+await b.close(); await closeServer(); say(bad ? `${bad} problem(s)` : 'all good'); process.exit(bad ? 1 : 0);

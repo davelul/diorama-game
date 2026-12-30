@@ -2,11 +2,11 @@
 /**
  * Render the sound engine to WAV files and print what a pair of ears would complain about.
  *   node tools/audio-render.mjs jobs.json outdir        (jobs: see Job in tools/audio/offline.ts)
- * Needs the shared dev server on :5173.
+ * Starts its own short-lived dev server.
  */
-import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path';
+import { createRequire } from 'node:module'; import { closeServer, openServer } from './server.mjs'; import fs from 'node:fs'; import path from 'node:path';
 const { chromium } = createRequire('/')('playwright'); const [, , jf, out = '.'] = process.argv; const jobs = JSON.parse(fs.readFileSync(jf, 'utf8')); fs.mkdirSync(out, { recursive: true });
-const base = process.env.VITRINE_URL ?? 'http://127.0.0.1:5173/'; const browser = await chromium.launch({ args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] }); const page = await browser.newPage(); page.setDefaultTimeout(0);
+const base = await openServer(); const browser = await chromium.launch({ args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] }); const page = await browser.newPage(); page.setDefaultTimeout(0);
 page.on('console', (m) => { if (m.type() !== 'debug') console.log('  [page]', m.text().slice(0, 600)); }); page.on('pageerror', (e) => console.log('  [pageerror]', e.stack ?? e));
 await page.route('**/__audio', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>audio</title>' })); await page.goto(base + '__audio');
 /** CPU seconds used so far by every thread of our browser, by thread name (Linux only). */
@@ -18,4 +18,4 @@ for (const j of jobs) {
     fs.writeFileSync(path.join(out, j.name + '.wav'), w); console.log(`${j.name}: ${(n / r.sr).toFixed(1)}s rendered in ${(r.wall / 1000).toFixed(1)}s (js ${(r.steps / 1000).toFixed(2)}s) glue ${r.reduction[0].toFixed(1)} dB, limiter ${r.reduction[1].toFixed(1)} dB, voices ${r.voices}, bank ${(r.bytes / 1e6).toFixed(0)} MB`); const c1 = cpu(), top = Object.entries(c1).map(([k, v]) => [k, v - (c0[k] ?? 0)]).filter(([, v]) => v > 0.2).sort((a, b) => b[1] - a[1]).slice(0, 5); console.log('    cpu s:', top.map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')); for (const l of r.log) console.log('   ', l);
   } catch (e) { console.log(j.name, 'FAILED', String(e).slice(0, 900)); }
 }
-await browser.close();
+await browser.close(); await closeServer(); process.exit(0);
