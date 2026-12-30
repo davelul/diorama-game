@@ -56,57 +56,57 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     id: 'globe', name: l('Snow Globe', 'Snøkule'), object: l('Souvenir from a town nobody remembers visiting', 'Suvenir fra en by ingen husker å ha besøkt'), role: l('Slows', 'Bremser'),
     desc: l('It is always winter nearby. Pests slow down.', 'I nærheten er det alltid vinter. Skadedyrene sakker farten.'),
     air: true, ground: true, plot: 'std', unlock: 1,
-    levels: [{ cost: 75, range: 6.2, slow: 0.66, dps: 6 }, { cost: 65, range: 6.8, slow: 0.57, dps: 11 }, { cost: 100, range: 7.4, slow: 0.49, dps: 18 }],
-    a: { cost: 180, range: 7.6, slow: 0.5, dps: 17, period: 4.5, stun: 1.4, dmg: 45, name: l('Blizzard', 'Snøstorm'), desc: l('Shakes itself every few seconds and freezes the lot.', 'Rister på seg med få sekunders mellomrom og fryser hele gjengen.') },
-    b: { cost: 170, range: 7.6, slow: 0.48, dps: 17, brittle: 0.3, name: l('Frostglass', 'Frostglass'), desc: l('Cold pests turn brittle and take more damage from everything.', 'Kalde skadedyr blir sprø og tar mer skade av alt.') },
+    levels: [{ cost: 75, range: 6.2, slow: 0.65, dps: 8 }, { cost: 65, range: 6.8, slow: 0.56, dps: 14 }, { cost: 100, range: 7.4, slow: 0.48, dps: 22 }],
+    a: { cost: 180, range: 7.6, slow: 0.48, dps: 21, period: 4.5, stun: 1.5, dmg: 58, name: l('Blizzard', 'Snøstorm'), desc: l('Shakes itself every few seconds and freezes the lot.', 'Rister på seg med få sekunders mellomrom og fryser hele gjengen.') },
+    b: { cost: 170, range: 7.6, slow: 0.47, dps: 21, brittle: 0.33, name: l('Frostglass', 'Frostglass'), desc: l('Cold pests turn brittle and take more damage from everything.', 'Kalde skadedyr blir sprø og tar mer skade av alt.') },
   },
   lens: {
     id: 'lens', name: l('Burning Glass', 'Brennglass'), object: l("A reading glass, borrowed from the conservator's desk", 'Et leseglass, lånt fra konservatorens pult'), role: l('Beam', 'Stråle'),
     desc: l('A beam that grows hotter the longer it holds still. Loves sunshine, sulks at night, unless it stands in the light of an improved Lamp.', 'En stråle som blir varmere jo lenger den holder. Elsker sol, furter om natta, med mindre den står i lyset fra en forbedret Lampe.'),
     air: true, ground: true, plot: 'std', unlock: 4,
-    levels: [{ cost: 95, range: 9.5, dps: 19, count: 1 }, { cost: 85, range: 10, dps: 33, count: 1 }, { cost: 135, range: 10.5, dps: 55, count: 1 }],
-    a: { cost: 215, range: 11, dps: 45, count: 3, name: l('Prism', 'Prisme'), desc: l('Splits the light. Three beams, three problems fewer.', 'Deler lyset. Tre stråler, tre problemer mindre.') },
-    b: { cost: 220, range: 12, dps: 116, count: 1, radius: 1.1, name: l('Sun Mirror', 'Solspeil'), desc: l('One broad beam, swept slowly back and forth along the road.', 'Én bred stråle som sveiper langsomt fram og tilbake over veien.') },
+    levels: [{ cost: 95, range: 9.5, dps: 21, count: 1 }, { cost: 85, range: 10, dps: 37, count: 1 }, { cost: 135, range: 10.5, dps: 62, count: 1 }],
+    a: { cost: 215, range: 11, dps: 51, count: 3, name: l('Prism', 'Prisme'), desc: l('Splits the light. Three beams, three problems fewer.', 'Deler lyset. Tre stråler, tre problemer mindre.') },
+    b: { cost: 220, range: 12, dps: 131, count: 1, radius: 1.1, name: l('Sun Mirror', 'Solspeil'), desc: l('One broad beam, swept slowly back and forth along the road.', 'Én bred stråle som sveiper langsomt fram og tilbake over veien.') },
   },
   leyden: {
     id: 'leyden', name: l('Leyden Jar', 'Leidnerflaske'), object: l('Glass, tinfoil, brass, and an unanswered letter to a professor', 'Glass, tinnfolie, messing og et ubesvart brev til en professor'), role: l('Chain lightning', 'Kjedelyn'),
     desc: l('Stores a small thunderstorm. The lightning jumps from pest to pest.', 'Oppbevarer et lite tordenvær. Lynet hopper fra skadedyr til skadedyr.'),
     air: true, ground: true, plot: 'std', unlock: 5,
-    levels: [{ cost: 105, range: 8.5, period: 1.7, dmg: 30, count: 4 }, { cost: 90, range: 9, period: 1.6, dmg: 49, count: 5 }, { cost: 140, range: 9.5, period: 1.5, dmg: 73, count: 6 }],
-    a: { cost: 220, range: 10.5, period: 1.4, dmg: 89, count: 13, name: l('Storm Jar', 'Stormflaske'), desc: l('The lightning keeps jumping until it runs out of pests.', 'Lynet hopper til det går tomt for skadedyr.') },
-    b: { cost: 210, range: 8, period: 2.1, dmg: 124, stun: 0.8, name: l('Static Field', 'Statisk felt'), desc: l('Discharges in every direction and stuns whatever is close.', 'Lader ut i alle retninger og lammer alt som er nær.') },
+    levels: [{ cost: 105, range: 8.5, period: 1.7, dmg: 34, count: 4 }, { cost: 90, range: 9, period: 1.6, dmg: 55, count: 5 }, { cost: 140, range: 9.5, period: 1.5, dmg: 82, count: 6 }],
+    a: { cost: 220, range: 10.5, period: 1.4, dmg: 100, count: 13, name: l('Storm Jar', 'Stormflaske'), desc: l('The lightning keeps jumping until it runs out of pests.', 'Lynet hopper til det går tomt for skadedyr.') },
+    b: { cost: 210, range: 8, period: 2.1, dmg: 140, stun: 0.8, name: l('Static Field', 'Statisk felt'), desc: l('Discharges in every direction and stuns whatever is close.', 'Lader ut i alle retninger og lammer alt som er nær.') },
   },
   lavender: {
     id: 'lavender', name: l('Lavender Censer', 'Lavendelkar'), object: l('A sugar bowl, dried lavender, great determination', 'En sukkerskål, tørket lavendel, stor besluttsomhet'), role: l('Poison, ignores armour', 'Gift, ignorerer panser'),
     desc: l('Slow, fragrant smoke that goes straight through armour.', 'Langsom, velduftende røyk som går rett gjennom panser.'),
     air: true, ground: true, plot: 'std', unlock: 2,
-    levels: [{ cost: 85, range: 8.5, period: 2.6, dps: 11, radius: 2.4 }, { cost: 75, range: 9, period: 2.4, dps: 18, radius: 2.6 }, { cost: 115, range: 9.5, period: 2.2, dps: 28, radius: 2.8 }],
-    a: { cost: 190, range: 12, period: 2.1, dmg: 118, dps: 32, radius: 2.5, bonus: 1.2, name: l('Mothball', 'Møllkule'), desc: l('Heavy mothballs. Anything with wings will mind them more.', 'Tunge møllkuler. Alt med vinger tar det ekstra ille opp.') },
-    b: { cost: 190, range: 9.5, period: 2.4, dps: 30, radius: 3, stun: 1.6, name: l('Drowsy Smoke', 'Døsig røyk'), desc: l('Pests forget where they were going and wander back.', 'Skadedyrene glemmer hvor de skulle, og rusler tilbake.') },
+    levels: [{ cost: 85, range: 8.5, period: 2.6, dps: 12.5, radius: 2.4 }, { cost: 75, range: 9, period: 2.4, dps: 20, radius: 2.6 }, { cost: 115, range: 9.5, period: 2.2, dps: 32, radius: 2.8 }],
+    a: { cost: 190, range: 12, period: 2.1, dmg: 132, dps: 36, radius: 2.5, bonus: 1.2, name: l('Mothball', 'Møllkule'), desc: l('Heavy mothballs. Anything with wings will mind them more.', 'Tunge møllkuler. Alt med vinger tar det ekstra ille opp.') },
+    b: { cost: 190, range: 9.5, period: 2.4, dps: 34, radius: 3, stun: 1.6, name: l('Drowsy Smoke', 'Døsig røyk'), desc: l('Pests forget where they were going and wander back.', 'Skadedyrene glemmer hvor de skulle, og rusler tilbake.') },
   },
   toybox: {
     id: 'toybox', name: l('Toy Box', 'Lekekiste'), object: l('Pine, a brass hinge, and somebody’s childhood', 'Furu, et messinghengsel og noens barndom'), role: l('Blocks the road', 'Sperrer veien'),
     desc: l('Tin soldiers climb out and stand in the road. They take turns falling over.', 'Tinnsoldater klatrer ut og stiller seg i veien. De bytter på å velte.'),
     air: false, ground: true, plot: 'std', unlock: 1,
-    levels: [{ cost: 85, range: 6.8, period: 0.9, count: 3, hp: 115, dmg: 15 }, { cost: 75, range: 7.1, period: 0.9, count: 3, hp: 210, dmg: 27 }, { cost: 115, range: 7.4, period: 0.9, count: 4, hp: 300, dmg: 38 }],
-    a: { cost: 200, range: 8, period: 1.1, count: 1, hp: 1700, dmg: 150, radius: 2, ap: 10, name: l('Nutcracker', 'Nøtteknekker'), desc: l('One nutcracker. He has been waiting for this since December.', 'Én nøtteknekker. Han har ventet på dette siden desember.') },
-    b: { cost: 200, range: 8, period: 0.85, count: 5, hp: 260, dmg: 36, rate: 0.2, name: l('Drum Corps', 'Trommekorps'), desc: l('A full marching band. Everyone nearby works faster to be done with it.', 'Et helt korps. Alle i nærheten jobber fortere for å bli ferdige.') },
+    levels: [{ cost: 85, range: 6.8, period: 0.9, count: 3, hp: 130, dmg: 17 }, { cost: 75, range: 7.1, period: 0.9, count: 3, hp: 235, dmg: 31 }, { cost: 115, range: 7.4, period: 0.9, count: 4, hp: 340, dmg: 43 }],
+    a: { cost: 200, range: 8, period: 1.1, count: 1, hp: 1900, dmg: 170, radius: 2, ap: 10, name: l('Nutcracker', 'Nøtteknekker'), desc: l('One nutcracker. He has been waiting for this since December.', 'Én nøtteknekker. Han har ventet på dette siden desember.') },
+    b: { cost: 200, range: 8, period: 0.85, count: 5, hp: 290, dmg: 41, rate: 0.2, name: l('Drum Corps', 'Trommekorps'), desc: l('A full marching band. Everyone nearby works faster to be done with it.', 'Et helt korps. Alle i nærheten jobber fortere for å bli ferdige.') },
   },
   musicbox: {
     id: 'musicbox', name: l('Music Box', 'Spilledåse'), object: l('Rosewood, a steel comb, a waltz with one note missing', 'Rosentre, en stålkam, en vals der én tone mangler'), role: l('Support', 'Støtte'),
     desc: l('Towers nearby keep better time. So do figures.', 'Tårn i nærheten holder takten bedre. Det gjør figurer også.'),
     air: false, ground: false, plot: 'std', unlock: 6,
-    levels: [{ cost: 70, range: 8, rate: 0.28, bow: 0.14 }, { cost: 60, range: 8.8, rate: 0.43, bow: 0.2 }, { cost: 90, range: 9.6, rate: 0.6, bow: 0.27 }],
-    a: { cost: 160, range: 11, rate: 1.1, bow: 0.5, name: l('Waltz', 'Vals'), desc: l('Faster still, in three-four time.', 'Enda raskere, i trefjerdedelstakt.') },
-    b: { cost: 160, range: 11, rate: 0.6, bow: 0.27, period: 6, count: 9, stun: 2.8, name: l('Lullaby', 'Vuggesang'), desc: l('Every so often a few pests lie down and sleep.', 'Med jevne mellomrom legger noen skadedyr seg ned og sover.') },
+    levels: [{ cost: 70, range: 8, rate: 0.3, bow: 0.15 }, { cost: 60, range: 8.8, rate: 0.47, bow: 0.22 }, { cost: 90, range: 9.6, rate: 0.66, bow: 0.3 }],
+    a: { cost: 160, range: 11, rate: 1.2, bow: 0.55, name: l('Waltz', 'Vals'), desc: l('Faster still, in three-four time.', 'Enda raskere, i trefjerdedelstakt.') },
+    b: { cost: 160, range: 11, rate: 0.66, bow: 0.3, period: 6, count: 9, stun: 2.8, name: l('Lullaby', 'Vuggesang'), desc: l('Every so often a few pests lie down and sleep.', 'Med jevne mellomrom legger noen skadedyr seg ned og sover.') },
   },
   moneybox: {
     id: 'moneybox', name: l('Money Box', 'Sparebøsse'), object: l('Painted tin. The key is lost, which is rather the point', 'Malt blikk. Nøkkelen er borte, og det er vel litt av poenget'), role: l('Income', 'Inntekt'),
     desc: l('Pays out after every wave. Does nothing else, and does it well.', 'Betaler ut etter hver bølge. Gjør ingenting annet, og gjør det godt.'),
     air: false, ground: false, plot: 'std', unlock: 3,
-    levels: [{ cost: 80, range: 0, income: 20 }, { cost: 60, range: 0, income: 34 }, { cost: 90, range: 0, income: 52 }],
-    a: { cost: 130, range: 0, income: 62, bonus: 0.1, name: l('Interest', 'Rentes rente'), desc: l('Also pays interest on whatever you have not spent.', 'Gir også rente av det du ikke har brukt.') },
-    b: { cost: 140, range: 11, income: 52, bonus: 0.4, name: l('Magnet', 'Magnet'), desc: l('Fetches coins by itself. Pests nearby are worth more.', 'Henter mynter på egen hånd. Skadedyr i nærheten er mer verdt.') },
+    levels: [{ cost: 80, range: 0, income: 22 }, { cost: 60, range: 0, income: 38 }, { cost: 90, range: 0, income: 58 }],
+    a: { cost: 130, range: 0, income: 69, bonus: 0.1, name: l('Interest', 'Rentes rente'), desc: l('Also pays interest on whatever you have not spent.', 'Gir også rente av det du ikke har brukt.') },
+    b: { cost: 140, range: 11, income: 58, bonus: 0.4, name: l('Magnet', 'Magnet'), desc: l('Fetches coins by itself. Pests nearby are worth more.', 'Henter mynter på egen hånd. Skadedyr i nærheten er mer verdt.') },
   },
   pins: {
     id: 'pins', name: l('Pin Barricade', 'Knappenålsperre'), object: l('Eighty-four dressmaker’s pins, bent on purpose', 'Åttifire knappenåler, bøyd med vilje'), role: l('Barricade', 'Sperring'),
@@ -151,7 +151,7 @@ export const buildCost = (type: TowerId): number => TOWERS[type].levels[0].cost;
 /** List price of going from `level` to the next one (3 → branch). 0 when finished. */
 export const upgradeListCost = (type: TowerId, level: number, branch: Branch = ''): number => (level >= 4 ? 0 : lvl(type, level + 1, level === 3 ? branch || 'a' : '').cost);
 /** The more of a kind, the dearer the next: every tower that stands adds this share to the price of another of the same kind, and every specialist (level 4) to that of another one just like it. A board of many kinds is cheaper than a row of the same. Barricades keep their price. */
-export const SAME = { build: 0.25, expert: 0.3 };
+export const SAME = { build: 0.3, expert: 0.45 };
 export const sameKind = (s: Pick<GameState, 'towers'>, type: TowerId, branch: Branch = ''): number => (type === 'pins' ? 0 : s.towers.reduce((n, t) => n + (t.type === type && (!branch || t.branch === branch) ? 1 : 0), 0));
 /** What this team pays right now (perks, charms, mutators, how many there are already). */
 export const towerCost = (s: GameState, type: TowerId): number => Math.max(1, Math.round(buildCost(type) * costMul(s, false) * (1 + SAME.build * sameKind(s, type))));

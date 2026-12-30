@@ -30,8 +30,8 @@ export const PASSIVE: BotSkill = { react: 1, build: 0, dodge: 0, cast: 0, early:
 interface Job { /** -1 = the Lamp */ plot: number; tower: TowerId; branch: Branch; cost: number; up: boolean; /** Lamp level when this was decided */ level?: number }
 /** Rough worth of a tower at level 1..4a/4b, in "damage that matters" per second. */
 const WORTH: Record<TowerId, number[]> = {
-  watch: [15, 27, 43, 86, 86], thimble: [21, 38, 62, 116, 118], globe: [17, 31, 48, 86, 88], lens: [22, 38, 60, 115, 112], leyden: [24, 42, 66, 118, 112], lavender: [20, 35, 58, 98, 104],
-  toybox: [22, 38, 60, 104, 100], musicbox: [10, 19, 32, 65, 66], moneybox: [14, 20, 28, 34, 40], pins: [12, 18, 28, 54, 50],
+  watch: [15, 27, 43, 86, 86], thimble: [21, 38, 62, 116, 118], globe: [19, 35, 54, 98, 100], lens: [25, 43, 68, 130, 127], leyden: [27, 47, 74, 133, 127], lavender: [23, 40, 65, 112, 117],
+  toybox: [25, 43, 67, 118, 112], musicbox: [12, 23, 38, 76, 77], moneybox: [16, 23, 32, 40, 46], pins: [12, 18, 28, 54, 50],
 };
 /** These help others do damage: they want somebody beside them who does. */
 const HELPS = new Set<TowerId>(['globe', 'toybox', 'musicbox', 'pins']);

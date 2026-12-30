@@ -65,7 +65,7 @@ Half of a bounty is banked when the pest falls. The other half drops as coins an
 
 A Proper run pays roughly 2000–2600 coins. That is seven or eight towers with two to four fully improved, or fewer and a better Lamp.
 
-**More of the same costs more.** Every tower that stands adds 25 % to the price of the next one of its kind, and every specialist (level 4) 30 % to the price of another one just like it (`SAME` in `content/towers.ts`). Barricades keep their price. A board of many kinds is cheaper than a row of one, which is what new towers are for.
+**More of the same costs more.** Every tower that stands adds 30 % to the price of the next one of its kind, and every specialist (level 4) 45 % to the price of another one just like it (`SAME` in `content/towers.ts`). Barricades keep their price. A board of many kinds is cheaper than a row of one, which is what new towers are for.
 
 ## 4. Heroes
 Weapons aim and strike by themselves at the nearest pest, preferring ones at the Lamp, on a tower, or running off with coins; `focus` overrides. Standing still for 0.4 s gives **steady aim** (35 % faster; not for Saga). Weapon damage grows 5.5 % per wave. A hero within 3.2 u of a jammed tower shakes it free three times as fast, and a hornet that sits on a tower gives up after two seconds instead of eight.
