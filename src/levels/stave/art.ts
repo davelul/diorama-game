@@ -50,7 +50,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
 
   const wood = growForest(engine, def, T, rng); group.add(wood.group); const t3 = performance.now(); await breathe();
   group.add(buildPlinth(engine, def, { strata: 'forest', wood: 'walnut' }).group);
-  const water: Water = createWater(engine, { kind: 'pond', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-1, -2.5, 19, 26], flow: { '+z': -0.35 }, absorb: [0.52, 0.38, 0.92], scatter: [0.045, 0.085, 0.045], density: 0.3 }); group.add(water.group);
+  const water: Water = createWater(engine, { kind: 'pond', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-1, -2.5, 19, 26], flow: { '+z': -0.35 }, tones: ['#bfd098', '#8ab487', '#55907f', '#3c6d6c'], clear: 1.1 }); group.add(water.group);
   const brook: Stream = createStream(engine, { path: BROOK, width: 1.9, bed: ground, depth: 0.2, speed: 1.0, kind: 'lake', rocks: wet, white: 0.55, into: water, rate: 0.35, cut: 'start', fade: { end: 0.9 } }); group.add(brook.group);
   const t4 = performance.now(); await breathe();
 

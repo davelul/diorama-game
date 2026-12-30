@@ -49,20 +49,20 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
   // its reflection: a red box with a row of lit panes
   const tp = new Proxy(); for (const s of [-1, 1]) { tp.quad([s * 0.98, 0.4, -3.6], [s * 0.98, 0.4, 3.6], [s * 0.98, 1.3, 3.6], [s * 0.98, 1.3, -3.6], '#a8201a', 0.35); for (let k = 0; k < 7; k++) { const z = -2.4 + k * 0.8; tp.quad([s * 1.0, 1.42, z - 0.34], [s * 1.0, 1.42, z + 0.34], [s * 1.0, 2.18, z + 0.34], [s * 1.0, 2.18, z - 0.34], '#ffc67a', 2.2); } } tp.box(0, 1.6, 0, 0.94, 1.1, 3.55, '#3a2018'); tp.box(0, 0.86, 3.85, 0.15, 0.15, 0.03, '#fff0cc', 24); const tm = tp.mesh(mirror.material); mirror.scene.add(tm);
   const dial = new Dial((board.material as THREE.MeshStandardMaterial).map!, signs.art('dial', 3.24, 3.24, () => undefined), { hour: built.nodes.hour, minute: built.nodes.minute }); group.add(dial.group); const dialLight = engine.lights.add({ x: def.lamp.x, y: def.lamp.y - 1, z: def.lamp.z + 2.2, color: '#ffd9a0', intensity: 20, radius: 13, night: 0.75, priority: 4 });
-  const water = createWater(engine, { kind: 'canal', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-30, -4.5, -5.5, 26], flow: { '-x': 0.12, '+z': -0.12 }, absorb: [0.95, 0.62, 0.5], scatter: [0.022, 0.05, 0.07], density: 1.05, sss: [0.05, 0.14, 0.16], ripple: 0.062, rough: 0.05 }); group.add(water.group, mirror.sheet(canalSheet())); lap('water');
+  const water = createWater(engine, { kind: 'canal', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-30, -4.5, -5.5, 26], flow: { '-x': 0.12, '+z': -0.12 }, tones: ['#7db4b0', '#478a96', '#2e677d', '#214e69'], clear: 0.8, crest: '#9ad0c8', ripple: 0.062 }); group.add(water.group, mirror.sheet(canalSheet())); lap('water');
   // --- air
   const wet = { value: 1 }, wind = { value: new THREE.Vector2(-0.32, 0.12) }; const puffs: Puff[] = [...(built.anchors.smoke ?? []).filter((_, i) => i % 3 !== 2).map((at): Puff => ({ at, kind: 1 })), ...(built.anchors.grate ?? []).map((at): Puff => ({ at, kind: 0, size: 1.15 })), ...(built.anchors.steam ?? []).map((at): Puff => ({ at, kind: 0, size: 0.5 }))]; group.add(drips(DRIPS, wet), vapour(puffs, wind));
   console.log('[v] raincity ' + log.join(' · '));
 
-  const boats = AFLOAT.map((s) => ({ ...s, o: built.nodes[s.name], q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw), px: s.x, pz: s.z })), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), q = new THREE.Quaternion(), yq = new THREE.Quaternion();
+  const boats = AFLOAT.map((s) => ({ s, f: water.floater(built.nodes[s.name], s) }));
   return {
     group, atmosphere: DAYLIGHT, wetness, weather: [{ kind: 'rain', amount: rain, color: '#a9bacd' }], wind: { dir: 250, strength: 0.28, gust: 0.35 },
     update(dt, t, day, night) {
       water.update(dt, t); built.update(dt, t, night); wet.value = clamp01(0.25 + rain(day)); tram.update(dt, t, night); tm.visible = tram.visible; tm.matrixAutoUpdate = false; tm.matrix.copy(tram.group.matrixWorld);
       const d = dial.update(dt, t, day, night); dialLight.intensity = 20 * d.k; dialLight.color.copy(d.color);
-      for (const s of boats) { // the ducks swim their rounds, the umbrella drifts with its tenant, the boats tug at their ropes
-        let yaw = s.yaw; if (s.name.startsWith('duck')) { const k = +s.name[4], a = t * 0.13 + k * -0.22; s.px = -9.5 + Math.sin(a) * 1.7; s.pz = 3.2 + Math.cos(a * 0.7) * 5.0 - 1.4; const vx = Math.cos(a) * 1.7 * 0.13, vz = -Math.sin(a * 0.7) * 5.0 * 0.7 * 0.13; yaw = Math.atan2(vx, vz); water.disturb(s.px, s.pz, vx, vz, 0.22, 0.5); } else if (s.name === 'brolly') { const a = t * 0.05; s.px = -9.6 + Math.sin(a * 1.7) * 1.1; s.pz = 9.4 + Math.sin(a) * 1.3; yaw = t * 0.17; } else yaw += Math.sin(t * 0.4 + s.x) * 0.05;
-        const y = water.heightAt(s.px, s.pz) ?? WATER_Y; water.normalAt(s.px, s.pz, n, s.span); s.o.position.set(s.px, damp(s.o.position.y, y, 7, dt), s.pz); yq.setFromAxisAngle(up, yaw); s.o.quaternion.slerp(q.setFromUnitVectors(up, n).multiply(yq), 1 - Math.exp(-6 * dt)); }
+      for (const { s, f } of boats) { // the ducks swim their rounds, the umbrella drifts with its tenant, the boats tug at their ropes
+        if (s.name.startsWith('duck')) { const k = +s.name[4], a = t * 0.13 + k * -0.22; f.x = -9.5 + Math.sin(a) * 1.7; f.z = 3.2 + Math.cos(a * 0.7) * 5.0 - 1.4; const vx = Math.cos(a) * 1.7 * 0.13, vz = -Math.sin(a * 0.7) * 5.0 * 0.7 * 0.13; f.yaw = Math.atan2(vx, vz); water.disturb(f.x, f.z, vx, vz, 0.22, 0.5); } else if (s.name === 'brolly') { const a = t * 0.05; f.x = -9.6 + Math.sin(a * 1.7) * 1.1; f.z = 9.4 + Math.sin(a) * 1.3; f.yaw = t * 0.17; } else f.yaw = s.yaw + Math.sin(t * 0.4 + s.x) * 0.05;
+        f.update(dt); }
      
     },
     onMech(i, phase, p) {

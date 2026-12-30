@@ -1,5 +1,5 @@
 /** Procedural tileable pattern shared by all fluids, generated once on the GPU.
- *  r = large foam web, g = fine web, b = bubble froth, a = low-frequency fractal noise. All periodic on uv 0..1. */
+ *  r = large foam web and g = fine web, both 0 on the threads and about 1 in the middle of the holes, b = 0 on small bubbles .. 1 between them, a = broad noise. All periodic on uv 0..1. */
 import * as THREE from 'three';
 import { Pass, guarded, target } from './gpu';
 
@@ -25,20 +25,10 @@ export function laceTexture(r: THREE.WebGLRenderer, size = 1024): THREE.Texture 
       void main(){
         vec2 uv=vUv;
         vec2 w1=vec2(fbm(uv,5.0),fbm(uv.yx+0.31,5.0))-0.5, w2=vec2(fbm(uv+0.17,16.0),fbm(uv.yx+0.53,16.0))-0.5;
-        float a=wall(uv+w1*0.16+w2*0.035,9.0,11.0), b=wall(uv+w1*0.09+w2*0.03,24.0,23.0), c=wall(uv+w2*0.02,58.0,5.0);
-        vec3 bub=wor(uv,96.0,41.0); vec3 bub2=wor(uv+0.013,41.0,77.0);
-        float R=exp(-a*7.0), G=exp(-b*6.0);
-        // froth: rims of bubbles of two sizes
-        float ring=smoothstep(0.16,0.0,abs(bub.x-0.30-0.16*bub.z)), ring2=smoothstep(0.14,0.0,abs(bub2.x-0.33-0.12*bub2.z));
-        float B=max(max(exp(-c*5.5)*0.85, ring*0.7), ring2*0.8);
-        o=vec4(R,G,B,clamp((fbm(uv+0.7,4.0)-0.5)*1.9+0.5,0.0,1.0));
+        float a=wall(uv+w1*0.15+w2*0.012,9.0,11.0), b=wall(uv+w1*0.08+w2*0.010,22.0,23.0); vec3 bub=wor(uv+w2*0.004,54.0,41.0);
+        o=vec4(clamp(a*2.0,0.0,1.0),clamp(b*2.0,0.0,1.0),smoothstep(0.10,0.55,bub.x-0.12*bub.z),clamp((fbm(uv+0.7,4.0)-0.5)*1.9+0.5,0.0,1.0));
       }`, {});
     guarded(r, () => p.render(r, rt!)); p.dispose(); cache.set(r, rt);
   }
   return rt.texture;
 }
-
-/** GLSL: foam coverage from density. `p` is in lace-tile units; `lod` hint widens the threshold when minified. */
-export const LACE_GLSL = /* glsl */`
-float lacePattern(vec4 t){ return clamp(t.r*0.62 + t.g*0.34 + t.b*0.12 + (t.a-0.5)*0.55, 0.0, 1.0); }
-`;

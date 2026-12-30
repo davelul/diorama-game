@@ -43,7 +43,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   // --- water: the lagoon, two streams that jump, and the basin behind the dam
   // for the solver the dam is simply a wall: no film of lagoon on its far side or in the gate
   const lagoonBed = (x: number, z: number): number => { const [lx, lz] = damLocal(x, z); return lz < 0.95 && lx > -5.7 && lx < 9 || basinD(x, z) > -1.5 && lz < 1 ? 5 : wet(x, z); };
-  const water = createWater(engine, { kind: 'lagoon', density: 0.1, absorb: [0.50, 0.098, 0.040], scatter: [0.02, 0.40, 0.54], ripple: 0.045, caustics: 3, foam: 0.4, foamLife: 2.3, bed: lagoonBed, waterY: WATER_Y, bounds: def.bounds, swell: { dir: 196, amp: 0.05 }, obstacles, runup: 1.6 }); group.add(water.group); (water.caustics.u.uFocus as { value: number }).value = 2.5; group.userData.water = water;
+  const water = createWater(engine, { kind: 'lagoon', clear: 2.3, ripple: 0.045, caustics: 3, foam: 0.4, foamLife: 2.3, bed: lagoonBed, waterY: WATER_Y, bounds: def.bounds, swell: { dir: 196, amp: 0.05 }, obstacles, runup: 1.6 }); group.add(water.group); (water.caustics.u.uFocus as { value: number }).value = 2.5; group.userData.water = water;
   const gate = new Sluice(engine, built.nodes, water, def.bounds); group.add(gate.group);
   const lip = (f: typeof FALL_L, back: [number, number]): [number, number][] => { const a = (f.dir * Math.PI) / 180; return [back, [f.x - Math.sin(a) * 3.2, f.z - Math.cos(a) * 3.2], [f.x + Math.sin(a) * 0.1, f.z + Math.cos(a) * 0.1]]; };
   const brooks = [createStream(engine, { path: lip(FALL_L, [-22.2, -26]), width: 3.2, bed: ground, depth: 0.32, speed: 1.5, kind: 'lagoon', cut: 'start', fade: { end: 0.25 } }), createStream(engine, { path: lip(FALL_R, [22.0, -26]), width: 2.7, bed: ground, depth: 0.32, speed: 1.4, kind: 'lagoon', cut: 'start', fade: { end: 0.25 } })];
@@ -58,8 +58,8 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   group.add(rainbow([FALL_L.x + 2.2, 2.6, FALL_L.z + 3.8], 6, 0.2)); const birds = new Macaws([{ at: [4.6, 13.2, -20.6], yaw: 0.6 }, { at: [3.9, 13.35, -20.5], yaw: 0.2 }, { at: [-13.4, 6.5, -6.0], yaw: 1.1 }], [[2, 15.5, -4]]); group.add(birds.mesh);
   group.add(butterflies([[-14, 1.6, 5.4], [8.6, 1.5, 4.6], [22.6, 2.4, 0.4], [-9, 2.4, -11]], 3)); group.add(fish([{ at: [COURT.x + 0.6, -0.72, COURT.z], r: 2.9, n: 14, color: ['#ffb43c', '#ffd27a', '#ff8a2a'], size: 0.95 }, { at: [6.0, -0.9, 8.6], r: 2.2, n: 9, color: ['#8fd6ff', '#cfeeff'], size: 0.8 }, { at: [2.5, -1.2, 23.2], r: 1.7, n: 12, color: ['#ff9c5a', '#ffd9a0'], size: 0.9 }]));
   group.add(bubbles([SUNKEN.x + 0.35, ground(SUNKEN.x, SUNKEN.z) + 0.75, SUNKEN.z + 0.25], WATER_Y));
-  const dayFoam = (water.uniforms.uFoamTint.value as THREE.Color).clone(), biolume = new THREE.Color(0.35, 2.6, 2.3), turquoise = (water.uniforms.uScatter.value as THREE.Vector3).clone(), jade = new THREE.Vector3(0.035, 0.47, 0.36); let hp = 1, hit = 99, blaze = 1, loud = false;
-  const boat = built.nodes.canoe, up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), q = new THREE.Quaternion(), yaw = new THREE.Quaternion().setFromAxisAngle(up, CANOE.yaw);
+  const dayFoam = (water.uniforms.uFoamTint.value as THREE.Color).clone(), biolume = new THREE.Color(0.35, 2.6, 2.3), paint = water.uniforms.uTone.value as THREE.Vector3[], turquoise = paint.map((v) => v.clone()), jade = ['#b2f2c8', '#5cd8b4', '#2baa9e', '#207f88'].map((c) => new THREE.Vector3(...new THREE.Color(c).toArray())); let hp = 1, hit = 99, blaze = 1, loud = false;
+  const boat = water.floater(built.nodes.canoe, { ...CANOE, span: 1.3 });
 
   // the block's cut sides stand in nobody's light: leave them out of the shadow map
   group.traverse((o) => { if (/^(strata|embeds|feet|nameplate)/.test(o.name)) o.castShadow = false; });
@@ -69,9 +69,9 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     group, atmosphere: DAYLIGHT, wind: { dir: 30, strength: 0.22, gust: 0.35 }, wetness: 0.12,
     weather: [{ kind: 'pollen', amount: (d) => (d < 0.55 ? 0.4 : 0) }, { kind: 'fireflies', amount: (d) => smooth(0.5, 0.64, d) * smooth(0.99, 0.93, d) * 0.9, color: '#9dffd0' }],
     update(dt, t, day, night) { water.update(dt, t); gate.update(dt, t); for (const s of brooks) s.update(dt, t); for (const f of falls) f.update(dt, t); built.update(dt, t, night); birds.update(dt, t);
-      const y = water.heightAt(CANOE.x, CANOE.z); if (y !== null) { water.normalAt(CANOE.x, CANOE.z, n, 1.3); boat.position.y = damp(boat.position.y, y, 5, dt); boat.quaternion.slerp(q.setFromUnitVectors(up, n).multiply(yaw), 1 - Math.exp(-3.5 * dt)); }
+      boat.update(dt);
       // a low copper sun under a blue sky would turn the lagoon ink blue: lean the water itself towards jade for that hour
-      (water.uniforms.uScatter.value as THREE.Vector3).copy(turquoise).lerp(jade, smooth(0.24, 0.4, day) * smooth(0.68, 0.56, day));
+      { const k = smooth(0.24, 0.4, day) * smooth(0.68, 0.56, day); for (let i = 0; i < 4; i++) paint[i].lerpVectors(turquoise[i], jade[i], k); }
       // after dark whatever stirs the lagoon lights it
       (water.uniforms.uFoamTint.value as THREE.Color).copy(dayFoam).lerp(biolume, smooth(0.55, 1, night));
       const flutter = hit < 0.9 ? 0.4 + 0.6 * Math.abs(Math.sin(t * 29) * Math.sin(t * 17)) : 1 - (1 - hp) * 0.4 * (0.5 + 0.5 * Math.sin(t * 9) * Math.sin(t * 5.3)); blaze = damp(blaze, flutter * lerp(0.42, 1, hp), 16, dt); tint.copy(amber).lerp(red, clamp01((0.8 - hp) * 1.1 + (hit < 0.6 ? 0.35 : 0))); flame.set(blaze * lerp(0.75, 1.15, night), tint, 1 - hp + (hit < 0.6 ? 0.5 : 0)); glow.color.copy(tint); glow.intensity = 46 * blaze * (0.94 + 0.06 * Math.sin(t * 7.3) * Math.sin(t * 3.1));

@@ -1,4 +1,4 @@
-/** createLava(): molten rock. Basalt plates drift on the current, tear at the seams, sink and re-form; seams glow by temperature. Opaque PBR, so lamps, shadows and fog all apply. */
+/** createLava(): molten rock, drawn. Dark plates with a lighter rim drift on the current, tear at the seams, sink and re-form; between them the melt lies in flat bands from red to white-yellow. A Standard material, so lamps, shadows and fog all apply. */
 import * as THREE from 'three';
 import type { Bounds } from '@/levels/types';
 import { clamp, lerp, smooth } from '@/core/math';
@@ -73,13 +73,14 @@ export class Lava {
       fragColor: /* glsl */`
         float sp=length(lvV); vec2 v=lvV; float ph=texture2D(tLaceL,vWPos.xz*0.017).a*0.55; float bank=${river ? 'smoothstep(0.55,1.0,abs(lvK.x))' : 'smoothstep(0.55,0.0,lvK.y)'}; float hs=0.0;
         for(int i=0;i<${NHOT};i++){ vec4 h=uHot[i]; if(h.w<4.0){ float d=length(vWPos.xz-h.xy), R=h.z*(0.35+0.65*min(1.0,h.w*2.2)); hs=max(hs,smoothstep(R*1.25,R*0.2,d)*smoothstep(4.0,0.2,h.w)*smoothstep(0.0,0.08,h.w)); } }
-        vec2 q=vWPos.xz; vec3 c=crustAt(q,v,ph,bank-hs*1.7); float melt=texture2D(tLaceL,(q-v*uTL*0.6)*0.11+vec2(0.0,uTL*0.006)).a;
-        float m=smoothstep(0.02,0.30,c.x); gT=clamp((0.68+0.34*(melt-0.5)-c.x*0.35)*(1.0-m)+m*smoothstep(0.55,0.08,c.x)*0.36+m*0.10*c.y*smoothstep(0.8,0.3,c.x)+hs*0.20,0.0,1.0); gT*=mix(1.0,0.72,bank*(1.0-hs)); gH=c.x>0.0?min(c.x,0.75)*0.9+c.y*0.16*m:0.0;
-        vec3 ash=mix(vec3(0.030,0.027,0.026),vec3(0.115,0.098,0.090),c.y*0.65+c.z*0.35); ash=mix(ash,vec3(0.10,0.045,0.028),smoothstep(0.55,0.2,c.x)*0.6); diffuseColor.rgb=mix(vec3(0.05,0.012,0.004),ash,m);`,
-      fragRough: 'roughnessFactor=mix(0.30,0.72+0.2*gH,smoothstep(0.05,0.35,gH));',
-      fragNormal: /* glsl */`vec3 dx=dFdx(vWPos), dy=dFdy(vWPos); float hx=dFdx(gH), hy=dFdy(gH); vec3 gn=normalize(vWNrm), r1=cross(dy,gn), r2=cross(gn,dx); float det=dot(dx,r1); vec3 g=sign(det)*(hx*r1+hy*r2)*0.30; float px=smoothstep(0.35,0.06,length(dx)+length(dy)); normal=normalize((viewMatrix*vec4(normalize(max(abs(det),1e-6)*gn-g*px),0.0)).xyz);`,
-      fragEmissive: 'float pulse=0.94+0.06*sin(uTL*0.9+vWPos.x*0.6+vWPos.z*0.4); totalEmissiveRadiance=blackbody(gT*pulse)*uLava.y*smoothstep(0.06,0.34,gT);' };
-    const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 }); m.userData.noWet = true; m.userData.noCaustics = true; m.userData.noSSR = true; patchMaterial(m, patch); this.mats.push(m);
+        vec2 q=vWPos.xz; vec3 c=crustAt(q,v,ph,bank-hs*1.7); float melt=texture2D(tLaceL,q*0.085-v*sin(uTL*0.05)*0.4+vec2(uTL*0.004,-uTL*0.006)).a, w=max(fwidth(c.x)*0.8,0.012);
+        // temperature falls off in steps from the open seam to the plate; under the plates it is dark
+        float seam=1.0-smoothstep(-0.02,0.17,c.x); gT=seam*(0.80+0.55*(melt-0.5))+(1.0-seam)*0.30*(1.0-smoothstep(0.17,0.24,c.x))+hs*0.22; gT*=mix(1.0,0.66,bank*(1.0-hs)); gH=smoothstep(0.20-w,0.20+w,c.x);
+        // the plate: a lighter rim where the skin has just frozen, a calm middle in two tones, a few ropes
+        float rim=1.0-smoothstep(0.30-w,0.30+w,c.x), top=smoothstep(0.46-w,0.46+w,c.x+(c.z-0.5)*0.16), rope=smoothstep(0.62,0.70,c.y)*top*smoothstep(0.10,0.03,fwidth(q.x)+fwidth(q.y));
+        diffuseColor.rgb=mix(mix(vec3(0.075,0.050,0.066),vec3(0.115,0.082,0.100),top),vec3(0.30,0.115,0.085),rim*0.75)+rope*vec3(0.035,0.026,0.030); diffuseColor.rgb*=0.86+0.28*c.z; diffuseColor.rgb=mix(vec3(0.05,0.012,0.004),diffuseColor.rgb,gH);`,
+      fragEmissive: 'totalEmissiveRadiance=molten(gT+0.02*sin(uTL*0.9+vWPos.x*0.6+vWPos.z*0.4),0.012+fwidth(gT)*0.7)*uLava.y*(1.0-gH);' };
+    const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 }); m.userData.noWet = true; m.userData.noCaustics = true; m.userData.ink = 0; patchMaterial(m, patch); this.mats.push(m);
     const top = new THREE.Mesh(geo, m); top.receiveShadow = true; top.layers.set(LAYER.OPAQUE); top.name = 'lava-top'; this.group.add(top);
     if (o.bounds && !river) this.group.add(this.side(o.bounds, o.y ?? 0, o.bed ?? (() => (o.y ?? 0) - depth), uniforms));
     // light, embers, shimmer live on spots over the melt
@@ -104,10 +105,10 @@ export class Lava {
     const P = perimeter(b, 0.25), pos: number[] = [], nor: number[] = [], aD: number[] = [], idx: number[] = []; let s = 0;
     P.forEach((p, i) => { if (i) s += Math.hypot(p.x - P[i - 1].x, p.z - P[i - 1].z); const h = Math.max(0, y - bed(p.x, p.z)); pos.push(p.x, y, p.z, p.x, y - h - 0.03, p.z); nor.push(p.nx, 0, p.nz, p.nx, 0, p.nz); aD.push(s, 0, h, s, h, h); if (i < P.length - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(aD, 3)); g.setIndex(idx);
-    const m = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.06, side: THREE.DoubleSide }); m.userData.noWet = m.userData.noCaustics = true;
+    const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4, side: THREE.DoubleSide }); m.userData.noWet = m.userData.noCaustics = true;
     patchMaterial(m, { key: 'lava-side', uniforms, vertexPars: 'attribute vec3 aD; varying vec3 lvD;', vertexPos: 'lvD=aD;', fragPars: `varying vec3 lvD; uniform sampler2D tLaceL; uniform float uTL; uniform vec4 uLava; ${MOLTEN_GLSL} float gT;`,
-      fragColor: /* glsl */`if(lvD.z<0.01) discard; float n=texture2D(tLaceL,vec2(lvD.x*0.05-uTL*0.004,lvD.y*0.22)).a, n2=texture2D(tLaceL,vec2(lvD.x*0.19+uTL*0.006,lvD.y*0.5+uTL*0.004)).a; float skin=0.05+0.16*uLava.x*n; float top=smoothstep(skin*0.6,skin*1.6,lvD.y), bot=smoothstep(0.0,0.9,lvD.z-lvD.y+n2*0.3); gT=top*(0.30+0.62*bot)*(0.82+0.36*(n-0.5)+0.25*(n2-0.5)); diffuseColor.rgb=mix(vec3(0.035,0.03,0.028),vec3(0.05,0.012,0.004),top);`,
-      fragEmissive: 'totalEmissiveRadiance=blackbody(gT)*uLava.y*0.8;' }); this.mats.push(m); const o = new THREE.Mesh(g, m); o.layers.set(LAYER.OPAQUE); o.name = 'lava-side'; return o;
+      fragColor: /* glsl */`if(lvD.z<0.01) discard; float n=texture2D(tLaceL,vec2(lvD.x*0.05-uTL*0.004,lvD.y*0.22)).a, n2=texture2D(tLaceL,vec2(lvD.x*0.19+uTL*0.006,lvD.y*0.5+uTL*0.004)).a; float skin=0.05+0.16*uLava.x*n; float top=smoothstep(skin*0.6,skin*1.6,lvD.y), bot=smoothstep(0.0,0.9,lvD.z-lvD.y+n2*0.3); gT=top*(0.34+0.58*bot)*(0.90+0.40*(n-0.5)+0.28*(n2-0.5)); diffuseColor.rgb=mix(vec3(0.085,0.058,0.072),vec3(0.05,0.012,0.004),top);`,
+      fragEmissive: 'totalEmissiveRadiance=molten(gT,0.012+fwidth(gT)*0.7)*uLava.y*0.9*step(0.12,gT);' }); this.mats.push(m); const o = new THREE.Mesh(g, m); o.layers.set(LAYER.OPAQUE); o.name = 'lava-side'; return o;
   }
   /** columns of hot air bending what is behind them */
   private haze(tL: THREE.IUniform, k: number): THREE.Mesh {

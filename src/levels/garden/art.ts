@@ -39,7 +39,7 @@ export const buildArt: ArtBuilder = async (ctx) => {
   const built = b.build(); group.add(built.group); const engineLights = built.install(engine); await breathe();
   planting(ctx, land, group); group.add(rakedGravel()); await breathe();
 
-  const water = createWater(engine, { kind: 'pond', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-18.5, -14.2, -1.5, 29.5], swell: null, obstacles, absorb: [0.27, 0.13, 0.19], scatter: [0.055, 0.13, 0.095], density: 0.2, caustics: 1.35 }); group.add(water.group);
+  const water = createWater(engine, { kind: 'pond', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-18.5, -14.2, -1.5, 29.5], swell: null, obstacles, tones: ['#bce3b6', '#80c8a6', '#4a9d94', '#347a82'], clear: 1.5, caustics: 1.35 }); group.add(water.group);
   // two steps of falling water: a brook out of the hill, a basin where it thinks it over, and the pond
   const brook = createStream(engine, { path: [[-7.78, 3.98, -19.0], [-7.95, 3.9, -18.2], [-8.22, 3.84, -17.12]], width: 1.75, bed: ground, depth: 0.14, fade: { start: 0.5, end: 0.12 } }), basin = createStream(engine, { path: [[-8.4, 2.02, -16.55], [-8.56, 2.0, -15.4], [-8.79, 1.97, -14.22]], width: 2.0, bed: ground, depth: 0.2, fade: { start: 0.15, end: 0.12 }, rocks: [{ x: -8.15, z: -15.1, r: 0.2 }] });
   const fallA = createWaterfall(engine, { x: -8.24, y: 3.82, z: -17.08, dir: -11.7, width: 1.45, bottomY: 2.0, speed: 0.75, flow: 0.75, breakup: 0.55, mist: 0.35, pool: false }), fallB = createWaterfall(engine, { x: -8.8, y: 1.96, z: -14.18, dir: -11.7, width: 1.7, bottomY: WATER_Y, speed: 0.8, flow: 0.85, breakup: 0.5, mist: 0.6, into: water, rate: 0 }); const falls = [brook, basin, fallA, fallB]; for (const f of falls) group.add(f.group); await breathe();

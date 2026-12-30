@@ -4,7 +4,8 @@ import { LAYER, U } from '../shared';
 import { Pass, PingPong, target, type Uniforms } from './gpu';
 import type { Water } from './water';
 import { sdf } from './bounds';
-import { SKY_GLSL, SKY_UNIFORMS } from '../sky';
+import { CEL_GLSL, CEL_UNIFORMS } from '../cel';
+import { PUFF_GLSL } from './puffs';
 import { SUN_SHADOW_GLSL, SUN_SHADOW_UNIFORMS } from '../sunshadow';
 import { clamp } from '@/core/math';
 
@@ -45,21 +46,16 @@ export class Spray {
       }`, u);
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
     this.mat = new THREE.ShaderMaterial({ name: 'spray', transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      uniforms: { tP: u.tP, tV: u.tV, tLace: w.uniforms.tLace, tOpaqueDepth: U.tOpaqueDepth, uResolution: U.uResolution, uCamNearFar: U.uCamNearFar, uSunColor: U.uSunColor, uEnv: w.uniforms.uEnv, ...SKY_UNIFORMS, ...SUN_SHADOW_UNIFORMS },
-      vertexShader: /* glsl */`${SUN_SHADOW_GLSL} ${SKY_GLSL} uniform float uEnv; varying vec3 vAmb; varying float vSh; uniform sampler2D tP,tV; varying vec2 q; varying vec4 vS; varying vec3 vP; varying float vZ,vPx; uniform vec2 uResolution;
+      uniforms: { tP: u.tP, tV: u.tV, uResolution: U.uResolution, uTone: w.uniforms.uTone, uFoamTint: w.uniforms.uFoamTint, ...CEL_UNIFORMS, ...SUN_SHADOW_UNIFORMS },
+      vertexShader: /* glsl */`${SUN_SHADOW_GLSL} uniform vec3 uCelDir; uniform sampler2D tP,tV; uniform vec2 uResolution; varying vec2 q; varying vec4 vS; varying vec4 vL;
         void main(){ ivec2 c=ivec2(gl_InstanceID%64,gl_InstanceID/64); vec4 P=texelFetch(tP,c,0),V=texelFetch(tV,c,0); if(P.w<=0.0){ gl_Position=vec4(2,2,2,1); return; }
-          bool mist=V.w>0.74; float seed=fract(V.w*131.7), age=clamp(P.w/(mist?1.6:1.1),0.0,1.0); float size=mist?mix(0.95,0.38,age)*(0.7+0.6*seed):(0.05+0.16*seed*seed)*mix(1.6,0.8,age);
-          vec4 m=viewMatrix*vec4(P.xyz,1.0); vec3 vv=(viewMatrix*vec4(V.xyz,0.0)).xyz; vec2 d=length(vv.xy)>0.05?normalize(vv.xy):vec2(0,1); float st=mist?1.0:1.0+min(1.6,length(vv.xy)*0.26);
-          m.xy+=(d*position.y*st+vec2(d.y,-d.x)*position.x)*size; gl_Position=projectionMatrix*m; q=position.xy; vS=vec4(mist?1.0:0.0,seed,age,size); vP=P.xyz; vZ=-m.z; vPx=size*projectionMatrix[1][1]*uResolution.y*0.5/vZ; vSh=sunShadow(P.xyz); vAmb=skyIrradiance(vec3(0,1,0))*0.3183*uEnv; }`,
-      fragmentShader: /* glsl */`#include <packing>
-        uniform sampler2D tLace,tOpaqueDepth; uniform vec2 uResolution,uCamNearFar; uniform vec3 uSunDir,uSunColor; varying vec3 vAmb; varying float vSh; varying vec2 q; varying vec4 vS; varying vec3 vP; varying float vZ,vPx;
-        void main(){ float r=dot(q,q); if(r>1.0) discard; float zs=-perspectiveDepthToViewZ(texture(tOpaqueDepth,gl_FragCoord.xy/uResolution).r,uCamNearFar.x,uCamNearFar.y); float soft=clamp((zs-vZ)/(vS.x>0.5?0.6:0.12),0.0,1.0);
-          vec3 V=normalize(cameraPosition-vP); float m=max(dot(-V,uSunDir),0.0); vec3 amb=vAmb; vec3 sun=uSunColor*0.3183*vSh;
-          float a; vec3 c;
-          if(vS.x>0.5){ float n=texture(tLace,q*0.05+vS.y*7.0).a; a=(1.0-r)*(1.0-r)*0.085*smoothstep(0.0,0.35,vS.z)*smoothstep(1.0,0.75,vS.z)*(0.4+1.2*n); c=amb*1.1+sun*(0.45+1.8*pow(m,5.0)); }
-          else { vec2 g=q*vec2(2.6,1.9)+vS.y*37.0, id=floor(g), H=fract(sin(vec2(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3))))*43758.5453); vec2 f=fract(g)-0.5-(H-0.5)*0.5; float R=(0.10+0.30*H.x*H.x)*mix(0.55,1.0,vS.z);
-            float dots=smoothstep(R,R*0.45,length(f))*step(0.3,H.y+0.3*vS.z)*smoothstep(1.0,0.6,r); float blob=(1.0-r)*(1.0-r)*0.42; a=mix(blob,dots*0.92,smoothstep(5.0,13.0,vPx))*smoothstep(0.0,0.10,vS.z); c=amb*1.15+sun*(0.75+3.0*pow(m,8.0)); }
-          a*=soft; gl_FragColor=vec4(c*a,a); }` });
+          bool mist=V.w>0.74; float seed=fract(V.w*131.7), age=1.0-clamp(P.w/(mist?1.7:0.9),0.0,1.0), size=mist?0.20+0.26*seed:(0.045+0.075*seed*seed)*(seed>0.80?2.4:1.0);
+          vec4 m=viewMatrix*vec4(P.xyz,1.0); vec3 vv=(viewMatrix*vec4(V.xyz,0.0)).xyz; vec2 d=!mist&&length(vv.xy)>0.05?normalize(vv.xy):vec2(0,1), e=vec2(d.y,-d.x); float k=projectionMatrix[1][1]*uResolution.y*0.5/-m.z; size=max(size,1.5/k); // never thinner than a pixel and a half: no glitter
+          float st=mist||seed>0.80?1.0:1.0+min(1.3,length(vv.xy)*0.22); m.xy+=(d*position.y*st+e*position.x)*size; gl_Position=projectionMatrix*m;
+          vec2 l=normalize((viewMatrix*vec4(uCelDir,0.0)).xy+1e-4); q=position.xy; vS=vec4(mist?1.0:0.0,seed,age,size*k); vL=vec4(dot(l,e),dot(l,d),sunShadow(P.xyz),0.0); }`,
+      fragmentShader: /* glsl */`${CEL_GLSL} ${PUFF_GLSL} uniform vec3 uTone[4],uFoamTint; varying vec2 q; varying vec4 vS; varying vec4 vL;
+        void main(){ vec2 s=vS.x>0.5?puffShape(q,vS.y,vS.z,vS.w,vL.xy):dropShape(q,vS.y,vS.z,vS.w,vL.xy); if(s.x<0.02) discard; float lit=celRamp(vL.z);
+          vec3 a=mix(mix(uTone[0],uFoamTint,vS.x>0.5?0.62:0.35),uFoamTint,s.y), c=mix(celShade(a,1.0)*1.12,a*uCelKey,lit*mix(0.62,1.0,s.y)); gl_FragColor=vec4(c*s.x,s.x)*(vS.x>0.5?0.92:1.0); }` });
     this.object = new THREE.Mesh(g, this.mat); this.object.frustumCulled = false; this.object.layers.set(LAYER.FX); this.object.name = 'spray'; this.object.renderOrder = 3;
   }
   update(_dt: number): void { /* CPU side has nothing to do */ }

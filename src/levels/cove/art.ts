@@ -74,17 +74,17 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const perch = (p: V3, yaw: number): { at: V3; yaw: number } => ({ at: p, yaw }); const gulls = new Gulls([perch(tops[0], 0.6), perch(tops[3], -0.4), perch(tops[5], 0.2), perch(built.anchors.perch[0], -0.7), perch([-16.85, 1.38, 21.2], 0.5), perch([P.house.x + 1.6, ground(P.house.x, P.house.z) + 4.75, P.house.z + 0.2], 0.3), perch(tops[1], 1)], lite ? 6 : 11, [[18, 9, 6], [-14, 8, 17], [20, 15, -10], [6, 10, 12]]); group.add(gulls.mesh);
 
   // --- motion
-  const boats = BOATS.map((s) => ({ ...s, o: built.nodes[s.name], yawQ: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw) })); const up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), q = new THREE.Quaternion(); let hp = 1, hit = 99, tide: 'calm' | 'ebb' | 'bore' = 'calm', blaze = 1, sealUp = false, jump = false;
+  const boats = BOATS.map((s) => water.floater(built.nodes[s.name], s)), seal = water.floater(built.nodes.seal, { x: built.nodes.seal.position.x, z: built.nodes.seal.position.z, span: 0.7, tilt: 0.35 }); let hp = 1, hit = 99, tide: 'calm' | 'ebb' | 'bore' = 'calm', blaze = 1, sealUp = false, jump = false;
   const red = new THREE.Color('#ff5a2a'), warm = new THREE.Color('#ffdba0'), tint = new THREE.Color();
   return {
     group, atmosphere: DAYLIGHT, wind: { dir: 235, strength: 0.42, gust: 0.45 },
     weather: [{ kind: 'pollen', amount: (d) => (d < 0.5 ? 0.35 : 0.1) }],
     update(dt, t, day, night) {
       water.update(dt, t); built.update(dt, t, night); gulls.update(dt, t);
-      for (const s of boats) { const y = water.heightAt(s.x, s.z); if (y === null) continue; water.normalAt(s.x, s.z, n, s.span); const k = s.span < 0.8 ? 9 : 5; s.o.position.y = damp(s.o.position.y, y, k, dt); s.o.quaternion.slerp(q.setFromUnitVectors(up, n).multiply(s.yawQ), 1 - Math.exp(-k * 0.7 * dt)); }
+      for (const f of boats) f.update(dt);
       // the seal comes up to look at the player, then thinks better of it; the cod jumps because it can
-      { const o = built.nodes.seal, c = (t / 26) % 1, k = smooth(0.1, 0.16, c) * smooth(0.5, 0.45, c), y = water.heightAt(o.position.x, o.position.z) ?? 0; o.position.y = y - 0.62 * (1 - k) - 0.02; o.rotation.y = -0.5 + 0.7 * Math.sin(t * 0.45); o.visible = k > 0.01; if (sealUp !== k > 0.5) { sealUp = !sealUp; water.splash(o.position.x, o.position.z, 0.4, 0.3); } }
-      { const o = built.nodes.cod, c = (t % 19) / 0.95, up1 = c < 1; o.visible = up1; if (up1) { o.position.set(-18.6 + 1.7 * c, 3.4 * c * (1 - c) - 0.1, 23.2 + 1.1 * c); o.rotation.set(-1.05 + 2.1 * c, 1.0, 0.5 * c); } if (jump !== up1) { jump = up1; water.splash(up1 ? -18.6 : -16.9, up1 ? 23.2 : 24.3, 0.35); } }
+      { const c = (t / 26) % 1, k = smooth(0.1, 0.16, c) * smooth(0.5, 0.45, c); seal.lift = -0.62 * (1 - k) - 0.02; seal.yaw = -0.5 + 0.7 * Math.sin(t * 0.45); seal.update(dt); seal.o.visible = k > 0.01; if (sealUp !== k > 0.5) { sealUp = !sealUp; water.splash(seal.x, seal.z, 0.4, 0.3); } }
+      { const o = built.nodes.cod, c = (t % 19) / 0.95, up1 = c < 1; o.visible = up1; if (up1) { const vy = 3.4 * (1 - 2 * c); o.position.set(-18.6 + 1.7 * c, 3.4 * c * (1 - c) - 0.1, 23.2 + 1.1 * c); o.rotation.set(-Math.atan2(vy, 2.02), Math.atan2(1.7, 1.1), 0.5 * c, 'YXZ'); } if (jump !== up1) { jump = up1; water.splash(up1 ? -18.6 : -16.9, up1 ? 23.2 : 24.3, 0.35); } }
       // the light: steady when healthy, reddening and fluttering as it is eaten
       const flutter = hit < 0.9 ? 0.35 + 0.65 * Math.abs(Math.sin(t * 31) * Math.sin(t * 17)) : 1 - (1 - hp) * 0.35 * (0.5 + 0.5 * Math.sin(t * 9) * Math.sin(t * 5.3)); blaze = damp(blaze, flutter * lerp(0.35, 1, hp), 18, dt); tint.copy(warm).lerp(red, clamp01(0.9 - hp) * 0.8);
       (bulb.material as THREE.MeshStandardMaterial).emissive.copy(tint); (bulb.material as THREE.MeshStandardMaterial).emissiveIntensity = (7 + 16 * night) * blaze; lampGlow.intensity = 60 * blaze; lampGlow.color.copy(tint);

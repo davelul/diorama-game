@@ -1,4 +1,4 @@
-/** createWaterfall(): falling sheets whose pattern is tied to each parcel's fall time, so it stretches and tears exactly as gravity would do it. */
+/** createWaterfall(): falling sheets drawn as strands in three flat tones. The pattern is tied to each parcel's fall time, so it stretches and tears exactly as gravity would do it. */
 import * as THREE from 'three';
 import type { Engine } from '../engine';
 import { LAYER } from '../shared';
@@ -37,8 +37,8 @@ export class Waterfall {
   constructor(engine: Engine, readonly o: WaterfallOptions) {
     const q = engine.quality, a = (o.dir * Math.PI) / 180, dx = Math.sin(a), dz = Math.cos(a), G = o.gravity ?? 7, H = Math.max(0.3, o.y - o.bottomY), v0 = o.speed ?? 1.1, tm = Math.sqrt((2 * H) / G), lava = o.kind === 'lava', fl = this.flow = o.flow ?? 1; this.group.name = 'waterfall';
     const look = WATER_PRESETS[(lava ? 'sea' : (o.kind ?? 'lake')) as WaterKind]; this.land = new THREE.Vector3(o.x + dx * v0 * tm, o.bottomY, o.z + dz * v0 * tm);
-    this.u = fluidUniforms(look, laceTexture(engine.renderer, q.name === 'low' ? 512 : 1024), { uT: { value: 0 }, uFall: { value: new THREE.Vector4(tm, o.width * 0.5, o.breakup ?? 0.6, fl) }, uFade: { value: o.fade ? 1 : 0 }, uBnd: { value: new THREE.Vector4(1e4, 1e4, 1, 0) }, uFoamTint: { value: new THREE.Color(0.93, 0.965, 0.975) } });
-    const layers = lava ? 1 : q.name === 'low' ? 2 : 3, nu = Math.max(6, Math.min(40, Math.round(o.width / 0.22))), nv = Math.max(14, Math.min(60, Math.round((H + 1) / 0.28)));
+    this.u = fluidUniforms(look, laceTexture(engine.renderer, q.name === 'low' ? 512 : 1024), { uT: { value: 0 }, uFall: { value: new THREE.Vector4(tm, o.width * 0.5, o.breakup ?? 0.6, fl) }, uFade: { value: o.fade ? 1 : 0 }, uBnd: { value: new THREE.Vector4(1e4, 1e4, 1, 0) } });
+    const layers = lava || q.name === 'low' ? 1 : 2, nu = Math.max(6, Math.min(40, Math.round(o.width / 0.22))), nv = Math.max(14, Math.min(60, Math.round((H + 1) / 0.28)));
     for (let L = 0; L < layers; L++) {
       const lead = 0.35, sp = v0 * (1 + L * 0.16), hw = o.width * 0.5 * (1 + L * 0.05), pos: number[] = [], nor: number[] = [], at: number[] = [], idx: number[] = [];
       for (let j = 0; j <= nv; j++) {
@@ -47,41 +47,41 @@ export class Waterfall {
       }
       for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const p = j * (nu + 1) + i; idx.push(p, p + nu + 1, p + 1, p + 1, p + nu + 1, p + nu + 2); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aF', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(idx); g.computeBoundingSphere();
-      const m = new THREE.ShaderMaterial({ name: 'waterfall', lights: true, uniforms: this.u, defines: lava ? { MOLTEN: 1 } : {}, transparent: !lava, depthWrite: L === 0, side: THREE.DoubleSide, blending: lava ? THREE.NoBlending : THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      const m = new THREE.ShaderMaterial({ name: 'waterfall', lights: true, uniforms: this.u, defines: { ...(lava ? { MOLTEN: 1 } : {}), ...(q.name === 'low' ? { LOWQ: 1 } : {}) }, transparent: !lava, depthWrite: L === 0, side: THREE.DoubleSide, blending: lava ? THREE.NoBlending : THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
         vertexShader: VERT_PARS + /* glsl */`attribute vec3 aF; uniform sampler2D tLace; uniform float uT; uniform vec4 uFall; varying vec3 vF; varying vec3 vN;
           void main(){ float t=max(aF.y,0.0), k=clamp(t/uFall.x,0.0,1.0), e=uT-aF.y; float b=textureLod(tLace,vec2(aF.x*0.055+aF.z*0.37,e*0.11),3.0).a-0.5, b2=textureLod(tLace,vec2(aF.x*0.17+aF.z*0.21,e*0.27),2.0).a-0.5;
             #ifdef MOLTEN
               b*=0.35; b2*=0.3;
             #endif
-            vec3 p=position+normal*(b*0.42+b2*0.20)*(0.12+k); vF=aF; vN=normal; place(p,0.0,0.0); }`,
-        fragmentShader: FRAG_PARS + MOLTEN_GLSL + /* glsl */`uniform float uT,uFade; uniform vec4 uFall; uniform vec3 uFoamTint; varying vec3 vF, vN;
-          float dens(float u, float e, float L, out vec4 n1){ vec4 n0=texture(tLace,vec2(u*0.10+L*0.31,e*0.15)); n1=texture(tLace,vec2(u*0.37+L*0.53,e*0.33)); vec4 n2=texture(tLace,vec2(u*1.15+L*0.17,e*0.85)); return n0.a*0.55+n0.g*0.22+n1.a*0.30+n1.g*0.26+n2.b*0.16+n2.g*0.10; }
-          void main(){ float k=clamp(vF.y/uFall.x,0.0,1.0), e=uT-vF.y, L=vF.z; float wob=(texture(tLace,vec2(vF.x*0.04+L*0.2,e*0.09)).a-0.5)*1.1*k; float u=vF.x+wob;
-            vec3 V=normalize(cameraPosition-vW), N=normalize(vN); if(dot(N,V)<0.0) N=-N; vec4 n1,nn; float d=dens(u,e,L,n1), dx=dens(u+0.05,e,L,nn), dy=dens(u,e+0.03,L,nn); vec3 R=normalize(cross(vec3(0,1,0),vN)+1e-5), T=cross(vN,R); vec3 Nb=normalize(N+(R*(d-dx)*2.6-T*(d-dy)*1.3)*(0.5+0.8*k));
+            vec3 p=position+normal*(b*0.42+b2*0.20)*(0.12+k); vF=aF; vN=normal; place(p,0.0); }`,
+        fragmentShader: FRAG_PARS + MOLTEN_GLSL + /* glsl */`uniform float uT,uFade; uniform vec4 uFall; varying vec3 vF, vN;
+          void main(){ float k=clamp(vF.y/uFall.x,0.0,1.0), e=uT-vF.y, L=vF.z, side=uFall.y-abs(vF.x); float u=vF.x+(texture(tLace,vec2(vF.x*0.04+L*0.2,e*0.05)).a-0.5)*0.9*k;
+            // strands: noise drawn out along the fall
+            float n0=texture(tLace,vec2(u*0.42+L*0.31,e*0.085)).a, n1=texture(tLace,vec2(u*1.25+L*0.53,e*0.19)).a, d=(n0-0.5)*0.62+(n1-0.5)*0.62+0.5, aw=max(fwidth(d)*0.8,0.012);
           #ifdef MOLTEN
-            float ed=smoothstep(0.0,0.10,uFall.y-abs(vF.x)+(n1.a-0.5)*0.12); if(ed<0.5) discard; float cr=smoothstep(0.66,1.12,d+k*0.12-0.06); vec3 c=blackbody(clamp(0.78+0.14*(n1.a-0.5)-cr*0.46-k*0.08-0.30*smoothstep(0.65,1.0,abs(vF.x)/uFall.y),0.0,1.0)); float nl=max(dot(Nb,uSunDir),0.0); c+=0.04*uSunColor*nl*getShadowMask(); gl_FragColor=vec4(c,1.0);
+            if(side+(n1-0.5)*0.12<0.05) discard; float T=0.86+0.55*(d-0.5)-k*0.10-0.42*smoothstep(0.55,1.0,abs(vF.x)/uFall.y); gl_FragColor=vec4(molten(T,aw),celInk(0.0,vec3(0,0,1)));
           #else
-            float br=uFall.z*k, th=(L<0.5?mix(-0.05,0.86,pow(br,0.75)):mix(0.62,0.98,br))+(1.0-uFall.w)*0.35; float cov=smoothstep(th-0.10,th+0.22,d);
-            float ed=smoothstep(0.0,0.10+0.32*k,uFall.y-abs(vF.x)+(n1.g-0.45)*(0.12+0.5*k)); float a=cov*ed*smoothstep(-0.33,-0.1,vF.y);
-            if(uFade>0.5) a*=smoothstep(1.0,0.35,k+(n1.a-0.5)*0.4);
-            if(a<0.02) discard;
-            float sh=getShadowMask()*cloudShadow(vW); vec3 amb=mix(skyFloor(),skyIrradiance(Nb)*RECIPROCAL_PI,0.6), lg,ld; lamps(Nb,V,0.02,lg,ld);
-            float white=clamp(0.10+k*1.25+(d-0.75)*1.1+L*0.12,0.0,1.0);
-            // clear water near the lip: you see the rock through it
-            vec2 suv=gl_FragCoord.xy/uResolution; vec3 nv=(viewMatrix*vec4(Nb,0.0)).xyz; vec3 bg=textureLod(tOpaque,clamp(suv+nv.xy*0.018*vec2(uResolution.y/uResolution.x,1.0),0.001,0.999),0.0).rgb;
-            float nvd=max(dot(Nb,V),0.03), fr=0.02+0.98*pow(1.0-nvd,5.0); vec3 clear=body(bg,0.35+0.5*d,0.3,V,sh,amb,ld); clear=mix(clear,skyRad(reflect(-V,Nb),0.12),fr*0.8);
-            float wrap=clamp((dot(Nb,uSunDir)+0.45)/1.45,0.0,1.0), back=pow(clamp(dot(-V,uSunDir)*0.5+0.5,0.0,1.0),4.0); vec3 foam=uFoamTint*(uSunColor*sh*(wrap*0.85+back*0.55)*RECIPROCAL_PI+amb*(0.62+0.38*smoothstep(0.5,1.1,d))+ld*1.3); foam=mix(foam,foam*(uSss*0.7+0.5),0.45*(1.0-smoothstep(0.6,1.05,d)));
-            vec3 c=mix(clear,foam,white); c+=uSunColor*sh*min(ggx(Nb,normalize(uSunDir+V),uSunDir,V,0.02),6.0)*0.6+min(lg,vec3(6.0));
-            float al=a*mix(0.86,1.0,1.0-white)*(L<0.5?1.0:0.85); gl_FragColor=vec4(c*al,al);
+            vec3 V=normalize(cameraPosition-vW), N=normalize(vN); if(dot(N,V)<0.0) N=-N; float px=pixel(-vV.z);
+            // the sheet tears open on its way down; its edges fray
+            float tear=mix(-0.2,0.52,pow(uFall.z*k,0.8))+(1.0-uFall.w)*0.30+L*0.16, fray=side-(0.05+0.42*k*uFall.z)*(0.35+1.3*n1); float cov=edge(tear,d,aw)*smoothstep(-px,px,fray)*edge(-0.22,vF.y,0.05);
+            if(uFade>0.5) cov*=edge(0.62,1.0-k+(n0-0.5)*0.7+0.27,aw*2.0); if(cov<0.02) discard;
+            float lit=celRamp(min(max(celForm(dot(N,uCelDir)),0.42),sunShadow(vW))), white=d+k*0.12+0.08*L-0.06; vec3 spark,pool; lamps(N,V,0.05,spark,pool);
+            vec3 deep=paintLight(mix(uTone[1],uTone[2],0.35),lit), mid=paintLight(uTone[0],lit), top=paintLight(uFoamTint,lit);
+            #ifndef LOWQ
+              { vec2 suv=gl_FragCoord.xy/uResolution; vec3 bg=min(textureLod(tOpaque,clamp(suv+vec2(n1-0.5,n0-0.5)*0.010,0.001,0.999),0.0).rgb,vec3(6.0)); deep=mix(deep,mix(bg,bg*uTone[0]*1.3,0.6),0.42*(1.0-k)); }   // near the lip the rock shows through
+            #endif
+            vec3 c=mix(deep,mid,edge(0.45,white,aw)*0.85); c=mix(c,top,edge(0.62,white,aw)); c=mix(c,top,max(smoothstep(px*2.0,px*0.5,fray)*0.8,edge(0.90,k+(n1-0.5)*0.22,0.03)));   // white at the frayed edge and where it strikes
+            c=mix(c,top,smoothstep(0.085,0.055,abs(vF.y-0.02+0.05*(n1-0.5)))*step(L,0.5)*0.8);                                                                                              // and a line where it bends over the lip
+            c+=mix(uTone[0],uFoamTint,0.5)*pool; gl_FragColor=vec4(c*cov,cov);
           #endif
           }` });
-      const mesh = new THREE.Mesh(g, m); mesh.layers.set(lava ? LAYER.OPAQUE : LAYER.REFRACT); mesh.renderOrder = 4 + L; mesh.receiveShadow = true; mesh.castShadow = lava; mesh.name = 'fall-' + L; this.group.add(mesh); this.mats.push(m);
+      const mesh = new THREE.Mesh(g, m); mesh.layers.set(lava ? LAYER.OPAQUE : LAYER.REFRACT); mesh.renderOrder = 4 + L; mesh.castShadow = lava; mesh.name = 'fall-' + L; this.group.add(mesh); this.mats.push(m);
     }
     const lx = this.land.x, lz = this.land.z, hw = o.width * 0.42, A: [number, number, number] = [lx + dz * hw, o.bottomY + 0.1, lz - dx * hw], B: [number, number, number] = [lx - dz * hw, o.bottomY + 0.1, lz + dx * hw];
     const mist = o.mist ?? 1; if (lava) { if (mist > 0) this.addMotes(new Motes(engine, { kind: 'embers', count: 40 * mist, from: A, to: B, vel: [dx * 0.3, 1.6, dz * 0.3], spread: 0.9 })); }
     else if (mist > 0) {
       const e = Math.sqrt(H / 5) * fl, up = o.fade ? o.bottomY + H * 0.35 : o.bottomY; A[1] = B[1] = up + 0.1;
-      this.addMotes(new Motes(engine, { kind: 'mist', count: Math.min(110, 16 * o.width * mist + 16), from: A, to: B, jitter: 0.5, vel: [dx * 0.8 * e, 0.75 * e, dz * 0.8 * e], spread: 0.9 * e, size: 0.75 + 0.35 * e, opacity: 0.17 * mist }));
+      this.addMotes(new Motes(engine, { kind: 'mist', count: Math.min(70, 10 * o.width * mist + 8), from: A, to: B, jitter: 0.4, vel: [dx * 0.8 * e, 0.62 * e, dz * 0.8 * e], spread: 0.8 * e, size: 0.50 + 0.22 * e, life: 1.9, opacity: 0.17 * Math.min(1, mist) }));
       if (!o.fade) this.addMotes(new Motes(engine, { kind: 'drops', count: Math.min(260, 45 * o.width * mist), from: A, to: B, jitter: 0.25, vel: [dx * 0.8, 2.1 * e, dz * 0.8], spread: 1.1 * e }));
     }
     const n = Math.max(1, Math.round(o.width / 0.9)); for (let i = 0; i < n; i++) { const s = n === 1 ? 0 : (i / (n - 1)) * 2 - 1; this.base.push([lx + dz * hw * s, lz - dx * hw * s]); }
@@ -91,9 +91,10 @@ export class Waterfall {
   private addMotes(m: Motes): void { this.motes.push(m); this.group.add(m.object); }
   private disc(o: WaterfallOptions, dx: number, dz: number): THREE.Mesh {
     const R = o.width * 0.5 + 1.1, g = new THREE.PlaneGeometry(R * 2.4, 2.8, 1, 1).rotateX(-Math.PI / 2).rotateY((o.dir * Math.PI) / 180); const m = new THREE.ShaderMaterial({ name: 'fall-disc', lights: true, uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      vertexShader: VERT_PARS + `varying vec2 q; varying vec2 vR; void main(){ q=uv*2.0-1.0; vR=q*vec2(${(R * 1.2).toFixed(2)},1.4); place((modelMatrix*vec4(position,1.0)).xyz,0.03,0.05); }`,
-      fragmentShader: FRAG_PARS + /* glsl */`uniform float uT; uniform vec3 uFoamTint; varying vec2 q,vR; void main(){ float r=length(q); if(r>1.0) discard; vec2 dir=normalize(vR+1e-4); float p0=fract(uT*0.5),p1=fract(uT*0.5+0.5),w=abs(p0*2.0-1.0); vec4 l=mix(texture(tLace,(vR-dir*p0*0.9)*0.24),texture(tLace,(vR-dir*p1*0.9)*0.24+0.4),w); float D=lacePattern(l), d=1.0-r; float a=smoothstep(0.95-d*1.2,1.15-d*1.0,D)*smoothstep(0.0,0.2,d); float sh=getShadowMask(); vec3 c=uFoamTint*(uSunColor*sh*max(uSunDir.y,0.1)*RECIPROCAL_PI+skyFloor()); gl_FragColor=vec4(c*a,a)*0.95; }` });
-    const d = new THREE.Mesh(g, m); d.position.set(this.land.x + dx * 0.35, o.bottomY + 0.03, this.land.z + dz * 0.35); d.layers.set(LAYER.REFRACT); d.renderOrder = 3; d.receiveShadow = true; this.mats.push(m); return d;
+      vertexShader: VERT_PARS + `varying vec2 q; varying vec2 vR; void main(){ q=uv*2.0-1.0; vR=q*vec2(${(R * 1.2).toFixed(2)},1.4); place((modelMatrix*vec4(position,1.0)).xyz,0.03); }`,
+      fragmentShader: FRAG_PARS + /* glsl */`uniform float uT; varying vec2 q,vR; void main(){ float r=length(q); if(r>1.0) discard; vec2 dir=normalize(vR+1e-4); float p0=fract(uT*0.5),p1=fract(uT*0.5+0.5),w=abs(p0*2.0-1.0); vec4 l=mix(texture(tLace,(vR-dir*p0*0.9)*0.30),texture(tLace,(vR-dir*p1*0.9)*0.30+0.4),w); vec3 f=foamShape(l,smoothstep(0.0,0.75,1.0-r)*1.05,max(pixel(-vV.z)*1.4,0.04));
+        float lit=celRamp(sunShadow(vW)); vec3 c=mix(paintLight(uTone[0],lit),paintLight(uFoamTint,lit),f.x); float a=max(f.x,f.y*0.6)*smoothstep(0.0,0.12,1.0-r); gl_FragColor=vec4(c*a,a); }` });
+    const d = new THREE.Mesh(g, m); d.position.set(this.land.x + dx * 0.35, o.bottomY + 0.03, this.land.z + dz * 0.35); d.layers.set(LAYER.REFRACT); d.renderOrder = 3; this.mats.push(m); return d;
   }
   /** 0..1.5: throttle at run time (sluice gates) */
   setFlow(f: number): void { this.flow = f; (this.u.uFall.value as THREE.Vector4).w = f; for (const m of this.motes) m.amount = Math.min(1, f); this.group.visible = f > 0.02; for (const s of this.src) s.enabled = f > 0.02; }
