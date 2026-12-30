@@ -74,12 +74,12 @@ void grass(){ if (grDone) return; grDone = true; float t = aB.x, part = aC.w; fl
   vec2 pd = push/max(pl, 1e-3); float th = min(pl*(0.35 + 0.65*t)*0.95, 1.5), cs = cos(th), sn = sin(th), dr = uGr.w*t*t*0.35*min(pl, 1.0); vec3 c = root + vec3(pd.x*sn, cs - dr, pd.y*sn)*h*t*(1.0 - 0.40*tl);
   vec3 tang = normalize(vec3(pd.x*sn, max(cs - dr*1.6, -0.4), pd.y*sn)), sd = vec3(dir.y, 0.0, -dir.x), sc = normalize(cross(tang, eye)); if (dot(sc, sd) < 0.0) sc = -sc; vec3 side = normalize(mix(sd, sc, part > 0.5 ? 0.85 : 0.6)), outw = normalize(cross(side, tang));
   if (uGk.z > 0.5 && part > 0.5) { outw = normalize(eye/dist + vec3(pd.x*sn, 0.9, pd.y*sn)); side = normalize(cross(vec3(0.0, 0.0, -1.0), outw)); tang = cross(outw, side); }
-  float far = part < 0.5 ? clamp(dist*0.0125, 1.0, 1.9) : clamp(dist*0.0105, 1.0, 1.5); grP = c + side*position.x*far + tang*position.y + outw*position.z;
+  float far = part < 0.5 ? clamp(dist*0.024, 1.0, 1.9) : clamp(dist*0.022, 1.0, 1.5); grP = c + side*position.x*far + tang*position.y + outw*position.z;
   // colour: the foot is the ground itself, the tip the same paint with more light in it
-  vec3 g = uGk.x < 0.0 ? uRoot : textureLod(tGround, (root.xz - uMapR.xy)/uMapR.zw, 2.0).rgb; if (uGk.x >= 0.0) g *= g; float own = abs(uGk.x); float tone = aC.z > 0.66 ? 1.10 : aC.z < 0.33 ? 0.92 : 1.0; tone *= iExt.y > 0.62 ? 1.05 : iExt.y < 0.36 ? 0.95 : 1.0;
-  vec3 tip = mix(uTip, uDry, uGk.z > 0.5 ? 0.0 : smoothstep(0.44, 0.60, iExt.x + (aC.z - 0.5)*0.16)); vec3 lift = g*vec3(1.34, 1.27, 1.02) + vec3(0.012, 0.014, 0.0); tip = mix(lift, tip, own); vec3 foot_ = mix(g, uRoot, own*step(0.95, own)*smoothstep(0.0, 0.22, t));
+  vec3 g = uGk.x < 0.0 ? uRoot : textureLod(tGround, (root.xz - uMapR.xy)/uMapR.zw, 2.0).rgb; if (uGk.x >= 0.0) g *= g; float own = abs(uGk.x); float tone = aC.z > 0.66 ? 1.12 : aC.z < 0.33 ? 0.88 : 1.0; tone *= iPar.y > 0.70 ? 1.14 : iPar.y < 0.28 ? 0.86 : 1.0;
+  vec3 tip = mix(uTip, uDry, uGk.z > 0.5 ? 0.0 : smoothstep(0.44, 0.60, iExt.x + (aC.z - 0.5)*0.16)); vec3 lift = g*vec3(1.46, 1.32, 1.08) + vec3(0.012, 0.014, 0.004); tip = mix(lift, tip, own); vec3 foot_ = mix(g, uRoot, own*step(0.95, own)*smoothstep(0.0, 0.22, t));
   vec3 col = mix(foot_, tip*tone, smoothstep(0.10, 0.85, t)); if (part > 1.5) col = uHead; else if (part > 0.5) col = uGk.z > 0.5 ? iExt.rgb*iExt.rgb*mix(0.86, 1.0, step(0.8, aC.z)) : uHead*mix(0.80, 1.06, aC.z);
-  if (uGk.z < 0.5) { col *= 1.0 + 0.16*(wd.z-0.35)*t; col *= 1.0 + uGk.y*0.0 + (own < 0.95 ? 0.20*wd.z*t : 0.0); } vGc = col; vGp = vec2(position.x*step(part, 0.5)/max(uGr.w*0.0 + 0.05, 0.001), dist); }
+  if (uGk.z < 0.5) { col *= 1.0 + 0.16*(wd.z-0.35)*t; if (own < 0.95) col *= 1.0 + 0.20*wd.z*t; } vGc = col; vGp = vec2(position.x*step(part, 0.5)*20.0, dist); }
 `;
 interface Look { gr: THREE.Vector4; gk: THREE.Vector4; root: THREE.Color; tip: THREE.Color; dry: THREE.Color; head: THREE.Color }
 function grassPatch(engine: Engine, def: LevelDef, T: Terrain | undefined, l: Look): Patch {

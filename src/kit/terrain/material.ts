@@ -64,10 +64,10 @@ const HSL = { h: 0, s: 0, l: 0 };
 /** Pigment for the ground from a level's colour. Pale, greyish or dark choices are lifted into the painted range; what is already clear and light passes unchanged. */
 export function pigment(v: THREE.ColorRepresentation): THREE.Color {
   const c = new THREE.Color(v); c.getHSL(HSL, THREE.SRGBColorSpace); const dull = 1 - Math.min(1, Math.max(0, (HSL.s - 0.3) / 0.25)), dark = 1 - Math.min(1, Math.max(0, (HSL.l - 0.42) / 0.24));
-  return HSL.s < 0.04 ? c : c.setHSL(HSL.h, Math.min(1, HSL.s * (1 + 0.28 * dull)), HSL.l + (1 - HSL.l) * 0.10 * dark, THREE.SRGBColorSpace);
+  return HSL.s < 0.04 ? c : c.setHSL(HSL.h, Math.min(1, HSL.s * (1 + 0.10 * dull)), HSL.l + (1 - HSL.l) * 0.05 * dark, THREE.SRGBColorSpace);
 }
-/** a tint turns the hue; it is not meant to darken: most of its loss of light is given back */
-export function dye(v: THREE.ColorRepresentation): THREE.Color { const c = new THREE.Color(v), m = Math.max(c.r, c.g, c.b, 1e-3); return c.multiplyScalar(Math.pow(1 / m, 0.6)); }
+/** a tint turns the hue; it is not meant to darken nor to burn: its loss of light is given back and its strength kept to two thirds */
+export function dye(v: THREE.ColorRepresentation): THREE.Color { const c = new THREE.Color(v), m = Math.max(c.r, c.g, c.b, 1e-3); return c.multiplyScalar(1 / m).lerp(new THREE.Color(1, 1, 1), 0.35).multiplyScalar(Math.pow(m, 0.4)); }
 
 /** GLSL that finds the paint at vWPos: sets `gdC` (linear albedo), `gdN` (calm world normal), `gdGlow` (light in the cracks), `gdH`. Used by the material and by the map the grass reads. */
 function groundGlsl(I: TerrainMatInput, glowI: number): { pars: string; main: string } {
@@ -98,10 +98,13 @@ function groundGlsl(I: TerrainMatInput, glowI: number): { pars: string; main: st
       top *= mix(vec3(1.0), vec3(0.93, 0.90, 0.88), wall*(1.0-nat));
       gdC = gdM.y > 0.0 ? mix(0.5*(top + gdC2), top, smoothstep(0.0, fw, D)) : top;
       // painted tone patches, ridges picked out light, hollows and the feet of things cool
-      vec3 mac = landMacro(tLandNoise, vWPos.xz); gdC *= mix(vec3(1.0), mac, 0.35 + 0.65*nat); float ed = 0.012 + gdPx*0.012;
+      vec3 mac = landMacro(tLandNoise, vWPos.xz); gdC *= mix(vec3(1.0), mac, 0.20 + 0.40*nat); float ed = 0.012 + gdPx*0.012;
+      // wide patches of bluer and of yellower green
+      float gn = nat*clamp((gdC.g - max(gdC.r, gdC.b))*14.0, 0.0, 1.0), hp = texture2D(tLandNoise, vWPos.zx*0.023 + 0.61).g + (gdH-0.5)*0.05; gdC *= mix(vec3(1.0), vec3(0.80, 0.95, 1.14), gn*smoothstep(0.43 + ed, 0.43 - ed, hp)); gdC *= mix(vec3(1.0), vec3(1.20, 1.07, 0.92), gn*smoothstep(0.59 - ed, 0.59 + ed, hp));
       gdC *= mix(vec3(1.0), vec3(1.07, 1.05, 0.94), nat*smoothstep(0.60 - ed, 0.60 + ed, nz2.r + (gdH-0.5)*0.05)); gdC *= mix(vec3(1.0), vec3(0.90, 0.95, 0.98), nat*smoothstep(0.37 + ed, 0.37 - ed, nz2.r + (gdH-0.5)*0.05));
       float cv = ex.g*2.0-1.0 + (gdH-0.5)*0.10; gdC *= mix(vec3(1.0), vec3(1.12, 1.11, 1.06), nat*smoothstep(0.30, 0.36, cv)); gdC *= mix(vec3(1.0), vec3(0.88, 0.90, 0.96), nat*smoothstep(-0.30, -0.36, cv));
-      float ft = ex.b*mix(0.80, 1.0, smoothstep(0.25, 0.75, ex.r)) + (gdH-0.5)*0.09; gdC *= mix(vec3(0.74, 0.77, 0.88), vec3(1.0), 0.5*(smoothstep(0.62, 0.66, ft) + smoothstep(0.80, 0.86, ft)));`;
+      float ft = ex.b*mix(0.80, 1.0, smoothstep(0.25, 0.75, ex.r)) + (gdH-0.5)*0.09; gdC *= mix(vec3(0.74, 0.77, 0.88), vec3(1.0), 0.5*(smoothstep(0.62, 0.66, ft) + smoothstep(0.80, 0.86, ft)));
+      { float mx = max(gdC.r, max(gdC.g, gdC.b)); gdC += 0.10*mx*(1.0 - smoothstep(vec3(0.0), vec3(0.30*mx), gdC)); } /* never a burning colour: some of every pigment in every paint */`;
   return { pars, main };
 }
 const lift = (t: LayerName): string => layerRecipe(t).lift.toFixed(2);

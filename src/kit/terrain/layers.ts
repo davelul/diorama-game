@@ -82,8 +82,8 @@ const BARK = (n: string, seed: number, dark: string, base: string, light: string
   float w = 0.035*fbm(uv, 3, 2, ${seed + 5}); float a = abs(gna(vec2(uv.x + w, uv.y)*vec2(${n}), ivec2(${n}), ${seed})), b = gna(vec2(uv.x + w, uv.y)*vec2(${n}), ivec2(${n}), ${seed + 3}); c = ${base}; if (b > 0.16) c = ${light}; if (a < ${wid.toFixed(3)}) c = ${dark}; h = a < ${wid.toFixed(3)} ? 0.15 : 0.6; r = 0.95;`;
 
 export const LAYERS = {
-  grass: L(5.6, 0, 0.6, TURF(11, 'C(134.,186.,84.)', 'C(108.,164.,76.)', 'C(166.,208.,98.)', 10, 0.42), { lobe: 1.15 }),
-  dryGrass: L(5.6, 0, 0.6, TURF(211, 'C(204.,196.,112.)', 'C(178.,166.,92.)', 'C(230.,220.,142.)', 10, 0.42), { lobe: 1.15 }),
+  grass: L(5.6, 0, 0.6, TURF(11, 'C(138.,188.,98.)', 'C(112.,166.,92.)', 'C(170.,212.,116.)', 10, 0.42), { lobe: 1.15 }),
+  dryGrass: L(5.6, 0, 0.6, TURF(211, 'C(198.,194.,122.)', 'C(172.,166.,102.)', 'C(224.,218.,150.)', 10, 0.42), { lobe: 1.15 }),
   /** cushions: round lobes in three greens */
   moss: L(4.4, 1, 0.7, /* glsl */`
     vec4 v = vor(uv, 7, 0.85, 21), v2 = vor(uv + vec2(0.02, 0.035), 7, 0.85, 21); vec4 k = vor(uv, 17, 0.9, 27); c = C(122.,164.,72.); if (v.x > 0.52) c = C(96.,142.,66.); if (v2.x < 0.30) c = C(148.,186.,82.); if (k.x < 0.16 && k.z > 0.72) c = C(172.,204.,98.); h = 0.10 + 0.85*sat(1.05 - v.x); r = 0.96;`),

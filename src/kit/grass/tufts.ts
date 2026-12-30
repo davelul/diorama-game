@@ -32,10 +32,10 @@ export function tuft(k: Shape, rng: Rng, seg: 2 | 3 | 4): Tuft {
 /** an ear or spike: one flat leaf-shape, its left half in the light, its right half a tone darker, notched where there are grains */
 function ear(p: Pen, kind: Head, b: number[], rng: Rng): void {
   const half = (y0: number, y1: number, w: number, notch: number): void => { // three rows; the outline steps in and out for grains
-    const n = notch ? 3 : 2, foot = p.v(0, y0, 0.004, 1, b, 0.7, 1); for (const s of [-1, 1]) { const tone = s < 0 ? 0.95 : 0.40; let last = foot, mid = foot; for (let q = 1; q <= n; q++) { const t = q / (n + 1), x = s * w * Math.sin(Math.PI * Math.min(1, 0.22 + t * 0.62)) * (notch && q % 2 === 0 ? 1 - notch : 1), y = y0 + (y1 - y0) * t; const o = p.v(x, y, 0.004, 1, b, tone, 1), m = p.v(0, y - 0.02, 0.012, 1, b, tone, 1); if (last === foot) p.I.push(foot, o, m); else p.I.push(last, o, m, last, m, mid); last = o; mid = m; } const tip = p.v(0, y1, 0.004, 1, b, tone, 1); p.I.push(last, tip, mid); } };
+    const n = notch ? 4 : 2, foot = p.v(0, y0, 0.004, 1, b, 0.7, 1); for (const s of [-1, 1]) { const tone = s < 0 ? 0.95 : 0.40; let last = foot, mid = foot; for (let q = 1; q <= n; q++) { const t = q / (n + 1), x = s * w * Math.sin(Math.PI * Math.min(1, 0.22 + t * 0.62)) * (notch && q % 2 === 0 ? 1 - notch : 1), y = y0 + (y1 - y0) * t; const o = p.v(x, y, 0.004, 1, b, tone, 1), m = p.v(0, y - 0.02, 0.012, 1, b, tone, 1); if (last === foot) p.I.push(foot, o, m); else p.I.push(last, o, m, last, m, mid); last = o; mid = m; } const tip = p.v(0, y1, 0.004, 1, b, tone, 1); p.I.push(last, tip, mid); } };
   const awn = (x: number, y: number, x2: number, y2: number, w: number): void => { p.I.push(p.v(x - w, y, 0, 1, b, 0.9, 1), p.v(x + w, y, 0, 1, b, 0.9, 1), p.v(x2, y2, rng.range(-0.04, 0.04), 1, b, 1, 1)); };
-  if (kind === 'wheat') { half(-0.06, 0.34, 0.080, 0.22); awn(-0.03, 0.18, -0.11, 0.44, 0.012); awn(0.03, 0.18, 0.11, 0.44, 0.012); }
-  else if (kind === 'barley') { half(-0.05, 0.24, 0.062, 0); for (const s of [-1, 0, 1]) awn(s * 0.02, 0.12, s * 0.13, 0.52, 0.012); }
+  if (kind === 'wheat') { half(-0.10, 0.34, 0.056, 0.30); for (const s of [-1, 1]) awn(s * 0.02, 0.16, s * 0.10, 0.46, 0.011); }
+  else if (kind === 'barley') { half(-0.06, 0.24, 0.048, 0); for (const s of [-1, 0, 1]) awn(s * 0.02, 0.12, s * 0.13, 0.54, 0.012); }
   else if (kind === 'cattail') { half(-0.46, 0.02, 0.085, 0); awn(0, -0.02, 0, 0.20, 0.016); }
   else if (kind === 'seed') half(-0.05, 0.13, 0.036, 0);
   else if (kind === 'rice') half(-0.04, 0.20, 0.046, 0.2);

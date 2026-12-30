@@ -8,7 +8,7 @@ const paint = (body: string): string => /* glsl */`precision highp float; precis
 ${NOISE_GLSL}
 void layer(vec2 uv, inout vec3 c, inout float h, inout float r, inout float ao){ ${body} }
 void main(){ o0 = o1 = vec4(0.0); for (int i = 0; i < 4; i++){ vec2 o = vec2(float(i) - 1.5, i == 0 ? 0.5 : i == 1 ? -1.5 : i == 2 ? 1.5 : -0.5)*0.25; vec3 c = vec3(0.5); float h = 0.5, r = 0.9, ao = 1.0; layer(fract(vUv + o*uPx), c, h, r, ao); o0 += vec4(max(c, 0.0), clamp(h, 0.0, 1.0))*0.25; o1 += vec4(clamp(r, 0.04, 1.0), ao, 0.0, 1.0)*0.25; } }`;
-const PACK_A = /* glsl */`precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D t0; void main(){ vec4 a = texture(t0, vUv); o = vec4(sqrt(clamp(a.rgb, 0.0, 1.0)), a.a); }`;
+const PACK_A = /* glsl */`precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D t0; void main(){ vec4 a = texture(t0, vUv); float l = max(a.r, max(a.g, a.b)); /* the sun lifts every colour by a sixth: the recipes are written as seen, the paint lies that much lower */ a.rgb *= mix(0.76, 0.86, smoothstep(0.65, 0.95, l)); o = vec4(sqrt(clamp(a.rgb, 0.0, 1.0)), a.a); }`;
 const PACK_B = /* glsl */`precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D t0, t1; uniform float px, k;
 void main(){ float l = texture(t0, vUv-vec2(px,0)).a, r = texture(t0, vUv+vec2(px,0)).a, d = texture(t0, vUv-vec2(0,px)).a, u = texture(t0, vUv+vec2(0,px)).a, h = texture(t0, vUv).a;
   vec3 n = normalize(vec3((l-r)*k, (d-u)*k, 1.0)); float s = 0.0; for (int i = 0; i < 12; i++){ float a = float(i)*2.39996; float q = (1.5+float(i)*0.9)*px*(1.0/(px*512.0)); s += max(0.0, texture(t0, vUv+vec2(cos(a), sin(a))*q).a - h); }
