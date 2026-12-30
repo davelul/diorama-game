@@ -54,7 +54,7 @@ export function gateColliders(plans: readonly GatePlan[]): Collider[] {
   const out: Collider[] = [];
   for (const g of plans) {
     const sx = Math.sin(g.heading), sz = Math.cos(g.heading);
-    if (g.air) { if (g.style !== 'cloud' && g.style !== 'loft' && g.depth > 0.5) out.push({ c: [g.x - sx * 0.8, g.z - sz * 0.8], r: g.style === 'wreck' || g.style === 'hollow' ? 1.0 : 0.45 }); continue; }
+    if (g.air) { if (g.style !== 'cloud' && g.depth > 0.5 && (g.style !== 'loft' || g.y - g.ground < 3)) out.push({ c: [g.x - sx * 0.8, g.z - sz * 0.8], r: g.style === 'wreck' || g.style === 'hollow' ? 1.0 : g.style === 'loft' ? 0.35 : 0.45 }); continue; }
     const l = Math.max(0.6, g.depth - 0.35); out.push({ c: [g.x - sx * (0.35 + l / 2), g.z - sz * (0.35 + l / 2)], h: [g.w / 2 + (WALL[g.style] ?? 0.7), l / 2], rot: g.heading });
   }
   return out;
