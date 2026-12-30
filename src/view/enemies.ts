@@ -22,6 +22,10 @@ const PHASES: Partial<Record<EnemyId, number[]>> = { spider: [0.6, 0.28], centip
 const CALM = 0.42, FLASH = 0.055, STAGGER = 0.30;
 const seedOf = (id: number): number => { let n = Math.imul(id ^ 0x5bd1e995, 0x27d4eb2d); n = Math.imul(n ^ (n >>> 15), 0x85ebca6b); return ((n ^ (n >>> 13)) >>> 0) / 4294967296; };
 
+// shared by all pests of one frame, so that nothing is allocated per pest: the flags looked at and the time step
+let F = 0, KD = 0;
+const on = (bit: number): number => (F & bit ? 1 : 0), to = (now: number, goal: number, r = 9): number => now + (goal - now) * (1 - Math.exp(-r * KD));
+
 export interface EnemiesView extends ViewSystem { /** for tests: posed bone texels this frame and the eased state per id */ debug: { readonly data: Float32Array; readonly used: number; view(id: number): PestView | undefined } }
 export function createEnemies(ctx: ViewCtx): EnemiesView {
   const crowd = new Crowd(new Rig()), ground = new Ground(), marks = new Marks(), ice = new Ice(), scene = ctx.engine.scene;
@@ -36,12 +40,11 @@ export function createEnemies(ctx: ViewCtx): EnemiesView {
   const make = (id: number, type: EnemyId): PestView => { const v = pool.pop() ?? new PestView(); Object.assign(v, FRESH); v.id = id; v.type = type; v.model = pestModel(type); v.seed = seedOf(id); v.mem = null; v.fresh = true; v.clock = v.seed * 40; v.deathDir = v.seed > 0.5 ? 1 : -1; views.set(id, v); return v; };
 
   function sync(v: PestView, e: Enemy, c: ViewCtx, dt: number): void {
-    const a = c.alpha, f = e.flags, m = v.model, k = v.fresh ? 1e3 : 1, boss = BOSS.has(e.type), x = e.px + (e.x - e.px) * a, z = e.pz + (e.z - e.pz) * a, on = (bit: number): number => (f & bit ? 1 : 0);
+    const a = c.alpha, f = e.flags, m = v.model, k = v.fresh ? 1e3 : 1, boss = BOSS.has(e.type), x = e.px + (e.x - e.px) * a, z = e.pz + (e.z - e.pz) * a; F = f; KD = k * dt;
     v.age = Math.max(0, c.now - e.bornT); v.scale = e.scale * pestScale(e.type); v.hp = e.hp / Math.max(1, e.maxHp);
     v.speed = e.speed; const moved = Math.hypot(e.x - e.px, e.z - e.pz) / TICK; v.run = damp(v.run, clamp01(moved / 1.2), 9 * k, dt); v.walk = e.walk - e.speed * TICK * (1 - a);
     v.s = e.s - e.speed * TICK * (1 - a); v.lane = e.lane; v.road = roads[e.path] ?? null; v.gate = gateIndex(!!m.flying, e.path, v.s, e.type === 'centipede' ? 10 : m.half * v.scale); if (v.gate) v.age = Math.max(v.age, 1); // through a gate nobody grows out of the ground
     const yaw = lerpAngle(e.pdir, e.dir, a), ny = v.fresh ? yaw : lerpAngle(v.yaw, yaw, 1 - Math.exp(-14 * dt)); v.turn = dt > 1e-4 ? damp(v.turn, clamp(wrapAngle(ny - v.yaw) / dt, -6, 6), 8, dt) : v.turn; v.yaw = ny;
-    const to = (now: number, goal: number, r = 9): number => now + (goal - now) * (1 - Math.exp(-r * k * dt));
     v.frozen = to(v.frozen, on(EF.FROZEN), f & EF.FROZEN ? 22 : 10); v.slow = to(v.slow, on(EF.SLOWED)); v.frost = Math.max(v.frozen, 0.42 * v.slow); v.burn = to(v.burn, on(EF.BURNING), 7); v.poison = to(v.poison, on(EF.POISONED), 6); v.sleep = to(v.sleep, on(EF.ASLEEP), 5); v.stun = to(v.stun, on(EF.STUNNED)); v.dazzle = to(v.dazzle, on(EF.DAZZLED), 5); v.hurry = to(v.hurry, on(EF.HURRY), 4); v.loot = to(v.loot, on(EF.LOADED), 8);
     v.shield = v.type === 'larva' ? clamp01(e.shield / Math.max(1, e.maxShield)) : e.maxShield > 0 ? damp(v.shield, e.shield > 0 ? 0.35 + 0.65 * clamp01(e.shield / e.maxShield) : 0, 8 * k, dt) : on(EF.SHIELDED);
     v.elite = on(EF.ELITE); v.stitch = to(v.stitch, on(EF.STITCHED)); v.brittle = to(v.brittle, on(EF.BRITTLE)); v.confuse = to(v.confuse, on(EF.CONFUSED)); v.attack = to(v.attack, e.act === 'jam' ? 0 : Math.max(on(EF.ATTACKING), e.act === 'chew' ? 1 : 0), 12); v.curl = to(v.curl, on(EF.ROLLING), 8); v.burrow = to(v.burrow, on(EF.BURROWED), 5); v.heal = to(v.heal, on(EF.HEALING), 6);
@@ -95,6 +98,9 @@ export function createEnemies(ctx: ViewCtx): EnemiesView {
     if (v.elite > 0.5) marks.add(MK.glint, v.x, mid + 0.1, v.z, girth * 1.35, seen, v.seed, girth); if (v.heal > 0.1) marks.add(MK.heal, v.x, mid + 0.2, v.z, girth * 1.0, v.heal, v.seed, girth);
   }
 
+  let now = ctx, step = 0;
+  /** those the sim no longer knows: play their exit, then keep the view for the next one */
+  const reap = (v: PestView, id: number): void => { if (v.seen === frame || (v.death >= 0 ? dying(v, now, step) : leaving(v, step))) return; views.delete(id); if (pool.length < 256) pool.push(v); };
   return {
     update(c) {
       frame++; const dt = clamp(c.now - last, 0, 0.12); last = c.now; env.time = c.now; env.ground = c.y;
@@ -104,7 +110,7 @@ export function createEnemies(ctx: ViewCtx): EnemiesView {
         let v = views.get(e.id); if (!v || v.type !== e.type) v = make(e.id, e.type); if (v.death >= 0) continue; v.stage = 0; sync(v, e, c, dt); v.seen = frame; if (e.flags & EF.INSIDE && !v.gate) continue; // deep in the dark: gates-emerge hides what is behind the mouth
         crowd.add(v, env); dress(v, e); shade(v);
       }
-      for (const [id, v] of views) if (v.seen !== frame) { if (v.death >= 0 ? !dying(v, c, dt) : !leaving(v, dt)) { views.delete(id); if (pool.length < 256) pool.push(v); } }
+      now = c; step = dt; views.forEach(reap);
       for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; if (p.wait > 0) { p.wait -= dt; continue; } p.t += dt; if (p.t >= p.dur) { spare.push(p); puffs[i] = puffs[puffs.length - 1]; puffs.pop(); continue; } marks.add(MK.puff, p.x, p.y + p.t * 0.5, p.z, p.r * 1.3, 1, p.seed, p.r * 0.6, p.c[0], p.c[1], p.c[2], p.t / p.dur); }
       crowd.end(); ground.end(); marks.end(); ice.end();
     },
