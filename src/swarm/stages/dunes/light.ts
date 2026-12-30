@@ -18,7 +18,7 @@ export const NIGHT: AtmoKey[] = [
   // rose over the bones
   atmo(PRESET.dawn, 0.89, { sunAz: 76, sunEl: 17, sunColor: '#f6b0b0', sunI: 3.2, skyTop: '#3c62b4', skyMid: '#96a0dc', skyLow: '#f6b8b4', skyI: 1.45, bounce: '#72607c', exposure: 1.14, night: 0.5, clouds: 0, fog: { color: '#f0d0dc', density: 0.0055, y: 0, h: 3.4 } }),
   // sunrise: apricot
-  atmo(PRESET.dawn, 1, { sunAz: 78, sunEl: 21, sunColor: '#ffcc9e', sunI: 5.2, skyTop: '#4674c4', skyMid: '#a6b2e2', skyLow: '#ffd2b8', skyI: 1.2, bounce: '#8a6c5c', exposure: 1.0, night: 0.05, clouds: 0, fog: { color: '#ffeadc', density: 0.005, y: 0, h: 3.2, rays: 1 } }),
+  atmo(PRESET.dawn, 1, { sunAz: 78, sunEl: 21, sunColor: '#ffdcc0', sunI: 4.7, skyTop: '#4674c4', skyMid: '#a6b2e2', skyLow: '#fcd8cc', skyI: 1.3, bounce: '#7c6a70', exposure: 1.0, night: 0.05, clouds: 0, fog: { color: '#ffeadc', density: 0.005, y: 0, h: 3.2, rays: 1 } }),
 ];
 /** how strongly the ridges give back the heat of the day, 0..1 */
 export const ember = (day: number): number => 0.4 * smooth(0.03, 0.12, day) * (1 - smooth(0.16, 0.3, day));

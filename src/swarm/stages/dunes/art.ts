@@ -38,8 +38,8 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const plants = green(engine, def, rng.fork('green'), T); group.add(plants.group, plants.tall); lap('green');
   const plinth = buildPlinth(engine, def, { strata: [{ tex: 'sand', thick: 0.55, color: '#e3b27c', out: 0.02 }, { tex: 'sandstone', thick: 0.9, color: '#dc9a78', flat: 0.8, out: 0.05 }, { tex: 'sandstone', thick: 0.45, color: '#f2dcba', flat: 0.9, out: -0.04 }, { tex: 'sandstone', thick: 0.8, color: '#ab5d4a', flat: 1, out: 0.06 }, { tex: 'sandstone', flat: 1, color: '#dcab7c', out: 0.08 }], wood: 'walnut', metal: 'brass' }); plinth.group.traverse((o) => { if (o.parent?.name === 'embeds') o.castShadow = false; }); group.add(plinth.group);
   const chart = new Chart(plinth.tableY + 0.02); group.add(chart.group); lap('plinth, chart');
-  const drift = new Spindrift(), walls = new SandWalls(engine); group.add(drift.mesh); const dusk = new Dusk(engine).add(group); group.add(walls.mesh); for (const p of fires) group.add(new Motes(engine, { kind: 'embers', count: 14, from: p, jitter: 0.25, vel: [0.1, 1.5, 0.1], spread: 0.35, life: 1.9, size: 0.035, color: '#ffb060' }).object);
-  const see = seeThrough(plants.tall, engine); T.settle(group); cutGround(T); const seen = new InView().add(group); lap('all'); console.info('[v] dunes', took.join(' · '));
+  const drift = new Spindrift(), walls = new SandWalls(engine); group.add(drift.mesh); const see = seeThrough(plants.tall, engine), dusk = new Dusk(engine).add(group); group.add(walls.mesh); for (const p of fires) group.add(new Motes(engine, { kind: 'embers', count: 14, from: p, jitter: 0.25, vel: [0.1, 1.5, 0.1], spread: 0.35, life: 1.9, size: 0.035, color: '#ffb060' }).object);
+  T.settle(group); cutGround(T); const seen = new InView().add(group); lap('all'); console.info('[v] dunes', took.join(' · '));
   let blow = 0.45;
   return {
     group, atmosphere: NIGHT, wind: { dir: WIND_DEG, strength: 0.6, gust: 0.55 },
