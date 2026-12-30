@@ -11,9 +11,10 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), VIO = new THREE.Color(
 const GL = glassS('#d8f0e6', 0, 0.55), WHITE = porcelain('#f4efe6');
 /** foil-lined jar, base at origin; ball height returned */
 function jar(b: Mod, r: number, h: number, F: Surf, ball: number, stem: number, lid: Surf = M.mahogany): number {
-  b.lathe(F, [[0, 0], [r * 1.012, 0], [r * 1.02, 0.05], [r * 1.02, h * 0.55], [r * 1.0, h * 0.565]], 0, 0, 0, { b: 0.015, seg: 30 }); b.torus(M.copper, r * 1.03, r * 0.035, 0, h * 0.5, 0, { seg: 30 }); b.lathe(F, [[r * 0.93, h * 0.5], [r * 0.93, h * 0.68], [r * 0.9, h * 0.68]], 0, 0, 0, { b: 0, seg: 26 }); b.lathe(F, [[r * 0.9, h * 0.68], [r * 0.9, h * 0.5]], 0, 0, 0, { b: 0, seg: 26 });
-  b.glass(() => b.lathe(GL, turned([[r, h * 0.5], [r, h * 0.8], [r * 0.93, h * 0.92], [r * 0.74, h * 0.985], [r * 0.72, h * 1.04], [r * 0.8, h * 1.07]], 4), 0, 0, 0, { b: 0, seg: 32 }));
-  b.lathe(lid, turned([[0, h * 1.0], [r * 0.7, h * 1.0], [r * 0.86, h * 1.06], [r * 0.84, h * 1.12], [r * 0.5, h * 1.16], [r * 0.22, h * 1.24], [0, h * 1.25]], 3), 0, 0, 0, { b: 0, seg: 26 }); const y = h * 1.24 + stem + ball * 0.9; b.lathe(M.brass, [[0, h * 0.62], [r * 0.055 + 0.012, h * 0.62], [r * 0.055 + 0.012, y], [0, y]], 0, 0, 0, { b: 0 }); b.ball(M.brass, ball, 0, y, 0); chain(b, M.brass, [0, h * 0.64, 0], [r * 0.2, h * 0.28, 0], 0.02, 5, 0.035); return y;
+  const Q = r < 0.4 ? 16 : 30, T = r < 0.4 ? 2 : 4;
+  b.lathe(F, [[0, 0], [r * 1.012, 0], [r * 1.02, 0.05], [r * 1.02, h * 0.55], [r * 1.0, h * 0.565]], 0, 0, 0, { b: r < 0.4 ? 0 : 0.015, seg: Q }); b.torus(M.copper, r * 1.03, r * 0.035, 0, h * 0.5, 0, { seg: Q }); b.lathe(F, [[r * 0.93, h * 0.5], [r * 0.93, h * 0.68], [r * 0.9, h * 0.68]], 0, 0, 0, { b: 0, seg: Q - 2 }); b.lathe(F, [[r * 0.9, h * 0.68], [r * 0.9, h * 0.5]], 0, 0, 0, { b: 0, seg: Q - 2 });
+  b.glass(() => b.lathe(GL, turned([[r, h * 0.5], [r, h * 0.8], [r * 0.93, h * 0.92], [r * 0.74, h * 0.985], [r * 0.72, h * 1.04], [r * 0.8, h * 1.07]], T), 0, 0, 0, { b: 0, seg: Q + 2 }));
+  b.lathe(lid, turned([[0, h * 1.0], [r * 0.7, h * 1.0], [r * 0.86, h * 1.06], [r * 0.84, h * 1.12], [r * 0.5, h * 1.16], [r * 0.22, h * 1.24], [0, h * 1.25]], T - 1), 0, 0, 0, { b: 0, seg: Q - 2 }); const y = h * 1.24 + stem + ball * 0.9; b.lathe(M.brass, [[0, h * 0.62], [r * 0.055 + 0.012, h * 0.62], [r * 0.055 + 0.012, y], [0, y]], 0, 0, 0, { b: 0 }); b.ball(M.brass, ball, 0, y, 0); chain(b, M.brass, [0, h * 0.64, 0], [r * 0.2, h * 0.28, 0], 0.02, 5, 0.035); return y;
 }
 function insulator(b: Mod, r: number, h: number, n: number): void { for (let i = 0; i < n; i++) b.lathe(WHITE, turned([[r * 0.45, 0], [r, h * 0.12], [r * 0.95, h * 0.34], [r * 0.45, h * 0.8]], 2), 0, i * h * 0.8, 0, { b: 0, seg: 16 }); }
 

@@ -55,7 +55,7 @@ class TowerView {
     const work = c.state.speed === 0 ? 0 : 1; f.t = c.engine.time; f.dt = dt; f.tower = t; f.night = c.engine.night; f.shot = Math.max(0, now - t.shotT); f.period = Math.max(0.05, t.period / Math.max(0.2, t.boost));
     f.dis = damp(f.dis, t.disabledT > 0 ? 1 : 0, t.disabledT > 0 ? 9 : 5, dt); if (f.dis < 0.002) f.dis = 0; f.boost = damp(f.boost, t.boost, 5, dt); f.ramp = damp(f.ramp, t.ramp, 10, dt); f.spin += dt * work * f.boost * (1 - f.dis);
     this.aim += wrap(t.aim - this.yaw - this.aim) * (1 - Math.exp(-16 * dt)); f.aim = wrap(this.aim); f.pitch = damp(f.pitch, t.pitch, 14, dt);
-    const hp = t.hp / Math.max(1, t.maxHp); if (hp < this.hp - 1e-4) this.chewT = now; this.hp = hp; f.hp = damp(f.hp, hp, 12, dt); f.chew = now - this.chewT; f.event = now - this.eventT;
+    const hp = t.hp / Math.max(1, t.maxHp); if (hp < this.hp - 1e-4 && now - this.chewT > 0.32) this.chewT = now; this.hp = hp; f.hp = damp(f.hp, hp, 12, dt); f.chew = now - this.chewT; f.event = now - this.eventT;
     this.wealth = 1 - Math.exp(-(t.invested * 0.6 + this.earned) / 320); f.wealth = damp(f.wealth, this.wealth, 2, dt);
     f.nt = 0; if (t.type === 'lens') for (const id of t.beams) { const e = byId.get(id); if (!e || f.nt >= 3) continue; const k = c.alpha, x = e.px + (e.x - e.px) * k, z = e.pz + (e.z - e.pz) * k; f.targets[f.nt++].set(x, c.y(x, z) + Math.max(0, e.alt) + 0.45 * e.scale, z); if (this.v === 5) break; }
     const age = now - this.built; r.age = age < 2.2 ? Math.max(0, age) : 99; const D = r.data; D.dis = f.dis; D.boost = clamp01((f.boost - 1) * 1.6); D.heat = f.ramp; D.swirl = f.spin; D.flash = damp(D.flash, 0, 7, dt); D.hurt = 0; D.charge = 0; D.hover = damp(D.hover, hover, 12, dt);

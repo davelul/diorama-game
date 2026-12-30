@@ -22,7 +22,7 @@ export function match(b: Mod, a: V3, e: V3, w = 0.13, roll = 0, burnt = false): 
 export const lath = (b: Mod, a: V3, e: V3, w = 0.1, d = 0.05, S: Surf = M.birch, roll = 0): void => { b.stick(S, w, a, e, { d, roll }); };
 /** thread wound tightly round a joint */
 export function lash(b: Mod, S: Surf, p: V3, axis: V3, R: number, w: number): void {
-  const e: V3 = [p[0] + axis[0], p[1] + axis[1], p[2] + axis[2]]; b.span(p, e, () => { b.lathe(S, [[R * 0.7, -w / 2], [R * 1.02, -w / 2], [R * 1.12, -w * 0.2], [R * 1.12, w * 0.2], [R * 1.02, w / 2], [R * 0.7, w / 2]], 0, 0, 0, { seg: 10, b: 0.01 }); });
+  const e: V3 = [p[0] + axis[0], p[1] + axis[1], p[2] + axis[2]]; b.span(p, e, () => { b.lathe(S, [[R * 0.7, -w / 2], [R * 1.02, -w / 2], [R * 1.12, -w * 0.2], [R * 1.12, w * 0.2], [R * 1.02, w / 2], [R * 0.7, w / 2]], 0, 0, 0, { seg: 9, b: 0 }); });
 }
 /** dressmaker's pin, tip at a, pearl at e */
 export function pin(b: Mod, a: V3, e: V3, H: Surf, r = 0.022, hr = 0.085): void { b.span(a, e, (l) => { b.lathe(M.steel, [[0, 0], [r, Math.min(0.3, l * 0.3)], [r, l], [0, l]], 0, 0, 0, { seg: 6, b: 0 }); b.ball(H, hr, 0, l + hr * 0.6, 0, { seg: 10 }); }); }
@@ -33,7 +33,7 @@ export function reel(b: Mod, y: number, r: number, h: number, W: Surf, wd: Surf 
 }
 /** sewing button lying flat, centre of base at 0,0,0 */
 export function button(b: Mod, S: Surf, r: number, holes = 4, th: Surf | null = null): void {
-  const t = r * 0.26; b.lathe(S, [[0, 0], [r * 0.9, 0], [r, t * 0.45], [r * 0.95, t], [r * 0.78, t], [r * 0.66, t * 0.68], [0, t * 0.62]], 0, 0, 0, { b: r * 0.04, seg: r < 0.2 ? 14 : 20 });
+  const t = r * 0.26; b.lathe(S, [[0, 0], [r * 0.9, 0], [r, t * 0.45], [r * 0.95, t], [r * 0.78, t], [r * 0.66, t * 0.68], [0, t * 0.62]], 0, 0, 0, { b: r < 0.24 ? 0 : r * 0.04, seg: r < 0.2 ? 12 : r < 0.3 ? 16 : 20 });
   for (let i = 0; i < holes; i++) { const a = (i / holes) * TAU + Math.PI / 4; b.cyl(M.black, r * 0.11, r * 0.11, t * 0.1, Math.cos(a) * r * 0.27, t * 0.62, Math.sin(a) * r * 0.27, { seg: 7, b: 0 }); }
   if (th && holes === 4) for (const s of [1, -1]) b.rod(th, r * 0.055, [-r * 0.27 * 0.72, t * 0.78, -r * 0.27 * 0.72 * s], [r * 0.27 * 0.72, t * 0.78, r * 0.27 * 0.72 * s]);
 }
@@ -67,7 +67,7 @@ export function plinth(b: Mod, S: Surf, r: number, h: number, y = 0, o: { band?:
   if (o.foot) for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + Math.PI / 4; b.ball(o.foot, r * 0.12, Math.sin(a) * r * 0.82, y, Math.cos(a) * r * 0.82); }
 }
 /** curved chain of links from a to e */
-export function chain(b: Mod, S: Surf, a: V3, e: V3, sag: number, n: number, r = 0.05): void { const P = (t: number): V3 => [a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t - Math.sin(t * Math.PI) * sag, a[2] + (e[2] - a[2]) * t]; for (let i = 0; i < n; i++) b.span(P(i / n), P((i + 1) / n), (l) => b.at([0, l / 2, 0], () => b.torus(S, r, r * 0.32, 0, 0, 0, { seg: 8 }), [Math.PI / 2, 0, 0], [1, 1, (l * 0.78) / r]), i % 2 ? Math.PI / 2 : 0); }
+export function chain(b: Mod, S: Surf, a: V3, e: V3, sag: number, n: number, r = 0.05): void { const P = (t: number): V3 => [a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t - Math.sin(t * Math.PI) * sag, a[2] + (e[2] - a[2]) * t]; for (let i = 0; i < n; i++) b.span(P(i / n), P((i + 1) / n), (l) => b.at([0, l / 2, 0], () => b.torus(S, r, r * 0.32, 0, 0, 0, { seg: 7 }), [Math.PI / 2, 0, 0], [1, 1, (l * 0.78) / r]), i % 2 ? Math.PI / 2 : 0); }
 /** tiny filament bulb hanging from y=0 */
 export function bulb(b: Mod, r = 0.09): void { b.cyl(M.brass, r * 0.6, r * 0.6, r * 0.8, 0, -r * 0.8, 0); b.ball(M.bulb, [r, r * 1.2, r], 0, -r * 1.9, 0); }
 /** alphabet block */

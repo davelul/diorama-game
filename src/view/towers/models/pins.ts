@@ -15,16 +15,16 @@ function cross(b: Mod, x: number, c: number, L: number, spread: number, k: numbe
 function needle(b: Mod, y: number, w: number, S: Surf, r: number, z = 0): void { b.span([-w, y, z], [w, y, z], (l) => { b.lathe(S, [[0, 0], [r, 0.16], [r, l], [0, l]], 0, 0, 0, { b: 0.005, seg: 10 }); b.lathe(paint('#b8302a', 0.8, 0.3), [[0, l - 0.06], [r * 2.6, l - 0.05], [r * 2.8, l + 0.04], [r * 1.2, l + 0.12], [0, l + 0.13]], 0, 0, 0, { b: 0.012, seg: 14 }); }); }
 function cork(b: Mod, x: number, r: number, h: number): void { b.at([x, 0, 0], () => { b.lathe(M.cork, [[0, 0], [r, 0], [r * 0.84, h], [0, h]], 0, 0, 0, { b: 0.03, seg: 20 }); b.torus(M.thRed, r * 0.94, 0.022, 0, h * 0.42, 0, { seg: 20 }); b.torus(M.thRed, r * 0.93, 0.022, 0, h * 0.5, 0, { seg: 20 }); }); }
 /** hook-and-eye chain between two points */
-function eyes(b: Mod, a: V3, e: V3, n: number, sag: number): void { for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; b.at([a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t - Math.sin(t * Math.PI) * sag, a[2] + (e[2] - a[2]) * t], () => b.torus(M.black, 0.075, 0.018, 0, 0, 0, { seg: 10 }), [i % 2 ? 0.3 : 1.4, 0, 0.2]); } }
+function eyes(b: Mod, a: V3, e: V3, n: number, sag: number): void { for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; b.at([a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t - Math.sin(t * Math.PI) * sag, a[2] + (e[2] - a[2]) * t], () => b.torus(M.black, 0.075, 0.018, 0, 0, 0, { seg: 8 }), [i % 2 ? 0.3 : 1.4, 0, 0.2]); } }
 /** giant safety pin standing on its spring, clasp at the top; `open` swings the sharp arm out of the clasp */
 function safety(b: Mod, h: number, S: Surf, open: number): void {
   const R = 0.14, w = 0.04; b.at([0, R + 0.02, 0], () => {
-    b.at([0, 0, 0], () => { for (let i = -1; i <= 1; i++) b.torus(S, R, w, 0, i * 0.072, 0, { seg: 16 }); }, [Math.PI / 2, 0, 0]); b.tube(S, w, [[-R, 0, 0.07], [-R * 1.3, h * 0.4, 0.03], [-0.17, h * 0.86, 0]], { n: 6 });
+    b.at([0, 0, 0], () => { for (let i = -1; i <= 1; i++) b.torus(S, R, w, 0, i * 0.072, 0, { seg: 13 }); }, [Math.PI / 2, 0, 0]); b.tube(S, w, [[-R, 0, 0.07], [-R * 1.3, h * 0.4, 0.03], [-0.17, h * 0.86, 0]], { n: 6 });
     b.tube(S, (t) => w * (open > 0.01 && t > 0.82 ? (1 - t) * 5 + 0.1 : 1), [[R, 0, -0.07], [R * 1.3 + open * 0.22, h * 0.42, -0.03], [0.17 + open * 0.62, h * (open > 0.01 ? 0.95 : 0.86), 0.0]], { n: 9 });
     b.at([0, h * 0.78, 0], () => { const W = 0.265, o: V2[] = [[-W, 0.03], [-W + 0.04, -0.01], [-0.07, -0.01], [-0.03, 0.045], [0.03, 0.045], [0.07, -0.01], [W - 0.04, -0.01], [W, 0.03]]; for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI; o.push([Math.cos(a) * W, 0.17 + Math.sin(a) * 0.17]); } b.ext(S, o, 0.17, { b: 0.04 }); b.at([0, 0.17, 0.082], () => b.ext(S, [[-0.15, -0.035], [0.15, -0.035], [0.17, 0], [0.15, 0.035], [-0.15, 0.035], [-0.17, 0]], 0.03, { b: 0.01 })); });
   });
 }
-function rose(b: Mod, S: Surf, r: number): void { b.ball(S, [r * 0.5, r * 0.55, r * 0.5], 0, r * 0.35, 0, { seg: 8 }); for (let k = 0; k < 2; k++) for (let i = 0; i < 5; i++) b.at([0, 0, 0], () => b.sheet(S, 4, 3, (u, w) => { const x = (u - 0.5) * 2, q = r * (0.55 + 0.45 * k); return [x * q * 0.72 * Math.sin(w * 1.9 + 0.35), r * (0.1 + w * (0.95 - k * 0.35)), q * (0.35 + 0.65 * w) * (1 - 0.32 * x * x)]; }), [0, ((i + k * 0.5) / 5) * TAU, 0]); }
+function rose(b: Mod, S: Surf, r: number): void { b.ball(S, [r * 0.5, r * 0.55, r * 0.5], 0, r * 0.35, 0, { seg: 8 }); for (let k = 0; k < 2; k++) for (let i = 0; i < 5; i++) b.at([0, 0, 0], () => b.sheet(S, 3, 2, (u, w) => { const x = (u - 0.5) * 2, q = r * (0.55 + 0.45 * k); return [x * q * 0.72 * Math.sin(w * 1.9 + 0.35), r * (0.1 + w * (0.95 - k * 0.35)), q * (0.35 + 0.65 * w) * (1 - 0.32 * x * x)]; }), [0, ((i + k * 0.5) / 5) * TAU, 0]); }
 
 /** pieces work loose as hp falls: each joint pN has its own breaking point */
 function battered(r: Rig, f: Frame, n: number, mode: 0 | 1 = 0): void {

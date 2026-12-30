@@ -4,7 +4,7 @@ import { LAYER } from '@/render/shared';
 import type { Branch, Tower, TowerId } from '@/sim/types';
 import { Mod, type Anchor, type JointDef } from './mod';
 import { uberMaterial } from './surf';
-import { glassMaterial } from './glass';
+import { glassFov, glassMaterial } from './glass';
 import type { TowerFx } from './fx';
 import { MODELS } from './models';
 
@@ -52,7 +52,7 @@ export class Rig {
     const sk = new RigSkeleton(this.tex, this.buf);
     const mk = (g: THREE.BufferGeometry, m: THREE.Material): THREE.SkinnedMesh => { const s = new THREE.SkinnedMesh(g, m); s.bindMode = THREE.DetachedBindMode; s.skeleton = sk; s.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, d.height * 0.5, 0), d.height * 0.62 + 1.6); s.matrixAutoUpdate = false; this.root.add(s); return s; };
     this.solid = mk(d.solid, uberMaterial()); this.solid.castShadow = this.solid.receiveShadow = shadows; const cast = d.solid.userData.casts as number | undefined; if (cast) { this.solid.onBeforeShadow = (_r, _o, _c, _s, g) => g.setDrawRange(0, cast); this.solid.onAfterShadow = (_r, _o, _c, _s, g) => g.setDrawRange(0, Infinity); } // loose snow casts none
-    if (d.glass) { this.glass = mk(d.glass, glassMaterial()); this.glass.layers.set(LAYER.REFRACT); this.glass.renderOrder = 2; }
+    if (d.glass) { this.glass = mk(d.glass, glassMaterial()); this.glass.layers.set(LAYER.REFRACT); this.glass.renderOrder = 2; this.glass.onBeforeRender = (_r, _s, cam) => glassFov(cam as THREE.PerspectiveCamera); }
   }
   has(name: string): boolean { return this.names.has(name); }
   j(name: string): Pose { const i = this.names.get(name); return i === undefined ? NOP : this.poses[i]; }
