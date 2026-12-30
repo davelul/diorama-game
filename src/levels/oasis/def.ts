@@ -1,7 +1,7 @@
 /** 7 · The Oasis / Oasen — gameplay half. The land itself lives in land.ts. */
 import type { Collider, LevelDef } from '../types';
 import { CAMPAIGN } from '@/content/rosters';
-import { BOUNDS, CAMELS, COIN, DOVECOTE, FACADE, FIRE, HOUSES, ISLET, LAMP, PALMS, STALLS, WATER_Y, blocked, height, paths, plots } from './land';
+import { AIR, BOUNDS, CAMELS, COIN, DOVECOTE, FACADE, FIRE, HOUSES, ISLET, LAMP, PALMS, STALLS, WATER_Y, blocked, height, paths, plots } from './land';
 
 const colliders: Collider[] = [
   { c: [DOVECOTE.x, DOVECOTE.z], r: DOVECOTE.r },
@@ -23,8 +23,8 @@ export const def: LevelDef = {
   },
   bounds: BOUNDS, height, waterY: WATER_Y, blocked, colliders, paths,
   airPaths: [
-    { pts: [[30.5, -8], [21, -7.5], [12, -8.5], [LAMP.x, LAMP.z]], width: 4 },                    // over the dunes and the flat roofs
-    { pts: [[-30.5, 14], [-18, 12], [-8.5, 3], [-2, -7], [LAMP.x, LAMP.z]], width: 4 },            // over the water, between the palms
+    { pts: [...AIR[0].pts, [24.2, 0.6], [18.6, 3.6], [12.4, 0.6], [9.0, -7.4], [LAMP.x, LAMP.z]], width: 4, gate: { s: AIR[0].s, style: 'loft', w: 1.4, h: 1.4, y: AIR[0].y } },        // from the roof of the house the dune is eating, over the flat roofs
+    { pts: [...AIR[1].pts, [-20.4, 16.8], [-12.6, 13.6], [-6.8, 4], [-1.6, -7], [LAMP.x, LAMP.z]], width: 4, gate: { s: AIR[1].s, style: 'loft', w: 1.4, h: 1.4, y: AIR[1].y } },     // over the water, between the palms
   ],
   plots, lamp: LAMP, spawn: { x: 0.9, z: 4.7 },
   mechs: [{

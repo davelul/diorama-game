@@ -13,12 +13,22 @@ export const WIND_DEG = -53, WIND: P2 = [Math.sin((WIND_DEG * Math.PI) / 180), M
 /** all three roads share this last stretch: bazaar → pool → cliff court → dovecote */
 const HOME: P2[] = [[4, 4], [-4, 4.9], [-11.4, 3.2], [-16.4, -1.8], [-15.2, -7.8], [-8.6, -10.6], [-1.4, -10.4], [3.4, -12.2]];
 const HUB: P2 = [11, 4.6];
+/** where they come out: `at` = threshold, `out` = the way out (degrees, 0 = toward the camera), `s` = how far in they start */
+const mouth = (at: P2, deg: number, s: number, on: number): { at: P2; out: P2; deg: number; s: number; pts: P2[] } => { const a = (deg * Math.PI) / 180, out: P2 = [Math.sin(a), Math.cos(a)]; return { at, out, deg, s, pts: [[at[0] - out[0] * s, at[1] - out[1] * s], [at[0] + out[0] * on, at[1] + out[1] * on]] }; };
+export const MOUTHS = [
+  mouth([26.2, -17.0], -46, 3.4, 1.4),      // a gallery through the ridge; the great dune is closing it from behind
+  mouth([26.3, 6.9], -50, 3.4, 1.2),        // an oil jar the size of a house, where the last caravan let it roll
+  mouth([1.9, 15.4], 14, 3.0, 1.2),         // the cellar over the old water tunnel, in the middle of the market
+];
+/** the two in the air: pigeon towers with new tenants. y = middle of the opening */
+export const AIR = [{ ...mouth([26.85, -3.3], -26, 3, 1), y: 5.75 }, { ...mouth([-27.0, 12.6], 40, 3, 1), y: 4.7 }];
 export const paths: PathDef[] = [
-  { pts: [[30.5, -17.2], [24.2, -15.4], [18.6, -10.6], [21.4, -4], [18.2, 1.6], HUB, ...HOME], width: 3 },    // over the dune pass
-  { pts: [[30.5, 6.6], [25, 8.6], [19.6, 12], [14.6, 9.9], HUB, ...HOME], width: 3 },                          // along the caravan camp
-  { pts: [[12.4, 26.5], [9, 20.6], [4.2, 15.2], [8.2, 10.2], HUB, ...HOME], width: 3 },                        // up from the south, past the pool
+  { pts: [...MOUTHS[0].pts, [18.6, -10.6], [21.4, -4], [18.2, 1.6], HUB, ...HOME], width: 3, gate: { s: MOUTHS[0].s, style: 'tunnel', w: 2.9, h: 2.4 } },    // over the dune pass
+  { pts: [...MOUTHS[1].pts, [19.6, 12], [14.6, 9.9], HUB, ...HOME], width: 3, gate: { s: MOUTHS[1].s, style: 'jar', w: 2.9, h: 2.4, depth: 4.2 } },                      // along the caravan camp
+  { pts: [...MOUTHS[2].pts, [3.4, 19.2], [6.8, 21.2], [9.8, 18.4], [9.0, 13.4], [8.5, 10.0], HUB, ...HOME], width: 3, gate: { s: MOUTHS[2].s, style: 'hatch', w: 2.8, h: 2.2, depth: 3.5 } },   // up out of the ground, once round the basket makers
 ];
 export const roads = paths.map((p, i) => new Path(p.pts, p.width, i));
+const by = (i: number, x: number, z: number): number => roads[i].nearest(x, z).s;
 
 // ---------------------------------------------------------------- places
 export interface Site { x: number; z: number; hx: number; hz: number; rot: number }
@@ -47,22 +57,22 @@ export interface Stall extends Site { k: number }
 const stall = (x: number, z: number, hx: number, hz: number, rot: number, k = 1.32): Stall => ({ x, z, hx: hx * k, hz: hz * k, rot, k });
 export const STALLS: Record<'spice' | 'fruit' | 'pots' | 'rugs' | 'brass' | 'dyer' | 'melons' | 'grain' | 'baskets', Stall> = {
   spice: stall(9.7, 0.05, 1.55, 0.95, 0.06), fruit: stall(2.7, 9.9, 1.25, 0.8, -0.12), pots: stall(21.1, 6.7, 1.6, 0.95, 0.2), rugs: stall(22.6, 2.3, 1.75, 0.85, -0.1),
-  brass: stall(9.7, 15.8, 1.25, 0.85, 0.22), dyer: stall(16.0, -5.0, 1.75, 1.2, 0.1, 1), melons: stall(-0.3, 14.2, 0.95, 0.75, 0.3, 1.2),
-  grain: stall(11.9, 11.0, 1.35, 1.35, 0, 1), baskets: stall(12.7, 17.5, 1.1, 0.8, -0.2, 1.1),                                         // the round tent in the fork of the roads, and the basket maker
+  brass: stall(5.9, 16.6, 1.2, 0.85, 0.1), dyer: stall(16.0, -5.0, 1.75, 1.2, 0.1, 1), melons: stall(-3.4, 12.7, 0.95, 0.75, 0.3, 1.2),
+  grain: stall(11.9, 11.0, 1.35, 1.35, 0, 1), baskets: stall(13.5, 17.3, 1.1, 0.8, -0.2, 1.1),                                         // the round tent in the fork of the roads, and the basket maker
 };
 
 export const plots: PlotDef[] = [
   // the bazaar: where the three roads become one
   { x: 16.3, z: 6.4, kind: 'std' }, { x: 6.3, z: 8.2, kind: 'std' }, { x: 5.6, z: 0.3, kind: 'std' }, { x: 14.2, z: -0.7, kind: 'std' },
   // the dune pass
-  { x: 25.0, z: -10.6, kind: 'std', bonus: 'high' }, { x: 14.6, z: -9.6, kind: 'std' }, { x: 17.2, z: -14.7, kind: 'std' },
+  { x: 24.5, z: -8.4, kind: 'std', bonus: 'high' }, { x: 14.6, z: -9.6, kind: 'std' }, { x: 17.2, z: -14.7, kind: 'std' },
   // caravan side
-  { x: 24.8, z: 12.5, kind: 'std' }, { x: 13.6, z: 14.1, kind: 'std' }, { x: 13.4, z: 20.6, kind: 'std' },
+  { x: 22.9, z: 14.2, kind: 'std' }, { x: 13.6, z: 14.1, kind: 'std' }, { x: 13.4, z: 20.6, kind: 'std' },
   // pool and palm garden
   { x: -0.8, z: 9.0, kind: 'std' }, { x: -7.7, z: -0.9, kind: 'std' }, { x: -14.6, z: 6.6, kind: 'std' }, { x: -21.2, z: -3.4, kind: 'std', bonus: 'high' },
   // the court under the cliff
   { x: -11.3, z: -5.0, kind: 'std' }, { x: -4.6, z: -6.7, kind: 'std' }, { x: -3.2, z: -14.7, kind: 'std', bonus: 'high' },
-  pathPlot(paths, 0, 13.6), pathPlot(paths, 2, 41.5), pathPlot(paths, 0, 69),
+  pathPlot(paths, 0, by(0, 19.0, -9.4)), pathPlot(paths, 2, by(2, -3.8, 4.9)), pathPlot(paths, 0, by(0, -5.4, -10.6)),
 ];
 
 // ---------------------------------------------------------------- dunes
@@ -73,7 +83,7 @@ const DUNES: Dune[] = [
   { long: 3.4, crest: [[22.6, -13.2, 0], [23.6, -11.6, 1.7], [24.2, -8.6, 2.9], [23.6, -5.6, 3.3], [25.3, -2.6, 2.9], [28.2, -0.8, 1.9], [31.4, 0.6, 1.2]] },             // eating the house
   { long: 3.4, crest: [[-4.2, -27, 1.6], [-0.4, -23.9, 2.7], [4.4, -22.5, 3.3], [8.6, -21.4, 2.6], [11.6, -21.6, 0.6]] },                                                      // behind the dovecote
   { long: 3.6, crest: [[27.2, 11.6, 0], [27.6, 14.2, 1.1], [29.0, 17.2, 1.5], [28.8, 21.4, 1.3], [30.6, 25.6, 0.7]] },                                                       // at the camels' backs
-  { long: 3.0, crest: [[-0.2, 25.9, 0.8], [1.5, 23.6, 1.4], [3.2, 21.4, 1.4], [4.0, 19.6, 0.7], [3.8, 18.2, 0]] },                                                         // three small ones that got left behind: by the south road,
+  { long: 3.0, crest: [[-1.4, 25.9, 0.7], [-0.2, 24.6, 1.2], [1.4, 23.6, 1.3], [3.2, 23.4, 0.9], [4.8, 23.9, 0]] },                                                         // three small ones that got left behind: by the south road,
   { long: 3.0, crest: [[12.4, 26.0, 0.6], [14.6, 24.7, 1.1], [17.2, 24.5, 1.0], [19.4, 25.4, 0.2]] },                                                                       // at the front edge, so the cut shows one in section,
   { long: 3.2, crest: [[-10.6, -1.9, 0], [-9.8, -3.1, 0.7], [-8.4, -4.2, 1.0], [-7.0, -4.3, 0.7], [-6.0, -3.4, 0]] },                                                       // and in the middle of the loop
   { long: 3.4, crest: [[-31, 8.2, 1.1], [-27.6, 9.8, 1.5], [-25.4, 13.0, 1.7], [-25.7, 17.0, 1.4], [-24.2, 20.6, 0.9], [-24.6, 24.0, 0.2]] },                                  // west of the pool
@@ -133,7 +143,7 @@ const RILL_Y = [9, 9, 9, 9, 0.52, 0.42, 0.33, 0.20, 0.02, -0.34];
 const dig = (x: number, z: number, h: number): number => { if (x < -27.5 || x > -16.5 || z < 1.4 || z > 15) return h; let d = 1e9, y = 0; for (let k = 4; k < RILL.length - 1; k++) { const [ax, az] = RILL[k], ux = RILL[k + 1][0] - ax, uz = RILL[k + 1][1] - az, t = clamp01(((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz)), q = Math.hypot(x - ax - ux * t, z - az - uz * t); if (q < d) { d = q; y = RILL_Y[k] + (RILL_Y[k + 1] - RILL_Y[k]) * t; } } return -smax(-h, -(y + 0.62 * Math.max(0, d - 0.42)), 0.10); };
 // ---------------------------------------------------------------- ground
 /** carpets laid out on the sand: design, x, z, width, length, rotation */
-export const LAID: [number, number, number, number, number, number][] = [[5, 19.9, 0.2, 1.3, 2.3, 0.5], [2, 25.3, 4.0, 1.25, 2.1, -0.9], [0, 23.4, 4.6, 1.2, 2.0, 1.35], [3, 13.0, 1.9, 1.25, 2.1, 1.45], [4, 2.5, 12.5, 1.25, 2.1, 0.7], [1, 9.3, 12.9, 1.2, 2.0, -0.4], [3, 20.1, 19.2, 1.0, 1.7, 0.9], [1, 22.7, 20.9, 1.0, 1.7, -1.1]];
+export const LAID: [number, number, number, number, number, number][] = [[5, 19.9, 0.2, 1.3, 2.3, 0.5], [2, 25.3, 4.0, 1.25, 2.1, -0.9], [0, 23.4, 4.6, 1.2, 2.0, 1.35], [3, 13.0, 1.9, 1.25, 2.1, 1.45], [4, 6.2, 13.7, 1.25, 2.1, 0.2], [1, 4.9, 12.6, 1.2, 2.0, -0.4], [3, 20.1, 19.2, 1.0, 1.7, 0.9], [1, 22.7, 20.9, 1.0, 1.7, -1.1]];
 /** Wind waves a stride high: long backs, short steep fronts. They keep clear of water, rock and whatever people have built. */
 const KEEP: [number, number, number, number][] = [...Object.values(HOUSES), ...Object.values(STALLS)].map((q) => [q.x, q.z, Math.max(q.hx, q.hz * 0.6), Math.max(q.hz, q.hx * 0.6)]); for (const [, x, z] of LAID) KEEP.push([x, z, 0.7, 0.7]);
 function waves(x: number, z: number, dn: number): number {
@@ -153,12 +163,12 @@ export const ground = shape(terrain);
 /** Roads and pads let into the land: the same recipe as helpers.shapeGround, but it projects onto the road instead of snapping to the nearest sample (on a slope that made little terraces) and looks coarsely first. */
 function shape(land: (x: number, z: number) => number): (x: number, z: number) => number {
   const SH = 2.3, HALF = 1.5, PAD = 1.5, FADE = 1.5, STEP = 0.25, SKIP = 8;
-  const R = roads.map((r) => { const n = Math.floor(r.length / STEP) + 1, X = new Float32Array(n), Z = new Float32Array(n), Y = new Float32Array(n); const raw = Array.from({ length: Math.ceil(r.length) + 1 }, (_, i) => { const p = r.at(i); return land(p.x, p.z) + 0.02; }), prof = raw.map((_, i) => { let q = 0, w = 0; for (let k = -4; k <= 4; k++) { const g = 5 - Math.abs(k); q += raw[clamp(i + k, 0, raw.length - 1)] * g; w += g; } return q / w; }); for (let i = 0; i < n; i++) { const p = r.at(i * STEP), f = Math.min(prof.length - 1.001, i * STEP), k = f | 0; X[i] = p.x; Z[i] = p.z; Y[i] = prof[k] + (prof[k + 1] - prof[k]) * (f - k); } return { n, X, Z, Y }; });
+  const R = roads.map((r) => { const n = Math.floor(r.length / STEP) + 1, i0 = r.id === 0 ? Math.floor((MOUTHS[0].s - 0.8) / STEP) : 0, X = new Float32Array(n), Z = new Float32Array(n), Y = new Float32Array(n); const raw = Array.from({ length: Math.ceil(r.length) + 1 }, (_, i) => { const p = r.at(i); return land(p.x, p.z) + 0.02; }), m = MOUTHS[r.id].s; { const k = Math.min(raw.length - 1, Math.ceil(m + 1.6)); for (let i = 0; i < k; i++) raw[i] = raw[k]; } const prof = raw.map((_, i) => { let q = 0, w = 0; for (let k = -4; k <= 4; k++) { const g = 5 - Math.abs(k); q += raw[clamp(i + k, 0, raw.length - 1)] * g; w += g; } return q / w; }); prof.fill(prof[Math.floor(m)], 0, Math.floor(m) + 1); for (let i = 0; i < n; i++) { const p = r.at(i * STEP), f = Math.min(prof.length - 1.001, i * STEP), k = f | 0; X[i] = p.x; Z[i] = p.z; Y[i] = prof[k] + (prof[k + 1] - prof[k]) * (f - k); } return { n, i0, X, Z, Y }; });
   const road = (x: number, z: number): number => {
     let h = land(x, z), W = 0, S = 0, K = 0;
-    for (const { n, X, Z, Y } of R) {
-      let best = 1e9, b = 0; for (let i = 0; i < n; i += SKIP) { const q = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (q < best) { best = q; b = i; } } if (best > (HALF + SH + SKIP * STEP) ** 2) continue;
-      const lo = Math.max(0, b - SKIP), hi = Math.min(n - 1, b + SKIP); for (let i = lo; i <= hi; i++) { const q = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (q < best) { best = q; b = i; } }
+    for (const { n, i0, X, Z, Y } of R) {
+      let best = 1e9, b = i0; for (let i = i0; i < n; i += SKIP) { const q = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (q < best) { best = q; b = i; } } if (best > (HALF + SH + SKIP * STEP) ** 2) continue;
+      const lo = Math.max(i0, b - SKIP), hi = Math.min(n - 1, b + SKIP); for (let i = lo; i <= hi; i++) { const q = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (q < best) { best = q; b = i; } }
       const p = Math.max(0, b - 1), q = Math.min(n - 1, b + 1), tx = X[q] - X[p], tz = Z[q] - Z[p], u = clamp(((x - X[p]) * tx + (z - Z[p]) * tz) / (tx * tx + tz * tz), 0, 1), y = u < 0.5 ? Y[p] + (Y[b] - Y[p]) * u * 2 : Y[b] + (Y[q] - Y[b]) * (u * 2 - 1), k = smooth(HALF + SH, HALF - 0.1, Math.sqrt(best)); if (k > 0) { const w = k * k + 1e-6; W += w; S += y * w; K = Math.max(K, k); }
     }
     return W > 0 ? h + (S / W - h) * K : h;
@@ -166,7 +176,9 @@ function shape(land: (x: number, z: number) => number): (x: number, z: number) =
   const pads = plots.filter((p) => p.kind === 'std').map((p) => ({ x: p.x, z: p.z, h: road(p.x, p.z) }));
   return (x, z) => { let h = road(x, z); for (const p of pads) { const dx = x - p.x, dz = z - p.z; if (dx > 3 || dx < -3 || dz > 3 || dz < -3) continue; const d = Math.hypot(dx, dz); if (d < PAD + FADE) h += (p.h - h) * smooth(PAD + FADE, PAD, d); } return h; };
 }
-export const height = gridHeight(ground, 30, 26);
+const solid = gridHeight(ground, 30, 26), SILL = MOUTHS.map((m) => ground(m.at[0] + m.out[0] * 0.3, m.at[1] + m.out[1] * 0.3));
+/** inside the gates the floor stays level, whatever the dune above does */
+export function height(x: number, z: number): number { for (let i = 0; i < 3; i++) { const { at: [mx, mz], out: [ox, oz] } = MOUTHS[i], d = (x - mx) * ox + (z - mz) * oz; if (d < 0.05 && d > -4.6 && Math.abs((x - mx) * oz - (z - mz) * ox) < 1.7) return SILL[i]; } return solid(x, z); }
 /** half-buried house, coin and so on want the sand itself */
 export const isRock = (x: number, z: number): boolean => rock(x, z) > -0.25;
 export const blocked = (x: number, z: number): boolean => Math.abs(x) > 29.2 || Math.abs(z) > 25.2 || rock(x, z) > -0.35 || (poolR(x, z) < 1 && height(x, z) < WATER_Y - 0.6);

@@ -8,7 +8,7 @@ import { DOVECOTE, HOUSES, LAMP, ground, type Site } from './land';
 import { cap, rbox, skin, smaxd, smin, type Sdf } from './sdf';
 
 export const MUD = '#c98d5e', MUD_DARK = '#a96f47', LIME = '#f1e6d2', INDIGO = '#2c3f82', WOOD = '#8d6b4a';
-const lin = (s: string): V3 => new THREE.Color(s).toArray() as V3, mixv = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export const lin = (s: string): V3 => new THREE.Color(s).toArray() as V3, mixv = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 // ---------------------------------------------------------------- adobe
 /** one block of a house: centre x z, half size, top of the parapet */
@@ -65,8 +65,8 @@ export function houses(b: Batch): void {
   // two at the back
   site(HOUSES.back1, 1.05, () => adobe(b, { wash: '#d39a68', blocks: [{ x: -0.55, z: 0, hx: 1.6, hz: 1.75, h: 2.7, dome: 1.12 }, { x: 1.5, z: 0.15, hx: 0.8, hz: 1.5, h: 1.95 }], holes: [{ side: 'z', at: -0.55, off: 1.66, y: 0.02, w: 0.76, h: 1.4, arch: true, kind: 'door', color: '#3c6a6a' }, { side: 'z', at: -1.55, off: 1.66, y: 0.9, w: 0.42, h: 0.6, arch: true, kind: 'window' }, { side: 'z', at: 0.42, off: 1.66, y: 0.9, w: 0.42, h: 0.6, arch: true, kind: 'window' }, { side: 'z', at: 1.55, off: 1.6, y: 0.8, w: 0.5, h: 0.5, kind: 'window' }] }));
   site(HOUSES.back2, 1.5, () => { adobe(b, { wash: '#e3b27e', blocks: [{ x: 0, z: 0, hx: 1.75, hz: 1.55, h: 3.1, horns: true }], holes: [{ side: 'z', at: -0.7, off: 1.44, y: 1.05, w: 0.7, h: 1.25, arch: true, kind: 'door', color: '#9a4a34' }, { side: 'z', at: 0.75, off: 1.44, y: 1.6, w: 0.5, h: 0.62, arch: true, kind: 'window' }] }); b.at([0.85, 2.7, -0.6], () => windTower(b, 1.0, 3.3, { wash: '#e3b27e' })); });
-  // the dune is moving in; the tenant has moved up a floor
-  site(HOUSES.swallowed, 1.55, () => { adobe(b, { wash: '#dba673', blocks: [{ x: 0, z: 0, hx: 1.6, hz: 1.5, h: 3.0 }, { x: 0.35, z: -0.25, hx: 1.05, hz: 1.0, h: 4.25, horns: true }], holes: [{ side: '-x', at: 0.3, off: -1.5, y: 0.7, w: 0.7, h: 1.3, kind: 'door', color: '#7f8d6a' }, { side: 'z', at: -0.5, off: 1.4, y: 1.35, w: 0.8, h: 0.8, arch: true, kind: 'window' }, { side: 'z', at: 0.35, off: 0.62, y: 2.95, w: 0.6, h: 0.85, arch: true, kind: 'door', color: INDIGO }, { side: '-x', at: -0.3, off: -0.58, y: 3.25, w: 0.4, h: 0.5, arch: true, kind: 'window' }] }); });
+  // the dune is moving in; the tenant has moved out, and somebody else has moved in upstairs: the tower on the roof is in gates.ts
+  site(HOUSES.swallowed, 1.55, () => { adobe(b, { wash: '#dba673', blocks: [{ x: 0, z: 0, hx: 1.6, hz: 1.5, h: 3.0 }], holes: [{ side: '-x', at: 0.3, off: -1.5, y: 0.7, w: 0.7, h: 1.3, kind: 'door', color: '#7f8d6a' }, { side: 'z', at: -0.5, off: 1.4, y: 1.35, w: 0.8, h: 0.8, arch: true, kind: 'window' }] }); });
 }
 
 // ---------------------------------------------------------------- the dovecote

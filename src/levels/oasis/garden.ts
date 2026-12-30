@@ -11,7 +11,7 @@ import { rocks } from '@/kit/rocks';
 import { Batch, box, lathe, log, ring, rope, sheet, tube, type V3 } from '@/kit';
 import { bucket } from '@/kit';
 import { lerp, noise2, smooth } from '@/core/math';
-import { BEDS, ISLET, PALMS, RILL, WATER_Y, ground, pool, roads, rock } from './land';
+import { BEDS, ISLET, MOUTHS, PALMS, RILL, WATER_Y, ground, pool, roads, rock } from './land';
 import { cushion, jar } from './bazaar';
 
 export const bedMask: Mask = (x, z) => { let k = 0; for (const q of BEDS) k = Math.max(k, m.box(q.x, q.z, q.hx, q.hz, q.rot, 0.12)(x, z, 0, 0, null as never)); return k; };
@@ -42,7 +42,7 @@ export function plants(engine: Engine, def: LevelDef, rng: Rng, T: Terrain): THR
 
 /** Pale stones set on edge along both sides of every road, once each where roads share a stretch. */
 function kerb(R: Rng): Spot[] {
-  const out: Spot[] = []; roads.forEach((r, i) => { const other = roads.map((q) => Array.from({ length: Math.ceil(q.length / 0.7) }, (_, k) => q.at(k * 0.7)).map((p): [number, number] => [p.x, p.z])); for (const side of [-1, 1]) for (let s = 0.4; s < r.length - 1.2; s += R.range(0.36, 0.80)) { const p = r.at(s); if (i && roads.slice(0, i).some((_q, k) => other[k].some(([x, z]) => (x - p.x) ** 2 + (z - p.z) ** 2 < 0.5))) continue; if (R.next() < 0.16) continue; const o = side * (r.width / 2 + R.range(0.0, 0.2)), x = p.x + p.tz * o, z = p.z - p.tx * o; if (Math.abs(x) > 29.6 || Math.abs(z) > 25.6 || other.some((l, k) => k !== i && l.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < 1.42 ** 2))) continue; out.push(spot(x, z, Math.atan2(p.tx, p.tz) + R.range(-0.25, 0.25), 0.6 + 0.85 * R.next() ** 1.6, R.next(), ground(x, z) - 0.03)); } }); return out;
+  const out: Spot[] = []; roads.forEach((r, i) => { const other = roads.map((q) => Array.from({ length: Math.ceil(q.length / 0.7) }, (_, k) => q.at(k * 0.7)).map((p): [number, number] => [p.x, p.z])); for (const side of [-1, 1]) for (let s = MOUTHS[i].s + 1.2; s < r.length - 1.2; s += R.range(0.36, 0.80)) { const p = r.at(s); if (i && roads.slice(0, i).some((_q, k) => other[k].some(([x, z]) => (x - p.x) ** 2 + (z - p.z) ** 2 < 0.5))) continue; if (R.next() < 0.16) continue; const o = side * (r.width / 2 + R.range(0.0, 0.2)), x = p.x + p.tz * o, z = p.z - p.tx * o; if (Math.abs(x) > 29.6 || Math.abs(z) > 25.6 || other.some((l, k) => k !== i && l.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < 1.42 ** 2))) continue; out.push(spot(x, z, Math.atan2(p.tx, p.tz) + R.range(-0.25, 0.25), 0.6 + 0.85 * R.next() ** 1.6, R.next(), ground(x, z) - 0.03)); } }); return out;
 }
 /** Roots, the rill's stonework, bed edges, and the shaduf. */
 export function gardenWork(b: Batch): void {

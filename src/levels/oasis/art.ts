@@ -25,6 +25,7 @@ import { bedMask, gardenWork, plants, rill, shaduf } from './garden';
 import { Doves, Fish, camels, camp, coin, smallFolk } from './life';
 import { Sandstorm } from './storm';
 import { Tracks, airing, fences, yard } from './detail';
+import { gates as raise, towers } from './gates';
 
 const WIND = { strength: 0.62, gust: 0.55 };
 export const buildArt: ArtBuilder = ({ def, engine, rng }) => {
@@ -35,8 +36,9 @@ export const buildArt: ArtBuilder = ({ def, engine, rng }) => {
   const batch = (seed: string, fill: (b: Batch) => void, patch: () => Patch): void => { const b = new Batch({ seed, ground: height }); fill(b); const r = b.build(); g.add(r.group); r.install(engine); own.push(...repatch(r.group, 'batch:solid', patch())); done.push(r); flame ??= r.nodes.flame; fires.push(...(r.anchors.ember ?? []), ...(r.anchors.fire ?? [])); steams.push(...(r.anchors.steam ?? [])); lap(seed); };
   const fs = Math.sin(FACADE.rot), fc = Math.cos(FACADE.rot), atFront = (x: number, y: number, z: number): V3 => [FACADE.x + x * fc + z * fs, FLOOR + y, FACADE.z - x * fs + z * fc]; let dove!: ReturnType<typeof dovecote>;
   batch('town', (b) => { houses(b); dove = dovecote(b); bazaar(b, cloths, rugs); dyer(b, cloths); airing(b, rugs); for (const [x, z] of [[13.6, 1.3], [3.7, 6.9]]) brazier(b, [x, ground(x, z), z], 0.8); bunting(b, [4.3, 2.35, 1.3], [8.1, 2.3, 1.05], { sag: 0.42, colors: ['#2c3f82', '#e2a23a', '#c4553f', '#f6ecd6', '#2f7f80'], every: 0.3 }); }, () => shadePatch(cloths)); g.add(dove.holes);
-  batch('land', (b) => { camels(b, rugs); camp(b, rugs); coin(b); smallFolk(b); gardenWork(b); shaduf(b, (x, z) => splash(x, z)); fences(b); }, () => shadePatch(cloths));
+  batch('land', (b) => { camels(b, rugs); camp(b, rugs); coin(b); smallFolk(b); gardenWork(b); shaduf(b, (x, z) => splash(x, z)); fences(b); towers(b); }, () => shadePatch(cloths));
   batch('masons', (b) => { masons(b); yard(b); for (const x of [-4.72, 4.72]) brazier(b, atFront(x, 0.12, 0.72), 0.85); b.light(atFront(0, 1.4, -1.0), { color: '#ff9a48', intensity: 9, radius: 6, night: 1, flicker: 0.12 }); b.light(atFront(0, 6.4, 0.9), { color: '#ffb060', intensity: 7, radius: 5, night: 1, flicker: 0.05 }); }, () => shadePatch(cloths));
+  const gates = raise(engine, def); g.add(gates.group); lap('gates');
   // ---- the rock
   const chips = scatter({ def, rng: rng.fork('chips'), count: 26, radius: 0.55, avoid: { road: 0.5, plot: 0.5, collider: 0.15 }, mask: (x, z) => smooth(-2.6, -0.9, rock(x, z)) * (rock(x, z) < -0.7 ? 1 : 0), cluster: { freq: 0.3, amount: 0.6 } }).map((p) => ({ x: p.x, z: p.z, s: 0.16 + 0.34 * p.r * p.r }));
   batch('rock', (b) => { rockFace(b); facade(b); blocks(b, chips, rng.fork('chip')); }, () => strataPatch);
@@ -56,7 +58,7 @@ export const buildArt: ArtBuilder = ({ def, engine, rng }) => {
 
   let hp = 1, hit = 99, burn = 1, rung = false;
   return {
-    group: g, atmosphere: HOURS, wind: { dir: WIND_DEG, ...WIND },
+    group: g, gates, atmosphere: HOURS, wind: { dir: WIND_DEG, ...WIND },
     update(dt, t, day) {
       storm.update(dt, def.mechs[0]?.dur ?? 8); const k = storm.k; stormLight(engine, k); U.uWind.value.z = lerp(WIND.strength, 1.9, k); U.uWind.value.w = lerp(WIND.gust, 1, k); const night = engine.night;
       sand.glow.value = ember(day, night) * (1 - k); drift.power.value = 0.42 + 0.58 * k; water.rippleScale = 1 + 2.2 * k; water.update(dt, t); brook.update(dt, t); for (const r of done) r.update(dt, t, night); tracks.power.value = storm.trace; doves.update(dt, t); fish.update(t);
