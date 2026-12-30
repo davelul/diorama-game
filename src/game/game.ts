@@ -187,7 +187,7 @@ export class Game {
     if (rig.inIntro && (c.yaw || c.zoom !== 1 || Math.hypot(input.move(0, 0).mx, input.move(0, 0).mz) > 0.2)) rig.skipIntro();
     session.localSlots.forEach((slot, i) => { const free = r.photo || r.over || r.paused; const h = s.heroes[slot]; const m = free || !h ? { mx: 0, mz: 0 } : input.move(i, rig.yaw, h); if (Math.hypot(m.mx, m.mz) > 0.2) rig.skipIntro(); session.setInput(slot, { mx: m.mx, mz: m.mz, pour: !free && !!h && hud.pour(i), focus: 0 }); });
     const ended = s.phase === 'victory' || s.phase === 'defeat'; r.slow = damp(r.slow, ended && r.endT < 1.4 ? 0.35 : 1, 6, dt);
-    session.update(r.net ? dt : dt * r.slow); const ev: SimEvent[] = session.drainEvents();
+    session.update(r.net ? dt : this.engine.busy ? 0 : dt * r.slow); const ev: SimEvent[] = session.drainEvents();
     view.events(ev); for (const e of ev) if (!r.over) hud.event(e); audio.onEvents(ev, session.state, session.localSlots);
     view.update(session.state, session.alpha, dt);
     if (!r.over) hud.update(session.state, dt, r.net ? { ping: r.net.net.rtt, pings: r.net.net.players.map((p) => p.ping), reconnecting: r.net.net.phase === 'reconnecting' } : undefined);
