@@ -9,7 +9,7 @@ import { Batch, ball, sheet, tube } from '@/kit';
 import { rocks } from '@/kit/rocks';
 import { buildGrass } from '@/kit/grass';
 import { clamp01, lerp, noise2, smooth } from '@/core/math';
-import { MOUNDS, MOUTHS, PLACES as P, ROAD_W, height, roads } from './land';
+import { MOUNDS, MOUTHS, PLACES as P, ROAD_W, height, plots, roads } from './land';
 
 type Spots = ReturnType<typeof scatter>; type V = [number, number, number];
 const mul = (c: V, k: number): V => [c[0] * k, c[1] * k, c[2] * k], mixV = (a: V, b: V, t: number): V => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)], add = (a: V, b: V, k = 1): V => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -89,7 +89,7 @@ export function buildReef(ctx: ArtContext, land: Terrain): { group: THREE.Group;
   // ---- strays between the heads: a dozen families, thin on purpose
   const sow = (seed: string, count: number, radius: number, w: (x: number, z: number) => number, scale: [number, number], o: { road?: number; plot?: number; tall?: number; edge?: number; cluster?: number } = {}): Spots => scatter({ def, rng: R.fork(seed), count: Math.round(count * kQ), radius, avoid: { road: o.road ?? 0.35, plot: o.plot ?? 0.3, collider: 0.2, edge: o.edge ?? 0.8 }, mask: (x: number, z: number) => (clearOfGate(x, z, 0.8) ? w(x, z) : 0), cluster: { freq: 0.12, amount: o.cluster ?? 0.9, seed: seed.length * 3.1 }, scale, tall: o.tall });
   const warm = (x: number): number => smooth(4, -8, x);
-  for (const [k, n, hot] of [['finger', 14, 1], ['cloudRose', 8, 1], ['cloudGold', 6, 1], ['cloudVio', 8, 0], ['cloudPearl', 12, 0], ['stagBlue', 5, 0]] as [K, number, number][]) for (const s of sow(k, n, 1.7, (x, z) => (hot ? warm(x) : 1 - warm(x)) * drift(x, z, k.length + hot), [0.9, 1.7])) put(k, s);
+  for (const [k, n, hot] of [['finger', 14, 1], ['cloudRose', 8, 1], ['cloudGold', 6, 1], ['cloudVio', 8, 0], ['cloudPearl', 12, 0], ['stagBlue', 5, 0]] as [K, number, number][]) for (const s of sow(k, n, 1.7, (x, z) => (hot ? warm(x) : 1 - warm(x)) * drift(x, z, k.length + hot), [0.9, 1.7])) if (!plots.some((p) => p.kind !== 'path' && s.z > p.z && Math.hypot(p.x - s.x, (p.z - s.z) * 0.62) < 1.95)) put(k, s); /* nor in front of a building site, seen from the player */
   for (const [k, s] of beds) { const d: Kind = KINDS[k], g = plant(engine, d.name, s, { terrain: land, vary: 0.06, variants: 2, castShadow: true, ...d.o }); alight(g, glow(d.bio[0], d.bio[1])); group.add(g); }
 
   // ---- kelp: a wood along the back, thinning down the sides
@@ -108,8 +108,9 @@ export function buildReef(ctx: ArtContext, land: Terrain): { group: THREE.Group;
   // a raked rim runs along both sides: one low round bank of pale sand, open at the plots, the mouths and where roads meet; every few steps a scallop leans on it
   const lone = (x: number, z: number): boolean => f.road(x, z) > -0.04 && f.plot(x, z) > 0.12 && MOUTHS.every((g) => (x - g.x) * g.tx + (z - g.z) * g.tz > 0.9 || Math.hypot(x - g.x, z - g.z) > 8), shells: THREE.Matrix4[] = [];
   for (const r of roads) for (const side of [-1, 1]) {
-    let run: V[] = []; const end = (): void => { const p = run; run = []; if (p.length > 3) kb.add(tube(p, (t) => 0.17 * Math.min(1, 0.25 + 6 * Math.min(t, 1 - t)), { around: q === 'low' ? 5 : 7 }), 'matte', { color: '#f6e3b8', jitter: 0 }); };
-    const step = q === 'low' ? 0.8 : 0.5; let i = 0; for (let s = 3.6; s < r.length; s += step, i++) { const p = r.at(s), d = side * (ROAD_W / 2 + 0.02), x = p.x + p.tz * d, z = p.z - p.tx * d; if (!lone(x, z)) { end(); continue; } run.push([x, Math.max(height(x, z), height(x + p.tz * 0.14, z - p.tx * 0.14), height(x - p.tz * 0.14, z + p.tx * 0.14)) + 0.005, z]);
+    let run: V[] = []; const end = (): void => { const p = run, n = p.length - 1, nv = q === 'low' ? 2 : 4; run = []; if (n < 3) return; // a low swell without sides: an upright one leaves a hairline of shade along the road
+      kb.add(sheet(n, nv, (u, v) => { const [x, z, a] = p[Math.round(u * n)], w = v * 2 - 1, t = Math.min(1, 0.25 + 6 * Math.min(u, 1 - u)), o = w * 0.2 * t, X = x + Math.cos(a) * o, Z = z + Math.sin(a) * o; return [X, height(X, Z) + 0.12 * t * (1 - w * w) - 0.015 * w * w, Z]; }), 'matte', { color: '#f6e3b8', jitter: 0 }); };
+    const step = q === 'low' ? 0.8 : 0.5; let i = 0; for (let s = 3.6; s < r.length; s += step, i++) { const p = r.at(s), d = side * (ROAD_W / 2 + 0.02), x = p.x + p.tz * d, z = p.z - p.tx * d; if (!lone(x, z)) { end(); continue; } run.push([x, z, Math.atan2(-p.tx, p.tz)]);
       if (i % 9 === 4) { const o = side * (ROAD_W / 2 + 0.42), a = p.x + p.tz * o, c = p.z - p.tx * o; if (f.road(a, c) > 0.2 && f.plot(a, c) > 0.3) shells.push(new THREE.Matrix4().compose(new THREE.Vector3(a, height(a, c) + 0.03, c), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, Math.atan2(p.tz * side, -p.tx * side) + R.range(-0.5, 0.5), 0, 'YXZ')), new THREE.Vector3().setScalar(R.range(0.85, 1.25)))); } } end();
   }
   // painted on the sand, not lying on it: the rake's ripples (three or four soft arcs across the road, then a stretch of nothing), and the drift that carries the road into the dark of the shell

@@ -75,7 +75,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
       // the big bell is a pendulum with a grudge: pulled by the rope, forgiven slowly
       vel += (-swing * 9.5 - vel * (ringing > 0 ? 0.12 : 0.7) + Math.sin(t * 0.7) * 0.012) * dt; swing += vel * dt; if (ringing > 0) ringing -= dt; if (bell) bell.rotation.x = swing; if (little) little.rotation.z = Math.sin(t * 3.6) * Math.min(0.5, Math.abs(swing) * 0.8) + Math.sin(t * 0.9) * 0.02;
       pull = damp(pull, 0, 3.4, dt); if (line) { line.position.y = lineY - pull * 0.85 - Math.max(0, swing) * 0.35; line.rotation.z = Math.sin(t * 0.8) * 0.025; line.rotation.x = Math.sin(t * 0.63 + 1) * 0.02; }
-      if (boat) { boat.position.y = -0.15 + 0.018 * Math.sin(t * 0.9) + 0.01 * Math.sin(t * 1.7); boat.rotation.z = 0.022 * Math.sin(t * 0.8 + 1); boat.rotation.x = 0.03 * Math.sin(t * 1.1); boat.rotation.y = 0.32 + 0.06 * Math.sin(t * 0.23); }
+      if (boat) { boat.position.y = -0.12 + 0.018 * Math.sin(t * 0.9) + 0.01 * Math.sin(t * 1.7); boat.rotation.z = 0.022 * Math.sin(t * 0.8 + 1); boat.rotation.x = 0.03 * Math.sin(t * 1.1); boat.rotation.y = 0.32 + 0.06 * Math.sin(t * 0.23); }
       fish -= dt; if (fish < 0) { fish = 4 + rng.next() * 7; const a = rng.next() * 6.28, r = Math.sqrt(rng.next()) * 3; water.splash(8 + Math.cos(a) * r, 4.6 + Math.sin(a) * r * 0.8, 0.16, 0.45); }
     },
     onMech(_i, phase, p) { if (phase === 'warn') pull = Math.max(pull, smooth(0, 0.7, p)); else if (phase === 'active' && ringing <= 0 && p < 0.5) { ringing = 2.6; vel = 4.4; birds.ring(clock); fox.spook(); } },

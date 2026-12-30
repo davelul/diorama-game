@@ -60,7 +60,7 @@ function surfacePatch(floes?: { uT: THREE.IUniform; uQ: THREE.IUniform; n: numbe
         ic = mix(ic, ICE_A, iceLine(s1.g*${REACH}, .04 + .16*s1.a*s1.a, fw)*.42); ic = mix(ic, ICE_W, celStep(.30, s1.b, .05)*.38*smoothstep(.09, .03, fw));                    // what is frozen in, deeper down
         ic = mix(ic, ICE_W, iceLine(s0.r*${REACH}, .015 + .075*s0.a*s0.a, fw)*.92); ic = mix(ic, ICE_A, celStep(.60, vSurf.w*.8 + (fin - .5)*.7, .02)*.75);                 // cracks on top, crushed white where it grinds
         float g = dot(xz + V.xz*2.4, vec2(.80, -.60))*.070 + (n1.r - .5)*.02, s = fract(g), gw = max(fwidth(g), .004), sh = smoothstep(.40, .52, big);                          // slanted panes of shine that slide as one looks round
-        ic = mix(ic, ICE_W, (celStep(.70, s, gw) - celStep(.86, s, gw))*sh*.26); col = mix(snow, ic, I);
+        ic = mix(ic, ICE_W, (celStep(.70, s, gw) - celStep(.86, s, gw))*sh*.26); ic *= mix(vec3(1.), vec3(.74, .80, .93), celStep(.36, tr.a, .05)*(1. - smoothstep(.12, .4, road))); col = mix(snow, ic, I);
       }
       // rock where the snow cannot hold on: two flat tones, cut on the slant
       { float rk = celStep(.5, vSurf.y + (fin - .5)*.5, .02), fc = texture2D(tNoiseA, vec2(vRest.x*.05 + vRest.y*.09, vRest.z*.05 - vRest.y*.04)).r; col = mix(col, mix(ROCK_A, ROCK_B, celStep(.52, fc, .02)), rk); gI *= 1. - rk; }

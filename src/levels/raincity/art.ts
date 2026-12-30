@@ -8,7 +8,7 @@ import { buildPlinth } from '@/kit/plinth';
 import { Batch } from '@/kit';
 import { clamp01, damp } from '@/core/math';
 import { CANAL, HX, HZ, WATER_Y, HOUSES, ground, pavement } from './plan';
-import { pave } from './paving';
+import { feet, pave } from './paving';
 import { LightVolume, Mirror, Proxy, cutAt, halos, kitWith, type Glow } from './glow';
 import { canalSheet, streetSkin } from './wet';
 import { Panes } from './rooms';
@@ -57,6 +57,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
   const water = createWater(engine, { kind: 'canal', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-30, -4.5, -5.5, 26], flow: { '-x': 0.12, '+z': -0.12 }, tones: ['#7db4b0', '#478a96', '#2e677d', '#214e69'], clear: 0.8, crest: '#9ad0c8', ripple: 0.062 }); group.add(water.group, canalSheet(canalOutline(), mirror)); lap('water');
   // --- air
   const wet = { value: 1 }, wind = { value: new THREE.Vector2(-0.32, 0.12) }; const puffs: Puff[] = [...(built.anchors.smoke ?? []).filter((_, i) => i % 3 !== 2).map((at): Puff => ({ at, kind: 1 })), ...(built.anchors.grate ?? []).map((at): Puff => ({ at, kind: 0, size: 1.15 })), ...(built.anchors.steam ?? []).map((at): Puff => ({ at, kind: 0, size: 0.5 }))]; group.add(drips(DRIPS, wet), vapour(puffs, wind));
+  feet(def, group, paving.field, [sheet, fl.group, tram.group, water.group]); lap('feet');
   console.log('[v] raincity ' + log.join(' · '));
 
   const boats = AFLOAT.map((s) => ({ s, f: water.floater(built.nodes[s.name], s) }));

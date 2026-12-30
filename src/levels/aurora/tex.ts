@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import type { LevelDef } from '../types';
 import { Pass, makeRT } from '@/render/fsq';
+import { landOf } from '@/kit/terrain';
+import { contact } from '@/kit/terrain/contact';
 import { Path } from '@/sim/path';
 import { Rng } from '@/core/rng';
 import { BOUNDS } from './land';
@@ -55,8 +57,8 @@ export class Tracks {
     for (let s = 0.2; s < p.length; s += st * rng.range(0.88, 1.12)) { const c = p.at(s, side * g + rng.range(-0.03, 0.03)); side = -side; this.mark(kind, c.x, c.z, (kind === 'boot' ? 0.085 : kind === 'paw' ? 0.07 : 0.16) * k, (kind === 'boot' ? 0.17 : kind === 'paw' ? 0.07 : 0.2) * k, Math.atan2(c.tx, c.tz) + rng.range(-0.14, 0.14), o.depth ?? 0.05, 0.4); }
     return this;
   }
-  bake(engine: Engine): THREE.WebGLRenderTarget {
-    if (BOUNDS.type !== 'rect') throw new Error('rect only'); const { hx, hz } = BOUNDS, W = engine.quality.name === 'low' ? 1024 : 2048, H = Math.round((W * hz) / hx), R = engine.renderer, old = R.getRenderTarget();
+  bake(engine: Engine, bounds: LevelDef['bounds'] = BOUNDS): THREE.WebGLRenderTarget {
+    if (bounds.type !== 'rect') throw new Error('rect only'); const { hx, hz } = bounds, W = engine.quality.name === 'low' ? 1024 : 2048, H = Math.round((W * hz) / hx), R = engine.renderer, old = R.getRenderTarget();
     const acc = makeRT({ name: 'tracks-acc' }); acc.setSize(W, H); const out = makeRT({ type: THREE.UnsignedByteType, name: 'aurora-tracks' }); out.setSize(W, H); out.texture.generateMipmaps = true; out.texture.minFilter = THREE.LinearMipmapLinearFilter; out.texture.anisotropy = 8;
     const blend = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, toneMapped: false } as const;
     const uni = { uH: { value: new THREE.Vector2(hx, hz) }, tN: { value: null as THREE.Texture | null } }; uni.tN.value = noise(engine);
@@ -95,6 +97,17 @@ export class Tracks {
     fin.render(R, out); R.setRenderTarget(old); fin.dispose(); acc.dispose(); quad.dispose(); rg.dispose(); (marks.material as THREE.Material).dispose(); (ribs.material as THREE.Material).dispose(); return out;
   }
 }
+/** What stands on the snow and the ice sinks into it a little: once, before the first frame, the foot of everything is printed as shade into the finished tracks. */
+export function settle(engine: Engine, def: LevelDef, root: THREE.Object3D, out: THREE.WebGLRenderTarget): void {
+  const once = (R: THREE.WebGLRenderer): void => {
+    engine.preRender.delete(once); if (def.bounds.type !== 'rect') return; const f = landOf(def), sky = contact(f, root, new Set()), px = new Uint8Array(f.nx * f.nz); for (let k = 0; k < px.length; k++) px[k] = Math.min(255, Math.max(0, (0.9 - sky[k]) * 1.4) * 255);
+    const t = new THREE.DataTexture(px, f.nx, f.nz, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; const { hx, hz } = def.bounds, old = R.getRenderTarget(), ac = R.autoClear;
+    const p = new Pass('aurora-feet', 'uniform sampler2D tF; uniform vec4 uM; void main(){ o = vec4(0., 0., 0., texture(tF, vUv*uM.xy + uM.zw).r); }', { tF: { value: t }, uM: { value: new THREE.Vector4((hx * 2) / (f.nx * CELL), (hz * 2) / (f.nz * CELL), (-hx - f.x0 + CELL / 2) / (f.nx * CELL), (-hz - f.z0 + CELL / 2) / (f.nz * CELL)) } }, {}, THREE.CustomBlending);
+    Object.assign(p.mat, { blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }); R.autoClear = false; p.render(R, out); R.autoClear = ac; R.setRenderTarget(old); p.dispose(); t.dispose();
+  };
+  engine.preRender.add(once);
+}
 import { U } from '@/render/shared';
+import { CELL } from '@/kit/terrain/field';
 const noise = (_e: Engine): THREE.Texture => U.tNoise.value;
 export type { LevelDef };

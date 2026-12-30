@@ -32,8 +32,8 @@ export function buildTerrainGeometry(f: LandField, lift: (x: number, z: number) 
   const add = (x: number, z: number, onRim: boolean): number => {
     const y = f.height(x, z) + lift(x, z); const id = pos.length / 3; pos.push(x, y, z); const k = f.idx(x, z);
     // lateral/arc in full float precision, refined from the grid by the local tangent
-    const cx = f.x0 + (k % f.nx) * 0.125, cz = f.z0 + Math.floor(k / f.nx) * 0.125; let la = f.lat[k], ar = f.arc[k];
-    if (Math.abs(la) < 6) { const kx = k + 1 < f.lat.length ? f.lat[k + 1] - la : 0, kz = k + f.nx < f.lat.length ? f.lat[k + f.nx] - la : 0, axx = k + 1 < f.arc.length ? f.arc[k + 1] - ar : 0, axz = k + f.nx < f.arc.length ? f.arc[k + f.nx] - ar : 0; const u = (x - cx) / 0.125, v = (z - cz) / 0.125; if (Math.abs(kx) < 0.3 && Math.abs(kz) < 0.3) la += kx * u + kz * v; if (Math.abs(axx) < 0.3 && Math.abs(axz) < 0.3) ar += axx * u + axz * v; }
+    const cx = f.x0 + (k % f.nx) * 0.125, cz = f.z0 + Math.floor(k / f.nx) * 0.125; let la = f.lane[k], ar = f.run[k];
+    if (Math.abs(la) < 6) { const kx = k + 1 < f.lane.length ? f.lane[k + 1] - la : 0, kz = k + f.nx < f.lane.length ? f.lane[k + f.nx] - la : 0, axx = k + 1 < f.run.length ? f.run[k + 1] - ar : 0, axz = k + f.nx < f.run.length ? f.run[k + f.nx] - ar : 0; const u = (x - cx) / 0.125, v = (z - cz) / 0.125; if (Math.abs(kx) < 0.3 && Math.abs(kz) < 0.3) la += kx * u + kz * v; if (Math.abs(axx) < 0.3 && Math.abs(axz) < 0.3) ar += axx * u + axz * v; }
     road.push(la, ar, f.half[k]);
     if (onRim) { const n = rimNormal(b, x, z); rim.push({ x, y, z, nx: n[0], nz: n[1], s: rimS(b, x, z) }); }
     return id;

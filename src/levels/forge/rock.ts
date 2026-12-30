@@ -96,7 +96,7 @@ export function basaltMaterial(_engine?: Engine): THREE.MeshStandardMaterial {
 }
 
 /** unit hexagonal column: radius 1, top at y = 0, reaching down `h`; aTop = (closeness to an arris, depth below the top, 0) */
-function columnGeometry(h = 1): THREE.BufferGeometry {
+export function columnGeometry(h = 1): THREE.BufferGeometry {
   const p: number[] = [], n: number[] = [], t: number[] = [], ix: number[] = []; const b = 0.12, R = 1; const V = (x: number, y: number, z: number, nx: number, ny: number, nz: number, e: number, d: number): number => { p.push(x, y, z); const l = Math.hypot(nx, ny, nz); n.push(nx / l, ny / l, nz / l); t.push(e, d, 0); return p.length / 3 - 1; };
   const C = V(0, 0.02, 0, 0, 1, 0, 0, 0); const ring: number[] = [], A = (i: number): number => (i / 6) * Math.PI * 2;
   for (let i = 0; i < 6; i++) { const a = A(i); ring.push(V(Math.sin(a) * (R - b), 0, Math.cos(a) * (R - b), Math.sin(a) * 0.25, 1, Math.cos(a) * 0.25, 0.9, 0)); } for (let i = 0; i < 6; i++) ix.push(C, ring[i], ring[(i + 1) % 6]);
@@ -119,7 +119,7 @@ export function buildColumns(engine: Engine, rng: Rng): { mesh: THREE.InstancedM
     if (w < 1.15 && w > -1.0 && z < 9 && !inside(x, z, 0, 1.5) && rd > 2.4) { const lim = Math.max(1.2, topY(x, z) - 1.2), up = smooth(1.15, -0.8, w); const hh = (0.35 + (bundle(x, z) + 0.9 * n2) * up) * Math.min(1, lim / 9); if (up > 0.05 && n2 < 0.96) top = Math.max(top, ground(x, z) + Math.min(hh, lim)); }
     // the high plots stand on basalt steps
     if (rd > 1.75 && Math.hypot(x - 6.9, z + 9.0) > 1.35) for (const p of plots) if (p.bonus === 'high') { const d = Math.hypot(p.x - x, p.z - z), g = ground(x, z), pg = ground(p.x, p.z); if (d > 2.0 && d < 4.1 && g < pg - 0.1 && g > pg - (1.5 - n2 * 0.5)) top = Math.max(top, g + 0.08 + n2 * 0.16); }
-    if (top < -50) continue; const len = top + 2.4; e.set((r.next() - 0.5) * 0.03, 0, (r.next() - 0.5) * 0.03); q.setFromEuler(e); ms.push(m4().compose(new THREE.Vector3(x, top, z), q, new THREE.Vector3(R * 0.985, len, R * 0.985)));
+    if (top < -50) continue; const len = top + 2.4; e.set((r.next() - 0.5) * 0.03, 0, (r.next() - 0.5) * 0.03); q.setFromEuler(e); /* the steps of a high plot never climb over the kerb of its neighbour */ if (plots.some((p) => p.kind !== 'path' && p.bonus !== 'high' && Math.hypot(p.x - x, p.z - z) < 1.85)) continue; ms.push(m4().compose(new THREE.Vector3(x, top, z), q, new THREE.Vector3(R * 0.985, len, R * 0.985)));
   }
   const g = columnGeometry(), mat = basaltMaterial(engine), mesh = new THREE.InstancedMesh(g, mat, ms.length); ms.forEach((m, i) => mesh.setMatrixAt(i, m)); mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'columns'; mesh.computeBoundingSphere(); return { mesh, dispose() { g.dispose(); mat.dispose(); mesh.dispose(); } };
 }

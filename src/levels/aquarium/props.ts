@@ -6,7 +6,7 @@ import { getLang, onLang } from '@/core/i18n';
 import { clamp01, damp, lerp, noise2, smooth } from '@/core/math';
 import type { Engine } from '@/render/engine';
 import type { LogicalLight } from '@/render/lights';
-import { CURTAIN, PLACES as P, SURFACE_Y, height, roads } from './land';
+import { CURTAIN, PLACES as P, SURFACE_Y, height, plots, roads } from './land';
 
 const TAU = Math.PI * 2;
 /** the arc the air stones lie on, from one side of the tank to the other */
@@ -80,7 +80,7 @@ export function buildProps(engine: Engine): Props {
   // a wedding ring, inscription inwards
   b.at(g0(-15.6, 22.9, 0.62), [0.35, 0.5, 0.1], () => { b.add(lathe([[0.9, -0.17], [0.98, -0.17], [1.04, 0], [0.98, 0.17], [0.9, 0.17]], 48, { bevel: 0.03, loop: true }).rot(Math.PI / 2, 0, 0), 'gold', { color: '#ffd27a', wear: -0.5 }); });
   // nuggets of glass along the roads, the sort you buy in a net
-  { const cols = ['#3fb8a8', '#ff8a6a', '#ffd95a', '#8fb8f0', '#f0a0c0', '#dff2ea'], sets: THREE.Matrix4[][] = cols.map(() => []); for (const [pi, r] of roads.entries()) for (let s = 3; s < r.length - 6; s += R.range(2.4, 5.0)) for (const sd of [-1, 1]) { if (!R.chance(0.4)) continue; const q = r.at(s), o = sd * R.range(2.5, 3.4), x = q.x - q.tz * o, z = q.z + q.tx * o; if (roads[1 - pi].nearest(x, z).d < 1.75) continue; const k = R.range(1.3, 2.1); sets[Math.floor(R.next() * cols.length)].push(new THREE.Matrix4().compose(new THREE.Vector3(x, height(x, z) + 0.03, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(R.range(-0.2, 0.2), R.range(0, 6), R.range(-0.2, 0.2))), new THREE.Vector3(k, k, k))); }
+  { const cols = ['#3fb8a8', '#ff8a6a', '#ffd95a', '#8fb8f0', '#f0a0c0', '#dff2ea'], sets: THREE.Matrix4[][] = cols.map(() => []); for (const [pi, r] of roads.entries()) for (let s = 3; s < r.length - 6; s += R.range(2.4, 5.0)) for (const sd of [-1, 1]) { if (!R.chance(0.4)) continue; const q = r.at(s), o = sd * R.range(2.5, 3.4), x = q.x - q.tz * o, z = q.z + q.tx * o; if (roads[1 - pi].nearest(x, z).d < 1.75) continue; const k = R.range(1.3, 2.1), taken = plots.some((p) => p.kind !== 'path' && Math.hypot(p.x - x, p.z - z) < 1.75); const set = sets[Math.floor(R.next() * cols.length)], m = new THREE.Matrix4().compose(new THREE.Vector3(x, height(x, z) + 0.03, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(R.range(-0.2, 0.2), R.range(0, 6), R.range(-0.2, 0.2))), new THREE.Vector3(k, k, k)); if (!taken) set.push(m); /* never on a building site */ }
     sets.forEach((ms, i) => { for (const m of ms) b.add(ball(0.21, 10, 0.55), 'lacquer', { m, color: cols[i], jitter: 0.02 }); }); }
   // on the wall: a thermometer, and a heater that has opinions about the thermometer
   hi.at([29.75, 9.6, 4.5], [0, -Math.PI / 2, 0.02], () => { hi.add(cyl(0.34, 0.34, 7.4, 16), 'ceramic', { at: [0, -3.7, 0], color: '#eef4f0' }); hi.add(ball(0.34, 12), 'ceramic', { at: [0, 3.7, 0], color: '#eef4f0' }); hi.add(ball(0.42, 14), 'enamel', { at: [0, -3.7, 0.05], color: '#d8322a' }); hi.add(box(0.13, 4.6, 0.06), 'enamel', { at: [0, -1.4, 0.34], color: '#d8322a' }); for (let i = 0; i < 22; i++) hi.add(box(i % 5 ? 0.16 : 0.3, 0.035, 0.03, { bevel: 0.005 }), 'matte', { at: [0.17, -2.9 + i * 0.28, 0.33], color: '#22282c' }); hi.add(lathe([[0.75, 0], [0.7, 0.1], [0.35, 0.3], [0.25, 0.42], [0, 0.44]], 20).rot(Math.PI / 2, 0, 0), 'lacquer', { at: [0, 2.6, -0.5], color: '#2c3a38' }); });

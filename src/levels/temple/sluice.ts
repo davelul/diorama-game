@@ -9,7 +9,7 @@ import { Motes, createWater, createWaterfall, type Source, type Water, type Wate
 import { Batch, ball, box, convex, cyl, lathe, log, prism, ring, rope, tube, type V3 } from '@/kit';
 import { clamp01, damp, lerp, smooth } from '@/core/math';
 import { LIME, LIME_COOL, LIME_DARK, VERDI, brow, disc, head, ripple, rr } from './carve';
-import { DAM, GATE, RESERVOIR, SWEPT, WAY, WHEEL, damLocal, damWorld, ground, roadA, roadB } from './land';
+import { basinD, DAM, GATE, RESERVOIR, SWEPT, WAY, WHEEL, damLocal, damWorld, ground, roadA, roadB } from './land';
 import { drowned, split, tone } from './masonry';
 
 const LIFT = 1.75, DRUM = 0.3, SHEAVE_Y = 5.75, WX = 3.35, WZ = 1.55, WY = 1.98, GATE_H = 2.45, CW_Y = 5.0;
@@ -67,7 +67,7 @@ export class Sluice {
   /** seconds since the water broke loose, -1 = not running */
   private run = -1;
   constructor(engine: Engine, private nodes: Record<string, THREE.Group>, private lagoon: Water, bounds: Parameters<typeof createWater>[1]['bounds']) {
-    const bed = (x: number, z: number): number => { const [lx, lz] = damLocal(x, z); return lz > -0.75 && Math.abs(lx) < 8 ? 6 : ground(x, z); };
+    const bed = (x: number, z: number): number => { const [lx, lz] = damLocal(x, z); /* dry beyond the rim: the ground falls away there, and the basin's surface would hang over the grass */ return (lz > -0.75 && Math.abs(lx) < 8) || basinD(x, z) < -0.75 ? 6 : ground(x, z); };
     this.basin = createWater(engine, { kind: 'lagoon', bed, waterY: RESERVOIR.y, bounds, rect: [-24.5, -16.8, -11, -4.2], ...(engine.quality.name === 'low' ? { cells: 40, spray: 0 } : { cells: 64 }), swell: null, side: false, global: false, runup: 0.8, edges: { '-x': 'wall', '+x': 'wall', '-z': 'wall', '+z': 'wall' } }); this.group.add(this.basin.group);
     const [jx, jz] = damWorld(0, 0.95), deg = (GATE.yaw * 180) / Math.PI; this.jet = createWaterfall(engine, { x: jx, y: GATE.sill + 0.5, z: jz, dir: deg, width: 2.15, bottomY: 0.72, speed: 3.6, flow: 1.3, breakup: 0.75, kind: 'lagoon', into: lagoon, rate: 0, mist: 1.3 }); this.jet.setFlow(0); this.group.add(this.jet.group);
     for (const [lx, w, y] of ([[-0.55, 0.5, 0.06], [-4.35, 0.3, 1.9]] as const).slice(0, engine.quality.name === 'low' ? 1 : 2)) { const [x, z] = damWorld(lx, lx < -2 ? 0.98 : 1.38), f = createWaterfall(engine, { x, y: lx < -2 ? y : GATE.sill + y, z, dir: deg, width: w, bottomY: lx < -2 ? 0.55 : 0.68, speed: 0.55, flow: 0.7, breakup: 0.8, kind: 'lagoon', mist: 0, pool: false }); this.leak.push(f); this.group.add(f.group); }

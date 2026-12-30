@@ -16,6 +16,8 @@ export class LandField {
   readonly h: Float32Array; readonly gx: Float32Array; readonly gz: Float32Array; /** the same slopes with the small bumps ironed out of gentle ground, crisp on cliffs: what light and shade are drawn from */ readonly cx: Float32Array; readonly cz: Float32Array; readonly aoGrid: Float32Array; readonly curvGrid: Float32Array;
   /** signed lateral offset from the nearest road centre line, clamped to ±9 */
   readonly lat: Float32Array; readonly arc: Float32Array; readonly half: Float32Array;
+  /** the same two for the paint: where roads share their way, the first one keeps its wheel tracks and the other joins at its edge, so that the drawing never jumps in the middle */
+  readonly lane: Float32Array; readonly run: Float32Array;
   readonly plotD: Float32Array;
   /** 1 where a road runs inside its gate: kept clear like any road, but nothing is drawn there (the hill goes on above it) */ readonly within: Uint8Array;
   readonly paths: Path[];
@@ -43,7 +45,7 @@ export class LandField {
     // roads
     this.lat = new Float32Array(N).fill(9); this.arc = new Float32Array(N); this.half = new Float32Array(N).fill(1.5); this.within = new Uint8Array(N);
     this.paths = def.paths.map((p, i) => new Path(p.pts, p.width, i));
-    const best = new Float32Array(N).fill(1e9);
+    const best = new Float32Array(N).fill(1e9), near = new Float32Array(N).fill(1e9), own = new Int8Array(N).fill(-1); this.lane = new Float32Array(N).fill(9); this.run = new Float32Array(N);
     for (const p of this.paths) {
       const mouth = (def.paths[p.id]?.gate?.s ?? -99) - 0.9, st = 0.25, n = Math.ceil(p.length / st), R2 = p.width / 2 + 5, o = { x: 0, z: 0, tx: 0, tz: 0 };
       const S: number[] = []; for (let s = 0; s <= n; s++) { const q2 = p.at(Math.min(p.length, s * st), 0, o); S.push(q2.x, q2.z); }
@@ -58,6 +60,7 @@ export class LandField {
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
           const px = x0 + i * CELL - ax, pz = z0 + j * CELL - az; const t = clamp01((px * bx + pz * bz) / l2), dx = px - bx * t, dz = pz - bz * t, d = dx * dx + dz * dz, k = j * nx + i;
           if (d < best[k]) { best[k] = d; const dd = Math.sqrt(d); this.lat[k] = Math.min(9, dd) * (dx * -bz + dz * bx > 0 ? 1 : -1); this.arc[k] = (s - off) * st + t * len; this.within[k] = this.arc[k] < mouth ? 1 : 0; this.half[k] = p.width / 2; }
+          if (d < near[k] && (own[k] === p.id || own[k] < 0 || Math.abs(this.lane[k]) > this.paths[own[k]].width / 2 + 0.05)) { near[k] = d; own[k] = p.id; this.lane[k] = Math.min(9, Math.sqrt(d)) * (dx * -bz + dz * bx > 0 ? 1 : -1); this.run[k] = (s - off) * st + t * len; }
         }
       }
     }

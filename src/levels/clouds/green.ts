@@ -11,7 +11,7 @@ import { mixV, type V3 } from '@/kit/flora/sculpt';
 import { along, scatter, type Spot, type Terrain } from '@/kit/terrain';
 import { lerp, smooth } from '@/core/math';
 import { Batch, tube } from './kit';
-import { ISLETS, PINES, ground, height, pondSd, shore } from './land';
+import { DECKS, ISLETS, PINES, ground, height, pondSd, shore } from './land';
 import type { Isles, Loop } from './isles';
 
 /** which of PINES (land.ts) are cherry trees: one to an island, never two together */
@@ -38,8 +38,10 @@ definePlants({
 });
 
 const spot = (x: number, z: number, y: number, rot: number, scale: number, r = 0.5): Spot => ({ x, y, z, rot, scale, nx: 0, ny: 1, nz: 0, r });
+/** under the planks of a bridge, where they lie on the land too */
+const planked = (x: number, z: number): boolean => DECKS.some((k) => { if (!k.bridge) return false; const dx = x - k.x, dz = z - k.z; return Math.abs(dx * k.ux + dz * k.uz) < k.half + 0.55 && Math.abs(dx * k.uz - dz * k.ux) < k.w / 2 + 0.3; });
 /** on turf, not under planks, not in the pond */
-const turf = (margin: number) => (x: number, z: number): number => (shore(x, z) < -margin && pondSd(x, z) > 0.25 && height(x, z) - ground(x, z) < 0.03 ? 1 : 0);
+const turf = (margin: number) => (x: number, z: number): number => (shore(x, z) < -margin && pondSd(x, z) > 0.25 && height(x, z) - ground(x, z) < 0.03 && !planked(x, z) ? 1 : 0);
 
 export interface Green { group: THREE.Group; dispose(): void }
 export function planting(engine: Engine, def: LevelDef, rng: Rng, T: Terrain): Green {
@@ -50,7 +52,7 @@ export function planting(engine: Engine, def: LevelDef, rng: Rng, T: Terrain): G
   const drift = (name: string, count: number, radius: number, seed: number, o: object = {}, lift: Partial<Spot> = {}): void => { const s = scatter({ def, rng: rng.fork(name), count: Math.round(count * (low ? 0.5 : 1)), radius, avoid: { road: 0.35, plot: 0.5, collider: 0.15 }, mask: turf(0.3), cluster: { freq: 0.24, amount: 0.92, seed }, scale: [0.75, 1.25] }); for (const p of s) Object.assign(p, lift); add(plant(engine, name, s, { terrain: T, variants: 2, castShadow: false, ...o })); };
   drift('cloudThrift', 120, 0.36, 11);
   // thrift likes the very edge
-  const rim: Spot[] = []; const rr = rng.fork('rim'); for (const l of isles0) for (let s = 0; s < l.len; s += rr.range(1.2, 3.4)) { const p = l.at(s), x = p.x - p.nx * 0.28, z = p.z - p.nz * 0.28; if (height(x, z) - ground(x, z) > 0.03 || !rr.chance(0.42)) continue; rim.push(spot(x, z, ground(x, z), rr.next() * 6.28, rr.range(0.7, 1.2), rr.next())); } add(plant(engine, 'cloudThrift', rim, { terrain: T, castShadow: false, variants: 2, lod: 2 }));
+  const rim: Spot[] = []; const rr = rng.fork('rim'); for (const l of isles0) for (let s = 0; s < l.len; s += rr.range(1.2, 3.4)) { const p = l.at(s), x = p.x - p.nx * 0.28, z = p.z - p.nz * 0.28; if (height(x, z) - ground(x, z) > 0.03 || !rr.chance(0.42)) continue; const o = spot(x, z, ground(x, z), rr.next() * 6.28, rr.range(0.7, 1.2), rr.next()); if (!planked(x, z)) rim.push(o); } add(plant(engine, 'cloudThrift', rim, { terrain: T, castShadow: false, variants: 2, lod: 2 }));
   add(rocks(engine, 'stone', along(def, rng.fork('verge'), { every: 1.5, off: [0.08, 0.3], chance: 0.4, scale: [0.9, 1.5] }).filter((p) => turf(0.25)(p.x, p.z)), { tex: 'sandstone', color: '#f3d8bd', wear: 0.6, variants: 2 }));
   add(rocks(engine, 'boulder', scatter({ def, rng: rng.fork('boulder'), count: 9, radius: 0.8, avoid: { road: 0.9, plot: 0.8, collider: 0.4 }, mask: turf(0.5), scale: [0.5, 0.9] }), { tex: 'sandstone', color: '#eec8aa', wear: 0.7, top: 'grass', topAmount: 0.4, terrain: T, variants: 2 }));
   const grass = buildGrass(engine, def, { kind: 'meadow', mask: turf(0.02), density: 0.7, height: 0.7, tip: '#c0e290', dryness: 0.12, road: 0.14, overhang: false, flowers: { colors: ['#fffaf0', '#ffb3cd', '#ffe08a'], amount: 0.45 } }); group.add(grass.group); off.push(() => grass.dispose());

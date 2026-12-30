@@ -27,7 +27,7 @@ vec4 ribbon(vec3 p, float w, float cut){
 /** The ground's own skin: opts out of the general wetness, does everything itself. */
 export function streetSkin(paint: THREE.Texture, field: THREE.Texture, mirror: Mirror, ...more: Patch[]): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, name: 'street' }); Object.assign(m.userData, { ink: 0, noWet: true, noCaustics: true });
-  return patchMaterial(m, { key: 'rc-street5', uniforms: { ...mirror.uniforms, tPave: { value: paint }, tField: { value: field }, uRain: U.uRain }, fragPars: /* glsl */`${RIBBON_GLSL}
+  return patchMaterial(m, { key: 'rc-street7', uniforms: { ...mirror.uniforms, tPave: { value: paint }, tField: { value: field }, uRain: U.uRain }, fragPars: /* glsl */`${RIBBON_GLSL}
       uniform sampler2D tPave, tField; uniform float uRain; vec4 rcF = vec4(0.0); float rcPool = 0.0;
       float rcHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }
       /** drawn rings where drops strike */
@@ -37,6 +37,8 @@ export function streetSkin(paint: THREE.Texture, field: THREE.Texture, mirror: M
       float e_ = rcF.r - 0.5 - 0.16*(1.0 - uWetness), ew_ = max(fwidth(e_)*0.8, 0.004); rcPool = smoothstep(-ew_, ew_, e_)*step(0.05, uWetness);
       vec3 wet_ = celDeep(a_)*mix(vec3(0.50, 0.70, 0.82), vec3(0.90, 0.94, 0.97), rcF.g); a_ = mix(a_, wet_, clamp(uWetness*1.15, 0.0, 1.0));
       a_ *= mix(1.0, 0.80, celStep(0.72, rcF.b, 0.01));
+      // what stands here has a foot: a shallow pool, and right beside it a deeper one
+      { float ft_ = 1.0 - rcF.a; a_ = mix(a_, celDeep(a_)*vec3(0.44, 0.47, 0.58), 0.34*celStep(0.27, ft_, 0.012) + 0.56*celStep(0.42, ft_, 0.012)); }
       float shoreW_ = celStep(-0.045, e_, 0.004)*(1.0 - rcPool)*step(0.05, uWetness); a_ *= 1.0 - 0.20*shoreW_;
       diffuseColor.rgb = mix(a_, a_*0.22 + vec3(0.012, 0.05, 0.07), rcPool);`,
     fragLight: /* glsl */`{

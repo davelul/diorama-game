@@ -33,7 +33,7 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
   // ---- ground
   const K = Q.kvern, near = m.any(m.disc(MILL.x, MILL.z, 4.9, 0.7), m.disc(K.x - 1.6, K.z, 2.3, 0.6), m.box(Q.house.x + 0.6, Q.house.z + 3.4, 3.2, 1.5, 0.1, 0.7), m.box(Q.barn.x - 1.3, Q.barn.z + 3.8, 2.2, 1.0, Q.barn.rot, 0.6));
   const land = buildTerrain(engine, def, { ground, layers: [
-    { tex: 'grass', tint: '#dfe0a0' }, { tex: 'dryGrass', color: '#a8ad5c', mask: m.patches(0.075, 0.42, 0.1) },
+    { tex: 'grass', tint: '#dfe0a0' }, { tex: 'dryGrass', color: '#9ba653', mask: m.patches(0.075, 0.42, 0.1) },
     { tex: 'dirt', color: '#c9a878', mask: near }, { tex: 'tilled', color: '#a5824e', mask: m.box(-27.4, -1.4, 1.7, 1.7, 0, 0.25) },
     // the fields are sown in their own gold: whatever shows between the stalks belongs to the field
     { tex: 'dryGrass', color: '#d2a24c', mask: m.any(wheat, highField) }, { tex: 'dryGrass', color: '#e6cd92', mask: m.any(barley, stubble) },

@@ -10,6 +10,9 @@ import { Geo, type V3 } from '@/kit';
 import { detail } from '@/core/detail';
 import * as THREE from 'three';
 import { GAUGE, HOUSES, HX, HZ, PATHS, R as CR, RAIL_LEN, TERRACES, TOWER, canalSd, deckY, onBridge, pavement, railAt } from './plan';
+import type { LevelDef } from '../types';
+import { landOf } from '@/kit/terrain';
+import { contact } from '@/kit/terrain/contact';
 
 type P2 = [number, number];
 const paths = PATHS.map((p, i) => new Path(p.pts, p.width, i));
@@ -96,7 +99,7 @@ export function pave(): Paving {
   const sheet = new THREE.BufferGeometry(); sheet.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sheet.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); sheet.setIndex(idx);
   const paint = new THREE.CanvasTexture(picture(R)); paint.colorSpace = THREE.SRGBColorSpace; paint.flipY = false; paint.anisotropy = 8; paint.generateMipmaps = true; paint.minFilter = THREE.LinearMipmapLinearFilter; paint.wrapS = paint.wrapT = THREE.ClampToEdgeWrapping;
   // ---- r puddles · g street 1 … 0 · b nearness of a wall, 1 = at its foot
-  const FX = 240, FZ = 208, d = new Uint8Array(FX * FZ * 4); for (let j = 0; j < FZ; j++) for (let i = 0; i < FX; i++) { const x = ((i + 0.5) / FX) * 2 * HX - HX, z = ((j + 0.5) / FZ) * 2 * HZ - HZ, o = (j * FX + i) * 4; d[o] = puddle(x, z) * 255; d[o + 1] = smooth(2.1, 1.1, roadD(x, z)) * 255; d[o + 2] = clamp(1 - houseD(x, z) / 2, 0, 1) * 255; d[o + 3] = 255; }
+  const FX = 240, FZ = 208, d = new Uint8Array(FX * FZ * 4); for (let j = 0; j < FZ; j++) for (let i = 0; i < FX; i++) { const x = ((i + 0.5) / FX) * 2 * HX - HX, z = ((j + 0.5) / FZ) * 2 * HZ - HZ, o = (j * FX + i) * 4; d[o] = puddle(x, z) * 255; d[o + 1] = smooth(2.1, 1.1, roadD(x, z)) * 255; d[o + 2] = clamp(1 - houseD(x, z) / 2, 0, 1) * 255; d[o + 3] = 255; /* a: the feet of what stands here, see feet() */ }
   const field = new THREE.DataTexture(d, FX, FZ); field.minFilter = field.magFilter = THREE.LinearFilter; field.needsUpdate = true;
 
   // ---- kerbs beside the streets
@@ -115,4 +118,8 @@ export function pave(): Paving {
     const w = prof.length; for (let k = 0; k < n - 1; k++) for (let j = 0; j < w - 1; j++) { const a = base + k * w + j; if (sd > 0) rails.quad(a, a + 1, a + w + 1, a + w); else rails.quad(a, a + w, a + w + 1, a + 1); } }
   return { sheet, paint, field, kerbs, rails };
 }
-
+/** Lamps, barrels, benches and doorsteps get a dark foot on the stone: how much sky each patch of paving keeps goes into the free channel of its field. Once, when everything stands. */
+export function feet(def: LevelDef, root: THREE.Object3D, tex: THREE.DataTexture, skip: THREE.Object3D[]): void {
+  const f = landOf(def), sky = contact(f, root, new Set(skip)), { data: d, width: w, height: h } = tex.image as { data: Uint8Array; width: number; height: number };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) d[(j * w + i) * 4 + 3] = clamp(f.grid(sky, ((i + 0.5) / w) * 2 * HX - HX, ((j + 0.5) / h) * 2 * HZ - HZ), 0, 1) * 255; tex.needsUpdate = true;
+}

@@ -14,7 +14,7 @@ import { Curtains, uAur } from './aurora';
 import { Fjord, uFloe, uTex } from './ice';
 import { brokenIce, icicles } from './bergs';
 import { buildWater, ripple, stepRings } from './water';
-import { iceTexture, Tracks } from './tex';
+import { iceTexture, settle, Tracks } from './tex';
 import { ship } from './ship';
 import { buildings, heap, iceSaw, kicksled, onGround as at, roadside, seaLight, skis, sledge } from './hamlet';
 import { bear, cod, dogTeam, fishingHole, seal, snowman, watcher } from './life';
@@ -53,7 +53,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const fjord = new Fjord(engine); group.add(fjord.group); lap('fjord'); const bergs = brokenIce(); group.add(bergs); lap('bergs');
   // the sea bed, and the rock under the snow that only the cut shows
   const below: LevelDef = { ...def, height: (x, z) => bed(x, z) }, hidden: LevelDef = { ...def, height: (x, z) => { const b = bed(x, z); return landD(x, z) > 0 ? Math.min(b, drawn(x, z) - 0.25) : b; } };
-  const T = buildTerrain(engine, hidden, { step: 0.8, road: null, plot: null, layers: [{ tex: 'pebbles', tint: '#7f96a0' }, { tex: 'rock', tint: '#8fa2ae', mask: m.patches(0.2, 0.5) }], macro: { a: '#dfe8f0', b: '#b9c9d6', amount: 0.4 } }); group.add(T.group); lap('bed');
+  const T = buildTerrain(engine, hidden, { contact: false, step: 0.8, road: null, plot: null, layers: [{ tex: 'pebbles', tint: '#7f96a0' }, { tex: 'rock', tint: '#8fa2ae', mask: m.patches(0.2, 0.5) }], macro: { a: '#dfe8f0', b: '#b9c9d6', amount: 0.4 } }); group.add(T.group); lap('bed');
   const plinth = buildPlinth(engine, below, { strata: 'snow', wood: 'ebony', metal: 'silver', depth: 1.5 }); group.add(plinth.group); lap('plinth');
   group.add(buildWater(engine)); const sky = new Curtains(engine); group.add(sky.group, paperHorizon());
   // timber, iron, wool
@@ -72,7 +72,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   // air
   const L = def.lamp, smoke = (built.anchors.smoke ?? []) as V3[]; group.add(vapour([...smoke.map((p): [number, number, number, number, number, number] => [...p, 0.20, 5.2, 0.12]), ...steam.map((p): [number, number, number, number, number, number] => [...p, 0.30, 2.4, 0.25]), ...((built.anchors.tentsmoke ?? []) as V3[]).map((p): [number, number, number, number, number, number] => [...p, 0.10, 2.6, 0.2])]));
   const flame = new Flame([L.x, L.y, L.z]), burst = new Outburst(); group.add(flame.mesh, burst.group); const lampLight = engine.lights.add({ x: L.x, y: L.y + 0.1, z: L.z, color: '#ffb257', intensity: 17, radius: 11, night: 0.55, flicker: 0.07, priority: 5 });
-  const green = engine.lights.add({ x: -6, y: 11, z: -4, color: '#48ffa0', intensity: 0, radius: 21, night: 1, flicker: 0, priority: 1.3 }), violet = engine.lights.add({ x: 15, y: 13, z: -12, color: '#8a6bff', intensity: 0, radius: 23, night: 1, flicker: 0, priority: 1.1 }); lap('ready');
+  const green = engine.lights.add({ x: -6, y: 11, z: -4, color: '#48ffa0', intensity: 0, radius: 21, night: 1, flicker: 0, priority: 1.3 }), violet = engine.lights.add({ x: 15, y: 13, z: -12, color: '#8a6bff', intensity: 0, radius: 23, night: 1, flicker: 0, priority: 1.1 }); settle(engine, def, group, tTracks); lap('ready');
   let flare = 0, sawing = 0, sawV = 0, last = 'idle'; const saw = built.nodes.saw, saw0 = saw.position.y;
   return {
     group, gates, atmosphere: DAYLIGHT, weather: [{ kind: 'snow', amount: (d) => 0.07 + 0.08 * smooth(0.3, 0.6, d) - 0.04 * smooth(0.75, 0.9, d) }], wind: { dir: 20, strength: 0.25, gust: 0.4 },

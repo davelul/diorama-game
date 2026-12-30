@@ -1,5 +1,5 @@
 /** Layer masks: small functions of the ground, freely combined. All return 0..1. */
-import { clamp01, fbm2, noise2, smooth } from '@/core/math';
+import { clamp01, noise2, smooth } from '@/core/math';
 import type { FieldSample } from './field';
 
 export type Mask = (x: number, z: number, h: number, slope: number, p: FieldSample) => number;
@@ -12,8 +12,13 @@ export const above = (y: number, soft = 0.4): Mask => (_x, _z, h) => smooth(y - 
 export const below = (y: number, soft = 0.4): Mask => (_x, _z, h) => 1 - smooth(y - soft, y + soft, h);
 /** band above/below the still water line, e.g. shore(-1, 0.6) */
 export const shore = (lo: number, hi: number, soft = 0.2): Mask => (_x, _z, _h, _s, p) => smooth(lo - soft, lo + soft, p.water) * (1 - smooth(hi - soft, hi + soft, p.water));
-/** patches: freq ≈ 1/size in units, cover 0..1 = how much of the area, soft = edge softness */
-export const patches = (freq: number, cover: number, soft = 0.12, seed = 0): Mask => (x, z) => { const n = fbm2(x * freq + seed * 17.3, z * freq - seed * 9.1, 4) * 0.9 + 0.5; return smooth(1 - cover - soft, 1 - cover + soft, n); };
+const RING = [[0.27, 0.12], [-0.12, 0.27], [-0.27, -0.12], [0.12, -0.27]] as const;
+/** patches: freq ≈ 1/size in units, cover 0..1 = how much of the area, soft = edge softness. Round lobes: the big shapes are averaged over a small ring (plain noise lies along its grid, with straight sides and square corners), the small ones run askew to it */
+export const patches = (freq: number, cover: number, soft = 0.12, seed = 0): Mask => (x, z) => {
+  const u = x * freq + seed * 17.3, v = z * freq - seed * 9.1; let a = 0; for (const [p, q] of RING) a += noise2(u + p, v + q);
+  const b = noise2((u * 0.8 - v * 0.6) * 2.1 + 17.3, (u * 0.6 + v * 0.8) * 2.1 + 9.1) + noise2((u * 0.6 + v * 0.8) * 2.3 + 3.3, (v * 0.6 - u * 0.8) * 2.3 + 5.9), c = noise2((u * 0.45 - v * 0.9) * 4.6 + 1.7, (u * 0.9 + v * 0.45) * 4.6 + 8.2);
+  return smooth(1 - cover - soft, 1 - cover + soft, 0.5 + 0.56 * (a * 0.5 - 1) + 0.275 * (b - 1) + 0.1 * (c * 2 - 1));
+};
 export const nearRoad = (d: number, soft = 0.4): Mask => (_x, _z, _h, _s, p) => 1 - smooth(d - soft, d + soft, p.road);
 export const nearPlot = (d: number, soft = 0.4): Mask => (_x, _z, _h, _s, p) => 1 - smooth(d - soft, d + soft, p.plot);
 export const nearEdge = (d: number, soft = 0.5): Mask => (_x, _z, _h, _s, p) => 1 - smooth(d - soft, d + soft, p.edge);

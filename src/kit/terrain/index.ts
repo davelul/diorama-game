@@ -31,6 +31,8 @@ export interface TerrainOpts {
   plot?: LayerOpts | null;
   /** large-scale colour drift between two tints */
   macro?: { a?: THREE.ColorRepresentation; b?: THREE.ColorRepresentation; amount?: number };
+  /** false = nothing stands on this ground (a sea bed under ice): no contact shade is looked for */
+  contact?: boolean;
   /** bedded ledges on cliffs: size = ledge height, k 0..1. Default { size: 0.9, k: 0.7 } */
   ledge?: { size: number; k: number } | null;
   /** mesh spacing, default 0.25 (0.2 on ultra). Flat ground is joined into larger squares */
@@ -94,7 +96,7 @@ export function buildTerrain(engine: Engine, def: LevelDef, o: TerrainOpts): Ter
   let sky: Float32Array | null = null; const topOf = (): THREE.Object3D | null => { let o: THREE.Object3D = group; while (o.parent && !(o.parent as THREE.Scene).isScene) o = o.parent; return o.parent ? o : null; };
   const foot = (k: number): void => { extra[k * 4 + 2] = Math.max(0.1, Math.min(sky ? sky[k] : 1, 0.45 + 0.55 * shadeA[k])) * 255; };
   const settle = (root: THREE.Object3D | null): void => { if (!root) return; const t = performance.now(); sky = contact(f, root, new Set<THREE.Object3D>([mesh])); for (let k = 0; k < n; k++) foot(k); tx.needsUpdate = stale = true; if (import.meta.env.DEV) console.info(`[v] contact ${(performance.now() - t).toFixed(0)} ms, ${root.name || root.type} ${root.children.length}, ${sky.reduce((a, v) => a + (v < 0.8 ? 1 : 0), 0)} dark of ${n}`); };
-  const redraw = (r: THREE.WebGLRenderer): void => { if (!sky) settle(topOf()); if (!stale) return; stale = false; const old = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; r.setRenderTarget(above); r.setClearColor(0x808080, 0); r.clear(); r.setClearColor(0x000000, 1); r.render(stage, eye); r.setRenderTarget(old); r.autoClear = ac; }, again = (): void => { stale = true; };
+  const redraw = (r: THREE.WebGLRenderer): void => { if (!sky && o.contact !== false) settle(topOf()); if (!stale) return; stale = false; const old = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; r.setRenderTarget(above); r.setClearColor(0x808080, 0); r.clear(); r.setClearColor(0x000000, 1); r.render(stage, eye); r.setRenderTarget(old); r.autoClear = ac; }, again = (): void => { stale = true; };
   engine.preRender.add(redraw); engine.onRestore.add(again);
   const disc = (x: number, z: number, r: number, fn: (k: number, x: number, z: number) => void): void => { const i0 = Math.max(0, Math.floor((x - r - f.x0) / CELL)), i1 = Math.min(f.nx - 1, Math.ceil((x + r - f.x0) / CELL)), j0 = Math.max(0, Math.floor((z - r - f.z0) / CELL)), j1 = Math.min(f.nz - 1, Math.ceil((z + r - f.z0) / CELL)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(j * f.nx + i, f.x0 + i * CELL, f.z0 + j * CELL); };
   const dark = (k: number, a: number): void => { shadeA[k] *= 1 - a; foot(k); };

@@ -95,7 +95,7 @@ function groundGlsl(I: TerrainMatInput, glowI: number): { pars: string; main: st
       float wk = (1.0-wr)*(1.0-wp); gdM = vec2(-1.0); gdL = vec2(0.0); gdC = gdC2 = vec3(0.0); gdH = 0.5; gdGlow = 0.0; float gls = -1.0;
       ${Array.from({ length: N }, (_, i) => `{ float w = ${w(i)}*wk; if (w > 0.012){ vec4 q = gdLay(${i}, vWPos, dpx, dpy, ldN, off); float s = w*1.7 + (q.a-0.5)*min(w*6.0, 1.0)*uLayX[${i}].y + 0.4*min(w*6.0, 1.0); gdPut(s, q.rgb, uLayX[${i}].x, q.a);${i === glowI ? ' gls = s;' : ''} } }`).join('\n')}
       ${glowI >= 0 ? 'if (gls >= gdM.x) gdGlow = smoothstep(0.24, 0.05, gdH);' : ''} float nat = 1.0;
-      ${I.road.on ? /* glsl */`if (wr > 0.012){ vec4 q = gdLay(${N}, ${I.road.aligned ? 'vec3(vRoad.x, vWPos.y, vRoad.y), drx, dry, vec3(0.0, 1.0, 0.0)' : 'vWPos, dpx, dpy, ldN'}, off);
+      ${I.road.on ? /* glsl */`if (wr > 0.012){ vec4 q = gdLay(${N}, ${I.road.aligned ? /* bowed: a straight stroke from side to side looks like a joint between slabs */ 'vec3(vRoad.x, vWPos.y, vRoad.y + 0.30*vRoad.x*vRoad.x), drx, dry, vec3(0.0, 1.0, 0.0)' : 'vWPos, dpx, dpy, ldN'}, off);
         // two wheel tracks, drawn with a brush that lifts now and then
         float brk = texture2D(tLandNoise, vec2(vRoad.y*0.021, 0.5 + 0.11*sign(vRoad.x))).g, wid = (0.05 + 0.20*smoothstep(0.34, 0.62, brk))*uRoad.x; float tr = abs(al - 0.74 - (nz2.r-0.5)*0.30); if (max(abs(dFdx(vRoad.x)), abs(dFdy(vRoad.x))) > gdPx*1.5) wid = 0.0; /* where two roads meet, the middle jumps */ q.rgb *= mix(vec3(1.0), vec3(0.89, 0.86, 0.83), smoothstep(wid, wid - 0.02 - gdPx, tr)*step(0.02, wid)*min(1.0, uRoad.x*2.0));
         float s = wr*1.7 + (q.a-0.5)*0.35 + 0.4; gdPut(s, q.rgb, ${lift(I.road.tex)}, q.a); if (s >= gdM.x){ nat = 0.0; wall = smoothstep(-0.42, -0.42 + 0.03 + gdPx, rd); } }${green >= 0 && I.road.strip > 0 ? /* what the wheels leave standing between them: single sods of grass, each a drawn lens, with bare road between them. Never whatever happens to lie under the road */ `
@@ -114,7 +114,7 @@ function groundGlsl(I: TerrainMatInput, glowI: number): { pars: string; main: st
       float cv = ex.g*2.0-1.0 + (gdH-0.5)*0.10; gdC *= mix(vec3(1.0), vec3(1.12, 1.11, 1.06), nat*smoothstep(0.30, 0.36, cv)); gdC *= mix(vec3(1.0), vec3(0.88, 0.90, 0.96), nat*smoothstep(-0.30, -0.36, cv));
       // where things stand and plants grow close the ground lies in their shade: drawn tones with a lobed rim, deeper and richer, never grey. gdB = the paint without it, gdO = how much of it (for the feet of the grass)
       float ft = ex.b*mix(0.88, 1.0, smoothstep(0.25, 0.75, ex.r)) + (gdH-0.5)*0.10, fe = 0.02 + gdPx*0.5, sh = 0.55*(1.0 - smoothstep(0.74 - fe, 0.74 + fe, ft)) + 0.45*(1.0 - smoothstep(0.46, 0.56, ft));
-      float cv2 = ex.a + (gdH-0.5)*0.22*step(0.01, ex.a), co = 0.42*smoothstep(0.24, 0.24 + 0.10 + gdPx, cv2) + 0.58*smoothstep(0.60, 0.74 + gdPx, cv2);
+      float cv2 = ex.a + (gdH-0.5)*0.22*step(0.01, ex.a), co = 0.24*smoothstep(0.15, 0.20 + gdPx, cv2) + 0.24*smoothstep(0.34, 0.40 + gdPx, cv2) + 0.52*smoothstep(0.62, 0.74 + gdPx, cv2);
       { float mx = max(gdC.r, max(gdC.g, gdC.b)); gdC += 0.10*mx*(1.0 - smoothstep(vec3(0.0), vec3(0.30*mx), gdC)); } /* never a burning colour: some of every pigment in every paint */
       gdB = gdC; gdO = max(sh, co); gdC = landDeep(gdC, gdO);`;
   return { pars, main };

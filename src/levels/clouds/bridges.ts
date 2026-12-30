@@ -5,7 +5,7 @@ import { Batch, ball, beam, box, kitSolid, lantern, lathe, plank, rope, tube, ty
 import { uberPatch } from '@/kit/materials/uber';
 import { BEND } from '@/kit/grass';
 import { clamp01, lerp } from '@/core/math';
-import { DECKS, deckY, ground, type Deck } from './land';
+import { DECKS, deckY, ground, plots, shore, type Deck } from './land';
 
 const yawOf = (k: Deck): number => Math.atan2(-k.uz, k.ux);
 /** deck frame → world: u along, v to the side, h above the planks */
@@ -31,7 +31,8 @@ function hanging(b: Batch, k: Deck, i: number): void {
 function anchors(b: Batch, k: Deck, i: number): void {
   const road = k.bridge!.kind === 'road', W = k.w + (road ? 0.18 : 0.1), hp = road ? 1.35 : 1.2, r = road ? 0.115 : 0.085; for (const e of [-1, 1]) {
     const tops: V3[] = []; for (const s of [-1, 1]) { const p = at(k, e * (k.half + 0.42), s * (W / 2 + 0.13), 0), y0 = ground(p[0], p[2]) - 0.5, y1 = p[1] + hp; b.add(lathe([[r * 1.15, 0], [r * 1.1, 0.5], [r, 0.62], [r * 0.95, y1 - y0 - 0.12], [r * 1.12, y1 - y0 - 0.06], [r * 1.12, y1 - y0]], 9), 'wood.dark', { at: [p[0], y0, p[2]], color: '#9c6242' }); b.add(lathe([[0, 0], [r * 1.3, 0], [r * 1.35, 0.05], [r * 0.7, 0.12], [r * 0.35, 0.17], [r * 0.5, 0.23], [0, 0.31]], 12), 'brass.polished', { at: [p[0], y1, p[2]] }); for (const h of [road ? 1.02 : 0.98, -0.02]) b.add(lathe([[r * 1.25, -0.05], [r * 1.42, 0], [r * 1.25, 0.05]], 9, { bevel: 0 }), 'rope', { at: [p[0], p[1] + h, p[2]], color: '#b79663' }); tops.push([p[0], y1 - 0.12, p[2]]);
-      const g = at(k, e * (k.half + (road ? 1.75 : 1.4)), s * (W / 2 + 0.42), 0), gy = ground(g[0], g[2]); b.add(rope([p[0], y1 - 0.2, p[2]], [g[0], gy + 0.08, g[2]], 0.03, 0.03), 'rope'); b.add(beam([g[0], gy - 0.2, g[2]], [g[0] + k.ux * e * 0.1, gy + 0.2, g[2] + k.uz * e * 0.1], 0.07), 'wood.dark'); }
+      // the peg stands in turf, never on a building site
+      const far = road ? 1.75 : 1.4, pegs = [[far, 0.42], [far * 0.75, 0.9], [far * 0.5, 1.2], [far * 0.45, 0.42], [0.35, 1.1], [0.15, 0.6]].map(([u, v]) => at(k, e * (k.half + u), s * (W / 2 + v), 0)), g = pegs.find((q) => plots.every((o) => o.kind === 'path' || Math.hypot(o.x - q[0], o.z - q[2]) > 1.62) && shore(q[0], q[2]) < -0.15) ?? pegs[5], gy = ground(g[0], g[2]); b.add(rope([p[0], y1 - 0.2, p[2]], [g[0], gy + 0.08, g[2]], 0.03, 0.03), 'rope'); b.add(beam([g[0], gy - 0.2, g[2]], [g[0] + k.ux * e * 0.1, gy + 0.2, g[2] + k.uz * e * 0.1], 0.07), 'wood.dark'); }
     void tops; const A = at(k, e * (k.half + 0.3), 0, 0); b.add(box(0.34, 0.16, W + 0.1, { bevel: 0.03, rng: b.rng, wobble: 0.01 }), 'wood.dark', { at: [A[0], A[1] - 0.1, A[2]], rot: yawOf(k), color: '#a06a48' });
     if (road && (i + (e > 0 ? 1 : 0)) % 2 === 0) { const s = e, p = at(k, e * (k.half + 0.42), s * (W / 2 + 0.13), hp - 0.02); b.at(p, yawOf(k) + (s > 0 ? Math.PI : 0), () => { b.add(tube([[0, -0.1, 0], [0, 0.0, 0.2], [0, 0.02, 0.36]], 0.018, { around: 5 }), 'brass'); lantern(b, { at: [0, 0.0, 0.36], kind: 'hang', swing: true, light: 1.15 }); }); }
   }
