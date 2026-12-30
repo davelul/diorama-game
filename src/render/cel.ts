@@ -83,10 +83,10 @@ export function syncCel(a: AirState): void {
   u.uCelKey.value.copy(S).multiplyScalar(T / X);
   // --- shade: hue of the sky, leaning to violet by day and to indigo at night; depth as a share of the light
   H.copy(a.skyTop).lerp(a.skyMid, 0.6); const sky = lum(H) * a.skyI; unit(H); unit(V.setRGB(0.80 - 0.12 * n, 0.70 + 0.14 * n, 1.55 + 0.2 * n)); H.lerp(V, 0.55); H.r += (1 - H.r) * 0.1; H.g += (1 - H.g) * 0.1; H.b += (1 - H.b) * 0.1; unit(H);
-  const share = cl((sky * 0.62) / Math.max(0.05, lum(a.sunColor) * a.sunI * 0.27 + sky * 0.3), 0.27 + 0.07 * n, 0.36 + 0.16 * n), D = T * share;
+  const share = cl((sky * 0.62) / Math.max(0.05, lum(a.sunColor) * a.sunI * 0.27 + sky * 0.3), 0.25 + 0.07 * n, 0.27 + 0.05 * high + 0.18 * n), D = T * share;
   u.uCelShade.value.copy(H).multiplyScalar(D / X);
   unit(B.copy(a.bounce)); B.lerp(H, 0.6); u.uCelLow.value.copy(B).multiplyScalar((D * 0.80) / X);
-  u.uCelAir.value.copy(H).multiplyScalar((D * 0.075) / X);
+  u.uCelAir.value.copy(H).multiplyScalar((D * 0.09) / X);
   // --- glints and mirrors
   u.uCelGlint.value.copy(S).lerp(V.setRGB(1, 1, 1), 0.35).multiplyScalar((T * 0.95) / X);
   unit(V.copy(a.skyMid).lerp(a.skyLow, 0.35)); V.r += (1 - V.r) * 0.3; V.g += (1 - V.g) * 0.3; V.b += (1 - V.b) * 0.3; u.uCelSky.value.copy(V).multiplyScalar(cl(T * 0.72, 0.2, 0.9) / X); u.uCelGround.value.copy(B).multiplyScalar((T * 0.26) / X);

@@ -27,20 +27,21 @@ vec4 pkBank(vec2 uv, float lo, float hi, vec3 l, float soft){
   float lit = 0.35 * smoothstep(0.16 - w, 0.16 + w, d) + 0.65 * smoothstep(0.42 - w, 0.42 + w, d);
   return vec4(mix(uPkShade * mix(0.90, 1.0, smoothstep(0.0, 0.35, q.z)), uPkLit, lit), a);
 }
+// the house stands on a hill: the horizon lies a good way below the eye, so a camera that looks down at the diorama still has sky behind it
 vec3 paintedSky(vec3 d){
-  float y = d.y, az = atan(d.x, -d.z), night = uPkAir.x, cover = uPkAir.y;
-  vec3 c = mix(uPkLow, uPkMid, smoothstep(-0.02, 0.24, y)); c = mix(c, uPkTop, smoothstep(0.14, 0.78, y));
+  d = normalize(vec3(d.x, d.y + 0.17, d.z)); float y = d.y, az = atan(d.x, -d.z), night = uPkAir.x, cover = uPkAir.y;
+  vec3 c = mix(uPkLow, uPkMid, smoothstep(0.02, 0.36, y)); c = mix(c, uPkTop, smoothstep(0.24, 0.80, y));
   float m = dot(d, uPkSunDir); c += uPkSun * (0.20 * pow(max(m, 0.0), 6.0) + 0.35 * pow(max(m, 0.0), 60.0)) * (1.0 - 0.75 * night);
-  if (night > 0.02) {
+  if (night > 0.2) {
     // stars: two sizes, a few with four points; a pale river of them across the sky
     vec2 g = vec2(az * 34.0, y * 38.0); vec3 st = vec3(0.0);
     for (int k = 0; k < 2; k++) { vec2 id = floor(g), f = fract(g) - 0.5; float h = pkHash(id + float(k) * 7.7); vec2 o = (vec2(pkHash(id + 3.1), pkHash(id + 8.3)) - 0.5) * 0.7; f -= o; float r = length(f), s = 0.05 + 0.09 * fract(h * 71.0), w = max(fwidth(g.x), 0.02);
-      float on = step(0.80 + float(k) * 0.10, h), tw = 0.8 + 0.2 * sin(uTime * (0.6 + h) + h * 90.0), star = smoothstep(s + w, s - w, r + 0.0) + (k == 1 ? smoothstep(0.30, 0.0, abs(f.x) * abs(f.y) * 90.0 + r) : 0.0); st += on * tw * star * mix(vec3(0.75, 0.88, 1.15), vec3(1.15, 1.0, 0.75), fract(h * 37.0)); g = g * 0.41 + 11.0; }
+      float on = step(0.80 + float(k) * 0.10, h), tw = 0.8 + 0.2 * sin(uTime * (0.6 + h) + h * 90.0), star = smoothstep(s + w, s - w, r + 0.0) + (k == 1 ? smoothstep(0.30, 0.0, abs(f.x) * abs(f.y) * 90.0 + r) : 0.0); st += on * tw * smoothstep(0.25, 0.75, night) * star * mix(vec3(0.75, 0.88, 1.15), vec3(1.15, 1.0, 0.75), fract(h * 37.0)); g = g * 0.41 + 11.0; }
     float river = smoothstep(0.30, 0.0, abs(y - 0.42 - 0.35 * sin(az * 0.8 + 0.6))) * (0.4 + 0.6 * texture2D(tNoise, vec2(az * 0.16, y * 0.5)).r);
     c += (st * 0.75 + vec3(0.10, 0.12, 0.22) * river) * night * smoothstep(0.02, 0.25, y);
     // the moon stands where the window shows it
-    vec3 md = normalize(vec3(-0.40, 0.34, -0.90)); float q = dot(d, md), w = max(fwidth(q), 2e-5); vec3 mc = vec3(1.0, 0.97, 0.86); float disc = smoothstep(0.99885 - w, 0.99885 + w, q), bite = texture2D(tNoise, (d.xy - md.xy) * 2.4 + 0.3).a;
-    c = mix(c, mc * (0.92 - 0.14 * smoothstep(0.50, 0.56, bite)), disc * night); c += vec3(0.30, 0.38, 0.62) * night * (0.30 * smoothstep(0.985, 0.9985, q) + 0.16 * smoothstep(0.93, 0.99, q)) * (1.0 - disc);
+    vec3 md = normalize(vec3(-0.40, 0.42, -0.90)); float q = dot(d, md), w = max(fwidth(q), 2e-5); vec3 mc = vec3(1.0, 0.97, 0.86); float disc = smoothstep(0.99885 - w, 0.99885 + w, q), bite = texture2D(tNoise, (d.xy - md.xy) * 2.4 + 0.3).a;
+    c = mix(c, mc * (0.92 - 0.14 * smoothstep(0.50, 0.56, bite)), disc * smoothstep(0.2, 0.6, night)); c += vec3(0.30, 0.38, 0.62) * night * (0.30 * smoothstep(0.985, 0.9985, q) + 0.16 * smoothstep(0.93, 0.99, q)) * (1.0 - disc);
     if (uPkAir.z > 0.0) for (int k = 0; k < 2; k++) { // aurora: hanging curtains with a sharp lower hem
       float fk = float(k), cu = 0.20 + 0.14 * fk + 0.07 * sin(az * (2.3 + fk) + uTime * 0.05 + fk * 2.0) + 0.03 * sin(az * 7.0 - uTime * 0.08), up = (y - cu) / (0.30 + 0.10 * fk), fold = texture2D(tNoise, vec2(az * (0.55 + 0.2 * fk) + uTime * 0.004, 0.2 + fk * 0.3)).g;
       float b = smoothstep(-0.03, 0.02, up) * exp(-max(up, 0.0) * 2.4) * (0.35 + 0.9 * smoothstep(0.35, 0.65, fold)); c += uPkAir.z * night * b * mix(vec3(0.10, 0.95, 0.55), vec3(0.45, 0.28, 0.95), smoothstep(0.1, 0.8, up)) * (0.50 - 0.16 * fk);
@@ -65,12 +66,13 @@ vec3 paintedSky(vec3 d){
 #endif
 `;
 
-const S = new THREE.Color(), W = new THREE.Color(1, 1, 1), lum = (c: THREE.Color): number => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+const S = new THREE.Color(), G = new THREE.Color(), W = new THREE.Color(1, 1, 1), lum = (c: THREE.Color): number => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
 /** The sky colours of an AtmoKey are taken as they would look on paper; brightness follows the key light. */
 export function syncPainted(a: AirState): void {
-  const u = PAINTED_SKY_UNIFORMS, X = Math.max(0.05, a.exposure * EXPOSURE), n = a.night, T = lum(CEL_UNIFORMS.uCelKey.value) * X, k = (1.12 + 0.12 * Math.min(1, T)) / X, gold = Math.max(0, 1 - Math.abs(a.sunDir.y - 0.25) / 0.2) * (1 - n);
+  const u = PAINTED_SKY_UNIFORMS, X = Math.max(0.05, a.exposure * EXPOSURE), n = a.night, T = lum(CEL_UNIFORMS.uCelKey.value) * X, k = ((1.12 + 0.12 * Math.min(1, T)) * (1 - 0.42 * n * (1 - 0.4 * n))) / X, t = Math.min(1, Math.max(0, (0.62 - a.sunColor.b / Math.max(1e-3, a.sunColor.r)) / 0.34)), gold = t * t * (3 - 2 * t) * (1 - n);   // a warm lamp makes a golden sky
   const rich = (c: THREE.Color, s: THREE.Color, q: number): void => { const l = lum(s); c.setRGB(Math.max(0, l + (s.r - l) * q), Math.max(0, l + (s.g - l) * q), Math.max(0, l + (s.b - l) * q)).multiplyScalar(k); };
   rich(u.uPkTop.value, a.skyTop, 1.18); rich(u.uPkMid.value, a.skyMid, 1.25); rich(u.uPkLow.value, a.skyLow, 1.1);
+  if (gold > 0) { const m = u.uPkMid.value, w = u.uPkLow.value, L = lum(m); G.setRGB(1.95, 0.92, 0.78).multiplyScalar(L * 1.05); m.lerp(G, 0.78 * gold); G.setRGB(1.75, 0.94, 0.34).multiplyScalar(Math.max(L * 1.3, lum(w))); w.lerp(G, 0.88 * gold); G.setRGB(0.92, 0.98, 1.55).multiplyScalar(lum(u.uPkTop.value) * 1.25); u.uPkTop.value.lerp(G, 0.5 * gold); }
   S.copy(a.sunColor).lerp(W, 0.55 - 0.3 * gold); u.uPkLit.value.copy(S).multiplyScalar(Math.min(1.12, 0.30 + T * 0.62) / X);
   S.copy(a.skyMid).lerp(a.skyTop, 0.18).lerp(a.skyLow, 0.18 + 0.2 * gold); rich(u.uPkShade.value, S, 1.05); u.uPkShade.value.multiplyScalar(0.92);
   u.uPkSun.value.copy(a.sunColor).multiplyScalar(T / X); u.uPkAir.value.set(n, a.clouds, a.aurora, gold); u.uPkSunDir.value.copy(a.sunDir);
@@ -86,27 +88,27 @@ export function bakePuffs(r: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
   let seed = 7; const rnd = (): number => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const at: number[] = [], lobe: number[] = [], base: number[] = [];
   type Lobe = [number, number, number, number];
-  const put = (x: number, y: number, z: number, R: number, L: Lobe, b: number, h: number): void => { for (const o of [-W0, 0, W0]) if (x + o + R > 0 && x + o - R < W0) { at.push(x + o, y, z, R); lobe.push(L[0] + o, L[1], L[2], L[3]); base.push(b, h); } };
-  const cloud = (L: Lobe[], b: number, h: number, fine: number): void => { for (const l of L) {
-    put(l[0], l[1], l[2], l[3] * 0.96, l, b, h);
+  const put = (x: number, y: number, z: number, R: number, L: Lobe, b: number, h: number, cx: number): void => { for (const o of [-W0, 0, W0]) if (x + o + R > 0 && x + o - R < W0) { at.push(x + o, y, z, R); lobe.push(L[0] + o, L[1], L[2], L[3]); base.push(b, h, cx + o); } };
+  const cloud = (L: Lobe[], b: number, h: number, cx: number, fine: number): void => { for (const l of L) {
+    put(l[0], l[1], l[2], l[3] * 0.96, l, b, h, cx);
     const n = Math.round(15 + 90 * l[3] * fine);
     for (let i = 0; i < n; i++) {   // billows over the front and the rim of the lobe, evenly spread by the golden angle
       const c = 1 - (i + 0.5) / n * 1.12, q = Math.sqrt(Math.max(0, 1 - c * c)), an = i * 2.39996 + rnd() * 0.5, nx = Math.cos(an) * q, ny = Math.sin(an) * q, R = l[3] * (0.24 + 0.20 * rnd()) * (0.75 + 0.35 * ny), x = l[0] + nx * l[3] * 0.92, y = l[1] + ny * l[3] * 0.92, z = l[2] + c * l[3] * 0.62;
-      put(x, y, z, R, l, b, h); if (q < 0.55) continue;
-      for (let j = 0; j < 3; j++) { const e = an + (rnd() - 0.5) * 2.2, k = R * (0.34 + 0.26 * rnd()); put(x + Math.cos(e) * R * 0.85, y + Math.sin(e) * R * 0.85, z + R * 0.2, k, l, b, h); }
+      put(x, y, z, R, l, b, h, cx); if (q < 0.55) continue;
+      for (let j = 0; j < 3; j++) { const e = an + (rnd() - 0.5) * 2.2, k = R * (0.34 + 0.26 * rnd()); put(x + Math.cos(e) * R * 0.85, y + Math.sin(e) * R * 0.85, z + R * 0.2, k, l, b, h, cx); }
     } } };
   // towers: a broad foot, shoulders, a head that leans with the wind
   for (const [cx, w, h] of [[0.52, 1.12, 0.84], [1.56, 0.78, 0.44], [2.42, 0.92, 0.70], [3.36, 0.96, 0.54]] as [number, number, number][]) {
     const b = 0.05, L: Lobe[] = [], n = Math.round(w * 6); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * 2 - 1, R = 0.115 * (1.25 - 0.62 * t * t) * (0.85 + 0.4 * rnd()); L.push([cx + t * w * 0.46, b + R * 0.42, 0.25 + 0.1 * rnd() - 0.2 * Math.abs(t), R]); }
     const up = Math.max(2, Math.round(h * 5)); for (let i = 0; i < up; i++) { const t = (i + 0.6) / up, R = h * (0.27 - 0.09 * t) * (0.9 + 0.25 * rnd()), y = b + 0.10 + t * (h - 0.10 - R * 0.8), side = (i % 2 ? 1 : -1) * w * 0.13 * (1 - t * 0.8); L.push([cx + side + t * 0.10, y, -0.12 * t, R]); if (t < 0.6) L.push([cx - side * 1.7, y - 0.03, -0.06, R * 0.78]); }
-    cloud(L, b, h, 1);
+    cloud(L, b, h, cx, 1);
   }
-  for (let k = 0, x = 0.2; k < 6; k++, x += 0.52 + 0.24 * rnd()) { const w = 0.24 + 0.34 * rnd(), n = 3 + (k % 3), b = 1.10, L: Lobe[] = []; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * 2 - 1, R = 0.078 * (1.2 - 0.7 * t * t) * (0.75 + 0.55 * rnd()); L.push([x + t * w * 0.5, b + R * 0.45, 0.1 * rnd(), R]); } cloud(L, b, 0.20, 0.5); }
+  for (let k = 0, x = 0.2; k < 6; k++, x += 0.52 + 0.24 * rnd()) { const w = 0.24 + 0.34 * rnd(), n = 3 + (k % 3), b = 1.10, L: Lobe[] = []; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * 2 - 1, R = 0.078 * (1.2 - 0.7 * t * t) * (0.75 + 0.55 * rnd()); L.push([x + t * w * 0.5, b + R * 0.45, 0.1 * rnd(), R]); } cloud(L, b, 0.20, x, 0.5); }
   const N = at.length / 4, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-  g.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 4)); g.setAttribute('aLobe', new THREE.InstancedBufferAttribute(new Float32Array(lobe), 4)); g.setAttribute('aBase', new THREE.InstancedBufferAttribute(new Float32Array(base), 2)); g.instanceCount = N;
-  const m = new THREE.ShaderMaterial({ name: 'puffs', toneMapped: false, vertexShader: 'attribute vec4 aAt, aLobe; attribute vec2 aBase; varying vec2 vQ, vBase; varying vec4 vAt, vLobe; void main(){ vQ = position.xy; vAt = aAt; vLobe = aLobe; vBase = aBase; vec2 p = aAt.xy + position.xy*aAt.w; gl_Position = vec4(p.x/2.0 - 1.0, p.y/0.75 - 1.0, 0.0, 1.0); }',
-    fragmentShader: `varying vec2 vQ, vBase; varying vec4 vAt, vLobe; void main(){ float r = dot(vQ, vQ); if (r > 1.0) discard; vec3 q = vec3(vQ, sqrt(1.0 - r)), p = vAt.xyz + q*vAt.w; float h = p.y - vBase.x; if (h < 0.006*sin(p.x*23.0) + 0.004*sin(p.x*61.0)) discard;
-      vec3 l = (p - vLobe.xyz)/vLobe.w; l.z = max(l.z, 0.15); vec3 n = normalize(q*0.42 + normalize(l)*0.90); gl_FragDepth = 0.5 - p.z*0.4; gl_FragColor = vec4(n.xy*0.5 + 0.5, clamp(h/vBase.y, 0.0, 1.0), 1.0); }` });
+  g.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 4)); g.setAttribute('aLobe', new THREE.InstancedBufferAttribute(new Float32Array(lobe), 4)); g.setAttribute('aBase', new THREE.InstancedBufferAttribute(new Float32Array(base), 3)); g.instanceCount = N;
+  const m = new THREE.ShaderMaterial({ name: 'puffs', toneMapped: false, vertexShader: 'attribute vec4 aAt, aLobe; attribute vec3 aBase; varying vec2 vQ; varying vec3 vBase; varying vec4 vAt, vLobe; void main(){ vQ = position.xy; vAt = aAt; vLobe = aLobe; vBase = aBase; vec2 p = aAt.xy + position.xy*aAt.w; gl_Position = vec4(p.x/2.0 - 1.0, p.y/0.75 - 1.0, 0.0, 1.0); }',
+    fragmentShader: `varying vec2 vQ; varying vec3 vBase; varying vec4 vAt, vLobe; void main(){ float r = dot(vQ, vQ); if (r > 1.0) discard; vec3 q = vec3(vQ, sqrt(1.0 - r)), p = vAt.xyz + q*vAt.w; float h = p.y - vBase.x; if (h < 0.006*sin(p.x*23.0) + 0.004*sin(p.x*61.0)) discard;
+      vec3 l = (p - vLobe.xyz)/vLobe.w; l.z = max(l.z, 0.15); vec3 n = normalize(q*0.40 + normalize(l)*0.55 + vec3((p.x - vBase.z)*2.2, (h/vBase.y - 0.30)*1.5, 0.55)*0.55); gl_FragDepth = 0.5 - p.z*0.4; gl_FragColor = vec4(n.xy*0.5 + 0.5, clamp(h/vBase.y, 0.0, 1.0), 1.0); }` });
   const half = new THREE.ShaderMaterial({ name: 'halve', toneMapped: false, depthTest: false, depthWrite: false, uniforms: { t: { value: big.texture } }, vertexShader: 'varying vec2 v; void main(){ v = position.xy*0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 v; uniform sampler2D t; void main(){ gl_FragColor = texture2D(t, v); }' });
   const cam = new THREE.Camera(), sc = new THREE.Scene(), mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(g, m); mesh.frustumCulled = false; sc.add(mesh); const quad = new THREE.PlaneGeometry(2, 2);
   const old = r.getRenderTarget(), c = new THREE.Color(), al = r.getClearAlpha(); r.getClearColor(c); r.setClearColor(new THREE.Color(0, 0, 0), 0); r.setRenderTarget(big); r.clear(); r.render(sc, cam);
