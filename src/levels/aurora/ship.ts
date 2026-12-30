@@ -41,7 +41,7 @@ function hull(b: Batch): void {
   // portholes: brass rings, warm glass
   for (const side of [1, -1]) for (const a of [-6.6, -5.0, -3.4, 3.0, 4.6, 6.1]) { const s = a / H, y = dk(-a) - 0.80, p = hullAt(s, y, side, 0.03), q = hullAt(s + 0.02, y, side, 0.03), yaw = Math.atan2(-(q[2] - p[2]), q[0] - p[0]) + (side > 0 ? Math.PI : 0); port(b, p, yaw, side); }
   // name on the bow
-  letters(b, 'TÅLMOD', 0.24, (x, y) => { const s = (7.55 - x) / H; return hullAt(s, dk(-s * H) + 0.16 + y, 1, 0.07); });
+  letters(b, 'TÅLMOD', 0.29, (x, y) => { const s = (6.75 - x) / H; return hullAt(s, dk(-s * H) + 0.13 + y, 1, 0.07); });
 }
 function port(b: Batch, p: V3, yaw: number, side: number): void {
   void side; b.at(p, yaw, () => { b.add(ring(0.20, 0.045, 18, 6).rot(Math.PI / 2, 0, 0), 'brass.polished', { at: [0, 0, 0.03] }); for (let k = 0; k < 6; k++) b.add(ball(0.02, 5), 'brass', { at: [Math.sin(k * 1.047) * 0.245, Math.cos(k * 1.047) * 0.245, 0.03] }); disc(b, 0.185, [0, 0, 0.022], 0.95); b.add(sheet(8, 1, (u, v) => { const a = lerp(-1.1, 1.1, u), r = 0.27 + v * 0.05; return [Math.sin(a) * r, Math.cos(a) * r, 0.0]; }, { thick: 0.10 }).rot(0, 0, 0), 'snow', {}); });
