@@ -1,13 +1,125 @@
-# Landscape kit (early version — signatures are stable, content is growing)
-Working example: `src/levels/testbed/art.ts`. Lab: `/?lab=land&show=terrain|plinth|grass|wheat|tree:spruce|tex|sprays`.
+# Landscape kit
+
+Ground, cut slab, plinth, grass, trees, plants, reef, rocks. Everything is procedural, deterministic (`Rng`), instanced and lit by the shared render pipeline.
+Reference scene: `src/levels/testbed/art.ts`. Import by path; `src/kit/index.ts` (buildings) does not re-export this kit.
+
 ```ts
 import { buildTerrain, mask as m, scatter, along, ring } from '@/kit/terrain';
 import { buildPlinth } from '@/kit/plinth';
 import { buildGrass, setBend } from '@/kit/grass';
-import { plant } from '@/kit/flora';
-
-const T = buildTerrain(engine, def, { layers: [{ tex: 'grass' }, { tex: 'rock', mask: m.onSlope(0.75, 1.15) }, { tex: 'sand', mask: m.shore(-9, 0.4) }] });   // painted in order, max 8
-const spots = scatter({ def, rng, count: 40, radius: 2.1, avoid: { road: 1.5, plot: 1.4 }, tall: 7, cluster: { freq: 0.09, amount: 0.8 } });
-group.add(T.group, plant(engine, 'spruce', spots, { terrain: T }), buildGrass(engine, def, { kind: 'meadow' }).group, buildPlinth(engine, def, { strata: 'loam', wood: 'walnut' }).group);
+import { plant } from '@/kit/flora';            // trees, bushes, flowers, reef …
+import { rocks, cliffLine } from '@/kit/rocks';
 ```
-Order matters: terrain → things that shade/paint the ground → grass (it reads the finished layers).
+
+Lab: `/?lab=land&show=…` with `terrain`, `plinth` (`&strata= &wood=`), `grass` (`&kind=`), `wheat`, `tree:birch,oak`, `plant:poppy,fern` (`&n= &cols= &gap= &lod= &snow= &moss=`), `rock:cliff,stack` (`&tex= &top= &gem=`), `rocks`, `tex` (`&names=rock,moss`), `sprays`. `&t=` 0 day · 0.5 low sun · 0.6 backlight · 0.75 night.
+
+## Compose a landscape
+
+1. **Shape first.** `def.height` carries 80 % of the picture: one clear high ground, one low, a foreground lip. Steep parts get rock from the `onSlope` mask and bedded ledges by themselves.
+2. **Coats of paint**, base first, 3–6 layers. Two tones of the main ground in big `patches`, rock on slopes, something wet or loose along the shore.
+3. **Anchor masses**: cliffs and 2–3 groups of large trees, behind and to the sides. Leave the front (+Z) low. Use `tall` in `scatter` so nothing hides the road.
+4. **Edges**: every border between two materials deserves a third thing: stones along the shore, tufts and `rubble` along the road (`along`), ferns at the foot of cliffs, `leafLitter` under trees.
+5. **Drifts, not sprinkles**: flowers and small plants with `cluster.amount` 0.8–0.95 and the same `seed` for species that belong together.
+6. **Grass last**: it reads the finished terrain layers.
+7. **Rest areas**: leave a third of the ground calm.
+
+```ts
+export const buildArt: ArtBuilder = ({ def, engine, rng }) => {
+  const g = new THREE.Group();
+  const T = buildTerrain(engine, def, { layers: [
+    { tex: 'grass' },
+    { tex: 'dryGrass', mask: m.patches(0.09, 0.3, 0.15) },
+    { tex: 'needles', mask: () => 0 },                                 // empty coat: spruces paint it under themselves
+    { tex: 'rock', mask: m.onSlope(0.75, 1.15) },
+    { tex: 'sand', mask: m.shore(-9, 0.4) },
+  ] });
+  const big = scatter({ def, rng: rng.fork('spruce'), count: 34, radius: 2.1, tall: 7, avoid: { road: 1.5, plot: 1.4, edge: 1.4 }, cluster: { freq: 0.09, amount: 0.85 }, scale: [0.7, 1.05] });
+  g.add(plant(engine, 'spruce', big, { terrain: T }));
+  g.add(plant(engine, 'fern', scatter({ def, rng: rng.fork('fern'), count: 90, radius: 0.5, avoid: { road: 0.3, plot: 0.4 }, cluster: { freq: 0.2, amount: 0.9 } }), { terrain: T }));
+  g.add(rocks(engine, 'boulder', scatter({ def, rng: rng.fork('rock'), count: 14, radius: 2, avoid: { road: 0.7, plot: 0.6, spots: [{ list: big, r: 1.4 }] }, scale: [0.5, 1.4] }), { top: 'moss', terrain: T }));
+  g.add(rocks(engine, 'stone', along(def, rng.fork('verge'), { every: 0.7, off: [0.05, 0.35], chance: 0.6 })));
+  g.add(T.group, buildGrass(engine, def, { kind: 'meadow' }).group, buildPlinth(engine, def, { strata: 'loam', wood: 'walnut' }).group);
+  return { group: g, atmosphere: DAY() };
+};
+```
+
+## Terrain — `buildTerrain(engine, def, opts): Terrain`
+
+| option | meaning |
+|---|---|
+| `layers` | 1–8 `{ tex, mask?, tint?, color?, scale?, bump?, rough?, glow? }`. `tint` multiplies, `color` replaces the mean colour, `glow` lights the cracks (lava). Layers blend by height, so grass creeps between stones. |
+| `road` | `{ tex='road', rut=0.6, soft=0.22, wobble=0.32, aligned, strip, tint… }` along `def.paths`; `null` = none. `aligned: true` for cobble/paver/planks, `strip` 0..1 = grass in the middle. |
+| `plot` | `{ tex='dirt', tint… }` pad under standard plots, `null` = none |
+| `ground` | visual height if `def.height` contains bridges or decks |
+| `macro` | `{ a, b, amount }` large, slow tint drift (grass follows it) |
+| `ledge` | `{ size, k }` bedding steps on cliffs, `null` = smooth (snow, dunes, felt) |
+| `step` | mesh spacing, default 0.25 |
+
+**Layers**: grass dryGrass moss dirt road cobble paver sand wetSand coralSand pebbles gravel rock sandstone basalt snow ice mud needles leaves jungle tilled felt wood soil clay coral.
+
+**Masks** `(x, z, h, slope, sample) => 0..1`: `onSlope(a,b)` `onFlat(a,b)` `inBand(lo,hi)` `above(y)` `below(y)` `shore(lo,hi)` (height over still water) `patches(freq, cover, soft, seed)` `nearRoad(d)` `nearPlot(d)` `nearEdge(d)` `inHollow()` `onRidge()` `disc(x,z,r)` `box(x,z,hx,hz,rot)` `alongLine(pts,w)`; combine with `all any not times`. Any function of your own works. `sample` has `road along plot edge water ao curv`.
+
+**Methods**: `T.shade(x,z,r,strength)` and `T.shadeBox(x,z,hx,hz,rot)` seat things on the ground (do it for every building); `T.paint('dirt',x,z,r)` paints one of *your* layers; `T.weight('grass',x,z)` reads coverage. Passing `{ terrain: T }` to `plant`/`rocks` does shade and paint for you.
+
+## Slab and plinth — `buildPlinth(engine, def, opts)`
+
+`strata`: `loam forest sand snow ice basalt coral jungle wood`, or your own list (max 5) `{ tex, thick, tint, flat 0..1, out, dry, glow }` from the surface down. `depth` (2.4), `relief` (1), `wood`: `walnut oak ebony mahogany ash painted` (+ `paint` colour), `metal`: `brass silver copper`, `plate: false` to omit the nameplate. The plate engraves `def.name` / `def.place` and follows the language. Returns `{ group, baseY, tableY, reach }`. The water area draws the water's own cut edge; the strata show the seabed below it.
+
+## Grass and field crops — `buildGrass(engine, def, opts)`
+
+Kinds: `lawn meadow wild wheat barley reeds dune seagrass heather lavender rice stubble`.
+Options: `mask`, `on` (terrain layers it grows on; `[]` = ignore layers), `density`, `height`, `root` `tip` `dry` `head` colours, `dryness` 0..1, `road` / `plot` clearance, `overhang`, `castShadow`, `slope`, `seed`. Call it several times for several kinds.
+
+- Field: `buildGrass(engine, def, { kind: 'wheat', mask: m.box(-8, 4, 6, 4, 0.2) })`. Rolling gusts come from `uWind`; raise wind gusts in the atmosphere for more.
+- Reeds in the shallows: `{ kind: 'reeds', mask: m.shore(-0.4, 0.15) }`.
+- Trampling: `setBend(slot 0..7, x, y, z, radius)` each frame, radius 0 frees the slot. Flowers and ferns use the same slots.
+
+## Plants — `plant(engine, name, spots, opts)`
+
+Options: `terrain`; colours `leaf leaf2 bark flower flower2` (two tones alternate between clumps); `snow` 0..1, `moss` 0..1, `wind` multiplier, `glow` against the sun; `lod` 0 hero · 1 normal · 2 forest (default picks by count: ≤4, ≤26, more); `variants`, `seed`, `vary` (tint spread), `castShadow`. Heights in units at scale 1.
+
+| group | names |
+|---|---|
+| conifers | `spruce` 7.5 · `spruceSlim` 8.5 · `sapling` 2.6 · `pine` 7 (Scots, copper trunk) · `cypress` 6.4 |
+| broadleaf | `birch` 6.8 · `birchClump` · `oak` 6.2 · `roundTree` 5 · `apple` 3.6 (`flower` = fruit) · `maple` 3.4 (red) · `cherry` 4.8 (blossom) · `willow` 5.8 · `deadTree` 5 |
+| warm | `palm` 6 · `datePalm` 5.6 · `jungleTree` 8.6 (buttresses, lianas) · `bamboo` 6.4 · `banana` 2.6 · `treeFern` 3 |
+| bushes | `bush` 1 · `laurel` 1.2 · `azalea` 0.9 · `berryBush` 1 · `hedge` 2 long, 0.85 high along X · `hedgeLow` |
+| foliage | `fern` 0.6 · `fernTall` 0.95 · `monstera` 1 · `elephantEar` 1.3 · `bromeliad` 0.45 |
+| flowers (one spot ≈ 0.7 u drift element) | `poppy daisy buttercup cornflower windflower tulip iris lupin foxglove` · `sunflower` 1.7 (faces +Z; keep `rot` small) |
+| mushrooms | `amanita` 0.4 · `mushroom` 0.25 |
+| water's edge | `lilyPads` · `waterLily` (place at y = waterY) · `lotus` 1.1 · `cattail` 1.6 |
+| dry | `saguaro` 3 · `barrelCactus` · `pricklyPear` 1.1 · `agave` 0.7 · `aloe` 0.4 · `dryTuft` 0.5 |
+| crops | `corn` 2 · `pumpkin` · `cabbage` |
+| litter | `leafLitter` · `petals` · `twigs` · `cones` · `mossCushion` |
+| climbers | `ivy` 2.2 × 2.4 panel (y = 0 at the foot) · `ivyHang`, `lianas` (y = top edge). Local +Z faces away from the wall: `rot = atan2(nx, nz)` |
+| reef | `kelp` 6 · `staghorn` · `fingerCoral` · `brainCoral` · `tableCoral` · `fanCoral` · `tubeSponge` · `anemone` · `starfish` · `shell` · `urchin` |
+
+Autumn: `plant(engine, 'birch', s, { leaf: '#c08a2a', leaf2: '#e0b84a' })`. Snow-laden: `{ snow: 0.8 }`. Own species: `definePlants({ name: { build(brush) {…}, variants, h } })`.
+
+## Rocks — `rocks(engine, name, spots, opts)`
+
+`boulder` 0.95 · `boulders` group 1.4 · `slab` · `stone` 0.22 · `rubble` · `cliff` 3.4 wide × 3 high (local +Z faces out) · `ledge` 2.7 × 1.3 · `stack` 5 · `pillar` 7.5 (karst) · `arch` 3.3 · `columns` 2.4 / `columnsLow` (basalt) · `crystal` 1.6 · `shard` 2.6.
+
+Options: `tex` any terrain layer (`rock sandstone basalt coral ice`…), `tint`/`color`, `scale`, `top` layer lying on it (`moss snow sand grass`…) with `topAmount` 0..1, `wear` dry-brushed edges, `glow` in the cracks, `gem` colour for crystals and ice, `wild` random squash, `lod`, `seed`, `terrain`. A spot may carry `sx sy sz`.
+
+`cliffLine(engine, pts, { height, foot, low?, …rock options })` sets overlapping cliff units along a polyline; the open air is on the right-hand side of the direction of travel seen from above.
+
+## Placement
+
+`scatter({ def, rng, count, radius, avoid: { road, plot, collider, edge, lamp, spots }, mask, cluster: { freq, amount, seed }, scale, slope, water: [lo, hi], tall, area })` → spots. Plants standing in water need `water: [-0.6, 0.1]`.
+`along(def, rng, { every, off: [from, to], side, jitter, scale, path, chance })` along road edges. `ring(def, rng, { every, inset, scale, mask })` around the slab. A spot by hand: `{ x, y, z, rot, scale, nx: 0, ny: 1, nz: 0, r: Math.random-free 0..1 }`.
+
+Large things (trees, boulders over ~0.8 u, cliffs) that heroes should not walk through need colliders in `def`.
+
+## Cost guide (High)
+
+| thing | triangles | draw calls |
+|---|---|---|
+| terrain 60 × 44 | ~90 k | 1 |
+| plinth and strata | ~25 k | 5 |
+| meadow over a whole level | ~0.7 M total, about half in view | ≤ 20 chunks |
+| tree lod 0 / 1 / 2 | 2–6 k / 1–2 k / 0.5–1 k | 1 per variant, plus 1 in the shadow pass |
+| flower clump | 0.3–0.9 k | 1 per variant |
+| boulder / cliff unit | 0.2 k / 1–4 k | 1 per variant |
+
+Cut draw calls with `variants: 2`; cut triangles with `lod: 2`. Rough ceiling per level: 60 large trees, 250 small plants, 60 rocks.

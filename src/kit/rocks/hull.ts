@@ -1,6 +1,6 @@
 /** Plane-cut stone: a convex block is chiselled out of a box by half-spaces, then every arris gets a soft bevel. Crisp facets for few triangles. */
 import type { Rng } from '@/core/rng';
-import { clamp01, lerp, smooth } from '@/core/math';
+import { lerp, smooth } from '@/core/math';
 import { add, anyPerp, cross, dot, len, norm, sub, type V3 } from '../flora/sculpt';
 
 export type Plane = [number, number, number, number];
@@ -33,7 +33,8 @@ export function meshBlocks(blocks: Block[], o: { r: Rng; soft?: number; floor?: 
     });
     for (const v of verts) { if (v.f.length < 3 || v.w.every((q) => q)) continue; let n: V3 = [0, 0, 0]; for (const i of v.f) n = add(n, [M.n[i * 3], M.n[i * 3 + 1], M.n[i * 3 + 2]]); n = norm(n); const t = anyPerp(n), w = cross(n, t), at = (i: number): V3 => [M.p[i * 3], M.p[i * 3 + 1], M.p[i * 3 + 2]]; let g: V3 = [0, 0, 0]; for (const i of v.f) g = add(g, at(i), 1 / v.f.length); const S = [...v.f].sort((a, bb) => Math.atan2(dot(sub(at(a), g), w), dot(sub(at(a), g), t)) - Math.atan2(dot(sub(at(bb), g), w), dot(sub(at(bb), g), t))); for (let i = 1; i < S.length - 1; i++) M.idx.push(S[0], S[i], S[i + 1]); }
   });
-  void clamp01; return M;
+  const at = (a: number[], i: number): V3 => [a[i * 3], a[i * 3 + 1], a[i * 3 + 2]]; for (let i = 0; i < M.idx.length; i += 3) { const [a, b, c] = [M.idx[i], M.idx[i + 1], M.idx[i + 2]], p0 = at(M.p, a), q = cross(sub(at(M.p, b), p0), sub(at(M.p, c), p0)); if (dot(q, add(add(at(M.n, a), at(M.n, b)), at(M.n, c))) < 0) { M.idx[i + 1] = c; M.idx[i + 2] = b; } }
+  return M;
 }
 /** chisel planes for an ellipsoid-ish boulder. up = share of near-horizontal bedding cuts */
 export function chisel(r: Rng, e: V3, n: number, lo = 0.74, hi = 0.98, bed = 0.25): Plane[] { const o: Plane[] = []; for (let i = 0; i < n; i++) { const y = 1 - (2 * (i + 0.5)) / n + r.range(-0.12, 0.12), a = i * 2.39996 + r.range(-0.35, 0.35), q = Math.sqrt(Math.max(0, 1 - y * y)); let d: V3 = norm([Math.cos(a) * q, y, Math.sin(a) * q]); if (r.next() < bed) d = Math.abs(d[1]) > 0.55 ? norm([d[0] * 0.3, d[1], d[2] * 0.3]) : norm([d[0], d[1] * 0.25, d[2]]); o.push([d[0], d[1], d[2], Math.hypot(d[0] * e[0], d[1] * e[1], d[2] * e[2]) * r.range(lo, hi)]); } return o; }
