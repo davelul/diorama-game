@@ -56,7 +56,7 @@ vec3 rcRoom(out float on){
   // the box of the room
   vec3 lo = vec3(-w*0.5 - 0.55, -0.75, 0.0), hi = vec3(w*0.5 + 0.55, h + 0.35, 1.9), ro = vec3(p, 0.0); vec3 tt = (mix(lo, hi, step(0.0, rd)) - ro)/rd; float t = min(tt.x, min(tt.y, tt.z)); vec3 q = ro + rd*t;
   vec3 lamp = vec3((rh(seed + 1.0) - 0.5)*w, h + 0.05, 1.0); float dl = length(q - lamp); float face = tt.z <= t + 1e-4 ? 1.0 : tt.y <= t + 1e-4 ? (rd.y > 0.0 ? 1.1 : 0.5) : 0.72;
-  float pat = rh(seed + 5.0); vec3 paper = mix(vec3(1.0), vec3(0.72, 0.64, 0.58), (pat < 0.4 ? step(0.5, fract(q.x*5.0)) : pat < 0.7 ? step(0.72, fract(q.x*4.0 + q.y*4.0)*fract(q.x*4.0 - q.y*4.0) + 0.3) : 0.3)*0.45*step(tt.z, t + 1e-4));
+  float pat = rh(seed + 5.0); vec3 paper = mix(vec3(1.0), vec3(0.72, 0.64, 0.58), (pat < 0.4 ? step(0.5, fract(q.x*5.0)) : pat < 0.7 ? step(abs(fract(q.x*2.4) - 0.5) + 0.7*abs(fract(q.y*1.7) - 0.5), 0.22) : 0.3)*0.45*step(tt.z, t + 1e-4));
   float lb = 1.0/(1.0 + 2.2*dl*dl); vec3 c = tint*paper*face*(0.40 + 0.36*celStep(0.24, lb, 0.012) + 0.52*celStep(0.52, lb, 0.02)); if (tt.z <= t + 1e-4) { vec2 f = abs(q.xy - vec2((rh(seed + 7.0) - 0.5)*w, h*0.62)) - vec2(0.2, 0.16); if (max(f.x, f.y) < 0.0) c *= max(f.x, f.y) > -0.035 ? 0.35 : 0.6; }
   float low = step(15.5, cell), S = mix(max(w, h)*1.25, h*1.2, low), lod = log2(max(length(fwidth(p))*512.0/S, 1.0));
   { vec3 b = ro + rd*(0.9/rd.z); vec2 d2 = b.xy - vec2(lamp.x, h - 0.05); float bd = length(d2); c += vec3(1.0, 0.80, 0.48)*0.35*celStep(-0.26, -bd, 0.01); c = mix(c, vec3(2.4, 2.1, 1.5), celStep(-0.11, -bd, 0.01)); }
@@ -82,7 +82,7 @@ export class Panes {
   build(): THREE.Mesh {
     const g = new THREE.BufferGeometry(); const A = (n: string, a: number[], s: number): void => { g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); }; A('position', this.p, 3); A('normal', this.n, 3); A('aRUv', this.uv, 2); A('aRDim', this.d, 4); A('aRTint', this.t, 4); A('aRCurt', this.c, 4); g.setIndex(this.i);
     const m = new THREE.MeshStandardMaterial({ color: '#04060a', roughness: 0.09, metalness: 0 });
-    patchMaterial(m, { key: 'rc-rooms5', uniforms: { tRooms: { value: atlas() }, uRoomGain: { value: 2.6 } }, vertexPars: `attribute vec2 aRUv; attribute vec4 aRDim, aRTint, aRCurt; varying vec2 vRUv; varying vec4 vRDim, vRTint, vRCurt; varying vec3 vRay;`,
+    patchMaterial(m, { key: 'rc-rooms6', uniforms: { tRooms: { value: atlas() }, uRoomGain: { value: 2.6 } }, vertexPars: `attribute vec2 aRUv; attribute vec4 aRDim, aRTint, aRCurt; varying vec2 vRUv; varying vec4 vRDim, vRTint, vRCurt; varying vec3 vRay;`,
       vertexPos: `vRUv = aRUv; vRDim = aRDim; vRTint = aRTint; vRCurt = aRCurt; vec3 rw = (modelMatrix*vec4(position, 1.0)).xyz - cameraPosition; vec3 rx = normalize(cross(vec3(0.0, 1.0, 0.0), normal)); vRay = vec3(dot(rw, rx), rw.y, -dot(rw, normal));`,
       fragPars: FRAG_PARS, fragRough: `{ vec2 dq = vRUv*26.0; vec2 di = floor(dq); float dr = fract(sin(dot(di, vec2(12.9898, 78.233)) + vRDim.z)*43758.5453); float dd = length(fract(dq) - 0.5 - 0.25*vec2(sin(dr*40.0), cos(dr*31.0))); roughnessFactor = mix(roughnessFactor, 0.3, smoothstep(0.32, 0.2, dd)*step(0.62, dr)*uWetness); }`,
       fragEmissive: `float on_; vec3 rm_ = rcRoom(on_); totalEmissiveRadiance += rm_*(on_*uRoomGain*mix(0.75, 1.0, uNight) + (1.0 - on_)*0.05*dot(uSkyMid + uSunColor*0.05, vec3(0.33)));` });
