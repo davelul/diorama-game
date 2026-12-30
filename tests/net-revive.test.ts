@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { Rng } from '@/core/rng';
+import { diagnose, kindOf, kindsIn } from '@/net/diagnose';
+import { netAdvice } from '@/net/errors';
+import { capture, readCheckpoint, revive } from '@/net/revive';
+import { def } from '@/levels/testbed/def';
+import { Bot, COMPETENT } from '@/sim/bot';
+import { Sim } from '@/sim/sim';
+import type { Command, MoveInput } from '@/sim/types';
+import { runSetup } from './net-util';
+
+const wire = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
+/** Two bots play until the calm before wave `n`. */
+function played(n: number, unlocked = ['watch', 'thimble', 'pins', 'lens'] as const): { sim: Sim; setup: ReturnType<typeof runSetup>; bots: Bot[] } {
+  const setup = { ...runSetup(2), unlockedTowers: [...unlocked] }, sim = new Sim(setup, def), bots = [0, 1].map((i) => new Bot(def, i, COMPETENT, 5)); run(sim, bots, (s) => s.state.phase === 'build' && s.state.wave >= n && s.state.buildT < 20 || s.state.phase === 'defeat'); return { sim, setup, bots };
+}
+function run(sim: Sim, bots: Bot[], until: (s: Sim) => boolean, max = 30 * 900): void {
+  for (let k = 0; k < max && !until(sim); k++) { const cmds: { slot: number; cmd: Command }[] = [], input: MoveInput[] = []; bots.forEach((b, i) => { for (const c of b.think(sim.state)) cmds.push({ slot: i, cmd: c }); input[i] = b.input; }); sim.step(input, cmds); }
+}
+
+describe('a run that outlives its machine', { timeout: 60000 }, () => {
+  it('comes back as it was before the wave, over the wire as well', () => {
+    const { sim, setup } = played(7), a = sim.state, c = readCheckpoint(wire(capture(sim, setup)))!, b = revive(c, def).state; expect(a.phase).toBe('build'); expect(a.towers.length).toBeGreaterThan(1);
+    for (const k of ['wave', 'waves', 'gold', 'goldEarned', 'lampHp', 'lampMaxHp', 'score', 'stats', 'unlocked', 'day', 'lamp', 'prices', 'mutators', 'seed', 'nextWave', 'time', 'tick'] as const) expect(b[k], k).toEqual(a[k]);
+    expect(b.towers.map((t) => [t.id, t.type, t.level, t.branch, t.plot, t.maxHp, t.range, t.kills, t.invested])).toEqual(a.towers.map((t) => [t.id, t.type, t.level, t.branch, t.plot, t.maxHp, t.range, t.kills, t.invested]));
+    for (const k of ['hero', 'name', 'charms', 'range', 'shotPeriod', 'qCdMax', 'dashCdMax', 'rCharge', 'coins', 'state'] as const) expect(b.heroes.map((h) => h[k]), k).toEqual(a.heroes.map((h) => h[k]));
+    expect(b.buildT).toBeGreaterThanOrEqual(12);
+  });
+  it('can be played on to the end', () => { const { sim, setup, bots } = played(3), b = revive(readCheckpoint(wire(capture(sim, setup)))!, def), w = b.state.wave; run(b, bots, (s) => s.state.wave >= w + 2 || s.state.phase === 'defeat', 30 * 300); expect(b.state.wave).toBeGreaterThanOrEqual(w + 2); expect(b.state.stats.kills).toBeGreaterThan(sim.state.stats.kills); });
+  it('is not taken in the middle of a wave', () => { const { sim, setup, bots } = played(2); run(sim, bots, (s) => s.state.phase === 'wave'); expect(capture(sim, setup)).toBe(null); });
+  it('garbage from storage or from a peer is refused or harmless', () => {
+    for (const v of [null, 1, 'x', {}, { setup: {} }, { setup: runSetup(2), state: null, more: {} }, { setup: runSetup(2), state: { heroes: [] }, more: {} }]) expect(readCheckpoint(v)).toBe(null);
+    const { sim, setup } = played(3), good = wire(capture(sim, setup)) as Record<string, never>, rng = new Rng(3), junk = [null, -1, 1e300, 'x', [], {}, [null], true, { a: 1 }]; let n = 0;
+    for (let k = 0; k < 400; k++) {
+      const c = structuredClone(good) as unknown as { state: Record<string, unknown> }; let o = c.state; for (let d = 0; d < 3; d++) { const ks = Object.keys(o); if (!ks.length) break; const key = rng.pick(ks), v = o[key]; if (d < 2 && v && typeof v === 'object' && rng.chance(0.75)) { o = v as Record<string, unknown>; continue; } o[key] = rng.pick(junk); break; }
+      const r = readCheckpoint(c); if (!r) continue; let s: Sim; try { s = revive(r, def); } catch { continue; } n++; for (let i = 0; i < 20; i++) s.step([], []); expect(Number.isFinite(s.state.gold)).toBe(true);
+    }
+    expect(n).toBeGreaterThan(200);
+  });
+});
+
+describe('why there is no connection', () => {
+  const e = (mine: string[], theirs: string[], answered = true, online = true): unknown => diagnose({ mine, theirs, answered, online });
+  it('points at whoever can do something about it', () => {
+    expect(e([], [], true, false)).toBe(netAdvice.offline); expect(e(['host', 'srflx'], [], false)).toBe(netAdvice.asleep); expect(e(['host'], ['host'])).toBe(netAdvice.lan);
+    expect(e(['host'], ['host', 'srflx'])).toBe(netAdvice.mine); expect(e(['host', 'srflx', 'relay'], ['host'])).toBe(netAdvice.theirs); expect(e(['srflx'], ['srflx'])).toBe(netAdvice.both);
+  });
+  it('reads the kinds of candidates', () => {
+    expect(kindOf('candidate:1 1 udp 2122260223 192.0.2.1 5000 typ host generation 0')).toBe('host'); expect(kindOf(null)).toBe('');
+    expect(kindsIn('v=0\r\na=candidate:1 1 udp 1 192.0.2.1 5 typ host\r\na=candidate:2 1 udp 1 198.51.100.2 5 typ srflx raddr 0.0.0.0 rport 0\r\n')).toEqual(['host', 'srflx']);
+  });
+});
