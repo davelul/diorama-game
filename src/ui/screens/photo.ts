@@ -23,7 +23,7 @@ export class PhotoScreen extends Screen {
       h('div.pside', null, h('div.prow.pframe', null, h('span', null, t(P.frame)), toggle({ label: t(P.frame), value: this.label, on: (v) => { this.label = v; } })), button(t(P.save), { kind: 'brass', icon: 'camera', auto: true, on: () => void this.shoot() }), h('div.prow', null, button(null, { icon: 'reroll', title: t(P.reset), size: 'small', on: () => { this.p = { ...this.first }; this.o.onChange({ ...this.p }); this.rebuild(); } }), button(null, { icon: 'eye', title: t(P.hide), size: 'small', on: () => this.hide(true) }), button(t(P.exit), { back: true, size: 'small', on: () => this.leave() }))));
     this.root.append(this.note, this.panel); setHidden(this.panel, this.bare);
   }
-  private get help() { return this.ui.input.slots[0]?.last === 'touch' ? S.photo.helpTouch : S.photo.help; }
+  private get help() { return this.ui.input.device(0) === 'touch' ? S.photo.helpTouch : S.photo.help; }
   private leave(): void { this.close(); this.o.onExit(); }
   private hide(v: boolean): void {
     this.bare = v; this.panel.hidden = v; this.note.textContent = t(v ? S.photo.hidden : this.help); this.note.classList.toggle('brief', v); this.tapOff?.(); this.tapOff = null; if (!v) return;

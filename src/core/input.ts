@@ -1,5 +1,6 @@
 /**
- * Unified input for up to four local players: keyboard + mouse, two halves of one keyboard, gamepads and touch.
+ * Unified input for the one player at this screen: keyboard + mouse, any gamepad and touch, whichever is used last.
+ * Friends play on their own screens, so there is only slot 0; the slot number stays in the calls as "whose".
  *
  * Per frame:  input.update(dt)  →  input.move(slot, camYawDeg) / held() / pressed()  →  render.
  * Handlers pushed with `push()` see actions first (top of the stack wins) and may consume them, which is how
@@ -12,11 +13,8 @@ export type Action =
   | 'camLeft' | 'camRight' | 'zoomIn' | 'zoomOut'
   | 'up' | 'down' | 'left' | 'right' | 'confirm'
   | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slot5' | 'slot6' | 'slot7' | 'slot8' | 'slot9' | 'slot10';
-export type Scheme = 'solo' | 'left' | 'right';
-export type Device =
-  | { kind: 'auto' }                      // solo: any keyboard, any pad, mouse and touch drive slot 0
-  | { kind: 'kb'; scheme: 'left' | 'right' }
-  | { kind: 'pad'; index: number };
+/** The set of keys. Older saves also hold two for sharing one keyboard; they are left alone and not read. */
+export type Scheme = 'solo';
 export type DeviceKind = 'kbm' | 'pad' | 'touch';
 export type Binds = Record<Action, string[]>;
 /** What to print on a key cap. */
@@ -30,7 +28,7 @@ const none: Binds = {
   interact: [], dash: [], q: [], r: [], ready: [], next: [], prev: [], cancel: [], pause: [], sell: [], ping: [], speed: [], camLeft: [], camRight: [], zoomIn: [], zoomOut: [],
   up: [], down: [], left: [], right: [], confirm: [], slot1: [], slot2: [], slot3: [], slot4: [], slot5: [], slot6: [], slot7: [], slot8: [], slot9: [], slot10: [],
 };
-/** No Ctrl, Alt or ⌘ here: held together with the other player's keys they are browser shortcuts (Ctrl+W closes the page). */
+/** No Ctrl, Alt or ⌘ here: held together with other keys they are browser shortcuts (Ctrl+W closes the page). */
 const MODIFIER = /^(Control|Alt|Meta|OS)/;
 export const DEFAULT_BINDS: Record<Scheme, Binds> = {
   solo: {
@@ -38,18 +36,6 @@ export const DEFAULT_BINDS: Record<Scheme, Binds> = {
     up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
     interact: ['KeyE', 'Enter'], dash: ['Space', 'ShiftLeft'], q: ['KeyQ'], r: ['KeyR'], ready: ['KeyG'], next: ['Tab'], prev: [], cancel: ['Escape'], pause: ['Escape', 'KeyP'],
     sell: ['KeyX'], ping: ['KeyT'], speed: ['KeyF'], camLeft: ['KeyZ'], camRight: ['KeyC'], zoomIn: ['Equal', 'NumpadAdd'], zoomOut: ['Minus', 'NumpadSubtract'], confirm: ['Enter', 'KeyE'],
-  },
-  left: {
-    ...none, ...digits('Digit'),
-    up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
-    interact: ['KeyE'], dash: ['Space', 'ShiftLeft'], q: ['KeyQ'], r: ['KeyR'], ready: ['KeyG'], next: ['Tab'], cancel: ['Escape'], pause: ['Escape'],
-    sell: ['KeyX'], ping: ['KeyT'], speed: ['KeyF'], camLeft: ['KeyZ'], camRight: ['KeyC'], confirm: ['KeyE'],
-  },
-  right: {
-    ...none, ...digits('Numpad'),
-    up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
-    interact: ['Enter', 'NumpadEnter'], dash: ['ShiftRight'], q: ['Comma', 'NumpadDivide'], r: ['Period', 'NumpadMultiply'], ready: ['Backspace', 'NumpadAdd'],
-    next: ['Slash', 'NumpadDecimal'], cancel: ['Escape'], pause: ['Escape'], sell: ['Delete', 'NumpadSubtract'], ping: ['KeyM'], confirm: ['Enter', 'NumpadEnter'],
   },
 };
 /** Standard gamepad mapping: 0 A/✕ · 1 B/○ · 2 X/□ · 3 Y/△ · 4 LB · 5 RB · 6 LT · 7 RT · 8 Back · 9 Start · 12–15 d-pad. */
@@ -76,7 +62,6 @@ const PAD_LABELS: Record<PadBrand, string[]> = {
 const brandOf = (id: string): PadBrand => (/054c|dualshock|dualsense|playstation|wireless controller/i.test(id) ? 'ps' : /057e|nintendo|switch|joy-con/i.test(id) ? 'nintendo' : 'xbox');
 
 interface Slot {
-  device: Device;
   last: DeviceKind; padIndex: number;
   held: Set<Action>; pressed: Set<Action>; released: Set<Action>;
   /** virtual buttons (touch, UI) currently held */
@@ -85,12 +70,12 @@ interface Slot {
   rx: number; ry: number;          // right stick this frame (y down)
   goal: { x: number; z: number } | null;
 }
-const mkSlot = (device: Device): Slot => ({ device, last: 'kbm', padIndex: -1, held: new Set(), pressed: new Set(), released: new Set(), virt: new Set(), ax: 0, ay: 0, rx: 0, ry: 0, goal: null });
+const mkSlot = (): Slot => ({ last: 'kbm', padIndex: -1, held: new Set(), pressed: new Set(), released: new Set(), virt: new Set(), ax: 0, ay: 0, rx: 0, ry: 0, goal: null });
 /** `press` numbers the physical press: one key may mean several actions (Esc = cancel + pause), but it only ever does one thing */
 interface Pulse { slot: number; action: Action; down: boolean; repeat: boolean; press?: number }
 
 export class InputManager {
-  slots: (Slot | null)[] = [mkSlot({ kind: 'auto' }), null, null, null];
+  slots: Slot[] = [mkSlot()];
   binds: Record<Scheme, Binds> = structuredClone(DEFAULT_BINDS);
   /** While true, gameplay and handlers get no presses (releases still arrive); `onNav` does. Set by the UI while a page is open. */
   menuMode = false;
@@ -113,8 +98,6 @@ export class InputManager {
   onNav: ((n: 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'tabNext' | 'tabPrev' | 'pause', slot: number) => void) | null = null;
   /** Menu confirm was let go: ends a press-and-hold. */
   onNavUp: ((slot: number) => void) | null = null;
-  /** An unassigned device asked to join (pad: Start/A, keyboard right half: Enter). Return true to accept; then call `assign`. */
-  onJoin: ((d: Device) => void) | null = null;
   onDeviceChange: ((slot: number, kind: DeviceKind) => void) | null = null;
   onPadLost: ((slot: number) => void) | null = null;
   readonly pointer = { x: 0, y: 0, down: false, over: false };
@@ -140,30 +123,16 @@ export class InputManager {
     on(stage, 'pointerdown', (e: PointerEvent) => this.pdown(e)); on(window, 'pointermove', (e: PointerEvent) => this.pmove(e));
     on(window, 'pointerup', (e: PointerEvent) => this.pup(e)); on(window, 'pointercancel', (e: PointerEvent) => this.pup(e, true));
     on(stage, 'wheel', (e: WheelEvent) => { e.preventDefault(); if (this.camOk) this.cam.zoom += Math.sign(e.deltaY) * Math.min(1, Math.abs(e.deltaY) / 60) * 0.06; }, { passive: false });
-    on(window, 'gamepaddisconnected', (e: GamepadEvent) => { this.padPrev.delete(e.gamepad.index); this.slots.forEach((s, i) => { if (s && ((s.device.kind === 'pad' && s.device.index === e.gamepad.index) || (s.device.kind === 'auto' && s.last === 'pad' && s.padIndex === e.gamepad.index))) { this.letGo(s, i); this.onPadLost?.(i); } }); });
+    on(window, 'gamepaddisconnected', (e: GamepadEvent) => { this.padPrev.delete(e.gamepad.index); this.slots.forEach((s, i) => { if (s.last === 'pad' && s.padIndex === e.gamepad.index) { this.letGo(s, i); this.onPadLost?.(i); } }); });
     stage.style.touchAction = 'none';
     (navigator as any).keyboard?.getLayoutMap?.().then((m: any) => { layout = m; }).catch(() => { /* not allowed in iframes */ });
-    if (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) this.slots[0]!.last = 'touch';
+    if (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) this.slots[0].last = 'touch';
   }
   dispose(): void { this.off.forEach((f) => f()); this.off = []; }
 
-  // ---- slots -------------------------------------------------------------------------------------------------
-  assign(slot: number, device: Device): void { const s = mkSlot(device); s.last = device.kind === 'pad' ? 'pad' : this.slots[slot]?.last ?? 'kbm'; if (device.kind === 'kb') s.last = 'kbm'; if (device.kind === 'pad') s.padIndex = device.index; this.slots[slot] = s; this.onDeviceChange?.(slot, s.last); }
-  unassign(slot: number): void { this.slots[slot] = null; }
-  /** Back to one player on every device. */
-  solo(): void { const last = this.slots[0]?.last ?? 'kbm'; this.slots = [mkSlot({ kind: 'auto' }), null, null, null]; this.slots[0]!.last = last; }
-  /**
-   * Couch set-up for `n` players when nobody has chosen devices: pads are handed out from the last player backwards,
-   * the keyboard is split only when there are too few pads.
-   */
-  couchDefaults(n: number): Device[] {
-    const pads = this.pads().map((p) => p.index); const out: Device[] = new Array(n); let kb: Device[] = [];
-    if (pads.length >= n) return pads.slice(0, n).map((index) => ({ kind: 'pad', index }));
-    kb = n - pads.length >= 2 ? [{ kind: 'kb', scheme: 'left' }, { kind: 'kb', scheme: 'right' }] : [{ kind: 'kb', scheme: 'left' }];
-    let k = 0, p = 0; for (let i = 0; i < n; i++) out[i] = k < kb.length ? kb[k++] : { kind: 'pad', index: pads[p++] ?? 0 };
-    return out;
-  }
-  isTaken(d: Device): boolean { return this.slots.some((s) => s && ((s.device.kind === 'pad' && d.kind === 'pad' && s.device.index === d.index) || (s.device.kind === 'kb' && d.kind === 'kb' && s.device.scheme === d.scheme))); }
+  // ---- devices -----------------------------------------------------------------------------------------------
+  /** Forget everything held; the device in use stays the device in use. */
+  solo(): void { const last = this.slots[0].last; this.slots = [mkSlot()]; this.slots[0].last = last; }
   device(slot: number): DeviceKind { return this.slots[slot]?.last ?? 'kbm'; }
   /** Some hosts forbid gamepads in embedded pages: the call then throws, so ask once and remember the answer. */
   private padsOk = typeof navigator !== 'undefined' && !!navigator.getGamepads;
@@ -174,7 +143,7 @@ export class InputManager {
   move(slot: number, camYawDeg: number, pos?: { x: number; z: number }): MoveOut {
     const s = this.slots[slot]; if (!s || this.menuMode) return { mx: 0, mz: 0 };
     let x = (s.held.has('right') ? 1 : 0) - (s.held.has('left') ? 1 : 0) + s.ax, y = (s.held.has('up') ? 1 : 0) - (s.held.has('down') ? 1 : 0) + s.ay;
-    if (s.device.kind === 'auto' && this.stick.active) { x += this.stick.x; y -= this.stick.y; }
+    if (this.stick.active) { x += this.stick.x; y -= this.stick.y; }
     const l = Math.hypot(x, y);
     if (l > 0.05) { s.goal = null; const k = l > 1 ? 1 / l : 1, a = camYawDeg * DEG, c = Math.cos(a), n = Math.sin(a); x *= k; y *= k; return { mx: x * c - y * n, mz: -x * n - y * c }; }
     if (s.goal && pos) { const dx = s.goal.x - pos.x, dz = s.goal.z - pos.z, d = Math.hypot(dx, dz); if (d < 0.35) s.goal = null; else { const k = Math.min(1, d / 0.9) / d; return { mx: dx * k, mz: dz * k }; } }
@@ -199,34 +168,29 @@ export class InputManager {
     const s = this.slots[slot]; if (!this.vibrate || !s || s.last !== 'pad') return;
     const g = this.pads().find((p) => p.index === s.padIndex) as any; g?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: strong * 0.6 })?.catch?.(() => { /* unsupported */ });
   }
-  /** The key that picks number `n` (1–10) from a list for this player, or '' for those who have none. The right half of the keyboard has its numbers on the keypad. */
+  /** The key that picks number `n` (1–10) from a list, or '' on a pad or a touch screen. */
   number(slot: number, n: number): string { return this.device(slot) === 'kbm' ? this.glyph(slot, `slot${n}` as Action).label : ''; }
   glyph(slot: number, a: Action): Glyph {
     const s = this.slots[slot]; const kind = s?.last ?? 'kbm';
     if (kind === 'touch') return { kind: 'touch', label: '' };
     if (kind === 'pad') { const b = PAD[a]?.[0]; const g = this.pads().find((p) => p.index === s!.padIndex); const brand = g ? brandOf(g.id) : 'xbox'; if (b !== undefined) return { kind: 'pad', button: b, brand, label: PAD_LABELS[brand][b] }; }
-    const code = this.binds[this.schemeOf(s)][a][0]; return { kind: 'key', label: code ? keyName(code) : '' };
+    const code = this.binds.solo[a][0]; return { kind: 'key', label: code ? keyName(code) : '' };
   }
   /** Rebinding: the next physical key pressed is handed to `cb` instead of the game. Escape cancels with ''. */
   captureKey(cb: (code: string) => void): () => void { this.capture = cb; return () => { if (this.capture === cb) this.capture = null; }; }
-  /** One key, one job, on both halves of the keyboard. Whoever loses its last key to `a` gets the one `a` had. */
+  /** One key, one job. Whoever loses its last key to `a` gets the one `a` had. */
   setBind(scheme: Scheme, a: Action, code: string): void {
     if (!code) return; const b = this.binds[scheme], had = b[a][0];
-    for (const sc of scheme === 'solo' ? ['solo'] as const : ['left', 'right'] as const) { const x = this.binds[sc]; for (const k in x) if (k !== 'confirm' && !(sc === scheme && k === a) && x[k as Action].includes(code)) { const left = x[k as Action].filter((c) => c !== code); x[k as Action] = left.length || !had || had === code ? left : [had]; } }
+    for (const k in b) if (k !== 'confirm' && k !== a && b[k as Action].includes(code)) { const left = b[k as Action].filter((c) => c !== code); b[k as Action] = left.length || !had || had === code ? left : [had]; }
     b[a] = [code, ...b[a].filter((c) => c !== code).slice(1)]; this.tieConfirm();
   }
   /** Menus and drafts take the interact key, and Enter whatever it is bound to: they can always be answered. */
-  private tieConfirm(): void {
-    const { solo, left, right } = this.binds, taken = Object.entries(left).filter(([k]) => k !== 'confirm').flatMap(([, v]) => v); left.confirm = [...left.interact];
-    solo.confirm = [...new Set(['Enter', ...solo.interact])]; right.confirm = [...new Set([...['Enter', 'NumpadEnter'].filter((c) => !taken.includes(c)), ...right.interact])];
-  }
+  private tieConfirm(): void { const { solo } = this.binds; solo.confirm = [...new Set(['Enter', ...solo.interact])]; }
   /** Binds from a save: whatever does not make sense, or would leave an action without a key, falls back to the default. */
   loadBinds(saved: unknown): void {
     this.resetBinds(); if (!saved || typeof saved !== 'object') return;
-    for (const sc of ['solo', 'left', 'right'] as const) {
-      const from = (saved as Record<string, unknown>)[sc], b = this.binds[sc]; if (!from || typeof from !== 'object') continue;
-      for (const k in b) { const v = (from as Record<string, unknown>)[k]; if (!Array.isArray(v)) continue; const ok = v.filter((c): c is string => typeof c === 'string' && /^\w{1,24}$/.test(c) && !MODIFIER.test(c)).slice(0, 4); if (ok.length) b[k as Action] = ok; }
-    }
+    const from = (saved as Record<string, unknown>).solo, b = this.binds.solo;
+    if (from && typeof from === 'object') for (const k in b) { const v = (from as Record<string, unknown>)[k]; if (!Array.isArray(v)) continue; const ok = v.filter((c): c is string => typeof c === 'string' && /^\w{1,24}$/.test(c) && !MODIFIER.test(c)).slice(0, 4); if (ok.length) b[k as Action] = ok; }
     this.tieConfirm();
   }
   resetBinds(): void { this.binds = structuredClone(DEFAULT_BINDS); }
@@ -262,26 +226,19 @@ export class InputManager {
     }
     if (!p.repeat) { s.held.add(p.action); s.pressed.add(p.action); } else s.held.add(p.action);
   }
-  private schemeOf(s: Slot | null | undefined): Scheme { return s?.device.kind === 'kb' ? s.device.scheme : 'solo'; }
   private setLast(slot: number, k: DeviceKind): void { const s = this.slots[slot]; if (s && s.last !== k) { s.last = k; this.onDeviceChange?.(slot, k); } }
 
   private key(e: KeyboardEvent, down: boolean): void {
     const t = e.target as HTMLElement | null; const typing = !!t && (t.tagName === 'INPUT' && !/range|checkbox|radio/.test((t as HTMLInputElement).type) || t.tagName === 'TEXTAREA' || t.isContentEditable);
     if (down && (typing || e.ctrlKey || e.metaKey || e.altKey)) return;   // letting go always counts, or the hero walks on by himself
     if (this.capture && down) { e.preventDefault(); const c = this.capture; this.capture = null; c(e.code === 'Escape' ? '' : e.code); return; }
-    // the press that joins does nothing else: it must not also push the button that happens to have the focus
-    if (down && !e.repeat && this.onJoin && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'ArrowUp') && !this.isTaken({ kind: 'kb', scheme: 'right' })) { e.preventDefault(); this.onJoin({ kind: 'kb', scheme: 'right' }); return; }
-    let used = false; const press = ++this.presses, spare = (this.menuMode || e.code === 'Escape') && this.slots.every((s) => !s || s.device.kind === 'pad');   // everyone plays with a pad: the keyboard still works the pages, and Esc still pauses
-    this.slots.forEach((s, slot) => {
-      if (!s || (s.device.kind === 'pad' && !(spare && slot === 0))) return;
-      const b = this.binds[this.schemeOf(s)];
-      for (const k in b) {
-        const a = k as Action; if (!b[a].includes(e.code)) continue; used = true;
-        const act: Action = a === 'next' && e.shiftKey && e.code === 'Tab' ? 'prev' : a;
-        if (down) { if (!spare) this.setLast(slot, 'kbm'); this.queue.push({ slot, action: act, down: true, repeat: e.repeat, press }); }
-        else if (!b[a].some((c) => c !== e.code && this.keys.has(c))) this.queue.push({ slot, action: act, down: false, repeat: false });
-      }
-    });
+    let used = false; const press = ++this.presses, b = this.binds.solo;
+    for (const k in b) {
+      const a = k as Action; if (!b[a].includes(e.code)) continue; used = true;
+      const act: Action = a === 'next' && e.shiftKey && e.code === 'Tab' ? 'prev' : a;
+      if (down) { this.setLast(0, 'kbm'); this.queue.push({ slot: 0, action: act, down: true, repeat: e.repeat, press }); }
+      else if (!b[a].some((c) => c !== e.code && this.keys.has(c))) this.queue.push({ slot: 0, action: act, down: false, repeat: false });
+    }
     if (down) this.keys.add(e.code); else this.keys.delete(e.code);
     // keep browser shortcuts and native button activation out of the way of the game, but let real focus work in menus
     if (used && (!this.menuMode || /^Arrow|^Tab$|^Space$|^Enter$/.test(e.code))) { if (!(this.menuMode && e.code === 'Space')) e.preventDefault(); }
@@ -289,14 +246,10 @@ export class InputManager {
   private pollPads(dt: number): void {
     for (const g of this.pads()) {
       const prev = this.padPrev.get(g.index) ?? []; const now = g.buttons.map((b) => b.pressed || b.value > 0.5); this.padPrev.set(g.index, now);
-      let slot = this.slots.findIndex((s) => s?.device.kind === 'pad' && s.device.index === g.index);
-      if (slot < 0 && this.slots[0]?.device.kind === 'auto') slot = 0;
-      if (slot < 0) { if ((now[9] && !prev[9]) || (now[0] && !prev[0])) this.onJoin?.({ kind: 'pad', index: g.index }); continue; }
-      const s = this.slots[slot]!; const dz = 0.18; const st = (x: number, y: number): [number, number] => { const l = Math.hypot(x, y); if (l < dz) return [0, 0]; const k = Math.min(1, (l - dz) / (0.92 - dz)) / l; return [x * k, y * k]; };
+      const slot = 0, s = this.slots[slot]; const dz = 0.18; const st = (x: number, y: number): [number, number] => { const l = Math.hypot(x, y); if (l < dz) return [0, 0]; const k = Math.min(1, (l - dz) / (0.92 - dz)) / l; return [x * k, y * k]; };
       const [lx, ly] = st(g.axes[0] ?? 0, g.axes[1] ?? 0), [rx, ry] = st(g.axes[2] ?? 0, g.axes[3] ?? 0);
       if (lx || ly || rx || ry || now.some(Boolean)) { s.padIndex = g.index; this.setLast(slot, 'pad'); }
-      if (this.onJoin && s.device.kind === 'auto' && now[9] && !prev[9]) this.onJoin({ kind: 'pad', index: g.index });
-      s.ax += lx; s.ay -= ly; s.rx = rx; s.ry = ry; if (this.camOk && !this.camLock.has(slot)) { this.cam.yaw += rx * 110 * dt; this.cam.zoom += ry * 0.9 * dt; }
+      s.ax += lx; s.ay -= ly; if (rx || ry) { s.rx = rx; s.ry = ry; } if (this.camOk && !this.camLock.has(slot)) { this.cam.yaw += rx * 110 * dt; this.cam.zoom += ry * 0.9 * dt; }
       const base = (this.presses += 20) - 20;   // one press number per button
       for (const k in PAD) { const a = k as Action; for (const b of PAD[a]!) { if (now[b] && !prev[b]) this.queue.push({ slot, action: a, down: true, repeat: false, press: base + b }); else if (!now[b] && prev[b]) this.queue.push({ slot, action: a, down: false, repeat: false }); } }
       if (this.menuMode || this.stepping.has(slot)) {

@@ -41,7 +41,7 @@ export function uiDev(root: HTMLElement, stage: HTMLElement, first: URLSearchPar
   let tick: (dt: number) => void = () => {}; let page: HTMLElement | null = null; const nop = (): void => {};
 
   function show(p: URLSearchParams): void {
-    face.closeAll(); face.stopHud(); page?.remove(); page = null; tick = () => {}; input.solo(); input.slots[0]!.last = p.has('touch') ? 'touch' : p.has('pad') ? 'pad' : 'kbm'; root.classList.toggle('v-nav', p.has('nav'));
+    face.closeAll(); face.stopHud(); page?.remove(); page = null; tick = () => {}; input.solo(); input.slots[0].last = p.has('touch') ? 'touch' : p.has('pad') ? 'pad' : 'kbm'; root.classList.toggle('v-nav', p.has('nav'));
     setLang((p.get('lang') as 'en' | 'no') ?? 'en'); store.reset(); store.set('hints', p.has('hints')); if (bare) root.style.background = p.get('bg') === 'dark' ? 'radial-gradient(circle at 50% 60%, #26313b, #0b1016)' : 'linear-gradient(#bcd8e6, #e9e0c4 55%, #a9b77c)';
     const screen = p.get('screen') ?? 'hud', np = Number(p.get('players') ?? 1); page = sheet(screen); if (page) { root.append(page); return; }
     if (['hud', 'radial', 'branch', 'draft', 'boss', 'touch', 'wave'].includes(screen)) hud(p, screen, np); else menus(p, screen, np);
