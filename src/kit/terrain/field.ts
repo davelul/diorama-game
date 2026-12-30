@@ -4,7 +4,7 @@
  */
 import type { LevelDef } from '@/levels/types';
 import { Path } from '@/sim/path';
-import { clamp, clamp01 } from '@/core/math';
+import { clamp, clamp01, smooth } from '@/core/math';
 import { boundsHalf, outlineSdf } from './outline';
 
 export const CELL = 0.125;
@@ -13,7 +13,7 @@ export interface FieldSample { x: number; z: number; h: number; /** rise over ru
 
 export class LandField {
   readonly nx: number; readonly nz: number; readonly x0: number; readonly z0: number;
-  readonly h: Float32Array; readonly gx: Float32Array; readonly gz: Float32Array; readonly aoGrid: Float32Array; readonly curvGrid: Float32Array;
+  readonly h: Float32Array; readonly gx: Float32Array; readonly gz: Float32Array; /** the same slopes with the small bumps ironed out of gentle ground, crisp on cliffs: what light and shade are drawn from */ readonly cx: Float32Array; readonly cz: Float32Array; readonly aoGrid: Float32Array; readonly curvGrid: Float32Array;
   /** signed lateral offset from the nearest road centre line, clamped to ±9 */
   readonly lat: Float32Array; readonly arc: Float32Array; readonly half: Float32Array;
   readonly plotD: Float32Array;
@@ -30,6 +30,7 @@ export class LandField {
       this.gx[k] = (at(i + 1, j) - at(i - 1, j)) / (CELL * 2); this.gz[k] = (at(i, j + 1) - at(i, j - 1)) / (CELL * 2);
       this.curvGrid[k] = clamp((h[k] - (at(i + 4, j) + at(i - 4, j) + at(i, j + 4) + at(i, j - 4)) * 0.25) * 3, -1, 1);
     }
+    this.cx = this.iron(this.gx); this.cz = this.iron(this.gz); for (let k = 0; k < N; k++) { const w = smooth(0.55, 1.0, Math.hypot(this.gx[k], this.gz[k])); this.cx[k] += (this.gx[k] - this.cx[k]) * w; this.cz[k] += (this.gz[k] - this.cz[k]) * w; }
     // horizon AO on a quarter grid, then bilinear
     const R = [2, 4, 8, 14, 22, 34], q = 4, qx = Math.ceil(nx / q) + 1, qz = Math.ceil(nz / q) + 1, lo = new Float32Array(qx * qz);
     for (let j = 0; j < qz; j++) for (let i = 0; i < qx; i++) {
@@ -62,6 +63,17 @@ export class LandField {
     this.plotD = new Float32Array(N).fill(9);
     for (const p of def.plots) { const rr = PLOT_R, R3 = rr + 4; const i0 = Math.max(0, Math.floor((p.x - R3 - x0) / CELL)), i1 = Math.min(nx - 1, Math.ceil((p.x + R3 - x0) / CELL)), j0 = Math.max(0, Math.floor((p.z - R3 - z0) / CELL)), j1 = Math.min(nz - 1, Math.ceil((p.z + R3 - z0) / CELL)); if (p.kind === 'path') continue; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(x0 + i * CELL - p.x, z0 + j * CELL - p.z) - rr, k = j * nx + i; if (d < this.plotD[k]) this.plotD[k] = d; } }
   }
+  /** two passes of a running mean, about 1 unit wide */
+  private iron(src: Float32Array): Float32Array {
+    const { nx, nz } = this, R = 4; let a = src, b = new Float32Array(src.length);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let j = 0; j < nz; j++) { const o = j * nx; let s = 0; for (let i = -R; i <= R; i++) s += a[o + clamp(i, 0, nx - 1)]; for (let i = 0; i < nx; i++) { b[o + i] = s / (2 * R + 1); s += a[o + Math.min(nx - 1, i + R + 1)] - a[o + Math.max(0, i - R)]; } }
+      const c = new Float32Array(src.length); for (let i = 0; i < nx; i++) { let s = 0; for (let j = -R; j <= R; j++) s += b[clamp(j, 0, nz - 1) * nx + i]; for (let j = 0; j < nz; j++) { c[j * nx + i] = s / (2 * R + 1); s += b[Math.min(nz - 1, j + R + 1) * nx + i] - b[Math.max(0, j - R) * nx + i]; } }
+      a = c; b = new Float32Array(src.length);
+    } return a;
+  }
+  /** unit normal of the calm slopes (see cx, cz) */
+  calm(x: number, z: number, out: [number, number, number] = [0, 1, 0]): [number, number, number] { const a = -this.grid(this.cx, x, z), b = -this.grid(this.cz, x, z), l = 1 / Math.sqrt(1 + a * a + b * b); out[0] = a * l; out[1] = l; out[2] = b * l; return out; }
   /** bilinear lookup in any of the grids */
   grid(a: Float32Array, x: number, z: number): number {
     const u = clamp((x - this.x0) / CELL, 0, this.nx - 1.001), v = clamp((z - this.z0) / CELL, 0, this.nz - 1.001), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, k = j * this.nx + i;
