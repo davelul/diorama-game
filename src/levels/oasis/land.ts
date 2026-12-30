@@ -1,6 +1,6 @@
 /** 7 · The Oasis — shape of the ground, roads, plots and where things stand. Pure data and maths; shared by def.ts and the art. */
 import type { Bounds, PathDef, PlotDef } from '../types';
-import { gridHeight, pathPlot, shapeGround } from '../helpers';
+import { gridHeight, pathPlot } from '../helpers';
 import { clamp, clamp01, fbm2, smax, smooth } from '@/core/math';
 import { Path, type P2 } from '@/sim/path';
 
@@ -137,7 +137,7 @@ const KEEP: [number, number, number, number][] = [...Object.values(HOUSES), ...O
 function waves(x: number, z: number, dn: number): number {
   let m = smooth(1.3, 0.4, dn) * smooth(1.35, 1.8, poolR(x, z)) * smooth(2.4, 3.8, -rock(x, z)) * smooth(5.0, 7.5, Math.hypot(x - FIRE.x, z - FIRE.z)); if (x < -19 && z > -1 && z < 12) m *= smooth(-20.4, -19, x); if (m <= 0) return 0;
   for (const [cx, cz, hx, hz] of KEEP) { const d = Math.max(Math.abs(x - cx) - hx, Math.abs(z - cz) - hz); if (d < 1.7) { m *= smooth(0.5, 1.7, d); if (m <= 0) return 0; } }
-  m *= smooth(0.24, 0.52, fbm2(x * 0.07 + 31, z * 0.07 + 4, 2) + 0.38); const q = (x * WIND[0] + z * WIND[1] + 3.2 * fbm2(x * 0.09 + 5, z * 0.09, 2) + 0.8 * fbm2(x * 0.3, z * 0.3 + 9, 2)) / 4.6, t = q - Math.floor(q); return m * 0.34 * (t < 0.875 ? (t / 0.875) ** 1.35 : 1 - (t - 0.875) / 0.125);
+  m *= smooth(0.24, 0.52, fbm2(x * 0.07 + 31, z * 0.07 + 4, 2) + 0.52); const q = (x * WIND[0] + z * WIND[1] + 3.2 * fbm2(x * 0.09 + 5, z * 0.09, 2) + 0.8 * fbm2(x * 0.3, z * 0.3 + 9, 2)) / 4.6, t = q - Math.floor(q); return m * 0.38 * (t < 0.875 ? (t / 0.875) ** 1.35 : 1 - (t - 0.875) / 0.125);
 }
 function open(x: number, z: number): number {
   let h = 0.42 + 0.3 * fbm2(x * 0.055 + 2, z * 0.055, 3) + 0.9 * smooth(6, -20, z) + 0.12 * fbm2(x * 0.21, z * 0.21 + 5, 2);
@@ -147,7 +147,23 @@ function open(x: number, z: number): number {
 }
 function terrain(x: number, z: number): number { const h = open(x, z), r = rock(x, z) - 1.05 - (CUT - 1.05) * niche(x, z); return r <= -0.1 ? h : h + (rockTop(x, z) - h) * smooth(-0.1, 0.75, r); }
 /** exact ground: used by the art (crisp crests). `height` is the same thing baked for the game. */
-export const ground = shapeGround(terrain, paths, plots, { lift: 0.02, shoulder: 2.3, padFade: 1.5 });
+export const ground = shape(terrain);
+/** Roads and pads let into the land: the same recipe as helpers.shapeGround, but it projects onto the road instead of snapping to the nearest sample (on a slope that made little terraces) and looks coarsely first. */
+function shape(land: (x: number, z: number) => number): (x: number, z: number) => number {
+  const SH = 2.3, HALF = 1.5, PAD = 1.5, FADE = 1.5, STEP = 0.25, SKIP = 8;
+  const R = roads.map((r) => { const n = Math.floor(r.length / STEP) + 1, X = new Float32Array(n), Z = new Float32Array(n), Y = new Float32Array(n); const raw = Array.from({ length: Math.ceil(r.length) + 1 }, (_, i) => { const p = r.at(i); return land(p.x, p.z) + 0.02; }), prof = raw.map((_, i) => { let q = 0, w = 0; for (let k = -4; k <= 4; k++) { const g = 5 - Math.abs(k); q += raw[clamp(i + k, 0, raw.length - 1)] * g; w += g; } return q / w; }); for (let i = 0; i < n; i++) { const p = r.at(i * STEP), f = Math.min(prof.length - 1.001, i * STEP), k = f | 0; X[i] = p.x; Z[i] = p.z; Y[i] = prof[k] + (prof[k + 1] - prof[k]) * (f - k); } return { n, X, Z, Y }; });
+  const road = (x: number, z: number): number => {
+    let h = land(x, z), W = 0, S = 0, K = 0;
+    for (const { n, X, Z, Y } of R) {
+      let best = 1e9, b = 0; for (let i = 0; i < n; i += SKIP) { const q = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (q < best) { best = q; b = i; } } if (best > (HALF + SH + SKIP * STEP) ** 2) continue;
+      const lo = Math.max(0, b - SKIP), hi = Math.min(n - 1, b + SKIP); for (let i = lo; i <= hi; i++) { const q = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (q < best) { best = q; b = i; } }
+      const p = Math.max(0, b - 1), q = Math.min(n - 1, b + 1), tx = X[q] - X[p], tz = Z[q] - Z[p], u = clamp(((x - X[p]) * tx + (z - Z[p]) * tz) / (tx * tx + tz * tz), 0, 1), y = u < 0.5 ? Y[p] + (Y[b] - Y[p]) * u * 2 : Y[b] + (Y[q] - Y[b]) * (u * 2 - 1), k = smooth(HALF + SH, HALF - 0.1, Math.sqrt(best)); if (k > 0) { const w = k * k + 1e-6; W += w; S += y * w; K = Math.max(K, k); }
+    }
+    return W > 0 ? h + (S / W - h) * K : h;
+  };
+  const pads = plots.filter((p) => p.kind === 'std').map((p) => ({ x: p.x, z: p.z, h: road(p.x, p.z) }));
+  return (x, z) => { let h = road(x, z); for (const p of pads) { const dx = x - p.x, dz = z - p.z; if (dx > 3 || dx < -3 || dz > 3 || dz < -3) continue; const d = Math.hypot(dx, dz); if (d < PAD + FADE) h += (p.h - h) * smooth(PAD + FADE, PAD, d); } return h; };
+}
 export const height = gridHeight(ground, 30, 26);
 /** half-buried house, coin and so on want the sand itself */
 export const isRock = (x: number, z: number): boolean => rock(x, z) > -0.25;
