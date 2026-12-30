@@ -40,7 +40,7 @@ export class Spray {
           vec4 fo=texture(tFo,uv); float nn=length(n); bool wall=nn>0.0; float k=fo.a*(wall?0.35+1.35*nn:0.55)*uAmt; if(k<0.05) continue;
           vec4 r2=h4(vec3(uv*913.0,uSeed+float(i))); if(r2.x>k*uDt*(wall?26.0:14.0)) continue;
           vec4 w=texture(tW,uv),f=texture(tFl,uv); if(w.g<0.03) continue; vec2 xz=uRect.xy+uv*uRect.zw; float e=clamp(k,0.0,1.4);
-          vec2 hv=f.zw*(wall?-0.15:0.75)+n*(0.3+0.9*r2.y)+(vec2(r2.z,r2.w)-0.5)*(0.7+1.1*e); bool mist=r.w>0.90&&e>0.45; float up=(wall?1.5+4.6*r2.y*e:0.6+1.9*r2.y*e)*(mist?0.7:1.0);
+          vec2 hv=f.zw*(wall?-0.15:0.75)+n*(0.3+0.9*r2.y)+(vec2(r2.z,r2.w)-0.5)*(0.7+1.1*e); bool mist=r.w>0.90&&e>0.45; float up=(wall?0.8+4.4*r2.y*e:0.5+1.9*r2.y*e)*(mist?0.7:1.0);
           oP=vec4(xz.x,w.r+0.02,xz.y,mist?0.9+1.1*r2.z:0.5+0.9*r2.z); oV=vec4(hv.x,up,hv.y,mist?0.75+0.25*r2.w:r2.w*0.73); return; }
       }`, u);
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);

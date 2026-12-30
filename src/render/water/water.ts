@@ -182,13 +182,13 @@ export class Water {
       this.swe.step(r, Math.min(dt, 0.1), this.pushWaves); this.fields.update(r, dt, imp, this.t);
       this.ripples.advance(dt); this.uniforms.uT.value = this.t; this.uniforms.tFoamF.value = this.fields.foam.read.texture;
       this.spray?.gpu(r, dt);
-      if (!skip) { this.ripples.render(r); this.caustics.render(r); }
+      if (!skip) { this.ripples.render(r); this.caustics.strength = this.look.caustics * (0.3 + 0.7 * smooth(0.12, 0.6, U.uSunDir.value.y)); this.caustics.render(r); }
       this.read.tick(r);
     });
   }
 
   private buildTop(b: Bounds, o: WaterOptions): THREE.Mesh {
-    const c = this.swe.cfg, q = this.engine.quality, st = q.water >= 512 ? 1.5 : 1, nx = Math.ceil(c.nx / st), nz = Math.ceil(c.nz / st), sx = c.w / nx, sz = c.d / nz, lim = this.level + (o.runup ?? 2.6);
+    const c = this.swe.cfg, q = this.engine.quality, st = q.water >= 512 ? 1.2 : q.name === 'high' ? 0.8 : 1, nx = Math.ceil(c.nx / st), nz = Math.ceil(c.nz / st), sx = c.w / nx, sz = c.d / nz, lim = this.level + (o.runup ?? 2.6);
     const keep = new Uint8Array(nx * nz), id = new Int32Array((nx + 1) * (nz + 1)).fill(-1), diag = Math.hypot(sx, sz); const pos: number[] = [], idx: number[] = [];
     const wetAt = (x: number, z: number): boolean => { const i = clamp(Math.floor((x - c.x) / c.dx), 0, c.nx - 1), j = clamp(Math.floor((z - c.z) / c.dx), 0, c.nz - 1); return this.baseBed[j * c.nx + i] < lim; };
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = c.x + (i + 0.5) * sx, z = c.z + (j + 0.5) * sz; if (sdf(b, x, z) < diag * 0.72 && wetAt(x, z)) keep[j * nx + i] = 1; }
@@ -212,6 +212,9 @@ export class Water {
 const FIELD_PARS = /* glsl */`
 uniform sampler2D tSurf, tFlow, tRipA, tRipB; uniform vec4 uRect; uniform vec2 uRip, uTile; uniform float uDx, uLevel, uT, uAmp;
 const mat2 ROT = mat2(0.8,0.6,-0.6,0.8);
+/** cubic B-spline lookup from four bilinear taps: smooth silhouettes from a coarse grid */
+vec4 bspline(sampler2D t, vec2 uv, vec2 n){ vec2 p = uv*n-0.5, i = floor(p), f = p-i, f2 = f*f, f3 = f2*f, w0 = (1.0-f)*(1.0-f)*(1.0-f)/6.0, w1 = (4.0-6.0*f2+3.0*f3)/6.0, w3 = f3/6.0, w2 = 1.0-w0-w1-w3;
+  vec2 g0 = w0+w1, g1 = w2+w3, a = (i-0.5+w1/g0)/n, b = (i+1.5+w3/g1)/n; return g0.y*(g0.x*textureLod(t,a,0.0)+g1.x*textureLod(t,vec2(b.x,a.y),0.0))+g1.y*(g0.x*textureLod(t,vec2(a.x,b.y),0.0)+g1.x*textureLod(t,b,0.0)); }
 float ripAmp(float h){ return uRip.x*mix(0.35,1.0,smoothstep(0.03,0.8,h)); }
 `;
 
@@ -222,13 +225,13 @@ function waterMaterial(u: Record<string, THREE.IUniform>, ssrSteps: number, fanc
     vertexShader: VERT_PARS + FIELD_PARS + /* glsl */`
       uniform sampler2D tFoamF, tLace; varying vec2 vP; varying float vCrest;
       void main(){
-        vec2 p = position.xz; float inner = position.y; vec2 uv = (p-uRect.xy)/uRect.zw; vec4 w = textureLod(tSurf,uv,0.0), f = textureLod(tFlow,uv,0.0);
+        vec2 p = position.xz; float inner = position.y; vec2 uv = (p-uRect.xy)/uRect.zw; vec4 w = bspline(tSurf,uv,uRect.zw/uDx), f = textureLod(tFlow,uv,0.0);
         float a = ripAmp(w.g); vec4 ra = textureLod(tRipA,p/uTile.x,0.0), rb = textureLod(tRipB,ROT*p/uTile.y,0.0);
         vec4 Fv = textureLod(tFoamF,uv,0.0); float hv = textureLod(tLace,(p-f.zw*(fract(uT*0.42)-0.5)*2.38)*0.215,2.0).g;
         float y = w.r + (ra.x*a + rb.x*a*0.35)*step(0.001,w.g) + min(Fv.r,1.0)*(hv-0.25)*0.22*smoothstep(0.05,0.35,w.g)*inner;
         // crests outrun troughs: lean steep fronts forward so breakers get a lip
         float st = smoothstep(0.18,0.9,length(f.xy)); vec2 lip = f.zw*0.20*st*smoothstep(0.05,0.3,w.g); float ll = length(lip); lip *= min(1.0, 1.35*uDx/max(ll,1e-4))*inner;
-        vP = p; vCrest = y-uLevel; place(vec3(p.x+lip.x, y, p.y+lip.y), 0.05*(1.0-smoothstep(0.12,0.4,w.g)));
+        vP = p; vCrest = y-uLevel; place(vec3(p.x+lip.x, y, p.y+lip.y), 0.05*(1.0-smoothstep(0.12,0.4,w.g)), 0.10);
       }`,
     fragmentShader: FRAG_PARS + FIELD_PARS + /* glsl */`
       uniform sampler2D tFoamF, tCau; uniform vec3 uFoamTint; varying vec2 vP; varying float vCrest;
@@ -274,7 +277,7 @@ function waterMaterial(u: Record<string, THREE.IUniform>, ssrSteps: number, fanc
         if (F.r < 0.9) { vec4 sr = ssr(vW, Rr, fz); env = mix(env, sr.rgb, sr.a); }
       #endif
         col = mix(col, env, fr);
-        vec3 H = normalize(uSunDir+V); col += uSunColor*sh*min(ggx(N,H,uSunDir,V,max(a2,0.00008)),16.0)*smoothstep(0.0,0.05,h) + min(lg,vec3(24.0));
+        vec3 H = normalize(uSunDir+V); col += uSunColor*sh*min(ggx(N,H,uSunDir,V,max(a2,mix(0.00008,0.0004,uNight))),16.0)*smoothstep(0.0,0.05,h)*mix(1.0,0.5,uNight) + min(lg,vec3(12.0));
         // --- foam: lace that thins into filaments, froth where it is fresh
         vec2 q0 = (vP-o0)*0.215, q1 = (vP-o1)*0.215+0.37; vec4 l0 = texture(tLace,q0), l1 = texture(tLace,q1); vec4 l = mix(l0,l1,wt);
         float D = lacePattern(l); vec4 fine = texture(tLace, mix(q0,q1,step(0.5,wt))*3.7+0.11);
@@ -312,9 +315,9 @@ function sideMaterial(u: Record<string, THREE.IUniform>, fancy: boolean): THREE.
     name: 'water-side', lights: true, uniforms: u, defines: fancy ? { FANCY: 1, SHAFTS: '9.0' } : { SHAFTS: '4.0' }, transparent: true, depthWrite: true, side: THREE.FrontSide,
     vertexShader: VERT_PARS + FIELD_PARS + /* glsl */`
       attribute float aBed; varying vec3 vN; varying vec2 vY; varying float vSl;
-      void main(){ vec2 p = position.xz, uv = (p-uRect.xy)/uRect.zw; vec4 w = textureLod(tSurf,uv,0.0);
+      void main(){ vec2 p = position.xz, uv = (p-uRect.xy)/uRect.zw; vec4 w = bspline(tSurf,uv,uRect.zw/uDx);
         float a = ripAmp(w.g), y = w.r + (textureLod(tRipA,p/uTile.x,0.0).x*a + textureLod(tRipB,ROT*p/uTile.y,0.0).x*a*0.35)*step(0.001,w.g);
-        float bed = min(aBed, 50.0); float top = max(bed, y); if (w.g < 0.004) top = bed; vN = normal; vY = vec2(bed, top); vec3 P = vec3(p.x, mix(bed,top,position.y), p.y); place(P, 0.0); }`,
+        float bed = min(aBed, 50.0); float top = max(bed, y); if (w.g < 0.004) top = bed; vN = normal; vY = vec2(bed, top); vec3 P = vec3(p.x, mix(bed,top,position.y), p.y); place(P, 0.0, 0.0); }`,
     fragmentShader: FRAG_PARS + FIELD_PARS + /* glsl */`
       uniform sampler2D tCau, tFoamF; varying vec3 vN; varying vec2 vY;
       vec4 cau(vec3 P, float lod){ vec2 uv = (P.xz-uRect.xy)/uRect.zw; vec4 w = texture(tSurf,uv); float bed = w.r-max(w.g,0.02), k = clamp((P.y-bed)/max(w.g,0.05),0.0,1.0);

@@ -55,7 +55,7 @@ float refractTrace(vec3 P, vec3 rd, float tMax, float tBed, vec2 suv, float fz, 
   for (int i=1;i<=8;i++){ float f = float(i)/8.0; t = tMax*f*(0.3+0.7*f); q = projUv(slabFold(P+rd*t), zq); zs = sceneZ(q); float over = zq-zs;
     if (over > 0.0 && zs > fz-0.04 && over < (t-prev)*1.3+0.25) { hit = true; break; } prev = t; }   // thin things in front are passed behind, not hit
   if (hit) { float a = prev, b = t; for (int i=0;i<4;i++){ float m = 0.5*(a+b); q = projUv(slabFold(P+rd*m), zq); zs = sceneZ(q); if (zs > fz-0.04 && zs < zq) b = m; else a = m; }
-    t = b; q = projUv(slabFold(P+rd*t), zq); zs = sceneZ(q); }
+    t = b; q = projUv(slabFold(P+rd*t), zq); zs = sceneZ(q); hit = abs(zs-zq) < 0.35; }
 #endif
   if (!hit) { t = tBed; q = projUv(slabFold(P+rd*t), zq); zs = sceneZ(q); }
   if (zs < fz-0.02 || q.x<0.001 || q.y<0.001 || q.x>0.999 || q.y>0.999) { // something in front of the water: use the straight view
@@ -104,8 +104,8 @@ export const VERT_PARS = /* glsl */`
 varying vec3 vW; varying vec3 vV;
 #undef HAS_NORMAL
 /** writes position with a small pull toward the camera so thin films win against coarse terrain */
-void place(vec3 p, float bias){
-  vec4 worldPosition = vec4(p,1.0); vec4 mvPosition = viewMatrix*worldPosition; vW = p; vV = mvPosition.xyz; gl_Position = projectionMatrix*mvPosition;
+void place(vec3 p, float bias, float lift){
+  vec4 worldPosition = vec4(p,1.0); vec4 mvPosition = viewMatrix*worldPosition; vW = p; vV = mvPosition.xyz; gl_Position = projectionMatrix*mvPosition; worldPosition.y += lift; // shadow lookup only
   vec4 m2 = mvPosition; m2.xyz *= 1.0-bias/max(0.01,length(m2.xyz)); vec4 c2 = projectionMatrix*m2; gl_Position.z = c2.z/c2.w*gl_Position.w;
   #include <shadowmap_vertex>
 }

@@ -14,12 +14,18 @@ export class Fields {
     this.p1 = new Pass('water-surface', /* glsl */`uniform sampler2D tS, tFoam; uniform ivec2 uN; uniform float uY0; out vec4 o;
       vec4 S(ivec2 p){ return texelFetch(tS, clamp(p, ivec2(0), uN-1), 0); }
       void main(){ ivec2 c = ivec2(gl_FragCoord.xy); vec4 C = S(c); float h = C.x-C.w; vec4 F = texture(tFoam, vUv);
-        float s = 0.0, w = 0.0;
-        if (h > 0.003) { for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec4 q=S(c+ivec2(x,y)); float qh=q.x-q.w; float k=(x==0&&y==0?4.0:(x==0||y==0?2.0:1.0))*smoothstep(0.0,0.12,qh); if(x==0&&y==0)k=max(k,0.5); s+=k*q.x; w+=k; } s/=w; s=mix(C.x,s,smoothstep(0.02,0.12,h)); }
-        else { h = 0.0; float lo = 1e3;
-          for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ vec4 q=S(c+ivec2(x,y)); float qh=q.x-q.w; if(qh>0.003){ float k=1.0/float(x*x+y*y); s+=k*q.x; w+=k; lo=min(lo,q.x);} }
-          s = w>0.0 ? min(mix(s/w,lo,0.35), C.w-0.035) : C.w-0.3; }
-        o = vec4(s+uY0, h, clamp(F.r+F.g*0.75,0.0,1.0), h > 0.004 ? F.b : F.b*0.8); }`,
+        // deep: light smoothing of the surface. thin: smooth the film THICKNESS instead, which rounds stair-stepped wet/dry fronts. dry: continue the surface below ground.
+        float s = 0.0, w = 0.0, hs = 0.0, hw = 0.0, ex = 0.0, ew = 0.0, lo = 1e3;
+        for (int y=-2;y<=2;y++) for (int x=-2;x<=2;x++) { vec4 q = S(c+ivec2(x,y)); float qh = q.x-q.w, d2 = float(x*x+y*y);
+          float k = exp(-d2*0.42); if (abs(q.w-C.w) < 0.35) { hs += k*qh; hw += k; }
+          if (d2 < 2.5) { float j = (d2 < 0.5 ? 4.0 : d2 < 1.5 ? 2.0 : 1.0)*smoothstep(0.0,0.12,qh); if (d2 < 0.5) j = max(j,0.5); s += j*q.x; w += j; }
+          if (qh > 0.003) { float j = 1.0/max(d2,0.5); ex += j*q.x; ew += j; lo = min(lo,q.x); } }
+        hs /= hw; s = w > 0.0 ? s/w : C.x; float thin = 1.0-smoothstep(0.35,0.9,max(h,hs));
+        float e;
+        if (h > 0.003) { e = mix(mix(C.x,s,smoothstep(0.02,0.12,h)), C.w+hs, thin); h = mix(h,hs,thin); }
+        else if (hs > 0.004) { e = C.w+hs; h = hs; }
+        else { h = 0.0; e = ew > 0.0 ? min(mix(ex/ew,lo,0.35), C.w-0.035) : C.w-0.3; }
+        o = vec4(e+uY0, h, clamp(F.r+F.g*0.75,0.0,1.0), h > 0.004 ? F.b : F.b*0.8); }`,
       { tS: swe.u.tS, tFoam: { value: null }, uN: swe.u.uN, uY0: { value: c.y0 } });
     this.p2 = new Pass('water-flow', /* glsl */`uniform sampler2D tS, tW; uniform ivec2 uN; uniform float uDx; out vec4 o;
       vec4 S(ivec2 p){ return texelFetch(tS, clamp(p, ivec2(0), uN-1), 0); } float E(ivec2 p){ return texelFetch(tW, clamp(p, ivec2(0), uN-1), 0).r; }
@@ -46,17 +52,19 @@ export class Fields {
         float conv=-(E.x-W.x+N.y-S.y)/(2.0*uDx);
         float wet=step(0.004,h), sp=length(vel), st=length(v.xy);
         float fr=sp/sqrt(7.0*max(h,0.02));
-        float brk=smoothstep(0.75,2.4,rise+0.35*max(conv,0.0)*min(h,1.0))*smoothstep(0.03,0.15,h);
+        // a wave breaks when its face climbs faster than a fraction of the local wave speed (Kennedy et al. 2000); open water stays clean
+        float cw=sqrt(7.0*max(h,0.05)), brk=smoothstep(0.34,0.95,(rise+0.3*max(conv,0.0)*min(h,1.0))/cw)*smoothstep(0.03,0.15,h);
+        float slap=step(min(min(E.z,W.z),min(N.z,S.z)),0.004)*smoothstep(0.25,0.6,h)*smoothstep(0.45,1.7,rise); brk=max(brk,slap);
         float run=smoothstep(0.55,0.05,h)*smoothstep(0.015,0.05,h)*smoothstep(0.45,1.5,sp)*smoothstep(0.0,0.6,conv+0.35);
         float rapid=smoothstep(0.9,1.8,fr)*smoothstep(0.05,0.2,h)*smoothstep(0.6,2.0,sp);
-        float src=(brk*7.0+run*1.6+rapid*1.8+smoothstep(0.55,1.1,st)*wet*2.0)*uAmt*(0.45+1.1*n2.a);
+        float src=(brk*7.0+run*1.6+rapid*1.8+smoothstep(0.7,1.3,st)*wet*2.0)*uAmt*(0.45+1.1*n2.a);
         if(uHasF>0.5) src+=texelFetch(tF, ivec2(vUv/uTx),0).a/max(uDt,1e-3)*wet;
         float r=p.r*exp(-uDt/uLife.x)+src*uDt;
-        float g=p.g*exp(-uDt/(uLife.y*(h<0.004?1.6:1.0)))-0.42*p.g*p.g*uDt*smoothstep(0.02,0.2,h)+(r*1.5+brk*2.6)*uDt*(1.0-p.g);
+        float g=p.g*exp(-uDt/(uLife.y*(h<0.004?1.6:mix(1.0,0.5,smoothstep(0.5,1.8,h)))))-0.42*p.g*p.g*uDt*smoothstep(0.02,0.2,h)+(r*1.5+brk*2.6)*uDt*(1.0-p.g);
         // on still, deep water lace thins out faster than in the swash
-        g-=uDt*0.03*smoothstep(0.8,2.5,h);
+        g-=uDt*0.05*smoothstep(0.5,2.0,h);
         float we=h>0.004?1.0:max(0.0,here.b-uDt/uLife.z);
-        o=vec4(clamp(r,0.0,1.6),clamp(g,0.0,1.0),we,brk);
+        o=vec4(clamp(r,0.0,1.6),clamp(g,0.0,1.0),we,brk*clamp(0.25+rise*0.22,0.0,1.4));
         if(!(o.r<10.0)||!(o.g<10.0)) o=vec4(0,0,0,0);
       }`, this.u);
   }
@@ -104,6 +112,7 @@ export class Caustics {
         float e=min(min(vUv.x,1.0-vUv.x),min(vUv.y,1.0-vUv.y)); o=vec4(mix(vec3(1),i,smoothstep(0.004,0.03,e)),1.0); }`,
       { tI: { value: this.acc.texture }, uPx: { value: new THREE.Vector2(1 / W, 1 / H) }, uRect: f.swe.u.uRect, uStr: { value: o.strength }, uDis: { value: o.disperse } });
   }
+  set strength(v: number) { this.post.u.uStr.value = v; }
   render(r: THREE.WebGLRenderer): void { this.mp.render(r, this.acc, BLACK, 0); this.post.render(r, this.rt); }
   dispose(): void { this.rt.dispose(); this.acc.dispose(); this.geo.dispose(); this.post.dispose(); }
 }
