@@ -43,7 +43,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   // --- water: the lagoon, two streams that jump, and the basin behind the dam
   // for the solver the dam is simply a wall: no film of lagoon on its far side or in the gate
   const lagoonBed = (x: number, z: number): number => { const [lx, lz] = damLocal(x, z); return lz < 0.95 && lx > -5.7 && lx < 9 || basinD(x, z) > -1.5 && lz < 1 ? 5 : wet(x, z); };
-  const water = createWater(engine, { kind: 'lagoon', density: 0.1, absorb: [0.50, 0.098, 0.040], scatter: [0.02, 0.40, 0.54], ripple: 0.045, caustics: 3, foam: 0.45, foamLife: 3.2, bed: lagoonBed, waterY: WATER_Y, bounds: def.bounds, swell: { dir: 196, amp: 0.05 }, obstacles, runup: 1.6 }); group.add(water.group); (water.caustics.u.uFocus as { value: number }).value = 2.5; group.userData.water = water;
+  const water = createWater(engine, { kind: 'lagoon', density: 0.1, absorb: [0.50, 0.098, 0.040], scatter: [0.02, 0.40, 0.54], ripple: 0.045, caustics: 3, foam: 0.4, foamLife: 2.3, bed: lagoonBed, waterY: WATER_Y, bounds: def.bounds, swell: { dir: 196, amp: 0.05 }, obstacles, runup: 1.6 }); group.add(water.group); (water.caustics.u.uFocus as { value: number }).value = 2.5; group.userData.water = water;
   const gate = new Sluice(engine, built.nodes, water, def.bounds); group.add(gate.group);
   const lip = (f: typeof FALL_L, back: [number, number]): [number, number][] => { const a = (f.dir * Math.PI) / 180; return [back, [f.x - Math.sin(a) * 3.2, f.z - Math.cos(a) * 3.2], [f.x + Math.sin(a) * 0.1, f.z + Math.cos(a) * 0.1]]; };
   const brooks = [createStream(engine, { path: lip(FALL_L, [-22.2, -26]), width: 3.2, bed: ground, depth: 0.32, speed: 1.5, kind: 'lagoon', cut: 'start', fade: { end: 0.25 } }), createStream(engine, { path: lip(FALL_R, [22.0, -26]), width: 2.7, bed: ground, depth: 0.32, speed: 1.4, kind: 'lagoon', cut: 'start', fade: { end: 0.25 } })];
@@ -61,6 +61,8 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const dayFoam = (water.uniforms.uFoamTint.value as THREE.Color).clone(), biolume = new THREE.Color(0.35, 2.6, 2.3); let hp = 1, hit = 99, blaze = 1, loud = false;
   const boat = built.nodes.canoe, up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), q = new THREE.Quaternion(), yaw = new THREE.Quaternion().setFromAxisAngle(up, CANOE.yaw);
 
+  // the block's cut sides stand in nobody's light: leave them out of the shadow map
+  group.traverse((o) => { if (/^(strata|embeds|feet|nameplate)/.test(o.name)) o.castShadow = false; });
   lap('water'); if (import.meta.env.DEV) console.info(`[v] temple built, ms: ${laps.join(' · ')}`);
 
   return {
