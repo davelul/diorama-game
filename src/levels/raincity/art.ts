@@ -70,6 +70,6 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
     },
     onLamp(h, age) { dial.lamp(h, age); },
     dispose() { water.dispose(); mirror.dispose(); volume.dispose(); built.dispose(); fl.dispose(); rd.dispose(); tram.dispose(); },
-    beauty: [{ pos: [-17, 10.5, 33], look: [1.5, 3.2, -5], fov: 32, day: 0.66, aperture: 0.6 }, { pos: [0.2, 1.15, 11.4], look: [7.6, 1.9, 4.4], fov: 34, day: 0.7, aperture: 1.3 }, { pos: [-5.4, 1.0, 11.2], look: [-9.6, -0.7, 6.4], fov: 32, day: 0.68, aperture: 1.2 }],
+    beauty: [{ pos: [-16.5, 10, 35], look: [1.2, 4.9, -5], fov: 33, day: 0.66, aperture: 0.5 }, { pos: [1.4, 1.5, 12.6], look: [9.6, 2.0, 3.0], fov: 36, day: 0.62, aperture: 0.9 }, { pos: [-8.9, -0.4, 15.6], look: [-9.7, -0.05, 4], fov: 42, day: 0.68, aperture: 0.9 }],
   };
 };

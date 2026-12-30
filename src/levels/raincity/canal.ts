@@ -8,9 +8,9 @@ import type { Glow } from './glow';
 import { FONT, type Signs } from './signs';
 
 const wet = (g: Geo, y0: number): Geo => g.paint((_x, y) => { const h = y + y0 - WATER_Y, k = Math.max(0, Math.min(1, 1 - h / 0.5)), s = Math.max(0, Math.min(1, 1 - Math.abs(h - 0.12) / 0.28)); return [1 - 0.55 * k - 0.2 * s, 1 - 0.42 * k, 1 - 0.55 * k - 0.25 * s]; });
-/** ashlar wall from a to c (water on the right-hand side when walking a → c) */
-function quay(b: Batch, a: V2, c: V2, top = -0.02): void {
-  const R = b.rng, L = Math.hypot(c[0] - a[0], c[1] - a[1]), yaw = Math.atan2(-(c[1] - a[1]), c[0] - a[0]); const rows = 6, h = (top - BED_Y + 0.05) / rows; b.at([a[0], 0, a[1]], yaw, () => { for (let r = 0; r < rows; r++) { let x = r % 2 ? -0.3 : 0; const y = BED_Y - 0.05 + (r + 0.5) * h; while (x < L) { const w = R.range(0.65, 1.15), x0 = Math.max(0, x), x1 = Math.min(L, x + w); if (x1 - x0 > 0.1) b.add(wet(box(x1 - x0 - 0.02, h - 0.02, 0.34, { bevel: 0.04, skip: ['-z'], wobble: 0.015, rng: R }), y), 'granite', { at: [(x0 + x1) / 2, y, -0.17 + R.range(-0.015, 0.02)], color: '#7d7a78', jitter: 0.12 }); x += w; } } });
+/** ashlar wall from a to c, water on the left-hand side when walking a → c */
+function quay(b: Batch, from: V2, to: V2, top = -0.02): void {
+  const a = to, c = from, R = b.rng, L = Math.hypot(c[0] - a[0], c[1] - a[1]), yaw = Math.atan2(-(c[1] - a[1]), c[0] - a[0]); const rows = 6, h = (top - BED_Y + 0.05) / rows; b.at([a[0], 0, a[1]], yaw, () => { for (let r = 0; r < rows; r++) { let x = r % 2 ? -0.3 : 0; const y = BED_Y - 0.05 + (r + 0.5) * h; while (x < L) { const w = R.range(0.65, 1.15), x0 = Math.max(0, x), x1 = Math.min(L, x + w); if (x1 - x0 > 0.1) b.add(wet(box(x1 - x0 - 0.02, h - 0.02, 0.34, { bevel: 0.04, skip: ['-z'], wobble: 0.015, rng: R }), y), 'granite', { at: [(x0 + x1) / 2, y, -0.17 + R.range(-0.015, 0.02)], color: '#7d7a78', jitter: 0.12 }); x += w; } } });
 }
 function ironRing(b: Batch, at: V3, yaw: number): void { b.at(at, yaw, () => { b.add(box(0.12, 0.12, 0.06, { bevel: 0.02 }), 'iron.rusty', { at: [0, 0, 0.02] }); b.add(ring(0.12, 0.022, 14, 6).rot(Math.PI / 2 - 0.15, 0, 0), 'iron.rusty', { at: [0, -0.12, 0.05] }); }); }
 
