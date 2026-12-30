@@ -56,6 +56,9 @@ const VPOS = /* glsl */`
     transformed = vec3(dot(peR0, vec4(position, 1.0)), dot(peR1, vec4(position, 1.0)), dot(peR2, vec4(position, 1.0))) + (n * h * (1.0 - 0.25 * aSurf.z * h) + comb * h * h * aSurf.z) * l * sc; }
 #else
   transformed = vec3(dot(peR0, vec4(position, 1.0)), dot(peR1, vec4(position, 1.0)), dot(peR2, vec4(position, 1.0)));
+#ifndef HAS_NORMAL_
+  transformed.y -= 200.0 * step(0.42, vS1.w); /* shadow pass cannot discard: once half crumbled, stop casting */
+#endif
 #endif
 `;
 const FPARS = /* glsl */`
@@ -75,7 +78,7 @@ void pestStatus(inout vec3 b){
     b = mix(b, vec3(0.62, 0.02, 0.03) * (0.7 + 0.6 * fract((q.x + q.z) * 34.0)), g); peMe *= 1.0 - g; peRo = mix(peRo, 0.7, g); peCC_ *= 1.0 - g; peIr *= 1.0 - g; }
   if (vS0.z > 0.01) { /* poison: bruised violet with sour green blooms */
     float n = pvn(q * 4.5 + vec3(0.0, t * 0.35, sd)); vec3 pc = mix(vec3(0.27, 0.06, 0.42), vec3(0.42, 0.72, 0.08), smoothstep(0.58, 0.74, n)); float l = dot(b, vec3(0.3, 0.5, 0.2));
-    b = mix(b, pc * (0.45 + 1.3 * l), 0.72 * vS0.z); peEm += pc * 0.16 * vS0.z * (0.6 + 0.4 * sin(t * 4.0 + n * 9.0)); peMe *= 1.0 - 0.6 * vS0.z; }
+    b = mix(b, pc * (0.45 + 1.3 * l), 0.58 * vS0.z); peEm += pc * 0.16 * vS0.z * (0.6 + 0.4 * sin(t * 4.0 + n * 9.0)); peMe *= 1.0 - 0.6 * vS0.z; }
   if (vS0.y > 0.01) { /* burning: char with live embers in the cracks */
     float n = pvn(q * 6.0 + vec3(sd, -t * 1.6, 0.0)) * 0.6 + pvn(q * 15.0 - vec3(0.0, t * 2.6, sd)) * 0.4; float e = smoothstep(0.46, 0.78, n);
     b = mix(b, b * 0.14 + vec3(0.012, 0.008, 0.006), vS0.y * 0.8); peMe *= 1.0 - 0.8 * vS0.y; peRo = mix(peRo, 0.85, vS0.y * 0.8); peCC_ *= 1.0 - vS0.y; peIr *= 1.0 - vS0.y; peEm += mix(vec3(1.4, 0.13, 0.01), vec3(3.2, 1.25, 0.22), smoothstep(0.55, 0.85, n)) * e * vS0.y; }
@@ -87,7 +90,7 @@ void pestStatus(inout vec3 b){
 }
 /* rim/hit/shield emission, needs view-space normal */
 vec3 pestRim(vec3 b, float ndv){ float f = 1.0 - ndv, f3 = f * f * f; vec3 e = vec3(0.0);
-  e += vec3(1.0, 0.86, 0.62) * vS0.x * (0.13 + 2.0 * f3 + 0.75 * f);
+  e += vec3(1.0, 0.86, 0.62) * vS0.x * (0.13 + 2.0 * f3 + 0.75 * f) * (1.0 - 0.68 * uNight);
   e += mix(vec3(0.35, 0.62, 1.0), vec3(1.0, 0.75, 0.95), 0.5 + 0.5 * sin(vRest.y * 7.0 + vRest.z * 3.0 + vS3.x * 1.7)) * f3 * 1.5 * vS1.z;
   e += (b * 0.75 + 0.035) * f * f * mix(vec3(1.0), uSkyMid, 0.4) * (1.0 - uNight) * (0.35 + 0.65 * clamp(vWNrm.y + 0.35, 0.0, 1.0)); /* showcase light: a clean edge against any ground */
   e += (b * 1.1 + 0.05) * uSkyMid * (f * f) * uNight * 0.9 + (b * 0.30 + vec3(0.10, 0.13, 0.20) * f3) * uNight * 0.55; /* moon rim, so nothing dark disappears */
@@ -143,7 +146,7 @@ const BODY_NORMAL = /* glsl */`
   if (peIr > 0.01) { vec3 b = diffuseColor.rgb; float a = (peRim * 2.6 + pvn(vRest * 2.2) * 0.6 - 0.5) * peIr; vec3 h = phue(b, a); diffuseColor.rgb = mix(b, h * (1.0 + 0.9 * peIr), min(1.0, peIr * 1.3)); metalnessFactor = max(metalnessFactor, peIr * 0.85); }
 `;
 const bodyPatch = (tex: THREE.IUniform): Patch => ({
-  key: 'pest-body-1', uniforms: { tBones: tex }, vertexPars: VPARS, vertexNormal: VNORMAL, vertexPos: VPOS, fragPars: FPARS, fragColor: BODY_COLOR,
+  key: 'pest-body-2', uniforms: { tBones: tex }, vertexPars: VPARS, vertexNormal: VNORMAL, vertexPos: VPOS, fragPars: FPARS, fragColor: BODY_COLOR,
   fragRough: /* glsl */`roughnessFactor = clamp(peRo, 0.04, 1.0); metalnessFactor = clamp(peMe, 0.0, 1.0);`,
   fragNormal: BODY_NORMAL,
   fragPhys: /* glsl */`material.clearcoat = clamp(peCC_, 0.0, 1.0); material.clearcoatRoughness = clamp(peCCR_ + geometryRoughness, 0.045, 1.0);`,
@@ -192,7 +195,7 @@ const WING_COLOR = /* glsl */`
   diffuseColor.rgb = b; diffuseColor.a *= al;
 `;
 const wingPatch = (tex: THREE.IUniform): Patch => ({
-  key: 'pest-wing-1', uniforms: { tBones: tex }, vertexPars: VPARS, vertexNormal: VNORMAL, vertexPos: VPOS, fragPars: FPARS, fragColor: WING_COLOR,
+  key: 'pest-wing-2', uniforms: { tBones: tex }, vertexPars: VPARS, vertexNormal: VNORMAL, vertexPos: VPOS, fragPars: FPARS, fragColor: WING_COLOR,
   fragRough: /* glsl */`roughnessFactor = clamp(peRo, 0.04, 1.0); metalnessFactor = clamp(peMe, 0.0, 1.0);`,
   fragNormal: /* glsl */`normal = pbump(normal, -vViewPosition, peGq, peGu); float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); peRim = 1.0 - ndv;
     if (peFz > 0.5) { vec3 film = 0.5 + 0.5 * cos(6.2832 * (peRim * 1.6 + vPuv.x * 1.2 + vPuv.y * 0.7 + vec3(0.0, 0.33, 0.67))); peEm += mix(vec3(dot(film, vec3(0.33))), film, 0.55) * uSkyMid * 0.15 * (0.2 + peRim); diffuseColor.a = min(1.0, diffuseColor.a + 0.30 * peRim); }`,
@@ -225,7 +228,7 @@ const FUR_COLOR = /* glsl */`
   pestStatus(b); diffuseColor.rgb = b;
 `;
 const furPatch = (tex: THREE.IUniform, cov: THREE.IUniform): Patch => ({
-  key: 'pest-fur-2', uniforms: { tBones: tex, uCoverage: cov }, vertexPars: '#define PEST_FUR\n' + VPARS, vertexNormal: VNORMAL, vertexPos: VPOS, fragPars: FPARS + '\nuniform float uCoverage;', fragColor: FUR_COLOR,
+  key: 'pest-fur-3', uniforms: { tBones: tex, uCoverage: cov }, vertexPars: '#define PEST_FUR\n' + VPARS, vertexNormal: VNORMAL, vertexPos: VPOS, fragPars: FPARS + '\nuniform float uCoverage;', fragColor: FUR_COLOR,
   fragRough: /* glsl */`roughnessFactor = clamp(peRo, 0.3, 1.0); metalnessFactor = clamp(peMe, 0.0, 1.0);`,
   fragNormal: /* glsl */`float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); peRim = 1.0 - ndv;`,
   fragEmissive: /* glsl */`totalEmissiveRadiance += peEm + pestRim(diffuseColor.rgb, 1.0 - peRim) * vSurf.x;`,
