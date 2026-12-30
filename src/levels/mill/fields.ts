@@ -54,6 +54,7 @@ function gild(g: THREE.Object3D): void {
   g.traverse((o) => { const mat = (o as THREE.Mesh).material as THREE.Material | undefined; if (!mat || seen.has(mat)) return; seen.add(mat); const was = mat.onBeforeCompile, key = mat.customProgramCacheKey;
     mat.onBeforeCompile = function (sh, r) { was.call(mat, sh, r); sh.vertexShader = swap(swap(swap(sh.vertexShader, 'void grass(){', BANDS + 'void grass(){'), ': meadowWind(root.xz);', ': millWind(root.xz);'), '/*tip*/', GILD); }; mat.customProgramCacheKey = () => key.call(mat) + ':gild'; });
 }
+/** how far the corn stays from the rim of a building site: neither ears nor, where the light is good enough to show them, their shadows lie across it */ const CLEAR = 0.95;
 /** Everything that grows. Returns the total triangle count for the log. */
 export function plantFields(engine: Engine, def: LevelDef, rng: Rng, T: Terrain, group: THREE.Group): number {
   let tris = 0; const put = (name: string, s: Spot[], o: Parameters<typeof plant>[3] = {}): void => { const g = plant(engine, name, s, { terrain: T, ...o }); tris += g.userData.tris ?? 0; group.add(g); };
@@ -76,8 +77,8 @@ export function plantFields(engine: Engine, def: LevelDef, rng: Rng, T: Terrain,
   // grass last: it reads the finished ground
   const dress = (o: Parameters<typeof buildGrass>[2]): void => { const g = buildGrass(engine, def, o); tris += g.tris; group.add(g.group); if (o?.kind === 'wheat' || o?.kind === 'barley') gild(g.group); };
   // three fields, three golds: `tip` is the body of the field, `dry` the crest of the wind
-  dress({ kind: 'wheat', mask: wheat, height: 0.84, density: 0.72, plot: 0.35, road: 0.32, root: '#bd842e', tip: '#ecbc50', dry: '#f7dd88' }); dress({ kind: 'wheat', mask: highField, density: 0.5, plot: 0.4, road: 0.4, seed: 'high', root: '#a88f3c', tip: '#dac866', dry: '#efe596' });
-  dress({ kind: 'barley', mask: barley, density: 0.46, root: '#b48c44', tip: '#e8ca7c', dry: '#f6e4a6', plot: 0.35, seed: 'b' });
+  dress({ kind: 'wheat', mask: wheat, height: 0.84, density: 0.72, plot: CLEAR, road: 0.32, root: '#bd842e', tip: '#ecbc50', dry: '#f7dd88' }); dress({ kind: 'wheat', mask: highField, density: 0.5, plot: CLEAR, road: 0.4, seed: 'high', root: '#a88f3c', tip: '#dac866', dry: '#efe596' });
+  dress({ kind: 'barley', mask: barley, density: 0.46, root: '#b48c44', tip: '#e8ca7c', dry: '#f6e4a6', plot: CLEAR, seed: 'b' });
   dress({ kind: 'stubble', mask: stubble, density: 0.7, plot: 0.2, road: 0.15 }); dress({ kind: 'meadow', mask: notCrop, density: 0.35, height: 0.9, dryness: 0.5, root: '#4a5520', tip: '#9db04a', dry: '#cfc562' });
   return tris;
 }
