@@ -1,6 +1,6 @@
 /** Everything in the forest that somebody made, or left, or turned into: kiln, hut, storehouse, landing, jetty, the fallen giant, the old rune stone, the largest anthill in the parish, and a troll who stayed up too late. */
-import { Batch, ball, box, cyl, extrude, firewood, house, jetty, ladder, lantern, lathe, log, ring, rope, rowboat, sheet, stone, tool, tube, type V3 } from '@/kit';
-import { ANTS, CHURCH, HUT, JETTY, JETTY_Y, KILN, LANDING, PLACES, RUNE, STORE, STRUCK, TARN, TROLL, TRUNK, WATER_Y, at3, ground } from './land';
+import { Batch, ball, box, cyl, extrude, firewood, house, jetty, ladder, lantern, lathe, log, ring, rowboat, sheet, stone, tool, tube, type V3 } from '@/kit';
+import { ANTS, CHURCH, HUT, JETTY, JETTY_Y, KILN, LANDING, PLACES, RUNE, STORE, STRUCK, TARN, TROLL, TRUNK, WATER_Y, at3, ground, lampPosts } from './land';
 import { church, yard } from './church';
 import type { MakeBell } from './art';
 import type { P2 } from '@/sim/path';
@@ -90,10 +90,10 @@ function tarn(b: Batch): void {
   b.node('nokken', [TARN.x + 4.4, WATER_Y, TARN.z + 0.6], -0.3, (n) => { n.add(lathe([[0.95, -0.1], [0.9, 0.12], [0.62, 0.36], [0.25, 0.46], [0, 0.47]], 16, { bevel: 0, crease: 180, shape: (a) => 1 + 0.05 * Math.sin(a * 6) }), 'moss', { color: '#3f6a62' }); for (let k = 0; k < 9; k++) { const a = (k / 9) * T; n.add(tube([[Math.sin(a) * 0.5, 0.36, Math.cos(a) * 0.5], [Math.sin(a) * 0.98, 0.06, Math.cos(a) * 0.98], [Math.sin(a + 0.2) * 1.6, 0.01, Math.cos(a + 0.2) * 1.6]], (t) => 0.07 * (1 - 0.7 * t), { around: 4 }), 'moss', { color: '#4f7f6a' }); } for (const s of [-1, 1]) n.add(ball(0.13, 10), ['glow', { emissive: 2.8, night: 1 }], { at: [s * 0.34, 0.22, 0.76], scale: [1.2, 0.8, 0.5], color: '#e8f6ff' }); }, (o, t, _dt, night) => { const c = t % 19, up = night < 0.6 ? 0 : Math.max(0, Math.min(1, (c - 3) / 2.5, (16 - c) / 1.2)); o.position.y = WATER_Y - 0.62 + 0.62 * up * up * (3 - 2 * up); });
   b.light(at3(PLACES.tarn[0] + 7.5, 22, 1.8), { color: '#ffc27a', intensity: 12, radius: 8 });
 }
-export function camp(q: Quarter, swing: MakeBell, awake: () => number): void {
+export function camp(q: Quarter, swing: MakeBell): void {
   const c = q(CHURCH.x, CHURCH.z); c.at(at3(CHURCH.x, CHURCH.z), 0, () => church(c, swing)); yard(c, at3, CHURCH.x, CHURCH.z);
-  kiln(q(KILN.x, KILN.z)); store(q(STORE.x, STORE.z)); giant(q); anthill(q(ANTS.x, ANTS.z)); troll(q(TROLL.x, TROLL.z)); struck(q(STRUCK.x, STRUCK.z)); landing(q(LANDING.x, LANDING.z)); tarn(q(TARN.x, TARN.z)); void runestone; void awake; void rope;
-  for (const [x, z, k] of [[-5.6, -13.4, 1], [6.8, -9, 1], [9.6, 4.4, 1], [2.8, 20.4, 1], [-14.4, 8.2, 1], [-19.4, -7.2, 1], [21.4, -3, 1], [-7.6, -27.4, 1.2], [3.2, -28.4, 1.2]]) { const b = q(x, z); lantern(b, { at: at3(x, z), kind: 'post', h: 2.2, light: 1.35 * k }); }
+  kiln(q(KILN.x, KILN.z)); store(q(STORE.x, STORE.z)); giant(q); anthill(q(ANTS.x, ANTS.z)); troll(q(TROLL.x, TROLL.z)); struck(q(STRUCK.x, STRUCK.z)); landing(q(LANDING.x, LANDING.z)); tarn(q(TARN.x, TARN.z));
+  for (const [x, z] of lampPosts) lantern(q(x, z), { at: at3(x, z), kind: 'post', h: 2.2, light: 1.4 });
   // the cairn by the scales, and a cross at the holy well
   { const b = q(-51, -9), R = b.rng; b.at(at3(-51.2, -9.6), 0, () => { for (let j = 0; j < 6; j++) { const n = Math.max(1, 7 - j * 1.4 | 0), r = 1.15 * (1 - j / 6.2); for (let k = 0; k < n; k++) { const a = (k / n) * T + j; b.add(stone(0.85 - j * 0.08, 0.42, 0.7 - j * 0.06, { rng: R, round: 0.5, detail: 2 }), 'granite', { at: [Math.sin(a) * r * 0.62, 0.16 + j * 0.34, Math.cos(a) * r * 0.62], rot: a, color: C, jitter: 0.1, ...MOSS }); } } }); }
   { const b = q(-23, -35); b.at(at3(-23.6, -34.6), [0, 0.3, 0.05], () => { b.add(box(0.26, 2.5, 0.2), 'wood.old', { at: [0, 1.15, 0], color: '#9a8a78' }); b.add(box(1.4, 0.26, 0.18), 'wood.old', { at: [0, 1.75, 0.02], color: '#9a8a78' }); b.add(ring(0.42, 0.07, 18, 5).rot(Math.PI / 2, 0, 0), 'wood.old', { at: [0, 1.75, 0.04], color: '#9a8a78' }); }); }

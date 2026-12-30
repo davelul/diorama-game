@@ -25,9 +25,9 @@ export function bale(b: Batch, r = 1.05, w = 2.0): void {
   for (const x of [-0.55, 0.55]) b.add(ring(r * 1.012, 0.028, 22, 4).rot(0, 0, Math.PI / 2), 'rope', { at: [x, 0, 0], color: '#8c6a3c' });
 }
 /** Green wreath in the XY plane with flowers all round it. */
-export function wreath(b: Batch, r: number, thick: number, flowers: string[], n = Math.round(r * 26)): void {
+export function wreath(b: Batch, r: number, thick: number, flowers: string[], n = Math.round(r * 34)): void {
   const R = b.rng; b.add(ring(r, thick, Math.round(12 + r * 8), 6).rot(Math.PI / 2, 0, 0).warp((p) => { p[2] *= 1 + 0.16 * Math.sin(p[0] * 13 + p[1] * 17); }), 'moss', { color: '#4f8a4a' });
-  for (let k = 0; k < n; k++) { const a = (k / n) * T + R.range(-0.05, 0.05), c = R.range(0, T), x = Math.cos(a) * (r + Math.cos(c) * thick), y = Math.sin(a) * (r + Math.cos(c) * thick), z = Math.sin(c) * thick; if (k % 2) b.add(ball(thick * R.range(0.42, 0.62), 6), 'silk', { at: [x, y, z], color: R.pick(flowers) }); else b.add(sheet(1, 1, (u, v) => [(u - 0.5) * 0.2, v * 0.3, 0]), 'moss', { at: [x, y, z], rot: [R.range(-1, 1), R.range(0, T), a - Math.PI / 2 + R.range(-0.9, 0.9)], color: '#72ab54' }); }
+  for (let k = 0; k < n; k++) { const a = (k / n) * T + R.range(-0.05, 0.05), c = R.range(0, T), x = Math.cos(a) * (r + Math.cos(c) * thick), y = Math.sin(a) * (r + Math.cos(c) * thick), z = Math.sin(c) * thick; if (k % 2) b.add(ball(thick * R.range(0.5, 0.74), 7), 'silk', { at: [x, y, z], color: R.pick(flowers) }); else b.add(sheet(1, 1, (u, v) => [(u - 0.5) * 0.2, v * 0.4, 0]), 'moss', { at: [x, y, z], rot: [R.range(-1, 1), R.range(0, T), a - Math.PI / 2 + R.range(-0.9, 0.9)], color: '#72ab54' }); }
 }
 /** leaves wound round a line */
 export function garland(b: Batch, pts: V3[], r: number, flowers: string[], per = 3): void {

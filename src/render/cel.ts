@@ -10,6 +10,7 @@
  *   uCelShade    … in the shade, facing up          uCelLow  … in the shade, facing down (light from the ground)
  *   uCelAir      a breath of sky added in the shade: what makes red go crimson there instead of brown
  *   uCelGlint    colour of highlights and rims
+ *   uCelWash     what a night does to scenery: rgb = the hue every pigment drains into, a = how far. Zero everywhere but in the arenas of Night Swarm (swarm/stages/kit/dusk.ts); lamps are not washed, so they bring the colour back
  */
 import * as THREE from 'three';
 import type { AirState } from './atmo';
@@ -18,7 +19,7 @@ import type { AirState } from './atmo';
 export const EXPOSURE = 1.15;
 export const CEL_UNIFORMS = {
   uCelKey: { value: new THREE.Color(1, 1, 1) }, uCelShade: { value: new THREE.Color(0.3, 0.36, 0.5) }, uCelLow: { value: new THREE.Color(0.28, 0.28, 0.32) }, uCelAir: { value: new THREE.Color(0.005, 0.006, 0.012) },
-  uCelGlint: { value: new THREE.Color(1, 1, 1) }, /** unit vector toward the key light */ uCelDir: { value: new THREE.Vector3(0.4, 0.8, 0.4).normalize() },
+  uCelGlint: { value: new THREE.Color(1, 1, 1) }, uCelWash: { value: new THREE.Vector4(0, 0, 0, 0) }, /** unit vector toward the key light */ uCelDir: { value: new THREE.Vector3(0.4, 0.8, 0.4).normalize() },
   /** what polished things mirror: sky above the horizon, ground below it */
   uCelSky: { value: new THREE.Color(0.5, 0.7, 1) }, uCelGround: { value: new THREE.Color(0.3, 0.25, 0.2) },
 };
@@ -26,7 +27,8 @@ export const CEL_UNIFORMS = {
 export const CEL_GLSL = /* glsl */`
 #ifndef VIT_CEL
 #define VIT_CEL
-uniform vec3 uCelKey, uCelShade, uCelLow, uCelAir, uCelGlint, uCelDir, uCelSky, uCelGround;
+uniform vec3 uCelKey, uCelShade, uCelLow, uCelAir, uCelGlint, uCelDir, uCelSky, uCelGround; uniform vec4 uCelWash;
+vec3 celWash(vec3 a){ return mix(a, uCelWash.rgb * dot(a, vec3(0.2126, 0.7152, 0.0722)), uCelWash.a); }
 /** hard step at e, one pixel wide whatever the distance; w = least softness in units of x */
 float celStep(float e, float x, float w){ w = max(fwidth(x) * 0.75, w); return smoothstep(e - w, e + w, x); }
 /** the ramp: 0 shade · 0.5 half-tone, a narrow band · 1 light. x = the smaller of form light and cast shadow, so both draw ONE edge */
@@ -35,10 +37,10 @@ float celRamp(float x){ float w = max(fwidth(x) * 0.75, 0.018); return 0.5 * (sm
 float celForm(float ndl){ return clamp(ndl * 1.25 + 0.17, 0.0, 1.0); }
 /** the colour a surface has in the shade before the sky dyes it: a little more saturated */
 vec3 celDeep(vec3 a){ float l = dot(a, vec3(0.2126, 0.7152, 0.0722)); return max(vec3(0.0), mix(vec3(l), a, 1.22)); }
-vec3 celShade(vec3 albedo, float up){ return celDeep(albedo) * mix(uCelLow, uCelShade, smoothstep(-0.45, 0.35, up)) + uCelAir * (0.25 + 0.75 * smoothstep(0.02, 0.16, dot(albedo, vec3(0.2126, 0.7152, 0.0722)))); }   // black stays black
+vec3 celShade(vec3 albedo, float up){ return celWash(celDeep(albedo)) * mix(uCelLow, uCelShade, smoothstep(-0.45, 0.35, up)) + uCelAir * (0.25 + 0.75 * smoothstep(0.02, 0.16, dot(albedo, vec3(0.2126, 0.7152, 0.0722)))); }   // black stays black
 /** lit = result of celRamp, up = world normal y */
 vec3 celPaint(vec3 albedo, float lit, float up){
-  vec3 c = mix(celShade(albedo, up), albedo * uCelKey, lit); float h = 4.0 * lit * (1.0 - lit), l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  vec3 c = mix(celShade(albedo, up), celWash(albedo) * uCelKey, lit); float h = 4.0 * lit * (1.0 - lit), l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   return max(vec3(0.0), mix(vec3(l), c, 1.0 + 0.22 * h));                       // the half-tone is the most saturated part of the picture
 }
 /** all in one: albedo, world normal, sun visibility 0..1 */

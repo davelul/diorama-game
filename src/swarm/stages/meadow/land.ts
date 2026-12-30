@@ -5,6 +5,7 @@
 import { clamp, fbm2, smooth } from '@/core/math';
 import { gridHeight } from '@/levels/helpers';
 import type { Collider, PathDef } from '@/levels/types';
+import { Path } from '@/sim/path';
 import type { P2 } from '@/sim/path';
 
 export const HALF = 56, WATER_Y = 0;
@@ -63,17 +64,16 @@ export function height(x: number, z: number): number {
 export const blocked = (x: number, z: number): boolean => z > 14 && ground(x, z) < WATER_Y - 0.45;
 
 /** trodden in the grass: they all begin at the maypole and end at something */
+/** Three ways, none of them straight and none of them through the maypole: from the barn to the fire, over the bridge to the dance, over the stepping stones to the mound. The rest are what is left when feet turn off. */
 export const TRAILS: PathDef[] = ([
-  [[-4.5, -9], [-11.5, -16.5], [-16.8, -22.5], [-24, -28], [-31, -36.5], [-34, -41]],
-  [[0.6, -11], [2.2, -20], [3.4, -29], [4, -38]],
-  [[4.8, -9.2], [12.5, -17], [19.5, -24.6], [24.4, -26.6], [30, -27.6], [38, -31.4]],
-  [[5.6, -5], [13, -1.8], [21.7, -0.4], [31, -1.2], [39.5, -3.5]],
-  [[3.6, -0.6], [9.5, 7], [18, 14.4], [26, 18.4], [34.5, 18]],
-  [[0.4, 0.8], [-0.6, 10], [0.8, 22], [4.6, 32]],
-  [[-0.3, 14], [-6, 25], [-11, 33], [-22, 37.5], [-36, 38.2], [-46, 36.6]],
-  [[-4.8, -2], [-13, 3.5], [-23, 9.5], [-34, 17.5]],
-  [[-13, 3], [-23, -1], [-33, -4.6], [-41, -5]],
+  [[-34, -41], [-31, -36.5], [-25, -29], [-19.4, -22.6], [-16.2, -13], [-13.8, -3.4], [-10.4, 5], [-3.8, 12.4], [0.6, 21.4], [4.6, 32]],
+  [[-18, -19.4], [-10.4, -21.2], [-1, -21.4], [8, -20.2], [15.6, -23.4], [21.4, -26.4], [27, -27], [38, -31.4]],
+  [[-3.2, 13], [4.6, 12.6], [11.6, 7.2], [16.8, 1.4], [21.7, -0.4], [31, -1.2], [36.4, -2.4], [39.5, -3.5]],
+  [[-12.4, 1], [-19.6, 4.2], [-26, 9.4], [-34, 17.5]],
+  [[0.8, 22], [-4.6, 28], [-11, 33], [-22, 37.5], [-36, 38.2], [-46, 36.6]],
 ] as P2[][]).map((pts) => ({ pts, width: 1.7 }));
+/** a lamp now and then, on the left hand or the right: trail, how far along, side */
+const LAMPS: [number, number, 1 | -1][] = [[0, 15, 1], [0, 29, -1], [0, 47, -1], [0, 64, 1], [1, 20, -1], [1, 34, 1], [2, 11, 1], [2, 24, -1], [2, 38, 1], [3, 12, -1], [4, 12, 1], [4, 30, -1]];
 
 /** hay field on the left, mown in stripes */
 export const FIELD = { x: -38, z: 20, hx: 15.5, hz: 12.5, rot: 0.08 };
@@ -109,6 +109,6 @@ export const COLLIDERS: Collider[] = [
   ...TABLES.map(([x, z, rot]): Collider => ({ c: [x, z], h: [2.5, 0.95], rot })), ...RACKS.map(([x, z, l, rot]): Collider => ({ c: [x, z], h: [l / 2, 0.55], rot })), ...BALES.map(([x, z]): Collider => ({ c: [x, z], r: 1.05 })), ...WALLS.map((w) => line(w, 0.45)),
   ...BIRCHES.map((b): Collider => ({ c: [b.x, b.z], r: 0.42 * b.s })), ...APPLES.map((b): Collider => ({ c: [b.x, b.z], r: 0.4 })), ...RUNES.map(([a]): Collider => ({ c: runeAt(a), r: 0.5 })),
 ];
-export const lampPosts: [number, number, number][] = [[-7.4, -9.6, 0.4], [6.6, -9.4, -0.5], [-15.4, -19.6, 0.7], [5.2, -24, 0], [18.2, -20.8, -0.4], [19, 1.6, 0], [26.4, -2.4, 0], [12.4, 12.8, 0.4], [2.2, 24.6, 0], [-9.6, 27.6, 0.3], [-17.2, 5, 0.6], [-30.4, -7, 0], [29.2, 15.8, 0]];
+export const lampPosts: [number, number, number][] = LAMPS.map(([i, at, side]) => { const o = new Path(TRAILS[i].pts, TRAILS[i].width, i).at(at, side * 1.9); return [o.x, o.z, Math.atan2(o.tx, o.tz)]; });
 export const at3 = (x: number, z: number, y = 0): [number, number, number] => [x, ground(x, z) + y, z];
 export const wet = (x: number, z: number): number => clamp(WATER_Y - ground(x, z), 0, 9);

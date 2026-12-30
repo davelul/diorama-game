@@ -32,17 +32,19 @@ export const JETTY_Y = 0.55;
 export function height(x: number, z: number): number { const h = ground(x, z); return Math.abs(z - JETTY.z) < 0.95 && x > JETTY.x - 0.2 && x < JETTY.x + JETTY.len ? Math.max(h, JETTY_Y) : h; }
 export const blocked = (x: number, z: number): boolean => bank(x, z) < 0 && ground(x, z) < WATER_Y - 0.5 && height(x, z) < 0;
 
+/** Three ways through the wood, and none of them goes to the stone: from the landing to the church, from the kiln to the giant, and a short one down to the boat. */
 export const TRAILS: PathDef[] = ([
-  [[0, -9.4], [-1.4, -16], [-2.2, -23], [-3, -28.6]],
-  [[-4.2, -6.4], [-12.6, -12.4], [-20.4, -21.4], [-28.4, -28.6], [-35, -32]],
-  [[4.6, -6.4], [12, -12], [21.6, -16.6], [29.6, -24.6], [33.6, -36.6], [37, -44]],
-  [[6, -3], [16, -4.4], [28, -6], [40, -6.6]],
-  [[4.2, 1.4], [9.6, 9.4], [15.4, 17], [16.4, 24]],
-  [[0, 4], [0.8, 15], [3.4, 28], [5.6, 37.6]],
-  [[-4.4, 0.8], [-12.6, 6], [-21, 10.8], [-28, 14.2]],
-  [[-6, -3.4], [-18, -4.6], [-31, -6], [-43, -8.2]],
-  [[-29.6, 18.4], [-28.4, 28], [-27.2, 36], [-31.4, 42]],
+  [[5.6, 37.6], [2.6, 31], [-3.6, 24.4], [-8.4, 15.4], [-9.4, 5.6], [-8, -4], [-7, -12.4], [-3.8, -20], [-3, -28.6]],
+  [[-28.4, 28], [-29, 20], [-24.6, 12.8], [-17.6, 9], [-9.4, 6.4]], [[-7.6, -6.6], [1, -11.6], [10, -11], [17.4, -11.4], [24.4, -17], [30.4, -24], [33.6, -36.6]],
+  [[18.4, -11.6], [28, -8.4], [40, -6.6]], [[-2.6, 25], [4.4, 21.6], [11, 22.2], [16.8, 24.8]],
 ] as P2[][]).map((pts) => ({ pts, width: 1.6 }));
+/** lamps: trail, how far along, side */
+const LAMPS: [number, number, 1 | -1][] = [[0, 12, 1], [0, 28, -1], [0, 45, 1], [0, 59, -1], [0, 65, 1], [1, 16, 1], [2, 12, -1], [2, 28, 1], [3, 12, -1], [4, 10, 1]];
+export const lampPosts: P2[] = LAMPS.map(([i, at, side]) => { const o = new Path(TRAILS[i].pts, TRAILS[i].width, i).at(at, side * 1.8); return [o.x, o.z]; });
+/** Five groves, and light between them: x, z, half width, half depth. */
+const GROVES: [number, number, number, number][] = [[-31, -21, 13, 8], [19, -42, 9, 11], [38, 4, 13, 6], [-24, 33, 11, 9.5], [35, 41, 14, 7.5], [-51, 0, 5, 15]];
+/** 1 deep in a grove, 0 at its edge, negative in the clearings */
+export const grove = (x: number, z: number): number => { let v = -3; for (const [a, b, u, w] of GROVES) v = Math.max(v, 1 - Math.hypot((x - a) / u, (z - b) / w)); return v + 0.16 * Math.sin(x * 0.31 + z * 0.12) * Math.cos(z * 0.27 - x * 0.09); };
 
 const long = ([[ax, az], [bx, bz]]: [P2, P2], t: number): Collider => ({ c: [(ax + bx) / 2, (az + bz) / 2], h: [Math.hypot(bx - ax, bz - az) / 2, t], rot: Math.atan2(-(bz - az), bx - ax) });
 const SOLID: Collider[] = [
@@ -54,10 +56,10 @@ export interface Tree { x: number; z: number; s: number; r: number; kind: 'pine'
 /** The forest, planted once by a careful forester: nothing in the glade, nothing on a trail, always room for a beetle between two trunks. Toward the rim it closes. */
 export const TREES: Tree[] = (() => {
   const R = new Rng('pines:trees'), out: Tree[] = [], roads = TRAILS.map((t) => new Path(t.pts, t.width)), onRoad = (x: number, z: number): number => { let d = 1e9; for (const p of roads) for (let s = 0; s < p.length; s += 1) { const a = p.at(s); d = Math.min(d, Math.hypot(a.x - x, a.z - z)); } return d; };
-  for (let k = 0; k < 5200 && out.length < 118; k++) {
+  for (let k = 0; k < 9000 && out.length < 128; k++) {
     const x = R.range(-HALF + 1.6, HALF - 1.6), z = R.range(-HALF + 1.6, HALF - 1.6), far = Math.hypot(x - RUNE.x, z - RUNE.z), rim = Math.max(Math.abs(x), Math.abs(z)); if (far < 21) continue;
-    const wood = 0.5 + 0.5 * Math.sin(x * 0.13 + 1.3) * Math.cos(z * 0.12 + x * 0.03); if (rim < 47 && R.next() > wood * 0.85) continue; if (bank(x, z) < 1.4 || gap(x, z) < 3.1) continue;
-    if (Object.values(PLACES).some(([a, b]) => Math.hypot(a - x, b - z) < 5.4)) continue; if (onRoad(x, z) < 2.6) continue; const min = rim > 47 ? 4.3 : 5.2; if (out.some((t) => Math.hypot(t.x - x, t.z - z) < min)) continue;
+    const g = grove(x, z), hem = rim > 50 && z < 30 && Math.sin(x * 0.11 + z * 0.13 + 0.6) > -0.25; if (g < 0.02 && !hem) continue; if (bank(x, z) < 1.4 || gap(x, z) < 3.1) continue;
+    if (Object.values(PLACES).some(([a, b]) => Math.hypot(a - x, b - z) < 5.4)) continue; if (onRoad(x, z) < 2.4) continue; const min = g > 0.02 ? 4.2 : 4.8; if (out.some((t) => Math.hypot(t.x - x, t.z - z) < min)) continue;
     if (z > -31 && z < -14 && Math.abs(x - CHURCH.x) < 7) continue; /* the way to the church stays open to the eye */ const spruce = rim > 44 && R.next() < 0.4; out.push({ x, z, s: (spruce ? 1.15 : 1.45) * R.range(0.86, 1.14), r: R.next(), kind: spruce ? 'spruce' : 'pine' });
   } return out;
 })();

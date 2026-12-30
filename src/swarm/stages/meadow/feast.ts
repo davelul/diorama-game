@@ -10,14 +10,14 @@ const RIBBONS = ['#e2574c', '#f6eee0', '#4f7fc0', '#f2c45c', '#e79ab4', '#f6eee0
 export function maypole(b: Batch): void {
   const R = b.rng, H = 10.4; b.at(at(POLE.x, POLE.z), 0, () => {
     for (let k = 0; k < 9; k++) { const a = (k / 9) * T; b.add(ball(R.range(0.26, 0.36), 7, 0.75), 'rock', { at: [Math.cos(a) * 0.62, 0.08, Math.sin(a) * 0.62], color: '#b9bcc8', jitter: 0.1 }); }
-    b.add(tube([[0, 0, 0], [0, H, 0]], (t) => 0.19 - 0.08 * t, { around: 9 }), 'wood.paint', { color: '#f1ead9' });
-    garland(b, Array.from({ length: 60 }, (_, i): V3 => { const t = i / 59, a = t * T * 6; return [Math.sin(a) * (0.26 - 0.07 * t), 0.3 + t * (H - 1), Math.cos(a) * (0.26 - 0.07 * t)]; }), 0.13, FLOWERS, 2.2);
+    b.add(tube([[0, 0, 0], [0, H, 0]], (t) => 0.24 - 0.1 * t, { around: 9 }), 'wood.paint', { color: '#f1ead9' });
+    garland(b, Array.from({ length: 60 }, (_, i): V3 => { const t = i / 59, a = t * T * 6; return [Math.sin(a) * (0.31 - 0.09 * t), 0.3 + t * (H - 1), Math.cos(a) * (0.31 - 0.09 * t)]; }), 0.17, FLOWERS, 2.2);
     // the arm and its two wreaths, a third one lying flat where the ribbons begin
     b.at([0, 0, 0], 0.18, () => {
-      b.add(beam([-2.9, 7.5, 0], [2.9, 7.5, 0], 0.17, 0.17), 'wood.paint', { color: '#f1ead9' }); garland(b, [[-2.9, 7.55, 0], [2.9, 7.55, 0]], 0.2, FLOWERS, 5); for (const s of [-1, 1]) { garland(b, [[s * 2.75, 7.6, 0], [s * 1.4, 8.5, 0], [0, 9.3, 0]], 0.15, FLOWERS, 4); b.node('wreath' + s, [s * 2.55, 7.35, 0], 0, (n) => { n.add(rope([0, 0, 0], [0, -0.42, 0], 0.04), 'rope'); n.at([0, -1.42, 0], 0, () => wreath(n, 0.9, 0.2, FLOWERS)); for (const x of [-0.16, 0.1]) n.add(sheet(1, 5, (u, v) => [x + (u - 0.5) * 0.2, -2.4 - v * 1.1, 0.05 * Math.sin(v * 5)], { sway: (_u, v) => [0.5, 0, 0.6, v] }), 'silk', { color: x < 0 ? '#e2574c' : '#f6eee0' }); }, (o, t) => { o.rotation.z = Math.sin(t * 0.9 + s) * 0.05; o.rotation.y = Math.sin(t * 0.5 + s * 2) * 0.2; }); }
+      b.add(beam([-2.9, 7.5, 0], [2.9, 7.5, 0], 0.17, 0.17), 'wood.paint', { color: '#f1ead9' }); garland(b, [[-2.9, 7.55, 0], [2.9, 7.55, 0]], 0.27, FLOWERS, 5); for (const s of [-1, 1]) { garland(b, [[s * 2.75, 7.6, 0], [s * 1.4, 8.5, 0], [0, 9.3, 0]], 0.2, FLOWERS, 4); b.node('wreath' + s, [s * 2.55, 7.35, 0], 0, (n) => { n.add(rope([0, 0, 0], [0, -0.42, 0], 0.04), 'rope'); n.at([0, -1.55, 0], 0, () => wreath(n, 1.0, 0.28, FLOWERS)); for (const x of [-0.16, 0.1]) n.add(sheet(1, 5, (u, v) => [x + (u - 0.5) * 0.2, -2.7 - v * 1.1, 0.05 * Math.sin(v * 5)], { sway: (_u, v) => [0.5, 0, 0.6, v] }), 'silk', { color: x < 0 ? '#e2574c' : '#f6eee0' }); }, (o, t) => { o.rotation.z = Math.sin(t * 0.9 + s) * 0.05; o.rotation.y = Math.sin(t * 0.5 + s * 2) * 0.2; }); }
     });
-    b.at([0, 8.35, 0], [Math.PI / 2, 0, 0], () => wreath(b, 0.62, 0.17, FLOWERS));
-    RIBBONS.forEach((c, i) => { const a = (i / RIBBONS.length) * T + 0.2, L = 1.9 + 0.5 * ((i * 7) % 3) / 2, x = Math.sin(a), z = Math.cos(a); b.add(sheet(1, 9, (u, v) => { const r = 0.6 + L * Math.pow(v, 1.35), w = (u - 0.5) * 0.24, y = 8.3 - v * (4.9 + 0.5 * (i % 2)); return [x * r + z * w, y, z * r - x * w]; }, { sway: (_u, v) => [x * 0.5 + z * 0.5, 0.12, z * 0.5 - x * 0.5, v * v] }), 'silk', { color: c }); });
+    b.at([0, 8.35, 0], [Math.PI / 2, 0, 0], () => wreath(b, 0.75, 0.25, FLOWERS));
+    RIBBONS.forEach((c, i) => { const a = (i / RIBBONS.length) * T + 0.2, L = 1.9 + 0.5 * ((i * 7) % 3) / 2, x = Math.sin(a), z = Math.cos(a); b.add(sheet(1, 9, (u, v) => { const r = 0.6 + L * Math.pow(v, 1.35), w = (u - 0.5) * 0.3, y = 8.3 - v * (4.9 + 0.5 * (i % 2)); return [x * r + z * w, y, z * r - x * w]; }, { sway: (_u, v) => [x * 0.5 + z * 0.5, 0.12, z * 0.5 - x * 0.5, v * v] }), 'silk', { color: c }); });
     flag(b, { at: [0, H, 0], kind: 'pennant', color: '#b8322c', color2: '#efe6d2', w: 2.2, fh: 0.5, h: 1.1 }); b.add(ball(0.17, 10), 'gold', { at: [0, H, 0] });
   });
   // lights over the grass, from the pole outward
