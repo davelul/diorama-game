@@ -160,10 +160,10 @@ export const ARMS: Record<HeroId, 'bow' | 'blade' | 'quill'> = { linnea: 'bow', 
 const TINT: Record<string, string> = {
   coin: 'y', heart: 'r', star: 'w', starSolid: 'y', lamp: 'w|y', oil: 'y|w', flame: 'y', shield: 'b', crown: 'y', hourglass: 'w|y', bell: 'y', hammer: 's', sell: 'n', up: 'y', ff: 'y', play: 'y', ping: 'r|w', mech: 's', lock: 'y', gear: 's', people: 'kbkr', person: 'kb', invite: 'kb',
   save: 'y', book: 'w', drawer: 'n', cabinet: 'n', trophy: 'y', wrench: 's', camera: 's|r', sound: 'b', mute: 's', sun: 'y', moon: 'y', home: 'r', flag: 'r', pin: 'r', warn: 'y', leaf: 'g', pad: 's', sting: 'y', thief: 'i|w', arrowrain: '|b', hunt: 'b', punchbolt: '|y', holdline: 'r', strike: 'y|r', bonfire: 'r|y', stitch: 's', patchwork: 'rb', bow: '|y', steady: '|r',
-  blade: 'syn', quill: 'b|i', goldseam: '|y', shards: 'wbwbwb|y', fullstop: '|p', chapter: 'pip',
+  blade: 'syn', quill: 'b|d', goldseam: '|y', shards: 'wbwbwb|y', fullstop: '|p', chapter: 'pip',
   watch: 'wnr', thimble: 'sr', globe: 'bn|w', lens: 'b|n', leyden: 'b|y', lavender: 'n|p', toybox: 'by', musicbox: 'n', moneybox: 'k', pins: 'ry|w',
   'watch:a': 'n|r', 'watch:b': 'r|y', 'thimble:a': 's', 'thimble:b': 's', 'globe:a': 'b', 'globe:b': 'b', 'lens:a': 'b', 'lens:b': 'y|w', 'leyden:a': 'b|y', 'leyden:b': 'y', 'lavender:a': 'p', 'lavender:b': 'p', 'toybox:a': 'ir', 'toybox:b': 'r|n', 'musicbox:a': 'kpk', 'musicbox:b': 'y', 'moneybox:a': 'w', 'moneybox:b': 'r', 'pins:a': '|g', 'pins:b': 'y',
-  linnea: 'gkrr', tinn: 'ksiyc|yk', flint: 'rnyc', naal: 'rpkpc', saga: 'brkbw|iy', rune: 'ipkiwpw|ii',
+  linnea: 'gkrr', tinn: 'ksiyc|yk', flint: 'rnyc', naal: 'rpkpc', saga: 'brkbw|dy', rune: 'ipkiwpw|dp',
 };
 const tint = (inner: string, code: string): string => { const [a, z] = code.split('|'); let i = 0, j = 0; const any = inner.includes('class="f"'); return inner.replace(/class="([fs])"/g, (_, t: string) => (t === 'f' ? `class="f c${a[Math.min(i++, a.length - 1)] ?? 'w'}"` : z ? `class="s ${z[Math.min(j++, z.length - 1)]}"` : any ? 'class="s d"' : 'class="s"')); };
 /** every drawing passes through here; `code` as in TINT */

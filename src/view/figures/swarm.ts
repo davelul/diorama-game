@@ -13,7 +13,7 @@ import { HeroFigure, NO_BOW, type FigInput, type HeroSpec, type WeaponDef } from
 import { flint, flintBody } from './flint';
 import { naal, naalBody } from './naal';
 import { BRASS, ribbon } from './parts';
-import { ease, ring } from './pose';
+import { ease, ring, type Pose } from './pose';
 import { heroes } from './specs';
 import { tinn, tinnBody } from './tinn';
 
@@ -23,13 +23,15 @@ function beat(i: FigInput): { t: number; T: number; u: number; fwd: number; wind
   const T = Math.max(0.20, i.shotPeriod), t = i.shotAge, sw = Math.min(0.10, T * 0.36), u = t / T, th = smooth(T - sw, T, t) * (1 - smooth(T + 0.03, T + 0.16, t)); return { t, T, u, fwd: u < 0.5 ? 1 - smooth(0.14, 0.36, u) : th, wind: u < 0.5 ? 0 : smooth(0.52, 0.74, u) * (1 - th) };
 }
 const sc = new THREE.Vector3();
+/** performances made for a bow in the left hand: these three run and wait with theirs in the right */
+const inLeft = (perf: HeroSpec['perf']): HeroSpec['perf'] => Object.fromEntries(Object.entries(perf).map(([k, v]) => [k, { ...v, run: (p: Pose, t: number, f: HeroFigure) => { p.lb = 1; p.bw = 0; v.run(p, t, f); } }]));
 /** the thing in the hand is gone from the throw until the next one is fetched */
 function inHand(f: HeroFigure, dt: number, size = 1): void { const S = f.st, w = S.want ?? 1; S.have = w > 0 ? Math.min(1, (S.have ?? 1) + dt / 0.13) : 0; const r = f.rig, b = f.bi.bow, k = S.have > 0 ? Math.max(0.01, ease.back(S.have)) : 0; if (k) r.set(b, r.pos[b], r.quat[b], sc.setScalar(k * size)); else r.hide(b); S.want = 1; }
 
 // ------------------------------------------------------------------ Flint: seven long matches with a ribbon round them
 const FW: WeaponDef = { kind: 'staff', ...NO_BOW, trigger: [0, 0, 0], fore: [0, 0, 0], root: [0, 0, 0.18], tip: [0, 0, 0.36] };
 const flintNight: HeroSpec = {
-  ...flint, weapon: FW, side: 0.30,
+  ...flint, weapon: FW, perf: inLeft(flint.perf), side: 0.30,
   build(b, d) {
     flintBody(b, d); const n = 7;
     for (let k = 0; k < n; k++) { const a = (k / (n - 1)) * TAU, r = k === n - 1 ? 0 : 0.044, x = Math.sin(a) * r, y = Math.cos(a) * r, len = 0.30 + ((k * 5) % 3) * 0.022, s = r ? 1.55 : 1; b.add(tube([[x * 0.85, y * 0.85, -0.165], [x, y, 0.03], [x * s, y * s, len]], 0.0165, 4, 2), { bone: 'bow', mat: M.birch, color: '#f7d49a', ao: '' }); b.add(ball(0.044, 8, 1, 1.35), { bone: 'bow', at: [x * s, y * s, len + 0.018], mat: M.sulphur, color: '#d6281c', ao: '', along: 0.75 }); }
@@ -54,7 +56,7 @@ const flintNight: HeroSpec = {
   },
   carry(p) { const w = Math.cos(p.g0 * TAU); p.lb = 0; p.rn = 1; p.lx = 0.72; p.ly = -0.34; p.lz = -0.10 - w * 0.55; p.bx = -0.84; p.by = 0.18 + Math.abs(w) * 0.08; p.bz = 0.10 + w * 0.12; p.bp = -1.75; p.bw = 0; p.br = 0; p.er = 0.6; p.el = 0.5; },
   dash(p) { p.lb = 0; p.rn = 1; p.bx = -0.66; p.by = -0.10; p.bz = -0.80; p.bw = Math.PI; p.bp = -0.2; p.lx = 0.66; p.ly = -0.10; p.lz = -0.80; },
-  offhand(p, f) { const up = f.perf?.name === 'cheer' || f.perf?.name === 'victory'; p.bp = up ? -1.45 : -0.4; p.bw = up ? 0 : 0.3; p.br = 0; },
+  offhand(p, f) { p.lb = 1; const up = f.perf?.name === 'cheer' || f.perf?.name === 'victory'; p.bp = up ? -1.45 : -0.4; p.bw = up ? 0 : 0.3; p.br = 0; },
 };
 
 // ------------------------------------------------------------------ Nål: a darning needle as long as she is, on a thread
@@ -62,7 +64,7 @@ const NW: WeaponDef = { kind: 'staff', ...NO_BOW, trigger: [0, 0, 0], fore: [0, 
 /** bones hang at (0, 1, 0) at rest, like the weapon itself */
 const YARN: ChainDef[] = [{ name: 'yarn', parent: 'bow', pts: [[0, 1, -0.44], [0.010, 0.985, -0.56], [0.020, 0.965, -0.69], [0.025, 0.945, -0.82], [0.030, 0.925, -0.95]], hz: 1.5, damp: 0.26, lag: 0.075, max: 2.4, hang: 0.65, wave: 0.10, soft: 0.86 }];
 const naalNight: HeroSpec = {
-  ...naal, weapon: NW, side: 0.30, chains: [...(naal.chains ?? []), ...YARN],
+  ...naal, weapon: NW, perf: inLeft(naal.perf), side: 0.30, chains: [...(naal.chains ?? []), ...YARN],
   build(b, d) {
     naalBody(b, d); const S = { bone: 'bow', mat: M.steel, color: '#dfe6f6', ao: '' };
     b.add(tube([[0, 0, -0.36], [0, 0, 0.10], [0, 0, 0.44], [0, 0, 0.68]], (t) => (t < 0.62 ? 0.0265 : lerp(0.0265, 0.0015, (t - 0.62) / 0.38)), 6, 9, 1, [0, 1, 0]), S); b.add(new THREE.TorusGeometry(0.034, 0.0135, 5, 10).scale(0.85, 2.0, 1).rotateX(Math.PI / 2), { ...S, at: [0, 0, -0.415] });
@@ -88,13 +90,13 @@ const naalNight: HeroSpec = {
   },
   carry(p) { const w = Math.cos(p.g0 * TAU); p.lb = 0; p.rn = 1; p.lx = 0.72; p.ly = -0.60; p.lz = 0.06 - w * 0.22; p.bx = -0.76; p.by = -0.42 + 0.02 * w; p.bz = 0.16 + w * 0.10; p.bw = 0.10; p.bp = -0.10 - 0.04 * w; p.br = 0; p.er = 0.55; p.hyw *= 0.4; },
   dash(p) { p.lb = 0; p.rn = 1; p.cp = 0.80; p.bx = -0.12; p.by = 0.02; p.bz = 1.0; p.bw = 0; p.bp = 0; p.lx = 0.60; p.ly = -0.05; p.lz = -0.85; },
-  offhand(p, f) { const up = f.perf?.name === 'cheer' || f.perf?.name === 'victory'; p.bp = up ? -1.35 : 1.30; p.bw = up ? -0.2 : 0; p.br = 0; },
+  offhand(p, f) { p.lb = 1; const up = f.perf?.name === 'cheer' || f.perf?.name === 'victory'; p.bp = up ? -1.35 : 1.30; p.bw = up ? -0.2 : 0; p.br = 0; },
 };
 
 // ------------------------------------------------------------------ Tinn: a musket that is mostly bell
 const TW: WeaponDef = { kind: 'staff', ...NO_BOW, trigger: [0, -0.052, -0.115], fore: [0, -0.036, 0.215], root: [0, 0, 0.30], tip: [0, 0, 0.79] };
 const tinnNight: HeroSpec = {
-  ...tinn, weapon: TW, side: 0.55,
+  ...tinn, weapon: TW, perf: inLeft(tinn.perf), side: 0.55,
   build(b, d) {
     tinnBody(b, d); const X = { bone: 'bow', ao: '' }, wood = { ...X, mat: M.paintwood, color: '#b8683a', pat: 'wood', pal: 'brown' } as const, along = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.rotateX(Math.PI / 2).rotateZ(Math.PI);
     b.add(along(loft([{ y: -0.330, w: 0.027, f: 0.034, b: 0.088, z: -0.020, e: 3 }, { y: -0.310, w: 0.031, f: 0.036, b: 0.092, z: -0.020, e: 3 }, { y: -0.200, w: 0.027, f: 0.032, b: 0.048, z: -0.012, e: 3 }, { y: -0.110, w: 0.024, f: 0.028, b: 0.034, e: 3 }, { y: 0.050, w: 0.030, f: 0.022, b: 0.036, e: 3 }, { y: 0.420, w: 0.028, f: 0.014, b: 0.034, e: 3 }], { seg: 8, sub: 1, top: true, bot: true })), wood);
@@ -119,7 +121,7 @@ const tinnNight: HeroSpec = {
   },
   carry(p) { const w = Math.cos(p.g0 * TAU); p.lb = 1; p.rn = 1; p.bx = -0.16 - w * 0.06; p.by = -0.52 + Math.abs(w) * 0.05; p.bz = 0.66; p.bp = -0.62 - w * 0.06; p.bw = 0.85; p.br = -0.1; p.dr = p.ar = 0; },
   dash(p) { p.lb = 1; p.rn = 1; p.cp = 0.75; p.bx = -0.18; p.by = -0.20; p.bz = 0.62; p.bp = 0.02; p.bw = 0.05; p.br = 0; },
-  offhand(p, f) { const up = f.perf?.name === 'cheer' || f.perf?.name === 'victory'; p.bp = up ? -1.30 : -1.42; p.bw = up ? -0.25 : -0.2; p.br = 0; if (!up) { p.bx = 0.66; p.by = -0.66; p.bz = 0.36; } },
+  offhand(p, f) { p.lb = 1; const up = f.perf?.name === 'cheer' || f.perf?.name === 'victory'; p.bp = up ? -1.30 : -1.42; p.bw = up ? -0.25 : -0.2; p.br = 0; if (!up) { p.bx = 0.66; p.by = -0.66; p.bz = 0.36; } },
 };
 /** the figures of the second game */
 export const swarmHeroes: Record<HeroId, HeroSpec> = { ...heroes, flint: flintNight, naal: naalNight, tinn: tinnNight };
