@@ -26,13 +26,13 @@ const near = (list: { x: number; z: number; r: number }[], a: number, b: number)
 function layGround(engine: Parameters<ArtBuilder>[0]['engine'], def: Parameters<ArtBuilder>[0]['def']): Terrain {
   const trees = near([...GIANTS, ...SPRUCES.map(([x, z, s]) => ({ x, z, r: s * 0.5 }))], 0.6, 3.6); const T = buildTerrain(engine, def, { ground, layers: [
     // three greens and no more: cool moss for the floor of the wood, a lighter lawn where the sun gets in, and a warm coat of needles only right under the big trees
-    { tex: 'moss', color: '#5f9152', scale: 1.7 },
-    { tex: 'needles', color: '#7a6548', mask: m.all(trees, m.patches(0.11, 0.62, 0.1, 3), (_x, z) => smooth(2, -6, z)) },
-    { tex: 'grass', color: '#83b45c', mask: m.all(m.patches(0.055, 0.44, 0.08, 21), m.not(trees)) },
+    { tex: 'moss', color: '#54804e', scale: 1.7 },
+    { tex: 'needles', color: '#77704c', mask: m.all(trees, m.patches(0.11, 0.62, 0.1, 3), (_x, z) => smooth(2, -6, z)) },
+    { tex: 'grass', color: '#729f5a', mask: m.all(m.patches(0.055, 0.44, 0.08, 21), m.not(trees)) },
     { tex: 'rock', tint: '#c9cbc4', mask: m.onSlope(0.85, 1.25) },
     { tex: 'pebbles', color: '#a5a596', mask: m.any(m.all((x, z) => smooth(1.0, 0.5, lineD(x, z, BROOK)), m.above(-0.2)), m.all(m.shore(-0.55, 0.12, 0.1), m.patches(0.3, 0.4, 0.1, 5))) },
     { tex: 'soil', tint: '#8f8270', mask: m.shore(-9, -0.35, 0.2) },
-  ], road: { tex: 'dirt', color: '#d6c6a2', scale: 0.55, rut: 0.6, wobble: 0.3, soft: 0.26, strip: 0.22 }, plot: { tex: 'cobble', color: '#a9aca0', scale: 0.8 }, macro: { a: '#f2f0c8', b: '#a3c8b0', amount: 0.6 } });
+  ], road: { tex: 'dirt', color: '#cfc2a4', scale: 0.55, rut: 0.6, wobble: 0.3, soft: 0.26, strip: 0.22 }, plot: { tex: 'cobble', color: '#a9aca0', scale: 0.8 }, macro: { a: '#f2f0c8', b: '#a3c8b0', amount: 0.6 } });
   // things press the light out of the ground they stand on
   { const [cx, cz] = churchPt(0, 0); T.shadeBox(cx, cz, SVX, 4.9, CHURCH.rot, 1.3, 0.6); const [ax, az] = churchPt(0, -8); T.shadeBox(ax, az, 3.0, 3.6, CHURCH.rot, 1.2, 0.6); } T.shadeBox(BELFRY.x, BELFRY.z, 1.6, 1.6, BELFRY.rot, 1, 0.55); T.shadeBox(STABBUR.x, STABBUR.z, 1.5, 1.7, STABBUR.rot, 1.1, 0.6); T.shade(TROLL.x, TROLL.z, 2.1, 0.6); for (const p of BOULDERS) T.shade(p.x, p.z, p.r * 1.7, 0.55); return T;
 }
