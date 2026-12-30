@@ -71,11 +71,15 @@ export function uberPatch(o: { sway?: boolean; cut?: boolean }, own: { uKitPlain
       varying vec3 vKLoc; varying vec4 vKLN; varying vec4 vKCol; varying vec4 vKEdge; varying vec2 vKW; flat varying vec4 vKSurf;
       uniform vec4 uKitPlain, uKitTint, uKitPlainTop;
       ${o.sway ? /* glsl */`
-      /** cloth: aSway.xyz = direction the waves travel × amplitude, w = freedom (0 pinned … 1 loose) */
+      /** cloth: aSway.xyz = direction the waves travel × amplitude, w = freedom (0 pinned … 1 loose). Gusts change how far it swings, never how fast: time × something that varies would shake a little more every minute */
       vec3 kitSway(vec3 p, vec3 n, out vec3 nn){
         float A = length(aSway.xyz) * aSway.w; vec3 T = normalize(aSway.xyz + 1e-5); vec3 wp = (modelMatrix * vec4(p, 1.0)).xyz; float g = 0.25 + uWind.z + uWind.w*(0.5 + 0.5*sin(uTime*0.9 + wp.x*0.13 + wp.z*0.1));
-        float x = dot(p, T), ph = dot(floor(wp*0.2), vec3(1.7, 2.3, 0.9)), t = uTime*(2.2 + 2.6*g); float a = x*4.2 - t + ph, b = x*7.1 - t*1.63 + ph*1.3;
-        float d = (sin(a) + 0.42*sin(b))*g, dd = (4.2*cos(a) + 0.42*7.1*cos(b))*g; nn = normalize(n - T*dd*A*0.8);
+        float x = dot(p, T), ph = dot(wp, vec3(0.34, 0.46, 0.18)), t = uTime*4.2;
+        #ifdef USE_INSTANCING
+          ph += float(gl_InstanceID)*2.4;
+        #endif
+        float a = x*4.2 - t + ph, b = x*7.1 - t*1.63 + ph*1.3, c = x*11.3 - t*2.7 + ph*1.7, h = smoothstep(0.9, 2.0, g)*0.30;
+        float d = (sin(a) + 0.42*sin(b) + h*sin(c))*g, dd = (4.2*cos(a) + 0.42*7.1*cos(b) + h*11.3*cos(c))*g; nn = normalize(n - T*dd*A*0.8);
         vec3 wdir = (vec4(uWind.x, 0.0, uWind.y, 0.0)*modelMatrix).xyz; return p + n*d*A + wdir*A*g*0.5 - vec3(0.0, 1.0, 0.0)*A*A*0.4; }` : ''}`,
     vertexNormal: o.sway ? /* glsl */`kitSway(position, objectNormal, kSwN); objectNormal = kSwN;` : undefined,
     vertexPos: /* glsl */`
