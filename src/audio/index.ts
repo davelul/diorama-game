@@ -7,14 +7,14 @@ import { clamp, smooth01 } from './dsp/core';
 import { Effects, uiKeys } from './effects';
 import { Mix, NOMINAL, type Volumes } from './mix';
 import { Music, type SceneId } from './music';
-import { scoreFor } from './scores';
+import { isBoss, scoreFor, type BossId } from './scores';
 
 export type { Volumes } from './mix';
 /** 0 in daylight, 1 in the blue of night; the last breath of the day curve is dawn again. */
 export const nightAt = (day: number): number => smooth01((day - 0.52) / 0.24) * (1 - smooth01((day - 0.92) / 0.07));
 
 export class AudioEngine {
-  private vol: Volumes = { ...NOMINAL }; private mute = false; private ctx: BaseAudioContext | null = null; private booting: Promise<void> | null = null; private scene: SceneId | null = null; private lastScene: SceneId | null = null; private hushed = false; private smooth = 0.2; private lampT = -99; private sit: Situation = { mode: 'build', intensity: 0.2, night: 0 };
+  private vol: Volumes = { ...NOMINAL }; private mute = false; private ctx: BaseAudioContext | null = null; private booting: Promise<void> | null = null; private scene: SceneId | null = null; private lastScene: SceneId | null = null; private hushed = false; private smooth = 0.2; private lampT = -99; private gone = -1; private danger = false; private plan: unknown = null; private next: BossId | null = null; private sit: Situation = { mode: 'build', intensity: 0.2, night: 0 };
   private live: AudioContext | null = null;
   /** A sleeping context has a frozen clock: anything started now would all sound at once later. */
   private get awake(): boolean { return !!this.mix && (!this.live || this.live.state === 'running'); }
@@ -38,7 +38,7 @@ export class AudioEngine {
   get muted(): boolean { return this.mute; }
   set muted(m: boolean) { this.mute = m; this.mix?.setVolumes({}, m); }
   setVolumes(v: Partial<Volumes>): void { Object.assign(this.vol, v); this.mix?.setVolumes(this.vol, this.mute); }
-  setScene(id: SceneId): void { this.scene = id; this.smooth = 0.2; if (this.mix) this.enter(id); else this.foresee(id); }
+  setScene(id: SceneId): void { this.scene = id; this.smooth = 0.2; this.gone = -1; this.danger = false; this.plan = this.next = null; if (this.mix) this.enter(id); else this.foresee(id); }
   /** Optional: call when a level starts loading, and its instruments are ready by the time the curtain goes up. */
   prepare(id: SceneId): void { this.foresee(id); }
   /** Before the first gesture: no sound allowed yet, but the instruments can be built already. */
@@ -52,14 +52,18 @@ export class AudioEngine {
   update(s: GameState | null, dt: number): void {
     if (!this.awake) return; this.guard(() => {
       const hush = !s && this.scene !== 'menu'; if (hush !== this.hushed) { this.hushed = hush; this.mix!.glass(hush); if (hush) this.fx!.silence(); }
-      if (s) { this.read(s, dt); this.fx!.update(s, dt); } else if (this.scene === 'menu') this.sit = { mode: 'build', intensity: 0, night: 0.35 }; this.music!.update(this.sit); this.air!.update(this.sit.night, this.fx!.listener.dist, dt);
+      if (s) { this.read(s, dt); this.fx!.update(s, dt); } else if (this.scene === 'menu') { this.sit = { mode: 'build', intensity: 0, night: 0.35 }; this.gone = -1; } this.music!.update(this.sit, this.gone); this.air!.update(this.sit.night, this.fx!.listener.dist, dt);
     });
   }
   /** How exciting is it, really? */
   private read(s: GameState, dt: number): void {
     const run = clamp(s.wave / Math.min(12, s.waves), 0, 1), crowd = 1 - Math.exp(-s.enemies.length / 16), hurt = (1 - s.lampHp / Math.max(1, s.lampMaxHp)) * 0.15 + 0.28 * Math.exp(-Math.max(0, s.time - this.lampT) / 5), elite = s.enemies.some((e) => e.type === 'stag' || e.type === 'hornet') ? 0.06 : 0;
     const want = s.phase === 'wave' ? clamp(0.1 + 0.42 * run + 0.42 * crowd + hurt + elite, 0, 1) : 0.15; this.smooth += (want - this.smooth) * (1 - Math.exp(-dt / (want > this.smooth ? 1.6 : 4.5)));
-    this.sit = { mode: s.draft ? 'draft' : s.phase === 'wave' ? (s.bossId ? 'boss' : 'wave') : 'build', intensity: this.smooth, night: nightAt(s.day) };
+    // the diorama's own dark music is for the Lamp being nearly out; a boss brings its own
+    const life = s.lampHp / Math.max(1, s.lampMaxHp); this.danger = s.phase === 'wave' && (this.danger ? life < 0.45 : life < 0.32);
+    const boss = s.bossId ? s.enemies.find((e) => e.id === s.bossId) : null; this.gone = s.bossId ? (boss ? clamp(1 - boss.hp / Math.max(1, boss.maxHp), 0, 1) : Math.max(0, this.gone)) : -1;
+    if (s.phase === 'build' && s.nextWave !== this.plan) { this.plan = s.nextWave; this.next = null; for (const w of s.nextWave) if (isBoss(w.enemy)) this.next = w.enemy; } if (this.next) this.music!.foresee(this.next);
+    this.sit = { mode: s.draft ? 'draft' : s.phase === 'wave' ? (this.danger || s.bossId ? 'boss' : 'wave') : 'build', intensity: this.smooth, night: nightAt(s.day) };
   }
   /** Sound must never take the game down with it. */
   private guard(f: () => void): void { try { f(); } catch (e) { if (this.oops++ < 5) console.warn('[audio]', e); } }

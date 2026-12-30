@@ -60,6 +60,8 @@ export class Arranger {
   private stepNow(m: Mode): Step { const f = this.forms[m], p = this.pos[m]; const s = f[p.i % f.length]; return p.cycle === 0 || !s.voices.length ? s : { sec: s.sec, tr: s.tr, voices: f[(p.i + p.cycle * 3) % f.length].voices.some((v) => !v.line) ? f[(p.i + p.cycle * 3) % f.length].voices.filter((v) => !v.line || this.sections[s.sec].lines[v.line]) : s.voices }; }
   private advance(m: Mode): void { const p = this.pos[m], f = this.forms[m]; p.bar++; if (p.bar >= this.sections[f[p.i % f.length].sec].bars) { p.bar = 0; p.i++; p.pass++; if (p.i >= f.length) { p.i = 0; p.cycle++; } } }
 
+  /** Something has just been won: whatever the form says, the next thing is the refrain. */
+  refrain(m: Mode): void { const f = this.forms[m], p = this.pos[m]; for (let k = 0; k < f.length; k++) { const i = (p.i + k) % f.length; if (f[i].sec[0] !== 'H') continue; if (k || p.bar) p.pass++; p.i = i; p.bar = 0; this.mode = m; this.lastDrone = {}; return; } }
   next(sit: Situation): Bar {
     const sc = this.score, r = this.r;
     if (sit.mode !== this.mode) { this.mode = sit.mode; const p = this.pos[sit.mode]; if (p.bar > 0) { p.bar = 0; p.i = (p.i + 1) % this.forms[sit.mode].length; p.pass++; } this.lastDrone = {}; }

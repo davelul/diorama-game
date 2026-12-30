@@ -13,11 +13,11 @@ const taper = (v: number, ref: number): number => (clamp(v, 0, 1) / ref) ** 2;
 export interface Channel { in: GainNode; pan: StereoPannerNode; send: GainNode }
 
 export class Mix {
-  readonly master: GainNode; readonly music: GainNode; readonly sting: GainNode; readonly sfx: GainNode; readonly amb: GainNode; readonly musicSend: GainNode; readonly sfxSend: GainNode; readonly ambSend: GainNode;
+  readonly master: GainNode; readonly music: GainNode; readonly sting: GainNode; readonly sfx: GainNode; /** arrows, small deaths, footsteps: steps aside for anything that matters */ readonly chat: GainNode; readonly amb: GainNode; readonly musicSend: GainNode; readonly sfxSend: GainNode; readonly ambSend: GainNode;
   readonly duckMusic: GainNode; readonly duckAmb: GainNode; readonly veil: BiquadFilterNode; readonly out: AudioNode; private musicVol: GainNode; private sfxVol: GainNode; private ambVol: GainNode; private rooms: { conv: ConvolverNode; g: GainNode; wet: number; id: RoomId } | null = null; private roomIn: GainNode; private vol: Volumes = { ...NOMINAL }; private mute = false; private duckEnd = 0;
   constructor(readonly ctx: BaseAudioContext, readonly bank: Bank) {
     const G = (g = 1): GainNode => { const n = ctx.createGain(); n.gain.value = g; return n; };
-    this.master = G(0); this.musicVol = G(); this.sfxVol = G(); this.ambVol = G(); this.music = G(); this.sting = G(); this.sfx = G(); this.amb = G(); this.duckMusic = G(); this.duckAmb = G(); this.musicSend = G(); this.sfxSend = G(); this.roomIn = G();
+    this.master = G(0); this.musicVol = G(); this.sfxVol = G(); this.ambVol = G(); this.music = G(); this.sting = G(); this.sfx = G(); this.chat = G(); this.chat.connect(this.sfx); this.amb = G(); this.duckMusic = G(); this.duckAmb = G(); this.musicSend = G(); this.sfxSend = G(); this.roomIn = G();
     this.veil = ctx.createBiquadFilter(); this.veil.type = 'lowpass'; this.veil.frequency.value = 20000; this.veil.Q.value = 0.5;
     // leave the middle of the table to the effects, and let some light in at the top
     const warm = ctx.createBiquadFilter(), air = ctx.createBiquadFilter(), room = ctx.createBiquadFilter(); room.type = 'peaking'; room.frequency.value = 390; room.Q.value = 0.8; room.gain.value = -2.6; warm.type = 'lowshelf'; warm.frequency.value = 95; warm.gain.value = -1.8; air.type = 'highshelf'; air.frequency.value = 3600; air.gain.value = 4.5; this.music.connect(warm).connect(room).connect(air).connect(this.duckMusic).connect(this.veil).connect(this.musicVol); this.sting.connect(this.musicVol); this.musicVol.connect(this.master); this.sfx.connect(this.sfxVol).connect(this.master); this.amb.connect(this.duckAmb).connect(this.ambVol).connect(this.master);
@@ -47,6 +47,9 @@ export class Mix {
   duck(depthDb: number, hold: number, release = 1.2, attack = 0.05): void {
     const t = this.now, g = this.duckMusic.gain; if (t < this.duckEnd && g.value < db(depthDb)) return; this.duckEnd = t + hold; for (const [p, k] of [[g, 1], [this.duckAmb.gain, 0.5]] as const) { p.cancelScheduledValues(t); p.setTargetAtTime(db(depthDb * k), t, attack); p.setTargetAtTime(1, t + hold, release / 3); }
   }
+  private hushEnd = 0;
+  /** The crowd falls silent for a moment, so that one thing can be heard. */
+  hush(depthDb: number, hold: number): void { const t = this.now, g = this.chat.gain, to = db(depthDb); if (t + hold < this.hushEnd && g.value <= to * 1.05) return; this.hushEnd = t + hold; g.cancelScheduledValues(t); g.setTargetAtTime(to, t, 0.012); g.setTargetAtTime(1, t + hold, 0.16); }
   /** Paused: the music goes on behind the glass. */
   glass(on: boolean): void { const t = this.now; this.veil.frequency.cancelScheduledValues(t); this.veil.frequency.setTargetAtTime(on ? 900 : 20000, t, on ? 0.12 : 0.3); this.music.gain.setTargetAtTime(on ? 0.6 : 1, t, 0.2); this.amb.gain.setTargetAtTime(on ? 0.5 : 1, t, 0.3); }
 

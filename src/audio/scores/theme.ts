@@ -124,9 +124,10 @@ WORKSHOP.leads.harp = { inst: 'harp', g: 0.6, pan: -0.3, send: 0.4 };
 
 /** Stings, written in D and transposed to the key of the level. */
 export const VICTORY: Section = {
-  ch: 'D | D/F# | G | A7 | D/F# | Em7 | D/A:2 A7:4 | D | D', scale: ['d', 'major'], pu: 'd5 e5 c#5 d5',
-  mel: 'a5:4! g5:2 | f#5:2 d5 e5 c#5 d5 | b5:4! a5:2 | g5:2 e5 f#5 d5 e5 | d6:4! a5:2 | b5:2 g5:2 e5:2 | a5:2 b5 a5 c#6:2 | d6:6! | -:6',
-  lines: { cnt: 'f#4:4 e4:2 | d4:6 | d4:4 b3:2 | c#4:6 | d4:4 f#4:2 | g4:4 b4:2 | f#4:2 g4:4 | f#4:6 | -:6' },
+  ch: 'Gmaj7 | A | F#m7 | Bm7 | Em7 | A7sus:3 A7:3 | D | D', scale: ['d', 'major'], pu: 'd5 e5 c#5 d5',
+  mel: 'd6:4! c#6 b5 | c#6:4! a5:2 | c#6:3 d6 e6:2 | f#6:4! d6:2 | e6:2 d6:2 b5:2 | a5:3 c#6:3 | d6:6! | -:6',
+  lines: { cnt: 'b3:4 d4:2 | e4:6 | e4:4 c#4:2 | d4:4 f#4:2 | g4:6 | d4:3 e4:3 | f#4:6 | -:6' },
 };
-/** The spring runs down before the phrase can finish. */
-export const DEFEAT: Section = { ch: 'Dm | Dm/F | Gm | Gm', pu: 'd5 e5 c#5 d5', mel: 'a5:4 g5:2 | f5:2 d5 e5 c#5 d5 | bb5:4 a5:2 | g5:2 e5:2 -:2' };
+/** The spring runs down before the turn can finish. Then somebody opens the piano, finishes it, and the leap is still there. */
+export const DEFEAT: Section = { ch: 'Dm | Dm/F', pu: 'd5 e5 c#5 d5', mel: 'a5:4 g5:2 | f5:2 d5 e5 c#5 -' };
+export const AFTER: Section = { ch: 'Bbmaj7 | A7sus:3 A7:3 | D', mel: 'f5:4 e5:2 | d5:2 e5:2 c#5:2 | d5:2 a5:4!', lines: { cnt: 'd4:6 | d4:3 c#4:3 | f#4:6' } };

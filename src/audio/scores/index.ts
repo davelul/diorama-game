@@ -11,5 +11,5 @@ export const scoreFor = (id: LevelId | 'menu'): SceneScore => SCORES[id === 'tes
 /** 'cove' or 'spider@cove' */
 export function scoreById(id: string): Score { const [a, b] = id.split('@'); return b ? bossScore(a as BossId, SCORES[b as ScoreId]) : SCORES[a as ScoreId]; }
 export { BOSSES, bossScore, isBoss } from './bosses';
-export { DEFEAT, VICTORY } from './theme';
+export { AFTER, DEFEAT, VICTORY } from './theme';
 export type * from './types';
