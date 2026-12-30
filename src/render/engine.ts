@@ -16,6 +16,7 @@ import { Atmosphere, type AirState } from './atmo';
 import { SkyEnv } from './sky';
 import { SunShadow } from './shadows';
 import { Backdrop } from './backdrop';
+import { EXPOSURE, syncCel } from './cel';
 import { SURFACE, refreshMaterials } from './surface';
 import './patch'; // installs the surface core on plain Standard/Physical materials
 import { makeBlueNoise, makeNoise2D, makeNoise3D } from './noise';
@@ -26,8 +27,6 @@ import { Bloom } from './post/bloom';
 import { Dof } from './post/dof';
 import { makeComposite, makeDevelop, makeOutput } from './post/final';
 
-/** Screen exposure at AtmoKey.exposure = 1. */
-const EXPOSURE = 1.62;
 export type DebugView = '' | 'ao' | 'gi' | 'fog' | 'shadow' | 'depth' | 'normal' | 'nofx' | 'bloom' | 'coc' | 'raw';
 
 export class Engine {
@@ -89,7 +88,7 @@ export class Engine {
     this.lights = new LightPool(this.scene, quality.pointLights);
     const n2 = makeNoise2D(); n2.anisotropy = 2; U.tNoise.value = n2; const blue = makeBlueNoise();
     this.shared = { uProj: { value: new THREE.Vector4(1, 1, 1, 400) }, uZRef: { value: 0 }, uInvView: { value: this.camera.matrixWorld }, uCamPos: U.uCamPos, uSunDir: U.uSunDir, uDof: { value: new THREE.Vector4(40, 0, 1, 0) } };
-    this.sky = new SkyEnv(); this.scene.environment = this.sky.texture as unknown as THREE.Texture;
+    this.sky = new SkyEnv();
     this.shadow = new SunShadow(this.sun); this.backdrop = new Backdrop(this.sky); this.scene.add(this.backdrop.group);
     this.gtao = new GTAO(this.shared); this.fog = new Fog(this.shared, this.gtao.geo.texture, makeNoise3D(), blue, this.shadow.tall.texture); this.bokeh = new Dof(this.shared);
     this.composite = makeComposite(this.shared, this.fog.u); this.develop = makeDevelop(this.shared, this.fog.u); this.output = makeOutput(blue);
@@ -106,7 +105,7 @@ export class Engine {
   setQuality(q: QualityName): void { const live = this.born >= 0; this.born = -1; this.quality = QUALITY[q]; this.applyQuality(); this.lights.setCount(this.quality.pointLights); refreshMaterials(this.scene); this.resize(); if (live && this.again) void this.warmup({ ...this.again, limit: 8000 }); }
   private applyQuality(): void {
     const q = this.quality; setDetail(q.name);
-    Object.assign(SURFACE, { ao: q.ao, ssr: q.ssr, taps: q.shadowTaps, search: Math.max(1, q.shadowSearch), pcss: q.shadowSearch > 0 });
+    SURFACE.taps = q.shadowTaps;
     this.shadow.setSize(Math.min(q.shadow, this.renderer.capabilities.maxTextureSize)); this.shadow.shares = q.shadowShares; this.shadow.sway = q.shadowSway; this.shadow.reset(); this.shadowDirty = true;
     this.gtao.configure(...q.aoTaps); this.shadow.shafts = !!q.volumetrics; if (q.volumetrics) this.fog.configure(q.fogSteps, q.fogDiv); if (q.dof) this.bokeh.configure(q.dofTaps);
     this.composite.def('VOLUMETRIC', q.volumetrics ? 1 : undefined); this.develop.def('FOG_ANALYTIC', q.volumetrics ? undefined : 1); this.develop.def('BLOOM', q.bloom ? 1 : undefined); this.develop.def('CA', q.name === 'low' ? undefined : 1);
@@ -129,7 +128,7 @@ export class Engine {
     U.uSunDir.value.copy(a.sunDir); U.uSunColor.value.copy(a.sunColor).multiplyScalar(a.sunI);
     U.uDay.value = day; U.uNight.value = a.night; U.uCloud.value = a.clouds; U.uSunSoft.value = 0.042 + 0.05 * a.clouds + 0.03 * a.night;
     U.uSkyTop.value.copy(a.skyTop).multiplyScalar(a.skyI); U.uSkyMid.value.copy(a.skyMid).multiplyScalar(a.skyI); U.uSkyLow.value.copy(a.skyLow).multiplyScalar(a.skyI);
-    this.sun.color.copy(a.sunColor); this.sun.intensity = a.sunI;
+    this.sun.color.copy(a.sunColor); this.sun.intensity = a.sunI; syncCel(a);
     // white balance: what a grey card half in sun, half in sky light would measure, corrected about halfway and only when it is warm
     const day01 = 1 - sstep(0.25, 0.8, a.night), S = a.sunColor, M = a.skyMid, i = a.sunI * 0.6, j = a.skyI * 1.05, r = S.r * i + M.r * j, g = S.g * i + M.g * j, b = S.b * i + M.b * j;
     const k = 0.45 * this.adapt * day01 * clamp((r / Math.max(b, 1e-4) - 1.05) / 0.6, 0, 1), wr = Math.max(r, 1e-4) ** -k, wg = Math.max(g, 1e-4) ** -k, wb = Math.max(b, 1e-4) ** -k, n = 1 / (wr * 0.2126 + wg * 0.7152 + wb * 0.0722);
@@ -232,7 +231,7 @@ export class Engine {
     const raw = this.debug === 'nofx' || this.debug === 'raw';
     if (dof && !raw) this.bokeh.render(r, src, depth); if (q.bloom) this.bloom.render(r, src);
     const d = this.develop, u = d.u; d.def('DOF', dof && !raw ? 1 : undefined);
-    u.t.value = src; u.tDepth.value = depth; u.tDof.value = this.bokeh.texture; u.tBloom.value = this.bloom.texture; u.uExposure.value = a.exposure * EXPOSURE; u.uSat.value = a.sat; u.uContrast.value = a.contrast; u.uVignette.value = a.vignette; u.uBloom.value = raw ? 0 : clamp(0.055 * a.bloom, 0, 0.4); u.uTint.value.copy(a.tint).multiply(this.wb); u.uRoll.value = this.adapt; u.uLift.value.copy(a.lift);
+    u.t.value = src; u.tDepth.value = depth; u.tDof.value = this.bokeh.texture; u.tBloom.value = this.bloom.texture; u.uExposure.value = a.exposure * EXPOSURE; u.uSat.value = a.sat; u.uContrast.value = a.contrast; u.uVignette.value = a.vignette; u.uBloom.value = raw ? 0 : clamp(0.055 * a.bloom, 0, 0.4); u.uTint.value.copy(a.tint).multiply(this.wb); u.uLift.value.copy(a.lift);
     d.render(r, this.rtLdr);
     const o = this.output.u; o.t.value = this.rtLdr.texture; o.uSharp.value = this.scale < 1 ? 0.15 : 0.08; o.uJit.value.set((this.frame * 23) % 64, (this.frame * 41) % 64); this.output.render(r, null);
     if (this.debug && !raw) this.debugView();

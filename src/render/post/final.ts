@@ -23,16 +23,13 @@ export const makeComposite = (shared: Uniforms, fog: Uniforms): Pass => new Pass
   { t: { value: null }, tDepth: { value: null }, tFog: { value: null }, tGeo: { value: null }, uProj: shared.uProj, uZRef: shared.uZRef });
 
 export const GLSL_FILM = /* glsl */`
-uniform float uRoll;
-// AgX-style log encoding with a gentle inset: saturated light burns toward white through believable hues instead of clipping to neon.
-vec3 filmCurve(vec3 x){ vec3 a = x * x, b = a * a; return 15.5 * b * a - 40.14 * b * x + 31.96 * b - 6.868 * a * x + 0.4298 * a + 0.1191 * x - 0.00232; }
+// Paint, not film: colours arrive on screen as they were mixed. Only what is brighter than paper bends over, keeping its hue, and burns to white at the very top.
 vec3 film(vec3 c, float contrast, float sat){
-  const mat3 I = mat3(0.8425, 0.0423, 0.0424, 0.0784, 0.8785, 0.0784, 0.0792, 0.0792, 0.8791);
-  const mat3 O = mat3(1.1969, -0.0529, -0.0530, -0.0980, 1.1519, -0.0980, -0.0990, -0.0990, 1.1511);
-  c = clamp(log2(max(I * c, vec3(1e-10))), -12.47393, 4.026069); c = filmCurve((c + 12.47393) / 16.5);
-  c = pow(max(c, vec3(0.0)), vec3(1.36 * contrast)) * 1.04;                          // print: deeper blacks, brighter whites
-  float l = dot(c, vec3(0.2126, 0.7152, 0.0722)), h = clamp((l - 0.5) / 0.45, 0.0, 1.0); c = max(vec3(0.0), l + (c - l) * 1.24 * sat * (1.0 - 0.22 * h * h * uRoll));   // bright tones let go of their colour
-  return clamp(O * c, 0.0, 1.0);                                                      // display-encoded
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(vec3(0.0), mix(vec3(l), c, 1.10 * sat));
+  float m = max(c.r, max(c.g, c.b)), k = 0.72, t = m > k ? k + (1.0 - k) * (1.0 - exp(-(m - k) / 0.42)) : m; c *= t / max(m, 1e-5);
+  c = mix(c, vec3(t), 0.85 * smoothstep(1.6, 9.0, m));
+  c = pow(max(c, vec3(0.0)), vec3(0.4545)); c = mix(c, c * c * (3.0 - 2.0 * c), 0.16 + 0.9 * (contrast - 1.0));
+  return clamp(c, 0.0, 1.0);                                                          // display-encoded
 }`;
 
 export const makeDevelop = (shared: Uniforms, fog: Uniforms): Pass => new Pass('develop', /* glsl */`
@@ -66,7 +63,7 @@ export const makeDevelop = (shared: Uniforms, fog: Uniforms): Pass => new Pass('
     c = film(c, uContrast, uSat); c = uLift + c * (1.0 - uLift);
     o = vec4(c, sqrt(dot(c, vec3(0.299, 0.587, 0.114))));
   }`, {
-  t: { value: null }, tDepth: { value: null }, tBloom: { value: null }, tDof: { value: null }, uDof: shared.uDof, uProj: shared.uProj, uExposure: { value: 1 }, uSat: { value: 1 }, uContrast: { value: 1 }, uVignette: { value: 0.3 }, uBloom: { value: 0.05 }, uCA: { value: 0.0022 }, uRoll: { value: 1 }, uAspect: { value: 1.6 },
+  t: { value: null }, tDepth: { value: null }, tBloom: { value: null }, tDof: { value: null }, uDof: shared.uDof, uProj: shared.uProj, uExposure: { value: 1 }, uSat: { value: 1 }, uContrast: { value: 1 }, uVignette: { value: 0.3 }, uBloom: { value: 0.05 }, uCA: { value: 0.0022 }, uAspect: { value: 1.6 },
   uTint: { value: new THREE.Color(1, 1, 1) }, uLift: { value: new THREE.Color(0, 0, 0) }, uInvView: shared.uInvView, uCamPos: shared.uCamPos, uSunDir: shared.uSunDir, uFog: fog.uFog, uFogSun: fog.uFogSun, uFogAmb: fog.uFogAmb, uBoxMin: fog.uBoxMin, uBoxMax: fog.uBoxMax,
 }, { BLOOM: 1, CA: 1 });
 

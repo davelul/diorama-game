@@ -1,7 +1,44 @@
 # Render kit
 
-Everything on screen goes through `src/render/engine.ts`. The goal is one look: a macro photograph of a physical miniature in a cabinet.
-You author geometry, materials, an atmosphere and some lamps. The engine does sky light, shadows, contact shading, bounce, haze, shafts, reflections, lens and film.
+One look: a hand-painted background with cel-shaded characters on it (docs/STYLE.md). You author shapes, flat colours, painted gradients, an atmosphere and some lamps. The engine turns light into paint.
+
+## The contract (read this first)
+
+**What you paint is what you see.** At noon a surface in the sun shows its own colour on screen, in the shade the same colour moved toward the sky and a little more saturated. So pick the colour of the *sunlit* side by eye and stop there. Never paint the shade side yourself, never compensate for light.
+
+**Every `MeshStandardMaterial` / `MeshPhysicalMaterial` is cel-lit without asking** (patched with `patchMaterial` or not): two tones with a narrow half-tone; form shade and cast shadow make one shape with one crisp edge; painted cloud shadows; lamps in soft bands; one hard highlight and a two-tone mirror when `roughness` < 0.5 or `metalness` > 0. No environment map, no noise.
+
+Per material, in `mat.userData`, before the first render. None of them costs a shader of its own:
+
+| | | default |
+| --- | --- | --- |
+| `ink` 0..1 | line strength. 0 for foliage, grass, ground, water, sky, cloth-thin things; ~0.3 rocks and buildings; 0.8–1 heroes, pests, towers, props | 0.6 |
+| `rim` 0..1 | rim light on the sunny side. Characters 1 | 0 |
+| `flat` 0..1 | 1 = lit only by the vertex normal you wrote (clump or ground normal), both sides of a card alike. Foliage and grass | 0 |
+
+Costs a shader variant, use rarely: `noWet`, `noCaustics`, `noClouds`, `cel: false` (three's own lighting, without any sky light), `noGlobal` (nothing at all).
+
+**Per pixel, in a `Patch`**: from `fragColor` on you may *set* `gInk`, `gRim`, `gFlat` (one material for a whole figure: `gInk = vMat.x`). From `fragNormal` on read `gWet` (x wetness, y puddle, z submerged). From `fragLight` on read `gSun` (key visibility 0..1: cast shadow and clouds, already stepped), `gLit` (0..1 the finished ramp, form included), `gAO` (always 1 now).
+In `fragLight`, `reflectedLight.directDiffuse` is the lit part and `.indirectDiffuse` the shaded part plus lamps, both already multiplied by the albedo. Do not add wrap light, translucency, sheen, fresnel or sky reflection of your own any more: put it in the colour, or in `gRim`.
+`vertexShadow` may overwrite `worldPosition`, the point used for the shadow lookup: plants look their shade up at rest pose, so a swaying crown never slides through its own shadow.
+
+**A `ShaderMaterial` that needs light**:
+
+```ts
+import { CEL_GLSL, CEL_UNIFORMS } from '@/render/cel';
+import { SUN_SHADOW_GLSL, SUN_SHADOW_UNIFORMS } from '@/render/sunshadow';
+uniforms: { ...CEL_UNIFORMS, ...SUN_SHADOW_UNIFORMS, mine… }
+```
+```glsl
+vec3 c = celLight(albedo, N, sunShadow(p));          // world space N and p; linear HDR out
+c += celGlint(N, V, rough, lit) * k;                 // one hard highlight, V = toward the eye
+c += celRim(N, V, amount, visibility);
+```
+Smaller parts: `celRamp(x)` (0 · 0.5 · 1), `celForm(ndl)`, `celStep(edge, x, minWidth)` (a step that stays one pixel soft at any distance), `celShade(albedo, up)`, `celPaint(albedo, lit, up)`, `celMirror(dir)`, `celBands(irradiance)`, `celDeep(colour)` (more saturated). Colours: `uCelKey`, `uCelShade`, `uCelLow`, `uCelGlint`, `uCelSky`, `uCelGround`, direction `uCelDir`.
+
+**Lines** come from a screen-space pass that reads the *alpha* of the opaque layer. Standard materials write it themselves. A `ShaderMaterial` on `LAYER.OPAQUE` writes alpha 1.0 (never a line) or `celInk(strength, normalize(viewSpaceNormal))`. Smooth vertex normals give no inner lines, hard edges do: so choose where the lines are by where you split normals. Never draw outlines with a second hull.
+
+**Cut-outs**: use `alphaTest`. `alphaToCoverage` works and is smoother with MSAA, but such a material can never carry a line.
 
 ## Start here
 
@@ -63,15 +100,11 @@ node tools/shot.mjs "lab=render&p=morning" out.png --step 0.1 --size 960x540 --v
 
 ## Materials
 
-Every `MeshStandardMaterial`/`MeshPhysicalMaterial` gets the surface core without asking: contact-hardening sun shadows, cloud shadows, ambient occlusion and colour bleeding on indirect light, wetness with puddles and ripples, caustics and wet shoreline, specular anti-aliasing, reflections of nearby things on glossy surfaces.
-
-Opt out in `mat.userData`, before the first render: `noGlobal` (everything), `noWet`, `noCaustics`, `noClouds`, `noAO`, `noSSR`.
-
-- **Albedo**: stay between about `#2a2a2a` and `#d8d8d8`. Pure white and black kill bounce and AO.
-- **Roughness** under about 0.4 picks up reflections of its surroundings; at 0.1–0.3 on a floor they are the main event.
+- **Colour** first from vertex/instance colour and painted gradients, textures second. Saturated mid-tones between about `#30303a` and `#f2ece0`. No noise, no grain, almost no normal map: a normal map breaks the edge of light into crumbs.
+- **`roughness`** is only a switch for polish: above 0.5 matt, 0.35 a wide soft-shaped highlight, 0.1 a small sharp one. **`metalness`** 1 = coloured mirror in two tones; use it for things that *are* metal.
 - **Indoor or covered things** in a rainy level: `noWet`.
-- **Texture budget**: WebGL2 guarantees 16 per material. three uses 2, the core up to 7 (noise, AO, shadow search, water, caustics, two for reflections). It drops its own features before going over, so with more than about 7 maps of your own you silently lose reflections first.
-- **Patches** (`patchMaterial`) can read `gSun` (0..1 sun visibility) and `gAO` in `fragLight` and `fragOut`, and `gWet` (x wet, y puddle, z submerged) from `fragNormal` on. Core uniforms are prefixed inside materials, so you may declare `tNoise` or `tOpaque` yourself.
+- **Texture budget**: WebGL2 guarantees 16 per material. three uses 2, the core up to 3 (noise, water, caustics).
+- **Patches**: core uniforms are prefixed inside materials, so you may declare `tNoise` or `tOpaque` yourself. Names starting with `uCel` and `cel` are taken.
 
 ## Layers
 

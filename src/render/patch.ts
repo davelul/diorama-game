@@ -5,13 +5,16 @@
  * Always available in patched materials:
  *   vertex:   `vWPos`, `vWNrm` varyings are written for you (world space, after your displacement)
  *   fragment: `vWPos`, `vWNrm`, all shared uniforms `U` (uTime, uSunDir, ...)
- *   fragment, from fragLight on: `gSun` (key-light visibility 0..1: shadow × clouds), `gAO`; from fragNormal on: `gWet` (x wetness, y puddle, z submerged)
- * The surface core (render/surface.ts: soft shadows, AO, wetness, caustics, SSR...) is added to every Standard/Physical material automatically,
- * patched or not. Opt out with mat.userData: noGlobal | noWet | noCaustics | noClouds | noAO | noSSR.
+ *   fragment, everywhere: all of CEL_GLSL (render/cel.ts); from fragColor on you may SET `gInk`, `gRim`, `gFlat` (0..1, start values from mat.userData.ink/rim/flat)
+ *   fragment, from fragLight on: `gSun` (key-light visibility 0..1: cast shadow × clouds, stepped), `gLit` (0..1 the finished light/shade ramp); from fragNormal on: `gWet` (x wetness, y puddle, z submerged)
+ *     reflectedLight.directDiffuse = the lit part, .indirectDiffuse = the shaded part and the lamps, both already multiplied by the albedo
+ * The surface core (render/surface.ts: cel light, wetness, caustics, ink) is added to every Standard/Physical material automatically, patched or not.
+ * Opt out with mat.userData: cel: false | noGlobal | noWet | noCaustics | noClouds.
  */
 import * as THREE from 'three';
 import { U } from './shared';
-import { injectSurface, surfaceKey, type CoreShader } from './surface';
+import { CEL_GLSL } from './cel';
+import { CEL_MAT_GLSL, injectSurface, surfaceKey, type CoreShader } from './surface';
 
 export interface Patch {
   /** unique cache key; include option values that change the generated code */
@@ -23,6 +26,8 @@ export interface Patch {
   vertexNormal?: string;
   /** after begin_vertex: may modify `transformed` (object space) */
   vertexPos?: string;
+  /** after worldpos_vertex, only where shadows are read: may overwrite `worldPosition` (vec4), the point that asks "am I in the shade?". Swaying things ask from where they stand at rest */
+  vertexShadow?: string;
   fragPars?: string;
   /** after color_fragment: may modify `diffuseColor` */
   fragColor?: string;
@@ -77,9 +82,11 @@ function apply(mat: THREE.Material, patches: Patch[], sh: THREE.WebGLProgramPara
           vWNrm = vec3(0.0, 1.0, 0.0);
         #endif
       }`);
+  if (ps.some((p) => p.vertexShadow)) v = v.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\n${join(ps, 'vertexShadow')}#endif\n`);
   if (v.includes('#include <defaultnormal_vertex>')) v = '#define HAS_NORMAL_\n' + v;
   const fp = raw(ps, 'fragPars');
-  f = f.replace('#include <common>', `#include <common>\n${SHARED_DECL}\nvarying vec3 vWPos; varying vec3 vWNrm;\n${fp}`);
+  const cel = global && f.includes('#define STANDARD') ? CEL_GLSL + CEL_MAT_GLSL : '';
+  f = f.replace('#include <common>', `#include <common>\n${SHARED_DECL}${cel}\nvarying vec3 vWPos; varying vec3 vWNrm;\n${fp}`);
   f = f.replace('#include <color_fragment>', `#include <color_fragment>\n${join(ps, 'fragColor')}`);
   f = f.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${join(ps, 'fragRough')}`);
   f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${join(ps, 'fragNormal')}`);
