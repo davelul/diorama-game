@@ -64,6 +64,8 @@ export interface OwnedPassive { id: PassiveId; level: number /* 1..5 */ }
 export interface HeroStats {
   /** multipliers, 1 = plain */ might: number; haste: number /* 1.25 = a quarter more often */; area: number; reach: number /* speed of flying things */; lasting: number; speed: number; luck: number; greed: number; growth: number; magnet: number; curse: number /* more and tougher foes, more of everything */;
   /** added */ amount: number; armour: number; regen: number /* per second */; crit: number /* 0..1 */; critMul: number; revives: number;
+  /** added to weapons that send something */ pierce: number;
+  /** multipliers, 1 = plain */ knock: number; ails: number /* burn and poison per second */; mending: number /* all healing */; dash: number /* seconds until the next dash */; ult: number /* charge */;
 }
 export type BuffId = 'frenzy' | 'giant' | 'cloak' | 'double' /* glimmers count twice */ | 'shield' | 'haste' | 'wrath' | 'light';
 export interface Buff { id: BuffId; t: number /* left */; dur: number; v: number }
@@ -123,7 +125,7 @@ export type SwarmEvent =
   | { e: 'die'; id: number; type: EnemyId; x: number; z: number; dir: number; scale: number; flags: number; by: number; src: HurtSrc }
   | { e: 'fire'; by: number; weapon: WeaponId; evolved: boolean; x: number; z: number; dir: number; r: number; arc: number /* sweeps: opening in radians */; step: number /* of a chain */ }
   | { e: 'boom'; by: number; src: HurtSrc; evolved: boolean; x: number; z: number; r: number }
-  | { e: 'chain'; by: number; pts: [number, number][]; evolved: boolean }
+  | { e: 'chain'; by: number; pts: [number, number][]; evolved: boolean; /** missing = lightning */ src?: HurtSrc }
   | { e: 'drop'; id: number; kind: DropKind; x: number; z: number }
   | { e: 'pickup'; kind: DropKind; x: number; z: number; value: number; by: number }
   | { e: 'level'; level: number } | { e: 'draft'; seq: number }
@@ -140,7 +142,7 @@ export type SwarmEvent =
   /** the ground shows where it will hurt in `dur` seconds: a circle, or a lane when len > 0 */
   | { e: 'tell'; id: number; x: number; z: number; r: number; dir: number; len: number; dur: number }
   | { e: 'burst'; what: 'foe' | 'arena'; x: number; z: number; r: number }
-  | { e: 'arena'; what: string; x: number; z: number; r: number; dur: number } /* the arena's own trick, see StageDef.trick */
+  | { e: 'arena'; what: string; x: number; z: number; r: number; dur: number; /** lanes: heading and length */ dir?: number; len?: number } /* the arena's own trick, see StageDef.trick */
   | { e: 'phase'; phase: SwarmPhase } | { e: 'ping'; by: number; x: number; z: number; kind: number } | { e: 'denied'; by: number; why: 'gold' | 'cooldown' | 'full' };
 
 // ------------------------------------------------------------------------------------------------ beginning a night
