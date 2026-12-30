@@ -148,7 +148,7 @@ export class Vfx implements ViewSystem {
   private mechs(ctx: ViewCtx): void { const M = ctx.state.mechs; for (let i = 0; i < M.length; i++) { const m = M[i]; if (m.warnT > 0) { if (!this.warned.has(i)) { this.warned.set(i, 1); this.telegraph(ctx, i, m.warnT); } } else if (m.activeT <= 0 || m.cd > 0) this.warned.delete(i); } }
   private pathOf(ctx: ViewCtx, i: number): Path { this.paths ??= ctx.def.paths.map((p, k) => new Path(p.pts, p.width, k)); return this.paths[Math.min(i, this.paths.length - 1)]; }
   /** paint the danger area on the ground for `dur` seconds; it fills up as time runs out */
-  private telegraph(ctx: ViewCtx, i: number, dur: number): void { const d = ctx.def.mechs[i]; if (!d) return; const good = !!d.effect.buffRate && !d.effect.dps && !d.effect.burst; for (const s of d.shapes) this.shape(ctx, s, dur, col(good ? R.GOOD : R.ENAMEL), good); }
+  private telegraph(ctx: ViewCtx, i: number, dur: number): void { const d = ctx.def.mechs[i]; if (!d) return; const good = !!d.effect.buffRate && !d.effect.dps && !d.effect.burst; for (const s of d.shapes) this.shape(ctx, s, dur, col(good ? R.GOOD : R.MACHINE), good); }
   /** hazard marking for any mechanism shape */
   shape(ctx: ViewCtx, s: MechShape, dur: number, color: THREE.Color, good = false): void {
     const q = good ? 2 : 0;
@@ -194,7 +194,7 @@ export class Vfx implements ViewSystem {
       case 'gate': { const p = ctx.def.paths[e.gate]; if (p) { const q = this.pathOf(ctx, e.gate).at((p.gate?.s ?? 3) + 0.4); R.horn(c, q.x, q.z, q.tx, q.tz, false); } break; }
       case 'wave': if (e.boss) this.addShake(0.2); break;
       case 'waveclear': R.waveClear(c, l.x, l.y, l.z, e.perfect); break;
-      case 'entrance': { const sx = Math.sin(e.dir), sz = Math.cos(e.dir); R.horn(c, e.x - sx, e.z - sz, sx, sz, true); c.overlay.tone(e.x, c.y(e.x, e.z), e.z, '#2a1838', 0.36, e.dur + 0.3, 6); break; }
+      case 'entrance': { const sx = Math.sin(e.dir), sz = Math.cos(e.dir); R.horn(c, e.x - sx, e.z - sz, sx, sz, true); c.overlay.tone(e.x, c.y(e.x, e.z), e.z, '#2a1838', 0.24, e.dur + 0.3, 6); break; }
       case 'boss': { const b = this.enemy(e.id, ctx); if (b) { R.bossEntrance(c, b.x, b.z); this.addShake(0.8, true); } break; }
       case 'act': this.act(e, ctx, c); break;
       case 'tell': if (e.len > 0) this.lane(e.x, e.z, e.dir, e.len, e.r, e.dur); else c.decals.add(D.WARN, e.x, e.z, e.r, col(R.ENAMEL), e.dur); for (const id of e.towers ?? []) { const t = S.towers.find((q) => q.id === id); if (t) { c.decals.add(D.WARN, t.x, t.z, 1.75, col(R.ENAMEL), e.dur); c.sprites.emit(R.P.pop, t.x, c.y(t.x, t.z) + 1.6, t.z, 0, 0, 0, 2.2, col('#ffffff'), col(R.ENAMEL)); } } break;
@@ -299,7 +299,7 @@ export class Vfx implements ViewSystem {
     const d = ctx.def.mechs[i]; if (!d) return; const good = !!d.effect.buffRate && !d.effect.dps && !d.effect.burst;
     for (const s of d.shapes) {
       if (s === 'all') continue;
-      if ('r' in s) { c.decals.add(D.ACTIVE, s.x, s.z, s.r, col(good ? R.GOOD : R.ENAMEL), 0.6); if (d.effect.burst) R.groundWave(c, s.x, s.z, Math.min(7, s.r), c.dust, 1); else c.wheel(R.P.skirt, 10, s.x, s.z, s.r * 0.5, 0.15, 2.5, 0.5, 0, 1, c.dust); }
+      if ('r' in s) { c.decals.add(D.ACTIVE, s.x, s.z, s.r, col(good ? R.GOOD : R.MACHINE), 0.6); if (d.effect.burst) R.groundWave(c, s.x, s.z, Math.min(7, s.r), c.dust, 1); else c.wheel(R.P.skirt, 10, s.x, s.z, s.r * 0.5, 0.15, 2.5, 0.5, 0, 1, c.dust); }
       else { const p = this.pathOf(ctx, s.path), a = Math.max(0, Math.min(s.from, s.to)), b = Math.min(p.length, Math.max(s.from, s.to)); for (let k = a; k < b; k += 1.6) { const q = p.at(k, rnd(-1, 1)); c.puff(R.P.skirt, 1.2, q.x, c.y(q.x, q.z) + 0.15, q.z, 1.8, 0.8, 0.5, 1, c.dust); } }
     }
     if (good) c.wheel(R.P.foil, 16, d.x, d.z, 0.8, 0.8, 1.2, 3.4, 1.6, 1.1); if (d.effect.burst) this.quake(0.35, d.x, d.z);

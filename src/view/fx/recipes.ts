@@ -84,7 +84,7 @@ export const T = {
 
 export const PLAYER = PLAYER_COLORS;
 export const BUTTONS = ['#c8432f', '#e9dcc0', '#2f6f8f', '#e0a83c', '#4f7a52', '#7b3f5c'];
-export const BRASS = '#f0b23c', BRASS_DEEP = '#c47f22', ENAMEL = '#ff3b2a', GOOD = '#ffc93c', THREAD = '#e0263c', MUSIC = '#ffd45a';
+export const BRASS = '#f0b23c', BRASS_DEEP = '#c47f22', ENAMEL = '#ff3b2a', /** a mechanism about to strike the pests: never the red of a threat to the Lamp or a tower */ MACHINE = '#ff9a1f', GOOD = '#ffc93c', THREAD = '#e0263c', MUSIC = '#ffd45a';
 /** colour sets for toss() */
 const set = (a: readonly string[]): THREE.Color[] => a.map((x) => new THREE.Color(x));
 export const C_BUTTONS = set(BUTTONS), C_BEADS = set(['#c8432f', '#3b7fa0', '#e6b84a', '#f1e8d4', '#5f8a4a', '#7b3f5c']);
@@ -172,7 +172,7 @@ function parts(c: Core, type: EnemyId, r: Remains, x: number, y: number, z: numb
 const WEBLET: SpriteDef = { ...P.lint, frames: [FL.WEB] };
 /** the big one: a star over half the road, three rings, then it rains brass for a second */
 function bossFall(c: Core, r: Remains, x: number, y: number, z: number, s: number): void {
-  c.sprites.emit(P.crit, x, y + 0.5, z, 0, 0, 0, 2.6 + s * 0.4, null, null, 0, 1.5); c.sprites.emit(P.rays, x, y + 0.5, z, 0, 0, 0, 3.4 + s * 0.4, null, null, 0.06, 1.8); c.decals.add(D.BURST, x, z, 8 + s, col('#fff0c8'), 0.6, { p: 1, alpha: 0.85 }); c.overlay.tone(x, y, z, '#35204a', 0.42, 0.5, 7 + s);
+  c.sprites.emit(P.crit, x, y + 0.5, z, 0, 0, 0, 2.6 + s * 0.4, null, null, 0, 1.5); c.sprites.emit(P.rays, x, y + 0.5, z, 0, 0, 0, 3.4 + s * 0.4, null, null, 0.06, 1.8); c.decals.add(D.BURST, x, z, 8 + s, col('#fff0c8'), 0.6, { p: 1, alpha: 0.85 }); c.overlay.tone(x, y, z, '#35204a', 0.42, 0, 7 + s);
   c.flash(x, y + 1, z, '#ffdca8', 26, 13, 0.5); groundWave(c, x, z, 6 + s, c.dust, 1); c.decals.add(D.RING, x, z, 9 + s, col('#ffd98a'), 0.9, { p: 1, delay: 0.12 });
   for (let i = 0; i < 6; i++) c.later(0.12 + i * 0.15, () => { const a = Math.random() * 6.28, d = Math.random() * s * 0.6, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; c.sprites.emit(P.star, px, y + rnd(0, s * 0.5), pz, 0, 0, 0, 1.5); c.puff(P.dust, 3, px, y, pz, 2.4, 2, 0.3, 1.6, col(r.smoke), null, 0, 1.2); c.puff(P.lint, 3, px, y, pz, 3, 3, 0.4, 1.3, col(r.lint), col(r.lint2)); c.toss(T.brass, 3, px, y, pz, 3, 6, col(BRASS)); c.toss(T.button, 2, px, y, pz, 3, 6, C_BUTTONS); });
   c.later(0.35, () => c.puff(P.petal, 26, x, y + 2.5, z, 3.5, 4, 1.5, 1.3));
@@ -276,7 +276,7 @@ export function waveClear(c: Core, lx: number, ly: number, lz: number, perfect: 
 }
 /** a boss steps out: three steps that shake dust from the shelf, and the room darkens around it */
 export function bossEntrance(c: Core, x: number, z: number): void {
-  const y = c.y(x, z); c.overlay.tone(x, y + 1, z, '#2a1838', 0.5, 1.5, 6.5); c.decals.add(D.BURST, x, z, 9, col('#ff6a44'), 0.8, { p: 1, alpha: 0.9 });
+  const y = c.y(x, z); c.overlay.tone(x, y + 1, z, '#2a1838', 0.42, 0, 6.5); c.decals.add(D.BURST, x, z, 9, col('#ff6a44'), 0.8, { p: 1, alpha: 0.9 });
   for (let i = 0; i < 3; i++) c.later(i * 0.42, () => { groundWave(c, x + rnd(-0.5, 0.5), z + rnd(-0.5, 0.5), 4.5 + i * 1.6, c.dust, 1); c.toss(T.pebble, 7, x, y + 0.1, z, 4, 6, c.dustDark, c.dust, 1.2); }); c.flash(x, y + 2, z, '#ffd9b0', 8, 10, 0.4);
   for (let i = 0; i < 20 * c.sprites.k; i++) c.sprites.emit(i % 4 ? P.paper : P.lint, x + rnd(-9, 9), y + rnd(7, 11), z + rnd(-7, 7), 0, -0.6, 0, 0.9, c.dust, c.dustDark, Math.random() * 1.2, 1.5);
 }
@@ -302,15 +302,19 @@ export function heroQ(c: Core, h: HeroId, x: number, z: number, dir: number, rea
   }
 }
 const SHEAF: SpriteDef = { ...P.spark, life: [0.3, 0.38], size: [0.085, 0.11], gravity: 0, drag: 0.5, stretch: 0.15, ground: G.NONE, color: '#fffbe0', color2: '#a8d84a' };
+/** a hero's great moment: tone of the room, colour of the speed lines */
+const MOMENT: Record<HeroId, readonly [string, string]> = { linnea: ['#123f36', '#d8ffa0'], tinn: ['#1b2c5c', '#ffe0a0'], flint: ['#7a4208', '#ffd24a'], naal: ['#3a2560', '#e8d6ff'] };
 export function heroR(c: Core, h: HeroId, x: number, z: number, dir: number, r: number, loud = 1): void {
   const y = c.y(x, z), mine = loud > 0.9, k = mine ? 1 : 0.4;
+  // one beat in the hero's own colour, only for the one who did it; a friend's is a ring on the ground. Red belongs to the Lamp in trouble.
+  if (mine) { const m = MOMENT[h]; c.overlay.tone(x, y + 1, z, m[0], 0.5, 0, h === 'flint' ? r * 1.05 : 5.5); c.overlay.lines(x, y + 1, z, m[1], 0.9, 0.35); }
   if (h === 'linnea') { // the forest answers: dusk-green, a ring of leaves, then the stag
-    c.overlay.tone(x, y + 1, z, '#123a3c', 0.55 * k, 1.1, 5); if (mine) c.overlay.lines(x, y + 1, z, '#d8ffa0', 0.9, 0.5); c.decals.add(D.RIPPLE, x, z, 7.5, col('#d4ff8a'), 1.2, { p: 0.5 }); c.decals.add(D.BURST, x, z, 6, col('#e6ffb0'), 0.55, { p: 1 }); c.wheel(P.leaf, 20, x, z, 1.2, 0.2, 2.6, 5, 4, 1.25, col('#c6ee5a'), col('#6aa02c')); c.wheel(P.firefly, 12, x, z, 1, 0.6, 1.8, 2.6, 2.4, 1.3, col('#f0ffb0'), col('#a4e84a')); c.flash(x, y + 1.6, z, '#dcf0a0', 16, 11, 0.8);
+    c.decals.add(D.RIPPLE, x, z, 7.5, col('#d4ff8a'), 1.2, { p: 0.5 }); if (mine) c.decals.add(D.BURST, x, z, 6, col('#e6ffb0'), 0.4, { p: 1 }); c.wheel(P.leaf, 20 * k, x, z, 1.2, 0.2, 2.6, 5, 4, 1.25, col('#c6ee5a'), col('#6aa02c')); c.wheel(P.firefly, 12 * k, x, z, 1, 0.6, 1.8, 2.6, 2.4, 1.3, col('#f0ffb0'), col('#a4e84a')); c.flash(x, y + 1.6, z, '#dcf0a0', 16, 11, 0.8);
   } else if (h === 'tinn') { // four banners slam down one after the other, red strokes run between them
-    c.overlay.tone(x, y + 1, z, '#3a1820', 0.45 * k, 0.8, 5.5); if (mine) c.overlay.lines(x, y + 1, z, '#ffd9a0', 0.8, 0.4); groundWave(c, x, z, 5, c.dust, 1); c.decals.add(D.BURST, x, z, 6, col('#ffe2b0'), 0.5, { p: 1 }); c.decals.add(D.RING, x, z, 6.2, col('#ff4a3a'), 0.7, { p: 1 }); for (let n = 0; n < 4; n++) { const a = dir + Math.PI / 4 + n * Math.PI / 2, b = a + Math.PI / 2, x0 = x + Math.sin(a) * 2.7, z0 = z + Math.cos(a) * 2.7, x1 = x + Math.sin(b) * 2.7, z1 = z + Math.cos(b) * 2.7; c.later(0.18 + n * 0.09, () => { c.sprites.emit(P.star, x0, c.y(x0, z0) + 0.4, z0, 0, 1, 0, 1.8); c.stroke(x0, c.y(x0, z0) + 0.5, z0, x1, c.y(x1, z1) + 0.5, z1, 0.4, col('#ff3a34'), 0.7); }); } c.toss(T.brass, 5, x, y + 1, z, 3, 6, col(BRASS)); c.flash(x, y + 2, z, '#fff0d0', 10, 9, 0.5);
-  } else if (h === 'flint') { c.overlay.tone(x, y + 1, z, '#4a1420', 0.5 * k, 0.9, r * 1.05); if (mine) c.overlay.lines(x, y + 1, z, '#ffc24a', 0.95, 0.45); c.sprites.emit(P.crit, x, y + 1.4, z, 0, 1, 0, 3.4, null, null, 0, 1.2); bonfire(c, x, z, r); }
+    if (mine) { groundWave(c, x, z, 5, c.dust, 1); c.decals.add(D.BURST, x, z, 6, col('#ffe2b0'), 0.4, { p: 1 }); } c.decals.add(D.RING, x, z, 6.2, col('#ffc24a'), 0.7, { p: 1 }); for (let n = 0; n < 4; n++) { const a = dir + Math.PI / 4 + n * Math.PI / 2, b = a + Math.PI / 2, x0 = x + Math.sin(a) * 2.7, z0 = z + Math.cos(a) * 2.7, x1 = x + Math.sin(b) * 2.7, z1 = z + Math.cos(b) * 2.7; c.later(0.18 + n * 0.09, () => { c.sprites.emit(P.star, x0, c.y(x0, z0) + 0.4, z0, 0, 1, 0, 1.8); c.stroke(x0, c.y(x0, z0) + 0.5, z0, x1, c.y(x1, z1) + 0.5, z1, 0.4, col('#ffc24a'), 0.7); }); } c.toss(T.brass, 5, x, y + 1, z, 3, 6, col(BRASS)); c.flash(x, y + 2, z, '#fff0d0', 10, 9, 0.5);
+  } else if (h === 'flint') { c.sprites.emit(P.crit, x, y + 1.4, z, 0, 1, 0, 3.4, null, null, 0, 1.2); bonfire(c, x, z, r); }
   else { // the great patchwork: cloth after cloth pops up across the field, stitches running along the edges
-    const R = mine ? 13 : 9; c.overlay.tone(x, y + 1, z, '#33244c', 0.38 * k, 0.9, 6); if (mine) c.overlay.lines(x, y + 1, z, '#ffe0e4', 0.7, 0.4); c.decals.add(D.QUILT, x, z, R, col('#d8283a'), 2.6, { p: 1, color2: col('#2f7fb8'), alpha: mine ? 0.95 : 0.7 }); c.decals.add(D.RING, x, z, R * 1.05, col('#fff0d8'), 0.75, { p: 1 }); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28, v = rnd(3.4, 6.4); c.debris.spawn(T.patch, x, y + 1.2, z, Math.cos(a) * v, rnd(5, 8), Math.sin(a) * v, CONFETTI[i % 5], WHITE); } for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + dir; c.stroke(x + Math.cos(a) * 1, y + 1, z + Math.sin(a) * 1, x + Math.cos(a + 0.5) * R * 0.8, c.y(x + Math.cos(a + 0.5) * R * 0.8, z + Math.sin(a + 0.5) * R * 0.8) + 0.5, z + Math.sin(a + 0.5) * R * 0.8, 0.13, col('#ff3a4e'), 0.7); } c.puff(P.fibre, 8, x, y + 1.4, z, 3.4, 3.6, 0.3, 1.5, col('#ff5a6a')); c.flash(x, y + 1.8, z, '#ffd9c0', 10, 9, 0.6);
+    const R = mine ? 13 : 9; c.decals.add(D.QUILT, x, z, R, col('#d8283a'), 2.6, { p: 1, color2: col('#2f7fb8'), alpha: mine ? 0.95 : 0.7 }); c.decals.add(D.RING, x, z, R * 1.05, col('#fff0d8'), 0.75, { p: 1 }); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28, v = rnd(3.4, 6.4); c.debris.spawn(T.patch, x, y + 1.2, z, Math.cos(a) * v, rnd(5, 8), Math.sin(a) * v, CONFETTI[i % 5], WHITE); } for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + dir; c.stroke(x + Math.cos(a) * 1, y + 1, z + Math.sin(a) * 1, x + Math.cos(a + 0.5) * R * 0.8, c.y(x + Math.cos(a + 0.5) * R * 0.8, z + Math.sin(a + 0.5) * R * 0.8) + 0.5, z + Math.sin(a + 0.5) * R * 0.8, 0.13, col('#ff3a4e'), 0.7); } c.puff(P.fibre, 8, x, y + 1.4, z, 3.4, 3.6, 0.3, 1.5, col('#ff5a6a')); c.flash(x, y + 1.8, z, '#ffd9c0', 10, 9, 0.6);
   }
 }
 /** the wake of the great stag, called every frame it runs: hoof prints of light, leaves, and lesser deer of light beside it */
