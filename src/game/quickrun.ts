@@ -14,7 +14,7 @@ export async function quickRun(engine: Engine, p: URLSearchParams): Promise<(dt:
   const def = await loadDef((p.get('level') ?? 'testbed') as LevelId);
   const first = (p.get('hero') ?? 'linnea') as HeroId, n = Math.max(1, Math.min(4, Number(p.get('players') ?? 1)));
   const order = [first, ...HERO_IDS.filter((h) => h !== first)];
-  const session = new LocalSession({ levelId: def.id, mode: p.has('endless') ? 'endless' : 'campaign', difficulty: (p.get('diff') ?? 'proper') as Difficulty, seed: Number(p.get('seed') ?? 7), mutators: [], players: order.slice(0, n).map((hero, i) => ({ playerId: `local${i}`, name: i ? `Bot ${i}` : 'You', hero, color: i, perks: [] })) }, def, [0]);
+  const session = new LocalSession({ levelId: def.id, mode: p.has('endless') ? 'endless' : 'campaign', difficulty: (p.get('diff') ?? 'proper') as Difficulty, seed: Number(p.get('seed') ?? 7), mutators: [], players: order.slice(0, n).map((hero, i) => ({ playerId: `local${i}`, name: i ? `Bot ${i}` : 'You', hero, color: i, perks: [] })) }, def);
   const view = await GameView.create(engine, def, session.state, [0]);
   if (p.has('day')) view.dayOverride = Number(p.get('day'));
   await view.warm(session.state);

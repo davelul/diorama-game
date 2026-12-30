@@ -18,8 +18,9 @@ export async function newestRelease(ms = 2500): Promise<Release | null> {
 }
 export const isOld = (r: Release | null): boolean => !!r && r.build !== RELEASE.build && r.build > RELEASE.build;
 /** Fetch the page anew past every cache, then reload it at the same address. False when that has just been tried for the same release: never go round in circles. */
-export async function refresh(to: Release | null = null): Promise<boolean> {
-  const mark = to?.build ?? 'any'; try { const [m, t] = JSON.parse(sessionStorage.getItem(TRIED) ?? '["",0]') as [string, number]; if (m === mark && Date.now() - t < 120000) return false; sessionStorage.setItem(TRIED, JSON.stringify([mark, Date.now()])); } catch { return false; }
+/** `asked`: the player pressed a button, so do it in any case. */
+export async function refresh(to: Release | null = null, asked = false): Promise<boolean> {
+  const mark = to?.build ?? 'any'; if (!asked) try { const [m, t] = JSON.parse(sessionStorage.getItem(TRIED) ?? '["",0]') as [string, number]; if (m === mark && Date.now() - t < 120000) return false; sessionStorage.setItem(TRIED, JSON.stringify([mark, Date.now()])); } catch { return false; }
   try { const stop = new AbortController(); setTimeout(() => stop.abort(), 4000); await fetch(location.href, { cache: 'reload', signal: stop.signal }); } catch { /* the reload asks again */ }
   location.reload(); return true;
 }

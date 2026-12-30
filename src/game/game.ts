@@ -1,5 +1,5 @@
 /**
- * The game as a whole: menus over a living diorama ⇄ runs (solo, couch, online) ⇄ results.
+ * The game as a whole: menus over a living diorama ⇄ runs (alone or with friends over the net) ⇄ results.
  * Everything here is wiring; rules live in sim, looks in view, words in ui.
  */
 import type { Engine } from '@/render/engine';
@@ -8,19 +8,21 @@ import { hasLevel, loadDef } from '@/levels';
 import { breathe, GameView } from '@/view/gameview';
 import { vfxSettings } from '@/view/vfx';
 import { setPlotPreview, type PlotPreview } from '@/view/plots';
-import { createLobby, lastRoom, NetError, netErrorText, type NetLaunch, type NetSession } from '@/net';
+import { createLobby, lastRoom, NetError, netErrorText, netStatusText, type NetLaunch, type NetSession } from '@/net';
 import { MenuFlow, UI, type RunRequest } from '@/ui';
 import { unlockedTowers } from '@/content/progress';
 import { audio } from '@/audio';
-import { tr } from '@/core/i18n';
+import { tr, type L } from '@/core/i18n';
 import { clamp, damp } from '@/core/math';
 import { S } from '@/ui/strings';
 import { applyRun, summarise } from '@/content/progress';
 import type { LevelId, RunSetup, SimEvent } from '@/sim/types';
 import { AutoQuality } from './autoquality';
+import { keepAwake } from './awake';
 import { pickGround, project } from './ground';
 import { LocalSession, type Session } from './session';
 import { PhotoRig } from './photo';
+import { ReleaseWatch, isOld, newestRelease, refresh } from './release';
 import { Showcase } from './showcase';
 
 interface Run {
@@ -31,22 +33,27 @@ interface Run {
 
 export class Game {
   readonly ui: UI; readonly flow: MenuFlow; readonly show: Showcase; readonly auto: AutoQuality;
-  private lobby = createLobby(); private run: Run | null = null; private loading = 0; private token = 0; private away = false;
+  private lobby = createLobby(); private run: Run | null = null; private loading = 0; private token = 0; private away = false; /** said when the next run is on the table */ private news: string | null = null;
 
   private constructor(readonly engine: Engine) {
     this.ui = new UI(document.getElementById('ui')!, document.getElementById('stage')!);
     this.show = new Showcase(engine); this.auto = new AutoQuality(engine);
     this.flow = new MenuFlow(this.ui, {
-      // some hosts (claude.ai artifacts) block WebRTC altogether: offer solo and same-screen play only
+      // some hosts (claude.ai artifacts) block WebRTC altogether: offer playing alone only
       lobby: import.meta.env.VITE_OFFLINE ? null : this.lobby, lastRoom,
       startRun: (req) => { if (!req.online) void this.start(req); },          // online runs arrive through lobby.onLaunch on every machine
       backdrop: (level, view) => { this.show.view = view; void this.show.show(this.pickDisplay(level)); },
       portrait: (hero, rect, color) => this.show.portrait(hero, rect, color ?? this.ui.store.data.color),
+      ...{ onReload: () => { void newestRelease(5000).then((n) => refresh(n, true)); } },
     });
     this.ui.onSound = (id) => audio.ui(id);
     this.ui.store.onChange(() => this.applySettings()); this.applySettings();
     this.lobby.runExtras = () => ({ unlockedTowers: unlockedTowers(this.ui.store.profile) });
     this.lobby.onLaunch = (l) => this.launch(l);
+    this.lobby.onHanded = (from, to) => { this.news = tr(to === null ? netStatusText.handedToYou : netStatusText.handed, { host: from, name: to ?? '' }); };
+    // an old page cannot fetch pieces of itself that a new release has replaced, and cannot play with friends who have the new one: get it, keeping the address
+    this.lobby.onOutdated = () => { void newestRelease(5000).then((n) => { if (isOld(n)) void refresh(n); }); };
+    new ReleaseWatch((n) => { if (this.idle) void refresh(n); }, (n) => { if (!this.run) void refresh(n); });
     this.lobby.onRunOver = () => {   // guests: the host went back to the lobby. After a finished run they first get their report, then follow; the host cannot start again without them.
       const r = this.run; if (!r?.net) return; if (!r.paused && (r.session.state.phase === 'victory' || r.session.state.phase === 'defeat')) r.recall = true; else this.leave(() => this.flow.lobby());
     };
@@ -58,7 +65,11 @@ export class Game {
     this.ui.input.onPadLost = () => { if (!this.run || this.run.over) return; this.wait(); this.ui.toast(tr(S.hud.padLost)); };
     engine.renderer.domElement.addEventListener('webglcontextlost', () => { this.wait(); let n = 0; const look = (): void => { if (!engine.renderer.getContext().isContextLost()) return; n = document.hidden ? 0 : n + 1; if (n > 3) this.ui.fail('context'); else setTimeout(look, 1000); }; look(); });   // often it comes back by itself, at the latest when the page is in view again
   }
-  private wait(): void { const r = this.run; if (r && !r.net && !r.over && !r.paused && !r.photo) this.pause(); }
+  /** Nothing would be lost if the page were loaded anew. */
+  private get idle(): boolean { return !this.run && !this.loading && (this.lobby.state.status === 'idle' || this.lobby.state.status === 'error'); }
+  /** Nobody else is in this game: it is ours to stop. Also true for a run that is open to friends as long as none has come. */
+  private mine(r: Run): boolean { return !r.net || (r.session.isHost && this.lobby.state.players.length < 2); }
+  private wait(): void { const r = this.run; if (r && this.mine(r) && !r.over && !r.paused && !r.photo) this.pause(); }
   static async create(engine: Engine): Promise<Game> { const g = new Game(engine); await g.ui.ready; g.menuScene(); g.flow.start(); return g; }
 
   // ---------------------------------------------------------------- settings
@@ -96,49 +107,66 @@ export class Game {
   /** Host and guests alike; may also interrupt a run when rejoining. */
   private async launch(l: NetLaunch): Promise<void> {
     this.loading++; const me = ++this.token; this.flow.close(); audio.prepare(l.setup.levelId); const load = this.ui.loading({ levelId: l.setup.levelId });
+    const team = (): void => load.team(l.players.filter((p) => p.id !== this.lobby.state.selfId && !p.away).map((p) => ({ name: p.name, progress: p.progress, color: p.color }))), off = l.late ? (): void => {} : this.lobby.onChange(team);
     try {
       this.endRun(); await breathe(); const def = await loadDef(l.setup.levelId); if (me !== this.token) return; load.def(def); l.progress(0.1);
       let session!: NetSession; const view = await this.assemble(me, def, () => (session = l.createSession(def)), (p) => { load.progress(p); l.progress(p * 0.9); }); if (!view) return; load.progress(1); l.progress(1);
       try { await l.ready(); } catch { if (me !== this.token) return; this.scrap(); await load.done(); if (me === this.token) { this.menuScene(); this.flow.lobby(); } return; }
       if (me !== this.token) return;
-      this.enter({ session, net: session, view, def, req: { setup: l.setup, localSlots: session.localSlots, online: true } }); void load.done();
+      this.enter({ session, net: session, view, def, req: { setup: l.setup, localSlots: session.localSlots, online: true } }); void load.done(); if (this.news) { this.ui.toast(this.news, 7000); this.news = null; }
     } catch (e) {
       if (me !== this.token) { console.warn(e); return; }
       if (e instanceof NetError) { await load.done(); this.lobby.leave(); this.leave(() => this.flow.menu()); this.ui.toast(tr(netErrorText[e.code])); return; }
       console.error(e); await load.done(); this.lobby.leave(); this.ui.fail('crash', String((e as Error)?.stack ?? e)); }
-    finally { this.loading--; }
+    finally { off(); this.loading--; }
   }
   private enter(r: Pick<Run, 'session' | 'net' | 'view' | 'def' | 'req'>): void {
-    const { session, net, view, def } = r; const cam = this.engine; this.made = null; this.ghosts = [];
-    const hud = this.ui.startHud({
-      def, localSlots: session.localSlots, online: !!net, canSpeed: session.isHost,
-      send: (slot, cmd) => session.send(slot, cmd), project: (x, y, z) => project(cam, x, y, z),
-      onPreview: (i, p) => this.ghost(i, p), onPause: () => this.pause(), pick: (x, y) => pickGround(cam, def, x, y),
+    const { session, view, def } = r, cam = this.engine; this.made = null;
+    const run: Run = this.run = { ...r, hud: null!, endT: 0, over: false, paused: null, photo: null, slow: 1 };
+    // the session may be exchanged while the run goes on (see `invite`): always ask the run
+    run.hud = this.ui.startHud({
+      def, localSlots: session.localSlots, get online() { return !!run.net; }, canSpeed: session.isHost,
+      send: (slot, cmd) => run.session.send(slot, cmd), project: (x, y, z) => project(cam, x, y, z),
+      onPreview: (_i, p) => setPlotPreview(p), onPause: () => this.pause(), pick: (x, y) => pickGround(cam, def, x, y),
     });
-    this.run = { ...r, hud, endT: 0, over: false, paused: null, photo: null, slow: 1 };
     this.engine.dof.aperture = 0.25; audio.setScene(def.id);
     const shot = view.ctx.art.beauty?.[0]; if (shot && !this.ui.calm) view.cam.startIntro(shot);
     this.ui.store.update((d) => { d.lastLevel = def.id; });
-    net?.net.on((n) => { if (n) hud.toast(tr(n.t === 'joined' ? { en: '{n} joined', no: '{n} ble med' } : n.t === 'back' ? { en: '{n} is back', no: '{n} er tilbake' } : n.t === 'left' ? { en: '{n} left', no: '{n} gikk' } : { en: '{n} lost the connection', no: '{n} mistet forbindelsen' }, { n: n.name })); });
+    if (run.net) this.listen(run, run.net); keepAwake(true);
     if (this.away) this.wait();
   }
-  /** Two may be choosing at once; closing one's hoop leaves the other's drawing on its plot. */
-  private ghosts: (PlotPreview | null)[] = []; private ghost(i: number, p: PlotPreview | null): void { this.ghosts[i] = p; const [a = null, b = null] = this.ghosts.filter((x) => x); setPlotPreview(a); setPlotPreview(b, 1); }
+  private listen(r: Run, net: NetSession): void {
+    net.net.on((n) => { if (n) r.hud.toast(tr(n.t === 'joined' ? { en: '{n} joined', no: '{n} ble med' } : n.t === 'back' ? { en: '{n} is back', no: '{n} er tilbake' } : n.t === 'left' ? { en: '{n} left', no: '{n} gikk' } : { en: '{n} lost the connection', no: '{n} mistet forbindelsen' }, { n: n.name })); });
+  }
 
   // ---------------------------------------------------------------- during a run
   private pause(): void {
-    const r = this.run; if (!r || r.paused || r.over || r.photo) return; if (!r.net) r.session.paused = true; audio.ui('open');
+    const r = this.run; if (!r || r.paused || r.over || r.photo) return; if (this.mine(r)) r.session.paused = true; audio.ui('open'); const lobby = this.lobby;
     r.paused = this.ui.pause({
       state: r.session.state, localSlots: r.session.localSlots, online: !!r.net, isHost: r.session.isHost,
       onResume: () => { r.paused = null; r.session.paused = false; },
       onRestart: () => { r.paused = null; if (r.net) { this.lobby.endRun(); this.lobby.start(); } else void this.start(this.again(r.req)); },
-      onQuit: () => { r.paused = null; if (r.net) { if (r.session.isHost) { this.lobby.endRun(); this.leave(() => this.flow.lobby()); } else { this.lobby.leave(); this.leave(() => this.flow.menu()); } } else if (this.unbanked(r)) this.finish(r); else this.leave(() => this.flow.cabinet()); },
+      onQuit: () => { r.paused = null; this.quit(r); },
       onPhoto: () => { r.paused = null; this.photo(); },
+      ...(this.canInvite(r) ? { onInvite: () => this.invite(r) } : {}), ...(r.net && r.session.isHost ? { onLobby: () => { r.paused = null; this.lobby.endRun(); this.leave(() => this.flow.lobby()); } } : {}), get lobby() { return r.net ? lobby : null; },
     });
+  }
+  /** Leaving in the middle. Friends play on without us; a run of our own that counts for something gets its report. */
+  private quit(r: Run): void {
+    if (r.net && !this.mine(r)) { if (r.session.isHost) this.lobby.handOver(); else this.lobby.leave(); this.leave(() => this.flow.menu()); return; }
+    if (this.unbanked(r)) this.finish(r); else { this.lobby.leave(); this.leave(() => this.flow.cabinet()); }
+  }
+  private canInvite(r: Run): boolean { return !import.meta.env.VITE_OFFLINE && !r.net && r.req.setup.mode !== 'daily' && r.session instanceof LocalSession && (r.session.state.phase === 'build' || r.session.state.phase === 'wave'); }
+  /** Open the run on the table to friends: the same world goes on, only the session around it changes. The world stands still until the player goes back to it. */
+  private async invite(r: Run): Promise<string> {
+    const old = r.session as LocalSession; if (r.net) return this.lobby.state.code;
+    const net = await this.lobby.openRun(this.flow.profile(), () => ({ setup: r.req.setup, def: r.def, slot: old.slot, sim: old.sim, alpha: old.alpha, paused: old.paused }));
+    if (this.run !== r) { this.lobby.leave(); throw new NetError('unknown', 'run is over'); }
+    r.session = r.net = net; this.listen(r, net); return this.lobby.state.code;
   }
   private photoPage: ReturnType<UI['photo']> | null = null;
   private photo(): void {
-    const r = this.run; if (!r) return; if (!r.net) r.session.paused = true; r.hud.setHidden(true);
+    const r = this.run; if (!r) return; if (this.mine(r)) r.session.paused = true; r.hud.setHidden(true);
     const rig = r.photo = new PhotoRig(this.engine, r.view, r.def);
     this.photoPage = this.ui.photo({
       day: this.engine.day, aperture: rig.aperture, focus: rig.focus, fov: rig.fov, onChange: (p) => rig.set(p),
@@ -149,7 +177,7 @@ export class Game {
   /** The same again, with what has been won since. */
   private again(req: RunRequest): RunRequest { const setup: RunSetup = { ...req.setup, unlockedTowers: req.setup.mode === 'daily' ? undefined : unlockedTowers(this.ui.store.profile), seed: req.setup.mode === 'daily' ? req.setup.seed : (req.setup.seed * 48271 + 11) >>> 0 }; return { ...req, setup }; }
   private finish(r: Run): void {
-    r.over = true; this.ui.stopHud(); const s = r.session.state; const go = (id: LevelId): void => { void this.start(this.again({ ...r.req, setup: { ...r.req.setup, levelId: id, mode: 'campaign', mutators: [] } })); };
+    r.over = true; keepAwake(false); this.ui.stopHud(); if (r.net && this.mine(r)) { this.lobby.leave(); r.net = null; } const s = r.session.state; const go = (id: LevelId): void => { void this.start(this.again({ ...r.req, setup: { ...r.req.setup, levelId: id, mode: 'campaign', mutators: [] } })); };
     this.ui.result({
       state: s, def: r.def, localSlots: r.session.localSlots, online: !!r.net, isHost: r.session.isHost, date: r.req.date,
       onNext: r.net ? undefined : go, onRetry: () => { if (r.net) { this.lobby.endRun(); this.leave(() => this.flow.lobby()); } else void this.start(this.again(r.req)); },
@@ -161,7 +189,7 @@ export class Game {
   /** An endless run counts however it ends, and so does one that was decided just before the player left. */
   private unbanked(r: Run): boolean { const s = r.session.state; return !r.over && (s.phase === 'victory' || s.phase === 'defeat' || (s.mode === 'endless' && s.wave > 0)); }
   private endRun(): void {
-    const r = this.run; if (!r) return; this.run = null; if (this.unbanked(r)) this.ui.store.setProfile(applyRun(this.ui.store.profile, summarise(r.session.state, r.session.localSlots[0], r.req.date)).profile);
+    const r = this.run; if (!r) return; this.run = null; keepAwake(false); if (this.unbanked(r)) this.ui.store.setProfile(applyRun(this.ui.store.profile, summarise(r.session.state, r.session.localSlots[0], r.req.date)).profile);
     r.photo?.end(); setPlotPreview(null); this.ui.stopHud(); r.view.dispose(); r.session.dispose();
   }
   private leave(then: () => void): void { this.token++; this.endRun(); this.menuScene(); then(); }
@@ -175,6 +203,10 @@ export class Game {
     if (this.ui.store.settings.clickMove && kind === 'mouse') this.ui.input.moveTo(0, hit);
   }
 
+  /** round trips by hero slot */ private readonly pingBuf: number[] = [];
+  private pings(n: NetSession): number[] { const b = this.pingBuf; b.length = 0; for (const p of n.net.players) if (p.slot >= 0) b[p.slot] = p.ping; return b; }
+  private note(n: NetSession): L | undefined { const v = n.net; return v.hostPaused && !n.isHost ? netStatusText.hostPaused : v.phase === 'lagging' ? netStatusText.lagging : undefined; }
+
   // ---------------------------------------------------------------- frame
   tick(dt: number): void {
     this.ui.update(dt); this.ui.fps(this.engine.stats.fps); const r = this.run;
@@ -185,12 +217,12 @@ export class Game {
     else { rig.yawOff += dt * 3.2; rig.zoom = damp(rig.zoom, 1.25, 0.6, dt); }
     const s = session.state;
     if (rig.inIntro && (c.yaw || c.zoom !== 1 || Math.hypot(input.move(0, 0).mx, input.move(0, 0).mz) > 0.2)) rig.skipIntro();
-    session.localSlots.forEach((slot, i) => { const free = r.photo || r.over || r.paused; const h = s.heroes[slot]; const m = free || !h ? { mx: 0, mz: 0 } : input.move(i, rig.yaw, h); if (Math.hypot(m.mx, m.mz) > 0.2) rig.skipIntro(); session.setInput(slot, { mx: m.mx, mz: m.mz, pour: !free && !!h && hud.pour(i), focus: 0 }); });
+    const free = r.photo || r.over || r.paused, h = s.heroes[session.slot], m = free || !h ? { mx: 0, mz: 0 } : input.move(0, rig.yaw, h); if (Math.hypot(m.mx, m.mz) > 0.2) rig.skipIntro(); session.setInput(session.slot, { mx: m.mx, mz: m.mz, pour: !free && !!h && hud.pour(0), focus: 0 });
     const ended = s.phase === 'victory' || s.phase === 'defeat'; r.slow = damp(r.slow, ended && r.endT < 1.4 ? 0.35 : 1, 6, dt);
     session.update(r.net ? dt : this.engine.busy ? 0 : dt * r.slow); const ev: SimEvent[] = session.drainEvents();
     view.events(ev); for (const e of ev) if (!r.over) hud.event(e); audio.onEvents(ev, session.state, session.localSlots);
     view.update(session.state, session.alpha, dt);
-    if (!r.over) hud.update(session.state, dt, r.net ? { ping: r.net.net.rtt, pings: r.net.net.players.map((p) => p.ping), reconnecting: r.net.net.phase === 'reconnecting' } : undefined);
+    if (!r.over) hud.update(session.state, dt, r.net ? { ping: r.net.net.rtt, pings: this.pings(r.net), reconnecting: r.net.net.phase === 'reconnecting', note: this.note(r.net) } : undefined);
     audio.setListener(this.engine.focus.x, this.engine.focus.z, rig.dist, rig.yaw); audio.update(r.paused || r.photo || (r.over && session.paused) ? null : session.state, dt);
     this.auto.update(dt);
     if (ended && !r.over && !r.paused && !r.photo) { r.endT += dt; if (r.endT > 2.4) this.finish(r); }

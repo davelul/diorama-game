@@ -21,15 +21,14 @@ const lab: LabFactory = (_engine, p) => {
   };
   lobby.onRunOver = () => { st.session = null; st.over++; };
   lobby.onChange(() => { const n = +(p.get('auto') ?? 0); if (n && lobby.state.isHost && !lobby.state.starting && !st.launch && lobby.state.players.length >= n) queueMicrotask(() => { if (!st.launch) { lobby.setLevel((p.get('level') ?? 'testbed') as LevelId, 'proper', 'campaign'); lobby.start(); } }); });
-  if (p.has('couch')) lobby.setCouch({ name: name + ' II', hero: 'tinn' });
   const go = p.has('host') ? lobby.create({ name, hero }) : p.get('join') ? lobby.join(p.get('join')!, { name, hero }) : null; go?.catch((e: Error) => { st.error = e.message; });
   let last = performance.now(), prev = { x: 0, z: 0, vx: 0, vz: 0, n: 0 };
   const frame = (t: number): void => {
     requestAnimationFrame(frame); const dt = Math.min(0.05, (t - last) / 1000); last = t; st.frames++; const s = st.session; const W = cv.width = innerWidth, H = cv.height = innerHeight; g.clearRect(0, 0, W, H);
     if (s) {
-      for (const [i, slot] of s.localSlots.entries()) {
-        const a = t / 900 + slot * 2; const v = st.drive ? st.drive(t) : bot ? { mx: Math.sin(a), mz: Math.cos(a * 0.7) } : { mx: +keys.has('KeyD') - +keys.has('KeyA'), mz: +keys.has('KeyS') - +keys.has('KeyW') };
-        s.setInput(slot, i && !bot ? { mx: 0, mz: 0, pour: false, focus: 0 } : { ...v, pour: keys.has('KeyE'), focus: 0 });
+      {
+        const slot = s.slot, a = t / 900 + slot * 2; const v = st.drive ? st.drive(t) : bot ? { mx: Math.sin(a), mz: Math.cos(a * 0.7) } : { mx: +keys.has('KeyD') - +keys.has('KeyA'), mz: +keys.has('KeyS') - +keys.has('KeyW') };
+        s.setInput(slot, { ...v, pour: keys.has('KeyE'), focus: 0 });
         if (bot && !st.drive && Math.random() < 0.01) s.send(slot, { t: 'dash' }); if (bot && !st.drive && Math.random() < 0.02) s.send(slot, { t: 'ready', on: true });
       }
       s.update(dt); for (const e of s.drainEvents() as SimEvent[]) st.events[e.e] = (st.events[e.e] ?? 0) + 1;
@@ -40,7 +39,7 @@ const lab: LabFactory = (_engine, p) => {
       g.fillStyle = '#a4523c'; for (const e of s.state.enemies) { g.beginPath(); g.arc(X(mix(e.px, e.x)), Z(mix(e.pz, e.z)), 0.4 * k * e.scale, 0, 7); g.fill(); }
       g.fillStyle = '#fff'; for (const q of s.state.projectiles) g.fillRect(X(mix(q.px, q.x)) - 1.5, Z(mix(q.pz, q.z)) - 1.5, 3, 3); g.fillStyle = '#e2b64e'; for (const q of s.state.pickups) g.fillRect(X(mix(q.px, q.x)) - 1, Z(mix(q.pz, q.z)) - 1, 3, 3);
       for (const h of s.state.heroes) { if (h.state === 'gone') continue; const x = mix(h.px, h.x), z = mix(h.pz, h.z); g.fillStyle = COL[h.color] ?? '#fff'; g.beginPath(); g.arc(X(x), Z(z), 0.6 * k, 0, 7); g.fill(); g.globalAlpha = 1; g.fillText(h.name, X(x) + 8, Z(z) - 8);
-        if (h.id === s.localSlots[0] && dt > 0.004) { const vx = (x - prev.x) / dt, vz = (z - prev.z) / dt; if (++prev.n > 60 && h.dashT <= 0) { const j = Math.hypot(vx - prev.vx, vz - prev.vz); st.jumps.worst = Math.max(st.jumps.worst, j); } prev = { x, z, vx, vz, n: prev.n }; } }
+        if (h.id === s.slot && dt > 0.004) { const vx = (x - prev.x) / dt, vz = (z - prev.z) / dt; if (++prev.n > 60 && h.dashT <= 0) { const j = Math.hypot(vx - prev.vx, vz - prev.vz); st.jumps.worst = Math.max(st.jumps.worst, j); } prev = { x, z, vx, vz, n: prev.n }; } }
     }
     const L = lobby.state, n = s?.net; pre.textContent = `${L.status}${L.error ? ' ' + describeNetError(L.error) : ''}  room ${L.code || '-'}  ${L.isHost ? 'host' : 'guest'}${st.error ? '  ! ' + st.error : ''}\n${L.players.map((q) => `  ${q.name} (${q.hero})${q.isHost ? ' *' : ''} ${q.ping} ms ${q.ready ? 'ready' : ''} ${Math.round(q.progress * 100)}%${q.away ? ' away' : ''}`).join('\n')}` + (s && n ? `\n${n.phase}  rtt ${n.rtt.toFixed(0)} ms  tick ${s.state.tick}  wave ${s.state.wave} ${s.state.phase}  gold ${s.state.gold}  pests ${s.state.enemies.length}\n${st.notices.slice(-4).map((q) => q.t + ' ' + q.name).join('\n')}` : '\nH host   J join   L start');
   };
