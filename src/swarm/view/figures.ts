@@ -12,16 +12,14 @@ import { FX as FXU, Ground, vfxSettings } from '@/view/fx/common';
 import { heroes, idleInput, PLAYER_COLORS, type FigInput, type HeroFigure, type PerfName } from '@/view/figures';
 import { Afterimages, PARTY, xrayMesh } from '@/view/figures/ghost';
 import { Markers, NameTag, Pointer } from '@/view/figures/marker';
-import { HERO_SCALE, makeHero } from '@/view/heroes';
+import { makeSwarmHero } from '@/view/figures/swarm';
+import { HERO_SCALE } from '@/view/heroes';
 import { SHF, type HeroId, type SwarmEvent, type SwarmHero } from '../types';
 import type { SwarmCtx, SwarmSystem } from './types';
 
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), M = new THREE.Matrix4(), QT = new THREE.Quaternion(), UP = new THREE.Vector3(0, -1, 0), ONE = new THREE.Vector3(1, 1, 1), HID = new THREE.Matrix4().makeScale(0, 0, 0);
 /** drawn this much nearer to the eye than it stands */ const PULL = 1.4;
 const isBot = (h: SwarmHero): boolean => /^Bot \d+$/.test(h.name);
-/** performances the figures may not have learnt yet, and what does instead */ const STANDBY: Record<string, PerfName> = { hurt: 'startle', fall: 'defeat', rise: 'cheer' };
-const perform = (f: HeroFigure, name: string, dir = 0): void => { f.play(name as PerfName, dir); if (f.perf?.name !== name && STANDBY[name]) f.play(STANDBY[name], dir); };
-const cease = (f: HeroFigure, name: string): void => { if (f.perf?.name === name) f.stop(name as PerfName); else if (STANDBY[name] && f.perf?.name === STANDBY[name]) f.stop(STANDBY[name]); };
 
 // ------------------------------------------------------------------ the lantern over the shoulder: one stick, one lamp, one flame per figure, three draws for the whole party
 /** from the chest: where the stick ends, beside the head and clear of any hat */ const TIP: [number, number, number] = [-0.50, 0.94, -0.30], /** how large the lamp itself is */ LAMP = 1.55;
@@ -54,16 +52,16 @@ class Actor {
   readonly fig: HeroFigure; private readonly xray: THREE.InstancedMesh; private readonly ghosts: Afterimages; private readonly tag: NameTag; private readonly ptr: Pointer; private readonly light: LogicalLight; private called: string; private readonly chest: number; private i: FigInput = idleInput(); private size = 1;
   private y = 0; private vy = 0; private air = false; private live = false; private lx = 0; private lz = 0; private nx = 0; private nz = 0; private tagK = 0; private ptrK = 0; private was = 'alive'; private glow = 1; private big = 1; private hurt = -9; private warm = WARM.clone(); private flare = 0; /** since when it is in pieces */ private pieces = -1; hidden = 0;
   constructor(readonly hero: HeroId, readonly slot: number, h: SwarmHero, ctx: SwarmCtx, private readonly lanterns: Lanterns) {
-    const css = PLAYER_COLORS[h.color % 4], S = ctx.engine.scene; this.fig = makeHero(hero, css); this.size = this.fig.object.scale.x; S.add(this.fig.object); this.xray = xrayMesh(this.fig.low!, this.fig.bones.tex, this.fig.uniforms.uPlayer, PULL); this.fig.pivot.add(this.xray); this.ghosts = new Afterimages(this.fig.low!, this.fig.bones, this.fig.uniforms.uPlayer); S.add(this.ghosts.mesh);
+    const css = PLAYER_COLORS[h.color % 4], S = ctx.engine.scene; this.fig = makeSwarmHero(hero, css); this.size = this.fig.object.scale.x; S.add(this.fig.object); this.xray = xrayMesh(this.fig.low!, this.fig.bones.tex, this.fig.uniforms.uPlayer, PULL); this.fig.pivot.add(this.xray); this.ghosts = new Afterimages(this.fig.low!, this.fig.bones, this.fig.uniforms.uPlayer); S.add(this.ghosts.mesh);
     this.called = h.name; this.tag = new NameTag(h.name || heroes[hero].name, css, slot); this.ptr = new Pointer(this.fig.uniforms.uPlayer, slot); S.add(this.tag.mesh, this.ptr.mesh); this.chest = this.fig.rig.index('chest');
     this.light = ctx.engine.lights.add({ x: 0, y: 0, z: 0, color: '#ffb35c', intensity: 0, radius: 11, flicker: 0.06, priority: slot === ctx.slot ? 9 : 5 }); this.fig.uniforms.uFx.value.w = 0.16; this.fig.ground = (x, z) => ctx.y(x, z) - this.y;
   }
-  play(name: string, dir = 0): void { perform(this.fig, name, dir); } stop(name: string): void { cease(this.fig, name); } shine(k: number): void { this.flare = Math.max(this.flare, k); }
-  hit(dir: number, now: number): void { if (now - this.hurt > 0.3 || now < this.hurt) { this.hurt = now; perform(this.fig, 'hurt', dir); } }
+  play(name: PerfName, dir = 0): void { this.fig.play(name, dir); } stop(name: PerfName): void { this.fig.stop(name); } shine(k: number): void { this.flare = Math.max(this.flare, k); }
+  hit(dir: number, now: number): void { if (now - this.hurt > 0.3 || now < this.hurt) { this.hurt = now; this.fig.play('hurt', dir); } }
   update(h: SwarmHero, c: SwarmCtx, m: Markers): void {
     const f = this.fig, gone = h.state === 'gone', st = m.s[this.slot], dt = c.dt; f.object.visible = !gone && this.hidden <= 0; if (gone) { PARTY.value[this.slot].w = 0; this.ghosts.mesh.visible = this.tag.mesh.visible = this.ptr.mesh.visible = false; st.show = 0; this.light.intensity = 0; this.lanterns.hide(this.slot); setBend(this.slot, 0, -999, 0, 0); this.live = false; return; }
     const mine = h.id === c.slot, a = c.alpha, x = lerp(h.px, h.x, a), z = lerp(h.pz, h.z, a), g = c.y(x, z), i = this.i, play = c.state.phase === 'play', down = h.state === 'down', dash = play && (h.dashT > 0 || (h.flags & SHF.DASHING) !== 0), jump = !this.live || Math.hypot(x - this.lx, z - this.lz) > 3.5;
-    if (h.state !== this.was || !this.live) { if (down) perform(f, 'fall', h.dir); else if (this.was === 'down') { cease(f, 'fall'); perform(f, 'rise', h.dir); this.flare = 1; } this.was = h.state; }
+    if (h.state !== this.was || !this.live) { if (down) f.play('fall', h.dir); else if (this.was === 'down') { f.stop('fall'); f.play('rise', h.dir); this.flare = 1; } this.was = h.state; }
     // Saga's Shards: for as long as it lasts only the blade is left of her, going round by itself in the whirl that `fx` draws; then she is whole again on one knee
     const apart = h.hero === 'saga' && h.ultT > 0 && !down; if (apart) this.pieces = this.pieces < 0 ? (this.live ? 0 : 1) : this.pieces + dt; else if (this.pieces >= 0) { if (this.pieces > 0.3 && !down && play) f.play('mend'); this.pieces = -1; this.flare = 1; } f.broken = this.pieces > 0.3;
     // height: legs soak up small rises, drops are real falls with a landing
@@ -78,8 +76,8 @@ class Actor {
     setBend(this.slot, x, this.y, z, this.air || this.hidden > 0 || f.broken ? 0 : (0.75 + 0.3 * f.dashW) * this.big);
     // ---- the light it carries
     const night = c.engine.night, want = down ? 0.16 + 0.5 * h.reviveP : c.state.phase === 'defeat' ? 0 : 1; this.glow = damp(this.glow, want, down ? 2.2 : 5, dt); this.flare = Math.max(0, this.flare - dt * 1.4); this.warm.lerp(down ? PALE : WARM, 1 - Math.exp(-4 * dt));
-    M.multiplyMatrices(f.pivot.matrixWorld, f.rig.world[this.chest]); if (this.hidden > 0 || f.broken) this.lanterns.hide(this.slot); else this.lanterns.put(this.slot, M, this.size * this.big, this.glow * (1 + this.flare), this.warm, dt);
-    const L = this.light, w = this.glow * (0.12 + 0.88 * smooth(0.05, 0.6, night)); L.color.copy(this.warm); L.color.lerp(ONEC, 0.25); L.pos.set(x, this.y + 2.3 * this.big, z); L.intensity = w * (mine ? 13 : 8) * (1 + 1.6 * this.flare); L.radius = (mine ? 12 : 9) * (1 + 0.25 * this.flare);
+    M.multiplyMatrices(f.pivot.matrixWorld, f.rig.world[this.chest]); if (this.hidden > 0 || f.broken) this.lanterns.hide(this.slot); else { if (f.pose.lay > 0.5) { /* on its back: the stick stands in the ground beside it and says where */ const q = h.dir + 1.9, lx = x + Math.sin(q) * 0.95, lz = z + Math.cos(q) * 0.95; M.makeRotationY(h.dir + 0.5).scale(ONE.setScalar(this.size * this.big)).setPosition(lx, c.y(lx, lz) + 0.10, lz); } this.lanterns.put(this.slot, M, this.size * this.big, this.glow * (1 + this.flare), this.warm, dt); }
+    const L = this.light, w = this.glow * (0.12 + 0.88 * smooth(0.05, 0.6, night)); L.color.copy(this.warm); L.color.lerp(ONEC, 0.25); L.pos.set(x, this.y + 2.9 * this.big, z); L.intensity = w * (mine ? 30 : 17) * (1 + 1.1 * this.flare); L.radius = (mine ? 14 : 10.5) * (1 + 0.25 * this.flare);
     // ---- ring on the ground, label, arrow
     PARTY.value[this.slot].set(x, this.y, z, HERO_SCALE * this.big); st.x = x; st.z = z; st.show = damp(st.show, down ? 0.25 : this.air ? 0.4 : 1, 10, dt); st.aim = jump ? h.aim : st.aim + wrapAngle(h.aim - st.aim) * (1 - Math.exp(-18 * dt)); st.steady = 0; st.dash = h.dashCdMax > 0 ? clamp01(1 - h.dashCd / h.dashCdMax) : 1; st.ult = h.ult; st.local = mine ? 1 : 0; m.col[this.slot].copy(f.uniforms.uPlayer.value);
     let humans = 0, all = 0; for (const q of c.state.heroes) if (q.state !== 'gone') { all++; if (!isBot(q)) humans++; } if (h.name !== this.called) { this.called = h.name; this.tag.paint(h.name || heroes[this.hero].name, PLAYER_COLORS[h.color % 4], this.slot); }

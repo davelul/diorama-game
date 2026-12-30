@@ -15,9 +15,8 @@ import { FF, type Foe, type FoeAct, type SwarmEvent } from '../../types';
 import { magpie } from '../magpie';
 import type { SwarmCtx, SwarmSystem } from '../types';
 import type { CrowdView } from './index';
-import { isSmall } from './library';
 
-const FLASH = 0.055, CALM = 0.42, STAGGER = 0.30;
+const FLASH = 0.055, CALM = 0.42, STAGGER = 0.30, BIG = ['spider', 'centipede', 'mouse', 'hawkmoth'] as const, large = (t: string): boolean => (BIG as readonly string[]).includes(t);
 /** share of health at which it loses its temper: must follow sim/bosses.ts */ const RAGE = [0.67, 0.34];
 /** the models know the acts of the tower game */ const ACT: Record<FoeAct, EnemyAct> = { '': '', windup: 'windup', charge: 'charge', spit: 'spit', summon: 'roar', sweep: 'sweep', gust: 'sweep', dive: 'charge', curl: 'curl', roar: 'roar', burst: 'roar', burrow: 'windup' };
 
@@ -31,7 +30,7 @@ class Trail {
 }
 
 export function makeBosses(ctx: SwarmCtx, crowd: CrowdView): SwarmSystem {
-  const herd = new Crowd(new Rig(), 8), views = new Map<number, PestView>(), trails = new Map<number, Trail>(), env: PoseEnv = { ground: ctx.y, time: 0 }; herd.fine = null; ctx.engine.scene.add(herd.group); herd.group.name = 'bosses'; for (const t of ['spider', 'centipede', 'mouse', 'hawkmoth'] as const) herd.ensure(pestModel(t)); herd.ensure(magpie()); let frame = 0, last = ctx.now, dt = 0, now = 0;
+  const herd = new Crowd(new Rig(), 8), views = new Map<number, PestView>(), trails = new Map<number, Trail>(), env: PoseEnv = { ground: ctx.y, time: 0 }; herd.fine = null; ctx.engine.scene.add(herd.group); herd.group.name = 'bosses'; for (const t of BIG) herd.ensure(pestModel(t)); herd.ensure(magpie()); let frame = 0, last = ctx.now, dt = 0, now = 0;
   const make = (id: number, t: EnemyId): PestView => { const v = new PestView(); v.id = id; v.type = t; v.model = pestModel(t); v.seed = ((id * 0.618) % 1 + 1) % 1; v.clock = v.seed * 40; v.deathDir = v.seed > 0.5 ? 1 : -1; views.set(id, v); return v; };
   const to = (a: number, b: number, r: number): number => a + (b - a) * (1 - Math.exp(-r * dt));
   function sync(v: PestView, f: Foe, c: SwarmCtx, x: number, z: number): void {
@@ -69,10 +68,10 @@ export function makeBosses(ctx: SwarmCtx, crowd: CrowdView): SwarmSystem {
   return {
     update(c) {
       frame++; now = c.now; dt = clamp(now - last, 0, 0.12); last = now; env.time = now; env.ground = c.y; const cam = c.engine.camera, S = c.seen; herd.eye.copy(cam.position); herd.px = c.engine.renderer.domElement.height / (2 * Math.tan((cam.fov * Math.PI) / 360)); herd.begin();
-      for (const f of c.state.foes) { if (isSmall(f.type)) continue; let v = views.get(f.id); if (v && v.type !== f.type) { views.delete(f.id); v = undefined; } v ??= make(f.id, f.type); if (v.death >= 0) continue; v.seen = frame; const x = f.px + (f.x - f.px) * c.alpha, z = f.pz + (f.z - f.pz) * c.alpha; sync(v, f, c, x, z); if (Math.abs(x - S.x) < S.hx + 9 * v.scale && Math.abs(z - S.z) < S.hz + 9 * v.scale) { herd.add(v, env); shade(v, 1); dress(v); } }
+      for (const f of c.state.foes) { if (!large(f.type)) continue; let v = views.get(f.id); if (v && v.type !== f.type) { views.delete(f.id); v = undefined; } v ??= make(f.id, f.type); if (v.death >= 0) continue; v.seen = frame; const x = f.px + (f.x - f.px) * c.alpha, z = f.pz + (f.z - f.pz) * c.alpha; sync(v, f, c, x, z); if (Math.abs(x - S.x) < S.hx + 9 * v.scale && Math.abs(z - S.z) < S.hz + 9 * v.scale) { herd.add(v, env); shade(v, 1); dress(v); } }
       for (const [id, v] of views) if (v.seen !== frame) { if (v.death >= 0 ? dying(v) : (v.gate = 0, (v.stage += dt) < 0.25)) { if (v.death < 0) { v.scale *= Math.exp(-14 * dt); herd.add(v, env); } } else { views.delete(id); trails.delete(id); } } for (const s of c.state.shrines) if (s.kind === 'stall') bird(-1 - s.id, s.x + 1.7, s.z + 0.55, s.state === 'busy' || !!c.state.shop, c, null); for (const h of c.state.helpers) if (h.kind === 'magpie') bird(h.id, h.px + (h.x - h.px) * c.alpha, h.pz + (h.z - h.pz) * c.alpha, !!c.state.shop, c, h.moving > 0.1 ? h.dir : null); for (const [id, v] of birds) if (v.seen !== frame) birds.delete(id); herd.end();
     },
-    onEvent(e: SwarmEvent, c) { if (e.e !== 'die' || isSmall(e.type)) return; let v = views.get(e.id); if (!v) { v = make(e.id, e.type); v.x = e.x; v.z = e.z; v.yaw = e.dir; v.y = c.y(e.x, e.z); v.scale = e.scale * pestScale(e.type); v.fresh = false; v.age = 9; } if (v.death < 0) { v.death = 0; v.stage = 0; v.age = Math.max(v.age, 9); } },
+    onEvent(e: SwarmEvent, c) { if (e.e !== 'die' || !large(e.type)) return; let v = views.get(e.id); if (!v) { v = make(e.id, e.type); v.x = e.x; v.z = e.z; v.yaw = e.dir; v.y = c.y(e.x, e.z); v.scale = e.scale * pestScale(e.type); v.fresh = false; v.age = 9; } if (v.death < 0) { v.death = 0; v.stage = 0; v.age = Math.max(v.age, 9); } },
     dispose() { herd.dispose(); views.clear(); },
   };
 }
