@@ -37,7 +37,7 @@ export class Ink {
           float s0 = 0.06 + zn * 0.0022, a = 0.0; vec3 col = c.rgb; float zl = z;
           // four directions vote, straight ones twice: a full line beside a straight edge, a quarter where the edge only touches a corner. That is what keeps slanted lines from breaking into dashes
           vec4 v = smoothstep(vec4(s0), vec4(s0 * 2.6), -vec4(lap, lad) * k * zn * zn); float so = min(1.0, dot(v, vec4(0.5, 0.5, 0.25, 0.25)));
-          if (so > 0.0) { ivec2 e = dn == q.x ? pe : dn == q.y ? pw : dn == q.z ? pn : dn == q.w ? ps : dn == x.x ? ivec2(pe.x, pn.y) : dn == x.y ? ivec2(pw.x, ps.y) : dn == x.z ? ivec2(pw.x, pn.y) : ivec2(pe.x, ps.y); vec4 h = texelFetch(tOpaque, e, 0); a = so * inkOf(h.a); col = h.rgb; zl = zn; }
+          if (so > 0.0) { ivec2 e = dn == q.x ? pe : dn == q.y ? pw : dn == q.z ? pn : dn == q.w ? ps : dn == x.x ? ivec2(pe.x, pn.y) : dn == x.y ? ivec2(pw.x, ps.y) : dn == x.z ? ivec2(pw.x, pn.y) : ivec2(pe.x, ps.y); vec4 h = texelFetch(tOpaque, e, 0); a = so * min(1.0, inkOf(h.a) * 1.3); col = h.rgb; zl = zn; }
           float ic = inkOf(c.a);
           if (ic > 0.0) {
             float si = smoothstep(s0, s0 * 2.6, in_) * uLine.y * ic; if (si > a) { a = si; col = c.rgb; zl = z; }
