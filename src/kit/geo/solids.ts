@@ -99,7 +99,7 @@ export function convex(verts: V3[], faces: number[][], o: { bevel?: number; grai
   const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; const nrm = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }; const crs = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const at = new Map<string, number>(); const nor: V3[] = [];
   faces.forEach((f, fi) => {
-    let n: V3 = [0, 0, 0]; for (let k = 0; k < f.length; k++) { const c = crs(verts[f[k]], verts[f[(k + 1) % f.length]]); n = [n[0] + c[0], n[1] + c[1], n[2] + c[2]]; } n = nrm(n); nor.push(n); const ln = L(n); const idx: number[] = [];
+    if (r <= 0 && o.skip?.includes(fi)) return; let n: V3 = [0, 0, 0]; for (let k = 0; k < f.length; k++) { const c = crs(verts[f[k]], verts[f[(k + 1) % f.length]]); n = [n[0] + c[0], n[1] + c[1], n[2] + c[2]]; } n = nrm(n); nor.push(n); const ln = L(n); const idx: number[] = [];
     for (let k = 0; k < f.length; k++) { const p = verts[f[k]], a = nrm(sub(verts[f[(k + 1) % f.length]], p)), b = nrm(sub(verts[f[(k + f.length - 1) % f.length]], p)); const s = Math.max(0.35, Math.hypot(...crs(a, b))); const q: V3 = [p[0] + ((a[0] + b[0]) * r) / s, p[1] + ((a[1] + b[1]) * r) / s, p[2] + ((a[2] + b[2]) * r) / s]; const l = L(q); const id = g.v(...q, ...n, ...l, ...ln); at.set(fi + ':' + f[k], id); idx.push(id); }
     if (r <= 0 && (f.length === 4 || f.length === 3)) { if (f.length === 3) { const q = verts[f[2]]; g.v(...q, ...n, ...L(q), ...ln); } g.face(); }
     if (!o.skip?.includes(fi)) for (let k = 1; k < idx.length - 1; k++) g.tri(idx[0], idx[k], idx[k + 1]);
@@ -113,7 +113,7 @@ export function convex(verts: V3[], faces: number[][], o: { bevel?: number; grai
 }
 const HEXA = [[0, 1, 2, 3], [7, 6, 5, 4], [4, 5, 1, 0], [5, 6, 2, 1], [6, 7, 3, 2], [7, 4, 0, 3]];
 /** Bevelled hexahedron from 8 corners: front face 0-3 (counter-clockwise seen from outside), back face 4-7 behind them. */
-export function hexa(c: V3[], o: { bevel?: number; grain?: 'x' | 'y' | 'z' } = {}): Geo { return convex(c, HEXA, o); }
+export function hexa(c: V3[], o: { bevel?: number; grain?: 'x' | 'y' | 'z'; /** faces to leave out, by number: see HEXA */ skip?: number[] } = {}): Geo { return convex(c, HEXA, o); }
 /** Upright prism from a convex polygon in XZ (counter-clockwise seen from above is handled either way), y from 0 to h; `top` scales the upper outline. */
 export function prism(poly: V2[], h: number, o: { bevel?: number; top?: number; grain?: 'x' | 'y' | 'z' } = {}): Geo {
   let area = 0; poly.forEach((p, k) => { const q = poly[(k + 1) % poly.length]; area += p[0] * q[1] - q[0] * p[1]; }); const P = area > 0 ? [...poly].reverse() : poly; const n = P.length, k = o.top ?? 1;
@@ -166,14 +166,15 @@ export function stone(w: number, h: number, d: number, o: StoneOpts = {}): Geo {
 }
 
 /**
- * Wall stone: an irregular, almost flat face with worn edges, looking toward +Z; no back. 26–40 tris. Use it for masonry seen from one side,
- * `stone()` for loose stones. `cut` 0 = squared … 1 = polygonal rubble.
+ * Wall stone: a flat, slightly crooked face with a broad sloping rim that catches light above and shade below, looking toward +Z; no back. 10–22 triangles.
+ * Use it for masonry seen from one side, `stone()` for loose stones. `cut` 0 = squared … 1 = polygonal rubble.
  */
 export function faceStone(w: number, h: number, d: number, o: { rng?: Rng; cut?: number; bevel?: number; bulge?: number } = {}): Geo {
-  const R = o.rng ?? DEF, g = new Geo(), c = o.cut ?? 0.5, m = Math.min(w, h), bv = Math.min(o.bevel ?? 0.045, m * 0.28), bu = (o.bulge ?? 0.5) * bv * R.range(0.6, 1.5), P: V2[] = [];
-  for (const [sx, sy] of [[1, -1], [1, 1], [-1, 1], [-1, -1]] as V2[]) { const x = sx * (w / 2 - m * c * R.range(0, 0.07)), y = sy * (h / 2 - m * c * R.range(0, 0.07)); if (R.next() < 0.25 + c * 0.55) { const a = m * R.range(0.08, 0.16 + 0.26 * c), e = m * R.range(0.08, 0.16 + 0.26 * c) * Math.min(1.7, w / h); const A: V2 = [x, y - sy * a], B: V2 = [x - sx * e, y]; P.push(...(sx * sy < 0 ? [B, A] : [A, B])); } else P.push([x, y]); }
-  const n = P.length, z = d / 2, tilt = [R.range(-0.12, 0.12) * c, R.range(-0.12, 0.12) * c]; const zz = (x: number, y: number): number => z + x * tilt[0] * 0.5 + y * tilt[1] * 0.5; const mid = g.v(0, 0, zz(0, 0) + bu, 0, 0, 1, 0, 0, z); const A: number[] = [], B: number[] = [], C: number[] = [];
-  for (let k = 0; k < n; k++) { const p = P[(k + n - 1) % n], q = P[k], r = P[(k + 1) % n]; const l1 = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, l2 = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1; let nx = (q[1] - p[1]) / l1 + (r[1] - q[1]) / l2, ny = -(q[0] - p[0]) / l1 - (r[0] - q[0]) / l2; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; const k2 = bv * Math.min(1.5, 2 / l); const ix = q[0] - nx * k2, iy = q[1] - ny * k2, za = zz(ix, iy);
-    const u = 0.22, L = Math.hypot(u, 1); A.push(g.v(ix, iy, za, (nx * u) / L, (ny * u) / L, 1 / L, ix, iy, z)); const L2 = Math.hypot(1, 0.55); B.push(g.v(q[0], q[1], za - bv * 0.95, nx / L2, ny / L2, 0.55 / L2, q[0], q[1], z - bv)); C.push(g.v(q[0], q[1], -z, nx, ny, 0, q[0], q[1], -z)); }
-  for (let k = 0; k < n; k++) { const q = (k + 1) % n; g.tri(mid, A[k], A[q]); g.quad(A[k], B[k], B[q], A[q]); g.quad(B[k], C[k], C[q], B[q]); } for (let k = 0; k < g.n.length; k++) g.ln[k] = g.n[k]; return g;
+  const R = o.rng ?? DEF, g = new Geo(), c = o.cut ?? 0.5, m = Math.min(w, h), bv = Math.min(o.bevel ?? 0.05, m * 0.24), P: V2[] = [];
+  for (const [sx, sy] of [[1, -1], [1, 1], [-1, 1], [-1, -1]] as V2[]) { const x = sx * (w / 2 - m * c * R.range(0, 0.07)), y = sy * (h / 2 - m * c * R.range(0, 0.07)); if (R.next() < 0.12 + c * 0.45) { const a = m * R.range(0.1, 0.18 + 0.26 * c), e = m * R.range(0.1, 0.18 + 0.26 * c) * Math.min(1.7, w / h); const A: V2 = [x, y - sy * a], B: V2 = [x - sx * e, y]; P.push(...(sx * sy < 0 ? [B, A] : [A, B])); } else P.push([x, y]); }
+  const n = P.length, z = d / 2, zb = Math.max(-z, z - Math.max(0.13, bv * 2.4)), tilt = [R.range(-0.12, 0.12) * c, R.range(-0.12, 0.12) * c]; const zz = (x: number, y: number): number => z + x * tilt[0] * 0.5 + y * tilt[1] * 0.5, F: number[] = [], I: V2[] = [];
+  for (let k = 0; k < n; k++) { const p = P[(k + n - 1) % n], q = P[k], r = P[(k + 1) % n]; const l1 = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, l2 = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1; let nx = (q[1] - p[1]) / l1 + (r[1] - q[1]) / l2, ny = -(q[0] - p[0]) / l1 - (r[0] - q[0]) / l2; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; const k2 = bv * Math.min(1.5, 2 / l); I.push([q[0] - nx * k2, q[1] - ny * k2]); }
+  I.forEach(([x, y]) => F.push(g.v(x, y, zz(x, y), 0, 0, 1, x, y, z, 0, 0, 1))); if (n === 4) g.face(); for (let k = 1; k < n - 1; k++) g.tri(F[0], F[k], F[k + 1]);
+  for (let k = 0; k < n; k++) { const q = (k + 1) % n, a = I[k], b = I[q], e = P[k], f = P[q], ex = f[0] - e[0], ey = f[1] - e[1], l = Math.hypot(ex, ey) || 1, nx = (ey / l) * 0.8, ny = (-ex / l) * 0.8, v = (p: V2, zc: number): number => g.v(p[0], p[1], zc, nx, ny, 0.6, p[0], p[1], zc, 0, 0, 1); g.quad(v(a, zz(...a)), v(e, zb), v(f, zb), v(b, zz(...b))); }
+  return g;
 }

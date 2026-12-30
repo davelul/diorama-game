@@ -26,7 +26,7 @@ const SETS: Partial<Record<LevelId, Partial<GateLook>>> = {
   aurora: { rock: '#a9cde4', stone: '#d6ecf6', wood: '#6f5a4c', accent: '#d8364a', top: 'snow', tone: '#4a86b8', dark: '#122a5c', glow: '#6fe0d0' },
   garden: { rock: '#8d9488', stone: '#b9bdb0', wood: '#8c5a3a', accent: '#e0452e', leaf: '#6f9a4a', top: 'moss', tone: '#4a4a76', dark: '#1a1646' },
   temple: { rock: '#b9b48e', stone: '#d3cfa6', wood: '#6a4c34', accent: '#d8429a', leaf: '#4f9a4e', top: 'moss', tone: '#3a6a5c', dark: '#0c2a38', glow: '#5fe6c0' },
-  oasis: { rock: '#dca871', stone: '#ecc794', wood: '#96683e', accent: '#2f5fc0', top: 'sand', tone: '#a05a48', dark: '#3a183c' },
+  oasis: { rock: '#dca871', stone: '#ecc794', wood: '#96683e', accent: '#2f5fc0', top: 'sand', tone: '#8a4a4a', dark: '#3a183c' },
   raincity: { rock: '#6f7684', stone: '#9aa2ac', wood: '#4d3a36', accent: '#d23a34', top: 'none', tone: '#3c4a70', dark: '#10163a' },
   forge: { rock: '#57505e', stone: '#7b7480', wood: '#5f4433', accent: '#3fae98', metal: '#4a4652', top: 'ash', tone: '#6a2c34', dark: '#240c24', glow: '#ff6a24' },
   aquarium: { rock: '#d9b8a0', stone: '#f0dcc0', wood: '#6a7a62', accent: '#ff6a5c', leaf: '#3fae7c', top: 'sand', tone: '#2a7a90', dark: '#0a2a58', glow: '#7af0e0' },

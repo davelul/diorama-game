@@ -20,7 +20,9 @@ const put = (row: number, col: number, x: number, y: number, z: number, w: numbe
 
 /** From the colour somebody asked for to the colour on the palette: a little clearer, mid-tones lighter, blacks lifted into a deep colour. Works in place on a linear colour. */
 export function toPalette(q: THREE.Color): THREE.Color {
-  const l = q.r * 0.2126 + q.g * 0.7152 + q.b * 0.0722, k = Math.pow(l + 0.004, 0.88) / (l + 0.004), s = 1.03; const f = (x: number): number => Math.min(1, Math.max(0.004, (l + (x - l) * s) * k)); return q.setRGB(f(q.r), f(q.g), f(q.b));
+  const l = q.r * 0.2126 + q.g * 0.7152 + q.b * 0.0722, k = Math.pow(l + 0.004, 0.88) / (l + 0.004), hi = Math.max(q.r, q.g, q.b, 1e-4), lo = Math.min(q.r, q.g, q.b), h = q.r === hi && hi > lo ? (q.g - lo) / (hi - lo) : 1;
+  // fired clay burns through in warm light: the reds that lean toward orange are held back
+  const sm = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, clay = sm(0.08, 0.15, h) * (1 - sm(0.28, 0.42, h)) * sm(0.7, 0.88, 1 - lo / hi), s = 1.03 - 0.26 * clay; const f = (x: number): number => Math.min(1, Math.max(0.004, (l + (x - l) * s) * k)); return q.setRGB(f(q.r), f(q.g), f(q.b));
 }
 
 /** Register (or look up) a surface; returns its row in the parameter table. Overrides create a derived surface. */

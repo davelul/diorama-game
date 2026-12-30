@@ -69,29 +69,29 @@ export function pigment(v: THREE.ColorRepresentation): THREE.Color {
 /** a tint turns the hue; it is not meant to darken nor to burn: its loss of light is given back and its strength kept to two thirds */
 export function dye(v: THREE.ColorRepresentation): THREE.Color { const c = new THREE.Color(v), m = Math.max(c.r, c.g, c.b, 1e-3); return c.multiplyScalar(1 / m).lerp(new THREE.Color(1, 1, 1), 0.35).multiplyScalar(Math.pow(m, 0.4)); }
 
-/** GLSL that finds the paint at vWPos: sets `gdC` (linear albedo), `gdN` (calm world normal), `gdGlow` (light in the cracks), `gdH`. Used by the material and by the map the grass reads. */
+/** GLSL that finds the paint at vWPos: sets `gdC` (linear albedo), `ldN` (calm world normal), `gdGlow` (light in the cracks), `gdH`. Used by the material and by the map the grass reads. */
 function groundGlsl(I: TerrainMatInput, glowI: number): { pars: string; main: string } {
   const N = I.layers.length, w = (i: number): string => (i < 4 ? `s0.${'rgba'[i]}` : `s1.${'rgba'[i - 4]}`);
   const pars = /* glsl */`${BANK_PARS}${MACRO_GLSL}
       uniform sampler2D tSplat0, tSplat1, tField, tExtra; uniform vec4 uRect; uniform vec4 uLayL[${N + 2}], uLayT[${N + 2}], uLayX[${N + 2}]; uniform vec4 uRoad;
-      vec3 gdC, gdN; float gdH, gdGlow; vec2 gdM, gdL; vec3 gdC2; float gdPx;
+      vec3 gdC, ldN; float gdH, gdGlow; vec2 gdM, gdL; vec3 gdC2; float gdPx;
       vec4 gdLay(int i, vec3 p, vec3 px, vec3 py, vec3 n, vec2 off){ vec4 A = lb_flat(uLayL[i].x, uLayL[i].w, uLayL[i].y, p, px, py, n, uLayL[i].z, off*uLayX[i].w); A.rgb = uLayT[i].a > 0.5 ? A.rgb*uLayT[i].rgb/max(lb_mean(uLayL[i].z > 0.5 ? uLayL[i].x : uLayL[i].w), vec3(0.01)) : A.rgb*uLayT[i].rgb; return A; }
       /** keep the two highest coats: gdM = scores, gdL = how high they lie */
       void gdPut(float s, vec3 c, float lift, float h){ if (s > gdM.x){ gdM.y = gdM.x; gdL.y = gdL.x; gdC2 = gdC; gdM.x = s; gdL.x = lift; gdC = c; gdH = h; } else if (s > gdM.y){ gdM.y = s; gdL.y = lift; gdC2 = c; } }`;
   const main = /* glsl */`
-      vec2 fuv = (vWPos.xz - uRect.xy)/uRect.zw; vec4 fld = texture2D(tField, fuv), ex = texture2D(tExtra, fuv); gdN = normalize(vec3(fld.z, sqrt(max(0.02, 1.0-dot(fld.zw, fld.zw))), fld.w));
+      vec2 fuv = (vWPos.xz - uRect.xy)/uRect.zw; vec4 fld = texture2D(tField, fuv), ex = texture2D(tExtra, fuv); ldN = normalize(vec3(fld.z, sqrt(max(0.02, 1.0-dot(fld.zw, fld.zw))), fld.w));
       vec4 nz = texture2D(tLandNoise, vWPos.xz*0.075), nz2 = texture2D(tLandNoise, vWPos.xz*0.031 + 0.17); vec4 s0 = texture2D(tSplat0, fuv), s1 = ${N > 4 ? 'texture2D(tSplat1, fuv)' : 'vec4(0.0)'};
       vec3 dpx = dFdx(vWPos), dpy = dFdy(vWPos), drx = dFdx(vRoad.xzy), dry = dFdy(vRoad.xzy); gdPx = max(length(dpx), length(dpy)); float wr = 0.0, wp = 0.0, wall = 0.0; vec2 off = lb_h2(floor(nz2.b*4.0)*3.7);
       ${I.road.on ? /* glsl */`float rd = fld.x + (nz2.g-0.5)*uRoad.z*0.8, al = abs(vRoad.x); wr = smoothstep(uRoad.y*1.3, -uRoad.y*1.3, rd); if (uRoad.w > 0.0) wr *= 1.0 - uRoad.w*1.15*smoothstep(0.42, 0.12, al + (nz.r-0.5)*0.5)*smoothstep(0.42, 0.56, nz.g);` : ''}
       ${I.plot.on ? 'wp = smoothstep(0.36, -0.06, fld.y + (nz.g-0.5)*0.25)*(1.0-wr*0.4);' : ''}
       float wk = (1.0-wr)*(1.0-wp); gdM = vec2(-1.0); gdL = vec2(0.0); gdC = gdC2 = vec3(0.0); gdH = 0.5; gdGlow = 0.0; float gls = -1.0;
-      ${Array.from({ length: N }, (_, i) => `{ float w = ${w(i)}*wk; if (w > 0.012){ vec4 q = gdLay(${i}, vWPos, dpx, dpy, gdN, off); float s = w*1.7 + (q.a-0.5)*min(w*6.0, 1.0)*uLayX[${i}].y + 0.4*min(w*6.0, 1.0); gdPut(s, q.rgb, uLayX[${i}].x, q.a);${i === glowI ? ' gls = s;' : ''} } }`).join('\n')}
+      ${Array.from({ length: N }, (_, i) => `{ float w = ${w(i)}*wk; if (w > 0.012){ vec4 q = gdLay(${i}, vWPos, dpx, dpy, ldN, off); float s = w*1.7 + (q.a-0.5)*min(w*6.0, 1.0)*uLayX[${i}].y + 0.4*min(w*6.0, 1.0); gdPut(s, q.rgb, uLayX[${i}].x, q.a);${i === glowI ? ' gls = s;' : ''} } }`).join('\n')}
       ${glowI >= 0 ? 'if (gls >= gdM.x) gdGlow = smoothstep(0.24, 0.05, gdH);' : ''} float nat = 1.0;
-      ${I.road.on ? /* glsl */`if (wr > 0.012){ vec4 q = gdLay(${N}, ${I.road.aligned ? 'vec3(vRoad.x, vWPos.y, vRoad.y), drx, dry, vec3(0.0, 1.0, 0.0)' : 'vWPos, dpx, dpy, gdN'}, off);
+      ${I.road.on ? /* glsl */`if (wr > 0.012){ vec4 q = gdLay(${N}, ${I.road.aligned ? 'vec3(vRoad.x, vWPos.y, vRoad.y), drx, dry, vec3(0.0, 1.0, 0.0)' : 'vWPos, dpx, dpy, ldN'}, off);
         // two wheel tracks, drawn with a brush that lifts now and then
         float brk = texture2D(tLandNoise, vec2(vRoad.y*0.021, 0.5 + 0.11*sign(vRoad.x))).g, wid = (0.05 + 0.20*smoothstep(0.34, 0.62, brk))*uRoad.x; float tr = abs(al - 0.74 - (nz2.r-0.5)*0.30); q.rgb *= mix(vec3(1.0), vec3(0.89, 0.86, 0.83), smoothstep(wid, wid - 0.02 - gdPx, tr)*step(0.02, wid)*min(1.0, uRoad.x*2.0));
         float s = wr*1.7 + (q.a-0.5)*0.35 + 0.4; gdPut(s, q.rgb, ${lift(I.road.tex)}, q.a); if (s >= gdM.x){ nat = 0.0; wall = smoothstep(-0.42, -0.42 + 0.03 + gdPx, rd); } }` : ''}
-      ${I.plot.on ? /* glsl */`if (wp > 0.012){ vec4 q = gdLay(${N + 1}, vWPos, dpx, dpy, gdN, off); float s = wp*1.7 + (q.a-0.5)*0.35 + 0.4; gdPut(s, q.rgb, ${lift(I.plot.tex)}, q.a); if (s >= gdM.x){ nat = 0.0; wall = smoothstep(-0.22, -0.19 + gdPx, fld.y); } }` : ''}
+      ${I.plot.on ? /* glsl */`if (wp > 0.012){ vec4 q = gdLay(${N + 1}, vWPos, dpx, dpy, ldN, off); float s = wp*1.7 + (q.a-0.5)*0.35 + 0.4; gdPut(s, q.rgb, ${lift(I.plot.tex)}, q.a); if (s >= gdM.x){ nat = 0.0; wall = smoothstep(-0.22, -0.19 + gdPx, fld.y); } }` : ''}
       // the drawn edge: one clean step, a cool shade where something higher overhangs, a light lip on the higher one
       float D = gdM.x - gdM.y, fw = clamp(gdPx*3.0, 0.012, 0.25), up = gdL.x - gdL.y; vec3 top = gdC;
       if (gdM.y > 0.0){ float k = smoothstep(0.17 + fw, 0.17, D); top *= up < -0.08 ? mix(vec3(1.0), vec3(0.76, 0.76, 0.84), k) : up > 0.08 ? mix(vec3(1.0), vec3(1.10, 1.08, 1.0), smoothstep(0.10 + fw, 0.10, D)) : vec3(1.0); gdC2 *= up > 0.08 ? vec3(0.76, 0.76, 0.84) : vec3(1.0); }
@@ -119,7 +119,7 @@ export function terrainMaterial(engine: Engine, I: TerrainMatInput): GroundPaint
   const patch: Patch = {
     key: `ground:${N}:${I.road.on ? 1 : 0}${I.road.aligned ? 1 : 0}:${I.plot.on ? 1 : 0}:${glowI}:${lift(I.road.tex)}:${lift(I.plot.tex)}`, uniforms,
     vertexPars: 'attribute vec3 aRoad; varying vec3 vRoad;', vertexPos: 'vRoad = aRoad;', fragPars: `varying vec3 vRoad; uniform vec3 uGlow; ${src.pars}`,
-    fragColor: `${src.main} diffuseColor.rgb = gdC;`, fragRough: 'roughnessFactor = 0.95; metalnessFactor = 0.0;', fragNormal: 'normal = normalize((viewMatrix*vec4(gdN, 0.0)).xyz);',
+    fragColor: `${src.main} diffuseColor.rgb = gdC;`, fragRough: 'roughnessFactor = 0.95; metalnessFactor = 0.0;', fragNormal: 'normal = normalize((viewMatrix*vec4(ldN, 0.0)).xyz);',
     fragEmissive: glowI >= 0 ? 'totalEmissiveRadiance += uGlow*gdGlow*(0.8+0.2*sin(uTime*0.7+vWPos.x*0.6+vWPos.z*0.8));' : '',
   };
   const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), patch); mat.name = 'land-terrain'; mat.userData.ink = 0; mat.userData.noSSR = true;

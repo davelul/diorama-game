@@ -1,4 +1,7 @@
-/** Small sculpting toolkit for plants: tubes, leaf cards, blades, blobs — everything ends up in one vertex format drawn by the single flora material. */
+/**
+ * Small sculpting toolkit for plants. Everything ends up in one vertex format drawn by the single flora material:
+ * tubes, blades and blobs are plain or bark, `card` lays a drawn spray where you say, `crown` makes painted foliage: lumpy opaque clumps with leaf clusters along their silhouette.
+ */
 import * as THREE from 'three';
 import type { Rng } from '@/core/rng';
 import { clamp01 } from '@/core/math';
@@ -20,18 +23,37 @@ const tmp = new THREE.Color();
 /** hex/CSS colour → linear rgb */
 export const rgb = (c: THREE.ColorRepresentation): V3 => { tmp.set(c); return [tmp.r, tmp.g, tmp.b]; };
 
-/** kinds in the vertex stream */
-export const KIND = { PLAIN: 0, SPRAY: 1, BARK: 2 } as const;
-export type Tex = { spray: SprayName } | { bark: LayerName; size: number } | null;
+/** kinds in the vertex stream. HULL = opaque clump of a crown with leaf strokes, LEAF = leaf cluster that turns to the viewer and stands out along the clump's silhouette */
+export const KIND = { PLAIN: 0, SPRAY: 1, BARK: 2, HULL: 3, LEAF: 4 } as const;
+export type Tex = { spray: SprayName } | { bark: LayerName; size: number } | { mass: SprayName } | { leaf: SprayName } | null;
+/** One clump of a crown: centre and radii. `lump` 0..1 irregular, `flat` 0..1 how much its underside is pressed in */
+export interface Puff { c: V3; r: V3; lump?: number; flat?: number; /** body colour, sunlit colour */ leaf?: V3; sun?: V3 }
+export interface CrownOpts {
+  /** drawn leaf cluster at the edge, and the strokes inside */ spray: SprayName; mass?: SprayName;
+  /** size of a leaf cluster in units */ size: number;
+  /** cells along one side of a clump (4 fine … 2 coarse) */ cells?: number;
+  /** leaf clusters per clump-sized piece of surface; 1 = the edge just closes */ dense?: number;
+  /** the crown as one big shape: its shading is mixed in with `whole` 0..1 */ centre?: V3; radius?: V3; whole?: number;
+  /** clusters hang (-1) … stand up (+1) */ hang?: number;
+  /** share of its size a cluster keeps when it faces the viewer */ inner?: number;
+  /** body and sunlit colour */ leaf: V3; sun: V3; /** colour of the parts that hang in the crown's own shade, share 0..1 */ deep?: number;
+  flutter?: number; trans?: number; /** units per tile of strokes */ grain?: number; /** clusters on the underside too */ under?: number;
+  /** branch sway by distance from this point */ hub?: V3; sway?: number;
+}
+/** a drawn mark on a crown never repeats from one clump to the next */
+const cube: [V3, V3, V3][] = [[[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]];
+const st = (a: number, b: number, x: number): number => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 /** Collected textures are resolved to array layers by the flora material when the sculpt is built. */
 export class Sculpt {
   p: number[] = []; n: number[] = []; uv: number[] = []; c: number[] = []; f: number[] = []; g: number[] = []; idx: number[] = [];
+  /** crown only: outward direction and size of leaf clusters, sunlit colour (sparse: from vertex → 4 / 3 numbers); triangles of clumps, of leaf clusters, and of the simple stand-ins that cast the shadow */
+  private l = new Map<number, [number, number, number, number]>(); private c2 = new Map<number, V3>(); private hull: number[] = []; private leaves: number[] = []; private stand: number[] = [];
   /** current brush state */
   tint: V3 = [0.5, 0.5, 0.5]; ao = 1; /** height above which the trunk starts to sway and by how much at `swayTop` */ swayTop = 1; swayAmt = 0; /** branch sway weight (units), its phase, leaf flutter (units), light transmission 0..1 */ branch = 0; phase = 0; flutter = 0; trans = 0; rough = 0.8; snow = 1;
   private tex: Tex = null; private texId = 0; readonly texes: Tex[] = [null];
   use(t: Tex): this { this.tex = t; const k = JSON.stringify(t); let i = this.texes.findIndex((q) => JSON.stringify(q) === k); if (i < 0) { i = this.texes.length; this.texes.push(t); } this.texId = i; return this; }
   get count(): number { return this.p.length / 3; }
-  get tris(): number { return this.idx.length / 3; }
+  get tris(): number { return (this.idx.length + this.hull.length + this.leaves.length) / 3; }
   v(x: number, y: number, z: number, nx: number, ny: number, nz: number, u = 0, w = 0, ao = this.ao, tint = this.tint, branchK = 1): number {
     this.p.push(x, y, z); this.n.push(nx, ny, nz); this.uv.push(u, w); this.c.push(tint[0], tint[1], tint[2], ao);
     const t = clamp01(y / this.swayTop); this.f.push(this.texId, this.swayAmt * t * t, this.phase, this.branch * branchK); this.g.push(this.trans, this.flutter * branchK, this.rough, this.snow); return this.p.length / 3 - 1;
@@ -68,12 +90,66 @@ export class Sculpt {
     let d = norm(dir); const side = norm(cross(d, up)); let u = norm(cross(side, d)); const segs = o.segs ?? 3, cup = o.cup ?? 0.25; let p = base, prev = -1; const tt = o.tipTint ?? this.tint, sh = o.shape ?? 0.5;
     for (let i = 0; i <= segs; i++) { const t = i / segs, hw = w * 0.5 * Math.max(0.0, Math.pow(Math.sin(Math.PI * Math.min(0.985, 0.06 + Math.pow(t, sh) * 0.93)), 0.7)), row = this.count, tint = mixV(this.tint, tt, t); for (let c = 0; c <= 2; c++) { const s = c - 1, rise = Math.abs(s) * cup * hw * 2 - (o.notch && c === 1 && i === segs ? 0 : 0); const q: V3 = [p[0] + side[0] * s * hw + u[0] * rise, p[1] + side[1] * s * hw + u[1] * rise, p[2] + side[2] * s * hw + u[2] * rise]; const N = norm([u[0] - side[0] * s * cup * 1.2, u[1] - side[1] * s * cup * 1.2, u[2] - side[2] * s * cup * 1.2]); this.v(q[0], q[1], q[2], N[0], N[1], N[2], c / 2, t, this.ao * (0.62 + 0.38 * t), tint, t); } if (prev >= 0) for (let c = 0; c < 2; c++) this.quad(prev + c, prev + c + 1, row + c + 1, row + c); prev = row; if (i < segs) { const a = -(o.bend ?? 0) / segs, d2 = rotAxis(d, side, a); p = add(p, norm(add(d, d2)), l / segs); d = d2; u = norm(cross(side, d)); } }
   }
+  /**
+   * Painted foliage. Every puff becomes a lumpy opaque shape; pieces hidden inside a neighbour are left out, leaf clusters are strewn evenly over what is left.
+   * Shading comes from big round shapes (the clump, mixed with the whole crown), so light and shade stay two or three large areas.
+   */
+  crown(r: Rng, puffs: Puff[], o: CrownOpts): void {
+    const cells = o.cells ?? 3, whole = o.whole ?? 0.42, mass = o.mass ?? 'mLeaf', grain = o.grain ?? Math.max(0.55, o.size * 2.6), hang = o.hang ?? 0; let lo: V3 = [1e9, 1e9, 1e9], hi: V3 = [-1e9, -1e9, -1e9];
+    for (const q of puffs) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], q.c[k] - q.r[k]); hi[k] = Math.max(hi[k], q.c[k] + q.r[k]); }
+    const C = o.centre ?? [(lo[0] + hi[0]) / 2, lo[1] + (hi[1] - lo[1]) * 0.42, (lo[2] + hi[2]) / 2], R = o.radius ?? [Math.max(0.05, (hi[0] - lo[0]) / 2), Math.max(0.05, (hi[1] - lo[1]) / 2), Math.max(0.05, (hi[2] - lo[2]) / 2)];
+    const ell = (p: V3, c: V3, q: V3): number => Math.hypot((p[0] - c[0]) / q[0], (p[1] - c[1]) / q[1], (p[2] - c[2]) / q[2]), save = { b: this.branch, p: this.phase, f: this.flutter, t: this.trans, r: this.rough, s: this.snow, c: this.tint, a: this.ao }; this.trans = o.trans ?? 0.6; this.rough = 0.9;
+    const spots: { p: V3; n: V3; g: V3; ao: number; u: Puff; ph: number; br: number }[] = [];
+    for (const u of puffs) {
+      const ph = r.range(0, 6.28), a1 = r.range(0, 6.28), a2 = r.range(0, 6.28), lump = u.lump ?? 0.16, flat = u.flat ?? 0.25, near = puffs.filter((q) => q !== u && ell(u.c, q.c, [q.r[0] + u.r[0], q.r[1] + u.r[1], q.r[2] + u.r[2]]) < 1);
+      const shape = (d: V3): V3 => { const w = 1 + lump * (0.55 * Math.sin(d[0] * 3.1 + d[1] * 2.3 + a1) * Math.sin(d[2] * 3.3 - d[1] * 1.7 + a2) + 0.5 * Math.sin(d[0] * 5.3 - d[2] * 4.7 + a2) * Math.sin(d[1] * 5.1 + a1)); return [u.c[0] + d[0] * u.r[0] * w, u.c[1] + d[1] * u.r[1] * w * (d[1] < 0 ? 1 - flat * 0.7 : 1), u.c[2] + d[2] * u.r[2] * w]; };
+      const inside = (p: V3, k: number): boolean => near.some((q) => ell(p, q.c, q.r) < k); const look = (p: V3, d: V3): { n: V3; ao: number } => {
+        const a = norm([d[0] / u.r[0], d[1] / u.r[1], d[2] / u.r[2]]), b = norm([(p[0] - C[0]) / R[0], (p[1] - C[1]) / R[1], (p[2] - C[2]) / R[2]]), n = norm([a[0] * (1 - whole) + b[0] * whole, a[1] * (1 - whole) + b[1] * whole + 0.06, a[2] * (1 - whole) + b[2] * whole]); let near1 = 9; for (const q of near) if (q.c[1] + q.r[1] * 0.2 > p[1] - 0.02) near1 = Math.min(near1, ell(p, q.c, q.r));
+        const e = ell(p, C, R); return { n, ao: Math.min(1, 0.45 + 0.55 * st(0.92, 1.30, near1)) * (0.66 + 0.34 * st(-0.95, 0.05, d[1])) * (0.72 + 0.28 * st(0.45, 0.95, e)) };
+      };
+      const mean = (u.r[0] + u.r[1] + u.r[2]) / 3, br = (o.sway ?? 0.05) * (o.hub ? 0.35 + 0.65 * clamp01(len(sub(u.c, o.hub)) / Math.max(0.1, (R[0] + R[2]) / 2)) : 1); this.branch = br; this.phase = ph; this.flutter = 0; this.snow = 1; this.tint = u.leaf ?? o.leaf; const sun = u.sun ?? o.sun;
+      const cast = (n: number, into: number[], k: number): void => {
+        this.use({ mass }); for (const [N, U, V] of cube) { const at: number[] = [], hid: boolean[] = [], uo = r.next(), vo = r.next(), sz = (mean * 1.9) / grain; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = Math.tan(((i / n) * 2 - 1) * 0.7854), y = Math.tan(((j / n) * 2 - 1) * 0.7854), d = norm([N[0] + U[0] * x + V[0] * y, N[1] + U[1] * x + V[1] * y, N[2] + U[2] * x + V[2] * y]), p = shape(d); if (k !== 1) for (let c = 0; c < 3; c++) p[c] = u.c[c] + (p[c] - u.c[c]) * k; const q = look(p, d); hid.push(inside(p, 0.90)); const vi = this.v(p[0], p[1], p[2], q.n[0], q.n[1], q.n[2], uo + (i / n) * sz, vo + (j / n) * sz, q.ao); this.c2.set(vi, sun); at.push(vi); }
+          for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = b + n + 1, d = a + n + 1, t = (x: number, y: number, z: number): void => { if (!(hid[x] && hid[y] && hid[z])) into.push(at[x], at[y], at[z]); }; if ((i + j) % 2) { t(a, b, c); t(a, c, d); } else { t(a, b, d); t(b, c, d); } } }
+      };
+      const h0 = this.hull.length, few = cells <= 2 || mean < 0.16; cast(few ? 2 : cells, this.hull, 1); if (few) for (let i = h0; i < this.hull.length; i++) this.stand.push(this.hull[i]); else cast(2, this.stand, 0.97);
+      // leaf clusters, evenly spread (golden spiral), none where a neighbour covers them
+      const area = 4 * Math.PI * mean * mean, m = Math.max(4, Math.round(((o.dense ?? 1) * area) / (o.size * o.size * 0.62))); for (let i = 0; i < m; i++) { const y = 1 - ((i + 0.5) / m) * 2, a = i * 2.39996 + a1, s = Math.sqrt(1 - y * y), d = norm([Math.cos(a) * s + r.range(-0.12, 0.12), y + r.range(-0.12, 0.12), Math.sin(a) * s + r.range(-0.12, 0.12)]); if (d[1] < -0.35 && r.next() > (o.under ?? 0.35)) continue; const p = shape(d); if (inside(p, 1.04)) continue; const q = look(p, d); spots.push({ p, n: q.n, g: norm([d[0] / u.r[0], d[1] / u.r[1], d[2] / u.r[2]]), ao: Math.min(1, q.ao * 1.06), u, ph: ph + r.range(-0.5, 0.5), br }); }
+    }
+    for (const q of spots) { this.branch = q.br; this.leaf(q.p, q.g, o.spray, o.size * r.range(0.82, 1.22), { n: q.n, ao: q.ao, leaf: q.u.leaf ?? o.leaf, sun: q.u.sun ?? o.sun, hang: hang + r.range(-0.12, 0.12), inner: o.inner ?? 0.62, flutter: o.flutter ?? 0.05, phase: q.ph }); }
+    this.branch = save.b; this.phase = save.p; this.flutter = save.f; this.trans = save.t; this.rough = save.r; this.snow = save.s; this.tint = save.c; this.ao = save.a;
+  }
+  /**
+   * One tier of a conifer: a drooping skirt of boughs around the stem. Every bough is a rounded lobe with its own light and shade side and a hanging fringe of needles at its tip.
+   * `c` = where it leaves the stem, `R` reach, `drop` how far the tips hang below `c`.
+   */
+  tier(r: Rng, c: V3, o: { R: number; drop: number; boughs: number; fine?: number; rings?: number; size: number; leaf: V3; sun: V3; spray?: SprayName; mass?: SprayName; sway?: number; dark?: number; gap?: number; lift?: number; cards?: number }): void {
+    const L = o.boughs, per = o.fine ?? 2, rings = o.rings ?? 2, n = L * per, off = r.next(), len0: number[] = [], sag: number[] = [], grain = 1.5, dark = o.dark ?? 0.35, gap = o.gap ?? 0.60; for (let i = 0; i < L; i++) { len0.push(r.range(0.84, 1.14)); sag.push(r.range(-0.10, 0.12)); }
+    const save = [this.branch, this.phase, this.flutter, this.trans, this.rough, this.snow, this.ao], tint = this.tint, tx = r.range(-0.07, 0.07), tz = r.range(-0.07, 0.07); this.branch = (o.sway ?? 0.05) * o.R; this.phase = r.range(0, 6.28); this.flutter = 0; this.trans = 0.4; this.rough = 0.9; this.snow = 1; this.ao = 1; this.tint = o.leaf;
+    const at = (q: number, t: number): { p: V3; n: V3; k: number } => { const w = (((q / per) % L) + L) % L, i = Math.floor(w), f = w - i, a = ((q / per + off) / L) * Math.PI * 2, k = Math.pow(0.5 - 0.5 * Math.cos(f * Math.PI * 2), 0.8), R = o.R * (gap + (1 - gap) * k) * (1 + (len0[i] - 1) * k), e: V3 = [Math.cos(a), 0, Math.sin(a)], y = c[1] - o.drop * Math.pow(t, 1.12) * (1 + sag[i] * k) + o.R * (0.10 * (1 - k) * t + 0.07 * k * Math.sin(Math.PI * Math.min(1, t)) + (o.lift ?? 0.10) * k * st(0.62, 1, t)) + (e[0] * tx + e[2] * tz) * o.R * t, side = (f - 0.5) * 2 * Math.min(1, t * 1.6) * 0.75; return { p: [c[0] + e[0] * R * t, y, c[2] + e[2] * R * t], n: norm([e[0] * 0.80 - e[2] * side * 0.62, 0.55, e[2] * 0.80 + e[0] * side * 0.62]), k }; };
+    const skirt = (step: number, rg: number, into: number[], under: boolean): void => {
+      this.use({ mass: o.mass ?? 'mNeedle' }); let prev: number[] = []; const w = (Math.PI * 2 * o.R) / grain, h = Math.hypot(o.R, o.drop) / grain, u0 = r.next(); const m = n / step; for (let j = 0; j <= rg; j++) { const t = 0.06 + 0.94 * (j / rg), row: number[] = []; for (let i = 0; i <= m; i++) { const q = at(i * step, t), v = this.v(q.p[0], q.p[1], q.p[2], q.n[0], q.n[1], q.n[2], u0 + (i / m) * w, -t * h, (dark + (1 - dark) * st(0.18, 0.80, t)) * (0.74 + 0.26 * Math.max(q.k, 1 - t))); this.c2.set(v, o.sun); row.push(v); } if (j) for (let i = 0; i < m; i++) into.push(prev[i], prev[i + 1], row[i + 1], prev[i], row[i + 1], row[i]); prev = row; }
+      if (!under) return; const a: number[] = [], b: number[] = []; for (let i = 0; i <= m; i++) { const q = at(i * step, 1), g: V3 = [q.p[0] - c[0], 0, q.p[2] - c[2]], d = norm([g[0], -0.9 * o.R, g[2]]), v = this.v(q.p[0], q.p[1], q.p[2], d[0], d[1], d[2], u0 + (i / m) * w, 0, 0.55), z = this.v(c[0] + g[0] * 0.22, c[1] - o.drop * 0.60, c[2] + g[2] * 0.22, d[0], d[1], d[2], u0 + (i / m) * w, h * 0.7, 0.2); this.c2.set(v, o.sun); this.c2.set(z, o.sun); a.push(v); b.push(z); } for (let i = 0; i < m; i++) into.push(a[i], b[i], b[i + 1], a[i], b[i + 1], a[i + 1]);
+    };
+    skirt(1, rings, this.hull, true); skirt(per > 2 ? per / 2 : 1, 1, this.stand, false); const nc = o.cards ?? 1; for (let i = 0; i < L; i++) for (let j = 0; j < nc; j++) { const f = nc === 1 ? 0.5 : j === 0 ? 0.5 : j === 1 ? 0.14 : 0.82, q = at((i + f + r.range(-0.05, 0.05)) * per, 0.90 + 0.06 * (j ? 1 : 0)), e = norm([q.p[0] - c[0], 0, q.p[2] - c[2]]); this.leaf(q.p, norm([e[0], -0.30, e[2]]), o.spray ?? 'fringe', o.size * (j ? 0.82 : 1) * r.range(0.9, 1.15), { n: q.n, ao: j ? 0.88 : 1, leaf: o.leaf, sun: o.sun, hang: -0.55, inner: 0.75, flutter: 0.03 }); }
+    [this.branch, this.phase, this.flutter, this.trans, this.rough, this.snow, this.ao] = save; this.tint = tint;
+  }
+  /** One leaf cluster at `p` that turns to the viewer: it stands out along `out` when seen from the side, shrinks to `inner` when it faces the eye, and is gone behind the crown. */
+  leaf(p: V3, out: V3, spray: SprayName, size: number, o: { n?: V3; ao?: number; leaf: V3; sun: V3; hang?: number; inner?: number; flutter?: number; phase?: number }): void {
+    this.use({ leaf: spray }); const n = o.n ?? out, sv = [this.snow, this.flutter, this.phase, this.ao]; this.snow = clamp01(0.5 + 0.5 * (o.hang ?? 0)); this.flutter = o.flutter ?? 0.05; this.phase = o.phase ?? this.phase; this.ao = 1; const at: number[] = []; for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const i = this.v(p[0], p[1], p[2], n[0], n[1], n[2], u, v, o.ao ?? 1, o.leaf); this.l.set(i, [out[0], out[1], out[2], Math.min(15.9, size) + 16 * Math.round(clamp01(o.inner ?? 0.62) * 8)]); this.c2.set(i, o.sun); at.push(i); }
+    this.leaves.push(at[0], at[1], at[2], at[0], at[2], at[3]); [this.snow, this.flutter, this.phase, this.ao] = sv;
+  }
   /** multiply/transform all vertices from index `from` (local modelling helper) */
-  move(from: number, fn: (p: V3) => V3, rotN?: (n: V3) => V3): void { for (let i = from; i < this.count; i++) { const q = fn([this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]]); this.p[i * 3] = q[0]; this.p[i * 3 + 1] = q[1]; this.p[i * 3 + 2] = q[2]; if (rotN) { const m = rotN([this.n[i * 3], this.n[i * 3 + 1], this.n[i * 3 + 2]]); this.n[i * 3] = m[0]; this.n[i * 3 + 1] = m[1]; this.n[i * 3 + 2] = m[2]; } } }
-  /** Pack. `resolve` maps a texture to [kind, array layer]. */
-  build(resolve: (t: Tex) => [number, number]): THREE.BufferGeometry {
+  move(from: number, fn: (p: V3) => V3, rotN?: (n: V3) => V3): void { for (let i = from; i < this.count; i++) { const q = fn([this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]]); this.p[i * 3] = q[0]; this.p[i * 3 + 1] = q[1]; this.p[i * 3 + 2] = q[2]; if (rotN) { const m = rotN([this.n[i * 3], this.n[i * 3 + 1], this.n[i * 3 + 2]]); this.n[i * 3] = m[0]; this.n[i * 3 + 1] = m[1]; this.n[i * 3 + 2] = m[2]; const q2 = this.l.get(i); if (q2) { const e = rotN([q2[0], q2[1], q2[2]]); this.l.set(i, [e[0], e[1], e[2], q2[3]]); } } } }
+  /** Pack. `resolve` maps a texture to [kind, array layer, colour it is multiplied with]. `userData.shadow` = the same plant with simple stand-ins for its clumps: give that to the shadow map. */
+  build(resolve: (t: Tex) => [number, number, V3?]): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(), N = this.count, lut = this.texes.map(resolve); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3)); const n8 = new Int8Array(N * 4); for (let i = 0; i < N; i++) for (let k = 0; k < 3; k++) n8[i * 4 + k] = Math.max(-127, Math.min(127, Math.round(this.n[i * 3 + k] * 127))); g.setAttribute('normal', new THREE.BufferAttribute(n8, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2));
-    const c8 = new Uint8Array(N * 4), g8 = new Uint8Array(N * 4), f = new Float32Array(N * 4); for (let i = 0; i < N; i++) { for (let k = 0; k < 3; k++) c8[i * 4 + k] = Math.min(255, Math.round(Math.sqrt(Math.max(0, this.c[i * 4 + k])) * 255)); c8[i * 4 + 3] = clamp01(this.c[i * 4 + 3]) * 255; const [kd, ly] = lut[this.f[i * 4]]; f[i * 4] = kd * 64 + ly; f[i * 4 + 1] = this.f[i * 4 + 1]; f[i * 4 + 2] = this.f[i * 4 + 2]; f[i * 4 + 3] = this.f[i * 4 + 3]; g8[i * 4] = clamp01(this.g[i * 4]) * 255; g8[i * 4 + 1] = clamp01(this.g[i * 4 + 1] * 4) * 255; g8[i * 4 + 2] = clamp01(this.g[i * 4 + 2]) * 255; g8[i * 4 + 3] = clamp01(this.g[i * 4 + 3]) * 255; }
-    g.setAttribute('aCol', new THREE.BufferAttribute(c8, 4, true)); g.setAttribute('aF', new THREE.BufferAttribute(f, 4)); g.setAttribute('aG', new THREE.BufferAttribute(g8, 4, true)); g.setIndex(this.idx); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
+    const root8 = (x: number): number => Math.min(255, Math.round(Math.sqrt(Math.max(0, x)) * 255)), c8 = new Uint8Array(N * 4), g8 = new Uint8Array(N * 4), f = new Float32Array(N * 4); for (let i = 0; i < N; i++) { const [kd, ly, mul] = lut[this.f[i * 4]]; for (let k = 0; k < 3; k++) c8[i * 4 + k] = root8(this.c[i * 4 + k] * (mul ? mul[k] : 1)); c8[i * 4 + 3] = clamp01(this.c[i * 4 + 3]) * 255; f[i * 4] = kd * 64 + ly; f[i * 4 + 1] = this.f[i * 4 + 1]; f[i * 4 + 2] = this.f[i * 4 + 2]; f[i * 4 + 3] = this.f[i * 4 + 3]; g8[i * 4] = clamp01(this.g[i * 4]) * 255; g8[i * 4 + 1] = clamp01(this.g[i * 4 + 1] * 4) * 255; g8[i * 4 + 2] = clamp01(this.g[i * 4 + 2]) * 255; g8[i * 4 + 3] = clamp01(this.g[i * 4 + 3]) * 255; }
+    g.setAttribute('aCol', new THREE.BufferAttribute(c8, 4, true)); g.setAttribute('aF', new THREE.BufferAttribute(f, 4)); g.setAttribute('aG', new THREE.BufferAttribute(g8, 4, true));
+    if (this.c2.size) { const s8 = new Uint8Array(N * 4), l4 = new Float32Array(N * 4); for (let i = 0; i < N; i++) s8[i * 4 + 3] = 255; for (const [i, c] of this.c2) { for (let k = 0; k < 3; k++) s8[i * 4 + k] = root8(c[k]); s8[i * 4 + 3] = 0; } for (const [i, q] of this.l) l4.set(q, i * 4); g.setAttribute('aC2', new THREE.BufferAttribute(s8, 4, true)); g.setAttribute('aL', new THREE.BufferAttribute(l4, 4)); }
+    // solid things first, leaf clusters last: most of them are then hidden before they are drawn
+    g.setIndex([...this.idx, ...this.hull, ...this.leaves]); g.computeBoundingSphere(); g.computeBoundingBox(); let big = 0; for (const q of this.l.values()) big = Math.max(big, q[3] % 16); if (big) { g.boundingSphere!.radius += big; g.boundingBox!.expandByScalar(big * 0.8); }
+    if (this.hull.length) { const sh = new THREE.BufferGeometry(); for (const k in g.attributes) sh.setAttribute(k, g.attributes[k]); sh.setIndex([...this.idx, ...this.stand, ...this.leaves]); sh.boundingSphere = g.boundingSphere; sh.boundingBox = g.boundingBox; g.userData.shadow = sh; }
+    return g;
   }
 }

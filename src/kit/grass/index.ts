@@ -63,7 +63,7 @@ const PETALS = ['#fffaf0', '#ffdc58', '#f7a8c4', '#9db8ff'];
 /** iPos = foot of the tuft and its turn; iPar = height, chance, ground normal x and z; iExt = dryness, tone, lean x and z (blossoms: colour) */
 const VPARS = /* glsl */`
 ${MEADOW_GLSL}
-attribute vec4 aB, aC, iPos, iPar, iExt; uniform vec4 uGr, uGk, uMapR; uniform vec3 uRoot, uTip, uDry, uHead; uniform sampler2D tGround; varying vec3 vGc; varying vec2 vGp; bool grDone = false; vec3 grP, grN, grR;
+attribute vec4 aB, aC, iPos, iPar, iExt; uniform vec4 uGr, uGk, uMapR; uniform vec2 uGs; uniform vec3 uRoot, uTip, uDry, uHead; uniform sampler2D tGround; varying vec3 vGc; varying vec2 vGp; bool grDone = false; vec3 grP, grN, grR;
 void grass(){ if (grDone) return; grDone = true; float t = aB.x, part = aC.w; float h = mix(uGr.x, uGr.y, iPar.y)*aB.w*iPar.x*2.0, cy = cos(iPos.w), sy = sin(iPos.w); vec2 foot = vec2(cy*aC.x + sy*aC.y, -sy*aC.x + cy*aC.y)*mix(0.85, 1.2, iPar.y);
   vec3 up = vec3(iPar.z*2.0 - 1.0, 0.0, iPar.w*2.0 - 1.0); up.y = sqrt(max(0.05, 1.0 - dot(up, up))); grN = up; vec3 root = iPos.xyz + vec3(foot.x, -(foot.x*up.x + foot.y*up.z)/max(up.y, 0.35), foot.y); grR = root;
   float yaw = aB.y + iPos.w; vec2 dir = vec2(sin(yaw), cos(yaw)); vec3 wd = uGk.y > 0.5 ? vec3(vec2(0.5, 0.25)*sin(uTime*0.65 + root.x*0.42 + root.z*0.3) + 0.22*vec2(cos(uTime*0.9 + root.z*0.6), sin(uTime*0.8 + root.x*0.5)), 0.35) : meadowWind(root.xz);
@@ -74,16 +74,16 @@ void grass(){ if (grDone) return; grDone = true; float t = aB.x, part = aC.w; fl
   vec2 pd = push/max(pl, 1e-3); float th = min(pl*(0.35 + 0.65*t)*0.95, 1.5), cs = cos(th), sn = sin(th), dr = uGr.w*t*t*0.35*min(pl, 1.0); vec3 c = root + vec3(pd.x*sn, cs - dr, pd.y*sn)*h*t*(1.0 - 0.40*tl);
   vec3 tang = normalize(vec3(pd.x*sn, max(cs - dr*1.6, -0.4), pd.y*sn)), sd = vec3(dir.y, 0.0, -dir.x), sc = normalize(cross(tang, eye)); if (dot(sc, sd) < 0.0) sc = -sc; vec3 side = normalize(mix(sd, sc, part > 0.5 ? 0.85 : 0.6)), outw = normalize(cross(side, tang));
   if (uGk.z > 0.5 && part > 0.5) { outw = normalize(eye/dist + vec3(pd.x*sn, 0.9, pd.y*sn)); side = normalize(cross(vec3(0.0, 0.0, -1.0), outw)); tang = cross(outw, side); }
-  float far = part < 0.5 ? clamp(dist*0.024, 1.0, 1.9) : clamp(dist*0.022, 1.0, 1.5); grP = c + side*position.x*far + tang*position.y + outw*position.z;
+  float far = part < 0.5 ? clamp(dist*0.024, 1.0, 1.9) : clamp(dist*0.022, 1.0, 1.5); vec3 o_ = vec3(position.x*far, position.y, position.z)*(part < 0.5 ? uGs.x : uGs.y); grP = c + side*o_.x + tang*o_.y + outw*o_.z;
   // colour: the foot is the ground itself, the tip the same paint with more light in it
   vec3 g = uGk.x < 0.0 ? uRoot : textureLod(tGround, (root.xz - uMapR.xy)/uMapR.zw, 2.0).rgb; if (uGk.x >= 0.0) g *= g; float own = abs(uGk.x); float tone = aC.z > 0.66 ? 1.12 : aC.z < 0.33 ? 0.88 : 1.0; tone *= iPar.y > 0.70 ? 1.14 : iPar.y < 0.28 ? 0.86 : 1.0;
   vec3 tip = mix(uTip, uDry, uGk.z > 0.5 ? 0.0 : smoothstep(0.44, 0.60, iExt.x + (aC.z - 0.5)*0.16)); vec3 lift = g*vec3(1.46, 1.32, 1.08) + vec3(0.012, 0.014, 0.004); tip = mix(lift, tip, own); vec3 foot_ = mix(g, uRoot, own*step(0.95, own)*smoothstep(0.0, 0.22, t));
   vec3 col = mix(foot_, tip*tone, smoothstep(0.10, 0.85, t)); if (part > 1.5) col = uHead; else if (part > 0.5) col = uGk.z > 0.5 ? iExt.rgb*iExt.rgb*mix(0.86, 1.0, step(0.8, aC.z)) : uHead*mix(0.80, 1.06, aC.z);
   if (uGk.z < 0.5) { col *= 1.0 + 0.16*(wd.z-0.35)*t; if (own < 0.95) col *= 1.0 + 0.20*wd.z*t; } vGc = col; vGp = vec2(position.x*step(part, 0.5)*20.0, dist); }
 `;
-interface Look { gr: THREE.Vector4; gk: THREE.Vector4; root: THREE.Color; tip: THREE.Color; dry: THREE.Color; head: THREE.Color }
+interface Look { size: THREE.Vector2; gr: THREE.Vector4; gk: THREE.Vector4; root: THREE.Color; tip: THREE.Color; dry: THREE.Color; head: THREE.Color }
 function grassPatch(engine: Engine, def: LevelDef, T: Terrain | undefined, l: Look): Patch {
-  return { key: 'meadow', uniforms: { ...meadowUniforms(treadOf(engine, landOf(def))), uGr: { value: l.gr }, uGk: { value: l.gk }, tGround: T ? T.map : { value: null }, uMapR: { value: T ? T.rect : new THREE.Vector4(0, 0, 1, 1) }, uRoot: { value: l.root }, uTip: { value: l.tip }, uDry: { value: l.dry }, uHead: { value: l.head } },
+  return { key: 'meadow', uniforms: { ...meadowUniforms(treadOf(engine, landOf(def))), uGr: { value: l.gr }, uGk: { value: l.gk }, uGs: { value: l.size }, tGround: T ? T.map : { value: null }, uMapR: { value: T ? T.rect : new THREE.Vector4(0, 0, 1, 1) }, uRoot: { value: l.root }, uTip: { value: l.tip }, uDry: { value: l.dry }, uHead: { value: l.head } },
     vertexPars: VPARS, vertexNormal: 'grass(); objectNormal = grN;', vertexPos: 'grass(); transformed = grP;',
     vertexShadow: 'worldPosition = vec4(grR + vec3(0.0, 0.05, 0.0), 1.0);', // each blade asks once, at its foot: the edge of a shadow runs through the meadow in tufts
     fragPars: 'varying vec3 vGc; varying vec2 vGp;',
@@ -117,7 +117,7 @@ export function buildGrass(engine: Engine, def: LevelDef, o: GrassOpts = {}): Gr
   }
   const mats: THREE.Material[] = [], geos: THREE.BufferGeometry[] = [], group = new THREE.Group(); group.name = 'grass:' + name; let tris = 0; const own = T ? k.own : -1;
   const material = (l: Look): THREE.MeshStandardMaterial => { const m = patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1 }), grassPatch(engine, def, T, l)); m.name = 'land-grass'; Object.assign(m.userData, { sways: true, noCaustics: name !== 'seagrass', noWet: true, flat: 1, ink: 0 }); mats.push(m); return m; };
-  const look = (h: [number, number], bud: number): Look => ({ gr: new THREE.Vector4(h[0] * H, h[1] * H, 1 / k.stiff, k.droop), gk: new THREE.Vector4(own, name === 'seagrass' ? 1 : 0, bud, rows ? 0.05 : 0.22), root: pigment(o.root ?? k.root), tip: pigment(o.tip ?? k.tip), dry: pigment(o.dry ?? k.dry), head: pigment(bud ? '#f0ab2c' : o.head ?? k.head) });
+  const look = (h: [number, number], bud: number): Look => ({ /* shorter plants of a kind are slimmer and carry smaller heads */ size: bud ? new THREE.Vector2(1, 1) : new THREE.Vector2(clamp(Math.sqrt(H), 0.7, 1.2), clamp(H, 0.5, 1.15)), gr: new THREE.Vector4(h[0] * H, h[1] * H, 1 / k.stiff, k.droop), gk: new THREE.Vector4(own, name === 'seagrass' ? 1 : 0, bud, rows ? 0.05 : 0.22), root: pigment(o.root ?? k.root), tip: pigment(o.tip ?? k.tip), dry: pigment(o.dry ?? k.dry), head: pigment(bud ? '#f0ab2c' : o.head ?? k.head) });
   const put = (b: number[], sh: Tuft, m: THREE.Material, dm: THREE.Material | null, top: number): void => {
     const N = b.length / 12, g = new THREE.InstancedBufferGeometry(), A = new Float32Array(N * 4), P = new Uint8Array(N * 4), E = new Uint8Array(N * 4), lo = new THREE.Vector3(1e9, 1e9, 1e9), hi = new THREE.Vector3(-1e9, -1e9, -1e9), v = new THREE.Vector3(); for (const q of ['position', 'normal', 'aB', 'aC']) g.setAttribute(q, sh.geo.getAttribute(q)); g.setIndex(sh.geo.getIndex());
     for (let i = 0; i < N; i++) { for (let c = 0; c < 4; c++) { A[i * 4 + c] = b[i * 12 + c]; P[i * 4 + c] = b[i * 12 + 4 + c]; E[i * 4 + c] = b[i * 12 + 8 + c]; } v.set(A[i * 4], A[i * 4 + 1], A[i * 4 + 2]); lo.min(v); hi.max(v); }

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import { Rng } from '@/core/rng';
 import { detail } from '@/core/detail';
+import { LAYER } from '@/render/shared';
 import type { Spot } from '../terrain/scatter';
 import type { Terrain } from '../terrain';
 import type { LayerName } from '../terrain/layers';
@@ -10,7 +11,7 @@ import { Sculpt, rgb, type V3 } from './sculpt';
 import { floraMaterial, type FloraLook } from './material';
 
 export type Lod = 0 | 1 | 2;
-/** Colours a level can override. `leaf`/`leaf2` = two foliage tones that alternate between clumps, `flower` = petals/fruit/caps. */
+/** Colours a level can override. `leaf` = body of the foliage, `leaf2` = where the sun hits it squarely (and some of the clumps), `flower` = petals/fruit/caps. */
 export interface PlantStyle { leaf?: THREE.ColorRepresentation; leaf2?: THREE.ColorRepresentation; bark?: THREE.ColorRepresentation; flower?: THREE.ColorRepresentation; flower2?: THREE.ColorRepresentation }
 export interface Brush { s: Sculpt; r: Rng; lod: Lod; /** colour lookup with the species default */ col(k: keyof PlantStyle, def: string): V3; style: PlantStyle }
 export interface PlantSpec {
@@ -23,6 +24,7 @@ export interface PlantSpec {
   /** terrain layer to paint underneath if the level uses it: layer, radius */
   floor?: [LayerName, number];
   shadow?: boolean; bend?: boolean; underwater?: boolean; /** default instance tint variation */ vary?: number; /** sink into the ground, units */ sink?: number; /** lean with the slope 0..1 */ lean?: number;
+  /** every tree stands a little differently: random tilt (rad) and stretch, so that neighbours with the same shape are no copies */ tilt?: number;
 }
 export const PLANTS: Record<string, PlantSpec> = {};
 export const definePlants = <K extends string>(o: Record<K, PlantSpec>): Record<K, PlantSpec> => { Object.assign(PLANTS, o); return o; };
@@ -49,7 +51,11 @@ export function plant(engine: Engine, name: string, spots: Spot[], o: PlantOpts 
   let lod: Lod = 2; if (o.lod !== undefined && o.lod !== 'auto') lod = o.lod; else { const cap = TRI_CAP[engine.quality.name] ?? 36e3; for (const l of [0, 1, 2] as const) { lod = l; if (l < 2 && spots.length * (l ? 90 : 220) > cap) continue; /* no point sculpting it to find out */ if (l === 2 || (plantGeometry(engine, name, 0, l, o, look, o.seed).index!.count / 3) * spots.length <= cap) break; } }
   const fm = floraMaterial(engine, look); const vary = o.vary ?? spec.vary ?? 0.12; const rng = new Rng('tint:' + name + (o.seed ?? ''));
   const bins: Spot[][] = Array.from({ length: nv }, () => []); spots.forEach((s, i) => bins[nv > 1 ? (spots.length <= nv * 2 ? i % nv : Math.min(nv - 1, Math.floor(s.r * nv))) : 0].push(s)); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), N = new THREE.Vector3(), P = new THREE.Vector3(), S = new THREE.Vector3(), Q2 = new THREE.Quaternion(), C = new THREE.Color();
-  bins.forEach((b, v) => { if (!b.length) return; const g = plantGeometry(engine, name, v, lod, o, look, o.seed); const im = new THREE.InstancedMesh(g, fm.mat, b.length); b.forEach((s, i) => { Q.setFromAxisAngle(Y, s.rot); if (spec.lean) { N.set(s.nx, s.ny, s.nz).lerp(Y, 1 - spec.lean).normalize(); Q2.setFromUnitVectors(Y, N); Q.premultiply(Q2); } P.set(s.x, s.y - (spec.sink ?? 0.03) * s.scale, s.z); S.setScalar(s.scale); im.setMatrixAt(i, M.compose(P, Q, S)); const l = 1 + (rng.next() - 0.5) * 2 * vary, w = (rng.next() - 0.5) * vary; C.setRGB(l * (1 + w), l, l * (1 - w * 1.2)); im.setColorAt(i, C); if (o.terrain) { if (spec.shade) o.terrain.shade(s.x, s.z, spec.shade[0] * s.scale, spec.shade[1]); if (spec.floor) o.terrain.paint(spec.floor[0], s.x, s.z, spec.floor[1] * s.scale, 0.85); } });
-    im.castShadow = o.castShadow ?? spec.shadow !== false; im.receiveShadow = true; im.customDepthMaterial = fm.depth; im.computeBoundingSphere(); im.name = `${name}#${v}`; group.add(im); });
-  group.userData.tris = group.children.reduce((a, c) => a + ((c as THREE.InstancedMesh).geometry.index!.count / 3) * (c as THREE.InstancedMesh).count, 0); return group;
+  bins.forEach((b, v) => { if (!b.length) return; const g = plantGeometry(engine, name, v, lod, o, look, o.seed); const im = new THREE.InstancedMesh(g, fm.mat, b.length); b.forEach((s, i) => { Q.setFromAxisAngle(Y, s.rot); if (spec.lean) { N.set(s.nx, s.ny, s.nz).lerp(Y, 1 - spec.lean).normalize(); Q2.setFromUnitVectors(Y, N); Q.premultiply(Q2); } P.set(s.x, s.y - (spec.sink ?? 0.03) * s.scale, s.z); S.setScalar(s.scale); if (spec.tilt) { const a = rng.next() * 6.28; N.set(Math.cos(a), 0, Math.sin(a)); Q2.setFromAxisAngle(N, spec.tilt * Math.sqrt(rng.next())); Q.premultiply(Q2); const w = 1 + (rng.next() - 0.5) * 0.14; S.set(s.scale * w, s.scale * (1 + (rng.next() - 0.5) * 0.14), s.scale * w); }
+      im.setMatrixAt(i, M.compose(P, Q, S)); const l = 1 + (rng.next() - 0.5) * 2 * vary, w = (rng.next() - 0.5) * vary; C.setRGB(l * (1 + w), l, l * (1 - w * 1.2)); im.setColorAt(i, C); if (o.terrain) { if (spec.shade) o.terrain.shade(s.x, s.z, spec.shade[0] * s.scale, spec.shade[1]); if (spec.floor) o.terrain.paint(spec.floor[0], s.x, s.z, spec.floor[1] * s.scale, 0.85); } });
+    im.receiveShadow = true; im.customDepthMaterial = fm.depth; im.userData.sways = true; im.computeBoundingSphere(); im.name = `${name}#${v}`; group.add(im);
+    // the shadow is cast at rest, by simple stand-ins for the clumps: it is drawn once and kept
+    const casts = o.castShadow ?? spec.shadow !== false, sg = g.userData.shadow as THREE.BufferGeometry | undefined; im.castShadow = casts && !sg;
+    if (casts && sg) { const sh = new THREE.InstancedMesh(sg, fm.mat, b.length); sh.instanceMatrix = im.instanceMatrix; sh.boundingSphere = im.boundingSphere; sh.customDepthMaterial = fm.depth; sh.userData.sways = true; sh.layers.set(LAYER.SHADOW); sh.castShadow = true; sh.name = `${name}#${v}-shadow`; group.add(sh); } });
+  group.userData.tris = group.children.reduce((a, c) => a + (c.layers.mask !== 1 ? 0 : 1) * ((c as THREE.InstancedMesh).geometry.index!.count / 3) * (c as THREE.InstancedMesh).count, 0); return group;
 }

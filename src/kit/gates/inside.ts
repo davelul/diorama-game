@@ -9,8 +9,8 @@ const DARK_FRAG = /* glsl */`
   varying vec4 vD; varying vec3 vP; uniform vec4 uTone[${MAX_GATES}], uDeep[${MAX_GATES}], uGlow[${MAX_GATES}]; uniform float uNight;
   float st(float e, float d, float w){ return 1.0 - smoothstep(e - w, e + w, d); }
   void main(){
-    int g = int(vD.z + 0.5); vec3 tone = uTone[g].rgb * mix(1.0, 0.42, uNight), deep = uDeep[g].rgb; float L = uDeep[g].w, k = uTone[g].w;
-    float wob = 0.09 * sin(vP.y * 4.7 + vP.x * 2.3 + vP.z * 1.9) + 0.05 * sin(vP.y * 10.3 - vP.x * 6.1 + vP.z * 5.3), d = (vD.x + wob) / k + 0.22 * vD.w, w = fwidth(d) * 0.8 + 0.002;
+    int g = int(vD.z + 0.5); float nt = mix(1.0, 0.5, uNight); vec3 tone = uTone[g].rgb * 0.46 * nt, deep = uDeep[g].rgb * nt; float L = uDeep[g].w, k = uTone[g].w;
+    float wob = 0.09 * sin(vP.y * 4.7 + vP.x * 2.3 + vP.z * 1.9) + 0.05 * sin(vP.y * 10.3 - vP.x * 6.1 + vP.z * 5.3), d = (vD.x + wob) / k + 0.34 * vD.w; if (vD.w < 0.01 && vD.x < 0.34 + 1.6 * wob) discard; /* the road runs in under a ragged shadow */ float w = fwidth(d) * 0.8 + 0.002;
     vec3 c = mix(deep, mix(deep, tone, 0.24), st(1.45, d, w)); c = mix(c, mix(deep, tone, 0.55), st(0.86, d, w)); c = mix(c, tone, st(0.40, d, w));
     float e = max(0.0, L - vD.x) * 0.62 + vD.y * 0.95 + wob * 0.8, q = uGlow[g].w, we = fwidth(e) * 0.8 + 0.002; vec3 gl = uGlow[g].rgb; /* light at the far end, in rings */
     if (q > 0.004) { c = mix(c, mix(c, gl, 0.22), st(q * 1.55, e, we)); c = mix(c, gl * 0.55, st(q * 0.98, e, we)); c = mix(c, gl * 1.15, st(q * 0.52, e, we)); }

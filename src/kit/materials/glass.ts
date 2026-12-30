@@ -3,14 +3,14 @@ import * as THREE from 'three';
 import type { Patch } from '@/render/patch';
 import { U } from '@/render/shared';
 
-/** Pane data: aLoc.xy = position in the window (units, 0,0 = centre bottom), aLoc.z = seed; aLN.xy = half-size/4; color = light tint; aSurf.x = brightness 0..255, aSurf.y = 1, aSurf.z = style (0 curtains, 1 plain, 2 shop, 3 church), aSurf.w = flicker */
+/** Pane data: aLoc.xy = position in the window (units, 0,0 = centre bottom), aLoc.z = seed (handed over flat: a seed that is interpolated differs in the last bits from pixel to pixel and the hashes turn to noise); aLN.xy = half-size/4; color = light tint; aSurf.x = brightness 0..255, aSurf.y = 1, aSurf.z = style (0 curtains, 1 plain, 2 shop, 3 church), aSurf.w = flicker */
 export function windowPatch(): Patch {
   return {
     key: 'kitwin2',
     vertexPars: /* glsl */`attribute vec4 color; attribute vec3 aLoc; attribute vec4 aLN; attribute vec4 aSurf; varying vec3 vKLoc; varying vec3 vWT; flat varying vec4 vWH; flat varying vec4 vWS; varying vec4 vKCol;`,
-    vertexPos: /* glsl */`vKLoc = aLoc; vWH = vec4(aLN.xy*4.0, 0.0, 0.0); vWS = aSurf; vKCol = color; vec3 on_ = normalize(normal); vec3 ot_ = abs(on_.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), on_)); vWT = mat3(modelMatrix)*ot_;
+    vertexPos: /* glsl */`vKLoc = aLoc; vWH = vec4(aLN.xy*4.0, aLoc.z, 0.0); vWS = aSurf; vKCol = color; vec3 on_ = normalize(normal); vec3 ot_ = abs(on_.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), on_)); vWT = mat3(modelMatrix)*ot_;
       #ifdef USE_INSTANCING
-        vWT = mat3(modelMatrix)*mat3(instanceMatrix)*ot_; vKLoc.z += fract(float(gl_InstanceID)*0.618034);
+        vWT = mat3(modelMatrix)*mat3(instanceMatrix)*ot_; vWH.z += float(gl_InstanceID)*0.618034;
       #endif
 `,
     fragPars: /* glsl */`
@@ -18,13 +18,13 @@ export function windowPatch(): Patch {
       float wh(float n){ return fract(sin(n*91.345)*47453.5); }
       void kitWindow(inout vec4 dc){
         vec3 N = normalize(vWNrm), T = normalize(vWT), B = cross(N, T), V = normalize(vWPos - cameraPosition); vec2 par = vec2(dot(V, T), dot(V, B))/max(-dot(V, N), 0.3); vec2 hs = max(vWH.xy, vec2(0.05));
-        float seed = fract(vKLoc.z), s1 = wh(seed + 1.0), s2 = wh(seed + 2.0), s3 = wh(seed + 3.0), s4 = wh(seed + 4.0); vec2 p = vec2(vKLoc.x, vKLoc.y - hs.y); float style = vWS.z, px = max(length(fwidth(p))*0.6, 0.002);
+        float seed = floor(fract(vWH.z)*4096.0)/4096.0, s1 = wh(seed + 1.0), s2 = wh(seed + 2.0), s3 = wh(seed + 3.0), s4 = wh(seed + 4.0); vec2 p = vec2(vKLoc.x, vKLoc.y - hs.y); float style = vWS.z, px = max(length(fwidth(p))*0.6, 0.002);
         #define IN(d) smoothstep(px, -px, d)
         // what is behind the glass, each in one flat tone; things further in slide a little when one looks from the side
         vec2 lq = p + par*0.5 - vec2((s1 - 0.5)*hs.x*0.9, hs.y*0.25); float ld = length(lq*vec2(1.0, 1.15)), tone = 0.78 + 0.20*IN(ld - 0.55 - 0.5*hs.y) + 0.26*IN(ld - 0.24);
         float sil = 0.0; vec2 sq = p + par*0.14;
         if (style < 1.5 && s4 > 0.3){ vec2 o = vec2(sq.x - (s1 - 0.5)*hs.x*1.1, sq.y + hs.y);
-          if (s4 > 0.84){ sil = max(IN(length((o - vec2(0.0, 0.14))*vec2(1.0, 0.75)) - 0.12), IN(length(o - vec2(0.02, 0.33)) - 0.078)); sil = max(sil, IN(max(abs(abs(o.x - 0.02) - 0.045) - 0.030 + (o.y - 0.38)*0.35, 0.36 - o.y))); }
+          if (s4 > 0.92){ sil = max(IN(length((o - vec2(0.0, 0.14))*vec2(1.0, 0.75)) - 0.12), IN(length(o - vec2(0.02, 0.33)) - 0.078)); sil = max(sil, IN(max(abs(abs(o.x - 0.02) - 0.045) - 0.030 + (o.y - 0.38)*0.35, 0.36 - o.y))); }
           else sil = max(IN(max(abs(o.x) - 0.09 - o.y*0.18, o.y - 0.17)), IN(length(o - vec2(0.0, 0.30)) - 0.13 - 0.035*sin(atan(o.y - 0.30, o.x)*5.0 + s2*6.0))); }
         else if (style > 1.5 && style < 2.5){ vec2 o = vec2(sq.x*3.4 + s1, (sq.y + hs.y)/max(hs.y*0.8, 0.3)); float r = wh(floor(o.x) + 7.0*floor(o.y) + seed), w = 0.16 + 0.2*r; vec2 f = fract(o) - vec2(0.5, 0.0); sil = max(IN((abs(f.y - 0.03) - 0.05)*0.3), IN(max((abs(f.x) - w)*0.3, (f.y - 0.35 - 0.4*wh(r*9.0))*0.3))*step(0.12, r)); }
         float cur = 0.0, fold = 1.0; vec2 cq = p + par*0.04; if (style < 0.5){ float sag = (cq.y + hs.y)/(2.0*hs.y), ed = hs.x*(mix(0.42, 0.70, s3) + 0.24*pow(abs(sag - 0.3), 1.5)); cur = IN(ed - abs(cq.x)); if (s2 > 0.35) cur = max(cur, IN((0.80 + 0.025*abs(sin(cq.x*17.0)) - sag)*2.0*hs.y)); float fw = sin(cq.x*44.0 + 2.0*sin(cq.x*13.0 + seed*9.0)); fold = mix(0.80, 1.0, smoothstep(-0.15 - px*30.0, 0.15 + px*30.0, fw)); }

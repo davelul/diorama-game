@@ -13,7 +13,7 @@ import type { LogicalLight } from '@/render/lights';
 import type { Bounds, LevelDef } from '@/levels/types';
 import type { LevelId } from '@/sim/types';
 import { Batch, type Built } from '../batch';
-import type { V3 } from '../geo';
+import { box, type V3 } from '../geo';
 import { AIR_STYLES, edgeDistance, planGates, type GatePlan, type GateStyle } from './plan';
 import { GROUND } from './ground';
 import { AIR } from './air';
@@ -35,7 +35,7 @@ export interface Gate {
   /** who looks out: how many pairs 0..3 (the fraction is one pair opening), how far they have come 0..1, size in units, shape 0 round 1 cross 2 cluster 3 beads */ eyes(n: number, near: number, size: number, shape: number, color: THREE.Color): void;
 }
 export interface GateSet { group: THREE.Group; gates: Gate[]; tris: number; update(dt: number, t: number, night: number): void; dispose(): void }
-export interface GateOpts { /** for every gate */ all?: Partial<GateLook>; /** per gate: roads first, then air routes */ looks?: (Partial<GateLook> | undefined)[]; /** ground the stones stand on; default def.height */ ground?: (x: number, z: number) => number; /** level art has its own model for these: only dark, eyes and sign are made */ own?: number[] }
+export interface GateOpts { /** for every gate */ all?: Partial<GateLook>; /** per gate: roads first, then air routes */ looks?: (Partial<GateLook> | undefined)[]; /** ground the stones stand on; default def.height */ ground?: (x: number, z: number) => number; /** level art has its own model for these: only dark, eyes and sign are made */ own?: number[]; /** where the audience sits, radians (0 = +Z); signposts look there. Default the level's camera */ face?: number }
 
 /** Everything that would hang over the edge of the slab is cut flush with it. */
 function trim(group: THREE.Group, b: Bounds): void {
@@ -46,7 +46,7 @@ function trim(group: THREE.Group, b: Bounds): void {
   });
 }
 
-type Slab = Pick<LevelDef, 'id' | 'paths' | 'airPaths' | 'height' | 'bounds'>;
+type Slab = Pick<LevelDef, 'id' | 'paths' | 'airPaths' | 'height' | 'bounds'> & Partial<Pick<LevelDef, 'camera'>>;
 export function raiseGates(engine: Engine | null, id: LevelId, plans: readonly GatePlan[], bounds: Bounds | null, height: (x: number, z: number) => number, o: GateOpts = {}): GateSet {
   const group = new THREE.Group(); group.name = 'gates'; const b = new Batch({ seed: `gates-${id}`, ground: height }); const gates: Gate[] = [], pos: number[] = [], dat: number[] = [], idx: number[] = [], seats: ConstructorParameters<typeof Inside>[3] = []; let inside: Inside; const hinges: { gate: number; name: string; set: (o: THREE.Group, k: number, t: number) => void }[] = [];
   for (const p of plans) {
@@ -62,7 +62,8 @@ export function raiseGates(engine: Engine | null, id: LevelId, plans: readonly G
     const spots: V3[] = p.air ? [[0, 0.02, 0], [-p.w * 0.2, -p.h * 0.2, -0.2], [p.w * 0.2, p.h * 0.18, -0.35]] : [[0.05, p.h * 0.42, 0], [-p.w * 0.25, p.h * 0.24, -0.25], [p.w * 0.24, p.h * 0.6, -0.45]]; const back = Math.min(D - 0.25, 1.35);
     spots.forEach((q, k) => seats.push({ gate: p.i, at: world([q[0], q[1], -back + q[2] * 0.6]), out: out.clone().multiplyScalar(back - 0.35), seed: p.i * 3.1 + k * 1.7 + 0.3, rank: k }));
     const sg = look.sign ? world([got.sign[0] * (p.air ? 1 : look.sign) + (look.signAt?.[0] ?? 0), got.sign[1] + (look.signAt?.[1] ?? 0), got.sign[2] + (look.signAt?.[2] ?? 0)]) : null; if (sg && !p.air) sg.y = height(sg.x, sg.z) + (look.signAt?.[1] ?? 0);
-    const dark = new THREE.Color(look.dark), i = p.i; let opened = -1;
+    if (sg && !p.air) b.at([sg.x, sg.y, sg.z], o.face ?? 0, () => { b.add(box(0.17, 1.95, 0.17, { bevel: 0.03, grain: 'y' }), 'wood', { at: [0, 0.85, -0.12], color: look.wood }); b.add(box(0.95, 0.13, 0.14, { bevel: 0.03 }), 'wood', { at: [0, 1.74, -0.08], color: look.wood }); b.add(box(0.27, 0.08, 0.27, { bevel: 0.03 }), 'wood.paint', { at: [0, 1.86, -0.12], color: look.accent }); });
+    const dark = new THREE.Color(look.dark).multiplyScalar(0.55), i = p.i; let opened = -1;
     const glowC = new THREE.Color(look.glow);
     gates.push({
       plan: p, style: p.style, air: p.air, look, mouth: new THREE.Vector3(p.x, p.y, p.z), out, dark, depth: Math.max(0.5, Math.min(D - 0.15, 2.4)), crumbs: got.crumbs.map(world), sign: sg, debris: got.debris ?? 'dust',
@@ -80,7 +81,7 @@ export function raiseGates(engine: Engine | null, id: LevelId, plans: readonly G
   return { group, gates, tris: built.tris + idx.length / 3, update(dt, t, night) { built.update(dt, t, night); }, dispose() { group.removeFromParent(); built.dispose(); inside.dispose(); for (const l of lights) engine?.lights.remove(l); } };
 }
 /** All gates of a diorama, where def.ts puts them. */
-export const placeGates = (engine: Engine, def: Slab, o: GateOpts = {}): GateSet => raiseGates(engine, def.id, planGates(def), def.bounds, o.ground ?? def.height, o);
+export const placeGates = (engine: Engine, def: Slab, o: GateOpts = {}): GateSet => raiseGates(engine, def.id, planGates(def), def.bounds, o.ground ?? def.height, { face: ((def.camera?.yaw ?? 0) * Math.PI) / 180, ...o });
 /** One gate on its own, mouth at the origin, way out +Z: for labs, menus, and level art that wants one more opening for show. */
 export function buildGate(style: GateStyle, o: { w?: number; h?: number; depth?: number; palette?: Partial<GateLook>; seed?: number; level?: LevelId; y?: number; engine?: Engine } = {}): GateSet & { gate: Gate; mouth: THREE.Vector3; inner: THREE.Object3D } {
   const air = (AIR_STYLES as readonly string[]).includes(style), plan: GatePlan = { i: 0, air, path: 0, style, s: 3, w: o.w ?? (air ? 1.5 : 2.9), h: o.h ?? (air ? 1.5 : 2.3), x: 0, z: 0, y: air ? o.y ?? 2.3 : 0, heading: 0, ground: 0, depth: o.depth ?? 3 };
