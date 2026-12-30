@@ -10,7 +10,7 @@ import { BLACK_TEX, LAYER, U } from '@/render/shared';
 import { CEL_UNIFORMS } from '@/render/cel';
 import { GLOBAL_PATCHES, type Patch } from '@/render/patch';
 import { refreshMaterials } from '@/render/surface';
-import { smooth } from '@/core/math';
+import { lerp, smooth } from '@/core/math';
 import { Rng } from '@/core/rng';
 import { SURFACE_Y } from './land';
 
@@ -135,8 +135,8 @@ export function buildDeep(engine: Engine): Deep {
       if (first) { first = false; refreshMaterials(engine.scene); }   // figures and towers may have been compiled for a drier diorama
       // the water is as bright as a half-lit wall, in its own colour (the hour's `fog.color`); its beams have the colour of the light
       engine.camera.updateMatrixWorld(); const down = smooth(0.42, 0.70, engine.camera.matrixWorld.elements[9]), key = CEL_UNIFORMS.uCelKey.value, T = lum(key), hi = TANK.uHazeHi.value, lo = TANK.uHazeLo.value;
-      hi.copy(a.fogColor).multiplyScalar(T * 0.45 / Math.max(1e-3, lum(a.fogColor))); lo.copy(hi).multiplyScalar(0.58); lo.b *= 1.12; lo.r *= 0.7; TANK.uBeam.value.copy(key).lerp(hi, 0.35);
-      TANK.uHazeK.value.set((0.0125 + a.fogDensity) * (1 - 0.45 * down), 0.20 * (1 - 0.62 * down) * (1 - 0.35 * a.night), 7 + 7 * down, down); TANK.uTankK.value.x = (0.86 - 0.36 * a.night) * (1 - 0.10 * down);
+      hi.copy(a.fogColor).multiplyScalar(T * lerp(0.33, 0.45, down) / Math.max(1e-3, lum(a.fogColor))); lo.copy(hi).multiplyScalar(0.58); lo.b *= 1.12; lo.r *= 0.7; TANK.uBeam.value.copy(key).lerp(hi, 0.35);
+      TANK.uHazeK.value.set((0.0115 + a.fogDensity) * (1 - 0.40 * down), 0.30 * (1 - 0.75 * down) * (1 - 0.35 * a.night), lerp(12, 14, down), down); TANK.uTankK.value.x = (0.86 - 0.36 * a.night) * (1 - 0.10 * down);
     },
     dispose() { engine.preRender.delete(net.render); const i = GLOBAL_PATCHES.indexOf(tankPatch); if (i >= 0) GLOBAL_PATCHES.splice(i, 1); TANK.uTankK.value.w = 0; if (U.tCaustics.value === net.rt.texture) U.tCaustics.value = BLACK_TEX; if (mask) { if (U.tWater.value === mask) U.tWater.value = BLACK_TEX; mask.dispose(); } net.dispose(); group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); },
   };
