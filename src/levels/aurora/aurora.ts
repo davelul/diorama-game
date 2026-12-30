@@ -39,7 +39,7 @@ export class Curtains {
       vertexShader: /* glsl */`uniform float uTime; ${AURORA_GLSL} attribute float aId; varying vec3 vP, vN; varying vec2 vQ; flat varying int vI;
         /** folds: the cloth doubles back on itself where the phase says so */
         vec3 hang(int i, float s, float v){ float t = uTime*.05, k = float(i); float x = s + 1.8*sin(s*.30 + t*1.1 + k*2.)*(.7 + .3*v) ; float z = aurZ(i, s) + 1.3*sin(s*.56 + t*1.7 + k*5.) + .7*v*sin(s*.19 + t); return vec3(x, aurY(i, s) + aurH(i, s)*v, z); }
-        void main(){ int i = int(aId + .5); vec3 a = hang(i, position.x, position.y), b = hang(i, position.x + .12, position.y); vP = a; vN = normalize(cross(b - a, vec3(0., 1., 0.))); vQ = position.xy; vI = i; gl_Position = projectionMatrix*viewMatrix*vec4(a, 1.); }`,
+        void main(){ int i = int(aId + .5); vec3 a = hang(i, position.x, position.y), b = hang(i, position.x + .12, position.y); vP = (modelMatrix*vec4(a, 1.)).xyz; vN = normalize(cross(b - a, vec3(0., 1., 0.))); vQ = position.xy; vI = i; gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.); }`,
       fragmentShader: /* glsl */`uniform float uTime; ${AURORA_GLSL} varying vec3 vP, vN; varying vec2 vQ; flat varying int vI;
         void main(){ vec3 V = normalize(cameraPosition - vP); float c = abs(dot(normalize(vN), V)); float limb = 1. + .75*smoothstep(.34, .22, c);  // where the cloth is seen edge on it is twice as bright: a drawn fold
           float e = smoothstep(38., 27., abs(vQ.x)); vec3 g = aurGlow(vI, vQ.x, vQ.y, 0.)*limb;
