@@ -17,7 +17,7 @@ export class Sim {
     this.state = {
       tick: 0, time: 0, levelId: def.id, mode: setup.mode, difficulty: setup.difficulty, seed: setup.seed, mutators: setup.mutators,
       phase: 'build', wave: 1, waves: def.waveCount, buildT: 5, ready: setup.players.map(() => false), day: 0, gold: def.startGold, goldEarned: 0,
-      lampHp: 100, lampMaxHp: 100, lampHitT: -99, lampShield: 0, dim: 0, plots: def.plots.map(() => ({ want: '', branch: '', up: false, poured: 0, cost: 0 })), unlocked: [...TOWER_IDS], heroes: setup.players.map((p, i) => this.mkHero(p, i)),
+      lampHp: 100, lampMaxHp: 100, lampHitT: -99, lampShield: 0, dim: 0, plots: def.plots.map(() => ({ want: '', branch: '', up: false, poured: 0, cost: 0 })), prices: { build: 1, upgrade: 1, sell: 0.75 }, unlocked: [...TOWER_IDS], heroes: setup.players.map((p, i) => this.mkHero(p, i)),
       enemies: [], towers: [], projectiles: [], pickups: [], soldiers: [], zones: [], mechs: def.mechs.map((m) => ({ id: m.id, cd: 0, cdMax: m.cd, warnT: 0, activeT: 0, uses: 0 })),
       draft: null, waveLeft: 0, waveSize: 0, bossId: 0, nextWave: [], speed: 1, stars: 0, score: 0, stats: { kills: 0, leaked: 0, built: 0, time: 0, byType: {}, perfect: 0, lampDmg: 0, bosses: 0, elites: 0, sold: 0, early: 0, mechs: 0, downs: 0, spent: 0 },
     };

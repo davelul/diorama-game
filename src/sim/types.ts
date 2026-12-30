@@ -60,7 +60,7 @@ export interface Hero {
   speed: number;            // max walking speed right now, after charms, webs, dust...
   dashDir: number; dashV: number;   // direction and speed of the current dash / knockback
   stillT: number;           // seconds standing still (steady aim from 0.4 s)
-  rerolls: number;          // draft rerolls used this run (the price rises)
+  rerolls: number;          // draft rerolls used this run
 }
 
 export interface Enemy {
@@ -126,7 +126,7 @@ export interface Mech { id: string; cd: number; cdMax: number; warnT: number /* 
 /** Pouring state of a plot (index = LevelDef.plots). `want` is what coins poured here will become. */
 export interface PlotState { want: TowerId | ''; branch: Branch; /** true when `want` upgrades the standing tower */ up: boolean; poured: number; cost: number }
 
-export interface Draft { round: number; options: string[][] /* per hero slot: charm ids */; picked: (string | null)[]; t: number /* seconds left */ }
+export interface Draft { round: number; options: string[][] /* per hero slot: charm ids */; picked: (string | null)[]; t: number /* seconds left */; price: number[] /* per slot: gold for a reroll, 0 = free, -1 = none left */ }
 
 export type Phase = 'build' | 'wave' | 'victory' | 'defeat';
 export interface GameState {
@@ -143,6 +143,7 @@ export interface GameState {
   lampShield: number;       // temporary extra health (Patchwork)
   dim: number;              // 0..1 how much the Hawkmoth is darkening the lights
   plots: PlotState[];       // what is being poured into each plot
+  prices: { build: number; upgrade: number; sell: number };   // multipliers on list prices / refund share (see content/towers.ts helpers)
   heroes: Hero[]; enemies: Enemy[]; towers: Tower[]; projectiles: Projectile[]; pickups: Pickup[]; soldiers: Soldier[]; zones: Zone[]; mechs: Mech[];
   draft: Draft | null;
   waveLeft: number;         // enemies left to spawn + alive in this wave

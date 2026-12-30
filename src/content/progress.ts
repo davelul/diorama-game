@@ -1,0 +1,66 @@
+/** Pure progression logic: what a finished run gives you. Storage is the UI's business. */
+import type { Difficulty, EnemyId, GameMode, GameState, HeroId, LevelId, TowerId } from '@/sim/types';
+import { ENEMIES } from './enemies';
+import { HEROES } from './heroes';
+import { towersAfter } from './towers';
+import { DIFFICULTIES } from './difficulty';
+import { ACHIEVEMENTS } from './achievements';
+
+export const CABINET: LevelId[] = ['cove', 'mill', 'stave', 'aurora', 'garden', 'temple', 'oasis', 'raincity', 'forge', 'aquarium', 'clouds', 'workshop'];
+export interface LevelRecord { stars: Partial<Record<Difficulty, number>>; endlessWave: number; endlessScore: number; best: number }
+export interface Profile {
+  levels: Partial<Record<LevelId, LevelRecord>>;
+  kills: Partial<Record<EnemyId, number>>;
+  perks: string[]; achievements: string[];
+  runs: number; wins: number; time: number; coins: number; built: number; wavesCleared: number; earlyCalls: number; revives: number;
+  heroWins: Partial<Record<HeroId, number>>;
+  daily: Record<string, number>;       // date → best score
+}
+export const emptyProfile = (): Profile => ({ levels: {}, kills: {}, perks: [], achievements: [], runs: 0, wins: 0, time: 0, coins: 0, built: 0, wavesCleared: 0, earlyCalls: 0, revives: 0, heroWins: {}, daily: {} });
+
+/** One player's view of a finished run. Build it with `summarise` on phase victory/defeat (or when leaving an endless run). */
+export interface RunSummary {
+  levelId: LevelId; mode: GameMode; difficulty: Difficulty; won: boolean; stars: number; score: number; wave: number; time: number;
+  hero: HeroId; charms: string[]; players: number; level: number; downs: number; revives: number; kills: number; heroDamage: number; towerDamage: number;
+  byType: Partial<Record<EnemyId, number>>; perfect: number; lampDmg: number; lampHp: number; bosses: number; elites: number; early: number; mechs: number; built: number; sold: number;
+  coins: number; goldLeft: number; towers: { type: TowerId; level: number; branch: string }[]; mutators: string[]; date?: string;
+}
+export function summarise(s: GameState, slot = 0, date?: string): RunSummary {
+  const h = s.heroes[slot] ?? s.heroes[0]; const won = s.phase === 'victory';
+  return {
+    levelId: s.levelId, mode: s.mode, difficulty: s.difficulty, won, stars: won && s.mode === 'campaign' ? s.stars : 0, score: s.score, wave: s.wave, time: s.stats.time,
+    hero: h.hero, charms: [...h.charms], players: s.heroes.filter((q) => q.state !== 'gone').length, level: CABINET.indexOf(s.levelId) + 1, downs: s.stats.downs, revives: h.revives, kills: s.stats.kills,
+    heroDamage: s.heroes.reduce((a, q) => a + q.damage, 0), towerDamage: s.towers.reduce((a, t) => a + t.damage, 0),
+    byType: { ...s.stats.byType }, perfect: s.stats.perfect, lampDmg: s.stats.lampDmg, lampHp: s.lampHp, bosses: s.stats.bosses, elites: s.stats.elites, early: s.stats.early, mechs: s.stats.mechs, built: s.stats.built, sold: s.stats.sold,
+    coins: s.goldEarned, goldLeft: s.gold, towers: s.towers.map((t) => ({ type: t.type, level: t.level, branch: t.branch })), mutators: [...s.mutators], date,
+  };
+}
+const rec = (p: Profile, id: LevelId): LevelRecord => p.levels[id] ?? { stars: {}, endlessWave: 0, endlessScore: 0, best: 0 };
+export interface RunGains { newStars: number; achievements: string[]; heroes: HeroId[]; towers: TowerId[]; pinned: EnemyId[]; levels: LevelId[]; endless: boolean; record: boolean }
+/** Returns the new profile and what to celebrate. Does not mutate. */
+export function applyRun(p: Profile, r: RunSummary): { profile: Profile; gains: RunGains } {
+  const q: Profile = structuredClone(p); const L = { ...rec(p, r.levelId), stars: { ...rec(p, r.levelId).stars } }; const before = totalStars(p); let record = false;
+  q.runs++; q.time += r.time; q.coins += r.coins; q.built += r.built; q.earlyCalls += r.early; q.revives += r.revives; q.wavesCleared += Math.max(0, r.wave - (r.won ? 0 : 1));
+  if (r.won) { q.wins++; q.heroWins[r.hero] = (q.heroWins[r.hero] ?? 0) + 1; }
+  for (const k in r.byType) { const e = k as EnemyId; q.kills[e] = (q.kills[e] ?? 0) + (r.byType[e] ?? 0); }
+  if (r.mode === 'campaign') { if (r.stars > (L.stars[r.difficulty] ?? 0)) L.stars[r.difficulty] = r.stars; if (r.score > L.best) { record = L.best > 0; L.best = r.score; } }
+  if (r.mode === 'endless') { if (r.wave > L.endlessWave) { record = true; L.endlessWave = r.wave; } L.endlessScore = Math.max(L.endlessScore, r.score); }
+  if (r.mode === 'daily' && r.date) { if (r.score > (q.daily[r.date] ?? 0)) { record = true; q.daily[r.date] = r.score; } }
+  q.levels[r.levelId] = L;
+  const fresh = ACHIEVEMENTS.filter((a) => !q.achievements.includes(a.id) && a.test(r, q)).map((a) => a.id); q.achievements.push(...fresh);
+  const hb = unlockedHeroes(p), tb = unlockedTowers(p), lb = unlockedLevels(p);
+  return { profile: q, gains: { newStars: totalStars(q) - before, achievements: fresh, heroes: unlockedHeroes(q).filter((h) => !hb.includes(h)), towers: unlockedTowers(q).filter((t) => !tb.includes(t)), levels: unlockedLevels(q).filter((l) => !lb.includes(l)),
+    pinned: (Object.keys(ENEMIES) as EnemyId[]).filter((e) => isPinned(q, e) && !isPinned(p, e)), endless: endlessUnlocked(q, r.levelId) && !endlessUnlocked(p, r.levelId), record } };
+}
+export const levelStars = (p: Profile, id: LevelId, d?: Difficulty): number => { const s = p.levels[id]?.stars ?? {}; return d ? s[d] ?? 0 : (s.calm ?? 0) + (s.proper ?? 0) + (s.infestation ?? 0); };
+/** Up to 9 per diorama, 108 in all. */
+export const totalStars = (p: Profile): number => CABINET.reduce((n, id) => n + levelStars(p, id), 0);
+export const isCleared = (p: Profile, id: LevelId): boolean => levelStars(p, id) > 0;
+export const clearedCount = (p: Profile): number => CABINET.filter((id) => isCleared(p, id)).length;
+export const unlockedTowers = (p: Profile): TowerId[] => towersAfter(clearedCount(p));
+export const unlockedHeroes = (p: Profile): HeroId[] => { const s = totalStars(p); return (Object.keys(HEROES) as HeroId[]).filter((h) => HEROES[h].stars <= s); };
+/** The next diorama is lit when the one before is cleared; one may be skipped (two locked ones are never in a row reachable). */
+export const unlockedLevels = (p: Profile): LevelId[] => { const n = clearedCount(p); return CABINET.filter((id, i) => i === 0 || isCleared(p, id) || i <= n + (n >= 2 ? 1 : 0)); };
+export const difficultyUnlocked = (p: Profile, id: LevelId, d: Difficulty): boolean => DIFFICULTIES[d].needs === 0 || levelStars(p, id, 'proper') >= DIFFICULTIES[d].needs;
+export const endlessUnlocked = (p: Profile, id: LevelId): boolean => isCleared(p, id);
+export const isPinned = (p: Profile, e: EnemyId): boolean => (p.kills[e] ?? 0) >= ENEMIES[e].pinAt;
