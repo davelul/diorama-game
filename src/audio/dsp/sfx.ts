@@ -248,8 +248,10 @@ const S: Record<string, SfxSpec> = {
 };
 export const SFX: Readonly<Record<string, SfxSpec>> = S;
 
+/** Long and mostly low: baked at half the rate, at half the memory. */
+const HALF = /^(gate_|boss_|mech_|evo_|r_|die_boss|globe_pulse|iron_slam|static_pulse|lamp_up|lamp_flare|q_linnea|q_flint|lav_puff)/;
 export function renderSfx(id: string, variant: number, sr: number): Sound {
-  const s = S[id]; if (!s) throw new Error(`no sfx ${id}`); let h = 7; for (const k of id) h = (h * 31 + k.charCodeAt(0)) | 0; const r = new Rand((h >>> 0) % 100003 + variant * 1009); const o = s.make(sr, r, variant); let ch = Array.isArray(o) ? o : [o];
+  if (sr >= 44100 && HALF.test(id)) sr /= 2; const s = S[id]; if (!s) throw new Error(`no sfx ${id}`); let h = 7; for (const k of id) h = (h * 31 + k.charCodeAt(0)) | 0; const r = new Rand((h >>> 0) % 100003 + variant * 1009); const o = s.make(sr, r, variant); let ch = Array.isArray(o) ? o : [o];
   if (s.loop) { const n = ch[0].length, snd: Sound = n === 2 ** 17 ? { sr, ch, loop: [0, n / sr] } : bed(ch, sr, 0.28, n / sr - 0.3); level(snd.ch, sr, s.lufs, 0.8, 0.9); return snd; }
   for (const k of ch) hp1(k, sr, 22); ch = trim(ch, sr, -56); level(ch, sr, s.lufs, s.win ?? 0.2, 0.95); return { sr, ch };
 }

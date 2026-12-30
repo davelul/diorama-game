@@ -62,7 +62,7 @@ export class Music {
   private get shift(): number { const d = (pcOf(this.score.key) - 2 + 12) % 12; return d > 6 ? d - 12 : d; }
 
   setScene(id: SceneId): void {
-    const same = this.scene === id && this.deck?.running && !this.over && !this.boss; this.dropBoss(0.8); this.scene = id; if (!same) this.line.length = 0; this.over = ''; if (same) return; if (this.quiet) this.freshStings(); this.quiet = false; this.resumeAt = 0; this.landing = 0; this.mode = 'build'; this.wanted = ''; this.next = null; const token = ++this.token; if (this.deck) this.retire(this.deck, 1.4); this.deck = null; const sc = this.score; void this.mix.room(sc.room, sc.wet); void this.load(sc, id === 'menu', () => token === this.token);
+    const same = this.scene === id && this.deck?.running && !this.over && !this.boss, ended = !!this.over; this.dropBoss(0.8); this.scene = id; if (!same) this.line.length = 0; this.over = ''; if (same) return; if (this.quiet || ended) this.freshStings(); this.quiet = false; this.resumeAt = 0; this.landing = 0; this.mode = 'build'; this.wanted = ''; this.next = null; const token = ++this.token; if (this.deck) this.retire(this.deck, 1.4); this.deck = null; const sc = this.score; void this.mix.room(sc.room, sc.wet); void this.load(sc, id === 'menu', () => token === this.token);
   }
   private async load(sc: SceneScore, menu: boolean, current: () => boolean): Promise<void> {
     const k: Plan = await this.bank.plan(sc.id); if (!current()) return; const sting = this.stingKeys(); this.bank.cancel(2); this.bank.cancel(4); this.bank.cancel(5); this.bank.want(k.first, 2); this.bank.want(k.calm, 4); this.bank.want(sting, menu ? 5 : 4); this.bank.want(k.rest, 5);
@@ -157,7 +157,7 @@ export class Music {
 
   /** The refrain, in major, with everybody. A quarter of a minute. */
   victory(): void {
-    if (this.over) return; this.over = 'victory'; const S = this.shift, P = parseSection(VICTORY, { bar: 6, key: 'd', scale: 'major' }, 'victory'), u = 30 / 104, t0 = this.mix.now + 0.4; this.rest(0.4 + 54 * u, 0.5); const s = this.stingBus.in, w = this.wide.in, m = this.mix, T = t0 + 4 * u, loose = new Rand(11), bar = (i: number): number => T + i * 6 * u, H = (): number => loose.bi() * 0.007; let v: number[] | null = null;
+    if (this.over) return; this.over = 'victory'; const S = this.shift, P = parseSection(VICTORY, { bar: 6, key: 'd', scale: 'major' }, 'victory'), u = 30 / 104, t0 = this.mix.now + 0.4; this.rest(0.4 + 54 * u, 0.5); const s = this.stingBus.in, w = this.wide.in, m = this.mix, T = t0 + 4 * u, loose = new Rand(11), bar = (i: number): number => T + i * 6 * u, H = (): number => loose.bi() * 0.007; let v: number[] | null = null; for (const g of [s.gain, w.gain]) g.setTargetAtTime(0.54, m.now, 0.05);  // everybody at once: each a little less
     P.pu!.forEach((n, i) => { this.play('mbox', n.midi + S, t0 + n.t * u, n.dur * u, 0.7); this.play('horn', n.midi + S - 12, t0 + n.t * u, n.dur * u * 0.95, 0.4 + 0.08 * i, w); }); this.strike(w, 'rise', Math.max(m.now, T - RISE), 0.5);
     P.mel!.forEach((b, i) => b.forEach((n) => { const t = bar(i) + n.t * u; this.play('mbox', n.midi + S, t, n.dur * u, n.acc ? 1 : 0.8); this.play('ens', n.midi + S, t - 0.03, n.dur * u + 0.06, n.acc ? 0.8 : 0.68, s); this.play('violin', n.midi + S - 12, t + H(), n.dur * u, 0.62, w); if (n.dur >= 3) this.play('glock', fit(n.midi + S + 12, 98), t, 0.4, 0.36, w); }));
     P.lines.cnt.forEach((b, i) => b.forEach((n) => { this.play('horn', n.midi + S, bar(i) + n.t * u, n.dur * u, i < 3 ? 0.55 : 0.68); }));

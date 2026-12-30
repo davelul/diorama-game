@@ -189,8 +189,8 @@ export class Effects {
   private caught(x: number, z: number): void { this.play('coin_rain', { x, z, prio: 3, vary: 0.6, g: 1.05 }); const c = this.music.safe(this.music.tonic(72), 6); [0, 1, 2, 3, 4].forEach((k, i) => this.tone('glock', Math.min(100, c[k] + 12), 0.05 + i * 0.06, 0.55 + 0.05 * i, x, z, 0.4)); }
   /** Every step up the Lamp takes one more note along. */
   private lampUp(level: number, g: number): void {
-    const n = clamp(level, 1, 6), c = this.music.safe(this.music.tonic(62, true), 9, true), t = 0.44; this.play('lamp_up', { prio: 3, vary: 0, send: 0.4, g: 0.8 + 0.2 * g }); this.mix.duck(-6, 1.1, 1.6); for (let i = 0; i < 3 + n; i++) this.tone('harp', c[Math.min(8, i)], t + i * 0.06, 0.6 + 0.03 * i, undefined, undefined, 0.5); [0, 2, 4].forEach((k, i) => { this.tone('mbox', c[Math.min(8, k + 2)] + 12, t + (3 + n) * 0.06 + i * 0.012, 0.8, undefined, undefined, 0.5); });
-    [[0, 0], [2, 1], [4, 2], [5, 3]].slice(0, 1 + (n >> 1)).forEach(([k, i]) => { this.music.play('horn', c[k] > 70 ? c[k] - 12 : c[k], this.mix.now + t + 0.05 * i, 1.1, 0.5 + 0.05 * n); });
+    const n = clamp(level, 1, 6), c = this.music.safe(this.music.tonic(62, true), 9, true), t = 0.44, first = this.ok('lampup', 2.6), v = first ? 1 : 0.72; this.play('lamp_up', { prio: 3, vary: 0, send: 0.4, g: (0.62 + 0.18 * g) * v }); if (first) this.mix.duck(-6, 1.1, 1.6); for (let i = 0; i < 3 + n; i++) this.tone('harp', c[Math.min(8, i)], t + i * 0.06, (0.55 + 0.03 * i) * v, undefined, undefined, 0.5); [0, 2, 4].forEach((k, i) => { this.tone('mbox', c[Math.min(8, k + 2)] + 12, t + (3 + n) * 0.06 + i * 0.012, 0.72 * v, undefined, undefined, 0.5); });
+    if (first) [[0, 0], [2, 1], [4, 2], [5, 3]].slice(0, 1 + (n >> 1)).forEach(([k, i]) => { this.music.play('horn', c[k] > 70 ? c[k] - 12 : c[k], this.mix.now + t + 0.05 * i, 1.1, 0.5 + 0.05 * n); });
   }
   /** Out, almost. The spare flame takes everything with it. */
   private flare(x: number, z: number): void {
