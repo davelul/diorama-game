@@ -26,8 +26,8 @@ const LIST: MutatorDef[] = [
   { id: 'generous', name: l('Generous Drawer', 'Raus skuff'), desc: l('A charm after every second wave.', 'En amulett etter annenhver bølge.'), mood: -1, m: { draftEvery: 2 } },
   { id: 'inflation', name: l('Inflation', 'Inflasjon'), desc: l('Every tower makes the next one dearer. Coins are worth a good deal more.', 'Hvert tårn gjør det neste dyrere. Myntene er mye mer verdt.'), mood: 0, m: { inflation: 0.05, bounty: 1.35 } },
   { id: 'waxedfloor', name: l('Waxed Floor', 'Nybonet gulv'), desc: l('Everyone moves faster. You most of all.', 'Alle beveger seg raskere. Du mest av alle.'), mood: 0, m: { heroSpeed: 1.28, speed: 1.12 } },
-  { id: 'dampstrings', name: l('Damp Strings', 'Fuktige strenger'), desc: l('Bows are a third weaker, towers a fifth stronger.', 'Buene er en tredel svakere, tårnene en femdel sterkere.'), mood: 0, m: { heroDmg: 0.67, towerDmg: 1.2 }, not: ['solo'] },
-  { id: 'solo', name: l('Leading Role', 'Hovedrollen'), desc: l('Bows are half again as strong, towers a quarter weaker.', 'Buene er halvannen gang så sterke, tårnene en firedel svakere.'), mood: 0, m: { heroDmg: 1.55, towerDmg: 0.75 }, not: ['dampstrings'] },
+  { id: 'dampstrings', name: l('Damp Strings', 'Fuktige strenger'), desc: l('Figures are a third weaker, towers a fifth stronger.', 'Figurene er en tredel svakere, tårnene en femdel sterkere.'), mood: 0, m: { heroDmg: 0.67, towerDmg: 1.2 }, not: ['solo'] },
+  { id: 'solo', name: l('Leading Role', 'Hovedrollen'), desc: l('Figures are half again as strong, towers a quarter weaker.', 'Figurene er halvannen gang så sterke, tårnene en firedel svakere.'), mood: 0, m: { heroDmg: 1.55, towerDmg: 0.75 }, not: ['dampstrings'] },
   { id: 'fineyear', name: l('A Fine Year', 'Et godt år'), desc: l('Fine specimens everywhere. They are larger, tougher and worth pinning.', 'Praktfulle eksemplarer overalt. De er større, seigere og vel verdt en nål.'), mood: 1, m: { elite: 0.3 } },
   { id: 'nobreaks', name: l('No Coffee Break', 'Ingen kaffepause'), desc: l('Half as long between waves.', 'Halvparten så lang tid mellom bølgene.'), mood: 1, m: { buildTime: 0.5 } },
 ];

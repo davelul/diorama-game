@@ -44,5 +44,5 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'partners', icon: 'baton', name: l('House Band', 'Husorkester'), desc: l('Win with two partnerships between towers.', 'Vinn med to samarbeid mellom tårn.'), test: (r) => r.won && r.charms.filter((c) => CHARMS[c]?.kind === 'partner').length >= 2 },
   { id: 'oil100', icon: 'oil', name: l('Every Drop', 'Hver dråpe'), desc: l('Mend the Lamp by a hundred with oil you fetched.', 'Lapp Lampen med hundre i alt, med olje du har hentet.'), test: (_, p) => p.oil >= 100, progress: (p) => frac(p.oil, 100) },
   { id: 'secondwind', icon: 'candle', name: l('Not Today', 'Ikke i dag'), desc: l('Win after the Great Lens has blazed up.', 'Vinn etter at Den store linsen har blusset opp.'), secret: true, test: (r) => r.won && r.lampLevel >= 3 && r.flared },
-  { id: 'daily7', icon: 'calendar', name: l('Regular Visitor', 'Fast gjest'), desc: l('Play seven Daily Specimens.', 'Spill sju dagens eksemplar.'), test: (_, p) => Object.keys(p.daily).length >= 7, progress: (p) => frac(Object.keys(p.daily).length, 7) },
+  { id: 'daily7', icon: 'calendar', name: l('Regular Visitor', 'Fast gjest'), desc: l('Play seven Daily Specimens.', 'Spill Dagens eksemplar på sju ulike dager.'), test: (_, p) => Object.keys(p.daily).length >= 7, progress: (p) => frac(Object.keys(p.daily).length, 7) },
 ];

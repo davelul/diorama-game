@@ -14,7 +14,7 @@ export const def: LevelDef = {
   plots, lamp: LAMP, spawn: { x: 5.4, z: -6.4 },
   mechs: [{
     id: 'lanterns', name: { en: 'Light the Lanterns', no: 'Tenn lyktene' },
-    desc: { en: 'Light the big stone lantern and all the others follow. Bows and towers work half again as fast for eight seconds.', no: 'Tenn den store steinlykta, så følger de andre etter. Buer og tårn jobber halvannen gang så fort i åtte sekunder.' },
+    desc: { en: 'Light the big stone lantern and all the others follow. Figures and towers work half again as fast for eight seconds.', no: 'Tenn den store steinlykta, så følger de andre etter. Figurer og tårn jobber halvannen gang så fort i åtte sekunder.' },
     kind: 'interact', x: LANTERN.x, z: LANTERN.z + 1.3, cd: 40, warn: 0.6, dur: 8,
     shapes: ['all'], effect: { buffRate: 1.5 },
   }],

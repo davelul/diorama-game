@@ -8,15 +8,15 @@ import type { UI } from '../ui';
 export abstract class Screen extends View {
   scopeOff: (() => void) | null = null;
   /** true: the game keeps receiving input behind it (loading) */ passive = false;
-  private last: HTMLElement | null = null;
+  private last: HTMLElement | null = null; /** its data-k: a page that was built anew while covered has another element there */ private lastK = '';
   constructor(protected ui: UI, cls: string) {
-    super('screen ' + cls); this.root.setAttribute('role', 'dialog'); this.root.addEventListener('focusin', (e) => { this.last = e.target as HTMLElement; });
+    super('screen ' + cls); this.root.setAttribute('role', 'dialog'); this.root.addEventListener('focusin', (e) => { this.last = e.target as HTMLElement; this.lastK = this.last.closest<HTMLElement>('[data-k]')?.dataset.k ?? ''; });
   }
   /** return true when handled; otherwise the visible back control is pressed */
   onBack(): boolean { return false; }
   /** shown again after a sub-screen closed */ onReturn(): void { /* optional */ }
   tick(_dt: number): void { /* optional */ }
-  refocus(): void { if (this.last && this.root.contains(this.last)) this.last.focus({ preventScroll: true }); else this.ui.nav.focusFirst(); }
+  refocus(): void { if (this.last && this.root.contains(this.last)) this.last.focus({ preventScroll: true }); else { const again = this.lastK ? this.root.querySelector<HTMLElement>(`[data-k="${CSS.escape(this.lastK)}"]:not(:disabled)`) : null; if (again) again.focus({ preventScroll: true }); else this.ui.nav.focusFirst(); } }
   close(): void { this.ui.close(this); }
   /** Rebuilding keeps the focus on the control with the same data-k. */
   protected remember<T>(f: () => T): T { const k = (document.activeElement as HTMLElement | null)?.closest?.<HTMLElement>('[data-k]')?.dataset.k; const inside = this.root.contains(document.activeElement); const r = f(); if (inside && k) this.root.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }); if (inside && !this.root.contains(document.activeElement)) this.ui.nav.focusFirst(); return r; }
