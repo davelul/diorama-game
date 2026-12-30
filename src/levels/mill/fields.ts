@@ -69,9 +69,10 @@ export function plantFields(engine: Engine, def: LevelDef, rng: Rng, T: Terrain,
   // staur
   put('millStaur', STAURS.map(([x, z], k) => spot(x, z, 0.94 + 0.14 * ((k * 0.37) % 1), k * 1.9, (k * 0.61) % 1)));
   // flowers
-  const fl = (n: string, count: number, mask: Mask, seed: number, o: Parameters<typeof plant>[3] = {}, avoid = {}): void => put(n, scatter({ def, rng, count, radius: 0.5, mask, avoid: { road: 0.12, plot: 0.25, edge: 0.25, ...avoid }, water: [0.35, 99], cluster: { freq: 0.16, amount: 0.86, seed }, scale: [0.85, 1.2] }), { castShadow: false, lod: n === 'poppy' ? 'auto' : 2, variants: n === 'poppy' ? 3 : 2, ...o });
-  fl('poppy', 330, m.any(m.times(m.all(notCrop, m.any(m.disc(-17.6, 5.6, 2.2, 1), m.disc(-14.2, -9.4, 2.6, 1.2), m.disc(-23.4, -10.8, 2.2, 1), m.disc(-0.6, -4.9, 1.4, 0.8))), 0.95), rim(wheat, 1.0), rim(highField, 1.0), rim(barley, 0.9), m.times(m.disc(Q.scarecrow.x, Q.scarecrow.z, 1.6, 0.5), 0.8), m.times(rim(stubble, 0.8), 0.5)), 1); fl('cornflower', 90, m.any(rim(wheat, 0.8), rim(barley, 0.8)), 2);
-  fl('daisy', 80, m.all(notCrop, m.any(m.disc(-22.6, -8.6, 3, 1), m.disc(-20.6, -17.4, 2.6, 1), m.disc(18.6, -20.4, 3.4, 1.5), m.disc(-9.6, -14.6, 2.4, 1), m.disc(26.2, 1.8, 2.4, 1))), 3); fl('buttercup', 60, m.all(notCrop, m.shore(0.4, 1.5, 0.3)), 4);
+  const fl = (n: string, count: number, mask: Mask, seed: number, o: Parameters<typeof plant>[3] = {}, avoid = {}): void => put(n, scatter({ def, rng, count, radius: 0.5, mask, avoid: { road: 0.12, plot: 0.25, edge: 0.25, ...avoid }, water: [0.35, 99], cluster: { freq: 0.16, amount: n === 'poppy' ? 0.55 : 0.86, seed }, scale: n === 'poppy' ? [1.2, 1.65] : [0.95, 1.35] }), { castShadow: false, lod: n === 'poppy' ? 'auto' : 2, variants: n === 'poppy' ? 3 : 2, ...o });
+  // poppies in a few broad drifts one can see from across the room, and only a thin red thread along the crops between them
+  fl('poppy', 340, m.any(m.all(notCrop, m.any(m.disc(-17.8, 5.6, 2.6, 0.9), m.disc(25.0, 20.6, 3.1, 1.2), m.disc(-14.2, -9.6, 2.7, 1.0), m.disc(17.8, -20.4, 3.0, 1.2), m.disc(-0.6, -4.9, 1.4, 0.8))), m.times(rim(wheat, 1.0), 0.3), m.times(rim(highField, 1.0), 0.3), m.times(rim(barley, 0.9), 0.22), m.times(m.disc(Q.scarecrow.x, Q.scarecrow.z, 1.6, 0.5), 0.7)), 1); fl('cornflower', 90, m.any(rim(wheat, 0.8), rim(barley, 0.8)), 2);
+  fl('daisy', 80, m.all(notCrop, m.any(m.disc(-22.6, -8.6, 3, 1), m.disc(-20.6, -17.4, 2.6, 1), m.disc(23.6, -18.6, 2.6, 1.0), m.disc(22.6, 23.6, 1.8, 0.8), m.disc(-9.6, -14.6, 2.4, 1), m.disc(26.2, 1.8, 2.4, 1))), 3); fl('buttercup', 60, m.all(notCrop, m.shore(0.4, 1.5, 0.3)), 4);
   // a rank of sunflowers behind the barn and one along the back of the wheat
   const sun: Spot[] = []; { const q = Q.barn, c = Math.cos(q.rot), n = Math.sin(q.rot); for (let i = 0; i < 6; i++) { const lx = 3.35 + 0.12 * Math.sin(i * 2), lz = -2.7 + i * 0.86; sun.push(spot(q.x + lx * c + lz * n, q.z - lx * n + lz * c, 0.8 + 0.18 * ((i * 0.41) % 1), 0.7 + 0.2 * Math.sin(i * 5), (i * 0.37) % 1)); } } for (let i = 0; i < 6; i++) sun.push(spot(12.6 + i * 0.95, 6.0 + 0.2 * Math.sin(i * 3), 0.95 + 0.2 * ((i * 0.53) % 1), 0.5, (i * 0.29) % 1)); put('sunflower', sun);
   put('cattail', scatter({ def, rng, count: 26, radius: 0.7, mask: m.shore(-0.25, 0.12, 0.12), avoid: { road: 1.5, plot: 0.8, edge: 0.15 }, water: [-0.35, 0.3], cluster: { freq: 0.2, amount: 0.9, seed: 5 } }));
@@ -79,8 +80,8 @@ export function plantFields(engine: Engine, def: LevelDef, rng: Rng, T: Terrain,
   // grass last: it reads the finished ground
   const dress = (o: Parameters<typeof buildGrass>[2]): void => { const g = buildGrass(engine, def, o); tris += g.tris; group.add(g.group); if (o?.kind === 'wheat' || o?.kind === 'barley') { gild(g.group); thinShadow(g.group); } };
   // three fields, three golds: `tip` is the body of the field, `dry` the crest of the wind
-  dress({ kind: 'wheat', mask: wheat, height: 0.84, density: 0.66, plot: 0.35, road: 0.32, root: '#b8761e', tip: '#f2b438', dry: '#ffe490' }); dress({ kind: 'wheat', mask: highField, density: 0.5, plot: 0.4, road: 0.4, seed: 'high', root: '#a8842c', tip: '#dcc452', dry: '#f8ee9e' });
-  dress({ kind: 'barley', mask: barley, density: 0.46, root: '#b98f4c', tip: '#ecd08a', dry: '#fff3cc', plot: 0.35, seed: 'b' });
+  dress({ kind: 'wheat', mask: wheat, height: 0.84, density: 0.66, plot: 0.35, road: 0.32, root: '#ad7628', tip: '#e4b252', dry: '#f6e2a0' }); dress({ kind: 'wheat', mask: highField, density: 0.5, plot: 0.4, road: 0.4, seed: 'high', root: '#a38a3c', tip: '#d2c268', dry: '#ece6a8' });
+  dress({ kind: 'barley', mask: barley, density: 0.46, root: '#b8965a', tip: '#e8d29c', dry: '#fbf0d0', plot: 0.35, seed: 'b' });
   dress({ kind: 'stubble', mask: stubble, density: 0.7, plot: 0.2, road: 0.15 }); dress({ kind: 'meadow', mask: notCrop, density: 0.35, height: 0.9, dryness: 0.56, root: '#4a5520', tip: '#a8b04a', dry: '#e2c670' });
   return tris;
 }
