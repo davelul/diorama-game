@@ -39,7 +39,7 @@ export const flake = (mode = 0, c = '#ffffff'): Surf => S(K.FLAKE, c, 0.6, 0, mo
 export const M = {
   match: wood('#e6c98f', 0.04, 0.62), birch: wood('#dbb87c', 0.12), oak: wood('#ab783f', 0.3), walnut: wood('#6e4527', 0.5, 0.45), mahogany: wood('#7a3020', 0.8, 0.4), rosewood: wood('#5a2420', 0.9, 0.38), ebony: wood('#2b211c', 0.8, 0.4), cork: S(K.CLAY, '#b98a56', 0.95, 0, 0, true),
   brass: metal('#ecc066', 0.22, 0.55), brassOld: metal('#d6a552', 0.36, 0.95), gold: metal('#ffcf66', 0.16, 0.25), copper: metal('#e2895a', 0.26, 0.6), silver: metal('#e9e8e4', 0.2, 0.45), steel: metal('#c9ced6', 0.2, 0.2), iron: metal('#54545a', 0.5, 0.7), tin: metal('#aeb3b8', 0.36, 0.5), mirror: metal('#fff1cf', 0.035, 0.03),
-  foil: foil('#dfe3e8', 0.24, 0.7), copperFoil: foil('#e08f60', 0.28, 0.6),
+  foil: foil('#eef1f4', 0.33, 0.7), copperFoil: foil('#eba070', 0.33, 0.6),
   red: paint('#b52a22'), deepred: paint('#8c1d1d'), blue: paint('#24507f'), navy: paint('#1b2f52', 0.8), sky: paint('#6fa5c4'), yellow: paint('#e2a42b'), green: paint('#3d7450'), cream: paint('#f0e3c6'), white: paint('#f2eee4'), pink: paint('#e59a98'), black: paint('#1d1a1a', 0.8), teal: paint('#2a7f80'), sulphur: paint('#a81f16', 0.12, 0.7),
   thRed: thread('#b3222a'), thCream: thread('#eadcbf'), thGold: thread('#d8a031'), thBlue: thread('#27588f'), rope: thread('#c7a068', 34), thBlack: thread('#2a2426'),
   windRed: wound('#b3222a'), windBlue: wound('#2b5f97'), windCream: wound('#e8d9b8'), windGreen: wound('#4c8055'), windGold: wound('#d39a2c'),
@@ -90,7 +90,7 @@ if (aSrf.x > 14.5 && aSrf.x < 15.5) {
 const FRAG_PARS = /* glsl */`
 varying vec4 vC; varying vec4 vS; varying vec3 vP; varying vec2 vInk; varying vec4 vD; varying vec4 vE;
 uniform sampler2D tNz; uniform sampler2D tInk;
-float twClear = 0.0, twClearR = 0.12, twH = 0.0, twRough = 0.5, twMetal = 0.0, twAO = 1.0, twTrans = 0.0, twIrid = 0.0; vec3 twEmis = vec3(0.0), twSheen = vec3(0.0), twCol = vec3(0.0);
+float twClear = 0.0, twClearR = 0.12, twH = 0.0, twRough = 0.5, twMetal = 0.0, twAO = 1.0, twTrans = 0.0, twIrid = 0.0; vec3 twN = vec3(0.0), twEmis = vec3(0.0), twSheen = vec3(0.0), twCol = vec3(0.0);
 vec4 triNz(vec3 p, vec3 w){ return texture2D(tNz, p.zy)*w.x + texture2D(tNz, p.xz)*w.y + texture2D(tNz, p.xy)*w.z; }
 `;
 const FRAG_COLOR = /* glsl */`
@@ -101,14 +101,14 @@ if (k == ${K.WOOD}) {
   float r = length(P.xz*vec2(1.,1.35)), g1 = texture2D(tNz, vec2((P.x + P.z*.83)*.85 + n1.r*.04, P.y*.075)).b, g2 = texture2D(tNz, vec2((P.x*1.07 + P.z)*3.7, P.y*.31)).b;
   float rg = .5 + .5*sin((r*7. + n1.r*1.5)*6.283), g = mix(g1*.62 + g2*.38, rg*.7 + g2*.3, smoothstep(.4,.8,w.y)*.75);
   c *= mix(vec3(.66,.56,.45), vec3(1.12), smoothstep(.10,.66,g)); c *= .86 + .28*n1.r; c *= mix(1., .6, smoothstep(.35,.9,cav)*.7);
-  twRough += (.5-g)*.22; twH = g*.007 + n2.g*.0012; twClear = p; twClearR = .16 + .2*n1.r;
+  twRough += (.5-g)*.22; twH = (g*.007 + n2.g*.0012)*(1. - .85*p); twClear = p; twClearR = .16 + .2*n1.r;
 } else if (k == ${K.PAINT}) {
   float br = texture2D(tNz, vec2((P.x+P.z)*1.5, P.y*.16)).b; c *= .87 + .17*br + .1*n1.r; c = mix(c, c*vec3(.62,.55,.5), smoothstep(.45,.95,cav + n2.r*.25 - .1)*.65);
   twRough += (br-.5)*.2 + (n2.g-.5)*.08; twH = (br*.0035 + n1.g*.0008)*(1. - .75*p); twClear = p; twClearR = .14 + .25*n1.r;
 } else if (k == ${K.METAL} || k == ${K.DIMPLE}) {
   float br = texture2D(tNz, vec2(P.y*2.9, th*.159155)).b; float pt = k == ${K.DIMPLE} ? .4 : p;
-  float t = smoothstep(.42,1.05, n1.r*.5 + n2.r*.22 + cav*.95)*pt; c = mix(c, c*vec3(.36,.25,.17), t); twRough = clamp(twRough + (br-.5)*.13 + (n2.g-.5)*.07 + n1.r*.05 + t*.3, .03, 1.); twMetal = 1. - t*.3;
-  float v = smoothstep(.66,1.0, cav + n1.r*.42 - .10)*smoothstep(.62,.95,p)*.7*step(.5, 1.-abs(vC.b/max(vC.r,.01)-.33)*1.6); c = mix(c, vec3(.10,.30,.23), v*.8); twRough = mix(twRough, .9, v); twMetal *= 1. - v*.9; twH = br*.0012 + n2.g*.0006;
+  float t = smoothstep(.42,1.05, n1.r*.5 + n2.r*.22 + cav*.95)*pt; c = mix(c, c*vec3(.36,.25,.17), t); twRough = clamp(twRough + (br-.5)*.13*smoothstep(.03,.2,twRough) + (n2.g-.5)*.07 + n1.r*.05 + t*.3, .03, 1.); twMetal = 1. - t*.3;
+  float v = smoothstep(.66,1.0, cav + n1.r*.42 - .10)*smoothstep(.62,.95,p)*.7*step(.5, 1.-abs(vC.b/max(vC.r,.01)-.33)*1.6); c = mix(c, vec3(.10,.30,.23), v*.8); twRough = mix(twRough, .9, v); twMetal *= 1. - v*.9; twH = (br*.0012 + n2.g*.0006)*smoothstep(.05,.2,vS.y/255.);
   if (k == ${K.DIMPLE}) { float n = p*255.; vec2 q = vec2(th*.159155*n, P.y*n*.30); q.x += .5*mod(floor(q.y), 2.); vec2 f = fract(q) - .5; float fd = clamp(1.4 - fwidth(q.y)*1.6, 0., 1.), d = smoothstep(.45,.12,length(f))*fd; twH -= d*.034; c *= 1. - d*.5; }
 } else if (k == ${K.FELT}) {
   c *= .74 + .36*n2.g + .16*n1.r; twSheen = (c*.8 + .06)*p; twH = n2.g*.006 + n2.r*.004; twRough = 1.;
@@ -128,7 +128,7 @@ if (k == ${K.WOOD}) {
 } else if (k == ${K.PAPER}) {
   c *= .88 + .16*n2.r + .06*n2.g; if (p > .01) { float l = texture2D(tNz, vec2(P.y*5.3, (P.x+P.z)*.2)).b; c *= mix(vec3(.62,.54,.42), vec3(1.05), smoothstep(.2,.65,l)); } twTrans = .25;
 } else if (k == ${K.FOIL}) {
-  c *= .72 + .4*n2.a; twH = (n2.a*.028 + n1.a*.03)*p; twRough += n1.r*.12; float t = smoothstep(.5,1.,cav + n1.r*.3)*.6; c = mix(c, c*vec3(.4,.33,.28), t);
+  float fa = triNz(P*.62 + .31, w).r, fb = triNz(P*.62 + .77, w).r, fc = triNz(P*1.35 + .13, w).r, fd = triNz(P*1.35 + .58, w).r; vec2 q = vec2(fa - fb, fb - .5)*1.1 + vec2(fc - .5, fd - .5)*.75; twN = vec3(q, 0.)*p*.62 + vec3(fd - .5, fa - .5, 0.)*p*.35; twMetal = .72; float cr = abs(fc - .5) + abs(fa - .5); c *= .92 + .2*smoothstep(.02,.3,cr); twRough += n1.r*.10; float t = smoothstep(.5,1.,cav + n1.r*.3)*.6; c = mix(c, c*vec3(.4,.33,.28), t);
 } else if (k == ${K.PEARL}) {
   twClear = 1.; twClearR = .06; twIrid = 1.; twTrans = .2;
 } else if (k == ${K.SNOW}) {
@@ -149,7 +149,7 @@ float wetA = 0.; twCol = c; diffuseColor.rgb = c;`;
 const FRAG_ROUGH = /* glsl */`roughnessFactor = clamp(twRough, .03, 1.); metalnessFactor = clamp(twMetal, 0., 1.);`;
 const FRAG_NORMAL = /* glsl */`
 vec3 sp = -vViewPosition, dpx = dFdx(sp), dpy = dFdy(sp), r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1); vec2 dh = vec2(dFdx(twH), dFdy(twH));
-float lim = length(dpx)*1.3; dh = clamp(dh, -lim, lim); vec3 gr = sign(det)*(dh.x*r1 + dh.y*r2); normal = normalize(abs(det)*normal - gr);
+float lim = length(dpx)*1.3; dh = clamp(dh, -lim, lim); vec3 gr = sign(det)*(dh.x*r1 + dh.y*r2); normal = normalize(abs(det)*normal - gr); normal = normalize(normal + twN);
 if (twIrid > 0.) { float nv = abs(dot(normal, normalize(vViewPosition))); diffuseColor.rgb *= mix(vec3(.86,1.02,.95), vec3(1.08,.9,1.0), smoothstep(.2,.95,nv)); }`;
 const FRAG_PHYS = /* glsl */`
 #ifdef USE_CLEARCOAT
