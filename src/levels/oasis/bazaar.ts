@@ -10,9 +10,9 @@ import { SIGN, type Rugs } from './rugs';
 
 const T = 6.2832, SAFFRON = '#e2a23a', ROSE = '#c4553f', TEAL = '#2f7f80', CREAM = '#f6ecd6';
 
-/** A striped awning on poles. Local frame: front edge toward +z. Stripes are separate strips, so their edges stay as sharp as sewn cloth. */
 /** awning cloth: a tighter weave than the kit's sailcloth, so the stripes stay clean from across the table */
 const CANVAS: [string, { tile: number; normal: number }] = ['canvas', { tile: 0.42, normal: 0.35 }];
+/** A striped awning on poles. Local frame: front edge toward +z. Stripes are separate strips, so their edges stay as sharp as sewn cloth. */
 export function awning(b: Batch, cloths: Cloth[], o: { w: number; d: number; front: number; back: number; a: string; b: string; n?: number; sag?: number; poles?: 'all' | 'front'; valance?: number; foot?: (x: number, z: number) => number }): void {
   const { w, d } = o, n = o.n ?? Math.round(w / 0.27), sag = o.sag ?? 0.13, R = b.rng, foot = o.foot ?? ((): number => 0); const P = (u: number, v: number): V3 => { const e = Math.sin(u * Math.PI) * Math.sin(v * Math.PI), s = Math.sin(v * Math.PI) * 0.5 + 0.5; return [(u - 0.5) * w * (1 - 0.03 * Math.sin(v * Math.PI)), lerp(o.back, o.front, v) - sag * (e * 0.8 + 0.35 * Math.sin(u * Math.PI) * s), (v - 0.5) * d * (1 - 0.03 * Math.sin(u * Math.PI))]; };
   for (let k = 0; k < n; k++) {
