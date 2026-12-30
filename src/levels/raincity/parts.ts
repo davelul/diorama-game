@@ -34,13 +34,13 @@ export const GAS = '#ffb75e';
 /** cast-iron gas lamp, 3.0 tall. head: 1 lantern, or 2 on arms */
 export function gasLamp(b: Batch, glow: Glow[], at: V3, o: { h?: number; wall?: boolean; yaw?: number; power?: number; real?: boolean } = {}): void {
   const h = o.h ?? 2.75, I = 'iron', c = '#27302f', head = (): void => {
-    b.add(lathe([[0, 0], [0.08, 0], [0.1, 0.05], [0.05, 0.08], [0.12, 0.13], [0.13, 0.16], [0, 0.16]], 12), I, { color: c }); for (let k = 0; k < 4; k++) { const a = (k + 0.5) * Math.PI * 0.5; b.add(tube([[Math.cos(a) * 0.12, 0.15, Math.sin(a) * 0.12], [Math.cos(a) * 0.2, 0.5, Math.sin(a) * 0.2]], 0.014, { around: 5, smooth: false }), I, { color: c }); }
-    b.add(lathe([[0.1, 0.17], [0.175, 0.49]], 4).rot(0, Math.PI / 4, 0), 'matte', { bucket: 'glass', data: [0, 0, 0, 0] }); b.add(lathe([[0, 0.18], [0.035, 0.19], [0.05, 0.25], [0.035, 0.34], [0, 0.39]], 10), ['glow', { emissive: 9 }], { color: '#ffcf88' });
-    b.add(lathe([[0.02, 0.5], [0.25, 0.5], [0.26, 0.53], [0.13, 0.64], [0.08, 0.66], [0.085, 0.72], [0.03, 0.75], [0.035, 0.79], [0, 0.85]], 12), I, { color: c });
+    b.add(lathe([[0, 0], [0.08, 0], [0.1, 0.05], [0.05, 0.08], [0.12, 0.13], [0.13, 0.16], [0, 0.16]], 8, { bevel: 0.008 }), I, { color: c }); for (let k = 0; k < 4; k++) { const a = (k + 0.5) * Math.PI * 0.5; b.add(tube([[Math.cos(a) * 0.12, 0.15, Math.sin(a) * 0.12], [Math.cos(a) * 0.2, 0.5, Math.sin(a) * 0.2]], 0.014, { around: 4, smooth: false }), I, { color: c }); }
+    b.add(lathe([[0.1, 0.17], [0.175, 0.49]], 4).rot(0, Math.PI / 4, 0), 'matte', { bucket: 'glass', data: [0, 0, 0, 0] }); b.add(lathe([[0, 0.18], [0.035, 0.19], [0.05, 0.25], [0.035, 0.34], [0, 0.39]], 7), ['glow', { emissive: 9 }], { color: '#ffcf88' });
+    b.add(lathe([[0.02, 0.5], [0.25, 0.5], [0.26, 0.53], [0.13, 0.64], [0.08, 0.66], [0.085, 0.72], [0.03, 0.75], [0.035, 0.79], [0, 0.85]], 9), I, { color: c });
   };
   b.at(at, o.yaw ?? 0, () => {
     if (o.wall) { b.add(tube([[0, 0, 0], [0, 0.18, 0.22], [0, 0.12, 0.5]], 0.028, { around: 6, seg: 8 }), I, { color: c }); b.add(box(0.12, 0.4, 0.05, { bevel: 0.015 }), I, { at: [0, 0, 0.02], color: c }); b.at([0, 0.08, 0.5], 0, head); }
-    else { b.add(lathe([[0, 0], [0.2, 0], [0.21, 0.08], [0.15, 0.13], [0.13, 0.42], [0.15, 0.46], [0.085, 0.55], [0.06, 0.62], [0.055, h * 0.62], [0.085, h * 0.64], [0.05, h * 0.67], [0.042, h - 0.06], [0.07, h - 0.03], [0, h]], 14), I, { color: c }); b.add(tube([[-0.26, h * 0.86, 0], [0.26, h * 0.86, 0]], 0.02, { around: 6, smooth: false }), I, { color: c }); for (const s of [-1, 1]) b.add(ball(0.035, 6), I, { at: [s * 0.27, h * 0.86, 0], color: c }); b.at([0, h, 0], 0, head); }
+    else { b.add(lathe([[0, 0], [0.2, 0], [0.21, 0.08], [0.15, 0.13], [0.13, 0.42], [0.15, 0.46], [0.085, 0.55], [0.06, 0.62], [0.055, h * 0.62], [0.085, h * 0.64], [0.05, h * 0.67], [0.042, h - 0.06], [0.07, h - 0.03], [0, h]], 9), I, { color: c }); b.add(tube([[-0.26, h * 0.86, 0], [0.26, h * 0.86, 0]], 0.02, { around: 6, smooth: false }), I, { color: c }); for (const s of [-1, 1]) b.add(ball(0.035, 6), I, { at: [s * 0.27, h * 0.86, 0], color: c }); b.at([0, h, 0], 0, head); }
     const p = b.point(o.wall ? [0, 0.36, 0.5] : [0, h + 0.28, 0]), k = o.power ?? 1; glow.push({ x: p[0], y: p[1], z: p[2], color: GAS, i: 9.5 * k, r: 8.5, halo: o.wall ? 1.25 : 1.75 }); if (o.real !== false) b.light(o.wall ? [0, 0.36, 0.5] : [0, h + 0.28, 0], { color: GAS, intensity: 7 * k, radius: 6.5, night: 1, flicker: 0.06, priority: 0.7 });
   });
 }
