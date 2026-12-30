@@ -1,5 +1,5 @@
 /** The Lamp: the only thing that can be lost, and something to improve. Its light dazzles, then burns, and the last step gives it a second life. */
-import { LAMP_FLARE, LAMP_REACH, LAMP_STEPS } from '@/content/lamp';
+import { EMBER, LAMP_FLARE, LAMP_REACH, LAMP_STEPS } from '@/content/lamp';
 import type { World } from './world';
 
 /** Bigger wicks burn with the size of the pests, so that the light stays worth its price. */
@@ -8,7 +8,8 @@ export function lampReach(w: World): number { const q = w.nav.snap(w.lampX, w.la
 
 export function hurtLamp(w: World, dmg: number, x: number, z: number): void {
   const s = w.state; if (s.phase !== 'wave' || s.lampHp <= 0) return; if (s.lampShield > 0) { const k = Math.min(s.lampShield, dmg); s.lampShield -= k; dmg -= k; }
-  s.lampHitT = w.time; if (dmg > 0) { dmg = Math.min(dmg, s.lampHp); s.lampHp -= dmg; s.stats.lampDmg += dmg; if (s.lampHp < 0.01) s.lampHp = 0; } w.emit({ e: 'lamp', dmg: Math.round(dmg * 10) / 10, x, z });
+  s.lampHitT = w.time; if (s.lamp.holds && s.lampHp - dmg <= EMBER.hp) { if (s.lampHp > EMBER.hp) w.emit({ e: 'ember', x: w.lampX, z: w.lampZ }); dmg = Math.max(0, s.lampHp - EMBER.hp); }
+  if (dmg > 0) { dmg = Math.min(dmg, s.lampHp); s.lampHp -= dmg; s.stats.lampDmg += dmg; if (s.lampHp < 0.01) s.lampHp = 0; } w.emit({ e: 'lamp', dmg: Math.round(dmg * 10) / 10, x, z });
 }
 export function mendLamp(w: World, v: number, by = -1): number { const s = w.state; v = Math.min(s.lampMaxHp - s.lampHp, v); if (!(v > 0) || s.lampHp <= 0) return 0; s.lampHp += v; w.emit({ e: 'heal', what: 'lamp', id: Math.max(0, by), x: w.lampX, z: w.lampZ, value: Math.round(v) }); return v; }
 

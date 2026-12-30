@@ -1,8 +1,9 @@
 /** Rules of the second wave: gates, the Lamp as something to improve, oil, stragglers, waiting mechanisms. docs/RULES2.md. */
 import { describe, expect, it } from 'vitest';
-import { LAMP_FLARE, LAMP_STEPS } from '@/content/lamp';
+import { EMBER, LAMP_FLARE, LAMP_STEPS } from '@/content/lamp';
 import { RULES } from '@/content/rules';
 import { HURRY } from '@/sim/enemies';
+import { hurtLamp } from '@/sim/lamp';
 import { gateS, GATE_GRACE } from '@/sim/path';
 import { EF, ENEMY_IDS, type SimEvent } from '@/sim/types';
 import { flat, mech, Rig } from './sim-util';
@@ -42,6 +43,12 @@ describe('the Lamp', () => {
   it('not from afar, not on credit', () => { const r = new Rig(); r.s.gold = 1000; r.cmd({ t: 'lamp' }); expect(r.s.lamp.level).toBe(0); const q = beside(); q.s.gold = 50; q.cmd({ t: 'lamp' }); expect(q.s.lamp.level).toBe(0); expect(q.s.gold).toBe(50); });
   it('dazzles, then burns, whoever is in its light', () => {
     const v = [0, 1, 2].map((lvl) => { const r = new Rig(); if (lvl) r.cmd({ t: 'cheat', what: 'lamp', v: lvl }); r.noHero(); expect(r.s.lamp.level).toBe(lvl); const m = r.spawn('beetle', 53, { hp: 50 }); r.run(2); return { s: m.e.s, lost: lost(m), f: m.e.flags & EF.DAZZLED }; }); expect(v[1].s).toBeLessThan(v[0].s - 0.5); expect(v[1].f).toBeTruthy(); expect(v[1].lost).toBe(0); expect(v[2].lost).toBeGreaterThan(5);
+  });
+  it('no defeat out of the blue: in good health at the start of an ordinary wave, it comes down to an ember and holds', () => {
+    const go = (hp: number, wave = 1): Rig => { const r = new Rig(flat(), {}, false); if (wave > 1) r.cmd({ t: 'cheat', what: 'wave', v: wave }); r.s.lampHp = r.s.lampMaxHp * hp; r.cmd({ t: 'cheat', what: 'start' }); r.run(0.1); expect(r.s.phase).toBe('wave'); return r; };
+    const well = go(1); expect(well.s.lamp.holds).toBe(true); well.s.lampHp = 3; well.spawn('beetle', 58, { hp: 1e4 }); const ev = well.run(9); expect(well.s.phase).toBe('wave'); expect(well.s.lampHp).toBe(EMBER.hp); expect(ev.filter((e) => e.e === 'lamp').length).toBeGreaterThan(2); expect(ev.filter((e) => e.e === 'ember')).toHaveLength(1);
+    const ill = go(0.5); expect(ill.s.lamp.holds).toBe(false); hurtLamp(ill.sim.w, 1e4, 0, 0); ill.run(0.1); expect(ill.s.phase).toBe('defeat');
+    const big = go(1, 6); expect(big.s.lamp.holds).toBe(false);
   });
   it('the great lens flares up once instead of going out', () => {
     const r = new Rig(); r.cmd({ t: 'cheat', what: 'lamp', v: 3 }); r.noHero(); const m = r.dummy('beetle', 55); r.s.lampHp = 0; const ev = r.run(0.2); expect(ev.some((e) => e.e === 'flare')).toBe(true); expect(r.s.phase).toBe('wave'); expect(r.s.lampHp).toBeCloseTo(r.s.lampMaxHp * LAMP_FLARE.hp, 0); expect(m.stunT).toBeGreaterThan(r.sim.w.time + 1); r.run(1); expect(m.e.s).toBeLessThan(53); r.s.lampHp = 0; r.run(0.2); expect(r.s.phase).toBe('defeat');

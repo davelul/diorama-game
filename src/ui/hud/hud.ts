@@ -107,6 +107,7 @@ export class Hud extends View {
       case 'boss': if (this.shown !== e.id) this.titles.bossCard(e.type, 2, !!s && s.wave === s.waves); this.shown = e.id; break;
       case 'lamp': this.lampT = s?.time ?? 0; if (s && s.phase === 'wave' && s.lampHp <= s.lampMaxHp * 0.3) this.slips.text('lamp', 'lamp', t(S.hud.lampLow), 2.6, 'bad'); break;
       case 'lampup': this.titles.show(t(S.lamp.done), mine(e.by) || !who(e.by) ? '' : who(e.by), 'clear', 1700); this.hints.used('lampup'); break;
+      case 'ember': this.titles.show(t(S.lamp.ember), t(S.lamp.emberSub), 'warn', 2600); break;
       case 'flare': this.titles.show(t(S.lamp.flare), t(S.lamp.flareSub), 'warn', 2600); break;
       case 'mechwarn': { const d = this.o.def.mechs[e.index]; if (d?.kind === 'periodic') this.explain(d); break; }
       case 'spawn': this.met(e.type); break;

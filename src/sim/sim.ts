@@ -6,7 +6,7 @@ import { CHARM_IDS, CHARMS, charmFits, EVO_ROUND, rarityOdds } from '@/content/c
 import { ENEMIES } from '@/content/enemies';
 import { tuneOf } from '@/content/rosters';
 import { company, RULES, starsFor, earlyBonus } from '@/content/rules';
-import { LAMP_STEPS, lampCost } from '@/content/lamp';
+import { EMBER, LAMP_STEPS, lampCost } from '@/content/lamp';
 import { boxIncome, sellValue, towerCost, TOWERS, upgradeCost } from '@/content/towers';
 import { clamp, clamp01 } from '@/core/math';
 import type { LevelDef, MechShape } from '@/levels/types';
@@ -178,7 +178,7 @@ export class Sim {
   private startWave(): void {
     const s = this.state, w = this.w; if (!this.plan) this.prepare(); const p = this.plan!; const early = earlyBonus(s); if (early > 0) { s.gold += early; s.goldEarned += early; s.stats.early++; s.score += early * 5; w.emit({ e: 'pickup', kind: 'bigcoin', x: w.heroes[0]?.h.x ?? 0, z: w.heroes[0]?.h.z ?? 0, value: early, by: -1 }); }
     w.hpMul = p.hp; w.pay = p.pay; w.shell = shellAt(s.wave, this.def.waveCount); w.biteMul = w.diff.bite * (0.85 + 0.045 * Math.min(s.wave, 30)) * (1 + 0.03 * (this.def.roster.threat - 1)); this.queue = [...this.coming]; this.gates.plan(this.queue);
-    s.canCall = false; s.waveSize = this.queue.length + w.mobs.length; s.waveLeft = s.waveSize; this.waveT = 0; this.lampAtStart = s.stats.lampDmg; s.buildT = 0; s.ready = s.ready.map(() => false); this.waited = s.mechs.map(() => 0); this.setPhase('wave'); w.emit({ e: 'wave', wave: s.wave, boss: p.boss });
+    s.canCall = false; s.waveSize = this.queue.length + w.mobs.length; s.waveLeft = s.waveSize; this.waveT = 0; this.lampAtStart = s.stats.lampDmg; s.buildT = 0; s.ready = s.ready.map(() => false); this.waited = s.mechs.map(() => 0); s.lamp.holds = s.mode !== 'endless' && s.lampHp > s.lampMaxHp * EMBER.from && !this.queue.some((q) => ENEMIES[q.enemy].cost >= EMBER.big); this.setPhase('wave'); w.emit({ e: 'wave', wave: s.wave, boss: p.boss });
   }
   private toBuild(t: number): void { const s = this.state; this.caughtUp = false; s.buildT = t; s.waveLeft = 0; s.bossId = 0; s.canCall = false; if (s.phase !== 'build') this.setPhase('build'); this.planKey = ''; this.prepare(); }
   private clock(): void {

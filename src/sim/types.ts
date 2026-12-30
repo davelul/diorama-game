@@ -141,7 +141,7 @@ export interface Mech { id: string; /** a periodic one that is ready and only wa
 export interface PlotState { want: TowerId | ''; branch: Branch; /** true when `want` upgrades the standing tower */ up: boolean; poured: number; cost: number }
 
 /** The Lamp as something to improve. Stand at it (`Hero.nearLamp`) and pour, or send `{ t: 'lamp' }`. Names, words and numbers of the steps: content/lamp.ts. */
-export interface LampState { level: number /* 0..3 */; poured: number; cost: number /* of the next step, 0 = finished */; r: number /* reach of the light that dazzles and burns, 0 = plain light */; spare: boolean /* step 3: it will flare up once instead of going out */ }
+export interface LampState { level: number /* 0..3 */; poured: number; cost: number /* of the next step, 0 = finished */; r: number /* reach of the light that dazzles and burns, 0 = plain light */; spare: boolean /* step 3: it will flare up once instead of going out */; /** in good health when this wave began, and nobody big in it: the Lamp may come down to an ember, but not go out, before the wave is over */ holds?: boolean }
 /** One per road, then one per air route: gates[def.paths.length + i]. What is about to come out of it. */
 export interface Gate { next: EnemyId | ''; eta: number /* seconds until it steps into the light, -1 = nothing more this wave */; left: number /* still to come out of here this wave */; boss: boolean }
 
@@ -232,6 +232,7 @@ export type SimEvent =
   | { e: 'income'; tower: number; value: number }
   | { e: 'lamp'; dmg: number; x: number; z: number }
   | { e: 'lampup'; level: number; by: number }
+  | { e: 'ember'; x: number; z: number }                                               // out of health in a wave that cannot put it out (LampState.holds): it glows on until the wave is over
   | { e: 'flare'; x: number; z: number; r: number }                                    // the spare flame: instead of going out the Lamp blazes up once
   | { e: 'wave'; wave: number; boss: EnemyId | null }
   | { e: 'waveclear'; wave: number; bonus: number; perfect: boolean }

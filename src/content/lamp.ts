@@ -19,6 +19,8 @@ export const LAMP_STEPS: readonly LampStep[] = [
 ];
 /** After the flare: health left, seconds of stun, units thrown back. */
 export const LAMP_FLARE = { hp: 0.3, r: 14, stun: 2.5, knock: 6 };
+/** No defeat out of the blue: a Lamp with more than `from` of its health when an ordinary wave begins cannot go out in that wave; it stops at `hp` and glows. Waves with somebody big in them (that much wave-composer money apiece) keep no such promise. */
+export const EMBER = { from: 0.6, hp: 1, big: 12 };
 /** How close a hero must be. Lamps on towers and rocks add the distance to the nearest spot one can stand on. */
 export const LAMP_REACH = 3.2;
 /** Price of the next step for this team right now; 0 when finished. */

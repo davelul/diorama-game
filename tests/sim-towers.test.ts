@@ -38,7 +38,7 @@ describe('leyden', () => {
   it('the static field stuns all around', () => { const r = rig(); r.tower(1, 'leyden', 4, 'b'); const l = [28, 30, 32].map((s) => r.dummy('beetle', s)); let n = 0; r.run(3, () => { n = Math.max(n, l.filter((m) => m.e.flags & EF.STUNNED).length); }); expect(n).toBe(3); });
 });
 describe('lavender', () => {
-  it('smoke goes through shells, strongest dose only', () => { const r = rig(); r.tower(1, 'lavender'); r.tower(5, 'lavender'); const m = r.dummy('stag', 32); r.run(6); expect(lost(m)).toBeGreaterThan(25); expect(lost(m)).toBeLessThan(9 * 6 * 1.1); });
+  it('smoke goes through shells, strongest dose only', () => { const r = rig(); r.tower(1, 'lavender'); r.tower(5, 'lavender'); const m = r.dummy('stag', 32); r.run(6); expect(lost(m)).toBeGreaterThan(25); expect(lost(m)).toBeLessThan(TOWERS.lavender.levels[0].dps! * 6 * 1.1); });
   it('mothballs mind wings; drowsy smoke sends them back', () => { const r = rig(); r.tower(1, 'lavender', 4, 'a'); const m = r.dummy('moth', 30); r.run(5); expect(lost(m)).toBeGreaterThan(250); const q = rig(); q.tower(1, 'lavender', 4, 'b'); const b = q.spawn('beetle', 27, { hp: 1000 }); let back = false, prev = b.e.s; q.run(8, () => { back ||= b.e.s < prev - 0.01 && !!(b.e.flags & EF.CONFUSED); prev = b.e.s; }); expect(back).toBe(true); });
 });
 describe('toybox', () => {

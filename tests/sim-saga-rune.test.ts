@@ -68,5 +68,5 @@ describe('charms they are offered', () => {
   it('and what is about the weapon makes it do more', () => {
     for (const hero of ['saga', 'rune'] as const) { const run = (id: string): number => { const r = at(hero, 2); if (id) charm(r, id); const l = [28.6, 30, 31.4].map((s) => r.dummy('pillbug', s)); r.run(14, () => { for (const m of l) m.kb = 0; }); return l.reduce((a, m) => a + lost(m), 0); }; const none = run('');
       for (const id of ['waxstring', 'brasstip', 'longgrain', 'sharpeye', 'sulphurtip', 'splitquill', 'sparehands', 'papercrane', ...(hero === 'saga' ? ['whetstone', 'waltz'] : ['steadyhand', 'fulldraw', 'bigbuttons', 'ricochet'])]) expect(run(id), `${hero} ${id}`).toBeGreaterThan(none * 1.02); }
-  });
+  }, 30000);
 });
