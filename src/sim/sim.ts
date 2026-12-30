@@ -178,7 +178,7 @@ export class Sim {
   private startWave(): void {
     const s = this.state, w = this.w; if (!this.plan) this.prepare(); const p = this.plan!; const early = earlyBonus(s); if (early > 0) { s.gold += early; s.goldEarned += early; s.stats.early++; s.score += early * 5; w.emit({ e: 'pickup', kind: 'bigcoin', x: w.heroes[0]?.h.x ?? 0, z: w.heroes[0]?.h.z ?? 0, value: early, by: -1 }); }
     w.hpMul = p.hp; w.pay = p.pay; w.shell = shellAt(s.wave, this.def.waveCount); w.biteMul = w.diff.bite * (0.85 + 0.045 * Math.min(s.wave, 30)) * (1 + 0.03 * (this.def.roster.threat - 1)); this.queue = [...this.coming]; this.gates.plan(this.queue);
-    s.canCall = false; s.waveSize = this.queue.length + w.mobs.length; s.waveLeft = s.waveSize; this.waveT = 0; this.lampAtStart = s.stats.lampDmg; s.buildT = 0; s.ready = s.ready.map(() => false); this.waited = s.mechs.map(() => 0); s.lamp.holds = s.mode !== 'endless' && s.lampHp > s.lampMaxHp * EMBER.from && !this.queue.some((q) => ENEMIES[q.enemy].cost >= EMBER.big); s.lamp.ember = 0; this.setPhase('wave'); w.emit({ e: 'wave', wave: s.wave, boss: p.boss });
+    s.canCall = false; s.waveSize = this.queue.length + w.mobs.length; s.waveLeft = s.waveSize; this.waveT = 0; this.lampAtStart = s.stats.lampDmg; s.buildT = 0; s.ready = s.ready.map(() => false); this.waited = s.mechs.map(() => 0); s.lamp.holds = s.mode !== 'endless' && s.lampHp > s.lampMaxHp * EMBER.from && !this.queue.some((q) => ENEMIES[q.enemy].boss); s.lamp.ember = 0; this.setPhase('wave'); w.emit({ e: 'wave', wave: s.wave, boss: p.boss });
   }
   private toBuild(t: number): void { const s = this.state; this.caughtUp = false; s.buildT = t; s.waveLeft = 0; s.bossId = 0; s.canCall = false; if (s.phase !== 'build') this.setPhase('build'); this.planKey = ''; this.prepare(); }
   private clock(): void {
@@ -205,7 +205,7 @@ export class Sim {
   /** `call`: the next wave is wanted while the last few of this one are still walking. */
   private waveClear(call = false): void {
     const s = this.state, w = this.w, W = s.wave; const perfect = s.stats.lampDmg <= this.lampAtStart + 1e-6; if (perfect) s.stats.perfect++;
-    const bonus = Math.round((RULES.clearBase + RULES.clearPer * Math.min(W, 20) + (perfect ? RULES.perfect + w.team.stakes : 0)) * (w.team.stakes > 0 && !perfect ? 0 : 1) * w.diff.gold * (1 + 0.25 * (this.active().length - 1))); s.gold += bonus; s.goldEarned += bonus; s.score += (40 * W + (perfect ? 100 : 0)) * w.diff.score; w.emit({ e: 'waveclear', wave: W, bonus, perfect });
+    const bonus = Math.round((RULES.clearBase + RULES.clearPer * Math.min(W, 20) + (perfect ? RULES.perfect + w.team.stakes : 0)) * (w.team.stakes > 0 && !perfect ? 0 : 1) * w.diff.gold * (1 + 0.25 * (this.active().length - 1))); s.gold += bonus; s.goldEarned += bonus; s.score += (40 * W + (perfect ? 100 : 0)) * w.diff.score; if (s.lamp.ember) mendLamp(w, s.lampMaxHp * EMBER.back - s.lampHp); w.emit({ e: 'waveclear', wave: W, bonus, perfect });
     for (const { tower, value } of boxIncome(s)) { s.gold += value; s.goldEarned += value; w.emit({ e: 'income', tower: tower.id, value }); }
     mendLamp(w, w.team.lampHeal);
     for (const t of w.towers) if (t.t.type === 'pins') t.t.hp = t.t.maxHp; if (!call) for (const z of w.zones) if (z.z.dur < 1e5) z.z.dur = Math.min(z.z.dur, z.z.t + 1.5); w.dimT = -1; s.lampShield = 0;

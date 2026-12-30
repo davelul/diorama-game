@@ -23,7 +23,7 @@ Code is the source of truth: numbers and words in `src/content/*`, behaviour in 
   |---|---|---|---|---|---|
   | 1 | 1 × | 1 × | 1 × | 100 % |  |
   | 2 | 1.5 × | 1.95 × | 1.9 × | 100 % |  |
-  | 3 | 2.5 × | 2.6 × | 3 × | 81 % | two gates at once, 1 thief |
+  | 3 | 2.5 × | 2.82 × | 3.2 × | 81 % | two gates at once, 1 thief |
   | 4 | 3.5 × | 4 × | 4.5 × | 72 % | two gates at once, 3 thieves |
 
   From three on, half of every larger group comes through the next gate at the same moment, and thieves come along from the third wave (from the aurora on, where the cabinet introduces them). On a diorama with a single road, the cove, no second gate can open: pests there have 1.18 × the health of the table instead.
@@ -42,9 +42,11 @@ Whoever joins during a run (or comes back) gets the picks the others have had, a
 `state.day` moves with wave progress and never jumps: 0 morning · 0.25 noon · 0.45 golden hour · 0.55 dusk · 0.7+ night · 0.89 deepest, at the boss · then dawn, reaching 1 about six seconds after victory. Nightcap works from 0.52. Burning Glasses follow `daylight(day)`, except in the light of an improved Lamp.
 
 ## 2. The Lamp
-Health 100. Pests that get there *stay and chew* every 1.5 s until felled, so a leak is an emergency, not a fait accompli.
+Health 100. Pests that get there *stay and chew* every 1.5 s until felled (bosses have manners of their own, below), so a leak is an emergency, not a fait accompli.
 
-**No defeat out of the blue.** A Lamp with more than 60 % of its health when a wave begins, and nobody big in that wave (a boss, a stag beetle), does not go straight out (`lamp.holds`, `EMBER` in `content/lamp.ts`): it comes down to an ember of one health, says so (event `ember`), and glows for 45 seconds or until the wave is over. Not in Endless.
+**No defeat out of the blue.** A Lamp with more than 60 % of its health when a wave begins, and no boss in that wave, does not go out in it (`lamp.holds`, `EMBER` in `content/lamp.ts`): it comes down to an ember of one health and says so (event `ember`). From then on whatever bites the glowing glass burns up on it, and pays nothing. When the wave is over the Lamp is back at a quarter of its health; the next wave keeps no such promise. Not in Endless.
+
+**Bosses do not chew.** One that reaches the Lamp gapes for 2.4 seconds (act `roar`, a `tell` on the floor, event `jaws`), takes one bite, is dazzled and walks 18 units back along the road, past the towers, before it tries again (`JAWS`). A bite is 30 % of the Lamp's full health, never more than a third, less on Calm and when several bosses came: three or four visits, and time between them. Stunned or frozen, it waits with its mouth open. Two waves before a boss a card says who is coming and what to have ready (`BOSS_TIP`, `bossIn` in `content/advise.ts`).
 
 Three steps, paid in coins, bought by standing at the Lamp (`hero.nearLamp`; pour, or `{t:'lamp'}`), `content/lamp.ts`:
 
@@ -126,7 +128,7 @@ Three levels, then one of two branches. `describeTower()` gives the rows for a c
 Statuses: slows take the strongest; burn stacks three times; poison is the strongest only; hard control fades with repetition (×0.62 each time, reset after 6 s) and bosses take 30 % of it.
 
 ## 7. Waves
-`composeWave(roster, …)` gives each wave a character: mixed, rush, column, armour, air, hunt, siege, debut (a new pest is introduced with a wave of its own), mini-boss, boss. A plain breather follows the mini-boss. Each wave has a **main road** that takes about half of it, and the next wave has another: something to look at the preview for, and no corner of a diorama that never sees a pest. Slow pests set out first. The third wave always holds a fine specimen. Rosters, wave counts, starting purse and tuning sit together in `src/content/rosters.ts`; put **`...CAMPAIGN.<id>`** in the def and balance changes reach it by themselves. `tune` is pest health on this layout; what lies above 1.5 turns into *more* pests instead (each paying less), so that a long road means a crowd and not a sponge.
+`composeWave(roster, …)` gives each wave a character: mixed, rush, column, armour, air, hunt, siege, debut (a new pest is introduced with a wave of its own), mini-boss, boss. A plain breather follows the mini-boss. Each wave has a **main road** that takes about half of it, and the next wave has another: something to look at the preview for, and no corner of a diorama that never sees a pest. Slow pests set out first. The third wave always holds a fine specimen. Rosters, wave counts, starting purse and tuning sit together in `src/content/rosters.ts`; put **`...CAMPAIGN.<id>`** in the def and balance changes reach it by themselves. `tune` is pest health on this layout; what lies above 1.5 turns into *more* pests instead (each paying less), so that a long road means a crowd and not a sponge. The boss itself is not the exam: its health leaves out the growth per wave, the last wave brings half the usual company, and the waves before it carry their share of the evening (`WAVE.hp2`).
 
 ## 8. Laying out a diorama
 The balance assumes:
@@ -169,7 +171,7 @@ Bots play whole runs in worker threads by the same rules as everyone. `*` marks 
 | Proper, back with the perks of somebody who has earned them | 75–80 % | |
 | Infestation, everything unlocked | 25–35 % | under 10 % |
 
-Also: the worse half of the plots costs at least 25 points · a board without the towers unlocked so far clearly struggles from the third diorama on · no figure more than 12 points from the middle · teams of two to four within 10 points of one alone · no Lamp goes from good health to nothing in a wave without somebody big in it. **Run `--fit --write` again after a layout changes** (it aims at 75 % in the cove and 58 % after), and judge the result on evenings the fit has not seen (`--from 201`).
+Also: the worse half of the plots costs at least 25 points · a board without the towers unlocked so far clearly struggles from the third diorama on · no figure more than 12 points from the middle · teams of two to four within 10 points of one alone · no Lamp goes from good health to nothing in a wave without a boss in it, and at most 45 % of all losses fall to the last boss. **Run `--fit --write` again after a layout changes** (it aims at 75 % in the cove and 58 % after), and judge the result on evenings the fit has not seen (`--from 201`).
 
 ### How it stands
 Real layouts, all six figures, evenings no fit has seen. In brackets: before the third round, with the four old figures. 24 runs a cell on Proper (one run is 4 points, chance alone moves a cell by 10), 12 on Calm and Infestation (14). After this table the aurora, the workshop, Saga, Rune and Tinn were each moved by 2 to 7 per cent more towards the middle, the cove on Infestation made 7 per cent tougher and Calm 1 per cent; the table has not been run again since.

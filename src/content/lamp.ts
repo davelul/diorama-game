@@ -19,8 +19,10 @@ export const LAMP_STEPS: readonly LampStep[] = [
 ];
 /** After the flare: health left, seconds of stun, units thrown back. */
 export const LAMP_FLARE = { hp: 0.3, r: 14, stun: 2.5, knock: 6 };
-/** No defeat out of the blue: a Lamp with more than `from` of its health when an ordinary wave begins does not go straight out in that wave; it stops at `hp` and glows for `dur` seconds, time enough to clear the pests away from it. Waves with somebody big in them (that much wave-composer money apiece) keep no such promise. */
-export const EMBER = { from: 0.6, hp: 1, dur: 45, big: 12 };
+/** No defeat out of the blue: a Lamp with more than `from` of its health when a wave without a boss begins does not go out in that wave. It stops at `hp`, and whatever bites the glowing glass burns up on it (and pays nothing); when the wave is over it is back at `back` of its health. The next wave keeps no such promise. */
+export const EMBER = { from: 0.6, hp: 1, back: 0.25 };
+/** A boss at the Lamp: `warn` seconds of gaping, then one bite of `share` of the Lamp's full health (less when several came, times the difficulty, never more than `most`), then it is dazzled and walks `back` units the wrong way, `pace` times as fast as it came, before it tries again. */
+export const JAWS = { warn: 2.4, share: 0.3, most: 1 / 3, back: 18, pace: 2.4 };
 /** How close a hero must be. Lamps on towers and rocks add the distance to the nearest spot one can stand on. */
 export const LAMP_REACH = 3.2;
 /** Price of the next step for this team right now; 0 when finished. */

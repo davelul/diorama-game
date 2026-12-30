@@ -14,8 +14,8 @@ export interface ComposeOpts { paths?: number; airPaths?: number; mods?: Mutator
 /** Tuning. `budget` is measured in beetles. */
 /** Beyond this a diorama's `tune` is met with more pests instead of tougher ones: nobody likes sponges. */
 export const TUNE_HP = 1.5;
-export const WAVE = { budget: 9, growth: 1.185, hp1: 0.15, hp2: 0.018, threatCount: 0.03, threatHp: 0.07, shell: 0.08, lateCount: 1.045, lateHp: 1.13, span: 11, spanPer: 1.75, spanMax: 34 };
-const THEME_SIZE: Record<WaveTheme, number> = { mixed: 1, rush: 0.95, column: 1.05, armour: 1.05, air: 0.9, hunt: 0.95, siege: 1, debut: 0.85, miniboss: 0.72, boss: 0.62 };
+export const WAVE = { budget: 9, growth: 1.185, hp1: 0.15, hp2: 0.034, threatCount: 0.03, threatHp: 0.07, shell: 0.08, lateCount: 1.045, lateHp: 1.13, span: 11, spanPer: 1.75, spanMax: 34 };
+const THEME_SIZE: Record<WaveTheme, number> = { mixed: 1, rush: 0.95, column: 1.05, armour: 1.05, air: 0.9, hunt: 0.95, siege: 1, debut: 0.85, miniboss: 0.72, boss: 0.5 };
 
 /** Armour of a pest in wave w, as a multiple of what its card says: shells grow with everything else, or by the last waves nobody would notice them. */
 export const shellAt = (w: number, waveCount: number): number => 1 + WAVE.shell * (Math.min(w, waveCount + 10) - 1) * (12 / Math.max(6, waveCount));
@@ -50,7 +50,7 @@ export function composeWave(roster: Roster, w: number, waveCount: number, diffic
   const eliteOdds = w < 3 ? 0 : Math.min(0.6, (D.elite + mods.elite) * (0.6 + w * 0.07));
   /** `share` of the budget as one group */
   const add = (enemy: EnemyId, share: number, at: number, every: number, k: number, min = 1): void => {
-    const d = ENEMIES[enemy]; /** a stag beetle is an event by itself: never two at a time just because small pests come in pairs */ const n = Math.max(d.cost >= 8 ? 1 : min, Math.round((budget * share) / d.cost)); const g: WaveGroup = { enemy, count: Math.min(n, 60), every: Math.max(0.16, Math.min(every, (span * 1.1) / Math.max(1, n))), at, path: d.alt > 0 ? sky(k) : road(k) };
+    const d = ENEMIES[enemy]; /** a stag beetle is an event by itself: never two at a time just because small pests come in pairs */ const n = d.cost >= 8 && theme === 'debut' ? 1 : Math.max(d.cost >= 8 ? 1 : min, Math.round((budget * share) / d.cost)); const g: WaveGroup = { enemy, count: Math.min(n, 60), every: Math.max(0.16, Math.min(every, (span * 1.1) / Math.max(1, n))), at, path: d.alt > 0 ? sky(k) : road(k) };
     if (!d.boss && !d.tags.includes('minion') && r.chance(eliteOdds) && !(d.cost >= 8 && theme === 'debut')) g.elite = 1 + (w > 9 && r.chance(0.4) ? 1 : 0); groups.push(g);
     // a team gets half of every larger group through the next gate at the same moment: nobody can hold both alone
     const gates = d.alt > 0 ? nA : nP; if (team.split && w > 1 && gates > 1 && g.count > 3) { const n2 = g.count >> 1; g.count -= n2; g.every = Math.max(0.16, Math.min(every, (span * 1.1) / g.count)); groups.push({ enemy, count: n2, every: g.every, at, path: (g.path + 1) % gates }); }
@@ -67,12 +67,12 @@ export function composeWave(roster: Roster, w: number, waveCount: number, diffic
     case 'hunt': { const l = has('hunter'); for (let i = 0; i < beats; i++) add(pickW(l), 0.48 / beats, i * beat + 1, 0.7, i); escort(0.52, 0, Math.max(2, beats - 1)); break; }
     case 'siege': { const l = has('siege', 'support'); add(pickW(l), 0.3, 1.5, 1.8, 0); add(pickW(l), 0.2, span * 0.5, 1.8, 1); escort(0.5, 0, Math.max(2, beats - 1)); break; }
     case 'debut': { const e = debut[r.int(0, debut.length - 1)].enemy; add(e, 0.3, 0, ENEMIES[e].cost < 0.8 ? 0.35 : 1.3, 0, 2); for (const x of debut) if (x.enemy !== e) add(x.enemy, 0.3, beat, 1, 1); add(e, 0.25, span * 0.55, ENEMIES[e].cost < 0.8 ? 0.3 : 1, 1, 2); escort(debut.length > 1 ? 0.2 : 0.45, beat * 0.7, 2); break; }
-    case 'miniboss': { const m = roster.miniboss, /** walks so slowly that it would be left alone on the road at the end: it opens the wave, and the rest of its company comes later */ slow = !ENEMIES[m.enemy].boss && ENEMIES[m.enemy].speed < 1.5; escort(0.5, 0, 2); big(m.enemy, m.count ?? 1, slow ? 0.5 : 5, 0.48); for (const x of m.with ?? []) big(x.enemy, x.count, 9, 0.48); if (slow) escort(0.5, span * 0.9, beats + 1); else escort(0.5, beat, Math.max(2, beats - 1)); break; }
-    case 'boss': { const m = roster.boss; escort(0.35, 0, 2); big(m.enemy, m.count ?? 1, 7, 1); for (const x of m.with ?? []) big(x.enemy, x.count, 16, 0.7); escort(0.65, beat, beats + 1); break; }
+    case 'miniboss': { const m = roster.miniboss, /** walks so slowly that it would be left alone on the road at the end: it opens the wave, and the rest of its company comes later */ slow = !ENEMIES[m.enemy].boss && ENEMIES[m.enemy].speed < 1.5; escort(0.5, 0, 2); big(m.enemy, m.count ?? 1, slow ? 0.5 : 5, 0.44); for (const x of m.with ?? []) big(x.enemy, x.count, 9, 0.44); if (slow) escort(0.5, span * 0.9, beats + 1); else escort(0.5, beat, Math.max(2, beats - 1)); break; }
+    case 'boss': { const m = roster.boss; escort(0.35, 0, 2); big(m.enemy, m.count ?? 1, 7, 0.78); for (const x of m.with ?? []) big(x.enemy, x.count, 16, 0.55); escort(0.65, beat, beats + 1); break; }
   }
   function big(enemy: EnemyId, count: number, at: number, asMini: number): void {
     const n = isBoss(enemy) ? count + (lap > 1 ? 1 : 0) : Math.round(count * (1 + 0.35 * (players - 1)));
-    const hp = isBoss(enemy) ? asMini * Math.pow(n, -0.35) * (team.boss / team.hp) * Math.pow(1.25, lap) * crowd / bossDiscount(w, waveCount) : ENEMIES[enemy].cost >= 8 ? 0.7 : 1;
+    const hp = isBoss(enemy) ? asMini * Math.pow(n, -0.35) * (team.boss / team.hp) * Math.pow(1.25, lap) * crowd / bossDiscount(w, waveCount) : ENEMIES[enemy].cost >= 8 ? 0.62 : 1;
     for (let i = 0; i < n; i++) groups.push({ enemy, count: 1, every: 1, at: at + i * (isBoss(enemy) ? 11 : 2.6), path: isFlyer(enemy) ? sky(i) : road(i), hp, elite: isBoss(enemy) ? 0 : i === 0 ? 1 : 0 });
   }
   if (mods.moths > 0) { const n = Math.max(2, Math.round((budget * mods.moths) / ENEMIES.moth.cost)); groups.push({ enemy: 'moth', count: n, every: 0.6, at: span * 0.3, path: sky(1) }); }

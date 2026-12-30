@@ -4,7 +4,8 @@ import { hurtSoldier } from './soldiers';
 import { slide } from './move';
 import { damageBarricade, jamTower, releaseTower } from './towers';
 import { bossThink } from './bosses';
-import { hurtLamp } from './lamp';
+import { JAWS } from '@/content/lamp';
+import { hurtLamp, jaws } from './lamp';
 import { GATE_GRACE } from './path';
 import { EF, SEG, TICK, type Mob, type TowerX, type World } from './world';
 
@@ -34,13 +35,14 @@ export function updateMobs(w: World): void {
     if (m.dazzleT > t) flags |= EF.DAZZLED; if (m.inkT > t) flags |= EF.INKED; if (m.bag > 0) flags |= EF.LOADED; if (m.hurry > 1.05) flags |= EF.HURRY;
     let speed = out ? 0 : m.base * mul * m.haste * m.hurry; const brisk = m.path.brisk; if (brisk && !m.boss && m.mode === 'road' && !conf && e.s < brisk.to) speed *= 1 + (brisk.mul - 1) * Math.min(1, (brisk.to - e.s) / 6);
     if (m.inside || m.fresh) speed = m.inside ? Math.max(speed, Math.min(2.2, m.base * 1.6) * m.haste) : e.act === 'roar' ? 0 : speed;   // nobody dawdles in the doorway
+    else if (m.turn > 0) speed = out ? 0 : m.base * JAWS.pace * Math.max(0.5, mul);
     else if (m.boss) { if (!out) speed = bossThink(w, m, speed); }
     else if (!out) speed = think(w, m, speed, mul);
     if (m.dead) continue;
     // knockback and pushes walk the pest backwards
     let back = m.push; m.push = 0; if (m.kb > 0) { const k = Math.min(m.kb, Math.max(3, m.kb * 7) * TICK); m.kb -= k; if (m.kb < 0.02) m.kb = 0; back += k / TICK; }
     const x0 = e.x, z0 = e.z; const v = speed - back;
-    if (m.mode === 'road') roadStep(w, m, v, conf); else if (m.mode === 'flee') fleeStep(w, m, speed, back); else if (m.mode === 'lamp') { if (back > 0.5) { m.mode = 'road'; roadStep(w, m, -back, false); } else lampStep(w, m, out); } else freeStep(w, m, speed, back);
+    if (m.turn > 0) turnStep(w, m, speed + back); else if (m.mode === 'road') roadStep(w, m, v, conf); else if (m.mode === 'flee') fleeStep(w, m, speed, back); else if (m.mode === 'lamp') { if (back > 0.5) { m.mode = 'road'; roadStep(w, m, -back, false); } else lampStep(w, m, out); } else freeStep(w, m, speed, back);
     if (m.dead) continue;
     if (m.held && (m.held.hp <= 0 || m.mode !== 'road')) m.held = null; if (m.held) { flags |= EF.ATTACKING; if (!out && m.atk <= 0) { m.atk = 0.95; hurtSoldier(w, m.held, m.bite, m); } }
     if (m.block >= 0 || m.mode === 'lamp' || e.act === 'jam') flags |= EF.ATTACKING;
@@ -89,7 +91,7 @@ function roadStep(w: World, m: Mob, v: number, conf: boolean): void {
   if (!m.air && m.burrow <= 0 && v >= 0) for (const b of w.towers) { // barricades
     if (b.t.type !== 'pins') continue; for (const k of b.blocks) { if (k.path !== e.path) continue; const stop = k.s - 0.55 - m.r; if (e.s <= stop + 0.7 && s >= stop) { s = Math.max(e.s, Math.min(s, stop)); if (s >= stop - 0.05) { m.block = b.t.id; atBarricade(w, m, b); } } }
   }
-  if (s >= L - 1.2 - m.tie * 1.6 && v > 0) { m.mode = 'lamp'; m.atk = 0.7; w.state.stats.leaked++; m.burrow = 0; m.roll = 0; }
+  if (s >= L - 1.2 - m.tie * 1.6 && v > 0) { m.mode = 'lamp'; m.atk = 0.7; if (!m.fed) w.state.stats.leaked++; m.burrow = 0; m.roll = 0; }
   e.s = Math.min(L, s); e.lane += clamp(clamp(m.laneT, -lim, lim) - e.lane, -1.1 * TICK, 1.1 * TICK);
   const p = m.path.at(e.s, e.lane, ps); e.x = p.x; e.z = p.z; const want = Math.atan2(p.tx, p.tz) + (conf && v < 0 ? Math.PI : 0); e.dir = wrapAngle(lerpAngle(e.dir, want, Math.min(1, TICK * 9)));
 }
@@ -107,7 +109,18 @@ function lampStep(w: World, m: Mob, out: boolean): void {
   if (m.d.id === 'earwig' && s.gold >= 1) {   // the purse stands beside the Lamp
     const k = Math.min(s.gold, Math.round(THIEF.purse + s.gold * THIEF.share), THIEF.cap); s.gold -= k; m.bag += k; w.act(m, 'steal', 0.5); w.emit({ e: 'steal', id: e.id, x: e.x, z: e.z, value: k }); goHome(w, m); return;
   }
+  if (m.boss) {   // one large bite at a time, and everybody can see it coming
+    if (!m.gnaw) { m.gnaw = w.time + JAWS.warn; m.ab = Math.max(m.ab, JAWS.warn + 1); m.ab2 = Math.max(m.ab2, JAWS.warn + 1); w.act(m, 'roar', JAWS.warn); w.emit({ e: 'tell', id: e.id, x: lx, z: lz, r: 2.6, dir: 0, len: 0, dur: JAWS.warn, towers: [] }); w.emit({ e: 'jaws', id: e.id, type: e.type, x: lx, z: lz, dur: JAWS.warn }); }
+    else if (w.time >= m.gnaw) { const v = jaws(w); m.gnaw = 0; m.fed++; w.act(m, 'eat', 0.5); s.stats.lampBy[e.type] = (s.stats.lampBy[e.type] ?? 0) + v; hurtLamp(w, v, e.x, e.z); m.turn = JAWS.back; m.mode = 'road'; m.kb = 0; }
+    return;
+  }
   m.atk = LAMP_BITE; if (e.act !== 'chew') w.act(m, 'chew', 1e4); s.stats.lampBy[e.type] = (s.stats.lampBy[e.type] ?? 0) + m.lamp; hurtLamp(w, m.lamp, e.x, e.z);
+  if (s.lamp.ember) { m.bounty = 0; w.damage(m, (e.hp + e.shield) * 2 + 1, 'beam', -1, 99); }   // the glass is glowing hot
+}
+/** A boss with the light in its eyes: back along the road, past the towers, and round again. */
+function turnStep(w: World, m: Mob, v: number): void {
+  const e = m.e, x0 = e.x, z0 = e.z; m.turn = e.s <= m.path.gate + m.r + 1 ? 0 : Math.max(0, m.turn - v * TICK); roadStep(w, m, -v, true); if (!m.air) return;
+  const dx = e.x - x0, dz = e.z - z0, d = Math.hypot(dx, dz), lim = m.base * JAWS.pace * 1.8 * TICK; if (d > lim) { e.x = x0 + (dx * lim) / d; e.z = z0 + (dz * lim) / d; }
 }
 /** Turn around with the loot. Takes the road with the closest gate if several run side by side here. */
 function goHome(w: World, m: Mob): void {

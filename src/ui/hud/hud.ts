@@ -9,7 +9,7 @@ import type { L } from '@/core/i18n';
 import type { Branch, Command, Enemy, EnemyId, GameState, SimEvent } from '@/sim/types';
 import { EF } from '@/sim/types';
 import type { LevelDef } from '@/levels/types';
-import { ENEMIES, HEROES, TOWERS, lampCost } from '@/content';
+import { bossIn, ENEMIES, HEROES, TOWERS, lampCost } from '@/content';
 import type { Action, InputManager } from '@/core/input';
 import type { Store } from '../store';
 import { CountUp, View, h, q, reducedMotion, replay, setClass, setHidden, setHtml, setText, setVar, t } from '../dom';
@@ -102,12 +102,13 @@ export class Hud extends View {
     const s = this.s, mine = (slot: number): boolean => slot === this.slot, who = (slot: number): string => { const x = s?.heroes[slot]; return x ? x.name || t(HEROES[x.hero].name) : ''; }, tower = (id: number): string => { const w = s?.towers.find((x) => x.id === id); return w ? t(TOWERS[w.type].name) : ''; };
     switch (e.e) {
       case 'wave': { const w = S.waves as unknown as Record<string, L>, line = e.boss ? t(S.titles.coming, { name: t(ENEMIES[e.boss].name) }) : s && e.wave === s.waves - 1 ? t(S.waves.nearly) : w[e.wave] ? t(w[e.wave]) : t(S.waves.more[e.wave % S.waves.more.length]); this.titles.show(t(S.common.waveN, { n: e.wave }), line, e.boss ? 'warn' : 'wave'); this.named = e.boss; break; }
-      case 'waveclear': this.titles.show(t(S.hud.clear, { n: e.wave }), [e.perfect ? t(S.hud.perfect) : '', e.bonus ? t(S.hud.clearBonus, { n: e.bonus }) : ''].filter(Boolean).join(' · '), 'clear', 1900); break;
+      case 'waveclear': this.titles.show(t(S.hud.clear, { n: e.wave }), [e.perfect ? t(S.hud.perfect) : '', e.bonus ? t(S.hud.clearBonus, { n: e.bonus }) : ''].filter(Boolean).join(' · '), 'clear', 1900); if (s && s.mode !== 'endless') { const b = bossIn(this.o.def.roster, s.waves, e.wave + 2); if (b) this.slips.omen(b); } break;
       case 'entrance': this.titles.bossCard(e.type, e.dur, !!s && s.wave === s.waves); this.shown = e.id; this.o.store.once('enemy:' + e.type); break;
       case 'boss': if (this.shown !== e.id) this.titles.bossCard(e.type, 2, !!s && s.wave === s.waves); this.shown = e.id; break;
       case 'lamp': this.lampT = s?.time ?? 0; if (s && s.phase === 'wave' && s.lampHp <= s.lampMaxHp * 0.3) this.slips.text('lamp', 'lamp', t(S.hud.lampLow), 2.6, 'bad'); break;
       case 'lampup': this.titles.show(t(S.lamp.done), mine(e.by) || !who(e.by) ? '' : who(e.by), 'clear', 1700); this.hints.used('lampup'); break;
-      case 'ember': this.titles.show(t(S.lamp.ember), t(S.lamp.emberSub, { n: Math.round(e.dur) }), 'warn', 2600); break;
+      case 'ember': this.titles.show(t(S.lamp.ember), t(S.lamp.emberSub), 'warn', 2600); break;
+      case 'jaws': this.slips.text('jaws', 'lamp', t(S.lamp.jaws, { name: t(ENEMIES[e.type].name) }), e.dur + 0.6, 'bad'); break;
       case 'flare': this.titles.show(t(S.lamp.flare), t(S.lamp.flareSub), 'warn', 2600); break;
       case 'mechwarn': { const d = this.o.def.mechs[e.index]; if (d?.kind === 'periodic') this.explain(d); break; }
       case 'spawn': this.met(e.type); break;

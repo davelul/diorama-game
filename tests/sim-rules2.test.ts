@@ -1,6 +1,6 @@
 /** Rules of the second wave: gates, the Lamp as something to improve, oil, stragglers, waiting mechanisms. docs/RULES2.md. */
 import { describe, expect, it } from 'vitest';
-import { EMBER, LAMP_FLARE, LAMP_STEPS } from '@/content/lamp';
+import { EMBER, JAWS, LAMP_FLARE, LAMP_STEPS } from '@/content/lamp';
 import { RULES } from '@/content/rules';
 import { HURRY } from '@/sim/enemies';
 import { hurtLamp } from '@/sim/lamp';
@@ -44,9 +44,17 @@ describe('the Lamp', () => {
   it('dazzles, then burns, whoever is in its light', () => {
     const v = [0, 1, 2].map((lvl) => { const r = new Rig(); if (lvl) r.cmd({ t: 'cheat', what: 'lamp', v: lvl }); r.noHero(); expect(r.s.lamp.level).toBe(lvl); const m = r.spawn('beetle', 53, { hp: 50 }); r.run(2); return { s: m.e.s, lost: lost(m), f: m.e.flags & EF.DAZZLED }; }); expect(v[1].s).toBeLessThan(v[0].s - 0.5); expect(v[1].f).toBeTruthy(); expect(v[1].lost).toBe(0); expect(v[2].lost).toBeGreaterThan(5);
   });
+  it('a boss at the Lamp: gapes where all can see it, takes at most a third, turns back and comes again', () => {
+    for (const id of ['spider', 'centipede', 'mouse', 'hawkmoth'] as const) {
+      const r = new Rig(); r.noHero(); const m = r.spawn(id, 0, { hp: 1e4 }); m.e.s = m.path.length - 3; m.ab = m.ab2 = 99; const full = r.s.lampMaxHp, seen: { t: number; hp: number }[] = []; let gape = 0, far = 0; const at: number[] = [];
+      for (let i = 0; i < 60 * 30; i++) { for (const e of r.run(1 / 30)) { if (e.e === 'jaws') { gape++; at.push(r.s.time); } if (e.e === 'lamp') seen.push({ t: r.s.time, hp: e.dmg }); } if (m.fed) far = Math.max(far, m.path.length - m.e.s); }
+      expect(seen.length, id).toBeGreaterThan(1); expect(gape, id).toBeGreaterThanOrEqual(seen.length); expect(Math.max(...seen.map((q) => q.hp)), id).toBeLessThanOrEqual(full / 3 + 0.1); expect(seen[0].t - at[0], id).toBeGreaterThan(JAWS.warn - 0.1); expect(seen[1].t - seen[0].t, id).toBeGreaterThan(7); expect(far, id).toBeGreaterThan(JAWS.back * 0.8); expect(r.s.stats.leaked, id).toBe(1);
+    }
+  });
   it('no defeat out of the blue: in good health at the start of an ordinary wave, it comes down to an ember and glows for a while', () => {
     const go = (hp: number, wave = 1): Rig => { const r = new Rig(flat(), {}, false); if (wave > 1) r.cmd({ t: 'cheat', what: 'wave', v: wave }); r.s.lampHp = r.s.lampMaxHp * hp; r.cmd({ t: 'cheat', what: 'start' }); r.run(0.1); expect(r.s.phase).toBe('wave'); return r; };
-    const well = go(1); expect(well.s.lamp.holds).toBe(true); well.s.lampHp = 3; well.spawn('beetle', 58, { hp: 1e4 }); const ev = well.run(9); expect(well.s.phase).toBe('wave'); expect(well.s.lampHp).toBe(EMBER.hp); expect(ev.filter((e) => e.e === 'lamp').length).toBeGreaterThan(2); expect(ev.filter((e) => e.e === 'ember')).toHaveLength(1); well.run(EMBER.dur); expect(well.s.phase).toBe('defeat');
+    const well = go(1); expect(well.s.lamp.holds).toBe(true); well.s.lampHp = 3; const l = [0, 1, 2, 3, 4, 5].map((i) => well.spawn('beetle', 50 + i, { hp: 1e4 })), gold = well.s.goldEarned; const ev = well.run(14); expect(well.s.phase).toBe('wave'); expect(well.s.lampHp).toBe(EMBER.hp); expect(ev.filter((e) => e.e === 'ember')).toHaveLength(1); expect(l.filter((m) => m.dead).length).toBeGreaterThan(3); expect(well.s.goldEarned - gold).toBeLessThan(1);
+    well.cmd({ t: 'cheat', what: 'killall' }); for (let i = 0; i < 40 && well.s.phase === 'wave'; i++) { well.run(1); well.cmd({ t: 'cheat', what: 'killall' }); } expect(well.s.phase).toBe('build'); expect(well.s.lampHp / well.s.lampMaxHp).toBeGreaterThanOrEqual(EMBER.back - 0.01);
     const ill = go(0.5); expect(ill.s.lamp.holds).toBe(false); hurtLamp(ill.sim.w, 1e4, 0, 0); ill.run(0.1); expect(ill.s.phase).toBe('defeat');
     const big = go(1, 6); expect(big.s.lamp.holds).toBe(false);
   });

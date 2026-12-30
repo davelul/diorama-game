@@ -79,7 +79,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     l('A saboteur. Lands on a tower and stings it out of action. Stand by the tower, and it soon gives up.', 'En sabotør. Setter seg på et tårn og stikker det ut av drift. Stå ved tårnet, så gir den seg fort.'),
     l('Will not bother you. Is, on the other hand, very bothered by machinery.', 'Plager ikke deg. Er derimot svært plaget av maskiner.')),
   stag: E('stag', l('Stag Beetle', 'Eikehjort'), l('Stag Beetles', 'Eikehjorter'), 'Lucanus cervus',
-    { hp: 440, speed: 1.3, armour: 9, bounty: 35, bite: 22, lamp: 5, radius: 1, height: 1.2, cost: 12, tags: ['tank', 'armour'], cc: 0.6, pinAt: 12 },
+    { hp: 440, speed: 1.3, armour: 9, bounty: 35, bite: 22, lamp: 4, radius: 1, height: 1.2, cost: 12, tags: ['tank', 'armour'], cc: 0.6, pinAt: 12 },
     l('Heavily armoured. Charges barricades and walks through soldiers.', 'Tungt pansret. Stormer sperringer og går rett gjennom soldater.'),
     l('Protected by law. The law does not extend to this cabinet.', 'Fredet ved lov. Loven gjelder ikke i dette skapet.')),
   spiderling: E('spiderling', l('Spiderling', 'Edderkoppunge'), l('Spiderlings', 'Edderkoppunger'), 'Tegenaria juv.',

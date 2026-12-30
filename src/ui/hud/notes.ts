@@ -3,7 +3,7 @@ import type { Enemy, EnemyId, GameState, JamKind } from '@/sim/types';
 import { EF, HF } from '@/sim/types';
 import type { L } from '@/core/i18n';
 import type { LevelDef } from '@/levels/types';
-import { ENEMIES, HEROES, lampCost, upgradeCost } from '@/content';
+import { BOSS_TIP, ENEMIES, HEROES, lampCost, upgradeCost } from '@/content';
 import type { InputManager } from '@/core/input';
 import { Path, gateS } from '@/sim/path';
 import type { Store } from '../store';
@@ -26,6 +26,7 @@ export class Slips extends View {
   text(key: string, ico: UiIcon, s: string, secs = 3.2, kind = ''): void { const same = this.list.find((x) => x.key === key)?.el; if (same) { /* the same matter, but perhaps better or worse news by now */ setText(same.lastElementChild as HTMLElement, s); same.className = `slip ${kind}`; same.firstElementChild?.replaceWith(el(icon(ico, 'sm'))); } this.add(key, h('div.slip', { class: kind }, el(icon(ico, 'sm')), h('span', null, s)), secs); }
   private card(key: string, art: string, small: L, title: string, text: string, secs: number): void { const has = (x: { key: string }): boolean => x.key === key; if (this.list.some(has) || this.queue.some(has)) return; this.queue.push({ key, t: secs, el: h('div.slip.spec.pnl.paper', null, h('div.pin', { html: art }), h('div', null, h('small', null, t(small)), h('b', null, title), h('span', null, text))) }); }
   specimen(id: EnemyId): void { const e = ENEMIES[id]; this.card('new' + id, pestArt(id), S.hud.firstSeen, t(e.name), t(e.trait), 7); }
+  /** a boss two waves from now, and what to have ready */ omen(id: EnemyId): void { const tip = BOSS_TIP[id]; if (tip) this.card('omen' + id, pestArt(id), S.hud.omen, t(ENEMIES[id].name), t(tip), 9); }
   /** the works of the diorama, the first time they matter */ mechanism(id: string, name: string, desc: string): void { this.card('mech' + id, icon('mech'), S.mech.label, name, desc, 9); }
   private drop(x: { el: HTMLElement }): void { x.el.classList.add('out'); setTimeout(() => x.el.remove(), 200); this.list = this.list.filter((y) => y !== x); }
   /** `hold`: a hint is up, so new cards wait (but not for ever) */
@@ -119,9 +120,9 @@ export class EdgeMarks extends View {
   }
 }
 
-type HintId = 'move' | 'plot' | 'build' | 'pour' | 'lamp' | 'ready' | 'coins' | 'steady' | 'ability' | 'jam' | 'thief' | 'dash' | 'upgrade' | 'lampup' | 'mech' | 'ult';
+type HintId = 'move' | 'plot' | 'build' | 'pour' | 'lamp' | 'ready' | 'melee' | 'coins' | 'steady' | 'ability' | 'jam' | 'thief' | 'dash' | 'upgrade' | 'lampup' | 'mech' | 'ult';
 /** the way to a first wave: one after the other, and each stays until it is done */ const FIRST: HintId[] = ['move', 'plot', 'build', 'pour'];
-const ORDER: HintId[] = ['move', 'plot', 'build', 'pour', 'lamp', 'ready', 'coins', 'jam', 'thief', 'steady', 'ability', 'dash', 'upgrade', 'lampup', 'mech', 'ult'];
+const ORDER: HintId[] = ['move', 'plot', 'build', 'pour', 'lamp', 'ready', 'melee', 'coins', 'jam', 'thief', 'steady', 'ability', 'dash', 'upgrade', 'lampup', 'mech', 'ult'];
 export interface HintPlaces { bell(): HTMLElement; tile(a: 'q' | 'r' | 'dash'): HTMLElement; /** a menu is open in the world */ busy(): boolean; /** a title card lies low on the left */ card(): boolean; /** a specimen card is up: only one thing to read at a time */ reading(): boolean; /** the foot of the price plate over a build site, on the screen */ tag(): { x: number; y: number; w: number; h: number } | null; /** round buttons for the right thumb are up */ thumb(): boolean; /** the notices at the gates and the signs for them: left, top, right, bottom of each */ notices(): readonly number[] }
 /** First-run notes, one at a time, each beside the thing it is about. It appears when it becomes true and leaves when you have done it. */
 export class Hints extends View {
@@ -146,7 +147,7 @@ export class Hints extends View {
     const W: Record<HintId, [when: boolean, ok: boolean]> = {
       move: [true, this.walked > 0.4 || near || mine], plot: [!mine, near || mine], build: [!mine && near, want || mine], pour: [!mine && want, mine], lamp: [mine && s.wave <= 2, false], ready: [mine && s.phase === 'build' && (s.buildT > 5 || s.buildT < 0) && s.wave <= 2, fight],
       coins: [fight && s.pickups.reduce((n, p) => n + (p.to < 0 && (p.kind === 'coin' || p.kind === 'bigcoin') ? p.value : 0), 0) >= 12, false], jam: [s.towers.some((w) => w.disabledT > 2), false], thief: [s.enemies.some((e) => e.flags & EF.LOADED), false],
-      steady: [fight && s.waveLeft > 3, this.steadyT > 2.5], dash: [fight && s.wave >= 2, x.dashT > 0], ability: [fight && x.qCd <= 0 && s.enemies.length >= 4, false], upgrade: [s.wave >= 2 && s.towers.some((w) => w.level < 3 && s.gold >= upgradeCost(s, w)), s.towers.some((w) => w.level > 1)], lampup: [s.wave >= 3 && s.phase === 'build' && lampCost(s) > 0 && s.gold >= lampCost(s), (s.lamp?.level ?? 0) > 0],
+      melee: [fight && x.hero === 'saga', false], steady: [fight && s.waveLeft > 3 && x.hero !== 'saga', this.steadyT > 2.5], dash: [fight && s.wave >= 2, x.dashT > 0], ability: [fight && x.qCd <= 0 && s.enemies.length >= 4, false], upgrade: [s.wave >= 2 && s.towers.some((w) => w.level < 3 && s.gold >= upgradeCost(s, w)), s.towers.some((w) => w.level > 1)], lampup: [s.wave >= 3 && s.phase === 'build' && lampCost(s) > 0 && s.gold >= lampCost(s), (s.lamp?.level ?? 0) > 0],
       mech: [this.o.def.mechs.some((m) => m.kind === 'interact') && (x.nearMech >= 0 || s.wave >= 3), s.stats.mechs > 0], ult: [x.rCharge >= 1 && fight, false],
     };
     if (this.cur) {
@@ -189,7 +190,7 @@ export class Hints extends View {
   }
   private write(hero: keyof typeof HEROES, waits: boolean): void {
     const i = this.o.input, H = HEROES[hero], T = S.hints; this.kind = i.device(0); const touch = this.kind === 'touch'; const g = (a: Parameters<InputManager['glyph']>[1]): string => glyphHtml(i.glyph(0, a)), nm = (s: string, k: string): string => `${k} <b>${s}</b>`;
-    const table: Record<HintId, L> = { move: touch ? T.moveTouch : T.move, plot: T.plot, build: touch ? T.buildTouch : T.build, pour: touch ? T.pourTouch : T.pour, lamp: T.lamp, ready: waits ? (touch ? T.firstTouch : T.first) : touch ? T.readyTouch : T.ready, coins: T.coins, jam: T.jam, thief: T.thief, steady: T.steady, dash: touch ? T.dashTouch : T.dash, ability: T.ability, upgrade: T.upgrade, lampup: T.lampup, mech: touch ? T.mechTouch : T.mech, ult: T.ult };
+    const table: Record<HintId, L> = { move: touch ? T.moveTouch : T.move, plot: T.plot, build: touch ? T.buildTouch : T.build, pour: touch ? T.pourTouch : T.pour, lamp: T.lamp, ready: waits ? (touch ? T.firstTouch : T.first) : touch ? T.readyTouch : T.ready, coins: T.coins, jam: T.jam, thief: T.thief, melee: T.melee, steady: T.steady, dash: touch ? T.dashTouch : T.dash, ability: T.ability, upgrade: T.upgrade, lampup: T.lampup, mech: touch ? T.mechTouch : T.mech, ult: T.ult };
     const move = this.kind === 'pad' ? `<b>${t(S.actions.stickL)}</b>` : g('up') + g('left') + g('down') + g('right'); this.txt.replaceChildren(richText(t(table[this.cur!]), { move, interact: g('interact'), ready: g('ready'), dash: g('dash'), q: nm(t(H.q.name), g('q')), r: nm(t(H.r.name), g('r')) })); this.w = 0;
   }
 }

@@ -37,6 +37,15 @@ const FIGURE: Partial<Record<Trouble, [from: HeroId[], to: HeroId, L]>> = {
   shell: [['linnea', 'flint', 'naal', 'saga'], 'rune', l('Rune writes straight through shells. A thought for next time.', 'Rune skriver tvers gjennom skall. En tanke til neste gang.')],
   crowd: [['linnea'], 'saga', l('Saga sweeps a whole crowd at a time. A thought for next time.', 'Saga feier en hel flokk om gangen. En tanke til neste gang.')],
 };
+/** Said two waves before a boss: what to have ready. True of the fights in sim/bosses.ts, so change them together. */
+export const BOSS_TIP: Partial<Record<EnemyId, L>> = {
+  spider: l('Ties up two towers at a time; stand by one and it is loose at once. Have something for all her children.', 'Spinner inn to tårn om gangen; stå ved et, så er det straks løst. Ha noe klart til alle ungene.'),
+  centipede: l('Runs faster the more it hurts. Save something that holds it back, or hits hard, for the end.', 'Løper fortere jo mer det gjør vondt. Spar noe som bremser eller slår hardt, til slutten.'),
+  mouse: l('No shell, so every small shot counts. A barricade in the middle of its run knocks it silly.', 'Ikke noe skall, så hvert lille skudd teller. En sperring midt i løpet slår den ør.'),
+  hawkmoth: l('Never walks, and dives only now and then. Have towers that reach what flies.', 'Går aldri, og stuper bare nå og da. Ha tårn som når det som flyr.'),
+};
+/** Which boss comes in this wave, if any (bosses by nature; not a pair of stag beetles). */
+export const bossIn = (r: LevelDef['roster'], waves: number, wave: number): EnemyId | null => { const e = wave === waves ? r.boss.enemy : wave === r.miniboss?.wave ? r.miniboss.enemy : null; return e && ENEMIES[e].boss ? e : null; };
 /** Bosses come one at a time and by name. */
 const BIG: Partial<Record<EnemyId, L>> = { spider: l('The House Spider', 'Husedderkoppen'), centipede: l('The Centipede', 'Skolopenderen'), mouse: l('The Mouse', 'Musa'), hawkmoth: l("The Death's-Head Hawkmoth", 'Dødninghodet') };
 
