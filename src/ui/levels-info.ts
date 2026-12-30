@@ -8,6 +8,7 @@ import { CABINET } from '@/content';
 import { hasLevel, loadDef } from '@/levels';
 import { CAMPAIGN } from '@/content/rosters';
 import { draw } from './icons';
+import { fileReady, fileUrl, wantFile } from './files';
 
 const { p, k, s, c, b, o, wrap } = draw; const l = (en: string, no: string): L => ({ en, no });
 export interface LevelInfo { id: LevelId; index: number; name: L; place: L; blurb: L; waves: number; /** backdrop gradient: top, horizon, ground */ sky: [string, string, string]; emblem: string }
@@ -39,8 +40,10 @@ let loaded: Promise<void> | null = null;
 export const readLevelInfo = (): Promise<void> => (loaded ??= Promise.all(CABINET.filter(hasLevel).map(async (id) => { try { const d = await loadDef(id); Object.assign(INFO[id], { name: d.name, place: d.place, blurb: d.blurb, waves: d.waveCount }); } catch (e) { console.warn('[ui] label for', id, e); } })).then(() => undefined));
 export const isBuilt = hasLevel;
 void s;
-/** Photographs are optional: `public/previews/<id>.jpg`. Resolves false when there is none (the engraved emblem stays). */
-const shots = new Map<LevelId, Promise<boolean>>();
-/** Absolute: a relative address inside a CSS variable is read from the stylesheet's folder, not the page's. */
-export const previewUrl = (id: LevelId): string => new URL(`${import.meta.env.BASE_URL}previews/${id}.jpg`, document.baseURI).href;
-export function hasPreview(id: LevelId): Promise<boolean> { let r = shots.get(id); if (!r) shots.set(id, (r = new Promise((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth > 1); i.onerror = () => res(false); i.src = previewUrl(id); }))); return r; }
+/** Painted pictures of the dioramas: `public/previews/<id>.webp`, made by tools/menu-pics.mjs. Resolves false when there is none (the engraved emblem stays). */
+const shot = (id: LevelId): string => `previews/${id}.webp`;
+export const previewUrl = (id: LevelId): string => fileUrl(shot(id));
+export const previewReady = (id: LevelId): boolean => fileReady(shot(id));
+export const hasPreview = (id: LevelId): Promise<boolean> => wantFile(shot(id));
+/** Hang the picture of a diorama on an element (`--pic`, class `photo`): at once when it is there, otherwise when it comes. */
+export function photo(e: HTMLElement, id: LevelId): void { const put = (): void => { e.style.setProperty('--pic', `url("${previewUrl(id)}")`); e.classList.add('photo'); }; if (previewReady(id)) put(); else void hasPreview(id).then((ok) => { if (ok) put(); }); }

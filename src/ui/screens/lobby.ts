@@ -3,7 +3,7 @@ import { el, h, replay, setText, setVar, t } from '../dom';
 import { S } from '../strings';
 import { icon, playerSign, towerIcon } from '../icons';
 import { heroPic } from '../pictures';
-import { hasPreview, levelColours, levelEmblem, levelInfo, previewUrl } from '../levels-info';
+import { levelColours, levelEmblem, levelInfo, photo } from '../levels-info';
 import { LOBBY_CODE_LENGTH, codeIn, type LobbyError, type LobbyPlayer } from '../lobby-api';
 import { button, uiBus } from '../widgets';
 import type { MenuFlow } from '../flow';
@@ -87,7 +87,7 @@ export class LobbyScreen extends Screen {
       return h('li.seat', { style: { '--pc': `var(--p${p.color})`, '--load': p.progress ?? 0 }, class: `${ok ? 'ready' : ''} ${ok && !this.stamped.has(p.id) ? 'fresh' : ''} ${p.away ? 'away' : ''} ${s.starting ? 'loading' : ''}` }, h('span.mc', { html: heroPic(p.hero) }), h('div.who', null, h('b', null, el(playerSign(p.slot ?? n)), p.name, self ? h('em', null, ` (${t(S.common.you).toLowerCase()})`) : null), h('small', { 'data-p': p.id }, this.about(p))),
         self ? ((): HTMLElement => { const b = button(null, { icon: 'person', title: t(S.cabinet.changeHero), size: 'small', on: () => this.ui.open(new HeroScreen(this.f)) }); b.dataset.k = 'fig'; return b; })() : s.isHost ? button(null, { icon: 'close', title: `${t(L.kick)}: ${p.name}`, size: 'small', on: () => this.api!.kick(p.id) }) : null, h('span.stamp', { 'aria-label': ok ? t(L.ready) : t(L.notReady), html: icon('check') }));
     };
-    const [a, b] = levelColours(s.levelId), pic = h('div.bigpic', { style: { '--lv': a, '--lv-2': b } }, h('span.em', { html: levelEmblem(s.levelId) }), h('i.dots'), h('div.bt', null, h('small.latin', null, `${t(DIFFICULTIES[s.difficulty].name)} · ${t(s.mode === 'endless' ? S.cabinet.endless : S.cabinet.campaign, { n: i.waves })}`), h('h2', null, t(i.name)))); void hasPreview(s.levelId).then((ok) => { if (ok) { pic.style.setProperty('--pic', `url("${previewUrl(s.levelId)}")`); pic.classList.add('photo'); } });
+    const [a, b] = levelColours(s.levelId), pic = h('div.bigpic', { style: { '--lv': a, '--lv-2': b } }, h('span.em', { html: levelEmblem(s.levelId) }), h('i.dots'), h('div.bt', null, h('small.latin', null, `${t(DIFFICULTIES[s.difficulty].name)} · ${t(s.mode === 'endless' ? S.cabinet.endless : S.cabinet.campaign, { n: i.waves })}`), h('h2', null, t(i.name)))); photo(pic, s.levelId);
     const change = s.isHost ? button(t(L.change), { size: 'small', on: () => { this.f.levelId = s.levelId; this.f.difficulty = s.difficulty; this.ui.open(new CabinetScreen(this.f, true)); } }) : h('small.latin', null, t(L.hostPicks)); change.dataset.k = 'level';
     const act = s.isHost ? button(others.length ? (late.length ? t(L.waitAll, { names: late.map((p) => p.name).join(', ') }) : t(L.start)) : t(L.startAlone), { kind: 'brass', size: 'big', disabled: late.length > 0 || !!s.starting, auto: others.length > 0 && !late.length, snd: 'stamp', on: () => this.api!.start() }) : button(t(me?.ready ? L.wait : L.imReady), { kind: me?.ready ? 'green' : 'brass', size: 'big', auto: true, snd: 'stamp', on: () => this.api!.setReady(!me?.ready) }); act.dataset.k = 'act';
     const trouble = s.reconnecting ? t(L.reconnecting) : s.isHost && s.reachable === false ? t(L.unreachable) : '', build = s.towers ?? [];

@@ -5,6 +5,7 @@ import { clamp } from '@/core/math';
 import { PLAYER_COLORS } from '@/core/palette';
 import type { Difficulty, HeroId, LevelId } from '@/sim/types';
 import type { Binds, Scheme } from '@/core/input';
+import { emptySwarm, type SwarmProfile } from '@/swarm/content/profile';
 
 export interface Settings {
   quality: 'auto' | QualityName;
@@ -20,10 +21,12 @@ export interface SaveData {
   v: 1; settings: Settings; profile: Profile;
   name: string; hero: HeroId; color: number;
   lastLevel: LevelId; lastDifficulty: Difficulty;
+  /** which of the two games was played last: its door on the front page stands open */ lastGame: 'guard' | 'swarm';
+  /** what is kept between the nights of the other game, src/swarm/content/profile.ts */ swarm: SwarmProfile;
   /** one-time things already shown: tutorial steps, first encounters, new badges */ seen: string[];
 }
 export const defaultSettings = (): Settings => ({ quality: 'auto', master: 0.8, music: 0.7, sfx: 0.9, ambience: 0.8, damageNumbers: true, shake: 0.5, rumble: true, calm: 'auto', uiScale: 1, pour: 'hold', clickMove: true, invertCam: false, hints: true, showFps: false, cutin: true, binds: {} });
-export const defaultSave = (): SaveData => ({ v: 1, settings: defaultSettings(), profile: emptyProfile(), name: '', hero: 'linnea', color: 0, lastLevel: 'cove', lastDifficulty: 'proper', seen: [] });
+export const defaultSave = (): SaveData => ({ v: 1, settings: defaultSettings(), profile: emptyProfile(), name: '', hero: 'linnea', color: 0, lastLevel: 'cove', lastDifficulty: 'proper', lastGame: 'guard', swarm: emptySwarm(), seen: [] });
 
 const KEY = 'vitrine.save.v1';
 /** in `seen` while there is something to say about improvements that no longer exist */
@@ -44,7 +47,7 @@ export function migrate(raw: unknown): SaveData {
   const d = merge(defaultSave(), raw), z = defaultSave(), s = d.settings, p = d.profile; d.v = 1;
   if (s.quality !== 'auto' && !own(QUALITY, s.quality)) s.quality = z.settings.quality; if (!['auto', 'on', 'off'].includes(s.calm)) s.calm = 'auto'; if (s.pour !== 'tap') s.pour = 'hold';
   for (const k of ['master', 'music', 'sfx', 'ambience', 'shake'] as const) s[k] = clamp(s[k], 0, 1); s.uiScale = clamp(s.uiScale, 0.85, 1.3);
-  if (!own(HEROES, d.hero)) d.hero = z.hero; if (!CABINET.includes(d.lastLevel)) d.lastLevel = z.lastLevel; if (!own(DIFFICULTIES, d.lastDifficulty)) d.lastDifficulty = z.lastDifficulty; if (!(d.color in PLAYER_COLORS)) d.color = z.color;
+  if (!own(HEROES, d.hero)) d.hero = z.hero; if (!CABINET.includes(d.lastLevel)) d.lastLevel = z.lastLevel; if (!own(DIFFICULTIES, d.lastDifficulty)) d.lastDifficulty = z.lastDifficulty; if (!(d.color in PLAYER_COLORS)) d.color = z.color; if (d.lastGame !== 'swarm') d.lastGame = 'guard';
   d.seen = texts(d.seen); p.achievements = texts(p.achievements); p.perks = texts(p.perks); p.kills = counts(p.kills); p.heroWins = counts(p.heroWins); p.daily = counts(p.daily);
   const blank: LevelRecord = { stars: {}, endlessWave: 0, endlessScore: 0, best: 0 };
   p.levels = Object.fromEntries(Object.entries(p.levels).filter(([, v]) => isObj(v)).map(([id, v]) => { const x = merge(blank, v); x.stars = Object.fromEntries(Object.entries(counts(x.stars)).map(([k, n]) => [k, Math.min(3, Math.floor(n))])); return [id, x]; }));

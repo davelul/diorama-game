@@ -7,7 +7,7 @@ import { S } from '../strings';
 import { icon, playerSign, towerIcon } from '../icons';
 import { thingIcon } from '../icons-things';
 import { pestArt } from '../pests-art';
-import { hasPreview, levelColours, levelEmblem, levelInfo, previewUrl, tint } from '../levels-info';
+import { hasPreview, levelColours, levelEmblem, levelInfo, photo, previewUrl, tint } from '../levels-info';
 import { heroPic, heroUrl } from '../pictures';
 import { logoUrl } from '../logo';
 import { button, uiBus } from '../widgets';
@@ -24,7 +24,7 @@ const STAR = 'M24 5l5.600 12.100 13.200 1.600-9.800 9 2.600 13L24 34.200 12.400 
 export class ResultScreen extends Screen {
   readonly gains: RunGains; private won: boolean; private count = 0;
   constructor(ui: UI, private o: ResultOptions) {
-    super(ui, 'result'); tint(o.def.id); void hasPreview(o.def.id).then((ok) => { if (ok) { this.root.style.setProperty('--pic', `url("${previewUrl(o.def.id)}")`); this.root.classList.add('photo'); } }); const r = summarise(o.state, o.localSlots[0], o.state.mode === 'daily' ? o.date ?? today() : o.date); const { profile, gains } = applyRun(ui.store.profile, r); this.gains = gains; this.won = r.won; ui.store.setProfile(profile); this.root.classList.add(r.won ? 'won' : 'lost');
+    super(ui, 'result'); tint(o.def.id); photo(this.root, o.def.id); const r = summarise(o.state, o.localSlots[0], o.state.mode === 'daily' ? o.date ?? today() : o.date); const { profile, gains } = applyRun(ui.store.profile, r); this.gains = gains; this.won = r.won; ui.store.setProfile(profile); this.root.classList.add(r.won ? 'won' : 'lost');
   }
   protected build(): void {
     const { state: s, def, online, isHost } = this.o; const R = S.result; const endless = s.mode === 'endless'; const g = this.gains; const calm = this.count++ > 0 || this.ui.calm; this.root.classList.toggle('still', calm);

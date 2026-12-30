@@ -3,7 +3,7 @@ import type { LevelDef } from '@/levels/types';
 import { el, h, setText, setVar, t } from '../dom';
 import { S } from '../strings';
 import { playerSign } from '../icons';
-import { hasPreview, levelEmblem, levelInfo, previewUrl, tint } from '../levels-info';
+import { levelEmblem, levelInfo, photo, tint } from '../levels-info';
 import { wantHero, wantPest } from '../pictures';
 import { Screen } from './screen';
 import type { UI } from '../ui';
@@ -14,7 +14,7 @@ export class LoadingScreen extends Screen {
   constructor(ui: UI, private o: { levelId?: LevelId; def?: LevelDef }) { super(ui, 'loading'); const d = ui.store.data; wantHero(d.hero, 'face'); wantHero(d.hero, 'r'); }
   protected build(): void {
     const id = this.o.def?.id ?? this.o.levelId; const i = id ? levelInfo(id) : null, d = this.o.def ?? i; this.root.setAttribute('aria-label', t(S.load.title));
-    if (i) { tint(i.id); void hasPreview(i.id).then((ok) => { if (ok) { this.root.style.setProperty('--pic', `url("${previewUrl(i.id)}")`); this.root.classList.add('photo'); } }); }
+    if (i) { tint(i.id); photo(this.root, i.id); }
     this.bar = h('i'); this.step = h('span.lstep', { role: 'status' }); this.others = h('div.lothers');
     this.root.append(h('i.lback'), h('i.ldots'), h('span.lem', { html: i ? levelEmblem(i.id) : '' }), h('section.llabel', null, d ? [h('small.latin', null, t(d.place)), h('h1', null, t(d.name)), h('p.latin', null, t(d.blurb))] : [h('h1', null, t(S.title)), h('p.latin', null, t(S.load.first))], h('div.lbar', { role: 'progressbar', 'aria-label': t(S.load.title) }, this.bar), this.step, this.others)); this.progress(this.p);
   }
