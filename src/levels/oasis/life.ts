@@ -25,9 +25,9 @@ const neck: Sdf = (x0, y, z) => { const x = Math.abs(x0); let d = cap(x, y, z, [
 function tassel(b: Batch, at: V3, s: number, c: string): void { b.at(at, () => { b.add(tube([[0, 0, 0], [0, -0.10 * s, 0]], 0.008 * s, { around: 4 }), 'rope', { color: '#ead9b6' }); b.add(ball(0.035 * s, 8), 'knit', { at: [0, -0.12 * s, 0], color: '#e2a23a' }); b.add(lathe([[0, -0.36 * s], [0.055 * s, -0.36 * s], [0.045 * s, -0.24 * s], [0.02 * s, -0.14 * s], [0, -0.13 * s]], 9, { bevel: 0, shape: (a) => 1 + 0.10 * Math.cos(a * 9) }), 'knit', { color: c }); }); }
 
 export function camels(b: Batch, rugs: Rugs): void {
-  const bodies: Partial<Record<Pose, ReturnType<typeof body>>> = {}; const heads = skin(neck, [-0.36, -0.36, -0.40], [0.36, 1.06, 1.14], 0.042); const shapes = new Map<Pose, ReturnType<typeof skin>>();
+  const bodies: Partial<Record<Pose, ReturnType<typeof body>>> = {}; const heads = skin(neck, [-0.36, -0.36, -0.40], [0.36, 1.06, 1.14], 0.05); const shapes = new Map<Pose, ReturnType<typeof skin>>();
   CAMELS.forEach((c, i) => {
-    const calf = c.pose === 'calf', pose: Pose = calf ? 'stand' : c.pose; const B = (bodies[pose] ??= body(pose)); let g = shapes.get(pose); if (!g) shapes.set(pose, (g = skin(B.f, [-0.52, -0.06, -1.18], [0.52, B.yc + 0.90, 1.26], 0.058))); const s = calf ? 0.58 : 1.0 + 0.05 * Math.sin(i * 4), hair = HAIR[i], y = ground(c.x, c.z) - 0.02; const col = [INDIGO, '#a13a32', '#2f7f80', '#c97a35', '#7c2230', '#e2a23a'];
+    const calf = c.pose === 'calf', pose: Pose = calf ? 'stand' : c.pose; const B = (bodies[pose] ??= body(pose)); let g = shapes.get(pose); if (!g) shapes.set(pose, (g = skin(B.f, [-0.52, -0.06, -1.18], [0.52, B.yc + 0.90, 1.26], 0.072))); const s = calf ? 0.58 : 1.0 + 0.05 * Math.sin(i * 4), hair = HAIR[i], y = ground(c.x, c.z) - 0.02; const col = [INDIGO, '#a13a32', '#2f7f80', '#c97a35', '#7c2230', '#e2a23a'];
     b.at([c.x, y, c.z], c.rot, () => b.at([0, 0, 0], () => { const e = s; const paint = (yy: number, z: number, x: number): V3 => { const n = noise2(x * 5 + i * 7, yy * 5 + z * 4) - 0.5, d = (yy > B.yc + 0.42 ? 0.80 : 1) * (yy < 0.30 && pose === 'stand' ? 0.86 : 1) * (1 + n * 0.16); return [d, d * 0.99, d * 0.97]; };
       b.add(g!.clone().scale(e).paint((x, yy, z) => paint(yy / e, z / e, x)), 'felt', { color: hair, jitter: 0 });
       // rug over the hump, laid on by dropping it from above

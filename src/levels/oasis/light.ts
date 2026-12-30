@@ -27,14 +27,14 @@ export const HOURS: AtmoKey[] = [
 export const ember = (day: number, night: number): number => 0.62 * smooth(0.46, 0.60, day) * (1 - smooth(0.62, 0.74, day)) + 0.06 * night;
 
 const C = (s: string): THREE.Color => new THREE.Color(s);
-const S = { sun: C('#ff8f3e'), top: C('#7a4a2c'), mid: C('#cf8a4a'), low: C('#eaa862'), bounce: C('#a0622f'), fog: C('#e99c58'), tint: C('#fff1e0'), backTop: C('#2a1a10'), backLow: C('#5a3a20'), moon: C('#c79a86') };
+const S = { sun: C('#ffa35c'), top: C('#86604a'), mid: C('#d29a64'), low: C('#eeb679'), bounce: C('#a0622f'), fog: C('#e99c58'), tint: C('#fff1e0'), backTop: C('#2a1a10'), backLow: C('#5a3a20'), moon: C('#c79a86') };
 /** Turn the whole scene copper. Runs after engine.setDay(), so it only ever bends the hour it is given and lets go by itself. */
 export function storm(e: Engine, k: number): void {
   if (k <= 0.001) return; const a = e.air, n = a.night, dim = 1 - 0.72 * n, c = k * 0.94;
-  a.sunColor.lerp(n > 0.5 ? S.moon : S.sun, c); a.sunI *= lerp(1, 0.36 + 0.3 * n, k); a.skyI = lerp(a.skyI, 1.12 * dim + 0.25 * n, c);
+  a.sunColor.lerp(n > 0.5 ? S.moon : S.sun, c); a.sunI *= lerp(1, 0.44 + 0.26 * n, k); a.skyI = lerp(a.skyI, 1.12 * dim + 0.25 * n, c);
   a.skyTop.lerp(S.top, c); a.skyMid.lerp(S.mid, c); a.skyLow.lerp(S.low, c); a.bounce.lerp(S.bounce, c * dim);
   a.fogColor.lerp(S.fog, c); a.fogDensity = lerp(a.fogDensity, 0.026 - 0.008 * n, k); a.fogH = lerp(a.fogH, 9, k); a.fogNoise = lerp(a.fogNoise, 1, k); a.rays = lerp(a.rays, 1.9, k); a.fogG = lerp(a.fogG, 0.5, k);
-  a.exposure *= lerp(1, 1.06, k); a.tint.lerp(S.tint, c); a.bloom = lerp(a.bloom, 1.4, k); a.vignette = lerp(a.vignette, 0.46, k); a.contrast = lerp(a.contrast, 0.98, k); a.backTop.lerp(S.backTop, c * dim); a.backLow.lerp(S.backLow, c * dim);
+  a.exposure *= lerp(1, 1.24, k); a.tint.lerp(S.tint, c); a.bloom = lerp(a.bloom, 1.4, k); a.vignette = lerp(a.vignette, 0.46, k); a.contrast = lerp(a.contrast, 0.98, k); a.backTop.lerp(S.backTop, c * dim); a.backLow.lerp(S.backLow, c * dim);
   a.night = Math.max(n, 0.42 * k); e.night = a.night; a.clouds = lerp(a.clouds, 0.55, k);                                      // people light their lamps
   U.uSunColor.value.copy(a.sunColor).multiplyScalar(a.sunI); U.uNight.value = a.night; U.uCloud.value = a.clouds; U.uSunSoft.value = 0.042 + 0.05 * a.clouds + 0.03 * n + 0.05 * k;
   U.uSkyTop.value.copy(a.skyTop).multiplyScalar(a.skyI); U.uSkyMid.value.copy(a.skyMid).multiplyScalar(a.skyI); U.uSkyLow.value.copy(a.skyLow).multiplyScalar(a.skyI); e.sun.color.copy(a.sunColor); e.sun.intensity = a.sunI;

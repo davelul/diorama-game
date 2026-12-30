@@ -67,9 +67,9 @@ export const buildArt: ArtBuilder = ({ def, engine, rng }) => {
     onLamp(h, age) { hp = h; hit = age; if (age < 0.3) { if (!rung) doves.alarm = 1; rung = true; } else rung = false; },
     dispose() { storm.dispose(); sand.dispose(); water.dispose(); brook.dispose(); for (const r of done) r.dispose(); tracks.dispose(); dove.dispose(); drift.dispose(); rg.dispose(); doves.dispose(); fish.dispose(); for (const q of own) q.dispose(); },
     beauty: [
-      { pos: [15, 11.5, 41], look: [-3.5, 2.4, -4], fov: 33, day: 0.42, aperture: 0.8 },
-      { pos: [-5.5, 2.6, 31], look: [-14, 1.6, 8], fov: 36, day: 0.2, aperture: 1.0 },
-      { pos: [24, 5.5, 14], look: [9, 2.6, -12], fov: 34, day: 0.55, aperture: 1.0 },
+      { pos: [15, 15, 41], look: [-2.6, 1.7, -3.6], fov: 32, day: 0.42, aperture: 0.6 },
+      { pos: [-6, 6.4, 31.5], look: [-14.2, 0.7, 11], fov: 36, day: 0.2, aperture: 0.8 },
+      { pos: [17.5, 4.4, 17.2], look: [5.6, 2.8, -10], fov: 35, day: 0.55, aperture: 0.8 },
     ],
   };
 };

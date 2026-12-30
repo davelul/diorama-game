@@ -33,11 +33,20 @@ export function laySand(engine: Engine, def: LevelDef, cloths: Cloth[], bazaar: 
   const f = T.field, n = f.nx * f.nz, H = THREE.DataUtils.toHalfFloat, d = new Float32Array(n).fill(9), h = new Float32Array(n), R = 2.2, c = 0.125;
   for (const crest of CRESTS) for (let k = 0; k < crest.length - 1; k++) { const [ax, az, ha] = crest[k], [bx, bz, hb] = crest[k + 1], ux = bx - ax, uz = bz - az, l2 = ux * ux + uz * uz; const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - R - f.x0) / c)), i1 = Math.min(f.nx - 1, Math.ceil((Math.max(ax, bx) + R - f.x0) / c)), j0 = Math.max(0, Math.floor((Math.min(az, bz) - R - f.z0) / c)), j1 = Math.min(f.nz - 1, Math.ceil((Math.max(az, bz) + R - f.z0) / c));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = f.x0 + i * c - ax, z = f.z0 + j * c - az, t = clamp01((x * ux + z * uz) / l2), dx = x - ux * t, dz = z - uz * t, q = Math.hypot(dx, dz), o = j * f.nx + i; if (q < Math.abs(d[o]) && q < R) { const ht = ha + (hb - ha) * t; const flat = smooth(0.3, 1.6, Math.min(f.road(ax + x, az + z), f.plot(ax + x, az + z))); d[o] = q * (ux * z - uz * x > 0 ? 1 : -1); h[o] = smooth(0.25, 0.9, ht) * flat; } } }
-  const px = new Uint16Array(n * 2); for (let k = 0; k < n; k++) { px[k * 2] = H(d[k]); px[k * 2 + 1] = H(h[k]); }
-  const crest = new THREE.DataTexture(px as Uint16Array<ArrayBuffer>, f.nx, f.nz, THREE.RGFormat, THREE.HalfFloatType); crest.minFilter = crest.magFilter = THREE.LinearFilter; crest.needsUpdate = true;
+  // the shape of the dunes without their ripples: how far a spot stands above its surroundings, and which side of the hill it is on
+  const wide = blur(blur(f.h, f.nx, f.nz, 11), f.nx, f.nz, 11), broad = blur(blur(f.h, f.nx, f.nz, 4), f.nx, f.nz, 4), at = (i: number, j: number): number => broad[Math.min(f.nz - 1, Math.max(0, j)) * f.nx + Math.min(f.nx - 1, Math.max(0, i))];
+  const px = new Uint16Array(n * 4); for (let j = 0, k = 0; j < f.nz; j++) for (let i = 0; i < f.nx; i++, k++) { px[k * 4] = H(d[k]); px[k * 4 + 1] = H(h[k]); px[k * 4 + 2] = H(Math.max(-1, Math.min(1, (f.h[k] - wide[k]) * 2.4))); px[k * 4 + 3] = H(smooth(0.10, 0.34, -((at(i + 2, j) - at(i - 2, j)) * WIND[0] + (at(i, j + 2) - at(i, j - 2)) * WIND[1]) / (4 * c))); }
+  const crest = new THREE.DataTexture(px as Uint16Array<ArrayBuffer>, f.nx, f.nz, THREE.RGBAFormat, THREE.HalfFloatType); crest.minFilter = crest.magFilter = THREE.LinearFilter; crest.needsUpdate = true;
   const glow = { value: 0 }, mat = T.mesh.material as THREE.MeshStandardMaterial;
   patchMaterial(mat, ...(mat.userData.patches as Patch[]), sandPatch(crest, glow), shadePatch(cloths));
   return { terrain: T, glow, dispose() { crest.dispose(); T.dispose(); } };
+}
+/** box blur by running sums; radius in cells */
+function blur(s: Float32Array, nx: number, nz: number, r: number): Float32Array {
+  const a = new Float32Array(s.length), b = new Float32Array(s.length), w = 1 / (2 * r + 1);
+  for (let j = 0; j < nz; j++) { const o = j * nx; let q = s[o] * r; for (let i = 0; i <= r; i++) q += s[o + Math.min(nx - 1, i)]; for (let i = 0; i < nx; i++) { a[o + i] = q * w; q += s[o + Math.min(nx - 1, i + r + 1)] - s[o + Math.max(0, i - r)]; } }
+  for (let i = 0; i < nx; i++) { let q = a[i] * r; for (let j = 0; j <= r; j++) q += a[Math.min(nz - 1, j) * nx + i]; for (let j = 0; j < nz; j++) { b[j * nx + i] = q * w; q += a[Math.min(nz - 1, j + r + 1) * nx + i] - a[Math.max(0, j - r) * nx + i]; } }
+  return b;
 }
 /** Pull the mesh onto the crest lines: a grid cannot draw a diagonal knife edge, a row of vertices on the edge can. */
 function sharpen(T: Terrain): void {
@@ -65,12 +74,14 @@ const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
     vec3 gn = vec3(sl.x, sqrt(max(0.02, 1.0 - dot(sl, sl))), sl.y), g0 = vec3(fl.z, sqrt(max(0.02, 1.0 - dot(fl.zw, fl.zw))), fl.w); ldN = normalize(ldN + (gn - g0)); 
     float lee = smoothstep(0.20, 0.40, dot(gn.xz, uSandW)), foot = max(length(dFdx(vWPos.xz)), length(dFdy(vWPos.xz)));
     if (dry > 0.02) {
-      float patchy = textureLod(tLandNoise, vWPos.xz*0.031 + 0.2, 0.0).r, amp = dry*(1.0 - lee)*mix(0.35, 1.0, smoothstep(0.32, 0.6, patchy))*smoothstep(0.20, 0.07, foot), e = 0.03;
+      float patchy = textureLod(tLandNoise, vWPos.xz*0.031 + 0.2, 0.0).r, amp = dry*(1.0 - lee)*mix(0.35, 1.0, smoothstep(0.32, 0.6, patchy))*mix(0.34, 1.0, smoothstep(0.052, 0.018, foot))*smoothstep(0.20, 0.07, foot), e = 0.03;
       if (amp > 0.01) { vec2 p = vWPos.xz; float r0 = oRip(p); ldN = normalize(ldN - vec3(oRip(p + vec2(e, 0.0)) - r0, 0.0, oRip(p + vec2(0.0, e)) - r0)*(0.020*amp/e)); diffuseColor.rgb *= 1.0 + (r0 - 0.55)*0.22*amp; }
       // slip face: thin tongues of sand that have just let go
       if (lee > 0.02) { vec2 dn = normalize(gn.xz + 1e-4), ac = vec2(-dn.y, dn.x); vec2 q = vec2(dot(vWPos.xz, ac), dot(vWPos.xz, dn)); float a = textureLod(tLandNoise, q*vec2(0.16, 0.016), 0.0).g, b = textureLod(tLandNoise, q*vec2(0.16, 0.016) + vec2(0.004, 0.0), 0.0).g; ldN = normalize(ldN + vec3(ac.x, 0.0, ac.y)*(a - b)*5.0*lee*dry); diffuseColor.rgb *= 1.0 + (a - 0.5)*0.16*lee*dry; }
       // the two faces of a dune are two colours: bleached to windward, rose where it has just fallen
-      diffuseColor.rgb *= mix(vec3(1.04, 1.03, 1.00), vec3(0.86, 0.74, 0.70), lee*dry)*(1.0 + 0.12*oCrest*(1.0 - lee));
+      float side = max(cr.a, lee*oCrest); diffuseColor.rgb *= mix(vec3(1.05, 1.035, 1.00), vec3(0.82, 0.69, 0.66), side*dry)*(1.0 + 0.16*oCrest*(1.0 - lee));
+      // hollows keep the shade, shoulders are swept pale: the relief has to read from across the table
+      diffuseColor.rgb *= mix(vec3(1.0), cr.b < 0.0 ? mix(vec3(1.0), vec3(0.74, 0.70, 0.74), smoothstep(0.0, 0.8, -cr.b)) : mix(vec3(1.0), vec3(1.12, 1.10, 1.06), smoothstep(0.0, 0.7, cr.b)), dry);
     }
     if (sp.a > 0.02) { vec3 st = strata(tLandNoise, vWPos); float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, st*clamp(l*2.7, 0.25, 1.4), sp.a*open*0.95); }
     // glints: a grain now and then lies just right

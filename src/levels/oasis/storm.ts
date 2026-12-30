@@ -7,7 +7,7 @@ import { noiseTex } from '@/kit/terrain/bank';
 import { setWorldTop } from '@/kit';
 import { Rng } from '@/core/rng';
 import { clamp01, damp, smooth } from '@/core/math';
-import { WIND, height, pool, rock } from './land';
+import { WIND, height, pool, roads, rock } from './land';
 
 type Phase = 'warn' | 'active' | 'idle';
 const blend = { transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
@@ -35,7 +35,8 @@ export class Sandstorm {
   }
   /** a skin just above the ground that carries streaming sand; a whisper of it on an ordinary afternoon */
   private snakes(): THREE.Mesh {
-    const S = 0.75, nx = Math.round(60 / S) + 1, nz = Math.round(52 / S) + 1, P: number[] = [], A: number[] = [], I: number[] = []; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = -30 + i * S, z = -26 + j * S; P.push(x, height(x, z) + 0.12, z); A.push((rock(x, z) > -0.8 ? 0 : 1) * smooth(0.95, 1.15, pool(x, z)) * smooth(0, 2.2, Math.min(30 - Math.abs(x), 26 - Math.abs(z)))); }
+    const way = roads.flatMap((r) => Array.from({ length: Math.ceil(r.length / 0.5) }, (_, i) => r.at(i * 0.5))).map((p) => ({ x: p.x, z: p.z }));                 // the lane stays readable
+    const S = 0.75, nx = Math.round(60 / S) + 1, nz = Math.round(52 / S) + 1, P: number[] = [], A: number[] = [], I: number[] = []; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = -30 + i * S, z = -26 + j * S; let q = 9; for (const p of way) q = Math.min(q, (p.x - x) ** 2 + (p.z - z) ** 2); P.push(x, height(x, z) + 0.12, z); A.push((0.36 + 0.64 * smooth(1.2, 2.4, Math.sqrt(q))) * (rock(x, z) > -0.8 ? 0 : 1) * smooth(0.95, 1.15, pool(x, z)) * smooth(0, 2.2, Math.min(30 - Math.abs(x), 26 - Math.abs(z)))); }
     for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; if (A[a] + A[a + 1] + A[a + nx] + A[a + nx + 1] <= 0) continue; I.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aA', new THREE.Float32BufferAttribute(A, 1)); g.setIndex(I);
     const m = new THREE.ShaderMaterial({ ...blend, uniforms: this.u, vertexShader: 'attribute float aA; uniform float uK; varying float vA; varying vec3 vP; void main(){ vA = aA; vP = position + vec3(0.0, 0.10*uK, 0.0); gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.0); }',
       fragmentShader: /* glsl */`uniform vec3 uSunColor, uSkyMid; uniform vec2 uDir; uniform float uK, uGust; uniform sampler2D tN; varying float vA; varying vec3 vP; ${SUN_SHADOW_GLSL}
