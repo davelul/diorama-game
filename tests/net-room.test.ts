@@ -104,6 +104,12 @@ describe('run', { timeout: 60000 }, () => {
     const w = new World(BAD, 16), [a, b] = await party(w, ['A', 'B']); b.lobby.setReady(true); await w.run(400); expect(a.lobby.state.players[1].ready).toBe(true);
     for (const l of w.net.links) if (l.open) l.drop('lost'); await w.run(50); expect(a.lobby.state.players[1]).toMatchObject({ ready: false, away: true }); await w.run(4000); expect(a.lobby.state.players[1]).toMatchObject({ ready: true, away: false }); expect(b.lobby.state.players[1].ready).toBe(true);
   });
+  it('a line that breaks while a guest is loading does not make them load again', async () => {
+    const w = new World(BAD, 18), [a, b] = await party(w, ['A', 'B']); b.loadMs = 12000; a.lobby.start(); await w.run(3000); for (const l of w.net.links) if (l.open) l.drop('lost'); await w.run(4000); for (const l of w.net.links) if (l.open) l.drop('lost'); await w.run(9000);
+    expect(b.launches).toBe(1); expect(b.playing).toBe(true); expect(a.playing).toBe(true); expect(b.s!.net.phase).toBe('ok'); expect(b.s!.state.tick).toBeGreaterThan(10);
+    // and once more while already waiting at the barrier
+    a.lobby.endRun(); await w.run(500); b.loadMs = 300; a.loadMs = 8000; a.lobby.start(); await w.run(2000); for (const l of w.net.links) if (l.open) l.drop('lost'); await w.run(9000); expect(b.launches).toBe(2); expect(b.playing).toBe(true); expect(b.s!.net.phase).toBe('ok'); expect(b.s!.state.tick).toBeGreaterThan(10);
+  });
   it('a host session thrown away mid-run sends the guests to the lobby instead of leaving them hanging', async () => {
     const w = new World(BAD, 15), [a, b] = await party(w, ['A', 'B']); a.lobby.start(); await w.run(3000); expect(b.playing).toBe(true); a.s!.dispose(); await w.run(800); expect(b.over).toBe(1); expect(b.s!.net.phase).toBe('ended'); expect(b.s!.net.error).toBeUndefined(); expect(a.lobby.state).toMatchObject({ status: 'open', starting: false });
     a.lobby.start(); a.lobby.endRun(); a.lobby.start(); await w.run(3000); expect(b.playing).toBe(true); expect(b.s!.net.phase).toBe('ok'); expect(b.s!.state.tick).toBeGreaterThan(20);

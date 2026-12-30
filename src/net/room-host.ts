@@ -15,7 +15,7 @@ interface Member {
   rate: Bucket; fast: Bucket; strikes: number; bye: (() => void) | null;
 }
 interface Run { id: number; setup: RunSetup; slots: Map<string, number[]>; session: NetHostSession | null; hash: number; hostReady: boolean; live: boolean; go: (() => void)[]; fail: ((e: NetError) => void)[]; timer: (() => void) | null; late: Set<string> }
-const LOBBY_SILENCE = 45000, RUN_SILENCE = 10000, LOAD_LIMIT = 45000;
+const LOBBY_SILENCE = 45000, RUN_SILENCE = 10000, LOADING_SILENCE = 150000, LOAD_LIMIT = 45000;
 
 export class HostRoom {
   readonly selfId = 'p0'; levelId: LevelId = 'cove'; difficulty: Difficulty = 'proper'; mode: GameMode = 'campaign';
@@ -117,7 +117,7 @@ export class HostRoom {
   private sweep(): void {
     const now = this.clock.now(), run = this.run, stalled = now - this.swept > 3500; this.swept = now;
     if (stalled) { for (const m of this.members) m.heard = now; return; } // we were frozen or busy loading: their messages are still queued behind us
-    for (const m of [...this.members]) { if (m === this.self || !m.link) continue; if (now - m.heard > (run && m.loaded ? RUN_SILENCE : LOBBY_SILENCE)) { const l = m.link; this.lost(m); l.close(); } }
+    for (const m of [...this.members]) { if (m === this.self || !m.link) continue; if (now - m.heard > (!run ? LOBBY_SILENCE : m.loaded ? RUN_SILENCE : LOADING_SILENCE)) { const l = m.link; this.lost(m); l.close(); } }
     if (run) { for (const m of this.members) { const p = run.session?.peers.get(m.id); if (p?.rtt) m.ping = p.rtt; } this.publish(); }
   }
 

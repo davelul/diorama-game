@@ -8,9 +8,9 @@ import { SIGNATURE, ctl, defHash, int, readCtl, runSetup, text, type Dict } from
 import { infoFromWire, notices, rosterFromWire, sameRoster, type NetLaunch, type RoomHooks, type RoomInfo } from './room';
 import type { Lane, Link, Transport } from './transport';
 
-const HELLO_LIMIT = 10000, RUN_SILENCE = 6000, LOBBY_SILENCE = 20000, GIVE_UP_RUN = 45000, GIVE_UP_LOBBY = 25000;
+const HELLO_LIMIT = 10000, RUN_SILENCE = 6000, LOBBY_SILENCE = 20000, LOADING_SILENCE = 60000, GIVE_UP_RUN = 45000, GIVE_UP_LOADING = 90000, GIVE_UP_LOBBY = 25000;
 const GREETING_CUT = 'closed during hello';
-interface Run { id: number; session: NetClientSession | null; hash: number; live: boolean; loaded: boolean; go: (() => void)[]; fail: ((e: NetError) => void)[] }
+interface Run { id: number; level: string; slots: string; session: NetClientSession | null; hash: number; live: boolean; loaded: boolean; go: (() => void)[]; fail: ((e: NetError) => void)[] }
 
 export class GuestRoom {
   selfId = ''; info: RoomInfo; /** set once the room is lost for good */ error: LobbyError | null = null;
@@ -59,7 +59,9 @@ export class GuestRoom {
   private applyRoster(v: unknown): void { const s = this.run?.session; if (!s) return; const a = rosterFromWire(v, this.selfId), was = s.net.players; if (sameRoster(was, a)) return; s.net.players = a; const l = notices(was, a); if (l.length) for (const n of l) s.net.fire(n); else s.net.fire(); }
   private begin(c: Dict): void {
     const setup = runSetup(c.setup), id = int(c.run, 1, 255, 0), slots = Array.isArray(c.slots) ? c.slots.filter((s): s is number => Number.isInteger(s) && (s as number) >= 0 && (s as number) < 4) : []; if (!setup || !id || !slots.length || slots.some((s) => s >= setup.players.length)) { this.fail('version'); return; }
-    this.finish(new NetError('unknown', 'superseded')); const run: Run = this.run = { id, session: null, hash: 0, live: false, loaded: false, go: [], fail: [] }, room = this; let sent = 0;
+    // the line broke while we were loading, and the host invites us again: carry on, or a slow machine would start over forever
+    const was = this.run; if (was && was.id === id && !was.live && was.level === setup.levelId && was.slots === slots.join()) { if (was.loaded) this.tell({ m: 'loaded', run: id, def: was.hash }); return; }
+    this.finish(new NetError('unknown', 'superseded')); const run: Run = this.run = { id, level: setup.levelId, slots: slots.join(), session: null, hash: 0, live: false, loaded: false, go: [], fail: [] }, room = this; let sent = 0;
     const l: NetLaunch = {
       setup, localSlots: slots, isHost: false, late: c.late === true, get players() { return room.info.players; },
       createSession: (def: LevelDef) => { if (run.session) return run.session; if (def.id !== setup.levelId) throw new NetError('version', 'wrong level'); run.hash = defHash(def); const s = run.session = new NetClientSession(setup, def, slots, { clock: this.clock, run: id }); if (this.link) s.setLink(this.link); if (this.roster) this.applyRoster(this.roster); return s; },
@@ -75,7 +77,7 @@ export class GuestRoom {
   private watched = 0;
   private watch(): void {
     const now = this.clock.now(), stalled = now - this.watched > 3500; this.watched = now; if (stalled) { this.heard = now; return; } // we were frozen or busy loading ourselves
-    if (this.link && !this.welcome && this.clock.now() - this.heard > (this.run?.live ? RUN_SILENCE : LOBBY_SILENCE)) { const l = this.link; this.lost(); l.close(); }
+    if (this.link && !this.welcome && this.clock.now() - this.heard > (!this.run ? LOBBY_SILENCE : this.run.live ? RUN_SILENCE : LOADING_SILENCE)) { const l = this.link; this.lost(); l.close(); }
   }
   private async retry(): Promise<void> {
     if (this.retrying) return; this.retrying = true; const t0 = this.clock.now(); let wait = 300, missing = 0; this.hooks.changed();
@@ -85,7 +87,7 @@ export class GuestRoom {
       catch (e) {
         const c = e instanceof NetError ? e.code : 'unknown'; if (this.error || this.closed) break; missing = c === 'not-found' ? missing + 1 : 0; const spent = this.clock.now() - t0;
         if (c === 'version' || c === 'kicked' || c === 'full' || c === 'started') { this.fail(c); break; }
-        if ((missing >= 3 && spent > 8000) || spent > (this.run ? GIVE_UP_RUN : GIVE_UP_LOBBY)) { this.fail('host-left'); break; }
+        if ((missing >= 3 && spent > 8000) || spent > (!this.run ? GIVE_UP_LOBBY : this.run.live ? GIVE_UP_RUN : GIVE_UP_LOADING)) { this.fail('host-left'); break; }
       }
     }
     this.retrying = false; if (!this.closed && !this.error) { if (this.run?.loaded && !this.run.live) this.tell({ m: 'loaded', run: this.run.id, def: this.run.hash }); this.hooks.changed(); }
