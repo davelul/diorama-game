@@ -66,7 +66,7 @@ describe('guest session', () => {
       const q = shown(c, 1), d = { x: q.x - p.x, z: q.z - p.z }; frames++; const jump = Math.hypot(d.x - v.x, d.z - v.z);
       if (t - turned > 250) { worst = Math.max(worst, jump); if (d.x * Math.sin(h) + d.z * Math.cos(h) < -0.005) back++; } p = q; v = d;
     });
-    console.log(`local hero: worst frame-to-frame velocity change ${(worst * 100).toFixed(2)} cm (a normal step is ${(speed * 100).toFixed(1)} cm), backward frames ${back}/${frames}, last correction ${c.stats.error.toFixed(4)}, starved ${c.stats.starved}`);
+    console.log(`local hero: worst frame-to-frame velocity change ${(worst * 100).toFixed(2)} cm (a normal step is ${(speed * 100).toFixed(1)} cm), backward frames ${back}/${frames}, last correction ${c.stats.error.toFixed(4)}, host ran dry on ${g.host.peers.get('g0')!.dry} ticks of 600`);
     expect(back).toBe(0); expect(worst).toBeLessThan(speed * 0.6);
   });
 
@@ -80,8 +80,8 @@ describe('guest session', () => {
   it('others move smoothly: playback speed stays even through jitter and loss', async () => {
     const g = await game(1, BAD, 5); const c = g.guests[0]; let last = -1; const st: number[] = [];
     g.run(1500); g.run(15000, () => { const r = c.state.tick - 1 + c.alpha; if (last >= 0) st.push(r - last); last = r; });
-    st.sort((a, b) => a - b); console.log(`playback: ticks per frame min ${st[0].toFixed(3)} p1 ${st[Math.floor(st.length * 0.01)].toFixed(3)} median ${st[st.length >> 1].toFixed(3)} max ${st[st.length - 1].toFixed(3)} (ideal 0.5), delay ${c.timeline.delay.toFixed(0)} ms, lost ${c.stats.lost}/${c.stats.snaps}`);
-    expect(st[Math.floor(st.length * 0.01)]).toBeGreaterThan(0.3); expect(st[st.length - 1]).toBeLessThan(0.75); expect(c.timeline.delay).toBeLessThan(260);
+    st.sort((a, b) => a - b); console.log(`playback: ticks per frame min ${st[0].toFixed(3)} p1 ${st[Math.floor(st.length * 0.01)].toFixed(3)} median ${st[st.length >> 1].toFixed(3)} max ${st[st.length - 1].toFixed(3)} (ideal 0.5), delay ${c.timeline.delay.toFixed(0)} ms, measured loss ${(c.timeline.loss * 100).toFixed(1)} %`);
+    expect(st[Math.floor(st.length * 0.01)]).toBeGreaterThan(0.3); expect(st[st.length - 1]).toBeLessThan(0.75); expect(c.timeline.delay).toBeLessThan(160);
   });
 
   it('two heroes on one connection', async () => {

@@ -19,7 +19,7 @@ const PRIME = 2, HIGH = 6;
 
 /** One remote connection. May steer several heroes (two on a couch). Survives a change of Link. */
 export class HostPeer {
-  link: Link | null; readonly waiting = new Map<number, InputEntry>(); used = 0; private primed = false; private starved = 0; private tokens = 30; private lows: number[] = [];
+  link: Link | null; readonly waiting = new Map<number, InputEntry>(); used = 0; private primed = false; private starved = 0; /** ticks on which this peer's heroes had to stand still for want of input */ dry = 0; private tokens = 30; private lows: number[] = [];
   readonly cmds = new Map<number, { seq: number; slot: number; cmd: Command | null }>(); cmdNext = 1; private cmdWait = 0; readonly cmdRate: Bucket;
   acked = 0; ackEv: number; heard: number; rtt = 0; echo = 0; echoAt = 0; /** ticks since the last snapshot */ since = 99; fullAt = -1e9; size = 400; interval = 1; bytes = 0; gone = false; stop: (() => void) | null = null;
   constructor(readonly id: string, link: Link, readonly slots: number[], now: number, ev: number) { this.link = link; this.heard = now; this.ackEv = ev; this.cmdRate = new Bucket(12, 30, now); }
@@ -39,7 +39,7 @@ export class HostPeer {
       }
     }
     if (e) { this.tokens--; this.used = e.seq; this.starved = 0; this.slots.forEach((s, i) => { inputs[s] = e!.in[i]; }); }
-    else if (this.primed && ++this.starved > 12) this.primed = false;
+    else if (this.primed) { this.dry++; if (++this.starved > 12) this.primed = false; }
     this.lows.push(this.waiting.size); if (this.lows.length > 30) this.lows.shift();
     for (let c = this.cmds.get(this.cmdNext); c; c = this.cmds.get(this.cmdNext)) {
       if (c.cmd && isBound(c.cmd) && c.seq > this.used && ++this.cmdWait < 12) break;

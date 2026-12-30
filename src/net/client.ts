@@ -20,7 +20,7 @@ export class NetClientSession implements NetSession {
   /** Opening a menu does not stop the others: a guest's `paused` only makes their own hero stand still. */
   paused = false;
   /** incoming payload bytes, corrections etc. for the net graph and tests */
-  readonly stats = { bytes: 0, snaps: 0, lost: 0, bad: 0, error: 0, starved: 0 };
+  readonly stats = { bytes: 0, snaps: 0, bad: 0, error: 0 };
   readonly predictors: Predictor[]; readonly run: number;
   private readonly clock: Clock; private link: Link | null = null; private frames = new Map<number, Frame>(); private newest = 0; private ack = 0; private live = false; private heard = 0; private last: number; private lastSent = 0;
   private acc = 0; private seq = 0; private used = 0; private low = 1; private lowAt = 0; private inputs: MoveInput[]; private pending: Pending[] = [];
@@ -78,9 +78,9 @@ export class NetClientSession implements NetSession {
       this.frames.set(h.seq, f); if (this.frames.size > 120) for (const k of this.frames.keys()) if (k < h.seq - 100) this.frames.delete(k);
       this.timeline.push(f, now, h.paused || !h.live); this.timeline.addEvents(ev);
       if (h.seq > this.newest) {
-        if (this.newest && h.seq > this.newest + 1) this.stats.lost += h.seq - this.newest - 1; this.newest = this.ack = h.seq; this.live = h.live; this.used = h.used; this.cmds = this.cmds.filter((c) => c.id > h.cmdAck);
+        this.newest = this.ack = h.seq; this.live = h.live; this.used = h.used; this.cmds = this.cmds.filter((c) => c.id > h.cmdAck);
         for (const [s, c] of this.cast) if (h.cmdAck >= c.cmd) this.cast.delete(s);
-        if (h.low === 0) this.stats.starved++; this.low += (h.low - this.low) * 0.1; this.lowAt = now;
+        this.low += (h.low - this.low) * 0.1; this.lowAt = now;
         this.pending = this.pending.filter((p) => p.seq > h.used); for (const p of this.predictors) { p.reconcile(f, this.pending, this.state.towers); this.stats.error = Math.max(this.stats.error * 0.98, p.error); }
         this.net.set({ hostPaused: h.paused });
       }

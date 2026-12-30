@@ -1,0 +1,13 @@
+/** Public entry of the network layer. See docs/net.md. */
+import { NetLobby } from './lobby';
+import { pickTransport } from './transport-auto';
+export { NetLobby, lastRoom, type NetLobbyState } from './lobby';
+export type { NetLaunch, RoomPlayer } from './room';
+export type { NetNotice, NetPhase, NetPlayer, NetSession, NetView, PlayerLink } from './view';
+export { NetError, describeNetError, netErrorText, netStatusText } from './errors';
+export { NetHostSession } from './host';
+export { NetClientSession } from './client';
+export { localTransport } from './transport-local';
+export { peerTransport, configurePeer } from './transport-peer';
+export { autoTransport, pickTransport } from './transport-auto';
+export const createLobby = (p: URLSearchParams = new URLSearchParams(typeof location === 'undefined' ? '' : location.search)): NetLobby => new NetLobby(pickTransport(p));
