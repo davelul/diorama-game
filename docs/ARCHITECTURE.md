@@ -56,4 +56,4 @@ Rules: need a change in someone else's file or in a contract (`sim/types.ts`, `l
 Import only `import type` across areas where possible; runtime imports across areas go through each area's public entry.
 
 ## Git
-Commit your own paths early and often: `git add <paths> && git commit -m "<area>: ..." -- <paths>` (retry if index.lock exists). End commit messages with the two attribution lines given in your brief. **Never** push, stash, reset, checkout, rebase, amend or touch other people's changes. No model names/ids in code or commits.
+Commit your own paths early and often with **`tools/commit.sh "<area>: message" <path> [<path>...]`** — it takes a machine-wide lock, stages only those paths (new files included) and adds the attribution lines. Do not use bare `git add`/`git commit`: the index is shared and commits get mixed up. **Never** push, stash, reset, checkout, rebase, amend or touch other people's changes. No model names/ids in code or commit messages of your own.
