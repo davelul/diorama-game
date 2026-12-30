@@ -219,13 +219,13 @@ const FUR_COLOR = /* glsl */`
     vec2 p = vec2(abs(q.x), q.z) / 0.62; p.y = -(p.y - 0.60 / 0.62); /* set by the model: centre z = 0.60 */ float hd = length((p - vec2(0.0, -0.18)) * vec2(1.0, 0.92)) - 0.62; float jaw = max(abs(p.x) - 0.36 + 0.10 * smoothstep(0.3, 0.9, p.y), abs(p.y - 0.52) - 0.32); float sk = min(hd, jaw); 
     float ey = length((p - vec2(0.27, -0.10)) * vec2(1.0, 0.9)) - 0.185; float no = max(abs(p.x) * 1.8 + (0.24 - p.y) * 0.9 - 0.12, p.y - 0.30); float te = max(abs(p.y - 0.62) - 0.15, abs(fract(p.x * 6.5) - 0.5) * 0.30 - 0.05); float up = smoothstep(0.15, 0.5, vWNrm.y + 0.6);
     float m = (1.0 - smoothstep(-0.03, 0.03, sk)) * smoothstep(-0.03, 0.03, ey) * smoothstep(-0.03, 0.03, no) * smoothstep(-0.01, 0.02, te); b = mix(b, vec3(0.96, 0.78, 0.46), m); }
-  if (a < 0.06) discard; diffuseColor.a = a;
+  if (a < mix(0.5, 0.06, uCoverage)) discard; diffuseColor.a = a;
   b = mix(b * 0.22, b, smoothstep(0.0, 0.85, h)); peAO *= 0.35 + 0.65 * h;
   if (pat == ${FUR.mould}) peEm += b * (0.03 + 0.10 * uNight) * h;
   pestStatus(b); diffuseColor.rgb = b;
 `;
-const furPatch = (tex: THREE.IUniform): Patch => ({
-  key: 'pest-fur-1', uniforms: { tBones: tex }, vertexPars: '#define PEST_FUR\n' + VPARS, vertexNormal: VNORMAL, vertexPos: VPOS, fragPars: FPARS, fragColor: FUR_COLOR,
+const furPatch = (tex: THREE.IUniform, cov: THREE.IUniform): Patch => ({
+  key: 'pest-fur-2', uniforms: { tBones: tex, uCoverage: cov }, vertexPars: '#define PEST_FUR\n' + VPARS, vertexNormal: VNORMAL, vertexPos: VPOS, fragPars: FPARS + '\nuniform float uCoverage;', fragColor: FUR_COLOR,
   fragRough: /* glsl */`roughnessFactor = clamp(peRo, 0.3, 1.0); metalnessFactor = clamp(peMe, 0.0, 1.0);`,
   fragNormal: /* glsl */`float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); peRim = 1.0 - ndv;`,
   fragEmissive: /* glsl */`totalEmissiveRadiance += peEm + pestRim(diffuseColor.rgb, 1.0 - peRim) * vSurf.x;`,
@@ -235,11 +235,11 @@ const furPatch = (tex: THREE.IUniform): Patch => ({
     ${LIGHT_COMMON}`,
 });
 
-export interface PestMaterials { bones: THREE.IUniform; body: THREE.MeshPhysicalMaterial; wing: THREE.MeshStandardMaterial; fur: THREE.MeshStandardMaterial; bodyDepth: THREE.MeshDepthMaterial; wingDepth: THREE.MeshDepthMaterial }
+export interface PestMaterials { bones: THREE.IUniform; /** 1 with MSAA (hair edges fade through coverage), 0 without */ coverage: THREE.IUniform; body: THREE.MeshPhysicalMaterial; wing: THREE.MeshStandardMaterial; fur: THREE.MeshStandardMaterial; bodyDepth: THREE.MeshDepthMaterial; wingDepth: THREE.MeshDepthMaterial }
 export function makeMaterials(tex: THREE.Texture): PestMaterials {
-  const bones: THREE.IUniform = { value: tex };
+  const bones: THREE.IUniform = { value: tex }, coverage: THREE.IUniform = { value: 1 };
   const body = patchMaterial(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.1 }), bodyPatch(bones));
   const wing = patchMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, forceSinglePass: true, depthWrite: true }), wingPatch(bones));
-  const fur = patchMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, alphaToCoverage: true }), furPatch(bones));
-  return { bones, body, wing, fur, bodyDepth: depthMaterialFor(body), wingDepth: depthMaterialFor(wing) };
+  const fur = patchMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, alphaToCoverage: true }), furPatch(bones, coverage));
+  return { bones, coverage, body, wing, fur, bodyDepth: depthMaterialFor(body), wingDepth: depthMaterialFor(wing) };
 }

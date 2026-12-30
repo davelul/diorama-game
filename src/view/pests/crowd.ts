@@ -23,6 +23,7 @@ export class Crowd {
   constructor(readonly rig: Rig, rows = 32) { this.data = new Float32Array(TEXW * rows * 4); this.tex = this.mk(rows); this.mats = makeMaterials(this.tex); this.group.name = 'pests'; this.group.matrixAutoUpdate = false; }
   private mk(h: number): THREE.DataTexture { const t = new THREE.DataTexture(this.data, TEXW, h, THREE.RGBAFormat, THREE.FloatType); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; }
   ensure(m: PestModel): Batch { let b = this.batches.get(m.type); if (!b) { b = new Batch(m, this.mats, this.group); this.batches.set(m.type, b); } return b; }
+  /** texels written this frame */ get used(): number { return this.cur; }
   begin(): void { this.cur = 0; for (const b of this.batches.values()) { b.n = 0; b.near = 1e12; } }
   /** Pose one pest and append it. */
   add(v: PestView, env: PoseEnv): void {

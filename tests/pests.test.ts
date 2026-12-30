@@ -1,8 +1,15 @@
 /** Every specimen must sculpt, pose to finite numbers in every state, and stay inside its triangle budget. */
 import { writeFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import * as THREE from 'three';
 import { ENEMIES } from '@/content/enemies';
-import { ENEMY_IDS, type EnemyAct } from '@/sim/types';
+import { loadDef } from '@/levels';
+import { SEG } from '@/sim/world';
+import { Sim } from '@/sim/sim';
+import { createEnemies } from '@/view/enemies';
+import type { ViewCtx } from '@/view/types';
+import { runSetup } from './net-util';
+import { ENEMY_IDS, TICK, type EnemyAct, type SimEvent } from '@/sim/types';
 import { pestModel } from '@/view/pests';
 import { Rig } from '@/view/pests/rig';
 import { PestView } from '@/view/pests/types';
@@ -28,4 +35,25 @@ describe('pests', () => {
     }
   });
   test('table', () => { if (process.env.PEST_TRIS) writeFileSync(process.env.PEST_TRIS, rows.join('\n')); });
+});
+
+/** The real sim drives the real view system; only the GPU is missing. */
+describe('pests in a run', () => {
+  test('zoo parade: finite bones, sane feet, body where the sim hits it', async () => {
+    const def = await loadDef('testbed'), sim = new Sim(runSetup(1), def), camera = new THREE.PerspectiveCamera(30); camera.position.set(0, 29, 26);
+    const engine = { scene: new THREE.Scene(), camera, renderer: { domElement: { height: 720 } }, quality: { msaa: 4 } }; const y = (x: number, z: number): number => def.height(x, z);
+    const ctx = { engine, def, art: null, y, state: sim.state, alpha: 1, now: 0, dt: 1 / 60, localSlots: [], vfx: { burst() {} } } as unknown as ViewCtx; const sys = createEnemies(ctx);
+    const group = engine.scene.children.find((o) => o.name === 'pests')!; const seen = new Set<string>(); let ms = 0, frames = 0, most = 0, worst = 0, checks = 0;
+    const cmds = ['zoo:1', 'spawn:centipede:1', 'spawn:mouse:1', 'spawn:spider:1', 'spawn:hawkmoth:1', 'elite:beetle:4'].map((c) => { const i = c.lastIndexOf(':'); return { slot: 0, cmd: { t: 'cheat' as const, what: c.slice(0, i), v: Number(c.slice(i + 1)) } }; });
+    for (let tick = 0; tick < 30 * 45; tick++) {
+      const ev = sim.step([], tick === 1 ? (cmds as never) : []) as SimEvent[]; ctx.state = sim.state; for (const e of ev) sys.onEvent!(e, ctx);
+      for (const a of [0.5, 1]) { ctx.alpha = a; ctx.now = sim.state.time - TICK * (1 - a); const t0 = performance.now(); sys.update(ctx); ms += performance.now() - t0; frames++; } most = Math.max(most, sim.state.enemies.length);
+      if (tick % 15) continue; const mesh = group.children.find((o) => (o as THREE.Mesh).visible) as THREE.Mesh | undefined; if (!mesh) continue;
+      const tex = (sys as unknown as { debug: { data: Float32Array; used: number } }).debug; for (let i = 0; i < tex.used * 4; i++) if (!Number.isFinite(tex.data[i])) throw new Error(`tick ${tick}: bone texture holds ${tex.data[i]} at ${i}`);
+      for (const e of sim.state.enemies) { seen.add(e.type); if (e.type !== 'centipede' || e.act === 'curl' || e.act === 'sweep' || e.act === 'roar' || e.s < 9) continue; const v = (sys as unknown as { debug: { view(id: number): PestView | undefined } }).debug.view(e.id); const B = v?.mem, segs = (sim as unknown as { w: { mobs: { e: { id: number }; segs: Float32Array }[] } }).w.mobs.find((q) => q.e.id === e.id)?.segs; if (!B || !segs) continue;
+        for (let k = 0; k < SEG.n; k++) { let d = 9; for (let q = 0; q < B.length; q += 4) d = Math.min(d, Math.hypot(B[q] - segs[k * 2], B[q + 2] - segs[k * 2 + 1])); worst = Math.max(worst, d); checks++; } }
+    }
+    if (process.env.PEST_TRIS) writeFileSync(process.env.PEST_TRIS + '.run', `species ${seen.size}, most at once ${most}, cpu ${(ms / frames).toFixed(2)} ms/frame, centipede worst gap ${worst.toFixed(2)} over ${checks} checks`);
+    expect(seen.size).toBe(ENEMY_IDS.length); expect(checks).toBeGreaterThan(20); expect(worst).toBeLessThan(0.6); sys.dispose!(); expect(engine.scene.children.length).toBe(0);
+  }, 60000);
 });

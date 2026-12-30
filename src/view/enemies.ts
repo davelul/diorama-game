@@ -14,7 +14,8 @@ const BOSS = new Set<EnemyId>(['spider', 'centipede', 'mouse', 'hawkmoth']);
 const KIN: Partial<Record<EnemyId, EnemyId[]>> = { dustbunny: ['dustling'], spider: ['spiderling'] };
 const seedOf = (id: number): number => { let n = Math.imul(id ^ 0x5bd1e995, 0x27d4eb2d); n = Math.imul(n ^ (n >>> 15), 0x85ebca6b); return ((n ^ (n >>> 13)) >>> 0) / 4294967296; };
 
-export function createEnemies(ctx: ViewCtx): ViewSystem {
+export interface EnemiesView extends ViewSystem { /** for tests: posed bone texels this frame and the eased state per id */ debug: { readonly data: Float32Array; readonly used: number; view(id: number): PestView | undefined } }
+export function createEnemies(ctx: ViewCtx): EnemiesView {
   const crowd = new Crowd(new Rig()), contact = new Overlay('contact'), bars = new Overlay('bar'); const scene = ctx.engine.scene;
   scene.add(crowd.group, contact.mesh, bars.mesh); crowd.fine = (t) => pestModel(t, 'fine');
   // sculpt what this diorama will need up front, anything else on first sight
@@ -69,6 +70,7 @@ export function createEnemies(ctx: ViewCtx): ViewSystem {
     update(c) {
       frame++; const dt = clamp(c.now - last, 0, 0.12); last = c.now; env.time = c.now; env.ground = c.y;
       const cam = c.engine.camera; crowd.eye.copy(cam.position); crowd.px = c.engine.renderer.domElement.height / (2 * Math.tan((cam.fov * Math.PI) / 360));
+      crowd.mats.coverage.value = c.engine.quality.msaa > 0 ? 1 : 0;
       crowd.begin(); contact.begin(); bars.begin();
       for (const e of c.state.enemies) {
         let v = views.get(e.id); if (!v || v.type !== e.type) v = make(e.id, e.type); if (v.death >= 0) continue; v.stage = 0; v.dissolve = 0;
@@ -86,6 +88,7 @@ export function createEnemies(ctx: ViewCtx): ViewSystem {
       if (e.e === 'die') { let v = views.get(e.id); if (!v) { v = make(e.id, e.type); v.x = e.x; v.z = e.z; v.yaw = e.dir; v.y = e.y; v.scale = e.scale * pestScale(e.type); v.age = 9; v.alt = Math.max(0, e.y - c.y(e.x, e.z)); } if (v.death < 0) { v.death = 0; v.stage = 0; v.dissolve = 0; v.deathDir = v.seed > 0.5 ? 1 : -1; v.age = Math.max(v.age, 9); } }
       else if (e.e === 'shieldbreak') { const v = views.get(e.id); if (v) v.hit = 1; }
     },
+    debug: { get data() { return crowd.data; }, get used() { return crowd.used; }, view: (id) => views.get(id) },
     dispose() { crowd.dispose(); contact.dispose(); bars.dispose(); views.clear(); },
   };
   function shade(v: PestView): void {
