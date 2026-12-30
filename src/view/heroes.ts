@@ -20,11 +20,11 @@ const isBot = (h: Hero): boolean => /^Bot \d+$/.test(h.name);
 export const makeHero = (hero: HeroId, color: THREE.ColorRepresentation): HeroFigure => new HeroFigure(heroes[hero], color, { bones: charmBones(hero, heroes[hero].dims), build: buildCharms, key: '+charms' + detail.name, low: true, coarse: COARSE[detail.name] ?? 1, scale: HERO_SCALE });
 
 class Actor {
-  readonly fig: HeroFigure; readonly rack: CharmRack; readonly xray: THREE.InstancedMesh; readonly ghosts: Afterimages; readonly tag: NameTag; readonly ptr: Pointer; private light: LogicalLight | null = null; private lamp: LogicalLight | null = null;
+  readonly fig: HeroFigure; readonly rack: CharmRack; readonly xray: THREE.InstancedMesh; readonly ghosts: Afterimages; tag: NameTag; private called = ''; readonly ptr: Pointer; private light: LogicalLight | null = null; private lamp: LogicalLight | null = null;
   private i: FigInput = idleInput(); private y = 0; private vy = 0; private air = false; private live = false; private lx = 0; private lz = 0; private cheerAt = -1; private startled = -9; private tagK = 0; private ptrK = 0; private nx = 0; private nz = 0;
   constructor(readonly hero: HeroId, readonly slot: number, h: Hero, ctx: ViewCtx) {
     const css = PLAYER_COLORS[h.color % 4], S = ctx.engine.scene; this.fig = makeHero(hero, css); S.add(this.fig.object); this.rack = new CharmRack(hero); this.fig.onRigid = (f, dt) => this.rack.update(f, dt);
-    this.xray = xrayMesh(this.fig.low!, this.fig.bones.tex, this.fig.uniforms.uPlayer); this.fig.pivot.add(this.xray); this.ghosts = new Afterimages(this.fig.low!, this.fig.bones, this.fig.uniforms.uPlayer); S.add(this.ghosts.mesh); this.tag = new NameTag(h.name || heroes[hero].name, css, slot); this.ptr = new Pointer(this.fig.uniforms.uPlayer, slot); S.add(this.tag.mesh, this.ptr.mesh);
+    this.xray = xrayMesh(this.fig.low!, this.fig.bones.tex, this.fig.uniforms.uPlayer); this.fig.pivot.add(this.xray); this.ghosts = new Afterimages(this.fig.low!, this.fig.bones, this.fig.uniforms.uPlayer); S.add(this.ghosts.mesh); this.called = h.name; this.tag = new NameTag(h.name || heroes[hero].name, css, slot); this.ptr = new Pointer(this.fig.uniforms.uPlayer, slot); S.add(this.tag.mesh, this.ptr.mesh);
     if (hero === 'flint') this.light = ctx.engine.lights.add({ x: 0, y: 0, z: 0, color: '#ff8436', intensity: 0, radius: 6, flicker: 0.22, priority: 2 });
     this.fig.uniforms.uFx.value.w = 0.13; this.fig.ground = (x, z) => ctx.y(x, z) - this.y;
   }
@@ -57,6 +57,7 @@ class Actor {
     PARTY.value[this.slot].set(x, this.y, z, HERO_SCALE); st.x = x; st.z = z; st.show = damp(st.show, this.air ? 0.4 : 1, 10, dt); st.aim = jump ? h.aim : st.aim + wrapAngle(h.aim - st.aim) * (1 - Math.exp(-18 * dt)); st.steady = f.steadyW; st.dash = h.dashCdMax > 0 ? clamp01(1 - h.dashCd / h.dashCdMax) : 1; st.ult = h.rCharge; st.local = local ? 1 : 0; m.col[this.slot].copy(f.uniforms.uPlayer.value);
     // ---- name label: only when several people play, and never for the one who owns this screen
     let humans = 0; for (const q of c.state.heroes) if (q.state !== 'gone' && !isBot(q)) humans++;
+    if (h.name !== this.called) { this.called = h.name; const old = this.tag; this.tag = new NameTag(h.name || heroes[this.hero].name, PLAYER_COLORS[h.color % 4], this.slot); c.engine.scene.add(this.tag.mesh); old.mesh.removeFromParent(); old.dispose(); } // somebody else took the seat
     const want = humans > 1 && !isBot(h) && (!local || c.localSlots.length > 1) ? 1 : 0; this.tagK = damp(this.tagK, want, 6, dt); const top = this.y + (f.d.neckY + f.d.topY + 0.30 + f.pose.lift * 0.5) * HERO_SCALE; this.tag.set(x, top, z, this.tagK);
     // ---- an arrow over your own head, only when there is somebody to be mistaken for
     this.ptrK = damp(this.ptrK, local && this.tagK < 0.1 && (humans > 1 || c.state.heroes.length > 1) ? 1 : 0, 6, dt); this.ptr.set(x, top, z, this.ptrK, local && this.tagK < 0.1 ? 1 : 0);
