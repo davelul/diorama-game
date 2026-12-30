@@ -68,11 +68,11 @@ export class Fog {
   setSize(w: number, h: number): void { const a = Math.max(1, Math.ceil(w / 4)), b = Math.max(1, Math.ceil(h / 4)); this.a.setSize(a, b); this.b.setSize(a, b); }
   sync(a: AirState, lights: LightPool): void {
     const u = this.u, X = Math.max(0.05, a.exposure * EXPOSURE), lum = (c: THREE.Color): number => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722, K = CEL_UNIFORMS.uCelKey.value, T = lum(K);
-    u.uFog.value.set(a.fogDensity * 1.25, a.fogY, a.fogH, 0);
+    u.uFog.value.set(a.fogDensity * 0.8, a.fogY, a.fogH, 0);
     // the veil: colour of the sky dyed by the mist, as bright as a half-lit wall; toward the light it takes the light's own colour
-    const A = u.uFogAmb.value as THREE.Color, S = u.uFogSun.value as THREE.Color; A.copy(a.skyMid).lerp(a.skyLow, 0.35).multiply(a.fogColor); A.multiplyScalar((T * (0.62 - 0.12 * a.night)) / Math.max(1e-4, lum(A)));
+    const A = u.uFogAmb.value as THREE.Color, S = u.uFogSun.value as THREE.Color; A.copy(a.skyMid).lerp(a.skyLow, 0.35).multiply(a.fogColor); A.multiplyScalar((T * (0.55 - 0.15 * a.night)) / Math.max(1e-4, lum(A)));
     S.copy(a.sunColor).multiply(a.fogColor); S.multiplyScalar((T * 0.95) / Math.max(1e-4, lum(S))); S.lerp(A, 0.25 + 0.45 * a.night);
-    (u.uShaft.value as THREE.Color).copy(CEL_UNIFORMS.uCelGlint.value).multiplyScalar(0.34 * a.rays * (1 - 0.35 * a.night));
+    (u.uShaft.value as THREE.Color).copy(CEL_UNIFORMS.uCelGlint.value).multiplyScalar(0.17 * a.rays * (1 - 0.35 * a.night));
     const gain = (0.0035 + 0.22 * Math.min(0.03, a.fogDensity)) / X; let n = 0;
     for (const p of lights.active) { if (n >= MAX_GLOW) break; if (p.intensity <= 0.01) continue; u.uGlowP.value[n].set(p.position.x, p.position.y, p.position.z, p.distance); const k = p.intensity * gain; u.uGlowC.value[n].set(p.color.r * k, p.color.g * k, p.color.b * k); n++; }
     u.uGlowN.value = n;

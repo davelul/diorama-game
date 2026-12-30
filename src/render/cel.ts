@@ -4,7 +4,7 @@
  *     uniforms: { ...CEL_UNIFORMS, ...SUN_SHADOW_UNIFORMS, mine… }      shader: `${CEL_GLSL}${SUN_SHADOW_GLSL} …
  *       vec3 c = celLight(albedo, N, sunShadow(p));                       // N, p in world space, c linear HDR, ready for gl_FragColor
  *       c += celGlint(N, V, rough, lit) + celRim(N, V, amount, vis);`
- * What you paint is what you see: at noon a surface in the sun shows its own colour, in the shade the same colour moved toward the sky.
+ * One colour is painted, the light makes two: a little brighter than painted in the sun, moved toward the sky and about half as light in the shade. Measured values: docs/kit-render.md, target strip.
  *
  *   uCelKey      multiplier of the albedo in full light (sky fill included)
  *   uCelShade    … in the shade, facing up          uCelLow  … in the shade, facing down (light from the ground)
@@ -79,14 +79,14 @@ export function syncCel(a: AirState): void {
   const u = CEL_UNIFORMS, X = Math.max(0.05, a.exposure * EXPOSURE), n = a.night;
   // --- full light: the lamp plus the sky's fill, brightness squeezed into a painter's range
   const ks = (a.sunI * 0.85) / Math.PI, kf = a.skyI * 0.2; S.setRGB(a.sunColor.r * ks + a.skyMid.r * kf, a.sunColor.g * ks + a.skyMid.g * kf, a.sunColor.b * ks + a.skyMid.b * kf);
-  const raw = Math.max(1e-3, lum(S) * a.exposure), T = 1.06 * Math.pow(raw / 1.12, 0.62); unit(S); S.r += (1 - S.r) * 0.3; S.g += (1 - S.g) * 0.3; S.b += (1 - S.b) * 0.3; unit(S);
+  const raw = Math.max(1e-3, lum(S) * a.exposure), T = Math.min(1.55, 1.46 * Math.pow(raw / 1.05, 0.8)), high = cl((a.sunDir.y - 0.28) / 0.2, 0, 1) * (1 - n), pale = 0.24 + 0.34 * high; unit(S); S.r += (1 - S.r) * pale; S.g += (1 - S.g) * pale; S.b += (1 - S.b) * pale; unit(S);   // a high sun is white-yellow, only a low one may be amber
   u.uCelKey.value.copy(S).multiplyScalar(T / X);
   // --- shade: hue of the sky, leaning to violet by day and to indigo at night; depth as a share of the light
-  H.copy(a.skyTop).lerp(a.skyMid, 0.6); const sky = lum(H) * a.skyI; unit(H); unit(V.setRGB(0.80, 0.74 + 0.10 * n, 1.42 + 0.2 * n)); H.lerp(V, 0.5); H.r += (1 - H.r) * 0.22; H.g += (1 - H.g) * 0.22; H.b += (1 - H.b) * 0.22; unit(H);
-  const share = cl((sky * 0.62) / Math.max(0.05, lum(a.sunColor) * a.sunI * 0.27 + sky * 0.3), 0.30 + 0.06 * n, 0.44 + 0.12 * n), D = T * share;
+  H.copy(a.skyTop).lerp(a.skyMid, 0.6); const sky = lum(H) * a.skyI; unit(H); unit(V.setRGB(0.80 - 0.12 * n, 0.70 + 0.14 * n, 1.55 + 0.2 * n)); H.lerp(V, 0.55); H.r += (1 - H.r) * 0.1; H.g += (1 - H.g) * 0.1; H.b += (1 - H.b) * 0.1; unit(H);
+  const share = cl((sky * 0.62) / Math.max(0.05, lum(a.sunColor) * a.sunI * 0.27 + sky * 0.3), 0.27 + 0.07 * n, 0.36 + 0.16 * n), D = T * share;
   u.uCelShade.value.copy(H).multiplyScalar(D / X);
   unit(B.copy(a.bounce)); B.lerp(H, 0.6); u.uCelLow.value.copy(B).multiplyScalar((D * 0.80) / X);
-  u.uCelAir.value.copy(H).multiplyScalar((D * 0.022) / X);
+  u.uCelAir.value.copy(H).multiplyScalar((D * 0.075) / X);
   // --- glints and mirrors
   u.uCelGlint.value.copy(S).lerp(V.setRGB(1, 1, 1), 0.35).multiplyScalar((T * 0.95) / X);
   unit(V.copy(a.skyMid).lerp(a.skyLow, 0.35)); V.r += (1 - V.r) * 0.3; V.g += (1 - V.g) * 0.3; V.b += (1 - V.b) * 0.3; u.uCelSky.value.copy(V).multiplyScalar(cl(T * 0.72, 0.2, 0.9) / X); u.uCelGround.value.copy(B).multiplyScalar((T * 0.26) / X);

@@ -19,7 +19,7 @@ float cloudShadow(vec3 p){
   q = q * 0.0085 + uWind.xy * uTime * 0.0042;
   float n = textureLod(tNoise, q, 2.0).r * 0.75 + textureLod(tNoise, q * 2.7 + 0.31, 2.0).a * 0.25;
   float e = 0.86 - uCloud * 0.66;
-  return 1.0 - 0.72 * smoothstep(e - 0.09, e + 0.16, n);
+  return 1.0 - (0.80 - 0.45 * smoothstep(0.45, 0.9, uCloud)) * smoothstep(e, e + 0.055, n);   // painted shapes with a soft edge; under a closed cover they are only a whisper
 }
 `;
 export const SUN_SHADOW_GLSL = /* glsl */`

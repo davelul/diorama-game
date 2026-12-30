@@ -8,9 +8,9 @@ export const GLSL_PAINT = /* glsl */`
 // Paint, not film: colours arrive on screen as they were mixed. Only what is brighter than paper bends over, keeping its hue, and burns to white at the very top.
 vec3 paint(vec3 c, float contrast, float sat){
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(vec3(0.0), mix(vec3(l), c, 1.10 * sat));
-  float m = max(c.r, max(c.g, c.b)), k = 0.72, t = m > k ? k + (1.0 - k) * (1.0 - exp(-(m - k) / 0.42)) : m; c *= t / max(m, 1e-5);
+  float m = max(c.r, max(c.g, c.b)), k = 0.66, t = m > k ? k + (1.0 - k) * (1.0 - exp(-(m - k) / 0.62)) : m; c *= t / max(m, 1e-5);
   c = mix(c, vec3(t), 0.85 * smoothstep(1.6, 9.0, m));
-  c = pow(max(c, vec3(0.0)), vec3(0.4545)); c = mix(c, c * c * (3.0 - 2.0 * c), 0.16 + 0.9 * (contrast - 1.0));
+  c = pow(max(c, vec3(0.0)), vec3(0.4545)); c = mix(c, c * c * (3.0 - 2.0 * c), clamp(1.2 * (contrast - 1.0), -0.2, 0.3));
   return clamp(c, 0.0, 1.0);                                                          // display-encoded
 }`;
 
@@ -31,7 +31,7 @@ export const makeDevelop = (shared: Uniforms, fog: Uniforms): Pass => new Pass('
     #ifdef BLOOM
       vec3 b = textureLod(tBloom, vUv, 0.0).rgb * uBloom; c += b / (1.0 + 0.35 * max(c.r, max(c.g, c.b)));
     #endif
-    vec2 q = (vUv - 0.5) * vec2(uAspect, 1.0); c *= uTint * (1.0 - uVignette * 0.55 * smoothstep(0.25, 1.35, dot(q, q) / (0.25 * (uAspect * uAspect + 1.0))));
+    vec2 q = (vUv - 0.5) * vec2(uAspect, 1.0); c *= uTint * (1.0 - uVignette * 0.22 * smoothstep(0.3, 1.35, dot(q, q) / (0.25 * (uAspect * uAspect + 1.0))));
     c = paint(c, uContrast, uSat); c = uLift + c * (1.0 - uLift);
     o = vec4(c, sqrt(dot(c, vec3(0.299, 0.587, 0.114))));
   }`, {

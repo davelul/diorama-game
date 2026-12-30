@@ -4,9 +4,23 @@ One look: a hand-painted background with cel-shaded characters on it (docs/STYLE
 
 ## The contract (read this first)
 
-**What you paint is what you see.** At noon a surface in the sun shows its own colour on screen, in the shade the same colour moved toward the sky and a little more saturated. So pick the colour of the *sunlit* side by eye and stop there. Never paint the shade side yourself, never compensate for light.
+**You paint one colour, the light makes two.** In the sun a surface shows its own colour, a little brighter; in the shade the same colour moved toward blue-violet and about half as light. So pick the colour of the *sunlit* side by the strip below and stop there. Never paint the shade side yourself, never compensate for light.
 
 **Every `MeshStandardMaterial` / `MeshPhysicalMaterial` is cel-lit without asking** (patched with `patchMaterial` or not): two tones with a narrow half-tone; form shade and cast shadow make one shape with one crisp edge; painted cloud shadows; lamps in soft bands; one hard highlight and a two-tone mirror when `roughness` < 0.5 or `metalness` > 0. No environment map, no noise.
+
+### Target strip: what a colour becomes
+
+Measured on screen (`/?lab=render&set=strip&p=noon`), sun first, shade second; the number is the brightest channel in per cent. The sun lifts a colour by roughly a sixth, so **paint mid-tones and leave the top to the light**: `#7fa63c` *is* sunny grass, and `#f2ece0` is as white as a wall should ever be painted.
+
+| painted | noon | morning | golden | moonlit |
+| --- | --- | --- | --- | --- |
+| grey `#808080` | `#9c9b98` 61 · `#5b6588` 53 | `#9b958c` 61 · `#5d6581` 51 | `#aa9b8f` 67 · `#5f699e` 62 | `#52608a` 54 · `#354575` 46 |
+| white `#f2ece0` | `#f3e8d5` 95 · `#97a2d0` 82 | `#f2dfc4` 95 · `#959cc2` 76 | `#f8dbbb` 97 · `#8a9be2` 89 | `#94a7db` 86 · `#5a6fac` 68 |
+| grass `#7fa63c` | `#96c739` 78 · `#567c4c` 49 | `#96be3a` 75 · `#58794d` 47 | `#a6c63b` 78 · `#587f5a` 50 | `#4e7c4b` 49 · `#32554b` 33 |
+| sand `#dcc089` | `#ecc783` 93 · `#8f877e` 56 | `#eac079` 92 · `#8d8478` 55 | `#f2be74` 95 · `#8c8b93` 58 | `#8e8d8d` 56 · `#575d6f` 43 |
+| water `#3aa6b0` | `#30c7d0` 82 · `#2e7cb1` 69 | `#3bbebe` 75 · `#3579a6` 65 | `#46c6c1` 78 · `#367fcd` 80 | `#007bb7` 72 · `#105594` 58 |
+| stone `#8a8f9c` | `#a6abb8` 72 · `#5f6da0` 63 | `#a5a4a8` 66 · `#616c96` 59 | `#b4a9ab` 71 · `#6070b9` 73 | `#576aa3` 64 · `#384b87` 53 |
+| red `#c0432f` | `#e14c38` 88 · `#884751` 53 | `#df4e3a` 87 · `#864a51` 53 | `#e84935` 91 · `#864a5e` 53 | `#813549` 51 · `#53304f` 33 |
 
 Per material, in `mat.userData`, before the first render. None of them costs a shader of its own:
 

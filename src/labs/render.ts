@@ -44,6 +44,10 @@ const lab: LabFactory = (engine, p) => {
     for (let i = 0; i < 7; i++) { add(new THREE.BoxGeometry(1.1, 9, 1.4), stone, -19 + i * 3.4, 4.6, 6); add(new THREE.BoxGeometry(2.4, 1.6, 1), stone, -17.3 + i * 3.4, 1, 6); } add(new THREE.BoxGeometry(24, 1.4, 1.6), stone, -8.8, 9.6, 6);
     for (let i = 0; i < 9; i++) if (i % 3 !== 1) add(new THREE.BoxGeometry(2.4, 0.3, 12), roof, -19 + i * 2.7, 10.4, 0.5); add(new THREE.BoxGeometry(24, 10, 1), stone, -8.8, 5, -5.6);
   }
+  if (p.get('set') === 'strip') { // colour targets for docs/kit-render.md: one row in the sun, one row under a roof. Read them off with any colour picker
+    g.clear(); add(new THREE.BoxGeometry(60, 1, 52), M('#8c8c8c', 1), 0, -0.5, 0); setLayer(add(new THREE.BoxGeometry(60, 0.4, 14), M('#8c8c8c', 1), 0, 3, 9), LAYER.SHADOW); engine.lights.clear();
+    ['#808080', '#f2ece0', '#7fa63c', '#dcc089', '#3aa6b0', '#8a8f9c', '#c0432f'].forEach((c, i) => { for (const z of [-7, 7]) { const m = M(c, 1); m.userData.ink = 0; m.userData.noClouds = true; const o = add(new THREE.BoxGeometry(3.4, 0.2, 5), m, (i - 3) * 3.8, 0.1, z); o.castShadow = false; } });
+  }
   if (p.get('set') === 'none') g.visible = false;
   engine.scene.add(g); let day = 0;
   const set = (q: URLSearchParams): void => {
