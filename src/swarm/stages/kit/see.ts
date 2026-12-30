@@ -25,5 +25,5 @@ export function seeThrough(root: THREE.Object3D, engine: Engine, o: SeeOpts = {}
     const had = H.twins.get(m); if (had) return had; const ps = (m.userData.patches as Patch[]) ?? []; if (!(m as THREE.MeshStandardMaterial).isMeshStandardMaterial || m.transparent || ps.some((p) => p.key === 'see-through')) return m;
     const own = m.userData, { patches: _p, ...ud } = own; void _p; m.userData = {}; const t = m.clone(); m.userData = own; Object.assign(t.userData, ud); t.name = m.name + '+see'; patchMaterial(t, ...ps, patch); H.twins.set(m, t); return t; };
   root.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh && m.layers.mask & 1 && !Array.isArray(m.material)) m.material = twin(m.material); });
-  return { update() { const f = engine.focus; H.at.value.set(f.x, f.y - 0.8, f.z, 1); } };
+  return { update() { const f = engine.focus, c = engine.camera.position, d = c.distanceTo(f); H.at.value.set(f.x, f.y - 0.8, f.z, d > 90 || (c.y - f.y) / d < 0.6 ? 0 : 1); /* closed for pictures taken from elsewhere */ } };
 }
