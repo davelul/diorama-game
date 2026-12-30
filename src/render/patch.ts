@@ -7,7 +7,7 @@
  *   fragment: `vWPos`, `vWNrm`, all shared uniforms `U` (uTime, uSunDir, ...)
  *   fragment, from fragLight on: `gSun` (key-light visibility 0..1: shadow × clouds), `gAO`; from fragNormal on: `gWet` (x wetness, y puddle, z submerged)
  * The surface core (render/surface.ts: soft shadows, AO, wetness, caustics, SSR...) is added to every Standard/Physical material automatically,
- * patched or not. Opt out with mat.userData: noGlobal | noWet | noCaustics | noClouds | noAO | noSSR; opt in to dry reflections with ssr = true.
+ * patched or not. Opt out with mat.userData: noGlobal | noWet | noCaustics | noClouds | noAO | noSSR.
  */
 import * as THREE from 'three';
 import { U } from './shared';
@@ -54,6 +54,7 @@ const raw = (ps: Patch[], k: keyof Patch): string => ps.map((p) => p[k] ?? '').j
 export const GLOBAL_PATCHES: Patch[] = [];
 
 function apply(mat: THREE.Material, patches: Patch[], sh: THREE.WebGLProgramParametersWithUniforms): void {
+  if (mat.shadowSide === null && mat.side === THREE.FrontSide) mat.shadowSide = THREE.FrontSide; // light-facing casters: contact shadows stay attached (our filter handles acne)
   const global = !(mat.userData.noGlobal as boolean), ps = global ? [...patches, ...GLOBAL_PATCHES] : patches;
   for (const k of SHARED_KEYS) sh.uniforms[k] = U[k];
   for (const p of ps) { if (p.uniforms) Object.assign(sh.uniforms, p.uniforms); if (p.defines) Object.assign((sh as any).defines ??= {}, p.defines); }

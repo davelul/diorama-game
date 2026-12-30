@@ -29,8 +29,8 @@ vec3 film(vec3 c, float contrast, float sat){
   const mat3 I = mat3(0.8425, 0.0423, 0.0424, 0.0784, 0.8785, 0.0784, 0.0792, 0.0792, 0.8791);
   const mat3 O = mat3(1.1969, -0.0529, -0.0530, -0.0980, 1.1519, -0.0980, -0.0990, -0.0990, 1.1511);
   c = clamp(log2(max(I * c, vec3(1e-10))), -12.47393, 4.026069); c = filmCurve((c + 12.47393) / 16.5);
-  c = pow(max(c, vec3(0.0)), vec3(1.26 * contrast)) * 1.035;                          // print: deeper blacks, brighter whites
-  float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(vec3(0.0), l + (c - l) * 1.30 * sat);
+  c = pow(max(c, vec3(0.0)), vec3(1.36 * contrast)) * 1.04;                          // print: deeper blacks, brighter whites
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(vec3(0.0), l + (c - l) * 1.24 * sat);
   return clamp(O * c, 0.0, 1.0);                                                      // display-encoded
 }`;
 

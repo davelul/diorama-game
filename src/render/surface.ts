@@ -4,7 +4,7 @@
  *   ambient occlusion and one-bounce colour bleeding on indirect light only · specular occlusion and anti-aliasing · screen-space reflections on wet/polished surfaces
  *
  * Opt out per material (set before first render) with `mat.userData`:
- *   noGlobal (everything) · noWet · noCaustics · noClouds · noAO · noSSR      Opt in: ssr = true (polished floors even when dry)
+ *   noGlobal (everything) · noWet · noCaustics · noClouds · noAO · noSSR
  * Later patches may read these globals:  `gSun` (0..1 key-light visibility incl. shadow, clouds; valid from fragLight on), `gWet` (x = wetness, y = puddle, z = submerged), `gAO`.
  */
 import * as THREE from 'three';
@@ -15,7 +15,7 @@ import { CLOUD_GLSL } from './sunshadow';
 export const SURFACE = { ao: true, ssr: true, wet: false, water: false, taps: 12, search: 6, pcss: true };
 export function surfaceKey(m: THREE.Material): string {
   const d = m.userData, s = SURFACE;
-  return `S${+s.ao}${+s.ssr}${+s.wet}${+s.water}${+s.pcss}.${s.taps}.${s.search}:${+!!d.noWet}${+!!d.noCaustics}${+!!d.noClouds}${+!!d.noAO}${+!!d.noSSR}${+!!d.ssr}`;
+  return `S${+s.ao}${+s.ssr}${+s.wet}${+s.water}${+s.pcss}.${s.taps}.${s.search}:${+!!d.noWet}${+!!d.noCaustics}${+!!d.noClouds}${+!!d.noAO}${+!!d.noSSR}`;
 }
 export function refreshMaterials(root: THREE.Object3D): void {
   root.traverse((o) => { const m = (o as THREE.Mesh).material; if (!m) return; for (const x of Array.isArray(m) ? m : [m]) if ((x as THREE.MeshStandardMaterial).isMeshStandardMaterial) x.needsUpdate = true; });
@@ -46,7 +46,7 @@ ${CLOUD_GLSL}
       for (int i = 0; i < VIT_SEARCH; i++) {
         float f = float(i), r = sqrt((f + 0.35) / float(VIT_SEARCH)), a = f * 2.3999632;
         float b = textureLod(tShadowLo, c.xy + R * vec2(cos(a), sin(a)) * r * sr * px, 0.0).r * 0.5 + 0.5;
-        float k = step(b, z - (0.10 + r * sr * tn) * inv); sum += b * k; n += k;
+        float k = step(b, z - (0.05 + r * sr * tn) * inv); sum += b * k; n += k;
       }
       if (n < 0.5) return texture(map, vec3(c.xy, z - w * uShadowInfo.z * tn * inv));
       w = clamp((z - sum / n) * uShadowInfo.y * uSunSoft * px, w, 1.4 * px);
@@ -69,20 +69,20 @@ ${CLOUD_GLSL}
   uniform sampler2D tOpaque; uniform sampler2D tOpaqueDepth;
   float vitLinZ(vec2 uv){ float d = textureLod(tOpaqueDepth, uv, 0.0).r; return uCamNearFar.x * uCamNearFar.y / (uCamNearFar.y - d * (uCamNearFar.y - uCamNearFar.x)); }
   vec4 vitSSR(vec3 P, vec3 R, float rough){
-    float jit = vitIgn(gl_FragCoord.yx + 11.0), t0 = 0.0, t = 0.12 + 0.18 * jit, hit = 0.0; vec4 q; vec2 uv = vec2(0.0);
-    for (int i = 0; i < 20; i++) {
+    float jit = vitIgn(gl_FragCoord.yx + 11.0), t0 = 0.0, t = 0.10 + 0.14 * jit, hit = 0.0; vec4 q; vec2 uv = vec2(0.0);
+    for (int i = 0; i < 22; i++) {
       q = uReproj * vec4(P + R * t, 1.0); uv = q.xy / q.w * 0.5 + 0.5;
       if (q.w < 0.5 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0);
       float dz = q.w - vitLinZ(uv);
-      if (dz > 0.02 && dz < 0.5 + (t - t0) * 1.4) { hit = 1.0; break; }
-      t0 = t; t += 0.16 + t * 0.17;
+      if (dz > 0.02 && dz < 0.7 + (t - t0) * 2.4) { hit = 1.0; break; }
+      t0 = t; t += 0.14 + t * 0.15;
     }
     if (hit < 0.5) return vec4(0.0);
-    for (int i = 0; i < 4; i++) { float m = 0.5 * (t0 + t); q = uReproj * vec4(P + R * m, 1.0); uv = q.xy / q.w * 0.5 + 0.5; if (q.w > vitLinZ(uv) + 0.02) t = m; else t0 = m; }
+    for (int i = 0; i < 5; i++) { float m = 0.5 * (t0 + t); q = uReproj * vec4(P + R * m, 1.0); uv = q.xy / q.w * 0.5 + 0.5; if (q.w > vitLinZ(uv) + 0.01) t = m; else t0 = m; }
     vec2 e = smoothstep(vec2(0.0), vec2(0.09), uv) * smoothstep(vec2(0.0), vec2(0.09), 1.0 - uv);
-    float br = min(rough * t * 0.55 / q.w, 0.02); vec2 b = vec2(br * uResolution.y / uResolution.x, br); float a = jit * 6.2831853; vec2 o1 = vec2(cos(a), sin(a)), o2 = vec2(-o1.y, o1.x);
-    vec3 c = min(textureLod(tOpaque, uv + b * o1, 0.0).rgb, 12.0) + min(textureLod(tOpaque, uv - b * o1, 0.0).rgb, 12.0) + min(textureLod(tOpaque, uv + b * o2 * 0.6, 0.0).rgb, 12.0) + min(textureLod(tOpaque, uv - b * o2 * 0.6, 0.0).rgb, 12.0);
-    return vec4(c * 0.25, e.x * e.y * smoothstep(26.0, 12.0, t));
+    // cone footprint of the lobe at the hit, read from the mip chain of the last opaque image
+    float lod = clamp(log2(max(1.0, rough * t * 0.9 / q.w * uResolution.y)) + 0.6, 0.6, 5.0);
+    return vec4(min(textureLod(tOpaque, uv, lod).rgb, vec3(12.0)), e.x * e.y * smoothstep(26.0, 12.0, t));
   }
 #endif
 #ifdef VIT_WET
@@ -91,7 +91,7 @@ ${CLOUD_GLSL}
     for (int i = 0; i < 2; i++) {
       vec2 c = floor(p), h = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453);
       vec2 f = fract(p) - 0.5 - (h - 0.5) * 0.45; float k = fract(t * (0.9 + 0.3 * h.y) + h.x), d = length(f) + 1e-4, x = d - k * 0.42;
-      g += f / d * sin(x * 60.0) * smoothstep(0.09, 0.0, abs(x)) * (1.0 - k) * step(h.y, 0.25 + uRain * 0.75);
+      g += f / d * sin(x * 30.0) * smoothstep(0.17, 0.0, abs(x)) * (1.0 - k) * step(h.y, 0.25 + uRain * 0.75);
       p = p * 1.37 + 17.3; t += 0.37;
     }
     return g;
@@ -101,7 +101,7 @@ ${CLOUD_GLSL}
 
 const ROUGH = /* glsl */`
 {
-  vec3 wn_ = normalize(vWNrm);
+  vec3 wn_ = normalize(vWNrm); float shore_ = 0.0, rainW_ = 0.0;
   #ifdef VIT_WATER
     vec2 wuv_ = (vWPos.xz - uCausticsRect.xy) / uCausticsRect.zw;
     if (uWaterY > -999.0 && all(greaterThan(wuv_, vec2(0.0))) && all(lessThan(wuv_, vec2(1.0)))) {
@@ -114,14 +114,14 @@ const ROUGH = /* glsl */`
         float ab_ = vWPos.y - w_.r;
         gCausUp = max(ca_ - 1.0, vec3(0.0)) * step(0.001, w_.g) * step(0.0, ab_) * smoothstep(3.2, 0.0, ab_) * (0.55 - 0.45 * wn_.y);
       #endif
-      gWet.x = max(gWet.z, w_.a * (1.0 - smoothstep(0.05, 0.35, vWPos.y - max(w_.r, uWaterY))));
+      shore_ = w_.a * (1.0 - smoothstep(0.05, 0.35, vWPos.y - max(w_.r, uWaterY))) * (1.0 - gWet.z); gWet.x = max(gWet.z, shore_);
     }
   #endif
   #ifdef VIT_WET
     if (uWetness > 0.001) {
       float up_ = smoothstep(0.35, 0.95, wn_.y);
       float n_ = texture2D(tNoise, vWPos.xz * 0.037).a * 0.62 + texture2D(tNoise, vWPos.xz * 0.121).r * 0.38;
-      gWet.x = max(gWet.x, uWetness * (0.45 + 0.55 * up_));
+      rainW_ = uWetness * (0.45 + 0.55 * up_) * (1.0 - gWet.z); gWet.x = max(gWet.x, rainW_);
       gWet.y = smoothstep(0.0, 0.10, n_ - (1.02 - uWetness * 0.52)) * smoothstep(0.90, 0.985, wn_.y) * (1.0 - gWet.z);
     }
   #endif
@@ -129,7 +129,8 @@ const ROUGH = /* glsl */`
     float por_ = (1.0 - metalnessFactor) * smoothstep(0.2, 0.75, roughnessFactor) * gWet.x;
     diffuseColor.rgb *= mix(1.0, 0.5, por_);
     diffuseColor.rgb = max(vec3(0.0), mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, 1.0 + 0.35 * por_));
-    roughnessFactor = mix(roughnessFactor, max(0.14, roughnessFactor * 0.38), gWet.x * (1.0 - gWet.z * 0.5));
+    roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.5), shore_);                  // drained sand: sheen, never a mirror
+    roughnessFactor = mix(roughnessFactor, max(0.14, roughnessFactor * 0.38), rainW_);
     roughnessFactor = mix(roughnessFactor, 0.035, gWet.y);
     diffuseColor.rgb *= 1.0 - 0.25 * gWet.y;
   }
@@ -141,7 +142,7 @@ const NORMAL = /* glsl */`
     normal = normalize(mix(normal, nonPerturbedNormal, gWet.y));
     if (uRain > 0.01 && gWet.x > 0.05) {
       float fd_ = smoothstep(0.35, 0.12, fwidth(vWPos.x) + fwidth(vWPos.z));
-      if (fd_ > 0.0) { vec2 g_ = vitRipple(vWPos.xz * 1.9, uTime) * uRain * fd_ * (0.05 + 0.30 * gWet.y) * smoothstep(0.7, 0.95, vWNrm.y); normal = normalize(normal + (viewMatrix * vec4(g_.x, 0.0, g_.y, 0.0)).xyz); }
+      if (fd_ > 0.0) { vec2 g_ = vitRipple(vWPos.xz * 1.15, uTime) * uRain * fd_ * (0.03 + 0.17 * gWet.y) * smoothstep(0.7, 0.95, vWNrm.y); normal = normalize(normal + (viewMatrix * vec4(g_.x, 0.0, g_.y, 0.0)).xyz); }
     }
   }
 #endif
@@ -165,7 +166,7 @@ const AFTER_MAPS = /* glsl */`
   #endif
   float nv_ = saturate(dot(geometryNormal, geometryViewDir));
   float so_ = clamp(pow(nv_ + gAO, exp2(-16.0 * material.roughness - 1.0)) - 1.0 + gAO, 0.0, 1.0);
-  radiance *= so_;
+  so_ *= 1.0 - 0.92 * gWet.z; radiance *= so_;                                                // under water there is almost no index step left
   #ifdef USE_CLEARCOAT
     clearcoatRadiance *= so_;
   #endif
@@ -173,9 +174,8 @@ const AFTER_MAPS = /* glsl */`
     float sk_ = smoothstep(0.42, 0.22, material.roughness) * uAO.z;
     if (sk_ > 0.01) {
       vec3 vd_ = normalize(vWPos - uCamPos); vec3 rn_ = transformNormalByInverseViewMatrix(geometryNormal, viewMatrix); vec3 rr_ = reflect(vd_, rn_);
-      if (rr_.y < 0.02) rr_ = normalize(vec3(rr_.x, 0.02, rr_.z));
       vec4 h_ = vitSSR(vWPos + rn_ * 0.04, rr_, material.roughness);
-      radiance = mix(radiance, h_.rgb, h_.a * sk_);
+      radiance = mix(radiance, h_.rgb, h_.a * sk_ * (1.0 - gWet.z) * smoothstep(-0.8, -0.35, dot(rr_, vd_)));
     }
   #endif
 }
@@ -183,7 +183,10 @@ const AFTER_MAPS = /* glsl */`
 `;
 const AFTER_LIGHTS = /* glsl */`
 {
-  float mo_ = mix(1.0, gAO, 0.35); reflectedLight.directDiffuse *= mo_; reflectedLight.directSpecular *= mo_;   // micro-contact on direct light too: reads as dust and paint in the creases
+  float mo_ = mix(1.0, gAO, 0.35); reflectedLight.directDiffuse *= mo_; reflectedLight.directSpecular *= mo_ * (1.0 - 0.92 * gWet.z);   // micro-contact on direct light too: reads as dust and paint in the creases
+  #ifdef USE_CLEARCOAT
+    clearcoatSpecularDirect *= mo_ * (1.0 - 0.92 * gWet.z);
+  #endif
   #ifdef VIT_CAUSTICS
     reflectedLight.indirectDiffuse += diffuseColor.rgb * gCausUp * uSunColor * 0.22;
   #endif
@@ -226,7 +229,7 @@ export function injectSurface(sh: CoreShader, mat: THREE.Material, pars: string)
   if (SURFACE.water && !d.noCaustics && need(1)) { def.push('VIT_WATER'); if (need(1)) def.push('VIT_CAUSTICS'); }
   if (!d.noWet) def.push('VIT_WET');
   if (!d.noClouds) def.push('VIT_CLOUDS');
-  if (SURFACE.ssr && !d.noSSR && (d.ssr || (SURFACE.wet && !d.noWet)) && need(2)) def.push('VIT_SSR');
+  if (SURFACE.ssr && !d.noSSR && need(2)) def.push('VIT_SSR');
   if (free < 0) console.warn(`[v] material "${mat.name}" uses ${16 - free} samplers; WebGL2 guarantees 16`);
   for (const k of KEYS) sh.uniforms['vit_' + k] = U[k];
   const head = `${def.map((x) => `#define ${x}`).join('\n')}\n#define VIT_TAPS ${SURFACE.taps}\n#define VIT_SEARCH ${SURFACE.search}\nvec3 gCausUp = vec3(0.0);\n`;

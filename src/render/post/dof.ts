@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { Pass, makeRT, type Uniforms } from '../fsq';
 
-/** signed circle of confusion as a fraction of screen height; uDof = (focus depth, strength, sharp band ±units, max) */
+/** signed circle of confusion as a fraction of screen height; uDof = (focus depth, strength, sharp band behind focus in units (0.65 of it in front), max) */
 export const GLSL_COC = /* glsl */`
 uniform vec4 uDof; uniform vec4 uProj;
 float linZ(float d){ return uProj.z * uProj.w / (uProj.w - d * (uProj.w - uProj.z)); }
-float cocOf(float z){ float s = z - uDof.x, a = abs(s), b = uDof.z; a = a < b ? 0.35 * a * a / max(b, 1e-3) : a - 0.65 * b; return clamp(sign(s) * a / z * uDof.y, -uDof.w, uDof.w); }
+float cocOf(float z){ float s = z - uDof.x, a = abs(s), b = uDof.z * (s < 0.0 ? 0.65 : 1.0), t = clamp(a / max(b, 1e-3), 0.0, 1.0); a = max(a - b, 0.0) + 0.07 * b * t * t * t; float c = a / z * uDof.y; return s < 0.0 ? -min(c * 0.6, uDof.w * 0.8) : min(c, uDof.w); }
 `;
 export class Dof {
   private pre = makeRT({ name: 'dofPre' }); private tile = makeRT({ name: 'dofTile', format: THREE.RedFormat }); private tile2 = makeRT({ name: 'dofTile2', format: THREE.RedFormat }); private out = makeRT({ name: 'dof' });
@@ -29,7 +29,7 @@ export class Dof {
         for (int i = 1; i < TAPS; i++) {
           float q = sqrt(float(i) / float(TAPS - 1)) , a = float(i) * 2.3999632, d = q * R; vec4 g = textureLod(t, vUv + vec2(cos(a), sin(a)) * d * px, 0.0);
           float k = g.a > 0.0 ? min(g.a, own * 1.6 + 0.4) : -g.a;                       // background may not bleed over something sharper in front of it
-          float m = smoothstep(d - 1.0, d + 0.6, k); m *= g.a > 0.0 ? 1.0 : 1.0 + 0.0 * k; s += g.rgb * m; w += m; if (g.a < -0.6) nw += m;
+          float m = smoothstep(d - 1.0, d + 0.6, k); s += g.rgb * m; w += m; if (g.a < -0.6) nw += m;
         }
         o = vec4(s / w, clamp(nw / float(TAPS) * 2.6, 0.0, 1.0)); }`, { t: { value: this.pre.texture }, tT: { value: this.tile2.texture } }, { TAPS: 44 });
   }
