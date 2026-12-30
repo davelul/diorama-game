@@ -3,7 +3,7 @@
 name: Publish
 on:
   push:
-    branches: [main, 'claude/admiring-dirac-bq1w8y']
+    branches: [main]   # GitHub lets only this branch deploy
     paths: ['.github/release']
   workflow_dispatch:
 permissions:
