@@ -112,7 +112,7 @@ export class Game {
   /** Host and guests alike; may also interrupt a run when rejoining. */
   private async launch(l: NetLaunch): Promise<void> {
     this.loading++; const me = ++this.token; this.flow.close(); audio.prepare(l.setup.levelId); const load = this.ui.loading({ levelId: l.setup.levelId });
-    const team = (): void => load.team(l.players.filter((p) => p.id !== this.lobby.state.selfId && !p.away).map((p) => ({ name: p.name, progress: p.progress, color: p.color }))), off = l.late ? (): void => {} : this.lobby.onChange(team);
+    const team = (): void => load.team(l.players.filter((p) => p.id !== this.lobby.state.selfId && !p.away).map((p) => ({ name: p.name, progress: p.progress, color: p.color, slot: Math.max(0, l.setup.players.findIndex((x) => x.playerId === p.id)) }))), off = l.late ? (): void => {} : this.lobby.onChange(team);
     try {
       this.endRun(); await breathe(); const def = await loadDef(l.setup.levelId); if (me !== this.token) return; load.def(def); l.progress(0.1);
       let session!: NetSession; const view = await this.assemble(me, def, () => (session = l.createSession(def)), (p) => { load.progress(p); l.progress(p * 0.9); }); if (!view) return; load.progress(1); l.progress(1);

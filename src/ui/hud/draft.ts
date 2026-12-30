@@ -4,7 +4,8 @@ import { CHARMS, HEROES, KIND_NAME, RARITY_NAME, RULES, TOWERS, charmCount, char
 import type { InputManager } from '@/core/input';
 import { View, el, h, q, replay, setClass, setHidden, setText, setVar, t } from '../dom';
 import { S } from '../strings';
-import { heroIcon, icon, towerIcon } from '../icons';
+import { icon, playerSign, towerIcon } from '../icons';
+import { heroPic } from '../pictures';
 import { thingIcon } from '../icons-things';
 import { button, glyphHtml, uiBus } from '../widgets';
 import { charmHue, partners } from '../charm-links';
@@ -34,7 +35,7 @@ export class DraftView extends View {
     const ids = d.options[me], k = ids.join(); if (k !== this.key) { this.key = k; this.ids = ids; this.deal(s); } const pk = d.picked[me]; if (pk && !this.picked) this.mark(this.ids.indexOf(pk));
     const pr = d.price?.[me] ?? 0; setText(this.price!, pr < 0 ? t(S.draft.noReroll) : pr === 0 ? t(S.draft.free) : String(pr)); setClass(this.re!, 'poor', pr > s.gold); setClass(this.re!, 'bare', pr <= 0); this.re!.disabled = pr < 0 || this.picked;
     const others = s.heroes.filter((x) => x.state !== 'gone' && x.id !== me && d.options[x.id]?.length), clock = d.t >= 0 && others.length > 0; setHidden(this.timer, !clock); if (clock) { setVar(this.timer, '--p', q(d.t / RULES.draftTime, 300)); setClass(this.timer, 'soon', d.t < 6); }
-    const mk = others.map((x) => `${x.id}${d.picked[x.id] ?? ''}`).join(); if (this.mates.dataset.k !== mk) { this.mates.dataset.k = mk; this.mates.replaceChildren(...others.map((x) => { const c = d.picked[x.id] ? CHARMS[d.picked[x.id]!] : null; return h('div.dmate', { class: c ? 'has' : '', style: { '--pc': `var(--p${x.color})` } }, h('span.mc', { html: heroIcon(x.hero, 'sm') }), h('span', null, h('b', null, x.name || t(HEROES[x.hero].name)), h('small', null, c ? t(c.name) : `${t(S.draft.choosing)}…`)), c ? el(thingIcon(c.icon, 'sm')) : null); })); }
+    const mk = others.map((x) => `${x.id}${d.picked[x.id] ?? ''}`).join(); if (this.mates.dataset.k !== mk) { this.mates.dataset.k = mk; this.mates.replaceChildren(...others.map((x) => { const c = d.picked[x.id] ? CHARMS[d.picked[x.id]!] : null; return h('div.dmate', { class: c ? 'has' : '', style: { '--pc': `var(--p${x.color})` } }, h('span.mc', { html: heroPic(x.hero) }), h('span', null, h('b', null, el(playerSign(x.id)), x.name || t(HEROES[x.hero].name)), h('small', null, c ? t(c.name) : `${t(S.draft.choosing)}…`)), c ? el(thingIcon(c.icon, 'sm')) : null); })); }
   }
   private deal(s: GameState): void {
     const x = s.heroes[this.o.slot], own = x?.charms ?? []; this.at = 0;

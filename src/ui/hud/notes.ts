@@ -9,7 +9,7 @@ import { Path, gateS } from '@/sim/path';
 import type { Store } from '../store';
 import { View, el, h, q, replay, setClass, setText, setVar, t } from '../dom';
 import { S } from '../strings';
-import { heroIcon, icon, type UiIcon } from '../icons';
+import { heroIcon, icon, playerSign, type UiIcon } from '../icons';
 import { pestArt } from '../pests-art';
 import { glyphHtml, richText, uiBus } from '../widgets';
 import type { Projected } from './radial';
@@ -73,8 +73,8 @@ export class EdgeMarks extends View {
     for (const [id, left] of this.warned) { const w = left > dt ? s.towers.find((q) => q.id === id) : undefined; if (!w || w.disabledT > 0) { this.warned.delete(id); continue; } this.warned.set(id, left - dt); this.put('t' + id, w.x, y(w.x, w.z) + 2.6, w.z, () => icon('warn', 'sm'), 'bad warned', true, '', 20); }
     // where the next ones come out, if that is outside the picture
     if (s.gates && !s.draft) for (let i = 0; i < s.gates.length; i++) { const g = s.gates[i]; if (!g.next || g.eta < 0 || g.eta > (s.phase === 'build' ? 8 : 4)) continue; const m = this.gate(i); if (m) this.put('g' + i, m.x, m.y, m.z, () => pestArt(g.next as EnemyId, true), g.boss ? 'bad' : 'coming'); }
-    for (const x of s.heroes) if (x.state !== 'gone' && x.id !== this.o.slot) this.put('h' + x.id, x.x, y(x.x, x.z) + 1, x.z, () => heroIcon(x.hero, 'sm'), 'mateoff', false, `var(--p${x.color})`);
-    for (const p of this.pings) { p.t -= dt; this.put('p' + p.id, p.x, y(p.x, p.z) + 0.6, p.z, () => icon('ping', 'sm'), 'pinged', true, `var(--p${s.heroes[p.by]?.color ?? 0})`); } this.pings = this.pings.filter((p) => p.t > 0);
+    for (const x of s.heroes) if (x.state !== 'gone' && x.id !== this.o.slot) this.put('h' + x.id, x.x, y(x.x, x.z) + 1, x.z, () => heroIcon(x.hero, 'sm') + playerSign(x.id), 'mateoff', false, `var(--p${x.color})`);
+    for (const p of this.pings) { p.t -= dt; this.put('p' + p.id, p.x, y(p.x, p.z) + 0.6, p.z, () => icon('ping', 'sm') + playerSign(p.by), 'pinged', true, `var(--p${s.heroes[p.by]?.color ?? 0})`); } this.pings = this.pings.filter((p) => p.t > 0);
     for (const [k, v] of this.m) if (!this.seen.has(k)) { v.el.remove(); this.m.delete(k); }
   }
 }

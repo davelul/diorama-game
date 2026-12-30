@@ -9,6 +9,7 @@ export interface LobbyProfile { name: string; hero: HeroId; /** preferred player
   /** what this player has achieved, shown on the seat: stars in all, towers that may be built, dioramas cleared */ stars?: number; towers?: TowerId[]; cleared?: LevelId[] }
 export interface LobbyPlayer {
   id: string; name: string; hero: HeroId; color: number; ready: boolean; isHost: boolean;
+  /** seat in the run that is on (`Hero.id`); before a run it is the place in the list. Decides the shape beside the name */ slot?: number;
   /** round trip in ms, 0 for the host / unknown */
   ping: number;
   /** 0..1: how far this player has loaded the run that is starting */ progress?: number;

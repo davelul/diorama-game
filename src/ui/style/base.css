@@ -135,4 +135,6 @@
 @keyframes v-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .v-calm .v-ui *, .v-calm .v-ui *::before, .v-calm .v-ui *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 @media (forced-colors: active) { .btn, .seg button { border: 1px solid; } }
-.sign { width: .8125em; height: .8125em; margin-right: .3125em; vertical-align: -.0625em; fill: var(--pc); stroke: var(--paper); stroke-width: 3; paint-order: stroke; overflow: visible; }
+.sign { width: .9375em; height: .9375em; margin-right: .3125em; vertical-align: -.0625em; fill: var(--pc); stroke: var(--paper); stroke-width: 3; paint-order: stroke; overflow: visible; }
+.paper .sign { stroke: var(--ink-2); }
+.hface .sign { position: absolute; left: -.25rem; top: -.3125rem; margin: 0; width: 1.375rem; height: 1.375rem; stroke: var(--ink-2); stroke-width: 4; } .edge .sign { position: absolute; right: -.4375rem; bottom: -.4375rem; margin: 0; width: 1.0625rem; height: 1.0625rem; stroke: var(--ink-2); stroke-width: 4; }

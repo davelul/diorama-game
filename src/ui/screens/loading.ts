@@ -1,7 +1,8 @@
 import type { LevelId } from '@/sim/types';
 import type { LevelDef } from '@/levels/types';
-import { h, setText, setVar, t } from '../dom';
+import { el, h, setText, setVar, t } from '../dom';
 import { S } from '../strings';
+import { playerSign } from '../icons';
 import { hasPreview, levelEmblem, levelInfo, previewUrl, tint } from '../levels-info';
 import { wantHero, wantPest } from '../pictures';
 import { Screen } from './screen';
@@ -20,7 +21,7 @@ export class LoadingScreen extends Screen {
   def(d: LevelDef): void { this.o.def = d; for (const b of [d.roster.miniboss, d.roster.boss]) if (b) wantPest(b.enemy); this.rebuild(); }
   progress(p: number): void { this.p = Math.max(this.p, Math.min(1, p)); setVar(this.bar, '--p', this.p.toFixed(3)); setText(this.step, t(S.load.steps[Math.min(S.load.steps.length - 1, Math.floor(this.p * S.load.steps.length))])); }
   /** online: how far the others have come */
-  team(list: { name: string; progress: number; color: number }[]): void { this.others.replaceChildren(...list.map((x) => h('span', { style: { '--pc': `var(--p${x.color})`, '--p': x.progress } }, x.name, h('i')))); }
+  team(list: { name: string; progress: number; color: number; /** seat in the run */ slot?: number }[]): void { this.others.replaceChildren(...list.map((x) => h('span', { style: { '--pc': `var(--p${x.color})`, '--p': x.progress } }, h('b', null, x.slot === undefined ? null : el(playerSign(x.slot)), x.name), h('i')))); }
   async done(): Promise<void> { this.progress(1); await new Promise((r) => setTimeout(r, 180)); this.root.classList.add('leaving'); this.passive = true; await new Promise((r) => setTimeout(r, this.ui.calm ? 0 : 260)); this.close(); }
   override onBack(): boolean { return true; }
   override tick(): void { void this.shown; }

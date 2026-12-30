@@ -3,6 +3,7 @@
  * lines (`k`) that disappear at small sizes, and solid marks (`s`). The line is currentColor; the colours are given per drawing
  * by a short code (`TINT`): one letter per filled shape, and after a bar one per solid mark. Letters: patterns.ts, CEL.
  */
+import type { PLAYER_SHAPES } from '@/view/figures';
 import type { HeroId, TowerId } from '@/sim/types';
 
 const p = (d: string): string => `<path d="${d}"/>`;
@@ -157,8 +158,9 @@ const tint = (inner: string, code: string): string => { const [a, z] = code.spli
 /** every drawing passes through here; `code` as in TINT */
 const wrap = (inner: string, cls = '', code = 'w', vb = '0 0 48 48'): string => `<svg class="ico${inner.includes('class="f"') ? '' : ' ln'}${cls ? ' ' + cls : ''}" viewBox="${vb}" aria-hidden="true" focusable="false">${tint(inner, code)}</svg>`;
 export const icon = (n: UiIcon, cls = ''): string => wrap(UI[n], cls, TINT[n]);
-/** Every player has a shape besides the colour, the same as on the ground: circle, square, triangle, diamond. */
-export const playerSign = (color: number): string => `<svg class="sign" viewBox="0 0 24 24" aria-hidden="true">${['<circle cx="12" cy="12" r="8"/>', '<rect x="4.500" y="4.500" width="15" height="15" rx="2"/>', '<path d="M12 3.500 21 19.500H3Z"/>', '<path d="M12 2.500 21.500 12 12 21.500 2.500 12Z"/>'][color % 4]}</svg>`;
+/** Every player has a shape besides the colour. It goes by the seat (`Hero.id`, the slot), not by the colour, exactly as the ring on the ground and the label over the head: the type makes sure the order stays the same. */
+const SHAPES: typeof PLAYER_SHAPES = ['circle', 'square', 'triangle', 'diamond'], SHAPE_ART: Record<(typeof PLAYER_SHAPES)[number], string> = { circle: '<circle cx="12" cy="12" r="8"/>', square: '<rect x="4.500" y="4.500" width="15" height="15" rx="2"/>', triangle: '<path d="M12 3.500 21 19.500H3Z"/>', diamond: '<path d="M12 2.500 21.500 12 12 21.500 2.500 12Z"/>' };
+export const playerSign = (slot: number): string => `<svg class="sign" viewBox="0 0 24 24" aria-hidden="true">${SHAPE_ART[SHAPES[((slot % 4) + 4) % 4]]}</svg>`;
 export const towerIcon = (t: TowerId, branch: '' | 'a' | 'b' = '', cls = ''): string => { const key = branch && BRANCHES[`${t}:${branch}`] ? `${t}:${branch}` : t; return wrap(BRANCHES[key] ?? TOWERS[t], cls, TINT[key]); };
 export const heroIcon = (x: HeroId, cls = ''): string => wrap(HEROES[x], cls, TINT[x]);
 export const UI_ICONS = Object.keys(UI) as UiIcon[];

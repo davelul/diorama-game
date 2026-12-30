@@ -53,6 +53,7 @@ export function uiDev(root: HTMLElement, stage: HTMLElement, first: URLSearchPar
     const pour = (dt: number): void => { { const i = 0, q = s.plots[s.heroes[i].nearPlot]; if (!q?.want || !view.pour(i)) return; const n = Math.min(Math.max(RULES.pourMin, q.cost * RULES.pourShare) * dt, q.cost - q.poured, s.gold); q.poured += n; s.gold -= n; if (q.poured >= q.cost - 0.01) raise(s.heroes[i].nearPlot); } };
     const view = face.startHud({ def, localSlots: [0], project, send: (_s, cmd) => { console.log('[v] cmd', JSON.stringify(cmd)); if ((cmd.t === 'select' || cmd.t === 'build') && !s.towers.some((t) => t.plot === cmd.plot)) { Object.assign(s.plots[cmd.plot], { want: cmd.tower, cost: towerCost(s, cmd.tower) }); if (cmd.t === 'build') raise(cmd.plot); } }, onPreview: nop, onPause: () => { face.pause({ state: s, localSlots: [0], online: false, isHost: true, onResume: nop, onRestart: nop, onQuit: nop, onPhoto: nop, onInvite: async () => 'MOLLE' }); }, online: np > 1 });
     const plot = Number(p.get('plot') ?? 5); if (p.has('gold')) s.gold = Number(p.get('gold'));
+    if (p.has('mix')) for (const x of s.heroes) x.color = (x.id + 2) % 4;
     if (p.has('want') && s.plots?.[plot]) Object.assign(s.plots[plot], { want: p.get('want'), cost: 90, poured: Number(p.get('poured') ?? 0) });
     if (screen === 'hud') { s.heroes[0].nearPlot = p.has('near') ? plot : -1; if (np > 1) s.ready[1] = true; }
     if (screen === 'wave' || screen === 'boss' || screen === 'touch') { s.phase = 'wave'; s.heroes[0].qCd = 6.2; s.heroes[0].dashCd = 0.9; s.heroes[0].rCharge = 1; after = () => { view.event({ e: 'wave', wave: 4, boss: null }); view.event({ e: 'spawn', id: 1, type: 'pillbug', x: 0, z: 0 }); }; }
@@ -76,10 +77,10 @@ export function uiDev(root: HTMLElement, stage: HTMLElement, first: URLSearchPar
       case 'lobby': flow.menu(); flow.lobby(p.get('code') ?? ''); if (p.has('room')) void flow.o.lobby!.create(flow.profile()); if (p.has('err')) void flow.o.lobby!.join('X' + p.get('err'), flow.profile()).catch(nop); break;
       case 'workbench': face.open(new BenchScreen(face)); break; case 'drawer': face.open(new DrawerScreen(face)); break; case 'badges': face.open(new BadgesScreen(face)); break;
       case 'settings': face.open(new SettingsScreen(face, (p.get('tab') ?? 'picture') as 'picture')); break; case 'how': face.open(new HowScreen(face)); break;
-      case 'pause': face.pause({ state: st, localSlots: local, online: np > 1, isHost: true, onResume: nop, onRestart: nop, onQuit: nop, onPhoto: nop, onInvite: async () => 'MOLLE' }); if (p.has('invite')) root.querySelector<HTMLElement>('[data-k=invite]')?.click(); break;
+      case 'pause': { const room = p.has('room') ? new FakeLobby() : undefined; void room?.create({ name: 'Ada', hero: 'linnea', color: 0 }); face.pause({ state: st, localSlots: local, online: np > 1, isHost: true, onResume: nop, onRestart: nop, onQuit: nop, onPhoto: nop, onInvite: async () => 'MOLLE', ...(room ? { lobby: room } : {}) }); if (p.has('invite')) root.querySelector<HTMLElement>('[data-k=invite]')?.click(); break; }
       case 'victory': st.phase = 'victory'; if (p.has('clean')) st.stats.lampDmg = 0; face.result(end()); break; case 'defeat': st.phase = 'defeat'; st.wave = 9; st.stars = 0; face.result(end()); break;
       case 'photo': face.photo({ day: 0.3, aperture: 0.5, focus: 0.4, fov: 28, def, onChange: nop, capture: async () => new Blob(), onExit: nop }); break;
-      case 'loading': face.loading({ levelId: (p.get('pick') ?? 'aurora') as LevelId }).progress(0.46); break; case 'fail': face.fail('webgl'); break;
+      case 'loading': { const l = face.loading({ levelId: (p.get('pick') ?? 'aurora') as LevelId }); l.progress(0.46); if (np > 1) l.team(st.heroes.slice(1).map((x, i) => ({ name: x.name, progress: 0.3 + i * 0.3, color: x.color, slot: x.id }))); break; } case 'fail': face.fail('webgl'); break;
       default: console.warn('no screen', screen);
     }
   }
