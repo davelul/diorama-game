@@ -2,13 +2,13 @@
  * One night of Nattsverm on the table: session + picture + interface + sound, alone or with friends. The Game (src/game/game.ts) opens and closes it and owns the room;
  * everything here is wiring, as there: rules in sim, looks in view, words in ui.
  */
+import { Vector3 } from 'three';
 import type { Engine } from '@/render/engine';
 import type { UI } from '@/ui';
 import type { NetView } from '@/net';
 import { audio } from '@/audio';
 import { clamp, damp } from '@/core/math';
 import type { L } from '@/core/i18n';
-import { project } from '@/game/ground';
 import { settle } from './content/settle';
 import type { NightReport, SwarmProfile } from './content/profile';
 import type { StageDef } from './stages/types';
@@ -28,10 +28,11 @@ export interface NightHost {
 }
 
 export class NightRun {
-  over = false; paused: { close(): void } | null = null; recall = false; private endT = 0; private slow = 1; private hud: SwarmHud; private off: () => void; private banked = false; private told = false;
+  over = false; paused: { close(): void } | null = null; recall = false; private endT = 0; private slow = 1; private hud: SwarmHud; private off: () => void; private banked = false; private told = false; private w = 1; private hgt = 1; private unfit: () => void;
   constructor(private readonly h: NightHost, public session: SwarmSession, public net: NetView | null, readonly stage: StageDef, readonly view: SwarmView, readonly setup: SwarmSetup, private readonly date?: string) {
-    const e = h.engine, me = this; // the session may be exchanged while the night goes on (inviting friends): always ask the run
-    this.hud = createSwarmHud({ ui: h.ui, root: h.ui.root, state: session.state, stage, slot: session.slot, input: h.ui.input, get net() { return !!me.net; }, send: (c) => this.session.send(c), project: (x, y, z) => { const p = project(e, x, y, z), c = e.container; return { x: p.x, y: p.y, on: !p.behind && p.x > 0 && p.y > 0 && p.x < c.clientWidth && p.y < c.clientHeight }; }, menu: (w) => { if (w === 'pause') this.pause(); } });
+    const e = h.engine, box = e.container, eye = new Vector3(), fit = (): void => { this.w = box.clientWidth; this.hgt = box.clientHeight; }; fit(); addEventListener('resize', fit); this.unfit = () => removeEventListener('resize', fit); // the size is asked for once: reading it between two writes makes the browser lay out the page again
+    const me = this; // the session may be exchanged while the night goes on (inviting friends): always ask the run
+    this.hud = createSwarmHud({ ui: h.ui, root: h.ui.root, state: session.state, stage, slot: session.slot, input: h.ui.input, get net() { return !!me.net; }, send: (c) => this.session.send(c), project: (x, y, z) => { eye.set(x, y, z).project(e.camera); const px = (eye.x * 0.5 + 0.5) * this.w, py = (0.5 - eye.y * 0.5) * this.hgt; return { x: px, y: py, on: eye.z <= 1 && px > 0 && py > 0 && px < this.w && py < this.hgt }; }, menu: (w) => { if (w === 'pause') this.pause(); } });
     h.ui.lay(this.hud); this.off = h.ui.input.push((slot, a, down, rep) => { if (slot !== 0 || !down || rep || this.over || this.paused) return false; const s = this.session.state; if (a === 'pause' || (a === 'cancel' && !s.draft && !s.chest && !s.shop)) { this.pause(); return true; } if (s.phase !== 'play') return false;
       if (a === 'dash') this.session.send({ t: 'dash' }); else if (a === 'r' || a === 'q') this.session.send({ t: 'ult' }); else if (a === 'interact') this.session.send({ t: 'use' }); else if (a === 'speed' && !this.net) this.session.send({ t: 'speed', v: s.speed > 1 ? 1 : 2 }); else if (a === 'ping') { const f = s.heroes[this.session.slot]; this.session.send({ t: 'ping', x: f.x + Math.sin(f.aim) * 4, z: f.z + Math.cos(f.aim) * 4, kind: 0 }); } else return false; return true; });
     e.dof.aperture = 0; audio.enterSwarm(stage.id);
@@ -71,6 +72,6 @@ export class NightRun {
     if (this.net?.phase === 'ended' && this.net.error && !this.told) { this.told = true; h.lost(this.net.error); }
   }
   private note(): string { const n = this.net && this.h.note(this.net); return n ? this.h.tr(n) : ''; }
-  private dropHud(): void { this.off(); this.off = () => {}; this.hud.dispose(); this.h.ui.lay(null); }
+  private dropHud(): void { this.off(); this.off = () => {}; this.unfit(); this.hud.dispose(); this.h.ui.lay(null); }
   dispose(): void { if (!this.over) { this.bank(); this.dropHud(); } this.over = true; this.view.dispose(); this.session.dispose(); }
 }

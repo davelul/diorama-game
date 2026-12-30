@@ -15,6 +15,7 @@ import { MenuFlow } from '@/ui';
 import { FakeLobby } from '@/ui/fake';
 import { nightPages, openAlbum, openBox, openDesk, openErrands } from './index';
 import { VowScreen } from './screens/vows';
+import { playTable, type DevTable } from './dev-play';
 
 const cell = (html: string, name: string, px: number): HTMLElement => h('div', { style: `display:grid;justify-items:center;gap:3px;width:${px + 14}px;font-size:10px` }, h('div.sticker', { html, style: `font-size:${px / 1.5}px` }), name);
 const sheet = (bg: string, ...k: HTMLElement[]): HTMLElement => h('div', { style: `position:absolute;inset:0;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;color:#fff;background:${bg}` }, k);
@@ -35,11 +36,13 @@ function icons(which: string, px: number): HTMLElement {
 
 export async function openNightPage(): Promise<void> {
   const first = new URLSearchParams(location.search), root = document.getElementById('ui')!, stage = document.getElementById('stage')!, face = new UI(root, stage); installInks(); await face.ready; const meadow = await loadStage('meadow'); if (first.has('pic')) stage.style.background = 'url(/__still) center / cover'; else stage.style.background = 'radial-gradient(80% 90% at 50% 46%, #7fae6a, #3f6f63 55%, #24406b)';
-  let hud: SwarmHud | null = null;
+  let hud: SwarmHud | null = null, table: DevTable | null = null;
   let page: HTMLElement | null = null, tick: (dt: number) => void = () => {}, frames = 0; const still = first.has('still');
   const show = (p: URLSearchParams): void => {
-    frames = 0; tick = () => {}; face.closeAll(); page?.remove(); page = null; hud?.dispose(); hud = null; face.input.menuMode = false; if (p.has('lang')) setLang(p.get('lang') === 'no' ? 'no' : 'en'); const s = p.get('screen') ?? 'icons';
+    frames = 0; tick = () => {}; face.closeAll(); page?.remove(); page = null; hud?.dispose(); hud = null; table?.dispose(); table = null; face.input.menuMode = false; if (p.has('lang')) setLang(p.get('lang') === 'no' ? 'no' : 'en'); const s = p.get('screen') ?? 'icons';
     if (s === 'icons') { page = icons(p.get('which') ?? 'weapons', Number(p.get('px') ?? 96)); root.append(page); return; }
+    /* the real thing without pictures: p= the save, stage, night, mode, desk = begin at the desk, join=CODE */
+    if (s === 'play') { const T = (table = playTable(face)); (window as unknown as { __play: unknown }).__play = T; tick = (dt) => T.tick(dt); face.input.menuMode = true; if (p.has('p')) face.store.update((d) => { d.swarm = madeProfile(p.get('p')!); }); if (p.has('hero')) face.store.update((d) => { d.hero = p.get('hero') as 'linnea'; }); if (p.has('join')) T.flow.lobby(p.get('join')!); else if (p.has('desk')) T.flow.nightDesk(); else if (p.has('room')) T.flow.together('swarm'); else T.flow.beginSwarm({ stage: (p.get('stage') ?? 'meadow') as 'meadow', night: Number(p.get('night') ?? 1), mode: (p.get('mode') ?? 'night') as 'night', vows: p.get('vows')?.split(',') ?? [], seed: Number(p.get('seed') ?? 7) }); return; }
     if (['hud', 'cards', 'chest', 'stall'].includes(s)) {
       const st = madeState(p, meadow), n = st.heroes.length, me = st.heroes[0], W = (): number => innerWidth, H = (): number => innerHeight, k = (): number => Math.max(W() / 46, H() / 28); (face.input as unknown as { slots: { last: string }[] }).slots[0].last = p.get('dev') ?? 'kbm';
       if (s === 'cards') { const why = (p.get('why') ?? 'level') as 'level', hand = HANDS[p.get('hand') ?? why]; st.phase = 'draft'; st.draft = { seq: 1, why, options: st.heroes.map((_, i) => (i ? HANDS.level : hand)), picked: st.heroes.map((_, i) => (i === 2 ? 1 : null)), t: n > 1 ? 9 : -1, more: Number(p.get('more') ?? 0) }; }
