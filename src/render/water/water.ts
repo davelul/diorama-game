@@ -93,16 +93,16 @@ export class Water {
     }
     // --- derived fields
     const lace = laceTexture(r, q.name === 'low' ? 512 : 1024);
-    this.fields = new Fields(this.swe, q.water >= 384 ? 1.5 : 2, lace); (this.fields.u.uLife.value as THREE.Vector3).set(1.1, look.foamLife, 14); this.fields.u.uAmt.value = look.foam;
+    this.fields = new Fields(this.swe, q.water >= 384 ? 1.5 : 2, lace); (this.fields.u.uLife.value as THREE.Vector3).set(0.5, look.foamLife, 14); this.fields.u.uAmt.value = look.foam;
     const rd = sd[0] || sd[1] ? sd : [U.uWind.value.x, U.uWind.value.y];
     this.ripples = new Ripples({ size: q.water >= 256 ? 256 : 128, waves: q.name === 'low' ? 20 : 32, tileA: 12.7, tileB: 3.9, dir: [rd[0], rd[1]], spread: look.spread, depth: Math.max(0.6, maxDepth * 0.6), gravity: look.gravity });
     const uRip = { value: new THREE.Vector2(look.ripple, 0) };
     this.caustics = new Caustics(this.fields, { texA: this.ripples.texA, texB: this.ripples.texB, tileA: 12.7, tileB: 3.9 }, { size: q.name === 'low' ? 384 : q.water >= 512 ? 1280 : 896, grid: q.name === 'low' ? 144 : q.water >= 512 ? 448 : 300, sunDir: U.uSunDir, ripple: uRip, strength: look.caustics, disperse: 0.035 });
-    const lo = Math.min(o.waterY - 3, o.waterY - maxDepth); this.read = new Readback(this.fields, 96, lo, o.waterY + 5 - lo);
+    const lo = Math.min(o.waterY - 3, o.waterY - maxDepth); this.read = new Readback(this.fields, 96, lo, o.waterY + 5 - lo, !!r.getContextAttributes()?.preserveDrawingBuffer);
     // --- meshes
     this.uniforms = fluidUniforms(look, lace, {
       tSurf: { value: this.fields.surface.texture }, tFlow: { value: this.fields.flow.texture }, tFoamF: { value: this.fields.foam.read.texture }, tRipA: { value: this.ripples.texA }, tRipB: { value: this.ripples.texB }, tCau: { value: this.caustics.rt.texture },
-      uRect: { value: this.rect }, uRip, uTile: { value: new THREE.Vector2(12.7, 3.9) }, uDx: { value: dx }, uLevel: { value: o.waterY }, uT: { value: 0 }, uAmp: { value: Math.max(0.12, (look.swell?.amp ?? 0.08) * 1.6) }, uFoamTint: { value: new THREE.Color(0.93, 0.965, 0.97) },
+      uRect: { value: this.rect }, uRip, uTile: { value: new THREE.Vector2(12.7, 3.9) }, uBnd: { value: b.type === 'rect' ? new THREE.Vector4(b.hx, b.hz, b.r, 0) : new THREE.Vector4(b.r, b.r, b.r, 1) }, uDx: { value: dx }, uLevel: { value: o.waterY }, uT: { value: 0 }, uAmp: { value: Math.max(0.12, (look.swell?.amp ?? 0.08) * 1.6) }, uFoamTint: { value: new THREE.Color(0.93, 0.965, 0.97) },
     });
     this.group.name = 'water'; this.group.add(this.buildTop(b, o)); if (o.side !== false) { const s = this.buildSide(b, o); if (s) this.group.add(s); }
     this.spray = look.spray > 0 ? new Spray(this, Math.round(6000 * q.particles * Math.min(1.5, look.spray) / 64) * 64) : null; if (this.spray) this.group.add(this.spray.object);
@@ -212,7 +212,7 @@ export class Water {
 const FIELD_PARS = /* glsl */`
 uniform sampler2D tSurf, tFlow, tRipA, tRipB; uniform vec4 uRect; uniform vec2 uRip, uTile; uniform float uDx, uLevel, uT, uAmp;
 const mat2 ROT = mat2(0.8,0.6,-0.6,0.8);
-float ripAmp(float h){ return uRip.x*mix(0.18,1.0,smoothstep(0.03,0.9,h)); }
+float ripAmp(float h){ return uRip.x*mix(0.35,1.0,smoothstep(0.03,0.8,h)); }
 `;
 
 function waterMaterial(u: Record<string, THREE.IUniform>, ssrSteps: number, fancy: boolean): THREE.ShaderMaterial {
@@ -220,38 +220,45 @@ function waterMaterial(u: Record<string, THREE.IUniform>, ssrSteps: number, fanc
   const m = new THREE.ShaderMaterial({
     name: 'water-top', lights: true, uniforms: u, defines, transparent: true, depthWrite: true, side: THREE.FrontSide,
     vertexShader: VERT_PARS + FIELD_PARS + /* glsl */`
-      varying vec2 vP; varying float vCrest;
+      uniform sampler2D tFoamF, tLace; varying vec2 vP; varying float vCrest;
       void main(){
         vec2 p = position.xz; float inner = position.y; vec2 uv = (p-uRect.xy)/uRect.zw; vec4 w = textureLod(tSurf,uv,0.0), f = textureLod(tFlow,uv,0.0);
         float a = ripAmp(w.g); vec4 ra = textureLod(tRipA,p/uTile.x,0.0), rb = textureLod(tRipB,ROT*p/uTile.y,0.0);
-        float y = w.r + (ra.x*a + rb.x*a*0.35)*step(0.001,w.g);
+        vec4 Fv = textureLod(tFoamF,uv,0.0); float hv = textureLod(tLace,(p-f.zw*(fract(uT*0.42)-0.5)*2.38)*0.215,2.0).g;
+        float y = w.r + (ra.x*a + rb.x*a*0.35)*step(0.001,w.g) + min(Fv.r,1.0)*(hv-0.25)*0.22*smoothstep(0.05,0.35,w.g)*inner;
         // crests outrun troughs: lean steep fronts forward so breakers get a lip
         float st = smoothstep(0.18,0.9,length(f.xy)); vec2 lip = f.zw*0.20*st*smoothstep(0.05,0.3,w.g); float ll = length(lip); lip *= min(1.0, 1.35*uDx/max(ll,1e-4))*inner;
-        vP = p; vCrest = y-uLevel; place(vec3(p.x+lip.x, y, p.y+lip.y), 0.05);
+        vP = p; vCrest = y-uLevel; place(vec3(p.x+lip.x, y, p.y+lip.y), 0.05*(1.0-smoothstep(0.12,0.4,w.g)));
       }`,
     fragmentShader: FRAG_PARS + FIELD_PARS + /* glsl */`
-      uniform sampler2D tFoamF, tCau; uniform vec3 uFoamTint; uniform vec4 uWind; varying vec2 vP; varying float vCrest;
+      uniform sampler2D tFoamF, tCau; uniform vec3 uFoamTint; varying vec2 vP; varying float vCrest;
+      vec2 rainRings(vec2 p, float t){ vec2 g = vec2(0.0); for (int i=0;i<2;i++){ vec2 c = floor(p), H = fract(sin(vec2(dot(c,vec2(127.1,311.7)),dot(c,vec2(269.5,183.3))))*43758.5453); vec2 q = fract(p)-0.5-(H-0.5)*0.4; float k = fract(t*(0.8+0.4*H.y)+H.x), d = length(q)+1e-4, x = d-k*0.45; g += q/d*sin(x*55.0)*smoothstep(0.10,0.0,abs(x))*(1.0-k)*step(H.y,0.35+uRain*0.65); p = p*1.43+17.3; t += 0.41; } return g; }
       void main(){
         vec2 uv = (vP-uRect.xy)/uRect.zw; vec4 w = texture(tSurf,uv), f = texture(tFlow,uv), F = texture(tFoamF,uv); float h = w.g;
         vec2 suv = gl_FragCoord.xy/uResolution; float fz = -vV.z, zo = sceneZ(suv), gap = zo-fz;
         float film = smoothstep(0.001,0.022,h);
-        if (film <= 0.0 || gap < -0.09) discard;
+        float tol = 1.0-smoothstep(0.12,0.4,h); if (film <= 0.0 || gap < -0.09*tol-0.004) discard;
         vec3 V = normalize(cameraPosition-vW);
         // --- small waves, carried by the current (two overlapping resets hide the stretch)
         vec4 lo = texture(tLace, vP*0.021+uT*0.004*uWind.xy);
         float ph = uT*0.42+lo.a*1.7, p0 = fract(ph), p1 = fract(ph+0.5), wt = abs(p0*2.0-1.0); vec2 vel = f.zw;
         vec2 o0 = vel*(p0-0.5)*2.38, o1 = vel*(p1-0.5)*2.38;
-        vec4 a = mix(texture(tRipA,(vP-o0)/uTile.x), texture(tRipA,(vP-o1)/uTile.x), wt);
-        vec4 b = mix(texture(tRipB,ROT*(vP-o0)/uTile.y), texture(tRipB,ROT*(vP-o1)/uTile.y), wt);
+        float coh = mix(1.0, sqrt(wt*wt+(1.0-wt)*(1.0-wt)), smoothstep(0.1,0.9,length(o0-o1)));
+        vec4 a0 = texture(tRipA,(vP-o0)/uTile.x), a1 = texture(tRipA,(vP-o1)/uTile.x), b0 = texture(tRipB,ROT*(vP-o0)/uTile.y), b1 = texture(tRipB,ROT*(vP-o1)/uTile.y);
+        vec2 as = mix(a0.yz,a1.yz,wt)/coh, bs = mix(b0.yz,b1.yz,wt)/coh; vec2 vr = mix(vec2(a0.w-dot(a0.yz,a0.yz),b0.w-dot(b0.yz,b0.yz)), vec2(a1.w-dot(a1.yz,a1.yz),b1.w-dot(b1.yz,b1.yz)), wt);
         float gust = mix(0.55,1.45,smoothstep(0.30,0.72, texture(tLace, vP*0.013-uT*0.011*uWind.xy).a));
-        float R = ripAmp(h)*gust; float RB = R*0.75;
-        vec2 s = f.xy + a.yz*R + (b.yz*ROT)*RB;
-        float var = max(0.0,a.w-dot(a.yz,a.yz))*R*R + max(0.0,b.w-dot(b.yz,b.yz))*RB*RB;
+        float R = ripAmp(h)*gust; float RB = R*1.15;
+        vec2 s = f.xy + as*R + (bs*ROT)*RB;
+      #ifdef FANCY
+        vec4 c0 = texture(tRipB,(vP-mix(o0,o1,step(0.5,wt)))*2.6/uTile.y+0.3); s += c0.yz*RB*0.75; vr.y += max(0.0,c0.w-dot(c0.yz,c0.yz))*0.56;
+      #endif
+        if (uRain > 0.01) s += rainRings(vP*1.7, uT)*uRain*0.32*smoothstep(0.3,0.1,fwidth(vP.x)+fwidth(vP.y));
+        float var = max(0.0,vr.x)*R*R + max(0.0,vr.y)*RB*RB + 0.012*(1.0-smoothstep(0.0,0.22,h)) + uRain*0.004; // swash is never a mirror
         vec3 N = normalize(vec3(-s.x,1.0,-s.y)); float nv = dot(N,V); if (nv < 0.03) { N = normalize(N+V*(0.03-nv)); nv = 0.03; }
-        float sh = getShadowMask(); vec3 skyAmb = (uSkyTop*0.45+uSkyMid*0.4+uSkyLow*0.15)*uEnv; float a2 = sq(sq(uRough+0.22*clamp(F.r+F.g*0.4,0.0,1.0)))+var*2.0; a2 = clamp(a2, 1e-5, 0.35);
+        float sh = getShadowMask()*cloudShadow(vW); vec3 skyAmb = skyFloor(); float a2 = sq(sq(uRough+0.22*clamp(F.r+F.g*0.4,0.0,1.0)))+var*2.0; a2 = clamp(a2, 1e-5, 0.35);
         vec3 lg, ld; lamps(N,V,a2,lg,ld);
         // --- through the surface
-        vec3 rd = refract(-V,N,0.7502); vec2 hit; float path = refractTrace(vW, rd, clamp(h/max(-rd.y,0.25)*1.35+0.15,0.0,14.0), suv, fz, hit);
+        vec3 rd = refract(-V,N,0.7502); vec2 hit; float path = refractTrace(vW, rd, clamp(h/max(-rd.y,0.25)*1.5+0.2,0.0,14.0), h/max(-rd.y,0.3), suv, fz, hit);
         path *= smoothstep(-0.05,0.06,gap); vec3 bg = texture(tOpaque,hit).rgb;
         vec3 col = body(bg, path, path*max(-rd.y,0.0), V, mix(0.35,1.0,sh), skyAmb, ld);
         // --- light carried through thin crests toward the eye, strongest looking into the sun
@@ -267,23 +274,32 @@ function waterMaterial(u: Record<string, THREE.IUniform>, ssrSteps: number, fanc
         if (F.r < 0.9) { vec4 sr = ssr(vW, Rr, fz); env = mix(env, sr.rgb, sr.a); }
       #endif
         col = mix(col, env, fr);
-        vec3 H = normalize(uSunDir+V); col += uSunColor*sh*ggx(N,H,uSunDir,V,max(a2,0.00035))*smoothstep(0.0,0.05,h) + lg;
+        vec3 H = normalize(uSunDir+V); col += uSunColor*sh*min(ggx(N,H,uSunDir,V,max(a2,0.00008)),16.0)*smoothstep(0.0,0.05,h) + min(lg,vec3(24.0));
         // --- foam: lace that thins into filaments, froth where it is fresh
         vec2 q0 = (vP-o0)*0.215, q1 = (vP-o1)*0.215+0.37; vec4 l0 = texture(tLace,q0), l1 = texture(tLace,q1); vec4 l = mix(l0,l1,wt);
         float D = lacePattern(l); vec4 fine = texture(tLace, mix(q0,q1,step(0.5,wt))*3.7+0.11);
         D = clamp(D+(fine.b-0.4)*0.16, 0.0, 1.0);
-        float soft = 0.10+0.25*smoothstep(25.0,90.0,length(vV))*0.5;
+        float soft = 0.09+0.12*smoothstep(25.0,90.0,length(vV));
         float th = mix(0.93,0.10,pow(clamp(F.g,0.0,1.0),0.75)); float cov = smoothstep(th-soft*0.4,th+soft,D)*smoothstep(0.02,0.16,F.g);
         float froth = smoothstep(0.62-0.72*clamp(F.r,0.0,1.25), 1.02-0.62*clamp(F.r,0.0,1.25), 0.35*D+0.45*fine.b+0.35*fine.g)*smoothstep(0.02,0.2,F.r);
         // milky bubbles below the surface around whitewater
         float milk = clamp(F.r*0.55+F.g*0.16,0.0,0.7);
         vec3 fl = uSunColor*sh*(0.30+0.70*clamp(dot(N,uSunDir),0.0,1.0))*RECIPROCAL_PI + skyAmb*1.05 + ld*1.4;
         col = mix(col, uFoamTint*mix(vec3(1.0),uSss*1.1+0.35,0.55)*fl*0.75, milk*smoothstep(0.02,0.25,h));
-        float relief = (texture(tLace, mix(q0,q1,step(0.5,wt))+uSunDir.xz*0.0045).r - mix(l0,l1,step(0.5,wt)).r)*1.6 + (fine.b-0.45)*0.5;
         float foam = clamp(max(cov*0.92,froth),0.0,1.0);
-        vec3 fc = uFoamTint*fl*clamp(0.92-relief*0.38,0.45,1.2);
-        col = mix(col, fc, foam*0.95);
-        float al = max(film*smoothstep(-0.07,0.0,gap), foam*film);
+        vec2 qq = mix(q0,q1,step(0.5,wt)); vec4 lm = mix(l0,l1,step(0.5,wt)); float body0 = lm.r*0.6+lm.g*0.3+fine.b*0.35;
+      #ifdef FANCY
+        vec4 lx = texture(tLace,qq+vec2(0.006,0.0)), lz = texture(tLace,qq+vec2(0.0,0.006)); vec4 fx = texture(tLace,(qq+vec2(0.006,0.0))*3.7+0.11), fy = texture(tLace,(qq+vec2(0.0,0.006))*3.7+0.11);
+        vec2 gr = vec2(lx.r*0.6+lx.g*0.3+fx.b*0.35, lz.r*0.6+lz.g*0.3+fy.b*0.35)-body0; vec3 Nf = normalize(N-vec3(gr.x,0.0,gr.y)*mix(0.55,1.25,clamp(F.r,0.0,1.0)));
+      #else
+        vec3 Nf = N;
+      #endif
+        float wrap = clamp((dot(Nf,uSunDir)+0.25)/1.25,0.0,1.0); float ao = mix(0.55,1.0,clamp(body0*0.9+0.25,0.0,1.0));
+        vec3 through = uSss*uSunColor*sh*RECIPROCAL_PI*0.35*(1.0-wrap);             // light bleeding through the froth
+        vec3 fc = uFoamTint*(uSunColor*sh*wrap*RECIPROCAL_PI*1.02 + skyAmb*ao + ld*1.4) + through;
+        float thinF = mix(0.72,0.97,clamp(F.r*1.5+smoothstep(th,th+soft*2.0,D),0.0,1.0));
+        col = mix(col, fc, foam*thinF);
+        float al = max(film*smoothstep(-0.07*tol-0.002,0.0,gap), foam*film);
         gl_FragColor = vec4(col*al, al);
       }`,
   });
@@ -293,7 +309,7 @@ function waterMaterial(u: Record<string, THREE.IUniform>, ssrSteps: number, fanc
 /** The cut face: polished resin. Refracted view into the block, light shafts, depth gradient, bright meniscus. */
 function sideMaterial(u: Record<string, THREE.IUniform>, fancy: boolean): THREE.ShaderMaterial {
   const m = new THREE.ShaderMaterial({
-    name: 'water-side', lights: true, uniforms: u, defines: fancy ? { FANCY: 1 } : {}, transparent: true, depthWrite: true, side: THREE.FrontSide,
+    name: 'water-side', lights: true, uniforms: u, defines: fancy ? { FANCY: 1, SHAFTS: '9.0' } : { SHAFTS: '4.0' }, transparent: true, depthWrite: true, side: THREE.FrontSide,
     vertexShader: VERT_PARS + FIELD_PARS + /* glsl */`
       attribute float aBed; varying vec3 vN; varying vec2 vY; varying float vSl;
       void main(){ vec2 p = position.xz, uv = (p-uRect.xy)/uRect.zw; vec4 w = textureLod(tSurf,uv,0.0);
@@ -301,19 +317,19 @@ function sideMaterial(u: Record<string, THREE.IUniform>, fancy: boolean): THREE.
         float bed = min(aBed, 50.0); float top = max(bed, y); if (w.g < 0.004) top = bed; vN = normal; vY = vec2(bed, top); vec3 P = vec3(p.x, mix(bed,top,position.y), p.y); place(P, 0.0); }`,
     fragmentShader: FRAG_PARS + FIELD_PARS + /* glsl */`
       uniform sampler2D tCau, tFoamF; varying vec3 vN; varying vec2 vY;
-      vec4 cau(vec3 P){ vec2 uv = (P.xz-uRect.xy)/uRect.zw; vec4 w = texture(tSurf,uv); float bed = w.r-max(w.g,0.02), k = clamp((P.y-bed)/max(w.g,0.05),0.0,1.0);
-        vec3 r = refract(-normalize(vec3(uSunDir.x,max(uSunDir.y,0.28),uSunDir.z)),vec3(0,1,0),0.75); vec2 q = (P.xz+r.xz/-r.y*max(0.0,P.y-bed)-uRect.xy)/uRect.zw; return vec4(mix(texture(tCau,q).rgb,vec3(1.0),k*0.75),w.r); }
+      vec4 cau(vec3 P, float lod){ vec2 uv = (P.xz-uRect.xy)/uRect.zw; vec4 w = texture(tSurf,uv); float bed = w.r-max(w.g,0.02), k = clamp((P.y-bed)/max(w.g,0.05),0.0,1.0);
+        vec3 r = refract(-normalize(vec3(uSunDir.x,max(uSunDir.y,0.28),uSunDir.z)),vec3(0,1,0),0.75); vec2 q = (P.xz+r.xz/-r.y*max(0.0,P.y-bed)-uRect.xy)/uRect.zw; return vec4(mix(textureLod(tCau,q,lod).rgb,vec3(1.0),k*0.7),w.r); }
       void main(){
         float dTop = vY.y-vW.y, dBot = vW.y-vY.x, H = vY.y-vY.x; if (H < 0.004) discard;
         vec3 V = normalize(cameraPosition-vW), N = normalize(vN); vec2 suv = gl_FragCoord.xy/uResolution; float fz = -vV.z;
         // polished by hand: the faintest waviness in the face
         vec4 pol = texture(tLace, vec2(dot(vW.xz,vec2(N.z,-N.x)), vW.y)*0.06); N = normalize(N + vec3(N.z,0.0,-N.x)*(pol.a-0.5)*0.05 + vec3(0,(pol.g-0.4)*0.012,0));
-        float nv = max(dot(N,V),0.02), sh = getShadowMask(); vec3 skyAmb = (uSkyTop*0.45+uSkyMid*0.4+uSkyLow*0.15)*uEnv; vec3 lg, ld; lamps(N,V,0.004,lg,ld);
-        vec3 rd = refract(-V,N,0.7502); vec2 hit; float path = refractTrace(vW, rd, 9.0, suv, fz, hit); vec3 bg = texture(tOpaque,hit).rgb;
+        float nv = max(dot(N,V),0.02), sh = getShadowMask()*cloudShadow(vW); vec3 skyAmb = skyFloor(); vec3 lg, ld; lamps(N,V,0.004,lg,ld);
+        vec3 rd = refract(-V,N,0.7502); vec2 hit; float path = refractTrace(vW, rd, 12.0, min(12.0,H*1.2/max(-rd.y,0.1)), suv, fz, hit); vec3 bg = texture(tOpaque,hit).rgb;
         // march the block: shafts of refracted sunlight
-        float mu = max(0.4,uSunDir.y), L = min(path, 7.0), dt = L/5.0; vec3 acc = vec3(0.0), Tr = vec3(1.0); float jit = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
+        float mu = max(0.4,uSunDir.y), L = min(path, 7.0), dt = L/SHAFTS; vec3 acc = vec3(0.0), Tr = vec3(1.0);
         float ph = 0.6+0.4*phaseHG(dot(-V,uSunDir),0.4);
-        for (int i=0;i<5;i++){ vec3 P = vW+rd*dt*(float(i)+jit); vec4 c = cau(P); float dep = max(0.0,c.a-P.y); vec3 shaft = mix(vec3(1.0),c.rgb*c.rgb*0.8+0.25*c.rgb,0.85);
+        for (float i=0.0;i<SHAFTS;i+=1.0){ vec3 P = slabFold(vW+rd*dt*(i+0.5)); vec4 c = cau(P, 1.6+i*0.35); float dep = max(0.0,c.a-P.y); vec3 shaft = mix(vec3(1.0),c.rgb*c.rgb*0.9+0.2*c.rgb,0.9);
           vec3 li = uSunColor*RECIPROCAL_PI*mix(0.4,1.0,sh)*max(uSunDir.y,0.15)*ph*shaft*exp(-uAbsorb*dep*0.9/mu) + skyAmb*exp(-uAbsorb*dep*0.7) + ld*0.7;
           vec3 st = exp(-(uAbsorb*0.8+uDense*0.8)*dt); acc += Tr*uScatter*li*(1.0-exp(-uDense*dt*1.15)); Tr *= st; }
         float depH = max(0.0, dTop+max(-rd.y,0.0)*path); vec3 col = bg*exp(-uAbsorb*(path+depH*0.5/mu))*(1.0-0.45*(1.0-exp(-uDense*path))) + acc;

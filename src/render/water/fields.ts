@@ -19,7 +19,7 @@ export class Fields {
         else { h = 0.0; float lo = 1e3;
           for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ vec4 q=S(c+ivec2(x,y)); float qh=q.x-q.w; if(qh>0.003){ float k=1.0/float(x*x+y*y); s+=k*q.x; w+=k; lo=min(lo,q.x);} }
           s = w>0.0 ? min(mix(s/w,lo,0.35), C.w-0.035) : C.w-0.3; }
-        o = vec4(s+uY0, h, clamp(F.r+F.g*0.75,0.0,1.0), F.b); }`,
+        o = vec4(s+uY0, h, clamp(F.r+F.g*0.75,0.0,1.0), h > 0.004 ? F.b : F.b*0.8); }`,
       { tS: swe.u.tS, tFoam: { value: null }, uN: swe.u.uN, uY0: { value: c.y0 } });
     this.p2 = new Pass('water-flow', /* glsl */`uniform sampler2D tS, tW; uniform ivec2 uN; uniform float uDx; out vec4 o;
       vec4 S(ivec2 p){ return texelFetch(tS, clamp(p, ivec2(0), uN-1), 0); } float E(ivec2 p){ return texelFetch(tW, clamp(p, ivec2(0), uN-1), 0).r; }
@@ -52,7 +52,7 @@ export class Fields {
         float src=(brk*7.0+run*1.6+rapid*1.8+smoothstep(0.55,1.1,st)*wet*2.0)*uAmt*(0.45+1.1*n2.a);
         if(uHasF>0.5) src+=texelFetch(tF, ivec2(vUv/uTx),0).a/max(uDt,1e-3)*wet;
         float r=p.r*exp(-uDt/uLife.x)+src*uDt;
-        float g=p.g*exp(-uDt/(uLife.y*(h<0.004?1.6:1.0)))+(r*1.35+brk*2.0)*uDt*(1.0-p.g);
+        float g=p.g*exp(-uDt/(uLife.y*(h<0.004?1.6:1.0)))-0.42*p.g*p.g*uDt*smoothstep(0.02,0.2,h)+(r*1.5+brk*2.6)*uDt*(1.0-p.g);
         // on still, deep water lace thins out faster than in the swash
         g-=uDt*0.03*smoothstep(0.8,2.5,h);
         float we=h>0.004?1.0:max(0.0,here.b-uDt/uLife.z);
@@ -74,7 +74,7 @@ export class Caustics {
   readonly rt: THREE.WebGLRenderTarget; private acc: THREE.WebGLRenderTarget; private mp: MeshPass; private post: Pass; readonly u: Uniforms; private geo: THREE.BufferGeometry;
   constructor(f: Fields, rip: { texA: THREE.Texture; texB: THREE.Texture; tileA: number; tileB: number }, o: { size: number; grid: number; sunDir: THREE.IUniform; ripple: THREE.IUniform; strength: number; disperse: number }) {
     const c = f.swe.cfg, a = c.w / c.d, W = Math.round(a >= 1 ? o.size : o.size * a), H = Math.round(a >= 1 ? o.size / a : o.size);
-    this.acc = target(W, H); this.rt = target(W, H);
+    this.acc = target(W, H); this.rt = target(W, H, { mips: true });
     const gx = Math.round(a >= 1 ? o.grid : o.grid * a), gz = Math.round(a >= 1 ? o.grid / a : o.grid);
     const pos = new Float32Array((gx + 1) * (gz + 1) * 3), idx = new Uint32Array(gx * gz * 6); let k = 0;
     for (let j = 0; j <= gz; j++) for (let i = 0; i <= gx; i++) { pos[k++] = i / gx; pos[k++] = j / gz; pos[k++] = 0; } k = 0;
@@ -113,18 +113,18 @@ const BLACK = new THREE.Color(0, 0, 0);
 export class Readback {
   private rt: THREE.WebGLRenderTarget; private pass: Pass; private buf: Uint8Array; private busy = false; private skip = 0;
   readonly eta: Float32Array; readonly foam: Float32Array; readonly nx: number; readonly nz: number; ready = false; dead = false;
-  constructor(private f: Fields, cells: number, private lo: number, private span: number) {
+  constructor(private f: Fields, cells: number, private lo: number, private span: number, private sync = false) {
     const c = f.swe.cfg, a = c.w / c.d; this.nx = Math.max(8, Math.round(a >= 1 ? cells : cells * a)); this.nz = Math.max(8, Math.round(a >= 1 ? cells / a : cells));
     this.rt = target(this.nx, this.nz, { type: THREE.UnsignedByteType, linear: false }); this.buf = new Uint8Array(this.nx * this.nz * 4); this.eta = new Float32Array(this.nx * this.nz).fill(c.y0); this.foam = new Float32Array(this.nx * this.nz);
     this.pass = new Pass('water-readback', /* glsl */`uniform sampler2D tW; uniform vec2 uR; out vec4 o; void main(){ vec4 w=texture(tW,vUv); float e=clamp((w.r-uR.x)/uR.y,0.0,0.99999)*255.0; o=vec4(floor(e)/255.0,fract(e),w.b,w.g>0.02?1.0:0.0); }`, { tW: { value: f.surface.texture }, uR: { value: new THREE.Vector2(lo, span) } });
   }
   tick(r: THREE.WebGLRenderer): void {
     if (this.busy || (this.skip = (this.skip + 1) % 2)) return;
-    this.pass.render(r, this.rt); this.busy = true;
-    r.readRenderTargetPixelsAsync(this.rt, 0, 0, this.nx, this.nz, this.buf).then(() => {
-      this.busy = false; if (this.dead) return; const b = this.buf;
-      for (let i = 0; i < this.eta.length; i++) { this.eta[i] = this.lo + ((b[i * 4] + b[i * 4 + 1] / 255) / 255) * this.span; this.foam[i] = b[i * 4 + 2] / 255; } this.ready = true;
-    }, () => { this.busy = false; });
+    this.pass.render(r, this.rt);
+    if (this.sync) { r.readRenderTargetPixels(this.rt, 0, 0, this.nx, this.nz, this.buf); this.unpack(); return; }  // headless shots never yield to the event loop
+    this.busy = true;
+    r.readRenderTargetPixelsAsync(this.rt, 0, 0, this.nx, this.nz, this.buf).then(() => { this.busy = false; if (!this.dead) this.unpack(); }, () => { this.busy = false; });
   }
+  private unpack(): void { const b = this.buf; for (let i = 0; i < this.eta.length; i++) { this.eta[i] = this.lo + ((b[i * 4] + b[i * 4 + 1] / 255) / 255) * this.span; this.foam[i] = b[i * 4 + 2] / 255; } this.ready = true; }
   dispose(): void { this.dead = true; this.rt.dispose(); this.pass.dispose(); }
 }

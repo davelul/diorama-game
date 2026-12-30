@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { U } from '../shared';
 import { LACE_GLSL } from './lace';
+import { SKY_GLSL, SKY_UNIFORMS } from '../sky';
+import { CLOUD_GLSL } from '../sunshadow';
 
 export const FRAG_PARS = /* glsl */`
 #include <common>
@@ -12,8 +14,10 @@ export const FRAG_PARS = /* glsl */`
 uniform mat4 projectionMatrix;
 uniform sampler2D tOpaque, tOpaqueDepth, tLace;
 uniform vec2 uResolution, uCamNearFar;
-uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyMid, uSkyLow;
-uniform float uNight, uTime;
+uniform vec3 uSunDir, uSunColor;
+uniform float uNight, uTime, uCloud, uRain; uniform vec4 uWind; uniform sampler2D tNoise;
+${SKY_GLSL}
+${CLOUD_GLSL}
 uniform vec3 uAbsorb, uScatter, uSss; uniform float uDense, uRough, uEnv;
 varying vec3 vW; varying vec3 vV;
 ${LACE_GLSL}
@@ -23,12 +27,9 @@ float sceneZ(vec2 uv){ return -perspectiveDepthToViewZ(texture(tOpaqueDepth, uv)
 vec3 viewToWorldDir(vec3 d){ return d*mat3(viewMatrix); }
 vec2 projUv(vec3 wp, out float z){ vec4 v = viewMatrix*vec4(wp,1.0); z = -v.z; vec4 c = projectionMatrix*v; return c.xy/c.w*0.5+0.5; }
 
-/** what water sees above it: the diorama's sky dome plus the bright haze around the key light */
-vec3 skyRad(vec3 d, float rough){
-  float y = d.y; vec3 c = mix(uSkyLow, uSkyMid, smoothstep(-0.08, 0.22+rough*0.2, y)); c = mix(c, uSkyTop, smoothstep(0.12-rough*0.1, 0.95, y));
-  float m = max(dot(d, uSunDir), 0.0); c += uSunColor*(0.05*pow(m, 6.0)+0.10*pow(m, 48.0))*(1.0-0.5*rough);
-  return c*uEnv;
-}
+/** what water sees above it: the engine's prefiltered sky */
+vec3 skyRad(vec3 d, float rough){ return skyRadiance(d, rough)*uEnv; }
+vec3 skyFloor(){ return skyIrradiance(vec3(0,1,0))*RECIPROCAL_PI*uEnv; }
 float ggx(vec3 N, vec3 H, vec3 L, vec3 V, float a2){
   float nh = max(dot(N,H),0.0), nl = max(dot(N,L),0.0), nv = max(dot(N,V),0.02);
   float d = nh*nh*(a2-1.0)+1.0; float D = a2/(PI*d*d+1e-7);
@@ -38,19 +39,28 @@ float ggx(vec3 N, vec3 H, vec3 L, vec3 V, float a2){
 }
 float phaseHG(float c, float g){ float g2 = g*g; return (1.0-g2)/pow(max(1.0+g2-2.0*g*c,1e-3),1.5); }
 
-/** Follow a refracted ray through the depth buffer. Returns path length inside the water; \`uvO\` = where it lands on screen. */
-float refractTrace(vec3 P, vec3 rd, float tMax, vec2 suv, float fz, out vec2 uvO){
-  uvO = suv; float zq; 
+uniform vec4 uBnd; // hx, hz, corner r, circle?
+/** The block is polished: rays that reach its side from inside are totally reflected back in. */
+vec3 slabFold(vec3 P){
+  if (uBnd.w > 0.5) { float l = length(P.xz), d = l-uBnd.z; if (d > 0.0) P.xz -= P.xz/l*2.0*d; return P; }
+  vec2 q = abs(P.xz)-uBnd.xy+uBnd.z; bool c = q.x > 0.0 && q.y > 0.0; float L = length(max(q,0.0)), d = (c ? L : max(q.x,q.y))-uBnd.z;
+  if (d > 0.0) P.xz -= sign(P.xz)*(c ? max(q,0.0)/L : (q.x > q.y ? vec2(1,0) : vec2(0,1)))*2.0*d;
+  return P;
+}
+/** Follow a refracted ray through the depth buffer. Returns the path length inside the water; uvO = where it lands on screen. */
+float refractTrace(vec3 P, vec3 rd, float tMax, float tBed, vec2 suv, float fz, out vec2 uvO){
+  float zq, zs, t; vec2 q; bool hit = false;
 #ifdef FANCY
-  float prev = 0.0, t = 0.0; bool hit = false; vec2 q; float zs = 0.0;
-  for (int i=1;i<=7;i++){ float f = float(i)/7.0; t = tMax*f*(0.35+0.65*f); q = projUv(P+rd*t, zq); zs = sceneZ(q); if (zs > fz-0.05 && zs < zq){ hit = true; break; } prev = t; }
-  if (hit) { float a = prev, b = t; for (int i=0;i<4;i++){ float m = 0.5*(a+b); q = projUv(P+rd*m, zq); zs = sceneZ(q); if (zs > fz-0.05 && zs < zq) b = m; else a = m; } t = b; q = projUv(P+rd*t, zq); zs = sceneZ(q); }
-#else
-  vec2 q = projUv(P+rd*tMax*0.7, zq); float t = tMax, zs = sceneZ(q);
+  float prev = 0.0;
+  for (int i=1;i<=8;i++){ float f = float(i)/8.0; t = tMax*f*(0.3+0.7*f); q = projUv(slabFold(P+rd*t), zq); zs = sceneZ(q); float over = zq-zs;
+    if (over > 0.0 && zs > fz-0.04 && over < (t-prev)*1.3+0.25) { hit = true; break; } prev = t; }   // thin things in front are passed behind, not hit
+  if (hit) { float a = prev, b = t; for (int i=0;i<4;i++){ float m = 0.5*(a+b); q = projUv(slabFold(P+rd*m), zq); zs = sceneZ(q); if (zs > fz-0.04 && zs < zq) b = m; else a = m; }
+    t = b; q = projUv(slabFold(P+rd*t), zq); zs = sceneZ(q); }
 #endif
+  if (!hit) { t = tBed; q = projUv(slabFold(P+rd*t), zq); zs = sceneZ(q); }
   if (zs < fz-0.02 || q.x<0.001 || q.y<0.001 || q.x>0.999 || q.y>0.999) { // something in front of the water: use the straight view
-    q = suv; zs = sceneZ(suv); return max(0.0,(zs-fz))/max(0.2,dot(normalize(vV),vec3(0,0,-1))); }
-  uvO = q; return min(t + max(0.0, zs-zq)*0.5, 40.0);
+    uvO = suv; zs = sceneZ(suv); return min(max(0.0,(zs-fz))/max(0.2,-normalize(vV).z), 40.0); }
+  uvO = q; return min(t + clamp(zs-zq, 0.0, 6.0)*0.5, 40.0);
 }
 
 /** Screen-space reflections. a = confidence */
@@ -106,9 +116,9 @@ export interface Optics { absorb: [number, number, number]; scatter: [number, nu
 export function fluidUniforms(o: Optics, lace: THREE.Texture, extra: Record<string, THREE.IUniform>): Record<string, THREE.IUniform> {
   const u = THREE.UniformsUtils.clone(THREE.UniformsLib.lights) as Record<string, THREE.IUniform>;
   return Object.assign(u, {
-    tOpaque: U.tOpaque, tOpaqueDepth: U.tOpaqueDepth, uResolution: U.uResolution, uCamNearFar: U.uCamNearFar, uSunDir: U.uSunDir, uSunColor: U.uSunColor, uSkyTop: U.uSkyTop, uSkyMid: U.uSkyMid, uSkyLow: U.uSkyLow, uNight: U.uNight, uTime: U.uTime, uWind: U.uWind,
+    tOpaque: U.tOpaque, tOpaqueDepth: U.tOpaqueDepth, uResolution: U.uResolution, uCamNearFar: U.uCamNearFar, uSunDir: U.uSunDir, uSunColor: U.uSunColor, ...SKY_UNIFORMS, tNoise: U.tNoise, uCloud: U.uCloud, uRain: U.uRain, uNight: U.uNight, uTime: U.uTime, uWind: U.uWind,
     tLace: { value: lace }, uAbsorb: { value: new THREE.Vector3(...o.absorb) }, uScatter: { value: new THREE.Vector3(...o.scatter) }, uSss: { value: new THREE.Vector3(...o.sss) }, uDense: { value: o.density }, uRough: { value: o.rough }, uEnv: ENV,
   }, extra);
 }
-/** global scale between uSky* colours and reflected radiance (one knob, tuned against the engine's IBL) */
-export const ENV: THREE.IUniform<number> = { value: 0.55 };
+/** artistic scale on reflected/ambient sky for all fluids */
+export const ENV: THREE.IUniform<number> = { value: 1 };

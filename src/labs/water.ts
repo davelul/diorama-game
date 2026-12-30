@@ -1,6 +1,7 @@
 /** Fluids proving ground: `/?lab=water&kind=sea|lagoon|fjord|lake|murky|pond|canal|waterfall|stream|lava&time=day|gold|night&cam=yaw,pitch,dist,tx,ty,tz,fov`.
  *  Extra: &swell=amp &surge=amount &splash=1 &level=dy &walk=1 */
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { LabFactory } from './index';
 import { camFromParams } from './index';
 import type { Bounds, AtmoKey } from '@/levels/types';
@@ -27,7 +28,7 @@ const earth: Patch = { key: 'lab-earth', fragPars: N3, fragColor: /* glsl */`
   sand=mix(sand,mix(vec3(0.16,0.26,0.07),vec3(0.33,0.42,0.13),n*1.4)*(0.6+0.7*g),grass);
   float ly=vWPos.y+fA(vWPos*0.5)*1.4; vec3 strata=mix(vec3(0.38,0.27,0.18),vec3(0.60,0.46,0.31),smoothstep(0.3,0.7,fract(ly*0.8)))*(0.7+0.5*nA(vec3(vWPos.xz*3.0,ly*14.0)));
   diffuseColor.rgb=mix(strata,sand,smoothstep(0.35,0.6,up));` };
-const stone: Patch = { key: 'lab-stone', fragPars: N3, fragColor: /* glsl */`float n=fA(vWPos*2.0),g=nA(vWPos*20.0); diffuseColor.rgb*=(0.6+0.9*n)*(0.85+0.3*g); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.10,0.13,0.06),smoothstep(0.35,-0.35,vWPos.y+n*0.8-0.55)*0.75);`, fragRough: 'roughnessFactor*=0.8+0.3*nA(vWPos*9.0);' };
+const stone: Patch = { key: 'lab-stone', fragPars: N3, fragColor: /* glsl */`float n=fA(vWPos*2.0),g=nA(vWPos*20.0); diffuseColor.rgb*=(0.6+0.9*n)*(0.85+0.3*g); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.10,0.13,0.06),smoothstep(0.35,-0.35,vWPos.y+n*0.8-0.55)*0.6);`, fragRough: 'roughnessFactor*=0.8+0.3*nA(vWPos*9.0);' };
 /** stand-in for the render agent's global patch */
 const wetCaustic: Patch = { key: 'lab-caustic', fragPars: 'vec2 cuv_(vec3 p){ return (p.xz-uCausticsRect.xy)/uCausticsRect.zw; }',
   fragColor: /* glsl */`vec2 u_=cuv_(vWPos); vec4 w_=texture2D(tWater,u_); float wet_=w_.a*(1.0-smoothstep(0.02,0.3,vWPos.y-max(w_.r,vWPos.y-0.0)*1.0)); wet_*=smoothstep(0.5,0.15,vWPos.y-w_.r-w_.g); vec3 c_=diffuseColor.rgb; diffuseColor.rgb=mix(c_,c_*c_*0.9+c_*0.22,wet_);`,
@@ -47,7 +48,7 @@ function slab(bounds: Bounds, h: (x: number, z: number) => number, depth: number
   const base = bounds.type === 'rect' ? new THREE.BoxGeometry(R[0] * 2 + 2.4, 1.6, R[1] * 2 + 2.4) : new THREE.CylinderGeometry(R[0] + 1.2, R[0] + 1.4, 1.6, 96); const bm = new THREE.Mesh(base, new THREE.MeshStandardMaterial({ color: '#3a2416', roughness: 0.42 })); bm.position.y = -depth - 0.8; bm.receiveShadow = true; g.add(bm); return g;
 }
 function rock(rng: Rng, r: number, x: number, y: number, z: number, color = '#8b8378'): THREE.Mesh {
-  const g = new THREE.IcosahedronGeometry(r, 12), p = g.attributes.position, s = rng.range(0, 99), v = new THREE.Vector3();
+  const g0 = new THREE.IcosahedronGeometry(r, 14); g0.deleteAttribute('uv'); g0.deleteAttribute('normal'); const g = mergeVertices(g0, 1e-4), p = g.attributes.position, s = rng.range(0, 99), v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); let k = 1 + 0.35 * fbm2(v.x * 1.6 + s, v.z * 1.6 + v.y * 1.9, 3) + 0.10 * fbm2(v.x * 5 + s, v.z * 5 - v.y * 4, 3); const c = 0.86; if (v.y > c * 0.8) k *= 0.93; v.multiplyScalar(r * k); p.setXYZ(i, v.x, v.y * 0.85, v.z); }
   g.computeVertexNormals(); const m = new THREE.Mesh(g, mat(color, 0.85, stone)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; return m;
 }
@@ -64,7 +65,7 @@ const lab: LabFactory = async (engine, p) => {
     if (kind === 'pond') {
       bounds = { type: 'circle', r: 11 }; bed = (x, z) => { const d = Math.hypot(x * 0.92 + 1, z * 1.1 - 1.2) + fbm2(x * 0.2, z * 0.2) * 1.8; return lerp(-1.7, 0.75, smooth(2.5, 8.4, d)) + fbm2(x * 0.6, z * 0.6) * 0.12; };
       for (const [x, z, r] of [[-3.2, -2.4, 1.1], [-4.4, -1.1, 0.7], [3.6, 0.4, 0.8], [1.4, 4.6, 0.6]]) { root.add(rock(rng, r, x, -0.15, z)); obstacles.push({ x, z, r: r * 0.92, top: 0.5 }); }
-      const lily = new THREE.MeshStandardMaterial({ color: '#4d7a35', roughness: 0.6, side: THREE.DoubleSide }); for (let i = 0; i < 12; i++) { const a = rng.range(0, 6.28), q = rng.range(0.6, 3.6), m = new THREE.Mesh(new THREE.CircleGeometry(rng.range(0.28, 0.6), 24, 0.3, 5.7).rotateX(-Math.PI / 2), lily); m.position.set(Math.cos(a) * q - 1, 0.02, Math.sin(a) * q + 2.2); m.castShadow = m.receiveShadow = true; root.add(m); updaters.push(() => { const w = W!.heightAt(m.position.x, m.position.z); if (w !== null) m.position.y = w + 0.02; }); }
+      const lily = new THREE.MeshStandardMaterial({ color: '#4d7a35', roughness: 0.6, side: THREE.DoubleSide }); for (let i = 0; i < 12; i++) { const a = rng.range(0, 6.28), q = rng.range(0.6, 3.6), m = new THREE.Mesh(new THREE.CircleGeometry(rng.range(0.28, 0.6), 24, 0.3, 5.7).rotateX(-Math.PI / 2), lily); m.position.set(Math.cos(a) * q - 1, 0.03, Math.sin(a) * q + 2.2); m.castShadow = m.receiveShadow = true; root.add(m); updaters.push(() => { const w = W!.heightAt(m.position.x, m.position.z); if (w !== null) m.position.y = w + 0.03; }); }
       camD = [20, 36, 34, 0, 0, 0, 30];
     } else if (kind === 'canal') {
       bounds = { type: 'rect', hx: 16, hz: 11, r: 1.6 }; bed = (x, z) => (Math.abs(z - 1.5 + Math.sin(x * 0.16) * 1.6) < 3.6 ? -1.8 + fbm2(x * 0.5, z * 0.5) * 0.2 : 0.75); extra = { flow: { '-x': 0.5, '+x': -0.5 } };
@@ -91,6 +92,7 @@ const lab: LabFactory = async (engine, p) => {
     if (p.has('splash')) updaters.push((dt, t) => { if (Math.floor(t / 1.7) !== Math.floor((t - dt) / 1.7)) W.splash(kind === 'pond' ? 0.5 : 1, kind === 'pond' ? 0 : 5, 0.8, 2); });
     if (p.has('walk')) { const m = box(0.5, 1.6, 0.5, 0, 0, 0, mat('#c03020', 0.6)); root.add(m); updaters.push((dt, t) => { const a = t * 0.55, cx = kind === 'pond' ? 0 : -2, cz = kind === 'pond' ? 0 : 1, r = 2.6, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; m.position.set(x, bed(x, z) + 0.8, z); W.disturb(x, z, -Math.sin(a) * r * 0.55, Math.cos(a) * r * 0.55, 0.5, 1); }); }
   }
+  if (p.get('dof') === '0') engine.dof.enabled = false; if (p.has('ap')) engine.dof.aperture = +p.get('ap')!;
   engine.sceneRadius = 24; camFromParams(engine, p, camD);
   return { update(dt, t) { for (const u of updaters) u(dt, t); } };
 };
