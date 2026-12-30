@@ -62,7 +62,7 @@ export const EVENTS: Record<SwarmEventId, { weight: number; from: number; dur: n
 export interface NightRules { heads: number; rate: number; hp: number; dmg: number; speed: number; elites: number; bossHp: number; /** two at a time from the second on */ pairs: boolean; /** minutes the later cast comes earlier */ early: number; jam: number; heal: number; dark: boolean; events: number; cards: number; slots: number; dash: number; lives: boolean; pay: number; health: number; bossSoon: number; rerolls: boolean }
 const plainRules = (): NightRules => ({ heads: 1, rate: 1, hp: 1, dmg: 1, speed: 1, elites: 1, bossHp: 1, pairs: false, early: 0, jam: 1, heal: 1, dark: false, events: 1, cards: 3, slots: 6, dash: 1, lives: true, pay: 1, health: 1, bossSoon: 0, rerolls: true });
 export interface NightDef { n: number; name: L; desc: L; /** gold, times */ pay: number; twist?(r: NightRules): void }
-/** toughness and bite of night n before twists */ const HARDER = [1, 1.28, 1.6, 2, 2.4, 2.8, 3.2, 3.6, 4, 4.4], SHARPER = [1, 1.07, 1.14, 1.21, 1.28, 1.34, 1.4, 1.46, 1.52, 1.58];
+/** toughness and bite of night n before twists */ const HARDER = [1, 1.3, 1.66, 2.1, 2.6, 3.1, 3.65, 4.2, 4.8, 5.5], SHARPER = [1, 1.07, 1.14, 1.21, 1.28, 1.34, 1.4, 1.46, 1.52, 1.58];
 const N = (n: number, pay: number, name: L, desc: L, twist?: NightDef['twist']): NightDef => ({ n, name, desc, pay, twist });
 export const NIGHTS: NightDef[] = [
   N(1, 1, l('A Quiet Night', 'En stille natt'), l('As quiet as they get here.', 'Så stille som det blir her.')),
