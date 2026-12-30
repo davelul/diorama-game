@@ -242,6 +242,8 @@ export class Sim {
     if (m.d.id === 'dustbunny') { w.emit({ e: 'split', x: e.x, z: e.z }); for (let i = 0; i < 3; i++) { const k = w.spawn('dustling', e.path, Math.max(0.1, e.s + (i - 1) * 0.5), { hp: m.hpMul * (m.elite ? 1.6 : 1), lane: e.lane }); k.laneT = clamp(e.lane + (i - 1) * 1.1, -1.4, 1.4); k.kb = 0.4 * i; } }
     if (m.d.id === 'mold') w.addZone('spore', e.x, e.z, 2.8 * e.scale, 5.5, -1);
     if (m.boss) { s.stats.bosses++; s.score += 500 * w.diff.score; w.dimT = Math.min(w.dimT, w.time); if (!w.mobs.some((o) => o !== m && !o.dead && o.boss) && s.phase === 'wave' && s.wave % this.def.waveCount !== 0) this.bonus = true; }
+    // the large ones halfway through count as well when they are no boss by nature (stags, hornets): the last of them pays
+    else if (e.type === this.plan?.boss && s.phase === 'wave' && !this.queue.some((q) => q.enemy === e.type) && !w.mobs.some((o) => o !== m && !o.dead && o.d.id === e.type)) this.bonus = true;
   }
   private bonus = false;
   private pickups(): void {

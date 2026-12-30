@@ -63,6 +63,10 @@ describe('waves', { timeout: 60000 }, () => {
   it('a mini-boss gives an extra draft; the first and every third wave give one', () => {
     const r = new Rig(flat(), {}, false); const waves: number[] = []; for (let w = 1; w <= 6; w++) { r.cmd({ t: 'ready', on: true }); r.run(0.2); (r.sim as unknown as { queue: unknown[] }).queue = []; for (const m of [...r.sim.w.mobs]) r.sim.w.kill(m, -1); r.run(0.2); for (const m of [...r.sim.w.mobs]) r.sim.w.kill(m, -1); r.run(0.2); if (r.s.draft) waves.push(w); while (r.s.draft) { r.cmd({ t: 'charm', id: r.s.draft.options[0][0] }); r.run(0.1); } } expect(waves).toEqual([1, 3]); expect(r.s.heroes[0].charms.length).toBeGreaterThanOrEqual(2); expect(r.s.phase).toBe('victory');
   });
+  it('the large ones halfway through pay with a draft too, also when they are no boss by nature', () => {
+    const r = new Rig(flat({ roster: { ...flat().roster, miniboss: { enemy: 'stag', wave: 2, count: 2 } } }), {}, false); r.cmd({ t: 'cheat', what: 'wave', v: 2 }); r.cmd({ t: 'ready', on: true }); let first = true;
+    r.run(60, () => { for (const m of [...r.sim.w.mobs]) { if (m.d.id === 'stag' && first) { first = false; r.sim.w.kill(m, -1); expect(r.s.draft).toBeNull(); } else r.sim.w.kill(m, -1); } }); expect(r.s.wave).toBeGreaterThan(2); expect(r.s.heroes[0].charms.length + (r.s.draft ? 1 : 0)).toBe(1);
+  });
   it('the first wave of a very first run waits until it is called', () => { const r = new Rig(flat(), { patient: true }, false); r.run(40); expect(r.s.phase).toBe('build'); const g = r.s.gold; r.cmd({ t: 'ready', on: true }); expect(r.s.phase).toBe('wave'); expect(r.s.gold).toBe(g); });
 });
 
