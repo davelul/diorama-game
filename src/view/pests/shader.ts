@@ -208,18 +208,17 @@ const wingPatch = (tex: THREE.IUniform): Patch => ({
 export const FUR = { hair: 0, lint: 1, mould: 2, skull: 3 } as const;
 const FUR_COLOR = /* glsl */`
   vec3 b = vCol.rgb * vCol.rgb; peAO = vCol.a; peRo = 0.85; peMe = 0.0; peIr = 0.0; peFz = 1.0; peGq = vec3(0.0); peGu = vec2(0.0); peEm = vec3(0.0); peRim = 0.0; pestDissolve();
-  int pat = int(vPat + 0.5); float h = vSurf.x; vec3 q = vRest; float fr = mix(8.0, 64.0, vSurf.w); float fw = length(fwidth(q)) * fr; float far = smoothstep(0.35, 1.1, fw);
-  float s, a;
-  if (pat == ${FUR.lint}) { /* tangled fibres: ridged noise gives curly threads */
-    vec3 p = q * fr * 0.36 + h * vec3(0.9, 0.5, -0.8); float r1 = 1.0 - abs(pvn(p) * 2.0 - 1.0), r2 = 1.0 - abs(pvn(p * 1.9 + 7.0) * 2.0 - 1.0); s = max(r1, r2 * 0.98); a = smoothstep(0.62 + 0.33 * h, 0.74 + 0.30 * h, s); a = mix(a, step(h, 0.52 + 0.5 * pvn(q * 3.0)), far * 0.7);
-    float t = pvn(q * 3.3 + 2.0), t2 = pvn(p * 0.55 + 21.0); b = mix(b, b * vec3(0.78, 0.86, 1.15), smoothstep(0.35, 0.7, t)); b = mix(b, vec3(0.44, 0.09, 0.10), smoothstep(0.76, 0.80, t2) * 0.85); b = mix(b, vec3(0.06, 0.20, 0.34), smoothstep(0.24, 0.20, t2) * 0.7); b *= 0.8 + 0.5 * s; }
-  else { float n = pvn(q * fr), n2 = pvn(q * fr * 0.31 + 4.0); s = n * 0.72 + n2 * 0.28; float cut = pat == ${FUR.mould} ? 0.30 + 0.42 * h : 0.22 + 0.56 * h; a = smoothstep(cut, cut + 0.10, s); a = mix(a, step(h, 0.75), far * 0.6);
-    b *= 0.82 + 0.42 * n2; }
+  int pat = int(vPat + 0.5); float h = vSurf.x; vec3 q = vRest; float fr = mix(16.0, 120.0, vSurf.w); float fw = length(fwidth(q)) * fr; float far = smoothstep(0.45, 1.3, fw);
+  /* tufts: neighbouring hairs agree on a length, so the coat reads as fluff and not as a brush */
+  float tuft = pvn(q * (pat == ${FUR.lint} ? 6.5 : 8.0) + 3.0); float H = h / mix(pat == ${FUR.mould} ? 0.80 : 0.58, 1.0, tuft); vec3 p = q * fr; if (pat == ${FUR.lint}) p += sin(q.yzx * 17.0 + h * vec3(5.0, 6.5, 4.0)) * 1.7 * h; else p += (tuft - 0.5) * h * 1.2;
+  float n = pvn(p), n2 = pvn(p * 0.37 + 4.0); float s = n * 0.72 + n2 * 0.28; float cut = mix(pat == ${FUR.mould} ? 0.36 : 0.30, 0.76, H); float a = smoothstep(cut - 0.05, cut + 0.05, s); a = mix(a, 1.0 - smoothstep(0.62, 1.02, H + (n2 - 0.5) * 0.35), far);
+  if (pat == ${FUR.lint}) { float t = pvn(q * 3.3 + 2.0), t2 = pvn(p * vec3(0.22, 0.10, 0.22) + 21.0); b = mix(b, b * vec3(0.80, 0.86, 1.12), smoothstep(0.35, 0.7, t)); b = mix(b, vec3(0.40, 0.07, 0.08), smoothstep(0.80, 0.84, t2) * 0.8); b = mix(b, vec3(0.05, 0.16, 0.30), smoothstep(0.20, 0.16, t2) * 0.7); }
+  b *= 0.72 + 0.55 * s;
   if (pat == ${FUR.skull}) { /* the death's head, painted in the hawkmoth's own fur */
     vec2 p = vec2(abs(q.x), q.z) / 0.62; p.y = -(p.y - 0.60 / 0.62); /* set by the model: centre z = 0.60 */ float hd = length((p - vec2(0.0, -0.18)) * vec2(1.0, 0.92)) - 0.62; float jaw = max(abs(p.x) - 0.36 + 0.10 * smoothstep(0.3, 0.9, p.y), abs(p.y - 0.52) - 0.32); float sk = min(hd, jaw); 
     float ey = length((p - vec2(0.27, -0.10)) * vec2(1.0, 0.9)) - 0.185; float no = max(abs(p.x) * 1.8 + (0.24 - p.y) * 0.9 - 0.12, p.y - 0.30); float te = max(abs(p.y - 0.62) - 0.15, abs(fract(p.x * 6.5) - 0.5) * 0.30 - 0.05); float up = smoothstep(0.15, 0.5, vWNrm.y + 0.6);
     float m = (1.0 - smoothstep(-0.03, 0.03, sk)) * smoothstep(-0.03, 0.03, ey) * smoothstep(-0.03, 0.03, no) * smoothstep(-0.01, 0.02, te); b = mix(b, vec3(0.96, 0.78, 0.46), m); }
-  if (a < 0.5) discard;
+  if (a < 0.06) discard; diffuseColor.a = a;
   b = mix(b * 0.22, b, smoothstep(0.0, 0.85, h)); peAO *= 0.35 + 0.65 * h;
   if (pat == ${FUR.mould}) peEm += b * (0.03 + 0.10 * uNight) * h;
   pestStatus(b); diffuseColor.rgb = b;
@@ -240,6 +239,6 @@ export function makeMaterials(tex: THREE.Texture): PestMaterials {
   const bones: THREE.IUniform = { value: tex };
   const body = patchMaterial(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.1 }), bodyPatch(bones));
   const wing = patchMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, forceSinglePass: true, depthWrite: true }), wingPatch(bones));
-  const fur = patchMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff }), furPatch(bones));
+  const fur = patchMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, alphaToCoverage: true }), furPatch(bones));
   return { bones, body, wing, fur, bodyDepth: depthMaterialFor(body), wingDepth: depthMaterialFor(wing) };
 }

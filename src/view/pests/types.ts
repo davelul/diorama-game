@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { Path } from '@/sim/path';
 import type { EnemyAct, EnemyId } from '@/sim/types';
 import type { Rig } from './rig';
 
@@ -15,6 +16,7 @@ export class PestView {
   /** seconds since birth / death (-1 = alive) */ age = 0; death = -1; stage = 0; deathDir = 1;
   dissolve = 0; glow = 0; /** trailing health for the bar */ lag = 1;
   /** fur / antenna inertia, world space */ swX = 0; swY = 0; swZ = 0; vx = 0; vy = 0; vz = 0; lx = 0; ly = 0; lz = 0;
+  /** road under it, for long bodies */ road: Path | null = null; s = 0; lane = 0;
   /** model scratch (springs, trails, planted feet) */ mem: Float32Array | null = null;
   fresh = true;
 }

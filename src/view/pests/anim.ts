@@ -2,7 +2,7 @@
 import { clamp01, lerp } from '@/core/math';
 import type { Rig } from './rig';
 import { Leg } from './rig';
-import type { PestView } from './types';
+import type { PestView, PoseEnv } from './types';
 
 export const fract = (x: number): number => x - Math.floor(x);
 export const ease = (x: number): number => { x = clamp01(x); return x * x * (3 - 2 * x); };
@@ -56,3 +56,17 @@ export function feel(v: PestView, side: number, amp = 1): [number, number] {
 const F2: [number, number] = [0, 0];
 /** mandible opening 0..1 */
 export const bite = (v: PestView): number => { const idle = 0.12 + 0.10 * Math.sin(v.clock * 2.7 + v.seed * 8); const p = fract(v.clock * 1.9 + v.seed); return lerp(idle, p < 0.55 ? ease(p / 0.55) : 1 - ease((p - 0.55) / 0.12), v.attack); };
+
+/** World-planted feet for the big ones: a foot stays put until the body has moved far enough, then swings to where it is needed next.
+ *  mem: 10 floats per foot = planted xyz, from xyz, to xyz, swing t (-1 = planted). */
+export function stepFeet(r: Rig, v: PestView, env: PoseEnv, legs: Leg[], mem: Float32Array, o: { group: number[]; reach: number; dur: number; lift: number; lead: number }): void {
+  const s = v.scale, n = legs.length, sp = v.run * v.speed; const fx = Math.sin(v.yaw) * sp * o.lead, fz = Math.cos(v.yaw) * sp * o.lead; let busy = 0;
+  if (v.fresh || mem[9] === 0) { for (let i = 0; i < n; i++) { const F = legs[i].d.foot, k = i * 10; r.pt(0, F[0], 0, F[2]); mem[k] = r.px; mem[k + 1] = env.ground(r.px, r.pz); mem[k + 2] = r.pz; mem[k + 9] = -1; } }
+  for (let i = 0; i < n; i++) if (mem[i * 10 + 9] >= 0) busy |= 1 << o.group[i];
+  const dur = Math.min(o.dur, (o.reach * s) / Math.max(0.4, sp) * 0.55);
+  for (let i = 0; i < n; i++) {
+    const F = legs[i].d.foot, k = i * 10; r.pt(0, F[0], 0, F[2]); const ix = r.px + fx, iz = r.pz + fz, d = Math.hypot(ix - mem[k], iz - mem[k + 2]) / s;
+    if (mem[k + 9] < 0) { if (d > o.reach * 2.2 || (d > o.reach && (busy & ~(1 << o.group[i])) === 0)) { busy |= 1 << o.group[i]; mem[k + 3] = mem[k]; mem[k + 4] = mem[k + 1]; mem[k + 5] = mem[k + 2]; mem[k + 9] = 0; } if (d > 6) { mem[k] = ix; mem[k + 2] = iz; mem[k + 1] = env.ground(ix, iz); mem[k + 9] = -1; } }
+    if (mem[k + 9] >= 0) { mem[k + 6] = ix; mem[k + 7] = env.ground(ix, iz); mem[k + 8] = iz; const t = (mem[k + 9] += v.dt / dur), e = ease(t); if (t >= 1) { mem[k] = ix; mem[k + 1] = mem[k + 7]; mem[k + 2] = iz; mem[k + 9] = -1; } else { mem[k] = lerp(mem[k + 3], ix, e); mem[k + 1] = lerp(mem[k + 4], mem[k + 7], e) + Math.sin(Math.PI * t) * o.lift * s; mem[k + 2] = lerp(mem[k + 5], iz, e); } }
+  }
+}

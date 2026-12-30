@@ -201,6 +201,12 @@ export class Sculpt {
     for (let j = 0; j < nv; j++) { const k = j * W; quad(b[k], a[k], b[k + W], a[k + W]); const q = k + nu; quad(a[q], b[q], a[q + W], b[q + W]); }
     this.smooth(v0, i0); return this;
   }
+  /** Single-layer film (wings). f's u x v normal faces up. */
+  film(f: (u: number, v: number) => V3, nu: number, nv: number, s: Skin, flip = false): this {
+    const v0 = this.count, i0 = this.idx.length, W = nu + 1; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) this.push(f(i / nu, j / nv), i / nu, j / nv, s);
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = v0 + j * W + i, b = a + 1, c = a + W, d = c + 1; if (flip) this.idx.push(a, c, b, b, c, d); else this.idx.push(a, b, c, b, d, c); }
+    this.smooth(v0, i0); return this;
+  }
   /** Append a three geometry (torus, box...) */
   geo(g: THREE.BufferGeometry, m: THREE.Matrix4, s: Skin): this {
     const h = g.clone().applyMatrix4(m); if (!h.index) h.setIndex([...Array(h.attributes.position.count).keys()]);
