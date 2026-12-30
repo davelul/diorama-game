@@ -15,7 +15,7 @@ export const curve = (t: readonly number[], min: number): number => { const i = 
 /** glimmers from level n to n + 1, alone */
 export const xpNeed = (n: number): number => (n < 2 ? 6 : n <= 10 ? 2 + (n - 1) * 17 : n <= 17 ? 155 + (n - 10) * 35 : 400 + (n - 17) * 32);
 /** a weapon turns into something else from this second on, and so long after the one before it (each figure for itself) */ export const EVOLVE = { from: 450, gap: 95 };
-export const BOSS_AT = [300, 600, 840]; export const DAWN = 900;
+export const BOSS_AT = [300, 600, 840]; export const DAWN = 900; /** bosses who are still about so long after dawn stand in daylight, and that wears at them: seconds, share of their health a second. A night that has been lived through gets its morning. */ export const DAYLIGHT = { after: 40, share: 0.012 };
 export const ELITE_FROM = 90, ELITE_EVERY = 54; /** seconds between two things that happen */ export const EVENT_EVERY: [number, number] = [70, 100]; export const EVENT_FROM = 75;
 
 export type Shape = 'wall' | 'circle' | 'wedge' | 'column' | 'shield';

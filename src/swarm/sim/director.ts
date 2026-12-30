@@ -1,5 +1,5 @@
 /** Directs the night: who comes when and from where, formations, fine specimens, bosses, things that happen, dawn. The plan stands in content/nights.ts. */
-import { BOSS_AT, CASTS, curve, ELITE_EVERY, ELITE_FROM, EVENT_EVERY, EVENT_FROM, EVENTS, HEADS, RATE, bite, toughness, xpNeed, type NightRules, type Shape } from '../content/nights';
+import { BOSS_AT, CASTS, DAWN, DAYLIGHT, curve, ELITE_EVERY, ELITE_FROM, EVENT_EVERY, EVENT_FROM, EVENTS, HEADS, RATE, bite, toughness, xpNeed, type NightRules, type Shape } from '../content/nights';
 import { PESTS } from '../content/pests';
 import { FF, type EnemyId, type SwarmEventId } from '../types';
 import type { Heroes } from './heroes';
@@ -41,6 +41,7 @@ export class Director {
 
   step(dt: number, going: boolean): void {
     const w = this.w, s = w.state, t = s.time, n = this.party - 1, r = this.rules; for (let i = 0; i < this.plans.length; i++) if (this.plans[i].t <= t) { const p = this.plans.splice(i--, 1)[0]; p.f(); }
+    if (s.mode !== 'endless' && t > DAWN + DAYLIGHT.after && Math.floor(t) !== Math.floor(t - dt)) for (const m of w.mobs) if (m.boss && !m.dead) w.hurt(m, m.f.maxHp * DAYLIGHT.share, { by: -1, src: 'event', pure: true });
     if (s.event) this.during(dt); if (!going) return; const m = Math.min(15, this.min), fight = s.bosses.length > 0;
     if (s.event !== 'calm') {
       const c = 0.5 + 0.5 * this.curse, heads = Math.min(CAP[n], curve(HEADS, m) * HEADS_BY[n] * r.heads * c * (fight ? 0.6 : 1) * (this.min > 15 ? 1.1 : 1)), rate = curve(RATE, m) * HEADS_BY[n] * r.rate * c * (fight ? 0.6 : 1) * (s.event === 'eclipse' ? 1.25 : 1) + Math.max(0, heads - s.foes.length) * REFILL * (fight ? 0.5 : 1);

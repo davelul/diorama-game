@@ -61,6 +61,10 @@ describe('cards', () => {
   it('come one after another when several levels come at once', () => { const sim = quiet(), s = sim.state; s.xp = 120; let n = 0; for (let i = 0; i < 200; i++) { if (s.draft) n = Math.max(n, s.draft.more); sim.step(still, i % 3 ? [] : answer(sim)); } expect(s.level).toBeGreaterThan(3); expect(n).toBeGreaterThan(0); expect(s.phase).toBe('play'); });
 });
 
+describe('the morning', () => {
+  it('comes in the end to whoever lives through the night: daylight wears at the great one', () => { const sim = new SwarmSim(setup(['saga']), stage), h = sim.world.heroes[0]; sim.cheat(0, 'god'); sim.cheat(0, 'time', 839); for (let t = 0; t < 30 * 300 && sim.state.phase !== 'victory'; t++) { h.h.weapons.length = 0; sim.step(still.slice(0, 1), answer(sim)); } expect(sim.state.phase).toBe('victory'); expect(sim.state.time).toBeGreaterThan(900); expect(sim.state.time).toBeLessThan(1080); }, 20000);
+});
+
 describe('places and company', () => {
   const stand = (sim: SwarmSim, kind: string): void => { const q = sim.state.shrines.find((p) => p.kind === kind)!, h = sim.state.heroes[0]; h.x = h.px = q.x; h.z = h.pz = q.z; };
   it('a lamp burns when one stands there long enough, and deals a boon', () => { const sim = quiet(); sim.cheat(0, 'god'); stand(sim, 'lamp'); let why = ''; run(sim, 20, () => { if (sim.state.draft) why = sim.state.draft.why; return why === 'lamp'; }); expect(why).toBe('lamp'); expect(sim.state.draft!.options[0].every((c) => c.kind === 'boon')).toBe(true); });
