@@ -7,19 +7,19 @@ import * as THREE from 'three';
 import type { ArtBuilder } from '../types';
 import { createStream, createWater, createWaterfall, type Obstacle } from '@/render/water';
 import { Batch } from '@/kit';
-import { BRIDGE, HOUSE, ISLE, KOGETSU, LANTERN, WATER_Y, ground } from './land';
+import { BRIDGE, HOUSE, ISLE, KOGETSU, LANTERN, WATER_Y, ground, roadA, roadB } from './land';
 import { layGround } from './ground';
 import { DAYLIGHT } from './light';
 import { teahouse } from './teahouse';
 import { vermilionBridge, yatsuhashi } from './bridges';
 import { moonGate } from './gate';
-import { kasuga, kogetsudai, tsukubai, yotsume, yukimi } from './stones';
+import { andon, kasuga, kogetsudai, tsukubai, yotsume, yukimi } from './stones';
 import { setRocks } from './rocks';
 import { kerb, rakedGravel } from './court';
 import { Koi, petalRaft } from './pond';
 import { Moon } from './moon';
 import { planting } from './planting';
-import { heron, shishiOdoshi, sleepingCat } from './life';
+import { bench, heron, rake, shishiOdoshi, sleepingCat } from './life';
 import { shakkei } from './shakkei';
 import { RoundWindow, SkyLanterns } from './lanterns';
 
@@ -34,10 +34,12 @@ export const buildArt: ArtBuilder = async (ctx) => {
   for (const r of obstacles) if ('r' in r) land.shade(r.x, r.z, r.r + 0.3, 0.35);
   const mount = shakkei(b, ground); group.add(mount);
   b.at([HOUSE.x - 3.1, HOUSE.y - 0.04 + 0.64, HOUSE.z + 3.62], 0.5, () => sleepingCat(b)); b.at([-14.9, -0.42, 16.3], 2.2, () => heron(b, 0.42)); b.at(on(-17.6, 1.2, 0), 1.75, () => shishiOdoshi(b));
+  b.at(on(-3.5, 19.5, 0.02), -1.35, () => bench(b)); b.at([9.05, 0.66, 6.4], 2.05, () => rake(b));
+  for (const [p, s, e] of [[roadA, 13.5, -1.95], [roadA, 47, 1.95], [roadA, 61, -1.95], [roadA, 74, 1.95], [roadB, 7, 1.95], [roadB, 41, 1.95]] as const) { const q = p.at(s, e); b.at(on(q.x, q.z, 0), s, () => andon(b, { s: 0.95 })); }
   const built = b.build(); group.add(built.group); const engineLights = built.install(engine); await breathe();
   planting(ctx, land, group); group.add(rakedGravel()); await breathe();
 
-  const water = createWater(engine, { kind: 'pond', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-18.5, -14.2, -1.5, 29.5], swell: null, obstacles }); group.add(water.group);
+  const water = createWater(engine, { kind: 'pond', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-18.5, -14.2, -1.5, 29.5], swell: null, obstacles, absorb: [0.27, 0.13, 0.19], scatter: [0.055, 0.13, 0.095], density: 0.2, caustics: 1.35 }); group.add(water.group);
   // two steps of falling water: a brook out of the hill, a basin where it thinks it over, and the pond
   const brook = createStream(engine, { path: [[-7.78, 3.98, -19.0], [-7.95, 3.9, -18.2], [-8.22, 3.84, -17.12]], width: 1.75, bed: ground, depth: 0.14, fade: { start: 0.5, end: 0.12 } }), basin = createStream(engine, { path: [[-8.4, 2.02, -16.55], [-8.56, 2.0, -15.4], [-8.79, 1.97, -14.22]], width: 2.0, bed: ground, depth: 0.2, fade: { start: 0.15, end: 0.12 }, rocks: [{ x: -8.15, z: -15.1, r: 0.2 }] });
   const fallA = createWaterfall(engine, { x: -8.24, y: 3.82, z: -17.08, dir: -11.7, width: 1.45, bottomY: 2.0, speed: 0.75, flow: 0.75, breakup: 0.55, mist: 0.35, pool: false }), fallB = createWaterfall(engine, { x: -8.8, y: 1.96, z: -14.18, dir: -11.7, width: 1.7, bottomY: WATER_Y, speed: 0.8, flow: 0.85, breakup: 0.5, mist: 0.6, into: water, rate: 0 }); const falls = [brook, basin, fallA, fallB]; for (const f of falls) group.add(f.group); await breathe();
