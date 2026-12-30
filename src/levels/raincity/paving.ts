@@ -9,7 +9,7 @@ import { clamp, noise2, smooth } from '@/core/math';
 import { Geo, type V3 } from '@/kit';
 import { detail } from '@/core/detail';
 import * as THREE from 'three';
-import {  GAUGE, HOUSES, HX, HZ, PATHS, R as CR, RAIL_LEN, TERRACES, TOWER, canalSd, deckY, onBridge, pavement, railAt } from './plan';
+import { GAUGE, HOUSES, HX, HZ, PATHS, R as CR, RAIL_LEN, TERRACES, TOWER, canalSd, deckY, onBridge, pavement, railAt } from './plan';
 
 type P2 = [number, number];
 const paths = PATHS.map((p, i) => new Path(p.pts, p.width, i));
@@ -72,7 +72,10 @@ function picture(R: Rng): HTMLCanvasElement {
   g.beginPath(); for (let s = 0; s < RAIL_LEN; s += 0.4) { const q = railAt(s); if (s) g.lineTo(q.x, q.z); else g.moveTo(q.x, q.z); } g.strokeStyle = '#7e9096'; g.lineWidth = 2.16; g.stroke(); g.strokeStyle = C.bed; g.lineWidth = 2.0; g.stroke();
   for (let s = 0; s < RAIL_LEN; s += 1.3) { const q = railAt(s), w = 1; g.beginPath(); g.moveTo(q.x - q.tz * w, q.z + q.tx * w); g.lineTo(q.x + q.tz * w, q.z - q.tx * w); g.strokeStyle = '#8b999b'; g.lineWidth = 0.05; g.stroke(); }
   const trace = (p: Path): void => { g.beginPath(); const q0 = p.at(0); g.moveTo(q0.x - q0.tx * 4, q0.z - q0.tz * 4); for (let s = 0; s <= p.length; s += 0.25) { const q = p.at(s); g.lineTo(q.x, q.z); } };
-  for (const p of paths) { trace(p); g.lineCap = 'butt'; g.strokeStyle = '#8d8f8a'; g.lineWidth = 3.5; g.stroke(); } for (const p of paths) { trace(p); g.strokeStyle = C.roadLine; g.lineWidth = 3.22; g.stroke(); } for (const p of paths) { trace(p); g.strokeStyle = C.road; g.lineWidth = 3.02; g.stroke(); }
+  // where the two streets run together the tongue of yard between them ends blunt, not in a thorn
+  const fork: { s: number; a: P2; b: P2 }[] = []; for (let s = 0; s < paths[1].length; s += 0.05) { const q = paths[1].at(s), n = paths[0].nearest(q.x, q.z); if (n.d < 0.4 && fork.length) break; const o = paths[0].at(n.s); if (n.d < 4.35) fork.push({ s, a: [q.x, q.z], b: [o.x, o.z] }); }
+  const web = (grow: number): void => { g.beginPath(); for (const f of fork) if (f.s >= fork[0].s + 0.3 - grow) { g.moveTo(f.a[0], f.a[1]); g.lineTo(f.b[0], f.b[1]); } g.lineWidth = 0.12; g.stroke(); };
+  for (const [w, colour, grow] of [[3.5, '#8d8f8a', 0.24], [3.22, C.roadLine, 0.1], [3.02, C.road, 0]] as const) { g.lineCap = 'butt'; g.strokeStyle = colour; for (const p of paths) { trace(p); g.lineWidth = w; g.stroke(); } web(grow); }
   // flagstones across the street, drawn thinly, two out of three left to the eye
   paths.forEach((p, pi) => { const q = { x: 0, z: 0, tx: 0, tz: 0 }, at = (s: number, l: number): P2 => { p.at(clamp(s, 0, p.length), 0, q); return [q.x - q.tz * l, q.z + q.tx * l]; }; let row = 0;
     for (let s = -1; s < p.length; s += 1.18, row++) { const cut = [-1.46, -0.5 + (row % 2 ? 0.34 : -0.1), 0.46 + (row % 2 ? 0.2 : -0.3), 1.46]; for (let k = 0; k < 3; k++) { const m = at(s + 0.6, (cut[k] + cut[k + 1]) / 2); if (s > p.length - 1.4 || (pi && paths[0].nearest(m[0], m[1]).d < 2.4) || some(m[0], m[1], 11) < 0.47 + R.next() * 0.1) continue; stone([at(s, cut[k]), at(s, cut[k + 1]), at(s + 1.18, cut[k + 1]), at(s + 1.18, cut[k])], mix(C.road, R.pick([0.965, 1, 1.035])), '#bdb39c', 0.05); } } });
