@@ -1,5 +1,6 @@
 /** Scenes for the kit lab. Each fills the batch and returns a default camera [yaw, pitch, dist, x, y, z, fov]. */
-import { fence, gate, stairs, deck, stilts, jetty, ladder, plankBridge, stoneBridge, ropeBridge, cobbles, stoneWall, lantern, bunting, pillar, railing, type FenceKind, type LanternKind, wall, window, door, chimney, type WallKind, gableRoof, hipRoof, coneRoof, type Cover, Batch, box, lathe, log, rope, chain, stone, extrude, hexa, coil, ring, prism, tube, beam, sheet, type V2 } from '@/kit';
+import { house, tower, porch, fence, gate, stairs, deck, stilts, jetty, ladder, plankBridge, stoneBridge, ropeBridge, cobbles, stoneWall, lantern, bunting, pillar, railing, type FenceKind, type LanternKind, wall, window, door, chimney, type WallKind, gableRoof, hipRoof, coneRoof, type Cover, Batch, box, lathe, log, rope, chain, stone, extrude, hexa, coil, ring, prism, tube, beam, sheet, type V2 } from '@/kit';
+import * as P from '@/kit/props';
 
 type Cam = [number, number, number, number?, number?, number?, number?];
 export const SHOWS: Record<string, (b: Batch) => Cam> = {
@@ -47,4 +48,25 @@ SHOWS.structures = (b) => {
   cobbles(b, [[-8, -4], [-4, -5], [0, -4]], { w: 2.6, edge: true }); stoneWall(b, [[-8, -7], [-3, -7.6], [1, -7]], { cap: true }); stoneWall(b, [[2, -7], [7, -7.6]], { ruin: 0.9, h: 1 });
   pillar(b, { at: [10, 0, -6], kind: 'fluted' }); pillar(b, { at: [12, 0, -6], broken: 0.6 }); pillar(b, { at: [14, 0, -6], kind: 'square' }); bunting(b, [9.9, 3, -5.6], [14, 3, -5.6]); bunting(b, [-4, 2.6, -2], [2, 2.6, -2], { kind: 'lanterns' });
   return [0, 30, 34, 0, 1, 0, 34];
+};
+SHOWS.houses = (b) => {
+  slab(b, 34, 24);
+  house(b, { at: [-10.5, 0, 5], w: 5, d: 4, h: 2.4, kind: 'plank', color: '#943a2c', stilts: 1.1, roof: { cover: 'slate' }, front: { door: { x: 1.4, glass: true, color: '#2f5a55', step: false }, windows: [{ x: -1.3, flowers: true }] }, chimney: { kind: 'brick' }, dormers: [{ x: -1 }] });
+  house(b, { at: [-2.5, 0, 5], rot: 0.1, w: 5.4, d: 4.2, h: 2.2, kind: 'stone', roof: { cover: 'turf', rise: 1.9 }, front: { door: { arch: true, color: '#4a6d7c' }, windows: 2 }, chimney: { x: 1.9 } });
+  house(b, { at: [5.6, 0, 5], rot: -0.1, w: 4.4, d: 4, h: 2.4, kind: 'plaster', color: '#e6d6b8', upper: { kind: 'timber', h: 2.2 }, ridge: 'z', roof: { cover: 'tile', rise: 2.9 }, window: { shutters: '#4f6b58' }, chimney: { kind: 'brick', pots: 2, w: 0.9 } });
+  tower(b, { at: [12, 0, 4.6], r: 1.7, h: 6.4 });
+  house(b, { at: [-10.5, 0, -5], w: 5.4, d: 4.4, h: 2.5, kind: 'log', roof: { cover: 'thatch', rise: 2.8, curve: 0.15 }, trim: '#6b4e35' });
+  house(b, { at: [-2.4, 0, -5], w: 6, d: 4.4, h: 2.7, kind: 'clap', color: '#dfe3da', roof: { cover: 'shingle', rise: 2.4 }, front: { door: { style: 'panel', color: '#8a3b32' }, windows: 2 }, dormers: [{ x: -1.6 }, { x: 1.6 }], foundation: 0.4 }); porch(b, { at: [-2.4, 0, -2.75], w: 5.6, y: 0.4, cover: 'shingle', top: 3 });
+  house(b, { at: [5.8, 0, -5], w: 5, d: 5, h: 2.6, kind: 'brick', roof: { hip: true, cover: 'slate', rise: 2.3, ridgeLen: 1.4 }, front: { door: true, windows: 2 } }); tower(b, { at: [12.6, 0, -5], r: 1.8, h: 5, battlements: true, roof: false, size: 0.5 });
+  return [0, 32, 36, 0, 1.6, 0, 34];
+};
+SHOWS.props = (b) => {
+  slab(b, 24, 18); let i = 0; const at = (sp = 0): [number, number, number] => { const c = i % 9, r = Math.floor(i / 9); i += 1 + sp; return [-10 + c * 2.5, 0, 7 - r * 2.7]; };
+  P.barrel(b, { at: at() }); P.barrel(b, { at: at(), open: true, fill: 'apples' }); P.crate(b, { at: at() }); P.crate(b, { at: at(), open: true, fill: 'cabbage' }); P.crate(b, { at: at(), open: true, fill: 'bottles' }); P.sack(b, { at: at() }); P.sack(b, { at: at(), open: 'grain' }); P.bucket(b, { at: at() }); P.pot(b, { at: at(), plant: '#d8443c' });
+  P.firewood(b, { at: at(), roof: 'shingle' }); P.choppingBlock(b, { at: at() }); P.wheel(b, { at: [at()[0], 0.45, 4.3] }); P.cart(b, { at: at(1), load: 'hay' }); P.well(b, { at: at() }); P.bench(b, { at: at() }); P.table(b, { at: at(), cloth: '#e8dcc4' }); P.stool(b, { at: at() });
+  P.stall(b, { at: at(), goods: 'fruit' }); P.stall(b, { at: at(), goods: 'cloth', color: '#3f6f7a' }); P.haystack(b, { at: at() }); P.sign(b, { at: at(), kind: 'post', icon: 'mug' }); P.sign(b, { at: at(), kind: 'arrow' }); P.bell(b, { at: at(), kind: 'frame', ring: true }); P.anchor(b, { at: at(), chain: true }); P.net(b, { at: at(), heap: 0.55 }); P.trap(b, { at: at() });
+  P.rowboat(b, { at: [-8.6, 0.12, -1.1], rot: 0.3 }); i += 2; P.rowboat(b, { at: [-5, 0, -1.1], upturned: true, color: '#3f6b78', rot: -0.3 }); P.net(b, { at: [-2.4, 0, -1.1] }); i += 1; P.laundry(b, [0, 1.6, -1.1], [3.6, 1.6, -1.1], { poles: true }); P.flag(b, { at: [5, 0, -1.1], pattern: 'cross' }); P.flag(b, { at: [7.4, 0, -1.1], kind: 'pennant', color: '#d9a441' }); P.flag(b, { at: [9.6, 1.8, -1.1], kind: 'banner', icon: 'star', color: '#35506e' });
+  P.statue(b, { at: [-10, 0, -4], kind: 'toad' }); P.statue(b, { at: [-7.6, 0, -4], kind: 'cat' }); P.statue(b, { at: [-5.2, 0, -4], kind: 'bear' }); P.statue(b, { at: [-2.8, 0, -4], kind: 'obelisk' }); (['spade', 'rake', 'broom', 'fork', 'oar', 'pick'] as const).forEach((k, q) => P.tool(b, { at: [-1.2 + q * 0.5, 0, -4], kind: k })); P.vane(b, { at: [3, 0.6, -4], s: 0.9 }); P.shrub(b, { at: [4.4, 0, -4], r: 0.45, blossom: '#e8b23a' }); P.clutter(b, { at: [6.6, 0, -4] }); P.clutter(b, { at: [9.4, 0, -4], kind: 'farm' });
+  P.cart(b, { at: [-8, 0, -6.6], load: 'cabbage', canopy: '#4f7f86', wheelColor: '#a8483a' }); P.pot(b, { at: [-4.6, 0, -6.6], kind: 'urn', h: 0.8 }); P.pot(b, { at: [-3.4, 0, -6.6], kind: 'jar', surface: 'terracotta.glazed', color: '#3f7f83', h: 0.7 }); P.bench(b, { at: [-1.2, 0, -6.6], kind: 'stone' }); P.bench(b, { at: [1, 0, -6.6], kind: 'log' }); P.table(b, { at: [3.2, 0, -6.6], round: true, w: 1 }); P.clutter(b, { at: [6, 0, -6.6], kind: 'market' });
+  return [0, 36, 30, 0, 0.5, 0, 34];
 };

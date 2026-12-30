@@ -19,7 +19,7 @@ export interface CoverOpts {
   surface?: string;
 }
 const DEFC: Record<Cover, { s: string; color: string; w: number; l: number }> = {
-  shingle: { s: 'shingle', color: '#9a7d63', w: 0.34, l: 0.34 }, slate: { s: 'slate', color: '#5d6672', w: 0.42, l: 0.34 }, scale: { s: 'shingle.tar', color: '#3a2c22', w: 0.3, l: 0.3 }, tile: { s: 'terracotta', color: '#b9603f', w: 0.36, l: 0.42 }, barrel: { s: 'terracotta', color: '#c77a52', w: 0.34, l: 0.46 },
+  shingle: { s: 'shingle', color: '#9a7d63', w: 0.34, l: 0.34 }, slate: { s: 'slate', color: '#62686a', w: 0.42, l: 0.34 }, scale: { s: 'shingle.tar', color: '#3a2c22', w: 0.3, l: 0.3 }, tile: { s: 'terracotta', color: '#ad6243', w: 0.36, l: 0.42 }, barrel: { s: 'terracotta', color: '#c77a52', w: 0.34, l: 0.46 },
   thatch: { s: 'thatch', color: '#c9a86e', w: 0.34, l: 0.42 }, turf: { s: 'grass', color: '#7f9450', w: 1, l: 1 }, plank: { s: 'wood.old', color: '#8b7d6c', w: 0.36, l: 9 }, metal: { s: 'copper.patina', color: '#6fae98', w: 0.55, l: 9 },
 };
 
@@ -40,7 +40,7 @@ function pieceGeo(c: Cover, w: number, l: number, t: number, topScale: number, R
 
 /** Lay a covering on a slope. Used by all roofs; call it directly for odd shapes. */
 export function lay(b: Batch, s: Slope, o: CoverOpts & { ridgeGap?: number } = {}): void {
-  const c = o.cover ?? 'shingle', D = DEFC[c], R = b.rng, wear = o.wear ?? 0.25, surf = o.surface ?? D.s, col = o.color ?? D.color, acc = o.accent ?? (c === 'slate' ? '#6f6a78' : c === 'tile' ? '#8f4a38' : shade(col, 0.72)), aa = o.accentAmount ?? 0.5;
+  const c = o.cover ?? 'shingle', D = DEFC[c], R = b.rng, wear = o.wear ?? 0.25, surf = o.surface ?? D.s, col = o.color ?? D.color, acc = o.accent ?? (c === 'slate' ? '#6d6b6c' : c === 'tile' ? '#8f4a38' : shade(col, 0.72)), aa = o.accentAmount ?? 0.5;
   if (c === 'turf') { turf(b, s, o); return; }
   const W = o.tileW ?? D.w, E = Math.min(o.tileL ?? D.l, s.L); if (c === 'metal' || c === 'plank') { const n = Math.max(1, Math.round((s.half(0) * 2) / W)); const w = (s.half(0) * 2) / n; for (let i = 0; i < n; i++) { const u = (i + 0.5) * w - s.half(0); let L = s.L; while (L > 0.3 && s.half(L) < Math.abs(u) - w * 0.3) L -= 0.1; const seg = Math.max(1, Math.round(L / 0.8)); for (let k = 0; k < seg; k++) { const v = ((k + 0.5) / seg) * L, f = frameAt(s, u, v); basis.makeBasis(new THREE.Vector3(...f.x), new THREE.Vector3(...f.n), new THREE.Vector3(...f.d)).setPosition(f.p[0] + f.n[0] * 0.03, f.p[1] + f.n[1] * 0.03, f.p[2] + f.n[2] * 0.03); if (c === 'plank') { if (k % 2 === 0) { const L2 = Math.min(2, seg - k) / seg * L; const v2 = (k / seg) * L + L2 / 2, f2 = frameAt(s, u, v2); basis.makeBasis(new THREE.Vector3(...f2.x), new THREE.Vector3(...f2.n), new THREE.Vector3(...f2.d)).setPosition(...add3(f2.p, f2.n, 0.03 + (i % 2) * 0.045)); b.add(box(w * 1.06, 0.06, L2 + 0.05, { grain: 'z', skip: ['-y'], wobble: 0.012, rng: R }), surf, { m: basis.clone(), color: mixc(col, acc, R.next() * aa) }); } } else { b.add(box(w, 0.05, L / seg + 0.01, { grain: 'z', skip: ['-y'], bevel: 0.012 }), surf, { m: basis.clone(), color: col, jitter: 0.03 }); b.add(box(0.05, 0.12, L / seg + 0.02, { grain: 'z', skip: ['-y'], bevel: 0.016 }), surf, { m: basis.clone().multiply(new THREE.Matrix4().makeTranslation(w / 2, 0.03, 0)), color: col, jitter: 0.03 }); } } } if (o.snow) snowOn(b, s, o.snow); return; }
   const rows = Math.max(1, Math.round((s.L - (o.ridgeGap ?? 0.04)) / E)), ex = s.L / rows, thick = c === 'slate' ? 0.062 : c === 'thatch' ? 0.17 : c === 'scale' ? 0.075 : 0.08, over = c === 'thatch' ? 1.75 : c === 'barrel' || c === 'tile' ? 1.18 : 1.45;
@@ -106,6 +106,8 @@ const slopeProfile = (o: RoofOpts): { P: (sx: number, t: number, u: number, hw: 
   const rise = o.rise ?? o.d * 0.5, oe = o.overEave ?? 0.4, half = o.d / 2, run = half + oe, k = o.curve ?? 0, sag = o.sag ?? 0.05, lift = o.lift ?? 0; const m = rise / half; const y = (h: number): number => rise - m * h * (1 + k * 0) + k * (-rise * 0.55 * Math.sin((Math.PI * Math.min(h, half)) / half) * 0.5 + (h > half ? (h - half) * m * 0.55 : 0));
   return { rise, run, oe, L: Math.hypot(run, m * run), P: (sz, t, u, hw) => { const h = run * (1 - t); const c = Math.abs(u) / hw; return [u, y(h) - sag * (1 - c * c) * (0.35 + 0.65 * t) + lift * c ** 4 * (1 - t) ** 2, sz * h]; } };
 };
+/** Height of a gable roof's underside above the wall top, d-wise distance x from the middle: feed it to wall({ topLine }). */
+export const roofLine = (o: RoofOpts): ((x: number) => number) => { const pr = slopeProfile(o), half = o.d / 2 + pr.oe; return (x) => pr.P(1, 1 - Math.min(1, Math.abs(x) / half), o.w / 2, o.w / 2 + (o.overGable ?? 0.35))[1] - 0.1; };
 /**
  * Gabled roof. Origin: centre of the building at wall-top height; ridge along X.
  */
@@ -121,7 +123,7 @@ export function gableRoof(b: Batch, o: RoofOpts): void {
     if (o.ridge !== false) {
       if (c === 'thatch') { const n = Math.round(hw * 2 / 0.3); for (let k = 0; k < n; k++) { const u = ((k + 0.5) / n * 2 - 1) * hw; b.add(sheet(6, 1, (i, j) => { const a = (i - 0.5) * 2.1, r = 0.34; return [(j - 0.5) * 0.36 + (R.next() - 0.5) * 0.02, Math.cos(a) * r - 0.2, Math.sin(a) * r * 1.25]; }, { thick: 0.12 }), 'thatch', { at: top(u), color: mixc(o.color ?? '#c9a86e', '#8a744c', 0.3 + R.next() * 0.3), tex: 0.9 }); } for (const sz of [1, -1]) b.add(tube([-1, -0.5, 0, 0.5, 1].map((q) => add3(top(q * hw), [0, -0.06, sz * 0.38])), 0.03, { around: 5 }), 'wood.old'); for (let k = 0; k < hw * 2.4; k++) { const u = (k / (hw * 2.4) * 2 - 1) * hw * 0.96, p = top(u); b.add(beam(add3(p, [-0.12, -0.12, -0.42]), add3(p, [0.12, 0.2, 0.02]), 0.04, 0.04), 'wood.old'); b.add(beam(add3(p, [-0.12, -0.12, 0.42]), add3(p, [0.12, 0.2, -0.02]), 0.04, 0.04), 'wood.old'); } }
       else if (c === 'turf') { /* the sod simply meets */ }
-      else if (c === 'tile' || c === 'barrel' || c === 'slate') { const n = Math.round(hw * 2 / 0.45), surf = c === 'slate' ? 'terracotta' : 'terracotta', col = c === 'slate' ? shade(o.color ?? '#5d6672', 0.85) : o.color ?? DEFC[c].color; for (let k = 0; k < n; k++) { const u = ((k + 0.5) / n * 2 - 1) * hw; b.add(sheet(6, 1, (i, j) => { const a = (i - 0.5) * 2.6, r = 0.17 + j * 0.02; return [(j - 0.5) * (2 * hw / n + 0.06), Math.cos(a) * r - 0.04, Math.sin(a) * r]; }, { thick: 0.04 }), c === 'slate' ? 'slate' : surf, { at: top(u), color: col, jitter: 0.1 }); } }
+      else if (c === 'tile' || c === 'barrel' || c === 'slate') { const n = Math.round(hw * 2 / 0.45), surf = c === 'slate' ? 'terracotta' : 'terracotta', col = c === 'slate' ? shade(o.color ?? '#62686a', 0.85) : o.color ?? DEFC[c].color; for (let k = 0; k < n; k++) { const u = ((k + 0.5) / n * 2 - 1) * hw; b.add(sheet(6, 1, (i, j) => { const a = (i - 0.5) * 2.6, r = (0.17 + j * 0.02) * Math.min(1, 0.45 + o.d * 0.16); return [(j - 0.5) * (2 * hw / n + 0.06), Math.cos(a) * r - 0.04, Math.sin(a) * r]; }, { thick: 0.04 }), c === 'slate' ? 'slate' : surf, { at: top(u), color: col, jitter: 0.1 }); } }
       else { for (const sz of [1, -1]) { const a = Math.atan2(pr.rise, o.d / 2); const n = Math.max(1, Math.round(hw * 2 / 2.4)); for (let k = 0; k < n; k++) { const u0 = (k / n * 2 - 1) * hw, u1 = ((k + 1) / n * 2 - 1) * hw; const p0 = top(u0), p1 = top(u1); b.add(beam([u0 - 0.02, p0[1] - 0.02, sz * 0.09], [u1 + 0.02, p1[1] - 0.02, sz * 0.09], 0.25, 0.055, { up: [0, Math.cos(a), sz * Math.sin(a)], rng: R, wobble: 0.01 }), c === 'metal' ? 'copper.patina' : c === 'scale' ? 'wood.tar' : 'wood.old', { color: c === 'metal' ? o.color : undefined }); } } }
     }
     if (o.barge !== false) for (const sx of [1, -1]) {
@@ -137,6 +139,12 @@ export function gableRoof(b: Batch, o: RoofOpts): void {
   });
 }
 
+/** Single slope against a wall: porches, sheds, lean-tos, dormer sheds. Origin on the wall at the roof's top edge; falls `drop` over `d` toward +Z. */
+export function leanRoof(b: Batch, o: Place & CoverOpts & { w: number; d: number; drop?: number; timber?: Color; barge?: Color | false; rafters?: boolean; curve?: number }): void {
+  place(b, o, () => { const drop = o.drop ?? o.d * 0.45, L = Math.hypot(o.d, drop), hw = o.w / 2, tm = o.timber ?? '#6b4e35', k = o.curve ?? 0, c = o.cover ?? 'shingle'; const s: Slope = { L, half: () => hw, P: (u, v) => { const t = v / L; return [u, -drop * (1 - t) - k * drop * 0.3 * Math.sin(Math.PI * t), o.d * (1 - t)]; } };
+    b.add(sheet(Math.max(2, Math.round(hw)), k ? 6 : 2, (i, j) => s.P((i * 2 - 1) * hw, j * L), { thick: 0.08, map: 'tri' }), 'wood.rough', { color: tm }); lay(b, s, o); if (o.rafters !== false) { const n = Math.max(2, Math.round(o.w / 0.8)); for (let q = 0; q <= n; q++) { const u = (q / n - 0.5) * (o.w - 0.2); b.add(beam(add3(s.P(u, 0.03), [0, -0.13, 0]), add3(s.P(u, L - 0.03), [0, -0.13, 0]), 0.09, 0.1, { rng: b.rng }), 'wood.rough', { color: tm }); } }
+    if (o.barge !== false) for (const sx of [1, -1]) b.add(beam(add3(s.P(sx * (hw + 0.03), 0), [0, 0.02, 0]), add3(s.P(sx * (hw + 0.03), L), [0, 0.02, 0]), 0.07, c === 'thatch' || c === 'turf' ? 0.32 : 0.24, { rng: b.rng }), o.barge ? 'wood.paint' : 'wood.old', { color: o.barge ?? tm }); });
+}
 /** Hipped or pyramid roof (ridge = 0 length when w == d). Curve + lift give pagoda eaves. Origin: centre at wall-top height. */
 export function hipRoof(b: Batch, o: RoofOpts & { /** length of the ridge along X; default w − d */ ridgeLen?: number; /** cut the roof off below the peak and leave a flat top (for stacked tiers), 0..1 */ cut?: number }): void {
   place(b, o, () => {

@@ -150,3 +150,16 @@ export function stone(w: number, h: number, d: number, o: StoneOpts = {}): Geo {
     for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const k = b * (n + 1) + a; if ((a + b) % 2) g.quad(id[k], id[k + 1], id[k + n + 2], id[k + n + 1]); else { g.tri(id[k], id[k + 1], id[k + n + 1]); g.tri(id[k + 1], id[k + n + 2], id[k + n + 1]); } } }
   g.smooth(); for (let k = 0; k < g.n.length; k++) g.ln[k] = g.n[k]; return g;
 }
+
+/**
+ * Wall stone: an irregular, almost flat face with worn edges, looking toward +Z; no back. 26–40 tris. Use it for masonry seen from one side,
+ * `stone()` for loose stones. `cut` 0 = squared … 1 = polygonal rubble.
+ */
+export function faceStone(w: number, h: number, d: number, o: { rng?: Rng; cut?: number; bevel?: number; bulge?: number } = {}): Geo {
+  const R = o.rng ?? DEF, g = new Geo(), c = o.cut ?? 0.5, m = Math.min(w, h), bv = Math.min(o.bevel ?? 0.045, m * 0.28), bu = (o.bulge ?? 0.5) * bv * R.range(0.6, 1.5), P: V2[] = [];
+  for (const [sx, sy] of [[1, -1], [1, 1], [-1, 1], [-1, -1]] as V2[]) { const x = sx * (w / 2 - m * c * R.range(0, 0.07)), y = sy * (h / 2 - m * c * R.range(0, 0.07)); if (R.next() < 0.25 + c * 0.55) { const a = m * R.range(0.08, 0.16 + 0.26 * c), e = m * R.range(0.08, 0.16 + 0.26 * c) * Math.min(1.7, w / h); const A: V2 = [x, y - sy * a], B: V2 = [x - sx * e, y]; P.push(...(sx * sy < 0 ? [B, A] : [A, B])); } else P.push([x, y]); }
+  const n = P.length, z = d / 2, tilt = [R.range(-0.12, 0.12) * c, R.range(-0.12, 0.12) * c]; const zz = (x: number, y: number): number => z + x * tilt[0] * 0.5 + y * tilt[1] * 0.5; const mid = g.v(0, 0, zz(0, 0) + bu, 0, 0, 1, 0, 0, z); const A: number[] = [], B: number[] = [], C: number[] = [];
+  for (let k = 0; k < n; k++) { const p = P[(k + n - 1) % n], q = P[k], r = P[(k + 1) % n]; const l1 = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, l2 = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1; let nx = (q[1] - p[1]) / l1 + (r[1] - q[1]) / l2, ny = -(q[0] - p[0]) / l1 - (r[0] - q[0]) / l2; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; const k2 = bv * Math.min(1.5, 2 / l); const ix = q[0] - nx * k2, iy = q[1] - ny * k2, za = zz(ix, iy);
+    const u = 0.22, L = Math.hypot(u, 1); A.push(g.v(ix, iy, za, (nx * u) / L, (ny * u) / L, 1 / L, ix, iy, z)); const L2 = Math.hypot(1, 0.55); B.push(g.v(q[0], q[1], za - bv * 0.95, nx / L2, ny / L2, 0.55 / L2, q[0], q[1], z - bv)); C.push(g.v(q[0], q[1], -z, nx, ny, 0, q[0], q[1], -z)); }
+  for (let k = 0; k < n; k++) { const q = (k + 1) % n; g.tri(mid, A[k], A[q]); g.quad(A[k], B[k], B[q], A[q]); g.quad(B[k], C[k], C[q], B[q]); } for (let k = 0; k < g.n.length; k++) g.ln[k] = g.n[k]; return g;
+}

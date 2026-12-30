@@ -109,9 +109,9 @@ const DEFS = {
   'snow': { tex: 'snow', color: '#f4f8ff', macro: 0.06, dirt: 0.15, dirtColor: '#9fb7da', sheen: 0.2, translucent: 0.1 },
   'ice': { tex: 'ice', color: '#a9d8ea', macro: 0.2, dirt: 0.15, dirtColor: '#2c6f94', core: '#ffffff', coreRough: 0.5, edge: 0.3 },
   // ---- cloth & craft
-  'linen': { tex: 'linen', color: '#e9dfca', translucent: 0.35, ...CLOTH },
-  'canvas': { tex: 'linen', color: '#d9c9a4', tile: 1.6, translucent: 0.3, ...CLOTH },
-  'silk': { tex: 'linen', color: '#c33a3a', tile: 0.5, normal: 0.35, rough: 0.5, translucent: 0.4, ...CLOTH, sheen: 0.9 },
+  'linen': { tex: 'linen', color: '#e9dfca', tile: 0.7, translucent: 0.35, ...CLOTH },
+  'canvas': { tex: 'linen', color: '#d9c9a4', tile: 0.85, normal: 0.8, translucent: 0.3, ...CLOTH },
+  'silk': { tex: 'linen', color: '#c33a3a', tile: 0.32, normal: 0.35, rough: 0.5, translucent: 0.4, ...CLOTH, sheen: 0.9 },
   'felt': { tex: 'felt', color: '#5f7d52', ...CLOTH, sheen: 0.9 },
   'knit': { tex: 'knit', color: '#c9483a', ...CLOTH, sheen: 0.7 },
   'leather': { tex: 'leather', color: '#8a5631', edge: 0.3, core: '#c79a6b', coreRough: 0.8, macro: 0.3, dirt: 0.4 },
