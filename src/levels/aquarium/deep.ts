@@ -128,7 +128,7 @@ export function buildDeep(engine: Engine): Deep {
   return {
     group,
     calm(road, plot) {
-      const W = 240, H = 208, d = new Uint8Array(W * H * 4); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = ((i + 0.5) / W * 2 - 1) * HX, z = ((j + 0.5) / H * 2 - 1) * HZ; d[(j * W + i) * 4] = 255 * Math.max(0.2 * (1 - smooth(-0.1, 0.4, road(x, z))), 1 - smooth(0, 0.8, plot(x, z))); }
+      const W = 240, H = 208, d = new Uint8Array(W * H * 4); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = ((i + 0.5) / W * 2 - 1) * HX, z = ((j + 0.5) / H * 2 - 1) * HZ; d[(j * W + i) * 4] = 255 * Math.max(0.45 * smooth(-0.3, 0.3, road(x, z)), 1 - smooth(0, 0.8, plot(x, z))); }
       mask = new THREE.DataTexture(d, W, H); mask.minFilter = mask.magFilter = THREE.LinearFilter; mask.needsUpdate = true; U.tWater.value = mask;
     },
     update(a) {
