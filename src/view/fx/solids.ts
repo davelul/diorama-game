@@ -45,7 +45,7 @@ export class Solids {
       fragRough: 'roughnessFactor = clamp(vSMat.x, .05, 1.); metalnessFactor = vSMat.y;',
       fragEmissive: 'totalEmissiveRadiance += vSCol.rgb * vSCol.a;',
     });
-    mat.name = name; mat.userData.ink = 0.7; mat.userData.rim = 0.35;
+    mat.name = name; mat.userData.ink = 0.75; mat.userData.rim = 0.35;
     this.mesh = new THREE.InstancedMesh(g, mat, cap); this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mt = this.mesh.instanceMatrix.array as Float32Array;
     this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; this.mesh.customDepthMaterial = depthMaterialFor(mat); this.mesh.name = name; scene.add(this.mesh);
   }
