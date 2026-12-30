@@ -63,7 +63,7 @@ Roads: three entries (up a ruler, along a tape measure, over a book). Mechanism 
 # Gates: where they come from
 Every road and every air route begins **inside** something: a tunnel, a burrow, a dormer, a wreck. Nobody is shot before they have stepped into the light, so the opening must be seen, must look as if it had always been there, and must have a real inside. Reference: `src/levels/cove` (`def.ts`, `gates.ts`): a tunnel under the mountain, a dormer full of moths, a wreck on a skerry.
 
-A diorama that says nothing gets its usual kind, standing where its paths happen to begin. That works, but it is a stopgap: most of those turn their side or their back to the camera. `check-level` marks them `<- plain default`.
+A diorama that says nothing gets its usual kind, standing where its paths happen to begin. That works, but it is a stopgap: most of those turn their side or their back to the camera (a road that turns away gets a low `hatch`, so it hides nothing). `check-level` marks them `<- plain default`.
 
 ## In three steps
 1. **`def.ts`**: lay the start of the path inside something, and name the gate.

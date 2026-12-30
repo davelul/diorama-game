@@ -31,12 +31,16 @@ export interface GatePlan {
 export function edgeDistance(b: Bounds, x: number, z: number): number {
   if (b.type === 'circle') return Math.hypot(x, z) - b.r; const qx = Math.abs(x) - (b.hx - b.r), qz = Math.abs(z) - (b.hz - b.r); return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - b.r;
 }
-const usual = (id: LevelId, air: boolean): GateDef => ({ s: GATE_S, style: (USUAL[id] ?? USUAL.testbed)[air ? 1 : 0], w: air ? 1.5 : 2.9, h: air ? 1.5 : 2.3 });
+type Dioramalike = Pick<LevelDef, 'id' | 'paths' | 'airPaths' | 'height' | 'bounds'> & Partial<Pick<LevelDef, 'camera'>>;
+/** Where def.ts is silent. A road that comes in at the front with its back to the audience gets a low cellar way, so nothing tall stands before the picture. */
+function usual(def: Dioramalike, p: PathDef, air: boolean): GateDef {
+  const kind = (USUAL[def.id] ?? USUAL.testbed)[air ? 1 : 0]; if (air) return { s: GATE_S, style: kind, w: 1.5, h: 1.5 };
+  const q = new Path(p.pts, p.width).at(p.gate?.s ?? GATE_S), yaw = ((def.camera?.yaw ?? 0) * Math.PI) / 180, away = q.tx * Math.sin(yaw) + q.tz * Math.cos(yaw) < -0.5; return { s: GATE_S, style: away ? 'hatch' : kind, w: 2.9, h: away ? 2 : 2.3 };
+}
 
-type Dioramalike = Pick<LevelDef, 'id' | 'paths' | 'airPaths' | 'height' | 'bounds'>;
 export function planGates(def: Dioramalike): GatePlan[] {
   const out: GatePlan[] = []; const one = (p: PathDef, path: number, air: boolean): void => {
-    const g = { ...usual(def.id, air), ...p.gate }, q = new Path(p.pts, p.width).at(g.s), heading = Math.atan2(q.tx, q.tz), ground = def.height(q.x, q.z);
+    const g = { ...usual(def, p, air), ...p.gate }, q = new Path(p.pts, p.width).at(g.s), heading = Math.atan2(q.tx, q.tz), ground = def.height(q.x, q.z);
     let depth = 0; while (depth < 14 && edgeDistance(def.bounds, q.x - q.tx * depth, q.z - q.tz * depth) < 0) depth += 0.05;
     out.push({ i: out.length, air, path, style: g.style as GateStyle, s: g.s, w: g.w, h: g.h, x: q.x, z: q.z, y: air ? g.y ?? ground + 2.3 : ground, heading, ground, depth });
   };
@@ -60,6 +64,6 @@ const done = new WeakSet<LevelDef>();
 /** Every road and air route of a diorama gets its gate, and heroes something to bump into. Called once by the level registry; harmless twice. */
 export function completeGates(def: LevelDef): LevelDef {
   if (done.has(def)) return def; done.add(def);
-  for (const p of def.paths) p.gate = { ...usual(def.id, false), ...p.gate }; for (const p of def.airPaths) p.gate = { ...usual(def.id, true), ...p.gate };
+  for (const p of def.paths) p.gate = { ...usual(def, p, false), ...p.gate }; for (const p of def.airPaths) p.gate = { ...usual(def, p, true), ...p.gate };
   def.colliders.push(...gateColliders(planGates(def))); return def;
 }
