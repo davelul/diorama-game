@@ -70,11 +70,11 @@ function pane(): THREE.ShaderMaterial {
       vec3 outside(vec2 v){ // the view is pinned to the frame (with a little parallax), so that every camera gets sky, moon and rooftops
         float y = v.y, a = v.x; vec3 c = mix(uLow, uMid, smoothstep(-0.02, 0.32, y)); c = mix(c, uTop, smoothstep(0.2, 0.9, y)) * mix(1.9, 0.55, uNight);
         float cl = texture2D(tNoise, vec2(a * 0.09 + uTime * 0.0012, y * 0.16)).r; c *= mix(0.62 + 0.75 * cl, 0.72 + 0.6 * cl, uNight); c = mix(c, vec3(0.42, 0.72, 1.25), (1.0 - uNight) * 0.75 * smoothstep(0.52, 0.36, cl) * smoothstep(0.1, 0.4, y));
-        vec2 m = vec2(a - 0.17, y - 0.30); float r = length(m), cr = texture2D(tNoise, m * 1.9 + 0.21).r; float disc = smoothstep(0.066, 0.061, r); c += uMoon * vec3(0.80, 0.88, 1.0) * (disc * (1.1 + 1.6 * smoothstep(0.35, 0.62, cr)) + 0.30 * exp(-r * 7.0) + 0.08 * exp(-r * 2.4)) * smoothstep(0.75, 0.42, cl * 0.8 + 0.1);
+        vec2 m = vec2(a - 0.06, y - 0.225); float r = length(m), cr = texture2D(tNoise, m * 1.9 + 0.21).r; float disc = smoothstep(0.050, 0.046, r); c += uMoon * vec3(0.80, 0.88, 1.0) * (disc * (1.1 + 1.6 * smoothstep(0.35, 0.62, cr)) + 0.30 * exp(-r * 7.0) + 0.08 * exp(-r * 2.4)) * smoothstep(0.75, 0.42, cl * 0.8 + 0.1);
         c += uGold * vec3(1.6, 0.86, 0.36) * exp(-pow(length(vec2(a + 0.30, (y - 0.55) * 1.2)) * 1.9, 2.0)) * 1.5;
         // roofs and trees across the yard
         float roof = 0.03 + 0.07 * step(0.45, fract(a * 1.3 + 0.2)) + 0.05 * abs(fract(a * 2.6) - 0.5) + 0.03 * texture2D(tNoise, vec2(a * 0.6, 0.3)).g, tree = 0.02 + 0.26 * smoothstep(0.42, 0.75, texture2D(tNoise, vec2(a * 0.35 + 0.1, 0.7)).r) * (0.8 + 0.4 * texture2D(tNoise, vec2(a, y) * 1.6).a);
-        float leaf = texture2D(tNoise, vec2(a, y) * 2.3).g; vec3 yard = tree > roof ? mix(vec3(0.10, 0.17, 0.05), vec3(0.62, 0.66, 0.20), smoothstep(0.35, 0.75, leaf)) : mix(vec3(0.62, 0.44, 0.24) * (0.7 + 0.6 * step(0.5, fract(a * 1.3 + 0.2))), vec3(0.50, 0.19, 0.10), smoothstep(roof - 0.05, roof - 0.045, y)); yard = mix(yard, uLow, 0.22) * (0.9 + 0.8 * uGold);
+        float leaf = texture2D(tNoise, vec2(a, y) * 2.3).g; vec3 yard = tree > roof ? mix(vec3(0.10, 0.17, 0.05), vec3(0.62, 0.66, 0.20), smoothstep(0.35, 0.75, leaf)) : mix(vec3(0.62, 0.44, 0.24) * (0.7 + 0.6 * step(0.5, fract(a * 1.3 + 0.2))), vec3(0.50, 0.19, 0.10), smoothstep(roof - 0.05, roof - 0.045, y)); { vec2 fc = vec2(a * 13.0, y * 17.0), fg = abs(fract(fc) - 0.5); vec3 fh = h3(floor(fc) + 3.0); if (tree <= roof && y < roof - 0.055) yard *= mix(1.0, 0.42 + 0.5 * fh.y * fh.y, smoothstep(0.30, 0.26, max(fg.x * 1.3, fg.y)) * step(0.25, fh.x)); } yard = mix(yard, uLow, 0.22) * (0.9 + 0.8 * uGold);
         c = mix(c, mix(yard, uLow * 0.045, smoothstep(0.1, 0.7, uNight)), smoothstep(0.02, -0.02, y - max(roof, tree))); vec2 wc = vec2(a * 16.0, y * 34.0), wi = floor(wc); vec3 h = h3(wi + 7.0); float lit = step(0.80, h.x) * step(y, roof - 0.02) * step(0.0, y + 0.06); vec2 wf = abs(fract(wc) - 0.5); c += lit * smoothstep(0.34, 0.28, max(wf.x * 1.4, wf.y)) * vec3(1.0, 0.62, 0.26) * uNight * 1.1 * h.y; return c;
       }
       // drops: a still layer that creeps, and runners that wipe a track
@@ -143,5 +143,5 @@ function theCat(b: Batch, at: V3): void {
 }
 
 export function desk(g: THREE.Group, b: Batch): void {
-  const t = new THREE.Mesh(top(), walnut()); t.receiveShadow = t.castShadow = true; t.name = 'desk-top'; g.add(t); carcass(b, g);
+  const t = new THREE.Mesh(top(), walnut()); t.receiveShadow = t.castShadow = true; t.name = 'desk-top'; g.add(t); const c = new Batch({ seed: 'carcass', ground: null, ao: 0.6 }); carcass(c, g); g.add(c.build().group);
 }

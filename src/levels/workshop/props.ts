@@ -87,7 +87,8 @@ function pencil(b: Batch, s: Sheet, [ax, az, bx, bz, r]: [number, number, number
 }
 const SHAVE = ['#2a4aa4', '#b23a28', '#caa03e'];
 function shaving(q: Batch, color: string, turns: number, seed: number): void {
-  const R = new Rng('shave' + seed), c0 = new THREE.Color(color), ph = R.range(0, 6); const g = sheet(Math.round(turns * 26), 4, (u, v) => { const a = u * turns * TAU, r = (0.16 + 0.34 * v) * (1 + 0.10 * u) + 0.022 * v * Math.sin(a * 9 + ph), y = 0.05 + 0.30 * (1 - v) + u * 0.16 * turns + 0.03 * v * Math.sin(a * 4.5 + ph); return [Math.sin(a) * r, y, Math.cos(a) * r]; }, { thick: 0.012 }); const N = g.verts, W = Math.round(turns * 26) + 1; g.paint((_x, _y, _z, k) => { const v = Math.floor((k % (N > W * 10 ? N : W * 5)) / W); return k < W * 10 && v === 4 ? [c0.r, c0.g, c0.b] : [0.86, 0.66, 0.42]; }); q.add(g, 'paper', { color: '#ffffff' });
+  const R = new Rng('shave' + seed), ph = R.range(0, 6); const at = (u: number, v: number): V3 => { const a = u * turns * TAU, sc = Math.abs(Math.sin(a * 3 + ph)), r = (0.13 + 0.38 * v) * (1 + 0.12 * u) + 0.05 * v * v * sc, y = 0.04 + 0.26 * (1 - v) + u * 0.17 * turns + 0.03 * v * sc; return [Math.sin(a) * r, y, Math.cos(a) * r]; }; const n = Math.round(turns * 30);
+  q.add(sheet(n, 4, (u, v) => at(u, v * 0.9), { thick: 0.012 }), 'wood.light', { color: '#d8a868', jitter: 0 }); q.add(sheet(n, 1, (u, v) => at(u, 0.9 + 0.12 * v), { thick: 0.016 }), 'lacquer', { color, jitter: 0 });
 }
 
 // ------------------------------------------------------------------ the small change of a workbench
