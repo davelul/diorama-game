@@ -9,6 +9,7 @@ import type { ViewCtx } from '@/view/types';
 import type { SwarmHero } from '../../types';
 import type { SwarmCtx } from '../types';
 import { Flats } from './flats';
+import { GUARD, uGuard } from './guard';
 import { Glims } from './glims';
 import { Numbers } from './numbers';
 import { PK, Paint } from './paint';
@@ -16,6 +17,7 @@ import { Lit, placeShapes, smallShapes, thingShapes } from './shapes';
 
 /** a flat shape or a drawing on the ground that lives for a moment. Follows a figure when `to` >= 0. */
 interface Moment { flat: boolean; over: boolean; kind: number; how: number; x: number; y: number; z: number; rot: number; sx: number; sy: number; hz: number; c1: THREE.Color; c2: THREE.Color; a: number; seed: number; p0: number; p1: number; p2: number; p3: number; to: number; ox: number; oz: number; t: number; dur: number; grow: number; spin: number }
+const V = new THREE.Vector3();
 export const WHITE = col('#ffffff');
 export const TAU = 6.2832;
 export const smoothstep = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -34,6 +36,8 @@ export class Kit {
     this.ctx = ctx; this.seen = ctx.seen; this.slot = ctx.slot; const s = ctx.engine.scene; this.core = new Core({ engine: ctx.engine, def: ctx.stage.land, art: ctx.art } as unknown as ViewCtx);
     this.under = new Paint(s, 200, 11, this.calm, 'swarm-ground'); this.over = new Paint(s, 120, 60, this.calm, 'swarm-danger'); this.flats = new Flats(s, 900, 46, this.calm, 'swarm-flats'); this.top = new Flats(s, 260, 62, this.calm, 'swarm-top'); this.glims = new Glims(s, 900, 48);
     this.small = new Lit(s, smallShapes(), 700, 'swarm-small', false); this.things = new Lit(s, thingShapes(), 90, 'swarm-things'); this.places = new Lit(s, placeShapes(), 24, 'swarm-places'); this.numbers = new Numbers(this.core.texts);
+    // the particles of the tower game, thinned out over the figures (this Core is ours alone)
+    const m = this.core.sprites.mesh.material as THREE.ShaderMaterial; m.uniforms.uGuard = uGuard; m.name = 'swarm-sprites'; m.fragmentShader = m.fragmentShader.replace('void main(){', `${GUARD}void drawn(){`) + '\nvoid main(){ drawn(); gl_FragColor *= guard(); }';
   }
   /** height of the ground (or the water on it) */
   y(x: number, z: number): number { return this.core.ground.surface(x, z); }
@@ -60,7 +64,13 @@ export class Kit {
   begin(c: SwarmCtx): void {
     this.ctx = c; this.seen = c.seen; this.slot = c.slot; this.calm.value = vfxSettings.reduceFlashes ? 1 : 0; this.core.begin(c.dt); this.noise *= Math.exp(-3 * c.dt); this.busy = Math.min(1, this.noise / 60); this.jolt *= Math.exp(-7 * c.dt); this.shake = this.jolt * vfxSettings.shake;
   }
+  /** where the figures stand in the picture: a quarter is the most that may lie over one's own, half over a friend's */
+  private guard(): void {
+    const cam = this.ctx.engine.camera, l = this.ctx.state.heroes; cam.updateMatrixWorld(); const f = cam.projectionMatrix.elements[5];
+    for (let i = 0; i < 4; i++) { const g = uGuard.value[i], h = l[i]; if (!h || h.state !== 'alive' || (h.hero === 'saga' && h.ultT > 0)) { g.set(9, 9, 0.01, 1); continue; } const x = this.hx(h), z = this.hz(h); V.set(x, this.y(x, z) + 0.85, z).applyMatrix4(cam.matrixWorldInverse); const r = f * 1.15 / Math.max(1, -V.z); V.applyMatrix4(cam.projectionMatrix); g.set(V.x, V.y, r, h.id === this.slot ? 0.22 : 0.5); }
+  }
   end(dt: number): void {
+    this.guard();
     let w = 0; const l = this.list;
     for (let i = 0; i < l.length; i++) {
       const m = l[i]; m.t += dt; if (m.t >= m.dur) { this.pool.push(m); continue; } l[w++] = m; if (m.t < 0) continue; let x = m.x, z = m.z; const h = this.hero(m.to); if (h) { x = this.hx(h) + m.ox; z = this.hz(h) + m.oz; } if (!this.near(x, z, Math.max(m.sx, m.sy, m.hz) + 1)) continue; const k = m.t / m.dur, g = 1 + m.grow * k;

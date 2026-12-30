@@ -6,7 +6,7 @@ import type { HurtSrc } from '../../types';
 
 type Entry = ReturnType<Texts['add']>;
 interface Sum { e: Entry; key: number; x: number; z: number; v: number; age: number; crit: boolean; shown: number }
-const INK: Partial<Record<HurtSrc, string>> = { longbow: '#fff3d0', opener: '#ffe9b0', quill: '#cdbcff', matches: '#ff9a45', needle: '#ffc4cc', musket: '#ffe2a0', mortar: '#ffd08a', globe: '#a6dcff', lens: '#ffe46a', leyden: '#8fc0ff', censer: '#d0a8ff', musicbox: '#ffd45a', lantern: '#ffbe5a', cuckoo: '#fff0b8', planes: '#e6f1ff', buttons: '#ffd45a', burn: '#ff9a45', poison: '#d0a8ff', iron: '#e6f0ff', ult: '#fff3d0', arena: '#ffb48a' };
+const INK: Partial<Record<HurtSrc, string>> = { longbow: '#fff3d0', opener: '#ffe9b0', quill: '#cdbcff', matches: '#ffe07a', needle: '#ffc4cc', musket: '#ffe2a0', mortar: '#ffd08a', globe: '#a6dcff', lens: '#ffe46a', leyden: '#8fc0ff', censer: '#d0a8ff', musicbox: '#ffd45a', lantern: '#ffbe5a', cuckoo: '#fff0b8', planes: '#e6f1ff', buttons: '#ffd45a', burn: '#ffe07a', poison: '#d0a8ff', iron: '#e6f0ff', ult: '#fff3d0', arena: '#fff3d0' };
 const CRIT = col('#ffc21e'), HURT = col('#ff5a3c'), HEAL = col('#8fe89a'), PLAIN = 26, CRITS = 12;
 
 export class Numbers {
@@ -19,7 +19,7 @@ export class Numbers {
     if (n >= (crit ? CRITS : PLAIN)) return;
     const s = this.pool.pop() ?? ({} as Sum); s.e = this.texts.add(String(Math.round(dmg)), x + rnd(-0.3, 0.3), y, z, crit ? CRIT : col(INK[src] ?? '#fff3d0'), this.size(dmg, crit) * quiet, crit ? 0.85 : 0.62, 1, crit ? 3 : 0); s.key = -(this.seq++); s.e.key = s.key; s.e.crit = crit; s.x = x; s.z = z; s.v = dmg; s.shown = Math.round(dmg); s.age = 0; s.crit = crit; this.l.push(s);
   }
-  private size(v: number, crit: boolean): number { const k = Math.log2(Math.max(0.25, v / Math.max(1, this.usual))); return crit ? Math.min(1.3, 0.86 + 0.09 * Math.max(0, k)) : Math.min(0.86, Math.max(0.44, 0.52 + 0.075 * k)); }
+  private size(v: number, crit: boolean): number { const k = Math.log2(Math.max(0.25, v / Math.max(1, this.usual))); return crit ? Math.min(1.3, Math.max(0.6, 0.78 + 0.1 * k)) : Math.min(0.86, Math.max(0.44, 0.52 + 0.075 * k)); }
   /** what a figure loses or gets back; always shown for the own one */
   hero(x: number, y: number, z: number, v: number): void {
     if (vfxSettings.damageNumbers === 'off' || Math.abs(v) < 0.5) return; const s = this.hurtE; if (s && s.e.key === s.key && s.age < 0.45 && s.v < 0 === v < 0) { s.v += v; s.e.s = (s.v < 0 ? '−' : '+') + Math.abs(Math.round(s.v)); s.e.t = Math.min(s.e.t, 0.1); s.e.x = x; s.e.z = z; return; }

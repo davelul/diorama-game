@@ -2,7 +2,7 @@
 import type * as THREE from 'three';
 import { col, rnd } from '@/view/fx/common';
 import { yawQ, mulQ, Q } from '@/view/fx/solids';
-import { P } from '@/view/fx/recipes';
+import { P } from './palette';
 import type { DropKind } from '../../types';
 import type { MakeSystem } from '../types';
 import { FK, FO } from './flats';
@@ -14,8 +14,8 @@ import { SB, ST } from './shapes';
 interface Flight { d0: number; side: number; t: number; seen: number; x: number; y: number; z: number }
 interface Find { shape: number; size: number; color: THREE.Color; y: number }
 const FIND: Partial<Record<DropKind, Find>> = {
-  jam: { shape: ST.JAM, size: 1.15, color: col('#ff6a86'), y: 0.12 }, magnet: { shape: ST.MAGNET, size: 1.15, color: col('#ff5a4a'), y: 0.12 }, firework: { shape: ST.ROCKET, size: 0.98, color: col('#7ab8ff'), y: 0.02 }, bell: { shape: ST.BELL, size: 1.15, color: col('#a8dcff'), y: 0.14 }, sugar: { shape: ST.SWEET, size: 1.15, color: col('#ff8ac0'), y: 0.05 },
-  mushroom: { shape: ST.MUSHROOM, size: 1.12, color: col('#ff7a5a'), y: 0.06 }, cloak: { shape: ST.CLOAK, size: 1.12, color: col('#8fa4ff'), y: 0.06 }, lens2x: { shape: ST.LENS, size: 1.05, color: col('#6ad4ff'), y: 0.06 }, ward: { shape: ST.WARD, size: 1.12, color: col('#7ab4f0'), y: 0.1 }, purse: { shape: ST.PURSE, size: 0.95, color: col('#ffc93c'), y: 0.03 },
+  jam: { shape: ST.JAM, size: 1.15, color: col('#ff9ac4'), y: 0.12 }, magnet: { shape: ST.MAGNET, size: 1.15, color: col('#dfe8ff'), y: 0.12 }, firework: { shape: ST.ROCKET, size: 0.98, color: col('#7ab8ff'), y: 0.02 }, bell: { shape: ST.BELL, size: 1.15, color: col('#a8dcff'), y: 0.14 }, sugar: { shape: ST.SWEET, size: 1.15, color: col('#ff8ac0'), y: 0.05 },
+  mushroom: { shape: ST.MUSHROOM, size: 1.12, color: col('#fff0d0'), y: 0.06 }, cloak: { shape: ST.CLOAK, size: 1.12, color: col('#8fa4ff'), y: 0.06 }, lens2x: { shape: ST.LENS, size: 1.05, color: col('#6ad4ff'), y: 0.06 }, ward: { shape: ST.WARD, size: 1.12, color: col('#7ab4f0'), y: 0.1 }, purse: { shape: ST.PURSE, size: 0.95, color: col('#ffc93c'), y: 0.03 },
 };
 export const CHEST = { wood: col('#a8623a'), band: col('#f0b23c'), gold: col('#ffc845'), goldBand: col('#fff0c0'), light: col('#ffd98a'), rich: col('#ffb84a') };
 const GOLD = col('#ffc93c'), TIER: Partial<Record<DropKind, number>> = { glim1: 0, glim2: 1, glim3: 2 }, SIZE = [0.23, 0.29, 0.4];
@@ -43,7 +43,8 @@ export const drops: MakeSystem = (c0) => {
           yawQ(yaw); things.push(ST.CHEST, x, g + land, z, Q.x, Q.y, Q.z, Q.w, k, k, k, wood, band, 1); const hy = 0.64 * k; things.push(ST.LID, x - Math.sin(yaw) * 0.43 * k, g + land + hy, z - Math.cos(yaw) * 0.43 * k, Q.x, Q.y, Q.z, Q.w, k, k, k, wood, band, 1);
           under.push(PK.FIND, x, g, z, 1.35 * k, CHEST.light, WHITE, 1, 0, now + seed, seed); if (beams++ < 5) flats.push(FK.COLUMN, FO.STANDING, x, g + 0.4, z, 0, 0.62 * k, rich ? 4.6 : 3.7, rich ? CHEST.rich : CHEST.light, CHEST.rich, rich ? 0.8 : 0.62, Math.min(1, age * 1.6), seed, 1.5, 1); if (Math.random() < c.dt * (rich ? 4 : 2)) core.wheel(P.glint, 1, x, z, 0.8, 0.9, 0, 0.7, 0, 0.7); c.engine.lights.flash(x, g + 1.4, z, CHEST.light, 6, 5, 1.5); continue;
         }
-        const f = FIND[d.kind]; if (!f) continue; yawQ(Math.sin(now * 0.9 + seed * 6) * 0.55); const k = f.size * sc; things.push(f.shape, x, g + f.y + bob + hop + 0.06 + lift, z, Q.x, Q.y, Q.z, Q.w, k, k, k, WHITE, WHITE, 1); if (!home) under.push(PK.FIND, x, g, z, d.kind === 'purse' ? 0.62 : 0.82, f.color, WHITE, 1, 0, now + seed * 9, seed); if (Math.random() < c.dt * 1.2) core.sprites.emit(P.glint, x + rnd(-0.4, 0.4), g + rnd(0.4, 1.1), z + 0.3, 0, 0.2, 0, 0.6, f.color);
+        const f = FIND[d.kind]; if (!f) continue; yawQ(Math.sin(now * 0.9 + seed * 6) * 0.5); mulQ(Q.x, Q.y, Q.z, Q.w, -0.27, 0, 0, 0.963); const k = f.size * sc; // leaning back: its face is turned to the one who looks down at it
+        things.push(f.shape, x, g + f.y + bob + hop + 0.06 + lift, z, Q.x, Q.y, Q.z, Q.w, k, k, k, WHITE, WHITE, 1); if (!home) under.push(PK.FIND, x, g, z, d.kind === 'purse' ? 0.62 : 0.82, f.color, WHITE, 1, 0, now + seed * 9, seed); if (Math.random() < c.dt * 1.2) core.sprites.emit(P.glint, x + rnd(-0.4, 0.4), g + rnd(0.4, 1.1), z + 0.3, 0, 0.2, 0, 0.6, f.color);
       }
       if (fly.size && frame % 8 === 0) for (const [id, f] of fly) if (f.seen < frame - 2) { fly.delete(id); pool.push(f); }
     },
