@@ -75,13 +75,13 @@ export class EdgeMarks extends View {
 type HintId = 'move' | 'plot' | 'build' | 'pour' | 'lamp' | 'ready' | 'coins' | 'steady' | 'ability' | 'jam' | 'thief' | 'dash' | 'upgrade' | 'lampup' | 'mech' | 'ult';
 /** the way to a first wave: one after the other, and each stays until it is done */ const FIRST: HintId[] = ['move', 'plot', 'build', 'pour'];
 const ORDER: HintId[] = ['move', 'plot', 'build', 'pour', 'lamp', 'ready', 'coins', 'jam', 'thief', 'steady', 'ability', 'dash', 'upgrade', 'lampup', 'mech', 'ult'];
-export interface HintPlaces { bell(): HTMLElement; tile(a: 'q' | 'r' | 'dash'): HTMLElement; /** a menu is open in the world */ busy(): boolean }
+export interface HintPlaces { bell(): HTMLElement; tile(a: 'q' | 'r' | 'dash'): HTMLElement; /** a menu is open in the world */ busy(): boolean; /** a title card lies low on the left */ card(): boolean }
 /** First-run notes, one at a time, each beside the thing it is about. It appears when it becomes true and leaves when you have done it. */
 export class Hints extends View {
   private cur: HintId | null = null; private txt!: HTMLElement; private card!: HTMLElement; private ring!: HTMLElement; private walked = 0; private steadyT = 0; private shownT = 0; private gap = 0.8; private kind = ''; private w = 0; private hgt = 0;
   constructor(private o: { store: Store; input: InputManager; def: LevelDef; slot: number; places: HintPlaces; project(x: number, y: number, z: number): Projected }) { super('hints'); }
   protected build(): void {
-    this.txt = h('p', { 'aria-live': 'polite' }); this.ring = h('i.hring'); this.card = h('div.hint.pnl.paper', null, this.txt, h('div.hb', null, h('button.hx', { tabindex: -1, on: { click: () => this.finish() } }, t(S.hints.dismiss)), h('button.hx.quiet', { tabindex: -1, on: { click: () => { this.o.store.set('hints', false); this.hide(); } } }, t(S.hints.skip))), h('i.tail')); this.card.hidden = this.ring.hidden = true; this.root.append(this.ring, this.card); this.cur = null;
+    this.txt = h('p', { 'aria-live': 'polite' }); this.ring = h('i.hring'); this.card = h('div.hint.pnl.paper', null, this.txt, h('div.hb', null, h('button.hx', { tabindex: -1, on: { click: () => this.finish() } }, t(S.hints.dismiss)), h('button.hx.quiet', { tabindex: -1, on: { click: () => { this.o.store.set('hints', false); this.hide(); } } }, t(S.hints.skip))), h('i.tail'), h('i.hgo')); this.card.hidden = this.ring.hidden = true; this.root.append(this.ring, this.card); this.cur = null;
   }
   /** the mechanism being pointed out right now, or -1 */
   get mech(): number { return this.cur === 'mech' ? this.o.def.mechs.findIndex((m) => m.kind === 'interact') : -1; }
@@ -107,13 +107,13 @@ export class Hints extends View {
       if (this.cur) { if (this.o.input.device(0) !== this.kind) this.write(x.hero, s.buildT < 0); this.place(s); } return;
     }
     this.gap -= dt; if (this.gap > 0) return;
-    for (const id of ORDER) { if (this.done(id)) continue; const [when, ok] = W[id]; if (ok) { this.o.store.once('hint:' + id); continue; } if (when) { this.cur = id; this.shownT = 0; this.write(x.hero, s.buildT < 0); this.card.hidden = false; this.card.classList.remove('out'); replay(this.card, 'in'); this.place(s); return; } if (FIRST.includes(id) && !mine) return; }
+    for (const id of ORDER) { if (this.done(id) || (this.o.places.card() && !FIRST.includes(id))) continue; const [when, ok] = W[id]; if (ok) { this.o.store.once('hint:' + id); continue; } if (when) { this.cur = id; this.shownT = 0; this.write(x.hero, s.buildT < 0); this.card.hidden = false; this.card.classList.remove('out'); replay(this.card, 'in'); this.place(s); return; } if (FIRST.includes(id) && !mine) return; }
   }
   /** Beside its subject: `above` when the words should stand over it. A DOM place wins over the world. */
   private place(s: GameState): void {
-    const id = this.cur!, x = s.heroes[this.o.slot], P = this.o.places, H = (a: number, b: number): number => this.o.def.height(a, b); setClass(this.card, 'aside', P.busy()); if (P.busy()) { this.ring.hidden = true; return; }
-    let at: { x: number; y: number } | null = null, below = false, ring = false, side = false; const w3 = (a: number, y: number, b: number): void => { const p = this.o.project(a, y, b); at = p.behind ? null : p; };
-    if (id === 'ready') { const r = P.bell().getBoundingClientRect(); at = { x: r.left, y: r.top + r.height / 2 }; side = true; } else if (id === 'ability' || id === 'ult' || id === 'dash') { const r = P.tile(id === 'ability' ? 'q' : id === 'ult' ? 'r' : 'dash').getBoundingClientRect(); if (r.width) at = { x: r.left + r.width / 2, y: r.top - 6 }; }
+    const id = this.cur!, x = s.heroes[this.o.slot], P = this.o.places, H = (a: number, b: number): number => this.o.def.height(a, b); const tile = id === 'ability' || id === 'ult' || id === 'dash', aside = P.busy() || (tile && P.card()); setClass(this.card, 'aside', aside); if (aside) { this.ring.hidden = true; return; }
+    let at: { x: number; y: number } | null = null, below = false, ring = false, side = false; const w3 = (a: number, y: number, b: number): void => { const p = this.o.project(a, y, b); at = p.behind ? { x: innerWidth - p.x, y: innerHeight + 400 } : p; };
+    if (id === 'ready') { const r = P.bell().getBoundingClientRect(); at = { x: r.left, y: r.top + r.height / 2 }; side = true; } else if (tile) { const r = P.tile(id === 'ability' ? 'q' : id === 'ult' ? 'r' : 'dash').getBoundingClientRect(); if (r.width) at = { x: r.left + r.width / 2, y: r.top - 6 }; }
     else if (id === 'plot') { let b = -1, bd = 1e9; this.o.def.plots.forEach((p, i) => { if (p.kind !== 'std' || s.towers.some((w) => w.plot === i)) return; const d = Math.hypot(p.x - x.x, p.z - x.z); if (d < bd) { bd = d; b = i; } }); const p = this.o.def.plots[b]; if (p) { w3(p.x, H(p.x, p.z) + 0.6, p.z); ring = true; } }
     else if (id === 'build' || id === 'pour') { const p = this.o.def.plots[x.nearPlot]; if (p) { w3(p.x, H(p.x, p.z), p.z); below = true; } } else if (id === 'lamp' || id === 'lampup') { const l = this.o.def.lamp; w3(l.x, l.y + 2, l.z); ring = true; }
     else if (id === 'coins') { let b: (typeof s.pickups)[number] | null = null, bd = 1e9; for (const p of s.pickups) if (p.to < 0 && (p.kind === 'coin' || p.kind === 'bigcoin')) { const d = Math.hypot(p.x - x.x, p.z - x.z); if (d < bd) { bd = d; b = p; } } if (b) { w3(b.x, H(b.x, b.z) + 0.6, b.z); ring = true; } }
@@ -123,8 +123,9 @@ export class Hints extends View {
     let cx = A ? A.x - w / 2 : (vw - w) / 2, cy = A ? (below ? A.y + 3 * rem : A.y - hh - 1.4 * rem) : vh - hh - 2 * rem; if (A && side) { cx = A.x - w - 1.5 * rem; cy = A.y - hh / 2; }
     if (A && !below && !side && cy < 4 * rem) { cy = A.y + 3 * rem; below = true; }
     cx = Math.max(rem, Math.min(vw - w - rem, cx)); cy = Math.max(rem, Math.min(vh - hh - rem, cy)); const off = !A || A.x < 0 || A.x > vw || A.y < 0 || A.y > vh;
-    if (!side) { if (cx + w > vw - 19 * rem && cy < 15 * rem) cy = 15 * rem; if (cx < 21 * rem && cy < 9 * rem) cy = 9 * rem; if (cx < 23 * rem && cy + hh > vh - 7.5 * rem && !(id === 'ability' || id === 'ult' || id === 'dash')) cy = vh - 7.5 * rem - hh; }   // never over the Lamp's number, the bell or the abilities
-    this.card.style.transform = `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`; setClass(this.card, 'below', below); setClass(this.card, 'side', side); setClass(this.card, 'loose', off); if (A) setVar(this.card, '--tx', `${Math.round(Math.max(1.4 * rem, Math.min(w - 1.4 * rem, A.x - cx)))}px`);
+    if (!side) { if (cx + w > vw - 19 * rem && cy < 15 * rem) cy = 15 * rem; if (cx < 21 * rem && cy < 9 * rem) cy = 9 * rem; if (cx < 23 * rem && cy + hh > vh - 7.5 * rem && !tile) cy = vh - 7.5 * rem - hh; }   // never over the Lamp's number, the bell or the abilities
+    if (A && !side && cy > A.y) below = true;
+    this.card.style.transform = `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`; setClass(this.card, 'below', below); setClass(this.card, 'side', side); setClass(this.card, 'loose', off); setClass(this.card, 'away', off && !!A); if (off && A) setVar(this.card, '--go', `${Math.round((Math.atan2(A.x - cx - w / 2, cy + hh / 2 - A.y) * 180) / Math.PI)}deg`); if (A) setVar(this.card, '--tx', `${Math.round(Math.max(1.4 * rem, Math.min(w - 1.4 * rem, A.x - cx)))}px`);
     this.ring.hidden = !ring || off; if (ring && A) this.ring.style.transform = `translate(${Math.round(A.x)}px, ${Math.round(A.y)}px)`;
   }
   private write(hero: keyof typeof HEROES, waits: boolean): void {

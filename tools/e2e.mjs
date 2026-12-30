@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Plays the real interface end to end in a headless browser: menu → cabinet → hero → run → build → win → report → next, and reports anything that broke.
- *   node tools/e2e.mjs [outDir] [--level cove] [--q low] [--shots] [--size 1280x720] [--hash "&lang=no"]
+ *   node tools/e2e.mjs [outDir] [--level cove] [--q low] [--shots] [--size 1280x720] [--lang no] [--hash "&cheat=…"]
  */
 import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path';
 import { takeSlot } from './slot.mjs'; import { closeServer, openServer } from './server.mjs';
@@ -12,7 +12,7 @@ await takeSlot(); const base = await openServer();
 const t0 = Date.now(), say = (...x) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6) + 's', ...x); let bad = 0;
 const check = (ok, what) => { say(ok ? 'ok  ' : 'FAIL', what); if (!ok) bad++; };
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
-const [w, h] = opt('size', '1280x720').split('x').map(Number); const page = await b.newPage({ viewport: { width: w, height: h } }); page.setDefaultTimeout(90000);
+const [w, h] = opt('size', '1280x720').split('x').map(Number); const page = await b.newPage({ viewport: { width: w, height: h } }); page.setDefaultTimeout(90000); if (opt('lang')) await page.addInitScript((l) => { try { localStorage.setItem('vitrine.lang', l); } catch { /* fine */ } }, opt('lang'));
 const errs = new Set(); page.on('pageerror', (e) => errs.add('pageerror ' + (e.stack ?? e).toString().slice(0, 900))); page.on('console', (m) => { if (m.type() === 'error') errs.add('console ' + m.text().slice(0, 900)); });
 const step = (s = 0.1, f = 1) => page.evaluate(([s, f]) => window.__v.step(s, f), [s, f]);
 const shot = async (n) => { if (!shots) return; await page.evaluate(() => document.getAnimations().forEach((x) => { try { x.finish(); } catch {} })); await page.screenshot({ path: `${out}/${n}.png` }); say('shot', n); };

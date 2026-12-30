@@ -230,7 +230,8 @@ export class InputManager {
 
   private key(e: KeyboardEvent, down: boolean): void {
     const t = e.target as HTMLElement | null; const typing = !!t && (t.tagName === 'INPUT' && !/range|checkbox|radio/.test((t as HTMLInputElement).type) || t.tagName === 'TEXTAREA' || t.isContentEditable);
-    if (down && (typing || e.ctrlKey || e.metaKey || e.altKey)) return;   // letting go always counts, or the hero walks on by himself
+    const out = this.menuMode && e.code === 'Escape' && t?.tagName === 'INPUT' && !e.isComposing;   // the way back works from inside a line of text too
+    if (down && ((typing && !out) || e.ctrlKey || e.metaKey || e.altKey)) return;   // letting go always counts, or the hero walks on by himself
     if (this.capture && down) { e.preventDefault(); const c = this.capture; this.capture = null; c(e.code === 'Escape' ? '' : e.code); return; }
     let used = false; const press = ++this.presses, b = this.binds.solo;
     for (const k in b) {

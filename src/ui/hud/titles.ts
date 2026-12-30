@@ -17,6 +17,7 @@ export class Titles extends View {
     this.boss = h('div.bosscard', { 'aria-hidden': 'true' }, h('i.bg'), h('i.rays'), h('div.bpic', { html: pestPic(id) }), h('div.btxt', null, h('small', null, t(last ? S.titles.boss : S.titles.miniboss)), h('b.disp', { style: { '--n': Math.max(8, ...t(e.name).split(/[ -]/).map((w) => w.length)) } }, t(e.name)), h('i.latin', null, e.latin), h('p', null, t(e.trait)))); this.root.append(this.boss); setText(this.live, `${t(e.name)}. ${t(e.trait)}`);
   }
   get bossUp(): boolean { return this.bossT > 0; }
+  get cardUp(): boolean { return !!this.cur || this.q.length > 0; }
   cutin(hero: HeroId, color: number): void {
     this.strip?.remove(); this.stripT = 0.62; const H = HEROES[hero]; this.strip = h('div.cutin', { 'aria-hidden': 'true', style: { '--pc': `var(--p${color})` } }, h('i.bg'), h('i.rays'), h('div.cutpic', { html: heroPic(hero, 'r') }), h('b.disp', null, t(H.r.name))); this.root.append(this.strip);
   }

@@ -161,8 +161,8 @@ export class PlotMenu extends View {
     let title: string, sub = '';
     if (tw && tw.disabledT > 0) { title = t(S.jam[tw.jam || 'knock']); sub = t(S.plot.jammed, { n: Math.ceil(tw.disabledT) }); }
     else if (want && !st!.up) title = t(TOWERS[want].name); else if (tw) title = want && st!.branch ? t(TOWERS[want][st!.branch].name) : tw.level < 3 ? t(S.plot.upgrade, { n: tw.level + 1 }) : tw.level === 3 ? t(S.plot.choose) : t(towerName(tw.type, tw.level, tw.branch)); else title = p.kind === 'path' ? t(TOWERS.pins.name) : t(S.plot.build);
-    const stuck = !!tw && tw.disabledT > 0 && !this.busy; setHtml(this.tagIco, stuck ? icon(JAM_ICON[tw!.jam || 'knock'], 'sm') : want && !st!.up ? towerIcon(want, '', 'sm') : tw && cost ? icon('up', 'sm') : ''); setClass(this.tag, 'stuck', stuck); if (cost && !stuck) sub = poured > 0 || this.busy ? `${Math.floor(poured)} / ${cost}` : String(cost);
+    const stuck = !!tw && tw.disabledT > 0 && !this.busy; setHtml(this.tagIco, stuck ? icon(JAM_ICON[tw!.jam || 'knock'], 'sm') : want && !st!.up ? towerIcon(want, '', 'sm') : tw && cost ? icon('up', 'sm') : ''); setClass(this.tag, 'stuck', stuck); if (cost && !stuck) sub = `${icon('coin', 'sm')}${poured > 0 || this.busy ? `${Math.floor(poured)} / ${cost}` : cost}`;
     setText(this.tagHow, cost && !stuck && s.gold > 0 ? t(this.o.payAtOnce() ? S.plot.pay : S.plot.hold) : '');
-    setText(this.tagTitle, title); setText(this.tagSub, sub); setClass(this.tag, 'poor', cost > 0 && s.gold < cost - poured); setClass(this.tag, 'pouring', this.busy); setVar(this.tag, '--f', q(cost ? poured / cost : 0, 200)); void towerDesc;
+    setText(this.tagTitle, title); setHtml(this.tagSub, sub); setClass(this.tag, 'poor', cost > 0 && s.gold < cost - poured); setClass(this.tag, 'pouring', this.busy); setVar(this.tag, '--f', q(cost ? poured / cost : 0, 200)); void towerDesc;
   }
 }
