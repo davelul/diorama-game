@@ -82,14 +82,19 @@ const few = {
   codeSplitting: { includeDependenciesRecursively: false, groups: [
     { name: 'three', test: /node_modules/, priority: 30 },
     { name: (id: string): string | null => { const m = /\/src\/levels\/(\w+)\/(?!(?:def|land|plan)\.ts)/.exec(id); return m ? `level-${m[1]}` : null; }, priority: 10 },
+    // the arenas borrow from the dioramas, which borrow from the game: inside the game they would close that ring
+    { name: (id: string): string | null => { const m = /\/src\/swarm\/stages\/(?!kit\/)(\w+)\/(?!(?:def|land|dune)\.ts)/.exec(id); return m ? `arena-${m[1]}` : null; }, priority: 10 },
     // everything else in one piece: split any further, the pieces need each other in a ring, and one of them starts before its neighbour is ready
     { name: 'game', test: /\/src\//, priority: 5 },
   ] },
 };
 
+/** The game's own piece must not wait for a piece that waits for it: the page would stand still at the door. */
+const noRing = (): Plugin => ({ name: 'no-ring', generateBundle(_o, bundle) { for (const c of Object.values(bundle)) if (c.type === 'chunk' && c.name === 'game') { const bad = c.imports.filter((f) => /\/(level|arena)-/.test(f)); if (bad.length) this.error(`the game needs ${bad.join(', ')} before it can start, and they need the game`); } } });
+
 export default defineConfig({
   base: './',
-  plugins: [freshGlobs(), release(), door()],
+  plugins: [freshGlobs(), release(), door(), ...(offline ? [noRing()] : [])],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: { port: 5173, strictPort: true, host: '127.0.0.1', hmr: process.env.HMR ? undefined : false },
   build: { target: 'es2022', chunkSizeWarningLimit: 2000, assetsInlineLimit: offline ? 200000 : 0, cssCodeSplit: !offline, ...(offline ? { rolldownOptions: { output: few } } : {}) },
