@@ -4,12 +4,13 @@
  *   node tools/balance.mjs [--levels 1-12 | cove,mill] [--diff calm,proper,infestation] [--bots competent,mediocre,passive] [--seeds 8]
  *     [--heroes linnea,tinn] [--players 1..4] [--mode campaign|endless] [--perks auto|none|all] [--mut haste,solo]
  *     [--only watch,pins|none] [--ban leyden] [--fav lens:5]   restrict or bias what the bots build     [--alltowers]
- *     [--lamp 0]  how keen the bots are on the Lamp's steps   [--value charms|perks|id,id [--tune 1.5]]  what single upgrades are worth: the same runs with and without
+ *     [--lamp 0]  how keen the bots are on the Lamp's steps   [--value charms|perks|id,id [--tune 1.5]]  what single upgrades are worth: the same runs with and without (points, wins, coins); also towers, ban, lamp, or `one` = exactly one of each tower, early
  *     [--waves] [--towers] [--hero] [--charms]   extra tables    [--noearly]   [--threads 3]   [--json out.json]
  *     [--pick charms|general|evo|perks|id,id [--seeds 2] [--heroes linnea]]  how much stronger one upgrade makes a halfway board, in percent (quiet; money not included)
+ *     [--pick towers | +lens4b,+watch3]  strength of one more tower, and per 100 coins    [--traffic]  the same split by kind of traffic
  *     [--range [--gold 1800]]  firing range: strength of every tower at equal cost
  *     [--lint]  how much of every road and air route heroes and towers can reach on the real layouts
- *     [--fit [--target 0.8] [--write]]  finds the pest health at which the competent bot wins that often (default: 98 % on the first diorama, down to 90 % from the sixth, averaged with 45 % for the mediocre bot); --write stores it as `tune` in src/content/rosters.ts
+ *     [--fit [--target 0.8] [--write]]  finds the pest health at which the competent bot wins that often (default: 95 % on the first diorama, 92, 90, then 88 %, averaged with 50 % for the mediocre bot); --write stores it as `tune` in src/content/rosters.ts
  * Uses src/levels/<id>/def.ts where it exists (marked *), a stand-in layout otherwise; --standin forces stand-ins.
  */
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { bundle } from './run-ts.mjs';
