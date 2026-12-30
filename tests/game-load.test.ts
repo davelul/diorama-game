@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 const log: string[] = []; const gates = new Map<string, () => void>(); let broken = '';
 vi.mock('../src/levels', () => ({
   hasLevel: () => true, loadDef: async (id: string) => ({ id, bounds: { type: 'circle', r: 10 }, camera: { dist: 20, yaw: 0 } }),
-  loadArt: async (id: string) => async () => { log.push('build ' + id); await new Promise<void>((r) => gates.set(id, r)); if (id === broken) throw new Error('loose screw'); return { id, group: {}, atmosphere: [], beauty: [] }; },
+  loadArt: async (id: string) => async () => { log.push('build ' + id); await new Promise<void>((r) => gates.set(id, r)); if (id === broken) throw new Error('loose screw'); return { id, group: {}, gates: { update() {}, dispose() {} }, atmosphere: [], beauty: [] }; },
 }));
 vi.mock('../src/view/gameview', () => ({ disposeArt: (e: { clearLevel(): void }, a: { id: string }) => { log.push('dispose ' + a.id); e.clearLevel(); } }));
 vi.mock('../src/view/figures', () => ({ buildHeroFigure: () => ({}) })); vi.mock('../src/render/engine', () => ({ DEFAULT_ATMO: {} }));
