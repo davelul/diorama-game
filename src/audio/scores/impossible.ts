@@ -121,7 +121,7 @@ export const AQUARIUM: Score = {
 
 /** Cloud Isles: A major with the third left open to the wind. Someone is whistling, and has nowhere to be. */
 export const CLOUDS: Score = {
-  id: 'clouds', title: 'Skyøyene', key: 'a', scale: 'major', bpm: 92, bar: 8, accents: [1, 0.5, 0.68, 0.55, 0.84, 0.5, 0.7, 0.58], room: 'outdoors', wet: 1.1, g: 0.72, tempo: { build: 0.9, wave: 1.06, boss: 1.3 }, safe: 'a b c# e f#',
+  id: 'clouds', title: 'Skyøyene', key: 'a', scale: 'major', bpm: 92, bar: 8, accents: [1, 0.5, 0.68, 0.55, 0.84, 0.5, 0.7, 0.58], room: 'outdoors', wet: 1.1, g: 0.63, tempo: { build: 0.9, wave: 1.06, boss: 1.3 }, safe: 'a b c# e f#',
   leads: {
     whistle: { inst: 'whistle', oct: 0, g: 0.73, pan: 0.1, send: 0.5, orn: 0.35, late: 0.015 }, flute: { inst: 'flute', oct: 0, g: 0.77, pan: 0.2, send: 0.5, orn: 0.35 }, harp: { inst: 'harp', oct: 0, g: 1.19, pan: -0.3, send: 0.45 }, choir: { inst: 'choir', oct: -12, g: 0.73, send: 0.65 }, celesta: { inst: 'celesta', oct: 0, g: 1.05, pan: 0.3, send: 0.5 }, violin: { inst: 'violin', oct: 0, g: 0.63, pan: -0.25, send: 0.5 }, viola: { inst: 'violin', oct: -12, g: 0.7, pan: -0.15, send: 0.5 },
     ocarina: { inst: 'ocarina', oct: 0, g: 0.77, pan: 0.15, send: 0.5, orn: 0.3 }, mbox: { inst: 'mbox', oct: 0, g: 1.19, pan: 0.2, send: 0.45 }, horn: { inst: 'horn', oct: -12, g: 0.84, pan: 0.2, send: 0.55 }, nylon: { inst: 'nylon', oct: -12, g: 1.26, pan: -0.2, send: 0.35 },

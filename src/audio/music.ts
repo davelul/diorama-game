@@ -6,22 +6,13 @@ import { INST, type InstId } from './dsp/instruments';
 import { PERC, type PercId } from './dsp/perc';
 import { noteKey } from './dsp/render';
 import type { Channel, Mix } from './mix';
+import type { Plan } from './plan';
 import { DEFEAT, scoreFor, VICTORY, type Score } from './scores';
 import { above, pcOf, voice, type Chord } from './theory';
 import type { LevelId } from '@/sim/types';
 
 export type SceneId = 'menu' | LevelId;
 const HORIZON = 0.75;   // seconds of music handed to the audio clock in advance: survives a dropped frame or thirty
-
-/* ---------------------------------------------------------------- what needs baking, in order of first use */
-const cache = new Map<string, { first: string[]; calm: string[]; rest: string[] }>();
-export function keysFor(score: Score): { first: string[]; calm: string[]; rest: string[] } {
-  const hit = cache.get(score.id); if (hit) return hit; const seen = new Set<string>(), first: string[] = [], calm: string[] = [], rest: string[] = []; let into = first;
-  const add = (k: string): void => { if (!seen.has(k)) { seen.add(k); into.push(k); } };
-  const run = (sit: Situation, bars: number, seed: number): void => { const a = new Arranger(score, seed); for (let i = 0; i < bars; i++) { if (sit.mode === 'build' && i === 3 && into === first) into = calm; const b = a.next(sit); for (const n of b.notes) add(noteKey(n.inst, n.midi)); for (const h of b.hits) for (let v = 0; v < PERC[h.perc].n; v++) add(`p:${h.perc}:${v}`); } };
-  run({ mode: 'build', intensity: 0, night: 0 }, 110, 1); into = rest; if (score.id !== 'menu') { run({ mode: 'wave', intensity: 0.3, night: 0 }, 24, 2); run({ mode: 'wave', intensity: 1, night: 1 }, 140, 3); run({ mode: 'draft', intensity: 0, night: 0.5 }, 12, 4); run({ mode: 'boss', intensity: 1, night: 1 }, 60, 5); }
-  const o = { first, calm, rest }; cache.set(score.id, o); return o;
-}
 
 /* ---------------------------------------------------------------- one score, playing */
 class Deck {
@@ -35,12 +26,14 @@ class Deck {
   /** Stop writing new bars; what is already sounding rings out. */
   halt(): void { this.running = false; this.queue = []; this.qi = 0; }
   dispose(): void { this.halt(); this.out.disconnect(); this.send.disconnect(); }
+  /** Leave the bar early: whatever was planned from `at` on is torn up and a new phrase begins there. */
+  cut(at: number): void { if (!this.running || at >= this.nextAt) return; this.queue = this.queue.slice(this.qi).filter((e) => e.t < at - 0.03); this.qi = 0; this.bars = this.bars.filter((b) => b.t < at - 0.03); const b = this.bars[this.bars.length - 1]; if (b) b.bar.dur = Math.min(b.bar.dur, at - b.t); this.nextAt = at; }
   pump(sit: Situation): void {
     if (!this.running) return; const now = this.mix.now; if (this.nextAt < now - 0.3) { this.nextAt = now + 0.05; }  // woke up late: pick up the beat again rather than chase it
     while (this.nextAt < now + HORIZON) {
       const bar = this.arr.next(sit), t0 = this.nextAt; this.bars.push({ t: t0, bar }); if (this.bars.length > 6) this.bars.shift(); this.onBar?.(bar, t0);
       for (const [id, c] of this.ch) { const g = bar.gains[id] ?? 0, old = this.level.get(id) ?? 0; if (Math.abs(g - old) < 1e-4) continue; this.level.set(id, g); if (g > 0 && old === 0) { c.in.gain.cancelScheduledValues(Math.max(now, t0 - 0.02)); c.in.gain.setTargetAtTime(g, Math.max(now, t0 - 0.02), id[0] === 'L' ? 0.01 : 0.03); } else c.in.gain.setTargetAtTime(g, t0 + (g ? 0 : 0.15), g ? 0.3 : 0.7); }
-      for (const n of bar.notes) { const c = this.ch.get(n.bus)!; this.queue.push({ t: t0 + n.t, f: (t) => { this.mix.note(c.in, n.inst, n.midi, t, n.dur, n.vel, (Math.random() - 0.5) * 5); } }); }
+      for (const n of bar.notes) { const c = this.ch.get(n.bus)!; this.queue.push({ t: t0 + n.t, f: (t) => { this.mix.note(c.in, n.inst, n.midi, t, n.dur, n.vel, (Math.random() - 0.5) * 5, bar.gains[n.bus] ?? 0.5); } }); }
       for (const h of bar.hits) { const c = this.ch.get(h.bus)!; this.queue.push({ t: t0 + h.t, f: (t) => { this.mix.hit(c.in, h.perc, t, h.vel); } }); }
       this.queue = this.queue.slice(this.qi); this.qi = 0; this.queue.sort((a, b) => a.t - b.t); this.nextAt += bar.dur;
     }
@@ -56,21 +49,26 @@ class Deck {
 
 /* ---------------------------------------------------------------- the conductor */
 export class Music {
-  scene: SceneId | null = null; private deck: Deck | null = null; private old: { d: Deck; until: number }[] = []; private stingBus: Channel; private wide: Channel; private resumeAt = 0; private seed = 1; private quiet = false; private over: '' | 'victory' | 'defeat' = ''; private token = 0;
-  constructor(private readonly mix: Mix, private readonly bank: Bank) { this.stingBus = mix.channel(mix.sting, mix.musicSend, 0, 0.35); this.wide = mix.channel(mix.sting, mix.musicSend, 0.3, 0.4); }
+  scene: SceneId | null = null; private deck: Deck | null = null; private old: { d: Deck; until: number }[] = []; private stingBus: Channel; private wide: Channel; private resumeAt = 0; private seed = 1; private quiet = false; private over: '' | 'victory' | 'defeat' = ''; private mode: Situation['mode'] = 'build'; private landing = 0; private token = 0;
+  constructor(private readonly mix: Mix, private readonly bank: Bank) { this.stingBus = mix.channel(mix.sting, mix.musicSend, 0, 0.35); this.wide = mix.channel(mix.sting, mix.musicSend, 0.3, 0.4); this.stingBus.in.gain.value = this.wide.in.gain.value = 0.84; }
   get score(): Score { return scoreFor(this.scene ?? 'menu'); }
   /** semitones from D to this level's tonic, the short way round */
   private get shift(): number { const d = (pcOf(this.score.key) - 2 + 12) % 12; return d > 6 ? d - 12 : d; }
 
   setScene(id: SceneId): void {
-    const same = this.scene === id && this.deck?.running && !this.over; this.scene = id; this.over = ''; if (same) return; const token = ++this.token; if (this.deck) this.retire(this.deck, 1.4); this.deck = null; const sc = this.score, k = keysFor(sc);
-    this.bank.cancel(2); this.bank.cancel(4); this.bank.cancel(5); this.bank.want(k.first, 2); this.bank.want(k.calm, 4); this.bank.want(this.stingKeys(), id === 'menu' ? 5 : 4); this.bank.want(k.rest, 5); const keep = new Set([...k.first, ...k.calm, ...k.rest, ...this.stingKeys()]); this.bank.prune(190e6, (q) => keep.has(q) || q[0] === 's');
-    void this.mix.room(sc.room, sc.wet); void this.bank.ready(k.first, 12000).then(() => { if (token !== this.token) return; const d = new Deck(sc, this.mix, 7 + this.seed++ * 13); this.deck = d; d.fade(1, id === 'menu' ? 2.4 : 1.6); d.start(Math.max(this.mix.now + 0.12, this.resumeAt)); });
+    const same = this.scene === id && this.deck?.running && !this.over; this.scene = id; this.over = ''; if (same) return; const token = ++this.token; if (this.deck) this.retire(this.deck, 1.4); this.deck = null; const sc = this.score; void this.mix.room(sc.room, sc.wet); void this.load(sc, id === 'menu', () => token === this.token);
+  }
+  private async load(sc: Score, menu: boolean, current: () => boolean): Promise<void> {
+    const k: Plan = await this.bank.plan(sc.id); if (!current()) return; const sting = this.stingKeys(); this.bank.cancel(2); this.bank.cancel(4); this.bank.cancel(5); this.bank.want(k.first, 2); this.bank.want(k.calm, 4); this.bank.want(sting, menu ? 5 : 4); this.bank.want(k.rest, 5);
+    const keep = new Set([...k.first, ...k.calm, ...k.rest, ...sting]); this.bank.prune(140e6, (q) => keep.has(q) || q[0] === 's' || q[0] === 'i'); await this.bank.ready(k.first, 12000); if (!current()) return;
+    const d = new Deck(sc, this.mix, 7 + this.seed++ * 13); this.deck = d; d.fade(1, menu ? 2.4 : 1.6); d.start(Math.max(this.mix.now + 0.12, this.resumeAt));
   }
   private retire(d: Deck, secs: number): void { d.halt(); d.fade(0, secs); this.old.push({ d, until: this.mix.now + secs * 2.2 }); }
   update(sit: Situation): void {
     const now = this.mix.now; for (let i = this.old.length - 1; i >= 0; i--) if (now > this.old[i].until) { this.old[i].d.dispose(); this.old.splice(i, 1); }
     if (this.quiet && now > this.resumeAt) { this.quiet = false; const d = this.deck; if (d) { d.fade(this.over === 'defeat' ? 0.55 : 0.85, 3); d.start(now + 0.1); } }
+    // a new situation does not wait for the end of a slow bar, only for the next beat that makes sense
+    if (sit.mode !== this.mode) { const was = this.mode; this.mode = sit.mode; const d = this.deck; if (d && !this.over) { if (sit.mode === 'wave' && was !== 'boss') d.cut(d.grid(2, 0.95)); else if (sit.mode === 'boss') d.cut(d.grid(2, 1.9)); else if (this.landing > now + 0.1) d.cut(this.landing); } }
     this.deck?.pump(this.over ? { mode: 'build', intensity: 0, night: sit.night } : sit);
   }
   private rest(secs: number, fade = 0.4): void { this.quiet = true; this.resumeAt = this.mix.now + secs; if (this.deck) { this.deck.halt(); this.deck.fade(0, fade); } }
@@ -96,7 +94,7 @@ export class Music {
   private safeHas(m: number): boolean { return this.score.safe.split(/\s+/).map(pcOf).includes(((m % 12) + 12) % 12); }
   /** Lid closed, all accounted for. */
   waveClear(perfect: boolean): void {
-    const t = this.grid(1, 0.06), u = clamp(this.unit * 0.5, 0.075, 0.13), up = this.safe(this.tonic(60) - 12, 10); this.mix.duck(-5, 1.6, 1.6); up.slice(0, 9).forEach((m, i) => this.play('harp', m, t + i * u, 1.2, 0.5 + i * 0.035)); const end = t + 9 * u, k = this.tonic(74); const s = this.safe(this.tonic(72), 5);
+    const t = this.grid(1, 0.06), u = clamp(this.unit * 0.5, 0.075, 0.13), up = this.safe(this.tonic(60) - 12, 10); this.mix.duck(-5, 1.6, 1.6); up.slice(0, 9).forEach((m, i) => this.play('harp', m, t + i * u, 1.2, 0.5 + i * 0.035)); const end = t + 9 * u, k = this.tonic(74); this.landing = end; const s = this.safe(this.tonic(72), 5);
     for (const m of s.slice(0, 3)) this.play('mbox', m, end + (m % 3) * 0.008, 1, 0.85); this.play('horn', k - 24 + 12, end, 0.7, 0.45, this.wide.in); this.play('felt', this.tonic(38), end, 1.4, 0.7); if (perfect) { s.forEach((m, i) => this.play('glock', Math.min(98, m + 12), end + 0.16 + i * 0.09, 0.4, 0.5 + 0.06 * i, this.wide.in)); this.mix.hit(this.wide.in, 'triangle', end + 0.16 + 5 * 0.09, 0.7); }
   }
   /** Cards are laid on the table: a chord that leans forward. */
@@ -119,7 +117,7 @@ export class Music {
   }
   /** The spring runs down. */
   defeat(): void {
-    if (this.over) return; this.over = 'defeat'; const S = this.shift, P = parseSection(DEFEAT, { bar: 6, key: 'd', scale: 'harmonic' }, 'defeat'); this.rest(17, 0.35); const r = new Rand(3), t0 = this.mix.now + 0.9, U = 30 / 84, total = 24; const at = (u: number): number => t0 + U * (u + 0.028 * u * u), sag = (u: number): number => -190 * (u / total) ** 2.2, s = this.stingBus.in; this.mix.hit(this.wide.in, 'boom', this.mix.now + 0.05, 0.7);
+    if (this.over) return; this.over = 'defeat'; const S = this.shift, P = parseSection(DEFEAT, { bar: 6, key: 'd', scale: 'harmonic' }, 'defeat'); this.rest(24, 0.35); const r = new Rand(3), t0 = this.mix.now + 0.9, U = 30 / 84, total = 24; const at = (u: number): number => t0 + U * (u + 0.028 * u * u), sag = (u: number): number => -190 * (u / total) ** 2.2, s = this.stingBus.in; this.mix.hit(this.wide.in, 'boom', this.mix.now + 0.05, 0.7);
     P.pu!.forEach((n) => this.play('mbox', n.midi + S, at(n.t), 1, 0.62)); P.mel!.forEach((b, i) => b.forEach((n) => { const u = 4 + i * 6 + n.t; this.play('mbox', n.midi + S, at(u), 1, 0.8 - 0.018 * u, s, sag(u) + r.bi() * 6); })); P.ch.forEach((b, i) => b.forEach((c) => { const u = 4 + i * 6 + c.t; const v = voice(c, 3, 60, 74, null); v.forEach((m, k) => this.play('mbox', m + S, at(u + k * 1.5), 1, 0.4 - 0.01 * u, this.wide.in, sag(u))); this.play('strings', above(c.root, 50) + S, at(u), at(u + 6) - at(u), 0.4, this.wide.in, sag(u) * 0.3); }));
     for (let u = 0; u < total + 4; u += 1) if (r.chance(0.8)) this.mix.hit(this.wide.in, u % 2 ? 'tock' : 'tick', at(u), 0.4); this.mix.hit(s, 'tock', at(29.5), 0.6); this.mix.hit(this.wide.in, 'boom', at(29.5), 0.35);
   }

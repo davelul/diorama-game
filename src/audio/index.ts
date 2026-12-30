@@ -7,6 +7,7 @@ import { clamp, smooth01 } from './dsp/core';
 import { Effects } from './effects';
 import { Mix, NOMINAL, type Volumes } from './mix';
 import { Music, type SceneId } from './music';
+import { scoreFor } from './scores';
 
 export type { Volumes } from './mix';
 /** 0 in daylight, 1 in the blue of night; the last breath of the day curve is dawn again. */
@@ -26,7 +27,7 @@ export class AudioEngine {
   private wake(): void { const c = this.ctx as AudioContext | null; if (c && 'resume' in c && c.state !== 'running' && !(typeof document !== 'undefined' && document.hidden)) void (c as AudioContext).resume().catch(() => undefined); }
   /** Build the desk on any context; tests hand in an offline one. */
   attach(ctx: BaseAudioContext, bank = this.bank ?? this.newBank()): void {
-    this.ctx = ctx; this.bank = bank; bank.attach(ctx); this.mix = new Mix(ctx, bank); this.music = new Music(this.mix, bank); this.fx = new Effects(this.mix, bank, this.music); this.air = new Ambience(this.mix, bank); this.mix.setVolumes(this.vol, this.mute, 0.25); this.lastScene = null; if (this.scene) this.enter(this.scene);
+    this.ctx = ctx; this.bank = bank; bank.attach(ctx); this.mix = new Mix(ctx, bank); this.music = new Music(this.mix, bank); this.fx = new Effects(this.mix, bank, this.music); this.air = new Ambience(this.mix, bank); this.mix.setVolumes(this.vol, this.mute, true); this.lastScene = null; if (this.scene) this.enter(this.scene);
   }
   private newBank(): Bank { const small = typeof navigator !== 'undefined' && ((navigator as unknown as { deviceMemory?: number }).deviceMemory ?? 8) <= 3; return new Bank(small ? 32000 : 48000); }
   private enter(id: SceneId): void { if (id === this.lastScene) { this.music!.setScene(id); return; } this.lastScene = id; this.fx!.silence(); this.fx!.prepare(id); this.music!.setScene(id); this.air!.setScene(id); }
@@ -34,7 +35,9 @@ export class AudioEngine {
   get muted(): boolean { return this.mute; }
   set muted(m: boolean) { this.mute = m; this.mix?.setVolumes({}, m); }
   setVolumes(v: Partial<Volumes>): void { Object.assign(this.vol, v); this.mix?.setVolumes(this.vol, this.mute); }
-  setScene(id: SceneId): void { this.scene = id; this.smooth = 0.2; if (this.mix) this.enter(id); }
+  setScene(id: SceneId): void { this.scene = id; this.smooth = 0.2; if (this.mix) this.enter(id); else this.foresee(id); }
+  /** Before the first gesture: no sound allowed yet, but the instruments can be built already. */
+  private foresee(id: SceneId): void { if (typeof Worker === 'undefined' || typeof navigator === 'undefined' || navigator.webdriver) return; const b = (this.bank ??= this.newBank()); void b.plan(scoreFor(id).id).then((p) => { b.want(p.first, 2); b.want(p.calm, 4); }); }
   /** What the camera looks at, how far away it is, and its heading in degrees. */
   setListener(x: number, z: number, dist: number, yaw = 0): void { const L = this.fx?.listener; if (L) { L.x = x; L.z = z; L.dist = dist; L.yaw = yaw; } }
   /** hover, press, stamp, dial, open, close, deny, coin, type, tie, switch, tick, star (n = 0..2), page, card, lock, pin */

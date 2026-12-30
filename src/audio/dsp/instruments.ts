@@ -240,7 +240,7 @@ const MAKE: Record<InstId, Maker> = {
 /** Render one pitch, levelled so that all instruments and registers speak equally loud at full velocity. */
 export function renderNote(id: InstId, midi: number, sampleRate: number): Sound {
   const m = INST[id], sr = sampleRate / (m.div ?? 1), r = new Rand(midi * 131 + id.length * 7 + id.charCodeAt(0) * 17 + id.charCodeAt(1)); const s = MAKE[id](mtof(midi), sr, r, midi);
-  if (!s.loop) s.ch = trim(s.ch, sr, -58);
+  if (!s.loop) s.ch = trim(s.ch, sr, -50);
   // our ears expect high notes of a real instrument to be lighter
   level(s.ch, sr, m.lufs - Math.max(0, midi - 76) * 0.12, 0.3, 0.92); return s;
 }

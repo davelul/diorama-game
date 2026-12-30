@@ -28,13 +28,13 @@ export function parseForm(src: string): Step[] {
 }
 /** Is this part playing now, and how loudly? */
 export function partGain(w: When, s: Situation, pass: number): number {
-  let g = (s.mode === 'build' ? w.b : s.mode === 'wave' ? w.w : s.mode === 'boss' ? w.x : w.d) ?? 0; if (!g) return 0;
+  let g = (s.mode === 'build' ? w.b : s.mode === 'wave' ? w.w : s.mode === 'boss' ? (w.x ?? 0) * 0.87 : w.d) ?? 0; if (!g) return 0;
   if (s.mode === 'wave') { const lo = w.min ?? 0, hi = w.max ?? 1.01; if (s.intensity < lo || s.intensity > hi) return 0; g *= 0.8 + 0.2 * clamp((s.intensity - lo) / 0.3, 0, 1); }
   if (w.turn && !w.turn.slice(1).includes(pass % w.turn[0])) return 0;
   return g * (1 + ((w.night ?? 1) - 1) * s.night) * (1 + ((w.day ?? 1) - 1) * (1 - s.night));
 }
 /** The tune steps forward as the band fills up behind it. */
-const LIFT: Record<Mode, number> = { build: 1, wave: 1.2, boss: 1.55, draft: 1 };
+const LIFT: Record<Mode, number> = { build: 1, wave: 1.2, boss: 1.42, draft: 1 };
 const VEL: Record<string, number> = { X: 1, x: 0.74, o: 0.48, ',': 0.27 };
 
 export class Arranger {

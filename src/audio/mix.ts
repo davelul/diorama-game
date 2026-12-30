@@ -19,7 +19,7 @@ export class Mix {
     const G = (g = 1): GainNode => { const n = ctx.createGain(); n.gain.value = g; return n; };
     this.master = G(0); this.musicVol = G(); this.sfxVol = G(); this.ambVol = G(); this.music = G(); this.sting = G(); this.sfx = G(); this.amb = G(); this.duckMusic = G(); this.duckAmb = G(); this.musicSend = G(); this.sfxSend = G(); this.roomIn = G();
     this.veil = ctx.createBiquadFilter(); this.veil.type = 'lowpass'; this.veil.frequency.value = 20000; this.veil.Q.value = 0.5;
-    const warm = ctx.createBiquadFilter(), air = ctx.createBiquadFilter(); warm.type = 'lowshelf'; warm.frequency.value = 95; warm.gain.value = -1.8; air.type = 'highshelf'; air.frequency.value = 3600; air.gain.value = 3.2; this.music.connect(warm).connect(air).connect(this.duckMusic).connect(this.veil).connect(this.musicVol); this.sting.connect(this.musicVol); this.musicVol.connect(this.master); this.sfx.connect(this.sfxVol).connect(this.master); this.amb.connect(this.duckAmb).connect(this.ambVol).connect(this.master);
+    const warm = ctx.createBiquadFilter(), air = ctx.createBiquadFilter(); warm.type = 'lowshelf'; warm.frequency.value = 95; warm.gain.value = -1.8; air.type = 'highshelf'; air.frequency.value = 3600; air.gain.value = 4.5; this.music.connect(warm).connect(air).connect(this.duckMusic).connect(this.veil).connect(this.musicVol); this.sting.connect(this.musicVol); this.musicVol.connect(this.master); this.sfx.connect(this.sfxVol).connect(this.master); this.amb.connect(this.duckAmb).connect(this.ambVol).connect(this.master);
     // sends obey the same faders as their dry signals
     const mS = G(), sS = G(), aS = G(); this.ambSend = G(); this.musicSend.connect(mS).connect(this.roomIn); this.sfxSend.connect(sS).connect(this.roomIn); this.ambSend.connect(aS).connect(this.roomIn); this.sends = [mS, sS, aS];
     const lowcut = ctx.createBiquadFilter(); lowcut.type = 'highpass'; lowcut.frequency.value = 170; lowcut.Q.value = 0.5; this.roomIn.connect(lowcut); this.roomBus = lowcut;
@@ -31,8 +31,8 @@ export class Mix {
   }
   private sends: GainNode[]; private roomBus: AudioNode; readonly meters: DynamicsCompressorNode[];
   get now(): number { return this.ctx.currentTime; }
-  setVolumes(v: Partial<Volumes>, muted: boolean, tau = 0.04): void {
-    Object.assign(this.vol, v); this.mute = muted; const t = this.now, V = this.vol, to = (p: AudioParam, g: number): void => { p.cancelScheduledValues(t); p.setTargetAtTime(g, t, tau); };
+  setVolumes(v: Partial<Volumes>, muted: boolean, first = false): void {
+    Object.assign(this.vol, v); this.mute = muted; const t = this.now, V = this.vol, to = (p: AudioParam, g: number): void => { p.cancelScheduledValues(t); if (first && p !== this.master.gain) p.value = g; else p.setTargetAtTime(g, t, first ? 0.2 : 0.04); };
     to(this.master.gain, this.mute ? 0 : taper(V.master, NOMINAL.master)); const m = taper(V.music, NOMINAL.music), s = taper(V.sfx, NOMINAL.sfx); to(this.musicVol.gain, m); to(this.sends[0].gain, m); to(this.sfxVol.gain, s); to(this.sends[1].gain, s); const a = taper(V.ambience, NOMINAL.ambience); to(this.ambVol.gain, a); to(this.sends[2].gain, a);
   }
   /** Move the diorama into another room. */
@@ -50,15 +50,16 @@ export class Mix {
   glass(on: boolean): void { const t = this.now; this.veil.frequency.cancelScheduledValues(t); this.veil.frequency.setTargetAtTime(on ? 900 : 20000, t, on ? 0.12 : 0.3); this.music.gain.setTargetAtTime(on ? 0.6 : 1, t, 0.2); this.amb.gain.setTargetAtTime(on ? 0.5 : 1, t, 0.3); }
 
   channel(out: AudioNode, sendTo: AudioNode, pan = 0, send = 0.2): Channel { const c = this.ctx, i = c.createGain(), p = c.createStereoPanner(), s = c.createGain(); p.pan.value = pan; s.gain.value = send; i.connect(p).connect(out); p.connect(s).connect(sendTo); return { in: i, pan: p, send: s }; }
-  /** One performed note of a baked instrument. Returns false when it has not been baked yet. */
-  note(out: AudioNode, inst: InstId, midi: number, t: number, dur: number, vel: number, det = 0): boolean {
+  playing = 0;
+  /** One performed note of a baked instrument. Returns false when it has not been baked yet. `loud` = level of the bus it goes to: quiet notes may stop ringing sooner. */
+  note(out: AudioNode, inst: InstId, midi: number, t: number, dur: number, vel: number, det = 0, loud = 0.7): boolean {
     const m = INST[inst], z = this.bank.note(inst, midi); if (!z) return false; const now = this.now; let off = 0; if (t < now) { if (!m.hold && now - t > 0.09) return true; off = 0; t = now; }
     const rate = z.rate * 2 ** (det / 1200), g = vel ** 1.25, peakT = Math.max(0.0015, m.a * (m.a > 0.2 ? 1 : 0.8 + 0.6 * (1 - vel))); const ends = m.hold || m.damp ? t + Math.max(dur, 0.04) : Infinity;
-    const src = this.ctx.createBufferSource(), amp = this.ctx.createGain(); src.buffer = z.b.buf; src.playbackRate.value = rate; let life = z.b.buf.duration / rate; if (z.b.loop && m.hold) { src.loop = true; src.loopStart = z.b.loop[0]; src.loopEnd = z.b.loop[1]; life = Infinity; if (m.a >= 0.35) off = Math.random() * (z.b.loop[1] - z.b.loop[0]); }
-    const a = amp.gain; if (m.a > 0) { a.setValueAtTime(0, t); a.linearRampToValueAtTime(g, t + Math.min(peakT, Math.max(0.01, dur * 0.8))); } else a.setValueAtTime(g, t);
-    let stop = t + life; if (ends < stop) { a.setTargetAtTime(0, ends, m.r / 4); stop = Math.min(stop, ends + m.r * 1.7); }
-    let tail: AudioNode = src; const f0 = 440 * 2 ** ((midi - 69) / 12), cut = m.touch ? Math.max(f0 * 2.6, 18000 * 2 ** (-(1 - vel) * m.touch * 3.6)) : 2e4; if (cut < 12000) { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = 0.45; src.connect(f); tail = f; }
-    tail.connect(amp).connect(out); src.start(t, off); if (stop < Infinity) src.stop(stop + 0.02); src.onended = () => { amp.disconnect(); }; return true;
+    const src = this.ctx.createBufferSource(), amp = this.ctx.createGain(); src.buffer = z.b.buf; src.playbackRate.value = rate; let life = z.b.buf.duration / rate; if (!m.hold) life *= clamp((50 + 20 * Math.log10(g * loud + 1e-4)) / 46, 0.3, 1); if (z.b.loop && m.hold) { src.loop = true; src.loopStart = z.b.loop[0]; src.loopEnd = z.b.loop[1]; life = Infinity; if (m.a >= 0.35) off = Math.random() * (z.b.loop[1] - z.b.loop[0]); }
+    const a = amp.gain; if (m.a > 0) { a.setValueAtTime(0, t); a.linearRampToValueAtTime(g, t + Math.min(peakT, Math.max(0.01, dur * 0.8))); } else a.value = g;
+    let stop = t + life; if (ends < stop) { a.setTargetAtTime(0, ends, m.r / 4); stop = Math.min(stop, ends + m.r * 1.7); } else if (life < z.b.buf.duration / rate - 0.05) a.setTargetAtTime(0, stop - 0.12, 0.03);
+    let tail: AudioNode = src; const f0 = 440 * 2 ** ((midi - 69) / 12), cut = m.touch ? Math.max(f0 * 2.6, 18000 * 2 ** (-(1 - vel) * m.touch * 3.6)) : 2e4; if (cut < 9500) { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = 0.45; src.connect(f); tail = f; }
+    tail.connect(amp).connect(out); src.start(t, off); if (stop < Infinity) src.stop(stop + 0.02); this.playing++; src.onended = () => { this.playing--; amp.disconnect(); }; return true;
   }
   private rr = new Map<string, number>();
   /** Never the same stroke twice in a row. */
