@@ -25,7 +25,7 @@ export class DraftView extends View {
     if (a === 'left' || a === 'prev') this.hi(p, p.hi - 1); else if (a === 'right' || a === 'next') this.hi(p, p.hi + 1);
     else if (this.pl.length > 1 && a === 'up') this.hi(p, p.hi - 1); else if (this.pl.length > 1 && a === 'down') this.hi(p, p.hi + 1);
     else if ((a === 'interact' || a === 'confirm') && !rep) { if (this.grace <= 0) this.pick(p, p.hi); } else if (a === 'r' && !rep) this.reroll(p);
-    const m = /^slot(\d)$/.exec(a); if (m && !rep && p.ids[Number(m[1]) - 1]) this.pick(p, Number(m[1]) - 1);
+    const m = /^slot(\d)$/.exec(a); if (m && !rep && this.grace <= 0 && p.ids[Number(m[1]) - 1]) this.pick(p, Number(m[1]) - 1);
     return true;
   }
   private hi(p: Player, i: number, quiet = false): void { const n = p.ids.length; if (!n) return; p.hi = (i + n) % n; p.cards.forEach((c, k) => setClass(c, 'hi', k === p.hi)); if (!quiet) uiBus.sound('dial'); }
