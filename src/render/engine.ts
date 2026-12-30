@@ -1,7 +1,7 @@
 /**
  * Render engine. One frame:
  *   GPU sims (preRender) → sky cube (only when the air changed) → sun shadow map (what stands still is kept, see shadows.ts) + low-res copy → OPAQUE (HDR, MSAA; alpha = line strength and normal, see cel.ts) → resolve/copy
- *   → ink lines, REFRACT + FX → light shafts and glow (small) → develop (air, paint curve, grade) → AA, sharpen, dither → screen
+ *   → ink lines, REFRACT + FX → light shafts and glow (small) → develop (air, paint curve, grade) → edge filter, dither → screen
  * Public surface: scene, camera, renderer, quality, sun, lights, focus, sceneRadius, dof, day/night/atmo/air, setAtmosphere/setDay/setQuality, update, render, resize,
  *   warmup, stats, autoScale, rain, setContent, backdrop, debug, clearLevel, dispose.
  */
@@ -22,6 +22,7 @@ import './patch'; // installs the surface core on plain Standard/Physical materi
 import { makeNoise2D } from './noise';
 import { Pass, makeRT, type Uniforms } from './fsq';
 import { Ink } from './post/ink';
+import { Glide } from './post/glide';
 import { Fog } from './post/fog';
 import { Bloom } from './post/bloom';
 import { Dof } from './post/dof';
@@ -58,6 +59,8 @@ export class Engine {
   /** smoothed timings; gpuMs is -1 where timer queries are unavailable */
   readonly stats = { fps: 60, frameMs: 16.7, cpuMs: 0, gpuMs: -1, scale: 1, calls: 0, tris: 0, programs: 0, /** shaders made since warmup; anything but 0 is a hitch somebody felt */ late: 0 };
   debug: DebugView = '';
+  /** how hard the last pass smooths: null = by itself (0 while the camera rests, 1 while it moves), or fixed 0..1 for tools */
+  calm: number | null = null; private glide = new Glide();
   readonly sky: SkyEnv; readonly shadow: SunShadow; readonly backdrop: Backdrop;
   /** called right before rendering each frame (GPU sims: water etc.) */
   readonly preRender = new Set<(r: THREE.WebGLRenderer, dt: number) => void>();
@@ -230,7 +233,7 @@ export class Engine {
     const d = this.develop, u = d.u; u.uLens.value = dof && !raw ? 1 : 0;
     u.t.value = src; u.tDepth.value = depth; u.tDof.value = this.bokeh.texture; u.tBloom.value = this.bloom.texture; u.tAir.value = this.fog.texture; u.uExposure.value = X; u.uSat.value = a.sat; u.uContrast.value = a.contrast; u.uVignette.value = a.vignette; u.uBloom.value = raw ? 0 : clamp(0.55 * a.bloom, 0, 1.4); u.uTint.value.copy(a.tint).multiply(this.wb); u.uLift.value.copy(a.lift);
     d.render(r, this.rtLdr);
-    const o = this.output.u; o.t.value = this.rtLdr.texture; o.uSharp.value = this.scale < 1 ? 0.12 : 0.05; this.output.render(r, null);
+    const o = this.output.u; o.t.value = this.rtLdr.texture; o.tInk.value = this.rtOpaque.texture; o.uFig.value = q.msaa ? 0.5 : 0.8; const glide = this.glide.update(cam, this.focusZ, this.rtLdr.height, this.lastDt); o.uCalm.value = 0.35 + 0.65 * (this.calm ?? glide); this.output.render(r, null);
     if (this.debug && !raw) this.debugView();
     if (query) (r.getContext() as WebGL2RenderingContext).endQuery(this.tq!.ext.TIME_ELAPSED_EXT), this.tq!.busy.push(query);
     this.frame++; const i = r.info; this.stats.calls = i.render.calls; this.stats.tris = i.render.triangles; this.stats.programs = i.programs?.length ?? 0;

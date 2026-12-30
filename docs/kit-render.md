@@ -26,7 +26,7 @@ Per material, in `mat.userData`, before the first render. None of them costs a s
 
 | | | default |
 | --- | --- | --- |
-| `ink` 0..1 | line strength. 0 for foliage, grass, ground, water, sky, cloth-thin things; ~0.3 rocks and buildings; 0.8–1 heroes, pests, towers, props | 0.6 |
+| `ink` 0..1 | line strength. 0 for foliage, grass, ground, water, sky, cloth-thin things; ~0.3 rocks and buildings; 0.8–1 heroes, pests, towers. From **0.72** up a thing counts as a *figure*: it always gets all of its lines and keeps a crisper edge | 0.6 |
 | `rim` 0..1 | rim light on the sunny side. Characters 1 | 0 |
 | `flat` 0..1 | 1 = lit only by the vertex normal you wrote (clump or ground normal), both sides of a card alike. Foliage and grass | 0 |
 
@@ -51,6 +51,7 @@ c += celRim(N, V, amount, visibility);
 Smaller parts: `celRamp(x)` (0 · 0.5 · 1), `celForm(ndl)`, `celStep(edge, x, minWidth)` (a step that stays one pixel soft at any distance), `celShade(albedo, up)`, `celPaint(albedo, lit, up)`, `celMirror(dir)`, `celBands(irradiance)`, `celDeep(colour)` (more saturated). Colours: `uCelKey`, `uCelShade`, `uCelLow`, `uCelGlint`, `uCelSky`, `uCelGround`, direction `uCelDir`.
 
 **Lines** come from a screen-space pass that reads the *alpha* of the opaque layer. Standard materials write it themselves. A `ShaderMaterial` on `LAYER.OPAQUE` writes alpha 1.0 (never a line) or `celInk(strength, normalize(viewSpaceNormal))`. Smooth vertex normals give no inner lines, hard edges do: so choose where the lines are by where you split normals. Never draw outlines with a second hull.
+Scenery (below 0.72) gets a contour only round what stands out from the thing behind it by about six pixels, and inner lines only when the camera is close. So a distant roof has one line round it and none on its shingles: lines on small repeated parts flicker as soon as the camera moves.
 
 **Cut-outs**: use `alphaTest`. `alphaToCoverage` works and is smoother with MSAA, but such a material can never carry a line.
 
@@ -169,6 +170,8 @@ Never at runtime: change the number of lights in the scene, toggle `castShadow` 
 ## Looking at one thing
 
 Add `&dbg=` to any page: `ink` (the line channel), `noink`, `fog` (shafts and lamp glow), `shadow`, `depth`, `bloom`, `coc`, `nofx` (no lens, no glow) or `raw`. `&q=low|medium|high|ultra` picks the quality. `/?lab=render&set=strip` is the target strip, `&set=none` the empty room.
+
+**Nothing may crawl.** `node tools/crawl.mjs cove stave --out <dir>` freezes the world, lets only the camera glide (eight pictures, a fifth of a pixel apart) and reports how many pixels jump instead of changing evenly, plus a map (white = restless). A static scene should stay under 3 %, a whole level at 960x540 under about 10 %. What helps, in this order: fewer and larger parts; neighbours closer in tone when they are only a pixel or two wide (blades, blossoms, window bars, ribs); parts overlapping instead of touching. The last pass softens what is left, but only while the camera moves (`src/render/post/glide.ts`: 0.35 of its strength at rest, all of it from about 0.15 pixels per frame, up within a tenth of a second, down over nearly half a second). Stills are therefore crisp by themselves; `engine.calm = 0..1` fixes the strength for tools, `null` gives it back.
 
 ## Quality
 

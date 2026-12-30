@@ -18,7 +18,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 
 /** runs in the page: N pictures of a frozen world, camera sliding to the right by `px` pixels at the focus each time */
 const glide = async ({ N, px, raw, boxes }) => {
-  const e = window.__v.engine, r = e.renderer, gl = r.getContext(), cam = e.camera, W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, n = W * H; e.autoScale = false; e.lastDt = 1e-5;
+  const e = window.__v.engine, r = e.renderer, gl = r.getContext(), cam = e.camera, W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, n = W * H; e.autoScale = false; e.lastDt = 1e-5; e.calm ??= 1 /* the way it looks in motion */;
   cam.updateMatrixWorld(); const p0 = cam.position.clone(), m = cam.matrixWorld.elements, d = Math.hypot(p0.x - e.focus.x, p0.y - e.focus.y, p0.z - e.focus.z), s = px * 2 * d * Math.tan(cam.fov * Math.PI / 360) / H, pics = [], keep = [];
   const b64 = (u8) => { let t = ''; for (let i = 0; i < u8.length; i += 32768) t += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(t); };
   for (let i = 0; i < 6; i++) e.render();
