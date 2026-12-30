@@ -13,9 +13,10 @@ export function fileUrl(path: string): string {
 /** in memory and unpacked: can be shown in this very frame */
 export const fileReady = (path: string): boolean => shown.has(path);
 const asked = new Map<string, Promise<boolean>>();
+/** a finished build knows its own files: nobody has to ask the server for one that was never made */ const unmade = (path: string): boolean => { const all = typeof window === 'undefined' ? undefined : window.__files; return !!all?.length && !all.some((f) => f[0] === path); };
 /** Fetch (if need be) and unpack one picture. False when there is no such file. */
 export function wantFile(path: string): Promise<boolean> {
-  let p = asked.get(path); if (p) return p;
+  let p = asked.get(path); if (p) return p; if (unmade(path)) return Promise.resolve(false);
   p = new Promise((ok) => { const i = new Image(); i.decoding = 'async'; i.onload = () => { const done = (): void => { if (i.naturalWidth < 2) { ok(false); return; } shown.add(path); kept.push(i); ok(true); }; i.decode().then(done, done); }; i.onerror = () => { asked.delete(path); ok(false); }; i.src = fileUrl(path); });
   asked.set(path, p); return p;
 }
