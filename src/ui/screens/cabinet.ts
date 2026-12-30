@@ -19,7 +19,7 @@ export class CabinetScreen extends Screen {
   private niche(id: LevelId): HTMLElement {
     const lit = this.open.has(id), i = levelInfo(id), n = levelStars(this.ui.store.profile, id), sel = id === this.f.levelId;
     return h('button.niche', { class: `${lit ? '' : 'locked'} ${sel ? 'sel' : ''}`, 'data-k': id, 'data-auto': sel, 'data-snd': lit ? 'dial' : 'deny', 'aria-pressed': String(sel), 'aria-label': `${i.index}. ${t(i.name)}. ${lit ? `${n}/9 ${t(S.common.stars)}` : t(S.cabinet.locked)}`, on: { click: () => this.pick(id), dblclick: () => { if (lit) this.begin(); } } },
-      this.photo(id, h('span.box', null, h('span.em', { html: levelEmblem(id) }), lit ? null : h('span.cloth', { html: CLOTH }), h('i.lampglow'))), h('span.np', null, h('b', null, t(i.name)), lit && n ? h('span.nst.num', null, String(n), h('span', { html: icon('starSolid') })) : null));
+      this.photo(id, h('span.box', null, h('span.em', { html: levelEmblem(id) }), lit ? null : h('span.cloth', { class: 'v' + (i.index % 4), html: CLOTH }), h('i.lampglow'), lit && n ? h('span.nst.num', null, String(n), h('span', { html: icon('starSolid') })) : null)), h('span.np', null, h('b', null, t(i.name)), h('i.no', null, String(i.index))));
   }
   private begin(): void {
     const f = this.f; if (!this.open.has(f.levelId) || !isBuilt(f.levelId)) { uiBus.sound('deny'); return; }

@@ -77,7 +77,7 @@ export class Hints extends View {
     const x = s.heroes[this.o.slot]; if (!x) return; this.walked += x.moving * dt; if (x.flags & HF.STEADY && s.phase === 'wave') this.steadyT += dt;
     const mine = s.towers.length > 0; const near = x.nearPlot >= 0; const want = near && !!s.plots?.[x.nearPlot]?.want;
     const w: Record<HintId, [when: boolean, ok: boolean]> = {
-      move: [true, this.walked > 1.6], plot: [!mine, near || mine], build: [!mine && near, want || mine], pour: [!mine && want, mine], ready: [mine && s.phase === 'build' && s.buildT > 5 && s.wave <= 2, s.phase === 'wave'],
+      move: [true, this.walked > 0.9 || mine], plot: [!mine, near || mine], build: [!mine && near, want || mine], pour: [!mine && want, mine], ready: [mine && s.phase === 'build' && s.buildT > 5 && s.wave <= 2, s.phase === 'wave'],
       steady: [s.phase === 'wave' && s.wave >= 1 && s.waveLeft > 3, this.steadyT > 2.5], dash: [s.phase === 'wave' && (x.hp < x.maxHp * 0.9 || s.wave >= 2), x.dashT > 0], ability: [s.phase === 'wave' && x.qCd <= 0 && s.enemies.length >= 5, false],
       upgrade: [s.wave >= 2 && s.towers.some((q) => q.level < 3 && s.gold >= upgradeCost(s, q)), s.towers.some((q) => q.level > 1)], mech: [this.o.def.mechs.some((m) => m.kind === 'interact') && (x.nearMech >= 0 || s.wave >= 3), s.stats.mechs > 0], ult: [x.rCharge >= 1 && s.phase === 'wave', false],
     };

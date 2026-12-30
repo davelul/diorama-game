@@ -9,7 +9,7 @@ import { getLang, onLang } from '@/core/i18n';
 import { PLAYER_COLORS } from '@/core/palette';
 import type { LevelId } from '@/sim/types';
 import type { LevelDef } from '@/levels/types';
-import { h } from './dom';
+import { h, setClass } from './dom';
 import { installTextures } from './textures';
 import { FocusNav } from './nav';
 import { Store } from './store';
@@ -35,11 +35,16 @@ export class UI {
     this.ready = Promise.all([installTextures(), ...['600 16px "Besley Variable"', '500 16px "Familjen Grotesk Variable"'].map(async (f) => { try { await document.fonts.load(f); } catch { /* falls back */ } })]).then(() => undefined);
     root.addEventListener('click', (e) => { const b = (e.target as Element).closest?.('[data-snd]') as HTMLElement | null; if (b && !(b as HTMLButtonElement).disabled) uiBus.sound(b.dataset.snd as UiSound); });
     let over: Element | null = null; root.addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const b = (e.target as Element).closest?.('.btn,.lead,.niche,.menuitem,.tool,.cell'); if (b && b !== over) uiBus.sound('hover'); over = b; });
-    this.input.onNav = (n) => { const slotPad = this.input.device(0) === 'pad'; this.nav.fromPad = slotPad; if (n === 'confirm') this.nav.confirm(); else if (n === 'back') this.back(); else if (n === 'tabNext') this.nav.tab(1); else if (n === 'tabPrev') this.nav.tab(-1); else if (n === 'pause') this.back(); else this.nav.move(n); };
+    this.input.onNav = (n) => { const slotPad = this.input.device(0) === 'pad'; this.nav.fromPad = slotPad; if (n === 'confirm') this.nav.confirm(); else if (n === 'back') this.back(); else if (n === 'tabNext') this.nav.tab(1); else if (n === 'tabPrev') this.nav.tab(-1); else if (n === 'pause') { if (this.stack.some((s) => s instanceof PauseScreen)) this.back(); } else this.nav.move(n); };
   }
   set onSound(f: (id: UiSound) => void) { this.onS = f; uiBus.sound = (id) => this.onS(id); }
   /** once per frame, before the game reads input */
-  update(dt: number): void { this.input.update(dt); this.stack[this.stack.length - 1]?.tick(dt); }
+  private cueT = 0;
+  update(dt: number): void {
+    this.input.update(dt); const top = this.stack[this.stack.length - 1]; if (!top) return; top.tick(dt);
+    if ((this.cueT -= dt) > 0) return; this.cueT = 0.2;   // a few times a second: does a list have more below? then it fades out at the bottom
+    for (const e of top.root.querySelectorAll('.cue')) setClass(e, 'more', e.scrollHeight - e.scrollTop - e.clientHeight > 6);
+  }
 
   private apply(): void {
     const s = this.store.settings, w = innerWidth, hgt = innerHeight; this.calm = s.calm === 'on' || (s.calm === 'auto' && this.mq.matches); const de = document.documentElement; de.classList.toggle('v-calm', this.calm);
@@ -51,18 +56,20 @@ export class UI {
   get top(): Screen | null { return this.stack[this.stack.length - 1] ?? null; }
   open<T extends Screen>(s: T, o: { replace?: boolean } = {}): T {
     const prev = this.top; if (prev) prev.root.hidden = true; if (o.replace && prev) this.drop(prev);
-    this.stack.push(s); s.mount(this.layer); this.input.menuMode = !s.passive; this.input.releaseAll(); s.scopeOff = this.nav.push(s.root); if (!s.passive) requestAnimationFrame(() => { if (this.top === s && !s.root.contains(document.activeElement)) { this.nav.focusFirst(); } }); return s;
+    this.stack.push(s); s.mount(this.layer); this.cover(); this.input.menuMode = !s.passive; this.input.releaseAll(); s.scopeOff = this.nav.push(s.root); if (!s.passive) requestAnimationFrame(() => { if (this.top === s && !s.root.contains(document.activeElement)) { this.nav.focusFirst(); } }); return s;
   }
   private drop(s: Screen): void { const i = this.stack.indexOf(s); if (i >= 0) this.stack.splice(i, 1); s.scopeOff?.(); s.dispose(); }
   close(s: Screen | null = this.top): void {
     if (!s) return; const was = this.top === s; this.drop(s); const t = this.top; if (was && t) { t.root.hidden = false; t.onReturn(); requestAnimationFrame(() => t.refocus()); }
-    this.input.menuMode = !!t && !t.passive; this.input.releaseAll();
+    this.cover(); this.input.menuMode = !!t && !t.passive; this.input.releaseAll();
   }
-  closeAll(): void { while (this.stack.length) this.drop(this.top!); this.input.menuMode = false; this.input.releaseAll(); }
+  /** the HUD's slips, hints and announcements wait while a page is up */
+  private cover(): void { const on = this.stack.length > 0; this.root.classList.toggle('v-covered', on); if (this.hud) this.hud.covered = on; }
+  closeAll(): void { while (this.stack.length) this.drop(this.top!); this.cover(); this.input.menuMode = false; this.input.releaseAll(); }
   back(): void { const t = this.top; if (t && !t.onBack()) this.nav.back(); }
 
   // ---- app-facing shortcuts ----------------------------------------------------------------------------------------
-  startHud(o: Omit<HudOptions, 'input' | 'store'>): Hud { this.stopHud(); this.hud = new Hud({ input: this.input, store: this.store, ...o }); this.hud.mount(this.root); this.root.append(this.layer); return this.hud; }
+  startHud(o: Omit<HudOptions, 'input' | 'store'>): Hud { this.stopHud(); this.hud = new Hud({ input: this.input, store: this.store, ...o }); this.hud.mount(this.root); this.root.append(this.layer); this.cover(); return this.hud; }
   stopHud(): void { this.hud?.dispose(); this.hud = null; }
   loading(o: { levelId?: LevelId; def?: LevelDef } = {}): LoadingScreen { return this.open(new LoadingScreen(this, o)); }
   pause(o: PauseOptions): PauseScreen { return this.open(new PauseScreen(this, o)); }

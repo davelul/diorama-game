@@ -3,7 +3,7 @@
  *
  * Per frame:  input.update(dt)  →  input.move(slot, camYawDeg) / held() / pressed()  →  render.
  * Handlers pushed with `push()` see actions first (top of the stack wins) and may consume them, which is how
- * the radial menu, the draft and modal screens borrow the controls without the game noticing.
+ * the radial menu and the draft borrow the controls without the game noticing. In menuMode presses go to `onNav` alone.
  */
 import { DEG } from './math';
 
@@ -52,7 +52,7 @@ export const DEFAULT_BINDS: Record<Scheme, Binds> = {
 };
 /** Standard gamepad mapping: 0 A/✕ · 1 B/○ · 2 X/□ · 3 Y/△ · 4 LB · 5 RB · 6 LT · 7 RT · 8 Back · 9 Start · 12–15 d-pad. */
 const PAD: Partial<Record<Action, number[]>> = {
-  interact: [0], dash: [1, 7], q: [2], r: [3], ready: [12], next: [5], prev: [4], cancel: [1], pause: [9], sell: [14], ping: [6], speed: [13], confirm: [0],
+  interact: [0], cancel: [1], dash: [1, 7], q: [2], r: [3], ready: [12], next: [5], prev: [4], pause: [9], sell: [14], ping: [6], speed: [13], confirm: [0],
 };
 const KEY_NAMES: Record<string, string> = {
   Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlRight: 'Ctrl', ControlLeft: 'Ctrl', Enter: 'Enter', NumpadEnter: 'Enter', Escape: 'Esc', Tab: 'Tab', Backspace: '⌫', Delete: 'Del',
@@ -84,12 +84,13 @@ interface Slot {
   goal: { x: number; z: number } | null;
 }
 const mkSlot = (device: Device): Slot => ({ device, last: 'kbm', padIndex: -1, held: new Set(), pressed: new Set(), released: new Set(), virt: new Set(), ax: 0, ay: 0, rx: 0, ry: 0, goal: null });
-interface Pulse { slot: number; action: Action; down: boolean; repeat: boolean }
+/** `press` numbers the physical press: one key may mean several actions (Esc = cancel + pause), but it only ever does one thing */
+interface Pulse { slot: number; action: Action; down: boolean; repeat: boolean; press?: number }
 
 export class InputManager {
   slots: (Slot | null)[] = [mkSlot({ kind: 'auto' }), null, null, null];
   binds: Record<Scheme, Binds> = structuredClone(DEFAULT_BINDS);
-  /** While true, gameplay reads nothing; only handlers and `onNav` receive input. Set by the UI for modal screens. */
+  /** While true, gameplay and handlers get no presses (releases still arrive); `onNav` does. Set by the UI while a page is open. */
   menuMode = false;
   /** Floating touch stick, for the overlay to draw (CSS px). */
   readonly stick = { active: false, id: -1, ox: 0, oy: 0, x: 0, y: 0, r: 56 };
@@ -102,7 +103,7 @@ export class InputManager {
   onTap: ((x: number, y: number, kind: 'mouse' | 'touch') => void) | null = null;
   /** Mouse moved over the stage. */
   onHover: ((x: number, y: number) => void) | null = null;
-  /** Menu navigation: direction, confirm, back, tabs. Fired only in menuMode and when no handler consumed it. */
+  /** Menu navigation: direction, confirm, back, tabs. Fired only in menuMode. */
   onNav: ((n: 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'tabNext' | 'tabPrev' | 'pause', slot: number) => void) | null = null;
   /** An unassigned device asked to join (pad: Start/A, keyboard right half: Enter). Return true to accept; then call `assign`. */
   onJoin: ((d: Device) => void) | null = null;
@@ -111,7 +112,7 @@ export class InputManager {
   readonly pointer = { x: 0, y: 0, down: false, over: false };
 
   private keys = new Set<string>();
-  private queue: Pulse[] = [];
+  private queue: Pulse[] = []; private presses = 0; private spent = -1;
   private handlers: ActionHandler[] = [];
   private cam = { yaw: 0, zoom: 0 };
   private padPrev = new Map<number, boolean[]>();
@@ -217,13 +218,16 @@ export class InputManager {
   private dispatch(p: Pulse): void {
     const s = this.slots[p.slot]; if (!s) return;
     if (!p.down) { s.held.delete(p.action); s.released.add(p.action); }
-    for (let i = this.handlers.length - 1; i >= 0; i--) if (this.handlers[i](p.slot, p.action, p.down, p.repeat)) return;
+    // the first action of a press that has an effect uses the press up: Esc closes the sign and does not hang it up again
+    if (p.down && p.press !== undefined && p.press === this.spent) return; const was = this.menuMode, spend = (): void => { if (p.down && p.press !== undefined) this.spent = p.press; };
+    if (!was || !p.down) for (let i = this.handlers.length - 1; i >= 0; i--) if (this.handlers[i](p.slot, p.action, p.down, p.repeat)) { spend(); return; }
+    if (this.menuMode !== was) { spend(); return; }
     if (!p.down) return;
     if (this.menuMode) {
       if (!this.onNav) return;
       const a = p.action;
       if (a === 'up' || a === 'down' || a === 'left' || a === 'right') this.onNav(a, p.slot);
-      else if (!p.repeat) { if (a === 'confirm') this.onNav('confirm', p.slot); else if (a === 'cancel') this.onNav('back', p.slot); else if (a === 'next') this.onNav('tabNext', p.slot); else if (a === 'prev') this.onNav('tabPrev', p.slot); else if (a === 'pause' && s.last === 'pad') this.onNav('pause', p.slot); }
+      else if (!p.repeat) { if (a === 'confirm' || a === 'cancel' || a === 'next' || a === 'prev' || a === 'pause') spend(); if (a === 'confirm') this.onNav('confirm', p.slot); else if (a === 'cancel') this.onNav('back', p.slot); else if (a === 'next') this.onNav('tabNext', p.slot); else if (a === 'prev') this.onNav('tabPrev', p.slot); else if (a === 'pause') this.onNav('pause', p.slot); }
       return;
     }
     if (!p.repeat) { s.held.add(p.action); s.pressed.add(p.action); } else s.held.add(p.action);
@@ -236,14 +240,14 @@ export class InputManager {
     if (typing) return;
     if (e.ctrlKey && e.code !== 'ControlRight' || e.metaKey || e.altKey) return;
     if (this.capture && down) { e.preventDefault(); const c = this.capture; this.capture = null; c(e.code === 'Escape' ? '' : e.code); return; }
-    let used = false;
+    let used = false; const press = ++this.presses;
     this.slots.forEach((s, slot) => {
       if (!s || s.device.kind === 'pad') return;
       const b = this.binds[this.schemeOf(s)];
       for (const k in b) {
         const a = k as Action; if (!b[a].includes(e.code)) continue; used = true;
         const act: Action = a === 'next' && e.shiftKey && e.code === 'Tab' ? 'prev' : a;
-        if (down) { this.setLast(slot, 'kbm'); this.queue.push({ slot, action: act, down: true, repeat: e.repeat }); }
+        if (down) { this.setLast(slot, 'kbm'); this.queue.push({ slot, action: act, down: true, repeat: e.repeat, press }); }
         else if (!b[a].some((c) => c !== e.code && this.keys.has(c))) this.queue.push({ slot, action: act, down: false, repeat: false });
       }
     });
@@ -263,7 +267,8 @@ export class InputManager {
       if (lx || ly || rx || ry || now.some(Boolean)) { s.padIndex = g.index; this.setLast(slot, 'pad'); }
       if (this.onJoin && s.device.kind === 'auto' && now[9] && !prev[9]) this.onJoin({ kind: 'pad', index: g.index });
       s.ax += lx; s.ay -= ly; s.rx = rx; s.ry = ry; if (!this.menuMode && !this.camLock) { this.cam.yaw += rx * 110 * dt; this.cam.zoom += ry * 0.9 * dt; }
-      for (const k in PAD) { const a = k as Action; for (const b of PAD[a]!) { if (now[b] && !prev[b]) this.queue.push({ slot, action: a, down: true, repeat: false }); else if (!now[b] && prev[b]) this.queue.push({ slot, action: a, down: false, repeat: false }); } }
+      const base = (this.presses += 20) - 20;   // one press number per button
+      for (const k in PAD) { const a = k as Action; for (const b of PAD[a]!) { if (now[b] && !prev[b]) this.queue.push({ slot, action: a, down: true, repeat: false, press: base + b }); else if (!now[b] && prev[b]) this.queue.push({ slot, action: a, down: false, repeat: false }); } }
       if (this.menuMode) {
         // d-pad and stick as repeating navigation
         const n = this.padNav.get(g.index) ?? { x: 0, y: 0, t: 0 }; let x = (now[15] ? 1 : 0) - (now[14] ? 1 : 0), y = (now[13] ? 1 : 0) - (now[12] ? 1 : 0);

@@ -70,6 +70,7 @@ export class Hud extends View {
   }
   protected onDispose(): void { this.off.forEach((f) => f()); for (const p of this.players) p.menu.dispose(); for (const v of [this.draft, this.dial, this.ann, this.slips, this.edges, this.hints, this.touch, ...this.clusters, ...this.mates.values()]) v?.dispose(); }
 
+  /** a page lies over the run: cards wait, their clocks stand still */ covered = false;
   /** MoveInput.pour for local player i. */
   pour(i: number): boolean { return !!this.players[i]?.menu.pour; }
   /** A click/tap landed on this plot in the world. Returns true when it opened or paid something. */
@@ -136,7 +137,7 @@ export class Hud extends View {
     if (this.bossId) { const b = s.enemies.find((e) => e.id === this.bossId); if (b) setVar(this.bossBox, '--hp', q(b.hp / b.maxHp, 400)); }
     for (const p of this.players) { p.menu.update(s, dt); this.mechTag(p, s); }
     this.draft.update(s, dt); setClass(this.root, 'drafting', this.draft.root.hidden === false);
-    this.edges.update(s, dt, s.time - this.lampT < 2.6 && s.phase === 'wave'); this.ann.update(dt); this.slips.update(dt); this.hints.update(s, dt); this.revive(s);
+    this.edges.update(s, dt, s.time - this.lampT < 2.6 && s.phase === 'wave'); const k2 = this.covered ? 0 : dt; this.ann.update(k2); this.slips.update(k2); if (!this.covered) this.hints.update(s, dt); this.revive(s);
     setClass(this.speedB, 'on', s.speed >= 2); setHidden(this.net, !o.online || !net || (!net.reconnecting && net.ping < 140)); if (net && o.online) { setText(this.net, net.reconnecting ? t(S.hud.connecting) : t(S.hud.ping, { n: Math.round(net.ping) })); setClass(this.net, 'bad', !!net.reconnecting); }
     void this.warn; void this.downs; void this.flown;
   }

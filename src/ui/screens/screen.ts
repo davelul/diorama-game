@@ -19,7 +19,7 @@ export abstract class Screen extends View {
   refocus(): void { if (this.last && this.root.contains(this.last)) this.last.focus({ preventScroll: true }); else this.ui.nav.focusFirst(); }
   close(): void { this.ui.close(this); }
   /** Rebuilding keeps the focus on the control with the same data-k. */
-  protected remember<T>(f: () => T): T { const k = (document.activeElement as HTMLElement | null)?.closest?.<HTMLElement>('[data-k]')?.dataset.k; const inside = this.root.contains(document.activeElement); const r = f(); if (inside && k) this.root.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }); return r; }
+  protected remember<T>(f: () => T): T { const k = (document.activeElement as HTMLElement | null)?.closest?.<HTMLElement>('[data-k]')?.dataset.k; const inside = this.root.contains(document.activeElement); const r = f(); if (inside && k) this.root.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }); if (inside && !this.root.contains(document.activeElement)) this.ui.nav.focusFirst(); return r; }
   override rebuild(): void { this.remember(() => super.rebuild()); }
 }
 /** Round brass back button + engraved title, used by every full page. */

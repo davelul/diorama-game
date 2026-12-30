@@ -41,13 +41,13 @@ export function installTextures(): Promise<void> {
     const wood = paint(512, 256, (x, y) => { const warp = wa(x / 128, y / 10.667) * 14; const ring = 0.5 + 0.5 * Math.sin((y + warp) * 0.196 + wa(x / 128, y / 10.667) * 5); const g = wb(x / 64, (y + warp * 0.3) / 2) * 0.55 + wc(x / 16, y) * 0.45; const n = ring * 0.42 + g * 0.58; const c = n < 0.55 ? mix(w0, w1, n / 0.55) : mix(w1, w2, (n - 0.55) / 0.45); return c; }, (c) => {
       for (let i = 0; i < 420; i++) { c.strokeStyle = `rgba(18,9,4,${r.range(0.12, 0.4)})`; c.lineWidth = r.range(0.4, 0.9); const x = r.range(0, 500), y = r.range(0, 256), l = r.range(3, 16); c.beginPath(); c.moveTo(x, y); c.lineTo(x + l, y + r.range(-0.4, 0.4)); c.stroke(); }
     });
-    // pegboard: painted hardboard with drilled holes on a 32 px grid
-    const ga = lattice(r, 16, 16), gb = lattice(r, 128, 128); const g0 = hex('#27453d'), g1 = hex('#315449');
+    // pegboard: bare hardboard with drilled holes on a 32 px grid
+    const ga = lattice(r, 16, 16), gb = lattice(r, 128, 128); const g0 = hex('#86663f'), g1 = hex('#a37f53');
     const peg = paint(128, 128, (x, y) => mix(g0, g1, ga(x / 8, y / 8) * 0.55 + gb(x, y) * 0.45), (c) => {
-      for (let y = 16; y < 128; y += 32) for (let x = 16; x < 128; x += 32) { const g = c.createRadialGradient(x, y - 0.6, 1, x, y, 3.6); g.addColorStop(0, '#060c0a'); g.addColorStop(0.75, '#0a1512'); g.addColorStop(1, 'rgba(10,21,18,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, 3.8, 0, 7); c.fill(); c.strokeStyle = 'rgba(190,225,208,.16)'; c.lineWidth = 0.8; c.beginPath(); c.arc(x, y + 0.5, 3.4, 0.4, 2.7); c.stroke(); }
+      for (let y = 16; y < 128; y += 32) for (let x = 16; x < 128; x += 32) { const g = c.createRadialGradient(x, y - 0.6, 1, x, y, 3.6); g.addColorStop(0, '#1d1006'); g.addColorStop(0.75, '#2c1a0b'); g.addColorStop(1, 'rgba(44,26,11,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, 3.8, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,236,204,.4)'; c.lineWidth = 0.8; c.beginPath(); c.arc(x, y + 0.5, 3.4, 0.4, 2.7); c.stroke(); }
     });
     // linen dust cloth: plain weave
-    const la = lattice(r, 8, 8), lb = lattice(r, 64, 64); const l0 = hex('#b9b2a0'), l1 = hex('#ddd6c4');
+    const la = lattice(r, 8, 8), lb = lattice(r, 64, 64); const l0 = hex('#c4b698'), l1 = hex('#ece1c8');
     const linen = paint(128, 128, (x, y) => { const v = (Math.sin(x * Math.PI / 2) * 0.5 + 0.5) * ((y >> 1) & 1 ? 0.7 : 0.3) + (Math.sin(y * Math.PI / 2) * 0.5 + 0.5) * ((x >> 1) & 1 ? 0.3 : 0.7); return mix(l0, l1, v * 0.42 + la(x / 16, y / 16) * 0.33 + lb(x / 2, y / 2) * 0.25); });
     // enamel: almost flat, orange-peel sheen
     const ea = lattice(r, 24, 24), eb = lattice(r, 64, 64); const e0 = hex('#14302a'), e1 = hex('#1a3a33');

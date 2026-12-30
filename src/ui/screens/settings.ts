@@ -38,7 +38,7 @@ export class SettingsScreen extends Screen {
     if (this.tab === 'controls') body = this.controls();
     if (this.tab === 'save') body = this.records();
     const tabs = h('nav.tabs', { role: 'tablist' }, TABS.map(([id, ic]) => h('button.menuitem', { role: 'tab', 'aria-selected': String(id === this.tab), 'data-k': 'tab' + id, 'data-auto': id === this.tab, 'data-snd': 'switch', on: { click: () => { this.tab = id; this.note = ''; this.rebuild(); } } }, h('span', { html: icon(ic) }), h('span', null, t(T.tabs[id])))));
-    this.root.append(headRow(t(T.title), () => this.close()), h('div.plate.fusebox', null, h('i.scr'), h('i.scr'), h('i.scr'), h('i.scr'), tabs, h('div.scroll.sbody', { role: 'tabpanel', class: 't-' + this.tab }, body)));
+    this.root.append(headRow(t(T.title), () => this.close()), h('div.plate.fusebox', null, h('i.scr'), h('i.scr'), h('i.scr'), h('i.scr'), tabs, h('div.scroll.sbody.cue', { role: 'tabpanel', class: 't-' + this.tab }, body)));
   }
   /** Rescaling while dragging would pull the slider from under the pointer, so it waits for the hand to rest. */
   private scaleT = 0; private lazyScale(v: number): void { clearTimeout(this.scaleT); this.scaleT = window.setTimeout(() => this.set('uiScale', v), 350); }

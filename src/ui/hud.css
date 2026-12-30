@@ -135,6 +135,8 @@
 .plotui { position: absolute; inset: 0; }
 .v-ui .plottag { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .5rem; min-height: 2.25rem; padding: .1875rem .75rem .1875rem .375rem; border-radius: .4375rem; white-space: nowrap; overflow: visible; will-change: transform; }
 .plottag::after { content: ''; position: absolute; left: 50%; bottom: -.4375rem; width: .625rem; height: .625rem; margin-left: -.3125rem; rotate: 45deg; background: #17352e; border: .125rem solid #a98238; border-width: 0 .125rem .125rem 0; }
+.plottag :is(.kb, .how):empty { display: none; } .plottag .how { z-index: 1; font-weight: 640; font-size: var(--fs-s); color: #ffe39a; } .plottag.pouring .how { color: #fff6dc; } .plottag.nudge { animation: v-nudge .5s var(--settle); } @keyframes v-nudge { 20% { margin-top: -.75rem; } 45% { margin-top: 0; } 65% { margin-top: -.375rem; } }
+.v-covered .hud :is(.slips, .hints, .announce) { visibility: hidden; }
 .plottag .kb:empty { display: none; } .plottag .tt { display: flex; align-items: baseline; gap: .5rem; padding-left: .25rem; z-index: 1; } .plottag b { font: 660 1rem/1.2 var(--clar); } .plottag .num { font-size: 1.0625rem; color: #ffe39a; } .plottag .kb { z-index: 1; }
 .plottag.poor .num { color: #ff9f88; }
 .fillbar { position: absolute; inset: .0625rem; border-radius: .3125rem; background: linear-gradient(180deg, rgba(255, 226, 150, .62), rgba(201, 150, 50, .62)); clip-path: inset(0 calc(100% - 100% * var(--f, 0)) 0 0); }

@@ -17,14 +17,15 @@ export class PhotoScreen extends Screen {
   protected build(): void {
     const P = S.photo; const ctl = (k: keyof PhotoParams, ic: UiIcon, l: string, min: number, max: number, step: number, fmt: (v: number) => string): HTMLElement => h('div.pctl', null, h('span', { html: icon(ic) }), h('span.pl', null, l), slider({ label: l, value: this.p[k], min, max, step, fmt, on: (v) => { this.p[k] = v; this.o.onChange({ ...this.p }); } }));
     const clock = (v: number): string => { const m = Math.round((6 + v * 24) * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor((m % 60) / 15) * 15).padStart(2, '0')}`; };
-    this.note = h('p.pnote', { role: 'status' }, t(P.help));
+    this.note = h('p.pnote', { role: 'status' }, t(this.help));
     this.panel = h('div.plate.camera', null, h('div.pgrid', null, ctl('day', 'sun', t(P.day), 0, 1, 0.01, clock), ctl('aperture', 'aperture', t(P.aperture), 0, 1, 0.01, (v) => `f/${(16 * Math.pow(1.4 / 16, v)).toFixed(1)}`), ctl('focus', 'focus', t(P.focus), 0, 1, 0.005, (v) => `${Math.round(v * 100)}`), ctl('fov', 'lens', t(P.fov), 12, 70, 1, (v) => `${Math.round(12 / Math.tan((v * Math.PI) / 360))} mm`)),
-      h('div.pside', null, h('div.prow', null, h('span', null, t(P.frame)), toggle({ label: t(P.frame), value: this.label, on: (v) => { this.label = v; } })), button(t(P.save), { kind: 'brass', icon: 'camera', auto: true, on: () => void this.shoot() }), h('div.prow', null, button(null, { icon: 'reroll', title: t(P.reset), size: 'small', on: () => { this.p = { ...this.first }; this.o.onChange({ ...this.p }); this.rebuild(); } }), button(null, { icon: 'eye', title: t(P.hide), size: 'small', on: () => this.hide(true) }), button(t(P.exit), { back: true, size: 'small', on: () => this.leave() }))));
+      h('div.pside', null, h('div.prow.pframe', null, h('span', null, t(P.frame)), toggle({ label: t(P.frame), value: this.label, on: (v) => { this.label = v; } })), button(t(P.save), { kind: 'brass', icon: 'camera', auto: true, on: () => void this.shoot() }), h('div.prow', null, button(null, { icon: 'reroll', title: t(P.reset), size: 'small', on: () => { this.p = { ...this.first }; this.o.onChange({ ...this.p }); this.rebuild(); } }), button(null, { icon: 'eye', title: t(P.hide), size: 'small', on: () => this.hide(true) }), button(t(P.exit), { back: true, size: 'small', on: () => this.leave() }))));
     this.root.append(this.note, this.panel); setHidden(this.panel, this.bare);
   }
+  private get help() { return this.ui.input.slots[0]?.last === 'touch' ? S.photo.helpTouch : S.photo.help; }
   private leave(): void { this.close(); this.o.onExit(); }
   private hide(v: boolean): void {
-    this.bare = v; this.panel.hidden = v; this.note.textContent = t(v ? S.photo.hidden : S.photo.help); this.note.classList.toggle('brief', v); this.tapOff?.(); this.tapOff = null; if (!v) return;
+    this.bare = v; this.panel.hidden = v; this.note.textContent = t(v ? S.photo.hidden : this.help); this.note.classList.toggle('brief', v); this.tapOff?.(); this.tapOff = null; if (!v) return;
     const show = (): void => this.hide(false); const at = performance.now(); let x = 0, y = 0; const dn = (e: PointerEvent): void => { x = e.clientX; y = e.clientY; }; const up = (e: PointerEvent): void => { if (performance.now() - at > 300 && Math.hypot(e.clientX - x, e.clientY - y) < 6) show(); };
     addEventListener('pointerdown', dn, true); addEventListener('pointerup', up, true); addEventListener('keydown', show, true); this.tapOff = () => { removeEventListener('pointerdown', dn, true); removeEventListener('pointerup', up, true); removeEventListener('keydown', show, true); };
   }

@@ -11,6 +11,7 @@ import { UI_ICONS, heroIcon, icon, towerIcon } from '@/ui/icons';
 import { pestArt } from '@/ui/pests-art';
 import { THING_KEYS, thingIcon } from '@/ui/icons-things';
 import { FakeLobby, fakeEnemy, fakeState, fakeTower } from '@/ui/fake';
+import { levelInfo } from '@/ui/levels-info';
 import { DrawerScreen } from '@/ui/screens/drawer';
 import { BenchScreen } from '@/ui/screens/bench';
 import { BadgesScreen } from '@/ui/screens/badges';
@@ -46,7 +47,7 @@ export function uiDev(root: HTMLElement, stage: HTMLElement, first: URLSearchPar
   function hud(p: URLSearchParams, screen: string, np: number, couch: number): void {
     const s = fakeState(def, Math.max(np, couch)); s.heroes[0].charms = ['waxstring', 'waxstring', 'brasstip', 'baton', 'thorncoat', 'papercrane', 'coldthread']; let after: (() => void) | null = null;
     if (couch > 1) { input.assign(0, { kind: 'kb', scheme: 'left' }); input.assign(1, { kind: 'kb', scheme: 'right' }); s.heroes[1].charms = ['sock', 'hardwood', 'echo']; }
-    const view = face.startHud({ def, localSlots: Array.from({ length: couch }, (_, i) => i), project, send: (_s, cmd) => console.log('[v] cmd', JSON.stringify(cmd)), onPreview: nop, onPause: nop, online: np > couch });
+    const view = face.startHud({ def, localSlots: Array.from({ length: couch }, (_, i) => i), project, send: (_s, cmd) => console.log('[v] cmd', JSON.stringify(cmd)), onPreview: nop, onPause: () => { face.pause({ state: s, localSlots: [0], online: false, isHost: true, onResume: nop, onRestart: nop, onQuit: nop, onPhoto: nop }); }, online: np > couch });
     const plot = Number(p.get('plot') ?? 5); if (p.has('gold')) s.gold = Number(p.get('gold'));
     if (screen === 'hud') { s.heroes[0].nearPlot = p.has('near') ? plot : -1; if (np > 1) s.ready[1] = true; }
     if (screen === 'wave' || screen === 'boss' || screen === 'touch') { s.phase = 'wave'; s.heroes[0].qCd = 6.2; s.heroes[0].dashCd = 0.9; s.heroes[0].rCharge = 1; if (np > 2) { s.heroes[2].state = 'down'; s.heroes[2].downT = 12; } after = () => { view.event({ e: 'wave', wave: 4, boss: null }); view.event({ e: 'spawn', id: 1, type: 'pillbug', x: 0, z: 0 }); }; }
@@ -59,7 +60,7 @@ export function uiDev(root: HTMLElement, stage: HTMLElement, first: URLSearchPar
     if (p.has('progress')) store.update((d) => { d.name = 'Ada'; d.lastLevel = 'stave'; const r = (a: number, b: number, c: number, w = 0) => ({ stars: { calm: a, proper: b, infestation: c }, endlessWave: w, endlessScore: 0, best: 12400 }); d.profile.levels = { cove: r(3, 3, 1, 19), mill: r(3, 2, 0, 14), stave: r(0, 1, 0) }; d.profile.perks = ['yew1', 'varnish1', 'purse1']; d.profile.achievements = ['firstlight', 'untouched', 'shelf1']; (Object.keys(ENEMIES) as (keyof typeof ENEMIES)[]).slice(0, 11).forEach((e, i) => { d.profile.kills[e] = i % 3 === 2 ? 4 : 900; }); });
     const flow = new MenuFlow(face, { lobby: new FakeLobby(), startRun: (r) => console.log('[v] start', JSON.stringify(r)), ...(p.has('live') ? { portrait: nop } : {}) }); const st = fakeState(def, Math.max(np, couch)); st.wave = 12; st.stars = Number(p.get('stars') ?? 3); st.score = 18240; st.levelId = 'cove'; st.towers = [fakeTower(def, 0, 'watch', 4, 'a'), fakeTower(def, 1, 'watch', 4, 'a'), fakeTower(def, 3, 'globe', 2)]; st.stats.byType = { beetle: 80, silverfish: 60 };
     st.heroes.forEach((x, i) => { x.kills = 120 - i * 31; x.damage = 8420 - i * 1900; x.coins = 640 - i * 80; x.revives = i; x.charms = ['waxstring', 'waxstring', 'brasstip', 'baton', 'papercrane']; }); const local = Array.from({ length: couch }, (_, i) => i); tick = () => {};
-    const end = (): Parameters<UI['result']>[0] => ({ state: st, def: { ...def, id: 'cove' }, localSlots: local, online: np > 1, isHost: !p.has('guest'), onNext: nop, onRetry: nop, onCabinet: nop, onEndless: nop, onPhoto: nop });
+    const end = (): Parameters<UI['result']>[0] => ({ state: st, def: { ...def, id: 'cove', name: levelInfo('cove').name }, localSlots: local, online: np > 1, isHost: !p.has('guest'), onNext: nop, onRetry: nop, onCabinet: nop, onEndless: nop, onPhoto: nop });
     switch (screen) {
       case 'menu': flow.menu(); break;
       case 'cabinet': flow.menu(); if (p.get('pick')) flow.levelId = p.get('pick') as LevelId; face.open(new CabinetScreen(flow)); break;

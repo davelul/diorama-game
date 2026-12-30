@@ -24,6 +24,8 @@ export interface LobbyState {
   levelId: LevelId; difficulty: Difficulty; mode: GameMode;
   /** set by the net layer once start() has been broadcast; the app then builds a Session */
   starting?: boolean;
+  /** guest: the connection broke and the net layer is trying to get back in */ reconnecting?: boolean;
+  /** host: false while nobody new can find the room */ reachable?: boolean;
 }
 export interface LobbyApi {
   readonly state: LobbyState;

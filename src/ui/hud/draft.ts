@@ -20,7 +20,7 @@ export class DraftView extends View {
   }
   private handle(slot: number, a: string, down: boolean, rep: boolean): boolean {
     if (!this.shown) return false; const p = this.pl.find((x) => x.inSlot === slot); if (!p) return false;
-    if (a === 'pause') return false; if (!down) return a === 'interact' || a === 'confirm'; if (p.picked) return a !== 'cancel';
+    if (a === 'pause' || a === 'cancel') return false; if (!down) return a === 'interact' || a === 'confirm'; if (p.picked) return a !== 'cancel';
     if (a === 'left' || a === 'prev') this.hi(p, p.hi - 1); else if (a === 'right' || a === 'next') this.hi(p, p.hi + 1);
     else if (this.pl.length > 1 && a === 'up') this.hi(p, p.hi - 1); else if (this.pl.length > 1 && a === 'down') this.hi(p, p.hi + 1);
     else if ((a === 'interact' || a === 'confirm') && !rep) { if (this.grace <= 0) this.pick(p, p.hi); } else if (a === 'r' && !rep) this.reroll(p);

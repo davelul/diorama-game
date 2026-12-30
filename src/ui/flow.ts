@@ -18,6 +18,7 @@ export interface RunRequest { setup: RunSetup; /** hero slots on this machine; i
 export interface FlowOptions {
   lobby: LobbyApi | null;
   startRun(r: RunRequest): void;
+  /** a room this window was in a moment ago (reload, crash): offered as "Back to ABCDE" */ lastRoom?(): string | null;
   /** which diorama to show (blurred, slowly turning) behind the glass, if the app can */ backdrop?(id: LevelId, view: 'menu' | 'cabinet' | 'hero'): void;
   /** draw this figure inside the rectangle (CSS px), or stop drawing with null */ portrait?(hero: HeroId | null, rect: DOMRect | null, color: number): void;
 }

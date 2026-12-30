@@ -20,7 +20,7 @@ const STD = TOWER_IDS.filter((x) => x !== 'pins');
 const HOLD = 0.2, SELL = 0.65;
 
 export class PlotMenu extends View {
-  private tag!: HTMLButtonElement; private tagKey!: HTMLElement; private tagTitle!: HTMLElement; private tagSub!: HTMLElement; private ring!: HTMLElement; private items: Item[] = []; private info!: HTMLElement; private info2!: HTMLElement;
+  private tag!: HTMLButtonElement; private tagKey!: HTMLElement; private tagHow!: HTMLElement; private tagTitle!: HTMLElement; private tagSub!: HTMLElement; private ring!: HTMLElement; private items: Item[] = []; private info!: HTMLElement; private info2!: HTMLElement;
   private hi = -1; private plot = -1; private openPlot = -1; private sig = ''; private s: GameState | null = null;
   private heldT = -1; private mustRelease = false; private sellT = 0; private level = 0; private off: () => void; private compact = false; private busy = false;
   constructor(private o: { input: InputManager; inSlot: number; slot: number; def: LevelDef; send(c: Command): void; project(x: number, y: number, z: number): Projected; onPreview(p: PlotPreview | null): void; payAtOnce(): boolean }) {
@@ -32,8 +32,8 @@ export class PlotMenu extends View {
   protected onDispose(): void { this.off(); this.close(); }
 
   protected build(): void {
-    this.tagKey = h('span.kb'); this.tagTitle = h('b'); this.tagSub = h('span.num');
-    this.tag = h<HTMLButtonElement>('button.plottag.plate', { tabindex: -1, on: { pointerdown: (e: PointerEvent) => { e.preventDefault(); this.tag.setPointerCapture(e.pointerId); this.handle('interact', true, false); }, pointerup: () => this.handle('interact', false, false), pointercancel: () => this.handle('interact', false, false) } }, h('i.fillbar'), this.tagKey, h('span.tt', null, this.tagTitle, this.tagSub));
+    this.tagKey = h('span.kb'); this.tagHow = h('span.how'); this.tagTitle = h('b'); this.tagSub = h('span.num');
+    this.tag = h<HTMLButtonElement>('button.plottag.plate', { tabindex: -1, on: { pointerdown: (e: PointerEvent) => { e.preventDefault(); this.tag.setPointerCapture(e.pointerId); this.handle('interact', true, false); }, pointerup: () => this.handle('interact', false, false), pointercancel: () => this.handle('interact', false, false) } }, h('i.fillbar'), this.tagHow, this.tagKey, h('span.tt', null, this.tagTitle, this.tagSub));
     this.ring = h('div.radial', { role: 'menu' }); this.info = h('div.rinfo.paper'); this.info2 = h('div.rinfo.paper.other'); this.root.append(this.tag, this.ring, this.info, this.info2); this.ring.hidden = this.info.hidden = this.info2.hidden = true; this.sig = ''; this.openPlot = -1;
   }
 
@@ -46,7 +46,7 @@ export class PlotMenu extends View {
       if (!down) return false;
       if (a === 'next' || a === 'prev') { this.move(a === 'next' ? 1 : -1); return true; }
       if (a === 'cancel') { this.close(); uiBus.sound('close'); return true; }
-      if (a === 'pause') return this.o.input.device(this.o.inSlot) === 'kbm';     // Esc closes the hoop, it does not also pause
+      if (a === 'pause') { this.close(); return false; }     // P and Start pause at once; Esc is 'cancel' first and only closes the hoop
       if (a === 'sell') { const i = this.items.findIndex((x) => x.kind === 'sell'); if (i >= 0) { this.setHi(i); return true; } return false; }
       const m = /^slot(\d+)$/.exec(a); if (m) { const it = this.items.findIndex((x) => x.key === Number(m[1])); if (it >= 0 && !rep) { this.setHi(it); this.press(); } return true; }
       return false;
@@ -75,7 +75,10 @@ export class PlotMenu extends View {
     if (once) { if (poor) { uiBus.sound('deny'); replay(it.el, 'nope'); replay(this.info, 'nope'); } if (it.kind === 'build') this.o.send(poor ? { t: 'select', plot, tower: it.tower } : { t: 'build', plot, tower: it.tower }); else this.o.send(poor ? { t: 'select', plot, tower: it.tower, branch: it.branch } : { t: 'upgrade', plot, branch: it.branch || undefined }); if (!poor) { uiBus.sound('coin'); this.close(); } return; }
     this.o.send({ t: 'select', plot, tower: it.tower, branch: it.branch || undefined }); uiBus.sound('press'); this.close(); this.plot = plot; this.heldT = HOLD; this.mustRelease = false; this.busy = true;
   }
-  private release(): void { this.heldT = -1; this.busy = false; this.sellT = 0; this.mustRelease = false; }
+  private release(): void {
+    if (this.busy && this.heldT < HOLD + 0.35 && !this.mustRelease) replay(this.tag, 'nudge');   // let go too soon: point at "Hold"
+    this.heldT = -1; this.busy = false; this.sellT = 0; this.mustRelease = false;
+  }
   /** From a click or tap on the plot itself in the world. */
   tapped(plot: number): boolean { if (plot !== this.plot) return false; if (this.open) { this.close(); return true; } if (this.canOpen()) { this.show(); return true; } this.pressClosed(); return true; }
 
@@ -156,6 +159,7 @@ export class PlotMenu extends View {
     if (tw && tw.disabledT > 0) { title = t(S.plot.jammed, { n: Math.ceil(tw.disabledT) }); }
     else if (want && !st!.up) title = t(TOWERS[want].name); else if (tw) title = want && st!.branch ? t(TOWERS[want][st!.branch].name) : tw.level < 3 ? t(S.plot.upgrade, { n: tw.level + 1 }) : tw.level === 3 ? t(S.plot.choose) : t(towerName(tw.type, tw.level, tw.branch)); else title = p.kind === 'path' ? t(TOWERS.pins.name) : t(S.plot.build);
     if (cost) sub = poured > 0 || this.busy ? `${Math.floor(poured)} / ${cost}` : String(cost);
+    setText(this.tagHow, cost && s.gold > 0 ? t(this.o.payAtOnce() ? S.plot.pay : S.plot.hold) : '');
     setText(this.tagTitle, title); setText(this.tagSub, sub); setClass(this.tag, 'poor', cost > 0 && s.gold < cost - poured); setClass(this.tag, 'pouring', this.busy); setVar(this.tag, '--f', q(cost ? poured / cost : 0, 200)); void towerDesc;
   }
 }
