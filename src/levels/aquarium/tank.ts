@@ -1,10 +1,11 @@
-/** The thing itself: a brass-framed glass tank from 1911, with a printed backdrop somebody taped to the outside of the back pane. */
+/** The thing itself: a brass-framed glass tank from 1911, with a painted panorama somebody taped to the outside of three of its panes. */
 import * as THREE from 'three';
 import { Batch, box, ball, cyl, lathe, mat, rrect, sweep } from '@/kit';
 import type { Geo, V2, V3 } from '@/kit/geo';
 import { patchMaterial, type Patch } from '@/render/patch';
 import { LAYER, U, setLayer } from '@/render/shared';
 import { damp, smooth } from '@/core/math';
+import { Rng } from '@/core/rng';
 import { TANK } from './deep';
 import { FRAME_Y, SURFACE_Y } from './land';
 
@@ -18,10 +19,29 @@ export const solidOf = (g: THREE.Object3D): THREE.Mesh | undefined => { let r: T
 
 const rail = (a: V3, b: V3, w = 0.7, h = 0.8): Geo => { const p: V2[] = [[w / 2 - 0.1, -h / 2], [w / 2, -h / 2 + 0.1], [w / 2, -0.12], [w / 2 + 0.09, -0.02], [w / 2 + 0.09, 0.1], [w / 2, 0.2], [w / 2, h / 2 - 0.1], [w / 2 - 0.1, h / 2], [-w / 2 + 0.1, h / 2], [-w / 2, h / 2 - 0.1], [-w / 2, 0.2], [-w / 2 - 0.09, 0.1], [-w / 2 - 0.09, -0.02], [-w / 2, -0.12], [-w / 2, -h / 2 + 0.1], [-w / 2 + 0.1, -h / 2]]; return sweep(p, [a, b], { caps: true, smooth: false }); };
 
+/** Cut-outs in three layers, one per colour channel: far hills of coral, a reef with fans and columns, tall weed in front. Painted once. */
+function panorama(): THREE.CanvasTexture {
+  const W = 3072, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!, r = new Rng('panorama'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.lineJoin = 'round';
+  // everything is drawn twice, one width apart, so the ends meet
+  const twice = (f: (x: number) => void, x: number): void => { f(x); f(x > W / 2 ? x - W : x + W); };
+  const layer = (col: string, paint: () => void): void => { const k = document.createElement('canvas'); k.width = W; k.height = H; const main = g; void main; const q = k.getContext('2d')!; q.lineCap = 'round'; q.lineJoin = 'round'; q.fillStyle = q.strokeStyle = col; L = q; paint(); g.drawImage(k, 0, 0); };
+  let L: CanvasRenderingContext2D = g; const Y = (v: number): number => H * (1 - v);
+  const blob = (x: number, y: number, rx: number, ry: number): void => { L.beginPath(); L.ellipse(x, Y(y), rx, ry, 0, 0, 7); L.fill(); };
+  const hills = (base: number, amp: number, n: number, ph: number): void => { L.beginPath(); L.moveTo(0, H); for (let i = 0; i <= 200; i++) { const t = i / 200, a = t * Math.PI * 2; L.lineTo(t * W, Y(base + amp * (0.6 * Math.sin(a * n + ph) + 0.4 * Math.sin(a * (n * 2 + 1) + ph * 2)))); } L.lineTo(W, H); L.fill(); };
+  const heads = (n: number, base: number, s: number): void => { for (let i = 0; i < n; i++) { const x = ((i + r.range(0.1, 0.9)) / n) * W, k = s * r.range(0.6, 1.3), m = r.int(3, 5); twice((X) => { for (let j = 0; j < m; j++) { const a = (j / (m - 1) - 0.5) * 2; blob(X + a * k * 0.9, base + (1 - a * a) * k * 0.0011, k * (0.62 - 0.18 * Math.abs(a)), k * 0.5); } }, x); } };
+  const fan = (x: number, y: number, h: number, sp: number): void => twice((X) => { const st = (px: number, py: number, a: number, l: number, w: number, d: number): void => { const ex = px + Math.sin(a) * l, ey = py - Math.cos(a) * l; L.lineWidth = w; L.beginPath(); L.moveTo(px, py); L.lineTo(ex, ey); L.stroke(); if (d) for (const k of [-1, 0, 1]) st(ex, ey, a + k * sp * (0.7 + 0.3 * d / 4), l * 0.78, w * 0.74, d - 1); }; st(X, Y(y), 0, h * 0.3, h * 0.085, 3); }, x);
+  const column = (x: number, y: number, h: number, w: number): void => twice((X) => { for (let k = 0; k < 3; k++) { const q = X + (k - 1) * w * 1.15, l = h * [0.7, 1, 0.55][k]; L.lineWidth = w; L.beginPath(); L.moveTo(q, Y(y)); L.lineTo(q + (k - 1) * w * 0.3, Y(y) - l); L.stroke(); } }, x);
+  const weed = (x: number, y: number, h: number, w: number): void => { const s = r.sign(), ph = r.next() * 6; twice((X) => { const p = (t: number): [number, number] => [X + Math.sin(t * 4.2 + ph) * h * 0.05 + s * t * t * h * 0.12, Y(y) - t * h]; for (let i = 0; i < 26; i++) { const t = i / 26, [a, b] = p(t), [c2, d] = p(t + 0.04), l = w * (1.25 - 0.75 * t), sd = i % 2 ? 1 : -1; L.lineWidth = w * 0.22; L.beginPath(); L.moveTo(a, b); L.lineTo(c2, d); L.stroke(); L.beginPath(); L.moveTo(a, b); L.quadraticCurveTo(a + sd * l * 0.9, b - l * 0.1, a + sd * l * 1.15, b - l * 0.95); L.quadraticCurveTo(a + sd * l * 0.2, b - l * 0.75, a, b); L.fill(); } }, x); };
+  layer('#f00', () => { hills(0.40, 0.055, 3, 0.7); heads(20, 0.42, 74); for (let i = 0; i < 7; i++) column(((i + r.range(0.2, 0.8)) / 7) * W, 0.42, r.range(80, 150), r.range(17, 26)); });
+  layer('#0f0', () => { hills(0.29, 0.045, 4, 2.1); heads(18, 0.29, 60); for (let i = 0; i < 12; i++) fan(((i + r.range(0.15, 0.85)) / 12) * W, 0.31, r.range(90, 170), r.range(0.36, 0.5)); for (let i = 0; i < 6; i++) column(((i + r.range(0.2, 0.8)) / 6) * W, 0.29, r.range(60, 110), r.range(15, 22)); });
+  layer('#00f', () => { hills(0.20, 0.03, 5, 4.0); for (let i = 0; i < 9; i++) { const x = ((i + r.range(0.2, 0.8)) / 9) * W, n = r.int(2, 4); for (let k = 0; k < n; k++) weed(x + (k - n / 2) * 34, 0.18, r.range(170, 360) * (k % 2 ? 0.75 : 1), r.range(15, 21)); } heads(12, 0.19, 50); });
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; return t;
+}
+
 export interface Tank { group: THREE.Group; update(dt: number, cam: THREE.Camera, night: number): void; dispose(): void }
 export function buildTank(baseY: number): Tank {
   const group = new THREE.Group(); group.name = 'tank'; const uFront = { value: 1 };
-  const b = new Batch({ seed: 'tank', ground: null, ao: 0, jitter: 0.02 }), f = new Batch({ seed: 'tankfront', ground: null, ao: 0, jitter: 0.02, castShadow: false });
+  const b = new Batch({ seed: 'tank', ground: null, ao: 0, jitter: 0.02, castShadow: false }), f = new Batch({ seed: 'tankfront', ground: null, ao: 0, jitter: 0.02, castShadow: false });
   const br = 'brass', top = FRAME_Y - 0.4;
   // the channel the panes stand in, bolted together at the corners
   const y0 = baseY + 0.42; b.add(rail([-X, y0, Z], [X, y0, Z], 0.62, 0.84), br); b.add(rail([-X, y0, -Z], [X, y0, -Z], 0.62, 0.84), br); b.add(rail([X, y0, Z], [X, y0, -Z], 0.62, 0.84), br); b.add(rail([-X, y0, Z], [-X, y0, -Z], 0.62, 0.84), br);
@@ -33,47 +53,34 @@ export function buildTank(baseY: number): Tank {
     for (const y of [0.3, H - 0.4]) { b.add(ball(0.09, 8), 'brass.polished', { at: [sx * 0.62, y, sz * 0.3] }); b.add(ball(0.09, 8), 'brass.polished', { at: [sx * 0.3, y, sz * 0.62] }); }
   });
   b.add(rail([-X, top, -Z], [X, top, -Z]), br); b.add(rail([X, top, Z], [X, top, -Z]), br); b.add(rail([-X, top, Z], [-X, top, -Z]), br); f.add(rail([-X + 0.4, top, Z], [X - 0.4, top, Z]), br);
-  // a little gallery along the back rail: the 1911 catalogue called this one the Neptune
-  for (let i = -13; i <= 13; i++) { const x = i * 2.15; b.add(cyl(0.07, 0.07, 0.7, 6), 'brass.polished', { at: [x, top + 0.4, -Z] }); b.add(ball(0.13, 8), 'brass.polished', { at: [x, top + 1.16, -Z] }); } b.add(box(56.2, 0.12, 0.14), br, { at: [0, top + 0.86, -Z] });
+  // the 1911 catalogue called this one the Neptune: a shell in the middle of the back rail, and that is that
+  b.at([0, top + 0.35, -Z], 0, () => { for (let k = -3; k <= 3; k++) b.add(ball(0.42, 14).scale(0.55, 2.0 - Math.abs(k) * 0.22, 0.42).move(0, 0.75, 0).rot(0, 0, -k * 0.36), k % 2 ? br : 'brass.polished', { at: [k * 0.16, 0, 0.02 * Math.abs(k)] }); b.add(box(2.6, 0.3, 0.7, { bevel: 0.08 }), br, { at: [0, 0.05, 0] }); });
   const back = b.build(), front = f.build(); group.add(back.group, front.group);
   const fm = solidOf(front.group)!; fm.material = kitWith({ key: 'tankfront', uniforms: { uFront }, fragPars: 'uniform float uFront;', fragColor: 'if (fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > uFront) discard;' }); fm.castShadow = false;
 
-  // ---- glass: seen for its edges, its reflections and its fingerprints
+  // ---- glass: two slanted strokes of light on every pane, and the line of the water behind it
   const glass = new THREE.ShaderMaterial({ name: 'tank-glass', transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    uniforms: { uFront, tNoise: U.tNoise, uSunColor: U.uSunColor, uSkyMid: U.uSkyMid, uNight: U.uNight, uHazeHi: TANK.uHazeHi, uY: { value: new THREE.Vector3(baseY, SURFACE_Y, FRAME_Y) } },
+    uniforms: { uFront, uBeam: TANK.uBeam, uHazeK: TANK.uHazeK, uY: { value: SURFACE_Y } },
     vertexShader: /* glsl */`varying vec3 vW, vN; void main(){ vec4 w = modelMatrix*vec4(position, 1.0); vW = w.xyz; vN = normal; gl_Position = projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: /* glsl */`varying vec3 vW, vN; uniform sampler2D tNoise; uniform vec3 uSunColor, uSkyMid, uHazeHi, uY; uniform float uFront, uNight;
-      void main(){ vec3 V = normalize(vW - cameraPosition), N = normalize(vN); float dn = dot(V, N); if (dn > 0.0) discard; float c = -dn, F = 0.035 + 0.965*pow(1.0 - c, 5.0); vec3 R = reflect(V, N);
-        // the room in the glass: one tall window, somewhere behind whoever is looking
-        float az = atan(R.x, R.z), win = smoothstep(0.17, 0.13, abs(az - 0.62))*smoothstep(0.02, 0.08, R.y)*smoothstep(0.62, 0.5, R.y); win *= 1.0 - 0.85*max(smoothstep(0.012, 0.004, abs(az - 0.62)), smoothstep(0.012, 0.004, abs(R.y - 0.3)));
-        vec3 room = vec3(0.10, 0.075, 0.05) + (uSunColor*0.35 + uSkyMid*0.6)*win*1.6; float u = abs(N.x) > 0.5 ? vW.z : vW.x; vec2 q = vec2(u, vW.y);
-        // algae that the magnet scraper never reached, and the line the water leaves
-        float n = texture2D(tNoise, q*0.043).r*0.6 + texture2D(tNoise, q*0.21).a*0.4, ed = min(abs(u) > 0.0 ? (abs(N.x) > 0.5 ? 26.2 : 30.2) - abs(u) : 0.0, 9.0), low = vW.y - uY.x - 2.6; float al = smoothstep(0.35, 0.75, n + 0.45*smoothstep(1.8, 0.0, low) + 0.30*smoothstep(2.2, 0.0, ed) - 0.12)*0.20*smoothstep(uY.y, uY.y - 9.0, vW.y);
-        float wl = smoothstep(0.16, 0.02, abs(vW.y - uY.y))*0.35, sm = smoothstep(0.62, 0.8, texture2D(tNoise, q*0.09 + 0.3).b)*0.02; float lit = (uSkyMid.g + uSunColor.g*0.18);
-        vec3 col = room*F + vec3(0.16, 0.26, 0.07)*al*lit*0.5 + uHazeHi*wl + vec3(sm)*lit; float a = (F*0.9 + al + wl*0.4); float k = N.z > 0.5 ? uFront*0.75 + 0.25 : 1.0; gl_FragColor = vec4(col, a)*k; }` });
+    fragmentShader: /* glsl */`varying vec3 vW, vN; uniform vec3 uBeam; uniform vec4 uHazeK; uniform float uFront, uY;
+      float band(float x, float a, float b){ float w = max(fwidth(x)*0.8, 0.01); return smoothstep(a - w, a + w, x)*smoothstep(b + w, b - w, x); }
+      void main(){ vec3 V = normalize(vW - cameraPosition); if (dot(V, vN) > 0.0) discard; float u = abs(vN.x) > 0.5 ? vW.z*-sign(vN.x) : vW.x*sign(vN.z), q = u + vW.y*0.62 - V.x*3.0;
+        float st = (band(q, -15.5, -12.6) + band(q, -11.9, -11.2) + 0.7*band(q, 21.0, 22.6))*smoothstep(-1.0, 9.0, vW.y)*0.05, wl = band(vW.y, uY - 0.09, uY + 0.09)*0.55; float k = vN.z > 0.5 ? uFront : 1.0; vec3 c = uBeam*(st*(1.0 - uHazeK.w) + wl)*k; if (max(c.r, c.g) < 0.002) discard; gl_FragColor = vec4(c, wl*0.4*k); }` });
   const pane = (w: number, x: number, z: number, ry: number): void => { const h = FRAME_Y - 0.8 - baseY - 0.6, m = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateY(ry).translate(x, baseY + 0.7 + h / 2, z), glass); m.renderOrder = -60; group.add(m); setLayer(m, LAYER.FX); m.name = 'pane'; };
-  pane(X * 2, 0, Z + 0.05, 0); pane(X * 2, 0, -Z - 0.05, Math.PI); pane(Z * 2, X + 0.05, 0, Math.PI / 2); pane(Z * 2, -X - 0.05, 0, -Math.PI / 2);
+  pane(X * 2, 0, Z + 0.05, 0); pane(Z * 2, X + 0.05, 0, Math.PI / 2); pane(Z * 2, -X - 0.05, 0, -Math.PI / 2);
 
-  // ---- the backdrop: four-colour print, by the metre
-  const poster = new THREE.MeshStandardMaterial({ roughness: 0.55 }); const W = X * 2 - 0.9, HH = SURFACE_Y + 1.1 - baseY;
-  patchMaterial(poster, { key: 'poster', uniforms: { tN: U.tNoise }, vertexPars: 'varying vec2 vP;', vertexPos: 'vP = uv;', fragPars: /* glsl */`varying vec2 vP; uniform sampler2D tN;
-      float ridge(float x, float s, float a){ return a*(texture2D(tN, vec2(x*s, 0.37 + s)).r - 0.35) + a*0.25*(texture2D(tN, vec2(x*s*4.3, 0.71)).g - 0.5); }
-      float stalk(vec2 p, float id, float w, float h){ float x = p.x - (id + 0.5 + 0.25*sin(id*7.1)) - 0.10*sin(p.y*7.0 + id*3.0)*p.y; float t = h*(0.55 + 0.45*fract(sin(id*12.9)*437.5)); float lf = 0.5 + 0.5*sin(p.y*46.0 + id*2.0 + step(0.0, x)*3.14); return smoothstep(1.0, 0.6, abs(x)/(w*(0.35 + lf*0.75)*(1.0 - 0.6*p.y/t)))*step(p.y, t); }`,
-    fragColor: /* glsl */`
-      vec2 p = vP; float rep = 0.5; vec2 q = vec2(mod(p.x, rep), p.y);                       // the pattern repeats: it is wallpaper
-      vec3 c = mix(vec3(0.004, 0.050, 0.100), vec3(0.020, 0.210, 0.300), smoothstep(0.05, 0.95, p.y)); c = mix(c, vec3(0.16, 0.52, 0.56), smoothstep(0.55, 1.05, p.y + 0.22*sin(q.x*12.566 + 1.1)*0.5));
-      float ray = 0.0; for (int i = 0; i < 4; i++) { float fi = float(i); float x0 = 0.06 + fi*0.125, w = 0.012 + 0.010*fract(fi*0.37); ray += smoothstep(w, 0.0, abs(q.x - x0 - (p.y - 1.0)*0.16)); } c += vec3(0.05, 0.16, 0.16)*ray*smoothstep(0.1, 1.0, p.y);
-      float r1 = 0.34 + ridge(q.x, 2.0, 0.36), r2 = 0.22 + ridge(q.x + 0.3, 2.0, 0.34); vec3 far = vec3(0.016, 0.130, 0.190), mid = vec3(0.010, 0.080, 0.120);
-      c = mix(c, far, smoothstep(0.012, 0.0, p.y - r1)); float k1 = 0.0; { vec2 s = vec2(q.x*26.0, p.y); float id = floor(s.x); k1 = stalk(vec2(s.x, p.y), id, 0.16, 0.80)*step(0.45, fract(sin(id*3.7)*91.7)); } c = mix(c, vec3(0.014, 0.120, 0.150), k1*0.75);
-      c = mix(c, mid, smoothstep(0.010, 0.0, p.y - r2)); { vec2 s = vec2(q.x*16.0 + 0.4, p.y); float id = floor(s.x); c = mix(c, vec3(0.008, 0.070, 0.085), stalk(s, id, 0.20, 0.52)*step(0.5, fract(sin(id*5.3)*47.1))*0.9); }
-      vec2 px = p*vec2(${(W * 5).toFixed(1)}, ${(HH * 5).toFixed(1)}); float fw = max(fwidth(px.x), fwidth(px.y)); mat2 a1 = mat2(0.966, 0.259, -0.259, 0.966); vec2 d1 = fract(a1*px) - 0.5, d2 = fract(px*mat2(0.707, 0.707, -0.707, 0.707)) - 0.5; float hk = smoothstep(0.7, 0.25, fw);
-      c *= mix(1.0, 0.86 + 0.42*smoothstep(0.42, 0.24, length(d1)), hk); c.r *= mix(1.0, 0.75 + 0.6*smoothstep(0.4, 0.22, length(d2)), hk);              // printed in dots, if you get close enough
-      float seam = smoothstep(0.0012, 0.0, abs(p.x - 0.5)); c = mix(c, c*0.4 + 0.02, seam*0.7); diffuseColor.rgb = c*1.5;`,
-    fragEmissive: 'totalEmissiveRadiance += diffuseColor.rgb*(uSkyTop*0.55 + uSunColor*0.05);' } satisfies Patch);
-  poster.userData.noWet = true;
-  const pg = new THREE.PlaneGeometry(W, HH, 40, 20), pp = pg.attributes.position; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), y = pp.getY(i); const e = Math.max(0, (x - W / 2 + 5) / 5 + (y - HH / 2 + 3.4) / 3.4 - 1); pp.setXYZ(i, x - e * e * 1.5, y - e * e * 2.4, 0.02 + 2.1 * e * e * (1 - 0.25 * e)); }
-  pg.computeVertexNormals(); const pm = new THREE.Mesh(pg, poster); pm.position.set(0, baseY + 0.8 + HH / 2, -Z + 0.55); pm.receiveShadow = true; pm.name = 'poster'; group.add(pm);
-  const rear = new THREE.Mesh(new THREE.PlaneGeometry(W, HH).rotateY(Math.PI), new THREE.MeshStandardMaterial({ color: '#cfc6b4', roughness: 0.9 })); rear.position.copy(pm.position); rear.position.z -= 0.03; group.add(rear);
+  // ---- the panorama round three sides: open water in clear bands, and the reef going on behind the glass in three flat layers of paper
+  const pano = panorama(), paint = new THREE.ShaderMaterial({ name: 'tank-panorama', toneMapped: false, uniforms: { tP: { value: pano }, uHi: TANK.uHazeHi, uLo: TANK.uHazeLo, uBeam: TANK.uBeam, uNight: U.uNight },
+    vertexShader: 'varying vec2 vP; void main(){ vP = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }',
+    fragmentShader: /* glsl */`varying vec2 vP; uniform sampler2D tP; uniform vec3 uHi, uLo, uBeam; uniform float uNight;
+      float st(float e, float x){ float w = max(fwidth(x)*0.8, 0.003); return smoothstep(e - w, e + w, x); }
+      void main(){ float x = vP.x*6.2831853, y = vP.y; vec3 m = texture2D(tP, vP).rgb;
+        float wv = y + 0.020*sin(x*3.0 + 0.6) + 0.012*sin(x*7.0 + 2.0); vec3 c = mix(uLo, uHi, 0.30 + 0.22*st(0.30, wv) + 0.24*st(0.52, wv) + 0.24*st(0.72, wv)); c = mix(c, uHi + uBeam*0.30, st(0.88, wv + 0.012*sin(x*11.0)));
+        float f = x + (1.0 - y)*0.34, fan = 0.0; for (int i = 0; i < 5; i++) { float a = float(i)*1.2566 + 0.35 + 0.3*sin(float(i)*2.4), d = abs(sin((f - a)*0.5)) - (0.045 + 0.030*sin(float(i)*1.9))*(1.4 - y); fan += 1.0 - st(0.0, d); } c += uBeam*min(fan, 1.0)*0.085*smoothstep(0.15, 0.95, y);
+        c = mix(c, mix(uLo, uHi, 0.50), m.r); c = mix(c, mix(uLo, uHi, 0.20)*vec3(0.92, 0.97, 1.04), m.g); c = mix(c, uLo*vec3(0.62, 0.72, 0.92), m.b); gl_FragColor = vec4(c, 1.0); }` });
+  const HH = SURFACE_Y - 0.1 - baseY - 0.4, wall = (w: number, x: number, z: number, ry: number, u0: number, u1: number): void => { const g = new THREE.PlaneGeometry(w, HH); const q = g.attributes.uv; for (let i = 0; i < q.count; i++) q.setX(i, u0 + (u1 - u0) * q.getX(i)); const o = new THREE.Mesh(g.rotateY(ry).translate(x, baseY + 0.5 + HH / 2, z), paint); o.name = 'panorama'; group.add(o); };
+  wall(Z * 2, -X + 0.24, 0, Math.PI / 2, 0, 0.32); wall(X * 2, 0, -Z + 0.24, 0, 0.32, 0.68); wall(Z * 2, X - 0.24, 0, -Math.PI / 2, 0.68, 1);
+  const rear = new THREE.Mesh(new THREE.PlaneGeometry(X * 2, HH).rotateY(Math.PI).translate(0, baseY + 0.5 + HH / 2, -Z + 0.2), new THREE.MeshStandardMaterial({ color: '#cfc6b4', roughness: 0.9 })); group.add(rear);
   const at = new THREE.Vector3(1e4, 0, 0);
   return {
     group,
@@ -81,6 +88,6 @@ export function buildTank(baseY: number): Tank {
       // the front rail steps aside when somebody leans over the tank to play
       cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, down = e[9]; const k = 1 - smooth(0.30, 0.46, down) * smooth(13, 18, e[13]); uFront.value = dt > 0.2 || Math.hypot(e[12] - at.x, e[13] - at.y, e[14] - at.z) > 4 ? k : damp(uFront.value, k, 7, dt); at.set(e[12], e[13], e[14]); front.group.visible = uFront.value > 0.01;
     },
-    dispose() { back.dispose(); front.dispose(); glass.dispose(); poster.dispose(); (fm.material as THREE.Material).dispose(); },
+    dispose() { back.dispose(); front.dispose(); glass.dispose(); paint.dispose(); pano.dispose(); rear.geometry.dispose(); (rear.material as THREE.Material).dispose(); (fm.material as THREE.Material).dispose(); },
   };
 }

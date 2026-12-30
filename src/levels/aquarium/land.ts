@@ -29,7 +29,7 @@ export const PLACES = {
   galleon: { x: -19.4, z: -17.6, rot: 0.36, hx: 6.6, hz: 2.2 },
   diver: { x: -12.6, z: 13.2 },
   chest: { x: 16.2, z: 10.2, rot: -0.5 },
-  valve: { x: -7.6, z: -9.6 },
+  valve: { x: 3.7, z: 8.9 },
   arch: { x: 12.2, z: -20.4, rot: -0.18 },
   /** the hole in her side: middle of it, on the sand's level + dy */
   hole: { x: -20.55, z: -15.65, dy: 1.3, w: 2.2, h: 1.45 },
@@ -37,11 +37,11 @@ export const PLACES = {
   cowl: { x: 26.3, z: 6.2 },
   sign: { x: 2.2, z: 20.6 },
 };
-/** the airline: a ring of air stones round the castle gate that both roads must cross */
-export const CURTAIN = { x: 0, z: -15.5, r: 9.6 };
+/** the airline: a flat arc of air stones right through the middle of the tank. Each road crosses it twice, where most of the fighting is */
+export const CURTAIN = { x: 0, z: -21, r: 30, a: 0.80 };
 export const LAMP = { x: 0, z: -16.4, y: 4.0 };
-/** arc length at which each road crosses the airline */
-export const crossing = roads.map((p) => { let best = 0, d = 1e9; for (let s = p.length * 0.6; s < p.length; s += 0.1) { const q = p.at(s), e = Math.abs(Math.hypot(q.x - CURTAIN.x, q.z - CURTAIN.z) - CURTAIN.r); if (e < d) { d = e; best = s; } } return best; });
+/** arc lengths at which each road crosses the airline */
+export const crossing = roads.map((p) => { const o: number[] = []; let was = 0; for (let s = 6; s < p.length; s += 0.1) { const q = p.at(s), d = Math.hypot(q.x - CURTAIN.x, q.z - CURTAIN.z) - CURTAIN.r; if (was * d < 0 && Math.abs(Math.atan2(q.x - CURTAIN.x, q.z - CURTAIN.z)) < CURTAIN.a && !(o.length && s - o[o.length - 1] < 5)) o.push(s); was = d; } return o; });
 
 /** raised beds: x, z, radius of the flat top, height, shoulder */
 export const BEDS: [number, number, number, number, number][] = [[3.2, -0.6, 1.9, 1.9, 2.4], [-25.4, -5.6, 2.3, 2.2, 2.6], [16.4, 9.8, 2.6, 0.7, 2.0], [26.6, -2.0, 1.9, 1.6, 2.4], [-12, 12.6, 2.4, 0.5, 2.0]];
@@ -94,6 +94,7 @@ export function height(x: number, z: number): number {
 }
 
 export const colliders: Collider[] = [
+  { c: [PLACES.valve.x, PLACES.valve.z], r: 0.55 },
   { c: [PLACES.castle.x, PLACES.castle.z], h: [PLACES.castle.hx, PLACES.castle.hz], rot: 0 },
   { c: [PLACES.galleon.x, PLACES.galleon.z], h: [PLACES.galleon.hx, PLACES.galleon.hz], rot: PLACES.galleon.rot },
   { c: [PLACES.diver.x, PLACES.diver.z], r: 0.9 },
