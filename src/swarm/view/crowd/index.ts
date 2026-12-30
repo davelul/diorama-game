@@ -18,13 +18,13 @@ import { crowdMaterials, LOOK, ROW } from './material';
 
 const CAP = 512, CORPSES = 90, FLAMES = 150;
 /** one bright frame after a blow, then peace, so that a beam does not make it flicker (as in the tower game) */ const FLASH = 0.055, CALM = 0.34, STAGGER = 0.26;
-/** seconds it takes to climb out of the ground */ const CLIMB = 0.5;
+/** seconds it takes to climb out of the ground, as in the rules */ const CLIMB = 0.6;
 const seedOf = (id: number): number => { let n = Math.imul(id ^ 0x5bd1e995, 0x27d4eb2d); n = Math.imul(n ^ (n >>> 15), 0x85ebca6b); return ((n ^ (n >>> 13)) >>> 0) / 4294967296; };
 
 /** what the view remembers of one foe */
 class Body {
   id = 0; type: SmallId = 'beetle'; sheet!: Sheet; clips!: Clips; seen = 0; seed = 0; fresh = true; x = 0; y = 0; z = 0; yaw = 0; pitch = 0; roll = 0; scale = 1; run = 0; turn = 0; /** own clock and own way: both stop when frozen */ clock = 0; way = 0; tex = 0;
-  hurtT = -9; seenHit = -9; burn = 0; poison = 0; frost = 0; ink = 0; sleep = 0; stun = 0; shield = 0; bite = 0; anger = 0; act = 0; flags = 0; gone = 0; sink = 0;
+  hurtT = -9; seenHit = -9; burn = 0; poison = 0; frost = 0; ink = 0; sleep = 0; stun = 0; shield = 0; bite = 0; anger = 0; act = 0; flags = 0; gone = 0; sink = 0; /** 0..1 under the ground, rolled up */ under = 0; fold = 0;
   // the last flight
   dead = -1; dur = 0; vx = 0; vy = 0; vz = 0; ax = 0; az = 0; spin = 0; rate = 0;
 }
@@ -45,8 +45,8 @@ export function makeCrowd(ctx: SwarmCtx): CrowdView {
   ctx.engine.scene.add(group, ground.mesh, marks.mesh, ice.mesh);
   const bodies = new Map<number, Body>(), live: Body[] = [], corpses: Body[] = [], pool: Body[] = [], puffs: Puff[] = [], spare: Puff[] = []; let frame = 0, lit = 0, flames = 0, last = ctx.now, shown = 0; const debug = { bodies: 0, corpses: 0, shown: 0 };
 
-  const look = (t: SmallId, seed: number, s: Sheet, flags: number, hp: number): Clips => s.looks[t === 'larva' ? (flags & FF.SHIELDED || hp > 0.5 ? 0 : 1) : Math.min(s.looks.length - 1, (seed * s.looks.length) | 0)];
-  const make = (id: number, t: SmallId): Body => { const b = pool.pop() ?? new Body(); b.id = id; b.type = t; b.sheet = lib.sheets[t]; b.seed = seedOf(id); b.clips = b.sheet.looks[0]; b.fresh = true; b.clock = b.seed * 40; b.way = b.seed * 11; b.dead = -1; b.gone = 0; b.hurtT = b.seenHit = -9; b.burn = b.poison = b.frost = b.ink = b.sleep = b.stun = b.shield = b.bite = b.anger = b.act = b.run = b.turn = b.pitch = b.roll = b.sink = 0; b.tex = b.clips.walk.at; return b; };
+  const look = (t: SmallId, seed: number, s: Sheet, flags: number): Clips => s.looks[t === 'larva' ? (flags & FF.SHIELDED ? 0 : 1) : Math.min(s.looks.length - 1, (seed * s.looks.length) | 0)];
+  const make = (id: number, t: SmallId): Body => { const b = pool.pop() ?? new Body(); b.id = id; b.type = t; b.sheet = lib.sheets[t]; b.seed = seedOf(id); b.clips = b.sheet.looks[0]; b.fresh = true; b.clock = b.seed * 40; b.way = b.seed * 11; b.dead = -1; b.gone = 0; b.hurtT = b.seenHit = -9; b.burn = b.poison = b.frost = b.ink = b.sleep = b.stun = b.shield = b.bite = b.anger = b.act = b.run = b.turn = b.pitch = b.roll = b.sink = b.under = b.fold = 0; b.tex = b.clips.walk.at; return b; };
 
   // ---- one row of the instance buffer: turn matrix R (row major), scales, a pivot height the turn goes about
   const R = new Float64Array(9);
@@ -69,7 +69,7 @@ export function makeCrowd(ctx: SwarmCtx): CrowdView {
   let dt = 0, now = 0, k7 = 0, k10 = 0, k22 = 0;
   function living(f: Foe, c: SwarmCtx, x: number, z: number): void {
     let b = bodies.get(f.id); if (b && b.type !== f.type) { b.seen = -1; bodies.delete(f.id); b = undefined; } if (!b) { b = make(f.id, f.type as SmallId); bodies.set(f.id, b); live.push(b); }
-    const m = b.sheet.model, F = f.flags, a = c.alpha, was = b.fresh, frozen = (F & FF.FROZEN) !== 0, s = f.scale * pestScale(f.type), age = now - f.bornT; b.seen = frame; b.gone = 0; b.flags = F; b.scale = s; b.clips = look(b.type, b.seed, b.sheet, F, f.hp / Math.max(1, f.maxHp));
+    const m = b.sheet.model, F = f.flags, a = c.alpha, was = b.fresh, frozen = (F & FF.FROZEN) !== 0, s = f.scale * pestScale(f.type), age = now - f.bornT; b.seen = frame; b.gone = 0; b.flags = F; b.scale = s; b.clips = look(b.type, b.seed, b.sheet, F);
     const dx = f.x - f.px, dz = f.z - f.pz, v = Math.sqrt(dx * dx + dz * dz) * 30, yaw = lerpAngle(f.pdir, f.dir, a); b.x = x; b.z = z;
     // status, eased
     const e = was ? 1 : k10, on = (bit: number): number => (F & bit ? 1 : 0); b.burn += (on(FF.BURNING) - b.burn) * (was ? 1 : k7); b.poison += (on(FF.POISONED) - b.poison) * (was ? 1 : k7); b.frost += ((frozen ? 1 : F & FF.SLOWED ? 0.24 : 0) - b.frost) * (was ? 1 : frozen ? k22 : k10); b.ink += (on(FF.INKED) - b.ink) * e; b.sleep += (on(FF.ASLEEP) - b.sleep) * e; b.stun += (on(FF.STUNNED) - b.stun) * e; b.shield = on(FF.SHIELDED);
@@ -79,8 +79,9 @@ export function makeCrowd(ctx: SwarmCtx): CrowdView {
     // which picture of itself it wears
     if (!frozen) {
       const slow = (F & FF.SLOWED ? 0.6 : 1) * (F & FF.ASLEEP ? 0.4 : 1); b.clock += dt * slow; b.way += Math.max(v, 0.30 * f.speed) * dt * slow * (F & FF.CHARGING ? 1.2 : 1); const C = b.clips, p = f.actD > 0 ? clamp01((now - f.actT) / f.actD) : 1; let k: Clip = C.walk, q = -1;
-      if (F & FF.ASLEEP) k = C.sleep; else if (F & FF.STUNNED) k = C.stun; else if (f.act === 'burrow' && C.burrow) { k = C.burrow; q = p; } else if (F & FF.CURLED && C.roll) { if (f.act === 'curl' && p < 1) { k = C.curl!; q = p; } else k = C.roll; } else if (f.act === 'curl' && C.curl) { k = C.curl; q = p; }
-      else if (F & FF.CHARGING && (C.roll ?? C.charge)) k = (C.roll ?? C.charge)!; else if ((f.act === 'windup' || F & FF.WINDUP) && C.wind) k = C.wind; else if ((f.act === 'charge' || f.act === 'dive') && C.charge) k = C.charge; else if (f.act === 'spit' && C.spit) { k = C.spit; q = p; } else if (acts && C.cast) k = C.cast; else if (b.bite > 0.5) k = C.bite;
+      if (C.burrow) { const w = f.act === 'burrow' ? 1 : 0; b.under = was ? w : clamp01(b.under + (w ? 2.4 : -5) * dt); } if (C.curl) { const w = F & FF.CURLED || f.act === 'curl' ? 1 : 0; b.fold = was ? w : clamp01(b.fold + (w ? 2.2 : -3.2) * dt); }
+      if (b.under > 0) { k = C.burrow!; q = b.under; } else if (b.fold >= 1) k = C.roll!; else if (b.fold > 0) { k = C.curl!; q = b.fold; } else if (F & FF.ASLEEP) k = C.sleep; else if (F & FF.STUNNED) k = C.stun;
+      else if ((f.act === 'windup' || F & FF.WINDUP) && C.wind) k = C.wind; else if ((f.act === 'charge' || f.act === 'dive') && C.charge) k = C.charge; else if (f.act === 'spit' && C.spit) { k = C.spit; q = p; } else if (acts && C.cast) k = C.cast; else if (b.bite > 0.5) k = C.bite;
       b.tex = frameOf(k, b.sheet.step, q >= 0 ? q : k.once ? 1 : k.len > 0 && k !== C.bite ? b.way / (k.len * s) : b.clock / k.dur);
     }
     // a blow: a bright frame and a squash
@@ -89,7 +90,7 @@ export function makeCrowd(ctx: SwarmCtx): CrowdView {
     // where it stands
     let y: number, pitch = b.pitch, roll = b.roll, g: number; const h = m.half * s;
     if (m.flying || f.alt > 0.05) { g = c.y(x, z); y = g + f.alt; b.y = was ? y : damp(b.y, y, 9, dt); y = b.y; b.roll = roll = damp(roll, clamp(-b.turn * 0.22, -0.6, 0.6), 5, dt); b.pitch = pitch = damp(pitch, 0.10 * b.run + (f.act === 'dive' || F & FF.CHARGING ? 0.35 : 0), 6, dt); }
-    else { g = y = c.y(x, z); if (was || ((b.id + frame) & 3) === 0) { const sn = Math.sin(b.yaw) * h, cs = Math.cos(b.yaw) * h, r = (c.y(x + sn, z + cs) - c.y(x - sn, z - cs)) / (2 * h), q = (c.y(x + cs * 0.7, z - sn * 0.7) - c.y(x - cs * 0.7, z + sn * 0.7)) / (1.4 * h); b.pitch = pitch = was ? -r : pitch + (-r - pitch) * 0.5; b.roll = roll = was ? q : roll + (q - roll) * 0.5; } b.y = y; roll -= clamp(b.turn * 0.05, -0.2, 0.2); }
+    else { g = y = c.y(x, z); if (was || ((b.id + frame) & 3) === 0) { const sn = Math.sin(b.yaw) * h, cs = Math.cos(b.yaw) * h, r = (c.y(x + sn, z + cs) - c.y(x - sn, z - cs)) / (2 * h), q = (c.y(x + cs * 0.7, z - sn * 0.7) - c.y(x - cs * 0.7, z + sn * 0.7)) / (1.4 * h); b.pitch = pitch = was ? -r : pitch + (-r - pitch) * 0.5; b.roll = roll = was ? q : roll + (q - roll) * 0.5; } b.y = y; roll -= clamp(b.turn * 0.05, -0.2, 0.2); if (b.type === 'spiderling' && f.act === 'charge' && f.actD > 0) { const u = clamp01((now - f.actT) / f.actD); /* its jump */ y += Math.sin(u * Math.PI) * 1.25; pitch -= Math.cos(u * Math.PI) * 0.55; } }
     let sx = s; b.sink = 0; if (age < CLIMB && age >= 0) { const u = age / CLIMB; if (m.flying) sx = s * (0.25 + 0.75 * outBack(u)); else { /* climbs out: head first, a wriggle, then onto its feet */ const w = 1 - ease(u * 1.15); y -= w * (m.top + 0.15) * s; pitch -= 0.85 * w; roll += Math.sin(u * 22) * 0.16 * w; sy *= 1 + 0.18 * Math.sin(clamp01(u) * Math.PI); b.sink = w; } } else if (F & FF.RISING && !m.flying) { y -= 0.5 * m.top * s; pitch -= 0.35; roll += Math.sin(now * 18 + b.seed * 9) * 0.10; b.sink = 0.5; }
     b.fresh = false; if (F & FF.WINDUP && !b.clips.wind) sy *= 0.86 + 0.03 * Math.sin(now * 40);
     const wide = 1 + (1 - sy) * 0.55; attitude(b.yaw, pitch, roll); const eyes = ha < STAGGER * 0.6 ? EYES.hurt : F & FF.STUNNED ? EYES.dizzy : F & FF.ASLEEP ? EYES.asleep : F & FF.THIEF ? EYES.star : EYES.open;
@@ -98,7 +99,7 @@ export function makeCrowd(ctx: SwarmCtx): CrowdView {
   }
   /** shade on the ground, health of fine specimens, stars, flames, ice */
   function around(b: Body, f: Foe, x: number, y: number, z: number, g: number, s: number): void {
-    const m = b.sheet.model, F = b.flags, under = f.act === 'burrow' ? 0.2 : 1; let a = 0.44 * (1 - b.sink * 0.6) * under, rx = m.foot[0] * 1.12 * s, rz = m.foot[1] * 1.08 * s; if (m.flying) { a *= 0.8 / (1 + (y - g) * 0.12); rx *= 0.8; rz *= 0.8; }
+    const m = b.sheet.model, F = b.flags, under = 1 - 0.8 * b.under; let a = 0.44 * (1 - b.sink * 0.6) * under / (1 + Math.max(0, m.flying ? 0 : y - g) * 0.5), rx = m.foot[0] * 1.12 * s, rz = m.foot[1] * 1.08 * s; if (m.flying) { a *= 0.8 / (1 + (y - g) * 0.12); rx *= 0.8; rz *= 0.8; }
     ground.add(x, g, z, b.yaw, rx, rz, m.flying ? 0 : Math.tan(b.pitch), a); const girth = girthOf(m) * s, mid = y + (m.flying ? 0.05 : 0.34 * m.top) * s, H = m.head, hx = x + Math.sin(b.yaw) * H[3] * s, hz = z + Math.cos(b.yaw) * H[3] * s, hy = y + H[2] * s, seed = b.seed;
     if (F & (FF.ELITE | FF.THIEF | FF.BOSS)) { const q = Math.max(rx, rz) * 1.35 + 0.14, hp = f.hp / Math.max(1, f.maxHp); ground.add(x, g + 0.01, z, 0, q, q, 0, -0.95); marks.add(MK.glint, x, mid + 0.1, z, girth * 1.35, 1, seed, girth); if (f.hp < f.maxHp) marks.add(MK.bar, x, y + (m.top + 0.14) * s, z, clamp(m.half * 0.74, 0.34, 0.8) * Math.sqrt(s), 1, 0, 0.7, hp, hp, 0); } else if (F & FF.GOLDEN) marks.add(MK.glint, x, mid + 0.1, z, girth * 1.35, 1, seed, girth);
     if (b.frost > 0.3) ice.add(x, m.flying ? y - 0.5 * m.top * s : y, z, b.yaw + 0.3, (Math.min(m.foot[0], 0.9) + 0.16) * s * 1.12, (m.top * 0.92 + 0.05) * s, (m.foot[1] + 0.18) * s * 1.10, clamp01((b.frost - 0.3) * 1.43));
@@ -110,7 +111,7 @@ export function makeCrowd(ctx: SwarmCtx): CrowdView {
   // ---- the dead
   function fell(e: Extract<SwarmEvent, { e: 'die' }>, c: SwarmCtx): void {
     if (!isSmall(e.type)) return; const S = c.seen; if (Math.abs(e.x - S.x) > S.hx + 2 || Math.abs(e.z - S.z) > S.hz + 2) { const o = bodies.get(e.id); if (o) o.gone = 9; return; }
-    let b = bodies.get(e.id); const m = lib.sheets[e.type].model, s = e.scale * pestScale(e.type); if (b) { bodies.delete(e.id); const i = live.indexOf(b); if (i >= 0) { live[i] = live[live.length - 1]; live.pop(); } } if (!b || b.fresh) { b ??= make(e.id, e.type); b.x = e.x; b.z = e.z; b.yaw = e.dir; b.y = c.y(e.x, e.z) + (m.flying ? 1.5 : 0); b.flags = e.flags; b.scale = s; b.clips = look(b.type, b.seed, b.sheet, e.flags, 0.2); }
+    let b = bodies.get(e.id); const m = lib.sheets[e.type].model, s = e.scale * pestScale(e.type); if (b) { bodies.delete(e.id); const i = live.indexOf(b); if (i >= 0) { live[i] = live[live.length - 1]; live.pop(); } } if (!b || b.fresh) { b ??= make(e.id, e.type); b.x = e.x; b.z = e.z; b.yaw = e.dir; b.y = c.y(e.x, e.z) + (m.flying ? 1.5 : 0); b.flags = e.flags; b.scale = s; b.clips = look(b.type, b.seed, b.sheet, e.flags); }
     const heavy = m.half * s > 1.0 || !!(e.flags & FF.ELITE);
     if (corpses.length >= (low ? CORPSES * 0.5 : CORPSES)) { puff(b.x, b.y + 0.36 * m.top * s, b.z, (0.35 + 0.62 * girthOf(m)) * s, dust[b.type], b.seed); pool.push(b); return; }
     // thrown away from whoever did it

@@ -17,20 +17,21 @@ import { SHF, type HeroId, type SwarmEvent, type SwarmHero } from '../types';
 import type { SwarmCtx, SwarmSystem } from './types';
 
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), M = new THREE.Matrix4(), QT = new THREE.Quaternion(), UP = new THREE.Vector3(0, -1, 0), ONE = new THREE.Vector3(1, 1, 1), HID = new THREE.Matrix4().makeScale(0, 0, 0);
+/** drawn this much nearer to the eye than it stands */ const PULL = 1.4;
 const isBot = (h: SwarmHero): boolean => /^Bot \d+$/.test(h.name);
 /** performances the figures may not have learnt yet, and what does instead */ const STANDBY: Record<string, PerfName> = { hurt: 'startle', fall: 'defeat', rise: 'cheer' };
 const perform = (f: HeroFigure, name: string, dir = 0): void => { f.play(name as PerfName, dir); if (f.perf?.name !== name && STANDBY[name]) f.play(STANDBY[name], dir); };
 const cease = (f: HeroFigure, name: string): void => { if (f.perf?.name === name) f.stop(name as PerfName); else if (STANDBY[name] && f.perf?.name === STANDBY[name]) f.stop(STANDBY[name]); };
 
 // ------------------------------------------------------------------ the lantern over the shoulder: one stick, one lamp, one flame per figure, three draws for the whole party
-const TIP: [number, number, number] = [-0.20, 0.60, -0.40]; /** from the chest: where the stick ends */
+/** from the chest: where the stick ends, beside the head and clear of any hat */ const TIP: [number, number, number] = [-0.50, 0.94, -0.30], /** how large the lamp itself is */ LAMP = 1.55;
 const tint = (g: THREE.BufferGeometry, c: string): THREE.BufferGeometry => { const n = g.attributes.position.count, k = new THREE.Color(c), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(a, i * 3); const o = g.index ? g.toNonIndexed() : g; o.deleteAttribute('uv'); o.setAttribute('color', new THREE.BufferAttribute(g.index ? spread(a, g.index.array) : a, 3)); return o; };
 const spread = (a: Float32Array, ix: ArrayLike<number>): Float32Array => { const o = new Float32Array(ix.length * 3); for (let i = 0; i < ix.length; i++) for (let k = 0; k < 3; k++) o[i * 3 + k] = a[ix[i] * 3 + k]; return o; };
 class Lanterns {
   readonly group = new THREE.Group(); private stick: THREE.InstancedMesh; private frame: THREE.InstancedMesh; private glass: THREE.InstancedMesh; private bob = Array.from({ length: 4 }, () => ({ p: new THREE.Vector3(), q: new THREE.Vector3(), live: false })); readonly at = Array.from({ length: 4 }, () => new THREE.Vector3());
   constructor() {
-    const wood = new THREE.CatmullRomCurve3([[0.09, -0.16, -0.17], [0.02, 0.16, -0.19], [-0.09, 0.44, -0.24], TIP].map((v) => new THREE.Vector3(...(v as [number, number, number]))));
-    const stick = tint(new THREE.TubeGeometry(wood, 12, 0.017, 6), '#6a4326'), hook = tint(new THREE.TorusGeometry(0.028, 0.009, 5, 10).translate(TIP[0], TIP[1] - 0.02, TIP[2]), '#d8a640'), strap = tint(new THREE.CylinderGeometry(0.034, 0.034, 0.05, 8).translate(0.045, 0.06, -0.185), '#a03a2a');
+    const wood = new THREE.CatmullRomCurve3([[0.10, -0.12, -0.17], [0.0, 0.14, -0.22], [-0.17, 0.52, -0.33], [-0.34, 0.86, -0.35], [-0.43, 0.965, -0.32], TIP].map((v) => new THREE.Vector3(...(v as [number, number, number]))));
+    const stick = tint(new THREE.TubeGeometry(wood, 16, 0.021, 6), '#6a4326'), hook = tint(new THREE.TorusGeometry(0.028, 0.009, 5, 10).translate(TIP[0], TIP[1] - 0.02, TIP[2]), '#d8a640'), strap = tint(new THREE.CylinderGeometry(0.034, 0.034, 0.05, 8).translate(0.045, 0.06, -0.185), '#a03a2a');
     // hangs from its top at (0,0,0), about 0.26 high
     const brass = '#c98f30', dark = '#7c4d1c', cap = tint(new THREE.ConeGeometry(0.105, 0.075, 6).translate(0, -0.055, 0), brass), top = tint(new THREE.TorusGeometry(0.026, 0.009, 5, 9).translate(0, -0.008, 0), brass), base = tint(new THREE.CylinderGeometry(0.075, 0.085, 0.032, 6).translate(0, -0.245, 0), brass), bars = Array.from({ length: 6 }, (_, i) => tint(new THREE.CylinderGeometry(0.0085, 0.0085, 0.15, 4).translate(Math.sin((i * Math.PI) / 3) * 0.076, -0.165, Math.cos((i * Math.PI) / 3) * 0.076), dark));
     const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), { key: 'swarm-lantern' }); mat.userData.ink = 0.9; mat.userData.rim = 0.6;
@@ -38,7 +39,7 @@ class Lanterns {
     this.stick = mk(mergeGeometries([stick, hook, strap]), mat); this.frame = mk(mergeGeometries([cap, top, base, ...bars]), mat); this.glass = mk(new THREE.CylinderGeometry(0.066, 0.066, 0.145, 6).translate(0, -0.165, 0), new THREE.MeshBasicMaterial({ color: 0xffffff })); for (let i = 0; i < 4; i++) this.glass.setColorAt(i, new THREE.Color(1, 1, 1)); this.group.name = 'lanterns'; this.group.matrixAutoUpdate = false;
   }
   put(i: number, chest: THREE.Matrix4, size: number, glow: number, warm: THREE.Color, dt: number): void {
-    this.stick.setMatrixAt(i, chest); P.set(TIP[0], TIP[1] - 0.045, TIP[2]).applyMatrix4(chest); const b = this.bob[i], len = 0.2 * size; if (!b.live || b.p.distanceToSquared(P) > 9) { b.p.copy(P).y -= len; b.q.copy(b.p); b.live = true; }
+    this.stick.setMatrixAt(i, chest); P.set(TIP[0], TIP[1] - 0.045, TIP[2]).applyMatrix4(chest); const b = this.bob[i], len = 0.2 * size; size *= LAMP; if (!b.live || b.p.distanceToSquared(P) > 9) { b.p.copy(P).y -= len; b.q.copy(b.p); b.live = true; }
     // a weight on a thread: it lags, swings out in turns and comes to rest
     const h = Math.min(dt, 0.05); if (h > 0) { const k = Math.exp(-2.6 * h); Q.copy(b.p); b.p.x += (b.p.x - b.q.x) * k; b.p.y += (b.p.y - b.q.y) * k - 20 * h * h; b.p.z += (b.p.z - b.q.z) * k; b.q.copy(Q); } Q.subVectors(b.p, P); const l = Q.length() || 1; Q.multiplyScalar(1 / l); if (Q.y > -0.25) { Q.y = -0.25; Q.normalize(); } b.p.copy(P).addScaledVector(Q, len);
     M.compose(P, QT.setFromUnitVectors(UP, Q), ONE.setScalar(size)); this.frame.setMatrixAt(i, M); this.glass.setMatrixAt(i, M); this.at[i].copy(P).addScaledVector(Q, 0.17 * size); this.glass.setColorAt(i, C.copy(warm).multiplyScalar(0.25 + 3.4 * glow));
@@ -53,7 +54,7 @@ class Actor {
   readonly fig: HeroFigure; private readonly xray: THREE.InstancedMesh; private readonly ghosts: Afterimages; private readonly tag: NameTag; private readonly ptr: Pointer; private readonly light: LogicalLight; private called: string; private readonly chest: number; private i: FigInput = idleInput(); private size = 1;
   private y = 0; private vy = 0; private air = false; private live = false; private lx = 0; private lz = 0; private nx = 0; private nz = 0; private tagK = 0; private ptrK = 0; private was = 'alive'; private glow = 1; private big = 1; private hurt = -9; private warm = WARM.clone(); private flare = 0; hidden = 0;
   constructor(readonly hero: HeroId, readonly slot: number, h: SwarmHero, ctx: SwarmCtx, private readonly lanterns: Lanterns) {
-    const css = PLAYER_COLORS[h.color % 4], S = ctx.engine.scene; this.fig = makeHero(hero, css); this.size = this.fig.object.scale.x; S.add(this.fig.object); this.xray = xrayMesh(this.fig.low!, this.fig.bones.tex, this.fig.uniforms.uPlayer); this.fig.pivot.add(this.xray); this.ghosts = new Afterimages(this.fig.low!, this.fig.bones, this.fig.uniforms.uPlayer); S.add(this.ghosts.mesh);
+    const css = PLAYER_COLORS[h.color % 4], S = ctx.engine.scene; this.fig = makeHero(hero, css); this.size = this.fig.object.scale.x; S.add(this.fig.object); this.xray = xrayMesh(this.fig.low!, this.fig.bones.tex, this.fig.uniforms.uPlayer, PULL); this.fig.pivot.add(this.xray); this.ghosts = new Afterimages(this.fig.low!, this.fig.bones, this.fig.uniforms.uPlayer); S.add(this.ghosts.mesh);
     this.called = h.name; this.tag = new NameTag(h.name || heroes[hero].name, css, slot); this.ptr = new Pointer(this.fig.uniforms.uPlayer, slot); S.add(this.tag.mesh, this.ptr.mesh); this.chest = this.fig.rig.index('chest');
     this.light = ctx.engine.lights.add({ x: 0, y: 0, z: 0, color: '#ffb35c', intensity: 0, radius: 11, flicker: 0.06, priority: slot === ctx.slot ? 9 : 5 }); this.fig.uniforms.uFx.value.w = 0.16; this.fig.ground = (x, z) => ctx.y(x, z) - this.y;
   }
@@ -71,7 +72,7 @@ class Actor {
     i.dash = dash ? 1 : 0; i.dashDir = h.dashDir; i.night = c.engine.night; i.ult = h.ult; i.qReady = h.dashCd <= 0 ? 1 : 0; this.lx = x; this.lz = z; this.live = true;
     const cp = c.engine.camera.position; f.showFace(Math.atan2(cp.x - x, cp.z - z), down ? 0 : 0.34); f.update(dt, i); f.pivot.updateWorldMatrix(true, false); this.ghosts.update(dt, dash && !this.hidden, f.pivot.matrixWorld);
     // in front of whatever presses against it; a soft shimmer while nothing can touch it
-    f.uniforms.uSmear.value.w = 1.1; /* more, and the silhouette would take the figure itself for cover */ const F = f.uniforms.uFx.value, safe = (h.flags & SHF.INVULNERABLE) !== 0 && !dash && !down; if (safe) F.x = Math.max(F.x, (vfxSettings.reduceFlashes ? 0.10 : 0.20) * (0.5 + 0.5 * Math.sin(c.now * 15)));
+    f.uniforms.uSmear.value.w = PULL; const F = f.uniforms.uFx.value, safe = (h.flags & SHF.INVULNERABLE) !== 0 && !dash && !down; if (safe) F.x = Math.max(F.x, (vfxSettings.reduceFlashes ? 0.10 : 0.20) * (0.5 + 0.5 * Math.sin(c.now * 15)));
     setBend(this.slot, x, this.y, z, this.air || this.hidden > 0 ? 0 : (0.75 + 0.3 * f.dashW) * this.big);
     // ---- the light it carries
     const night = c.engine.night, want = down ? 0.16 + 0.5 * h.reviveP : c.state.phase === 'defeat' ? 0 : 1; this.glow = damp(this.glow, want, down ? 2.2 : 5, dt); this.flare = Math.max(0, this.flare - dt * 1.4); this.warm.lerp(down ? PALE : WARM, 1 - Math.exp(-4 * dt));

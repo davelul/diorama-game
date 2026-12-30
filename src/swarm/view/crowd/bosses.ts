@@ -12,12 +12,13 @@ import { PestView, type PoseEnv } from '@/view/pests/types';
 import { pestModel } from '@/view/pests';
 import { vfxSettings } from '@/view/fx/common';
 import { FF, type Foe, type FoeAct, type SwarmEvent } from '../../types';
+import { magpie } from '../magpie';
 import type { SwarmCtx, SwarmSystem } from '../types';
 import type { CrowdView } from './index';
 import { isSmall } from './library';
 
 const FLASH = 0.055, CALM = 0.42, STAGGER = 0.30;
-/** share of health at which it changes, as in the tower game */ const PHASES: Partial<Record<EnemyId, number[]>> = { spider: [0.6, 0.28], centipede: [0.75, 0.5, 0.25], mouse: [0.62, 0.3], hawkmoth: [0.65, 0.32] };
+/** share of health at which it loses its temper: must follow sim/bosses.ts */ const RAGE = [0.67, 0.34];
 /** the models know the acts of the tower game */ const ACT: Record<FoeAct, EnemyAct> = { '': '', windup: 'windup', charge: 'charge', spit: 'spit', summon: 'roar', sweep: 'sweep', gust: 'sweep', dive: 'charge', curl: 'curl', roar: 'roar', burst: 'roar', burrow: 'windup' };
 
 /** Where the head has been: long bodies follow it like a road. Answers the one question the models ask of a path. */
@@ -30,14 +31,14 @@ class Trail {
 }
 
 export function makeBosses(ctx: SwarmCtx, crowd: CrowdView): SwarmSystem {
-  const herd = new Crowd(new Rig(), 8), views = new Map<number, PestView>(), trails = new Map<number, Trail>(), env: PoseEnv = { ground: ctx.y, time: 0 }; herd.fine = null; ctx.engine.scene.add(herd.group); herd.group.name = 'bosses'; for (const t of ['spider', 'centipede', 'mouse', 'hawkmoth'] as const) herd.ensure(pestModel(t)); let frame = 0, last = ctx.now, dt = 0, now = 0;
+  const herd = new Crowd(new Rig(), 8), views = new Map<number, PestView>(), trails = new Map<number, Trail>(), env: PoseEnv = { ground: ctx.y, time: 0 }; herd.fine = null; ctx.engine.scene.add(herd.group); herd.group.name = 'bosses'; for (const t of ['spider', 'centipede', 'mouse', 'hawkmoth'] as const) herd.ensure(pestModel(t)); herd.ensure(magpie()); let frame = 0, last = ctx.now, dt = 0, now = 0;
   const make = (id: number, t: EnemyId): PestView => { const v = new PestView(); v.id = id; v.type = t; v.model = pestModel(t); v.seed = ((id * 0.618) % 1 + 1) % 1; v.clock = v.seed * 40; v.deathDir = v.seed > 0.5 ? 1 : -1; views.set(id, v); return v; };
   const to = (a: number, b: number, r: number): number => a + (b - a) * (1 - Math.exp(-r * dt));
   function sync(v: PestView, f: Foe, c: SwarmCtx, x: number, z: number): void {
     const F = f.flags, m = v.model, on = (b: number): number => (F & b ? 1 : 0), fresh = v.fresh, a = c.alpha; v.age = Math.max(0, now - f.bornT); v.scale = f.scale * pestScale(f.type); v.hp = f.hp / Math.max(1, f.maxHp); v.speed = f.speed;
     const moved = Math.hypot(f.x - f.px, f.z - f.pz) * 30; v.run = fresh ? clamp01(moved / 1.2) : damp(v.run, clamp01(moved / 1.2), 9, dt); v.walk = f.walk - (moved / 30) * (1 - a); const yaw = lerpAngle(f.pdir, f.dir, a), ny = fresh ? yaw : lerpAngle(v.yaw, yaw, 1 - Math.exp(-9 * dt)); if (dt > 1e-4) v.turn = damp(v.turn, clamp(wrapAngle(ny - v.yaw) / dt, -5, 5), 8, dt); v.yaw = ny;
     v.frozen = to(v.frozen, on(FF.FROZEN), 12); v.slow = to(v.slow, on(FF.SLOWED), 9); v.frost = Math.max(v.frozen, (m.flying ? 0.08 : 0.24) * v.slow); v.burn = to(v.burn, on(FF.BURNING), 7); v.poison = to(v.poison, on(FF.POISONED), 6); v.sleep = to(v.sleep, on(FF.ASLEEP), 5); v.stun = to(v.stun, on(FF.STUNNED), 9); v.shield = to(v.shield, on(FF.SHIELDED), 8); v.elite = 0; v.curl = to(v.curl, on(FF.CURLED), 8);
-    const ph = PHASES[f.type]; if (ph) { let n = 0; for (const q of ph) if (v.hp < q) n++; v.phase = fresh ? n / ph.length : to(v.phase, n / ph.length, 2.2); }
+    const rage = (v.hp < RAGE[0] ? 0.5 : 0) + (v.hp < RAGE[1] ? 0.5 : 0); v.phase = fresh ? rage : to(v.phase, rage, 2.2);
     let act = ACT[f.act] ?? ''; if (!act && F & FF.CHARGING) act = 'charge'; if (!act && F & FF.WINDUP) act = 'windup'; let near = 1e9; for (const h of c.state.heroes) if (h.state === 'alive') near = Math.min(near, Math.hypot(h.x - x, h.z - z)); v.attack = to(v.attack, near < (m.half + 0.8) * f.scale + 0.4 && !act ? 1 : 0, 10);
     if (act) { v.act = act; v.actP = f.actD > 0 ? clamp01((now - f.actT) / f.actD) : 0.5; v.actW = damp(v.actW, 1, 14, dt); } else { v.actP = 1; v.actW = damp(v.actW, 0, 7, dt); if (v.actW < 0.01) v.act = ''; } v.glow = to(v.glow, act ? 0.8 : 0, 6);
     if (f.hitT > v.seenHit) { v.seenHit = f.hitT; if (f.hitT > v.hurtT + CALM && now - f.hitT < 0.2) v.hurtT = now; } const ha = now - v.hurtT; v.hit = ha >= 0 && ha < FLASH ? (vfxSettings.reduceFlashes ? 0.14 : 0.36) : 0; v.hurt = ha >= 0 && ha < STAGGER ? (1 - ha / STAGGER) * 0.45 : 0;
@@ -59,11 +60,17 @@ export function makeBosses(ctx: SwarmCtx, crowd: CrowdView): SwarmSystem {
     const n = 9, k = Math.floor(clamp01((t - pop * 0.45) / (pop * 0.55)) * n); while (v.stage < k) { const i = v.stage++, b = m.blobs?.(v), s = v.scale, o = (i / (n - 1) - 0.5) * 2 * m.half * s, q = Math.floor((i / (n - 1)) * ((b?.length ?? 4) / 4 - 1)) * 4; crowd.puff(b ? b[q] : v.x + Math.sin(v.yaw) * o, (b ? b[q + 1] : m.flying ? env.ground(v.x, v.z) : v.y) + 0.7 * s, b ? b[q + 2] : v.z + Math.cos(v.yaw) * o, 1.35 * s, i % 2 ? m.dust2 : m.dust, i / n, 0.7); }
     if (t >= pop) return false; const s0 = v.scale; if (t > pop - 0.35) v.scale = s0 * Math.max(0.05, 1 - ease((t - pop + 0.35) / 0.35)); herd.add(v, env); shade(v, 1 - ease((t - pop + 0.35) / 0.35)); v.scale = s0; return true;
   }
+  /** the magpie: beside its stall, or wherever the rules put it. Looks at whoever comes close, hops when it has somewhere to be */
+  const birds = new Map<number, PestView>();
+  function bird(id: number, x: number, z: number, busy: boolean, c: SwarmCtx, dir: number | null): void {
+    let v = birds.get(id); if (!v) { v = new PestView(); v.id = id; v.model = magpie(); v.seed = 0.37; v.scale = 1.15; v.yaw = dir ?? 0.3; v.x = x; v.z = z; birds.set(id, v); } let to_ = dir ?? 0.3; if (dir === null) for (const h of c.state.heroes) if (h.state === 'alive' && (h.x - x) ** 2 + (h.z - z) ** 2 < 90) { to_ = Math.atan2(h.x - x, h.z - z); break; }
+    const v_ = c.dt > 0 ? Math.hypot(x - v.x, z - v.z) / c.dt : 0; v.seen = frame; v.x = x; v.z = z; v.y = c.y(x, z); v.age += c.dt; v.dt = c.dt; v.clock += c.dt; v.run = damp(v.run, clamp01(v_ / 1.5), 8, c.dt); v.yaw = lerpAngle(v.yaw, to_, 1 - Math.exp(-4 * c.dt)); v.attack = damp(v.attack, busy ? 1 : 0, 6, c.dt); face(v, c.dt); v.angry = 0; v.mouth = 0; if (Math.abs(x - c.seen.x) < c.seen.hx + 2 && Math.abs(z - c.seen.z) < c.seen.hz + 2) { herd.add(v, env); crowd.ground.add(x, v.y, z, v.yaw, 0.42, 0.52, 0, 0.4); }
+  }
   return {
     update(c) {
       frame++; now = c.now; dt = clamp(now - last, 0, 0.12); last = now; env.time = now; env.ground = c.y; const cam = c.engine.camera, S = c.seen; herd.eye.copy(cam.position); herd.px = c.engine.renderer.domElement.height / (2 * Math.tan((cam.fov * Math.PI) / 360)); herd.begin();
       for (const f of c.state.foes) { if (isSmall(f.type)) continue; let v = views.get(f.id); if (v && v.type !== f.type) { views.delete(f.id); v = undefined; } v ??= make(f.id, f.type); if (v.death >= 0) continue; v.seen = frame; const x = f.px + (f.x - f.px) * c.alpha, z = f.pz + (f.z - f.pz) * c.alpha; sync(v, f, c, x, z); if (Math.abs(x - S.x) < S.hx + 9 * v.scale && Math.abs(z - S.z) < S.hz + 9 * v.scale) { herd.add(v, env); shade(v, 1); dress(v); } }
-      for (const [id, v] of views) if (v.seen !== frame) { if (v.death >= 0 ? dying(v) : (v.gate = 0, (v.stage += dt) < 0.25)) { if (v.death < 0) { v.scale *= Math.exp(-14 * dt); herd.add(v, env); } } else { views.delete(id); trails.delete(id); } } herd.end();
+      for (const [id, v] of views) if (v.seen !== frame) { if (v.death >= 0 ? dying(v) : (v.gate = 0, (v.stage += dt) < 0.25)) { if (v.death < 0) { v.scale *= Math.exp(-14 * dt); herd.add(v, env); } } else { views.delete(id); trails.delete(id); } } for (const s of c.state.shrines) if (s.kind === 'stall') bird(-1 - s.id, s.x + 1.7, s.z + 0.55, s.state === 'busy' || !!c.state.shop, c, null); for (const h of c.state.helpers) if (h.kind === 'magpie') bird(h.id, h.px + (h.x - h.px) * c.alpha, h.pz + (h.z - h.pz) * c.alpha, !!c.state.shop, c, h.moving > 0.1 ? h.dir : null); for (const [id, v] of birds) if (v.seen !== frame) birds.delete(id); herd.end();
     },
     onEvent(e: SwarmEvent, c) { if (e.e !== 'die' || isSmall(e.type)) return; let v = views.get(e.id); if (!v) { v = make(e.id, e.type); v.x = e.x; v.z = e.z; v.yaw = e.dir; v.y = c.y(e.x, e.z); v.scale = e.scale * pestScale(e.type); v.fresh = false; v.age = 9; } if (v.death < 0) { v.death = 0; v.stage = 0; v.age = Math.max(v.age, 9); } },
     dispose() { herd.dispose(); views.clear(); },
