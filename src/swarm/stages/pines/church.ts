@@ -25,7 +25,9 @@ export function church(b: Batch, swing: MakeBell): void {
   gable(b, w, A.z1 - 0.9, zf, F + 2.25, F + 4.1, { over: 0.42, og: 0.42, dragons: [true, false], ds: 1.15, crest: 0.4, ...S }); { const tri = (t: number): number => F + 2.25 + 1.65 * (1 - Math.abs(t * 2 - 1)); staves(b, [-w, zf - 0.05], [w, zf - 0.05], F + 2.1, tri, { w: 0.34, color: TAR_WARM }); } cross(b, [0, F + 2.55, zf + 0.08], 0.95);
   for (let i = 0; i < 2; i++) b.add(stone(2.7 + i * 0.5, 0.26, 0.8, { rng: R, round: 0.3, detail: 2 }), 'granite', { at: [0, 0.28 - i * 0.2, zf + 0.35 + i * 0.5], color: '#a4a8b2' });
   // light from inside, painted on a warm back wall you see through the door
-  b.add(extrude([[-0.85, 0], [0.85, 0], [0.85, 1.5], [0.5, 2.1], [0, 2.3], [-0.5, 2.1], [-0.85, 1.5]], 0.06), ['glow', { emissive: 1.5, night: 0.9 }], { at: [0, F, A.z1 - 0.3], color: '#ffb65a' }); for (const s of [-1, 1]) lantern(b, { at: [s * (w + 0.1), F + 1.95, zf + 0.1], kind: 'hang', light: 0 });
+  b.add(extrude([[-0.85, 0], [0.85, 0], [0.85, 1.5], [0.5, 2.1], [0, 2.3], [-0.5, 2.1], [-0.85, 1.5]], 0.06), ['glow', { emissive: 1.5, night: 0.9 }], { at: [0, F, A.z1 - 0.3], color: '#ff9a3c' });
+  b.add(extrude([[-0.5, 0], [0.5, 0], [0.5, 1.15], [0.3, 1.6], [0, 1.75], [-0.3, 1.6], [-0.5, 1.15]], 0.04), ['glow', { emissive: 1.9, night: 0.9 }], { at: [0, F, A.z1 - 0.25], color: '#ffe2a0' }); b.add(box(0.07, 0.5, 0.04), 'wood.tar', { at: [0, F + 1.05, A.z1 - 0.2], color: TAR }); b.add(box(0.3, 0.07, 0.04), 'wood.tar', { at: [0, F + 1.14, A.z1 - 0.2], color: TAR }); b.add(box(0.62, 0.5, 0.05), 'wood.tar', { at: [0, F + 0.25, A.z1 - 0.2], color: TAR_WARM });
+  for (const s of [-1, 1]) b.add(box(0.78, 2.0, 0.09), 'wood.tar', { at: [s * 1.02, F + 1.0, A.z1 + 0.42], rot: [0, s * 1.05, 0], color: HONEY }); // the leaves stand open for (const s of [-1, 1]) lantern(b, { at: [s * (w + 0.1), F + 1.95, zf + 0.1], kind: 'hang', light: 0 });
   b.light([0, 1.9, zf + 1.2], { color: '#ffb562', intensity: 46, radius: 15, priority: 3 }); for (const s of [-1, 1]) b.light([s * 5, 1.6, 0], { color: '#ffb060', intensity: 16, radius: 9 });
   // turret: four posts, the bell between them, and a spire far too proud for the size of the parish
   const y0 = Y.r - 0.5, t = 1.05, y1 = y0 + 2.5, zc = 0.9; b.at([0, 0, zc], 0, () => {
@@ -42,5 +44,5 @@ export function yard(b: Batch, at: (x: number, z: number, y?: number) => V3, cx:
   for (const [x, z, k] of list) b.at(at(cx + x, cz + z), [R.range(-0.08, 0.08), R.range(-0.3, 0.3), R.range(-0.13, 0.13)], () => {
     if (k === 'cross') { b.add(box(0.2, 1.5, 0.14), 'wood.old', { at: [0, 0.68, 0], color: '#8d8478' }); b.add(box(0.95, 0.2, 0.13), 'wood.old', { at: [0, 1.0, 0.01], color: '#8d8478' }); } else b.add(extrude([[-0.45, -0.2], [0.45, -0.2], [0.45, 0.75], [0.25, 1.0], [0, 1.08], [-0.25, 1.0], [-0.45, 0.75]], 0.22, { smooth: 30 }), 'granite', { color: '#a0a6b4', top: 'moss', topAmount: 0.5 });
     b.add(stone(0.95, 0.28, 1.5, { rng: R, round: 0.8, detail: 2 }), 'moss', { at: [0, 0, 0.9], color: '#5f8f58' }); if (R.chance(0.7)) { b.add(lathe([[0, 0], [0.13, 0], [0.14, 0.26], [0.08, 0.34], [0, 0.34]], 9), 'glow', { at: [0.3, 0.02, 0.45], color: RED }); }
-  }); void TAR;
+  });
 }
