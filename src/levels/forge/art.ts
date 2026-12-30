@@ -18,7 +18,7 @@ import { rocks } from '@/kit/rocks';
 import { plant } from '@/kit/flora';
 
 export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
-  const group = new THREE.Group(); group.name = 'forge'; const bin: { dispose(): void }[] = [];
+  const t0 = performance.now(); const group = new THREE.Group(); group.name = 'forge'; const bin: { dispose(): void }[] = [];
   bin.push(bakeGlow([{ x: -19, y: 4, z: -18.6, a: 8 }, { x: -19, y: 1, z: -18.2, a: 8 }, { x: 14.9, y: 3.7, z: -15.9, a: 15 }, { x: 15, y: 5.8, z: -16.2, a: 4 }, { x: 27.4, y: 2, z: 1.6, a: 2 }]));
   const slabs = m.patches(0.055, 0.40, 0.05, 2);
   // the melt has been at the floor: the shore glows in every joint, and here and there a tongue of it reaches in under the flagstones
@@ -69,6 +69,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   const wood: Spot[] = []; for (const l of shell.ledges) if (rng.next() < 0.16 && l.y > 8.5 && !wood.some((w) => Math.hypot(w.x - l.x, w.z - l.z) < 0.75)) wood.push({ x: l.x, y: l.y - 0.08, z: l.z, rot: rng.next() * 6.28, scale: rng.range(0.16, 0.34), nx: 0, ny: 1, nz: 0, r: rng.next() });
   group.add(plant(engine, 'spruce', wood, { snow: 0.7, lod: 2 }));
   const hot = new THREE.Color().setRGB(1, 0.41, 0.13);
+  performance.measure('art:forge', { start: t0 });
   return {
     group, atmosphere: ATMOSPHERE, wind: { dir: 20, strength: 0.12, gust: 0.2 },
     onMech(i, phase, p) { if (i === 0) hammer.mech(phase, p); }, onLamp(hp, age) { furnace.lamp(hp, age); },
@@ -79,7 +80,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
     },
     dispose() { for (const b of bin) b.dispose(); },
     beauty: [
-      { pos: [2, 33, 52], look: [0, 1.5, -4], fov: 34, day: 0.3 },
+      { pos: [0.5, 37.5, 62], look: [0, 1.6, -2.5], fov: 34, day: 0.3 },
       { pos: [9.5, 8.5, 13], look: [-3.2, 3.0, -8], fov: 36, day: 0.5, aperture: 0.3 },
       { pos: [10.5, 6.6, -2.5], look: [15.2, 4.7, -19], fov: 32, day: 0.8, aperture: 0.32 },
     ],
