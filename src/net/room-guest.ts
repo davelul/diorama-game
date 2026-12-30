@@ -20,12 +20,13 @@ export class GuestRoom {
   }
   /** `known`: this tab was in the room moments ago, so it exists; the host may just be between two broker connections. */
   async open(known = false): Promise<void> {
-    const t0 = this.clock.now();
-    for (let i = 0; ; i++) { try { await this.dial(); break; } catch (e) {
+    const t0 = this.clock.now(); let froze = false, beat = t0; const pulse = every(this.clock, 500, () => { const n = this.clock.now(); if (n - beat > 5000) froze = true; beat = n; });
+    try { for (let i = 0; ; i++) { froze = false; try { await this.dial(); break; } catch (e) {
       const c = e instanceof NetError ? e.code : 'unknown', cut = e instanceof NetError && e.detail === GREETING_CUT;
-      const hiccup = c === 'network' && i < 2 && (cut || this.clock.now() - t0 < 5000); // a broker that says no at once deserves a second try, and so does a greeting that broke off
+      froze ||= this.clock.now() - beat > 5000; // a page that froze in the middle of the handshake has let the other end's patience run out: not the network's fault
+      const hiccup = i < 2 && (c === 'network' ? froze || cut || this.clock.now() - t0 < 5000 : c === 'timeout' && froze); // a broker that says no at once deserves a second try, and so does a greeting that broke off
       if (!hiccup && (!known || i >= 3 || (c !== 'not-found' && c !== 'network' && c !== 'timeout'))) throw e; if (this.closed || this.error) throw e; await new Promise<void>((ok) => { this.clock.after(1000 + i * 1000, ok); }); if (this.closed) throw new NetError('unknown', 'cancelled');
-    } }
+    } } } finally { pulse(); }
     this.stop.push(every(this.clock, 1000, () => this.watch()));
   }
   /** Connect and introduce ourselves. */

@@ -6,6 +6,8 @@ import type { NetLaunch } from '@/net/room';
 import type { NetNotice, NetSession } from '@/net/view';
 import { LoopNet, type Weather } from '@/net/transport-loop';
 import { cleanName, uniqueName } from '@/net/names';
+import { NetError } from '@/net/errors';
+import type { Transport } from '@/net/transport';
 import { SIGNATURE, ctl } from '@/net/protocol';
 import { def } from '@/levels/testbed/def';
 import type { LobbyProfile } from '@/ui/lobby-api';
@@ -102,6 +104,14 @@ describe('run', { timeout: 60000 }, () => {
   it('a connection that breaks during the greeting is tried again', async () => {
     const w = new World({}, 17), a = w.pc('A'), b = w.pc('B'); const made = a.lobby.create({ name: 'A', hero: 'linnea', color: 0 }); await w.run(500); const code = await made; let cuts = 0; const join = b.lobby.join(code, { name: 'B', hero: 'tinn', color: 1 }); join.catch(() => {});
     for (let k = 0; k < 400 && b.lobby.state.status !== 'open'; k++) { await w.run(16); if (cuts < 2) for (const l of w.net.links) if (l.open) { l.drop('lost'); cuts++; break; } } await join; expect(cuts).toBe(2); expect(b.lobby.state.status).toBe('open'); await w.run(200); expect(a.lobby.state.players.length).toBe(2);
+  });
+  it('a page that froze during the handshake dials again by itself, a network without a route does not', async () => {
+    for (const freeze of [true, false]) {
+      const w = new World({}, 19), a = w.pc('A'); const made = a.lobby.create({ name: 'A', hero: 'linnea', color: 0 }); await w.run(500); const code = await made; const real = w.net.transport(); let dials = 0, skew = 0; const now = w.clock.now.bind(w.clock); w.clock.now = () => now() + skew;
+      const slow: Transport = { kind: 'slow', listen: () => real.listen(), connect: async (c) => { if (dials++ === 0) { await new Promise<void>((ok) => { w.clock.after(3000, ok); }); if (freeze) skew += 20000; await new Promise<void>((ok) => { w.clock.after(2000, ok); }); throw new NetError('timeout', 'no direct route'); } return real.connect(c); } };
+      const b = new Pc(w, 'B', slow); w.pcs.push(b); const join = b.lobby.join(code, { name: 'B', hero: 'tinn', color: 1 }).then(() => 'in', (e: NetError) => e.code); await w.run(freeze ? 40000 : 9000); // the freeze eats 20 s of it
+      expect(await join).toBe(freeze ? 'in' : 'timeout'); expect(dials).toBe(freeze ? 2 : 1);
+    }
   });
   it('a hiccup in the lobby does not cost anyone their "ready"', async () => {
     const w = new World(BAD, 16), [a, b] = await party(w, ['A', 'B']); b.lobby.setReady(true); await w.run(400); expect(a.lobby.state.players[1].ready).toBe(true);
