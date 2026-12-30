@@ -5,20 +5,20 @@ import { HERO_IDS, TOWER_IDS } from '@/sim/types';
 import type { LobbyApi, LobbyState } from './lobby-api';
 
 const hero = (id: number, h: HeroId, name: string): Hero => ({
-  id, playerId: 'local' + id, name, hero: h, color: id, x: id * 2 - 2, z: id * 1.5, px: 0, pz: 0, dir: 0, pdir: 0, aim: 0, moving: 0, speed: 6, dashDir: 0, dashV: 0, stillT: 0, rerolls: 0, hp: 82, maxHp: 100, shield: 0, state: 'alive', downT: 0, reviveP: 0,
-  shotT: 0, shotPeriod: 0.7, targetId: 0, range: 11, dashT: 0, dashCd: 0, dashCdMax: 2.4, qCd: 0, qCdMax: 10, rCharge: 0.62, flags: 0, charms: [], nearPlot: -1, nearMech: -1, pourP: 0, kills: 0, damage: 0, coins: 0, revives: 0, built: 0,
+  id, playerId: 'local' + id, name, hero: h, color: id, x: id * 2 - 2, z: id * 1.5, px: 0, pz: 0, dir: 0, pdir: 0, aim: 0, moving: 0, speed: 6, dashDir: 0, dashV: 0, stillT: 0, rerolls: 0, state: 'alive',
+  shotT: 0, shotPeriod: 0.7, targetId: 0, range: 11, dashT: 0, dashCd: 0, dashCdMax: 2.4, qCd: 0, qCdMax: 10, rCharge: 0.62, flags: 0, charms: [], nearPlot: -1, nearMech: -1, nearLamp: false, pourP: 0, kills: 0, damage: 0, coins: 0, built: 0, freed: 0, oil: 0,
 }) as Hero;
 export function fakeState(def: LevelDef, players = 1): GameState {
   const names = ['Ada', 'Bertil', 'Solveig', 'Olav'];
   return {
     tick: 0, time: 100, levelId: def.id, mode: 'campaign', difficulty: 'proper', seed: 1, mutators: [], phase: 'build', wave: 4, waves: def.waveCount, buildT: 18.4, ready: new Array(players).fill(false), day: 0.3, gold: 236, goldEarned: 700, dim: 0, lampShield: 0,
-    lampHp: 86, lampMaxHp: 100, lampHitT: -99, heroes: Array.from({ length: players }, (_, i) => hero(i, HERO_IDS[i], names[i])), enemies: [], towers: [], projectiles: [], pickups: [], soldiers: [], zones: [], mechs: def.mechs.map((m) => ({ id: m.id, cd: 0, cdMax: m.cd, warnT: 0, activeT: 0, uses: 0 })), draft: null, waveLeft: 14, waveSize: 32, bossId: 0,
+    lampHp: 86, lampMaxHp: 100, lampHitT: -99, lamp: { level: 0, poured: 0, cost: 110, r: 0, spare: false }, gates: [...def.paths, ...def.airPaths].map(() => ({ next: 'beetle' as const, eta: 20, left: 12, boss: false })), canCall: false, heroes: Array.from({ length: players }, (_, i) => hero(i, HERO_IDS[i], names[i])), enemies: [], towers: [], projectiles: [], pickups: [], soldiers: [], zones: [], mechs: def.mechs.map((m) => ({ id: m.id, cd: 0, cdMax: m.cd, warnT: 0, activeT: 0, uses: 0 })), draft: null, waveLeft: 14, waveSize: 32, bossId: 0,
     nextWave: [{ enemy: 'beetle', count: 12, path: 0 }, { enemy: 'silverfish', count: 18, path: 0 }, { enemy: 'moth', count: 4, path: 0 }], speed: 1, stars: 0, score: 0,
     plots: def.plots.map(() => ({ want: '' as const, branch: '' as const, up: false, poured: 0, cost: 0 })), prices: { build: 1, upgrade: 1, sell: 0.75 }, unlocked: TOWER_IDS.filter((t) => !['musicbox', 'leyden'].includes(t)),
-    stats: { kills: 214, leaked: 3, built: 7, time: 741, byType: {}, perfect: 4, lampDmg: 14, lampBy: { beetle: 9, moth: 5 }, bosses: 1, elites: 2, sold: 0, early: 3, mechs: 2, downs: 1, spent: 460 },
+    stats: { kills: 214, leaked: 3, built: 7, time: 741, byType: {}, perfect: 4, lampDmg: 14, lampBy: { beetle: 9, moth: 5 }, bosses: 1, elites: 2, sold: 0, early: 3, mechs: 2, spent: 460, stolen: 12, freed: 2, oil: 6 },
   } as GameState;
 }
-export const fakeTower = (def: LevelDef, plot: number, type: TowerId, level: 1 | 2 | 3 | 4 = 1, branch: '' | 'a' | 'b' = ''): Tower => ({ id: 500 + plot, plot, type, level, branch, x: def.plots[plot].x, z: def.plots[plot].z, hp: 100, maxHp: 100, aim: 0, pitch: 0, targetId: 0, shotT: 0, period: 1, ramp: 0, disabledT: 0, boost: 1, range: 10, builtT: 0, invested: 120, kills: 12, damage: 900, beams: [] });
+export const fakeTower = (def: LevelDef, plot: number, type: TowerId, level: 1 | 2 | 3 | 4 = 1, branch: '' | 'a' | 'b' = ''): Tower => ({ id: 500 + plot, plot, type, level, branch, x: def.plots[plot].x, z: def.plots[plot].z, hp: 100, maxHp: 100, aim: 0, pitch: 0, targetId: 0, shotT: 0, period: 1, ramp: 0, disabledT: 0, jam: '', boost: 1, range: 10, builtT: 0, invested: 120, kills: 12, damage: 900, beams: [] });
 export const fakeEnemy = (id: number, type: EnemyId, x: number, z: number): GameState['enemies'][number] => ({ id, type, x, z, px: x, pz: z, dir: 0, pdir: 0, alt: 0, hp: 60, maxHp: 100, shield: 0, maxShield: 0, path: 0, s: 0, lane: 0, speed: 2, walk: 0, flags: 0, scale: 1, hitT: -9, bornT: 0, act: '', actT: 0, actD: 0 }) as GameState['enemies'][number];
 
 /** A lobby that pretends: rooms open after half a second, a friend drops in, nobody is real. */

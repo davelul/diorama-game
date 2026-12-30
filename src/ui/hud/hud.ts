@@ -116,8 +116,6 @@ export class Hud extends View {
       case 'ping': this.edges.ping(e.x, e.z, e.by); break;
       case 'upgrade': if (mine(e.by)) this.hints.used('upgrade'); break;
       case 'dash': if (mine(e.by)) this.hints.used('dash'); break;
-      case 'herodown': if (!mine(e.by) && s) { const x = s.heroes[e.by]; if (x) this.slips.text('down' + e.by, 'person', `${x.name || t(HEROES[x.hero].name)}: ${t(S.hud.downCoop)}`, 3.5, 'bad'); } else this.o.input.rumble(this.o.localSlots.indexOf(e.by), 0.8, 260); break;
-      case 'herohit': if (mine(e.by)) this.o.input.rumble(this.o.localSlots.indexOf(e.by), Math.min(0.7, e.dmg / 40), 90); break;
       default: break;
     }
   }
@@ -140,7 +138,7 @@ export class Hud extends View {
     if (this.bossId) { const b = s.enemies.find((e) => e.id === this.bossId); if (b) setVar(this.bossBox, '--hp', q(b.hp / b.maxHp, 400)); }
     for (const p of this.players) { p.menu.update(s, dt); this.mechTag(p, s); } setClass(this.root, 'hooping', this.menuOpen);
     this.draft.update(s, dt); setClass(this.root, 'drafting', this.draft.root.hidden === false);
-    this.edges.update(s, dt, s.time - this.lampT < 2.6 && s.phase === 'wave', this.covered ? -1 : this.hints.mech); const k2 = this.covered ? 0 : dt; this.ann.update(k2); this.slips.update(k2); if (!this.covered) this.hints.update(s, dt); this.revive(s);
+    this.edges.update(s, dt, s.time - this.lampT < 2.6 && s.phase === 'wave', this.covered ? -1 : this.hints.mech); const k2 = this.covered ? 0 : dt; this.ann.update(k2); this.slips.update(k2); if (!this.covered) this.hints.update(s, dt);
     setClass(this.speedB, 'on', s.speed >= 2); setHidden(this.net, !o.online || !net || (!net.reconnecting && net.ping < 140)); if (net && o.online) { setText(this.net, net.reconnecting ? t(S.hud.connecting) : t(S.hud.ping, { n: Math.round(net.ping) })); setClass(this.net, 'bad', !!net.reconnecting); }
     void this.warn; void this.downs; void this.flown;
   }
@@ -148,10 +146,6 @@ export class Hud extends View {
     const x = s.heroes[p.slot]; const i = x && x.state === 'alive' && x.nearPlot < 0 && !s.draft ? x.nearMech : -1; setHidden(p.mech, i < 0); if (i < 0) return; const d = this.o.def.mechs[i], m = s.mechs[i]; if (!d || !m) return; this.explain(d);
     const c = this.o.project(d.x, this.o.def.height(d.x, d.z) + 2.6, d.z); p.mech.style.transform = `translate(-50%, -100%) translate(${Math.round(c.x)}px, ${Math.round(Math.max(120, c.y))}px)`; const busy = m.activeT > 0 || m.warnT > 0, cool = m.cd > 0 && !busy;
     setText(p.mechTxt, busy ? t(S.mech.active) : cool ? t(S.mech.wait, { n: Math.ceil(m.cd) }) : t(d.name)); setHtml(p.mechKey, busy || cool ? '' : glyphHtml(this.o.input.glyph(p.inSlot, 'interact'))); setVar(p.mech, '--f', q(cool ? 1 - m.cd / m.cdMax : 0, 100)); setClass(p.mech, 'wait', cool || busy);
-  }
-  private revive(s: GameState): void {
-    // teammates: a line under the cluster while someone nearby is being helped up
-    for (const p of this.players) { const me = s.heroes[p.slot]; if (me?.state === 'down' && s.phase === 'wave') this.slips.text('self' + p.slot, 'heart', t(S.hud.down, { n: Math.ceil(me.downT) }), 0.4, 'bad'); const near = me && me.state === 'alive' ? s.heroes.find((x) => x.state === 'down' && x.id !== me.id && Math.hypot(x.x - me.x, x.z - me.z) < 4) : undefined; if (near) { const nm = near.name || t(HEROES[near.hero].name); this.slips.text('rev', 'heart', near.reviveP > 0 ? t(S.hud.reviving, { name: nm }) : t(S.hud.revive, { name: nm }), 0.6); } }
   }
 }
 export type { Branch };

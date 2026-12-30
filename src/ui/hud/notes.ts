@@ -58,7 +58,7 @@ export class EdgeMarks extends View {
     this.seen.clear(); const l = this.o.def.lamp, d = this.o.def.mechs[mech]; if (d) this.put('mech', d.x, this.o.def.height(d.x, d.z) + 2.6, d.z, () => icon('mech'), 'mechm', true);
     if (lampHurt) this.put('lamp', l.x, l.y + 1.4, l.z, () => icon('lamp'), 'lamp', true);
     if (s.bossId) { const b = s.enemies.find((e) => e.id === s.bossId); if (b) this.put('boss' + b.type, b.x, this.o.def.height(b.x, b.z) + 2, b.z, () => pestArt(b.type, true), 'boss'); }
-    for (const x of s.heroes) { if (x.state === 'gone') continue; const mine = this.o.slots.includes(x.id); if (x.state === 'down') this.put('d' + x.id, x.x, this.o.def.height(x.x, x.z) + 1.4, x.z, () => heroIcon(x.hero, 'sm'), 'fallen', !mine || s.heroes.length > 1, `var(--p${x.color})`); else if (!mine) this.put('h' + x.id, x.x, this.o.def.height(x.x, x.z) + 1, x.z, () => heroIcon(x.hero, 'sm'), 'mateoff', false, `var(--p${x.color})`); }
+    for (const x of s.heroes) { if (x.state === 'gone') continue; const mine = this.o.slots.includes(x.id); if (!mine) this.put('h' + x.id, x.x, this.o.def.height(x.x, x.z) + 1, x.z, () => heroIcon(x.hero, 'sm'), 'mateoff', false, `var(--p${x.color})`); }
     for (const p of this.pings) { p.t -= dt; this.put('p' + p.id, p.x, this.o.def.height(p.x, p.z) + 0.6, p.z, () => icon('ping'), 'pinged', true, `var(--p${s.heroes[p.by]?.color ?? 0})`); } this.pings = this.pings.filter((p) => p.t > 0);
     for (const [k, v] of this.m) if (!this.seen.has(k)) { v.el.remove(); this.m.delete(k); }
   }
@@ -84,7 +84,7 @@ export class Hints extends View {
     const mine = s.towers.length > 0; const near = x.nearPlot >= 0; const want = near && !!s.plots?.[x.nearPlot]?.want;
     const w: Record<HintId, [when: boolean, ok: boolean]> = {
       move: [true, this.walked > 0.4 || near || mine], plot: [!mine, near || mine], build: [!mine && near, want || mine], pour: [!mine && want, mine], ready: [mine && s.phase === 'build' && (s.buildT > 5 || s.buildT < 0) && s.wave <= 2, s.phase === 'wave'], coins: [s.phase === 'wave' && s.pickups.reduce((n, p) => n + (p.to < 0 && (p.kind === 'coin' || p.kind === 'bigcoin') ? p.value : 0), 0) >= 12, false],
-      steady: [s.phase === 'wave' && s.wave >= 1 && s.waveLeft > 3, this.steadyT > 2.5], dash: [s.phase === 'wave' && (x.hp < x.maxHp * 0.9 || s.wave >= 2), x.dashT > 0], ability: [s.phase === 'wave' && x.qCd <= 0 && s.enemies.length >= 5, false],
+      steady: [s.phase === 'wave' && s.wave >= 1 && s.waveLeft > 3, this.steadyT > 2.5], dash: [s.phase === 'wave' && s.wave >= 2, x.dashT > 0], ability: [s.phase === 'wave' && x.qCd <= 0 && s.enemies.length >= 5, false],
       upgrade: [s.wave >= 2 && s.towers.some((q) => q.level < 3 && s.gold >= upgradeCost(s, q)), s.towers.some((q) => q.level > 1)], mech: [this.o.def.mechs.some((m) => m.kind === 'interact') && (x.nearMech >= 0 || s.wave >= 3), s.stats.mechs > 0], ult: [x.rCharge >= 1 && s.phase === 'wave', false],
     };
     if (this.cur) { this.shownT += dt; const [when, ok] = w[this.cur]; if (ok && (this.shownT > 3 || FIRST.includes(this.cur) || this.cur === 'ready')) { this.o.store.once('hint:' + this.cur); uiBus.sound('stamp'); this.hide(); this.gap = 1.2; } else if (!when && this.shownT > 2) { this.hide(); this.gap = 0.5; } else if (this.shownT > 14 && s.buildT >= 0 && !FIRST.includes(this.cur)) this.finish(); if (this.cur && this.o.input.device(0) !== this.kind) this.write(x.hero, s.buildT < 0); return; }
