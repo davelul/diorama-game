@@ -103,8 +103,8 @@ export class Hud extends View {
     switch (e.e) {
       case 'wave': { const w = S.waves as unknown as Record<string, L>, line = e.boss ? t(S.titles.coming, { name: t(ENEMIES[e.boss].name) }) : s && e.wave === s.waves - 1 ? t(S.waves.nearly) : w[e.wave] ? t(w[e.wave]) : t(S.waves.more[e.wave % S.waves.more.length]); this.titles.show(t(S.common.waveN, { n: e.wave }), line, e.boss ? 'warn' : 'wave'); this.named = e.boss; break; }
       case 'waveclear': this.titles.show(t(S.hud.clear, { n: e.wave }), [e.perfect ? t(S.hud.perfect) : '', e.bonus ? t(S.hud.clearBonus, { n: e.bonus }) : ''].filter(Boolean).join(' · '), 'clear', 1900); if (s && s.mode !== 'endless') for (const b of bossesIn(this.o.def.roster, s.waves, e.wave + 2)) this.slips.omen(b); break;
-      case 'entrance': this.titles.bossCard(e.type, e.dur, !!s && s.wave === s.waves); this.shown = e.id; this.o.store.once('enemy:' + e.type); break;
-      case 'boss': if (this.shown !== e.id) this.titles.bossCard(e.type, 2, !!s && s.wave === s.waves); this.shown = e.id; break;
+      case 'entrance': this.titles.bossCard(e.type, e.dur, !!s && s.wave === s.waves); this.shown.add(e.id); this.o.store.once('enemy:' + e.type); break;
+      case 'boss': if (!this.shown.has(e.id)) this.titles.bossCard(e.type, 2, !!s && s.wave === s.waves); this.shown.add(e.id); break;
       case 'lamp': this.lampT = s?.time ?? 0; if (s && s.phase === 'wave' && s.lampHp <= s.lampMaxHp * 0.3) this.slips.text('lamp', 'lamp', t(S.hud.lampLow), 2.6, 'bad'); break;
       case 'lampup': this.titles.show(t(S.lamp.done), mine(e.by) || !who(e.by) ? '' : who(e.by), 'clear', 1700); this.hints.used('lampup'); break;
       case 'ember': this.titles.show(t(S.lamp.ember), t(S.lamp.emberSub), 'warn', 2600); break;
@@ -126,7 +126,7 @@ export class Hud extends View {
       default: break;
     }
   }
-  /** what already has a card needs no slip */ private named: EnemyId | null = null; private shown = 0;
+  /** what already has a card needs no slip */ private named: EnemyId | null = null; /** bosses that have had their card */ private shown = new Set<number>();
   private met(id: EnemyId): void { if (id === 'dustling' || id === 'spiderling' || ENEMIES[id].boss) return; if (this.o.store.once('enemy:' + id) && id !== this.named) this.slips.specimen(id); }
   private explain(d: LevelDef['mechs'][number]): void { if (this.o.store.once(`mech:${this.o.def.id}:${d.id}`)) this.slips.mechanism(d.id, t(d.name), t(d.desc)); }
 
@@ -138,14 +138,20 @@ export class Hud extends View {
     this.wave.update(s); this.next.update(s); this.cluster.update(s); if (k === 'touch') this.touch?.update(s);
     for (const x of s.heroes) if (x.id !== this.slot) { let m = this.mates.get(x.id); if (!m) { m = new MateRow(x.id).mount(this.people); this.mates.set(x.id, m); } m.update(s, net?.pings?.[x.id]); }
     this.foes(s); this.menu.update(s, dt); this.lampMenu.update(s, dt); this.mechTag(s); setClass(this.root, 'hooping', this.menuOpen); this.draft.update(s, dt); setClass(this.root, 'drafting', !!s.draft && !this.draft.root.hidden);
-    const opening = !!this.o.opening?.(); setHidden(this.edges.root, opening); if (!opening) this.edges.update(s, dt, s.time - this.lampT < 2.6 && s.phase === 'wave', this.last, this.covered ? -1 : this.hints.mech); const k2 = this.covered ? 0 : dt; this.titles.update(k2); this.slips.update(k2, this.hints.up); if (!this.covered) this.hints.update(s, dt);
+    const opening = !!this.o.opening?.(); setHidden(this.edges.root, opening); if (!opening) this.edges.update(s, dt, s.time - this.lampT < 2.6 && s.phase === 'wave', this.last, this.covered ? -1 : this.hints.mech); const k2 = this.covered ? 0 : dt; this.titles.update(k2); this.clear(s); const bossing = this.titles.bossUp; setClass(this.root, 'bossing', bossing); setClass(this.root, 'foed', !this.foe.root.hidden); this.slips.update(bossing ? 0 : k2, this.hints.up); if (!this.covered) this.hints.update(s, dt);
     setClass(this.speedB, 'on', s.speed >= 2); const note = net?.reconnecting ? t(S.hud.connecting) : net?.note ? t(net.note) : net && o.online && net.ping >= 160 ? t(S.hud.ping, { n: Math.round(net.ping) }) : ''; setHidden(this.net, !note); setText(this.net, note); setClass(this.net, 'bad', !!net?.reconnecting); void lampCost;
   }
-  /** One plate at the top: the boss, else a fine specimen that is out, else the last few. */
+  /** the boss card never stands on your figure */
+  private clear(s: GameState): void {
+    const x = this.titles.bossUp ? s.heroes[this.slot] : undefined; if (!x) return; const g = this.o.def.height(x.x, x.z), a = this.o.project(x.x, g, x.z), b = this.o.project(x.x, g + 3.3, x.z), w = (a.y - b.y) * 0.3; if (!a.behind) this.titles.keepOff(a.x - w, b.y, a.x + w, a.y + 8);
+  }
+  /** the boss with the big plate: the one nearest to the Lamp */ private first = 0; private others: Enemy[] = [];
+  /** One plate at the top: the boss, else a fine specimen that is out, else the last few. Other bosses have small bars of their own beneath it. */
   private foes(s: GameState): void {
-    this.last.length = 0; let boss: Enemy | null = null, elite: Enemy | null = null, out = 0, big = 0; for (const e of s.enemies) { if (e.flags & EF.INSIDE) continue; out++; if (ENEMIES[e.type].boss) big++; if (e.id === s.bossId) boss = e; else if (e.flags & EF.ELITE && (!elite || e.hp > elite.hp)) elite = e; }
+    this.last.length = 0; this.others.length = 0; const L = this.o.def.lamp, far = (e: Enemy): number => Math.hypot(e.x - L.x, e.z - L.z) - (e.id === this.first ? 4 : 0); let boss: Enemy | null = null, elite: Enemy | null = null, out = 0; for (const e of s.enemies) { if (e.flags & EF.INSIDE) continue; out++; if (ENEMIES[e.type].boss || e.id === s.bossId) { this.others.push(e); if (!boss || far(e) < far(boss)) boss = e; } else if (e.flags & EF.ELITE && (!elite || e.hp > elite.hp)) elite = e; }
+    this.first = boss?.id ?? 0; const big = this.others.length; if (big) this.others.splice(this.others.indexOf(boss!), 1); this.others.length = Math.min(2, this.others.length);
     if (s.phase === 'wave' && s.waveLeft <= 3 && out >= s.waveLeft) for (const e of s.enemies) if (!(e.flags & EF.INSIDE)) this.last.push(e); const one = boss ?? elite ?? (this.last.length ? this.last.reduce((a, b) => (b.hp > a.hp ? b : a)) : null);
-    this.foe.set(one && !(boss && this.titles.bossUp) && !s.draft ? { id: one.type, hp: one.hp / one.maxHp, big: !!boss, note: boss ? (big > 1 ? t(S.hud.alsoN, { n: big - 1 }) : '') : elite ? t(S.hud.elite) : this.last.length === 1 ? t(S.hud.lastOne) : t(S.hud.lastN, { n: this.last.length }) } : null);
+    this.foe.set(one && !(boss && big === 1 && this.titles.naming === boss.type) && !s.draft ? { id: one.type, hp: one.hp / one.maxHp, big: !!boss, note: boss ? (big > 3 ? t(S.hud.alsoN, { n: big - 3 }) : '') : elite ? t(S.hud.elite) : this.last.length === 1 ? t(S.hud.lastOne) : t(S.hud.lastN, { n: this.last.length }) } : null, this.others);
   }
   private mechTag(s: GameState): void {
     const x = s.heroes[this.slot], i = x && x.state === 'alive' && x.nearPlot < 0 && !s.draft ? x.nearMech : -1; setHidden(this.mech, i < 0); if (i < 0) return; const d = this.o.def.mechs[i], m = s.mechs[i]; if (!d || !m) return; this.explain(d);
