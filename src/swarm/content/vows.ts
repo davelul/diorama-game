@@ -9,7 +9,7 @@ export const VOWS: VowDef[] = [
   { id: 'glass', name: l('Glass Bones', 'Glassbein'), desc: l('You have half the health.', 'Du har halvparten av helsa.'), pay: 0.3, rule: (r) => { r.health *= 0.5; } },
   { id: 'fasting', name: l('Fasting', 'Faste'), desc: l('No jam anywhere.', 'Ikke syltetøy noe sted.'), pay: 0.15, rule: (r) => { r.jam = 0; } },
   { id: 'dark', name: l('No Moon', 'Uten måne'), desc: l('Only your own light, all night.', 'Bare ditt eget lys, hele natta.'), pay: 0.15, rule: (r) => { r.dark = true; } },
-  { id: 'pockets', name: l('Small Pockets', 'Små lommer'), desc: l('Room for four weapons and four passives.', 'Plass til fire våpen og fire passive ting.'), pay: 0.25, rule: (r) => { r.slots = 4; } },
+  { id: 'pockets', name: l('Small Pockets', 'Små lommer'), desc: l('Room for four weapons and four keepsakes.', 'Plass til fire våpen og fire slags tilbehør.'), pay: 0.25, rule: (r) => { r.slots = 4; } },
   { id: 'cards', name: l('Two Cards', 'To kort'), desc: l('Two cards in every hand, and none dealt again.', 'To kort i hver hånd, og ingen nye.'), pay: 0.2, rule: (r) => { r.cards = 2; r.rerolls = false; } },
   { id: 'hunted', name: l('Hunted', 'Jaget'), desc: l('Twice as many fine specimens. Their chests come with them.', 'Dobbelt så mange praktfulle eksemplarer. Kistene følger med.'), pay: 0.1, rule: (r) => { r.elites *= 2; } },
   { id: 'stiff', name: l('Stiff Knees', 'Stive knær'), desc: l('Twice as long between dashes.', 'Dobbelt så lang tid mellom hver rulle.'), pay: 0.15, rule: (r) => { r.dash *= 2; } },

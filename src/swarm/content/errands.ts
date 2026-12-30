@@ -42,7 +42,7 @@ export const ERRANDS: ErrandDef[] = [
   D('fell2', 'first', 9000, 'sum', ['Where There Is Smoke', 'Der det er røyk'], ['Fell 9000 pests, all nights together.', 'Fell 9000 skadedyr, alle netter til sammen.'], fig('flint'), (n: NightView) => n.s.stats.kills),
   D('ten', 'first', 600, 'best', ['Ten Minutes', 'Ti minutter'], ['Stay out for ten minutes.', 'Hold ut i ti minutter.'], w('lens'), (n: NightView) => n.s.time),
   D('regular', 'first', 10, 'have', ['Regular', 'Stamgjest'], ['Go out ten nights. How they end does not matter.', 'Gå ut ti netter. Hvordan de ender, er ikke så nøye.'], p('mirror'), (q: SwarmProfile) => q.runs),
-  D('five5', 'first', 1, 'sum', ['Finished', 'Ferdig'], ['Bring a passive to level 5.', 'Få en passiv ting opp på nivå 5.'], w('toybox'), (n: NightView) => n.h.passives.filter((q) => q.level >= 5).length),
+  D('five5', 'first', 1, 'sum', ['Finished', 'Ferdig'], ['Bring a keepsake to level 5.', 'Få et tilbehør opp på nivå 5.'], w('toybox'), (n: NightView) => n.h.passives.filter((q) => q.level >= 5).length),
   D('fine5', 'first', 8, 'best', ['On the Hour', 'På slaget'], ['Fell eight fine specimens in one night.', 'Fell åtte fine eksemplarer på én natt.'], w('cuckoo'), (n: NightView) => n.s.stats.elites),
   D('dawn', 'first', 1, 'sum', ['Morning', 'Morgen'], ['See the sun come up.', 'Se sola stå opp.'], fig('naal'), dawns),
   D('round', 'first', 16, 'have', ['The Long Way Round', 'Den lange veien rundt'], ['Go out sixteen nights. The Pines open, with or without a morning in the Meadow.', 'Gå ut seksten netter. Furuskogen åpner, med eller uten en morgen på Enga.'], st('pines'), (q: SwarmProfile) => q.runs),

@@ -10,7 +10,7 @@ export interface FigureDef {
 }
 export const FIGURES: Record<HeroId, FigureDef> = {
   linnea: { id: 'linnea', weapon: 'longbow', hp: 100, speed: 6.2, stats: (st, n) => { st.crit += Math.min(0.4, n * 0.01); },
-    trait: l('One per cent more critical hits for every level of the night, up to forty.', 'Én prosent flere kritiske treff for hvert nivå natta gir, opptil førti.'),
+    trait: l('One per cent more telling hits for every level of the night, up to forty.', 'Én prosent flere kritiske treff for hvert nivå natta gir, opptil førti.'),
     ult: { name: l('The Wild Hunt', 'Oskoreia'), desc: l('Carved stags cross the picture in a row. They do not swerve.', 'Utskårne hjorter krysser bildet på rekke. De svinger ikke unna.') },
     traits: [
       { id: 'linnea1', at: 5, name: l('Long Sight', 'Langsynt'), desc: l('Whatever is more than eight steps away takes 25 % more damage.', 'Alt som er mer enn åtte skritt unna, tar 25 % mer skade.') },
@@ -34,10 +34,10 @@ export const FIGURES: Record<HeroId, FigureDef> = {
       { id: 'flint1', at: 5, name: l('Short Fuse', 'Kort lunte'), desc: l('Burning pests take 20 % more damage from everything.', 'Brennende skadedyr tar 20 % mer skade av alt.') },
       { id: 'flint2', at: 12, name: l('Singed Heels', 'Svidde hæler'), desc: l('Leaves fire behind when he dashes.', 'Legger igjen ild når han ruller.') }] },
   naal: { id: 'naal', weapon: 'needle', hp: 110, speed: 6.1, stats: () => {},
-    trait: l('Passives count for a fifth more in her hands.', 'Passive ting teller en femtedel mer hos henne.'),
+    trait: l('Keepsakes count for a fifth more in her hands.', 'Tilbehør teller en femtedel mer hos henne.'),
     ult: { name: l('Patchwork', 'Lappeteppe'), desc: l('Mends and shields everybody.', 'Lapper og skjermer alle.') },
     traits: [
-      { id: 'naal1', at: 5, name: l('Nothing Wasted', 'Ingenting går til spille'), desc: l('Begins the night with a passive of her choice.', 'Begynner natta med en passiv ting etter eget valg.') },
+      { id: 'naal1', at: 5, name: l('Nothing Wasted', 'Ingenting går til spille'), desc: l('Begins the night with a keepsake of her choice.', 'Begynner natta med et tilbehør etter eget valg.') },
       { id: 'naal2', at: 12, name: l('Double Stitch', 'Dobbeltsøm'), desc: l('All mending counts for half as much again, and what is too much becomes a shield.', 'All lapping teller halvannen gang, og det som blir for mye, blir til skjold.') }] },
   tinn: { id: 'tinn', weapon: 'musket', hp: 125, speed: 5.5, stats: (st, n) => { st.amount += (n >= 20 ? 1 : 0) + (n >= 40 ? 1 : 0); },
     trait: l('One more of everything at level 20 and again at level 40. Slow to get there.', 'Én til av alt på nivå 20, og igjen på nivå 40. Treg med å komme dit.'),
