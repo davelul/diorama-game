@@ -168,7 +168,7 @@ describe('a run that is going already', { timeout: 60000 }, () => {
   });
   it('four places, however many come and go: a newcomer carries on with the figure of someone who left', async () => {
     const w = new World({}, 23), [a, b, c, d] = await party(w, ['A', 'B', 'C', 'D']); a.lobby.start(); await w.run(2500); a.s!.state.heroes[2].charms.push('x'); c.lobby.leave(); await w.run(500); expect(a.s!.state.heroes[2].state).toBe('gone');
-    const e = w.pc('E'); await w.wait(e.lobby.join(a.lobby.state.code, P('Eva', { hero: 'flint' }))); await w.run(2500); expect(e.s!.slot).toBe(2); expect(e.playing).toBe(true); expect(a.s!.state.heroes.map((h) => [h.name, h.state])).toEqual([['A', 'alive'], ['B', 'alive'], ['Eva', 'alive'], ['D', 'alive']]); expect(e.s!.state.heroes[2].charms).toEqual(['x']); expect(a.lobby.state.players.length).toBe(4); void b; void d;
+    const e = w.pc('E'); await w.wait(e.lobby.join(a.lobby.state.code, P('Eva', { hero: 'flint' }))); await w.run(2500); expect(e.s!.slot).toBe(2); for (const p of [a, e]) expect(p.lobby.state.players.find((q) => q.name === 'Eva')!.slot).toBe(2); expect(e.playing).toBe(true); expect(a.s!.state.heroes.map((h) => [h.name, h.state])).toEqual([['A', 'alive'], ['B', 'alive'], ['Eva', 'alive'], ['D', 'alive']]); expect(e.s!.state.heroes[2].charms).toEqual(['x']); expect(a.lobby.state.players.length).toBe(4); void b; void d;
     await expect(w.wait(w.pc('C').lobby.join(a.lobby.state.code, P('C')))).rejects.toThrow('started');
   });
   it('a phone that slept for five minutes, and has no Wi-Fi at first, finds its way back to the same figure', async () => {

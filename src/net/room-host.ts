@@ -45,7 +45,7 @@ export class HostRoom {
   get reachable(): boolean { return this.listener?.reachable ?? false; }
   get info(): RoomInfo { const s = this.run?.session?.state; return { code: this.code, levelId: this.levelId, difficulty: this.difficulty, mode: this.mode, running: this.run !== null, wave: s?.wave ?? 0, waves: s?.waves ?? 0, players: this.players }; }
   get players(): RoomPlayer[] {
-    return this.members.filter((m) => !m.left).map((m): RoomPlayer => { const p = m.player, me = m === this.self; return { id: m.id, name: p.name, hero: p.hero, color: m.color, ready: me || (m.ready && !!m.link), isHost: me, ping: Math.round(m.ping), progress: m.progress, away: !me && (!m.link || (!this.run && this.silent(m, LOBBY_AWAY))), stars: p.stars, towers: p.towers, perks: p.perks.length, cleared: p.cleared }; });
+    return this.members.filter((m) => !m.left).map((m): RoomPlayer => { const p = m.player, me = m === this.self; return { id: m.id, name: p.name, hero: p.hero, color: m.color, ready: me || (m.ready && !!m.link), isHost: me, ping: Math.round(m.ping), progress: m.progress, away: !me && (!m.link || (!this.run && this.silent(m, LOBBY_AWAY))), stars: p.stars, towers: p.towers, perks: p.perks.length, cleared: p.cleared, slot: this.run?.slots.get(m.id) }; });
   }
   private get self(): Member { return this.members[0]; }
   /** Nothing heard for so long, and we were awake to hear it (we look once a second). */

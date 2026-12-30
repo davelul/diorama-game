@@ -40,10 +40,12 @@ export interface RoomHooks {
   /** host: what is needed to raise the run again should this page go away; null when it is decided */
   saved?(l: Legacy | null): void;
 }
-export const infoToWire = (i: RoomInfo): Dict => ({ code: i.code, levelId: i.levelId, difficulty: i.difficulty, mode: i.mode, running: i.running, wave: i.wave, waves: i.waves, players: i.players.map((p) => ({ id: p.id, name: p.name, hero: p.hero, color: p.color, ready: p.ready, isHost: p.isHost, ping: p.ping, progress: Math.round(p.progress * 100), away: p.away, stars: p.stars, towers: p.towers, perks: p.perks, cleared: p.cleared })) });
+export const infoToWire = (i: RoomInfo): Dict => ({ code: i.code, levelId: i.levelId, difficulty: i.difficulty, mode: i.mode, running: i.running, wave: i.wave, waves: i.waves, players: i.players.map((p) => ({ id: p.id, name: p.name, hero: p.hero, color: p.color, ready: p.ready, isHost: p.isHost, ping: p.ping, progress: Math.round(p.progress * 100), away: p.away, stars: p.stars, towers: p.towers, perks: p.perks, cleared: p.cleared, slot: p.slot ?? -1 })) });
+/** the seat in the run that is on, if any */
+const seat = (v: unknown): number | undefined => { const n = int(v, 0, 3, -1); return n < 0 ? undefined : n; };
 export function infoFromWire(v: unknown): RoomInfo {
   const d = (typeof v === 'object' && v !== null ? v : {}) as Dict, a = Array.isArray(d.players) ? d.players.slice(0, 8) : [];
-  return { code: text(d.code, 5), levelId: level(d.levelId), difficulty: difficulty(d.difficulty), mode: mode(d.mode), running: d.running === true, wave: int(d.wave, 0, 99999, 0), waves: int(d.waves, 0, 99999, 0), players: a.map((x) => { const p = (x ?? {}) as Dict, c = cleanProfile(p); return { id: text(p.id, 24), name: c.name, hero: c.hero, color: Math.max(0, c.color), ready: p.ready === true, isHost: p.isHost === true, ping: num(p.ping, 0, 60000, 0), progress: int(p.progress, 0, 100, 0) / 100, away: p.away === true, stars: c.stars, towers: c.towers, perks: int(p.perks, 0, 200, 0), cleared: c.cleared }; }) };
+  return { code: text(d.code, 5), levelId: level(d.levelId), difficulty: difficulty(d.difficulty), mode: mode(d.mode), running: d.running === true, wave: int(d.wave, 0, 99999, 0), waves: int(d.waves, 0, 99999, 0), players: a.map((x) => { const p = (x ?? {}) as Dict, c = cleanProfile(p); return { id: text(p.id, 24), name: c.name, hero: c.hero, color: Math.max(0, c.color), ready: p.ready === true, isHost: p.isHost === true, ping: num(p.ping, 0, 60000, 0), progress: int(p.progress, 0, 100, 0) / 100, away: p.away === true, stars: c.stars, towers: c.towers, perks: int(p.perks, 0, 200, 0), cleared: c.cleared, slot: seat(p.slot) }; }) };
 }
 export const rosterToWire = (r: NetPlayer[]): Dict[] => r.map((p) => ({ id: p.id, name: p.name, slot: p.slot, color: p.color, ping: p.ping, link: p.link, isHost: p.isHost }));
 const LINKS: PlayerLink[] = ['ok', 'lagging', 'loading', 'away'];
