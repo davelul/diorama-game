@@ -40,7 +40,7 @@ const KINDS = {
   stagBlue: { name: 'staghorn', o: { flower: '#2f8fd0', flower2: '#e6fbff', seed: 'b' }, bio: ['#28a8ff', 1.6], r: 0.5, s: [1.4, 2.6] },
   finger: { name: 'fingerCoral', o: { flower: '#ff5f7c', flower2: '#ffe0dc' }, bio: ['#ff4a8a', 1.1], r: 0.42, s: [1.4, 2.5] },
   fingerVio: { name: 'fingerCoral', o: { flower: '#8a5ad8', flower2: '#f0e0ff', seed: 'v' }, bio: ['#8a5aff', 1.4], r: 0.42, s: [1.4, 2.4] },
-  brain: { name: 'brainCoral', o: { flower: '#ffb84a', flower2: '#b05a5a' }, bio: ['#ffb03a', 0.4], r: 0.6, s: [1.3, 2.3] },
+  brain: { name: 'brainCoral', o: { flower: '#ffca80', flower2: '#e8806a' }, bio: ['#ffb03a', 0.4], r: 0.6, s: [1.3, 2.3] },
   brainMint: { name: 'brainCoral', o: { flower: '#7fe0b8', flower2: '#3f7a9a', seed: 'm' }, bio: ['#3affb0', 0.5], r: 0.6, s: [1.2, 2.2] },
   table: { name: 'tableCoral', o: { flower: '#7f62cc', flower2: '#f0dcff' }, bio: ['#8a5aff', 1.0], r: 0.9, s: [1.1, 2.0] },
   tablePink: { name: 'tableCoral', o: { flower: '#e86a8a', flower2: '#ffe8e0', seed: 'p' }, bio: ['#ff5a8a', 0.8], r: 0.9, s: [1.0, 1.8] },

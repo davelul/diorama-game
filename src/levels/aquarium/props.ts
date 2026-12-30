@@ -108,7 +108,7 @@ export function buildProps(engine: Engine): Props {
 
   const built = b.build(), walls = hi.build(); built.group.name = 'props'; built.install(engine); built.group.add(sg, walls.group); bin.push(built, walls, tex);
   // ---- small lights
-  const led = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })); led.position.set(bud[0] - 0.4, bud[1] + 0.40, bud[2] + 0.9); built.group.add(led); const pilot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })); pilot.position.set(-28.95, 8.55, -11.7); built.group.add(pilot);
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })); led.position.set(bud[0] - 0.4, bud[1] + 0.40, bud[2] + 0.9); built.group.add(led); const pilot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })); pilot.position.set(-28.95, 8.55, -11.7); built.group.add(pilot);
   const hl: LogicalLight = engine.lights.add({ x: -28.4, y: 8.4, z: -11.5, color: '#ff4a30', intensity: 14, radius: 6, night: 0.8, priority: 1 });
   const wheel = built.nodes.wheel, needle = built.nodes.needle, lid = built.nodes.lid; let phase: 'warn' | 'active' | 'idle' = 'idle', prog = 0, press = 0, spin = 0, ledK = 0;
   const api: Props = {
@@ -118,7 +118,7 @@ export function buildProps(engine: Engine): Props {
       built.update(dt, t, night); const want = phase === 'warn' ? prog : phase === 'active' ? 1 - 0.25 * prog : 0; press = damp(press, want, 5, dt); spin += dt * (phase === 'warn' ? 7 : phase === 'active' ? 1.2 : press > 0.02 ? -3 : 0); if (wheel) wheel.rotation.y = spin; if (needle) needle.rotation.z = 2.1 - press * 4.2 + Math.sin(t * 31) * 0.05 * press + Math.sin(t * 1.3) * 0.04;
       // the chest takes a breath every eleven seconds
       const c = t % 11, up = smooth(0, 0.7, c) * (1 - smooth(2.4, 3.6, c)); chestOpen = up; api.chestOpen = up; if (lid) lid.rotation.x = -(0.32 + 0.62 * up + 0.03 * Math.sin(c * 9) * up);
-      ledK = t % 5.2 < 0.16 ? 1 : ledK * Math.exp(-dt * 9); (led.material as THREE.MeshBasicMaterial).color.setRGB(0.06 + ledK * 0.6, 0.08 + ledK * 7, 0.07 + ledK * 3); const on = 0.5 + 0.5 * smooth(-0.2, 0.2, Math.sin(t * 0.21)); (pilot.material as THREE.MeshBasicMaterial).color.setRGB(9 * on, 0.7 * on, 0.35 * on); hl.intensity = 14 * on * (0.35 + 0.65 * night);
+      ledK = t % 5.2 < 0.16 ? 1 : ledK * Math.exp(-dt * 9); (led.material as THREE.MeshBasicMaterial).color.setRGB(0.06 + ledK * 0.6, 0.08 + ledK * 7, 0.07 + ledK * 3); const on = 0.5 + 0.5 * smooth(-0.2, 0.2, Math.sin(t * 0.21)); (pilot.material as THREE.MeshBasicMaterial).color.setRGB(2.2 * on + 0.1, 0.25 * on, 0.12 * on); hl.intensity = 14 * on * (0.35 + 0.65 * night);
     },
     dispose() { offLang(); for (const x of bin) x.dispose(); face.geometry.dispose(); (face.material as THREE.Material).dispose(); led.geometry.dispose(); (led.material as THREE.Material).dispose(); pilot.geometry.dispose(); (pilot.material as THREE.Material).dispose(); },
   };

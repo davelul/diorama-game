@@ -26,12 +26,12 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     layers: [
       { tex: 'sand', color: '#d3a481', scale: 1.1 },
       { tex: 'gravel', color: '#d67684', scale: 0.55, mask: m.all(m.patches(0.08, 0.34, 0.08, 8), (x: number) => (x < 2 ? 1 : 0.15)) },
-      { tex: 'pebbles', color: '#4f8f9c', scale: 0.55, mask: m.all(m.patches(0.08, 0.34, 0.08, 3), (x: number) => (x > -4 ? 1 : 0.15)) },
+      { tex: 'pebbles', color: '#9a86cc', scale: 0.55, mask: m.all(m.patches(0.08, 0.34, 0.08, 3), (x: number) => (x > -4 ? 1 : 0.15)) },
       { tex: 'coral', color: '#dda2ae', mask: m.onSlope(0.8, 1.15) },
     ],
   }); lap('terrain'); await tick();
-  const plinth = buildPlinth(engine, def, { strata: [{ tex: 'coralSand', thick: 0.75, tint: '#f4e6cc', out: 0 }, { tex: 'gravel', thick: 0.55, color: '#4f96a4', scale: 0.6, flat: 0.4, out: 0 }, { tex: 'gravel', thick: 0.5, color: '#d08a84', scale: 0.6, flat: 0.7, out: 0 }, { tex: 'pebbles', flat: 1, color: '#8f8a80', out: 0 }], wood: 'mahogany', metal: 'brass', depth: 2.2, relief: 0.35, embed: false });
-  group.add(land.group, plinth.group); bin.push(land, plinth); deep.calm((x, z) => land.field.road(x, z), (x, z) => land.field.plot(x, z)); lap('plinth'); await tick();
+  const plinth = buildPlinth(engine, def, { strata: [{ tex: 'coralSand', thick: 0.75, tint: '#f4e6cc', out: 0 }, { tex: 'gravel', thick: 0.55, color: '#8f7cc4', scale: 0.6, flat: 0.4, out: 0 }, { tex: 'gravel', thick: 0.5, color: '#d08a84', scale: 0.6, flat: 0.7, out: 0 }, { tex: 'pebbles', flat: 1, color: '#8f8a80', out: 0 }], wood: 'mahogany', metal: 'brass', depth: 2.2, relief: 0.35, embed: false });
+  plinth.group.traverse((o) => { o.castShadow = false; }); group.add(land.group, plinth.group); bin.push(land, plinth); deep.calm((x, z) => land.field.road(x, z), (x, z) => land.field.plot(x, z)); lap('plinth'); await tick();
   const tank = buildTank(plinth.baseY); group.add(tank.group); bin.push(tank); lap('tank'); await tick();
   const castle = buildCastle(engine); group.add(castle.group); bin.push(castle); lap('castle'); await tick();
   const ship = buildGalleon(engine); group.add(ship.group); bin.push(ship); lap('galleon'); await tick();
@@ -47,7 +47,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     onMech(_i, phase, p) { props.onMech(phase, p); life.onMech(phase, p); }, onLamp: castle.onLamp,
     dispose() { for (const x of bin) x.dispose(); },
     beauty: [
-      { pos: [7, 7.6, 38], look: [2.2, 5.0, 0], fov: 42, day: 0.2, aperture: 0.5 },
+      { pos: [6.4, 8, 42], look: [1.8, 5.2, 0], fov: 41, day: 0.2, aperture: 0.5 },
       { pos: [2, 3.0, 12], look: [-2, 2.6, -8], fov: 36, day: 0.42, aperture: 0.7 },
       { pos: [14, 5, -2], look: [-2, 5, -18], fov: 36, day: 0.8, aperture: 0.5 },
     ],
