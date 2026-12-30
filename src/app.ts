@@ -1,6 +1,7 @@
 /** Application shell: boots engine, runs labs, and drives menu ⇄ game. */
 import { Engine } from '@/render/engine';
 import { QUALITY, type QualityName } from '@/render/quality';
+import { FramePacer } from '@/game/pacer';
 
 declare global { interface Window { __v?: { ready: Promise<void>; error?: string; step(sec: number, frames?: number): Promise<void>; set?(q: string): void; engine: Engine; game?: unknown } } }
 
@@ -20,9 +21,9 @@ export async function boot(): Promise<void> {
   window.addEventListener('resize', () => engine.resize());
   try { await ready; } catch (e) { if (!manual) await closed(e); throw e; }
   if (manual) return;
-  let last = performance.now(), bad = 0;
+  const pacer = new FramePacer(); let bad = 0;
   const loop = (t: number): void => {
-    requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    requestAnimationFrame(loop); const dt = Math.min(0.05, pacer.step(t));
     // one bad frame is forgotten; a picture that has stopped for good says so
     try { tick(dt); engine.render(); bad = 0; } catch (e) { if (bad++ < 3) console.error(e); if (bad === 60) void closed(e); }
   };
