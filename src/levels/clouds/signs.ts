@@ -4,7 +4,7 @@ import { patchMaterial } from '@/render/patch';
 import { onLang, tr, type L } from '@/core/i18n';
 import type { Batch } from '@/kit';
 
-const PX = 190, SIZE = 1024, FONT = '"Besley Variable", "Besley", Georgia, serif';
+const PX = 300, SIZE = 1024, FONT = '"Besley Variable", "Besley", Georgia, serif';
 /** size is a share of the board's height, y from the top */
 export interface Line { t: L; y: number; size: number; weight?: number }
 interface Board { w: number; h: number; bg: string; fg: string; lines: Line[]; rect: [number, number, number, number]; edge?: string; draw?: (g: CanvasRenderingContext2D, w: number, h: number) => void }
@@ -20,7 +20,7 @@ export class Signs {
     b.at(o.at ?? [0, 0, 0], o.rot ?? 0, () => { const m = b.matrix, v = new THREE.Vector3(), n = new THREE.Vector3(m.elements[8], m.elements[9], m.elements[10]).normalize(), k = this.p.length / 3; for (const [x, y, s, t] of [[-w / 2, -h / 2, r[0], r[1] + ph], [w / 2, -h / 2, r[0] + pw, r[1] + ph], [w / 2, h / 2, r[0] + pw, r[1]], [-w / 2, h / 2, r[0], r[1]]]) { v.set(x, y, 0).applyMatrix4(m); this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.u.push(s / SIZE, t / SIZE); this.e.push(o.glow ?? 0.12); } this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); });
   }
   private paint(): void {
-    const g = this.g; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const b of this.boards) { const [x, y, w, h] = b.rect; g.save(); g.beginPath(); g.rect(x - 2, y - 2, w + 4, h + 4); g.clip(); g.translate(x, y); g.fillStyle = b.bg; g.fillRect(-2, -2, w + 4, h + 4); if (b.edge) { g.strokeStyle = b.edge; g.lineWidth = 2.5; g.strokeRect(6, 6, w - 12, h - 12); } b.draw?.(g, w, h); g.fillStyle = b.fg; for (const l of b.lines) { const s = tr(l.t); let px = l.size * h; g.font = `${l.weight ?? 600} ${px}px ${FONT}`; const m = g.measureText(s).width, room = w * 0.88; if (m > room) { px *= room / m; g.font = `${l.weight ?? 600} ${px}px ${FONT}`; } g.fillText(s, w / 2, l.y * h); } g.restore(); } this.tex.needsUpdate = true;
+    const g = this.g; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const b of this.boards) { const [x, y, w, h] = b.rect; g.save(); g.beginPath(); g.rect(x - 2, y - 2, w + 4, h + 4); g.clip(); g.translate(x, y); g.fillStyle = b.bg; g.fillRect(-2, -2, w + 4, h + 4); if (b.edge) { g.strokeStyle = b.edge; g.lineWidth = 2.5; g.strokeRect(6, 6, w - 12, h - 12); } b.draw?.(g, w, h); g.fillStyle = b.fg; for (const l of b.lines) { const s = tr(l.t); let px = l.size * h; g.font = `${l.weight ?? 600} ${px}px ${FONT}`; const m = g.measureText(s).width, room = w * 0.82; if (m > room) { px *= room / m; g.font = `${l.weight ?? 600} ${px}px ${FONT}`; } g.fillText(s, w / 2, l.y * h); } g.restore(); } this.tex.needsUpdate = true;
   }
   build(): THREE.Mesh {
     this.paint(); void document.fonts?.load(`600 40px ${FONT}`).then(() => this.paint()).catch(() => undefined);

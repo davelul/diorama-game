@@ -33,7 +33,7 @@ export function observatory(b: Batch): Obs {
   });
   // ---- dome, turning on its rail
   b.node('dome', [O.x, DOME, O.z], FACE, (d) => {
-    const R = RD + 0.02, a0 = Math.asin(SLIT / R), B1 = '#c9a052';
+    const R = RD + 0.02, a0 = Math.asin(SLIT / R), B1 = '#c9a052'; d.add(ring(R - 0.28, 0.055, 40, 6), 'glow', { at: [0, 0.32, 0] });   // the night watch reads its charts by this
     for (const s of [-1, 1]) {
       const n = 7; for (let k = 0; k < n; k++) { const e0 = (k / n) * PI, e1 = ((k + 1) / n) * PI; d.add(s > 0 ? strip(R, a0, PI / 2, e0, e1, 9, 4) : strip(R, -PI / 2, -a0, e0, e1, 9, 4), 'brass', { color: B1, jitter: 0.05, wear: -0.1 }); }
       // seams
