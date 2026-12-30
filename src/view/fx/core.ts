@@ -24,7 +24,7 @@ export class Core {
   readonly scene: THREE.Scene; readonly ground: Ground; readonly sprites: Sprites; readonly light: Solids; readonly rich: Solids; readonly debris: Debris; readonly decals: Decals; readonly ribbons: Ribbons; readonly texts: Texts; readonly flashes: Flashes; readonly overlay: Overlay;
   /** colour of kicked-up dust here: the diorama's bounce colour, bleached */
   readonly dust = new THREE.Color('#cdbfa6'); readonly dustDark = new THREE.Color('#8d7c63');
-  private bolts: Bolt[] = []; private strokes: Stroke[] = []; private trails: Trail[] = []; private timers: { t: number; f: () => void }[] = [];
+  private bolts: Bolt[] = []; private strokes: Stroke[] = []; private trails: Trail[] = []; private timers: { t: number; f: () => void }[] = []; private due: (() => void)[] = []; private oldBolts: Bolt[] = []; private oldStrokes: Stroke[] = [];
   /** fluids of this diorama (`group.userData.water` / `.stream`), so what falls in makes real waves */
   private fluids: { b: Fluid; kind: 'water' | 'lava' | 'stream' }[] = []; private pokes = 0;
   /** seconds covered by this frame */
@@ -60,7 +60,7 @@ export class Core {
   /** forked lightning from a to b */
   bolt(ax: number, ay: number, az: number, bx: number, by: number, bz: number, c: THREE.Color, w = 0.07, dur = 0.24, forks = 2): void {
     const L = Math.hypot(bx - ax, by - ay, bz - az); if (L < 0.05) return; const mk = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, n: number, ww: number, a: number): Float32Array => {
-      const b = this.bolts.length > 40 ? this.bolts.shift()! : { p: new Float32Array(33 * 3) } as Bolt; b.n = n; b.w = ww; b.t = 0; b.dur = dur; b.c = c; b.a = a; b.seed = Math.random() * 100; const p = b.p, l = Math.hypot(x1 - x0, y1 - y0, z1 - z0); p[0] = x0; p[1] = y0; p[2] = z0; p[n * 3] = x1; p[n * 3 + 1] = y1; p[n * 3 + 2] = z1;
+      const b = this.bolts.length > 40 ? this.bolts.shift()! : this.oldBolts.pop() ?? { p: new Float32Array(33 * 3) } as Bolt; b.n = n; b.w = ww; b.t = 0; b.dur = dur; b.c = c; b.a = a; b.seed = Math.random() * 100; const p = b.p, l = Math.hypot(x1 - x0, y1 - y0, z1 - z0); p[0] = x0; p[1] = y0; p[2] = z0; p[n * 3] = x1; p[n * 3 + 1] = y1; p[n * 3 + 2] = z1;
       for (let s = n; s > 1; s >>= 1) for (let i = s >> 1; i < n; i += s) { const h = l * 0.17 * s / n * 1.5, j = (i - (s >> 1)) * 3, k = (i + (s >> 1)) * 3, o = i * 3; for (let q = 0; q < 3; q++) p[o + q] = (p[j + q] + p[k + q]) / 2 + rnd(-h, h) * (q === 1 ? 0.8 : 1); } this.bolts.push(b); return p; };
     const p = mk(ax, ay, az, bx, by, bz, 16, w, 1); for (let f = 0; f < forks; f++) { const i = 3 + Math.floor(Math.random() * 10), o = i * 3, l = L * rnd(0.18, 0.4), a = Math.random() * 6.28; mk(p[o], p[o + 1], p[o + 2], p[o] + Math.cos(a) * l + (bx - ax) / L * l, Math.max(this.ground.y(p[o], p[o + 2]) + 0.1, p[o + 1] - rnd(0, l)), p[o + 2] + Math.sin(a) * l + (bz - az) / L * l, 8, w * 0.5, 0.55); }
   }
@@ -69,7 +69,7 @@ export class Core {
   /** one sweep of a broad brush */
   stroke(ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number, c: THREE.Color, dur = 0.5): void { this.addStroke(ax, ay, az, bx, by, bz, w, c, dur, RB.LIGHT); }
   private addStroke(ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number, c: THREE.Color, dur: number, kind: number): void {
-    const s = this.strokes.length > 24 ? this.strokes.shift()! : ({} as Stroke); s.ax = ax; s.ay = ay; s.az = az; s.bx = bx; s.by = by; s.bz = bz; s.w = w; s.c = c; s.t = 0; s.dur = dur; s.kind = kind; this.strokes.push(s);
+    const s = this.strokes.length > 24 ? this.strokes.shift()! : this.oldStrokes.pop() ?? ({} as Stroke); s.ax = ax; s.ay = ay; s.az = az; s.bx = bx; s.by = by; s.bz = bz; s.w = w; s.c = c; s.t = 0; s.dur = dur; s.kind = kind; this.strokes.push(s);
   }
   /** feed a moving ribbon; call every frame while the thing moves. It fades by itself afterwards. */
   trail(key: number, x: number, y: number, z: number, w: number, c: THREE.Color, life: number, kind: number = RB.STREAK, glow = 0, alpha = 1): void {
@@ -87,13 +87,13 @@ export class Core {
   begin(dt: number): void { this.dt = dt; this.pokes = 0; this.sprites.k = this.ctx.engine.quality.particles; FX.uFx.value += dt; syncFx(this.ctx.engine); const b = col(this.ctx.engine.atmo.bounce); this.dust.setRGB(0.4 + b.r * 0.4, 0.34 + b.g * 0.4, 0.265 + b.b * 0.4); this.dustDark.copy(this.dust).multiplyScalar(0.55); }
   /** simulate what lives on the CPU and upload everything */
   end(dt: number): void {
-    if (this.timers.length) { let w = 0; const n = this.now, due: (() => void)[] = []; for (const t of this.timers) if (t.t <= n) due.push(t.f); else this.timers[w++] = t; this.timers.length = w; for (const f of due) f(); }
+    if (this.timers.length) { let w = 0; const n = this.now, due = this.due; due.length = 0; for (const t of this.timers) if (t.t <= n) due.push(t.f); else this.timers[w++] = t; this.timers.length = w; for (const f of due) f(); }
     this.debris.update(dt); let w = 0;
     for (const b of this.bolts) { // four drawings: thick, jagged again, a dark one, a last thin line
-      b.t += dt; if (b.t >= b.dur) continue; this.bolts[w++] = b; const calm = vfxSettings.reduceFlashes, n = Math.min(3, Math.floor(b.t / b.dur * 4)), step = calm ? 0 : n, wd = b.w * (calm ? 1.2 * (1 - b.t / b.dur) : BOLT_W[n]), j = 0.10 * step;
+      b.t += dt; if (b.t >= b.dur) { this.oldBolts.push(b); continue; } this.bolts[w++] = b; const calm = vfxSettings.reduceFlashes, n = Math.min(3, Math.floor(b.t / b.dur * 4)), step = calm ? 0 : n, wd = b.w * (calm ? 1.2 * (1 - b.t / b.dur) : BOLT_W[n]), j = 0.10 * step;
       this.ribbons.begin(RB.BOLT, wd, b.c, 1, calm || n !== 2 ? 1 : 0); for (let i = 0; i <= b.n; i++) { const o = i * 3, q = i > 0 && i < b.n ? j : 0; this.ribbons.pt(b.p[o] + Math.sin(b.seed + i * 5 + step * 3) * q, b.p[o + 1] + Math.cos(b.seed + i * 3 + step * 5) * q, b.p[o + 2] + Math.sin(b.seed * 2 + i * 4 + step) * q, 1, (i === 0 || i === b.n ? 0.25 : 0.55 + 0.75 * Math.abs(Math.sin(b.seed + i * 2.7))) * (b.a < 1 ? 1 - i / b.n * 0.8 : 1)); }
     } this.bolts.length = w; w = 0;
-    for (const s of this.strokes) { s.t += dt; const k = s.t / s.dur; if (k >= 1) continue; this.strokes[w++] = s; const hd = Math.min(1, k * 3.4), tl = Math.max(0, (k - 0.3) / 0.7), n = 10; this.ribbons.begin(s.kind, s.w * (s.kind === RB.STREAK ? 1 - k * 0.75 : 1), s.c, 1, 1, (s.ax * 7.3 + s.bz) % 1); for (let i = 0; i <= n; i++) { const u = i / n, t = tl * tl + (hd - tl * tl) * u; if (hd <= tl * tl) break; this.ribbons.pt(s.ax + (s.bx - s.ax) * t, s.ay + (s.by - s.ay) * t, s.az + (s.bz - s.az) * t, s.kind === RB.STREAK ? 1 : (0.35 + 0.65 * u) * (1 - k * 0.55), Math.sqrt(Math.sin(Math.PI * Math.min(0.985, 0.04 + u * 0.95)))); } } this.strokes.length = w;
+    for (const s of this.strokes) { s.t += dt; const k = s.t / s.dur; if (k >= 1) { this.oldStrokes.push(s); continue; } this.strokes[w++] = s; const hd = Math.min(1, k * 3.4), tl = Math.max(0, (k - 0.3) / 0.7), n = 10; this.ribbons.begin(s.kind, s.w * (s.kind === RB.STREAK ? 1 - k * 0.75 : 1), s.c, 1, 1, (s.ax * 7.3 + s.bz) % 1); for (let i = 0; i <= n; i++) { const u = i / n, t = tl * tl + (hd - tl * tl) * u; if (hd <= tl * tl) break; this.ribbons.pt(s.ax + (s.bx - s.ax) * t, s.ay + (s.by - s.ay) * t, s.az + (s.bz - s.az) * t, s.kind === RB.STREAK ? 1 : (0.35 + 0.65 * u) * (1 - k * 0.55), Math.sqrt(Math.sin(Math.PI * Math.min(0.985, 0.04 + u * 0.95)))); } } this.strokes.length = w;
     for (const t of this.trails) { if (!t.n) continue; const p = t.p; let s = 0; for (let i = 0; i < t.n; i++) { p[i * 4 + 3] += dt; if (p[i * 4 + 3] > t.life) s = i + 1; } if (s) { p.copyWithin(0, s * 4, t.n * 4); t.n -= s; } if (t.n < 2) { if (!t.used) t.n = 0; t.used = false; continue; } t.used = false; this.ribbons.begin(t.kind, t.w, t.c, t.alpha, t.glow, t.key * 0.37 % 1); for (let i = 0; i < t.n; i++) { const a = 1 - p[i * 4 + 3] / t.life, hd = Math.min(1, (t.n - 1 - i) / 4), nose = Math.sqrt(hd * (2 - hd)); this.ribbons.pt(p[i * 4], p[i * 4 + 1], p[i * 4 + 2], a * a * (0.25 + 0.75 * nose), (0.25 + 0.75 * a) * nose); } }
     this.flashes.update(dt); this.overlay.update(dt); this.sprites.flush(); this.decals.flush(dt); this.ribbons.flush(); this.texts.flush(dt); this.light.flush(); this.rich.flush();
   }

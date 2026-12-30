@@ -6,6 +6,28 @@ import type { ViewCtx } from './types';
 /** Level cameras are authored for the overview; play a little closer so the figure in your hands matters. */
 const FRAME = 0.85;
 
+/** x follows a goal that moves; w = how eager (rad/s). Lag behind a steady walk = 2 / w seconds. */
+export class Follow {
+  x = 0; private v = 0; private g = 0;
+  constructor(private w: number) {}
+  set(x: number): void { this.x = this.g = x; this.v = 0; }
+  to(goal: number, dt: number): number {
+    if (dt <= 0) return this.x; const w = this.w, r = (goal - this.g) / dt, c = 2 * r / w, a = this.x - this.g + c, b = this.v - r + w * a, e = Math.exp(-w * dt);
+    this.x = goal - c + (a + b * dt) * e; this.v = r + (b - w * (a + b * dt)) * e; this.g = goal; return this.x;
+  }
+}
+/** A weight on a soft spring: a push makes it swing, a few times, less each time. */
+export class Swing {
+  x = 0; private v = 0; private readonly wd: number;
+  constructor(private w: number, private z: number, private max: number) { this.wd = w * Math.sqrt(1 - z * z); }
+  /** a = how far the first swing goes, with its sign. Pushes on a swing already running never pile up beyond `max`. */
+  push(a: number): void { const s = this.v !== 0 && Math.abs(this.x) < 0.3 * Math.abs(a) && this.v * a < 0 ? -1 : 1; this.v += s * a * this.w * 1.45; const e = Math.hypot(this.x, this.v / this.w), m = this.max * 1.45; if (e > m) { this.v *= m / e; this.x *= m / e; } }
+  step(dt: number): number {
+    if (this.v === 0 && this.x === 0) return 0; const k = this.z * this.w, e = Math.exp(-k * dt), c = Math.cos(this.wd * dt), s = Math.sin(this.wd * dt), b = (this.v + k * this.x) / this.wd, x = e * (this.x * c + b * s);
+    this.v = e * (this.v * c - (this.w * this.w * this.x + k * this.v) / this.wd * s); this.x = x; if (Math.hypot(x, this.v / this.w) < 0.0015) this.x = this.v = 0; return this.x;
+  }
+}
+
 export class CameraRig {
   yaw = 0; pitch = 48; dist = 46; fov = 30;
   /** player adjustable offsets */
@@ -21,24 +43,25 @@ export class CameraRig {
   }
   skipIntro(): void { if (this.intro) this.intro.t = Math.max(this.intro.t, this.intro.dur * 0.72); }
   get inIntro(): boolean { return !!this.intro; }
-  private shakeT = 0;
+  private fx = new Follow(6.4); private fy = new Follow(3); private fz = new Follow(6.4); private fd = new Follow(6); private fyaw = new Follow(14); private fzoom = new Follow(8);
+  private up = new Swing(38, 0.26, 0.34); private side = new Swing(31, 0.3, 0.13); private lr = 1;
   update(c: ViewCtx): void {
     const cam = c.engine.camera, d = c.def.camera;
-    if (this.free) { cam.position.copy(this.free.pos); cam.lookAt(this.free.look); if (cam.fov !== this.free.fov) { cam.fov = this.free.fov; cam.updateProjectionMatrix(); } c.engine.focus.copy(this.free.look); return; }
+    if (this.free) { c.vfx.takeKick(); cam.position.copy(this.free.pos); cam.lookAt(this.free.look); if (cam.fov !== this.free.fov) { cam.fov = this.free.fov; cam.updateProjectionMatrix(); } c.engine.focus.copy(this.free.look); return; }
     const h = c.state.heroes[c.localSlots[0]]; if (h && h.state !== 'gone') { this.hx = h.px + (h.x - h.px) * c.alpha; this.hz = h.pz + (h.z - h.pz) * c.alpha; } const x = this.hx, z = this.hz;
     const b = c.def.bounds, bx = b.type === 'rect' ? b.hx : b.r, bz = b.type === 'rect' ? b.hz : b.r;
     // lean toward the centre so the whole object stays readable
     const tx = clamp(x * 0.82, -bx * 0.62, bx * 0.62), tz = clamp(z * 0.82, -bz * 0.58, bz * 0.58), ty = c.y(x, z) * 0.6;
     const dist = Math.max(d.dist * FRAME, 18) * this.zoom;
-    if (!this.init) { this.target.set(tx, ty, tz); this.dist = dist; this.init = true; }
-    const k = 3.2; this.target.set(damp(this.target.x, tx, k, c.dt), damp(this.target.y, ty, k, c.dt), damp(this.target.z, tz, k, c.dt));
-    this.dist = damp(this.dist, dist, 3, c.dt); this.yaw = d.yaw + this.yawOff;
+    const yawT = d.yaw + this.yawOff; if (!this.init) { this.fx.set(tx); this.fy.set(ty); this.fz.set(tz); this.fd.set(dist); this.fyaw.set(yawT); this.fzoom.set(this.zoom); this.init = true; }
+    this.target.set(this.fx.to(tx, c.dt), this.fy.to(ty, c.dt), this.fz.to(tz, c.dt)); this.dist = this.fd.to(dist, c.dt); this.yaw = this.fyaw.to(yawT, c.dt);
     // closer = lower and more intimate, further = more of a plan
-    this.pitch = d.pitch + clamp((this.zoom - 1) * 16, -11, 7);
-    const yw = this.yaw * DEG, pt = this.pitch * DEG, cp = Math.cos(pt);
+    this.pitch = d.pitch + clamp((this.fzoom.to(this.zoom, c.dt) - 1) * 16, -11, 7);
+    const kick = c.vfx.takeKick(); if (kick > 0.03) { this.lr = -this.lr; this.up.push(-0.34 * Math.pow(kick, 1.25)); this.side.push(this.lr * 0.12 * Math.pow(kick, 1.25)); }
+    const yw = this.yaw * DEG, pt = this.pitch * DEG, cp = Math.cos(pt), up = this.up.step(c.dt), sd = this.side.step(c.dt);
+    // the picture swings as a whole: eye and look-at move together, nothing turns
+    this.target.x += Math.cos(yw) * sd; this.target.z -= Math.sin(yw) * sd; this.target.y += up;
     cam.position.set(this.target.x + Math.sin(yw) * cp * this.dist, this.target.y + Math.sin(pt) * this.dist, this.target.z + Math.cos(yw) * cp * this.dist);
-    this.shakeT += c.dt; const sh = c.vfx.shake * c.vfx.shake * 0.5;
-    if (sh > 0) { cam.position.x += Math.sin(this.shakeT * 61) * sh; cam.position.y += Math.sin(this.shakeT * 73 + 1) * sh; }
     this.look.copy(this.target); let fov = d.fov ?? 30; c.engine.focus.set(x, c.y(x, z) + 0.8, z);
     const it = this.intro;
     if (it) {
