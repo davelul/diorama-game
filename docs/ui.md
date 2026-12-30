@@ -123,3 +123,5 @@ Level pictures: `public/previews/<levelId>.jpg` (about 960×600) replaces the dr
 
 Screens: `hud wave boss radial branch draft touch · menu cabinet hero lobby workbench drawer badges settings how · pause victory defeat photo loading fail · icons icons2 things pests`.
 Parameters: `lang=no progress=1 stars=14 touch=1 pad=1 nav=1 players=4 hints=1 near=1 plot=5 tower=thimble lvl=2 gold=600 want=globe poured=40 card=1 cut=1 jam=1 pick=stave live=1 pic=1 clean=1 t=3` (`t` = seconds to run before the picture, `card` a boss card, `cut` the ability strip, `jam` a tower that does not work and thieves); the room: `room=1 code=ABCDE last=1 name=Ada guest=1 err=network offline=1 invite=1`; `tab=controls bg=dark`.
+
+`node tools/first.mjs <outDir> [--size 960x540] [--lang no] [--touch] [--secs 130]` plays the first minutes with a fresh profile and does only what the hints say. It takes a picture of every hint, title card, note and draft, and names every part of the HUD that lies on another part or on the hero. Run it after any change to the hints or to the order of the first waves.
