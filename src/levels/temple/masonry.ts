@@ -4,7 +4,7 @@ import { lerp, smooth } from '@/core/math';
 import type { Rng } from '@/core/rng';
 import type { P2 } from '@/sim/path';
 import { ALGAE, JADE, JADE_TINT, LIME, LIME_COOL, LIME_DARK, VERDI, disc, drum, marker, ripple, slab, stela } from './carve';
-import { COURT, CULVERTS, DAISES, DECK_Y, HALF, PLAZA, PLAZA_S, RUIN, STAIR, STEP, WAY, ground, inland, masonry, roadY, roads, toLocal, toWorld } from './land';
+import { COURT, CULVERTS, DAISES, DECK_Y, HALF, PLAZA, PLAZA_S, RUIN, STAIR, STEP, WAY, damLocal, ground, inland, masonry, plots, roadY, roads, toLocal, toWorld } from './land';
 
 const TONES = ['#d3c9ab', '#cbc3a5', '#c4bea2', '#cfc5a5', '#c2bda3'];
 export const tone = (R: Rng): string => R.pick(TONES);
@@ -35,15 +35,15 @@ function causeway(b: Batch, i: number): void {
     if (!hole && wet(q.x, q.z, y)) b.add(slab(arc(-HALF + 0.1, HALF - 0.1), y - 0.3, 1.9, 0), 'limestone', { color: LIME_DARK });
     for (const sd of [-1, 1]) for (let k = 0; k < 2; k++) {
       const v0 = HALF + 0.02 + k * 0.6, v1 = v0 + 0.58, a = arc(sd > 0 ? v0 : -v1, sd > 0 ? v1 : -v0, u + 0.02 + R.range(-0.05, 0.05), u + 1.16 + R.range(-0.05, 0.05)), m = ext(p, um, sd * (v0 + v1) / 2), top = y - STEP * (k + 1); if (hole || ground(m.x, m.z) > top - 0.1 || R.chance(0.07) || buried(m.x, m.z, top, i)) continue;
-      const dr = R.chance(0.1) ? R.range(0.08, 0.2) : 0, tl = R.range(-0.03, 0.03); b.add(slab(a, [top - dr + tl, top - dr - tl, top - dr, top - dr + tl], k ? 1.35 : 0.8, 0.055), 'limestone', { color: drowned(top, R), jitter: 0.08, top: top > 0.1 ? 'moss' : 'none', topAmount: 0.5 });
+      const dr = R.chance(0.1) ? R.range(0.08, 0.2) : 0, tl = R.range(-0.03, 0.03); b.add(slab(a, [top - dr + tl, top - dr - tl, top - dr, top - dr + tl], k ? 1.35 : 0.8, 0.055), 'limestone', { color: drowned(top, R), jitter: 0.08, top: top > 0.1 ? 'moss' : 'none', topAmount: 0.36 });
     }
   }
   // kerbs, with a carved stone now and then; markers along the processional way
   for (const sd of [-1, 1]) for (let u = 0.4; u < end - 1.4; ) {
     const L = R.range(0.95, 1.45), m = ext(p, u + L / 2, sd * (HALF - 0.13)), y = roadY(i, u + L / 2), out = ext(p, u + L / 2, sd * (HALF + 0.5)), dais = DAISES.some((d) => Math.hypot(d.x - out.x, d.z - out.z) < d.r + 0.55), q = p.at(u + L / 2), lost = R.chance(way(u) ? 0.08 : 0.3), land = ground(out.x, out.z) > y - 0.1 && !way(u);
-    if (!dais && !lost && !(land && R.chance(0.55)) && u + L < end) {
+    const [gx, gz] = damLocal(out.x, out.z), spill = Math.abs(gx) < 2.6 && gz < 5, pinched = p.nearest(out.x, out.z).d < HALF + 0.38; if (!dais && !lost && !spill && !pinched && !(land && R.chance(0.55)) && u + L < end) {
       const h = way(u) ? 0.27 : 0.2, a = ([[u + 0.03, HALF - 0.28], [u + 0.03, HALF], [u + L - 0.03, HALF], [u + L - 0.03, HALF - 0.28]] as P2[]).map(([e, v]): P2 => { const w = ext(p, e, sd > 0 ? v : v - 2 * HALF + 0.28); return [w.x, w.z]; });
-      b.add(slab(a, y + h + R.range(-0.03, 0.03), h + 0.42, 0.06), 'limestone', { color: tone(R), jitter: 0.08, top: 'moss', topAmount: 0.5 });
+      b.add(slab(a, y + h + R.range(-0.03, 0.03), h + 0.42, 0.06), 'limestone', { color: tone(R), jitter: 0.08, top: 'moss', topAmount: 0.36 });
       if (way(u) && R.chance(0.6)) { const f = ext(p, u + L / 2, sd * (HALF - 0.005)); b.at([f.x, y - 0.14, f.z], Math.atan2(-q.tz * sd, q.tx * sd), () => ripple(b, 0.62, { rings: 2, depth: 0.07, seg: 7, color: LIME_COOL })); }
     }
     void m; u += L;
@@ -69,10 +69,14 @@ function daises(b: Batch): void {
     for (let k = 0; k < 4; k++) { const a = to + Math.PI + (k - 1.5) * 1.15, [x, z] = P(a, d.r - 0.2); b.at([x, d.y - 0.02, z], a + R.range(-0.1, 0.1), () => marker(b, { h: 0.34, broken: R.chance(0.3) })); }
   });
   // short links to the road
-  for (const d of DAISES) { const dx = d.to[0] - d.x, dz = d.to[1] - d.z, L = Math.hypot(dx, dz), tx = dx / L, tz = dz / L, a = d.r - 0.12, e = L - HALF + 0.06; if (e - a < 0.12) continue; const n = Math.max(1, Math.round((e - a) / 0.7)); for (let k = 0; k < n; k++) { const s0 = a + ((e - a) * k) / n + 0.015, s1 = a + ((e - a) * (k + 1)) / n - 0.015, J = split(R, -1, 1, 2, 0.1); for (let j = 0; j < 2; j++) { const f = (s: number, v: number): P2 => [d.x + tx * s - tz * v, d.z + tz * s + tx * v]; b.add(slab([f(s0, J[j] + 0.015), f(s0, J[j + 1] - 0.015), f(s1, J[j + 1] - 0.015), f(s1, J[j] + 0.015)], d.y - 0.02 + R.range(-0.02, 0.01), 1.6, 0.045), 'limestone', { color: tone(R), top: 'moss', topAmount: 0.3 }); } } }
+  for (const d of DAISES) { const dx = d.to[0] - d.x, dz = d.to[1] - d.z, L = Math.hypot(dx, dz), tx = dx / L, tz = dz / L, a = d.r - 0.12, e = L - HALF + 0.06; if (e - a < 0.12) continue; const n = Math.max(1, Math.round((e - a) / 0.7)); for (let k = 0; k < n; k++) { const s0 = a + ((e - a) * k) / n + 0.015, s1 = a + ((e - a) * (k + 1)) / n - 0.015, J = split(R, -1, 1, 2, 0.1); for (let j = 0; j < 2; j++) { const f = (s: number, v: number): P2 => [d.x + tx * s - tz * v, d.z + tz * s + tx * v]; b.add(slab([f(s0, J[j] + 0.015), f(s0, J[j + 1] - 0.015), f(s1, J[j + 1] - 0.015), f(s1, J[j] + 0.015)], d.y - 0.02 + R.range(-0.02, 0.01), 1.6, 0.045), 'limestone', { color: tone(R), top: 'moss', topAmount: 0.22 }); } } }
 }
 const masonryBut = (d: (typeof DAISES)[0], x: number, z: number): number => { let h = -99; roads.forEach((p, i) => { const q = p.nearest(x, z); if (q.d < HALF + 0.1) h = Math.max(h, roadY(i, q.s)); }); for (const o of DAISES) if (o !== d && Math.hypot(x - o.x, z - o.z) < o.r) h = o.y; return h; };
 
+/** building sites on dry land: a ring of old paving the moss has nearly finished with */
+function pads(b: Batch): void {
+  const R = b.rng; for (const p of plots) { if (p.kind !== 'std' || DAISES.some((d) => d.x === p.x && d.z === p.z) || p.x === RUIN.x) continue; for (const [r0, r1, n, miss] of [[0.02, 0.62, 5, 0], [0.66, 1.26, 9, 0.05], [1.3, 1.84, 13, 0.16]] as const) { const off = R.next(); for (let k = 0; k < n; k++) { if (R.chance(miss)) continue; const a0 = ((k + off) / n) * 6.28318 + 0.02, a1 = ((k + 1 + off) / n) * 6.28318 - 0.02, f = (a: number, q: number): P2 => [p.x + Math.sin(a) * q, p.z + Math.cos(a) * q], c = [f(a0, r1), f(a1, r1), f(a1, r0), f(a0, r0)], e = r1 > 1.5 ? R.range(-0.05, 0.03) : 0; b.add(slab(c, c.map(([x, z]) => ground(x, z) + 0.05 + e), 0.3, 0.04), 'limestone', { color: R.pick(['#c4bea2', '#b9b699', '#cbc3a5']), jitter: 0.08, top: 'moss', topAmount: 0.26 }); } } }
+}
 /** the plaza before the temple, in the temple's own frame, and the long steps that go down into the lagoon */
 function plaza(b: Batch): void {
   const R = b.rng, P = PLAZA; const W = (lx: number, lz: number): P2 => toWorld(lx, lz); const lay = (x0: number, x1: number, z0: number, z1: number, y: number, dep: number, col: string, moss: number, tl = 0): void => { b.add(slab([W(x0, z1), W(x1, z1), W(x1, z0), W(x0, z0)], [y + tl, y - tl, y - tl, y + tl], dep, 0.05), 'limestone', { color: col, jitter: 0.07, top: moss ? 'moss' : 'none', topAmount: moss }); };
@@ -102,15 +106,15 @@ function court(b: Batch, obstacles: V3[]): void {
 /** the ruined watch-terrace on the right, with its little stair */
 function ruin(b: Batch): void {
   const R = b.rng, { x, z, r, y } = RUIN, f = (a: number, q: number): P2 => [x + Math.sin(a) * q, z + Math.cos(a) * q]; let k = 0;
-  for (let c = 0; c < 4; c++) { const y0 = lerp(-0.4, y - 0.32, c / 4), y1 = lerp(-0.4, y - 0.32, (c + 1) / 4), n = 12; for (let j = 0; j < n; j++) { const a0 = ((j + (c % 2) * 0.5) / n) * 6.28318 + 0.01, a1 = a0 + 6.28318 / n - 0.02, o = r - 0.08 - c * 0.02 + R.range(-0.03, 0.03); b.add(slab([f(a0, o), f(a1, o), f(a1, o - 0.7), f(a0, o - 0.7)], y1 - 0.01, y1 - y0 - 0.03, 0.05), 'limestone', { color: tone(R), jitter: 0.1, top: 'moss', topAmount: 0.4 }); k++; } }
-  for (let j = 0; j < 13; j++) { const a0 = (j / 13) * 6.28318 + 0.01, a1 = ((j + 1) / 13) * 6.28318 - 0.01; b.add(slab([f(a0, r + 0.1), f(a1, r + 0.1), f(a1, 1.1), f(a0, 1.1)], y + R.range(-0.015, 0.01), 0.32, 0.06), 'limestone', { color: tone(R), top: 'moss', topAmount: 0.4 }); } for (let j = 0; j < 6; j++) { const a0 = (j / 6) * 6.28318, a1 = ((j + 1) / 6) * 6.28318 - 0.02; b.add(slab([f(a0, 1.08), f(a1, 1.08), f(a1, 0.02), f(a0, 0.02)], y - 0.01, 0.3, 0.04), 'limestone', { color: LIME_COOL, top: 'moss', topAmount: 0.4 }); }
-  const S = RUIN.stair, zt = z + r - 0.1, n = 6; for (let j = 0; j < n; j++) { const z0 = lerp(S.z, zt, j / n), z1 = lerp(S.z, zt, (j + 1) / n) - 0.03, h = lerp(0.6, y, (j + 0.75) / n); b.add(slab([[S.x - 0.95, z0], [S.x + 0.95, z0], [S.x + 0.95, z1], [S.x - 0.95, z1]], h, h + 0.3, 0.05), 'limestone', { color: tone(R), top: 'moss', topAmount: 0.35 }); }
+  for (let c = 0; c < 4; c++) { const y0 = lerp(-0.4, y - 0.32, c / 4), y1 = lerp(-0.4, y - 0.32, (c + 1) / 4), n = 12; for (let j = 0; j < n; j++) { const a0 = ((j + (c % 2) * 0.5) / n) * 6.28318 + 0.01, a1 = a0 + 6.28318 / n - 0.02, o = r - 0.08 - c * 0.02 + R.range(-0.03, 0.03); b.add(slab([f(a0, o), f(a1, o), f(a1, o - 0.7), f(a0, o - 0.7)], y1 - 0.01, y1 - y0 - 0.03, 0.05), 'limestone', { color: tone(R), jitter: 0.1, top: 'moss', topAmount: 0.29 }); k++; } }
+  for (let j = 0; j < 13; j++) { const a0 = (j / 13) * 6.28318 + 0.01, a1 = ((j + 1) / 13) * 6.28318 - 0.01; b.add(slab([f(a0, r + 0.1), f(a1, r + 0.1), f(a1, 1.1), f(a0, 1.1)], y + R.range(-0.015, 0.01), 0.32, 0.06), 'limestone', { color: tone(R), top: 'moss', topAmount: 0.29 }); } for (let j = 0; j < 6; j++) { const a0 = (j / 6) * 6.28318, a1 = ((j + 1) / 6) * 6.28318 - 0.02; b.add(slab([f(a0, 1.08), f(a1, 1.08), f(a1, 0.02), f(a0, 0.02)], y - 0.01, 0.3, 0.04), 'limestone', { color: LIME_COOL, top: 'moss', topAmount: 0.29 }); }
+  const S = RUIN.stair, zt = z + r - 0.1, n = 6; for (let j = 0; j < n; j++) { const z0 = lerp(S.z, zt, j / n), z1 = lerp(S.z, zt, (j + 1) / n) - 0.03, h = lerp(0.6, y, (j + 0.75) / n); b.add(slab([[S.x - 0.95, z0], [S.x + 0.95, z0], [S.x + 0.95, z1], [S.x - 0.95, z1]], h, h + 0.3, 0.05), 'limestone', { color: tone(R), top: 'moss', topAmount: 0.25 }); }
   for (const a of [2.2, 3.4, 4.5]) { const [px, pz] = f(a, r - 0.25), h = [1.5, 2.3, 0.8][Math.round((a - 2.2) / 1.15)]; let t = y; while (t < y + h - 0.1) { const l = R.range(0.5, 0.8); b.at([px + R.range(-0.03, 0.03), t, pz], R.range(0, 6), () => drum(b, 0.3, l, { stand: true, color: tone(R) })); t += l; } }
 }
 
-export function paving(b: Batch): V3[] { const ob: V3[] = []; causeway(b, 0); causeway(b, 1); daises(b); plaza(b); court(b, ob); ruin(b);
+export function paving(b: Batch): V3[] { const ob: V3[] = []; causeway(b, 0); causeway(b, 1); daises(b); pads(b); plaza(b); court(b, ob); ruin(b);
   // two standing stones where the straight begins, one where the jungle ends
-  const p = roads[0]; for (const [s, l, h] of [[WAY.s0 + 1.2, 2.35, 1.7], [WAY.s0 + 1.2, -2.35, 1.5], [WAY.s1 - 1.6, 2.4, 1.9]] as const) { const q = p.at(s, l), t = p.at(s); if (DAISES.some((d) => Math.hypot(d.x - q.x, d.z - q.z) < d.r + 0.6)) continue; b.add(box(1.25, 1.6, 0.8, { bevel: 0.06 }), 'limestone', { at: [q.x, DECK_Y - 0.85, q.z], rot: Math.atan2(-t.tx, -t.tz), color: LIME_COOL, top: 'moss', topAmount: 0.4 }); b.at([q.x, DECK_Y - 0.08, q.z], Math.atan2(-t.tx, -t.tz) + 0.25 * Math.sign(l), () => stela(b, h)); ob.push([q.x, q.z, 0.6]); }
+  const p = roads[0]; for (const [s, l, h] of [[WAY.s0 + 1.2, 2.35, 1.7], [WAY.s0 + 1.2, -2.35, 1.5], [WAY.s1 - 1.6, 2.4, 1.9]] as const) { const q = p.at(s, l), t = p.at(s); if (DAISES.some((d) => Math.hypot(d.x - q.x, d.z - q.z) < d.r + 0.6)) continue; b.add(box(1.25, 1.6, 0.8, { bevel: 0.06 }), 'limestone', { at: [q.x, DECK_Y - 0.85, q.z], rot: Math.atan2(-t.tx, -t.tz), color: LIME_COOL, top: 'moss', topAmount: 0.29 }); b.at([q.x, DECK_Y - 0.08, q.z], Math.atan2(-t.tx, -t.tz) + 0.25 * Math.sign(l), () => stela(b, h)); ob.push([q.x, q.z, 0.6]); }
   return ob; }
 export const nearWater = (x: number, z: number): number => smooth(1.5, 0, Math.abs(inland(x, z)));
 export const local = toLocal;

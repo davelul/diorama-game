@@ -139,7 +139,7 @@ function terrain(x: number, z: number): number {
   // shoulder that the dam leans on, and the mound beside the temple
   h = smax(h, 2.05 - 4 * smooth(1.8, 5.4, Math.hypot(x + 7.2, z + 12.4)), 0.25);
   // the basin: a bowl of rock behind the dam, its rim always above the water
-  const b = basinD(x, z), [ddx, ddz] = damLocal(x, z); const rim = smooth(-3.2, -0.4, b) * smooth(0.6, -0.6, ddz) * smooth(DAM.left - 3.4, DAM.left + 0.4, ddx) * smooth(DAM.right + 3.2, DAM.right - 0.2, ddx);
+  const b = basinD(x, z), [ddx, ddz] = damLocal(x, z); const rim = smooth(-6.4, -0.4, b) * smooth(0.6, -0.6, ddz) * smooth(DAM.left - 6.5, DAM.left + 0.4, ddx) * smooth(DAM.right + 3.2, DAM.right - 0.2, ddx);
   if (ddz < 0.4) { h = Math.max(h, (RESERVOIR.y + 0.55 + 0.35 * n2) * rim - 2 * (1 - rim)); h += (RESERVOIR.y - 1.5 + 0.3 * n2 - h) * smooth(-0.1, 1.3, b); }
   // islets
   for (const [ix, iz, r, top, k] of ISLES) { const q = Math.hypot((x - ix) / k, z - iz) + (noise2(x * 1.1 + 5, z * 1.1) - 0.5) * 0.9; if (q < r + 3) h = smax(h, top - (top + 2.6) * smooth(r * 0.55, r + 2.2, q), 0.2); }
@@ -149,7 +149,7 @@ function terrain(x: number, z: number): number {
 }
 // ground under and around the temple is built up level; the pads must not lift the seabed under the daises
 const landPlots = plots.filter((p) => p.kind === 'std' && !DAISES.some((q) => q.x === p.x && q.z === p.z) && p.x !== RUIN.x);
-const levelled = (x: number, z: number): number => { let h = terrain(x, z); const [lx, lz] = toLocal(x, z); const q = Math.max(Math.abs(lx) - 9.2, Math.abs(lz - 2.8) - 8.6); if (q < 1.6) h += (0.62 - h) * smooth(1.6, 0.1, q) * smooth(13.2, 11.2, lz); if (lz > 10.8) h = Math.min(h, 0.6 - 1.75 * smooth(11.0, 12.6, lz) + 6 * smooth(9.3, 11.2, Math.abs(lx))); return h; };
+const levelled = (x: number, z: number): number => { let h = terrain(x, z); const [lx, lz] = toLocal(x, z); const q = Math.max(Math.abs(lx) - 9.2, Math.abs(lz - 2.8) - 8.6); if (q < 1.6) h += (0.62 - h) * smooth(1.6, 0.1, q) * smooth(13.2, 11.2, lz); if (lz > 10.8 && lz < 17) h = Math.min(h, 0.6 - 1.75 * smooth(11.0, 12.6, lz) + 6 * Math.max(smooth(9.3, 11.2, Math.abs(lx)), smooth(15, 16.5, lz))); return h; };
 /** the stretches of road that lie on land; elsewhere the paving stands on its own feet */
 const cut = (p: Path, s0: number, s1: number): PathDef => { const n = Math.max(2, Math.round((s1 - s0) / 2.2)); return { pts: Array.from({ length: n + 1 }, (_, i): P2 => { const q = p.at(s0 + ((s1 - s0) * i) / n); return [q.x, q.z]; }), width: 3 }; };
 const LAND_STRETCH: [number, number, number][] = [[0, 0, 9.5], [0, WAY.s1 - 0.5, PLAZA_S[0]], [1, 0, 6], [1, sNear(roadB, [23, 5.4]), sNear(roadB, [21.6, -8.8])]];
@@ -187,6 +187,8 @@ export const HEADS: { x: number; z: number; yaw: number; s: number; y: number; t
   { x: 24.4, z: 8.4, yaw: -0.8, s: 0.95, y: -0.7, tilt: [-0.4, 0.1] },       // on the right bank, up to its lip
   { x: -24.2, z: 15.6, yaw: 0.8, s: 1.0, y: 0.25, tilt: [-0.3, -0.07] },       // on guard where the road comes out of the jungle
 ];
+/** and one who did not make it: on the lagoon floor, seen through the cut */
+export const SUNKEN = { x: 5.4, z: 24.5, yaw: 0.55, s: 0.95, tilt: [-0.62, 0.35] as [number, number] };
 const wall = (lx: number, lz: number, hx: number, hz: number): Collider => { const [x, z] = toWorld(lx, lz); return { c: [x, z], h: [hx, hz], rot: TEMPLE.rot }; };
 const damWall = (x0: number, x1: number): Collider => { const [x, z] = damWorld((x0 + x1) / 2, 0); return { c: [x, z], h: [(x1 - x0) / 2, DAM.ht], rot: GATE.yaw }; };
 export const colliders: Collider[] = [
