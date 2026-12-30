@@ -1,14 +1,15 @@
 /** 7 · The Oasis / Oasen — gameplay half. The land itself lives in land.ts. */
 import type { Collider, LevelDef } from '../types';
 import { CAMPAIGN } from '@/content/rosters';
-import { BOUNDS, CAMELS, COIN, DOVECOTE, FACADE, FIRE, HOUSES, LAMP, WATER_Y, blocked, height, paths, plots } from './land';
+import { BOUNDS, CAMELS, COIN, DOVECOTE, FACADE, FIRE, HOUSES, ISLET, LAMP, PALMS, STALLS, WATER_Y, blocked, height, paths, plots } from './land';
 
 const colliders: Collider[] = [
   { c: [DOVECOTE.x, DOVECOTE.z], r: DOVECOTE.r },
-  { c: [FACADE.x, FACADE.z], h: [FACADE.hw, 1.1], rot: FACADE.rot },
-  ...Object.values(HOUSES).map((h): Collider => ({ c: [h.x, h.z], h: [h.hx, h.hz], rot: h.rot })),
+  { c: [FACADE.x, FACADE.z], h: [FACADE.hw + 0.6, 1.15], rot: FACADE.rot },
+  ...[...Object.values(HOUSES), ...Object.values(STALLS)].map((h): Collider => ({ c: [h.x, h.z], h: [h.hx, h.hz], rot: h.rot })),
   ...CAMELS.map((c): Collider => ({ c: [c.x, c.z], r: c.pose === 'calf' ? 0.55 : 0.85 })),
-  { c: [FIRE.x, FIRE.z], r: 0.5 }, { c: [COIN.x, COIN.z], r: 1.1 },
+  { c: [FIRE.x, FIRE.z], r: 0.5 }, { c: [COIN.x, COIN.z], r: 1.1 }, { c: [ISLET.x, ISLET.z], r: ISLET.r + 0.9 },
+  ...PALMS.slice(2).map(([x, z]): Collider => ({ c: [x, z], r: 0.32 })),
 ];
 
 export const def: LevelDef = {

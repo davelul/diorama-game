@@ -1,7 +1,7 @@
 /** 7 · The Oasis — shape of the ground, roads, plots and where things stand. Pure data and maths; shared by def.ts and the art. */
 import type { Bounds, PathDef, PlotDef } from '../types';
 import { gridHeight, pathPlot, shapeGround } from '../helpers';
-import { clamp, clamp01, fbm2, noise2, smax, smooth } from '@/core/math';
+import { clamp, clamp01, fbm2, smax, smooth } from '@/core/math';
 import { Path, type P2 } from '@/sim/path';
 
 export const BOUNDS: Bounds = { type: 'rect', hx: 30, hz: 26, r: 3 };
@@ -25,7 +25,7 @@ export interface Site { x: number; z: number; hx: number; hz: number; rot: numbe
 export const LAMP = { x: 4.7, z: -15.7, y: 9.1 };
 export const DOVECOTE = { x: LAMP.x, z: LAMP.z, r: 2.35 };
 /** the carved front: middle of its foot, yaw toward the court, half width */
-export const FACADE = { x: -16.9, z: -15.4, rot: 0.17, hw: 6.9, h: 9.2 };
+export const FACADE = { x: -16.9, z: -15.4, rot: 0.17, hw: 6.3, h: 9.0 };
 export const HOUSES: Record<'saffron' | 'dyer' | 'well' | 'back1' | 'back2' | 'swallowed', Site> = {
   saffron: { x: 1.1, z: -1.7, hx: 2.5, hz: 1.9, rot: 0.06 },          // north side of the main street
   dyer: { x: 9.7, z: -3.9, hx: 2.2, hz: 1.7, rot: -0.08 },
@@ -41,6 +41,12 @@ export const CAMELS: { x: number; z: number; rot: number; pose: 'sit' | 'stand' 
   { x: 19.2, z: 17.6, rot: 0.5, pose: 'sit' }, { x: 23.4, z: 16.9, rot: -0.35, pose: 'sit' }, { x: 25.9, z: 19.8, rot: -1.25, pose: 'stand' }, { x: 17.4, z: 21.4, rot: 1.35, pose: 'sit' }, { x: 21.9, z: 23.2, rot: 2.75, pose: 'sit' }, { x: 26.6, z: 22.6, rot: -1.7, pose: 'calf' },
 ];
 export const FIRE = { x: 21.4, z: 20.1 };
+
+/** market stalls: middle, half size, yaw. Everything on this list blocks the way. */
+export const STALLS: Record<'spice' | 'fruit' | 'pots' | 'rugs' | 'brass' | 'dyer' | 'melons', Site> = {
+  spice: { x: 9.6, z: 0.15, hx: 1.55, hz: 0.95, rot: 0.06 }, fruit: { x: 2.9, z: 9.5, hx: 1.25, hz: 0.8, rot: -0.12 }, pots: { x: 21.4, z: 6.2, hx: 1.6, hz: 0.95, rot: 0.2 }, rugs: { x: 22.4, z: 2.5, hx: 1.75, hz: 0.85, rot: -0.1 },
+  brass: { x: 9.6, z: 15.6, hx: 1.25, hz: 0.85, rot: 0.22 }, dyer: { x: 16.0, z: -5.0, hx: 1.75, hz: 1.2, rot: 0.1 }, melons: { x: -0.1, z: 13.6, hx: 0.95, hz: 0.75, rot: 0.3 },
+};
 
 export const plots: PlotDef[] = [
   // the bazaar: where the three roads become one
@@ -66,21 +72,21 @@ const DUNES: Dune[] = [
   { long: 3.6, crest: [[27.2, 11.6, 0], [27.6, 14.2, 1.1], [29.0, 17.2, 1.5], [28.8, 21.4, 1.3], [30.6, 25.6, 0.7]] },                                                       // at the camels' backs
   { long: 3.4, crest: [[-31, 8.2, 1.1], [-27.6, 9.8, 1.5], [-25.4, 13.0, 1.7], [-25.7, 17.0, 1.4], [-24.2, 20.6, 0.9], [-24.6, 24.0, 0.2]] },                                  // west of the pool
 ];
-interface Seg { ax: number; az: number; bx: number; bz: number; ha: number; hb: number }
+interface Seg { ax: number; az: number; bx: number; bz: number; ha: number; hb: number; t: number; d2: number }
 /** centripetal-ish spline through the crest, cut into short straight pieces */
 const curve = (c: [number, number, number][], n = 9): [number, number, number][] => { const out: [number, number, number][] = []; const at = (i: number): [number, number, number] => c[clamp(i, 0, c.length - 1)]; for (let i = 0; i < c.length - 1; i++) for (let k = 0; k < n; k++) { const t = k / n, a = at(i - 1), b = at(i), d = at(i + 1), e = at(i + 2); const f = (q: number): number => 0.5 * (2 * b[q] + (d[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * d[q] - e[q]) * t * t + (3 * b[q] - a[q] - 3 * d[q] + e[q]) * t * t * t); out.push([f(0), f(1), Math.max(0, f(2))]); } out.push(c[c.length - 1]); return out; };
 export const CRESTS = DUNES.map((d) => curve(d.crest));
-const DUNE_SEGS = CRESTS.map((c, i) => { const segs: Seg[] = []; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let k = 0; k < c.length - 1; k++) { const a = c[k], b = c[k + 1]; segs.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], ha: a[2], hb: b[2] }); const r = Math.max(a[2], b[2]) * DUNES[i].long + 0.5; for (const p of [a, b]) { x0 = Math.min(x0, p[0] - r); x1 = Math.max(x1, p[0] + r); z0 = Math.min(z0, p[1] - r); z1 = Math.max(z1, p[1] + r); } } return { segs, x0, z0, x1, z1, long: DUNES[i].long }; });
+const DUNE_SEGS = CRESTS.map((c, i) => { const segs: Seg[] = []; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let k = 0; k < c.length - 1; k++) { const a = c[k], b = c[k + 1]; segs.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], ha: a[2], hb: b[2], t: 0, d2: 0 }); const r = Math.max(a[2], b[2]) * DUNES[i].long + 0.5; for (const p of [a, b]) { x0 = Math.min(x0, p[0] - r); x1 = Math.max(x1, p[0] + r); z0 = Math.min(z0, p[1] - r); z1 = Math.max(z1, p[1] + r); } } return { segs, x0, z0, x1, z1, long: DUNES[i].long }; });
 export const REPOSE = 0.6;
-/** height of the dunes over the flat, and how far from the nearest crest (signed: + = lee) */
+/** height of the dunes over the flat. Every bit of crest near by has a say, so the long slopes have no seams; right at the crest only the nearest counts and the edge stays sharp. */
 export function dune(x: number, z: number): number {
   let best = 0;
   for (const D of DUNE_SEGS) {
-    if (x < D.x0 || x > D.x1 || z < D.z0 || z > D.z1) continue; let d2 = 1e9, H = 0, side = 1;
-    for (const s of D.segs) { const ux = s.bx - s.ax, uz = s.bz - s.az, px = x - s.ax, pz = z - s.az, t = clamp01((px * ux + pz * uz) / (ux * ux + uz * uz)), dx = px - ux * t, dz = pz - uz * t, q = dx * dx + dz * dz; if (q < d2) { d2 = q; H = s.ha + (s.hb - s.ha) * t; side = ux * pz - uz * px; } }
-    // seen from above with the crest running left → right, the lee is in front
-    const d = Math.sqrt(d2); if (H <= 0) continue; let h: number; if (side > 0) h = H - REPOSE * d; else { const L = H * D.long, u = d / L; h = u >= 1 ? 0 : H * (1 - u) * (1 - u) * (1 + 1.25 * u); }
-    if (h > best) best = h;
+    if (x < D.x0 || x > D.x1 || z < D.z0 || z > D.z1) continue; let near = 1e9, side = 1;
+    for (const s of D.segs) { const ux = s.bx - s.ax, uz = s.bz - s.az, px = x - s.ax, pz = z - s.az, t = clamp01((px * ux + pz * uz) / (ux * ux + uz * uz)), dx = px - ux * t, dz = pz - uz * t; s.t = t; s.d2 = dx * dx + dz * dz; if (s.d2 < near) { near = s.d2; side = ux * pz - uz * px; } }
+    let S = 0, W = 0; const lim = near * 6 + 0.5;
+    for (const s of D.segs) { if (s.d2 > lim) continue; const H = s.ha + (s.hb - s.ha) * s.t, d = Math.sqrt(s.d2), q = 1 / (s.d2 + 0.004), w = q * q * q; let h = 0; if (H > 0) { if (side > 0) h = H - REPOSE * d; else { const u = d / (H * D.long); h = u >= 1 ? 0 : H * (1 - u) * (1 - u) * (1 + 1.25 * u); } } S += h * w; W += w; }
+    if (S / W > best) best = S / W;                                                         // seen from above with the crest running left → right, the lee is in front
   }
   return best;
 }
@@ -95,15 +101,21 @@ export function rock(x: number, z: number): number {
 }
 /** rounded sandstone domes with gullies between them */
 export function rockTop(x: number, z: number): number {
-  const w = fbm2(x * 0.11 + 3, z * 0.11, 3) * 1.4; const dome = (cx: number, cz: number, rx: number, rz: number, h: number): number => h * Math.sqrt(Math.max(0, 1 - ((x - cx + w) / rx) ** 2 - ((z - cz + w * 0.5) / rz) ** 2));
-  return 7.4 + Math.max(dome(-24.5, -21.5, 6.6, 7.4, 3.4), dome(-15.6, -22.4, 7.0, 7.0, 4.6), dome(-8.8, -23.8, 3.9, 6.2, 2.3)) + fbm2(x * 0.3, z * 0.3, 3) * 0.45;
+  const w = fbm2(x * 0.11 + 3, z * 0.11, 3) * 1.3; const dome = (cx: number, cz: number, rx: number, rz: number, h: number, p = 2): number => h * Math.sqrt(Math.max(0, 1 - Math.abs((x - cx + w) / rx) ** p - Math.abs((z - cz + w * 0.5) / rz) ** p));
+  return 6.6 + Math.max(dome(-17.4, -21.4, 10.0, 7.6, 7.0, 4), dome(-27.4, -19.6, 6.4, 8.4, 3.6, 2.6), dome(-7.9, -24.0, 4.2, 6.4, 2.6, 2.6)) + fbm2(x * 0.3, z * 0.3, 3) * 0.4;
 }
+/** how deep the carved front is cut into the rock, and where (1 = behind the façade) */
+export const CUT = 2.0;
+const FS = Math.sin(FACADE.rot), FC = Math.cos(FACADE.rot);
+const niche = (x: number, z: number): number => { const dx = x - FACADE.x, dz = z - FACADE.z, u = Math.abs(dx * FC - dz * FS), v = dx * FS + dz * FC; return v < -5 || v > 3 ? 0 : smooth(6.75, 6.45, u); };
 
 // ---------------------------------------------------------------- pool
 /** < 1 inside the pool; the shore wobbles a little */
 const poolR = (x: number, z: number): number => { const dx = (x - POOL.x) / POOL.rx, dz = (z - POOL.z) / POOL.rz, a = Math.atan2(dz, dx); return Math.hypot(dx, dz) / (1 + 0.055 * Math.sin(a * 3 + 1.1) + 0.045 * Math.sin(a * 5 + 0.4) + 0.05 * fbm2(x * 0.35, z * 0.35, 2)); };
+/** a spoonful of sand that two palms are holding together */
+export const ISLET = { x: -13.4, z: 17.6, r: 1.25 };
 /** deepest at the spring near the front cut, so the slab's edge shows the whole depth */
-const poolBed = (x: number, z: number, h: number): number => { const q = poolR(x, z); if (q > 1.35) return h; const deep = -2.55 + 0.35 * fbm2(x * 0.25 + 7, z * 0.25, 2); const bowl = deep + (WATER_Y - deep) * smooth(0.32, 1.02, q) ** 1.15; return q < 1 ? Math.min(bowl, h) : WATER_Y + (h - WATER_Y) * smooth(1, 1.35, q); };
+const poolBed = (x: number, z: number, h: number): number => { const q = poolR(x, z); if (q > 1.35) return h; const deep = -2.55 + 0.35 * fbm2(x * 0.25 + 7, z * 0.25, 2); const bowl = deep + (WATER_Y - deep) * smooth(0.32, 1.02, q) ** 1.15; const i = Math.hypot(x - ISLET.x, (z - ISLET.z) * 1.12) / ISLET.r, isle = i < 2.6 ? WATER_Y + 0.42 * (1 - i * i) - 0.55 * Math.max(0, i - 1) ** 1.3 : -9; return q < 1 ? Math.max(Math.min(bowl, h), isle) : WATER_Y + (h - WATER_Y) * smooth(1, 1.35, q); };
 
 // ---------------------------------------------------------------- ground
 function open(x: number, z: number): number {
@@ -112,7 +124,7 @@ function open(x: number, z: number): number {
   h += 0.55 * smooth(3.2, -4.5, -rock(x, z)) * smooth(-9, -13, z);                                                             // court rises to the façade
   h = smax(h, h + dune(x, z) - 0.05, 0.12); return poolBed(x, z, h);
 }
-function terrain(x: number, z: number): number { const h = open(x, z), r = rock(x, z); return r <= -0.1 ? h : h + (rockTop(x, z) - h) * smooth(-0.1, 0.75, r); }
+function terrain(x: number, z: number): number { const h = open(x, z), r = rock(x, z) - 1.05 - (CUT - 1.05) * niche(x, z); return r <= -0.1 ? h : h + (rockTop(x, z) - h) * smooth(-0.1, 0.75, r); }
 /** exact ground: used by the art (crisp crests). `height` is the same thing baked for the game. */
 export const ground = shapeGround(terrain, paths, plots, { lift: 0.02, shoulder: 2.3, padFade: 1.5 });
 export const height = gridHeight(ground, 30, 26);
@@ -120,4 +132,15 @@ export const height = gridHeight(ground, 30, 26);
 export const isRock = (x: number, z: number): boolean => rock(x, z) > -0.25;
 export const blocked = (x: number, z: number): boolean => Math.abs(x) > 29.2 || Math.abs(z) > 25.2 || rock(x, z) > -0.35 || (poolR(x, z) < 1 && height(x, z) < WATER_Y - 0.6);
 export const pool = poolR;
-void noise2;
+/** barley beds between the cliff and the pool: middle, half size, yaw */
+export const BEDS: Site[] = [{ x: -26.3, z: 3.2, hx: 1.5, hz: 1.05, rot: 0.08 }, { x: -22.6, z: 3.5, hx: 1.5, hz: 1.05, rot: 0.08 }, { x: -26.4, z: 6.2, hx: 1.5, hz: 1.05, rot: 0.08 }, { x: -22.7, z: 6.5, hx: 1.5, hz: 1.05, rot: 0.08 }];
+/** the falaj: spring under the cliff → beds → pool, [x, z] */
+export const RILL: P2[] = [[-27.6, -9.9], [-26.9, -7.2], [-26.0, -4.2], [-25.6, -0.8], [-24.6, 1.6], [-24.5, 5.0], [-24.3, 8.2], [-22.4, 10.4], [-19.9, 12.2], [-18.6, 13.1]];
+/** palms: x, z, lean direction, size */
+export const PALMS: [number, number, number, number][] = [
+  [-13.9, 17.2, -1.3, 1.08], [-12.9, 17.9, 1.2, 0.86],                                                      // the islet
+  [-20.6, 14.4, 1.5, 1.02], [-21.5, 17.6, 1.2, 1.14], [-20.7, 20.8, 1.7, 0.94], [-22.4, 23.0, 0.4, 1.0], [-19.6, 23.9, 2.0, 0.84],
+  [-2.3, 19.4, -1.4, 0.98], [-1.2, 21.7, -0.9, 1.12], [-2.7, 23.8, -1.9, 0.86],
+  [-28.3, 0.4, 0.8, 0.96], [-28.6, 8.3, 1.1, 0.9], [-24.5, -6.0, 1.9, 0.86], [-27.9, -4.6, 0.6, 1.02],     // garden and spring
+  [0.6, -20.2, 0.4, 0.96], [8.0, -13.4, 0.9, 0.80], [6.2, -4.2, 0.6, 0.84], [27.6, 9.6, -1.0, 0.92], [29.0, -15.6, -0.5, 0.8], [13.6, -6.9, 2.4, 0.78],
+];
