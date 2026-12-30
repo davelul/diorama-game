@@ -1,0 +1,135 @@
+/**
+ * The lie of the land under the mountain: lava, terraces, decks, the plane that cuts the mountain open, and where everything stands.
+ * Pure maths, no three.js. def.ts (gameplay) and the art files read from here, so what you see is what you walk on.
+ */
+import { clamp01, fbm2, noise2, smax, smin, smooth } from '@/core/math';
+import { Path, type P2 } from '@/sim/path';
+import { gridHeight, shapeGround } from '../helpers';
+import type { Bounds, Collider, PathDef, PlotDef } from '../types';
+
+export const BOUNDS: Bounds = { type: 'rect', hx: 30, hz: 26, r: 3 };
+/** surface of the melt */
+export const LAVA_Y = -1.15;
+
+// ---------------------------------------------------------------- roads
+/** Out of the old adit in the west wall, down the bank, over the first bridge, past the anvil, up to the furnace. */
+const ROAD_A: P2[] = [[-30.5, -5.2], [-25.4, -3.2], [-24.6, 5], [-24.8, 11.6], [-19, 15.6], [-12.6, 12.6], [-10.6, 6.6], [-8.6, 0.6], [-3.2, -2.7], [3.4, -2.9], [8.6, -5.2], [14, -7.9], [20, -8.4], [22.8, -12.4], [19.6, -15.9], [15.4, -15.2]];
+/** In over the front edge, across the second bridge, the long way round the slag field, and in at the anvil from the other side. */
+const ROAD_B: P2[] = [[-10.4, 26.5], [-9.4, 20.6], [-3.4, 17.4], [4.2, 17.4], [11.6, 18.8], [19.6, 18.8], [24.6, 13.6], [22, 7], [15.2, 3.7], [8.2, 3.4], [4.4, 0.2], [8.6, -5.2], [14, -7.9], [20, -8.4], [22.8, -12.4], [19.6, -15.9], [15.4, -15.2]];
+export const ROAD_W = 3;
+export const paths: PathDef[] = [{ pts: ROAD_A, width: ROAD_W }, { pts: ROAD_B, width: ROAD_W }];
+export const roads = paths.map((p, i) => new Path(p.pts, p.width, i));
+
+// ---------------------------------------------------------------- the melt
+const segD = (x: number, z: number, a: P2, b: P2): [number, number] => { const bx = b[0] - a[0], bz = b[1] - a[1], t = clamp01(((x - a[0]) * bx + (z - a[1]) * bz) / (bx * bx + bz * bz || 1e-6)); return [Math.hypot(x - a[0] - bx * t, z - a[1] - bz * t), t]; };
+/** river: x, z, half width */
+const RIVER: [number, number, number][] = [[-16.5, -15, 4.4], [-18.6, -10, 2.7], [-19.4, -4.6, 1.75], [-18.2, 0.4, 1.7], [-14.4, 4.6, 1.75], [-9.8, 6.9, 1.8], [-5.6, 8.6, 3.0], [-0.6, 9.4, 4.1], [3.0, 12.4, 2.5], [4.4, 16.4, 1.75], [4.6, 21, 1.8], [3.4, 28, 2.5]];
+/** a spring under the east wall, fed by a drip */
+export const SPRING = { x: 25.4, z: 1.9, r: 1.9 };
+/** signed distance to the edge of the melt, ignoring the causeway: negative = molten */
+export const melt = gridHeight(meltExact, 34, 30, 0.25);
+function meltExact(x: number, z: number): number {
+  let d = Math.hypot((x - SPRING.x) * 0.9, z - SPRING.z) - SPRING.r; for (let i = 0; i < RIVER.length - 1; i++) { const a = RIVER[i], b = RIVER[i + 1]; const [q, t] = segD(x, z, [a[0], a[1]], [b[0], b[1]]); d = smin(d, q - (a[2] + (b[2] - a[2]) * t), 0.8); }
+  return d + (noise2(x * 0.62 + 4, z * 0.62) - 0.5) * 0.9 + (noise2(x * 1.7, z * 1.7 + 9) - 0.5) * 0.35;
+}
+/** the way across for people with steady feet: columns standing in the lake */
+export const CAUSEWAY: P2[] = [[-5.6, 13.6], [-4.4, 11], [-2.4, 8.4], [-1.6, 5.2], [-2.2, 3]];
+export const causeway = (x: number, z: number): number => { let d = 1e9; for (let i = 0; i < CAUSEWAY.length - 1; i++) d = Math.min(d, segD(x, z, CAUSEWAY[i], CAUSEWAY[i + 1])[0]); return d - 1.05; };
+/** signed distance to walkable-ground edge at the melt (causeway counts as ground) */
+export const shoreD = (x: number, z: number): number => smax(melt(x, z), -causeway(x, z), 0.25);
+
+// ---------------------------------------------------------------- the geode
+/** foot of the cavity wall, from the front left round the back to the front right */
+export const FOOT: P2[] = [[-31.5, 17], [-29.2, 13], [-28.4, 6], [-28.2, -1], [-28, -8], [-26.6, -14], [-23, -18.6], [-17, -21.2], [-9, -21.8], [0, -21.9], [9, -21.8], [17.6, -21], [23.4, -18], [26.6, -12.6], [27.9, -5.6], [28.2, 2], [28.8, 8], [29.4, 12], [31.5, 16]];
+const cat = (p: P2[], per: number): P2[] => { const o: P2[] = [], n = p.length; for (let i = 0; i < n - 1; i++) { const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(n - 1, i + 2)]; for (let k = 0; k < per; k++) { const t = k / per, u = t * t, v = u * t; o.push([0, 1].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * u + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * v)) as P2); } } o.push(p[n - 1]); return o; };
+export const FOOTLINE = cat(FOOT, 6);
+/** distance from the foot of the wall, + inside the cavity */
+export const wallD = gridHeight(wallExact, 34, 30, 0.5);
+function wallExact(x: number, z: number): number { let d = 1e9, side = 1; for (let i = 0; i < FOOTLINE.length - 1; i++) { const a = FOOTLINE[i], b = FOOTLINE[i + 1]; const [q] = segD(x, z, a, b); if (q < d) { d = q; side = (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]); } } return side > 0 ? d : -d; }
+/** the plane the saw took: height of the cut at z */
+export const cutY = (z: number): number => 5.0 - 0.5 * z;
+/** the opening the moon comes in by: centre x, half width, sill height */
+export const CLEFT = { x: -4.6, w: 3.6, sill: 7.4 };
+/** the adit in the west wall */
+export const ADIT = { x: -28.6, z: -4.5, w: 2.0, h: 4.3 };
+
+// ---------------------------------------------------------------- where things stand
+export const PLACES = {
+  /** cam shaft of the trip hammer (runs along Z), the wheel sits behind on the same shaft */
+  shaft: { x: -14.2, y: 5.5 }, wheelZ: -12.4, plane: -8.0,
+  /** trunnions of the helve */ pivot: { x: -6.4, y: 5.3 },
+  anvil: { x: 3.4, z: -8.0, y: 1.0 },
+  lever: { x: -1.6, z: -5.3 },
+  furnace: { x: 15.2, z: -19.6, rot: -0.1 },
+  bench: { x: 26.0, z: -5.4, rot: -Math.PI / 2 },
+  camp: { x: -9.4, z: 10.9 },
+  knoll: { x: 9.2, z: -10.6 },
+};
+export const LAMP = { x: 15.0, y: 4.55, z: -17.1 };
+
+export const plots: PlotDef[] = [
+  // the west bank
+  { x: -25.0, z: -8.9, kind: 'std', bonus: 'high' }, { x: -21.4, z: 3.0, kind: 'std' }, { x: -20.9, z: 9.6, kind: 'std' }, { x: -22.6, z: 19.8, kind: 'std' }, { x: -14.6, z: 18.4, kind: 'std' }, { x: -15.9, z: 9.6, kind: 'std' },
+  // round the lake
+  { x: -7.0, z: 15.6, kind: 'std' }, { x: 0.0, z: 21.6, kind: 'std' }, { x: 8.6, z: 14.2, kind: 'std' }, { x: -5.6, z: 1.9, kind: 'std' },
+  // the slag field
+  { x: 15.8, z: 14.4, kind: 'std' }, { x: 20.0, z: 11.6, kind: 'std', bonus: 'high' }, { x: 15.0, z: 8.0, kind: 'std' },
+  // at the anvil
+  { x: 10.6, z: -0.7, kind: 'std' }, { x: 18.4, z: -4.0, kind: 'std' }, { x: -13.0, z: -2.2, kind: 'std' },
+  // under the furnace
+  { x: 18.4, z: -12.2, kind: 'std' }, { x: PLACES.knoll.x, z: PLACES.knoll.z, kind: 'std', bonus: 'high' },
+  ...([[0, 31], [0, 72], [1, 34]] as const).map(([p, s]): PlotDef => { const q = roads[p].at(s); return { x: q.x, z: q.z, rot: Math.atan2(q.tx, q.tz), kind: 'path' }; }),
+];
+
+const bump = (x: number, z: number, cx: number, cz: number, r: number): number => Math.exp(-(((x - cx) ** 2 + (z - cz) ** 2) / (r * r)) * 1.6);
+const flatDisc = (x: number, z: number, cx: number, cz: number, r: number, soft: number): number => 1 - smooth(r - soft * 0.5, r + soft, Math.hypot(x - cx, z - cz));
+/** the cavity floor before the melt ate its way through */
+function floor(x: number, z: number): number {
+  let h = 0.75 + fbm2(x * 0.09, z * 0.09, 3) * 0.35;
+  h += 0.5 * smooth(6, -4, z) + 0.35 * smooth(-16, -24, x);
+  h += 1.25 * smooth(-10.5, -15.5, z) * smooth(8, 14, x);                                              // the furnace terrace
+  h += 1.5 * flatDisc(x, z, PLACES.knoll.x, PLACES.knoll.z, 2.2, 1.7);                                  // knoll between anvil and furnace
+  h += 1.5 * flatDisc(x, z, -25.6, -9.6, 2.7, 1.8);                                                     // ledge over the adit
+  h += 1.15 * flatDisc(x, z, 20.0, 11.6, 2.3, 1.7);                                                      // slag heap, levelled
+  h += 0.7 * bump(x, z, 12, 23, 5) + 0.6 * bump(x, z, 26, 20, 5) + 0.5 * bump(x, z, -26, 22, 5);
+  const w = wallD(x, z); h += 1.5 * smooth(2.4, -0.6, w) * (0.6 + 0.6 * noise2(x * 0.5, z * 0.5));      // talus at the foot of the wall
+  return h;
+}
+/** roads and plot pads pressed into the floor, still without lava */
+const dry = gridHeight(shapeGround(floor, paths, plots, { shoulder: 1.6 }), 33, 29);
+/** what the terrain mesh and the melt's bed show */
+export const ground = gridHeight((x, z) => {
+  const s = shoreD(x, z), h = dry(x, z); if (s > 1.2) return h;
+  const bed = -2.9 + 0.35 * noise2(x * 0.8, z * 0.8), cw = causeway(x, z); let top = h; if (cw < 1) top = Math.min(h, h + (0.15 - h) * smooth(1, -0.4, cw) * smooth(1.2, -0.6, melt(x, z)));
+  return bed + (top - bed) * smooth(-0.55, 0.5, s);
+}, 33, 29, 0.2);
+
+/** Iron bridges: where a road meets the melt. a..b = arc length of the deck, the deck cambers a little. */
+export interface Bridge { path: number; a: number; b: number; rise: number }
+const span = (path: number, from: number, to: number, rise: number): Bridge => { const P = roads[path]; let a = 1e9, b = -1e9; for (let s = from; s <= to; s += 0.1) { const q = P.at(s); if (melt(q.x, q.z) < 0.35) { a = Math.min(a, s); b = Math.max(b, s); } } return { path, a: a - 0.7, b: b + 0.7, rise }; };
+export const BRIDGES: Bridge[] = [span(0, 40, 62, 0.42), span(1, 14, 34, 0.42)];
+export const bridgeAt = (x: number, z: number, pad = 0): { b: Bridge; s: number; d: number } | null => { for (const b of BRIDGES) { const n = roads[b.path].nearest(x, z); if (n.d < ROAD_W / 2 + 0.12 + pad && n.s > b.a - pad && n.s < b.b + pad) return { b, s: n.s, d: n.d }; } return null; };
+export const deckY = (b: Bridge, s: number): number => { const P = roads[b.path], A = P.at(b.a), B = P.at(b.b), t = clamp01((s - b.a) / (b.b - b.a)); const ha = dry(A.x, A.z), hb = dry(B.x, B.z); return ha + (hb - ha) * t + 0.06 + b.rise * (1 - (2 * t - 1) ** 2); };
+// decks baked into two little grids each: signed distance to the deck's edge, and its height carried on past the edge
+const decks = BRIDGES.map((b) => {
+  const P = roads[b.path], m = P.at((b.a + b.b) / 2), r = (b.b - b.a) / 2 + 2.2, at = (f: (x: number, z: number) => number) => { const g = gridHeight((u, v) => f(u + m.x, v + m.z), r, r, 0.15); return (x: number, z: number): number => g(x - m.x, z - m.z); };
+  return { x: m.x, z: m.z, r: r - 0.2, edge: at((x, z) => { const n = P.nearest(x, z); return Math.max(n.d - ROAD_W / 2 - 0.12, b.a - n.s, n.s - b.b); }), y: at((x, z) => deckY(b, P.nearest(x, z).s)) };
+});
+export function height(x: number, z: number): number {
+  let h = ground(x, z); for (const n of decks) if (Math.abs(x - n.x) < n.r && Math.abs(z - n.z) < n.r && n.edge(x, z) <= 0) h = Math.max(h, n.y(x, z)); return h;
+}
+/** rock wall, melt, and everything past the edge */
+const solid = gridHeight((x, z) => Math.min(wallD(x, z) - 0.75, shoreD(x, z) - 0.42), 33, 29, 0.25);
+export function blocked(x: number, z: number): boolean {
+  if (Math.abs(x) > 29.3 || Math.abs(z) > 25.3) return true;
+  if (solid(x, z) > 0) return false;
+  return !bridgeAt(x, z, -0.05);
+}
+export const colliders: Collider[] = [
+  { c: [PLACES.anvil.x, PLACES.anvil.z], h: [2.3, 1.25], rot: 0 },
+  // hammer frame: two trestles, cam bearing
+  { c: [PLACES.pivot.x, PLACES.plane - 1.75], h: [1.2, 0.6], rot: 0 }, { c: [PLACES.pivot.x, PLACES.plane + 1.75], h: [1.2, 0.6], rot: 0 },
+  { c: [PLACES.shaft.x, PLACES.plane + 1.55], h: [1.3, 0.6], rot: 0 }, { c: [PLACES.shaft.x + 0.4, PLACES.plane - 1.4], h: [1.7, 1.3], rot: 0 },
+  { c: [PLACES.furnace.x, PLACES.furnace.z], h: [4.2, 2.35], rot: PLACES.furnace.rot },
+  { c: [PLACES.bench.x, PLACES.bench.z], h: [1.6, 0.6], rot: PLACES.bench.rot },
+];
