@@ -13,7 +13,7 @@ export const RATE = [1.5, 2.1, 2.7, 3.6, 4.6, 5.4, 6.6, 7.8, 9, 10, 11, 12.5, 14
 /** how hard they hit */ export const bite = (min: number): number => Math.min(1, 0.65 + min * 0.08) + Math.min(1.2, min * 0.055) + Math.max(0, min - 15) * 0.09;
 export const curve = (t: readonly number[], min: number): number => { const i = Math.min(t.length - 1, Math.floor(min)), j = Math.min(t.length - 1, i + 1); return t[i] + (t[j] - t[i]) * Math.min(1, min - i); };
 /** glimmers from level n to n + 1, alone */
-export const xpNeed = (n: number): number => (n < 2 ? 6 : n < 12 ? 4 + (n - 1) * 6 : n < 25 ? 71 + (n - 12) * 13 : n < 40 ? 240 + (n - 25) * 24 : 600 + (n - 40) * 45);
+export const xpNeed = (n: number): number => (n < 2 ? 6 : n <= 10 ? 2 + (n - 1) * 17 : n <= 45 ? 155 + (n - 10) * 28 : 1135 + (n - 45) * 45);
 export const BOSS_AT = [300, 600, 840]; export const DAWN = 900;
 export const ELITE_FROM = 90, ELITE_EVERY = 58; /** seconds between two things that happen */ export const EVENT_EVERY: [number, number] = [70, 100]; export const EVENT_FROM = 75;
 

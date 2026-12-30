@@ -146,11 +146,11 @@ export class World implements SwarmWorld {
     if (Math.abs(dx) > EX) { if (dx > 0 === Math.sin(s.dir) > 0) { s.dir = -s.dir; b = true; } s.x = h.x + Math.sign(dx) * EX; } if (Math.abs(dz) > EZ) { if (dz > 0 === Math.cos(s.dir) > 0) { s.dir = Math.PI - s.dir; b = true; } s.z = h.z + Math.sign(dz) * EZ; }
     if (!this.grid.inside(s.x, s.z, 0.3)) { s.dir = Math.atan2(h.x - s.x, h.z - s.z) + this.rng.range(-0.7, 0.7); this.grid.clampIn(s, 0.4); b = true; } if (b && x.o.again === undefined) x.ids.length = x.times.length = 0;
   }
-  private endShot(x: ShotX): void { const s = x.s; if (x.o.lob && s.owner >= 0) this.smash(s.x, s.z, Math.max(1, s.r), s.owner); s.life = 0; x.o.onEnd?.(s.x, s.z, s); }
+  private endShot(x: ShotX): void { const s = x.s; if (x.o.lob && s.owner >= 0) this.smash(s.x, s.z, Math.max(1, s.r), s.owner); s.life = 0; if (x.o.onEnd) { this.depth++; x.o.onEnd(s.x, s.z, s); this.depth--; } }
   private shotHits(x: ShotX, now: number): void {
     const s = x.s, o = x.o, again = o.again; for (const m of this.query(s.x, s.z, s.r)) {
       const id = m.f.id, k = x.ids.indexOf(id); if (k >= 0 && (again === undefined || now - x.times[k] < again)) continue; if (k >= 0) x.times[k] = now; else { x.ids.push(id); x.times.push(now); if (x.ids.length > 40) { x.ids.shift(); x.times.shift(); } }
-      this.hurt(m, o.dmg, { by: s.owner, src: o.src, crit: o.crit, critMul: o.critMul, from: { x: s.px, z: s.pz }, knock: o.knock }); o.onHit?.(m, s); if (s.life <= 0) return; if (o.homing) x.target = -1;
+      this.hurt(m, o.dmg, { by: s.owner, src: o.src, crit: o.crit, critMul: o.critMul, from: { x: s.px, z: s.pz }, knock: o.knock }); if (o.onHit) { this.depth++; o.onHit(m, s); this.depth--; } if (s.life <= 0) return; if (o.homing) x.target = -1;
       if (x.bounce > 0) { x.bounce--; const t = this.nearest(s.x, s.z, 8, (q) => x.ids.includes(q.f.id)); if (t) { s.dir = Math.atan2(t.f.x - s.x, t.f.z - s.z); x.target = t.f.id; } else if (x.pierce-- <= 0) this.endShot(x); return; }
       if (x.pierce-- <= 0) { this.endShot(x); return; }
     }
@@ -169,7 +169,7 @@ export class World implements SwarmWorld {
       const x = l[i], a = x.a, o = x.o; if (a.dur <= 0) continue; this.src = o.src; a.px = a.x; a.pz = a.z; a.pdir = a.dir; const h = a.to >= 0 ? this.heroes[a.to]?.h : null; if (h) { a.x = h.x; a.z = h.z; if (h.state !== 'alive') { a.dur = 0; continue; } }
       o.step?.(a, dt); if (a.owner < 0) this.hurtsFigures(x, dt); else if (o.dmg || o.onBeat) {
         const once = !o.beat; let on = once; if (!once) { x.next -= dt; if (x.next <= 0) { x.next += o.beat!; on = true; if (a.len <= 0) this.smash(a.x, a.z, a.r, a.owner); } }
-        if (on) for (const m of a.len > 0 ? this.lane(a.x, a.z, a.dir, a.len, a.r) : this.query(a.x, a.z, a.r)) { if (once) { const ids = (x.ids ??= new Set()); if (ids.has(m.f.id)) continue; ids.add(m.f.id); } if (o.dmg) this.hurt(m, o.dmg, { by: a.owner, src: o.src, crit: o.crit, critMul: o.critMul, from: a, knock: o.knock }); if (!m.dead) o.onBeat?.(m, a); }
+        if (on) for (const m of a.len > 0 ? this.lane(a.x, a.z, a.dir, a.len, a.r) : this.query(a.x, a.z, a.r)) { if (once) { const ids = (x.ids ??= new Set()); if (ids.has(m.f.id)) continue; ids.add(m.f.id); } if (o.dmg) this.hurt(m, o.dmg, { by: a.owner, src: o.src, crit: o.crit, critMul: o.critMul, from: a, knock: o.knock }); if (!m.dead && o.onBeat) { this.depth++; o.onBeat(m, a); this.depth--; } }
       }
       if (now - a.bornT >= a.dur) { a.dur = 0; o.onEnd?.(a); }
     }

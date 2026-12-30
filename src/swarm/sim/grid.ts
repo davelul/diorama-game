@@ -67,7 +67,8 @@ export class Grid {
   /** where to walk next on the way to that figure, a few cells ahead; false = no way known */
   follow(slot: number, x: number, z: number, out: { x: number; z: number }): boolean {
     const f = this.field[slot]; if (!f || this.plain) return false; let k = this.nk(x, z), v = f[k]; const w = this.nw;
-    if (v === FAR) { for (const o of [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1]) if (k + o >= 0 && k + o < f.length && f[k + o] < v) { v = f[k + o]; } if (v === FAR) return false; }
+    out.x = this.x0 + (k % w + 0.5) * NC; out.z = this.z0 + (((k / w) | 0) + 0.5) * NC;
+    if (v === FAR) { let b = k; for (let o = 0; o < 8; o++) { const q = k + DI[o] + DJ[o] * w; if (q >= 0 && q < f.length && f[q] < v) { v = f[q]; b = q; } } if (b === k) return false; out.x = this.x0 + (b % w + 0.5) * NC; out.z = this.z0 + (((b / w) | 0) + 0.5) * NC; return true; /* half inside a wall: out of it first */ }
     for (let n = 0; n < 3; n++) { let b = k, bv = v; for (let o = 0; o < 8; o++) { const q = k + DI[o] + DJ[o] * w; if (q < 0 || q >= f.length || f[q] >= bv) continue; if (o > 3 && (this.solid[k + DI[o]] || this.solid[k + DJ[o] * w])) continue; b = q; bv = f[q]; } if (b === k) break; k = b; v = bv; if (n && !this.clear(x, z, this.x0 + (k % w + 0.5) * NC, this.z0 + (((k / w) | 0) + 0.5) * NC)) break; out.x = this.x0 + (k % w + 0.5) * NC; out.z = this.z0 + (((k / w) | 0) + 0.5) * NC; }
     return true;
   }

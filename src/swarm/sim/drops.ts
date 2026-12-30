@@ -16,7 +16,7 @@ export class Drops {
   fell(m: Mob): void {
     const w = this.w, f = m.f, c = this.curse; if (f.flags & FF.THIEF) { for (let i = 0; i < 6; i++) { const a = i * 1.047; w.drop('purse', f.x + Math.sin(a) * 1.3, f.z + Math.cos(a) * 1.3, 10); } return; } let xp = m.xp; const frac = xp % 1; xp = Math.floor(xp) + (frac > 0 && w.rng.next() < frac ? 1 : 0);
     if (m.boss) { for (let i = 0; i < 12; i++) { const a = i * 0.5236, r = 1.5 + (i % 3); w.drop('glim1', f.x + Math.sin(a) * r, f.z + Math.cos(a) * r, Math.max(1, Math.round(m.xp / 12))); } for (let i = 0; i < 3; i++) w.drop('purse', f.x + (i - 1) * 1.4, f.z + 1.5, FOUND.purse); w.drop('goldchest', f.x, f.z, 1); w.drop('jam', f.x, f.z - 1.6, 1); return; }
-    if (xp > 0) w.drop('glim1', f.x, f.z, xp); if (m.elite) w.drop('chest', f.x, f.z, 1); else if (!m.ev && w.rng.next() < 0.022 * c) w.drop('coin', f.x + 0.4, f.z, FOUND.coin); else if (w.rng.next() < 0.0016 * this.jam) w.drop('jam', f.x, f.z + 0.4, 1);
+    if (xp > 0) w.drop('glim1', f.x, f.z, xp); if (m.elite) w.drop('chest', f.x, f.z, 1); else if (!m.ev && w.rng.next() < 0.009 * c) w.drop('coin', f.x + 0.4, f.z, FOUND.coin); else if (w.rng.next() < 0.0016 * this.jam) w.drop('jam', f.x, f.z + 0.4, 1);
   }
   private get curse(): number { let k = 1; for (const h of this.w.heroes) if (h.h.state !== 'gone') k = Math.max(k, h.h.stats.curse); return k; }
   /** every glimmer on the ground sets out for that figure */

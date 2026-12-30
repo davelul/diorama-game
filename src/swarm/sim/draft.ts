@@ -106,10 +106,10 @@ export class Table {
   // -------------------------------------------------------------------------------------------- chests and the stall
   chest(slot: number, x: number, z: number, big: boolean): void {
     const s = this.s; if (s.phase !== 'play') { this.w.after(0.05, () => this.chest(slot, x, z, big)); return; } const me = this.w.heroes[slot], r = this.w.rng, luck = me.h.stats.luck, p = r.next(), n = p < (big ? 0.22 : 0.035) * luck ? 5 : big || p < 0.2 * luck ? 3 : 1, prizes: Choice[] = [];
-    for (let i = 0; i < n; i++) { const c = this.prize(me); prizes.push(c); this.give(me, c, true); } const g = Math.round((6 + r.next() * 10) * n * (1 + s.time / 600)); this.onGold(g); for (const h of this.w.heroes) if (h !== me && h.here) this.give(h, this.prize(h));
+    for (let i = 0; i < n; i++) { const c = this.prize(me); prizes.push(c); this.give(me, c, true); } const g = Math.round((4 + r.next() * 6) * Math.sqrt(n) * (1 + s.time / 900)); this.onGold(g); for (const h of this.w.heroes) if (h !== me && h.here) this.give(h, this.prize(h));
     s.stats.chests++; s.chest = { seq: ++this.seq, by: slot, x, z, prizes, gold: g, t: 0, dur: 2.5 + (n > 1 ? 0.4 * n : 0) }; s.phase = 'chest'; this.w.emit({ e: 'chest', by: slot, n, x, z }); this.w.emit({ e: 'phase', phase: 'chest' });
   }
-  private prize(me: Hand): Choice { const l = this.pool(me, true), c = l.find((q) => q.kind === 'evolve') ?? this.draw(l); return c ? plain(c) : gold(20); }
+  private prize(me: Hand): Choice { const l = this.pool(me, true), c = l.find((q) => q.kind === 'evolve') ?? this.draw(l); return c ? plain(c) : gold(8); }
   stall(slot: number): void {
     const me = this.w.heroes[slot], s = this.s, k = (1 - 0.1 * (me.kit.meta.haggle ?? 0)) * (1 + s.time / 900) * (1 + 0.3 * this.bought[slot]++), offers: Choice[] = [], offer = (c: Choice | null | undefined, p: number): void => { if (c) offers.push({ ...plain(c), price: Math.round(p * k) }); };
     const rel = this.relics(me, 1)[0]; if (rel.kind === 'relic') offer(rel, PRICE.relic * (0.8 + rel.rarity * 0.25)); const up = this.pool(me, true), arm = this.draw(up.filter((q) => q.kind !== 'passive')); offer(arm, PRICE.weapon * (arm?.kind === 'evolve' ? 3 : 1)); offer(this.draw(up.filter((q) => q.kind === 'passive')), PRICE.passive);
