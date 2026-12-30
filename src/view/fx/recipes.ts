@@ -283,7 +283,7 @@ const DASHLINES: SpriteDef = { ...P.rays, form: [22, 0.5, 1, 0], color: '#ffffff
 export function heroQ(c: Core, h: HeroId, x: number, z: number, dir: number, reach: number, loud = 1): void {
   const sx = Math.sin(dir), sz = Math.cos(dir), y = c.y(x, z), mine = loud > 0.9;
   if (h === 'linnea') { // arrows go up as one sheaf of lines
-    c.decals.add(D.BURST, x, z, 2.6, col('#e6ffb0'), 0.4, { p: 1 }); c.sprites.emit(P.pop, x, y + 1.7, z, 0, 0, 0, 1.5, WHITE, col('#9ad04a')); c.puff(P.leaf, 7, x, y + 1.6, z, 1.8, 4.6, 0.3, 1.1, col('#b4d84e'), col('#6a9a2c')); for (let i = 0; i < 7; i++) c.sprites.emit(SHEAF, x + rnd(-0.3, 0.3), y + 1.7, z + rnd(-0.3, 0.3), sx * rnd(0, 3) + rnd(-1, 1), rnd(17, 23), sz * rnd(0, 3) + rnd(-1, 1), 1, null, null, i * 0.035);
+    c.decals.add(D.BURST, x, z, 2.6, col('#e6ffb0'), 0.4, { p: 1 }); c.sprites.emit(P.pop, x, y + 1.7, z, 0, 0, 0, 1.5, WHITE, col('#9ad04a')); c.puff(P.leaf, 7, x, y + 1.6, z, 1.8, 4.6, 0.3, 1.1, col('#b4d84e'), col('#6a9a2c')); for (let i = 0; i < 11; i++) c.sprites.emit(SHEAF, x + rnd(-0.3, 0.3), y + 1.7, z + rnd(-0.3, 0.3), sx * rnd(0, 3) + rnd(-1, 1), rnd(17, 23), sz * rnd(0, 3) + rnd(-1, 1), 1, null, null, i * 0.022);
   } else if (h === 'tinn') { // one line through everything: a gouge, a white-hot streak, rings where it breaks the air
     const L = reach; c.decals.add(D.LINE, x + sx * L / 2, z + sz * L / 2, 1.9, c.dust, 1.1, { rot: dir, hz: L / 2 }); c.later(0, () => c.streak(x + sx * 0.6, y + 1.1, z + sz * 0.6, x + sx * L, c.y(x + sx * L, z + sz * L) + 1, z + sz * L, 0.42, col('#ffb52e'), 0.26)); c.sprites.emit(P.crit, x + sx * 1.1, y + 1.1, z + sz * 1.1, sx, 0, sz, 1.5); if (mine) c.sprites.emit(P.rays, x + sx, y + 1.1, z + sz, sx, 0, sz, 2.4, col('#ffe9a8'));
     for (let i = 1; i < 5; i++) { const px = x + sx * L * i / 5, pz = z + sz * L * i / 5; c.sprites.emit(P.pop, px, c.y(px, pz) + 1.1, pz, 0, 0, 0, 1.4, WHITE, col('#ffc24a'), i * 0.03); } for (let i = c.sprites.count(14); i > 0; i--) { const t = Math.random(), s = i % 2 ? -1 : 1, px = x + sx * L * t, pz = z + sz * L * t, v = rnd(1.6, 4); c.sprites.emit(P.skirt, px, c.y(px, pz) + 0.18, pz, sz * s * v + sx * 2, rnd(0.3, 1.4), -sx * s * v + sz * 2, 1.15, c.dust, null, t * 0.1); }
@@ -295,7 +295,7 @@ export function heroQ(c: Core, h: HeroId, x: number, z: number, dir: number, rea
     c.sprites.emit(P.slash, x, y + 1.2, z, sx, 0.4, sz, 1.6, WHITE, col('#e0263c')); c.sprites.emit(P.slash, x, y + 1.2, z, -sx, 0.4, -sz, 1.4, WHITE, col('#e0263c'), 0.06); c.puff(P.fibre, 7, x, y + 1.3, z, 2.8, 2.8, 0.2, 1.4, col('#e0263c')); c.decals.add(D.RING, x, z, 3.4, col('#ff5a6a'), 0.45, { p: 1 });
   }
 }
-const SHEAF: SpriteDef = { ...P.spark, life: [0.3, 0.38], size: [0.06, 0.075], gravity: 0, drag: 0.5, stretch: 0.13, ground: G.NONE, color: '#fffbe0', color2: '#a8d84a' };
+const SHEAF: SpriteDef = { ...P.spark, life: [0.3, 0.38], size: [0.085, 0.11], gravity: 0, drag: 0.5, stretch: 0.15, ground: G.NONE, color: '#fffbe0', color2: '#a8d84a' };
 export function heroR(c: Core, h: HeroId, x: number, z: number, dir: number, r: number, loud = 1): void {
   const y = c.y(x, z), mine = loud > 0.9, k = mine ? 1 : 0.4;
   if (h === 'linnea') { // the forest answers: dusk-green, a ring of leaves, then the stag

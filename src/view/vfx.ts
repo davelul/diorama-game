@@ -29,7 +29,7 @@ const MARKS = EF.BURNING | EF.POISONED | EF.FROZEN | EF.STUNNED | EF.ASLEEP | EF
 export class Vfx implements ViewSystem {
   /** how much the room is shaking, 0..1 (fades by itself; the camera swings on `takeKick`) */
   shake = 0;
-  private kick = 0;
+  private kick = 0; private tired = 0;
   /** set by projectiles.ts: writes the direction of the shot that has just arrived near (x,y,z) into `out`, false = none known */
   flight: ((x: number, y: number, z: number, out: { x: number; y: number; z: number }) => boolean) | null = null;
   /** the effect toolbox; null until the first system touched it */
@@ -66,7 +66,8 @@ export class Vfx implements ViewSystem {
   ring(x: number, z: number, r: number, color: string, dur = 0.6): void { this.fx?.decals.add(D.RING, x, z, r, col(color), dur, { p: 1 }); }
   /** floating combat text in world space */
   text(x: number, y: number, z: number, s: string, color = '#fff3d0', size = 1): void { this.fx?.texts.add(s, x, y, z, col(color), size * 0.8, 1.2, 1, 2); }
-  addShake(a: number): void { const k = a * vfxSettings.shake; this.shake = Math.min(1, this.shake + k); this.kick = Math.min(1, Math.max(this.kick, k) + Math.min(this.kick, k) * 0.35); }
+  /** a push on the camera. Blows that keep coming count for less and less, so a battery of mortars does not make the room tremble; `must` = one that has to be felt (the Lamp, a boss). */
+  addShake(a: number, must = false): void { const k = a * vfxSettings.shake * (must ? 1 : 1 - 0.85 * this.tired); if (!must) this.tired = Math.min(1, this.tired + 0.12 + a * 0.6); this.shake = Math.min(1, this.shake + k); this.kick = Math.min(1, Math.max(this.kick, k) + Math.min(this.kick, k) * 0.35); }
   /** the push the camera gets this frame, 0..1; reading it takes it */
   takeKick(): number { const k = this.kick; this.kick = 0; return k; }
   /** light that decays over `dur` seconds and also lights smoke */
@@ -76,10 +77,10 @@ export class Vfx implements ViewSystem {
   /** 1 = done by a player at this screen, less = by a friend */
   private loud(by: number): number { return this.ctx!.localSlots.includes(by) ? 1 : 0.4; }
   /** shake falls off with distance from what the player looks at */
-  private quake(a: number, x: number, z: number): void { const f = this.ctx!.engine.focus, d = Math.hypot(f.x - x, f.z - z); this.addShake(a / (1 + d * 0.045)); }
+  private quake(a: number, x: number, z: number, must = false): void { const f = this.ctx!.engine.focus, d = Math.hypot(f.x - x, f.z - z); this.addShake(a / (1 + d * 0.045), must); }
 
   update(ctx: ViewCtx): void {
-    const c = this.init(ctx), dt = ctx.dt; c.begin(dt); this.shake = Math.max(0, this.shake - dt * 2); this.hits = this.deaths = this.pickups = this.numbers = this.spawns = 0;
+    const c = this.init(ctx), dt = ctx.dt; c.begin(dt); this.shake = Math.max(0, this.shake - dt * 2); this.tired = Math.max(0, this.tired - dt * 0.5); this.hits = this.deaths = this.pickups = this.numbers = this.spawns = 0;
     if (dt > 0) { this.enemyStatus(ctx, c, dt); this.heroes(ctx, c, dt); this.mechs(ctx); this.ambient(ctx, c, dt); }
     if (this.goldT > 0) this.goldT -= dt;
     c.end(dt);
@@ -132,7 +133,7 @@ export class Vfx implements ViewSystem {
       if (h.flags & HF.HASTE && Math.random() < 3 * dt) c.puff(R.P.foil, 1, x, y + 0.5, z, 0.3, 0.9, 0.35, 0.9);
     }
     for (const s of ctx.state.soldiers) if (s.kind === 'stag') { // the Wild Hunt: brush strokes of light behind the stag, more deer drawn in light on either side
-      const x = s.px + (s.x - s.px) * a, z = s.pz + (s.z - s.pz) * a, y = c.y(x, z), sx = Math.sin(s.dir), sz = Math.cos(s.dir), g = col('#e2ffa0'), g2 = col('#7ed84a'), k = 8000 + s.id * 8;
+      const x = s.px + (s.x - s.px) * a, z = s.pz + (s.z - s.pz) * a, y = c.y(x, z), sx = Math.sin(s.dir), sz = Math.cos(s.dir), g = col('#fbffd0'), g2 = col('#c4ee7a'), k = 8000 + s.id * 8;
       c.trail(k, x - sx * 0.4, y + 1.1, z - sz * 0.4, 1.3, g2, 0.62, RB.LIGHT, 1, 1); c.trail(k + 1, x + sz * 0.55, y + 2.2, z - sx * 0.55, 0.14, g, 0.5, RB.STREAK, 1, 1); c.trail(k + 2, x - sz * 0.55, y + 2.2, z + sx * 0.55, 0.14, g, 0.5, RB.STREAK, 1, 1);
       for (let i = 0; i < 4; i++) { const sd = i & 1 ? 1 : -1, lag = 1.3 + (i >> 1) * 1.7, wide = 1.5 + (i >> 1) * 0.5, ph = c.now * 11 + i * 1.7, up = Math.abs(Math.sin(ph)) * 0.7, px = x - sx * lag + sz * sd * wide, pz = z - sz * lag - sx * sd * wide, py = c.y(px, pz); yawQ(s.dir); const w = 0.95 - (i >> 1) * 0.12; mulQ(0, Q.y, 0, Q.w, Math.sin(Math.cos(ph) * 0.14), 0, 0, Math.cos(Math.cos(ph) * 0.14)); c.light.push(SH.DEER, px, py + up, pz, Q.x, Q.y, Q.z, Q.w, w, w, w, i < 2 ? g : g2, undefined, 1); c.trail(k + 4 + i, px - sx * 0.7, py + up + 0.95, pz - sz * 0.7, 0.42 * w, i < 2 ? g : g2, 0.36, RB.LIGHT, 1, 1); }
       ctx.engine.lights.flash(x, y + 1.8, z, g, 16, 9, 3); this.hoof += dt; const st = this.hoof > 0.21; if (st) this.hoof = 0; R.stagWake(c, x, z, sx, sz, dt, st);
@@ -176,7 +177,7 @@ export class Vfx implements ViewSystem {
         if (m !== 'off' && (m === 'all' || e.crit) && e.dmg >= 0.5 && this.numbers < 40) { this.numbers++; const s = en ? R.PEST[en.type].size * en.scale : 1; c.texts.damage(e.id, e.x, e.y + 0.35 + s * 0.35, e.z, e.dmg, e.crit, col(e.crit ? '#ffc21e' : INK[e.src] ?? '#fff3d0')); }
         break;
       }
-      case 'die': this.deaths++; R.death(c, e.type, e.x, e.y, e.z, e.scale, this.deaths > 4 || S.enemies.length > 120); if (e.type === 'mouse' || e.type === 'spider' || e.type === 'centipede' || e.type === 'hawkmoth') this.quake(0.8, e.x, e.z); else if (e.type === 'stag') this.quake(0.25, e.x, e.z); break;
+      case 'die': this.deaths++; R.death(c, e.type, e.x, e.y, e.z, e.scale, this.deaths > 4 || S.enemies.length > 120); if (e.type === 'mouse' || e.type === 'spider' || e.type === 'centipede' || e.type === 'hawkmoth') this.quake(0.8, e.x, e.z, true); else if (e.type === 'stag') this.quake(0.25, e.x, e.z); break;
       case 'spawn': break; // it comes out of its gate; the gate does the talking
       case 'split': { const y = c.y(e.x, e.z) + 0.5; c.sprites.emit(R.P.pop, e.x, y, e.z, 0, 0, 0, 1.4); c.puff(R.P.lint, 6, e.x, y, e.z, 3, 2.4, 0.3, 1.1); break; }
       case 'shieldbreak': { const y = c.y(e.x, e.z) + 0.6; c.sprites.emit(R.P.crit, e.x, y, e.z, 0, 0, 0, 1.1, col('#ffffff'), col('#e07a5a')); c.toss(R.T.scrap, 5, e.x, y, e.z, 2.6, 4, col('#e0705a'), undefined, 1.1); c.puff(R.P.fibre, 5, e.x, y, e.z, 2.4, 2.4, 0.2, 1.2, col('#ff9a7a')); break; }
@@ -196,12 +197,12 @@ export class Vfx implements ViewSystem {
       case 'coin': if (this.deaths < 8) c.puff(R.P.foil, 1 + Math.min(3, e.value * 0.3), e.x, c.y(e.x, e.z) + 0.5, e.z, 1.2, 2.6, 0.1, 1); break;
       case 'pickup': this.picked(e, ctx, c); break;
       case 'income': { const t = S.towers.find((q) => q.id === e.tower); if (t) { R.income(c, t.x, t.z, e.value); c.texts.add(`+${Math.round(e.value)}`, t.x, c.y(t.x, t.z) + 2.7, t.z, col('#ffd061'), 0.95, 1.6, 0.95, 3); } break; }
-      case 'lamp': if (c.now - this.lampFlick > 0.18) { this.lampFlick = c.now; R.lampHit(c, l.x, l.y, l.z, e.x, e.z, e.dmg); c.overlay.edge(l.x, l.y, l.z, '#ff3b2a', Math.min(1.4, 0.75 + e.dmg * 0.06), 0.6); this.addShake(Math.min(0.55, 0.26 + e.dmg * 0.03)); } break;
+      case 'lamp': if (c.now - this.lampFlick > 0.18) { this.lampFlick = c.now; R.lampHit(c, l.x, l.y, l.z, e.x, e.z, e.dmg); c.overlay.edge(l.x, l.y, l.z, '#ff3b2a', Math.min(1.4, 0.75 + e.dmg * 0.06), 0.6); this.addShake(Math.min(0.55, 0.26 + e.dmg * 0.03), true); } break;
       case 'gate': { const p = ctx.def.paths[e.gate]; if (p) { const q = this.pathOf(ctx, e.gate).at((p.gate?.s ?? 3) + 0.4); R.horn(c, q.x, q.z, q.tx, q.tz, false); } break; }
       case 'wave': if (e.boss) this.addShake(0.2); break;
       case 'waveclear': R.waveClear(c, l.x, l.y, l.z, e.perfect); break;
-      case 'entrance': { const sx = Math.sin(e.dir), sz = Math.cos(e.dir); R.horn(c, e.x - sx, e.z - sz, sx, sz, true); c.overlay.tone(e.x, c.y(e.x, e.z), e.z, '#2a1838', 0.36, e.dur + 0.3, 6); for (let t = 0.5; t < e.dur; t += 0.55) c.later(t, () => { R.groundWave(c, e.x, e.z, 3 + t, c.dust, 0.8); this.quake(0.2 + t * 0.06, e.x, e.z); }); break; }
-      case 'boss': { const b = this.enemy(e.id, ctx); if (b) { R.bossEntrance(c, b.x, b.z); this.addShake(0.8); } break; }
+      case 'entrance': { const sx = Math.sin(e.dir), sz = Math.cos(e.dir); R.horn(c, e.x - sx, e.z - sz, sx, sz, true); c.overlay.tone(e.x, c.y(e.x, e.z), e.z, '#2a1838', 0.36, e.dur + 0.3, 6); break; }
+      case 'boss': { const b = this.enemy(e.id, ctx); if (b) { R.bossEntrance(c, b.x, b.z); this.addShake(0.8, true); } break; }
       case 'act': this.act(e, ctx, c); break;
       case 'tell': if (e.len > 0) this.lane(e.x, e.z, e.dir, e.len, e.r, e.dur); else c.decals.add(D.WARN, e.x, e.z, e.r, col(R.ENAMEL), e.dur); break;
       case 'steal': { const y = c.y(e.x, e.z); c.toss(R.T.coin, Math.min(8, 2 + e.value / 6), e.x, y + 0.8, e.z, 1.6, 5, col(R.BRASS)); c.texts.add(`−${Math.round(e.value)}`, e.x, y + 2.6, e.z, col('#ff6a55'), 0.95, 1.3, 1, 3); break; }

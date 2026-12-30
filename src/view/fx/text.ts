@@ -39,7 +39,7 @@ function drawSheet(cv: HTMLCanvasElement, map: Map<string, Glyph>): void {
   for (const ch of CHARS) {
     const own = NUM[ch], adv = own ? (own.w + 0.06) * PX : g.measureText(ch).width, w = Math.ceil(adv) + PAD * 2 + 6; if (x + w > W) { x = 0; y += rh; }
     // green = ink all round, red = the figure itself
-    if (own) { g.strokeStyle = '#0f0'; pen(g, ch, x + PAD, y + PAD, 0.105); g.strokeStyle = '#f00'; pen(g, ch, x + PAD, y + PAD, 0); }
+    if (own) { g.strokeStyle = '#0f0'; pen(g, ch, x + PAD, y + PAD, 0.095); g.strokeStyle = '#f00'; pen(g, ch, x + PAD, y + PAD, 0.012); }
     else { g.strokeStyle = '#0f0'; g.lineWidth = 13; g.strokeText(ch, x + PAD, y + PAD + PX * 0.86); g.fillStyle = '#ff0'; g.fillText(ch, x + PAD, y + PAD + PX * 0.86); }
     map.set(ch, { u: x, v: y, w, adv }); x += w;
   }
@@ -53,13 +53,13 @@ function getSheet(): NonNullable<typeof sheet> {
 const CAP = 640, ST = 16, RH = PX + PAD * 2 + 12;
 const VERT = /* glsl */`
 attribute vec4 g0, g1, g2, g3; varying vec2 vT; varying vec4 vC; varying float vI, vY; uniform vec2 uResolution;
-void main(){ vec4 c = viewMatrix * vec4(g0.xyz, 1.); float upx = projectionMatrix[1][1] * uResolution.y * .5 / -c.z, h = g2.w * upx, k = clamp(h, 17. * uResolution.y / 720. * g3.y, 50. * uResolution.y / 720. * g3.y) / h;
+void main(){ vec4 c = viewMatrix * vec4(g0.xyz, 1.); float upx = projectionMatrix[1][1] * uResolution.y * .5 / -c.z, h = g2.w * upx, k = clamp(h, 21. * uResolution.y / 720. * g3.y, 50. * uResolution.y / 720. * g3.y) / h;
   vec2 q = vec2(g1.x + position.x * g1.z, g1.y + position.y * g1.w) * g2.w * k; c.xy += q; vC = vec4(g2.rgb, g0.w); vT = (vec2(g3.z, g3.w) + vec2(position.x * g1.z, 1. - position.y) * vec2(${PX}., ${RH}.)) / vec2(${W}., ${H}.); vI = g3.x; vY = position.y; c.z += .8; gl_Position = projectionMatrix * c; }`;
 // ink outline, flat body, a paler upper half with a hard slanted border: like lettering in a comic
 const FRAG = /* glsl */`
 varying vec2 vT; varying vec4 vC; varying float vI, vY; uniform sampler2D tGlyph; uniform float uInvExp;
 void main(){ vec2 t = texture(tGlyph, vT).rg; float w = clamp(fwidth(vT.x) * ${W}. * .12, .06, .5), f = smoothstep(.5 - w, .5 + w, t.r), o = smoothstep(.45 - w, .45 + w, t.g);
-  float up = smoothstep(-.02, .02, vY - .52 - (fract(vT.x * ${(W / 48).toFixed(1)}) - .5) * .06); vec3 c = mix(vC.rgb, mix(vC.rgb, vec3(1.), .55), up); c = mix(vC.rgb * vC.rgb * .09 + vec3(.022, .012, .035), c * vI, f); float a = max(f, o * .94) * vC.a; if (a < .01) discard; gl_FragColor = vec4(c * uInvExp * a, a); }`;
+  float up = smoothstep(-.02, .02, vY - .52 - (fract(vT.x * ${(W / 48).toFixed(1)}) - .5) * .06); vec3 c = mix(vC.rgb, mix(vC.rgb, vec3(1.), .55), up); c = mix(vC.rgb * .012 + vec3(.016, .008, .026), c * vI, f); float a = max(f, o * .94) * vC.a; if (a < .01) discard; gl_FragColor = vec4(c * uInvExp * a, a); }`;
 
 interface Entry { s: string; x: number; y: number; z: number; dx: number; t: number; life: number; size: number; r: number; g: number; b: number; hdr: number; key: number; sum: number; crit: boolean; pop: number; pr: number; age: number }
 export class Texts {
