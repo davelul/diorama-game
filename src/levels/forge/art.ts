@@ -82,7 +82,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
     },
     dispose() { for (const b of bin) b.dispose(); },
     beauty: [
-      { pos: [-2, 7, 24], look: [-1, 4.4, -8], fov: 40, day: 0.46, aperture: 0.08, focus: 32 },
+      { pos: [3, 11.5, 25], look: [-1.5, 2.6, -6], fov: 40, day: 0.46, aperture: 0.06, focus: 32 },
       { pos: [7, 4.5, -4], look: [15.5, 4.4, -18], fov: 40, day: 0.76, aperture: 0.12, focus: 14 },
       { pos: [7, 5.5, 12], look: [-6, 4.5, -10], fov: 40, day: 0.3, aperture: 0.08, focus: 22 },
     ],
