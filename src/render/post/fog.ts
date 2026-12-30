@@ -67,11 +67,13 @@ export class Fog {
   }
   configure(steps: number, div: number): void { this.march.def('STEPS', steps); this.div = div; }
   setSize(w: number, h: number): void { const a = Math.max(1, Math.ceil(w / this.div)), b = Math.max(1, Math.ceil(h / this.div)); this.a.setSize(a, b); this.b.setSize(a, b); }
-  sync(a: AirState, lights: LightPool): void {
+  /** low 0..1: how much of the golden-hour treatment applies (low sun, daylight): haze then takes its light from the sky more than from the sun, so it veils without dyeing */
+  sync(a: AirState, lights: LightPool, low = 0): void {
     const u = this.u; u.uFog.value.set(a.fogDensity, a.fogY, a.fogH, a.fogG); u.uNoiseAmt.value = a.fogNoise;
-    u.uShaft.value = 0.022 * a.rays; // fine dust above the mist: catches light, hides nothing
-    u.uFogSun.value.copy(a.sunColor).multiply(a.fogColor).multiplyScalar(a.sunI * 1.7);
-    u.uFogAmb.value.copy(a.skyMid).lerp(a.skyLow, 0.4).multiply(a.fogColor).multiplyScalar(a.skyI * SKY_K * 0.55);
+    const c = a.sunColor, f = u.uFogSun.value as THREE.Color, y = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722, d = 0.45 * low, gain0 = 1.7 - 1.05 * low;
+    f.setRGB(c.r + (y - c.r) * d, c.g + (y - c.g) * d, c.b + (y - c.b) * d).multiply(a.fogColor).multiplyScalar(a.sunI * gain0);
+    u.uShaft.value = 0.022 * a.rays * (1.7 / gain0) * (1 - 0.2 * low); // fine dust above the mist: catches light, hides nothing. Keeps its strength when the haze is held back
+    u.uFogAmb.value.copy(a.skyMid).lerp(a.skyLow, 0.4 - 0.25 * low).multiply(a.fogColor).multiplyScalar(a.skyI * SKY_K * (0.55 + 0.2 * low));
     const gain = 0.004 + 0.32 * Math.min(0.03, a.fogDensity); let n = 0;
     for (const p of lights.active) { if (n >= MAX_GLOW) break; if (p.intensity <= 0.01) continue; u.uGlowP.value[n].set(p.position.x, p.position.y, p.position.z, p.distance); const k = p.intensity * gain; u.uGlowC.value[n].set(p.color.r * k, p.color.g * k, p.color.b * k); n++; }
     u.uGlowN.value = n;

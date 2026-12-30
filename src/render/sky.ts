@@ -21,12 +21,13 @@ vec3 skyIrradiance(vec3 n){ return textureLod(tEnv, n, uEnvLod).rgb * 3.14159265
 
 /** Sky luminance per unit of AtmoKey.skyI (sun irradiance is sunI). Sets the key:fill ratio of the whole game. */
 export const SKY_K = 0.42;
-const SIZE = 128, LODS = 5;
+const SIZE = 128, LODS = 5, WARM = new THREE.Color(1, 0.72, 0.42);
 
 const FRAG = /* glsl */`
 uniform vec3 fx, fy, fz;
 uniform vec3 top, mid, low, ground, sunCol, sunDir, lamp;
-uniform float rough, sunI, night, clouds, aurora, time, seed;
+uniform float rough, sunI, night, clouds, aurora, time, seed, coolK;
+uniform vec3 coolLow;
 uniform vec3 sh[9];
 uniform sampler2D tNoise;
 #define sat(x) clamp(x, 0.0, 1.0)
@@ -40,7 +41,10 @@ vec3 sky(vec3 d, float r){
   float b = 0.02 + r * 0.75;                       // softening of every edge
   float y = d.y;
   float up = smoothstep(-b, b, y + 0.02);
-  vec3 c = mix(low, mid, smoothstep(-b * 0.6, 0.26 + b, y));
+  // at a low sun only the sunward horizon burns; the opposite one is already in the earth's shadow, which is what keeps shaded walls cool
+  float to = 0.5 + 0.5 * dot(d.xz, sunDir.xz) / max(length(d.xz) * length(sunDir.xz), 1e-4);
+  vec3 lo = mix(low, coolLow, coolK * (1.0 - smoothstep(0.35 - b * 0.3, 1.0 + b * 0.3, to)));
+  vec3 c = mix(lo, mid, smoothstep(-b * 0.6, 0.26 + b, y));
   c = mix(c, top, smoothstep(0.06 - b * 0.5, 0.95 + b * 0.4, y) * 0.96);
   float m = dot(d, sunDir), w = 1.0 / (1.0 + 26.0 * r * r);
   float el = sat(sunDir.y * 3.0);
@@ -101,7 +105,7 @@ export class SkyEnv {
   private last = new Float32Array(40);
   private sig = new Float32Array(40);
   private sh = Array.from({ length: 9 }, () => new THREE.Vector3());
-  private ground = new THREE.Color(); private lamp = new THREE.Color();
+  private ground = new THREE.Color(); private lamp = new THREE.Color(); private lowT = new THREE.Color();
   dirty = true; aurora = 0;
   /** mean downward irradiance on a flat, unoccluded floor from the sky alone (for exposure-aware effects) */
   readonly floorE = new THREE.Color();
@@ -112,26 +116,27 @@ export class SkyEnv {
     t.isPMREMTexture = true; t.name = 'skyEnv';
     U.tEnv.value = t as unknown as THREE.Texture; U.uEnvLod.value = LODS - 1;
     const v = (): THREE.IUniform => ({ value: new THREE.Vector3() }), c = (): THREE.IUniform => ({ value: new THREE.Color() });
-    this.pass = new Pass('sky', FRAG, { fx: v(), fy: v(), fz: v(), top: c(), mid: c(), low: c(), ground: c(), sunCol: c(), sunDir: v(), lamp: c(), rough: { value: 0 }, sunI: { value: 0 }, night: { value: 0 }, clouds: { value: 0 }, aurora: { value: 0 }, time: { value: 0 }, seed: { value: 0 }, sh: { value: this.sh }, tNoise: U.tNoise });
+    this.pass = new Pass('sky', FRAG, { fx: v(), fy: v(), fz: v(), top: c(), mid: c(), low: c(), ground: c(), coolLow: c(), coolK: { value: 0 }, sunCol: c(), sunDir: v(), lamp: c(), rough: { value: 0 }, sunI: { value: 0 }, night: { value: 0 }, clouds: { value: 0 }, aurora: { value: 0 }, time: { value: 0 }, seed: { value: 0 }, sh: { value: this.sh }, tNoise: U.tNoise });
   }
   get texture(): THREE.CubeTexture { return this.rt.texture; }
   /** Rebuild if the air has changed enough. Returns true when it did. */
-  update(r: THREE.WebGLRenderer, a: AirState, time: number): boolean {
+  update(r: THREE.WebGLRenderer, a: AirState, time: number, adapt = 1): boolean {
     const g = this.sig; let i = 0; const put = (c: THREE.Color, k: number): void => { g[i++] = c.r * k; g[i++] = c.g * k; g[i++] = c.b * k; };
     const kSky = a.skyI * SKY_K;
     put(a.skyTop, kSky); put(a.skyMid, kSky); put(a.skyLow, kSky); put(a.bounce, 1); put(a.sunColor, a.sunI * 0.2);
-    g[i++] = a.sunDir.x; g[i++] = a.sunDir.y; g[i++] = a.sunDir.z; g[i++] = a.night; g[i++] = a.clouds; g[i++] = a.aurora; g[i++] = a.aurora > 0 ? time * 0.15 : 0;
+    g[i++] = a.sunDir.x; g[i++] = a.sunDir.y; g[i++] = a.sunDir.z; g[i++] = a.night; g[i++] = adapt; g[i++] = a.clouds; g[i++] = a.aurora; g[i++] = a.aurora > 0 ? (time * 0.05) % 1 : 0;
     let d = 0; for (let k = 0; k < i; k++) d = Math.max(d, Math.abs(g[k] - this.last[k]) / (0.12 + Math.abs(this.last[k])));
     if (!this.dirty && d < 0.012) return false;
     this.dirty = false; this.last.set(g);
     const u = this.pass.u;
     u.top.value.copy(a.skyTop).multiplyScalar(kSky); u.mid.value.copy(a.skyMid).multiplyScalar(kSky); u.low.value.copy(a.skyLow).multiplyScalar(kSky);
     u.sunCol.value.copy(a.sunColor); u.sunI.value = a.sunI; u.sunDir.value.copy(a.sunDir); u.night.value = a.night; u.clouds.value = a.clouds; u.aurora.value = a.aurora; u.time.value = time;
-    this.lamp.copy(a.backTop).lerp(new THREE.Color(1, 0.72, 0.42), 0.6).multiplyScalar(0.55 + 0.5 * a.skyI); u.lamp.value.copy(this.lamp);
+    this.lamp.copy(a.backTop).lerp(WARM, 0.6).multiplyScalar(0.55 + 0.5 * a.skyI); u.lamp.value.copy(this.lamp);
     // what the ground sends back up: albedo × (sun + sky) / PI, partly self-shadowed
     const e = Math.max(0, a.sunDir.y) * a.sunI * 0.6, gr = this.ground;
     gr.setRGB(a.bounce.r * (e * a.sunColor.r + kSky * 3 * a.skyMid.r), a.bounce.g * (e * a.sunColor.g + kSky * 3 * a.skyMid.g), a.bounce.b * (e * a.sunColor.b + kSky * 3 * a.skyMid.b)).multiplyScalar(0.3);
     u.ground.value.copy(gr);
+    u.coolLow.value.setRGB(u.mid.value.r * 0.75 + u.low.value.r * 0.20, u.mid.value.g * 0.75 + u.low.value.g * 0.24, u.mid.value.b * 0.75 + u.low.value.b * 0.29); u.coolK.value = adapt * (1 - ss(0.25, 0.55, a.sunDir.y));
     this.project(a);
     const ac = r.autoClear; r.autoClear = false;
     for (let l = 0; l < LODS; l++) {
@@ -144,12 +149,13 @@ export class SkyEnv {
   /** Integrate a coarse copy of the GLSL sky into cosine-convolved SH, stored as irradiance / PI. */
   private project(a: AirState): void {
     const sh = this.sh; for (const s of sh) s.set(0, 0, 0);
-    const u = this.pass.u, T = u.top.value as THREE.Color, M = u.mid.value as THREE.Color, L = u.low.value as THREE.Color, G = this.ground, S = a.sunDir, el = Math.min(1, Math.max(0, S.y * 3)), hk = a.sunI * (1 - 0.5 * a.night);
+    const u = this.pass.u, T = u.top.value as THREE.Color, M = u.mid.value as THREE.Color, L0 = u.low.value as THREE.Color, CL = u.coolLow.value as THREE.Color, ck = u.coolK.value as number, L = this.lowT, sl = Math.max(1e-4, Math.hypot(a.sunDir.x, a.sunDir.z)), G = this.ground, S = a.sunDir, el = Math.min(1, Math.max(0, S.y * 3)), hk = a.sunI * (1 - 0.5 * a.night);
     const cg = 0.12 * a.clouds, w = (4 * Math.PI) / N_DIR;
     for (let i = 0; i < N_DIR; i++) {
       const x = DIRS[i * 3], y = DIRS[i * 3 + 1], z = DIRS[i * 3 + 2]; let r: number, g: number, b: number;
       if (y < 0) { const k = 0.72 + 0.28 * ss(-1, 0, y); r = G.r * k; g = G.g * k; b = G.b * k; }
       else {
+        L.copy(L0); if (ck > 0) L.lerp(CL, ck * (1 - ss(0.35, 1, 0.5 + (0.5 * (x * S.x + z * S.z)) / (sl * Math.max(1e-4, Math.hypot(x, z))))));
         const m1 = ss(-0.01, 0.28, y), m2 = ss(0.05, 0.95, y) * 0.96, h = Math.pow(Math.max(0, (x * S.x + y * S.y + z * S.z) * 0.5 + 0.5), 8.5) * 0.06 * (1 + 1.6 * (1 - el)) * hk;
         const gl = (cg * (M.r + M.g + M.b)) / 3;
         r = L.r + (M.r - L.r) * m1; r += (T.r - r) * m2; r += h * a.sunColor.r + gl;

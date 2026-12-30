@@ -22,7 +22,7 @@ export const U = {
   uCausticsRect: { value: new THREE.Vector4(0, 0, 1, 1) },
   /** water sim heights (r = water surface y, g = depth, b = foam) over the same rect as caustics; for wet shores */
   tWater: { value: black as THREE.Texture },
-  /** resolved opaque pass, for refraction / soft particles / SSR (valid in REFRACT and FX layers). Mipmapped: textureLod(tOpaque, uv, lod) for frosted looks */
+  /** resolved opaque pass, for refraction / soft particles / SSR (valid in REFRACT and FX layers). Mipmapped on high/ultra: textureLod(tOpaque, uv, lod) for frosted looks, plain image below */
   tOpaque: { value: black as THREE.Texture },
   tOpaqueDepth: { value: white as THREE.Texture },
   uResolution: { value: new THREE.Vector2(1, 1) },

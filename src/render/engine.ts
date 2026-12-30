@@ -50,6 +50,9 @@ export class Engine {
   air!: AirState;
   /** rainfall 0..1 for ripples; null = derive from U.uWetness */
   rain: number | null = null;
+  /** partial chromatic adaptation 0..1: under a low warm sun the picture is balanced part of the way back, shade goes to the sky's blue and haze stops dyeing everything. Fades out with night and a high sun. 0 = raw light */
+  adapt = 1;
+  private readonly wb = new THREE.Color(1, 1, 1); private low = 0;
   /** dynamic resolution: keeps the frame under `targetMs` by scaling the internal resolution 0.6–1 */
   autoScale = false; targetMs = 1000 / 60;
   /** smoothed timings; gpuMs is -1 where timer queries are unavailable */
@@ -68,7 +71,7 @@ export class Engine {
   private gtao: GTAO; private fog: Fog; private bloom = new Bloom(); private bokeh: Dof; private composite: Pass; private develop: Pass; private output: Pass; private dbg: Pass | null = null;
   private lastDt = 0; private frame = 0; private lost = false; private zero = false; private aoValid = false; private fitIn = 1; private nChildren = 0; private contentRoot: THREE.Object3D | null = null;
   private lastPos = new THREE.Vector3(1e9, 0, 0); private lastDir = new THREE.Vector3(); private focusZ = -1; private vp = new THREE.Matrix4(); private v = new THREE.Vector3();
-  private scale = 1; private slow = 0; private fast = 0; private hold = 0; private lastT = 0; private raise = 3; private stalled = false;
+  private scale = 1; private slow = 0; private fast = 0; private hold = 0; private lastT = 0; private raise = 3; private stalled = false; private shadowDirty = true;
   private tq: { ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }; free: WebGLQuery[]; busy: WebGLQuery[] } | null = null;
 
   constructor(readonly container: HTMLElement, public quality: Quality = QUALITY.high, opts: { preserve?: boolean } = {}) {
@@ -78,7 +81,7 @@ export class Engine {
     r.setTransparentSort((a: any, b: any) => (a.object.layers.mask & (1 << LAYER.FX) ? 1 : 0) - (b.object.layers.mask & (1 << LAYER.FX) ? 1 : 0) || a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || b.z - a.z || a.id - b.id);
     container.appendChild(r.domElement);
     const cv = r.domElement; cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
-    cv.addEventListener('webglcontextrestored', () => { this.lost = false; this.sky.dirty = true; this.aoValid = false; this.tq = null; this.initTimer(); for (const f of this.onRestore) f(); });
+    cv.addEventListener('webglcontextrestored', () => { this.lost = false; this.sky.dirty = true; this.shadowDirty = true; this.aoValid = false; this.tq = null; this.initTimer(); for (const f of this.onRestore) f(); });
     this.camera.layers.enable(LAYER.REFRACT); this.camera.layers.enable(LAYER.FX);
     this.sun.castShadow = true; this.scene.add(this.sun, this.sun.target);
     this.lights = new LightPool(this.scene, quality.pointLights);
@@ -102,14 +105,14 @@ export class Engine {
   private applyQuality(): void {
     const q = this.quality;
     Object.assign(SURFACE, { ao: q.ao, ssr: q.ssr, taps: q.shadowTaps, search: Math.max(1, q.shadowSearch), pcss: q.shadowSearch > 0 });
-    this.shadow.setSize(Math.min(q.shadow, this.renderer.capabilities.maxTextureSize));
+    this.shadow.setSize(Math.min(q.shadow, this.renderer.capabilities.maxTextureSize)); this.shadowDirty = true;
     this.gtao.configure(...q.aoTaps); this.shadow.shafts = !!q.volumetrics; if (q.volumetrics) this.fog.configure(q.fogSteps, q.fogDiv); if (q.dof) this.bokeh.configure(q.dofTaps);
     this.composite.def('VOLUMETRIC', q.volumetrics ? 1 : undefined); this.develop.def('FOG_ANALYTIC', q.volumetrics ? undefined : 1); this.develop.def('BLOOM', q.bloom ? 1 : undefined); this.develop.def('CA', q.name === 'low' ? undefined : 1);
     this.rtScene?.dispose(); this.rtOpaque?.dispose();
     const o = { type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace } as const;
     this.rtScene = new THREE.WebGLRenderTarget(4, 4, { ...o, samples: Math.min(q.msaa, this.renderer.capabilities.maxSamples), depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
     this.rtOpaque = new THREE.WebGLRenderTarget(4, 4, { ...o, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
-    this.rtOpaque.texture.generateMipmaps = true; this.rtOpaque.texture.minFilter = THREE.LinearMipmapLinearFilter; // rough reflections and refractions read a blurrier mip
+    this.rtOpaque.texture.generateMipmaps = q.ssr; this.rtOpaque.texture.minFilter = q.ssr ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; // rough reflections and refractions read a blurrier mip
     U.tOpaque.value = this.rtOpaque.texture; U.tOpaqueDepth.value = this.rtOpaque.depthTexture!; this.aoValid = false;
   }
   setAtmosphere(keys: AtmoKey[]): void { this.atmosphere = keys; this.atmos.set(keys); this.keyDay = -1; this.sky.dirty = true; this.fitIn = 1; this.focusZ = -1; this.setDay(this.day); }
@@ -125,6 +128,10 @@ export class Engine {
     U.uDay.value = day; U.uNight.value = a.night; U.uCloud.value = a.clouds; U.uSunSoft.value = 0.042 + 0.05 * a.clouds + 0.03 * a.night;
     U.uSkyTop.value.copy(a.skyTop).multiplyScalar(a.skyI); U.uSkyMid.value.copy(a.skyMid).multiplyScalar(a.skyI); U.uSkyLow.value.copy(a.skyLow).multiplyScalar(a.skyI);
     this.sun.color.copy(a.sunColor); this.sun.intensity = a.sunI;
+    // white balance: what a grey card half in sun, half in sky light would measure, corrected about halfway and only when it is warm
+    const day01 = 1 - sstep(0.25, 0.8, a.night), S = a.sunColor, M = a.skyMid, i = a.sunI * 0.6, j = a.skyI * 1.05, r = S.r * i + M.r * j, g = S.g * i + M.g * j, b = S.b * i + M.b * j;
+    const k = 0.45 * this.adapt * day01 * clamp((r / Math.max(b, 1e-4) - 1.05) / 0.6, 0, 1), wr = Math.max(r, 1e-4) ** -k, wg = Math.max(g, 1e-4) ** -k, wb = Math.max(b, 1e-4) ** -k, n = 1 / (wr * 0.2126 + wg * 0.7152 + wb * 0.0722);
+    this.wb.setRGB(wr * n, wg * n, wb * n); this.low = this.adapt * day01 * (1 - sstep(0.35, 0.75, a.sunDir.y));
   }
 
   /** Tell the engine what the diorama is (plinth included). Optional: otherwise everything opaque in the scene at load time is measured. */
@@ -138,7 +145,7 @@ export class Engine {
       t.applyMatrix4(o.matrixWorld); if (t.isEmpty() || !Number.isFinite(t.min.x) || Math.max(-t.min.x, t.max.x, -t.min.z, t.max.z) > lim || t.min.y < -60) return; b.union(t);
     });
     if (b.isEmpty()) return;
-    this.content.copy(b);
+    this.content.copy(b); this.shadowDirty = true;
     const hx = Math.max(-b.min.x, b.max.x), hz = Math.max(-b.min.z, b.max.z), round = Math.abs(hx - hz) < 0.08 * hx && this.sceneRadius < 1.25 * hx, corner = round ? hx : Math.min(2.5, hx * 0.12);
     this.backdrop.setFootprint(hx, hz, corner, b.min.y - 0.02, -b.min.y > 1 ? -b.min.y : (b.max.y - b.min.y) * 0.5, Math.max(2, b.max.y));
     this.fog.u.uBoxMin.value.set(-hx, Math.max(b.min.y, -5), -hz); this.fog.u.uBoxMax.value.set(hx, Math.max(b.max.y + 3, 14), hz); this.fog.u.uFoot.value.set(hx - 0.6, hz - 0.6, corner, 0);
@@ -192,13 +199,13 @@ export class Engine {
     cam.getWorldDirection(this.v); const cut = this.lastPos.distanceToSquared(U.uCamPos.value) > 25 || this.v.dot(this.lastDir) < 0.965; this.lastPos.copy(U.uCamPos.value); this.lastDir.copy(this.v);
     let fz = this.dof.focusDistance > 0 ? this.dof.focusDistance : this.v.dot(this.focus) - this.v.dot(U.uCamPos.value); fz = clamp(fz, cam.near + 0.5, cam.far * 0.8);
     this.focusZ = cut || this.focusZ < 0 ? fz : damp(this.focusZ, fz, 5, this.lastDt); sh.uZRef.value = this.focusZ;
-    const ap = Math.max(0, this.dof.aperture), band = this.dof.band ?? this.focusZ * 0.30 * clamp((0.32 / Math.max(ap, 0.01)) ** 1.6, 0.04, 1), dof = q.dof && this.dof.enabled && ap > 0.001;
-    sh.uDof.value.set(this.focusZ, ap * 0.105, band, Math.min(0.03, 0.007 + ap * 0.024));
+    const ap = Math.max(0, this.dof.aperture), band = this.dof.band ?? this.focusZ * 0.30 * clamp((0.32 / Math.max(ap, 0.01)) ** 1.1, 0.08, 1), dof = q.dof && this.dof.enabled && ap > 0.001;
+    sh.uDof.value.set(this.focusZ, ap * 0.075 / (1 + 0.5 * ap), band, 0.005 + 0.0145 * Math.min(ap, 1));
     // --- content bounds: measured on the first frames after a level is set
     const nc = this.scene.children.length; if (this.fitIn > 0 || (this.frame < 40 && nc !== this.nChildren)) { this.fitContent(); this.fitIn = 0; } this.nChildren = nc;
     // --- light
-    this.sky.update(r, a, this.time); this.backdrop.sync(a, this.sky);
-    this.shadow.fit(this.content, a.sunDir); r.setRenderTarget(null); this.shadow.render(r, this.scene);
+    this.sky.update(r, a, this.time, this.adapt); this.backdrop.sync(a, this.sky);
+    if (this.frame % q.shadowEvery === 0 || cut || this.shadowDirty) { this.shadowDirty = false; this.shadow.fit(this.content, a.sunDir); r.setRenderTarget(null); this.shadow.render(r, this.scene); }
     const auto = this.scene.matrixWorldAutoUpdate; this.scene.matrixWorldAutoUpdate = false;
     // --- opaque
     const mask = cam.layers.mask; U.uAO.value.x = q.ao && this.aoValid && !cut ? 1 : 0; U.uAO.value.z = this.aoValid && !cut ? 1 : 0;
@@ -212,7 +219,7 @@ export class Engine {
     r.setRenderTarget(this.rtScene); cam.layers.mask = (1 << LAYER.REFRACT) | (1 << LAYER.FX); r.render(this.scene, cam);
     cam.layers.mask = mask; this.scene.matrixWorldAutoUpdate = auto;
     // --- medium, lens, film
-    this.fog.sync(a, this.lights); const depth = this.rtScene.depthTexture!; let src = this.rtScene.texture;
+    this.fog.sync(a, this.lights, this.low); const depth = this.rtScene.depthTexture!; let src = this.rtScene.texture;
     if (q.volumetrics) {
       this.gtao.renderGeo(r, depth); this.fog.render(r);
       const c = this.composite.u; c.t.value = src; c.tDepth.value = depth; c.tFog.value = this.fog.texture; c.tGeo.value = this.gtao.geo.texture; this.composite.render(r, this.rtComp); src = this.rtComp.texture;
@@ -220,7 +227,7 @@ export class Engine {
     const raw = this.debug === 'nofx' || this.debug === 'raw';
     if (dof && !raw) this.bokeh.render(r, src, depth); if (q.bloom) this.bloom.render(r, src);
     const d = this.develop, u = d.u; d.def('DOF', dof && !raw ? 1 : undefined);
-    u.t.value = src; u.tDepth.value = depth; u.tDof.value = this.bokeh.texture; u.tBloom.value = this.bloom.texture; u.uExposure.value = a.exposure * EXPOSURE; u.uSat.value = a.sat; u.uContrast.value = a.contrast; u.uVignette.value = a.vignette; u.uBloom.value = raw ? 0 : clamp(0.055 * a.bloom, 0, 0.4); u.uTint.value.copy(a.tint); u.uLift.value.copy(a.lift);
+    u.t.value = src; u.tDepth.value = depth; u.tDof.value = this.bokeh.texture; u.tBloom.value = this.bloom.texture; u.uExposure.value = a.exposure * EXPOSURE; u.uSat.value = a.sat; u.uContrast.value = a.contrast; u.uVignette.value = a.vignette; u.uBloom.value = raw ? 0 : clamp(0.055 * a.bloom, 0, 0.4); u.uTint.value.copy(a.tint).multiply(this.wb); u.uRoll.value = this.adapt; u.uLift.value.copy(a.lift);
     d.render(r, this.rtLdr);
     const o = this.output.u; o.t.value = this.rtLdr.texture; o.uSharp.value = this.scale < 1 ? 0.15 : 0.08; o.uJit.value.set((this.frame * 23) % 64, (this.frame * 41) % 64); this.output.render(r, null);
     if (this.debug && !raw) this.debugView();
@@ -235,18 +242,21 @@ export class Engine {
     const e = m[this.debug]; if (!e) return; this.dbg.u.mode.value = e[0]; this.dbg.u.t.value = e[1]; this.dbg.render(this.renderer, null);
   }
 
-  /** Compile everything currently in the scene (all layers) and the post chain without stalling. Await it behind the loading screen, then render. */
+  /** Compile everything currently in the scene (all layers) and the post chain without stalling, then draw one frame so uploads are done too. Await it behind the loading screen. */
   async warmup(): Promise<void> {
     if (this.lost) return; const r = this.renderer;
     SURFACE.wet ||= U.uWetness.value > 0.02; SURFACE.water ||= U.uWaterY.value > -999;
     const q = this.quality; for (const p of [...(q.ao || q.volumetrics ? this.gtao.passes() : []), ...(q.volumetrics ? [...this.fog.passes(), this.composite] : []), ...(q.dof ? this.bokeh.passes() : []), ...this.bloom.passes(), this.develop, this.output]) p.compile(r, p === this.output ? null : this.rtComp);
     r.setRenderTarget(this.rtScene); const done = r.compileAsync(this.scene, this.camera); r.setRenderTarget(null); await done;
+    // one hidden frame: shadow programs, buffers and textures reach the GPU now instead of during the fade-in
+    const dt = this.lastDt; this.lastDt ||= 1 / 60; this.render(); this.lastDt = dt;
   }
   /** Remove level content between runs (keeps lights). */
   clearLevel(): void { this.lights.clear(); this.preRender.clear(); this.contentRoot = null; this.fitIn = 1; this.aoValid = false; SURFACE.wet = SURFACE.water = false; U.uWetness.value = 0; U.uWaterY.value = -1000; this.rain = null; }
   dispose(): void { for (const x of [this.sky, this.shadow, this.gtao, this.fog, this.bloom, this.bokeh, this.composite, this.develop, this.output, this.rtScene, this.rtOpaque, this.rtComp, this.rtLdr]) x.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); }
 }
 
+const sstep = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const mc = (a: string, b: string, f: number): string => '#' + new THREE.Color(a).lerp(new THREE.Color(b), f).getHexString();
 const N = (a: number | undefined, b: number | undefined, f: number, d: number): number => lerp(a ?? d, b ?? d, f);
 export function mixAtmo(a: AtmoKey, b: AtmoKey, f: number): AtmoKey {

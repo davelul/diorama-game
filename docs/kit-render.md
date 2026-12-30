@@ -42,6 +42,8 @@ node tools/shot.mjs "lab=render&p=morning" out.png --step 0.1 --size 960x540 --v
 - **Ratio, not brightness.** Day: `sunI` 4–6 with `skyI` about 1. Night: `sunI` 1.3–1.8 with `skyI` 1.1–1.5 and `exposure` 1.2–1.35. If it looks flat, lower `skyI`. If shade is black, raise `skyI`, not `exposure`.
 - **`sunEl` below 15 is mostly shadow** on a dense board. 17–20 already reads as sunset.
 - **`sunAz`** 0 is the camera side, 90 is from the right. 40–75 to either side models forms best. Beyond 120 is backlight: beautiful, harder to read.
+- **Light colours are stronger than they look.** `#ffbe82` as a colour is peach; as a lamp it has 4.5 times more red than blue and paints everything orange. Golden hour lives between `#ffd9b0` and `#ffc48c`.
+- **Golden hour is balanced for you.** Under a low warm sun (day, `sunEl` below about 30) the engine corrects the white balance about halfway, keeps the horizon opposite the sun cool, and lights haze mostly from the sky. So do not cool `grade.tint` to compensate, and do not push `sunColor` further to win the orange back. `engine.adapt = 0` shows the raw light.
 - **`fog.density`** 0.003–0.007 clear, 0.008–0.013 misty, above 0.02 only under water. Keep `fog.h` (falloff height) at 3–6 so mist lies in the hollows and the board stays crisp.
 - **`fog.rays`** is the strength of light shafts, independent of density. A shaft appears where lit air is surrounded by shade: between trees, through windows, arches and broken roofs. Open ground never hazes over. Give it something to pass through.
 - **`night`** switches on lamps, windows, stars. Key it a little before the sky is dark (0.5–0.7 at blue hour).
@@ -76,7 +78,7 @@ Opt out in `mat.userData`, before the first render: `noGlobal` (everything), `no
 `setLayer(obj, LAYER.X)`; put things on exactly one.
 
 - `OPAQUE`: solid, incl. alpha test. The only layer that receives AO, casts and gets reflected.
-- `REFRACT`: water, glass, ice. May sample `U.tOpaque` (linear HDR, mipmapped: `textureLod(tOpaque, uv, 3.0)` is frosted glass) and `U.tOpaqueDepth`.
+- `REFRACT`: water, glass, ice. May sample `U.tOpaque` (linear HDR; mipmapped on high and ultra, so `textureLod(tOpaque, uv, 3.0)` is frosted glass there and clear glass below) and `U.tOpaqueDepth`.
 - `FX`: particles, beams, rings. Drawn last, premultiplied linear HDR, then haze, lens and film on top.
 - `SHADOW`: invisible, only casts. Cheap proxies for dense foliage or refractive objects.
 
@@ -94,13 +96,14 @@ Custom shaders get sun shadow and clouds from `src/render/sunshadow.ts` (`SUN_SH
 | --- | --- |
 | `setAtmosphere(keys)`, `setDay(0..1)` | light; cheap to call every frame |
 | `setQuality(name)` | live, but recompiles shaders: menus only |
-| `await warmup()` | compile everything behind the loading screen |
+| `await warmup()` | compile everything and draw one hidden frame; call it behind the loading screen |
 | `autoScale`, `targetMs` | dynamic resolution 0.6–1 |
 | `stats` | smoothed fps, frame, cpu and (where supported) gpu ms, calls, tris, scale |
 | `rain` | ripple strength 0..1; `null` follows `U.uWetness` |
 | `setContent(root)` | measure this instead of the whole scene; `object.userData.noFit = true` skips an object |
 | `preRender`, `onRestore` | per-frame GPU sims; rebuild GPU state after a lost context |
 | `air`, `night` | interpolated atmosphere, linear colours |
+| `adapt` | golden-hour white balance 0..1, normally left at 1 |
 
 The diorama's bounds are measured once after `setAtmosphere`. They fit the shadow map, the haze volume and the shelf. Things that travel far outside should be `noFit`.
 
@@ -115,7 +118,7 @@ Add `&dbg=` to any page: `ao`, `gi`, `fog`, `shadow`, `depth`, `normal`, `bloom`
 | | low | medium | high | ultra |
 | --- | --- | --- | --- | --- |
 | pixel ratio cap, MSAA | 1, none | 1.25, 2× | 1.5, 4× | 2, 4× |
-| shadow map, filter | 1024, fixed | 2048, soft | 4096, soft | 4096, softest |
+| shadow map, filter | 1024, fixed, every 2nd frame | 2048, soft, every 2nd frame | 4096, soft | 4096, softest |
 | AO and bounce | no | yes | yes | yes |
 | haze | closed form | ¼ res, 16 steps | ½ res, 28 | ½ res, 48 |
 | shafts | no | yes | yes | yes |

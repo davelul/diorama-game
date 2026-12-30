@@ -35,7 +35,7 @@ export class GTAO {
         o = vec4(normalize(cross(dx, dy)), Z(c) - uZRef);
       }`, { tDepth: { value: null }, uProj: shared.uProj, uZRef: shared.uZRef });
     this.pLo = new Pass('colorLo', /* glsl */`uniform sampler2D t; void main(){ vec2 px = 1.0 / vec2(textureSize(t, 0)); vec3 c = vec3(0.0);
-      for (int i = 0; i < 4; i++) { vec3 s = textureLod(t, vUv + (vec2(i & 1, i >> 1) * 2.0 - 1.0) * px, 0.0).rgb; c += s / (1.0 + max(max(s.r, s.g), s.b) * 0.12); } o = vec4(c * 0.25, 1.0); }`, { t: { value: null } });
+      for (int i = 0; i < 4; i++) { vec3 s = textureLod(t, vUv + (vec2(i & 1, i >> 1) * 2.0 - 1.0) * px, 0.0).rgb; if (!(s.r + s.g + s.b < 1e5)) continue; c += s / (1.0 + max(max(s.r, s.g), s.b) * 0.12); } o = vec4(c * 0.25, 1.0); }`, { t: { value: null } });
     this.pAO = new Pass('gtao', /* glsl */`${GLSL_GEO}${GLSL_IGN}
       uniform sampler2D tLo; uniform float uRadius, uPower;
       #define PI 3.14159265

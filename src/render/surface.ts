@@ -82,7 +82,8 @@ ${CLOUD_GLSL}
     vec2 e = smoothstep(vec2(0.0), vec2(0.09), uv) * smoothstep(vec2(0.0), vec2(0.09), 1.0 - uv);
     // cone footprint of the lobe at the hit, read from the mip chain of the last opaque image
     float lod = clamp(log2(max(1.0, rough * t * 0.9 / q.w * uResolution.y)) + 0.6, 0.6, 5.0);
-    return vec4(min(textureLod(tOpaque, uv, lod).rgb, vec3(12.0)), e.x * e.y * smoothstep(26.0, 12.0, t));
+    vec3 col = textureLod(tOpaque, uv, lod).rgb; if (!(col.r + col.g + col.b < 1e5)) return vec4(0.0);   // never let a broken pixel feed back into the next frame
+    return vec4(min(col, vec3(12.0)), e.x * e.y * smoothstep(26.0, 12.0, t));
   }
 #endif
 #ifdef VIT_WET
@@ -101,7 +102,7 @@ ${CLOUD_GLSL}
 
 const ROUGH = /* glsl */`
 {
-  vec3 wn_ = normalize(vWNrm); float shore_ = 0.0, rainW_ = 0.0;
+  vec3 wn_ = vWNrm * inversesqrt(max(dot(vWNrm, vWNrm), 1e-8)); float shore_ = 0.0, rainW_ = 0.0;
   #ifdef VIT_WATER
     vec2 wuv_ = (vWPos.xz - uCausticsRect.xy) / uCausticsRect.zw;
     if (uWaterY > -999.0 && all(greaterThan(wuv_, vec2(0.0))) && all(lessThan(wuv_, vec2(1.0)))) {
@@ -146,10 +147,17 @@ const NORMAL = /* glsl */`
     }
   }
 #endif
+if (!(dot(normal, normal) > 0.5)) { normal = normalize(vViewPosition); nonPerturbedNormal = normal; }   // degenerate geometry normals must not become NaN
 { // specular anti-aliasing (Kaplanyan–Tokuyoshi): widen the lobe by how much the shading normal varies across the pixel
   vec3 dx_ = dFdx(normal), dy_ = dFdy(normal); float va_ = min(0.5 * (dot(dx_, dx_) + dot(dy_, dy_)), 0.16), r2_ = roughnessFactor * roughnessFactor;
   roughnessFactor = sqrt(sqrt(clamp(r2_ * r2_ + va_, 0.0, 1.0)));
 }
+`;
+// a film of water on stone is read by its reflections; at miniature scale the honest 2–4 % disappears, so wet surfaces reflect about three times that
+const WET_F0 = /* glsl */`
+#if defined( STANDARD ) && defined( VIT_WET )
+{ float wf_ = (uWetness > 0.001 ? 0.03 * gWet.x * (1.0 - gWet.z) + 0.085 * gWet.y : 0.0) * (1.0 - material.metalness); material.specularColor += wf_; material.specularColorBlended += wf_; }
+#endif
 `;
 const AFTER_MAPS = /* glsl */`
 #ifdef STANDARD
@@ -160,7 +168,7 @@ const AFTER_MAPS = /* glsl */`
       if (ru_.x > 0.0 && ru_.x < 1.0 && ru_.y > 0.0 && ru_.y < 1.0) {
         vec4 a_ = textureLod(tAO, ru_, 0.0); gAO = mix(1.0, a_.a, uAO.x);
         irradiance *= vitMultiBounce(gAO, diffuseColor.rgb);
-        irradiance += a_.rgb * (PI * uAO.y);
+        if (a_.r + a_.g + a_.b < 1e4) irradiance += a_.rgb * (PI * uAO.y);
       }
     }
   #endif
@@ -236,8 +244,10 @@ export function injectSurface(sh: CoreShader, mat: THREE.Material, pars: string)
   f = f.replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${head}${oPARS}`);
   f = f.replace('#include <normal_fragment_begin>', `${oROUGH}\n#include <normal_fragment_begin>`);
   f = f.replace('#include <clearcoat_normal_fragment_begin>', `${oNORMAL}\n#include <clearcoat_normal_fragment_begin>`);
+  f = f.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${WET_F0}`);
   f = f.replace('#include <lights_fragment_begin>', lightsBegin());
   f = f.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${oMAPS}`);
+  f = f.replace('#include <opaque_fragment>', 'if (!(outgoingLight.r + outgoingLight.g + outgoingLight.b < 1e5)) outgoingLight = diffuseColor.rgb * 0.1;\n#include <opaque_fragment>');
   f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${oLIGHTS}`);
   sh.fragmentShader = f;
 }

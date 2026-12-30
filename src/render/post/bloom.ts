@@ -5,7 +5,7 @@ import { Pass, makeRT } from '../fsq';
 export class Bloom {
   private rts: THREE.WebGLRenderTarget[] = [];
   private down = new Pass('bloomDown', /* glsl */`uniform sampler2D t; uniform float first;
-    vec3 S(vec2 p){ return textureLod(t, vUv + p / vec2(textureSize(t, 0)), 0.0).rgb; }
+    vec3 S(vec2 p){ vec3 c = textureLod(t, vUv + p / vec2(textureSize(t, 0)), 0.0).rgb; return c.r + c.g + c.b < 1e6 ? c : vec3(0.0); }
     vec3 K(vec3 c){ return c / (1.0 + max(c.r, max(c.g, c.b)) * 0.06 * first); }     // tame fireflies on the first step only, so tiny glints do not flicker
     void main(){
       vec3 a = K(S(vec2(-1, -1))) + K(S(vec2(1, -1))) + K(S(vec2(-1, 1))) + K(S(vec2(1, 1)));
