@@ -8,7 +8,7 @@ import { schemaSignature } from './schema';
 import { DICT, canon, readValue, writeValue, type Json } from './value';
 
 /** Bump when behaviour changes without the layouts changing. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 export const SIGNATURE = hashStr(PROTOCOL + schemaSignature() + DICT.join());
 export const MAX_PLAYERS = 4;
 export const MSG = { CTL: 1, SNAP: 2, INPUT: 3 } as const;
@@ -73,14 +73,14 @@ export function cleanCommand(v: unknown, def: LevelDef): Command | null {
 // ---------- guest → host, 30 Hz ----------
 export interface InputEntry { seq: number; in: MoveInput }
 export interface WireCmd { id: number; seq: number; cmd: unknown }
-export interface InputPacket { run: number; ack: number; ms: number; rtt: number; entries: InputEntry[] /* newest first */; cmds: WireCmd[] }
+export interface InputPacket { run: number; ack: number; /** bit i: packet ack-1-i has come as well; for games that ask */ mask: number; ms: number; rtt: number; entries: InputEntry[] /* newest first */; cmds: WireCmd[] }
 export const REDUNDANCY = 15;
 const stick = (v: number): number => { const q = Math.round((v < -1 ? -1 : v > 1 ? 1 : v === v ? v : 0) * 127); return q / 127 + 0; };
 /** What the host will see; the predictor must use exactly this. */
 export const quantInput = (i: MoveInput | undefined): MoveInput => (i ? { mx: stick(i.mx), mz: stick(i.mz), pour: !!i.pour, focus: Number.isInteger(i.focus) && i.focus > 0 ? i.focus : 0 } : { mx: 0, mz: 0, pour: false, focus: 0 });
 const same = (a: MoveInput, b: MoveInput): boolean => a.mx === b.mx && a.mz === b.mz && a.pour === b.pour && a.focus === b.focus;
 export function writeInput(w: BitWriter, p: InputPacket): Uint8Array<ArrayBuffer> {
-  w.reset(); w.bits(MSG.INPUT, 8); w.bits(p.run, 8); w.uv(p.ack); w.bits(p.ms, 32); w.bits(Math.min(1023, Math.round(p.rtt / 2)), 10);
+  w.reset(); w.bits(MSG.INPUT, 8); w.bits(p.run, 8); w.uv(p.ack); w.bit(p.mask !== 0); if (p.mask) w.bits(p.mask, 32); w.bits(p.ms, 32); w.bits(Math.min(1023, Math.round(p.rtt / 2)), 10);
   const n = Math.min(REDUNDANCY, p.entries.length); w.bits(n, 4); if (n) w.uv(p.entries[0].seq);
   for (let k = 0; k < n; k++) {
     const e = p.entries[k]; if (k) { const s = same(e.in, p.entries[k - 1].in); w.bit(s); if (s) continue; }
@@ -91,14 +91,14 @@ export function writeInput(w: BitWriter, p: InputPacket): Uint8Array<ArrayBuffer
 }
 export function readInput(d: Uint8Array): InputPacket {
   const r = new BitReader(d); if (r.bits(8) !== MSG.INPUT) throw new WireError('type');
-  const run = r.bits(8), ack = r.uv(), ms = r.bits(32), rtt = r.bits(10) * 2, n = r.bits(4), top = n ? r.uv() : 0, entries: InputEntry[] = [];
+  const run = r.bits(8), ack = r.uv(), mask = r.bit() ? r.bits(32) : 0, ms = r.bits(32), rtt = r.bits(10) * 2, n = r.bits(4), top = n ? r.uv() : 0, entries: InputEntry[] = [];
   for (let k = 0; k < n; k++) {
     if (top - k < 0) throw new WireError('seq');
     if (k && r.bit()) { entries.push({ seq: top - k, in: entries[k - 1].in }); continue; }
     const mx = Math.max(-1, (r.bits(8) - 128) / 127) + 0, mz = Math.max(-1, (r.bits(8) - 128) / 127) + 0, pour = r.bit(); entries.push({ seq: top - k, in: { mx, mz, pour, focus: r.bit() ? r.uv(0x3fffffff) : 0 } });
   }
   const cn = r.bits(4), cmds: WireCmd[] = []; for (let i = 0; i < cn; i++) cmds.push({ id: r.uv(), seq: r.uv(), cmd: readValue(r) });
-  return { run, ack, ms, rtt, entries, cmds };
+  return { run, ack, mask, ms, rtt, entries, cmds };
 }
 
 // ---------- host → guest ----------

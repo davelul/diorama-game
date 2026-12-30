@@ -5,25 +5,23 @@
 import type { GameState, SimEvent } from '@/sim/types';
 import { TICK } from '@/sim/types';
 import { isCosmetic, newLives, type Frame, type LoggedEvent } from './codec';
+import { Playhead, type Mark } from './playhead';
 import { ANG, TABLES, clone, value, type Layout, type Rec } from './schema';
 import type { Json } from './value';
 
-const TAU = Math.PI * 2, TICK_MS = TICK * 1000;
+const TAU = Math.PI * 2;
 interface Slot { o: Record<string, unknown>; x: Json; tick: number }
-interface Kept { f: Frame; /** host time until which the world stood still on this tick */ end: number }
-/** frames ahead of which we do not guess */
-const MAX_EXTRA = 5;
+interface Kept extends Mark { f: Frame }
 
 export class Timeline {
   readonly lives = newLives();
   /** tick shown (state is "at" this tick, displayed between tick-1 and tick) */
-  tick = -1; alpha = 1; /** current playback delay behind the newest possible, ms */ delay = 100; /** share of snapshots that never arrive, 0..1 */ loss = 0;
+  tick = -1; alpha = 1; private readonly head = new Playhead();
+  /** current playback delay behind the newest possible, ms */ get delay(): number { return this.head.delay; } /** share of snapshots that never arrive, 0..1 */ get loss(): number { return this.head.loss; }
   /** newest frame by sequence */
   latest: Frame | null = null;
   private frames: Kept[] = []; private pool: Map<number, Slot>[] = TABLES.map(() => new Map()); private rootRef: Record<string, Json> = {};
   private events: LoggedEvent[] = []; private seen = new Set<number>(); private evMax = -1; private out: SimEvent[] = [];
-  // clock
-  private mins: { at: number; v: number }[] = []; private late: number[] = []; private p95 = 0; private gap = TICK_MS; private play = -1; private lastNow = -1; private got = 0; private from = 0; private still = false;
   /** called after each tick has been written into `state`, before its events are released */
   onTick: (tick: number) => void = () => {};
   constructor(readonly state: GameState) {
@@ -33,16 +31,10 @@ export class Timeline {
 
   /** `still`: the host is paused, so nothing moves after this frame. */
   push(f: Frame, now: number, still = false): void {
-    // --- when: offset of the two clocks (fastest delivery of the last seconds) and how late the others are
-    const s = now - f.ms, m = this.mins; const k = m[m.length - 1]; if (!k || now - k.at > 500) { m.push({ at: now, v: s }); if (m.length > 10) m.shift(); } else if (s < k.v) k.v = s;
-    this.late.push(s - this.offset); if (this.late.length > 90) this.late.shift(); { const l = [...this.late].sort((a, b) => b - a); this.p95 = l[Math.min(l.length - 1, 4)]; }
-    const p = this.latest; if (p && f.seq > p.seq) { const d = (f.ms - p.ms) / (f.seq - p.seq); if (d > 0) this.gap += (Math.min(d, 100) - this.gap) * 0.1; }
-    this.got++; const span = f.seq - this.from; if (span >= 40 || span < 0) { this.loss += (Math.max(0, 1 - this.got / Math.max(1, span)) - this.loss) * 0.5; this.got = 0; this.from = f.seq; }
-    if (!p || f.seq > p.seq) { this.latest = f; this.still = still; }
-    // --- what
-    let i = this.frames.length; while (i > 0 && this.frames[i - 1].f.tick > f.tick) i--;
-    const q = this.frames[i - 1]; if (q && q.f.tick === f.tick) { if (f.seq > q.f.seq) { q.end = Math.max(q.end, f.ms); const old = q.f; q.f = { ...f, ms: old.ms }; if (f.tick <= this.tick) this.write(this.tick, false); } else q.end = Math.max(q.end, f.ms); }
-    else this.frames.splice(i, 0, { f, end: f.ms });
+    if (this.head.heard(f.seq, f.ms, now, still)) this.latest = f; const sp = f.root.speed, speed = typeof sp === 'number' ? sp : 1;
+    let i = this.frames.length; while (i > 0 && this.frames[i - 1].tick > f.tick) i--;
+    const q = this.frames[i - 1]; if (q && q.tick === f.tick) { q.end = Math.max(q.end, f.ms); if (f.seq > q.f.seq) { q.f = { ...f, ms: q.ms }; q.speed = speed; if (f.tick <= this.tick) this.write(this.tick, false); } }
+    else this.frames.splice(i, 0, { f, tick: f.tick, ms: f.ms, end: f.ms, speed });
   }
   addEvents(list: LoggedEvent[]): void {
     for (const e of list) {
@@ -52,36 +44,21 @@ export class Timeline {
     if (this.seen.size > 6000) for (const i of this.seen) if (i < this.evMax - 5000) this.seen.delete(i);
     if (this.events.length > 1500) this.events = this.events.filter((e) => !isCosmetic(e.ev));
   }
-  private get offset(): number { let v = Infinity; for (const m of this.mins) if (m.v < v) v = m.v; return v; }
   drain(): SimEvent[] { const e = this.out; this.out = []; return e; }
   emit(e: SimEvent): void { this.out.push(e); }
   /** Forget the clock (new connection). The picture stays until new frames arrive. */
-  restart(): void { this.got = 0; this.from = 0; this.loss = 0; this.mins = []; this.late = []; this.p95 = 0; this.play = -1; this.frames = this.frames.slice(-1); this.latest = null; }
+  restart(): void { this.head.restart(); this.frames = this.frames.slice(-1); this.latest = null; }
 
   /** Advance playback to local time `now`. */
   advance(now: number): void {
-    const dt = this.lastNow < 0 ? 0 : now - this.lastNow; this.lastNow = now; if (!this.frames.length || !this.mins.length) return;
-    const want = Math.min(400, this.gap * (this.loss > 0.08 ? 2 : 1) + this.p95 + 10); this.delay += want > this.delay ? Math.min(want - this.delay, dt * 0.25) : Math.max(want - this.delay, -dt * 0.02);
-    const goal = now - this.offset - this.delay;
-    if (this.play < 0 || Math.abs(goal - this.play) > 500) this.play = goal; else { const e = goal - this.play - dt; this.play += dt * (1 + Math.max(-0.1, Math.min(0.1, e / 300))); }
-    const R = this.ticksAt(this.play), k = Math.max(0, Math.ceil(R - 1e-6));
+    const R = this.head.advance(now, this.frames); if (R === null) return; const k = Math.max(0, Math.ceil(R - 1e-6));
     if (k > this.tick) {
       if (this.tick < 0 || k - this.tick > 20) { // joined, or came back from a hidden tab: jump, keep only what matters
         const from = k - 6; this.events = this.events.filter((e) => e.tick >= from || !isCosmetic(e.ev)); this.tick = k; this.write(k, true); this.release(k);
       } else while (this.tick < k) { this.tick++; this.write(this.tick, true); this.release(this.tick); }
     } else this.release(this.tick);
     this.alpha = Math.min(1, Math.max(0, R - (this.tick - 1)));
-    while (this.frames.length > 2 && this.frames[1].f.tick <= this.tick - 1 && this.frames.length > 1) this.frames.shift();
-  }
-  private ticksAt(ms: number): number {
-    const F = this.frames; if (ms <= F[0].f.ms) return F[0].f.tick;
-    for (let i = F.length - 1; i >= 0; i--) {
-      const a = F[i]; if (ms < a.f.ms) continue; if (ms <= a.end) return a.f.tick;
-      const b = F[i + 1]; if (b) return a.f.tick + (b.f.tick - a.f.tick) * Math.min(1, (ms - a.end) / Math.max(1, b.f.ms - a.end));
-      if (this.still || a.end > a.f.ms) return a.f.tick; // it was standing still when last heard of
-      const sp = a.f.root.speed; return a.f.tick + Math.min(MAX_EXTRA, (ms - a.f.ms) / TICK_MS * (typeof sp === 'number' ? sp : 1));
-    }
-    return F[0].f.tick;
+    while (this.frames.length > 2 && this.frames[1].tick <= this.tick - 1 && this.frames.length > 1) this.frames.shift();
   }
   private release(k: number): void { const E = this.events; let n = 0; while (n < E.length && E[n].tick <= k) this.out.push(E[n++].ev); if (n) E.splice(0, n); if (this.out.length > 3000) this.out = this.out.filter((e) => !isCosmetic(e)); }
 

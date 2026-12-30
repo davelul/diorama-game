@@ -5,34 +5,23 @@ import type { LevelDef } from '@/levels/types';
 import { Sim } from '@/sim/sim';
 import { lunges } from '@/sim/move';
 import { EF, TICK, type Command, type GameState, type MoveInput, type Projectile, type RunSetup, type SimEvent } from '@/sim/types';
-import { BitReader, BitWriter, WireError } from './bits';
-import { glide, realClock, type Clock } from './clock';
+import type { BitReader } from './bits';
+import { ClientBase, IDLE, type ClientOptions } from './client-base';
 import { readEvents, readFrame, type Frame } from './codec';
-import type { LobbyError } from './errors';
 import { Predictor, type Pending } from './predict';
-import { REDUNDANCY, quantInput, readHead, writeInput, type WireCmd } from './protocol';
+import { quantInput, type SnapHead } from './protocol';
 import { HEROES, TABLES, value } from './schema';
 import { Timeline } from './timeline';
-import type { Link } from './transport';
-import { NetStatus, type NetSession } from './view';
+import type { NetSession } from './view';
 
-const IDLE: MoveInput = { mx: 0, mz: 0, pour: false, focus: 0 };
-export interface ClientOptions { clock?: Clock; run?: number }
-export class NetClientSession implements NetSession {
-  readonly isHost = false; readonly online = true as const; readonly net = new NetStatus(); readonly state: GameState; readonly timeline: Timeline;
-  /** Opening a menu does not stop the others: a guest's `paused` only makes their own hero stand still. */
-  paused = false;
-  /** incoming payload bytes, corrections etc. for the net graph and tests */
-  readonly stats = { bytes: 0, snaps: 0, bad: 0, error: 0 };
-  readonly predictor: Predictor; readonly localSlots: number[]; readonly run: number;
-  private readonly clock: Clock; private link: Link | null = null; private frames = new Map<number, Frame>(); private newest = 0; private ack = 0; private live = false; private heard = 0; private last: number; private lastSent = 0;
-  private acc = 0; private seq = 0; private used = 0; private low = 1; private lowAt = 0; private input = IDLE; private pending: Pending[] = [];
-  private cmdId = 0; private cmds: WireCmd[] = []; private dashNext = false; private lungeNext: Pending['lunge'] = null; private readonly w = new BitWriter(256); private dead = false;
+export class NetClientSession extends ClientBase<Pending> implements NetSession {
+  readonly online = true as const; readonly state: GameState; readonly timeline: Timeline; readonly predictor: Predictor; readonly localSlots: number[];
+  private frames = new Map<number, Frame>(); private dashNext = false; private lungeNext: Pending['lunge'] = null;
   /** effects shown ahead of the host's word: swallow the echo, and hold the cooldown dial until the host has caught up */
   private echo: { e: 'dash' | 'q' | 'r'; at: number }[] = []; private cast: { q: number; r: number; cmd: number } | null = null; private shots = new Map<number, { gx: number; gz: number; gy: number; tick: number }>();
 
-  constructor(setup: RunSetup, readonly def: LevelDef, readonly slot: number, o: ClientOptions = {}) {
-    this.localSlots = [slot]; this.clock = o.clock ?? realClock; this.run = o.run ?? 1; this.last = this.heard = this.clock.now();
+  constructor(setup: RunSetup, readonly def: LevelDef, slot: number, o: ClientOptions = {}) {
+    super(slot, o); this.localSlots = [slot];
     this.state = new Sim(setup, def).state; this.timeline = new Timeline(this.state); this.timeline.onTick = (k) => this.nudge(k);
     this.predictor = new Predictor(slot, def);
   }
@@ -41,7 +30,7 @@ export class NetClientSession implements NetSession {
   send(slot: number, cmd: Command): void {
     if (slot !== this.slot || cmd.t === 'speed' || cmd.t === 'cheat' || this.cmds.length >= 48) return;
     if ((cmd.t === 'q' || cmd.t === 'r') && (cmd.x === undefined || cmd.z === undefined)) cmd = { ...cmd, ...this.aim() };
-    this.cmds.push({ id: ++this.cmdId, seq: this.seq + 1, cmd });
+    this.command(cmd);
     if (cmd.t === 'dash') this.dashNext = true;
     if (cmd.t === 'q' || cmd.t === 'r') this.foresee(cmd);
   }
@@ -77,40 +66,22 @@ export class NetClientSession implements NetSession {
   private mine = new WeakSet<SimEvent>();
 
   // ---------- receiving ----------
-  setLink(l: Link | null): void { this.link = l; this.heard = this.clock.now(); if (l) { this.ack = 0; this.newest = 0; this.frames.clear(); this.timeline.restart(); } else this.pending.length = 0; }
-  /** Returns false when the packet was malformed. */
-  receive(d: Uint8Array): boolean {
-    if (this.dead) return true; const now = this.clock.now(); let f: Frame;
-    try {
-      const r = new BitReader(d), h = readHead(r); if (h.run !== this.run) return true;
-      this.heard = now; this.stats.bytes += d.length; this.stats.snaps++; if (h.echo) { const rtt = Math.max(0, now - h.echo - h.hold); if (rtt < 10000) this.net.rtt += (rtt - this.net.rtt) * (this.net.rtt ? 0.1 : 1); }
-      if (this.frames.has(h.seq)) return true;
-      const base = h.base ? this.frames.get(h.base) : null; if (base === undefined) { if (h.seq > this.newest + 60) this.ack = 0; return true; } // we no longer hold that baseline; the next ack repairs it
-      f = readFrame(r, base, h.seq, h.tick, h.ms, h.ev, this.timeline.lives); const ev = readEvents(r, h.tick);
-      this.frames.set(h.seq, f); if (this.frames.size > 120) for (const k of this.frames.keys()) if (k < h.seq - 100) this.frames.delete(k);
-      this.timeline.push(f, now, h.paused || !h.live); this.timeline.addEvents(ev);
-      if (h.seq > this.newest) {
-        this.newest = this.ack = h.seq; this.live = h.live; this.used = h.used; this.cmds = this.cmds.filter((c) => c.id > h.cmdAck);
-        if (this.cast && h.cmdAck >= this.cast.cmd) this.cast = null;
-        this.low += (h.low - this.low) * 0.1; this.lowAt = now;
-        this.pending = this.pending.filter((p) => p.seq > h.used); this.predictor.reconcile(f, this.pending, this.state.towers); this.stats.error = Math.max(this.stats.error * 0.98, this.predictor.error);
-        this.net.set({ hostPaused: h.paused });
-      }
-    } catch (e) { if (e instanceof WireError || e instanceof RangeError) { this.stats.bad++; return false; } throw e; }
-    if (now - this.last > 200) { this.last = Math.max(this.last, now - 200); if (now - this.lastSent > 80) this.transmit(now); } // hidden tab: no frames are drawn, but keep acknowledging
-    return true;
+  protected restart(): void { this.frames.clear(); this.timeline.restart(); }
+  protected take(r: BitReader, h: SnapHead, now: number): boolean {
+    if (this.frames.has(h.seq)) return false;
+    const base = h.base ? this.frames.get(h.base) : null; if (base === undefined) { if (h.seq > this.newest + 60) this.ack = 0; return false; } // we no longer hold that baseline; the next ack repairs it
+    const f = readFrame(r, base, h.seq, h.tick, h.ms, h.ev, this.timeline.lives), ev = readEvents(r, h.tick);
+    this.frames.set(h.seq, f); if (this.frames.size > 120) for (const k of this.frames.keys()) if (k < h.seq - 100) this.frames.delete(k);
+    this.timeline.push(f, now, h.paused || !h.live); this.timeline.addEvents(ev); return true;
+  }
+  protected fresh(h: SnapHead): void {
+    this.ack = h.seq; if (this.cast && h.cmdAck >= this.cast.cmd) this.cast = null;
+    this.predictor.reconcile(this.frames.get(h.seq)!, this.pending, this.state.towers); this.stats.error = Math.max(this.stats.error * 0.98, this.predictor.error);
   }
 
   // ---------- every frame ----------
-  /** `dt`: length of this picture in seconds, see `glide`. */
-  update(dt?: number): void {
-    if (this.dead) return; const real = this.clock.now(), now = dt === undefined ? real : glide(this.last, dt * 1000, real), ms = Math.min(250, now - this.last); this.last = now;
-    const linked = !!this.link?.open, quiet = real - this.heard; this.net.set({ phase: !linked ? 'reconnecting' : quiet > 1200 ? 'lagging' : this.live ? 'ok' : 'waiting' });
-    const sp = this.timeline.latest?.root.speed, run = linked && this.live && !this.net.hostPaused && quiet < 1500 ? Math.min(4, typeof sp === 'number' ? Math.max(0, sp) : 1) : 0;
-    // keep about one input waiting at the host: a hair faster when it runs dry, a hair slower when they pile up
-    const trim = real - this.lowAt < 500 ? Math.max(-0.04, Math.min(0.05, (1.2 - this.low) * 0.03)) : 0; this.acc += ms / 1000 * run * (1 + trim);
-    let n = 0; while (this.acc >= TICK) { this.acc -= TICK; this.tick(); n++; }
-    if (n || real - this.lastSent > 100) this.transmit(real);
+  protected get speed(): number { const sp = this.timeline.latest?.root.speed; return typeof sp === 'number' ? sp : 1; }
+  protected draw(ms: number, real: number, now: number): void {
     this.timeline.advance(now);
     const p = this.predictor, h = this.state.heroes[this.slot]; if (!h) return; const o = this.hostHero(this.slot), c = this.cast; if (o) { h.qCd = o.qCd; h.rCharge = o.rCharge; }
     if (c) { if (c.q >= 0) h.qCd = Math.max(0.01, h.qCdMax - (real - c.q) / 1000); if (c.r >= 0) h.rCharge = 0; if (real - Math.max(c.q, c.r) > 2500) this.cast = null; }
@@ -118,13 +89,9 @@ export class NetClientSession implements NetSession {
   }
   /** `show` overwrites the hero in place, so put the host's delayed position back first; the gap is measured against it. */
   private truth: { x: number; z: number } | null = null;
-  private tick(): void {
+  protected tick(): void {
     const e: Pending = { seq: ++this.seq, in: this.paused ? IDLE : this.input, dash: this.dashNext, lunge: this.lungeNext }; this.dashNext = false; this.lungeNext = null; this.pending.push(e); if (this.pending.length > 90) this.pending.shift();
     const d = this.predictor.step(e, this.state.towers); if (d) this.show({ e: 'dash', by: this.slot, ...d });
-  }
-  private transmit(now: number): void {
-    this.lastSent = now; const l = this.link; if (!l?.open) return; const from = Math.max(0, this.pending.length - REDUNDANCY);
-    l.send('fast', writeInput(this.w, { run: this.run, ack: this.ack, ms: Math.max(1, Math.round(now)) >>> 0, rtt: this.net.rtt, entries: this.pending.slice(from).reverse(), cmds: this.cmds }));
   }
   /**
    * Our hero is drawn ahead of the host's picture of it. Arrows it fires must leave the bow we see and still land where the host says,
@@ -140,6 +107,4 @@ export class NetClientSession implements NetSession {
     }
     if (this.shots.size > 80) for (const [id, s] of this.shots) if (s.tick < k - 60) this.shots.delete(id);
   }
-  end(error?: LobbyError): void { if (this.net.phase === 'ended') return; this.dead = true; this.link = null; this.net.error = error; this.net.set({ phase: 'ended' }); }
-  dispose(): void { this.end(); }
 }
