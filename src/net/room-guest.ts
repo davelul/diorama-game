@@ -2,27 +2,27 @@
 import { RELEASE, type Release } from '@/game/release';
 import type { L } from '@/core/i18n';
 import type { LevelDef } from '@/levels/types';
-import { NetClientSession } from './client';
+import type { StageDef } from '@/swarm/stages/types';
 import { every, patient, type Clock } from './clock';
 import { NetError, netAdvice, netErrorText, type LobbyError } from './errors';
+import type { AnySetup, Games, GuestSide, RoomGame } from './game';
 import { cleanProfile, type CleanProfile } from './names';
-import { SIGNATURE, ctl, defHash, int, readCtl, runSetup, text, type Dict } from './protocol';
-import { readCheckpoint } from './revive';
-import type { Legacy } from './room-host';
-import { infoFromWire, notices, rosterFromWire, sameRoster, type NetLaunch, type RoomHooks, type RoomInfo } from './room';
+import { ctl, int, readCtl, text, type Dict } from './protocol';
+import { signature, type Legacy } from './room-host';
+import { FIRST_CHOICE, infoFromWire, notices, rosterFromWire, sameRoster, type Launch, type NetLaunch, type NightLaunch, type RoomHooks, type RoomInfo } from './room';
 import type { Lane, Link, Transport } from './transport';
 
 const HELLO_LIMIT = 10000, RUN_SILENCE = 6000, LOBBY_SILENCE = 20000, LOADING_SILENCE = 60000, GIVE_UP_RUN = 45000, GIVE_UP_LOADING = 90000, GIVE_UP_LOBBY = 25000, GIVE_UP_BUSY = 150000;
 const GREETING_CUT = 'closed during hello';
-interface Run { id: number; level: string; slot: number; session: NetClientSession | null; hash: number; live: boolean; loaded: boolean; go: (() => void)[]; fail: ((e: NetError) => void)[] }
+interface Run { id: number; place: string; slot: number; session: GuestSide | null; hash: number; live: boolean; loaded: boolean; go: (() => void)[]; fail: ((e: NetError) => void)[] }
 
 export class GuestRoom {
   selfId = ''; info: RoomInfo; /** set once the room is lost for good */ error: LobbyError | null = null; /** what helps */ advice: L | undefined;
   /** the host has to go and leaves the room to us */ onHeir: (l: Legacy, from: string) => void = () => {};
   /** the room has moved to another player's machine; we follow by ourselves */ onMoved: (from: string, to: string) => void = () => {};
   private link: Link | null = null; private run: Run | null = null; private heard = 0; private closed = false; private stop: (() => void)[] = []; private retrying = false; private welcome: ((e?: NetError) => void) | null = null;
-  constructor(private readonly clock: Clock, private readonly hooks: RoomHooks, private readonly transport: Transport, readonly code: string, private readonly key: string, private player: CleanProfile, private readonly o: { release?: Release } = {}) {
-    this.info = { code, players: [], levelId: 'cove', difficulty: 'proper', mode: 'campaign', running: false, wave: 0, waves: 0 };
+  constructor(private readonly clock: Clock, private readonly hooks: RoomHooks, private readonly games: Games, private readonly transport: Transport, readonly code: string, private readonly key: string, private player: CleanProfile, private readonly o: { release?: Release } = {}) {
+    this.info = { code, ...FIRST_CHOICE, players: [], running: false, wave: 0, waves: 0 };
   }
   /**
    * `known`: this tab was in the room moments ago, so it exists; the host may just be between two broker connections.
@@ -46,7 +46,7 @@ export class GuestRoom {
     await new Promise<void>((ok, no) => {
       const t = patient(this.clock, HELLO_LIMIT, () => { this.welcome = null; if (this.link === link) this.link = null; link.close(); no(new NetError('timeout', 'no welcome')); });
       this.welcome = (e) => { t(); this.welcome = null; if (e) no(e); else ok(); };
-      link.send('ctl', ctl({ m: 'hello', sig: SIGNATURE, rules: this.release.rules, build: this.release.build, key: this.key, player: this.player, resume: this.run?.session && this.run.loaded ? this.run.id : 0, run: this.run?.id ?? 0 }));
+      link.send('ctl', ctl({ m: 'hello', sig: signature(this.games), rules: this.release.rules, build: this.release.build, key: this.key, player: this.player, resume: this.run?.session && this.run.loaded ? this.run.id : 0, run: this.run?.id ?? 0 }));
     });
   }
   private get release(): Release { return this.o.release ?? RELEASE; }
@@ -65,7 +65,7 @@ export class GuestRoom {
       case 'over': if (this.run && c.run === this.run.id) { this.finish(new NetError('unknown', 'run is over')); this.hooks.over(); } break;
       case 'roster': { const s = this.run?.session; if (!s) { this.roster = c.players; break; } this.applyRoster(c.players); break; }
       case 'bye': { const w = text(c.why, 20) as LobbyError, theirs = text(c.build, 40); this.fail(w in netErrorText ? w : 'unknown', w === 'version' ? (theirs && theirs < this.release.build ? netAdvice.theyOld : netAdvice.guestOld) : undefined); break; }
-      case 'heir': { const l = legacy(c.legacy, this.code); if (l) this.onHeir(l, this.hostName); break; }
+      case 'heir': { const l = legacy(c.legacy, this.code, this.games); if (l) this.onHeir(l, this.hostName); break; }
       case 'moved': this.moving = this.clock.now(); this.onMoved(this.hostName, text(c.to, 40)); break;
     }
   }
@@ -74,17 +74,17 @@ export class GuestRoom {
   private roster: unknown = null;
   private applyRoster(v: unknown): void { const s = this.run?.session; if (!s) return; const a = rosterFromWire(v, this.selfId), was = s.net.players; if (sameRoster(was, a)) return; s.net.players = a; const l = notices(was, a); if (l.length) for (const n of l) s.net.fire(n); else s.net.fire(); }
   private begin(c: Dict): void {
-    const setup = runSetup(c.setup), id = int(c.run, 1, 255, 0), slot = int(c.slot, 0, 3, -1); if (!setup || !id || slot < 0 || slot >= setup.players.length) { this.fail('version'); return; }
+    const game: RoomGame | undefined = this.games[c.game === 'swarm' ? 'swarm' : 'guard'], setup = game?.readSetup(c.setup), id = int(c.run, 1, 255, 0), slot = int(c.slot, 0, 3, -1); if (!game || !setup || !id || slot < 0 || slot >= setup.players.length) { this.fail('version'); return; }
     // the line broke while we were loading, and the host invites us again: carry on, or a slow machine would start over forever
-    const was = this.run; if (was && was.id === id && !was.live && was.level === setup.levelId && was.slot === slot) { if (was.loaded) this.tell({ m: 'loaded', run: id, def: was.hash }); return; }
-    this.finish(new NetError('unknown', 'superseded')); const run: Run = this.run = { id, level: setup.levelId, slot, session: null, hash: 0, live: false, loaded: false, go: [], fail: [] }, room = this; let sent = 0;
-    const l: NetLaunch = {
+    const place = game.place(setup), was = this.run; if (was && was.id === id && !was.live && was.place === place && was.slot === slot) { if (was.loaded) this.tell({ m: 'loaded', run: id, def: was.hash }); return; }
+    this.finish(new NetError('unknown', 'superseded')); const run: Run = this.run = { id, place, slot, session: null, hash: 0, live: false, loaded: false, go: [], fail: [] }, room = this; let sent = 0;
+    const l: Launch<AnySetup, LevelDef | StageDef, GuestSide> = {
       setup, slot, isHost: false, late: c.late === true, get players() { return room.info.players; },
-      createSession: (def: LevelDef) => { if (run.session) return run.session; if (def.id !== setup.levelId) throw new NetError('version', 'wrong level'); run.hash = defHash(def); const s = run.session = new NetClientSession(setup, def, slot, { clock: this.clock, run: id }); if (this.link) s.setLink(this.link); if (this.roster) this.applyRoster(this.roster); return s; },
+      createSession: (def) => { if (run.session) return run.session; if (game.placeOf(def) !== place) throw new NetError('version', 'wrong level'); run.hash = game.hash(def); const s = run.session = game.guest(setup, def, slot, { clock: this.clock, run: id }); if (this.link) s.setLink(this.link); if (this.roster) this.applyRoster(this.roster); return s; },
       progress: (p) => { if (this.run === run && (p - sent >= 0.03 || p >= 1)) { sent = p; this.tell({ m: 'progress', run: id, p: Math.max(0, Math.min(1, p)) }); } },
       ready: () => new Promise<void>((ok, no) => { if (this.run !== run || this.closed) return no(new NetError(this.error ?? 'unknown')); run.loaded = true; run.go.push(ok); run.fail.push(no); this.tell({ m: 'loaded', run: id, def: run.hash }); if (run.live) { ok(); run.go = []; run.fail = []; } }),
     };
-    this.hooks.launch(l);
+    this.hooks.launch(l as unknown as NetLaunch | NightLaunch, game.id);
   }
   private finish(e: NetError): void { const r = this.run; if (!r) return; this.run = null; this.roster = null; const f = r.fail; r.fail = []; r.go = []; for (const x of f) x(e); r.session?.end(e.detail ? undefined : e.code); }
 
@@ -122,8 +122,8 @@ export class GuestRoom {
   close(): void { if (this.closed) return; this.closed = true; for (const s of this.stop) s(); this.tell({ m: 'bye' }); const l = this.link; this.link = null; l?.close(); this.finish(new NetError('unknown', 'left')); }
 }
 /** What the departing host hands over, checked. */
-export function legacy(v: unknown, code: string): Legacy | null {
-  const d = (typeof v === 'object' && v !== null ? v : {}) as Dict, check = readCheckpoint(d.check), run = int(d.run, 1, 255, 0); if (!check || !run || !Array.isArray(d.members)) return null; const n = check.setup.players.length;
+export function legacy(v: unknown, code: string, games: Games): Legacy | null {
+  const d = (typeof v === 'object' && v !== null ? v : {}) as Dict, game = d.game === 'swarm' ? 'swarm' as const : 'guard' as const, check = games[game]?.readCheck(d.check) ?? null, run = int(d.run, 1, 255, 0); if (!check || !run || !Array.isArray(d.members)) return null; const n = check.setup.players.length;
   const members = d.members.slice(0, 8).map((x) => { const m = (x ?? {}) as Dict, player = cleanProfile(m.player); return { id: text(m.id, 24), key: text(m.key, 64), slot: int(m.slot, 0, n - 1, -1), player, color: int(m.color, 0, 3, 0) }; }).filter((m) => /^p\d{1,4}$/.test(m.id) && m.slot >= 0);
-  return members.length ? { code, run, check, members } : null;
+  return members.length ? { code, run, game, check, members } : null;
 }

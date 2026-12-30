@@ -1,8 +1,9 @@
 /** Shared between the two ends of a room. */
 import type { L } from '@/core/i18n';
 import type { LevelDef } from '@/levels/types';
+import { STAGE_IDS } from '@/swarm/types';
 import { TOWER_IDS, type Difficulty, type GameMode, type LevelId, type RunSetup, type TowerId } from '@/sim/types';
-import type { LobbyPlayer } from '@/ui/lobby-api';
+import { FIRST_NIGHT, type GameId, type LobbyPlayer, type NightPick } from '@/ui/lobby-api';
 import type { CleanProfile } from './names';
 import type { Dict } from './protocol';
 import type { StageDef } from '@/swarm/stages/types';
@@ -14,7 +15,16 @@ import type { Legacy } from './room-host';
 
 /** Everybody at the table, one per machine. `id` is the connection's. */
 export interface RoomPlayer extends LobbyPlayer { progress: number; away: boolean; stars: number; towers: TowerId[]; perks: number; cleared: LevelId[] }
-export interface RoomInfo { code: string; players: RoomPlayer[]; levelId: LevelId; difficulty: Difficulty; mode: GameMode; running: boolean; /** while running */ wave: number; waves: number }
+/** what is on the table: the choices for both games, and which of them is played */
+export interface Choice { game: GameId; levelId: LevelId; difficulty: Difficulty; mode: GameMode; night: NightPick }
+export interface RoomInfo extends Choice { code: string; players: RoomPlayer[]; running: boolean; /** while running */ wave: number; waves: number; time?: number; dawn?: number; level?: number }
+export const FIRST_CHOICE: Choice = { game: 'guard', levelId: 'cove', difficulty: 'proper', mode: 'campaign', night: FIRST_NIGHT };
+export function night(v: unknown): NightPick {
+  const d = (typeof v === 'object' && v !== null ? v : {}) as Dict; return { stage: STAGE_IDS.includes(d.stage as NightPick['stage']) ? (d.stage as NightPick['stage']) : 'meadow', night: int(d.night, 1, 10, 1), mode: d.mode === 'endless' || d.mode === 'daily' ? d.mode : 'night', vows: words(d.vows, 12) };
+}
+/** short names of things, e.g. mutators and vows */
+export const words = (v: unknown, most: number): string[] => (Array.isArray(v) ? [...new Set(v.filter((m): m is string => typeof m === 'string').map((m) => m.slice(0, 40)))].slice(0, most) : []);
+export function choice(v: unknown): Choice { const d = (typeof v === 'object' && v !== null ? v : {}) as Dict; return { game: d.game === 'swarm' ? 'swarm' : 'guard', levelId: level(d.levelId), difficulty: difficulty(d.difficulty), mode: mode(d.mode), night: night(d.night) }; }
 /** What one of us has unlocked, all of us can build. */
 export const together = (ps: readonly { towers: readonly TowerId[] }[], base: readonly TowerId[] = []): TowerId[] => TOWER_IDS.filter((t) => base.includes(t) || ps.some((p) => p.towers.includes(t)));
 
@@ -37,7 +47,7 @@ export type NetLaunch = Launch<RunSetup, LevelDef, NetSession>;
 export type NightLaunch = Launch<SwarmSetup, StageDef, SwarmNetSession>;
 export interface RoomHooks {
   changed(): void;
-  launch(l: NetLaunch): void;
+  launch(l: NetLaunch | NightLaunch, game: GameId): void;
   /** the host went back to the lobby; the session is finished but the room lives on */
   over(): void;
   /** something the player should read although nothing is wrong with the room itself */
@@ -45,12 +55,13 @@ export interface RoomHooks {
   /** host: what is needed to raise the run again should this page go away; null when it is decided */
   saved?(l: Legacy | null): void;
 }
-export const infoToWire = (i: RoomInfo): Dict => ({ code: i.code, levelId: i.levelId, difficulty: i.difficulty, mode: i.mode, running: i.running, wave: i.wave, waves: i.waves, players: i.players.map((p) => ({ id: p.id, name: p.name, hero: p.hero, color: p.color, ready: p.ready, isHost: p.isHost, ping: p.ping, progress: Math.round(p.progress * 100), away: p.away, stars: p.stars, towers: p.towers, perks: p.perks, cleared: p.cleared, slot: p.slot ?? -1 })) });
+export const infoToWire = (i: RoomInfo): Dict => ({ code: i.code, game: i.game, levelId: i.levelId, difficulty: i.difficulty, mode: i.mode, night: { ...i.night }, running: i.running, wave: i.wave, waves: i.waves, time: i.time, dawn: i.dawn, level: i.level, players: i.players.map((p) => ({ id: p.id, name: p.name, hero: p.hero, color: p.color, ready: p.ready, isHost: p.isHost, ping: p.ping, progress: Math.round(p.progress * 100), away: p.away, stars: p.stars, towers: p.towers, perks: p.perks, cleared: p.cleared, slot: p.slot ?? -1 })) });
 /** the seat in the run that is on, if any */
 const seat = (v: unknown): number | undefined => { const n = int(v, 0, 3, -1); return n < 0 ? undefined : n; };
 export function infoFromWire(v: unknown): RoomInfo {
   const d = (typeof v === 'object' && v !== null ? v : {}) as Dict, a = Array.isArray(d.players) ? d.players.slice(0, 8) : [];
-  return { code: text(d.code, 5), levelId: level(d.levelId), difficulty: difficulty(d.difficulty), mode: mode(d.mode), running: d.running === true, wave: int(d.wave, 0, 99999, 0), waves: int(d.waves, 0, 99999, 0), players: a.map((x) => { const p = (x ?? {}) as Dict, c = cleanProfile(p); return { id: text(p.id, 24), name: c.name, hero: c.hero, color: Math.max(0, c.color), ready: p.ready === true, isHost: p.isHost === true, ping: num(p.ping, 0, 60000, 0), progress: int(p.progress, 0, 100, 0) / 100, away: p.away === true, stars: c.stars, towers: c.towers, perks: int(p.perks, 0, 200, 0), cleared: c.cleared, slot: seat(p.slot) }; }) };
+  const some = (x: unknown): number | undefined => (typeof x === 'number' && x >= 0 && x < 1e6 ? x : undefined);
+  return { code: text(d.code, 5), ...choice(d), time: some(d.time), dawn: some(d.dawn), level: some(d.level), running: d.running === true, wave: int(d.wave, 0, 99999, 0), waves: int(d.waves, 0, 99999, 0), players: a.map((x) => { const p = (x ?? {}) as Dict, c = cleanProfile(p); return { id: text(p.id, 24), name: c.name, hero: c.hero, color: Math.max(0, c.color), ready: p.ready === true, isHost: p.isHost === true, ping: num(p.ping, 0, 60000, 0), progress: int(p.progress, 0, 100, 0) / 100, away: p.away === true, stars: c.stars, towers: c.towers, perks: int(p.perks, 0, 200, 0), cleared: c.cleared, slot: seat(p.slot) }; }) };
 }
 export const rosterToWire = (r: NetPlayer[]): Dict[] => r.map((p) => ({ id: p.id, name: p.name, slot: p.slot, color: p.color, ping: p.ping, link: p.link, isHost: p.isHost }));
 const LINKS: PlayerLink[] = ['ok', 'lagging', 'loading', 'away'];

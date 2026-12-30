@@ -17,11 +17,11 @@ export function uniqueName(name: string, taken: readonly string[]): string {
   for (let i = 2; ; i++) { const suf = ' ' + i, n = [...name].slice(0, NAME_MAX - suf.length).join('').trimEnd() + suf; if (!has(n)) return n; }
 }
 export const LEVELS: LevelId[] = ['cove', 'mill', 'stave', 'aurora', 'garden', 'temple', 'oasis', 'raincity', 'forge', 'aquarium', 'clouds', 'workshop', 'testbed'];
-export interface CleanProfile { name: string; hero: HeroId; color: number; perks: string[]; /** what they have achieved, for the seat in the lobby and for what the room can build */ stars: number; towers: TowerId[]; cleared: LevelId[] }
+export interface CleanProfile { name: string; hero: HeroId; color: number; perks: string[]; /** what they have achieved, for the seat in the lobby and for what the room can build */ stars: number; towers: TowerId[]; cleared: LevelId[]; /** for Night Swarm, as it came: that game checks it before anybody plays with it */ kit?: unknown }
 const among = <T extends string>(v: unknown, all: readonly T[]): T[] => (Array.isArray(v) ? all.filter((x) => v.includes(x)) : []);
 export function cleanProfile(v: unknown): CleanProfile {
   const p = (typeof v === 'object' && v !== null ? v : {}) as Partial<LobbyProfile>;
   const perks = Array.isArray(p.perks) ? [...new Set(p.perks.filter((x): x is string => typeof x === 'string' && /^[\w:.-]{1,40}$/.test(x)))].slice(0, 100) : [];
   return { name: cleanName(p.name), hero: HERO_IDS.includes(p.hero as HeroId) ? (p.hero as HeroId) : 'linnea', color: Number.isInteger(p.color) && p.color! >= 0 && p.color! < 4 ? p.color! : -1, perks,
-    stars: Number.isInteger(p.stars) && p.stars! >= 0 && p.stars! <= 999 ? p.stars! : 0, towers: among(p.towers, TOWER_IDS), cleared: among(p.cleared, LEVELS) };
+    stars: Number.isInteger(p.stars) && p.stars! >= 0 && p.stars! <= 999 ? p.stars! : 0, towers: among(p.towers, TOWER_IDS), cleared: among(p.cleared, LEVELS), ...(typeof p.kit === 'object' && p.kit !== null ? { kit: p.kit } : {}) };
 }

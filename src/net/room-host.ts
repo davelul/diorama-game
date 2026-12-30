@@ -2,17 +2,18 @@
 import { RELEASE, type Release } from '@/game/release';
 import type { LevelDef } from '@/levels/types';
 import type { Sim } from '@/sim/sim';
-import type { Difficulty, GameMode, LevelId, PlayerSetup, RunSetup } from '@/sim/types';
+import type { Difficulty, GameMode, LevelId, RunSetup } from '@/sim/types';
+import type { GameId, NightPick } from '@/ui/lobby-api';
 import type { SwarmSim } from '@/swarm/sim';
 import type { StageDef } from '@/swarm/stages/types';
 import type { SwarmSetup } from '@/swarm/types';
 import { every, patient, type Clock } from './clock';
 import { NetError, netAdvice, type LobbyError } from './errors';
-import { NetHostSession } from './host';
+import type { AnySetup, Check, Games, HostSide, RoomGame } from './game';
+import type { Seat } from './host-base';
 import { cleanProfile, uniqueName, type CleanProfile } from './names';
-import { MAX_PLAYERS, SIGNATURE, ctl, defHash, difficulty, int, level, mode, num, readCtl, text, type Dict } from './protocol';
-import { capture, revive, type Checkpoint } from './revive';
-import { infoToWire, notices, rosterToWire, sameRoster, together, type NetLaunch, type RoomHooks, type RoomInfo, type RoomPlayer } from './room';
+import { MAX_PLAYERS, ctl, int, num, readCtl, text, type Dict } from './protocol';
+import { FIRST_CHOICE, choice, infoToWire, notices, rosterToWire, sameRoster, type Choice, type Launch, type NetLaunch, type NightLaunch, type RoomHooks, type RoomInfo, type RoomPlayer } from './room';
 import { Bucket, type Lane, type Link, type Listener, type Transport } from './transport';
 import type { NetPlayer } from './view';
 
@@ -20,7 +21,7 @@ interface Member {
   id: string; key: string; link: Link | null; player: CleanProfile; color: number; ready: boolean; ping: number; heard: number; /** how many times we looked in vain for a word from them: time that our own page slept through does not count */ quiet: number; loaded: boolean; progress: number; left: boolean;
   rate: Bucket; fast: Bucket; strikes: number; bye: (() => void) | null;
 }
-interface Run { id: number; setup: RunSetup; slots: Map<string, number>; session: NetHostSession | null; hash: number; hostReady: boolean; live: boolean; go: (() => void)[]; fail: ((e: NetError) => void)[]; timer: (() => void) | null; late: Set<string>; from: Checkpoint | null }
+interface Run { id: number; game: RoomGame; setup: AnySetup; slots: Map<string, number>; session: HostSide | null; hash: number; hostReady: boolean; live: boolean; go: (() => void)[]; fail: ((e: NetError) => void)[]; timer: (() => void) | null; late: Set<string>; from: Check | null }
 const LOBBY_SILENCE = 45000, RUN_SILENCE = 10000, LOADING_SILENCE = 150000, LOAD_LIMIT = 45000, LONG_GONE = 60000, LOBBY_AWAY = 8000, GATHER = 8000;
 
 /** A run that is going on already, to be opened to friends. */
@@ -28,14 +29,16 @@ export interface Going { setup: RunSetup; def: LevelDef; slot: number; sim: Sim;
 /** The same for a night: `setup` and `sim` as LocalSwarmSession has them. */
 export interface GoingNight { setup: SwarmSetup; stage: StageDef; slot: number; sim: SwarmSim; alpha: number; paused: boolean }
 /** What a room needs to rise again under the same code: on the host's own machine after a reload, or on a friend's when the host has to go. */
-export interface Legacy { code: string; /** number of the run that broke off */ run: number; check: Checkpoint; members: { id: string; key: string; slot: number; player: CleanProfile; color: number }[] }
+export interface Legacy { code: string; /** number of the run that broke off */ run: number; game: GameId; check: Check; members: { id: string; key: string; slot: number; player: CleanProfile; color: number }[] }
 
+/** Two pages with the same signature speak the same language, whichever game they play. */
+export const signature = (g: Games): number => Object.values(g).reduce((h, x) => (Math.imul(h, 31) + x!.sig) | 0, 0);
 export class HostRoom {
-  readonly selfId: string; levelId: LevelId = 'cove'; difficulty: Difficulty = 'proper'; mode: GameMode = 'campaign';
-  /** extra RunSetup fields from the app at start time: seed, mutators, unlocked towers */
-  extras: () => Partial<RunSetup> = () => ({});
+  readonly selfId: string; /** what is on the table */ choice: Choice = FIRST_CHOICE;
+  /** what the app adds to the setup when a run starts: seed, mutators, unlocked towers */
+  extras: (g: GameId) => object = () => ({});
   private members: Member[]; private listener!: Listener; private n = 1; private run: Run | null = null; private runs = 0; private banned = new Set<string>(); private visitors = 0; private timers: (() => void)[] = []; private roster: NetPlayer[] = []; private closed = false; private swept = 0; private told = -1e9;
-  constructor(private readonly clock: Clock, private readonly hooks: RoomHooks, player: CleanProfile, private readonly o: { release?: Release; selfId?: string; key?: string } = {}) {
+  constructor(private readonly clock: Clock, private readonly hooks: RoomHooks, private readonly games: Games, player: CleanProfile, private readonly o: { release?: Release; selfId?: string; key?: string } = {}) {
     this.selfId = o.selfId ?? 'p0'; this.members = [this.member(this.selfId, '', null, player)]; this.recolor();
   }
   private get release(): Release { return this.o.release ?? RELEASE; }
@@ -48,7 +51,7 @@ export class HostRoom {
   }
   get code(): string { return this.listener?.code ?? ''; }
   get reachable(): boolean { return this.listener?.reachable ?? false; }
-  get info(): RoomInfo { const s = this.run?.session?.state; return { code: this.code, levelId: this.levelId, difficulty: this.difficulty, mode: this.mode, running: this.run !== null, wave: s?.wave ?? 0, waves: s?.waves ?? 0, players: this.players }; }
+  get info(): RoomInfo { const { key: _, ...p } = this.run ? this.run.game.progress(this.run.session) : { wave: 0, waves: 0, key: 0 }; return { code: this.code, ...this.choice, running: this.run !== null, ...p, players: this.players }; }
   get players(): RoomPlayer[] {
     return this.members.filter((m) => !m.left).map((m): RoomPlayer => { const p = m.player, me = m === this.self; return { id: m.id, name: p.name, hero: p.hero, color: m.color, ready: me || (m.ready && !!m.link), isHost: me, ping: Math.round(m.ping), progress: m.progress, away: !me && (!m.link || (!this.run && this.silent(m, LOBBY_AWAY))), stars: p.stars, towers: p.towers, perks: p.perks.length, cleared: p.cleared, slot: this.run?.slots.get(m.id) }; });
   }
@@ -61,7 +64,8 @@ export class HostRoom {
 
   // ---------- host's own controls ----------
   setPlayer(p: CleanProfile): void { this.self.player = p; this.recolor(); this.changed(); }
-  setLevel(l: LevelId, d: Difficulty, m: GameMode): void { this.levelId = level(l); this.difficulty = difficulty(d); this.mode = mode(m); if (!this.run) for (const x of this.members) x.ready = false; this.changed(); }
+  /** What is played next. Everybody has to be ready anew when it is something else than before. */
+  choose(c: Partial<Choice>): void { const was = JSON.stringify(this.choice); this.choice = choice({ ...this.choice, ...c }); if (JSON.stringify(this.choice) !== was && !this.run) for (const x of this.members) x.ready = false; this.changed(); }
   kick(id: string): void { const m = this.members.find((x) => x.id === id); if (!m || m === this.self) return; if (m.key) this.banned.add(m.key); this.expel(m, 'kicked'); }
   private expel(m: Member, why: LobbyError): void { this.tell(m, { m: 'bye', why, build: this.release.build }); m.link?.close(); m.link = null; this.remove(m); }
   private remove(m: Member): void {
@@ -88,7 +92,7 @@ export class HostRoom {
   }
   private admit(link: Link, h: Dict): Member | LobbyError {
     const mine = this.release, rules = text(h.rules, 40), build = text(h.build, 40), now = this.clock.now(), run = this.run;
-    if (h.sig !== SIGNATURE || (rules !== mine.rules && rules !== 'dev' && mine.rules !== 'dev')) { if (build > mine.build && mine.build !== 'dev' && now - this.told > 5000) { this.told = now; this.hooks.advice?.(netAdvice.hostOld); } return 'version'; }
+    if (h.sig !== signature(this.games) || (rules !== mine.rules && rules !== 'dev' && mine.rules !== 'dev')) { if (build > mine.build && mine.build !== 'dev' && now - this.told > 5000) { this.told = now; this.hooks.advice?.(netAdvice.hostOld); } return 'version'; }
     const key = text(h.key, 64), p = cleanProfile(h.player); if (key.length < 8) return 'unknown'; if (this.banned.has(key)) return 'kicked';
     let m = this.members.find((x) => x !== this.self && x.key === key);
     if (m) { // the same page or the same player again: replace the old connection
@@ -106,15 +110,14 @@ export class HostRoom {
     const past = int(h.run, 1, 255, 0); if (past && !run && !this.waking) this.tell(m, { m: 'over', run: past });   // we lost that run, with the page or before
     this.gathered(); this.changed(); this.publish(); return m;
   }
-  private setupFor(m: Member): PlayerSetup { return { playerId: m.id, name: m.player.name, hero: m.player.hero, color: m.color, perks: m.player.perks }; }
   /** A place on the stage for someone who comes in the middle of a run: a new one, or that of somebody who has left. Their towers can be built from now on. */
   private seat(m: Member, run: Run): boolean {
-    const s = run.session!, p = this.setupFor(m); let slot = s.addPlayer(p);
+    const s = run.session!, p = run.game.seat(m.id, m.player, m.color); let slot = s.addPlayer(p);
     if (slot === null) { // everybody who ever played has a figure on the stage: carry on with that of somebody who has left
       const gone = this.members.find((x) => x.left && run.slots.has(x.id)), at = gone ? run.slots.get(gone.id)! : s.state.heroes.findIndex((h, i) => h.state === 'gone' && ![...run.slots.values()].includes(i)); if (gone) { run.slots.delete(gone.id); this.members = this.members.filter((x) => x !== gone); }
       slot = s.takeOver(gone?.id ?? '', at, p);
     }
-    if (slot === null) return false; const players = [...run.setup.players]; players[slot] = { ...p, hero: s.state.heroes[slot].hero }; run.setup = { ...run.setup, players }; run.slots.set(m.id, slot); run.late.add(m.id); if (run.setup.unlockedTowers) { s.sim.unlock(m.player.towers); run.setup.unlockedTowers = [...s.state.unlocked]; } return true;
+    if (slot === null) return false; const players = [...run.setup.players]; players[slot] = { ...p, hero: s.state.heroes[slot].hero }; run.setup = { ...run.setup, players }; run.slots.set(m.id, slot); run.late.add(m.id); run.game.welcome?.(s, run.setup, m.player); return true;
   }
   private lost(m: Member): void {
     m.link = null;
@@ -144,7 +147,7 @@ export class HostRoom {
   private sweep(): void {
     const now = this.clock.now(), run = this.run, gap = now - this.swept; this.swept = now; if (gap > 20000) this.listener.refresh?.(); // slept: the meeting point has most likely forgotten us
     for (const m of this.members) m.quiet++; if (gap > 3500) this.clock.after(500, () => this.cull()); else this.cull(); // we were frozen or busy loading: their messages are still queued behind us, read those first
-    if (run) { this.save(); for (const m of this.members) { const p = run.session?.peers.get(m.id); if (p?.rtt) m.ping = p.rtt; } this.publish(); const w = run.session?.state.wave ?? 0; if (w !== this.wave) { this.wave = w; this.changed(); } }
+    if (run) { this.save(); for (const m of this.members) { const p = run.session?.peers.get(m.id); if (p?.rtt) m.ping = p.rtt; } this.publish(); const w = run.game.progress(run.session).key; if (w !== this.wave) { this.wave = w; this.changed(); } }
   }
   /** Let go of lines that have been silent for too long. */
   private cull(): void {
@@ -156,41 +159,40 @@ export class HostRoom {
     if (this.run || this.waking) return;
     for (const m of this.members) if (m.link && this.silent(m, LOBBY_AWAY)) { const l = m.link; m.link = null; l.close(); } // asleep or gone: nobody waits for them, and they come in later if they wake up
     this.members = this.members.filter((x) => x === this.self || x.link); this.recolor();
-    const x = this.extras(), slots = new Map<string, number>(), players: PlayerSetup[] = []; for (const m of this.members) { slots.set(m.id, players.length); players.push(this.setupFor(m)); }
-    const setup: RunSetup = { seed: Math.floor(Math.random() * 0x7fffffff), mutators: [], ...x, ...(x.unlockedTowers ? { unlockedTowers: together(this.members.map((m) => m.player), x.unlockedTowers) } : {}), levelId: this.levelId, mode: this.mode, difficulty: this.difficulty, players };
-    this.kickOff(setup, slots, null);
+    const game = this.games[this.choice.game]; if (!game) return; const slots = new Map<string, number>(), seats: Seat[] = []; for (const m of this.members) { slots.set(m.id, seats.length); seats.push(game.seat(m.id, m.player, m.color)); }
+    this.kickOff(game, game.setup(this.choice, seats, this.members.map((m) => m.player), this.extras(game.id)), slots, null);
   }
-  private newRun(setup: RunSetup, slots: Map<string, number>, from: Checkpoint | null): Run { this.runs = this.runs % 255 + 1; this.pendingHash.clear(); this.roster = []; this.wave = 0; this.check = from; return this.run = { id: this.runs, setup, slots, session: null, hash: 0, hostReady: false, live: false, go: [], fail: [], timer: null, late: new Set(), from }; }
-  private kickOff(setup: RunSetup, slots: Map<string, number>, from: Checkpoint | null): void {
-    const run = this.newRun(setup, slots, from); for (const m of this.members) { m.loaded = false; m.progress = 0; m.ready = false; }
-    for (const m of this.members) if (m !== this.self) this.invite(m, run); this.changed(); this.hooks.launch(this.launch(run));
+  private newRun(game: RoomGame, setup: AnySetup, slots: Map<string, number>, from: Check | null): Run { this.runs = this.runs % 255 + 1; this.pendingHash.clear(); this.roster = []; this.wave = 0; this.check = from; return this.run = { id: this.runs, game, setup, slots, session: null, hash: 0, hostReady: false, live: false, go: [], fail: [], timer: null, late: new Set(), from }; }
+  private kickOff(game: RoomGame, setup: AnySetup, slots: Map<string, number>, from: Check | null): void {
+    const run = this.newRun(game, setup, slots, from); for (const m of this.members) { m.loaded = false; m.progress = 0; m.ready = false; }
+    for (const m of this.members) if (m !== this.self) this.invite(m, run); this.changed(); this.hooks.launch(this.launch(run) as unknown as NetLaunch | NightLaunch, game.id);
   }
   /** Open a run that is already going: the same world carries on, and friends come in as latecomers. Nothing is loaded anew here. */
-  adopt(g: Going): NetHostSession {
-    this.levelId = g.setup.levelId; this.difficulty = g.setup.difficulty; this.mode = g.setup.mode; const setup = structuredClone(g.setup); if (setup.unlockedTowers) setup.unlockedTowers = [...g.sim.state.unlocked];
-    const h = g.sim.state.heroes[g.slot], me = this.self; me.player = { ...me.player, name: h.name || me.player.name, hero: h.hero }; me.color = h.color; me.loaded = true; me.progress = 1; h.playerId = this.selfId; h.name = me.player.name; setup.players[g.slot] = { ...this.setupFor(me), perks: setup.players[g.slot].perks };
-    const run = this.newRun(setup, new Map([[this.selfId, g.slot]]), null); run.hostReady = run.live = true; const s = this.openSession(run, g.def, g.sim, g.alpha); s.paused = g.paused; s.begin(); this.changed(); return s;
+  adopt(id: GameId, g: { setup: AnySetup; def: LevelDef | StageDef; slot: number; sim: Sim | SwarmSim; alpha: number; paused: boolean }): HostSide {
+    const game = this.games[id]!; this.choice = choice({ ...this.choice, game: id, ...game.choice(g.setup) }); const setup = structuredClone(g.setup); game.adopt?.(setup, g.sim);
+    const h = g.sim.state.heroes[g.slot], me = this.self; me.player = { ...me.player, name: h.name || me.player.name, hero: h.hero }; me.color = h.color; me.loaded = true; me.progress = 1; h.playerId = this.selfId; h.name = me.player.name; setup.players[g.slot] = { ...setup.players[g.slot], playerId: this.selfId, name: me.player.name, hero: h.hero, color: h.color };
+    const run = this.newRun(game, setup, new Map([[this.selfId, g.slot]]), null); run.hostReady = run.live = true; const s = this.openSession(run, g.def, g.sim, g.alpha); s.paused = g.paused; s.begin(); this.changed(); return s;
   }
   /** A run that broke off when the host's page went away goes on from the beginning of its wave. Everybody who was there finds their place. */
   resume(l: Legacy): void {
-    const c = l.check; this.runs = l.run; this.n = Math.max(this.n, ...l.members.map((m) => (+m.id.slice(1) || 0) + 1)); this.levelId = c.setup.levelId; this.difficulty = c.setup.difficulty; this.mode = c.setup.mode; const slots = new Map<string, number>();
+    const c = l.check; this.runs = l.run; this.n = Math.max(this.n, ...l.members.map((m) => (+m.id.slice(1) || 0) + 1)); const game = this.games[l.game]; if (!game) return; this.choice = choice({ ...this.choice, game: l.game, ...game.choice(c.setup) }); const slots = new Map<string, number>();
     for (const x of l.members) { slots.set(x.id, x.slot); if (x.id === this.selfId) { this.self.player = x.player; this.self.color = x.color; continue; } const m = this.member(x.id, x.key, null, x.player); m.color = x.color; this.members.push(m); }
     // Building a diorama keeps a slow machine too busy to answer the door, so let the friends in first.
-    const go = this.waking = (): void => { if (this.waking !== go || this.closed) return; this.waking = null; this.kickOff(structuredClone(c.setup), slots, c); }; this.clock.after(GATHER, go); this.gathered(); this.changed();
+    const go = this.waking = (): void => { if (this.waking !== go || this.closed) return; this.waking = null; this.kickOff(game, structuredClone(c.setup), slots, c); }; this.clock.after(GATHER, go); this.gathered(); this.changed();
   }
   /** a run that broke off is about to go on */ private waking: (() => void) | null = null;
   private gathered(): void { const go = this.waking; if (go && this.members.every((m) => m === this.self || m.link)) this.clock.after(60, go); }
-  private invite(m: Member, run: Run): void { this.tell(m, { m: 'start', run: run.id, setup: run.setup, slot: run.slots.get(m.id), late: run.late.has(m.id) }); }
-  private openSession(run: Run, def: LevelDef, sim?: Sim, alpha?: number): NetHostSession {
-    const s = run.session = new NetHostSession(structuredClone(run.setup), def, run.slots.get(this.selfId)!, { clock: this.clock, run: run.id, background: typeof document !== 'undefined', sim, alpha }); run.hash = defHash(def); if (run.from) s.state.heroes.forEach((_, i) => { if (![...run.slots.values()].includes(i)) s.away(i); }); s.onDispose = () => { if (this.run === run && !this.closed) this.endRun(); };
+  private invite(m: Member, run: Run): void { this.tell(m, { m: 'start', run: run.id, game: run.game.id, setup: run.setup, slot: run.slots.get(m.id), late: run.late.has(m.id) }); }
+  private openSession(run: Run, def: LevelDef | StageDef, sim?: Sim | SwarmSim, alpha?: number): HostSide {
+    const s = run.session = run.game.host(structuredClone(run.setup), def, run.slots.get(this.selfId)!, { clock: this.clock, run: run.id, background: typeof document !== 'undefined', sim, alpha }); run.hash = run.game.hash(def); if (run.from) s.state.heroes.forEach((_, i) => { if (![...run.slots.values()].includes(i)) s.away(i); }); s.onDispose = () => { if (this.run === run && !this.closed) this.endRun(); };
     for (const m of [...this.members]) if (m !== this.self && !m.left) { if (!run.slots.has(m.id)) { if (this.seat(m, run)) this.invite(m, run); else this.expel(m, 'started'); } else if (m.loaded && m.link) this.connect(m, run, this.pendingHash.get(m.id)); }
     this.publish(); return s;
   }
-  private launch(run: Run): NetLaunch {
+  private launch(run: Run): Launch<AnySetup, LevelDef | StageDef, HostSide> {
     const room = this, alive = (): boolean => this.run === run && !this.closed;
     return {
       setup: run.setup, slot: run.slots.get(this.selfId)!, isHost: true, late: false, get players() { return room.players; },
-      createSession: (def: LevelDef) => run.session ?? this.openSession(run, def, run.from ? revive(run.from, def) : undefined),
+      createSession: (def) => run.session ?? this.openSession(run, def, run.from ? run.game.revive(run.from, def) : undefined),
       progress: (p) => { if (alive()) { this.self.progress = Math.max(0, Math.min(1, p)); this.changed(); } },
       ready: () => new Promise<void>((ok, no) => {
         if (!alive()) return no(new NetError('unknown', 'run is over')); run.hostReady = true; this.self.progress = 1; run.go.push(ok); run.fail.push(no);
@@ -222,12 +224,12 @@ export class HostRoom {
   }
 
   // ---------- going away ----------
-  /** the world as it was in the last calm of this run */ private check: Checkpoint | null = null;
-  private save(): void { const r = this.run, s = r?.session; if (!r?.live || !s) return; const p = s.state.phase; if (p === 'build') { this.check = capture(s.sim, r.setup); this.hooks.saved?.(this.legacy()); } else if (p !== 'wave' && this.check) { this.check = null; this.hooks.saved?.(null); } }
+  /** the world as it was in the last calm of this run */ private check: Check | null = null;
+  private save(): void { const r = this.run, s = r?.session; if (!r?.live || !s) return; const c = r.game.capture(s, r.setup); if (c) { this.check = c; this.hooks.saved?.(this.legacy()); } else if (c === null && this.check) { this.check = null; this.hooks.saved?.(null); } }
   /** Everything somebody needs to carry on, or null when there is nothing to carry on. */
   private legacy(): Legacy | null {
-    const r = this.run, check = this.check; if (!r?.session || !check) return null; const n = check.state.heroes.length;
-    return { code: this.code, run: r.id, check: { setup: { ...check.setup, players: r.setup.players.slice(0, n) }, state: check.state, more: check.more }, members: this.members.filter((m) => !m.left && (r.slots.get(m.id) ?? 9) < n).map((m) => ({ id: m.id, key: m === this.self ? this.o.key ?? '' : m.key, slot: r.slots.get(m.id)!, player: m.player, color: m.color })) };
+    const r = this.run, check = this.check; if (!r?.session || !check) return null; const n = check.setup.players.length;
+    return { code: this.code, run: r.id, game: r.game.id, check: { ...check, setup: { ...check.setup, players: r.setup.players.slice(0, n) } }, members: this.members.filter((m) => !m.left && (r.slots.get(m.id) ?? 9) < n).map((m) => ({ id: m.id, key: m === this.self ? this.o.key ?? '' : m.key, slot: r.slots.get(m.id)!, player: m.player, color: m.color })) };
   }
   /** The host has to go, the others want to play on: hand the room to whoever has been here longest. Returns their name, or null when nobody can take it. Close the room afterwards. */
   bequeath(): string | null {
