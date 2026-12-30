@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '@/core/rng';
 import type { Engine } from '@/render/engine';
 import { U } from '@/render/shared';
-import type { LandField } from '@/kit/terrain/field';
+import * as THREE from 'three';
+import type { LevelDef } from '@/levels/types';
+import { LandField } from '@/kit/terrain/field';
+import { contact } from '@/kit/terrain/contact';
+import { buildTerrainGeometry } from '@/kit/terrain/mesh';
 import { tuft, blossoms, type Shape } from '@/kit/grass/tufts';
 import { meadowUniforms, tread, treadOf } from '@/kit/grass/tread';
 
@@ -29,5 +33,22 @@ describe('meadow', () => {
     const k: Shape = { blades: 5, w: 0.06, lean: [0.3, 0.9], spread: 0.16, heads: 'none', headShare: 0, var: 0.3, crop: false };
     expect(tuft(k, new Rng(1), 2).tris).toBe(15); expect(tuft(k, new Rng(1), 3).tris).toBe(25);
     expect(tuft({ ...k, blades: 4, heads: 'wheat', headShare: 0.75, crop: true }, new Rng(1), 2).tris).toBeLessThan(66); expect(blossoms(3, 0.1, new Rng(1), true).tris).toBeLessThan(70);
+  });
+});
+
+describe('things stand on the ground', () => {
+  const def = { id: 'patch', bounds: { type: 'rect', hx: 8, hz: 8, r: 0 }, paths: [], plots: [], height: () => 0 } as unknown as LevelDef, flat = new LandField(def, () => 0);
+  const post = (x: number, y: number, z: number): THREE.Mesh => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1, 0.8), new THREE.MeshStandardMaterial()); m.position.set(x, y, z); return m; };
+  it('a thing has a dark foot, and only there', () => {
+    const root = new THREE.Group(); root.add(post(0, 0.5, 0)); const sky = contact(flat, root, new Set()), at = (x: number, z: number): number => flat.grid(sky, x, z);
+    expect(at(0.7, 0)).toBeLessThan(0.75); expect(at(0, -0.7)).toBeLessThan(0.75); expect(at(4, 0)).toBeGreaterThan(0.98); expect(at(0.7, 0)).toBeLessThan(at(1.5, 0));
+  });
+  it('what flies, and what says so, leaves none', () => {
+    const root = new THREE.Group(), walker = post(-4, 0.5, 0); walker.userData.noContact = true; root.add(walker, post(4, 4, 0)); const sky = contact(flat, root, new Set());
+    expect(flat.grid(sky, -3.3, 0)).toBeGreaterThan(0.98); expect(flat.grid(sky, 4, 0)).toBeGreaterThan(0.98);
+  });
+  it('the mesh is truer where water ends, for a handful of triangles', () => {
+    const g = (x: number, z: number): number => 0.05 * (x + 0.6 * Math.sin(z * 0.9)), f = new LandField({ ...def, height: g } as LevelDef, g), n = (s?: number): number => buildTerrainGeometry(f, () => 0, 0.25, 0.04, undefined, s).index!.count / 3;
+    expect(n(0)).toBeGreaterThan(n() * 1.1); expect(n(0)).toBeLessThan(64 * 64 * 2);
   });
 });
