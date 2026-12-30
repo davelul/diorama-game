@@ -10,8 +10,9 @@ import { Motes, createWater } from '@/render/water';
 import { damp } from '@/core/math';
 import { InView, cutGround } from '../kit/cull';
 import { seeThrough } from '../kit/see';
+import { Dusk } from '../kit/dusk';
 import { PLACES, POOL, WATER_Y, WIND_DEG, ground, height } from './land';
-import { NIGHT, chill, ember } from './light';
+import { NIGHT, ember } from './light';
 import { Spindrift, laySand } from './sand';
 import { anchor, compass, face, flags, hall, waymark } from './ruin';
 import { skeleton } from './bones';
@@ -37,13 +38,13 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const plants = green(engine, def, rng.fork('green'), T); group.add(plants.group, plants.tall); lap('green');
   const plinth = buildPlinth(engine, def, { strata: [{ tex: 'sand', thick: 0.55, color: '#e3b27c', out: 0.02 }, { tex: 'sandstone', thick: 0.9, color: '#dc9a78', flat: 0.8, out: 0.05 }, { tex: 'sandstone', thick: 0.45, color: '#f2dcba', flat: 0.9, out: -0.04 }, { tex: 'sandstone', thick: 0.8, color: '#ab5d4a', flat: 1, out: 0.06 }, { tex: 'sandstone', flat: 1, color: '#dcab7c', out: 0.08 }], wood: 'walnut', metal: 'brass' }); plinth.group.traverse((o) => { if (o.parent?.name === 'embeds') o.castShadow = false; }); group.add(plinth.group);
   const chart = new Chart(plinth.tableY + 0.02); group.add(chart.group); lap('plinth, chart');
-  const drift = new Spindrift(), walls = new SandWalls(engine); group.add(drift.mesh, walls.mesh); for (const p of fires) group.add(new Motes(engine, { kind: 'embers', count: 14, from: p, jitter: 0.25, vel: [0.1, 1.5, 0.1], spread: 0.35, life: 1.9, size: 0.035, color: '#ffb060' }).object);
+  const drift = new Spindrift(), walls = new SandWalls(engine); group.add(drift.mesh); const dusk = new Dusk(engine).add(group); group.add(walls.mesh); for (const p of fires) group.add(new Motes(engine, { kind: 'embers', count: 14, from: p, jitter: 0.25, vel: [0.1, 1.5, 0.1], spread: 0.35, life: 1.9, size: 0.035, color: '#ffb060' }).object);
   const see = seeThrough(plants.tall, engine); T.settle(group); cutGround(T); const seen = new InView().add(group); lap('all'); console.info('[v] dunes', took.join(' · '));
   let blow = 0.45;
   return {
     group, atmosphere: NIGHT, wind: { dir: WIND_DEG, strength: 0.6, gust: 0.55 },
-    update(dt, t, day, night) { sand.glow.value = ember(day); sand.chill.value = chill(day); walls.update(dt); blow = damp(blow, 0.42 + 0.58 * walls.k, 1.5, dt); drift.power.value = blow; chart.update(night); water.update(dt, t); for (const b of built) b.update(dt, t, night); see.update(); seen.update(engine); },
+    update(dt, t, day, night) { sand.glow.value = ember(day); dusk.update(day); walls.update(dt); blow = damp(blow, 0.42 + 0.58 * walls.k, 1.5, dt); drift.power.value = blow; chart.update(night); water.update(dt, t); for (const b of built) b.update(dt, t, night); see.update(); seen.update(engine); },
     onEvent(e) { if (e.e === 'arena' && e.what === 'sandwall') walls.walk(e.x, e.z, e.dir ?? 0, e.len ?? 46, e.r, e.dur); else if (e.e === 'tell' && e.id <= -9) walls.rise(e.x, e.z, e.dir ?? 0, e.len ?? 46, e.r, e.dur); },
-    dispose() { sand.dispose(); water.dispose(); drift.dispose(); walls.dispose(); chart.dispose(); cloth.dispose(); for (const b of built) b.dispose(); },
+    dispose() { dusk.dispose(); sand.dispose(); water.dispose(); drift.dispose(); walls.dispose(); chart.dispose(); cloth.dispose(); for (const b of built) b.dispose(); },
   };
 };
