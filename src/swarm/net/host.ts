@@ -16,7 +16,7 @@ const isMarginal = (e: SwarmEvent): boolean => e.e === 'hit' || e.e === 'fire' |
 export interface SwarmHostOptions extends BaseOptions { /** a night that is already going */ sim?: SwarmSim }
 export class SwarmHostSession extends HostBase<SwarmCommand, SwarmPlayer> implements SwarmNetSession {
   readonly sim: SwarmSim; readonly watch: Watch; private m: MoveInput = { mx: 0, mz: 0 }; private cmds: SlotCommand[] = []; private ev: SwarmEvent[] = []; readonly tellers = new Map<string, Teller>();
-  constructor(setup: SwarmSetup, readonly stage: StageDef, slot: number, o: SwarmHostOptions = {}) { super(slot, o, LINGER); this.sim = o.sim ?? new SwarmSim(setup, stage); this.watch = new Watch(this.sim.state); }
+  constructor(setup: SwarmSetup, readonly stage: StageDef, slot: number, o: SwarmHostOptions = {}) { super(slot, o, LINGER); this.sim = o.sim ?? new SwarmSim(setup, stage); this.watch = new Watch(this.sim.state, (id) => this.sim.world.byId(id)); }
   get state(): SwarmState { return this.sim.state; }
   setInput(m: MoveInput): void { this.m = { mx: m.mx, mz: m.mz }; }
   send(c: SwarmCommand): void { this.cmds.push({ slot: this.slot, c }); }

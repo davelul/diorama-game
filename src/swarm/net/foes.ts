@@ -3,22 +3,33 @@
  * and is told of those that have come away from where it must believe them to be. The host keeps the same belief per guest (teller.ts) and so knows which these are.
  */
 import { wrapAngle } from '@/core/math';
+import { RUSHES } from '../content/pests';
 import { FF, TICK, type EnemyId, type Foe, type FoeAct } from '../types';
 import type { Io, Place } from './io';
 import { ENEMIES, FOE_ACTS } from './names';
 
 /** `who`: the figure it walks toward, `turn` off the straight way; -1: `turn` is the heading itself. `pace` in units a second. */
-export interface Gait { who: number; turn: number; pace: number }
+export interface Gait { who: number; turn: number; pace: number; /** a rush with a timetable: from world tick `from` to `to` at `fast`, straight on; before and after it stands still. `to` 0 or none: no rush */ from?: number; to?: number; fast?: number }
 /** nearer than this to its goal nobody walks on */ const TOUCH = 0.85;
-/** Moves `o` on by `n` ticks (parts of one, and backwards, as well). Returns the heading. */
-export function stride(o: Place, g: Gait, n: number, goal: Place | undefined): number {
+/** Whoever winds up for one of these has made up their mind: a straight line, so fast (u/s), for so long (s). The rules' own numbers. */
+const LEAPS: Partial<Record<EnemyId, readonly [fast: number, secs: number]>> = RUSHES;
+const HELD = FF.FROZEN | FF.STUNNED | FF.ASLEEP; /** ticks a deed of that many seconds takes in the rules */ export const ticksOf = (secs: number): number => Math.ceil(secs * 30 - 0.01);
+/** Does this pest rush by a timetable, or is it about to? */
+export const isRush = (type: EnemyId, act: FoeAct, flags: number): boolean => !(flags & (HELD | FF.BOSS)) && ((act === 'charge' && !!(flags & FF.CHARGING)) || (act === 'windup' && !!LEAPS[type]));
+/** the timetable, from a word written at world tick `p`: so everybody dives when the rules say so, and not when the news comes */
+export function timetable(g: Gait, w: FoeWord, p: number): void {
+  g.to = 0; if (!isRush(w.type, w.act, w.flags)) return; const end = p - w.ago + ticksOf(w.actD); if (w.act === 'charge') { g.from = p - w.ago; g.to = end; g.fast = w.pace; } else { const [fast, secs] = LEAPS[w.type]!; g.from = end; g.to = end + ticksOf(secs); g.fast = fast; }
+}
+/** Moves `o` on by `n` ticks (parts of one, and backwards, as well) from world tick `at`. Returns the heading. */
+export function stride(o: Place, g: Gait, n: number, goal: Place | undefined, at = 0): number {
+  if (g.to) { const a = g.from!, b = g.to, way = (Math.max(a, Math.min(b, at + n)) - Math.max(a, Math.min(b, at))) * g.fast! * TICK; o.x += Math.sin(g.turn) * way; o.z += Math.cos(g.turn) * way; return g.turn; }
   let a = g.turn, len = g.pace * n * TICK; if (g.who >= 0) { if (!goal) return a; const dx = goal.x - o.x, dz = goal.z - o.z; a += Math.atan2(dx, dz); const d = Math.sqrt(dx * dx + dz * dz) - TOUCH; if (len > d) len = Math.max(0, d); }
   if (len) { o.x += Math.sin(a) * len; o.z += Math.cos(a) * len; } return a;
 }
 const RUSH = FF.CHARGING | FF.CURLED;
 /** How it walks right now. `v`: how fast it has really come forward lately; in a throng less than it would like. */
 export function gait(f: Foe, v: number, heroes: readonly (Place & { state: string })[], out: Gait): Gait {
-  out.who = -1; out.turn = f.dir; out.pace = f.flags & RUSH || f.act ? f.speed : Math.max(0, Math.min(f.speed, v)); if (f.flags & RUSH || f.act === 'dive' || f.act === 'charge') return out;
+  out.who = -1; out.turn = f.dir; if (f.flags & HELD) { out.pace = 0; return out; } /* struck in the middle of a step: the speed is still that of before */ out.pace = f.flags & RUSH || f.act ? f.speed : Math.max(0, Math.min(f.speed, v)); if (f.flags & RUSH || f.act === 'dive' || f.act === 'charge') return out;
   let best = 1.2; for (let i = 0; i < heroes.length; i++) { const h = heroes[i]; if (h.state !== 'alive') continue; const t = wrapAngle(f.dir - Math.atan2(h.x - f.x, h.z - f.z)); if (Math.abs(t) < best) { best = Math.abs(t); out.who = i; out.turn = t; } }
   return out;
 }

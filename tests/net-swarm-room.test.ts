@@ -34,8 +34,8 @@ class World {
 async function party(w: World, names: string[], x: Partial<LobbyProfile>[] = []): Promise<Pc[]> { await swarm.load!(); const pcs = names.map((n) => w.pc(n)), code = await w.wait(pcs[0].lobby.create(P(names[0], x[0]))); for (let i = 1; i < pcs.length; i++) await w.wait(pcs[i].lobby.join(code, P(names[i], x[i]))); pcs[0].lobby.setGame('swarm'); pcs[0].lobby.setNight(NIGHT); await w.run(400); return pcs; }
 const out = async (w: World, pcs: Pc[], ms = 8000): Promise<void> => { pcs[0].lobby.start(); await w.run(ms); for (const p of pcs) expect([p.rejected, p.playing, p.nights]).toEqual(['', true, 1]); };
 const god = (p: Pc): void => p.n!.send({ t: 'cheat', what: 'god' });
-/** once nothing is on its way any more, all tables agree */
-async function agree(w: World, pcs: Pc[]): Promise<void> { const l = w.net.weather.loss; w.net.weather.loss = 0; pcs[0].n!.paused = true; await w.run(2500); const truth = ledger(pcs[0].n!.state); for (const p of pcs.slice(1)) { expect(ledger(p.n!.state)).toEqual(truth); expect(lying(pcs[0].n!.state, p.n!.state, p.n!.slot)).toEqual([]); } pcs[0].n!.paused = false; w.net.weather.loss = l; }
+/** once nothing is on its way any more, all tables agree. Not over open cards: a guest sees its own choice at once, a host who pauses hears of it afterwards */
+async function agree(w: World, pcs: Pc[]): Promise<void> { const l = w.net.weather.loss; w.net.weather.loss = 0; for (let i = 0; i < 200 && pcs.some((p) => p.n!.state.phase !== 'play'); i++) { const c = pcs[0].n!.state.chest, q = pcs[0].n!.state.shop; if (c) pcs[0].n!.send({ t: 'close', seq: c.seq }); if (q) pcs[0].n!.send({ t: 'close', seq: q.seq }); await w.run(100); } pcs[0].n!.paused = true; await w.run(2500); const truth = ledger(pcs[0].n!.state); for (const p of pcs.slice(1)) { expect(ledger(p.n!.state)).toEqual(truth); expect(lying(pcs[0].n!.state, p.n!.state, p.n!.slot)).toEqual([]); } pcs[0].n!.paused = false; w.net.weather.loss = l; }
 
 describe('a room for two games', { timeout: 120000 }, () => {
   it('the host chooses the game, everybody sees it and has to be ready anew', async () => {

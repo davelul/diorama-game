@@ -11,9 +11,9 @@ import type { Json } from '@/net/value';
 import type { SwarmNetSession } from '@/net/view';
 import { newSwarmState } from '../sim';
 import type { StageDef } from '../stages/types';
-import { TICK, type Area, type Foe, type HurtSrc, type MoveInput, type SwarmCommand, type SwarmEvent, type SwarmHero, type SwarmPhase, type SwarmSetup, type SwarmState } from '../types';
+import { FF, TICK, type Area, type Foe, type HurtSrc, type MoveInput, type SwarmCommand, type SwarmEvent, type SwarmHero, type SwarmPhase, type SwarmSetup, type SwarmState } from '../types';
 import { SLOT_BITS, event, type FoeRefs } from './events';
-import { blankWord, foeFix, foeFull, foeNews, isNamed, stride, type FoeWord, type Gait } from './foes';
+import { blankWord, foeFix, foeFull, foeNews, isNamed, stride, timetable, type FoeWord, type Gait } from './foes';
 import { In, type Place } from './io';
 import { SRC_BITS } from './limits';
 import { HERO_STATES, PHASES, SRCS } from './names';
@@ -23,12 +23,12 @@ import { KINDS, type AreaLine, type DropLine, type Ease, type Kind, type Line, t
 
 interface Other { x: number; z: number; dir: number; aim: number; moving: number; dash: boolean; state: SwarmHero['state'] }
 interface Moment extends Mark { p: number; shift: number; phase: SwarmPhase; others: Other[] }
-interface Body { f: Foe; /** newest packet that has told of its place, and of the rest: they overtake each other */ seq: number; news: number; x: number; z: number; /** where it is drawn, minus where it is */ ex: number; ez: number; /** and how fast that changes */ vx: number; vz: number; g: Gait; alt: number; gone: boolean; stale: boolean }
+interface Body { f: Foe; /** newest packet that has told of its place, and of the rest: they overtake each other */ seq: number; news: number; x: number; z: number; /** where it is drawn, minus where it is */ ex: number; ez: number; /** and how fast that changes */ vx: number; vz: number; g: Gait; alt: number; gone: boolean; stale: boolean; /** the rush we have announced ourselves */ cue: number }
 interface Thing { e: { id: number }; /** the line it follows, and the newest one heard of */ l: Line; next: Line; ease: Ease; shown: boolean; gone: boolean; stale: boolean }
 interface Shelf { kind: Kind<{ id: number }, Line>; at: (Thing | undefined)[]; all: Set<Thing>; /** newest packet that has spoken of each number */ last: number[] }
 /** things to be done when the picture gets there */
 class Agenda { private l: { t: number; f: () => void }[] = []; add(t: number, f: () => void): void { let i = this.l.length; while (i > 0 && this.l[i - 1].t > t) i--; this.l.splice(i, 0, { t, f }); } run(t: number): void { let n = 0; while (n < this.l.length && this.l[n].t <= t) n++; if (n) for (const q of this.l.splice(0, n)) q.f(); } clear(): void { this.l = []; } }
-const calm = (): Ease => ({ x: 0, z: 0, h: 0, d: 0 }), JUMP = 6, /** ticks the pests may be ahead of the news */ LEAD = 13, /** per second: how briskly a mistake is walked off */ EASE = 13, FADE = Math.exp(-EASE * TICK);
+const calm = (): Ease => ({ x: 0, z: 0, h: 0, d: 0 }), JUMP = 10, /** ticks the pests may be ahead of the news */ LEAD = 13, /** per second: how briskly a mistake is walked off */ EASE = 13, FADE = Math.exp(-EASE * TICK);
 
 export class SwarmClientSession extends ClientBase<Pending> implements SwarmNetSession, FoeRefs {
   readonly state: SwarmState; alpha = 1; readonly own: OwnFigure; readonly head = new Playhead(); readonly foeStats = { fixes: 0, news: 0, births: 0, jumps: 0 };
@@ -116,17 +116,23 @@ export class SwarmClientSession extends ClientBase<Pending> implements SwarmNetS
   private get F(): number { return this.p + this.lead; }
   private goal(g: Gait): Place | undefined { return g.who < 0 ? undefined : g.who === this.slot && this.own.at ? this.own.at : this.state.heroes[g.who]; }
   private news(b: Body, p: number): void {
-    const f = b.f, w = this.word, now = this.state.time; f.flags = w.flags; b.alt = w.alt; f.scale = w.scale; f.act = w.act; if (w.act) { f.actT = now - Math.max(0, this.F - p + w.ago) * TICK; f.actD = w.actD; } if (isNamed(w.flags)) f.hp = f.maxHp * (w.hp / (w.maxHp || 1)); else f.hp = f.maxHp;
+    const f = b.f, w = this.word, now = this.state.time; f.flags = w.flags; b.alt = w.alt; f.scale = w.scale; f.act = w.act; if (w.act) { f.actT = now - Math.max(0, this.F - p + w.ago) * TICK; f.actD = w.actD; } if (isNamed(w.flags)) f.hp = f.maxHp * (w.hp / (w.maxHp || 1)); else f.hp = f.maxHp; timetable(b.g, w, p); this.pose(b);
+  }
+  /** a rush begins and ends by its timetable, at the time of our own figure: what we see is what we have to be out of the way of */
+  private pose(b: Body): void {
+    const f = b.f, { from = 0, to = 0 } = b.g; if (!to) return; const F = this.F;
+    if (f.act === 'windup' && F >= from) { f.act = 'charge'; f.actT = this.state.time - (F - from) * TICK; f.actD = (to - from) * TICK; f.flags = (f.flags & ~FF.WINDUP) | FF.CHARGING; if (b.cue !== from) { b.cue = from; this.ev.push({ e: 'act', id: f.id, act: 'charge', x: f.x, z: f.z, dur: f.actD }); } }
+    if (f.act === 'charge' && F >= to) { f.act = ''; f.flags &= ~(FF.CHARGING | FF.CURLED); }
   }
   /** It was there at tick `p`. It has walked on since, and is drawn where it was until the difference has been walked off. */
   private place(b: Body, p: number): void {
-    const w = this.word, x = b.x, z = b.z; b.g.who = w.who; b.g.turn = w.turn; b.g.pace = w.pace; b.x = w.x; b.z = w.z; stride(b, b.g, Math.max(-3, Math.min(LEAD + 3, this.F - p)), this.goal(b.g)); b.ex += x - b.x; b.ez += z - b.z; if (b.ex * b.ex + b.ez * b.ez > JUMP * JUMP) { b.ex = b.ez = b.vx = b.vz = 0; b.f.px = b.f.x = b.x; b.f.pz = b.f.z = b.z; this.foeStats.jumps++; }
+    const w = this.word, x = b.x, z = b.z; b.g.who = w.who; b.g.turn = w.turn; b.g.pace = w.pace; b.x = w.x; b.z = w.z; stride(b, b.g, Math.max(-3, Math.min(LEAD + 3, this.F - p)), this.goal(b.g), p); b.ex += x - b.x; b.ez += z - b.z; if (b.ex * b.ex + b.ez * b.ez > JUMP * JUMP) { b.ex = b.ez = b.vx = b.vz = 0; b.f.px = b.f.x = b.x; b.f.pz = b.f.z = b.z; this.foeStats.jumps++; }
   }
   private birth(slot: number, seq: number, p: number): void {
     const w = this.word, was = this.bodies[slot]; if ((this.lives[slot] ?? 0) > seq) return; this.lives[slot] = seq; if (was && was.f.id === w.id) { was.seq = was.news = seq; was.f.type = w.type; was.f.maxHp = w.maxHp; this.news(was, p); this.place(was, p); return; } if (was) this.fell(was, -1, null); this.foeStats.births++;
     for (const b of this.crowd) if (b.stale && b.f.id === w.id) { b.stale = false; b.seq = b.news = seq; this.bodies[slot] = b; b.f.maxHp = w.maxHp; this.news(b, p); this.place(b, p); return; }
     const s = this.state, n = Math.max(0, this.F - p), f: Foe = { id: w.id, type: w.type, x: w.x, z: w.z, px: w.x, pz: w.z, dir: 0, pdir: 0, alt: w.alt, hp: w.hp, maxHp: w.maxHp, scale: w.scale, flags: w.flags, hitT: -9, bornT: s.time - (w.age >= 31 ? 9 : (w.age + n) * TICK), walk: (w.id * 1.7) % 6, speed: w.pace, act: '', actT: 0, actD: 0 };
-    const b: Body = { f, seq, news: seq, x: w.x, z: w.z, ex: 0, ez: 0, vx: 0, vz: 0, g: { who: w.who, turn: w.turn, pace: w.pace }, alt: w.alt, gone: false, stale: false }; f.dir = f.pdir = stride(b, b.g, n, this.goal(b.g)); f.x = f.px = b.x; f.z = f.pz = b.z; this.news(b, p); this.bodies[slot] = b; this.crowd.add(b); s.foes.push(f);
+    const b: Body = { f, seq, news: seq, x: w.x, z: w.z, ex: 0, ez: 0, vx: 0, vz: 0, g: { who: w.who, turn: w.turn, pace: w.pace }, alt: w.alt, gone: false, stale: false, cue: -1 }; timetable(b.g, w, p); f.dir = f.pdir = stride(b, b.g, n, this.goal(b.g), p); f.x = f.px = b.x; f.z = f.pz = b.z; this.news(b, p); this.bodies[slot] = b; this.crowd.add(b); s.foes.push(f);
   }
   private fell(b: Body, by: number, src: HurtSrc | null): void {
     if (b.gone) return; b.gone = true; this.crowd.delete(b); const l = this.state.foes, i = l.indexOf(b.f), f = b.f; if (i >= 0) { l[i] = l[l.length - 1]; l.pop(); } if (src) { f.hp = 0; this.ev.push({ e: 'die', id: f.id, type: f.type, x: f.x, z: f.z, dir: f.dir, scale: f.scale, flags: f.flags, by, src }); }
@@ -134,14 +140,15 @@ export class SwarmClientSession extends ClientBase<Pending> implements SwarmNetS
   private blow(b: Body, src: HurtSrc, dmg: number, n: number, crit: boolean): void { if (b.gone) return; b.f.hitT = this.state.time; this.ev.push({ e: 'hit', id: b.f.id, x: b.f.x, z: b.f.z, dmg, crit, src, n }); }
   private walk(n: number): void {
     for (const b of this.crowd) {
-      const f = b.f, x = b.x, z = b.z, a = stride(b, b.g, n, this.goal(b.g)), sx = (b.vx + EASE * b.ex) * TICK, sz = (b.vz + EASE * b.ez) * TICK; b.vx = (b.vx - EASE * sx) * FADE; b.vz = (b.vz - EASE * sz) * FADE; b.ex = (b.ex + sx) * FADE; b.ez = (b.ez + sz) * FADE; // like a well-damped spring: neither place nor speed ever jumps
-      f.px = f.x; f.pz = f.z; f.pdir = f.dir; f.x = b.x + b.ex; f.z = b.z + b.ez; f.dir = lerpAngle(f.dir, a, b.g.who < 0 && b.g.pace > 6 ? 0.6 : 0.25); f.speed = b.g.pace; f.walk += Math.hypot(b.x - x, b.z - z); f.alt += (b.alt - f.alt) * 0.35;
+      const f = b.f, x = b.x, z = b.z, a = stride(b, b.g, n, this.goal(b.g), this.F - n), sx = (b.vx + EASE * b.ex) * TICK, sz = (b.vz + EASE * b.ez) * TICK; b.vx = (b.vx - EASE * sx) * FADE; b.vz = (b.vz - EASE * sz) * FADE; b.ex = (b.ex + sx) * FADE; b.ez = (b.ez + sz) * FADE; // like a well-damped spring: neither place nor speed ever jumps
+      f.px = f.x; f.pz = f.z; f.pdir = f.dir; f.x = b.x + b.ex; f.z = b.z + b.ez; f.dir = lerpAngle(f.dir, a, b.g.who < 0 && b.g.pace > 6 ? 0.6 : 0.25); f.speed = b.g.to ? (this.F > b.g.from! && this.F < b.g.to ? b.g.fast! : 0) : b.g.pace; this.pose(b); f.walk += Math.hypot(b.x - x, b.z - z); f.alt += (b.alt - f.alt) * 0.35;
     }
   }
 
   // ---------------------------------------------------------------------------------------- the picture
   private tell(e: SwarmEvent, ref: Place): void {
     const s = this.state, o = this.own.shown, mine = 'by' in e && e.by === this.slot && this.own.at !== null;
+    if (e.e === 'act' && e.act === 'charge') { for (const b of this.crowd) if (b.f.id === e.id && b.cue >= 0) { b.cue = -1; return; } } // we have said so already
     if (e.e === 'dash' && mine) { if (this.dashes > 0) { this.dashes--; return; } } else if (e.e === 'tell') e = { ...e, dur: Math.max(0.12, e.dur - this.lead * TICK) }; // until we have to be out of there
     else if (e.e === 'fire') { const w = s.heroes[e.by]?.weapons.find((q) => q.id === (e as { weapon: string }).weapon); if (w) w.cd = w.cdMax; if (mine && Math.hypot(e.x - ref.x, e.z - ref.z) < 2.5) e = { ...e, x: e.x + o.x - ref.x, z: e.z + o.z - ref.z }; }
     else if (e.e === 'phase') s.phase = e.phase === 'draft' && !s.draft && !s.shop ? s.phase : e.phase; this.ev.push(e);

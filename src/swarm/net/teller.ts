@@ -6,7 +6,7 @@ import { BitWriter } from '@/net/bits';
 import { MAX_FOES_SEEN, SRC_BITS } from './limits';
 import type { SwarmEvent } from '../types';
 import { SLOT_BITS, event, isCarried, isLight, type FoeRefs } from './events';
-import { blankWord, foeFix, foeFull, foeNews, gait, stride, type FoeWord, type Gait } from './foes';
+import { blankWord, foeFix, foeFull, foeNews, gait, isRush, stride, ticksOf, timetable, type FoeWord, type Gait } from './foes';
 import { Out, type Place } from './io';
 import { HERO_STATES, PHASES, SRCS } from './names';
 import { PAPERS, type PaperName } from './papers';
@@ -18,7 +18,7 @@ interface Rec<T extends Track> { t: T; n: number; /** newest version sent, and n
 interface FoeRec extends Rec<FoeTrack>, Place { g: Gait; at: number; bump: number }
 interface Item { k: number; e: SwarmEvent; n: number; fly: boolean; done: boolean }
 interface Blow { id: number; src: number; dmg: number; n: number; crit: boolean }
-interface Sent { at: number; lines: { r: Rec<Track>; ver: number; full: boolean; end: boolean }[]; fixes: FoeRec[]; papers: [PaperName, number][]; items: Item[] }
+interface Sent { at: number; /** world tick */ p: number; lines: { r: Rec<Track>; ver: number; full: boolean; end: boolean }[]; fixes: FoeRec[]; papers: [PaperName, number][]; items: Item[] }
 /** Numbers for things, handed out anew only after the guest is known to have let go of them. */
 class Slots { private free: number[] = []; private top = 0; constructor(private readonly most: number) {} take(): number { return this.free.length > 24 || this.top >= this.most ? this.free.shift() ?? -1 : this.top++; } back(n: number): void { this.free.push(n); } }
 
@@ -38,7 +38,7 @@ export class Teller implements FoeRefs {
   /** once per step of the rules: what happened, and where this guest must believe everybody to be by now */
   follow(moved: boolean): void {
     const v = this.v, k = v.s.tick; v.tables.forEach((t, i) => { for (const q of t.fresh) this.things[i].recs.push(this.rec(q)); }); for (const t of v.freshFoes) this.meet(t);
-    if (moved) for (const r of this.foes) if (r.told >= 0) stride(r, r.g, 1, v.s.heroes[r.g.who]);
+    if (moved) for (const r of this.foes) if (r.told >= 0) stride(r, r.g, 1, v.s.heroes[r.g.who], v.p - 1);
     const me = v.s.heroes[this.slot]; for (const e of v.events) {
       if (e.e === 'hit') { if (!me || Math.abs(e.x - me.x) > EARSHOT || Math.abs(e.z - me.z) > EARSHOT) continue; const src = Math.max(0, SRCS.indexOf(e.src)), q = this.blows.get(e.id * 64 + src); if (q) { q.dmg += e.dmg; q.n += e.n; q.crit ||= e.crit; } else this.blows.set(e.id * 64 + src, { id: e.id, src, dmg: e.dmg, n: e.n, crit: e.crit }); continue; }
       if (isCarried(e)) continue; const i: Item = { k, e, n: 0, fly: false, done: false }; if (isLight(e)) { if (this.light.length < 60) this.light.push(i); } else { i.n = ++this.count; this.queue.push(i); if (this.queue.length > 1500) this.queue.splice(0, 500); }
@@ -56,7 +56,7 @@ export class Teller implements FoeRefs {
   }
   private lost(p: Sent): void {
     for (const { r, ver, full, end } of p.lines) if (end) r.leaving = false; else if (full && !r.known) r.told = -1; else if (r.told === ver) r.told = r.sure;
-    for (const r of p.fixes) r.bump += 0.35; for (const [name, ver] of p.papers) { const q = this.papers[name]; if (q.told === ver) q.told = q.sure; } for (const i of p.items) i.fly = false;
+    for (const r of p.fixes) if (r.at === p.p) r.bump = 1; /* unless it has been put right since: the guest still believes what it did before, and walks it further astray every tick */ for (const [name, ver] of p.papers) { const q = this.papers[name]; if (q.told === ver) q.told = q.sure; } for (const i of p.items) i.fly = false;
   }
   /** the guest has let go of it: its number is free */
   private release(r: Rec<Track>): void {
@@ -69,7 +69,7 @@ export class Teller implements FoeRefs {
   tell(now: number, head: (w: BitWriter, seq: number) => void, send: (d: Uint8Array<ArrayBuffer>) => void): void {
     this.tokens = Math.min(BURST, this.tokens + Math.max(0, now - this.last) / 1000 * this.rate); if (now - this.last > 20) this.rate = this.loss > 0.12 ? Math.max(12000, this.rate * 0.995) : Math.min(RATE, this.rate + 80); this.last = now;
     for (let i = 0, more = true; i < 3 && more; i++) {
-      if (i && this.tokens < 1200) return; const seq = ++this.seq, p: Sent = { at: now, lines: [], fixes: [], papers: [], items: [] }; this.w.reset(); head(this.w, seq); more = this.body(p, Math.max(300, Math.min(PACKET, this.tokens)) * 8); const d = this.w.finish(); this.tokens -= d.length; this.sent.set(seq, p); send(d);
+      if (i && this.tokens < 1200) return; const seq = ++this.seq, p: Sent = { at: now, p: this.v.p, lines: [], fixes: [], papers: [], items: [] }; this.w.reset(); head(this.w, seq); more = this.body(p, Math.max(300, Math.min(PACKET, this.tokens)) * 8); const d = this.w.finish(); this.tokens -= d.length; this.sent.set(seq, p); send(d);
       if (this.sent.size > 400) { const [k, o] = this.sent.entries().next().value!; this.sent.delete(k); this.lost(o); }
     }
   }
@@ -96,8 +96,8 @@ export class Teller implements FoeRefs {
     for (let i = seen.length - 1; i >= 0; i--) { const r = seen[i]; if (r.t.gone < 0 || r.leaving) continue; if (!r.sent) { this.release(r); continue; } io.bit(true); io.n(r.n, SLOT_BITS); io.n(now - r.t.gone, 5); if (io.bit(r.t.src !== null)) { io.n(r.t.by + 1, 3); io.n(Math.max(0, SRCS.indexOf(r.t.src!)), SRC_BITS); } r.leaving = true; p.lines.push({ r, ver: 0, full: false, end: true }); } io.bit(false);
     // ---- pests that have changed, then those that are not where the guest must believe them to be
     for (const r of seen) { if (!r.known || r.t.gone >= 0 || r.told === r.t.ver) continue; if (io.size > most) { more = true; break; } io.bit(true); io.n(r.n, SLOT_BITS); this.describe(r.t); foeNews(io, this.word); this.believe(r, p, false); } io.bit(false);
-    const off: { r: FoeRec; k: number }[] = []; for (const r of seen) { if (!r.known || r.told < 0 || r.t.gone >= 0 || r.at === now) continue; const k = this.wrong(r, at, now); if (k >= 0.4) off.push({ r, k }); } off.sort((a, b) => b.k - a.k);
-    for (const { r, k } of off) { if (io.size > most - 50 || (k < 1 && io.size > EASY * 8)) break; io.bit(true); io.n(r.n, SLOT_BITS); this.describe(r.t); foeFix(io, this.word); this.trust(r); p.fixes.push(r); } io.bit(false); return more;
+    const off: { r: FoeRec; k: number }[] = []; for (const r of seen) { if (!r.known || r.told !== r.t.ver || r.t.gone >= 0 || (r.at === now && !r.bump)) continue; const k = this.wrong(r, at, now); if (k >= 0.4) off.push({ r, k }); } off.sort((a, b) => b.k - a.k);
+    for (const { r, k } of off) { if (k < 1 && io.size > EASY * 8) break; if (io.size > most - 50) { more = true; break; } io.bit(true); io.n(r.n, SLOT_BITS); this.describe(r.t); foeFix(io, this.word); this.trust(r); p.fixes.push(r); } io.bit(false); return more;
   }
   private table(p: Sent, i: number, most: number): boolean {
     const io = this.out, t = this.v.tables[i], { kind } = t, me = this.v.s.heroes[this.slot], now = this.v.p, { recs, slots } = this.things[i]; let more = false; const near = kind.key === 'drops' ? 60 : FAR;
@@ -112,12 +112,17 @@ export class Teller implements FoeRefs {
   }
 
   // ---------------------------------------------------------------------------------------- pests
-  private describe(t: FoeTrack): void { const f = t.f, w: FoeWord = this.word, p = this.v.p; gait(f, t.v, this.v.s.heroes, this.g); w.id = t.id; w.type = f.type; w.age = Math.min(31, Math.round((this.v.s.time - f.bornT) * 30)); w.x = f.x + t.sx; w.z = f.z + t.sz; w.who = this.g.who; w.turn = this.g.turn; w.pace = this.g.pace; w.scale = f.scale; w.flags = f.flags; w.alt = f.alt; w.act = f.act; w.ago = p - t.actAt; w.actD = f.actD; w.hp = f.hp; w.maxHp = f.maxHp; }
+  /** how it walks now, into `this.g`. Of a rush the rules know more than can be seen. Returns the ticks it still goes on, or -1. */
+  private bearing(t: FoeTrack): number {
+    const f = t.f; gait(f, t.v, this.v.s.heroes, this.g); const m = isRush(f.type, f.act, f.flags) ? this.v.insides(f.id) : null; if (!m) return -1;
+    this.g.who = -1; this.g.turn = Math.atan2(m.fx, m.fz); this.g.pace = f.act === 'charge' ? m.a * (m.slowT > 0 ? m.slowK : 1) : 0; return ticksOf(Math.max(0, m.t));
+  }
+  private describe(t: FoeTrack): void { const f = t.f, w: FoeWord = this.word, p = this.v.p, left = this.bearing(t); w.id = t.id; w.type = f.type; w.age = Math.min(31, Math.round((this.v.s.time - f.bornT) * 30)); w.x = f.x + t.sx; w.z = f.z + t.sz; w.who = this.g.who; w.turn = this.g.turn; w.pace = this.g.pace; w.scale = f.scale; w.flags = f.flags; w.alt = f.alt; w.act = f.act; w.ago = left < 0 ? p - t.actAt : Math.max(0, ticksOf(f.actD) - left); w.actD = f.actD; w.hp = f.hp; w.maxHp = f.maxHp; }
   /** the guest will take it as it was written, rounding and all */
   private trust(r: FoeRec): void { const w = this.word; r.x = w.x; r.z = w.z; r.g.who = w.who; r.g.turn = w.turn; r.g.pace = w.pace; r.at = this.v.p; r.bump = 0; }
-  private believe(r: FoeRec, p: Sent, full: boolean): void { this.trust(r); r.told = r.t.ver; r.sent = true; p.lines.push({ r, ver: r.t.ver, full, end: false }); }
+  private believe(r: FoeRec, p: Sent, full: boolean): void { this.trust(r); timetable(r.g, this.word, this.v.p); r.told = r.t.ver; r.sent = true; p.lines.push({ r, ver: r.t.ver, full, end: false }); }
   /** The larger the more it is worth a word; from 1 on it cannot wait. Near ones are held to a few centimetres, those at the edge of the picture to half a unit. */
   private wrong(r: FoeRec, me: Place, now: number): number {
-    const t = r.t, f = t.f, d = Math.hypot(f.x - me.x, f.z - me.z), rush = f.act !== '' || t.flags & 2; gait(f, t.v, this.v.s.heroes, this.g); const off = Math.hypot(r.x - f.x - t.sx, r.z - f.z - t.sz) + Math.abs(this.g.pace - r.g.pace) * 0.12 + r.bump, tol = (0.1 + Math.max(0, d - 6) * 0.018) * (rush ? 0.5 : 1); return off / tol + (now - r.at) / (d < 24 ? 45 : 90);
+    const t = r.t, f = t.f, d = Math.hypot(f.x - me.x, f.z - me.z), rush = f.act !== '' || t.flags & 2; this.bearing(t); const off = Math.hypot(r.x - f.x - t.sx, r.z - f.z - t.sz) + Math.abs(this.g.pace - r.g.pace) * 0.12, tol = (0.1 + Math.max(0, d - 6) * 0.018) * (rush ? 0.5 : 1); return off / tol + r.bump + (now - r.at) / (d < 24 ? 45 : 90);
   }
 }

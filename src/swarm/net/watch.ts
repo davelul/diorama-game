@@ -10,12 +10,13 @@ export interface ThingTrack extends Track { e: { id: number }; l: Line; r0: numb
 export interface FoeTrack extends Track { f: Foe; /** how fast it really comes forward */ v: number; /** it has been shoved, and will end up this much further on */ sx: number; sz: number; act: string; actAt: number; alt: number; scale: number; flags: number; hp: number; type: string; /** null: it was taken away without a word */ src: HurtSrc | null }
 export interface Table { kind: Kind<{ id: number }, Line>; all: Map<number, ThingTrack>; fresh: ThingTrack[] }
 
-/** faster than this against its own will: it has been shoved. Part of a second's worth of the shove still to come within 0.2 s, at a drag of 7. */ const SHOVE = 2.6, REST = 0.1;
+/** Pushes on their way, as the rules have them (u/s). They die away by 7 a second (World.drag): of what is left, this many seconds' worth is still to come within the 0.3 s until a guest sees it. */
+export type Insides = (id: number) => { kx: number; kz: number; /** where it rushes to, how fast, and how long it goes on with what it is doing */ fx: number; fz: number; a: number; t: number; slowT: number; slowK: number } | null; const REST = 0.13; /** weaker than this: it is on its own feet again */ const CALM = 1;
 
 export class Watch implements World {
   /** ticks in which the world moved */ p = 0; shift = 0; readonly tables: Table[] = KINDS.map((kind) => ({ kind, all: new Map(), fresh: [] })); readonly foes = new Map<number, FoeTrack>(); freshFoes: FoeTrack[] = []; events: SwarmEvent[] = [];
   readonly lanes: Record<PaperName, Lane> = { vitals: new Lane(), affairs: new Lane(), sums: new Lane() }; private papers = new Papers(); private key = '';
-  constructor(readonly s: SwarmState) { this.p = Math.round(s.time / TICK) - 1; this.look([], true); }
+  constructor(readonly s: SwarmState, readonly insides: Insides) { this.p = Math.round(s.time / TICK) - 1; this.look([], true); }
   /** After every step of the rules. `moved`: the world did not stand still. */
   look(ev: SwarmEvent[], moved: boolean): void {
     const s = this.s; this.events = ev; if (moved) this.p++; this.shift = this.p - Math.round(s.time / TICK); this.freshFoes = []; for (const t of this.tables) t.fresh = [];
@@ -31,10 +32,10 @@ export class Watch implements World {
     if (this.foes.size > this.s.foes.length) for (const [id, t] of this.foes) if (t.mark !== k) { const e = fell.get(id); t.gone = p; if (e) { t.by = e.by; t.src = e.src; } this.foes.delete(id); }
   }
   private mark = 0;
-  /** What it does of its own accord, and what is done to it. A shove dies away by itself (World.drag): most of what is left of it will have happened by the time a guest sees it. */
+  /** What it does of its own accord, and what is done to it. Only a push goes on by itself; whoever is dragged along or jostled in a throng also moves against their will, but stops where they are. So we ask the rules instead of guessing from the last step. */
   private pace(t: FoeTrack): void {
-    const f = t.f, s = Math.sin(f.dir), c = Math.cos(f.dir), vx = (f.x - f.px) / TICK, vz = (f.z - f.pz) / TICK, kx = vx - s * f.speed, kz = vz - c * f.speed, k = Math.hypot(kx, kz);
-    if (k > SHOVE && !(f.flags & FF.CHARGING)) { t.sx = kx * REST; t.sz = kz * REST; return; } t.sx = t.sz = 0; if (f.speed > 0) t.v += (vx * s + vz * c - t.v) * 0.2;
+    const f = t.f, m = this.insides(f.id), kx = m?.kx ?? 0, kz = m?.kz ?? 0, pushed = kx * kx + kz * kz > CALM * CALM; t.sx = pushed ? kx * REST : 0; t.sz = pushed ? kz * REST : 0; if (pushed || f.speed <= 0) return;
+    const on = ((f.x - f.px) * Math.sin(f.dir) + (f.z - f.pz) * Math.cos(f.dir)) / TICK; t.v += (Math.max(-f.speed, Math.min(f.speed * 1.5, on)) - t.v) * 0.2;
   }
   private things(t: Table): void {
     const p = this.p, m = this.mark, l = t.kind.list(this.s); for (const e of l) {
@@ -45,6 +46,6 @@ export class Watch implements World {
   }
   private write(): void {
     const s = this.s, L = this.lanes, k = s.tick, d = s.draft, key = [s.phase, s.level, s.event, d?.seq, d?.picked.join(), s.chest?.seq, s.shop?.seq, s.heroes.length].join('|'), turn = key !== this.key; this.key = key;
-    if (turn || k % 2 === 0) L.vitals.write(this.papers.vitals(s)); if (turn || k % 6 === 0) L.affairs.write(this.papers.affairs(s)); if (k % 30 === 0 || (turn && s.phase !== 'draft')) L.sums.write(this.papers.sums(s));
+    if (turn || k % 2 === 0) L.vitals.write(this.papers.vitals(s)); if (turn || k % 6 === 0) L.affairs.write(this.papers.affairs(s)); if (k % (s.phase === 'play' ? 30 : 6) === 0 || (turn && s.phase !== 'draft')) /* the last gold is still being fetched while the report is written */ L.sums.write(this.papers.sums(s));
   }
 }
