@@ -8,7 +8,7 @@ import { definePlants, plant, type Brush, type V3 } from '@/kit/flora';
 import { limb } from '@/kit/trees';
 import { mask as m, scatter, type Mask, type Spot, type Terrain } from '@/kit/terrain';
 import { buildGrass } from '@/kit/grass';
-import { BOULDERS, GIANTS, SPRUCES, TROLL, WATER_Y, churchLocal, ground, tarnD } from './land';
+import { GIANTS, SPRUCES, WATER_Y, churchLocal, ground, tarnD } from './land';
 
 const TAU = Math.PI * 2;
 const norm = (v: V3): V3 => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -46,7 +46,7 @@ function blueberry(b: Brush): void { const { s, r, lod } = b; const g = b.col('l
 definePlants({
   staveGiant: { variants: 4, h: 21, shade: [3.6, 0.72], floor: ['needles', 4.2], vary: 0.06, sink: 0, build: giant },
   staveLichen: { variants: 3, h: 0, vary: 0.1, sink: 0, shadow: false, build: lichen },
-  staveBlueberry: { variants: 4, h: 0.35, shade: [0.7, 0.35], bend: true, vary: 0.12, build: blueberry },
+  staveBlueberry: { variants: 3, h: 0.35, shadow: false, shade: [0.7, 0.35], bend: true, vary: 0.12, build: blueberry },
 });
 
 const spot = (x: number, z: number, scale: number, rot: number, r: number, y = ground(x, z)): Spot => ({ x, y, z, rot, scale, nx: 0, ny: 1, nz: 0, r });
@@ -81,6 +81,6 @@ export function growForest(engine: Engine, def: LevelDef, T: Terrain, rng: Rng):
   const sun: Mask = (x, z, h, s, p) => m.patches(0.07, 0.46, 0.12, 21)(x, z, h, s, p) * (1 - 0.85 * shade(x, z, h, s, p));
   const lawn = buildGrass(engine, def, { kind: 'lawn', density: 0.85 * k, height: 0.9, on: [], mask: m.any(sun, m.times(m.all(damp, m.shore(0.05, 1.2)), 0.8)), root: '#4c6428', tip: '#93b24e', dry: '#bdb566', dryness: 0.12, road: 0.05, plot: 0.05 }); g.add(lawn.group);
   const sedge = buildGrass(engine, def, { kind: 'reeds', density: 0.8 * k, height: 0.5, on: [], mask: (x, z, _h, _s, p) => smooth(-0.3, -0.05, p.water) * smooth(0.36, 0.1, p.water) * smooth(-0.1, 0.25, fbm2(x * 0.34, z * 0.34, 3) + 0.08), root: '#46562a', tip: '#a3b45a', dry: '#c8b070', slope: 2 }); g.add(sedge.group);
-  tris += lawn.tris + sedge.tris; void BOULDERS; void TROLL; return { group: g, tris };
+  tris += lawn.tris + sedge.tris; return { group: g, tris };
 }
 export { giant };

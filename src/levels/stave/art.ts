@@ -5,13 +5,13 @@
 import * as THREE from 'three';
 import type { ArtBuilder } from '../types';
 import { Batch, type Built } from '@/kit';
-import { createStream, createWater, type Obstacle, type Stream, type Water } from '@/render/water';
+import { createStream, createWater, type Stream, type Water } from '@/render/water';
 import { buildTerrain, mask as m, type Mask, type Terrain } from '@/kit/terrain';
 import { buildPlinth } from '@/kit/plinth';
 import { U } from '@/render/shared';
 import { Rng } from '@/core/rng';
 import { damp, smooth } from '@/core/math';
-import { BELFRY, BOULDERS, BRIDGE, BROOK, CHURCH, GATE, GIANTS, SPRUCES, STABBUR, TROLL, WATER_Y, churchLocal, churchPt, ground, lineD, tarnD } from './land';
+import { BELFRY, BOULDERS, BROOK, CHURCH, GATE, GIANTS, SPRUCES, STABBUR, TROLL, WATER_Y, churchLocal, churchPt, ground, lineD, tarnD } from './land';
 import { DAYLIGHT } from './atmos';
 import { church, GALLERY } from './church';
 import { belfry, boulders, bridge, deadwood, edging, graves, lychgate, runestone, stabbur, tarn, troll, walls, yard } from './buildings';
@@ -43,15 +43,14 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
   const b = new Batch({ seed: 'stavkirke', ground: (x, z) => ground(x, z) }); b.at([CHURCH.x, CHURCH.y, CHURCH.z], CHURCH.rot, () => church(b)); belfry(b); lychgate(b); stabbur(b); bridge(b); walls(b); const g = graves(b); runestone(b); troll(b); boulders(b); deadwood(b); yard(b); tarn(b); edging(b); owl(b); fund(b); birdhouse(b);
   // stones that make the brook talk
   const wet: { x: number; z: number; r: number }[] = []; { const { stone } = await import('@/kit'); for (let i = 0; i < 46; i++) { const k = rng.int(0, BROOK.length - 2), f = rng.next(), x = BROOK[k][0] + (BROOK[k + 1][0] - BROOK[k][0]) * f + rng.range(-1.1, 1.1), z = BROOK[k][1] + (BROOK[k + 1][1] - BROOK[k][1]) * f + rng.range(-0.5, 0.5), r = rng.range(0.14, 0.38), d = lineD(x, z, BROOK); if (z < -25.4 || tarnD(x, z) < 0.3) continue; b.add(stone(r * 2, r * 1.3, r * 1.8, { rng: b.rng, round: 0.75, detail: 2 }), 'rock', { at: [x, ground(x, z) + r * 0.2, z], rot: rng.next() * 6, color: '#807f7b', top: 'moss', topAmount: d > 0.5 ? 0.6 : 0.1 }); if (d < 0.5 && r > 0.2) wet.push({ x, z, r }); } }
-  const tb = performance.now(), built: Built = b.build(), lights = built.install(engine); group.add(built.group); void lights; const t2 = performance.now(); await breathe();
+  const tb = performance.now(), built: Built = b.build(); built.install(engine); group.add(built.group); const t2 = performance.now(); await breathe();
   // four real lights do for the gallery what the painted glow cannot: spill onto the grass
   for (const [i, k] of [[0, 1], [1, 0.8], [3, 1], [5, 0.9]]) { const p = GALLERY[i], [x, z] = churchPt(p[0] * 1.45, p[2]); engine.lights.add({ x, y: CHURCH.y + p[1] - 0.2, z, color: '#ff9f48', intensity: 6.5 * k, radius: 7, night: 1, flicker: 0.12, priority: 1.5 }); }
   for (const [i, p] of g.lights.entries()) if (i % 2 === 0) engine.lights.add({ x: p[0], y: p[1], z: p[2], color: '#ff7a30', intensity: 2.6, radius: 3, night: 1, flicker: 0.3, priority: 0.6 });
 
   const wood = growForest(engine, def, T, rng); group.add(wood.group); const t3 = performance.now(); await breathe();
   group.add(buildPlinth(engine, def, { strata: 'forest', wood: 'walnut' }).group);
-  const obstacles: Obstacle[] = [...[-1.15, 1.15].map((): Obstacle => ({ x: -99, z: -99, r: 0.1 }))].slice(2);
-  const water: Water = createWater(engine, { kind: 'pond', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-1, -2.5, 19, 26], obstacles, flow: { '+z': -0.35 }, absorb: [0.52, 0.38, 0.92], scatter: [0.045, 0.085, 0.045], density: 0.3 }); group.add(water.group);
+  const water: Water = createWater(engine, { kind: 'pond', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-1, -2.5, 19, 26], flow: { '+z': -0.35 }, absorb: [0.52, 0.38, 0.92], scatter: [0.045, 0.085, 0.045], density: 0.3 }); group.add(water.group);
   const brook: Stream = createStream(engine, { path: BROOK, width: 1.9, bed: ground, depth: 0.2, speed: 1.0, kind: 'lake', rocks: wet, white: 0.55, into: water, rate: 0.35, cut: 'start', fade: { end: 0.9 } }); group.add(brook.group);
   const t4 = performance.now(); await breathe();
 

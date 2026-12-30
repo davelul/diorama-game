@@ -1,8 +1,7 @@
 /** Shingles, split by hand and laid one at a time. Each is a thin wedge with a dry-brushed edge; old ones go silver near the ridge and green near the eaves. */
 import * as THREE from 'three';
 import { Batch, Geo, type Slope, type V3 } from '@/kit';
-import { clamp01, lerp, smooth } from '@/core/math';
-import { fbm2, noise2 } from '@/core/math';
+import { lerp, noise2, smooth } from '@/core/math';
 
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nrm = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const lin = (h: string): V3 => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }; const mix = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -37,4 +36,3 @@ export function pad(b: Batch, p: V3, n: V3, x: V3, r: number, color = '#74863a')
   const V = (q: V3, k: V3): number => g.v(q[0], q[1], q[2], k[0], k[1], k[2], q[0], q[1], q[2], k[0], k[1], k[2], 2), top = V(at(0, 0, r * 0.36), n), A: number[] = [], B: number[] = []; for (let i = 0; i < S; i++) { const a = (i / S) * 6.283, q = R.range(0.85, 1.2); A.push(V(at(a, r * 0.62 * q, r * 0.26), dir(a, 0.4))); B.push(V(at(a, r * q, -r * 0.12), dir(a, 0.75))); } for (let i = 0; i < S; i++) { const j = (i + 1) % S; g.tri(top, A[j], A[i]); g.quad(A[i], A[j], B[j], B[i]); }
   const { p: P, n: M, i: id } = g; for (let f = 0; f < id.length; f += 3) { const a = id[f] * 3, c = id[f + 1] * 3, d = id[f + 2] * 3, q = cross(sub([P[c], P[c + 1], P[c + 2]], [P[a], P[a + 1], P[a + 2]]), sub([P[d], P[d + 1], P[d + 2]], [P[a], P[a + 1], P[a + 2]])); if (q[0] * M[a] + q[1] * M[a + 1] + q[2] * M[a + 2] < 0) { const t = id[f + 1]; id[f + 1] = id[f + 2]; id[f + 2] = t; } } b.add(g, 'moss', { color, jitter: 0.12 });
 }
-void clamp01; void fbm2;

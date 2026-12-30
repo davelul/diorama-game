@@ -1,8 +1,8 @@
 /** Everything else that has been built, stacked, carved or dragged into the clearing. World frame unless noted; `ground` tells feet where to stand. */
-import { Batch, ball, beam, box, chain, coil, cyl, extrude, gableRoof, lathe, log, ring, rope, rowboat, sheet, stone, sweep, rrect, tube, tuft, walk, type V2, type V3 } from '@/kit';
+import { Batch, ball, beam, box, coil, cyl, extrude, gableRoof, lathe, log, ring, rope, rowboat, stone, tube, tuft, walk, type V2, type V3 } from '@/kit';
 import { lerp, noise2, smooth } from '@/core/math';
 import { BELFRY, BOULDERS, BRIDGE, GATE, ROPE, RUNE, STABBUR, TROLL, WALLS, churchPt, ground, plots, roads } from './land';
-import { HONEY, TAR, TAR_DARK, TAR_WARM, archHole, column, crest, dragon, interlace } from './carving';
+import { HONEY, TAR, TAR_DARK, TAR_WARM, archHole, column, dragon, interlace } from './carving';
 import { bell, cross, gable, lantern, plane, post, staves } from './church';
 
 const G = (x: number, z: number, y = 0): V3 => [x, ground(x, z) + y, z];
@@ -170,11 +170,9 @@ export function yard(b: Batch): void {
   b.at(at(-3.1, 6.2), -0.42, () => { for (const x of [-0.65, 0.65]) b.add(log(0.42, 0.16, 0.15, { rng: R }), 'log.old', { at: [x, 0.2, 0], rot: [0, 0, Math.PI / 2] }); b.add(log(1.9, 0.2, 0.2, { rng: R, flat: 0.5 } as never), 'log.old', { at: [0, 0.4, 0], color: '#94795a' }); });
   // tar barrel, brush and drips: the paint job that never ends
   b.at(at(4.9, 6.0), 0.3, () => { b.add(lathe([[0, 0], [0.3, 0], [0.36, 0.25], [0.37, 0.4], [0.35, 0.6], [0.31, 0.8], [0.27, 0.8], [0.27, 0.72], [0, 0.72]], 18), 'wood.tar', { color: TAR_WARM }); for (const y of [0.16, 0.6]) b.add(ring(0.355, 0.018, 22, 5), 'iron', { at: [0, y, 0] }); b.add(cyl(0.262, 0.262, 0.02, 18), 'lacquer', { at: [0, 0.72, 0], color: '#0d0907' }); b.add(beam([0.14, 0.5, 0], [0.42, 1.36, 0.1], 0.035, 0.035), 'wood'); b.add(box(0.26, 0.1, 0.1), 'straw', { at: [0.13, 0.74, 0], color: '#5a4730' }); b.add(coil(0.2, 0.03, 2, 2), 'rope', { at: [0.72, 0, 0.2] }); });
-  for (const [x, z, s] of [[0, 0, 1]] as V3[]) void x, void z, void s;
   // a ladder up the south wall
   const lp = at(5.35, 1.8); b.at(lp, -0.42 + Math.PI / 2, () => { b.at([0, 0, 0], [-0.24, 0, 0], () => { for (const s of [-0.24, 0.24]) b.add(beam([s, 0, 0], [s * 0.9, 4.1, 0], 0.07, 0.05), 'wood.old'); for (let i = 0; i < 11; i++) b.add(cyl(0.022, 0.022, 0.46, 6), 'wood.old', { at: [-0.23, 0.3 + i * 0.36, 0], rot: [0, 0, -Math.PI / 2] }); }); });
 }
-void chain; void sheet; void sweep; void rrect; void crest;
 
 /** The tarn's own furniture: the sexton's boat, a spruce that lost an argument with the bank, and three trout who know exactly where he fishes. */
 export function tarn(b: Batch): void {
