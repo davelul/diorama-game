@@ -8,7 +8,7 @@ import type { Rng } from '@/core/rng';
 export type Bounds = { type: 'rect'; hx: number; hz: number; r: number } | { type: 'circle'; r: number };
 export type Collider = { c: [number, number]; r: number } | { c: [number, number]; h: [number, number]; rot: number /* rad */ };
 export interface PathDef { pts: P2[]; width: number }
-export interface PlotDef { x: number; z: number; rot?: number; kind: 'std' | 'path'; bonus?: 'high' }
+export interface PlotDef { x: number; z: number; rot?: number /* path plots: road heading, 0 = +Z; barricade spans across */; kind: 'std' | 'path'; bonus?: 'high' }
 export type MechShape = { x: number; z: number; r: number } | { path: number; from: number; to: number } | 'all';
 /** A diorama's toy. `interact`: a hero presses the button within 2.2 u of (x,z). `periodic`: fires by itself every cd seconds during waves. */
 export interface MechDef {
