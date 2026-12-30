@@ -33,9 +33,9 @@ void main(){
   #define LINE(d, w) (1.0 - smoothstep((w) - aa, (w) + aa, abs(d)))
   /* the shape stands upright on the screen, whatever the camera does */
   float c = cos(vYaw), s = sin(vYaw); vec2 q = vec2(vP.x * c - vP.y * s, -(vP.x * s + vP.y * c)); float d = shapeSd(vI, q, mix(0.62, 0.58, B.x)), da = wrap(a - A.w);
-  float gap = smoothstep(0.24 - 0.02, 0.24 + 0.02, abs(da)), fr = abs(wrap(da + 3.14159)) / 3.14159, rdy = step(fr, B.y), w = mix(0.026, 0.040, own);
+  float gap = smoothstep(0.24 - 0.02, 0.24 + 0.02, abs(da)), fr = abs(wrap(da + 3.14159)) / 3.14159, rdy = step(fr, B.y), w = mix(0.034, 0.052, own);
   /* a pool of the player's colour in two steps, a white line, the coloured line, a dark one outside: legible on snow, sand and at night */
-  PUT(pc, step(d, 0.0) * mix(0.10, 0.20, own)); PUT(pc, step(-0.13, d) * step(d, 0.0) * mix(0.12, 0.26, own));
+  PUT(pc, step(d, 0.0) * mix(0.14, 0.24, own)); PUT(pc, step(-0.13, d) * step(d, 0.0) * mix(0.18, 0.32, own));
   PUT(ink, LINE(d, w + 0.022) * 0.62 * gap); PUT(mix(pc * 0.34, pc * 1.18, rdy), LINE(d, w) * gap); PUT(white, LINE(d + w + 0.012, 0.0095) * rdy * gap * mix(0.55, 1.0, own));
   /* ready to dash: nothing is missing. Aim: a chevron in the gap */
   vec2 e = vec2(sin(da), cos(da)) * r; float ah = e.y - (0.70 + 0.03 * B.x), tri = max(abs(e.x) * 1.15 + ah * 0.95, -ah - 0.11 + abs(e.x) * 0.55); PUT(ink, 1.0 - smoothstep(0.026 - aa, 0.026 + aa, tri)); PUT(mix(pc * 1.18, white, 0.85 * B.x), 1.0 - smoothstep(-aa, aa, tri)); PUT(white, (1.0 - smoothstep(-aa, aa, tri + 0.040)) * own);

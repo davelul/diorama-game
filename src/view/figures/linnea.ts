@@ -10,7 +10,7 @@ import { ring, track } from './pose';
 
 const D: Dims = { hipY: 0.50, hipW: 0.076, legU: 0.205, legL: 0.205, ankleY: 0.075, waistY: 0.555, neckY: 0.880, shoulderY: 0.815, shoulderW: 0.128, armU: 0.175, armL: 0.185, eyeY: 0.232, topY: 0.555 };
 const W: WeaponDef = { kind: 'bow', tipU: [0, 0.62, -0.135], tipL: [0, -0.62, -0.135], limbAt: 0.06, brace: 0.135, draw: 0.30, bend: 0.30 };
-const MOSS = '#86a83c', MOSSD = '#5f8433', LINING = '#f6e27a', CREAM = '#f6e0b0', HAIR = '#e8702c', BARK = '#fbf6ea', BROWN = '#6b3f2a';
+const MOSS = '#3f9058', MOSSD = '#2a6a45', LINING = '#f6e27a', CREAM = '#f6e0b0', HAIR = '#e8702c', BARK = '#fbf6ea', BROWN = '#6b3f2a';
 const FACE: FaceStyle = {
   eye: { x: 0.098, w: 0.056, h: 0.056, inner: -0.002, outer: 0.004, peak: 0.12, square: 2.3, lash: 0.0125, wing: [0.013, 0.010], spikes: 1, crease: 0.010, colour: '#4a2418' },
   iris: { w: 0.041, h: 0.054, top: '#3c6b2a', mid: '#78a83a', low: '#e3e868', ring: '#24401f', pupil: '#1c2e17' },
@@ -24,7 +24,7 @@ const FACE: FaceStyle = {
 const V3 = THREE.Vector3;
 // the hood is a horn: a wide opening round the face that is swept backwards and up into a drooping peak
 const HP = new THREE.CatmullRomCurve3([[0, 0.262, 0.160], [0, 0.282, 0.040], [0, 0.312, -0.080], [0, 0.415, -0.185], [0, 0.560, -0.265], [0, 0.668, -0.355], [0, 0.676, -0.470], [0, 0.590, -0.545]].map(([x, y, z]) => new V3(x, y, z)), false, 'centripetal');
-const HR: [number, number][] = [[0.268, 0.300], [0.294, 0.310], [0.280, 0.285], [0.205, 0.222], [0.118, 0.124], [0.070, 0.070], [0.040, 0.040], [0.003, 0.003]];
+const HR: [number, number][] = [[0.268, 0.300], [0.294, 0.310], [0.284, 0.306], [0.206, 0.226], [0.118, 0.124], [0.070, 0.070], [0.040, 0.040], [0.003, 0.003]];
 const hoodAt = (u: number, v: number, o: THREE.Vector3, grow = 0): void => { const n = HR.length - 1, q = Math.min(n - 1e-5, v * n), i = Math.floor(q), t = q - i, s = t * t * (3 - 2 * t), rx = lerp(HR[i][0], HR[i + 1][0], s) + grow, ry = lerp(HR[i][1], HR[i + 1][1], s) + grow, a = (u * 2 - 1) * lerp(2.50, Math.PI, smooth(0.05, 0.42, v)), T = HP.getTangent(v), C = HP.getPoint(v), uy = -T.z, uz = T.y; const c = Math.cos(a), low = c < 0 ? 1 - 0.10 * smooth(0, 0.3, v) * -c : 1; o.set(Math.sin(a) * rx, C.y + c * ry * uy * low, C.z + c * ry * uz * low); };
 const L = (p: P3): P3 => [p[0], p[1] + D.neckY, p[2]];
 const CAPE = (u: number, v: number, o: THREE.Vector3): void => { const a = (u - 0.5) * 2, w = Math.abs(a), ang = a * lerp(1.45, 1.18, v), tip = 1 - 0.36 * Math.pow(w, 1.5), r = lerp(0.128, 0.255, Math.pow(v, 0.85)); o.set(Math.sin(ang) * r * 1.12, D.neckY - 0.022 - v * 0.430 * tip - 0.016 * w, -Math.cos(ang) * r - 0.006 - 0.012 * Math.cos(a * 9.4) * v); };
@@ -41,9 +41,9 @@ function build(b: FigureBuilder, d: Dims): void {
   head(b, d, { skin: FACE.skin.base, ears: false });
   // ---- hair: a swept fringe of big locks, a strand on each side, two braids
   const F: LockDef[] = [
-    { pts: [[0.030, 0.535, 0.060], [0.020, 0.480, 0.205], [-0.050, 0.385, 0.258], [-0.105, 0.305, 0.250]], w: 0.070 }, { pts: [[0.020, 0.535, 0.060], [-0.060, 0.480, 0.185], [-0.150, 0.385, 0.200], [-0.198, 0.285, 0.165]], w: 0.066 },
-    { pts: [[0.030, 0.535, 0.060], [0.070, 0.480, 0.195], [0.055, 0.385, 0.258], [0.012, 0.322, 0.262]], w: 0.058 }, { pts: [[0.030, 0.535, 0.060], [0.110, 0.480, 0.175], [0.150, 0.385, 0.210], [0.120, 0.308, 0.240]], w: 0.062 },
-    { pts: [[0.040, 0.530, 0.050], [0.160, 0.455, 0.130], [0.212, 0.345, 0.140], [0.216, 0.250, 0.140]], w: 0.060 },
+    { pts: [[0.030, 0.515, 0.060], [0.020, 0.480, 0.205], [-0.050, 0.385, 0.258], [-0.105, 0.305, 0.250]], w: 0.070 }, { pts: [[0.020, 0.515, 0.060], [-0.060, 0.480, 0.185], [-0.150, 0.385, 0.200], [-0.198, 0.285, 0.165]], w: 0.066 },
+    { pts: [[0.030, 0.515, 0.060], [0.070, 0.480, 0.195], [0.055, 0.385, 0.258], [0.012, 0.322, 0.262]], w: 0.058 }, { pts: [[0.030, 0.515, 0.060], [0.110, 0.480, 0.175], [0.150, 0.385, 0.210], [0.120, 0.308, 0.240]], w: 0.062 },
+    { pts: [[0.040, 0.512, 0.050], [0.160, 0.455, 0.130], [0.212, 0.345, 0.140], [0.216, 0.250, 0.140]], w: 0.060 },
     ...[1, -1].map((s): LockDef => ({ pts: [[s * 0.190, 0.420, 0.095], [s * 0.238, 0.300, 0.110], [s * 0.232, 0.170, 0.135], [s * 0.196, 0.050, 0.120]], w: 0.050, root: 0.9, blunt: 0.55, belly: 0.5 })),
   ]; hair(b, F, HAIR, d, { band: 0.40 });
   b.both((s, t) => {
@@ -55,7 +55,7 @@ function build(b: FigureBuilder, d: Dims): void {
   const hs = (_u: number, v: number): Skin => { const k = link('peak', 2, clamp01((v - 0.52) / 0.48)); return ['head', 'head', 0, k[0], k[1], k[2], smooth(0.46, 0.66, v)]; };
   b.add(sheet((u, v, o) => hoodAt(u, v * 0.80, o), 22, 11, { single: true, flip: true, thick: 0.03 }), { bone: 'head', abs: true, at: [0, d.neckY, 0], skin: (u, v) => hs(u, v * 0.80), mat: M.felt, color: MOSS, ao: 'head', aoMul: 0.8 });
   b.add(sheet((u, v, o) => hoodAt(u, 0.775 + v * 0.225, o, 0.007 * (1 - v)), 12, 5, { single: true, flip: true, thick: 0.03 }), { bone: 'head', abs: true, at: [0, d.neckY, 0], skin: (u, v) => hs(u, 0.775 + v * 0.225), mat: M.felt, tint: true, ao: '' });
-  b.add(sheet((u, v, o) => hoodAt(u, v * 0.40, o, -0.012), 16, 4, { single: true, thick: 0 }), { bone: 'head', at: [0, 0, 0], mat: M.felt, color: LINING, ao: 'head', ink: 0.4 });
+  b.add(sheet((u, v, o) => hoodAt(u, v * 0.32, o, -0.014 - 0.045 * v), 16, 4, { single: true, thick: 0 }), { bone: 'head', at: [0, 0, 0], mat: M.felt, color: LINING, ao: 'head', ink: 0.4 });
   { const o = new V3(), pts: P3[] = []; for (let i = 0; i <= 14; i++) { hoodAt(0.02 + (i / 14) * 0.96, 0, o, 0.004); pts.push([o.x, o.y, o.z + 0.004]); } b.add(tube(pts, 0.024, 6, 26, 0.86), { bone: 'head', mat: M.felt, color: LINING, ao: 'head', aoMul: 0.5 }); }
   // twinflowers at the temple
   b.add(tube([[0.205, 0.470, 0.150], [0.246, 0.462, 0.150], [0.258, 0.420, 0.158]], 0.0065, 4, 4), { bone: 'head', mat: M.flat, color: MOSSD, ao: '', fine: true });

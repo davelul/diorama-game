@@ -40,7 +40,7 @@ vec3 figSmear(vec3 p){
 /** Second colours of patterns, and the patterns */
 export const PAL = { ink: 0, cream: 1, gold: 2, red: 3, navy: 4, moss: 5, plum: 6, orange: 7, sky: 8, rose: 9, brown: 10, white: 11 } as const;
 export const PAT = { none: 0, hem: 1, zigzag: 2, bark: 3, tape: 4, stripes: 5, sun: 6, leaf: 7, label: 8, patch: 9, dots: 10, stitch: 11, wood: 12 } as const;
-export const PAL_HEX = ['#2b2028', '#f7ead0', '#eab54a', '#c8362f', '#27396b', '#5f8a3a', '#5a2c58', '#f08a2c', '#7cc6e8', '#ee8f9c', '#7a4a2c', '#ffffff'];
+export const PAL_HEX = ['#2b2028', '#f7ead0', '#eab54a', '#c8362f', '#27396b', '#3c8a52', '#5a2c58', '#f08a2c', '#7cc6e8', '#ee8f9c', '#7a4a2c', '#ffffff'];
 const PALS = PAL_HEX.map((c) => { const k = new THREE.Color(c); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`; });
 
 const FRAG_PARS = /* glsl */`
