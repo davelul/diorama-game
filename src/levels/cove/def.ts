@@ -24,9 +24,9 @@ export const def: LevelDef = {
   mechs: [{
     id: 'tide', name: { en: 'Spring Tide', no: 'Springflo' },
     desc: { en: 'The sea draws back. Then it returns for the low road, and for whatever is walking on it.', no: 'Havet trekker seg tilbake. Så kommer det og henter lavveien, og det som måtte gå på den.' },
-    kind: 'periodic', x: 8, z: 0, cd: 34, warn: 6, dur: 5,
+    kind: 'periodic', x: 8, z: 0, cd: 26, warn: 6, dur: 6,
     shapes: [{ path: 0, from: LOW_ROAD.from, to: LOW_ROAD.to }],
-    effect: { burst: 34, slow: 0.45, push: 1.6, air: false },
+    effect: { burst: 60, slow: 0.35, push: 3.6, air: false },
   }],
   ...CAMPAIGN.cove,
   camera: { yaw: 0, pitch: 48, dist: 46 },

@@ -7,7 +7,7 @@ const N = 200, HALF = 40, C = (2 * HALF) / N;
 /** right, down and the two downward diagonals, then their opposites */
 const STEP: readonly [number, number][] = [[1, 0], [0, 1], [1, 1], [-1, 1], [-1, 0], [0, -1], [-1, -1], [1, -1]];
 export class Nav {
-  private free = new Uint8Array(N * N); /** per cell, a bit for each neighbour that can truly be stepped to */ private links = new Uint8Array(N * N); private fields = new Map<number, Uint16Array>();
+  private free = new Uint8Array(N * N); /** per cell, a bit for each neighbour that can truly be stepped to */ private links = new Uint8Array(N * N); private fields = new Map<number, Uint16Array>(); /** forgotten fields, to be written over instead of allocated anew */ private pool: Uint16Array[] = [];
   constructor(readonly def: LevelDef) {
     const p = { x: 0, z: 0 }; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { p.x = (i + 0.5) * C - HALF; p.z = (j + 0.5) * C - HALF; const x = p.x, z = p.z; this.free[j * N + i] = pushOut(def.colliders, p, HERO_COMMON.radius) < 0.04 && canStand(def, x, z) ? 1 : 0; }
     // thin steps and ledges can hide between two free cells: near edges, test the way across as well
@@ -28,7 +28,7 @@ export class Nav {
   snap(x: number, z: number): { x: number; z: number } { const k0 = this.cell(x, z), k = this.near(k0); return k === k0 ? { x, z } : { x: ((k % N) + 0.5) * C - HALF, z: (((k / N) | 0) + 0.5) * C - HALF }; }
   /** how many distance fields to remember (74 kB each); the balance bench can afford more */ keep = 120;
   private field(goal: number): Uint16Array {
-    let f = this.fields.get(goal); if (f) return f; if (this.fields.size > this.keep) this.fields.clear(); f = new Uint16Array(N * N).fill(65535); let q = [goal]; f[goal] = 0; let d = 0;
+    let f = this.fields.get(goal); if (f) return f; if (this.fields.size > this.keep) { this.pool = [...this.fields.values()]; this.fields.clear(); } f = (this.pool.pop() ?? new Uint16Array(N * N)).fill(65535); let q = [goal]; f[goal] = 0; let d = 0;
     // two-cost flood: straight 2, diagonal 3
     const buckets: number[][] = [q]; while (d < buckets.length) { q = buckets[d] ?? []; for (const k of q) { if (f[k] !== d) continue; for (let b = 0; b < 8; b++) { if (!(this.links[k] & (1 << b))) continue; const [a, v] = STEP[b], n = k + v * N + a; const c = d + (a && v ? 3 : 2); if (c < f[n]) { f[n] = c; (buckets[c] ??= []).push(n); } } } d++; } this.fields.set(goal, f); return f;
   }

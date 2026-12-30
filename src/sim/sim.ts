@@ -275,7 +275,7 @@ export class Sim {
     const s = this.state, w = this.w; for (let i = 0; i < s.mechs.length; i++) {
       if (!s.mechs[i].waiting) continue; const stem = this.def.mechs[i].id.replace(/\d+$/, ''), same = s.mechs.map((_, k) => k).filter((k) => this.def.mechs[k].id.replace(/\d+$/, '') === stem); if (same[0] !== i || !same.every((k) => s.mechs[k].waiting)) continue;
       let sum = 0; for (const k of same) { const d = this.def.mechs[k], f = d.effect; if (!f.dps && !f.burst && !f.push && !f.stun && f.slow === undefined) { sum = 99; break; } for (const m of w.mobs) if (!m.dead && !m.inside && !(f.air === false && w.isAir(m)) && d.shapes.some((sh) => this.willBeIn(sh, m, d.warn))) sum += m.boss ? 4 : m.d.cost >= 5 || m.elite ? 2 : 1; }
-      if (sum >= (this.waited[i] < 8 ? 4 : this.waited[i] < 16 ? 2 : 1)) for (const k of same) { s.mechs[k].waiting = false; s.mechs[k].uses++; this.trigger(k, -1); }
+      /** something that announces itself for long is not spent on a single straggler, who would be gone by then */ const least = this.def.mechs[i].warn > 3 && !this.def.mechs[i].shapes.includes('all') ? 1 : 0; if (sum >= (this.waited[i] < 8 ? 4 : this.waited[i] < 16 ? 2 + least : 1 + least)) for (const k of same) { s.mechs[k].waiting = false; s.mechs[k].uses++; this.trigger(k, -1); }
     }
   }
   private willBeIn(sh: MechShape, m: Mob, dt: number): boolean { if (sh === 'all') return true; if (m.mode === 'lamp' || m.mode === 'raid') return this.inShape(sh, m); const at = Math.min(m.path.length, m.e.s + m.e.speed * dt * (m.mode === 'flee' ? -1 : 1)); if ('r' in sh) { const p = m.path.at(Math.max(0, at), m.e.lane); return (p.x - sh.x) ** 2 + (p.z - sh.z) ** 2 < sh.r * sh.r; } return !m.air && m.e.path === sh.path && at >= sh.from && at <= sh.to; }

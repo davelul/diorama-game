@@ -18,9 +18,9 @@ export const def: LevelDef = {
   mechs: [{
     id: 'pump', name: { en: 'The Air Pump', no: 'Luftpumpa' },
     desc: { en: 'Open the valve. A curtain of bubbles goes up right through the middle, across both roads twice, and nothing with six legs passes through it with dignity.', no: 'Skru opp ventilen. Et teppe av bobler reiser seg tvers gjennom midten, over begge veiene to ganger, og ingenting med seks bein går gjennom det med verdigheten i behold.' },
-    kind: 'interact', x: P.valve.x, z: P.valve.z, cd: 32, warn: 1.0, dur: 3.2,
+    kind: 'interact', x: P.valve.x, z: P.valve.z, cd: 20, warn: 1.0, dur: 3.2,
     shapes: crossing.flatMap((at, path) => at.map((s) => ({ path, from: s - 4.8, to: s + 2.4 }))),
-    effect: { stun: 1.7, push: 2.6, burst: 18 },
+    effect: { stun: 3.5, push: 4, burst: 60 },
   }],
   ...CAMPAIGN.aquarium,
   camera: { yaw: 0, pitch: 48, dist: 46 },

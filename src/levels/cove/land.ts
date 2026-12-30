@@ -14,7 +14,7 @@ export const LAMP = { x: 21.4, y: 14.35, z: -14.6 };
 /** Out of the old tunnel at the foot of the mountain, over the heather hill, round behind the harbour, along the crescent beach, up the causeway to the lighthouse door. */
 export const ROAD: P2[] = [[-28.2, -21.4], [-26.7, -17.2], [-23.4, -13.9], [-17, -15.6], [-9.5, -15.4], [-6.6, -9.6], [-11.5, -5], [-18.2, -2.8], [-19.8, 2.4], [-14.5, 5.8], [-8, 8.2], [-2.6, 10.4], [1.7, 7.2], [3.4, 1], [7.4, -5], [13.4, -8.7], [19.2, -12.2]];
 const MOUTH = 3;
-export const paths: PathDef[] = [{ pts: ROAD, width: 3, gate: { s: MOUTH, style: 'tunnel', w: 2.9, h: 2.4 } }];
+export const paths: PathDef[] = [{ pts: ROAD, width: 3, gate: { s: MOUTH, style: 'tunnel', w: 2.9, h: 2.4, brisk: { to: 44, mul: 1.75 } } }];
 export const roadPath = new Path(ROAD, 3);
 /** everything along the road was laid out when it was 101.1 long and came in from the left; what lies beyond the hill moves with its length */
 export const LATER = roadPath.length - 101.14;

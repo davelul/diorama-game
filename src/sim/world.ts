@@ -53,7 +53,7 @@ export class World {
   readonly nav: Nav;
   private hGrid = new Float32Array(385 * 385).fill(NaN);
   constructor(readonly setup: RunSetup, readonly def: LevelDef) {
-    this.rng = new Rng(setup.seed); this.paths = def.paths.map((p, i) => new Path(p.pts, p.width, i, false, gateS(p), p.gate?.w)); this.airPaths = (def.airPaths.length ? def.airPaths : def.paths).map((p, i) => new Path(p.pts, p.width, i, true, gateS(p), p.gate?.w));
+    this.rng = new Rng(setup.seed); this.paths = def.paths.map((p, i) => new Path(p.pts, p.width, i, false, gateS(p), p.gate?.w)); def.paths.forEach((p, i) => { this.paths[i].brisk = p.gate?.brisk ?? null; }); this.airPaths = (def.airPaths.length ? def.airPaths : def.paths).map((p, i) => new Path(p.pts, p.width, i, true, gateS(p), p.gate?.w));
     this.mut = mutatorMods(setup.mutators); this.diff = DIFFICULTIES[setup.difficulty]; this.lampX = def.lamp.x; this.lampZ = def.lamp.z; this.nav = navOf(def);
   }
   emit(e: SimEvent): void { this.ev.push(e); }

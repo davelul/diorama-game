@@ -26,6 +26,8 @@ const countScale = (w: number, threat: number, d: Difficulty, players: number, w
   return Math.pow(WAVE.growth, k * s) * Math.pow(WAVE.lateCount, late) * (1 + WAVE.threatCount * (threat - 1)) * DIFFICULTIES[d].count * company(players).count * mods.count;
 };
 
+/** A team of three or more on a diorama with a single road (the cove): no second gate can open and everybody stands at the same one, and the board is full already, so the pests are sturdier. */
+const ONE_ROAD = 1.45;
 export function composeWave(roster: Roster, w: number, waveCount: number, difficulty: Difficulty, players: number, seed: number, o: ComposeOpts = {}): WavePlan {
   const mods = o.mods ?? NO_MODS, team = company(players), nP = Math.max(1, o.paths ?? 1), nA = Math.max(1, o.airPaths ?? 1);
   const r = new Rng(hashStr(`${seed}:${w}`)); const D = DIFFICULTIES[difficulty];
@@ -80,7 +82,7 @@ export function composeWave(roster: Roster, w: number, waveCount: number, diffic
   // the third wave always has a fine specimen in it: worth a detour
   if (w === 3 && !groups.some((g) => g.elite)) { const g = groups.filter((q) => ENEMIES[q.enemy].cost >= 0.9 && !isFlyer(q.enemy))[0]; if (g) g.elite = 1; }
   groups.sort((a, b) => a.at - b.at);
-  return { groups, theme, boss: theme === 'boss' ? roster.boss.enemy : theme === 'miniboss' ? roster.miniboss.enemy : null, hp: hpScale(w, roster.threat, difficulty, players, waveCount, mods) * (o.tune ?? 1) / crowd, pay: team.pay / crowd };
+  return { groups, theme, boss: theme === 'boss' ? roster.boss.enemy : theme === 'miniboss' ? roster.miniboss.enemy : null, hp: hpScale(w, roster.threat, difficulty, players, waveCount, mods) * (o.tune ?? 1) / crowd * (team.split && nP < 2 ? ONE_ROAD : 1), pay: team.pay / crowd };
 }
 /** Boss health in the tables is meant for the fight itself, so most of the ordinary per-wave growth is taken back out. */
 const bossDiscount = (w: number, waveCount: number): number => { const k = Math.min(w, waveCount) - 1, s = 12 / Math.max(6, waveCount); return 1 + WAVE.hp1 * k * s + WAVE.hp2 * k * k * s * s; };

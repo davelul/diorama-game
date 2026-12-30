@@ -13,7 +13,7 @@ export class Path {
   /** dense samples: x,z,tx,tz per entry at uniform arc length `step` */
   private data: Float32Array;
   private n: number;
-  readonly step = 0.25;
+  readonly step = 0.25; /** see GateDef.brisk */ brisk: { to: number; mul: number } | null = null;
   constructor(readonly points: P2[], readonly width: number, readonly id = 0, readonly air = false, /** arc length of the gate's mouth, and its width */ readonly gate = 3, readonly gateW = width) {
     const fine: P2[] = [];
     const p = points;

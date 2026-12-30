@@ -16,9 +16,9 @@ export const def: LevelDef = {
   mechs: [{
     id: 'icebreak', name: { en: 'Break the Ice', no: 'Knus isen' },
     desc: { en: 'The crew keep an ice saw rigged over the tide crack. One good pull, and the road is a fjord again for a while.', no: 'Mannskapet har issaga klar over tidevannssprekken. Ett godt drag, og veien er fjord igjen en stund.' },
-    kind: 'interact', x: SAW.x, z: SAW.z, cd: 34, warn: 1.1, dur: 6,
+    kind: 'interact', x: SAW.x, z: SAW.z, cd: 26, warn: 1.1, dur: 6,
     shapes: CROSSINGS,
-    effect: { burst: 46, slow: 0.4, air: false },
+    effect: { burst: 60, slow: 0.35, stun: 1.5, air: false },
   }],
   ...CAMPAIGN.aurora,
   camera: { yaw: 0, pitch: 47, dist: 46 },

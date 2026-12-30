@@ -20,8 +20,8 @@ export const def: LevelDef = {
   mechs: [{
     id: 'sluice', name: { en: 'Open the Sluice', no: 'Åpne slusa' },
     desc: { en: 'Turn the stone wheel. The basin empties itself down the processional way, and whoever is walking there goes with it.', no: 'Drei på steinhjulet. Bassenget tømmer seg nedover prosesjonsveien, og den som går der, blir med.' },
-    kind: 'interact', x: WHEEL.sx, z: WHEEL.sz, cd: 30, warn: 1.5, dur: 4.5,
-    shapes: [{ path: 0, from: WAY.s0 - 6, to: WAY.s1 + 1.5 }, SWEPT], effect: { burst: 70, push: 3.2, slow: 0.4, air: false },
+    kind: 'interact', x: WHEEL.sx, z: WHEEL.sz, cd: 22, warn: 1.5, dur: 8,
+    shapes: [{ path: 0, from: WAY.s0 - 6, to: WAY.s1 + 1.5 }, SWEPT], effect: { burst: 60, dps: 14, push: 6, slow: 0.3, air: false },
   }],
   ...CAMPAIGN.temple,
   camera: { yaw: 0, pitch: 48, dist: 46 },

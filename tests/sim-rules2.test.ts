@@ -50,6 +50,11 @@ describe('the Lamp', () => {
     const r = new Rig(); const h = r.s.heroes[0]; h.x = h.px = 0; h.z = h.pz = 12; r.sim.w.kill(r.spawn('beetle', 30, { elite: true }), 0); r.run(0.1); expect(r.s.pickups.some((p) => p.kind === 'oil')).toBe(false); r.s.lampHp = 50; r.sim.w.kill(r.spawn('beetle', 30, { elite: true }), 0); r.run(0.6); expect(r.s.pickups.some((p) => p.kind === 'oil')).toBe(true); h.z = 1; const ev = r.run(2); expect(r.s.lampHp).toBe(50 + RULES.oil * 2); expect(h.oil).toBe(RULES.oil * 2); expect(ev.some((e) => e.e === 'pickup' && e.kind === 'oil')).toBe(true); h.z = 20; r.sim.w.kill(r.spawn('beetle', 30, { elite: true }), 0); r.run(RULES.oilT + 1); expect(r.s.pickups.some((p) => p.kind === 'oil')).toBe(false); expect(r.s.lampHp).toBe(50 + RULES.oil * 2);
   });
 });
+describe('a brisk gate', () => {
+  it('pests hurry through the first stretch and ease off; bosses do not', () => {
+    const d = flat(); const brisk = { to: 20, mul: 1.75 }; const r = new Rig({ ...d, paths: [{ ...d.paths[0], gate: { s: 3, style: 'tunnel', w: 3, h: 2.4, brisk } }] }).noHero(); const m = r.spawn('beetle', 9), late = r.spawn('beetle', 30), boss = r.spawn('spider', 9); r.run(0.3); expect(m.e.speed / m.base).toBeCloseTo(1.75, 2); expect(late.e.speed / late.base).toBeCloseTo(1, 2); expect(boss.e.speed / boss.base).toBeLessThan(1.1); r.run(4.5); expect(m.e.s).toBeGreaterThan(20); expect(m.e.speed / m.base).toBeCloseTo(1, 2);
+  });
+});
 describe('no long tails', () => {
   const tail = (): Rig => { const r = new Rig(flat(), {}, false); r.cmd({ t: 'ready', on: true }); (r.sim as unknown as { queue: unknown[] }).queue = []; for (const m of r.sim.w.mobs) m.dead = true; r.s.waveSize = 20; return r; };
   it('the last few hurry, unless somebody is hitting them', () => { const r = tail(); r.s.heroes[0].z = 24; const m = r.spawn('beetle', 10, { hp: 100 }); r.run(4); expect(m.e.flags & EF.HURRY).toBeTruthy(); expect(m.e.speed).toBeGreaterThan(m.base * 2); r.run(2, () => { m.e.hitT = r.s.time; }); expect(m.hurry).toBeCloseTo(HURRY.hit, 5); r.spawn('beetle', 8, { hp: 100 }); r.spawn('beetle', 6, { hp: 100 }); r.run(1, () => { m.e.hitT = r.s.time; }); expect(m.hurry).toBeCloseTo(1.2, 5); });
@@ -60,6 +65,10 @@ describe('no long tails', () => {
   it('not while a boss lives, and not after the last wave', () => { const r = tail(); r.spawn('mouse', 20, { hp: 100 }); r.run(0.3); expect(r.s.canCall).toBe(false); const q = tail(); q.s.wave = q.s.waves; q.spawn('beetle', 10, { hp: 100 }); q.run(0.3); expect(q.s.canCall).toBe(false); });
 });
 describe('periodic mechanisms', () => {
+  it('one that announces itself for long is not spent on a single straggler', () => {
+    const go = (warn: number, n: number): boolean => { const r = new Rig(flat({ mechs: [mech({ kind: 'periodic', cd: 2, warn, dur: 1, shapes: [{ path: 0, from: 8, to: 60 }], effect: { burst: 5 } })] })).noHero(); for (let i = 0; i < n; i++) r.spawn('beetle', 6 + i, { hp: 100 }); return r.run(22).some((e) => e.e === 'mechwarn'); };
+    expect(go(1, 1)).toBe(true); expect(go(4, 1)).toBe(false); expect(go(4, 2)).toBe(true);
+  });
   it('wait until somebody will be there', () => {
     const r = new Rig(flat({ mechs: [mech({ kind: 'periodic', cd: 2, warn: 1, dur: 1, shapes: [{ path: 0, from: 26, to: 32 }], effect: { burst: 40 } })] })).noHero(); let ev = r.run(12); expect(ev.some((e) => e.e === 'mechwarn')).toBe(false); expect(r.s.mechs[0].waiting).toBe(true); const l = [0, 1, 2, 3].map((i) => r.spawn('beetle', 14 + i, { hp: 100 })); ev = r.run(14); expect(ev.some((e) => e.e === 'mech')).toBe(true); expect(l.filter((m) => lost(m) > 0).length).toBeGreaterThanOrEqual(2);
   });

@@ -8,7 +8,7 @@ import { Bot, COMPETENT, PASSIVE } from '@/sim/bot';
 import { standIn } from '../tools/balance/layouts';
 import { Sim } from '@/sim/sim';
 import { EF, type Difficulty, type GameMode, type HeroId, type LevelId } from '@/sim/types';
-import { composeWaves, dayAt } from '@/sim/waves';
+import { composeWave, composeWaves, dayAt } from '@/sim/waves';
 import { finite, flat, idle, mech, Rig, setup } from './sim-util';
 
 /** Play with bots until something ends or `ticks` have passed. */
@@ -75,11 +75,14 @@ describe('waves', { timeout: 60000 }, () => {
     } expect(two / all).toBeGreaterThan(0.8);
     for (const k of ['count', 'hp', 'boss'] as const) for (let n = 1; n < 4; n++) expect(company(n + 1)[k]).toBeGreaterThan(company(n)[k]); expect(company(4).pay * company(4).count).toBeLessThan(2.6); expect(company(9)).toEqual(company(4));
   });
+  it('a team on a single road meets sturdier pests instead of a second gate; one or two figures do not', () => {
+    const c = CAMPAIGN.cove, hp = (n: number, paths: number): number => composeWave(c.roster, 4, c.waveCount, 'proper', n, 5, { paths, airPaths: 2, tune: c.tune }).hp; for (const n of [1, 2]) expect(hp(n, 1)).toBeCloseTo(hp(n, 2), 6); for (const n of [3, 4]) expect(hp(n, 1)).toBeGreaterThan(hp(n, 2) * 1.2);
+  });
   it('the gates wait while the board is full', () => {
     const r = new Rig(flat()); const sim = r.sim as unknown as { queue: { t: number; enemy: string; path: number; hp: number; elite: boolean }[]; waveT: number }; for (let i = 0; i < RULES.crowd; i++) r.spawn('beetle', 1 + (i % 60) * 0.5, { hp: 1e4 }); sim.waveT = 0; sim.queue = [{ t: 0.5, enemy: 'moth', path: 0, hp: 1, elite: false }, { t: 1e9, enemy: 'beetle', path: 0, hp: 1, elite: false }]; r.s.lampHp = r.s.lampMaxHp = 1e9;
     r.run(2); expect(r.s.enemies.length).toBe(RULES.crowd); r.sim.w.kill(r.sim.w.mobs[0], -1); r.run(1); expect(r.s.enemies.some((e) => e.type === 'moth')).toBe(true);
   });
-  it('Infestation has its own word on dioramas that are kind on purpose; Proper does not notice', () => { expect(tuneOf('cove', 'proper')).toBe(CAMPAIGN.cove.tune); expect(tuneOf('cove', 'calm')).toBe(CAMPAIGN.cove.tune); expect(tuneOf('cove', 'infestation')).toBeGreaterThan(CAMPAIGN.cove.tune); expect(tuneOf('forge', 'infestation')).toBe(CAMPAIGN.forge.tune); });
+  it('Infestation has its own word on dioramas that are easy there; Proper does not notice', () => { for (const d of ['calm', 'proper'] as const) expect(tuneOf('raincity', d)).toBe(CAMPAIGN.raincity.tune); expect(tuneOf('raincity', 'infestation')).toBeGreaterThan(CAMPAIGN.raincity.tune); expect(tuneOf('forge', 'infestation')).toBe(CAMPAIGN.forge.tune); });
   it('stag beetles make their first appearance one at a time', () => {
     for (const id of ['oasis', 'forge', 'clouds', 'workshop'] as const) { const c = CAMPAIGN[id], w = c.roster.intro.find((i) => i.enemy === 'stag')!.wave; for (let seed = 1; seed <= 40; seed++) { const g = composeWaves(c.roster, c.waveCount, 'proper', 1, seed, { paths: 2, airPaths: 2, tune: c.tune })[w - 1].filter((x) => x.enemy === 'stag'); expect(g.length).toBeGreaterThan(0); expect(Math.max(...g.map((x) => x.count))).toBe(1); expect(g.length).toBeLessThanOrEqual(3); expect(g.some((x) => x.elite)).toBe(false); } }
   });
