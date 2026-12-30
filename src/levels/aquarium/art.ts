@@ -47,9 +47,9 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     onMech(_i, phase, p) { props.onMech(phase, p); life.onMech(phase, p); }, onLamp: castle.onLamp,
     dispose() { for (const x of bin) x.dispose(); },
     beauty: [
-      { pos: [6.4, 8, 42], look: [1.8, 5.2, 0], fov: 41, day: 0.2, aperture: 0.5 },
-      { pos: [2, 3.0, 12], look: [-2, 2.6, -8], fov: 36, day: 0.42, aperture: 0.7 },
-      { pos: [14, 5, -2], look: [-2, 5, -18], fov: 36, day: 0.8, aperture: 0.5 },
+      { pos: [6.4, 8, 42], look: [1.8, 5.2, 0], fov: 41, day: 0.42, focus: 27, aperture: 0.05 },
+      { pos: [2, 3.0, 12], look: [-2, 2.6, -8], fov: 36, day: 0.3, focus: 13, aperture: 0.14 },
+      { pos: [14, 5, -2], look: [-2, 5, -18], fov: 36, day: 0.8, focus: 19, aperture: 0.22 },
     ],
   };
 };
