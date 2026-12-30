@@ -52,7 +52,7 @@ export function buildStrata(engine: Engine, f: LandField, rim: Rim[], baseY: num
   }
   const idx: number[] = []; for (let c = 0; c < cols - 1; c++) for (let j = 0; j < rows - 1; j++) { const a = c * rows + j, b = a + 1, d = a + rows, e = d + 1; idx.push(a, b, d, d, b, e); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('aBand', new THREE.BufferAttribute(bn, 4)); g.setAttribute('aTop', new THREE.BufferAttribute(tp, 2)); g.setIndex(idx); g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, strataMaterial(engine, strata, per, calm)); m.castShadow = m.receiveShadow = true; m.name = 'strata'; return m;
+  const m = new THREE.Mesh(g, strataMaterial(engine, strata, per, calm)); m.receiveShadow = true; m.name = 'strata'; return m;
 }
 
 function strataMaterial(engine: Engine, strata: Stratum[], per: number, calm: number): THREE.MeshStandardMaterial {

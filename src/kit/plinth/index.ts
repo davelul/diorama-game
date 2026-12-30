@@ -114,7 +114,7 @@ function nameplate(def: LevelDef, mat: THREE.MeshStandardMaterial, curve: number
   if (curve > 0) { g.dispose(); const n = 48; g = new THREE.BoxGeometry(w, h, 0.07, n, 1, 1).translate(0, 0, 0.035); }
   const p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / w + 0.5; uv[i * 2 + 1] = p.getY(i) / h + 0.5; if (curve > 0) { const a = p.getX(i) / curve, R = curve + p.getZ(i); p.setXYZ(i, Math.sin(a) * R, p.getY(i), Math.cos(a) * R - curve); } } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (curve > 0) g.computeVertexNormals();
   mat.map = tc; mat.normalMap = tn; mat.roughnessMap = to; mat.metalnessMap = to; mat.roughness = 1;
-  const mesh = new THREE.Mesh(g, mat); mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'nameplate'; return { mesh, dispose: () => { off(); tc.dispose(); tn.dispose(); to.dispose(); g.dispose(); mat.dispose(); } };
+  const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.name = 'nameplate'; return { mesh, dispose: () => { off(); tc.dispose(); tn.dispose(); to.dispose(); g.dispose(); mat.dispose(); } };
 }
 
 export function buildPlinth(engine: Engine, def: LevelDef, o: PlinthOpts = {}): Plinth {
@@ -131,7 +131,7 @@ export function buildPlinth(engine: Engine, def: LevelDef, o: PlinthOpts = {}): 
   // bun feet
   const prof: THREE.Vector2[] = [[0, 0.02], [0.62, 0.02], [0.66, -0.06], [0.56, -0.12], [0.52, -0.18], [0.72, -0.26], [0.88, -0.42], [0.92, -0.58], [0.84, -0.76], [0.66, -0.88], [0.44, -0.93], [0, -0.94]].map((a) => new THREE.Vector2(a[0], a[1])); const fg = new THREE.LatheGeometry(new THREE.SplineCurve(prof.slice(1, -1)).getPoints(28), 28); const nFeet = def.bounds.type === 'rect' ? 4 : 6; const feet = new THREE.InstancedMesh(fg, metal, nFeet); const M = new THREE.Matrix4(); const per = perimeter(def.bounds); (metal as THREE.Material).side = THREE.DoubleSide;
   for (let i = 0; i < nFeet; i++) { let r: RimPoint; if (def.bounds.type === 'rect') { const s = [1, 1, -1, -1][i], t = [1, -1, -1, 1][i]; const b = def.bounds, q = b.r * 0.72; r = { x: s * (b.hx - q * 0.42), z: t * (b.hz - q * 0.42), nx: s * 0.7, nz: t * 0.7, s: 0 }; } else r = rimAt(def.bounds, (per * (i + 0.5)) / nFeet); feet.setMatrixAt(i, M.makeTranslation(r.x, baseY - 3.46, r.z)); }
-  feet.castShadow = feet.receiveShadow = true; feet.name = 'feet'; g.add(feet); disposers.push(() => fg.dispose());
+  feet.receiveShadow = true; feet.name = 'feet'; g.add(feet); disposers.push(() => fg.dispose());
   void outlinePoints;
   return { group: g, baseY, tableY: baseY - 4.4, reach: 1.76, dispose: () => disposers.forEach((d) => d()) };
 }
