@@ -40,7 +40,10 @@ const VPOS = /* glsl */`
   transformed = vec3(dot(iM0, q), dot(iM1, q), dot(iM2, q));
   if (aBone.w > ${PAT.crown - 0.5} && aBone.w < ${PAT.crown + 0.5} && vS1.x < 0.5) transformed = vec3(iM0.w, -90.0, iM2.w); /* only fine specimens wear one */
 `;
-const COLOR = /* glsl */`${PEST_GLSL.COLOR}
+/* our own fire is gold in this game: orange and red belong to what hurts the players */ const COLOR = /* glsl */`
+#define PE_FIRE vec3(1.0, 0.86, 0.30)
+#define PE_FIRE_RIM vec3(0.95, 0.50, 0.01)
+${PEST_GLSL.COLOR}
   if (vS6.y > 0.5) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)); diffuseColor.rgb = mix(diffuseColor.rgb, GOLD * (0.30 + 1.15 * l), 0.86 * (1.0 - face)); peGloss = max(peGloss, 0.9 * (1.0 - face)); peEm += GOLD * 0.10 * (1.0 - face); }
   if (vS6.x > 0.01) { /* marked by the quill: ink has run down over it and glows at its edge */ float d = q.y * 2.6 - 0.95 + 0.42 * sin(q.x * 7.0 + sd) + 0.30 * sin(q.z * 8.0 - sd), w = fwidth(d) + 0.02; float in_ = cv(-d, w) * vS6.x * (1.0 - face); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.030, 0.200), in_ * 0.88); peEm += vec3(0.42, 0.16, 1.0) * cv(abs(d) - 0.13, w) * vS6.x * (1.0 - face) * 0.8; }
 `;
@@ -55,6 +58,6 @@ const OUT = /* glsl */`
 export interface CrowdMaterials { body: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial; /** x the night's cool edge of light, y how much they glow of themselves */ edge: { value: THREE.Vector2 } }
 export function crowdMaterials(sheet: THREE.Texture): CrowdMaterials {
   const body = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), edge = { value: new THREE.Vector2(1, 0) }; body.name = 'swarm pest'; Object.assign(body.userData, { ink: 0.95, rim: 0.9, noCaustics: true });
-  const patch: Patch = { key: 'swarm-pest-2', uniforms: { tSheet: { value: sheet }, uEdge: edge }, vertexPars: VPARS, vertexNormal: VNORMAL, vertexPos: VPOS, fragPars: `${PEST_GLSL.FPARS}\nflat varying vec4 vS6; uniform vec2 uEdge;`, fragColor: COLOR, fragEmissive: /* glsl */`totalEmissiveRadiance += peEm;`, fragLight: PEST_GLSL.LIGHT, fragOut: OUT };
+  const patch: Patch = { key: 'swarm-pest-3', uniforms: { tSheet: { value: sheet }, uEdge: edge }, vertexPars: VPARS, vertexNormal: VNORMAL, vertexPos: VPOS, fragPars: `${PEST_GLSL.FPARS}\nflat varying vec4 vS6; uniform vec2 uEdge;`, fragColor: COLOR, fragEmissive: /* glsl */`totalEmissiveRadiance += peEm;`, fragLight: PEST_GLSL.LIGHT, fragOut: OUT };
   patchMaterial(body, patch); return { body, depth: depthMaterialFor(body), edge };
 }

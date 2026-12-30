@@ -104,7 +104,7 @@ export function makeCrowd(ctx: SwarmCtx): CrowdView {
     if (F & (FF.ELITE | FF.THIEF | FF.BOSS)) { const q = Math.max(rx, rz) * 1.35 + 0.14, hp = f.hp / Math.max(1, f.maxHp); ground.add(x, g + 0.01, z, 0, q, q, 0, -0.95); marks.add(MK.glint, x, mid + 0.1, z, girth * 1.35, 1, seed, girth); if (f.hp < f.maxHp) marks.add(MK.bar, x, y + (m.top + 0.14) * s, z, clamp(m.half * 0.74, 0.34, 0.8) * Math.sqrt(s), 1, 0, 0.7, hp, hp, 0); } else if (F & FF.GOLDEN) marks.add(MK.glint, x, mid + 0.1, z, girth * 1.35, 1, seed, girth);
     if (b.frost > 0.3) ice.add(x, m.flying ? y - 0.5 * m.top * s : y, z, b.yaw + 0.3, (Math.min(m.foot[0], 0.9) + 0.16) * s * 1.12, (m.top * 0.92 + 0.05) * s, (m.foot[1] + 0.18) * s * 1.10, clamp01((b.frost - 0.3) * 1.43));
     if (b.sleep > 0.3) marks.add(MK.bubble, hx, hy - 0.10 * s, hz, 0.34 * Math.sqrt(s), b.sleep, seed, 1.0 * s); else if (b.stun > 0.3) marks.add(MK.stars, hx, hy + 0.10 * s, hz, clamp(m.half * 0.75, 0.34, 1.1) * s * 0.85, b.stun, seed, 0.7);
-    if (b.burn > 0.05 && flames < FLAMES) { flames++; marks.add(MK.flame, x, mid + girth * 0.55, z, girth * 0.95 * (0.6 + 0.4 * b.burn), b.burn, seed, girth * 0.5); }
+    if (b.burn > 0.05 && flames < FLAMES) { flames++; marks.add(MK.flame, x, mid + girth * 0.55, z, girth * 0.95 * (0.6 + 0.4 * b.burn), b.burn, seed, girth * 0.5, 1); }
     if (b.poison > 0.05 && flames < FLAMES) { flames++; marks.add(MK.poison, x, mid + girth * 0.55, z, girth * 1.05, b.poison, seed, girth * 1.2); } if (f.act === 'summon' && b.type === 'mold') marks.add(MK.heal, x, mid + 0.2, z, girth, 1, seed, girth);
   }
 
