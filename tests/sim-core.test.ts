@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, tuneOf } from '@/content/rosters';
 import { ENEMIES } from '@/content/enemies';
-import { REGRET, TOWERS, towerCost } from '@/content/towers';
+import { REGRET, SAME, TOWERS, towerCost, upgradeCost } from '@/content/towers';
 import { company, RULES } from '@/content/rules';
 import { MUTATORS } from '@/content/mutators';
 import { Bot, COMPETENT, PASSIVE } from '@/sim/bot';
@@ -44,6 +44,10 @@ describe('economy', () => {
   it('pays for kills: some at once, the rest in coins that must be fetched', () => { const r = new Rig(); const m = r.spawn('stag', 30); r.s.gold = 0; r.sim.w.kill(m, 0); r.run(1); expect(r.s.pickups.some((p) => p.kind === 'bigcoin' || p.kind === 'coin')).toBe(true); const now = r.s.gold; expect(now).toBeGreaterThan(5); expect(now).toBeLessThan(20); const h = r.s.heroes[0]; h.x = 0; h.z = 1; r.run(2.5); expect(r.s.gold).toBeGreaterThan(now * 1.6); });
   it('pays a bonus for calling a wave early', () => { const r = new Rig(flat(), {}, false); const g = r.s.gold; r.cmd({ t: 'ready', on: true }); expect(r.s.phase).toBe('wave'); expect(r.s.gold).toBeGreaterThan(g + 15); });
   it('money box pays after a wave, with interest at the top', () => { const r = new Rig(); r.tower(1, 'moneybox', 4, 'a'); r.s.gold = 300; (r.sim as unknown as { queue: unknown[] }).queue = []; const ev = r.run(0.1); expect(ev.some((e) => e.e === 'income' && e.value > 62)).toBe(true); });
+  it('more of the same costs more, another kind does not, and barricades never do', () => {
+    const r = new Rig(); const p = (t: 'watch' | 'thimble' | 'pins'): number => towerCost(r.s, t); const [w, th, pi] = [p('watch'), p('thimble'), p('pins')]; r.tower(0, 'watch'); r.tower(1, 'watch'); r.tower(3, 'pins'); expect(p('watch')).toBe(Math.round(w * (1 + 2 * SAME.build))); expect(p('thimble')).toBe(th); expect(p('pins')).toBe(pi);
+    const three = { type: 'watch', level: 3 } as const, a = upgradeCost(r.s, three, 'a'), b = upgradeCost(r.s, three, 'b'); r.tower(2, 'watch', 4, 'a'); expect(upgradeCost(r.s, three, 'a')).toBe(Math.round(a * (1 + SAME.expert))); expect(upgradeCost(r.s, three, 'b')).toBe(b);
+  });
   it('prices respond to thrift, tools and the inflation mutator', () => { const a = new Rig(flat(), { perks: ['discount'] }); expect(a.s.prices.upgrade).toBeLessThan(1); a.cmd({ t: 'cheat', what: 'charm:thrift' }); expect(towerCost(a.s, 'watch')).toBeLessThan(50); });
 });
 

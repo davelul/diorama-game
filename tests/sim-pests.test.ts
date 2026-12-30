@@ -3,6 +3,7 @@ import { ENEMIES } from '@/content/enemies';
 import { ELITE } from '@/content/enemies';
 import { WEB } from '@/sim/bosses';
 import { EF, ENEMY_IDS, type EnemyId } from '@/sim/types';
+import { shellAt } from '@/sim/waves';
 import { flat, mech, Rig } from './sim-util';
 
 const rig = (): Rig => new Rig().noHero();
@@ -18,6 +19,9 @@ describe('every pest', { timeout: 60000 }, () => {
 describe('statuses', () => {
   it('burn stacks to three, poison ignores armour, repeated stuns fade, bosses shrug', () => {
     const r = rig(), w = r.sim.w; const m = r.dummy('beetle', 20), n = r.dummy('beetle', 25); w.burn(m, 5, 3, -1); for (let i = 0; i < 5; i++) w.burn(n, 5, 3, -1); r.run(1); expect(lost(n) / lost(m)).toBeCloseTo(3, 1); const s = r.dummy('stag', 30); w.poison(s, 10, 2, -1); w.poison(s, 4, 2, -1); r.run(1); expect(lost(s)).toBeCloseTo(10, 0); const t = r.dummy('beetle', 35); const a = w.stun(t, 1, 'stun'), b = w.stun(t, 1, 'stun'), c = w.stun(t, 1, 'stun'); expect(a).toBe(1); expect(b).toBeLessThan(a); expect(c).toBeLessThan(b); expect(w.stun(r.dummy('spider', 5), 1, 'stun')).toBeLessThan(0.35);
+  });
+  it('shells grow through the evening, whatever its length', () => {
+    expect(shellAt(1, 12)).toBe(1); expect(shellAt(12, 12)).toBeGreaterThan(1.7); expect(shellAt(10, 10)).toBeCloseTo(shellAt(14, 14), 0); const at = (wave: number): number => { const r = new Rig(flat({ waveCount: 12 }), {}, false); if (wave > 1) r.cmd({ t: 'cheat', what: 'wave', v: wave }); r.cmd({ t: 'cheat', what: 'start' }); r.run(0.1); return r.spawn('pillbug', 20).armour; }; expect(at(1)).toBe(ENEMIES.pillbug.armour); expect(at(12)).toBeCloseTo(ENEMIES.pillbug.armour * shellAt(12, 12), 5);
   });
   it('armour blunts small hits more than big ones, never below a quarter', () => { const r = rig(), w = r.sim.w; const m = r.dummy('stag', 20); w.damage(m, 8, 'arrow', -1); expect(lost(m)).toBeCloseTo(2, 3); w.damage(m, 100, 'arrow', -1); expect(lost(m)).toBeCloseTo(2 + 100 - ENEMIES.stag.armour, 3); });
   it('stitched pests share their troubles', () => { const r = rig(), w = r.sim.w; const a = r.dummy('beetle', 20), b = r.dummy('beetle', 25); a.stitch = b.stitch = 5; a.stitchT = b.stitchT = 99; w.damage(a, 100, 'arrow', -1); expect(lost(b)).toBeCloseTo(45, 0); });
