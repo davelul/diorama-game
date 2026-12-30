@@ -20,7 +20,7 @@ export interface GrassOpts {
   /** where it grows, 0..1 (multiplied with the coverage of `on` layers of the level's terrain) */
   mask?: Mask;
   /** terrain layers it grows on; default grass/dryGrass/moss for grasses, anything for crops. [] = ignore the terrain */
-  on?: LayerName[];
+  on?: LayerName[]; /** layers that carry the same grass, only shorter and thinner */ thin?: LayerName[];
   /** tufts per square unit multiplier */
   density?: number;
   /** height multiplier */
@@ -108,7 +108,7 @@ export function buildGrass(engine: Engine, def: LevelDef, o: GrassOpts = {}): Gr
   for (let j = 0; j < nzs; j++) for (let i = 0; i < NX; i++) {
     const x = -hx + (i + (crop ? 0.5 + rng.range(-0.45, 0.45) : rng.next())) * stepX, z = -hz + (j + (crop ? 0.5 + rng.range(-0.12, 0.12) : rng.next())) * (crop ? k.rows! : cell), a = rng.next(), b = rng.next(), c = rng.next(), d = rng.next();
     const e = -outlineSdf(def.bounds, x, z); if (e < (over ? 0.02 : 0.18)) continue; const kk = f.idx(x, z); f.sampleIdx(kk, s); if (s.road < rd || s.plot < pd || s.slope > maxSl || s.water < lowW) continue;
-    let w = 1; if (T && on.length) w = T.weight(on, x, z); if (w < 0.06) continue; if (o.mask) w *= o.mask(x, z, s.h, s.slope, s); if (w < 0.05 || a > smooth(0.0, 0.75, w) * 1.05 + 0.02) continue; if (f.deck(x, z)) continue;
+    let w = 1; if (T && on.length) w = Math.min(1, T.weight(on, x, z) + (o.thin ? 0.45 * T.weight(o.thin, x, z) : 0)); if (w < 0.06) continue; if (o.mask) w *= o.mask(x, z, s.h, s.slope, s); if (w < 0.05 || a > smooth(0.0, 0.75, w) * 1.05 + 0.02) continue; if (f.deck(x, z)) continue;
     const clump = fbm2(x * 0.55 + 3, z * 0.55, 3) * 0.5 + 0.5, big = fbm2(x * 0.11 + 31, z * 0.11, 3) * 0.5 + 0.5; let hh = crop ? 0.92 + 0.16 * clump : 0.55 + 0.75 * clump * (0.6 + 0.8 * big); hh *= mix(0.45, 1, smooth(0, 0.8, w)) * mix(0.5, 1, smooth(rd - 0.05, rd + 0.9, s.road)) * mix(0.5, 1, smooth(pd, pd + 0.7, s.plot)); if (hh < 0.12) continue;
     const dryB = clamp01((o.dryness ?? 0.35) * 0.9 + (fbm2(x * 0.16 - 7, z * 0.16 + 5, 3)) * 0.75 + (b - 0.5) * 0.25); f.normal(x, z, nor); let nx = nor[0], nz = nor[2]; if (over && e < 0.22) { const g = (0.22 - e) * 3.2; const r1 = outlineSdf(def.bounds, x + 0.05, z) - outlineSdf(def.bounds, x - 0.05, z), r2 = outlineSdf(def.bounds, x, z + 0.05) - outlineSdf(def.bounds, x, z - 0.05), rl = Math.hypot(r1, r2) || 1; nx = clamp(nx + (r1 / rl) * g, -0.9, 0.9); nz = clamp(nz + (r2 / rl) * g, -0.9, 0.9); }
     const bi = Math.min(cz - 1, Math.floor(((z + hz) / (hz * 2)) * cz)) * cx + Math.min(cx - 1, Math.floor(((x + hx) / (hx * 2)) * cx)); bins[bi].push(x, f.height(x, z) - 0.015, z, c * Math.PI * 2, clamp01(hh * 0.5) * 255, d * 255, (nx * 0.5 + 0.5) * 255, (nz * 0.5 + 0.5) * 255, dryB * 255, 0, clamp01(s.ao * 1.1) * 255, 0); n++;

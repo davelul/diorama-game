@@ -31,5 +31,5 @@ export function planting({ def, engine, rng, quality }: ArtContext, land: Terrai
   add(plant(engine, 'mossCushion', scatter({ def, rng: rng.fork('cushion'), count: lite ? 20 : 60, radius: 0.5, avoid: { road: 0.15, plot: 0.2, collider: 0.1, edge: 0.3 }, mask: m.all((x, z) => (Math.hypot(x - COURT.x, z - COURT.z) > COURT.r + 1 ? 1 : 0), m.patches(0.2, 0.4, 0.1, 3)), scale: [0.8, 1.7] }), { ...T, variants: 2, lod: 2 }));
   add(plant(engine, 'petals', CHERRIES.flatMap((c, i) => scatter({ def, rng: rng.fork('petal' + i), count: lite ? 16 : 34, radius: 0.42, avoid: { road: -0.8, plot: -99, collider: -99, edge: 0.2 }, mask: m.all(m.disc(c.x, c.z, 3.1 * c.s, 1.2), wet), scale: [0.8, 1.3], area: { x0: c.x - 5, z0: c.z - 5, x1: c.x + 5, z1: c.z + 5 } })), { flower: '#f3c3d0', variants: 3, lod: 2, castShadow: false }));
   // --- a mown strip here and there
-  add(buildGrass(engine, def, { kind: 'lawn', on: ['grass'], height: 0.62, density: 0.8, root: '#4b6428', tip: '#9ab652', dry: '#b9c070', dryness: 0.15, mask: (x, z) => (terraceD(x, z) > -0.3 ? 0 : 1) }).group);
+  add(buildGrass(engine, def, { kind: 'lawn', on: ['grass'], thin: ['moss'], height: 0.62, density: 0.8, root: '#4b6428', tip: '#9ab652', dry: '#b9c070', dryness: 0.15, mask: (x, z) => (terraceD(x, z) > -0.3 ? 0 : 1) }).group);
 }
