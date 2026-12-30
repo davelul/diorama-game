@@ -40,8 +40,8 @@ export class SwarmHostSession extends HostBase<SwarmCommand, SwarmPlayer> implem
   // ---------- people
   protected get events(): number { return 0; }
   protected clean(c: unknown): SwarmCommand | null { return cleanSwarmCommand(c); }
-  protected leaves(slot: number): void { this.sim.removePlayer(slot); }
-  protected returns(slot: number): void { this.sim.restorePlayer(slot); }
+  protected leaves(slot: number): void { this.sim.removePlayer(slot); this.watch.people(); }
+  protected returns(slot: number): void { this.sim.restorePlayer(slot); this.watch.people(); }
   /** a new line, or a page that starts from nothing: whatever was agreed on is forgotten */
   protected joined(p: HostPeer<SwarmCommand>): void { this.tellers.set(p.id, new Teller(p.slot, this.watch, this.clock.now())); }
   protected acknowledge(p: HostPeer<SwarmCommand>, m: InputPacket): void { if (m.ack) this.tellers.get(p.id)?.receipt(m.ack, m.mask); }

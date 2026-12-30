@@ -65,7 +65,7 @@ describe('a room for two games', { timeout: 120000 }, () => {
   });
   it('the host leaves and the night goes on at a friend’s table', async () => {
     const w = new World(BAD), pcs = await party(w, ['Ola', 'Kari', 'Per']); await out(w, pcs); const [a, b, c] = pcs; god(a); a.n!.send({ t: 'cheat', what: 'level', v: 6 }); await w.run(16000); const was = a.n!.state, t = was.time, arms = was.heroes.map((h) => h.weapons.map((x) => x.id + x.level)), level = was.level; const code = a.lobby.state.code;
-    expect(a.lobby.handOver()).toBe('Kari'); a.n = null; await w.run(20000); expect(b.handed).toEqual([null]); expect(c.handed).toEqual(['Kari']); expect([b.lobby.state.isHost, b.lobby.state.code, b.playing, c.playing, b.nights, c.nights]).toEqual([true, code, true, true, 2, 2]); const s = b.n!.state;
+    expect(a.lobby.handOver()).toBe('Kari'); a.n = null; const old = c.n; let ghosts = 0; await w.run(20000, () => { if (c.n && c.n !== old && c.n.state.heroes[0].state !== 'gone') ghosts++; }); expect(ghosts, 'the one who left never flashes up at the new table').toBe(0); expect(b.handed).toEqual([null]); expect(c.handed).toEqual(['Kari']); expect([b.lobby.state.isHost, b.lobby.state.code, b.playing, c.playing, b.nights, c.nights]).toEqual([true, code, true, true, 2, 2]); const s = b.n!.state;
     expect(s.time).toBeGreaterThan(t - 8); expect(s.level).toBeGreaterThanOrEqual(level); for (const i of [1, 2]) for (const x of arms[i]) expect(s.heroes[i].weapons.map((q) => q.id)).toContain(x.replace(/\d+$/, '')); expect(s.heroes[0].state).toBe('gone'); await agree(w, [b, c]);
   });
   it('a night that is going on alone is opened to a friend', async () => {

@@ -37,6 +37,7 @@ export class SwarmClientSession extends ClientBase<Pending> implements SwarmNetS
   private papers: Record<PaperName, { past: Map<number, Json>; ver: number; now: Json }> = { vitals: { past: new Map(), ver: 0, now: null }, affairs: { past: new Map(), ver: 0, now: null }, sums: { past: new Map(), ver: 0, now: null } }; private echo: { seq: number; i: number; at: number } | null = null; private ownWord: OwnWord | null = null; private ahead = 0; private day = 0;
   constructor(readonly setup: SwarmSetup, readonly stage: StageDef, slot: number, o: ClientOptions = {}) {
     super(slot, o); this.state = newSwarmState(setup, stage); this.state.shrines = []; this.state.crates = []; this.world = { s: this.state, shift: 0 }; this.own = new OwnFigure(stage);
+    this.state.heroes.forEach((h, i) => { if (i !== slot) h.state = 'gone'; }); // until the host has said who is here: whoever left before a hand-over must not flash up
   }
   // ---------------------------------------------------------------------------------------- what the page asks for
   setInput(m: MoveInput): void { this.input = { mx: m.mx, mz: m.mz, pour: false, focus: 0 }; }

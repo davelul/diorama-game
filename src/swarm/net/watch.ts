@@ -18,6 +18,8 @@ export class Watch implements World {
   readonly lanes: Record<PaperName, Lane> = { vitals: new Lane(), affairs: new Lane(), sums: new Lane() }; private papers = new Papers(); private key = '';
   constructor(readonly s: SwarmState, readonly insides: Insides) { this.p = Math.round(s.time / TICK) - 1; this.look([], true); }
   /** After every step of the rules. `moved`: the world did not stand still. */
+  /** somebody came or went between two ticks, or before the first one: nobody may be told the old list */
+  people(): void { this.lanes.vitals.write(this.papers.vitals(this.s)); }
   look(ev: SwarmEvent[], moved: boolean): void {
     const s = this.s; this.events = ev; if (moved) this.p++; this.shift = this.p - Math.round(s.time / TICK); this.freshFoes = []; for (const t of this.tables) t.fresh = [];
     const fell = new Map<number, { by: number; src: HurtSrc }>(), acted = new Set<number>(); for (const e of ev) if (e.e === 'die') fell.set(e.id, e); else if (e.e === 'act') acted.add(e.id);
