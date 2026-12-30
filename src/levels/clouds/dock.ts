@@ -1,5 +1,5 @@
 /** The inhabited part: harbour office for ships that never touch water, a shepherd who counts for a living, the post, and a bench with a view of the weather. */
-import { Batch, barrel, beam, bench, box, bunting, chimney, cyl, crate, fence, flag, house, lantern, lathe, plank, ring, rope, sack, sheet, tube, type V2, type V3 } from './kit';
+import { Batch, barrel, beam, bench, box, bunting, cyl, crate, flag, house, lantern, laundry, lathe, plank, ring, rope, sack, sheet, tube, type V2, type V3 } from './kit';
 import { lerp } from '@/core/math';
 import { DECKS, ISLETS, PLACES, deckY, ground } from './land';
 import { sheepOne } from './life';
@@ -31,7 +31,6 @@ export function dock(b: Batch, S: Signs): void {
   });
   // tally board of the flock
   b.at([-16.5, ground(-16.5, 6.4), 6.4], 0.5, () => { b.add(beam([0, -0.2, 0], [0, 1.05, 0], 0.075), 'wood.dark'); b.add(box(0.92, 0.36, 0.045, { bevel: 0.01 }), 'wood', { at: [0, 0.92, 0.055] }); S.add(b, 0.84, 0.29, '#a77a4e', '#fbf0da', [{ t: { en: 'Sheep: 9', no: 'Sauer: 9' }, y: 0.33, size: 0.36, weight: 700 }, { t: { en: 'Clouds: 3 (they insist)', no: 'Skyer: 3 (etter eget utsagn)' }, y: 0.72, size: 0.22 }], { at: [0, 0.92, 0.079] }); });
-  const F = (pts: V2[]): void => fence(b, pts, { h: 0.62, ground: (x: number, z: number) => ground(x, z) }); void F;
   // ---- the ram, who asked for a place of his own
   { const i = islet('ram'); b.at([i.x + 0.1, i.y + 0.12, i.z], 0.35, () => sheepOne(b, 'stand', 1.15, { horns: true, live: 9.1 })); }
   // ---- post box in the middle of nowhere. Collected daily
@@ -39,5 +38,7 @@ export function dock(b: Batch, S: Signs): void {
   // ---- the bench
   { const i = islet('bench'); b.at([i.x, i.y + 0.1, i.z], 0.4, () => { bench(b, { at: [0, 0, -0.2], w: 1.35, back: true, color: '#e3d2b4' }); b.at([1.05, 0, 0.15], -0.2, () => { b.add(cyl(0.035, 0.035, 0.85, 8), 'brass'); b.add(box(0.7, 0.44, 0.03, { bevel: 0.008 }), 'brass', { at: [0, 0.92, 0.02], rot: [-0.35, 0, 0] }); b.at([0, 0.92, 0.02], [-0.35, 0, 0], () => S.add(b, 0.64, 0.38, '#264e6b', '#f7e7c8', [{ t: { en: 'VIEWPOINT', no: 'UTSIKTSPUNKT' }, y: 0.26, size: 0.2, weight: 800 }, { t: { en: 'The view is temporarily', no: 'Utsikten er midlertidig' }, y: 0.56, size: 0.13 }, { t: { en: 'out of order.', no: 'ute av drift.' }, y: 0.75, size: 0.13 }], { at: [0, 0, 0.018], edge: '#d9b56a' })); }); lantern(b, { at: [-1.0, 0, 0.1], kind: 'post', h: 1.35, light: 0.8 }); }); }
   // pennants from the observatory to the pine on the point
-  bunting(b, [1.0, ground(1.0, -18.2) + 3.6, -18.4], [5.3, ground(6.5, -18.4) + 3.1, -18.2], { kind: 'flags', sag: 0.7, colors: ['#f0745a', '#f7ecd8', '#8fbcd8', '#e9b48f'] }); void chimney;
+  bunting(b, [1.0, ground(1.0, -18.2) + 3.6, -18.4], [7.3, ground(6.9, -18.8) + 2.75, -18.7], { kind: 'flags', sag: 0.75, colors: ['#f0745a', '#f7ecd8', '#8fbcd8', '#e9b48f'] });
+  // the astronomer's washing dries fastest where nobody can take it in
+  laundry(b, [7.15, ground(6.9, -18.8) + 1.75, -18.75], [11.95, 6.15, -20.55], { colors: ['#f7ecd8', '#8fbcd8', '#f0745a', '#f7ecd8', '#2f4f86'] });
 }

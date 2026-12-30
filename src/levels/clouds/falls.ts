@@ -38,7 +38,7 @@ export function smoke(at: [number, number, number][]): THREE.Mesh {
 
 /** Lamps drowned in the cloud: they come on at dusk. Slots 0..8 of the sea's glows; 9..11 belong to the storm */
 export class Drowned {
-  private k = 0; private at: [number, number, number, string, number][] = [[-9.6, -3.0, 15.8, '#ffb35c', 0.9], [7.6, -3.1, 7.2, '#ffab5a', 0.8], [-12.6, -3.0, -3.0, '#ff9a5c', 0.75], [11.2, -3.2, -5.6, '#ffc27a', 0.75], [14.0, -3.0, 16.6, '#ffb05c', 0.85], [-24.8, -3.2, -12.5, '#ff9f5a', 0.7], [25.8, -3.1, 3.6, '#ffc07a', 0.7], [-24.6, -3.0, 15.6, '#7fa6ff', 0.6]];
+  private k = 0; private at: [number, number, number, string, number][] = [[-7.8, -3.0, 11.2, '#ffb35c', 0.95], [7.6, -3.1, 7.6, '#ffab5a', 0.8], [-12.6, -3.0, -3.0, '#ff9a5c', 0.8], [11.2, -3.2, -5.6, '#ffc27a', 0.8], [13.2, -3.0, 14.6, '#ffb05c', 0.85], [-14.6, -3.2, -13.4, '#ff9f5a', 0.7], [23.4, -3.1, -1.4, '#ffc07a', 0.7], [-22.4, -3.0, 2.2, '#7fa6ff', 0.65]];
   constructor(private sea: CloudSea) { this.at.forEach(([x, y, z, c, k], i) => { const g = sea.glows[i]; g.x = x; g.y = y; g.z = z; g.r = lerp(5, 7.5, k); g.color.set(c); }); const g = sea.glows[8]; g.x = LAMP.x + 0.6; g.y = -2.2; g.z = LAMP.z + 5.4; g.r = 9; g.color.set('#ffae55'); }
   update(dt: number, t: number, night: number, lamp: number): void { this.k = damp(this.k, smooth(0.12, 0.6, night), 2, dt); this.at.forEach(([, , , , k], i) => { this.sea.glows[i].k = this.k * k * 2.3 * (0.82 + 0.18 * Math.sin(t * 0.7 + i * 2.1) * Math.sin(t * 0.31 + i)); }); this.sea.glows[8].k = lerp(0.35, 2.6, this.k) * lamp; }
 }

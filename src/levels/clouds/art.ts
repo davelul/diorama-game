@@ -22,8 +22,8 @@ import { dock } from './dock';
 import { flight } from './flight';
 import { planting, roots, useRims } from './green';
 
-/** `?part=sea,isles` builds only those crafts, for quick looks at the bench */
-const only = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('part'); const want = (p: string): boolean => !only || only.split(',').includes(p);
+/** `?craft=sea,isles` builds only those crafts, for quick looks at the bench */
+const only = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('craft'); const want = (p: string): boolean => !only || only.split(',').includes(p);
 
 export const buildArt: ArtBuilder = ({ def, rng, engine }) => {
   const group = new THREE.Group(); group.name = 'clouds'; const off: (() => void)[] = []; const T0 = performance.now(); let T1 = T0;
@@ -32,7 +32,7 @@ export const buildArt: ArtBuilder = ({ def, rng, engine }) => {
   const T = buildTerrain(engine, def, { ground, ledge: null, layers: [
     { tex: 'grass', tint: '#e6ecc4' }, { tex: 'dryGrass', tint: '#f2e6c0', mask: m.patches(0.10, 0.36, 0.16) }, { tex: 'moss', tint: '#dfe8c0', mask: m.patches(0.13, 0.26, 0.12, 4) },
     { tex: 'dirt', tint: '#f6dcc0', mask: (x, z) => Math.max(0.8 * Math.max(0, 1 + shore(x, z) / 0.5), pondSd(x, z) < 0.1 ? 0.9 : 0) }, { tex: 'needles', mask: () => 0 }, { tex: 'rock', mask: m.onSlope(0.9, 1.3) },
-  ], road: { tex: 'road', tint: '#fff0dc', rut: 0.4, wobble: 0.3 }, plot: { tex: 'road', tint: '#f6e2cc' }, macro: { a: '#fff4d8', b: '#d2e4d6', amount: 0.6 } }); off.push(() => T.dispose());
+  ], road: { tex: 'road', color: '#ecd6b6', scale: 0.7, bump: 0.4, rut: 0.28, wobble: 0.34, soft: 0.28 }, plot: { tex: 'road', color: '#cfae8a', scale: 0.7, bump: 0.5 }, macro: { a: '#fff4d8', b: '#d2e4d6', amount: 0.6 } }); off.push(() => T.dispose());
   const isles = buildIsles(engine, T, rng); group.add(isles.group); off.push(() => isles.dispose()); useRims(isles);
   const sea = new CloudSea(engine); if (want('sea')) group.add(sea.mesh); off.push(() => sea.dispose());
   const base: Base | null = craft('base', () => buildBase(engine, def, rng, sea)); if (base) { group.add(base.group); off.push(() => base.dispose()); }
@@ -50,17 +50,17 @@ export const buildArt: ArtBuilder = ({ def, rng, engine }) => {
   // the cloud makes room: gaps to see the chart through, hollows round the things that would drown
   sea.wells[0].set(9.8, 1.6, 2.4, 1); sea.wells[1].set(-7.5, 8.9, 1.6, 0.9); sea.wells[2].set(-10.4, -11.6, 2.2, 1); sea.wells[3].set(11.4, -13.4, 2.2, 1);
   if (import.meta.env.DEV) console.info(`[v] clouds built in ${(performance.now() - T0).toFixed(0)} ms, batch ${(built.tris / 1000).toFixed(0)}k, rock ${(isles.tris / 1000).toFixed(0)}k`); void LAMP; void POND_Y;
-  let clock = 0;
+  let frames = 0; const list = import.meta.env.DEV && typeof location !== 'undefined' && /programs|part=/.test(location.search);
   return {
     group, atmosphere: HOURS, wind: { dir: 70, strength: 0.42, gust: 0.45 },
-    update(dt, t, _day, night) { clock = t; obs?.update(dt, t, night); storm.update(dt, t, night); drowned.update(dt, t, night, lamp.power); sea.update(dt); base?.update(t, night); built.update(dt, t, night); falls?.update(dt, t); geese.update(t, night); lamp.update(dt, t, night); },
-    onMech(i, phase, p) { if (i !== 0) return; storm.phase = phase; storm.p = p; void clock; },
+    update(dt, t, _day, night) { if (list && ++frames === 4) console.info('[v] programs ' + (engine.renderer.info.programs ?? []).map((p) => p.name).join(' ')); obs?.update(dt, t, night); storm.update(dt, t, night); drowned.update(dt, t, night, lamp.power); sea.thin = night; sea.update(dt); base?.update(t, night); built.update(dt, t, night); falls?.update(dt, t); geese.update(t, night); lamp.update(dt, t, night); },
+    onMech(i, phase, p) { if (i !== 0) return; storm.phase = phase; storm.p = p; },
     onLamp(hp, age) { lamp.set(hp, age); },
     dispose() { for (const f of off) f(); },
     beauty: [
       { pos: [19, 12.5, 41], look: [0, -0.4, -1], fov: 36, day: 0 },
-      { pos: [-15.2, 3.0, 18.2], look: [-18.8, 2.1, 12.0], fov: 34, day: 0.2, focus: 7, aperture: 1.6 },
-      { pos: [6.4, 9.4, -3.6], look: [-2.9, 9.0, -18.6], fov: 34, day: 0.62, focus: 16, aperture: 0.8 },
+      { pos: [-22, 3.1, 18.2], look: [-18.9, 2.5, 11], fov: 36, day: 0.2, focus: 6.4, aperture: 1.5 },
+      { pos: [5.2, 8.6, -5.2], look: [-2.6, 9.7, -18.6], fov: 36, day: 0.64, focus: 15, aperture: 0.8 },
     ],
   };
 };

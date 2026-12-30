@@ -64,7 +64,7 @@ function core(pt: (i: number, j: number) => V3 | null, nx: number, nz: number): 
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = v(i, j), b = v(i + 1, j), c = v(i, j + 1), d = v(i + 1, j + 1); if (a >= 0 && b >= 0 && c >= 0) M.idx.push(a, b, c); if (b >= 0 && c >= 0 && d >= 0) M.idx.push(b, d, c); } return M;
 }
 
-export const STONE: RockLook = { tex: 'sandstone', tint: '#f2dcc4', wear: 0.7, top: 'grass', topAmount: 0.18, topTint: '#dfe6b4' };
+export const STONE: RockLook = { tex: 'sandstone', color: '#d8b99b', wear: 0.7, top: 'grass', topAmount: 0.18, topTint: '#dfe6b4' };
 export function buildIsles(engine: Engine, T: Terrain, rng: Rng): Isles {
   const group = new THREE.Group(); group.name = 'isles'; const { geo, loops } = cut(T.mesh.geometry as THREE.BufferGeometry); T.mesh.geometry.dispose(); T.mesh.geometry = geo; group.add(T.group);
   const q = engine.quality.name, chips = q === 'low' ? 2 : q === 'medium' ? 4 : 6; const rock: RockMesh[] = [], soil: RockMesh = { p: [], n: [], a: [], idx: [] };
