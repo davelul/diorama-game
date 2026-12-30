@@ -20,6 +20,9 @@ export async function makeReady(show: Showcase, level: LevelId): Promise<void> {
 }
 /** One module at a time, so that nothing stands still. What cannot be read now is asked for again when it is needed. */
 async function readAll(): Promise<void> {
-  for (const id of CABINET) if (hasLevel(id)) try { await loadDef(id); await loadArt(id); await breathe(); } catch (e) { console.warn('[ready]', id, e); }
-  try { const n = await import('@/swarm/stages'); for (const id of (await import('@/swarm/types')).STAGE_IDS) if (n.hasStage(id)) { await n.loadStage(id); await n.loadStageArt(id); await breathe(); } await Promise.all([import('@/swarm/view'), import('@/swarm/session'), import('@/swarm/run')]); } catch (e) { console.warn('[ready] night', e); }
+  const night = async (): Promise<void> => { const n = await import('@/swarm/stages'); for (const id of (await import('@/swarm/types')).STAGE_IDS) if (n.hasStage(id)) { await n.loadStage(id); await n.loadStageArt(id); await breathe(); } await Promise.all([import('@/swarm/view'), import('@/swarm/session'), import('@/swarm/run')]); };
+  const quiet = (what: string, p: Promise<unknown>): Promise<unknown> => p.catch((e: unknown) => { console.warn('[ready]', what, e); });
+  await quiet('desk', import('@/swarm/ui'));   // one click away
+  for (const id of CABINET) if (hasLevel(id)) { await quiet(id, loadDef(id).then(() => loadArt(id))); await breathe(); }
+  await quiet('night', night());
 }
