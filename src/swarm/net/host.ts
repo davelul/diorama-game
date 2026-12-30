@@ -31,7 +31,7 @@ export class SwarmHostSession extends HostBase<SwarmCommand, SwarmPlayer> implem
     const moved = !before; this.watch.look(ev, moved); for (const t of this.tellers.values()) t.follow(moved);
   }
   protected offer(ms: number): void {
-    const now = this.clock.now(), s = this.sim.state; this.lastSend = now;
+    const now = this.clock.now(), s = this.sim.state; this.lastSend = now; if (this._paused) this.watch.still();
     for (const p of this.peers.values()) {
       const t = this.tellers.get(p.id), link = p.link; if (!t || !link?.open || p.since < p.interval || link.buffered > 48000 || !s.heroes[p.slot]) continue; p.since = 0; // congested: what there is to say is said later, as it is by then
       t.tell(now, (w, seq) => writeHead(w, { run: this.run, seq, base: 0, tick: s.tick, ms, ev: 0, paused: this._paused, live: this.live, used: p.used, low: p.low, cmdAck: p.cmdNext - 1, echo: p.echo, hold: now - p.echoAt }), (d) => { p.bytes += d.length; this.sent += d.length; link.send('fast', d); });

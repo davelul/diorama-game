@@ -20,6 +20,8 @@ export class Watch implements World {
   /** After every step of the rules. `moved`: the world did not stand still. */
   /** somebody came or went between two ticks, or before the first one: nobody may be told the old list */
   people(): void { this.lanes.vitals.write(this.papers.vitals(this.s)); }
+  /** the world stands still: what changed since the papers were last written is told now, not when it goes on */
+  still(): void { const L = this.lanes, s = this.s; L.vitals.write(this.papers.vitals(s)); L.affairs.write(this.papers.affairs(s)); L.sums.write(this.papers.sums(s)); }
   look(ev: SwarmEvent[], moved: boolean): void {
     const s = this.s; this.events = ev; if (moved) this.p++; this.shift = this.p - Math.round(s.time / TICK); this.freshFoes = []; for (const t of this.tables) t.fresh = [];
     const fell = new Map<number, { by: number; src: HurtSrc }>(), acted = new Set<number>(); for (const e of ev) if (e.e === 'die') fell.set(e.id, e); else if (e.e === 'act') acted.add(e.id);

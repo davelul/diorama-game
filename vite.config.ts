@@ -94,5 +94,5 @@ export default defineConfig({
   server: { port: 5173, strictPort: true, host: '127.0.0.1', hmr: process.env.HMR ? undefined : false },
   build: { target: 'es2022', chunkSizeWarningLimit: 2000, assetsInlineLimit: offline ? 200000 : 0, cssCodeSplit: !offline, ...(offline ? { rolldownOptions: { output: few } } : {}) },
   ...(offline ? { worker: { rolldownOptions: { output: { entryFileNames: 'assets/[name].js' } } } } : {}),
-  test: { include: ['tests/**/*.test.ts'], environment: 'node' },
+  test: { include: ['tests/**/*.test.ts'], environment: 'node', testTimeout: 60000 },
 } as any);

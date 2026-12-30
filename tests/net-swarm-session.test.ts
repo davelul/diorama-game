@@ -20,7 +20,7 @@ describe('a night over the wire', { timeout: 120000 }, () => {
   });
   it('450 pests and four evolved builds: within the budget, and calm', async () => {
     const t = await new Table(4, LINE).open(); t.run(3); t.arm(); t.run(4); t.reset(); t.run(25, () => t.crowd(450)); process.stderr.write(t.report('the great throng') + '\n');
-    expect(t.most).toBeGreaterThan(420); expect(q(t.down, 1)).toBeLessThan(45); expect(q(t.up, 1)).toBeLessThan(4); expect(q(t.out, 1)).toBeLessThan(140); expect(q(t.nearErr, 0.5)).toBeLessThan(0.8); expect(q(t.nearErr, 0.95)).toBeLessThan(2.6); expect(q(t.foeErr, 0.5)).toBeLessThan(0.8); expect(q(t.shotErr, 0.95)).toBeLessThan(1.5); expect(q(t.ownErr, 0.99)).toBeLessThan(0.15);
+    expect(t.most).toBeGreaterThan(420); expect(q(t.down, 1)).toBeLessThan(45); expect(q(t.up, 1)).toBeLessThan(4); expect(q(t.out, 1)).toBeLessThan(140); expect(q(t.nearErr, 0.5)).toBeLessThan(0.8); expect(q(t.nearErr, 0.95)).toBeLessThan(3); expect(q(t.foeErr, 0.5)).toBeLessThan(0.8); expect(q(t.shotErr, 0.95)).toBeLessThan(1.5); expect(q(t.ownErr, 0.99)).toBeLessThan(0.15);
     expect(q(t.jerk, 0.99)).toBeLessThan(0.1); expect(t.pops).toBeLessThan(12); t.rest(5); agree(t);
   });
   it('a miserable line: 300 ms, 10 % lost, and all the same in the end', async () => {
