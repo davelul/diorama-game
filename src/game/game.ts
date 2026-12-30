@@ -8,7 +8,7 @@ import { hasLevel, loadDef } from '@/levels';
 import { breathe, GameView } from '@/view/gameview';
 import { vfxSettings } from '@/view/vfx';
 import { setPlotPreview, type PlotPreview } from '@/view/plots';
-import { createLobby, lastRoom, NetError, netErrorText, netStatusText, type NetLaunch, type NetSession } from '@/net';
+import { createLobby, lastRoom, NetError, netErrorText, netStatusText, type NetLaunch, type NetNotice, type NetSession, type NightLaunch } from '@/net';
 import { MenuFlow, UI, type RunRequest } from '@/ui';
 import { unlockedTowers } from '@/content/progress';
 import { audio } from '@/audio';
@@ -25,6 +25,10 @@ import { LocalSession, type Session } from './session';
 import { PhotoRig } from './photo';
 import { ReleaseWatch, isOld, newestRelease, refresh } from './release';
 import { Showcase } from './showcase';
+import type { NetNight, NightHost, NightRun } from '@/swarm/run';
+import type { NightRequest } from '@/swarm/ui/api';
+import type { SwarmSession } from '@/swarm/types';
+import type { StageDef } from '@/swarm/stages';
 
 interface Run {
   session: Session; net: NetSession | null; view: GameView; def: LevelDef; hud: ReturnType<UI['startHud']>; req: RunRequest;
@@ -32,9 +36,11 @@ interface Run {
   /** guest: the host is waiting in the lobby */ recall?: boolean; /** guest: has been told that the host is gone */ told?: boolean;
 }
 
+const NEWS: Record<NetNotice['t'], L> = { joined: { en: '{n} joined', no: '{n} ble med' }, back: { en: '{n} is back', no: '{n} er tilbake' }, left: { en: '{n} left', no: '{n} gikk' }, kicked: { en: '{n} left', no: '{n} gikk' }, away: { en: '{n} lost the connection', no: '{n} mistet forbindelsen' } };
+
 export class Game {
   readonly ui: UI; readonly flow: MenuFlow; readonly show: Showcase; readonly auto: AutoQuality;
-  private lobby = createLobby(); private run: Run | null = null; private loading = 0; private token = 0; private away = false; /** said when the next run is on the table */ private news: string | null = null;
+  private lobby = createLobby(); private run: Run | null = null; /** the other game, Nattsverm: never at the same time */ private night: NightRun | null = null; private loading = 0; private token = 0; private away = false; /** said when the next run is on the table */ private news: string | null = null;
 
   private constructor(readonly engine: Engine) {
     this.ui = new UI(document.getElementById('ui')!, document.getElementById('stage')!);
@@ -42,6 +48,7 @@ export class Game {
     this.flow = new MenuFlow(this.ui, {
       // some hosts (claude.ai artifacts) block WebRTC altogether: offer playing alone only
       lobby: import.meta.env.VITE_OFFLINE ? null : this.lobby, lastRoom,
+      startNight: (req) => { if (!req.online) void this.startNight(req); },
       startRun: (req) => { if (!req.online) void this.start(req); },          // online runs arrive through lobby.onLaunch on every machine
       backdrop: (level, view) => { this.show.view = view; void this.show.show(this.pickDisplay(level)); },
       portrait: (hero, rect, color) => this.show.portrait(hero, rect, color ?? this.ui.store.data.color),
@@ -54,12 +61,13 @@ export class Game {
     this.ui.onSound = (id) => audio.ui(id);
     this.ui.store.onChange(() => this.applySettings()); this.applySettings();
     this.lobby.runExtras = () => ({ unlockedTowers: unlockedTowers(this.ui.store.profile) });
-    this.lobby.onLaunch = (l) => this.launch(l);
-    this.lobby.onHanded = (from, to) => { this.news = tr(to === null ? netStatusText.handedToYou : netStatusText.handed, { host: from, name: to ?? '' }); this.run?.hud.toast(this.news); };
+    this.lobby.onLaunch = (l) => this.launch(l); this.lobby.onNight = (l) => { void this.launchNight(l); };
+    this.lobby.onHanded = (from, to) => { this.news = tr(to === null ? netStatusText.handedToYou : netStatusText.handed, { host: from, name: to ?? '' }); this.run?.hud.toast(this.news); this.night?.toast(this.news); };
     // an old page cannot fetch pieces of itself that a new release has replaced, and cannot play with friends who have the new one: get it, keeping the address
     this.lobby.onOutdated = () => { void newestRelease(5000).then((n) => { if (isOld(n)) void refresh(n); }); };
-    new ReleaseWatch((n) => { if (this.idle) void refresh(n); }, (n) => { if (!this.run) void refresh(n); });
+    new ReleaseWatch((n) => { if (this.idle) void refresh(n); }, (n) => { if (!this.run && !this.night) void refresh(n); });
     this.lobby.onRunOver = () => {   // guests: the host went back to the lobby. After a finished run they first get their report, then follow; the host cannot start again without them.
+      const w = this.night; if (w?.net) { if (w.ended || w.over) w.recall = true; else this.leave(() => this.flow.lobby()); return; }
       const r = this.run; if (!r?.net) return; if (!r.paused && (r.session.state.phase === 'victory' || r.session.state.phase === 'defeat')) r.recall = true; else this.leave(() => this.flow.lobby());
     };
     this.ui.input.onTap = (x, y, kind) => this.tap(x, y, kind);
@@ -67,16 +75,16 @@ export class Game {
     for (const ev of ['pointerdown', 'keydown', 'touchend'] as const) addEventListener(ev, wake, { once: true, capture: true });
     // nobody at the table: a game of one's own waits, also when it had not quite begun
     const gone = (): void => { this.away = true; this.wait(); }; addEventListener('blur', gone); addEventListener('focus', () => { this.away = false; }); document.addEventListener('visibilitychange', () => { if (document.hidden) gone(); else this.away = false; });
-    this.ui.input.onPadLost = () => { if (!this.run || this.run.over) return; this.wait(); this.ui.toast(tr(S.hud.padLost)); };
+    this.ui.input.onPadLost = () => { if (!(this.run && !this.run.over) && !(this.night && !this.night.over)) return; this.wait(); this.ui.toast(tr(S.hud.padLost)); };
     engine.renderer.domElement.addEventListener('webglcontextlost', () => { this.wait(); let n = 0; const look = (): void => { if (!engine.renderer.getContext().isContextLost()) return; n = document.hidden ? 0 : n + 1; if (n > 3) this.ui.fail('context'); else setTimeout(look, 1000); }; look(); });   // often it comes back by itself, at the latest when the page is in view again
   }
   /** Nothing would be lost if the page were loaded anew. */
-  private get idle(): boolean { return !this.run && !this.loading && (this.lobby.state.status === 'idle' || this.lobby.state.status === 'error'); }
+  private get idle(): boolean { return !this.run && !this.night && !this.loading && (this.lobby.state.status === 'idle' || this.lobby.state.status === 'error'); }
   /** Nobody else is in this game: it is ours to stop. Also true for a run that is open to friends as long as none is here; one whose line is down (`away`) finds it standing still. */
-  private mine(r: Run): boolean { const l = this.lobby.state; return !r.net || (r.session.isHost && !l.players.some((p) => p.id !== l.selfId && !p.away)); }
+  private mine(r: { net: unknown; session: { isHost: boolean } }): boolean { const l = this.lobby.state; return !r.net || (r.session.isHost && !l.players.some((p) => p.id !== l.selfId && !p.away)); }
   /** … and nobody has a figure to come back to either: the room can be closed without a word. */
-  private solo(r: Run): boolean { return !r.net || (r.session.isHost && this.lobby.state.players.length < 2); }
-  private wait(): void { const r = this.run; if (r && this.mine(r) && !r.over && !r.paused && !r.photo) this.pause(); }
+  private solo(r: { net: unknown; session: { isHost: boolean } }): boolean { return !r.net || (r.session.isHost && this.lobby.state.players.length < 2); }
+  private wait(): void { const w = this.night; if (w && this.mine(w)) { w.pause(); return; } const r = this.run; if (r && this.mine(r) && !r.over && !r.paused && !r.photo) this.pause(); }
   static async create(engine: Engine): Promise<Game> { const g = new Game(engine); await g.ui.ready; g.menuScene(); g.flow.start(); return g; }
 
   // ---------------------------------------------------------------- settings
@@ -110,7 +118,7 @@ export class Game {
     } finally { free(); }
   }
   /** Built, but never played. */
-  private scrap(): void { this.made?.dispose(); this.made = null; }
+  private scrap(): void { this.made?.dispose(); this.made = null; this.madeNight?.dispose(); this.madeNight = null; }
   /** Host and guests alike; may also interrupt a run when rejoining. */
   private async launch(l: NetLaunch): Promise<void> {
     this.loading++; const me = ++this.token; this.flow.close(); audio.prepare(l.setup.levelId); const load = this.ui.loading({ levelId: l.setup.levelId });
@@ -143,7 +151,7 @@ export class Game {
     if (this.away) this.wait();
   }
   private listen(r: Run, net: NetSession): void {
-    net.net.on((n) => { if (n) r.hud.toast(tr(n.t === 'joined' ? { en: '{n} joined', no: '{n} ble med' } : n.t === 'back' ? { en: '{n} is back', no: '{n} er tilbake' } : n.t === 'left' ? { en: '{n} left', no: '{n} gikk' } : { en: '{n} lost the connection', no: '{n} mistet forbindelsen' }, { n: n.name })); });
+    net.net.on((n) => { if (n) r.hud.toast(tr(NEWS[n.t], { n: n.name })); });
   }
 
   // ---------------------------------------------------------------- during a run
@@ -196,9 +204,66 @@ export class Game {
   /** An endless run counts however it ends, and so does one that was decided just before the player left. */
   private unbanked(r: Run): boolean { const s = r.session.state; return !r.over && (s.phase === 'victory' || s.phase === 'defeat' || (s.mode === 'endless' && s.wave > 0)); }
   private endRun(): void {
+    const w = this.night; if (w) { this.night = null; keepAwake(false); w.dispose(); }
     const r = this.run; if (!r) return; this.run = null; keepAwake(false); if (this.unbanked(r)) this.ui.store.setProfile(applyRun(this.ui.store.profile, summarise(r.session.state, r.session.localSlots[0], r.req.date)).profile);
     r.photo?.end(); setPlotPreview(null); this.ui.stopHud(); r.view.dispose(); r.session.dispose();
   }
+  // ---------------------------------------------------------------- the other game: a night of Nattsverm (src/swarm/run.ts)
+  private async startNight(req: NightRequest): Promise<void> {
+    if (this.loading) return; this.loading++; const me = ++this.token; this.flow.close(); audio.prepareSwarm(req.setup.stage); const load = this.ui.loading({ stage: req.setup.stage });
+    try {
+      this.endRun(); await breathe(); const [{ loadStage }, { LocalSwarmSession }] = await Promise.all([import('@/swarm/stages'), import('@/swarm/session')]), stage = await loadStage(req.setup.stage); load.stage(stage);
+      const session = new LocalSwarmSession(req.setup, stage), view = await this.assembleNight(me, stage, () => session, (p) => load.progress(p)); if (!view) return; load.progress(1);
+      await this.enterNight(req, session, null, stage, view); void load.done();
+    } catch (e) { console.error(e); await load.done(); this.ui.fail('crash', String((e as Error)?.stack ?? e)); }
+    finally { this.loading--; }
+  }
+  private madeNight: NightRun['view'] | null = null;
+  private async assembleNight(me: number, stage: StageDef, open: () => SwarmSession, progress: (p: number) => void): Promise<NightRun['view'] | null> {
+    const before = this.bench; let free!: () => void; this.bench = new Promise((r) => { free = r; }); await before;
+    try {
+      if (me === this.token) await this.show.clear(); if (me !== this.token) return null; this.scrap(); const { SwarmView } = await import('@/swarm/view');
+      const session = open(), view = this.madeNight = await SwarmView.create(this.engine, stage, session.state, session.slot, progress); progress(0.88);
+      await view.warm(session.state); if (me !== this.token) { this.scrap(); return null; } return view;
+    } finally { free(); }
+  }
+  private async launchNight(l: NightLaunch): Promise<void> {
+    this.loading++; const me = ++this.token; this.flow.close(); audio.prepareSwarm(l.setup.stage); const load = this.ui.loading({ stage: l.setup.stage });
+    const team = (): void => load.team(l.players.filter((p) => p.id !== this.lobby.state.selfId && !p.away).map((p) => ({ name: p.name, progress: p.progress, color: p.color, slot: Math.max(0, l.setup.players.findIndex((x) => x.playerId === p.id)) }))), off = l.late ? (): void => {} : this.lobby.onChange(team);
+    try {
+      this.endRun(); await breathe(); const stage = await (await import('@/swarm/stages')).loadStage(l.setup.stage); if (me !== this.token) return; load.stage(stage); l.progress(0.1);
+      let session!: NetNight; const view = await this.assembleNight(me, stage, () => (session = l.createSession(stage)), (p) => { load.progress(p); l.progress(p * 0.9); }); if (!view) return; load.progress(1); l.progress(1);
+      try { await l.ready(); } catch { if (me !== this.token) return; this.scrap(); await load.done(); if (me === this.token) { this.menuScene(); this.flow.lobby(); } return; }
+      if (me !== this.token) return; await this.enterNight({ setup: l.setup, online: true }, session, session, stage, view); void load.done(); if (this.news) { this.ui.toast(this.news, 7000); this.news = null; }
+    } catch (e) {
+      if (me !== this.token) { console.warn(e); return; }
+      if (e instanceof NetError) { await load.done(); this.lobby.leave(); this.leave(() => this.flow.menu()); this.ui.toast(tr(netErrorText[e.code])); return; }
+      console.error(e); await load.done(); this.lobby.leave(); this.ui.fail('crash', String((e as Error)?.stack ?? e)); }
+    finally { off(); this.loading--; }
+  }
+  private async enterNight(req: NightRequest, session: SwarmSession, net: NetNight | null, stage: StageDef, view: NightRun['view']): Promise<void> {
+    const { NightRun: N } = await import('@/swarm/run'), room = (): void => { this.lobby.endRun(); this.leave(() => this.flow.lobby()); }; this.madeNight = null; let run!: NightRun;
+    const again = (): void => { void this.startNight({ ...req, setup: { ...req.setup, seed: req.setup.mode === 'daily' ? req.setup.seed : (req.setup.seed * 48271 + 11) >>> 0, players: this.flow.nightPlayers(req.setup.players) } }); };
+    const host: NightHost = {
+      engine: this.engine, ui: this.ui, mine: () => this.mine(run), tr, note: (n) => (n.hostPaused && !run.session.isHost ? netStatusText.hostPaused : n.phase === 'lagging' ? netStatusText.lagging : undefined),
+      pauseOptions: () => ({
+        ...(run.net ? {} : { onRestart: again }), onQuit: () => { if (run.net && !this.solo(run)) { if (run.session.isHost) this.lobby.handOver(); else this.lobby.leave(); this.leave(() => this.flow.nightDesk()); } else { this.lobby.leave(); run.net = null; run.finish(); } },
+        ...(!import.meta.env.VITE_OFFLINE && !run.net && req.setup.mode !== 'daily' && !run.ended ? { onInvite: () => this.inviteNight(run, req) } : {}), ...(run.net && run.session.isHost ? { onLobby: room } : {}), lobby: run.net ? this.lobby : null,
+      }),
+      reportOptions: () => { if (run.net && this.solo(run)) { this.lobby.leave(); run.net = null; } keepAwake(false); const off = (): void => { if (run.net) this.lobby.leave(); };
+        return { onAgain: () => { if (run.net) room(); else again(); }, onDesk: () => { off(); this.leave(() => this.flow.nightDesk()); }, onHome: () => { off(); this.leave(() => this.flow.menu()); }, onLobby: run.net ? () => { if (run.session.isHost) room(); else this.leave(() => this.flow.lobby()); } : undefined }; },
+      recalled: () => this.leave(() => this.flow.lobby()),
+      lost: (code) => { const text = tr(netErrorText[code as keyof typeof netErrorText] ?? netErrorText.unknown); if (run.over) this.ui.toast(text); else { this.leave(() => this.flow.nightDesk()); this.ui.toast(text, 9000); } },
+    };
+    run = this.night = new N(host, session, net?.net ?? null, stage, view, req.setup, req.date); if (net) this.listenNight(run, net); keepAwake(true); if (this.away) this.wait();
+  }
+  private listenNight(r: NightRun, net: NetNight): void { net.net.on((n) => { if (n) r.toast(tr(NEWS[n.t], { n: n.name })); }); }
+  private async inviteNight(r: NightRun, req: NightRequest): Promise<string> {
+    if (r.net) return this.lobby.state.code; const { LocalSwarmSession } = await import('@/swarm/session'), old = r.session; if (!(old instanceof LocalSwarmSession)) throw new NetError('unknown', 'not ours');
+    const net = await this.lobby.openNight(this.flow.profile(), () => ({ setup: req.setup, stage: r.stage, slot: old.slot, sim: old.sim, alpha: old.alpha, paused: old.paused }));
+    if (this.night !== r) { this.lobby.leave(); throw new NetError('unknown', 'night is over'); } r.swap(net); this.listenNight(r, net); return this.lobby.state.code;
+  }
+
   private leave(then: () => void): void { this.token++; this.endRun(); this.menuScene(); then(); }
 
   private tap(x: number, y: number, kind: 'mouse' | 'touch'): void {
@@ -221,7 +286,7 @@ export class Game {
 
   // ---------------------------------------------------------------- frame
   tick(dt: number): void {
-    this.ui.update(dt); this.ui.fps(this.engine.stats.fps); const r = this.run;
+    this.ui.update(dt); this.ui.fps(this.engine.stats.fps); if (this.night) { this.night.tick(dt); this.auto.update(dt); return; } const r = this.run;
     if (!r) { if (!this.loading) { this.show.update(dt); this.auto.update(dt); } else this.engine.update(dt); audio.update(null, dt); return; }
     const { session, view, hud, def } = r, input = this.ui.input, rig = view.cam, c = input.takeCamera();
     if (r.photo) { const m = input.move(0, r.photo.yaw); r.photo.update(dt, c, m); }

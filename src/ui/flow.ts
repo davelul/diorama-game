@@ -17,11 +17,14 @@ export interface RunRequest { setup: RunSetup; /** the hero slot on this machine
 export interface FlowOptions {
   lobby: LobbyApi | null;
   startRun(r: RunRequest): void;
+  /** the other game, alone: a night of Nattsverm */ startNight?(r: NightRequest): void;
   /** a room this window was in a moment ago (reload, crash): offered as "Back to ABCDE" */ lastRoom?(): string | null;
   /** which diorama to show (blurred, slowly turning) behind the glass, if the app can */ backdrop?(id: LevelId, view: 'menu' | 'cabinet' | 'hero'): void;
   /** fetch the newest release and reload (keeps `?join=…`) */ onReload?(): void;
   /** draw this figure inside the rectangle (CSS px), or stop drawing with null */ portrait?(hero: HeroId | null, rect: DOMRect | null, color: number): void;
 }
+import type { NightRequest } from '@/swarm/ui/api';
+import type { SwarmPlayer } from '@/swarm/types';
 export type Party = 'solo' | 'online';
 
 export class MenuFlow {
@@ -40,6 +43,9 @@ export class MenuFlow {
   /** First screen: the menu, or straight into the room when the link carries a code. */
   start(): void { const code = normaliseCode(new URLSearchParams(location.search).get('join') ?? ''); if (code.length === 5 && this.o.lobby) this.lobby(code); else this.menu(); }
   menu(): void { this.reset(); this.look(this.levelId, 'menu'); this.ui.open(new MenuScreen(this)); const st = this.ui.store; if (st.seen(TIDIED)) { st.update((d) => { d.seen = d.seen.filter((x) => x !== TIDIED); }); setTimeout(() => this.ui.toast(t(S.bench.tidied), 7000), 900); } }
+  /** The desk of Night Swarm: figure, arena, sewing box. STAND-IN by the lead: the front page. */
+  nightDesk(): void { this.menu(); }
+  /** the same people again, with what they have won since */ nightPlayers(p: SwarmPlayer[]): SwarmPlayer[] { return p; }
   /** Level select over the menu, so "back" leads there. */
   cabinet(): void { this.reset(); const d = this.ui.store.data; if (unlockedLevels(this.ui.store.profile).includes(d.lastLevel)) this.levelId = d.lastLevel; this.ui.open(new MenuScreen(this)); this.ui.open(new CabinetScreen(this)); }
   lobby(code = ''): void { this.reset(); this.ui.open(new MenuScreen(this)); this.setParty('online'); this.ui.open(new LobbyScreen(this, code)); }
