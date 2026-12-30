@@ -120,7 +120,7 @@ function surface(): THREE.Mesh {
   const o = new THREE.Mesh(new THREE.PlaneGeometry(HX * 2, HZ * 2).rotateX(-Math.PI / 2).translate(0, SURFACE_Y, 0), m); o.layers.set(LAYER.FX); o.renderOrder = 5; o.name = 'tank-surface'; return o;
 }
 
-export interface Deep { group: THREE.Group; /** where the light should keep still: roads and plots */ calm(road: (x: number, z: number) => number, plot: (x: number, z: number) => number): void; update(air: AirState): void; dispose(): void }
+export interface Deep { group: THREE.Group; /** where the light should keep still: on the plots; it is at its clearest on the road */ calm(road: (x: number, z: number) => number, plot: (x: number, z: number) => number): void; update(air: AirState): void; dispose(): void }
 export function buildDeep(engine: Engine): Deep {
   const low = engine.quality.name === 'low', net = new Net(low ? 160 : 256); engine.preRender.add(net.render);
   U.tCaustics.value = net.rt.texture; U.uCausticsRect.value.set(0, 0, TILE, TILE); TANK.uTankK.value.w = 1; if (!GLOBAL_PATCHES.includes(tankPatch)) GLOBAL_PATCHES.push(tankPatch);
@@ -128,7 +128,7 @@ export function buildDeep(engine: Engine): Deep {
   return {
     group,
     calm(road, plot) {
-      const W = 240, H = 208, d = new Uint8Array(W * H * 4); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = ((i + 0.5) / W * 2 - 1) * HX, z = ((j + 0.5) / H * 2 - 1) * HZ; d[(j * W + i) * 4] = 255 * Math.max(1 - smooth(-0.1, 0.9, road(x, z)), 1 - smooth(0, 0.8, plot(x, z))); }
+      const W = 240, H = 208, d = new Uint8Array(W * H * 4); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = ((i + 0.5) / W * 2 - 1) * HX, z = ((j + 0.5) / H * 2 - 1) * HZ; d[(j * W + i) * 4] = 255 * Math.max(0.2 * (1 - smooth(-0.1, 0.4, road(x, z))), 1 - smooth(0, 0.8, plot(x, z))); }
       mask = new THREE.DataTexture(d, W, H); mask.minFilter = mask.magFilter = THREE.LinearFilter; mask.needsUpdate = true; U.tWater.value = mask;
     },
     update(a) {

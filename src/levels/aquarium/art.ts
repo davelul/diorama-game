@@ -21,14 +21,14 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const group = new THREE.Group(); group.name = 'aquarium'; const bin: { dispose(): void }[] = []; const T0 = performance.now(), log: string[] = []; const lap = (n: string): void => { log.push(`${n} ${Math.round(performance.now() - T0)}`); };
   const deep = buildDeep(engine); group.add(deep.group); bin.push(deep);
   const land = buildTerrain(engine, def, {
-    ledge: null, macro: { a: '#fff6e6', b: '#eadfe0', amount: 0.35 },
-    // the road is the palest thing down here: raked shell sand between round stones. Building plots are swept clean. Rose sand lies in the west, lilac in the east
-    road: { tex: 'coralSand', color: '#f0e0be', scale: 0.95, rut: 0.06, soft: 0.05, wobble: 0.05, aligned: true }, plot: { tex: 'coralSand', color: '#ecdab8', scale: 0.6 },
+    ledge: null, macro: { a: '#f2fff8', b: '#d6e6f2', amount: 0.35 },
+    // the value plan: a deep teal floor, a light road of raked sand with its ripples drawn across, swept plots of the same sand. Everything loud is coral. Sea green in the west, blue in the east
+    road: { tex: 'sand', color: '#ecd6a6', scale: 0.72, rut: 0, soft: 0.05, wobble: 0.05, aligned: true }, plot: { tex: 'sand', color: '#e8d2a4', scale: 0.6 },
     layers: [
-      { tex: 'sand', color: '#dcbd8e', scale: 1.1 },
-      { tex: 'sand', color: '#dfa694', scale: 1.1, mask: m.all(m.patches(0.07, 0.36, 0.05, 8), (x: number) => (x < 2 ? 1 : 0)) },
-      { tex: 'sand', color: '#bba9d2', scale: 1.1, mask: m.all(m.patches(0.07, 0.36, 0.05, 3), (x: number) => (x > -4 ? 1 : 0)) },
-      { tex: 'sand', color: '#d2a585', mask: m.onSlope(0.8, 1.15) },
+      { tex: 'sand', color: '#3f9298', scale: 1.1 },
+      { tex: 'sand', color: '#4d9f8e', scale: 1.1, mask: m.all(m.patches(0.07, 0.36, 0.05, 8), (x: number) => (x < 2 ? 1 : 0)) },
+      { tex: 'sand', color: '#4a80ac', scale: 1.1, mask: m.all(m.patches(0.07, 0.36, 0.05, 3), (x: number) => (x > -4 ? 1 : 0)) },
+      { tex: 'sand', color: '#357f92', mask: m.onSlope(0.8, 1.15) },
     ],
   }); lap('terrain'); await tick();
   const plinth = buildPlinth(engine, def, { strata: [{ tex: 'coralSand', thick: 0.8, tint: '#f7e8c8', out: 0 }, { tex: 'gravel', thick: 0.6, color: '#a18fd6', scale: 0.6, flat: 0.8, out: 0 }, { tex: 'gravel', thick: 0.5, color: '#ee9a8c', scale: 0.6, flat: 0.9, out: 0 }, { tex: 'pebbles', flat: 1, color: '#6fa8b4', out: 0 }], wood: 'mahogany', metal: 'brass', depth: 2.2, relief: 0.35, embed: false });

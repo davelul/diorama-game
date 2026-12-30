@@ -105,8 +105,8 @@ export function buildFish(engine: Engine, homes: THREE.Vector3[]): Fish {
     mk(NEON, 'neon', 84, 1.0, { long: 17, wide: 1.2, tall: 0.75, speed: 2.7, start: 40, beat: 11 }, new Lane([[-27.4, 4.6, 18.8], [-19.0, 4.0, 24.2], [-6.0, 3.6, 24.4], [7.0, 3.8, 24.3], [20.0, 4.2, 24.2], [27.4, 5.0, 19.4], [27.6, 6.6, 12.6], [21.4, 7.8, 18.4], [9.0, 7.4, 19.0], [-0.6, 7.2, 13.6], [-9.0, 7.6, 17.0], [-19.0, 6.6, 16.2], [-26.4, 5.8, 10.8]])),
   ];
   const clowns = new Shoal(CLOWN, Math.max(1, homes.length * 2), 'clown', glow), gold = new Shoal(GOLD, 1, 'gold', glow, { big: true, shadow: true }); group.add(clowns.mesh, gold.mesh);
-  // ---- the goldfish's round: along the back, down one side, past the front pane for a look at you, and round again. It keeps to the glass, so it never parks on top of the game
-  const round = new Lane([[-25, 9.2, 11], [-25.4, 10.6, -4], [-21, 12.4, -17], [-8, 13.8, -23.4], [9, 13.6, -23.4], [21, 11.8, -18], [25.4, 10.2, -4], [25.4, 8.4, 10], [21.5, 7.2, 20.5], [9, 6.6, 23.0], [-6, 6.7, 23.0], [-19.5, 7.6, 20.5]], 8);
+  // ---- the goldfish's round: along the back, down one side, low past the front pane for a look at you, and round again. It keeps to the glass, so it never hides a road
+  const round = new Lane([[-25, 9.2, 11], [-25.4, 10.6, -4], [-21, 12.4, -17], [-8, 13.8, -23.4], [9, 13.6, -23.4], [21, 11.8, -18], [25.4, 10.2, -4], [25.8, 8.2, 9], [23.6, 5.2, 19.6], [13, 3.2, 24.5], [1, 2.7, 24.8], [-11, 3.0, 24.6], [-22.6, 5.0, 20.8]], 8);
   let gs = 0; while (gs < round.length && (round.at(gs).z < 16 || round.at(gs).x > 15)) gs += 0.5; gs -= 7.5; let gph = 0; const gp = new THREE.Vector3(), gd = new THREE.Vector3(0, 0, 1); const HOME = homes.map((h) => ({ h, a: R.next() * 6, w: R.range(0.5, 0.62) * R.sign() }));
 
   const swimAll = (t: number, scare: number): void => {
