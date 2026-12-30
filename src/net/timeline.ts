@@ -23,7 +23,7 @@ export class Timeline {
   private frames: Kept[] = []; private pool: Map<number, Slot>[] = TABLES.map(() => new Map()); private rootRef: Record<string, Json> = {};
   private events: LoggedEvent[] = []; private seen = new Set<number>(); private evMax = -1; private out: SimEvent[] = [];
   // clock
-  private mins: { at: number; v: number }[] = []; private late: number[] = []; private gap = TICK_MS; private play = -1; private lastNow = -1; private got = 0; private from = 0; private still = false;
+  private mins: { at: number; v: number }[] = []; private late: number[] = []; private p95 = 0; private gap = TICK_MS; private play = -1; private lastNow = -1; private got = 0; private from = 0; private still = false;
   /** called after each tick has been written into `state`, before its events are released */
   onTick: (tick: number) => void = () => {};
   constructor(readonly state: GameState) {
@@ -35,7 +35,7 @@ export class Timeline {
   push(f: Frame, now: number, still = false): void {
     // --- when: offset of the two clocks (fastest delivery of the last seconds) and how late the others are
     const s = now - f.ms, m = this.mins; const k = m[m.length - 1]; if (!k || now - k.at > 500) { m.push({ at: now, v: s }); if (m.length > 10) m.shift(); } else if (s < k.v) k.v = s;
-    this.late.push(s - this.offset); if (this.late.length > 90) this.late.shift();
+    this.late.push(s - this.offset); if (this.late.length > 90) this.late.shift(); { const l = [...this.late].sort((a, b) => b - a); this.p95 = l[Math.min(l.length - 1, 4)]; }
     const p = this.latest; if (p && f.seq > p.seq) { const d = (f.ms - p.ms) / (f.seq - p.seq); if (d > 0) this.gap += (Math.min(d, 100) - this.gap) * 0.1; }
     this.got++; const span = f.seq - this.from; if (span >= 40 || span < 0) { this.loss += (Math.max(0, 1 - this.got / Math.max(1, span)) - this.loss) * 0.5; this.got = 0; this.from = f.seq; }
     if (!p || f.seq > p.seq) { this.latest = f; this.still = still; }
@@ -56,13 +56,12 @@ export class Timeline {
   drain(): SimEvent[] { const e = this.out; this.out = []; return e; }
   emit(e: SimEvent): void { this.out.push(e); }
   /** Forget the clock (new connection). The picture stays until new frames arrive. */
-  restart(): void { this.got = 0; this.from = 0; this.loss = 0; this.mins = []; this.late = []; this.play = -1; this.frames = this.frames.slice(-1); this.latest = null; }
+  restart(): void { this.got = 0; this.from = 0; this.loss = 0; this.mins = []; this.late = []; this.p95 = 0; this.play = -1; this.frames = this.frames.slice(-1); this.latest = null; }
 
   /** Advance playback to local time `now`. */
   advance(now: number): void {
     const dt = this.lastNow < 0 ? 0 : now - this.lastNow; this.lastNow = now; if (!this.frames.length || !this.mins.length) return;
-    const l = [...this.late].sort((a, b) => b - a), p95 = l[Math.min(l.length - 1, 4)] ?? 0;
-    const want = Math.min(400, this.gap * (this.loss > 0.08 ? 2 : 1) + p95 + 10); this.delay += want > this.delay ? Math.min(want - this.delay, dt * 0.25) : Math.max(want - this.delay, -dt * 0.02);
+    const want = Math.min(400, this.gap * (this.loss > 0.08 ? 2 : 1) + this.p95 + 10); this.delay += want > this.delay ? Math.min(want - this.delay, dt * 0.25) : Math.max(want - this.delay, -dt * 0.02);
     const goal = now - this.offset - this.delay;
     if (this.play < 0 || Math.abs(goal - this.play) > 500) this.play = goal; else { const e = goal - this.play - dt; this.play += dt * (1 + Math.max(-0.1, Math.min(0.1, e / 300))); }
     const R = this.ticksAt(this.play), k = Math.max(0, Math.ceil(R - 1e-6));
