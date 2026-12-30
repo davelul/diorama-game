@@ -8,7 +8,7 @@ import { hasLevel, loadDef } from '@/levels';
 import { breathe, GameView } from '@/view/gameview';
 import { vfxSettings } from '@/view/vfx';
 import { setPlotPreview } from '@/view/plots';
-import { createLobby, NetError, netErrorText, type NetLaunch, type NetSession } from '@/net';
+import { createLobby, lastRoom, NetError, netErrorText, type NetLaunch, type NetSession } from '@/net';
 import { MenuFlow, UI, type RunRequest } from '@/ui';
 import { unlockedTowers } from '@/content/progress';
 import { audio } from '@/audio';
@@ -35,7 +35,7 @@ export class Game {
     this.ui = new UI(document.getElementById('ui')!, document.getElementById('stage')!);
     this.show = new Showcase(engine); this.auto = new AutoQuality(engine);
     this.flow = new MenuFlow(this.ui, {
-      lobby: this.lobby,
+      lobby: this.lobby, lastRoom,
       startRun: (req) => { if (!req.online) void this.start(req); },          // online runs arrive through lobby.onLaunch on every machine
       backdrop: (level, view) => { this.show.view = view; void this.show.show(this.pickDisplay(level)); },
       portrait: (hero, rect, color) => this.show.portrait(hero, rect, color ?? this.ui.store.data.color),
