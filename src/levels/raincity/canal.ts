@@ -1,8 +1,8 @@
 /** The canal: quay walls grown green at the waterline, the humpback bridge, the houseboat, rowboats, and an umbrella with a tenant. */
-import { ball, beam, box, coil, convex, cyl, extrude, hexa, lathe, log, ring, rope, shade, stone, tube, flowerBox, type Batch, type Geo, type V2, type V3 } from '@/kit';
-import { BED_Y, BRIDGE, CANAL, HZ, WATER_Y, deckY, pavement } from './plan';
+import { ball, beam, box, cyl, extrude, lathe, log, ring, rope, tube, flowerBox, type Batch, type Geo, type V2, type V3 } from '@/kit';
+import { BED_Y, BRIDGE, CANAL, HZ, WATER_Y, deckY } from './plan';
 import { person, umbrella } from './parts';
-import { bar, win } from './facade';
+import {  win } from './facade';
 import type { Panes } from './rooms';
 import type { Glow } from './glow';
 import { FONT, type Signs } from './signs';
@@ -28,7 +28,7 @@ export function canal(b: Batch, P: Panes, S: Signs, glow: Glow[]): void {
   for (let x = -29.6; x < -9; x += 0.34) b.add(box(0.31, 0.07, 0.85, { bevel: 0.012, wobble: 0.008, rng: R }), 'wood.old', { at: [x + 0.17, -0.06 + R.range(-0.01, 0.01), z0 + 0.44], color: '#7d6f60', jitter: 0.12 }); for (let x = -29; x < -9; x += 2.1) { b.add(beam([x, -0.14, z0 + 0.02], [x, -0.14, z0 + 0.86], 0.1, 0.12), 'wood.dark'); b.add(log(2.5, 0.075), 'log.tar', { at: [x, -1.35, z0 + 0.78], rot: [0, 0, Math.PI / 2] }); }
   // life on the stage: tubs, washing under the eaves, a man fishing from his own doorstep
   for (const [x, c] of [[-28.6, '#c8503a'], [-19.2, '#e0b34a'], [-13.4, '#e8829a']] as [number, string][]) flowerBox(b, { at: [x, 0.0, z0 + 0.6], w: 0.8, color: c, box: '#3b4f4a' }); b.at([-16.0, 0.02, z0 + 0.62], 0.2, () => { b.add(box(0.36, 0.3, 0.3, { bevel: 0.02 }), 'wood.rough', { at: [0, 0.15, -0.05] }); b.at([0, 0.32, -0.04], 0, () => person(b, { sit: true, coat: '#c9a02c', hat: '#b8902a', h: 1.2 })); b.add(tube([[0.12, 0.55, 0.12], [0.3, 1.25, 0.9], [0.4, 1.45, 1.5]], 0.013, { around: 5, seg: 8 }), 'wood.light'); b.add(tube([[0.4, 1.45, 1.5], [0.42, -1.1, 1.56]], 0.004, { around: 3, smooth: false }), 'linen'); b.add(ball(0.05, 8), 'enamel', { at: [0.42, WATER_Y + 0.02, 1.56] }); });
-  for (let k2 = 0; k2 < 2; k2++) { /* rowboats are nodes, see afloat() */ } void hexa; void convex; void coil; void stone; void pavement; void bar;
+  for (let k2 = 0; k2 < 2; k2++) { /* rowboats are nodes, see afloat() */ }
 }
 function bridge(b: Batch, S: Signs): void {
   const R = b.rng, { x, z, half, w } = BRIDGE, hw = w / 2; const span = 3.0, r = 2.35, cy = -1.75; // the arch: circle through the piers
@@ -72,5 +72,5 @@ export function duck(b: Batch, drake = true, k = 1): void { b.within(b.matrix.id
 export function afloat(b: Batch): void {
   const rowboat = (c: string) => (q: Batch): void => { const n = 9, W = 0.52, Lh = 1.35; for (let r = 0; r < 4; r++) { const pts = (s: number, e: number): V3[] => Array.from({ length: n + 1 }, (_, i): V3 => { const t = (i / n) * 2 - 1, w = W * (0.55 + 0.45 * ((r + e) / 4)) * (1 - Math.abs(t) ** (t > 0 ? 2.2 : 3.6) * (t > 0 ? 1 : 0.55)); return [s * w, -0.16 + (r + e) * 0.125 + 0.13 * t * t, t * Lh]; }); for (const s of [-1, 1]) { const a = pts(s, 0), c2 = pts(s, 1.12); const g = box(0.1, 0.1, 0.1); g.p = []; g.n = []; g.l = []; g.ln = []; g.m = []; g.i = []; for (const row of [a, c2]) row.forEach((p) => g.v(p[0], p[1], p[2], s, 0, 0, p[2], p[1], 0, 0, 0, 1, 2)); for (let i = 0; i < n; i++) { if (s > 0) g.quad(i, i + n + 1, i + n + 2, i + 1); else g.quad(i, i + 1, i + n + 2, i + n + 1); } g.smooth(70); const inner = g.clone().flip(); for (let k = 0; k < inner.n.length; k++) inner.n[k] *= -1; q.add(g, 'wood.paint', { color: r === 3 ? '#e6dcc4' : c }); q.add(inner, 'wood', { color: '#9a7248' }); } }
     for (const [z, w] of [[-0.75, 0.75], [0, 1.0], [0.62, 0.75]]) q.add(box(w, 0.045, 0.22, { bevel: 0.01 }), 'wood', { at: [0, 0.2, z] }); q.add(box(0.7, 0.03, 1.8, { bevel: 0 }), 'wood.dark', { at: [0, -0.06, 0] }); for (const s of [-1, 1]) q.add(tube([[s * 0.14, 0.26, -1.0], [s * 0.2, 0.28, 0.9]], 0.022, { around: 6, smooth: false }), 'wood.light'); };
-  const make: Record<string, (q: Batch) => void> = { row1: rowboat('#b8902a'), row2: rowboat('#2f5d6b'), brolly: (q) => { q.at([0, 0.62, 0], [Math.PI, 0, 0.0], () => umbrella(q, '#e8b82a', { r: 0.62, h: 0.42 })); q.at([0.02, 0.2, 0], 0.7, () => duck(q, false, 0.95)); }, duck1: (q) => duck(q), duck2: (q) => duck(q, false), duck3: (q) => duck(q, false, 0.6) }; for (const s of AFLOAT) b.node(s.name, [s.x, WATER_Y, s.z], s.yaw, make[s.name]); void shade;
+  const make: Record<string, (q: Batch) => void> = { row1: rowboat('#b8902a'), row2: rowboat('#2f5d6b'), brolly: (q) => { q.at([0, 0.62, 0], [Math.PI, 0, 0.0], () => umbrella(q, '#e8b82a', { r: 0.62, h: 0.42 })); q.at([0.02, 0.2, 0], 0.7, () => duck(q, false, 0.95)); }, duck1: (q) => duck(q), duck2: (q) => duck(q, false), duck3: (q) => duck(q, false, 0.6) }; for (const s of AFLOAT) b.node(s.name, [s.x, WATER_Y, s.z], s.yaw, make[s.name]);
 }

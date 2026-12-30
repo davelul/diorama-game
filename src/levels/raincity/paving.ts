@@ -7,7 +7,7 @@ import { Path } from '@/sim/path';
 import { Rng } from '@/core/rng';
 import { clamp, fbm2, noise2, smooth } from '@/core/math';
 import { Geo, type V3 } from '@/kit';
-import { BRIDGE, GAUGE, HOUSES, HX, HZ, PATHS, R as CR, RAIL_LEN, TERRACES, TOWER, canalSd, deckY, onBridge, pavement, railAt, railNear } from './plan';
+import {  GAUGE, HOUSES, HX, HZ, PATHS, R as CR, RAIL_LEN, TERRACES, TOWER, canalSd, deckY, onBridge, pavement, railAt } from './plan';
 
 type P2 = [number, number];
 const paths = PATHS.map((p, i) => new Path(p.pts, p.width, i));
@@ -94,12 +94,11 @@ export function pave(): Paving {
   for (let r = 0.55, k = 0; r < RR; r += 0.34, k++) { const n = Math.max(5, Math.round((Math.PI * 2 * r) / 0.4)), band = k % 6 === 4, off = R.next(); for (let i = 0; i < n; i++) { const a0 = ((i + off) / n) * Math.PI * 2, a1 = a0 + ((Math.PI * 2) / n) * 0.96; const P = (a: number, q: number): P2 => [RC[0] + Math.sin(a) * q, RC[1] + Math.cos(a) * q]; const c = P((a0 + a1) / 2, r + 0.17); if (!free(c[0], c[1])) continue; const star = Math.abs(((((a0 + a1) / 2) * 8) / (Math.PI * 2)) % 1 - 0.5) < 0.12 && !band; put([P(a0, r), P(a1, r), P(a1, r + 0.325), P(a0, r + 0.325)], band || star ? BAND : YARD, { dome: 0.26 }); } }
 
   // ---- everything else: small setts in drifting courses
-  const fan = (x: number, z: number): P2 => { const isl = x < -12 && z > 2 ? 0.42 : z > 17 ? -0.1 : 0; const c = Math.cos(isl), s = Math.sin(isl); const u = x * c - z * s, v = x * s + z * c; return [u + 0.35 * Math.sin(v * 0.5), v + 0.4 * Math.sin(u * 0.37) + 0.3 * Math.sin(u * 0.19 + 2)]; };
   for (let v = -44; v < 44; v += 0.335) { let u = -52 + R.next(); while (u < 52) { const w = R.range(0.3, 0.46); const cu = u + w / 2, cv = v + 0.16; // invert the drift with two fixed-point steps
       const inv = (a: number, b: number, isl: number): P2 => { let U = a, V = b; for (let k = 0; k < 3; k++) { const nu = a - 0.35 * Math.sin(V * 0.5), nv = b - 0.4 * Math.sin(U * 0.37) - 0.3 * Math.sin(U * 0.19 + 2); U = nu; V = nv; } const c = Math.cos(isl), s = Math.sin(isl); return [U * c + V * s, -U * s + V * c]; };
       for (const [isl, test] of [[0, (x: number, z: number) => !(x < -12 && z > 2) && z <= 17], [0.42, (x: number, z: number) => x < -12 && z > 2], [-0.1, (x: number, z: number) => !(x < -12 && z > 2) && z > 17]] as [number, (x: number, z: number) => boolean][]) { const m = inv(cu, cv, isl); if (Math.abs(m[0]) > HX || Math.abs(m[1]) > HZ || !test(m[0], m[1]) || !free(m[0], m[1]) || Math.hypot(m[0] - RC[0], m[1] - RC[1]) < RR + 0.1) continue; put([inv(u, v, isl), inv(u + w * 0.96, v, isl), inv(u + w * 0.96, v + 0.32, isl), inv(u, v + 0.32, isl)], YARD, { dome: 0.27 }); }
       u += w; } }
-  void fan;
+ 
 
   // ---- coping along the canal
   const cope = (a: P2, b: P2, n: P2): void => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L; let u = 0; while (u < L - 0.05) { let w = R.range(1.1, 1.9); if (L - u - w < 0.8) w = L - u; const m: P2 = [a[0] + tx * (u + w / 2) + n[0] * 0.25, a[1] + tz * (u + w / 2) + n[1] * 0.25]; if (!onBridge(m[0], m[1], 0.12)) { const at = (s: number, v: number): P2 => [a[0] + tx * s + n[0] * v, a[1] + tz * s + n[1] * v]; put([at(u, -0.08), at(u + w * 0.99, -0.08), at(u + w * 0.99, 0.52), at(u, 0.52)], SLAB, { top: 0.09, dome: 0.1, inset: 0.05, to: kerbs }); } u += w; } };
@@ -118,4 +117,4 @@ export function pave(): Paving {
     const w = prof.length; for (let k = 0; k < n - 1; k++) for (let j = 0; j < w - 1; j++) { const a = base + k * w + j; if (sd > 0) rails.quad(a, a + 1, a + w + 1, a + w); else rails.quad(a, a + w, a + w + 1, a + 1); } }
   return { streets: st, stones: g, kerbs, bed, rails, count };
 }
-void BRIDGE; void railNear;
+

@@ -9,7 +9,7 @@ import { houseD, railD, roadD } from './paving';
 import type { Glow } from './glow';
 
 /** x, z, size: none of them stands between the camera and a road or a plot */
-export const TREES: [number, number, number][] = [[-26.4, 6.2, 0.74], [-14.2, 6.6, 0.66], [3.4, -14.6, 0.7], [8.2, -9.4, 0.66], [21.8, -15.4, 0.74], [25.0, -11.6, 0.68], [-4.2, 22.4, 0.58]];
+export const TREES: [number, number, number][] = [[-26.4, 6.2, 0.74], [-14.2, 6.6, 0.66], [3.4, -14.6, 0.7], [7.4, -7.3, 0.62], [21.8, -15.4, 0.74], [25.0, -11.6, 0.68], [-4.2, 22.4, 0.58]];
 export function trees(engine: Engine): THREE.Group {
   return plant(engine, 'roundTree', TREES.map(([x, z, s], i) => ({ x, y: pavement(x, z) - 0.02, z, scale: s, rot: i * 2.3, nx: 0, ny: 1, nz: 0, r: (i * 0.37) % 1 })), { leaf: '#a0682a', leaf2: '#cf9d48', vary: 0.2, variants: 3 });
 }

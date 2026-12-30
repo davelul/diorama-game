@@ -1,6 +1,6 @@
 /** Small stories on the pavements. Everything here is off the road and off the plots. */
 import { ball, bird, box, cart, clutter, crate, cyl, flock, laundry, lathe, rrect, extrude, sack, tube, type Batch, type V3 } from '@/kit';
-import { UPPER, pavement } from './plan';
+import {  pavement } from './plan';
 import { FONT, board, type Signs } from './signs';
 import { umbrella } from './parts';
 
@@ -18,5 +18,5 @@ export function life(b: Batch, S: Signs): void {
   // work that has been put off until it clears up
   cart(b, { at: g(24.4, -17.6), rot: 0.5, load: 'barrels' }); crate(b, { at: g(-6.7, -5.4), rot: 0.2, fill: 'fish', open: true }); crate(b, { at: g(-6.0, -5.7), rot: -0.3 }); crate(b, { at: g(16.6, -5.9), rot: 0.15, fill: 'cabbage', open: true }); crate(b, { at: g(15.9, -5.95), rot: 0.4 }); sack(b, { at: g(15.2, -5.8), rot: 0.8 }); clutter(b, { at: g(-15.4, 4.2), kind: 'quay', r: 0.7 }); clutter(b, { at: g(26.2, 11.4), kind: 'quay', r: 0.8 });
   // birds that have seen worse
-  for (const [x, z, y, k] of [[-3.98, 11.82, 1.43, 'gull'], [-15.02, 16.18, 1.43, 'gull'], [25.0, 10.0, 0.0, 'pigeon'], [24.5, 10.6, 0, 'pigeon'], [25.5, 10.7, 0, 'pigeon']] as [number, number, number, 'gull' | 'pigeon'][]) bird(b, { at: g(x, z, y), rot: x * 7, kind: k, look: z }); flock(b, { at: [-11, 7.6, 1], kind: 'gull', n: 4, r: 6.5, dy: 0.9, speed: 0.8, scale: 0.75 }); void UPPER;
+  for (const [x, z, y, k] of [[-3.98, 11.82, 1.43, 'gull'], [-15.02, 16.18, 1.43, 'gull'], [25.0, 10.0, 0.0, 'pigeon'], [24.5, 10.6, 0, 'pigeon'], [25.5, 10.7, 0, 'pigeon']] as [number, number, number, 'gull' | 'pigeon'][]) bird(b, { at: g(x, z, y), rot: x * 7, kind: k, look: z }); flock(b, { at: [-11, 7.6, 1], kind: 'gull', n: 4, r: 6.5, dy: 0.9, speed: 0.8, scale: 0.75 });
 }

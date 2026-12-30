@@ -3,11 +3,11 @@
  * a conductor, five passengers and one dog. Local frame: nose toward +Z, wheels on y = 0, middle of the car at the origin.
  */
 import * as THREE from 'three';
-import { patchMaterial, type Patch } from '@/render/patch';
+import {  type Patch } from '@/render/patch';
 import { LAYER, U } from '@/render/shared';
 import type { Engine } from '@/render/engine';
 import type { LogicalLight } from '@/render/lights';
-import { Batch, ball, beam, box, cyl, extrude, lathe, ring, shade, tube, type Built, type Geo, type V2, type V3 } from '@/kit';
+import { Batch, ball, box, cyl, lathe, ring, tube, type Built, type Geo, type V2, type V3 } from '@/kit';
 import { damp } from '@/core/math';
 import { GAUGE, HX, S_STOP, TRAM_LEN, TRAM_T, pavement, railAt, tramS } from './plan';
 import { loft, person, plan4 } from './parts';
@@ -75,4 +75,4 @@ export class Tram {
   }
   dispose(): void { this.built.dispose(); }
 }
-void beam; void extrude; void shade; void patchMaterial;
+

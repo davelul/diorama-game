@@ -1,11 +1,11 @@
 /** The residents. One line per household; the façade kit does the masonry. */
-import { ball, box, cyl, lathe, tube, type Batch, type V3 } from '@/kit';
+import {  lathe, type Batch, type V3 } from '@/kit';
 import { Rng } from '@/core/rng';
 import { HOUSES, UPPER, pavement, type House } from './plan';
 import { house, type Gable, type HouseSpec, type WinSpec } from './facade';
 import type { Panes, SceneName } from './rooms';
 
-const AMBER = '#ffb45e', HONEY = '#ffca7e', PEACH = '#ff9d62', ROSE = '#ff9a8a', LEMON = '#ffe09a', MINT = '#c8e8a8', SEA = '#9fd8e0', LILAC = '#d8a8e8';
+const AMBER = '#ffb45e', HONEY = '#ffca7e', PEACH = '#ff9d62', ROSE = '#ff9a8a', LEMON = '#ffe09a', MINT = '#c8e8a8';
 const WARM = [AMBER, HONEY, PEACH, LEMON, AMBER, HONEY, ROSE];
 interface Folk { wall: HouseSpec['wall']; color: string; trim: string; frame?: string; gable: Gable; roof: string; door: string; doorAt?: number; curtain: string; tints?: string[]; /** scene per window, floor by floor from the ground, left to right */ who?: Record<string, SceneName>; dark?: string[]; cols?: number; shutters?: string; box?: string[]; hoist?: boolean; quoins?: boolean; cover?: HouseSpec['cover']; pipe?: number; arch?: number[]; wet?: boolean }
 export const FOLK: Record<string, Folk> = {
@@ -60,5 +60,5 @@ export function town(b: Batch, P: Panes): void {
     if (f.pipe) { const lx = f.pipe * (h.w / 2 - 0.12); DRIPS.push({ x: fx + c * lx + s * 0.3, y: y + 0.24, z: fz - s * lx + c * 0.3, ground: y }); } if (f.gable === 'eave') for (let k = 0; k < 7; k++) { const lx = ((k + 0.5) / 7 - 0.5) * h.w; DRIPS.push({ x: fx + c * lx + s * 0.4, y: y + h.h, z: fz - s * lx + c * 0.4, ground: y }); } }
   // the student's gutter leaks; somebody has put out a bucket, and the bucket is full
   const st = HOUSES.find((h) => h.id === 'student')!; const by: V3 = [st.x - st.w / 2 + 0.35, UPPER, st.z + st.d / 2 + 0.55]; b.add(lathe([[0, 0], [0.17, 0], [0.22, 0.36], [0.235, 0.36], [0.235, 0.38], [0.2, 0.38], [0.185, 0.33], [0, 0.33]], 14), 'tin', { at: by }); for (let k = 0; k < 3; k++) DRIPS.push({ x: by[0], y: UPPER + st.h - 0.3, z: by[2], ground: UPPER + 0.34 });
-  void ball; void box; void cyl; void tube; void SEA; void LILAC;
+ 
 }

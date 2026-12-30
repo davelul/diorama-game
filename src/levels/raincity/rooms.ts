@@ -10,7 +10,6 @@ import type { Glow, Proxy } from './glow';
 /** painted scenes, 4 × 5 in the atlas. `cat` to `pots` stand on the sill, close to the glass; `rat` and `mole` live under the street, `clinic` mends umbrellas. */
 export const SCENE = { none: 0, reader: 1, violin: 2, dinner: 3, books: 4, easel: 5, piano: 6, leak: 7, scope: 8, wave: 9, cat: 10, plants: 11, cage: 12, bowl: 13, granny: 14, pots: 15, rat: 16, mole: 17, clinic: 18 } as const;
 export type SceneName = keyof typeof SCENE;
-const SILL = 10;
 export interface PaneOpts { w: number; h: number; arch?: boolean; round?: boolean; scene?: SceneName; /** wallpaper and lamplight */ tint?: string; lit?: number; curtain?: string | null; /** how far the curtains are drawn apart, 0..1 */ open?: number; /** no contribution to the light in the street */ dark?: boolean }
 
 function atlas(): THREE.CanvasTexture {

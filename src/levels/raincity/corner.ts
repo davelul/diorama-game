@@ -1,9 +1,8 @@
 /** The corner house: books (dry), clocks (all wrong), bread (warm), and round the corner the clinic for umbrellas. Everything in the windows is modelled. */
-import { ball, box, cyl, extrude, hipRoof, coneRoof, lathe, ring, rrect, shade, sheet, stone, tube, chimney, flowerBox, type Batch, type V2, type V3 } from '@/kit';
+import { ball, box, cyl, extrude, hipRoof, coneRoof, lathe, ring, shade, sheet, tube, chimney, type Batch, type V2, type V3 } from '@/kit';
 import { CORNER as C } from './plan';
 import { bar, pipe, win, type WinSpec } from './facade';
-import { duck } from './canal';
-import { person, umbrella, loft } from './parts';
+import {  umbrella, loft } from './parts';
 import { DRIPS } from './town';
 import type { Panes } from './rooms';
 import type { Glow } from './glow';
@@ -35,7 +34,7 @@ function clocks(b: Batch, S: Signs, w: number): void {
 }
 
 export function corner(b: Batch, P: Panes, S: Signs, glow: Glow[]): void {
-  const R = b.rng, hw = C.w / 2, hd = C.d / 2; b.at([C.x, 0, C.z], 0, () => {
+  const hw = C.w / 2, hd = C.d / 2; b.at([C.x, 0, C.z], 0, () => {
     // mass: front with three shop openings, sides, back
     const bays: Shop[] = [{ x: -3.5, key: 'bok', name: 'BØKER', sub: 'tørre og gode', paint: '#24433d', fill: books, glow: '#ffc27a', door: 1 }, { x: 0.05, key: 'ur', name: 'UR & TID', sub: 'vi har begge deler', paint: '#4a2430', fill: clocks, glow: '#ffd08a', door: 1 }, { x: 3.6, key: 'bak', name: 'BAKERI', sub: 'brød fra klokken fire', paint: '#b5823a', fill: bakery, glow: '#ffb866', door: -1 }];
     const holes: V2[][] = []; const ups: WinSpec[] = [-3.05, -1.55, 0.05, 1.65, 3.1, 4.45].map((x, i): WinSpec => ({ x, y: GF + 0.42, w: 0.78, h: 1.28, scene: (['plants', 'reader', 'cat', 'none', 'wave', 'books'] as const)[i], tint: ['#ffca7e', '#ffb45e', '#ffd894', '#ff9d62', '#ffc070', '#ffb45e'][i], curtain: i === 3 ? '#a9423a' : '#e6dcc6', open: i === 3 ? 0.3 : 0.75, head: 'hood', box: i === 1 || i === 4 ? '#e8829a' : false })); for (const o of ups) holes.push([[o.x - o.w / 2, o.y], [o.x + o.w / 2, o.y], [o.x + o.w / 2, o.y + o.h], [o.x - o.w / 2, o.y + o.h]]);
@@ -53,7 +52,7 @@ export function corner(b: Batch, P: Panes, S: Signs, glow: Glow[]): void {
     b.at([-hw + 0.12, 0, hd - 0.12], 0, () => { const r = 1.02, n = 8, o = (g: number): V2[] => Array.from({ length: n }, (_, k): V2 => { const a = ((k + 0.5) / n) * Math.PI * 2, q = (r + g) / Math.cos(Math.PI / n); return [Math.cos(a) * q, Math.sin(a) * q]; }); b.add(loft(o, [[-0.92, GF - 0.62], [-0.55, GF - 0.4], [-0.12, GF - 0.12], [0.06, GF + 0.02], [0.06, GF + 0.14], [0, GF + 0.16], [0, 5.5]]), 'plaster', { color: WALL }); b.add(loft(o, [[0.0, 5.44], [0.08, 5.5], [0.16, 5.64], [0.16, 5.72], [0, 5.74]], { cap: true }), 'stone', { color: TRIM }); for (const k of [1, 2, 3, 4]) { const a = (k / n) * Math.PI * 2; b.at([Math.cos(a) * r, 0, Math.sin(a) * r], Math.PI / 2 - a, () => { b.at([0, GF + 0.5, 0.155], 0, () => win(b, P, { x: 0, y: 0, w: 0.52, h: 1.4, panes: [2, 3], head: 'flat', tint: '#ffc678', scene: k === 2 ? 'violin' : 'none', curtain: k === 1 ? '#e6dcc6' : null }, { frame: '#ece4d0', trim: TRIM })); }); } coneRoof(b, { at: [0, 5.72, 0], r: 1.12, h: 1.9, sides: 8, cover: 'metal', color: '#6fb09a', profile: [[1.24, 0], [1.12, 0.16], [1.02, 0.5], [0.8, 0.86], [0.42, 1.12], [0.24, 1.4], [0.12, 1.8], [0.02, 2.1]], finial: 'ball' }); });
     hipRoof(b, { at: [0, C.h, 0], w: C.w, d: C.d, rise: 1.9, cover: 'slate', color: '#454d59', overGable: 0.24, overEave: 0.24, tileW: 0.4, sag: 0.03, wear: 0.28, ridgeLen: 5.2 }); b.add(box(C.w + 0.3, 0.14, 0.34, { bevel: 0.03 }), 'stone', { at: [0, C.h - 0.02, hd + 0.06], color: TRIM }); b.add(tube([[-hw + 1, C.h + 0.03, hd + 0.3], [hw + 0.2, C.h + 0.03, hd + 0.3]], 0.07, { around: 7, smooth: false }), 'copper.patina', { color: '#5f8f80' }); for (let k = 0; k < 9; k++) DRIPS.push({ x: C.x - hw + 1.6 + k * 1.15, y: C.h, z: C.z + hd + 0.4, ground: 0.03 });
     for (const x of [-2.2, 1.0, 3.6]) b.at([x, C.h + 0.32, hd - 0.72], 0, () => { b.add(box(1.1, 1.05, 0.9, { bevel: 0.02 }), 'slate', { at: [0, 0.42, -0.5], color: '#454d59' }); b.at([0, 0, 0], 0, () => win(b, P, { x: 0, y: 0.08, w: 0.68, h: 0.78, arch: true, head: 'arch', scene: x > 3 ? 'scope' : 'none' }, { frame: '#ece4d0', trim: TRIM })); b.add(extrude([[-0.62, 0], [0.62, 0], [0.5, 0.18], [0, 0.42], [-0.5, 0.18]], 1.1, { bevel: 0.03 }), 'copper.patina', { at: [0, 0.94, -0.42], color: '#6fb09a' }); }); for (const [x, z] of [[-1.2, -1.4], [2.6, -1.3]]) chimney(b, { at: [x, C.h + 1.0, z], w: 0.8, d: 0.5, h: 1.45, kind: 'brick', color: '#8a4636', pots: 3 }); b.at([0, 0, hd], 0, () => pipe(b, hw - 0.1, C.h - 0.2, 0.14)); DRIPS.push({ x: C.x + hw - 0.1, y: 0.24, z: C.z + hd + 0.42, ground: 0 });
-    void R; void rrect; void duck; void stone; void flowerBox;
+   
   });
 }
 function shop(b: Batch, P: Panes, S: Signs, glow: Glow[], s: Shop): void {
@@ -70,5 +69,5 @@ function shop(b: Batch, P: Panes, S: Signs, glow: Glow[], s: Shop): void {
     if (s.key === 'bak') { const n = 12; for (let k = 0; k < n; k++) { const x0 = -W / 2 + (k / n) * W, x1 = x0 + W / n; b.add(sheet(1, 5, (u, v): V3 => [x0 + (x1 - x0) * u, 2.32 - 0.2 * v - 0.05 * Math.sin(v * 3.14), 0.14 + 0.56 * v]), 'canvas', { color: k % 2 ? '#efe6d0' : '#a8322a' }); b.add(sheet(2, 2, (u, v): V3 => [x0 + (x1 - x0) * u, 2.12 - v * (0.1 + 0.05 * Math.sin(u * 3.14)), 0.7 + 0.01 * v]), 'canvas', { color: k % 2 ? '#efe6d0' : '#a8322a' }); if (k % 2) DRIPS.push({ x: b.point([x0, 0, 0])[0], y: 1.98, z: b.point([0, 0, 0.72])[2], ground: 0.03 }); } b.add(tube([[-W / 2, 2.12, 0.7], [W / 2, 2.12, 0.7]], 0.018, { around: 5, smooth: false }), 'steel'); }
   });
   if (s.key === 'bok') { S.add(b, 'pb1', 0.6, 0.82, poster('#efe3c6', '#3a2a20', [['SAVNET', 0.2, 0.16], ['paraply', 0.15, 0.62], ['gul, trofast', 0.09, 0.74], ['Dusør: tørre sokker', 0.08, 0.86]], (g, w, h) => { g.save(); g.translate(w / 2, h * 0.42); g.beginPath(); g.arc(0, 0, w * 0.22, Math.PI, 0); g.fill(); g.lineWidth = w * 0.02; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, h * 0.09); g.stroke(); g.restore(); }), { at: [s.x - 1.78, 1.35, 0.09] }); }
-  void person; void cyl; void ring;
+ 
 }
