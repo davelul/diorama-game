@@ -27,7 +27,7 @@ vec4 ribbon(vec3 p, float w, float cut){
 /** The ground's own skin: opts out of the general wetness, does everything itself. */
 export function streetSkin(paint: THREE.Texture, field: THREE.Texture, mirror: Mirror, ...more: Patch[]): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, name: 'street' }); Object.assign(m.userData, { ink: 0, noWet: true, noCaustics: true });
-  return patchMaterial(m, { key: 'rc-street4', uniforms: { ...mirror.uniforms, tPave: { value: paint }, tField: { value: field }, uRain: U.uRain }, fragPars: /* glsl */`${RIBBON_GLSL}
+  return patchMaterial(m, { key: 'rc-street5', uniforms: { ...mirror.uniforms, tPave: { value: paint }, tField: { value: field }, uRain: U.uRain }, fragPars: /* glsl */`${RIBBON_GLSL}
       uniform sampler2D tPave, tField; uniform float uRain; vec4 rcF = vec4(0.0); float rcPool = 0.0;
       float rcHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }
       /** drawn rings where drops strike */
@@ -45,7 +45,7 @@ export function streetSkin(paint: THREE.Texture, field: THREE.Texture, mirror: M
       float st_ = 0.72*sin(z_*2.6 + 1.5*sin(x_*0.8 + z_*0.25) + tn_*0.4) + 0.28*sin(z_*1.3 - x_*0.4 - tn_*0.25);
       vec4 r_ = ribbon(vWPos, w_*mix(0.15, 0.10, rcPool), mix(st_, 2.0, rcPool));
       reflectedLight.indirectSpecular += r_.rgb*mix(mix(0.72, 0.27, rcF.g), 1.0, rcPool)*in_*uNight;
-      vec3 sky_ = celDeep(uCelSky)*mix(0.60, 0.42, uNight), low_ = sky_*vec3(0.34, 0.42, 0.52); float hs_ = celStep(0.28, r_.a, 0.03), sheen_ = celStep(0.55, sin(x_*0.55 + z_*0.9 + 0.5*sin(x_*0.8)), 0.02)*(1.0 - hs_);
+      vec3 sky_ = celDeep(uCelSky)*mix(0.60, 0.30, uNight), low_ = sky_*vec3(0.34, 0.42, 0.52); float hs_ = celStep(0.28, r_.a, 0.03), sheen_ = celStep(0.55, sin(x_*0.55 + z_*0.9 + 0.5*sin(x_*0.8)), 0.02)*(1.0 - hs_);
       vec3 pool_ = mix(sky_*mix(0.84, 1.0, sheen_), low_, hs_); float edge_ = rcF.r - 0.5 - 0.16*(1.0 - uWetness), rim_ = (1.0 - celStep(0.032, edge_, 0.004));
       pool_ += uCelGlint*rim_*0.16;
       // by day a puddle is told by its highlights: a crescent along the shore that faces the light, and two or three long strokes on the still middle

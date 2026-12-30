@@ -51,7 +51,7 @@ uniform sampler2D tRooms; uniform float uRoomGain; varying vec2 vRUv; varying ve
 float rh(float x){ return fract(sin(x*127.1)*43758.5453); }
 vec4 rcCell(float c, vec2 q, float lod){ if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return vec4(0.0); q = clamp(q, 0.02, 0.98); vec4 s = textureLod(tRooms, (vec2(mod(c, 4.0), floor(c/4.0)) + vec2(q.x, 1.0 - q.y))*vec2(0.25, 0.2), lod); s.rgb /= max(s.a, 0.02); return s; }
 vec3 rcRoom(out float on){
-  float w = vRDim.x, h = vRDim.y, seed = vRDim.z, cell = floor(vRDim.w + 0.5); vec3 rd = normalize(vRay); rd.z = max(rd.z, 0.05); vec2 p = vRUv; vec3 tint = vRTint.rgb;
+  float w = vRDim.x, h = vRDim.y, seed = floor(vRDim.z*16.0 + 0.5)/16.0, cell = floor(vRDim.w + 0.5); vec3 rd = normalize(vRay); rd.z = max(rd.z, 0.05); vec2 p = vRUv; vec3 tint = vRTint.rgb;
   float th = 0.04 + 0.5*rh(seed), slot = floor(uTime/47.0 + rh(seed + 3.0)*9.0), asleep = step(0.93, rh(seed*1.7 + slot)); on = smoothstep(th, th + 0.05, uNight)*(1.0 - 0.94*asleep*step(0.95, uNight));
   // the box of the room
   vec3 lo = vec3(-w*0.5 - 0.55, -0.75, 0.0), hi = vec3(w*0.5 + 0.55, h + 0.35, 1.9), ro = vec3(p, 0.0); vec3 tt = (mix(lo, hi, step(0.0, rd)) - ro)/rd; float t = min(tt.x, min(tt.y, tt.z)); vec3 q = ro + rd*t;
@@ -71,7 +71,7 @@ export class Panes {
   constructor(private glow: Glow[], private proxy: Proxy) {}
   /** pane in the current frame of the batch: origin = middle of the bottom edge, facing +Z */
   add(b: Batch, o: PaneOpts, z = 0): void {
-    const m = b.matrix, e = m.elements, R = b.rng, w = o.w, h = o.h, seed = R.next() * 90 + this.count * 0.013, k = new THREE.Color(o.tint ?? '#ffb866'), cu = new THREE.Color(o.curtain ?? '#d9c4a0'), lit = o.lit ?? 1, open = o.curtain === null ? 2 : o.open ?? R.range(0.45, 1.0); const nn = new THREE.Vector3(e[8], e[9], e[10]).normalize(), v = new THREE.Vector3(); const base = this.p.length / 3; this.count++;
+    const m = b.matrix, e = m.elements, R = b.rng, w = o.w, h = o.h, seed = Math.round((R.next() * 90 + this.count * 0.013) * 16) / 16 /* the shader rounds it again: what comes out of the interpolator is a hair off, and the random numbers would sparkle */, k = new THREE.Color(o.tint ?? '#ffb866'), cu = new THREE.Color(o.curtain ?? '#d9c4a0'), lit = o.lit ?? 1, open = o.curtain === null ? 2 : o.open ?? R.range(0.45, 1.0); const nn = new THREE.Vector3(e[8], e[9], e[10]).normalize(), v = new THREE.Vector3(); const base = this.p.length / 3; this.count++;
     const put = (x: number, y: number): number => { v.set(x, y, z).applyMatrix4(m); this.p.push(v.x, v.y, v.z); this.n.push(nn.x, nn.y, nn.z); this.uv.push(x, y); this.d.push(w, h, seed, SCENE[o.scene ?? 'none']); this.t.push(k.r, k.g, k.b, lit); this.c.push(cu.r, cu.g, cu.b, open); return this.p.length / 3 - 1; };
     if (o.round) { const r = w / 2, c0 = put(0, r); for (let a = 0; a < 18; a++) put(Math.cos((a / 18) * 6.2832) * r, r + Math.sin((a / 18) * 6.2832) * r); for (let a = 0; a < 18; a++) this.i.push(c0, base + 1 + a, base + 1 + ((a + 1) % 18)); }
     else if (o.arch) { const r = w / 2, c0 = put(0, h * 0.5); put(-r, 0); put(r, 0); for (let a = 0; a <= 9; a++) put(Math.cos((a / 9) * Math.PI) * r, h - r + Math.sin((a / 9) * Math.PI) * r); for (let a = 1; a < 12; a++) this.i.push(c0, base + a, base + a + 1); this.i.push(c0, base + 12, base + 1); }
@@ -82,9 +82,9 @@ export class Panes {
   build(): THREE.Mesh {
     const g = new THREE.BufferGeometry(); const A = (n: string, a: number[], s: number): void => { g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); }; A('position', this.p, 3); A('normal', this.n, 3); A('aRUv', this.uv, 2); A('aRDim', this.d, 4); A('aRTint', this.t, 4); A('aRCurt', this.c, 4); g.setIndex(this.i);
     const m = new THREE.MeshStandardMaterial({ color: '#04060a', roughness: 0.09, metalness: 0 });
-    patchMaterial(m, { key: 'rc-rooms6', uniforms: { tRooms: { value: atlas() }, uRoomGain: { value: 2.6 } }, vertexPars: `attribute vec2 aRUv; attribute vec4 aRDim, aRTint, aRCurt; varying vec2 vRUv; varying vec4 vRDim, vRTint, vRCurt; varying vec3 vRay;`,
+    patchMaterial(m, { key: 'rc-rooms7', uniforms: { tRooms: { value: atlas() }, uRoomGain: { value: 2.6 } }, vertexPars: `attribute vec2 aRUv; attribute vec4 aRDim, aRTint, aRCurt; varying vec2 vRUv; varying vec4 vRDim, vRTint, vRCurt; varying vec3 vRay;`,
       vertexPos: `vRUv = aRUv; vRDim = aRDim; vRTint = aRTint; vRCurt = aRCurt; vec3 rw = (modelMatrix*vec4(position, 1.0)).xyz - cameraPosition; vec3 rx = normalize(cross(vec3(0.0, 1.0, 0.0), normal)); vRay = vec3(dot(rw, rx), rw.y, -dot(rw, normal));`,
-      fragPars: FRAG_PARS, fragRough: `{ vec2 dq = vRUv*26.0; vec2 di = floor(dq); float dr = fract(sin(dot(di, vec2(12.9898, 78.233)) + vRDim.z)*43758.5453); float dd = length(fract(dq) - 0.5 - 0.25*vec2(sin(dr*40.0), cos(dr*31.0))); roughnessFactor = mix(roughnessFactor, 0.3, smoothstep(0.32, 0.2, dd)*step(0.62, dr)*uWetness); }`,
+      fragPars: FRAG_PARS, fragRough: `{ vec2 dq = vRUv*26.0; vec2 di = floor(dq); float dr = fract(sin(dot(di, vec2(12.9898, 78.233)) + floor(vRDim.z*16.0 + 0.5))*43758.5453); float dd = length(fract(dq) - 0.5 - 0.25*vec2(sin(dr*40.0), cos(dr*31.0))); roughnessFactor = mix(roughnessFactor, 0.3, smoothstep(0.32, 0.2, dd)*step(0.62, dr)*uWetness); }`,
       fragEmissive: `float on_; vec3 rm_ = rcRoom(on_); totalEmissiveRadiance += rm_*(on_*uRoomGain*mix(0.75, 1.0, uNight) + (1.0 - on_)*0.05*dot(uSkyMid + uSunColor*0.05, vec3(0.33)));` });
     const o = new THREE.Mesh(g, m); o.name = 'panes'; o.receiveShadow = true; return o;
   }
