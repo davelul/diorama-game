@@ -1,0 +1,32 @@
+/** The carpet, drawn as one quarter and mirrored twice, as looms do it. Quiet in the middle: it is a plain and has four hundred moths to carry. */
+import * as THREE from 'three';
+import { shrink } from '@/core/detail';
+import { CARPET } from './land';
+
+const T = 6.2832, S = 72;                                                        // pixels to a unit
+const FIELD = '#7faaa4', FIELD2 = '#86b1aa', NIGHT = '#2f4a78', CREAM = '#f2e2bf', CORAL = '#c4798e', PLUM = '#7c3f58', GOLD = '#e0b15c', LEAF = '#5f968c', SKY = '#a9cbd0';
+type C = CanvasRenderingContext2D;
+function rosette(c: C, x: number, y: number, r: number, a: string, b: string, d: string, n = 8): void {
+  for (const [k, q, f] of [[1, 0.42, a], [0.66, 0.30, b]] as const) { c.fillStyle = f; for (let i = 0; i < n; i++) { const t = (i / n) * T + (k < 1 ? T / n / 2 : 0); c.beginPath(); c.ellipse(x + Math.cos(t) * r * k * 0.62, y + Math.sin(t) * r * k * 0.62, r * k * 0.42, r * k * q * 0.62, t, 0, T); c.fill(); } } c.fillStyle = d; c.beginPath(); c.arc(x, y, r * 0.24, 0, T); c.fill(); c.fillStyle = a; c.beginPath(); c.arc(x, y, r * 0.10, 0, T); c.fill();
+}
+const leaf = (c: C, x: number, y: number, l: number, w: number, a: number, f: string): void => { c.fillStyle = f; c.beginPath(); c.moveTo(x, y); const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l, nx = -Math.sin(a) * w, ny = Math.cos(a) * w; c.quadraticCurveTo((x + X) / 2 + nx, (y + Y) / 2 + ny, X, Y); c.quadraticCurveTo((x + X) / 2 - nx, (y + Y) / 2 - ny, x, y); c.fill(); };
+/** the quarter from the middle (0, 0) to the corner (hx, hz) */
+export function carpet(): THREE.CanvasTexture {
+  const W = CARPET.hx, H = CARPET.hz, cv = document.createElement('canvas'); cv.width = Math.round(W * S); cv.height = Math.round(H * S); const c = cv.getContext('2d')!; c.scale(S, S); c.lineCap = c.lineJoin = 'round';
+  const frame = (m: number, f: string): void => { c.fillStyle = f; c.fillRect(0, 0, W - m, H - m); };
+  // from the edge inwards
+  frame(0, PLUM); frame(0.35, CREAM); frame(0.62, PLUM); for (let k = 0; k < 60; k++) { c.fillStyle = k % 2 ? GOLD : CREAM; for (const [x, y] of [[k * 0.62 + 0.31, H - 1.06], [W - 1.06, k * 0.62 + 0.31]]) { if (x > W - 1.3 || y > H - 1.3) { if (!(Math.abs(x - y - (W - H)) < 0.01)) continue; } c.beginPath(); c.moveTo(x, y - 0.24); c.lineTo(x + 0.24, y); c.lineTo(x, y + 0.24); c.lineTo(x - 0.24, y); c.fill(); } }
+  frame(1.5, CREAM); frame(1.72, NIGHT); frame(5.0, CREAM); frame(5.24, CORAL); for (let k = 0; k < 70; k++) { c.fillStyle = CREAM; for (const [x, y] of [[k * 0.5 + 0.25, H - 5.6], [W - 5.6, k * 0.5 + 0.25]]) if (x < W - 5.7 || y < H - 5.7) { if (x > W - 5.35 || y > H - 5.35) continue; c.beginPath(); c.arc(x, y, 0.13, 0, T); c.fill(); } } frame(5.96, CREAM); frame(6.18, FIELD);
+  // the wide border: a vine that swings, a flower in every bend
+  const mid = 3.36, vine = (L: number, P: (s: number, o: number) => [number, number, number], n: number): void => { const w = L / n; c.strokeStyle = LEAF; c.lineWidth = 0.22; c.beginPath(); for (let k = 0; k <= 160; k++) { const s = (k / 160) * L, [x, y] = P(s, 0.95 * Math.sin((s / w) * Math.PI)); if (k) c.lineTo(x, y); else c.moveTo(x, y); } c.stroke(); for (let k = 0; k < n; k++) { const s = (k + 0.5) * w, sg = k % 2 ? 1 : -1; for (const [o, l, a, f] of [[-0.62, 1.0, -0.6, LEAF], [0.62, 1.0, 0.6, LEAF], [-1.05, 0.8, -1.2, SKY], [1.05, 0.8, 1.2, SKY]] as const) { const [x, y, t] = P(s + o, -sg * 0.55); leaf(c, x, y, l, 0.26, t + (o < 0 ? Math.PI : 0) + sg * a * 0.8, f); } const [x, y] = P(s, sg * -0.42); rosette(c, x, y, k % 2 ? 1.02 : 0.86, k % 2 ? CREAM : CORAL, k % 2 ? CORAL : CREAM, GOLD); } };
+  vine(W - 5.2, (s, o) => [s, H - mid + o, 0], 7); vine(H - 5.2, (s, o) => [W - mid + o, s, Math.PI / 2], 5); rosette(c, W - mid, H - mid, 1.32, CREAM, CORAL, GOLD, 10); for (const a of [Math.PI, -Math.PI / 2, -Math.PI * 0.75, 0.25 * Math.PI]) leaf(c, W - mid + Math.cos(a) * 1.05, H - mid + Math.sin(a) * 1.05, 0.7, 0.3, a, LEAF);
+  // corners of the field, and the field itself: only a breath of drawing
+  c.save(); c.beginPath(); c.rect(0, 0, W - 6.18, H - 6.18); c.clip(); const cx = W - 6.18, cy = H - 6.18; const lobe = (k: number): void => { c.beginPath(); for (let i = 0; i <= 60; i++) { const a = Math.PI + (i / 60) * (Math.PI / 2), r = k * (6.0 + 0.62 * Math.cos((i / 60) * T * 2.5)); const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; if (i) c.lineTo(x, y); else c.moveTo(x, y); } c.lineTo(cx, cy); c.closePath(); }; c.fillStyle = CREAM; lobe(1.04); c.fill(); c.fillStyle = '#4f7f92'; lobe(1.0); c.fill(); c.fillStyle = SKY; lobe(0.80); c.fill(); c.fillStyle = '#5c8f9c'; lobe(0.76); c.fill(); rosette(c, cx - 1.9, cy - 1.9, 1.35, CREAM, CORAL, GOLD, 10); for (const [q, r] of [[0.16, 4.3], [0.40, 3.9], [0.65, 3.9], [0.89, 4.3]]) { const a = Math.PI + q * (Math.PI / 2); leaf(c, cx + Math.cos(a) * (r - 1), cy + Math.sin(a) * (r - 1), 1.25, 0.34, a, SKY); }
+  c.strokeStyle = FIELD2; c.lineWidth = 0.34; for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { const x = 2.0 + i * 4.0 + (j % 2) * 2.0, y = 1.6 + j * 3.6; if (Math.hypot(x, y * 1.1) < 8.4 || Math.hypot(x - cx, y - cy) < 7.4) continue; c.beginPath(); c.arc(x, y, 0.85, 0.4, 5.2); c.stroke(); c.beginPath(); c.arc(x + 1.7, y + 0.5, 0.55, 3.4, 8.2); c.stroke(); }
+  // the medallion in the middle: a low contrast one, so that one always knows where the middle is
+  const star = (r: number, k: number, n: number): void => { c.beginPath(); for (let i = 0; i <= 200; i++) { const a = (i / 200) * (Math.PI / 2), q = r * (1 + k * Math.cos(a * n)); const x = Math.cos(a) * q * 1.18, y = Math.sin(a) * q; if (i) c.lineTo(x, y); else c.moveTo(x, y); } c.lineTo(0, 0); c.closePath(); };
+  c.fillStyle = '#a3c6bd'; star(6.6, 0.055, 16); c.fill(); c.fillStyle = '#719e9a'; star(6.3, 0.055, 16); c.fill(); c.fillStyle = '#8fb9b2'; star(4.6, 0.09, 8); c.fill(); c.fillStyle = '#7ba7a2'; star(4.3, 0.09, 8); c.fill(); c.fillStyle = '#a9c8bc'; star(1.9, 0.10, 8); c.fill(); c.fillStyle = '#c0a8b4'; star(1.0, 0.12, 8); c.fill(); c.restore();
+  // threads: a row here and there from another dye
+  for (let k = 0; k < 90; k++) { c.fillStyle = `rgba(${k % 2 ? '255,246,224' : '30,30,70'},${0.015 + 0.03 * Math.abs(Math.sin(k * 7.7))})`; c.fillRect(Math.abs(Math.sin(k * 12.98)) * W, 0, 0.08 + 0.25 * Math.abs(Math.sin(k * 3.1)), H); }
+  const t = new THREE.CanvasTexture(shrink(cv)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.anisotropy = 8; return t;
+}
