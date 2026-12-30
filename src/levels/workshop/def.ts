@@ -1,4 +1,5 @@
 /** 12 · The Workshop / Verkstedet — gameplay half. The desk itself lives in land.ts. */
+import { CAMPAIGN } from '@/content/rosters';
 import type { LevelDef } from '../types';
 import { BOUNDS, CROSSING, LAMP, PROPS, SPAWN, blocked, colliders, height, paths, plots } from './land';
 
@@ -31,16 +32,6 @@ export const def: LevelDef = {
       shapes: [{ path: 1, from: 60, to: 104 }], effect: { burst: 26, stun: 1.2, push: 3.2, air: false },
     },
   ],
-  roster: {
-    intro: [
-      { enemy: 'silverfish', wave: 1, weight: 0.8 }, { enemy: 'beetle', wave: 1, weight: 0.8 }, { enemy: 'moth', wave: 2, weight: 0.8 }, { enemy: 'ant', wave: 3, weight: 0.8 }, { enemy: 'larva', wave: 3, weight: 0.5 },
-      { enemy: 'dustbunny', wave: 4, weight: 0.6 }, { enemy: 'pillbug', wave: 5, weight: 0.6 }, { enemy: 'earwig', wave: 5, weight: 0.5 }, { enemy: 'weevil', wave: 6, weight: 0.4 }, { enemy: 'woodworm', wave: 7, weight: 0.5 },
-      { enemy: 'hornet', wave: 8, weight: 0.5 }, { enemy: 'mold', wave: 8, weight: 0.4 }, { enemy: 'stag', wave: 9, weight: 0.45 },
-    ],
-    miniboss: { enemy: 'mouse', wave: 7 },
-    boss: { enemy: 'hawkmoth', with: [{ enemy: 'spider', count: 1 }, { enemy: 'mouse', count: 1 }] },
-    threat: 12,
-  },
-  waveCount: 14, startGold: 320,
+  ...CAMPAIGN.workshop,
   camera: { yaw: 0, pitch: 48, dist: 46 },
 };

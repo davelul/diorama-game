@@ -31,7 +31,7 @@ export const buildArt: ArtBuilder = async (ctx) => {
   return {
     group, atmosphere: HOURS, wind: { dir: 200, strength: 0.05, gust: 0.1 },
     update(dt, t, day, night) {
-      engine.backdrop.setFootprint(30, 26, 2.2, FLOOR, 13, 34); built.update(dt, t, night); view.update(dt, t, day, night); rig.update(t, night); for (const m of moving) m.update(dt, t);
+      engine.backdrop.setFootprint(10, 7, 6, FLOOR, 26, 34); built.update(dt, t, night); view.update(dt, t, day, night); rig.update(t, night); for (const m of moving) m.update(dt, t);
       shade.update(U.uSunDir.value, night < 0.82); const k = night > 0.82; if (k !== key) { key = k; rig.asKey(k); }
     },
     onMech(i, phase, p) {
@@ -42,7 +42,7 @@ export const buildArt: ArtBuilder = async (ctx) => {
     onLamp(hp, age) { rig.health(hp, age); },
     dispose() { built.dispose(); group.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (m?.isShaderMaterial) m.dispose(); }); for (const x of bin) x.dispose(); bin.clear(); },
     beauty: [
-      { pos: [10, 23, 51], look: [-2.5, 5.2, -11], fov: 33, day: 0.66, aperture: 0.42 },
+      { pos: [10, 23, 51], look: [-2.5, 5.2, -11], fov: 35, day: 0.66, aperture: 0.42 },
       { pos: [-1.9, 1.7, 17.4], look: [10.6, 3.2, -4], fov: 36, day: 0.3, focus: 6.2, aperture: 0.6 },
       { pos: [6.8, 3.2, -5.2], look: [14.2, 2.0, -14.8], fov: 30, day: 0.84, aperture: 0.85 },
     ],

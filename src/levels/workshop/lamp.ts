@@ -53,7 +53,7 @@ export function lamp(ctx: ArtContext, group: THREE.Group, b: Batch): LampRig {
         for (int i = 0; i < 14; i++) { vec3 p = ro + rd * (t0 + (float(i) + j) * st); vec3 q = p - uA; float h = dot(q, uAx); if (h < 1.4 || p.y > ${(L.y - 0.3).toFixed(2)}) continue; float r = length(q - uAx * h), k = r / (h * 0.92 + 0.2); float e = smoothstep(1.0, 0.72, k); float n = texture2D(tNoise, p.xz * 0.05 + vec2(p.y * 0.05, -uTime * 0.012)).r; S += e * (0.55 + 0.9 * n) / (3.0 + h * h * 0.16); }
         gl_FragColor = vec4(vec3(1.0, 0.72, 0.40) * S * st * 0.030 * uI * mix(0.32, 1.0, smoothstep(0.7, 2.2, length(ro.xz - uA.xz) / 9.2)), 1.0); }` })); cone.position.set(L.x, L.y - 0.35, L.z); cone.scale.set(1.25, 1.06, 1.25); cone.layers.set(LAYER.FX); cone.renderOrder = 4; cone.name = 'cone'; group.add(cone);
   const built = own.build(); group.add(built.group);
-  const li: LogicalLight = ctx.engine.lights.add({ x: L.x - 0.2, y: L.y - 0.1, z: L.z + 0.2, color: '#ffb868', intensity: 200, radius: 25, night: 0, flicker: 0.015, priority: 9 } as never);
+  const li: LogicalLight = ctx.engine.lights.add({ x: L.x - 0.2, y: L.y - 0.1, z: L.z + 0.2, color: '#ffb868', intensity: 240, radius: 26, night: 0, flicker: 0.015, priority: 9 } as never);
   // dust in the light
   const n = Math.round(420 * Math.max(0.4, ctx.quality.particles)), dg = new THREE.InstancedBufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); dg.setIndex([0, 1, 2, 0, 2, 3]); dg.instanceCount = n; dg.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 60);
   const dust = new THREE.Mesh(dg, new THREE.ShaderMaterial({ name: 'ws-dust', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: U.uTime, uNight: U.uNight, uI: { value: 1 }, uSunColor: U.uSunColor }, vertexShader: /* glsl */`uniform float uTime, uNight; varying vec2 q; varying float vA, vSun; vec4 h4(float n){ vec4 p=fract(vec4(n)*vec4(.1031,.1030,.0973,.1099)); p+=dot(p,p.wzxy+33.33); return fract((p.xxyz+p.yzzw)*p.zywx); }
@@ -65,7 +65,7 @@ export function lamp(ctx: ArtContext, group: THREE.Group, b: Batch): LampRig {
     health(h, a) { hp = h; hit = a; }, level: () => I, asKey(on) { built.group.traverse((o) => { if ((o as THREE.Mesh).isMesh && !(o.layers.mask & (1 << LAYER.REFRACT))) o.castShadow = !on; }); },
     update(t, night) {
       const weak = 1 - hp; let k = 0.62 + 0.38 * hp; if (hp <= 0) k = 0.02; const buzz = Math.sin(t * 47) * Math.sin(t * 31.7 + 1) * Math.sin(t * 3.1); k *= 1 - 0.12 * weak * Math.max(0, buzz); if (hp < 0.35 && hp > 0 && Math.sin(t * 2.3) + Math.sin(t * 5.9) > 1.55) k *= 0.45; if (hit < 0.5) k *= 1 - 0.55 * (1 - hit / 0.5) * (0.5 + 0.5 * Math.sin(hit * 60)); I = k;
-      const day = 0.34 + 0.66 * night; cm.uniforms.uI.value = k * (0.25 + 0.75 * night); im.uniforms.uI.value = k * (0.7 + 0.5 * night); bm.uniforms.uI.value = k * (0.8 + 0.4 * night); dm.uniforms.uI.value = k * day; li.intensity = 200 * k * (0.30 + 0.70 * night);
+      const day = 0.34 + 0.66 * night; cm.uniforms.uI.value = k * (0.25 + 0.75 * night); im.uniforms.uI.value = k * (0.7 + 0.5 * night); bm.uniforms.uI.value = k * (0.8 + 0.4 * night); dm.uniforms.uI.value = k * day; li.intensity = 240 * k * (0.30 + 0.70 * night);
     },
   };
 }
