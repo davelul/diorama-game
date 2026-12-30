@@ -9,10 +9,12 @@ export interface Quality {
   grass: number;             // density multiplier 0..1.5
   particles: number;         // multiplier
   pointLights: number;       // simultaneous dynamic point lights
+  /** engine tuning: [slices, steps] for AO, raymarch steps and resolution divisor for fog, bokeh taps, shadow filter taps + blocker taps (0 = fixed-width filter) */
+  aoTaps: [number, number]; fogSteps: number; fogDiv: number; dofTaps: number; shadowTaps: number; shadowSearch: number;
 }
 export const QUALITY: Record<QualityName, Quality> = {
-  low:    { name: 'low', pixelRatio: 1, msaa: 0, shadow: 1024, ao: false, volumetrics: 0, dof: false, ssr: false, bloom: true, water: 128, grass: 0.35, particles: 0.4, pointLights: 4 },
-  medium: { name: 'medium', pixelRatio: 1.25, msaa: 2, shadow: 2048, ao: true, volumetrics: 1, dof: false, ssr: false, bloom: true, water: 256, grass: 0.65, particles: 0.7, pointLights: 6 },
-  high:   { name: 'high', pixelRatio: 1.5, msaa: 4, shadow: 4096, ao: true, volumetrics: 1, dof: true, ssr: true, bloom: true, water: 256, grass: 1, particles: 1, pointLights: 8 },
-  ultra:  { name: 'ultra', pixelRatio: 2, msaa: 4, shadow: 4096, ao: true, volumetrics: 2, dof: true, ssr: true, bloom: true, water: 512, grass: 1.4, particles: 1.4, pointLights: 12 },
+  low:    { name: 'low', pixelRatio: 1, msaa: 0, shadow: 1024, ao: false, volumetrics: 0, dof: false, ssr: false, bloom: true, water: 128, grass: 0.35, particles: 0.4, pointLights: 4, aoTaps: [2, 3], fogSteps: 0, fogDiv: 4, dofTaps: 0, shadowTaps: 4, shadowSearch: 0 },
+  medium: { name: 'medium', pixelRatio: 1.25, msaa: 2, shadow: 2048, ao: true, volumetrics: 1, dof: false, ssr: false, bloom: true, water: 256, grass: 0.65, particles: 0.7, pointLights: 6, aoTaps: [2, 4], fogSteps: 16, fogDiv: 4, dofTaps: 0, shadowTaps: 8, shadowSearch: 5 },
+  high:   { name: 'high', pixelRatio: 1.5, msaa: 4, shadow: 4096, ao: true, volumetrics: 1, dof: true, ssr: true, bloom: true, water: 256, grass: 1, particles: 1, pointLights: 8, aoTaps: [3, 5], fogSteps: 28, fogDiv: 2, dofTaps: 44, shadowTaps: 14, shadowSearch: 7 },
+  ultra:  { name: 'ultra', pixelRatio: 2, msaa: 4, shadow: 4096, ao: true, volumetrics: 2, dof: true, ssr: true, bloom: true, water: 512, grass: 1.4, particles: 1.4, pointLights: 12, aoTaps: [4, 6], fogSteps: 48, fogDiv: 2, dofTaps: 80, shadowTaps: 22, shadowSearch: 10 },
 };

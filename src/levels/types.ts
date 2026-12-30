@@ -30,7 +30,7 @@ export interface Roster {
   /** 1 = first diorama … 12 = last. The sim turns this into health and head-count. */
   threat: number;
 }
-export interface WaveGroup { enemy: EnemyId; count: number; every: number; at: number; path: number; hp?: number }
+export interface WaveGroup { enemy: EnemyId; count: number; every: number; at: number; path: number; hp?: number /* health multiplier */; elite?: number /* how many of them are fine specimens */ }
 export interface LevelDef {
   id: LevelId;
   index: number;                    // 1..12 cabinet order
@@ -74,6 +74,7 @@ export interface AtmoKey {
   /** 0 day … 1 night: turns on windows, lanterns, stars, fireflies */
   night: number;
   clouds?: number;                  // 0..1 cloud-shadow coverage
+  aurora?: number;                  // 0..1 northern lights in the reflected sky (needs night > 0)
   /** backdrop behind the diorama (out-of-focus cabinet interior) */
   back: { top: string; low: string };
 }

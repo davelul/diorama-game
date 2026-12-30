@@ -1,136 +1,249 @@
 /**
- * Render engine. Pass order: shadows → opaque (HDR, MSAA) → copy → REFRACT layer → FX layer → post → screen.
- * This is the working baseline; the render agent owns and extends it. Public surface used elsewhere:
- *   scene, camera, renderer, quality, lights, atmosphere setters, update(dt), render(), resize(), focus.
+ * Render engine. One frame:
+ *   GPU sims (preRender) → sky IBL (only when the air changed) → sun shadow map + low-res copy → OPAQUE (HDR, MSAA) → resolve/copy → depth-derived normals
+ *   → AO + colour bleeding (used by materials next frame, reprojected) → REFRACT + FX → volumetrics → composite → bokeh → bloom → develop (film, grade) → AA, sharpen, grain → screen
+ * Public surface: scene, camera, renderer, quality, sun, lights, focus, sceneRadius, dof, day/night/atmo/air, setAtmosphere/setDay/setQuality, update, render, resize,
+ *   warmup, stats, autoScale, rain, setContent, backdrop, debug, clearLevel, dispose.
  */
 import * as THREE from 'three';
 import type { AtmoKey } from '@/levels/types';
-import { DEG, lerp, lerpAngle } from '@/core/math';
+import { DEG, clamp, damp, lerp, lerpAngle } from '@/core/math';
 import { LAYER, U } from './shared';
 import { LightPool } from './lights';
 import { QUALITY, type Quality, type QualityName } from './quality';
+import { Atmosphere, type AirState } from './atmo';
+import { SkyEnv } from './sky';
+import { SunShadow } from './shadows';
+import { Backdrop } from './backdrop';
+import { SURFACE, refreshMaterials } from './surface';
+import './patch'; // installs the surface core on plain Standard/Physical materials
+import { makeBlueNoise, makeNoise2D, makeNoise3D } from './noise';
+import { Pass, makeRT, type Uniforms } from './fsq';
+import { GTAO } from './post/gtao';
+import { Fog } from './post/fog';
+import { Bloom } from './post/bloom';
+import { Dof } from './post/dof';
+import { makeComposite, makeDevelop, makeOutput } from './post/final';
 
-const FS_VERT = /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+/** Screen exposure at AtmoKey.exposure = 1. */
+const EXPOSURE = 1.45;
+export type DebugView = '' | 'ao' | 'gi' | 'fog' | 'shadow' | 'depth' | 'normal' | 'nofx' | 'bloom' | 'coc' | 'raw';
 
 export class Engine {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(30, 1, 1, 400);
   readonly sun = new THREE.DirectionalLight(0xffffff, 3);
-  readonly hemi = new THREE.HemisphereLight(0xbfd8ff, 0x6b5a45, 1);
+  /** kept for compatibility; the sky's image-based light replaced it, so it is not in the scene */
+  readonly hemi = new THREE.HemisphereLight(0xbfd8ff, 0x6b5a45, 0);
   readonly lights: LightPool;
   /** what the camera looks at: DOF focus and light priority */
   readonly focus = new THREE.Vector3();
-  /** radius of the diorama for shadow frustum fitting */
+  /** radius of the diorama: camera/shadow sanity bound */
   sceneRadius = 44;
-  dof = { enabled: true, aperture: 0.25, focusDistance: -1 /* -1 = distance to focus */ };
+  /** aperture 0.25 = gentle miniature look with a wide sharp band, 1 = macro photograph. focusDistance -1 = depth of `focus`. band = half-width of the sharp zone in units (default derived from aperture) */
+  dof: { enabled: boolean; aperture: number; focusDistance: number; band?: number } = { enabled: true, aperture: 0.25, focusDistance: -1 };
   time = 0; day = 0; night = 0;
   atmosphere: AtmoKey[] = [];
   atmo!: AtmoKey;
-  private rtScene: THREE.WebGLRenderTarget;
-  private rtOpaque: THREE.WebGLRenderTarget;
-  private quad: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  private quadScene = new THREE.Scene();
-  private quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  /** interpolated atmosphere with parsed linear colours */
+  air!: AirState;
+  /** rainfall 0..1 for ripples; null = derive from U.uWetness */
+  rain: number | null = null;
+  /** dynamic resolution: keeps the frame under `targetMs` by scaling the internal resolution 0.6–1 */
+  autoScale = false; targetMs = 1000 / 60;
+  /** smoothed timings; gpuMs is -1 where timer queries are unavailable */
+  readonly stats = { fps: 60, frameMs: 16.7, cpuMs: 0, gpuMs: -1, scale: 1, calls: 0, tris: 0, programs: 0 };
+  debug: DebugView = '';
+  readonly sky: SkyEnv; readonly shadow: SunShadow; readonly backdrop: Backdrop;
   /** called right before rendering each frame (GPU sims: water etc.) */
   readonly preRender = new Set<(r: THREE.WebGLRenderer, dt: number) => void>();
-  private lastDt = 0;
+  /** called when the WebGL context comes back and GPU-side state must be rebuilt */
+  readonly onRestore = new Set<() => void>();
+  /** world box of the diorama incl. plinth, found automatically after setAtmosphere (or give it with setContent) */
+  readonly content = new THREE.Box3(new THREE.Vector3(-30, -6, -26), new THREE.Vector3(30, 14, 26));
+  private atmos: Atmosphere; private keyDay = -1;
+  private rtScene!: THREE.WebGLRenderTarget; private rtOpaque!: THREE.WebGLRenderTarget; private rtComp = makeRT({ name: 'composite' }); private rtLdr = makeRT({ type: THREE.UnsignedByteType, name: 'ldr' });
+  private shared: Uniforms;
+  private gtao: GTAO; private fog: Fog; private bloom = new Bloom(); private bokeh: Dof; private composite: Pass; private develop: Pass; private output: Pass; private dbg: Pass | null = null;
+  private lastDt = 0; private frame = 0; private lost = false; private zero = false; private aoValid = false; private fitIn = 1; private nChildren = 0; private contentRoot: THREE.Object3D | null = null;
+  private lastPos = new THREE.Vector3(1e9, 0, 0); private lastDir = new THREE.Vector3(); private focusZ = -1; private vp = new THREE.Matrix4(); private v = new THREE.Vector3();
+  private scale = 1; private slow = 0; private fast = 0; private hold = 0; private lastT = 0; private raise = 3;
+  private tq: { ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }; free: WebGLQuery[]; busy: WebGLQuery[] } | null = null;
 
   constructor(readonly container: HTMLElement, public quality: Quality = QUALITY.high, opts: { preserve?: boolean } = {}) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.preserve });
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.toneMapping = THREE.NoToneMapping;
-    container.appendChild(this.renderer.domElement);
+    const r = this.renderer = new THREE.WebGLRenderer({ antialias: false, depth: false, stencil: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.preserve });
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NoToneMapping; r.autoClear = false; r.info.autoReset = false; r.setClearColor(0x000000, 1);
+    // glass and water first, then particles, whatever their distance
+    r.setTransparentSort((a: any, b: any) => (a.object.layers.mask & (1 << LAYER.FX) ? 1 : 0) - (b.object.layers.mask & (1 << LAYER.FX) ? 1 : 0) || a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || b.z - a.z || a.id - b.id);
+    container.appendChild(r.domElement);
+    const cv = r.domElement; cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
+    cv.addEventListener('webglcontextrestored', () => { this.lost = false; this.sky.dirty = true; this.aoValid = false; this.tq = null; this.initTimer(); for (const f of this.onRestore) f(); });
     this.camera.layers.enable(LAYER.REFRACT); this.camera.layers.enable(LAYER.FX);
-    this.sun.castShadow = true; this.sun.layers.enableAll(); this.hemi.layers.enableAll();
-    this.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
-    this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.04;
-    this.scene.add(this.sun, this.sun.target, this.hemi);
+    this.sun.castShadow = true; this.scene.add(this.sun, this.sun.target);
     this.lights = new LightPool(this.scene, quality.pointLights);
-    const o = { type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace } as const;
-    this.rtScene = new THREE.WebGLRenderTarget(4, 4, { ...o, samples: quality.msaa, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
-    this.rtOpaque = new THREE.WebGLRenderTarget(4, 4, { ...o, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
-    U.tOpaque.value = this.rtOpaque.texture; U.tOpaqueDepth.value = this.rtOpaque.depthTexture!;
-    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      vertexShader: FS_VERT, depthTest: false, depthWrite: false,
-      uniforms: { t: { value: null }, exposure: { value: 1 } },
-      fragmentShader: /* glsl */`varying vec2 vUv; uniform sampler2D t; uniform float exposure;
-        vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
-        void main(){ vec3 c = aces(texture2D(t, vUv).rgb*exposure*0.7); gl_FragColor = vec4(pow(c, vec3(1.0/2.2)), 1.0); }`,
-    }));
-    this.quadScene.add(this.quad);
-    this.setAtmosphere([DEFAULT_ATMO]);
-    this.resize();
+    const n2 = makeNoise2D(); n2.anisotropy = 2; U.tNoise.value = n2; const blue = makeBlueNoise();
+    this.shared = { uProj: { value: new THREE.Vector4(1, 1, 1, 400) }, uZRef: { value: 0 }, uInvView: { value: this.camera.matrixWorld }, uCamPos: U.uCamPos, uSunDir: U.uSunDir, uDof: { value: new THREE.Vector4(40, 0, 1, 0) } };
+    this.sky = new SkyEnv(); this.scene.environment = this.sky.texture as unknown as THREE.Texture;
+    this.shadow = new SunShadow(this.sun); this.backdrop = new Backdrop(this.sky); this.scene.add(this.backdrop.group);
+    this.gtao = new GTAO(this.shared); this.fog = new Fog(this.shared, this.gtao.geo.texture, makeNoise3D(), blue); this.bokeh = new Dof(this.shared);
+    this.composite = makeComposite(this.shared, this.fog.u); this.develop = makeDevelop(this.shared, this.fog.u); this.output = makeOutput(blue);
+    this.atmos = new Atmosphere([DEFAULT_ATMO]); this.air = this.atmos.air;
+    this.applyQuality(); this.setAtmosphere([DEFAULT_ATMO]); this.initTimer(); this.resize();
+    if (typeof location !== 'undefined') this.debug = (new URLSearchParams(location.search).get('dbg') ?? '') as DebugView;
   }
 
-  setQuality(q: QualityName): void { this.quality = QUALITY[q]; this.sun.shadow.mapSize.set(this.quality.shadow, this.quality.shadow); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null as any; this.resize(); }
-  setAtmosphere(keys: AtmoKey[]): void { this.atmosphere = keys; this.setDay(this.day); }
+  private initTimer(): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext; const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    if (ext && !/SwiftShader/i.test(String(gl.getParameter(gl.RENDERER)))) this.tq = { ext, free: [], busy: [] };
+  }
+  /** Switch preset live. Recompiles materials, so call it from a menu, not mid-wave. */
+  setQuality(q: QualityName): void { this.quality = QUALITY[q]; this.applyQuality(); this.lights.setCount(this.quality.pointLights); refreshMaterials(this.scene); this.resize(); }
+  private applyQuality(): void {
+    const q = this.quality;
+    Object.assign(SURFACE, { ao: q.ao, ssr: q.ssr, taps: q.shadowTaps, search: Math.max(1, q.shadowSearch), pcss: q.shadowSearch > 0 });
+    this.shadow.setSize(Math.min(q.shadow, this.renderer.capabilities.maxTextureSize));
+    this.gtao.configure(...q.aoTaps); if (q.volumetrics) this.fog.configure(q.fogSteps, q.fogDiv); if (q.dof) this.bokeh.configure(q.dofTaps);
+    this.composite.def('VOLUMETRIC', q.volumetrics ? 1 : undefined); this.develop.def('FOG_ANALYTIC', q.volumetrics ? undefined : 1); this.develop.def('BLOOM', q.bloom ? 1 : undefined); this.develop.def('CA', q.name === 'low' ? undefined : 1);
+    this.rtScene?.dispose(); this.rtOpaque?.dispose();
+    const o = { type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace } as const;
+    this.rtScene = new THREE.WebGLRenderTarget(4, 4, { ...o, samples: Math.min(q.msaa, this.renderer.capabilities.maxSamples), depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
+    this.rtOpaque = new THREE.WebGLRenderTarget(4, 4, { ...o, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
+    U.tOpaque.value = this.rtOpaque.texture; U.tOpaqueDepth.value = this.rtOpaque.depthTexture!; this.aoValid = false;
+  }
+  setAtmosphere(keys: AtmoKey[]): void { this.atmosphere = keys; this.atmos.set(keys); this.keyDay = -1; this.sky.dirty = true; this.fitIn = 1; this.focusZ = -1; this.setDay(this.day); }
 
   /** Interpolate the atmosphere at day 0..1 and apply it to lights, sky and post. */
   setDay(day: number): void {
-    this.day = day;
-    const k = this.atmosphere; let i = 0;
-    while (i < k.length - 2 && k[i + 1].t <= day) i++;
-    const a = k[i], b = k[Math.min(i + 1, k.length - 1)];
-    const f = b.t > a.t ? Math.min(1, Math.max(0, (day - a.t) / (b.t - a.t))) : 0;
-    const m = this.atmo = mixAtmo(a, b, f);
-    this.night = m.night;
-    const az = m.sunAz * DEG, el = m.sunEl * DEG;
-    U.uSunDir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-    U.uSunColor.value.set(m.sunColor).multiplyScalar(m.sunI);
-    U.uDay.value = day; U.uNight.value = m.night; U.uCloud.value = m.clouds ?? 0;
-    U.uSkyTop.value.set(m.skyTop).multiplyScalar(m.skyI); U.uSkyMid.value.set(m.skyMid).multiplyScalar(m.skyI); U.uSkyLow.value.set(m.skyLow).multiplyScalar(m.skyI);
-    this.sun.color.set(m.sunColor); this.sun.intensity = m.sunI;
-    this.hemi.color.set(m.skyMid); this.hemi.groundColor.set(m.bounce); this.hemi.intensity = m.skyI;
-    (this.scene.background as THREE.Color | null) ??= new THREE.Color();
-    (this.scene.background as THREE.Color).set(m.back.low);
+    this.day = day; const a = this.air = this.atmos.at(day); this.night = a.night;
+    if (Math.abs(day - this.keyDay) > 0.002 || this.keyDay < 0) {
+      this.keyDay = day; const k = this.atmosphere; let i = 0; while (i < k.length - 2 && k[i + 1].t <= day) i++; const p = k[i], q = k[Math.min(i + 1, k.length - 1)];
+      this.atmo = mixAtmo(p, q, q.t > p.t ? clamp((day - p.t) / (q.t - p.t), 0, 1) : 0);
+    }
+    U.uSunDir.value.copy(a.sunDir); U.uSunColor.value.copy(a.sunColor).multiplyScalar(a.sunI);
+    U.uDay.value = day; U.uNight.value = a.night; U.uCloud.value = a.clouds; U.uSunSoft.value = 0.042 + 0.05 * a.clouds + 0.03 * a.night;
+    U.uSkyTop.value.copy(a.skyTop).multiplyScalar(a.skyI); U.uSkyMid.value.copy(a.skyMid).multiplyScalar(a.skyI); U.uSkyLow.value.copy(a.skyLow).multiplyScalar(a.skyI);
+    this.sun.color.copy(a.sunColor); this.sun.intensity = a.sunI;
+  }
+
+  /** Tell the engine what the diorama is (plinth included). Optional: otherwise everything opaque in the scene at load time is measured. */
+  setContent(root: THREE.Object3D | null): void { this.contentRoot = root; this.fitIn = 1; }
+  private fitContent(): void {
+    const b = new THREE.Box3(), t = new THREE.Box3(), lim = Math.max(6, this.sceneRadius * 1.5); (this.contentRoot ?? this.scene).updateMatrixWorld();
+    (this.contentRoot ?? this.scene).traverseVisible((o) => {
+      const m = o as THREE.InstancedMesh; if (!m.isMesh || !(o.layers.mask & 1) || o.userData.noFit) return;
+      for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p.userData.backdrop || p.userData.noFit) return;
+      if (m.isInstancedMesh) { m.computeBoundingBox(); t.copy(m.boundingBox!); } else { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); t.copy(m.geometry.boundingBox!); }
+      t.applyMatrix4(o.matrixWorld); if (t.isEmpty() || !Number.isFinite(t.min.x) || Math.max(-t.min.x, t.max.x, -t.min.z, t.max.z) > lim || t.min.y < -60) return; b.union(t);
+    });
+    if (b.isEmpty()) return;
+    this.content.copy(b);
+    const hx = Math.max(-b.min.x, b.max.x), hz = Math.max(-b.min.z, b.max.z), round = Math.abs(hx - hz) < 0.08 * hx && this.sceneRadius < 1.25 * hx, corner = round ? hx : Math.min(2.5, hx * 0.12);
+    this.backdrop.setFootprint(hx, hz, corner, b.min.y - 0.02, -b.min.y > 1 ? -b.min.y : (b.max.y - b.min.y) * 0.5, Math.max(2, b.max.y));
+    this.fog.u.uBoxMin.value.set(-hx, Math.max(b.min.y, -5), -hz); this.fog.u.uBoxMax.value.set(hx, Math.max(b.max.y + 3, 14), hz); this.fog.u.uFoot.value.set(hx - 0.6, hz - 0.6, corner, 0);
   }
 
   resize(): void {
-    const w = Math.max(2, this.container.clientWidth), h = Math.max(2, this.container.clientHeight);
-    const pr = Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio);
+    const cw = this.container.clientWidth, ch = this.container.clientHeight; this.zero = cw < 2 || ch < 2;
+    const w = Math.max(2, cw), h = Math.max(2, ch), pr = Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio);
     this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false);
-    const W = Math.floor(w * pr), H = Math.floor(h * pr);
-    this.rtScene.setSize(W, H); this.rtOpaque.setSize(W, H);
-    U.uResolution.value.set(W, H);
+    const W = Math.max(2, Math.floor(w * pr * this.scale)), H = Math.max(2, Math.floor(h * pr * this.scale)), q = this.quality;
+    this.rtScene.setSize(W, H); this.rtOpaque.setSize(W, H); this.rtComp.setSize(W, H); this.rtLdr.setSize(W, H);
+    this.gtao.setSize(W, H); if (q.volumetrics) this.fog.setSize(W, H); this.bloom.setSize(W, H); if (q.dof) this.bokeh.setSize(W, H);
+    U.uResolution.value.set(W, H); this.develop.u.uAspect.value = w / h; this.stats.scale = this.scale; this.aoValid = false;
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
 
   update(dt: number): void {
     this.time += dt; this.lastDt = dt; U.uTime.value = this.time;
-    const s = this.sun, r = this.sceneRadius;
-    s.position.copy(U.uSunDir.value).multiplyScalar(r * 2); s.target.position.set(0, 0, 0);
-    const c = s.shadow.camera; c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = r * 0.5; c.far = r * 3.5; c.updateProjectionMatrix();
-    this.lights.update(this.focus, this.time, this.night);
-    U.uCamNearFar.value.set(this.camera.near, this.camera.far);
+    // compile-time features of the surface shader follow the level: turned on once, when first needed
+    const wet = SURFACE.wet || U.uWetness.value > 0.02, water = SURFACE.water || U.uWaterY.value > -999;
+    if (wet !== SURFACE.wet || water !== SURFACE.water) { SURFACE.wet = wet; SURFACE.water = water; refreshMaterials(this.scene); }
+    U.uRain.value = this.rain ?? clamp((U.uWetness.value - 0.6) / 0.3, 0, 1);
+    this.lights.update(this.focus, this.time, this.night, dt);
+  }
+
+  private dynamicScale(now: number, cpu: number): void {
+    const s = this.stats, dt = this.lastT ? now - this.lastT : 16.7; this.lastT = now; if (dt > 250) return;
+    s.frameMs += (dt - s.frameMs) * 0.06; s.fps = 1000 / s.frameMs; s.cpuMs += (cpu - s.cpuMs) * 0.06;
+    if (!this.autoScale) { if (this.scale !== 1) { this.scale = 1; this.resize(); } return; }
+    if ((this.hold -= dt) > 0) return;
+    const T = this.targetMs, gpu = s.gpuMs > 0 ? s.gpuMs : -1, over = gpu > 0 ? gpu > T * 0.94 : s.frameMs > T * 1.16, under = gpu > 0 ? gpu < T * 0.66 : s.frameMs < T * 1.04;
+    this.slow = over ? this.slow + dt : 0; this.fast = under ? this.fast + dt : 0;
+    let n = this.scale;
+    if (this.slow > 500 && n > 0.6) { n = Math.max(0.6, n - (s.frameMs > T * 1.7 ? 0.2 : 0.1)); this.raise = Math.min(60, this.raise * 1.8); }
+    else if (this.fast > this.raise * 1000 && n < 1) n = Math.min(1, n + 0.1);
+    n = Math.round(n * 10) / 10; if (n !== this.scale) { this.scale = n; this.slow = this.fast = 0; this.hold = 1500; this.resize(); }
+  }
+  private timerBegin(): WebGLQuery | null {
+    const q = this.tq; if (!q) return null; const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    if (q.busy.length && gl.getQueryParameter(q.busy[0], gl.QUERY_RESULT_AVAILABLE)) { const x = q.busy.shift()!; if (!gl.getParameter(q.ext.GPU_DISJOINT_EXT)) { const ms = gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6; this.stats.gpuMs = this.stats.gpuMs < 0 ? ms : this.stats.gpuMs + (ms - this.stats.gpuMs) * 0.08; } q.free.push(x); }
+    if (q.busy.length > 3) return null; const x = q.free.pop() ?? gl.createQuery(); if (!x) return null; gl.beginQuery(q.ext.TIME_ELAPSED_EXT, x); return x;
   }
 
   render(): void {
-    const r = this.renderer, cam = this.camera;
+    if (this.lost || this.zero) return;
+    const t0 = performance.now(), r = this.renderer, cam = this.camera, a = this.air, q = this.quality, sh = this.shared; r.info.reset(); const query = this.timerBegin();
     for (const f of this.preRender) f(r, this.lastDt);
-    const mask = cam.layers.mask;
-    r.autoClear = false;
-    r.setRenderTarget(this.rtScene); r.clear();
-    cam.layers.set(LAYER.OPAQUE); r.shadowMap.autoUpdate = true; r.render(this.scene, cam);
-    // resolve + copy for refraction
-    r.initRenderTarget(this.rtOpaque);
-    r.copyTextureToTexture(this.rtScene.texture, this.rtOpaque.texture);
-    r.copyTextureToTexture(this.rtScene.depthTexture!, this.rtOpaque.depthTexture!);
-    r.shadowMap.autoUpdate = false;
-    r.setRenderTarget(this.rtScene);
-    const bg = this.scene.background; this.scene.background = null;
-    cam.layers.set(LAYER.REFRACT); r.render(this.scene, cam);
-    cam.layers.set(LAYER.FX); r.render(this.scene, cam);
-    this.scene.background = bg;
-    cam.layers.mask = mask;
-    this.quad.material.uniforms.t.value = this.rtScene.texture; this.quad.material.uniforms.exposure.value = this.atmo.exposure;
-    r.setRenderTarget(null); r.render(this.quadScene, this.quadCam);
+    // --- camera-dependent shared state
+    cam.updateMatrixWorld(); U.uCamPos.value.setFromMatrixPosition(cam.matrixWorld); U.uCamNearFar.value.set(cam.near, cam.far);
+    const th = Math.tan(cam.fov * 0.5 * DEG) / cam.zoom; sh.uProj.value.set(th * cam.aspect, th, cam.near, cam.far);
+    cam.getWorldDirection(this.v); const cut = this.lastPos.distanceToSquared(U.uCamPos.value) > 25 || this.v.dot(this.lastDir) < 0.965; this.lastPos.copy(U.uCamPos.value); this.lastDir.copy(this.v);
+    let fz = this.dof.focusDistance > 0 ? this.dof.focusDistance : this.focus.clone().sub(U.uCamPos.value).dot(this.v); fz = clamp(fz, cam.near + 0.5, cam.far * 0.8);
+    this.focusZ = cut || this.focusZ < 0 ? fz : damp(this.focusZ, fz, 5, this.lastDt); sh.uZRef.value = this.focusZ;
+    const ap = Math.max(0, this.dof.aperture), band = this.dof.band ?? this.focusZ * 0.11 * clamp(0.3 / Math.max(ap, 0.01), 0.12, 1), dof = q.dof && this.dof.enabled && ap > 0.001;
+    sh.uDof.value.set(this.focusZ, ap * 0.105, band, Math.min(0.03, 0.007 + ap * 0.024));
+    // --- content bounds: measured on the first frames after a level is set
+    const nc = this.scene.children.length; if (this.fitIn > 0 || (this.frame < 40 && nc !== this.nChildren)) { this.fitContent(); this.fitIn = 0; } this.nChildren = nc;
+    // --- light
+    this.sky.update(r, a, this.time); this.backdrop.sync(a, this.sky);
+    this.shadow.fit(this.content, a.sunDir); r.setRenderTarget(null); this.shadow.render(r, this.scene);
+    const auto = this.scene.matrixWorldAutoUpdate; this.scene.matrixWorldAutoUpdate = false;
+    // --- opaque
+    const mask = cam.layers.mask; U.uAO.value.x = q.ao && this.aoValid && !cut ? 1 : 0; U.uAO.value.z = this.aoValid && !cut ? 1 : 0;
+    r.setRenderTarget(this.rtScene); r.clear(); cam.layers.mask = 1 << LAYER.OPAQUE; r.render(this.scene, cam);
+    r.initRenderTarget(this.rtOpaque); r.copyTextureToTexture(this.rtScene.texture, this.rtOpaque.texture); r.copyTextureToTexture(this.rtScene.depthTexture!, this.rtOpaque.depthTexture!);
+    U.uReproj.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    if (q.ao) { this.gtao.renderGeo(r, this.rtOpaque.depthTexture!); this.gtao.render(r, this.rtOpaque.texture, this.rtOpaque.depthTexture!, clamp(this.sceneRadius * 0.075, 1.2, 3.4)); }
+    this.aoValid = true;
+    // --- glass, water, particles
+    U.uAO.value.x = 0; U.uAO.value.z = 1;
+    r.setRenderTarget(this.rtScene); cam.layers.mask = (1 << LAYER.REFRACT) | (1 << LAYER.FX); r.render(this.scene, cam);
+    cam.layers.mask = mask; this.scene.matrixWorldAutoUpdate = auto;
+    // --- medium, lens, film
+    this.fog.sync(a, this.lights); const depth = this.rtScene.depthTexture!; let src = this.rtScene.texture;
+    if (q.volumetrics) {
+      this.gtao.renderGeo(r, depth); this.fog.render(r);
+      const c = this.composite.u; c.t.value = src; c.tDepth.value = depth; c.tFog.value = this.fog.texture; c.tGeo.value = this.gtao.geo.texture; this.composite.render(r, this.rtComp); src = this.rtComp.texture;
+    }
+    const raw = this.debug === 'nofx' || this.debug === 'raw';
+    if (dof && !raw) this.bokeh.render(r, src, depth); if (q.bloom) this.bloom.render(r, src);
+    const d = this.develop, u = d.u; d.def('DOF', dof && !raw ? 1 : undefined);
+    u.t.value = src; u.tDepth.value = depth; u.tDof.value = this.bokeh.texture; u.tBloom.value = this.bloom.texture; u.uExposure.value = a.exposure * EXPOSURE; u.uSat.value = a.sat; u.uContrast.value = a.contrast; u.uVignette.value = a.vignette; u.uBloom.value = raw ? 0 : clamp(0.055 * a.bloom, 0, 0.4); u.uTint.value.copy(a.tint); u.uLift.value.copy(a.lift);
+    d.render(r, this.rtLdr);
+    const o = this.output.u; o.t.value = this.rtLdr.texture; o.uSharp.value = this.scale < 1 ? 0.15 : 0.08; o.uJit.value.set((this.frame * 23) % 64, (this.frame * 41) % 64); this.output.render(r, null);
+    if (this.debug && !raw) this.debugView();
+    if (query) (r.getContext() as WebGL2RenderingContext).endQuery(this.tq!.ext.TIME_ELAPSED_EXT), this.tq!.busy.push(query);
+    this.frame++; const i = r.info; this.stats.calls = i.render.calls; this.stats.tris = i.render.triangles; this.stats.programs = i.programs?.length ?? 0;
+    this.dynamicScale(t0, performance.now() - t0);
+  }
+  private debugView(): void {
+    this.dbg ??= new Pass('debug', /* glsl */`uniform sampler2D t; uniform int mode; uniform vec4 uProj; uniform float uZRef; uniform vec4 uDof;
+      void main(){ vec4 c = textureLod(t, vUv, 0.0); vec3 v = c.rgb; if (mode == 1) v = c.aaa; else if (mode == 2) v = c.rgb * 2.0; else if (mode == 3) v = c.rgb * 2.0 + (1.0 - c.a) * vec3(0.2, 0.0, 0.0); else if (mode == 4) v = vec3(c.g * 0.5 + 0.5); else if (mode == 5) v = vec3(fract((c.a + uZRef) / 10.0)); else if (mode == 6) v = c.rgb * 0.5 + 0.5; o = vec4(pow(max(v, vec3(0.0)), vec3(mode == 6 || mode == 1 ? 1.0 : 1.0 / 2.2)), 1.0); }`, { t: { value: null }, mode: { value: 0 }, uProj: this.shared.uProj, uZRef: this.shared.uZRef, uDof: this.shared.uDof });
+    const m = { ao: [1, this.gtao.full.texture], gi: [2, this.gtao.full.texture], fog: [3, this.fog.texture], shadow: [4, this.shadow.lo.texture], depth: [5, this.gtao.geo.texture], normal: [6, this.gtao.geo.texture], bloom: [0, this.bloom.texture], coc: [0, this.bokeh.texture] } as Record<string, [number, THREE.Texture]>;
+    const e = m[this.debug]; if (!e) return; this.dbg.u.mode.value = e[0]; this.dbg.u.t.value = e[1]; this.dbg.render(this.renderer, null);
   }
 
+  /** Compile everything currently in the scene (all layers) and the post chain without stalling. Await it behind the loading screen, then render. */
+  async warmup(): Promise<void> {
+    if (this.lost) return; const r = this.renderer;
+    SURFACE.wet ||= U.uWetness.value > 0.02; SURFACE.water ||= U.uWaterY.value > -999;
+    const q = this.quality; for (const p of [...(q.ao || q.volumetrics ? this.gtao.passes() : []), ...(q.volumetrics ? [...this.fog.passes(), this.composite] : []), ...(q.dof ? this.bokeh.passes() : []), ...this.bloom.passes(), this.develop, this.output]) p.compile(r, p === this.output ? null : this.rtComp);
+    r.setRenderTarget(this.rtScene); const done = r.compileAsync(this.scene, this.camera); r.setRenderTarget(null); await done;
+  }
   /** Remove level content between runs (keeps lights). */
-  clearLevel(): void { this.lights.clear(); this.preRender.clear(); }
-  dispose(): void { this.renderer.dispose(); this.renderer.domElement.remove(); }
+  clearLevel(): void { this.lights.clear(); this.preRender.clear(); this.contentRoot = null; this.fitIn = 1; this.aoValid = false; SURFACE.wet = SURFACE.water = false; U.uWetness.value = 0; U.uWaterY.value = -1000; this.rain = null; }
+  dispose(): void { for (const x of [this.sky, this.shadow, this.gtao, this.fog, this.bloom, this.bokeh, this.composite, this.develop, this.output, this.rtScene, this.rtOpaque, this.rtComp, this.rtLdr]) x.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); }
 }
 
 const mc = (a: string, b: string, f: number): string => '#' + new THREE.Color(a).lerp(new THREE.Color(b), f).getHexString();

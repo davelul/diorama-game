@@ -5,9 +5,13 @@
  * Always available in patched materials:
  *   vertex:   `vWPos`, `vWNrm` varyings are written for you (world space, after your displacement)
  *   fragment: `vWPos`, `vWNrm`, all shared uniforms `U` (uTime, uSunDir, ...)
+ *   fragment, from fragLight on: `gSun` (key-light visibility 0..1: shadow × clouds), `gAO`; from fragNormal on: `gWet` (x wetness, y puddle, z submerged)
+ * The surface core (render/surface.ts: soft shadows, AO, wetness, caustics, SSR...) is added to every Standard/Physical material automatically,
+ * patched or not. Opt out with mat.userData: noGlobal | noWet | noCaustics | noClouds | noAO | noSSR; opt in to dry reflections with ssr = true.
  */
 import * as THREE from 'three';
 import { U } from './shared';
+import { injectSurface, surfaceKey, type CoreShader } from './surface';
 
 export interface Patch {
   /** unique cache key; include option values that change the generated code */
@@ -49,19 +53,19 @@ const raw = (ps: Patch[], k: keyof Patch): string => ps.map((p) => p[k] ?? '').j
 /** Global patches applied to every patched material (cloud shadows, wetness, caustics...). Filled by the render module. */
 export const GLOBAL_PATCHES: Patch[] = [];
 
-export function patchMaterial<T extends THREE.Material>(mat: T, ...patches: Patch[]): T {
-  const all = (): Patch[] => [...patches, ...((mat.userData.noGlobal as boolean) ? [] : GLOBAL_PATCHES)];
-  mat.userData.patches = patches;
-  mat.onBeforeCompile = (sh) => {
-    const ps = all();
-    for (const k of SHARED_KEYS) sh.uniforms[k] = U[k];
-    for (const p of ps) { if (p.uniforms) Object.assign(sh.uniforms, p.uniforms); if (p.defines) Object.assign((sh as any).defines ??= {}, p.defines); }
-    let v = sh.vertexShader, f = sh.fragmentShader;
-    v = v.replace('#include <common>', `#include <common>\n${SHARED_DECL}\nvarying vec3 vWPos; varying vec3 vWNrm;\n${raw(ps, 'vertexPars')}`);
-    v = v.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${join(ps, 'vertexNormal')}`);
-    v = v.replace('#include <begin_vertex>', `#include <begin_vertex>\n${join(ps, 'vertexPos')}`);
-    v = v.replace('#include <project_vertex>', /* glsl */`#include <project_vertex>
+function apply(mat: THREE.Material, patches: Patch[], sh: THREE.WebGLProgramParametersWithUniforms): void {
+  const global = !(mat.userData.noGlobal as boolean), ps = global ? [...patches, ...GLOBAL_PATCHES] : patches;
+  for (const k of SHARED_KEYS) sh.uniforms[k] = U[k];
+  for (const p of ps) { if (p.uniforms) Object.assign(sh.uniforms, p.uniforms); if (p.defines) Object.assign((sh as any).defines ??= {}, p.defines); }
+  let v = sh.vertexShader, f = sh.fragmentShader;
+  v = v.replace('#include <common>', `#include <common>\n${SHARED_DECL}\nvarying vec3 vWPos; varying vec3 vWNrm;\n${raw(ps, 'vertexPars')}`);
+  v = v.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${join(ps, 'vertexNormal')}`);
+  v = v.replace('#include <begin_vertex>', `#include <begin_vertex>\n${join(ps, 'vertexPos')}`);
+  v = v.replace('#include <project_vertex>', /* glsl */`#include <project_vertex>
       { vec4 wp_ = vec4(transformed, 1.0);
+        #ifdef USE_BATCHING
+          wp_ = batchingMatrix * wp_;
+        #endif
         #ifdef USE_INSTANCING
           wp_ = instanceMatrix * wp_;
         #endif
@@ -72,19 +76,32 @@ export function patchMaterial<T extends THREE.Material>(mat: T, ...patches: Patc
           vWNrm = vec3(0.0, 1.0, 0.0);
         #endif
       }`);
-    if (v.includes('#include <defaultnormal_vertex>')) v = '#define HAS_NORMAL_\n' + v;
-    f = f.replace('#include <common>', `#include <common>\n${SHARED_DECL}\nvarying vec3 vWPos; varying vec3 vWNrm;\n${raw(ps, 'fragPars')}`);
-    f = f.replace('#include <color_fragment>', `#include <color_fragment>\n${join(ps, 'fragColor')}`);
-    f = f.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${join(ps, 'fragRough')}`);
-    f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${join(ps, 'fragNormal')}`);
-    f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${join(ps, 'fragEmissive')}`);
-    f = f.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${join(ps, 'fragPhys')}`);
-    f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${join(ps, 'fragLight')}`);
-    f = f.replace('#include <opaque_fragment>', `${join(ps, 'fragOut')}\n#include <opaque_fragment>`);
-    sh.vertexShader = v; sh.fragmentShader = f;
-  };
-  mat.customProgramCacheKey = () => all().map((p) => p.key).join('|');
+  if (v.includes('#include <defaultnormal_vertex>')) v = '#define HAS_NORMAL_\n' + v;
+  const fp = raw(ps, 'fragPars');
+  f = f.replace('#include <common>', `#include <common>\n${SHARED_DECL}\nvarying vec3 vWPos; varying vec3 vWNrm;\n${fp}`);
+  f = f.replace('#include <color_fragment>', `#include <color_fragment>\n${join(ps, 'fragColor')}`);
+  f = f.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${join(ps, 'fragRough')}`);
+  f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${join(ps, 'fragNormal')}`);
+  f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${join(ps, 'fragEmissive')}`);
+  f = f.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${join(ps, 'fragPhys')}`);
+  f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${join(ps, 'fragLight')}`);
+  f = f.replace('#include <opaque_fragment>', `${join(ps, 'fragOut')}\n#include <opaque_fragment>`);
+  sh.vertexShader = v; sh.fragmentShader = f;
+  if (global) injectSurface(sh as unknown as CoreShader, mat, fp);
+}
+
+export function patchMaterial<T extends THREE.Material>(mat: T, ...patches: Patch[]): T {
+  mat.userData.patches = patches;
+  mat.onBeforeCompile = (sh) => apply(mat, patches, sh);
+  mat.customProgramCacheKey = () => (mat.userData.noGlobal ? patches : [...patches, ...GLOBAL_PATCHES]).map((p) => p.key).join('|') + (mat.userData.noGlobal ? '' : surfaceKey(mat));
   return mat;
+}
+
+// Plain MeshStandard/PhysicalMaterials get the surface core as well, so nothing in the scene looks out of place.
+{
+  const proto = THREE.MeshStandardMaterial.prototype;
+  proto.onBeforeCompile = function (this: THREE.MeshStandardMaterial, sh: THREE.WebGLProgramParametersWithUniforms): void { if (!this.userData.noGlobal) apply(this, [], sh); };
+  proto.customProgramCacheKey = function (this: THREE.MeshStandardMaterial): string { return this.userData.noGlobal ? 'plain' : 'core' + GLOBAL_PATCHES.map((p) => p.key).join('|') + surfaceKey(this); };
 }
 
 /** Depth material carrying the same vertex displacement (and alpha test via fragColor when `alpha`), so shadows match wind/animation.

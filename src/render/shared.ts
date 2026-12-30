@@ -28,6 +28,28 @@ export const U = {
   uResolution: { value: new THREE.Vector2(1, 1) },
   uCamNearFar: { value: new THREE.Vector2(0.5, 300) },
   uSkyTop: { value: new THREE.Color() }, uSkyMid: { value: new THREE.Color() }, uSkyLow: { value: new THREE.Color() },
+  /** falling rain 0..1: ripple rings on puddles and water. The engine derives it from uWetness unless `engine.rain` is set. */
+  uRain: { value: 0 },
+  uCamPos: { value: new THREE.Vector3() },
+  /** prefiltered sky cube (same texture as scene.environment). Use SKY_GLSL from render/sky.ts to sample it. */
+  tEnv: { value: null as unknown as THREE.Texture },
+  uEnvLod: { value: 4 },
+  /** 256² tiling mipmapped utility noise: r soft fbm, g fine fbm, b veins, a blobs */
+  tNoise: { value: white as THREE.Texture },
+  /** low-res copy of the key light's shadow map (r = nearest depth in block, g = point depth, both 2d-1). Prefer `sunShadow()` from render/sunshadow.ts. */
+  tShadowLo: { value: white as THREE.Texture },
+  /** world → shadow map uvz (0..1) */
+  uShadowMat: { value: new THREE.Matrix4() },
+  /** x = 1/low-res size, y = depth range in units, z = frustum width in units, w = 1/full-res size */
+  uShadowInfo: { value: new THREE.Vector4(1 / 1024, 150, 90, 1 / 4096) },
+  /** tangent of the key light's apparent radius: penumbra growth per unit of blocker distance */
+  uSunSoft: { value: 0.05 },
+  /** screen-space bounce light (rgb) and ambient occlusion (a) of the last completed opaque pass; reproject with uReproj */
+  tAO: { value: white as THREE.Texture },
+  /** x = AO strength (0 until valid), y = GI strength, z = SSR strength */
+  uAO: { value: new THREE.Vector4(0, 1, 1, 0) },
+  /** world → clip of the frame held by tAO / tOpaque / tOpaqueDepth */
+  uReproj: { value: new THREE.Matrix4() },
 };
 export type SharedUniforms = typeof U;
 
@@ -36,5 +58,6 @@ export const LAYER = {
   OPAQUE: 0,    // everything solid (alpha-test ok)
   REFRACT: 1,   // water, glass, ice — drawn after the opaque copy; may sample tOpaque/tOpaqueDepth
   FX: 2,        // particles, beams, additive glows, ground decals/rings — drawn last, before post
+  SHADOW: 5,    // never visible, only casts key-light shadows (cheap proxies for complex or refractive things)
 } as const;
 export function setLayer(o: THREE.Object3D, layer: number): void { o.traverse((c) => c.layers.set(layer)); }
