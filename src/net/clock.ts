@@ -9,6 +9,15 @@ export function every(c: Clock, ms: number, fn: () => void): () => void {
   const loop = (): void => { if (dead) return; stop = c.after(ms, () => { fn(); loop(); }); };
   loop(); return () => { dead = true; stop(); };
 }
+/**
+ * Like `after`, but time during which the page was frozen (building a diorama, compiling shaders) hardly counts: whatever we were waiting for
+ * may have arrived meanwhile and be queued behind us. Never waits longer than five times `ms`.
+ */
+export function patient(c: Clock, ms: number, fn: () => void): () => void {
+  const STEP = 500, t0 = c.now(); let awake = 0, last = t0, stop = (): void => {}, dead = false;
+  const loop = (): void => { stop = c.after(Math.min(STEP, Math.max(1, ms - awake)), () => { if (dead) return; const n = c.now(); awake += Math.min(n - last, STEP * 1.5); last = n; if (awake >= ms || n - t0 >= ms * 5) { dead = true; fn(); } else loop(); }); };
+  loop(); return () => { dead = true; stop(); };
+}
 export class ManualClock implements Clock {
   private t = 0; private q: { at: number; n: number; fn: () => void }[] = []; private n = 0;
   now(): number { return this.t; }

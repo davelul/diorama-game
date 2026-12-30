@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '@/core/rng';
-import { ManualClock } from '@/net/clock';
+import { ManualClock, patient } from '@/net/clock';
 import { NetLobby } from '@/net/lobby';
 import type { NetLaunch } from '@/net/room';
 import type { NetNotice, NetSession } from '@/net/view';
@@ -38,6 +38,12 @@ describe('names', { timeout: 60000 }, () => {
   it('are unique', () => { expect(uniqueName('Ola', ['ola', 'Ola 2'])).toBe('Ola 3'); expect(uniqueName('Abcdefghijklmnop', ['Abcdefghijklmnop'])).toBe('Abcdefghijklmn 2'); });
 });
 
+describe('patience', () => {
+  it('a frozen page does not run into its own timeouts, but gives up in the end', () => {
+    const run = (steps: number[]): number => { const c = new ManualClock(); let at = -1; patient(c, 10000, () => { at = c.now(); }); let i = 0; /* a freeze: timers fire late, all at once */ const now = c.now.bind(c); let skew = 0; c.now = () => now() + skew; for (let k = 0; k < 400 && at < 0; k++) { skew += steps[i++ % steps.length]; c.advance(500); } return at; };
+    expect(run([0])).toBe(10000); expect(run([20000, ...Array<number>(100).fill(0)])).toBeGreaterThan(29000); expect(run([30000])).toBeLessThanOrEqual(61500);
+  });
+});
 describe('lobby', { timeout: 60000 }, () => {
   it('create, join, ready, change level, duplicate names and colours, kick', async () => {
     const w = new World(BAD), [a, b, c] = await party(w, ['Ola', 'Ola', 'Kari']);

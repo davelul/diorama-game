@@ -1,7 +1,7 @@
 /** A guest's end of a room. Holds on through broken connections and page-long silences until the host is clearly gone. */
 import type { LevelDef } from '@/levels/types';
 import { NetClientSession } from './client';
-import { every, type Clock } from './clock';
+import { every, patient, type Clock } from './clock';
 import { NetError, netErrorText, type LobbyError } from './errors';
 import type { CleanProfile } from './names';
 import { SIGNATURE, ctl, defHash, int, readCtl, runSetup, text, type Dict } from './protocol';
@@ -19,7 +19,11 @@ export class GuestRoom {
   }
   /** `known`: this tab was in the room moments ago, so it exists; the host may just be between two broker connections. */
   async open(known = false): Promise<void> {
-    for (let i = 0; ; i++) { try { await this.dial(); break; } catch (e) { const c = e instanceof NetError ? e.code : 'unknown'; if (!known || i >= 3 || this.closed || this.error || (c !== 'not-found' && c !== 'network' && c !== 'timeout')) throw e; await new Promise<void>((ok) => { this.clock.after(1000 + i * 1000, ok); }); } }
+    const t0 = this.clock.now();
+    for (let i = 0; ; i++) { try { await this.dial(); break; } catch (e) {
+      const c = e instanceof NetError ? e.code : 'unknown', hiccup = c === 'network' && i < 1 && this.clock.now() - t0 < 5000; // a broker that says no at once deserves a second try
+      if (!hiccup && (!known || i >= 3 || (c !== 'not-found' && c !== 'network' && c !== 'timeout'))) throw e; if (this.closed || this.error) throw e; await new Promise<void>((ok) => { this.clock.after(1000 + i * 1000, ok); }); if (this.closed) throw new NetError('unknown', 'cancelled');
+    } }
     this.stop.push(every(this.clock, 1000, () => this.watch()));
   }
   /** Connect and introduce ourselves. */
@@ -27,7 +31,7 @@ export class GuestRoom {
     const link = await this.transport.connect(this.code); if (this.closed) { link.close(); throw new NetError('unknown', 'cancelled'); }
     this.link = link; this.heard = this.clock.now(); link.onMessage = (lane, d) => { if (this.link === link) this.receive(lane, d); }; link.onClose = () => { if (this.link === link) this.lost(); };
     await new Promise<void>((ok, no) => {
-      const t = this.clock.after(HELLO_LIMIT, () => { this.welcome = null; if (this.link === link) this.link = null; link.close(); no(new NetError('timeout', 'no welcome')); });
+      const t = patient(this.clock, HELLO_LIMIT, () => { this.welcome = null; if (this.link === link) this.link = null; link.close(); no(new NetError('timeout', 'no welcome')); });
       this.welcome = (e) => { t(); this.welcome = null; if (e) no(e); else ok(); };
       link.send('ctl', ctl({ m: 'hello', sig: SIGNATURE, key: this.key, players: this.players, resume: this.run?.session && this.run.loaded ? this.run.id : 0 }));
     });

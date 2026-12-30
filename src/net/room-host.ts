@@ -1,7 +1,7 @@
 /** The host's end of a room: who is here, who may come in, and what happens to them. */
 import type { LevelDef } from '@/levels/types';
 import type { Difficulty, GameMode, LevelId, PlayerSetup, RunSetup } from '@/sim/types';
-import { every, type Clock } from './clock';
+import { every, patient, type Clock } from './clock';
 import { NetError, type LobbyError } from './errors';
 import { NetHostSession } from './host';
 import { uniqueName, type CleanProfile } from './names';
@@ -61,7 +61,7 @@ export class HostRoom {
   // ---------- arrivals ----------
   private greet(link: Link): void {
     if (this.visitors >= 8) { link.close(); return; } this.visitors++; let m: Member | null = null; let first = true;
-    const done = (): void => { if (first) { first = false; this.visitors--; stop(); } }; const stop = this.clock.after(10000, () => { if (first) { done(); link.close(); } });
+    const done = (): void => { if (first) { first = false; this.visitors--; stop(); } }; const stop = patient(this.clock, 10000, () => { if (first) { done(); link.close(); } });
     link.onClose = () => { done(); if (m && m.link === link) this.lost(m); };
     link.onMessage = (lane, d) => {
       if (m) { if (m.link === link) this.receive(m, lane, d); return; }
@@ -93,7 +93,7 @@ export class HostRoom {
   private lost(m: Member): void {
     m.link = null;
     if (this.run) { this.run.session?.detach(m.id); this.barrier(); this.changed(); this.publish(); }
-    else { m.bye?.(); m.bye = this.clock.after(8000, () => { if (!m.link) this.remove(m); }); this.changed(); }
+    else { m.bye?.(); m.bye = patient(this.clock, 8000, () => { if (!m.link) this.remove(m); }); this.changed(); }
   }
 
   // ---------- messages ----------

@@ -3,6 +3,7 @@
  * (or through a TURN relay when a firewall insists). PeerJS gives us the reliable lane; the lossy lane is a pre-negotiated RTCDataChannel on the same connection.
  */
 import type { DataConnection, Peer, PeerOptions } from 'peerjs';
+import { patient, realClock } from './clock';
 import { NetError } from './errors';
 import { newCode, type CloseReason, type Lane, type Link, type Listener, type Transport } from './transport';
 
@@ -63,10 +64,10 @@ const typeOf = (e: unknown): string => String((e as { type?: string })?.type ?? 
 /** Waits for the broker to accept us. Destroys the peer on failure. */
 function opened(peer: Peer, ms: number): Promise<void> {
   return new Promise((ok, no) => {
-    const done = (e?: NetError): void => { clearTimeout(t); peer.off('open', onOpen); peer.off('error', onErr); if (e) { peer.destroy(); no(e); } else ok(); };
+    const done = (e?: NetError): void => { stop(); peer.off('open', onOpen); peer.off('error', onErr); if (e) { peer.destroy(); no(e); } else ok(); };
     const onOpen = (): void => done();
     const onErr = (e: unknown): void => { const t = typeOf(e); done(new NetError(t === 'browser-incompatible' ? 'unsupported' : 'network', t || String(e))); };
-    const t = setTimeout(() => done(new NetError('network', 'broker timeout')), ms);
+    const stop = patient(realClock, ms, () => done(new NetError('network', 'broker timeout')));
     peer.on('open', onOpen); peer.on('error', onErr);
   });
 }
@@ -77,7 +78,7 @@ class PeerListener implements Listener {
     peer.on('connection', (c) => {
       if (c.serialization !== 'raw') { c.close(); return; }
       const l = new PeerLink(c, c.peer, () => {}); void l.whenOpen.then((ok) => { if (ok && !this.dead) this.onLink(l); else l.close(); });
-      setTimeout(() => { if (!l.open) l.close(); }, 30000);
+      patient(realClock, 30000, () => { if (!l.open) l.close(); });
     });
     peer.on('error', () => { /* per-connection failures and broker hiccups; 'disconnected' does the repairing */ });
     peer.on('disconnected', () => { this.onReachable(); this.retry(); }); peer.on('open', () => { this.wait = 250; this.onReachable(); });
@@ -109,12 +110,12 @@ export const peerTransport: Transport = {
     if (!conn) { peer.destroy(); throw new NetError('network', 'broker dropped'); }
     const link = new PeerLink(conn, 'host', () => peer.destroy());
     return new Promise<Link>((ok, no) => {
-      const fail = (c: NetError): void => { clearTimeout(t); no(c); peer.destroy(); };
-      const t = setTimeout(() => fail(new NetError('timeout', 'no direct route')), 25000);
+      const fail = (c: NetError): void => { stop(); no(c); peer.destroy(); };
+      const stop = patient(realClock, 25000, () => fail(new NetError('timeout', 'no direct route')));
       peer.on('error', (e) => { if (typeOf(e) === 'peer-unavailable') fail(new NetError('not-found')); });
       void link.whenOpen.then((up) => {
         if (!up) { fail(new NetError('timeout', 'negotiation failed')); return; }
-        clearTimeout(t); ok(link);
+        stop(); ok(link);
         // the introduction is over: hang up on the broker, keep the friend
         setTimeout(() => { if (!peer.destroyed && !peer.disconnected) peer.disconnect(); }, 10000);
       });
