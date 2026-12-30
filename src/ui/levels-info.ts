@@ -12,6 +12,7 @@ import { draw } from './icons';
 import { COLOURS, NIGHTS } from './colours';
 import { fileReady, fileUrl, wantFile } from './files';
 
+import { hasStage, loadStage, type StageDef } from '@/swarm/stages';
 const { p, k, s, c, b, o, wrap } = draw; const l = (en: string, no: string): L => ({ en, no });
 export interface LevelInfo { id: LevelId; index: number; name: L; place: L; blurb: L; waves: number; /** backdrop gradient: top, horizon, ground */ sky: [string, string, string]; emblem: string }
 const I = (id: LevelId, name: L, place: L, blurb: L, sky: [string, string, string], emblem: string): LevelInfo => ({ id, index: CABINET.indexOf(id) + 1, name, place, blurb, waves: (CAMPAIGN as Record<string, { waveCount: number }>)[id]?.waveCount ?? 12, sky, emblem });
@@ -41,6 +42,10 @@ export const levelEmblem = (id: LevelId, cls = ''): string => wrap(levelInfo(id)
 let loaded: Promise<void> | null = null;
 export const readLevelInfo = (): Promise<void> => (loaded ??= Promise.all(CABINET.filter(hasLevel).map(async (id) => { try { const d = await loadDef(id); Object.assign(INFO[id], { name: d.name, place: d.place, blurb: d.blurb, waves: d.waveCount }); } catch (e) { console.warn('[ui] label for', id, e); } })).then(() => undefined));
 export const isBuilt = hasLevel;
+/** the arenas of Night Swarm: their words, as soon as they have been read */
+const nights = new Map<StageId, StageDef>(); let nightsRead: Promise<void> | null = null;
+export const readNights = (): Promise<void> => (nightsRead ??= Promise.all((Object.keys(NIGHTS) as StageId[]).filter(hasStage).map(async (id) => { try { nights.set(id, await loadStage(id)); } catch (e) { console.warn('[ui] label for', id, e); } })).then(() => undefined));
+export const nightName = (id: StageId): L | null => nights.get(id)?.name ?? null;
 void s;
 /** Painted pictures: `public/previews/<diorama>.webp`, made by tools/menu-pics.mjs, and `public/swarm/<arena>.webp`. Without one the engraved emblem stays. */
 const shot = (id: LevelId | StageId): string => `${id in NIGHTS ? 'swarm' : 'previews'}/${id}.webp`;

@@ -77,7 +77,7 @@ export function uiDev(root: HTMLElement, stage: HTMLElement, first: URLSearchPar
       case 'menu': flow.menu(); break;
       case 'cabinet': flow.menu(); if (p.get('pick')) flow.levelId = p.get('pick') as LevelId; face.open(new CabinetScreen(flow)); break;
       case 'hero': flow.menu(); flow.pickHero(); break;
-      case 'lobby': flow.menu(); flow.lobby(p.get('code') ?? ''); if (p.has('room')) void flow.o.lobby!.create(flow.profile()); if (p.has('err')) void flow.o.lobby!.join('X' + p.get('err'), flow.profile()).catch(nop); break;
+      case 'lobby': flow.menu(); flow.game = p.get('game') === 'swarm' ? 'swarm' : 'guard'; flow.o.lobby!.setGame(flow.game); flow.lobby(p.get('code') ?? ''); if (p.has('room')) void flow.o.lobby!.create(flow.profile()); if (p.has('err')) void flow.o.lobby!.join('X' + p.get('err'), flow.profile()).catch(nop); break;
       case 'workbench': face.open(new BenchScreen(face)); break; case 'drawer': face.open(new DrawerScreen(face)); break; case 'badges': face.open(new BadgesScreen(face)); break;
       case 'settings': face.open(new SettingsScreen(face, (p.get('tab') ?? 'picture') as 'picture')); break; case 'how': face.open(new HowScreen(face)); break;
       case 'pause': { const room = p.has('room') ? new FakeLobby() : undefined; void room?.create({ name: 'Ada', hero: 'linnea', color: 0 }); face.pause({ state: st, localSlots: local, online: np > 1, isHost: true, onResume: nop, onRestart: nop, onQuit: nop, onPhoto: nop, onInvite: async () => 'MOLLE', ...(room ? { lobby: room } : {}) }); if (p.has('invite')) root.querySelector<HTMLElement>('[data-k=invite]')?.click(); break; }

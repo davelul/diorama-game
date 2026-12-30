@@ -9,7 +9,7 @@ const { chromium } = createRequire('/')('playwright'); const a = process.argv.sl
 const levels = opt('levels', 'cove,mill,stave,aurora,garden,temple,oasis,raincity,forge,aquarium,clouds,workshop').split(','), [width, height] = opt('size', '640x360').split('x').map(Number);
 await takeSlot(); let srv = null, base;
 if (dist) {
-  const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.jpg': 'image/jpeg' }, csp = "default-src 'none'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:";
+  const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.webp': 'image/webp' }, csp = "default-src 'none'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:";
   srv = http.createServer((q, r) => { const p = decodeURIComponent(q.url.split('?')[0]), f = path.join(dist, p === '/' ? 'index.html' : p); if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.statusCode = 404; r.end(); return; } r.setHeader('content-type', T[path.extname(f)] ?? 'application/octet-stream'); r.setHeader('content-security-policy', csp); r.end(fs.readFileSync(f)); }).listen(0, '127.0.0.1');
   await new Promise((r) => srv.once('listening', r)); base = `http://127.0.0.1:${srv.address().port}/`;
 } else base = await openServer();

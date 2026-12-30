@@ -100,6 +100,12 @@ const UI = {
   patchwork: b('M24 40C11 31 7 24.500 7 18.200 7 12.600 11 9 15.600 9c3.600 0 6.600 1.900 8.400 5.200C25.800 10.900 28.800 9 32.400 9 37 9 41 12.600 41 18.200 41 24.500 37 31 24 40Z') + b('M17 19h14v12H17Z') + k('M15 22h4M15 27h4M29 22h4M29 27h4M21 17v4M26 17v4M21 29v4M26 29v4'),
   steady: c(24, 24, 15) + c(24, 24, 7) + c(24, 24, 1.8, 's') + p('M24 4v9M24 35v9M4 24h9M35 24h9'),
   bow: p('M14 5c18 6 18 32 0 38') + p('M14 5 9 24l5 19') + p('M9 24h30') + s('M36 19.500 45 24l-9 4.500 2-4.500Z') + p('M9 24l-4-3M9 24l-4 3'),
+  blade: b('M43 5 41 16 20 34l-6-6L32 7Z') + k('M37 11 18 30') + b('M9 25c5 2 12 9 14 14l-4 3C17 36 12 31 6 29Z') + b('M12 33l4 4-7 8-6-6Z'),
+  quill: b('M44 4C27 4 16 13 14 28l-1 8 7-2C34 31 43 20 44 4Z') + p('M44 4 7 42') + k('M27 14l3 6M21 20l4 6M36 9l1 5') + s('M8 36c3.500 4 4 6 1.500 8.500-2.500 1.500-6 0-6-3 0-2 2-3 4.500-5.500Z'),
+  goldseam: p('M3 36 13 25l4 6 9-13 4 6 8-10') + s('M34 9 46 4 41 17Z') + k('M4 24h9M9 16h13M22 40h13M18 34h9') + s('M25 33l1.500 3.500L30 38l-3.500 1.500L25 43l-1.500-3.500L20 38l3.500-1.500Z'),
+  shards: b('M24 3l5 13-9 3Z') + b('M44 14l-9 11-5-8Z') + b('M44 36l-14-2 4-9Z') + b('M25 46l-5-13 9-2Z') + b('M4 35l9-11 5 8Z') + b('M4 13l14 2-4 9Z') + c(24, 24.5, 3.6, 's') + k('M10 6C6 9 4 11 3 15M38 43c4-3 6-5 7-9'),
+  fullstop: s('M24 14c7 0 10 4.500 10 10s-4 10-10 10-10-4.500-10-10 3-10 10-10Z') + p('M24 3c13 0 21 9 21 21M24 45C11 45 3 36 3 24') + p('M40.500 20l4.500 4 2.500-5.500M7.500 28 3 24.500.8 29.500') + c(35, 38, 2, 's') + c(12.5, 10, 2, 's'),
+  chapter: b('M5 5h18v16H5Z') + b('M25 15h18v17H25Z') + b('M6 26h16v16H6Z') + p('M10 17l4-8 4 8M30 19v9M38 19l-7 4.500 7 4.500M14 30v8M10 32l8 4M18 32l-8 4') + k('M31 4v7M38 3v8M29 36v7M37 36v5'),
 } as const;
 export type UiIcon = keyof typeof UI;
 
@@ -143,18 +149,21 @@ const HEROES: Record<HeroId, string> = {
   tinn: b('M15 20v9c0 5 4 8 9 8s9-3 9-8l2-1-2-4v-4Z') + b('M14 20h13c-1 4-4 6-8 6 1 3 0 6-2 8-3-3-4-9-3-14Z') + b('M13 20V5c5-3 16-3 21 0v15Z') + b('M11 20c7-2 18-2 27 1l-1 3c-7-2-17-3-26-1Z') + b('M7 44c0-5 5-8 11-8l6 3 5-3c7 0 12 3 12 8Z') + c(25, 12, 3, 's') + c(29.5, 28, 1.7, 's') + k('M27 33c1.500 .600 3 .400 4-.300'),
   flint: b('M24 3c1 4 4 5 7 5l5-5c0 5 1 8 4 10h5c-3 3-4 6-4 10l3 4c-4 0-6 2-8 4H14c-2-3-5-4-10-3 3-2 4-5 3-8l-5-3c4 1 7 0 8-3L7 7c5 2 8 2 10 0 3-1 5-2 7-4Z') + b('M16 20c3-4 12-6 18-2 3 5 2 13-2 17-4 3-10 3-13-1-3-3-5-9-3-14Z') + b('M13 24c0-7 7-12 14-11 5 0 8 3 9 9l-4-3-2 4-4-4-3 5-3-3-3 6Z') + b('M9 44c1-6 6-9 12-9h8c6 0 10 3 11 9Z') + c(30.5, 26.5, 1.7, 's') + k('M27 31.500c2 .800 3.500 .300 5-.700'),
   naal: o(20, 6.5, 4.5) + b('M24 9c10 0 15 6 15 14l1 15-6 3c-7-3-14-3-20 0l-5-3 1-15c0-9 5-14 14-14Z') + b('M19 20h15c2 6 1 12-3 15-4 2-8 1-10-2-2-4-3-8-2-13Z') + b('M16 23c-1-7 4-11 9-11 7 0 10 4 10 11Z') + b('M10 45c1-6 6-8 12-9h7c6 1 9 3 10 9Z') + c(30, 26.5, 1.7, 's') + k('M28 31.500c1 .500 2 .300 3-.300M21 2l2-2'),
-  saga: b('M8 43c0-7 3-10 8-12C9 25 6 17 5 6c6 1 11-2 18-1 10 1 15 8 15 17-1 5-3 6-4 9 4 2 8 5 8 12Z') + b('M26 12c-7 1-9 8-7 14 1 5 5 7 10 7 4 0 6-4 6-10 0-7-3-12-9-11Z') + b('M26 11c6-1 10 3 10 10-2-1-3-3-4-5-2 3-6 4-9 3-1 2-2 4-3 5-2-6 0-12 6-13Z') + b('M18 33c3 1 4 3 3 6l-3 5-4-2c0-4 1-7 4-9Z') + c(30.5, 23.5, 1.7, 's') + k('M29 29.500c1 .600 2 .500 3-.200'),
-  rune: o(20, 6.5, 4.5) + b('M24 9c10 0 15 6 15 14l1 15-6 3c-7-3-14-3-20 0l-5-3 1-15c0-9 5-14 14-14Z') + b('M19 20h15c2 6 1 12-3 15-4 2-8 1-10-2-2-4-3-8-2-13Z') + b('M16 23c-1-7 4-11 9-11 7 0 10 4 10 11Z') + b('M10 45c1-6 6-8 12-9h7c6 1 9 3 10 9Z') + c(30, 26.5, 1.7, 's') + k('M28 31.500c1 .500 2 .300 3-.300M21 2l2-2'),
+  saga: b('M17 9C7 8 3 16 5 26c1.500 7 .500 11-3 15 7 .500 11-3.500 12-9.500 1-7-2-12 4-20Z') + b('M17 10 9 3 8.500 13ZM17 10 26 2.500l.500 9.500Z') + b('M20 18h16c3 6 2 13-3 17-4 2-8 1-10-2-3-5-4-9-3-15Z') + b('M14 28C10 15 17 7.500 26 7.500c9 0 14 6 14 15.500l-4-5.500-2 5-4.500-6-6 7-2.500-4-2.500 8.500.500 9-5-3Z') + b('M9 45c0-4 2-6.500 6-7l5-2.500h9l5 2.500c4 .500 6 3 6 7Z') + c(31, 25, 1.7, 's') + s('M23 26.500l2.500 1.200 1 2.800 2.500 1-1 1.500-3-1.200-1-2.800-2-1Z') + k('M29.500 31.500c1 .400 2 .300 3-.300M24 36v9'),
+  rune: b('M7 45c1-6 6-9 13-10h9c7 1 11 4 12 10Z') + b('M15 34.500c6 2 13 2 18.500 0l1 4c-6.500 2-14 2-20.500 0Z') + b('M19 21h16c2 5 1 11-3 14-4 2-8 1-10-2-2-4-4-7-3-12Z') + b('M13 34c-2-6-1-11 3-14h20l1.500 6-3.500-3-2 3.500-3.500-3.500-4 4.500-3.500-3-2 4.500 1 5.500Z') + b('M12 17 21 3.500C23 1 27 .500 32 3l-4.500 2L35 15.500Z') + b('M13 14.500c6-2.500 14-3 20-2l2.500 4c-8-1.500-17-.500-24.500 2Z') + b('M4 23c6-5 14-7.500 21-7.500S39 17 44 21c-6 2-12 .500-18 .500S11 21 4 23Z') + c(30.5, 27, 1.7, 's') + s('M33 30.500a1.200 1.200 0 1 1 .200 2.200l-1.200 1.500c0-1.500.200-2.700 1-3.700Z') + k('M27.500 32c1 .500 2 .300 2.800-.300M22 9l3 3M25 9l-3 3'),
 };
-export const ABILITY_ICON: Record<HeroId, { q: UiIcon; r: UiIcon }> = { linnea: { q: 'arrowrain', r: 'hunt' }, tinn: { q: 'punchbolt', r: 'holdline' }, flint: { q: 'strike', r: 'bonfire' }, naal: { q: 'stitch', r: 'patchwork' }, saga: { q: 'punchbolt', r: 'holdline' }, rune: { q: 'stitch', r: 'arrowrain' } };
+export const ABILITY_ICON: Record<HeroId, { q: UiIcon; r: UiIcon }> = { linnea: { q: 'arrowrain', r: 'hunt' }, tinn: { q: 'punchbolt', r: 'holdline' }, flint: { q: 'strike', r: 'bonfire' }, naal: { q: 'stitch', r: 'patchwork' }, saga: { q: 'goldseam', r: 'shards' }, rune: { q: 'fullstop', r: 'chapter' } };
+/** what they fight with, in three kinds */
+export const ARMS: Record<HeroId, 'bow' | 'blade' | 'quill'> = { linnea: 'bow', tinn: 'bow', flint: 'bow', naal: 'bow', saga: 'blade', rune: 'quill' };
 
 /** colours: see the head of this file. What is not listed is white with ink marks. */
 const TINT: Record<string, string> = {
   coin: 'y', heart: 'r', star: 'w', starSolid: 'y', lamp: 'w|y', oil: 'y|w', flame: 'y', shield: 'b', crown: 'y', hourglass: 'w|y', bell: 'y', hammer: 's', sell: 'n', up: 'y', ff: 'y', play: 'y', ping: 'r|w', mech: 's', lock: 'y', gear: 's', people: 'kbkr', person: 'kb', invite: 'kb',
   save: 'y', book: 'w', drawer: 'n', cabinet: 'n', trophy: 'y', wrench: 's', camera: 's|r', sound: 'b', mute: 's', sun: 'y', moon: 'y', home: 'r', flag: 'r', pin: 'r', warn: 'y', leaf: 'g', pad: 's', sting: 'y', thief: 'i|w', arrowrain: '|b', hunt: 'b', punchbolt: '|y', holdline: 'r', strike: 'y|r', bonfire: 'r|y', stitch: 's', patchwork: 'rb', bow: '|y', steady: '|r',
+  blade: 'syn', quill: 'b|i', goldseam: '|y', shards: 'wbwbwb|y', fullstop: '|p', chapter: 'pip',
   watch: 'wnr', thimble: 'sr', globe: 'bn|w', lens: 'b|n', leyden: 'b|y', lavender: 'n|p', toybox: 'by', musicbox: 'n', moneybox: 'k', pins: 'ry|w',
   'watch:a': 'n|r', 'watch:b': 'r|y', 'thimble:a': 's', 'thimble:b': 's', 'globe:a': 'b', 'globe:b': 'b', 'lens:a': 'b', 'lens:b': 'y|w', 'leyden:a': 'b|y', 'leyden:b': 'y', 'lavender:a': 'p', 'lavender:b': 'p', 'toybox:a': 'ir', 'toybox:b': 'r|n', 'musicbox:a': 'kpk', 'musicbox:b': 'y', 'moneybox:a': 'w', 'moneybox:b': 'r', 'pins:a': '|g', 'pins:b': 'y',
-  linnea: 'gkrr', tinn: 'ksiyc|yk', flint: 'rnyc', naal: 'rpkpc',
+  linnea: 'gkrr', tinn: 'ksiyc|yk', flint: 'rnyc', naal: 'rpkpc', saga: 'brkbw|iy', rune: 'ipkiwpw|ii',
 };
 const tint = (inner: string, code: string): string => { const [a, z] = code.split('|'); let i = 0, j = 0; const any = inner.includes('class="f"'); return inner.replace(/class="([fs])"/g, (_, t: string) => (t === 'f' ? `class="f c${a[Math.min(i++, a.length - 1)] ?? 'w'}"` : z ? `class="s ${z[Math.min(j++, z.length - 1)]}"` : any ? 'class="s d"' : 'class="s"')); };
 /** every drawing passes through here; `code` as in TINT */
