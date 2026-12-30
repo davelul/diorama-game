@@ -64,7 +64,7 @@ export class CameraRig {
     const tx = clamp(x * 0.82, -bx * 0.62, bx * 0.62) + clamp((g.x - x) * 0.45, -8, 8) * look, tz = clamp(z * 0.82, -bz * 0.58, bz * 0.58) + clamp((g.z - z) * 0.45, -6, 5) * look, ty = c.y(x, z) * 0.6;
     const dist = Math.max(d.dist * FRAME, 18) * this.zoom;
     const yawT = d.yaw + this.yawOff; if (!this.init) { this.fx.set(tx); this.fy.set(ty); this.fz.set(tz); this.fd.set(dist); this.fyaw.set(yawT); this.fzoom.set(this.zoom); this.init = true; }
-    this.target.set(this.fx.to(n ? to(tx, n.x) : tx, c.dt), this.fy.to(n ? to(ty, c.y(n.x, n.z) + 1.6) : ty, c.dt), this.fz.to(n ? to(tz, n.z) : tz, c.dt)); this.dist = this.fd.to(dist * (1 - 0.14 * last), c.dt); this.yaw = this.fyaw.to(yawT, c.dt);
+    this.target.set(this.fx.to(n ? to(tx, n.x) : tx, c.dt), this.fy.to(n ? to(ty, Math.max(c.y(n.x, n.z) + 1.6, c.y(n.x, n.z) * 0.4 + c.def.lamp.y * 0.6)) : ty, c.dt), this.fz.to(n ? to(tz, n.z) : tz, c.dt)); this.dist = this.fd.to(dist * (1 - 0.14 * last), c.dt); this.yaw = this.fyaw.to(yawT, c.dt);
     // closer = lower and more intimate, further = more of a plan
     this.pitch = d.pitch + clamp((this.fzoom.to(this.zoom, c.dt) - 1) * 16, -11, 7);
     const kick = c.vfx.takeKick(); if (kick > 0.03) { this.lr = -this.lr; this.up.push(-0.34 * Math.pow(kick, 1.25)); this.side.push(this.lr * 0.12 * Math.pow(kick, 1.25)); }
