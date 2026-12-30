@@ -9,11 +9,11 @@ import { VOWS_BY } from './vows';
 /** heads to keep up and how many a second may come, by minute (alone, night 1) */
 export const HEADS = [18, 30, 46, 64, 82, 96, 118, 142, 166, 190, 205, 230, 255, 275, 290, 300];
 export const RATE = [1.5, 2.1, 2.7, 3.6, 4.6, 5.4, 6.6, 7.8, 9, 10, 11, 12.5, 14, 15.5, 17, 18];
-/** how tough at this minute: a beetle's health times this */ export const toughness = (min: number): number => (min <= 15 ? 1 + 0.25 * min + 0.085 * min * min : (1 + 3.75 + 19.1) * 1.17 ** (min - 15));
+/** how tough at this minute: a beetle's health times this */ export const toughness = (min: number): number => (min <= 15 ? 1 + 0.35 * min + 0.03 * min * min + 0.009 * min ** 3 : 43.4 * 1.17 ** (min - 15));
 /** how hard they hit */ export const bite = (min: number): number => Math.min(1, 0.65 + min * 0.08) + Math.min(1.2, min * 0.055) + Math.max(0, min - 15) * 0.09;
 export const curve = (t: readonly number[], min: number): number => { const i = Math.min(t.length - 1, Math.floor(min)), j = Math.min(t.length - 1, i + 1); return t[i] + (t[j] - t[i]) * Math.min(1, min - i); };
 /** glimmers from level n to n + 1, alone */
-export const xpNeed = (n: number): number => (n < 2 ? 6 : n <= 10 ? 2 + (n - 1) * 17 : n <= 45 ? 155 + (n - 10) * 28 : 1135 + (n - 45) * 45);
+export const xpNeed = (n: number): number => (n < 2 ? 6 : n <= 10 ? 2 + (n - 1) * 17 : n <= 17 ? 155 + (n - 10) * 35 : 400 + (n - 17) * 32);
 export const BOSS_AT = [300, 600, 840]; export const DAWN = 900;
 export const ELITE_FROM = 90, ELITE_EVERY = 58; /** seconds between two things that happen */ export const EVENT_EVERY: [number, number] = [70, 100]; export const EVENT_FROM = 75;
 

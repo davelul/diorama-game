@@ -21,7 +21,7 @@ export class Director {
   private get curse(): number { let k = 0; for (const h of this.w.heroes) if (h.here) k += h.h.stats.curse; return k / this.party; }
   private plan(delay: number, f: () => void): void { this.plans.push({ t: this.w.now + delay, f }); }
   /** the factors of this hour */
-  tune(): void { const w = this.w, m = this.min, n = this.party - 1, c = this.curse; w.hpK = toughness(m) * this.rules.hp * HP_BY[n] * (0.6 + 0.4 * c); w.dmgK = bite(m) * this.rules.dmg; w.speedK = this.rules.speed * (1 + Math.min(0.3, m * 0.022) + Math.max(0, m - 15) * 0.012); w.armourK = 1 + m * 0.42; }
+  tune(): void { const w = this.w, m = this.min, n = this.party - 1, c = this.curse; w.hpK = toughness(m) * this.rules.hp * HP_BY[n] * (0.6 + 0.4 * c); w.dmgK = bite(m) * this.rules.dmg; w.speedK = this.rules.speed * (1.1 + Math.min(0.35, m * 0.025) + Math.max(0, m - 15) * 0.012); w.armourK = 1 + m * 0.42; }
   private pick(l: Partial<Record<EnemyId, number>>): EnemyId { let t = 0; const ks = Object.keys(l) as EnemyId[]; for (const k of ks) t += l[k]!; let r = this.w.rng.next() * t; for (const k of ks) if ((r -= l[k]!) <= 0) return k; return ks[0]; }
   /** somebody of this hour, now and then of the hour before */ any(): EnemyId { const c = this.cast.mix, i = Math.min(c.length - 1, Math.floor(this.castMin)); return this.pick(c[i > 0 && this.w.rng.next() < 0.2 ? i - 1 : i]); }
   fine(): EnemyId { return this.w.rng.pick(this.cast.fine[Math.min(2, Math.floor(this.min / 5))]); }
@@ -45,7 +45,7 @@ export class Director {
     if (s.event !== 'calm') {
       const c = 0.5 + 0.5 * this.curse, heads = Math.min(CAP[n], curve(HEADS, m) * HEADS_BY[n] * r.heads * c * (fight ? 0.6 : 1) * (this.min > 15 ? 1.1 : 1)), rate = curve(RATE, m) * HEADS_BY[n] * r.rate * c * (fight ? 0.6 : 1) * (s.event === 'eclipse' ? 1.25 : 1) + Math.max(0, heads - s.foes.length) * REFILL * (fight ? 0.5 : 1);
       this.acc = Math.min(8, this.acc + rate * dt); while (this.acc >= 1) { this.acc--; if (s.foes.length < heads) this.come(this.any()); }
-      if ((this.formT -= dt) <= 0) { this.formT = w.rng.range(17, 26) / Math.sqrt(r.rate); if (s.foes.length < CAP[n] - 20 && !fight) this.formation(); }
+      if ((this.formT -= dt) <= 0) { this.formT = w.rng.range(17, 25) * (m > 9 ? 0.75 : 1) / Math.sqrt(r.rate); if (s.foes.length < CAP[n] - 20 && !fight) this.formation(); }
       if ((this.eliteT -= dt) <= 0) { this.eliteT = ELITE_EVERY / r.elites * w.rng.range(0.85, 1.15); this.elite(); }
     }
     const next = BOSS_AT[this.bossN]; if (!s.event && (this.eventT -= dt * r.events) <= 0) { if ((next !== undefined && next - r.bossSoon - t < 22) || fight) this.eventT = 12; else { this.eventT = w.rng.range(EVENT_EVERY[0], EVENT_EVERY[1]); this.start(this.choose()); } }
@@ -59,14 +59,14 @@ export class Director {
   boss(i: number, type?: EnemyId): void {
     const w = this.w, n = this.party - 1, great = i >= 2, kind = type ?? (i > 2 ? w.rng.pick(['spider', 'centipede', 'mouse', 'hawkmoth'] as const) : this.cast.bosses[i]), slot = this.anyone(), h = w.heroes[slot].h;
     const put = (k: EnemyId, hp: number, a?: number): void => { const p = this.place(slot, a), m = w.spawn(k, h.x + (p.x - h.x) * 0.72, h.z + (p.z - h.z) * 0.72, { boss: true, rising: true, to: slot, hp: this.rules.bossHp * BOSS_BY[n] / HP_BY[n] * hp, scale: great ? 1.3 : 1, dmg: [0.65, 0.85, 1.05][Math.min(2, i)], dir: Math.atan2(h.x - p.x, h.z - p.z) }); m.rise = 1; if (great) m.phase = 9; w.emit({ e: 'boss', id: m.f.id, type: k, x: m.f.x, z: m.f.z }); };
-    put(kind, great ? 1.7 : i === 0 ? 0.8 : 1); if (i >= 1 && this.rules.pairs) put(this.cast.bosses[(i + 1) % 3], 0.55, w.rng.next() * 6.283);
+    put(kind, great ? 1.7 : i === 0 ? 0.65 : 1); if (i >= 1 && this.rules.pairs) put(this.cast.bosses[(i + 1) % 3], 0.55, w.rng.next() * 6.283);
   }
   get greatDown(): boolean { return this.bossN >= BOSS_AT.length && this.w.state.bosses.length === 0; }
 
   // -------------------------------------------------------------------------------------------- formations
   private formation(): void { const m = this.min, l = this.cast.shapes.filter((s) => s[0] <= m + this.rules.early && s[0] > m - 6.5); if (l.length) { const s = this.w.rng.pick(l); this.shape(s[1], s[2], s[3]); } }
   shape(k: Shape, lead: EnemyId, foot: EnemyId): void {
-    const w = this.w, slot = this.anyone(), h = w.heroes[slot].h, m = this.min, many = Math.round(7 + m * 1.1 + this.party * 2); if (k === 'circle') { this.circle(lead, foot, many + 8, 12.5, 3.2); return; }
+    const w = this.w, slot = this.anyone(), h = w.heroes[slot].h, m = this.min, many = Math.round(6 + m * 1.6 + this.party * 2); if (k === 'circle') { this.circle(lead, foot, many + 8, 12.5, 3.2); return; }
     const p = { ...this.place(slot) }, dir = Math.atan2(h.x - p.x, h.z - p.z), s = Math.sin(dir), c = Math.cos(dir), put = (t: EnemyId, side: number, back: number, form = 5.5): void => { const x = p.x + c * side - s * back, z = p.z - s * side - c * back; if (w.grid.inside(x, z, 0.5)) w.spawn(t, x, z, { dir, to: slot, form, rising: !p.ok }); };
     if (k === 'wall') { const n = Math.min(22, many + 4), gap = 2 + Math.floor(w.rng.next() * (n - 5)); for (let i = 0; i < n; i++) if (i !== gap && i !== gap + 1) put(i % 5 === 2 ? lead : foot, (i - (n - 1) / 2) * 1.25, 0); }
     else if (k === 'column') { for (let i = 0; i < many + 6; i++) put(i % 7 ? foot : lead, (i % 3 - 1) * 0.95 + Math.sin(i * 0.5) * 0.7, i * 0.55, 5 + i * 0.05); }

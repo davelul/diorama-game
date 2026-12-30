@@ -38,7 +38,7 @@ export class Table {
   pool(me: Hand, upgradesOnly = false): Card[] {
     const h = me.h, l: Card[] = [], ban = this.banned[me.slot], luck = Math.max(0.5, h.stats.luck), rare = (r: number): number => (r === 0 ? 1 : Math.min(1.6, [1, 0.75, 0.5, 0.3][r] * luck ** r)), slots = this.rules.slots;
     const uses = new Set<string>(h.weapons.flatMap((o) => WEAPONS[o.id].uses));
-    for (const o of h.weapons) { const d = WEAPONS[o.id]; if (o.level < DRAFT.weapon) l.push({ kind: 'weapon', id: o.id, level: o.level + 1, fresh: false, rarity: 0, w: 1.45 }); else if (!o.evolved && h.passives.some((p) => p.id === d.evo.with)) l.push({ kind: 'evolve', id: o.id, level: 9, fresh: false, rarity: 3, w: 6 }); }
+    for (const o of h.weapons) { const d = WEAPONS[o.id]; if (o.level < DRAFT.weapon) l.push({ kind: 'weapon', id: o.id, level: o.level + 1, fresh: false, rarity: 0, w: 1.45 }); else if (!o.evolved && h.passives.some((p) => p.id === d.evo.with)) l.push({ kind: 'evolve', id: o.id, level: 9, fresh: false, rarity: 3, w: 2.5 }); }
     for (const p of h.passives) if (p.level < DRAFT.passive) l.push({ kind: 'passive', id: p.id, level: p.level + 1, fresh: false, rarity: 0, w: 1.1 }); if (upgradesOnly) return l;
     if (h.weapons.length < slots) for (const id of WEAPON_IDS) { const d = WEAPONS[id]; if (!me.kit.weapons.includes(id) || ban.has(id) || h.weapons.some((o) => o.id === id)) continue; l.push({ kind: 'weapon', id, level: 1, fresh: true, rarity: d.rarity, w: d.weight * rare(d.rarity) * (h.weapons.length < 3 ? 0.85 : 0.55) }); }
     if (h.passives.length < slots) for (const id of PASSIVE_IDS) { const d = PASSIVES[id]; if (!me.kit.passives.includes(id) || ban.has(id) || h.passives.some((o) => o.id === id)) continue; const evo = h.weapons.some((o) => WEAPONS[o.id].evo.with === id), of = KEY[id]; l.push({ kind: 'passive', id, level: 1, fresh: true, rarity: d.rarity, w: d.weight * rare(d.rarity) * (evo ? 1 : 0.5) * (!of || uses.has(of) ? 1 : 0.35) }); }
@@ -80,7 +80,7 @@ export class Table {
   static worth(h: SwarmHero, c: Choice): number {
     let q: number; if (c.kind === 'evolve') q = 100; else if (c.kind === 'weapon') q = c.fresh ? (h.weapons.length < 2 ? 30 : h.weapons.length < 4 ? 14 : 8) : 12 + c.level * 0.9 + (h.weapons[0]?.id === c.id ? 3 : 0);
     else if (c.kind === 'passive') { const evo = h.weapons.some((o) => WEAPONS[o.id].evo.with === c.id && !o.evolved); q = (c.fresh ? (evo ? 13 : 7) : 9 + c.level * 0.5) + (WORTH[c.id as PassiveId] ?? 0); } else if (c.kind === 'relic') q = 10 + c.rarity * 2; else if (c.kind === 'boon') q = 9 + c.rarity * 3; else if (c.kind === 'heal') q = h.hp < h.maxHp * 0.5 ? 20 : 2; else q = 3;
-    return c.take?.kind === 'health' ? q - 4 : q;
+    return c.take ? q - (c.take.kind === 'health' ? 40 * c.take.v : c.take.kind === 'gold' ? 0 : 5) : q;
   }
   static best(h: SwarmHero, l: readonly Choice[]): number { let b = 0, bs = -1e9; for (let i = 0; i < l.length; i++) { const q = Table.worth(h, l[i]); if (q > bs) { bs = q; b = i; } } return b; }
   command(slot: number, c: SwarmCommand): void {
@@ -105,7 +105,7 @@ export class Table {
 
   // -------------------------------------------------------------------------------------------- chests and the stall
   chest(slot: number, x: number, z: number, big: boolean): void {
-    const s = this.s; if (s.phase !== 'play') { this.w.after(0.05, () => this.chest(slot, x, z, big)); return; } const me = this.w.heroes[slot], r = this.w.rng, luck = me.h.stats.luck, p = r.next(), n = p < (big ? 0.22 : 0.035) * luck ? 5 : big || p < 0.2 * luck ? 3 : 1, prizes: Choice[] = [];
+    const s = this.s; if (s.phase !== 'play') { this.w.after(0.05, () => this.chest(slot, x, z, big)); return; } const me = this.w.heroes[slot], r = this.w.rng, luck = me.h.stats.luck, p = r.next(), n = p < (big ? 0.15 : 0.02) * luck ? 5 : big || p < 0.13 * luck ? 3 : 1, prizes: Choice[] = [];
     for (let i = 0; i < n; i++) { const c = this.prize(me); prizes.push(c); this.give(me, c, true); } const g = Math.round((4 + r.next() * 6) * Math.sqrt(n) * (1 + s.time / 900)); this.onGold(g); for (const h of this.w.heroes) if (h !== me && h.here) this.give(h, this.prize(h));
     s.stats.chests++; s.chest = { seq: ++this.seq, by: slot, x, z, prizes, gold: g, t: 0, dur: 2.5 + (n > 1 ? 0.4 * n : 0) }; s.phase = 'chest'; this.w.emit({ e: 'chest', by: slot, n, x, z }); this.w.emit({ e: 'phase', phase: 'chest' });
   }
