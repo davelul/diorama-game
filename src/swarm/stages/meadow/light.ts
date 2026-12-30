@@ -14,7 +14,7 @@ export const NIGHT: AtmoKey[] = [
   // the birds have opinions, the light has not
   atmo(PRESET.moonlit, 0.79, { sunAz: 138, sunEl: 32, sunColor: '#a4ccff', sunI: 2.1, skyTop: '#1a4088', skyMid: '#4478c4', skyLow: '#7c94d4', skyI: 1.4, bounce: '#30487c', fog: { color: '#6c98e4', density: 0.006, y: 0, h: 3.6 }, night: 0.97, exposure: 1.22, clouds: 0.06 }),
   // first rose over the bay
-  atmo(PRESET.dawn, 0.88, { sunAz: 88, sunEl: 17, sunColor: '#f8acb8', sunI: 3.0, skyTop: '#4064bc', skyMid: '#94a0e4', skyLow: '#f8b4c0', skyI: 1.5, bounce: '#68608c', fog: { color: '#ecccdc', density: 0.0065, y: 0, h: 3.2 }, night: 0.55, exposure: 1.18, clouds: 0.1 }),
+  atmo(PRESET.dawn, 0.865, { sunAz: 88, sunEl: 17, sunColor: '#f8acb8', sunI: 3.0, skyTop: '#4064bc', skyMid: '#94a0e4', skyLow: '#f8b4c0', skyI: 1.5, bounce: '#68608c', fog: { color: '#ecccdc', density: 0.0065, y: 0, h: 3.2 }, night: 0.55, exposure: 1.18, clouds: 0.1 }),
   // sunrise
   atmo(PRESET.dawn, 1, { sunAz: 80, sunEl: 23, sunColor: '#ffcfa4', sunI: 5.4, skyTop: '#4a80cc', skyMid: '#a8bce8', skyLow: '#ffd4c0', skyI: 1.2, bounce: '#7c7466', fog: { color: '#fff0e4', density: 0.006, y: 0, h: 3, rays: 0.9 }, night: 0.05, exposure: 1.08, clouds: 0.12 }),
 ];

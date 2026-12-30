@@ -36,14 +36,14 @@ function feast(b: Batch, x: number, z: number, rot: number): void {
     b.light([0, 1.7, 0], { color: '#ffc06a', intensity: 11, radius: 7, flicker: 0.25 });
   });
 }
-export function lamps(q: Quarter): void { for (const [x, z, r] of lampPosts) lantern(q(x, z), { at: at(x, z), rot: r, kind: 'post', h: 2.3, light: 1.5 }); }
+export function lamps(q: Quarter): void { for (const [x, z, r] of lampPosts) { const b = q(x, z); lantern(b, { at: at(x, z), rot: r, kind: 'post', h: 2.3, light: 0 }); b.light(at(x, z, 2.0), { color: '#ffb860', intensity: 27, radius: 10.5, flicker: 0.08 }); } }
 
 export function dance(b: Batch): void {
   const D = DANCE, y = ground(D.x, D.z), R = b.rng, n = 26, w = (D.r * 2) / n; b.at([D.x, y, D.z], 0, () => {
     for (let i = 0; i < n; i++) { const z = ((i + 0.5) / n) * 2 * D.r - D.r, half = Math.min(D.r, D.r * 1.4142 - Math.abs(z)); b.add(box(half * 2 - 0.02, 0.09, w * 0.97, { rng: R, wobble: 0.006 }), 'wood', { at: [0, D.up - 0.045, z], color: '#c49a6c', jitter: 0.11 }); }
     const c: [number, number][] = Array.from({ length: 8 }, (_, k) => { const a = ((k + 0.5) / 8) * T, r = D.r / Math.cos(T / 16); return [Math.sin(a) * r, Math.cos(a) * r]; });
     c.forEach(([x, z], k) => { const [u, v] = c[(k + 1) % 8]; b.add(beam([x, D.up - 0.24, z], [u, D.up - 0.24, v], 0.14, 0.42), 'wood.old'); b.add(tube([[x * 1.02, -0.2, z * 1.02], [x * 1.02, 3.5, z * 1.02]], 0.085, { around: 6 }), 'wood.paint.worn', { color: WHITE }); garland(b, [[x * 1.02, 2.9, z * 1.02], [x * 1.02, 3.5, z * 1.02]], 0.17, FLOWERS, 7); bunting(b, [x * 1.02, 3.45, z * 1.02], [u * 1.02, 3.45, v * 1.02], { kind: k % 2 ? 'bulbs' : 'flags', sag: 0.45, every: k % 2 ? 0.8 : 0.55, colors: ['#d8564a', '#f3ead8', '#5b88bc', '#eec468'] }); });
-    b.light([0, 3.2, 0], { color: '#ffc676', intensity: 28, radius: 12, priority: 2.4 });
+    b.light([0, 3.2, 0], { color: '#ffc676', intensity: 44, radius: 15, priority: 2.8 });
   });
   // the band has gone; the fiddle has stayed to see how it ends
   b.at(at(STAGE.x, STAGE.z), 0, () => {
@@ -58,7 +58,7 @@ export function dance(b: Batch): void {
 /** The glade in the north: lanterns from birch to birch, and a swing. */
 export function glade(b: Batch): void {
   const s = [[-10, -48.6], [-0.8, -49.2], [8.4, -49.4], [15.4, -47.6]]; for (let k = 1; k < s.length; k++) bunting(b, at(s[k - 1][0], s[k - 1][1], 3.7), at(s[k][0], s[k][1], 3.7), { kind: 'lanterns', sag: 0.9, every: 1.5, colors: ['#ffd9a0', '#ffc4b8', '#fff0c8'] });
-  b.light(at(3.8, -47.6, 3), { color: '#ffcb8c', intensity: 16, radius: 11, priority: 1.6 }); b.light(at(-5.4, -47.8, 3), { color: '#ffcb8c', intensity: 12, radius: 9 });
+  b.light(at(3.8, -47.6, 3), { color: '#ffcb8c', intensity: 24, radius: 13, priority: 1.8 }); b.light(at(-5.4, -47.8, 3), { color: '#ffcb8c', intensity: 12, radius: 9 });
   b.at(at(-5.4, -46.6), 0.1, () => { for (const x of [-1.5, 1.5]) for (const z of [-1, 1]) b.add(tube([[x + Math.sign(x) * 0.25, -0.1, z * 0.95], [x, 3.5, 0]], 0.1, { around: 7 }), 'birch'); b.add(tube([[-1.9, 3.48, 0], [1.9, 3.52, 0]], 0.11, { around: 7 }), 'birch'); garland(b, [[-1.5, 3.55, 0], [1.5, 3.58, 0]], 0.17, FLOWERS, 6);
     b.node('swing', [0, 3.4, 0], 0, (n) => { for (const x of [-0.55, 0.55]) n.add(rope([x, 0, 0], [x, -2.75, 0], 0.045), 'rope'); n.add(box(1.35, 0.09, 0.42), 'wood.paint', { at: [0, -2.77, 0], color: '#c4473e' }); for (const x of [-0.55, 0.55]) garland(n, [[x, -0.3, 0], [x, -1.7, 0]], 0.12, FLOWERS, 5); }, (o, t) => { o.rotation.x = 0.26 * Math.sin(t * 1.55); }); });
   bench(b, { at: at(12.4, -45.8), rot: -0.4, w: 2.2, kind: 'log' });

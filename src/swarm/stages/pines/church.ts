@@ -26,7 +26,7 @@ export function church(b: Batch, swing: MakeBell): void {
   for (let i = 0; i < 2; i++) b.add(stone(2.7 + i * 0.5, 0.26, 0.8, { rng: R, round: 0.3, detail: 2 }), 'granite', { at: [0, 0.28 - i * 0.2, zf + 0.35 + i * 0.5], color: '#a4a8b2' });
   // light from inside, painted on a warm back wall you see through the door
   b.add(extrude([[-0.85, 0], [0.85, 0], [0.85, 1.5], [0.5, 2.1], [0, 2.3], [-0.5, 2.1], [-0.85, 1.5]], 0.06), ['glow', { emissive: 1.5, night: 0.9 }], { at: [0, F, A.z1 - 0.3], color: '#ffb65a' }); for (const s of [-1, 1]) lantern(b, { at: [s * (w + 0.1), F + 1.95, zf + 0.1], kind: 'hang', light: 0 });
-  b.light([0, 1.9, zf + 1.2], { color: '#ffb562', intensity: 30, radius: 11, priority: 3 }); for (const s of [-1, 1]) b.light([s * 5, 1.6, 0], { color: '#ffb060', intensity: 11, radius: 6.5 });
+  b.light([0, 1.9, zf + 1.2], { color: '#ffb562', intensity: 46, radius: 15, priority: 3 }); for (const s of [-1, 1]) b.light([s * 5, 1.6, 0], { color: '#ffb060', intensity: 16, radius: 9 });
   // turret: four posts, the bell between them, and a spire far too proud for the size of the parish
   const y0 = Y.r - 0.5, t = 1.05, y1 = y0 + 2.5, zc = 0.9; b.at([0, 0, zc], 0, () => {
     for (let k = 0; k < 4; k++) b.at([0, 0, 0], (k * Math.PI) / 2, () => { staves(b, [-t, t], [t, t], y0 - 0.5, y0 + 0.62, { w: 0.36 }); b.add(box(t * 2 + 0.2, 0.13, 0.18), 'wood.tar', { at: [0, y0 + 0.66, t], color: HONEY }); b.add(box(t * 2 + 0.2, 0.18, 0.2), 'wood.tar', { at: [0, y1, t], color: TAR_WARM }); });

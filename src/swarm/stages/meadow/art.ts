@@ -11,9 +11,10 @@ import { createStream, createWater } from '@/render/water';
 import { InView, cutGround } from '../kit/cull';
 import { Dusk } from '../kit/dusk';
 import { seeThrough } from '../kit/see';
+import { skyOnWater } from '../kit/skywater';
 import { trails } from '../kit/trail';
 import { noise2, smooth } from '@/core/math';
-import { BARN, BOATHOUSE, BROOK_HALF, FIELD, FIRE, HALF, POLE, STAGE, WATER_Y, brookX, brookY, ground } from './land';
+import { BARN, BOATHOUSE, BROOK_HALF, FIELD, FIRE, HALF, POLE, STAGE, WATER_Y, brookX, brookY, ground, shoreZ } from './land';
 import { NIGHT } from './light';
 import { green } from './green';
 import { crossing, dance, glade, lamps, maypole } from './feast';
@@ -38,12 +39,15 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   // ---- water: the sea with its long swell, and the brook that has somewhere to be
   const sea = createWater(engine, { kind: 'sea', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-HALF, 12, HALF, HALF], swell: { dir: 200, amp: 0.1, period: 3.4, sets: 0.7 }, tones: ['#9fe6e0', '#58bcd6', '#2f86c0', '#2560a4'], obstacles: [{ x: 21, z: 52, r: 1.6 }] }); group.add(sea.group);
   const path: [number, number, number][] = []; for (let z = -HALF; z <= 40; z += 4) path.push([brookX(z), brookY(z), z]);
-  const brook = createStream(engine, { path, width: BROOK_HALF * 2 + 1.5, bed: ground, depth: 0.32, speed: 0.9, kind: 'lake', cut: 'start', white: 0.5, tones: ['#9adcd0', '#4fa9bd', '#2f80aa', '#24608f'], fade: { end: 1.2 } }); group.add(brook.group); lap('water');
+  const brook = createStream(engine, { path, width: BROOK_HALF * 2 + 1.5, bed: ground, depth: 0.32, speed: 0.9, kind: 'lake', cut: 'start', white: 0.5, tones: ['#9adcd0', '#4fa9bd', '#2f80aa', '#24608f'], fade: { end: 1.2 } });  group.add(brook.group);
+  // the sky has fallen into the water: stars down the brook and across the bay, and a moon in each
+  const low = quality.name === 'low', stars: [number, number, number][] = [], sr = rng.fork('sky'); for (let z = -53; z < 37; z += low ? 2.6 : 1.7) stars.push([brookX(z) + sr.range(-0.85, 0.85), brookY(z), z]); for (let k = 0; k < (low ? 40 : 80); k++) { const x = sr.range(-52, 54), z = shoreZ(x) + sr.range(2.5, 14); if (z < 54.5) stars.push([x, WATER_Y + 0.1, z]); }
+  group.add(skyOnWater(stars, [25.6, brookY(15.6), 15.6, 0.72]), skyOnWater([], [31, WATER_Y + 0.1, 46.4, 1.9])); lap('water');
   // ---- what grows, then the table it stands on
   const plants = green(engine, def, rng, land); lap('green'); group.add(plants.group);
   const plinth = buildPlinth(engine, def, { strata: 'loam', wood: 'walnut' }); plinth.group.traverse((o) => { if (o.parent?.name === 'embeds') o.castShadow = false; }); group.add(plinth.group); lap('plinth');
   // ---- what was built: one batch for each quarter of the land and one for the middle, so that only what is near is drawn
-  const low = quality.name === 'low', quarters = ['nw', 'ne', 'sw', 'se'].map((n) => new Batch({ seed: 'meadow-' + n, ground })), q = (x: number, z: number): Batch => quarters[(x > 0 ? 1 : 0) + (z > 0 ? 2 : 0)], mid = new Batch({ seed: 'meadow-mid', ground });
+  const quarters = ['nw', 'ne', 'sw', 'se'].map((n) => new Batch({ seed: 'meadow-' + n, ground })), q = (x: number, z: number): Batch => quarters[(x > 0 ? 1 : 0) + (z > 0 ? 2 : 0)], mid = new Batch({ seed: 'meadow-mid', ground });
   const swell = (x: number, z: number): number => (sea.heightAt(x, z) ?? WATER_Y) - WATER_Y; maypole(mid); crossing(mid); lamps(q); dance(q(1, -1)); glade(q(-1, -1)); farm(q); fields(q, low); shore(q, swell);
   const built: Built[] = [mid, ...quarters].map((b) => b.build()); for (const b of built) { group.add(b.group); b.install(engine); } lap('built');
   const fire = bonfire(engine, FIRE.x, FIRE.z, 1.35), flies = fireflies(low ? 90 : 220), hay = new Rolling(engine); group.add(fire, flies, hay.group);

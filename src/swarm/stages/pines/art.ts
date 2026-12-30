@@ -14,6 +14,7 @@ import { smooth } from '@/core/math';
 import { InView, cutGround } from '../kit/cull';
 import { Dusk } from '../kit/dusk';
 import { seeThrough } from '../kit/see';
+import { skyOnWater } from '../kit/skywater';
 import { trails } from '../kit/trail';
 import { ANTS, CHURCH, HUT, JETTY, KILN, LANDING, RUNE, STORE, TARN, TROLL, WATER_Y, bank, grove, ground } from './land';
 import { NIGHT } from './light';
@@ -35,7 +36,8 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
     { tex: 'mud', color: '#5f5a52', mask: (x, z) => (wet(x, z) < 0.9 ? 1 : 0) }, { tex: 'rock', color: '#98a0ac', mask: m.onSlope(0.8, 1.2) },
   ], road: null, plot: null, macro: { a: '#eef4cc', b: '#b4d8d8', amount: 0.5 } });
   group.add(land.group); land.shadeBox(CHURCH.x, CHURCH.z, CHURCH.hx, CHURCH.hz, 0, 1.4, 0.6); land.shadeBox(HUT.x, HUT.z, HUT.hx, HUT.hz, 0.12, 1, 0.5); land.shadeBox(STORE.x, STORE.z, STORE.hx, STORE.hz, 0, 1.2, 0.5); land.paint('dirt', RUNE.x, RUNE.z, 2.6, 0.7); land.paint('needles', TROLL.x, TROLL.z, 5, 0.6); lap('ground');
-  const tarn = createWater(engine, { kind: 'lake', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [TARN.x - 17, TARN.z - 12, TARN.x + 17, TARN.z + 12], tones: ['#6fb8a8', '#2f7f88', '#1d5470', '#173c5c'], obstacles: [{ x: JETTY.x + 6, z: JETTY.z + 2.3, r: 0.8 }] }); group.add(tarn.group); lap('water');
+  const tarn = createWater(engine, { kind: 'lake', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [TARN.x - 17, TARN.z - 12, TARN.x + 17, TARN.z + 12], tones: ['#6fb8a8', '#2f7f88', '#1d5470', '#173c5c'], obstacles: [{ x: JETTY.x + 6, z: JETTY.z + 2.3, r: 0.8 }] }); group.add(tarn.group);
+  const stars: [number, number, number][] = [], sr = rng.fork('sky'); for (let k = 0; k < 600 && stars.length < (low ? 24 : 46); k++) { const x = TARN.x + sr.range(-14, 14), z = TARN.z + sr.range(-9, 9); if (bank(x, z) < -1 && Math.hypot(x - 36, z - 21) > 2.6) stars.push([x, WATER_Y, z]); } group.add(skyOnWater(stars, [36, WATER_Y, 21, 1.5])); lap('water');
   const plants = green(engine, def, rng, land); group.add(plants.group); lap('green');
   const plinth = buildPlinth(engine, def, { strata: 'forest', wood: 'walnut' }); plinth.group.traverse((o) => { if (o.parent?.name === 'embeds') o.castShadow = false; }); group.add(plinth.group); lap('plinth');
   // ---- the bell: hangs still, is pulled when the arena says so, and takes its time to stop
@@ -43,7 +45,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   const quarters = ['nw', 'ne', 'sw', 'se'].map((n) => new Batch({ seed: 'pines-' + n, ground })), q = (x: number, z: number): Batch => quarters[(x > 0 ? 1 : 0) + (z > 0 ? 2 : 0)], mid = new Batch({ seed: 'pines-mid', ground }); runestone(mid, () => awake); camp(q, swing); flock(q(CHURCH.x, CHURCH.z), { at: [CHURCH.x, 13, CHURCH.z + 2], kind: 'crow', n: 5, r: 7, dy: 2 });
   const built: Built[] = [mid, ...quarters].map((b) => b.build()); for (const b of built) { group.add(b.group); b.install(engine); } lap('built');
   const beams = shafts(low), fog = mist(low), lights = wisps(low ? 14 : 30), puffs = smoke([[KILN.x, ground(KILN.x, KILN.z) + 3.4, KILN.z], [KILN.x + 1.6, ground(KILN.x, KILN.z) + 2.7, KILN.z + 1.2], ...built.flatMap((b) => b.anchors.smoke ?? [])], { color: '#e4e2ee' }); puffs.userData.noContact = true; group.add(beams.mesh, fog.mesh, lights, puffs);
-  const see = [seeThrough(plants.tall, engine, { rx: 15, rz: 10, from: 2.4, to: 4.6, leaf: 0.8 }), ...built.map((b) => seeThrough(b.group, engine, { rx: 4.6, rz: 4, from: 2.4, to: 3.6 }))]; land.settle(group); cutGround(land); const seen = new InView().add(group), dusk = new Dusk(engine).add(group); lap('all');
+  const see = [seeThrough(plants.tall, engine, { rx: 15, rz: 10, from: 2.4, to: 4.6, leaf: 0.8 }), ...built.map((b) => seeThrough(b.group, engine, { rx: 4.6, rz: 4, from: 2.4, to: 3.6 }))]; land.settle(group); cutGround(land); const seen = new InView().add(group), dusk = new Dusk(engine, { hue: [0.4, 1.06, 1.42], light: 0.48, shade: 0.38 }).add(group); lap('all');
   console.info('[v] pines', took.join(' · '), '· kit', built.map((b) => (b.tris / 1e3).toFixed(0)).join('+') + 'k');
   return {
     group, atmosphere: NIGHT, wind: { dir: 60, strength: 0.22, gust: 0.5 },

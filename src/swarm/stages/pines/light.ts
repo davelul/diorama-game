@@ -14,7 +14,7 @@ export const NIGHT: AtmoKey[] = [
   // thick now, and a little green; the thrush clears its throat
   atmo(PRESET.moonlit, 0.79, { sunAz: -164, sunEl: 40, sunColor: '#9cd0f0', sunI: 2.2, skyTop: '#184878', skyMid: '#4080a8', skyLow: '#74a4b8', skyI: 1.4, bounce: '#2c5068', fog: { color: '#70a8cc', density: 0.0105, y: 0, h: 3.6 }, night: 0.97, exposure: 1.24, clouds: 0.05 }),
   // the first gold finds the tops
-  atmo(PRESET.dawn, 0.89, { sunAz: 96, sunEl: 21, sunColor: '#ffb89c', sunI: 3.3, skyTop: '#4474bc', skyMid: '#98a8dc', skyLow: '#f4bcb4', skyI: 1.45, bounce: '#66687c', fog: { color: '#eed0d0', density: 0.010, y: 0, h: 3.6, rays: 0.7 }, night: 0.55, exposure: 1.16, clouds: 0.06 }),
+  atmo(PRESET.dawn, 0.87, { sunAz: 96, sunEl: 21, sunColor: '#ffb89c', sunI: 3.3, skyTop: '#4474bc', skyMid: '#98a8dc', skyLow: '#f4bcb4', skyI: 1.45, bounce: '#66687c', fog: { color: '#eed0d0', density: 0.010, y: 0, h: 3.6, rays: 0.7 }, night: 0.55, exposure: 1.16, clouds: 0.06 }),
   // sunrise, straight through the mist
   atmo(PRESET.dawn, 1, { sunAz: 88, sunEl: 27, sunColor: '#ffd49c', sunI: 5.8, skyTop: '#4c88cc', skyMid: '#a8c4e4', skyLow: '#ffdcb8', skyI: 1.2, bounce: '#747c64', fog: { color: '#fff0d8', density: 0.0085, y: 0, h: 3.6, rays: 1 }, night: 0.05, exposure: 1.06, clouds: 0.06 }),
 ];

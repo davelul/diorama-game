@@ -9,7 +9,7 @@ export function farm(q: Quarter): void {
   b.at(at(B.x, B.z), B.rot, () => {
     house(b, { w: B.hx * 2 - 0.4, d: B.hz * 2 - 0.4, h: 3.3, kind: 'plank', color: RED, trim: WHITE, foundation: 0.4, footing: 0.7, roof: { cover: 'slate', color: '#7a7f8c', accent: '#626876', rise: 2.9, overGable: 0.4, overEave: 0.45, sag: 0.12 }, window: { panes: [2, 2], frame: WHITE, w: 0.8, h: 0.8, lit: 0.9 },
       front: { door: { x: 0, w: 2.4, h: 2.6, style: 'double', color: '#8c2c1c', open: 1.0 }, windows: [{ x: -4.2, y: 1.2 }, { x: 4.2, y: 1.2 }] }, left: { windows: 1, attic: true }, right: { windows: 1, attic: true }, back: { windows: 0 }, dormers: [{ x: 0, side: 1, w: 1.7, h: 1.4 }], chimney: false, lights: 0 });
-    b.light([0, 1.9, B.hz + 0.9], { color: '#ffb45e', intensity: 26, radius: 10, priority: 2 }); b.add(box(2.1, 0.05, 1.5), 'wood.old', { at: [0, 0.2, B.hz + 0.55], rot: [0.16, 0, 0] });
+    b.light([0, 1.9, B.hz + 0.9], { color: '#ffb45e', intensity: 42, radius: 14, priority: 2.6 }); b.add(box(2.1, 0.05, 1.5), 'wood.old', { at: [0, 0.2, B.hz + 0.55], rot: [0.16, 0, 0] });
     b.at([1.9, 0, B.hz + 0.9], 0.4, () => heap(b, 0.8, 0.7)); wheel(b, { at: [-1.85, 0.62, B.hz + 0.12], r: 0.6 }); for (const [x, k] of [[2.9, 'fork'], [3.25, 'rake']] as const) tool(b, { at: [x, 0.05, B.hz + 0.25], kind: k, len: 1.9, lean: 0.2 }); lantern(b, { at: [-1.6, 2.5, B.hz - 0.12], kind: 'wall', light: 0.8 }); lantern(b, { at: [1.6, 2.5, B.hz - 0.12], kind: 'wall', light: 0 });
     firewood(b, { at: [-5, 0, B.hz + 0.5], w: 2.4, h: 1.2, d: 0.6, roof: 'shingle' }); barrel(b, { at: [5.9, 0, B.hz + 0.6], h: 1.1, r: 0.42, open: true, fill: 'water' });
   });

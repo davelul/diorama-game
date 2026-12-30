@@ -21,7 +21,7 @@ export function runestone(b: Batch, awake: () => number): void {
     draw(b, D / 2 + 0.01, 'wood.paint', '#b8402c'); b.node('letters', [0, 0, 0.03], 0, (n) => draw(n, D / 2 + 0.02, ['glow.always', { emissive: 2.6 }], '#ffc46a'), (o) => { const k = awake(); o.visible = k > 0.02; o.position.z = 0.02 + 0.03 * k; });
     for (let i = 0; i < 8; i++) { const a = (i / 8) * T; b.add(stone(0.62, 0.42, 0.5, { rng: R, round: 0.65, detail: 2 }), 'granite', { at: [Math.cos(a) * 1.35, 0.02, Math.sin(a) * 0.95], rot: a, color: C, ...MOSS }); }
     for (const [x, z] of [[-1.0, 0.85], [0.95, 0.9], [0.1, 1.15]]) { b.add(cyl(0.09, 0.08, 0.26, 8), 'linen', { at: [x, 0, z], color: '#fff2d4' }); b.add(lathe([[0, 0], [0.05, 0.04], [0.055, 0.1], [0, 0.24]], 7), 'glow.fire', { at: [x, 0.27, z] }); }
-  }); b.light(at3(RUNE.x, RUNE.z + 1.7, 1.2), { color: '#ffbc6e', intensity: 15, radius: 9, flicker: 0.15, priority: 2 });
+  }); b.light(at3(RUNE.x, RUNE.z + 1.7, 1.2), { color: '#ffbc6e', intensity: 26, radius: 13, flicker: 0.12, priority: 2.6 });
 }
 /** The kiln: a hill of wood under turf that has to smoulder for a fortnight and must on no account burn. */
 function kiln(b: Batch): void {
@@ -31,7 +31,7 @@ function kiln(b: Batch): void {
     for (let k = 0; k < 11; k++) { const a = (k / 11) * T + 0.2, q = r * 0.985; b.add(ball(0.2, 8), 'coal', { at: [Math.sin(a) * q * 0.99, 0.42, Math.cos(a) * q * 0.99], color: '#2e2630' }); b.add(ball(0.14, 8), ['glow.fire', {}], { at: [Math.sin(a) * q * 1.018, 0.42, Math.cos(a) * q * 1.018] }); }
     for (let k = 0; k < 4; k++) { const a = 0.4 + k * 1.57; b.add(ball(0.17, 7), 'glow.fire', { at: [Math.sin(a) * r * 0.5, 2.78, Math.cos(a) * r * 0.5] }); } b.add(cyl(0.42, 0.34, 0.3, 10), 'glow.fire', { at: [0, 3.14, 0] });
     b.at([1.4, 0, r + 0.35], 0, () => ladder(b, { h: 3.6, w: 0.75, lean: 0.62 })); tool(b, { at: [-2.4, 0, r + 0.3], kind: 'rake', len: 2.2, lean: 0.35 }); tool(b, { at: [-2.9, 0, r + 0.1], kind: 'spade', len: 1.8, lean: 0.3 }); for (let k = 0; k < 16; k++) { const a = (k / 16) * T; if (Math.abs(a - 0.3) < 0.35) continue; b.add(log(1.5, 0.15, 0.14, { rng: R }), 'bark', { at: [Math.sin(a) * (r + 0.5), 0.1, Math.cos(a) * (r + 0.5)], rot: a, color: '#8a7068' }); }
-  }); b.light(at3(KILN.x + 1.4, KILN.z + r + 1.2, 1.0), { color: '#ff8a40', intensity: 26, radius: 11, flicker: 0.3, night: 0.6, priority: 2.4 }); b.light(at3(KILN.x, KILN.z, 5.2), { color: '#ff9a50', intensity: 14, radius: 8, flicker: 0.4 });
+  }); b.light(at3(KILN.x + 1.4, KILN.z + r + 1.2, 1.0), { color: '#ff8a40', intensity: 38, radius: 14, flicker: 0.3, night: 0.6, priority: 2.6 }); b.light(at3(KILN.x, KILN.z, 5.2), { color: '#ff9a50', intensity: 14, radius: 8, flicker: 0.4 });
   b.at(at3(HUT.x, HUT.z), 0.12, () => { house(b, { w: HUT.hx * 2 - 0.5, d: HUT.hz * 2 - 0.5, h: 1.9, kind: 'log', color: '#8c6e58', trim: '#c9b99c', foundation: 0.25, footing: 0.7, roof: { cover: 'turf', rise: 1.35, overGable: 0.45, overEave: 0.45, sag: 0.08 }, front: { door: { x: -0.8, w: 0.95, h: 1.7, color: '#5d4636', open: 0.7 }, windows: [{ x: 1.1, y: 0.75 }] }, left: { windows: 0 }, right: { windows: 1 }, back: { windows: 0 }, chimney: { x: 1.4, kind: 'stone', h: 1.6 }, lights: 1 }); });
   firewood(b, { at: at3(-42.6, 14.4), rot: 0.5, w: 3.2, h: 1.5, d: 0.8, roof: 'shingle' }); firewood(b, { at: at3(-31.4, 26.8), rot: -0.4, w: 2.8, h: 1.2, d: 0.7 }); lantern(b, { at: at3(-44.4, 13.8), kind: 'post', h: 2.2, light: 1.3 });
 }
@@ -93,7 +93,7 @@ function tarn(b: Batch): void {
 export function camp(q: Quarter, swing: MakeBell): void {
   const c = q(CHURCH.x, CHURCH.z); c.at(at3(CHURCH.x, CHURCH.z), 0, () => church(c, swing)); yard(c, at3, CHURCH.x, CHURCH.z);
   kiln(q(KILN.x, KILN.z)); store(q(STORE.x, STORE.z)); giant(q); anthill(q(ANTS.x, ANTS.z)); troll(q(TROLL.x, TROLL.z)); struck(q(STRUCK.x, STRUCK.z)); landing(q(LANDING.x, LANDING.z)); tarn(q(TARN.x, TARN.z));
-  for (const [x, z] of lampPosts) lantern(q(x, z), { at: at3(x, z), kind: 'post', h: 2.2, light: 1.4 });
+  for (const [x, z] of lampPosts) { const b = q(x, z); lantern(b, { at: at3(x, z), kind: 'post', h: 2.2, light: 0 }); b.light(at3(x, z, 2.0), { color: '#ffb35c', intensity: 27, radius: 10.5, flicker: 0.08 }); }
   // the cairn by the scales, and a cross at the holy well
   { const b = q(-51, -9), R = b.rng; b.at(at3(-51.2, -9.6), 0, () => { for (let j = 0; j < 6; j++) { const n = Math.max(1, 7 - j * 1.4 | 0), r = 1.15 * (1 - j / 6.2); for (let k = 0; k < n; k++) { const a = (k / n) * T + j; b.add(stone(0.85 - j * 0.08, 0.42, 0.7 - j * 0.06, { rng: R, round: 0.5, detail: 2 }), 'granite', { at: [Math.sin(a) * r * 0.62, 0.16 + j * 0.34, Math.cos(a) * r * 0.62], rot: a, color: C, jitter: 0.1, ...MOSS }); } } }); }
   { const b = q(-23, -35); b.at(at3(-23.6, -34.6), [0, 0.3, 0.05], () => { b.add(box(0.26, 2.5, 0.2), 'wood.old', { at: [0, 1.15, 0], color: '#9a8a78' }); b.add(box(1.4, 0.26, 0.18), 'wood.old', { at: [0, 1.75, 0.02], color: '#9a8a78' }); b.add(ring(0.42, 0.07, 18, 5).rot(Math.PI / 2, 0, 0), 'wood.old', { at: [0, 1.75, 0.04], color: '#9a8a78' }); }); }
