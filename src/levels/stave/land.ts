@@ -1,0 +1,135 @@
+/**
+ * The lie of the land: ground, tarn, brook, roads and where everything stands. Pure maths, no three.js.
+ * def.ts (gameplay) and art.ts (looks) both read from here, so what you see is what you walk on.
+ */
+import { clamp01, fbm2, noise2, smin, smooth } from '@/core/math';
+import { Path, type P2 } from '@/sim/path';
+import { gridHeight, shapeGround } from '../helpers';
+import type { Bounds, Collider, PathDef, PlotDef } from '../types';
+
+export const BOUNDS: Bounds = { type: 'rect', hx: 30, hz: 26, r: 3 };
+export const WATER_Y = 0;
+
+/** A: in from the front left, through an S in the old forest. B: in from the back right, round the tarn. Both squeeze through the lychgate. */
+const LAST: P2[] = [[-8.4, -4.4], [-4.6, -3.9], [-1.35, -4.5], [-0.35, -6.4]];
+export const ROAD_A: P2[] = [[-30.5, 19.4], [-22.6, 19.6], [-15.4, 16], [-16, 8.8], [-23, 4.6], [-25.6, -3], [-22.4, -10.6], [-15.6, -11.6], [-12.6, -6.2], ...LAST];
+export const ROAD_B: P2[] = [[30.5, -12.6], [23.8, -11.4], [20.4, -5], [23, 2.6], [21, 10.6], [13.6, 15.6], [5, 15.7], [-3.4, 13], [-9.2, 7.2], [-11.8, 0.6], [-10.6, -3.4], ...LAST];
+export const paths: PathDef[] = [{ pts: ROAD_A, width: 3 }, { pts: ROAD_B, width: 3 }];
+export const roads = paths.map((p, i) => new Path(p.pts, p.width, i));
+
+/** Church: local +Z is the portal, X across. Everything about it hangs on these four numbers. */
+export const CHURCH = { x: 2.7, z: -12.6, rot: -0.42, y: 2.15 };
+const cs = Math.sin(CHURCH.rot), cc = Math.cos(CHURCH.rot);
+/** church-local (x across, z toward the portal) → world */
+export const churchPt = (x: number, z: number): P2 => [CHURCH.x + x * cc + z * cs, CHURCH.z - x * cs + z * cc];
+export const churchLocal = (x: number, z: number): P2 => { const dx = x - CHURCH.x, dz = z - CHURCH.z; return [dx * cc - dz * cs, dx * cs + dz * cc]; };
+/** the flame hangs in the mouth of the porch */
+const lp = churchPt(0, 5.75);
+export const LAMP = { x: lp[0], y: CHURCH.y + 2.35, z: lp[1] };
+
+/** Freestanding bell tower: this is where the rope is. */
+export const BELFRY = { x: 13.4, z: -9.6, rot: -0.2 };
+export const ROPE = { x: 12.6, z: -6.6 };
+export const GATE = { x: -8.1, z: -4.4, rot: Math.PI / 2 - 0.02 };
+export const STABBUR = { x: 27.0, z: -1.9, rot: -0.55 };
+export const TROLL = { x: 17.2, z: 2.0, rot: -2.0 };
+export const RUNE = { x: -15.3, z: -2.4, rot: 0.35 };
+/** the plank bridge where road B crosses the outlet */
+export const BRIDGE = { s: 0, x: 0, z: 0, rot: 0, y: 0.98, hx: 1.75, hz: 2.5 };
+{ const q = roads[1].nearest(7.6, 16); const p = roads[1].at(q.s); BRIDGE.s = q.s; BRIDGE.x = p.x; BRIDGE.z = p.z; BRIDGE.rot = Math.atan2(p.tx, p.tz); }
+
+/** Dry-stone wall round the churchyard, in stretches; it has been under repair since 1954. */
+export const WALLS: P2[][] = [
+  [[-9.5, -7.5], [-10.4, -10.4], [-9.9, -14.2], [-8, -18], [-5.2, -20.6]],
+  [[-7.3, -1.7], [-6.0, -1.0]],
+  [[13.6, -14], [13.2, -17.6], [11.6, -20.8]],
+];
+
+const segD = (x: number, z: number, a: P2, b: P2): number => { const bx = b[0] - a[0], bz = b[1] - a[1], t = clamp01(((x - a[0]) * bx + (z - a[1]) * bz) / (bx * bx + bz * bz || 1e-6)); return Math.hypot(x - a[0] - bx * t, z - a[1] - bz * t); };
+export const lineD = (x: number, z: number, l: P2[]): number => { let d = 1e9; for (let i = 0; i < l.length - 1; i++) d = Math.min(d, segD(x, z, l[i], l[i + 1])); return d; };
+
+/** Tarn: a kidney of brown water. Signed distance to the bank, + on land. */
+export function tarnD(x: number, z: number): number {
+  const w = (noise2(x * 0.45 + 4, z * 0.45) - 0.5) * 1.5 + (noise2(x * 1.4, z * 1.4 + 9) - 0.5) * 0.4;
+  const e = (cx: number, cz: number, rx: number, rz: number, a: number): number => { const s = Math.sin(a), c = Math.cos(a), u = ((x - cx) * c - (z - cz) * s) / rx, v = ((x - cx) * s + (z - cz) * c) / rz, k = Math.hypot(u, v); return (k - 1) * Math.min(rx, rz); };
+  return smin(e(7.4, 4.8, 5.6, 4.1, 0.25), e(12.6, 4.6, 3.9, 4.6, -0.3), 2.2) + w * 0.55;
+}
+/** Outlet: from the tarn, under the bridge and over the front edge. */
+export const OUTLET: P2[] = [[8.2, 7], [7.4, 11], [8.2, 14.2], [7.4, 17.6], [9.2, 21], [8.2, 24], [8.4, 30]];
+/** Inlet: the brook comes down between the giants, behind the bell tower. */
+export const BROOK: P2[] = [[19.2, -26.6], [18.7, -22.4], [16.9, -18.4], [17.6, -14.2], [16.6, -10.2], [17.4, -6.4], [15.2, -3.2], [13.8, 0.6]];
+
+export const plots: PlotDef[] = [
+  // the S in the old forest
+  { x: -20.2, z: 12.6, kind: 'std' }, { x: -19.8, z: 0.0, kind: 'std' }, { x: -18.6, z: -6.6, kind: 'std' }, { x: -27.6, z: 9.6, kind: 'std', bonus: 'high' },
+  // the fork between the two roads
+  { x: -10.6, z: 12.6, kind: 'std' }, { x: -15.4, z: 3.4, kind: 'std' }, { x: -7.4, z: 2.2, kind: 'std' }, { x: -3.2, z: 8.6, kind: 'std' },
+  // round the tarn
+  { x: -0.6, z: 18.4, kind: 'std' }, { x: 13.4, z: 20, kind: 'std' }, { x: 16.2, z: 9.9, kind: 'std' }, { x: 26.6, z: 7.8, kind: 'std', bonus: 'high' }, { x: 24.7, z: -6.3, kind: 'std' },
+  // churchyard
+  { x: -4.3, z: 0.2, kind: 'std' }, { x: -7.1, z: -9.2, kind: 'std', bonus: 'high' }, { x: 2.4, z: -2.0, kind: 'std' }, { x: 19.2, z: -15.4, kind: 'std' },
+  ...([[0, 17], [0, 47], [1, 52]] as P2[]).map(([p, s]): PlotDef => { const q = roads[p].at(s); return { x: q.x, z: q.z, rot: Math.atan2(q.tx, q.tz), kind: 'path' }; }),
+];
+
+const bump = (x: number, z: number, cx: number, cz: number, r: number): number => Math.exp(-1.6 * (((x - cx) ** 2 + (z - cz) ** 2) / (r * r)));
+/** the ground as the ice sheet left it */
+function terrain(x: number, z: number): number {
+  const n = fbm2(x * 0.085 + 3, z * 0.085, 4), m = fbm2(x * 0.27, z * 0.27 + 7, 3);
+  let h = 1.0 + n * 0.75 + m * 0.2;
+  h += 1.7 * smooth(-10, -24, x) * smooth(16, 0, z);                       // the old forest climbs to the left
+  h += 2.6 * smooth(-15, -25, z + noise2(x * 0.22, 3) * 3);                // and to the back
+  h += 0.9 * smooth(20, 28, x) * smooth(8, -2, z);
+  h += 1.5 * bump(x, z, -28, 9.4, 4.2) + 1.35 * bump(x, z, 27.4, 8, 4);    // two knolls with a view
+  // hummocks: boulders and roots under a hundred years of moss
+  const k = noise2(x * 0.62 + 11, z * 0.62); h += 0.38 * k * k * smooth(1, 3, h);
+  // churchyard: a level terrace somebody carried up in baskets
+  const [lx, lz] = churchLocal(x, z); const q = Math.max(Math.abs(lx) - 5.0, Math.abs(lz + 1.8) - 9.2), yard = smooth(6.2, 0.4, Math.hypot(Math.max(q, 0), 0)); h += (CHURCH.y - h) * yard;
+  // tarn: a bank, a shelf, then brown depth
+  const d = tarnD(x, z); const bank = smooth(5, 0.6, d); h += (0.42 + 0.1 * m - h) * bank * 0.92; if (d < 1.2) { const wet = d > 0 ? 0.42 * smooth(0, 1.2, d) : -0.45 * smooth(0, -1.1, d) - 1.55 * smooth(-0.6, -3.6, d); h += (wet - h) * smooth(1.2, 0.35, d); }
+  return h;
+}
+const brookD = (x: number, z: number): number => lineD(x, z, BROOK) + (noise2(x * 1.3, z * 1.3) - 0.5) * 0.35;
+const outletD = (x: number, z: number): number => lineD(x, z, OUTLET) + (noise2(x * 1.1 + 5, z * 1.1) - 0.5) * 0.7;
+const roadProfile = (p: number, s: number, h: number): number => { const g = p === 1 ? Math.exp(-(((s - BRIDGE.s) / 5.5) ** 2)) : 0; return h + (BRIDGE.y - 0.04 - h) * g; };
+const shaped = shapeGround(terrain, paths, plots, { profile: roadProfile, shoulder: 1.7, pad: 1.55, padFade: 1.3 });
+/** the ground without the bridge: what the terrain mesh and the bed of the water show */
+export const ground = gridHeight((x, z) => {
+  let h = shaped(x, z);
+  const o = outletD(x, z); if (o < 2.6 && z > 7) h += (Math.min(h, -0.72 + 0.12 * Math.abs(o)) - h) * smooth(1.9, 0.75, o) * smooth(7, 9, z);
+  const b = brookD(x, z); if (b < 1.5 && z < 1) h -= 0.42 * smooth(1.15, 0.35, b) * smooth(0.6, 1.2, h);
+  return h;
+}, 33, 29);
+
+const onBridge = (x: number, z: number): boolean => { const dx = x - BRIDGE.x, dz = z - BRIDGE.z, s = Math.sin(BRIDGE.rot), c = Math.cos(BRIDGE.rot); return Math.abs(dx * c - dz * s) < BRIDGE.hx && Math.abs(dx * s + dz * c) < BRIDGE.hz; };
+/** what you walk on, bridge included */
+export function height(x: number, z: number): number { const h = ground(x, z); return onBridge(x, z) ? Math.max(h, BRIDGE.y) : h; }
+export function blocked(x: number, z: number): boolean {
+  if (Math.abs(x) > 29.3 || Math.abs(z) > 25.3) return true;
+  const h = height(x, z); if (h < WATER_Y - 0.6) return true; if (h < 1.8) return false;
+  const e = 0.4; return Math.hypot(ground(x + e, z) - ground(x - e, z), ground(x, z + e) - ground(x, z - e)) / (2 * e) > 1.15;
+}
+
+/** The giants at the back: x, z, trunk radius, height. They were here before the church, and say so. */
+export const GIANTS: { x: number; z: number; r: number; h: number; lean: number }[] = [
+  { x: -27.2, z: -22.6, r: 1.25, h: 19, lean: 0.03 }, { x: -21.4, z: -19.2, r: 1.05, h: 17.5, lean: -0.02 }, { x: -15.6, z: -22.9, r: 1.35, h: 20, lean: 0.02 }, { x: -9.8, z: -21.6, r: 0.95, h: 17, lean: 0.05 },
+  { x: -3.2, z: -23.6, r: 1.2, h: 19.5, lean: -0.03 }, { x: 1.6, z: -21.6, r: 0.8, h: 16, lean: -0.05 }, { x: 13.6, z: -23.8, r: 1.3, h: 20, lean: 0.02 }, { x: 22.4, z: -21.8, r: 1.15, h: 18.5, lean: -0.04 }, { x: 28, z: -22.4, r: 1.0, h: 17.5, lean: 0.03 }, { x: 27.8, z: -16.6, r: 0.9, h: 16, lean: 0.05 }, { x: -28.2, z: -14.2, r: 1.1, h: 17.5, lean: -0.05 },
+];
+/** Sized spruces with a trunk you can bump into: x, z, scale of a 7.5 u tree. */
+export const SPRUCES: [number, number, number][] = [
+  [-28.7, -8.6, 0.92], [-28.9, 1.6, 0.8], [-29, 5.0, 0.55], [-24.4, -15.4, 1.0], [-18.4, -16.2, 0.95], [-12.6, -16.8, 0.88], [-23.4, -24, 0.9], [-18.6, -24.4, 0.85], [-12.2, -24.6, 0.9], [-6.6, -24.7, 0.82], [9.4, -24.9, 0.8],
+  [16.2, -21.6, 0.9], [25.2, -19, 0.95], [22.2, -17.8, 0.72], [18.6, -24.8, 0.8], [25.3, -24.6, 0.9], [28.8, -8.6, 0.8], [29, 2.6, 0.78], [29.1, 12.4, 0.62], [28.2, 16.2, 0.66], [25.6, 19.4, 0.6], [28.4, 21.8, 0.55], [23.2, 23.4, 0.46],
+];
+export const BOULDERS: { x: number; z: number; r: number }[] = [
+  { x: -21.6, z: -14.6, r: 1.3 }, { x: -11.6, z: -19.4, r: 1.1 }, { x: -21.8, z: 9.4, r: 0.8 }, { x: -6.6, z: 18.8, r: 0.95 }, { x: 24.8, z: 14.6, r: 1.1 }, { x: 10.6, z: -3.2, r: 0.7 }, { x: 20.8, z: -19.4, r: 1.2 }, { x: -14, z: -19.6, r: 0.9 }, { x: 17.8, z: 23.2, r: 0.8 }, { x: -25.4, z: 14.6, r: 0.9 }, { x: 14.8, z: -0.9, r: 0.6 },
+];
+
+const wallColliders = (): Collider[] => { const o: Collider[] = []; for (const w of WALLS) for (let i = 0; i < w.length - 1; i++) { const [a, b] = [w[i], w[i + 1]], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); o.push({ c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], h: [0.32, l / 2], rot: Math.atan2(dx, dz) }); } return o; };
+const boxAt = (lx: number, lz: number, hx: number, hz: number): Collider => ({ c: churchPt(lx, lz), h: [hx, hz], rot: CHURCH.rot });
+export const colliders: Collider[] = [
+  boxAt(0, -0.2, 4.2, 4.9), boxAt(0, -7.2, 3.1, 2.6), { c: churchPt(0, -9.8), r: 2.9 }, boxAt(-1.75, 5.4, 0.35, 0.9), boxAt(1.75, 5.4, 0.35, 0.9),
+  { c: [BELFRY.x, BELFRY.z], h: [1.75, 1.75], rot: BELFRY.rot }, { c: [STABBUR.x, STABBUR.z], h: [1.7, 1.9], rot: STABBUR.rot },
+  { c: [GATE.x, GATE.z - 2.15], r: 0.42 }, { c: [GATE.x, GATE.z + 2.15], r: 0.42 },
+  { c: [TROLL.x, TROLL.z], r: 1.45 }, { c: [RUNE.x, RUNE.z], r: 0.5 },
+  ...GIANTS.map((g): Collider => ({ c: [g.x, g.z], r: g.r * 1.25 })), ...SPRUCES.map(([x, z, s]): Collider => ({ c: [x, z], r: 0.42 * s })), ...BOULDERS.map((b): Collider => ({ c: [b.x, b.z], r: b.r * 0.95 })),
+  ...wallColliders(),
+];
