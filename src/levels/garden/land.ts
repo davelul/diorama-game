@@ -40,7 +40,8 @@ export const ISLE = { x: -12.2, z: 7.4, rx: 3.0, rz: 2.55 };
 export const COURT = { x: 14.2, z: 4.3, r: 5.35, y: 0.6 };
 /** the tea house, front along +Z; hx/hz = the ground floor */
 export const HOUSE = { x: 14.4, z: -16.7, rot: 0, hx: 4.3, hz: 2.9, y: 1.32, veranda: 1.35 };
-export const LAMP = { x: 12.9, y: 3.0, z: -14.3 };
+/** the flame stands behind the round window upstairs (see MARUMADO in teahouse.ts) */
+export const LAMP = { x: 13.1, y: 6.64, z: -14.5 };
 /** The moon gate, square across the road. */
 export const GATE = (() => { const q = roadA.at(6.1); return { x: q.x, z: q.z, rot: Math.atan2(q.tx, q.tz), r: 2.25 }; })();
 /** The spring on the hill and its two falls. */
@@ -138,7 +139,7 @@ export const KOGETSU = { x: 14.0, z: 3.4, r: 1.15, top: 0.5, h: 1.05 };
 const wallBox = (x0: number, x1: number): Collider => { const c = Math.cos(GATE.rot), s = Math.sin(GATE.rot), m = (x0 + x1) / 2; return { c: [GATE.x + c * m, GATE.z - s * m], h: [(x1 - x0) / 2, 0.45], rot: GATE.rot }; };
 export const WALL = { left: -7.6, right: 6.6 };
 export const colliders: Collider[] = [
-  { c: [HOUSE.x, HOUSE.z], h: [HOUSE.hx, HOUSE.hz], rot: HOUSE.rot },
+  { c: [HOUSE.x - 0.67, HOUSE.z + 0.7], h: [4.98, 3.62], rot: HOUSE.rot },
   wallBox(WALL.left, -GATE.r), wallBox(GATE.r, WALL.right),
   { c: [LANTERN.x, LANTERN.z], r: 0.55 },
   { c: [KOGETSU.x, KOGETSU.z], r: KOGETSU.r },
