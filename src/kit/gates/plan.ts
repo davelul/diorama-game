@@ -48,7 +48,7 @@ export function planGates(def: Dioramalike): GatePlan[] {
 }
 
 /** How far the walls of a style reach beyond its opening, each side. */
-export const WALL: Partial<Record<GateStyle, number>> = { log: 0.45, pipe: 0.35, jar: 0.9, idol: 1.1, mousehole: 0.7, book: 0.6, drain: 0.6, crate: 0.35, hatch: 0.6 };
+export const WALL: Partial<Record<GateStyle, number>> = { tunnel: 1.25, mine: 1.3, culvert: 1.4, burrow: 1.2, ice: 1.15, shell: 1.1, furnace: 0.75, log: 0.45, pipe: 0.35, jar: 0.9, idol: 1.05, mousehole: 1.1, book: 0.6, drain: 0.8, crate: 0.35, hatch: 0.6 };
 /** Heroes stay out of the tunnels: a box from the edge of the slab to just behind each mouth; a post for what stands on one leg. The doorway itself (s ≥ mouth) is free. */
 export function gateColliders(plans: readonly GatePlan[]): Collider[] {
   const out: Collider[] = [];
