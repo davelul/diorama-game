@@ -82,10 +82,11 @@ export class CharmRack {
       const a = hang ? Math.sin(f.phase * TAU * 2 + 1) * 0.34 * sw + Math.sin(t * 1.7) * 0.03 - 0.12 : 0, z = hang ? Math.sin(f.phase * TAU) * 0.26 * sw : 0; r.fk(i, rot[0] + a, rot[1], rot[2] + z, s * (m.s ?? 1.25)); if (it[0] === 'tip') r.set(i, r.pos[i], r.quat[i], sc.setScalar(s)); if (k === 'c_lamp') this.lamp = s;
     }
   }
+  /** phase of its wings, added up: time × a speed that changes would whip */ private flap = 0;
   /** the crane flies beside the shoulder in figure space but lags behind the walk */
   private flyCrane(f: HeroFigure, dt: number, s: number): void {
     const r = f.rig, t = f.t; v.set(0.56 + Math.sin(t * 0.9) * 0.10, 1.42 + Math.sin(t * 2.3) * 0.06, -0.20 + Math.cos(t * 0.7) * 0.16); if (!this.live || f.frame.teleport) { this.crane.copy(v); this.live = true; } else { this.crane.applyMatrix4(f.frame.m); this.crane.lerp(v, 1 - Math.exp(-4.5 * dt)); }
-    const i = r.index('c_crane'), fl = Math.sin(t * lerp(7, 13, f.mv)), ar = f.aimW * (f.arNow || 0); r.set(i, v.copy(this.crane).setY(this.crane.y - fl * 0.018), q.setFromEuler(e.set(-0.10 - 0.15 * f.mv, ar * 0.8, Math.sin(t * 0.9) * 0.15, 'YXZ')), sc.setScalar(s * 1.5)); r.fk(r.index('c_craneL'), 0, 0, 0.25 + fl * 0.62); r.fk(r.index('c_craneR'), 0, 0, -0.25 - fl * 0.62);
+    const i = r.index('c_crane'), fl = Math.sin(this.flap += dt * lerp(7, 13, f.mv)), ar = f.aimW * (f.arNow || 0); r.set(i, v.copy(this.crane).setY(this.crane.y - fl * 0.018), q.setFromEuler(e.set(-0.10 - 0.15 * f.mv, ar * 0.8, Math.sin(t * 0.9) * 0.15, 'YXZ')), sc.setScalar(s * 1.5)); r.fk(r.index('c_craneL'), 0, 0, 0.25 + fl * 0.62); r.fk(r.index('c_craneR'), 0, 0, -0.25 - fl * 0.62);
   }
 }
 const ZERO: P3 = [0, 0, 0];

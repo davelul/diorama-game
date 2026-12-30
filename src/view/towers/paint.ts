@@ -62,7 +62,7 @@ if (aSrf.x > ${K.FLAKE}. - .5 && aSrf.x < ${K.FLAKE}. + .5) {
   else { float k = fract(c.y/(2.*R) + .5 + ph*(.10+.12*sd)), rr = R*(.10 + .66*pow(k,1.3))*(.75+.35*sd), a = a0 + ph*(5.2-2.8*k); q = vec3(cos(a)*rr, (k*2.-1.)*R*1.15, sin(a)*rr); }
   transformed = q + off; vG = vec4(0., 0., 7., 7.);
 } else if (aFx.x > 0.) {
-  float t = uTime*(1.6 + 3.2*uWind.z) + aFx.y*6.283, s1 = sin(t + position.x*2.1 + position.y*1.3), s2 = sin(t*1.7 + position.z*3.1);
+  float t = uTime*2.8 + aFx.y*6.283, s1 = sin(t + position.x*2.1 + position.y*1.3), s2 = sin(t*1.7 + position.z*3.1);
   transformed += normal.xyz*aFx.x*(s1*.10 + s2*.04) + vec3(uWind.x, .0, uWind.y)*aFx.x*(.05+.3*uWind.z)*(.7+.3*s2);
 }`;
 const FRAG_PARS = /* glsl */`

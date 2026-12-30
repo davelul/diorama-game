@@ -38,8 +38,8 @@ const lab: LabFactory = async (engine, p) => {
   /** frame lengths of a screen, seconds */
   const rng = new Rng('frames'), next = (mode: string, i: number): number => mode === 'uneven' ? (rng.next() < 0.7 ? 1 / 144 : rng.pick([2, 3, 4, 6]) / 144) * rng.range(0.97, 1.03) : mode === 'dips' ? (i % 23 === 22 ? 0.05 : 1 / 60) : (1 / +mode) * rng.range(0.985, 1.015);
 
-  // a diorama that has been on the table for a while: finds what goes by time × something that varies, which shakes more the longer you play
-  engine.time += +(p.get('age') ?? 0);
+  /** let the diorama be `sec` seconds old: finds what goes by time × something that varies, which shakes more the longer you play */
+  const age = (sec: number): void => { engine.time = sec; for (let i = 0; i < 20; i++) frame(1 / 60); };
   const waters: Water[] = []; art.group.traverse((o) => { const w = o.userData.water as Water | undefined; if (w?.fields && !waters.includes(w)) waters.push(w); });
   const settle = (sec: number): void => { for (let i = 0; i < sec * 60; i++) frame(1 / 60); };
   const run = async (mode: string, sec: number): Promise<unknown> => {
@@ -81,7 +81,7 @@ const lab: LabFactory = async (engine, p) => {
     for (let i = 0; i < n; i++) { frame(next(mode, i), true); g.drawImage(src, 0, 0); const D = g.getImageData(0, 0, w, h).data; if (A && B) for (let k = 0; k < w * h; k++) { const j = k * 4; acc[k] += Math.max(Math.abs(D[j] - 2 * B[j] + A[j]), Math.abs(D[j + 1] - 2 * B[j + 1] + A[j + 1]), Math.abs(D[j + 2] - 2 * B[j + 2] + A[j + 2])); } A = B; B = D; await new Promise((r) => setTimeout(r)); }
     const still = cv.toDataURL(); const d = g.createImageData(w, h); let s = 0, hot = 0; for (let k = 0; k < w * h; k++) { const v = acc[k] / Math.max(1, n - 2); s += v; if (v > 12) hot++; const q = Math.min(255, v * 6); d.data.set([q, q, q, 255], k * 4); } g.putImageData(d, 0, 0); return { still, flicker: cv.toDataURL(), mean: s / (w * h), hot };
   };
-  (window as unknown as { __jit: unknown }).__jit = { settle, run, film, art, engine, waters, frame };
+  (window as unknown as { __jit: unknown }).__jit = { settle, age, run, film, art, engine, waters, frame };
   return { update, set(q: URLSearchParams) { if (q.has('day')) day = +q.get('day')!; if (q.has('mech')) mech = q.get('mech')!.split(','); if (q.has('cam')) camFromParams(engine, q, [c.yaw, c.pitch, c.dist * 1.5, 0, 0, 0, c.fov]); } };
 };
 export default lab;

@@ -168,10 +168,9 @@ Hulls need no obstacle; add one (updated rarely) only for big moored ships.
 ```
 node tools/jitter.mjs cove temple --rates 60,120,144,165,uneven,dips     # things and heights, with uneven frames too
 node tools/jitter.mjs cove --sec 0 --film 10 --views "cam=0,52,72,0,0,2"   # pixels that flicker from frame to frame, as a picture
-node tools/jitter.mjs cove --sec 0 --film 10 --age 600 --views …              # the same after ten minutes of play
 ```
 Unrest is the second difference of a position, corrected for uneven frames. Under 0.002 units nobody sees it, over 0.006 the tool fails. What makes water and swimmers shake, in the order we met it:
-0. `sin(uTime * (a + b * gust))`: time × something that varies. The frequency grows for as long as the diorama is open; for cloth in the wind it works out at over 20 Hz after five minutes. One constant speed and let the strength vary, or add the phase up yourself. `--age 600` finds it;
+0. `sin(uTime * (a + b * gust))`: time × something that varies. The frequency grows for as long as the diorama is open; for cloth in the wind it works out at over 20 Hz after five minutes. One constant speed and let the strength vary, or add the phase up yourself. the tool measures every level young and ten minutes old and says GROWS;
 1. a position taken straight from a late or quantised reading (use `floater`), or damped with a factor that ignores `dt`;
 2. a pattern moved by `velocity * time` where velocity differs from place to place: it is sheared a little more every second until it is noise. Carry patterns in the drift field (`Fields.drift`, see `topside.ts`) or let two copies take turns;
 3. a pattern moved by the velocity of the moment: it whips when a wave passes;

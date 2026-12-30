@@ -91,7 +91,7 @@ class TowerView {
     if (tk % 3 === 0) for (let i = 0; i < 2; i++) { ring(tk * 1.7 + i * 2.6, W * 0.9, h * 0.75, _p); fx.sprite(Q.SPARK, _p, 0.26 * d, STARS, 0.9, 0, tk, 0.6); }
   }
   /** helped along: warm arrows of light run up both sides */
-  private lifted(fx: TowerFx, f: Frame, r: Rig, k: number): void { const o = r.root.position, h = r.d.height, n = 3; for (let i = 0; i < n; i++) { const u = (f.t * (0.5 + 0.35 * k) + i / n + f.seed) % 1, a = f.seed + i * 2.1 + Math.floor(f.t * (0.5 + 0.35 * k) + i / n + f.seed) * 1.7, s = Math.sin(u * Math.PI); _p.set(o.x + Math.sin(a) * 1.15, o.y + 0.3 + u * h * 0.9, o.z + Math.cos(a) * 1.15); _q.copy(_p); _q.y += 0.55; fx.ribbon(R.BEAM, _p, _q, null, 0.055 * s, 0.012, WARM, 0.9, i); } }
+  private lifted(fx: TowerFx, f: Frame, r: Rig, k: number): void { const o = r.root.position, h = r.d.height, n = 3; for (let i = 0; i < n; i++) { const u = (f.t * 0.7 + i / n + f.seed) % 1, a = f.seed + i * 2.1 + Math.floor(f.t * 0.7 + i / n + f.seed) * 1.7, s = Math.sin(u * Math.PI); _p.set(o.x + Math.sin(a) * 1.15, o.y + 0.3 + u * h * 0.9, o.z + Math.cos(a) * 1.15); _q.copy(_p); _q.y += 0.55; fx.ribbon(R.BEAM, _p, _q, null, 0.055 * s, 0.012, WARM, 0.9, i); } }
   dispose(): void { if (this.light) this.ctx.engine.lights.remove(this.light); this.light = null; }
 }
 
