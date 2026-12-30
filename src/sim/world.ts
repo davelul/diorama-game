@@ -47,7 +47,7 @@ export class World {
   readonly state!: GameState; readonly paths: Path[]; readonly airPaths: Path[];
   rng: Rng; ev: SimEvent[] = []; nextId = 1; time = 0;
   mobs: Mob[] = []; byId = new Map<number, Mob>(); shots: Shot[] = []; heroes: HeroX[] = []; towers: TowerX[] = []; zones: ZoneX[] = []; soldiers: SoldierX[] = [];
-  team!: TeamMods; mut: MutatorMods; diff: DifficultyDef; hpMul = 1; biteMul = 1; coinCarry = 0; lampX: number; lampZ: number;
+  team!: TeamMods; mut: MutatorMods; diff: DifficultyDef; hpMul = 1; /** what ordinary pests pay this wave, 1 = as listed */ pay = 1; biteMul = 1; coinCarry = 0; lampX: number; lampZ: number;
   dimT = -1; /** damage done by the Lamp's own light */ lampDealt = 0; later: { t: number; f: () => void }[] = [];
   private head = new Int32Array(W * W).fill(-1); private next = new Int32Array(1024); private cellMob: Mob[] = []; private cx = new Float32Array(1024); private cz = new Float32Array(1024); private nCell = 0; private stamp = 1;
   readonly nav: Nav;
@@ -155,7 +155,7 @@ export class World {
     const e: Enemy_ = { id: this.nextId++, type, x: q.x, z: q.z, px: q.x, pz: q.z, dir, pdir: dir, alt: o.alt ?? d.alt, hp, maxHp: hp, shield: sh, maxShield: sh, path: p.id, s, lane: lane0, speed: 0, walk: r.range(0, 3), flags: (el ? EF.ELITE : 0) | (inside ? EF.INSIDE : 0), scale, hitT: -9, bornT: this.time, act: '', actT: 0, actD: 0 };
     const m: Mob = {
       e, d, r: d.radius * scale, h: d.height * scale, y: this.ground(q.x, q.z) + d.alt + d.height * scale * 0.5, vx: 0, vz: 0, dead: false, elite: el, boss: !!d.boss, air, path: p, mode: 'road', inside, fresh: !o.out && s <= p.gate + d.radius * scale + GATE_GRACE, hold: 0, prey: null, seat: null, hurry: 1, dazzleT: -1, coldT: -1, met: 0, perfT: 0, tinderT: -1, tinderBy: -1, tinder: 0, stitchK: 0.45,
-      armour: d.armour + this.mut.armour + (el ? ELITE.armour : 0), bounty: d.bounty * (o.bounty ?? 1) * (el ? ELITE.bounty : 1), bite: d.bite * this.biteMul * (el ? ELITE.bite : 1), lamp: d.lamp * this.diff.lamp * (el ? ELITE.lamp : 1), base: d.speed * (air ? clamp(p.length / 62, 0.62, 1.05) : 1) * this.diff.speed * this.mut.speed * (el ? ELITE.speed : 1) * (d.boss ? 1 : r.range(0.94, 1.06)), cc: d.cc * (el ? ELITE.cc : 1), hpMul: o.hp ?? this.hpMul,
+      armour: d.armour + this.mut.armour + (el ? ELITE.armour : 0), bounty: d.bounty * (o.bounty ?? (d.boss ? 1 : this.pay)) * (el ? ELITE.bounty : 1), bite: d.bite * this.biteMul * (el ? ELITE.bite : 1), lamp: d.lamp * this.diff.lamp * (el ? ELITE.lamp : 1), base: d.speed * (air ? clamp(p.length / 62, 0.62, 1.05) : 1) * this.diff.speed * this.mut.speed * (el ? ELITE.speed : 1) * (d.boss ? 1 : r.range(0.94, 1.06)), cc: d.cc * (el ? ELITE.cc : 1), hpMul: o.hp ?? this.hpMul,
       aura: 1, slow: 1, slowT: -1, stunT: -1, freezeT: -1, sleepT: -1, confT: -1, confImm: -1, ccN: 0, ccT: -1, burn: 0, burnN: 0, burnT: -1, burnBy: -1, poison: 0, poisonT: -1, poisonBy: -1, stitch: 0, stitchT: -1, brittle: 0, brittleT: -1, chillImm: -1,
       push: 0, kb: 0, held: null, atk: r.range(0, 0.6), ab: r.range(1.5, 5), ab2: 6, timer: 0, phase: 0, burrow: 0, roll: 0, target: -1, leash: 0, stings: 0, dot: 0, dotT: 0, dotSrc: 'fire', dotBy: -1, haste: 1, laneT: lane, tie: r.next(), q: 0, segs: type === 'centipede' ? new Float32Array(SEG.n * 2) : null, segN: 0, ang: r.range(0, 6.28), bag: 0, tx: 0, tz: 0, healT: -9, first: true, expose: 0, block: -1,
     };

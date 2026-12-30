@@ -8,10 +8,12 @@ import type { Roster, WaveGroup } from '@/levels/types';
 import type { Difficulty, EnemyId } from './types';
 
 export type WaveTheme = 'mixed' | 'rush' | 'column' | 'armour' | 'air' | 'hunt' | 'siege' | 'debut' | 'miniboss' | 'boss';
-export interface WavePlan { groups: WaveGroup[]; theme: WaveTheme; boss: EnemyId | null; /** health multiplier of ordinary pests */ hp: number }
+export interface WavePlan { groups: WaveGroup[]; theme: WaveTheme; boss: EnemyId | null; /** health multiplier of ordinary pests */ hp: number; /** what each pays, 1 = as listed: a diorama with more pests than its share pays less for each */ pay: number }
 export interface ComposeOpts { paths?: number; airPaths?: number; mods?: MutatorMods; /** this diorama's own health factor (content/rosters.ts) */ tune?: number }
 
 /** Tuning. `budget` is measured in beetles. */
+/** Beyond this a diorama's `tune` is met with more pests instead of tougher ones: nobody likes sponges. */
+export const TUNE_HP = 1.5;
 export const WAVE = { budget: 9, growth: 1.185, hp1: 0.15, hp2: 0.018, threatCount: 0.03, threatHp: 0.07, lateCount: 1.045, lateHp: 1.13, span: 11, spanPer: 1.75, spanMax: 34 };
 const THEME_SIZE: Record<WaveTheme, number> = { mixed: 1, rush: 0.95, column: 1.05, armour: 1.05, air: 0.9, hunt: 0.95, siege: 1, debut: 0.85, miniboss: 0.72, boss: 0.62 };
 
@@ -34,7 +36,7 @@ export function composeWave(roster: Roster, w: number, waveCount: number, diffic
   const pickW = (l: typeof avail): EnemyId => { let sum = 0; for (const i of l) sum += Math.max(0.05, i.weight); let k = r.next() * sum; for (const i of l) { k -= Math.max(0.05, i.weight); if (k <= 0) return i.enemy; } return l[l.length - 1].enemy; };
   const debut = lap === 0 ? avail.filter((i) => i.wave === w) : [];
   const theme: WaveTheme = isFinal ? 'boss' : mini ? 'miniboss' : debut.length && w > 1 ? 'debut' : themeFor(roster, w, waveCount, seed, avail.map((i) => i.enemy));
-  let budget = WAVE.budget * countScale(w, roster.threat, difficulty, players, waveCount, mods) * THEME_SIZE[theme] * r.range(0.94, 1.06);
+  const crowd = Math.max(1, (o.tune ?? 1) / TUNE_HP); let budget = crowd * WAVE.budget * countScale(w, roster.threat, difficulty, players, waveCount, mods) * THEME_SIZE[theme] * r.range(0.94, 1.06);
   if (w > 1 && !isFinal && roster.miniboss && ((w - 2) % waveCount) + 1 === roster.miniboss.wave) budget *= 0.85;   // a breather after the big one
   const span = Math.min(WAVE.spanMax, WAVE.span + WAVE.spanPer * Math.min(w, 14)); const groups: WaveGroup[] = [];
   const routes = w === 1 ? 1 : w < 4 ? Math.min(2, nP) : nP;
@@ -64,7 +66,7 @@ export function composeWave(roster: Roster, w: number, waveCount: number, diffic
   }
   function big(enemy: EnemyId, count: number, at: number, asMini: number): void {
     const n = isBoss(enemy) ? count + (lap > 1 ? 1 : 0) : Math.round(count * (1 + 0.35 * (players - 1)));
-    const hp = isBoss(enemy) ? asMini * Math.pow(n, -0.35) * ((1 + RULES.coopBoss * (players - 1)) / (1 + RULES.coopHp * (players - 1))) * Math.pow(1.25, lap) / bossDiscount(w, waveCount) : ENEMIES[enemy].cost >= 8 ? 0.5 : 1;
+    const hp = isBoss(enemy) ? asMini * Math.pow(n, -0.35) * ((1 + RULES.coopBoss * (players - 1)) / (1 + RULES.coopHp * (players - 1))) * Math.pow(1.25, lap) * crowd / bossDiscount(w, waveCount) : ENEMIES[enemy].cost >= 8 ? 0.5 : 1;
     for (let i = 0; i < n; i++) groups.push({ enemy, count: 1, every: 1, at: at + i * (isBoss(enemy) ? 11 : 2.6), path: isFlyer(enemy) ? sky(i) : road(i), hp, elite: isBoss(enemy) ? 0 : i === 0 ? 1 : 0 });
   }
   if (mods.moths > 0) { const n = Math.max(2, Math.round((budget * mods.moths) / ENEMIES.moth.cost)); groups.push({ enemy: 'moth', count: n, every: 0.6, at: span * 0.3, path: sky(1) }); }
@@ -75,7 +77,7 @@ export function composeWave(roster: Roster, w: number, waveCount: number, diffic
   // the third wave always has a fine specimen in it: worth a detour
   if (w === 3 && !groups.some((g) => g.elite)) { const g = groups.filter((q) => ENEMIES[q.enemy].cost >= 0.9 && !isFlyer(q.enemy))[0]; if (g) g.elite = 1; }
   groups.sort((a, b) => a.at - b.at);
-  return { groups, theme, boss: theme === 'boss' ? roster.boss.enemy : theme === 'miniboss' ? roster.miniboss.enemy : null, hp: hpScale(w, roster.threat, difficulty, players, waveCount, mods) * (o.tune ?? 1) };
+  return { groups, theme, boss: theme === 'boss' ? roster.boss.enemy : theme === 'miniboss' ? roster.miniboss.enemy : null, hp: hpScale(w, roster.threat, difficulty, players, waveCount, mods) * (o.tune ?? 1) / crowd, pay: 1 / crowd };
 }
 /** Boss health in the tables is meant for the fight itself, so most of the ordinary per-wave growth is taken back out. */
 const bossDiscount = (w: number, waveCount: number): number => { const k = Math.min(w, waveCount) - 1, s = 12 / Math.max(6, waveCount); return 1 + WAVE.hp1 * k * s + WAVE.hp2 * k * k * s * s; };

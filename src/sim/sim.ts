@@ -164,7 +164,7 @@ export class Sim {
   private prepare(): void {
     const s = this.state; if (s.phase !== 'build') return; const n = Math.max(1, this.active().length); const key = `${s.wave}:${n}`; if (key === this.planKey) return; this.planKey = key; const d = this.def;
     const given = d.waves?.[s.wave - 1]; const mods = this.w.mut, players = n, tune = tuneOf(d.id);
-    if (given) this.plan = { groups: given.map((g) => ({ ...g, count: Math.max(1, Math.round(g.count * (1 + RULES.coopCount * (players - 1)) * this.w.diff.count * mods.count)) })), theme: 'mixed', boss: given.find((g) => ENEMIES[g.enemy].boss)?.enemy ?? null, hp: hpScale(s.wave, d.roster.threat, s.difficulty, players, d.waveCount, mods) * tune };
+    if (given) this.plan = { groups: given.map((g) => ({ ...g, count: Math.max(1, Math.round(g.count * (1 + RULES.coopCount * (players - 1)) * this.w.diff.count * mods.count)) })), theme: 'mixed', boss: given.find((g) => ENEMIES[g.enemy].boss)?.enemy ?? null, hp: hpScale(s.wave, d.roster.threat, s.difficulty, players, d.waveCount, mods) * tune, pay: 1 };
     else this.plan = composeWave(d.roster, s.wave, d.waveCount, s.difficulty, players, s.seed, { paths: this.paths.length, airPaths: this.airPaths.length, mods, tune });
     s.nextWave = previewOf(this.plan.groups); s.waveSize = this.plan.groups.reduce((a, g) => a + g.count, 0); this.coming = this.line(this.plan);
   }
@@ -174,7 +174,7 @@ export class Sim {
   }
   private startWave(): void {
     const s = this.state, w = this.w; if (!this.plan) this.prepare(); const p = this.plan!; const early = earlyBonus(s); if (early > 0) { s.gold += early; s.goldEarned += early; s.stats.early++; s.score += early * 5; w.emit({ e: 'pickup', kind: 'bigcoin', x: w.heroes[0]?.h.x ?? 0, z: w.heroes[0]?.h.z ?? 0, value: early, by: -1 }); }
-    w.hpMul = p.hp; w.biteMul = w.diff.bite * (0.85 + 0.045 * Math.min(s.wave, 30)) * (1 + 0.03 * (this.def.roster.threat - 1)); this.queue = [...this.coming]; this.gates.plan(this.queue);
+    w.hpMul = p.hp; w.pay = p.pay; w.biteMul = w.diff.bite * (0.85 + 0.045 * Math.min(s.wave, 30)) * (1 + 0.03 * (this.def.roster.threat - 1)); this.queue = [...this.coming]; this.gates.plan(this.queue);
     s.canCall = false; s.waveSize = this.queue.length + w.mobs.length; s.waveLeft = s.waveSize; this.waveT = 0; this.lampAtStart = s.stats.lampDmg; s.buildT = 0; s.ready = s.ready.map(() => false); this.waited = s.mechs.map(() => 0); this.setPhase('wave'); w.emit({ e: 'wave', wave: s.wave, boss: p.boss });
   }
   private toBuild(t: number): void { const s = this.state; s.buildT = t; s.waveLeft = 0; s.bossId = 0; s.canCall = false; if (s.phase !== 'build') this.setPhase('build'); this.planKey = ''; this.prepare(); }
