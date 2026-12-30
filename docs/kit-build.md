@@ -46,25 +46,45 @@ What makes it look expensive: **vary** (seed, wear, colours a little off each ot
 
 Typical cost: 200k triangles ≈ 0.5 s to make + 0.3 s merge and AO bake (software-rendered test machine), **1 draw call** opaque + 1 each if you use cloth, windows, glass, nets. Many small Batches are fine for things that must move or load separately.
 
+## How surfaces are painted
+
+One small shader (`materials/uber.ts`) draws every kit surface as hand-painted background art on top of the cel light of `docs/kit-render.md`. Nothing has to be switched on per part.
+
+| Layer of paint | Where it comes from |
+|---|---|
+| calm colour areas, a few strokes, drawn plank, stone and shingle lines | texture array `textures/defs.ts`: 27 layers of 512² (256² below high), channels tone, warmth, line, coat. No normal, roughness or grain maps |
+| light stroke along the upper and near edges of flat faces | the box, beam, hexa and prism builders mark their faces (`Geo.face()`), `Batch` turns that into `aEdge`; the width is held to the pixel, so it neither shimmers nor vanishes. `face(LIP)` puts the stroke on the lower lip instead (shingles) |
+| warmer and lighter upward, cooler toward the ground | height above `ground` of the Batch, painted into the vertex colours. None with `ground: null` |
+| broad washes | object space, so moving things carry theirs along |
+| ambient shade | baked per vertex, drawn as one coloured step |
+| bare wood, copper or plaster under the paint | `wear`: a few drawn chips, most of them near edges |
+| snow, moss, sand on top | caps with rounded drips and a shaded lip |
+
+Colours go through `toPalette()` (a little lighter, mud lifted, fired clay held back), so a level's hex values stay recognisable. Use it for own materials that must match.
+
+Adding a layer: `TEX.name = { tile: [w, h], draw(p) { … } }` with the brushes of `textures/brush.ts` (`base brush line blob block laid inked`). Everything must wrap; keep lines wider than 4 texels and contrast low, or it will crawl when the camera moves. Old layer names (`linen cedar slate sand …`) are aliases.
+
 ## Surfaces
 
-`b.add(g, 'wood.paint', { color: '#a8362a' })` or on a plain mesh `mat('brass', { scale, color })`. `color` replaces the preset colour. Paint chips to wood, patina to copper, and so on along the edges; `wear` in `b.add` shifts it.
+`b.add(g, 'wood.paint', { color: '#a8362a' })` or on a plain mesh `mat('brass', { scale, color })`. `color` replaces the preset colour.
 
 - **Wood** `wood .light .dark .walnut .varnish .tar .old .rough .drift` · `wood.paint .new .worn` · `log .old .tar` · `bark .dark` · `birch` · `shingle .old .tar` · `cork` · `wicker`
 - **Stone** `stone .dark .warm` `sandstone limestone basalt granite` `rock .warm .dark` `marble .dark` `mortar` `wall.ashlar .rubble .brick` `cobble gravel brick` `plaster .old` `mudbrick concrete asphalt` `slate .green .purple` `terracotta .glazed`
 - **Ground** `sand dirt grass moss snow ice thatch .old straw coal`
 - **Cloth, paper** `linen canvas silk felt knit leather rope .dark paper cardboard`
-- **Metal, gloss** `brass .polished gold copper .patina steel tin iron .rusty rust` `enamel .worn lacquer ceramic bone coral`
+- **Metal, gloss** `brass .polished gold copper .patina steel tin iron .rusty rust` `enamel .worn lacquer ceramic bone coral`: flat colour, one hard glint and a two-tone reflection, drawn by the renderer from `metal` and `rough`
 - **Light** `glow` (bulbs, day dim / night bright) `glow.paper glow.fire glow.always` · `matte`
 
+Own preset: `b.add(g, ['wood.paint', { wear: 0.8, … }], …)`. Fields: `tex tile end` (layer, its scale, layer for sawn ends) · `tone line` (how strongly the painting shows, 0..1.5) · `edge` (light stroke) · `ink` (0 no contour … 1 full) · `core coreMetal wear` (what is under the paint) · `rough metal` · `macro` (washes) · `emissive night flicker translucent`. `normal roughAdd coreRough dirt dirtColor sheen` are still accepted and do nothing.
+
 `setWorldTop('snow' | 'moss' | 'sand' | 'dust' | 'ash' | 'grass', 0..1, color?)` lays it on every upward face in the scene, towers and heroes' plinths included. Slopes steeper than about 45° stay mostly bare: give roofs their own `snow: 0..1`.
-**Glass:** `b.add(g, 'matte', { bucket: 'glass', color: '#3d5a3a', data: [0, 1, 0, 190] })` refracts what is behind it. Last number = how strongly the tint absorbs, 0–255; without `data` you get a light tint.
-Own preset: `b.add(g, ['wood.paint', { wear: 0.8, gloss: … }], …)`.
+**Windows** (`bucket: 'window'`): by night a flat warm room with curtains and now and then a plant, a lamp or a cat; by day deep cool glass with two slanted bands of sky.
+**Glass:** `b.add(g, 'matte', { bucket: 'glass', color: '#3d5a3a', data: [0, 1, 0, 190] })` bends what is behind it a little and tints it. Last number = how strongly the tint absorbs, 0–255; without `data` you get a light tint.
 
 ## Geometry (returns `Geo`, chain `.move .rot .scale .warp .bend .merge .paint .smooth`)
 
-`box(w,h,d,{bevel,wobble,taper,bow,skip,grain})` 44 tris · `beam(from,to,w,h)` · `log(len,r)` · `prism(poly,h,{top})` · `hexa(8 corners)` · `convex` · `extrude(outline,depth,{holes,bevel})` · `stone(w,h,d,{round,cuts})` loose stone 48 · `faceStone(w,h,d,{cut})` masonry seen from +Z 26–40 · `lathe(profile,seg,{shape,crease})` · `cyl ball ring` · `tube(points,r | t=>r)` · `rope(a,b,r,sag)` · `coil(R,r,turns,layers)` · `chain(a,b,{link,sag})` · `sweep(profile,path)` · `sheet(nu,nv,(u,v)=>[x,y,z],{thick,sway})` cloth, bent metal, leaves; `sway:(u,v)=>[dx,dy,dz,amount]` makes it blow in the wind · `catenary`.
-**Grain** runs along the long axis (`grain:'y'` to force). Outlines are counter-clockwise. Bevels catch the light, so never use raw `BoxGeometry`.
+`box(w,h,d,{bevel,wobble,taper,bow,skip,grain})` 12 tris, 44 when `bevel` is 0.055 or more: smaller bevels are drawn, not modelled · `beam(from,to,w,h)` · `log(len,r)` · `prism(poly,h,{top})` · `hexa(8 corners)` · `convex` · `extrude(outline,depth,{holes,bevel})` · `stone(w,h,d,{round,cuts})` loose stone 48 · `cobble(w,h,d,rng)` top only 16 · `faceStone(w,h,d,{cut})` masonry seen from +Z 10–22 · `lathe(profile,seg,{shape,crease})` · `cyl ball ring` · `tube(points,r | t=>r)` · `rope(a,b,r,sag)` · `coil(R,r,turns,layers)` · `chain(a,b,{link,sag})` · `sweep(profile,path)` · `sheet(nu,nv,(u,v)=>[x,y,z],{thick,sway})` cloth, bent metal, leaves; `sway:(u,v)=>[dx,dy,dz,amount]` makes it blow in the wind · `catenary`.
+**Grain** runs along the long axis (`grain:'y'` to force). Outlines are counter-clockwise. Leave out faces nobody can see (`skip`). Never use raw `BoxGeometry`: it has no edge strokes.
 
 ## Buildings
 
@@ -72,17 +92,17 @@ Every function: `(b, opts)`, opts take `at` and `rot`. Origins are in the commen
 
 | Function | Notes (tris) |
 |---|---|
-| `house(b,{w,d,h,kind,color,trim,roof,front,back,left,right,foundation,footing,stilts,upper,chimney,dormers,window,door,corner,ridge,lights})` | whole house (16–33k). `ridge:'z'` = gable to the front. `upper:{kind,h,jut}` second floor. `stilts:{h,depth:(x,z)=>y,water}`. Anchors `door`, `smoke` |
+| `house(b,{w,d,h,kind,color,trim,roof,front,back,left,right,foundation,footing,stilts,upper,chimney,dormers,window,door,corner,ridge,lights})` | whole house (3–9k). `ridge:'z'` = gable to the front. `upper:{kind,h,jut}` second floor. `stilts:{h,depth:(x,z)=>y,water}`. Anchors `door`, `smoke` |
 | `storey(b,{w,d,h,kind,front…})` | four walls only: stack them for towers and odd plans |
-| `wall(b,{w,h,kind,gable,openings,thick,size,wear,both})` | kinds: `plank clap log timber plaster stone brick ashlar` (30–2.4k per 5 m) |
-| `window(b,{w,h,panes,frame,arch,round,shutters,ajar,flowers,lit,glow,style,light,surround,proud})` | 360. Curtained, warm and slightly flickering at night. `style:'shop'\|'church'`. `proud:true` when the wall has no opening behind it |
-| `door(b,{w,h,style,color,arch,glass,open,step})` | `plank panel double dutch`, 640. `open: 1.2` shows a lit room |
-| `gableRoof(b,{w,d,rise,cover,overEave,overGable,sag,curve,lift,barge,ridge,finial,snow,wear,color,accent})` | origin at wall top, ridge along X. Covers: `shingle slate scale tile barrel thatch turf plank metal` (3–16k for 5×4). `curve:.35` bell-cast, `.7` with `lift:.5` East Asian. `finial:'dragon'\|'cross'\|'spear'\|'ball'`. `snow: 0..1` = thick blanket with icicles |
+| `wall(b,{w,h,kind,gable,openings,thick,size,wear,both})` | kinds: `plank clap log timber plaster stone brick ashlar` (60–950 per 5 m) |
+| `window(b,{w,h,panes,frame,arch,round,shutters,ajar,flowers,lit,glow,style,light,surround,proud})` | 180. Curtained, warm and slightly flickering at night. `style:'shop'\|'church'`. `proud:true` when the wall has no opening behind it |
+| `door(b,{w,h,style,color,arch,glass,open,step})` | `plank panel double dutch`, 250. `open: 1.2` shows a lit room |
+| `gableRoof(b,{w,d,rise,cover,overEave,overGable,sag,curve,lift,barge,ridge,finial,snow,wear,color,accent})` | origin at wall top, ridge along X. Covers: `shingle slate scale tile barrel thatch turf plank metal` (1–4k for 5×4). Pieces are drawn a quarter larger than `tileW`/`tileL`, thatch comes in soft layers. `curve:.35` bell-cast, `.7` with `lift:.5` East Asian. `finial:'dragon'\|'cross'\|'spear'\|'ball'`. `snow: 0..1` = thick blanket with icicles |
 | `hipRoof(b,{…,ridgeLen,cut})` | four slopes; `cut` leaves a flat top for stacked pagoda or stave tiers |
 | `coneRoof(b,{r,h,flare,sides,profile,cover,finial})` | spires, onion domes (`profile:[[r,y]…]`), anchor `vane` |
 | `leanRoof(b,{w,d,drop,cover})` | sheds, porches |
-| `tower(b,{r,h,taper,kind,windows:[{a,y}],door,roof,battlements,band})` | curved courses of single stones (15–17k), anchor `top` |
-| `chimney dormer porch balcony` | `porch(b,{w,d,y,top,cover,rail})` 4.4k, origin on the wall at ground level |
+| `tower(b,{r,h,taper,kind,windows:[{a,y}],door,roof,battlements,band})` | curved courses of single stones (4–6k), anchor `top` |
+| `chimney dormer porch balcony` | `porch(b,{w,d,y,top,cover,rail})` 1.1k, origin on the wall at ground level |
 | `roofLine(roofOpts)` | `(x)=>y` under the roof, for `wall({ topLine })` below curved roofs |
 | `lay(b, slope, {cover})` | cover any surface `P(u,v)`; `snowOn` likewise |
 
@@ -90,12 +110,12 @@ Every function: `(b, opts)`, opts take `at` and `rot`. Origins are in the commen
 
 | Function | Notes |
 |---|---|
-| `fence(b, [[x,z]…], {kind,h,color,ground,wear})` | `picket rail plank wattle skigard rope iron`, 150–860 per metre |
+| `fence(b, [[x,z]…], {kind,h,color,ground,wear})` | `picket rail plank wattle skigard rope iron`, 40–250 per metre |
 | `gate railing(b,from,to,{kind}) stairs(b,{rise,w,kind,rail}) ladder` | stairs climb toward −Z |
-| `deck(b,{w,d}) stilts(b,{w,d,depth,waterline}) pile` | top at y=0; piles go dark, weedy and barnacled below the waterline |
+| `deck(b,{w,d}) stilts(b,{w,d,depth,waterline}) pile` | top at y=0; piles go dark and weedy below the waterline |
 | `jetty(b,{len,w,depth,water,rail,lantern,ladder,clutter})` | from the origin toward +Z, deck at y=0. Anchor `moor` |
 | `plankBridge(b,{len,w,rise,rail,color})` · `stoneBridge(b,{len,w,rise,drop,arches})` · `ropeBridge(b,{len,sag})` | along X, centred, deck ends at y=0. **Walkable height:** `bridgeY(x,len,rise)` (rope: −sag·(1−(2x/len)²)) in `def.height` |
-| `cobbles(b, pts, {w,size,edge,ground})` | single stones; ~1.1k per metre at 2.6 m width, so use it for squares and approaches, not every road |
+| `cobbles(b, pts, {w,size,edge,ground})` | single stones, drawn a third larger than `size`; ~230 triangles per metre at 2.6 m width |
 | `stoneWall(b, pts, {h,t,cap,ruin,ground})` | dry stone; `ruin:.8` collapses parts |
 | `pillar(b,{h,r,kind,broken,surface})` | `fluted round square`, `broken:0..1` drops rubble |
 | `lantern(b,{kind,h,color,glow,light,swing})` | `hang wall post street paper stone candle`. `light:0` = glows without an engine light |
@@ -104,7 +124,7 @@ Every function: `(b, opts)`, opts take `at` and `rot`. Origins are in the commen
 ## Props
 
 `barrel{open,fill,lying}` · `crate{open,fill}` · `sack{open}` · `bucket{kind}` · `pot{kind,surface,plant}` · `shrub{r,blossom}` · `cabbage bottle fish` · `firewood{w,h,roof}` · `choppingBlock axe tool{kind}` (`spade rake broom fork oar pick`) · `wheel cart{load,canopy}` · `haystack{pole}` · `well{cover}` · `bench{kind,back}` `table{cloth,round}` `stool` · `awning{w,d}` `stall{goods,color}` · `sign{kind,icon}` (`wall post board arrow`; `fish mug anchor star key bread boot moon arrow`) `icon` · `bell{kind,ring}` · `anchor{chain}` · `net{from,to | heap}` `trap` · `rowboat{len,color,stripe,oars,upturned}` · `laundry(b,from,to)` · `flag{kind,pattern,icon}` (`rect pennant swallow banner`) · `vane{kind}` · `statue{kind}` (`toad cat bear obelisk ball`) · `clutter{kind}` (`quay farm market`).
-Most are 150–1500 tris; `well stall rowboat clutter` 6–7k.
+Most are 80–1000 tris; `well stall rowboat clutter` 1.5–2.5k.
 
 ## Living things
 
@@ -121,8 +141,9 @@ All need `built.update(dt, t, night)` every frame. Coordinates are batch-local; 
 
 ## Rules of thumb
 
-- Budget a diorama at 300–600k triangles from this kit; spend it near the path and on two or three landmarks.
+- Budget a diorama at 60–200k triangles from this kit; spend it near the path and on two or three landmarks.
 - Sizes: hero 1.6 tall, door 1.95, road 3 wide, cottage 4–6 wide.
 - Kit lights are cheap logical lights (the engine picks the most important ones): put `priority` 1.5 on the landmark's.
 - Overlap parts by a centimetre or two instead of letting faces coincide (coplanar faces flicker).
-- Prefer muted colours with one saturated accent; tints are multiplied into detailed textures and read stronger than the hex value.
+- Clear mid tones with one saturated accent. Nearly black or very dull colours turn to mud in the shade.
+- Few and big beats many and small: anything thinner than about 0.02 becomes a crawling line under the ink. Make it thicker or leave it out.
