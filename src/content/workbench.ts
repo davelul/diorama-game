@@ -15,7 +15,7 @@ const P = (id: string, group: PerkDef['group'], scope: PerkDef['scope'], cost: n
   const p = (s: string): string => s.replace(/\{(\w+)%\}/g, (_, k: string) => `${Math.round(Math.abs(v[k]) * 100)} %`); const vars: Record<string, L> = {}; for (const k in v) vars[k] = num(v[k], 2);
   return { id, group, scope, cost, icon, name, v, requires, not, desc: fill({ en: p(desc.en), no: p(desc.no) }, vars) };
 };
-const M = { t: 0.15, rate: 0.22 };
+const M = { t: 0.2, rate: 0.3 };
 const LIST: PerkDef[] = [
   P('yew1', 'bow', 'hero', 2, 'bow', l('Better Yew', 'Bedre barlind'), l('Bows do {dmg%} more damage.', 'Buer gjør {dmg%} mer skade.'), { dmg: 0.1 }),
   P('yew2', 'bow', 'hero', 5, 'bow', l('Best Yew', 'Den beste barlinda'), l('Another {dmg%} on top.', '{dmg%} til på toppen.'), { dmg: 0.12 }, 'yew1'),

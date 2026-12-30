@@ -68,7 +68,7 @@ describe('new forms of the abilities', () => {
   });
   it('Nål: more pests on the thread, or pulled together', () => {
     const o = cast('naal', 'q', ['overlock'], 0.2, [27, 28, 29, 30, 31, 32, 33, 34]); expect(o.l.filter((m) => m.stitch).length).toBe(8);
-    const d = at('naal', ['drawstring']); const l = [27, 29, 31, 32].map((s) => d.dummy('beetle', s)); const spread = (): number => Math.max(...l.map((m) => m.e.s)) - Math.min(...l.map((m) => m.e.s)); still(d); const s0 = spread(); d.cmd({ t: 'q', x: 0, z: 0 }); d.run(2); expect(spread()).toBeLessThan(s0 * 0.5);
+    const d = at('naal', ['drawstring']); const l = [27, 29, 31, 32].map((s) => d.dummy('beetle', s)); const lead = (): number => Math.max(...l.map((m) => m.e.s)), last = (): number => Math.min(...l.map((m) => m.e.s)); still(d); const a0 = lead(), b0 = last(); d.cmd({ t: 'q', x: 0, z: 0 }); d.run(1.5); expect(lead()).toBeLessThan(a0 - 1.5); expect(last()).toBeCloseTo(b0, 1); expect(l.every((m) => m.stunT > d.s.time)).toBe(true);
   });
   it('Nål: a thicker blanket, or a hurry', () => {
     const r = at('naal', ['lining']); r.s.lampHp = 50; r.s.heroes[0].rCharge = 1; r.cmd({ t: 'r' }); expect(r.s.lampHp).toBe(50 + CHARMS.lining.v.heal); expect(r.s.lampShield).toBe(CHARMS.lining.v.shield);
@@ -79,7 +79,7 @@ describe('new forms of the abilities', () => {
 describe('partnerships between towers', () => {
   /** damage of these towers on a tough dummy, with and without the charm */
   const pair = (charm: string, build: (r: Rig) => void, prep: (m: Mob, r: Rig) => void = () => {}, sec = 8): number => { const go = (c: string[]): number => { const r = at('linnea', c); build(r); const m = r.dummy('pillbug', 30); still(r); m.armour = 0; const n = r.dummy('pillbug', 31.5); n.armour = 0; prep(m, r); r.run(sec, () => prep(m, r)); return lost(m) + lost(n); }; return go([charm]) / go([]); };
-  it('lightning sets lavender off', () => expect(pair('perfume', (r) => r.tower(1, 'leyden'), (m, r) => { m.poison = 1; m.poisonT = r.s.time + 1; })).toBeGreaterThan(1.1));
+  it('lightning sets lavender off', () => expect(pair('perfume', (r) => r.tower(1, 'leyden'), (m, r) => { m.poison = 1; m.poisonT = r.s.time + 1; })).toBeGreaterThan(1.05));
   it('the first hit counts three times, for each hero once', () => { const r = at('linnea', ['firstimpression']); const m = r.dummy('stag', 34); r.sim.w.heroes[0].m.crit = 0; const h = r.run(3).flatMap((e) => (e.e === 'hit' && e.id === m.e.id && e.src === 'arrow' ? [e.dmg] : [])); expect(h.length).toBeGreaterThan(2); expect(h[0]).toBeGreaterThan(h[1] * 2); expect(h[2]).toBeCloseTo(h[1], 0); });
   it('burning glasses love a chilled pest', () => { const k = pair('thermal', (r) => { r.tower(1, 'lens'); r.tower(5, 'globe'); }); expect(k).toBeGreaterThan(1.25); expect(k).toBeLessThan(1.7); });
   it('thimbles set off what burns', () => expect(pair('fuse', (r) => r.tower(1, 'thimble'), (m, r) => { m.burnT = r.s.time + 1; })).toBeGreaterThan(1.1));

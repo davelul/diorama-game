@@ -64,7 +64,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     id: 'lens', name: l('Burning Glass', 'Brennglass'), object: l("A reading glass, borrowed from the conservator's desk", 'Et leseglass, lånt fra konservatorens pult'), role: l('Beam', 'Stråle'),
     desc: l('A beam that grows hotter the longer it holds still. Loves sunshine, sulks at night, unless it stands in the light of an improved Lamp.', 'En stråle som blir varmere jo lenger den holder. Elsker sol, furter om natta, med mindre den står i lyset fra en forbedret Lampe.'),
     air: true, ground: true, plot: 'std', unlock: 4,
-    levels: [{ cost: 105, range: 9.5, dps: 16, count: 1 }, { cost: 85, range: 10, dps: 26, count: 1 }, { cost: 140, range: 10.5, dps: 42, count: 1 }],
+    levels: [{ cost: 105, range: 9.5, dps: 16, count: 1 }, { cost: 85, range: 10, dps: 28, count: 1 }, { cost: 140, range: 10.5, dps: 48, count: 1 }],
     a: { cost: 220, range: 11, dps: 40, count: 3, name: l('Prism', 'Prisme'), desc: l('Splits the light. Three beams, three problems fewer.', 'Deler lyset. Tre stråler, tre problemer mindre.') },
     b: { cost: 220, range: 12, dps: 104, count: 1, radius: 1.1, name: l('Sun Mirror', 'Solspeil'), desc: l('One broad beam, swept slowly back and forth along the road.', 'Én bred stråle som sveiper langsomt fram og tilbake over veien.') },
   },
