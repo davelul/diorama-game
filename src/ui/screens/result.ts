@@ -2,9 +2,9 @@ import { HERO_IDS, type EnemyId, type GameState, type LevelId } from '@/sim/type
 import type { L } from '@/core/i18n';
 import type { LevelDef } from '@/levels/types';
 import { ACHIEVEMENTS, CABINET, DIFFICULTIES, ENEMIES, HEROES, TOWERS, applyRun, summarise, unlockedLevels, type RunGains } from '@/content';
-import { h, mmss, t } from '../dom';
+import { el, h, mmss, t } from '../dom';
 import { S } from '../strings';
-import { icon, towerIcon } from '../icons';
+import { icon, playerSign, towerIcon } from '../icons';
 import { thingIcon } from '../icons-things';
 import { pestArt } from '../pests-art';
 import { hasPreview, levelColours, levelEmblem, levelInfo, previewUrl, tint } from '../levels-info';
@@ -31,7 +31,7 @@ export class ResultScreen extends Screen {
     const stat = (l: string, v: string | number): HTMLElement => h('div', null, h('dt', null, l), h('dd.num', null, v)); const fmt = (n: number): string => Math.round(n).toLocaleString('nb-NO').replace(/\s/g, '\u202f');
     const bite = (Object.entries(s.stats.lampBy ?? {}) as [EnemyId, number][]).sort((a, b) => b[1] - a[1])[0]?.[0]; const tips = this.tips(bite);
     const title = endless ? t(R.endlessOver, { n: s.wave }) : t(this.won ? R.victory : R.defeat); const sub = this.won ? t(s.stars === 3 && !s.stats.lampDmg ? R.untouched : R.notes[Math.max(0, 3 - s.stars)] ?? R.notes[2]) : endless ? '' : t(bite ? R.defeatBy : R.defeatSub, { n: s.wave, m: s.waves, name: bite ? t(ENEMIES[bite].plural) : '' });
-    const news: [string, string][] = [...g.levels.map((id) => [levelEmblem(id), t(R.newLevel, { name: t(levelInfo(id).name) })] as [string, string]), ...g.towers.map((x) => [towerIcon(x), t(R.newTower, { name: t(TOWERS[x].name) })] as [string, string]), ...g.heroes.map((x) => [heroPic(x, HERO_IDS.indexOf(x)), t(R.newHero, { name: t(HEROES[x].name) })] as [string, string]), ...(g.endless ? [[icon('infinity'), t(R.newEndless)] as [string, string]] : []), ...g.pinned.map((x) => [pestArt(x), t(R.newPin, { name: t(ENEMIES[x].name) })] as [string, string]), ...g.achievements.map((id) => { const a = ACHIEVEMENTS.find((q) => q.id === id)!; return [thingIcon(a.icon), `${t(a.name)}. ${t(a.desc)}`] as [string, string]; })];
+    const news: [string, string][] = [...g.levels.map((id) => [levelEmblem(id), t(R.newLevel, { name: t(levelInfo(id).name) })] as [string, string]), ...g.towers.map((x) => [towerIcon(x), t(R.newTower, { name: t(TOWERS[x].name) })] as [string, string]), ...g.heroes.map((x) => [heroPic(x), t(R.newHero, { name: t(HEROES[x].name) })] as [string, string]), ...(g.endless ? [[icon('infinity'), t(R.newEndless)] as [string, string]] : []), ...g.pinned.map((x) => [pestArt(x), t(R.newPin, { name: t(ENEMIES[x].name) })] as [string, string]), ...g.achievements.map((id) => { const a = ACHIEVEMENTS.find((q) => q.id === id)!; return [thingIcon(a.icon), `${t(a.name)}. ${t(a.desc)}`] as [string, string]; })];
     const next = CABINET[CABINET.indexOf(def.id) + 1]; const canNext = this.won && !!next && unlockedLevels(this.ui.store.profile).includes(next) && !!this.o.onNext && s.mode === 'campaign';
     const guest = online && !isHost;
     const btns = guest ? [h('p.waith', null, t(R.waitHost)), button(t(S.lobby.leave), { back: true, on: () => this.go(this.o.onCabinet) })] : [
@@ -45,7 +45,7 @@ export class ResultScreen extends Screen {
       h('header.rhead', null, h('p.rwhere', null, h('b', null, t(def.name)), h('span', null, `${t(DIFFICULTIES[s.difficulty].name)}${s.mode === 'daily' ? ` · ${t(S.menu.daily)}` : ''}`)), h('h1', null, title), sub ? h('p.rnote.latin', null, sub) : null),
       s.mode === 'campaign' && this.won ? h('div.rstars', { role: 'img', 'aria-label': t(S.common.starsN, { n: s.stars }) }, [0, 1, 2].map((i) => h('span', { class: i < s.stars ? 'got' : '', style: { '--i': i, '--rot': `${[-9, 4, 11][i]}deg` }, html: `<svg viewBox="0 0 48 48"><path class="bk" d="${STAR}"/><path class="st" d="${STAR}"/>${i < s.stars ? `<path class="sh" d="M24 34.200 36.200 40.700 33.600 27.700 43 18.700 29.600 17.100 24 5Z"/>` : ''}</svg>` }))) : null,
       h('dl.rstats', null, endless ? stat(t(R.survived), t(S.common.waveN, { n: s.wave })) : null, h('div.main', null, h('dt', null, t(R.score)), h('dd.num', null, fmt(s.score), g.record ? h('em.rec', null, t(R.record)) : null)), stat(t(R.time), mmss(s.stats.time)), stat(t(R.kills), fmt(s.stats.kills)), stat(t(R.built), s.stats.built)),
-      people.length > 1 ? h('ul.rteam', { 'aria-label': t(R.team) }, people.map((x) => h('li', { style: { '--pc': `var(--p${x.color})` } }, h('span.mc', { html: heroPic(x.hero, x.color) }), h('b', null, x.name || t(HEROES[x.hero].name)), h('span', null, `${fmt(x.kills)} ${t(R.kills).toLowerCase()} · ${fmt(x.damage)} ${t(R.damage).toLowerCase()}${x.freed ? ` · ${t(R.freed).toLowerCase()} ${x.freed}` : ''}`)))) : null,
+      people.length > 1 ? h('ul.rteam', { 'aria-label': t(R.team) }, people.map((x) => h('li', { style: { '--pc': `var(--p${x.color})` } }, h('span.mc', { html: heroPic(x.hero) }), h('b', null, el(playerSign(x.color)), x.name || t(HEROES[x.hero].name)), h('span', null, `${fmt(x.kills)} ${t(R.kills).toLowerCase()} · ${fmt(x.damage)} ${t(R.damage).toLowerCase()}${x.freed ? ` · ${t(R.freed).toLowerCase()} ${x.freed}` : ''}`)))) : null,
       !this.won && !endless ? h('p.rtip', null, h('b', null, `${t(R.tip)}: `), t(tips[(Math.abs(s.seed) + s.stats.kills) % tips.length])) : null),
       news.length ? h('aside.gains', null, h('h2', null, t(R.unlocked)), h('ul', null, news.slice(0, 6).map(([ic, x], i) => h('li', { style: { '--i': i } }, h('span', { html: ic }), h('p', null, x))))) : null),
       h('div.foot', null, btns, share));

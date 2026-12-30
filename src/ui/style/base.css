@@ -135,3 +135,4 @@
 @keyframes v-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .v-calm .v-ui *, .v-calm .v-ui *::before, .v-calm .v-ui *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 @media (forced-colors: active) { .btn, .seg button { border: 1px solid; } }
+.sign { width: .8125em; height: .8125em; margin-right: .3125em; vertical-align: -.0625em; fill: var(--pc); stroke: var(--paper); stroke-width: 3; paint-order: stroke; overflow: visible; }

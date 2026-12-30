@@ -17,7 +17,7 @@ Every frame, **before** reading input: `ui.update(dt)` (polls pads, edge-trigger
 `Settings`: `quality('auto'|low|medium|high|ultra) master music sfx ambience damageNumbers shake rumble calm uiScale pour clickMove invertCam hints cutin showFps binds`.
 `ui.calm` = reduced motion is on (setting or OS): also use it for camera shake.
 
-Portraits: `setPainter((heroId, 'face'|'q'|'r', color) => canvas)` from `@/ui/pictures`. Screens draw the ink icon at once and the painted picture takes its place; it is asked for one at a time, when the page is idle. Without a painter the ink drawings stay.
+Portraits (`@/ui/pictures`): screens draw the ink icon at once and the painted picture takes its place. Heroes are files in `public/heroes` (`node tools/hero-pics.mjs` draws them anew); pests are drawn when first needed by `setPainter({ hero(id, kind), pest(id) })`, one at a time while the page is idle, a run's bosses behind the loading page.
 
 ## The look
 Paper white, deep ink blue, one lamp yellow, one coral, and two colours per diorama (`tint(levelId)` sets `--lv --lv-2`). Slanted panels (`--slant`), brush ends, halftone (`--ht`) and speed lines (`--sl`, `--sh`) in small doses. Dela Gothic One for headings and numbers, Zen Antique for labels and Latin, Nunito Sans for reading.

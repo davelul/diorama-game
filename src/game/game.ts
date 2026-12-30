@@ -48,7 +48,7 @@ export class Game {
       ...{ onReload: () => { void newestRelease(5000).then((n) => refresh(n, true)); } },
     });
     setPainter({
-      hero: async (id, kind, color) => { const m = await import('@/view/figures/picture'); return m.heroPicture(engine.renderer, id, { ...m.PICTURES[id][kind], color }); },
+      hero: async (id, kind) => { const m = await import('@/view/figures/picture'); return m.heroPicture(engine.renderer, id, m.PICTURES[id][kind]); },
       pest: async (id) => (await import('@/view/pests/picture')).pestPicture(engine.renderer, id, { size: 320 }),
     });
     this.ui.onSound = (id) => audio.ui(id);

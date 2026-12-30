@@ -1,7 +1,7 @@
 import { DIFFICULTIES, HEROES } from '@/content';
 import { el, h, replay, setText, setVar, t } from '../dom';
 import { S } from '../strings';
-import { icon, towerIcon } from '../icons';
+import { icon, playerSign, towerIcon } from '../icons';
 import { heroPic } from '../pictures';
 import { hasPreview, levelColours, levelEmblem, levelInfo, previewUrl } from '../levels-info';
 import { LOBBY_CODE_LENGTH, codeIn, type LobbyError, type LobbyPlayer } from '../lobby-api';
@@ -46,7 +46,7 @@ export class LobbyScreen extends Screen {
   private me(big = false): HTMLElement {
     const L = S.lobby, st = this.ui.store, d = st.data;
     const name = h<HTMLInputElement>('input.field', { type: 'text', maxlength: 14, value: d.name, placeholder: t(L.namePh), autocomplete: 'nickname', 'data-k': 'name', 'data-auto': !d.name || undefined, on: { input: () => { st.update((x) => { x.name = name.value.trim(); }); if (d.name) this.root.querySelector('.me')?.classList.remove('missing'); }, keydown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === 'Escape') { name.blur(); if (e.key === 'Enter' && this.typed.length === LOBBY_CODE_LENGTH) this.join(); } } } });
-    return h('div.me', { class: big ? 'big' : '' }, h('button.mc', { 'data-k': 'fig', 'aria-label': t(S.cabinet.changeHero), title: t(S.cabinet.changeHero), style: { '--pc': `var(--p${d.color})` }, html: heroPic(d.hero, d.color), on: { click: () => this.f.pickHero() } }), h('label', null, h('span', null, t(L.name)), name, h('small', null, h('span.keep', null, t(L.nameKept)), h('span.miss', null, t(L.nameFirst)))));
+    return h('div.me', { class: big ? 'big' : '' }, h('button.mc', { 'data-k': 'fig', 'aria-label': t(S.cabinet.changeHero), title: t(S.cabinet.changeHero), style: { '--pc': `var(--p${d.color})` }, html: heroPic(d.hero), on: { click: () => this.f.pickHero() } }), h('label', null, h('span', null, t(L.name)), name, h('small', null, h('span.keep', null, t(L.nameKept)), h('span.miss', null, t(L.nameFirst)))));
   }
   private door(): void {
     const L = S.lobby; const tiles = h('span.tiles', { 'aria-hidden': 'true' }); const go = button(t(L.join), { kind: 'brass', on: () => this.join() }); go.dataset.k = 'join';
@@ -84,7 +84,7 @@ export class LobbyScreen extends Screen {
     const L = S.lobby, s = this.api!.state, i = levelInfo(s.levelId), me = s.players.find((p) => p.id === s.selfId), host = s.players.find((p) => p.isHost); const others = s.players.filter((p) => !p.isHost && !p.away), late = others.filter((p) => !p.ready);
     const seat = (n: number): HTMLElement => {
       const p = s.players[n]; if (!p) return h('li.seat.free', null, h('span.mc', { html: icon('person') }), h('div.who', null, h('b', null, t(L.empty)))); const self = p.id === s.selfId, ok = p.ready || p.isHost;
-      return h('li.seat', { style: { '--pc': `var(--p${p.color})`, '--load': p.progress ?? 0 }, class: `${ok ? 'ready' : ''} ${ok && !this.stamped.has(p.id) ? 'fresh' : ''} ${p.away ? 'away' : ''} ${s.starting ? 'loading' : ''}` }, h('span.mc', { html: heroPic(p.hero, p.color) }), h('div.who', null, h('b', null, p.name, self ? h('em', null, ` (${t(S.common.you).toLowerCase()})`) : null), h('small', { 'data-p': p.id }, this.about(p))),
+      return h('li.seat', { style: { '--pc': `var(--p${p.color})`, '--load': p.progress ?? 0 }, class: `${ok ? 'ready' : ''} ${ok && !this.stamped.has(p.id) ? 'fresh' : ''} ${p.away ? 'away' : ''} ${s.starting ? 'loading' : ''}` }, h('span.mc', { html: heroPic(p.hero) }), h('div.who', null, h('b', null, el(playerSign(p.color)), p.name, self ? h('em', null, ` (${t(S.common.you).toLowerCase()})`) : null), h('small', { 'data-p': p.id }, this.about(p))),
         self ? ((): HTMLElement => { const b = button(null, { icon: 'person', title: t(S.cabinet.changeHero), size: 'small', on: () => this.ui.open(new HeroScreen(this.f)) }); b.dataset.k = 'fig'; return b; })() : s.isHost ? button(null, { icon: 'close', title: `${t(L.kick)}: ${p.name}`, size: 'small', on: () => this.api!.kick(p.id) }) : null, h('span.stamp', { 'aria-label': ok ? t(L.ready) : t(L.notReady), html: icon('check') }));
     };
     const [a, b] = levelColours(s.levelId), pic = h('div.bigpic', { style: { '--lv': a, '--lv-2': b } }, h('span.em', { html: levelEmblem(s.levelId) }), h('i.dots'), h('div.bt', null, h('small.latin', null, `${t(DIFFICULTIES[s.difficulty].name)} · ${t(s.mode === 'endless' ? S.cabinet.endless : S.cabinet.campaign, { n: i.waves })}`), h('h2', null, t(i.name)))); void hasPreview(s.levelId).then((ok) => { if (ok) { pic.style.setProperty('--pic', `url("${previewUrl(s.levelId)}")`); pic.classList.add('photo'); } });

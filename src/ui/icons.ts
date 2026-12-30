@@ -137,11 +137,11 @@ const BRANCHES: Record<string, string> = {
   'pins:b': b('M14 4h20v30c0 4-4 4-4 8H18c0-4-4-4-4-8Z') + p('M14 11h20') + s('M20 24c-6-5-7-1-2 1-2 3 1 4 2 1 1 3 4 2 2-1 5-2 4-6-2-1ZM28 33c-6-5-7-1-2 1-2 3 1 4 2 1 1 3 4 2 2-1 5-2 4-6-2-1Z') + k('M31 14v13M17 32v4'),
 };
 const HEROES: Record<HeroId, string> = {
-  // cameo busts, facing right
-  linnea: b('M9 43c0-7 4-10 9-12-6-6-8-20 6-26 9 3 14 11 13 19-1 4-3 5-4 8 4 2 7 5 7 11Z') + b('M24 11c-5 4-6 13-1 18 3 2 7 2 9 1 1-2 2-4 2-6l2.500-1L34 18c0-4-4-7-10-7Z') + c(30, 19, 1.5, 's') + p('M30 26h3') + k('M20 9c-5 5-6 14-2 20M15 36c5 3 14 3 19 0M13 40c7 3 16 3 23 0'),
-  tinn: b('M15 21v6c0 5 4 8 9 8s8-3 8-7l2.500-1L32 23v-2Z') + b('M14 21V6c4-3 14-3 18 0v15Z') + p('M12 21h25') + c(28, 25.500, 1.5, 's') + b('M7 43c0-6 5-9 12-9.500l4 4 5-4C35 34 40 37 40 43Z') + p('M24 37.500V43') + c(23, 13, 2.8, 's') + k('M29 8v11M15 40h5M28 40h6') + p('M26 30.500c1.500.800 3.500.500 5-.500'),
-  flint: b('M23 3c3 4 11 6 12 14 .700 6-2 11-4 13-5 3-13 1-15-4C13 20 14 9 23 3Z') + c(28.5, 19, 1.5, 's') + p('M27 25.500c2 .800 3.500.300 5-.500') + b('M20 31h9v5c5 0 8 3 9 7H11c1-4 4-7 9-7Z') + k('M19 12c-2 3-2.500 7-1.500 11M23 8c-1 2-1.500 3-1.500 5'),
-  naal: o(17, 8, 5) + b('M16 13c-5 4-5 12-1 17 4 3 11 4 14 1l1.500-5 2.500-1-3-6c0-5-7-10-14-6Z') + c(26, 21, 1.5, 's') + p('M25 28c1.500.600 3 .400 4-.400') + b('M9 43c1-7 5-10 10-11l8 1c5 1 9 4 10 10Z') + p('M41 4 30 17M41 4c5 7-5 9-3 16') + k('M14 17c5-3 10-3 14 1M14 38c6 3 13 3 19 0'),
+  // cameo busts, facing right: what one knows them by is the hood, the shako, the flame and the pin cushion
+  linnea: b('M8 43c0-7 3-10 8-12C9 25 6 17 5 6c6 1 11-2 18-1 10 1 15 8 15 17-1 5-3 6-4 9 4 2 8 5 8 12Z') + b('M26 12c-7 1-9 8-7 14 1 5 5 7 10 7 4 0 6-4 6-10 0-7-3-12-9-11Z') + b('M26 11c6-1 10 3 10 10-2-1-3-3-4-5-2 3-6 4-9 3-1 2-2 4-3 5-2-6 0-12 6-13Z') + b('M18 33c3 1 4 3 3 6l-3 5-4-2c0-4 1-7 4-9Z') + c(30.5, 23.5, 1.7, 's') + k('M29 29.500c1 .600 2 .500 3-.200'),
+  tinn: b('M15 20v9c0 5 4 8 9 8s9-3 9-8l2-1-2-4v-4Z') + b('M14 20h13c-1 4-4 6-8 6 1 3 0 6-2 8-3-3-4-9-3-14Z') + b('M13 20V5c5-3 16-3 21 0v15Z') + b('M11 20c7-2 18-2 27 1l-1 3c-7-2-17-3-26-1Z') + b('M7 44c0-5 5-8 11-8l6 3 5-3c7 0 12 3 12 8Z') + c(25, 12, 3, 's') + c(29.5, 28, 1.7, 's') + k('M27 33c1.500 .600 3 .400 4-.300'),
+  flint: b('M24 3c1 4 4 5 7 5l5-5c0 5 1 8 4 10h5c-3 3-4 6-4 10l3 4c-4 0-6 2-8 4H14c-2-3-5-4-10-3 3-2 4-5 3-8l-5-3c4 1 7 0 8-3L7 7c5 2 8 2 10 0 3-1 5-2 7-4Z') + b('M16 20c3-4 12-6 18-2 3 5 2 13-2 17-4 3-10 3-13-1-3-3-5-9-3-14Z') + b('M13 24c0-7 7-12 14-11 5 0 8 3 9 9l-4-3-2 4-4-4-3 5-3-3-3 6Z') + b('M9 44c1-6 6-9 12-9h8c6 0 10 3 11 9Z') + c(30.5, 26.5, 1.7, 's') + k('M27 31.500c2 .800 3.500 .300 5-.700'),
+  naal: o(20, 6.5, 4.5) + b('M24 9c10 0 15 6 15 14l1 15-6 3c-7-3-14-3-20 0l-5-3 1-15c0-9 5-14 14-14Z') + b('M19 20h15c2 6 1 12-3 15-4 2-8 1-10-2-2-4-3-8-2-13Z') + b('M16 23c-1-7 4-11 9-11 7 0 10 4 10 11Z') + b('M10 45c1-6 6-8 12-9h7c6 1 9 3 10 9Z') + c(30, 26.5, 1.7, 's') + k('M28 31.500c1 .500 2 .300 3-.300M21 2l2-2'),
 };
 export const ABILITY_ICON: Record<HeroId, { q: UiIcon; r: UiIcon }> = { linnea: { q: 'arrowrain', r: 'hunt' }, tinn: { q: 'punchbolt', r: 'holdline' }, flint: { q: 'strike', r: 'bonfire' }, naal: { q: 'stitch', r: 'patchwork' } };
 
@@ -151,12 +151,14 @@ const TINT: Record<string, string> = {
   save: 'y', book: 'w', drawer: 'n', cabinet: 'n', trophy: 'y', wrench: 's', camera: 's|r', sound: 'b', mute: 's', sun: 'y', moon: 'y', home: 'r', flag: 'r', pin: 'r', warn: 'y', leaf: 'g', pad: 's', sting: 'y', thief: 'i|w', arrowrain: '|b', hunt: 'b', punchbolt: '|y', holdline: 'r', strike: 'y|r', bonfire: 'r|y', stitch: 's', patchwork: 'rb', bow: '|y', steady: '|r',
   watch: 'wnr', thimble: 'sr', globe: 'bn|w', lens: 'b|n', leyden: 'b|y', lavender: 'n|p', toybox: 'by', musicbox: 'n', moneybox: 'k', pins: 'ry|w',
   'watch:a': 'n|r', 'watch:b': 'r|y', 'thimble:a': 's', 'thimble:b': 's', 'globe:a': 'b', 'globe:b': 'b', 'lens:a': 'b', 'lens:b': 'y|w', 'leyden:a': 'b|y', 'leyden:b': 'y', 'lavender:a': 'p', 'lavender:b': 'p', 'toybox:a': 'ir', 'toybox:b': 'r|n', 'musicbox:a': 'kpk', 'musicbox:b': 'y', 'moneybox:a': 'w', 'moneybox:b': 'r', 'pins:a': '|g', 'pins:b': 'y',
-  linnea: 'ck', tinn: 'kcc|y', flint: 'yc', naal: 'nkc',
+  linnea: 'gkrr', tinn: 'ksiyc|yk', flint: 'rnyc', naal: 'rpkpc',
 };
 const tint = (inner: string, code: string): string => { const [a, z] = code.split('|'); let i = 0, j = 0; const any = inner.includes('class="f"'); return inner.replace(/class="([fs])"/g, (_, t: string) => (t === 'f' ? `class="f c${a[Math.min(i++, a.length - 1)] ?? 'w'}"` : z ? `class="s ${z[Math.min(j++, z.length - 1)]}"` : any ? 'class="s d"' : 'class="s"')); };
 /** every drawing passes through here; `code` as in TINT */
 const wrap = (inner: string, cls = '', code = 'w', vb = '0 0 48 48'): string => `<svg class="ico${inner.includes('class="f"') ? '' : ' ln'}${cls ? ' ' + cls : ''}" viewBox="${vb}" aria-hidden="true" focusable="false">${tint(inner, code)}</svg>`;
 export const icon = (n: UiIcon, cls = ''): string => wrap(UI[n], cls, TINT[n]);
+/** Every player has a shape besides the colour, the same as on the ground: circle, square, triangle, diamond. */
+export const playerSign = (color: number): string => `<svg class="sign" viewBox="0 0 24 24" aria-hidden="true">${['<circle cx="12" cy="12" r="8"/>', '<rect x="4.500" y="4.500" width="15" height="15" rx="2"/>', '<path d="M12 3.500 21 19.500H3Z"/>', '<path d="M12 2.500 21.500 12 12 21.500 2.500 12Z"/>'][color % 4]}</svg>`;
 export const towerIcon = (t: TowerId, branch: '' | 'a' | 'b' = '', cls = ''): string => { const key = branch && BRANCHES[`${t}:${branch}`] ? `${t}:${branch}` : t; return wrap(BRANCHES[key] ?? TOWERS[t], cls, TINT[key]); };
 export const heroIcon = (x: HeroId, cls = ''): string => wrap(HEROES[x], cls, TINT[x]);
 export const UI_ICONS = Object.keys(UI) as UiIcon[];

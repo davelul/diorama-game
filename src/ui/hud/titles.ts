@@ -18,7 +18,7 @@ export class Titles extends View {
   }
   get bossUp(): boolean { return this.bossT > 0; }
   cutin(hero: HeroId, color: number): void {
-    this.strip?.remove(); this.stripT = 0.62; const H = HEROES[hero]; this.strip = h('div.cutin', { 'aria-hidden': 'true', style: { '--pc': `var(--p${color})` } }, h('i.bg'), h('i.rays'), h('div.cutpic', { html: heroPic(hero, color, 'r') }), h('b.disp', null, t(H.r.name))); this.root.append(this.strip);
+    this.strip?.remove(); this.stripT = 0.62; const H = HEROES[hero]; this.strip = h('div.cutin', { 'aria-hidden': 'true', style: { '--pc': `var(--p${color})` } }, h('i.bg'), h('i.rays'), h('div.cutpic', { html: heroPic(hero, 'r') }), h('b.disp', null, t(H.r.name))); this.root.append(this.strip);
   }
   update(dt: number): void {
     if (this.strip && (this.stripT -= dt) <= 0) { this.strip.remove(); this.strip = null; }

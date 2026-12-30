@@ -50,7 +50,7 @@ export class PauseScreen extends Screen {
     const L = S.lobby, e = (this.err in S.errors ? this.err : 'unknown') as LobbyError, st = this.o.lobby?.state;
     if (this.busy) return h('aside.pside.pinv', { role: 'status' }, h('h2', null, t(L.inviteOpening)), h('i.dotsrun', null, h('i'), h('i'), h('i')), h('p', null, t(L.patience)));
     if (this.err) return h('aside.pside.pinv', { role: 'alert' }, h('h2', null, t(S.errors[e])), h('p', null, t(S.help[e])), st?.advice ? h('p', null, t(st.advice)) : null, button(t(L.retry), { kind: 'brass', on: () => void this.invite() }));
-    const code = this.code || st?.code || ''; return h('aside.pside.pinv.scroll', null, h('h2', null, t(L.invite)), h('p', null, t(L.inviteSub)), inviteCard(code), st ? h('ul.inhere', null, st.players.map((p) => h('li', { style: { '--pc': `var(--p${p.color})` } }, h('span.mc', { html: heroPic(p.hero, p.color) }), p.name))) : null, this.o.onInvite ? h('p.quiet', null, t(L.inviteWait)) : null);
+    const code = this.code || st?.code || ''; return h('aside.pside.pinv.scroll', null, h('h2', null, t(L.invite)), h('p', null, t(L.inviteSub)), inviteCard(code), st ? h('ul.inhere', null, st.players.map((p) => h('li', { style: { '--pc': `var(--p${p.color})` } }, h('span.mc', { html: heroPic(p.hero) }), p.name))) : null, this.o.onInvite ? h('p.quiet', null, t(L.inviteWait)) : null);
   }
   /** what you have: the Lamp, your figure, the charms and what they do together, the towers */
   private overview(): HTMLElement {

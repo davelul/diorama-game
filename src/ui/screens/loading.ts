@@ -3,14 +3,14 @@ import type { LevelDef } from '@/levels/types';
 import { h, setText, setVar, t } from '../dom';
 import { S } from '../strings';
 import { hasPreview, levelEmblem, levelInfo, previewUrl, tint } from '../levels-info';
-import { forgetPics, wantHero, wantPest } from '../pictures';
+import { wantHero, wantPest } from '../pictures';
 import { Screen } from './screen';
 import type { UI } from '../ui';
 
 /** A museum label and a brass rule that fills. */
 export class LoadingScreen extends Screen {
   private p = 0; private shown = 0; private bar!: HTMLElement; private step!: HTMLElement; private others!: HTMLElement;
-  constructor(ui: UI, private o: { levelId?: LevelId; def?: LevelDef }) { super(ui, 'loading'); const d = ui.store.data; forgetPics(); wantHero(d.hero, d.color, 'face'); wantHero(d.hero, d.color, 'r'); }
+  constructor(ui: UI, private o: { levelId?: LevelId; def?: LevelDef }) { super(ui, 'loading'); const d = ui.store.data; wantHero(d.hero, 'face'); wantHero(d.hero, 'r'); }
   protected build(): void {
     const id = this.o.def?.id ?? this.o.levelId; const i = id ? levelInfo(id) : null, d = this.o.def ?? i; this.root.setAttribute('aria-label', t(S.load.title));
     if (i) { tint(i.id); void hasPreview(i.id).then((ok) => { if (ok) { this.root.style.setProperty('--pic', `url("${previewUrl(i.id)}")`); this.root.classList.add('photo'); } }); }
