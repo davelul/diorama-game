@@ -45,6 +45,11 @@ export class GameView {
     for (const t of state.unlocked) { design(t, 1); await breathe(); } prewarmTowers(state.unlocked);   // the first of each kind is ready when play begins, the finer ones follow in quiet moments
     return new GameView(ctx, systems);
   }
+  /** Everything play can show is prepared now, behind the loading screen: no shader is made after this. */
+  async warm(state: GameState): Promise<void> {
+    this.update(state, 1, 0); const w = this.ctx.art.wetness; let wet = false; for (let d = 0; d <= 1; d += 0.05) wet ||= (typeof w === 'function' ? w(d) : w ?? 0) > 0.02;
+    await this.ctx.engine.warmup({ extra: this.systems.flatMap((s) => s.warm?.() ?? []), wet });
+  }
   events(ev: SimEvent[]): void { for (const e of ev) for (const s of this.systems) s.onEvent?.(e, this.ctx); }
   update(state: GameState, alpha: number, dt: number): void {
     const c = this.ctx; c.state = state; c.alpha = alpha; c.dt = dt; c.now = state.time - (1 - alpha) / 30;

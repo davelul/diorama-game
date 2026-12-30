@@ -84,6 +84,7 @@ export function createTowers(ctx: ViewCtx): ViewSystem {
   const group = new THREE.Group(); group.name = 'towers'; ctx.engine.scene.add(group); const fx = new TowerFx(); ctx.engine.scene.add(fx.group);
   const views = new Map<number, TowerView>(), falling: { r: Rig; t: number; k: number }[] = [], byId = new Map<number, Enemy>(), soldiers = new Set<number>(); let anyLens = false, first = true;
   const kit = ctx.state.unlocked?.length ? ctx.state.unlocked : TOWER_IDS; for (const t of kit) design(t, 1); for (const t of ctx.state.towers) design(t.type, variantOf(t.level, t.branch)); prewarmTowers(kit);
+  const spare: Rig[] = [];   // one with glass wears every shader a tower can need
   const collapse = (r: Rig, k = 1): void => { r.fall = 0; r.age = 99; falling.push({ r, t: 0, k }); };
   const hoverOf = (c: ViewCtx, plot: number): number => { let h = plotUi.hover === plot || plotUi.preview?.plot === plot || plotUi.preview2?.plot === plot ? 1 : 0; for (const s of c.localSlots) if (c.state.heroes[s]?.nearPlot === plot) h = Math.max(h, 0.55); return h; };
   return {
@@ -96,6 +97,7 @@ export function createTowers(ctx: ViewCtx): ViewSystem {
       fx.end(); first = false;
     },
     onEvent(e) { if (e.e === 'income') { const v = views.get(e.tower); if (v) { v.eventT = ctx.now; v.earned += e.value; v.rig.data.flash = 0.8; } } else if (e.e === 'upgrade') for (const v of views.values()) if (v.t.plot === e.plot) v.rig.data.flash = 1; },
-    dispose() { for (const v of views.values()) { v.dispose(); v.rig.dispose(); } for (const q of falling) q.r.dispose(); views.clear(); fx.dispose(); group.removeFromParent(); fx.group.removeFromParent(); queue.length = 0; },
+    warm() { for (const t of [...kit, 'globe' as const]) { const d = design(t, 1); if (!d.glass) continue; const r = new Rig(d); r.update(); r.root.updateMatrixWorld(true); spare.push(r); break; } return spare.map((r) => r.root); },
+    dispose() { for (const r of spare) r.dispose(); for (const v of views.values()) { v.dispose(); v.rig.dispose(); } for (const q of falling) q.r.dispose(); views.clear(); fx.dispose(); group.removeFromParent(); fx.group.removeFromParent(); queue.length = 0; },
   };
 }

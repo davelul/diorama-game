@@ -61,6 +61,7 @@ export function createPlots(ctx: ViewCtx): ViewSystem {
       });
       base.update(); st.forEach((v, i) => { const r = 1 - v.wake; base.tag('base' + i, r); base.tag('m' + i, r); }); coins.count = nc; coins.instanceMatrix.needsUpdate = nc > 0; rings.flush();
     },
+    warm() { ghosts[0].show(ctx.state.unlocked[0] ?? 'watch', 1, 0, -60, 0, 0); return []; },   // cleared by the next update
     dispose() { base.dispose(); base.d.solid.dispose(); coins.removeFromParent(); coins.dispose(); cg.dispose(); cm.dispose(); rings.dispose(); for (const g of ghosts) { g.dispose(); g.group.removeFromParent(); } plotUi.preview = plotUi.preview2 = null; plotUi.hover = -1; },
   };
 }

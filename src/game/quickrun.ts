@@ -17,6 +17,7 @@ export async function quickRun(engine: Engine, p: URLSearchParams): Promise<(dt:
   const session = new LocalSession({ levelId: def.id, mode: p.has('endless') ? 'endless' : 'campaign', difficulty: (p.get('diff') ?? 'proper') as Difficulty, seed: Number(p.get('seed') ?? 7), mutators: [], players: order.slice(0, n).map((hero, i) => ({ playerId: `local${i}`, name: i ? `Bot ${i}` : 'You', hero, color: i, perks: [] })) }, def, [0]);
   const view = await GameView.create(engine, def, session.state, [0]);
   if (p.has('day')) view.dayOverride = Number(p.get('day'));
+  await view.warm(session.state);
   const cheat = (what: string, v?: number): void => session.send(0, { t: 'cheat', what, v });
   for (const b of (p.get('build') ?? '').split(',').filter(Boolean)) {
     const [plot, tower, lvl = '1'] = b.split(':'); cheat('gold', 9999); session.send(0, { t: 'build', plot: +plot, tower: tower as TowerId });

@@ -56,7 +56,7 @@ export class Engine {
   /** dynamic resolution: keeps the frame under `targetMs` by scaling the internal resolution 0.6–1 */
   autoScale = false; targetMs = 1000 / 60;
   /** smoothed timings; gpuMs is -1 where timer queries are unavailable */
-  readonly stats = { fps: 60, frameMs: 16.7, cpuMs: 0, gpuMs: -1, scale: 1, calls: 0, tris: 0, programs: 0 };
+  readonly stats = { fps: 60, frameMs: 16.7, cpuMs: 0, gpuMs: -1, scale: 1, calls: 0, tris: 0, programs: 0, /** shaders made since warmup; anything but 0 is a hitch somebody felt */ late: 0 };
   debug: DebugView = '';
   readonly sky: SkyEnv; readonly shadow: SunShadow; readonly backdrop: Backdrop;
   /** called right before rendering each frame (GPU sims: water etc.) */
@@ -71,7 +71,8 @@ export class Engine {
   private gtao: GTAO; private fog: Fog; private bloom = new Bloom(); private bokeh: Dof; private composite: Pass; private develop: Pass; private output: Pass; private dbg: Pass | null = null;
   private lastDt = 0; private frame = 0; private lost = false; private zero = false; private aoValid = false; private fitIn = 1; private nChildren = 0; private contentRoot: THREE.Object3D | null = null;
   private lastPos = new THREE.Vector3(1e9, 0, 0); private lastDir = new THREE.Vector3(); private focusZ = -1; private vp = new THREE.Matrix4(); private v = new THREE.Vector3();
-  private scale = 1; private slow = 0; private fast = 0; private hold = 0; private lastT = 0; private raise = 3; private stalled = false; private shadowDirty = true;
+  private scale = 1; private slow = 0; private fast = 0; private hold = 0; private lastT = 0; private raise = 3; private stalled = false; private shadowDirty = true; private holding = 0; /** newest program at the end of warmup, -1 = not watching */ private born = -1;
+  private warming: Promise<void> = Promise.resolve(); /** what the last warmup was given: a new quality level or a restored context needs the same again */ private again: WarmOptions | null = null;
   private tq: { ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }; free: WebGLQuery[]; busy: WebGLQuery[] } | null = null;
 
   constructor(readonly container: HTMLElement, public quality: Quality = QUALITY.high, opts: { preserve?: boolean } = {}) {
@@ -81,7 +82,7 @@ export class Engine {
     r.setTransparentSort((a: any, b: any) => (a.object.layers.mask & (1 << LAYER.FX) ? 1 : 0) - (b.object.layers.mask & (1 << LAYER.FX) ? 1 : 0) || a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || b.z - a.z || a.id - b.id);
     container.appendChild(r.domElement);
     const cv = r.domElement; cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
-    cv.addEventListener('webglcontextrestored', () => { this.lost = false; this.sky.dirty = true; this.shadowDirty = true; this.aoValid = false; this.tq = null; this.initTimer(); for (const f of this.onRestore) f(); });
+    cv.addEventListener('webglcontextrestored', () => { this.lost = false; this.sky.dirty = true; this.shadowDirty = true; this.aoValid = false; this.tq = null; this.initTimer(); for (const f of this.onRestore) f(); if (this.again) { this.born = -1; void this.warmup({ ...this.again }); } });
     this.camera.layers.enable(LAYER.REFRACT); this.camera.layers.enable(LAYER.FX);
     this.sun.castShadow = true; this.scene.add(this.sun, this.sun.target);
     this.lights = new LightPool(this.scene, quality.pointLights);
@@ -100,8 +101,8 @@ export class Engine {
     const gl = this.renderer.getContext() as WebGL2RenderingContext; const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     if (ext && !/SwiftShader/i.test(String(gl.getParameter(gl.RENDERER)))) this.tq = { ext, free: [], busy: [] };
   }
-  /** Switch preset live. Recompiles materials, so call it from a menu, not mid-wave. */
-  setQuality(q: QualityName): void { this.quality = QUALITY[q]; this.applyQuality(); this.lights.setCount(this.quality.pointLights); refreshMaterials(this.scene); this.resize(); }
+  /** Switch preset live. All shaders are made anew: during play the picture stands still meanwhile, the game goes on. */
+  setQuality(q: QualityName): void { const live = this.born >= 0; this.born = -1; this.quality = QUALITY[q]; this.applyQuality(); this.lights.setCount(this.quality.pointLights); refreshMaterials(this.scene); this.resize(); if (live && this.again) void this.warmup({ ...this.again }); }
   private applyQuality(): void {
     const q = this.quality;
     Object.assign(SURFACE, { ao: q.ao, ssr: q.ssr, taps: q.shadowTaps, search: Math.max(1, q.shadowSearch), pcss: q.shadowSearch > 0 });
@@ -189,9 +190,12 @@ export class Engine {
     if (q.busy.length > 3) return null; const x = q.free.pop() ?? gl.createQuery(); if (!x) return null; gl.beginQuery(q.ext.TIME_ELAPSED_EXT, x); return x;
   }
 
-  render(): void {
+  render(): void { if (!this.holding) this.draw(); }
+  private draw(): void {
     if (this.lost || this.zero) return;
     const t0 = performance.now(), r = this.renderer, cam = this.camera, a = this.air, q = this.quality, sh = this.shared; r.info.reset(); const query = this.timerBegin();
+    // set up before anything samples them: a depth texture first touched as a uniform after a resize would be allocated at its old size, and stay there
+    r.initRenderTarget(this.rtScene); r.initRenderTarget(this.rtOpaque);
     for (const f of this.preRender) f(r, this.lastDt);
     // --- camera-dependent shared state
     cam.updateMatrixWorld(); U.uCamPos.value.setFromMatrixPosition(cam.matrixWorld); U.uCamNearFar.value.set(cam.near, cam.far);
@@ -210,7 +214,7 @@ export class Engine {
     // --- opaque
     const mask = cam.layers.mask; U.uAO.value.x = q.ao && this.aoValid && !cut ? 1 : 0; U.uAO.value.z = this.aoValid && !cut ? 1 : 0;
     r.setRenderTarget(this.rtScene); r.clear(); cam.layers.mask = 1 << LAYER.OPAQUE; r.render(this.scene, cam);
-    r.initRenderTarget(this.rtOpaque); r.copyTextureToTexture(this.rtScene.texture, this.rtOpaque.texture); r.copyTextureToTexture(this.rtScene.depthTexture!, this.rtOpaque.depthTexture!);
+    r.copyTextureToTexture(this.rtScene.texture, this.rtOpaque.texture); r.copyTextureToTexture(this.rtScene.depthTexture!, this.rtOpaque.depthTexture!);
     U.uReproj.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     if (q.ao) { this.gtao.renderGeo(r, this.rtOpaque.depthTexture!); this.gtao.render(r, this.rtOpaque.texture, this.rtOpaque.depthTexture!, clamp(this.sceneRadius * 0.1, 1.4, 4.4)); }
     this.aoValid = true;
@@ -233,6 +237,7 @@ export class Engine {
     if (this.debug && !raw) this.debugView();
     if (query) (r.getContext() as WebGL2RenderingContext).endQuery(this.tq!.ext.TIME_ELAPSED_EXT), this.tq!.busy.push(query);
     this.frame++; const i = r.info; this.stats.calls = i.render.calls; this.stats.tris = i.render.triangles; this.stats.programs = i.programs?.length ?? 0;
+    if (import.meta.env.DEV && this.born >= 0) this.midwife();
     this.dynamicScale(t0, performance.now() - t0);
   }
   private debugView(): void {
@@ -242,20 +247,64 @@ export class Engine {
     const e = m[this.debug]; if (!e) return; this.dbg.u.mode.value = e[0]; this.dbg.u.t.value = e[1]; this.dbg.render(this.renderer, null);
   }
 
-  /** Compile everything currently in the scene (all layers) and the post chain without stalling, then draw one frame so uploads are done too. Await it behind the loading screen. */
-  async warmup(): Promise<void> {
-    if (this.lost) return; const r = this.renderer;
-    SURFACE.wet ||= U.uWetness.value > 0.02; SURFACE.water ||= U.uWaterY.value > -999;
-    const q = this.quality; for (const p of [...(q.ao || q.volumetrics ? this.gtao.passes() : []), ...(q.volumetrics ? [...this.fog.passes(), this.composite] : []), ...(q.dof ? this.bokeh.passes() : []), ...this.bloom.passes(), this.develop, this.output]) p.compile(r, p === this.output ? null : this.rtComp);
-    r.setRenderTarget(this.rtScene); const done = r.compileAsync(this.scene, this.camera); r.setRenderTarget(null); await done;
-    // one hidden frame: shadow programs, buffers and textures reach the GPU now instead of during the fade-in
-    const dt = this.lastDt; this.lastDt ||= 1 / 60; this.render(); this.lastDt = dt;
+  /**
+   * Make every shader the scene can need, so that none is born during play (on Windows each one is a freeze of 50–300 ms). Await it behind the loading screen.
+   * Everything in the scene counts, also what is hidden, empty or off camera; hand over in `extra` what is only created later (first tower, build ghost).
+   * The picture stands still until it is done, so nothing forces the driver to finish early.
+   */
+  warmup(o: WarmOptions = {}): Promise<void> { this.again = o; return (this.warming = this.warming.catch(() => undefined).then(() => this.prepare(o))); }
+  /** true while shaders are being made and the picture stands still; hold a solo game meanwhile */
+  get busy(): boolean { return this.holding > 0; }
+  private async prepare(o: WarmOptions): Promise<void> {
+    if (this.lost || this.again !== o) return; const r = this.renderer, q = this.quality, extra = (o.extra ?? []).filter((x) => !x.parent); this.born = -1; this.holding++;
+    try {
+      SURFACE.wet ||= !!o.wet || U.uWetness.value > 0.02; SURFACE.water ||= U.uWaterY.value > -999; if (extra.length) this.scene.add(...extra);
+      for (const p of [...(q.ao || q.volumetrics ? this.gtao.passes() : []), ...(q.volumetrics ? [...this.fog.passes(), this.composite] : []), ...(q.dof ? this.bokeh.passes() : []), ...this.bloom.passes(), this.output]) p.compile(r, p === this.output ? null : this.rtComp);
+      for (const d of q.dof ? [1, undefined] : [undefined]) { this.develop.def('DOF', d); this.develop.compile(r, this.rtComp); }   // photo mode opens the lens, play may close it
+      r.setRenderTarget(this.rtScene); r.compile(this.scene, this.camera); r.setRenderTarget(null);
+      // the driver links in the background; asked too early it would block. Not compileAsync: that never returns if a material is disposed meanwhile
+      const ready = (): boolean => (r.info.programs ?? []).every((p) => (p as unknown as { isReady(): boolean }).isReady());
+      for (const t = performance.now(); !ready() && performance.now() - t < 30000;) { await new Promise((f) => setTimeout(f, 12)); if (this.lost || this.again !== o) return; }
+      for (let i = 0; i < 3; i++) for (const f of this.preRender) f(r, 1 / 60);   // simulations whose passes take turns
+      const undo = this.rehearse(), dt = this.lastDt; this.lastDt ||= 1 / 60; try { this.draw(); } finally { this.lastDt = dt; undo(); }
+      this.aoValid = false; this.shadowDirty = true; this.stats.late = 0; for (const p of r.info.programs ?? []) this.born = Math.max(this.born, idOf(p));
+    } finally { for (const x of extra) x.removeFromParent(); this.lastT = 0; this.holding--; }
+  }
+  /** Dress rehearsal: for one frame everything is on stage, lens open, drawn into a single pixel. Colour and shadow programs get linked, buffers uploaded. Returns the way back. */
+  private rehearse(): () => void {
+    const undo: (() => void)[] = [], seen = new Set<THREE.BufferGeometry>(), lit = new Set<THREE.Object3D>(), rt = this.rtScene, lens = { ...this.dof };
+    rt.scissorTest = true; rt.scissor.set(0, 0, 1, 1); this.dof.enabled = true; this.dof.aperture = 0.3; undo.push(() => { rt.scissorTest = false; rt.scissor.set(0, 0, rt.width, rt.height); Object.assign(this.dof, lens); });
+    this.scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lit.add(o); });   // a hidden light stays out: the number of lights is part of every program
+    this.scene.traverse((o) => {
+      const m = o as THREE.InstancedMesh, l = o as THREE.LOD, on = (o as THREE.Light).isLight ? lit.has(o) : true, v = o.visible, f = o.frustumCulled, g = m.geometry as THREE.InstancedBufferGeometry | undefined;
+      if (v !== on || f) { o.visible = on; o.frustumCulled = false; undo.push(() => { o.visible = v; o.frustumCulled = f; }); }
+      if (l.isLOD && l.autoUpdate) { l.autoUpdate = false; undo.push(() => { l.autoUpdate = true; }); }
+      if (m.boundingSphere === null) undo.push(() => { m.boundingSphere = null; });   // measured now, it would be the size of an empty pool
+      if (m.isInstancedMesh && m.count === 0) { m.count = 1; undo.push(() => { m.count = 0; }); }
+      if (!g || seen.has(g)) return; seen.add(g); const n = g.index?.count ?? g.attributes.position?.count ?? 0;
+      if (g.boundingSphere === null && !v) undo.push(() => { g.boundingSphere = null; });
+      if (g.isInstancedBufferGeometry && g.instanceCount === 0) { g.instanceCount = 1; undo.push(() => { g.instanceCount = 0; }); }
+      if (g.drawRange.count === 0 && n > 2) { g.drawRange.count = 3; undo.push(() => { g.drawRange.count = 0; }); }
+    });
+    return () => { for (const f of undo) f(); };
+  }
+  /** development: name every shader that is born during play, and whoever wears it */
+  private midwife(): void {
+    const all = this.renderer.info.programs ?? [], now = this.born; let hi = now;
+    for (const p of all) {
+      const id = idOf(p); if (id <= now) continue; hi = Math.max(hi, id); this.stats.late++; const key = (p as unknown as { cacheKey: string }).cacheKey; let who = '';
+      this.scene.traverse((o) => { const m = o as THREE.Mesh; if (who) return; for (const x of [m.material, m.customDepthMaterial].flat()) if (x && (this.renderer.properties.get(x) as { programs?: Map<string, unknown> }).programs?.has(key)) { who = o.name || o.parent?.name || o.type; return; } });
+      console.warn(`[v] shader born during play: ${(p as unknown as { type: string }).type} "${p.name}" on ${who || 'a pass or the shadow map'} · ${key.split(',').slice(-1)[0].slice(-120)}`);
+    }
+    this.born = hi;
   }
   /** Remove level content between runs (keeps lights). */
-  clearLevel(): void { this.lights.clear(); this.preRender.clear(); this.contentRoot = null; this.fitIn = 1; this.aoValid = false; SURFACE.wet = SURFACE.water = false; U.uWetness.value = 0; U.uWaterY.value = -1000; this.rain = null; }
+  clearLevel(): void { this.born = -1; this.again = null; this.lights.clear(); this.preRender.clear(); this.contentRoot = null; this.fitIn = 1; this.aoValid = false; SURFACE.wet = SURFACE.water = false; U.uWetness.value = 0; U.uWaterY.value = -1000; this.rain = null; }
   dispose(): void { for (const x of [this.sky, this.shadow, this.gtao, this.fog, this.bloom, this.bokeh, this.composite, this.develop, this.output, this.rtScene, this.rtOpaque, this.rtComp, this.rtLdr]) x.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); }
 }
 
+interface WarmOptions { /** unparented objects wearing what only appears later */ extra?: THREE.Object3D[]; /** rain or puddles may come later in the day */ wet?: boolean }
+const idOf = (p: unknown): number => (p as { id: number }).id;
 const sstep = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const mc = (a: string, b: string, f: number): string => '#' + new THREE.Color(a).lerp(new THREE.Color(b), f).getHexString();
 const N = (a: number | undefined, b: number | undefined, f: number, d: number): number => lerp(a ?? d, b ?? d, f);

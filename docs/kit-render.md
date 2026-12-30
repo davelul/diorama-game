@@ -95,8 +95,10 @@ Custom shaders get sun shadow and clouds from `src/render/sunshadow.ts` (`SUN_SH
 | | |
 | --- | --- |
 | `setAtmosphere(keys)`, `setDay(0..1)` | light; cheap to call every frame |
-| `setQuality(name)` | live, but recompiles shaders: menus only |
-| `await warmup()` | compile everything and draw one hidden frame; call it behind the loading screen |
+| `setQuality(name)` | live. During play the picture stands still while the new shaders are made (`busy`), so a solo game should wait |
+| `await warmup({ extra, wet })` | makes every shader play can need; call it behind the loading screen (the game does it through `GameView.warm`) |
+| `busy` | true while shaders are being made |
+| `stats.late` | shaders made after warmup. Anything but 0 is a hitch; development builds name the culprit in the console, `tools/soak.mjs` fails on it |
 | `autoScale`, `targetMs` | dynamic resolution 0.6–1 |
 | `stats` | smoothed fps, frame, cpu and (where supported) gpu ms, calls, tris, scale |
 | `rain` | ripple strength 0..1; `null` follows `U.uWetness` |
@@ -104,6 +106,13 @@ Custom shaders get sun shadow and clouds from `src/render/sunshadow.ts` (`SUN_SH
 | `preRender`, `onRestore` | per-frame GPU sims; rebuild GPU state after a lost context |
 | `air`, `night` | interpolated atmosphere, linear colours |
 | `adapt` | golden-hour white balance 0..1, normally left at 1 |
+
+### No new shaders during play
+On Windows every shader first needed mid-fight is a freeze of 50–300 ms. After `warmup()` there must be none:
+- **Things already in the scene** need nothing, also when hidden, empty (`count` 0, `instanceCount` 0) or off camera: warmup draws them all once.
+- **Things created later** (first tower, build ghost) need a stand-in: implement `warm()` in your `ViewSystem` and return unparented objects wearing the same materials, set up the same way (skinned or instanced, casting shadow or not, same layer). Keep them until `dispose()`.
+- **Never change these at run time**: the number or visibility of lights (use intensity 0), `defines`, `transparent`, `side`, `vertexColors`, `alphaTest`, `castShadow` on a light. Each one is a new shader.
+- Colour and shadow are separate shaders. The same material on an instanced and a plain mesh is also two.
 
 The diorama's bounds are measured once after `setAtmosphere`. They fit the shadow map, the haze volume and the shelf. Things that travel far outside should be `noFit`.
 

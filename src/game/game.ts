@@ -88,7 +88,7 @@ export class Game {
     try {
       if (me === this.token) await this.show.clear(); if (me !== this.token) return null; this.scrap();
       const session = open(), view = this.made = await GameView.create(this.engine, def, session.state, session.localSlots, progress); progress(0.88);
-      view.update(session.state, 1, 0); await this.engine.warmup(); if (me !== this.token) { this.scrap(); return null; } return view;
+      await view.warm(session.state); if (me !== this.token) { this.scrap(); return null; } return view;
     } finally { free(); }
   }
   /** Built, but never played. */
