@@ -14,6 +14,9 @@ export class PhotoRig {
     const c = view.cam; this.yaw = c.yaw; this.pitch = c.pitch; this.dist = c.dist * 0.8; this.fov = engine.camera.fov; this.look = c.target.clone(); this.look.y += 1; this.saved = { ...engine.dof }; this.goal = { yaw: this.yaw, pitch: this.pitch, dist: this.dist };
   }
   set(p: PhotoParams): void { if (p.day !== undefined) this.view.dayOverride = p.day; if (p.aperture !== undefined) this.aperture = p.aperture; if (p.focus !== undefined) this.focus = p.focus; if (p.fov !== undefined) this.fov = p.fov; if (p.pitch !== undefined) this.goal.pitch = p.pitch; }
+  /** Focus on a point in the world; returns the slider value it corresponds to. */
+  focusOn(x: number, y: number, z: number): number { const cam = this.engine.camera, d = Math.max(1, cam.getWorldDirection(this.dir).dot(this.pt.set(x, y, z).sub(cam.position))); return (this.focus = clamp(0.5 + Math.log(d / this.dist) / (2 * Math.log(2.6)), 0, 1)); }
+  private dir = new THREE.Vector3(); private pt = new THREE.Vector3();
   update(dt: number, cam: { yaw: number; zoom: number; pitch?: number }, move: { mx: number; mz: number }): void {
     const g = this.goal; g.yaw += cam.yaw; g.pitch = clamp(g.pitch + (cam.pitch ?? 0), 4, 86); g.dist = clamp(g.dist * cam.zoom, 5, 120);
     this.yaw = damp(this.yaw, g.yaw, 9, dt); this.pitch = damp(this.pitch, g.pitch, 9, dt); this.dist = damp(this.dist, g.dist, 8, dt);

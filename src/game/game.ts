@@ -116,13 +116,14 @@ export class Game {
       onPhoto: () => { r.paused = null; this.photo(); },
     });
   }
+  private photoPage: ReturnType<UI['photo']> | null = null;
   private photo(): void {
     const r = this.run; if (!r) return; if (!r.net) r.session.paused = true; r.hud.setHidden(true);
     const rig = r.photo = new PhotoRig(this.engine, r.view, r.def);
-    this.ui.photo({
+    this.photoPage = this.ui.photo({
       day: this.engine.day, aperture: rig.aperture, focus: rig.focus, fov: rig.fov, onChange: (p) => rig.set(p),
       capture: () => new Promise((ok, no) => { this.engine.render(); this.engine.renderer.domElement.toBlob((b) => (b ? ok(b) : no(new Error('capture'))), 'image/png'); }),
-      onExit: () => { rig.end(); r.photo = null; r.session.paused = false; r.hud.setHidden(false); },
+      onExit: () => { this.photoPage = null; rig.end(); r.photo = null; r.session.paused = false; r.hud.setHidden(false); },
     });
   }
   private again(req: RunRequest): RunRequest { const setup: RunSetup = { ...req.setup, seed: req.setup.mode === 'daily' ? req.setup.seed : (req.setup.seed * 48271 + 11) >>> 0 }; return { ...req, setup }; }
@@ -140,7 +141,8 @@ export class Game {
   private leave(then: () => void): void { this.token++; this.endRun(); this.menuScene(); then(); }
 
   private tap(x: number, y: number, kind: 'mouse' | 'touch'): void {
-    const r = this.run; if (!r || r.paused || r.over || r.photo) return; const hit = pickGround(this.engine, r.def, x, y); if (!hit) return;
+    const r = this.run; if (!r || r.paused || r.over) return; const hit = pickGround(this.engine, r.def, x, y); if (!hit) return;
+    if (r.photo) { this.photoPage?.setFocus(r.photo.focusOn(hit.x, r.def.height(hit.x, hit.z) + 0.6, hit.z)); return; }
     const near = (a: { x: number; z: number }, m: number): boolean => Math.hypot(a.x - hit.x, a.z - hit.z) < m;
     const plot = r.def.plots.findIndex((p) => near(p, 2)); if (plot >= 0) { if (!r.hud.tapPlot(plot)) this.ui.input.moveTo(0, r.def.plots[plot]); return; }
     const mech = r.def.mechs.findIndex((m) => m.kind === 'interact' && near(m, 2.2)); if (mech >= 0) { if (!r.hud.tapMech(mech)) this.ui.input.moveTo(0, r.def.mechs[mech]); return; }
