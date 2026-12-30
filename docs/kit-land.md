@@ -6,12 +6,20 @@ Reference scene: `src/levels/testbed/art.ts`. Import by path; `src/kit/index.ts`
 ```ts
 import { buildTerrain, mask as m, scatter, along, ring } from '@/kit/terrain';
 import { buildPlinth } from '@/kit/plinth';
-import { buildGrass, setBend } from '@/kit/grass';
+import { buildGrass, setBend, tread } from '@/kit/grass';
 import { plant } from '@/kit/flora';            // trees, bushes, flowers, reef …
 import { rocks, cliffLine, verge } from '@/kit/rocks';
 ```
 
 Lab: `/?lab=land&show=…` with `terrain`, `plinth` (`&strata= &wood=`), `grass` (`&kind=`), `wheat`, `tree:birch,oak`, `plant:poppy,fern` (`&n= &cols= &gap= &lod= &snow= &moss=`), `rock:cliff,stack` (`&tex= &top= &gem=`), `rocks`, `tex` (`&names=rock,moss`), `sprays`. `&t=` 0 day · 0.5 low sun · 0.6 backlight · 0.75 night.
+
+## The painted ground (how it looks and why)
+
+- **Flat colours, drawn strokes, no noise.** A layer is two or three flat tones plus tufts, strokes, stones or cracks drawn by its recipe (`src/kit/terrain/layers.ts`). There is no normal map any more; light reads a calm slope from the field texture, so hills shade in clean steps.
+- **Borders are drawn, not blended.** The two highest layers meet in one crisp edge shaped by the lobes of the recipe (tufts for grass, cushions for snow, scallops for sand), with a cool line under the higher one and a light lip on it.
+- **Colours**: write what you want to see *in the sun*. The kit stores it a little darker, because the light lifts it. A `tint` turns the hue at two thirds of its strength and never darkens or burns; a `color` replaces the mean and is used nearly as given.
+- Grass has wide patches of bluer and yellower green by itself, roads have a darker rim and two wheel tracks that lift like a brush. Do not add noise to get "life": add a drift of flowers, a stone, a third layer.
+- `T.map` / `T.rect` is the finished paint seen from above (square roots of linear colour, `uv = (xz - rect.xy) / rect.zw`); grass takes the colour of its feet from it. `T.foot(x, z)` is 1 in the open and lower where things stand.
 
 ## Compose a landscape
 
@@ -47,8 +55,8 @@ export const buildArt: ArtBuilder = ({ def, engine, rng }) => {
 
 | option | meaning |
 |---|---|
-| `layers` | 1–8 `{ tex, mask?, tint?, color?, scale?, bump?, rough?, glow? }`. `tint` multiplies, `color` replaces the mean colour, `glow` lights the cracks (lava). Layers blend by height, so grass creeps between stones. |
-| `road` | `{ tex='road', rut=0.6, soft=0.22, wobble=0.32, aligned, strip, tint… }` along `def.paths`; `null` = none. `aligned: true` for cobble/paver/planks, `strip` 0..1 = grass in the middle. |
+| `layers` | 1–8 `{ tex, mask?, tint?, color?, scale?, bump?, rough?, glow? }`. `tint` multiplies, `color` replaces the mean colour, `glow` lights the cracks (lava). `bump` and `rough` are kept for old levels and do next to nothing. |
+| `road` | `{ tex='road', rut=0.6, soft=0.22, wobble=0.32, aligned, strip, tint… }` along `def.paths`; `rut` = strength of the wheel tracks; `null` = none. `aligned: true` for cobble/paver/planks, `strip` 0..1 = grass in the middle. |
 | `plot` | `{ tex='dirt', tint… }` pad under standard plots, `null` = none |
 | `ground` | visual height if `def.height` contains bridges or decks |
 | `macro` | `{ a, b, amount }` large, slow tint drift (grass follows it) |
@@ -63,16 +71,20 @@ export const buildArt: ArtBuilder = ({ def, engine, rng }) => {
 
 ## Slab and plinth — `buildPlinth(engine, def, opts)`
 
-`strata`: `loam forest sand snow ice basalt coral jungle wood`, or your own list (max 5) `{ tex, thick, tint, flat 0..1, out, dry, glow }` from the surface down. `depth` (2.4), `relief` (1; `wood` 0.1), `wood`: `walnut oak ebony mahogany ash painted` (+ `paint` colour), `metal`: `brass silver copper`; `embed: { stones, roots, fossils, stoneTint } | false` (stones, roots and ammonites showing in the cut; on by default, stones take the tint of their bed and skip beds with a `color`), `plate: false` to omit the nameplate. The plate engraves `def.name` / `def.place` and follows the language. Returns `{ group, baseY, tableY, reach }`. The water area draws the water's own cut edge; the strata show the seabed below it.
+`strata`: `loam forest sand snow ice basalt coral jungle wood`, or your own list (max 5) `{ tex, thick, tint, flat 0..1, out, dry, glow }` from the surface down. `depth` (2.4), `relief` (1; `wood` 0.1: how far the cut bulges and how lobed its borders are), `wood`: `walnut oak ebony mahogany ash painted` (+ `paint` colour), `metal`: `brass silver copper`; `embed: { stones, roots, fossils, stoneTint } | false` (stones, roots and ammonites showing in the cut; on by default, stones take the tint of their bed and skip beds with a `color`), `plate: false` to omit the nameplate. The plate engraves `def.name` / `def.place` and follows the language. Returns `{ group, baseY, tableY, reach }`. The water area draws the water's own cut edge; the strata show the seabed below it.
 
 ## Grass and field crops — `buildGrass(engine, def, opts)`
 
 Kinds: `lawn meadow wild wheat barley reeds dune seagrass heather lavender rice stubble`.
-Options: `mask`, `on` (terrain layers it grows on; `[]` = ignore layers), `density`, `height`, `root` `tip` `dry` `head` colours, `dryness` 0..1, `road` / `plot` clearance, `overhang`, `castShadow`, `slope`, `seed`. Call it several times for several kinds.
+Tufts of 4 to 9 broad blades. Their feet have the colour of the ground beneath, their tips are the same paint with more light in it, and the whole meadow is lit by the calm slope of the ground, so it shades as one surface. Build the terrain first.
 
-- Field: `buildGrass(engine, def, { kind: 'wheat', mask: m.box(-8, 4, 6, 4, 0.2) })`. Rolling gusts come from `uWind`; raise wind gusts in the atmosphere for more.
-- Reeds in the shallows: `{ kind: 'reeds', mask: m.shore(-0.4, 0.15) }`.
-- Trampling: `setBend(slot 0..7, x, y, z, radius)` each frame, radius 0 frees the slot. Flowers and ferns use the same slots.
+Options: `mask`, `on` (terrain layers it grows on; `[]` = ignore layers), `thin`, `density`, `height` (shorter plants are slimmer and carry smaller heads), `tip` and `dry` (grasses mix them half and half with the lifted ground colour; crops, reeds, dune grass and heather use them as given), `root` (crops only), `head`, `dryness` 0..1, `road` / `plot` clearance, `overhang`, `castShadow`, `slope`, `seed`, `flowers`.
+
+- **Flowers**: `lawn`, `meadow` and `wild` carry drifts of blossoms by themselves, one draw call. `flowers: { colors: ['#fffaf0', '#f7a8c4'], amount: 0.6 }` chooses, `flowers: false` leaves them out.
+- **Height** follows the place: short where one walks and around plots, long drifts along road edges and around whatever has called `T.shade` (trees, houses, stones). Call those before `buildGrass`.
+- Field: `buildGrass(engine, def, { kind: 'wheat', mask: m.box(-8, 4, 6, 4, 0.2) })`. Reeds in the shallows: `{ kind: 'reeds', mask: m.shore(-0.4, 0.15) }`.
+- **Wind**: bands of lighter grass travel with `uWind` (z = strength, w = gusts). Their way is summed frame by frame, so a level may change the wind at any time.
+- **Trails**: `setBend(slot 0..7, x, y, z, radius)` each frame, radius 0 frees the slot (heroes use 0–3; radii over 3 act as one big gust, slot 7 only). Anything else that walks calls `tread(x, y, z, radius, stepX, stepZ)` once per frame. Blades lie down and rise again within some two seconds. Flowers and ferns of the plant kit follow the slots only.
 
 ## Plants — `plant(engine, name, spots, opts)`
 
@@ -118,6 +130,8 @@ Brush state: `tint ao trans rough flutter branch phase snow`. Shapes: `tube card
 `boulder` 0.95 · `boulders` group 1.4 · `slab` · `stone` 0.22 · `rubble` · `cliff` 3.4 wide × 3 high (local +Z faces out) · `ledge` 2.7 × 1.3 · `stack` 5 · `pillar` 7.5 (karst) · `arch` 3.3 · `columns` 2.4 / `columnsLow` (basalt) · `crystal` 1.6 · `shard` 2.6.
 
 Options: `tex` any terrain layer (`rock sandstone basalt coral ice`…), `tint`/`color`, `scale`, `top` layer lying on it (`moss snow sand grass`…) with `topAmount` 0..1, `wear` dry-brushed edges, `glow` in the cracks, `gem` colour for crystals and ice, `wild` random squash, `lod`, `seed`, `terrain`. A spot may carry `sx sy sz`.
+
+Stones are cut in few large planes: light warm crowns, cool flanks, one tone per plane and per block, a drawn rim under moss and snow.
 
 `cliffLine(engine, pts, { height, foot, low?, …rock options })` sets overlapping cliff units along a polyline; the open air is on the right-hand side of the direction of travel seen from above.
 

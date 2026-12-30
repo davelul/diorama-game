@@ -79,7 +79,7 @@ void grass(){ if (grDone) return; grDone = true; float t = aB.x, part = aC.w; fl
   vec3 g = uGk.x < 0.0 ? uRoot : textureLod(tGround, (root.xz - uMapR.xy)/uMapR.zw, 2.0).rgb; if (uGk.x >= 0.0) g *= g; float own = abs(uGk.x); float tone = aC.z > 0.66 ? 1.12 : aC.z < 0.33 ? 0.88 : 1.0; tone *= iPar.y > 0.70 ? 1.14 : iPar.y < 0.28 ? 0.86 : 1.0;
   vec3 tip = mix(uTip, uDry, uGk.z > 0.5 ? 0.0 : smoothstep(0.44, 0.60, iExt.x + (aC.z - 0.5)*0.16)); vec3 lift = g*vec3(1.46, 1.32, 1.08) + vec3(0.012, 0.014, 0.004); tip = mix(lift, tip, own); vec3 foot_ = mix(g, uRoot, own*step(0.95, own)*smoothstep(0.0, 0.22, t));
   vec3 col = mix(foot_, tip*tone, smoothstep(0.10, 0.85, t)); if (part > 1.5) col = uHead; else if (part > 0.5) col = uGk.z > 0.5 ? iExt.rgb*iExt.rgb*mix(0.86, 1.0, step(0.8, aC.z)) : mix(uHead, uDry, 0.6*smoothstep(0.44, 0.60, iExt.x))*mix(0.62, 1.10, aC.z)*(0.5 + 0.5*tone)*mix(0.90, 1.04, step(0.45, iExt.y));
-  if (uGk.z < 0.5) { col *= 1.0 + 0.16*(wd.z-0.35)*t; if (own < 0.95) col *= 1.0 + 0.20*wd.z*t; } vGc = col; vGp = vec2(position.x*step(part, 0.5)*20.0, dist); }
+  if (uGk.z < 0.5) { col *= 1.0 + 0.16*(wd.z-0.35)*t; if (own < 0.95) col = mix(col, col*1.30 + vec3(0.030, 0.034, 0.012), wd.z*t*smoothstep(0.05, 0.4, uWind.z + uWind.w)); } vGc = col; vGp = vec2(position.x*step(part, 0.5)*20.0, dist); }
 `;
 interface Look { size: THREE.Vector2; gr: THREE.Vector4; gk: THREE.Vector4; root: THREE.Color; tip: THREE.Color; dry: THREE.Color; head: THREE.Color }
 function grassPatch(engine: Engine, def: LevelDef, T: Terrain | undefined, l: Look): Patch {
@@ -95,7 +95,7 @@ const PIECE: Record<string, { cell: number; wide: number; blades: number; seg: 2
 
 export function buildGrass(engine: Engine, def: LevelDef, o: GrassOpts = {}): Grass {
   const name = o.kind ?? 'meadow', k = K[name], f = landOf(def), T = terrainOf(def), rng = new Rng(def.id + ':grass:' + name + (o.seed ?? '')), [hx, hz] = boundsHalf(def.bounds), on = o.on ?? k.on, lowW = name === 'seagrass' ? -99 : -0.05, Q = PIECE[engine.quality.name] ?? PIECE.high, H = o.height ?? 1;
-  const dens = k.per * (o.density ?? 1) * (engine.quality.grass / 0.65), rows = k.rows, cell = 1 / Math.sqrt(dens), stepZ = rows ?? cell, stepX = rows ? 1 / (dens * rows) : cell, NX = Math.ceil((hx * 2) / stepX), NZ = Math.ceil((hz * 2) / stepZ), rd = o.road ?? (rows ? 0.25 : 0), pd = o.plot ?? (rows ? 0.5 : 0.05), maxSl = o.slope ?? 1.1, over = o.overhang ?? !rows, soft = !rows && name !== 'reeds' && name !== 'seagrass';
+  const dens = k.per * (o.density ?? 1) * Math.pow(engine.quality.grass / 0.65, 0.75), rows = k.rows, cell = 1 / Math.sqrt(dens), stepZ = rows ?? cell, stepX = rows ? 1 / (dens * rows) : cell, NX = Math.ceil((hx * 2) / stepX), NZ = Math.ceil((hz * 2) / stepZ), rd = o.road ?? (rows ? 0.25 : 0), pd = o.plot ?? (rows ? 0.5 : 0.05), maxSl = o.slope ?? 1.1, over = o.overhang ?? !rows, soft = !rows && name !== 'reeds' && name !== 'seagrass';
   const cx = Math.max(1, Math.round((hx * 2) / Q.cell)), cz = Math.max(1, Math.round((hz * 2) / Q.cell)), bins: number[][] = Array.from({ length: cx * cz }, () => []), buds: number[] = [], s = newSample(), nor: [number, number, number] = [0, 1, 0]; let n = 0;
   const bloom = o.flowers === false ? 0 : k.bloom * (o.flowers?.amount ?? 1) * (engine.quality.name === 'low' ? 0.75 : 1), petals = ((o.flowers || {}).colors ?? PETALS).map((c) => { const q = pigment(c); return [q.r, q.g, q.b].map((v) => Math.sqrt(v) * 255); });
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {

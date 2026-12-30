@@ -52,7 +52,7 @@ export const MEADOW_GLSL = /* glsl */`
 uniform sampler2D tWindN, tTread; uniform vec4 uFlow, uTread, uBig;
 /** xy = lean along world xz, z = 0..1 how bright the travelling band is here */
 vec3 meadowWind(vec2 p){ vec2 d = normalize(uWind.xy + vec2(1e-4, 0.0)), s = vec2(-d.y, d.x), q = p - uFlow.xy, e = p - uFlow.zw;
-  float a = textureLod(tWindN, vec2(dot(q, d)*0.026, dot(q, s)*0.0095), 1.5).r, b = textureLod(tWindN, vec2(dot(e, d)*0.050, dot(e, s)*0.030) + 0.37, 2.0).g; float g = smoothstep(0.50, 0.66, a*0.86 + b*0.14);
+  float a = textureLod(tWindN, vec2(dot(q, d)*0.034, dot(q, s)*0.0110), 1.5).r, b = textureLod(tWindN, vec2(dot(e, d)*0.050, dot(e, s)*0.030) + 0.37, 2.0).g; float g = smoothstep(0.50, 0.60, a*0.88 + b*0.12);
   return vec3(d*(uWind.z*(0.16 + 0.34*b) + (0.10 + uWind.w)*0.62*g) + s*(b - 0.5)*0.22*uWind.z, g); }
 /** which way feet and the big gust push the blades, length 0..1 */
 vec2 meadowTread(vec3 p){ vec2 v = (textureLod(tTread, (p.xz - uTread.xy)/uTread.zw, 0.0).rg - 128.0/255.0)*2.0; if (uBig.w >= 3.0){ vec2 d = p.xz - uBig.xz; float l = length(d); v += d/max(l, 0.05)*smoothstep(uBig.w, uBig.w*0.25, l); } return v; }

@@ -80,7 +80,7 @@ export function buildTerrain(engine: Engine, def: LevelDef, o: TerrainOpts): Ter
   const rect = new THREE.Vector4(f.x0 - CELL / 2, f.z0 - CELL / 2, f.nx * CELL, f.nz * CELL);
   const lifts = o.layers.map((l) => LIFT[l.tex] ?? 0);
   const lift = (x: number, z: number): number => { const k = f.idx(x, z); let v = 0; for (let l = 0; l < N; l++) v += W[l][k] * lifts[l]; if (roadOn) { const rd = f.drawn(k); v *= smooth(-0.1, 0.4, rd); const al = Math.abs(f.lat[k]); if (rd < 0) v -= (o.road?.rut ?? 0.6) * 0.035 * Math.exp(-(((al - 0.72) / 0.2) ** 2)); } if (plotOn) v *= smooth(-0.2, 0.5, f.plotD[k]); return v; };
-  const geo = buildTerrainGeometry(f, lift, o.step ?? (engine.quality.name === 'ultra' ? 0.2 : 0.25), { low: 0.03, medium: 0.012, high: 0.006, ultra: 0.004 }[engine.quality.name], o.keep);
+  const geo = buildTerrainGeometry(f, lift, o.step ?? (engine.quality.name === 'ultra' ? 0.2 : 0.25), { low: 0.04, medium: 0.022, high: 0.012, ultra: 0.004 }[engine.quality.name], o.keep);
   const { mat, bake } = terrainMaterial(engine, { layers: o.layers, road: { tex: 'road', rut: 0.6, soft: 0.22, wobble: 0.32, aligned: false, strip: 0, ...o.road, on: roadOn }, plot: { tex: 'dirt', ...o.plot, on: plotOn }, splat0: t0, splat1: t1, field, extra: tx, rect, macro });
   const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.castShadow = true; mesh.name = 'terrain'; mesh.matrixAutoUpdate = false; const group = new THREE.Group(); group.add(mesh);
   // the paint seen from above, for grass and whoever wants to melt into the ground
