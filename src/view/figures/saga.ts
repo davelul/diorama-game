@@ -118,6 +118,9 @@ function attack(p: Pose, i: FigInput, ar: number, f: HeroFigure): void {
     hx = Math.sin(a * 0.62) * 0.66; hz = Math.cos(a * 0.55) * 0.92; hy = -0.24 + 0.10 * Math.abs(a) * 0.4 + up * 0.35 * (1 - back); f.wide = 1 + 1.5 * v; f.long = 1 + 0.10 * v; if (t < 0.16) f.want = 'determined';
     // the blade does not come back the way it went: it rolls over the shoulder into the next guard
     if (st === 1) { az = lerp(az, 2.12, back); el = lerp(el, 0.22, back); } else { az = lerp(az, 0, smooth(0, 1, back)); el = lerp(el, 1.62, back) + Math.sin(back * Math.PI) * 0.25; roll = lerp(roll, 1.571, back); hx = lerp(hx, 0, back); hy = lerp(hy, 0.62, back); hz = lerp(hz, 0.80, back); twist = lerp(twist, 0, back); }
+  } else if (st === 3 && i.full) { // Full Turn: once round on one heel, the blade held out
+    const g = smooth(0.02, 0.36, t), v = smooth(0.05, 0.10, t) * (1 - smooth(0.26, 0.40, t)); p.spin = TAU * ease.io(clamp01((t - 0.02) / 0.36)); az = lerp(-0.5, -0.1, g); el = 0.02; roll = -0.2; twist = -0.35 * (1 - g) + 0.15 * v; hx = -0.10; hy = -0.18; hz = 1.0; lunge = v * 0.5; low = 1.1 * v; f.wide = 1 + 1.4 * v; f.long = 1 + 0.18 * v; p.lift += 0.05 * v * (1 - up); p.cp += 0.10 * v; f.want = t < 0.40 ? 'shout' : 'determined';
+    az = lerp(az, -1.75, back); el = lerp(el, -0.10, back); roll = lerp(roll, 0, back); hx = lerp(hx, -0.58, back); hy = lerp(hy, -0.40, back); hz = lerp(hz, 0.42, back); twist = lerp(twist, -0.72, back);
   } else if (st === 3) {
     const e = el3(t), v = smooth(0.105, 0.130, t) * (1 - smooth(0.170, 0.24, t)), d = smooth(0.10, 0.172, t); az = 0; el = e + up * 0.35 * (1 - d); roll = 1.571; twist = -0.10 + 0.20 * d; hx = -0.02; hy = lerp(0.70, -0.52, d) + 0.05 * smooth(0.172, 0.21, t) * (1 - back); hz = lerp(0.74, 0.96, d); lunge = d * (1 - back); low = 1.5 * lunge; f.wide = 1 + 0.9 * v; f.long = 1 + 0.14 * v;
     p.lift += (hop(t / 0.172) * 0.12) * (1 - up); p.cp += -0.24 * smooth(0, 0.09, t) * (1 - d) + 0.42 * lunge; p.np -= 0.16 * lunge; f.want = t < 0.32 ? 'shout' : 'determined';
@@ -131,11 +134,14 @@ function attack(p: Pose, i: FigInput, ar: number, f: HeroFigure): void {
   const plant = (1 - f.mv) * (up ? 0.3 : 1); p.flz += (0.10 + 0.12 * lunge) * plant; p.frz -= (0.11 + 0.07 * lunge) * plant; p.frp += 0.35 * lunge * plant; p.flx += 0.02 * plant; p.frx -= 0.03 * plant;
 }
 
+const sq = new THREE.Quaternion(), se = new THREE.Euler(), sv = new THREE.Vector3(), ss = new THREE.Vector3();
 export const saga: HeroSpec = {
   id: 'saga', name: 'Saga', dims: D, weapon: W, face: FACE, side: 0.18,
   style: { cycle: 2.30, stride: 0.56, lift: 0.19, bounce: 0.030, lean: 0.30, width: 0.85, sway: 1.05, stance: 0.088 },
   bones: [], chains: CHAINS, balls: [{ bone: 'chest', at: [0, 0.20, -0.01], r: 0.150 }, { bone: 'chest', at: [0, 0.08, 0], r: 0.135 }, { bone: 'hips', at: [0, -0.04, 0], r: 0.180 }, { bone: 'hips', at: [0, -0.16, 0], r: 0.215 }, { bone: 'head', at: [0, 0.24, -0.02], r: 0.262 }],
   build, attack,
+  /** while she is in pieces the blade stands in the middle and goes round by itself */
+  late(f) { if (!f.broken) return; const r = f.rig; sq.setFromEuler(se.set(-0.10, f.t * 15, 0.25, 'YXZ')); r.set(f.bi.bow, sv.set(0, 0.62 + 0.05 * Math.sin(f.t * 6), 0), sq, ss.setScalar(1.25)); },
   idle(p, t, f) {
     // the blade rests on her shoulder; now and then she turns it to the light and looks along the edge, or touches the seam on her cheek
     p.lb = 0; p.rn = 1; p.er = 0.30; p.el = 0.2; p.bx = -0.60; p.by = -0.42 + Math.sin(f.t * 1.9) * 0.012; p.bz = 0.56; p.bp = -2.16 + Math.sin(f.t * 0.62) * 0.02; p.bw = 0.46; p.br = 0.25; p.lx = 0.60; p.ly = -0.66; p.lz = 0.06; p.hr -= 0.05; p.hx += 0.020; p.cr += 0.03; p.nr -= 0.03; p.np -= 0.05;

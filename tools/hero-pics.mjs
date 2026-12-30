@@ -7,7 +7,7 @@ const { chromium } = createRequire('/')('playwright'), out = path.resolve(import
 await takeSlot(); const base = await openServer(), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 } }); page.setDefaultTimeout(180000); page.on('pageerror', (e) => console.log('error', e.message));
-  await page.goto(base + '?shot=1&lab=heroes&show=pics&q=medium', { waitUntil: 'load' }); await page.waitForFunction(() => Object.keys(window.__heroPics ?? {}).length === 12);
+  await page.goto(base + '?shot=1&lab=heroes&show=pics&q=medium', { waitUntil: 'load' }); await page.waitForFunction(() => Object.keys(window.__heroPics ?? {}).length === 18);
   const got = await page.evaluate(() => window.__heroPics); fs.mkdirSync(out, { recursive: true });
   for (const [k, v] of Object.entries(got)) { const b = Buffer.from(v.split(',')[1], 'base64'); fs.writeFileSync(path.join(out, k + '.webp'), b); console.log(k, (b.length / 1024).toFixed(1) + ' KB'); }
   if (sheet) await page.screenshot({ path: sheet });

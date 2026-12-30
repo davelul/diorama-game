@@ -53,9 +53,9 @@ export interface HeroSpec {
 export interface FigInput {
   dir: number; aim: number; moving: number; dist: number; hasTarget: boolean; shotAge: number; shotPeriod: number;
   steady: boolean; dash: number /* 0..1 */; dashDir: number; pouring: boolean; /** shaking a jammed tower free */ freeing: boolean; night: number; ult: number; qReady: number;
-  /** sword: which blow of the chain, 1–3 (0 = none yet); it goes for something in the air */ step: number; up: boolean;
+  /** sword: which blow of the chain, 1–3 (0 = none yet); it goes for something in the air */ step: number; up: boolean; /** … and it goes all the way round */ full?: boolean;
 }
-export const idleInput = (): FigInput => ({ dir: 0, aim: 0, moving: 0, dist: 0, hasTarget: false, shotAge: 99, shotPeriod: 0.8, steady: false, dash: 0, dashDir: 0, pouring: false, freeing: false, night: 0, ult: 0, qReady: 1, step: 0, up: false });
+export const idleInput = (): FigInput => ({ dir: 0, aim: 0, moving: 0, dist: 0, hasTarget: false, shotAge: 99, shotPeriod: 0.8, steady: false, dash: 0, dashDir: 0, pouring: false, freeing: false, night: 0, ult: 0, qReady: 1, step: 0, up: false, full: false });
 
 const COMMON = (d: Dims, w: WeaponDef): BoneDef[] => {
   const s = d.shoulderW, h = d.hipW, sy = d.shoulderY, bo: [number, number, number] = [0, 1, 0];
@@ -100,6 +100,7 @@ export class HeroFigure {
   /** step callback: world position of a foot plant */
   onStep: ((x: number, z: number, side: number, force: number) => void) | null = null; private wasStance = [true, true];
   ember = 0; glow = 1; flash = 0;
+  /** in pieces: nothing of the figure is drawn except what it holds in its hands */ broken = false;
   /** world-space points for effects, updated every frame (figure space) */
   readonly arrowTip = X(); readonly headTop = X(); /** both ends of the blade, or of the wet part of the quill */ readonly tipA = X(); readonly tipB = X();
   /** the weapon drawn wider or longer than it is, for the few frames in which it is fastest; set every frame it is needed */ wide = 1; long = 1;
@@ -172,7 +173,7 @@ export class HeroFigure {
     down.set(0, -1, 0).transformDirection(inv); const uw = U.uWind.value, g = uw.z * (1.2 + uw.w * Math.sin(this.t * 1.3) * Math.sin(this.t * 0.37 + 2)); wind.set(uw.x, 0.1, uw.y).transformDirection(inv).multiplyScalar(g * 1.6);
     if (this.frame.teleport) { this.lastPos.copy(this.object.position); this.rootVel.set(0, 0, 0); } else { a.subVectors(this.object.position, this.lastPos).divideScalar(dt); this.rootVel.lerp(a, 1 - Math.exp(-14 * dt)); this.lastPos.copy(this.object.position); }
     this.solve(k); this.spec.early?.(this, dt); this.onRigid?.(this, dt);
-    const speed = this.rootVel.length() / this.size; for (const s of this.chains) s.update(this.rig, dt, this.frame, down, wind, speed); this.spec.late?.(this, dt); this.bones.put(this.rig, 0);
+    const speed = this.rootVel.length() / this.size; for (const s of this.chains) s.update(this.rig, dt, this.frame, down, wind, speed); this.spec.late?.(this, dt); this.bones.put(this.rig, 0); if (this.broken) { const d = this.bones.data, keep = this.bi.bow; for (let n = 0; n < this.rig.n; n++) if (n !== keep && this.rig.parent[n] !== keep) d.fill(0, n * 12, n * 12 + 12); }
     // ---- smear: only while the dash is on, against the direction of travel
     const S = this.uniforms.uSmear.value; if (this.dashW > 0.02) { const l = -clamp(speed * 0.035, 0, 0.55) * smooth(0.25, 1, this.dashW), ph = i.dir - this.hipYaw; S.set(Math.sin(ph) * l, 0, Math.cos(ph) * l, 0); } else S.set(0, 0, 0, 0);
     this.flash = Math.max(0, this.flash - dt * 6); const f = this.uniforms.uFx.value; f.x = this.flash * this.flash; f.y = this.ember; f.z = this.glow; this.faceStep(k, i, ar, dt);

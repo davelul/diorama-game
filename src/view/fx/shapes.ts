@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ShapeBuilder } from './solids';
 
 /** ids in the light batch (≤ ~100 triangles each) */
-export const SH = { CHIP: 0, SPLINTER: 1, BEAD: 2, PIN: 3, ARROW: 4, FIREARROW: 5, BOLT: 6, LONGSHOT: 7, NEEDLE: 8, SHAVING: 9, SCRAP: 10, ICE: 11, PEBBLE: 12, SEQUIN: 13, MOTHBALL: 14, GLOB: 15, WEB: 16, RAINARROW: 17, CRYSTAL: 18, COINLET: 19, /** fat little star, stands upright (faces ±Z) */ STAR5: 20, /** leaping deer of light, runs toward +Z, origin under its feet */ DEER: 21 } as const;
+export const SH = { CHIP: 0, SPLINTER: 1, BEAD: 2, PIN: 3, ARROW: 4, FIREARROW: 5, BOLT: 6, LONGSHOT: 7, NEEDLE: 8, SHAVING: 9, SCRAP: 10, ICE: 11, PEBBLE: 12, SEQUIN: 13, MOTHBALL: 14, GLOB: 15, WEB: 16, RAINARROW: 17, CRYSTAL: 18, COINLET: 19, /** fat little star, stands upright (faces ±Z) */ STAR5: 20, /** leaping deer of light, runs toward +Z, origin under its feet */ DEER: 21, /** broken porcelain: tint 1 = the glaze, tint 2 = the gold in the break */ SHARD: 22, /** a drop on its way toward +Z, tail behind; tint 1 */ INKDROP: 23, /** the point at the end: a ball of ink (tint 1) with a glowing rim (tint 2) */ FULLSTOP: 24 } as const;
 /** ids in the rich batch (≤ ~420 triangles each) */
 export const RS = { BUTTON: 0, BIGBUTTON: 1, /** a fat drop of lamp oil, stands upright */ OIL: 2, SPARK: 3, IRON: 4, MAPPIN: 5, BANNER: 6, PATCH: 7, NBUTTON: 8 } as const;
 
@@ -72,6 +72,11 @@ export function lightShapes(): ShapeBuilder[] {
   S[SH.COINLET] = mk().add(lathe([[0, 0.1], [0.72, 0.1], [0.82, 0.16], [1, 0.1], [1, -0.1], [0.82, -0.16], [0.72, -0.1], [0, -0.1]].map(([x, y]) => [x, -y] as [number, number]), 10), { tint: 1, rough: 0.26, metal: 1 });
   S[SH.STAR5] = mk().add(new THREE.ExtrudeGeometry(star5(0.52, 1), { depth: 0.2, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.1, bevelSegments: 1 }).translate(0, 0, -0.1), { tint: 1, rough: 0.5, glow: 0.5 }, [0, 0, 0], [0, 0, 0]);
   S[SH.DEER] = mk().add(cutout(DEER, 0.16), { tint: 1, rough: 0.9, glow: 1 });
+  { // a splinter of the doll: glaze on both faces, gold standing a little proud all round
+    const poly = (k: number, d: number): THREE.BufferGeometry => { const q = new THREE.Shape(); ([[-0.34, -0.42], [0.30, -0.50], [0.46, 0.02], [0.06, 0.58], [-0.42, 0.20]] as const).forEach(([x, y], i) => (i ? q.lineTo(x * k, y * k) : q.moveTo(x * k, y * k))); return new THREE.ExtrudeGeometry(q, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2); };
+    S[SH.SHARD] = mk().add(poly(1, 0.11), { tint: 1, rough: 0.16 }).add(poly(1.13, 0.05), { tint: 2, rough: 0.3, glow: 1 }); }
+  S[SH.INKDROP] = mk().add(lathe([[0, -1.1], [0.07, -0.75], [0.20, -0.36], [0.33, 0], [0.24, 0.24], [0, 0.34]], 7).rotateX(Math.PI / 2), { tint: 1, rough: 0.12, glow: 1 }).add(new THREE.OctahedronGeometry(0.07, 0), { tint: 2, rough: 0.2, glow: 1 }, [0.13, 0.24, 0.08]);
+  { const rim = new THREE.IcosahedronGeometry(0.60, 1), q = rim.attributes.position; for (let i = 0; i < q.count; i += 3) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i); q.setXYZ(i, q.getX(i + 1), q.getY(i + 1), q.getZ(i + 1)); q.setXYZ(i + 1, x, y, z); } S[SH.FULLSTOP] = mk().add(new THREE.IcosahedronGeometry(0.5, 1), { tint: 1, rough: 0.08 }).add(rim, { tint: 2, rough: 0.9, glow: 1 }); }
   return S;
 }
 const RIM: [number, number][] = [[0, -0.05], [0.66, -0.05], [0.74, -0.16], [0.9, -0.17], [1, -0.07], [1, 0.07], [0.9, 0.17], [0.74, 0.16], [0.66, 0.05], [0, 0.05]];

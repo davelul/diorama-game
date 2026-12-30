@@ -1,4 +1,4 @@
-/** The four heroes in a run: figures, ground markers, silhouettes behind trees, afterimages, name labels, charms, Flint's light. */
+/** The heroes in a run: figures, ground markers, silhouettes behind trees, afterimages, name labels, charms, Flint's light. */
 import * as THREE from 'three';
 import { detail } from '@/core/detail';
 import { clamp, clamp01, damp, lerp, lerpAngle, wrapAngle } from '@/core/math';
@@ -9,6 +9,7 @@ import { HeroFigure, heroes, idleInput, PLAYER_COLORS, type FigInput, type PerfN
 import { CharmRack, buildCharms, charmBones } from './figures/charms';
 import { Afterimages, PARTY, xrayMesh } from './figures/ghost';
 import { Markers, NameTag, Pointer } from './figures/marker';
+import { BREAK } from './fx/dolls';
 import type { ViewCtx, ViewSystem } from './types';
 
 /** Heroes are drawn larger than the rules think they are: they must be the first thing the eye finds. */
@@ -21,11 +22,11 @@ export const makeHero = (hero: HeroId, color: THREE.ColorRepresentation): HeroFi
 
 class Actor {
   readonly fig: HeroFigure; readonly rack: CharmRack; readonly xray: THREE.InstancedMesh; readonly ghosts: Afterimages; readonly tag: NameTag; private called = ''; readonly ptr: Pointer; private light: LogicalLight | null = null; private lamp: LogicalLight | null = null;
-  private i: FigInput = idleInput(); private y = 0; private vy = 0; private air = false; private live = false; private lx = 0; private lz = 0; private cheerAt = -1; private startled = -9; private tagK = 0; private ptrK = 0; /** 0..1: standing at a tower */ private front = 0; private nx = 0; private nz = 0;
+  private i: FigInput = idleInput(); private y = 0; private vy = 0; private air = false; private live = false; private lx = 0; private lz = 0; private cheerAt = -1; private startled = -9; private tagK = 0; private ptrK = 0; /** 0..1: standing at a tower */ private front = 0; private nx = 0; private nz = 0; /** Saga: her stroke goes for something in the air, or all the way round; seconds since she broke */ up = false; full = false; private shT = 0;
   constructor(readonly hero: HeroId, readonly slot: number, h: Hero, ctx: ViewCtx) {
     const css = PLAYER_COLORS[h.color % 4], S = ctx.engine.scene; this.fig = makeHero(hero, css); S.add(this.fig.object); this.rack = new CharmRack(hero); this.fig.onRigid = (f, dt) => this.rack.update(f, dt);
     this.xray = xrayMesh(this.fig.low!, this.fig.bones.tex, this.fig.uniforms.uPlayer); this.fig.pivot.add(this.xray); this.ghosts = new Afterimages(this.fig.low!, this.fig.bones, this.fig.uniforms.uPlayer); S.add(this.ghosts.mesh); this.called = h.name; this.tag = new NameTag(h.name || heroes[hero].name, css, slot); this.ptr = new Pointer(this.fig.uniforms.uPlayer, slot); S.add(this.tag.mesh, this.ptr.mesh);
-    if (hero === 'flint') this.light = ctx.engine.lights.add({ x: 0, y: 0, z: 0, color: '#ff8436', intensity: 0, radius: 6, flicker: 0.22, priority: 2 });
+    if (hero === 'flint') this.light = ctx.engine.lights.add({ x: 0, y: 0, z: 0, color: '#ff8436', intensity: 0, radius: 6, flicker: 0.22, priority: 2 }); else if (hero === 'rune') this.light = ctx.engine.lights.add({ x: 0, y: 0, z: 0, color: '#8a5cff', intensity: 0, radius: 4, flicker: 0.05, priority: 1 });
     this.fig.uniforms.uFx.value.w = 0.13; this.fig.ground = (x, z) => ctx.y(x, z) - this.y;
   }
   play(name: PerfName, dir = 0): void { this.fig.play(name, dir); }
@@ -46,7 +47,7 @@ class Actor {
     f.object.position.set(x, this.y, z);
     // ---- drive the figure
     i.dir = lerpAngle(h.pdir, h.dir, a); i.aim = h.aim; i.dist = jump ? 0 : Math.hypot(x - this.lx, z - this.lz); i.moving = clamp01(Math.max(h.moving, dash ? 1 : 0)); i.hasTarget = h.targetId > 0; i.shotAge = Math.max(0, c.now - h.shotT); i.shotPeriod = h.shotPeriod || 0.6;
-    i.steady = (h.flags & HF.STEADY) !== 0; i.dash = dash ? 1 : 0; i.pouring = (h.flags & HF.POURING) !== 0; i.freeing = (h.flags & HF.FREEING) !== 0; i.night = c.engine.night; i.ult = h.rCharge; i.qReady = h.qCd <= 0 ? 1 : 0;
+    i.steady = (h.flags & HF.STEADY) !== 0; i.dash = dash ? 1 : 0; i.pouring = (h.flags & HF.POURING) !== 0; i.freeing = (h.flags & HF.FREEING) !== 0; i.night = c.engine.night; i.step = h.step || (i.shotAge < i.shotPeriod + 0.4 ? i.step : 0); i.up = this.up; i.full = this.full; this.shT = h.flags & HF.SHARDS ? this.shT + dt : 0; f.broken = this.shT > BREAK; i.ult = h.rCharge; i.qReady = h.qCd <= 0 ? 1 : 0;
     this.lx = x; this.lz = z; this.live = true; if (this.cheerAt >= 0) { this.cheerAt -= dt; if (this.cheerAt < 0) f.play('cheer'); }
     this.rack.set(h.charms); const cp = c.engine.camera.position; f.showFace(Math.atan2(cp.x - x, cp.z - z), 0.30); f.update(dt, i); f.pivot.updateWorldMatrix(true, false); this.ghosts.update(dt, dash, f.pivot.matrixWorld);
     // whoever stands at a tower is drawn in front of it, or nobody would see where they are
@@ -54,7 +55,8 @@ class Actor {
     this.front = damp(this.front, by ? 1 : 0, 12, dt); f.uniforms.uSmear.value.w = this.front > 0.02 ? this.front * 4.4 : 0; this.xray.visible = this.front < 0.02;
     setBend(this.slot, x, this.y, z, this.air ? 0 : 0.75 + 0.3 * f.dashW);
     // ---- light
-    if (this.light) { P.copy(f.headTop).applyMatrix4(f.pivot.matrixWorld); this.light.pos.copy(P).setY(P.y + 0.15); this.light.intensity = f.ember * (2.2 + 4.2 * c.engine.night); this.light.radius = 4 + 3 * f.ember; }
+    if (this.light && this.hero === 'rune') { P.copy(f.tipB).applyMatrix4(f.pivot.matrixWorld); this.light.pos.copy(P); this.light.intensity = clamp01(f.glow - 0.6) * (0.5 + 2.6 * c.engine.night); this.light.radius = 3.4 + f.glow; }
+    else if (this.light) { P.copy(f.headTop).applyMatrix4(f.pivot.matrixWorld); this.light.pos.copy(P).setY(P.y + 0.15); this.light.intensity = f.ember * (2.2 + 4.2 * c.engine.night); this.light.radius = 4 + 3 * f.ember; }
     const lm = this.rack.lamp; if (lm > 0.05) { this.lamp ??= c.engine.lights.add({ x, y: 0, z, color: '#ffb060', intensity: 0, radius: 4.5, flicker: 0.1, priority: 1 }); this.lamp.pos.set(x, this.y + 0.75, z); this.lamp.intensity = lm * (0.8 + 2.4 * c.engine.night); } else if (this.lamp) this.lamp.intensity = 0;
     // ---- marker
     PARTY.value[this.slot].set(x, this.y, z, HERO_SCALE); st.x = x; st.z = z; st.show = damp(st.show, this.air ? 0.4 : 1, 10, dt); st.aim = jump ? h.aim : st.aim + wrapAngle(h.aim - st.aim) * (1 - Math.exp(-18 * dt)); st.steady = f.steadyW; st.dash = h.dashCdMax > 0 ? clamp01(1 - h.dashCd / h.dashCdMax) : 1; st.ult = h.rCharge; st.local = local ? 1 : 0; m.col[this.slot].copy(f.uniforms.uPlayer.value);
@@ -78,6 +80,8 @@ export function createHeroes(ctx: ViewCtx): ViewSystem {
     onEvent(e: SimEvent, c) {
       switch (e.e) {
         case 'q': case 'r': actors.get(e.by)?.play(e.e, e.dir); break;
+        case 'swing': { const a = actors.get(e.by); if (a) { a.up = e.up; a.full = e.arc > 3; } break; }
+        case 'burst': if (e.kind === 'shards') actors.get(e.by)?.play('mend'); break;
         case 'build': case 'upgrade': actors.get(e.by)?.play('build'); break;
         case 'charm': actors.get(e.by)?.cheer(0.15); break;
         case 'waveclear': actors.forEach((a) => a.cheer(0.15 + a.slot * 0.13)); break;

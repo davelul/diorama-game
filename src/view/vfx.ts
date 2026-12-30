@@ -11,6 +11,7 @@ import type { ViewCtx, ViewSystem } from './types';
 import { col, rnd, vfxSettings, len2 } from './fx/common';
 import { Core } from './fx/core';
 import { D } from './fx/decals';
+import * as X from './fx/dolls';
 import * as R from './fx/recipes';
 import { RB } from './fx/ribbons';
 import { RS, SH } from './fx/shapes';
@@ -21,10 +22,10 @@ export { vfxSettings } from './fx/common';
 export interface BurstOpts { x: number; y: number; z: number; count?: number; color?: string; color2?: string; speed?: number; size?: number; life?: number; gravity?: number; up?: number; spread?: number; kind?: 'dust' | 'spark' | 'smoke' | 'lint' | 'splinter' | 'button' | 'petal' | 'ice' | 'fire' | 'star' | 'splash' }
 
 /** colours of damage numbers by source */
-const INK: Record<string, string> = { arrow: '#fff3d0', bolt: '#fff3d0', needle: '#fff3d0', melee: '#fff3d0', thorn: '#f0d29a', blast: '#ffcf70', mech: '#ffcf70', fire: '#ff9a45', beam: '#ffdf55', spark: '#8fc0ff', frost: '#a6dcff', smoke: '#d0a8ff' };
+const INK: Record<string, string> = { arrow: '#fff3d0', bolt: '#fff3d0', needle: '#fff3d0', melee: '#fff3d0', blade: '#fff0c4', ink: '#d6bfff', thorn: '#f0d29a', blast: '#ffcf70', mech: '#ffcf70', fire: '#ff9a45', beam: '#ffdf55', spark: '#8fc0ff', frost: '#a6dcff', smoke: '#d0a8ff' };
 const tmp: Enemy[] = [];
 /** flags of a pest that draw something here */
-const MARKS = EF.BURNING | EF.STITCHED | EF.BURROWED | EF.ROLLING | EF.LOADED | EF.HURRY;
+const MARKS = EF.BURNING | EF.STITCHED | EF.BURROWED | EF.ROLLING | EF.LOADED | EF.HURRY | EF.INKED;
 
 export class Vfx implements ViewSystem {
   /** how much the room is shaking, 0..1 (fades by itself; the camera swings on `takeKick`) */
@@ -38,7 +39,8 @@ export class Vfx implements ViewSystem {
   pins: { x: number; z: number; t: number; c: THREE.Color }[] = []; banners: { x: number; z: number; t: number; dir: number }[] = [];
   private ctx: ViewCtx | null = null;
   private byId = new Map<number, Enemy>(); private mapTick = -1;
-  private hits = 0; private spawns = 0; private deaths = 0; private numbers = 0; private pickups = 0; private goldT = 0; private gold = 0; private paths: Path[] | null = null;
+  private hits = 0; private spawns = 0; private splashes = 0; private deaths = 0; private numbers = 0; private pickups = 0; private goldT = 0; private gold = 0; private paths: Path[] | null = null;
+  /** Saga and Rune: the whirl, the signs, the dart */ private dolls = new X.Dolls();
   private lampFlick = -9; private warned = new Map<number, number>();
   private hoof = 0; private reach = 0; private goldText: ReturnType<Core['texts']['add']> | null = null;
 
@@ -80,15 +82,15 @@ export class Vfx implements ViewSystem {
   private quake(a: number, x: number, z: number, must = false): void { const f = this.ctx!.engine.focus, d = len2(f.x - x, f.z - z); this.addShake(a / (1 + d * 0.045), must); }
 
   update(ctx: ViewCtx): void {
-    const c = this.init(ctx), dt = ctx.dt; c.begin(dt); this.shake = Math.max(0, this.shake - dt * 2); this.tired = Math.max(0, this.tired - dt * 0.5); this.hits = this.deaths = this.pickups = this.numbers = this.spawns = 0;
-    if (dt > 0) { this.enemyStatus(ctx, c, dt); this.heroes(ctx, c, dt); this.mechs(ctx); this.ambient(ctx, c, dt); }
+    const c = this.init(ctx), dt = ctx.dt; c.begin(dt); this.shake = Math.max(0, this.shake - dt * 2); this.tired = Math.max(0, this.tired - dt * 0.5); this.hits = this.deaths = this.pickups = this.numbers = this.spawns = this.splashes = 0;
+    if (dt > 0) { this.enemyStatus(ctx, c, dt); this.heroes(ctx, c, dt); this.dolls.update(ctx, c, dt); this.mechs(ctx); this.ambient(ctx, c, dt); }
     if (this.goldT > 0) this.goldT -= dt;
     c.end(dt);
   }
 
   // ------------------------------------------------------------------ continuous
   private enemyStatus(ctx: ViewCtx, c: Core, dt: number): void {
-    const L = ctx.state.enemies, a = ctx.alpha, q = c.sprites.k * dt * Math.min(1, 40 / Math.max(1, L.length * 0.5)); tmp.length = 0; let lights = 0;
+    const L = ctx.state.enemies, a = ctx.alpha, q = c.sprites.k * dt * Math.min(1, 40 / Math.max(1, L.length * 0.5)); tmp.length = 0; let lights = 0, wet = 0;
     for (const e of L) {
       const f = e.flags; if (f & EF.INSIDE || !(f & MARKS)) continue;
       const x = e.px + (e.x - e.px) * a, z = e.pz + (e.z - e.pz) * a, s = R.PEST[e.type].size * e.scale, y = c.ground.y(x, z) + Math.max(0, e.alt), h = 0.45 * s;
@@ -97,6 +99,7 @@ export class Vfx implements ViewSystem {
         if (Math.random() < 2.2 * q) c.puff(R.P.ember, 1 / c.sprites.k, x, y + h, z, 0.5, 1.4, 0.3 * s, 1);
         if (lights < 5) { lights++; ctx.engine.lights.flash(x, y + h + 0.6, z, col('#ff8a34'), 2.4 + Math.sin(c.now * 9 + e.id) * 0.3, 3.6, 0.7); }
       }
+      if (f & EF.INKED && wet < 70) { wet++; X.inked(c, e.id, x, y, z, 0.85 * s, c.now, wet < 24); }
       if (f & EF.LOADED && Math.random() < 0.9 * dt) c.toss(R.T.coin, 1, x, y + h * 1.6, z, 0.9, 3, col(R.BRASS));
       if (f & EF.HURRY && Math.random() < 3 * q) c.puff(R.P.dust, 1 / c.sprites.k, x, y + 0.08, z, 0.4, 0.4, 0.15 * s, 0.8, c.dust, null, 0, 0.7);
       if (f & EF.ROLLING && Math.random() < 6 * q) c.puff(R.P.dust, 1 / c.sprites.k, x, y + 0.1, z, 0.7, 0.5, 0.2, 0.9, c.dust, null, 0, 0.8);
@@ -118,7 +121,7 @@ export class Vfx implements ViewSystem {
     const a = ctx.alpha;
     for (const h of ctx.state.heroes) {
       if (h.state === 'gone') continue; const x = h.px + (h.x - h.px) * a, z = h.pz + (h.z - h.pz) * a, y = c.y(x, z), walk = Math.random();
-      if (h.dashT > 0 || h.flags & HF.DASHING) { const pc = col(R.PLAYER[h.color % 4]); c.trail(9000 + h.id, x, y + 0.75, z, 0.5, pc, 0.3, RB.LIGHT, 1, 1); c.trail(9010 + h.id, x, y + 1.3, z, 0.07, col('#ffffff'), 0.22, RB.STREAK, 1, 1); if (Math.random() < 14 * dt) c.puff(R.P.dust, 1, x, y + 0.1, z, 0.8, 0.5, 0.15, 1, c.dust, null, 0, 0.8); }
+      if (h.dashT > 0 || h.flags & HF.DASHING) { const gold = h.hero === 'saga' && this.dolls.darting(h.id, c.now), pc = col(gold ? X.GOLD : R.PLAYER[h.color % 4]); if (gold) c.trail(9020 + h.id, x, y + 1.0, z, 0.22, col('#ffffff'), 0.34, RB.STREAK, 1, 1); c.trail(9000 + h.id, x, y + 0.75, z, 0.5, pc, 0.3, RB.LIGHT, 1, 1); c.trail(9010 + h.id, x, y + 1.3, z, 0.07, col('#ffffff'), 0.22, RB.STREAK, 1, 1); if (Math.random() < 14 * dt) c.puff(R.P.dust, 1, x, y + 0.1, z, 0.8, 0.5, 0.15, 1, c.dust, null, 0, 0.8); }
       if (h.moving > 0.3 && dt > 0 && ctx.def.waterY !== null && c.ground.isWater(x, z)) c.wade(x, z, (h.x - h.px) * 30, (h.z - h.pz) * 30, 0.55);
       if (h.moving > 0.5 && !(h.flags & HF.DASHING) && walk < 2.6 * dt * c.sprites.k) { if (ctx.def.waterY !== null && c.ground.y(x, z) < ctx.def.waterY - 0.02) R.splash(c, x, ctx.def.waterY, z, 0.55); else c.puff(R.P.dust, 1, x, y + 0.05, z, 0.35, 0.25, 0.1, 0.55, c.dust, null, 0, 0.7); }
       if (h.flags & HF.HASTE && Math.random() < 3 * dt) c.puff(R.P.foil, 1, x, y + 0.5, z, 0.3, 0.9, 0.35, 0.9);
@@ -165,7 +168,7 @@ export class Vfx implements ViewSystem {
     const c = this.init(ctx), S = ctx.state, few = this.hits > 14 || S.enemies.length > 140, plot = 'plot' in e ? ctx.def.plots[e.plot] : undefined, l = ctx.def.lamp;
     switch (e.e) {
       case 'hit': {
-        const en = this.enemy(e.id, ctx); if (en && en.flags & EF.INSIDE) break; this.hits++; const B = R.BLOW; if (this.hits < 50) { if (!this.flight?.(e.x, e.y, e.z, B)) { B.x = B.y = B.z = 0; if (e.src === 'melee') { B.x = Math.random() - 0.5; B.z = Math.random() - 0.5; } } R.hit(c, e.src, e.x, e.y, e.z, e.crit, en && R.PEST[en.type], few, R.isHard(en?.type) || !!en && en.shield > 0); B.x = B.y = B.z = 0; } const m = vfxSettings.damageNumbers;
+        const en = this.enemy(e.id, ctx); if (en && en.flags & EF.INSIDE) break; this.hits++; const B = R.BLOW; if (this.hits < 50) { if (!this.flight?.(e.x, e.y, e.z, B)) { B.x = B.y = B.z = 0; if (e.src === 'melee') { B.x = Math.random() - 0.5; B.z = Math.random() - 0.5; } } if (e.src === 'blade') R.BLADE.heavy = this.dolls.blow(e.x, e.z, c.now, B); R.hit(c, e.src, e.x, e.y, e.z, e.crit, en && R.PEST[en.type], few, R.isHard(en?.type) || !!en && en.shield > 0); B.x = B.y = B.z = 0; } const m = vfxSettings.damageNumbers;
         if (m !== 'off' && (m === 'all' || e.crit) && e.dmg >= 0.5 && this.numbers < 40) { this.numbers++; const s = en ? R.PEST[en.type].size * en.scale : 1; c.texts.damage(e.id, e.x, e.y + 0.35 + s * 0.35, e.z, e.dmg, e.crit, col(e.crit ? '#ffc21e' : INK[e.src] ?? '#fff3d0')); }
         break;
       }
@@ -212,10 +215,20 @@ export class Vfx implements ViewSystem {
         } else if (e.phase === 'defeat') { // the Lamp goes out: one white drawing, then dusk and a thin thread of smoke
           c.sprites.emit(R.P.crit, l.x, l.y, l.z, 0, 0, 0, 3.6, col('#ffffff'), col('#5a4a9a'), 0, 1.5); c.decals.add(D.RING, l.x, l.z, 14, col('#8a7ad0'), 1.2, { p: 1 }); c.overlay.tone(l.x, l.y, l.z, '#141030', 0.72, 4.5, 3.2); this.addShake(0.7); c.toss(R.T.ice, 9, l.x, l.y, l.z, 4, 5, col('#ffe6b0'), col('#ffffff'), 1.1);
           for (let i = 0; i < 16; i++) c.sprites.emit(R.P.wisp, l.x, l.y, l.z, rnd(-0.12, 0.12), rnd(1, 1.6), rnd(-0.12, 0.12), 2.2, null, null, 0.4 + i * 0.2, 1.8); } break;
+      case 'swing': { const k = this.loud(e.by); X.swing(c, e, S.heroes[e.by]?.color ?? 0, k); this.dolls.stroke(e, c.now); if (e.step === 3 && k > 0.9) { const x = e.x + Math.sin(e.dir) * 2.4, z = e.z + Math.cos(e.dir) * 2.4; c.later(0.17, () => this.quake(0.16, x, z)); } break; }
+      case 'sign': this.dolls.sign(e, this.loud(e.by)); break;
+      case 'burst': { const k = this.loud(e.by); switch (e.kind) {
+        case 'seam': X.seamBurst(c, e.x, e.z, e.r, e.dir, k); this.quake(0.24 * k, e.x, e.z); break;
+        case 'shards': X.mended(c, e.x, e.z, e.r, k); this.quake(0.5 * k, e.x, e.z); break;
+        case 'splash': X.inkSplash(c, e.x, e.z, e.r, few || ++this.splashes > 4); break;
+        case 'blot': X.blotShut(c, e.x, e.z, e.r, k); this.quake(0.34 * k, e.x, e.z); break;
+        case 'sign': X.signLands(c, e.x, e.z, e.r, k); this.quake(0.2 * k, e.x, e.z); break;
+        default: { const b: { x: number; z: number; r: number } = e; this.ring(b.x, b.z, b.r, '#fff0d0'); } } break; }
       case 'dash': R.dash(c, e.x, e.z, e.dir); break;
-      case 'q': R.heroQ(c, e.hero, e.x, e.z, e.dir, e.hero === 'flint' ? 7.5 : 20, this.loud(e.by)); this.quake((e.hero === 'tinn' ? 0.4 : 0.12) * this.loud(e.by), e.x, e.z); break;
+      case 'q': if (e.hero === 'saga') { this.dolls.dart(e.by, c.now); X.dart(c, e.x, e.z, e.dir, this.loud(e.by)); this.quake(0.14 * this.loud(e.by), e.x, e.z); break; } if (e.hero === 'rune') { X.fullStop(c, e.x, e.z, e.dir, this.loud(e.by)); break; }
+        R.heroQ(c, e.hero, e.x, e.z, e.dir, e.hero === 'flint' ? 7.5 : 20, this.loud(e.by)); this.quake((e.hero === 'tinn' ? 0.4 : 0.12) * this.loud(e.by), e.x, e.z); break;
       case 'r':
-        R.heroR(c, e.hero, e.x, e.z, e.dir, 7, this.loud(e.by)); this.quake((e.hero === 'flint' ? 0.7 : 0.4) * this.loud(e.by), e.x, e.z); if (e.hero === 'tinn') this.banners.push({ x: e.x, z: e.z, t: 0, dir: e.dir });
+        R.heroR(c, e.hero, e.x, e.z, e.dir, 7, this.loud(e.by)); if (e.hero === 'rune') X.lastChapter(c, e.x, e.z, this.loud(e.by)); this.quake((e.hero === 'flint' ? 0.7 : 0.4) * this.loud(e.by), e.x, e.z); if (e.hero === 'tinn') this.banners.push({ x: e.x, z: e.z, t: 0, dir: e.dir });
         if (e.hero === 'naal') { c.later(0.4, () => { for (let i = 0; i < 6; i++) R.mend(c, l.x + Math.cos(i) * 1.2, l.y - 1, l.z + Math.sin(i) * 1.2, false); }); c.decals.add(D.QUILT, l.x, l.z, 6, col('#d8283a'), 2.4, { p: 1, delay: 0.3, color2: col('#2f7fb8'), alpha: 0.9 }); } break;
       case 'mechwarn': if (!this.warned.has(e.index)) { this.warned.set(e.index, 1); this.telegraph(ctx, e.index, e.dur); } break;
       case 'mech': this.mech(e.index, ctx, c); break;
@@ -271,6 +284,7 @@ export class Vfx implements ViewSystem {
       case 'button': R.mortar(c, x, y, z, Math.max(1.4, e.r), false); this.quake(0.2 + e.r * 0.03, x, z); break;
       case 'bead': R.mortar(c, x, y, z, Math.max(1, e.r), true); this.quake(0.08, x, z); break;
       case 'iron': R.ironSlam(c, x, y, z, Math.max(2.5, e.r)); this.quake(0.7, x, z); break;
+      case 'ink': X.inkHit(c, x, e.y, z, Math.max(1, e.r), this.hits > 14 || ++this.splashes > 5); break;
       case 'mothball': c.sprites.emit(R.P.pop, x, y + 0.4, z, 0, 0, 0, 2.4, col('#ffffff'), col('#a8c8e8')); c.wheel(R.P.mist, 7, x, z, 0.4, 0.3, 3.4, 0.6, 0, 1.5, col('#ffffff'), col('#bcd0e8')); c.toss(R.T.pebble, 4, x, y + 0.2, z, 3, 4, col('#ffffff'), undefined, 0.9); c.decals.add(D.RING, x, z, Math.max(1.6, e.r), col('#e6f4ff'), 0.4, { p: 1 }); break;
       case 'web': R.web(c, x, z, Math.max(1.4, e.r), 3); break;
       case 'spit': c.puff(R.P.drop, 7, x, y + 0.2, z, 2.4, 2.8, 0.1, 1.4, col('#e6d44a')); c.sprites.emit(R.P.thud, x, y + 0.3, z, 0, 0, 0, 1.2, col('#fff6a0'), col('#a8962a')); c.decals.add(D.STICKY, x, z, Math.max(0.8, e.r), col('#b8a02a'), 2.4); break;

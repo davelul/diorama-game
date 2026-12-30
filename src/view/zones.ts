@@ -8,6 +8,7 @@ import type { ViewCtx, ViewSystem } from './types';
 import { FL } from './fx/atlas';
 import { col, rnd } from './fx/common';
 import { D } from './fx/decals';
+import * as X from './fx/dolls';
 import * as R from './fx/recipes';
 import { RB } from './fx/ribbons';
 import { SH } from './fx/shapes';
@@ -72,6 +73,9 @@ export function createZones(ctx: ViewCtx): ViewSystem {
       case 'dust': ground(z, D.DUST, y, col('#f0d08c'), fade, k, seed); // everything runs round the eye of the storm
         for (let n = some(3 + rim * 1.8); n > 0; n--) if (spot(z, 0.62, 1)) { const v = 3.4 + z.r * 0.35; S.emit(SAND, px, py + rnd(0.15, 0.8), pz, Math.cos(pa) * v, rnd(0, 0.5), -Math.sin(pa) * v, 1.1); }
         for (let n = some(4 + area * 0.4); n > 0; n--) if (spot(z, 0.2, 1)) S.emit(R.P.sawdust, px, py + rnd(0.3, 1.6), pz, Math.cos(pa) * 5, 1, -Math.sin(pa) * 5, 1.4, col('#fff0c0'), col('#c89858')); break;
+      case 'seam': X.seam(fx, z.id, z.x, z.z, z.r, z.dir ?? 0, z.t, z.dur); break;
+      case 'blot': X.blot(fx, z.id, z.x, z.z, z.r, z.t, z.dur); break;
+      case 'ink': ground(z, D.BLOTCH, y, col(X.NIGHTINK), 1, k, seed, col(X.VIOLET), 1); for (let n = some(0.8 + area * 0.12); n > 0; n--) if (spot(z, 0, 0.8)) S.emit(R.P.firefly, px, py + 0.15, pz, 0, 0.7, 0, 0.9, col('#e2ccff'), col('#8a4dff')); break;
       default: break; // 'mech': the diorama's own art tells the story
     }
   };

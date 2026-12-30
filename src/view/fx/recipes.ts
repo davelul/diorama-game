@@ -118,6 +118,8 @@ const WHITE = col('#ffffff');
 const HARD: Partial<Record<EnemyId, true>> = { beetle: true, pillbug: true, weevil: true, stag: true, earwig: true, centipede: true };
 /** direction of the blow for the drawings below; set by whoever knows it, zero = unknown */
 export const BLOW = { x: 0, y: 0, z: 0 };
+/** the stroke that has just landed was the heavy one */
+export const BLADE = { heavy: false };
 const blow = (c: Core, d: SpriteDef, x: number, y: number, z: number, size = 1, c1?: THREE.Color | null, c2?: THREE.Color | null, delay = 0): void => c.sprites.emit(d, x, y, z, BLOW.x, BLOW.y, BLOW.z, size, c1, c2, delay);
 /** things thrown on along the blow, in a cone */
 function spray(c: Core, d: SpriteDef, n: number, x: number, y: number, z: number, v: number, size = 1, c1?: THREE.Color | null, c2?: THREE.Color | null): void {
@@ -145,6 +147,8 @@ export function hit(c: Core, src: string, x: number, y: number, z: number, crit:
     case 'spark': blow(c, P.zap, x, y, z, s * q); if (!few) c.puff(P.cold, 3, x, y, z, 5, 3, 0.05); break;
     case 'smoke': if (Math.random() < 0.2 * q) c.puff(P.lavender, 1, x, y, z, 0.4, 0.4, 0.2, 0.5, null, null, 0, 0.6); break;
     case 'melee': blow(c, P.slash, x, y, z, s * q); if (!few) { blow(c, hard ? P.clang : P.star, x, y, z, 0.6 * s); if (r?.chips) c.toss(T.chip, 1, x, y, z, 2, 2.6, chip, chip, 0.6 * s); } break;
+    case 'blade': blow(c, P.slash, x, y, z, (BLADE.heavy ? 1.9 : 1.35) * s * q, WHITE, col('#ffb930')); if (BLADE.heavy) blow(c, P.thud, x, y, z, 1.35 * s * q, col('#fff6da'), col('#ffb02e')); if (!few) { if (!BLADE.heavy) blow(c, hard ? P.clang : P.star, x, y, z, 0.72 * s); spray(c, P.finespark, BLADE.heavy ? 5 : 2, x, y, z, 7, 1.1); if (r?.chips) c.toss(T.chip, BLADE.heavy ? 2 : 1, x, y, z, 2.6, 3.4, chip, chip, 0.7 * s); } break;
+    case 'ink': if (Math.random() < (few ? 0.4 : 0.8)) blow(c, P.thud, x, y, z, 0.8 * s * q, col('#b48aff'), col('#3a1f9e')); break;
     case 'thorn': blow(c, P.slash, x, y, z, 0.7 * s * q, col('#fff0d0'), col('#a8642a')); break;
     case 'mech': blow(c, P.thud, x, y, z, 1.25 * s * q); if (!few && r?.chips) c.toss(T.chip, 1, x, y, z, 3, 4, chip, chip, 0.7 * s); break;
   }
@@ -313,6 +317,8 @@ export function heroR(c: Core, h: HeroId, x: number, z: number, dir: number, r: 
   } else if (h === 'tinn') { // four banners slam down one after the other, red strokes run between them
     if (mine) { groundWave(c, x, z, 5, c.dust, 1); c.decals.add(D.BURST, x, z, 6, col('#ffe2b0'), 0.4, { p: 1 }); } c.decals.add(D.RING, x, z, 6.2, col('#ffc24a'), 0.7, { p: 1 }); for (let n = 0; n < 4; n++) { const a = dir + Math.PI / 4 + n * Math.PI / 2, b = a + Math.PI / 2, x0 = x + Math.sin(a) * 2.7, z0 = z + Math.cos(a) * 2.7, x1 = x + Math.sin(b) * 2.7, z1 = z + Math.cos(b) * 2.7; c.later(0.18 + n * 0.09, () => { c.sprites.emit(P.star, x0, c.y(x0, z0) + 0.4, z0, 0, 1, 0, 1.8); c.stroke(x0, c.y(x0, z0) + 0.5, z0, x1, c.y(x1, z1) + 0.5, z1, 0.4, col('#ffc24a'), 0.7); }); } c.toss(T.brass, 5, x, y + 1, z, 3, 6, col(BRASS)); c.flash(x, y + 2, z, '#fff0d0', 10, 9, 0.5);
   } else if (h === 'flint') { c.sprites.emit(P.crit, x, y + 1.4, z, 0, 1, 0, 3.4, null, null, 0, 1.2); bonfire(c, x, z, r); }
+  else if (h === 'saga') { c.decals.add(D.RING, x, z, 3.2, col('#ffe9b0'), 0.4, { p: 1 }); c.wheel(P.glint, 8 * k, x, z, 1.6, 0.8, -3, 0.6, 1.4, 1.2, WHITE); c.flash(x, y + 1.4, z, '#ffe9b0', 9, 7, 0.35); } // a breath in; she breaks a moment later (fx/dolls)
+  else if (h === 'rune') { /* the pages and the ink are in fx/dolls */ }
   else { // the great patchwork: cloth after cloth pops up across the field, stitches running along the edges
     const R = mine ? 13 : 9; c.decals.add(D.QUILT, x, z, R, col('#d8283a'), 2.6, { p: 1, color2: col('#2f7fb8'), alpha: mine ? 0.95 : 0.7 }); c.decals.add(D.RING, x, z, R * 1.05, col('#fff0d8'), 0.75, { p: 1 }); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28, v = rnd(3.4, 6.4); c.debris.spawn(T.patch, x, y + 1.2, z, Math.cos(a) * v, rnd(5, 8), Math.sin(a) * v, CONFETTI[i % 5], WHITE); } for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + dir; c.stroke(x + Math.cos(a) * 1, y + 1, z + Math.sin(a) * 1, x + Math.cos(a + 0.5) * R * 0.8, c.y(x + Math.cos(a + 0.5) * R * 0.8, z + Math.sin(a + 0.5) * R * 0.8) + 0.5, z + Math.sin(a + 0.5) * R * 0.8, 0.13, col('#ff3a4e'), 0.7); } c.puff(P.fibre, 8, x, y + 1.4, z, 3.4, 3.6, 0.3, 1.5, col('#ff5a6a')); c.flash(x, y + 1.8, z, '#ffd9c0', 10, 9, 0.6);
   }

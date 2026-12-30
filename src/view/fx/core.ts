@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { ViewCtx } from '../types';
 import { initAtlas } from './atlas';
+import { Arcs } from './arcs';
 import { FX, Flashes, Ground, col, rnd, syncFx, vfxSettings, len2, len3 } from './common';
 import { Debris, type DebrisDef } from './debris';
 import { Decals } from './decals';
@@ -21,7 +22,7 @@ const TRAIL_N = 22, BOLT_W = [1.5, 1.05, 0.7, 0.45];
 export const FWD = { x: 0, z: 1 };
 
 export class Core {
-  readonly scene: THREE.Scene; readonly ground: Ground; readonly sprites: Sprites; readonly light: Solids; readonly rich: Solids; readonly debris: Debris; readonly decals: Decals; readonly ribbons: Ribbons; readonly texts: Texts; readonly flashes: Flashes; readonly overlay: Overlay;
+  readonly scene: THREE.Scene; readonly ground: Ground; readonly sprites: Sprites; readonly light: Solids; readonly rich: Solids; readonly debris: Debris; readonly decals: Decals; readonly ribbons: Ribbons; readonly texts: Texts; readonly flashes: Flashes; readonly overlay: Overlay; /** sheets swept by a blade */ readonly arcs: Arcs;
   /** colour of kicked-up dust here: the diorama's bounce colour, bleached */
   readonly dust = new THREE.Color('#cdbfa6'); readonly dustDark = new THREE.Color('#8d7c63');
   private bolts: Bolt[] = []; private strokes: Stroke[] = []; private trails: Trail[] = []; private timers: { t: number; f: () => void }[] = []; private due: (() => void)[] = []; private oldBolts: Bolt[] = []; private oldStrokes: Stroke[] = [];
@@ -32,7 +33,7 @@ export class Core {
   constructor(readonly ctx: ViewCtx) {
     initAtlas(); const s = this.scene = ctx.engine.scene, q = ctx.engine.quality.particles; FX.uFx.value = 0;
     this.ground = new Ground(ctx.def); this.sprites = new Sprites(s, q); this.light = new Solids(s, lightShapes(), 900, 'fx-light'); this.rich = new Solids(s, richShapes(), 520, 'fx-rich');
-    this.debris = new Debris(this.ground, this.light, this.rich); this.decals = new Decals(s, this.ground); this.ribbons = new Ribbons(s); this.texts = new Texts(s); this.flashes = new Flashes(ctx.engine); this.overlay = new Overlay(s, ctx.engine.camera);
+    this.debris = new Debris(this.ground, this.light, this.rich); this.decals = new Decals(s, this.ground); this.ribbons = new Ribbons(s); this.arcs = new Arcs(s); this.texts = new Texts(s); this.flashes = new Flashes(ctx.engine); this.overlay = new Overlay(s, ctx.engine.camera);
     ctx.art?.group?.traverse((o) => { const w = (o.userData.water ?? o.userData.stream) as Fluid | undefined; if (w && typeof w.heightAt === 'function') this.fluids.push({ b: w, kind: o.userData.stream ? 'stream' : /lava/.test(o.name) ? 'lava' : 'water' }); });
   }
   get now(): number { return FX.uFx.value; }
@@ -95,7 +96,7 @@ export class Core {
     } this.bolts.length = w; w = 0;
     for (const s of this.strokes) { s.t += dt; const k = s.t / s.dur; if (k >= 1) { this.oldStrokes.push(s); continue; } this.strokes[w++] = s; const hd = Math.min(1, k * 3.4), tl = Math.max(0, (k - 0.3) / 0.7), n = 10; this.ribbons.begin(s.kind, s.w * (s.kind === RB.STREAK ? 1 - k * 0.75 : 1), s.c, 1, 1, (s.ax * 7.3 + s.bz) % 1); for (let i = 0; i <= n; i++) { const u = i / n, t = tl * tl + (hd - tl * tl) * u; if (hd <= tl * tl) break; this.ribbons.pt(s.ax + (s.bx - s.ax) * t, s.ay + (s.by - s.ay) * t, s.az + (s.bz - s.az) * t, s.kind === RB.STREAK ? 1 : (0.35 + 0.65 * u) * (1 - k * 0.55), Math.sqrt(Math.sin(Math.PI * Math.min(0.985, 0.04 + u * 0.95)))); } } this.strokes.length = w;
     for (const t of this.trails) { if (!t.n) continue; const p = t.p; let s = 0; for (let i = 0; i < t.n; i++) { p[i * 4 + 3] += dt; if (p[i * 4 + 3] > t.life) s = i + 1; } if (s) { p.copyWithin(0, s * 4, t.n * 4); t.n -= s; } if (t.n < 2) { if (!t.used) t.n = 0; t.used = false; continue; } t.used = false; this.ribbons.begin(t.kind, t.w, t.c, t.alpha, t.glow, t.key * 0.37 % 1); for (let i = 0; i < t.n; i++) { const a = 1 - p[i * 4 + 3] / t.life, hd = Math.min(1, (t.n - 1 - i) / 4), nose = Math.sqrt(hd * (2 - hd)); this.ribbons.pt(p[i * 4], p[i * 4 + 1], p[i * 4 + 2], a * a * (0.25 + 0.75 * nose), (0.25 + 0.75 * a) * nose); } }
-    this.flashes.update(dt); this.overlay.update(dt); this.sprites.flush(); this.decals.flush(dt); this.ribbons.flush(); this.texts.flush(dt); this.light.flush(); this.rich.flush();
+    this.flashes.update(dt); this.overlay.update(dt); this.sprites.flush(); this.decals.flush(dt); this.ribbons.flush(); this.arcs.flush(dt); this.texts.flush(dt); this.light.flush(); this.rich.flush();
   }
-  dispose(): void { this.overlay.dispose(); this.sprites.dispose(); this.light.dispose(); this.rich.dispose(); this.decals.dispose(); this.ribbons.dispose(); this.texts.dispose(); this.ground.dispose(); this.timers.length = 0; }
+  dispose(): void { this.overlay.dispose(); this.sprites.dispose(); this.light.dispose(); this.rich.dispose(); this.decals.dispose(); this.ribbons.dispose(); this.arcs.dispose(); this.texts.dispose(); this.ground.dispose(); this.timers.length = 0; }
 }
