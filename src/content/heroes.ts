@@ -1,6 +1,7 @@
 /** The six figures: wood, porcelain, paper, tin, sulphur and thread. Numbers here are the base values the sim uses. */
 import type { L } from '@/core/i18n';
 import type { HeroId, ProjectileKind } from '@/sim/types';
+import { CHARMS } from './charms';
 import { fill, l } from './text';
 
 export interface AbilityDef { name: L; desc: L; /** Q: cooldown in seconds. R: seconds of fighting to charge (kills shorten it). */ cd: number }
@@ -51,7 +52,7 @@ export const SWING_HIT = [0, 0.09, 0.09, 0.17] as const;
 /** Saga, Shards: how far the whirl of porcelain reaches while HF.SHARDS is set. */
 export const SHARDS_R = 3.6;
 /** The same with the charm that makes her a full dinner service. */
-export const shardsReach = (charms: readonly string[]): number => SHARDS_R * (charms.includes('dinnerservice') ? 1.35 : 1);
+export const shardsReach = (charms: readonly string[]): number => SHARDS_R * (charms.includes('dinnerservice') ? 1 + CHARMS.dinnerservice.v.r : 1);
 /** Steady aim: stand still this long for this much more fire rate. */
 export const STEADY = { t: 0.4, rate: 0.35 };
 export const DASH = { dist: 4.4, time: 0.18, cd: 2.4 };
@@ -74,7 +75,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     bow: { name: l('Crossbow', 'Armbrøst'), desc: l('Heavy bolts that pass through up to four pests in a line and care little for armour.', 'Tunge bolter som går gjennom opptil fire skadedyr på rad, og som bryr seg lite om panser.') },
     q: { name: l('Punch Bolt', 'Dundrebolt'), cd: 9, desc: l('One enormous bolt through everything in a line. What survives is moved back a good way.', 'Én diger bolt gjennom alt på rekke. Det som overlever, blir flyttet et godt stykke tilbake.') },
     r: { name: l('Hold the Line', 'Hold linja'), cd: 75, desc: fill(l('Four tin guards block the road for {dur} seconds, and everything that stands guard is mended.', 'Fire tinnvakter sperrer veien i {dur} sekunder, og alt som står vakt, blir reparert.'), { dur: A.holdLine.dur }) },
-    stars: 4, speed: 5.5, range: 10, dmg: 20.4, period: 1.28, arrow: 'bolt', arrowSpeed: 34, crit: 0.05, critMul: 2, pierce: 3, bounce: 0, bounceMul: 0, ap: 6, burn: 0, burnT: 0, knock: 0.35,
+    stars: 4, speed: 5.5, range: 10, dmg: 20.8, period: 1.28, arrow: 'bolt', arrowSpeed: 34, crit: 0.05, critMul: 2, pierce: 3, bounce: 0, bounceMul: 0, ap: 6, burn: 0, burnT: 0, knock: 0.35,
     ratings: { power: 4, reach: 3, crowd: 4, control: 5, support: 2 },
   },
   flint: {
@@ -92,7 +93,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     bow: { name: l('Needle Bow', 'Nålebue'), desc: l('The thread pulls each needle on to two more pests nearby.', 'Tråden drar hver nål videre til to skadedyr til i nærheten.') },
     q: { name: l('Stitch', 'Sy sammen'), cd: 11, desc: fill(l('Sews up to {n} pests together. They slow down, and what hurts one hurts them all.', 'Syr sammen opptil {n} skadedyr. De sakker farten, og det som skader én, skader alle.'), { n: A.stitch.n }) },
     r: { name: l('Patchwork', 'Lappeteppe'), cd: 70, desc: fill(l('Mends and shields the Lamp, shakes every tower free, and hurries figures and towers along for {dur} seconds.', 'Lapper og skjermer Lampen, løsner alle tårn og får figurer og tårn til å skynde seg i {dur} sekunder.'), { dur: A.patchwork.dur }) },
-    stars: 18, speed: 6.1, range: 9.5, dmg: 9.3, period: 0.56, arrow: 'needle', arrowSpeed: 32, crit: 0.05, critMul: 2, pierce: 0, bounce: 2, bounceMul: 0.7, ap: 3, burn: 0, burnT: 0, knock: 0,
+    stars: 18, speed: 6.1, range: 9.5, dmg: 8.8, period: 0.56, arrow: 'needle', arrowSpeed: 32, crit: 0.05, critMul: 2, pierce: 0, bounce: 2, bounceMul: 0.7, ap: 3, burn: 0, burnT: 0, knock: 0,
     ratings: { power: 3, reach: 3, crowd: 4, control: 4, support: 5 },
   },
   saga: {
@@ -101,7 +102,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     bow: { name: l('Letter Opener', 'Brevåpneren'), desc: l('A brass blade that sweeps everything in front of her: left, right, and a third stroke from above that stuns and pushes. She jumps for whatever flies.', 'Et messingblad som feier alt foran henne: venstre, høyre, og et tredje slag ovenfra som lammer og dytter. Det som flyr, hopper hun etter.') },
     q: { name: l('Gold Seam', 'Gullsøm'), cd: 8, desc: l('Darts straight through a line of pests. A seam of gold stays in the air behind her, and bursts a moment later.', 'Farer tvers gjennom en rekke skadedyr. En søm av gull blir hengende i lufta bak henne og sprenges et øyeblikk etter.') },
     r: { name: l('Shards', 'Skår'), cd: 70, desc: fill(l('Goes to pieces for {dur} seconds and sweeps the road around her with them. Then she is mended, with a blow of gold.', 'Går i knas i {dur} sekunder og feier veien rundt seg med bitene. Så blir hun hel igjen, med et smell av gull.'), { dur: A.shards.dur }) },
-    stars: 0, speed: 6.6, range: 3.4, dmg: 10, period: 0.5, arrow: 'shard', arrowSpeed: 26, crit: 0.08, critMul: 2, pierce: 0, bounce: 0, bounceMul: 0, ap: 4, burn: 0, burnT: 0, knock: 0,
+    stars: 0, speed: 6.6, range: 3.4, dmg: 9.7, period: 0.5, arrow: 'shard', arrowSpeed: 26, crit: 0.08, critMul: 2, pierce: 0, bounce: 0, bounceMul: 0, ap: 4, burn: 0, burnT: 0, knock: 0,
     ratings: { power: 5, reach: 1, crowd: 5, control: 3, support: 1 },
   },
   rune: {
@@ -110,7 +111,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     bow: { name: l('Quill Staff', 'Fjærstaven'), desc: l('Drops of ink that find their own way, burst, and do not mind armour. When an inked pest falls, the ink splashes onto its neighbours.', 'Blekkdråper som finner veien selv, sprekker og ikke bryr seg om panser. Når et skadedyr med blekk på seg faller, spruter blekket på naboene.') },
     q: { name: l('Full Stop', 'Punktum'), cd: 11, desc: fill(l('A blot that draws everything around it to its middle for {dur} seconds. Then it closes.', 'En flekk som trekker alt rundt seg inn mot midten i {dur} sekunder. Så lukker den seg.'), { dur: A.blot.dur }) },
     r: { name: l('The Last Chapter', 'Siste kapittel'), cd: 72, desc: fill(l('Writes {n} signs into the sky. They come down one after another, where the pests stand thickest.', 'Skriver {n} tegn på himmelen. De kommer ned ett etter ett, der skadedyrene står tettest.'), { n: A.chapter.n }) },
-    stars: 0, speed: 5.7, range: 9, dmg: 14.3, period: 1.05, arrow: 'ink', arrowSpeed: 16, crit: 0.05, critMul: 2, pierce: 0, bounce: 0, bounceMul: 0, ap: 99, burn: 0, burnT: 0, knock: 0, splash: 0.6, splashR: 1.6,
+    stars: 0, speed: 5.7, range: 9, dmg: 14.8, period: 1.05, arrow: 'ink', arrowSpeed: 16, crit: 0.05, critMul: 2, pierce: 0, bounce: 0, bounceMul: 0, ap: 99, burn: 0, burnT: 0, knock: 0, splash: 0.6, splashR: 1.6,
     ratings: { power: 3, reach: 3, crowd: 5, control: 4, support: 2 },
   },
 };

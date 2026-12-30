@@ -44,6 +44,6 @@ export function castShards(w: World, x: HeroX, dmg: number): void { const big = 
 export function shardsTick(w: World, x: HeroX): void {
   const h = x.h, s = x.shards!; s.t -= TICK; s.beat -= TICK;
   if (s.beat <= 0) { s.beat += P.tick; for (const q of [...w.query(h.x, h.z, s.r, 1)]) { w.damage(q, s.dmg * s.cut, 'blade', h.id, 8); w.slow(q, P.slow, 0.4); } }
-  if (s.t > 0) return; x.shards = null; w.emit({ e: 'burst', kind: 'shards', x: h.x, z: h.z, r: P.endR, dir: h.dir, by: h.id }); w.blast(h.x, h.z, P.endR, s.dmg * P.end, 'blade', h.id, { ap: 12, stun: P.stun, knock: P.knock });
+  if (s.t > 0) return; x.shards = null; w.emit({ e: 'burst', kind: 'shards', x: h.x, z: h.z, r: P.endR, dir: h.dir, by: h.id }); w.blast(h.x, h.z, P.endR, s.dmg * P.end * (s.cut / P.mul), 'blade', h.id, { ap: 12, stun: P.stun, knock: P.knock });
   if (x.m.re === 'strongermended') { const M = CHARMS.strongermended.v; x.hasteT = w.time + M.dur; x.haste = M.rate; }
 }

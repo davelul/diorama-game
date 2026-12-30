@@ -23,8 +23,8 @@ Code is the source of truth: numbers and words in `src/content/*`, behaviour in 
   |---|---|---|---|---|---|
   | 1 | 1 × | 1 × | 1 × | 100 % |  |
   | 2 | 1.5 × | 1.95 × | 1.9 × | 100 % |  |
-  | 3 | 2.5 × | 2.82 × | 3.2 × | 81 % | two gates at once, 1 thief |
-  | 4 | 3.5 × | 4 × | 4.5 × | 72 % | two gates at once, 3 thieves |
+  | 3 | 2.5 × | 3.1 × | 3.5 × | 81 % | two gates at once, 1 thief |
+  | 4 | 3.5 × | 4.55 × | 5 × | 72 % | two gates at once, 3 thieves |
 
   From three on, half of every larger group comes through the next gate at the same moment, and thieves come along from the third wave (from the aurora on, where the cabinet introduces them). On a diorama with a single road, the cove, no second gate can open: pests there have 1.18 × the health of the table instead.
 - **A full board**: with 150 pests in play the gates wait until there is room. Drawing and network are made for 200, and some pests split or breed.
@@ -174,54 +174,53 @@ Bots play whole runs in worker threads by the same rules as everyone. `*` marks 
 Also: the worse half of the plots costs at least 25 points · a board without the towers unlocked so far clearly struggles from the third diorama on · no figure more than 12 points from the middle · teams of two to four within 10 points of one alone · no Lamp goes from good health to nothing in a wave without a boss in it, and at most 45 % of all losses fall to the last boss. **Run `--fit --write` again after a layout changes** (it aims at 75 % in the cove and 58 % after), and judge the result on evenings the fit has not seen (`--from 201`).
 
 ### How it stands
-Real layouts, all six figures, evenings no fit has seen. In brackets: before the third round, with the four old figures. 24 runs a cell on Proper (one run is 4 points, chance alone moves a cell by 10), 12 on Calm and Infestation (14). After this table the aurora, the workshop, Saga, Rune and Tinn were each moved by 2 to 7 per cent more towards the middle, the cove on Infestation made 7 per cent tougher and Calm 1 per cent; the table has not been run again since.
+Real layouts, all six figures, evenings no fit has seen. In brackets: before the third round, with the four old figures and other rules. 24 runs a cell on Proper (one run is 4 points, chance alone moves a cell by 10), 12 on Calm and Infestation (14). The forge was eased by 5 % after the rest had been run, and its row was run again. After the table the figures were moved by 2 to 5 % (below); the rows were not run again for that.
 
 | Diorama | Proper: competent | mediocre | minutes | Weapon's share | Calm: mediocre | Infestation: competent |
 |---|---|---|---|---|---|---|
-| Cove | 75 % (96) | 50 % (71) | 8 | 47 % | 92 % (100) | 67 % (33) |
-| Mill | 58 % (96) | 29 % (79) | 12 | 60 % | 67 % (100) | 50 % (38) |
-| Stave church | 63 % (100) | 33 % (63) | 17 | 54 % | 83 % (100) | 50 % (33) |
-| Aurora | 42 % (88) | 21 % (58) | 12 | 55 % | 58 % (100) | 17 % (21) |
-| Garden | 63 % (96) | 38 % (88) | 17 | 53 % | 75 % (100) | 42 % (50) |
-| Temple | 50 % (83) | 0 % (67) | 12 | 46 % | 92 % (100) | 25 % (50) |
-| Oasis | 71 % (88) | 42 % (54) | 12 | 38 % | 75 % (100) | 25 % (33) |
-| Rain city | 50 % (88) | 13 % (63) | 14 | 56 % | 58 % (100) | 25 % (17) |
-| Forge | 67 % (83) | 17 % (17) | 15 | 45 % | 83 % (100) | 25 % (29) |
-| Aquarium | 50 % (79) | 17 % (50) | 14 | 49 % | 100 % (100) | 17 % (38) |
-| Clouds | 63 % (92) | 38 % (75) | 12 | 57 % | 83 % (100) | 42 % (38) |
-| Workshop | 79 % (96) | 8 % (71) | 18 | 40 % | 50 % (100) | 25 % (46) |
-| *All* | 61 % (90) | 26 % (63) | | | 76 % (100) | 34 % (36) |
+| Cove | 71 % (96) | 50 % (71) | 8 | 43 % | 100 % (100) | 42 % (33) |
+| Mill | 67 % (96) | 29 % (79) | 13 | 62 % | 50 % (100) | 33 % (38) |
+| Stave church | 58 % (100) | 17 % (63) | 20 | 50 % | 92 % (100) | 33 % (33) |
+| Aurora | 46 % (88) | 17 % (58) | 13 | 57 % | 67 % (100) | 25 % (21) |
+| Garden | 79 % (96) | 17 % (88) | 20 | 54 % | 50 % (100) | 25 % (50) |
+| Temple | 50 % (83) | 25 % (67) | 13 | 47 % | 67 % (100) | 42 % (50) |
+| Oasis | 46 % (88) | 21 % (54) | 12 | 39 % | 67 % (100) | 42 % (33) |
+| Rain city | 67 % (88) | 17 % (63) | 17 | 49 % | 58 % (100) | 17 % (17) |
+| Forge | 83 % (83) | 13 % (17) | 16 | 46 % | 67 % (100) | 33 % (29) |
+| Aquarium | 75 % (79) | 29 % (50) | 15 | 47 % | 83 % (100) | 58 % (38) |
+| Clouds | 63 % (92) | 13 % (75) | 13 | 56 % | 50 % (100) | 42 % (38) |
+| Workshop | 63 % (96) | 25 % (71) | 19 | 41 % | 75 % (100) | 17 % (46) |
+| *All* | 64 % (90) | 23 % (63) | | | 69 % (100) | 34 % (36) |
 
-*Passive*: 0 % everywhere, out in the second or third wave.
+*Passive*: 0 % everywhere, out between the second and the fifth wave.
 
-**What decides it**, dioramas 3 to 9, Proper, competent, 84 runs a row (± 5 points), just before the last fit of the dioramas:
+**Where evenings end.** On Proper 37 % of the losses fall to the last boss (62 % before bosses took bites), on Calm 51 %, on Infestation 26 %, with four figures 1 %. The Lamp was above 60 % when the last wave began and no boss was in it: never, by rule (18 % before, 61 % with four figures). A lost evening gets through 77 % of the waves on average, so most of them leave the early tower and the star on account behind.
+
+**What decides it**, dioramas 3 to 9, Proper, competent, 84 runs a row (± 5 points):
 
 | | Now | Before |
 |---|---|---|
-| Everything unlocked so far | 60 % | 89 % |
-| Only the better half of the plots | 62 % | 93 % |
-| Only the worse half | 24 % | 56 % |
-| Without the tower that came last | 56 % | 92 % |
-| Only what one starts with (watchtower, thimble, barricade) | 45 % | 88 % |
-| Perks of somebody who has been back for the stars | 69 % | |
+| Everything unlocked so far | 68 % | 89 % |
+| Only the better half of the plots | 64 % | 93 % |
+| Only the worse half | 29 % | 56 % |
+| Without the tower that came last | 58 % | 92 % |
+| Only what one starts with (watchtower, thimble, barricade) | 14 % | 88 % |
+| Perks of somebody who has been back for the stars | 74 % | |
 
-So: where a tower stands decides most, and a row of watchtowers no longer does. The newest tower alone is worth less than hoped to a bot that does not know it is new.
+So: where a tower stands decides most, and the towers one starts with no longer carry an evening by themselves.
 
-**Figures**, six dioramas, Proper, competent, 48 runs each (± 7): Saga 73, Rune 69, Nål 67, Flint 67, Linnea 65, Tinn 54 % (he got 2 % more damage after that). For a mediocre bot Saga is the kindest (38 %, the others 15 to 33): she stands where it happens and cannot miss.
+**Figures**, six dioramas, Proper, competent, 72 runs each (± 6): Nål 71, Rune 69, Linnea 64, Saga 64, Flint 63, Tinn 63 %. (Nål lost 5 % of his damage and Rune gained 3 % after a first run at 81 and 53; those two were run again.) A mediocre bot gets 27 % with Saga, Nål and Linnea, 21 with Tinn, 17 with Rune and Flint (± 6).
 
-**In company**, five dioramas, Proper, competent (mediocre), 60 to 80 runs each (± 6):
+**In company**, five dioramas, Proper, 60 runs a cell (± 6):
 
 | Figures | Competent | Mediocre |
 |---|---|---|
-| 1 | 73 % | 38 % |
-| 2, health 1.8 × | 92 % | 42 % |
-| 2, health 2.05 × | 68 % | 21 % |
-| 3 | 80 % | 35 % |
-| 4 | 77 % | 22 % |
+| 1, the same dioramas | 62 % | 23 % |
+| 2 | 68 % | 25 % |
+| 3 | 68 % | 13 % |
+| 4 | 67 % | 13 % |
 
-Two figures play with 1.95 ×, between the two rows; that very number has not been run. Bots do not talk to each other, so a team that agrees on who takes which road should do better.
-
-A lost evening gets through 78 % of the waves on average, so most of them leave the early tower and the star on account behind. 62 % of the losses fall to the final boss. In 18 % the Lamp was above 60 % when the last wave began and nobody big was in it: the ember gives 45 seconds' grace there, but the aim of none at all is not met. With four figures it is 61 %, because waves through two gates are large.
+Bots do not talk to each other, so a team that agrees on who takes which road should do better. (The row for two was run before the forge was eased.)
 
 ### What the mechanisms are worth
 The same evenings with and without the mechanism, competent bot alone on Infestation, 14 pairs (24 for the aurora, the temple and the aquarium), measured in the second round, with the health of that time. One standard error of the difference is 10 to 15 points, so single rows say little: over all twelve the mechanism is worth about 10 points. A competent player has to want to walk there: the bot looks ahead at who will be standing in the way, and counts what the bow gives up meanwhile.

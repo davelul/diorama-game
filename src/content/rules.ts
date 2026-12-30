@@ -22,8 +22,8 @@ export interface Company { count: number; hp: number; boss: number; pay: number;
 const COMPANY: Company[] = [
   { count: 1, hp: 1, boss: 1, pay: 1, split: false, thieves: 0 },
   { count: 1.5, hp: 1.95, boss: 1.9, pay: 1, split: false, thieves: 0 },
-  { count: 2.5, hp: 2.82, boss: 3.2, pay: 0.81, split: true, thieves: 1 },
-  { count: 3.5, hp: 4, boss: 4.5, pay: 0.72, split: true, thieves: 3 },
+  { count: 2.5, hp: 3.1, boss: 3.5, pay: 0.81, split: true, thieves: 1 },
+  { count: 3.5, hp: 4.55, boss: 5, pay: 0.72, split: true, thieves: 3 },
 ];
 export const company = (players: number): Company => COMPANY[Math.max(1, Math.min(COMPANY.length, players)) - 1];
 

@@ -100,8 +100,8 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 | Linnea | R | **Rime Riders** · Rimryttere | The Wild Hunt: whatever survives is frozen for 3 seconds and takes 60 % more damage for 8 seconds. | +6 % | For bosses and tough waves: the towers get eight seconds of brittle pests. |
 | Saga | Q | **Gold Wire** · Gulltråd | Gold Seam: hangs in the air for 5 seconds before it bursts, and cuts whoever crosses it. | +4 % | A trap across the road instead of a blow. |
 | Saga | Q | **Good as New** · God som ny | Gold Seam: every pest she darts through makes it ready 0.9 seconds sooner, 5 pests at most. | +4 % | For crowds: the longer the queue she goes through, the sooner she goes again. |
-| Saga | R | **The Whole Service** · Hele serviset | Shards: reach 35 % further, whirl 60 % longer and cut 140 % deeper. There were more plates. | +2 % | Wider and longer: a road closed for a while. Measures low for its rarity: the board of the measurement has no gate to close, and it wants another look. |
-| Saga | R | **Stronger at the Joins** · Sterkest i skjøtene | Shards: once she is whole again, Saga strikes 80 % faster for 14 seconds. | +5 % | The great ability as a beginning, not an end. |
+| Saga | R | **The Whole Service** · Hele serviset | Shards: reach 50 % further, whirl 60 % longer and cut 180 % deeper. There were more plates. | +5 % | Wider and longer: a road closed for a while. |
+| Saga | R | **Stronger at the Joins** · Sterkest i skjøtene | Shards: once she is whole again, Saga strikes 100 % faster for 15 seconds. | +6 % | The great ability as a beginning, not an end. |
 | Rune | Q | **Ellipsis** · Tre prikker | Full Stop: 3 smaller ones along the road, half a second apart. | +4 % | Along the road, where a queue is longer than one blot. |
 | Rune | Q | **Exclamation Mark** · Utropstegn | Full Stop: closes with 40 % more damage, and stuns for 0.9 seconds. | +7 % | One spot, and no doubt about it. |
 | Rune | R | **Epilogue** · Etterord | The Last Chapter: every sign leaves a pool of ink on the road for 6 seconds. Pests in it are 35 % slower. | +9 % | Time for the towers. |
