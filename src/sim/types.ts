@@ -28,9 +28,10 @@ export const EF = {
   /** carries coins that are yours: a thief on its way out, a mouse with full cheeks */ LOADED: 262144,
   /** one of the last ones: it has noticed, and hurries */ HURRY: 524288,
   /** blinded by the Lamp's light: slow */ DAZZLED: 1048576,
+  /** wet with Rune's ink: when it falls, the ink splashes onto its neighbours */ INKED: 2097152,
 } as const;
 /** Hero status bit flags (Hero.flags). */
-export const HF = { STEADY: 1, DASHING: 2, HASTE: 8, POURING: 32, NEAR_FULL_ULT: 64, /** close to a jammed tower and shaking it free */ FREEING: 128 } as const;
+export const HF = { STEADY: 1, DASHING: 2, HASTE: 8, POURING: 32, NEAR_FULL_ULT: 64, /** close to a jammed tower and shaking it free */ FREEING: 128, /** Saga is in pieces: a whirl of porcelain, SHARDS_R wide (content/heroes.ts) */ SHARDS: 256 } as const;
 
 /** Everything that moves carries previous-tick px/pz(/py) so the view can interpolate: lerp(px, x, alpha). */
 export interface Hero {
@@ -66,6 +67,7 @@ export interface Hero {
   dashDir: number; dashV: number;   // direction and speed of the current dash / knockback
   stillT: number;           // seconds standing still (steady aim from 0.4 s)
   rerolls: number;          // draft rerolls used this run
+  step: number;             // Saga: the current stroke of her chain: 1 left, 2 right, 3 the heavy chop, 0 at rest
 }
 
 export interface Enemy {
@@ -113,7 +115,8 @@ export interface Tower {
 }
 
 export type ProjectileKind =
-  | 'arrow' | 'bolt' | 'firearrow' | 'needle' | 'pin' | 'longshot' | 'button' | 'bead' | 'iron' | 'mothball' | 'web' | 'spit' | 'rainarrow' | 'spark';
+  | 'arrow' | 'bolt' | 'firearrow' | 'needle' | 'pin' | 'longshot' | 'button' | 'bead' | 'iron' | 'mothball' | 'web' | 'spit' | 'rainarrow' | 'spark'
+  /** Rune: a drop of ink that finds its own way */ | 'ink' /** Saga: a splinter of porcelain, flies straight: the extra shots that charms give her */ | 'shard';
 export interface Projectile {
   id: number; kind: ProjectileKind;
   x: number; y: number; z: number; px: number; py: number; pz: number;   // y is absolute world height
@@ -126,9 +129,11 @@ export type PickupKind = 'coin' | 'bigcoin' | 'oil' | 'spark';
 export interface Pickup { id: number; kind: PickupKind; x: number; z: number; px: number; pz: number; value: number; bornT: number; to: number /* hero slot it flies to, -1 idle */ }
 export type SoldierKind = 'tin' | 'nutcracker' | 'drummer' | 'guard' | 'stag' /* spectral hunt */;
 export interface Soldier { id: number; kind: SoldierKind; owner: number; x: number; z: number; px: number; pz: number; dir: number; pdir: number; hp: number; maxHp: number; shotT: number; moving: number; ttl: number }
-export type ZoneKind = 'fire' | 'smoke' | 'drowsy' | 'frost' | 'spore' /* mends pests, wears down soldiers */ | 'web' /* silk over the road: soldiers caught in it cannot strike */ | 'rainarrows' | 'static' | 'sticky' | 'dust' /* towers in it work at half speed */ | 'mech';
+export type ZoneKind = 'fire' | 'smoke' | 'drowsy' | 'frost' | 'spore' /* mends pests, wears down soldiers */ | 'web' /* silk over the road: soldiers caught in it cannot strike */ | 'rainarrows' | 'static' | 'sticky' | 'dust' /* towers in it work at half speed */ | 'mech'
+  /** Rune, Full Stop: draws pests to its middle until it closes */ | 'blot' /** Rune: ink that stays on the road, slows and stains */ | 'ink'
+  /** Saga, Gold Seam: a line in the air, x, z = its middle, r = half its length, dir = its direction. Lasts longer as Gold Wire, and cuts whoever crosses it */ | 'seam';
 /** Lingering ground effect. */
-export interface Zone { id: number; kind: ZoneKind; x: number; z: number; r: number; t: number; dur: number; owner: number }
+export interface Zone { id: number; kind: ZoneKind; x: number; z: number; r: number; t: number; dur: number; owner: number; /** only lines (seam) */ dir?: number }
 /** Runtime state of a diorama mechanism. */
 export interface Mech { id: string; /** a periodic one that is ready and only waits for company in its area */ waiting?: boolean; cd: number; cdMax: number; warnT: number /* >0: telegraphing, seconds left */; activeT: number /* >0 while acting */; uses: number }
 
@@ -204,9 +209,10 @@ export type Command =
   | { t: 'speed'; v: number }
   | { t: 'cheat'; what: string; v?: number };          // dev only
 
+export type BurstKind = 'seam' | 'shards' | 'splash' | 'blot' | 'sign';
 export type SimEvent =
   | { e: 'spawn'; id: number; type: EnemyId; x: number; z: number }
-  | { e: 'hit'; id: number; x: number; y: number; z: number; dmg: number; crit: boolean; src: 'arrow' | 'bolt' | 'fire' | 'needle' | 'blast' | 'frost' | 'beam' | 'spark' | 'smoke' | 'melee' | 'mech' | 'thorn' }
+  | { e: 'hit'; id: number; x: number; y: number; z: number; dmg: number; crit: boolean; src: 'arrow' | 'bolt' | 'fire' | 'needle' | 'blast' | 'frost' | 'beam' | 'spark' | 'smoke' | 'melee' | 'mech' | 'thorn' /* Saga's strokes, seam and shards */ | 'blade' /* everything of Rune's */ | 'ink' }
   | { e: 'die'; id: number; type: EnemyId; x: number; y: number; z: number; dir: number; scale: number; by: number }
   | { e: 'split'; x: number; z: number }
   | { e: 'shieldbreak'; id: number; x: number; z: number }
@@ -246,6 +252,12 @@ export type SimEvent =
   | { e: 'dash'; by: number; x: number; z: number; dir: number }
   | { e: 'q'; by: number; hero: HeroId; x: number; z: number; dir: number }
   | { e: 'r'; by: number; hero: HeroId; x: number; z: number; dir: number }
+  /** Saga's stroke begins (nothing flies). step 1 = left sweep, 2 = right sweep back, 3 = overhead chop; arc = half angle; dur = seconds to the next one; up = she leaps at a flyer. Damage follows after SWING_HIT[step] seconds. */
+  | { e: 'swing'; by: number; step: number; x: number; z: number; dir: number; reach: number; arc: number; dur: number; up: boolean }
+  /** Something of Saga's or Rune's goes off: her seam (r = half its length, along dir), her being whole again, an inked pest that fell, the blot closing, a sign landing. */
+  | { e: 'burst'; kind: BurstKind; x: number; z: number; r: number; dir: number; by: number }
+  /** Rune, The Last Chapter: sign number n is written over (x,z) and lands in `dur` seconds. */
+  | { e: 'sign'; by: number; n: number; x: number; z: number; r: number; dur: number; last: boolean }
   | { e: 'mechwarn'; index: number; dur: number }
   | { e: 'mech'; index: number; by: number }
   | { e: 'draft'; round: number }

@@ -36,6 +36,10 @@ export const ABILITY = {
   stitch: { n: 6, r: 11, dur: 5, share: 0.45, slow: 0.5, mul: 1.1 },
   patchwork: { lampHeal: 5, lampShield: 20, dur: 8, haste: 0.4 },
 } as const;
+/** Saga: seconds from the start of a stroke (event `swing`) until it lands, by step; step 0 does not exist. */
+export const SWING_HIT = [0, 0.09, 0.09, 0.17] as const;
+/** Saga, Shards: how far the whirl of porcelain reaches while HF.SHARDS is set. */
+export const SHARDS_R = 3.6;
 /** Steady aim: stand still this long for this much more fire rate. */
 export const STEADY = { t: 0.4, rate: 0.35 };
 export const DASH = { dist: 4.4, time: 0.18, cd: 2.4 };

@@ -4,7 +4,7 @@
  * Predictors guess a field from the baseline record so that "moved as expected" costs one bit. They use exact integer/IEEE arithmetic only (no Math.sin),
  * so host and client always agree; a wrong guess only costs bits, never correctness.
  */
-import { ENEMY_IDS, HERO_IDS, TOWER_IDS, type EnemyAct, type Hero, type JamKind, type PickupKind, type ProjectileKind, type SoldierKind, type ZoneKind } from '@/sim/types';
+import { ENEMY_IDS, HERO_IDS, TOWER_IDS, type BurstKind, type EnemyAct, type Hero, type JamKind, type PickupKind, type ProjectileKind, type SoldierKind, type ZoneKind } from '@/sim/types';
 import { WireError, type BitReader, type BitWriter } from './bits';
 import { canon, equal, readDelta, writeDelta, type Json } from './value';
 
@@ -35,14 +35,15 @@ function layout(key: string, spec: FieldSpec[], skip: string[] = []): Layout {
   return { key, fields, ix, known: new Set([...Object.keys(ix), ...skip]), groups, index: fields.map((f) => new Map((f.list ?? []).map((s, i) => [s, i]))) };
 }
 const MOTION = ['id', 'px', 'py', 'pz', 'pdir'];
-const PROJ: ProjectileKind[] = ['arrow', 'bolt', 'firearrow', 'needle', 'pin', 'longshot', 'button', 'bead', 'iron', 'mothball', 'web', 'spit', 'rainarrow', 'spark'];
+const PROJ: ProjectileKind[] = ['arrow', 'bolt', 'firearrow', 'needle', 'pin', 'longshot', 'button', 'bead', 'iron', 'mothball', 'web', 'spit', 'rainarrow', 'spark', 'ink', 'shard'];
 const PICK: PickupKind[] = ['coin', 'bigcoin', 'oil', 'spark'];
 const SOLD: SoldierKind[] = ['tin', 'nutcracker', 'drummer', 'guard', 'stag'];
-const ZONE: ZoneKind[] = ['fire', 'smoke', 'drowsy', 'frost', 'spore', 'web', 'rainarrows', 'static', 'sticky', 'dust', 'mech'];
+const ZONE: ZoneKind[] = ['fire', 'smoke', 'drowsy', 'frost', 'spore', 'web', 'rainarrows', 'static', 'sticky', 'dust', 'mech', 'blot', 'ink', 'seam'];
 const ACT: EnemyAct[] = ['', 'windup', 'charge', 'spit', 'summon', 'eat', 'sweep', 'gust', 'dim', 'dive', 'curl', 'roar', 'steal', 'jam', 'chew'];
 const JAM: JamKind[] = ['', 'glue', 'web', 'sting', 'dust', 'knock'];
 const STATE: Hero['state'][] = ['alive', 'gone'];
-const SRC = ['arrow', 'bolt', 'fire', 'needle', 'blast', 'frost', 'beam', 'spark', 'smoke', 'melee', 'mech', 'thorn'];
+const BURST: BurstKind[] = ['seam', 'shards', 'splash', 'blot', 'sign'];
+const SRC = ['arrow', 'bolt', 'fire', 'needle', 'blast', 'frost', 'beam', 'spark', 'smoke', 'melee', 'mech', 'thorn', 'blade', 'ink'];
 
 /** walking at `speed` (1/128 u/s) along `dir`, positions in 1/256 u, dt in ticks */
 const walkX: Opt = { lerp: true, pred: (ix) => (b, dt) => Math.round(b[ix.x] + b[ix.speed] * dt * SIN[b[ix.dir]] / 245760) };
@@ -58,7 +59,7 @@ export const TABLES: Layout[] = [
     ['x', 'q', 1024, 0, L], ['z', 'q', 1024, 0, L], ['dir', 'a', 0, 0, L], ['aim', 'a', 0, 0, L], ['moving', 'q', 64, 0, L], ['stillT', 'q', 60, 0, L],
     ['dashT', 'q', 240, 1], ['dashCd', 'q', 240, 1, { pred: (ix) => (b, dt) => (b[ix.dashCd] > 0 ? Math.max(0, b[ix.dashCd] - 8 * dt) : b[ix.dashCd]) }], ['dashDir', 'a', 0, 1], ['dashV', 'q', 64, 1], ['speed', 'q', 256, 1], ['qCd', 'q', 60, 1, down('qCd')], ['shotT', 't', 60, 1], ['targetId', 'i', 1, 1], ['flags', 'i', 1, 1], ['nearPlot', 'i', 1, 1], ['nearMech', 'i', 1, 1], ['pourP', 'q', 128, 1], ['nearLamp', 'b', 1, 1],
     ['rCharge', 'q', 1024, 2], ['damage', 'q', 1, 2, S], ['kills', 'i', 1, 2, S], ['coins', 'i', 1, 2, S], ['shotPeriod', 'q', 512, 2],
-    ['hero', 'e', HERO_IDS, 3], ['color', 'i', 1, 3], ['state', 'e', STATE, 3], ['range', 'q', 64, 3], ['dashCdMax', 'q', 240, 3], ['qCdMax', 'q', 60, 3], ['freed', 'i', 1, 3], ['oil', 'q', 8, 3], ['built', 'i', 1, 3], ['rerolls', 'i', 1, 3],
+    ['hero', 'e', HERO_IDS, 3], ['color', 'i', 1, 3], ['state', 'e', STATE, 3], ['range', 'q', 64, 3], ['dashCdMax', 'q', 240, 3], ['qCdMax', 'q', 60, 3], ['freed', 'i', 1, 3], ['oil', 'q', 8, 3], ['built', 'i', 1, 3], ['rerolls', 'i', 1, 3], ['step', 'i', 1, 1],
   ], MOTION),
   layout('enemies', [
     ['x', 'q', 256, 0, walkX], ['z', 'q', 256, 0, walkZ], ['dir', 'a', 0, 0, L], ['s', 'q', 256, 0, run('s')], ['walk', 'q', 256, 0, run('walk')],
@@ -95,6 +96,8 @@ export const EVENTS: Layout[] = [
   layout('pickup', [...xz, ['kind', 'e', PICK, 0], ['value', 'i', 1, 0, { def: 1 }], ['by', 'i', 1, 0]], ['e']),
   layout('pour', [['plot', 'i', 1, 0], ['by', 'i', 1, 0]], ['e']),
   layout('pulse', [...xz, ['tower', 'i', 1, 0], ['type', 'e', TOWER_IDS, 0], ['r', 'q', 16, 0]], ['e']),
+  layout('swing', [...xz, ['by', 'i', 1, 0], ['step', 'i', 1, 0], ['dir', 'a', 0, 0], ['reach', 'q', 16, 0], ['arc', 'q', 64, 0], ['dur', 'q', 60, 0], ['up', 'b', 1, 0]], ['e']),
+  layout('burst', [...xz, ['kind', 'e', BURST, 0], ['r', 'q', 16, 0], ['dir', 'a', 0, 0], ['by', 'i', 1, 0]], ['e']),
 ];
 export const EVENT_CODE = new Map(EVENTS.map((l, i) => [l.key, i]));
 

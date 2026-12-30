@@ -53,7 +53,7 @@ export class Sim {
   // ---------- players ----------
   private join(p: PlayerSetup): number {
     const w = this.w, s = this.state, i = s.heroes.length, sp = this.spawnPoint(i); const perks = [...p.perks]; const m = heroMods(p.hero, [], perks);
-    const h: Hero = { id: i, playerId: p.playerId, name: p.name, hero: p.hero, color: p.color, x: sp.x, z: sp.z, px: sp.x, pz: sp.z, dir: 0, pdir: 0, aim: 0, moving: 0, state: 'alive', shotT: -9, shotPeriod: 0.6, targetId: 0, range: m.range, dashT: 0, dashCd: 0, dashCdMax: m.dash, qCd: 0, qCdMax: 10, rCharge: m.startCharge, flags: 0, charms: [], nearPlot: -1, nearMech: -1, nearLamp: false, pourP: 0, kills: 0, damage: 0, coins: 0, built: 0, freed: 0, oil: 0, speed: m.speed, dashDir: 0, dashV: 0, stillT: 0, rerolls: 0 };
+    const h: Hero = { id: i, playerId: p.playerId, name: p.name, hero: p.hero, color: p.color, x: sp.x, z: sp.z, px: sp.x, pz: sp.z, dir: 0, pdir: 0, aim: 0, moving: 0, state: 'alive', shotT: -9, shotPeriod: 0.6, targetId: 0, range: m.range, dashT: 0, dashCd: 0, dashCdMax: m.dash, qCd: 0, qCdMax: 10, rCharge: m.startCharge, flags: 0, charms: [], nearPlot: -1, nearMech: -1, nearLamp: false, pourP: 0, kills: 0, damage: 0, coins: 0, built: 0, freed: 0, oil: 0, speed: m.speed, dashDir: 0, dashV: 0, stillT: 0, rerolls: 0, step: 0 };
     s.heroes.push(h); s.ready.push(false);
     w.heroes.push({ h, perks, m, cd: 0, crane: 0, hasteT: -1, haste: 0, dashEnd: -99, walked: 0, charged: false, shots: 0, bigReady: false, latch: false, mechRate: 1, aura: 0, deniedT: -1, strike: null, again: false, pourAcc: 0, pourEv: 0, qx: 0, qz: 0, input: undefined });
     this.reteam(); return i;

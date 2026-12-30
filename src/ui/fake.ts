@@ -5,7 +5,7 @@ import { HERO_IDS, TOWER_IDS } from '@/sim/types';
 import type { LobbyApi, LobbyState } from './lobby-api';
 
 const hero = (id: number, h: HeroId, name: string): Hero => ({
-  id, playerId: 'local' + id, name, hero: h, color: id, x: id * 2 - 2, z: id * 1.5, px: 0, pz: 0, dir: 0, pdir: 0, aim: 0, moving: 0, speed: 6, dashDir: 0, dashV: 0, stillT: 0, rerolls: 0, state: 'alive',
+  id, playerId: 'local' + id, name, hero: h, color: id, x: id * 2 - 2, z: id * 1.5, px: 0, pz: 0, dir: 0, pdir: 0, aim: 0, moving: 0, speed: 6, dashDir: 0, dashV: 0, stillT: 0, rerolls: 0, step: 0, state: 'alive',
   shotT: 0, shotPeriod: 0.7, targetId: 0, range: 11, dashT: 0, dashCd: 0, dashCdMax: 2.4, qCd: 0, qCdMax: 10, rCharge: 0.62, flags: 0, charms: [], nearPlot: -1, nearMech: -1, nearLamp: false, pourP: 0, kills: 0, damage: 0, coins: 0, built: 0, freed: 0, oil: 0,
 }) as Hero;
 export function fakeState(def: LevelDef, players = 1): GameState {
