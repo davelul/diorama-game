@@ -1,4 +1,4 @@
-/** The painted paper horizon that stands behind the fjord: far mountains, a gradient of cold air, pinholes for stars. It keeps the brown room out of the polar night. */
+/** The painted paper horizon that stands behind the fjord: three ranges cut out in flat tones, a gradient of cold air, a few long clouds, stars. It keeps the brown room out of the polar night. */
 import * as THREE from 'three';
 import { U } from '@/render/shared';
 import { AURORA_GLSL, AURORA_UNIFORMS } from './aurora';
@@ -13,17 +13,20 @@ export function paperHorizon(): THREE.Mesh {
     vertexShader: 'attribute vec2 aS; varying vec2 vS; varying vec3 vP; void main(){ vS = aS; vP = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }',
     fragmentShader: /* glsl */`uniform float uTime, uNight; uniform vec3 uSkyTop, uSkyMid, uSkyLow, uSunColor; ${AURORA_GLSL} varying vec2 vS; varying vec3 vP;
       vec3 h33(vec2 p){ vec3 q = fract(vec3(p.xyx)*vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz)*q.zyx); }
-      float ridge(float s, float f, float o){ return texture2D(tNoiseA, vec2(s*f + o, o*.7)).r*.7 + texture2D(tNoiseA, vec2(s*f*3.1 + o*2., o)).r*.3 + (texture2D(tNoiseA, vec2(s*f*9., o*1.3)).g - .5)*.10; }
+      float cut(float e, float x){ float w = max(fwidth(x)*.75, .002); return smoothstep(e - w, e + w, x); }
+      /** outline of a range: big peaks with straight flanks */
+      float range(float s, float f, float o){ float a = abs(fract(s*f + o) - .5)*2., b = abs(fract(s*f*2.37 + o*3.1) - .5)*2., n = texture2D(tNoiseA, vec2(s*f*.31 + o, o*.7)).r; return (.30 + .75*n)*(max(a, b*.72 + .06)) + .10*(texture2D(tNoiseA, vec2(s*f*2.1, o)).g - .5); }
       void main(){ vec2 p = vS; if (dot(cameraPosition.xz - vP.xz, -normalize(vP.xz + vec2(0., 4.))) < 0.) discard; // seen from behind: not there
-        float br = texture2D(tNoiseA, p*vec2(.013, .075)).g, br2 = texture2D(tNoiseA, p*vec2(.05, .21) + .3).g; float y = p.y + (br - .5)*3.4 + (br2 - .5)*.9;
-        vec3 c = mix(uSkyLow, uSkyMid, smoothstep(-1., 9., y)); c = mix(c, uSkyTop, smoothstep(6., 24., y)); c *= mix(.60, .40, uNight)*(.90 + .20*br2);
-        // two ranges, wet on wet, the nearer one with snow in its gullies
-        for (int i = 0; i < 3; i++){ float f = i == 0 ? .0061 : i == 1 ? .0094 : .0142, o = float(i)*.37 + .11; float h = (i == 0 ? 14.5 : i == 1 ? 9.0 : 5.0)*(.30 + 1.05*ridge(p.x, f, o)) - (i == 2 ? .8 : 0.); float d = h - p.y; float k = smoothstep(-.05, .22, d); float light = ridge(p.x + .8, f, o) - ridge(p.x - .8, f, o);
-          float gully = texture2D(tNoiseA, vec2(p.x*.021 + p.y*.017, p.y*.011 + o)).r*.6 + texture2D(tNoiseA, vec2(p.x*.062 - p.y*.040, p.y*.028 + o)).g*.4; float sn = smoothstep(.40, .56, gully + light*1.6)*mix(.72, 1., uNight); vec3 air = mix(uSkyLow, uSkyMid, .55)*mix(.60, .36, uNight); vec3 dark = mix(vec3(.10, .15, .28), vec3(.05, .08, .17), uNight)*(uSkyMid + .15), snow = (uSkyMid*.72 + uSunColor*mix(.075, .035, uNight)); vec3 rk = mix(dark, snow*(i == 0 ? vec3(1.) : i == 1 ? vec3(.84, .89, 1.) : vec3(.74, .82, 1.)), sn*.85); float far = i == 0 ? .72 : i == 1 ? .40 : .18; c = mix(c, mix(rk, air, clamp(far + smoothstep(4., -2., p.y)*.35, 0., 1.)), k*(.96 - .06*br2)); if (i < 2) continue; }
-        // pinholes with a lamp behind them
-        float sky = smoothstep(9., 15., y); vec2 g = p*.62; for (int o = 0; o < 2; o++){ vec2 id = floor(g), f = fract(g) - .5; vec3 h = h33(id + float(o)*31.); if (h.z > .62){ float r = length(f - (h.xy - .5)*.7)/(o == 0 ? .62 : 1.7); float b = pow(h.z, 9.); float tw = .8 + .2*sin(uTime*(.7 + h.x*2.) + h.y*40.); c += vec3(.85, .92, 1.)*sky*uNight*tw*b*(smoothstep(.075, .045, r)*1.9 + .10*exp(-r*11.)); } g = p*1.7 + 9.; }
-        // the curtains colour the paper behind them
-        float v = clamp((p.y - 7.)/16., 0., 1.); float pt = aurPatch(1, clamp(vP.x, -40., 40.), 3.); c += aurRamp(v, 0.)*pt*uAur.x*uAur.y*.050*exp(-v*1.5)*smoothstep(-2., 9., p.y);
-        c *= .95 + .10*texture2D(tNoiseA, p*.9).g; float a = smoothstep(${TOP}., 38., p.y + (br - .5)*5.)*smoothstep(${L}, ${L} - 22., abs(p.x))*smoothstep(${LOW}., -6.5, p.y); gl_FragColor = vec4(c, a); }` });
+        float y = p.y; vec3 c = mix(uSkyLow, uSkyMid, smoothstep(-1., 11., y)); c = mix(c, uSkyTop, smoothstep(9., 30., y)); float dim = mix(.62, .40, uNight); c *= dim;
+        // long flat clouds, lit from below
+        for (int k = 0; k < 2; k++){ float o = float(k)*.41, n = texture2D(tNoiseA, vec2(p.x*(.0052 + .002*o) + uTime*.0006 + o, .3 + o)).r, m = texture2D(tNoiseA, vec2(p.x*.018 + uTime*.0009, .7 + o)).g, yy = 17. - 6.5*float(k), th = (n - .50)*11. + (m - .5)*2.2, d = y - yy; float body = cut(0., min(th - max(d, 0.)*.8, th*.5 + min(d, 0.)*3.)); c = mix(c, mix(uSkyLow, uSkyMid, .25 + .5*cut(.35, d))*dim*1.12, body*(1. - .55*uNight)*.8); }
+        float sky = smoothstep(8., 15., y); vec2 g = p*.55; for (int o = 0; o < 2; o++){ vec2 id = floor(g), q = fract(g) - .5; vec3 h = h33(id + float(o)*31.); if (h.z > .70){ q -= (h.xy - .5)*.7; float r = length(q)/(o == 0 ? 1. : 1.9), star = max(cut(-.055, -r), cut(-.020, -(min(abs(q.x), abs(q.y)) + max(abs(q.x), abs(q.y))*.13))*step(.93, h.z)*step(max(abs(q.x), abs(q.y)), .15)); c += vec3(.85, .92, 1.)*sky*uNight*star*(.75 + .25*sin(uTime*(.7 + h.x*2.) + h.y*40.))*(.5 + h.z*.9); } g = p*1.35 + 9.; }
+        float v = clamp((y - 7.)/18., 0., 1.); c += mix(AUR_LOW, AUR_TOP, smoothstep(.1, .8, v))*aurPleat(1, clamp(vP.x, -40., 40.), 3.).x*uAur.x*uAur.y*.045*exp(-v*1.4)*smoothstep(-2., 9., y);
+        // three ranges, each one sheet of paper: a lit side, a shaded side, snow above a torn line
+        for (int i = 0; i < 3; i++){ float k = float(i), f = i == 0 ? .021 : i == 1 ? .031 : .046, o = k*.37 + .11, H = i == 0 ? 17. : i == 1 ? 11. : 6., h = H*range(p.x, f, o) - .6*k, d = h - y, e = cut(0., d); if (e <= 0.) continue;
+          float side = range(p.x + .5 + d*.16, f, o) - range(p.x - .5 + d*.16, f, o), rib = texture2D(tNoiseA, vec2(p.x*.030 + d*.022, d*.012 + o)).r; float lit = cut(.0, side*7. + (rib - .5)*.55), snow = cut(.0, (h - H*.16) - d*1.05 + (rib - .5)*H*.55 + H*.20);
+          vec3 sA = (uSkyMid*.55 + uSunColor*mix(.13, .045, uNight))*dim*1.55, sB = mix(uSkyTop, uSkyMid, .55)*dim*1.10, rA = mix(uSkyTop, vec3(.30, .28, .50), .5)*dim*.80, rB = rA*vec3(.62, .66, .82), air = mix(uSkyLow, uSkyMid, .5)*dim;
+          vec3 m = mix(mix(rB, rA, lit), mix(sB, sA, lit), snow); c = mix(c, mix(m, air, clamp((i == 0 ? .52 : i == 1 ? .28 : .10) + smoothstep(4., -2., y)*.35, 0., 1.)), e); }
+        float a = smoothstep(${TOP}., 38., y)*smoothstep(${L}, ${L} - 22., abs(p.x))*smoothstep(${LOW}., -6.5, y); gl_FragColor = vec4(c, a); }` });
   const o = new THREE.Mesh(g, m); o.name = 'paper-horizon'; o.frustumCulled = false; o.renderOrder = -20; o.userData.noFit = true; return o;
 }

@@ -7,7 +7,7 @@ import { Path } from '@/sim/path';
 import { Rng } from '@/core/rng';
 import { BOUNDS } from './land';
 
-/** r = distance to the nearest long fracture (0 on it … 1), g = the white net of a pressure zone, b = frozen gas bubbles (flat discs), a = milky cloud. Tiles every 1 uv. */
+/** Few shapes, big ones: r = distance to the nearest long fracture (0 on it, 1 at ICE_REACH), g = the same for a wider net that lies deeper, b = frozen air (flat discs, 1 in the middle), a = large blobs. Tiles every 1 uv. */
 const ICE_FRAG = /* glsl */`
 vec2 h22(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p)*43758.5453); }
 float vn(vec2 p, float per){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); float a = h22(mod(i, per)).x, b = h22(mod(i + vec2(1,0), per)).x, c = h22(mod(i + vec2(0,1), per)).x, d = h22(mod(i + 1., per)).x; return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
@@ -21,14 +21,12 @@ float edge(vec2 u, float per, float seed, float keep){
   return md/per;
 }
 void main(){
-  vec2 u = vUv, w = vec2(fb(u + .17, 3.), fb(u.yx + .61, 3.)) - .5, w2 = vec2(fb(u + .4, 9.), fb(u.yx + .9, 9.)) - .5;
-  float big = edge(u*vec2(1., 2.) + w*.17 + w2*.045, 2., 3., .50), net = edge(u.yx + w*.05 + w2*.018 + .37, 5., 11., .46);
-  float fine = min(edge(u + w2*.03, 9., 5., .5), edge(u + w2*.02 + .5, 17., 23., .3)); float lines = max(smoothstep(.006, .0, net), smoothstep(.0035, .0, fine)*.55) + smoothstep(.022, .0, net)*.16;
-  float bub = 0.; for (int L = 0; L < 3; L++){ float per = L == 0 ? 12. : L == 1 ? 24. : 48.; vec2 x = u*per + float(L)*.37, n = floor(x), f = fract(x);
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){ vec2 g = vec2(i, j), id = mod(n + g, per), o = h22(id + float(L)*17.), q = h22(id*1.7 + 5. + float(L)); float r = mix(.10, .40, q.x*q.x); float cl = fb(id/per + .2, 3.); if (q.y > (L == 0 ? .16 : .34) || cl < .50) continue;
-      vec2 d = g + .2 + o*.6 - f; float a = atan(d.y, d.x); float l = length(d)*(1. + .10*sin(a*3. + o.x*9.) + .06*sin(a*5. + o.y*20.)); bub = max(bub, clamp(1. - l/r, 0., 1.)); } }
-  float cloud = smoothstep(.35, .75, fb(u + w*.2, 4.));
-  o = vec4(clamp(big*9., 0., 1.), lines, bub, cloud);
+  vec2 u = vUv, w = vec2(fb(u + .17, 3.), fb(u.yx + .61, 3.)) - .5, w2 = vec2(fb(u + .4, 8.), fb(u.yx + .9, 8.)) - .5;
+  float big = min(edge(u*vec2(1., 2.) + w*.20 + w2*.035, 2., 3., .60), edge(u*vec2(2., 1.) + w.yx*.10 + w2*.05 + .5, 2., 19., .24)*1.4), net = edge(u.yx + w*.12 + .37, 3., 11., .55);
+  float bub = 0.; for (int L = 0; L < 2; L++){ float per = L == 0 ? 8. : 14.; vec2 x = u*per + float(L)*.37, n = floor(x), f = fract(x);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){ vec2 g = vec2(i, j), id = mod(n + g, per), o = h22(id + float(L)*17.), q = h22(id*1.7 + 5. + float(L)); if (q.y > .30 || fb(id/per + .2, 3.) < .52) continue;
+      vec2 d = g + .2 + o*.6 - f; float a = atan(d.y, d.x); bub = max(bub, clamp(1. - length(d)*(1. + .08*sin(a*3. + o.x*9.))/mix(.14, .34, q.x), 0., 1.)); } }
+  o = vec4(clamp(big*9., 0., 1.), clamp(net*9., 0., 1.), bub, smoothstep(.30, .72, fb(u + w*.2, 3.)));
 }`;
 export function iceTexture(engine: Engine): THREE.WebGLRenderTarget {
   const n = engine.quality.name === 'low' ? 512 : 1024, rt = makeRT({ type: THREE.UnsignedByteType, name: 'aurora-ice' }); rt.setSize(n, n);
@@ -70,7 +68,7 @@ export class Tracks {
         float paw(vec2 p){ float d = sst(.55, .4, length(p + vec2(0., .3))); for (int i = 0; i < 4; i++){ float a = (float(i) - 1.5)*.5; d = max(d, sst(.3, .18, length(p - vec2(sin(a), cos(a)*.95)*.78))); } return d; }
         void main(){ int k = int(vB.y + .5); float l = length(vP), d = 0., rim = 0., pk = 0., sh = 0.; vec2 p = vP;
           if (k == 0){ d = foot(p); rim = sst(1.5, 1., l)*(1. - d); pk = d; } else if (k == 1){ d = paw(p); rim = .6*sst(1.3, .9, l)*(1. - d); pk = d; }
-          else if (k == 2){ d = sst(1.12, .82, l)*.35; rim = sst(1.45, 1.1, l)*sst(.85, 1.05, l)*.9; pk = sst(1.2, .85, l); }
+          else if (k == 2){ d = sst(1.12, .9, l)*.35; rim = sst(1.4, 1.1, l)*sst(.9, 1.05, l)*.9; pk = sst(1.14, 1.04, l); }
           else if (k == 3){ d = sst(1.3, .0, l); rim = sst(1.5, 1.2, l)*sst(1., 1.2, l)*.35; pk = d*.3; }
           else if (k == 4){ d = max(sst(.4, .25, length((p - vec2(.45, .5))*vec2(1.5, .8))), max(sst(.4, .25, length((p - vec2(-.45, .45))*vec2(1.5, .8))), max(sst(.28, .16, length(p - vec2(.1, -.3))), sst(.28, .16, length(p - vec2(-.12, -.85)))))); pk = d; }
           else if (k == 5){ d = -sst(1.2, .1, l); }
@@ -83,12 +81,12 @@ export class Tracks {
       fragmentShader: /* glsl */`varying vec4 vQ; varying vec2 vW, vX; uniform sampler2D tN; float sst(float a, float b, float x){ return smoothstep(a, b, x); }
         float groove(float x, float w){ return sst(w, w*.45, abs(x)) - .4*sst(w*2.4, w*1.1, abs(x))*sst(w*.6, w*1.1, abs(x)); }
         void main(){ float x = vQ.x*vW.x, s = vQ.y; int k = int(vQ.z); vec4 n = texture2D(tN, vX*.055), n2 = texture2D(tN, vX*.31); float h = 0., pk = 0.;
-          if (k == 0){ float hw = 1.42 + (n.r - .5)*.5, a = abs(x); pk = sst(hw + .16, hw - .22, a); float berm = sst(hw + .75, hw + .1, a)*sst(hw - .28, hw + .08, a); h = -.05*pk + .10*berm*(.45 + .9*n2.r);
-            float w1 = (texture2D(tN, vec2(s*.011 + .1, .3)).r - .5)*1.1, w2 = (texture2D(tN, vec2(s*.013 + .6, .7)).r - .5)*1.3; for (int i = 0; i < 2; i++){ float c = i == 0 ? w1 - .12 : w2 + .1; h -= .022*(groove(x - c - .34, .06) + groove(x - c + .34, .06))*sst(hw, hw - .3, a); }
-            h -= .018*(n2.g - .5)*pk; }
-          else if (k == 1){ float w = (n.r - .5)*.05; h = -.05*(groove(x - .15 + w, .055) + groove(x + .15 + w, .055)); pk = .7*(sst(.07, .03, abs(abs(x) - .15))); }
+          if (k == 0){ float hw = 1.46 + (n.r - .5)*.42, a = abs(x); pk = sst(hw + .16, hw - .16, a); float berm = sst(hw + .62, hw + .12, a)*sst(hw - .24, hw + .10, a); h = -.05*pk + .10*berm;
+            // one sledge went this way, long ago and in no hurry
+            float c = (texture2D(tN, vec2(s*.009 + .1, .3)).r - .5)*1.3; h -= .040*(groove(x - c - .36, .085) + groove(x - c + .36, .085))*sst(hw - .1, hw - .4, a); }
+          else if (k == 1){ h = -.05*(groove(x - .17, .075) + groove(x + .17, .075)); pk = .34*(sst(.09, .05, abs(abs(x) - .17))); }
           else if (k == 2){ h = -.07*groove(x, vW.x*.45); pk = .5*sst(vW.x*.5, vW.x*.2, abs(x)); }
-          else { float a = abs(vQ.x) + (n2.r - .5)*.5; h = -.055*sst(.95, .4, a) + .03*sst(1.1, .85, a)*sst(.6, .85, a) - .03*(n2.g - .5)*sst(1., .5, a); pk = .75*sst(.95, .45, a); }
+          else { float a = abs(vQ.x) + (n2.r - .5)*.4; h = -.05*sst(.95, .5, a) + .03*sst(1.1, .85, a)*sst(.6, .85, a); pk = .36*sst(.88, .72, a); }
           gl_FragColor = vec4(h, pk, 0., 0.)*vQ.w; }` }));
     for (const m of [ribs, marks]) { m.frustumCulled = false; scene.add(m); } R.setRenderTarget(acc); R.setClearColor(0, 0); R.clear(true, true, false); R.render(scene, cam);
     const fin = new Pass('tracks', /* glsl */`uniform sampler2D tA; uniform vec2 uPx, uUn; float H(vec2 u){ return texture(tA, u).r; }

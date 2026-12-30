@@ -2,8 +2,7 @@
 import { Batch, ball, box, cyl, lathe, log, ring, rope, rrect, sheet, sweep, tube, type V2, type V3 } from '@/kit';
 import { house, lantern, type Color } from '@/kit/build';
 import { lerp, noise2, smooth } from '@/core/math';
-import { Path } from '@/sim/path';
-import { HUTS, SAW, colliders, crackD, paths, surface } from './land';
+import { HUTS, SAW, colliders, crackD, plots, roads, surface } from './land';
 import { letters } from './ship';
 
 const at = (x: number, z: number, y = 0): V3 => [x, surface(x, z) + y, z];
@@ -74,11 +73,11 @@ export function iceSaw(b: Batch): void {
 }
 /** stakes with red cloth along both roads; red-and-white barrier poles at the tide crack; a signpost with opinions */
 export function roadside(b: Batch): V3[] {
-  const R = b.rng, lamps: V3[] = []; const flags: { at: V3; rot: V3 }[] = [], done: V2[] = []; paths.forEach((p, i) => { const q = new Path(p.pts, p.width); let side = i ? 1 : -1; for (let s = 2.2; s < q.length - 3; s += 4.6) { side = -side; const c = q.at(s, side * 1.95); if (Math.abs(c.x) > 29.4 || done.some((d) => Math.hypot(d[0] - c.x, d[1] - c.z) < 3.0)) continue; if (paths.some((o) => new Path(o.pts, 3).nearest(c.x, c.z).d < 1.75)) continue; done.push([c.x, c.z]); if (crackD(c.x, c.z) > -0.35) continue; flags.push({ at: at(c.x, c.z, -0.05), rot: [R.range(-0.08, 0.08), Math.atan2(c.tx, c.tz) + (side > 0 ? 0 : Math.PI), R.range(-0.08, 0.08)] }); } });
-  b.instanced(flags, (q) => { q.add(tube([[0, 0, 0], [0.02, 0.75, 0.01], [0, 1.5, 0]], (t) => 0.034 - 0.012 * t, { around: 6 }), 'birch', { color: '#cdbfa8', top: 'none' }); q.add(sheet(5, 3, (u, v) => [u * 0.42, 1.46 - v * 0.24 * (1 - u * 0.75) - 0.05 * u, 0.03 * Math.sin(u * 7)], { sway: (u) => [0, 0.2, 1, u * 0.16] }), 'silk', { color: '#c8241c', bucket: 'sheet' }); });
+  const R = b.rng, lamps: V3[] = []; const flags: { at: V3; rot: V3 }[] = [], done: V2[] = []; roads.forEach((q, i) => { let side = i ? 1 : -1; for (let s = 9; s < q.length - 3; s += 5.4) { side = -side; const c = q.at(s, side * 1.95); if (Math.abs(c.x) > 29.4 || done.some((d) => Math.hypot(d[0] - c.x, d[1] - c.z) < 3.4)) continue; if (roads.some((o) => o.nearest(c.x, c.z).d < 1.75) || plots.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < 1.9)) continue; done.push([c.x, c.z]); if (crackD(c.x, c.z) > -0.35) continue; flags.push({ at: at(c.x, c.z, -0.05), rot: [R.range(-0.08, 0.08), Math.atan2(c.tx, c.tz) + (side > 0 ? 0 : Math.PI), R.range(-0.08, 0.08)] }); } });
+  b.instanced(flags, (q) => { q.add(tube([[0, 0, 0], [0.02, 0.75, 0.01], [0, 1.5, 0]], (t) => 0.034 - 0.012 * t, { around: 6 }), 'birch', { color: '#cdbfa8', top: 'none' }); q.add(sheet(5, 3, (u, v) => [u * 0.62, 1.46 - v * 0.38 * (1 - u * 0.8) - 0.05 * u, 0.03 * Math.sin(u * 7)], { sway: (u) => [0, 0.2, 1, u * 0.16] }), 'silk', { color: '#c8241c', bucket: 'sheet' }); });
   // signpost at the junction of all plans
   b.at(at(-22.4, 4.9), 0.35, () => { b.add(cyl(0.075, 0.06, 2.35, 8), 'wood.old', { color: '#8d7a60', top: 'snow' }); const arm = (y: number, yaw: number, text: string, col: string, dip = 0): void => { b.at([0, y, 0], [0, yaw, dip], () => { const L = text.length * 0.155 + 0.36; b.add(box(L, 0.27, 0.05, { wobble: 0.01 }), 'wood.paint', { at: [L / 2 - 0.12, 0, 0.09], color: col, top: 'snow' }); letters(b, text, 0.15, (x, yy) => [x + 0.04, yy - 0.075, 0.13], { color: '#33291f', surface: 'matte' }); }); }; arm(2.1, 0.25, 'NORDPOL', '#e9dfc4'); arm(1.78, -0.32, 'BADSTU', '#e2a944'); arm(1.44, 0.12, 'SOL', '#d9d3c2', -1.05); });
-  for (const [x, z, yaw] of [[-13.0, -11.9, 0.5], [6.2, -2.6, 0.2], [24.5, 9.0, 2.6], [-25.8, 13.0, 1.2]] as const) { b.at(at(x, z, -0.06), yaw, () => lantern(b, { kind: 'post', h: 1.9, glow: '#ffb35c' })); lamps.push(at(x, z)); heap(b, at(x, z, -0.05), 0.55, 0.5, 0.26, yaw, x); }
+  for (const [x, z, yaw] of [[-13.9, -12.6, 0.5], [6.2, -2.6, 0.2], [27.0, 7.4, 2.6], [-26.6, 12.4, 1.2]] as const) { b.at(at(x, z, -0.06), yaw, () => lantern(b, { kind: 'post', h: 1.9, glow: '#ffb35c' })); lamps.push(at(x, z)); heap(b, at(x, z, -0.05), 0.55, 0.5, 0.26, yaw, x); }
   return lamps;
 }
 /** the little sea light on the skerry: burns all winter for boats that will not come before May */
