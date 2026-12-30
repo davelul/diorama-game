@@ -23,7 +23,7 @@ import { Hand } from './cards';
 import { ChestStage } from './chest';
 import { installInks, sign } from './icons';
 import { Bag } from './parts/bag';
-import { isTouch, mine, type Ctx } from './parts/ctx';
+import { canBeHelped, isTouch, mine, type Ctx } from './parts/ctx';
 import { Buffs, MeCard, Thumbs } from './parts/me';
 import { Announce, CutIn, Fate, Hints, Slips, evolvedNews } from './parts/news';
 import { TopEdge } from './parts/top';
@@ -39,10 +39,10 @@ class Mate extends View {
   private bar!: HTMLElement; private note!: HTMLElement; private name!: HTMLElement; private cam!: HTMLElement; private key = '';
   constructor(readonly slot: number) { super('mate n-mate'); }
   protected build(): void { this.key = ''; this.cam = h('span.mc'); this.name = h('b.mn'); this.bar = h('i'); this.note = h('small.mp'); this.root.append(this.cam, h('span.mx', null, this.name, h('span.n-tbar', null, this.bar), this.note)); }
-  update(x: SwarmHero): void {
+  update(x: SwarmHero, help: boolean): void {
     const k = x.hero + x.name + x.color; if (k !== this.key) { this.key = k; this.cam.innerHTML = heroPic(x.hero); this.name.innerHTML = playerSign(x.id); this.name.append(playerName(x)); setVar(this.root, '--pc', `var(--p${x.color})`); }
     const f = Math.round((x.maxHp > 0 ? Math.max(0, x.hp / x.maxHp) : 0) * 60) / 60; setVar(this.bar, '--hp', f); setClass(this.root, 'down', x.state === 'down'); setClass(this.root, 'low', x.state === 'alive' && f < 0.3); setHidden(this.root, x.state === 'gone'); setClass(this.root, 'charged', x.ult >= 0.999);
-    setText(this.note, x.state !== 'down' ? '' : x.reviveP > 0.02 ? t(N.hud.helping) : x.downT > 0 ? `${t(N.hud.down)} · ${Math.ceil(x.downT)}` : t(N.hud.out));
+    setText(this.note, x.state !== 'down' ? '' : help && x.reviveP > 0.02 ? t(N.hud.helping) : help ? `${t(N.hud.down)} · ${Math.ceil(x.downT)}` : t(x.downT > 0 ? N.hud.down : N.hud.out));
   }
 }
 
@@ -69,7 +69,7 @@ class NightHud extends View implements SwarmHud {
     const c = this.c; c.s = s; const me = mine(c); if (!me) return;
     if (!this.started) { this.started = true; if (s.time < 3) this.ann.say({ cls: 'night', title: t(c.stage.name), sub: `${s.mode === 'daily' ? t(N.start.daily) : s.mode === 'endless' ? t(N.start.endless) : t(N.start.title, { n: s.night })}${c.stage.trick ? ` · ${t(c.stage.trick.name)}: ${t(c.stage.trick.desc)}` : ''}`, dur: 4.2, prio: 5 }); }
     this.top.update(dt); this.bag.update(dt); this.me.update(dt); this.buffs.update(); this.thumbs.update(); if (!this.cov) this.world.update(dt); this.kills.set(s.kills, dt); this.gold.set(me.gold, dt); setClass(this.fast, 'on', s.speed > 1); setHidden(this.fast, c.net);
-    if (s.heroes.length > 1) for (let i = 0, k = 0; i < s.heroes.length; i++) { if (i === c.slot) continue; let m = this.mates[k]; if (!m || m.slot !== i) { m?.dispose(); this.mates[k] = m = new Mate(i).mount(this.people); } m.update(s.heroes[i]); k++; }
+    if (s.heroes.length > 1) for (let i = 0, k = 0; i < s.heroes.length; i++) { if (i === c.slot) continue; let m = this.mates[k]; if (!m || m.slot !== i) { m?.dispose(); this.mates[k] = m = new Mate(i).mount(this.people); } m.update(s.heroes[i], canBeHelped(s, s.heroes[i])); k++; }
     const note = net ? net.note || (net.ping > 180 ? t(N.hud.ping, { n: Math.round(net.ping / 10) * 10 }) : '') : ''; setHidden(this.info, !note); if (note) { setText(this.info, note); setClass(this.info, 'bad', !!net?.reconnecting); }
     this.hand.update(dt); this.chest.update(dt); this.stall.update(dt); this.fate.update(); this.wait.update(); const table = this.hand.open || this.chest.up || this.stall.up; if (!table) { if (!this.cuts.busy) this.ann.update(dt); this.hints.update(dt); } this.cuts.update(dt, table); this.slips.update(dt);
     const low = me.state === 'alive' && me.hp < me.maxHp * 0.3 && !table, h2 = `${table ? 'table ' : ''}${low ? 'danger ' : ''}${isTouch(c) ? 'is-touch ' : ''}${me.state !== 'alive' ? 'fallen' : ''}`; if (h2 !== this.hides) { this.hides = h2; this.root.className = `night ${h2}`; }
@@ -85,7 +85,7 @@ class NightHud extends View implements SwarmHud {
       case 'eventend': { const L = (e.won ? N.eventWon : N.eventLost) as Record<string, { en: string; no: string }>, x = L[e.id]; if (x) this.ann.say({ cls: e.won ? 'good' : '', title: t(x), dur: 1.8, prio: 1 }); break; }
       case 'warn': if (e.what === 'elite') { this.slips.add(e.type ? `${t(N.warn.elite)}: ${t(pestName(e.type)).toLowerCase()}` : t(N.warn.elite), sign('crown', 'sm')); break; } this.ann.say({ cls: e.what === 'dawn' ? 'good' : 'warn', icon: e.what === 'dawn' ? sign('dawn') : e.what === 'dark' ? '' : sign('skull'), title: t(N.warn[e.what]), dur: 2.4, prio: 3 }); break;
       case 'boss': this.ann.boss(e.type, s.dawn - s.time < 90); break; case 'bossdown': this.ann.fallen(e.type); break;
-      case 'down': if (e.by !== slot) { const x = s.heroes[e.by]; if (x) this.slips.add(t(N.hud.mateDown, { name: playerName(x) }), sign('heart', 'sm'), 'bad', 5); uiBus.sound('deny'); } break;
+      case 'down': if (e.by !== slot) { const x = s.heroes[e.by]; if (x && canBeHelped(s, x) && mine(c)?.state === 'alive') this.slips.add(t(N.hud.mateDown, { name: playerName(x) }), sign('heart', 'sm'), 'bad', 5); uiBus.sound('deny'); } break;
       case 'up': if (e.who < 0 && e.by === slot) this.cuts.chance(mine(c)?.lives ?? 0); break;
       case 'chest': if (e.by !== slot && s.heroes[e.by]) this.slips.add(t(N.chest.other, { name: playerName(s.heroes[e.by]) }), sign('gold', 'sm')); break;
       case 'ult': if (e.by === slot) this.hints.done('dash'); break; case 'dash': if (e.by === slot) this.hints.done('dash'); break; case 'ping': this.world.ping(e.x, e.z, e.by); uiBus.sound('tick'); break;

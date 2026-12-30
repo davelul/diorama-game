@@ -6,16 +6,16 @@ import { FF, type Shrine, type SwarmHero } from '../../types';
 import { playerName } from '../book';
 import { dropIcon, eventIcon, shrineIcon } from '../icons';
 import { N } from '../strings';
-import { isTouch, keyCap, mine, move, type Ctx } from './ctx';
+import { canBeHelped, isTouch, keyCap, mine, move, type Ctx } from './ctx';
 
 interface Mark { el: HTMLElement; arr: HTMLElement; x: number; y: number; seen: number; off: boolean; side: number }
 class Tag extends View { // over a friend's head
   private name!: HTMLElement; private bar!: HTMLElement; private ring!: HTMLElement; private num!: HTMLElement; private key = '';
   constructor(readonly slot: number) { super('n-tag'); }
   protected build(): void { this.key = ''; this.name = h('b'); this.bar = h('i'); this.num = h('span.num'); this.ring = h('div.n-help', { hidden: true }, this.num); this.root.append(this.name, h('div.n-tbar', null, this.bar), this.ring); }
-  set(x: SwarmHero, own: boolean): void {
+  set(x: SwarmHero, own: boolean, down: boolean): void {
     const k = x.name + x.color + x.hero; if (k !== this.key) { this.key = k; this.name.innerHTML = own ? '' : playerSign(x.id); if (!own) this.name.append(playerName(x)); setVar(this.root, '--pc', `var(--p${x.color})`); }
-    move(this.bar, `scaleX(${q(x.maxHp > 0 ? x.hp / x.maxHp : 0, 60)})`); setClass(this.root, 'low', x.hp < x.maxHp * 0.3); const down = x.state === 'down' && x.downT > 0; setClass(this.root, 'down', x.state === 'down'); setHidden(this.ring, !down); if (down) { setText(this.num, Math.ceil(x.downT)); setVar(this.ring, '--f', q(x.reviveP, 60)); }
+    move(this.bar, `scaleX(${q(x.maxHp > 0 ? x.hp / x.maxHp : 0, 60)})`); setClass(this.root, 'low', x.hp < x.maxHp * 0.3); setClass(this.root, 'down', x.state === 'down'); setHidden(this.ring, !down); if (down) { setText(this.num, Math.ceil(x.downT)); setVar(this.ring, '--f', q(x.reviveP, 60)); }
   }
 }
 export class WorldMarks extends View {
@@ -28,8 +28,8 @@ export class WorldMarks extends View {
   spot(x: number, z: number, dur: number, id: 'siege' | 'rain'): void { this.site = { x, z, t: dur, id }; }
   update(dt: number): void {
     const { s, slot } = this.c, me = mine(this.c); if (!me) return; this.frame++; this.dt = dt; this.taken.length = 0;
-    for (let i = 0; i < s.heroes.length; i++) { const x = s.heroes[i]; let g = this.tags[i]; if (!g) this.tags[i] = g = new Tag(i).mount(this.root); const own = i === slot, p = x.state === 'gone' ? null : this.c.project(x.x, own && x.state === 'alive' ? 0 : 2.5, x.z), show = !!p && p.on && (!own || x.state === 'down' || x.hp < x.maxHp * 0.995); setHidden(g.root, !show); setClass(g.root, 'own', own); if (show && p) { g.set(x, own); move(g.root, `translate(${Math.round(p.x)}px, ${Math.round(own ? p.y + (x.state === 'alive' ? 16 : 0) : /* not under the clock */ Math.max(p.y, 132 * this.u))}px)`); }
-      if (!own && x.state !== 'gone' && p && !p.on) this.mark(-10 - i, x.x, 1, x.z, () => heroPic(x.hero) + playerSign(x.id), x.state === 'down' ? 'mate bad' : 'mate', `var(--p${x.color})`); }
+    for (let i = 0; i < s.heroes.length; i++) { const x = s.heroes[i]; let g = this.tags[i]; if (!g) this.tags[i] = g = new Tag(i).mount(this.root); const own = i === slot, help = canBeHelped(s, x), p = x.state === 'gone' ? null : this.c.project(x.x, own && x.state === 'alive' ? 0 : 2.5, x.z), show = !!p && p.on && (!own || (x.state === 'alive' ? x.hp < x.maxHp * 0.995 : help)); setHidden(g.root, !show); setClass(g.root, 'own', own); if (show && p) { g.set(x, own, help); move(g.root, `translate(${Math.round(p.x)}px, ${Math.round(own ? p.y + (x.state === 'alive' ? 16 : 0) : /* not under the clock */ Math.max(p.y, 132 * this.u))}px)`); }
+      if (!own && x.state !== 'gone' && p && !p.on) this.mark(-10 - i, x.x, 1, x.z, () => heroPic(x.hero) + playerSign(x.id), help ? 'mate bad' : 'mate', `var(--p${x.color})`); }
     if ((this.slowT -= dt) <= 0) this.look(me); if ((this.solidT -= dt) <= 0) { this.solidT = 1.2; this.u = (parseFloat(document.documentElement.style.fontSize) || 16) / 16; this.solid = this.corners().map((e) => e.getBoundingClientRect()); }
     for (let i = 0; i < s.bosses.length; i++) { const f = s.foes.find((y) => y.id === s.bosses[i]); if (f) this.mark(f.id, f.x, 1.2, f.z, () => pestPic(f.type, false), 'bad big'); }
     if (this.thief >= 0) { const f = s.foes.find((y) => y.id === this.thief); if (f) this.mark(f.id, f.x, 1, f.z, () => eventIcon('thief', 'sm'), 'loot'); }

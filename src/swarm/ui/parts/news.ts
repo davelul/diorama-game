@@ -10,7 +10,7 @@ import type { DropKind, EnemyId, SwarmEventId, WeaponId } from '../../types';
 import { passiveName, pestName, playerName, weaponName } from '../book';
 import { dropIcon, eventIcon, passiveIcon, sign, weaponIcon } from '../icons';
 import { N } from '../strings';
-import { isTouch, keyCap, listen, mine, type Ctx } from './ctx';
+import { canBeHelped, isTouch, keyCap, listen, mine, type Ctx } from './ctx';
 
 interface Card { cls: string; icon: string; title: string; sub: string; dur: number; prio: number }
 /** One thing is said at a time; the more important one goes first and may cut the other short. */
@@ -66,7 +66,7 @@ export class Fate extends View {
   constructor(private c: Ctx) { super('n-fate'); this.root.hidden = true; }
   protected build(): void { this.k = ''; } protected override onDispose(): void { this.off?.(); this.off = null; }
   update(): void {
-    const s = this.c.s, me = mine(this.c); if (!me) return; const k = s.phase === 'victory' ? 'won' : s.phase === 'defeat' ? 'lost' : s.phase !== 'play' || me.state !== 'down' ? '' : me.downT > 0 ? 'down' : 'out';
+    const s = this.c.s, me = mine(this.c); if (!me) return; const k = s.phase === 'victory' ? 'won' : s.phase === 'defeat' ? 'lost' : s.phase !== 'play' || me.state !== 'down' ? '' : me.downT > 0 ? (canBeHelped(s, me) ? 'down' : '') : 'out';
     if (k !== this.k) { this.k = k; this.off?.(); this.off = null; this.root.replaceChildren(); setHidden(this.root, !k); this.root.className = `n-fate ${k}`; if (k) this.fill(k); }
     if (k === 'down') { setText(this.num, Math.ceil(me.downT)); setVar(this.ring, '--f', Math.round(me.reviveP * 60) / 60); const helped = me.reviveP > 0.02; setText(this.sub, t(helped ? N.hud.youHelped : N.hud.youDownSub)); }
   }

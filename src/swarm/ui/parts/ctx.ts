@@ -10,6 +10,8 @@ export interface Ctx {
   send(c: SwarmCommand): void; project(x: number, y: number, z: number): { x: number; y: number; on: boolean }; menu(what: 'pause' | 'resume' | 'leave' | 'invite'): void;
   /** the window, asked for once per change and not once per frame */ w: number; h: number;
 }
+/** down, and somebody is still on their feet to do something about it */
+export const canBeHelped = (s: SwarmState, x: SwarmHero): boolean => x.state === 'down' && x.downT > 0 && s.phase !== 'defeat' && s.phase !== 'victory' && s.heroes.some((o) => o !== x && o.state === 'alive');
 export const mine = (c: Ctx): SwarmHero | undefined => c.s.heroes[c.slot];
 /** the cap of the key for an action; nothing for fingers. Without an InputManager (development) the usual letters. */
 const PLAIN: Partial<Record<Action, string>> = { dash: 'Space', r: 'R', interact: 'E', cancel: 'Esc', q: 'Q', sell: 'X' };
