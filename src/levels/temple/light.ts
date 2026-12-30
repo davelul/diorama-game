@@ -1,20 +1,19 @@
 /**
- * One day in the wet: steamy dawn → shafted noon → copper dusk → a night where the water does the lighting → pink dawn.
- * Waves are fought mostly before t 0.5, so those keys are clear over the ground; steam lives low, at the edges and in the shafts.
+ * One day in the wet: a clear steaming morning → shafts straight through the crowns → copper on every face that turns to it → plum dusk → a night in which the water does the lighting → pink dawn.
+ * The sun stays on one side all day, so carved faces keep a light and a shade cheek. Clear over the roads; what steam there is lies low.
  */
 import type { AtmoKey } from '../types';
 import { PRESET, atmo } from '@/render/presets';
 
-const jungleSky = { skyTop: '#4f93b8', skyMid: '#b9dcd6', skyLow: '#e9efd8', bounce: '#6f7d55' };
-const NIGHT = { sunAz: -42, sunEl: 44, sunColor: '#9fc6ff', sunI: 1.7, skyTop: '#16284e', skyMid: '#2c5674', skyLow: '#33665f', skyI: 1.25, bounce: '#1d3a35', exposure: 1.28, fog: { color: '#7fc4c4', density: 0.011, y: 0, h: 5, g: 0.5, rays: 1.2, noise: 0.85 }, back: { top: '#0b1418', low: '#17302f' }, grade: { sat: 1.1, vignette: 0.3 } } as const;
+const NIGHT = { sunAz: 38, sunEl: 44, sunColor: '#a9ccff', sunI: 1.8, skyTop: '#143060', skyMid: '#2e6088', skyLow: '#4f8a98', skyI: 1.25, bounce: '#1f4a4c', exposure: 1.24, fog: { color: '#86d2d4', density: 0.008, y: 0, h: 4.5, rays: 1.5 }, back: { top: '#0a1218', low: '#17302f' }, grade: { sat: 1.05, vignette: 0.34 } } as const;
 export const DAYLIGHT: AtmoKey[] = [
-  atmo(PRESET.morning, 0, { ...jungleSky, sunAz: 52, sunEl: 32, sunColor: '#ffe9c2', sunI: 5.0, skyI: 1.15, exposure: 1.08, clouds: 0.1, fog: { color: '#e2efe6', density: 0.004, y: 0, h: 3.2, g: 0.7, rays: 1.6, noise: 0.9 }, grade: { sat: 1.12, contrast: 1.06, vignette: 0.22 }, back: { top: '#22352f', low: '#7d9684' } }),
-  atmo(PRESET.noon, 0.2, { ...jungleSky, sunAz: 34, sunEl: 56, sunColor: '#fff4da', sunI: 6.1, skyI: 0.98, exposure: 1.02, clouds: 0.14, fog: { color: '#e2f2e2', density: 0.0022, y: 0, h: 5, g: 0.65, rays: 1.5, noise: 0.7 }, grade: { sat: 1.12, contrast: 1.04, vignette: 0.2 }, back: { top: '#20332d', low: '#576d5f' } }),
+  atmo(PRESET.morning, 0, { sunAz: 58, sunEl: 31, sunColor: '#ffe6bf', sunI: 4.6, skyTop: '#3f8fbe', skyMid: '#a4d6dc', skyLow: '#eef0da', skyI: 1.0, bounce: '#6f8a5c', exposure: 1.02, clouds: 0.12, fog: { color: '#e6f3ea', density: 0.0065, y: 0, h: 3.2, rays: 1.7 }, grade: { sat: 1.03, vignette: 0.24 }, back: { top: '#1f332e', low: '#6f8c7c' } }),
+  atmo(PRESET.noon, 0.2, { sunAz: 44, sunEl: 53, sunColor: '#fff3da', sunI: 4.7, skyTop: '#2f86c0', skyMid: '#93d2de', skyLow: '#e6f0da', skyI: 1.0, bounce: '#6f8a5c', exposure: 0.95, clouds: 0.16, fog: { color: '#e4f5ee', density: 0.0034, y: 0, h: 5, rays: 1.7 }, grade: { sat: 1.03, vignette: 0.22 }, back: { top: '#1d302b', low: '#54705f' } }),
   // copper on whatever faces the sun, and only there: the shade keeps the blue-green of the sky and the water stays jade
-  atmo(PRESET.golden, 0.43, { sunAz: 66, sunEl: 25, sunColor: '#ffc48e', sunI: 5.4, skyTop: '#2f7fc4', skyMid: '#86bfc6', skyLow: '#d9d3b4', skyI: 1.5, bounce: '#4a6f58', exposure: 1.04, fog: { color: '#d5dccb', density: 0.0022, y: 0, h: 4, g: 0.74, rays: 1.3, noise: 0.75 }, grade: { sat: 1.16, contrast: 1.04, vignette: 0.24 }, back: { top: '#1d3336', low: '#5f6f60' } }),
-  atmo(PRESET.golden, 0.53, { sunAz: 74, sunEl: 20, sunColor: '#ffbd8a', sunI: 4.9, skyTop: '#2f6fb8', skyMid: '#7fb2c8', skyLow: '#e2c4a8', skyI: 1.6, bounce: '#4a6f58', exposure: 1.12, night: 0.2, fog: { color: '#d5dccb', density: 0.0022, y: 0, h: 4, g: 0.74, rays: 1.3, noise: 0.75 }, grade: { sat: 1.16, contrast: 1.04, vignette: 0.24 }, back: { top: '#1d3336', low: '#5f6f60' } }),
-  atmo(PRESET.blue, 0.615, { sunAz: 88, sunEl: 15, sunColor: '#e8a89a', sunI: 1.7, skyTop: '#2a4c92', skyMid: '#6590b4', skyLow: '#b98f8a', skyI: 1.65, bounce: '#3a5a50', exposure: 1.4, back: { top: '#17222c', low: '#3f4f5c' } }),
+  atmo(PRESET.golden, 0.42, { sunAz: 66, sunEl: 27, sunColor: '#ffd3a0', sunI: 5.4, skyTop: '#2f74bc', skyMid: '#7fb4d0', skyLow: '#f0d8b8', skyI: 1.15, bounce: '#5f7a5c', exposure: 0.98, fog: { color: '#f4eeda', density: 0.004, y: 0, h: 4, rays: 1.8 }, grade: { sat: 1.03, vignette: 0.26 }, back: { top: '#1d2f33', low: '#6b6f5a' } }),
+  atmo(PRESET.golden, 0.53, { sunAz: 74, sunEl: 19, sunColor: '#ffc592', sunI: 5.2, skyTop: '#3560b0', skyMid: '#7f9cd0', skyLow: '#f4c2a6', skyI: 1.2, bounce: '#5f6a62', exposure: 1.02, night: 0.18, fog: { color: '#fbe2cc', density: 0.0055, y: 0, h: 4, rays: 1.7 }, grade: { sat: 1.03, vignette: 0.28 }, back: { top: '#1a2230', low: '#5e5550' } }),
+  atmo(PRESET.blue, 0.615, { sunAz: 84, sunEl: 16, sunColor: '#f0a8ac', sunI: 1.7, skyTop: '#34509c', skyMid: '#7486c8', skyLow: '#c795b4', skyI: 1.45, bounce: '#3f5a70', exposure: 1.24, fog: { color: '#c4b6e0', density: 0.008, y: 0, h: 4, rays: 1.2 }, back: { top: '#141826', low: '#3c3a50' } }),
   atmo(PRESET.moonlit, 0.69, NIGHT),
-  atmo(PRESET.moonlit, 0.91, { ...NIGHT, sunAz: 24 }),
-  atmo(PRESET.dawn, 1, { skyMid: '#e9bfae', skyLow: '#ffdcb0', bounce: '#7f7d5c', sunAz: 50, skyI: 1.1, fog: { color: '#ffe3cf', density: 0.0075, y: 0, h: 3.4, g: 0.7, rays: 1.7, noise: 0.85 }, back: { top: '#4a4f4c', low: '#c39a82' } }),
+  atmo(PRESET.moonlit, 0.91, { ...NIGHT, sunAz: 60 }),
+  atmo(PRESET.dawn, 1, { sunAz: 62, sunEl: 20, skyTop: '#4a86c0', skyMid: '#b9c6d8', skyLow: '#ffdcc0', bounce: '#7f8a66', skyI: 1.05, fog: { color: '#ffeadb', density: 0.0085, y: 0, h: 3.4, rays: 1.7 }, back: { top: '#3f4a4a', low: '#b8937f' } }),
 ];

@@ -13,6 +13,7 @@ import { COURT, DAISES, FALL_L, FALL_R, GATE, HEADS, LAMP, RESERVOIR, SUNKEN, TE
 import { chisel } from './carve';
 import { CAM, CANOE, build } from './stone';
 import { Sluice } from './sluice';
+import { gates as raise } from './gates';
 import { jungle } from './jungle';
 import { DAYLIGHT } from './light';
 import { Flame, Macaws, bubbles, butterflies, fish, rainbow } from './life';
@@ -24,32 +25,33 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   // --- ground: dark leaf mould and moss on land, pale coral sand under the lagoon, warm wet rock where it is steep
   const under: Mask = (x, z, h) => smooth(0.05, -0.35, h) * (basinD(x, z) > -0.6 ? 0.3 : 1);
   const land = buildTerrain(engine, def, { ground, road: null, plot: null, layers: [
-    { tex: 'jungle', tint: '#a6c79a' },
-    { tex: 'moss', tint: '#a9c98a', mask: m.patches(0.075, 0.74, 0.2, 2) },
+    { tex: 'jungle', tint: '#8fbf86' },
+    { tex: 'moss', tint: '#a4cf7c', mask: m.patches(0.075, 0.7, 0.12, 2) },
     { tex: 'rock', tint: '#efe5cb', scale: 1.3, mask: m.any(m.onSlope(0.8, 1.2), (x, z) => smooth(-1.2, 0, basinD(x, z))) },
-    { tex: 'mud', tint: '#c8c39a', mask: m.shore(-0.5, 0.22, 0.12) },
-    { tex: 'coralSand', tint: '#e2e5da', mask: under },
-    { tex: 'pebbles', tint: '#d8d8c0', mask: m.all(m.shore(-0.9, 0.05, 0.2), m.patches(0.24, 0.3, 0.08, 5)) },
-  ], macro: { a: '#f7f2d6', b: '#cfe0c4', amount: 0.35 } });
+    { tex: 'coralSand', tint: '#ece8cf', mask: m.any(under, m.shore(-0.5, 0.26, 0.1)) },
+  ], macro: { a: '#fbf6d8', b: '#c4e2d0', amount: 0.32 } });
   group.add(land.group, buildPlinth(engine, def, { strata: 'jungle', wood: 'mahogany' }).group); lap('ground'); await pause();
 
   // --- stone
   const obstacles: Obstacle[] = [], b = new Batch({ seed: 'temple', ground: (x, z) => Math.max(ground(x, z), masonry(x, z) - 0.02) });
-  chisel.fine = { low: 0.55, medium: 0.8, high: 1, ultra: 1 }[engine.quality.name] ?? 1; const { solids, lips } = build(b); for (const [x, z, r] of solids) obstacles.push({ x, z, r }); for (const k of HEADS) if (inland(k.x, k.z) < 0) obstacles.push({ x: k.x, z: k.z, r: 0.95 * k.s });
+  chisel.fine = { low: 0.4, medium: 0.55, high: 0.75, ultra: 1 }[engine.quality.name] ?? 1; const { solids, lips } = build(b); for (const [x, z, r] of solids) obstacles.push({ x, z, r }); for (const k of HEADS) if (inland(k.x, k.z) < 0) obstacles.push({ x: k.x, z: k.z, r: 0.95 * k.s });
   for (const d of DAISES) land.shade(d.x, d.z, d.r + 2, 0.5); land.shadeBox(TEMPLE.x, TEMPLE.z, 9.6, 7, TEMPLE.rot, 1.2, 0.6); land.shadeBox(GATE.x, GATE.z, 6.5, 1, GATE.yaw, 1, 0.6);
-  const built = b.build(); group.add(built.group); built.install(engine); lap('stone'); await pause();
+  const built = b.build(); group.add(built.group); built.install(engine);
+  // the yawning head leans out over the edge of the slab: cut it flush
+  for (const o of built.group.children) { const p = (o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh ? ((o as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute) : null, n = p && ((o as THREE.Mesh).geometry.getAttribute('normal') as THREE.BufferAttribute); if (p && n) for (let i = 0; i < p.count; i++) if (p.getX(i) > 29.92 && p.getZ(i) > 6) { p.setX(i, 29.92); n.setXYZ(i, 1, 0, 0); } }
+  const gates = raise(engine, def); group.add(gates.group); lap('stone'); await pause();
   group.add(jungle(engine, def, land, rng)); lap('jungle'); await pause();
 
   // --- water: the lagoon, two streams that jump, and the basin behind the dam
   // for the solver the dam is simply a wall: no film of lagoon on its far side or in the gate
   const lagoonBed = (x: number, z: number): number => { const [lx, lz] = damLocal(x, z); return lz < 0.95 && lx > -5.7 && lx < 9 || basinD(x, z) > -1.5 && lz < 1 ? 5 : wet(x, z); };
-  const water = createWater(engine, { kind: 'lagoon', clear: 1.7, steps: [0.32, 0.8, 1.6], ripple: 0.045, caustics: 3, foam: 0.4, foamLife: 2.3, bed: lagoonBed, waterY: WATER_Y, bounds: def.bounds, swell: { dir: 196, amp: 0.05 }, obstacles, runup: 1.6 }); group.add(water.group); (water.caustics.u.uFocus as { value: number }).value = 2.5; group.userData.water = water;
+  const water = createWater(engine, { kind: 'lagoon', tones: ['#b6f2de', '#5fdccb', '#27b2c4', '#1f86ac'], clear: 1.7, steps: [0.3, 0.8, 1.6], ripple: 0.045, caustics: 3, foam: 0.4, foamLife: 2.3, bed: lagoonBed, waterY: WATER_Y, bounds: def.bounds, swell: { dir: 196, amp: 0.05 }, obstacles, runup: 1.6 }); group.add(water.group); (water.caustics.u.uFocus as { value: number }).value = 2.5; group.userData.water = water;
   const gate = new Sluice(engine, built.nodes, water, def.bounds); group.add(gate.group);
   const lip = (f: typeof FALL_L, back: [number, number]): [number, number][] => { const a = (f.dir * Math.PI) / 180; return [back, [f.x - Math.sin(a) * 3.2, f.z - Math.cos(a) * 3.2], [f.x + Math.sin(a) * 0.1, f.z + Math.cos(a) * 0.1]]; };
   const brooks = [createStream(engine, { path: lip(FALL_L, [-22.2, -26]), width: 3.2, bed: ground, depth: 0.32, speed: 1.5, kind: 'lagoon', cut: 'start', fade: { end: 0.25 } }), createStream(engine, { path: lip(FALL_R, [22.0, -26]), width: 2.7, bed: ground, depth: 0.32, speed: 1.4, kind: 'lagoon', cut: 'start', fade: { end: 0.25 } })];
   const falls = [createWaterfall(engine, { x: FALL_L.x, y: FALL_L.y, z: FALL_L.z, dir: FALL_L.dir, width: FALL_L.w, bottomY: RESERVOIR.y, speed: 1.35, flow: 0.92, breakup: 0.85, kind: 'lagoon', into: gate.basin, rate: 0, mist: 1.2 }), createWaterfall(engine, { x: FALL_R.x, y: FALL_R.y, z: FALL_R.z, dir: FALL_R.dir, width: FALL_R.w, bottomY: WATER_Y, speed: 1.3, flow: 0.85, breakup: 0.9, kind: 'lagoon', into: water, rate: 0.2, mist: 1.1 })];
   // thin side veils: water never keeps to one path
-  if (engine.quality.name !== 'low') for (const [f, side, w, drop] of [[FALL_L, 2.25, 0.75, 0.55], [FALL_L, -2.0, 0.45, 0.9], [FALL_R, -1.85, 0.6, 0.5]] as const) { const a = (f.dir * Math.PI) / 180; falls.push(createWaterfall(engine, { x: f.x + Math.cos(a) * side + Math.sin(a) * 0.5, z: f.z - Math.sin(a) * side + Math.cos(a) * 0.5, y: f.y - drop, dir: f.dir, width: w, bottomY: f === FALL_L ? RESERVOIR.y : WATER_Y, speed: 0.75, flow: 0.72, breakup: 1, kind: 'lagoon', mist: 0, pool: false })); }
+  if (engine.quality.name !== 'low') for (const [f, side, w, drop] of [[FALL_L, 2.2, 0.8, 0.6], [FALL_R, -1.85, 0.65, 0.5]] as const) { const a = (f.dir * Math.PI) / 180; falls.push(createWaterfall(engine, { x: f.x + Math.cos(a) * side + Math.sin(a) * 0.5, z: f.z - Math.sin(a) * side + Math.cos(a) * 0.5, y: f.y - drop, dir: f.dir, width: w, bottomY: f === FALL_L ? RESERVOIR.y : WATER_Y, speed: 0.75, flow: 0.72, breakup: 1, kind: 'lagoon', mist: 0, pool: false })); }
   for (const l of lips) falls.push(createWaterfall(engine, { ...l, width: l.w, bottomY: l.to, speed: 0.6, flow: 0.8, breakup: 0.7, kind: 'lagoon', mist: 0, pool: false }));
   for (const s of [...brooks, ...falls]) group.add(s.group);
 
@@ -66,7 +68,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   lap('water'); if (import.meta.env.DEV) console.info(`[v] temple built, ms: ${laps.join(' · ')}`);
 
   return {
-    group, atmosphere: DAYLIGHT, wind: { dir: 30, strength: 0.22, gust: 0.35 }, wetness: 0.12,
+    group, gates, atmosphere: DAYLIGHT, wind: { dir: 30, strength: 0.22, gust: 0.35 }, wetness: 0.12,
     weather: [{ kind: 'pollen', amount: (d) => (d < 0.55 ? 0.4 : 0) }, { kind: 'fireflies', amount: (d) => smooth(0.5, 0.64, d) * smooth(0.99, 0.93, d) * 0.9, color: '#9dffd0' }],
     update(dt, t, day, night) { water.update(dt, t); gate.update(dt, t); for (const s of brooks) s.update(dt, t); for (const f of falls) f.update(dt, t); built.update(dt, t, night); birds.update(dt, t);
       boat.update(dt);

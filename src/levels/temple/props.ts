@@ -1,7 +1,7 @@
 /** Story and company: a tapir who has found the best spot, a camera whose owner has not come back, spouts that still run, lamps shaped like drops. */
 import { Batch, ball, box, cyl, extrude, lathe, log, prism, ring, rope, sheet, tube, type V3 } from '@/kit';
 import { JADE, LIME, LIME_COOL, VERDI, disc, dropShape, marker, ripple, rr, stela } from './carve';
-import { DAISES, HALF, PLAZA, TIERS, WAY, ground, masonry, roadA, roadB, roadY, toWorld } from './land';
+import { DAISES, HALF, MOUTHS, PLAZA, TIERS, WAY, ground, masonry, roadA, roadB, roadY, toWorld } from './land';
 import { tone } from './masonry';
 
 /** asleep on its belly, chin in the shallows. About 1.7 long, nose toward +Z */
@@ -44,7 +44,7 @@ export function canoe(b: Batch): void {
 export function lamps(b: Batch): V3[] {
   const at: V3[] = []; const lit = (x: number, y: number, z: number, rot: number, h: number, strong = 1): void => { b.at([x, y, z], rot, () => { marker(b, { h, broken: true }); b.add(lathe([[0, 0], [0.2, 0], [0.23, 0.05], [0.2, 0.1], [0.12, 0.12]], 14), 'brass', { at: [0, h - 0.02, 0], color: '#a88446' }); b.add(lathe([[0, 0], [0.09, 0.02], [0.155, 0.11], [0.16, 0.18], [0.115, 0.29], [0.05, 0.38], [0, 0.44]], 14, { crease: 60 }), 'glow', { at: [0, h + 0.08, 0], color: '#ffae4a', jitter: 0 }); b.light([0, h + 0.42, 0], { color: '#ffb050', intensity: 13 * strong, radius: 7.5, night: 1, flicker: 0.12, priority: 1 }); }); at.push([x, y + h + 0.3, z]); };
   const put = (p: typeof roadA, i: number, s: number, side: number): void => { const q = p.at(s, side * (HALF - 0.12)), y = roadY(i, s); if (DAISES.some((d) => Math.hypot(d.x - q.x, d.z - q.z) < d.r + 0.3)) return; lit(q.x, y - 0.06, q.z, Math.atan2(-q.tz * side, q.tx * side), 0.52); };
-  for (let k = 0; k < 6; k++) put(roadA, 0, 3.5 + k * 8.2, k % 2 ? 1 : -1); for (let k = 0; k < 4; k++) { const s = WAY.s0 + 1.5 + k * 6.4; put(roadA, 0, s, 1); put(roadA, 0, s, -1); } for (let k = 0; k < 7; k++) put(roadB, 1, 3 + k * 8.4, k % 2 ? -1 : 1);
+  for (let k = 0; k < 6; k++) put(roadA, 0, MOUTHS[0].s + 4 + k * 7.9, k % 2 ? 1 : -1); for (let k = 0; k < 4; k++) { const s = WAY.s0 + 1.5 + k * 6.4; put(roadA, 0, s, 1); put(roadA, 0, s, -1); } for (let k = 0; k < 7; k++) put(roadB, 1, MOUTHS[1].s + 4.5 + k * 7.6, k % 2 ? -1 : 1);
   for (const [lx, lz] of [[-8.9, 11.7], [8.9, 11.7], [-3.6, 11.75], [3.6, 11.75]]) { const [x, z] = toWorld(lx, lz); lit(x, PLAZA.y, z, 0.2, 0.62, 1.2); } return at;
 }
 
@@ -62,7 +62,7 @@ export function glowcaps(b: Batch, at: V3[]): void {
 }
 /** odds and ends that carry the language outwards: a stela by each gate of the jungle, an unfinished one, offerings on the altar stair */
 export function relics(b: Batch): void {
-  const R = b.rng, on = (x: number, z: number): V3 => [x, Math.max(ground(x, z), masonry(x, z)), z]; b.at(on(-26.6, 14.6), 1.1, () => stela(b, 2.1)); b.at(on(27.8, 9.6), -0.9, () => stela(b, 1.8)); b.at(on(26.4, 21.0), -0.4, () => { b.add(box(0.9, 0.36, 1.9, { bevel: 0.06 }), 'limestone', { at: [0, 0.12, 0], rot: [0.08, 0, 0.05], color: LIME_COOL, top: 'moss', topAmount: 0.5 }); });
+  const R = b.rng, on = (x: number, z: number): V3 => [x, Math.max(ground(x, z), masonry(x, z)), z]; b.at(on(-21.6, 9.4), 0.9, () => stela(b, 2.1)); b.at(on(26.4, 21.0), -0.4, () => { b.add(box(0.9, 0.36, 1.9, { bevel: 0.06 }), 'limestone', { at: [0, 0.12, 0], rot: [0.08, 0, 0.05], color: LIME_COOL, top: 'moss', topAmount: 0.5 }); });
   for (const [lx, lz, c] of [[-1.7, 4.75, '#d6247f'], [-1.35, 4.85, '#e8d9b0'], [1.55, 4.8, '#d6247f'], [1.95, 4.7, '#4f9486']] as const) { b.at([...on(...toWorld(lx, lz))] as V3, R.range(0, 6), () => { b.add(lathe([[0, 0], [0.09, 0], [0.13, 0.05], [0.15, 0.1], [0.13, 0.1], [0.1, 0.05], [0, 0.04]], 14), 'terracotta', { color: '#a5613c' }); for (let k = 0; k < 5; k++) b.add(ball(0.035, 7), 'matte', { at: [Math.sin(k * 1.3) * 0.06, 0.09, Math.cos(k * 1.3) * 0.06], color: c }); }); }
   void tone; void prism; void rr; void rope; void disc; void ripple; void VERDI;
 }

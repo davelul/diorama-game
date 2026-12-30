@@ -6,13 +6,14 @@ import { head } from './carve';
 import { paving } from './masonry';
 import { temple } from './temple';
 import { sluice } from './sluice';
+import { yawn } from './gates';
 import { canoe, cascade, glowcaps, lamps, plateCamera, relics, tapir, type Trickle } from './props';
 
 /** where the tapir sleeps, and where the photographer stood: opposite the great face, waiting for it to breathe out */
 export const TAPIR = { x: -14.7, z: 6.9, yaw: 0.75 }, CAM = { x: -6.5, z: 22.5 }, CANOE = { x: -10.3, z: 23.1, yaw: 1.25 };
 
 export function build(b: Batch): { solids: V3[]; lips: Trickle[] } {
-  const solids = paving(b); let lips: Trickle[] = []; b.at([TEMPLE.x, 0, TEMPLE.z], TEMPLE.rot, () => { temple(b); lips = cascade(b, TEMPLE.rot); }); sluice(b); relics(b); lamps(b);
+  const solids = paving(b); let lips: Trickle[] = []; b.at([TEMPLE.x, 0, TEMPLE.z], TEMPLE.rot, () => { temple(b); lips = cascade(b, TEMPLE.rot); }); sluice(b); yawn(b); relics(b); lamps(b);
   for (const k of HEADS) b.at([k.x, k.y, k.z], [k.tilt[0], k.yaw, k.tilt[1]], () => b.within(new THREE.Matrix4().makeScale(k.s, k.s, k.s), () => head(b, { moss: k.s > 1.5 ? 0.24 : 0.4, detail: k.s > 1.5 ? [140, 104] : [92, 68] })));
   b.at([SUNKEN.x, ground(SUNKEN.x, SUNKEN.z) - 0.25, SUNKEN.z], [SUNKEN.tilt[0], SUNKEN.yaw, SUNKEN.tilt[1]], () => b.within(new THREE.Matrix4().makeScale(SUNKEN.s, SUNKEN.s, SUNKEN.s), () => head(b, { moss: 0, color: '#9fb8a4', detail: [80, 60] })));
   b.at([TAPIR.x, ground(TAPIR.x, TAPIR.z) - 0.04, TAPIR.z], TAPIR.yaw, () => tapir(b)); const g = HEADS[0]; b.at([CAM.x, ground(CAM.x, CAM.z), CAM.z], Math.atan2(g.x - CAM.x, g.z - CAM.z), () => plateCamera(b)); b.node('canoe', [CANOE.x, 0, CANOE.z], CANOE.yaw, canoe);

@@ -1,6 +1,7 @@
 /** Moving things: the Lamp's flame, the rainbow, macaws, butterflies, fish. One draw call each, no allocations per frame. */
 import * as THREE from 'three';
 import { depthMaterialFor, patchMaterial } from '@/render/patch';
+import { CEL_GLSL, CEL_UNIFORMS } from '@/render/cel';
 import { LAYER, U } from '@/render/shared';
 import { Rng } from '@/core/rng';
 import { damp, lerp, smooth } from '@/core/math';
@@ -10,26 +11,31 @@ const ADD = { transparent: true, depthWrite: false, blending: THREE.CustomBlendi
 
 /** a drop of fire standing on the water in the bowl. Drop-shaped, like everything these people cared about */
 export class Flame {
-  readonly mesh: THREE.Mesh; private u = { uTime: U.uTime, tNoise: U.tNoise, uAt: { value: new THREE.Vector3() }, uK: { value: 1 }, uS: { value: 1 }, uCol: { value: new THREE.Color('#ffa63c') }, uHurt: { value: 0 } };
+  readonly mesh: THREE.Mesh; private u = { uTime: U.uTime, uAt: { value: new THREE.Vector3() }, uK: { value: 1 }, uS: { value: 1 }, uCol: { value: new THREE.Color('#ffa63c') }, uHurt: { value: 0 } };
   constructor(at: V3, size: number) {
     this.u.uAt.value.set(...at); this.u.uS.value = size; const g = new THREE.PlaneGeometry(2, 2); this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...ADD, uniforms: this.u,
       vertexShader: /* glsl */`uniform vec3 uAt; uniform float uS; varying vec2 q; void main(){ q = vec2(position.x*1.15, position.y*1.5 + 0.5); vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = normalize(mix(vec3(0,1,0), vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), 0.35)); vec3 p = uAt + (r*q.x + up*q.y)*uS; vec4 mv = viewMatrix*vec4(p, 1.0); mv.xyz *= 0.985; gl_Position = projectionMatrix*mv; }`,
-      fragmentShader: /* glsl */`uniform sampler2D tNoise; uniform float uTime, uK, uHurt; uniform vec3 uCol; varying vec2 q;
-        void main(){ float y = q.y, t = uTime; float n = texture2D(tNoise, vec2(q.x*0.16 + 0.3, y*0.14 - t*0.32)).r - 0.5, n2 = texture2D(tNoise, vec2(q.x*0.4, y*0.33 - t*0.62)).g - 0.5; float up = clamp(y, 0.0, 1.6); float x = q.x + (n*0.55 + n2*0.25)*up*(0.55 + uHurt*0.9);
-          float h = 1.28*(0.82 + 0.18*uK); float w = 0.34*sqrt(clamp(y/0.24 + 0.02, 0.0, 1.0))*pow(clamp(1.0 - y/h, 0.0, 1.0), 0.72); float d = 1.0 - abs(x)/max(w, 0.001); float body = smoothstep(0.0, 0.35, d)*step(0.0, y)*step(y, h); float core = smoothstep(0.35, 1.0, d)*smoothstep(0.9, 0.1, y/h);
-          vec3 c = mix(uCol*vec3(1.0, 0.55, 0.3), uCol, smoothstep(0.1, 0.7, d))*body*5.0 + vec3(1.0, 0.86, 0.6)*core*9.0*body; c += vec3(0.25, 0.5, 1.0)*0.5*body*smoothstep(0.14, 0.0, y);
-          float r = length(vec2(q.x, (y - 0.45)*0.8)); float halo = pow(max(0.0, 1.0 - r/1.05), 2.6); c += uCol*halo*0.55; gl_FragColor = vec4(c*uK, body*0.55); }` }));
+      // drawn on twos: three flat colours inside one another, tongues that let go of a drop now and then
+      fragmentShader: /* glsl */`uniform float uTime, uK, uHurt; uniform vec3 uCol; varying vec2 q;
+        float lick(vec2 p, float wide, float h, float t){ float y = p.y, u = clamp(y/h, 0.0, 1.0); float sway = (0.10*sin(y*4.2 - t*7.0) + 0.06*sin(y*8.6 - t*11.0 + 1.3))*(0.35 + uHurt)*u*2.0; float w = wide*sqrt(clamp(y/0.22 + 0.01, 0.0, 1.0))*pow(1.0 - u, 0.8)*(1.0 + 0.16*sin(y*11.0 - t*9.0)*u); return (w - abs(p.x + sway))*step(0.0, y)*step(y, h) - step(y, 0.0) - step(h, y); }
+        void main(){ float t = floor(uTime*12.0)/12.0, aa = fwidth(q.x)*1.2, h = 1.22*(0.80 + 0.20*uK);
+          float a = smoothstep(-aa, aa, lick(q, 0.36, h, t)), b = smoothstep(-aa, aa, lick(q - vec2(0.0, 0.03), 0.25, h*0.72, t + 0.21)), c = smoothstep(-aa, aa, lick(q - vec2(0.0, 0.05), 0.14, h*0.42, t + 0.4));
+          float k = fract(t*0.9), dr = smoothstep(aa, -aa, length((q - vec2(0.10*sin(t*3.0), h*0.86 + k*0.42))*vec2(1.0, 0.7)) - 0.055*(1.0 - k)); a = max(a, dr);
+          vec3 col = mix(uCol*vec3(1.0, 0.42, 0.22)*2.4, uCol*vec3(1.0, 0.92, 0.6)*3.2, b); col = mix(col, vec3(1.0, 0.95, 0.76)*3.8, c);
+          float r = length(vec2(q.x, (q.y - 0.42)*0.85)), halo = 0.05*smoothstep(0.98 + aa, 0.98 - aa, r) + 0.07*smoothstep(0.70 + aa, 0.70 - aa, r); gl_FragColor = vec4(mix(uCol*halo*1.4, col, a)*uK, a); }` }));
     this.mesh.layers.set(LAYER.FX); this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; this.mesh.name = 'flame';
   }
   set(k: number, col: THREE.Color, hurt: number): void { this.u.uK.value = k; this.u.uCol.value.copy(col); this.u.uHurt.value = hurt; }
 }
 
-/** a bow of light in the mist. It fades with the sun and breathes with the spray */
+/** a bow of light over the basin: six flat ribbons, brushed out at both ends. It goes with the sun */
 export function rainbow(at: V3, R: number, yaw: number, a0 = 0.12, a1 = 2.5): THREE.Mesh {
-  const g = new THREE.PlaneGeometry(1, 1, 48, 1), p = g.attributes.position, w = R * 0.3; for (let i = 0; i < p.count; i++) { const u = p.getX(i) + 0.5, v = p.getY(i) + 0.5, a = lerp(a0, a1, u), r = R + (v - 0.5) * w; p.setXYZ(i, Math.cos(a) * r, Math.sin(a) * r, 0); } g.rotateX(-0.12).rotateY(yaw).translate(...at); g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...ADD, side: THREE.DoubleSide, uniforms: { uTime: U.uTime, tNoise: U.tNoise, uSunColor: U.uSunColor, uNight: U.uNight }, vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vW = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.0); }',
-    fragmentShader: /* glsl */`uniform float uTime, uNight; uniform vec3 uSunColor; uniform sampler2D tNoise; varying vec2 vUv; varying vec3 vW; vec3 band(float x){ return clamp(vec3(smoothstep(0.42, 0.75, x) + 0.35*smoothstep(0.16, 0.02, x), smoothstep(0.18, 0.42, x)*smoothstep(0.84, 0.6, x), smoothstep(0.5, 0.26, x)), 0.0, 1.0); }
-      void main(){ float x = vUv.y; float n = texture2D(tNoise, vW.xy*0.045 + vec2(uTime*0.012, -uTime*0.02)).r; float a = smoothstep(0.0, 0.22, x)*smoothstep(1.0, 0.8, x)*smoothstep(0.0, 0.22, vUv.x)*smoothstep(1.0, 0.7, vUv.x)*(0.25 + 1.2*n); gl_FragColor = vec4(mix(vec3(0.33), band(x), 0.62)*uSunColor*0.03*a*(1.0 - uNight), 0.0); }` }));
+  const g = new THREE.PlaneGeometry(1, 1, 48, 1), p = g.attributes.position, w = R * 0.2; for (let i = 0; i < p.count; i++) { const u = p.getX(i) + 0.5, v = p.getY(i) + 0.5, a = lerp(a0, a1, u), r = R + (v - 0.5) * w; p.setXYZ(i, Math.cos(a) * r, Math.sin(a) * r, 0); } g.rotateX(-0.12).rotateY(yaw).translate(...at); g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...ADD, side: THREE.DoubleSide, uniforms: { ...CEL_UNIFORMS, uNight: U.uNight }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.0); }',
+    fragmentShader: /* glsl */`${CEL_GLSL} uniform float uNight; varying vec2 vUv;
+      void main(){ float x = vUv.y*6.0, i = floor(x); vec3 c = i < 1.0 ? vec3(0.42, 0.34, 0.86) : i < 2.0 ? vec3(0.16, 0.56, 0.92) : i < 3.0 ? vec3(0.22, 0.78, 0.52) : i < 4.0 ? vec3(0.98, 0.86, 0.26) : i < 5.0 ? vec3(0.98, 0.55, 0.20) : vec3(0.94, 0.28, 0.34);
+        // the brush runs dry: each ribbon ends in its own strokes
+        float dry = 0.05*sin(i*2.7 + 1.0) + 0.03*sin(vUv.y*46.0), e = min(vUv.x - 0.06 - dry, 0.80 + dry - vUv.x), a = 0.34*smoothstep(0.0, 0.26, e)*smoothstep(0.75, 0.25, uNight); gl_FragColor = vec4(celLight(c, uCelDir, 1.0)*a, a); }` }));
   m.layers.set(LAYER.FX); m.renderOrder = 5; m.name = 'rainbow'; return m;
 }
 

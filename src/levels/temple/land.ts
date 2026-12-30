@@ -52,19 +52,28 @@ export const FALL_R = { x: 21.2, z: -18.9, y: 7.4, dir: -8, w: 2.2 };
 // ------------------------------------------------------------------ roads
 const A0: P2 = [8.4, 10.9];
 const along = (t: number): P2 => [A0[0] + DIAG[0] * t, A0[1] + DIAG[1] * t];
-/** In from the jungle on the left, along the front of the lagoon, then up the processional way toward the sluice, and across the plaza to the stair. */
-const ROAD_A: P2[] = [[-30.5, 10.6], [-24.6, 11.9], [-18, 15.2], [-10.6, 18.3], [-3, 19.4], [4.4, 18.9], [9.6, 16.6], [10.7, 13.4], A0, along(6), along(12), along(18), along(22.4), [-10.9, -6.4], toWorld(-10.2, 8.4), toWorld(-5.4, 9.0), toWorld(-1.3, 10.2), toWorld(0, 7.9), toWorld(0, 4.95)];
-/** In from the right, once round the drowned court, under the second fall and into the plaza from the side. */
-const ROAD_B: P2[] = [[30.5, 11.6], [27.4, 15], [22.8, 18.2], [18, 16.9], [16.6, 11.8], [20.0, 7.6], [25, 4.6], [27, -1.6], [23.8, -7.6], [18, -10], toWorld(9.4, 9.2), toWorld(5, 9.6), toWorld(1.5, 10.3), toWorld(0, 7.9), toWorld(0, 4.95)];
-export const paths: PathDef[] = [{ pts: ROAD_A, width: 3 }, { pts: ROAD_B, width: 3 }];
+/** mouths of the two roads: the overgrown tunnel in the slope on the left, and the head that yawns on the right. `at` = the threshold, `out` = the way out */
+const mouth = (at: P2, deg: number, s: number, on: number): { at: P2; out: P2; s: number; pts: P2[] } => { const a = (deg * Math.PI) / 180, out: P2 = [Math.sin(a), Math.cos(a)]; return { at, out, s, pts: [[at[0] - out[0] * s, at[1] - out[1] * s], [at[0] + out[0] * on, at[1] + out[1] * on]] }; };
+export const MOUTHS = [mouth([-27.0, 4.0], 22, 3.4, 1.4), mouth([27.5, 14.4], -44, 3.6, 1.2)];
+/** Out of the hill on the left, along the front of the lagoon, then up the processional way toward the sluice, and across the plaza to the stair. */
+const ROAD_A: P2[] = [...MOUTHS[0].pts, [-24.0, 10.6], [-18, 15.2], [-10.6, 18.3], [-3, 19.4], [4.4, 18.9], [9.6, 16.6], [10.7, 13.4], A0, along(6), along(12), along(18), along(22.4), [-10.9, -6.4], toWorld(-10.2, 8.4), toWorld(-5.4, 9.0), toWorld(-1.3, 10.2), toWorld(0, 7.9), toWorld(0, 4.95)];
+/** Out of the yawning head on the right, once round the drowned court, under the second fall and into the plaza from the side. */
+const ROAD_B: P2[] = [...MOUTHS[1].pts, [22.8, 18.2], [18, 16.9], [16.6, 11.8], [20.0, 7.6], [25, 4.6], [27, -1.6], [23.8, -7.6], [18, -10], toWorld(9.4, 9.2), toWorld(5, 9.6), toWorld(1.5, 10.3), toWorld(0, 7.9), toWorld(0, 4.95)];
+export const paths: PathDef[] = [{ pts: ROAD_A, width: 3, gate: { s: MOUTHS[0].s, style: 'tunnel', w: 2.9, h: 2.4 } }, { pts: ROAD_B, width: 3, gate: { s: MOUTHS[1].s, style: 'idol', w: 2.9, h: 2.3 } }];
 export const roadA = new Path(ROAD_A, 3), roadB = new Path(ROAD_B, 3), roads = [roadA, roadB];
 const sNear = (p: Path, q: P2): number => p.nearest(q[0], q[1]).s;
 /** the straight: from the turn (S0) to the foot of the sluice (S1) */
 export const WAY = { s0: sNear(roadA, along(1)), s1: sNear(roadA, along(22.2)) };
-/** height of the paving by arc length */
+/** where the flood goes when the first road turns away under it: straight on over the lagoon and across the other causeway */
+export const SWEPT = { path: 1, from: sNear(roadB, [18.6, 17.3]), to: sNear(roadB, [17.6, 9.6]) };
+/** two mouths in the air: the hollow kapok on the right bank, the nest over the basin. y = middle of the opening */
+export const AIR = [{ ...mouth([27.5, -9.4], -24, 3, 1), y: 4.9 }, { ...mouth([-26.0, -7.6], 32, 3, 1), y: 6.4 }];
+/** where each road leaves its bank and stands in the lagoon */
+const WADE = [sNear(roadA, [-21.2, 12.9]), sNear(roadB, [23.6, 17.7])];
+/** height of the paving by arc length; level inside the gates */
 const PROFILE: P2[][] = [
-  [[0, 1.15], [4, 0.95], [9, 0.5], [12, DECK_Y], [WAY.s0, DECK_Y], [WAY.s1 - 2, 0.62], [WAY.s1 + 3, 0.7], [sNear(roadA, toWorld(-10.2, 8.4)), PLAZA.y], [200, PLAZA.y]],
-  [[0, 1.25], [3, 1.0], [6, 0.5], [9, DECK_Y], [sNear(roadB, [22, 6.4]), DECK_Y], [sNear(roadB, [25.6, 3]), 0.85], [sNear(roadB, [24.6, -6]), 0.85], [sNear(roadB, [21, -9]), 0.55], [sNear(roadB, [16, -10.6]), 0.55], [sNear(roadB, toWorld(9.6, 9.2)), PLAZA.y], [200, PLAZA.y]],
+  [[0, 1.35], [MOUTHS[0].s + 0.8, 1.35], [WADE[0] - 2.4, 0.55], [WADE[0], DECK_Y], [WAY.s0, DECK_Y], [WAY.s1 - 2, 0.62], [WAY.s1 + 3, 0.7], [sNear(roadA, toWorld(-10.2, 8.4)), PLAZA.y], [200, PLAZA.y]],
+  [[0, 1.05], [MOUTHS[1].s + 0.6, 1.05], [WADE[1] - 0.4, 0.5], [WADE[1] + 1.8, DECK_Y], [sNear(roadB, [22, 6.4]), DECK_Y], [sNear(roadB, [25.6, 3]), 0.85], [sNear(roadB, [24.6, -6]), 0.85], [sNear(roadB, [21, -9]), 0.55], [sNear(roadB, [16, -10.6]), 0.55], [sNear(roadB, toWorld(9.6, 9.2)), PLAZA.y], [200, PLAZA.y]],
 ];
 export const roadY = (i: number, s: number): number => { const P = PROFILE[i]; let k = 0; while (k < P.length - 2 && P[k + 1][0] < s) k++; const [a, u] = P[k], [b, v] = P[k + 1]; return u + (v - u) * clamp01((s - a) / (b - a)); };
 /** where the road becomes the plaza: stops the causeway builder */
@@ -77,22 +86,22 @@ export const CULVERTS: { i: number; s: number; hw: number }[] = [
 
 // ------------------------------------------------------------------ plots
 export const plots: PlotDef[] = [
-  // where the jungle ends
-  { x: -25.2, z: 7.4, kind: 'std' }, { x: -21.2, z: 18.6, kind: 'std' },
+  // between the great head and the turn of the first road; and where the jungle ends
+  { x: 2.7, z: 14.9, kind: 'std' }, { x: -21.2, z: 18.6, kind: 'std' },
   // the drowned court between the two arms of the first road
   { x: -17.2, z: 11, kind: 'std' }, { x: -10.6, z: 14.3, kind: 'std' }, { x: -1.9, z: 7.4, kind: 'std' }, { x: -10, z: 1.9, kind: 'std' },
   // between road and temple
   { x: 3.6, z: 1.7, kind: 'std' }, { x: -4.0, z: -3.3, kind: 'std' }, { x: -7.2, z: -12.4, kind: 'std', bonus: 'high' },
   // the right-hand court
-  { x: 13.7, z: 13.6, kind: 'std' }, { x: 22.2, z: 12.4, kind: 'std' }, { x: 15.4, z: 6.9, kind: 'std' }, { x: 21.9, z: -1.9, kind: 'std', bonus: 'high' },
+  { x: 13.7, z: 13.6, kind: 'std' }, { x: 20.2, z: 12.3, kind: 'std' }, { x: 15.4, z: 6.9, kind: 'std' }, { x: 21.9, z: -1.9, kind: 'std', bonus: 'high' },
   // under the right flank
   { x: 14.4, z: -5.6, kind: 'std' }, { x: 15.4, z: -14.9, kind: 'std', bonus: 'high' },
-  pathPlot(paths, 0, 27), pathPlot(paths, 0, WAY.s0 + 9.4), pathPlot(paths, 1, sNear(roadB, [26.2, 0.4])),
+  pathPlot(paths, 0, sNear(roadA, [-5.6, 19.2])), pathPlot(paths, 0, WAY.s0 + 9.4), pathPlot(paths, 1, sNear(roadB, [26.2, 0.4])),
 ];
 /** masonry daises for the plots that stand in the water */
 export interface Dais { x: number; z: number; r: number; y: number; sides: number; /** where the link to the road starts */ to: P2 }
 const daisTo = (x: number, z: number): P2 => { let b: P2 = [x, z], d = 1e9; for (const p of roads) { const q = p.nearest(x, z); if (q.d < d) { d = q.d; const c = p.at(q.s); b = [c.x, c.z]; } } return b; };
-export const DAISES: Dais[] = [[-17.2, 11, 8], [-10.6, 14.3, 0], [-1.9, 7.4, 0], [-10, 1.9, 8], [3.6, 1.7, 0], [-4.0, -3.3, 8], [13.7, 13.6, 0], [22.2, 12.4, 8], [15.4, 6.9, 0], [14.4, -5.6, 8]].map(([x, z, sides]) => ({ x, z, sides, r: 2.0, y: DECK_Y - 0.07, to: daisTo(x, z) }));
+export const DAISES: Dais[] = [[-17.2, 11, 8], [-10.6, 14.3, 0], [-1.9, 7.4, 0], [-10, 1.9, 8], [3.6, 1.7, 0], [-4.0, -3.3, 8], [13.7, 13.6, 0], [20.2, 12.3, 8], [2.7, 14.9, 0], [15.4, 6.9, 0], [14.4, -5.6, 8]].map(([x, z, sides]) => ({ x, z, sides, r: 2.0, y: DECK_Y - 0.07, to: daisTo(x, z) }));
 /** the ruined terrace right of the temple */
 export const RUIN = { x: 15.4, z: -14.9, r: 2.1, y: 2.0, stair: { x: 15.6, z: -10.4 } };
 
@@ -126,6 +135,7 @@ function terrain(x: number, z: number): number {
   // left: jungle slope up to the big cliff
   h += land * (2.6 * smooth(-21.5, -29, x) * smooth(9.5, -3, z) + 1.0 * bump(x, z, -28.5, 1, 6, 8));
   h += 0.8 * bump(x, z, -29, 24, 6, 5) * land + 0.7 * bump(x, z, 29, 23.5, 5, 5) * land;
+  h += 2.3 * bump(x, z, -29.2, -0.4, 4.2, 4.6) + 1.5 * bump(x, z, 30.6, 11.0, 2.6, 3.0);   // what the tunnel runs into, and what the yawning head leans on
   // right: a rise behind the road, the knoll inside its bend
   h += land * (2.3 * smooth(26.6, 30, x) * smooth(9, -2, z)); h = smax(h, 1.95 - 3.6 * smooth(1.8, 5.2, Math.hypot(x - 21.9, z + 1.9)), 0.2);
   // back: two cliffs of old reef rock with a saddle behind the temple
@@ -154,10 +164,10 @@ const landPlots = plots.filter((p) => p.kind === 'std' && !DAISES.some((q) => q.
 const levelled = (x: number, z: number): number => { let h = terrain(x, z); const [lx, lz] = toLocal(x, z); const q = Math.max(Math.abs(lx) - 9.2, Math.abs(lz - 2.8) - 8.6); if (q < 1.6) h += (0.62 - h) * smooth(1.6, 0.1, q) * smooth(13.2, 11.2, lz); if (lz > 10.8 && lz < 17) h = Math.min(h, 0.6 - 1.75 * smooth(11.0, 12.6, lz) + 6 * Math.max(smooth(9.3, 11.2, Math.abs(lx)), smooth(15, 16.5, lz))); return h; };
 /** the stretches of road that lie on land; elsewhere the paving stands on its own feet */
 const cut = (p: Path, s0: number, s1: number): PathDef => { const n = Math.max(2, Math.round((s1 - s0) / 2.2)); return { pts: Array.from({ length: n + 1 }, (_, i): P2 => { const q = p.at(s0 + ((s1 - s0) * i) / n); return [q.x, q.z]; }), width: 3 }; };
-const LAND_STRETCH: [number, number, number][] = [[0, 0, 9.5], [0, WAY.s1 - 0.5, PLAZA_S[0]], [1, 0, 6], [1, sNear(roadB, [23, 5.4]), sNear(roadB, [21.6, -8.8])]];
+const LAND_STRETCH: [number, number, number][] = [[0, MOUTHS[0].s - 0.8, WADE[0]], [0, WAY.s1 - 0.5, PLAZA_S[0]], [1, MOUTHS[1].s - 0.8, WADE[1]], [1, sNear(roadB, [23, 5.4]), sNear(roadB, [21.6, -8.8])]];
 const shaped = shapeGround(levelled, LAND_STRETCH.map(([i, a, b]) => cut(roads[i], a, b)), landPlots, { shoulder: 1.7, pad: 1.7, padFade: 1.5, profile: (k, s) => { const [i, a] = LAND_STRETCH[k]; return roadY(i, a + s) - 0.1; } });
 /** no turf on the paving: earth stops a hand below it and may only climb outside the kerb */
-const cap = (x: number, z: number, h: number): number => { roads.forEach((p, i) => { const q = p.nearest(x, z); if (q.d < 3.4 && q.s < PLAZA_S[i] + 0.5) h = Math.min(h, roadY(i, q.s) - 0.12 + 1.6 * Math.max(0, q.d - 1.8)); }); const [lx, lz] = toLocal(x, z), e = Math.max(Math.abs(lx) - PLAZA.hx, PLAZA.z0 - lz, lz - PLAZA.z1); return e < 1.6 && lz > PLAZA.z0 - 0.5 ? Math.min(h, PLAZA.y - 0.14 + 1.8 * Math.max(0, e)) : h; };
+const cap = (x: number, z: number, h: number): number => { roads.forEach((p, i) => { const q = p.nearest(x, z); if (q.d < 3.4 && q.s > MOUTHS[i].s - 0.8 && q.s < PLAZA_S[i] + 0.5) h = Math.min(h, roadY(i, q.s) - 0.12 + 1.6 * Math.max(0, q.d - 1.8)); }); const [lx, lz] = toLocal(x, z), e = Math.max(Math.abs(lx) - PLAZA.hx, PLAZA.z0 - lz, lz - PLAZA.z1); return e < 1.6 && lz > PLAZA.z0 - 0.5 ? Math.min(h, PLAZA.y - 0.14 + 1.8 * Math.max(0, e)) : h; };
 /** the ground without masonry: what the terrain mesh shows */
 export const ground = gridHeight((x, z) => cap(x, z, shaped(x, z)), 34, 30, 0.25);
 
@@ -182,7 +192,10 @@ export function masonry(x: number, z: number): number {
   const rd = Math.hypot(x - RUIN.x, z - RUIN.z); if (rd < RUIN.r) h = Math.max(h, RUIN.y); else if (z > RUIN.z && z < RUIN.stair.z && Math.abs(x - RUIN.stair.x) < 0.95) h = Math.max(h, 0.6 + (RUIN.y - 0.6) * clamp01((RUIN.stair.z - z) / (RUIN.stair.z - RUIN.z - RUIN.r + 0.1)));
   return h;
 }
-export const height = gridHeight((x, z) => Math.max(ground(x, z), masonry(x, z)), 34, 30, 0.2);
+const solid = gridHeight((x, z) => Math.max(ground(x, z), masonry(x, z)), 34, 30, 0.2);
+/** inside the gates the floor stays level, whatever the hill above does */
+const within = (x: number, z: number): number => { for (let i = 0; i < 2; i++) { const { at: [mx, mz], out: [ox, oz] } = MOUTHS[i], d = (x - mx) * ox + (z - mz) * oz; if (d < 0.05 && d > -5 && Math.abs((x - mx) * oz - (z - mz) * ox) < 1.75) return i; } return -1; };
+export function height(x: number, z: number): number { const i = Math.abs(x) > 24 ? within(x, z) : -1; return i < 0 ? solid(x, z) : roadY(i, MOUTHS[i].s); }
 /** where the lagoon can run: the same, minus the culverts under the road. (Those on the processional way are blind: the solver has one floor per spot, and there the flood needs the upper one) */
 export function wet(x: number, z: number): number { for (const c of CULVERTS) { const q = roads[c.i].at(c.s), dx = x - q.x, dz = z - q.z; const side = Math.abs(dx * q.tz - dz * q.tx), flood = c.i === 0 && c.s > WAY.s0; if (Math.abs(dx * q.tx + dz * q.tz) < c.hw && side < HALF + 1.6 && !(flood && side < HALF - 0.15)) return Math.min(ground(x, z), -1.1); } return height(x, z); }
 
