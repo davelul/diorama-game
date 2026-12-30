@@ -55,8 +55,8 @@ function rock(rng: Rng, r: number, x: number, y: number, z: number, color = '#8b
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material): THREE.Mesh => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; return b; };
 
 const lab: LabFactory = async (engine, p) => {
-  const kind = p.get('kind') ?? 'sea', time = TIMES[p.get('time') ?? 'day'] ?? TIMES.day; const key = { ...DEFAULT_ATMO, ...time } as AtmoKey; if (p.has('az')) key.sunAz = +p.get('az')!; if (p.has('el')) key.sunEl = +p.get('el')!;
-  engine.setAtmosphere([key]); const root = new THREE.Group(); engine.scene.add(root); const rng = new Rng('water-lab');
+  const kind = p.get('kind') ?? 'sea', atmo = (p: URLSearchParams): void => { const key = { ...DEFAULT_ATMO, ...(TIMES[p.get('time') ?? 'day'] ?? TIMES.day) } as AtmoKey; if (p.has('az')) key.sunAz = +p.get('az')!; if (p.has('el')) key.sunEl = +p.get('el')!; engine.setAtmosphere([key]); }; atmo(p);
+  const root = new THREE.Group(); engine.scene.add(root); const rng = new Rng('water-lab');
   const updaters: ((dt: number, t: number) => void)[] = []; let camD: [number, number, number, number?, number?, number?, number?] = [28, 38, 52, 0, 0, 0, 30];
   const { fluidExtras } = await import('./water-extra').catch(() => ({ fluidExtras: null as any }));
   if (['waterfall', 'stream', 'lava'].includes(kind)) { camD = fluidExtras(engine, root, kind, p, updaters, { slab, rock, box, mat, stone }); }
@@ -94,6 +94,6 @@ const lab: LabFactory = async (engine, p) => {
   }
   if (p.get('dof') === '0') engine.dof.enabled = false; if (p.has('ap')) engine.dof.aperture = +p.get('ap')!;
   engine.sceneRadius = 24; camFromParams(engine, p, camD);
-  return { update(dt, t) { for (const u of updaters) u(dt, t); } };
+  return { update(dt, t) { for (const u of updaters) u(dt, t); }, set(q: URLSearchParams) { if (q.has('time') || q.has('az')) atmo(q); if (q.has('cam')) camFromParams(engine, q, camD); } };
 };
 export default lab;

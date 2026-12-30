@@ -10,6 +10,7 @@ import { laceTexture } from './lace';
 import { WATER_PRESETS, type SwellOptions, type WaterKind, type WaterLook } from './presets';
 import { Ripples } from './ripples';
 import { FRAG_PARS, VERT_PARS, fluidUniforms } from './shading';
+import { RIPPLE_PARS, TOPSIDE_GLSL } from './topside';
 import { Swe, MAX_WAVES, type EdgeKind, type Splat } from './swe';
 import { Spray } from './spray';
 import { perimeter, pull, sdf } from './bounds';
@@ -135,6 +136,8 @@ export class Water {
   }
   /** Drop foam without moving water (paddle wheels, wakes). */
   addFoam(x: number, z: number, r: number, amount: number): void { this.push({ x, z, r, dh: 0, vx: 0, vz: 0, foam: amount, radial: 0, hat: 0 }); }
+  /** Raise/lower the surface locally without foam: boiling pots, mill races, falls. Call per frame with small alternating `dh`. */
+  churn(x: number, z: number, r: number, dh: number): void { this.push({ x, z, r, dh, vx: 0, vz: 0, foam: 0, radial: 0, hat: 1 }); }
   /** Tidal surge: level swells by `amount` units over `seconds` and falls back. */
   surge(amount: number, seconds = 6): void { this.surges.push({ t: 0, dur: seconds, amt: amount }); }
   /** Permanently raise/lower the still level, over `seconds`. */
@@ -210,12 +213,10 @@ export class Water {
 }
 
 const FIELD_PARS = /* glsl */`
-uniform sampler2D tSurf, tFlow, tRipA, tRipB; uniform vec4 uRect; uniform vec2 uRip, uTile; uniform float uDx, uLevel, uT, uAmp;
-const mat2 ROT = mat2(0.8,0.6,-0.6,0.8);
-/** cubic B-spline lookup from four bilinear taps: smooth silhouettes from a coarse grid */
+uniform sampler2D tSurf, tFlow; uniform vec4 uRect; uniform float uDx, uLevel;
+${RIPPLE_PARS}/** cubic B-spline lookup from four bilinear taps: smooth silhouettes from a coarse grid */
 vec4 bspline(sampler2D t, vec2 uv, vec2 n){ vec2 p = uv*n-0.5, i = floor(p), f = p-i, f2 = f*f, f3 = f2*f, w0 = (1.0-f)*(1.0-f)*(1.0-f)/6.0, w1 = (4.0-6.0*f2+3.0*f3)/6.0, w3 = f3/6.0, w2 = 1.0-w0-w1-w3;
   vec2 g0 = w0+w1, g1 = w2+w3, a = (i-0.5+w1/g0)/n, b = (i+1.5+w3/g1)/n; return g0.y*(g0.x*textureLod(t,a,0.0)+g1.x*textureLod(t,vec2(b.x,a.y),0.0))+g1.y*(g0.x*textureLod(t,vec2(a.x,b.y),0.0)+g1.x*textureLod(t,b,0.0)); }
-float ripAmp(float h){ return uRip.x*mix(0.35,1.0,smoothstep(0.03,0.8,h)); }
 `;
 
 function waterMaterial(u: Record<string, THREE.IUniform>, ssrSteps: number, fancy: boolean): THREE.ShaderMaterial {
@@ -227,83 +228,17 @@ function waterMaterial(u: Record<string, THREE.IUniform>, ssrSteps: number, fanc
       void main(){
         vec2 p = position.xz; float inner = position.y; vec2 uv = (p-uRect.xy)/uRect.zw; vec4 w = bspline(tSurf,uv,uRect.zw/uDx), f = textureLod(tFlow,uv,0.0);
         float a = ripAmp(w.g); vec4 ra = textureLod(tRipA,p/uTile.x,0.0), rb = textureLod(tRipB,ROT*p/uTile.y,0.0);
-        vec4 Fv = textureLod(tFoamF,uv,0.0); float hv = textureLod(tLace,(p-f.zw*(fract(uT*0.42)-0.5)*2.38)*0.215,2.0).g;
+        vec4 Fv = textureLod(tFoamF,uv,0.0); float hv = textureLod(tLace,p*0.215+uT*vec2(0.031,-0.023),2.0).g;
         float y = w.r + (ra.x*a + rb.x*a*0.35)*step(0.001,w.g) + min(Fv.r,1.0)*(hv-0.25)*0.22*smoothstep(0.05,0.35,w.g)*inner;
         // crests outrun troughs: lean steep fronts forward so breakers get a lip
         float st = smoothstep(0.18,0.9,length(f.xy)); vec2 lip = f.zw*0.20*st*smoothstep(0.05,0.3,w.g); float ll = length(lip); lip *= min(1.0, 1.35*uDx/max(ll,1e-4))*inner;
         vP = p; vCrest = y-uLevel; place(vec3(p.x+lip.x, y, p.y+lip.y), 0.05*(1.0-smoothstep(0.12,0.4,w.g)), 0.10);
       }`,
-    fragmentShader: FRAG_PARS + FIELD_PARS + /* glsl */`
-      uniform sampler2D tFoamF, tCau; uniform vec3 uFoamTint; varying vec2 vP; varying float vCrest;
-      vec2 rainRings(vec2 p, float t){ vec2 g = vec2(0.0); for (int i=0;i<2;i++){ vec2 c = floor(p), H = fract(sin(vec2(dot(c,vec2(127.1,311.7)),dot(c,vec2(269.5,183.3))))*43758.5453); vec2 q = fract(p)-0.5-(H-0.5)*0.4; float k = fract(t*(0.8+0.4*H.y)+H.x), d = length(q)+1e-4, x = d-k*0.45; g += q/d*sin(x*55.0)*smoothstep(0.10,0.0,abs(x))*(1.0-k)*step(H.y,0.35+uRain*0.65); p = p*1.43+17.3; t += 0.41; } return g; }
+    fragmentShader: FRAG_PARS + FIELD_PARS + TOPSIDE_GLSL + /* glsl */`
+      uniform sampler2D tFoamF; varying vec2 vP; varying float vCrest;
       void main(){
         vec2 uv = (vP-uRect.xy)/uRect.zw; vec4 w = texture(tSurf,uv), f = texture(tFlow,uv), F = texture(tFoamF,uv); float h = w.g;
-        vec2 suv = gl_FragCoord.xy/uResolution; float fz = -vV.z, zo = sceneZ(suv), gap = zo-fz;
-        float film = smoothstep(0.001,0.022,h);
-        float tol = 1.0-smoothstep(0.12,0.4,h); if (film <= 0.0 || gap < -0.09*tol-0.004) discard;
-        vec3 V = normalize(cameraPosition-vW);
-        // --- small waves, carried by the current (two overlapping resets hide the stretch)
-        vec4 lo = texture(tLace, vP*0.021+uT*0.004*uWind.xy);
-        float ph = uT*0.42+lo.a*1.7, p0 = fract(ph), p1 = fract(ph+0.5), wt = abs(p0*2.0-1.0); vec2 vel = f.zw;
-        vec2 o0 = vel*(p0-0.5)*2.38, o1 = vel*(p1-0.5)*2.38;
-        float coh = mix(1.0, sqrt(wt*wt+(1.0-wt)*(1.0-wt)), smoothstep(0.1,0.9,length(o0-o1)));
-        vec4 a0 = texture(tRipA,(vP-o0)/uTile.x), a1 = texture(tRipA,(vP-o1)/uTile.x), b0 = texture(tRipB,ROT*(vP-o0)/uTile.y), b1 = texture(tRipB,ROT*(vP-o1)/uTile.y);
-        vec2 as = mix(a0.yz,a1.yz,wt)/coh, bs = mix(b0.yz,b1.yz,wt)/coh; vec2 vr = mix(vec2(a0.w-dot(a0.yz,a0.yz),b0.w-dot(b0.yz,b0.yz)), vec2(a1.w-dot(a1.yz,a1.yz),b1.w-dot(b1.yz,b1.yz)), wt);
-        float gust = mix(0.55,1.45,smoothstep(0.30,0.72, texture(tLace, vP*0.013-uT*0.011*uWind.xy).a));
-        float R = ripAmp(h)*gust; float RB = R*1.15;
-        vec2 s = f.xy + as*R + (bs*ROT)*RB;
-      #ifdef FANCY
-        vec4 c0 = texture(tRipB,(vP-mix(o0,o1,step(0.5,wt)))*2.6/uTile.y+0.3); s += c0.yz*RB*0.75; vr.y += max(0.0,c0.w-dot(c0.yz,c0.yz))*0.56;
-      #endif
-        if (uRain > 0.01) s += rainRings(vP*1.7, uT)*uRain*0.32*smoothstep(0.3,0.1,fwidth(vP.x)+fwidth(vP.y));
-        float var = max(0.0,vr.x)*R*R + max(0.0,vr.y)*RB*RB + 0.012*(1.0-smoothstep(0.0,0.22,h)) + uRain*0.004; // swash is never a mirror
-        vec3 N = normalize(vec3(-s.x,1.0,-s.y)); float nv = dot(N,V); if (nv < 0.03) { N = normalize(N+V*(0.03-nv)); nv = 0.03; }
-        float sh = getShadowMask()*cloudShadow(vW); vec3 skyAmb = skyFloor(); float a2 = sq(sq(uRough+0.22*clamp(F.r+F.g*0.4,0.0,1.0)))+var*2.0; a2 = clamp(a2, 1e-5, 0.35);
-        vec3 lg, ld; lamps(N,V,a2,lg,ld);
-        // --- through the surface
-        vec3 rd = refract(-V,N,0.7502); vec2 hit; float path = refractTrace(vW, rd, clamp(h/max(-rd.y,0.25)*1.5+0.2,0.0,14.0), h/max(-rd.y,0.3), suv, fz, hit);
-        path *= smoothstep(-0.05,0.06,gap); vec3 bg = texture(tOpaque,hit).rgb;
-        vec3 col = body(bg, path, path*max(-rd.y,0.0), V, mix(0.35,1.0,sh), skyAmb, ld);
-        // --- light carried through thin crests toward the eye, strongest looking into the sun
-        float crest = clamp(vCrest/uAmp,0.0,1.6); float steep = smoothstep(0.08,0.75,length(f.xy));
-        vec3 Lf = normalize(uSunDir+N*0.45); float back = pow(clamp(dot(V,-normalize(vec3(Lf.x,Lf.y*0.35,Lf.z))),0.0,1.0),2.5);
-        float thin = crest*(0.35+0.65*steep)*smoothstep(0.1,0.5,h);
-        col += uSss*uSunColor*RECIPROCAL_PI*(back*1.5+0.16)*thin*mix(0.3,1.0,sh)*(1.0-0.5*nv) + uSss*skyAmb*0.35*thin;
-        // --- mirror
-        vec3 Rr = reflect(-V,N); Rr.y = abs(Rr.y)+0.015; Rr = normalize(Rr); float rough = sqrt(sqrt(a2));
-        float fr = 0.02+0.98*pow(1.0-nv,5.0)/(1.0+rough*3.0); vec3 env = skyRad(Rr, rough);
-        float lace = 0.0; 
-      #ifdef SSR
-        if (F.r < 0.9) { vec4 sr = ssr(vW, Rr, fz); env = mix(env, sr.rgb, sr.a); }
-      #endif
-        col = mix(col, env, fr);
-        vec3 H = normalize(uSunDir+V); col += uSunColor*sh*min(ggx(N,H,uSunDir,V,max(a2,mix(0.00008,0.0004,uNight))),16.0)*smoothstep(0.0,0.05,h)*mix(1.0,0.5,uNight) + min(lg,vec3(12.0));
-        // --- foam: lace that thins into filaments, froth where it is fresh
-        vec2 q0 = (vP-o0)*0.215, q1 = (vP-o1)*0.215+0.37; vec4 l0 = texture(tLace,q0), l1 = texture(tLace,q1); vec4 l = mix(l0,l1,wt);
-        float D = lacePattern(l); vec4 fine = texture(tLace, mix(q0,q1,step(0.5,wt))*3.7+0.11);
-        D = clamp(D+(fine.b-0.4)*0.16, 0.0, 1.0);
-        float soft = 0.09+0.12*smoothstep(25.0,90.0,length(vV));
-        float th = mix(0.93,0.10,pow(clamp(F.g,0.0,1.0),0.75)); float cov = smoothstep(th-soft*0.4,th+soft,D)*smoothstep(0.02,0.16,F.g);
-        float froth = smoothstep(0.62-0.72*clamp(F.r,0.0,1.25), 1.02-0.62*clamp(F.r,0.0,1.25), 0.35*D+0.45*fine.b+0.35*fine.g)*smoothstep(0.02,0.2,F.r);
-        // milky bubbles below the surface around whitewater
-        float milk = clamp(F.r*0.55+F.g*0.16,0.0,0.7);
-        vec3 fl = uSunColor*sh*(0.30+0.70*clamp(dot(N,uSunDir),0.0,1.0))*RECIPROCAL_PI + skyAmb*1.05 + ld*1.4;
-        col = mix(col, uFoamTint*mix(vec3(1.0),uSss*1.1+0.35,0.55)*fl*0.75, milk*smoothstep(0.02,0.25,h));
-        float foam = clamp(max(cov*0.92,froth),0.0,1.0);
-        vec2 qq = mix(q0,q1,step(0.5,wt)); vec4 lm = mix(l0,l1,step(0.5,wt)); float body0 = lm.r*0.6+lm.g*0.3+fine.b*0.35;
-      #ifdef FANCY
-        vec4 lx = texture(tLace,qq+vec2(0.006,0.0)), lz = texture(tLace,qq+vec2(0.0,0.006)); vec4 fx = texture(tLace,(qq+vec2(0.006,0.0))*3.7+0.11), fy = texture(tLace,(qq+vec2(0.0,0.006))*3.7+0.11);
-        vec2 gr = vec2(lx.r*0.6+lx.g*0.3+fx.b*0.35, lz.r*0.6+lz.g*0.3+fy.b*0.35)-body0; vec3 Nf = normalize(N-vec3(gr.x,0.0,gr.y)*mix(0.55,1.25,clamp(F.r,0.0,1.0)));
-      #else
-        vec3 Nf = N;
-      #endif
-        float wrap = clamp((dot(Nf,uSunDir)+0.25)/1.25,0.0,1.0); float ao = mix(0.55,1.0,clamp(body0*0.9+0.25,0.0,1.0));
-        vec3 through = uSss*uSunColor*sh*RECIPROCAL_PI*0.35*(1.0-wrap);             // light bleeding through the froth
-        vec3 fc = uFoamTint*(uSunColor*sh*wrap*RECIPROCAL_PI*1.02 + skyAmb*ao + ld*1.4) + through;
-        float thinF = mix(0.72,0.97,clamp(F.r*1.5+smoothstep(th,th+soft*2.0,D),0.0,1.0));
-        col = mix(col, fc, foam*thinF);
-        float al = max(film*smoothstep(-0.07*tol-0.002,0.0,gap), foam*film);
-        gl_FragColor = vec4(col*al, al);
+        topside(vP, f, h, F.rg, vCrest);
       }`,
   });
   m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendEquation = THREE.AddEquation; return m;
@@ -328,7 +263,7 @@ function sideMaterial(u: Record<string, THREE.IUniform>, fancy: boolean): THREE.
         // polished by hand: the faintest waviness in the face
         vec4 pol = texture(tLace, vec2(dot(vW.xz,vec2(N.z,-N.x)), vW.y)*0.06); N = normalize(N + vec3(N.z,0.0,-N.x)*(pol.a-0.5)*0.05 + vec3(0,(pol.g-0.4)*0.012,0));
         float nv = max(dot(N,V),0.02), sh = getShadowMask()*cloudShadow(vW); vec3 skyAmb = skyFloor(); vec3 lg, ld; lamps(N,V,0.004,lg,ld);
-        vec3 rd = refract(-V,N,0.7502); vec2 hit; float path = refractTrace(vW, rd, 12.0, min(12.0,H*1.2/max(-rd.y,0.1)), suv, fz, hit); vec3 bg = texture(tOpaque,hit).rgb;
+        vec3 rd = refract(-V,N,0.7502); vec2 hit; float path = refractTrace(vW, rd, 12.0, min(12.0,H*1.2/max(-rd.y,0.1)), suv, fz, hit); vec3 bg = textureLod(tOpaque,hit,0.0).rgb;
         // march the block: shafts of refracted sunlight
         float mu = max(0.4,uSunDir.y), L = min(path, 7.0), dt = L/SHAFTS; vec3 acc = vec3(0.0), Tr = vec3(1.0);
         float ph = 0.6+0.4*phaseHG(dot(-V,uSunDir),0.4);

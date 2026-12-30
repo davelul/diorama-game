@@ -72,7 +72,7 @@ vec4 ssr(vec3 P, vec3 R, float fz){
   if (!hit) return vec4(0.0);
   float a = pt, b = t; for (int i=0;i<5;i++){ float m = 0.5*(a+b); q = projUv(P+R*m, zq); if (zq-sceneZ(q) > 0.0) b = m; else a = m; }
   q = projUv(P+R*b, zq); float e = smoothstep(0.0,0.06,min(min(q.x,1.0-q.x),min(q.y,1.0-q.y)));
-  return vec4(min(texture(tOpaque,q).rgb, vec3(12.0)), e*(1.0-smoothstep(24.0,46.0,t)));
+  return vec4(min(textureLod(tOpaque,q,0.0).rgb, vec3(12.0)), e*(1.0-smoothstep(24.0,46.0,t)));
 #else
   return vec4(0.0);
 #endif

@@ -70,6 +70,68 @@ Colour knobs: `absorb` = light removed per unit of water for R,G,B (bigger = dar
 | `setObstacle(id, ob \| null)` | move/add/remove solids at run time (sluice gates). Call on change, not every frame |
 | `dispose()` | level teardown |
 
+## `createWaterfall(engine, options): Waterfall`
+Ballistic sheet from a lip to `bottomY`. The pattern is tied to each parcel's fall time, so it stretches, tears into strands and whitens the way falling water does. Add `fall.group`, call `fall.update(dt, t)`.
+```ts
+const fall = createWaterfall(engine, { x: 0.5, y: lipY, z: -4.7, dir: 0, width: 2.6, bottomY: water.level, into: water });
+```
+| option | default | notes |
+|---|---|---|
+| `x,y,z` | – | centre of the lip: y = water surface there |
+| `dir` | – | compass degrees it leaves toward (0 = +Z) |
+| `width`, `bottomY` | – | |
+| `speed` | 1.1 | horizontal lip speed. 0.4 clings to rock, 2.5 leaps clear. The landing point is `fall.land` |
+| `flow` | 1 | 0..1.5 amount of water. Run time: `fall.setFlow(f)` (sluice) |
+| `breakup` | 0.6 | 0 = glassy curtain (weir), 1 = all strands |
+| `kind` | `'lake'` | optics preset, or `'lava'` for a lava fall (opaque, glowing, embers) |
+| `into` | – | the `Water` it lands in: adds inflow, churn, foam. Without it a foam disc is drawn (`pool: false` to skip) |
+| `rate` | 0.35·width·flow | u³/s added to `into`. A closed pond needs a matching drain (`addSource({... rate: -r})`), an `open` edge, or `rate: 0` |
+| `mist` | 1 | mist + droplets at the foot, faint rainbow when the sun is behind the camera |
+| `fade` | false | dissolves into mist before `bottomY`: water falling off a floating island |
+| `gravity` | 7 | 3 for lava |
+
+Feed it with a short `createStream` that ends at the lip (`fade: { end: 0.25 }`, same width). Keep ~0.3 u clear between the sheet and the rock face.
+
+## `createStream(engine, options): Stream`
+Rivers, brooks, gutters: a surface along a path. Not simulated (cheap: one draw call and a small texture), but it shares the sea's surface shader, and bow waves, V-wakes and foam trails round `rocks` are solved from potential flow at build.
+```ts
+const brook = createStream(engine, { path: [[-9,-11],[-1,-4],[1,11]], width: 3.6, bed: def.height, depth: 0.42, rocks: [{ x: 1, z: 0, r: 0.5 }], cut: 'both' });
+```
+| option | default | notes |
+|---|---|---|
+| `path` | – | source to mouth. `[x,z]` + `bed`: surface = bed + depth, never uphill. Or `[x, surfaceY, z]` |
+| `width` | – | number or `(s01) => number`. Make it ~20 % wider than the visible channel; the banks trim it |
+| `bed`, `depth` | –, 0.4 | carve the channel into your terrain; `depth` is water over the channel floor |
+| `speed` | 1.1 | u/s on the flat; slopes and narrows accelerate it |
+| `rocks` | `[]` | `{x,z,r}` at the waterline |
+| `white` | 1 | whitewater amount. Slopes over ~0.25 make rapids on their own |
+| `fade` | 0.8 both | `{start,end}` soft ends in units |
+| `cut` | – | `'start'\|'end'\|'both'`: resin cut face where the path ends exactly on the slab's edge (cross the edge at a right angle) |
+| `into`, `rate` | – | simulated water at the mouth |
+| `kind` + look fields | `'lake'` | as for `createWater` |
+
+`stream.heightAt(x,z)`, `stream.velocityAt(x,z,out: Vector2)` for drifting things and for pushing enemies.
+
+## `createLava(engine, options): Lava`
+Opaque PBR: basalt plates form, drift, founder and re-form; seams glow by temperature. River **or** lake:
+```ts
+const lake  = createLava(engine, { bounds: def.bounds, y: 0, bed: def.height });          // everything below y, glowing cut face at the slab edge
+const river = createLava(engine, { path: [[-13,-7],[-3,-2]], width: 2.4, bed: def.height, depth: 0.32 });
+```
+| option | default | notes |
+|---|---|---|
+| `crust` | 0.55 river, 0.68 lake | 0 = open melt, 1 = nearly frozen over |
+| `heat` | 1 | brightness. Eruption: `lava.setHeat(1.6, 0.35)` |
+| `speed` | 0.45 / 0.12 | u/s |
+| `scale` | 0.5 | bigger = smaller plates |
+| `lights`, `lightIntensity` | 3–4, 7 | pooled point lights over the melt; 0 if you place your own |
+| `embers`, `shimmer`, `bubbles` | 1, 1, 14/min | 0 switches off |
+
+`lava.splash(x,z,r,strength)` breaks the crust: glowing hole that skins over in ~4 s (impacts, boss stamps). `heightAt` as usual.
+
+## `new Motes(engine, options)`
+Stateless particles for steady emitters: `kind: 'mist' | 'drops' | 'embers' | 'steam'`, `count`, `from`, `to` (a line), `jitter`, `vel`, `spread`, `life`, `size`, `opacity`, `color`. Add `motes.object`; nothing to update. `motes.amount = 0..1`.
+
 ## Recipes
 **Boat**
 ```ts
@@ -94,4 +156,6 @@ Hulls need no obstacle; add one (updated rarely) only for big moored ships.
 - Put solid quay walls and rocks into `obstacles` (or into `bed`), otherwise water passes through them. Anything visible under water must be in the OPAQUE layer to be refracted.
 - Thin floating things (lily pads, leaves): keep them ≥ 0.02 above `heightAt`.
 - A shot with `--step 8` really simulates 8 s; the first breakers reach the beach after about 4 s.
+- Streams and falls draw in the REFRACT layer after the sea; a stream may overlap the sea by ~0.8 u and fades into it.
+- Lava does not publish `U.tWater`; a level may have both lava and one global water.
 - Never put your own transparent planes at water level; they fight the refraction copy.
