@@ -19,13 +19,13 @@ export const PAINTED_SKY_GLSL = /* glsl */`
 #define VIT_PAINTED_SKY
 uniform sampler2D tPuff; uniform vec3 uPkTop, uPkMid, uPkLow, uPkLit, uPkShade, uPkSun, uPkSunDir; uniform vec4 uPkAir;
 float pkHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.5453); }
-// one bank of clouds. uv: x along the horizon, y up. l = light in the picture plane, z toward the viewer
-vec4 pkBank(vec2 uv, vec3 l, float soft){
+// one bank of clouds. uv: x along the horizon, y up, rows lo..hi of the strip. l = light in the picture plane, z toward the viewer
+vec4 pkBank(vec2 uv, float lo, float hi, vec3 l, float soft){
   if (uv.y <= 0.0 || uv.y >= 1.0) return vec4(0.0);
-  vec4 t = texture2D(tPuff, uv); float a = smoothstep(0.42 - soft, 0.58 + soft, t.a); if (a < 0.003) return vec4(0.0);
-  vec2 n = t.rg / max(t.a, 0.2) * 2.0 - 1.0; float d = dot(vec3(n, sqrt(max(0.0, 1.0 - dot(n, n)))), l), w = max(fwidth(d) * 0.8, 0.03 + soft * 0.2);
-  float lit = 0.45 * smoothstep(0.10 - w, 0.10 + w, d) + 0.55 * smoothstep(0.38 - w, 0.38 + w, d); lit *= 0.55 + 0.45 * smoothstep(0.02, 0.30, uv.y);
-  return vec4(mix(uPkShade, uPkLit, lit), a);
+  vec4 t = texture2D(tPuff, vec2(uv.x, mix(lo, hi, uv.y))); float a = smoothstep(0.42 - soft, 0.58 + soft, t.a); if (a < 0.003) return vec4(0.0);
+  vec3 q = t.rgb / max(t.a, 0.2); vec2 n = q.xy * 2.0 - 1.0; float d = dot(vec3(n, sqrt(max(0.0, 1.0 - dot(n, n)))), l) + 0.55 * (q.z - 0.42), w = max(fwidth(d) * 0.7, 0.025 + soft * 0.2);
+  float lit = 0.35 * smoothstep(0.16 - w, 0.16 + w, d) + 0.65 * smoothstep(0.42 - w, 0.42 + w, d);
+  return vec4(mix(uPkShade * mix(0.90, 1.0, smoothstep(0.0, 0.35, q.z)), uPkLit, lit), a);
 }
 vec3 paintedSky(vec3 d){
   float y = d.y, az = atan(d.x, -d.z), night = uPkAir.x, cover = uPkAir.y;
@@ -49,12 +49,17 @@ vec3 paintedSky(vec3 d){
   // clouds: far towers on the horizon, then nearer and smaller ones drifting faster above
   vec3 r = normalize(vec3(-d.z, 0.0, d.x)), h = normalize(vec3(d.x, 0.0, d.z)); vec3 l = normalize(vec3(dot(uPkSunDir, r), uPkSunDir.y * 0.8 + 0.35, -dot(uPkSunDir, h) * 0.45 + 0.15));
   float k1 = 0.4775; // three turns of the strip make the horizon
-  vec4 b = pkBank(vec2(az * k1 + uTime * 0.00012, (y + 0.015) * 1.75), l, 0.02); vec3 far = mix(b.rgb, uPkMid, 0.28); c = mix(c, mix(uPkLow, far, smoothstep(-0.02, 0.16, y)), b.a * (0.55 + 0.45 * smoothstep(0.0, 0.10, y)));
-  b = pkBank(vec2(az * k1 * 1.7 + 0.37 + uTime * 0.00035, (y - 0.30 + 0.06 * sin(az * 2.0)) * 3.6), l, 0.05); c = mix(c, b.rgb, b.a * 0.92 * smoothstep(0.05, 0.3, cover + 0.12));
+  vec4 b = pkBank(vec2(az * k1 + uTime * 0.00012, (y + 0.015) * 1.85), 0.0, 0.6667, l, 0.02); vec3 far = mix(b.rgb, uPkMid, 0.28); c = mix(c, mix(uPkLow, far, smoothstep(-0.02, 0.16, y)), b.a * (0.55 + 0.45 * smoothstep(0.0, 0.10, y)));
+  b = pkBank(vec2(az * k1 * 1.35 + 0.37 + uTime * 0.00035, (y - 0.43 + 0.06 * sin(az * 3.0)) * 5.8), 0.6667, 1.0, l, 0.04); c = mix(c, b.rgb, b.a * 0.94 * smoothstep(0.05, 0.3, cover + 0.12));
   float ci = texture2D(tNoise, vec2(az * 0.32 + uTime * 0.0006, y * 1.7 + 0.06 * sin(az * 3.0))).r * smoothstep(0.42, 0.60, texture2D(tNoise, vec2(az * 0.10, y * 0.35 + 0.5)).a); c = mix(c, mix(uPkMid, uPkLit, 0.7), 0.45 * smoothstep(0.50, 0.62, ci) * smoothstep(0.30, 0.5, y));
-  // the land outside, three washes thinning into the air
-  if (y < 0.14) for (int k = 0; k < 3; k++) { float fk = float(k), n = texture2D(tNoise, vec2(az * (0.16 + 0.12 * fk) + fk * 0.37, 0.13 + fk * 0.21)).r, e = 0.075 - 0.038 * fk + (n - 0.5) * (0.10 - 0.02 * fk) + 0.004 * abs(sin(az * (60.0 + 50.0 * fk))), w = max(fwidth(y), 0.0012);
-    vec3 land = mix(mix(uPkMid, uPkShade, 0.45), uPkTop * 0.55 + uPkShade * vec3(0.10, 0.26, 0.14), 0.30 + 0.28 * fk); c = mix(c, land, smoothstep(e + w, e - w, y)); }
+  // the land outside: two washes of far hills thinning into the air, then treetops in the same two tones as everything else
+  if (y < 0.16) { vec3 green = uPkShade * vec3(0.34, 0.62, 0.50) + uPkLit * vec3(0.03, 0.07, 0.01);
+    for (int k = 0; k < 2; k++) { float fk = float(k), n = texture2D(tNoise, vec2(az * (0.15 + 0.13 * fk) + fk * 0.37, 0.13 + fk * 0.21)).r, e = 0.050 - 0.030 * fk + (n - 0.5) * (0.15 - 0.07 * fk), w = max(fwidth(y), 0.0012);
+      c = mix(c, mix(mix(uPkMid, uPkLow, 0.25 - 0.2 * fk), green, 0.22 + 0.33 * fk), smoothstep(e + w, e - w, y)); }
+    for (int k = 0; k < 2; k++) { float fk = float(k); vec2 uv = vec2(az * k1 * (2.6 + 0.9 * fk) + 0.21 + 0.4 * fk, (y + 0.085 + 0.075 * fk) * (6.5 + 1.5 * fk)); if (uv.y < 0.10) { c = mix(green, uPkShade * vec3(0.20, 0.44, 0.36), fk); continue; }
+      if (uv.y > 0.98) continue; uv.y *= 0.6667; vec4 t = texture2D(tPuff, uv); vec2 n = t.rg / max(t.a, 0.2) * 2.0 - 1.0; float q = dot(vec3(n, sqrt(max(0.0, 1.0 - dot(n, n)))), l), w = max(fwidth(q) * 0.8, 0.04), lt = 0.4 * smoothstep(0.12 - w, 0.12 + w, q) + 0.6 * smoothstep(0.42 - w, 0.42 + w, q);
+      vec3 tr = mix(mix(green, uPkShade * vec3(0.20, 0.44, 0.36), 0.35 + 0.4 * fk), uPkLit * vec3(0.36, 0.60, 0.22), lt * (0.55 + 0.25 * fk)); c = mix(c, mix(tr, uPkMid, 0.22 - 0.16 * fk), smoothstep(0.4, 0.6, t.a)); }
+  }
   return c;
 }
 #endif
@@ -71,22 +76,40 @@ export function syncPainted(a: AirState): void {
   u.uPkSun.value.copy(a.sunColor).multiplyScalar(T / X); u.uPkAir.value.set(n, a.clouds, a.aurora, gold); u.uPkSunDir.value.copy(a.sunDir);
 }
 
-/** Model the strip of cumulus: balls in towers with a flat base, drawn once from the side. Periodic in x. */
+/**
+ * Model the strip: a row of towering cumulus (v 0..2/3) and above it a row of small fair-weather puffs. Every cloud is a few big lobes, every lobe is covered in billows, every billow in smaller ones;
+ * the normal leans on the lobe, so light falls on big forms and only the edges are cauliflower. Drawn as discs with their own depth at double size, then halved. Periodic in x. rg = normal x alpha, b = height in the cloud x alpha.
+ */
 export function bakePuffs(r: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
-  const wide = 2048, tall = 512, W0 = wide / tall, rt = new THREE.WebGLRenderTarget(wide, tall, { type: THREE.UnsignedByteType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, depthBuffer: true });
+  const wide = 2048, tall = 768, W0 = 4, opt = { type: THREE.UnsignedByteType, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping } as const;
+  const big = new THREE.WebGLRenderTarget(wide * 2, tall * 2, { ...opt, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }), rt = new THREE.WebGLRenderTarget(wide, tall, { ...opt, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 2 });
   let seed = 7; const rnd = (): number => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-  const at: number[] = [], bulk: number[] = [], put = (x: number, y: number, z: number, R: number, cx: number, cy: number, sx: number, sy: number): void => { for (const o of [-W0, 0, W0]) if (x + o + R > 0 && x + o - R < W0) { at.push(x + o, y, z, R); bulk.push((x - cx) / sx, (y - cy) / sy); } };
-  const towers: [number, number, number][] = [[0.42, 0.74, 0.80], [1.12, 0.46, 0.40], [1.72, 0.62, 0.62], [2.32, 0.36, 0.28], [2.86, 0.70, 0.88], [3.52, 0.54, 0.46]];
-  for (const [cx, w, h] of towers) {
-    const base = 0.05, n = Math.round(46 * (w + h));
-    for (let i = 0; i < n; i++) {
-      const t = Math.pow(rnd(), 0.8), wy = w * 0.5 * Math.pow(1 - t, 0.62) * (0.80 + 0.28 * Math.sin(t * 9 + cx * 7)), s = rnd() * 2 - 1, x = cx + s * wy + (t - 0.4) * 0.10 * Math.sin(cx * 5), y = base + t * h * 0.90, rim = Math.abs(s);
-      const R = (0.115 - 0.055 * t) * (1.05 - 0.55 * rim * rim) * (0.65 + 0.6 * rnd()) * (0.75 + 0.45 * h); put(x, y + R * 0.2, (rnd() - 0.5) * 0.10 - rim * 0.12 + R * 0.2, R, cx, base + h * 0.38, w * 0.62, h * 0.66);
-    }
+  const at: number[] = [], lobe: number[] = [], base: number[] = [];
+  type Lobe = [number, number, number, number];
+  const put = (x: number, y: number, z: number, R: number, L: Lobe, b: number, h: number): void => { for (const o of [-W0, 0, W0]) if (x + o + R > 0 && x + o - R < W0) { at.push(x + o, y, z, R); lobe.push(L[0] + o, L[1], L[2], L[3]); base.push(b, h); } };
+  const cloud = (L: Lobe[], b: number, h: number, fine: number): void => { for (const l of L) {
+    put(l[0], l[1], l[2], l[3] * 0.96, l, b, h);
+    const n = Math.round(15 + 90 * l[3] * fine);
+    for (let i = 0; i < n; i++) {   // billows over the front and the rim of the lobe, evenly spread by the golden angle
+      const c = 1 - (i + 0.5) / n * 1.12, q = Math.sqrt(Math.max(0, 1 - c * c)), an = i * 2.39996 + rnd() * 0.5, nx = Math.cos(an) * q, ny = Math.sin(an) * q, R = l[3] * (0.24 + 0.20 * rnd()) * (0.75 + 0.35 * ny), x = l[0] + nx * l[3] * 0.92, y = l[1] + ny * l[3] * 0.92, z = l[2] + c * l[3] * 0.62;
+      put(x, y, z, R, l, b, h); if (q < 0.55) continue;
+      for (let j = 0; j < 3; j++) { const e = an + (rnd() - 0.5) * 2.2, k = R * (0.34 + 0.26 * rnd()); put(x + Math.cos(e) * R * 0.85, y + Math.sin(e) * R * 0.85, z + R * 0.2, k, l, b, h); }
+    } } };
+  // towers: a broad foot, shoulders, a head that leans with the wind
+  for (const [cx, w, h] of [[0.52, 1.12, 0.84], [1.56, 0.78, 0.44], [2.42, 0.92, 0.70], [3.36, 0.96, 0.54]] as [number, number, number][]) {
+    const b = 0.05, L: Lobe[] = [], n = Math.round(w * 6); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * 2 - 1, R = 0.115 * (1.25 - 0.62 * t * t) * (0.85 + 0.4 * rnd()); L.push([cx + t * w * 0.46, b + R * 0.42, 0.25 + 0.1 * rnd() - 0.2 * Math.abs(t), R]); }
+    const up = Math.max(2, Math.round(h * 5)); for (let i = 0; i < up; i++) { const t = (i + 0.6) / up, R = h * (0.27 - 0.09 * t) * (0.9 + 0.25 * rnd()), y = b + 0.10 + t * (h - 0.10 - R * 0.8), side = (i % 2 ? 1 : -1) * w * 0.13 * (1 - t * 0.8); L.push([cx + side + t * 0.10, y, -0.12 * t, R]); if (t < 0.6) L.push([cx - side * 1.7, y - 0.03, -0.06, R * 0.78]); }
+    cloud(L, b, h, 1);
   }
-  const N = at.length / 4, g = new THREE.InstancedBufferGeometry(), ball = new THREE.SphereGeometry(1, 28, 18); g.index = ball.index; g.setAttribute('position', ball.attributes.position); g.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 4)); g.setAttribute('aBulk', new THREE.InstancedBufferAttribute(new Float32Array(bulk), 2)); g.instanceCount = N;
-  const m = new THREE.ShaderMaterial({ name: 'puffs', toneMapped: false, vertexShader: 'attribute vec4 aAt; attribute vec2 aBulk; varying vec3 vN; varying vec2 vB, vP; void main(){ vec3 p = position*aAt.w*vec3(1.0, 0.92, 1.0) + aAt.xyz; vN = position; vB = aBulk; vP = p.xy; gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.0); }',
-    fragmentShader: 'varying vec3 vN; varying vec2 vB, vP; void main(){ if (vP.y < 0.055 + 0.010*sin(vP.x*31.0) + 0.006*sin(vP.x*67.0)) discard; vec3 n = normalize(vN), b = normalize(vec3(vB, 0.75)); n = normalize(n*0.62 + b*0.78); gl_FragColor = vec4(n.xy*0.5 + 0.5, vP.y, 1.0); }' });
-  const cam = new THREE.OrthographicCamera(0, W0, 1, 0, 0, 4); cam.position.z = 2; const sc = new THREE.Scene(), mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; sc.add(mesh); cam.updateMatrixWorld();
-  const old = r.getRenderTarget(), c = new THREE.Color(), al = r.getClearAlpha(); r.getClearColor(c); r.setClearColor(new THREE.Color(0, 0, 0), 0); r.setRenderTarget(rt); r.clear(); r.render(sc, cam); r.setRenderTarget(old); r.setClearColor(c, al); g.dispose(); ball.dispose(); m.dispose(); return rt;
+  for (let k = 0, x = 0.2; k < 6; k++, x += 0.52 + 0.24 * rnd()) { const w = 0.24 + 0.34 * rnd(), n = 3 + (k % 3), b = 1.10, L: Lobe[] = []; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * 2 - 1, R = 0.078 * (1.2 - 0.7 * t * t) * (0.75 + 0.55 * rnd()); L.push([x + t * w * 0.5, b + R * 0.45, 0.1 * rnd(), R]); } cloud(L, b, 0.20, 0.5); }
+  const N = at.length / 4, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 4)); g.setAttribute('aLobe', new THREE.InstancedBufferAttribute(new Float32Array(lobe), 4)); g.setAttribute('aBase', new THREE.InstancedBufferAttribute(new Float32Array(base), 2)); g.instanceCount = N;
+  const m = new THREE.ShaderMaterial({ name: 'puffs', toneMapped: false, vertexShader: 'attribute vec4 aAt, aLobe; attribute vec2 aBase; varying vec2 vQ, vBase; varying vec4 vAt, vLobe; void main(){ vQ = position.xy; vAt = aAt; vLobe = aLobe; vBase = aBase; vec2 p = aAt.xy + position.xy*aAt.w; gl_Position = vec4(p.x/2.0 - 1.0, p.y/0.75 - 1.0, 0.0, 1.0); }',
+    fragmentShader: `varying vec2 vQ, vBase; varying vec4 vAt, vLobe; void main(){ float r = dot(vQ, vQ); if (r > 1.0) discard; vec3 q = vec3(vQ, sqrt(1.0 - r)), p = vAt.xyz + q*vAt.w; float h = p.y - vBase.x; if (h < 0.006*sin(p.x*23.0) + 0.004*sin(p.x*61.0)) discard;
+      vec3 l = (p - vLobe.xyz)/vLobe.w; l.z = max(l.z, 0.15); vec3 n = normalize(q*0.42 + normalize(l)*0.90); gl_FragDepth = 0.5 - p.z*0.4; gl_FragColor = vec4(n.xy*0.5 + 0.5, clamp(h/vBase.y, 0.0, 1.0), 1.0); }` });
+  const half = new THREE.ShaderMaterial({ name: 'halve', toneMapped: false, depthTest: false, depthWrite: false, uniforms: { t: { value: big.texture } }, vertexShader: 'varying vec2 v; void main(){ v = position.xy*0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 v; uniform sampler2D t; void main(){ gl_FragColor = texture2D(t, v); }' });
+  const cam = new THREE.Camera(), sc = new THREE.Scene(), mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(g, m); mesh.frustumCulled = false; sc.add(mesh); const quad = new THREE.PlaneGeometry(2, 2);
+  const old = r.getRenderTarget(), c = new THREE.Color(), al = r.getClearAlpha(); r.getClearColor(c); r.setClearColor(new THREE.Color(0, 0, 0), 0); r.setRenderTarget(big); r.clear(); r.render(sc, cam);
+  mesh.geometry = quad; mesh.material = half; r.setRenderTarget(rt); r.clear(); r.render(sc, cam); r.setRenderTarget(old); r.setClearColor(c, al);
+  big.dispose(); g.dispose(); quad.dispose(); m.dispose(); half.dispose(); return rt;
 }

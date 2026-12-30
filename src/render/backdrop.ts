@@ -21,7 +21,7 @@ vec3 windowWall(vec2 p, vec3 d, vec3 n, float span){
   vec3 c = wallTone(v, n);
   float open_ = smoothstep(span + w, span - w, a) * smoothstep(7.0 - w, 7.0 + w, v) * smoothstep(158.0 + w, 158.0 - w, v);
   if (open_ > 0.001) {
-    vec3 g = paintedSky(d); g += uCelGlint * 0.05 * (smoothstep(0.0, 1.5, fract((u + v * 0.6) / 97.0) * 97.0 - 60.0) * smoothstep(0.0, -1.5, fract((u + v * 0.6) / 97.0) * 97.0 - 78.0));   // a breath of reflection on the pane
+    vec3 g = paintedSky(d); { float q = u + v * 0.6, id = floor(q / 208.0), f = q - id * 208.0; g += uCelGlint * 0.035 * (smoothstep(60.0, 61.0, f) - smoothstep(74.0, 75.0, f) + smoothstep(78.0, 78.8, f) - smoothstep(81.0, 81.8, f)); }   // a breath of reflection on the pane
     float pane = 52.0, x = mod(u + pane * 0.5, pane) - pane * 0.5;   // posts, crossbars
     float post = bar(x, 0.0, 1.7, w), cross_ = max(bar(v, 62.0, 1.3, w), bar(v, 112.0, 1.3, w)), edge = max(smoothstep(span - 4.5 - w, span - 4.5 + w, a), max(smoothstep(11.0 + w, 11.0 - w, v), smoothstep(153.5 - w, 153.5 + w, v)));
     float f = max(max(post, cross_), edge), lightSide = max(max(bar(x, -1.1, 0.6, w), max(bar(v, 62.9, 0.4, w), bar(v, 112.9, 0.4, w))), bar(v, 10.2, 0.8, w));
