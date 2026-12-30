@@ -11,7 +11,7 @@ import { ring, track } from './pose';
 
 const D: Dims = { hipY: 0.50, hipW: 0.088, legU: 0.205, legL: 0.205, ankleY: 0.075, waistY: 0.555, neckY: 0.905, shoulderY: 0.835, shoulderW: 0.150, armU: 0.175, armL: 0.185, eyeY: 0.262, headY: 0.27, headR: 0.30 };
 const W: WeaponDef = { kind: 'bow', tipU: [0, 0.60, -0.135], tipL: [0, -0.60, -0.135], limbAt: 0.06, brace: 0.135, draw: 0.30, bend: 0.30 };
-const TUNIC = '#5f7a86', FELT = '#525c30', DARK = '#4a3020', HAIR = '#b4571f';
+const TUNIC = '#5f7a86', FELT = '#525c30', HOOD = '#8b9654', DARK = '#4a3020', HAIR = '#b4571f';
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
 function build(b: FigureBuilder, d: Dims): void {
@@ -29,20 +29,22 @@ function build(b: FigureBuilder, d: Dims): void {
   const cap = shell(ellipsoid([0, 0.282, -0.006], [0.252, 0.262, 0.250]), 0.018);
   let hair: SDF = inter(cap, union(at(plane([0.35, -1, -0.55], 0), [0.02, 0.425, 0.24]), at(plane([-0.9, -1, -0.5], 0), [-0.05, 0.425, 0.235])), 0.02); hair = cut(hair, plane([0, -0.2, 1], 0.0), 0.02);
   { const h0 = hair; hair = (x, y, z) => h0(x, y, z) + 0.0045 * Math.sin((x * 0.9 + y * 0.35) * 120) * (z > 0 ? 1 : 0); }
-  b.add(mesh(hair, [-0.30, 0.12, -0.02], [0.30, 0.60, 0.30], 0.0215), { bone: 'head', keep: (x, y, z, nx, ny, nz) => z > 0.08 && nx * x + ny * (y - 0.28) + nz * z > 0, mat: M.paintwood, color: HAIR, ao: 'head', wear: 0.35 });
+  b.add(mesh(hair, [-0.30, 0.12, -0.02], [0.30, 0.60, 0.30], 0.0215), { bone: 'head', keep: (x, y, z, nx, ny, nz) => z > 0.08 && nx * x + ny * (y - 0.28) + nz * z > 0, mat: M.paintwood, color: HAIR, ao: 'head', wear: 0.14 });
   b.both((s, t) => {
     const parts: SDF[] = []; for (let i = 0; i < 6; i++) { const y = -0.018 - i * 0.043, r = 0.044 - i * 0.0035; for (const k of [1, -1]) parts.push(at(ellipsoid([0, 0, 0], [r * 0.62, r * 1.05, r * 0.66]), [k * r * 0.42, y - (k > 0 ? 0 : 0.021), 0.006], [0, 0, k * 0.55])); }
-    b.add(mesh(blend(0.006, ...parts), [-0.07, -0.31, -0.06], [0.07, 0.05, 0.07], 0.0145), { bone: 'braid' + t, bone2: 'braidT' + t, w: (_x, y) => smooth(-0.10, -0.20, y), mat: M.paintwood, color: HAIR, ao: 'braid' + t, wear: 0.4 });
+    b.add(mesh(blend(0.006, ...parts), [-0.07, -0.31, -0.06], [0.07, 0.05, 0.07], 0.0145), { bone: 'braid' + t, bone2: 'braidT' + t, w: (_x, y) => smooth(-0.10, -0.20, y), mat: M.paintwood, color: HAIR, ao: 'braid' + t, wear: 0.12 });
     b.add(lathe([[0.022, 0.02], [0.031, 0.014, 0.006], [0.031, -0.014, 0.006], [0.022, -0.02]], 12), { bone: 'braidT' + t, at: [0, -0.115, 0.006], mat: M.thread, tint: true, ao: '' });
     b.add(mesh(blend(0.01, cone([0, 0, 0], [s * 0.012, -0.055, 0], 0.017, 0.026), cone([0, -0.02, 0], [-s * 0.01, -0.085, 0.004], 0.020, 0.006)), [-0.05, -0.1, -0.04], [0.05, 0.03, 0.04], 0.012), { bone: 'braidT' + t, at: [0, -0.128, 0.006], mat: M.paintwood, color: HAIR, ao: '' });
   });
   // ---- hood: thick felt, rolled rim, a soft peak
   const face = ellipsoid([0, 0.232, 0.33], [0.212, 0.262, 0.30]);
-  const outer = blend(0.11, ellipsoid([0, 0.292, -0.026], [0.296, 0.304, 0.274]), cone([0, 0.44, -0.13], [0, 0.635, -0.345], 0.135, 0.040), cone([0, 0.635, -0.345], [0, 0.60, -0.455], 0.038, 0.014), ellipsoid([0, 0.03, -0.03], [0.205, 0.11, 0.18]));
+  const outer = blend(0.11, ellipsoid([0, 0.292, -0.026], [0.296, 0.304, 0.274]), cone([0, 0.40, -0.12], [0, 0.60, -0.25], 0.190, 0.088), cone([0, 0.60, -0.25], [0.012, 0.635, -0.385], 0.090, 0.050), cone([0.012, 0.635, -0.385], [0.02, 0.575, -0.525], 0.052, 0.016), ellipsoid([0, 0.03, -0.03], [0.205, 0.11, 0.18]));
   const inn = blend(0.13, ellipsoid([0, 0.286, -0.022], [0.246, 0.256, 0.226]), ellipsoid([0, 0.0, -0.01], [0.160, 0.14, 0.140]));
   let hood: SDF = cut(cut(outer, inn, 0.012), face, 0.028); hood = cut(hood, plane([0, 1, 0], -0.075), 0.02);
   { const h0 = hood; hood = (x, y, z) => h0(x, y, z) + 0.006 * Math.sin(x * 9 + y * 14) * Math.cos(z * 11 + y * 6) + 0.004 * Math.sin(Math.atan2(x, -z) * 9 + y * 5) * smooth(0.16, 0.0, y); }
-  b.add(mesh(hood, [-0.34, -0.12, -0.52], [0.34, 0.74, 0.30], 0.026), { bone: 'head', keep: (x, y, z, nx, ny, nz) => z > 0.12 || nx * x + ny * (y - 0.27) + nz * z > 0, bone2: 'hoodTip', w: (_x, y, z) => smooth(0.20, 0.42, (y - 0.42) * 0.65 - z * 0.75) * smooth(0.40, 0.50, y), mat: M.felt, color: FELT, ao: 'head', tex: (x, y, z) => [x, y, z] });
+  b.add(mesh(hood, [-0.34, -0.12, -0.58], [0.34, 0.78, 0.30], 0.026), { bone: 'head', keep: (x, y, z, nx, ny, nz) => z > 0.12 || nx * x + ny * (y - 0.27) + nz * z > 0, bone2: 'hoodTip', w: (_x, y, z) => smooth(0.16, 0.50, (y - 0.42) * 0.55 - z * 0.80) * smooth(0.38, 0.50, y), mat: M.felt, color: HOOD, ao: 'head', tex: (x, y, z) => [x, y, z] });
+  // the peak is dipped in the player's colour: it is the part the play camera sees
+  { const cap: SDF = (x, y, z) => Math.max(hood(x, y, z) - 0.013, 0.555 - y - z * 0.18); b.add(mesh(cap, [-0.24, 0.44, -0.60], [0.24, 0.80, 0.16], 0.017), { bone: 'head', bone2: 'hoodTip', w: (_x, y, z) => smooth(0.16, 0.50, (y - 0.42) * 0.55 - z * 0.80) * smooth(0.38, 0.50, y), keep: (x, y, z, nx, ny, nz) => nx * x + ny * (y - 0.46) + nz * (z + 0.22) > 0, mat: M.felt, tint: true, color: '#ffffff', ao: 'head', tex: (x, y, z) => [x, y, z] }); }
   { // rolled rim with blanket stitch: trace the opening numerically
     const pts: THREE.Vector3[] = []; for (let i = 0; i < 30; i++) { const a = (i / 30) * Math.PI * 2, dx = Math.sin(a), dy = Math.cos(a); let k = 0.05, best = V(0, 0.23, 0.3), bv = 9; for (; k < 0.34; k += 0.006) { const x = dx * k * 0.94, y = 0.225 + dy * k; for (let z = 0.30; z > -0.05; z -= 0.012) { const v = Math.abs(outer(x, y, z)) + Math.abs(face(x, y, z)) * 1.0; if (v < bv) { bv = v; best = V(x, y, z); } } } if (best.y > -0.05) pts.push(best); }
     const cv = new THREE.CatmullRomCurve3(pts, true), ring_ = tube([...cv.getPoints(44).map((p) => p.toArray() as [number, number, number])], 0.0235, 6, 44, 0.92); b.add(ring_, { bone: 'head', mat: M.felt, color: '#66713e', ao: 'head', uv: () => [-1, -1] });

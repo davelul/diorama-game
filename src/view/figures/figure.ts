@@ -50,7 +50,7 @@ export interface FigInput {
 }
 export const idleInput = (): FigInput => ({ dir: 0, aim: 0, moving: 0, dist: 0, hasTarget: false, shotAge: 99, shotPeriod: 0.8, steady: false, dash: 0, pouring: false, down: false, revive: 0, hp: 1, shield: 0, night: 0, ult: 0, qReady: 1, ground: null });
 
-const COMMON = (d: Dims, w: WeaponDef): BoneDef[] => {
+export const COMMON = (d: Dims, w: WeaponDef): BoneDef[] => {
   const s = d.shoulderW, h = d.hipW, sy = d.shoulderY, bo: [number, number, number] = [0, 1, 0];
   const lim = (sg: number): [number, number, number] => (w.kind === 'bow' ? [bo[0], bo[1] + sg * w.limbAt, w.limbZ ?? 0] : [bo[0] + sg * w.limbAt, bo[1] + w.tipU[1], w.limbZ ?? 0]);
   return [
@@ -92,17 +92,18 @@ export class HeroFigure {
   readonly rootVel = X(); private lastPos = X(); private blinkT = 2;
   /** step callback: world position of a foot plant */
   onStep: ((x: number, z: number, side: number, force: number) => void) | null = null; private wasStance = [true, true];
-  ember = 0; glow = 1; flash = 0; soot = 0;
+  ember = 0; glow = 1; flash = 0; soot = 0; /** strength of the edge light that lifts a hero off the ground (in exposed units) */ rim = 0;
   /** world-space points for effects, updated every frame (figure space) */
   readonly arrowTip = X(); readonly headTop = X();
 
   /** low-detail copy sharing the same bones (shadows, silhouettes, afterimages); null unless asked for */ readonly low: THREE.BufferGeometry | null; readonly lowMesh: THREE.InstancedMesh | null = null;
+  /** world units per figure unit */ readonly size: number;
   readonly flames: Flames | null; /** runs after everything rigid is placed (charms) */ onRigid: ((f: HeroFigure, dt: number) => void) | null = null;
-  constructor(readonly spec: HeroSpec, color: THREE.ColorRepresentation, extra: { bones?: BoneDef[]; build?(b: FigureBuilder, d: Dims): void; key?: string; low?: boolean } = {}) {
+  constructor(readonly spec: HeroSpec, color: THREE.ColorRepresentation, extra: { bones?: BoneDef[]; build?(b: FigureBuilder, d: Dims): void; key?: string; low?: boolean; /** coarser modelling for figures seen from afar (1 = full) */ coarse?: number; /** size in the world; everything inside stays in figure units */ scale?: number } = {}) {
     const key = spec.id + (extra.key ?? ''); let k = cache.get(key);
-    if (!k) { const defs = [...COMMON(spec.dims, spec.weapon), ...spec.bones, ...(extra.bones ?? [])]; const make = (): FigureBuilder => { const fb = new FigureBuilder(new Rig(defs)); spec.build(fb, spec.dims); extra.build?.(fb, spec.dims); return fb; }; const fb = make(); k = { rig: defs, geo: fb.build(), low: null, make: () => { LOD.k = 2.15; try { return make().build({ ao: false }); } finally { LOD.k = 1; } } }; k.geo.userData.byBone = fb.tris; cache.set(key, k); }
+    if (!k) { const defs = [...COMMON(spec.dims, spec.weapon), ...spec.bones, ...(extra.bones ?? [])]; const make = (all = true): FigureBuilder => { const fb = new FigureBuilder(new Rig(defs)); spec.build(fb, spec.dims); if (all) extra.build?.(fb, spec.dims); return fb; }; LOD.k = extra.coarse ?? 1; let fb: FigureBuilder; try { fb = make(); } finally { LOD.k = 1; } k = { rig: defs, geo: fb.build(), low: null, make: () => { LOD.k = 2.7; try { return make(false).build({ ao: false }); } finally { LOD.k = 1; } } }; k.geo.userData.byBone = fb.tris; cache.set(key, k); }
     if (extra.low && !k.low) k.low = k.make(); this.low = extra.low ? k.low : null;
-    this.d = spec.dims; this.geometry = k.geo; this.rig = new Rig(k.rig); this.bones = new BoneTexture(this.rig.n, 1); this.uniforms = figUniforms(this.bones); this.uniforms.uPlayer.value.set(color);
+    this.size = extra.scale ?? 1; this.object.scale.setScalar(this.size); this.d = spec.dims; this.geometry = k.geo; this.rig = new Rig(k.rig); this.bones = new BoneTexture(this.rig.n, 1); this.uniforms = figUniforms(this.bones); this.uniforms.uPlayer.value.set(color);
     this.bi = Object.fromEntries(this.rig.names.map((n, i) => [n, i])) as Record<CoreBone, number>;
     this.material = figureMaterial(this.uniforms); const depth = figureDepth(this.material);
     const mk = (g: THREE.BufferGeometry, side: THREE.Side): THREE.InstancedMesh => { const m = new THREE.InstancedMesh(g, this.material, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.customDepthMaterial = depth; void side; return m; };
@@ -163,7 +164,7 @@ export class HeroFigure {
     this.solve(k, dt); this.spec.early?.(this, dt); this.onRigid?.(this, dt);
     for (const s2 of this.springs) s2.update(this.rig, dt, this.frame, wind); this.spec.late?.(this, dt); this.flames?.update();
     this.cloth?.update(dt, this.frame, down, wind); this.bones.put(this.rig, 0);
-    this.flash = Math.max(0, this.flash - dt * 5); const f = this.uniforms.uFx.value; f.x = this.flash * this.flash; f.y = this.ember; f.z = this.glow; const f2 = this.uniforms.uFx2.value; f2.x = this.baseShow; f2.y = damp(f2.y, i.shield > 0 ? 1 : 0, 6, dt); f2.z = this.soot; void s; void D;
+    this.flash = Math.max(0, this.flash - dt * 5); const f = this.uniforms.uFx.value; f.x = this.flash * this.flash; f.y = this.ember; f.z = this.glow; const f2 = this.uniforms.uFx2.value; f2.x = this.baseShow; f2.y = damp(f2.y, i.shield > 0 ? 1 : 0, 6, dt); f2.z = this.soot; f2.w = this.rim; void s; void D;
   }
   /** heads tip back a little: the audience sits above */ lookUp = 0.05;
   arNow = 0; /** scratch state for specs */ readonly st: Record<string, number> = {};
@@ -177,26 +178,26 @@ export class HeroFigure {
   }
   /** Idle feet stay where they are in the world until the body has turned or drifted too far; then they step. blend=0 just re-seeds them. */
   private feet(p: Pose, i: FigInput, dt: number, blend: number): void {
-    const st = this.spec.style, D = this.d, sn = Math.sin(this.hipYaw), cs = Math.cos(this.hipYaw), ox = this.object.position.x, oz = this.object.position.z, stag = lerp(0.02, 0.09, this.aimW), wide = st.stance - D.hipW + this.steadyW * 0.05;
+    const st = this.spec.style, D = this.d, sn = Math.sin(this.hipYaw), cs = Math.cos(this.hipYaw), ox = this.object.position.x / this.size, oz = this.object.position.z / this.size, stag = lerp(0.02, 0.09, this.aimW), wide = st.stance - D.hipW + this.steadyW * 0.05;
     for (let s = 0; s < 2; s++) {
       const f = this.foot[s], sg = s ? -1 : 1, lx = sg * st.stance + sg * this.steadyW * 0.05, lz = sg * stag, wx = ox + lx * cs + lz * sn, wz = oz - lx * sn + lz * cs;
       if (!this.feetLive || !blend || this.frame.teleport || i.down) { f.x = f.fx = wx; f.z = f.fz = wz; f.yaw = f.fy = this.hipYaw; f.t = 1; if (!blend) continue; }
       const err = Math.hypot(wx - f.x, wz - f.z) + Math.abs(wrapAngle(this.hipYaw - f.yaw)) * 0.16, o = this.foot[1 - s];
       if (f.t >= 1 && o.t >= 0.75 && err > 0.075) { f.t = 0; f.fx = f.x; f.fz = f.z; f.fy = f.yaw; }
-      let up = 0; if (f.t < 1) { f.t = Math.min(1, f.t + dt / 0.17); const u = ease.io(f.t); f.x = lerp(f.fx, wx, u); f.z = lerp(f.fz, wz, u); f.yaw = f.fy + wrapAngle(this.hipYaw - f.fy) * u; up = Math.sin(f.t * Math.PI) * 0.07; if (f.t >= 1) this.onStep?.(f.x, f.z, sg, 0.25); }
+      let up = 0; if (f.t < 1) { f.t = Math.min(1, f.t + dt / 0.17); const u = ease.io(f.t); f.x = lerp(f.fx, wx, u); f.z = lerp(f.fz, wz, u); f.yaw = f.fy + wrapAngle(this.hipYaw - f.fy) * u; up = Math.sin(f.t * Math.PI) * 0.07; if (f.t >= 1) this.onStep?.(f.x * this.size, f.z * this.size, sg, 0.25); }
       const dx = f.x - ox, dz = f.z - oz, X0 = dx * cs - dz * sn - sg * D.hipW, Z0 = dx * sn + dz * cs, yw = clamp(wrapAngle(f.yaw - this.hipYaw), -0.9, 0.9) + sg * 0.25;
       if (s) { p.frx = X0; p.frz = Z0; p.fry = up; p.frp = up * 3; p.frw = yw; } else { p.flx = X0; p.flz = Z0; p.fly = up; p.flp = up * 3; p.flw = yw; }
     }
     this.feetLive = blend > 0; void wide;
   }
   private runPose(p: Pose, i: FigInput, mx: number, mz: number, yawRate: number, dt: number): void {
-    const s = this.spec.style, sp = clamp(i.moving, 0.25, 1), L = s.cycle * lerp(0.55, 1, sp), S = s.stride * lerp(0.7, 1, sp), duty = S / L; this.phase = (this.phase + i.dist / L) % 1; void dt;
+    const s = this.spec.style, sp = clamp(i.moving, 0.25, 1), L = s.cycle * lerp(0.55, 1, sp), S = s.stride * lerp(0.7, 1, sp), duty = S / L; this.phase = (this.phase + i.dist / this.size / L) % 1; void dt;
     const ph = this.phase, tw = Math.cos(ph * TAU), lim = s.limp ?? 0;
     for (let k = 0; k < 2; k++) {
       const sg = k ? -1 : 1, f = (ph + k * 0.5) % 1; let along: number, up = 0, pit = 0;
       if (f < duty) { const u = f / duty; along = S * (0.5 - u); pit = lerp(-0.28, 0, clamp01(u * 5)) + smooth(0.55, 1, u) * 0.75; up = smooth(0.7, 1, u) * 0.03; }
       else { const u = (f - duty) / (1 - duty), v = ease.io(u); along = S * lerp(-0.5, 0.5, v) + Math.sin(u * Math.PI) * 0.03; up = s.lift * (Math.sin(Math.PI * Math.pow(u, 0.72)) + 0.35 * Math.sin(TAU * u) * 0.5); if (k === 1 && lim) up *= 1 - lim; pit = lerp(0.9, -0.3, smooth(0, 0.95, u)) * (1 - 0.15 * u); }
-      const st = f < duty; if (st && !this.wasStance[k] && this.mv > 0.4) { const sn = Math.sin(this.hipYaw), cs = Math.cos(this.hipYaw), lx = sg * this.d.hipW * s.width + mx * along, lz = mz * along; this.onStep?.(this.object.position.x + lx * cs + lz * sn, this.object.position.z - lx * sn + lz * cs, sg, sp); } this.wasStance[k] = st;
+      const st = f < duty; if (st && !this.wasStance[k] && this.mv > 0.4) { const sn = Math.sin(this.hipYaw), cs = Math.cos(this.hipYaw), lx = sg * this.d.hipW * s.width + mx * along, lz = mz * along; this.onStep?.(this.object.position.x + (lx * cs + lz * sn) * this.size, this.object.position.z + (lz * cs - lx * sn) * this.size, sg, sp); } this.wasStance[k] = st;
       const fx = mx * along + sg * this.d.hipW * (s.width - 1), fz = mz * along; if (k) { p.frx = fx; p.frz = fz; p.fry = up; p.frp = pit * mz; p.frw = clamp(Math.asin(clamp(mx, -1, 1)) * (mz < 0 ? -1 : 1), -0.7, 0.7) - 0.05; } else { p.flx = fx; p.flz = fz; p.fly = up; p.flp = pit * mz; p.flw = clamp(Math.asin(clamp(mx, -1, 1)) * (mz < 0 ? -1 : 1), -0.7, 0.7) + 0.05; }
     }
     // body rides the legs: lowest just after contact, floating in the air phase
@@ -263,10 +264,10 @@ export class HeroFigure {
     pole.set(-lerp(0.55, 0.85, p.er), lerp(-0.75, 0.42, p.er), lerp(-0.55, -0.6, p.er)).applyQuaternion(r.quat[B.chest]); r.anchor(B.armUR, sh); r.limb(B.armUR, B.armLR, sh, a, D.armU, D.armL, pole, -1, endR); r.fk(B.handR);
     if (p.ar > 0.02 && p.rn <= 0.3 && !cross) { qE(q, 0.35, 0, 0).premultiply(qu); r.set(B.arrow, endR, q, sc.setScalar(p.ar)); }
     // legs
-    const G = this.ground; const cs = Math.cos(this.hipYaw), sn = Math.sin(this.hipYaw), ox = this.object.position.x, oz = this.object.position.z, sp = p.spin, cS = Math.cos(sp), sS = Math.sin(sp);
+    const G = this.ground; const cs = Math.cos(this.hipYaw), sn = Math.sin(this.hipYaw), ox = this.object.position.x / this.size, oz = this.object.position.z / this.size, sp = p.spin, cS = Math.cos(sp), sS = Math.sin(sp);
     for (let k = 0; k < 2; k++) {
       const sg = k ? -1 : 1; let fx = sg * D.hipW + (k ? p.frx : p.flx), fz = k ? p.frz : p.flz; if (sp) { const t = fx * cS + fz * sS; fz = -fx * sS + fz * cS; fx = t; } const fy = D.ankleY + (k ? p.fry : p.fly), pit = k ? p.frp : p.flp, yw = (k ? p.frw : p.flw) + sp;
-      let gy = 0; if (G) gy = clamp(G(ox + fx * cs + fz * sn, oz - fx * sn + fz * cs), -0.32, 0.32);
+      let gy = 0; if (G) gy = clamp(G((ox + fx * cs + fz * sn) * this.size, (oz - fx * sn + fz * cs) * this.size) / this.size, -0.32, 0.32);
       const pi = Math.max(0, pit) * 0.10; a.set(fx, fy + gy + pi, fz); const U_ = k ? B.legUR : B.legUL, L_ = k ? B.legLR : B.legLL, F_ = k ? B.footR : B.footL; pole.set(Math.sin(yw) * 0.6 + sg * 0.12, 0.1, 1).applyQuaternion(r.quat[B.hips]); r.anchor(U_, sh); r.limb(U_, L_, sh, a, D.legU, D.legL, pole, 1, c); r.set(F_, c, qE(q, pit, yw, 0));
     }
     // base & props

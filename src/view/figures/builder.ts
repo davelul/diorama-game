@@ -31,7 +31,7 @@ export interface PartOpts {
   /** wear 0..1: how strongly edges are worn through */
   wear?: number;
 }
-const FLOATS = { position: 3, normal: 3, color: 3, aTex: 3, aUv: 2, aMat: 4, aBone: 3 } as const;
+const FLOATS = { position: 3, normal: 3, color: 3, aTex: 3, aUv: 2, aMat: 4, aBone: 4 } as const;
 
 export class FigureBuilder {
   private A: Record<keyof typeof FLOATS, number[]> = { position: [], normal: [], color: [], aTex: [], aUv: [], aMat: [], aBone: [] };
@@ -39,6 +39,7 @@ export class FigureBuilder {
   tris: Record<string, number> = {};
   constructor(readonly rig: Rig) {}
   add(geo: THREE.BufferGeometry, o: PartOpts): this {
+    if (LOD.k > 2) { geo.computeBoundingSphere(); const q = o.scale === undefined ? 1 : typeof o.scale === 'number' ? o.scale : Math.max(...o.scale); if (geo.boundingSphere!.radius * q < 0.034 && !o.bone.startsWith('str')) { geo.dispose(); return this; } } // too small to matter in a shadow
     const P = geo.attributes.position, N = geo.attributes.normal, UV = geo.attributes.uv, n = P.count, base = this.A.position.length / 3, ia = this.idx.length;
     const b = this.rig.index(o.bone), b2 = o.bone2 ? this.rig.index(o.bone2) : b, rest = this.rig.rest, at = o.at ?? [0, 0, 0], s = o.scale === undefined ? [1, 1, 1] : typeof o.scale === 'number' ? [o.scale, o.scale, o.scale] : o.scale;
     const r = o.rot ?? [0, 0, 0], q = new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0], r[1], r[2], 'YXZ')), v = new THREE.Vector3(), nn = new THREE.Vector3(), c = new THREE.Color(), sd = (o.texSeed ?? ++this.seed) * 1.37;
@@ -52,7 +53,7 @@ export class FigureBuilder {
       this.A.color.push(c.r, c.g, c.b);
       const t = o.tex ? o.tex(x, y, z) : [x, y, z]; this.A.aTex.push(t[0] + sd, t[1] + sd * 0.7, t[2] - sd * 0.4);
       const uv = o.uv ? o.uv(x, y, z, nx, ny, nz) : UV ? [UV.getX(i), UV.getY(i)] : [-1, -1]; this.A.aUv.push(uv[0], uv[1]);
-      this.A.aMat.push(o.mat + (o.tint ? 64 : 0), o.wear ?? 0.5, o.cell ?? -1, 1); this.A.aBone.push(b, b2, o.w ? Math.min(1, Math.max(0, o.w(x, y, z))) : 0);
+      this.A.aMat.push(o.mat + (o.tint ? 64 : 0), o.wear ?? 0.5, o.cell ?? -1, 1); this.A.aBone.push(b, b2, o.w ? Math.min(1, Math.max(0, o.w(x, y, z))) : 0, 0);
     }
     const I = geo.index; const m = I ? I.count : n;
     const kp = o.keep, ok = (i: number): boolean => kp!(P.getX(i), P.getY(i), P.getZ(i), N.getX(i), N.getY(i), N.getZ(i));
@@ -62,10 +63,18 @@ export class FigureBuilder {
   /** Mirror helper: calls f with side = +1 (left, +X) and -1 (right). */
   both(f: (side: 1 | -1, tag: 'L' | 'R') => void): this { f(1, 'L'); f(-1, 'R'); return this; }
   build(opt: { ao?: boolean; aoStrength?: number } = {}): THREE.BufferGeometry {
-    if (opt.ao !== false) this.bakeAO(opt.aoStrength ?? 1);
+    if (opt.ao !== false) { this.bakeAO(opt.aoStrength ?? 1); this.bakeCurvature(); }
     const g = new THREE.BufferGeometry();
     for (const k in FLOATS) g.setAttribute(k, new THREE.BufferAttribute(Float32Array.from(this.A[k as keyof typeof FLOATS]), FLOATS[k as keyof typeof FLOATS]));
     g.setIndex(this.idx); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 3); g.boundingBox = new THREE.Box3(new THREE.Vector3(-2, -0.5, -2), new THREE.Vector3(2, 3, 2)); g.userData.tris = this.idx.length / 3; return g;
+  }
+  /** Convexity (1 / radius) per vertex into aBone.w: where paint rubs off. Smoother than anything screen derivatives can offer. */
+  private bakeCurvature(): void {
+    const P = this.A.position, N = this.A.normal, n = P.length / 3, sum = new Float32Array(n), cnt = new Float32Array(n), I = this.idx;
+    const edge = (a: number, b: number): void => { const dx = P[b * 3] - P[a * 3], dy = P[b * 3 + 1] - P[a * 3 + 1], dz = P[b * 3 + 2] - P[a * 3 + 2], l = dx * dx + dy * dy + dz * dz; if (l < 1e-9) return; const k = ((N[b * 3] - N[a * 3]) * dx + (N[b * 3 + 1] - N[a * 3 + 1]) * dy + (N[b * 3 + 2] - N[a * 3 + 2]) * dz) / l; sum[a] += k; sum[b] += k; cnt[a]++; cnt[b]++; };
+    for (let t = 0; t < I.length; t += 3) { edge(I[t], I[t + 1]); edge(I[t + 1], I[t + 2]); edge(I[t + 2], I[t]); }
+    let c = new Float32Array(n); for (let i = 0; i < n; i++) c[i] = cnt[i] ? sum[i] / cnt[i] : 0;
+    const d = c.slice(), w = new Float32Array(n).fill(1); for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + ((k + 1) % 3)]; d[a] += c[b] * 0.5; w[a] += 0.5; d[b] += c[a] * 0.5; w[b] += 0.5; } for (let i = 0; i < n; i++) this.A.aBone[i * 4 + 3] = Math.max(-200, Math.min(200, (d[i] / w[i]) * 2)); void (c = d);
   }
   /** Voxel ambient occlusion baked into aMat.w. */
   private bakeAO(strength: number): void {
@@ -129,7 +138,7 @@ export function rbox(hx: number, hy: number, hz: number, r: number, k = 2): THRE
   }
   return geo(P, N, U, I);
 }
-export function ball(r: number, seg = 14, sy = 1, sz = 1): THREE.BufferGeometry { seg = seg_(seg, 6); const g = new THREE.SphereGeometry(r, seg, Math.max(6, Math.round(seg * 0.7))); if (sy !== 1 || sz !== 1) { const P = g.attributes.position, N = g.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { P.setXYZ(i, P.getX(i), P.getY(i) * sy, P.getZ(i) * sz); v.set(N.getX(i), N.getY(i) / sy, N.getZ(i) / sz).normalize(); N.setXYZ(i, v.x, v.y, v.z); } } return g; }
+export function ball(r: number, seg = 14, sy = 1, sz = 1): THREE.BufferGeometry { seg = seg_(seg, 6); const g = new THREE.SphereGeometry(r, seg, Math.max(seg <= 6 ? 4 : 6, Math.round(seg * 0.7))); if (sy !== 1 || sz !== 1) { const P = g.attributes.position, N = g.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { P.setXYZ(i, P.getX(i), P.getY(i) * sy, P.getZ(i) * sz); v.set(N.getX(i), N.getY(i) / sy, N.getZ(i) / sz).normalize(); N.setXYZ(i, v.x, v.y, v.z); } } return g; }
 export const rod = (r0: number, r1: number, y0: number, y1: number, seg = 10, fill = 0.006): THREE.BufferGeometry => lathe([[0, y0], [r0, y0, fill], [r1, y1, fill], [0, y1]], seg);
 /** Tube through points with per-point radius; optional flattening of the cross-section (flat = thickness ratio along the binormal), capped. */
 export function tube(pts: V3[], rad: number | ((t: number) => number), seg = 8, steps = 16, flat = 1, up: V3 = [0, 0, 1]): THREE.BufferGeometry {

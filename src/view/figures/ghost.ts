@@ -11,13 +11,15 @@ mat4 figM(int r){ mat4 m = figB(r, aBone.x); if (aBone.z > 0.002) { mat4 n = fig
 `;
 const DEPTH = /* glsl */`uniform highp sampler2D tOpaqueDepth; uniform vec2 uResolution, uCamNearFar; float sceneZ(){ float d = texture(tOpaqueDepth, gl_FragCoord.xy / uResolution).r, n = uCamNearFar.x, f = uCamNearFar.y; return n * f / (f - d * (f - n)); }`;
 
+/** where the party stands (feet, world space; w = size, 0 = nobody): a friend in front is not cover */
+export const PARTY = { value: Array.from({ length: 4 }, () => new THREE.Vector4()) };
 /** Instance 0 is a swollen hull (the outline), instance 1 the flat fill; both write opaque, so overlapping limbs never add up. */
 export function xrayMesh(geo: THREE.BufferGeometry, bones: THREE.Texture, color: { value: THREE.Color }): THREE.InstancedMesh {
   const m = new THREE.ShaderMaterial({
-    uniforms: { tBones: { value: bones }, uPlayer: color, tOpaque: U.tOpaque, tOpaqueDepth: U.tOpaqueDepth, uResolution: U.uResolution, uCamNearFar: U.uCamNearFar, uInvExp: FX.uInvExp },
-    vertexShader: BONES + /* glsl */`varying float vZ, vH; void main(){ mat4 b = figM(0); vec4 v = modelViewMatrix * vec4((b * vec4(position, 1.0)).xyz, 1.0); vec3 n = normalize((modelViewMatrix * vec4(mat3(b) * normal, 0.0)).xyz + 1e-5); vH = gl_InstanceID == 0 ? 1.0 : 0.0; v.xy += n.xy * vH * 0.0011 * -v.z; vZ = -v.z; gl_Position = projectionMatrix * v; }`,
-    fragmentShader: DEPTH + /* glsl */`varying float vZ, vH; uniform vec3 uPlayer; uniform sampler2D tOpaque; uniform float uInvExp;
-      void main(){ float d = vZ - sceneZ(); if (d < 0.95) discard; float k = smoothstep(0.95, 1.5, d); vec3 bg = texture2D(tOpaque, gl_FragCoord.xy / uResolution).rgb, pc = mix(uPlayer, vec3(1.0, 0.92, 0.78), 0.18) * uInvExp;
+    uniforms: { tBones: { value: bones }, uPlayer: color, tOpaque: U.tOpaque, tOpaqueDepth: U.tOpaqueDepth, uResolution: U.uResolution, uCamNearFar: U.uCamNearFar, uInvExp: FX.uInvExp, uParty: PARTY },
+    vertexShader: BONES + /* glsl */`varying float vZ, vH; varying vec3 vV; void main(){ mat4 b = figM(0); vec4 v = modelViewMatrix * vec4((b * vec4(position, 1.0)).xyz, 1.0); vec3 n = normalize((modelViewMatrix * vec4(mat3(b) * normal, 0.0)).xyz + 1e-5); vH = gl_InstanceID == 0 ? 1.0 : 0.0; v.xy += n.xy * vH * 0.0011 * -v.z; vZ = -v.z; vV = v.xyz; gl_Position = projectionMatrix * v; }`,
+    fragmentShader: DEPTH + /* glsl */`varying float vZ, vH; varying vec3 vV; uniform vec4 uParty[4]; uniform vec3 uPlayer; uniform sampler2D tOpaque; uniform float uInvExp;
+      void main(){ float sz = sceneZ(), d = vZ - sz; if (d < 1.25) discard; vec3 hit = vV * (sz / vZ); for (int i = 0; i < 4; i++) if (uParty[i].w > 0.0) { vec3 q = hit - (viewMatrix * vec4(uParty[i].xyz, 1.0)).xyz, up = viewMatrix[1].xyz; float h = dot(q, up) / uParty[i].w; if (h > -0.1 && h < 2.1 && length(q - up * dot(q, up)) < 0.62 * uParty[i].w) discard; } float k = smoothstep(1.25, 1.8, d); vec3 bg = texture2D(tOpaque, gl_FragCoord.xy / uResolution).rgb, pc = mix(uPlayer, vec3(1.0, 0.92, 0.78), 0.18) * uInvExp;
         float hatch = smoothstep(0.35, 0.65, abs(fract((gl_FragCoord.x + gl_FragCoord.y) / 7.0) - 0.5) * 2.0); vec3 c = vH > 0.5 ? mix(bg, pc * 1.15, 0.85 * k) : mix(bg, pc * 0.55, (0.30 + 0.16 * hatch) * k); gl_FragColor = vec4(c, 1.0); }`,
     depthTest: false, depthWrite: false, transparent: true, blending: THREE.NoBlending,
   });

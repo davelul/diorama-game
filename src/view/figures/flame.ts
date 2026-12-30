@@ -8,7 +8,7 @@ uniform vec4 uF[4]; uniform vec4 uG[4]; varying vec2 vQ; varying vec2 vS;
 void main(){
   vec4 f = uF[gl_InstanceID], g = uG[gl_InstanceID]; vec4 c = viewMatrix * modelMatrix * vec4(f.xyz, 1.0);
   vec3 up = (viewMatrix * vec4(g.z, 1.0, g.w, 0.0)).xyz; up.z *= 0.35; up = normalize(up); vec3 rt = normalize(cross(up, vec3(0.0, 0.0, 1.0)));
-  vQ = position.xy; vS = g.xy; float s = f.w * smoothstep(0.0, 0.12, g.x); c.xyz += (rt * position.x * 0.60 + up * (position.y - 0.16) * mix(1.0, 1.7, g.x)) * s; c.z += s * 0.35; gl_Position = projectionMatrix * c;
+  vQ = position.xy; vS = g.xy; float s = f.w * smoothstep(0.0, 0.12, g.x); c.xyz += (rt * position.x * 0.60 + up * (position.y - 0.16) * mix(1.0, 1.35, g.x)) * s; c.z += s * 0.35; gl_Position = projectionMatrix * c;
 }`;
 const FS = /* glsl */`
 varying vec2 vQ; varying vec2 vS; uniform sampler2D tNoise; uniform float uTime, uInvExp;

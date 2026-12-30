@@ -1,7 +1,7 @@
 /** Tinn — cast tin soldier. Glossy enamel over grey metal, mould seams, chips where a child's fingers have been. One leg came out of the mould a little bent. */
 import * as THREE from 'three';
 import { clamp01, lerp, smooth } from '@/core/math';
-import { FigureBuilder, M, ball, lathe, rbox, rod, tube, plate } from './builder';
+import { FigureBuilder, M, ball, lathe, rbox, rod, tube, plate, geo } from './builder';
 import { at, blend, cone, cut, cyl, ellipsoid, grow, inter, mesh, plane, rbox as sbox, sphere, spun, torus, union, warp, type SDF } from './sdf';
 import { Spring } from './rig';
 import { CELL } from './atlas';
@@ -24,7 +24,7 @@ function build(b: FigureBuilder, d: Dims): void {
   b.add(mesh(head, [-0.27, -0.02, -0.26], [0.27, 0.50, 0.29], 0.0215), { bone: 'head', mat: E, color: FLESH, ao: 'head', texSeed: 0, tex: T(1), wear: 0.12, cell: CELL.tinn, uv: (x, y, _z, _a, _b, nz) => (nz > 0.02 ? [0.5 + x / 0.42, 0.5 + (y - 0.212) / 0.42] : [-1, -1]) });
   // hair & sideburns: cast relief
   let hair: SDF = inter(grow(skull, 0.014), union(plane([0, 0.1, 1], -0.012), at(plane([-1, 0, 0.42], 0), [0.196, 0, 0.0]), at(plane([1, 0, 0.42], 0), [-0.196, 0, 0.0])), 0.012); hair = inter(hair, plane([0, -1, 0], -0.095), 0.02); { const h = hair; hair = (x, y, z) => h(x, y, z) + 0.004 * Math.sin((y + z * 0.4) * 95); }
-  b.add(mesh(hair, [-0.27, 0.05, -0.26], [0.27, 0.42, 0.14], 0.022), { bone: 'head', mat: E, color: '#3a2417', ao: 'head', texSeed: 0, tex: T(2), wear: 0.4, keep: (x, y, z) => y < 0.36 });
+  b.add(mesh(hair, [-0.27, 0.05, -0.26], [0.27, 0.42, 0.14], 0.022), { bone: 'head', mat: E, color: '#3a2417', ao: 'head', texSeed: 0, tex: T(2), wear: 0.1, keep: (x, y, z) => y < 0.36 });
   // the moustache: two curls
   const mo = (s: number): SDF => blend(0.012, cone([s * 0.012, 0.142, 0.226], [s * 0.066, 0.130, 0.222], 0.019, 0.022), cone([s * 0.066, 0.130, 0.222], [s * 0.120, 0.146, 0.185], 0.021, 0.013), cone([s * 0.120, 0.146, 0.185], [s * 0.140, 0.180, 0.172], 0.012, 0.006));
   b.add(mesh(blend(0.008, mo(1), mo(-1)), [-0.17, 0.09, 0.14], [0.17, 0.21, 0.27], 0.0135), { bone: 'head', mat: E, color: '#3a2417', ao: '', wear: 0.08 });
@@ -33,17 +33,22 @@ function build(b: FigureBuilder, d: Dims): void {
   const H = { bone: 'hat', ao: 'hat' } as const;
   b.add(lathe([[0.215, -0.010], [0.236, -0.006, 0.008], [0.232, 0.030, 0.006], [0.221, 0.036, 0.006], [0.228, 0.235, 0.010], [0.250, 0.262, 0.006], [0.250, 0.282, 0.008], [0.225, 0.292, 0.01], [0.10, 0.280, 0.02], [0, 0.278]], 34), { ...H, scale: [1, 1, 0.97], mat: E, color: BLACK, texSeed: 0, tex: T(5), wear: 0.5 });
   b.add(lathe([[0.228, -0.016], [0.243, -0.012, 0.005], [0.243, 0.018, 0.005], [0.228, 0.022]], 34), { ...H, scale: [1, 1, 0.97], mat: M.brass, color: BRASS });
-  { const v = cut(inter(ellipsoid([0, -0.012, 0.09], [0.225, 0.052, 0.235]), plane([0, -1, 0.10], 0.012), 0.004), union(ellipsoid([0, -0.040, 0.075], [0.215, 0.048, 0.215]), plane([0, 0, 1], 0.075)), 0.006); b.add(mesh(v, [-0.25, -0.09, 0.02], [0.25, 0.06, 0.36], 0.016), { ...H, mat: E, color: BLACK, wear: 0.65, at: [0, -0.004, -0.004] }); }
+  { // peak: a stamped crescent, sloping down over the brow
+    const nu = 26, prof: [number, number][] = [[0, 0.012], [0.5, 0.013], [0.94, 0.010], [1, 0.002], [0.97, -0.006], [0.5, -0.004], [0, -0.005]], Pp: number[] = [], Np: number[] = [], Up: number[] = [], Ip: number[] = [], m = prof.length;
+    for (let i = 0; i <= nu; i++) { const a = -1.12 + (i / nu) * 2.24, w = 0.108 * Math.pow(Math.max(0, Math.cos((a / 1.12) * 1.5708)), 0.62) + 0.004; for (let k = 0; k < m; k++) { const [v, y] = prof[k], r = 0.232 + w * v; Pp.push(Math.sin(a) * r, -0.004 + y - v * w * 0.52 - v * v * w * 0.10, Math.cos(a) * r); const p = prof[Math.max(0, k - 1)], q = prof[Math.min(m - 1, k + 1)]; let nx = -(q[1] - p[1]) * 1, ny = (q[0] - p[0]) * w; if (k === 3) { nx = 1; ny = 0.2; } const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; Np.push(Math.sin(a) * (nx + ny * 0.5), ny, Math.cos(a) * (nx + ny * 0.5)); Up.push(-1, -1); } }
+    for (let i = 0; i < nu; i++) for (let k = 0; k < m - 1; k++) { const q = i * m + k; Ip.push(q, q + 1, q + m, q + 1, q + m + 1, q + m); } b.add(geo(Pp, Np, Up, Ip), { ...H, scale: [1, 1, 0.97], mat: E, color: BLACK, texSeed: 0, tex: T(5), wear: 0.45, uv: () => [-1, -1] });
+  }
   // plate, cockade, cords
-  b.add(plate([...Array(16)].map((_, i) => { const a = (i / 16) * Math.PI * 2, r = i % 2 ? 0.052 : 0.082; return [Math.sin(a) * r, Math.cos(a) * r] as [number, number]; }), 0.018, 0.005, 1), { ...H, at: [0, 0.118, 0.222], rot: [-0.03, 0, 0], mat: M.brass, color: BRASS, cell: CELL.shako, uv: (x, y) => [0.5 + x / 0.2, 0.5 + y / 0.2] });
+  b.add(plate([...Array(16)].map((_, i) => { const a = (i / 16) * Math.PI * 2, r = i % 2 ? 0.052 : 0.082; return [Math.sin(a) * r, Math.cos(a) * r] as [number, number]; }), 0.018, 0.005, 1), { ...H, at: [0, 0.150, 0.222], rot: [-0.03, 0, 0], scale: 0.86, mat: M.brass, color: BRASS, cell: CELL.shako, uv: (x, y) => [0.5 + x / 0.2, 0.5 + y / 0.2] });
   const cord = (y0: number, dip: number, r: number, z: number): [number, number, number][] => [...Array(9)].map((_, i) => { const a = -1.45 + (i / 8) * 2.9; return [Math.sin(a) * r, y0 - dip * Math.cos(a * 1.08), Math.cos(a) * r * z] as [number, number, number]; });
-  b.add(tube(cord(0.245, 0.165, 0.243, 0.98), 0.0095, 6, 26), { ...H, mat: M.thread, tint: true, ao: '', uv: () => [-1, -1], tex: (x, y, z) => [z, x * 0.8, y] }); for (const s of [1, -1]) { b.add(ball(0.019, 8, 1.2), { ...H, at: [s * 0.242, 0.238, 0.028], mat: M.thread, tint: true, ao: '' }); }
+  b.add(tube(cord(0.236, 0.205, 0.246, 0.99), 0.0095, 6, 26), { ...H, mat: M.thread, tint: true, ao: '', uv: () => [-1, -1], tex: (x, y, z) => [z, x * 0.8, y] }); for (const s of [1, -1]) { b.add(ball(0.019, 8, 1.2), { ...H, at: [s * 0.242, 0.238, 0.028], mat: M.thread, tint: true, ao: '' }); }
   b.add(lathe([[0.022, 0], [0.026, 0.012, 0.004], [0.018, 0.045, 0.006], [0, 0.052]], 12), { ...H, at: [0, 0.255, 0.215], rot: [0.12, 0, 0], mat: M.brass, color: BRASS, ao: '' });
   { // plume: three soft lobes on two springs
-    const pl = blend(0.03, ellipsoid([0, 0.055, 0], [0.046, 0.062, 0.046]), ellipsoid([0, 0.125, -0.008], [0.064, 0.080, 0.062]), ellipsoid([0, 0.205, -0.030], [0.052, 0.064, 0.056]), cone([0, 0.23, -0.04], [0, 0.27, -0.085], 0.034, 0.012)); const f: SDF = (x, y, z) => pl(x, y, z) + 0.006 * Math.sin(y * 70 + Math.atan2(x, z) * 3) + 0.004 * Math.sin(Math.atan2(x, z) * 9 + y * 25);
+    const pl = blend(0.03, ellipsoid([0, 0.045, 0], [0.050, 0.058, 0.050]), ellipsoid([0, 0.120, 0.0], [0.078, 0.080, 0.074]), ellipsoid([0, 0.195, -0.014], [0.070, 0.070, 0.070]), ellipsoid([0, 0.245, -0.040], [0.046, 0.044, 0.050])); const f: SDF = (x, y, z) => pl(x, y, z) + 0.006 * Math.sin(y * 70 + Math.atan2(x, z) * 3) + 0.004 * Math.sin(Math.atan2(x, z) * 9 + y * 25);
     b.add(mesh(f, [-0.09, -0.02, -0.13], [0.09, 0.30, 0.08], 0.018), { bone: 'plume0', bone2: 'plume1', w: (_x, y) => smooth(0.05, 0.20, y), mat: M.wool, tint: true, ao: '', color: (_x, y) => new THREE.Color(1, 1, 1).multiplyScalar(lerp(0.75, 1.12, clamp01(y / 0.26))) }); }
-  // chin strap: brass scales
-  b.both((s) => { for (let i = 0; i < 6; i++) { const t = i / 5.4, a = lerp(1.50, 0.16, t), y = lerp(0.285, 0.022, Math.pow(t, 0.8)), r = lerp(0.228, 0.168, t); b.add(ball(0.0175, 7, 0.75, 0.42), { bone: 'head', at: [s * Math.sin(a) * r, y, Math.cos(a) * r + 0.022 * t], rot: [0.2, s * a, 0], mat: M.brass, color: BRASS, ao: '' }); } });
+  // chin strap: leather with brass scales
+  b.both((s) => { b.add(tube([0, 1, 2, 3, 4, 5, 6].map((i) => { const t = i / 6, a = lerp(1.45, 0, t), y = lerp(0.300, 0.018, Math.pow(t, 0.9)), r = lerp(0.228, 0.197, t); return [s * Math.sin(a) * r, y, Math.cos(a) * r + 0.022 * t] as [number, number, number]; }), 0.0125, 5, 14, 0.45, [0, 1, 0.2]), { bone: 'head', mat: E, color: BLACK, ao: '', wear: 0.3, uv: () => [-1, -1] }); });
+  b.both((s) => { for (let i = 0; i < 6; i++) { const t = i / 5.4, a = lerp(1.42, 0.13, t), y = lerp(0.290, 0.030, Math.pow(t, 0.9)), r = lerp(0.236, 0.205, t); b.add(ball(0.0205, 9, 0.80, 0.50), { bone: 'head', at: [s * Math.sin(a) * r, y, Math.cos(a) * r + 0.022 * t], rot: [0.2, s * a, 0], mat: M.brass, color: BRASS, ao: '' }); } });
   // ---- coat
   const torso = spun(0.44, 0.90, (y) => (y < 0.555 ? lerp(0.185, 0.146, smooth(0.44, 0.545, y)) : y < 0.76 ? lerp(0.146, 0.184, smooth(0.56, 0.74, y)) : lerp(0.184, 0.092, smooth(0.75, 0.90, y))), 1, 0.84); let coat: SDF = blend(0.05, torso, ellipsoid([0, 0.735, 0.045], [0.140, 0.105, 0.120]));
   coat = cut(coat, cyl(0.40, 0.475, 0.155, 0.13, 0.01, 1, 0.84), 0.006); coat = cut(coat, sbox([0, 0.455, 0.16], [0.030, 0.045, 0.12], 0.015), 0.012);
@@ -97,7 +102,7 @@ export const tinn: HeroSpec = {
     { w: 3, h: 6, bone: 'hips', thick: 0.013, mat: M.cloth, color: '#e6e6e6', tint: true, stiff: 0.3, damp: 2.4, grav: 7, drag: 2.3, shape: (u, v, o) => o.set(0.160 + v * 0.035 + (u - 0.5) * 0.01, d.hipY + 0.045 - v * 0.16, 0.030 - v * 0.05 + (0.5 - u) * 0.066) },
   ],
   balls: (r) => [{ bone: r.index('hips'), at: V(0, -0.02, 0), r: 0.15 }, { bone: r.index('legUL'), at: V(0, -0.08, 0), r: 0.075 }],
-  springs: (r) => [new Spring(r.index('plume0'), V(0, 1, -0.10).normalize(), 0.12, 420, 9, 0, 0.6), new Spring(r.index('plume1'), V(0, 0.95, -0.30).normalize(), 0.16, 200, 6, 2, 0.9)],
+  springs: (r) => [new Spring(r.index('plume0'), V(0, 1, -0.10).normalize(), 0.12, 700, 13, 0, 0.35), new Spring(r.index('plume1'), V(0, 0.98, -0.16).normalize(), 0.16, 380, 9, 1, 0.55)],
   idle(p, t, f) {
     // attention, more or less. The bent leg gives him away.
     p.hy -= 0.008; p.hr += 0.045; p.cr -= 0.05; p.cp -= 0.05; p.np += 0.03; p.frz += 0.05; p.bx = -0.02; p.by = -0.62; p.bz = 0.74; p.bp = -0.86; p.bw = 0.95; p.br = -0.15; p.rn = 1; p.lb = 1; p.dr = 1; p.ar = 0;

@@ -6,9 +6,12 @@ import { FX } from '../fx/common';
 export interface MarkerState { x: number; z: number; show: number; aim: number; steady: number; dash: number /* 0..1 ready */; hp: number; hpLag: number; hpShow: number; shield: number /* share of max hp */; revive: number; down: number /* 0..1 time left */; isDown: number; ult: number; local: number; hurt: number }
 export const markerState = (): MarkerState => ({ x: 0, z: 0, show: 0, aim: 0, steady: 0, dash: 1, hp: 1, hpLag: 1, hpShow: 0, shield: 0, revive: 0, down: 0, isDown: 0, ult: 0, local: 0, hurt: 0 });
 
+/** world size of the drawing: follows the size heroes are shown at */
+const SIZE = 1.35;
 const VS = /* glsl */`
+#define SIZE ${SIZE.toFixed(2)}
 uniform vec4 uA[4], uB[4], uC[4], uD[4]; uniform vec3 uCol[4]; uniform sampler2D tGround; uniform vec4 uGround; varying vec2 vP; flat varying int vI; varying float vYaw;
-void main(){ int i = gl_InstanceID; vI = i; vP = position.xz * 1.12; vec2 w = uA[i].xy + vP; float y = texture2D(tGround, (w - uGround.xy) * uGround.zw).g + 0.045; vYaw = atan(viewMatrix[0][2], viewMatrix[2][2]); vec4 v = viewMatrix * vec4(w.x, y, w.y, 1.0); v.z += 0.05; gl_Position = projectionMatrix * v; if (uA[i].z < 0.01) gl_Position = vec4(0.0, 0.0, 9.0, 1.0); }`;
+void main(){ int i = gl_InstanceID; vI = i; vP = position.xz * 1.12; vec2 w = uA[i].xy + vP * SIZE; float y = texture2D(tGround, (w - uGround.xy) * uGround.zw).g + 0.045; vYaw = atan(viewMatrix[0][2], viewMatrix[2][2]); vec4 v = viewMatrix * vec4(w.x, y, w.y, 1.0); gl_Position = projectionMatrix * v; v.z += 0.42; vec4 near = projectionMatrix * v; gl_Position.z = near.z / near.w * gl_Position.w; /* in front of the grass blades, never in front of the boots */ if (uA[i].z < 0.01) gl_Position = vec4(0.0, 0.0, 9.0, 1.0); }`;
 const FS = /* glsl */`
 uniform vec4 uA[4], uB[4], uC[4], uD[4]; uniform vec3 uCol[4]; uniform float uInvExp, uTime, uNight; varying vec2 vP; flat varying int vI; varying float vYaw;
 #define TAU 6.2831853
@@ -20,12 +23,13 @@ void main(){
   #define PUT(col, al) { float k = clamp(al, 0.0, 1.0); o = vec4(mix(o.rgb, col, k), o.a + (1.0 - o.a) * k); }
   float down = D.x, R = mix(0.66, 0.60, B.x), da = wrap(a - A.w), up = 1.0 - down;
   /* soft ink under everything: keeps the ring legible on snow and sand */
-  PUT(ink, (1.0 - smoothstep(0.0, 0.10, abs(r - R))) * 0.30);
+  PUT(ink, (1.0 - smoothstep(0.0, 0.11, abs(r - R))) * 0.42);
+  PUT(pc * 1.1, (1.0 - smoothstep(R - 0.05, R, r)) * smoothstep(0.05, R, r) * mix(0.16, 0.42, B.w) * up);
   /* the ring doubles as the dash gauge: it refills from behind the archer */
-  float fr = abs(wrap(a - A.w + 3.14159)) / 3.14159, rdy = step(fr, B.y), gap = smoothstep(0.17, 0.20, abs(da)) ; float ring = ln(r - R, 0.021, aa);
-  PUT(mix(pc * 0.55, pc, rdy), ring * mix(0.42, 1.0, rdy) * mix(gap, 1.0, down)); PUT(ivory, ln(r - R + 0.034, 0.005, aa) * 0.5 * rdy * gap * up);
+  float fr = abs(wrap(a - A.w + 3.14159)) / 3.14159, rdy = step(fr, B.y), gap = smoothstep(0.17, 0.20, abs(da)) ; float ring = ln(r - R, mix(0.020, 0.031, B.w), aa);
+  PUT(mix(pc * 0.55, pc * 1.35, rdy), ring * mix(0.42, 1.0, rdy) * mix(gap, 1.0, down)); PUT(ivory, ln(r - R + 0.034, 0.005, aa) * 0.5 * rdy * gap * up);
   /* aim notch: a small arrowhead leaning out of the gap */
-  vec2 q = vec2(sin(da), cos(da)) * r; float ah = (q.y - (R + 0.115 + 0.03 * B.x)), tri = max(abs(q.x) * 1.35 + ah * 0.9, -ah - 0.10 + abs(q.x) * 0.45); PUT(pc, (1.0 - smoothstep(-aa, aa, tri)) * up); PUT(ivory, (1.0 - smoothstep(-aa, aa, tri + 0.045)) * 0.75 * B.x * up);
+  vec2 q = vec2(sin(da), cos(da)) * r; float ah = (q.y - (R + 0.115 + 0.03 * B.x)), tri = max(abs(q.x) * 1.35 + ah * 0.9, -ah - 0.10 + abs(q.x) * 0.45); PUT(ink, (1.0 - smoothstep(0.0, 0.05, tri)) * 0.35 * up); PUT(pc * 1.35, (1.0 - smoothstep(-aa, aa, tri)) * up); PUT(ivory, (1.0 - smoothstep(-aa, aa, tri + 0.045)) * 0.75 * B.x * up);
   /* steady aim: four fine ticks close in */
   if (B.x > 0.02) { float t = abs(wrap(da * 4.0 + 3.14159)) / 4.0; PUT(ivory, (1.0 - smoothstep(0.010 - aa, 0.010 + aa, t * r)) * ln(r - mix(0.50, R - 0.085, B.x), 0.035, aa) * B.x * 0.85 * up); }
   /* great ability charged: a hairline of gold that breathes */
@@ -62,7 +66,7 @@ export class NameTag {
     const gr = g.createRadialGradient(44, 42, 3, 50, 48, 23); gr.addColorStop(0, '#fff'); gr.addColorStop(0.28, color); gr.addColorStop(1, color); g.fillStyle = gr; g.beginPath(); g.arc(50, 48, 19, 0, 7); g.fill(); g.strokeStyle = 'rgba(40,20,10,.5)'; g.lineWidth = 2; g.stroke();
     g.font = F; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,.7)'; g.fillText(label, 88, 53); g.fillStyle = '#2d1d14'; g.fillText(label, 88, 51);
     this.tex = new THREE.CanvasTexture(c); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
-    const m = new THREE.ShaderMaterial({ uniforms: { tMap: { value: this.tex }, uK: this.uK, uAsp: { value: this.asp }, uInvExp: FX.uInvExp }, transparent: true, depthWrite: false, depthTest: false, vertexShader: /* glsl */`varying vec2 vUv; uniform float uAsp, uK; void main(){ vUv = uv; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); float s = 0.0104 * -c.z * mix(0.7, 1.0, uK); c.xy += position.xy * vec2(uAsp, 1.0) * s; gl_Position = projectionMatrix * c; }`, fragmentShader: /* glsl */`varying vec2 vUv; uniform sampler2D tMap; uniform float uK, uInvExp; void main(){ vec4 t = texture2D(tMap, vUv); gl_FragColor = vec4(t.rgb * uInvExp * 0.82, t.a * uK * 0.96); }` });
+    const m = new THREE.ShaderMaterial({ uniforms: { tMap: { value: this.tex }, uK: this.uK, uAsp: { value: this.asp }, uInvExp: FX.uInvExp }, transparent: true, depthWrite: false, depthTest: false, vertexShader: /* glsl */`varying vec2 vUv; uniform float uAsp, uK; void main(){ vUv = uv; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); float s = 0.0185 * -c.z * mix(0.7, 1.0, uK); c.xy += position.xy * vec2(uAsp, 1.0) * s; gl_Position = projectionMatrix * c; }`, fragmentShader: /* glsl */`varying vec2 vUv; uniform sampler2D tMap; uniform float uK, uInvExp; void main(){ vec4 t = texture2D(tMap, vUv); gl_FragColor = vec4(t.rgb * uInvExp * 0.82, t.a * uK * 0.96); }` });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), m); this.mesh.frustumCulled = false; this.mesh.layers.set(LAYER.FX); this.mesh.renderOrder = 60;
   }
   set(x: number, y: number, z: number, k: number): void { this.mesh.position.set(x, y, z); this.uK.value = k; this.mesh.visible = k > 0.01; }

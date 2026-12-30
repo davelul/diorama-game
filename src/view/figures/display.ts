@@ -18,8 +18,8 @@ export const BASE_H = 0.17;
 
 export function makeDisplay(spec: HeroSpec, color: THREE.ColorRepresentation): HeroDisplay {
   const object = new THREE.Group(), f = new HeroFigure(spec, color), rig = new Rig([{ name: 'fig', at: [0, 0, 0] }]), b = new FigureBuilder(rig), row = ROW[spec.id as HeroId];
-  const wood = (x: number, y: number, z: number): [number, number, number] => [x * 0.45, z * 0.45, y * 0.45];
-  b.add(lathe([[0, 0], [0.63, 0, 0.012], [0.655, 0.018, 0.014], [0.655, 0.045, 0.012], [0.615, 0.060, 0.010], [0.600, 0.078, 0.012], [0.600, 0.128, 0.012], [0.585, 0.140, 0.006], [0.588, 0.160, 0.010], [0.560, BASE_H, 0.010], [0, BASE_H]], 72), { bone: 'fig', mat: M.darkwood, color: '#7a4a2c', ao: '', tex: wood });
+  const wood = (x: number, y: number, z: number): [number, number, number] => [y * 0.5 + 0.9, x * 0.42, z * 0.5 + 0.35];
+  b.add(lathe([[0, 0], [0.63, 0, 0.012], [0.655, 0.018, 0.014], [0.655, 0.045, 0.012], [0.615, 0.060, 0.010], [0.600, 0.078, 0.012], [0.600, 0.128, 0.012], [0.585, 0.140, 0.006], [0.588, 0.160, 0.010], [0.560, BASE_H, 0.010], [0, BASE_H]], 72), { bone: 'fig', mat: M.darkwood, color: '#6a3f26', ao: '', tex: wood, texSeed: 0 });
   b.add(lathe([[0.592, 0.1405], [0.602, 0.144, 0.004], [0.602, 0.152, 0.004], [0.592, 0.1555]], 72), { bone: 'fig', mat: M.brass, color: BRASS, ao: '' });
   const A = 0.44; b.add(lathe([[0.598, 0.079], [0.6065, 0.080, 0.002], [0.6065, 0.127, 0.002], [0.598, 0.128]], 24, { arc: A * 2, from: -A }), { bone: 'fig', mat: M.brass, color: '#cf9c4a', ao: '', cell: CELL.tags, uv: (x, y, z) => [(Math.atan2(x, z) + A) / (2 * A), 1 - (row + 1 - (y - 0.079) / 0.049) / 4] });
   for (const s of [1, -1]) b.add(rod(0.006, 0.005, 0, 0.004, 8, 0.001).rotateX(Math.PI / 2), { bone: 'fig', at: [Math.sin(s * (A - 0.025)) * 0.6065, 0.1035, Math.cos(A - 0.025) * 0.6065], rot: [0, s * (A - 0.025), 0], mat: M.brass, color: '#8a5f28', ao: '' });

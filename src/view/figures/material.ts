@@ -16,21 +16,21 @@ export interface FigUniforms {
   uPlayer: { value: THREE.Color };
   /** x hit flash 0..1, y ember 0..1, z glow multiplier, w thread twist */
   uFx: { value: THREE.Vector4 };
-  /** dissolve/petrify etc: x = petrify (figurine) 0..1, y = shield shimmer, z = burn-soot, w = spare */
+  /** dissolve/petrify etc: x = petrify (figurine) 0..1, y = shield shimmer, z = burn-soot, w = rim light */
   uFx2: { value: THREE.Vector4 };
 }
 export const figUniforms = (bt: BoneTexture, row = 0): FigUniforms => ({ tBones: { value: bt.tex }, uRow: { value: row }, uPlayer: { value: new THREE.Color('#c8452e') }, uFx: { value: new THREE.Vector4(0, 0, 1, 0) }, uFx2: { value: new THREE.Vector4() } });
 
 export const BONE_GLSL = /* glsl */`
-attribute vec3 color; attribute vec3 aTex; attribute vec2 aUv; attribute vec4 aMat; attribute vec3 aBone;
+attribute vec3 color; attribute vec3 aTex; attribute vec2 aUv; attribute vec4 aMat; attribute vec4 aBone;
 uniform highp sampler2D tBones; uniform float uRow;
-varying vec3 vTex; varying vec2 vAtl; varying vec4 vMatl; varying vec3 vPaint;
+varying float vCurv; varying vec3 vTex; varying vec2 vAtl; varying vec4 vMatl; varying vec3 vPaint;
 mat4 figB(float b){ int r = gl_InstanceID + int(uRow + 0.5), c = int(b + 0.5) * 3; return transpose(mat4(texelFetch(tBones, ivec2(c, r), 0), texelFetch(tBones, ivec2(c + 1, r), 0), texelFetch(tBones, ivec2(c + 2, r), 0), vec4(0.0, 0.0, 0.0, 1.0))); }
 mat4 figM(){ mat4 m = figB(aBone.x); if (aBone.z > 0.002) { mat4 n = figB(aBone.y); m = mat4(mix(m[0], n[0], aBone.z), mix(m[1], n[1], aBone.z), mix(m[2], n[2], aBone.z), mix(m[3], n[3], aBone.z)); } return m; }
 `;
 
 const FRAG_PARS = /* glsl */`
-varying vec3 vTex; varying vec2 vAtl; varying vec4 vMatl; varying vec3 vPaint;
+varying float vCurv; varying vec3 vTex; varying vec2 vAtl; varying vec4 vMatl; varying vec3 vPaint;
 uniform highp sampler3D tFigNoise; uniform sampler2D tFigAtlas; uniform vec3 uPlayer; uniform vec4 uFx; uniform vec4 uFx2;
 float fg_gRough, fg_gMetal, fg_gCoat, fg_gCoatR, fg_gFuzz, fg_gAO, fg_gH; vec3 fg_gEmi, fg_gFuzzC; int fg_gM;
 vec4 fg_n(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return texture(tFigNoise, (i + f + 0.5) / 32.0); }
@@ -124,14 +124,13 @@ void figSurface(vec3 paint, float curv, float fw){
 /** The figure patch. Uniform objects are per figure; code (and program) is shared by everyone. */
 export function figurePatch(u: FigUniforms): Patch {
   return {
-    key: 'figure7', uniforms: { ...u, tFigNoise: { value: noiseTex() }, tFigAtlas: { value: atlasTexture() } } as unknown as Record<string, THREE.IUniform>,
+    key: 'figure10', uniforms: { ...u, tFigNoise: { value: noiseTex() }, tFigAtlas: { value: atlasTexture() } } as unknown as Record<string, THREE.IUniform>,
     vertexPars: BONE_GLSL,
     vertexNormal: `objectNormal = mat3(figM()) * objectNormal;`,
-    vertexPos: `transformed = (figM() * vec4(transformed, 1.0)).xyz; vTex = aTex; vAtl = aUv; vMatl = aMat; vPaint = color;`,
+    vertexPos: `transformed = (figM() * vec4(transformed, 1.0)).xyz; vTex = aTex; vAtl = aUv; vMatl = aMat; vPaint = color; vCurv = aBone.w;`,
     fragPars: FRAG_PARS,
     fragColor: /* glsl */`
-      vec3 dpx = dFdx(vViewPosition), dpy = dFdy(vViewPosition), nn = normalize(vNormal), dnx = dFdx(nn), dny = dFdy(nn);
-      float curv = -(dot(dnx, dpx) + dot(dny, dpy)) / max(1e-9, dot(dpx, dpx) + dot(dpy, dpy)) * 2.0;
+      float curv = vCurv;
       float fw = max(length(dFdx(vTex)), length(dFdy(vTex)));
       curv *= clamp(1.6 - fw * 60.0, 0.0, 1.0);
       figSurface(vPaint, curv, fw); diffuseColor.rgb = fg_diffuseOut;
@@ -151,7 +150,7 @@ export function figurePatch(u: FigUniforms): Patch {
       #endif
       if (fg_gFuzz > 0.0) { float nv = 1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0); vec3 E = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.02)); reflectedLight.indirectDiffuse += E * fg_gFuzzC * pow(nv, 2.6) * fg_gFuzz * 0.6; }`,
     fragOut: /* glsl */`
-      { float nv = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); float up = 0.5 + 0.5 * vWNrm.y; outgoingLight += (uSkyMid * 0.10 + uPlayer * 0.02) * pow(nv, 3.0) * up * fg_gAO; if (uFx2.y > 0.001) outgoingLight += vec3(0.35, 0.75, 1.0) * uFx2.y * pow(nv, 2.0) * (0.6 + 0.4 * sin(vWPos.y * 22.0 - uTime * 5.0)); }`,
+      { float nv = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); float up = 0.5 + 0.5 * vWNrm.y; outgoingLight += (uSkyMid * 0.10 + uPlayer * 0.02) * pow(nv, 3.0) * up * fg_gAO; if (uFx2.w > 0.0) { float back = smoothstep(-0.15, 0.75, dot(normal, vec3(-0.40, 0.80, -0.44))), rl = smoothstep(0.20, 0.85, nv) * back; outgoingLight += ((diffuseColor.rgb + 0.10) * mix(uPlayer, vec3(1.0, 0.90, 0.74), 0.75) * 0.85 * rl + diffuseColor.rgb * (0.16 + 0.10 * back)) * uFx2.w * mix(1.0, fg_gAO, 0.6); } if (uFx2.y > 0.001) outgoingLight += vec3(0.35, 0.75, 1.0) * uFx2.y * pow(nv, 2.0) * (0.6 + 0.4 * sin(vWPos.y * 22.0 - uTime * 5.0)); }`,
   };
 }
 export function figureMaterial(u: FigUniforms): THREE.MeshPhysicalMaterial {

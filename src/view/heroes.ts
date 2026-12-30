@@ -6,12 +6,17 @@ import type { LogicalLight } from '@/render/lights';
 import { setBend } from '@/kit/grass';
 import { HeroFigure, heroes, idleInput, PLAYER_COLORS, type FigInput } from './figures';
 import { CharmRack, buildCharms, charmBones } from './figures/charms';
-import { Afterimages, xrayMesh } from './figures/ghost';
+import { Afterimages, PARTY, xrayMesh } from './figures/ghost';
 import { Markers, NameTag } from './figures/marker';
+import { FX } from './fx/common';
 import type { ViewCtx, ViewSystem } from './types';
 
+/** Heroes are drawn larger than the rules think they are: they must be the first thing the eye finds. */
+export const HERO_SCALE = 1.35;
 const P = new THREE.Vector3();
-export const makeHero = (hero: HeroId, color: THREE.ColorRepresentation): HeroFigure => new HeroFigure(heroes[hero], color, { bones: charmBones(hero, heroes[hero].dims), build: buildCharms, key: '+charms', low: true });
+/** quick runs fill empty seats with these; they need no name label */
+const isBot = (h: Hero): boolean => /^Bot \d+$/.test(h.name);
+export const makeHero = (hero: HeroId, color: THREE.ColorRepresentation): HeroFigure => new HeroFigure(heroes[hero], color, { bones: charmBones(hero, heroes[hero].dims), build: buildCharms, key: '+charms', low: true, coarse: 1.75, scale: HERO_SCALE });
 
 class Actor {
   readonly fig: HeroFigure; readonly rack: CharmRack; readonly xray: THREE.InstancedMesh; readonly ghosts: Afterimages; readonly tag: NameTag; private light: LogicalLight | null = null; private lamp: LogicalLight | null = null;
@@ -20,15 +25,15 @@ class Actor {
     const css = PLAYER_COLORS[h.color % 4], S = ctx.engine.scene; this.fig = makeHero(hero, css); S.add(this.fig.object); this.rack = new CharmRack(hero); this.fig.onRigid = (f, dt) => this.rack.update(f, dt);
     this.xray = xrayMesh(this.fig.low!, this.fig.bones.tex, this.fig.uniforms.uPlayer); this.fig.pivot.add(this.xray); this.ghosts = new Afterimages(this.fig.low!, this.fig.bones, this.fig.uniforms.uPlayer); S.add(this.ghosts.mesh); this.tag = new NameTag(h.name || heroes[hero].name, css); S.add(this.tag.mesh);
     if (hero === 'flint') this.light = ctx.engine.lights.add({ x: 0, y: 0, z: 0, color: '#ff8436', intensity: 0, radius: 6, flicker: 0.22, priority: 2 });
-    this.fig.ground = (x, z) => ctx.y(x, z) - this.y;
+    this.fig.rim = 1; this.fig.ground = (x, z) => ctx.y(x, z) - this.y;
   }
   play(name: 'q' | 'r' | 'cheer' | 'build' | 'hit', dir = 0): void { this.fig.play(name, dir); }
   cheer(delay: number): void { this.cheerAt = delay; }
   hit(): void { this.hurt = 1; }
 
   update(h: Hero, c: ViewCtx, m: Markers): void {
-    const f = this.fig, gone = h.state === 'gone', st = m.s[this.slot]; f.object.visible = !gone; if (gone) { this.ghosts.mesh.visible = false; this.tag.mesh.visible = false; st.show = 0; if (this.light) this.light.intensity = 0; if (this.lamp) this.lamp.intensity = 0; setBend(this.slot, 0, -999, 0, 0); this.live = false; return; }
-    const dt = c.dt, a = c.alpha, x = lerp(h.px, h.x, a), z = lerp(h.pz, h.z, a), g = c.y(x, z), i = this.i, down = h.state === 'down', dash = h.dashT > 0 || (h.flags & HF.DASHING) !== 0;
+    const f = this.fig, gone = h.state === 'gone', st = m.s[this.slot]; f.object.visible = !gone; if (gone) { PARTY.value[this.slot].w = 0; this.ghosts.mesh.visible = false; this.tag.mesh.visible = false; st.show = 0; if (this.light) this.light.intensity = 0; if (this.lamp) this.lamp.intensity = 0; setBend(this.slot, 0, -999, 0, 0); this.live = false; return; }
+    const local = c.localSlots.includes(h.id), dt = c.dt, a = c.alpha, x = lerp(h.px, h.x, a), z = lerp(h.pz, h.z, a), g = c.y(x, z), i = this.i, down = h.state === 'down', dash = h.dashT > 0 || (h.flags & HF.DASHING) !== 0;
     const jump = !this.live || Math.hypot(x - this.lx, z - this.lz) > 2.5;
     // ---- height: legs soak up small rises, drops are real falls with a landing
     if (jump) { this.y = g; this.vy = 0; this.air = false; }
@@ -41,19 +46,20 @@ class Actor {
     i.dir = lerpAngle(h.pdir, h.dir, a); i.aim = h.aim; i.dist = jump ? 0 : Math.hypot(x - this.lx, z - this.lz); i.moving = down ? 0 : clamp01(Math.max(h.moving, dash ? 1 : 0)); i.hasTarget = h.targetId > 0; i.shotAge = Math.max(0, c.now - h.shotT); i.shotPeriod = h.shotPeriod || 0.6;
     i.steady = (h.flags & HF.STEADY) !== 0; i.dash = dash ? 1 : 0; i.pouring = (h.flags & HF.POURING) !== 0; i.down = down; i.revive = h.reviveP; i.hp = h.hp / Math.max(1, h.maxHp); i.shield = h.shield; i.night = c.engine.night; i.ult = h.rCharge; i.qReady = h.qCd <= 0 ? 1 : 0;
     this.lx = x; this.lz = z; this.live = true; if (this.cheerAt >= 0) { this.cheerAt -= dt; if (this.cheerAt < 0 && !down) f.play('cheer'); }
-    this.rack.set(h.charms); f.update(dt, i); f.pivot.updateWorldMatrix(true, false); this.ghosts.update(dt, dash, f.pivot.matrixWorld);
-    setBend(this.slot, x, this.y, z, down ? 0.75 : this.air ? 0 : 0.62 + 0.25 * f.dashW);
+    this.rack.set(h.charms); f.rim = down ? 0.25 : FX.uInvExp.value * (local ? 1 : 0.7); f.update(dt, i); f.pivot.updateWorldMatrix(true, false); this.ghosts.update(dt, dash, f.pivot.matrixWorld);
+    setBend(this.slot, x, this.y, z, down ? 1.0 : this.air ? 0 : 0.75 + 0.3 * f.dashW);
     // ---- light
     if (this.light) { P.copy(f.headTop).applyMatrix4(f.pivot.matrixWorld); this.light.pos.copy(P).setY(P.y + 0.15); this.light.intensity = f.ember * (2.2 + 4.2 * c.engine.night); this.light.radius = 4 + 3 * f.ember; }
-    const lm = this.rack.lamp; if (lm > 0.05) { this.lamp ??= c.engine.lights.add({ x, y: 0, z, color: '#ffb060', intensity: 0, radius: 4.5, flicker: 0.1, priority: 1 }); this.lamp.pos.set(x, this.y + 0.55, z); this.lamp.intensity = lm * (0.8 + 2.4 * c.engine.night); } else if (this.lamp) this.lamp.intensity = 0;
+    const lm = this.rack.lamp; if (lm > 0.05) { this.lamp ??= c.engine.lights.add({ x, y: 0, z, color: '#ffb060', intensity: 0, radius: 4.5, flicker: 0.1, priority: 1 }); this.lamp.pos.set(x, this.y + 0.75, z); this.lamp.intensity = lm * (0.8 + 2.4 * c.engine.night); } else if (this.lamp) this.lamp.intensity = 0;
     // ---- marker
-    const local = c.localSlots.includes(h.id), solo = c.state.heroes.length === 1, hp = clamp01(h.hp / Math.max(1, h.maxHp)); this.hurt = Math.max(0, this.hurt - dt * 1.6); if (hp < this.hpLag) { if (this.hurt < 0.5) this.hpLag = Math.max(hp, this.hpLag - dt * 0.7); } else this.hpLag = hp;
-    this.hpShow = damp(this.hpShow, !down && (hp < 0.995 || h.shield > 0 || !local) ? 1 : 0, 6, dt); if (down) this.downMax = Math.max(this.downMax, h.downT); else this.downMax = 0.1;
-    st.x = x; st.z = z; st.show = damp(st.show, this.air ? 0.4 : 1, 10, dt); st.aim = jump ? h.aim : st.aim + wrapAngle(h.aim - st.aim) * (1 - Math.exp(-18 * dt)); st.steady = f.steadyW; st.dash = h.dashCdMax > 0 ? clamp01(1 - h.dashCd / h.dashCdMax) : 1; st.hp = hp; st.hpLag = this.hpLag; st.hpShow = this.hpShow; st.shield = clamp01(h.shield / Math.max(1, h.maxHp)); st.revive = h.reviveP; st.down = clamp01(h.downT / this.downMax); st.isDown = damp(st.isDown, down ? 1 : 0, 9, dt); st.ult = h.rCharge; st.local = local ? 1 : 0; st.hurt = this.hurt; m.col[this.slot].copy(f.uniforms.uPlayer.value);
-    // ---- name label: friends only (and everybody when several share the screen)
-    const want = solo || (local && c.localSlots.length === 1) ? 0 : 1; this.tagK = damp(this.tagK, want, 6, dt); this.tag.set(x, this.y + (down ? 1.0 : 2.02 + f.pose.lift * 0.5), z, this.tagK);
+    const hp = clamp01(h.hp / Math.max(1, h.maxHp)); this.hurt = Math.max(0, this.hurt - dt * 1.6); if (hp < this.hpLag) { if (this.hurt < 0.5) this.hpLag = Math.max(hp, this.hpLag - dt * 0.7); } else this.hpLag = hp;
+    this.hpShow = damp(this.hpShow, !down && (hp < 0.995 || h.shield > 0) ? 1 : !down && !local ? 0.35 : 0, 6, dt); if (down) this.downMax = Math.max(this.downMax, h.downT); else this.downMax = 0.1;
+    PARTY.value[this.slot].set(x, this.y, z, HERO_SCALE); st.x = x; st.z = z; st.show = damp(st.show, this.air ? 0.4 : 1, 10, dt); st.aim = jump ? h.aim : st.aim + wrapAngle(h.aim - st.aim) * (1 - Math.exp(-18 * dt)); st.steady = f.steadyW; st.dash = h.dashCdMax > 0 ? clamp01(1 - h.dashCd / h.dashCdMax) : 1; st.hp = hp; st.hpLag = this.hpLag; st.hpShow = this.hpShow; st.shield = clamp01(h.shield / Math.max(1, h.maxHp)); st.revive = h.reviveP; st.down = clamp01(h.downT / this.downMax); st.isDown = damp(st.isDown, down ? 1 : 0, 9, dt); st.ult = h.rCharge; st.local = local ? 1 : 0; st.hurt = this.hurt; m.col[this.slot].copy(f.uniforms.uPlayer.value);
+    // ---- name label: only when several people play, and never for the one who owns this screen
+    let humans = 0; for (const q of c.state.heroes) if (q.state !== 'gone' && !isBot(q)) humans++;
+    const want = humans > 1 && !isBot(h) && (!local || c.localSlots.length > 1) ? 1 : 0; this.tagK = damp(this.tagK, want, 6, dt); this.tag.set(x, this.y + (down ? 1.0 : 2.02 + f.pose.lift * 0.5) * HERO_SCALE, z, this.tagK);
   }
-  dispose(c: ViewCtx): void { this.fig.object.removeFromParent(); this.xray.dispose(); (this.xray.material as THREE.Material).dispose(); this.ghosts.mesh.removeFromParent(); this.ghosts.dispose(); this.tag.mesh.removeFromParent(); this.tag.dispose(); this.fig.dispose(); if (this.light) c.engine.lights.remove(this.light); if (this.lamp) c.engine.lights.remove(this.lamp); setBend(this.slot, 0, -999, 0, 0); }
+  dispose(c: ViewCtx): void { PARTY.value[this.slot].w = 0; this.fig.object.removeFromParent(); this.xray.dispose(); (this.xray.material as THREE.Material).dispose(); this.ghosts.mesh.removeFromParent(); this.ghosts.dispose(); this.tag.mesh.removeFromParent(); this.tag.dispose(); this.fig.dispose(); if (this.light) c.engine.lights.remove(this.light); if (this.lamp) c.engine.lights.remove(this.lamp); setBend(this.slot, 0, -999, 0, 0); }
 }
 
 export function createHeroes(ctx: ViewCtx): ViewSystem {
