@@ -56,7 +56,7 @@ export const buildArt: ArtBuilder = ({ def, engine, rng }) => {
 | option | meaning |
 |---|---|
 | `layers` | 1–8 `{ tex, mask?, tint?, color?, scale?, bump?, rough?, glow? }`. `tint` multiplies, `color` replaces the mean colour, `glow` lights the cracks (lava). `bump` and `rough` are kept for old levels and do next to nothing. |
-| `road` | `{ tex='road', rut=0.6, soft=0.22, wobble=0.32, aligned, strip, tint… }` along `def.paths`; `rut` = strength of the wheel tracks; `null` = none. `aligned: true` for cobble/paver/planks, `strip` 0..1 = grass in the middle. |
+| `road` | `{ tex='road', rut=0.6, soft=0.22, wobble=0.32, aligned, strip, tint… }` along `def.paths`; `rut` = strength of the wheel tracks; `null` = none. `aligned: true` for cobble/paver/planks, `strip` 0..1 = long green tongues between the wheel tracks, drawn with the first grass, dryGrass, moss or jungle layer of the level (none = nothing). |
 | `plot` | `{ tex='dirt', tint… }` pad under standard plots, `null` = none |
 | `ground` | visual height if `def.height` contains bridges or decks |
 | `macro` | `{ a, b, amount }` large, slow tint drift (grass follows it) |
