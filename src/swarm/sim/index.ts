@@ -3,7 +3,7 @@
 import { Rng } from '@/core/rng';
 import { FIGURES } from '../content/figures';
 import { checkKit } from '../content/kit';
-import { DAWN, EVENTS, rulesOf, xpNeed, type NightRules } from '../content/nights';
+import { DAWN, EVENTS, EVOLVE, rulesOf, xpNeed, type NightRules } from '../content/nights';
 import { PESTS } from '../content/pests';
 import { BOONS } from '../content/boons';
 import { RELICS } from '../content/relics';
@@ -27,7 +27,7 @@ export interface SlotCommand { slot: number; c: SwarmCommand }
 export interface SwarmSave { v: 1; setup: SwarmSetup; state: SwarmState; hands: { boons: Record<string, number>; mem: Record<string, number>; owed: number; given: number }[]; banned: string[][]; seq: number; pending: number; clocks: number[]; rng: number; nextId: number; bosses: { type: EnemyId; share: number; great: boolean }[] }
 export function newSwarmHero(id: number, p: SwarmPlayer, x: number, z: number): SwarmHero {
   return { id, playerId: p.playerId, name: p.name, hero: p.hero, color: p.color, x, z, px: x, pz: z, dir: 0, pdir: 0, aim: 0, moving: 0, state: 'alive', hp: 100, maxHp: 100, shield: 0, hurtT: -9, reviveP: 0, downT: 0, lives: 0,
-    dashT: 0, dashCd: 0, dashCdMax: DASH.cd, dashDir: 0, dashV: 0, speed: 6, stillT: 0, ult: 0, ultT: 0, shotT: -9, shotPeriod: 1, combo: 0, weapons: [], passives: [], relics: [], buffs: [], stats: plainStats(), flags: 0, kills: 0, damage: 0, taken: 0, healed: 0, gold: 0, revived: 0, rerolls: 0, banishes: 0, skips: 0, near: -1 };
+    dashT: 0, dashCd: 0, dashCdMax: DASH.cd, dashDir: 0, dashV: 0, speed: 6, stillT: 0, ult: 0, ultT: 0, shotT: -9, shotPeriod: 1, combo: 0, weapons: [], passives: [], relics: [], buffs: [], stats: plainStats(), flags: 0, kills: 0, damage: 0, taken: 0, healed: 0, gold: 0, revived: 0, rerolls: 0, banishes: 0, skips: 0, evoFrom: EVOLVE.from, near: -1 };
 }
 const noStats = (): SwarmStats => ({ time: 0, kills: 0, byType: {}, elites: 0, bosses: 0, gold: 0, chests: 0, crates: 0, shrines: 0, evolved: [], level: 1, downs: 0, revives: 0, events: 0, maxCombo: 0 });
 const places = (n: number, i: number): [number, number] => (n < 2 ? [0, 0] : [(i % 2 ? 1.6 : -1.6), i > 1 ? 2 : 0]);

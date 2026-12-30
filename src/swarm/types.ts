@@ -57,6 +57,7 @@ export interface SwarmHero {
   /** everything worked out, for the interface (content/stats.ts) */ stats: HeroStats;
   flags: number; kills: number; damage: number; taken: number; healed: number; gold: number; revived: number;
   rerolls: number; banishes: number; skips: number;
+  /** the time from which the figure's next weapon may evolve */ evoFrom: number;
   /** which shrine or stall is within reach, -1 none */ near: number;
 }
 export interface OwnedWeapon { id: WeaponId; level: number /* 1..8 */; evolved: boolean; cd: number; cdMax: number; damage: number /* done so far */; kills: number; /** free for the weapon's own use */ a: number; b: number }

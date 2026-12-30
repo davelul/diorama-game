@@ -68,8 +68,8 @@ export function statGroups(h: SwarmHero): { title: L; rows: StatRow[] }[] {
   ];
 }
 /** Which of the weapons in hand can become more, and what is missing for it. */
-/** nothing turns into anything before the night is this deep; says from when, or nothing once it is */
-export const tooEarly = (time: number): string => (time < EVOLVE.from ? mmss(EVOLVE.from) : '');
+/** nothing turns into anything before the night is this deep, nor right after the last time; says from when, or nothing once it is */
+export const tooEarly = (time: number, h?: SwarmHero): string => { const from = h?.evoFrom ?? EVOLVE.from; return time < from ? mmss(from) : ''; };
 export function hopes(h: SwarmHero): { id: WeaponId; level: number; evolved: boolean; into: L; pal: PassiveId; palName: L; have: boolean; ready: boolean }[] {
   return h.weapons.map((w) => { const e = WEAPONS[w.id].evo, have = hasPassive(h, e.with); return { id: w.id, level: w.level, evolved: w.evolved, into: e.name, pal: e.with, palName: passiveName(e.with), have, ready: have && w.level >= MAX_WEAPON && !w.evolved }; });
 }
