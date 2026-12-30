@@ -19,20 +19,20 @@ import { SRC_BITS } from './limits';
 import { HERO_STATES, PHASES, SRCS } from './names';
 import { OwnFigure, type OwnWord, type Pending } from './own';
 import { PAPERS, readAffairs, readSums, readVitals, runClocks, type PaperName } from './papers';
-import { KINDS, type AreaLine, type Ease, type Kind, type Line, type World } from './things';
+import { KINDS, type AreaLine, type DropLine, type Ease, type Kind, type Line, type World } from './things';
 
 interface Other { x: number; z: number; dir: number; aim: number; moving: number; dash: boolean; state: SwarmHero['state'] }
 interface Moment extends Mark { p: number; shift: number; phase: SwarmPhase; others: Other[] }
-interface Body { f: Foe; seq: number; x: number; z: number; /** where it is drawn, minus where it is */ ex: number; ez: number; /** and how fast that changes */ vx: number; vz: number; g: Gait; alt: number; gone: boolean; stale: boolean }
-interface Thing { e: { id: number }; /** the line it follows, and the newest one heard of */ l: Line; next: Line; ease: Ease; seq: number; shown: boolean; gone: boolean; stale: boolean }
-interface Shelf { kind: Kind<{ id: number }, Line>; at: (Thing | undefined)[]; all: Set<Thing> }
+interface Body { f: Foe; /** newest packet that has told of its place, and of the rest: they overtake each other */ seq: number; news: number; x: number; z: number; /** where it is drawn, minus where it is */ ex: number; ez: number; /** and how fast that changes */ vx: number; vz: number; g: Gait; alt: number; gone: boolean; stale: boolean }
+interface Thing { e: { id: number }; /** the line it follows, and the newest one heard of */ l: Line; next: Line; ease: Ease; shown: boolean; gone: boolean; stale: boolean }
+interface Shelf { kind: Kind<{ id: number }, Line>; at: (Thing | undefined)[]; all: Set<Thing>; /** newest packet that has spoken of each number */ last: number[] }
 /** things to be done when the picture gets there */
 class Agenda { private l: { t: number; f: () => void }[] = []; add(t: number, f: () => void): void { let i = this.l.length; while (i > 0 && this.l[i - 1].t > t) i--; this.l.splice(i, 0, { t, f }); } run(t: number): void { let n = 0; while (n < this.l.length && this.l[n].t <= t) n++; if (n) for (const q of this.l.splice(0, n)) q.f(); } clear(): void { this.l = []; } }
 const calm = (): Ease => ({ x: 0, z: 0, h: 0, d: 0 }), JUMP = 6, /** ticks the pests may be ahead of the news */ LEAD = 13, /** per second: how briskly a mistake is walked off */ EASE = 13, FADE = Math.exp(-EASE * TICK);
 
 export class SwarmClientSession extends ClientBase<Pending> implements SwarmNetSession, FoeRefs {
   readonly state: SwarmState; alpha = 1; readonly own: OwnFigure; readonly head = new Playhead(); readonly foeStats = { fixes: 0, news: 0, births: 0, jumps: 0 };
-  private moments: Moment[] = []; private k = -1; private p = -1; private lead = 0; private world: World; private bodies: (Body | undefined)[] = []; private crowd = new Set<Body>(); private shelves: Shelf[] = KINDS.map((kind) => ({ kind, at: [], all: new Set() }));
+  private moments: Moment[] = []; private k = -1; private p = -1; private lead = 0; private world: World; private bodies: (Body | undefined)[] = []; private crowd = new Set<Body>(); /** newest packet in which each number has come or gone */ private lives: number[] = []; private shelves: Shelf[] = KINDS.map((kind) => ({ kind, at: [], all: new Set(), last: [] }));
   private plays = new Agenda(); private ticks = new Agenda(); private ev: SwarmEvent[] = []; private told = new Set<number>(); private word: FoeWord = blankWord(); private staleAt = Infinity; private dashNext = false; private dashes = 0;
   private papers: Record<PaperName, { past: Map<number, Json>; ver: number; now: Json }> = { vitals: { past: new Map(), ver: 0, now: null }, affairs: { past: new Map(), ver: 0, now: null }, sums: { past: new Map(), ver: 0, now: null } }; private echo: { seq: number; i: number; at: number } | null = null; private ownWord: OwnWord | null = null; private ahead = 0; private day = 0;
   constructor(readonly setup: SwarmSetup, readonly stage: StageDef, slot: number, o: ClientOptions = {}) {
@@ -49,7 +49,7 @@ export class SwarmClientSession extends ClientBase<Pending> implements SwarmNetS
   /** the world stands still: cards, chest, the end */ private get still(): boolean { const m = this.moments[this.moments.length - 1]; return !m || m.phase === 'draft' || m.phase === 'chest' || m.phase === 'defeat'; }
   protected get speed(): number { const m = this.moments[this.moments.length - 1]; return Math.max(1, m?.speed ?? 1); }
   protected restart(): void {
-    this.head.restart(); this.moments = []; this.own.forget(); this.ownWord = null; this.bodies = []; for (const b of this.crowd) b.stale = true; for (const s of this.shelves) { s.at = []; for (const t of s.all) t.stale = true; } this.staleAt = Infinity; // they stay in the picture until we hear of them again, or for a second
+    this.head.restart(); this.moments = []; this.own.forget(); this.ownWord = null; this.bodies = []; this.lives = []; for (const b of this.crowd) b.stale = true; for (const s of this.shelves) { s.at = []; s.last = []; for (const t of s.all) t.stale = true; } this.staleAt = Infinity; // they stay in the picture until we hear of them again, or for a second
     for (const n of PAPERS) this.papers[n] = { past: new Map(), ver: 0, now: this.papers[n].now }; this.plays.clear(); this.ticks.clear(); this.told.clear();
   }
   protected tick(): void {
@@ -78,8 +78,8 @@ export class SwarmClientSession extends ClientBase<Pending> implements SwarmNetS
     while (io.bit()) { const k = h.tick - io.n(0, 6), e = event(io, null, this); this.ticks.add(k, () => this.tell(e, ref)); }
     while (io.bit()) { const b = this.bodies[io.n(0, SLOT_BITS)], src = SRCS[io.n(0, SRC_BITS)] ?? 'event', dmg = io.uv(), m = io.uv() + 1, crit = io.bit(); if (b) this.ticks.add(h.tick, () => this.blow(b, src, dmg, m, crit)); }
     // ---- pests that are gone, have changed, or are elsewhere
-    while (io.bit()) { const slot = io.n(0, SLOT_BITS), t = p - io.n(0, 5), b = this.bodies[slot]; let by = -1, src: HurtSrc | null = null; if (io.bit()) { by = io.n(0, 3) - 1; src = SRCS[io.n(0, SRC_BITS)] ?? 'event'; } if (!b || b.seq > h.seq) continue; this.bodies[slot] = undefined; this.plays.add(t, () => this.fell(b, by, src)); }
-    while (io.bit()) { const b = this.bodies[io.n(0, SLOT_BITS)]; foeNews(io, this.word); if (b && b.seq < h.seq) { b.seq = h.seq; this.foeStats.news++; this.news(b, p); this.place(b, p); } }
+    while (io.bit()) { const slot = io.n(0, SLOT_BITS), t = p - io.n(0, 5), b = this.bodies[slot]; let by = -1, src: HurtSrc | null = null; if (io.bit()) { by = io.n(0, 3) - 1; src = SRCS[io.n(0, SRC_BITS)] ?? 'event'; } if ((this.lives[slot] ?? 0) > h.seq) continue; this.lives[slot] = h.seq; if (!b) continue; this.bodies[slot] = undefined; this.plays.add(t, () => this.fell(b, by, src)); }
+    while (io.bit()) { const b = this.bodies[io.n(0, SLOT_BITS)]; foeNews(io, this.word); if (b && b.news < h.seq) { b.news = h.seq; this.foeStats.news++; this.news(b, p); if (b.seq < h.seq) { b.seq = h.seq; this.place(b, p); } } }
     while (io.bit()) { const b = this.bodies[io.n(0, SLOT_BITS)]; foeFix(io, this.word); if (b && b.seq < h.seq) { b.seq = h.seq; this.foeStats.fixes++; this.place(b, p); } }
     if (!this.ack || d > 0) { this.mask = !this.ack || d > 32 ? 0 : ((d === 32 ? 0 : this.mask << d) | (1 << (d - 1))) >>> 0; this.ack = h.seq; } else this.mask = (this.mask | (1 << (-d - 1))) >>> 0; s.speed = speed; return true;
   }
@@ -93,12 +93,12 @@ export class SwarmClientSession extends ClientBase<Pending> implements SwarmNetS
 
   // ---------------------------------------------------------------------------------------- things
   private thing(io: In, shelf: Shelf, op: number, p: number, seq: number): void {
-    const { kind, at } = shelf, slot = io.n(0, kind.bits), q = at[slot];
-    if (op === 3) { const t = p - io.n(0, 5), by = io.n(0, 3) - 1; if (q && q.seq <= seq) { at[slot] = undefined; this.plays.add(t, () => { this.drop(shelf, q); if (by >= 0 && kind.key === 'drops' && q.shown) { const d = q.e as SwarmState['drops'][number]; this.ev.push({ e: 'pickup', kind: d.kind, x: d.x, z: d.z, value: d.value, by }); } }); } return; }
-    if (op === 2) { const l = q ? { ...q.next } : kind.blank(); kind.code(io, l, false, p); if (q && seq > q.seq) { q.seq = seq; q.next = l; this.plays.add(l.t, () => this.turn(shelf, q, l)); } return; }
-    const l = kind.blank(); l.id = io.uv(); kind.code(io, l, true, p); if (q && q.next.id === l.id) { if (seq > q.seq) { q.seq = seq; q.next = l; this.plays.add(l.t, () => this.turn(shelf, q, l)); } return; } if (q) this.plays.add(l.t, () => this.drop(shelf, q)); // its number has been given to another: we must have seen it end
-    let old: Thing | undefined; for (const o of shelf.all) if (o.stale && o.l.id === l.id) { old = o; break; } if (old) { old.stale = false; old.seq = seq; old.next = l; at[slot] = old; this.plays.add(l.t, () => this.turn(shelf, old, l)); return; }
-    const t: Thing = { e: null as never, l, next: l, ease: calm(), seq, shown: false, gone: false, stale: false }, ref = { ...io.ref }; at[slot] = t; shelf.all.add(t); this.plays.add(l.t, () => this.appear(shelf, t, ref));
+    const { kind, at } = shelf, slot = io.n(0, kind.bits), q = at[slot], old = (shelf.last[slot] ?? 0) > seq; if (!old) shelf.last[slot] = seq;
+    if (op === 3) { const t = p - io.n(0, 5), by = io.n(0, 3) - 1; if (q && !old) { at[slot] = undefined; this.plays.add(t, () => { this.drop(shelf, q); if (by >= 0 && kind.key === 'drops' && q.shown) { const d = q.e as SwarmState['drops'][number]; this.ev.push({ e: 'pickup', kind: d.kind, x: d.x, z: d.z, value: d.value, by }); } }); } return; }
+    if (op === 2) { const l = q ? { ...q.next } : kind.blank(); kind.code(io, l, false, p); if (q && !old) { q.next = l; this.plays.add(l.t, () => this.turn(shelf, q, l)); } return; }
+    const l = kind.blank(); l.id = io.uv(); kind.code(io, l, true, p); if (old) return; if (q && q.next.id === l.id) { q.next = l; this.plays.add(l.t, () => this.turn(shelf, q, l)); return; } if (q) this.plays.add(l.t, () => this.drop(shelf, q)); // its number has been given to another: we must have seen it end
+    let was: Thing | undefined; for (const o of shelf.all) if (o.stale && o.l.id === l.id) { was = o; break; } if (was) { const w = was; w.stale = false; w.next = l; at[slot] = w; this.plays.add(l.t, () => this.turn(shelf, w, l)); return; }
+    const t: Thing = { e: null as never, l, next: l, ease: calm(), shown: false, gone: false, stale: false }, ref = { ...io.ref }; at[slot] = t; shelf.all.add(t); this.plays.add(l.t, () => this.appear(shelf, t, ref));
   }
   private appear(shelf: Shelf, t: Thing, ref: Place): void {
     const { kind } = shelf; if (t.gone) return; if (kind.end(t.l) <= this.p) { this.drop(shelf, t); return; } const e = t.e = kind.make(t.l, this.world), key = kind.key; t.shown = true;
@@ -107,7 +107,7 @@ export class SwarmClientSession extends ClientBase<Pending> implements SwarmNetS
   }
   /** follows another line from now on; what lies between the two is walked off in a few ticks */
   private turn(shelf: Shelf, t: Thing, l: Line): void {
-    if (t.gone) return; if (!t.shown || shelf.kind.key === 'drops') { t.l = l; return; } const e = t.e as unknown as Record<string, never>, keep = { ...e } as Record<string, number>, q = calm(); t.l = l; shelf.kind.step(t.e, l, this.p, this.world, q); const now = { ...e } as Record<string, number>; Object.assign(e, keep);
+    if (t.gone) return; if (!t.shown) { t.l = l; return; } if (shelf.kind.key === 'drops') { t.l = l; (t.e as SwarmState['drops'][number]).kind = (l as DropLine).kind; return; } const e = t.e as unknown as Record<string, never>, keep = { ...e } as Record<string, number>, q = calm(); t.l = l; shelf.kind.step(t.e, l, this.p, this.world, q); const now = { ...e } as Record<string, number>; Object.assign(e, keep);
     const size = shelf.kind.key === 'areas' ? 'r' : 'h'; q.x = keep.x - now.x; q.z = keep.z - now.z; q.h = size in keep ? keep[size] - now[size] : 0; q.d = 0; t.ease = Math.hypot(q.x, q.z) > JUMP ? calm() : q;
   }
   private drop(shelf: Shelf, t: Thing): void { if (t.gone) return; t.gone = true; shelf.all.delete(t); const i = shelf.at.indexOf(t); if (i >= 0) shelf.at[i] = undefined; if (!t.shown) return; const l = shelf.kind.list(this.state), n = l.indexOf(t.e); if (n >= 0) { l[n] = l[l.length - 1]; l.pop(); } }
@@ -123,10 +123,10 @@ export class SwarmClientSession extends ClientBase<Pending> implements SwarmNetS
     const w = this.word, x = b.x, z = b.z; b.g.who = w.who; b.g.turn = w.turn; b.g.pace = w.pace; b.x = w.x; b.z = w.z; stride(b, b.g, Math.max(-3, Math.min(LEAD + 3, this.F - p)), this.goal(b.g)); b.ex += x - b.x; b.ez += z - b.z; if (b.ex * b.ex + b.ez * b.ez > JUMP * JUMP) { b.ex = b.ez = b.vx = b.vz = 0; b.f.px = b.f.x = b.x; b.f.pz = b.f.z = b.z; this.foeStats.jumps++; }
   }
   private birth(slot: number, seq: number, p: number): void {
-    const w = this.word, was = this.bodies[slot]; if (was && was.seq > seq) return; if (was && was.f.id === w.id) { was.seq = seq; was.f.type = w.type; was.f.maxHp = w.maxHp; this.news(was, p); this.place(was, p); return; } if (was) this.fell(was, -1, null); this.foeStats.births++;
-    for (const b of this.crowd) if (b.stale && b.f.id === w.id) { b.stale = false; b.seq = seq; this.bodies[slot] = b; b.f.maxHp = w.maxHp; this.news(b, p); this.place(b, p); return; }
+    const w = this.word, was = this.bodies[slot]; if ((this.lives[slot] ?? 0) > seq) return; this.lives[slot] = seq; if (was && was.f.id === w.id) { was.seq = was.news = seq; was.f.type = w.type; was.f.maxHp = w.maxHp; this.news(was, p); this.place(was, p); return; } if (was) this.fell(was, -1, null); this.foeStats.births++;
+    for (const b of this.crowd) if (b.stale && b.f.id === w.id) { b.stale = false; b.seq = b.news = seq; this.bodies[slot] = b; b.f.maxHp = w.maxHp; this.news(b, p); this.place(b, p); return; }
     const s = this.state, n = Math.max(0, this.F - p), f: Foe = { id: w.id, type: w.type, x: w.x, z: w.z, px: w.x, pz: w.z, dir: 0, pdir: 0, alt: w.alt, hp: w.hp, maxHp: w.maxHp, scale: w.scale, flags: w.flags, hitT: -9, bornT: s.time - (w.age >= 31 ? 9 : (w.age + n) * TICK), walk: (w.id * 1.7) % 6, speed: w.pace, act: '', actT: 0, actD: 0 };
-    const b: Body = { f, seq, x: w.x, z: w.z, ex: 0, ez: 0, vx: 0, vz: 0, g: { who: w.who, turn: w.turn, pace: w.pace }, alt: w.alt, gone: false, stale: false }; f.dir = f.pdir = stride(b, b.g, n, this.goal(b.g)); f.x = f.px = b.x; f.z = f.pz = b.z; this.news(b, p); this.bodies[slot] = b; this.crowd.add(b); s.foes.push(f);
+    const b: Body = { f, seq, news: seq, x: w.x, z: w.z, ex: 0, ez: 0, vx: 0, vz: 0, g: { who: w.who, turn: w.turn, pace: w.pace }, alt: w.alt, gone: false, stale: false }; f.dir = f.pdir = stride(b, b.g, n, this.goal(b.g)); f.x = f.px = b.x; f.z = f.pz = b.z; this.news(b, p); this.bodies[slot] = b; this.crowd.add(b); s.foes.push(f);
   }
   private fell(b: Body, by: number, src: HurtSrc | null): void {
     if (b.gone) return; b.gone = true; this.crowd.delete(b); const l = this.state.foes, i = l.indexOf(b.f), f = b.f; if (i >= 0) { l[i] = l[l.length - 1]; l.pop(); } if (src) { f.hp = 0; this.ev.push({ e: 'die', id: f.id, type: f.type, x: f.x, z: f.z, dir: f.dir, scale: f.scale, flags: f.flags, by, src }); }
@@ -160,7 +160,7 @@ export class SwarmClientSession extends ClientBase<Pending> implements SwarmNetS
   /** ticks between the news and our own figure */ private want = 0;
   protected draw(ms: number, _real: number, now: number): void {
     const R = this.head.advance(now, this.moments); if (R === null) return; const own = this.ahead + this.seq + this.acc / TICK; this.want += (own - R - this.want) * Math.min(1, ms / 300 + (Math.abs(own - R - this.want) > 8 ? 0.2 : 0));
-    const to = Math.max(0, Math.ceil(R - 1e-6)); if (to - this.k > 120) { this.k = to - 1; } while (this.k < to) this.step(this.k + 1); this.alpha = Math.max(0, Math.min(1, 1 - (this.k - R)));
+    const to = Math.max(0, Math.ceil(R - 1e-6)); if (to - this.k > 120) { this.k = to - 1; } while (this.k < to) this.step(this.k + 1); this.plays.run(this.p); this.ticks.run(this.k); /* what came late, while nothing moves */ this.alpha = Math.max(0, Math.min(1, 1 - (this.k - R)));
     while (this.moments.length > 2 && this.moments[1].tick <= this.k - 2) this.moments.shift(); const me = this.state.heroes[this.slot]; if (!me) return; this.own.show(me, this.acc / TICK, this.alpha, ms / 1000);
     for (const t of this.shelves[1].all) { const l = t.l as AreaLine; if (l.to !== this.slot || !t.shown) continue; const e = t.e as unknown as Area; e.px = me.px + l.x; e.x = me.x + l.x; e.pz = me.pz + l.z; e.z = me.z + l.z; } // what hangs on us goes where we go
   }

@@ -12,7 +12,7 @@ import { LocalSwarmSession } from '@/swarm/session';
 import { stage } from '@/swarm/stages/meadow/def';
 import { swarm } from '@/swarm/net/game';
 import type { LobbyProfile, NightPick } from '@/ui/lobby-api';
-import { ledger, nightSetup } from './swarm-net-util';
+import { ledger, lying, nightSetup } from './swarm-net-util';
 
 const P = (name: string, x: Partial<LobbyProfile> = {}): LobbyProfile => ({ name, hero: 'linnea', ...x }), BAD: Partial<Weather> = { latency: 60, jitter: 40, loss: 0.05 }, NIGHT: NightPick = { stage: 'meadow', night: 2, mode: 'night', vows: [] };
 /** one machine: a lobby and the little an app does with it, for both games */
@@ -35,7 +35,7 @@ async function party(w: World, names: string[], x: Partial<LobbyProfile>[] = [])
 const out = async (w: World, pcs: Pc[], ms = 8000): Promise<void> => { pcs[0].lobby.start(); await w.run(ms); for (const p of pcs) expect([p.rejected, p.playing, p.nights]).toEqual(['', true, 1]); };
 const god = (p: Pc): void => p.n!.send({ t: 'cheat', what: 'god' });
 /** once nothing is on its way any more, all tables agree */
-async function agree(w: World, pcs: Pc[]): Promise<void> { const l = w.net.weather.loss; w.net.weather.loss = 0; pcs[0].n!.paused = true; await w.run(2500); const truth = ledger(pcs[0].n!.state); for (const p of pcs.slice(1)) expect(ledger(p.n!.state)).toEqual(truth); pcs[0].n!.paused = false; w.net.weather.loss = l; }
+async function agree(w: World, pcs: Pc[]): Promise<void> { const l = w.net.weather.loss; w.net.weather.loss = 0; pcs[0].n!.paused = true; await w.run(2500); const truth = ledger(pcs[0].n!.state); for (const p of pcs.slice(1)) { expect(ledger(p.n!.state)).toEqual(truth); expect(lying(pcs[0].n!.state, p.n!.state, p.n!.slot)).toEqual([]); } pcs[0].n!.paused = false; w.net.weather.loss = l; }
 
 describe('a room for two games', { timeout: 120000 }, () => {
   it('the host chooses the game, everybody sees it and has to be ready anew', async () => {

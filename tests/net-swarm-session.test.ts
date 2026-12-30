@@ -1,0 +1,44 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isCarried, isLight } from '@/swarm/net/events';
+import type { SwarmEvent } from '@/swarm/types';
+import type { SwarmClientSession } from '@/swarm/net/client';
+import { Table, ledger, lying, q } from './swarm-net-util';
+
+/** 150 ms there and back, ± 20 ms, 3 % loss */ const LINE = { latency: 75, jitter: 20, loss: 0.03 };
+/** what must reach everybody, each once; what had to be told twice may come a little later than the rest */ const told = (l: SwarmEvent[]): string[] => l.filter((e) => !isCarried(e) && !isLight(e) && e.e !== 'dash').map((e) => e.e + ('by' in e ? e.by : '') + ('seq' in e ? e.seq : '')).sort();
+/** everybody sees the same once nothing is under way any more, and nobody keeps what is gone */
+function agree(t: Table): void {
+  const h = t.host.state; t.guests.forEach((g, i) => {
+    expect(ledger(g.state)).toEqual(ledger(h)); expect(lying(h, g.state, i + 1)).toEqual([]); expect(g['crowd'].size).toBe(g.state.foes.length); expect(g.state.foes.length).toBe(h.foes.length); for (const s of g['shelves']) { expect(s.all.size).toBe(s.kind.list(g.state).length); expect(s.at.filter(Boolean).length).toBe(s.all.size); }
+    const T = t.host.tellers.get('g' + (i + 1))!; expect(T['foes'].length).toBe(h.foes.length); expect(T['byId'].size).toBe(h.foes.length); T['things'].forEach((x, k) => expect(x.recs.length).toBe(t.host.watch.tables[k].all.size)); expect(T['sent'].size).toBeLessThan(40); expect(T['queue'].length).toBe(0);
+  });
+}
+describe('a night over the wire', { timeout: 120000 }, () => {
+  const logs: string[] = []; beforeEach(() => { logs.length = 0; for (const k of ['warn', 'error'] as const) vi.spyOn(console, k).mockImplementation((...a) => { logs.push(a.map(String).join(' ').slice(0, 300)); }); }); afterEach(() => { vi.restoreAllMocks(); expect(logs).toEqual([]); });
+  it('from the first minute: everybody sees the same night', async () => {
+    const t = await new Table(4, LINE).open(); t.run(60); process.stderr.write(t.report('the first minute') + '\n'); expect(q(t.down, 0.95)).toBeLessThan(15); expect(q(t.up, 1)).toBeLessThan(4); expect(t.pops).toBe(0); expect(q(t.ownErr, 0.95)).toBeLessThan(0.02); t.rest(); agree(t); for (const g of t.events.guests) expect(told(g)).toEqual(told(t.events.host));
+  });
+  it('450 pests and four evolved builds: within the budget, and calm', async () => {
+    const t = await new Table(4, LINE).open(); t.run(3); t.arm(); t.run(4); t.reset(); t.run(25, () => t.crowd(450)); process.stderr.write(t.report('the great throng') + '\n');
+    expect(t.most).toBeGreaterThan(420); expect(q(t.down, 1)).toBeLessThan(45); expect(q(t.up, 1)).toBeLessThan(4); expect(q(t.out, 1)).toBeLessThan(140); expect(q(t.nearErr, 0.5)).toBeLessThan(0.8); expect(q(t.nearErr, 0.95)).toBeLessThan(2.6); expect(q(t.foeErr, 0.5)).toBeLessThan(0.8); expect(q(t.shotErr, 0.95)).toBeLessThan(1.5); expect(q(t.ownErr, 0.99)).toBeLessThan(0.15);
+    expect(q(t.jerk, 0.99)).toBeLessThan(0.1); expect(t.pops).toBeLessThan(12); t.rest(5); agree(t);
+  });
+  it('a miserable line: 300 ms, 10 % lost, and all the same in the end', async () => {
+    const t = await new Table(3, { latency: 150, jitter: 50, loss: 0.1 }, 9).open(); t.run(3); t.arm(); t.run(4); t.reset(); t.run(20, () => t.crowd(250)); process.stderr.write(t.report('a miserable line') + '\n'); expect(q(t.down, 1)).toBeLessThan(45); expect(q(t.ownErr, 0.95)).toBeLessThan(0.3); t.rest(6); agree(t); for (const g of t.events.guests) expect(told(g)).toEqual(told(t.events.host));
+  });
+  it('cards: the world stands still for all, a card is on the table at once, and who has dropped out holds nobody up', async () => {
+    const t = await new Table(3, LINE).open(); t.run(2); t.playing = false; t.run(1); t.host.send({ t: 'cheat', what: 'up' }); t.run(1); const g = t.guests[0], h = t.host.state; expect(h.phase).toBe('draft'); expect(g.state.phase).toBe('draft'); expect(g.state.draft!.options[1].length).toBeGreaterThan(1); const at = h.time, me = { ...g.state.heroes[1] }; g.setInput({ mx: 1, mz: 0 }); t.run(1); expect(h.time).toBe(at); expect(g.state.heroes[1].x).toBeCloseTo(me.x, 2);
+    g.setInput({ mx: 0, mz: 0 }); const seq = g.state.draft!.seq; g.send({ t: 'pick', seq, i: 1 }); expect(g.state.draft!.picked[1]).toBe(1); for (let i = 0; i < 30; i++) { t.frame(); if (g.state.draft?.seq === seq) expect(g.state.draft.picked[1]).toBe(1); } expect(h.draft!.picked[1]).toBe(1);
+    t.links[1].close(); t.host.detach('g2'); t.host.send({ t: 'pick', seq, i: 0 }); t.run(4); expect(h.heroes[2].state).toBe('gone'); expect(h.phase === 'play' || h.draft!.seq !== seq).toBe(true);
+  });
+  it('coming back in the middle of a throng: the picture stays, and what has changed meanwhile is put right without a jump', async () => {
+    const t = await new Table(2, LINE).open(); t.run(3); t.arm(); t.run(8, () => t.crowd(200)); const g = t.guests[0], n = g.state.foes.length; expect(n).toBeGreaterThan(100); t.links[0].close(); t.host.detach('g1'); t.run(1); expect(g.net.phase).not.toBe('ok'); expect(g.state.foes.length).toBeGreaterThan(n * 0.8); await t.join(1, true); let least = 1e9; t.run(3, () => { least = Math.min(least, g.state.foes.length); }); expect(g.net.phase).toBe('ok'); expect(least).toBeGreaterThan(40); t.rest(4); agree(t);
+  });
+  it('a chest, a fall, a friend’s hand, the great ones and the dawn arrive everywhere', async () => {
+    const t = await new Table(2, LINE, 4).open(); t.run(3); const c = (slot: number, what: string, v?: number, id?: string): void => { t.host['cmds'].push({ slot, c: { t: 'cheat', what, v, id } }); }; c(1, 'chest'); t.run(3); const E = (): string[] => t.events.guests[0].map((e) => e.e); expect(E()).toContain('chest'); t.run(3); c(1, 'down'); t.run(1); expect(t.guests[0].state.heroes[1].state).not.toBe('alive'); expect(E()).toContain('down'); c(0, 'god'); c(0, 'spider'); t.run(3); expect(E()).toContain('boss'); expect(t.guests[0].state.bosses).toEqual(t.host.state.bosses);
+    c(0, 'dawn'); t.run(6, () => t.host.state.phase !== 'victory'); t.run(3); process.stderr.write(`after the dawn cheat: ${t.host.state.phase}\n`); if (t.host.state.phase === 'victory') { expect(t.guests[0].state.phase).toBe('victory'); const S = (x: Table['host']['state']): object => ({ ...JSON.parse(JSON.stringify(x.stats)), time: Math.round(x.stats.time) }); expect(S(t.guests[0].state)).toEqual(S(t.host.state)); expect(t.guests[0].state.heroes.map((h) => h.kills)).toEqual(t.host.state.heroes.map((h) => h.kills)); } t.rest(); agree(t);
+  });
+  it('nonsense from the line is refused and does no harm', async () => {
+    const t = await new Table(2, {}).open(); t.run(3); const g = t.guests[0] as SwarmClientSession; for (let i = 0; i < 400; i++) { const d = new Uint8Array(20 + Math.floor(t.rng.next() * 300)); for (let k = 0; k < d.length; k++) d[k] = t.rng.next() * 256; d[0] = i % 2 ? 2 : 3; g.receive(d.slice()); t.host.receive('g1', d.slice()); } logs.length = 0; t.run(6); expect(g.net.phase).toBe('ok'); t.rest(); agree(t); logs.length = 0;
+  });
+});
