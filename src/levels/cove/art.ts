@@ -12,7 +12,7 @@ import { buildGrass } from '@/kit/grass';
 import { plant } from '@/kit/flora';
 import { Batch, type V3 } from '@/kit';
 import { clamp01, damp, lerp, smooth } from '@/core/math';
-import { HOLM, LAMP, PLACES as P, ROCK_Y, WATER_Y, ground, height, plots, roadPath, sandy } from './land';
+import { HOLM, LAMP, MOLE, PLACES as P, ROCK_Y, WATER_Y, ground, height, plots, roadPath, sandy } from './land';
 import { DAYLIGHT } from './light';
 import { FLAME } from './lighthouse';
 import { BOATS, afloat, edging, headland, shoreline, village } from './dressing';
@@ -28,7 +28,7 @@ function layGround(engine: Parameters<ArtBuilder>[0]['engine'], def: Parameters<
     { tex: 'dryGrass', tint: '#b9cdb6', bump: 0.6, mask: m.patches(0.055, 0.3, 0.22) },
     { tex: 'gravel', tint: '#f0eadd', mask: m.any(m.times(m.nearRoad(0.12, 0.3), 0.85), ...[P.house, P.barn, P.naust, P.keeper].map((p) => m.disc(p.x, p.z, 2.9, 0.8)), m.alongLine([[-21, 8.6], [-17, 11.2], [-12, 12.4]], 1.3, 0.7)) },
     { tex: 'rock', tint: '#ecedec', scale: 1.35, bump: 0.8, mask: m.any(m.onSlope(0.6, 0.95), m.all(rocky, m.shore(-9, 0.8, 0.35)), m.all(spine, m.not(m.nearRoad(0.7, 0.5))), holm, m.disc(P.lighthouse.x, P.lighthouse.z, 3.6, 0.8)) },
-    { tex: 'pebbles', mask: m.all(m.shore(-0.7, 0.55, 0.25), m.patches(0.3, 0.4, 0.1, 5), m.not(holm)) },
+    { tex: 'pebbles', mask: m.all(m.shore(-0.7, 0.55, 0.25), m.patches(0.3, 0.4, 0.1, 5), m.onFlat(0.45, 0.8), m.not(holm)) },
     { tex: 'snow', mask: m.all(m.above(6.6, 1.2), m.patches(0.34, 0.42, 0.06, 11), m.not(m.onSlope(1.5, 2.2))) },          // last winter, still hiding in the gullies
     { tex: 'sand', tint: '#f4f2ea', mask: m.any(m.all(sand, m.shore(-9, 0.95, 0.3), m.onFlat(0.7, 1.1)), m.shore(-9, -1.7, 0.4)) },
     { tex: 'wetSand', mask: m.all(sand, m.shore(-9, 0.1, 0.12), m.onFlat(0.7, 1.1)) },
@@ -58,7 +58,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   group.add(windbent(plant(engine, 'birch', birches, { terrain: land, leaf: '#76803f', leaf2: '#a3a65c' }), 0.24));
   const wild: Mask = m.not(m.any(m.nearRoad(0.25, 0.25), m.nearPlot(0.2, 0.25))), heath: Mask = m.all(m.patches(0.075, 0.42, 0.05, 6), m.above(1.3, 0.3), wild), noDeck: Mask = (x, z) => (height(x, z) - ground(x, z) > 0.2 ? 0 : 1);
   group.add(buildGrass(engine, def, { kind: 'heather', mask: heath, on: ['grass', 'dryGrass'], root: '#3b3a26', tip: '#6c7048', dry: '#77754c', head: '#93667f', height: 0.85 }).group);
-  group.add(buildGrass(engine, def, { kind: 'meadow', mask: m.all(m.not(m.times(heath, 0.8)), noDeck, m.not(m.disc(HOLM.x, HOLM.z, 3.4, 0.2))), root: '#536238', tip: '#84975a', dry: '#aeae7c', dryness: 0.4, height: 0.64, density: 0.85 }).group);
+  group.add(buildGrass(engine, def, { kind: 'meadow', mask: m.all(m.not(m.times(heath, 0.8)), noDeck, m.not(m.disc(HOLM.x, HOLM.z, 3.4, 0.2)), m.not(m.alongLine(MOLE, 1.9, 0.3))), root: '#536238', tip: '#84975a', dry: '#aeae7c', dryness: 0.4, height: 0.64, density: 0.85 }).group);
   group.add(buildGrass(engine, def, { kind: 'dune', on: ['sand', 'grass', 'dryGrass'], mask: m.all((x, z) => sandy(x, z), m.shore(0.42, 1.5, 0.15), m.patches(0.35, 0.6, 0.15, 2), m.not(m.nearRoad(0.3, 0.2))) }).group);
 
   // --- the sea
@@ -73,7 +73,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const perch = (p: V3, yaw: number): { at: V3; yaw: number } => ({ at: p, yaw }); const gulls = new Gulls([perch(tops[0], 0.6), perch(tops[3], -0.4), perch(tops[5], 0.2), perch(built.anchors.perch[0], -0.7), perch([-16.85, 1.38, 21.2], 0.5), perch([P.house.x + 1.6, ground(P.house.x, P.house.z) + 4.75, P.house.z + 0.2], 0.3), perch(tops[1], 1)], lite ? 6 : 11, [[18, 9, 6], [-14, 8, 17], [20, 15, -10], [6, 10, 12]]); group.add(gulls.mesh);
 
   // --- motion
-  const boats = BOATS.map((s) => ({ ...s, o: built.nodes[s.name], yawQ: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw) })); const up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), q = new THREE.Quaternion(); let hp = 1, hit = 99, tide: 'warn' | 'active' | 'idle' = 'idle', blaze = 1, sealUp = false, jump = false;
+  const boats = BOATS.map((s) => ({ ...s, o: built.nodes[s.name], yawQ: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw) })); const up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), q = new THREE.Quaternion(); let hp = 1, hit = 99, tide: 'calm' | 'ebb' | 'bore' = 'calm', blaze = 1, sealUp = false, jump = false;
   const red = new THREE.Color('#ff5a2a'), warm = new THREE.Color('#ffdba0'), tint = new THREE.Color();
   return {
     group, atmosphere: DAYLIGHT, wind: { dir: 235, strength: 0.42, gust: 0.45 },
@@ -91,17 +91,18 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
       // whichever of the two beams points into the picture gets the light
       const s = Math.cos(yaw + 0.75) > 0 ? 1 : -1; sweep.target.position.set(flame[0] + Math.sin(yaw) * s * 26, 1, flame[2] + Math.cos(yaw) * s * 26); sweep.intensity = 60 * night * blaze * clamp01(Math.abs(Math.cos(yaw + 0.75)) * 3); sweep.color.copy(tint);
     },
-    onMech(_i, phase) {
-      if (phase === tide) return; tide = phase; const M = def.mechs[0];
-      if (phase === 'warn') { water.setLevel(WATER_Y - 0.6, M.warn * 0.8); water.swellScale = 0.35; }                 // the sea holds its breath
-      else if (phase === 'active') { water.setLevel(WATER_Y, 1); water.surge(1.35, M.dur + 2); water.swellScale = 1.6; }  // and lets go
-      else { water.setLevel(WATER_Y, 2); water.swellScale = 1; }
+    // The tide. The bore needs a good two seconds from the open edge to the beach, so it is let go during the warning and lands as the effect begins.
+    onMech(_i, phase, progress) {
+      const next = phase === 'warn' ? (progress < 0.36 ? 'ebb' : 'bore') : 'calm'; if (next === tide || (phase === 'active' && tide === 'bore')) return; tide = next; const M = def.mechs[0];
+      if (next === 'ebb') { water.setLevel(WATER_Y - 0.65, M.warn * 0.34); water.swellScale = 0.3; }                    // the sea holds its breath
+      else if (next === 'bore') { water.setLevel(WATER_Y, 1.2); water.surge(1.55, M.warn * 0.64 + M.dur + 1.5); water.swellScale = 1.5; }   // and lets go
+      else { water.setLevel(WATER_Y, 1.5); water.swellScale = 1; }
     },
     onLamp(h, age) { hp = h; hit = age; },
     dispose() { water.dispose(); land.dispose(); built.dispose(); beam.dispose(); gulls.dispose(); },
     beauty: [
       { pos: [-15, 13.5, 47], look: [3.5, 3.2, -2], fov: 30, day: 0.42, aperture: 0.32, focus: 52 },              // the whole cove in the last sun
-      { pos: [25.4, 1.9, 12.2], look: [23.2, 4.2, 0], fov: 46, day: 0.03, aperture: 0.2, focus: 7.6 },                 // committee meeting under the light
+      { pos: [25.1, 1.75, 10.4], look: [23.1, 4.0, -1.8], fov: 46, day: 0.03, aperture: 0.16, focus: 5.6 },                 // committee meeting under the light
       { pos: [-13, 5.2, 27.5], look: [-20, 0.9, 17.5], fov: 26, day: 0.62, aperture: 0.7 },                           // nothing biting
     ],
   };

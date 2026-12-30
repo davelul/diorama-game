@@ -22,7 +22,7 @@ export const BOATS = [{ name: 'smack', x: -11.95, z: 18.4, yaw: 0.02, span: 1.6 
 export function headland(b: Batch): void {
   b.at([P.lighthouse.x, ROCK_Y, P.lighthouse.z], P.lighthouse.rot, () => lighthouse(b));
   b.at([P.keeper.x, ground(P.keeper.x, P.keeper.z), P.keeper.z], P.keeper.rot, () => keeperStore(b, P.keeper.hx, P.keeper.hz));
-  const at = (x: number, z: number, y = 0): V3 => [x, ground(x, z) + y, z]; barrel(b, at(23.4, -10.6)); barrel(b, at(22.9, -11.2), 0.85, '#6f7f7a'); crate(b, at(26.2, -9.4), 0.7);
+  const at = (x: number, z: number, y = 0): V3 => [x, ground(x, z) + y, z]; barrel(b, at(23.4, -10.6)); barrel(b, at(22.9, -11.2), 0.85, '#6f7f7a'); crate(b, at(22.5, -12.2), 0.7);
 }
 /** three rorbuer, boardwalk, jetty, boathouse, quay, breakwater */
 export function village(b: Batch): void {

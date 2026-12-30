@@ -37,8 +37,8 @@ export function shells(b: Batch, at: (R: Rng) => V3 | null, n: number): void {
 export function codPair(b: Batch): void {
   const R = b.rng; for (const s of [-1, 1]) {
     const L = R.range(0.5, 0.6), tilt = 0.17, nu = 8, nv = 8, g = new Geo(), dark = [0.62, 0.56, 0.5], pale = [1.12, 1.06, 0.94];
-    for (let j = 0; j <= nv; j++) { const v = j / nv, w = v < 0.12 ? 0.022 + 0.2 * v : 0.046 + 0.075 * Math.sin(Math.PI * Math.min(1, (v - 0.12) / 0.98)) ** 0.7, th = 0.55 * w; for (let i = 0; i < nu; i++) { const a = (i / nu) * 6.283, x = Math.cos(a) * th, z = Math.sin(a) * w * 1.15; g.v(x + s * (0.03 + tilt * v * L * 1.6), -0.05 - v * L, z, Math.cos(a), 0.1, Math.sin(a) * 0.6, z * 4, v * L, x); } }
-    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * nu + i, c = j * nu + ((i + 1) % nu); g.quad(a, c, c + nu, a + nu); } g.smooth();
+    for (let j = 0; j <= nv; j++) { const v = j / nv, w = v < 0.12 ? 0.022 + 0.2 * v : 0.046 + 0.075 * Math.sin(Math.PI * Math.min(1, (v - 0.12) / 0.98)) ** 0.7, th = 0.55 * w; for (let i = 0; i < nu; i++) { const a = (i / nu) * 6.283, x = Math.cos(a) * th, z = Math.sin(a) * w * 1.15; g.v(x + s * (0.03 + tilt * v * L * 1.6), -0.05 - v * L, z, Math.cos(a), 0.1, Math.sin(a) * 0.6, z, v * L, x); } }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * nu + i, c = j * nu + ((i + 1) % nu); g.quad(a, c, c + nu, a + nu); } g.smooth(100);
     g.paint((_x, _y, z) => { const k = clamp01(0.5 + z * 9); return [0, 1, 2].map((q) => dark[q] + (pale[q] - dark[q]) * k) as V3; }); g.sway = []; for (let k = 0; k < g.verts; k++) g.sway.push(0.1, 0, 0.04, clamp01(-g.p[k * 3 + 1] / 0.6)); b.add(g, 'matte', { color: R.pick(['#c8b184', '#bda373', '#d2bf97']), jitter: 0.1 });
     b.add(sheet(2, 1, (u, v) => [s * 0.03, 0.09 - v * 0.15, (u - 0.5) * 0.2 * (1 - v * 0.8)]), 'matte', { color: '#94784f', bucket: 'sheet' }); }
   b.add(rope([-0.05, -0.03, 0], [0.05, -0.03, 0], 0.016, 0, { around: 4 }), 'rope');
