@@ -76,7 +76,7 @@ export function uiDev(root: HTMLElement, stage: HTMLElement, first: URLSearchPar
       case 'workbench': face.open(new BenchScreen(face)); break; case 'drawer': face.open(new DrawerScreen(face)); break; case 'badges': face.open(new BadgesScreen(face)); break;
       case 'settings': face.open(new SettingsScreen(face, (p.get('tab') ?? 'picture') as 'picture')); break; case 'how': face.open(new HowScreen(face)); break;
       case 'pause': face.pause({ state: st, localSlots: local, online: np > 1, isHost: true, onResume: nop, onRestart: nop, onQuit: nop, onPhoto: nop }); break;
-      case 'victory': st.phase = 'victory'; face.result(end()); break; case 'defeat': st.phase = 'defeat'; st.wave = 9; st.stars = 0; face.result(end()); break;
+      case 'victory': st.phase = 'victory'; if (p.has('clean')) st.stats.lampDmg = 0; face.result(end()); break; case 'defeat': st.phase = 'defeat'; st.wave = 9; st.stars = 0; face.result(end()); break;
       case 'photo': face.photo({ day: 0.3, aperture: 0.5, focus: 0.4, fov: 28, def, onChange: nop, capture: async () => new Blob(), onExit: nop }); break;
       case 'loading': face.loading({ levelId: (p.get('pick') ?? 'aurora') as LevelId }).progress(0.46); break; case 'fail': face.fail('webgl'); break;
       default: console.warn('no screen', screen);

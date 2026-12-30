@@ -59,7 +59,7 @@ export class LobbyScreen extends Screen {
     this.root.append(headRow(t(L.title), () => this.exit(), null), h('div.scroll.table', null,
       h('section.codecard.plate', null, h('small', null, t(L.code)), h('div.tiles.set', { 'aria-label': [...s.code].join(' ') }, [...s.code].map((c, k) => h('span.tile', { style: { '--i': k } }, c))), h('div.crow', null, link, copy(t(L.copyCode), s.code, 'code'))),
       h('div.seatcol', null, trouble ? h('p.oops', { role: 'status' }, h('i.spin'), trouble) : null, h('ul.seats', null, [0, 1, 2, 3].map(seat))),
-      h('section.agenda', null, pic, h('article.paper.ruled', null, h('small.fig', null, t(i.place)), h('h2', null, t(i.name)), h('p', null, `${t(DIFFICULTIES[s.difficulty].name)} · ${t(s.mode === 'endless' ? S.cabinet.endless : S.cabinet.campaign)}`), change), h('div.go', null, !s.isHost && me?.ready ? h('p.waith', null, t(L.waitHost)) : null, act))));
+      h('section.agenda', null, pic, h('article.paper.ruled', null, h('small.fig', null, t(i.place)), h('h2', null, t(i.name)), h('p', null, `${t(DIFFICULTIES[s.difficulty].name)} · ${t(s.mode === 'endless' ? S.cabinet.endless : S.cabinet.campaign, { n: i.waves })}`), change), h('div.go', null, !s.isHost && me?.ready ? h('p.waith', null, t(L.waitHost)) : null, act))));
     this.stamped = new Set(s.players.filter((p) => p.ready || p.isHost).map((p) => p.id));
   }
   override onReturn(): void { this.f.party = 'online'; this.rebuild(); }

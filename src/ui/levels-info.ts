@@ -6,11 +6,12 @@ import type { L } from '@/core/i18n';
 import type { LevelId } from '@/sim/types';
 import { CABINET } from '@/content';
 import { hasLevel, loadDef } from '@/levels';
+import { CAMPAIGN } from '@/content/rosters';
 import { draw } from './icons';
 
 const { p, k, s, c, b, o, wrap } = draw; const l = (en: string, no: string): L => ({ en, no });
-export interface LevelInfo { id: LevelId; index: number; name: L; place: L; blurb: L; /** backdrop gradient: top, horizon, ground */ sky: [string, string, string]; emblem: string }
-const I = (id: LevelId, name: L, place: L, blurb: L, sky: [string, string, string], emblem: string): LevelInfo => ({ id, index: CABINET.indexOf(id) + 1, name, place, blurb, sky, emblem });
+export interface LevelInfo { id: LevelId; index: number; name: L; place: L; blurb: L; waves: number; /** backdrop gradient: top, horizon, ground */ sky: [string, string, string]; emblem: string }
+const I = (id: LevelId, name: L, place: L, blurb: L, sky: [string, string, string], emblem: string): LevelInfo => ({ id, index: CABINET.indexOf(id) + 1, name, place, blurb, waves: (CAMPAIGN as Record<string, { waveCount: number }>)[id]?.waveCount ?? 12, sky, emblem });
 
 const INFO: Record<LevelId, LevelInfo> = Object.fromEntries([
   I('cove', l('Lighthouse Cove', 'Kystfyret'), l('Fig. 1 — Vestland, 1:87', 'Fig. 1 — Vestland, 1:87'), l('Poured resin, real sand, one lamp that must not go out. The tide is accurate to the minute.', 'Støpt resin, ekte sand, ett lys som ikke må slokne. Tidevannet stemmer på minuttet.'), ['#8fc3d6', '#f2ddb3', '#3f7f86'], b('M19 40l2.500-24h5L29 40Z') + b('M20 16h8v-6h-8Z') + p('M18 16h12M20 10l4-4 4 4') + p('M31 12l10-3M31 14.500l10 2M17 12 7 9M17 14.500l-10 2') + p('M4 42c4-3 7 2 11 0s7 2 11 0 7 2 11 0 5 1 7 0') + k('M21 23h6M20.500 30h7')),
@@ -31,7 +32,7 @@ export const levelInfo = (id: LevelId): LevelInfo => INFO[id] ?? INFO.cove;
 export const levelEmblem = (id: LevelId, cls = ''): string => wrap(levelInfo(id).emblem, cls);
 /** Takes the wording from the level modules themselves; resolves when all present ones are read. */
 let loaded: Promise<void> | null = null;
-export const readLevelInfo = (): Promise<void> => (loaded ??= Promise.all(CABINET.filter(hasLevel).map(async (id) => { try { const d = await loadDef(id); Object.assign(INFO[id], { name: d.name, place: d.place, blurb: d.blurb }); } catch (e) { console.warn('[ui] label for', id, e); } })).then(() => undefined));
+export const readLevelInfo = (): Promise<void> => (loaded ??= Promise.all(CABINET.filter(hasLevel).map(async (id) => { try { const d = await loadDef(id); Object.assign(INFO[id], { name: d.name, place: d.place, blurb: d.blurb, waves: d.waveCount }); } catch (e) { console.warn('[ui] label for', id, e); } })).then(() => undefined));
 export const isBuilt = hasLevel;
 void s;
 /** Photographs are optional: `public/previews/<id>.jpg`. Resolves false when there is none (the engraved emblem stays). */

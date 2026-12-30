@@ -25,6 +25,7 @@
 :where(.v-ui) button:disabled { cursor: default; }
 .v-ui :focus { outline: none; }
 .v-ui :focus-visible, .v-ui.v-nav :focus { outline: .1875rem solid #ffe7a6; outline-offset: .1875rem; }
+/* fingers need no focus ring; a keyboard on the tablet brings it back */ @media (hover: none) and (pointer: coarse) { .v-ui:not(.v-nav) :focus-visible { outline: none; } }
 /* --pc is somebody's ribbon; --pch the same ribbon in lamplight, legible as a thin line on dark enamel */
 .v-ui [style*='--pc'] { --pch: color-mix(in oklab, var(--pc), #ffe9c8 34%); }
 .clar { font-family: var(--clar); }
