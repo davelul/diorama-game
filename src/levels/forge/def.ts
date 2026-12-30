@@ -22,9 +22,9 @@ export const def: LevelDef = {
   mechs: [{
     id: 'hammer', name: { en: 'The Trip-Hammer', no: 'Stanghammeren' },
     desc: { en: 'Eleven tonnes, once. Whatever is standing at the anvil will be made into something flatter.', no: 'Elleve tonn, én gang. Det som måtte stå ved ambolten, blir til noe flatere.' },
-    kind: 'interact', x: P.lever.x, z: P.lever.z, cd: 32, warn: 1.25, dur: 0.9,
+    kind: 'interact', x: P.lever.x, z: P.lever.z, cd: 24, warn: 1.25, dur: 0.9,
     shapes: [{ x: P.anvil.x + 0.6, z: P.anvil.z + 4.4, r: 8.2 }],
-    effect: { burst: 46, stun: 2.2 },
+    effect: { burst: 80, stun: 2.4 },
   }],
   ...CAMPAIGN.forge,
   camera: { yaw: 0, pitch: 48, dist: 46 },
