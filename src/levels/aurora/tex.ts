@@ -22,7 +22,7 @@ float edge(vec2 u, float per, float seed, float keep){
 }
 void main(){
   vec2 u = vUv, w = vec2(fb(u + .17, 3.), fb(u.yx + .61, 3.)) - .5, w2 = vec2(fb(u + .4, 9.), fb(u.yx + .9, 9.)) - .5;
-  float big = edge(u*vec2(1., 2.) + w*.075 + w2*.014, 2., 3., .42), net = edge(u.yx + w*.05 + w2*.018 + .37, 5., 11., .62);
+  float big = edge(u*vec2(1., 2.) + w*.075 + w2*.014, 2., 3., .42), net = edge(u.yx + w*.05 + w2*.018 + .37, 5., 11., .46);
   float fine = min(edge(u + w2*.03, 9., 5., .5), edge(u + w2*.02 + .5, 17., 23., .3)); float lines = max(smoothstep(.006, .0, net), smoothstep(.0035, .0, fine)*.55) + smoothstep(.022, .0, net)*.16;
   float bub = 0.; for (int L = 0; L < 3; L++){ float per = L == 0 ? 12. : L == 1 ? 24. : 48.; vec2 x = u*per + float(L)*.37, n = floor(x), f = fract(x);
     for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){ vec2 g = vec2(i, j), id = mod(n + g, per), o = h22(id + float(L)*17.), q = h22(id*1.7 + 5. + float(L)); float r = mix(.10, .40, q.x*q.x); float cl = fb(id/per + .2, 3.); if (q.y > (L == 0 ? .16 : .34) || cl < .50) continue;

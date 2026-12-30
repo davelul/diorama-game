@@ -46,7 +46,7 @@ export class Curtains {
           float near = smoothstep(4., 14., distance(cameraPosition, vP)); float down = mix(1., .06, smoothstep(.12, .50, V.y));  // looking down on the board: thinner, so the play stays readable
           vec3 col = g*uAur.x*uAur.y*e*near*down;
           // by day they are only cloth: a breath of pale silk
-          float silk = (.35 + .65*texture2D(tNoiseA, vec2(vQ.x*.2, vQ.y*.05)).g)*limb*e*near*smoothstep(0., .02, vQ.y)*smoothstep(1., .3, vQ.y)*(1. - uNight)*.045*down; col += uSkyMid*vec3(.9, 1.1, 1.05)*silk; gl_FragColor = vec4(col, silk*.5); }`,
+          float silk = (.35 + .65*texture2D(tNoiseA, vec2(vQ.x*.2, vQ.y*.05)).g)*limb*e*near*smoothstep(0., .02, vQ.y)*smoothstep(1., .3, vQ.y)*(1. - uNight)*.020*down; col += uSkyMid*vec3(.9, 1.1, 1.05)*silk; gl_FragColor = vec4(col, silk*.5); }`,
     });
     const m = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.userData.noFit = true; m.renderOrder = -5; m.layers.set(LAYER.FX); this.group.add(m);
   }

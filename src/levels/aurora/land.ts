@@ -29,7 +29,7 @@ const BAY = poly([[9.5, 30], [11.6, 24.2], [16.2, 21.6], [19.4, 17.8], [23.2, 14
 const bayG = gridHeight((x, z) => Math.max(-9, BAY(x, z) + (noise2(x * 0.55, z * 0.55) - 0.5) * 1.1 + (noise2(x * 1.7 + 4, z * 1.7) - 0.5) * 0.4), 30, 26, 0.25);
 export const bayD = (x: number, z: number): number => x < 7 || z < 11 ? -9 : bayG(x, z);
 /** the tide crack: shore → skerry → bay. The ship's crew saw it open with the ice saw (mechanism). */
-export const CRACK: P2[][] = [[[-16.4, 2.6], [-11, 4.6], [-4.4, 6.4], [2.4, 6.6]], [[8, 8], [12.6, 8.4], [17, 11.2], [21.5, 15.6]]];
+export const CRACK: P2[][] = [[[-16.4, 2.6], [-11, 4.6], [-4.4, 6.4], [-0.6, 6.5]], [[10.6, 8.1], [12.6, 8.4], [17, 11.2], [21.5, 15.6]]];
 export const CRACK_HALF = 1.65;
 const crackL = CRACK.map(line);
 /** signed distance to the seam, positive inside */
