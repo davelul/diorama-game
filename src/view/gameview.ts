@@ -8,7 +8,7 @@ import { Rng } from '@/core/rng';
 import { U } from '@/render/shared';
 import { DEG } from '@/core/math';
 import type { ViewCtx, ViewSystem } from './types';
-import { Vfx } from './vfx';
+import { Vfx, vfxSettings } from './vfx';
 import { CameraRig } from './camera';
 import { createEnemies } from './enemies';
 import { createHeroes } from './heroes';
@@ -52,7 +52,7 @@ export class GameView {
     this.update(state, 1, 0); const w = this.ctx.art.wetness; let wet = false; for (let d = 0; d <= 1; d += 0.05) wet ||= (typeof w === 'function' ? w(d) : w ?? 0) > 0.02;
     await this.ctx.engine.warmup({ extra: this.systems.flatMap((s) => s.warm?.() ?? []), wet });
   }
-  events(ev: SimEvent[]): void { for (const e of ev) for (const s of this.systems) s.onEvent?.(e, this.ctx); }
+  events(ev: SimEvent[]): void { for (const e of ev) { if (e.e === 'entrance' && !vfxSettings.reduceFlashes) this.cam.glance(e.x, e.z, e.dur + 1.9); for (const s of this.systems) s.onEvent?.(e, this.ctx); } }
   update(state: GameState, alpha: number, dt: number): void {
     const c = this.ctx; c.state = state; c.alpha = alpha; c.dt = dt; c.now = state.time - (1 - alpha) / 30;
     const e = c.engine, a = c.art;

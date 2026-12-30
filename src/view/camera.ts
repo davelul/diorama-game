@@ -1,7 +1,7 @@
 /** Game camera: follows the hero in your hands, leans toward the action, clamps to the diorama. Also free-orbit for photo mode. */
 import * as THREE from 'three';
 import { len2 } from './fx/common';
-import { DEG, clamp, damp } from '@/core/math';
+import { DEG, clamp, damp, smooth } from '@/core/math';
 import type { ViewCtx } from './types';
 
 /** Level cameras are authored for the overview; play a little closer so the figure in your hands matters. */
@@ -42,6 +42,9 @@ export class CameraRig {
   startIntro(s: { pos: readonly number[]; look: readonly number[]; fov: number; aperture?: number }, dur = 4.2): void {
     const l = new THREE.Vector3(s.look[0], s.look[1], s.look[2]), p = new THREE.Vector3(s.pos[0], s.pos[1], s.pos[2]); this.intro = { t: 0, dur, pos: p, look: l, fov: s.fov, aperture: s.aperture ?? 0.6 };
   }
+  private peek = { x: 0, z: 0, t: 9, dur: 0 };
+  /** Lean toward something worth seeing (a boss in its gate) and back again; the hero stays in the picture. */
+  glance(x: number, z: number, dur: number): void { this.peek = { x, z, t: 0, dur }; }
   skipIntro(): void { if (this.intro) this.intro.t = Math.max(this.intro.t, this.intro.dur * 0.72); }
   get inIntro(): boolean { return !!this.intro; }
   private fx = new Follow(6.4); private fy = new Follow(3); private fz = new Follow(6.4); private fd = new Follow(6); private fyaw = new Follow(14); private fzoom = new Follow(8);
@@ -51,8 +54,9 @@ export class CameraRig {
     if (this.free) { c.vfx.takeKick(); cam.position.copy(this.free.pos); cam.lookAt(this.free.look); if (cam.fov !== this.free.fov) { cam.fov = this.free.fov; cam.updateProjectionMatrix(); } c.engine.focus.copy(this.free.look); return; }
     const h = c.state.heroes[c.localSlots[0]]; if (h && h.state !== 'gone') { this.hx = h.px + (h.x - h.px) * c.alpha; this.hz = h.pz + (h.z - h.pz) * c.alpha; } const x = this.hx, z = this.hz;
     const b = c.def.bounds, bx = b.type === 'rect' ? b.hx : b.r, bz = b.type === 'rect' ? b.hz : b.r;
+    const g = this.peek, look = g.t < g.dur ? smooth(0.2, 1.1, (g.t += c.dt)) * (1 - smooth(g.dur - 1.1, g.dur, g.t)) : 0;
     // lean toward the centre so the whole object stays readable
-    const tx = clamp(x * 0.82, -bx * 0.62, bx * 0.62), tz = clamp(z * 0.82, -bz * 0.58, bz * 0.58), ty = c.y(x, z) * 0.6;
+    const tx = clamp(x * 0.82, -bx * 0.62, bx * 0.62) + clamp((g.x - x) * 0.45, -8, 8) * look, tz = clamp(z * 0.82, -bz * 0.58, bz * 0.58) + clamp((g.z - z) * 0.45, -6, 5) * look, ty = c.y(x, z) * 0.6;
     const dist = Math.max(d.dist * FRAME, 18) * this.zoom;
     const yawT = d.yaw + this.yawOff; if (!this.init) { this.fx.set(tx); this.fy.set(ty); this.fz.set(tz); this.fd.set(dist); this.fyaw.set(yawT); this.fzoom.set(this.zoom); this.init = true; }
     this.target.set(this.fx.to(tx, c.dt), this.fy.to(ty, c.dt), this.fz.to(tz, c.dt)); this.dist = this.fd.to(dist, c.dt); this.yaw = this.fyaw.to(yawT, c.dt);
