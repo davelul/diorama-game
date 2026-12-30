@@ -20,6 +20,7 @@ import { createPickups } from './pickups';
 import { createZones } from './zones';
 import { createWeather } from './weather';
 import { createGates } from './gates';
+import { gatesOf } from '@/kit/gates';
 
 /** Let the browser paint the loading screen between heavy steps. */
 export const breathe = (): Promise<void> => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
@@ -34,7 +35,7 @@ export class GameView {
     const build = await loadArt(def.id); progress(0.1); await breathe();
     const art: LevelArt = await build({ def, rng: new Rng(def.id), engine, quality: engine.quality });
     progress(0.55); await breathe();
-    engine.scene.add(art.group); engine.setContent(art.group);
+    gatesOf(engine, def, art); engine.scene.add(art.group); engine.setContent(art.group);
     engine.setAtmosphere(art.atmosphere);
     const b = def.bounds; engine.sceneRadius = b.type === 'rect' ? Math.hypot(b.hx, b.hz) + 2 : b.r + 2;
     if (art.wind) U.uWind.value.set(Math.sin(art.wind.dir * DEG), Math.cos(art.wind.dir * DEG), art.wind.strength, art.wind.gust);
@@ -69,7 +70,7 @@ export class GameView {
 
 /** Take a diorama off the plinth and give its GPU memory back (materials are shared kits and stay cached). */
 export function disposeArt(engine: Engine, art: LevelArt): void {
-  engine.scene.remove(art.group); art.dispose?.();
+  engine.scene.remove(art.group); art.gates?.dispose(); art.dispose?.();
   art.group.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry && !m.geometry.userData.shared) m.geometry.dispose(); (m as unknown as THREE.InstancedMesh).isInstancedMesh && (m as unknown as THREE.InstancedMesh).dispose(); });
   engine.clearLevel();
 }

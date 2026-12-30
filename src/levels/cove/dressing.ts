@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Obstacle } from '@/render/water';
 import { Batch, ball, box, cyl, lathe, log, ring, type V3 } from '@/kit';
 import { clamp01 } from '@/core/math';
-import { DECKS, HOLM, MOLE, PLACES as P, ROCK_Y, WATER_Y, coastPoints, ground, height, roadPath, sandy } from './land';
+import { DECKS, HOLM, LATER, LOW_ROAD, MOLE, PLACES as P, ROCK_Y, WATER_Y, coastPoints, ground, height, roadPath, sandy } from './land';
 import { keeperStore, lighthouse } from './lighthouse';
 import { LIMEWASH, barrel, bollard, crate, float, lampPost, naust, netHeap, pile, planking, pot, rorbu, washing } from './harbour';
 import { faering, flag, sleeper, smack } from './boats';
@@ -14,6 +14,7 @@ import { OCHRE, RED, RED_OLD, WHITE, lantern } from './parts';
 /** skerries: x, z, radius, centre height */
 const SKERRIES: [number, number, number, number][] = [
   [24.4, 4.6, 2.1, -0.75], [26.7, 6.4, 1.25, -0.5], [22.4, 6.5, 0.95, -0.45], [14.6, 13.4, 1.35, -0.6], [16.4, 14.3, 0.8, -0.35], [5.4, 19.8, 1.5, -0.55], [7.2, 21.0, 0.95, -0.35], [3.6, 21.4, 0.7, -0.2], [27.6, -7.2, 1.3, -0.4], [28.2, -4.9, 0.85, -0.3], [11.9, -21.4, 0.9, -0.2],
+  [25.2, 11.6, 2.0, -0.75], [22.4, 11.0, 1.0, -0.45], [26.9, 14.9, 1.3, -0.5],   // what the wreck ran into (keep them last: birds sit on the first ones by number)
 ];
 /** what floats: position, heading, and how long a piece of sea it rides on */
 export const BOATS = [{ name: 'smack', x: -11.95, z: 18.4, yaw: 0.02, span: 1.6 }, { name: 'gig', x: -21.35, z: 14.4, yaw: 3.05, span: 1.0 }, { name: 'nap', x: -19.6, z: 19.2, yaw: 0.55, span: 1.0 }, { name: 'buoy', x: 18.6, z: 10.4, yaw: 0, span: 0.5 }];
@@ -73,8 +74,8 @@ const COAST_SAND = coastPoints(0.6).filter((q) => sandy(q.x, q.z) > 0.75 && q.z 
 export function edging(b: Batch): void {
   const R = b.rng, rail: V3[] = [], logs: { at: V3; rot: V3; scale: V3 }[] = [];
   const side = (s: number, o: number): V3 => { const q = roadPath.at(s), x = q.x + q.tz * o, z = q.z - q.tx * o; return [x, ground(x, z), z]; };
-  const sea = inlandSide(76); for (let s = 73; s <= 90.5; s += 2.15) rail.push(side(s, sea * 1.8)); ropeRail(b, rail);
-  for (let s = 3; s < 96; s += 1.75) for (const o of [-1, 1]) { if (R.next() < 0.36 || (o === sea && s > 71 && s < 92)) continue; const p = side(s, o * (1.68 + R.range(0, 0.14))), q = roadPath.at(s), e = side(s + 0.7, o * 1.7), f = side(s - 0.7, o * 1.7); logs.push({ at: [p[0], p[1] + 0.05, p[2]], rot: [0, Math.atan2(-q.tz, q.tx) + R.range(-0.09, 0.09), Math.atan2(e[1] - f[1], 1.4)], scale: [R.range(0.75, 1.1), R.range(0.8, 1.25), R.range(0.8, 1.25)] }); }
+  const sea = inlandSide(76 + LATER); for (let s = 73 + LATER; s <= 90.5 + LATER; s += 2.15) rail.push(side(s, sea * 1.8)); ropeRail(b, rail);
+  for (let s = 5.6; s < 96 + LATER; s += 1.75) for (const o of [-1, 1]) { if (R.next() < 0.36 || (o === sea && s > LOW_ROAD.from && s < LOW_ROAD.to + 1)) continue; const p = side(s, o * (1.68 + R.range(0, 0.14))), q = roadPath.at(s), e = side(s + 0.7, o * 1.7), f = side(s - 0.7, o * 1.7); logs.push({ at: [p[0], p[1] + 0.05, p[2]], rot: [0, Math.atan2(-q.tz, q.tx) + R.range(-0.09, 0.09), Math.atan2(e[1] - f[1], 1.4)], scale: [R.range(0.75, 1.1), R.range(0.8, 1.25), R.range(0.8, 1.25)] }); }
   b.instanced(logs, (q) => q.add(log(1.5, 0.095, 0.07, { wob: 0.05, seg: 6 }), 'wood.drift'), { ground: null });
 }
 const inlandSide = (s: number): number => { const q = roadPath.at(s); return ground(q.x + q.tz * 3, q.z - q.tx * 3) < ground(q.x - q.tz * 3, q.z + q.tx * 3) ? 1 : -1; };

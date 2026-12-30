@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { clamp01, smooth } from '@/core/math';
 import { ENEMIES, isFlyer } from '@/content/enemies';
 import type { EnemyId, SimEvent } from '@/sim/types';
-import { placeGates, type Gate, type GateSet } from '@/kit/gates';
+import { gatesOf, type Gate, type GateSet } from '@/kit/gates';
 import type { BurstOpts } from './vfx';
 import type { ViewCtx, ViewSystem } from './types';
 import { setGateMouths } from './gates-emerge';
@@ -26,7 +26,7 @@ const DEBRIS: Record<Gate['debris'], Partial<BurstOpts>> = {
 interface Life { g: Gate; list: Notice[]; /** 0…1 how awake */ stir: number; sign: number; signV: number; tilt: number; crumb: number; /** when it was announced, sim time; −1 = at rest */ t0: number; dur: number; n: number; boss: EnemyId | ''; blown: boolean; door: number; doorV: number; last: EnemyId | ''; glow: number; puffT: number }
 
 export function createGates(ctx: ViewCtx): ViewSystem {
-  const own = !ctx.art.gates, set: GateSet = ctx.art.gates ?? placeGates(ctx.engine, ctx.def); if (own) ctx.engine.scene.add(set.group);
+  const set: GateSet = gatesOf(ctx.engine, ctx.def, ctx.art);
   const roads = ctx.def.paths.length, signs = new Signs(set.gates.map((g) => g.sign && g.sign.clone().setY(g.sign.y + (g.air ? 0 : 1.72))), ((ctx.def.camera?.yaw ?? 0) * Math.PI) / 180); set.group.add(signs.mesh);
   setGateMouths(set.gates.map((g) => ({ x: g.plan.x, y: g.plan.y, z: g.plan.z, heading: g.plan.heading, w: g.plan.w, h: g.plan.h, s: g.plan.s, air: g.air, dark: g.dark, depth: g.depth })), roads);
   const lives: Life[] = set.gates.map((g) => ({ g, list: [], stir: 0, sign: 0, signV: 0, tilt: 0, crumb: 2, t0: -1, dur: 1, n: 0, boss: '', blown: false, door: 0, doorV: 0, last: '', glow: 0, puffT: 0 })); let seed = 7; const rnd = (): number => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -69,6 +69,6 @@ export function createGates(ctx: ViewCtx): ViewSystem {
       }
       signs.refresh(); set.update(c.dt, c.engine.time, c.engine.night);
     },
-    dispose() { signs.mesh.removeFromParent(); signs.dispose(); set.dispose(); setGateMouths([], 0); },
+    dispose() { signs.mesh.removeFromParent(); signs.dispose(); setGateMouths([], 0); },
   };
 }

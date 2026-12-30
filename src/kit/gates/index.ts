@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { Rng } from '@/core/rng';
 import type { Engine } from '@/render/engine';
 import type { LogicalLight } from '@/render/lights';
-import type { Bounds, LevelDef } from '@/levels/types';
+import type { Bounds, LevelArt, LevelDef } from '@/levels/types';
 import type { LevelId } from '@/sim/types';
 import { Batch, type Built } from '../batch';
 import { box, type V3 } from '../geo';
@@ -82,6 +82,8 @@ export function raiseGates(engine: Engine | null, id: LevelId, plans: readonly G
 }
 /** All gates of a diorama, where def.ts puts them. */
 export const placeGates = (engine: Engine, def: Slab, o: GateOpts = {}): GateSet => raiseGates(engine, def.id, planGates(def), def.bounds, o.ground ?? def.height, { face: ((def.camera?.yaw ?? 0) * Math.PI) / 180, ...o });
+/** The gates of a finished diorama; puts up the usual kind where its art made none. They belong to the art from then on. */
+export function gatesOf(engine: Engine, def: LevelDef, art: LevelArt): GateSet { if (!art.gates) { art.gates = placeGates(engine, def); art.group.add(art.gates.group); } return art.gates; }
 /** One gate on its own, mouth at the origin, way out +Z: for labs, menus, and level art that wants one more opening for show. */
 export function buildGate(style: GateStyle, o: { w?: number; h?: number; depth?: number; palette?: Partial<GateLook>; seed?: number; level?: LevelId; y?: number; engine?: Engine } = {}): GateSet & { gate: Gate; mouth: THREE.Vector3; inner: THREE.Object3D } {
   const air = (AIR_STYLES as readonly string[]).includes(style), plan: GatePlan = { i: 0, air, path: 0, style, s: 3, w: o.w ?? (air ? 1.5 : 2.9), h: o.h ?? (air ? 1.5 : 2.3), x: 0, z: 0, y: air ? o.y ?? 2.3 : 0, heading: 0, ground: 0, depth: o.depth ?? 3 };

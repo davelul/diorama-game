@@ -2,13 +2,14 @@
 import type { LabFactory } from './index';
 import { camFromParams } from './index';
 import { loadArt, loadDef } from '@/levels';
+import { gatesOf } from '@/kit/gates';
 import { Rng } from '@/core/rng';
 import { U } from '@/render/shared';
 import type { LevelId } from '@/sim/types';
 
 const lab: LabFactory = async (engine, p) => {
   const id = (p.get('level') ?? 'testbed') as LevelId; const def = await loadDef(id); const art = await (await loadArt(id))({ def, rng: new Rng(id), engine, quality: engine.quality });
-  engine.scene.add(art.group); engine.setAtmosphere(art.atmosphere);
+  const gates = gatesOf(engine, def, art); engine.scene.add(art.group); engine.setAtmosphere(art.atmosphere);
   const b = def.bounds; engine.sceneRadius = b.type === 'rect' ? Math.hypot(b.hx, b.hz) + 2 : b.r + 2;
   U.uWaterY.value = def.waterY ?? -1000;
   if (art.wind) U.uWind.value.set(Math.sin(art.wind.dir * Math.PI / 180), Math.cos(art.wind.dir * Math.PI / 180), art.wind.strength, art.wind.gust);
@@ -20,6 +21,6 @@ const lab: LabFactory = async (engine, p) => {
     day = p.has('day') ? Number(p.get('day')) : s?.day ?? day; mech = p.get('mech')?.split(',') ?? null;
   };
   set(p);
-  return { set, update(dt, t) { engine.setDay(day); const w = art.wetness; U.uWetness.value = typeof w === 'function' ? w(day) : w ?? 0; art.update?.(dt, t, day, engine.night); art.onLamp?.(1, 99); if (mech) art.onMech?.(+mech[0], mech[1] as any, +mech[2]); } };
+  return { set, update(dt, t) { engine.setDay(day); const w = art.wetness; U.uWetness.value = typeof w === 'function' ? w(day) : w ?? 0; art.update?.(dt, t, day, engine.night); gates.update(dt, t, engine.night); art.onLamp?.(1, 99); if (mech) art.onMech?.(+mech[0], mech[1] as any, +mech[2]); } };
 };
 export default lab;

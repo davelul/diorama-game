@@ -17,6 +17,7 @@ import { DAYLIGHT } from './light';
 import { FLAME } from './lighthouse';
 import { BOATS, afloat, edging, headland, shoreline, village } from './dressing';
 import { Beam, Gulls, mistBank, smoke } from './air';
+import { gates as makeGates } from './gates';
 
 /** terrain and its paint */
 function layGround(engine: Parameters<ArtBuilder>[0]['engine'], def: Parameters<ArtBuilder>[0]['def']): Terrain {
@@ -47,9 +48,9 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const land = layGround(engine, def); group.add(land.group, buildPlinth(engine, def, { wood: 'walnut', strata: [{ tex: 'dryGrass', thick: 0.16, dry: true, out: 0.1, tint: '#d8d0b0' }, { tex: 'soil', thick: 0.7, dry: true, out: -0.1 }, { tex: 'sand', thick: 0.5, flat: 0.3, out: -0.02 }, { tex: 'rock', flat: 1, out: 0.08 }] }).group);
 
   // --- models
-  const obstacles: Obstacle[] = [], b = new Batch({ seed: 'cove', ground }); headland(b); village(b); const tops = shoreline(b, obstacles); edging(b); afloat(b);
+  const obstacles: Obstacle[] = [], b = new Batch({ seed: 'cove', ground }); headland(b); village(b); const tops = shoreline(b, obstacles); edging(b); afloat(b); for (const k of [-2, -0.7, 0.7, 2]) obstacles.push({ x: 24 + k * 0.72 + 0.6, z: 12.9 + k * 0.7 - 0.6, r: 1.15, top: 1.5 });   // the wreck
   for (const p of [...Object.values(P).flat()]) if ('hx' in p) land.shadeBox(p.x, p.z, p.hx, p.hz, p.rot, 0.8, 0.55); else land.shade(p.x, p.z, p.r + 1.3, 0.7);
-  const built = b.build(); group.add(built.group); built.install(engine);
+  const built = b.build(); group.add(built.group); built.install(engine); const gates = makeGates(engine, def); group.add(gates.group);
   await new Promise((r) => setTimeout(r));
 
   // --- things that grow (after the buildings, so they keep out of the way)
@@ -77,7 +78,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const boats = BOATS.map((s) => water.floater(built.nodes[s.name], s)), seal = water.floater(built.nodes.seal, { x: built.nodes.seal.position.x, z: built.nodes.seal.position.z, span: 0.7, tilt: 0.35 }); let hp = 1, hit = 99, tide: 'calm' | 'ebb' | 'bore' = 'calm', blaze = 1, sealUp = false, jump = false;
   const red = new THREE.Color('#ff5a2a'), warm = new THREE.Color('#ffdba0'), tint = new THREE.Color();
   return {
-    group, atmosphere: DAYLIGHT, wind: { dir: 235, strength: 0.42, gust: 0.45 },
+    group, gates, atmosphere: DAYLIGHT, wind: { dir: 235, strength: 0.42, gust: 0.45 },
     weather: [{ kind: 'pollen', amount: (d) => (d < 0.5 ? 0.35 : 0.1) }],
     update(dt, t, day, night) {
       water.update(dt, t); built.update(dt, t, night); gulls.update(dt, t);

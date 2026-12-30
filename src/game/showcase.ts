@@ -8,6 +8,7 @@ import { DEG, damp } from '@/core/math';
 import { U } from '@/render/shared';
 import { DEFAULT_ATMO } from '@/render/engine';
 import { disposeArt } from '@/view/gameview';
+import { gatesOf } from '@/kit/gates';
 import type { HeroId, LevelId } from '@/sim/types';
 import { buildHeroFigure } from '@/view/figures';
 import { PLAYER_COLORS } from '@/core/palette';
@@ -32,7 +33,7 @@ export class Showcase {
         next = this.want; const def = await loadDef(next); const build = await loadArt(next); if (this.want !== next) continue; this.clearLevel();
         const art = await build({ def, rng: new Rng(def.id), engine: this.engine, quality: this.engine.quality });
         if (this.want !== next) { disposeArt(this.engine, art); continue; }
-        const e = this.engine; e.scene.add(art.group); e.setContent(art.group); e.setAtmosphere(art.atmosphere);
+        const e = this.engine; gatesOf(e, def, art); e.scene.add(art.group); e.setContent(art.group); e.setAtmosphere(art.atmosphere);
         const b = def.bounds; e.sceneRadius = b.type === 'rect' ? Math.hypot(b.hx, b.hz) + 2 : b.r + 2; U.uWaterY.value = def.waterY ?? -1000;
         if (art.wind) U.uWind.value.set(Math.sin(art.wind.dir * DEG), Math.cos(art.wind.dir * DEG), art.wind.strength, art.wind.gust);
         this.art = art; this.def = def; this.level = next; this.day = art.beauty?.[0]?.day ?? 0.3; await e.warmup();
@@ -52,7 +53,7 @@ export class Showcase {
     if (!this.art && e.atmosphere.length === 0) e.setAtmosphere([DEFAULT_ATMO]);
     e.setDay(this.day); const art = this.art, def = this.def;
     if (art && def) {
-      const w = art.wetness; U.uWetness.value = typeof w === 'function' ? w(e.day) : w ?? 0; art.update?.(dt, e.time, e.day, e.night); art.onLamp?.(1, 99);
+      const w = art.wetness; U.uWetness.value = typeof w === 'function' ? w(e.day) : w ?? 0; art.update?.(dt, e.time, e.day, e.night); art.gates?.update(dt, e.time, e.night); art.onLamp?.(1, 99);
       const s = art.beauty?.[0]; const a = Math.sin(this.t * 0.055) * (this.still ? 0 : 9) * DEG; const far = this.view === 'cabinet' ? 1.12 : 1;
       if (s) {
         const lx = s.look[0], lz = s.look[2], dx = (s.pos[0] - lx) * far, dz = (s.pos[2] - lz) * far;
