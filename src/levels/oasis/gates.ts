@@ -7,7 +7,7 @@ import { Batch, ball, box, lathe, log, tube, type V3 } from '@/kit';
 import { placeGates, type GateSet } from '@/kit/gates';
 import { lerp, smooth } from '@/core/math';
 import type { LevelDef } from '../types';
-import { AIR, HOUSES, ground } from './land';
+import { AIR, HOUSES, MOUTHS, ground } from './land';
 import { INDIGO, LIME, MUD, lin, mixv } from './town';
 import { rbox, skin, smaxd, smin, type Sdf } from './sdf';
 
@@ -30,12 +30,28 @@ function tower(b: Batch, m: (typeof AIR)[0], foot: number, wash: string, deep: s
     if (y0 < -2.4) for (const a of [-0.5, 0, 0.5]) b.add(box(0.26, 0.34, 0.3, { bevel: 0.02 }), 'matte', { at: [Math.sin(a) * (rad(-1.8) - 0.10), -1.75, -R + Math.cos(a) * (rad(-1.8) - 0.10)], rot: a, color: '#4a2436' });
   });
 }
+/** The cellar in the market: a loaf of mud with a limewashed brow, indigo doors thrown wide, four air-holes along its back. Origin on the sill, +Z the way out */
+function cellar(b: Batch): void {
+  const m = MOUTHS[2], W = 1.92, O = 1.4, Y = 0.82, D = 3.5, y = ground(m.at[0] + m.out[0] * 0.3, m.at[1] + m.out[1] * 0.3); const f: Sdf = (x, q, z) => {
+    const r = q > Y ? Math.hypot(x, (q - Y) * 0.98) : Math.abs(x), w = W + 0.10 * Math.max(0, 1 - q) ** 2; let d = smaxd(smaxd(r - w, z - 0.02, 0.22), -(z + D), 0.3); d = smin(d, Math.hypot(Math.max(0, Math.abs(r - w + 0.02) - 0.12), z + 0.10) - 0.17, 0.12);
+    return z > -2.9 && r < O + 0.6 ? smaxd(d, -Math.max(r - O, -(z + 2.6)), 0.07) : d; };
+  b.at([m.at[0], y, m.at[1]], (m.deg * Math.PI) / 180, () => {
+    const g = skin(f, [-2.4, -0.5, -D - 0.3], [2.4, 3.2, 0.5], 0.15), w = lin('#e8c092'), d = lin('#cf9b6a'), lime = lin(LIME);
+    g.paint((x, q, z) => { const r = q > Y ? Math.hypot(x, q - Y) : Math.abs(x), brow = z > -0.34 ? 1 : 0, inside = r < O + 0.03 && z < -0.4 ? 1 : 0; let c = mixv(d, w, smooth(0.1, 1.3, q)); c = mixv(c, lime, brow * 0.96); if (inside) c = mixv(c, d, 0.8); return c; });
+    b.add(g, 'plaster', { color: '#ffffff', jitter: 0, wear: 0 });
+    for (let k = 0; k < 4; k++) b.at([0, W + Y - 0.06, -0.75 - k * 0.72], 0, () => { b.add(lathe([[0.30, 0], [0.27, 0.14], [0.17, 0.26], [0.10, 0.30], [0, 0.30]], 12), 'plaster', { color: '#f0d2a6' }); b.add(lathe([[0, 0], [0.10, 0], [0.10, 0.02], [0, 0.02]], 10), 'matte', { at: [0, 0.29, 0], color: '#4a2436' }); });
+    // doors, standing open against the wall
+    for (const s of [-1, 1]) b.at([s * (O + 0.10), 0, 0.16], s * 0.38, () => { for (let k = 0; k < 4; k++) { const x = (k + 0.5) * 0.33, h = Y + Math.sqrt(Math.max(0, O * O - (O - x) ** 2)) - 0.05; b.add(box(0.32, h, 0.10, { bevel: 0.02, grain: 'y' }), 'wood.paint', { at: [s * x, h / 2 + 0.05, 0], color: k % 2 ? '#3355a8' : INDIGO }); } for (const q of [0.5, 1.25]) b.add(box(1.24, 0.13, 0.05, { bevel: 0.015 }), 'wood.paint', { at: [s * 0.68, q, 0.07], color: '#e2a23a' }); });
+    b.add(box(2.9, 0.16, 0.5, { bevel: 0.04 }), 'sandstone', { at: [0, -0.02, 0.22], color: '#f0dcba' });
+  });
+}
 export function towers(b: Batch): void {
+  cellar(b);
   tower(b, AIR[0], 1.55 + 2.72, '#e2ae78', '#c98d5e'); const [x, z] = AIR[1].at; tower(b, AIR[1], ground(x, z) - 0.2, '#e8c092', '#d09a68');
   // somebody still leaves water out for them
   const y = ground(x + 2.0, z - 0.6); b.add(lathe([[0, 0], [0.30, 0], [0.42, 0.10], [0.44, 0.17], [0.38, 0.16], [0.30, 0.07], [0, 0.06]], 16), 'terracotta', { at: [x + 2.0, y, z - 0.6], color: '#c4683f' }); void ball; void tube; void lerp; void MUD; void HOUSES; void rbox; void ([] as V3[]);
 }
-export const gates = (engine: Engine, def: LevelDef): GateSet => placeGates(engine, def, { ground, own: [3, 4], looks: [
+export const gates = (engine: Engine, def: LevelDef): GateSet => placeGates(engine, def, { ground, own: [2, 3, 4], looks: [
   { rock: '#d99a70', stone: '#f0cfa2', bulk: [1.9, 1.7], signAt: [0.4, 0, 0.8], sign: 1, seed: 3 },
   { signAt: [0.5, 0, 0.7], sign: 1, seed: 2 },
   { rock: '#e9c79c', stone: '#fbeed6', accent: '#2f5fc0', sign: -1, signAt: [-0.2, 0, 0.3], seed: 4 },

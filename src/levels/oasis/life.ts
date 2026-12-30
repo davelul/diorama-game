@@ -5,7 +5,7 @@ import { depthMaterialFor, patchMaterial } from '@/render/patch';
 import { turn } from '@/render/water/float';
 import { Rng } from '@/core/rng';
 import { damp, lerp, noise2, smooth } from '@/core/math';
-import { CAMELS, COIN, FIRE, POOL, STALLS, WATER_Y, ground } from './land';
+import { CAMELS, COIN, FIRE, POOL, STALLS, WATER_Y, ground, height } from './land';
 import { cap, egg, skin, smin, type Sdf } from './sdf';
 import { basket, coffeePot, cushion, jar } from './bazaar';
 import { INDIGO } from './town';
@@ -113,6 +113,6 @@ export class Fish {
     for (let i = 0; i < n; i++) { ph[i] = R.range(0, 6); this.b.push({ r: R.range(3.0, 6.2), ph: R.range(0, 6.28), w: R.range(0.10, 0.2) * (i % 3 ? 1 : -1), d: R.range(0.35, 0.8), s: R.range(0.75, 1.35) }); } g.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1));
     const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, side: THREE.DoubleSide }), { key: 'oasis-fish', vertexPars: 'attribute float aPh;', vertexPos: 'transformed.x += sin(uTime*7.0 + aPh*5.0 + position.z*9.0)*0.045*smoothstep(0.2, -0.3, position.z);' }); this.mesh = new THREE.InstancedMesh(g, mat, n); this.mesh.castShadow = true; this.mesh.frustumCulled = false; this.mesh.name = 'fish';
   }
-  update(t: number): void { this.b.forEach((b, i) => { const a = b.ph + t * b.w + 0.25 * Math.sin(t * 0.31 + b.ph), wob = 1 + 0.14 * Math.sin(a * 3 + b.ph), x = POOL.x + Math.sin(a) * b.r * wob, z = Math.min(25.2, POOL.z - 0.6 + Math.cos(a) * b.r * 0.92 * wob), bed = ground(x, z), y = Math.max(bed + 0.16, Math.min(WATER_Y - 0.16, WATER_Y - b.d)); const s = bed > WATER_Y - 0.36 ? 0.001 : b.s; this.E.set(0, a + (b.w > 0 ? Math.PI / 2 : -Math.PI / 2), 0); this.mesh.setMatrixAt(i, this.M.compose(this.P.set(x, y, z), this.Q.setFromEuler(this.E), this.S.setScalar(s))); }); this.mesh.instanceMatrix.needsUpdate = true; }
+  update(t: number): void { this.b.forEach((b, i) => { const a = b.ph + t * b.w + 0.25 * Math.sin(t * 0.31 + b.ph), wob = 1 + 0.14 * Math.sin(a * 3 + b.ph), x = POOL.x + Math.sin(a) * b.r * wob, z = Math.min(25.2, POOL.z - 0.6 + Math.cos(a) * b.r * 0.92 * wob), bed = height(x, z), y = Math.max(bed + 0.16, Math.min(WATER_Y - 0.16, WATER_Y - b.d)); const s = bed > WATER_Y - 0.36 ? 0.001 : b.s; this.E.set(0, a + (b.w > 0 ? Math.PI / 2 : -Math.PI / 2), 0); this.mesh.setMatrixAt(i, this.M.compose(this.P.set(x, y, z), this.Q.setFromEuler(this.E), this.S.setScalar(s))); }); this.mesh.instanceMatrix.needsUpdate = true; }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose(); }
 }

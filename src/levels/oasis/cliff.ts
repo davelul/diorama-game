@@ -9,26 +9,23 @@ const S = 'sandstone', W = FACADE.hw;
 export const COURT = ground(FACADE.x + Math.sin(FACADE.rot) * 2.2, FACADE.z + Math.cos(FACADE.rot) * 2.2), FLOOR = COURT + 0.44;
 
 // ---------------------------------------------------------------- the rock itself
-const cell = (x: number, y: number): number => { let d = 9; const i = Math.floor(x), j = Math.floor(y); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const p = i + a, q = j + b, u = p + noise2(p * 7.31 + 0.5, q * 3.17 + 0.5), v = q + noise2(p * 2.93 + 9.5, q * 5.71 + 4.5); d = Math.min(d, Math.hypot(u - x, v - y)); } return d; };
-/** how far the face stands out from the cliff line */
+/** how far the face stands out from the cliff line: a few thick beds with a clean step between them, and wide gullies */
 function relief(s: number, y: number, y0: number): number {
-  const w = y + fbm2(s * 0.09 + 4, y * 0.04, 2) * 1.6 + s * 0.03, L = w * 0.92, i = Math.floor(L), f = L - i, r = (k: number): number => noise2(k * 1.77 + 0.5, 8.5);
-  const bed = lerp(r(i), r(i + 1), smooth(0.80, 1, f)) * 0.62 + 0.10 * Math.sin(f * 3.14) + lerp(noise2(Math.floor(L * 3.1) * 1.3 + 0.5, 2.5), noise2(Math.floor(L * 3.1) * 1.3 + 1.8, 2.5), smooth(0.7, 1, L * 3.1 - Math.floor(L * 3.1))) * 0.13;
-  const g = fbm2(s * 0.21 + 11, y * 0.035, 3), gully = -1.25 * smooth(0.10, 0.34, -g) + 0.55 * smooth(0, 0.35, g);
-  const soft = smooth(0.42, 0.75, noise2(i * 3.3 + 0.5, 1.5)), pocks = soft * 0.34 * smooth(0.44, 0.12, cell(s * 1.05, w * 1.35)) * smooth(-0.1, 0.12, fbm2(s * 0.2, y * 0.3 + 40, 2));
-  return 0.10 + bed + gully - pocks - 0.075 * Math.max(0, y - y0) + fbm2(s * 1.3, y * 1.6, 2) * 0.10;
+  const w = y + fbm2(s * 0.07 + 4, y * 0.03, 2) * 1.6 + s * 0.03, L = w * 0.62, i = Math.floor(L), f = L - i, r = (k: number): number => noise2(k * 1.77 + 0.5, 8.5);
+  const bed = lerp(r(i), r(i + 1), smooth(0.84, 1, f)) * 0.85 + 0.12 * Math.sin(f * 3.14), g = fbm2(s * 0.17 + 11, y * 0.03, 2), gully = -1.35 * smooth(0.10, 0.30, -g) + 0.6 * smooth(0, 0.3, g);
+  return 0.10 + bed + gully - 0.075 * Math.max(0, y - y0);
 }
 export function rockFace(b: Batch): void {
   // columns along the foot of the cliff
   interface Col { x: number; z: number; nx: number; nz: number; s: number; u: number }
-  const cols: Col[] = []; let s = 0; const st = 0.19;
+  const cols: Col[] = []; let s = 0; const st = 0.30;
   for (let k = 0; k < CLIFF.length - 1; k++) { const [ax, az] = CLIFF[k], [bx, bz] = CLIFF[k + 1], l = Math.hypot(bx - ax, bz - az), n = Math.round(l / st); for (let i = 0; i < n; i++) { const t = i / n; cols.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, nx: -(bz - az) / l, nz: (bx - ax) / l, s: s + l * t, u: 99 }); } s += l; }
   const sm = cols.map((_, i) => { let x = 0, z = 0, X = 0, Z = 0, w = 0; for (let k = -9; k <= 9; k++) { const c = cols[clamp(i + k, 0, cols.length - 1)], g = 10 - Math.abs(k); X += c.nx * g; Z += c.nz * g; if (Math.abs(k) < 6) { x += c.x; z += c.z; w++; } } const l = Math.hypot(X, Z); return { x: x / w, z: z / w, nx: X / l, nz: Z / l }; });
   const fs = Math.sin(FACADE.rot), fc = Math.cos(FACADE.rot); let list: Col[] = cols.map((c, i) => ({ ...c, ...sm[i] })).filter((c) => c.x > -30 && c.z > -26).map((c) => { const dx = c.x - FACADE.x, dz = c.z - FACADE.z, u = dx * fc - dz * fs, on = Math.abs(u) < 7.4 && Math.abs(dx * fs + dz * fc) < 1.5; const k = on ? smooth(7.4, 6.7, Math.abs(u)) : 0; return { ...c, x: lerp(c.x, FACADE.x + u * fc, k), z: lerp(c.z, FACADE.z - u * fs, k), nx: lerp(c.nx, fs, k), nz: lerp(c.nz, fc, k), u: on ? u : 99 }; });
   // two exact columns on either side of the cut
   for (const e of [-W, W]) { const i = list.findIndex((c) => c.u < 90 && c.u > e), c = { x: FACADE.x + e * fc, z: FACADE.z - e * fs, nx: fs, nz: fc, s: list[i - 1].s + 0.1 }; list = list.filter((q) => q.u > 90 || Math.abs(q.u - e) > 0.07); const j = list.findIndex((q) => q.u < 90 && q.u > e); list.splice(j, 0, { ...c, u: e - 0.004 * Math.sign(e) * -1 }, { ...c, u: e + 0.004 * Math.sign(e) * -1 }); }
   list.sort((a, q) => a.s - q.s || a.u - q.u);
-  const TOP = FLOOR + FACADE.h, rows = 58, back = 9; const g = new Geo(), C = list.length, R = rows + back + 1;
+  const TOP = FLOOR + FACADE.h, rows = 38, back = 7; const g = new Geo(), C = list.length, R = rows + back + 1;
   list.forEach((c) => {
     const edge = Math.min(c.x + 30, c.z + 26), y0 = ground(c.x + c.nx * 0.6, c.z + c.nz * 0.6) - 0.35, T = rockTop(c.x - c.nx * 1.0, c.z - c.nz * 1.0), inside = Math.abs(c.u) < W, near = c.u > 90 ? 0 : smooth(W + 0.75, W + 0.1, Math.abs(c.u)), et = smooth(0, 1.5, edge);
     const put = (o: number, y: number): void => { const x = Math.max(-29.99, c.x + c.nx * o), z = Math.max(-25.99, c.z + c.nz * o); g.v(x, y, z, 0, 1, 0, x, y, z, 0, 1, 0, 2); };

@@ -30,8 +30,8 @@ export const def: LevelDef = {
   mechs: [{
     id: 'sandstorm', name: { en: 'Sandstorm', no: 'Sandstorm' },
     desc: { en: 'Comes in over the dunes when it feels like it. Everyone gets sand in the joints. Pests have more joints.', no: 'Kommer inn over sanddynene når den selv vil. Alle får sand i leddene. Skadedyr har flere ledd.' },
-    kind: 'periodic', x: 21, z: -21, cd: 38, warn: 4, dur: 8,
-    shapes: ['all'], effect: { slow: 0.55, dps: 3 },
+    kind: 'periodic', x: 21, z: -21, cd: 31, warn: 4, dur: 9,
+    shapes: ['all'], effect: { slow: 0.55, dps: 4 },
   }],
   ...CAMPAIGN.oasis,
   camera: { yaw: 0, pitch: 48, dist: 46 },

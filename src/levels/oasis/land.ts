@@ -86,6 +86,10 @@ const DUNES: Dune[] = [
   { long: 3.0, crest: [[-1.4, 25.9, 0.7], [-0.2, 24.6, 1.2], [1.4, 23.6, 1.3], [3.2, 23.4, 0.9], [4.8, 23.9, 0]] },                                                         // three small ones that got left behind: by the south road,
   { long: 3.0, crest: [[12.4, 26.0, 0.6], [14.6, 24.7, 1.1], [17.2, 24.5, 1.0], [19.4, 25.4, 0.2]] },                                                                       // at the front edge, so the cut shows one in section,
   { long: 3.2, crest: [[-10.6, -1.9, 0], [-9.8, -3.1, 0.7], [-8.4, -4.2, 1.0], [-7.0, -4.3, 0.7], [-6.0, -3.4, 0]] },                                                       // and in the middle of the loop
+  // long low ones drawn across the empty places, so that there is always a clean line to look at
+  { long: 4.4, crest: [[-13.0, 1.9, 0], [-10.8, 0.9, 0.62], [-7.6, 1.5, 0.85], [-4.4, 1.7, 0.7], [-2.2, 1.0, 0]] },
+  { long: 4.2, crest: [[-22.2, -8.6, 0], [-20.6, -6.8, 0.75], [-19.3, -3.2, 1.0], [-19.8, 0.6, 0.95], [-20.6, 3.6, 0.6], [-20.0, 5.6, 0]] },
+  { long: 4.2, crest: [[13.4, -14.4, 0], [12.2, -12.6, 0.8], [12.6, -9.6, 1.0], [11.4, -7.6, 0.5], [10.8, -6.6, 0]] },
   { long: 3.4, crest: [[-31, 8.2, 1.1], [-27.6, 9.8, 1.5], [-25.4, 13.0, 1.7], [-25.7, 17.0, 1.4], [-24.2, 20.6, 0.9], [-24.6, 24.0, 0.2]] },                                  // west of the pool
 ];
 interface Seg { ax: number; az: number; bx: number; bz: number; ha: number; hb: number; t: number; d2: number }
@@ -144,18 +148,11 @@ const dig = (x: number, z: number, h: number): number => { if (x < -27.5 || x > 
 // ---------------------------------------------------------------- ground
 /** carpets laid out on the sand: design, x, z, width, length, rotation */
 export const LAID: [number, number, number, number, number, number][] = [[5, 19.9, 0.2, 1.3, 2.3, 0.5], [2, 25.3, 4.0, 1.25, 2.1, -0.9], [0, 23.4, 4.6, 1.2, 2.0, 1.35], [3, 13.0, 1.9, 1.25, 2.1, 1.45], [4, 6.2, 13.7, 1.25, 2.1, 0.2], [1, 4.9, 12.6, 1.2, 2.0, -0.4], [3, 20.1, 19.2, 1.0, 1.7, 0.9], [1, 22.7, 20.9, 1.0, 1.7, -1.1]];
-/** Wind waves a stride high: long backs, short steep fronts. They keep clear of water, rock and whatever people have built. */
-const KEEP: [number, number, number, number][] = [...Object.values(HOUSES), ...Object.values(STALLS)].map((q) => [q.x, q.z, Math.max(q.hx, q.hz * 0.6), Math.max(q.hz, q.hx * 0.6)]); for (const [, x, z] of LAID) KEEP.push([x, z, 0.7, 0.7]);
-function waves(x: number, z: number, dn: number): number {
-  let m = smooth(1.3, 0.4, dn) * smooth(1.35, 1.8, poolR(x, z)) * smooth(2.4, 3.8, -rock(x, z)) * smooth(5.0, 7.5, Math.hypot(x - FIRE.x, z - FIRE.z)); if (x < -19 && z > -1 && z < 12) m *= smooth(-20.4, -19, x); if (m <= 0) return 0;
-  for (const [cx, cz, hx, hz] of KEEP) { const d = Math.max(Math.abs(x - cx) - hx, Math.abs(z - cz) - hz); if (d < 1.7) { m *= smooth(0.5, 1.7, d); if (m <= 0) return 0; } }
-  m *= smooth(0.24, 0.52, fbm2(x * 0.07 + 31, z * 0.07 + 4, 2) + 0.52); const q = (x * WIND[0] + z * WIND[1] + 3.2 * fbm2(x * 0.09 + 5, z * 0.09, 2) + 0.8 * fbm2(x * 0.3, z * 0.3 + 9, 2)) / 4.6, t = q - Math.floor(q); return m * 0.38 * (t < 0.875 ? (t / 0.875) ** 1.35 : 1 - (t - 0.875) / 0.125);
-}
 function open(x: number, z: number): number {
   let h = 0.42 + 0.3 * fbm2(x * 0.055 + 2, z * 0.055, 3) + 0.9 * smooth(6, -20, z) + 0.12 * fbm2(x * 0.21, z * 0.21 + 5, 2);
   h += 1.25 * smooth(4.6, 1.8, Math.hypot(x + 21.2, z + 3.4)) + 0.5 * smooth(4.2, 1.9, Math.hypot(x + 3.2, z + 14.7));     // two rock terraces that carry plots
   h += 0.55 * smooth(3.2, -4.5, -rock(x, z)) * smooth(-9, -13, z);                                                             // court rises to the façade
-  const dn = dune(x, z); h = dig(x, z, smax(h, h + dn - 0.05, 0.12) + waves(x, z, dn)); return poolBed(x, z, h);
+  const dn = dune(x, z); h = dig(x, z, smax(h, h + dn - 0.05, 0.12)); return poolBed(x, z, h);
 }
 function terrain(x: number, z: number): number { const h = open(x, z), r = rock(x, z) - 1.05 - (CUT - 1.05) * niche(x, z); return r <= -0.1 ? h : h + (rockTop(x, z) - h) * smooth(-0.1, 0.75, r); }
 /** exact ground: used by the art (crisp crests). `height` is the same thing baked for the game. */
