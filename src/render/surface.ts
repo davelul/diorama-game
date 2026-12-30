@@ -160,7 +160,7 @@ vec3 irradiance = vec3(0.0), radiance = vec3(0.0), clearcoatRadiance = vec3(0.0)
     float fr_ = 1.0 - max(dot(N_, V_), 0.0); fr_ *= fr_; fr_ *= fr_; vec3 m_ = celMirror(reflect(-V_, N_)), tint_ = mix(vec3(1.0), celDeep(alb_), metal_);
     float k_ = gloss_ * mix(0.05 + 0.45 * fr_ + 0.16 * gWet.y, 0.85, metal_);
     reflectedLight.directDiffuse *= 1.0 - 0.45 * metal_; reflectedLight.indirectDiffuse *= 1.0 - 0.30 * metal_;
-    reflectedLight.indirectSpecular += m_ * tint_ * k_ * mix(0.7, 1.0, gLit);
+    m_ *= tint_ * k_ * mix(0.7, 1.0, gLit); reflectedLight.indirectSpecular += m_ * metal_; reflectedLight.directSpecular += m_ * (1.0 - metal_);   // a wet street's sheen stays out of what level patches scale (indirectSpecular)
     reflectedLight.directSpecular += celGlint(N_, V_, roughnessFactor, gLit) * mix(0.75, 1.15, metal_) * mix(vec3(1.0), sqrt(max(alb_, vec3(0.0))), 0.5 * metal_);
   }
   #ifdef USE_CLEARCOAT

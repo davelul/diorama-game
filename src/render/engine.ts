@@ -137,17 +137,21 @@ export class Engine {
   /** Tell the engine what the diorama is (plinth included). Optional: otherwise everything opaque in the scene at load time is measured. */
   setContent(root: THREE.Object3D | null): void { this.contentRoot = root; this.fitIn = 1; }
   private fitContent(): void {
-    const b = new THREE.Box3(), t = new THREE.Box3(), lim = Math.max(6, this.sceneRadius * 1.5); (this.contentRoot ?? this.scene).updateMatrixWorld();
+    const b = new THREE.Box3(), t = new THREE.Box3(), feet: [THREE.Mesh, number][] = [], lim = Math.max(6, this.sceneRadius * 1.5); (this.contentRoot ?? this.scene).updateMatrixWorld();
     (this.contentRoot ?? this.scene).traverseVisible((o) => {
       const m = o as THREE.InstancedMesh; if (!m.isMesh || !(o.layers.mask & 1) || o.userData.noFit) return;
       for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p.userData.backdrop || p.userData.noFit) return;
       if (m.isInstancedMesh) { m.computeBoundingBox(); t.copy(m.boundingBox!); } else { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); t.copy(m.geometry.boundingBox!); }
-      t.applyMatrix4(o.matrixWorld); if (t.isEmpty() || !Number.isFinite(t.min.x) || Math.max(-t.min.x, t.max.x, -t.min.z, t.max.z) > lim || t.min.y < -60) return; b.union(t);
+      t.applyMatrix4(o.matrixWorld); if (t.isEmpty() || !Number.isFinite(t.min.x) || Math.max(-t.min.x, t.max.x, -t.min.z, t.max.z) > lim || t.min.y < -60) return; b.union(t); if (!m.isInstancedMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh && t.max.x - t.min.x > 10 && t.min.y < -0.5) feet.push([m, t.min.y]);
     });
     if (b.isEmpty()) return;
     this.content.copy(b); this.shadowDirty = true;
-    const hx = Math.max(-b.min.x, b.max.x), hz = Math.max(-b.min.z, b.max.z), round = Math.abs(hx - hz) < 0.08 * hx && this.sceneRadius < 1.25 * hx, corner = round ? hx : Math.min(2.5, hx * 0.12);
-    this.backdrop.setFootprint(hx, hz, corner, b.min.y - 0.02, -b.min.y > 1 ? -b.min.y : (b.max.y - b.min.y) * 0.5, Math.max(2, b.max.y));
+    const hx = Math.max(-b.min.x, b.max.x), hz = Math.max(-b.min.z, b.max.z), v = this.v;
+    // where it touches the desk: half extents and corner radius of the lowest unit of its base, read from the vertices (diagonal reach tells a disc from a box)
+    let fx = 0, fz = 0, fd = 0; for (const [m, y] of feet) { if (y > b.min.y + 0.6) continue; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); if (v.y > b.min.y + 1) continue; const x = Math.abs(v.x), z = Math.abs(v.z); fx = Math.max(fx, x); fz = Math.max(fz, z); fd = Math.max(fd, x + z); } }
+    if (fx < hx * 0.5 || fz < hz * 0.5) { fx = hx; fz = hz; fd = hx + hz; }
+    const corner = clamp(((fx + fz - fd) / Math.SQRT2) / (Math.SQRT2 - 1), 0.05 * hx, Math.min(fx, fz));
+    this.backdrop.setFootprint(fx, fz, corner, b.min.y - 0.02, -b.min.y > 1 ? -b.min.y : (b.max.y - b.min.y) * 0.5, Math.max(2, b.max.y));
     this.fog.u.uBoxMin.value.set(-hx, Math.max(b.min.y, -5), -hz); this.fog.u.uBoxMax.value.set(hx, Math.max(b.max.y + 3, 14), hz); this.fog.u.uFoot.value.set(hx - 0.6, hz - 0.6, corner, 0);
   }
 

@@ -79,7 +79,9 @@ export function syncCel(a: AirState): void {
   const u = CEL_UNIFORMS, X = Math.max(0.05, a.exposure * EXPOSURE), n = a.night;
   // --- full light: the lamp plus the sky's fill, brightness squeezed into a painter's range
   const ks = (a.sunI * 0.85) / Math.PI, kf = a.skyI * 0.2; S.setRGB(a.sunColor.r * ks + a.skyMid.r * kf, a.sunColor.g * ks + a.skyMid.g * kf, a.sunColor.b * ks + a.skyMid.b * kf);
-  const raw = Math.max(1e-3, lum(S) * a.exposure), T = Math.min(1.55, 1.46 * Math.pow(raw / 1.05, 0.8)), high = cl((a.sunDir.y - 0.28) / 0.2, 0, 1) * (1 - n), pale = 0.24 + 0.34 * high; unit(S); S.r += (1 - S.r) * pale; S.g += (1 - S.g) * pale; S.b += (1 - S.b) * pale; unit(S);   // a high sun is white-yellow, only a low one may be amber
+  const raw = Math.max(1e-3, lum(S) * a.exposure), T = Math.min(1.55, 1.46 * Math.pow(raw / 1.05, 0.8)), high = cl((a.sunDir.y - 0.28) / 0.2, 0, 1) * (1 - n), pale = 0.24 + 0.34 * high; unit(S); S.r += (1 - S.r) * pale; S.g += (1 - S.g) * pale; S.b += (1 - S.b) * pale;
+  { const lo = Math.min(S.r, S.g, S.b), hi = Math.max(S.r, S.g, S.b), w = Math.max(0, 0.42 * hi - lo) / (0.58 - lo + 0.42 * hi); S.r += (1 - S.r) * w; S.g += (1 - S.g) * w; S.b += (1 - S.b) * w; }   // no light so coloured that it paints everything in one hue
+  unit(S);   // a high sun is white-yellow, only a low one may be amber
   u.uCelKey.value.copy(S).multiplyScalar(T / X);
   // --- shade: hue of the sky, leaning to violet by day and to indigo at night; depth as a share of the light
   H.copy(a.skyTop).lerp(a.skyMid, 0.6); const sky = lum(H) * a.skyI; unit(H); unit(V.setRGB(0.80 - 0.12 * n, 0.70 + 0.14 * n, 1.55 + 0.2 * n)); H.lerp(V, 0.55); H.r += (1 - H.r) * 0.1; H.g += (1 - H.g) * 0.1; H.b += (1 - H.b) * 0.1; unit(H);

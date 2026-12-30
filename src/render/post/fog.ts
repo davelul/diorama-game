@@ -39,7 +39,7 @@ export class Fog {
       // sunlit air counts as a beam where its surroundings are in shade: gaps between trees, windows, broken roofs. The beams run along the light, so they are drawn in the light's own plane
       float shaft(vec3 p){
         vec2 c = (uShadowMat * vec4(p, 1.0)).xy, m = textureLod(tTall, c, 0.0).rg; float sd = sqrt(max(m.y - m.x * m.x, 0.0) + 0.35), k = 1.0 / (1.0 + exp(-1.7 * (m.x - p.y) / sd));
-        float s = textureLod(tNoise, c * uShadowInfo.z * 0.011 + uTime * 0.0006, 1.0).r; return smoothstep(0.10, 0.60, k) * smoothstep(0.36, 0.60, s);
+        float s = textureLod(tNoise, c * uShadowInfo.z * 0.011 + uTime * 0.0006, 1.0).r; return smoothstep(0.12, 0.62, k) * smoothstep(0.42, 0.58, s);
       }
       void main(){
         float d = textureLod(tDepth, vUv, 0.0).r, z = uProj.z * uProj.w / (uProj.w - d * (uProj.w - uProj.z)); vec3 vd = vec3((vUv * 2.0 - 1.0) * uProj.xy, -1.0); float vl = length(vd), t1 = z * vl, sum = 0.0; vec3 rd = mat3(uInvView) * (vd / vl), S = vec3(0.0);
@@ -50,7 +50,7 @@ export class Fog {
             vec3 p = uCamPos + rd * (bx.x + (float(i) + j) * ds); vec2 e = abs(p.xz) - uFoot.xy + uFoot.z; float sd = length(max(e, vec2(0.0))) + min(max(e.x, e.y), 0.0) - uFoot.z;
             float g = smoothstep(0.0, 5.0, -sd) * smoothstep(0.0, 6.0, uBoxMax.y - p.y); if (g < 1e-3) continue; sum += sunShadowHard(p) * shaft(p) * g * ds;
           }
-          float c = 0.5 + 0.5 * dot(rd, uSunDir); S = uShaft * (1.0 - exp(-sum * 0.16)) * (0.7 + 0.9 * c * c);
+          float c = 0.5 + 0.5 * dot(rd, uSunDir); S = uShaft * (1.0 - exp(-sum * 0.085)) * (0.7 + 0.9 * c * c);
         }
         for (int i = 0; i < uGlowN; i++) { // lamps: closed-form in-scatter along the ray
           vec3 L = uGlowP[i].xyz - uCamPos; float b = dot(L, rd), R = uGlowP[i].w, h2 = max(dot(L, L) - b * b, 0.12); if (h2 > R * R) continue;
@@ -72,8 +72,8 @@ export class Fog {
     // the veil: colour of the sky dyed by the mist, as bright as a half-lit wall; toward the light it takes the light's own colour
     const A = u.uFogAmb.value as THREE.Color, S = u.uFogSun.value as THREE.Color; A.copy(a.skyMid).lerp(a.skyLow, 0.35).multiply(a.fogColor); A.multiplyScalar((T * (0.50 - 0.16 * a.night)) / Math.max(1e-4, lum(A)));
     S.copy(a.sunColor).multiply(a.fogColor); S.multiplyScalar((T * 0.95) / Math.max(1e-4, lum(S))); S.lerp(A, 0.25 + 0.45 * a.night);
-    (u.uShaft.value as THREE.Color).copy(CEL_UNIFORMS.uCelGlint.value).multiplyScalar(0.17 * a.rays * (1 - 0.35 * a.night));
-    const gain = (0.0035 + 0.22 * Math.min(0.03, a.fogDensity)) / X; let n = 0;
+    (u.uShaft.value as THREE.Color).copy(K).multiplyScalar(0.18 * Math.min(1.6, a.rays) * (1 - 0.35 * a.night));
+    const gain = (0.0022 + 0.10 * Math.min(0.03, a.fogDensity)) / X; let n = 0;
     for (const p of lights.active) { if (n >= MAX_GLOW) break; if (p.intensity <= 0.01) continue; u.uGlowP.value[n].set(p.position.x, p.position.y, p.position.z, p.distance); const k = p.intensity * gain; u.uGlowC.value[n].set(p.color.r * k, p.color.g * k, p.color.b * k); n++; }
     u.uGlowN.value = n;
   }

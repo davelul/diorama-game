@@ -25,7 +25,7 @@ export const makeDevelop = (shared: Uniforms, fog: Uniforms): Pass => new Pass('
     #endif
     vec3 vd = vec3((vUv * 2.0 - 1.0) * uProj.xy, -1.0); float vl = length(vd); vec4 f = airVeil(uCamPos, mat3(uInvView) * (vd / vl), z * vl, uSunDir); c = c * f.a + f.rgb;
     #ifdef SHAFTS
-      vec3 s = textureLod(tAir, vUv, 0.0).rgb; c += s / (1.0 + 0.6 * dot(c, vec3(0.333)));
+      vec3 s = textureLod(tAir, vUv, 0.0).rgb; c += s * max(vec3(0.12), 1.0 - 0.8 * c * uExposure);   // light on light adds little: a beam never washes out what stands in it
     #endif
     c *= uExposure;
     #ifdef BLOOM

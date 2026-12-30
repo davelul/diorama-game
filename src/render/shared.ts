@@ -22,7 +22,7 @@ export const U = {
   uCausticsRect: { value: new THREE.Vector4(0, 0, 1, 1) },
   /** water sim heights (r = water surface y, g = depth, b = foam) over the same rect as caustics; for wet shores */
   tWater: { value: black as THREE.Texture },
-  /** resolved opaque pass, for refraction / soft particles / SSR (valid in REFRACT and FX layers). Mipmapped on high/ultra: textureLod(tOpaque, uv, lod) for frosted looks, plain image below */
+  /** resolved opaque pass, for refraction, soft particles and reflections found on screen (valid in REFRACT and FX layers). No mipmaps. Alpha is the line channel, not coverage */
   tOpaque: { value: black as THREE.Texture },
   tOpaqueDepth: { value: white as THREE.Texture },
   uResolution: { value: new THREE.Vector2(1, 1) },
@@ -31,7 +31,7 @@ export const U = {
   /** falling rain 0..1: ripple rings on puddles and water. The engine derives it from uWetness unless `engine.rain` is set. */
   uRain: { value: 0 },
   uCamPos: { value: new THREE.Vector3() },
-  /** prefiltered sky cube (same texture as scene.environment). Use SKY_GLSL from render/sky.ts to sample it. */
+  /** prefiltered sky cube, the sky as light. Use SKY_GLSL from render/sky.ts to sample it. */
   tEnv: { value: null as unknown as THREE.Texture },
   uEnvLod: { value: 4 },
   /** 256² tiling mipmapped utility noise: r soft fbm, g fine fbm, b veins, a blobs */
@@ -44,11 +44,7 @@ export const U = {
   uShadowInfo: { value: new THREE.Vector4(1 / 1024, 150, 90, 1 / 4096) },
   /** tangent of the key light's apparent radius: penumbra growth per unit of blocker distance */
   uSunSoft: { value: 0.05 },
-  /** screen-space bounce light (rgb) and ambient occlusion (a) of the last completed opaque pass; reproject with uReproj */
-  tAO: { value: white as THREE.Texture },
-  /** x = AO strength (0 until valid), y = GI strength, z = SSR strength */
-  uAO: { value: new THREE.Vector4(0, 1, 1, 0) },
-  /** world → clip of the frame held by tAO / tOpaque / tOpaqueDepth */
+  /** world → clip of the frame held by tOpaque / tOpaqueDepth */
   uReproj: { value: new THREE.Matrix4() },
 };
 export type SharedUniforms = typeof U;

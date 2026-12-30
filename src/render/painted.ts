@@ -36,7 +36,7 @@ vec3 paintedSky(vec3 d){
     // stars: two sizes, a few with four points; a pale river of them across the sky
     vec2 g = vec2(az * 34.0, y * 38.0); vec3 st = vec3(0.0);
     for (int k = 0; k < 2; k++) { vec2 id = floor(g), f = fract(g) - 0.5; float h = pkHash(id + float(k) * 7.7); vec2 o = (vec2(pkHash(id + 3.1), pkHash(id + 8.3)) - 0.5) * 0.7; f -= o; float r = length(f), s = 0.05 + 0.09 * fract(h * 71.0), w = max(fwidth(g.x), 0.02);
-      float on = step(0.80 + float(k) * 0.10, h), tw = 0.8 + 0.2 * sin(uTime * (0.6 + h) + h * 90.0), star = smoothstep(s + w, s - w, r + 0.0) + (k == 1 ? smoothstep(0.30, 0.0, abs(f.x) * abs(f.y) * 90.0 + r) : 0.0); st += on * tw * smoothstep(0.25, 0.75, night) * star * mix(vec3(0.75, 0.88, 1.15), vec3(1.15, 1.0, 0.75), fract(h * 37.0)); g = g * 0.41 + 11.0; }
+      float on = step(0.80 + float(k) * 0.10, h), tw = 0.8 + 0.2 * sin(uTime * (0.6 + h) + h * 90.0), star = smoothstep(s + w, s - w, r + 0.0) + (k == 1 ? smoothstep(0.30, 0.0, abs(f.x) * abs(f.y) * 90.0 + r) : 0.0); st += on * tw * smoothstep(0.25, 0.75, night) * (1.0 - smoothstep(0.45, 0.8, cover)) * star * mix(vec3(0.75, 0.88, 1.15), vec3(1.15, 1.0, 0.75), fract(h * 37.0)); g = g * 0.41 + 11.0; }
     float river = smoothstep(0.30, 0.0, abs(y - 0.42 - 0.35 * sin(az * 0.8 + 0.6))) * (0.4 + 0.6 * texture2D(tNoise, vec2(az * 0.16, y * 0.5)).r);
     c += (st * 0.75 + vec3(0.10, 0.12, 0.22) * river) * night * smoothstep(0.02, 0.25, y);
     // the moon stands where the window shows it
@@ -72,6 +72,8 @@ export function syncPainted(a: AirState): void {
   const u = PAINTED_SKY_UNIFORMS, X = Math.max(0.05, a.exposure * EXPOSURE), n = a.night, T = lum(CEL_UNIFORMS.uCelKey.value) * X, k = ((1.12 + 0.12 * Math.min(1, T)) * (1 - 0.42 * n * (1 - 0.4 * n))) / X, t = Math.min(1, Math.max(0, (0.62 - a.sunColor.b / Math.max(1e-3, a.sunColor.r)) / 0.34)), gold = t * t * (3 - 2 * t) * (1 - n);   // a warm lamp makes a golden sky
   const rich = (c: THREE.Color, s: THREE.Color, q: number): void => { const l = lum(s); c.setRGB(Math.max(0, l + (s.r - l) * q), Math.max(0, l + (s.g - l) * q), Math.max(0, l + (s.b - l) * q)).multiplyScalar(k); };
   rich(u.uPkTop.value, a.skyTop, 1.18); rich(u.uPkMid.value, a.skyMid, 1.25); rich(u.uPkLow.value, a.skyLow, 1.1);
+  { // a clear day sky is blue at the top, whatever the level's haze is; skies that are not blue at all (forge, storm) stay what they are
+    const c = u.uPkTop.value, L = lum(c), blue = Math.min(1, Math.max(0, (c.b - c.r) / Math.max(1e-4, c.b) - 0.25) * 2.5) * (1 - n) * (1 - gold) * Math.min(1, Math.max(0, (0.75 - a.clouds) / 0.3)); G.setRGB(0.30, 0.92, 3.1).multiplyScalar(Math.min(L, 0.30 / X)); c.lerp(G, 0.5 * blue); G.setRGB(0.62, 1.03, 1.85).multiplyScalar(lum(u.uPkMid.value) * 0.96); u.uPkMid.value.lerp(G, 0.4 * blue); }
   if (gold > 0) { const m = u.uPkMid.value, w = u.uPkLow.value, L = lum(m); G.setRGB(1.95, 0.92, 0.78).multiplyScalar(L * 1.05); m.lerp(G, 0.78 * gold); G.setRGB(1.75, 0.94, 0.34).multiplyScalar(Math.max(L * 1.3, lum(w))); w.lerp(G, 0.88 * gold); G.setRGB(0.92, 0.98, 1.55).multiplyScalar(lum(u.uPkTop.value) * 1.25); u.uPkTop.value.lerp(G, 0.5 * gold); }
   S.copy(a.sunColor).lerp(W, 0.55 - 0.3 * gold); u.uPkLit.value.copy(S).multiplyScalar(Math.min(1.12, 0.30 + T * 0.62) / X);
   S.copy(a.skyMid).lerp(a.skyTop, 0.18).lerp(a.skyLow, 0.18 + 0.2 * gold); rich(u.uPkShade.value, S, 1.05); u.uPkShade.value.multiplyScalar(0.92);
