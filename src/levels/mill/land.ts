@@ -54,7 +54,7 @@ export const cutX = (z: number): number => -5.4 + (26 - z) * 0.2 + 0.35 * Math.s
 export const CART = { x: -15.6, z: 20.6, rot: 0.35 };
 /** name, x, z, scale, yaw, trunk radius */
 export const TREES: [string, number, number, number, number, number][] = [
-  ['spruce', -28.2, -23.6, 1.0, 0.3, 0.4], ['spruce', -25.4, -24.6, 1.15, 1.9, 0.4], ['spruce', -21.4, -24.7, 0.92, 4.1, 0.4], ['spruce', -28.4, -19.9, 0.8, 2.2, 0.35], ['spruce', 18.6, -24.6, 0.95, 5.2, 0.4], ['spruce', 21.8, -24.9, 1.12, 0.8, 0.4], ['spruce', 28.4, -24.2, 1.0, 3.2, 0.4], ['spruce', 28.6, -19.6, 0.82, 1.2, 0.35],
+  ['spruce', -28.2, -23.6, 1.0, 0.3, 0.4], ['spruce', -25.4, -24.6, 1.15, 1.9, 0.4], ['spruce', -21.4, -24.7, 0.92, 4.1, 0.4], ['spruce', -23.5, -22.7, 0.8, 2.2, 0.35], ['spruce', 18.6, -24.6, 0.95, 5.2, 0.4], ['spruce', 21.8, -24.9, 1.12, 0.8, 0.4], ['spruce', 28.4, -24.2, 1.0, 3.2, 0.4], ['spruce', 28.6, -19.6, 0.82, 1.2, 0.35],
   ['birchClump', -17.8, -23.6, 0.95, 0.4, 0.5], ['birchClump', 15.6, -24.3, 0.85, 2.3, 0.5], ['birch', -27.9, -14.6, 0.85, 3, 0.25], ['birch', 28.2, -13.2, 0.9, 5, 0.25], ['oak', -12.6, -23.0, 0.95, 0.7, 0.45], ['apple', -23.4, 3.3, 0.85, 0.5, 0.25], ['apple', -19.6, 9.9, 0.64, 2.4, 0.22], ['willow', 27.2, 6.6, 0.85, 1.2, 0.4],
 ];
 /** sheaf-poles in the stubble, three ragged rows */
@@ -72,6 +72,9 @@ export const plots: PlotDef[] = [
   // the knoll
   { x: -1.2, z: -8.0, kind: 'std', bonus: 'high' }, { x: 9.2, z: -15.2, kind: 'std', bonus: 'high' }, { x: 11.6, z: -7.0, kind: 'std' }, { x: 19.7, z: -7.2, kind: 'std' }, { x: 17.8, z: -13.8, kind: 'std' },
 ];
+/** road lanterns [x, z, yaw]: asked for roughly, set down 0.4 beyond the verge, arm out over the road */
+export const LANTERNS: [number, number, number][] = ([[0, -21.9, -17.4], [0, -19.8, -11.3], [0, -18.0, 3.2], [1, -14.4, 12.4], [1, -9.9, 18.6], [1, 2.9, 14.8], [1, 7.6, 18.2], [0, 12.6, -0.4], [0, 17.6, -10.4], [0, 8.8, -6.8]] as const).map(([i, x, z]) => {
+  const q = P[i].at(P[i].nearest(x, z).s), k = Math.sign((x - q.x) * -q.tz + (z - q.z) * q.tx) || 1, nx = -q.tz * k, nz = q.tx * k, o = P[i].width / 2 + 0.42; return [q.x + nx * o, q.z + nz * o, Math.atan2(nz, -nx)]; });
 const barricade = (path: number, s: number): PlotDef => { const q = P[path].at(s); return { x: q.x, z: q.z, rot: Math.atan2(q.tx, q.tz), kind: 'path' }; };
 plots.push(barricade(0, 34), barricade(1, 38), barricade(0, P[0].length - 30));
 

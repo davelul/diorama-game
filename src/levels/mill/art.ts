@@ -12,7 +12,7 @@ import { rocks } from '@/kit/rocks';
 import { createStream, createWaterfall, Motes } from '@/render/water';
 import { U } from '@/render/shared';
 import { clamp01, damp, lerp, smooth } from '@/core/math';
-import { BRIDGE, BROOK, CART, LAMP, MILL, PLACES as Q, WATER_Y, bedHalf, brookPath, ground, onBridge } from './land';
+import { BRIDGE, BROOK, CART, LAMP, LANTERNS, MILL, PLACES as Q, WATER_Y, bedHalf, brookPath, ground, onBridge } from './land';
 import { Gale, Swallows, bees, smoke } from './air';
 import { farm } from './farm';
 import { barley, highField, plantFields, scarecrow, stubble, wheat } from './fields';
@@ -45,7 +45,7 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
   if (want('mill')) windmill(b, spin); if (want('kvern')) watermill(b, wheel); if (want('farm')) farm(b); if (want('scare')) scarecrow(b); if (want('yard')) { yard(b); sheep(b); } const swim = want('yard') ? ducks(b) : null, lamp = new MillLamp(b); group.add(lamp.group); off.push(() => lamp.dispose());
   if (want('bridge')) { b.at([BRIDGE.x, BRIDGE.y0, BRIDGE.z], Math.atan2(-BRIDGE.tz, BRIDGE.tx), () => { stoneBridge(b, { len: BRIDGE.half * 2, w: 3.74, rise: BRIDGE.rise, drop: 2.35, parapet: 0.5, color: '#aaa294' }); for (const s of [1, -1]) lantern(b, { at: [s * (BRIDGE.half - 0.05), 0.72, -s * 1.76], kind: 'stone', h: 0.95, light: 1.3 }); }); }
   // lanterns that make the road readable at night
-  for (const [x, z, r] of [[-21.9, -15.9, 0.4], [-19.0, -10.3, -1.2], [-18.2, 1.9, 2.2], [-15.1, 12.9, 2.6], [-3.5, 14.0, 1.6], [8.6, 17.6, 2.9], [12.6, -0.9, 1.2], [18.3, -10.6, -2.4], [9.2, -6.4, 0.9]] as const) b.at([x, ground(x, z), z], r, () => lantern(b, { kind: 'post', h: 1.9, light: 1.25 }));
+  for (const [x, z, r] of LANTERNS) b.at([x, ground(x, z), z], r, () => lantern(b, { kind: 'post', h: 1.9, light: 1.25 }));
   const T0 = performance.now(), built = b.build(); group.add(built.group); built.install(engine);
   // the brake rope: slack until someone leans on it
   const top = built.anchors.brakeTop?.[0], end = built.anchors.brakeEnd?.[0]; if (top && end) { const r = new Batch({ seed: 'rope', ground: null }); r.add(rope(top, end, 0.032, 0.35), 'rope'); r.add(rope([end[0], end[1] + 0.02, end[2]], [end[0], end[1] - 0.32, end[2]], 0.05), 'rope', { color: '#b03a26' }); const q = r.build(); group.add(q.group); off.push(() => q.dispose()); }
@@ -89,9 +89,10 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
     onMech(_i, p) { phase = p; }, onLamp(h, age) { hp = h; if (age < hit) hit = age; },
     dispose() { setBend(7, 0, -999, 0, 0); for (const f of off) f(); built.dispose(); },
     beauty: [
-      { pos: [25.5, 8.2, 24.5], look: [2.2, 7.2, -9], fov: 30, day: 0.61, focus: 34, aperture: 0.35 },
-      { pos: [5.9, 3.0, 13.2], look: [2.7, 4.3, 3], fov: 34, day: 0.49, focus: 5.5, aperture: 0.55 },
+      { pos: [-8.7, 6.8, 27.1], look: [3, 6.5, -9], fov: 30, day: 0.48, focus: 37, aperture: 0.35 },
+      { pos: [5.9, 3.0, 13.2], look: [2.7, 4.3, 3], fov: 34, day: 0.4, focus: 5.5, aperture: 0.55 },
       { pos: [11.2, 1.75, 4.6], look: [18.2, 2.1, 0.5], fov: 37, day: 0.31, focus: 7.6, aperture: 0.35 },
+      { pos: [25.5, 8.2, 24.5], look: [2.2, 7.2, -9], fov: 30, day: 0.45, focus: 34, aperture: 0.35 },
     ],
   };
 };

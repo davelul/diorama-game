@@ -18,7 +18,7 @@ export const HOURS: AtmoKey[] = [
   // the last beam, straight through the sails: the picture on the poster
   atmo(PRESET.golden, 0.62, { sunAz: -133, sunEl: 20, sunColor: '#ffbf80', sunI: 7.8, skyTop: '#3560c4', skyMid: '#8494de', skyLow: '#fbbf9c', skyI: 1.65, bounce: '#7a6462', fog: { color: '#ffdabc', density: 0.0034, y: 0.2, h: 3.6, g: 0.76, rays: 1.0 } as never, night: 0.28, clouds: 0.08, exposure: 1.12, back: { top: '#2c1b12', low: '#6b4428' } }),
   // the lamps win
-  atmo(PRESET.blue, 0.69, { sunAz: -140, sunEl: 14, sunColor: '#f0a8a0', sunI: 2.6, skyTop: '#2f58ba', skyMid: '#7890e2', skyLow: '#dcaab4', skyI: 1.95, exposure: 1.34, bounce: '#545482', night: 0.74 }),
+  atmo(PRESET.blue, 0.69, { sunAz: -140, sunEl: 14, sunColor: '#f0a8a0', sunI: 2.6, skyTop: '#2f58ba', skyMid: '#7890e2', skyLow: '#dcaab4', skyI: 1.95, exposure: 1.34, bounce: '#545482', fog: { density: 0.006, rays: 0.8 } as never, night: 0.74 }),
   // harvest moon, big and a little warm, over the spring
   atmo(PRESET.moonlit, 0.78, { sunAz: 126, sunEl: 32, sunColor: '#d9d0dc', sunI: 2.5, skyTop: '#1b3478', skyMid: '#4264b4', skyLow: '#7c8cc4', skyI: 1.55, exposure: 1.32, bounce: '#44486a', fog: { color: '#b6bede', density: 0.011, y: 0.4, h: 3.2, rays: 1.5 } as never }),
   atmo(PRESET.moonlit, 0.92, { sunAz: 106, sunEl: 38, sunColor: '#b6c8fb', sunI: 2.5, skyTop: '#1b3478', skyMid: '#4466b6', skyLow: '#8494ca', skyI: 1.55, exposure: 1.32, bounce: '#444a6c', fog: { color: '#b6bede', density: 0.013, y: 0.4, h: 2.8, rays: 1.4 } as never }),
