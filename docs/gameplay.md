@@ -219,7 +219,7 @@ So: where a tower stands decides most, and a row of watchtowers no longer does. 
 
 Two figures play with 1.95 ×, between the two rows; that very number has not been run. Bots do not talk to each other, so a team that agrees on who takes which road should do better.
 
-A lost evening gets through 78 % of the waves on average, so most of them leave the early tower and the star on account behind.
+A lost evening gets through 78 % of the waves on average, so most of them leave the early tower and the star on account behind. 62 % of the losses fall to the final boss. In 18 % the Lamp was above 60 % when the last wave began and nobody big was in it: the ember gives 45 seconds' grace there, but the aim of none at all is not met. With four figures it is 61 %, because waves through two gates are large.
 
 ### What the mechanisms are worth
 The same evenings with and without the mechanism, competent bot alone on Infestation, 14 pairs (24 for the aurora, the temple and the aquarium), measured in the second round, with the health of that time. One standard error of the difference is 10 to 15 points, so single rows say little: over all twelve the mechanism is worth about 10 points. A competent player has to want to walk there: the bot looks ahead at who will be standing in the way, and counts what the bow gives up meanwhile.
