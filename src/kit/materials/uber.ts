@@ -112,7 +112,7 @@ void kitSurface(inout vec4 dc){
   }
   // slope → screen-space height derivative, compensating for texture/mesh scale
   float ks = sqrt((dot(wx, wx) + dot(wy, wy))/max(dot(lx, lx) + dot(ly, ly), 1e-12)); kDH = vec2(dot(g, lx), dot(g, ly))*ks*P1.x;
-  float h = rh.y, ao = vKCol.a; vec4 mc = texture(tKitA, vec3(vWPos.xz*0.043 + vWPos.y*vec2(0.031, 0.047), uKitMacro)); mc.rgb = mc.rgb*mc.rgb*1.3; vec4 mc2 = texture(tKitA, vec3((vWPos.xz + vWPos.yy)*0.21 + 0.3, uKitMacro)); mc2.rgb = mc2.rgb*mc2.rgb*1.3;
+  float h = rh.y, ao = vKCol.a; vec4 mc = texture(tKitA, vec3(vWPos.xz*0.043 + vWPos.y*vec2(0.017, -0.019), uKitMacro)); mc.rgb = mc.rgb*mc.rgb*1.3; vec4 mc2 = texture(tKitA, vec3((vWPos.xz + vWPos.y*vec2(0.4, -0.45))*0.21 + 0.3, uKitMacro)); mc2.rgb = mc2.rgb*mc2.rgb*1.3;
   // convex edges from the change of normal over the surface (bevels ≈ 25-60 per unit)
   vec3 nx = dFdx(gn), ny = dFdy(gn); float curv = (dot(nx, wx) + dot(ny, wy))/max(dot(wx, wx) + dot(wy, wy), 1e-9); float edge = smoothstep(5.0, 20.0, curv);
   float wt = P3.x + vKLN.w + edge*P3.y*(0.55 + 0.9*mc2.r) + (mc.g - 0.5)*0.5*min(P3.x*4.0, 1.0); wt = max(wt, 0.0);

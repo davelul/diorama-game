@@ -57,7 +57,8 @@ Typical cost: 200k triangles ≈ 0.5 s to make + 0.3 s merge and AO bake (softwa
 - **Metal, gloss** `brass .polished gold copper .patina steel tin iron .rusty rust` `enamel .worn lacquer ceramic bone coral`
 - **Light** `glow` (bulbs, day dim / night bright) `glow.paper glow.fire glow.always` · `matte`
 
-`setWorldTop('snow' | 'moss' | 'sand' | 'dust' | 'ash' | 'grass', 0..1, color?)` lays it on every upward face in the scene, towers and heroes' plinths included.
+`setWorldTop('snow' | 'moss' | 'sand' | 'dust' | 'ash' | 'grass', 0..1, color?)` lays it on every upward face in the scene, towers and heroes' plinths included. Slopes steeper than about 45° stay mostly bare: give roofs their own `snow: 0..1`.
+**Glass:** `b.add(g, 'matte', { bucket: 'glass', color: '#3d5a3a', data: [0, 1, 0, 190] })` refracts what is behind it. Last number = how strongly the tint absorbs, 0–255; without `data` you get a light tint.
 Own preset: `b.add(g, ['wood.paint', { wear: 0.8, gloss: … }], …)`.
 
 ## Geometry (returns `Geo`, chain `.move .rot .scale .warp .bend .merge .paint .smooth`)

@@ -39,7 +39,7 @@ export interface PartOpts {
   /** which bucket; default 'solid' ('sheet' if the geometry has sway data) */
   bucket?: Variant;
   /** for windows/glass: raw aSurf override */
-  data?: [number, number, number, number];
+  data?: [number, number, number, number]; // glass: [0, 1, 0, density 0..255] (1 = take the tint from color); window: see window()
 }
 export interface BatchOpts {
   seed?: string | number;
@@ -104,6 +104,7 @@ export class Batch {
   /** Add a part. `surface` is a preset name, or [name, overrides] for a derived one (use sparingly: ≤ 200 distinct). */
   add(g: Geo, surface: SurfaceName | (string & {}) | [string, Partial<SurfaceDef>], o: PartOpts = {}): this {
     const variant: Variant = o.bucket ?? (g.sway ? 'sheet' : 'solid'); let bk = this.buckets.get(variant); if (!bk) this.buckets.set(variant, (bk = new Bucket(variant)));
+    if (o.bucket === 'glass' && !o.data) o = { ...o, data: [0, 1, 0, 70] };
     const name = typeof surface === 'string' ? surface : surface[0]; const sid = o.data ? 0 : typeof surface === 'string' ? surfaceId(surface) : surfaceId(...surface); const def = SURFACES[name];
     const m = o.m || o.at || o.rot !== undefined || o.scale !== undefined ? this.cur.clone().multiply(o.m ?? xform(o.at, o.rot, o.scale)) : this.cur; const e = m.elements, R = this.rng;
     _c.set(o.color ?? (typeof surface === 'string' ? undefined : surface[1].color) ?? def?.color ?? '#ffffff'); const j = o.jitter ?? this.jitter, v = 1 + (R.next() * 2 - 1) * j * 1.6, w = (R.next() * 2 - 1) * j * 0.5; const cr = _c.r * v * (1 + w), cg = _c.g * v, cb = _c.b * v * (1 - w);
