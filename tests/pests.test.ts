@@ -10,7 +10,7 @@ import { createEnemies } from '@/view/enemies';
 import type { ViewCtx } from '@/view/types';
 import { runSetup } from './net-util';
 import { ENEMY_IDS, TICK, type EnemyAct, type SimEvent } from '@/sim/types';
-import { pestModel } from '@/view/pests';
+import { buildPestSpecimen, pestModel } from '@/view/pests';
 import { Rig } from '@/view/pests/rig';
 import { PAT } from '@/view/pests/sculpt';
 import { PestView } from '@/view/pests/types';
@@ -42,6 +42,10 @@ describe('pests', () => {
       for (let b = 2; b <= 8; b++) { let f = -9, k = 9, F: number[] = [], K: number[] = []; for (let i = 0; i < P.length / 3; i++) if (B[i * 4] === b && B[i * 4 + 2] === 0 && Math.abs(P[i * 3]) < 0.14 && P[i * 3 + 1] > 0.3 && B[i * 4 + 3] !== PAT.crown) { const z = P[i * 3 + 2]; if (z > f) { f = z; r.pt(b, 0, P[i * 3 + 1], z); F = [r.py, r.pz]; } if (z < k) { k = z; r.pt(b, 0, P[i * 3 + 1], z); K = [r.py, r.pz]; } } lo.push(F); hi.push(K); }
       for (let i = 1; i < lo.length; i++) { const [y0, z0] = lo[i - 1], [y1, z1] = hi[i - 1], len = Math.hypot(y1 - y0, z1 - z0), t = ((lo[i][0] - y0) * (y1 - y0) + (lo[i][1] - z0) * (z1 - z0)) / (len * len); expect(t, `curl ${curl}, plate ${i}`).toBeLessThan(1.02); } // the next one starts before this one ends
     }
+  });
+  test('portraits find the whole animal and its eyes', () => {
+    const d = new THREE.Vector3(0.45, 0.35, 0.82).normalize(), a = new THREE.Vector3(0.88, 0, -0.48).normalize(), b = new THREE.Vector3().crossVectors(d, a);
+    for (const t of ENEMY_IDS) { const g = buildPestSpecimen(t), all = g.userData.frame(d, a, b, 0.16, false), eyes = g.userData.frame(d, a, b, 0.16, true); g.userData.dispose(); for (const f of [all, eyes]) expect([f.x, f.y, f.span].every(Number.isFinite), t).toBe(true); expect(eyes.span, t).toBeGreaterThan(0.1); expect(eyes.span, t).toBeLessThan(all.span * 0.7); expect(Math.hypot(eyes.x - all.x, eyes.y - all.y), t).toBeLessThan(all.span * 0.62); }
   });
   test('table', () => { if (process.env.PEST_TRIS) writeFileSync(process.env.PEST_TRIS, rows.join('\n')); });
 });
