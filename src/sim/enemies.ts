@@ -49,7 +49,7 @@ export function updateMobs(w: World): void {
     m.vx = (e.x - x0) / TICK; m.vz = (e.z - z0) / TICK; e.speed = Math.max(0, m.held || m.block >= 0 || m.mode === 'lamp' ? 0 : Math.min(speed, Math.hypot(m.vx, m.vz) + 0.3)); const walked = Math.hypot(e.x - x0, e.z - z0); e.walk += walked;
     if (mul < 0.45 && walked < 0.02) flags |= EF.STUCK; if (m.roll > 0) flags |= EF.ROLLING; if (m.burrow > 0) flags |= EF.BURROWED; e.flags = flags;
     // altitude
-    const alt = altitude(w, m, out); e.alt += clamp(alt - e.alt, -4.5 * TICK, 4 * TICK); m.y = w.ground(e.x, e.z) + e.alt + m.h * 0.5;
+    const alt = altitude(w, m, out); e.alt += clamp(alt - e.alt, -4.5 * TICK, 4 * TICK); const under = w.ground(e.x, e.z); m.y = (m.air ? Math.max(under, w.def.waterY ?? under) : under) + e.alt + m.h * 0.5;
     if (m.segs) trail(m);
   }
 }

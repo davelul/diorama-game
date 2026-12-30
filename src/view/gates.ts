@@ -15,7 +15,7 @@ import { Signs, type Notice } from './gates-signs';
 
 /** shape: 0 round and curious, 1 slanted and cross, 2 eight in a cluster, 3 beads */
 const EYES: Record<EnemyId, [shape: number, size: number, color: string]> = {
-  silverfish: [3, 0.44, '#c8f0ff'], beetle: [0, 0.5, '#ffc23a'], dustbunny: [0, 0.62, '#ffffff'], dustling: [0, 0.4, '#ffffff'], moth: [0, 0.46, '#c8ffb0'], pillbug: [3, 0.5, '#bfe0ff'], ant: [3, 0.46, '#ff9a5a'], earwig: [1, 0.44, '#ffb040'], larva: [3, 0.5, '#e8ff9a'], woodworm: [3, 0.46, '#ffd08a'],
+  silverfish: [3, 0.44, '#c8f0ff'], beetle: [0, 0.5, '#ffc23a'], dustbunny: [0, 0.62, '#ffffff'], dustling: [0, 0.4, '#ffffff'], moth: [0, 0.62, '#d8ffb0'], pillbug: [3, 0.5, '#bfe0ff'], ant: [3, 0.46, '#ff9a5a'], earwig: [1, 0.44, '#ffb040'], larva: [3, 0.5, '#e8ff9a'], woodworm: [3, 0.46, '#ffd08a'],
   weevil: [0, 0.44, '#b8ff8a'], mold: [0, 0.6, '#8affd0'], hornet: [1, 0.5, '#ffd21e'], stag: [1, 0.7, '#ff6a4a'], spiderling: [2, 0.42, '#e0a0ff'], spider: [2, 1.35, '#ff5a5a'], centipede: [1, 1.05, '#ff7a2a'], mouse: [1, 1.3, '#ff4a4a'], hawkmoth: [0, 1.0, '#ff8a2a'],
 };
 const TINT = Object.fromEntries(Object.entries(EYES).map(([k, v]) => [k, new THREE.Color(v[2])])) as Record<EnemyId, THREE.Color>;
@@ -24,6 +24,10 @@ const DEBRIS: Record<Gate['debris'], Partial<BurstOpts>> = {
   dust: {}, leaves: { kind: 'petal', color: '#9ccf4a', color2: '#e8b43a' }, snow: { kind: 'dust', color: '#ffffff', color2: '#cfe6ff' }, bubbles: { kind: 'splash', color: '#c8fff4' }, feathers: { kind: 'petal', color: '#ffffff', color2: '#e8dcff' }, paper: { kind: 'petal', color: '#fff4dc', color2: '#ffd9a0' }, sparks: { kind: 'spark', color: '#ffb040', color2: '#ff5a1e' }, sand: { color: '#f2cf96', color2: '#dba868' }, spray: { kind: 'splash', color: '#e8fbff' },
 };
 interface Life { g: Gate; list: Notice[]; /** 0…1 how awake */ stir: number; sign: number; signV: number; tilt: number; crumb: number; /** when it was announced, sim time; −1 = at rest */ t0: number; dur: number; n: number; boss: EnemyId | ''; blown: boolean; door: number; doorV: number; last: EnemyId | ''; glow: number; puffT: number }
+
+/** One damped spring, in steps short enough to stay calm on a slow machine too. */
+const at = { x: 0, v: 0 };
+function spring(x: number, v: number, goal: number, k: number, c: number, dt: number): typeof at { const n = Math.max(1, Math.ceil(dt * 90)), h = dt / n; for (let i = 0; i < n; i++) { v += ((goal - x) * k - v * c) * h; x += v * h; } at.x = x; at.v = v; return at; }
 
 export function createGates(ctx: ViewCtx): ViewSystem {
   const set: GateSet = gatesOf(ctx.engine, ctx.def, ctx.art);
@@ -61,11 +65,11 @@ export function createGates(ctx: ViewCtx): ViewSystem {
         // the moment it gives way
         if (l.t0 >= 0 && !l.blown && since >= l.dur - 0.25) { l.blown = true; l.doorV = l.boss ? 16 : 9; puff(l, l.boss ? 2.6 : Math.min(1.8, 0.7 + l.n * 0.06)); if (l.boss || l.n > 7) c.vfx.ring(g.mouth.x + g.out.x, g.mouth.z + g.out.z, l.boss ? 7 : 4, '#fff0cc', 0.6); if (l.boss) { for (const p of g.crumbs) c.vfx.burst({ x: p.x, y: p.y, z: p.z, count: 8, kind: 'splinter', speed: 5, up: 3, size: 1.2 }); c.vfx.addShake(0.5); } else c.vfx.addShake(0.14); }
         if (l.t0 >= 0 && l.blown && !awake && since > l.dur + 2.2) { l.t0 = -1; l.blown = false; l.boss = ''; }
-        // doors: rattle, fly open with a swing, close by themselves
-        const goal = l.blown ? 1 : 0; const hard = goal ? 90 : 14; l.doorV += ((goal - l.door) * hard - l.doorV * (goal ? 9 : 7)) * dt; l.door += l.doorV * dt; if (l.door < 0) { l.door = 0; l.doorV *= -0.2; } if (l.door > 1.12) { l.door = 1.12; l.doorV *= -0.35; } if (!goal && l.door < 0.002 && Math.abs(l.doorV) < 0.02) l.door = l.doorV = 0;
+        // doors: a gap to peek through while they wait, a rattle, then wide open with a swing; they close by themselves
+        const ajar = awake && build ? 0.3 * smooth(0.25, 0.7, l.stir) : 0, goal = l.blown ? 1 : ajar; const D = spring(l.door, l.doorV, goal, l.blown ? 90 : 14, l.blown ? 9 : 7, dt); l.door = D.x; l.doorV = D.v; if (l.door < 0) { l.door = 0; l.doorV *= -0.2; } if (l.door > 1.12) { l.door = 1.12; l.doorV *= -0.35; } if (!goal && l.door < 0.002 && Math.abs(l.doorV) < 0.02) l.door = l.doorV = 0;
         const rattle = opening && !l.blown ? (l.boss ? 0.09 : 0.045) * (0.3 + 0.7 * run) * Math.abs(Math.sin(t * 31) * Math.sin(t * 13.7 + i)) : awake && build && l.stir > 0.8 ? 0.014 * Math.max(0, Math.sin(t * 24)) * smooth(0.93, 1, Math.sin(t * 0.9 + i * 2.2)) : 0; g.open(l.door + rattle, t);
         // the notice hops up for the calm and drops away when they are out
-        const show = build && l.list.length ? 1 : 0; l.signV += ((show - l.sign) * 130 - l.signV * 13) * dt; l.sign = Math.max(0, l.sign + l.signV * dt); if (!show && l.sign < 0.01) l.sign = l.signV = 0; l.tilt = (opening ? 0.05 * Math.sin(t * 27) : 0) + (1 - Math.min(1, l.sign)) * 0.5; signs.pose(i, l.sign, l.tilt);
+        const show = build && l.list.length ? 1 : 0; { const S = spring(l.sign, l.signV, show, 130, 13, dt); l.sign = Math.max(0, S.x); l.signV = S.v; } if (!show && l.sign < 0.01) l.sign = l.signV = 0; l.tilt = (opening ? 0.05 * Math.sin(t * 27) : 0) + (1 - Math.min(1, l.sign)) * 0.5; signs.pose(i, l.sign, l.tilt);
       }
       signs.refresh(); set.update(c.dt, c.engine.time, c.engine.night);
     },

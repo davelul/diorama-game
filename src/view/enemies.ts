@@ -52,7 +52,7 @@ export function createEnemies(ctx: ViewCtx): EnemiesView {
     const rate = (1 - on(EF.FROZEN)) * (1 - 0.6 * v.sleep) * (1 - 0.4 * v.slow) * (1 + 0.25 * v.hurry); v.dt = dt * rate; v.clock += v.dt;
     // ground contact and slope
     const s = Math.sin(v.yaw), q = Math.cos(v.yaw), h = m.half * v.scale, w = h * 0.7, yF = c.y(x + s * h, z + q * h), yB = c.y(x - s * h, z - q * h);
-    if (m.flying || e.alt > 0.05) { const g = (yF + yB) * 0.5; v.alt = v.fresh ? e.alt : damp(v.alt, e.alt, 5, dt); v.y = gateLift(v.gate, v.s, v.fresh ? g + v.alt : damp(v.y, g + v.alt, 7, dt)); v.pitch = damp(v.pitch, 0, 5, dt); v.roll = damp(v.roll, clamp(-v.turn * 0.22, -0.6, 0.6), 5, dt); }
+    if (m.flying || e.alt > 0.05) { const g = Math.max((yF + yB) * 0.5, c.def.waterY ?? -1e3); v.alt = v.fresh ? e.alt : damp(v.alt, e.alt, 5, dt); v.y = gateLift(v.gate, v.s, v.fresh ? g + v.alt : damp(v.y, g + v.alt, 7, dt)); v.pitch = damp(v.pitch, 0, 5, dt); v.roll = damp(v.roll, clamp(-v.turn * 0.22, -0.6, 0.6), 5, dt); }
     else { const yL = c.y(x + q * w, z - s * w), yR = c.y(x - q * w, z + s * w), g = (yF + yB + yL + yR) * 0.25, cy = c.y(x, z); v.alt = 0; v.y = Math.max(g, lerp(g, cy, 0.6)); v.pitch = damp(v.pitch, -Math.atan2(yF - yB, 2 * h), 12 * k, dt); v.roll = damp(v.roll, Math.atan2(yL - yR, 2 * w), 12 * k, dt); }
     v.x = x; v.z = z; sway(v, dt); face(v, dt); v.fresh = false;
   }
@@ -78,7 +78,7 @@ export function createEnemies(ctx: ViewCtx): EnemiesView {
   function puff(x: number, y: number, z: number, r: number, color: string, dur: number, wait: number, seed: number): void { if (puffs.length > 90) return; const p = spare.pop() ?? ({} as Puff); p.x = x; p.y = y; p.z = z; p.r = r; p.c = hex(color); p.t = 0; p.dur = dur; p.wait = wait; p.seed = seed; puffs.push(p); }
 
   function shade(v: PestView, k = 1): void {
-    const m = v.model, s = v.scale; let a = 0.40 * k * (1 - v.burrow) * clamp01(v.age * 3) * gateShown(v.gate, v.s), rx = m.foot[0] * 1.12 * s, rz = m.foot[1] * 1.08 * s, y = v.y; if (m.flying) { y = env.ground(v.x, v.z); const h = Math.max(0, v.y - y); a *= 0.8 / (1 + h * 0.12); rx *= 0.8; rz *= 0.8; } if (a < 0.02) return;
+    const m = v.model, s = v.scale; let a = 0.40 * k * (1 - v.burrow) * clamp01(v.age * 3) * gateShown(v.gate, v.s), rx = m.foot[0] * 1.12 * s, rz = m.foot[1] * 1.08 * s, y = v.y; if (m.flying) { y = Math.max(env.ground(v.x, v.z), ctx.def.waterY ?? -1e3); const h = Math.max(0, v.y - y); a *= 0.8 / (1 + h * 0.12); rx *= 0.8; rz *= 0.8; } if (a < 0.02) return;
     const bl = m.blobs?.(v); if (bl) { for (let i = 4; i < bl.length; i += 8) ground.add(bl[i], bl[i + 1], bl[i + 2], bl[i + 3], rx, rz, 0, a * (v.gate ? gateShown(v.gate, v.s - 0.46 - (i / 4) * 0.4) : 1)); return; }
     ground.add(v.x, y, v.z, v.yaw, rx, rz, m.flying ? 0 : Math.tan(v.pitch), a); if (v.elite > 0.5) { const q = Math.max(rx, rz) * 1.35 + 0.14; ground.add(v.x, y + 0.01, v.z, 0, q, q, 0, -a * 2.2); }
   }
