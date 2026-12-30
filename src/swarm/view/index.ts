@@ -44,12 +44,12 @@ export class SwarmView {
   async warm(state: SwarmState): Promise<void> { this.update(state, 1, 0); const extra: THREE.Object3D[] = []; for (const s of this.systems) extra.push(...(s.warm?.() ?? [])); await this.ctx.engine.warmup({ extra, wet: false }); }
   events(ev: readonly SwarmEvent[]): void { const c = this.ctx, art = c.art as StageArt; for (const e of ev) { this.cam.onEvent(e, c); for (const s of this.systems) s.onEvent?.(e, c); art.onEvent?.(e, c.now); } }
   update(state: SwarmState, alpha: number, dt: number): void {
-    const c = this.ctx, e = c.engine; c.state = state; c.alpha = alpha; c.dt = dt; c.now = state.time - (1 - alpha) / 30;
+    const c = this.ctx, e = c.engine; c.state = state; c.alpha = alpha; c.dt = dt; c.now = state.time - (1 - alpha) / 30; U.uLampImage.value = 0.42; // a lantern right above a brook would lie on it as a white blot
     // the hour: the rules say it, but the last of the night becomes morning in one long breath, whatever the clock stood at
     if (state.phase === 'victory') this.dawn = this.dawn < 0 ? Math.min(state.day, 0.97) : this.dawn + (1 - this.dawn) * (1 - Math.exp(-0.9 * dt)); else this.dawn = -1; e.setDay(this.dayOverride ?? (this.dawn >= 0 ? this.dawn : state.day));
     { const a = e.air; /* what falls on a flat piece of ground, as the picture shows it: 2.4 at sunset, 1.3 under a bright moon, 0.6 in the blackest hour */ c.dark = clamp01((1.7 - a.exposure * (a.sunI * 0.6 * lum(a.sunColor) + a.skyI * 1.05 * lum(a.skyMid))) / 1.1) * e.night; }
     const w = c.art.wetness; U.uWetness.value = typeof w === 'function' ? w(e.day) : w ?? 0; this.cam.update(c, kitOf(c)?.shake ?? 0); this.gloom = this.cam.gloom; if (this.gloom > 0.002) { const a = e.air, g = this.gloom; a.exposure *= 1 - 0.62 * g; a.sat *= 1 - 0.55 * g; a.vignette += 0.35 * g; }
     for (const s of this.systems) s.update(c); this.crowd.finish(); c.art.update?.(dt, e.time + dt, e.day, e.night); e.update(dt);
   }
-  dispose(): void { for (const s of this.systems) s.dispose?.(); disposeArt(this.ctx.engine, this.ctx.art); }
+  dispose(): void { U.uLampImage.value = 1; for (const s of this.systems) s.dispose?.(); disposeArt(this.ctx.engine, this.ctx.art); }
 }

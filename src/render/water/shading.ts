@@ -13,7 +13,7 @@ export const FRAG_PARS = /* glsl */`
 #include <lights_pars_begin>
 uniform mat4 projectionMatrix;
 uniform sampler2D tOpaque, tOpaqueDepth, tLace;
-uniform vec2 uResolution, uCamNearFar; uniform float uNight, uRain;
+uniform vec2 uResolution, uCamNearFar; uniform float uNight, uRain, uLampImage;
 ${CEL_GLSL}
 ${SUN_SHADOW_GLSL}
 /** paint: four tones from the shallows down, the depths where one gives way to the next, x: depth at which the bottom is lost */
@@ -54,8 +54,8 @@ void lamps(vec3 N, vec3 V, float rough, out vec3 spark, out vec3 pool){
 #if NUM_POINT_LIGHTS > 0
   vec3 Nv = (viewMatrix*vec4(N,0.0)).xyz, Vv = normalize(-vV);
   for (int i=0;i<NUM_POINT_LIGHTS;i++){ vec3 l = pointLights[i].position-vV; float d2 = dot(l,l), R = pointLights[i].distance; if (d2 >= R*R) continue; float iv = inversesqrt(max(d2,1e-4)), q = d2/(R*R);
-    vec3 e = pointLights[i].color*((1.0-q*q)*(1.0-q*q)/max(d2,0.35)*RECIPROCAL_PI); pool += e; float h = dot(Nv, normalize(l*iv+Vv)), w = 0.010+0.10*rough; spark += min(e*3.0, vec3(2.5))*smoothstep(1.0-w-0.004, 1.0-w+0.004, h)*step(0.0, dot(Nv,l)); }
-  pool = celBands(pool);
+    vec3 e = pointLights[i].color*((1.0-q*q)*(1.0-q*q)/max(d2,0.35)*RECIPROCAL_PI); pool += e; float h = dot(Nv, normalize(l*iv+Vv)), w = (0.010+0.10*rough)*uLampImage*uLampImage; spark += min(e*3.0, vec3(2.5))*uLampImage*smoothstep(1.0-w-0.004*uLampImage, 1.0-w+0.004*uLampImage, h)*step(0.0, dot(Nv,l)); }
+  pool = celBands(pool); float top = max(pool.r, max(pool.g, pool.b)), lid = 0.25+0.75*uLampImage; if (uLampImage < 1.0 && top > lid) pool *= lid/top;
 #endif
 }
 /** Foam as shapes. l = pattern (r: 0 on the big web's threads .. 1 in the middle of its holes, g: the small web, b: bubbles, a: broad noise), D = how much there is 0..1, w = softness.
@@ -96,7 +96,7 @@ export function setPaint(u: Record<string, THREE.IUniform>, p: Partial<Paint>): 
 export function fluidUniforms(p: Paint, lace: THREE.Texture, extra: Record<string, THREE.IUniform>): Record<string, THREE.IUniform> {
   const u = THREE.UniformsUtils.clone(THREE.UniformsLib.lights) as Record<string, THREE.IUniform>;
   return Object.assign(u, CEL_UNIFORMS, SUN_SHADOW_UNIFORMS, {
-    tOpaque: U.tOpaque, tOpaqueDepth: U.tOpaqueDepth, uResolution: U.uResolution, uCamNearFar: U.uCamNearFar, uRain: U.uRain, uNight: U.uNight,
+    tOpaque: U.tOpaque, tOpaqueDepth: U.tOpaqueDepth, uResolution: U.uResolution, uCamNearFar: U.uCamNearFar, uRain: U.uRain, uNight: U.uNight, uLampImage: U.uLampImage,
     tLace: { value: lace }, uTone: { value: p.tones.map(vec) }, uSteps: { value: new THREE.Vector3(...p.steps) }, uClear: { value: p.clear }, uCrest: { value: vec(p.crest) }, uFoamTint: { value: new THREE.Color(0.97, 0.985, 1.0) },
   }, extra);
 }

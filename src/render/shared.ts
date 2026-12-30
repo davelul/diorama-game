@@ -30,6 +30,7 @@ export const U = {
   uSkyTop: { value: new THREE.Color() }, uSkyMid: { value: new THREE.Color() }, uSkyLow: { value: new THREE.Color() },
   /** falling rain 0..1: ripple rings on puddles and water. The engine derives it from uWetness unless `engine.rain` is set. */
   uRain: { value: 0 },
+  /** how large and bright a lamp's own image lies on water, 1 = full; less where a lantern is carried right above it (NIGHT SWARM) */ uLampImage: { value: 1 },
   uCamPos: { value: new THREE.Vector3() },
   /** prefiltered sky cube, the sky as light. Use SKY_GLSL from render/sky.ts to sample it. */
   tEnv: { value: null as unknown as THREE.Texture },

@@ -40,10 +40,18 @@ export class SwarmCamera {
     const b = c.stage.land.bounds, bx = b.type === 'rect' ? b.hx : b.r, bz = b.type === 'rect' ? b.hz : b.r, yw = this.yaw * DEG, pt = this.pitch * DEG, vh = this.dist * t, hw = vh * asp, hh = vh / Math.sin(pt), cy = Math.abs(Math.cos(yw)), sy = Math.abs(Math.sin(yw)), mx = Math.max(0, bx + 3 - (hw * cy + hh * sy) * 0.72), mz = Math.max(0, bz + 3 - (hh * cy + hw * sy) * 0.72);
     const g = this.peek, look = g.t < g.dur ? smooth(0.1, 0.8, (g.t += dt)) * (1 - smooth(g.dur - 0.9, g.dur, g.t)) : 0; let tx = clamp(x + this.lx, -mx, mx) + clamp((g.x - x) * 0.5, -9, 9) * look, tz = clamp(z + this.lz, -mz, mz) + clamp((g.z - z) * 0.5, -8, 6) * look;
     // … but never so far that the figure leaves its middle part
-    const ox = clamp(tx - x, -hw * 0.62, hw * 0.62), oz = clamp(tz - z, -hh * 0.58, hh * 0.58); tx = x + ox; tz = z + oz; const ty = c.y(clamp(x, -bx, bx), clamp(z, -bz, bz)) + 0.8 + rise * 3;
-    if (this.first) { this.fx.set(tx); this.fz.set(tz); this.fy.set(ty); this.first = false; } this.target.set(this.fx.to(tx, dt), this.fy.to(ty, dt), this.fz.to(tz, dt));
+    this.keep(tx - x, tz - z, 0.62, 0.56, asp); tx = x + this.kx; tz = z + this.kz; const ty = c.y(clamp(x, -bx, bx), clamp(z, -bz, bz)) + 0.8 + rise * 3;
+    if (this.first) { this.fx.set(tx); this.fz.set(tz); this.fy.set(ty); this.first = false; } this.fx.to(tx, dt); this.fz.to(tz, dt);
+    // a dash while the eye looks at something else: it lets go in time (softly, a leap of the figure is no cut)
+    this.keep(this.fx.x - x, this.fz.x - z, 0.72, 0.68, asp); const pull = 1 - Math.exp(-30 * dt); this.fx.x += (x + this.kx - this.fx.x) * pull; this.fz.x += (z + this.kz - this.fz.x) * pull; this.target.set(this.fx.x, this.fy.to(ty, dt), this.fz.x);
     const kick = Math.max(this.jolt, beat); this.jolt = 0; if (kick > 0.03) { this.lr = -this.lr; this.up.push(-0.30 * Math.pow(kick, 1.25)); this.side.push(this.lr * 0.12 * Math.pow(kick, 1.25)); } const u = this.up.step(dt), sd = this.side.step(dt), cp = Math.cos(pt); this.target.x += Math.cos(yw) * sd; this.target.z -= Math.sin(yw) * sd; this.target.y += u;
     const T = this.target; cam.position.set(T.x + Math.sin(yw) * cp * this.dist, T.y + Math.sin(pt) * this.dist, T.z + Math.cos(yw) * cp * this.dist); cam.lookAt(T); if (cam.fov !== FOV) { cam.fov = FOV; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); e.focus.set(x, c.y(x, z) + 0.8, z); this.see(c);
+  }
+  private kx = 0; private kz = 0;
+  /** the way from the figure to the middle of the picture (dx, dz), cut so that the figure stands within `ax` of the half width and `ay` of the half height; the answer in kx, kz */
+  private keep(dx: number, dz: number, ax: number, ay: number, asp: number): void {
+    const yw = this.yaw * DEG, pt = this.pitch * DEG, sn = Math.sin(yw), cs = Math.cos(yw), t = Math.tan(FOV * DEG / 2), sp = Math.sin(pt), cp = Math.cos(pt), D = this.dist;
+    const near = clamp(-(dx * sn + dz * cs), -D * ay * t / (sp - ay * t * cp), D * ay * t / (sp + ay * t * cp)), w = (D - near * cp) * t * asp * ax, side = clamp(dx * cs - dz * sn, -w, w); this.kx = side * cs - near * sn; this.kz = -side * sn - near * cs;
   }
   /** the ground the picture shows, as a box along the axes: the four corners of the view cast down */
   private see(c: SwarmCtx): void {
