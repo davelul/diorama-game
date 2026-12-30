@@ -15,9 +15,9 @@ export function boulder(r: number, seed: number | string, o: { flat?: number; lo
   g.smooth(34).remap('x'); if (o.wet !== undefined) { const w = o.wet; g.paint((x, y, z) => { const n = 0.12 * fbm2(x * 2.1 + s, z * 2.1, 2), k = 1 - smooth(w - 0.02, w + 0.3, y + n), m = Math.exp(-(((y + n - w - 0.02) / 0.13) ** 2)); return [1 - 0.44 * k - 0.04 * m, 1 - 0.36 * k + 0.10 * m, 1 - 0.40 * k - 0.16 * m]; }); } return g;
 }
 /** One tuft of bladder wrack: leathery ribbons that hang off the rock and stir. Grows down along −Y, away from the rock along +Z. */
-export function wrack(b: Batch, len = 0.5): void {
+export function wrack(b: Batch, len = 0.5, colors = ['#b08a2e', '#8f8a34', '#c89a34', '#6f8038']): void {
   const R = b.rng; for (let i = 0; i < 4; i++) { const a = R.range(-0.7, 0.7), l = len * R.range(0.6, 1.15), w = R.range(0.08, 0.12), x0 = R.range(-0.13, 0.13), tw = R.range(-1.2, 1.2), out = R.range(0.06, 0.2);
-    b.add(sheet(1, 5, (u, v) => { const q = (u - 0.5) * w * (1.25 - 0.7 * Math.abs(v - 0.55) * 1.6), c = Math.cos(tw * v), s = Math.sin(tw * v); return [x0 + a * l * v * 0.8 + q * c, 0.03 - l * v * 0.85, 0.02 + out * Math.sin(v * 2.4) + q * s]; }, { sway: (_u, v) => [0.05, 0, 0.05, v * 0.7] }), 'matte', { color: R.pick(['#b08a2e', '#8f8a34', '#c89a34', '#6f8038']), jitter: 0.04, bucket: 'sheet' }); }
+    b.add(sheet(1, 5, (u, v) => { const q = (u - 0.5) * w * (1.25 - 0.7 * Math.abs(v - 0.55) * 1.6), c = Math.cos(tw * v), s = Math.sin(tw * v); return [x0 + a * l * v * 0.8 + q * c, 0.03 - l * v * 0.85, 0.02 + out * Math.sin(v * 2.4) + q * s]; }, { sway: (_u, v) => [0.05, 0, 0.05, v * 0.7] }), 'matte', { color: R.pick(colors), jitter: 0.04, bucket: 'sheet' }); }
 }
 /** wrack around a boulder's tideline. at = the boulder's place, g = its geometry, wet = local tideline */
 export function skirt(g: Geo, m: THREE.Matrix4, wet: number, n: number, R: Rng, out: THREE.Matrix4[]): void {

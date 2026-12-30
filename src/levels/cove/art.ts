@@ -23,7 +23,7 @@ import { gates as makeGates } from './gates';
 function layGround(engine: Parameters<ArtBuilder>[0]['engine'], def: Parameters<ArtBuilder>[0]['def']): Terrain {
   const sand: Mask = (x, z) => sandy(x, z), rocky: Mask = (x, z) => 1 - sandy(x, z);
   // Few, large, quiet shapes: turf, one rock spine, sand. Everything lively (heather, shells, stones) sits at the borders between them.
-  const spine: Mask = m.all(m.patches(0.085, 0.17, 0.045, 8), m.above(1.2)), holm = m.disc(HOLM.x, HOLM.z, 3.1, 0.3);
+  const spine: Mask = m.all(m.patches(0.085, 0.10, 0.03, 8), m.above(1.2)), holm = m.disc(HOLM.x, HOLM.z, 3.1, 0.3);
   // The road is packed shell sand: a dry, matt wetSand (fine grain, a few fragments, no clouds) with two faint ruts; all irregularity is in its edge.
   return buildTerrain(engine, def, { ground, layers: [
     { tex: 'grass', tint: '#c6dcae' },
