@@ -1,7 +1,7 @@
 /** The inhabited part: harbour office for ships that never touch water, a shepherd who counts for a living, the post, and a bench with a view of the weather. */
 import { Batch, barrel, beam, bench, box, bunting, cyl, crate, flag, house, lantern, laundry, lathe, plank, ring, rope, sack, sheet, tube, type V2, type V3 } from './kit';
 import { lerp } from '@/core/math';
-import { DECKS, ISLETS, PLACES, deckY, ground } from './land';
+import { DECKS, ISLETS, PLACES, POND_Y, deckY, ground } from './land';
 import { sheepOne } from './life';
 import type { Signs } from './signs';
 
@@ -41,4 +41,8 @@ export function dock(b: Batch, S: Signs): void {
   bunting(b, [1.0, ground(1.0, -18.2) + 3.6, -18.4], [7.3, ground(6.9, -18.8) + 2.75, -18.7], { kind: 'flags', sag: 0.75, colors: ['#f0745a', '#f7ecd8', '#8fbcd8', '#e9b48f'] });
   // the astronomer's washing dries fastest where nobody can take it in
   laundry(b, [7.15, ground(6.9, -18.8) + 1.75, -18.75], [11.95, 6.15, -20.55], { colors: ['#f7ecd8', '#8fbcd8', '#f0745a', '#f7ecd8', '#2f4f86'] });
+  // a paper boat on the pond, on a short string. It has seen the edge and is not worried
+  { const x = 22.5, z = 9.5; b.add(cyl(0.02, 0.025, 0.42, 6), 'wood', { at: [21.0, POND_Y + 0.08, 9.3] });
+    b.node('boat', [x, POND_Y + 0.015, z], 0, (q) => { const L = 0.36, W = 0.15, H = 0.15, f = (p: V3[]): void => { q.add(sheet(1, 1, (u, v): V3 => { const a = [0, 1, 2].map((k) => lerp(p[0][k], p[1][k], u)), c = [0, 1, 2].map((k) => lerp(p[3][k], p[2][k], u)); return [0, 1, 2].map((k) => lerp(a[k], c[k], v)) as V3; }, { thick: 0.006 }), 'paper', { color: '#f7f0e2' }); };
+      for (const s of [-1, 1]) { f([[-L, H, 0], [L, H, 0], [L * 0.55, -0.02, s * 0.02], [-L * 0.55, -0.02, s * 0.02]]); f([[-L, H, 0], [0, H * 0.72, s * W], [L * 0.5, -0.02, s * 0.03], [-L * 0.5, -0.02, s * 0.03]]); f([[0, H * 0.72, s * W], [L, H, 0], [L * 0.5, -0.02, s * 0.03], [-L * 0.2, -0.02, s * 0.03]]); f([[-0.17, 0.05, s * 0.05], [0.17, 0.05, s * 0.05], [0.0, 0.33, 0], [0.0, 0.33, 0]]); } q.add(rope([-L, H, 0], [-1.55, 0.27, 0], 0.008, 0.04), 'rope'); }, (o, t) => { const a = 1.4 + 0.5 * Math.sin(t * 0.23) + 0.12 * Math.sin(t * 0.9); o.position.set(21.0 + Math.sin(a) * 1.55, POND_Y + 0.015 + 0.012 * Math.sin(t * 1.7), 9.3 + Math.cos(a) * 1.55); o.rotation.y = a - Math.PI / 2; o.rotation.z = 0.02 * Math.sin(t * 1.3); o.rotation.x = 0.06 * Math.sin(t * 1.05 + 1); }); }
 }
