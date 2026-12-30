@@ -50,7 +50,7 @@ function sett(g: Geo, c: P2[], top: number, col: V3, dome = 0.24, inset = INSET,
 const lin = (r: number, g: number, b: number): V3 => [r, g, b];
 // stone families, as multipliers on the granite surface
 const STREET = [lin(2.05, 2.0, 1.9), lin(1.94, 1.92, 1.88), lin(2.12, 2.04, 1.9)];
-const YARD = [lin(1.08, 0.66, 0.54), lin(0.96, 0.62, 0.54), lin(1.16, 0.74, 0.58), lin(0.9, 0.64, 0.6)];
+const YARD = [lin(1.2, 0.66, 0.46), lin(1.06, 0.62, 0.47), lin(1.28, 0.75, 0.5), lin(0.98, 0.63, 0.52)];
 const SLAB = [lin(1.66, 1.58, 1.46), lin(1.54, 1.5, 1.42), lin(1.74, 1.62, 1.46)];
 const BAND = [lin(0.66, 0.7, 0.82), lin(0.74, 0.77, 0.86)];
 

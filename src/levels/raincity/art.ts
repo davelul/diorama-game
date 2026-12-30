@@ -20,6 +20,7 @@ import { street } from './street';
 import { Tram } from './tram';
 import { litter, trees } from './green';
 import { life } from './life';
+import { under } from './under';
 import { drips, vapour, type Puff } from './fx';
 import { DAYLIGHT, rain, wetness } from './light';
 
@@ -37,7 +38,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
   const paving = pave(); lap('paving'); await tick();
   const b = new Batch({ seed: 'raincity', ground, jitter: 0.05 }), floor = new Batch({ seed: 'floor', ground: null, jitter: 0, ao: 0, castShadow: false }), road = new Batch({ seed: 'road', ground: null, jitter: 0, ao: 0, castShadow: false }), panes = new Panes(glow, proxy);
   road.add(paving.streets, 'granite', { color: '#8f8c8a', aligned: true }); floor.add(paving.stones, 'granite', { color: '#8f8c8a', aligned: true }); floor.add(paving.kerbs, 'granite', { color: '#8f8c8a', aligned: true }); floor.add(paving.bed, 'asphalt', { color: '#5a5a5c', aligned: true }); floor.add(paving.rails, 'steel', { color: '#8d9298', aligned: true });
-  town(b, panes); lap('town'); await tick(); tower(b, panes, signs, glow); hands(b); corner(b, panes, signs, glow); lap('corner'); await tick(); canal(b, panes, signs, glow); afloat(b); street(b, panes, signs, glow); litter(b, glow); life(b, signs); lap('street'); await tick();
+  town(b, panes); lap('town'); await tick(); tower(b, panes, signs, glow); hands(b); corner(b, panes, signs, glow); lap('corner'); await tick(); canal(b, panes, signs, glow); afloat(b); street(b, panes, signs, glow); litter(b, glow); life(b, signs); under(b, panes); lap('street'); await tick();
   for (const h of HOUSES) { const f = Math.abs(Math.sin(h.rot)) > 0.5, y = pavement(h.x, h.z); proxy.box(h.x, y + h.h / 2, h.z, (f ? h.d : h.w) / 2 - (f ? 0.2 : 0), h.h / 2, (f ? h.w : h.d) / 2 - (f ? 0 : 0.2), '#4a4240'); } for (const g of glow) if (g.halo && !g.n) { const k = g.halo < 0.6 ? 0.4 : 1; proxy.box(g.x, g.y, g.z, 0.13 * k, 0.2 * k, 0.13 * k, g.color, 9); }
   // --- light
   const volume = new LightVolume(glow); lap('light'); await tick(); const mirror = new Mirror(engine); mirror.scene.add(proxy.mesh(mirror.material));
@@ -69,6 +70,6 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
     },
     onLamp(h, age) { dial.lamp(h, age); },
     dispose() { water.dispose(); mirror.dispose(); volume.dispose(); built.dispose(); fl.dispose(); rd.dispose(); tram.dispose(); },
-    beauty: [{ pos: [-14, 17, 46], look: [1, 2, -4], fov: 30, day: 0.62, aperture: 0.8 }, { pos: [-1.5, 1.6, 14], look: [-6, 3.2, -16], fov: 38, day: 0.7, aperture: 1.2 }, { pos: [-9, 3.2, 10], look: [-17, 1.6, -4], fov: 30, day: 0.45, aperture: 1.2 }],
+    beauty: [{ pos: [-17, 10.5, 33], look: [1.5, 3.2, -5], fov: 32, day: 0.66, aperture: 0.6 }, { pos: [0.2, 1.15, 11.4], look: [7.6, 1.9, 4.4], fov: 34, day: 0.7, aperture: 1.3 }, { pos: [-5.4, 1.0, 11.2], look: [-9.6, -0.7, 6.4], fov: 32, day: 0.68, aperture: 1.2 }],
   };
 };

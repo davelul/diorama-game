@@ -7,14 +7,14 @@ import { patchMaterial } from '@/render/patch';
 import type { Batch } from '@/kit';
 import type { Glow, Proxy } from './glow';
 
-/** painted scenes, 4 × 4 in the atlas. From `cat` on they stand on the sill, close to the glass. */
-export const SCENE = { none: 0, reader: 1, violin: 2, dinner: 3, books: 4, easel: 5, piano: 6, leak: 7, scope: 8, wave: 9, cat: 10, plants: 11, cage: 12, bowl: 13, granny: 14, pots: 15 } as const;
+/** painted scenes, 4 × 5 in the atlas. `cat` to `pots` stand on the sill, close to the glass; the last two live under the street. */
+export const SCENE = { none: 0, reader: 1, violin: 2, dinner: 3, books: 4, easel: 5, piano: 6, leak: 7, scope: 8, wave: 9, cat: 10, plants: 11, cage: 12, bowl: 13, granny: 14, pots: 15, rat: 16, mole: 17 } as const;
 export type SceneName = keyof typeof SCENE;
 const SILL = 10;
 export interface PaneOpts { w: number; h: number; arch?: boolean; round?: boolean; scene?: SceneName; /** wallpaper and lamplight */ tint?: string; lit?: number; curtain?: string | null; /** how far the curtains are drawn apart, 0..1 */ open?: number; /** no contribution to the light in the street */ dark?: boolean }
 
 function atlas(): THREE.CanvasTexture {
-  const C = 512, cv = document.createElement('canvas'); cv.width = cv.height = C * 4; const g = cv.getContext('2d')!; const K = '#1b1410', M = '#4a3022', L = '#8a5a34';
+  const C = 512, cv = document.createElement('canvas'); cv.width = C * 4; cv.height = C * 5; const g = cv.getContext('2d')!; const K = '#1b1410', M = '#4a3022', L = '#8a5a34';
   const cell = (k: number, fn: () => void): void => { g.save(); g.translate((k % 4) * C, Math.floor(k / 4) * C); g.beginPath(); g.rect(4, 4, C - 8, C - 8); g.clip(); g.lineCap = g.lineJoin = 'round'; fn(); g.restore(); };
   const el = (x: number, y: number, rx: number, ry: number, c: string, r = 0): void => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, r, 0, 7); g.fill(); };
   const ln = (w: number, c: string, ...p: number[]): void => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
@@ -37,13 +37,17 @@ function atlas(): THREE.CanvasTexture {
   cell(13, () => { g.fillStyle = 'rgba(120,190,200,.75)'; g.beginPath(); g.ellipse(256, 370, 120, 108, 0, 0, 7); g.fill(); el(256, 278, 82, 14, 'rgba(230,250,250,.8)'); el(240, 380, 34, 19, '#ee7a26'); poly('#ee7a26', 208, 380, 176, 360, 178, 402); el(256, 376, 4, 4, K); curve('#3f7a46', 9, 310, 460, 330, 410, 308, 360, 300, 330, 316, 310); });
   cell(14, () => { person(256, 190, 1.3, '#5a4a72', '#e8e4dc', '#d9a27c'); el(256, 140, 22, 18, '#e8e4dc'); el(238, 194, 13, 12, 'rgba(255,255,245,.7)'); el(276, 194, 13, 12, 'rgba(255,255,245,.7)'); poly('#f5efe2', 300, 330, 352, 330, 344, 376, 308, 376); ln(8, '#f5efe2', 352, 340, 366, 350, 350, 362); curve('rgba(255,250,240,.6)', 7, 326, 318, 312, 292, 330, 270, 346, 250, 330, 230); el(300, 350, 14, 16, '#d9a27c'); });
   cell(15, () => { ln(10, K, 30, 90, 482, 90); for (const [x, r, c] of [[100, 40, '#b8693a'], [200, 30, '#c98a4a'], [290, 46, '#8f9498'], [400, 36, '#b8693a']] as [number, number, string][]) { ln(8, K, x, 92, x, 150); el(x, 150 + r, r, r, c); el(x, 150 + r, r * 0.72, r * 0.72, 'rgba(0,0,0,.25)'); } for (let i = 0; i < 6; i++) el(70 + i * 74, 440, 24, 32, ['#c0452f', '#e0b34a', '#6b8a3a', '#d8d0b8', '#7a4a6a', '#3f6a7a'][i]); g.fillStyle = K; g.fillRect(30, 470, 452, 14); });
+  // the parlour in the sewer: a rat, a good chair, yesterday's paper, a boot for a grandfather clock
+  cell(16, () => { const F = '#6b5c58', q = g.createRadialGradient(400, 190, 0, 400, 190, 190); q.addColorStop(0, 'rgba(255,236,170,.95)'); q.addColorStop(1, 'rgba(255,200,110,0)'); g.fillStyle = q; g.fillRect(210, 0, 302, 400); ln(9, L, 340, 330, 340, 480); ln(9, L, 460, 330, 460, 480); poly('#7a4f2e', 320, 316, 480, 316, 480, 336, 320, 336); g.fillStyle = '#f2e6c4'; g.fillRect(388, 236, 24, 80); el(400, 210, 9, 22, '#fff3b8'); el(446, 306, 20, 11, '#dfe6e6'); g.fillStyle = '#7d2f38'; g.beginPath(); g.roundRect(70, 190, 210, 290, 54); g.fill(); el(74, 390, 34, 50, '#8f3a44'); el(284, 390, 34, 50, '#8f3a44'); el(180, 350, 62, 86, '#3f5a50'); el(188, 232, 40, 36, F); poly(F, 214, 214, 268, 246, 214, 262); el(268, 245, 7, 6, '#2a1c1a'); el(160, 196, 24, 26, '#8a746c'); el(160, 196, 14, 16, '#c99a8c'); el(206, 226, 5, 6, K); ln(3, K, 240, 250, 282, 262); ln(3, K, 240, 250, 284, 240); poly('#efe4c6', 200, 300, 262, 318, 330, 296, 334, 372, 264, 396, 198, 376); ln(4, L, 262, 318, 264, 396); for (let i = 0; i < 4; i++) { ln(4, '#8a7a62', 210, 322 + i * 14, 252, 332 + i * 14); ln(4, '#8a7a62', 274, 332 + i * 14, 324, 318 + i * 14); } curve('#b98a80', 11, 100, 470, 40, 500, 36, 440, 40, 410, 60, 400); });
+  // further down: a mole with a lamp on his hat and a map he does not trust
+  cell(17, () => { const F = '#2c2830'; const q = g.createRadialGradient(330, 150, 0, 330, 150, 260); q.addColorStop(0, 'rgba(255,240,190,.9)'); q.addColorStop(1, 'rgba(255,210,130,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(250, 170); g.lineTo(512, 40); g.lineTo(512, 380); g.closePath(); g.fill(); el(190, 350, 92, 130, F); el(196, 224, 62, 58, F); poly('#d79a94', 244, 222, 306, 240, 244, 256); el(304, 240, 10, 9, '#b8706c'); el(216, 212, 5, 5, '#d8d0c8'); g.fillStyle = '#c8902c'; g.beginPath(); g.ellipse(190, 186, 72, 48, 0, Math.PI, 0); g.fill(); g.fillRect(112, 184, 160, 13); el(248, 166, 17, 17, '#fff3c4'); poly('#e8dab4', 250, 330, 392, 300, 404, 392, 262, 420); ln(5, '#a4532f', 270, 398, 300, 360, 340, 372, 388, 322); ln(6, '#a4532f', 372, 316, 398, 340); ln(6, '#a4532f', 398, 316, 372, 340); el(258, 372, 26, 20, '#d79a94'); ln(12, L, 90, 480, 60, 190); curve('#8d98a0', 15, 16, 230, 60, 160, 128, 212); });
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.flipY = false; return t;
 }
 
 const FRAG_PARS = /* glsl */`
 uniform sampler2D tRooms; uniform float uRoomGain; varying vec2 vRUv; varying vec4 vRDim; varying vec4 vRTint; varying vec4 vRCurt; varying vec3 vRay;
 float rh(float x){ return fract(sin(x*127.1)*43758.5453); }
-vec4 rcCell(float c, vec2 q, float lod){ if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return vec4(0.0); q = clamp(q, 0.02, 0.98); vec4 s = textureLod(tRooms, (vec2(mod(c, 4.0), floor(c/4.0)) + vec2(q.x, 1.0 - q.y))*0.25, lod); s.rgb /= max(s.a, 0.02); return s; }
+vec4 rcCell(float c, vec2 q, float lod){ if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return vec4(0.0); q = clamp(q, 0.02, 0.98); vec4 s = textureLod(tRooms, (vec2(mod(c, 4.0), floor(c/4.0)) + vec2(q.x, 1.0 - q.y))*vec2(0.25, 0.2), lod); s.rgb /= max(s.a, 0.02); return s; }
 vec3 rcRoom(out float on){
   float w = vRDim.x, h = vRDim.y, seed = vRDim.z, cell = floor(vRDim.w + 0.5); vec3 rd = normalize(vRay); rd.z = max(rd.z, 0.05); vec2 p = vRUv; vec3 tint = vRTint.rgb;
   float th = 0.04 + 0.5*rh(seed), slot = floor(uTime/47.0 + rh(seed + 3.0)*9.0), asleep = step(0.93, rh(seed*1.7 + slot)); on = smoothstep(th, th + 0.05, uNight)*(1.0 - 0.94*asleep*step(0.95, uNight));
@@ -54,7 +58,7 @@ vec3 rcRoom(out float on){
   vec3 c = tint*paper*face*(0.22 + 1.25/(1.0 + 2.2*dl*dl)); if (tt.z <= t + 1e-4) { vec2 f = abs(q.xy - vec2((rh(seed + 7.0) - 0.5)*w, h*0.62)) - vec2(0.2, 0.16); if (max(f.x, f.y) < 0.0) c *= max(f.x, f.y) > -0.035 ? 0.35 : 0.6; }
   float S = max(w, h)*1.25, lod = log2(max(length(fwidth(p))*512.0/S, 1.0));
   { vec3 b = ro + rd*(0.9/rd.z); vec2 d2 = b.xy - vec2(lamp.x, h - 0.05); float bulb = exp(-dot(d2, d2)*90.0); c += vec3(1.0, 0.86, 0.6)*bulb*2.2; }
-  if (cell > 0.5) { float z = cell > 9.5 ? 0.1 : 0.5; vec2 m = p + rd.xy*(z/rd.z); vec4 s = rcCell(cell, vec2(m.x/S + 0.5, m.y/S + 0.07), lod); c = mix(c, s.rgb*tint*(cell > 9.5 ? 0.75 : 1.05), s.a); }
+  if (cell > 0.5) { float sill = step(9.5, cell)*step(cell, 15.5), z = mix(0.5, 0.1, sill); vec2 m = p + rd.xy*(z/rd.z); vec4 s = rcCell(cell, vec2(m.x/S + 0.5, m.y/S + 0.07), lod); c = mix(c, s.rgb*tint*mix(1.05, 0.75, sill), s.a); }
   // drapes, sometimes a café curtain
   if (vRCurt.a < 1.4) { vec2 m = p + rd.xy*(0.055/rd.z); float yy = m.y/h; float edge = vRCurt.a*w*0.5*(0.82 + 0.3*(1.0 - yy)*(1.0 - yy)) - 0.02*sin(m.y*9.0 + seed); float half_ = rh(seed + 11.0); float cov = smoothstep(edge - 0.012, edge + 0.012, abs(m.x)); if (half_ > 0.75) cov = max(cov, smoothstep(0.47, 0.45, yy)*0.85); if (half_ < 0.25) cov = max(cov, smoothstep(0.8, 0.82, yy + 0.02*sin(m.x*40.0)));
     float fold = 0.55 + 0.45*sin(m.x*46.0 + sin(m.y*3.0 + seed)*1.3); vec3 cc = vRCurt.rgb*(tint*0.85 + 0.12)*(0.32 + 0.5*fold)*(0.75 + 0.4*yy); c = mix(c, cc, cov); }
@@ -76,7 +80,7 @@ export class Panes {
   build(): THREE.Mesh {
     const g = new THREE.BufferGeometry(); const A = (n: string, a: number[], s: number): void => { g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); }; A('position', this.p, 3); A('normal', this.n, 3); A('aRUv', this.uv, 2); A('aRDim', this.d, 4); A('aRTint', this.t, 4); A('aRCurt', this.c, 4); g.setIndex(this.i);
     const m = new THREE.MeshStandardMaterial({ color: '#04060a', roughness: 0.09, metalness: 0 });
-    patchMaterial(m, { key: 'rc-rooms2', uniforms: { tRooms: { value: atlas() }, uRoomGain: { value: 2.6 } }, vertexPars: `attribute vec2 aRUv; attribute vec4 aRDim, aRTint, aRCurt; varying vec2 vRUv; varying vec4 vRDim, vRTint, vRCurt; varying vec3 vRay;`,
+    patchMaterial(m, { key: 'rc-rooms3', uniforms: { tRooms: { value: atlas() }, uRoomGain: { value: 2.6 } }, vertexPars: `attribute vec2 aRUv; attribute vec4 aRDim, aRTint, aRCurt; varying vec2 vRUv; varying vec4 vRDim, vRTint, vRCurt; varying vec3 vRay;`,
       vertexPos: `vRUv = aRUv; vRDim = aRDim; vRTint = aRTint; vRCurt = aRCurt; vec3 rw = (modelMatrix*vec4(position, 1.0)).xyz - cameraPosition; vec3 rx = normalize(cross(vec3(0.0, 1.0, 0.0), normal)); vRay = vec3(dot(rw, rx), rw.y, -dot(rw, normal));`,
       fragPars: FRAG_PARS, fragRough: `{ vec2 dq = vRUv*26.0; vec2 di = floor(dq); float dr = fract(sin(dot(di, vec2(12.9898, 78.233)) + vRDim.z)*43758.5453); float dd = length(fract(dq) - 0.5 - 0.25*vec2(sin(dr*40.0), cos(dr*31.0))); roughnessFactor = mix(roughnessFactor, 0.3, smoothstep(0.32, 0.2, dd)*step(0.62, dr)*uWetness); }`,
       fragEmissive: `float on_; vec3 rm_ = rcRoom(on_); totalEmissiveRadiance += rm_*(on_*uRoomGain*mix(0.75, 1.0, uNight) + (1.0 - on_)*0.05*dot(uSkyMid + uSunColor*0.05, vec3(0.33)));` });
