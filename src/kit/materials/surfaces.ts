@@ -106,7 +106,7 @@ const DEFS = {
   'sand': { tex: 'ripple', color: '#e2c89c', ink: 0.1, edge: 0.4 },
   'dirt': { tex: 'earth', color: '#92714f', ink: 0.15, edge: 0.4 },
   'grass': { tex: 'turf', color: '#86a050', ink: 0, edge: 0.3 },
-  'moss': { tex: 'turf', color: '#8aa04c', tile: 0.6, ink: 0, edge: 0.4 },
+  'moss': { tex: 'turf', color: '#7b9450', tile: 0.6, ink: 0, edge: 0.4 },
   'snow': { tex: 'calm', color: '#f6faff', tone: 0.6, ink: 0.15, macro: 0.35, edge: 0.3, translucent: 0.1 },
   'ice': { tex: 'ice', color: '#a9d8ea', core: '#ffffff', rough: 0.2, ink: 0.3 },
   // ---- cloth & craft
@@ -159,7 +159,7 @@ export interface TopDef {
 }
 export const TOPS: Record<Exclude<TopKind, 'none'>, TopDef> = {
   snow: { tex: 'calm', color: '#f6faff', tile: 1, tone: 0.5, lo: 0.5, hi: 0.72, drip: 0.11, shade: 0.3 },
-  moss: { tex: 'turf', color: '#94ac46', tile: 0.7, tone: 0.8, lo: 0.62, hi: 0.95, drip: 0.08, shade: 1.6 },
+  moss: { tex: 'turf', color: '#7f9a52', tile: 0.7, tone: 0.8, lo: 0.62, hi: 0.95, drip: 0.08, shade: 1.6 },
   sand: { tex: 'ripple', color: '#e2c89c', tile: 1, tone: 0.8, lo: 0.7, hi: 0.9, drip: 0.03, shade: 1 },
   dust: { tex: 'calm', color: '#c4b8a4', tile: 1, tone: 0.8, lo: 0.8, hi: 1.05, drip: 0, shade: 1.4 },
   ash: { tex: 'earth', color: '#575259', tile: 1, tone: 0.7, lo: 0.76, hi: 1.0, drip: 0.03, shade: 1.4 },
