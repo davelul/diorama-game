@@ -202,7 +202,7 @@ export function bonfire(c: Core, x: number, z: number, r: number): void {
   c.puff(P.flame, 5, x, y + 0.1, z, 0.9, 2.6, 0.5, 3.6, null, null, 0, 1.25); c.wheel(P.soot, 8, x, z, r * 0.45, 0.8, r * 0.6, 2.4, 0.4, 1.9, null, null, 0.18); c.puff(P.ember, 26, x, y + 0.4, z, r * 0.95, 4.2, 1, 1.15); c.puff(P.spark, 16, x, y + 0.5, z, r * 1.5, 6.5, 0.4, 1.2);
 }
 export function frostPulse(c: Core, x: number, z: number, r: number): void {
-  const y = c.y(x, z); c.decals.add(D.FROSTRING, x, z, r, col('#bfe2ff'), 0.9, { alpha: 0.92 }); c.decals.add(D.RING, x, z, r * 1.06, col('#bfe6ff'), 0.45, { p: 1 }); c.wheel(P.mist, 4 + r, x, z, 0.8, 0.2, r * 2.1, 0.2, 0.5, 0.95 + r * 0.05); c.wheel(P.rime, 5 + r * 1.3, x, z, 0.8, 0.5, r * 1.6, 1.5, 1.2, 1.15); c.puff(P.rime, 3, x, y + 2.4, z, 1.6, 1.6, 0.6, 1.3); c.flash(x, y + 1.6, z, '#a9d2ff', 5, r + 2, 0.35);
+  const y = c.y(x, z); c.decals.add(D.FROSTRING, x, z, r, col('#bfe2ff'), 0.75, { alpha: 0.92 }); c.decals.add(D.RING, x, z, r * 1.06, col('#bfe6ff'), 0.45, { p: 1 }); c.wheel(P.mist, 4 + r, x, z, 0.8, 0.2, r * 2.1, 0.2, 0.5, 0.95 + r * 0.05); c.wheel(P.rime, 5 + r * 1.3, x, z, 0.8, 0.5, r * 1.6, 1.5, 1.2, 1.15); c.puff(P.rime, 3, x, y + 2.4, z, 1.6, 1.6, 0.6, 1.3); c.flash(x, y + 1.6, z, '#a9d2ff', 5, r + 2, 0.35);
 }
 /** staff lines run out over the ground, a few notes ride along */
 export function musicPulse(c: Core, x: number, z: number, r: number, lullaby: boolean): void {
