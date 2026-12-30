@@ -126,7 +126,8 @@ export function figurePatch(u: FigUniforms): Patch {
 #if NUM_POINT_LIGHTS > 0
 { // a lantern right above a head: never much brighter than full light, and the colours stay their own (warm light on pale blue would be white)
   vec3 l = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.02)); float m = max(l.r, max(l.g, l.b)), c = max(0.95, max(uCelKey.r, max(uCelKey.g, uCelKey.b))), o = max(0.0, m - c);
-  if (o > 0.0) { vec3 k = mix(l, vec3(m), 0.6 * o / (o + 0.35)) * ((c + o / (1.0 + o * 4.0)) / m) / max(l, vec3(1e-3)); reflectedLight.directDiffuse *= k; reflectedLight.indirectDiffuse *= k; }
+  float p = clamp(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 0.0, 1.0);   // pale paint has no room above daylight
+  if (o > 0.0) { vec3 k = mix(l, vec3(m), (0.5 + 0.45 * p) * o / (o + 0.35)) * ((c + (1.0 - p) * o / (1.0 + o * 4.0)) / m) / max(l, vec3(1e-3)); reflectedLight.directDiffuse *= k; reflectedLight.indirectDiffuse *= k; }
 }
 #endif
 `,
