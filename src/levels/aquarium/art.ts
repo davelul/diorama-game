@@ -22,12 +22,12 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const land = buildTerrain(engine, def, {
     ledge: null, macro: { a: '#fff4e2', b: '#dfe6da', amount: 0.5 },
     // the road is the palest thing down here: raked shell sand between two rows of coral-red gravel. Building plots are swept clean and ringed in pearls
-    road: { tex: 'coralSand', color: '#f2e2c6', scale: 0.95, rut: 0.1, soft: 0.06, wobble: 0.05, aligned: true }, plot: { tex: 'coralSand', color: '#ecd6b8', scale: 0.6 },
+    road: { tex: 'coralSand', color: '#fbeee0', scale: 0.95, rut: 0.1, soft: 0.06, wobble: 0.05, aligned: true }, plot: { tex: 'coralSand', color: '#ecd6b8', scale: 0.6 },
     layers: [
-      { tex: 'sand', color: '#cd9874', scale: 1.1 },
+      { tex: 'sand', color: '#d3a481', scale: 1.1 },
       { tex: 'gravel', color: '#d67684', scale: 0.55, mask: m.all(m.patches(0.08, 0.34, 0.08, 8), (x: number) => (x < 2 ? 1 : 0.15)) },
       { tex: 'pebbles', color: '#4f8f9c', scale: 0.55, mask: m.all(m.patches(0.08, 0.34, 0.08, 3), (x: number) => (x > -4 ? 1 : 0.15)) },
-      { tex: 'coral', color: '#c48a98', mask: m.onSlope(0.8, 1.15) },
+      { tex: 'coral', color: '#dda2ae', mask: m.onSlope(0.8, 1.15) },
     ],
   }); lap('terrain'); await tick();
   const plinth = buildPlinth(engine, def, { strata: [{ tex: 'coralSand', thick: 0.75, tint: '#f4e6cc', out: 0 }, { tex: 'gravel', thick: 0.55, color: '#4f96a4', scale: 0.6, flat: 0.4, out: 0 }, { tex: 'gravel', thick: 0.5, color: '#d08a84', scale: 0.6, flat: 0.7, out: 0 }, { tex: 'pebbles', flat: 1, color: '#8f8a80', out: 0 }], wood: 'mahogany', metal: 'brass', depth: 2.2, relief: 0.35, embed: false });
@@ -47,7 +47,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     onMech(_i, phase, p) { props.onMech(phase, p); life.onMech(phase, p); }, onLamp: castle.onLamp,
     dispose() { for (const x of bin) x.dispose(); },
     beauty: [
-      { pos: [-17, 9.5, 44], look: [0.5, 5.2, -6], fov: 38, day: 0.2, aperture: 0.5 },
+      { pos: [7, 7.6, 38], look: [2.2, 5.0, 0], fov: 42, day: 0.2, aperture: 0.5 },
       { pos: [2, 3.0, 12], look: [-2, 2.6, -8], fov: 36, day: 0.42, aperture: 0.7 },
       { pos: [14, 5, -2], look: [-2, 5, -18], fov: 36, day: 0.8, aperture: 0.5 },
     ],

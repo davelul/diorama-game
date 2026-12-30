@@ -81,9 +81,10 @@ export function buildFish(engine: Engine, homes: THREE.Vector3[]): Fish {
   ];
   const clowns = new Shoal(CLOWN, Math.max(1, homes.length * 2), 'clown', glow); group.add(clowns.mesh);
   const gold = new Shoal(GOLD, 1, 'gold', glow, true); group.add(gold.mesh);
-  // ---- the goldfish's round: along the back, down one side, a look at the camera, back again higher up
-  const loop = new THREE.CatmullRomCurve3([[-24, 9.6, 11], [-25, 10.8, -4], [-20, 12.4, -17], [-7, 13.4, -23.2], [9, 13.2, -23.0], [21, 11.6, -17], [25, 10.2, -3], [23.5, 9.2, 9], [15, 9.4, 13.5], [11.5, 11, 5], [15, 12.6, -8], [9, 13.6, -16.2], [-7, 13.8, -16.0], [-16, 12.6, -8], [-14, 10.6, 5], [-17, 9.6, 13]].map(([x, y, z]) => new THREE.Vector3(x, y, z)), true, 'centripetal'); loop.arcLengthDivisions = 300; const LEN = loop.getLength();
-  let gs = LEN * 0.20, gsp = 2, gph = 0, turn = 0, towers: THREE.Object3D | undefined, look = 0; const gp = new THREE.Vector3(), gd = new THREE.Vector3(0, 0, 1), gn = new THREE.Vector3(); const obs: number[] = []; const HOME = homes.map((h) => ({ h, a: R.next() * 6, b: R.next() * 6 }));
+  // ---- the goldfish's round: along the back, down one side, past the front pane for a look at you, and round again. It keeps to the glass, so it never parks on top of the game
+  const loop = new THREE.CatmullRomCurve3([[-25, 9.2, 11], [-25.4, 10.6, -4], [-21, 12.4, -17], [-8, 13.4, -23], [9, 13.2, -23], [21, 11.8, -18], [25.4, 10.2, -4], [25.4, 8.4, 10], [21.5, 7.2, 20.5], [9, 6.6, 23.4], [-6, 6.7, 23.4], [-19.5, 7.6, 20.5]].map(([x, y, z]) => new THREE.Vector3(x, y, z)), true, 'centripetal'); loop.arcLengthDivisions = 300; const LEN = loop.getLength();
+  let u0 = 0.5; while (u0 < 1 && (loop.getPointAt(u0).z < 16 || loop.getPointAt(u0).x > 15)) u0 += 0.004;
+  let gs = u0 * LEN - 4.6 * 2.7, gsp = 2, gph = 0, turn = 0, towers: THREE.Object3D | undefined, look = 0; const gp = new THREE.Vector3(), gd = new THREE.Vector3(0, 0, 1), gn = new THREE.Vector3(); const obs: number[] = []; const HOME = homes.map((h) => ({ h, a: R.next() * 6, b: R.next() * 6 }));
   const cp = new Float32Array(clowns.n * 3), cd = new Float32Array(clowns.n * 3).fill(0.5);
 
   const step = (S: School, dt: number, t: number, scare: number): void => {

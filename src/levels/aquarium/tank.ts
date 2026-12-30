@@ -79,7 +79,7 @@ export function buildTank(baseY: number): Tank {
     group,
     update(dt, cam, _night) {
       // the front rail steps aside when somebody leans over the tank to play
-      const e = cam.matrixWorld.elements, down = e[9]; const k = 1 - smooth(0.30, 0.46, down) * smooth(13, 18, e[13]); uFront.value = dt > 0.2 || Math.hypot(e[12] - at.x, e[13] - at.y, e[14] - at.z) > 4 ? k : damp(uFront.value, k, 7, dt); at.set(e[12], e[13], e[14]); front.group.visible = uFront.value > 0.01;
+      cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, down = e[9]; const k = 1 - smooth(0.30, 0.46, down) * smooth(13, 18, e[13]); uFront.value = dt > 0.2 || Math.hypot(e[12] - at.x, e[13] - at.y, e[14] - at.z) > 4 ? k : damp(uFront.value, k, 7, dt); at.set(e[12], e[13], e[14]); front.group.visible = uFront.value > 0.01;
     },
     dispose() { back.dispose(); front.dispose(); glass.dispose(); poster.dispose(); (fm.material as THREE.Material).dispose(); },
   };

@@ -12,7 +12,7 @@ import { LAYER } from '@/render/shared';
 import { LAMP, PLACES, height } from './land';
 
 const TAU = Math.PI * 2;
-const WALL = '#ecd9cc', WALL2 = '#e2c3bd', ROOF = '#ee5f4a', ROOF2 = '#f08a5e', TEAL = '#2fa79c', LEMON = '#ffd84a', LILAC = '#a98fc0', ROCK = '#8c8f80', BRICKS = ['#d98a70', '#c9705c', '#e0a27e', '#b98a94'];
+const WALL = '#ffdfca', WALL2 = '#f4a7a2', ROOF = '#ee5f4a', ROOF2 = '#f08a5e', TEAL = '#2fa79c', LEMON = '#ffd84a', LILAC = '#a98fc0', ROCK = '#a5ad98', BRICKS = ['#d98a70', '#c9705c', '#e0a27e', '#b98a94'];
 const Y = height(0, -20.6) - 0.25, C = PLACES.castle;
 /** arched outline, foot at y=0 */
 export const arch = (w: number, h: number, n = 9, point = 0): V2[] => { const r = w / 2, p: V2[] = [[-r, 0], [r, 0]]; for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI; p.push([Math.cos(a) * r, h - r + Math.sin(a) * r * (1 + point * Math.sin(a) ** 3)]); } return p; };

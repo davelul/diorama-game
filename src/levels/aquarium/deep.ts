@@ -33,6 +33,8 @@ const WAVE_GLSL = /* glsl */`uniform vec4 uWv[${WAVES}]; uniform float uPh[${WAV
 /** uTankK: x caustic contrast, y 1/tile, z surface height, w 1 while the tank exists. uTankAbs: light lost per unit of water, rgb. */
 export const TANK = {
   uTankK: { value: new THREE.Vector4(1, 1 / TILE, SURFACE_Y, 0) }, uTankAbs: { value: new THREE.Vector3(0.026, 0.0035, 0.0045) },
+  /** the hood lamp's fill on the middle of the back: by day the best side of the tank would stand in its own shadow */
+  uTankFill: { value: new THREE.Vector3() },
   uHazeLo: { value: new THREE.Color() }, uHazeHi: { value: new THREE.Color() }, uHazeK: { value: new THREE.Vector4(0.014, 1, 0, 0) },
 };
 const PATH_GLSL = /* glsl */`
@@ -49,9 +51,9 @@ vec3 tankCaustic(vec3 p){
   vec3 c = a*(0.62 + 0.38*b); return c*1.3/(1.0 + 0.3*c);                                // bright lines, but never brighter than the figures crossing them
 }`;
 export const tankPatch: Patch = {
-  key: 'tank1', uniforms: TANK, fragPars: `uniform vec4 uTankK; uniform vec3 uTankAbs; float gTankIn = 0.0; ${PATH_GLSL} ${CAUSTIC_GLSL}`,
+  key: 'tank2', uniforms: TANK, fragPars: `uniform vec4 uTankK; uniform vec3 uTankAbs, uTankFill; float gTankIn = 0.0; ${PATH_GLSL} ${CAUSTIC_GLSL}`,
   fragNormal: /* glsl */`gTankIn = uTankK.w*step(abs(vWPos.x), ${f1(HX + 0.02)})*step(abs(vWPos.z), ${f1(HZ + 0.02)})*step(vWPos.y, uTankK.z); if (gTankIn > 0.0) gKeyMask *= mix(vec3(1.0), tankCaustic(vWPos), uTankK.x*mix(1.0, 0.35, texture2D(tWater, vWPos.xz*vec2(${(0.5 / HX).toFixed(6)}, ${(0.5 / HZ).toFixed(6)}) + 0.5).r));`,
-  fragOut: /* glsl */`if (gTankIn > 0.0) { float t0_; outgoingLight *= exp(-uTankAbs*tankPath(cameraPosition, vWPos, t0_)); }`,
+  fragOut: /* glsl */`if (gTankIn > 0.0) { float t0_; vec3 fl_ = (viewMatrix*vec4(4.0, 11.0, -3.0, 1.0)).xyz + vViewPosition; float fd_ = length(fl_); outgoingLight += diffuseColor.rgb*uTankFill*(max(dot(normal, fl_/fd_), 0.0)*0.8 + 0.2)*smoothstep(25.0, 9.0, fd_)*smoothstep(1.0, 5.0, vWPos.y); outgoingLight *= exp(-uTankAbs*tankPath(cameraPosition, vWPos, t0_)); }`,
 };
 
 // ---------------------------------------------------------------- caustic map
@@ -89,7 +91,7 @@ function volume(steps: number): THREE.Mesh {
           vec2 dr = uSunDir.xz/max(uSunDir.y, 0.42); float K = uTankK.y*0.20, ds = (min(t1, t0 + 62.0) - t0)/float(STEPS); vec2 dq = (rd.xz - dr*rd.y)*ds*K; float l = max(length(dq), 1e-5); vec2 pq = vec2(-dq.y, dq.x)/l*0.012; float s = 0.0;
           for (int i = 0; i < STEPS; i++) { vec3 p = ro + rd*(t0 + (float(i) + 0.5)*ds); vec2 q = (p.xz + dr*(uTankK.z - p.y))*K;
             float c = textureGrad(tCaustics, q + uTime*0.0011, dq*1.15, pq).g, b = textureLod(tCaustics, q*0.31 + 0.4, 3.0).g; vec2 e = smoothstep(vec2(0.0), vec2(2.5, 2.5), vec2(${f1(HX)}, ${f1(HZ)}) - abs(p.xz));
-            s += max(c*b - 0.72, 0.0)*sunShadowHard(p)*exp(-(uTankK.z - p.y)*uHazeK.z)*e.x*e.y; }
+            s += min(max(c*b - 0.72, 0.0), 1.6)*smoothstep(0.0, 9.0, t0 + (float(i) + 0.5)*ds)*sunShadowHard(p)*exp(-(uTankK.z - p.y)*uHazeK.z)*e.x*e.y; }
           float mu = dot(rd, uSunDir), sn = 1.0 - mu*mu; S += uSunColor*(s*ds*uHazeK.y*(0.25 + 0.75*sn)*(0.55 + 0.9*pow(0.5 + 0.5*mu, 3.0)))*mix(vec3(1.0), normalize(uHazeHi + 1e-4)*1.5, 0.55);
         }
         gl_FragColor = vec4(S, 1.0 - T);
@@ -129,7 +131,7 @@ function mirrors(ssr: number): THREE.Mesh {
     vertexShader: 'varying vec3 vW, vN; void main(){ vec4 w = modelMatrix*vec4(position, 1.0); vW = w.xyz; vN = normal; gl_Position = projectionMatrix*viewMatrix*w; }',
     fragmentShader: /* glsl */`varying vec3 vW, vN; uniform vec4 uHazeK; uniform vec3 uHazeLo, uHazeHi; uniform sampler2D tOpaque, tOpaqueDepth, tNoise; uniform mat4 uReproj; uniform vec2 uCamNearFar; ${PATH_GLSL}
       float lz(vec2 uv){ float d = textureLod(tOpaqueDepth, uv, 0.0).r; return uCamNearFar.x*uCamNearFar.y/(uCamNearFar.y - d*(uCamNearFar.y - uCamNearFar.x)); }
-      void main(){ vec3 rd = normalize(vW - cameraPosition), N = normalize(vN); float c = dot(rd, N); if (c <= 0.0) discard; float k = 1.0 - 1.777*(1.0 - c*c), F = 1.0; if (k > 0.0) { float ct = sqrt(k), rs = (1.333*c - ct)/(1.333*c + ct), rp = (c - 1.333*ct)/(c + 1.333*ct); F = clamp(0.5*(rs*rs + rp*rp) + 0.04, 0.0, 1.0); }
+      void main(){ vec3 rd = normalize(vW - cameraPosition), N = normalize(vN); float c = dot(rd, N); if (c <= 0.0) discard; float k = 1.0 - 1.777*(1.0 - c*c), F = 1.0; if (k > 0.0) { float ct = sqrt(k), rs = (1.333*c - ct)/(1.333*c + ct), rp = (c - 1.333*ct)/(c + 1.333*ct); F = clamp(0.5*(rs*rs + rp*rp), 0.86, 1.0); }
         vec3 r = reflect(rd, N); float ym = clamp((vW.y + r.y*9.0)/17.0, 0.0, 1.0), wd = texture2D(tNoise, vec2(vW.z*0.045 + r.x*0.3, 0.2)).r*9.0 + texture2D(tNoise, vec2(vW.z*0.23, 0.6)).g*4.0; vec3 mir = mix(uHazeLo, uHazeHi, ym)*0.9; mir *= mix(0.55, 1.0, smoothstep(-0.8, 0.8, vW.y - wd)); float t = 0.7;
         for (int i = 0; i < STEPS; i++) { vec4 q = uReproj*vec4(vW + r*t, 1.0); vec2 uv = q.xy/q.w*0.5 + 0.5; if (q.w < 0.5 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break; float dz = q.w - lz(uv); if (dz > 0.0 && dz < 1.6 + t*0.22) { float a_; vec3 hp = vW + r*t; float T = exp(-uHazeK.x*1.5*tankPath(vW + r*0.05, hp, a_)); vec2 e = smoothstep(vec2(0.0), vec2(0.06), min(uv, 1.0 - uv)); mir = mix(mir, textureLod(tOpaque, uv, 1.0).rgb*0.85, T*e.x*e.y); break; } t += 0.6 + t*0.2; }
         gl_FragColor = vec4(mir*F, F); }` });
@@ -140,7 +142,7 @@ function mirrors(ssr: number): THREE.Mesh {
 const ABS = new THREE.Vector3(0.026, 0.0035, 0.0045);
 export interface Deep { group: THREE.Group; /** where the light should keep still: roads and plots */ calm(road: (x: number, z: number) => number, plot: (x: number, z: number) => number): void; update(air: AirState): void; dispose(): void }
 export function buildDeep(engine: Engine): Deep {
-  const q = engine.quality.name, low = q === 'low'; const ca = new Caustics(low ? 256 : 512, low ? 72 : 112); engine.preRender.add(ca.render);
+  const q = engine.quality.name, low = q === 'low'; const ca = new Caustics(low ? 256 : 512, low ? 64 : 92); engine.preRender.add(ca.render);
   U.tCaustics.value = ca.rt.texture; U.uCausticsRect.value.set(0, 0, TILE, TILE); TANK.uTankK.value.w = 1;
   if (!GLOBAL_PATCHES.includes(tankPatch)) GLOBAL_PATCHES.push(tankPatch);
   const group = new THREE.Group(); group.name = 'deep'; group.userData.noFit = true; group.add(volume(low ? 4 : q === 'medium' ? 7 : 10), surface(low ? 6 : 14), mirrors(low ? 5 : 11)); let first = true;
@@ -154,10 +156,10 @@ export function buildDeep(engine: Engine): Deep {
     update(a) {
       if (first) { first = false; refreshMaterials(engine.scene); }   // figures and towers may have been compiled for a drier diorama
       // the colour of the water is the colour of the light in it
-      const s = a.sunI*0.032, down = smooth(0.45, 0.72, engine.camera.matrixWorld.elements[9]); TANK.uHazeHi.value.copy(a.fogColor).multiply(a.skyTop).multiplyScalar(a.skyI*0.52); TANK.uHazeHi.value.r += a.fogColor.r*a.sunColor.r*s; TANK.uHazeHi.value.g += a.fogColor.g*a.sunColor.g*s; TANK.uHazeHi.value.b += a.fogColor.b*a.sunColor.b*s;
+      engine.camera.updateMatrixWorld(); const s = a.sunI*0.032, down = smooth(0.45, 0.72, engine.camera.matrixWorld.elements[9]); TANK.uHazeHi.value.copy(a.fogColor).multiply(a.skyTop).multiplyScalar(a.skyI*0.52); TANK.uHazeHi.value.r += a.fogColor.r*a.sunColor.r*s; TANK.uHazeHi.value.g += a.fogColor.g*a.sunColor.g*s; TANK.uHazeHi.value.b += a.fogColor.b*a.sunColor.b*s;
       TANK.uHazeLo.value.copy(a.fogColor).multiply(a.skyMid).multiplyScalar(a.skyI*0.40);
       // from the playing chair: less spectacle, more table. The water thins out, the net of light becomes a shimmer
-      TANK.uHazeK.value.set((0.0125 + a.fogDensity * 2) * (1 - 0.66 * down), 0.0085 * a.rays * (1 - 0.78 * down), 0.055, 0); TANK.uTankK.value.x = (0.9 - 0.25 * a.night) * (1 - 0.66 * down); TANK.uTankAbs.value.copy(ABS).multiplyScalar(1 - 0.65 * down);
+      TANK.uHazeK.value.set((0.0125 + a.fogDensity * 2) * (1 - 0.66 * down), 0.0072 * a.rays * (1 - 0.8 * down), 0.055, 0); TANK.uTankK.value.x = (0.66 - 0.04 * a.night) * (1 - 0.52 * down); TANK.uTankFill.value.set(a.sunColor.r, a.sunColor.g * 0.9, a.sunColor.b * 0.8).multiplyScalar(0.085 * a.sunI * (1 - a.night)); TANK.uTankAbs.value.copy(ABS).multiplyScalar(1 - 0.65 * down);
     },
     dispose() { engine.preRender.delete(ca.render); const i = GLOBAL_PATCHES.indexOf(tankPatch); if (i >= 0) GLOBAL_PATCHES.splice(i, 1); TANK.uTankK.value.w = 0; if (U.tCaustics.value === ca.rt.texture) U.tCaustics.value = BLACK_TEX; if (mask) { if (U.tWater.value === mask) U.tWater.value = BLACK_TEX; mask.dispose(); } ca.dispose(); group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) (m.material as THREE.Material).dispose(); }); },
   };
