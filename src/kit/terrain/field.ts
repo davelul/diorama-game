@@ -17,6 +17,7 @@ export class LandField {
   /** signed lateral offset from the nearest road centre line, clamped to ±9 */
   readonly lat: Float32Array; readonly arc: Float32Array; readonly half: Float32Array;
   readonly plotD: Float32Array;
+  /** 1 where a road runs inside its gate: kept clear like any road, but nothing is drawn there (the hill goes on above it) */ readonly within: Uint8Array;
   readonly paths: Path[];
   hMin = 1e9; hMax = -1e9;
   constructor(readonly def: LevelDef, readonly ground: (x: number, z: number) => number) {
@@ -40,11 +41,11 @@ export class LandField {
     }
     for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k++) { const u = i / q, v = j / q, iu = Math.floor(u), iv = Math.floor(v), f = u - iu, g = v - iv, o = iv * qx + iu; this.aoGrid[k] = (lo[o] * (1 - f) + lo[o + 1] * f) * (1 - g) + (lo[o + qx] * (1 - f) + lo[o + qx + 1] * f) * g; }
     // roads
-    this.lat = new Float32Array(N).fill(9); this.arc = new Float32Array(N); this.half = new Float32Array(N).fill(1.5);
+    this.lat = new Float32Array(N).fill(9); this.arc = new Float32Array(N); this.half = new Float32Array(N).fill(1.5); this.within = new Uint8Array(N);
     this.paths = def.paths.map((p, i) => new Path(p.pts, p.width, i));
     const best = new Float32Array(N).fill(1e9);
     for (const p of this.paths) {
-      const st = 0.25, n = Math.ceil(p.length / st), R2 = p.width / 2 + 5, o = { x: 0, z: 0, tx: 0, tz: 0 };
+      const mouth = (def.paths[p.id]?.gate?.s ?? -99) - 0.9, st = 0.25, n = Math.ceil(p.length / st), R2 = p.width / 2 + 5, o = { x: 0, z: 0, tx: 0, tz: 0 };
       const S: number[] = []; for (let s = 0; s <= n; s++) { const q2 = p.at(Math.min(p.length, s * st), 0, o); S.push(q2.x, q2.z); }
       // let the road run off the cut edge instead of stopping short of it
       const E = 24; if (outlineSdf(def.bounds, S[0], S[1]) > -6) { p.at(0.01, 0, o); const sx = S[0], sz = S[1]; for (let e = 1; e <= E; e++) S.unshift(sx - o.tx * st * e, sz - o.tz * st * e); }
@@ -56,7 +57,7 @@ export class LandField {
         const i0 = Math.max(0, Math.floor((ax - RR - x0) / CELL)), i1 = Math.min(nx - 1, Math.ceil((ax + RR - x0) / CELL)), j0 = Math.max(0, Math.floor((az - RR - z0) / CELL)), j1 = Math.min(nz - 1, Math.ceil((az + RR - z0) / CELL));
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
           const px = x0 + i * CELL - ax, pz = z0 + j * CELL - az; const t = clamp01((px * bx + pz * bz) / l2), dx = px - bx * t, dz = pz - bz * t, d = dx * dx + dz * dz, k = j * nx + i;
-          if (d < best[k]) { best[k] = d; const dd = Math.sqrt(d); this.lat[k] = Math.min(9, dd) * (dx * -bz + dz * bx > 0 ? 1 : -1); this.arc[k] = (s - off) * st + t * len; this.half[k] = p.width / 2; }
+          if (d < best[k]) { best[k] = d; const dd = Math.sqrt(d); this.lat[k] = Math.min(9, dd) * (dx * -bz + dz * bx > 0 ? 1 : -1); this.arc[k] = (s - off) * st + t * len; this.within[k] = this.arc[k] < mouth ? 1 : 0; this.half[k] = p.width / 2; }
         }
       }
     }
@@ -86,6 +87,8 @@ export class LandField {
   ao(x: number, z: number): number { return this.grid(this.aoGrid, x, z); }
   /** signed distance to the road edge (negative = on the road) */
   road(x: number, z: number): number { const k = this.idx(x, z); return Math.abs(this.lat[k]) - this.half[k]; }
+  /** the same for paint: a road ends in the doorway of its gate */
+  drawn(k: number): number { return this.within[k] ? 4 : Math.abs(this.lat[k]) - this.half[k]; }
   plot(x: number, z: number): number { return this.grid(this.plotD, x, z); }
   edge(x: number, z: number): number { return -outlineSdf(this.def.bounds, x, z); }
   /** true where the walkable height is a bridge, deck or roof rather than ground */

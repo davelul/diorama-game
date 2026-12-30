@@ -19,6 +19,7 @@ import { createProjectiles } from './projectiles';
 import { createPickups } from './pickups';
 import { createZones } from './zones';
 import { createWeather } from './weather';
+import { createGates } from './gates';
 
 /** Let the browser paint the loading screen between heavy steps. */
 export const breathe = (): Promise<void> => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
@@ -39,7 +40,7 @@ export class GameView {
     if (art.wind) U.uWind.value.set(Math.sin(art.wind.dir * DEG), Math.cos(art.wind.dir * DEG), art.wind.strength, art.wind.gust);
     U.uWaterY.value = def.waterY ?? -1000;
     const ctx: ViewCtx = { engine, def, art, y: def.height, state, alpha: 1, now: state.time, dt: 0, localSlots, vfx: new Vfx() };
-    const make = [createPlots, createTowers, createHeroes, createEnemies, createSoldiers, createProjectiles, createPickups, createZones, createWeather]; const systems: ViewSystem[] = [];
+    const make = [createGates, createPlots, createTowers, createHeroes, createEnemies, createSoldiers, createProjectiles, createPickups, createZones, createWeather]; const systems: ViewSystem[] = [];
     for (const f of make) { systems.push(f(ctx)); progress(0.55 + 0.3 * (systems.length / make.length)); await breathe(); }
     systems.push(ctx.vfx);
     for (const t of state.unlocked) { design(t, 1); await breathe(); } prewarmTowers(state.unlocked);   // the first of each kind is ready when play begins, the finer ones follow in quiet moments
