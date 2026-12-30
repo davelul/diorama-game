@@ -102,9 +102,9 @@ export class Director {
   }
   private during(dt: number): void {
     const w = this.w, s = w.state; s.eventT = Math.max(0, s.eventT - dt); let done = s.eventT <= 0, won = done && s.event !== 'thief' && s.event !== 'hunt' && s.event !== 'siege';
-    if (s.event === 'siege' && s.spot) { const q = s.spot; let n = 0; for (const h of w.heroes) if (h.h.state === 'alive' && (h.h.x - q.x) ** 2 + (h.h.z - q.z) ** 2 < q.r * q.r) n++; if (n) { q.p = Math.min(1, q.p + dt / 17); if ((this.lullT -= dt) <= 0) { this.lullT = 0.55; this.come(this.any()); } } if (q.p >= 1) { done = won = true; w.drop('chest', q.x, q.z, 1); w.drop('purse', q.x + 1.2, q.z, 14); } }
+    if (s.event === 'siege' && s.spot) { const q = s.spot; let n = 0; for (const h of w.heroes) if (h.h.state === 'alive' && (h.h.x - q.x) ** 2 + (h.h.z - q.z) ** 2 < q.r * q.r) n++; if (n) { q.p = Math.min(1, q.p + dt / 17); if ((this.lullT -= dt) <= 0) { this.lullT = 0.55; this.come(this.any()); } } if (q.p >= 1) { done = won = true; w.drop('chest', q.x, q.z, 1); w.drop('purse', q.x + 1.2, q.z, 10); } }
     else if (s.event === 'thief') { const m = this.thiefM; if (!m || m.dead) { done = true; won = !!m && m.by >= 0; } else if (done) w.remove(m); }
-    else if (s.event === 'hunt' && this.hunted.every((m) => m.dead)) { done = won = true; const h = w.heroes[this.anyone()].h; w.drop('purse', h.x + 1.5, h.z + 1.5, 14); }
+    else if (s.event === 'hunt' && this.hunted.every((m) => m.dead)) { done = won = true; const h = w.heroes[this.anyone()].h; w.drop('purse', h.x + 1.5, h.z + 1.5, 10); }
     if (done) this.end(won);
   }
   end(won: boolean): void { const s = this.w.state, id = s.event; if (!id) return; s.event = ''; s.eventT = 0; s.spot = null; this.thiefM = null; if (id === 'calm' && this.stallId >= 0) { const i = s.shrines.findIndex((q) => q.id === this.stallId); if (i >= 0) s.shrines.splice(i, 1); this.stallId = -1; } this.w.emit({ e: 'eventend', id, won }); }

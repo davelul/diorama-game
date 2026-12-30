@@ -10,7 +10,7 @@ import type { World } from './world';
 
 type Why = SwarmDraft['why']; type Card = Choice & { w: number };
 /** seconds on the clock in company, seconds for the last hands of somebody who comes late, highest levels */ export const DRAFT = { t: 15, late: 20, weapon: 8, passive: 5 };
-/** the magpie's prices, at dusk */ const PRICE = { relic: 95, weapon: 48, passive: 36, boon: 42, heal: 18 };
+/** the magpie's prices, at dusk */ const PRICE = { relic: 60, weapon: 30, passive: 24, boon: 28, heal: 12 };
 const gold = (v: number, rarity: 0 | 1 = 0): Choice => ({ kind: 'gold', id: 'gold', level: 0, fresh: false, rarity, v });
 function plain(c: Choice & { w?: number }): Choice { const o: Choice & { w?: number } = { ...c }; delete o.w; return o; }
 
