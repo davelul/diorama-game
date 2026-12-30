@@ -135,20 +135,24 @@ export function pluck(out: Buf, sr: number, t0: number, p: Pluck, r: Rand): Buf 
   const g0 = 10 ** (-3 / (p.f * p.t60)), gh = 10 ** (-3 / (p.f * Math.min(p.hf, p.t60 * 0.999))) / g0, wh = TAU * 4000 / sr;
   // |1-s+s z^-1|^2 = 1-2s(1-s)(1-cos w) → solve for s so 4 kHz decays with t60 = hf
   const q = (1 - gh * gh) / (2 * (1 - Math.cos(wh))), s = q >= 0.25 ? 0.5 : 0.5 - Math.sqrt(0.25 - q);
-  const period = sr / p.f, L = Math.ceil(period * 1.08) + 8, line = new Float32Array(L);
+  const period = sr / p.f, bent = period / cents(p.bend ?? 0) /* the first swing already has the bent length, or the second would not fit onto it */, L = Math.ceil(Math.max(period, bent) * 1.08) + 8, line = new Float32Array(L);
   // excitation: one period of band-limited noise+pulse, combed by the pick position
-  const N = Math.max(4, Math.round(period)), ex = new Float32Array(N); for (let i = 0; i < N; i++) ex[i] = r.bi() * 0.55 + (i < N * p.pick ? 1 - p.pick : -p.pick) * 1.1;
+  const N = Math.max(4, Math.round(bent)), ex = new Float32Array(N); for (let i = 0; i < N; i++) ex[i] = r.bi() * 0.55 + (i < N * p.pick ? 1 - p.pick : -p.pick) * 1.1;
   const kk = 1 - Math.exp(-TAU * p.exc / sr); for (let pass = 0; pass < 2; pass++) { let y = 0; for (let w = 0; w < 2; w++) for (let i = 0; i < N; i++) { y += (ex[i] - y) * kk; if (w) ex[i] = y; } }
   let m = 0; for (let i = 0; i < N; i++) m += ex[i]; m /= N; let e = 0; for (let i = 0; i < N; i++) { ex[i] -= m; e += ex[i] * ex[i]; } e = 0.35 / Math.sqrt(e / N + 1e-9);
   const d = Math.max(1, Math.round(N * p.pick)); for (let i = 0; i < N; i++) line[i] = (ex[i] - 0.8 * ex[(i + N - d) % N]) * e;
-  let wp = N, z = 0; const g = p.gain ?? 1, bend = p.bend ?? 0, bt = p.bendT ?? 0.05; let del = period - s; const fadeN = Math.round(0.02 * sr);
+  // the string was already swinging in this shape before we came: without its past the first sample, and one more every period, would be a kink
+  for (let j = 1; j <= 6; j++) line[L - j] = line[N - j];
+  const read = (rp: number): number => { const i1 = Math.floor(rp), fr = rp - i1, a = line[(i1 + 2 * L - 1) % L], b = line[(i1 + L) % L], c = line[(i1 + L + 1) % L], dd = line[(i1 + L + 2) % L]; return b + 0.5 * fr * (c - a + fr * (2 * a - 5 * b + 4 * c - dd + fr * (3 * (b - c) + dd - a))); };
+  // a finger lets go in about the time its softness allows: never from nothing to everything between two samples
+  const rise = Math.max(6, Math.round(1.1 / p.exc * sr));
+  let wp = N, z = read(N - (bent - s) - 1); const g = p.gain ?? 1, bend = p.bend ?? 0, bt = p.bendT ?? 0.05; let del = period - s; const fadeN = Math.round(0.02 * sr);
   for (let i = 0; i < n; i++) {
     if ((i & 15) === 0) { const t = i / sr; let c = bend * Math.exp(-t / bt); if (p.vib && t > p.vib[2]) c += p.vib[1] * Math.min(1, (t - p.vib[2]) * 4) * Math.sin(TAU * p.vib[0] * t); del = period / cents(c) - s; }
     // 4-point Lagrange read keeps the high strings in tune and bright
-    let rp = wp - del; while (rp < 0) rp += L; const i1 = Math.floor(rp), fr = rp - i1, a = line[(i1 + L - 1) % L], b = line[i1 % L], c = line[(i1 + 1) % L], dd = line[(i1 + 2) % L];
-    const v = b + 0.5 * fr * (c - a + fr * (2 * a - 5 * b + 4 * c - dd + fr * (3 * (b - c) + dd - a)));
+    const v = read(wp - del);
     const y = g0 * ((1 - s) * v + s * z); z = v; line[wp] = y; if (++wp >= L) wp = 0;
-    out[at + i] += v * g * (i > n - fadeN ? (n - i) / fadeN : 1);
+    out[at + i] += v * g * (i < rise ? smooth01((i + 0.5) / rise) : 1) * (i > n - fadeN ? (n - i) / fadeN : 1);
   }
   return out;
 }
@@ -191,12 +195,17 @@ export function sealLoop(x: Buf, sr: number, a: number, b: number, xf: number): 
 }
 
 /* ---------------------------------------------------------------- textures */
-/** Poisson-distributed tiny impulses, e.g. fire crackle, static, grit. rate(t) per second. */
-export function crackle(n: number, sr: number, r: Rand, rate: (t: number) => number, amp: (u: number) => number = (u) => u ** 3): Buf { const o = new Float32Array(n); for (let i = 0; i < n; i++) if (r.next() < rate(i / sr) / sr) { const a = amp(r.next()) * (r.chance(0.5) ? 1 : -1); o[i] += a; if (i + 1 < n) o[i + 1] -= a * 0.5; } return o; }
-/** Rows of impulses following a rate curve (stick-slip creaks, ratchets, zips). `jitter` 0..1 */
-export function pulses(n: number, sr: number, r: Rand, rate: (t: number) => number, jitter = 0.1, ampJ = 0.3): Buf { const o = new Float32Array(n); let ph = r.next(); for (let i = 0; i < n; i++) { ph += rate(i / sr) / sr; if (ph >= 1) { ph -= 1 + r.bi() * jitter; o[i] = 1 - r.next() * ampJ; if (i + 1 < n) o[i + 1] = -0.4 * o[i]; } } return o; }
+/** One tiny knock. A single sample of anything is a click, the sound of a broken loudspeaker; twigs, sparks and claws take a fraction of a millisecond. */
+function knock(sr: number, f: number): Buf { const m = Math.max(6, Math.ceil(1.5 * sr / f)), w = new Float32Array(m), k = TAU * f / sr; let re = 0, im = 0; for (let j = 0; j < m; j++) { w[j] = Math.sin(k * (j - m / 2)) * (0.5 - 0.5 * Math.cos(TAU * (j + 0.5) / m)); re += w[j] * Math.cos(k * j); im += w[j] * Math.sin(k * j); } return gain(w, Math.hypot(1 - 0.5 * Math.cos(k), 0.5 * Math.sin(k)) / Math.hypot(re, im)); }
+/** Poisson-distributed tiny knocks, e.g. fire crackle, static, grit. rate(t) per second, `f` how small they are: the pitch where they carry most. */
+export function crackle(n: number, sr: number, r: Rand, rate: (t: number) => number, amp: (u: number) => number = (u) => u ** 3, f = 2600): Buf { const o = new Float32Array(n), w = knock(sr, f); for (let i = 0; i < n; i++) if (r.next() < rate(i / sr) / sr) { const a = amp(r.next()) * (r.chance(0.5) ? 1 : -1); if (i + w.length <= n) for (let j = 0; j < w.length; j++) o[i + j] += a * w[j]; } return o; }
+/** Rows of small pushes following a rate curve (stick-slip creaks, ratchets, zips). `jitter` 0..1, `soft` how long one push takes */
+export function pulses(n: number, sr: number, r: Rand, rate: (t: number) => number, jitter = 0.1, ampJ = 0.3, soft = 0.0005): Buf {
+  const o = new Float32Array(n), m = Math.max(6, Math.round(soft * sr)), w = new Float32Array(m); for (let j = 0; j < m; j++) w[j] = 1.24 / m * (0.5 - 0.5 * Math.cos(TAU * (j + 0.5) / m));
+  let ph = r.next(); for (let i = 0; i < n; i++) { ph += rate(i / sr) / sr; if (ph >= 1) { ph -= 1 + r.bi() * jitter; const a = 1 - r.next() * ampJ; if (i + m <= n) for (let j = 0; j < m; j++) o[i + j] += a * w[j]; } } return o;
+}
 export function normalize(x: Buf, p = 0.9): Buf { const k = peak(x); return k > 0 ? gain(x, p / k) : x; }
 /** Glide helper: exponential interpolation between breakpoints [t, value]. */
 export const line = (...pts: [number, number][]) => (t: number): number => { if (t <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (t < pts[i][0]) { const [a, x] = pts[i - 1], [b, y] = pts[i]; const u = (t - a) / (b - a); return x > 0 && y > 0 ? x * (y / x) ** u : x + (y - x) * u; } return pts[pts.length - 1][1]; };
-/** Sine whose frequency follows a curve (Hz). */
-export function sweep(out: Buf, sr: number, t0: number, dur: number, f: (t: number) => number, a: (t: number) => number): Buf { let ph = 0; const at = Math.round(t0 * sr), n = Math.min(out.length - at, Math.round(dur * sr)); for (let i = 0; i < n; i++) { const t = i / sr; ph += TAU * f(t) / sr; out[at + i] += Math.sin(ph) * a(t); } return out; }
+/** Sine whose frequency follows a curve (Hz). Whatever is left of it when its time is up goes in the last few milliseconds, not in one step. */
+export function sweep(out: Buf, sr: number, t0: number, dur: number, f: (t: number) => number, a: (t: number) => number): Buf { let ph = 0; const at = Math.round(t0 * sr), n = Math.min(out.length - at, Math.round(dur * sr)), end = Math.min(n >> 2, Math.round(0.005 * sr)); for (let i = 0; i < n; i++) { const t = i / sr; ph += TAU * f(t) / sr; out[at + i] += Math.sin(ph) * a(t) * (i > n - end ? smooth01((n - i) / end) : 1); } return out; }

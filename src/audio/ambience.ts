@@ -2,7 +2,7 @@
 import type { Bank } from './bank';
 import { clamp, smooth01 } from './dsp/core';
 import { shotVariants } from './dsp/ambience';
-import type { Mix } from './mix';
+import { settle, type Mix } from './mix';
 import type { SceneId } from './music';
 
 interface BedUse { id: string; day: number; night: number; pan?: number }
@@ -29,7 +29,7 @@ export class Ambience {
   private beds: { use: BedUse; src: AudioBufferSourceNode; g: GainNode }[] = []; private due: number[] = []; private scene: SceneId | null = null; private t = 0; private token = 0;
   constructor(private readonly mix: Mix, private readonly bank: Bank) {}
   setScene(id: SceneId): void {
-    if (id === this.scene) return; this.scene = id; const token = ++this.token, now = this.mix.now; for (const b of this.beds) { b.g.gain.cancelScheduledValues(now); b.g.gain.setTargetAtTime(0, now, 0.5); b.src.stop(now + 3); } this.beds = []; const a = airOf(id); this.due = a.shots.map((s) => now + 3 + Math.random() * s.every[1] * 0.6);
+    if (id === this.scene) return; this.scene = id; const token = ++this.token, now = this.mix.now; for (const b of this.beds) { settle(b.g.gain, now); b.g.gain.setTargetAtTime(0, now, 0.5); b.src.stop(now + 3); } this.beds = []; const a = airOf(id); this.due = a.shots.map((s) => now + 3 + Math.random() * s.every[1] * 0.6);
     this.bank.cancel(6); for (const u of a.beds) { const k = `b:${u.id}`; this.bank.want([k], 6); void this.bank.ready([k], 60000).then(() => { if (token === this.token) this.bed(u); }); }
     this.bank.want(a.shots.flatMap((s) => Array.from({ length: shotVariants(s.id) }, (_, v) => `a:${s.id}:${v}`)), 7);
   }

@@ -275,8 +275,8 @@ const MAKE: Record<InstId, Maker> = {
   },
   /** First violins, sixteen of them, leaning into a tune. */
   ens(f, sr, r) {
-    const p: [number, number, number][] = []; for (let k = 1; k <= Math.min(26, Math.floor(9500 / f)); k++) { const q = f * k; p.push([q, k ** -0.95 * (0.4 + formant(q, [[300, 130, 0.8], [520, 180, 0.9], [1100, 420, 0.75], [2700, 900, 0.7]])) * Math.exp(-q / 3900), q * 0.0074 + 0.5]); }
-    return table(sr, 2.73, () => p, r, (x) => { biquad(x, sr, 'hp', Math.max(120, f * 0.7), 0.7); });
+    const p: [number, number, number][] = []; for (let k = 1; k <= Math.min(26, Math.floor(9500 / f)); k++) { const q = f * k; const lean = 1 / Math.sqrt(1 + (Math.max(120, f * 0.7) / q) ** 4); p.push([q, lean * k ** -0.95 * (0.4 + formant(q, [[300, 130, 0.8], [520, 180, 0.9], [1100, 420, 0.75], [2700, 900, 0.7]])) * Math.exp(-q / 3900), q * 0.0074 + 0.5]); }
+    return table(sr, 2.73, () => p, r); // the bass is thinned in the spectrum: a filter run over a loop would leave a step at its seam
   },
   /** Trumpets and trombones in unison. The louder they play, the more they shine. */
   brass(f, sr, r) {

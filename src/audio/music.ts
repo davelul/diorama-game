@@ -5,7 +5,7 @@ import { clamp, Rand } from './dsp/core';
 import { INST, type InstId } from './dsp/instruments';
 import { PERC, RISE, type PercId } from './dsp/perc';
 import { noteKey } from './dsp/render';
-import type { Channel, Mix } from './mix';
+import { settle, type Channel, type Mix } from './mix';
 import type { Plan } from './plan';
 import { AFTER, DEFEAT, scoreById, scoreFor, VICTORY, type BossId, type SceneScore, type Score } from './scores';
 import { above, pcOf, voice, type Chord } from './theory';
@@ -21,7 +21,7 @@ class Deck {
     this.arr = new Arranger(score, seed); this.out = mix.ctx.createGain(); this.send = mix.ctx.createGain(); this.out.gain.value = 0; this.send.gain.value = 0; this.out.connect(mix.music); this.send.connect(mix.musicSend);
     for (const [k, L] of Object.entries(score.leads)) this.ch.set('L:' + k, mix.channel(this.out, this.send, L.pan ?? 0, L.send ?? 0.25)); for (const p of score.parts) this.ch.set(p.id, mix.channel(this.out, this.send, p.pan ?? 0, p.send ?? 0.25)); for (const c of this.ch.values()) c.in.gain.value = 0;
   }
-  fade(to: number, secs: number): void { const t = this.mix.now; for (const g of [this.out.gain, this.send.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(to * this.score.g, t, secs / 3); } }
+  fade(to: number, secs: number): void { const t = this.mix.now; for (const g of [this.out.gain, this.send.gain]) { settle(g, t); g.setTargetAtTime(to * this.score.g, t, secs / 3); } }
   start(at: number): void { this.running = true; this.nextAt = at; }
   /** Stop writing new bars; what is already sounding rings out. */
   halt(): void { this.running = false; this.queue = []; this.qi = 0; }
@@ -99,7 +99,7 @@ export class Music {
     void this.bank.plan(id).then((p) => { this.bank.want(p.first, 0); return this.bank.ready(p.first, Math.max(800, (at - this.mix.now) * 1000 + 2600)); }).then(() => { if (this.boss !== b || b.late || this.over) return; const d = new Deck(scoreById(id), this.mix, 5 + this.seed++ * 17); b.deck = d; d.fade(1, 0.04); d.start(Math.max(this.mix.now + 0.12, at)); });
   }
   private breath(now: number, at: number): void {
-    const m = this.mix, h = (this.hold = m.channel(m.sting, m.musicSend, 0, 0.12)), g = h.in.gain, len = at - now, still = at - 0.42, k = this.tonic(38), hi = this.tonic(50) > 60 ? this.tonic(50) - 12 : this.tonic(50); g.setValueAtTime(0.32, now); g.linearRampToValueAtTime(0.5, now + len * 0.45); g.linearRampToValueAtTime(1.15, still); g.setTargetAtTime(0, still, 0.022);
+    const m = this.mix, h = (this.hold = m.channel(m.sting, m.musicSend, 0, 0.12)), g = h.in.gain, len = at - now, still = at - 0.42, k = this.tonic(38), hi = this.tonic(50) > 60 ? this.tonic(50) - 12 : this.tonic(50); g.setValueAtTime(0.32, now); g.setTargetAtTime(0.5, now, len * 0.16); g.setTargetAtTime(1.25, now + len * 0.45, Math.max(0.05, (still - now - len * 0.45) * 0.42)); /* curves, not ramps: a cancelled ramp jumps back to where it began */ g.setTargetAtTime(0, still, 0.022);
     const u = Math.min(0.72, (len - 0.7) / 4.4), first = still - 4 * u; this.strike(h.in, 'boom', now + 0.02, 0.6); this.play('bowbass', k, now + 0.05, Math.max(0.3, first - now - 0.05), 0.7, h.in); for (const q of [hi, hi + 7]) this.play('strings', q, now + 0.1, len - 0.45, 0.42, h.in); this.play('strings', hi + 1, first + 2 * u, 2 * u, 0.4, h.in);
     [0, 2, -1, 0].forEach((d, i) => { const t = first + i * u; this.play('bowbass', k + d, t, u * 0.98, 0.8, h.in); this.play('horn', hi + d + (hi + d < 50 ? 12 : 0), t, u * 0.95, 0.34 + 0.1 * i, h.in); this.strike(h.in, 'taiko', t, 0.42 + 0.1 * i); if (i > 1) this.strike(h.in, 'taiko', t + u / 2, 0.36 + 0.08 * i); }); if (still - RISE > now) this.strike(h.in, 'rise', still - RISE, 0.62);
     this.blow(at, 1); setTimeout(() => { h.pan.disconnect(); h.send.disconnect(); }, (len + 4) * 1000);
@@ -107,7 +107,7 @@ export class Music {
   private blow(at: number, v: number): void { const m = this.mix, s = this.stingBus.in, k = this.tonic(50) - (this.tonic(50) > 57 ? 12 : 0); this.strike(s, 'boom', at, v); this.strike(s, 'taiko', at, v); this.strike(this.wide.in, 'crash', at, 0.75 * v); this.play('horn', k + 12, at, 1.1, 0.8 * v); this.play('horn', k + 7, at, 1.1, 0.6 * v, this.wide.in); }
   /** It is down. The diorama takes its music back, and starts with the part everybody knows. */
   private afterBoss(sit: Situation): void { const now = this.mix.now, d = this.deck; this.dropBoss(1); if (!d || this.quiet) return; if (!d.running) { d.fade(1, 0.8); d.start(Math.max(now + 0.9, this.landing)); } if (sit.mode === 'wave') d.arr.refrain('wave'); }
-  private dropBoss(secs: number): void { const b = this.boss; this.boss = null; if (this.hold && b && this.mix.now < b.at + 0.1) { this.hold.in.gain.cancelScheduledValues(this.mix.now); this.hold.in.gain.setTargetAtTime(0, this.mix.now, 0.15); } this.hold = null; if (b?.deck) this.retire(b.deck, secs); }
+  private dropBoss(secs: number): void { const b = this.boss; this.boss = null; if (this.hold && b && this.mix.now < b.at + 0.1) { settle(this.hold.in.gain, this.mix.now); this.hold.in.gain.setTargetAtTime(0, this.mix.now, 0.15); } this.hold = null; if (b?.deck) this.retire(b.deck, secs); }
   private rest(secs: number, fade = 0.4): void { this.quiet = true; this.resumeAt = this.mix.now + secs; this.dropBoss(fade); if (this.deck) { this.deck.halt(); this.deck.fade(0, fade); } }
 
   /* ---- tuned helpers: every melodic effect asks here, so nothing is ever out of key */

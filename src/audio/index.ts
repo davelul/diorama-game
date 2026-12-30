@@ -1,5 +1,6 @@
 /** Public face of the sound department. Every call is a harmless no-op until `init()` has run after a user gesture. */
 import type { GameState, LevelId, SimEvent } from '@/sim/types';
+import type { StageId, SwarmEvent, SwarmState } from '@/swarm/types';
 import { Ambience } from './ambience';
 import type { Situation } from './arranger';
 import { Bank } from './bank';
@@ -24,10 +25,10 @@ export class AudioEngine {
   init(): Promise<void> {
     if (this.ctx) { this.wake(); return Promise.resolve(); } return (this.booting ??= (async () => {
       const AC = globalThis.AudioContext ?? (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; if (!AC) return;
-      try { const ctx = new AC({ latencyHint: 'interactive' }); this.attach(ctx); this.live = ctx; document.addEventListener('visibilitychange', () => { if (document.hidden) void ctx.suspend(); else this.wake(); }); addEventListener('pointerdown', () => { this.wake(); }, { passive: true, capture: true }); this.wake(); } catch (e) { console.warn('[audio] silent:', e); }
+      try { const ctx = new AC({ latencyHint: 0.04 /* 'interactive' means buffers of 10 ms: on a busy machine we counted hundreds of dropouts with it, and ten with these */ }); this.attach(ctx); this.live = ctx; document.addEventListener('visibilitychange', () => { if (document.hidden) { this.mix?.curtain(false); setTimeout(() => { if (document.hidden) void ctx.suspend(); }, 150); } else this.wake(); }); addEventListener('pointerdown', () => { this.wake(); }, { passive: true, capture: true }); this.wake(); } catch (e) { console.warn('[audio] silent:', e); }
     })());
   }
-  private wake(): void { const c = this.ctx as AudioContext | null; if (c && 'resume' in c && c.state !== 'running' && !(typeof document !== 'undefined' && document.hidden)) void (c as AudioContext).resume().catch(() => undefined); }
+  private wake(): void { const c = this.ctx as AudioContext | null; if (c && 'resume' in c && c.state !== 'running' && !(typeof document !== 'undefined' && document.hidden)) void (c as AudioContext).resume().then(() => { this.mix?.curtain(true); }).catch(() => undefined); else if (typeof document !== 'undefined' && !document.hidden) this.mix?.curtain(true); }
   /** Build the desk on any context; tests hand in an offline one. */
   attach(ctx: BaseAudioContext, bank = this.bank ?? this.newBank()): void {
     this.ctx = ctx; this.bank = bank; bank.attach(ctx); this.mix = new Mix(ctx, bank); this.music = new Music(this.mix, bank); this.fx = new Effects(this.mix, bank, this.music); this.air = new Ambience(this.mix, bank); this.mix.setVolumes(this.vol, this.mute, true); this.lastScene = null; if (this.scene) this.enter(this.scene);
@@ -55,6 +56,13 @@ export class AudioEngine {
       if (s) { this.read(s, dt); this.fx!.update(s, dt); } else if (this.scene === 'menu') { this.sit = { mode: 'build', intensity: 0, night: 0.35 }; this.gone = -1; } this.music!.update(this.sit, this.gone); this.air!.update(this.sit.night, this.fx!.listener.dist, dt);
     });
   }
+  /* Night Swarm comes in by its own door; setListener, ui, setVolumes and setScene('menu') on the way out are the same for both games. */
+  /** Instead of setScene when a night begins (and prepareSwarm when its arena starts loading). */
+  enterSwarm(_stage: StageId): void { /* the night band is still tuning */ }
+  prepareSwarm(_stage: StageId): void { /* … */ }
+  onSwarm(_events: readonly SwarmEvent[], _state: SwarmState, _slot: number): void { /* … */ }
+  /** Every frame; `null` = paused: ducks, never stops. */
+  updateSwarm(_state: SwarmState | null, _dt: number): void { /* … */ }
   /** How exciting is it, really? */
   private read(s: GameState, dt: number): void {
     const run = clamp(s.wave / Math.min(12, s.waves), 0, 1), crowd = 1 - Math.exp(-s.enemies.length / 16), hurt = (1 - s.lampHp / Math.max(1, s.lampMaxHp)) * 0.15 + 0.28 * Math.exp(-Math.max(0, s.time - this.lampT) / 5), elite = s.enemies.some((e) => e.type === 'stag' || e.type === 'hornet') ? 0.06 : 0;

@@ -3,7 +3,7 @@ import type { Bank } from './bank';
 import { clamp, Rand } from './dsp/core';
 import type { InstId } from './dsp/instruments';
 import { CUT, OPEN, SFX } from './dsp/sfx';
-import type { Mix } from './mix';
+import { settle, type Mix } from './mix';
 import type { Music } from './music';
 import { isBoss } from './scores';
 import { planGates, type GateStyle } from '@/kit/gates/plan';
@@ -73,15 +73,17 @@ export class Effects {
   private place(x: number, z: number): { g: number; pan: number; far: number } {
     const L = this.listener, dx = x - L.x, dz = z - L.z, a = L.yaw * Math.PI / 180, right = dx * Math.cos(a) - dz * Math.sin(a), d = Math.hypot(dx, dz), R = Math.max(10, L.dist * 0.5); return { g: (1 / (1 + (d / (R * 1.15)) ** 2)) * clamp((46 / Math.max(14, L.dist)) ** 0.4, 0.75, 1.35), pan: clamp(right / R, -1, 1) * 0.72, far: clamp(d / R, 0, 1.6) };
   }
+  /** Make room without cutting anybody off in mid-wave. */
+  private hushVoice(g: GainNode): void { const now = this.mix.now; settle(g.gain, now); g.gain.setTargetAtTime(0, now, 0.012); }
   play(id: string, o: Opt = {}): boolean {
     const spec = SFX[id]; if (!spec) return false; const now = this.mix.now, t = now + (o.delay ?? 0), lim = LIMIT[id], prio = o.prio ?? 1; if (lim && t - (this.last.get(id) ?? -9) < lim[0]) return false;
     const b = this.bank.get(`s:${id}:${this.mix.variant(id, spec.n)}`) ?? this.bank.get(`s:${id}:0`); if (!b) { this.bank.want(keys(id), 3); return false; } let same = 0; for (let i = this.voices.length - 1; i >= 0; i--) { const v = this.voices[i]; if (v.end < now) this.voices.splice(i, 1); else if (v.id === id) same++; }
-    if (lim && same >= lim[1]) { if (prio < 2) return false; const v = this.voices.find((q) => q.id === id)!; v.g.gain.setTargetAtTime(0, now, 0.012); this.voices.splice(this.voices.indexOf(v), 1); }
-    if (this.voices.length >= CAP) { let k = -1; this.voices.forEach((v, i) => { if (v.prio < prio && (k < 0 || v.prio < this.voices[k].prio)) k = i; }); if (k < 0) { if (prio < 3) return false; k = 0; } this.voices[k].g.gain.setTargetAtTime(0, now, 0.012); this.voices.splice(k, 1); }
+    if (lim && same >= lim[1]) { if (prio < 2) return false; const v = this.voices.find((q) => q.id === id)!; this.hushVoice(v.g); this.voices.splice(this.voices.indexOf(v), 1); }
+    if (this.voices.length >= CAP) { let k = -1; this.voices.forEach((v, i) => { if (v.prio < prio && (k < 0 || v.prio < this.voices[k].prio)) k = i; }); if (k < 0) { if (prio < 3) return false; k = 0; } this.hushVoice(this.voices[k].g); this.voices.splice(k, 1); }
     // a crowd gets quieter per head, or two hundred beetles become a machine gun
     const h = this.heat.get(id) ?? { v: 0, t: now }; h.v = h.v * Math.exp(-(now - h.t) / 0.5) + 1; h.t = now; this.heat.set(id, h); const crowd = 1 / (1 + 0.16 * Math.max(0, h.v - 1.5)); const p = o.x === undefined ? { g: 1, pan: 0, far: 0 } : this.place(o.x, o.z!); const g = (o.g ?? 1) * (prio > 2 ? Math.max(0.6, p.g) : p.g) * (prio >= 2 ? 1 : crowd * this.r.range(0.84, 1.12)); if (g < 0.02) return false;
     const c = this.mix.ctx, a = c.createGain(), s = c.createBufferSource(), rate = (o.rate ?? 1) * 2 ** ((this.r.next() - 0.5) * (o.vary ?? 1.2) / 12); s.buffer = b.buf; s.playbackRate.value = rate; a.gain.value = g; let head: AudioNode = s; const cut = o.cut ?? (p.far > 0.9 ? 15000 - 6000 * p.far : 0); if (cut) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = 0.4; s.connect(f); head = f; } head.connect(a); let end: AudioNode = a; if (Math.abs(p.pan) > 0.03) { const q = c.createStereoPanner(); q.pan.value = p.pan; a.connect(q); end = q; } end.connect(prio >= 2 ? this.mix.sfx : this.mix.chat); if (prio > 2 && !id.startsWith('ui_')) this.mix.hush(-6, 0.45); const sd = o.send ?? 0.12 + 0.16 * p.far; let w: GainNode | null = null; if (sd > 0.01) { w = c.createGain(); w.gain.value = sd; end.connect(w).connect(this.mix.sfxSend); }
-    const from = o.from ?? 0; if (from > 0.01) { a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + 0.05); } s.start(t, from); s.onended = () => { end.disconnect(); w?.disconnect(); }; this.last.set(id, t); this.voices.push({ id, end: t + (b.buf.duration - from) / rate, prio, g: a }); return true;
+    const from = o.from ?? 0; if (from > 0.01) { a.gain.value = 0; a.gain.setValueAtTime(0, t); a.gain.setTargetAtTime(g, t, 0.015); } s.start(t, from); s.onended = () => { end.disconnect(); w?.disconnect(); }; this.last.set(id, t); this.voices.push({ id, end: t + (b.buf.duration - from) / rate, prio, g: a }); return true;
   }
   /** a tuned note on the effects bus */
   private tone(inst: InstId, midi: number, delay: number, vel: number, x?: number, z?: number, send = 0.25): void {
@@ -233,9 +235,9 @@ export class Effects {
   /* ---------------------------------------------------------------- things that sound for as long as they are true */
   private loop(id: string, g: number, x: number, z: number, rate = 1, tau = 0.12): void {
     let L = this.loops.get(id); const now = this.mix.now; if (!L) { if (g < 0.01) return; const b = this.bank.get(`s:${id}:0`); if (!b) { this.bank.want([`s:${id}:0`], 3); return; } const c = this.mix.ctx, src = c.createBufferSource(), a = c.createGain(), pan = c.createStereoPanner(); src.buffer = b.buf; src.loop = true; if (b.loop) { src.loopStart = b.loop[0]; src.loopEnd = b.loop[1]; } a.gain.value = 0; src.connect(a).connect(pan).connect(this.mix.sfx); src.start(now, Math.random() * b.buf.duration); src.onended = () => { pan.disconnect(); }; L = { src, g: a, pan, quiet: now }; this.loops.set(id, L); }
-    const p = this.place(x, z), v = g * p.g; L.g.gain.setTargetAtTime(v, now, v > L.g.gain.value ? tau : tau * 2.2); L.pan.pan.setTargetAtTime(p.pan, now, 0.1); L.src.playbackRate.setTargetAtTime(rate, now, 0.08); if (v > 0.01) L.quiet = now; else if (now - L.quiet > 3) { L.src.stop(); this.loops.delete(id); }
+    const p = this.place(x, z), v = g * p.g; L.g.gain.setTargetAtTime(v, now, v > L.g.gain.value ? tau : tau * 2.2); L.pan.pan.setTargetAtTime(p.pan, now, 0.1); L.src.playbackRate.setTargetAtTime(rate, now, 0.08); if (v > 0.01) L.quiet = now; else if (now - L.quiet > 3) { settle(L.g.gain, now); L.g.gain.setTargetAtTime(0, now, 0.05); L.src.stop(now + 0.4); this.loops.delete(id); }
   }
-  silence(): void { const now = this.mix.now; for (const [k, L] of this.loops) { L.g.gain.cancelScheduledValues(now); L.g.gain.setTargetAtTime(0, now, 0.15); L.src.stop(now + 1.2); this.loops.delete(k); } }
+  silence(): void { const now = this.mix.now; for (const [k, L] of this.loops) { settle(L.g.gain, now); L.g.gain.setTargetAtTime(0, now, 0.15); L.src.stop(now + 1.2); this.loops.delete(k); } }
   update(s: GameState, dt: number): void {
     const now = this.mix.now, L = this.listener; if (s.phase === 'victory' || s.phase === 'defeat') return; for (const t of s.towers) { let q = this.spots.get(t.plot); if (!q) this.spots.set(t.plot, (q = { x: 0, z: 0 })); q.x = t.x; q.z = t.z; if (t.type === 'pins') { const h = this.hp.get(t.id); if (h !== undefined && t.hp < h - 0.01) this.play('chew', { x: t.x, z: t.z, prio: 1, vary: 3 }); this.hp.set(t.id, t.hp); } }
     // footsteps, by distance walked

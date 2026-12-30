@@ -18,6 +18,7 @@ import { AIR_STYLES, GROUND_STYLES } from '@/kit/gates/plan';
 import { CHARMS } from '@/content/charms';
 import { ENEMY_IDS, type HeroId, type SimEvent } from '@/sim/types';
 import { pcOf, scaleSet } from '@/audio/theory';
+import { clicks } from '../tools/audio/clicks';
 import { LEVEL_ORDER, loadDef } from '@/levels';
 import type { GameState } from '@/sim/types';
 
@@ -80,6 +81,28 @@ describe('sounds', () => {
   }, 120000);
   it('rooms keep their energy and beds close their loop', () => { for (const k of ['i:cabinet', 'i:hall', 'i:outdoors']) { const s = renderKey(k, SR); let e = 0; for (const c of s.ch) for (const v of c) e += v * v; expect(e / 2).toBeCloseTo(1, 1); } const b = renderKey('b:crickets', SR); expect(b.loop).toBeDefined(); }, 60000);
   it('every diorama breathes', () => { for (const s of all) { const a = airOf(s.id); expect(a.beds.length).toBeGreaterThan(0); for (const b of a.beds) expect(BED_IDS).toContain(b.id); for (const x of a.shots) expect(SHOT_IDS).toContain(x.id); } });
+});
+
+/* A sound that begins or ends in the middle of its wave is a click, and a hundred of them an hour is a broken loudspeaker. tools/audio-clicks.mjs asks the same of whole mixes. */
+describe('clicks', () => {
+  const LOUD = { floor: 0.005, ratio: 10 };
+  it('the detector finds a jump, a spike and a gap in music, and nothing in music alone', () => {
+    const n = 96000, x = new Float32Array(n); [['strings', 62, 0], ['steel', 57, 0.2], ['flute', 74, 0.5]].forEach(([i, m, t]) => { const s = renderNote(i as InstId, m as number, 48000), at = (t as number) * 48000; const len = s.ch[0].length, up = 48000 / s.sr; for (let k = 0; at + k < n; k++) { const p = k / up, i = Math.floor(p), v = (j: number): number => (s.loop ? s.ch[0][j < len - 1 ? j : Math.round(s.loop[0] * s.sr) + (j - len + 1) % (len - 1 - Math.round(s.loop[0] * s.sr))] : s.ch[0][j] ?? 0); x[at + k] += (v(i) + (v(i + 1) - v(i)) * (p - i)) * 0.6 * Math.min(1, k / 2400, (n - at - k) / 2400); } }); const ground = clicks(x, 48000, LOUD).length; expect(ground).toBe(0);
+    for (let t = 0.6; t < 1.7; t += 0.09) { const i = Math.round(t * 48000); for (const plant of [(y: Float32Array): void => { y[i] += 0.05; }, (y: Float32Array): void => { for (let k = 0; k < 900; k++) y[i + k] += 0.05 * (1 - k / 900); }]) { const y = x.slice(); plant(y); expect(clicks(y, 48000, LOUD).some((q) => Math.abs(q.at - i) < 4), `${t}`).toBe(true); } }
+    const y = x.slice(), g = y.findIndex((v, i) => i > 60000 && Math.abs(v) > 0.05); y.fill(0, g, g + 500); expect(clicks(y, 48000, LOUD).length).toBeGreaterThan(0);
+  });
+  it('no baked sound has one', () => {
+    const keys = [...(Object.keys(INST) as InstId[]).flatMap((id) => [INST[id].lo, INST[id].hi].map((m) => `n:${id}:${m}`)), ...Object.keys(PERC).map((id) => `p:${id}:0`), ...Object.keys(SFX).map((id) => `s:${id}:0`), ...BED_IDS.map((id) => `b:${id}`), ...SHOT_IDS.map((id) => `a:${id}:0`)];
+    for (const k of keys) { const s = renderKey(k, 32000), held = !!s.loop && s.loop[0] > 0; for (const c of s.ch) { const x = held ? c.subarray(0, Math.round(s.loop![1] * s.sr)) : c, found = clicks(x, s.sr, { ...LOUD, loop: !!s.loop && !held }).filter((q) => !held || q.at < x.length - 8); expect(found.filter((q) => (q.at > 0.001 * s.sr ? q.size > 0.015 : q.size > 0.03)).map((q) => `${(q.at / s.sr * 1000).toFixed(1)} ms ${q.size.toFixed(3)}`), k).toEqual([]); expect(found.length, k).toBeLessThan(13); } }
+  }, 240000);
+  it('no note is let go of while it still rings', () => {
+    // the real envelope, followed by hand
+    type Ev = [string, number, number, number]; const seen: { gain: Ev[]; stop: number; start: number; loop: boolean }[] = []; const at = (ev: Ev[], t: number): number => { let v = 1, t0 = 0, target = 0, tau = 0, from: [number, number] | null = null; const go = (u: number): number => (tau ? target + (v - target) * Math.exp(-(u - t0) / tau) : v); const E = [...ev].sort((a, b) => a[2] - b[2]); for (let i = 0; i < E.length; i++) { const [k, a, b, c] = E[i]; if (k === 'ramp') { if (t < b && from) return from[1] + (a - from[1]) * (t - from[0]) / (b - from[0]); if (t >= b) { v = a; t0 = b; tau = 0; from = [b, a]; } continue; } if (b > t) break; if (k === 'set') { v = a; t0 = b; tau = 0; from = [b, a]; } else { v = go(b); t0 = b; target = a; tau = c; } } return go(t); };
+    const make = (): BaseAudioContext => { let cur: { gain: Ev[]; stop: number; start: number; loop: boolean } | null = null; const dull = (): Record<string, unknown> => { const p = { value: 1, setValueAtTime: () => undefined, linearRampToValueAtTime: () => undefined, setTargetAtTime: () => undefined, cancelScheduledValues: () => undefined }; return { gain: p, pan: { ...p }, frequency: { ...p }, Q: { ...p }, playbackRate: { ...p }, threshold: { ...p }, knee: { ...p }, ratio: { ...p }, attack: { ...p }, release: { ...p }, connect: (n: unknown) => n, disconnect: () => undefined }; };
+      return new Proxy({}, { get: (_, k) => k === 'currentTime' ? 1 : k === 'sampleRate' ? 48000 : k === 'destination' ? dull() : k === 'createBufferSource' ? () => { cur = { gain: [], stop: Infinity, start: 0, loop: false }; const c = cur; seen.push(c); return { ...dull(), set loop(v: boolean) { c.loop = v; }, start: (t: number) => { c.start = t; }, stop: (t: number) => { c.stop = t; } }; } : k === 'createGain' ? () => { const c = cur; cur = null; return !c ? dull() : { ...dull(), gain: { set value(v: number) { c.gain.push(['set', v, 0, 0]); }, setValueAtTime: (v: number, t: number) => c.gain.push(['set', v, t, 0]), linearRampToValueAtTime: (v: number, t: number) => c.gain.push(['ramp', v, t, 0]), setTargetAtTime: (v: number, t: number, tau: number) => c.gain.push(['to', v, t, tau]) } }; } : dull }) as unknown as BaseAudioContext; };
+    const D = 2.2, b = { buf: { duration: D, sampleRate: 48000 }, loop: [0.6, 2.1] }, mix = new Mix(make(), { note: () => ({ b, rate: 1 }), get: () => null, want: () => undefined, ready: () => Promise.resolve() } as unknown as Bank); let n = 0;
+    for (const id of Object.keys(INST) as InstId[]) for (let dur = 0.05; dur < 2.4; dur += 0.0371) for (const [vel, loud] of [[0.9, 0.8], [0.35, 0.5], [0.12, 0.2]]) { seen.length = 0; mix.note({} as AudioNode, id, 60, 2, dur, vel, 0, loud); const s = seen[0]; if (!s || s.stop - s.start >= D && !s.loop) continue; n++; expect(at(s.gain, s.stop), `${id} ${dur.toFixed(3)} s, ${vel}`).toBeLessThan(0.012); } expect(n).toBeGreaterThan(500);
+  });
 });
 
 /** just enough of a sound card to notice when somebody plays into thin air */
