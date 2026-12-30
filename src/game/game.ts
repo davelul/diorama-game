@@ -212,7 +212,12 @@ export class Game {
 
   /** round trips by hero slot */ private readonly pingBuf: number[] = [];
   private pings(n: NetSession): number[] { const b = this.pingBuf; b.length = 0; for (const p of n.net.players) if (p.slot >= 0) b[p.slot] = p.ping; return b; }
-  private note(n: NetSession): L | undefined { const v = n.net; return v.hostPaused && !n.isHost ? netStatusText.hostPaused : v.phase === 'lagging' ? netStatusText.lagging : undefined; }
+  private note(n: NetSession): L | undefined { const v = n.net; return v.hostPaused && !n.isHost ? netStatusText.hostPaused : v.phase === 'lagging' ? netStatusText.lagging : this.catching(n); }
+  /** Somebody who came late picks cards alone, and the wave box is away meanwhile: say why. */
+  private catching(n: NetSession): L | undefined {
+    const s = n.state, d = s.draft; if (!d || d.options[n.slot]?.length) return undefined; const h = s.heroes.find((x) => d.options[x.id]?.length && d.picked[x.id] === null); if (!h) return undefined;
+    const T = netStatusText.catchingUp; return { en: T.en.replace('{name}', h.name), no: T.no.replace('{name}', h.name) };
+  }
 
   // ---------------------------------------------------------------- frame
   tick(dt: number): void {

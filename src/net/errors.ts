@@ -37,6 +37,7 @@ export const netStatusText = {
   reconnecting: { en: 'Connection lost. Trying to get back in…', no: 'Mistet forbindelsen. Prøver å komme inn igjen …' },
   lagging: { en: 'Slow connection', no: 'Treg forbindelse' },
   hostPaused: { en: 'The host has paused.', no: 'Verten har satt spillet på pause.' },
+  catchingUp: { en: '{name} is picking charms to catch up. The wave can wait.', no: '{name} velger amuletter for å ta dere igjen. Bølgen venter.' },
   waiting: { en: 'Waiting for the others to load', no: 'Venter på at de andre laster' },
   handed: { en: '{host} had to go. {name} keeps the Lamp now; the wave starts over.', no: '{host} måtte gå. {name} passer Lampen nå; bølgen begynner på nytt.' },
   handedToYou: { en: '{host} had to go. You keep the Lamp for everybody now; the wave starts over.', no: '{host} måtte gå. Nå passer du Lampen for alle; bølgen begynner på nytt.' },
