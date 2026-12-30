@@ -8,18 +8,21 @@ import { definePlants, plant, type Brush } from '@/kit/flora';
 import { buildGrass } from '@/kit/grass';
 import { mask as m, scatter, type Mask, type Spot, type Terrain } from '@/kit/terrain';
 import { Batch, box, cyl, lathe, log, mixc, ring, sheet, tube, type V3 } from '@/kit';
-import { PLACES as Q, bedHalf, brookAt, ground } from './land';
+import { PLACES as Q, STAURS, TREES, bedHalf, brookAt, cutX, ground } from './land';
 
 const wob = (x: number, z: number, k = 1): number => (noise2(x * 0.35 + 9, z * 0.35) - 0.5) * k;
 /** dry ground beside the brook: 0 at the bank, 1 out in the field */
 const bank = (x: number, z: number, a = 1.7, c = 2.5): number => { const { d, s } = brookAt(x, z); return smooth(a, c, d - bedHalf(s) + wob(x, z, 0.8)); };
-/** where the scythe stopped last night: west of this line it is stubble */
-const cutX = (z: number): number => (z > 12 ? -5.4 + (26 - z) * 0.2 : -2.9) + 0.35 * Math.sin(z * 0.9);
-export const wheat: Mask = (x, z) => smooth(4.6, 5.3, z + wob(x, z)) * smooth(cutX(z) - 0.12, cutX(z) + 0.12, x) * bank(x, z) * (1 - smooth(21.5, 22, x) * (1 - smooth(24, 25.5, x)) * 0);
-const wheatEast: Mask = (x, z, h, s, p) => (x > 23.2 ? 0 : wheat(x, z, h, s, p));
+/** middle of the south road as z(x), and the west edge of the home field */
+const ROAD_Z: [number, number][] = [[-18, 13], [-13.4, 16.4], [-6.8, 15.8], [-1.2, 12.0], [6.4, 13.8], [10.4, 20.2], [11, 60]], WEST: [number, number][] = [[1, -9.4], [5.6, -11.9], [11, -14.9], [16, -13]];
+const lin = (l: [number, number][], q: number): number => { let i = 0; while (i < l.length - 2 && l[i + 1][0] < q) i++; const [a, u] = l[i], [b, v] = l[i + 1], t = Math.min(1, Math.max(0, (q - a) / (b - a))); return u + (v - u) * t; };
+/** the home field: everything between the brook and the south road, and on past it to the edge of the table */
+export const wheat: Mask = (x, z) => { const w = z > lin(ROAD_Z, x) ? cutX(z) : lin(WEST, z) + wob(x, z); return x > 23.2 ? 0 : smooth(w - 0.12, w + 0.12, x) * smooth(1.6, 2.2, z + wob(x, z)) * bank(x, z) * smooth(1.2, 1.7, Math.hypot(x + 4.2, z - 5.4) + wob(x * 3, z * 3, 0.5)); };
+/** the high field behind the mill */
+export const highField: Mask = (x, z) => smooth(-4.9, -4.4, x + wob(x, z)) * (1 - smooth(13.1, 13.5, x)) * (1 - smooth(-17.4, -16.9, z + 0.1 * Math.abs(x - 3) + wob(x, z))) * bank(x, z);
 export const barley: Mask = (x, z) => smooth(18.6, 19.1, x + wob(x, z, 0.8)) * smooth(-16.2, -15.6, z + wob(x, z)) * (1 - smooth(-3.6, -3.0, z + wob(x, z))) * bank(x, z);
 export const stubble: Mask = (x, z) => smooth(-22.0, -21.4, x + wob(x, z)) * (1 - smooth(cutX(z) - 0.3, cutX(z) - 0.05, x)) * smooth(17.4, 18.0, z + wob(x, z));
-const crop: Mask = (x, z, h, s, p) => Math.max(wheatEast(x, z, h, s, p), barley(x, z, h, s, p), stubble(x, z, h, s, p));
+const crop: Mask = (x, z, h, s, p) => Math.max(wheat(x, z, h, s, p), highField(x, z, h, s, p), barley(x, z, h, s, p), stubble(x, z, h, s, p));
 export const fieldMask = crop;
 /** 1 along the outside of a field, for flowers */
 const rim = (f: Mask, r: number): Mask => (x, z, h, s, p) => { let q = 0; for (let k = 0; k < 6; k++) { const a = k * 1.047; q = Math.max(q, f(x + Math.cos(a) * r, z + Math.sin(a) * r, h, s, p)); } return q * (1 - 0.86 * f(x, z, h, s, p)); };
@@ -36,39 +39,35 @@ function staur(b: Brush): void {
 definePlants({ millStaur: { variants: 4, h: 1.9, shade: [0.75, 0.6], vary: 0.07, sink: 0, lean: 0, build: staur } });
 
 const spot = (x: number, z: number, scale = 1, rot = 0, r = 0.5): Spot => ({ x, y: ground(x, z), z, rot, scale, nx: 0, ny: 1, nz: 0, r });
-export const STAUR: Spot[] = (() => { const o: Spot[] = []; let k = 0; for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) { const x = -20.2 + i * 2.35 + (j % 2) * 1.1 + wob(i * 7, j * 5, 0.5), z = 19.9 + j * 2.35 + wob(i * 3, j * 9, 0.5); if (x > cutX(z) - 1 || Math.hypot(x + 15.6, z - 20.6) < 2.6) continue; o.push(spot(x, z, 0.94 + 0.14 * ((k * 0.37) % 1), k * 1.9, (k * 0.61) % 1)); k++; } return o; })();
-
 /** Everything that grows. Returns the total triangle count for the log. */
 export function plantFields(engine: Engine, def: LevelDef, rng: Rng, T: Terrain, group: THREE.Group): number {
   let tris = 0; const put = (name: string, s: Spot[], o: Parameters<typeof plant>[3] = {}): void => { const g = plant(engine, name, s, { terrain: T, ...o }); tris += g.userData.tris ?? 0; group.add(g); };
   const notCrop = m.not(crop), dryLand: [number, number] = [0.45, 99];
   // trees: dark spruces far back for depth, birches on the hill, fruit in the yard, a willow with its feet in the brook
-  put('spruce', [spot(-28.2, -23.6, 1.0, 0.3), spot(-25.4, -24.6, 1.15, 1.9), spot(-21.4, -24.7, 0.92, 4.1), spot(-28.4, -19.8, 0.8, 2.2), spot(17.6, -24.4, 0.95, 5.2), spot(21.4, -24.9, 1.12, 0.8), spot(28.4, -24.2, 1.0, 3.2), spot(28.6, -19.6, 0.82, 1.2)], { leaf: '#33502f', leaf2: '#5f7a42' });
-  put('birchClump', [spot(-17.8, -23.4, 0.95, 0.4), spot(13.2, -24.2, 0.9, 2.3)]); put('birch', [spot(-13.0, -24.3, 0.95, 1), spot(-27.9, -14.6, 0.85, 3), spot(28.2, -13.2, 0.9, 5)]);
-  put('oak', [spot(-3.6, -22.9, 1.0, 0.7)]); put('apple', [spot(-27.4, 1.6, 0.95, 0.5), spot(-19.0, 9.0, 0.85, 2.4)], { flower: '#c8402a' }); put('willow', [spot(27.2, 6.6, 0.85, 1.2)]);
+  for (const n of new Set(TREES.map((t) => t[0]))) put(n, TREES.filter((t) => t[0] === n).map(([, x, z, k, r], i) => spot(x, z, k, r, (i * 0.37) % 1)), n === 'spruce' ? { leaf: '#33502f', leaf2: '#5f7a42' } : n === 'apple' ? { flower: '#c8402a' } : {});
   put('berryBush', scatter({ def, rng, count: 9, radius: 3.2, mask: m.all(notCrop, m.nearEdge(5, 1)), avoid: { road: 1.6, plot: 1.6, edge: 0.9 }, water: dryLand, tall: 1.2 }));
   put('bush', scatter({ def, rng, count: 14, radius: 2.6, mask: notCrop, avoid: { road: 1.3, plot: 1.3, edge: 0.7 }, water: dryLand, tall: 1.2, cluster: { freq: 0.12, amount: 0.7 } }));
   // staur
-  put('millStaur', STAUR);
+  put('millStaur', STAURS.map(([x, z], k) => spot(x, z, 0.94 + 0.14 * ((k * 0.37) % 1), k * 1.9, (k * 0.61) % 1)));
   // flowers
   const fl = (n: string, count: number, mask: Mask, seed: number, o: Parameters<typeof plant>[3] = {}, avoid = {}): void => put(n, scatter({ def, rng, count, radius: 0.5, mask, avoid: { road: 0.12, plot: 0.25, edge: 0.25, ...avoid }, water: [0.35, 99], cluster: { freq: 0.16, amount: 0.86, seed }, scale: [0.85, 1.2] }), { castShadow: false, ...o });
-  fl('poppy', 210, m.any(rim(wheatEast, 1.0), rim(barley, 0.9), m.times(m.disc(Q.scarecrow.x, Q.scarecrow.z, 1.6, 0.5), 0.8), m.times(rim(stubble, 0.8), 0.5)), 1); fl('cornflower', 90, m.any(rim(wheatEast, 0.8), rim(barley, 0.8)), 2);
-  fl('daisy', 120, m.all(notCrop, m.not(m.nearEdge(0.5))), 3); fl('buttercup', 70, m.all(notCrop, m.shore(0.4, 1.6, 0.3)), 4);
+  fl('poppy', 330, m.any(m.times(m.all(notCrop, m.any(m.disc(-17.6, 5.6, 2.2, 1), m.disc(-14.2, -9.4, 2.6, 1.2), m.disc(-23.4, -10.8, 2.2, 1), m.disc(-0.6, -4.9, 1.4, 0.8))), 0.95), rim(wheat, 1.0), rim(highField, 1.0), rim(barley, 0.9), m.times(m.disc(Q.scarecrow.x, Q.scarecrow.z, 1.6, 0.5), 0.8), m.times(rim(stubble, 0.8), 0.5)), 1); fl('cornflower', 90, m.any(rim(wheat, 0.8), rim(barley, 0.8)), 2);
+  fl('daisy', 80, m.all(notCrop, m.any(m.disc(-22.6, -8.6, 3, 1), m.disc(-20.6, -17.4, 2.6, 1), m.disc(18.6, -20.4, 3.4, 1.5), m.disc(-9.6, -14.6, 2.4, 1), m.disc(26.2, 1.8, 2.4, 1))), 3); fl('buttercup', 60, m.all(notCrop, m.shore(0.4, 1.5, 0.3)), 4);
   // a rank of sunflowers behind the barn and one along the back of the wheat
   const sun: Spot[] = []; for (let i = 0; i < 7; i++) sun.push(spot(-21.9 + 0.12 * Math.sin(i * 2), 16.6 + i * 0.82, 0.92 + 0.2 * ((i * 0.41) % 1), 0.7 + 0.2 * Math.sin(i * 5), (i * 0.37) % 1)); for (let i = 0; i < 6; i++) sun.push(spot(12.6 + i * 0.95, 6.0 + 0.2 * Math.sin(i * 3), 0.95 + 0.2 * ((i * 0.53) % 1), 0.5, (i * 0.29) % 1)); put('sunflower', sun);
   put('cattail', scatter({ def, rng, count: 26, radius: 0.7, mask: m.shore(-0.25, 0.12, 0.12), avoid: { road: 1.5, plot: 0.8, edge: 0.15 }, water: [-0.35, 0.3], cluster: { freq: 0.2, amount: 0.9, seed: 5 } }));
   put('cabbage', (() => { const o: Spot[] = []; for (let j = 0; j < 3; j++) for (let i = 0; i < 5; i++) o.push(spot(-28.4 + i * 0.62, -2.4 + j * 0.8, 0.9 + 0.2 * ((i * j * 0.37) % 1), i * 2 + j)); return o; })()); put('pumpkin', [spot(-28.3, -0.1, 0.9, 1), spot(-27.3, 0.05, 1.1, 2), spot(-26.4, -0.1, 0.8, 3)]);
   // grass last: it reads the finished ground
   const dress = (o: Parameters<typeof buildGrass>[2]): void => { const g = buildGrass(engine, def, o); tris += g.tris; group.add(g.group); };
-  dress({ kind: 'wheat', mask: wheatEast, density: 0.82, plot: 0.35, road: 0.2 }); dress({ kind: 'barley', mask: barley, density: 0.6, tip: '#cfc184', head: '#efdca4', plot: 0.35, seed: 'b' });
-  dress({ kind: 'stubble', mask: stubble, density: 0.7, plot: 0.2, road: 0.15 }); dress({ kind: 'meadow', mask: notCrop, density: 0.46, height: 0.88, dryness: 0.42, tip: '#9cb04a', dry: '#d8bf6c' });
+  dress({ kind: 'wheat', mask: wheat, density: 0.78, plot: 0.35, road: 0.32 }); dress({ kind: 'wheat', mask: highField, density: 0.62, plot: 0.4, road: 0.4, seed: 'high' }); dress({ kind: 'barley', mask: barley, density: 0.6, tip: '#cfc184', head: '#efdca4', plot: 0.35, seed: 'b' });
+  dress({ kind: 'stubble', mask: stubble, density: 0.7, plot: 0.2, road: 0.15 }); dress({ kind: 'meadow', mask: notCrop, density: 0.46, height: 0.88, dryness: 0.56, root: '#4a5520', tip: '#a8b04a', dry: '#e2c670' });
   return tris;
 }
 
 /** Straw man, straw hat. The hat has found a new owner. */
 export function scarecrow(b: Batch): void {
   const R = b.rng, p = Q.scarecrow; b.at([p.x, ground(p.x, p.z), p.z], 0.32, () => {
-    b.add(log(2.5, 0.055, 0.05, { rng: R }), 'log.old', { at: [0, 1.15, 0], rot: [0, 0, Math.PI / 2 + 0.05] }); b.add(log(1.95, 0.045, 0.035, { rng: R }), 'log.old', { at: [-0.02, 1.62, 0], rot: [0, 0, -0.06] });
+    b.add(log(2.1, 0.055, 0.05, { rng: R }), 'log.old', { at: [0, 0.95, 0], rot: [0, 0, Math.PI / 2 + 0.05] }); b.add(log(1.95, 0.045, 0.035, { rng: R }), 'log.old', { at: [-0.02, 1.62, 0], rot: [0, 0, -0.06] });
     // coat: a loose sleeved sheet that moves
     b.add(sheet(16, 8, (u, v) => { const a = u * 2 * Math.PI, r = 0.2 + 0.17 * v + 0.03 * Math.sin(a * 5) * v; return [Math.sin(a) * r * 1.25, 1.72 - 1.0 * v, Math.cos(a) * r * 0.7]; }, { thick: 0.015, sway: (_u, v) => [0.03, 0, 0.05, v * 0.9] }), 'linen', { color: '#4b6076' });
     for (const s of [1, -1]) { b.add(sheet(10, 6, (u, v) => { const a = u * 2 * Math.PI, r = 0.1 + 0.05 * v; return [s * (0.16 + 0.68 * v), 1.63 - s * 0.04 * v + Math.cos(a) * r - 0.07 * v, Math.sin(a) * r]; }, { thick: 0.012, sway: (u, v) => [0, 0.03, 0.05, v * Math.abs(Math.sin(u * 3.14))] }), 'linen', { color: '#4b6076' }); for (let k = 0; k < 11; k++) { const a = R.next() * 6.28, l = R.range(0.1, 0.24); b.add(tube([[s * 0.84, 1.56 - s * 0.05, 0], [s * (0.84 + l), 1.56 - s * 0.05 + Math.sin(a) * 0.09, Math.cos(a) * 0.09]], 0.009, { around: 3, smooth: false, caps: false }), 'straw'); } }
@@ -76,7 +75,7 @@ export function scarecrow(b: Batch): void {
     b.add(lathe([[0.0, 0], [0.1, 0.02], [0.18, 0.13], [0.19, 0.24], [0.13, 0.36], [0, 0.4]], 16, { bevel: 0, crease: 150, shape: (a) => 1 + 0.03 * Math.sin(a * 5) }), 'linen', { at: [0.0, 1.78, 0], rot: [0.12, 0.2, 0.09], color: '#d9c49a' }); b.add(ring(0.12, 0.02, 14, 5), 'rope', { at: [0, 1.81, 0] });
     b.at([0.0, 1.78, 0], [0.12, 0.2, 0.09], () => { for (const s of [1, -1]) for (const q of [1, -1]) b.add(box(0.075, 0.014, 0.012, { bevel: 0 }), 'coal', { at: [s * 0.07, 0.24, 0.178], rot: [0, s * 0.35, q * 0.78] }); b.add(tube([[-0.08, 0.13, 0.172], [-0.03, 0.105, 0.187], [0.04, 0.12, 0.187], [0.09, 0.15, 0.165]], 0.008, { around: 4 }), 'coal'); for (let k = 0; k < 14; k++) { const a = R.next() * 6.28; b.add(tube([[Math.cos(a) * 0.05, 0.36, Math.sin(a) * 0.05], [Math.cos(a) * R.range(0.12, 0.2), 0.44 + R.range(-0.06, 0.06), Math.sin(a) * 0.17]], 0.008, { around: 3, smooth: false, caps: false }), 'straw'); } });
     b.add(sheet(6, 5, (u, v) => [(u - 0.5) * (0.42 - 0.2 * v), 1.78 - v * 0.34, 0.215 + 0.02 * Math.sin(u * 9)], { thick: 0.012, sway: (_u, v) => [0, 0, 0.04, v] }), 'linen', { color: '#b8362a' });
-    b.anchor('crow', [-0.78, 1.72, 0]);
+    crow(b, [-0.72, 1.7, 0]);
   });
 }
 /** Four-wheeled hay cart with a load of sheaves; someone is asleep on the shady side. */
@@ -96,3 +95,13 @@ export function hayCart(b: Batch, x: number, z: number, rot: number): void {
 export function wagonWheel(b: Batch, at: V3, r: number, lean = 0): void { b.at(at, [lean, 0, 0], () => { b.add(lathe([[r - 0.08, -0.035], [r, -0.035], [r, 0.035], [r - 0.08, 0.035], [r - 0.08, -0.035]], 26, { bevel: 0.008 }).rot(Math.PI / 2, 0, 0), 'wood.old', { color: '#8a5a44' }); b.add(lathe([[r - 0.002, -0.04], [r + 0.014, -0.04], [r + 0.014, 0.04], [r - 0.002, 0.04]], 26, { bevel: 0 }).rot(Math.PI / 2, 0, 0), 'iron.rusty'); for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.283; b.add(tube([[Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0], [Math.cos(a) * (r - 0.05), Math.sin(a) * (r - 0.05), 0]], 0.022, { around: 6, smooth: false, caps: false }), 'wood.old', { color: '#8a5a44' }); } b.add(lathe([[0, -0.1], [0.075, -0.1], [0.095, 0], [0.075, 0.1], [0, 0.12]], 12).rot(Math.PI / 2, 0, 0), 'wood.dark'); }); }
 /** One bound sheaf, lying along X. */
 export function sheaf(b: Batch, at: V3, rot: V3, s = 1): void { const R = b.rng, ph = R.next() * 6; b.add(lathe([[0, -0.5], [0.13, -0.5], [0.1, -0.1], [0.085, 0.0], [0.13, 0.25], [0.2, 0.46], [0.13, 0.56], [0, 0.52]].map(([r, y]): [number, number] => [r * s, y * s]), 11, { bevel: 0, crease: 150, shape: (a, t) => 1 + 0.12 * Math.sin(a * 5 + ph) + 0.1 * Math.sin(a * 9 + ph * 3) * t }).rot(0, 0, -Math.PI / 2), 'straw', { at, rot, color: mixc('#d8ab55', '#ecd08c', R.next()), jitter: 0.1 }); b.at(at, rot, () => b.add(ring(0.095 * s, 0.018 * s, 10, 4).rot(0, 0, Math.PI / 2), 'straw', { color: '#a87c34' })); }
+/** The crow, wearing the scarecrow's hat. It is a good hat. */
+export function crow(b: Batch, at: V3): void {
+  b.at(at, 0.5, () => {
+    b.add(lathe([[0, -0.24], [0.05, -0.2], [0.115, -0.04], [0.12, 0.08], [0.075, 0.19], [0, 0.23]], 14, { bevel: 0, crease: 150 }).rot(Math.PI / 2 - 0.5, 0, 0), 'coal', { at: [0, 0.2, 0], color: '#1b1d24' }); b.add(box(0.12, 0.02, 0.24, { bevel: 0.006 }), 'coal', { at: [0, 0.07, -0.25], rot: [0.5, 0, 0], color: '#14161c' }); for (const s of [1, -1]) { b.add(lathe([[0, -0.2], [0.04, -0.14], [0.085, 0.02], [0.05, 0.14], [0, 0.17]], 10, { bevel: 0, crease: 150 }).rot(Math.PI / 2 - 0.42, 0, 0), 'coal', { at: [s * 0.075, 0.2, -0.03], scale: [0.5, 1, 1], color: '#22252e' }); b.add(tube([[s * 0.04, 0.1, 0.02], [s * 0.045, 0.0, 0.03]], 0.01, { around: 4 }), 'iron'); }
+    b.node('crow', [0, 0.36, 0.11], 0, (q) => {
+      q.add(lathe([[0, -0.08], [0.06, -0.05], [0.082, 0.01], [0.06, 0.07], [0, 0.09]], 12, { bevel: 0, crease: 150 }), 'coal', { color: '#1b1d24' }); q.add(lathe([[0.03, 0], [0.022, 0.06], [0, 0.14]], 8, { bevel: 0 }).rot(Math.PI / 2 + 0.15, 0, 0), 'coal', { at: [0, 0.0, 0.065], color: '#0d0d10' }); for (const s of [1, -1]) q.add(lathe([[0, -0.014], [0.014, 0], [0, 0.014]], 7, { bevel: 0 }), 'enamel', { at: [s * 0.06, 0.02, 0.045], color: '#e8d9a8' });
+      q.at([0, 0.065, -0.01], [-0.12, 0, 0.14], () => { q.add(lathe([[0, 0.0], [0.085, 0.0], [0.24, -0.02], [0.255, -0.005], [0.24, 0.005], [0.1, 0.025], [0.088, 0.12], [0.05, 0.15], [0, 0.152]], 18, { bevel: 0, shape: (a, t) => 1 + 0.05 * Math.sin(a * 2 + 1) * (t < 0.6 ? 1 : 0) }), 'straw', { color: '#d9b262' }); q.add(ring(0.093, 0.014, 16, 5), 'linen', { at: [0, 0.035, 0], color: '#b8362a' }); });
+    }, (o, t) => { const k = Math.floor(t * 0.7), a = Math.sin(k * 12.9898) * 43758.5453, r = a - Math.floor(a), f = Math.min(1, (t * 0.7 - k) * 9); const c = Math.sin((k - 1) * 12.9898) * 43758.5453, r0 = c - Math.floor(c); o.rotation.y = ((r0 + (r - r0) * f) - 0.5) * 2.0; o.rotation.z = ((r0 * 7) % 1 - 0.5) * 0.5 * (1 - f) + ((r * 7) % 1 - 0.5) * 0.5 * f; });
+  });
+}

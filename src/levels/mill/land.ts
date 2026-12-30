@@ -10,12 +10,13 @@ import type { Bounds, PathDef, PlotDef } from '../types';
 export const BOUNDS: Bounds = { type: 'rect', hx: 30, hz: 26, r: 3 };
 export const WATER_Y = 0;
 /** the windmill: centre of the tower, height of the knoll's top, which way the sails look (rad, 0 = +Z) */
-export const MILL = { x: 3.6, z: -13.4, y: 4.3, r: 3.05, face: 0.30 };
+export const MILL = { x: 3.4, z: -9.7, y: 3.3, r: 3.05, face: 0.30 };
 /** the Lamp hangs in the mill's open door */
-export const LAMP = { x: MILL.x + Math.sin(0.62) * 3.25, y: MILL.y + 1.75, z: MILL.z + Math.cos(0.62) * 3.25 };
+export const DOOR = 0.80;
+export const LAMP = { x: MILL.x + Math.sin(DOOR) * 3.25, y: MILL.y + 1.75, z: MILL.z + Math.cos(DOOR) * 3.25 };
 
 // ---- roads: two ways in, one bridge, a hairpin up the knoll
-const M: P2 = [-12.8, -3.4], SHARED: P2[] = [M, [-7.0, -5.7], [-1.6, -4.2], [5.2, -2.9], [11.8, -3.3], [15.9, -6.8], [14.0, -11.4], [9.9, -11.1], [7.0, -9.4]];
+const M: P2 = [-12.8, -3.4], SHARED: P2[] = [M, [-7.0, -5.7], [-1.6, -4.2], [5.2, -2.9], [11.6, -2.7], [15.9, -5.6], [15.2, -10.4], [11.4, -11.3], [8.6, -9.0], [7.2, -7.7]];
 export const ROAD_A: P2[] = [[-30.6, -18.4], [-24, -19.3], [-17.4, -17.2], [-16.6, -11.6], [-21.6, -8.0], [-23.8, -2.8], [-20.2, 1.5], [-15.6, 0.2], ...SHARED];
 export const ROAD_B: P2[] = [[8.6, 26.6], [10.4, 20.2], [6.4, 13.8], [-1.2, 12.0], [-6.8, 15.8], [-13.4, 16.4], [-16.8, 11.2], [-13.6, 5.6], [-11.6, 1.0], ...SHARED];
 export const paths: PathDef[] = [{ pts: ROAD_A, width: 3 }, { pts: ROAD_B, width: 3 }];
@@ -38,23 +39,38 @@ export const PLACES = {
   /** the brother's water mill, wheel on its south wall */
   kvern: { x: 18.4, z: -0.35, rot: 0, hx: 1.75, hz: 1.35 },
   wheel: { x: 18.6, y: 1.42, z: 1.95, r: 1.82, w: 0.95 },
-  house: { x: -25.4, z: 11.4, rot: Math.PI / 2 - 0.10, hx: 3.1, hz: 1.95 },
-  barn: { x: -25.6, z: 19.4, rot: 0.10, hx: 2.5, hz: 3.2 },
-  privy: { x: -28.0, z: 6.2, rot: 1.2, hx: 0.55, hz: 0.55 },
+  house: { x: -25.7, z: 9.2, rot: 0.12, hx: 3.05, hz: 1.95 },
+  barn: { x: -25.7, z: 19.7, rot: 0.10, hx: 2.5, hz: 3.1 },
+  privy: { x: -28.4, z: 4.9, rot: 0.9, hx: 0.55, hz: 0.55 },
   hives: { x: -9.6, z: -17.6 },
   /** the wooden flume from the spring in the hill to the wheel; y = water level */
   flume: [[25.8, 5.15, -18.2], [25.9, 4.85, -12.5], [25.2, 4.5, -6.6], [24.2, 4.15, -1.2], [23.0, 3.95, 1.0], [21.2, 3.8, 1.95], [19.0, 3.7, 1.95]] as [number, number, number][],
   spring: { x: 25.7, z: -20.6 },
   scarecrow: { x: 3.4, z: 8.4 },
-  brake: { x: -0.7, z: -12.3 },
+  brake: { x: -1.3, z: -11.9 },
 };
+/** where the scythe stopped last night: west of this line it is stubble */
+export const cutX = (z: number): number => -5.4 + (26 - z) * 0.2 + 0.35 * Math.sin(z * 0.9);
+export const CART = { x: -15.6, z: 20.6, rot: 0.35 };
+/** name, x, z, scale, yaw, trunk radius */
+export const TREES: [string, number, number, number, number, number][] = [
+  ['spruce', -28.2, -23.6, 1.0, 0.3, 0.4], ['spruce', -25.4, -24.6, 1.15, 1.9, 0.4], ['spruce', -21.4, -24.7, 0.92, 4.1, 0.4], ['spruce', -28.4, -19.9, 0.8, 2.2, 0.35], ['spruce', 18.6, -24.6, 0.95, 5.2, 0.4], ['spruce', 21.8, -24.9, 1.12, 0.8, 0.4], ['spruce', 28.4, -24.2, 1.0, 3.2, 0.4], ['spruce', 28.6, -19.6, 0.82, 1.2, 0.35],
+  ['birchClump', -17.8, -23.6, 0.95, 0.4, 0.5], ['birchClump', 15.6, -24.3, 0.85, 2.3, 0.5], ['birch', -27.9, -14.6, 0.85, 3, 0.25], ['birch', 28.2, -13.2, 0.9, 5, 0.25], ['oak', -12.6, -23.0, 0.95, 0.7, 0.45], ['apple', -23.4, 3.3, 0.85, 0.5, 0.25], ['apple', -20.2, 9.0, 0.8, 2.4, 0.25], ['willow', 27.2, 6.6, 0.85, 1.2, 0.4],
+];
+/** sheaf-poles in the stubble, three ragged rows */
+export const STAURS: P2[] = (() => { const o: P2[] = [], w = (x: number, z: number): number => (noise2(x * 0.35 + 9, z * 0.35) - 0.5) * 0.5; for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) { const x = -20.2 + i * 2.35 + (j % 2) * 1.1 + w(i * 7, j * 5), z = 19.9 + j * 2.35 + w(i * 3, j * 9); if (x < cutX(z) - 1 && Math.hypot(x - CART.x, z - CART.z) > 2.6) o.push([x, z]); } return o; })();
+/** fences as polylines; the hero has to go round them, the sheep do not */
+export const FENCES: { kind: 'picket' | 'skigard'; pts: P2[] }[] = [
+  { kind: 'picket', pts: [[-25.7, 0.7], [-25.7, -3.1], [-29.2, -3.1]] }, { kind: 'picket', pts: [[-29.2, 0.7], [-27.1, 0.7]] },
+  { kind: 'skigard', pts: [[-19.6, -21.4], [-15.6, -20.9], [-11.6, -21.4]] }, { kind: 'skigard', pts: [[14.3, -25.2], [14.5, -17.6]] }, { kind: 'skigard', pts: [[16.2, -17.2], [20.4, -16.9], [24.4, -17.0], [29.2, -17.4]] },
+];
 export const plots: PlotDef[] = [
   // the back road
   { x: -21.6, z: -13.6, kind: 'std' }, { x: -13.2, z: -14.2, kind: 'std', bonus: 'high' }, { x: -27.3, z: -5.6, kind: 'std' }, { x: -18.9, z: -3.6, kind: 'std', bonus: 'high' }, { x: -21.4, z: 5.2, kind: 'std' },
   // the south road
   { x: -20.9, z: 13.0, kind: 'std' }, { x: -12.0, z: 11.2, kind: 'std' }, { x: -2.6, z: 16.4, kind: 'std' }, { x: 0.6, z: 8.2, kind: 'std' }, { x: 11.2, z: 14.0, kind: 'std' }, { x: -8.2, z: 4.6, kind: 'std' },
   // the knoll
-  { x: -1.3, z: -8.2, kind: 'std', bonus: 'high' }, { x: 3.6, z: -6.6, kind: 'std' }, { x: 11.2, z: -7.2, kind: 'std' }, { x: 19.6, z: -7.6, kind: 'std' }, { x: 17.6, z: -14.0, kind: 'std', bonus: 'high' },
+  { x: -1.2, z: -8.0, kind: 'std', bonus: 'high' }, { x: 9.2, z: -15.2, kind: 'std', bonus: 'high' }, { x: 11.6, z: -7.0, kind: 'std' }, { x: 19.7, z: -7.2, kind: 'std' }, { x: 17.8, z: -13.8, kind: 'std', bonus: 'high' },
 ];
 const barricade = (path: number, s: number): PlotDef => { const q = P[path].at(s); return { x: q.x, z: q.z, rot: Math.atan2(q.tx, q.tz), kind: 'path' }; };
 plots.push(barricade(0, 34), barricade(1, 38), barricade(0, P[0].length - 30));
@@ -70,11 +86,11 @@ function terrain(x: number, z: number): number {
   h += 0.9 * bump(x, z, -18.9, -3.6, 3.6) + 0.7 * bump(x, z, -13.4, -14.4, 3.6);
   // the knoll
   const r = Math.hypot(x - MILL.x, z - MILL.z) + (noise2(x * 0.4, z * 0.4) - 0.5) * 0.9;
-  h = smax(h, MILL.y - 0.012 * r - 3.9 * smooth(5.0, 11.4, r), 0.5);
+  h = smax(h, MILL.y - 0.012 * r - 2.7 * smooth(5.2, 11.0, r), 0.5);
   return h;
 }
 /** road height along the shared stretch, measured back from the mill door */
-const CLIMB: P2[] = [[0, 4.25], [3, 4.2], [8.5, 3.85], [14, 3.2], [20, 2.7], [27, 2.35], [33, 2.05], [40, 1.75]];
+const CLIMB: P2[] = [[0, 3.27], [3, 3.24], [8.5, 3.0], [14, 2.7], [20, 2.42], [27, 2.2], [33, 2.0], [40, 1.75]];
 const climb = (e: number): number => { let i = 0; while (i < CLIMB.length - 2 && CLIMB[i + 1][0] < e) i++; const [a, u] = CLIMB[i], [b, v] = CLIMB[i + 1]; return u + (v - u) * clamp01((e - a) / (b - a)); };
 const dry = shapeGround(terrain, paths, plots, { shoulder: 1.9, profile: (p, s, h) => { const e = P[p].length - s; return h + (climb(e) - h) * smooth(46, 40, e); } });
 /** the ground without the bridge: what the terrain mesh and the brook's bed show */

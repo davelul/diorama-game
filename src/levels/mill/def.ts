@@ -1,7 +1,7 @@
 /** 2 · The Mill / Kornmølla — gameplay half. The land itself lives in land.ts. */
 import type { Collider, LevelDef } from '../types';
 import { CAMPAIGN } from '@/content/rosters';
-import { BOUNDS, BRIDGE, LAMP, MILL, PLACES as Q, WATER_Y, blocked, height, paths, plots } from './land';
+import { BOUNDS, BRIDGE, CART, FENCES, LAMP, MILL, PLACES as Q, STAURS, TREES, WATER_Y, blocked, height, paths, plots } from './land';
 
 const side = (v: number): Collider => ({ c: [BRIDGE.x + BRIDGE.tz * v, BRIDGE.z - BRIDGE.tx * v], h: [0.22, BRIDGE.half - 0.2], rot: BRIDGE.rot });
 const colliders: Collider[] = [
@@ -12,6 +12,9 @@ const colliders: Collider[] = [
   { c: [Q.house.x, Q.house.z], h: [Q.house.hx, Q.house.hz], rot: Q.house.rot },
   { c: [Q.barn.x, Q.barn.z], h: [Q.barn.hx, Q.barn.hz], rot: Q.barn.rot },
   { c: [Q.privy.x, Q.privy.z], h: [Q.privy.hx, Q.privy.hz], rot: Q.privy.rot },
+  { c: [CART.x, CART.z], h: [1.45, 0.75], rot: CART.rot },
+  ...TREES.map(([, x, z, , , r]): Collider => ({ c: [x, z], r })), ...STAURS.map(([x, z]): Collider => ({ c: [x, z], r: 0.32 })),
+  ...FENCES.flatMap(({ pts }) => pts.slice(1).map(([x, z], i): Collider => { const [a, c] = pts[i], dx = x - a, dz = z - c, l = Math.hypot(dx, dz); return { c: [(x + a) / 2, (z + c) / 2], h: [l / 2, 0.12], rot: Math.atan2(-dz, dx) }; })),
 ];
 
 export const def: LevelDef = {
@@ -35,5 +38,5 @@ export const def: LevelDef = {
     shapes: ['all'], effect: { push: 3.4, slow: 0.35 },
   }],
   ...CAMPAIGN.mill,
-  camera: { yaw: 0, pitch: 46, dist: 48 },
+  camera: { yaw: 0, pitch: 46, dist: 51 },
 };

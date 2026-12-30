@@ -2,12 +2,11 @@
 import * as THREE from 'three';
 import { Batch, ball, beam, box, chain, coil, cyl, door, extrude, hexa, lantern, lathe, lay, log, mixc, prism, railing, ring, rope, sheet, stairs, stone, tube, wall, window, type Slope, type V2, type V3 } from '@/kit';
 import { clamp01, smooth } from '@/core/math';
-import { LAMP, MILL, PLACES } from './land';
+import { DOOR, LAMP, MILL, PLACES } from './land';
+export { DOOR };
 
 export const RED = '#b03a26', WHITE = '#ece4d2', LIME = '#f1e9d8', TIMBER = '#7b5c41', TAR = '#33271e', CANVAS = '#ead9b4';
 const T8 = Math.tan(Math.PI / 8), C8 = Math.cos(Math.PI / 8), PI = Math.PI;
-/** which way the door looks */
-export const DOOR = 0.62;
 /** heights above the knoll */
 const BASE = 2.35, DECK = 2.5, SMOCK = 8.55, HUB = 9.45, A0 = 2.72, A1 = 2.4, A2 = 1.46, GAL = 3.62;
 export const SAIL_R = 5.75, HUB_OUT = 2.75, TILT = 0.13;

@@ -1,6 +1,6 @@
 /** The farm on the left bank: white house, red barn, a privy with a view, washing on the line, bees. */
 import { Batch, beam, box, cyl, fence, gate, house, lathe, log, mixc, ring, rope, sheet, stone, tube, type V3 } from '@/kit';
-import { PLACES as Q, ground } from './land';
+import { CART, FENCES, PLACES as Q, ground } from './land';
 import { hayCart, sheaf, wagonWheel } from './fields';
 
 export const WHITE = '#efe9dc', RED = '#a5321f', BLUE = '#5b83a6';
@@ -18,11 +18,9 @@ export function farm(b: Batch): void {
     wagonWheel(b, [1.72, 0.5, B.hz + 0.06], 0.48, -0.2); for (let k = 0; k < 5; k++) sheaf(b, [-1.75 + R.range(-0.25, 0.25), 0.16 + k * 0.13, B.hz + 0.35 + R.range(-0.1, 0.15)], [0, R.range(-0.3, 0.3) + 1.5, 0], 0.9);
     b.at([0, 5.15, 1.4], 0, () => vane(b));
   });
-  privy(b); laundry(b, at(-28.3, 4.0), at(-24.3, 4.6)); hives(b); hayCart(b, -15.6, 20.6, 0.35);
-  // the garden behind its fence, the path to the door
-  const g: [number, number][] = [[-29.2, 0.7], [-25.7, 0.7], [-25.7, -3.1], [-29.2, -3.1]]; fence(b, [g[1], g[2], g[3]], { kind: 'picket', h: 0.75, color: WHITE, ground }); gate(b, { at: at(-26.9, 0.72), w: 1.0, h: 0.8, color: WHITE, open: 0.7 }); fence(b, [g[0], [-27.1, 0.7]], { kind: 'picket', h: 0.75, color: WHITE, ground });
-  // skigard up toward the birches: old boundary between the brothers' halves, nobody remembers who built it
-  fence(b, [[-19.6, -21.4], [-15.6, -20.9], [-11.6, -21.8], [-9.9, -23.6]], { kind: 'skigard', ground }); fence(b, [[20.0, -17.2], [24.2, -16.8], [29.2, -17.4]], { kind: 'skigard', ground });
+  privy(b); laundry(b, at(-28.4, 14.3), at(-24.4, 13.9)); hives(b); hayCart(b, CART.x, CART.z, CART.rot);
+  // garden fence and gate; skigard round the sheep and up toward the birches
+  for (const f of FENCES) fence(b, f.pts, f.kind === 'picket' ? { kind: 'picket', h: 0.75, color: WHITE, ground } : { kind: 'skigard', ground }); gate(b, { at: at(-26.9, 0.72), w: 1.0, h: 0.8, color: WHITE, open: 0.7 });
   boots(b);
 }
 function vane(b: Batch): void { b.add(tube([[0, -0.5, 0], [0, 0.85, 0]], 0.022, { around: 6 }), 'iron'); b.add(tube([[-0.28, 0.32, 0], [0.28, 0.32, 0]], 0.014, { around: 5 }), 'iron'); b.add(tube([[0, 0.32, -0.28], [0, 0.32, 0.28]], 0.014, { around: 5 }), 'iron'); b.node('vane', [0, 0.72, 0], 0, (q) => { q.add(box(0.95, 0.03, 0.02, { bevel: 0 }), 'copper'); q.add(lathe([[0, 0], [0.07, 0], [0, 0.16]], 4).rot(0, 0, -Math.PI / 2), 'copper', { at: [0.46, 0, 0] }); // a sow, for good weather
