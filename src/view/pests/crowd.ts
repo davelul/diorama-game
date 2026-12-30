@@ -38,9 +38,11 @@ export class Crowd {
     (b.base.array as Float32Array)[b.n++] = this.cur; this.cur += need;
   }
   end(): void {
-    this.tex.needsUpdate = true; let built = false;
+    // only the rows that were written go to the GPU
+    this.tex.clearUpdateRanges(); for (let r = 0; r * TEXW < this.cur; r++) this.tex.addUpdateRange(r * TEXW * 4, TEXW * 4);
+    if (this.cur) this.tex.needsUpdate = true; let built = false;
     for (const b of this.batches.values()) {
-      b.base.needsUpdate = b.n > 0; const close = !!this.fine && b.n > 0 && this.px / Math.sqrt(b.near) > this.fineAt * (b.fine?.[0].visible ? 0.88 : 1);
+      if (b.n) { b.base.clearUpdateRanges(); b.base.addUpdateRange(0, b.n); b.base.needsUpdate = true; } const close = !!this.fine && b.n > 0 && this.px / Math.sqrt(b.near) > this.fineAt * (b.fine?.[0].visible ? 0.88 : 1);
       if (close && !b.fine && !built) { b.fine = b.mesh(this.fine!(b.model.type), []); built = true; } // one per frame, so photo mode never stalls
       const fine = close && !!b.fine; for (const m of b.meshes) { m.visible = b.n > 0 && !fine; (m.geometry as THREE.InstancedBufferGeometry).instanceCount = b.n; }
       if (b.fine) for (const m of b.fine) { m.visible = fine; (m.geometry as THREE.InstancedBufferGeometry).instanceCount = b.n; }

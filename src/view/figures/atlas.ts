@@ -1,13 +1,14 @@
 /** Hand-painted decals (faces, labels, embroidery, engraving) in one 4×4 atlas, drawn with a wobbly virtual brush. */
 import * as THREE from 'three';
 import { Rng } from '@/core/rng';
+import { detail } from '@/core/detail';
 
 export const CELL = { linnea: 0, tinn: 1, flint: 2, naal: 3, label: 4, border: 5, apron: 6, coat: 7, nutcracker: 8, soldier: 9, drum: 10, tags: 11, shako: 12, tape: 13, shield: 14, sash: 15 } as const;
 const S = 512; type G = CanvasRenderingContext2D;
 let tex: THREE.CanvasTexture | null = null;
 
 export function atlasTexture(): THREE.Texture {
-  if (tex) return tex; const c = document.createElement('canvas'); c.width = c.height = S * 4; const g = c.getContext('2d')!;
+  if (tex) return tex; const c = document.createElement('canvas'); const k = detail.name === 'low' ? 0.5 : 1; c.width = c.height = S * 4 * k; const g = c.getContext('2d')!; g.scale(k, k);
   const draw = (): void => { g.clearRect(0, 0, S * 4, S * 4); for (const k in PAINT) { const i = CELL[k as keyof typeof CELL]; g.save(); g.translate((i % 4) * S, Math.floor(i / 4) * S); g.beginPath(); g.rect(2, 2, S - 4, S - 4); g.clip(); g.lineCap = g.lineJoin = 'round'; PAINT[k as keyof typeof CELL](g, new Rng(k)); g.restore(); } };
   draw(); tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
   // lettering uses the UI's display face when it is available

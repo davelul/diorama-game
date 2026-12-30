@@ -24,9 +24,9 @@ export class ShapeBuilder {
 
 export class Solids {
   readonly mesh: THREE.InstancedMesh; readonly cap: number;
-  private n = 0; private mt: Float32Array; private a: Float32Array; private b: Float32Array; private aa: THREE.InstancedBufferAttribute; private bb: THREE.InstancedBufferAttribute; private tex: THREE.DataTexture;
+  private n = 0; /** vertices of each shape, and of the largest one asked for this frame: nothing beyond it is drawn */ private size: number[]; private most = 0; private mt: Float32Array; private a: Float32Array; private b: Float32Array; private aa: THREE.InstancedBufferAttribute; private bb: THREE.InstancedBufferAttribute; private tex: THREE.DataTexture;
   constructor(scene: THREE.Scene, shapes: ShapeBuilder[], cap: number, name: string, shadow = true) {
-    this.cap = cap; const V = Math.max(...shapes.map((s) => s.v.length / 12)), H = shapes.length * 3, d = new Float32Array(V * H * 4);
+    this.cap = cap; this.size = shapes.map((s) => s.v.length / 12); const V = Math.max(...shapes.map((s) => s.v.length / 12)), H = shapes.length * 3, d = new Float32Array(V * H * 4);
     shapes.forEach((s, k) => { for (let i = 0; i < s.v.length / 12; i++) for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) d[((k * 3 + r) * V + i) * 4 + c] = s.v[i * 12 + r * 4 + c]; });
     this.tex = new THREE.DataTexture(d, V, H, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(V * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(V * 3), 3));
@@ -50,14 +50,14 @@ export class Solids {
   }
   /** queue one instance for this frame: quaternion + non-uniform scale. `glow` drives the emissive parts of the shape. */
   push(shape: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number, sx: number, sy: number, sz: number, c1: THREE.Color, c2: THREE.Color = c1, glow = 1): void {
-    if (this.n >= this.cap) return; const i = this.n++, m = this.mt, o = i * 16, k = i * 4;
+    if (this.n >= this.cap) return; if (this.size[shape] > this.most) this.most = this.size[shape]; const i = this.n++, m = this.mt, o = i * 16, k = i * 4;
     const x2 = qx + qx, y2 = qy + qy, z2 = qz + qz, xx = qx * x2, xy = qx * y2, xz = qx * z2, yy = qy * y2, yz = qy * z2, zz = qz * z2, wx = qw * x2, wy = qw * y2, wz = qw * z2;
     m[o] = (1 - yy - zz) * sx; m[o + 1] = (xy + wz) * sx; m[o + 2] = (xz - wy) * sx; m[o + 3] = 0; m[o + 4] = (xy - wz) * sy; m[o + 5] = (1 - xx - zz) * sy; m[o + 6] = (yz + wx) * sy; m[o + 7] = 0;
     m[o + 8] = (xz + wy) * sz; m[o + 9] = (yz - wx) * sz; m[o + 10] = (1 - xx - yy) * sz; m[o + 11] = 0; m[o + 12] = x; m[o + 13] = y; m[o + 14] = z; m[o + 15] = 1;
     this.a[k] = c1.r; this.a[k + 1] = c1.g; this.a[k + 2] = c1.b; this.a[k + 3] = glow; this.b[k] = c2.r; this.b[k + 1] = c2.g; this.b[k + 2] = c2.b; this.b[k + 3] = shape;
   }
   flush(): void {
-    const n = this.n; this.mesh.count = n; this.n = 0; if (!n) return;
+    const n = this.n; this.mesh.count = n; this.n = 0; if (!n) return; this.mesh.geometry.setDrawRange(0, this.most); this.most = 0;
     const im = this.mesh.instanceMatrix; im.clearUpdateRanges(); im.addUpdateRange(0, n * 16); im.needsUpdate = true;
     for (const x of [this.aa, this.bb]) { x.clearUpdateRanges(); x.addUpdateRange(0, n * 4); x.needsUpdate = true; }
   }

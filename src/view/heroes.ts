@@ -1,5 +1,6 @@
 /** The four heroes in a run: figures, ground markers, silhouettes behind trees, afterimages, name labels, charms, Flint's light. */
 import * as THREE from 'three';
+import { detail } from '@/core/detail';
 import { clamp, clamp01, damp, lerp, lerpAngle, wrapAngle } from '@/core/math';
 import { HF, type Hero, type HeroId, type SimEvent } from '@/sim/types';
 import type { LogicalLight } from '@/render/lights';
@@ -16,7 +17,7 @@ export const HERO_SCALE = 1.35;
 const P = new THREE.Vector3();
 /** quick runs fill empty seats with these; they need no name label */
 const isBot = (h: Hero): boolean => /^Bot \d+$/.test(h.name);
-export const makeHero = (hero: HeroId, color: THREE.ColorRepresentation): HeroFigure => new HeroFigure(heroes[hero], color, { bones: charmBones(hero, heroes[hero].dims), build: buildCharms, key: '+charms', low: true, coarse: 1.75, scale: HERO_SCALE });
+export const makeHero = (hero: HeroId, color: THREE.ColorRepresentation): HeroFigure => new HeroFigure(heroes[hero], color, { bones: charmBones(hero, heroes[hero].dims), build: buildCharms, key: '+charms' + detail.name, low: true, coarse: detail.name === 'low' ? 2 : 1.75, scale: HERO_SCALE });
 
 class Actor {
   readonly fig: HeroFigure; readonly rack: CharmRack; readonly xray: THREE.InstancedMesh; readonly ghosts: Afterimages; readonly tag: NameTag; private light: LogicalLight | null = null; private lamp: LogicalLight | null = null;

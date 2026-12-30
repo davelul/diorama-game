@@ -25,9 +25,12 @@ class Sheet {
     this.links = Uint16Array.from(L); this.ks = Float32Array.from(K); this.lens = new Float32Array(K.length); const r = this.rest; for (let k = 0; k < K.length; k++) { const a = L[k * 2] * 3, b = L[k * 2 + 1] * 3; this.lens[k] = Math.hypot(r[a] - r[b], r[a + 1] - r[b + 1], r[a + 2] - r[b + 2]); }
   }
 }
-const V = new THREE.Vector3(), W = new THREE.Vector3(), G = new THREE.Vector3();
+const W = new THREE.Vector3();
+/** rest point q, relative to its bone, put where matrix e says */
+function hang(r: Float32Array, q: number, bx: number, by: number, bz: number, e: ArrayLike<number>, out: Float32Array): void { const x = r[q] - bx, y = r[q + 1] - by, z = r[q + 2] - bz; out[q] = e[0] * x + e[4] * y + e[8] * z + e[12]; out[q + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; out[q + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; }
+function carry(a: Float32Array, n: number, e: ArrayLike<number>): void { for (let q = 0; q < n * 3; q += 3) { const x = a[q], y = a[q + 1], z = a[q + 2]; a[q] = e[0] * x + e[4] * y + e[8] * z + e[12]; a[q + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; a[q + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; } }
 export class ClothMesh {
-  readonly geometry = new THREE.BufferGeometry(); private sheets: Sheet[]; private pos: THREE.BufferAttribute; private nrm: THREE.BufferAttribute; private live = false; private N: Float32Array; private t = 0;
+  readonly geometry = new THREE.BufferGeometry(); private sheets: Sheet[]; private pos: THREE.BufferAttribute; private nrm: THREE.BufferAttribute; private live = false; private N: Float32Array; private t = 0; private gx: Float32Array; private gy: Float32Array; private gz: Float32Array;
   constructor(readonly rig: Rig, defs: SheetDef[], readonly balls: Ball[]) {
     this.sheets = defs.map((d) => new Sheet(d, rig)); const col: number[] = [], tex: number[] = [], uv: number[] = [], mat: number[] = [], idx: number[] = []; let base = 0, mx = 0; const c = new THREE.Color();
     defs.forEach((d, si) => {
@@ -41,22 +44,25 @@ export class ClothMesh {
     });
     const g = this.geometry; this.pos = new THREE.BufferAttribute(new Float32Array(base * 3), 3).setUsage(THREE.DynamicDrawUsage); this.nrm = new THREE.BufferAttribute(new Float32Array(base * 3), 3).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('position', this.pos); g.setAttribute('normal', this.nrm); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aTex', new THREE.Float32BufferAttribute(tex, 3)); g.setAttribute('aUv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aMat', new THREE.Float32BufferAttribute(mat, 4)); g.setAttribute('aBone', new THREE.Float32BufferAttribute(new Float32Array(base * 3), 3)); g.setIndex(idx);
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 3); this.N = new Float32Array(mx * 3); this.write();
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 3); this.N = new Float32Array(mx * 3); this.gx = new Float32Array(mx); this.gy = new Float32Array(mx); this.gz = new Float32Array(mx); this.write();
   }
   /** gravity & wind are given in figure space */
   update(dt: number, frame: FrameDelta, down: THREE.Vector3, wind: THREE.Vector3): void {
     this.t += dt; const steps = dt > 0.022 ? 3 : 2, h = Math.min(dt, 0.05) / steps, rig = this.rig;
     for (const s of this.sheets) {
       const { w, h: rows, damp = 2.2, grav = 7, drag = 1 } = s.d, n = w * rows, pin = (s.d.pinRows ?? 1) * w, B = rig.world[s.boneI], bx = rig.rest[s.boneI * 3], by = rig.rest[s.boneI * 3 + 1], bz = rig.rest[s.boneI * 3 + 2], p = s.p, o = s.o;
-      const place = (i: number): void => { V.set(s.rest[i * 3] - bx, s.rest[i * 3 + 1] - by, s.rest[i * 3 + 2] - bz).applyMatrix4(B); };
-      if (!this.live || frame.teleport) for (let i = 0; i < n; i++) { place(i); V.toArray(p, i * 3); V.toArray(o, i * 3); }
-      else for (let i = 0; i < n; i++) { V.fromArray(p, i * 3).applyMatrix4(frame.m).toArray(p, i * 3); V.fromArray(o, i * 3).applyMatrix4(frame.m).toArray(o, i * 3); }
+      const rest = s.rest, B0 = B.elements;
+      if (!this.live || frame.teleport) for (let i = 0; i < n; i++) { hang(rest, i * 3, bx, by, bz, B0, p); const q = i * 3; o[q] = p[q]; o[q + 1] = p[q + 1]; o[q + 2] = p[q + 2]; }
+      else { carry(p, n, frame.m.elements); carry(o, n, frame.m.elements); }
+      // the wind breathes slowly: once per frame is enough
+      const X = this.gx, Y = this.gy, Z = this.gz, gx = down.x * grav, gy = down.y * grav, gz = down.z * grav, k = h * h, f = Math.exp(-damp * h);
+      for (let i = pin; i < n; i++) { const c = i % w, r = (i - c) / w, g = (0.55 + 0.45 * Math.sin(this.t * 3.1 + c * 0.7 + r * 0.5) * Math.sin(this.t * 1.7 + c * 0.3)) * drag * (r / (rows - 1)); X[i] = (gx + wind.x * g) * k; Y[i] = (gy + wind.y * g) * k; Z[i] = (gz + wind.z * g) * k; }
       for (let st = 0; st < steps; st++) {
-        const f = Math.exp(-damp * h), t = this.t + st * h; G.copy(down).multiplyScalar(grav);
-        for (let i = 0; i < n; i++) {
-          const q = i * 3; if (i < pin) { place(i); V.toArray(p, q); V.toArray(o, q); continue; }
-          const gust = 0.55 + 0.45 * Math.sin(t * 3.1 + (i % w) * 0.7 + Math.floor(i / w) * 0.5) * Math.sin(t * 1.7 + (i % w) * 0.3), k = h * h, v = Math.floor(i / w) / (rows - 1);
-          for (let a = 0; a < 3; a++) { const x = p[q + a], e = a === 0 ? G.x + wind.x * gust * drag * v : a === 1 ? G.y + wind.y * gust * drag * v : G.z + wind.z * gust * drag * v; let vel = (x - o[q + a]) * f; if (vel > 0.12) vel = 0.12; else if (vel < -0.12) vel = -0.12; p[q + a] = x + vel + e * k; o[q + a] = x; }
+        for (let i = 0; i < pin; i++) { const q = i * 3; hang(rest, q, bx, by, bz, B0, p); o[q] = p[q]; o[q + 1] = p[q + 1]; o[q + 2] = p[q + 2]; }
+        for (let i = pin; i < n; i++) {
+          const q = i * 3, x = p[q], y = p[q + 1], z = p[q + 2]; let u = (x - o[q]) * f, v = (y - o[q + 1]) * f, t = (z - o[q + 2]) * f;
+          u = u > 0.12 ? 0.12 : u < -0.12 ? -0.12 : u; v = v > 0.12 ? 0.12 : v < -0.12 ? -0.12 : v; t = t > 0.12 ? 0.12 : t < -0.12 ? -0.12 : t;
+          p[q] = x + u + X[i]; p[q + 1] = y + v + Y[i]; p[q + 2] = z + t + Z[i]; o[q] = x; o[q + 1] = y; o[q + 2] = z;
         }
         const L = s.links, R = s.lens, K = s.ks;
         for (let it = 0; it < 4; it++) for (let k = 0; k < R.length; k++) {

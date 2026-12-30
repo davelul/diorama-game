@@ -6,7 +6,8 @@ import { CELL } from './atlas';
 import { FigureBuilder, M, ball, lathe, plate, rbox, rod, tube } from './builder';
 import { figUniforms, figureDepth, figureMaterial, type FigUniforms } from './material';
 import { BoneTexture, Rig, type BoneDef } from './rig';
-import { blend, cone, ellipsoid, mesh, type SDF } from './sdf';
+import { LOD, blend, cone, ellipsoid, mesh, type SDF } from './sdf';
+import { detail } from '@/core/detail';
 import { BRASS, TIN } from './parts';
 
 export type TroopKind = Exclude<SoldierKind, 'stag'>;
@@ -99,7 +100,7 @@ export interface TroopInput { t: number; phase: number; mv: number; guard: numbe
 export class Troop {
   readonly spec: TroopSpec; readonly rig: Rig; readonly bones: BoneTexture; readonly uniforms: FigUniforms; readonly mesh: THREE.InstancedMesh; readonly tris: number; private free: number[] = []; private material: THREE.MeshPhysicalMaterial; private b: Record<string, number>;
   constructor(readonly kind: TroopKind) {
-    const s = this.spec = SPECS[kind]; this.rig = new Rig(BONES(s)); this.b = Object.fromEntries(this.rig.names.map((n, i) => [n, i])); const fb = new FigureBuilder(this.rig); s.build(fb, s); const g = fb.build(); this.tris = g.userData.tris as number;
+    const s = this.spec = SPECS[kind]; this.rig = new Rig(BONES(s)); this.b = Object.fromEntries(this.rig.names.map((n, i) => [n, i])); const fb = new FigureBuilder(this.rig); LOD.k = { low: 1.6, medium: 1.25 }[detail.name] ?? 1; try { s.build(fb, s); } finally { LOD.k = 1; } const g = fb.build(); this.tris = g.userData.tris as number;
     this.bones = new BoneTexture(this.rig.n, s.rows); this.uniforms = figUniforms(this.bones); this.material = figureMaterial(this.uniforms); this.mesh = new THREE.InstancedMesh(g, this.material, s.rows); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.customDepthMaterial = figureDepth(this.material); mt.makeScale(0, 0, 0); for (let i = s.rows - 1; i >= 0; i--) { this.mesh.setMatrixAt(i, mt); this.free.push(i); } this.mesh.count = 0;
   }
   take(): number { const r = this.free.pop() ?? -1; if (r >= 0) this.mesh.count = Math.max(this.mesh.count, r + 1); return r; }

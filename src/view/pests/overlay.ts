@@ -44,6 +44,6 @@ export class Overlay {
   }
   begin(): void { this.n = 0; }
   add(a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number): void { if (this.n >= this.cap) return; const i = this.n++ * 4, A = this.q.a[0].array as Float32Array, B = this.q.a[1].array as Float32Array; A[i] = a; A[i + 1] = b; A[i + 2] = c; A[i + 3] = d; B[i] = e; B[i + 1] = f; B[i + 2] = g; B[i + 3] = h; }
-  end(t: number): void { this.mesh.visible = this.n > 0; this.q.g.instanceCount = this.n; this.q.a[0].needsUpdate = this.q.a[1].needsUpdate = true; const u = (this.mesh.material as THREE.ShaderMaterial).uniforms.uTime; if (u) u.value = t; }
+  end(t: number): void { this.mesh.visible = this.n > 0; this.q.g.instanceCount = this.n; if (this.n) for (const a of this.q.a) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; } const u = (this.mesh.material as THREE.ShaderMaterial).uniforms.uTime; if (u) u.value = t; }
   dispose(): void { this.mesh.removeFromParent(); this.q.g.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }

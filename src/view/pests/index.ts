@@ -1,6 +1,7 @@
 /** Pest specimens: lazily sculpted, cached for the lifetime of the page. */
 import * as THREE from 'three';
 import type { EnemyId } from '@/sim/types';
+import { detail } from '@/core/detail';
 import { Crowd } from './crowd';
 import { Rig } from './rig';
 import { DETAIL } from './sculpt';
@@ -17,9 +18,11 @@ const FACT: Record<EnemyId, () => PestModel> = { silverfish, beetle, ant, earwig
 /** Sculpted twice at most: `play` for the game camera, `fine` for photo mode, the cabinet and anything seen up close. */
 export type PestLod = 'play' | 'fine';
 const PLAY: Partial<Record<EnemyId, [number, number]>> = { spider: [0.74, 0.5], mouse: [0.78, 0.55], hawkmoth: [0.66, 0.45], centipede: [0.86, 1], dustbunny: [0.62, 0.40], mold: [0.54, 0.45], larva: [0.60, 0.5], moth: [0.66, 0.5], woodworm: [0.66, 1], stag: [0.64, 1], dustling: [0.72, 0.55], pillbug: [0.88, 1] };
+/** a pest is some 20 pixels long on a small screen */
+const SPARE: Record<string, number> = { low: 0.62, medium: 0.8 };
 const cache = new Map<string, PestModel>();
 export function pestModel(t: EnemyId, lod: PestLod = 'play'): PestModel {
-  const k = `${t}:${lod}`; let m = cache.get(k); if (m) return m; if (lod === 'play') [DETAIL.q, DETAIL.fur] = PLAY[t] ?? [0.80, 0.6]; try { m = FACT[t](); } finally { DETAIL.q = DETAIL.fur = 1; } cache.set(k, m); return m;
+  const k = lod === 'play' ? `${t}:${lod}:${detail.name}` : `${t}:${lod}`; let m = cache.get(k); if (m) return m; if (lod === 'play') { const f = SPARE[detail.name] ?? 1; [DETAIL.q, DETAIL.fur] = PLAY[t] ?? [0.80, 0.6]; DETAIL.q *= f; DETAIL.fur *= f; } try { m = FACT[t](); } finally { DETAIL.q = DETAIL.fur = 1; } cache.set(k, m); return m;
 }
 
 export interface PestSpecimen extends THREE.Group { userData: { /** full extents x,y,z in units, standing on y = 0 and facing +Z */ size: [number, number, number]; /** pose at time t (seconds); called automatically before each draw unless `auto` is false */ update(t: number): void; auto: boolean; dispose(): void } }

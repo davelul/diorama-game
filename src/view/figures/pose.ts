@@ -28,7 +28,22 @@ export class Pose {
   g0 = 0; g1 = 0;
   reset(): this { for (const k of KEYS) this[k] = ZERO[k]; return this; }
   copy(o: Pose): this { for (const k of KEYS) this[k] = o[k]; return this; }
-  mix(o: Pose, w: number): this { if (w <= 0) return this; if (w >= 1) return this.copy(o); for (const k of KEYS) this[k] += (o[k] - this[k]) * w; return this; }
+  /** written out: a loop over names boxes every number, thirty times per hero and frame */
+  mix(o: Pose, w: number): this {
+    if (w <= 0) return this; if (w >= 1) return this.copy(o);
+    this.hx += (o.hx - this.hx) * w; this.hy += (o.hy - this.hy) * w; this.hz += (o.hz - this.hz) * w; this.hp += (o.hp - this.hp) * w; this.hyw += (o.hyw - this.hyw) * w;
+    this.hr += (o.hr - this.hr) * w; this.cp += (o.cp - this.cp) * w; this.cy += (o.cy - this.cy) * w; this.cr += (o.cr - this.cr) * w; this.np += (o.np - this.np) * w;
+    this.ny += (o.ny - this.ny) * w; this.nr += (o.nr - this.nr) * w; this.flx += (o.flx - this.flx) * w; this.fly += (o.fly - this.fly) * w; this.flz += (o.flz - this.flz) * w;
+    this.flp += (o.flp - this.flp) * w; this.flw += (o.flw - this.flw) * w; this.frx += (o.frx - this.frx) * w; this.fry += (o.fry - this.fry) * w; this.frz += (o.frz - this.frz) * w;
+    this.frp += (o.frp - this.frp) * w; this.frw += (o.frw - this.frw) * w; this.uy += (o.uy - this.uy) * w; this.up += (o.up - this.up) * w; this.lx += (o.lx - this.lx) * w;
+    this.ly += (o.ly - this.ly) * w; this.lz += (o.lz - this.lz) * w; this.rx += (o.rx - this.rx) * w; this.ry += (o.ry - this.ry) * w; this.rz += (o.rz - this.rz) * w;
+    this.lb += (o.lb - this.lb) * w; this.rn += (o.rn - this.rn) * w; this.bx += (o.bx - this.bx) * w; this.by += (o.by - this.by) * w; this.bz += (o.bz - this.bz) * w;
+    this.bp += (o.bp - this.bp) * w; this.bw += (o.bw - this.bw) * w; this.br += (o.br - this.br) * w; this.dr += (o.dr - this.dr) * w; this.ar += (o.ar - this.ar) * w;
+    this.el += (o.el - this.el) * w; this.er += (o.er - this.er) * w; this.bl += (o.bl - this.bl) * w; this.pu += (o.pu - this.pu) * w; this.hm += (o.hm - this.hm) * w;
+    this.sp += (o.sp - this.sp) * w; this.pt += (o.pt - this.pt) * w; this.spin += (o.spin - this.spin) * w; this.lift += (o.lift - this.lift) * w; this.g0 += (o.g0 - this.g0) * w;
+    this.g1 += (o.g1 - this.g1) * w;
+    return this;
+  }
 }
 type Num = { [K in keyof Pose]: Pose[K] extends number ? K : never }[keyof Pose];
 const ZERO = new Pose(); const KEYS = Object.keys(ZERO) as Num[];

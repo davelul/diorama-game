@@ -9,8 +9,9 @@ import { RS, SH } from './fx/shapes';
 import { Q, mulQ, yawQ } from './fx/solids';
 
 const BRASSES = ['#f0b64e', '#e2a33c', '#f4c56a', '#d99a35'].map((c) => new THREE.Color(c)), ENAMELS = ['#b3261e', '#1f5f78', '#3f6b3a'].map((c) => new THREE.Color(c));
+const T = [0.52, 0.3, 0.17], H = [1.35, 0.42, 0.12];
 /** bounce height at age t after hopping out: three decaying arcs */
-function hop(t: number): number { const T = [0.52, 0.3, 0.17], H = [1.35, 0.42, 0.12]; for (let i = 0; i < 3; i++) { if (t < T[i]) { const k = t / T[i]; return H[i] * 4 * k * (1 - k); } t -= T[i]; } return 0; }
+function hop(t: number): number { for (let i = 0; i < 3; i++) { if (t < T[i]) { const k = t / T[i]; return H[i] * 4 * k * (1 - k); } t -= T[i]; } return 0; }
 
 export function createPickups(ctx: ViewCtx): ViewSystem {
   const fx = ctx.vfx.init(ctx), simple = ctx.engine.quality.particles < 0.5, fly = new Map<number, { t: number; y: number; seen: number }>(); let frame = 0;

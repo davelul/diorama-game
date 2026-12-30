@@ -35,9 +35,9 @@ export class Debris {
         const gy = g.y(x, z), wa = g.def.waterY;
         if (wa !== null && gy < wa - 0.12 && this.py[i] < wa && this.vy[i] < 0) { this.onSplash(x, wa, z, this.s[i]); this.d[i] = null; break; }
         if (this.py[i] < gy + r) {
-          const e = 0.35, nx = g.y(x - e, z) - g.y(x + e, z), nz = g.y(x, z - e) - g.y(x, z + e), l = Math.hypot(nx, 2 * e, nz), ux = nx / l, uy = 2 * e / l, uz = nz / l; this.py[i] = gy + r; const vn = this.vx[i] * ux + this.vy[i] * uy + this.vz[i] * uz;
+          const e = 0.35, nx = g.y(x - e, z) - g.y(x + e, z), nz = g.y(x, z - e) - g.y(x, z + e), l = Math.sqrt(nx * nx + (2 * e) * (2 * e) + nz * nz), ux = nx / l, uy = 2 * e / l, uz = nz / l; this.py[i] = gy + r; const vn = this.vx[i] * ux + this.vy[i] * uy + this.vz[i] * uz;
           if (vn < 0) { const b = (d.bounce ?? 0.42) * (vn < -1.1 ? 1 : 0), f = 0.72; this.vx[i] = (this.vx[i] - vn * ux) * f - vn * b * ux; this.vy[i] = (this.vy[i] - vn * uy) * f - vn * b * uy; this.vz[i] = (this.vz[i] - vn * uz) * f - vn * b * uz; const k = 0.55; this.wx[i] = this.wx[i] * k + this.vz[i] * 2 * (1 - k) / Math.max(r, 0.08) * 0.4; this.wz[i] = this.wz[i] * k - this.vx[i] * 2 * (1 - k) / Math.max(r, 0.08) * 0.4; this.wy[i] *= k; }
-          if (Math.hypot(this.vx[i], this.vy[i], this.vz[i]) < 0.7) { // lie down along the slope
+          if (Math.sqrt(this.vx[i] * this.vx[i] + this.vy[i] * this.vy[i] + this.vz[i] * this.vz[i]) < 0.7) { // lie down along the slope
             const s = 1 - Math.exp(-16 * h), pitch = Math.atan2(nz, 2 * e), roll = -Math.atan2(nx, 2 * e), cy = Math.cos(this.yaw[i] / 2), sy = Math.sin(this.yaw[i] / 2); const hx = Math.sin(pitch / 2), hw = Math.cos(pitch / 2), zz = Math.sin(roll / 2), zw = Math.cos(roll / 2); mulQ(hx * zw, hx * zz, hw * zz, hw * zw, 0, sy, 0, cy);
             const dot = this.qx[i] * Q.x + this.qy[i] * Q.y + this.qz[i] * Q.z + this.qw[i] * Q.w, sg = dot < 0 ? -1 : 1; this.qx[i] += (Q.x * sg - this.qx[i]) * s; this.qy[i] += (Q.y * sg - this.qy[i]) * s; this.qz[i] += (Q.z * sg - this.qz[i]) * s; this.qw[i] += (Q.w * sg - this.qw[i]) * s; this.norm(i); this.wx[i] *= 0.7; this.wy[i] *= 0.7; this.wz[i] *= 0.7; this.vx[i] *= 0.8; this.vz[i] *= 0.8; if (Math.abs(dot) > 0.9995) { this.rest[i] = 1; break; } continue;
           }
@@ -50,7 +50,7 @@ export class Debris {
     this.alive = n;
   }
   private spinQ(i: number, h: number): void { const x = this.wx[i] * h * 0.5, y = this.wy[i] * h * 0.5, z = this.wz[i] * h * 0.5, a = this.qx[i], b = this.qy[i], c = this.qz[i], w = this.qw[i]; this.qx[i] = a + x * w + y * c - z * b; this.qy[i] = b + y * w + z * a - x * c; this.qz[i] = c + z * w + x * b - y * a; this.qw[i] = w - x * a - y * b - z * c; this.norm(i); }
-  private norm(i: number): void { const l = 1 / (Math.hypot(this.qx[i], this.qy[i], this.qz[i], this.qw[i]) || 1); this.qx[i] *= l; this.qy[i] *= l; this.qz[i] *= l; this.qw[i] *= l; }
+  private norm(i: number): void { const l = 1 / (Math.sqrt(this.qx[i] * this.qx[i] + this.qy[i] * this.qy[i] + this.qz[i] * this.qz[i] + this.qw[i] * this.qw[i]) || 1); this.qx[i] *= l; this.qy[i] *= l; this.qz[i] *= l; this.qw[i] *= l; }
   clear(): void { this.d.fill(null); }
 }
 void lookQ;

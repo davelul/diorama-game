@@ -1,5 +1,6 @@
 /** Rigid-skin rig: one small bone texture per tower. Slot 0 of the texture is not a bone but per-tower shader data (heat, boost, damage…). */
 import * as THREE from 'three';
+import { detail } from '@/core/detail';
 import { LAYER } from '@/render/shared';
 import type { Branch, Tower, TowerId } from '@/sim/types';
 import { Mod, type Anchor, type JointDef } from './mod';
@@ -28,14 +29,14 @@ export interface Design { key: string; type: TowerId; v: Variant; solid: THREE.B
 const cache = new Map<string, Design>();
 /** Build (once) and return a design. ~10–25 ms the first time. */
 export function design(type: TowerId, v: Variant): Design {
-  const key = type + v; let d = cache.get(key);
+  const key = type + v + detail.name; let d = cache.get(key);
   if (!d) {
     const t0 = performance.now(), b = new Mod(key), anim = MODELS[type](b, v), f = b.finish();
     d = { key, type, v, solid: f.solid, glass: f.glass, joints: b.joints, anchors: b.anchors, anim, height: f.height, tris: f.tris, maxDrop: Math.max(...b.joints.map((j) => j.drop)), light: b.light, ms: performance.now() - t0 }; cache.set(key, d);
   }
   return d;
 }
-export const hasDesign = (type: TowerId, v: Variant): boolean => cache.has(type + v);
+export const hasDesign = (type: TowerId, v: Variant): boolean => cache.has(type + v + detail.name);
 
 export class Pose { x = 0; y = 0; z = 0; rx = 0; ry = 0; rz = 0; s = 1; sy = 1; reset(): void { this.x = this.y = this.z = this.rx = this.ry = this.rz = 0; this.s = this.sy = 1; } }
 class RigSkeleton extends THREE.Skeleton { constructor(tex: THREE.DataTexture, m: Float32Array) { super([], []); this.boneTexture = tex; this.boneMatrices = m; } override update(): void { /* the rig writes the matrices */ } override computeBoneTexture(): this { return this; } }

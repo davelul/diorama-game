@@ -6,6 +6,7 @@
  * Conventions: +Y up, +Z front (turret forward). `x,y,z` of box/cyl/lathe is the centre of the BASE. Angles in radians.
  */
 import * as THREE from 'three';
+import { bevelled, keepRows, sides } from '@/core/detail';
 import { Rng } from '@/core/rng';
 import type { Surf } from './surf';
 import { inkRect, type InkName } from './ink';
@@ -125,7 +126,7 @@ export class Mod {
   /** Bevelled box; base centre at x,y,z. */
   box(S: Surf, w: number, h: number, d: number, x = 0, y = 0, z = 0, o: Opt = {}): this {
     this.begin(S);
-    const b = Math.min(o.b ?? 0.035, w * 0.45, h * 0.45, d * 0.45), hx = w / 2, hy = h / 2, hz = d / 2, tx = o.taper ?? 1, tz = o.taperZ ?? tx;
+    const b = bevelled(Math.min(o.b ?? 0.035, w * 0.45, h * 0.45, d * 0.45), Math.min(w, h, d)), hx = w / 2, hy = h / 2, hz = d / 2, tx = o.taper ?? 1, tz = o.taperZ ?? tx;
     const g = o.grain ?? (h >= w && h >= d ? 'y' : w >= d ? 'x' : 'z');
     const L = (X: number, Y: number, Z: number): V3 => (g === 'y' ? [X, Y, Z] : g === 'x' ? [Y, X, Z] : [X, Z, Y]);
     const id: number[] = []; const R = o.ink ? inkRect(o.ink) : null;
@@ -161,8 +162,8 @@ export class Mod {
   /** Surface of revolution. Profile [r,y] runs from the bottom axis outward, up, and back to the axis; hollow cups go back down inside. */
   lathe(S: Surf, prof: V2[], x = 0, y = 0, z = 0, o: Opt & { ell?: number; inkY?: V2; inkA?: number; lobes?: number; lobe?: number; /** store offset from the centre in tower space (lens refraction) */ lpWorld?: boolean } = {}): this {
     this.begin(S);
-    const P = bevelProfile(prof, o.b ?? 0.03); let rm = 0; for (const p of P) rm = Math.max(rm, p[0]);
-    const sg = o.seg ?? (rm < 0.05 ? 6 : rm < 0.1 ? 8 : rm < 0.2 ? 12 : rm < 0.5 ? 18 : rm < 0.9 ? 26 : 34), seg = o.lobes ? sg : thrift(sg);
+    const P = bevelProfile(prof, bevelled(o.b ?? 0.03)); let rm = 0; for (const p of P) rm = Math.max(rm, p[0]);
+    const sg = o.seg ?? (rm < 0.05 ? 6 : rm < 0.1 ? 8 : rm < 0.2 ? 12 : rm < 0.5 ? 18 : rm < 0.9 ? 26 : 34), seg = o.lobes ? sg : sides(thrift(sg), rm);
     const a0 = o.a0 ?? 0, a1 = o.a1 ?? TAU, ez = o.ell ?? 1, R = o.ink ? inkRect(o.ink) : null, iy = o.inkY ?? [P[0][1], P[P.length - 1][1]], ia = o.inkA ?? 1.2;
     // rings: each profile point yields 1 or 2 rows depending on crease
     const rows: { r: number; y: number; nr: number; ny: number; s: number }[] = []; let s = 0;
@@ -200,7 +201,7 @@ export class Mod {
   /** ellipsoid, centre at x,y,z; yr = [from,to] vertical fraction 0..1 for domes */
   ball(S: Surf, r: number | V3, x = 0, y = 0, z = 0, o: Opt & { yr?: V2; inkA?: number } = {}): this {
     this.begin(S); const [rx, ry, rz] = typeof r === 'number' ? [r, r, r] : r, rm = Math.max(rx, ry, rz);
-    const seg = thrift(o.seg ?? (rm < 0.06 ? 7 : rm < 0.14 ? 10 : rm < 0.35 ? 16 : rm < 0.7 ? 24 : 32)), yr = o.yr ?? [0, 1], rowsN = Math.max(3, Math.round((seg / 2) * (yr[1] - yr[0]))), base = this.out.count, W = seg + 1, R = o.ink ? inkRect(o.ink) : null, ia = o.inkA ?? 1.6;
+    const seg = sides(thrift(o.seg ?? (rm < 0.06 ? 7 : rm < 0.14 ? 10 : rm < 0.35 ? 16 : rm < 0.7 ? 24 : 32)), rm), yr = o.yr ?? [0, 1], rowsN = Math.max(3, Math.round((seg / 2) * (yr[1] - yr[0]))), base = this.out.count, W = seg + 1, R = o.ink ? inkRect(o.ink) : null, ia = o.inkA ?? 1.6;
     for (let i = 0; i <= rowsN; i++) {
       const t = yr[0] + ((yr[1] - yr[0]) * i) / rowsN, ph = Math.PI * (1 - t), yy = Math.cos(ph), rr = Math.sin(ph);
       for (let k = 0; k <= seg; k++) {
@@ -214,7 +215,7 @@ export class Mod {
   }
   /** ring in the XZ plane around +Y, centre at x,y,z */
   torus(S: Surf, R: number, r: number, x = 0, y = 0, z = 0, o: Opt & { ry?: number } = {}): this {
-    this.begin(S); const seg = thrift(o.seg ?? (R < 0.15 ? 12 : R < 0.5 ? 20 : 32)), rs = r < 0.03 ? 5 : r < 0.08 ? 7 : 10, base = this.out.count, a0 = o.a0 ?? 0, a1 = o.a1 ?? TAU, full = Math.abs(a1 - a0 - TAU) < 1e-4, W = rs + 1, ry = o.ry ?? r;
+    this.begin(S); const seg = sides(thrift(o.seg ?? (R < 0.15 ? 12 : R < 0.5 ? 20 : 32)), R + r), rs = sides(r < 0.03 ? 5 : r < 0.08 ? 7 : 10, r), base = this.out.count, a0 = o.a0 ?? 0, a1 = o.a1 ?? TAU, full = Math.abs(a1 - a0 - TAU) < 1e-4, W = rs + 1, ry = o.ry ?? r;
     for (let i = 0; i <= seg; i++) { const a = a0 + ((a1 - a0) * (full ? i % seg : i)) / seg, sn = Math.sin(a), cs = Math.cos(a); for (let k = 0; k <= rs; k++) { const b = ((k % rs) / rs) * TAU, cb = Math.cos(b), sb = Math.sin(b), q = R + cb * r; this.vtx(x + sn * q, y + sb * ry, z + cs * q, sn * cb, sb * (r / ry), cs * cb, cb * r, (a / TAU) * R * TAU, sb * r); } }
     for (let i = 0; i < seg; i++) for (let k = 0; k < rs; k++) { const a = base + i * W + k, b = a + W; this.quad(a, b, b + 1, a + 1); }
     if (!full) for (const e of [0, 1]) { const a = e ? a1 : a0, sn = Math.sin(a), cs = Math.cos(a), nx = e ? cs : -cs, nz = e ? -sn : sn, c = this.vtx(x + sn * R, y, z + cs * R, nx, 0, nz, 0, 0, 0); const id: number[] = []; for (let k = 0; k <= rs; k++) { const b = (k / rs) * TAU, q = R + Math.cos(b) * r; id.push(this.vtx(x + sn * q, y + Math.sin(b) * ry, z + cs * q, nx, 0, nz, Math.cos(b) * r, 0, Math.sin(b) * r)); } for (let k = 0; k < rs; k++) if (e) this.tri(c, id[k + 1], id[k]); else this.tri(c, id[k], id[k + 1]); }
@@ -227,17 +228,18 @@ export class Mod {
   /** round tube through points (Catmull-Rom) */
   tube(S: Surf, r: number | ((t: number) => number), pts: V3[], o: Opt & { n?: number; closed?: boolean; raw?: boolean; flat?: number } = {}): this {
     this.begin(S); const rf = typeof r === 'number' ? () => r : r, C = o.raw ? null : new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), !!o.closed, 'centripetal');
-    const n = o.raw ? pts.length - 1 : thrift(o.n ?? Math.max(4, (pts.length - 1) * 4)), rs = o.seg ?? (rf(0.5) < 0.025 ? 5 : rf(0.5) < 0.07 ? 7 : 10), W = rs + 1, base = this.out.count;
+    const n = o.raw ? pts.length - 1 : thrift(o.n ?? Math.max(4, (pts.length - 1) * 4)), rs = sides(o.seg ?? (rf(0.5) < 0.025 ? 5 : rf(0.5) < 0.07 ? 7 : 10), Math.max(rf(0), rf(0.5), rf(1))), W = rs + 1, base = this.out.count;
     const Q: THREE.Vector3[] = []; for (let i = 0; i <= n; i++) Q.push(o.raw ? new THREE.Vector3(...pts[i]) : C!.getPoint(o.closed ? (i % n) / n : i / n));
+    const K = o.closed || this.flutter ? null : keepRows(n + 1, (a, k, b) => { const A = Q[a], l = _s.subVectors(Q[b], A), t = _n.subVectors(Q[k], A).dot(l) / (l.lengthSq() || 1e-9), ra = rf(a / n); return Math.max(_n.addScaledVector(l, -t).length(), Math.abs(rf(k / n) - ra - (rf(b / n) - ra) * t)); }), last = K ? K.length - 1 : n, on = K && last < n ? new Set(K) : null;
     let nor = new THREE.Vector3(), s = 0; const tan = new THREE.Vector3(), prev = new THREE.Vector3(), bin = new THREE.Vector3(), fl = o.flat ?? 1;
     for (let i = 0; i <= n; i++) {
       const a = Q[o.closed ? (i - 1 + n) % n : Math.max(0, i - 1)], b = Q[o.closed ? (i + 1) % n : Math.min(n, i + 1)]; tan.subVectors(b, a).normalize();
       if (i === 0) { nor.set(Math.abs(tan.y) < 0.9 ? 0 : 1, Math.abs(tan.y) < 0.9 ? 1 : 0, 0).cross(tan).normalize(); } else { _q.setFromUnitVectors(prev, tan); nor.applyQuaternion(_q); s += Q[i].distanceTo(Q[i - 1]); }
-      prev.copy(tan); bin.crossVectors(tan, nor); const rr = rf(i / n);
+      prev.copy(tan); if (on && !on.has(i)) continue; bin.crossVectors(tan, nor); const rr = rf(i / n);
       for (let k = 0; k <= rs; k++) { const t = ((k % rs) / rs) * TAU, cs = Math.cos(t), sn = Math.sin(t); this.vtx(Q[i].x + (nor.x * cs + bin.x * sn * fl) * rr, Q[i].y + (nor.y * cs + bin.y * sn * fl) * rr, Q[i].z + (nor.z * cs + bin.z * sn * fl) * rr, nor.x * cs + (bin.x * sn) / fl, nor.y * cs + (bin.y * sn) / fl, nor.z * cs + (bin.z * sn) / fl, cs * rr, s, sn * rr); }
     }
-    for (let i = 0; i < n; i++) for (let k = 0; k < rs; k++) { const a = base + i * W + k, b = a + W; this.quad(a, a + 1, b + 1, b); }
-    if (!o.closed) for (const e of [0, 1]) { const q = Q[e ? n : 0], t = tan.copy(e ? Q[n] : Q[0]).sub(e ? Q[n - 1] : Q[1]).normalize(); if (rf(e) < 1e-3) continue; const c = this.vtx(q.x, q.y, q.z, t.x, t.y, t.z, 0, e ? s : 0, 0); for (let k = 0; k < rs; k++) { const a = base + (e ? n : 0) * W + k; if (e) this.tri(c, a, a + 1); else this.tri(c, a + 1, a); } }
+    for (let i = 0; i < last; i++) for (let k = 0; k < rs; k++) { const a = base + i * W + k, b = a + W; this.quad(a, a + 1, b + 1, b); }
+    if (!o.closed) for (const e of [0, 1]) { const q = Q[e ? n : 0], t = tan.copy(e ? Q[n] : Q[0]).sub(e ? Q[n - 1] : Q[1]).normalize(); if (rf(e) < 1e-3) continue; const c = this.vtx(q.x, q.y, q.z, t.x, t.y, t.z, 0, e ? s : 0, 0); for (let k = 0; k < rs; k++) { const a = base + (e ? last : 0) * W + k; if (e) this.tri(c, a, a + 1); else this.tri(c, a + 1, a); } }
     return this;
   }
   /** helix around +Y */
@@ -246,7 +248,7 @@ export class Mod {
   }
   /** flat outline (CCW, x/y) extruded along Z (centred) with bevel */
   ext(S: Surf, pts: V2[], depth: number, o: Opt & { holes?: V2[][]; inkBox?: [number, number, number, number]; back?: boolean } = {}): this {
-    this.begin(S); if (area2(pts) < 0) pts = [...pts].reverse(); const holes = (o.holes ?? []).map((h) => (area2(h) > 0 ? [...h].reverse() : h)); const b = Math.min(o.b ?? 0.03, depth * 0.45), hz = depth / 2, R = o.ink ? inkRect(o.ink) : null, ib = o.inkBox ?? bbox(pts);
+    this.begin(S); if (area2(pts) < 0) pts = [...pts].reverse(); const holes = (o.holes ?? []).map((h) => (area2(h) > 0 ? [...h].reverse() : h)); const b = bevelled(Math.min(o.b ?? 0.03, depth * 0.45)), hz = depth / 2, R = o.ink ? inkRect(o.ink) : null, ib = o.inkBox ?? bbox(pts);
     const g = o.grain ?? 'y', L = (X: number, Y: number, Z: number): V3 => (g === 'y' ? [X, Y, Z] : g === 'x' ? [Y, X, Z] : [X, Z, Y]);
     const loops = [pts, ...holes], inset = loops.map((l) => offset(l, -b));
     const F = inset.flat(), uvOf = (p: V2): V2 => (R ? [R[0] + Math.min(1, Math.max(0, (p[0] - ib[0]) / (ib[2] - ib[0]))) * R[2], R[1] + Math.min(1, Math.max(0, (p[1] - ib[1]) / (ib[3] - ib[1]))) * R[3]] : [0, 0]);
@@ -260,7 +262,7 @@ export class Mod {
         const j = (i + 1) % n, e = en[i], ep = en[(i - 1 + n) % n], nx = en[j]; const na = e[0] * ep[0] + e[1] * ep[1] > 0.55 ? norm2(e[0] + ep[0], e[1] + ep[1]) : e, nb = e[0] * nx[0] + e[1] * nx[1] > 0.55 ? norm2(e[0] + nx[0], e[1] + nx[1]) : e;
         const A = l[i], B = l[j]; const mk = (p: V2, q: V2, z: number): number => { const t = L(p[0], p[1], z); return this.vtx(p[0], p[1], z, q[0], q[1], 0, t[0], t[1], t[2]); };
         const a1 = mk(A, na, hz - b), b1 = mk(B, nb, hz - b), a2 = mk(A, na, -hz + b), b2 = mk(B, nb, -hz + b);
-        this.quad(a1, a2, b2, b1); this.quad(fi[off + i], a1, b1, fi[off + j]); this.quad(a2, bi[off + i], bi[off + j], b2);
+        this.quad(a1, a2, b2, b1); if (b <= 0) continue; this.quad(fi[off + i], a1, b1, fi[off + j]); this.quad(a2, bi[off + i], bi[off + j], b2);
       }
       off += n;
     }

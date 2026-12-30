@@ -14,10 +14,10 @@ export class Leg {
   constructor(readonly d: LegDef) {
     const e = this.end = d.ankle ?? d.foot, h = d.hip, k = d.knee; this.side = Math.sign(h[0]) || 1;
     const ax = k[0] - h[0], ay = k[1] - h[1], az = k[2] - h[2], bx = e[0] - k[0], by = e[1] - k[1], bz = e[2] - k[2];
-    this.la = Math.hypot(ax, ay, az); this.lb = Math.hypot(bx, by, bz);
-    let nx = (e[1] - h[1]) * az - (e[2] - h[2]) * ay, ny = (e[2] - h[2]) * ax - (e[0] - h[0]) * az, nz = (e[0] - h[0]) * ay - (e[1] - h[1]) * ax; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+    this.la = Math.sqrt(ax * ax + ay * ay + az * az); this.lb = Math.sqrt(bx * bx + by * by + bz * bz);
+    let nx = (e[1] - h[1]) * az - (e[2] - h[2]) * ay, ny = (e[2] - h[2]) * ax - (e[0] - h[0]) * az, nz = (e[0] - h[0]) * ay - (e[1] - h[1]) * ax; const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= nl; ny /= nl; nz /= nl;
     this.nx = nx; this.ny = ny; this.nz = nz; basis(this.Ef, ax / this.la, ay / this.la, az / this.la, nx, ny, nz); basis(this.Et, bx / this.lb, by / this.lb, bz / this.lb, nx, ny, nz);
-    if (d.ankle) { const f = d.foot, l = Math.hypot(f[0] - e[0], f[1] - e[1], f[2] - e[2]) || 1; const x = (f[0] - e[0]) / l, y = (f[1] - e[1]) / l, z = (f[2] - e[2]) / l; const q = nx * x + ny * y + nz * z; let a = nx - x * q, b = ny - y * q, c = nz - z * q; const m = Math.hypot(a, b, c) || 1; a /= m; b /= m; c /= m; basis(this.Es, x, y, z, a, b, c); }
+    if (d.ankle) { const f = d.foot, l = Math.hypot(f[0] - e[0], f[1] - e[1], f[2] - e[2]) || 1; const x = (f[0] - e[0]) / l, y = (f[1] - e[1]) / l, z = (f[2] - e[2]) / l; const q = nx * x + ny * y + nz * z; let a = nx - x * q, b = ny - y * q, c = nz - z * q; const m = Math.sqrt(a * a + b * b + c * c) || 1; a /= m; b /= m; c /= m; basis(this.Es, x, y, z, a, b, c); }
   }
 }
 /** columns: e1, n x e1, n (stored as 9 floats e1,e2,n) */
@@ -57,11 +57,11 @@ export class Rig {
     this.dir(b, d.knee[0] - (d.hip[0] + l.end[0]) * 0.5, d.knee[1] - (d.hip[1] + l.end[1]) * 0.5 + 0.02, d.knee[2] - (d.hip[2] + l.end[2]) * 0.5); const kx = this.px, ky = this.py, kz = this.pz;
     let ex = fx, ey = fy, ez = fz;
     if (d.ankle) { this.dir(b, d.ankle[0] - d.foot[0], 0, d.ankle[2] - d.foot[2]); const f = d.ankle[1] - d.foot[1]; ex += this.px + 0; ey += f * s; ez += this.pz; if (lean) { ex += (hx - fx) * lean; ez += (hz - fz) * lean; } }
-    let dx = ex - hx, dy = ey - hy, dz = ez - hz; const la = l.la * s, lb = l.lb * s; let L = Math.hypot(dx, dy, dz) || 1e-5; dx /= L; dy /= L; dz /= L;
+    let dx = ex - hx, dy = ey - hy, dz = ez - hz; const la = l.la * s, lb = l.lb * s; let L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-5; dx /= L; dy /= L; dz /= L;
     const Lc = clamp(L, Math.abs(la - lb) * 1.02 + 1e-4, (la + lb) * 0.995);
     // when over-reached, let the tip stretch rather than detach
     const str = L > Lc ? L / Lc : 1; L = Lc;
-    const q = kx * dx + ky * dy + kz * dz; let ox = kx - dx * q, oy = ky - dy * q, oz = kz - dz * q; const ol = Math.hypot(ox, oy, oz) || 1e-5; ox /= ol; oy /= ol; oz /= ol;
+    const q = kx * dx + ky * dy + kz * dz; let ox = kx - dx * q, oy = ky - dy * q, oz = kz - dz * q; const ol = Math.sqrt(ox * ox + oy * oy + oz * oz) || 1e-5; ox /= ol; oy /= ol; oz /= ol;
     const u = (la * la - lb * lb + L * L) / (2 * L), v = Math.sqrt(Math.max(0, la * la - u * u));
     const Kx = hx + (dx * u + ox * v) * str, Ky = hy + (dy * u + oy * v) * str, Kz = hz + (dz * u + oz * v) * str;
     const Ex = hx + dx * L * str, Ey = hy + dy * L * str, Ez = hz + dz * L * str;
@@ -69,11 +69,11 @@ export class Rig {
     const nx = dy * oz - dz * oy, ny = dz * ox - dx * oz, nz = dx * oy - dy * ox;
     this.seg(d.bone, l.Ef, d.hip, hx, hy, hz, Kx - hx, Ky - hy, Kz - hz, nx, ny, nz, l.la, s);
     this.seg(d.bone + 1, l.Et, d.knee, Kx, Ky, Kz, Ex - Kx, Ey - Ky, Ez - Kz, nx, ny, nz, l.lb, s);
-    if (d.ankle) { let tx = fx - Ex, ty = fy - Ey, tz = fz - Ez; const tl = Math.hypot(tx, ty, tz) || 1e-5; tx /= tl; ty /= tl; tz /= tl; const k = nx * tx + ny * ty + nz * tz; let a = nx - tx * k, b2 = ny - ty * k, c = nz - tz * k; const m = Math.hypot(a, b2, c) || 1; a /= m; b2 /= m; c /= m; this.seg(d.bone + 2, l.Es, d.ankle, Ex, Ey, Ez, tx * tl, ty * tl, tz * tl, a, b2, c, Math.hypot(d.foot[0] - d.ankle[0], d.foot[1] - d.ankle[1], d.foot[2] - d.ankle[2]), s); }
+    if (d.ankle) { let tx = fx - Ex, ty = fy - Ey, tz = fz - Ez; const tl = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1e-5; tx /= tl; ty /= tl; tz /= tl; const k = nx * tx + ny * ty + nz * tz; let a = nx - tx * k, b2 = ny - ty * k, c = nz - tz * k; const m = Math.sqrt(a * a + b2 * b2 + c * c) || 1; a /= m; b2 /= m; c /= m; this.seg(d.bone + 2, l.Es, d.ankle, Ex, Ey, Ez, tx * tl, ty * tl, tz * tl, a, b2, c, Math.hypot(d.foot[0] - d.ankle[0], d.foot[1] - d.ankle[1], d.foot[2] - d.ankle[2]), s); }
   }
   /** Orient a rest segment (basis E, origin c, length l0) along (ax,ay,az) with plane normal n. Stretches along its axis. */
   seg(i: number, E: Float64Array, c: V3, x: number, y: number, z: number, ax: number, ay: number, az: number, nx: number, ny: number, nz: number, l0: number, s: number): void {
-    const l = Math.hypot(ax, ay, az) || 1e-5; basis(B, ax / l, ay / l, az / l, nx, ny, nz); const k = l / l0, M = this.M, o = this.o + i * 12;
+    const l = Math.sqrt(ax * ax + ay * ay + az * az) || 1e-5; basis(B, ax / l, ay / l, az / l, nx, ny, nz); const k = l / l0, M = this.M, o = this.o + i * 12;
     for (let r = 0; r < 3; r++) {
       const a = B[r] * k, b = B[3 + r] * s, n = B[6 + r] * s, q = o + r * 4;
       M[q] = a * E[0] + b * E[3] + n * E[6]; M[q + 1] = a * E[1] + b * E[4] + n * E[7]; M[q + 2] = a * E[2] + b * E[5] + n * E[8];
