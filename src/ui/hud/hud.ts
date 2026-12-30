@@ -54,7 +54,7 @@ export class Hud extends View {
     this.net = h('div.netinfo'); this.rail = h('div.rail'); this.bossName = h('b'); this.bossLatin = h('i'); this.bossBox = h('div.bossbar.plate', null, h('div.bn', null, this.bossName, this.bossLatin), h('div.bbar', null, h('i'))); this.bossBox.hidden = true;
     this.warn = h('div.lampwarn'); this.downs = h('div.downs'); this.world = h('div.worldlayer'); this.touchLayer = h('div.touchlayer');
     const tl = h('div.tl', null, this.lamp, this.coins), tc = h('div.tc'), tr = h('div.tr', null, h('div.btns', null, this.net, this.speedB, pause), this.rail), bl = h('div.bl'), br = h('div.br'), bc = h('div.bc');
-    setHidden(this.speedB, o.canSpeed === false);
+    setHidden(this.speedB, o.canSpeed === false); setClass(this.root, 'duo', o.localSlots.length > 1);
     this.root.append(this.world, h('div.vign'), tl, tr, bl, br, bc, tc, this.touchLayer);
     this.edges = new EdgeMarks({ def: o.def, slots: o.localSlots, project: o.project }).mount(this.world);
     const n = o.localSlots.length;
@@ -135,7 +135,7 @@ export class Hud extends View {
     // boss
     if (s.bossId !== this.bossId) { this.bossId = s.bossId; const b = s.enemies.find((e) => e.id === s.bossId); setHidden(this.bossBox, !b); if (b) { setText(this.bossName, t(ENEMIES[b.type].name)); setText(this.bossLatin, ENEMIES[b.type].latin); } }
     if (this.bossId) { const b = s.enemies.find((e) => e.id === this.bossId); if (b) setVar(this.bossBox, '--hp', q(b.hp / b.maxHp, 400)); }
-    for (const p of this.players) { p.menu.update(s, dt); this.mechTag(p, s); }
+    for (const p of this.players) { p.menu.update(s, dt); this.mechTag(p, s); } setClass(this.root, 'hooping', this.menuOpen);
     this.draft.update(s, dt); setClass(this.root, 'drafting', this.draft.root.hidden === false);
     this.edges.update(s, dt, s.time - this.lampT < 2.6 && s.phase === 'wave'); const k2 = this.covered ? 0 : dt; this.ann.update(k2); this.slips.update(k2); if (!this.covered) this.hints.update(s, dt); this.revive(s);
     setClass(this.speedB, 'on', s.speed >= 2); setHidden(this.net, !o.online || !net || (!net.reconnecting && net.ping < 140)); if (net && o.online) { setText(this.net, net.reconnecting ? t(S.hud.connecting) : t(S.hud.ping, { n: Math.round(net.ping) })); setClass(this.net, 'bad', !!net.reconnecting); }

@@ -22,7 +22,7 @@ try {
   await page.goto(`${process.env.VITRINE_URL ?? 'http://127.0.0.1:5173/'}?page=ui&shot=1&still=1${still ? '&pic=1' : ''}&${views[0]}`, { waitUntil: 'load' }); await page.waitForFunction(() => !!window.__ui);
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   for (const [i, q] of views.entries()) {
-    await page.evaluate(async (v) => { window.__ui.set(v); await window.__ui.step(0.4); await new Promise((r) => setTimeout(r, 90)); await window.__ui.step(0.4); }, q);
+    await page.evaluate(async (v) => { window.__ui.set(v); await window.__ui.step(Number(new URLSearchParams(v).get('t') ?? 0.4)); await new Promise((r) => setTimeout(r, 90)); await window.__ui.step(0.4); }, q);
     if (js) { const r = await page.evaluate(js); if (r !== undefined) console.log(q, '→', typeof r === 'string' ? r : JSON.stringify(r)); }
     await page.screenshot({ path: `${out}-${i}.png` }); console.log(`${out}-${i}.png  ${q}`);
   }

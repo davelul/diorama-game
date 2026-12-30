@@ -1,5 +1,6 @@
 import { ENEMY_IDS, type EnemyId } from '@/sim/types';
 import { ENEMIES, isPinned } from '@/content';
+import { getLang } from '@/core/i18n';
 import { h, t } from '../dom';
 import { S } from '../strings';
 import { pestArt } from '../pests-art';
@@ -16,6 +17,6 @@ export class DrawerScreen extends Screen {
     const e = this.sel, d = ENEMIES[e], k = kills(e); const row = (l: string, v: string | number): HTMLElement => h('div', null, h('dt', null, l), h('dd.num', null, v));
     this.root.append(headRow(t(D.title), () => this.close(), h('span.total.num', null, h('span', { html: icon('pin') }), t(D.pinned, { n: pins, m: ENEMY_IDS.length })), t(D.sub)), h('div.drawergrid', null, h('div.traybox.walnut', null, h('div.scroll.tray.felt', null, ENEMY_IDS.map(cell)), h('i.pull')),
       h('article.paper.ruled.dcard', null, h('div.scroll.cue', null, h('div.dbig', { html: pestArt(e).replace('class="ico pest', `class="ico pest ${k ? '' : 'sil'}`) }),
-        k ? [h('small.fig', null, d.latin), h('h2', null, t(d.name)), h('p.lead2', null, t(d.trait)), h('p', null, t(d.label)), h('dl.rows', null, row(t(D.health), d.hp), row(t(D.speed), d.speed.toFixed(1)), row(t(D.armour), d.armour || t(D.none)), row(t(D.bounty), d.bounty)), h('p.kc', null, isPinned(p, e) ? t(D.kills, { n: k }) : t(D.toPin, { n: Math.max(1, d.pinAt - k) }))] : [h('h2', null, t(D.unseen)), h('p', null, t(D.unseenSub))]))));
+        k ? [h('small.fig', null, d.latin), h('h2', null, t(d.name)), h('p.lead2', null, t(d.trait)), h('p', null, t(d.label)), h('dl.rows', null, row(t(D.health), d.hp), row(t(D.speed), d.speed.toFixed(1).replace('.', getLang() === 'no' ? ',' : '.')), row(t(D.armour), d.armour || t(D.none)), row(t(D.bounty), d.bounty)), h('p.kc', null, isPinned(p, e) ? t(D.kills, { n: k }) : t(D.toPin, { n: Math.max(1, d.pinAt - k) }))] : [h('h2', null, t(D.unseen)), h('p', null, t(D.unseenSub))]))));
   }
 }

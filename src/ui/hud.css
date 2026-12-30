@@ -8,7 +8,7 @@
 .hud .br { right: calc(var(--edge) + var(--sa-r)); bottom: calc(var(--edge) + var(--sa-b)); display: flex; gap: .75rem; align-items: flex-end; flex-direction: row-reverse; }
 .hud .bc { left: 50%; bottom: calc(var(--edge) + var(--sa-b)); transform: translateX(-50%); }
 .hud .worldlayer, .hud .touchlayer, .hud .vign { inset: 0; }
-.hud .vign { opacity: 0; box-shadow: inset 0 0 12rem 2rem rgba(150, 24, 8, .55); transition: opacity .6s; }
+.hud .vign { opacity: 0; box-shadow: inset 0 0 5.5rem .25rem rgba(158, 26, 8, .62); transition: opacity .6s; }
 .hud.danger .vign { opacity: 1; animation: v-breathe 1.6s ease-in-out infinite; }
 @keyframes v-breathe { 50% { opacity: .45; } }
 
@@ -135,7 +135,7 @@
 .plotui { position: absolute; inset: 0; }
 .v-ui .plottag { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .5rem; min-height: 2.25rem; padding: .1875rem .75rem .1875rem .375rem; border-radius: .4375rem; white-space: nowrap; overflow: visible; will-change: transform; }
 .plottag::after { content: ''; position: absolute; left: 50%; bottom: -.4375rem; width: .625rem; height: .625rem; margin-left: -.3125rem; rotate: 45deg; background: #17352e; border: .125rem solid #a98238; border-width: 0 .125rem .125rem 0; }
-.plottag :is(.kb, .how):empty { display: none; } .plottag .how { z-index: 1; font-weight: 640; font-size: var(--fs-s); color: #ffe39a; } .plottag.pouring .how { color: #fff6dc; } .plottag.nudge { animation: v-nudge .5s var(--settle); } @keyframes v-nudge { 20% { margin-top: -.75rem; } 45% { margin-top: 0; } 65% { margin-top: -.375rem; } }
+.plottag :is(.kb, .how):empty { display: none; } .plottag .how { z-index: 1; padding-left: .25rem; font-weight: 640; font-size: var(--fs-s); color: #ffe39a; } .plottag.pouring .how { color: #fff6dc; } .plottag.nudge { animation: v-nudge .5s var(--settle); } @keyframes v-nudge { 20% { margin-top: -.75rem; } 45% { margin-top: 0; } 65% { margin-top: -.375rem; } }
 .v-covered .hud :is(.slips, .hints, .announce) { visibility: hidden; }
 .plottag .kb:empty { display: none; } .plottag .tt { display: flex; align-items: baseline; gap: .5rem; padding-left: .25rem; z-index: 1; } .plottag b { font: 660 1rem/1.2 var(--clar); } .plottag .num { font-size: 1.0625rem; color: #ffe39a; } .plottag .kb { z-index: 1; }
 .plottag.poor .num { color: #ff9f88; }
@@ -168,7 +168,9 @@
 .rh { display: flex; justify-content: space-between; gap: .75rem; align-items: baseline; } .rinfo h3 { font-size: 1.25rem; } .rinfo .big { display: flex; align-items: center; gap: .25rem; font-size: 1.25rem; line-height: 1; } .rinfo .big .ico { width: 1.0625rem; height: 1.0625rem; }
 .rinfo .role { font: italic 500 var(--fs-s)/1.3 var(--clar); color: #6e3426; margin: .125rem 0 .4375rem; } .rinfo p { font-size: var(--fs-s); line-height: 1.36; } .rinfo .foot { margin-top: .5rem; font-weight: 600; } .rinfo .lk { color: #8a2c1c; }
 .rows { margin-top: .5625rem !important; border-top: .09375rem solid rgba(28, 39, 35, .75); } .rows div { display: flex; justify-content: space-between; gap: .75rem; padding: .1875rem 0; border-bottom: 1px solid rgba(28, 39, 35, .22); font-size: var(--fs-s); } .rows dt { color: var(--press-2); } .rows .old { opacity: .62; font-weight: 500; } .rows .arr { margin: 0 .25rem; opacity: .6; } .rows .up dd { color: #1f5c3a; } .rows .dn dd { color: #9b2f1e; }
-.portrait .rinfo { left: .75rem !important; right: .75rem !important; width: auto; top: auto; bottom: calc(5.75rem + var(--sa-b)); transform: none; padding: .75rem .875rem; } .portrait .rinfo::before { display: none; } .portrait .rinfo .rows { columns: 2; column-gap: 1rem; } .portrait .rinfo .rows div { break-inside: avoid; }
+.radial { z-index: 2; } .rinfo { z-index: 1; } .duo .rinfo .rows { display: none; }
+/* the hoop is worked by tapping it; the buttons step aside */ .hooping .touch .dialbtn { visibility: hidden; }
+.portrait .rinfo { left: .75rem !important; right: .75rem !important; width: auto; top: auto; bottom: calc(.75rem + var(--sa-b)); transform: none; padding: .75rem .875rem; } .portrait .rinfo::before { display: none; } .portrait .rinfo .rows { columns: 2; column-gap: 1rem; } .portrait .rinfo .rows div { break-inside: avoid; }
 .compact:not(.portrait) .rinfo { left: calc(var(--x) + 8.75rem); width: 14.5rem; padding: .75rem .875rem; } .compact:not(.portrait) .rinfo.left { left: auto; right: calc(100% - var(--x) + 8.75rem); }
 
 /* ---------- charm draft ---------- */
@@ -198,7 +200,7 @@
 .v-ui .redraw { gap: .5rem; } .redraw .cp .ico { width: 1rem; height: 1rem; color: var(--leaf); } .redraw.nope { animation: v-shake .3s; } .redraw.poor b { color: #ff9f88; }
 .dmates { display: flex; gap: .75rem; flex-wrap: wrap; justify-content: center; } .dmate { display: flex; align-items: center; gap: .5rem; padding: .25rem .75rem .25rem .25rem; border-radius: 1.25rem; background: rgba(8, 18, 15, .78); font-size: var(--fs-s); } .dmate .mc, .dwho .mc { --d: 2rem; font-size: 1rem; background: radial-gradient(circle at 50% 40%, #2b554b, #0d1d19) padding-box, linear-gradient(var(--pch), var(--pch)) border-box; } .dmate small { display: block; font-size: var(--fs-xs); color: var(--mute); line-height: 1.1; } .dmate b { line-height: 1.1; font-weight: 620; } .dmate > .ico { color: var(--leaf); }
 .dwho { display: flex; align-items: center; gap: .5rem; font: 640 1.125rem var(--clar); }
-.many .cards { flex-direction: column; gap: .75rem; padding: 0; } .many .cards::before, .many .cards::after { display: none; } .v-ui .many .charm { width: 23rem; rotate: 0deg; } .many .charm .string, .many .charm .eyelet { display: none; } .many .charm .card { grid-template: auto / 5rem 1fr; padding: .625rem .875rem; border-radius: .25rem; gap: .75rem; } .many .cwin { height: auto; font-size: 2.375rem; margin: 0; } .many .ctext { text-align: left; border: 0; padding: 0; } .many .ctext::before { display: none; } .many .crare { display: none; } .many .charm h3 { font-size: 1.125rem; margin: 0 0 .125rem; } .many .charm footer { justify-content: flex-start; margin-top: .25rem; } .many .charm .ck { left: auto; right: .5rem; bottom: auto; top: .5rem; margin: 0; }
+.many .cards { flex-direction: column; gap: .75rem; padding: 0; } .many .cards::before, .many .cards::after { display: none; } .dtable.many { gap: 1.25rem; width: 100%; } .many .dhand { flex: 0 1 23rem; min-width: 0; grid-template-columns: minmax(0, 1fr); } .v-ui .many .charm { width: 100%; rotate: 0deg; } .many .charm .string, .many .charm .eyelet { display: none; } .many .charm .card { grid-template: auto / minmax(2.75rem, 4.5rem) minmax(0, 1fr); padding: .625rem .875rem; border-radius: .25rem; gap: .75rem; } .many .cwin { height: auto; font-size: 2.375rem; margin: 0; } .many .ctext { text-align: left; border: 0; padding: 0; } .many .ctext::before { display: none; } .many .crare { display: none; } .many .charm h3 { font-size: 1.125rem; margin: 0 0 .125rem; } .many .charm footer { justify-content: flex-start; margin-top: .25rem; } .many .charm .ck { left: auto; right: .5rem; bottom: auto; top: .5rem; margin: 0; }
 
 /* ---------- labels on strings, slips, edges, hints ---------- */
 .announce { position: absolute; top: 100%; left: 50%; width: 0; display: grid; justify-items: center; z-index: -1; }
@@ -230,6 +232,7 @@
   .v-ui .charm { width: 11.5rem; } .cards { gap: .875rem; } .cwin { height: 4.5rem; font-size: 2.5rem; }
 }
 @media (max-width: 620px) {
+  .slips { position: fixed; top: calc(14.5rem + var(--sa-t)); right: calc(.5rem + var(--sa-r)); } .bossbar .bn i { display: none; }
   .hud .tl { gap: .375rem; } .gauge { display: none; } .ledger { height: 2rem; padding-right: .625rem; } .lampp { --d: 2.75rem; padding-left: 1.625rem; } .lampart { width: 2.125rem; height: 2.5rem; } .ledger .num, .coinp .num:not(.delta) { font-size: 1.125rem; min-width: 1.6em; } .coinp { --d: 2rem; height: 1.875rem; padding-left: 1.375rem; margin-left: 1.125rem; } .ledger .delta { left: .75rem; top: 100%; }
   .sq { --d: 2.5rem; } .btns { gap: .25rem; } .hud .tc { top: calc(var(--edge) * .5 + var(--sa-t)); }
   .wing.l, .wing.r { position: relative; inset: auto; margin-top: .375rem; border-radius: .5rem; } .wing.l { order: 3; padding: 0 .625rem; height: 2.25rem; } .wing.r { order: 4; padding: 0 .125rem; } .dialbar:not(.open) .wing { display: none; } .v-ui .callbtn { border-radius: .375rem; }

@@ -152,7 +152,7 @@ export class PlotMenu extends View {
   private updateTag(s: GameState, tw?: Tower): void {
     const p = this.o.def.plots[this.plot]; const showTag = !!p && !this.open; setHidden(this.tag, !showTag); if (!showTag || !p) return;
     const st = s.plots?.[this.plot]; const c = this.o.project(p.x, this.o.def.height(p.x, p.z) + (tw ? 4.4 : 1.9), p.z);
-    this.tag.style.transform = `translate(-50%, -100%) translate(${Math.round(Math.max(90, Math.min(innerWidth - 90, c.x)))}px, ${Math.round(Math.max(130, Math.min(innerHeight - 60, c.y)))}px)`;
+    this.tag.style.transform = `translate(-50%, -100%) translate(${Math.round(Math.max(118, Math.min(innerWidth - 118, c.x)))}px, ${Math.round(Math.max(130, Math.min(innerHeight - 60, c.y)))}px)`;
     const want = st?.want; const cost = want ? st!.cost : tw && tw.level < 3 ? upgradeCost(s, tw) : !tw && p.kind === 'path' ? towerCost(s, 'pins') : 0; const poured = st?.poured ?? 0;
     setHtml(this.tagKey, glyphHtml(this.o.input.glyph(this.o.inSlot, 'interact')));
     let title: string, sub = '';

@@ -49,6 +49,7 @@ export function uiDev(root: HTMLElement, stage: HTMLElement, first: URLSearchPar
     if (couch > 1) { input.assign(0, { kind: 'kb', scheme: 'left' }); input.assign(1, { kind: 'kb', scheme: 'right' }); s.heroes[1].charms = ['sock', 'hardwood', 'echo']; }
     const view = face.startHud({ def, localSlots: Array.from({ length: couch }, (_, i) => i), project, send: (_s, cmd) => console.log('[v] cmd', JSON.stringify(cmd)), onPreview: nop, onPause: () => { face.pause({ state: s, localSlots: [0], online: false, isHost: true, onResume: nop, onRestart: nop, onQuit: nop, onPhoto: nop }); }, online: np > couch });
     const plot = Number(p.get('plot') ?? 5); if (p.has('gold')) s.gold = Number(p.get('gold'));
+    if (p.has('want') && s.plots?.[plot]) Object.assign(s.plots[plot], { want: p.get('want'), cost: 90, poured: Number(p.get('poured') ?? 0) });
     if (screen === 'hud') { s.heroes[0].nearPlot = p.has('near') ? plot : -1; if (np > 1) s.ready[1] = true; }
     if (screen === 'wave' || screen === 'boss' || screen === 'touch') { s.phase = 'wave'; s.heroes[0].qCd = 6.2; s.heroes[0].dashCd = 0.9; s.heroes[0].rCharge = 1; if (np > 2) { s.heroes[2].state = 'down'; s.heroes[2].downT = 12; } after = () => { view.event({ e: 'wave', wave: 4, boss: null }); view.event({ e: 'spawn', id: 1, type: 'pillbug', x: 0, z: 0 }); }; }
     if (screen === 'boss') { s.wave = 12; s.lampHp = 24; s.enemies = [fakeEnemy(9, 'spider', 80, -40)]; s.bossId = 9; after = () => { view.event({ e: 'wave', wave: 12, boss: 'spider' }); view.event({ e: 'lamp', dmg: 2, x: 0, z: 0 }); }; }
