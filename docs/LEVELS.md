@@ -4,7 +4,7 @@ Every diorama must pass the **stop-scrolling test**: a still from it, posted wit
 
 ## Shared layout rules (gameplay)
 - Slab ≈ 60×52 (rect, r≈3) or circle r≈29. Camera looks toward −Z from the +Z side, ~48° down, dist 46. **Tall things at the back/sides; nothing taller than ~3 u in front (z > +8) of a road or plot.** Leave sightlines to every road metre and plot from the default camera.
-- Road length spawn→Lamp 75–110 u, width ≈ 3. 1–3 ground paths, 1–2 air paths. Paths start exactly at (or 0.5 outside) the slab edge. Roads loop close to themselves so one plot can cover two passes, but keep ≥ 5 u between separate road centre lines unless crossing/merging.
+- Road length spawn→Lamp 75–110 u, width ≈ 3. 1–3 ground paths, 1–2 air paths. Paths start inside a gate that looks at the camera (see "Gates" below). Roads loop close to themselves so one plot can cover two passes, but keep ≥ 5 u between separate road centre lines unless crossing/merging.
 - 14–20 plots: std plots 2.8–5 u from a road centre line, ≥ 3.4 u from each other, flat ground (you flatten `height` around them), 2–4 `path` plots on straight pieces of road (use `pathPlot(paths, i, s)` from `src/levels/helpers.ts`; also see `gridHeight`, `shapeGround` there and `testbed/def.ts` as an example), 2–4 `high` bonus plots on knolls/terraces/roofs. Cluster in 3–4 "neighbourhoods", so the player has to move.
 - Everything between is walkable, unless there's water deeper than 0.6 u, cliffs, or buildings (colliders!). The hero must be able to reach every plot and mechanism; no dead-end mazes; gaps ≥ 1.6 u.
 - `height()` must be smooth where walked (slope < 40°) and cheap: cache or closed form. Bridges/decks return deck height.
@@ -58,6 +58,64 @@ Roads: two entries by airship dock and balloon landing, hopping islands over bri
 ### 12 `workshop` — The Workshop / Verkstedet
 The finale, on the conservator's own desk: green **cutting mat** with grid as ground, open books as hills, a steel ruler as bridge, thread spools, paint jars and brushes in a mug as forest, pencil shavings, a spill of cobalt pigment, sealing wax, a steaming coffee cup, an unfinished diorama of a small house, pinned moth specimens, spectacles, and **the desk lamp** towering back-right with its volumetric cone (this is the Lamp). Behind: window with rain and moon. On a shelf in the far blur: a tiny vitrine with twelve lights (the levels!).
 Roads: three entries (up a ruler, along a tape measure, over a book). Mechanism `glue` "The Glue Tube / Limtuben", interact: a slow squeeze of glue across the crossing: slow 0.25 for 8 s. Palette: walnut, mat green, brass, paper; accent cobalt. Late afternoon window sun → dusk → deep night with only the desk lamp → dawn. Roster: everything; mini mouse (wave 7); boss hawkmoth + spider + mouse. 14 waves. threat 12.
+
+---
+# Gates: where they come from
+Every road and every air route begins **inside** something: a tunnel, a burrow, a dormer, a wreck. Nobody is shot before they have stepped into the light, so the opening must be seen, must look as if it had always been there, and must have a real inside. Reference: `src/levels/cove` (`def.ts`, `gates.ts`): a tunnel under the mountain, a dormer full of moths, a wreck on a skerry.
+
+A diorama that says nothing gets its usual kind, standing where its paths happen to begin. That works, but it is a stopgap: most of those turn their side or their back to the camera. `check-level` marks them `<- plain default`.
+
+## In three steps
+1. **`def.ts`**: lay the start of the path inside something, and name the gate.
+   ```ts
+   paths: [{ width: 3, pts: [[-28.2, -21.4], [-26.7, -17.2], …], gate: { s: 3, style: 'tunnel', w: 2.9, h: 2.4 } }],
+   airPaths: [{ width: 4, pts: […], gate: { s: 3, style: 'wreck', w: 1.7, h: 1.5, y: 1.3 } }],
+   ```
+   `s` = how far along the path the mouth is (2.5–6; what comes before it is inside). `w`, `h` = the opening. `y` (air) = middle of the opening in world height; without it, 2.3 above the ground.
+2. **A small `gates.ts`** for the looks, and two words in `art.ts`:
+   ```ts
+   export const gates = (engine, def) => placeGates(engine, def, { ground, all: { top: 'moss' }, looks: [{ signAt: [-0.1, 0, 0.7] }, { stand: false }] });
+   // art.ts:  const gates = makeGates(engine, def); group.add(gates.group);  … return { group, gates, … }
+   ```
+   `looks[i]`: roads first, then the air routes. The view does everything else: eyes in the dark, notice with who and how many, crumbs, rumble, doors, puffs, a boss's entrance. Colliders are added for you (behind the mouth only).
+3. **Check**: `node tools/check-level.mjs <id> plan.png` lists every gate (where, which way it opens, how deep) and draws them; then look at real pests coming out of it:
+   ```
+   node tools/shot.mjs "lab=level&level=<id>&emerge&q=medium" out.png --step 6 --vstep 0.6 --views "cam=0,44,16,-26,3,-16;cam=0,44,16,-26,3,-16;cam="
+   ```
+   `emerge` sends every kind, bosses too, out of every gate without end and nobody shoots. `cam=yaw,pitch,dist,x,y,z` stays put, `cam=` is the play camera. The calm before a wave (eyes, notices): `"level=<id>&cheat=wave:5"`, then `cheat=start` in a view.
+
+## Rules that make it work
+- **Turn the mouth to the audience.** Within ±50° of the camera is right, ±80° is acceptable, beyond that nobody sees the eyes, the notice or the moment they step out. A road that enters at a side edge should bend: start near the back corner and come out toward the camera, or run a few units along the edge first. Move the first two or three points of the path; the rest can stay.
+- **Never a mouth at the front edge that opens away from the camera** if you can help it. If the road must start in front, let it start a little to the side, come out sideways, and use a low kind (`hatch`, `drain`, `burrow`, `mousehole`): nothing over ~3 there.
+- **Straight inside.** The path must not bend between s = 0 and the mouth, or a centipede walks through the wall. One extra point 1 unit beyond the mouth keeps the direction.
+- **Level inside.** `height()` along the first `s` units = the height at the threshold, whatever the hill above does (see `inTunnel` in the cove's `land.ts`). Cut the road into the terrain only from the mouth on: give `shapeGround` a path that starts there, otherwise it digs a trench through your mountain. The drawn road ends in the doorway by itself.
+- **Room for 1.2–3 units behind the mouth** to the edge of the slab. Everything that would hang over the edge is cut flush with it. More depth looks better and costs nothing.
+- No building plot closer than 1.5 beside a mouth, no road plot in the first 8 units after it. The first shot falls 4 units outside at the earliest (bosses 1.2): keep those metres free of trees.
+- Set the gate **into** something: raise the ground behind and beside it, let grass, heather, stones, roots or snow lie against it, repeat its stone or wood nearby. A gate on a lawn is a prop; a gate in a slope is a place.
+- Changed the length of a road? Anything placed by arc length (path plots, `from`/`to` of a mechanism, fences) moves along with it. Derive it from `path.length`. Tell whoever keeps the balance: the level needs `node tools/balance.mjs --lint --levels <id>` and a new fit.
+
+## The kinds
+Roads: `tunnel` rough-hewn, for mountains · `mine` timber props and rails · `culvert` stone arch under a bank · `log` hollow giant with moss · `burrow` den under a stump, roots like fingers · `hatch`* cellar with two plank doors · `drain`* storm drain with a grating that goes up · `mousehole` a piece of drawing room, skirting board and all · `book` giant books, one with a door in its spine · `ice` leaning plates and the blue between them · `shell` reef arch under a scallop · `pipe` riveted, with a valve wheel · `furnace`* iron, the mouth is where the fire was · `idol` a stone head that swallows the road · `jar` oil jar the size of a house · `crate` packing case, front fallen off · `hedge` bamboo arch through a clipped hedge.
+Air: `hollow` knothole in an old tree · `loft`* hatch with shutters and hoist; on a post it is a dovecote, with `stand: 'roof'` a dormer on a roof you have, with `stand: false` only the hatch, for a gable you have · `lantern` paper lantern on a gallows, eaten open · `nest` wasps' nest · `vent`* ship's cowl · `cloud` a hole in a cloud, hangs free · `wreck` small ship on a skerry. (* has doors that rattle and fly open.) See them all: `/?lab=gates`, one at a time `/?lab=gates&at=tunnel&level=<id>` in the colours of your diorama.
+
+`looks` (`GateLook` in `src/kit/gates/look.ts`): `rock stone wood accent metal leaf` colours · `top` what lies on it (`grass moss snow sand ash none`) · `tone`, `dark` the colours of the dark: never black · `glow` the light that wakes in there · `bulk: [wider, taller]` the mass around the opening · `sign: 1 | -1 | 0` side of the notice, `signAt: [x, y, z]` moves it · `stand: false` hangs on something you built, no post · `lamp` · `seed`.
+Something no kind covers? Build it yourself and pass `own: [i]`: you get only the dark, the eyes and the notice. The opening must then match `w` × `h`, with the mouth on the threshold.
+Cost: all gates of a diorama together are 2 draw calls plus one per pair of doors, 1 300–11 000 triangles each.
+
+## What each diorama could use (proposals; the paths move with them)
+| diorama | today | do |
+|---|---|---|
+| mill | road 0 enters left at the back, side on; road 1 enters in front with its back to us | `culvert` under the mill-stream bank for road 0, turned toward the camera; road 1 from the right edge instead, a `burrow` under a hay bank or a `hatch` cellar. Air: `loft` on the barn (`stand: 'roof'`), `hollow` in the old oak |
+| stave | both roads side on; air 1 turned away | `burrow` under a stump front left, `mine` or `tunnel` in the granite back right. Air: `hollow` in a dead spruce, `nest` under the stabbur's eaves (`stand: false`) |
+| aurora | both roads side on; air 1 turned away | `ice` for both, one through a pressure ridge, one with `bulk` as a snow cave. Air: `vent` on the ship's deck, `loft` on a cabin roof |
+| garden | road 1, air 0 and air 1 turned away | `hedge` for road 0 (nearly right already), road 1 from the left edge through a `culvert` under the garden wall. Air: `lantern` among the cherries, `loft` on the tea house |
+| temple | road 0 side on, road 1 good; air 0 turned away | `idol` for road 1, `culvert` or `tunnel` grown over for road 0. Air: `nest` in the strangler fig (`stand: false`), `hollow` |
+| oasis | roads 0 and 1 side on, road 2 turned away | `tunnel` in the sandstone cliff with `top: 'sand'`, `jar` in the dune, road 2 `hatch` or `burrow` between the market stalls. Air: `loft` in a wind tower, on a mud-brick roof |
+| raincity | road 0 side on, road 1 turned away | `drain` in the kerb, `hatch` as a cellar way beside the bakery. Air: `loft` as a dormer on a gabled house, twice; they are made for it |
+| forge | road 0 fine at 71°, road 1 turned away | `mine` with rails for road 0, `furnace` or `pipe` for road 1 from the side. Air: `vent` high on the back wall (perfect already), `vent` on a flue |
+| aquarium | both roads side on; air 1 turned away | `shell` for one, `pipe` (the filter) for the other. Air (swimmers): `wreck` = the galleon, `vent` as the filter's outlet |
+| clouds | roads side on, little depth on road 1; air both turned away | `crate` fallen from the airship at the dock, `log` or `burrow` on the wooded isle; more island behind the mouths. Air: `cloud` at heading ±40°, no collider |
+| workshop | roads 0 and 1 and two air routes turned away | `book` for the road over the books, `mousehole` in the skirting behind the desk, `crate` or `pipe` (a paint tube's box) for the third. Air: `vent`, `lantern`, `hollow` in the pencil mug |
 
 ---
 # Lessons from the pilot (read these before you light or texture anything)

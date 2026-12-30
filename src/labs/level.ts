@@ -1,4 +1,4 @@
-/** Look at a diorama without gameplay: `/?lab=level&level=cove&day=0.4&cam=0,45,60`. */
+/** Look at a diorama without gameplay: `/?lab=level&level=cove&day=0.4&cam=0,45,60`. With `&emerge` every kind of pest walks out of every gate, one after the other, and nobody shoots (docs/LEVELS.md, "Gates"). */
 import type { LabFactory } from './index';
 import { camFromParams } from './index';
 import { loadArt, loadDef } from '@/levels';
@@ -8,6 +8,7 @@ import { U } from '@/render/shared';
 import type { LevelId } from '@/sim/types';
 
 const lab: LabFactory = async (engine, p) => {
+  if (p.has('emerge')) { const q = new URLSearchParams(p); q.set('zoo', '1'); const step = await (await import('@/game/quickrun')).quickRun(engine, q), set = window.__v?.set; return { set: (v) => set?.(v.toString()), update: step }; }
   const id = (p.get('level') ?? 'testbed') as LevelId; const def = await loadDef(id); const art = await (await loadArt(id))({ def, rng: new Rng(id), engine, quality: engine.quality });
   const gates = gatesOf(engine, def, art); engine.scene.add(art.group); engine.setAtmosphere(art.atmosphere);
   const b = def.bounds; engine.sceneRadius = b.type === 'rect' ? Math.hypot(b.hx, b.hz) + 2 : b.r + 2;
