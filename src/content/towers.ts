@@ -88,7 +88,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     id: 'toybox', name: l('Toy Box', 'Lekekiste'), object: l('Pine, a brass hinge, and somebody’s childhood', 'Furu, et messinghengsel og noens barndom'), role: l('Blocks the road', 'Sperrer veien'),
     desc: l('Tin soldiers climb out and stand in the road. They take turns falling over.', 'Tinnsoldater klatrer ut og stiller seg i veien. De bytter på å velte.'),
     air: false, ground: true, plot: 'std', unlock: 1,
-    levels: [{ cost: 85, range: 6.8, period: 0.9, count: 3, hp: 105, dmg: 14 }, { cost: 75, range: 7.1, period: 0.9, count: 3, hp: 190, dmg: 25 }, { cost: 115, range: 7.4, period: 0.9, count: 4, hp: 270, dmg: 36 }],
+    levels: [{ cost: 85, range: 6.8, period: 0.9, count: 3, hp: 115, dmg: 15 }, { cost: 75, range: 7.1, period: 0.9, count: 3, hp: 210, dmg: 27 }, { cost: 115, range: 7.4, period: 0.9, count: 4, hp: 300, dmg: 38 }],
     a: { cost: 200, range: 8, period: 1.1, count: 1, hp: 1700, dmg: 150, radius: 2, ap: 10, name: l('Nutcracker', 'Nøtteknekker'), desc: l('One nutcracker. He has been waiting for this since December.', 'Én nøtteknekker. Han har ventet på dette siden desember.') },
     b: { cost: 200, range: 8, period: 0.85, count: 5, hp: 260, dmg: 36, rate: 0.2, name: l('Drum Corps', 'Trommekorps'), desc: l('A full marching band. Everyone nearby works faster to be done with it.', 'Et helt korps. Alle i nærheten jobber fortere for å bli ferdige.') },
   },

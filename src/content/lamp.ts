@@ -13,9 +13,9 @@ export interface LampStep {
 }
 const S = (cost: number, icon: string, hp: number, r: number, dazzle: number, burn: number, spare: boolean, name: L, desc: L): LampStep => ({ cost, icon, hp, r, dazzle, burn, spare, name, desc: fill({ en: desc.en.replace(/\{dazzle%\}/g, `${Math.round(dazzle * 100)} %`), no: desc.no.replace(/\{dazzle%\}/g, `${Math.round(dazzle * 100)} %`) }, { hp, r, burn }) });
 export const LAMP_STEPS: readonly LampStep[] = [
-  S(120, 'wick', 10, 7, 0.25, 0, false, l('Trimmed Wick', 'Klippet veke'), l('{hp} more health. Pests within {r} steps are dazzled and walk {dazzle%} slower.', '{hp} mer helse. Skadedyr innen {r} skritt blendes og går {dazzle%} saktere.')),
-  S(210, 'reflector', 15, 8.5, 0.3, 4, false, l('Reflector', 'Reflektor'), l('{hp} more health. The light reaches {r} steps, and now it burns them as well.', '{hp} mer helse. Lyset når {r} skritt, og nå brenner det dem også.')),
-  S(340, 'greatlens', 25, 10, 0.35, 8, true, l('Great Lens', 'Den store linsen'), l('{hp} more health. The light reaches {r} steps and burns twice as hot. Should the Lamp go out, it blazes up again. Once.', '{hp} mer helse. Lyset når {r} skritt og brenner dobbelt så varmt. Skulle Lampen slukne, blusser den opp igjen. Én gang.')),
+  S(130, 'wick', 10, 7, 0.25, 0, false, l('Trimmed Wick', 'Klippet veke'), l('{hp} more health. Pests within {r} steps are dazzled and walk {dazzle%} slower.', '{hp} mer helse. Skadedyr innen {r} skritt blendes og går {dazzle%} saktere.')),
+  S(230, 'reflector', 15, 8.5, 0.3, 4, false, l('Reflector', 'Reflektor'), l('{hp} more health. The light reaches {r} steps, and now it burns them as well.', '{hp} mer helse. Lyset når {r} skritt, og nå brenner det dem også.')),
+  S(370, 'greatlens', 25, 10, 0.35, 8, true, l('Great Lens', 'Den store linsen'), l('{hp} more health. The light reaches {r} steps and burns twice as hot. Should the Lamp go out, it blazes up again. Once.', '{hp} mer helse. Lyset når {r} skritt og brenner dobbelt så varmt. Skulle Lampen slukne, blusser den opp igjen. Én gang.')),
 ];
 /** After the flare: health left, seconds of stun, units thrown back. */
 export const LAMP_FLARE = { hp: 0.3, r: 14, stun: 2.5, knock: 6 };

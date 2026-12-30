@@ -62,7 +62,7 @@ export function teamMods(heroes: readonly { charms: readonly string[]; perks: re
   return {
     build: cost, upgrade: cost * (any('discount') ? 1 - pv('discount').cost : 1), sell: any('receipts') ? 1 : 0.75, barrier: 1 + Math.min(4, sum('sewingkit')) * v('sewingkit').hp + (any('longerpins') ? pv('longerpins').hp : 0), mend: Math.min(4, sum('sewingkit')) * v('sewingkit').mend,
     lampHp: any('wick1') ? pv('wick1').hp : 0, lampHeal: (any('wick2') ? pv('wick2').heal : 0) + Math.min(2, sum('lampkeeper')) * v('lampkeeper').heal,
-    towerRate: Math.min(2, sum('grandfatherclock')) * v('grandfatherclock').rate, gold: (any('purse1') ? pv('purse1').gold : 0) + (any('purse2') ? pv('purse2').gold : 0), early: any('earlybird') ? 1 + pv('earlybird').more : 1,
+    towerRate: on('grandfatherclock', 'rate'), gold: (any('purse1') ? pv('purse1').gold : 0) + (any('purse2') ? pv('purse2').gold : 0), early: any('earlybird') ? 1 + pv('earlybird').more : 1,
     bounty: (1 + on('openpurse', 'more')) * Math.pow(1 - v('advance').less, Math.min(4, sum('advance'))), atOnce: sum('openpurse') ? 0 : 1, stakes: on('stakes', 'win'), gild: sum('gilder') ? Math.min(3, sum('gilder')) / v('gilder').odds : 0, gildValue: v('gilder').value, oilOdds: sum('oilcan') ? v('oilcan').odds : 1, oilAlways: sum('oilcan') > 0,
     lampCost: cost * (any('lampdeal') ? 1 - pv('lampdeal').cost : 1), lampSteps: 1, lampLight: 1 + on('readinglight', 'r'), lampBurn: 1, lampDazzle: 1, lampExpose: on('readinglight', 'dmg'),
     perfume: on('perfume', 'dmg'), perfumeR: v('perfume').r, thermal: on('thermal', 'dmg'), fuse: on('fuse', 'dmg'), parade: on('parade', 'dmg'), paradeLess: on('parade', 'less'), toll: on('tollbar', 'more'), tollR: v('tollbar').r, jam: 1,

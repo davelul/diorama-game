@@ -76,7 +76,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     l('Neither plant nor animal. Has been here longer than the curator.', 'Verken plante eller dyr. Har vært her lenger enn konservatoren.')),
   hornet: E('hornet', l('Hornet', 'Geitehams'), l('Hornets', 'Geitehamser'), 'Vespa crabro',
     { hp: 86, speed: 2.9, armour: 3, bounty: 10, bite: 13, lamp: 3, radius: 0.6, height: 0.6, alt: 2.1, cost: 3.6, tags: ['air', 'hunter'], pinAt: 30 },
-    l('A saboteur. Lands on a tower and stings it out of action. Keep a bow near the tower, and it will not settle.', 'En sabotør. Setter seg på et tårn og stikker det ut av drift. Stå ved tårnet, så får den ikke ro til å sette seg.'),
+    l('A saboteur. Lands on a tower and stings it out of action. Stand by the tower, and it soon gives up.', 'En sabotør. Setter seg på et tårn og stikker det ut av drift. Stå ved tårnet, så gir den seg fort.'),
     l('Will not bother you. Is, on the other hand, very bothered by machinery.', 'Plager ikke deg. Er derimot svært plaget av maskiner.')),
   stag: E('stag', l('Stag Beetle', 'Eikehjort'), l('Stag Beetles', 'Eikehjorter'), 'Lucanus cervus',
     { hp: 440, speed: 1.3, armour: 9, bounty: 35, bite: 22, lamp: 8, radius: 1, height: 1.2, cost: 12, tags: ['tank', 'armour'], cc: 0.6, pinAt: 12 },

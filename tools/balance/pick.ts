@@ -23,7 +23,7 @@ const BOARDS: Record<Board, B> = {
 export const boardFor = (id: string): Board => (id in BOARDS ? (id as Board) : id === 'sewingkit' || id === 'longerpins' ? 'partners' : 'plain');
 /** health at which about half of each kind gets through on the plain board */
 const MID: Record<string, number> = { mixed: 11, swarm: 20, armour: 5.5, air: 9, boss: 1.3 };
-const G = 1.35, N = 11, K = Array.from({ length: N }, (_, i) => Math.pow(G, i - (N - 1) / 2)), STEP = Math.log(G);
+const G = 1.55, N = 7, K = Array.from({ length: N }, (_, i) => Math.pow(G, i - (N - 1) / 2)), STEP = Math.log(G);
 /** area under "share stopped" over ln(health) */
 export function area(j: PickJob): number {
   const base = standIn('cove', 1), road = base.paths[0]; void road; let sum = 0;
@@ -36,7 +36,7 @@ export function area(j: PickJob): number {
     // halfway along the road, on its better side
     const P = sim.w.paths[0], mid = P.at(P.length * 0.36, 4), alt = P.at(P.length * 0.5, 4), home = [sim.w.nav.snap(mid.x, mid.z), sim.w.nav.snap(alt.x, alt.z)]; h.x = h.px = home[0].x; h.z = h.pz = home[0].z; h.rCharge = Math.max(h.rCharge, 0.8); let wait = 0; s.lampHp = s.lampMaxHp = 1e9; s.wave = 6;
     let total = 0, out = 0, n = 0; const seen = new Set<number>(), input: MoveInput = { mx: 0, mz: 0, pour: false, focus: 0 }; for (const g of TRAFFIC[j.traffic]) total += ENEMIES[g.enemy].cost * g.count;
-    while (n++ < 3600 && s.phase === 'wave') {
+    while (n++ < 2700 && s.phase === 'wave') {
       // six seconds: four at rest, two under way, with a roll now and then
       const beat = n % 180, to = home[Math.floor(n / 180) % 2], cmds: Parameters<Sim['step']>[1] = []; input.mx = input.mz = 0; if (beat < 60) { const d = sim.w.nav.dir(h.x, h.z, to.x, to.z); if (d.d > 0.5) { input.mx = d.x; input.mz = d.z; } if (beat === 20) cmds.push({ slot: 0, cmd: { t: 'dash' } }); }
       const near = s.enemies.filter((e) => !(e.flags & 65536) && (e.x - h.x) ** 2 + (e.z - h.z) ** 2 < 81).length; if (h.qCd <= 0 && near > 2) cmds.push({ slot: 0, cmd: { t: 'q' } }); if (h.rCharge >= 1 && near > 0) wait++; if (h.rCharge >= 1 && (near > 3 || wait > 90)) cmds.push({ slot: 0, cmd: { t: 'r' } });

@@ -30,8 +30,8 @@ export const PASSIVE: BotSkill = { react: 1, build: 0, dodge: 0, cast: 0, early:
 interface Job { /** -1 = the Lamp */ plot: number; tower: TowerId; branch: Branch; cost: number; up: boolean; /** Lamp level when this was decided */ level?: number }
 /** Rough worth of a tower at level 1..4a/4b, in "damage that matters" per second. */
 const WORTH: Record<TowerId, number[]> = {
-  watch: [13, 24, 40, 88, 92], thimble: [22, 40, 66, 125, 120], globe: [15, 27, 42, 74, 78], lens: [22, 38, 60, 115, 110], leyden: [28, 48, 76, 135, 120], lavender: [20, 36, 60, 100, 100],
-  toybox: [20, 34, 56, 100, 105], musicbox: [10, 19, 32, 65, 62], moneybox: [14, 20, 28, 34, 40], pins: [14, 22, 34, 60, 62],
+  watch: [15, 27, 45, 92, 94], thimble: [22, 40, 66, 125, 120], globe: [15, 27, 42, 74, 78], lens: [22, 38, 60, 115, 110], leyden: [24, 42, 66, 118, 105], lavender: [20, 35, 58, 98, 100],
+  toybox: [17, 31, 52, 95, 92], musicbox: [10, 19, 32, 65, 62], moneybox: [14, 20, 28, 34, 40], pins: [12, 18, 28, 54, 50],
 };
 /** What works on thick shells. */
 const PIERCING = new Set(['thimble', 'lens', 'leyden', 'lavender', 'watcha', 'thimblea', 'thimbleb', 'lensa', 'lensb', 'leydena', 'lavendera', 'lavenderb', 'toyboxa']);
@@ -109,7 +109,7 @@ export class Bot {
     for (const t of s.towers) { if (t.level >= 4) continue; if (t.level < 3) consider(t.plot, t.type, t.level + 1, '', upgradeCost(s, t), true); else for (const b of ['a', 'b'] as const) consider(t.plot, t.type, 4, b, upgradeCost(s, t, b), true); }
     this.def.plots.forEach((p, i) => { if (s.towers.some((t) => t.plot === i)) return; const part = s.plots[i].poured; for (const t of s.unlocked) if ((TOWERS[t].plot === 'path') === (p.kind === 'path')) consider(i, t, 1, '', Math.max(5, towerCost(s, t) - part), false); });
     // the Lamp: worth more the more it has been through, and the more towers there are to do the rest
-    const st = LAMP_STEPS[s.lamp.level]; if (st && (K > 0.8 || s.lampHp < s.lampMaxHp * 0.8)) { const cost = Math.max(5, lampCost(s) - s.lamp.poured), hurt = 1 - s.lampHp / s.lampMaxHp, late = Math.min(1, s.wave / Math.min(12, s.waves)); const gain = [14, 26, 46][s.lamp.level] * (0.35 + 1.5 * hurt + 0.75 * late) * (sum > cost * 2.2 ? 1 : 0.2); const v = (gain / cost) * Math.pow(gain, 0.15) / (1 + (Math.max(0, cost - s.gold) / income) * 0.8) * (this.lampBias) * (1 + (1 - K) * r.range(-0.85, 0.4)); if (v > bv) best = { plot: -1, tower: 'watch', branch: '', cost, up: true, level: s.lamp.level }; }
+    const st = LAMP_STEPS[s.lamp.level]; if (st && (K > 0.8 || s.lampHp < s.lampMaxHp * 0.8)) { const cost = Math.max(5, lampCost(s) - s.lamp.poured), hurt = 1 - s.lampHp / s.lampMaxHp, late = Math.min(1, s.wave / Math.min(12, s.waves)); const gain = [40, 74, 130][s.lamp.level] * (0.35 + 1.5 * hurt + 0.75 * late) * (sum > cost * 2.2 ? 1 : 0.2); const v = (gain / cost) * Math.pow(gain, 0.15) / (1 + (Math.max(0, cost - s.gold) / income) * 0.8) * (this.lampBias) * (1 + (1 - K) * r.range(-0.85, 0.4)); if (v > bv) best = { plot: -1, tower: 'watch', branch: '', cost, up: true, level: s.lamp.level }; }
     void towerStats; return best;
   }
   private draft(s: GameState, out: Command[]): void {
