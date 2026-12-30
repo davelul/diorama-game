@@ -82,7 +82,7 @@ export class Engine {
     r.setTransparentSort((a: any, b: any) => (a.object.layers.mask & (1 << LAYER.FX) ? 1 : 0) - (b.object.layers.mask & (1 << LAYER.FX) ? 1 : 0) || a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || b.z - a.z || a.id - b.id);
     container.appendChild(r.domElement);
     const cv = r.domElement; cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
-    cv.addEventListener('webglcontextrestored', () => { this.lost = false; this.sky.dirty = true; this.shadowDirty = true; this.aoValid = false; this.tq = null; this.initTimer(); for (const f of this.onRestore) f(); if (this.again) { this.born = -1; void this.warmup({ ...this.again }); } });
+    cv.addEventListener('webglcontextrestored', () => { this.lost = false; this.sky.dirty = true; this.shadowDirty = true; this.aoValid = false; this.tq = null; this.initTimer(); for (const f of this.onRestore) f(); if (this.again) { this.born = -1; void this.warmup({ ...this.again, limit: 8000 }); } });
     this.camera.layers.enable(LAYER.REFRACT); this.camera.layers.enable(LAYER.FX);
     this.sun.castShadow = true; this.scene.add(this.sun, this.sun.target);
     this.lights = new LightPool(this.scene, quality.pointLights);
@@ -102,7 +102,7 @@ export class Engine {
     if (ext && !/SwiftShader/i.test(String(gl.getParameter(gl.RENDERER)))) this.tq = { ext, free: [], busy: [] };
   }
   /** Switch preset live. All shaders are made anew: during play the picture stands still meanwhile, the game goes on. */
-  setQuality(q: QualityName): void { const live = this.born >= 0; this.born = -1; this.quality = QUALITY[q]; this.applyQuality(); this.lights.setCount(this.quality.pointLights); refreshMaterials(this.scene); this.resize(); if (live && this.again) void this.warmup({ ...this.again }); }
+  setQuality(q: QualityName): void { const live = this.born >= 0; this.born = -1; this.quality = QUALITY[q]; this.applyQuality(); this.lights.setCount(this.quality.pointLights); refreshMaterials(this.scene); this.resize(); if (live && this.again) void this.warmup({ ...this.again, limit: 8000 }); }
   private applyQuality(): void {
     const q = this.quality;
     Object.assign(SURFACE, { ao: q.ao, ssr: q.ssr, taps: q.shadowTaps, search: Math.max(1, q.shadowSearch), pcss: q.shadowSearch > 0 });
@@ -264,10 +264,11 @@ export class Engine {
       r.setRenderTarget(this.rtScene); r.compile(this.scene, this.camera); r.setRenderTarget(null);
       // the driver links in the background; asked too early it would block. Not compileAsync: that never returns if a material is disposed meanwhile
       const ready = (): boolean => (r.info.programs ?? []).every((p) => (p as unknown as { isReady(): boolean }).isReady());
-      for (const t = performance.now(); !ready() && performance.now() - t < 30000;) { await new Promise((f) => setTimeout(f, 12)); if (this.lost || this.again !== o) return; }
-      for (let i = 0; i < 3; i++) for (const f of this.preRender) f(r, 1 / 60);   // simulations whose passes take turns
+      for (const t = performance.now(); !ready() && performance.now() - t < (o.limit ?? 30000);) { await new Promise((f) => setTimeout(f, 12)); if (this.lost || this.again !== o) return; }
       const undo = this.rehearse(), dt = this.lastDt; this.lastDt ||= 1 / 60; try { this.draw(); } finally { this.lastDt = dt; undo(); }
+      for (let i = 0; i < 3; i++) for (const f of this.preRender) f(r, 1 / 60);   // simulations: some passes take turns, some wait until their water has been seen
       this.aoValid = false; this.shadowDirty = true; this.stats.late = 0; for (const p of r.info.programs ?? []) this.born = Math.max(this.born, idOf(p));
+    } catch (e) { if (!r.getContext().isContextLost()) throw e;   // a dead context cannot compile; the restored one starts over
     } finally { for (const x of extra) x.removeFromParent(); this.lastT = 0; this.holding--; }
   }
   /** Dress rehearsal: for one frame everything is on stage, lens open, drawn into a single pixel. Colour and shadow programs get linked, buffers uploaded. Returns the way back. */
@@ -303,7 +304,7 @@ export class Engine {
   dispose(): void { for (const x of [this.sky, this.shadow, this.gtao, this.fog, this.bloom, this.bokeh, this.composite, this.develop, this.output, this.rtScene, this.rtOpaque, this.rtComp, this.rtLdr]) x.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); }
 }
 
-interface WarmOptions { /** unparented objects wearing what only appears later */ extra?: THREE.Object3D[]; /** rain or puddles may come later in the day */ wet?: boolean }
+interface WarmOptions { /** unparented objects wearing what only appears later */ extra?: THREE.Object3D[]; /** rain or puddles may come later in the day */ wet?: boolean; /** ms to wait for the driver before going on regardless */ limit?: number }
 const idOf = (p: unknown): number => (p as { id: number }).id;
 const sstep = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const mc = (a: string, b: string, f: number): string => '#' + new THREE.Color(a).lerp(new THREE.Color(b), f).getHexString();

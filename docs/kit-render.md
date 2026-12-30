@@ -97,7 +97,7 @@ Custom shaders get sun shadow and clouds from `src/render/sunshadow.ts` (`SUN_SH
 | `setAtmosphere(keys)`, `setDay(0..1)` | light; cheap to call every frame |
 | `setQuality(name)` | live. During play the picture stands still while the new shaders are made (`busy`), so a solo game should wait |
 | `await warmup({ extra, wet })` | makes every shader play can need; call it behind the loading screen (the game does it through `GameView.warm`) |
-| `busy` | true while shaders are being made |
+| `busy` | true while shaders are being made. Always comes back: at once if the graphics context is lost or the level cleared, else after 30 s at most (8 s during play) |
 | `stats.late` | shaders made after warmup. Anything but 0 is a hitch; development builds name the culprit in the console, `tools/soak.mjs` fails on it |
 | `autoScale`, `targetMs` | dynamic resolution 0.6–1 |
 | `stats` | smoothed fps, frame, cpu and (where supported) gpu ms, calls, tris, scale |
