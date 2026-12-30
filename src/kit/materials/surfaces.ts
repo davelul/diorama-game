@@ -44,7 +44,7 @@ const CLOTH = { sheen: 0.55, macro: 0.2, dirt: 0.35, dirtColor: '#5b4a3a', core:
 
 const DEFS = {
   // ---- wood: grain runs along the part's longest axis, sawn ends show rings
-  'wood': { tex: 'wood', color: '#c08a55', edge: 0.3, ...WOODY },
+  'wood': { tex: 'wood', color: '#b98d5f', edge: 0.3, ...WOODY },
   'wood.light': { tex: 'wood', color: '#dcb382', edge: 0.2, ...WOODY },
   'wood.dark': { tex: 'wood', color: '#6d4429', edge: 0.34, ...WOODY, core: '#a9764a' },
   'wood.walnut': { tex: 'wood', color: '#5a3a27', edge: 0.2, rough: 0.62, ...WOODY, core: '#8e6242' },
@@ -104,8 +104,8 @@ const DEFS = {
   // ---- ground
   'sand': { tex: 'sand', color: '#dcc194', macro: 0.35, dirt: 0.2 },
   'dirt': { tex: 'dirt', color: '#8a6a4a', macro: 0.5, dirt: 0.4 },
-  'grass': { tex: 'grass', color: '#87a24c', macro: 0.6, dirt: 0.3, dirtColor: '#3d3b1c', sheen: 0.25 },
-  'moss': { tex: 'moss', color: '#8aa03f', macro: 0.5, dirt: 0.4, dirtColor: '#333619', sheen: 0.5 },
+  'grass': { tex: 'grass', color: '#7f9450', macro: 0.6, dirt: 0.3, dirtColor: '#3d3b1c', sheen: 0.25 },
+  'moss': { tex: 'moss', color: '#83944a', macro: 0.5, dirt: 0.4, dirtColor: '#333619', sheen: 0.5 },
   'snow': { tex: 'snow', color: '#f4f8ff', macro: 0.06, dirt: 0.15, dirtColor: '#9fb7da', sheen: 0.2, translucent: 0.1 },
   'ice': { tex: 'ice', color: '#a9d8ea', macro: 0.2, dirt: 0.15, dirtColor: '#2c6f94', core: '#ffffff', coreRough: 0.5, edge: 0.3 },
   // ---- cloth & craft
@@ -121,16 +121,16 @@ const DEFS = {
   'cardboard': { tex: 'paper', color: '#b98d5d', macro: 0.12, dirt: 0.3, normal: 1.4, core: '#d8b98d', edge: 0.4 },
   'bone': { tex: 'ceramic', color: '#e8dcc0', rough: 1.5, roughAdd: 0.15, dirt: 0.6, dirtColor: '#8a6b40' },
   // ---- metal & finishes
-  'brass': { tex: 'metal', color: '#b98a3c', metal: 1, core: '#f0c878', coreMetal: 1, coreRough: 0.2, edge: 0.5, wear: 0.14, dirt: 0.7, dirtColor: '#3a2a10', macro: 0.25 },
+  'brass': { tex: 'metal', color: '#b8934f', metal: 1, core: '#f0c878', coreMetal: 1, coreRough: 0.2, edge: 0.5, wear: 0.14, dirt: 0.7, dirtColor: '#3a2a10', macro: 0.25 },
   'brass.polished': { tex: 'metal', color: '#e3b45c', metal: 1, rough: 0.55, core: '#ffdf96', coreMetal: 1, coreRough: 0.12, edge: 0.3, dirt: 0.5, dirtColor: '#4a3410', macro: 0.1 },
   'gold': { tex: 'metal', color: '#f0bb55', metal: 1, rough: 0.7, core: '#a3482c', coreMetal: 0, coreRough: 0.7, edge: 0.32, wear: 0.05, dirt: 0.6, dirtColor: '#4a2c10' },
-  'copper': { tex: 'metal', color: '#b0643f', metal: 1, core: '#f2a67c', coreMetal: 1, coreRough: 0.22, edge: 0.5, wear: 0.14, dirt: 0.6, dirtColor: '#2e1a12', macro: 0.3 },
+  'copper': { tex: 'metal', color: '#b87455', metal: 1, core: '#f2a67c', coreMetal: 1, coreRough: 0.22, edge: 0.5, wear: 0.14, dirt: 0.6, dirtColor: '#2e1a12', macro: 0.3 },
   'copper.patina': { tex: 'patina', color: '#6fae98', metal: 0, core: '#a8633f', coreMetal: 1, coreRough: 0.45, edge: 0.4, wear: 0.36, dirt: 0.5, dirtColor: '#3d3a2c', macro: 0.4 },
   'steel': { tex: 'metal', color: '#a9adb3', metal: 1, core: '#e4e8ec', coreMetal: 1, coreRough: 0.2, edge: 0.5, wear: 0.12, dirt: 0.6, dirtColor: '#2a2724', macro: 0.15 },
   'tin': { tex: 'metal', color: '#c3c2bd', metal: 1, rough: 1.2, core: '#f0efe8', coreMetal: 1, coreRough: 0.28, edge: 0.4, dirt: 0.6, dirtColor: '#3a362f', macro: 0.2 },
   'iron': { tex: 'iron', color: '#4b4c50', metal: 0.85, core: '#9b9ca0', coreMetal: 1, coreRough: 0.35, edge: 0.5, dirt: 0.5, dirtColor: '#2a1c14', macro: 0.2 },
   'iron.rusty': { tex: 'iron', color: '#55504e', metal: 0.75, core: '#8a4524', coreMetal: 0, coreRough: 0.95, edge: 0.3, wear: 0.42, dirt: 0.5, dirtColor: '#3a1c10', macro: 0.4 },
-  'rust': { tex: 'rust', color: '#a85a30', core: '#5a3420', edge: 0.1, dirt: 0.5, dirtColor: '#2e1810', macro: 0.4 },
+  'rust': { tex: 'rust', color: '#9a5a3a', core: '#5a3420', edge: 0.1, dirt: 0.5, dirtColor: '#2e1810', macro: 0.4 },
   'enamel': { tex: 'enamel', color: '#c23b2e', core: '#8d8a84', coreMetal: 0.9, coreRough: 0.45, edge: 0.3, wear: 0.08, dirt: 0.3, macro: 0.05 },
   'enamel.worn': { tex: 'enamel', color: '#3e6e8e', core: '#6b4a38', coreMetal: 0.3, coreRough: 0.8, edge: 0.44, wear: 0.36, dirt: 0.5, macro: 0.1 },
   'lacquer': { tex: 'lacquer', color: '#a3241c', core: '#3a1712', coreRough: 0.5, edge: 0.3, dirt: 0.3, macro: 0.05 },

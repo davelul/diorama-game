@@ -11,15 +11,15 @@ const WOOD = /* glsl */`
 vec4 wood(vec2 u, float rings, float warp, vec2 kn, float s){
   float w = fbm(u, vec2(2, 3), 3, s)*warp + fbm(u, vec2(5, 14), 3, s + 9.0)*0.35;
   float v = u.y*rings; float knot = 0.0, kr = 0.0;
-  if (kn.x > 0.0){ vec2 per = kn; vec2 p = u*per, n = floor(p);
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){ vec2 g = n + vec2(i, j); vec2 h = H2(g, per, s + 21.0); if (h.x > 0.62) continue; vec2 h2 = H2(g, per, s + 31.0);
-      vec2 d = (p - g - 0.2 - 0.6*h2)*vec2(1.0/per.x*3.2, 1.0/per.y*1.5)*(6.5 + 4.0*h.y); float r2 = dot(d*vec2(0.55, 1.0), d*vec2(0.55, 1.0));
-      v += exp(-r2*0.5)*1.9*d.y/(0.35 + abs(d.y)); float k = ss(1.15, 0.8, sqrt(dot(d*vec2(0.85, 1.0), d*vec2(0.85, 1.0)))); if (k > knot){ knot = k; kr = length(d*vec2(0.85, 1.0)); } } }
+  if (kn.x > 0.0){ vec2 per = kn; vec2 p = u*per, n = floor(p); float irr = fbm(u, vec2(14, 9), 2, s + 61.0);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){ vec2 g = n + vec2(i, j); vec2 h = H2(g, per, s + 21.0); if (h.x > 0.42) continue; vec2 h2 = H2(g, per, s + 31.0);
+      vec2 d = (p - g - 0.2 - 0.6*h2)*vec2(1.0/per.x*3.0, 1.0/per.y*1.5)*(8.0 + 9.0*h.y); float r2 = dot(d*vec2(0.42, 1.0), d*vec2(0.42, 1.0));
+      v += exp(-r2*0.42)*1.7*d.y/(0.35 + abs(d.y)); float rr = length(d*vec2(0.72, 1.0))*(1.0 + 0.35*irr); float k = ss(1.0, 0.55, rr); if (k > knot){ knot = k; kr = rr; } } }
   v += w; float f = fract(v), id = H1(vec2(floor(v), 3.0), vec2(rings, 7.0), s);
   float late = ss(0.25, 0.88, f)*ss(1.0, 0.92, f);
   float fib = fbmg(u, vec2(7, 120), 3, 0.75, s + 40.0);
   float pore = ss(0.25, 0.6, gn(u*vec2(34, 190), vec2(34, 190), s + 50.0) + 0.2*late);
-  if (knot > 0.0){ float kl = 0.5 + 0.5*sin(kr*26.0 + fib*1.5); late = mix(late, 0.55 + 0.45*kl, knot); }
+  if (knot > 0.0){ float kl = ss(0.2, 0.9, fract(kr*4.5 + fib*0.2)); late = mix(late, 0.35 + 0.65*kl + 0.3*ss(0.55, 0.9, kr), knot); }
   return vec4(0.55 + 0.28*late + 0.16*fib - 0.3*pore - 0.12*knot*ss(0.5, 1.0, kr), late, id + knot*2.0, pore);
 }`;
 
@@ -33,7 +33,7 @@ export const TEX = {
     vec4 w = wood(u, 17.0, 1.7, vec2(2, 3), 1.0); float fine = fbmg(u, vec2(3, 90), 3, 0.7, 60.0);
     float kn = sat(w.z - 1.0);
     s.c = mix(vec3(1.0, 0.985, 0.96), vec3(0.66, 0.53, 0.42), w.y*0.8); s.c *= 0.93 + 0.1*fine + 0.08*(fract(w.z) - 0.5);
-    s.c = mix(s.c, vec3(0.36, 0.23, 0.15)*(0.7 + 0.6*w.y), kn*0.75); s.c *= 1.0 - 0.3*w.w;
+    s.c = mix(s.c, mix(vec3(0.62, 0.4, 0.26), vec3(0.24, 0.14, 0.09), w.y), kn*0.8); s.c *= 1.0 - 0.3*w.w;
     s.h = w.x; s.r = 0.62 - 0.12*w.y + 0.12*w.w + 0.05*fine; s.m = 0.5 + 0.35*fbm(u, vec2(5, 9), 4, 70.0) + 0.2*(w.y - 0.5);` },
 
   plank: { tile: [3, 1.5], amp: 0.03, range: 0.9, pars: WOOD, glsl: /* glsl */`
@@ -43,7 +43,7 @@ export const TEX = {
     float gr = fbm(u, vec2(3, 6), 4, 100.0)*0.5 + 0.5; float kn = sat(w.z - 1.0);
     s.h = w.x*0.8 + 0.12*fine - 0.75*ck;
     s.c = mix(vec3(1.0, 0.985, 0.95), vec3(0.6, 0.52, 0.45), w.y*0.75)*(0.86 + 0.2*fine + 0.14*(fract(w.z) - 0.5));
-    s.c = mix(s.c, vec3(dot(s.c, vec3(0.33)))*vec3(0.96, 1.0, 1.05), gr*0.7); s.c = mix(s.c, vec3(0.3, 0.2, 0.14)*(0.6 + 0.7*w.y), kn*0.7);
+    s.c = mix(s.c, vec3(dot(s.c, vec3(0.33)))*vec3(0.96, 1.0, 1.05), gr*0.7); s.c = mix(s.c, mix(vec3(0.5, 0.36, 0.26), vec3(0.2, 0.13, 0.09), w.y), kn*0.75);
     s.c *= mix(1.0, 0.22, ck)*(1.0 - 0.35*w.w); s.r = 0.86 - 0.08*w.y + 0.05*fine; s.m = 0.5 + 0.4*fbm(u, vec2(5, 11), 4, 70.0) + 0.15*fine;` },
 
   endgrain: { tile: [1, 1], amp: 0.016, range: 0.7, glsl: /* glsl */`
@@ -59,9 +59,9 @@ export const TEX = {
     float b1 = fbmg(u, vec2(3, 64), 3, 0.65, 10.0), b2 = fbm(u, vec2(2, 7), 2, 14.0); float lap = ss(0.0, 0.06, fract(u.x*3.0 + 0.2*b2 + 0.12*b1)) ;
     float chips = fbm(u, vec2(7, 16), 5, 20.0)*0.55 + fbm(u, vec2(3, 5), 3, 25.0)*0.35 + 0.16*fbmg(u, vec2(12, 130), 2, 0.7, 28.0) - 0.12*w.y;
     float crz = voroF(u*vec2(30, 44), vec2(30, 44), 1.0, 3.0).x; 
-    s.m = sat(0.62 + chips*0.62 - 0.05*crz);
+    s.m = sat(0.57 + chips*0.78 - 0.05*crz);
     s.h = 0.55 + 0.2*b1 + 0.08*b2 + 0.12*(w.x - 0.55) - 0.05*(1.0 - lap);
-    s.c = vec3(0.93) * (1.0 + 0.09*b1 + 0.07*b2) * (0.94 + 0.06*lap); s.c = mix(s.c, s.c*vec3(1.03, 1.0, 0.94), sat(b2 + 0.4)); s.c *= 1.0 - 0.1*w.w - 0.05*w.y;
+    s.c = vec3(0.93) * (1.0 + 0.15*b1 + 0.11*b2) * (0.92 + 0.08*lap); s.c = mix(s.c, s.c*vec3(1.03, 1.0, 0.94), sat(b2 + 0.4)); s.c *= 1.0 - 0.1*w.w - 0.05*w.y;
     s.r = 0.46 + 0.12*b1 - 0.08*b2 + 0.1*(1.0 - s.m);` },
 
   log: { tile: [3, 1.5], amp: 0.03, range: 0.9, pars: WOOD, glsl: /* glsl */`
@@ -69,12 +69,12 @@ export const TEX = {
     float cx = fbm(u, vec2(2, 3), 3, 80.0); float cl = abs(fract(u.y*4.0 + cx*0.9) - 0.5); float ck = ss(0.045, 0.0, cl)*ss(0.0, 0.35, fbm(u, vec2(3, 5), 2, 90.0));
     vec3 adz = strokes(u, vec2(9, 7), PI*0.5, 0.4, 0.6, 0.55, 5.0); float kn = sat(w.z - 1.0);
     s.h = 0.55 + 0.12*(w.x - 0.5) + 0.12*fine + 0.18*adz.x - 0.8*ck; s.c = mix(vec3(1.0, 0.98, 0.94), vec3(0.72, 0.6, 0.48), w.y*0.55)*(0.88 + 0.15*fine + 0.08*adz.y);
-    s.c = mix(s.c, vec3(0.34, 0.22, 0.14), kn*0.65); s.c *= mix(1.0, 0.2, ck); s.r = 0.8 + 0.08*fine; s.m = 0.5 + 0.4*fbm(u, vec2(5, 9), 4, 70.0);` },
+    s.c = mix(s.c, mix(vec3(0.6, 0.42, 0.28), vec3(0.24, 0.15, 0.1), w.y), kn*0.75); s.c *= mix(1.0, 0.2, ck); s.r = 0.8 + 0.08*fine; s.m = 0.5 + 0.4*fbm(u, vec2(5, 9), 4, 70.0);` },
 
   bark: { tile: [2.4, 1.2], amp: 0.09, range: 2.0, glsl: /* glsl */`
     vec2 w = vec2(fbm(u, vec2(4, 6), 3, 1.0), fbm(u, vec2(4, 6), 3, 5.0))*0.05; Vo v = voro((u + w)*vec2(8, 11), vec2(8, 11), 0.95, 2.0); Vo v2 = voro((u + w*1.5)*vec2(20, 26), vec2(20, 26), 0.9, 6.0);
     float plate = ss(0.0, 0.2, v.edge); float layer = floor(3.0*sat(fbm(u, vec2(9, 14), 3, 8.0)*0.6 + 0.5) + v.id.x*2.0)/5.0; float fib = fbmg(u, vec2(14, 60), 4, 0.7, 9.0);
-    s.h = plate*(0.42 + 0.35*layer + 0.12*ss(0.0, 0.12, v2.edge)) + 0.14*fib; s.c = mix(vec3(0.35, 0.27, 0.22), mix(vec3(0.95, 0.72, 0.56), vec3(0.85, 0.8, 0.78), v.id.y), plate)*(0.8 + 0.25*fib + 0.25*layer); s.r = 0.92; s.m = 0.5 + 0.4*fib;` },
+    s.h = plate*(0.42 + 0.35*layer + 0.12*ss(0.0, 0.12, v2.edge)) + 0.14*fib; s.c = mix(vec3(0.35, 0.27, 0.22), mix(vec3(0.95, 0.8, 0.68), vec3(0.85, 0.84, 0.84), v.id.y), plate)*(0.8 + 0.25*fib + 0.25*layer); s.r = 0.92; s.m = 0.5 + 0.4*fib;` },
 
   birch: { tile: [2, 1.2], amp: 0.018, range: 0.6, glsl: /* glsl */`
     float len = 0.0, tone = 0.0; vec3 a = strokes(u, vec2(16, 4), PI*0.5, 0.12, 0.42, 0.11, 2.0); vec3 b = strokes(u, vec2(34, 7), PI*0.5, 0.16, 0.36, 0.1, 9.0); len = max(a.x, b.x*0.8);
@@ -156,11 +156,11 @@ export const TEX = {
 
   thatch: { tile: [1.6, 1.6], amp: 0.06, range: 1.6, glsl: /* glsl */`
     vec3 a = strokes(u, vec2(9, 44), 0.0, 0.14, 0.9, 0.7, 1.0), b = strokes(u, vec2(7, 32), 0.0, 0.2, 0.9, 0.62, 7.0), c = strokes(u, vec2(5, 18), 0.0, 0.32, 0.8, 0.3, 13.0); float h = 0.0, id = 0.5; h = a.x*0.6; id = a.y; if (b.x*0.8 > h){ h = b.x*0.8; id = b.y; } if (c.x > h){ h = c.x; id = c.y; }
-    s.h = h; float cl = fbm(u, vec2(4, 6), 3, 3.0); s.c = mix(vec3(0.8, 0.66, 0.46), vec3(1.0, 0.94, 0.76), id)*(0.42 + 0.68*ss(0.0, 0.7, h))*(1.0 + 0.2*cl); s.r = 0.78 + 0.1*id; s.m = 0.5 + 0.5*cl;` },
+    s.h = h; float cl = fbm(u, vec2(4, 6), 3, 3.0); s.c = mix(vec3(0.82, 0.72, 0.58), vec3(1.0, 0.96, 0.86), id)*(0.42 + 0.68*ss(0.0, 0.7, h))*(1.0 + 0.2*cl); s.r = 0.78 + 0.1*id; s.m = 0.5 + 0.5*cl;` },
 
   straw: { tile: [1.6, 1.6], amp: 0.06, range: 1.8, glsl: /* glsl */`
     float h = 0.0, id = 0.5; for (int i = 0; i < 5; i++){ float f = float(i); vec3 a = strokes(u, vec2(9.0 + 2.0*f), f*1.37 + 0.3, 1.1, 0.95, 0.075, f*3.0 + 1.0); float hh = a.x*(0.35 + 0.16*f); if (hh > h){ h = hh; id = a.y; } }
-    s.h = h; s.c = mix(vec3(0.78, 0.62, 0.4), vec3(1.0, 0.95, 0.76), id)*(0.4 + 0.75*ss(0.0, 0.8, h)); s.r = 0.75; s.m = id;` },
+    s.h = h; s.c = mix(vec3(0.82, 0.7, 0.54), vec3(1.0, 0.96, 0.85), id)*(0.4 + 0.75*ss(0.0, 0.8, h)); s.r = 0.75; s.m = id;` },
 
   // ---------- ground ----------
   sand: { tile: [4, 4], amp: 0.045, range: 0.6, glsl: /* glsl */`
@@ -174,11 +174,11 @@ export const TEX = {
 
   grass: { tile: [3, 3], amp: 0.1, range: 1.8, glsl: /* glsl */`
     float h = 0.0, id = 0.5; for (int i = 0; i < 6; i++){ float f = float(i); vec3 a = strokes(u + 0.02*vec2(fbm(u, vec2(5), 2, f), fbm(u, vec2(5), 2, f + 3.0)), vec2(17.0 + 3.0*f), f*1.05 + 0.2, 1.6, 0.8, 0.13, f*3.0 + 1.0); float hh = a.x*(0.3 + 0.14*f); if (hh > h){ h = hh; id = a.y; } }
-    float cl = fbm(u, vec2(5), 4, 40.0), cl2 = fbm(u, vec2(12), 3, 44.0); s.h = h*0.75 + 0.18*cl2; vec3 g = mix(vec3(0.72, 0.86, 0.52), vec3(1.05, 1.0, 0.62), id); g = mix(g, vec3(0.62, 0.84, 0.66), ss(0.0, 0.5, cl)*0.7); s.c = g*(0.34 + 0.72*ss(0.0, 0.8, h))*(1.0 + 0.22*cl2); s.r = 0.82 - 0.12*id; s.m = 0.5 + 0.5*cl;` },
+    float cl = fbm(u, vec2(5), 4, 40.0), cl2 = fbm(u, vec2(12), 3, 44.0); s.h = h*0.75 + 0.18*cl2; vec3 g = mix(vec3(0.82, 0.9, 0.72), vec3(1.08, 1.0, 0.8), id); g = mix(g, vec3(0.72, 0.86, 0.78), ss(0.0, 0.5, cl)*0.7); s.c = g*(0.34 + 0.72*ss(0.0, 0.8, h))*(1.0 + 0.22*cl2); s.r = 0.82 - 0.12*id; s.m = 0.5 + 0.5*cl;` },
 
   moss: { tile: [2, 2], amp: 0.11, range: 1.8, glsl: /* glsl */`
     vec2 w = vec2(fbm(u, vec2(6), 3, 1.0), fbm(u, vec2(6), 3, 4.0))*0.04; vec4 a = voroF((u + w)*vec2(7), vec2(7), 1.0, 3.0), b = voroF((u + w)*vec2(17), vec2(17), 1.0, 8.0), c = voroF(u*vec2(64), vec2(64), 1.0, 18.0); float da = sqrt(sat(1.0 - a.x*1.05)), db = sqrt(sat(1.0 - b.x*1.1)), dc = ss(0.6, 0.0, c.x);
-    s.h = 0.5*da + 0.28*db + 0.22*dc; float t = a.z*0.6 + b.z*0.4; s.c = mix(vec3(0.6, 0.78, 0.4), vec3(1.05, 1.02, 0.5), t)*(0.32 + 0.78*s.h)*(0.8 + 0.4*dc); s.c = mix(s.c, vec3(1.0, 0.8, 0.45), step(0.93, c.z)*dc*0.5); s.r = 0.95; s.m = 0.5 + 0.4*(a.w - 0.5);` },
+    s.h = 0.5*da + 0.28*db + 0.22*dc; float t = a.z*0.6 + b.z*0.4; s.c = mix(vec3(0.72, 0.84, 0.6), vec3(1.08, 1.02, 0.72), t)*(0.32 + 0.78*s.h)*(0.8 + 0.4*dc); s.c = mix(s.c, vec3(1.0, 0.8, 0.45), step(0.93, c.z)*dc*0.5); s.r = 0.95; s.m = 0.5 + 0.4*(a.w - 0.5);` },
 
   snow: { tile: [4, 4], amp: 0.09, range: 0.55, cavity: 0.35, glsl: /* glsl */`
     float big = fbm(u, vec2(3), 4, 1.0), w = fbm(u, vec2(4, 9), 3, 7.0), g = fbmg(u, vec2(150), 2, 0.8, 9.0); vec4 v = voroF(u*vec2(120), vec2(120), 1.0, 3.0); s.h = 0.5 + 0.26*big + 0.14*w + 0.05*g; s.c = mix(vec3(0.9, 0.95, 1.0), vec3(1.0), sat(0.5 + big + 0.1*g)); s.r = 0.72 + 0.08*g - 0.5*step(0.95, v.z)*ss(0.35, 0.15, v.x); s.m = 0.5 + 0.4*big;` },
@@ -234,7 +234,7 @@ export const TEX = {
     float g = fbmg(u, vec2(46), 3, 0.8, 1.0), big = fbm(u, vec2(4), 5, 5.0); vec4 v = voroF(u*vec2(22), vec2(22), 1.0, 3.0); float pit = ss(0.25, 0.1, v.x)*step(0.7, v.z); vec4 hm = voroF(u*vec2(7), vec2(7), 0.8, 8.0); s.h = 0.5 + 0.14*g + 0.1*big - 0.4*pit + 0.35*hm.x*hm.x; s.c = vec3(0.88, 0.89, 0.92)*(1.0 + 0.14*big + 0.1*g); s.r = 0.56 + 0.1*g + 0.12*big; s.m = sat(0.56 + 0.45*big + 0.25*g - 0.3*pit);` },
 
   rust: { tile: [2, 2], amp: 0.03, range: 1.0, glsl: /* glsl */`
-    float big = fbm(u, vec2(3), 6, 1.0), g = fbmg(u, vec2(44), 4, 0.8, 5.0); Vo v = voro((u + 0.03*vec2(big, g))*vec2(12), vec2(12), 1.0, 3.0); float fl = ss(0.0, 0.05, v.edge)*v.id.x; s.h = 0.4 + 0.2*big + 0.2*g + 0.2*fl; s.c = mix(vec3(0.34, 0.2, 0.16), vec3(1.15, 0.72, 0.42), sat(0.5 + 0.7*big + 0.3*g))*(0.8 + 0.35*fl); s.c = mix(s.c, vec3(1.2, 0.9, 0.5), ss(0.4, 0.8, g)*0.4); s.r = 0.9; s.m = sat(0.5 + 0.6*big + 0.2*g);` },
+    float big = fbm(u, vec2(3), 6, 1.0), g = fbmg(u, vec2(44), 4, 0.8, 5.0); Vo v = voro((u + 0.03*vec2(big, g))*vec2(12), vec2(12), 1.0, 3.0); float fl = ss(0.0, 0.05, v.edge)*v.id.x; s.h = 0.4 + 0.2*big + 0.2*g + 0.2*fl; s.c = mix(vec3(0.4, 0.3, 0.27), vec3(1.1, 0.85, 0.66), sat(0.5 + 0.7*big + 0.3*g))*(0.8 + 0.35*fl); s.c = mix(s.c, vec3(1.2, 0.9, 0.5), ss(0.4, 0.8, g)*0.4); s.r = 0.9; s.m = sat(0.5 + 0.6*big + 0.2*g);` },
 
   enamel: { tile: [2, 2], amp: 0.006, range: 0.22, glsl: /* glsl */`
     float op = fbmg(u, vec2(26), 2, 0.6, 1.0), big = fbm(u, vec2(3), 4, 5.0); float sc = 0.0; for (int i = 0; i < 3; i++){ float f = float(i); sc = max(sc, strokes(u, vec2(4.0 + f), f*1.1, 3.0, 1.0, 0.008, f*3.0 + 1.0).x); } float ch = fbm(u, vec2(6), 6, 12.0)*0.8 + 0.3*fbm(u, vec2(22), 3, 19.0); s.m = sat(0.66 + 0.55*ch); s.h = 0.5 + 0.2*op + 0.3*big - 0.2*sc; s.c = vec3(0.95)*(1.0 + 0.04*big - 0.06*sc); s.c *= 1.0 - 0.25*ss(0.5, 0.35, s.m); s.r = 0.2 + 0.05*op + 0.1*sat(big) + 0.18*sc;` },

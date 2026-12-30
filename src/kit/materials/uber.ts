@@ -117,7 +117,7 @@ void kitSurface(inout vec4 dc){
   vec3 nx = dFdx(gn), ny = dFdy(gn); float curv = (dot(nx, wx) + dot(ny, wy))/max(dot(wx, wx) + dot(wy, wy), 1e-9); float edge = smoothstep(5.0, 20.0, curv);
   float wt = P3.x + vKLN.w + edge*P3.y*(0.55 + 0.9*mc2.r) + (mc.g - 0.5)*0.5*min(P3.x*4.0, 1.0); wt = max(wt, 0.0);
   float m = P3.x + P3.y + max(vKLN.w, 0.0) > 0.001 ? smoothstep(wt - 0.05, wt + 0.05, A.a + 0.02) : 1.0; m = max(m, step(wt, 0.001));
-  vec3 tint = vKCol.rgb*vKCol.rgb; float lum = dot(A.rgb, vec3(0.33));
+  vec3 tint = vKCol.rgb*vKCol.rgb; tint = mix(vec3(dot(tint, vec3(0.3, 0.55, 0.15))), tint, P1.y > 0.5 ? 0.92 : 0.84) + 0.006; float lum = dot(A.rgb, vec3(0.33));
   float mv = (mc.r - 0.5)*0.75 + (mc2.g - 0.5)*0.5; vec3 coat = tint*A.rgb*(1.0 + mv*P5.a*1.1)*(1.0 + vec3(0.35, 0.02, -0.4)*(mc.b - 0.5)*P5.a);
   vec3 col = mix(P2.rgb*(0.45 + 0.62*lum)*(0.75 + 0.5*h), coat, m);
   float rgh = mix(P2.a*(0.7 + 0.6*rh.x), rh.x*P1.w + P6.a, m); rgh += (mc2.b - 0.5)*0.14*step(rgh, 0.95); kM = mix(P1.z, P1.y, m);
