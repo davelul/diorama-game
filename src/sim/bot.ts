@@ -59,7 +59,7 @@ export class Bot {
     // ---- fight
     if (wave && !goal && !pour) {
       if (lead) { const d = Math.hypot(lead.x - h.x, lead.z - h.z), want = h.range * 0.72; if (d > h.range * 0.9) goal = { x: lead.x, z: lead.z }; else if (nearest < want * 0.55 && K.dodge > 0.5) { const l = Math.hypot(h.x - nx, h.z - nz) || 1; goal = { x: h.x + ((h.x - nx) / l) * 4, z: h.z + ((h.z - nz) / l) * 4 }; } }
-      if (nearest > 6) { let bd = 14 * 14, c: { x: number; z: number } | null = null; for (const p of s.pickups) if (p.to < 0) { const d = (p.x - h.x) ** 2 + (p.z - h.z) ** 2; if (d < bd) { bd = d; c = p; } } if (c && (lv > 18 || bd < 25)) goal = { x: c.x, z: c.z }; }
+      if (nearest > 6 && !s.enemies.some((e) => e.act === 'chew')) { let bd = 14 * 14, c: { x: number; z: number } | null = null; for (const p of s.pickups) if (p.to < 0 && (p.kind !== 'heart' || h.hp < h.maxHp - 1)) { const d = (p.x - h.x) ** 2 + (p.z - h.z) ** 2; if (d < bd) { bd = d; c = p; } } if (c && (lv > 18 || bd < 25)) goal = { x: c.x, z: c.z }; }
       if (K.mech) s.mechs.forEach((m, i) => { const d = this.def.mechs[i]; if (d.kind !== 'interact' || m.cd > 0 || m.warnT > 0 || m.activeT > 0) return; const reach = Math.hypot(d.x - h.x, d.z - h.z); let n = 0; for (const e of s.enemies) for (const sh of d.shapes) if (sh === 'all' || ('r' in sh ? (e.x - sh.x) ** 2 + (e.z - sh.z) ** 2 < sh.r ** 2 : e.path === sh.path && e.s > sh.from && e.s < sh.to)) { n += ENEMIES[e.type].cost; break; } if (d.effect.buffRate) n = n8 * 0.5; if (reach < 2 && n > 3) out.push({ t: 'mech', index: i }); else if (reach < 13 && n > 7) goal = d; });
     }
     if (!wave && !goal && !pour) goal = this.post(s);
