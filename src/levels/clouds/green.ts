@@ -52,8 +52,8 @@ export function planting(engine: Engine, def: LevelDef, rng: Rng, T: Terrain): G
   add(rocks(engine, 'boulder', scatter({ def, rng: rng.fork('boulder'), count: 16, radius: 0.7, avoid: { road: 0.9, plot: 0.7, collider: 0.3 }, mask: turf(0.45), scale: [0.24, 0.62] }), { tex: 'sandstone', color: '#dcc2a6', wear: 0.7, top: 'moss', topAmount: 0.4, terrain: T, variants: 3 }));
   const grass = buildGrass(engine, def, { kind: 'meadow', mask: (x, z) => turf(0.02)(x, z) * lerp(0.55, 1, smooth(-0.15, 0.12, fbm2(x * 0.16, z * 0.16 + 9, 2))), density: 0.62, height: 0.62, root: '#8b9f60', tip: '#cfdb9c', dry: '#efe4b4', dryness: 0.3, road: 0.12, overhang: false }); group.add(grass.group); off.push(() => grass.dispose());
   // hanging over the drop
-  const hr = rng.fork('hang'), ivy: Spot[] = [], lia: Spot[] = []; for (const l of isles0) for (let s = hr.range(0, 2); s < l.len; s += hr.range(1.0, 3.0)) { const p = l.at(s), k = hr.range(0.24, 0.50), S: Spot = { ...spot(p.x + p.nx * 0.05, p.z + p.nz * 0.05, p.y - 0.02, Math.atan2(p.nx, p.nz), k, hr.next()) }; (hr.chance(0.72) ? ivy : lia).push(S); }
-  add(plant(engine, 'ivyHang', ivy, { variants: 2, leaf: '#7d9560', leaf2: '#b2bf86' })); add(plant(engine, 'lianas', lia, { variants: 2, leaf: '#7a9258' }));
+  const hr = rng.fork('hang'), ivy: Spot[] = [], lia: Spot[] = []; for (const l of isles0) for (let s = hr.range(0, 2); s < l.len; s += hr.range(1.0, 3.0)) { const p = l.at(s), k = hr.range(0.24, 0.50), S: Spot = { ...spot(p.x + p.nx * 0.05, p.z + p.nz * 0.05, p.y - 0.02, Math.atan2(p.nx, p.nz), k, hr.next()) }; (hr.chance(0.4) ? ivy : lia).push(S); }
+  add(plant(engine, 'ivyHang', ivy, { variants: 2, leaf: '#6f8a58', leaf2: '#9fb078' })); add(plant(engine, 'lianas', lia, { variants: 2, leaf: '#7a9258' }));
   return { group, dispose() { for (const f of off) f(); } };
 }
 let isles0: Loop[] = []; export const useRims = (i: Isles): void => { isles0 = i.loops; };

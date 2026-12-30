@@ -32,7 +32,7 @@ export const buildArt: ArtBuilder = ({ def, rng, engine }) => {
   const T = buildTerrain(engine, def, { ground, ledge: null, layers: [
     { tex: 'grass', color: '#9fb26e', bump: 0.6 }, { tex: 'dryGrass', color: '#bdb67c', bump: 0.6, mask: m.patches(0.055, 0.34, 0.2) }, { tex: 'moss', color: '#8fa765', bump: 0.6, mask: m.patches(0.07, 0.22, 0.16, 4) },
     { tex: 'dirt', color: '#b3906c', mask: (x, z) => Math.max(0.8 * Math.max(0, 1 + shore(x, z) / 0.5), pondSd(x, z) < 0.1 ? 0.9 : 0) }, { tex: 'needles', mask: () => 0 }, { tex: 'rock', mask: m.onSlope(0.9, 1.3) },
-  ], road: { tex: 'coralSand', color: '#efdcbd', scale: 0.7, bump: 0.35, rut: 0.22, wobble: 0.34, soft: 0.28 }, plot: { tex: 'road', color: '#cfae8a', scale: 0.7, bump: 0.5 }, macro: { a: '#fff4d8', b: '#d2e4d6', amount: 0.6 } }); off.push(() => T.dispose());
+  ], road: { tex: 'dirt', color: '#ecd6b4', scale: 0.8, bump: 0.25, rut: 0.3, wobble: 0.34, soft: 0.28 }, plot: { tex: 'road', color: '#cfae8a', scale: 0.7, bump: 0.5 }, macro: { a: '#fff4d8', b: '#d2e4d6', amount: 0.6 } }); off.push(() => T.dispose());
   const isles = buildIsles(engine, T, rng); group.add(isles.group); off.push(() => isles.dispose()); useRims(isles);
   const sea = new CloudSea(engine); if (want('sea')) group.add(sea.mesh); off.push(() => sea.dispose());
   const base: Base | null = craft('base', () => buildBase(engine, def, rng, sea)); if (base) { group.add(base.group); off.push(() => base.dispose()); }
@@ -60,7 +60,7 @@ export const buildArt: ArtBuilder = ({ def, rng, engine }) => {
     beauty: [
       { pos: [19, 12.5, 41], look: [0, -0.4, -1], fov: 36, day: 0 },
       { pos: [-22, 3.1, 18.2], look: [-18.9, 2.5, 11], fov: 36, day: 0.2, focus: 6.4, aperture: 1.5 },
-      { pos: [5.2, 8.6, -5.2], look: [-2.6, 9.7, -18.6], fov: 36, day: 0.64, focus: 15, aperture: 0.8 },
+      { pos: [-4, 9.5, -4.5], look: [-2.6, 10.0, -19], fov: 43, day: 0.8, focus: 13, aperture: 0.8 },
     ],
   };
 };
