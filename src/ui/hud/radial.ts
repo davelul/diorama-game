@@ -97,7 +97,7 @@ export class PlotMenu extends View {
     setClass(this.ring, 'few', !!tw); this.ring.hidden = false; replay(this.ring, 'show'); uiBus.sound('open'); this.o.input.camLock.add(0);
     const st = s.plots?.[this.openPlot]; let first = tw ? 0 : this.items.findIndex((x) => x.tower === st?.want); if (first < 0) first = this.items.findIndex((x) => !x.locked && x.cost <= s.gold); this.setHi(Math.max(0, first), true); this.place(); this.costs(s);
   }
-  close(): void { if (this.openPlot < 0) return; this.openPlot = -1; this.hi = -1; this.items = []; this.ring.hidden = this.info.hidden = true; this.sellT = 0; this.o.input.camLock.delete(0); this.o.onPreview(null); }
+  close(): void { if (this.openPlot < 0) return; this.root.parentElement?.classList.remove('crowd', 'crowdr'); this.openPlot = -1; this.hi = -1; this.items = []; this.ring.hidden = this.info.hidden = true; this.sellT = 0; this.o.input.camLock.delete(0); this.o.onPreview(null); }
   private move(d: number): void { let i = this.hi; for (let k = 0; k < this.items.length; k++) { i = (i + d + this.items.length) % this.items.length; if (!this.items[i].locked) break; } this.setHi(i); }
   private setHi(i: number, quiet = false): void {
     if (i === this.hi || !this.items[i]) return; this.hi = i; this.sellT = 0; const it = this.items[i]; this.items.forEach((x, k) => setClass(x.el, 'hi', k === i)); if (!quiet) uiBus.sound('dial');
@@ -120,10 +120,12 @@ export class PlotMenu extends View {
   private fillInfo(): void { const it = this.items[this.hi]; if (!it) return; this.info.hidden = false; this.info.replaceChildren(...this.card(it)); setClass(this.info, 'wide', it.kind === 'up' && !!it.branch); this.place(); }
   private place(): void {
     const p = this.o.def.plots[this.openPlot]; if (!p) return; const c = this.o.project(p.x, this.o.def.height(p.x, p.z) + 0.8, p.z); const rem = parseFloat(document.documentElement.style.fontSize) || 16; const R = (this.compact ? 7.9 : 9.4) * rem;
-    const W = innerWidth, H = innerHeight, portrait = this.compact && W < H, wide = this.info.classList.contains('wide'), room = R + ((wide ? 24 : 18) + 1.6) * rem; let x = Math.max(R + 4, Math.min(W - R - 4, c.x)); const y = Math.max(R + (portrait ? 96 : 8), Math.min(H - R - (portrait ? H * 0.26 : 20), c.y));
+    const W = innerWidth, H = innerHeight, portrait = this.compact && W < H, wide = this.info.classList.contains('wide'), room = R + ((wide ? 24 : 18) + 1.6) * rem; let x = Math.max(R + 4, Math.min(W - R - 4, c.x)); const y = Math.max(R + (portrait ? 96 : 8), Math.min(H - R - (portrait ? H * 0.26 : 3.1 * rem), c.y));
     const left = x > W * 0.5; if (!portrait) x = left ? Math.max(x, room) : Math.min(x, W - room);
     this.root.style.setProperty('--x', `${Math.round(x)}px`); this.root.style.setProperty('--y', `${Math.round(y)}px`); setClass(this.root, 'compact', this.compact); setClass(this.root, 'portrait', portrait); setClass(this.info, 'left', left);
-    if (!portrait) { const hh = this.info.offsetHeight / 2 + 0.5 * rem; this.root.style.setProperty('--iy', `${Math.round(Math.max(hh, Math.min(H - hh, y)))}px`); }
+    if (portrait) return; const iw = this.info.offsetWidth, ih = this.info.offsetHeight / 2, a = left ? x - R - 3.2 * rem - iw : x + R + 3.2 * rem, b = a + iw;   // the card keeps clear of the Lamp's number, the wave box and the abilities, as far as the height allows
+    let lo = 0.5 * rem, hi = H - 0.5 * rem; if (a < 20 * rem) { lo = 8 * rem; hi = H - 8.5 * rem; } if (b > W - 20 * rem) lo = Math.max(lo, (this.s!.phase === 'build' ? 13 : 4.5) * rem); setClass(this.root.parentElement!, 'crowd', a < 20 * rem && hi - lo < ih * 2); setClass(this.root.parentElement!, 'crowdr', b > W - 20 * rem && hi - lo < ih * 2); if (hi - lo < ih * 2) { hi = H - 0.5 * rem; lo = Math.min(lo, hi - ih * 2); }
+    this.root.style.setProperty('--iy', `${Math.round(Math.max(lo + ih, Math.min(hi - ih, y)))}px`);
   }
   private costs(s: GameState): void { for (const it of this.items) { if (it.kind === 'sell') { const tw = this.tower(this.openPlot); setText(it.costEl, tw ? `+${sellValue(s, tw)}` : ''); } else { setText(it.costEl, it.locked ? '' : it.cost); setClass(it.el, 'poor', !it.locked && s.gold < it.cost); } } }
 

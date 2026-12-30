@@ -113,6 +113,7 @@ export class Hud extends View {
       case 'free': if (e.by >= 0) { const n = tower(e.tower); if (n) this.slips.text('jam' + e.tower, 'wrench', mine(e.by) ? t(S.hud.freed, { tower: n }) : t(S.hud.freedBy, { name: who(e.by), tower: n }), 2.4, 'good'); } break;
       case 'broke': this.slips.text('broke', 'warn', t(S.hud.broke), 3.2, 'bad'); break;
       case 'denied': if (mine(e.by)) { uiBus.sound('deny'); if (e.why === 'gold') { replay(this.coins, 'nope'); this.slips.text('gold', 'coin', t(S.hud.needGold), 1.6); } } break;
+      case 'tell': if (e.towers.length) this.edges.warn(e.towers, e.dur); break;
       case 'ping': this.edges.ping(e.x, e.z, e.by); break;
       case 'upgrade': if (mine(e.by)) this.hints.used('upgrade'); break;
       case 'dash': if (mine(e.by)) this.hints.used('dash'); break;

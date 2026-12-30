@@ -1,10 +1,10 @@
 /** The charm draft: a hand of cards. What a charm would do together with the ones you own is written on it. Alone it waits for you; with friends there is a clock. */
-import type { Command, GameState, HeroId } from '@/sim/types';
-import { CHARMS, HEROES, RARITY_NAME, RULES, charmCount } from '@/content';
+import type { Command, GameState } from '@/sim/types';
+import { CHARMS, HEROES, KIND_NAME, RARITY_NAME, RULES, TOWERS, charmCount } from '@/content';
 import type { InputManager } from '@/core/input';
 import { View, el, h, q, replay, setClass, setHidden, setText, setVar, t } from '../dom';
 import { S } from '../strings';
-import { heroIcon, icon } from '../icons';
+import { heroIcon, icon, towerIcon } from '../icons';
 import { thingIcon } from '../icons-things';
 import { button, glyphHtml, uiBus } from '../widgets';
 import { charmHue, partners } from '../charm-links';
@@ -39,9 +39,10 @@ export class DraftView extends View {
   private deal(s: GameState): void {
     const x = s.heroes[this.o.slot], own = x?.charms ?? []; this.at = 0;
     this.cards = this.ids.map((id, i) => {
-      const c = CHARMS[id]; if (!c) return h('div'); const n = charmCount(own, id), key = this.o.input.number(0, i + 1), pals = partners(id, own, x?.hero as HeroId);
+      const c = CHARMS[id]; if (!c) return h('div'); const n = charmCount(own, id), key = this.o.input.number(0, i + 1), pals = partners(id, own), needs = c.kind === 'partner' || c.kind === 'tower' ? c.towers ?? [] : [], bars = (c.not ?? []).filter((o) => CHARMS[o]);
+      const foot = c.evo ? t(S.draft.oneForm) : bars.length ? t(S.draft.bars, { names: bars.map((o) => t(CHARMS[o].name)).join(', ') }) : n > 0 ? t(S.draft.have, { n, max: c.max }) : c.max === 1 ? t(S.draft.unique) : t(S.draft.fresh);
       return h('button.charm', { class: `r${c.rarity}`, tabindex: -1, 'aria-label': `${t(c.name)}. ${t(c.desc)}`, style: { '--i': i, '--hue': `var(--c-${charmHue(c)})` }, on: { pointerenter: () => { if (!this.picked) this.hi(i, true); }, click: () => { if (this.grace <= 0) this.pick(i); } } },
-        h('span.cpic', null, h('i.rays'), h('i.dots'), el(thingIcon(c.icon))), h('small.crare', null, t(RARITY_NAME[c.rarity])), h('span.cbody', null, h('b.cname', null, t(c.name)), h('span.cdesc', null, t(c.desc)), ...pals.slice(0, 2).map((p) => h('span.cpal', null, el(thingIcon(CHARMS[p.with]?.icon ?? 'button', 'sm')), h('span', null, t(p.text)))), h('span.cfoot', null, h('span', null, n > 0 ? t(S.draft.have, { n, max: c.max }) : c.max === 1 ? t(S.draft.unique) : t(S.draft.fresh)), c.max > 1 ? h('span.pips', null, Array.from({ length: c.max }, (_, k) => h('i', { class: k < n ? 'on' : k === n ? 'nx' : '' }))) : null)), key ? h('span.key.ck', null, key) : null);
+        h('span.cpic', null, h('i.rays'), h('i.dots'), el(thingIcon(c.icon))), h('small.crare', null, t(RARITY_NAME[c.rarity])), h('span.cbody', null, h('small.ckind', null, t(KIND_NAME[c.kind])), h('b.cname', null, t(c.name)), h('span.cdesc', null, t(c.desc)), needs.length ? h('span.cneed', null, needs.map((w) => { const up = s.towers.some((q) => q.type === w); return h('span', { class: up ? 'up' : '' }, el(towerIcon(w, '', 'sm')), h('small', null, `${t(TOWERS[w].name)}: ${t(up ? S.draft.stands : S.draft.lacks)}`)); })) : null, ...pals.slice(0, needs.length ? 1 : 2).map((p) => h('span.cpal', null, el(thingIcon(CHARMS[p.with]?.icon ?? 'button', 'sm')), h('span', null, h('b', null, `${t(CHARMS[p.with].name)}: `), t(p.text)))), h('span.cfoot', null, h('span', null, foot), c.max > 1 ? h('span.pips', null, Array.from({ length: c.max }, (_, k) => h('i', { class: k < n ? 'on' : k === n ? 'nx' : '' }))) : null)), key ? h('span.key.ck', null, key) : null);
     });
     this.re!.querySelector('.kb')!.innerHTML = glyphHtml(this.o.input.glyph(0, 'r')); this.hand.replaceChildren(...this.cards); this.hand.style.setProperty('--n', String(this.cards.length)); this.hi(0, true);
   }

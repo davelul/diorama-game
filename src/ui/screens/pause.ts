@@ -19,28 +19,30 @@ export interface PauseOptions {
   state: GameState; localSlots: number[]; online?: boolean; isHost?: boolean; onResume(): void; onRestart?(): void; onQuit(): void; onPhoto?(): void;
   /** Present in a solo run that can be opened to friends. Resolves with the room code; rejects with an Error whose message is a LobbyError. The world stands still meanwhile. */
   onInvite?(): Promise<string>;
+  /** only for a host in company: ends the run and takes everybody back to the room */ onLobby?(): void;
   /** the room this run is played in, when there is one (also right after onInvite resolves) */ lobby?: LobbyApi | null;
 }
 /** Everything about the run on one page: what to do on the left, what you have on the right. */
 export class PauseScreen extends Screen {
-  private sure: 'restart' | 'quit' | null = null; private side: 'run' | 'invite' = 'run'; private busy = false; private err = ''; private code = ''; private off: (() => void) | null = null; private who = '';
+  private sure: 'restart' | 'quit' | 'room' | null = null; private side: 'run' | 'invite' = 'run'; private busy = false; private err = ''; private code = ''; private off: (() => void) | null = null; private who = '';
   constructor(ui: UI, private o: PauseOptions) { super(ui, 'page pause'); this.watch(); }
   private get online(): boolean { return !!this.o.online || !!this.code; }
-  private get host(): boolean { return this.o.isHost !== false; }
+  /** somebody else is really here */ private get company(): boolean { return this.o.lobby ? this.o.lobby.state.players.filter((p) => !p.away).length > 1 : !!this.o.online; }
   private watch(): void { this.off ??= this.o.lobby?.onChange(() => { const k = this.o.lobby!.state.players.map((p) => p.id + p.name + p.hero + (p.away ? 'x' : '')).join(); if (this.alive && this.side === 'invite' && k !== this.who && !this.root.hidden) { this.who = k; this.rebuild(); } }) ?? null; }
   protected override onDispose(): void { this.off?.(); }
   private resume(): void { this.close(); this.o.onResume(); }
   private async invite(): Promise<void> { this.sure = null; this.side = 'invite'; const have = this.o.lobby?.state.status === 'open' ? this.o.lobby.state.code : ''; if (have || !this.o.onInvite) { this.code = have; this.rebuild(); return; } this.busy = true; this.err = ''; this.rebuild(); try { this.code = await this.o.onInvite(); this.watch(); uiBus.sound('tie'); } catch (e) { this.err = (e as Error).message; uiBus.sound('deny'); } this.busy = false; if (this.alive) this.rebuild(); }
   protected build(): void {
     const { state: s } = this.o, P = S.pause, online = this.online; const row = (label: string, o: BtnOpts & { k: string }): HTMLElement => { const b = button(label, o); b.dataset.k = o.k; return b; };
-    const ask = (k: 'restart' | 'quit', f: () => void) => (): void => { if (this.sure === k) { this.close(); f(); } else { this.sure = k; uiBus.sound('deny'); this.rebuild(); } }; const can = !!this.o.onInvite || !!this.o.lobby;
-    this.root.append(h('section.pmenu', null, h('h1', null, t(this.o.online ? P.titleOnline : P.title)), h('p.when', null, `${s.waves > 900 ? t(S.common.waveN, { n: s.wave }) : `${t(S.common.waveN, { n: s.wave })} ${t(S.common.of)} ${s.waves}`} · ${mmss(s.stats.time)}`),
+    const ask = (k: 'restart' | 'quit' | 'room', f: () => void) => (): void => { if (this.sure === k) { this.close(); f(); } else { this.sure = k; uiBus.sound('deny'); this.rebuild(); } }; const can = !!this.o.onInvite || !!this.o.lobby;
+    this.root.append(h('section.pmenu', null, h('h1', null, t(this.o.online && this.company ? P.titleOnline : P.title)), h('p.when', null, `${s.waves > 900 ? t(S.common.waveN, { n: s.wave }) : `${t(S.common.waveN, { n: s.wave })} ${t(S.common.of)} ${s.waves}`} · ${mmss(s.stats.time)}`),
       h('div.stackb', null, row(t(P.resume), { k: 'resume', kind: 'brass', size: 'big', icon: 'play', auto: true, back: true, on: () => this.resume() }),
         can ? row(t(S.lobby.invite), { k: 'invite', icon: 'invite', cls: this.side === 'invite' ? 'cur' : '', on: () => { if (this.side === 'invite' && !this.busy && !this.err) { this.side = 'run'; this.rebuild(); } else void this.invite(); } }) : null,
         row(t(P.settings), { k: 'settings', icon: 'gear', on: () => this.ui.open(new SettingsScreen(this.ui)) }), row(t(P.how), { k: 'how', icon: 'book', on: () => this.ui.open(new HowScreen(this.ui)) }),
         this.o.onPhoto ? row(t(P.photo), { k: 'photo', icon: 'camera', on: () => { this.close(); this.o.onPhoto!(); } }) : null,
-        this.o.onRestart && (!online || this.host) ? row(t(this.sure === 'restart' ? P.restartSure : P.restart), { k: 'restart', kind: this.sure === 'restart' ? 'red' : 'green', icon: 'reroll', on: ask('restart', this.o.onRestart) }) : null,
-        row(t(this.sure === 'quit' ? (online ? (this.host ? P.quitSureHost : P.quitSureGuest) : P.quitSure) : online ? P.quitOnline : P.quit), { k: 'quit', kind: this.sure === 'quit' ? 'red' : 'green', icon: online ? 'home' : 'cabinet', on: ask('quit', this.o.onQuit) }))),
+        this.o.onRestart && (!online || this.o.isHost !== false) ? row(t(this.sure === 'restart' ? P.restartSure : P.restart), { k: 'restart', kind: this.sure === 'restart' ? 'red' : 'green', icon: 'reroll', on: ask('restart', this.o.onRestart) }) : null,
+        this.o.onLobby && this.company ? row(t(this.sure === 'room' ? P.roomSure : P.room), { k: 'room', kind: this.sure === 'room' ? 'red' : 'green', icon: 'people', on: ask('room', this.o.onLobby) }) : null,
+        row(t(this.sure === 'quit' ? (online && this.company ? P.quitSureOnline : P.quitSure) : online ? P.quitOnline : P.quit), { k: 'quit', kind: this.sure === 'quit' ? 'red' : 'green', icon: online ? 'home' : 'cabinet', on: ask('quit', this.o.onQuit) }))),
       this.side === 'invite' ? this.inviting() : this.overview());
   }
   private inviting(): HTMLElement {
@@ -53,12 +55,12 @@ export class PauseScreen extends Screen {
   private overview(): HTMLElement {
     const { state: s } = this.o, P = S.pause, x = s.heroes[this.o.localSlots[0]], H = x && HEROES[x.hero], stacks = x ? charmStacks(x.charms) : []; const step = LAMP_STEPS[s.lamp.level - 1], next = LAMP_STEPS[s.lamp.level], cost = lampCost(s);
     const tw = new Map<string, { n: number; w: (typeof s.towers)[number]; kills: number }>(); for (const w of s.towers) { const k = w.type + w.branch + w.level; const e = tw.get(k); if (e) { e.n++; e.kills += w.kills; } else tw.set(k, { n: 1, w, kills: w.kills }); }
-    const pairs = stacks.flatMap(({ def }, i) => partners(def.id, stacks.slice(i + 1).map((y) => y.def.id)).map((p) => ({ a: def.id, b: p.with, x: `${t(def.name)} + ${t(stacks.find((y) => y.def.id === p.with)!.def.name)}`, ia: def.icon, ib: stacks.find((y) => y.def.id === p.with)!.def.icon }))).slice(0, 6);
+    const pairs = stacks.flatMap(({ def }, i) => partners(def.id, stacks.slice(i + 1).map((y) => y.def.id)).map((p) => ({ a: def.id, b: p.with, x: `${t(def.name)} + ${t(stacks.find((y) => y.def.id === p.with)!.def.name)}`, y: t(p.text), ia: def.icon, ib: stacks.find((y) => y.def.id === p.with)!.def.icon }))).slice(0, 6);
     const ab = (ic: string, name: string, desc: string): Node => h('li', null, h('span.abi', { html: ic }), h('div', null, h('b', null, name), h('p', null, desc)));
     return h('aside.pside.scroll.cue', null,
       h('section.plamp', null, h('div.lart', { html: LANTERN, style: { '--hp': (s.lampHp / s.lampMaxHp).toFixed(2) } }), h('div', null, h('h2', null, t(S.hud.lampDir), h('span.num', null, ` ${Math.ceil(s.lampHp)}`), h('small', null, `/ ${Math.round(s.lampMaxHp)}`)), h('p', null, step ? `${t(step.name)}. ${t(P.lampLight, { n: s.lamp.r })}.` : t(P.lampNone, { n: cost })), step && next ? h('p', null, t(P.lampNext, { name: t(next.name), n: cost })) : null)),
       h('section.pch', null, h('h2', null, t(P.charms)), stacks.length ? h('ul.chl', null, stacks.map(({ def, n }) => h('li', { class: `r${def.rarity}` }, h('span.chip', { style: { '--hue': `var(--c-${charmHue(def)})` } }, el(thingIcon(def.icon))), h('div', null, h('b', null, t(def.name), n > 1 ? h('span.num', null, ` ×${n}`) : null), h('p', null, t(def.desc)))))) : h('p.none', null, t(P.noCharms)),
-        pairs.length ? h('div.pairs', null, h('h3', null, t(P.pairs)), h('ul', null, pairs.map((p) => h('li', null, el(thingIcon(p.ia, 'sm')), el(thingIcon(p.ib, 'sm')), h('span', null, p.x))))) : null),
+        pairs.length ? h('div.pairs', null, h('h3', null, t(P.pairs)), h('ul', null, pairs.map((p) => h('li', null, el(thingIcon(p.ia, 'sm')), el(thingIcon(p.ib, 'sm')), h('span', null, h('b', null, p.x), h('small', null, p.y)))))) : null),
       h('section.ptw', null, h('h2', null, t(P.towers)), tw.size ? h('ul.standing', null, [...tw.values()].map(({ n, w, kills }) => h('li', null, h('span', { html: towerIcon(w.type, w.level > 3 ? w.branch : '') }), h('div', null, h('b', null, t(towerName(w.type, w.level, w.branch)), n > 1 ? h('span.num', null, ` ×${n}`) : null), h('small', null, `${w.level > 3 ? t(S.plot.final) : t(S.plot.level, { n: w.level })} · ${kills} ${t(S.result.kills).toLowerCase()}`))))) : h('p.none', null, t(P.noTowers))),
       H ? h('section.pab', null, h('h2', null, t(H.name)), h('ul.abils', null, ab(icon(ABILITY_ICON[x.hero].q), t(H.q.name), t(H.q.desc)), ab(icon(ABILITY_ICON[x.hero].r), t(H.r.name), t(H.r.desc)))) : null);
   }

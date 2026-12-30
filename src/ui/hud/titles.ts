@@ -14,7 +14,7 @@ export class Titles extends View {
   /** `secs`: as long as it takes to step out of the gate */
   bossCard(id: EnemyId, secs = 2.6, last = false): void {
     const e = ENEMIES[id]; this.boss?.remove(); this.q.length = 0; this.bossT = Math.max(2.2, Math.min(3.2, secs + 0.6));
-    this.boss = h('div.bosscard', { 'aria-hidden': 'true' }, h('i.bg'), h('i.rays'), h('div.bpic', { html: pestPic(id) }), h('div.btxt', null, h('small', null, t(last ? S.titles.boss : S.titles.miniboss)), h('b.disp', null, t(e.name)), h('i.latin', null, e.latin), h('p', null, t(e.trait)))); this.root.append(this.boss); setText(this.live, `${t(e.name)}. ${t(e.trait)}`);
+    this.boss = h('div.bosscard', { 'aria-hidden': 'true' }, h('i.bg'), h('i.rays'), h('div.bpic', { html: pestPic(id) }), h('div.btxt', null, h('small', null, t(last ? S.titles.boss : S.titles.miniboss)), h('b.disp', { style: { '--n': Math.max(8, ...t(e.name).split(/[ -]/).map((w) => w.length)) } }, t(e.name)), h('i.latin', null, e.latin), h('p', null, t(e.trait)))); this.root.append(this.boss); setText(this.live, `${t(e.name)}. ${t(e.trait)}`);
   }
   get bossUp(): boolean { return this.bossT > 0; }
   cutin(hero: HeroId, color: number): void {
