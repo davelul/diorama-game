@@ -8,7 +8,7 @@ import { buildTerrain, mask as m, scatter, along, ring } from '@/kit/terrain';
 import { buildPlinth } from '@/kit/plinth';
 import { buildGrass, setBend } from '@/kit/grass';
 import { plant } from '@/kit/flora';            // trees, bushes, flowers, reef …
-import { rocks, cliffLine } from '@/kit/rocks';
+import { rocks, cliffLine, verge } from '@/kit/rocks';
 ```
 
 Lab: `/?lab=land&show=…` with `terrain`, `plinth` (`&strata= &wood=`), `grass` (`&kind=`), `wheat`, `tree:birch,oak`, `plant:poppy,fern` (`&n= &cols= &gap= &lod= &snow= &moss=`), `rock:cliff,stack` (`&tex= &top= &gem=`), `rocks`, `tex` (`&names=rock,moss`), `sprays`. `&t=` 0 day · 0.5 low sun · 0.6 backlight · 0.75 night.
@@ -18,7 +18,7 @@ Lab: `/?lab=land&show=…` with `terrain`, `plinth` (`&strata= &wood=`), `grass`
 1. **Shape first.** `def.height` carries 80 % of the picture: one clear high ground, one low, a foreground lip. Steep parts get rock from the `onSlope` mask and bedded ledges by themselves.
 2. **Coats of paint**, base first, 3–6 layers. Two tones of the main ground in big `patches`, rock on slopes, something wet or loose along the shore.
 3. **Anchor masses**: cliffs and 2–3 groups of large trees, behind and to the sides. Leave the front (+Z) low. Use `tall` in `scatter` so nothing hides the road.
-4. **Edges**: every border between two materials deserves a third thing: stones along the shore, tufts and `rubble` along the road (`along`), ferns at the foot of cliffs, `leafLitter` under trees.
+4. **Edges**: every border between two materials deserves a third thing: stones along the shore, stones and tufts along the road (`verge`), ferns at the foot of cliffs, `leafLitter` under trees.
 5. **Drifts, not sprinkles**: flowers and small plants with `cluster.amount` 0.8–0.95 and the same `seed` for species that belong together.
 6. **Grass last**: it reads the finished terrain layers.
 7. **Rest areas**: leave a third of the ground calm.
@@ -37,7 +37,7 @@ export const buildArt: ArtBuilder = ({ def, engine, rng }) => {
   g.add(plant(engine, 'spruce', big, { terrain: T }));
   g.add(plant(engine, 'fern', scatter({ def, rng: rng.fork('fern'), count: 90, radius: 0.5, avoid: { road: 0.3, plot: 0.4 }, cluster: { freq: 0.2, amount: 0.9 } }), { terrain: T }));
   g.add(rocks(engine, 'boulder', scatter({ def, rng: rng.fork('rock'), count: 14, radius: 2, avoid: { road: 0.7, plot: 0.6, spots: [{ list: big, r: 1.4 }] }, scale: [0.5, 1.4] }), { top: 'moss', terrain: T }));
-  g.add(rocks(engine, 'stone', along(def, rng.fork('verge'), { every: 0.7, off: [0.05, 0.35], chance: 0.6 })));
+  g.add(verge(engine, def, { terrain: T }));                             // stones and tufts gather along the road
   g.add(T.group, buildGrass(engine, def, { kind: 'meadow' }).group, buildPlinth(engine, def, { strata: 'loam', wood: 'walnut' }).group);
   return { group: g, atmosphere: DAY() };
 };
