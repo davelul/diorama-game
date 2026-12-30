@@ -303,7 +303,7 @@ export function heroQ(c: Core, h: HeroId, x: number, z: number, dir: number, rea
 }
 const SHEAF: SpriteDef = { ...P.spark, life: [0.3, 0.38], size: [0.085, 0.11], gravity: 0, drag: 0.5, stretch: 0.15, ground: G.NONE, color: '#fffbe0', color2: '#a8d84a' };
 /** a hero's great moment: tone of the room, colour of the speed lines */
-const MOMENT: Record<HeroId, readonly [string, string]> = { linnea: ['#123f36', '#d8ffa0'], tinn: ['#1b2c5c', '#ffe0a0'], flint: ['#7a4208', '#ffd24a'], naal: ['#3a2560', '#e8d6ff'] };
+const MOMENT: Record<HeroId, readonly [string, string]> = { linnea: ['#123f36', '#d8ffa0'], tinn: ['#1b2c5c', '#ffe0a0'], flint: ['#7a4208', '#ffd24a'], naal: ['#3a2560', '#e8d6ff'], saga: ['#1d3a5f', '#ffe9b0'], rune: ['#241a5e', '#b9a8ff'] };
 export function heroR(c: Core, h: HeroId, x: number, z: number, dir: number, r: number, loud = 1): void {
   const y = c.y(x, z), mine = loud > 0.9, k = mine ? 1 : 0.4;
   // one beat in the hero's own colour, only for the one who did it; a friend's is a ring on the ground. Red belongs to the Lamp in trouble.

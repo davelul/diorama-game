@@ -26,13 +26,15 @@ export const PICTURES: Record<HeroId, { face: PictureOpts; q: PictureOpts; r: Pi
   tinn: { face: face({ expr: 'proud', span: 1.02, eyes: [0.49, 0.66] }), q: cut({ pose: 'q', t: 0.8, eyes: [0.30, 0.56], expr: 'shout' }), r: cut({ pose: 'r', t: 0.6, eyes: [0.30, 0.56], expr: 'determined' }) },
   flint: { face: face({ expr: 'smirk', span: 1.02, eyes: [0.49, 0.64] }), q: cut({ pose: 'q', t: 0.8, span: 0.70, eyes: [0.30, 0.58], expr: 'joy' }), r: cut({ pose: 'r', t: 0.9, span: 0.70, eyes: [0.30, 0.58], expr: 'shout' }) },
   naal: { face: face({ expr: 'smirk', span: 0.90, eyes: [0.51, 0.58] }), q: cut({ pose: 'q', t: 0.2 }), r: cut({ pose: 'r', t: 1.3, pitch: -4, expr: 'smirk' }) },
+  saga: { face: face({ expr: 'happy' }), q: cut({ pose: 'r', t: 1.4, yaw: 24, roll: -5 }), r: cut({ pose: 'q', t: 0.9, expr: 'shout' }) },
+  rune: { face: face({ expr: 'smirk', span: 0.90, eyes: [0.51, 0.58] }), q: cut({ pose: 'q', t: 0.2 }), r: cut({ pose: 'r', t: 1.3, pitch: -4, expr: 'smirk' }) },
 };
 
 /** noon in a bright room */
 const STUDIO: Partial<Record<keyof typeof CEL_UNIFORMS, readonly number[]>> = { uCelKey: [1.24, 1.20, 1.12], uCelShade: [0.52, 0.50, 0.78], uCelLow: [0.46, 0.42, 0.62], uCelAir: [0.012, 0.010, 0.030], uCelGlint: [1.2, 1.15, 1.05], uCelDir: [-0.34, 0.52, 0.78], uCelSky: [0.62, 0.80, 1.05], uCelGround: [0.40, 0.32, 0.34] };
 const SS = 2;
 export function heroPicture(r: THREE.WebGLRenderer, id: HeroId, o: PictureOpts): HTMLCanvasElement {
-  const W = o.w * SS, H = o.h * SS, f = new HeroFigure(heroes[id], typeof o.color === 'string' ? o.color : PLAYER_COLORS[o.color ?? ({ linnea: 0, tinn: 1, flint: 2, naal: 3 } as const)[id]]), scene = new THREE.Scene(), D = Math.PI / 180, act = new Act(f, 0); f.material.userData.noClouds = true; if (o.expr) f.faceLock = o.expr; f.lookUp = 0;
+  const W = o.w * SS, H = o.h * SS, f = new HeroFigure(heroes[id], typeof o.color === 'string' ? o.color : PLAYER_COLORS[o.color ?? ({ linnea: 0, tinn: 1, flint: 2, naal: 3, saga: 1, rune: 2 } as const)[id]]), scene = new THREE.Scene(), D = Math.PI / 180, act = new Act(f, 0); f.material.userData.noClouds = true; if (o.expr) f.faceLock = o.expr; f.lookUp = 0;
   // the figure stays where it is and the camera walks around it: springs and feet behave as in the game
   scene.add(f.object); act.to(o.t ?? 0.8, o.pose ?? 'idle', (o.turn ?? 14) * D); if (o.gaze) { f.uniforms.uFaceB.value.x = o.gaze[0] * 0.011; f.uniforms.uFaceB.value.y = o.gaze[1] * 0.009; } if (o.expr && o.expr !== 'joy') f.uniforms.uFaceA.value.setX(f.uniforms.uFaceA.value.x);
   const fov = o.fov ?? 24, cam = new THREE.PerspectiveCamera(fov, o.w / o.h, 0.05, 30), hd = f.bi.head, eye = new THREE.Vector3(0, f.d.eyeY, 0.06).applyQuaternion(f.rig.quat[hd]).add(f.rig.pos[hd]); f.object.updateWorldMatrix(true, true); eye.applyMatrix4(f.pivot.matrixWorld);

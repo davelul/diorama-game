@@ -5,7 +5,7 @@
  */
 export const TICK = 1 / 30;
 
-export type HeroId = 'linnea' | 'tinn' | 'flint' | 'naal';
+export type HeroId = 'linnea' | 'saga' | 'rune' | 'tinn' | 'flint' | 'naal';
 export type TowerId = 'watch' | 'thimble' | 'globe' | 'lens' | 'leyden' | 'lavender' | 'toybox' | 'musicbox' | 'moneybox' | 'pins';
 export type EnemyId =
   | 'silverfish' | 'beetle' | 'dustbunny' | 'dustling' | 'moth' | 'pillbug' | 'ant' | 'earwig' | 'larva' | 'woodworm'
@@ -15,7 +15,7 @@ export type Difficulty = 'calm' | 'proper' | 'infestation';
 export type GameMode = 'campaign' | 'endless' | 'daily';
 export type Branch = '' | 'a' | 'b';
 
-export const HERO_IDS: HeroId[] = ['linnea', 'tinn', 'flint', 'naal'];
+export const HERO_IDS: HeroId[] = ['linnea', 'saga', 'rune', 'tinn', 'flint', 'naal'];
 export const TOWER_IDS: TowerId[] = ['watch', 'thimble', 'globe', 'lens', 'leyden', 'lavender', 'toybox', 'musicbox', 'moneybox', 'pins'];
 export const ENEMY_IDS: EnemyId[] = ['silverfish', 'beetle', 'dustbunny', 'dustling', 'moth', 'pillbug', 'ant', 'earwig', 'larva', 'woodworm', 'weevil', 'mold', 'hornet', 'stag', 'spiderling', 'spider', 'centipede', 'mouse', 'hawkmoth'];
 

@@ -10,7 +10,7 @@ const stars = (p: Profile): number => Object.values(p.levels).reduce((n, v) => n
 const cleared = (p: Profile): number => Object.values(p.levels).filter((v) => v && ((v.stars.calm ?? 0) + (v.stars.proper ?? 0) + (v.stars.infestation ?? 0)) > 0).length;
 const pinned = (p: Profile): number => (Object.keys(ENEMIES) as EnemyId[]).filter((e) => (p.kills[e] ?? 0) >= ENEMIES[e].pinAt).length;
 const kills = (p: Profile): number => Object.values(p.kills).reduce<number>((a, b) => a + (b ?? 0), 0);
-const HEROES: HeroId[] = ['linnea', 'tinn', 'flint', 'naal'];
+const HEROES: HeroId[] = ['linnea', 'saga', 'rune', 'tinn', 'flint', 'naal'];
 const frac = (a: number, b: number): number => Math.min(1, a / b);
 
 export const ACHIEVEMENTS: AchievementDef[] = [

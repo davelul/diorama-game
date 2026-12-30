@@ -27,7 +27,7 @@ const DEATH: Record<EnemyId, [id: string, rate: number, g: number]> = {
   weevil: ['die_pop', 0.8, 1.05], mold: ['die_spore', 1, 1], hornet: ['die_flutter', 0.8, 1.25], stag: ['die_heavy', 1, 1], spiderling: ['die_pop', 1.5, 0.65], spider: ['die_boss', 1.05, 1], centipede: ['die_boss', 1, 1], mouse: ['die_boss', 0.9, 1], hawkmoth: ['die_boss', 0.95, 1],
 };
 const BUILT: Record<TowerId, string> = { watch: 'built_wood', thimble: 'built_metal', globe: 'built_glass', lens: 'built_glass', leyden: 'built_glass', lavender: 'built_metal', toybox: 'built_wood', musicbox: 'built_wood', moneybox: 'built_metal', pins: 'built_metal' };
-const BOW: Record<HeroId, string> = { linnea: 'bow_long', tinn: 'bow_cross', flint: 'bow_match', naal: 'bow_needle' };
+const BOW: Record<HeroId, string> = { linnea: 'bow_long', tinn: 'bow_cross', flint: 'bow_match', naal: 'bow_needle', saga: 'bow_cross', rune: 'bow_needle' };
 /** What each diorama's mechanism sounds like: while it gathers itself, and when it goes. Several pieces may sound together: [effect, delay, gain]. */
 type Cue = readonly [id: string, delay: number, g: number][];
 const T = (id: string, g = 1, delay = 0): Cue[number] => [id, delay, g];

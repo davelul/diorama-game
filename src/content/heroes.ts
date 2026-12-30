@@ -1,4 +1,4 @@
-/** The four wooden, tin, sulphur and thread archers. Numbers here are the base values the sim uses. */
+/** The six figures: wood, porcelain, paper, tin, sulphur and thread. Numbers here are the base values the sim uses. */
 import type { L } from '@/core/i18n';
 import type { HeroId, ProjectileKind } from '@/sim/types';
 import { fill, l } from './text';
@@ -78,6 +78,23 @@ export const HEROES: Record<HeroId, HeroDef> = {
     r: { name: l('Patchwork', 'Lappeteppe'), cd: 70, desc: fill(l('Mends and shields the Lamp, shakes every tower free, and hurries bows and towers along for {dur} seconds.', 'Lapper og skjermer Lampen, løsner alle tårn og får buer og tårn til å skynde seg i {dur} sekunder.'), { dur: A.patchwork.dur }) },
     stars: 18, speed: 6.1, range: 9.5, dmg: 10.6, period: 0.56, arrow: 'needle', arrowSpeed: 32, crit: 0.05, critMul: 2, pierce: 0, bounce: 2, bounceMul: 0.7, ap: 0, burn: 0, burnT: 0, knock: 0,
     ratings: { power: 3, reach: 3, crowd: 4, control: 4, support: 5 },
+  },
+  // PLACEHOLDERS: words and numbers belong to the rules agent (docs/ROUND3.md)
+  saga: {
+    id: 'saga', name: l('Saga', 'Saga'), object: l('Porcelain, mended with gold', 'Porselen, lappet med gull'),
+    desc: l('Has been broken before. Did not care for it.', 'Har vært knust før. Likte det ikke.'),
+    bow: { name: l('Letter Opener', 'Brevåpneren'), desc: l('A brass blade that sweeps everything in front of her.', 'Et messingblad som feier alt foran seg.') },
+    q: { name: l('Q', 'Q'), cd: 8, desc: l('…', '…') }, r: { name: l('R', 'R'), cd: 70, desc: l('…', '…') },
+    stars: 0, speed: 6.6, range: 3.4, dmg: 26, period: 0.72, arrow: 'arrow', arrowSpeed: 60, crit: 0.08, critMul: 2, pierce: 3, bounce: 0, bounceMul: 0, ap: 4, burn: 0, burnT: 0, knock: 0.4,
+    ratings: { power: 5, reach: 1, crowd: 5, control: 3, support: 1 },
+  },
+  rune: {
+    id: 'rune', name: l('Rune', 'Rune'), object: l('Folded paper and midnight ink', 'Brettet papir og midnattsblått blekk'),
+    desc: l('Writes down what is about to happen. It usually does.', 'Skriver ned det som skal til å skje. Det pleier det å gjøre.'),
+    bow: { name: l('Quill Staff', 'Fjærstaven'), desc: l('Drops of ink that find their own way and burst.', 'Blekkdråper som finner veien selv og sprekker.') },
+    q: { name: l('Q', 'Q'), cd: 11, desc: l('…', '…') }, r: { name: l('R', 'R'), cd: 72, desc: l('…', '…') },
+    stars: 0, speed: 5.7, range: 9, dmg: 21, period: 1.05, arrow: 'needle', arrowSpeed: 18, crit: 0.05, critMul: 2, pierce: 0, bounce: 0, bounceMul: 0, ap: 99, burn: 0, burnT: 0, knock: 0,
+    ratings: { power: 3, reach: 3, crowd: 5, control: 4, support: 3 },
   },
 };
 export const heroUnlocked = (id: HeroId, totalStars: number): boolean => totalStars >= HEROES[id].stars;
