@@ -15,7 +15,7 @@ describe('vfx', () => {
     const { Sim } = await import('@/sim/sim'); const { Bot, COMPETENT } = await import('@/sim/bot'); const { def } = await import('@/levels/testbed/def'); const { HERO_IDS } = await import('@/sim/types');
     const sim = new Sim({ levelId: 'testbed', mode: 'campaign', difficulty: 'proper', seed: 7, mutators: [], players: HERO_IDS.map((hero, i) => ({ playerId: `p${i}`, name: hero, hero, color: i, perks: [] })) }, def);
     const bots = HERO_IDS.map((_, i) => new Bot(def, i, { ...COMPETENT, early: true }, 7)); const scene = new THREE.Scene(); let lights = 0;
-    const engine = { scene, quality: { particles: 1, name: 'high' }, atmo: { bounce: '#8a7a5a', exposure: 1 }, day: 0.3, night: 0, time: 0, focus: new THREE.Vector3(), lights: { flash: () => { lights++; } }, preRender: new Set() };
+    const engine = { scene, quality: { particles: 1, name: 'high' }, atmo: { bounce: '#8a7a5a', exposure: 1 }, air: { bounce: '#8a7a5a', exposure: 1 }, camera: new THREE.PerspectiveCamera(30, 16 / 9, 1, 300), day: 0.3, night: 0, time: 0, focus: new THREE.Vector3(), lights: { flash: () => { lights++; } }, preRender: new Set() };
     const c = { engine, def, art: { group: new THREE.Group(), atmosphere: [], weather: [{ kind: 'rain', amount: 1 }] }, y: def.height, state: sim.state, alpha: 1, now: 0, dt: 1 / 30, localSlots: [0], vfx: new Vfx() } as unknown as ViewCtx;
     const sys: ViewSystem[] = [createProjectiles, createPickups, createZones, createWeather].map((f) => f(c)); sys.push(c.vfx); const fx = c.vfx.fx!;
     const seen: Record<string, number> = {}, errors: string[] = []; let ms = 0, worst = 0, frames = 0, maxE = 0, maxLight = 0, maxRich = 0, maxDecals = 0;

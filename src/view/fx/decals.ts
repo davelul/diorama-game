@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { LAYER } from '@/render/shared';
-import { FX_FRAG, FX_PARS, PREMUL, fxUniforms, type Ground } from './common';
+import { FX_FRAG, FX_PARS, PREMUL, fxUniforms, type Ground, len2 } from './common';
 
 export const D = {
   /** shock ring; p > 0: of light, 0: of dust */ RING: 0, /** soot; p > 0: still glowing */ SCORCH: 1,
@@ -121,7 +121,7 @@ export class Decals {
   }
   /** stretch of road between two path samples (part of a longer band [0..total], half width hw) */
   band(x0: number, z0: number, tx0: number, tz0: number, x1: number, z1: number, tx1: number, tz1: number, s0: number, s1: number, hw: number, total: number, color: THREE.Color, dur: number, p = 0): void {
-    const l = this.add(D.WARNBAND, (x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + hw + 0.4, color, dur); const g = l.box ??= new Float32Array(12); g[0] = x0; g[1] = z0; g[2] = x1; g[3] = z1; g[4] = tx0; g[5] = tz0; g[6] = tx1; g[7] = tz1; g[8] = s0; g[9] = s1; g[10] = hw; g[11] = total; l.seg = g; l.p = p;
+    const l = this.add(D.WARNBAND, (x0 + x1) / 2, (z0 + z1) / 2, len2(x1 - x0, z1 - z0) / 2 + hw + 0.4, color, dur); const g = l.box ??= new Float32Array(12); g[0] = x0; g[1] = z0; g[2] = x1; g[3] = z1; g[4] = tx0; g[5] = tz0; g[6] = tx1; g[7] = tz1; g[8] = s0; g[9] = s1; g[10] = hw; g[11] = total; l.seg = g; l.p = p;
   }
   /** draw for this frame only (zones, telegraphs driven by the sim). k = progress 0..1 */
   push(type: number, x: number, y: number, z: number, r: number, hz: number, rot: number, c: THREE.Color, alpha: number, k: number, age: number, seed: number, c2: THREE.Color = WHITE, p = 0, seg: Float32Array | null = null): void {

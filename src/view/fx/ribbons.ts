@@ -1,7 +1,7 @@
 /** Strips that face the viewer, rebuilt every frame: lightning, red thread, arrow streaks, brush strokes. Flat paint with a hard edge. One draw call, no allocation. */
 import * as THREE from 'three';
 import { LAYER } from '@/render/shared';
-import { FX_FRAG, FX_PARS, PREMUL, fxUniforms } from './common';
+import { FX_FRAG, FX_PARS, PREMUL, fxUniforms, len3 } from './common';
 
 export const RB = {
   /** white core, coloured body, thin flat aura; glow 0 = the dark drawing in between */ BOLT: 0,
@@ -37,10 +37,10 @@ export class Ribbons {
   /** next point; `ka`, `kw` scale alpha and width here */
   pt(x: number, y: number, z: number, ka = 1, kw = 1): void {
     if (this.nv + 2 > CAP) return; const f = this.buf, v = this.nv; let tx = 0, ty = 1, tz = 0;
-    if (this.c > 0) { tx = x - this.lx; ty = y - this.ly; tz = z - this.lz; this.s += Math.hypot(tx, ty, tz); }
+    if (this.c > 0) { tx = x - this.lx; ty = y - this.ly; tz = z - this.lz; this.s += len3(tx, ty, tz); }
     for (let k = 0; k < 2; k++) { const o = (v + k) * ST; f[o] = x; f[o + 1] = y; f[o + 2] = z; f[o + 3] = this.s; f[o + 4] = tx; f[o + 5] = ty; f[o + 6] = tz; f[o + 7] = k ? 1 : -1; f[o + 8] = this.r; f[o + 9] = this.g; f[o + 10] = this.b; f[o + 11] = this.a * ka; f[o + 12] = this.kind; f[o + 13] = this.w * kw; f[o + 14] = this.seed; f[o + 15] = this.glow; }
     if (this.c > 0) { // smooth the previous tangent, link the quad
-      for (let k = 0; k < 2; k++) { const o = (v - 2 + k) * ST; if (this.c === 1) { f[o + 4] = tx; f[o + 5] = ty; f[o + 6] = tz; } else { const l0 = Math.hypot(f[o + 4], f[o + 5], f[o + 6]) || 1, l1 = Math.hypot(tx, ty, tz) || 1; f[o + 4] = f[o + 4] / l0 + tx / l1; f[o + 5] = f[o + 5] / l0 + ty / l1; f[o + 6] = f[o + 6] / l0 + tz / l1; } }
+      for (let k = 0; k < 2; k++) { const o = (v - 2 + k) * ST; if (this.c === 1) { f[o + 4] = tx; f[o + 5] = ty; f[o + 6] = tz; } else { const l0 = len3(f[o + 4], f[o + 5], f[o + 6]) || 1, l1 = len3(tx, ty, tz) || 1; f[o + 4] = f[o + 4] / l0 + tx / l1; f[o + 5] = f[o + 5] / l0 + ty / l1; f[o + 6] = f[o + 6] / l0 + tz / l1; } }
       const i = this.idx, n = this.ni; i[n] = v - 2; i[n + 1] = v - 1; i[n + 2] = v; i[n + 3] = v - 1; i[n + 4] = v + 1; i[n + 5] = v; this.ni += 6;
     }
     this.lx = x; this.ly = y; this.lz = z; this.c++; this.nv += 2;

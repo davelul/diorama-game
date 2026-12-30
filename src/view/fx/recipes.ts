@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { PLAYER_COLORS } from '@/core/palette';
 import type { EnemyId, HeroId } from '@/sim/types';
 import { FL } from './atlas';
-import { col, rnd } from './common';
+import { col, rnd, len2 } from './common';
 import type { Core } from './core';
 import type { DebrisDef } from './debris';
 import { D } from './decals';
@@ -121,7 +121,7 @@ export const BLOW = { x: 0, y: 0, z: 0 };
 const blow = (c: Core, d: SpriteDef, x: number, y: number, z: number, size = 1, c1?: THREE.Color | null, c2?: THREE.Color | null, delay = 0): void => c.sprites.emit(d, x, y, z, BLOW.x, BLOW.y, BLOW.z, size, c1, c2, delay);
 /** things thrown on along the blow, in a cone */
 function spray(c: Core, d: SpriteDef, n: number, x: number, y: number, z: number, v: number, size = 1, c1?: THREE.Color | null, c2?: THREE.Color | null): void {
-  const l = Math.hypot(BLOW.x, BLOW.z), ux = l ? BLOW.x / l : 0, uz = l ? BLOW.z / l : 0; if (!l) { c.puff(d, n, x, y, z, v, v * 0.7, 0.05, size, c1, c2); return; }
+  const l = len2(BLOW.x, BLOW.z), ux = l ? BLOW.x / l : 0, uz = l ? BLOW.z / l : 0; if (!l) { c.puff(d, n, x, y, z, v, v * 0.7, 0.05, size, c1, c2); return; }
   for (let i = c.sprites.count(n); i > 0; i--) { const s = rnd(-0.75, 0.75), k = v * rnd(0.5, 1.1); c.sprites.emit(d, x, y, z, (ux - uz * s) * k, rnd(0.05, 0.75) * v, (uz + ux * s) * k, size, c1, c2); }
 }
 
@@ -260,7 +260,7 @@ export function pickup(c: Core, kind: string, x: number, y: number, z: number): 
 // ---------------------------------------------------------------- the Lamp, waves
 /** the one hit that matters: a shock at the Lamp that can be seen from anywhere (the edge of the picture is done by the overlay) */
 export function lampHit(c: Core, lx: number, ly: number, lz: number, x: number, z: number, dmg: number): void {
-  const k = Math.min(1.6, 0.8 + dmg * 0.08), dx = lx - x, dz = lz - z, l = Math.hypot(dx, dz) || 1; c.flash(lx, ly, lz, '#ff7a4a', 30 * k, 15, 0.5); c.sprites.emit(P.crit, lx, ly, lz, dx / l, 0, dz / l, 2 * k, col('#fff0c0'), col('#ff2f1e'), 0, 1.15); c.sprites.emit(P.rays, lx, ly, lz, 0, 0, 0, 3 * k, col('#ff5a3c'), null, 0.04, 1.3);
+  const k = Math.min(1.6, 0.8 + dmg * 0.08), dx = lx - x, dz = lz - z, l = len2(dx, dz) || 1; c.flash(lx, ly, lz, '#ff7a4a', 30 * k, 15, 0.5); c.sprites.emit(P.crit, lx, ly, lz, dx / l, 0, dz / l, 2 * k, col('#fff0c0'), col('#ff2f1e'), 0, 1.15); c.sprites.emit(P.rays, lx, ly, lz, 0, 0, 0, 3 * k, col('#ff5a3c'), null, 0.04, 1.3);
   c.decals.add(D.RING, lx, lz, 7 * k, col('#ff4a2e'), 0.6, { p: 1 }); c.decals.add(D.RING, lx, lz, 4.4 * k, col('#ffb04a'), 0.5, { p: 1, delay: 0.09 }); c.decals.add(D.BURST, lx, lz, 8 * k, col('#ff6a44'), 0.5, { p: 1, alpha: 0.9 }); c.puff(P.spark, 10 * k, lx, ly, lz, 6, 4.5, 0.3, 1.2); c.toss(T.ice, 4, lx, ly, lz, 3, 4, col('#ffe6b0'), WHITE, 0.8);
   c.sprites.emit(P.star, x, c.y(x, z) + 0.6, z, dx / l, 0.2, dz / l, 1.2);
 }

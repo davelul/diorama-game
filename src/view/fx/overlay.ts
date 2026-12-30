@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { LAYER } from '@/render/shared';
-import { FX_FRAG, FX_PARS, PREMUL, col, fxUniforms, vfxSettings } from './common';
+import { FX_FRAG, FX_PARS, PREMUL, col, fxUniforms, vfxSettings, len2 } from './common';
 
 const VERT = /* glsl */`varying vec2 vQ; void main(){ vQ = position.xy; gl_Position = vec4(position.xy, 0., 1.); }`;
 const LOW = /* glsl */`
@@ -59,7 +59,7 @@ export class Overlay {
     if (this.toneT < this.toneD) { this.toneT += dt; const k = this.toneT / this.toneD, a = Math.min(1, this.toneT / 0.07) * (1 - Math.max(0, (k - 0.6) / 0.4) ** 2); u.uTone.value.w = Math.max(0, this.toneA * a); u.uHole.value.set(this.at.x, this.at.y, this.at.z, this.hole * (0.55 + 0.45 * (1 - Math.pow(1 - Math.min(1, k * 2.5), 3)))); low = u.uTone.value.w > 0.004; } else u.uTone.value.w = 0;
     if (this.rayT < this.rayD) { this.rayT += dt; const k = this.rayT / this.rayD, s = this.scr(this.rayP); u.uAt.value.set(s.x, s.y, 0, 0); u.uRays.value.set(1 - Math.max(0, (k - 0.75) / 0.25), 0.2 + 3.2 * (1 - Math.pow(1 - Math.min(1, this.rayT / 0.9), 3)), 0, 0); low = true; } else u.uRays.value.x = 0;
     if (this.lineT < this.lineD) { this.lineT += dt; const k = this.lineT / this.lineD, s = this.scr(this.lineP); u.uAt2.value.set(s.x, s.y, 0, 0); u.uLines.value.set(k < 1 ? this.lineA : 0, Math.max(0, (k - 0.4) / 0.6), 0, 0); top = k < 1; } else u.uLines.value.x = 0;
-    if (this.edgeT < this.edgeD) { this.edgeT += dt; const k = Math.min(1, this.edgeT / this.edgeD), s = this.scr(this.edgeP), x = s.x * this.cam.aspect, y = s.y, l = Math.hypot(x, y) || 1, off = Math.min(1, Math.max(0, (Math.max(Math.abs(s.x), Math.abs(s.y)) - 0.5) / 0.5)); u.uAt3.value.set(s.x, s.y, off, 0); u.uEdge.value.x = x / l; u.uEdge.value.y = y / l; u.uEdge.value.z = this.edgeA * (1 - k) * (1 - k); top = true; } else u.uEdge.value.z = 0;
+    if (this.edgeT < this.edgeD) { this.edgeT += dt; const k = Math.min(1, this.edgeT / this.edgeD), s = this.scr(this.edgeP), x = s.x * this.cam.aspect, y = s.y, l = len2(x, y) || 1, off = Math.min(1, Math.max(0, (Math.max(Math.abs(s.x), Math.abs(s.y)) - 0.5) / 0.5)); u.uAt3.value.set(s.x, s.y, off, 0); u.uEdge.value.x = x / l; u.uEdge.value.y = y / l; u.uEdge.value.z = this.edgeA * (1 - k) * (1 - k); top = true; } else u.uEdge.value.z = 0;
     this.low.visible = low; this.top.visible = top;
   }
   dispose(): void { for (const m of [this.low, this.top]) { m.removeFromParent(); (m.material as THREE.Material).dispose(); } this.low.geometry.dispose(); }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Enemy, Projectile, ProjectileKind, SimEvent } from '@/sim/types';
 import type { ViewCtx, ViewSystem } from './types';
-import { col, rnd } from './fx/common';
+import { col, rnd, len2, len3 } from './fx/common';
 import type { DebrisDef } from './fx/debris';
 import { D } from './fx/decals';
 import * as R from './fx/recipes';
@@ -33,16 +33,16 @@ export function createProjectiles(ctx: ViewCtx): ViewSystem {
   const fx = ctx.vfx.init(ctx), tracks = new Map<number, Track>(), pool: Track[] = [];
   const stuck: Stuck[] = Array.from({ length: 96 }, () => ({ shape: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1, roll: 0, t: 0, dur: 0, enemy: 0, ox: 0, oy: 0, oz: 0, size: 1, tint: col('#ffffff'), on: false })); let head = 0; let frame = 0;
   const stick = (k: ProjectileKind, x: number, y: number, z: number, dx: number, dy: number, dz: number, dur: number, enemy: Enemy | undefined, tint: THREE.Color): void => {
-    const s = stuck[head = (head + 1) % stuck.length], l = Math.hypot(dx, dy, dz) || 1; s.shape = STICKS[k] ?? SH.ARROW; s.dx = dx / l; s.dy = dy / l; s.dz = dz / l; s.x = x; s.y = y; s.z = z; s.roll = rnd(0, 6); s.t = 0; s.dur = dur; s.size = SIZE[k] ?? 1; s.tint = tint; s.on = true; s.enemy = 0;
+    const s = stuck[head = (head + 1) % stuck.length], l = len3(dx, dy, dz) || 1; s.shape = STICKS[k] ?? SH.ARROW; s.dx = dx / l; s.dy = dy / l; s.dz = dz / l; s.x = x; s.y = y; s.z = z; s.roll = rnd(0, 6); s.t = 0; s.dur = dur; s.size = SIZE[k] ?? 1; s.tint = tint; s.on = true; s.enemy = 0;
     if (enemy) { // remember the hole in the pest's own frame
-      s.enemy = enemy.id; const c = Math.cos(-enemy.dir), n = Math.sin(-enemy.dir), rx = x - enemy.x, rz = z - enemy.z, m = Math.min(1, 0.55 * R.PEST[enemy.type].size * enemy.scale / (Math.hypot(rx, rz) || 1)); s.ox = (rx * c + rz * n) * m; s.oz = (-rx * n + rz * c) * m; s.oy = Math.max(0.15, Math.min(y - fx.ground.y(x, z) - Math.max(0, enemy.alt), R.PEST[enemy.type].size * enemy.scale * 0.8)); const hx = s.dx * c + s.dz * n, hz = -s.dx * n + s.dz * c; s.dx = hx; s.dz = hz;
+      s.enemy = enemy.id; const c = Math.cos(-enemy.dir), n = Math.sin(-enemy.dir), rx = x - enemy.x, rz = z - enemy.z, m = Math.min(1, 0.55 * R.PEST[enemy.type].size * enemy.scale / (len2(rx, rz) || 1)); s.ox = (rx * c + rz * n) * m; s.oz = (-rx * n + rz * c) * m; s.oy = Math.max(0.15, Math.min(y - fx.ground.y(x, z) - Math.max(0, enemy.alt), R.PEST[enemy.type].size * enemy.scale * 0.8)); const hx = s.dx * c + s.dz * n, hz = -s.dx * n + s.dz * c; s.dx = hx; s.dz = hz;
     }
   };
   const near = (x: number, y: number, z: number, kind: ProjectileKind | null): Track | null => { let b: Track | null = null, bd = 6; for (const t of tracks.values()) { if (kind ? t.kind !== kind : !(t.kind in STICKS)) continue; const d = (t.x - x) ** 2 + (t.y - y) ** 2 + (t.z - z) ** 2; if (d < bd) { bd = d; b = t; } } return b; };
   const heroTint = (c: ViewCtx, owner: number): THREE.Color => (owner >= 0 && owner < 100 ? col(R.PLAYER[(c.state.heroes[owner]?.color ?? 0) % 4]) : col('#fff0d0'));
 
   function draw(c: ViewCtx, p: Projectile, t: Track): void {
-    const a = c.alpha, x = p.px + (p.x - p.px) * a, y = p.py + (p.y - p.py) * a, z = p.pz + (p.z - p.pz) * a, L = fx.light; const sp = Math.hypot(p.vx, p.vy, p.vz) || 1, ux = p.vx / sp, uy = p.vy / sp, uz = p.vz / sp; const spin = c.now * t.spin + t.seed * 6;
+    const a = c.alpha, x = p.px + (p.x - p.px) * a, y = p.py + (p.y - p.py) * a, z = p.pz + (p.z - p.pz) * a, L = fx.light; const sp = len3(p.vx, p.vy, p.vz) || 1, ux = p.vx / sp, uy = p.vy / sp, uz = p.vz / sp; const spin = c.now * t.spin + t.seed * 6;
     t.x = x; t.y = y; t.z = z; t.vx = p.vx; t.vy = p.vy; t.vz = p.vz; t.seen = frame; t.age += c.dt;
     const st = STREAK[p.kind]; if (st) { // hard and tapered: longer the faster it goes, bent like the flight itself
       const T = Math.min(st[2] * (p.crit ? 1.5 : 1), t.age), l = T * sp, w = st[1] * (p.crit ? 1.35 : 1) * (p.owner >= 0 && p.owner < 100 && !c.localSlots.includes(p.owner) ? 0.6 : 1), g = GRAV[p.kind] ?? 0; if (l > 0.25) { fx.ribbons.begin(RB.STREAK, w, p.kind === 'bead' ? R.C_BEADS[p.id % 6] : col(p.crit ? '#ffc21e' : st[0]), 1, p.crit ? 1 : 0.6); for (let i = 0; i <= 4; i++) { const q = T * (1 - i / 4); fx.ribbons.pt(x - p.vx * q, y - p.vy * q - 0.5 * g * q * q, z - p.vz * q, 1, i === 4 ? 0.55 : 0.04 + 0.32 * i); } }
@@ -86,7 +86,7 @@ export function createProjectiles(ctx: ViewCtx): ViewSystem {
   }
   const sweep = (t: Track, id: number): void => { if (frame - t.seen > 4) { tracks.delete(id); pool.push(t); } };
   /** which way was the shot going that has just arrived here? */
-  ctx.vfx.flight = (x, y, z, out) => { const t = near(x, y, z, null); if (!t) return false; const l = Math.hypot(t.vx, t.vy, t.vz) || 1; out.x = t.vx / l; out.y = t.vy / l; out.z = t.vz / l; return true; };
+  ctx.vfx.flight = (x, y, z, out) => { const t = near(x, y, z, null); if (!t) return false; const l = len3(t.vx, t.vy, t.vz) || 1; out.x = t.vx / l; out.y = t.vy / l; out.z = t.vz / l; return true; };
   return {
     update(c) {
       frame++; for (const p of c.state.projectiles) { let t = tracks.get(p.id); if (!t) { t = pool.pop() ?? ({} as Track); t.id = p.id; t.kind = p.kind; t.seed = (p.id * 0.61803) % 1; t.spin = p.kind === 'button' || p.kind === 'bead' || p.kind === 'mothball' ? 9 + t.seed * 6 : 5; t.age = 0; tracks.set(p.id, t); } draw(c, p, t); }
@@ -95,7 +95,7 @@ export function createProjectiles(ctx: ViewCtx): ViewSystem {
     },
     onEvent(e: SimEvent, c: ViewCtx) {
       if (e.e === 'hit' && (e.src === 'arrow' || e.src === 'bolt' || e.src === 'needle')) { const t = near(e.x, e.y, e.z, null); if (!t || t.kind === 'firearrow' && Math.random() < 0.5) return; const en = c.state.enemies.find((q) => q.id === e.id); if (en) stick(t.kind, e.x, e.y, e.z, t.vx, t.vy, t.vz, rnd(1.4, 2.6), en, col('#fff4e0')); }
-      else if (e.e === 'impact' && e.kind in STICKS && e.kind !== 'rainarrow') { if (fx.ground.isWater(e.x, e.z)) return; const t = near(e.x, e.y, e.z, e.kind); const a = Math.random() * 6.28; stick(e.kind, e.x, fx.ground.y(e.x, e.z), e.z, t ? t.vx : Math.cos(a), t ? Math.min(t.vy, -Math.hypot(t.vx, t.vz) * 0.35) : -2.5, t ? t.vz : Math.sin(a), rnd(1.6, 3), undefined, col('#fff4e0')); }
+      else if (e.e === 'impact' && e.kind in STICKS && e.kind !== 'rainarrow') { if (fx.ground.isWater(e.x, e.z)) return; const t = near(e.x, e.y, e.z, e.kind); const a = Math.random() * 6.28; stick(e.kind, e.x, fx.ground.y(e.x, e.z), e.z, t ? t.vx : Math.cos(a), t ? Math.min(t.vy, -len2(t.vx, t.vz) * 0.35) : -2.5, t ? t.vz : Math.sin(a), rnd(1.6, 3), undefined, col('#fff4e0')); }
     },
   };
 }

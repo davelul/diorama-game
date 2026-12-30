@@ -8,7 +8,7 @@ import { EF, HF, type Enemy, type EnemyId, type SimEvent } from '@/sim/types';
 import type { MechShape } from '@/levels/types';
 import { Path } from '@/sim/path';
 import type { ViewCtx, ViewSystem } from './types';
-import { col, rnd, vfxSettings } from './fx/common';
+import { col, rnd, vfxSettings, len2 } from './fx/common';
 import { Core } from './fx/core';
 import { D } from './fx/decals';
 import * as R from './fx/recipes';
@@ -77,7 +77,7 @@ export class Vfx implements ViewSystem {
   /** 1 = done by a player at this screen, less = by a friend */
   private loud(by: number): number { return this.ctx!.localSlots.includes(by) ? 1 : 0.4; }
   /** shake falls off with distance from what the player looks at */
-  private quake(a: number, x: number, z: number, must = false): void { const f = this.ctx!.engine.focus, d = Math.hypot(f.x - x, f.z - z); this.addShake(a / (1 + d * 0.045), must); }
+  private quake(a: number, x: number, z: number, must = false): void { const f = this.ctx!.engine.focus, d = len2(f.x - x, f.z - z); this.addShake(a / (1 + d * 0.045), must); }
 
   update(ctx: ViewCtx): void {
     const c = this.init(ctx), dt = ctx.dt; c.begin(dt); this.shake = Math.max(0, this.shake - dt * 2); this.tired = Math.max(0, this.tired - dt * 0.5); this.hits = this.deaths = this.pickups = this.numbers = this.spawns = 0;

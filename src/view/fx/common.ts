@@ -98,7 +98,7 @@ export class Ground {
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       // texel centres
       let x = this.x0 + (i + 0.5) / n * this.w, z = this.z0 + (j + 0.5) / n * this.d; const e = this.edge(x, z);
-      if (e < 0.2) { const k = b.type === 'rect' ? 1 : (b.r - 0.2) / Math.hypot(x, z); if (b.type === 'rect') { x = clamp(x, -b.hx + 0.2, b.hx - 0.2); z = clamp(z, -b.hz + 0.2, b.hz - 0.2); } else { x *= k; z *= k; } }
+      if (e < 0.2) { const k = b.type === 'rect' ? 1 : (b.r - 0.2) / len2(x, z); if (b.type === 'rect') { x = clamp(x, -b.hx + 0.2, b.hx - 0.2); z = clamp(z, -b.hz + 0.2, b.hz - 0.2); } else { x *= k; z *= k; } }
       let y = def.height(x, z); if (!Number.isFinite(y)) y = 0;
       const k = j * n + i, sy = def.waterY !== null ? Math.max(y, def.waterY) : y; this.h[k] = y; this.s[k] = sy;
       px[k * 4] = f(clamp(y, -100, 100)); px[k * 4 + 1] = f(clamp(sy, -100, 100)); px[k * 4 + 2] = f(e); px[k * 4 + 3] = f(1);
@@ -110,9 +110,9 @@ export class Ground {
   }
   /** signed distance to the edge, >0 inside */
   edge(x: number, z: number): number {
-    const b = this.def.bounds; if (b.type === 'circle') return b.r - Math.hypot(x, z);
+    const b = this.def.bounds; if (b.type === 'circle') return b.r - len2(x, z);
     const qx = Math.abs(x) - b.hx + b.r, qz = Math.abs(z) - b.hz + b.r;
-    return -(Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - b.r);
+    return -(len2(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - b.r);
   }
   private bil(a: Float32Array, x: number, z: number): number {
     const n = this.n, u = clamp((x - this.x0) / this.w * n - 0.5, 0, n - 1.001), v = clamp((z - this.z0) / this.d * n - 0.5, 0, n - 1.001);
@@ -158,4 +158,7 @@ export const PREMUL = { transparent: true, depthWrite: false, blending: THREE.Cu
 const colors = new Map<string, THREE.Color>();
 /** cached linear colour for a css string: no per-frame allocation */
 export function col(c: string): THREE.Color { let v = colors.get(c); if (!v) { v = new THREE.Color(c); if (colors.size < 4000) colors.set(c, v); } return v; }
+/** Math.hypot puts a number on the heap at every call; these do not */
+export const len2 = (a: number, b: number): number => Math.sqrt(a * a + b * b);
+export const len3 = (a: number, b: number, c: number): number => Math.sqrt(a * a + b * b + c * c);
 export const rnd = (a: number, b: number): number => a + (b - a) * Math.random();

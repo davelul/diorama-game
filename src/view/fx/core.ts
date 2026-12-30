@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { ViewCtx } from '../types';
 import { initAtlas } from './atlas';
-import { FX, Flashes, Ground, col, rnd, syncFx, vfxSettings } from './common';
+import { FX, Flashes, Ground, col, rnd, syncFx, vfxSettings, len2, len3 } from './common';
 import { Debris, type DebrisDef } from './debris';
 import { Decals } from './decals';
 import { Ribbons, RB } from './ribbons';
@@ -59,8 +59,8 @@ export class Core {
   }
   /** forked lightning from a to b */
   bolt(ax: number, ay: number, az: number, bx: number, by: number, bz: number, c: THREE.Color, w = 0.07, dur = 0.24, forks = 2): void {
-    const L = Math.hypot(bx - ax, by - ay, bz - az); if (L < 0.05) return; const mk = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, n: number, ww: number, a: number): Float32Array => {
-      const b = this.bolts.length > 40 ? this.bolts.shift()! : this.oldBolts.pop() ?? { p: new Float32Array(33 * 3) } as Bolt; b.n = n; b.w = ww; b.t = 0; b.dur = dur; b.c = c; b.a = a; b.seed = Math.random() * 100; const p = b.p, l = Math.hypot(x1 - x0, y1 - y0, z1 - z0); p[0] = x0; p[1] = y0; p[2] = z0; p[n * 3] = x1; p[n * 3 + 1] = y1; p[n * 3 + 2] = z1;
+    const L = len3(bx - ax, by - ay, bz - az); if (L < 0.05) return; const mk = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, n: number, ww: number, a: number): Float32Array => {
+      const b = this.bolts.length > 40 ? this.bolts.shift()! : this.oldBolts.pop() ?? { p: new Float32Array(33 * 3) } as Bolt; b.n = n; b.w = ww; b.t = 0; b.dur = dur; b.c = c; b.a = a; b.seed = Math.random() * 100; const p = b.p, l = len3(x1 - x0, y1 - y0, z1 - z0); p[0] = x0; p[1] = y0; p[2] = z0; p[n * 3] = x1; p[n * 3 + 1] = y1; p[n * 3 + 2] = z1;
       for (let s = n; s > 1; s >>= 1) for (let i = s >> 1; i < n; i += s) { const h = l * 0.17 * s / n * 1.5, j = (i - (s >> 1)) * 3, k = (i + (s >> 1)) * 3, o = i * 3; for (let q = 0; q < 3; q++) p[o + q] = (p[j + q] + p[k + q]) / 2 + rnd(-h, h) * (q === 1 ? 0.8 : 1); } this.bolts.push(b); return p; };
     const p = mk(ax, ay, az, bx, by, bz, 16, w, 1); for (let f = 0; f < forks; f++) { const i = 3 + Math.floor(Math.random() * 10), o = i * 3, l = L * rnd(0.18, 0.4), a = Math.random() * 6.28; mk(p[o], p[o + 1], p[o + 2], p[o] + Math.cos(a) * l + (bx - ax) / L * l, Math.max(this.ground.y(p[o], p[o + 2]) + 0.1, p[o + 1] - rnd(0, l)), p[o + 2] + Math.sin(a) * l + (bz - az) / L * l, 8, w * 0.5, 0.55); }
   }
@@ -74,13 +74,13 @@ export class Core {
   /** feed a moving ribbon; call every frame while the thing moves. It fades by itself afterwards. */
   trail(key: number, x: number, y: number, z: number, w: number, c: THREE.Color, life: number, kind: number = RB.STREAK, glow = 0, alpha = 1): void {
     let t: Trail | undefined; for (const q of this.trails) if (q.key === key && q.n > 0) { t = q; break; } if (!t) { t = this.trails.find((q) => q.n === 0); if (!t) { if (this.trails.length >= 70) return; t = { p: new Float32Array(TRAIL_N * 4) } as Trail; this.trails.push(t); } t.key = key; t.n = 0; }
-    t.w = w; t.c = c; t.life = life; t.kind = kind; t.glow = glow; t.alpha = alpha; t.used = true; const p = t.p; const m = t.n - 1; if (t.n > 1 && Math.hypot(p[m * 4] - x, p[m * 4 + 1] - y, p[m * 4 + 2] - z) > 6) t.n = 0;
+    t.w = w; t.c = c; t.life = life; t.kind = kind; t.glow = glow; t.alpha = alpha; t.used = true; const p = t.p; const m = t.n - 1; if (t.n > 1 && len3(p[m * 4] - x, p[m * 4 + 1] - y, p[m * 4 + 2] - z) > 6) t.n = 0;
     if (t.n > 1) { const o = (t.n - 2) * 4, step = life / (TRAIL_N - 3); if (p[o + 3] < step) { const e = (t.n - 1) * 4; p[e] = x; p[e + 1] = y; p[e + 2] = z; p[e + 3] = 0; return; } }
     if (t.n >= TRAIL_N) { p.copyWithin(0, 4); t.n--; } const e = t.n * 4; p[e] = x; p[e + 1] = y; p[e + 2] = z; p[e + 3] = 0; t.n++;
   }
   /** a hanging thread between two points, for this frame */
   thread(ax: number, ay: number, az: number, bx: number, by: number, bz: number, c: THREE.Color, w = 0.035, sag = 0.12, glow = 0, wob = 0): void {
-    this.ribbons.begin(RB.THREAD, w, c, 1, glow); const L = Math.hypot(bx - ax, bz - az), n = 9; for (let i = 0; i <= n; i++) { const t = i / n, s = 4 * t * (1 - t), k = Math.sin(this.now * 9 + i * 1.3) * wob * s; this.ribbons.pt(ax + (bx - ax) * t + k, ay + (by - ay) * t - s * sag * L, az + (bz - az) * t + k * 0.6); }
+    this.ribbons.begin(RB.THREAD, w, c, 1, glow); const L = len2(bx - ax, bz - az), n = 9; for (let i = 0; i <= n; i++) { const t = i / n, s = 4 * t * (1 - t), k = Math.sin(this.now * 9 + i * 1.3) * wob * s; this.ribbons.pt(ax + (bx - ax) * t + k, ay + (by - ay) * t - s * sag * L, az + (bz - az) * t + k * 0.6); }
   }
   flash(x: number, y: number, z: number, c: string | THREE.Color, i: number, r: number, dur = 0.25, flick = 0): void { this.flashes.add(x, y, z, c, i, r, dur, flick); }
 

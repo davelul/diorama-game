@@ -1,5 +1,6 @@
 /** Game camera: follows the hero in your hands, leans toward the action, clamps to the diorama. Also free-orbit for photo mode. */
 import * as THREE from 'three';
+import { len2 } from './fx/common';
 import { DEG, clamp, damp } from '@/core/math';
 import type { ViewCtx } from './types';
 
@@ -21,10 +22,10 @@ export class Swing {
   x = 0; private v = 0; private readonly wd: number;
   constructor(private w: number, private z: number, private max: number) { this.wd = w * Math.sqrt(1 - z * z); }
   /** a = how far the first swing goes, with its sign. Pushes on a swing already running never pile up beyond `max`. */
-  push(a: number): void { const s = this.v !== 0 && Math.abs(this.x) < 0.3 * Math.abs(a) && this.v * a < 0 ? -1 : 1; this.v += s * a * this.w * 1.45; const e = Math.hypot(this.x, this.v / this.w), m = this.max * 1.45; if (e > m) { this.v *= m / e; this.x *= m / e; } }
+  push(a: number): void { const s = this.v !== 0 && Math.abs(this.x) < 0.3 * Math.abs(a) && this.v * a < 0 ? -1 : 1; this.v += s * a * this.w * 1.45; const e = len2(this.x, this.v / this.w), m = this.max * 1.45; if (e > m) { this.v *= m / e; this.x *= m / e; } }
   step(dt: number): number {
     if (this.v === 0 && this.x === 0) return 0; const k = this.z * this.w, e = Math.exp(-k * dt), c = Math.cos(this.wd * dt), s = Math.sin(this.wd * dt), b = (this.v + k * this.x) / this.wd, x = e * (this.x * c + b * s);
-    this.v = e * (this.v * c - (this.w * this.w * this.x + k * this.v) / this.wd * s); this.x = x; if (Math.hypot(x, this.v / this.w) < 0.0015) this.x = this.v = 0; return this.x;
+    this.v = e * (this.v * c - (this.w * this.w * this.x + k * this.v) / this.wd * s); this.x = x; if (len2(x, this.v / this.w) < 0.0015) this.x = this.v = 0; return this.x;
   }
 }
 
@@ -68,7 +69,7 @@ export class CameraRig {
       it.t += Math.min(c.dt, 0.05); const u = clamp(it.t / it.dur, 0, 1), k = u * u * u * (u * (u * 6 - 15) + 10), a = 1 - k;
       // swing round the target instead of cutting through the diorama
       const px = cam.position.x - this.target.x, pz = cam.position.z - this.target.z, qx = it.pos.x - this.target.x, qz = it.pos.z - this.target.z;
-      const a0 = Math.atan2(qx, qz), a1 = Math.atan2(px, pz); let da = a1 - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); const r = Math.hypot(qx, qz) * a + Math.hypot(px, pz) * k, an = a0 + da * k;
+      const a0 = Math.atan2(qx, qz), a1 = Math.atan2(px, pz); let da = a1 - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); const r = len2(qx, qz) * a + len2(px, pz) * k, an = a0 + da * k;
       cam.position.set(this.target.x + Math.sin(an) * r, it.pos.y * a + cam.position.y * k, this.target.z + Math.cos(an) * r);
       this.look.lerpVectors(it.look, this.target, k); fov = it.fov * a + fov * k; c.engine.focus.lerp(it.look, a); c.engine.dof.aperture = it.aperture * a + 0.25 * k; if (u >= 1) this.intro = null;
     }

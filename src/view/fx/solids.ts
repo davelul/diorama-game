@@ -4,6 +4,7 @@
  * Users push() instances during their update; Vfx flushes once per frame.
  */
 import * as THREE from 'three';
+import { len3 } from './common';
 import { depthMaterialFor, patchMaterial } from '@/render/patch';
 
 /** tint: 0 = own colour, 1 = × instance colour, 2 = × instance second colour */
@@ -68,7 +69,7 @@ export class Solids {
 export const Q = { x: 0, y: 0, z: 0, w: 1 };
 /** orientation whose +Z points along (dx,dy,dz), with roll around it */
 export function lookQ(dx: number, dy: number, dz: number, roll = 0): typeof Q {
-  const l = Math.hypot(dx, dy, dz) || 1, yaw = Math.atan2(dx, dz), pitch = -Math.asin(Math.max(-1, Math.min(1, dy / l)));
+  const l = len3(dx, dy, dz) || 1, yaw = Math.atan2(dx, dz), pitch = -Math.asin(Math.max(-1, Math.min(1, dy / l)));
   const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2), cr = Math.cos(roll / 2), sr = Math.sin(roll / 2);
   // yaw(Y) * pitch(X) * roll(Z)
   const ax = cy * sp, ay = sy * cp, az = -sy * sp, aw = cy * cp; Q.x = ax * cr + ay * sr; Q.y = ay * cr - ax * sr; Q.z = az * cr + aw * sr; Q.w = aw * cr - az * sr; return Q;
