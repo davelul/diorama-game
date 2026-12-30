@@ -15,7 +15,7 @@ const lab: LabFactory = async (engine, p) => {
   const c = def.camera; let day = 0, mech: string[] | null = null;
   const set = (p: URLSearchParams): void => {
     const shot = p.get('beauty'), s = shot !== null ? art.beauty?.[+shot] : undefined; engine.dof.aperture = 0.25; engine.dof.focusDistance = -1;
-    if (s) { engine.camera.position.set(...s.pos); engine.camera.fov = s.fov; engine.camera.updateProjectionMatrix(); engine.camera.lookAt(...s.look); engine.focus.set(...s.look); if (s.aperture) engine.dof.aperture = s.aperture; if (s.focus) engine.dof.focusDistance = s.focus; }
+    if (s) { engine.camera.position.set(...s.pos); engine.camera.fov = s.fov; engine.camera.updateProjectionMatrix(); /* push = metres towards the subject, side = metres to the right, rise = metres up, while the eye stays on it: a dolly for film */ const push = +(p.get('push') ?? 0), side = +(p.get('side') ?? 0), rise = +(p.get('rise') ?? 0); if (push || side || rise) { const dx = s.look[0] - s.pos[0], dy = s.look[1] - s.pos[1], dz = s.look[2] - s.pos[2], l = Math.hypot(dx, dy, dz), h = Math.hypot(dx, dz) || 1; engine.camera.position.set(s.pos[0] + dx / l * push - dz / h * side, s.pos[1] + dy / l * push + rise, s.pos[2] + dz / l * push + dx / h * side); } engine.camera.lookAt(...s.look); engine.focus.set(...s.look); if (s.aperture) engine.dof.aperture = s.aperture; if (s.focus) engine.dof.focusDistance = Math.max(0.5, s.focus - push); }
     else camFromParams(engine, p, [c.yaw, c.pitch, c.dist * 1.5, 0, 0, 0, c.fov]);
     day = p.has('day') ? Number(p.get('day')) : s?.day ?? day; mech = p.get('mech')?.split(',') ?? null;
   };
