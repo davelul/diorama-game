@@ -122,7 +122,7 @@ else {
   const show = (): void => { face.classList.add('read'); }; setTimeout(show, 900); Promise.all(['560 16px "M PLUS 1 Variable"', '400 16px "Kaisei Tokumin"', '400 16px "Dela Gothic One"'].map((f) => doc.fonts.load(f))).then(show, show);
   plaque(); setInterval(() => { if (!gone && !inside) plaque(); }, 5200);
   if (held !== null) {
-    const p = +held; tell(p < 0.3 ? 'previews' : p < 0.6 ? 'level' : p < 0.95 ? 'place' : 'lamp', 'mill'); more.textContent = p < 0.6 ? amount(p * 5e6, 3e6) : ''; head(p, 1); num.textContent = String(Math.round(p * 100)); if (q.has('slow')) button(SAY.enter[L], SAY.enterSub[L], () => {});
+    const p = +held; skip(); tell(p < 0.3 ? 'previews' : p < 0.6 ? 'level' : p < 0.95 ? 'place' : 'lamp', 'mill'); more.textContent = p < 0.6 ? amount(p * 5e6, 3e6) : ''; head(p, 1); num.textContent = String(Math.round(p * 100)); if (q.has('slow')) button(SAY.enter[L], SAY.enterSub[L], () => {});
     ids.slice(0, Math.round(p * 20)).forEach((k) => hang(`${k}.webp`, `previews/${k}.webp`));
   } else { void fetchAll(); look(); }
 }
