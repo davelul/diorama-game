@@ -75,9 +75,9 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
     onLamp(h, age) { dial.lamp(h, age); },
     dispose() { water.dispose(); mirror.dispose(); volume.dispose(); built.dispose(); fl.dispose(); paving.sheet.dispose(); paving.paint.dispose(); paving.field.dispose(); skin.dispose(); tram.dispose(); },
     beauty: [
-      { pos: [-16.5, 10, 35], look: [1.9, 4.5, -5], fov: 32, day: 0.66, aperture: 0.14, focus: 38 },
-      { pos: [1.5, 2.2, 14.5], look: [9.4, 2.1, 2], fov: 35, day: 0.6, aperture: 0.2, focus: 9.5 },
-      { pos: [-8.2, -0.72, 12.4], look: [-9.3, -0.62, 7.5], fov: 40, day: 0.68, aperture: 0.4, focus: 2.9 },
+      { pos: [-3, 3.2, 31.2], look: [0.8, 3.7, 4], fov: 36, day: 0.72, aperture: 0.08, focus: 30 },
+      { pos: [19, 4.2, 13], look: [6, 3, -1], fov: 40, day: 0.72, aperture: 0.12, focus: 18 },
+      { pos: [-2, 8.5, 13.5], look: [-20, 1.8, 2], fov: 36, day: 0.4, aperture: 0.08, focus: 20 },
     ],
   };
 };
