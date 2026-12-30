@@ -13,7 +13,7 @@ import { SMALL } from '@/swarm/view/crowd/library';
 import type { SwarmCtx } from '@/swarm/view/types';
 
 const TICK = 1 / 30, BIG = ['spider', 'centipede', 'mouse', 'hawkmoth'] as const;
-function night(foes: number, seconds: number, torn: boolean): { shown: number; corpses: number; bodies: number; living: number; kinds: Set<string>; bad: string[]; at: (x: number, z: number, aspect: number) => THREE.Vector3 } {
+function night(foes: number, seconds: number, torn: boolean): { shown: number; corpses: number; bodies: number; living: number; kinds: Set<string>; bad: string[]; at: (x: number, z: number, aspect: number) => THREE.Vector3; flee: (x: number, z: number, a: number, aspect: number) => number } {
   const setup: SwarmSetup = { game: 'swarm', stage: 'meadow', night: 1, mode: 'night', seed: 5, vows: [], players: [{ playerId: 'a', name: 'A', hero: 'linnea', color: 0, kit: { meta: {}, mastery: 1, trait: 0, weapons: [...WEAPON_IDS], passives: [...PASSIVE_IDS], relics: [] } }] };
   const sim = new SwarmSim(setup, stage), bot = swarmBot(0, 5), cam = new SwarmCamera(), camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 400), scene = new THREE.Scene(), input = [{ mx: 0, mz: 0 }], bad: string[] = [], kinds = new Set<string>(); let shown = 0, corpses = 0, r = 11; const rnd = (): number => (r = (r * 16807) % 2147483647) / 2147483647;
   const engine = { scene, camera, focus: new THREE.Vector3(), quality: QUALITY.high, renderer: { domElement: { width: 1280, height: 720 } }, night: 1, day: 0.5, time: 0 } as unknown as SwarmCtx['engine'];
