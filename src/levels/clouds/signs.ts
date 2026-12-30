@@ -4,7 +4,7 @@ import { patchMaterial } from '@/render/patch';
 import { onLang, tr, type L } from '@/core/i18n';
 import type { Batch } from '@/kit';
 
-const PX = 300, SIZE = 1024, FONT = '"Besley Variable", "Besley", Georgia, serif';
+const PX = 300, SIZE = 1024, FONT = '"Kaisei Tokumin", Georgia, serif';
 /** size is a share of the board's height, y from the top */
 export interface Line { t: L; y: number; size: number; weight?: number }
 interface Board { w: number; h: number; bg: string; fg: string; lines: Line[]; rect: [number, number, number, number]; edge?: string; draw?: (g: CanvasRenderingContext2D, w: number, h: number) => void }

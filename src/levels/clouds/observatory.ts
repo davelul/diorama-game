@@ -1,4 +1,4 @@
-/** The observatory: a round plaster drum under a brass dome that opens when the light goes, a telescope with a glass eye, and the porch where the Lamp burns. */
+/** The observatory: a round plaster drum under a brass dome, a telescope with a glass eye that leans out further when the light goes, and the porch where the Lamp burns. */
 import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import type { LogicalLight } from '@/render/lights';
@@ -10,14 +10,14 @@ import { LAMP, PLACES, ground } from './land';
 const O = PLACES.obs, Q = PLACES.porch, PI = Math.PI;
 export const FLOOR = ground(O.x, O.z) + 0.1, FACE = Math.atan2(Q.x - O.x, Q.z - O.z);
 const RD = 3.28, WALL = 2.75, DOME = FLOOR + WALL + 0.62, SLIT = 0.62;
-const DAYLIGHT = '#f4e3cf', TRIM = '#e9dcc6';
+const DAYLIGHT = '#fdf3e4', TRIM = '#efe0ea';
 
 export interface Obs { update(dt: number, t: number, night: number): void; open: number }
 /** a strip of the dome from the front horizon over the top: a0..a1 = angle from the slit's middle plane, e0..e1 = along the slit (0 front … π back) */
 const strip = (r: number, a0: number, a1: number, e0: number, e1: number, nu: number, nv: number, thick = 0.045) => sheet(nu, nv, (u, v): V3 => { const a = lerp(a0, a1, u), e = lerp(e0, e1, v); return [Math.sin(a) * r, Math.cos(a) * Math.sin(e) * r, Math.cos(a) * Math.cos(e) * r]; }, { thick });
 
 export function observatory(b: Batch): Obs {
-  const st: Obs = { open: 0, update: () => undefined }, state = { turn: 0, aim: 0, blink: 0, look: 0 }; const y0 = FLOOR;
+  const st: Obs = { open: 0.8, update: () => undefined }, state = { turn: 0, aim: 0, blink: 0, look: 0 }; const y0 = FLOOR;
   b.at([O.x, y0, O.z], FACE, () => {
     // drum
     b.add(lathe([[RD + 0.22, -0.9], [RD + 0.22, 0.24], [RD + 0.12, 0.34], [RD + 0.12, 0.42]], 56, { bevel: 0.02 }), 'limestone', { color: '#d8cbb4' });
@@ -25,9 +25,9 @@ export function observatory(b: Batch): Obs {
     b.add(lathe([[RD, WALL - 0.02], [RD + 0.1, WALL + 0.02], [RD + 0.1, WALL + 0.12], [RD + 0.2, WALL + 0.2], [RD + 0.34, WALL + 0.26], [RD + 0.34, WALL + 0.38], [RD + 0.05, WALL + 0.42], [RD + 0.05, WALL + 0.5]], 56, { bevel: 0.015 }), 'limestone', { color: TRIM });
     b.add(lathe([[RD - 0.08, WALL + 0.42], [RD + 0.06, WALL + 0.44], [RD + 0.06, WALL + 0.52], [RD - 0.02, WALL + 0.58]], 56, { bevel: 0.01 }), 'brass.polished');
     for (let i = 0; i < 12; i++) { const a = ((i + 0.5) / 12) * 2 * PI; b.at([Math.sin(a) * RD, 0, Math.cos(a) * RD], a, () => { b.add(box(0.32, WALL - 0.4, 0.16, { bevel: 0.02 }), 'limestone', { at: [0, WALL / 2 + 0.2, 0.03], color: TRIM }); b.add(box(0.42, 0.12, 0.22, { bevel: 0.02 }), 'limestone', { at: [0, WALL - 0.1, 0.04], color: TRIM }); b.add(box(0.42, 0.14, 0.22, { bevel: 0.02 }), 'limestone', { at: [0, 0.49, 0.04], color: TRIM }); }); }
-    for (let i = 1; i < 12; i++) { const a = (i / 12) * 2 * PI; if (i > 4 && i < 8) continue; b.at([Math.sin(a) * (RD - 0.02), 0.95, Math.cos(a) * (RD - 0.02)], a, () => pane(b, { w: 0.62, h: 1.25, arch: true, panes: [2, 3], frame: '#5f8ea8', proud: true, style: i % 2 ? 'plain' : 'curtains', lit: 0.95, light: i === 1 || i === 11 })); }
+    for (let i = 1; i < 12; i++) { const a = (i / 12) * 2 * PI; if (i > 4 && i < 8) continue; b.at([Math.sin(a) * (RD - 0.02), 0.95, Math.cos(a) * (RD - 0.02)], a, () => pane(b, { w: 0.62, h: 1.25, arch: true, panes: [2, 3], frame: '#4f9fd0', proud: true, style: i % 2 ? 'plain' : 'curtains', lit: 0.95, light: i === 1 || i === 11 })); }
     // zodiac plaques between cornice and windows: twelve small brass phases of the moon
-    for (let i = 0; i < 24; i++) { const a = ((i + 0.5) / 24) * 2 * PI, r = RD + 0.345; b.add(cyl(0.075, 0.075, 0.03, 14).rot(PI / 2, 0, 0), i % 3 ? 'brass.polished' : 'brass', { at: [Math.sin(a) * r, WALL + 0.32, Math.cos(a) * r], rot: a }); }
+    for (let i = 0; i < 12; i++) { const a = ((i + 0.5) / 12) * 2 * PI, r = RD + 0.345; b.add(cyl(0.12, 0.12, 0.04, 16).rot(PI / 2, 0, 0), i % 3 ? 'brass.polished' : 'brass', { at: [Math.sin(a) * r, WALL + 0.32, Math.cos(a) * r], rot: a }); }
     // steps round the front
     b.add(lathe([[RD + 1.0, -0.9], [RD + 1.0, -0.02], [RD + 0.2, 0.0]], 40, { bevel: 0.02 }), 'limestone', { color: '#cfc2ab' });
   });
@@ -52,9 +52,9 @@ export function observatory(b: Batch): Obs {
     d.node('scope', [0, 0.35, -0.2], 0, (q) => {
       q.add(lathe([[0, -1.3], [0.2, -1.3], [0.24, -1.22], [0.24, -0.9], [0.33, -0.86], [0.33, 0.5], [0.38, 0.54], [0.38, 0.62], [0.44, 0.66], [0.44, 2.2], [0.5, 2.24], [0.5, 2.34], [0.47, 2.36], [0.47, 3.3], [0.56, 3.36], [0.58, 3.44], [0.58, 3.6], [0.52, 3.66]], 28, { bevel: 0.012 }).rot(PI / 2, 0, 0), 'brass.polished', { color: '#dfb05a' });
       for (const z of [0.0, 1.4, 2.9]) q.add(ring(z < 1 ? 0.345 : z < 2 ? 0.455 : 0.485, 0.022, 26, 6).rot(PI / 2, 0, 0), 'copper', { at: [0, 0, z] }); q.add(tube([[0.42, 0.18, 0.3], [0.52, 0.22, 0.3], [0.52, 0.22, 2.0], [0.42, 0.18, 2.0]], 0.05, { around: 7, smooth: false }), 'brass'); for (const s of [-1, 1]) q.add(cyl(0.2, 0.2, 0.22, 18).rot(0, 0, PI / 2), 'brass', { at: [s * 0.45, 0, 0.1] });
-      q.node('eye', [0, 0, 3.42], 0, (e) => { e.add(ball(0.5, 24), 'ceramic', { color: '#f4eee2', jitter: 0, wear: -0.5 }); e.add(lathe([[0, 0.505], [0.12, 0.492], [0.255, 0.437]], 28, { bevel: 0, crease: 120 }).rot(PI / 2, 0, 0), 'lacquer', { color: '#3f86a6', jitter: 0, wear: -1 }); for (let i = 0; i < 22; i++) { const a = (i / 22) * 2 * PI; e.add(tube([[Math.sin(a) * 0.13, Math.cos(a) * 0.13, 0.497], [Math.sin(a) * 0.235, Math.cos(a) * 0.235, 0.452]], 0.011, { around: 4, smooth: false }), 'lacquer', { color: i % 2 ? '#7cc0d0' : '#245c80', wear: -1 }); } e.add(lathe([[0, 0.52], [0.09, 0.512], [0.128, 0.499]], 24, { bevel: 0, crease: 120 }).rot(PI / 2, 0, 0), 'lacquer', { color: '#0b0a10', wear: -1, jitter: 0 }); e.add(ball(0.03, 8), 'glow.always', { at: [0.075, 0.09, 0.51], color: '#ffffff' }); }, (o, t) => { o.rotation.y = 0.22 * Math.sin(t * 0.31) + 0.12 * Math.sin(t * 0.83); o.rotation.x = 0.14 * Math.sin(t * 0.43 + 1); });
-      for (const s of [1, -1]) q.node('lid', [0, 0, 3.42], 0, (e) => { e.add(sheet(16, 7, (u, v): V3 => { const a = lerp(-PI / 2, PI / 2, u), p = lerp(0.0, 1.35, v); return [Math.sin(a) * Math.cos(p) * 0.54, Math.sin(p) * 0.54 * s, Math.cos(a) * Math.cos(p) * 0.54]; }, { thick: 0.02 }), 'copper', { color: '#c9825c' }); if (s > 0) for (let i = 0; i < 9; i++) { const a = lerp(-1.1, 1.1, i / 8); e.add(tube([[Math.sin(a) * 0.54, 0, Math.cos(a) * 0.54], [Math.sin(a * 1.1) * 0.66, 0.06, Math.cos(a) * 0.66], [Math.sin(a * 1.15) * 0.74, 0.15, Math.cos(a) * 0.72]], (q2) => 0.013 * (1 - q2 * 0.8), { around: 5 }), 'iron', { color: '#2b2320' }); } }, (o) => { o.rotation.x = -s * lerp(0.62, 0.0, state.blink); });
-    }, (o) => { const e = 0.55 + 0.32 * state.aim, k = lerp(-1.25, 0.55, smooth(0.35, 1, st.open)); o.rotation.x = -e; o.position.set(0, 0.35 + Math.sin(e) * k, -0.2 + Math.cos(e) * k); });
+      q.node('eye', [0, 0, 3.42], 0, (e) => { e.add(ball(0.5, 24), 'ceramic', { color: '#f4eee2', jitter: 0, wear: -0.5 }); e.add(lathe([[0, 0.505], [0.12, 0.492], [0.255, 0.437]], 28, { bevel: 0, crease: 120 }).rot(PI / 2, 0, 0), 'lacquer', { color: '#3f86a6', jitter: 0, wear: -1 }); e.add(lathe([[0.128, 0.499], [0.17, 0.488], [0.19, 0.480]], 28, { bevel: 0, crease: 120 }).rot(PI / 2, 0, 0), 'lacquer', { color: '#7fd4e6', jitter: 0, wear: -1 }); e.add(lathe([[0, 0.52], [0.09, 0.512], [0.128, 0.499]], 24, { bevel: 0, crease: 120 }).rot(PI / 2, 0, 0), 'lacquer', { color: '#0b0a10', wear: -1, jitter: 0 }); e.add(ball(0.03, 8), 'glow.always', { at: [0.075, 0.09, 0.51], color: '#ffffff' }); }, (o, t) => { o.rotation.y = 0.22 * Math.sin(t * 0.31) + 0.12 * Math.sin(t * 0.83); o.rotation.x = 0.14 * Math.sin(t * 0.43 + 1); });
+      for (const s of [1, -1]) q.node('lid', [0, 0, 3.42], 0, (e) => { e.add(sheet(16, 7, (u, v): V3 => { const a = lerp(-PI / 2, PI / 2, u), p = lerp(0.0, 1.35, v); return [Math.sin(a) * Math.cos(p) * 0.54, Math.sin(p) * 0.54 * s, Math.cos(a) * Math.cos(p) * 0.54]; }, { thick: 0.02 }), 'copper', { color: '#c9825c' }); if (s > 0) for (let i = 0; i < 5; i++) { const a = lerp(-1.0, 1.0, i / 4); e.add(tube([[Math.sin(a) * 0.54, 0, Math.cos(a) * 0.54], [Math.sin(a * 1.1) * 0.66, 0.06, Math.cos(a) * 0.66], [Math.sin(a * 1.15) * 0.74, 0.15, Math.cos(a) * 0.72]], (q2) => 0.03 * (1 - q2 * 0.7), { around: 5 }), 'iron', { color: '#2b2320' }); } }, (o) => { o.rotation.x = -s * lerp(0.62, 0.0, state.blink); });
+    }, (o) => { const e = 0.55 + 0.32 * state.aim, k = lerp(-1.25, 1.1, smooth(0.35, 1, st.open)); o.rotation.x = -e; o.position.set(0, 0.35 + Math.sin(e) * k, -0.2 + Math.cos(e) * k); });
   }, (o) => { o.rotation.y = FACE + state.turn; });
   // ---- porch: a lighthouse lantern that ended up on dry land, or the opposite
   const py = ground(Q.x, Q.z);
@@ -66,7 +66,7 @@ export function observatory(b: Batch): Obs {
     b.add(lathe([[0, 0.56], [0.34, 0.56], [0.36, 0.62], [0.2, 0.7], [0.1, 0.8], [0.1, 0.94], [0.2, 1.0], [0.27, 1.06], [0.27, 1.14], [0.12, 1.18], [0, 1.18]], 24, { bevel: 0.01 }), 'brass.polished'); b.add(ring(0.3, 0.018, 28, 6), 'brass', { at: [0, 1.12, 0] });
     for (const s of [-1, 1]) lantern(b, { at: [s * 1.75, 0, 0.35], kind: 'post', h: 1.55, light: 0.9 });
   });
-  st.update = (dt, t, night) => { st.open = damp(st.open, smooth(0.30, 0.62, night), 0.9, dt); state.turn = 0.26 * Math.sin(t * 0.045) * (0.35 + 0.65 * st.open) + 0.1; state.aim = 0.5 + 0.5 * Math.sin(t * 0.07 + 1); const c = t % 6.7, w = Math.min(Math.abs(c - 0.5), Math.abs(c - 4.1), Math.abs(c - 4.45)); state.blink = clamp01(1 - w / 0.13); };
+  st.update = (dt, t, night) => { st.open = damp(st.open, 0.8 + 0.2 * smooth(0.30, 0.62, night), 0.9, dt); state.turn = 0.26 * Math.sin(t * 0.045) * (0.35 + 0.65 * st.open) + 0.1; state.aim = 0.5 + 0.5 * Math.sin(t * 0.07 + 1); const c = t % 6.7, w = Math.min(Math.abs(c - 0.5), Math.abs(c - 4.1), Math.abs(c - 4.45)); state.blink = clamp01(1 - w / 0.13); };
   return st;
 }
 
