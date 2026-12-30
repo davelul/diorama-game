@@ -12,7 +12,7 @@ import { releaseSlot, takeSlot } from './slot.mjs'; import { closeServer, openSe
 const { chromium } = createRequire('/')('playwright'), a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, what = a[0], pub = path.resolve(import.meta.dirname, '../public');
 const LEVELS = 'cove,mill,stave,aurora,garden,temple,oasis,raincity,forge,aquarium,clouds,workshop', some = a[1] && !a[1].startsWith('--') ? a[1].split(',') : null; if (!['pests', 'previews', 'nights'].includes(what)) { console.error('pests, previews or nights?'); process.exit(2); }
 const NIGHTS = ['meadow', 'pines', 'fells', 'dunes', 'cinders', 'attic'].filter((id) => fs.existsSync(path.resolve(import.meta.dirname, `../src/swarm/stages/${id}/art.ts`)));
-/** where the camera stands for the picture of each arena: cam=yaw,pitch,distance,x,y,z,field of view */ const VIEWS = { meadow: 'day=0.62&cam=28,24,62,0,3,0,30' };
+/** where the camera stands for the picture of each arena: cam=yaw,pitch,distance,x,y,z,field of view */ const VIEWS = { meadow: 'day=0.3&pos=3,31&cam=4,23,67,1,1,10,37', pines: 'day=0.46&pos=-6,-19&cam=-7,20,54,0,5.3,-24,35' }; /* pos = where the lantern bearer stands */
 await takeSlot(); const base = await openServer(), b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] }), done = [];
 const open = async (q, w, h) => { const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 }); p.setDefaultTimeout(300000); p.on('pageerror', (e) => console.log('error', e.message)); await p.goto(`${base}?shot=1&${q}`); await p.waitForFunction(() => !!window.__v); await p.evaluate(() => window.__v.ready); return p; };
 const write = (dir, id, uri) => { const f = path.join(pub, dir, id + '.webp'), d = Buffer.from(uri.split(',')[1], 'base64'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, d); done.push(f); console.log(id, (d.length / 1024).toFixed(1) + ' kB'); };
@@ -23,7 +23,7 @@ try {
   } else if (what === 'nights') for (const id of some ?? NIGHTS) {
     const p = await open(`swarm=${id}&hud=0&fake=none&foes=0&q=${opt('q', 'high')}&${opt('view', '') || VIEWS[id] || VIEWS.meadow}`.split('|')[0], 1200, 800); await p.addStyleTag({ content: '#ui{display:none!important}' });
     if (opt('try')) { const n = []; for (const v of opt('view', '').split('|')) { await p.evaluate((v) => { window.__v.set(v); return window.__v.step(1, 2); }, v); const f = `${opt('try')}-${id}-${n.length}.png`; await p.screenshot({ path: f }); n.push(f); console.log(f, v); } await p.close(); continue; }
-    await p.evaluate(() => window.__v.step(1, 2)); write('swarm', id, await p.evaluate(() => window.__v.engine.renderer.domElement.toDataURL('image/webp', 0.82))); await p.close();
+    await p.evaluate((v) => { window.__v.set(v); return window.__v.step(1, 2); }, (opt('view', '') || VIEWS[id] || VIEWS.meadow).split('|')[0]); write('swarm', id, await p.evaluate(() => window.__v.engine.renderer.domElement.toDataURL('image/webp', 0.82))); await p.close();
   } else for (const id of some ?? LEVELS.split(',')) {
     const p = await open(`lab=level&level=${id}&beauty=${opt('n', 0)}&q=${opt('q', 'high')}`, 1200, 800); await p.evaluate(() => window.__v.step(1, 2)); await p.addStyleTag({ content: '#ui{display:none!important}' });
     write('previews', id, await p.evaluate(() => window.__v.engine.renderer.domElement.toDataURL('image/webp', 0.84))); await p.close();
