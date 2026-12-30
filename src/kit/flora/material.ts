@@ -67,7 +67,7 @@ export function floraMaterial(engine: Engine, o: FloraLook = {}): FloraMat {
         ${a2c ? 'a = clamp((a - 0.5)/fw + 0.5, 0.0, 1.0); if (a < 0.02) discard; diffuseColor.a = a;' : 'if (a < 0.45) discard;'}
         hs = s.r; c = mix(c, c*c*vec3(0.75, 0.40, 0.45) + vec3(0.05, 0.02, 0.0), s.g); flT = vFk.z*uFl.w; }
       else if (kd > 0.5) hs = textureGrad(tSpray, vec3(fract(vFuv.xy), ly), fx, fy).r;
-      if (kd > 2.5) { N = normalize(N + uCelDir*(hs - 0.5)*(cut ? 1.1 : 0.62)); ao = mix(ao, celStep(0.62, ao + (hs - 0.5)*(cut ? 0.9 : 0.35), 0.03), 0.6); float d = dot(N, uCelDir) + (hs - 0.5)*(cut ? 1.5 : 0.30); c = mix(c, vFs.rgb, celStep(0.80, d, 0.02)*ao); c *= 1.0 + (hs - 0.5)*(cut ? 0.7 : 0.20); }
+      if (kd > 2.5) { N = normalize(N + uCelDir*(hs - 0.5)*(cut ? 1.1 : 0.70)); ao = mix(ao, celStep(0.62, ao + (hs - 0.5)*(cut ? 0.9 : 0.35), 0.03), 0.6); float d = dot(N, uCelDir) + (hs - 0.5)*(cut ? 1.5 : 0.30); c = mix(c, vFs.rgb, celStep(0.80, d, 0.02)*ao); c *= 1.0 + (hs - 0.5)*(cut ? 0.7 : 0.30); }
       else if (kd > 1.5) { N = normalize(N + uCelDir*(hs - 0.5)*0.35); c = flTone(c, hs); }
       else if (cut) { N = normalize(N + uCelDir*(hs - 0.5)*0.9); float d = dot(N, uCelDir); c = mix(c, vFs.a > 0.5 ? vFs.rgb : c*vec3(1.18, 1.11, 0.88), celStep(0.70, d, 0.02)); c *= 1.0 + (hs - 0.5)*1.1; }
       c = mix(c*vec3(0.42, 0.56, 0.80), c, ao);
