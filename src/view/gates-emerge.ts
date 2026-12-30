@@ -69,7 +69,7 @@ export function gatePatch(gate: string, eye = '0.0'): Patch {
   return {
     key: `gate:${gate}:${eye}`, uniforms: GATE_U as unknown as Record<string, THREE.IUniform>, vertexPars: VERT, fragPars: FRAG,
     vertexPos: /* glsl */`vGate = ${gate}; transformed = gateSqueeze(transformed, vGate);`,
-    fragOut: /* glsl */`float gl_ = max(gateLit(vWPos, vGate), ${eye}); outgoingLight = mix(gateDark(vGate), outgoingLight, gl_);`,
+    fragOut: /* glsl */`float gk = max(gateLit(vWPos, vGate), ${eye}); outgoingLight = mix(gateDark(vGate), outgoingLight, gk);`,
   };
 }
 /** the same as text, for shaders that are not patched */
