@@ -76,7 +76,7 @@ Options: `mask`, `on` (terrain layers it grows on; `[]` = ignore layers), `densi
 
 ## Plants — `plant(engine, name, spots, opts)`
 
-Options: `terrain`; colours `leaf leaf2 bark flower flower2` (two tones alternate between clumps); `snow` 0..1, `moss` 0..1, `wind` multiplier, `glow` against the sun; `lod` 0 hero · 1 normal · 2 forest (default: the finest that fits a triangle allowance per species, 48 k on High); `variants`, `seed`, `vary` (tint spread), `castShadow`. Heights in units at scale 1.
+Options: `terrain`; colours `leaf leaf2 bark flower flower2` (two tones alternate between clumps); `snow` 0..1, `moss` 0..1, `wind` multiplier, `glow` against the sun; `lod` 0 hero · 1 normal · 2 forest (default: the finest that fits a triangle allowance per species, 36 k on High); `variants`, `seed`, `vary` (tint spread), `castShadow`. Heights in units at scale 1.
 
 | group | names |
 |---|---|
@@ -120,6 +120,8 @@ Brush state: `tint ao trans rough flutter branch phase snow`. Shapes: `tube card
 Options: `tex` any terrain layer (`rock sandstone basalt coral ice`…), `tint`/`color`, `scale`, `top` layer lying on it (`moss snow sand grass`…) with `topAmount` 0..1, `wear` dry-brushed edges, `glow` in the cracks, `gem` colour for crystals and ice, `wild` random squash, `lod`, `seed`, `terrain`. A spot may carry `sx sy sz`.
 
 `cliffLine(engine, pts, { height, foot, low?, …rock options })` sets overlapping cliff units along a polyline; the open air is on the right-hand side of the direction of travel seen from above.
+
+`verge(engine, def, { stones, tufts, plants, stone, path, keep, terrain })` dresses every road edge in one line: stones in drifts plus tufts (`plants: ['dryTuft', 'fern']`). Stones stay under 0.35 u and lie outside the walking line.
 
 ## Placement
 
