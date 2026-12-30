@@ -5,7 +5,7 @@ import { Ambience } from './ambience';
 import type { Situation } from './arranger';
 import { Bank } from './bank';
 import { clamp, smooth01 } from './dsp/core';
-import { Effects, uiKeys } from './effects';
+import { Effects, keys, uiKeys } from './effects';
 import { Mix, NOMINAL, type Volumes } from './mix';
 import { Music, type SceneId } from './music';
 import { isBoss, isNight, scoreFor, type BossId } from './scores';
@@ -44,7 +44,7 @@ export class AudioEngine {
   /** Optional: call when a level starts loading, and its instruments are ready by the time the curtain goes up. */
   prepare(id: SceneId): void { this.foresee(id); }
   /** Before the first gesture: no sound allowed yet, but the instruments can be built already. */
-  private foresee(id: SceneId): void { if (typeof Worker === 'undefined' || typeof navigator === 'undefined' || (navigator.webdriver && !this.mix)) return; const b = (this.bank ??= this.newBank()); void b.plan(scoreFor(id).id).then((p) => { b.want(p.first, 2); b.want(uiKeys(), 3); b.want(p.calm, 4); }); }
+  private foresee(id: SceneId): void { if (typeof Worker === 'undefined' || typeof navigator === 'undefined' || (navigator.webdriver && !this.mix)) return; const b = (this.bank ??= this.newBank()); void b.plan(scoreFor(id).id).then((p) => { b.want(p.first, 2); b.want(uiKeys(), 3); b.want(p.calm, 4); if (isNight(id)) b.want(Night.needs(id.slice(6) as StageId).slice(0, 45).flatMap(keys), 5); }); }
   /** What the camera looks at, how far away it is, and its heading in degrees. */
   setListener(x: number, z: number, dist: number, yaw = 0): void { const L = this.fx?.listener; if (L) { L.x = x; L.z = z; L.dist = dist; L.yaw = yaw; } }
   /** hover, press, stamp, dial, open, close, deny, coin, type, tie, switch, tick, star (n = 0..2), page, card, lock, pin */
