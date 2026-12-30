@@ -40,13 +40,13 @@ export function puddle(x: number, z: number): number {
   return -0.06 + 0.085 * smooth(0.6, 0.78, n + gutter + wheel) * smooth(0.06, 0.02, slope) * smooth(1.35, 1.8, rd) * (onBridge(x, z, 0.8) ? 0 : 1);
 }
 
-let LITE = false;
+let LITE: Geo | null = null;
 /** one domed stone from four corners (any convex quad), sharing 8 vertices */
-function sett(g: Geo, c: P2[], top: number, col: V3, dome = 0.24, inset = INSET, drop = 0.09): void { // the far side is only ever a shadow in a joint: left out; the light version keeps the crowns alone
+function sett(g: Geo, c: P2[], top: number, col: V3, dome = 0.24, inset = INSET, drop = 0.09): void { // the far side is only ever a shadow in a joint: left out; on low quality the yards (never the road) keep little but their crowns
   const mx = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4, mz = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4; const a = g.verts;
   let ar = 0; for (let k = 0; k < 4; k++) { const p = c[k], q = c[(k + 1) % 4]; ar += p[0] * q[1] - q[0] * p[1]; } if (ar > 0) c = [c[3], c[2], c[1], c[0]];
   for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) { let x = c[k][0], z = c[k][1]; const dx = x - mx, dz = z - mz, l = Math.hypot(dx, dz) || 1; if (r === 0) { const e = Math.min(0.4, inset * 1.4 / l); x -= dx * e; z -= dz * e; } const y = topY(x, z) + top - (r ? drop : 0); const n = r ? 1.5 : dome, ny = r ? 0.5 : 1, q = 1 / Math.hypot(n, ny); g.v(x, y, z, (dx / l) * n * q, ny * q, (dz / l) * n * q, x, z, y, (dx / l) * n * q, (dz / l) * n * q, ny * q, 2); g.c!.push(col[0], col[1], col[2]); }
-  g.quad(a, a + 1, a + 2, a + 3); for (let k = 0; k < 4; k++) { const b = (k + 1) % 4, across = Math.abs(c[k][0] - c[b][0]) > Math.abs(c[k][1] - c[b][1]), near = c[k][1] + c[b][1] > 2 * mz; if (LITE ? !across || !near : across && !near) continue; g.quad(a + k, a + 4 + k, a + 4 + b, a + b); }
+  g.quad(a, a + 1, a + 2, a + 3); for (let k = 0; k < 4; k++) { const b = (k + 1) % 4, across = Math.abs(c[k][0] - c[b][0]) > Math.abs(c[k][1] - c[b][1]), near = c[k][1] + c[b][1] > 2 * mz; if (LITE === g ? !across || !near : across && !near) continue; g.quad(a + k, a + 4 + k, a + 4 + b, a + b); }
 }
 const lin = (r: number, g: number, b: number): V3 => [r, g, b];
 // stone families, as multipliers on the granite surface
@@ -58,7 +58,7 @@ const BAND = [lin(0.66, 0.7, 0.82), lin(0.74, 0.77, 0.86)];
 export interface Paving { streets: Geo; stones: Geo; kerbs: Geo; /** what shows in the joints */ bed: Geo; /** where water stands over the stones */ pools: Geo; rails: Geo; count: number }
 /** builds all ground geometry in world space */
 export function pave(lite = false): Paving {
-  LITE = lite; const R = new Rng('paviour'), g = new Geo(), st = new Geo(); g.c = []; st.c = []; const kerbs = new Geo(); kerbs.c = []; let count = 0;
+  const R = new Rng('paviour'), g = new Geo(), st = new Geo(); g.c = []; st.c = []; LITE = lite ? g : null; const kerbs = new Geo(); kerbs.c = []; let count = 0;
   const tone = (fam: V3[], x: number, z: number): V3 => { const quiet = fam === STREET, c = R.pick(fam), big = fbm2(x * 0.09, z * 0.09, 2), k = (quiet ? 0.965 + 0.07 * R.next() : 0.92 + 0.16 * R.next()) * (1 + (quiet ? 0.06 : 0.3) * big), warm = quiet ? 0 : 0.07 * fbm2(x * 0.07 + 9, z * 0.07, 2); return [c[0] * k * (1 + warm), c[1] * k, c[2] * k * (1 - warm)]; };
   const wob = (x: number, z: number): P2 => [x + (noise2(x * 3.1, z * 3.3) - 0.5) * 0.05, z + (noise2(x * 2.9 + 7, z * 3.5) - 0.5) * 0.05];
   const put = (c: P2[], fam: V3[], o: { top?: number; dome?: number; inset?: number; to?: Geo } = {}): void => { const x = (c[0][0] + c[2][0]) / 2, z = (c[0][1] + c[2][1]) / 2; if (!inSlab(x, z, 0.03)) return; for (const p of c) { p[0] = clamp(p[0], -HX, HX); p[1] = clamp(p[1], -HZ, HZ); } sett(o.to ?? (fam === STREET ? st : g), c, (o.top ?? 0) + (R.next() - 0.5) * 0.022, tone(fam, x, z), o.dome, o.inset); count++; };
