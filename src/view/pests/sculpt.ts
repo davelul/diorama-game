@@ -287,14 +287,14 @@ export class Sculpt {
   build(): THREE.BufferGeometry { return pack(this.pos, this.nrm, this.col, this.surf, this.bone, this.uv, this.idx); }
 
   /** Fur: `layers` shells grown from this surface. len(p) in units; aSurf becomes (height 0..1, length/lenMax, curl, density). */
-  shells(layers: number, lenMax: number, len: (p: Pt, n: V3) => number, o: { curl?: number; density?: number; v0?: number } = {}): THREE.BufferGeometry {
+  shells(layers: number, lenMax: number, len: (p: Pt, n: V3) => number, o: { curl?: number; density?: number | ((p: Pt) => number); v0?: number } = {}): THREE.BufferGeometry {
     const L = layers, pos: number[] = [], nrm: number[] = [], col: number[] = [], surf: number[] = [], bone: number[] = [], uv: number[] = [], idx: number[] = []; const v0 = o.v0 ?? 0;
-    const keep = new Int32Array(this.count).fill(-1); let n = 0; const ln: number[] = [];
-    for (let i = v0; i < this.count; i++) { const l = len({ x: this.pos[i * 3], y: this.pos[i * 3 + 1], z: this.pos[i * 3 + 2], u: this.uv[i * 2], v: this.uv[i * 2 + 1] }, [this.nrm[i * 3], this.nrm[i * 3 + 1], this.nrm[i * 3 + 2]]); if (l > 0) { keep[i] = n++; ln.push(l); } }
+    const keep = new Int32Array(this.count).fill(-1); let n = 0; const ln: number[] = [], dn: number[] = []; const dens = typeof o.density === 'function' ? o.density : ((k) => () => k)(o.density ?? 0.5);
+    for (let i = v0; i < this.count; i++) { const q: Pt = { x: this.pos[i * 3], y: this.pos[i * 3 + 1], z: this.pos[i * 3 + 2], u: this.uv[i * 2], v: this.uv[i * 2 + 1] }, l = len(q, [this.nrm[i * 3], this.nrm[i * 3 + 1], this.nrm[i * 3 + 2]]); if (l > 0) { keep[i] = n++; ln.push(l); dn.push(dens(q)); } }
     const tri: number[] = []; for (let t = 0; t < this.idx.length; t += 3) { const a = keep[this.idx[t]], b = keep[this.idx[t + 1]], c = keep[this.idx[t + 2]]; if (a >= 0 && b >= 0 && c >= 0) tri.push(a, b, c); }
     for (let k = 0; k < L; k++) {
       const h = (k + 0.6) / L;
-      for (let i = v0; i < this.count; i++) { const q = keep[i]; if (q < 0) continue; for (let c = 0; c < 3; c++) { pos.push(this.pos[i * 3 + c]); nrm.push(this.nrm[i * 3 + c]); } for (let c = 0; c < 4; c++) { col.push(this.col[i * 4 + c]); bone.push(this.bone[i * 4 + c]); } uv.push(this.uv[i * 2], this.uv[i * 2 + 1]); surf.push(h, clamp01(ln[q] / lenMax), o.curl ?? 0.2, o.density ?? 0.5); }
+      for (let i = v0; i < this.count; i++) { const q = keep[i]; if (q < 0) continue; for (let c = 0; c < 3; c++) { pos.push(this.pos[i * 3 + c]); nrm.push(this.nrm[i * 3 + c]); } for (let c = 0; c < 4; c++) { col.push(this.col[i * 4 + c]); bone.push(this.bone[i * 4 + c]); } uv.push(this.uv[i * 2], this.uv[i * 2 + 1]); surf.push(h, clamp01(ln[q] / lenMax), o.curl ?? 0.2, dn[q]); }
       for (const t of tri) idx.push(t + k * n);
     }
     return pack(pos, nrm, col, surf, bone, uv, idx);

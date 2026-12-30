@@ -32,4 +32,5 @@ export interface PestModel {
   /** death particles */ dust: string; dust2: string;
   /** half length, for slope sampling */ half: number;
   flying?: boolean;
+  /** long bodies: x,y,z,yaw per piece in world space, for contact shadows and dust */ blobs?(v: PestView): Float32Array | null;
 }

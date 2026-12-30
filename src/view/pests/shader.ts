@@ -116,7 +116,7 @@ const BODY_COLOR = /* glsl */`
     b *= mix(1.0, 0.80 + 0.40 * r, fine); b = mix(b, phue(b, (r - 0.5) * 0.7), fine); peGu += fine * vec2(-cx * 0.006 * G.x, (0.010 - 0.02 * lip) * G.y); b *= 1.0 - 0.40 * lip * fine; peRo += (r - 0.5) * 0.12; peCC_ = 0.35; }
   else if (pat == ${5}) { peRo = 0.06; peCC_ = 1.0; peCCR_ = 0.03; vec3 nv = normalize(vNormal); peEm += vec3(1.0, 0.95, 0.86) * (smoothstep(0.945, 0.965, dot(nv, normalize(vec3(-0.42, 0.62, 0.66)))) * 0.85 + smoothstep(0.55, 1.0, dot(nv, normalize(vec3(0.5, -0.6, 0.6)))) * 0.08); }
   else if (pat == ${6}) { /* soft skin with fine wrinkles, light seeps in */
-    float w = uv.y * 160.0 + n1 * 5.0; peGu.y += cos(w) * 0.0022 * 160.0 * fine; peGq += n23.xyz * 23.0 * 0.003 * fine; b *= 0.90 + 0.2 * n1; peTr = 0.5; peCC_ = 0.25; peCCR_ = 0.35; }
+    float w = uv.y * 160.0 + n1 * 5.0; peGu.y += cos(w) * 0.0022 * 160.0 * fine * step(peFz, 0.02); peGq += n23.xyz * 23.0 * 0.003 * fine; b *= 0.90 + 0.2 * n1; peTr = 0.5; peCC_ = 0.25; peCCR_ = 0.35; }
   else if (pat == ${7}) { /* fruiting body: lit from within */
     float s = pvn(q * 30.0); b *= 0.8 + 0.4 * s; peEm += b * (0.35 + 2.4 * uNight) * (0.75 + 0.25 * sin(vS3.x * 1.8 + q.x * 6.0 + q.z * 4.0)) * (0.6 + vS2.w); peTr = 0.6; peCC_ = 0.7; peCCR_ = 0.15; }
   else if (pat == ${8}) { vec4 c4 = pvnd(q * 34.0); b *= 0.55 + 0.9 * c4.w; peGq += c4.xyz * 34.0 * 0.018 * mid + n23.xyz * 23.0 * 0.012; peRo = 1.0; }
@@ -194,7 +194,7 @@ const wingPatch = (tex: THREE.IUniform): Patch => ({
   key: 'pest-wing-1', uniforms: { tBones: tex }, vertexPars: VPARS, vertexNormal: VNORMAL, vertexPos: VPOS, fragPars: FPARS, fragColor: WING_COLOR,
   fragRough: /* glsl */`roughnessFactor = clamp(peRo, 0.04, 1.0); metalnessFactor = clamp(peMe, 0.0, 1.0);`,
   fragNormal: /* glsl */`normal = pbump(normal, -vViewPosition, peGq, peGu); float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); peRim = 1.0 - ndv;
-    if (peFz > 0.5) { vec3 film = 0.5 + 0.5 * cos(6.2832 * (peRim * 1.6 + vPuv.x * 1.2 + vPuv.y * 0.7 + vec3(0.0, 0.33, 0.67))); peEm += film * uSkyMid * 0.22 * (0.25 + peRim); diffuseColor.a = min(1.0, diffuseColor.a + 0.30 * peRim); }`,
+    if (peFz > 0.5) { vec3 film = 0.5 + 0.5 * cos(6.2832 * (peRim * 1.6 + vPuv.x * 1.2 + vPuv.y * 0.7 + vec3(0.0, 0.33, 0.67))); peEm += mix(vec3(dot(film, vec3(0.33))), film, 0.55) * uSkyMid * 0.15 * (0.2 + peRim); diffuseColor.a = min(1.0, diffuseColor.a + 0.30 * peRim); }`,
   fragEmissive: /* glsl */`totalEmissiveRadiance += peEm + pestRim(diffuseColor.rgb, 1.0 - peRim);`,
   fragLight: /* glsl */`
     float back = clamp(dot(-inverseTransformDirection(normal, viewMatrix), uSunDir), 0.0, 1.0); reflectedLight.directDiffuse += diffuseColor.rgb * uSunColor * (0.35 + 0.65 * gSun) * (back * 0.30 + 0.02) * peTr;
@@ -208,10 +208,10 @@ const wingPatch = (tex: THREE.IUniform): Patch => ({
 export const FUR = { hair: 0, lint: 1, mould: 2, skull: 3 } as const;
 const FUR_COLOR = /* glsl */`
   vec3 b = vCol.rgb * vCol.rgb; peAO = vCol.a; peRo = 0.85; peMe = 0.0; peIr = 0.0; peFz = 1.0; peGq = vec3(0.0); peGu = vec2(0.0); peEm = vec3(0.0); peRim = 0.0; pestDissolve();
-  int pat = int(vPat + 0.5); float h = vSurf.x; vec3 q = vRest; float fr = mix(16.0, 120.0, vSurf.w); float fw = length(fwidth(q)) * fr; float far = smoothstep(0.45, 1.3, fw);
+  int pat = int(vPat + 0.5); float h = vSurf.x; vec3 q = vRest; float fr = mix(16.0, 120.0, floor(vSurf.w * 8.0 + 0.5) / 8.0); float fw = length(fwidth(q)) * fr; float far = smoothstep(0.45, 1.3, fw);
   /* tufts: neighbouring hairs agree on a length, so the coat reads as fluff and not as a brush */
   float tuft = pvn(q * (pat == ${FUR.lint} ? 6.5 : 8.0) + 3.0); float H = h / mix(pat == ${FUR.mould} ? 0.80 : 0.58, 1.0, tuft); vec3 p = q * fr; if (pat == ${FUR.lint}) p += sin(q.yzx * 17.0 + h * vec3(5.0, 6.5, 4.0)) * 1.7 * h; else p += (tuft - 0.5) * h * 1.2;
-  float n = pvn(p), n2 = pvn(p * 0.37 + 4.0); float s = n * 0.72 + n2 * 0.28; float cut = mix(pat == ${FUR.mould} ? 0.36 : 0.30, 0.76, H); float a = smoothstep(cut - 0.05, cut + 0.05, s); a = mix(a, 1.0 - smoothstep(0.62, 1.02, H + (n2 - 0.5) * 0.35), far);
+  float n = pvn(p), n2 = pvn(p * 0.37 + 4.0); float s = n * 0.72 + n2 * 0.28; float cut = mix(pat == ${FUR.mould} ? 0.36 : 0.30, 0.76, H); float gz = 1.0 - abs(dot(normalize(vViewPosition), normalize(vNormal))); cut -= 0.22 * gz * gz * (1.0 - H * 0.6); float a = smoothstep(cut - 0.05, cut + 0.05, s); a = mix(a, 1.0 - smoothstep(0.62, 1.02, H + (n2 - 0.5) * 0.35), far);
   if (pat == ${FUR.lint}) { float t = pvn(q * 3.3 + 2.0), t2 = pvn(p * vec3(0.22, 0.10, 0.22) + 21.0); b = mix(b, b * vec3(0.80, 0.86, 1.12), smoothstep(0.35, 0.7, t)); b = mix(b, vec3(0.40, 0.07, 0.08), smoothstep(0.80, 0.84, t2) * 0.8); b = mix(b, vec3(0.05, 0.16, 0.30), smoothstep(0.20, 0.16, t2) * 0.7); }
   b *= 0.72 + 0.55 * s;
   if (pat == ${FUR.skull}) { /* the death's head, painted in the hawkmoth's own fur */

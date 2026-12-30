@@ -1,5 +1,6 @@
 /** Pests: turns GameState.enemies into posed specimens. Sculpts live in ./pests/models, shading in ./pests/shader. */
 import { clamp, clamp01, damp, lerp, lerpAngle, wrapAngle } from '@/core/math';
+import { Path } from '@/sim/path';
 import { EF, TICK, type Enemy, type EnemyId, type SimEvent } from '@/sim/types';
 import { Crowd } from './pests/crowd';
 import { Overlay } from './pests/overlay';
@@ -20,6 +21,7 @@ export function createEnemies(ctx: ViewCtx): ViewSystem {
   for (const t of want) crowd.ensure(pestModel(t));
 
   const views = new Map<number, PestView>(), pool: PestView[] = []; let frame = 0, last = ctx.now;
+  const roads = (ctx.def.paths ?? []).map((p, i) => new Path(p.pts, p.width, i));
   const env: PoseEnv = { ground: ctx.y, time: 0 };
   const make = (id: number, type: EnemyId): PestView => { const v = pool.pop() ?? new PestView(); Object.assign(v, FRESH); v.id = id; v.type = type; v.model = pestModel(type); v.seed = seedOf(id); v.mem = null; v.fresh = true; v.clock = v.seed * 40; views.set(id, v); return v; };
 
@@ -27,6 +29,7 @@ export function createEnemies(ctx: ViewCtx): ViewSystem {
     const a = c.alpha, f = e.flags, m = v.model, k = v.fresh ? 1e3 : 1; const x = e.px + (e.x - e.px) * a, z = e.pz + (e.z - e.pz) * a;
     v.age = Math.max(0, c.now - e.bornT); v.scale = e.scale; v.hp = e.hp / Math.max(1, e.maxHp);
     v.speed = e.speed; const moved = Math.hypot(e.x - e.px, e.z - e.pz) / TICK; v.run = damp(v.run, clamp01(moved / 1.2), 9 * k, dt); v.walk = e.walk - e.speed * TICK * (1 - a);
+    v.s = e.s - e.speed * TICK * (1 - a); v.lane = e.lane; v.road = roads[e.path] ?? null;
     const yaw = lerpAngle(e.pdir, e.dir, a); const ny = v.fresh ? yaw : lerpAngle(v.yaw, yaw, 1 - Math.exp(-14 * dt)); v.turn = dt > 1e-4 ? damp(v.turn, clamp(wrapAngle(ny - v.yaw) / dt, -6, 6), 8, dt) : v.turn; v.yaw = ny;
     const bend = (t: number, r = 9): number => 1 - Math.exp(-(t > 0.5 ? r * 1.6 : r) * k * dt); const on = (bit: number): number => (f & bit ? 1 : 0);
     v.frost += (on(EF.FROZEN) - v.frost) * bend(on(EF.FROZEN), 9); v.slow += (on(EF.SLOWED) - v.slow) * bend(1); v.burn += (on(EF.BURNING) - v.burn) * bend(1, 5); v.poison += (on(EF.POISONED) - v.poison) * bend(1, 5);
@@ -55,7 +58,7 @@ export function createEnemies(ctx: ViewCtx): ViewSystem {
     if (m.flying) { const T = 0.55, k = clamp01(v.death / T); const g = c.y(v.x, v.z); v.y = g + v.alt * (1 - k * k) + 0.12; if (t0 < T && v.death >= T) { c.vfx.burst({ x: v.x, y: g + 0.1, z: v.z, count: 6, color: m.dust, kind: 'dust', speed: 1.6, size: 0.4, life: 0.6 }); } }
     const s = v.scale, cut = D * 0.60; v.dissolve = clamp01((v.death - cut) / (D - cut)) ** 1.3;
     if (v.stage === 0) { v.stage = 1; c.vfx.burst({ x: v.x, y: v.y + 0.4 * s, z: v.z, count: 5, color: m.dust, color2: m.dust2, kind: 'lint', speed: 1.8, up: 1.6, size: 0.12, life: 0.9, gravity: 3 }); }
-    if (v.stage === 1 && v.death > cut) { v.stage = 2; const big = BOSS.has(v.type), r = m.half * s; for (let i = 0; i < (big ? 6 : 1); i++) { const o = big ? (i / 5 - 0.5) * 1.6 * r : 0, x = v.x + Math.sin(v.yaw) * o, z = v.z + Math.cos(v.yaw) * o; c.vfx.burst({ x, y: v.y + 0.25 * s, z, count: big ? 16 : 9, color: m.dust, color2: m.dust2, kind: 'dust', speed: 1.4 + r * 0.5, up: 1.1, size: 0.35 + r * 0.18, life: 0.9, spread: r * 0.6 }); c.vfx.burst({ x, y: v.y + 0.3 * s, z, count: big ? 14 : 5, color: m.dust, color2: m.dust2, kind: 'lint', speed: 2.2, up: 2.2, size: 0.10, life: 1.3, gravity: 2.4, spread: r * 0.5 }); } }
+    if (v.stage === 1 && v.death > cut) { v.stage = 2; const big = BOSS.has(v.type), r = m.half * s; const bl = m.blobs?.(v); for (let i = 0; i < (big ? 6 : 1); i++) { const o = big ? (i / 5 - 0.5) * 1.6 * r : 0, q = Math.floor((i / 5) * ((bl?.length ?? 4) / 4 - 1)) * 4, x = bl ? bl[q] : v.x + Math.sin(v.yaw) * o, z = bl ? bl[q + 2] : v.z + Math.cos(v.yaw) * o; c.vfx.burst({ x, y: v.y + 0.25 * s, z, count: big ? 16 : 9, color: m.dust, color2: m.dust2, kind: 'dust', speed: 1.4 + r * 0.5, up: 1.1, size: 0.35 + r * 0.18, life: 0.9, spread: r * 0.6 }); c.vfx.burst({ x, y: v.y + 0.3 * s, z, count: big ? 14 : 5, color: m.dust, color2: m.dust2, kind: 'lint', speed: 2.2, up: 2.2, size: 0.10, life: 1.3, gravity: 2.4, spread: r * 0.5 }); } }
     return v.death < D;
   }
   /** Reached the Lamp or removed without a kill: shrink quietly. */
@@ -85,6 +88,7 @@ export function createEnemies(ctx: ViewCtx): ViewSystem {
   };
   function shade(v: PestView): void {
     const m = v.model, s = v.scale; let a = 0.62 * (1 - v.dissolve) * (1 - v.burrow) * clamp01(v.age * 3), rx = m.foot[0] * 1.35 * s, rz = m.foot[1] * 1.3 * s, y = v.y; if (m.flying) { y = env.ground(v.x, v.z); const h = Math.max(0, v.y - y); a *= 0.55 / (1 + h * 0.18); rx *= 1 + h * 0.10; rz *= 1 + h * 0.10; }
+    const bl = m.blobs?.(v); if (bl) { if (a > 0.02) for (let i = 0; i < bl.length; i += 8) contact.add(bl[i], bl[i + 1], bl[i + 2], bl[i + 3], rx, rz, 0, a * 0.8); return; }
     if (a > 0.02) contact.add(v.x, y, v.z, v.yaw, rx, rz, m.flying ? 0 : Math.tan(v.pitch), a);
   }
 }
