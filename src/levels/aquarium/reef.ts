@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { ArtContext } from '../types';
 import { patchMaterial, type Patch } from '@/render/patch';
 import { along, scatter, type Terrain } from '@/kit/terrain';
-import { definePlants, plant, type PlantOpts } from '@/kit/flora';
+import { PLANTS, definePlants, plant, type PlantOpts } from '@/kit/flora';
 import { limb } from '@/kit/trees';
 import { Batch, ball, sheet, tube } from '@/kit';
 import { rocks } from '@/kit/rocks';
@@ -73,9 +73,9 @@ export function buildReef(ctx: ArtContext, land: Terrain): { group: THREE.Group;
   const f = land.field, clearOfGate = (x: number, z: number, r: number): boolean => MOUTHS.every((g) => { const dx = x - g.x, dz = z - g.z, d = dx * g.tx + dz * g.tz, l = Math.abs(dx * g.tz - dz * g.tx); return d < -5.6 || d > 5 || l > 3.6 + r; }) && Math.hypot(x - P.cowl.x, z - P.cowl.z) > 2.2 + r && Math.hypot(x - P.arch.x, z - P.arch.z) > 3.4 + r;
   const room = (x: number, z: number, r: number): boolean => LET.every(([ax, az, s]) => Math.hypot(ax - x, az - z) > s * 0.36 + r) && f.road(x, z) > r && f.plot(x, z) > r && Math.abs(x) < 29.3 - r * 0.5 && Math.abs(z) < 25.3 - r * 0.5 && clearOfGate(x, z, r * 0.6);
   const beds = new Map<K, Spots>(), spot = (x: number, z: number, scale: number, y = height(x, z)): Spots[number] => { const e = 0.15, nx = -(height(x + e, z) - height(x - e, z)) / (2 * e), nz = -(height(x, z + e) - height(x, z - e)) / (2 * e), l = Math.hypot(nx, 1, nz); return { x, y, z, rot: R.range(0, TAU), scale, nx: nx / l, ny: 1 / l, nz: nz / l, r: R.next() }; };
-  // nothing grows in front of a building site, seen from the player: the taller it is the further off it stays
-  const veils = (k: K, s: Spots[number]): boolean => { const h = s.scale * (/^(tube|vase|stag|fan)/.test(k) ? 0.85 : 0.5), w = 1.1 + KINDS[k].r * s.scale * 0.5; return plots.some((p) => p.kind !== 'path' && Math.abs(p.x - s.x) < w && s.z > p.z && s.z < p.z + 1.15 + h * 0.9); };
-  const put = (k: K, s: Spots[number]): void => { if (veils(k, s)) return; let b = beds.get(k); if (!b) beds.set(k, (b = [])); b.push(s); };
+  // nothing hides a building site from the player, who looks down from +z: whatever stands in front of one grows smaller until its picture is clear of the rim, or not at all
+  const veils = (k: K, s: Spots[number], q: number): boolean => { const up = PLANTS[KINDS[k].name].h * q, wide = KINDS[k].r * q; return plots.some((p) => { if (p.kind === 'path' || s.z < p.z - 0.3) return false; const dz = s.z - p.z; return Math.hypot(p.x - s.x, dz - Math.min(Math.max(dz, 0), up * 0.95)) < 1.25 + wide * 0.85; }); };
+  const put = (k: K, s: Spots[number]): void => { for (let i = 0; i < 6; i++) { const q = s.scale * (1 - i * 0.1); if (veils(k, s, q)) continue; let b = beds.get(k); if (!b) beds.set(k, (b = [])); b.push(q === s.scale ? s : { ...s, scale: q }); return; } };
 
   // ---- reef heads: a few big round rocks, one tall thing off centre, its shoulders, and a low skirt on the side toward the light
   const big: Spots = [];

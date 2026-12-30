@@ -11,20 +11,30 @@ import { mixV, type V3 } from '@/kit/flora/sculpt';
 import { along, scatter, type Spot, type Terrain } from '@/kit/terrain';
 import { lerp, smooth } from '@/core/math';
 import { Batch, tube } from './kit';
-import { DECKS, ISLETS, PINES, ground, height, pondSd, shore } from './land';
+import { DECKS, ISLETS, PINES, ground, height, plots, pondSd, shore } from './land';
 import type { Isles, Loop } from './isles';
 
 /** which of PINES (land.ts) are cherry trees: one to an island, never two together */
 const CHERRIES = [1, 5, 8, 10];
 const pick = <T>(l: number, a: [T, T, T]): T => a[l]; const WIND = 70 * Math.PI / 180, YAW = Math.atan2(-Math.cos(WIND), Math.sin(WIND));
 /** Leans and streams toward local +X: trunk bowed, crown combed flat, one dead branch on the weather side */
+/** the five cushions of a wind-bent pine: where on the trunk (0..10), offset from it, size */
+const CUSHIONS: [number, number, number, number, number][] = [[5.6, 1.5, -0.05, 0.75, 0.74], [6.8, 1.9, 0.22, -0.55, 0.86], [8.2, 0.7, 0.34, 0.55, 0.84], [9.2, 1.7, 0.46, 0.1, 0.92], [10, 0.6, 0.62, -0.2, 0.74]];
+/** How much of the building sites a pine's crown hides from the player, who looks down from +z. */
+export function hides(x: number, z: number, yaw: number, k: number): number {
+  let sum = 0; const y = ground(x, z), c = Math.cos(yaw), s = Math.sin(yaw);
+  for (const [f, dx, dy, dz, size] of CUSHIONS) { const t = f / 10, lx = (1.8 * Math.pow(t, 1.9) + dx + size * 0.35) * k, ly = (4.05 * (t - 0.1 * t * t * t) + dy) * k, lz = dz * k; for (const p of plots) { const h = y + ly - ground(p.x, p.z); if (h > 0) for (const q of [0.9, 1.2]) sum += Math.max(0, 1.5 + size * k * 1.65 - Math.hypot(x + lx * c + lz * s - p.x, z - lx * s + lz * c - h * q - p.z)); } } /* two slants: near the middle of the picture and toward its top */
+  return sum;
+}
+/** The wind bends them all one way; one that would hang before a building site has turned a little further. */
+export const bent = (x: number, z: number, yaw: number, k: number): number => { let best = yaw, cost = 1e9; for (let i = 0; i <= 12; i++) { const o = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.25, q = hides(x, z, yaw + o, k) + Math.abs(o) * 0.4; if (q < cost) { cost = q; best = yaw + o; } } return best; };
 function windPine(b: Brush): void {
   const { s, r, lod } = b, H = 4.7 * r.range(0.93, 1.07), L = r.range(1.5, 2.1); s.swayTop = H; s.swayAmt = 0.13; const lo = b.col('bark', '#b39c8c'), hi: V3 = [0.62, 0.31, 0.14]; s.use({ bark: 'barkPine', size: 0.8 }); s.rough = 0.9; s.tint = lo;
   const T: V3[] = []; const kz = r.range(-0.25, 0.25); for (let i = 0; i <= 10; i++) { const t = i / 10; T.push([L * Math.pow(t, 1.9) - 0.32 * Math.sin(t * Math.PI) * (1 - t * 0.4), -0.15 + (H * 0.86 + 0.15) * (t - 0.10 * t * t * t), kz * Math.sin(t * 4.2) ]); }
   s.tube(T, (t) => lerp(0.21, 0.055, Math.pow(t, 0.9)) + 0.15 * Math.exp(-t * 11), { sides: pick(lod, [12, 9, 7]), lump: 0.09, rng: r, lobes: 5, lobeAmt: (t) => 0.35 * Math.exp(-t * 8), tintFn: (t) => mixV(lo, hi, smooth(0.22, 0.7, t)), aoFn: (t) => lerp(0.62, 1, smooth(0, 0.1, t)) * lerp(1, 0.65, smooth(0.7, 1, t)) });
   // five flat cushions, each one brush load, stepping downwind
-  const puffs: { c: V3; r: V3; flat: number; lump: number }[] = [], P: [number, number, number, number, number][] = [[5.6, 1.5, -0.05, 0.75, 0.74], [6.8, 1.9, 0.22, -0.55, 0.86], [8.2, 0.7, 0.34, 0.55, 0.84], [9.2, 1.7, 0.46, 0.1, 0.92], [10, 0.6, 0.62, -0.2, 0.74]];
-  for (const [f, dx, dy, dz, k] of P) { const i = Math.min(9, Math.floor(f)), p = mixV(T[i], T[i + 1], Math.min(1, f - i)), j = r.range(0.9, 1.12); const c: V3 = [p[0] + dx * j, p[1] + dy + 0.12, p[2] + dz * j]; s.use({ bark: 'barkPine', size: 0.8 }); s.tint = hi; s.phase = f; s.branch = 0.03; s.tube(limb(r, p, [c[0], c[1] - 0.1, c[2]], 5, 0.10, -0.05), (u) => lerp(0.085, 0.035, u), { sides: pick(lod, [7, 5, 4]), aoFn: () => 0.8, branchFn: (u) => u }); puffs.push({ c, r: [k * 1.42, k * 0.46, k * 1.0], flat: 0.35, lump: 0.14 }, { c: [c[0] + k * 1.05, c[1] - 0.06, c[2] + r.range(-0.2, 0.2)], r: [k * 0.85, k * 0.32, k * 0.64], flat: 0.35, lump: 0.14 }); }
+  const puffs: { c: V3; r: V3; flat: number; lump: number }[] = [];
+  for (const [f, dx, dy, dz, k] of CUSHIONS) { const i = Math.min(9, Math.floor(f)), p = mixV(T[i], T[i + 1], Math.min(1, f - i)), j = r.range(0.9, 1.12); const c: V3 = [p[0] + dx * j, p[1] + dy + 0.12, p[2] + dz * j]; s.use({ bark: 'barkPine', size: 0.8 }); s.tint = hi; s.phase = f; s.branch = 0.03; s.tube(limb(r, p, [c[0], c[1] - 0.1, c[2]], 5, 0.10, -0.05), (u) => lerp(0.085, 0.035, u), { sides: pick(lod, [7, 5, 4]), aoFn: () => 0.8, branchFn: (u) => u }); puffs.push({ c, r: [k * 1.42, k * 0.46, k * 1.0], flat: 0.35, lump: 0.14 }, { c: [c[0] + k * 1.05, c[1] - 0.06, c[2] + r.range(-0.2, 0.2)], r: [k * 0.85, k * 0.32, k * 0.64], flat: 0.35, lump: 0.14 }); }
   s.branch = 0.01; s.crown(r, puffs, { spray: 'pine', mass: 'mNeedle', size: pick(lod, [0.46, 0.56, 0.78]), cells: pick(lod, [4, 3, 2]), dense: pick(lod, [0.8, 0.65, 0.5]), whole: 0.2, hang: 0.1, leaf: b.col('leaf', '#3f9e74'), sun: b.col('leaf2', '#a6dc84'), trans: 0.4, flutter: 0.02, hub: [L * 0.8, H * 0.66, 0], sway: 0.05 });
 }
 /** thrift: a cushion with pink pinheads */
@@ -46,7 +56,7 @@ const turf = (margin: number) => (x: number, z: number): number => (shore(x, z) 
 export interface Green { group: THREE.Group; dispose(): void }
 export function planting(engine: Engine, def: LevelDef, rng: Rng, T: Terrain): Green {
   const group = new THREE.Group(); group.name = 'green'; const off: (() => void)[] = []; const q = engine.quality.name, low = q === 'low'; const add = (g: THREE.Group & { dispose?: () => void }): void => { group.add(g); if (g.dispose) off.push(() => g.dispose!()); };
-  const r = rng.fork('pines'); const cherry = (i: number): boolean => CHERRIES.includes(i), pines = [...PINES.filter((_, i) => !cherry(i)).map(([x, z, , k]) => spot(x, z, ground(x, z), YAW + r.range(-0.3, 0.3) - (x === 13.4 ? 0.9 : 0) /* its crown would hang before a building site */, k * 1.12, r.next())), ...ISLETS.filter((i) => i.kind === 'pine').flatMap((i) => [spot(i.x - 0.35, i.z, i.y + 0.08, YAW + 0.1, 0.62, r.next()), spot(i.x + 0.5, i.z + 0.55, i.y + 0.05, YAW - 0.15, 0.36, r.next())])];
+  const r = rng.fork('pines'); const cherry = (i: number): boolean => CHERRIES.includes(i), pines = [...PINES.filter((_, i) => !cherry(i)).map(([x, z, , k]) => spot(x, z, ground(x, z), bent(x, z, YAW + r.range(-0.3, 0.3), k * 1.12), k * 1.12, r.next())), ...ISLETS.filter((i) => i.kind === 'pine').flatMap((i) => [spot(i.x - 0.35, i.z, i.y + 0.08, YAW + 0.1, 0.62, r.next()), spot(i.x + 0.5, i.z + 0.55, i.y + 0.05, YAW - 0.15, 0.36, r.next())])];
   add(plant(engine, 'cloudPine', pines, { terrain: T, variants: 3, lod: low ? 2 : 1 }));
   add(plant(engine, 'cherry', PINES.filter((_, i) => cherry(i)).map(([x, z, , k]) => spot(x, z, ground(x, z) - 0.03, r.next() * 6.28, k * 0.92, r.next())), { terrain: T, variants: 2, lod: low ? 2 : 1 }));
   const drift = (name: string, count: number, radius: number, seed: number, o: object = {}, lift: Partial<Spot> = {}): void => { const s = scatter({ def, rng: rng.fork(name), count: Math.round(count * (low ? 0.5 : 1)), radius, avoid: { road: 0.35, plot: 0.5, collider: 0.15 }, mask: turf(0.3), cluster: { freq: 0.24, amount: 0.92, seed }, scale: [0.75, 1.25] }); for (const p of s) Object.assign(p, lift); add(plant(engine, name, s, { terrain: T, variants: 2, castShadow: false, ...o })); };
