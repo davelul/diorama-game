@@ -37,7 +37,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   });
   const plinth = buildPlinth(engine, def, { strata: [{ tex: 'gravel', thick: 0.25, tint: '#8089b0', out: 0.04 }, { tex: 'rock', tint: '#6c76a4', thick: 2.2, out: 0.0 }, { tex: 'basalt', scale: 1.1, tint: '#565f8c', thick: 1.0, flat: 1, out: 0.08, glow: '#e8541c', bump: 1.0 }], wood: 'ebony', metal: 'copper', depth: 2.2 });
   group.add(land.group, plinth.group); bin.push(land, plinth);
-  const lava = createLava(engine, { bounds: BOUNDS, y: LAVA_Y, bed: (x, z) => (melt(x, z) < 0.6 ? Math.min(ground(x, z), LAVA_Y + 0.4 + Math.max(0, melt(x, z)) * 3) : 9), crust: 0.62, speed: 0.16, scale: 0.55, lights: 0, embers: 1 });
+  const lava = createLava(engine, { bounds: BOUNDS, y: LAVA_Y, bed: (x, z) => (melt(x, z) < 0.6 ? Math.min(ground(x, z), LAVA_Y + 0.4 + Math.max(0, melt(x, z)) * 3) : 9), crust: 0.6, speed: 0.14, scale: 0.38, lights: 0, embers: 1 });
   group.add(lava.group); bin.push(lava);
   const fall = createWaterfall(engine, { kind: 'lava', x: -19.6, y: 9.2, z: -20.2, dir: 12, width: 2.2, bottomY: LAVA_Y, speed: 0.8, into: undefined }); group.add(fall.group); bin.push(fall);
   const drip = createWaterfall(engine, { kind: 'lava', x: 28.3, y: 5.4, z: 1.9, dir: 270, width: 0.55, bottomY: LAVA_Y, speed: 0.35 }); group.add(drip.group); bin.push(drip);
@@ -76,7 +76,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
     onMech(i, phase, p) { if (i === 0) hammer.mech(phase, p); }, onLamp(hp, age) { furnace.lamp(hp, age); },
     update(dt, t, day, night) {
       built.update(dt, t, night); hammer.update(dt, t, heatAt(day)); furnace.update(dt, t, heatAt(day), day); works.update(dt, t, heatAt(day));
-      lava.update(dt, t); fall.update(dt, t); drip.update(dt, t); launder.update(dt, t); pour.update(dt, t); steam.amount = hammer.steam; const h = heatAt(day); pulse = Math.max(0, pulse - dt * 0.9); lava.setHeat(0.74 + 0.42 * h + 0.5 * pulse * pulse, 0.74 - 0.17 * h - 0.14 * pulse);
+      lava.update(dt, t); fall.update(dt, t); drip.update(dt, t); launder.update(dt, t); pour.update(dt, t); steam.amount = hammer.steam; const h = heatAt(day); pulse = Math.max(0, pulse - dt * 0.9); lava.setHeat(0.74 + 0.42 * h + 0.5 * pulse * pulse, 0.64 - 0.15 * h - 0.14 * pulse);
       const fl = 1 + 0.05 * Math.sin(t * 1.7) + 0.03 * Math.sin(t * 5.3); GLOW.uForgeK.value.copy(hot).multiplyScalar((6.0 + 4.0 * h) * fl * (1 + 0.8 * pulse * pulse));
     },
     dispose() { for (const b of bin) b.dispose(); },
