@@ -10,7 +10,7 @@ import { FACE_GLSL, faceUniforms, type FaceStyle, type FaceUniforms } from './fa
 export interface FigUniforms extends FaceUniforms {
   tBones: { value: THREE.Texture }; uRow: { value: number };
   uPlayer: { value: THREE.Color };
-  /** x flash 0..1 (white frame), y ember 0..1.25, z glow multiplier, w free */
+  /** x flash 0..1 (white frame), y ember 0..1.25, z glow multiplier, w how much brighter than its surroundings it stays in the shade (share of full light) */
   uFx: { value: THREE.Vector4 };
   /** xyz: figure space, how far the trailing side is smeared (dash) */
   uSmear: { value: THREE.Vector4 };
@@ -98,13 +98,14 @@ vec3 fg_surface(){
 /** The figure patch. Uniform objects are per figure; code (and program) is shared by everyone. */
 export function figurePatch(u: FigUniforms): Patch {
   return {
-    key: 'figure20', uniforms: u as unknown as Record<string, THREE.IUniform>,
+    key: 'figure21', uniforms: u as unknown as Record<string, THREE.IUniform>,
     vertexPars: VERT_PARS,
     vertexNormal: `objectNormal = mat3(figM(gl_InstanceID + int(uRow + 0.5))) * objectNormal;`,
     vertexPos: `transformed = figSmear((figM(gl_InstanceID + int(uRow + 0.5)) * vec4(transformed, 1.0)).xyz); vAtl = aUv; vMatl = aMat; vPaint = color; vLine = aBone.w;`,
     fragPars: FRAG_PARS,
     fragColor: `gInk = vLine; diffuseColor.rgb = fg_surface(); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.97, 0.92), uFx.x);`,
     fragRough: `roughnessFactor = fg_rough; metalnessFactor = fg_metal;`,
+    fragLight: `if (uFx.w > 0.0) reflectedLight.indirectDiffuse += celDeep(diffuseColor.rgb) * uCelKey * uFx.w * (1.0 - gLit) * (1.0 - fg_metal);`,
     fragEmissive: `totalEmissiveRadiance += fg_emi + vec3(1.0, 0.97, 0.92) * uFx.x * 0.35;`,
   };
 }

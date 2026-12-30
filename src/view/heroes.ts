@@ -26,7 +26,7 @@ class Actor {
     const css = PLAYER_COLORS[h.color % 4], S = ctx.engine.scene; this.fig = makeHero(hero, css); S.add(this.fig.object); this.rack = new CharmRack(hero); this.fig.onRigid = (f, dt) => this.rack.update(f, dt);
     this.xray = xrayMesh(this.fig.low!, this.fig.bones.tex, this.fig.uniforms.uPlayer); this.fig.pivot.add(this.xray); this.ghosts = new Afterimages(this.fig.low!, this.fig.bones, this.fig.uniforms.uPlayer); S.add(this.ghosts.mesh); this.tag = new NameTag(h.name || heroes[hero].name, css, slot); this.ptr = new Pointer(this.fig.uniforms.uPlayer, slot); S.add(this.tag.mesh, this.ptr.mesh);
     if (hero === 'flint') this.light = ctx.engine.lights.add({ x: 0, y: 0, z: 0, color: '#ff8436', intensity: 0, radius: 6, flicker: 0.22, priority: 2 });
-    this.fig.ground = (x, z) => ctx.y(x, z) - this.y;
+    this.fig.uniforms.uFx.value.w = 0.13; this.fig.ground = (x, z) => ctx.y(x, z) - this.y;
   }
   play(name: PerfName, dir = 0): void { this.fig.play(name, dir); }
   cheer(delay: number): void { this.cheerAt = delay; }
