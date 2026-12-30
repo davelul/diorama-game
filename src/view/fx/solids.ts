@@ -1,5 +1,5 @@
 /**
- * Many small, different, physically shaded objects in one draw call.
+ * Many small, different solid objects, lit and inked like everything else, in one draw call.
  * Shapes live in a float texture; every instance picks one by id (gl_VertexID → texelFetch), so buttons, splinters, arrows and pins share a mesh.
  * Users push() instances during their update; Vfx flushes once per frame.
  */
@@ -35,16 +35,16 @@ export class Solids {
     const uni = { tShape: { value: this.tex } };
     const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0 }), {
       key: 'fxsolid', uniforms: uni,
-      vertexPars: /* glsl */`uniform highp sampler2D tShape; attribute vec4 iA, iB; varying vec4 vSCol; varying vec2 vSMat; varying vec3 vSLoc;
+      vertexPars: /* glsl */`uniform highp sampler2D tShape; attribute vec4 iA, iB; varying vec4 vSCol; varying vec2 vSMat;
         vec4 shp(int r){ return texelFetch(tShape, ivec2(gl_VertexID, int(iB.w + .5) * 3 + r), 0); }`,
       vertexNormal: 'objectNormal = shp(1).xyz;',
-      vertexPos: /* glsl */`vec4 q0 = shp(0), q1 = shp(1), q2 = shp(2); transformed = q0.xyz; vSLoc = q0.xyz; float gl = floor(q2.a / 10. + .001), tn = q2.a - gl * 10.; vec3 cc = q2.rgb * (tn > 1.5 ? iB.rgb : tn > .5 ? iA.rgb : vec3(1.)); vSCol = vec4(cc, iA.a * gl); vSMat = vec2(q0.a, q1.a);`,
-      fragPars: 'varying vec4 vSCol; varying vec2 vSMat; varying vec3 vSLoc; float hs3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }',
-      fragColor: 'diffuseColor.rgb = vSCol.rgb * (.9 + .2 * hs3(floor(vSLoc * 46.)));',
-      fragRough: 'roughnessFactor = clamp(vSMat.x + .12 * (hs3(floor(vSLoc * 31.)) - .5), .05, 1.); metalnessFactor = vSMat.y;',
+      vertexPos: /* glsl */`vec4 q0 = shp(0), q1 = shp(1), q2 = shp(2); transformed = q0.xyz; float gl = floor(q2.a / 10. + .001), tn = q2.a - gl * 10.; vec3 cc = q2.rgb * (tn > 1.5 ? iB.rgb : tn > .5 ? iA.rgb : vec3(1.)); vSCol = vec4(cc, iA.a * gl); vSMat = vec2(q0.a, q1.a);`,
+      fragPars: 'varying vec4 vSCol; varying vec2 vSMat;',
+      fragColor: 'diffuseColor.rgb = vSCol.rgb;',
+      fragRough: 'roughnessFactor = clamp(vSMat.x, .05, 1.); metalnessFactor = vSMat.y;',
       fragEmissive: 'totalEmissiveRadiance += vSCol.rgb * vSCol.a;',
     });
-    mat.name = name;
+    mat.name = name; mat.userData.ink = 0.7; mat.userData.rim = 0.35;
     this.mesh = new THREE.InstancedMesh(g, mat, cap); this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mt = this.mesh.instanceMatrix.array as Float32Array;
     this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; this.mesh.customDepthMaterial = depthMaterialFor(mat); this.mesh.name = name; scene.add(this.mesh);
   }

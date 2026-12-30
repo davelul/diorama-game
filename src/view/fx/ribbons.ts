@@ -1,9 +1,15 @@
-/** Camera-facing strips rebuilt every frame: lightning, red thread, arrow streaks, the Wild Hunt's wake. One draw call, no allocation. */
+/** Strips that face the viewer, rebuilt every frame: lightning, red thread, arrow streaks, brush strokes. Flat paint with a hard edge. One draw call, no allocation. */
 import * as THREE from 'three';
 import { LAYER } from '@/render/shared';
 import { FX_FRAG, FX_PARS, PREMUL, fxUniforms } from './common';
 
-export const RB = { BOLT: 0, THREAD: 1, STREAK: 2, LIGHT: 3 } as const;
+export const RB = {
+  /** white core, coloured body, thin flat aura; glow 0 = the dark drawing in between */ BOLT: 0,
+  /** two-ply thread */ THREAD: 1,
+  /** clean tapered streak; `glow` > 0 = with a white heart */ STREAK: 2,
+  /** broad brush of light that dries out toward the tail */ LIGHT: 3,
+  /** the same in matt paint */ BRUSH: 4,
+} as const;
 const CAP = 5200, ST = 16;
 const VERT = /* glsl */`
 attribute vec4 r0, r1, r2, r3; varying vec4 vC, vS; varying vec2 vU; varying vec3 vP; uniform vec2 uResolution; varying float vK;
@@ -11,11 +17,13 @@ void main(){ vec4 h = viewMatrix * vec4(r0.xyz, 1.); vec3 t = mat3(viewMatrix) *
 const FRAG = /* glsl */`
 varying vec4 vC, vS; varying vec2 vU; varying vec3 vP; varying float vK;
 ${FX_PARS}${FX_FRAG}
-void main(){ float x = abs(vU.x), a = vC.a * vK; int kd = int(vS.x + .5); if (a < .003) discard;
-  if (kd == 0) { float core = smoothstep(.2, .05, x), halo = pow(1. - x, 3.); gl_FragColor = vec4((vec3(1.) * core * 1.4 + vC.rgb * (halo * .55 + core)) * vS.w * a, 0.); return; }
-  if (kd == 1) { float tw = .5 + .5 * sin((vU.y * 34. + vU.x * 2.2)); float nl = sqrt(max(0., 1. - x * x)); vec3 lit = uSunColor * max(uSunDir.y, .15) / PI * (.35 + .65 * nl) + uSkyMid * .6; vec3 c = vC.rgb * lit * mix(.62, 1.15, tw) * mix(.7, 1., nl) + vC.rgb * vS.w; float aa = 1. - smoothstep(.75, 1., x); gl_FragColor = vec4(c * a * aa, a * aa); return; }
-  if (kd == 2) { float f = 1. - x * x; if (vS.w == 0.) f *= .55 + .75 * texture(tFxN, vec2(vU.y * .05, vU.x * .13 + vC.r * 3.)).r; vec3 c = vC.rgb * (uSunColor * .3 + uSkyMid * .6); gl_FragColor = vec4(c * f * a + vC.rgb * vS.w * f * a, a * f * (vS.w > 0. ? .2 : 1.)); return; }
-  float n = texture(tFxN, vec2(vU.y * .12 - uFx * .25, vU.x * .16 + vS.z)).r, n2 = texture(tFxN, vec2(vU.y * .3 - uFx * .6, vU.x * .3 + vS.z)).g; float f = pow(max(0., 1. - x), 1.5) * smoothstep(.25, .75, n + n2 * .35); gl_FragColor = vec4(vC.rgb * vS.w * f * a * softFade(.5), 0.); }`;
+void main(){ float x = abs(vU.x), fw = max(fwidth(vU.x), 1e-4), a = vC.a * vK; int kd = int(vS.x + .5); if (a < .004) discard; vec3 c;
+  #define IN(e) clamp(((e) - x) / fw + .5, 0., 1.)
+  if (kd == 0) { float body = IN(.62), core = IN(.30) * step(.01, vS.w); c = celGlow(mix(vC.rgb, vec3(1.), core)); a *= max(body, .20 * IN(.96) * step(.01, vS.w)); gl_FragColor = vec4(c * a, a); return; }
+  if (kd == 1) { float tw = step(.5, fract(vU.y * 2.6 + vU.x * .4)); c = celMatter(vC.rgb * mix(.66, 1.12, tw), 1.) + celGlow(vC.rgb) * vS.w; a *= IN(.94); gl_FragColor = vec4(c * a, a); return; }
+  if (kd == 2) { c = vS.w > 0. ? celGlow(mix(vC.rgb, vec3(1.), IN(.46) * .85)) : celMatter(vC.rgb, 1.); a = min(a * 1.6, 1.) * IN(.94); gl_FragColor = vec4(c * a, a); return; }
+  float h = texture(tFxN, vec2(vU.y * .035 + vS.z, vU.x * .42 + vS.z * 5.)).r, dry = smoothstep(.75, .1, a), t = mix(-.1, .78, dry) + .28 * x * x; float in_ = clamp((h - t) / max(fwidth(h - t), 1e-4) + .5, 0., 1.) * IN(.97);
+  float heart = clamp((h - t - .22) / max(fwidth(h - t), 1e-4) + .5, 0., 1.) * IN(.6); c = kd == 3 ? celGlow(mix(vC.rgb, vec3(1.), heart * .75)) : mix(celMatter(vC.rgb, 0.), celMatter(vC.rgb, 1.), heart); a = in_ * min(1., vC.a * 5.) * vK * (kd == 3 ? .92 : 1.); gl_FragColor = vec4(c * a, a); }`;
 
 export class Ribbons {
   readonly mesh: THREE.Mesh; private buf = new Float32Array(CAP * ST); private ib: THREE.InterleavedBuffer; private geo = new THREE.BufferGeometry(); private idx = new Uint16Array(CAP * 3); private ix: THREE.BufferAttribute;

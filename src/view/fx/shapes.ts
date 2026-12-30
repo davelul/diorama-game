@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { ShapeBuilder } from './solids';
 
 /** ids in the light batch (≤ ~100 triangles each) */
-export const SH = { CHIP: 0, SPLINTER: 1, BEAD: 2, PIN: 3, ARROW: 4, FIREARROW: 5, BOLT: 6, LONGSHOT: 7, NEEDLE: 8, SHAVING: 9, SCRAP: 10, ICE: 11, PEBBLE: 12, SEQUIN: 13, MOTHBALL: 14, GLOB: 15, WEB: 16, RAINARROW: 17, CRYSTAL: 18, COINLET: 19 } as const;
+export const SH = { CHIP: 0, SPLINTER: 1, BEAD: 2, PIN: 3, ARROW: 4, FIREARROW: 5, BOLT: 6, LONGSHOT: 7, NEEDLE: 8, SHAVING: 9, SCRAP: 10, ICE: 11, PEBBLE: 12, SEQUIN: 13, MOTHBALL: 14, GLOB: 15, WEB: 16, RAINARROW: 17, CRYSTAL: 18, COINLET: 19, /** fat little star, stands upright (faces ±Z) */ STAR5: 20, /** leaping deer of light, runs toward +Z, origin under its feet */ DEER: 21 } as const;
 /** ids in the rich batch (≤ ~420 triangles each) */
-export const RS = { BUTTON: 0, BIGBUTTON: 1, HEART: 2, SPARK: 3, IRON: 4, MAPPIN: 5, BANNER: 6, PATCH: 7, NBUTTON: 8 } as const;
+export const RS = { BUTTON: 0, BIGBUTTON: 1, /** a fat drop of lamp oil, stands upright */ OIL: 2, SPARK: 3, IRON: 4, MAPPIN: 5, BANNER: 6, PATCH: 7, NBUTTON: 8 } as const;
 
 const V = (x: number, y: number): THREE.Vector2 => new THREE.Vector2(x, y);
 const cyl = (r0: number, r1: number, l: number, n: number, open = false): THREE.BufferGeometry => new THREE.CylinderGeometry(r1, r0, l, n, 1, open).rotateX(Math.PI / 2); // axis +Z, r1 at the tip
@@ -34,16 +34,18 @@ function button(rim: [number, number][], holes: number, hr: number, hd: number, 
   for (let i = 0; i < holes; i++) for (const s of [1, -1]) { const a = i / holes * 6.283 + Math.PI / 4; b.add(new THREE.CircleGeometry(hr, 6).rotateX(-s * Math.PI / 2), { color: '#1c0f08', rough: 1 }, [Math.cos(a) * hd, s * (dish + 0.024), Math.sin(a) * hd]); }
   return b;
 }
-function heart(): ShapeBuilder {
-  const b = new ShapeBuilder(), n = 26, at = (i: number): [number, number] => { const t = i / n * 6.283; return [0.92 * Math.pow(Math.sin(t), 3), (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16.4 + 0.1]; };
-  // two puffed felt halves, sewn round the edge; stands upright (faces ±Z)
-  const rings: [number, number][] = [[1, 0], [0.94, 0.16], [0.7, 0.3], [0, 0.38]]; const p: number[] = [];
-  for (const s of [1, -1]) for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < n; i++) { const q = (k: number, j: number): number[] => { const [x, y] = at(j), [m, z] = rings[k]; return [x * m, y * m + (1 - m) * 0.12, s * z]; }; const A = q(r, i), B = q(r, i + 1), D = q(r + 1, i), E = q(r + 1, i + 1); if (s > 0) p.push(...A, ...D, ...B); else p.push(...A, ...B, ...D); if (r < rings.length - 2) { if (s > 0) p.push(...B, ...D, ...E); else p.push(...B, ...E, ...D); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); // smooth normals from the implicit puff
-  const nr: number[] = []; for (let i = 0; i < p.length; i += 3) { const z = p[i + 2], l = Math.hypot(p[i] * 0.55, (p[i + 1] - 0.1) * 0.55, z * 2.4) || 1; nr.push(p[i] * 0.55 / l, (p[i + 1] - 0.1) * 0.55 / l, z * 2.4 / l); } g.setAttribute('normal', new THREE.Float32BufferAttribute(nr, 3));
-  b.add(g, { color: '#c22a26', rough: 0.95 });
-  for (let i = 0; i < n; i += 2) { const [x0, y0] = at(i + 0.15), [x1, y1] = at(i + 1.05); const m = 0.83; for (const s of [1, -1]) b.add(new THREE.BoxGeometry(0.055, Math.hypot(x1 - x0, y1 - y0) * m, 0.03), { color: '#fff1dd', rough: 0.8 }, [(x0 + x1) / 2 * m, (y0 + y1) / 2 * m + 0.02, s * 0.245], [0, 0, Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2]); if (b.tris > 400) break; }
-  return b;
+/** a flat figure cut from a sheet: outline in (z, y), thickness across x */
+function cutout(out: readonly (readonly [number, number])[], th: number): THREE.BufferGeometry {
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(out.map(([z, y]) => V(z, y))), { depth: th, bevelEnabled: false }); return g.translate(0, 0, -th / 2).rotateY(-Math.PI / 2);
+}
+const DEER: readonly (readonly [number, number])[] = [
+  [-1.02, 1.05], [-0.62, 1.12], [-0.1, 1.06], [0.34, 1.2], [0.62, 1.62], [0.6, 1.86], [0.42, 2.02], [0.36, 2.34], [0.5, 2.2], [0.56, 2.42], [0.66, 2.1], [0.74, 1.96], [0.98, 1.84], [1.12, 1.68], [1.08, 1.6], [0.86, 1.6], [0.74, 1.3], [0.62, 0.98],
+  [1.02, 0.84], [1.36, 0.92], [1.38, 0.82], [1.02, 0.66], [0.5, 0.72], [0.86, 0.42], [1.16, 0.4], [1.16, 0.3], [0.8, 0.28], [0.34, 0.62], [-0.28, 0.62], [-0.78, 0.5], [-1.12, 0.1], [-1.24, 0.12], [-1.06, 0.56], [-1.3, 0.36], [-1.62, 0.34], [-1.62, 0.44], [-1.34, 0.52], [-1.04, 0.84], [-1.2, 1.0], [-1.2, 1.14]];
+const star5 = (r0: number, r1: number): THREE.Shape => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832 + Math.PI / 2, r = i % 2 ? r0 : r1; if (i) s.lineTo(Math.cos(a) * r, Math.sin(a) * r); else s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); return s; };
+/** drop of lamp oil: glass-bright, with a painted window and a dark foot */
+function oil(): ShapeBuilder {
+  const prof: [number, number][] = [[0, -0.72], [0.36, -0.66], [0.6, -0.44], [0.68, -0.16], [0.6, 0.12], [0.4, 0.42], [0.2, 0.72], [0.07, 1.0], [0, 1.1]];
+  return new ShapeBuilder().add(lathe(prof, 14), { tint: 1, rough: 0.12, glow: 1 }).add(new THREE.SphereGeometry(0.3, 8, 6), { color: '#fff6d8', rough: 0.2, glow: 1 }, [0.16, -0.18, 0.34], [0, 0, 0.35], [0.42, 0.9, 1]).add(new THREE.SphereGeometry(0.3, 8, 6), { color: '#fff6d8', rough: 0.2, glow: 1 }, [-0.16, -0.18, -0.34], [0, 0, 0.35], [0.42, 0.9, 1]);
 }
 
 export function lightShapes(): ShapeBuilder[] {
@@ -52,12 +54,12 @@ export function lightShapes(): ShapeBuilder[] {
   S[SH.SPLINTER] = mk().add(new THREE.CylinderGeometry(0.02, 0.09, 1, 4, 2).rotateX(Math.PI / 2), { tint: 1, rough: 0.85 }, [0, 0, 0], [0, 0, 0.3], [1, 0.6, 1], true).add(new THREE.ConeGeometry(0.05, 0.5, 3).rotateX(Math.PI / 2), { tint: 2, rough: 0.9 }, [0.05, 0.03, 0.3], [0.1, 0.12, 0], 1, true);
   S[SH.BEAD] = mk().add(new THREE.SphereGeometry(0.5, 8, 5), { tint: 1, rough: 0.12 }).add(new THREE.CircleGeometry(0.16, 6).rotateX(-Math.PI / 2), { color: '#20140e' }, [0, 0.488, 0]).add(new THREE.CircleGeometry(0.16, 6).rotateX(Math.PI / 2), { color: '#20140e' }, [0, -0.488, 0]);
   S[SH.PIN] = mk().add(cyl(0.028, 0.004, 1, 5), { color: '#d9dce0', rough: 0.2, metal: 1 }, [0, 0, -0.5]).add(new THREE.SphereGeometry(0.1, 7, 5), { tint: 1, rough: 0.12 }, [0, 0, -1.02]);
-  S[SH.ARROW] = arrow({ len: 1, r: 0.022, shaft: '#d8b27c', head: '#cfd3d6', headLen: 0.17, headR: 0.062, vanes: 3, vh: 0.1, vl: 0.26, vc: '#ffffff', vt: 1 });
-  S[SH.FIREARROW] = arrow({ len: 0.95, r: 0.02, shaft: '#e2c08c', head: '#d6402a', headLen: 0.2, headR: 0.075, vanes: 3, vh: 0.09, vl: 0.22, vc: '#c4402c', vt: 0, ember: true });
-  S[SH.BOLT] = arrow({ len: 0.82, r: 0.036, shaft: '#7b4a2a', head: '#b9bec4', headLen: 0.2, headR: 0.095, vanes: 2, vh: 0.11, vl: 0.24, vc: '#b8322a', vt: 0 });
-  S[SH.LONGSHOT] = arrow({ len: 1.5, r: 0.024, shaft: '#4b2f22', head: '#e0b253', headLen: 0.26, headR: 0.07, vanes: 3, vh: 0.11, vl: 0.34, vc: '#24505a', vt: 0 });
-  S[SH.RAINARROW] = arrow({ len: 1.25, r: 0.026, shaft: '#d8b27c', head: '#cfd3d6', headLen: 0.18, headR: 0.07, vanes: 3, vh: 0.12, vl: 0.3, vc: '#6d8f4f', vt: 0 });
-  S[SH.NEEDLE] = mk().add(cyl(0.03, 0.002, 0.95, 6), { color: '#e6e9ec', rough: 0.14, metal: 1 }, [0, 0, -0.475]).add(new THREE.TorusGeometry(0.04, 0.014, 4, 7).rotateY(Math.PI / 2), { color: '#e6e9ec', rough: 0.14, metal: 1 }, [0, 0, -0.99], [0, 0, 0], [1, 1, 1.8]);
+  S[SH.ARROW] = arrow({ len: 1.05, r: 0.034, shaft: '#d8b27c', head: '#cfd3d6', headLen: 0.24, headR: 0.1, vanes: 3, vh: 0.17, vl: 0.32, vc: '#ffffff', vt: 1 });
+  S[SH.FIREARROW] = arrow({ len: 1, r: 0.032, shaft: '#e2c08c', head: '#d6402a', headLen: 0.2, headR: 0.1, vanes: 3, vh: 0.15, vl: 0.28, vc: '#c4402c', vt: 0, ember: true });
+  S[SH.BOLT] = arrow({ len: 0.9, r: 0.055, shaft: '#7b4a2a', head: '#b9bec4', headLen: 0.28, headR: 0.15, vanes: 2, vh: 0.17, vl: 0.3, vc: '#b8322a', vt: 0 });
+  S[SH.LONGSHOT] = arrow({ len: 1.6, r: 0.036, shaft: '#4b2f22', head: '#e0b253', headLen: 0.34, headR: 0.11, vanes: 3, vh: 0.17, vl: 0.42, vc: '#24505a', vt: 0 });
+  S[SH.RAINARROW] = arrow({ len: 1.25, r: 0.038, shaft: '#d8b27c', head: '#cfd3d6', headLen: 0.24, headR: 0.1, vanes: 3, vh: 0.18, vl: 0.36, vc: '#6d8f4f', vt: 0 });
+  S[SH.NEEDLE] = mk().add(cyl(0.045, 0.002, 0.95, 6), { color: '#f2f5fa', rough: 0.14, metal: 1 }, [0, 0, -0.475]).add(new THREE.TorusGeometry(0.04, 0.014, 4, 7).rotateY(Math.PI / 2), { color: '#e6e9ec', rough: 0.14, metal: 1 }, [0, 0, -0.99], [0, 0, 0], [1, 1, 1.8]);
   S[SH.SHAVING] = mk().add(sheet(12, 1, (u, v) => { const a = u * 7.4, r = 0.26 + 0.12 * u; return [Math.cos(a) * r, Math.sin(a) * r + 0.2, (v - 0.5) * 0.42 + (u - 0.5) * 0.35]; }), { tint: 1, rough: 0.8 });
   S[SH.SCRAP] = mk().add(sheet(3, 3, (u, v) => [(u - 0.5), 0.12 * Math.sin(u * 5 + 1) * Math.cos(v * 4), (v - 0.5)], 0.025), { tint: 1, rough: 0.98 });
   S[SH.ICE] = mk().add(new THREE.ConeGeometry(0.18, 0.9, 5).rotateX(Math.PI / 2), { tint: 1, rough: 0.06 }, [0, 0, 0.3], [0, 0, 0], [1, 0.7, 1], true).add(new THREE.ConeGeometry(0.18, 0.45, 5).rotateX(-Math.PI / 2), { tint: 1, rough: 0.06 }, [0, 0, -0.37], [0, 0, 0], [1, 0.7, 1], true);
@@ -68,6 +70,8 @@ export function lightShapes(): ShapeBuilder[] {
   S[SH.WEB] = mk().add(new THREE.IcosahedronGeometry(0.42, 0), { color: '#f3f3ef', rough: 0.9 }); for (let i = 0; i < 7; i++) S[SH.WEB].add(cyl(0.022, 0.006, 1, 3, true), { color: '#ffffff', rough: 0.9 }, [Math.cos(i * 2.4) * 0.28, Math.sin(i * 2.4) * 0.28, -0.35], [Math.sin(i * 1.7) * 0.9, Math.cos(i * 2.9) * 0.9, 0]);
   S[SH.CRYSTAL] = mk(); for (let i = 0; i < 6; i++) { const h = [1, 0.7, 0.62, 0.5, 0.44, 0.38][i], a = i * 2.4, l = i ? 0.55 : 0.08, r = 0.1 + 0.05 * h; S[SH.CRYSTAL].add(new THREE.CylinderGeometry(r * 0.75, r, h * 0.75, 5, 1, true).translate(0, h * 0.37, 0), { tint: 1, rough: 0.08 }, [Math.cos(a) * l * 0.3, -0.05, Math.sin(a) * l * 0.3], [Math.sin(a) * l, 0, -Math.cos(a) * l], 1, true).add(new THREE.ConeGeometry(r * 0.75, h * 0.3, 5, 1, true).translate(0, h * 0.89, 0), { tint: 2, rough: 0.05 }, [Math.cos(a) * l * 0.3, -0.05, Math.sin(a) * l * 0.3], [Math.sin(a) * l, 0, -Math.cos(a) * l], 1, true); }
   S[SH.COINLET] = mk().add(lathe([[0, 0.1], [0.72, 0.1], [0.82, 0.16], [1, 0.1], [1, -0.1], [0.82, -0.16], [0.72, -0.1], [0, -0.1]].map(([x, y]) => [x, -y] as [number, number]), 10), { tint: 1, rough: 0.26, metal: 1 });
+  S[SH.STAR5] = mk().add(new THREE.ExtrudeGeometry(star5(0.52, 1), { depth: 0.2, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.1, bevelSegments: 1 }).translate(0, 0, -0.1), { tint: 1, rough: 0.5, glow: 0.5 }, [0, 0, 0], [0, 0, 0]);
+  S[SH.DEER] = mk().add(cutout(DEER, 0.16), { tint: 1, rough: 0.9, glow: 1 });
   return S;
 }
 const RIM: [number, number][] = [[0, -0.05], [0.66, -0.05], [0.74, -0.16], [0.9, -0.17], [1, -0.07], [1, 0.07], [0.9, 0.17], [0.74, 0.16], [0.66, 0.05], [0, 0.05]];
@@ -76,7 +80,7 @@ export function richShapes(): ShapeBuilder[] {
   S[RS.BUTTON] = button(RIM, 4, 0.11, 0.27, 16, { tint: 1, rough: 0.24, metal: 1 });
   S[RS.BIGBUTTON] = button([[0, -0.06], [0.62, -0.06], [0.7, -0.2], [0.84, -0.22], [1, -0.1], [1, 0.1], [0.84, 0.22], [0.7, 0.2], [0.62, 0.06], [0, 0.06]], 4, 0.1, 0.24, 16, { tint: 1, rough: 0.2, metal: 1 }, { tint: 2, rough: 0.1 }, 0.05);
   S[RS.NBUTTON] = button(RIM, 2, 0.12, 0.24, 14, { tint: 1, rough: 0.22 });
-  S[RS.HEART] = heart();
+  S[RS.OIL] = oil();
   S[RS.SPARK] = new ShapeBuilder().add(new THREE.IcosahedronGeometry(0.56, 1), { tint: 1, rough: 0.05, glow: 1 }, [0, 0, 0], [0, 0, 0], 1, true) // a charged bead between two brass ferrules
     .add(new THREE.CylinderGeometry(0.3, 0.44, 0.16, 14), { color: '#e2a33c', metal: 1, rough: 0.25 }, [0, 0.44, 0]).add(new THREE.CylinderGeometry(0.44, 0.3, 0.16, 14), { color: '#e2a33c', metal: 1, rough: 0.25 }, [0, -0.44, 0])
     .add(new THREE.SphereGeometry(0.13, 10, 8), { color: '#f0c266', metal: 1, rough: 0.2 }, [0, 0.6, 0]).add(new THREE.SphereGeometry(0.13, 10, 8), { color: '#f0c266', metal: 1, rough: 0.2 }, [0, -0.6, 0]);

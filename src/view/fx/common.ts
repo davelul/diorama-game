@@ -4,6 +4,7 @@ import type { Engine } from '@/render/engine';
 import type { LevelDef } from '@/levels/types';
 import { BLACK_TEX, U } from '@/render/shared';
 import { SUN_SHADOW_GLSL, SUN_SHADOW_UNIFORMS } from '@/render/sunshadow';
+import { CEL_UNIFORMS, EXPOSURE } from '@/render/cel';
 import { clamp } from '@/core/math';
 
 export const MAX_FLASH = 4;
@@ -28,10 +29,10 @@ export const FX = {
   /** rect: hx,hz,r,0 — circle: r,r,r,1 */
   uBound: { value: new THREE.Vector4(30, 26, 3, 0) },
   tFxN: { value: BLACK_TEX as THREE.Texture },
-  tSmokeA: { value: BLACK_TEX as THREE.Texture }, tSmokeB: { value: BLACK_TEX as THREE.Texture },
   tFlake: { value: BLACK_TEX as THREE.Texture },
   uFlashP: { value: Array.from({ length: MAX_FLASH }, () => new THREE.Vector4(0, -999, 0, 1)) },
   uFlashC: { value: Array.from({ length: MAX_FLASH }, () => new THREE.Vector3()) },
+  /** 1 / screen exposure: a colour times this comes out of the lens exactly as it was written down */
   uInvExp: { value: 1 },
 };
 
@@ -40,7 +41,8 @@ export function fxUniforms(extra: Record<string, THREE.IUniform> = {}): Record<s
   return {
     ...SUN_SHADOW_UNIFORMS, ...FX, uTime: U.uTime, uWind: U.uWind, uSunDir: U.uSunDir, uSunColor: U.uSunColor, uNight: U.uNight, uDay: U.uDay,
     tOpaque: U.tOpaque, tOpaqueDepth: U.tOpaqueDepth, uResolution: U.uResolution, uCamNearFar: U.uCamNearFar,
-    uSkyTop: U.uSkyTop, uSkyMid: U.uSkyMid, uSkyLow: U.uSkyLow, ...extra,
+    uSkyTop: U.uSkyTop, uSkyMid: U.uSkyMid, uSkyLow: U.uSkyLow,
+    uCelKey: CEL_UNIFORMS.uCelKey, uCelShade: CEL_UNIFORMS.uCelShade, uCelAir: CEL_UNIFORMS.uCelAir, uCelGlint: CEL_UNIFORMS.uCelGlint, ...extra,
   };
 }
 
@@ -48,7 +50,7 @@ export const FX_PARS = /* glsl */`
 #define VIT_SHARED
 uniform float uFx, uTime, uNight, uDay, uInvExp, uCloud;
 uniform sampler2D tGround, tFxN; uniform vec4 uGround, uBound, uWind;
-uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyMid, uSkyLow;
+uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyMid, uSkyLow, uCelKey, uCelShade, uCelAir, uCelGlint;
 uniform vec4 uFlashP[${MAX_FLASH}]; uniform vec3 uFlashC[${MAX_FLASH}];
 ${SUN_SHADOW_GLSL}
 #define PI 3.14159265
@@ -62,11 +64,19 @@ vec3 groundN(vec2 xz){ float e = .45; return normalize(vec3(groundY(xz - vec2(e,
 /** >0 inside the diorama */
 float boundD(vec2 p){ if (uBound.w > .5) return uBound.x - length(p); vec2 q = abs(p) - uBound.xy + uBound.z; return -(length(max(q, 0.)) + min(max(q.x, q.y), 0.) - uBound.z); }
 float sunVis(vec3 p){ return sunShadow(p); }
+/** matter in the same light as everything else: t = 1 in the light, 0 in the shade (render/cel.ts), never so dark that a drawing disappears at night */
+vec3 celMatter(vec3 alb, float t){ return alb * (mix(uCelShade, uCelKey, t) + .035 * uInvExp) + uCelAir * (1. - t); }
+/** light that is drawn, not measured: shows as exactly this colour */
+vec3 celGlow(vec3 c){ return c * uInvExp; }
+/** which drawing of a sequence on twos (12 a second) we are in */
+float twos(float t){ return floor(t * 12. + .001); }
 /** light from the four most recent flashes at p: rgb, and mean direction in dirOut (length = directionality) */
 vec3 flashAt(vec3 p, out vec3 dirOut){ vec3 s = vec3(0.); dirOut = vec3(0.); for (int i = 0; i < ${MAX_FLASH}; i++) { vec3 d = uFlashP[i].xyz - p; float r = uFlashP[i].w, l2 = dot(d, d); float a = clamp(1. - l2 / (r * r), 0., 1.); a *= a / (1. + l2); vec3 c = uFlashC[i] * a; s += c; dirOut += d / sqrt(l2 + .01) * dot(c, vec3(.33)); } float m = dot(s, vec3(.33)); dirOut /= max(m, 1e-4); return s; }
 `;
 /** Fragment-only helpers. */
 export const FX_FRAG = /* glsl */`
+/** a drawn edge, one pixel wide at any size: d > 0 is inside */
+float edge(float d){ return clamp(d / max(fwidth(d), 1e-5) + .5, 0., 1.); }
 uniform highp sampler2D tOpaqueDepth; uniform sampler2D tOpaque; uniform vec2 uResolution, uCamNearFar;
 float linDepth(float d){ float n = uCamNearFar.x, f = uCamNearFar.y; return n * f / (f - d * (f - n)); }
 float sceneDepth(){ return linDepth(texture(tOpaqueDepth, gl_FragCoord.xy / uResolution).r); }
@@ -142,7 +152,7 @@ export class Flashes {
 }
 
 /** Once per frame. */
-export function syncFx(engine: Engine): void { FX.uInvExp.value = 1 / Math.max(0.05, engine.atmo.exposure); }
+export function syncFx(engine: Engine): void { FX.uInvExp.value = 1 / Math.max(0.05, engine.air.exposure * EXPOSURE); }
 
 export const PREMUL = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const;
 const colors = new Map<string, THREE.Color>();
