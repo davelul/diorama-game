@@ -105,7 +105,7 @@ export class EdgeMarks extends View {
     const y = (x: number, z: number): number => this.o.def.height(x, z); this.seen.clear(); this.taken.length = 0; const l = this.o.def.lamp, d = this.o.def.mechs[mech]; if (d) this.put('mech', d.x, y(d.x, d.z) + 2.6, d.z, () => icon('mech', 'sm'), 'mechm', true);
     if (lampHurt) this.put('lamp', l.x, l.y + 1.4, l.z, () => icon('lamp', 'sm'), 'bad');
     for (const e of s.enemies) {
-      if (e.flags & EF.INSIDE) continue; const boss = e.id === s.bossId, loaded = !!(e.flags & EF.LOADED), elite = !!(e.flags & EF.ELITE); if (!boss && !loaded && !elite && !last.includes(e)) continue;
+      if (e.flags & EF.INSIDE) continue; const boss = e.id === s.bossId || !!ENEMIES[e.type].boss, loaded = !!(e.flags & EF.LOADED), elite = !!(e.flags & EF.ELITE); if (!boss && !loaded && !elite && !last.includes(e)) continue;
       this.put((loaded ? 'c' : 'e') + e.id, e.x, y(e.x, e.z) + Math.max(0, e.alt) + 1, e.z, () => (loaded ? icon('coin', 'sm') : pestArt(e.type, true)), boss ? 'bad big' : loaded ? 'loot' : elite ? 'elite' : 'last', loaded, '', 46);
     }
     for (const w of s.towers) {

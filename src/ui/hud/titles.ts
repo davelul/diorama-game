@@ -35,6 +35,6 @@ export class FoePlate extends View {
   constructor() { super('foeplate'); }
   protected build(): void { this.key = ''; this.pic = h('span.fpic'); this.name = h('b'); this.latin = h('i.latin'); this.root.append(this.pic, h('div.fx', null, h('div.fn', null, this.name, this.latin), h('div.fbar', null, h('i'))));  this.root.hidden = true; }
   set(f: { id: EnemyId; hp: number; note: string; big: boolean } | null): void {
-    setHidden(this.root, !f); if (!f) return; const k = `${f.id}|${f.note}|${f.big}`; if (k !== this.key) { this.key = k; this.root.className = `foeplate${f.big ? ' big' : ''}`; this.pic.replaceChildren(el(pestPic(f.id, false))); setText(this.name, t(ENEMIES[f.id].name)); setText(this.latin, f.note || ENEMIES[f.id].latin); } setVar(this.root, '--hp', Math.round(f.hp * 300) / 300);
+    setHidden(this.root, !f); if (!f) return; const k = `${f.id}|${f.note}|${f.big}`; if (k !== this.key) { this.key = k; this.root.className = `foeplate${f.big ? ' big' : ''}${f.note ? ' noted' : ''}`; this.pic.replaceChildren(el(pestPic(f.id, false))); setText(this.name, t(ENEMIES[f.id].name)); setText(this.latin, f.note || ENEMIES[f.id].latin); } setVar(this.root, '--hp', Math.round(f.hp * 300) / 300);
   }
 }

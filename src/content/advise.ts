@@ -44,8 +44,8 @@ export const BOSS_TIP: Partial<Record<EnemyId, L>> = {
   mouse: l('No shell, so every small shot counts. A barricade in the middle of its run knocks it silly.', 'Ikke noe skall, så hvert lille skudd teller. En sperring midt i løpet slår den ør.'),
   hawkmoth: l('Never walks, and dives only now and then. Have towers that reach what flies.', 'Går aldri, og stuper bare nå og da. Ha tårn som når det som flyr.'),
 };
-/** Which boss comes in this wave, if any (bosses by nature; not a pair of stag beetles). */
-export const bossIn = (r: LevelDef['roster'], waves: number, wave: number): EnemyId | null => { const e = wave === waves ? r.boss.enemy : wave === r.miniboss?.wave ? r.miniboss.enemy : null; return e && ENEMIES[e].boss ? e : null; };
+/** Which bosses come in this wave, each kind once (bosses by nature; not a pair of stag beetles). */
+export const bossesIn = (r: LevelDef['roster'], waves: number, wave: number): EnemyId[] => { const b = wave === waves ? r.boss : wave === r.miniboss?.wave ? r.miniboss : null; return b ? [...new Set([b.enemy, ...(b.with ?? []).map((x) => x.enemy)])].filter((e) => ENEMIES[e].boss) : []; };
 /** Bosses come one at a time and by name. */
 const BIG: Partial<Record<EnemyId, L>> = { spider: l('The House Spider', 'Husedderkoppen'), centipede: l('The Centipede', 'Skolopenderen'), mouse: l('The Mouse', 'Musa'), hawkmoth: l("The Death's-Head Hawkmoth", 'Dødninghodet') };
 
