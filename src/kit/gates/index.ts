@@ -19,6 +19,7 @@ import { GROUND } from './ground';
 import { AIR } from './air';
 import { Inside } from './inside';
 import { darkTube, outline, type MouthKind, type Outline } from './shapes';
+import { paintGreens, type Greens } from './greens';
 import { lookOf, type GateLook, type Raise, type Raised } from './look';
 
 export { GROUND_STYLES, AIR_STYLES, GATE_S, USUAL, planGates, completeGates, gateColliders, edgeDistance, type GatePlan, type GateStyle } from './plan';
@@ -35,7 +36,7 @@ export interface Gate {
   /** who looks out: how many pairs 0..3 (the fraction is one pair opening), how far they have come 0..1, size in units, shape 0 round 1 cross 2 cluster 3 beads */ eyes(n: number, near: number, size: number, shape: number, color: THREE.Color): void;
 }
 export interface GateSet { group: THREE.Group; gates: Gate[]; tris: number; update(dt: number, t: number, night: number): void; dispose(): void }
-export interface GateOpts { /** for every gate */ all?: Partial<GateLook>; /** per gate: roads first, then air routes */ looks?: (Partial<GateLook> | undefined)[]; /** ground the stones stand on; default def.height */ ground?: (x: number, z: number) => number; /** level art has its own model for these: only dark, eyes and sign are made */ own?: number[]; /** where the audience sits, radians (0 = +Z); signposts look there. Default the level's camera */ face?: number }
+export interface GateOpts { /** for every gate */ all?: Partial<GateLook>; /** per gate: roads first, then air routes */ looks?: (Partial<GateLook> | undefined)[]; /** ground the stones stand on; default def.height */ ground?: (x: number, z: number) => number; /** level art has its own model for these: only dark, eyes and sign are made */ own?: number[]; /** where the audience sits, radians (0 = +Z); signposts look there. Default the level's camera */ face?: number; /** moss and turf in the diorama's own two greens, light and deep */ greens?: Greens }
 
 /** Everything that would hang over the edge of the slab is cut flush with it: just inside the skin of its side, so nothing shows through below ground, with a face that looks outward. */
 function trim(group: THREE.Group, b: Bounds, gap = 0.2): void {
@@ -79,10 +80,11 @@ export function raiseGates(engine: Engine | null, id: LevelId, plans: readonly G
   }
   const built: Built = b.build(), doorOf: Record<number, { o: THREE.Group; set: (o: THREE.Group, k: number, t: number) => void }[]> = {}; for (const q of hinges) { const n = built.nodes[q.name]; if (n) (doorOf[q.gate] ??= []).push({ o: n, set: q.set }); }
   if (bounds) { const own = new THREE.Group(); for (const c of [...built.group.children]) if (!hinges.some((q) => q.name === c.name)) own.add(c); trim(own, bounds); built.group.add(...own.children); }
+  const paint = o.greens ? paintGreens(built.group, o.greens) : [];
   inside = new Inside(pos, dat, idx, seats); for (const g of gates) { const l = g.look, i = g.plan.i, c = new THREE.Color(); c.set(l.tone); inside.u.uTone.value[i].set(c.r, c.g, c.b, Math.max(0.8, g.depth * 0.8)); inside.u.uDeep.value[i].set(g.dark.r, g.dark.g, g.dark.b, Math.max(0.8, g.depth + 0.2)); g.open(0); }
   if (bounds) { const e = inside.mesh; const holder = new THREE.Group(); holder.add(e); trim(holder, bounds); holder.remove(e); }
   group.add(built.group, inside.mesh, inside.eyes); const lights: LogicalLight[] = engine ? built.install(engine) : [];
-  return { group, gates, tris: built.tris + idx.length / 3, update(dt, t, night) { built.update(dt, t, night); }, dispose() { group.removeFromParent(); built.dispose(); inside.dispose(); for (const l of lights) engine?.lights.remove(l); } };
+  return { group, gates, tris: built.tris + idx.length / 3, update(dt, t, night) { built.update(dt, t, night); }, dispose() { group.removeFromParent(); built.dispose(); inside.dispose(); for (const m of paint) m.dispose(); for (const l of lights) engine?.lights.remove(l); } };
 }
 /** All gates of a diorama, where def.ts puts them. */
 export const placeGates = (engine: Engine, def: Slab, o: GateOpts = {}): GateSet => raiseGates(engine, def.id, planGates(def), def.bounds, o.ground ?? def.height, { face: ((def.camera?.yaw ?? 0) * Math.PI) / 180, ...o });

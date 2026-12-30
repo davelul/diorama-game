@@ -22,7 +22,7 @@ import { FoePlate, Titles, type CardKind } from './titles';
 import { HeroCluster, MateRow } from './cluster';
 import { PlotMenu, type PlotPreview, type Projected } from './radial';
 import { DraftView } from './draft';
-import { EdgeMarks, Hints, JAM_ICON, Slips } from './notes';
+import { EdgeMarks, Hints, JAM_ICON, Slips, type CardRect } from './notes';
 import { TouchControls } from './touch';
 
 export type { PlotPreview, Projected };
@@ -31,7 +31,7 @@ export interface HudOptions {
   /** the hero slot played on this machine: always exactly one */ localSlots: number[];
   send(slot: number, c: Command): void;
   /** world position → CSS pixels */ project(x: number, y: number, z: number): Projected;
-  /** where a gate hangs its notice (the nail, world space); null = it has none */ notice?(gate: number): { x: number; y: number; z: number } | null;
+  /** where a gate's notice is on screen, CSS px; null = it has none */ notice?(gate: number): CardRect | null;
   /** ghost to show on a plot while choosing; null clears it */ onPreview(localIndex: number, p: PlotPreview | null): void;
   onPause(): void;
   /** may this player change speed? (alone or host) */ canSpeed?: boolean;

@@ -12,6 +12,7 @@ import { S } from '../strings';
 import { heroIcon, icon, playerSign, type UiIcon } from '../icons';
 import { pestArt } from '../pests-art';
 import { glyphHtml, richText, uiBus } from '../widgets';
+import { NOTICE_H, noticeWidth } from '../notice';
 import type { Projected } from './radial';
 
 /** Slips along the right edge. */
@@ -37,16 +38,16 @@ export class Slips extends View {
 
 export const JAM_ICON: Record<Exclude<JamKind, ''>, UiIcon> = { glue: 'oil', web: 'web', sting: 'sting', dust: 'warn', knock: 'wrench' };
 interface Mark { el: HTMLElement; arrow: HTMLElement; /** half its size, for wide ones */ hw?: number; hh?: number }
-/** a notice at a gate (src/view/gates-signs.ts) in units: how wide it is with n pests on it, and how far it hangs down */
-const CARD_W = (n: number): number => (n * 112 + 14) / 93, CARD_H = 1.55;
+/** a gate's notice on screen, CSS px (src/view/gates-signs.ts) */
+export interface CardRect { x0: number; y0: number; x1: number; y1: number; behind: boolean }
 /** Markers over things in the world that slide along the edge of the picture when the thing is outside it. */
 export class EdgeMarks extends View {
   private m = new Map<string, Mark>(); private pings: { x: number; z: number; t: number; by: number; id: number }[] = []; private pid = 0; private seen = new Set<string>(); private jamMax = new Map<number, number>(); private warned = new Map<number, number>(); private mouths: { x: number; y: number; z: number }[] | null = null;
   private taken: number[] = []; private solid: DOMRect[] = []; private solidT = 0;
-  /** what every gate says about the wave to come, the same list as on its notice */ private lists: { key: string; boss: boolean; list: { enemy: EnemyId; count: number }[] }[] = []; private hung: ({ x: number; y: number; z: number } | null)[] = []; private away: boolean[] = [];
+  /** what every gate says about the wave to come, the same list as on its notice */ private lists: { key: string; boss: boolean; list: { enemy: EnemyId; count: number }[] }[] = []; private away: boolean[] = [];
   /** what a hint must not cover: left, top, right, bottom of every notice that can be seen and of every sign for one that cannot */ readonly notices: number[] = [];
-  constructor(private o: { def: LevelDef; slot: number; /** the nail a gate's notice hangs from, world space */ notice?(gate: number): { x: number; y: number; z: number } | null; project(x: number, y: number, z: number): Projected; /** the panels in the corners */ corners(): HTMLElement[] }) { super('edges'); }
-  protected build(): void { this.m.clear(); this.hung = []; this.away = []; }
+  constructor(private o: { def: LevelDef; slot: number; /** where a gate's notice hangs */ notice?(gate: number): CardRect | null; project(x: number, y: number, z: number): Projected; /** the panels in the corners */ corners(): HTMLElement[] }) { super('edges'); }
+  protected build(): void { this.m.clear(); this.away = []; }
   ping(x: number, z: number, by: number): void { this.pings.push({ x, z, t: 4, by, id: ++this.pid }); }
   /** a boss is about to hit these towers */ warn(towers: readonly number[], secs: number): void { for (const id of towers) this.warned.set(id, secs); }
   /** where each gate opens, roads first, then the routes in the air */
@@ -66,11 +67,12 @@ export class EdgeMarks extends View {
   private gates(s: GameState): void {
     const N = this.notices; N.length = 0; if (s.phase !== 'build' || s.draft) return; const W = innerWidth, H = innerHeight;
     for (let i = 0; i < this.lists.length; i++) {
-      const l = this.lists[i]; if (!l?.list.length) continue; const at = (this.hung[i] ??= this.o.notice?.(i) ?? null) ?? this.gate(i); if (!at) continue;
-      const a = this.o.project(at.x, at.y, at.z), b = this.o.project(at.x, at.y - CARD_H, at.z), n = Math.min(3, l.list.length), hgt = Math.max(8, b.y - a.y), hw = (hgt / CARD_H) * CARD_W(n) * 0.5, x0 = a.x - hw, x1 = a.x + hw, y0 = a.y, y1 = a.y + hgt;
-      const part = (l0: number, t0: number, r0: number, b0: number): number => Math.max(0, Math.min(x1, r0) - Math.max(x0, l0)) * Math.max(0, Math.min(y1, b0) - Math.max(y0, t0)); let free = a.behind ? 0 : part(0, 0, W, H); if (free) for (const r of this.solid) free -= part(r.left, r.top, r.right, r.bottom);
-      const share = free / (hgt * hw * 2), gone = (this.away[i] = share < (this.away[i] ? 0.85 : 0.7)); if (!gone) { N.push(x0, y0, x1, y1); continue; }
-      this.sign('n' + i + l.key, l, a.behind ? W - a.x : a.x, a.behind ? H + 400 : (y0 + y1) / 2);
+      const l = this.lists[i]; if (!l?.list.length) continue; let c = this.o.notice?.(i) ?? null;
+      if (!c) { /* no card of its own: as if one hung in the opening */ const at = this.gate(i); if (!at) continue; const a = this.o.project(at.x, at.y, at.z), b = this.o.project(at.x, at.y - NOTICE_H * 0.95, at.z), hgt = Math.max(8, b.y - a.y), hw = (hgt / NOTICE_H) * noticeWidth(Math.min(3, l.list.length)) * 0.5; c = { x0: a.x - hw, x1: a.x + hw, y0: a.y, y1: a.y + hgt, behind: a.behind }; }
+      const { x0, y0, x1, y1, behind } = c, mid = (x0 + x1) / 2;
+      const part = (l0: number, t0: number, r0: number, b0: number): number => Math.max(0, Math.min(x1, r0) - Math.max(x0, l0)) * Math.max(0, Math.min(y1, b0) - Math.max(y0, t0)); let free = behind ? 0 : part(0, 0, W, H); if (free) for (const r of this.solid) free -= part(r.left, r.top, r.right, r.bottom);
+      const share = free / Math.max(1, (y1 - y0) * (x1 - x0)), gone = (this.away[i] = share < (this.away[i] ? 0.85 : 0.7)); if (!gone) { N.push(x0, y0, x1, y1); continue; }
+      this.sign('n' + i + l.key, l, behind ? W - mid : mid, behind ? H + 400 : (y0 + y1) / 2);
     }
   }
   private sign(key: string, l: { boss: boolean; list: { enemy: EnemyId; count: number }[] }, tx: number, ty: number): void {

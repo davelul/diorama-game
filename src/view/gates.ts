@@ -11,6 +11,7 @@ import { gatesOf, type Gate, type GateSet } from '@/kit/gates';
 import type { BurstOpts } from './vfx';
 import type { ViewCtx, ViewSystem } from './types';
 import { setGateMouths } from './gates-emerge';
+import { Room, clearings } from './gates-notice';
 import { Signs, type Notice } from './gates-signs';
 
 /** The eyes each one is drawn with (iris colour in ./pests/models), as they look from the dark. shape: 0 round and curious, 1 slanted and cross, 3 beads */
@@ -31,7 +32,8 @@ function spring(x: number, v: number, goal: number, k: number, c: number, dt: nu
 
 export function createGates(ctx: ViewCtx): ViewSystem {
   const set: GateSet = gatesOf(ctx.engine, ctx.def, ctx.art);
-  const roads = ctx.def.paths.length, signs = new Signs(set.gates.map((g) => g.sign && g.sign.clone().setY(g.sign.y + (g.air ? 0 : 1.72))), ((ctx.def.camera?.yaw ?? 0) * Math.PI) / 180); set.group.add(signs.mesh);
+  const roads = ctx.def.paths.length, yaw = ((ctx.def.camera?.yaw ?? 0) * Math.PI) / 180, nails = set.gates.map((g) => g.sign && g.sign.clone().setY(g.sign.y + (g.air ? 0 : 1.72))), clear = clearings(ctx.def, set.gates.map((g) => g.plan));
+  const signs = new Signs(nails, yaw, nails.map((n) => n && new Room([n.x, n.y, n.z], yaw, ctx.def.camera?.pitch ?? 48, clear))), view = new THREE.Vector2(); set.group.add(signs.mesh);
   setGateMouths(set.gates.map((g) => ({ x: g.plan.x, y: g.plan.y, z: g.plan.z, heading: g.plan.heading, w: g.plan.w, h: g.plan.h, s: g.plan.s, air: g.air, dark: g.dark, depth: g.depth })), roads);
   const lives: Life[] = set.gates.map((g) => ({ g, list: [], stir: 0, sign: 0, signV: 0, tilt: 0, crumb: 2, t0: -1, dur: 1, n: 0, boss: '', blown: false, door: 0, doorV: 0, last: '', glow: 0, puffT: 0, guest: -9 })); let seed = 7; const rnd = (): number => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const crumbs = (l: Life, n: number, s = 1): void => { const p = l.g.crumbs[Math.floor(rnd() * l.g.crumbs.length)]; if (!p) return; const d = l.g.debris === 'leaves' || l.g.debris === 'snow' || l.g.debris === 'sand' ? DEBRIS[l.g.debris] : {}; ctx.vfx.burst({ x: p.x, y: p.y, z: p.z, count: n, speed: 0.4, up: 0, size: 0.5 * s, life: 0.9, gravity: 5, spread: 0.3, color: '#d8c8b0', ...d }); };
@@ -73,7 +75,7 @@ export function createGates(ctx: ViewCtx): ViewSystem {
         // the notice hops up for the calm and drops away when they are out
         const show = build && l.list.length ? 1 : 0; { const S = spring(l.sign, l.signV, show, 130, 13, dt); l.sign = Math.max(0, S.x); l.signV = S.v; } if (!show && l.sign < 0.01) l.sign = l.signV = 0; l.tilt = (opening ? 0.05 * Math.sin(t * 27) : 0) + (1 - Math.min(1, l.sign)) * 0.5; signs.pose(i, l.sign, l.tilt);
       }
-      signs.refresh(); set.update(c.dt, c.engine.time, c.engine.night);
+      signs.fit(c.engine.camera, c.engine.renderer.getSize(view).y); signs.refresh(); set.update(c.dt, c.engine.time, c.engine.night);
     },
     dispose() { signs.mesh.removeFromParent(); signs.dispose(); setGateMouths([], 0); },
   };

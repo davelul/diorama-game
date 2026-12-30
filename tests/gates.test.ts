@@ -10,10 +10,14 @@ import { AIR } from '@/kit/gates/air';
 import { lookOf } from '@/kit/gates/look';
 import { outline } from '@/kit/gates/shapes';
 import { Rng } from '@/core/rng';
+import { GROW, Room, cardBox, clearings, type Growth } from '@/view/gates-notice';
+import { NOTICE_DOWN, NOTICE_LEAN, noticeWidth } from '@/ui/notice';
+import type { GateSet } from '@/kit/gates';
 import { ENEMIES } from '@/content/enemies';
 import type { Collider, LevelDef } from '@/levels/types';
 import { Rig } from './sim-util';
 
+const ART = import.meta.glob('../src/levels/*/gates.ts');
 const hits = (c: Collider, x: number, z: number, pad = 0): boolean => { const dx = x - c.c[0], dz = z - c.c[1]; if ('r' in c) return Math.hypot(dx, dz) < c.r + pad; const s = Math.sin(c.rot), k = Math.cos(c.rot); return Math.abs(dx * k - dz * s) < c.h[0] + pad && Math.abs(dx * s + dz * k) < c.h[1] + pad; };
 
 /** What stands in the dark of a gate: rays down the middle 60 % of it, following taper and bend. Faces turned away do not count: they are not drawn. */
@@ -40,6 +44,16 @@ describe('gates', { timeout: 120000 }, () => {
   });
   it.each([...GROUND_STYLES.map((s) => [s, false] as const), ...AIR_STYLES.map((s) => [s, true] as const)])('%s: nothing stands in its dark', (style, air) => {
     for (const depth of [1.5, 3, 4.5]) for (const w of air ? [1.4, 2.3] : [2.6, 3.4]) expect(inTheDark(style, air, w, depth), `${w} wide, ${depth} deep`).toEqual([]);
+  });
+  it.each(LEVEL_ORDER.map((id) => [id]))('%s: a notice that is drawn larger covers no more of openings and roads than before', async (id) => {
+    const def = await loadDef(id), set = ((await ART[`../src/levels/${id}/gates.ts`]()) as { gates(e: never, d: LevelDef): GateSet }).gates(null as never, def), c = clearings(def, set.gates.map((g) => g.plan)); let room = 0, n = 0;
+    for (const g of set.gates) if (g.sign) {
+      const nail: [number, number, number] = [g.sign.x, g.sign.y + (g.air ? 0 : 1.72), g.sign.z], r = new Room(nail, 0, def.camera.pitch, c), a = (def.camera.pitch * Math.PI) / 180;
+      // the same as the audience sees it, worked out the long way: onto the plane of the picture
+      const flat = (p: readonly number[]): [number, number] => [p[0], p[1] * Math.cos(a) - p[2] * Math.sin(a)], spot = c.keep.map(flat), on = (k: number, q: Growth, w: number): number => { const b = cardBox(w, q, k), P = [[b[0], b[1]], [b[2], b[3]]].map(([x, y]) => flat([nail[0] + x, nail[1] - y * NOTICE_DOWN, nail[2] + y * NOTICE_LEAN + 0.12])); return spot.filter(([x, y]) => x > P[0][0] && x < P[1][0] && y < P[0][1] && y > P[1][1]).length; };
+      for (const m of [1, 2, 3]) { const w = noticeWidth(m), q = r.grow(w); expect(q.k).toBeGreaterThanOrEqual(1); expect(q.k).toBeLessThanOrEqual(GROW); for (let k = 1.05; k <= q.k + 1e-6; k += 0.05) expect(on(k, q, w), `${g.style} ${g.plan.i}, ${m} on it, at ${k.toFixed(2)}`).toBeLessThanOrEqual(on(1, q, w)); if (m < 3) { room += q.k; n++; } }
+    }
+    if (n) expect(room / n, 'most of them find room').toBeGreaterThan(1.4); set.dispose();
   });
   it('on the cove nobody is hurt before all of it stands in the light, wherever heroes and towers wait', async () => {
     const def = await loadDef('cove'), plans = planGates(def), seen = new Map<string, number>();

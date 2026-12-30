@@ -2,16 +2,19 @@
 import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import type { LevelDef } from '@/levels/types';
+import type { CardOnScreen } from '@/view/gates-signs';
 
 const v = new THREE.Vector3(), o = new THREE.Vector3(), d = new THREE.Vector3();
 export function project(engine: Engine, x: number, y: number, z: number): { x: number; y: number; behind: boolean } {
   v.set(x, y, z).project(engine.camera); const c = engine.container;
   return { x: (v.x * 0.5 + 0.5) * c.clientWidth, y: (0.5 - v.y * 0.5) * c.clientHeight, behind: v.z > 1 };
 }
-/** The nail that gate `i` hangs its notice from (src/view/gates-signs.ts), or null. */
-export function noticeAt(engine: Engine, i: number): { x: number; y: number; z: number } | null {
-  const at = (engine.scene.getObjectByName('gates:signs') as THREE.Mesh | undefined)?.geometry.getAttribute('iAt'); if (!at || i >= at.count || at.getY(i) < -90) return null;
-  return { x: at.getX(i), y: at.getY(i), z: at.getZ(i) };
+const boards = new WeakMap<Engine, THREE.Object3D>();
+/** Where gate `i` hangs its notice now (src/view/gates-signs.ts), CSS pixels, or null: it has none. */
+export function noticeAt(engine: Engine, i: number): { x0: number; y0: number; x1: number; y1: number; behind: boolean } | null {
+  let m = boards.get(engine); if (!m?.parent) { m = engine.scene.getObjectByName('gates:signs'); if (!m) return null; boards.set(engine, m); }
+  const b = (m.userData.card as (i: number, cam: THREE.Camera) => CardOnScreen | null)(i, engine.camera); if (!b) return null; const { clientWidth: W, clientHeight: H } = engine.container;
+  return { x0: (b.x0 * 0.5 + 0.5) * W, x1: (b.x1 * 0.5 + 0.5) * W, y0: (0.5 - b.y1 * 0.5) * H, y1: (0.5 - b.y0 * 0.5) * H, behind: b.behind };
 }
 /** March the view ray against the height function. */
 export function pickGround(engine: Engine, def: LevelDef, px: number, py: number): { x: number; z: number } | null {
