@@ -28,16 +28,16 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
     road: { tex: 'road', color: '#e3cca4', rut: 0.4, wobble: 0.16 }, plot: { tex: 'road', color: '#8f99c0' },
     layers: [
       { tex: 'dirt', color: '#56618f' },
-      { tex: 'basalt', color: '#4b5684', mask: m.patches(0.05, 0.36, 0.03, 2) },
+      { tex: 'basalt', color: '#4b5684', scale: 1.7, mask: m.patches(0.05, 0.29, 0.03, 2) },
       { tex: 'sand', color: '#66719e', mask: m.patches(0.06, 0.26, 0.04, 6) },
-      { tex: 'basalt', color: '#3a4270', mask: (x, z) => { const d = shoreD(x, z) + (noise2(x * 0.45, z * 0.45) - 0.5) * 1.4; return 1 - smooth(1.7, 1.95, d); } },
+      { tex: 'basalt', color: '#3a4270', scale: 1.4, mask: (x, z) => { const d = shoreD(x, z) + (noise2(x * 0.45, z * 0.45) - 0.5) * 1.4; return 1 - smooth(1.7, 1.95, d); } },
       { tex: 'basalt', color: '#35355c', glow: '#ff6a1c', mask: seams },
       { tex: 'rock', color: '#48527e', mask: (x, z, _h, sl) => Math.max(0, Math.min(1, 1.2 - wallD(x, z)), shoreD(x, z) > 1.4 ? smooth(0.42, 0.8, sl) : 0) },
     ],
   });
   const plinth = buildPlinth(engine, def, { strata: [{ tex: 'gravel', thick: 0.25, tint: '#8089b0', out: 0.04 }, { tex: 'rock', tint: '#6c76a4', thick: 2.2, out: 0.0 }, { tex: 'basalt', scale: 1.1, tint: '#565f8c', thick: 1.0, flat: 1, out: 0.08, glow: '#e8541c', bump: 1.0 }], wood: 'ebony', metal: 'copper', depth: 2.2 });
   group.add(land.group, plinth.group); bin.push(land, plinth);
-  const lava = createLava(engine, { bounds: BOUNDS, y: LAVA_Y, bed: (x, z) => (melt(x, z) < 0.6 ? Math.min(ground(x, z), LAVA_Y + 0.4 + Math.max(0, melt(x, z)) * 3) : 9), crust: 0.6, speed: 0.14, scale: 0.38, lights: 0, embers: 1 });
+  const lava = createLava(engine, { bounds: BOUNDS, y: LAVA_Y, bed: (x, z) => (melt(x, z) < 0.6 ? Math.min(ground(x, z), LAVA_Y + 0.4 + Math.max(0, melt(x, z)) * 3) : 9), crust: 0.44, speed: 0.14, scale: 0.38, lights: 0, embers: 1 });
   group.add(lava.group); bin.push(lava);
   const fall = createWaterfall(engine, { kind: 'lava', x: -19.6, y: 9.2, z: -20.2, dir: 12, width: 2.2, bottomY: LAVA_Y, speed: 0.8, into: undefined }); group.add(fall.group); bin.push(fall);
   const drip = createWaterfall(engine, { kind: 'lava', x: 28.3, y: 5.4, z: 1.9, dir: 270, width: 0.55, bottomY: LAVA_Y, speed: 0.35 }); group.add(drip.group); bin.push(drip);
