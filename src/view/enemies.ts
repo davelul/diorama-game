@@ -19,11 +19,11 @@ const KIN: Partial<Record<EnemyId, EnemyId[]>> = { dustbunny: ['dustling'], spid
 /** share of health at which a boss changes: must follow sim/bosses.ts */
 const PHASES: Partial<Record<EnemyId, number[]>> = { spider: [0.6, 0.28], centipede: [0.75, 0.5, 0.25], mouse: [0.62, 0.3], hawkmoth: [0.65, 0.32] };
 /** a hit shows for one bright frame and a short stagger, then the pest is left in peace this long, so a beam does not make it flicker */
-const CALM = 0.42, FLASH = 0.055, STAGGER = 0.30;
+const CALM = 0.42, FLASH = 0.055, STAGGER = 0.30; /** when a whole flock is hit at once only so many light up, the rest just stagger: no flash the size of the road */ const BRIGHT = 4;
 const seedOf = (id: number): number => { let n = Math.imul(id ^ 0x5bd1e995, 0x27d4eb2d); n = Math.imul(n ^ (n >>> 15), 0x85ebca6b); return ((n ^ (n >>> 13)) >>> 0) / 4294967296; };
 
 // shared by all pests of one frame, so that nothing is allocated per pest: the flags looked at and the time step
-let F = 0, KD = 0;
+let F = 0, KD = 0, lit = 0;
 const on = (bit: number): number => (F & bit ? 1 : 0), to = (now: number, goal: number, r = 9): number => now + (goal - now) * (1 - Math.exp(-r * KD));
 
 export interface EnemiesView extends ViewSystem { /** for tests: posed bone texels this frame and the eased state per id */ debug: { readonly data: Float32Array; readonly used: number; view(id: number): PestView | undefined } }
@@ -51,7 +51,7 @@ export function createEnemies(ctx: ViewCtx): EnemiesView {
     const ph = PHASES[e.type]; if (ph) { let n = 0; for (const q of ph) if (v.hp < q) n++; v.phase = to(v.phase, n / ph.length, 2.2); }
     const act = e.act ?? ''; if (act) { v.act = act; v.actP = clamp01((c.now - e.actT) / Math.max(0.05, e.actD)); v.actW = damp(v.actW, 1, 14 * k, dt); } else { v.actP = 1; v.actW = damp(v.actW, 0, 7 * k, dt); if (v.actW < 0.01) v.act = ''; }
     v.glow = to(v.glow, Math.max(v.heal, boss && act ? 0.8 : 0), 6);
-    if (e.hitT > v.seenHit) { v.seenHit = e.hitT; if (e.hitT > v.hurtT + CALM && c.now - e.hitT < 0.2) v.hurtT = c.now; } const ha = c.now - v.hurtT; v.hit = ha >= 0 && ha < FLASH ? (boss ? 0.45 : 0.85) : 0; v.hurt = ha >= 0 && ha < STAGGER ? (1 - ha / STAGGER) * (boss ? 0.45 : 1) : 0;
+    if (e.hitT > v.seenHit) { v.seenHit = e.hitT; if (e.hitT > v.hurtT + CALM && c.now - e.hitT < 0.2) v.hurtT = lit < BRIGHT ? c.now : c.now - FLASH; } const ha = c.now - v.hurtT; v.hit = ha >= 0 && ha < FLASH ? (boss ? 0.40 : 0.60) : 0; if (v.hit) lit++; v.hurt = ha >= 0 && ha < STAGGER ? (1 - ha / STAGGER) * (boss ? 0.45 : 1) : 0;
     const rate = (1 - on(EF.FROZEN)) * (1 - 0.6 * v.sleep) * (1 - 0.4 * v.slow) * (1 + 0.25 * v.hurry); v.dt = dt * rate; v.clock += v.dt;
     // ground contact and slope
     const s = Math.sin(v.yaw), q = Math.cos(v.yaw), h = m.half * v.scale, w = h * 0.7, yF = c.y(x + s * h, z + q * h), yB = c.y(x - s * h, z - q * h);
@@ -67,7 +67,7 @@ export function createEnemies(ctx: ViewCtx): EnemiesView {
   /** Small ones: flat, up, puff. Big ones play their last scene and go in a row of puffs. */
   function dying(v: PestView, c: ViewCtx, dt: number): boolean {
     const m = v.model, big = BOSS.has(v.type), pop = big ? m.dieDur : v.type === 'stag' ? 0.40 : POP; v.death += dt; v.dt = dt; v.clock += dt; const t = v.type === 'stag' ? v.death * (POP / 0.40) : v.death;
-    v.hit = v.death < FLASH ? 0.8 : 0; v.hurt = 0; v.frozen = v.frost = damp(v.frost, 0, 12, dt); v.run = damp(v.run, 0, 10, dt); v.attack = 0; v.actW = damp(v.actW, 0, 10, dt); v.sleep = v.stun = v.confuse = v.dazzle = 0; v.phase = big ? damp(v.phase, 0, 2, dt) : 0; face(v, dt);
+    v.hit = v.death < FLASH ? 0.5 : 0; v.hurt = 0; v.frozen = v.frost = damp(v.frost, 0, 12, dt); v.run = damp(v.run, 0, 10, dt); v.attack = 0; v.actW = damp(v.actW, 0, 10, dt); v.sleep = v.stun = v.confuse = v.dazzle = 0; v.phase = big ? damp(v.phase, 0, 2, dt) : 0; face(v, dt);
     if (big && v.stage < 1 && v.death > pop * 0.45) { v.stage = 1; const g = c.y(v.x, v.z), bl = m.blobs?.(v), s = v.scale; for (let i = 0; i < 7; i++) { const o = (i / 6 - 0.5) * 2 * m.half * s, q = Math.floor((i / 6) * ((bl?.length ?? 4) / 4 - 1)) * 4; puff(bl ? bl[q] : v.x + Math.sin(v.yaw) * o, (bl ? bl[q + 1] : m.flying ? g : v.y) + 0.7 * s, bl ? bl[q + 2] : v.z + Math.cos(v.yaw) * o, 1.5 * s, i % 2 ? m.dust2 : m.dust, 0.7, i * ((pop * 0.55) / 7), i / 7); } }
     if (v.death < pop) { const real = v.death; v.death = big ? real : t; if (big) v.scale = lerp(v.scale, v.scale * Math.exp(-7 * dt), real > pop - 0.35 ? 1 : 0); crowd.add(v, env); shade(v, big ? 1 - ease((real - pop + 0.35) / 0.35) : 1); v.death = real; return true; }
     if (!big) puff(v.x, v.y + (m.flying ? 0.15 : 0.36 * m.top) * v.scale, v.z, (0.35 + 0.62 * Math.max(m.foot[0], 0.55 * m.top)) * v.scale * 1.15, m.dust, 0.42, 0, v.seed); return false;
@@ -105,7 +105,7 @@ export function createEnemies(ctx: ViewCtx): EnemiesView {
     update(c) {
       frame++; const dt = clamp(c.now - last, 0, 0.12); last = c.now; env.time = c.now; env.ground = c.y;
       const cam = c.engine.camera; crowd.eye.copy(cam.position); crowd.px = c.engine.renderer.domElement.height / (2 * Math.tan((cam.fov * Math.PI) / 360)); marks.px.value = crowd.px;
-      crowd.begin(); ground.begin(); marks.begin(); ice.begin();
+      lit = 0; crowd.begin(); ground.begin(); marks.begin(); ice.begin();
       for (const e of c.state.enemies) {
         let v = views.get(e.id); if (!v || v.type !== e.type) v = make(e.id, e.type); if (v.death >= 0) continue; v.stage = 0; sync(v, e, c, dt); v.seen = frame; if (e.flags & EF.INSIDE && !v.gate) continue; // deep in the dark: gates-emerge hides what is behind the mouth
         crowd.add(v, env); dress(v, e); shade(v);

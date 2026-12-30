@@ -52,6 +52,12 @@ describe('pests', () => {
 
 /** The real sim drives the real view system; only the GPU is missing. */
 describe('pests in a run', () => {
+  test.each([60, 144])('a flock under a beam never strobes (%i Hz)', (hz) => {
+    const engine = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(30), renderer: { domElement: { height: 720 } } }, enemies = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, type: 'beetle', x: i, z: 0, px: i, pz: 0, dir: 0, pdir: 0, alt: 0, hp: 50, maxHp: 90, shield: 0, maxShield: 0, path: -1, s: 20, lane: 0, speed: 1, walk: 0, flags: 0, scale: 1, bornT: -9, hitT: -9, act: '', actT: 0, actD: 1 }));
+    const ctx = { engine, def: { paths: [], roster: { intro: [], miniboss: { enemy: 'beetle' }, boss: { enemy: 'beetle' } } }, y: () => 0, state: { enemies }, alpha: 1, now: 5 } as unknown as ViewCtx, sys = createEnemies(ctx); let most = 0; const flashes = new Map<number, number>(), was = new Set<number>();
+    for (let f = 0; f < hz * 2; f++) { ctx.now += 1 / hz; for (const e of enemies) e.hitT = ctx.now; sys.update(ctx); let n = 0; for (const e of enemies) { const h = sys.debug.view(e.id)!.hit > 0; if (h) { n++; if (!was.has(e.id)) flashes.set(e.id, (flashes.get(e.id) ?? 0) + 1); was.add(e.id); } else was.delete(e.id); } most = Math.max(most, n); }
+    expect(most).toBeGreaterThan(0); expect(most).toBeLessThanOrEqual(6); for (const n of flashes.values()) expect(n).toBeLessThanOrEqual(5); sys.dispose!(); // at most five in two seconds each, a few at a time
+  });
   test('zoo parade: finite bones, sane feet, body where the sim hits it', async () => {
     const def = await loadDef('testbed'), sim = new Sim(runSetup(1), def), camera = new THREE.PerspectiveCamera(30); camera.position.set(0, 29, 26);
     const engine = { scene: new THREE.Scene(), camera, renderer: { domElement: { height: 720 } }, quality: { msaa: 4 } }; const y = (x: number, z: number): number => def.height(x, z);
