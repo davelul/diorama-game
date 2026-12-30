@@ -59,6 +59,8 @@ function horn(b: Mod): void {
 function crescent(b: Mod, S: Surf): void {
   const p: V2[] = [], R0 = 1.32, cx = 0.5, cy = 0.17, R1 = 1.0, d = Math.hypot(cx, cy), dir = Math.atan2(cy, cx), x0 = (d * d + R0 * R0 - R1 * R1) / (2 * d), th = Math.acos(x0 / R0), ph = Math.acos((x0 - d) / R1);
   const a0 = dir + th + 0.15, a1 = dir + TAU - th - 0.15, i0 = dir - ph - 0.22, i1 = dir + ph + 0.22 - TAU; for (let i = 0; i <= 46; i++) { const a = a0 + ((a1 - a0) * i) / 46; p.push([Math.cos(a) * R0, Math.sin(a) * R0]); } for (let i = 0; i <= 34; i++) { const a = i0 + ((i1 - i0) * i) / 34; p.push([cx + Math.cos(a) * R1, cy + Math.sin(a) * R1]); }
+  const round = (q: V2, r: V2, a: number): V2[] => { const m: V2 = [(q[0] + r[0]) / 2, (q[1] + r[1]) / 2], h = Math.hypot(q[0] - r[0], q[1] - r[1]) / 2, ux = (q[0] - m[0]) / h, uy = (q[1] - m[1]) / h, vx = Math.cos(a), vy = Math.sin(a); return [0.25, 0.5, 0.75].map((t) => { const c = Math.cos(t * Math.PI) * h, k = Math.sin(t * Math.PI) * h * 1.1; return [m[0] + ux * c + vx * k, m[1] + uy * c + vy * k] as V2; }); };
+  p.splice(47, 0, ...round(p[46], p[47], a1 + Math.PI / 2)); p.push(...round(p[p.length - 1], p[0], a0 - Math.PI / 2));
   b.ext(S, p, 0.36, { b: 0.04, ink: 'moon', inkBox: [-1.3, -0.56, -0.38, 0.36] }); b.ball(S, [0.09, 0.11, 0.09], -0.84, -0.12, 0.19, { seg: 12 });
   const RC = cloth('#3f5f9e', 0.4), FUR = felt('#f4eee0', 0.8); b.tube(RC, (t) => 0.31 * (1 - t) + 0.03, [[-0.46, 1.08, 0], [-0.36, 1.46, 0.02], [0.0, 1.72, 0.1], [0.42, 1.56, 0.2], [0.62, 1.2, 0.24]], { n: 18, seg: 14 }); b.at([-0.46, 1.08, 0], () => b.torus(RC, 0.29, 0.07, 0, 0, 0, { seg: 22 }), [0, 0, 0.4]); b.ball(M.gold, 0.1, 0.63, 1.1, 0.24); void FUR; b.anchor('song', 0.4, 0.2, 0.2);
 }

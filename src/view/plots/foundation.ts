@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { LevelDef } from '@/levels/types';
 import { Mod, circle, star, turned, type JointDef, type V2 } from '../towers/mod';
-import { M, cloth, foil, metal, paint, stone } from '../towers/surf';
+import { K, M, cloth, foil, metal, paint, stone } from '../towers/surf';
 import { TAU, screw } from '../towers/parts';
 import { Rig, type Design } from '../towers/rig';
 
@@ -40,13 +40,27 @@ function sill(b: Mod): void {
   b.at([0, 0.036, 0], () => b.part('m', [0, 0, 0], () => marker(b, 0.17)));
 }
 
-type Kind = 'std' | 'high' | 'path'; interface Part { g: THREE.BufferGeometry; joints: JointDef[] }
+type Kind = 'std' | 'high' | 'path'; const kindOf = (p: LevelDef['plots'][number]): Kind => (p.kind === 'path' ? 'path' : p.bonus === 'high' ? 'high' : 'std'); interface Part { g: THREE.BufferGeometry; joints: JointDef[] }
 const parts = new Map<Kind, Part>();
 function part(k: Kind): Part { let p = parts.get(k); if (!p) { const b = new Mod('plot-' + k); if (k === 'path') sill(b); else round(b, k === 'high'); parts.set(k, (p = { g: b.finish().solid, joints: b.joints })); } return p; }
 
+/**
+ * An empty plot rests: the polished plate fades to dusty stone near its rim in value, star and brass keep 25–40 % of their contrast
+ * against it, all matt; brown, slate blue and brass-railed stay told apart. Written as packed colour into aFx for the uber shader; `Rig.tag('base<i>' | 'm<i>', rest)` drives it.
+ */
+function restingLook(k: Kind, g: THREE.BufferGeometry, fx: Float32Array, v0: number): void {
+  const srf = g.attributes.aSrf, col = g.attributes.aCol, pos = g.attributes.position, c8 = (i: number, j: number): number => (col.array as Uint8Array)[i * 4 + j], kind = (i: number): number => (srf.array as Uint8Array)[i * 4];
+  const disc = k === 'high' ? [0x27, 0x36, 0x4d] : [0x57, 0x4a, 0x42], dusty = k === 'high' ? [0x52, 0x60, 0x72] : k === 'path' ? [0x62, 0x58, 0x4e] : [0x7f, 0x73, 0x64], edge = [0xa3, 0x95, 0x7d];
+  for (let i = 0; i < pos.count; i++) {
+    const q = kind(i), metal = q === K.METAL, foil_ = q === K.FOIL, laid = q === K.STONE && (srf.array as Uint8Array)[i * 4 + 3] > 0, label = q === K.PAINT; if (!(metal || foil_ || laid || label) || pos.getY(i) > 0.24) continue;
+    const rail = k === 'path' && metal, keep = rail ? 0.72 : foil_ ? 0.36 : label ? 0.6 : metal ? 0.25 : 0.4, from = rail ? [40, 32, 22] : label ? edge : disc, to = rail || label ? from : dusty, m = (j: number): number => Math.max(0, Math.min(255, Math.round(to[j] + (c8(i, j) - from[j]) * keep)));
+    fx[(v0 + i) * 2] = -1; fx[(v0 + i) * 2 + 1] = m(0) * 65536 + m(1) * 256 + m(2);
+  }
+}
+
 /** All foundations of a diorama in one draw call. Joint `m<i>` is the marker of plot i. */
 export function foundations(def: LevelDef, y: (x: number, z: number) => number, yaw: (i: number) => number): Rig {
-  const I = new THREE.Matrix4(), joints: JointDef[] = [{ name: '#data', parent: -1, rest: I, inv: I, drop: -1, fromY: 0 }], P = def.plots.map((p) => part(p.kind === 'path' ? 'path' : p.bonus === 'high' ? 'high' : 'std'));
+  const I = new THREE.Matrix4(), joints: JointDef[] = [{ name: '#data', parent: -1, rest: I, inv: I, drop: -1, fromY: 0 }], P = def.plots.map((p) => part(kindOf(p)));
   let nv = 0, ni = 0; for (const p of P) { nv += p.g.attributes.position.count; ni += p.g.index!.count; }
   const g = new THREE.BufferGeometry(), src = P[0]?.g.attributes ?? {}, out: Record<string, { a: Float32Array | Uint8Array | Uint16Array | Int8Array; n: number; norm: boolean }> = {}; for (const k of Object.keys(src)) { const s = src[k] as THREE.BufferAttribute, C = s.array.constructor as new (n: number) => Float32Array; out[k] = { a: new C(nv * s.itemSize), n: s.itemSize, norm: s.normalized }; }
   const idx = new Uint32Array(ni); let v0 = 0, i0 = 0; const v = new THREE.Vector3(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
@@ -58,5 +72,6 @@ export function foundations(def: LevelDef, y: (x: number, z: number) => number, 
     const s = p.g.index!; for (let k = 0; k < s.count; k++) idx[i0 + k] = s.getX(k) + v0; v0 += n; i0 += s.count;
   });
   for (const k of Object.keys(out)) g.setAttribute(k, new THREE.BufferAttribute(out[k].a, out[k].n, out[k].norm)); g.setIndex(new THREE.BufferAttribute(nv > 65535 ? idx : new Uint16Array(idx), 1));
+  let w0 = 0; def.plots.forEach((p, i) => { restingLook(kindOf(p), P[i].g, out.aFx.a as Float32Array, w0); w0 += P[i].g.attributes.position.count; });
   const d: Design = { key: 'plots', type: 'pins', v: 1, solid: g, glass: null, joints, anchors: {}, anim: () => {}, height: 1, tris: ni / 3, maxDrop: 0, ms: 0 }, rig = new Rig(d); rig.solid.frustumCulled = false; rig.root.updateMatrixWorld(true); return rig;
 }

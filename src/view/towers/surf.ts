@@ -74,6 +74,9 @@ export const VERT_POS = /* glsl */`
 vC = aCol; vS = aSrf; vP = aLp; vInk = aInk; vD = vec4(0.); vE = vec4(0.); float ph = uTime;
 #ifdef USE_SKINNING
   { mat4 D = getBoneMatrix(0.0); vD = D[0]; vE = D[1]; ph = vE.y; }
+  if (aFx.x < -.5) { // resting colour packed in aFx.y; how much it rests rides in the unused bottom row of the joint matrix (Rig.tag)
+    float rs = getBoneMatrix(skinIndex.x)[0][3]; vec3 rc = floor(mod(vec3(aFx.y/65536., aFx.y/256., aFx.y), 256.))/255.; vC.rgb = mix(vC.rgb, rc, rs);
+    if (vS.z > 127.) vS.y = mix(vS.y, max(vS.y, 128.), rs); else { vS.w *= 1. - .85*rs; vS.y = mix(vS.y, max(vS.y, 218.), rs); } }
 #endif
 if (aSrf.x > 14.5 && aSrf.x < 15.5) {
   float R = aFx.x; vec3 c = aLp; vec3 off = transformed; transformed -= c;
@@ -120,7 +123,7 @@ if (k == ${K.WOOD}) {
   c *= .78 + .38*n2.g + .1*n1.r; c = mix(c, vec3(.72,.58,.47), smoothstep(.56,.86,n1.r)*.32); c *= 1. - cav*.45; twH = n2.g*.006 + n2.a*.003;
 } else if (k == ${K.STONE}) {
   vec4 n3 = triNz(P*1.3 + .37, w); c *= .74 + .34*n1.r + .22*(n3.g - .5) + .16*(n2.g - .5); float chip = smoothstep(.30,.16,n3.a); c = mix(c, mix(c*1.45 + .02, vec3(.42,.34,.25), step(.5, fract(n1.g*9.7))), chip*p*.75); c = mix(c, c*vec3(.55,.52,.42), smoothstep(.35,.95,cav + n1.r*.25)*.7);
-  c = mix(c, vec3(.075,.095,.03)*(.7 + .7*n2.g), smoothstep(.60,.86, n1.r*.62 + cav*.7)*(1. - p)*.75); twRough = mix(twRough + (n2.g - .5)*.12, .2 + .12*n1.r, p); twH = ((n3.r*.014 + n2.g*.005))*(1. - p*.97); twClear = p*.6; twClearR = .12;
+  c = mix(c, vec3(.075,.095,.03)*(.7 + .7*n2.g), smoothstep(.60,.86, n1.r*.62 + cav*.7)*(1. - p)*.75); twRough = mix(twRough + (n2.g - .5)*.12, .36 + .14*n1.r, p); twH = ((n3.r*.014 + n2.g*.005))*(1. - p*.97); twClear = p*.35; twClearR = .24;
 } else if (k == ${K.THREAD}) {
   float s = th*2. + P.y*p*255., f = clamp(1.5 - fwidth(s)*.55, 0., 1.), h = mix(.6, .5 + .5*sin(s), f); c *= mix(.42, 1.14, h)*(.9+.2*n2.g); twH = h*.008; twSheen = c*.35;
 } else if (k == ${K.WOUND}) {

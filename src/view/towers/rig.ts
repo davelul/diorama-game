@@ -77,6 +77,8 @@ export class Rig {
     }
     const b = this.buf, D = this.data; b[0] = D.dis; b[1] = D.boost; b[2] = D.heat; b[3] = D.flash; b[4] = D.hover; b[5] = D.swirl; b[6] = D.hurt; b[7] = D.charge; this.tex.needsUpdate = true;
   }
+  /** per joint shader data: 0 = as made, 1 = the resting look (see `aFx` in surf.ts). Call after `update`. */
+  tag(name: string, v: number): void { const i = this.names.get(name); if (i !== undefined) this.buf[i * 16 + 3] = v; }
   resetPose(): void { for (const p of this.poses) p.reset(); }
   dispose(): void { this.tex.dispose(); this.root.removeFromParent(); }
 }
