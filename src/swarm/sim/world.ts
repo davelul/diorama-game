@@ -2,7 +2,7 @@
 import type { Rng } from '@/core/rng';
 import { TAU, wrapAngle } from '@/core/math';
 import type { StageDef } from '../stages/types';
-import { FINE, PESTS, THIEF, type PestDef } from '../content/pests';
+import { FASTEST, FINE, PESTS, THIEF, type PestDef } from '../content/pests';
 import { FF, SHF, type Area, type BuffId, type Crate, type DropKind, type EnemyId, type Foe, type Helper, type HelperKind, type HurtSrc, type Shot, type SwarmEvent, type SwarmState } from '../types';
 import type { Ailment, AreaSpec, FoeX, HurtOpts, ShotSpec, SwarmWorld } from './api';
 import { Grid } from './grid';
@@ -78,7 +78,7 @@ export class World implements SwarmWorld {
   spawn(type: EnemyId, x: number, z: number, o: SpawnOpts = {}): Mob {
     const d = PESTS[type], heavy = d.hp > 60, boss = !!o.boss, elite = !!o.elite && !boss, t = this.now, p = this.free(x, z, Math.min(0.9, d.r)); let hp = d.hp * this.hpK * (o.hp ?? 1), scale = o.scale ?? 1;
     if (elite) { hp *= heavy ? FINE.heavyHp : FINE.hp; scale *= heavy ? FINE.heavyScale : FINE.scale; } if (o.thief) { hp *= THIEF.hp; scale *= THIEF.scale; } else if (!elite && !boss) scale *= 0.92 + this.rng.next() * 0.16;
-    const pace = d.speed * this.speedK * (elite ? FINE.speed : 1) * (o.thief ? THIEF.speed : 1) * (o.speed ?? 1) * (boss ? 1 : 0.94 + this.rng.next() * 0.12);
+    const pace = (o.thief || boss ? d.speed * this.speedK : Math.min(FASTEST, d.speed * this.speedK * (elite ? FINE.speed : 1))) * (o.thief ? THIEF.speed : 1) * (o.speed ?? 1) * (boss ? 1 : 0.94 + this.rng.next() * 0.12);
     const f: Foe = { id: this.nextId++, type, x: p.x, z: p.z, px: p.x, pz: p.z, dir: o.dir ?? 0, pdir: o.dir ?? 0, alt: d.alt, hp, maxHp: hp, scale, flags: (elite ? FF.ELITE : 0) | (boss ? FF.BOSS : 0) | (o.thief ? FF.THIEF | FF.GOLDEN : 0) | (o.rising ? FF.RISING : 0) | (type === 'larva' ? FF.SHIELDED : 0), hitT: -9, bornT: t, walk: this.rng.next() * 6, speed: pace, act: '', actT: 0, actD: 0 };
     const m: Mob = { f, def: d, type, r: d.r * scale, mass: d.mass * (elite ? FINE.mass : 1), armour: d.armour, elite, boss, flying: d.alt > 0, dead: false, slowT: 0, slowK: 1, freezeT: 0, stunT: 0, sleepT: 0, inkT: 0, burnT: 0, burnDps: 0, poisonT: 0, poisonDps: 0, by: -1,
       dmg: d.dmg * this.dmgK * (elite ? FINE.dmg : 1) * (o.dmg ?? 1), xp: d.xp * (elite ? FINE.xp : 1) * (o.xp ?? 1), cc: elite ? Math.min(d.cc, FINE.cc) : d.cc, pace, kx: 0, kz: 0, to: o.to ?? this.closest(p.x, p.z), think: 0, gx: 0, gz: 0, t: 0, cool: 1 + this.rng.next() * 2, a: 0, b: 0, side: this.rng.next() < 0.5 ? -1 : 1, wob: this.rng.next() * TAU, phase: 0, way: false,

@@ -1,7 +1,7 @@
 /** How the crowd moves and what each kind is up to. One pass over all of them per step; nothing is allocated for those that merely walk. Bosses: bosses.ts. */
 import { lerpAngle } from '@/core/math';
 import { FF, SHF, type FoeAct } from '../types';
-import { RUSHES } from '../content/pests';
+import { FASTEST, RUSHES } from '../content/pests';
 import type { Hand } from './hand';
 import { bossThink } from './bosses';
 import { World, type Mob } from './world';
@@ -76,7 +76,7 @@ function windup(w: World, m: Mob, a: FoeAct, dur: number): void { m.f.flags |= F
 /** What each kind does. The pattern of everything that charges: lead-in one can see, rush in a straight line, breather. */
 function mind(w: World, m: Mob, T: Hand | undefined, d: number, dt: number): void {
   const f = m.f, now = w.now, quick = m.elite ? 0.75 : 1, kind = m.def.mind; if (f.flags & FF.THIEF) { thief(w, m, d, dt); return; }
-  if (m.form > 0) { m.form -= dt; want.x = m.fx; want.z = m.fz; return; } if (!T || T.h.state !== 'alive') { want.v *= 0.4; return; }
+  if (m.form > 0) { m.form -= dt; want.x = m.fx; want.z = m.fz; /* whoever came charging in goes on at a walk: nothing that hunts is faster than a figure */ if (m.form <= 0) m.pace = Math.min(m.pace, m.def.speed * w.speedK * 1.06, FASTEST); return; } if (!T || T.h.state !== 'alive') { want.v *= 0.4; return; }
   if (f.act === 'charge') { want.x = m.fx; want.z = m.fz; want.v = m.a; m.t -= dt; if (kind === 'charge') gore(w, m); if (m.t <= 0) { f.flags &= ~(FF.CHARGING | FF.CURLED); act(w, m, '', 0); m.t = kind === 'jump' || kind === 'flank' ? 0.15 : 0.8; m.phase = -1; } return; }
   if (m.phase === -1) { want.v = 0; if ((m.t -= dt) <= 0) m.phase = 0; return; }
   switch (kind) {

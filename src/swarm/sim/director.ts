@@ -10,6 +10,8 @@ import type { Mob, SpawnOpts, World } from './world';
 /** share of the missing heads made up for in a second */ const REFILL = 0.3;
 /** just outside of what a figure sees */ const VX = 24.5, VZ = 17.5, YARD = 3.5;
 
+/** who there is most of */ const most = (l: Partial<Record<EnemyId, number>>): EnemyId => (Object.keys(l) as EnemyId[]).reduce((a, b) => (l[b]! > l[a]! ? b : a));
+
 export class Director {
   private acc = 0; private formT = 26; private eliteT = ELITE_FROM; eventT = EVENT_FROM; bossN = 0; private warned = false; private readonly plans: { t: number; f: () => void }[] = []; private last: SwarmEventId | '' = ''; private hunted: Mob[] = []; private thiefM: Mob | null = null; private stallId = -1; private readonly seen = new Set<SwarmEventId>(); private lullT = 0; private again = 0;
   private readonly yaw: number; readonly cast; private readonly spot = { x: 0, z: 0, ok: false };
@@ -98,7 +100,7 @@ export class Director {
   }
   /** a file of them straight across the picture, announced on the ground */
   private stampede(slot: number, dir: number, n: number): void {
-    const w = this.w, h = w.heroes[slot].h, s = Math.sin(dir), c = Math.cos(dir), x = h.x - s * 21, z = h.z - c * 21, warn = 1.5, k = this.cast.rush, kind: EnemyId = this.min > 9 && k === 'silverfish' ? 'earwig' : k; w.emit({ e: 'tell', id: -1, x, z, r: 3.4, dir, len: 42, dur: warn });
+    const w = this.w, h = w.heroes[slot].h, s = Math.sin(dir), c = Math.cos(dir), x = h.x - s * 21, z = h.z - c * 21, warn = 1.5, k = this.cast.rush, kind: EnemyId = this.min < 2.5 ? most(this.cast.mix[0]) : this.min > 9 && k === 'silverfish' ? 'earwig' : k; w.emit({ e: 'tell', id: -1, x, z, r: 3.4, dir, len: 42, dur: warn });
     this.plan(warn, () => { for (let i = 0; i < n; i++) { const a = (i % 5 - 2) * 1.35 + w.rng.range(-0.3, 0.3), b = Math.floor(i / 5) * 0.95 + w.rng.next() * 0.6, px = x + c * a - s * b, pz = z - s * a - c * b, out = !w.grid.inside(px, pz, 0.5), q = w.free(px, pz, 0.5); w.spawn(kind, q.x, q.z, { dir, form: 5.2, ev: true, speed: 9 / PESTS[kind].speed, dmg: 1.15, xp: 0.8, rising: out }); } });
   }
   private during(dt: number): void {

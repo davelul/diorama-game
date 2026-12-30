@@ -33,6 +33,7 @@ export const PESTS: Record<EnemyId, PestDef> = {
   hawkmoth: P(1600, 2.6, 1.6, 30, 20, 60, 'boss', 1, l('Dives along a line, beats up dust, and puts out every light but yours for a while.', 'Stuper langs en linje, virvler opp støv og slukker alle lys unntatt ditt en stund.'), { cc: 0.3, armour: 1, alt: 2.2 }),
 };
 /** A fine specimen: larger, tougher, carries a chest. Heavy ones grow less. */
+/** nobody walks faster than this, however late it is: a figure can always walk away (rushes, which are announced, are another matter) */ export const FASTEST = 5.2;
 export const FINE = { hp: 9, heavyHp: 3.2, scale: 1.55, heavyScale: 1.25, dmg: 1.35, speed: 1.06, mass: 3, xp: 8, cc: 0.6 };
 /** The golden thief. */ export const THIEF = { hp: 16, scale: 1.3, speed: 1.25, gold: 60 };
 /** Whoever winds up for one of these has made up their mind: a straight line, so fast (units a second), for so long (seconds). Guests' screens (net/foes.ts) reckon with the same table. */

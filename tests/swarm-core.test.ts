@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EVOLVE } from '@/swarm/content/nights';
+import { PESTS } from '@/swarm/content/pests';
 import { WEAPONS } from '@/swarm/content/weapons';
 import { SwarmSim, type SlotCommand, type SwarmSave } from '@/swarm/sim';
 import { swarmBot } from '@/swarm/sim/bot';
@@ -59,6 +60,10 @@ describe('cards', () => {
   it('ignore an answer to an old hand', () => { const sim = dealt(), s = sim.state, seq = s.draft!.seq; sim.step(still, [{ slot: 0, c: { t: 'reroll', seq } }]); expect(s.draft!.seq).toBe(seq + 1); sim.step(still, [{ slot: 0, c: { t: 'pick', seq, i: 0 } }]); expect(s.draft!.picked[0]).toBeNull(); });
   it('evolve a weapon at level 8 with its partner once the night is deep, one at a time, from cards and first of all from chests', () => { const sim = quiet(), me = sim.world.heroes[0]; sim.cheat(0, 'give', 8, 'longbow'); expect(sim.table.pool(me).some((c) => c.kind === 'evolve')).toBe(false); sim.cheat(0, 'give', 1, WEAPONS.longbow.evo.with); expect(sim.table.pool(me).some((c) => c.kind === 'evolve')).toBe(false); sim.state.time = EVOLVE.from; expect(sim.table.pool(me).some((c) => c.kind === 'evolve' && c.id === 'longbow')).toBe(true); sim.cheat(0, 'chest'); expect(sim.state.phase).toBe('chest'); expect(sim.state.chest!.prizes[0].kind).toBe('evolve'); expect(me.h.weapons[0].evolved).toBe(true); expect(sim.table.ripe(me)).toBe(false); expect(me.h.evoFrom).toBe(EVOLVE.from + EVOLVE.gap); for (let i = 0; i < 90; i++) sim.step(still, answer(sim)); expect(sim.state.phase).toBe('play'); });
   it('come one after another when several levels come at once', () => { const sim = quiet(), s = sim.state; s.xp = 120; let n = 0; for (let i = 0; i < 200; i++) { if (s.draft) n = Math.max(n, s.draft.more); sim.step(still, i % 3 ? [] : answer(sim)); } expect(s.level).toBeGreaterThan(3); expect(n).toBeGreaterThan(0); expect(s.phase).toBe('play'); });
+});
+
+describe('a stampede', () => {
+  it('runs straight through and then goes on at a walk: nobody can be hunted by something faster than they are', () => { const sim = quiet(), w = sim.world; sim.cheat(0, 'god'); sim.cheat(0, 'time', 200); const m = put(sim, 'earwig', 0, -20, { dir: 0, form: 2, ev: true, speed: 3 }); expect(m.pace).toBeGreaterThan(8); run(sim, 1); expect(m.f.z).toBeGreaterThan(-13); run(sim, 1.5); expect(m.pace).toBeLessThan(sim.state.heroes[0].speed); w.speedK = 2; for (const t of Object.keys(PESTS) as EnemyId[]) if (!bosses.includes(t)) expect(put(sim, t, 30, 30).pace, t).toBeLessThanOrEqual(5.52); });
 });
 
 describe('the morning', () => {
