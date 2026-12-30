@@ -24,6 +24,7 @@ import { Showcase } from './showcase';
 interface Run {
   session: Session; net: NetSession | null; view: GameView; def: LevelDef; hud: ReturnType<UI['startHud']>; req: RunRequest;
   endT: number; over: boolean; paused: ReturnType<UI['pause']> | null; photo: PhotoRig | null; slow: number;
+  /** guest: the host is waiting in the lobby */ recall?: boolean; /** guest: has been told that the host is gone */ told?: boolean;
 }
 
 export class Game {
@@ -43,7 +44,9 @@ export class Game {
     this.ui.store.onChange(() => this.applySettings()); this.applySettings();
     this.lobby.runExtras = () => ({ unlockedTowers: unlockedTowers(this.ui.store.profile) });
     this.lobby.onLaunch = (l) => this.launch(l);
-    this.lobby.onRunOver = () => { if (this.run?.net && !this.run.over) this.leave(() => this.flow.lobby()); };
+    this.lobby.onRunOver = () => {   // guests: the host went back to the lobby. After a finished run they first get their report, then follow; the host cannot start again without them.
+      const r = this.run; if (!r?.net) return; if (!r.paused && (r.session.state.phase === 'victory' || r.session.state.phase === 'defeat')) r.recall = true; else this.leave(() => this.flow.lobby());
+    };
     this.ui.input.onTap = (x, y, kind) => this.tap(x, y, kind);
     const wake = (): void => { void audio.init(); };
     for (const ev of ['pointerdown', 'keydown', 'touchend'] as const) addEventListener(ev, wake, { once: true, capture: true });
@@ -163,6 +166,8 @@ export class Game {
     audio.setListener(this.engine.focus.x, this.engine.focus.z, rig.dist, rig.yaw); audio.update(r.paused || r.photo ? null : session.state, dt);
     this.auto.update(dt);
     if (ended && !r.over && !r.paused) { r.endT += dt; if (r.endT > 2.4) this.finish(r); }
+    if (r.over && r.recall && (r.endT += dt) > 8.4) { this.leave(() => this.flow.lobby()); return; }
+    if (r.over && r.net?.net.error && !r.told) { r.told = true; this.ui.toast(tr(netErrorText[r.net.net.error])); }
     if (r.net && r.net.net.phase === 'ended' && r.net.net.error && !r.over) { const code = r.net.net.error as keyof typeof netErrorText; const text = tr(netErrorText[code] ?? netErrorText.unknown); this.leave(() => this.flow.menu()); this.ui.toast(text); }
   }
 }
