@@ -110,7 +110,9 @@ export class CloudSea {
         void main(){
           vec4 t = texture2D(tDome, vUv); vec3 n = t.rgb*2.0 - 1.0; n.xz = vec2(n.x*vRot.x - n.z*vRot.y, n.x*vRot.y + n.z*vRot.x); n.y *= vRot.z; n = normalize(n);
           // light on the big form, wobbled by a slow hand; creases fall into shade first. Clouds are always painted with the light from the side: seen from above they would be flat paper otherwise
-          vec3 L = normalize(vec3(uCelDir.xz/max(length(uCelDir.xz), 1e-3), min(uCelDir.y/max(length(uCelDir.xz), 1e-3), 0.46)).xzy);
+          // and never quite from behind the painter: when the sun stands at his back the light swings round to the side it is on, one turn for the whole picture
+          float lh = max(length(uCelDir.xz), 1e-3); vec2 S = uCelDir.xz/lh, F = -vec2(viewMatrix[0][2], viewMatrix[2][2]); F /= max(length(F), 1e-3); vec2 side = vec2(-F.y, F.x); side *= dot(side, S) < 0.0 ? -1.0 : 1.0; S = normalize(mix(S, side, 0.75*smoothstep(0.15, 0.95, -dot(S, F))));
+          vec3 L = normalize(vec3(S, min(uCelDir.y/lh, 0.46)).xzy);
           float hand = textureLod(tNoise, vP.xz*0.045 + vP.y*0.06, 1.0).r - 0.5, d = dot(n, L)*0.86 + 0.30*(t.a - 0.55) + 0.14*(vH - 0.45) + 0.08*hand, vis = seaShade(vP); d = min(d, mix(-0.4, 1.0, vis));
           float w = max(fwidth(d)*0.8, 0.012), a = smoothstep(0.60 - w, 0.60 + w, d), b = smoothstep(0.24 - w, 0.24 + w, d);
           float gold = uPkAir.w, night = uPkAir.x; vec3 lit = vec3(0.90, 0.905, 0.92)*uCelKey, low = mix(celShade(vec3(0.84, 0.83, 0.95), 0.3), uPkShade*vec3(0.93, 0.90, 1.04), 0.35);

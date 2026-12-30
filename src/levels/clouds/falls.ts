@@ -48,12 +48,12 @@ export class Falls {
     this.group.name = 'falls'; this.group.add(this.pond.mesh);
     // where the channel meets the rim
     let x = 23.3, z = 12.4; for (let i = 0; i < 40 && shore(x, z) < -0.05; i++) { x += 0.012; z += 0.03; } const e = 0.06, gx = shore(x + e, z) - shore(x - e, z), gz = shore(x, z + e) - shore(x, z - e);
-    this.fall(engine, { x, y: POND_Y - 0.03, z, dir: Math.atan2(gx, gz) * 180 / Math.PI, width: 1.25, bottomY: -4.2, speed: 0.85, flow: 1, breakup: 0.55, mist: 1 });
+    this.fall(engine, { x, y: POND_Y - 0.03, z, dir: Math.atan2(gx, gz) * 180 / Math.PI, width: 1.25, bottomY: -4.2, speed: 0.85, flow: 1, breakup: 0.28, mist: 1 });
     // threads that come out between the courses
     const thread = (isle: string, tx: number, tz: number, down: number, w: number, bottom: number): void => { const l = loops.find((q) => q.isle?.id === isle); if (!l) return; let best = l.pts[0], d = 1e9; for (const p of l.pts) { const q = (p.x - tx) ** 2 + (p.z - tz) ** 2; if (q < d) { d = q; best = p; } } this.fall(engine, { x: best.x + best.nx * 0.18, y: best.y - down, z: best.z + best.nz * 0.18, dir: Math.atan2(best.nx, best.nz) * 180 / Math.PI, width: w, bottomY: bottom, speed: 0.4, flow: 0.55, breakup: 0.95, mist: 0.6 }); };
     thread('hub', 5.4, 8.4, 0.95, 0.55, -4.0); thread('obs', -4.6, -11.2, 1.1, 0.7, -3.4);
   }
-  private fall(engine: Engine, o: Parameters<typeof createWaterfall>[1]): void { const f = createWaterfall(engine, { pool: false, fade: true, ...o }); this.falls.push(f); this.group.add(f.group); }
+  private fall(engine: Engine, o: Parameters<typeof createWaterfall>[1]): void { const f = createWaterfall(engine, { pool: false, fade: true, kind: 'fjord', ...o }); this.falls.push(f); this.group.add(f.group); }
   update(dt: number, t: number): void { for (const f of this.falls) f.update(dt, t); }
   dispose(): void { this.pond.dispose(); for (const f of this.falls) f.dispose(); }
 }
