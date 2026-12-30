@@ -8,7 +8,7 @@ import type { Rng } from '@/core/rng';
 export type Bounds = { type: 'rect'; hx: number; hz: number; r: number } | { type: 'circle'; r: number };
 export type Collider = { c: [number, number]; r: number } | { c: [number, number]; h: [number, number]; rot: number /* rad */ };
 /** Where pests enter: a visible opening at arc length `s` of the path. They are born at s = 0 in the dark behind it and count as EF.INSIDE until they have passed it. */
-export interface GateDef { /** arc length of the mouth, 2.5–6 */ s: number; /** see src/kit/gates; the level's art builds it */ style: string; /** opening, units */ w: number; h: number }
+export interface GateDef { /** arc length of the mouth, 2.5–6 */ s: number; /** see src/kit/gates; the level's art builds it */ style: string; /** opening, units */ w: number; h: number; /** air gates: world height of the middle of the opening; default 2.3 above the ground */ y?: number }
 export interface PathDef { pts: P2[]; width: number; /** missing = plain default: mouth at 3 */ gate?: GateDef }
 export interface PlotDef { x: number; z: number; rot?: number /* path plots: road heading, 0 = +Z; barricade spans across */; kind: 'std' | 'path'; bonus?: 'high' }
 export type MechShape = { x: number; z: number; r: number } | { path: number; from: number; to: number } | 'all';
@@ -93,6 +93,8 @@ export interface LevelArt {
   /** Lamp health 0..1 and time since last hit, to animate the flame */
   onLamp?(hp01: number, hitAge: number): void;
   dispose?(): void;
+  /** The gates of this diorama (`placeGates` in kit/gates). Missing = the view puts up plain ones where def.ts says. */
+  gates?: import('@/kit/gates').GateSet;
   /** Camera shots for menus/photo mode/trailer: position & target */
   beauty?: { pos: [number, number, number]; look: [number, number, number]; fov: number; day: number; focus?: number; aperture?: number }[];
 }
