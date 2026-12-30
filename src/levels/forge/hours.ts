@@ -3,16 +3,16 @@ import type { AtmoKey } from '../types';
 import { lerp } from '@/core/math';
 
 const cave = (t: number, o: Partial<Omit<AtmoKey, 'fog' | 'grade'>> & { fog?: Partial<AtmoKey['fog']>; grade?: AtmoKey['grade'] }): AtmoKey => ({
-  t, sunAz: 206, sunEl: 29, sunColor: '#a9c6ff', sunI: 3.2, skyTop: '#56628c', skyMid: '#68688a', skyLow: '#7a5c62', skyI: 1.6, bounce: '#6a4030', exposure: 1.35, night: 0.8, back: { top: '#0c0a0d', low: '#241612' }, ...o,
-  fog: { color: '#d6c6d8', density: 0.0055, y: -1, h: 5, g: 0.55, rays: 2.0, noise: 0.85, ...o.fog }, grade: { sat: 1.04, contrast: 1.0, tint: '#fdf8fb', lift: '#040206', vignette: 0.42, bloom: 1.5, ...o.grade },
+  t, sunAz: 206, sunEl: 29, sunColor: '#a9c6ff', sunI: 3.2, skyTop: '#506a92', skyMid: '#62738e', skyLow: '#7a6462', skyI: 1.7, bounce: '#7a4a34', exposure: 1.5, night: 0.8, back: { top: '#0c0a0d', low: '#241612' }, ...o,
+  fog: { color: '#cdd4e2', density: 0.0055, y: -1, h: 5, g: 0.55, rays: 2.0, noise: 0.85, ...o.fog }, grade: { sat: 1.04, contrast: 1.0, tint: '#fdf8fb', lift: '#040206', vignette: 0.42, bloom: 1.5, ...o.grade },
 });
 /** embers → roaring → white-hot → cooling, moon → the small hours → dawn in the opening */
 export const ATMOSPHERE: AtmoKey[] = [
   cave(0, {}),
   cave(0.25, { sunI: 3.0 }),
-  cave(0.5, { sunI: 2.8, skyLow: '#8a5a48', skyI: 1.7, exposure: 1.3 }),
-  cave(0.72, { sunI: 3.4 }),
-  cave(0.9, { sunI: 4.2, skyTop: '#2a3a6a', skyMid: '#3a4672' }),
+  cave(0.5, { sunI: 2.8, skyLow: '#8a5a48', skyI: 1.8, exposure: 1.45 }),
+  cave(0.72, { sunI: 3.6, exposure: 1.4 }),
+  cave(0.9, { sunI: 4.4, exposure: 1.4, skyTop: '#2a3a6a', skyMid: '#3a4672' }),
   cave(1, { sunColor: '#ffd0b0', sunI: 4.6, skyTop: '#5a6a98', skyMid: '#a48a98', skyLow: '#b08070' }),
 ];
 const HEAT: [number, number][] = [[0, 0.15], [0.25, 0.6], [0.5, 1], [0.72, 0.55], [0.9, 0.2], [1, 0.35]];

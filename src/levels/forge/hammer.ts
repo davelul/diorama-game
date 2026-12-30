@@ -51,7 +51,7 @@ export function buildHammer(b: Batch): (built: Built, engine: Engine) => Hammer 
   b.add(box(3.7, 0.5, 2.0, { bevel: 0.05 }), 'wood.rough', { at: [ax, ag + 0.68, az], color: TIMBER2 }); for (const x of [-1.5, 1.5]) b.at([ax + x, ag + 0.68, az], () => hoop(b, 0, 0, 0.26, 0.5, 2.0));
   const y0 = ag + 0.92, H = TOP - y0, out: V2[] = [[-1.7, 0], [1.7, 0], [1.72, 0.16], [1.25, 0.34], [0.92, 0.52], [0.86, 0.68], [1.15, 0.8], [1.7, 0.84], [2.45, 0.9], [2.95, 0.985], [2.9, 1.0], [-2.05, 1.0], [-2.1, 0.86], [-1.2, 0.76], [-0.9, 0.62], [-0.98, 0.46], [-1.3, 0.32], [-1.72, 0.16]];
   const anvil = extrude(out.map(([x, y]): V2 => [x, y * H]), 1.55, { bevel: 0.06 }).warp((p) => { const y = p[1] / H, w = y < 0.6 ? lerp(1.18, 0.74, smooth(0.05, 0.55, y)) : lerp(0.74, 1, smooth(0.6, 0.82, y)); p[2] *= w * (p[0] > 1.25 ? Math.sqrt(Math.max(0.02, 1 - ((p[0] - 1.25) / 1.72) ** 1.7)) : 1); if (p[0] > 1.45 && y > 0.97) p[1] -= 0.05; }).smooth(38);
-  b.add(anvil, 'iron', { at: [ax, y0, az], color: '#98959f', wear: 0.4 }); b.add(box(3.1, 0.05, 1.5, { bevel: 0.02 }), 'steel', { at: [ax - 0.35, TOP + 0.0, az], color: '#b8bac2' });
+  b.add(anvil, ['iron', { color: '#9fa1ab', dirt: 0.15, dirtColor: '#23242a' }], { at: [ax, y0, az], wear: 0.4 }); b.add(box(3.1, 0.05, 1.5, { bevel: 0.02 }), 'steel', { at: [ax - 0.35, TOP + 0.0, az], color: '#b8bac2' });
   // today's production
   b.add(lathe([[0, 0], [0.42, 0], [0.42, 0.07], [0.33, 0.1], [0.3, 0.06], [0, 0.06]], 20), 'glow.fire', { at: [ax + 0.05, TOP + 0.03, az], color: '#ff9a3c' });
   // ---------------------------------------------------------------- the beam and its eleven tonnes
@@ -66,7 +66,7 @@ export function buildHammer(b: Batch): (built: Built, engine: Engine) => Hammer 
     // head
     n.at([ARM, 0, 0], () => {
       const b0 = TOP + 0.06 - PY; const o: V2[] = [[-1.22, b0], [1.22, b0], [1.22, b0 + 0.42], [1.42, b0 + 0.72], [1.42, 0.75], [1.18, 1.35], [0.72, 1.62], [-0.72, 1.62], [-1.18, 1.35], [-1.42, 0.75], [-1.42, b0 + 0.72], [-1.22, b0 + 0.42]];
-      n.add(extrude(o, 2.25, { bevel: 0.1, smooth: 20 }), 'iron', { color: '#97949e', wear: 0.35 }); n.add(box(2.5, 0.2, 2.2, { bevel: 0.05 }), 'steel', { at: [0, b0 + 0.09, 0], color: '#c6c9d0' });
+      n.add(extrude(o, 2.25, { bevel: 0.1, smooth: 20 }), ['iron', { color: '#9fa1ab', dirt: 0.15, dirtColor: '#23242a' }], { wear: 0.35 }); n.add(box(2.5, 0.2, 2.2, { bevel: 0.05 }), 'steel', { at: [0, b0 + 0.09, 0], color: '#c6c9d0' });
       for (const y of [-0.92, 0.62]) { n.add(box(2.98, 0.34, 2.4, { bevel: 0.05 }), 'copper.patina', { at: [0, y, 0], color: GREEN, wear: 0.2 }); for (const s of [-1, 1]) rivets(n, [-1.15, -0.4, 0.4, 1.15].map((x): V3 => [x, y, s * 1.22]), 0.09, '#c9a26a'); }
       n.add(ring(0.42, 0.11, 18, 8).rot(Math.PI / 2, 0, 0), 'iron', { at: [0, 1.9, 0], color: IRON }); n.add(box(0.5, 0.24, 0.6), 'iron', { at: [0, 1.62, 0], color: IRON }); n.add(box(0.3, 0.5, 1.5, { taper: 0.7 }), 'wood.rough', { at: [1.5, 0.0, 0], color: '#c9a878' });
     });

@@ -65,7 +65,7 @@ export const PLACES = {
   camp: { x: -9.4, z: 10.9 },
   knoll: { x: 9.2, z: -10.6 },
 };
-export const LAMP = { x: 15.0, y: 5.12, z: -17.0 };
+export const LAMP = { x: 14.92, y: 5.12, z: -16.62 };
 
 export const plots: PlotDef[] = [
   // the west bank
@@ -131,5 +131,7 @@ export const colliders: Collider[] = [
   { c: [PLACES.pivot.x, PLACES.plane - 1.75], h: [1.2, 0.6], rot: 0 }, { c: [PLACES.pivot.x, PLACES.plane + 1.75], h: [1.2, 0.6], rot: 0 },
   { c: [PLACES.shaft.x, PLACES.plane + 1.55], h: [1.3, 0.6], rot: 0 }, { c: [PLACES.shaft.x + 0.4, PLACES.plane - 1.4], h: [1.7, 1.3], rot: 0 },
   { c: [PLACES.furnace.x, PLACES.furnace.z], h: [4.2, 2.35], rot: PLACES.furnace.rot },
-  { c: [PLACES.bench.x, PLACES.bench.z], h: [1.6, 0.6], rot: PLACES.bench.rot },
+  { c: [PLACES.bench.x, PLACES.bench.z], h: [1.6, 0.6], rot: PLACES.bench.rot }, { c: [23.8, -17.0], h: [1.4, 0.25], rot: -0.35 },
+  // ingots, crates, the big crystals, somebody's camp chair
+  ...([[20.9, -17.9, 0.8], [23.4, -3.8, 0.8], [24.0, -1.6, 0.8], [-10.2, -5.2, 0.8], [-11.5, 21.8, 0.8], [-20.0, -1.6, 0.6], [25.8, 22.0, 0.65], [24.4, 22.6, 0.55], [6.9, -9.0, 0.7], [-9.4, 10.9, 0.65], [22.6, -18.2, 1.1], [6.4, -20.6, 1.0], [-25.2, -15.2, 0.9], [27.6, 9.6, 0.7]] as const).map(([x, z, r]): Collider => ({ c: [x, z], r })),
 ];

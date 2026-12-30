@@ -11,6 +11,7 @@ import { buildColumns, buildCrystals, buildShell } from './rock';
 import { buildHammer } from './hammer';
 import { buildFurnace } from './furnace';
 import { buildWorks } from './works';
+import { noise2, smooth } from '@/core/math';
 import { DustRing, Sparks } from './fx';
 import { Batch } from '@/kit';
 import { rocks } from '@/kit/rocks';
@@ -18,19 +19,20 @@ import { plant } from '@/kit/flora';
 
 export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   const group = new THREE.Group(); group.name = 'forge'; const bin: { dispose(): void }[] = [];
-  bin.push(bakeGlow([{ x: -19, y: 4, z: -18.6, a: 7 }, { x: -19, y: 1, z: -18.2, a: 7 }, { x: 15, y: 3.4, z: -16.4, a: 5 }, { x: 27.4, y: 2, z: 1.6, a: 2 }]));
+  bin.push(bakeGlow([{ x: -19, y: 4, z: -18.6, a: 7 }, { x: -19, y: 1, z: -18.2, a: 7 }, { x: 14.9, y: 3.7, z: -16.3, a: 8 }, { x: 15, y: 5.8, z: -16.2, a: 4 }, { x: 27.4, y: 2, z: 1.6, a: 2 }]));
   const land = buildTerrain(engine, def, {
-    ground, ledge: null, macro: { a: '#f2ecf6', b: '#d8d0dc', amount: 0.6 },
-    road: { tex: 'sand', color: '#b3a79c', scale: 1.4, bump: 0.35, rut: 0.5, wobble: 0.18 }, plot: { tex: 'dirt', color: '#8b8390', bump: 0.6 },
+    ground, ledge: null, macro: { a: '#f4f4fa', b: '#d9d8de', amount: 0.6 },
+    road: { tex: 'snow', color: '#d2c6b6', scale: 1.0, bump: 0.9, rough: 0.3, rut: 0.55, wobble: 0.18 }, plot: { tex: 'road', color: '#86828c', bump: 0.5 },
     layers: [
-      { tex: 'dirt', color: '#5d5664', scale: 1.5, bump: 0.6 },
-      { tex: 'basalt', color: '#4d4755', scale: 1.7, bump: 0.7, mask: m.patches(0.055, 0.42, 0.07, 2) },
-      { tex: 'sand', color: '#6f6775', scale: 1.4, bump: 0.4, mask: m.patches(0.07, 0.3, 0.1, 6) },
+      { tex: 'dirt', color: '#737077', scale: 1.5, bump: 0.55 },
+      { tex: 'basalt', color: '#66636b', scale: 1.15, bump: 0.45, mask: m.patches(0.055, 0.40, 0.05, 2) },
+      { tex: 'snow', color: '#a59e9a', scale: 1.0, bump: 0.7, rough: 0.3, mask: m.patches(0.065, 0.32, 0.08, 6) },
+      { tex: 'dirt', color: '#6a6262', bump: 0.6, mask: (x, z) => { const d = shoreD(x, z) + (noise2(x * 0.7, z * 0.7) - 0.5) * 1.6; return d < 3.2 ? 0.85 * (1 - smooth(1.2, 3.2, d)) : 0; } },
       { tex: 'basalt', color: '#2b2529', glow: '#ff4a0c', scale: 0.7, mask: (x, z) => (shoreD(x, z) < 1.1 ? 1 - Math.max(0, Math.min(1, (shoreD(x, z) - 0.35) / 0.7)) : 0) },
       { tex: 'rock', color: '#4b4552', mask: (x, z) => Math.max(0, Math.min(1, 1.2 - wallD(x, z))) },
     ],
   });
-  const plinth = buildPlinth(engine, def, { strata: [{ tex: 'gravel', thick: 0.25, tint: '#6a626c', out: 0.04 }, { tex: 'basalt', tint: '#8d84a0', thick: 1.5, out: 0.0 }, { tex: 'basalt', scale: 0.8, tint: '#6a6070', flat: 1, out: 0.08, glow: '#ff4a10', bump: 1.3 }], wood: 'ebony', metal: 'copper', depth: 2.2 });
+  const plinth = buildPlinth(engine, def, { strata: [{ tex: 'gravel', thick: 0.25, tint: '#6a626c', out: 0.04 }, { tex: 'rock', tint: '#77727e', thick: 2.2, out: 0.0 }, { tex: 'basalt', scale: 1.1, tint: '#6a6070', thick: 1.0, flat: 1, out: 0.08, glow: '#8a2406', bump: 1.0 }], wood: 'ebony', metal: 'copper', depth: 2.2 });
   group.add(land.group, plinth.group); bin.push(land, plinth);
   const lava = createLava(engine, { bounds: BOUNDS, y: LAVA_Y, bed: (x, z) => (melt(x, z) < 0.6 ? Math.min(ground(x, z), LAVA_Y + 0.4 + Math.max(0, melt(x, z)) * 3) : 9), crust: 0.62, speed: 0.16, scale: 0.55, lights: 0, embers: 1 });
   group.add(lava.group); bin.push(lava);
@@ -41,14 +43,14 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   const shell = buildShell(engine, quality.name === 'low' ? 0.4 : 0.24); group.add(shell.group); bin.push(shell);
   const cols = buildColumns(engine, rng); group.add(cols.mesh); bin.push(cols);
   const cry = buildCrystals(shell, [
-    { at: [22.6, 1.4, -18.2], n: [-0.5, 0.75, 0.5], size: 3.4, count: 12 }, { at: [6.4, 1.0, -20.6], n: [0.1, 0.8, 0.5], size: 2.6, count: 11 }, { at: [-25.2, 1.6, -15.2], n: [0.6, 0.8, 0.3], size: 2.4, count: 10 }, { at: [27.6, 0.8, 9.6], n: [-0.4, 0.9, 0.1], size: 1.7, count: 9 },
+    { at: [22.6, 1.4, -18.2], n: [0.35, 0.9, -0.3], size: 3.4, count: 12 }, { at: [6.4, 1.0, -20.6], n: [-0.3, 0.9, -0.2], size: 2.6, count: 11 }, { at: [-25.2, 1.6, -15.2], n: [0.3, 0.9, -0.3], size: 2.4, count: 10 }, { at: [27.6, 0.8, 9.6], n: [-0.4, 0.9, -0.2], size: 1.7, count: 9 },
   ], rng, quality.name === 'low' ? 0.5 : 1); group.add(cry.mesh); bin.push(cry);
   const b = new Batch({ seed: 'forge', ground });
   const mkHammer = buildHammer(b), mkFurnace = buildFurnace(b), mkWorks = buildWorks(b);
   const built = b.build(); group.add(built.group); built.install(engine); bin.push(built);
   const hammer = mkHammer(built, engine), furnace = mkFurnace(built, engine); const works = mkWorks(built, engine); bin.push(hammer, furnace, works);
   const sparks = new Sparks(engine), dust = new DustRing(engine, [P.anvil.x, ground(P.anvil.x, P.anvil.z + 3), P.anvil.z + 1.5], 8.6); group.add(sparks.object, dust.object); bin.push(sparks, dust);
-  hammer.onHit = (f) => { sparks.burst(P.anvil.x, 3.6, P.anvil.z, f, ground(P.anvil.x, P.anvil.z + 3)); if (f > 0.5) { dust.go(1); sparks.burst(P.anvil.x, 3.7, P.anvil.z + 0.4, 0.8, ground(P.anvil.x, P.anvil.z + 3)); lava.splash(-1.0, 9.4, 1.5, 1.3); lava.splash(-14.2, -14.8, 1.2, 1); lava.splash(4.4, 17, 0.9, 0.8); } };
+  let pulse = 0; hammer.onHit = (f) => { sparks.burst(P.anvil.x, 3.6, P.anvil.z, f, ground(P.anvil.x, P.anvil.z + 3)); if (f > 0.5) { pulse = 1; dust.go(1); sparks.burst(P.anvil.x, 3.7, P.anvil.z + 0.4, 0.8, ground(P.anvil.x, P.anvil.z + 3)); lava.splash(-1.0, 9.4, 1.5, 1.3); lava.splash(-14.2, -14.8, 1.2, 1); lava.splash(4.4, 17, 0.9, 0.8); } };
   const steam = new Motes(engine, { kind: 'steam', count: 34, from: [P.pivot.x - 1, P.pivot.y - 0.2, P.plane - 1.6], to: [P.pivot.x + 1, P.pivot.y - 0.2, P.plane + 1.6], jitter: 0.3, vel: [0.3, 1.5, 0.5], spread: 0.8, life: 2.6, size: 1.1, opacity: 0.22, color: '#d9d0d4' }); group.add(steam.object); bin.push(steam);
   const chute = new Motes(engine, { kind: 'embers', count: 40, from: [-13, 0.8, P.wheelZ], to: [-10.6, 2.4, P.wheelZ], jitter: 0.5, vel: [0.2, -0.6, 0], spread: 0.4, gravity: 3, life: 0.9, size: 0.07 }); group.add(chute.object); bin.push(chute);
   // the mountain breathes in: cold air comes over the sill and sinks
@@ -68,8 +70,8 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
     onMech(i, phase, p) { if (i === 0) hammer.mech(phase, p); }, onLamp(hp, age) { furnace.lamp(hp, age); },
     update(dt, t, day, night) {
       built.update(dt, t, night); hammer.update(dt, t, heatAt(day)); furnace.update(dt, t, heatAt(day), day); works.update(dt, t, heatAt(day));
-      lava.update(dt, t); fall.update(dt, t); drip.update(dt, t); launder.update(dt, t); pour.update(dt, t); steam.amount = hammer.steam; const h = heatAt(day); lava.setHeat(0.75 + 0.55 * h, 0.72 - 0.26 * h);
-      const fl = 1 + 0.05 * Math.sin(t * 1.7) + 0.03 * Math.sin(t * 5.3); GLOW.uForgeK.value.copy(hot).multiplyScalar((3.2 + 4.2 * h) * fl);
+      lava.update(dt, t); fall.update(dt, t); drip.update(dt, t); launder.update(dt, t); pour.update(dt, t); steam.amount = hammer.steam; const h = heatAt(day); pulse = Math.max(0, pulse - dt * 0.9); lava.setHeat(0.75 + 0.55 * h + 0.5 * pulse * pulse, 0.72 - 0.26 * h - 0.14 * pulse);
+      const fl = 1 + 0.05 * Math.sin(t * 1.7) + 0.03 * Math.sin(t * 5.3); GLOW.uForgeK.value.copy(hot).multiplyScalar((6.5 + 6.0 * h) * fl * (1 + 0.8 * pulse * pulse));
     },
     dispose() { for (const b of bin) b.dispose(); },
     beauty: [

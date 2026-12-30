@@ -30,7 +30,7 @@ export function topY(x: number, z: number): number {
 const crest = (x: number): number => 5.6 * Math.exp(-(((x + 18.5) / 6.5) ** 2)) + 3.6 * Math.exp(-(((x - 5.5) / 4.6) ** 2)) + 5.0 * Math.exp(-(((x - 17) / 6) ** 2)) + 1.2;
 const inCleft = (x: number): number => smooth(CLEFT.w + 1.8, CLEFT.w + 0.2, Math.abs(x - CLEFT.x));
 
-const REC = (y: number, H: number, T: number): number => Math.min(1.5 * Math.pow(clamp01(y / 14), 1.1) + 0.5 * Math.sin(clamp01(y / Math.max(H, 1)) * Math.PI), Math.max(0, T * 0.34));
+const REC = (y: number, H: number, T: number): number => Math.min(1.5 * Math.pow(clamp01(y / 14), 1.1) + 0.5 * Math.sin(clamp01(y / Math.max(H, 1)) * Math.PI), Math.max(0, T > 3.2 ? T * 0.34 : T * 0.12));
 
 export interface Shell { group: THREE.Group; mat: THREE.Material; /** surface points of the upper inner wall, for crystals */ spots: { p: THREE.Vector3; n: THREE.Vector3; k: number }[]; /** places on the snowy outside where something could grow */ ledges: { x: number; y: number; z: number }[]; dispose(): void }
 export function buildShell(engine: Engine, step = 0.24): Shell {
@@ -46,7 +46,7 @@ export function buildShell(engine: Engine, step = 0.24): Shell {
     for (let j = 1; j <= NAT; j++) {
       const t = j / NAT, d = cutTo + (T - cutTo) * Math.min(1, t * 1.05), px = x + nx * d, pz = z + nz * d; const c = crest(px) * back * (1 - cl) * (0.72 + 0.5 * ridge2(q.s * 0.33, 4.2, 3)); const y = topY(px, pz) + c * smooth(0, 0.8, t) * (0.86 + 0.14 * Math.sin(t * 9 + q.s)) + (cl > 0 ? 0 : 0); col.push({ d, y, r: 2, w: back, dn: 0 });
     }
-    const yt = col[col.length - 1].y; for (let j = 1; j <= OUT; j++) col.push({ d: T + 0.05 + 0.10 * (noise2(q.s * 0.6, j * 3.1) - 0.3), y: yt + (-1.6 - yt) * (j / OUT) ** 0.9, r: 2, w: 0, dn: 0 });
+    const yt = col[col.length - 1].y; for (let j = 1; j <= OUT; j++) col.push({ d: T + 0.15, y: yt + (-0.5 - yt) * (j / OUT) ** 0.9, r: j === 0 ? 2 : 3, w: 0, dn: 0 });
     for (const c of col) { pos.push(x + nx * c.d, c.y, z + nz * c.d); aR.push(c.d - d0, c.r, T - d0, c.w); uvs.push(q.s, c.y); }
     if (prevS > -90) for (let j = 0; j < rows - 1; j++) { const a = base - rows + j, b = a + 1, c = base + j, d = c + 1; idx.push(a, c, b, b, c, d); }
     prevS = q.s; base += rows; count++;
@@ -66,7 +66,7 @@ function shellMaterial(engine: Engine): THREE.MeshStandardMaterial {
   const bank = landBank(engine);
   const m = new THREE.MeshStandardMaterial({ roughness: 1 }); m.name = 'geode'; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide;
   return patchMaterial(m, {
-    key: 'geode1', uniforms: { ...bankUniforms(engine), uGL: { value: new THREE.Vector4(bank.layer('basalt'), 1 / 5, bank.layer('rock'), 1 / 6) }, uGS: { value: new THREE.Vector2(bank.layer('snow'), 1 / 5) } },
+    key: 'geode2', uniforms: { ...bankUniforms(engine), uGL: { value: new THREE.Vector4(bank.layer('basalt'), 1 / 5, bank.layer('rock'), 1 / 6) }, uGS: { value: new THREE.Vector2(bank.layer('snow'), 1 / 5) } },
     vertexPars: 'attribute vec4 aR; varying vec4 vR; varying vec2 vS;', vertexPos: 'vR = aR; vS = uv;',
     fragPars: /* glsl */`${BANK_PARS} varying vec4 vR; varying vec2 vS; uniform vec4 uGL; uniform vec2 uGS; vec3 gDn; float gR, gAo;
       vec3 agate(float t, float s, out float ro){ // t = 0 at the crystals … 1 where the bands end
@@ -89,9 +89,13 @@ function shellMaterial(engine: Engine): THREE.MeshStandardMaterial {
         vec3 host = mix(vec3(0.085, 0.078, 0.098), vec3(0.17, 0.155, 0.185), smoothstep(0.35, 0.75, sp.b)); host = mix(host, vec3(0.30, 0.29, 0.33), smoothstep(0.74, 0.86, sp.g)*0.7); host = mix(host, vec3(0.62, 0.60, 0.64), smoothstep(0.022, 0.0, abs(v2.b - 0.52))*0.75);
         float e = smoothstep(0.94, 1.0, t + (nb.g - 0.5)*0.30); c = mix(ag, host, e); gR = mix(ro, 0.30, e) + 0.12*sp.r; gDn = vec3(0.0); gAo = 1.0; c = mix(basalt, c, cut); gR = mix(r, gR, cut); gDn = dn*(1.0 - cut); gAo = mix(ao, 1.0, cut);
       } else {
-        // cavity: basalt below, a violet druse taking over toward the rim
-        float dr = smoothstep(2.6, 7.5, vWPos.y + (nz.r - 0.5)*7.0)*(1.0 - outside)*smoothstep(-0.4, 0.8, vWPos.z + 40.0); vec4 g1 = texture2D(tLandNoise, vWPos.xy*0.55 + vWPos.z*0.43); vec3 dru = mix(vec3(0.10, 0.045, 0.20), vec3(0.34, 0.20, 0.52), g1.b*g1.b); c = mix(basalt, dru, dr*0.85); gR = mix(r, 0.34, dr*0.7); gDn = dn*1.2; gAo = ao;
-        if (outside > 0.0){ vec3 c2, d2; float h2, r2, a2; lb_surf(uGL.z, uGL.w, vWPos, px, py, n0, 1.0, 1.0, c2, h2, d2, r2, a2); c = mix(c, c2*vec3(0.62, 0.62, 0.70), outside); gR = mix(gR, r2, outside); gDn = mix(gDn, d2, outside); gAo = mix(gAo, a2, outside); }
+        // cavity: basalt below, a dark crust of small crystals taking over toward the rim
+        float dr = smoothstep(2.6, 7.5, vWPos.y + (nz.r - 0.5)*7.0)*(1.0 - outside); vec3 c4, d4; float h4_, r4, a4; if (dr > 0.0) { lb_surf(uGL.z, 1.0/1.7, vWPos, px, py, n0, 1.0, 1.0, c4, h4_, d4, r4, a4); float gl = dot(c4, vec3(0.3, 0.6, 0.1)); vec3 dru = mix(vec3(0.030, 0.020, 0.060), vec3(0.17, 0.115, 0.27), gl*gl*2.4); c = mix(basalt*0.85, dru, dr); gR = mix(r, 0.36, dr*0.8); gDn = mix(dn*1.1, d4*1.5, dr); gAo = mix(ao, a4, dr); } else { c = basalt*0.85; gR = r; gDn = dn*1.1; gAo = ao; }
+        if (outside > 0.0){ vec3 c2, d2; float h2, r2, a2; lb_surf(uGL.z, uGL.w, vWPos, px, py, n0, 1.0, 1.0, c2, h2, d2, r2, a2);
+          // the block was sawn on the outside too: bedding, a few veins, the polish of a lapidary's table
+          float side = smoothstep(2.3, 2.8, vR.y); vec4 w1 = texture2D(tLandNoise, vec2(vS.x*0.012, vWPos.y*0.03)), w2 = texture2D(tLandNoise, vWPos.xz*0.9 + vWPos.y*0.7), w3 = texture2D(tLandNoise, vec2(vS.x*0.035 + vWPos.y*0.02, vWPos.y*0.045 + 0.4)); float bed = vWPos.y*0.55 + (w1.r - 0.5)*5.0, bf = fract(bed); float id = fract(sin(floor(bed)*47.3)*4375.5);
+          vec3 saw = mix(vec3(0.085, 0.085, 0.10), vec3(0.21, 0.205, 0.225), id)*(0.8 + 0.5*w2.b); saw = mix(saw, vec3(0.42, 0.40, 0.42), smoothstep(0.10, 0.0, bf)*step(0.55, id)); saw = mix(saw, vec3(0.30, 0.16, 0.42), smoothstep(0.030, 0.0, abs(w3.b - 0.5))*0.9); saw = mix(saw, vec3(0.70, 0.68, 0.72), smoothstep(0.012, 0.0, abs(w3.b - 0.5)));
+          c2 = mix(c2*vec3(0.62, 0.62, 0.70), saw, side); r2 = mix(r2, 0.34, side); d2 *= 1.0 - side; a2 = mix(a2, 1.0, side); c = mix(c, c2, outside); gR = mix(gR, r2, outside); gDn = mix(gDn, d2, outside); gAo = mix(gAo, a2, outside); }
       }
       float sn = smoothstep(0.42, 0.66, n0.y + (nz.g - 0.5)*0.5 + dn.y*0.2)*smoothstep(0.25, 0.6, vR.w); if (sn > 0.0){ vec3 c3, d3; float h3, r3, a3; lb_surf(uGS.x, uGS.y, vWPos, px, py, vec3(0.0, 1.0, 0.0), 0.0, 1.0, c3, h3, d3, r3, a3); c = mix(c, c3*vec3(0.94, 0.97, 1.0), sn); gR = mix(gR, 0.85, sn); gDn = mix(gDn, d3, sn); gAo = mix(gAo, a3, sn); }
       diffuseColor.rgb = c;`,
@@ -105,13 +109,13 @@ function shellMaterial(engine: Engine): THREE.MeshStandardMaterial {
 export function basaltMaterial(engine: Engine): THREE.MeshStandardMaterial {
   const bank = landBank(engine); const m = new THREE.MeshStandardMaterial({ roughness: 1 }); m.name = 'basalt-columns';
   return patchMaterial(m, {
-    key: 'fbasalt1', uniforms: { ...bankUniforms(engine), uGL: { value: new THREE.Vector4(bank.layer('basalt'), 1 / 3.4, bank.layer('gravel'), 1 / 3) } },
+    key: 'fbasalt3', uniforms: { ...bankUniforms(engine), uGL: { value: new THREE.Vector4(bank.layer('basalt'), 1 / 3.4, bank.layer('gravel'), 1 / 3) } },
     vertexPars: 'attribute vec3 aTop; varying vec3 vTop; varying float vId;', vertexPos: 'vTop = aTop; vId = fract(sin(instanceMatrix[3].x*12.9898 + instanceMatrix[3].z*78.233)*43758.5453);',
     fragPars: /* glsl */`${BANK_PARS} varying vec3 vTop; varying float vId; uniform vec4 uGL; vec3 gDn; float gR, gAo;`,
     fragColor: /* glsl */`vec3 px = dFdx(vWPos), py = dFdy(vWPos), n0 = normalize(vWNrm), c, dn; float h, r, ao; vec3 q = vWPos + vec3(vId*7.0, vId*3.0, vId*11.0); lb_surf(uGL.x, uGL.y, q, px, py, n0, 1.0, 0.0, c, h, dn, r, ao);
-      float up = smoothstep(0.6, 0.95, n0.y); vec4 nz = texture2D(tLandNoise, vWPos.xz*0.23); c *= mix(vec3(0.80, 0.72, 0.92), vec3(1.06, 1.0, 1.10), vId); c *= mix(0.82, 1.45, up); c = mix(c, vec3(0.30, 0.285, 0.31), up*smoothstep(0.42, 0.75, nz.g)*0.65);
+      float up = smoothstep(0.6, 0.95, n0.y); vec4 nz = texture2D(tLandNoise, vWPos.xz*0.23), nq = texture2D(tLandNoise, q.xz*0.5 + q.y*0.21); c = mix(vec3(0.098, 0.098, 0.116)*(0.65 + 0.7*nq.g), c, 0.28); dn *= 0.45; r = mix(0.62, r, 0.4); ao = mix(1.0, ao, 0.35); c *= mix(vec3(0.72, 0.72, 0.86), vec3(1.0, 1.0, 1.12), vId); c *= mix(0.58, 1.25, up); c = mix(c, vec3(0.26, 0.255, 0.285), up*smoothstep(0.42, 0.75, nz.g)*0.65);
       // joints across the column, chipped arrises
-      float jo = smoothstep(0.035, 0.0, abs(fract(vWPos.y*0.62 + vId*3.0) - 0.5))*(1.0 - up); c *= 1.0 - 0.45*jo; float ed = smoothstep(0.86, 1.0, vTop.x)*smoothstep(0.35, 0.8, nz.b + 0.25); c = mix(c, vec3(0.36, 0.34, 0.38), ed*0.55); gR = r; gDn = dn*0.9; gAo = ao*mix(0.42, 1.0, smoothstep(0.0, 1.6, vTop.y))*mix(1.0, 0.55, jo); diffuseColor.rgb = c;`,
+      float jo = smoothstep(0.035, 0.0, abs(fract(vWPos.y*0.62 + vId*3.0) - 0.5))*(1.0 - up); c *= 1.0 - 0.45*jo; float ed = smoothstep(0.86, 1.0, vTop.x)*smoothstep(0.35, 0.8, nz.b + 0.25); c = mix(c, vec3(0.34, 0.34, 0.39), ed*0.6); gR = r; gDn = dn*0.9; gAo = ao*mix(0.42, 1.0, smoothstep(0.0, 1.6, vTop.y))*mix(1.0, 0.55, jo); diffuseColor.rgb = c;`,
     fragRough: 'roughnessFactor = clamp(gR, 0.1, 1.0);', fragNormal: 'normal = normalize((viewMatrix*vec4(normalize(vWNrm) + gDn, 0.0)).xyz);',
     fragLight: 'reflectedLight.indirectDiffuse *= gAo; reflectedLight.indirectSpecular *= gAo; reflectedLight.directDiffuse *= mix(1.0, gAo, 0.4);',
   });
@@ -132,7 +136,7 @@ export function buildColumns(engine: Engine, rng: Rng): { mesh: THREE.InstancedM
   for (let j = -18 * 2; j <= 36; j++) for (let i = -36; i <= 36; i++) {
     const x = (i + (j & 1) * 0.5) * dx, z = j * dz; if (outlineSdf(BOUNDS, x, z) > -0.62) continue; const s = shoreD(x, z), w = wallD(x, z), n = noise2(x * 0.42 + 5, z * 0.42), n2 = r.next(); let top = -99;
     const rd = Math.min(roads[0].nearest(x, z).d, roads[1].nearest(x, z).d);
-    if (s < 1.25 && s > -1.15 && !bridgeAt(x, z, -0.2)) { const g = ground(x, z); if (s < 0.25) { const f = 1 - clamp01((0.25 - s) / 1.4); if (causeway(x, z) > 0.4 && n2 < 0.42 * (1 - f) + (n < 0.42 ? 0.35 : 0)) continue; top = LAVA_Y + 0.15 + f * f * 1.45 + n2 * 0.55; if (causeway(x, z) < 0.35) top = 0.12 + n2 * 0.09; } else if (rd > 1.75) { let clear = 1; for (const p of plots) if (p.kind === 'std' && Math.hypot(p.x - x, p.z - z) < 1.95) clear = 0; if (!clear || n < 0.3 + (s - 0.25) * 0.3) continue; top = g + 0.03 + n2 * 0.13; } }
+    if (s < 1.25 && s > -0.62 && !bridgeAt(x, z, -0.2)) { const g = ground(x, z); if (s < 0.25) { const f = 1 - clamp01((0.25 - s) / 0.95); if (causeway(x, z) > 0.4 && n2 < 0.42 * (1 - f) + (n < 0.42 ? 0.35 : 0)) continue; top = LAVA_Y + 0.15 + f * f * 1.45 + n2 * 0.55; if (causeway(x, z) < 0.35) top = 0.12 + n2 * 0.09; } else if (rd > 1.75) { let clear = 1; for (const p of plots) if (p.kind === 'std' && Math.hypot(p.x - x, p.z - z) < 1.95) clear = 0; if (!clear || n < 0.3 + (s - 0.25) * 0.3) continue; top = g + 0.03 + n2 * 0.13; } }
     if (w < 1.15 && w > -1.0 && z < 9 && Math.hypot((x - ADIT.x), z - ADIT.z) > 3.4 && rd > 2.1) { const lim = Math.max(1.2, topY(x, z) - 1.2), a = noise2(x * 0.23 + 11, z * 0.23) ** 1.4; const up = smooth(1.15, -0.8, w); const hh = (0.5 + 8.5 * a * up + 1.0 * n2 * up + up * 1.1) * Math.min(1, lim / 9); if (up > 0.05 && n2 < 0.96) top = Math.max(top, ground(x, z) + Math.min(hh, lim)); }
     if (top < -50) continue; const len = top + 2.4; e.set((r.next() - 0.5) * 0.03, 0, (r.next() - 0.5) * 0.03); q.setFromEuler(e); ms.push(m4().compose(new THREE.Vector3(x, top, z), q, new THREE.Vector3(R * 0.985, len, R * 0.985)));
   }
@@ -143,13 +147,13 @@ export function buildColumns(engine: Engine, rng: Rng): { mesh: THREE.InstancedM
 export function crystalMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.1 }); m.name = 'amethyst'; m.userData.noWet = true;
   return patchMaterial(m, {
-    key: 'amethyst1', vertexPars: 'attribute vec3 aC; varying vec3 vC; varying float vI;', vertexPos: 'vC = aC; vI = fract(sin(instanceMatrix[3].x*31.7 + instanceMatrix[3].y*11.3 + instanceMatrix[3].z*57.1)*43758.5453);',
+    key: 'amethyst2', vertexPars: 'attribute vec3 aC; varying vec3 vC; varying float vI;', vertexPos: 'vC = aC; vI = fract(sin(instanceMatrix[3].x*31.7 + instanceMatrix[3].y*11.3 + instanceMatrix[3].z*57.1)*43758.5453);',
     fragPars: /* glsl */`varying vec3 vC; varying float vI;`,
-    fragColor: /* glsl */`vec3 V = normalize(cameraPosition - vWPos), N = normalize(vWNrm); float t = clamp(vC.y, 0.0, 1.0); vec3 deep = mix(vec3(0.075, 0.016, 0.20), vec3(0.15, 0.03, 0.28), vI), lite = mix(vec3(0.42, 0.25, 0.78), vec3(0.66, 0.42, 0.86), vI); float zone = 0.5 + 0.5*sin(t*22.0 + vI*9.0); diffuseColor.rgb = mix(deep, lite, smoothstep(0.15, 1.05, t + 0.06*zone)); diffuseColor.rgb *= 0.55 + 0.75*vC.x;`,
+    fragColor: /* glsl */`vec3 V = normalize(cameraPosition - vWPos), N = normalize(vWNrm); float t = clamp(vC.y, 0.0, 1.0); vec3 deep = mix(vec3(0.045, 0.010, 0.13), vec3(0.09, 0.016, 0.19), vI), lite = mix(vec3(0.25, 0.10, 0.60), vec3(0.50, 0.26, 0.74), vI); float zone = 0.5 + 0.5*sin(t*22.0 + vI*9.0); diffuseColor.rgb = mix(deep, lite, smoothstep(0.15, 1.05, t + 0.06*zone)); diffuseColor.rgb *= 0.40 + 0.95*vC.x;`,
     fragRough: 'roughnessFactor = mix(0.09, 0.32, smoothstep(0.35, 0.0, vC.y));',
     fragLight: /* glsl */`vec3 V = normalize(cameraPosition - vWPos), N = normalize(vWNrm); vec4 fg = forgeField(vWPos); float fl = length(fg.xyz); vec3 fd = fg.xyz/max(fl, 1e-4); float thin = mix(0.25, 1.0, smoothstep(0.1, 1.0, vC.y));
       // light that went in the back and came out here
-      vec3 body = mix(vec3(0.30, 0.05, 0.75), vec3(0.75, 0.50, 1.0), vC.y); reflectedLight.indirectDiffuse += body*thin*mix(0.35, 1.2, vC.x)*(uForgeK*vec3(0.30, 0.55, 1.15)*fl*0.13*(0.35 + 0.65*pow(max(0.0, dot(-V, fd)*0.5 + 0.5), 2.0)) + uSunColor*gSun*0.55*pow(max(0.0, dot(-V, uSunDir)*0.5 + 0.5), 2.0) + (uSkyMid*0.5 + uSkyTop*0.4)*0.22);`,
+      vec3 body = mix(vec3(0.22, 0.03, 0.70), vec3(0.62, 0.34, 1.0), vC.y); reflectedLight.indirectDiffuse += body*thin*mix(0.35, 1.2, vC.x)*(uForgeK*vec3(0.30, 0.55, 1.15)*fl*0.13*(0.35 + 0.65*pow(max(0.0, dot(-V, fd)*0.5 + 0.5), 2.0)) + uSunColor*gSun*0.55*pow(max(0.0, dot(-V, uSunDir)*0.5 + 0.5), 2.0) + (uSkyMid*0.5 + uSkyTop*0.4)*0.22);`,
   });
 }
 function crystalGeometry(): THREE.BufferGeometry { // unit crystal along +Y, height 1, radius 1, flat facets
@@ -163,9 +167,14 @@ export interface Druse { at: [number, number, number]; n: [number, number, numbe
 export function buildCrystals(shell: Shell, clusters: Druse[], rng: Rng, density = 1): { mesh: THREE.InstancedMesh; dispose(): void } {
   const r = rng.fork('crystals'), ms: THREE.Matrix4[] = [], up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), d = new THREE.Vector3(), j3 = (): THREE.Vector3 => new THREE.Vector3(r.gauss(), r.gauss(), r.gauss());
   const put = (p: THREE.Vector3, dir: THREE.Vector3, L: number, R: number): void => { q.setFromUnitVectors(up, d.copy(dir).normalize()); ms.push(new THREE.Matrix4().compose(p, q, new THREE.Vector3(R, L, R)).multiply(new THREE.Matrix4().makeRotationY(r.next() * 6.28))); };
-  for (const s of shell.spots) {
-    const n = noise2(s.p.x * 0.27 + s.p.y * 0.17, s.p.z * 0.27 + s.p.y * 0.25), cover = smooth(0.42, 0.92, s.k + (n - 0.5) * 0.8) * density, big = r.next(); if (r.next() > cover * 0.36) continue;
-    const L = (0.34 + 0.75 * n * n + 1.5 * big ** 5) * (0.65 + 0.6 * s.k) * (0.6 + 0.5 * Math.min(1, s.p.y / 9)); put(s.p.clone().addScaledVector(s.n, -0.1).addScaledVector(j3(), 0.08), s.n.clone().addScaledVector(j3(), 0.26).add(new THREE.Vector3(0, 0.15, 0)), L * 1.3, L * (0.27 + 0.13 * r.next()));
+  const tw = new THREE.Vector3(), side = new THREE.Vector3(); for (const s of shell.spots) {
+    if ((s.p.x < -24 && Math.abs(s.p.z - ADIT.z) < 3.3 && s.p.y < 7.4) || (s.p.x > 25 && Math.abs(s.p.z + 10) < 2.6 && s.p.y < 8)) continue;
+    const n = noise2(s.p.x * 0.27 + s.p.y * 0.17, s.p.z * 0.27 + s.p.y * 0.25), cover = smooth(0.40, 0.95, s.k + (n - 0.5) * 0.7) * density;
+    // small druse: short points shoulder to shoulder
+    for (let e = 0; e < 4; e++) if (r.next() < cover * 0.62) { const L = (0.17 + 0.36 * r.next() ** 1.6) * (0.7 + 0.6 * s.k); put(s.p.clone().addScaledVector(s.n, -0.06).addScaledVector(j3(), 0.17), tw.copy(s.n).addScaledVector(j3(), 0.42), L * 1.25, L * (0.24 + 0.1 * r.next())); }
+    // sprays: one long point and its brood, leaning every which way
+    if (r.next() < cover * 0.034) { const S = (0.75 + 1.55 * r.next() ** 2.2) * (0.6 + 0.55 * Math.min(1, s.p.y / 9)), lean = j3().multiplyScalar(0.55).add(new THREE.Vector3(0, 0.25, 0)), m = r.int(4, 8); lean.addScaledVector(s.n, -lean.dot(s.n));
+      for (let i = 0; i < m; i++) { const f = i / m; side.copy(j3()); side.addScaledVector(s.n, -side.dot(s.n)); const L = S * (i ? 0.85 - 0.5 * f : 1.15) * (0.8 + 0.4 * r.next()); put(s.p.clone().addScaledVector(side, 0.13 * S * (i ? 1 : 0)).addScaledVector(s.n, -0.12 * S), tw.copy(s.n).add(lean).addScaledVector(side, i ? 0.5 : 0.05), L * 1.2, L * (0.115 + 0.065 * r.next())); } }
   }
   for (const c of clusters) { const n = new THREE.Vector3(...c.n).normalize(), at = new THREE.Vector3(...c.at); for (let i = 0; i < c.count; i++) { const f = i / c.count, spread = 0.15 + f * 0.85; const dir = n.clone().addScaledVector(j3(), 0.32 * spread); const L = c.size * (1.05 - 0.72 * f) * (0.75 + 0.5 * r.next()); const off = j3().multiplyScalar(c.size * 0.17 * spread); off.addScaledVector(n, -off.dot(n)); put(at.clone().add(off).addScaledVector(n, -0.12 * c.size), dir, L, L * (0.13 + 0.07 * r.next())); } }
   const g = crystalGeometry(), mat = crystalMaterial(), mesh = new THREE.InstancedMesh(g, mat, ms.length); ms.forEach((m, i) => mesh.setMatrixAt(i, m)); mesh.castShadow = false; mesh.receiveShadow = true; mesh.name = 'crystals'; mesh.computeBoundingSphere(); return { mesh, dispose() { g.dispose(); mat.dispose(); mesh.dispose(); } };
