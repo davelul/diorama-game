@@ -7,7 +7,7 @@ import { CHERRIES, COURT, GATE, HOUSE, ground, terraceD } from './land';
 import { smooth } from '@/core/math';
 
 /** inside the moon gate the lawn dips under the painted floor of the dark; the feet of the pests still follow `ground` */
-const gs = Math.sin(GATE.rot), gc = Math.cos(GATE.rot), underGate = (x: number, z: number): number => { const dx = x - GATE.x, dz = z - GATE.z, out = dx * gs + dz * gc, side = Math.abs(dx * gc - dz * gs); return 0.55 * smooth(-0.55, -1.25, out) * smooth(-4.6, -4.0, out) * smooth(2.5, 2.0, side); };
+const gs = Math.sin(GATE.rot), gc = Math.cos(GATE.rot), underGate = (x: number, z: number): number => { const dx = x - GATE.x, dz = z - GATE.z, out = dx * gs + dz * gc, side = Math.abs(dx * gc - dz * gs); return smooth(-0.55, -1.15, out) * smooth(-4.6, -4.0, out) * smooth(2.5, 2.0, side) * Math.max(0, ground(x, z) - ground(GATE.x, GATE.z) + 0.6); };
 
 export function layGround({ engine, def }: ArtContext, parent: THREE.Object3D): Terrain {
   const under: Mask = m.any(...CHERRIES.map((c) => m.all(m.disc(c.x, c.z, 3.4 * c.s, 1.6), m.patches(0.7, 0.62, 0.2, 4))));

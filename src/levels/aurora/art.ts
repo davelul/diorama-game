@@ -8,7 +8,7 @@ import { buildTerrain, mask as m, scatter, type Spot } from '@/kit/terrain';
 import { rocks } from '@/kit/rocks';
 import { damp, lerp, smooth } from '@/core/math';
 import { Rng } from '@/core/rng';
-import { MOUTH, bed, cleftD, colliders, fromShip, glacierD, hullD, landD, plots, roads, skerryD, surface } from './land';
+import { MOUTH, bed, cleftD, colliders, drawn, fromShip, glacierD, hullD, landD, plots, roads, skerryD, surface } from './land';
 import { caves, gates as makeGates } from './gates';
 import { Curtains, uAur } from './aurora';
 import { Fjord, uFloe, uTex } from './ice';
@@ -52,7 +52,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const tIce = iceTexture(engine), tTracks = tracks().bake(engine); uTex.tIce.value = tIce.texture; uTex.tTracks.value = tTracks.texture; lap('textures');
   const fjord = new Fjord(engine); group.add(fjord.group); lap('fjord'); const bergs = brokenIce(); group.add(bergs); lap('bergs');
   // the sea bed, and the rock under the snow that only the cut shows
-  const below: LevelDef = { ...def, height: (x, z) => bed(x, z) }, hidden: LevelDef = { ...def, height: (x, z) => { const b = bed(x, z); return landD(x, z) > 0 ? Math.min(b, surface(x, z) - 0.25) : b; } };
+  const below: LevelDef = { ...def, height: (x, z) => bed(x, z) }, hidden: LevelDef = { ...def, height: (x, z) => { const b = bed(x, z); return landD(x, z) > 0 ? Math.min(b, drawn(x, z) - 0.25) : b; } };
   const T = buildTerrain(engine, hidden, { step: 0.8, road: null, plot: null, layers: [{ tex: 'pebbles', tint: '#7f96a0' }, { tex: 'rock', tint: '#8fa2ae', mask: m.patches(0.2, 0.5) }], macro: { a: '#dfe8f0', b: '#b9c9d6', amount: 0.4 } }); group.add(T.group); lap('bed');
   const plinth = buildPlinth(engine, below, { strata: 'snow', wood: 'ebony', metal: 'silver', depth: 1.5 }); group.add(plinth.group); lap('plinth');
   group.add(buildWater(engine)); const sky = new Curtains(engine); group.add(sky.group, paperHorizon());

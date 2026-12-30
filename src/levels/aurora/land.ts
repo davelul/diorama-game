@@ -128,6 +128,8 @@ export const bed = gridHeight((x, z) => {
 /** behind a mouth the floor stays level with its threshold */
 const MOUTHS = roads.map((q) => { const c = q.at(MOUTH); return { ...c, y: surface(c.x, c.z) }; });
 const inTunnel = (x: number, z: number): number | null => { if (z > -14) return null; for (const m of MOUTHS) { const dx = x - m.x, dz = z - m.z, d = dx * m.tx + dz * m.tz; if (d < 0 && d > -5 && Math.abs(dx * m.tz - dz * m.tx) < 1.7) return m.y; } return null; };
+/** the snow as it is drawn: hollowed out inside the caves, so that nothing stands above the painted floor of the dark */
+export const drawn = (x: number, z: number): number => { const y = surface(x, z); if (z > -14) return y; for (const m of MOUTHS) { const dx = x - m.x, dz = z - m.z, d = dx * m.tx + dz * m.tz, lat = Math.abs(dx * m.tz - dz * m.tx), k = smooth(-0.55, -1.15, d) * smooth(-4.5, -3.9, d) * smooth(2.4, 1.8, lat); if (k > 0) return y - k * Math.max(0, y - m.y + 0.6); } return y; };
 export const height = (x: number, z: number): number => { const t = inTunnel(x, z); if (t !== null) return t; const k = deckAt(x, z); if (k !== null) return k; const b = bayD(x, z); return b > 0 ? -1 : surface(x, z); };
 
 // ------------------------------------------------------------------ things that stand in the way

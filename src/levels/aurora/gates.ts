@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Rng } from '@/core/rng';
 import type { Engine } from '@/render/engine';
 import type { LevelDef } from '../types';
-import { extrude, lathe, stone, type Batch, type V2, type V3 } from '@/kit';
+import { ball, extrude, lathe, type Batch, type V2, type V3 } from '@/kit';
 import { placeGates, planGates, type GateSet } from '@/kit/gates';
 import { mass, outline, wash } from '@/kit/gates/shapes';
 import { surface } from './land';
@@ -19,7 +19,7 @@ export function caves(b: Batch, def: LevelDef): void {
       const plate = (x: number, z: number, w: number, h: number, t: number, rot: V3, color: string): void => { const k = rng.next(), s: V2[] = [[-w / 2, -0.9], [w / 2, -0.9], [w * 0.46, h * 0.62], [w * (0.08 + 0.2 * k), h], [-w * 0.36, h * 0.8]]; b.add(extrude(s, t, { bevel: 0.08 }), 'ice', { at: [x, 0, z], rot, color, top: 'snow', topAmount: 0.8 }); };
       const a = p.w / 2; plate(-a - 1.05, 0.28, 1.25, p.h + 0.7, 0.5, [-0.10, 0.34, 0.30], PALE); plate(a + 1.1, 0.22, 1.35, p.h + 1.2, 0.55, [-0.12, -0.30, -0.27], PALE); plate(-a - 1.9, -0.6, 1.2, p.h - 0.3, 0.5, [-0.16, 0.5, 0.5], rock); plate(a + 2.0, -0.7, 1.2, p.h - 0.1, 0.5, [-0.16, -0.5, -0.5], rock);
       for (const [q, l] of [[-0.56, 0.42], [-0.26, 0.7], [0.06, 0.36], [0.3, 0.62], [0.6, 0.34]] as const) { const y = p.h * (1 - Math.abs(q) ** 1.25) + 0.16; b.add(lathe([[0, -l], [0.045, -l * 0.6], [0.11, 0], [0, 0.08]], 7), 'ice', { at: [q * a, y, 0.16], color: '#dff6ff', top: 'none' }); }
-      for (const [x, z, s] of [[-a - 0.75, 0.95, 0.62], [a + 0.85, 0.9, 0.7], [a + 1.9, 0.55, 0.5]] as const) b.add(stone(s * 2.1, s * 0.8, s * 1.5, { rng, round: 0.95, rough: 0.03, detail: 3, cuts: 0 }), 'snow', { at: [x, 0.04, z], color: '#e6eefb' });
+      for (const [x, z, s] of [[-a - 0.75, 0.95, 0.62], [a + 0.85, 0.9, 0.7], [a + 1.9, 0.55, 0.5]] as const) b.add(ball(s, 16).scale(1.15, 0.62, 0.9), 'snow', { at: [x, -0.02, z], color: '#e6eefb' });
     });
   });
 }

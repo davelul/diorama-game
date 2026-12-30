@@ -10,7 +10,7 @@ import { Rng } from '@/core/rng';
 import { clamp01, damp, noise2, smooth } from '@/core/math';
 import { outlineSdf } from '@/kit/terrain';
 import { AURORA_GLSL, AURORA_UNIFORMS } from './aurora';
-import { BOUNDS, CRACK, ICE_BOTTOM, bayD, crackD, driftAt, glacierD, hullD, landD, ridgeD, surface } from './land';
+import { BOUNDS, CRACK, ICE_BOTTOM, bayD, crackD, drawn, driftAt, glacierD, hullD, landD, ridgeD, surface } from './land';
 import { Cutter, skirt } from './snowfield';
 
 export const uTex = { tIce: { value: null as THREE.Texture | null }, tTracks: { value: null as THREE.Texture | null } };
@@ -132,7 +132,7 @@ export class Fjord {
   }
   private add(g: THREE.BufferGeometry, m: THREE.Material, name: string): THREE.Mesh { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = o.receiveShadow = true; this.group.add(o); this.geos.push(g); return o; }
   private top(c: Cutter, edge?: (x: number, z: number) => number): THREE.BufferGeometry {
-    const n = c.x.length, P = new Float32Array(n * 3), N = new Float32Array(n * 3), S = new Float32Array(n * 4), e = 0.22; for (let i = 0; i < n; i++) { const x = c.x[i], z = c.z[i], y = surface(x, z), dx = (surface(x + e, z) - surface(x - e, z)) / (2 * e), dz = (surface(x, z + e) - surface(x, z - e)) / (2 * e), l = Math.hypot(dx, 1, dz); P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; N[i * 3] = -dx / l; N[i * 3 + 1] = 1 / l; N[i * 3 + 2] = -dz / l; S[i * 4] = iceness(x, z); S[i * 4 + 1] = y > 1.6 ? smooth(0.7, 1.35, Math.hypot(dx, dz)) : 0; S[i * 4 + 2] = edge ? edge(x, z) : 1; S[i * 4 + 3] = pressure(x, z); }
+    const n = c.x.length, P = new Float32Array(n * 3), N = new Float32Array(n * 3), S = new Float32Array(n * 4), e = 0.22; for (let i = 0; i < n; i++) { const x = c.x[i], z = c.z[i], y = drawn(x, z), dx = (surface(x + e, z) - surface(x - e, z)) / (2 * e), dz = (surface(x, z + e) - surface(x, z - e)) / (2 * e), l = Math.hypot(dx, 1, dz); P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; N[i * 3] = -dx / l; N[i * 3 + 1] = 1 / l; N[i * 3 + 2] = -dz / l; S[i * 4] = iceness(x, z); S[i * 4 + 1] = y > 1.6 ? smooth(0.7, 1.35, Math.hypot(dx, dz)) : 0; S[i * 4 + 2] = edge ? edge(x, z) : 1; S[i * 4 + 3] = pressure(x, z); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aSurf', new THREE.BufferAttribute(S, 4)); g.setIndex(c.tri); return g;
   }
   /** the mechanism: warn → tremble, active → break, idle → freeze over */
