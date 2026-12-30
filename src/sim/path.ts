@@ -56,8 +56,11 @@ export class Path {
   }
   /** Closest point: returns distance to centre line and arc length there. */
   nearest(x: number, z: number): { d: number; s: number } {
+    // Neighbours are at most one step apart: from a sample k steps further away than some known distance, the next k cannot be the nearest.
+    // A coarse walk gives that distance; the fine one then leaps over most of the road and still finds the first nearest sample.
+    const D = this.data, n = this.n, inv = 1 / this.step; let cap = 1e18; for (let i = 0; i < n; i += 12) { const dx = D[i * 4] - x, dz = D[i * 4 + 1] - z, q = dx * dx + dz * dz; if (q < cap) cap = q; } cap = Math.sqrt(cap);
     let best = 1e9, bi = 0;
-    for (let i = 0; i < this.n; i++) { const dx = this.data[i * 4] - x, dz = this.data[i * 4 + 1] - z, q = dx * dx + dz * dz; if (q < best) { best = q; bi = i; } }
+    for (let i = 0; i < n;) { const dx = D[i * 4] - x, dz = D[i * 4 + 1] - z, q = dx * dx + dz * dz; if (q < best) { best = q; bi = i; } const k = ((Math.sqrt(q) - cap) * inv) | 0; i += k > 1 ? k : 1; }
     return { d: Math.sqrt(best), s: bi * this.step };
   }
 }
