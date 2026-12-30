@@ -112,7 +112,7 @@ export function buildHammer(b: Batch): (built: Built, engine: Engine) => Hammer 
     const nine = new THREE.MeshStandardMaterial({ color: '#141114', roughness: 0.6, emissive: '#ff6a1c', emissiveIntensity: 0 }); const gm = [box(0.13, 0.72, 0.05), box(0.13, 0.84, 0.05).rot(0, 0, 0.5), box(0.13, 0.84, 0.05).rot(0, 0, -0.5)]; gm[0].move(-0.36, 0, 0); gm[1].move(0.2, 0, 0); gm[2].move(0.2, 0, 0);
     const ng = gm[0].merge(gm[1], gm[2]).scale(1.05).toBuffer(); const nm = new THREE.Mesh(ng, nine); nm.position.set(ARM, -0.15, 1.13); helve.add(nm); bin.push(ng, nine);
     // melt carried round in the buckets on the falling side
-    const lm = new THREE.MeshStandardMaterial({ color: '#20100a', roughness: 0.7, emissive: '#ff5a12', emissiveIntensity: 9 }), lg = box(0.62, 0.3, 1.5, { bevel: 0.1 }).toBuffer(), load = new THREE.InstancedMesh(lg, lm, 8); load.frustumCulled = false; load.castShadow = false; const holder = new THREE.Group(); holder.position.set(SX, SY, WZ); holder.add(load); built.group.add(holder); bin.push(lg, lm, load);
+    const lm = new THREE.MeshStandardMaterial({ color: '#20100a', roughness: 0.7, emissive: '#ff9a22', emissiveIntensity: 1.8 }), lg = box(0.62, 0.3, 1.5, { bevel: 0.1 }).toBuffer(), load = new THREE.InstancedMesh(lg, lm, 8); load.frustumCulled = false; load.castShadow = false; const holder = new THREE.Group(); holder.position.set(SX, SY, WZ); holder.add(load); built.group.add(holder); bin.push(lg, lm, load);
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s3 = new THREE.Vector3(), zAx = new THREE.Vector3(0, 0, 1), col = new THREE.Color('#ff7a2c'); let flash = 0;
     const api: Hammer = {
       group: built.group, onHit: () => { /* set by art.ts */ }, get head() { return state.th / FULL; }, get steam() { return state.steam; }, dispose() { for (const d of bin) d.dispose(); },
@@ -134,7 +134,7 @@ export function buildHammer(b: Batch): (built: Built, engine: Engine) => Hammer 
         helve.rotation.z = state.th; state.bellV += (-38 * state.bell - 1.5 * state.bellV) * dt; state.bell += state.bellV * dt; bell.rotation.x = state.bell * 0.6;
         const hot = state.warn >= 0 ? smooth(0.1, 0.9, state.warn) : state.act >= 0 ? 1 : Math.max(0, 1 - state.rest / 6); state.heat = damp(state.heat, hot, 8, dt); nine.emissiveIntensity = 0.5 + 0.35 * Math.sin(t * 1.3) + 13 * state.heat;
         flash = Math.max(0, flash - dt * 3.2); if (flash > 0) engine.lights.flash(P.anvil.x, TOP + 0.7, Z + 1.6, col, 420 * flash * flash, 22, 9);
-        const pitch = (Math.PI * 2) / 16, f = ((-state.a % pitch) + pitch) % pitch; lm.emissiveIntensity = 6 + 6 * heat;
+        const pitch = (Math.PI * 2) / 16, f = ((-state.a % pitch) + pitch) % pitch; lm.emissiveIntensity = 1.5 + 0.8 * heat;
         for (let k = 0; k < 8; k++) { const a = Math.PI / 2 - 0.12 - f - k * pitch, amt = smooth(-0.6, 0.6, k + f / pitch) * (1 - smooth(4.6, 7.4, k + f / pitch)); v.set(Math.cos(a) * (WR - 0.46), Math.sin(a) * (WR - 0.46), 0); q.setFromAxisAngle(zAx, a * 0.35); s3.set(0.5 + 0.5 * amt, Math.max(0.001, amt), Math.max(0.001, amt > 0.02 ? 1 : 0)); load.setMatrixAt(k, M.compose(v, q, s3)); } load.instanceMatrix.needsUpdate = true;
       },
     };
