@@ -21,7 +21,7 @@ export const RULES = {
 export interface Company { count: number; hp: number; boss: number; pay: number; split: boolean; thieves: number }
 const COMPANY: Company[] = [
   { count: 1, hp: 1, boss: 1, pay: 1, split: false, thieves: 0 },
-  { count: 1.5, hp: 1.8, boss: 1.75, pay: 1, split: false, thieves: 0 },
+  { count: 1.5, hp: 1.95, boss: 1.9, pay: 1, split: false, thieves: 0 },
   { count: 2.5, hp: 2.6, boss: 3, pay: 0.81, split: true, thieves: 1 },
   { count: 3.5, hp: 4, boss: 4.5, pay: 0.72, split: true, thieves: 3 },
 ];
