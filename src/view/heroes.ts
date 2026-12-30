@@ -48,7 +48,7 @@ class Actor {
     i.dir = lerpAngle(h.pdir, h.dir, a); i.aim = h.aim; i.dist = jump ? 0 : Math.hypot(x - this.lx, z - this.lz); i.moving = clamp01(Math.max(h.moving, dash ? 1 : 0)); i.hasTarget = h.targetId > 0; i.shotAge = Math.max(0, c.now - h.shotT); i.shotPeriod = h.shotPeriod || 0.6;
     i.steady = (h.flags & HF.STEADY) !== 0; i.dash = dash ? 1 : 0; i.pouring = (h.flags & HF.POURING) !== 0; i.freeing = (h.flags & HF.FREEING) !== 0; i.night = c.engine.night; i.ult = h.rCharge; i.qReady = h.qCd <= 0 ? 1 : 0;
     this.lx = x; this.lz = z; this.live = true; if (this.cheerAt >= 0) { this.cheerAt -= dt; if (this.cheerAt < 0) f.play('cheer'); }
-    this.rack.set(h.charms); f.update(dt, i); f.pivot.updateWorldMatrix(true, false); this.ghosts.update(dt, dash, f.pivot.matrixWorld);
+    this.rack.set(h.charms); const cp = c.engine.camera.position; f.showFace(Math.atan2(cp.x - x, cp.z - z), 0.30); f.update(dt, i); f.pivot.updateWorldMatrix(true, false); this.ghosts.update(dt, dash, f.pivot.matrixWorld);
     setBend(this.slot, x, this.y, z, this.air ? 0 : 0.75 + 0.3 * f.dashW);
     // ---- light
     if (this.light) { P.copy(f.headTop).applyMatrix4(f.pivot.matrixWorld); this.light.pos.copy(P).setY(P.y + 0.15); this.light.intensity = f.ember * (2.2 + 4.2 * c.engine.night); this.light.radius = 4 + 3 * f.ember; }

@@ -166,7 +166,10 @@ export class HeroFigure {
     const S = this.uniforms.uSmear.value; if (this.dashW > 0.02) { const l = -clamp(speed * 0.035, 0, 0.55) * smooth(0.25, 1, this.dashW), ph = i.dir - this.hipYaw; S.set(Math.sin(ph) * l, 0, Math.cos(ph) * l, 0); } else S.set(0, 0, 0, 0);
     this.flash = Math.max(0, this.flash - dt * 6); const f = this.uniforms.uFx.value; f.x = this.flash * this.flash; f.y = this.ember; f.z = this.glow; this.faceStep(k, i, ar, dt);
   }
-  /** heads tip back: the audience sits above */ lookUp = 0.05;
+  /** heads tip back a little, and toward whoever watches from above: how far backward, how far to the side */ lookUp = 0.05; lookSide = 0; private lookTurn = 0;
+  /** the audience sits in direction `dir` (world angle), high up: show it the face, not the hat */
+  showFace(dir: number, k: number): void { const r = wrapAngle(dir - this.hipYaw - this.pose.ny), c = Math.cos(r); k *= 0.7 + 0.3 * c; this.lookUp = k * c; this.lookSide = k * 0.7 * Math.sin(r); this.lookTurn = k * 1.7 * Math.sin(r) * smooth(-0.85, 0.1, c); }
+ 
   arNow = 0; /** scratch state for specs */ readonly st: Record<string, number> = {};
   private faceStep(k: Pose, i: FigInput, ar: number, dt: number): void {
     const u = this.uniforms, want: Expression = this.faceLock ?? (this.startT < 0.55 ? 'surprised' : this.want ?? (i.dash > 0 ? 'determined' : i.pouring ? 'happy' : i.freeing ? 'effort' : this.aimW > 0.5 ? (i.steady || i.shotAge < 0.12 ? 'determined' : 'focused') : 'neutral'));
@@ -246,7 +249,7 @@ export class HeroFigure {
     const r = this.rig, B = this.bi, D = this.d, A = D.armU + D.armL, W = this.spec.weapon;
     r.set(B.fig, a.set(0, 0, 0), I);
     r.set(B.hips, a.set(p.hx, D.hipY + p.hy, p.hz), qE(q, p.hp, p.hyw + p.spin, p.hr));
-    r.anchor(B.chest, a); r.set(B.chest, a, qE(q, p.cp, p.cy + p.spin, p.cr)); r.anchor(B.head, a); r.set(B.head, a, qE(q, p.np - this.lookUp, p.ny + p.spin, p.nr));
+    r.anchor(B.chest, a); r.set(B.chest, a, qE(q, p.cp, p.cy + p.spin, p.cr)); r.anchor(B.head, a); r.set(B.head, a, qE(q, p.np - this.lookUp, p.ny + this.lookTurn + p.spin, p.nr + this.lookSide));
     this.headTop.set(0, D.topY, 0).applyMatrix4(r.world[B.head]);
     // upper frame
     sh.set(0, D.shoulderY - D.waistY, 0).applyMatrix4(r.world[B.chest]); qE(qu, -p.up, p.uy + p.spin, 0);

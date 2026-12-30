@@ -22,14 +22,14 @@ export interface PictureOpts {
 const face = (o: Partial<PictureOpts>): PictureOpts => ({ w: 320, h: 320, pose: 'idle', t: 0.8, yaw: 26, pitch: 4, span: 0.86, eyes: [0.51, 0.56], fov: 20, line: 3, gaze: [-0.35, 0.1], expr: 'happy', ...o }), cut = (o: Partial<PictureOpts>): PictureOpts => ({ w: 1080, h: 360, yaw: 24, pitch: -10, roll: -7, span: 0.62, eyes: [0.30, 0.50], fov: 34, line: 4, expr: 'determined', ...o });
 /** The pictures the interface uses. `face` looks to the right; `q` and `r` are the strips, eyes in the left third. */
 export const PICTURES: Record<HeroId, { face: PictureOpts; q: PictureOpts; r: PictureOpts }> = {
-  linnea: { face: face({ expr: 'neutral' }), q: cut({ pose: 'q', t: 0.34 }), r: cut({ pose: 'r', t: 0.5, expr: 'shout' }) },
-  tinn: { face: face({ expr: 'proud', span: 0.94, eyes: [0.51, 0.62] }), q: cut({ pose: 'q', t: 0.34 }), r: cut({ pose: 'r', t: 0.5, expr: 'shout' }) },
-  flint: { face: face({ expr: 'joy', span: 0.98, eyes: [0.51, 0.63] }), q: cut({ pose: 'q', t: 0.34 }), r: cut({ pose: 'r', t: 0.5, expr: 'shout' }) },
-  naal: { face: face({ expr: 'smirk' }), q: cut({ pose: 'q', t: 0.34 }), r: cut({ pose: 'r', t: 0.5, expr: 'shout' }) },
+  linnea: { face: face({ expr: 'happy' }), q: cut({ pose: 'steady', t: 0.8, yaw: 44, roll: -5 }), r: cut({ pose: 'q', t: 0.9, expr: 'shout' }) },
+  tinn: { face: face({ expr: 'proud', span: 1.02, eyes: [0.49, 0.66] }), q: cut({ pose: 'q', t: 0.8, eyes: [0.30, 0.56], expr: 'shout' }), r: cut({ pose: 'r', t: 0.6, eyes: [0.30, 0.56], expr: 'determined' }) },
+  flint: { face: face({ expr: 'smirk', span: 1.02, eyes: [0.49, 0.64] }), q: cut({ pose: 'q', t: 0.8, span: 0.70, eyes: [0.30, 0.58], expr: 'joy' }), r: cut({ pose: 'r', t: 0.9, span: 0.70, eyes: [0.30, 0.58], expr: 'shout' }) },
+  naal: { face: face({ expr: 'smirk', span: 0.90, eyes: [0.51, 0.58] }), q: cut({ pose: 'q', t: 0.2 }), r: cut({ pose: 'r', t: 1.3, pitch: -4, expr: 'smirk' }) },
 };
 
 /** noon in a bright room */
-const STUDIO: Partial<Record<keyof typeof CEL_UNIFORMS, readonly number[]>> = { uCelKey: [1.24, 1.20, 1.12], uCelShade: [0.52, 0.50, 0.78], uCelLow: [0.46, 0.42, 0.62], uCelAir: [0.012, 0.010, 0.030], uCelGlint: [1.2, 1.15, 1.05], uCelDir: [-0.52, 0.66, 0.54], uCelSky: [0.62, 0.80, 1.05], uCelGround: [0.40, 0.32, 0.34] };
+const STUDIO: Partial<Record<keyof typeof CEL_UNIFORMS, readonly number[]>> = { uCelKey: [1.24, 1.20, 1.12], uCelShade: [0.52, 0.50, 0.78], uCelLow: [0.46, 0.42, 0.62], uCelAir: [0.012, 0.010, 0.030], uCelGlint: [1.2, 1.15, 1.05], uCelDir: [-0.34, 0.52, 0.78], uCelSky: [0.62, 0.80, 1.05], uCelGround: [0.40, 0.32, 0.34] };
 const SS = 2;
 export function heroPicture(r: THREE.WebGLRenderer, id: HeroId, o: PictureOpts): HTMLCanvasElement {
   const W = o.w * SS, H = o.h * SS, f = new HeroFigure(heroes[id], typeof o.color === 'string' ? o.color : PLAYER_COLORS[o.color ?? ({ linnea: 0, tinn: 1, flint: 2, naal: 3 } as const)[id]]), scene = new THREE.Scene(), D = Math.PI / 180, act = new Act(f, 0); f.material.userData.noClouds = true; if (o.expr) f.faceLock = o.expr; f.lookUp = 0;
