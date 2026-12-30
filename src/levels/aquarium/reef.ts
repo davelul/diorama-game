@@ -25,6 +25,11 @@ definePlants({
   aqCloud: { variants: 3, h: 1.1, underwater: true, vary: 0.08, sink: 0.04, shade: [0.6, 0.45], build({ s, r, lod, col }) {
     const c = col('flower', '#ff7f8f') as V, t = col('flower2', '#ffe0dc') as V; s.swayAmt = 0; s.use(null); s.rough = 0.85; s.trans = 0; s.flutter = 0; s.branch = 0; const n = [9, 8, 6][lod]; for (let i = 0; i < n; i++) { const q = Math.sqrt(i / n), a = i * GA, R0 = lerp(0.36, 0.24, q) * r.range(0.9, 1.12), p: V = [Math.cos(a) * q * 0.58, 0.86 - q * q * 0.42 - (i ? 0 : -0.04), Math.sin(a) * q * 0.58]; if (i < 6) s.tube(limb(r, [Math.cos(a) * 0.1 * q, -0.06, Math.sin(a) * 0.1 * q], add(p, [0, -0.08, 0]), 3, 0.05), (u) => lerp(0.13, 0.10, u), { sides: [7, 6, 5][lod], tintFn: () => mul(c, 0.72), aoFn: (u) => lerp(0.4, 0.7, u) });
       s.blob(p, [R0, R0 * 0.86, R0], { seg: [16, 12, 9][lod], rings: [9, 7, 5][lod], lump: 0.10, rng: r, tintFn: (m) => mixV(c, t, smooth(0.35, 0.9, m[1])), aoFn: (m) => lerp(0.55, 1, smooth(-0.6, 0.3, m[1])) }); } } },
+  /** plate coral: three thick round trays on one foot, scalloped, with a pale rim */
+  aqPlate: { variants: 2, h: 1.15, underwater: true, vary: 0.06, sink: 0.04, shade: [0.8, 0.5], build({ s, r, lod, col }) {
+    const c = col('flower', '#7a62d4') as V, t = col('flower2', '#d9c6ff') as V; s.swayAmt = 0; s.use(null); s.rough = 0.85; s.trans = 0; s.flutter = 0; s.branch = 0; const a0 = r.range(0, TAU);
+    s.tube(limb(r, [0, -0.08, 0], [0, 0.98, 0], 4, 0.04), (u) => lerp(0.24, 0.13, u), { sides: [12, 9, 7][lod], tintFn: () => mul(c, 0.7), aoFn: (u) => lerp(0.5, 0.75, u) });
+    for (let i = 0; i < 3; i++) { const a = a0 + i * 2.3, R0 = [0.78, 0.60, 0.40][i] * r.range(0.93, 1.07), q = [0.10, 0.17, 0.05][i]; s.blob([Math.cos(a) * q, [0.44, 0.76, 1.03][i], Math.sin(a) * q], [R0, 0.075, R0], { seg: [40, 28, 18][lod], rings: [8, 6, 5][lod], ribs: [9, 7, 6][i], ribAmt: 0.13, rng: r, tintFn: (m) => mixV(m[1] < -0.3 ? mul(c, 0.62) : c, t, smooth(0.93, 0.6, Math.abs(m[1]))), aoFn: (m) => (m[1] < -0.3 ? 0.6 : 1) }); } } },
   /** a vase as tall as a figure, thick lipped, empty */
   aqVase: { variants: 3, h: 1.7, underwater: true, vary: 0.06, sink: 0.04, shade: [0.5, 0.45], build({ s, r, lod, col }) {
     const c = col('flower', '#8f6ae0') as V, t = col('flower2', '#e9d8ff') as V; s.swayAmt = 0.02; s.swayTop = 1.7; s.use(null); s.rough = 0.85; s.trans = 0; s.flutter = 0; s.branch = 0; const S = [18, 14, 10][lod]; for (let i = 0; i < 3; i++) { const a = i * GA + r.next(), h = [1.7, 1.1, 0.72][i] * r.range(0.9, 1.1), w = [0.42, 0.3, 0.24][i], q = i ? 0.42 : 0, p: V = [Math.cos(a) * q, -0.06, Math.sin(a) * q], e: V = [p[0] * 1.5 + r.range(-0.08, 0.08), h, p[2] * 1.5]; const path = limb(r, p, e, 7, 0.03), d: V = [0, 1, 0]; s.tube([...path, add(e, d, 0.03), add(e, d, -0.01), add(e, d, -h * 0.4)], (u) => { const k = u * 10; return k <= 7 ? w * lerp(0.42, 1, Math.pow(k / 7, 0.8)) : k <= 8.01 ? w * 0.9 : k <= 9.01 ? w * 0.74 : w * 0.45; }, { sides: S, lobes: 8, lobeAmt: (u) => (u < 0.8 ? 0.06 : 0), tintFn: (u) => (u > 0.86 ? mul(c, 0.42) : mixV(mul(c, 0.86), t, smooth(0.62, 0.78, u))), aoFn: (u) => (u > 0.86 ? 0.35 : lerp(0.5, 1, u * 1.2)) }); } } },
@@ -43,8 +48,8 @@ const KINDS = {
   cloudMint: { name: 'aqCloud', o: { flower: '#4cc7a4', flower2: '#c4f7dc', seed: 'm' }, bio: ['#3affb0', 0.6], r: 0.72, s: [1.1, 2.0] },
   cloudVio: { name: 'aqCloud', o: { flower: '#9a70e4', flower2: '#ead6ff', seed: 'v' }, bio: ['#8a5aff', 0.9], r: 0.72, s: [1.1, 2.0] },
   finger: { name: 'fingerCoral', o: { flower: '#ff6f86', flower2: '#ffd8d0' }, bio: ['#ff4a8a', 0.9], r: 0.45, s: [1.8, 3.0] },
-  table: { name: 'tableCoral', o: { flower: '#7a62d4', flower2: '#d9c6ff' }, bio: ['#8a5aff', 1.0], r: 0.95, s: [1.5, 2.6] },
-  tablePink: { name: 'tableCoral', o: { flower: '#ee6f8e', flower2: '#ffd2cc', seed: 'p' }, bio: ['#ff5a8a', 0.8], r: 0.95, s: [1.4, 2.4] },
+  table: { name: 'aqPlate', o: { flower: '#7a62d4', flower2: '#d9c6ff' }, bio: ['#8a5aff', 1.0], r: 0.95, s: [1.5, 2.6] },
+  tablePink: { name: 'aqPlate', o: { flower: '#ee6f8e', flower2: '#ffd2cc', seed: 'p' }, bio: ['#ff5a8a', 0.8], r: 0.95, s: [1.4, 2.4] },
   tube: { name: 'tubeSponge', o: { flower: '#ffc61e', flower2: '#fff09a' }, bio: ['#ffe23a', 0.5], r: 0.42, s: [2.0, 3.4] },
   vase: { name: 'aqVase', o: { flower: '#a05ad0', flower2: '#f0c8ff' }, bio: ['#c04aff', 0.8], r: 0.6, s: [1.1, 1.9] },
   vaseTeal: { name: 'aqVase', o: { flower: '#2fa6b8', flower2: '#c8fff0', seed: 't' }, bio: ['#2ae0d0', 0.8], r: 0.6, s: [1.1, 1.9] },
@@ -77,7 +82,7 @@ export function buildReef(ctx: ArtContext, land: Terrain): { group: THREE.Group;
     for (let i = 0; i < Math.round(2 + r); i++) { const a = i * 2.4 + R.range(-0.3, 0.3), d = r * (i ? R.range(0.45, 0.8) : 0.05), x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d; if (room(x, z, 0.4)) big.push({ ...spot(x, z, R.range(0.8, 1.05) * (0.5 + h * 0.55) * (i ? 0.75 : 1.3)), y: height(x, z) - 0.15 }); }
     const taken: [number, number, number][] = []; const grow = (list: K[], n: number, d0: number, d1: number, size: number, top: number): void => { let i = R.int(0, 9); for (let m = 0; m < n; m++) for (let t = 0; t < 14; t++) { const k = list[i % list.length], K0 = KINDS[k], s = lerp(K0.s[0], K0.s[1], R.next()) * size * near, a = R.range(0, TAU), d = r * Math.sqrt(R.range(d0 * d0, d1 * d1)), x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d, rr = K0.r * s; if (!room(x, z, 0.25 + rr * 0.4) || taken.some((q2) => Math.hypot(q2[0] - x, q2[1] - z) < (q2[2] + rr) * 0.74)) continue; taken.push([x, z, rr]); put(k, spot(x, z, s, height(x, z) + top * h * clamp01(1 - d / (r * 1.05)) - 0.05)); if (R.chance(0.45)) i++; break; } };
     grow(crown, Math.max(1, Math.round(r * 0.6)), 0, 0.4, 1.05 + 0.1 * r, 0.45); grow(shoulder, Math.round(r * 2.2 * kQ), 0.4, 1.05, 0.95, 0.36); grow(foot, Math.round(r * 2.6 * kQ), 0.95, 1.7, 0.72, 0);
-    land.shade(cx, cz, r * 1.2, 0.35); land.paint(pal === 1 ? 'pebbles' : 'gravel', cx, cz, r * 1.7);
+    land.shade(cx, cz, r * 1.2, 0.35);
   }
   const rk = (s: Spots, tint: string, seed: string): void => { group.add(rocks(engine, 'boulder', s, { tex: 'coral', tint, terrain: land, wild: 0.2, wear: 0.3, seed, variants: 2, castShadow: true })); }; rk(big.filter((_, i) => i % 3), '#e6b0b6', 'a'); rk(big.filter((_, i) => i % 3 === 0), '#bfaee0', 'b');
 
@@ -99,7 +104,7 @@ export function buildReef(ctx: ArtContext, land: Terrain): { group: THREE.Group;
   // round stones along the roads, the size of a fist, in twos and threes
   const kb = new Batch({ seed: 'kerb', ground: null, ao: 0, castShadow: false }), km = (x: number, z: number, k: number, y = 0.02): THREE.Matrix4 => new THREE.Matrix4().compose(new THREE.Vector3(x, height(x, z) + y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, R.range(0, 6), 0)), new THREE.Vector3(k, k * 0.8, k * R.range(0.78, 0.95))), seg = q === 'low' ? 8 : 12;
   const row = along(def, R.fork('kerb2'), { every: 2.1, off: [0.14, 0.3], jitter: 0.7, scale: [1.0, 1.7] }).filter((p) => MOUTHS.every((g) => (p.x - g.x) * g.tx + (p.z - g.z) * g.tz > 0.9 || Math.hypot(p.x - g.x, p.z - g.z) > 8));
-  (['#ff8674', '#ffd9b8', '#f2a6b4'] as const).forEach((c, i) => kb.instanced(row.filter((_, j) => (j * 7) % 3 === i).map((p) => km(p.x, p.z, p.scale)), (b) => { b.add(ball(0.27, seg, 0.72), 'stone', { color: c, jitter: 0.03 }); }));
+  (['#f6a596', '#fbdcc2', '#efb6c0'] as const).forEach((c, i) => kb.instanced(row.filter((_, j) => (j * 7) % 3 === i).map((p) => km(p.x, p.z, p.scale)), (b) => { b.add(ball(0.27, seg, 0.72), 'stone', { color: c, jitter: 0.03 }); }));
   const kbt = kb.build(); group.add(kbt.group); bin.push(kbt);
   const grass = buildGrass(engine, def, { kind: 'seagrass', on: [], mask: (x: number, z: number) => MEADOWS.reduce((v, [mx, mz, r]) => Math.max(v, smooth(r, r * 0.45, Math.hypot(x - mx, z - mz) + 1.2 * (noise2(x * 0.5, z * 0.5) - 0.5))), 0), density: 1.3, height: 0.95, root: '#2f7f68', tip: '#93d47c', dry: '#d8dc7a', dryness: 0.25, road: 0.6, plot: 0.5 }); group.add(grass.group); bin.push(grass);
 

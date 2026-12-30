@@ -25,11 +25,12 @@ export const TANK = {
   uTankK: { value: new THREE.Vector4(1, 1 / TILE, SURFACE_Y, 0) },
   /** colours of the water: near the bottom, near the surface, and the brightest shape in it */
   uHazeLo: { value: new THREE.Color() }, uHazeHi: { value: new THREE.Color() }, uBeam: { value: new THREE.Color() },
-  /** x density of the veil, y strength of the beams, z unused, w 1 = seen from the playing chair */
+  /** x density of the veil, y strength of the beams, z how far one sees before it begins, w 1 = seen from the playing chair */
   uHazeK: { value: new THREE.Vector4(0.014, 1, 0, 0) },
 };
-/** d = distance to the nearest line of the net in meshes, g = how thick the line wants to be here. Returns 0..1 with an edge one pixel wide. */
+/** m.r = distance to the nearest line of the net in meshes, m.g = how thick the line wants to be here. netLine: the whole net; netLight: only where the water focuses, a white core in a paler halo. Edges one pixel wide. */
 export const NET_GLSL = /* glsl */`
+float netLight(vec2 m, float k){ float w = mix(-0.040, 0.080, smoothstep(0.05, 0.95, m.g))*k, a = max(fwidth(m.r)*0.8, 0.012); return 0.62*smoothstep(w + a, w - a, m.r) + 0.38*smoothstep(w*2.1 + a, w*2.1 - a, m.r)*step(0.0, w); }
 float netLine(vec2 m, float k){ float w = mix(0.012, 0.105, m.g)*k, a = max(fwidth(m.r)*0.8, 0.012); return smoothstep(w + a, w - a, m.r); }`;
 const PATH_GLSL = /* glsl */`
 /** units of water between the eye and p */
@@ -44,7 +45,7 @@ export const tankPatch: Patch = {
     vec2 tq_ = (vWPos.xz + uSunDir.xz/max(uSunDir.y, 0.42)*(uTankK.z - vWPos.y))*uTankK.y; vec2 tm_ = texture2D(tCaustics, tq_).rg;
     if (uTankK.w > 0.5 && vWPos.y < uTankK.z && max(abs(vWPos.x) - ${f1(HX)}, abs(vWPos.z) - ${f1(HZ)}) < 0.0) {
       float calm_ = texture2D(tWater, vWPos.xz*vec2(${(0.5 / HX).toFixed(6)}, ${(0.5 / HZ).toFixed(6)}) + 0.5).r*step(vWPos.y, 6.0);
-      float n_ = netLine(tm_, 1.0 - 0.62*calm_)*smoothstep(14.0, 6.0, vWPos.y); reflectedLight.directDiffuse += (diffuseColor.rgb*0.9 + 0.05)*uCelKey*vec3(0.92, 1.05, 1.02)*n_*gLit*uTankK.x*(1.0 - 0.45*calm_);
+      float n_ = netLight(tm_, 1.0 - 0.55*calm_)*smoothstep(14.0, 6.0, vWPos.y); reflectedLight.directDiffuse += (diffuseColor.rgb*0.9 + 0.05)*uCelKey*vec3(0.92, 1.05, 1.02)*n_*gLit*uTankK.x*(1.0 - 0.45*calm_);
     }`,
 };
 
@@ -66,7 +67,7 @@ class Net {
           float s = 0.0; const float K = 13.0;                                                             // the corners of every mesh are round: the pull of all its edges is summed softly
           for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) { vec2 k = knot(c + vec2(i, j)) - p, e = k - m; float l = dot(e, e); if (l > 1e-4) s += exp(-K*dot(0.5*(m + k), e*inversesqrt(l))); }
           float d = max(0.0, -log(max(s, 1e-6))/K + 0.03);
-          float w = 0.5 + 0.28*sin(q.x + 2.0*q.y + uTime*0.13) + 0.22*sin(3.0*q.x - 2.0*q.y - uTime*0.16 + 1.7) + 0.16*sin(-2.0*q.x + 5.0*q.y + uTime*0.11);   // thick here, nearly gone there
+          float w = 0.5 + 0.28*sin(q.x + 2.0*q.y + uTime*0.13) + 0.22*sin(3.0*q.x - 2.0*q.y - uTime*0.16 + 1.7) + 0.20*sin(-4.0*q.x + 6.0*q.y + uTime*0.11) + 0.16*sin(7.0*q.x + 3.0*q.y - uTime*0.14);   // thick here, nearly gone there
           gl_FragColor = vec4(d, clamp(w, 0.0, 1.0), 0.0, 1.0);
         }` });
     const o = new THREE.Mesh(this.geo, this.mat); o.frustumCulled = false; this.scene.add(o); this.scene.matrixWorldAutoUpdate = false;
@@ -86,7 +87,7 @@ function veil(): THREE.Mesh {
   const m = new THREE.ShaderMaterial({ ...PREMUL, name: 'tank-veil', side: THREE.BackSide, depthTest: false, uniforms: { ...TANK, ...DEPTH_U }, vertexShader: VOL_V,
     fragmentShader: /* glsl */`varying vec3 vW; uniform vec4 uTankK, uHazeK; uniform vec3 uHazeLo, uHazeHi; ${DEPTH_GLSL} ${PATH_GLSL}
       void main(){ vec3 ro = cameraPosition, rd = normalize(vW - ro), fw = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); float t1 = min(length(vW - ro), sceneZ()/max(dot(rd, fw), 0.05)), t0, D = tankPath(ro, ro + rd*t1, t0); if (t1 <= t0 + 0.01) discard;
-        float A = 1.0 - exp(-uHazeK.x*D), y = clamp((ro.y + rd.y*t1)/uTankK.z, 0.0, 1.0); gl_FragColor = vec4(mix(uHazeLo, uHazeHi, smoothstep(0.0, 0.8, y))*A, A); }` });
+        float A = 1.0 - exp(-uHazeK.x*max(D - uHazeK.z, 0.0)), y = clamp((ro.y + rd.y*t1)/uTankK.z, 0.0, 1.0); gl_FragColor = vec4(mix(uHazeLo, uHazeHi, smoothstep(0.0, 0.8, y))*A, A); }` });
   const o = new THREE.Mesh(new THREE.BoxGeometry(HX * 2, SURFACE_Y - FLOOR, HZ * 2).translate(0, (SURFACE_Y + FLOOR) / 2, 0), m); o.renderOrder = -100; o.layers.set(LAYER.FX); o.frustumCulled = false; o.name = 'tank-veil'; return o;
 }
 
@@ -115,7 +116,7 @@ function surface(): THREE.Mesh {
           vec3 c = mix(uHazeHi*0.86, uHazeHi*1.12, smoothstep(0.24 - a, 0.24 + a, up)); c = mix(c, uHazeHi*1.12 + uBeam*0.55, smoothstep(0.62 - a, 0.62 + a, up)); c += uBeam*(line*mix(0.35, 0.9, smoothstep(0.1, 0.6, up)) + 1.2*smoothstep(0.93 - b, 0.93 + b, s) + 2.2*smoothstep(0.985 - b, 0.985 + b, s));
           float fade = smoothstep(0.02, 0.14, rd.y); gl_FragColor = vec4(mix(uHazeHi*0.95, c, fade), 1.0); return;
         }
-        float e = smoothstep(0.34, 0.26, rim)*0.75 + line*smoothstep(5.0, 0.5, rim)*0.30*(1.0 - 0.6*uHazeK.w); gl_FragColor = vec4(uBeam*e*0.7, e*0.25); }` });
+        float front = smoothstep(4.0, 1.0, ${f1(HZ)} - vW.z)*uHazeK.w, e = (smoothstep(0.34, 0.26, rim)*0.75 + line*smoothstep(5.0, 0.5, rim)*0.30*(1.0 - 0.6*uHazeK.w))*(1.0 - front); gl_FragColor = vec4(uBeam*e*0.7, e*0.25); }` });
   const o = new THREE.Mesh(new THREE.PlaneGeometry(HX * 2, HZ * 2).rotateX(-Math.PI / 2).translate(0, SURFACE_Y, 0), m); o.layers.set(LAYER.FX); o.renderOrder = 5; o.name = 'tank-surface'; return o;
 }
 
@@ -134,8 +135,8 @@ export function buildDeep(engine: Engine): Deep {
       if (first) { first = false; refreshMaterials(engine.scene); }   // figures and towers may have been compiled for a drier diorama
       // the water is as bright as a half-lit wall, in its own colour (the hour's `fog.color`); its beams have the colour of the light
       engine.camera.updateMatrixWorld(); const down = smooth(0.42, 0.70, engine.camera.matrixWorld.elements[9]), key = CEL_UNIFORMS.uCelKey.value, T = lum(key), hi = TANK.uHazeHi.value, lo = TANK.uHazeLo.value;
-      hi.copy(a.fogColor).multiplyScalar(T * 0.62 / Math.max(1e-3, lum(a.fogColor))); lo.copy(hi).multiplyScalar(0.58); lo.b *= 1.12; lo.r *= 0.7; TANK.uBeam.value.copy(key).lerp(hi, 0.35);
-      TANK.uHazeK.value.set((0.0165 + a.fogDensity) * (1 - 0.50 * down), 0.20 * (1 - 0.62 * down) * (1 - 0.35 * a.night), 0, down); TANK.uTankK.value.x = (0.62 - 0.22 * a.night) * (1 - 0.30 * down);
+      hi.copy(a.fogColor).multiplyScalar(T * 0.45 / Math.max(1e-3, lum(a.fogColor))); lo.copy(hi).multiplyScalar(0.58); lo.b *= 1.12; lo.r *= 0.7; TANK.uBeam.value.copy(key).lerp(hi, 0.35);
+      TANK.uHazeK.value.set((0.0125 + a.fogDensity) * (1 - 0.45 * down), 0.20 * (1 - 0.62 * down) * (1 - 0.35 * a.night), 7 + 7 * down, down); TANK.uTankK.value.x = (0.86 - 0.36 * a.night) * (1 - 0.10 * down);
     },
     dispose() { engine.preRender.delete(net.render); const i = GLOBAL_PATCHES.indexOf(tankPatch); if (i >= 0) GLOBAL_PATCHES.splice(i, 1); TANK.uTankK.value.w = 0; if (U.tCaustics.value === net.rt.texture) U.tCaustics.value = BLACK_TEX; if (mask) { if (U.tWater.value === mask) U.tWater.value = BLACK_TEX; mask.dispose(); } net.dispose(); group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); },
   };
