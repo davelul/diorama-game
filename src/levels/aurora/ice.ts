@@ -72,7 +72,7 @@ function surfacePatch(low: boolean, floes?: { uT: THREE.IUniform; uQ: THREE.IUni
     fragLight: /* glsl */`
       vec3 wn = inverseTransformDirection(normal, viewMatrix), V = normalize(cameraPosition - vWPos); float nl = dot(wn, uSunDir); float wrap = max((nl + .35)/1.35, 0.)*.75 - max(nl, 0.)*.75; vec3 bleed = mix(vec3(.35, .55, 1.), vec3(1.), .35);
       reflectedLight.directDiffuse += uSunColor*gSun*max(wrap, 0.)*bleed*gAlb*(1. - gI)*.3183; vec3 au = aurLight(vWPos, wn)*mix(.55, 1., gAO); reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(mix(1.1, .22, uNight*gI))); reflectedLight.indirectDiffuse += au*gAlb*uAur.z*(1. - .45*gPack*(1. - gI));
-      float fr = .055 + .945*pow(1. - max(dot(wn, V), 0.), 5.); vec3 R = reflect(-V, wn); reflectedLight.indirectSpecular += aurMirror(vWPos, R, 1.6 + gRough*5.)*gI*uAur.w*(fr*2.6 + .13)*mix(.40, 1., smoothstep(.34, .10, gRough));
+      float fr = .055 + .945*pow(1. - max(dot(wn, V), 0.), 5.); vec3 R = reflect(-V, normalize(mix(wn, vec3(0., 1., 0.), .55))); reflectedLight.indirectSpecular += aurMirror(vWPos, R, 2.2 + gRough*3.)*gI*uAur.w*(fr*2.6 + .13)*mix(.62, 1., smoothstep(.34, .10, gRough));
       reflectedLight.directSpecular += gSpark*(uSunColor*gSun*1.6 + uSkyMid*.35 + au*1.5);`,
   };
 }

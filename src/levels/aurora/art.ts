@@ -84,6 +84,6 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     onMech(_i, phase, p) { if (phase === 'active' && last !== 'active') { flare = 1; burst.fire(); ripple(17.5, 12.2, 2); ripple(20, 14.6, 2); } sawing = phase === 'warn' ? 1 : 0; last = phase; fjord.mech(phase, p); },
     onLamp(hp, hit) { flame.set(hp, hit); },
     dispose() { setWorldTop('none'); fjord.dispose(); sky.dispose(); bergs.geometry.dispose(); built.dispose(); tIce.dispose(); tTracks.dispose(); plinth.dispose(); uFloe.value.set(0, 0, 0, 0); uAur.value.set(0, 0, 0, 0); },
-    beauty: [{ pos: [-15, 5.4, 23], look: [3.5, 5.6, -8], fov: 44, day: 0.8, aperture: 0.12 }, { pos: [25, 3.0, 30], look: [3, 3.0, -4], fov: 36, day: 0.7, aperture: 0.14 }, { pos: [-5.6, 2.3, 9.5], look: [3.2, 5.2, -10], fov: 46, day: 0.16, aperture: 0.14 }],
+    beauty: [{ pos: [-15, 5.4, 23], look: [3.5, 5.6, -8], fov: 44, day: 0.8, aperture: 0.04 }, { pos: [25, 3.0, 30], look: [3, 3.0, -4], fov: 36, day: 0.7, aperture: 0.045 }, { pos: [-5.6, 2.3, 9.5], look: [3.2, 5.2, -10], fov: 46, day: 0.16, aperture: 0.08 }],
   };
 };
