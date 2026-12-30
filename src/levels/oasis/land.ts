@@ -95,9 +95,11 @@ export function dune(x: number, z: number): number {
 /** foot of the rock face, left to right as seen from the court; rock lies behind it */
 export const CLIFF: P2[] = [[-31.5, -9.6], [-28.2, -10.6], [-25.6, -12.6], [-23.9, -14.2], [-10.1, -16.6], [-8.2, -17.6], [-6.9, -19.8], [-6.6, -22.6], [-5.2, -27.5]];
 /** signed distance to the rock face, + = inside the rock */
+let rx = 1e9, rz = 0, rv = 0;
 export function rock(x: number, z: number): number {
+  if (z > -4.4 || x > 0.2) return -5.2; if (x === rx && z === rz) return rv; rx = x; rz = z;                                          // far out on the sand; or asked again for the same spot
   let d2 = 1e9, side = 0; for (let k = 0; k < CLIFF.length - 1; k++) { const [ax, az] = CLIFF[k], [bx, bz] = CLIFF[k + 1], ux = bx - ax, uz = bz - az, px = x - ax, pz = z - az, t = clamp01((px * ux + pz * uz) / (ux * ux + uz * uz)), dx = px - ux * t, dz = pz - uz * t, q = dx * dx + dz * dz; if (q < d2 - 1e-9) { d2 = q; side = uz * px - ux * pz; } }
-  return Math.sqrt(d2) * (side > 0 ? 1 : -1);
+  return (rv = Math.max(-5.2, Math.sqrt(d2) * (side > 0 ? 1 : -1)));
 }
 /** rounded sandstone domes with gullies between them */
 export function rockTop(x: number, z: number): number {
@@ -111,18 +113,24 @@ const niche = (x: number, z: number): number => { const dx = x - FACADE.x, dz = 
 
 // ---------------------------------------------------------------- pool
 /** < 1 inside the pool; the shore wobbles a little */
-const poolR = (x: number, z: number): number => { const dx = (x - POOL.x) / POOL.rx, dz = (z - POOL.z) / POOL.rz, a = Math.atan2(dz, dx); return Math.hypot(dx, dz) / (1 + 0.055 * Math.sin(a * 3 + 1.1) + 0.045 * Math.sin(a * 5 + 0.4) + 0.05 * fbm2(x * 0.35, z * 0.35, 2)); };
+let px0 = 1e9, pz0 = 0, pv = 0;
+const poolR = (x: number, z: number): number => { if (x === px0 && z === pz0) return pv; px0 = x; pz0 = z; const dx = (x - POOL.x) / POOL.rx, dz = (z - POOL.z) / POOL.rz, r = Math.hypot(dx, dz); if (r > 2.6) return (pv = r); const a = Math.atan2(dz, dx); return (pv = r / (1 + 0.055 * Math.sin(a * 3 + 1.1) + 0.045 * Math.sin(a * 5 + 0.4) + 0.05 * fbm2(x * 0.35, z * 0.35, 2))); };
 /** a spoonful of sand that two palms are holding together */
 export const ISLET = { x: -13.4, z: 17.6, r: 1.25 };
 /** deepest at the spring near the front cut, so the slab's edge shows the whole depth */
 const poolBed = (x: number, z: number, h: number): number => { const q = poolR(x, z); if (q > 1.35) return h; const deep = -2.55 + 0.35 * fbm2(x * 0.25 + 7, z * 0.25, 2); const bowl = deep + (WATER_Y - deep) * smooth(0.32, 1.02, q) ** 1.15; const i = Math.hypot(x - ISLET.x, (z - ISLET.z) * 1.12) / ISLET.r, isle = i < 2.6 ? WATER_Y + 0.42 * (1 - i * i) - 0.55 * Math.max(0, i - 1) ** 1.3 : -9; return q < 1 ? Math.max(Math.min(bowl, h), isle) : WATER_Y + (h - WATER_Y) * smooth(1, 1.35, q); };
 
+/** the falaj: spring under the cliff → beds → pool, [x, z] */
+export const RILL: P2[] = [[-27.6, -9.9], [-26.9, -7.2], [-26.0, -4.2], [-25.6, -0.8], [-24.6, 1.6], [-24.5, 5.0], [-24.3, 8.2], [-22.4, 10.4], [-19.9, 12.2], [-18.6, 13.1]];
+const RILL_Y = [9, 9, 9, 9, 0.52, 0.42, 0.33, 0.20, 0.02, -0.34];
+/** where the channel runs through the toe of the dune somebody has shovelled it open */
+const dig = (x: number, z: number, h: number): number => { if (x < -27.5 || x > -16.5 || z < 1.4 || z > 15) return h; let d = 1e9, y = 0; for (let k = 4; k < RILL.length - 1; k++) { const [ax, az] = RILL[k], ux = RILL[k + 1][0] - ax, uz = RILL[k + 1][1] - az, t = clamp01(((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz)), q = Math.hypot(x - ax - ux * t, z - az - uz * t); if (q < d) { d = q; y = RILL_Y[k] + (RILL_Y[k + 1] - RILL_Y[k]) * t; } } return -smax(-h, -(y + 0.62 * Math.max(0, d - 0.42)), 0.10); };
 // ---------------------------------------------------------------- ground
 function open(x: number, z: number): number {
   let h = 0.42 + 0.3 * fbm2(x * 0.055 + 2, z * 0.055, 3) + 0.9 * smooth(6, -20, z) + 0.12 * fbm2(x * 0.21, z * 0.21 + 5, 2);
   h += 1.25 * smooth(4.6, 1.8, Math.hypot(x + 21.2, z + 3.4)) + 0.5 * smooth(4.2, 1.9, Math.hypot(x + 3.2, z + 14.7));     // two rock terraces that carry plots
   h += 0.55 * smooth(3.2, -4.5, -rock(x, z)) * smooth(-9, -13, z);                                                             // court rises to the façade
-  h = smax(h, h + dune(x, z) - 0.05, 0.12); return poolBed(x, z, h);
+  h = dig(x, z, smax(h, h + dune(x, z) - 0.05, 0.12)); return poolBed(x, z, h);
 }
 function terrain(x: number, z: number): number { const h = open(x, z), r = rock(x, z) - 1.05 - (CUT - 1.05) * niche(x, z); return r <= -0.1 ? h : h + (rockTop(x, z) - h) * smooth(-0.1, 0.75, r); }
 /** exact ground: used by the art (crisp crests). `height` is the same thing baked for the game. */
@@ -134,8 +142,6 @@ export const blocked = (x: number, z: number): boolean => Math.abs(x) > 29.2 || 
 export const pool = poolR;
 /** barley beds between the cliff and the pool: middle, half size, yaw */
 export const BEDS: Site[] = [{ x: -26.3, z: 3.2, hx: 1.5, hz: 1.05, rot: 0.08 }, { x: -22.6, z: 3.5, hx: 1.5, hz: 1.05, rot: 0.08 }, { x: -26.4, z: 6.2, hx: 1.5, hz: 1.05, rot: 0.08 }, { x: -22.7, z: 6.5, hx: 1.5, hz: 1.05, rot: 0.08 }];
-/** the falaj: spring under the cliff → beds → pool, [x, z] */
-export const RILL: P2[] = [[-27.6, -9.9], [-26.9, -7.2], [-26.0, -4.2], [-25.6, -0.8], [-24.6, 1.6], [-24.5, 5.0], [-24.3, 8.2], [-22.4, 10.4], [-19.9, 12.2], [-18.6, 13.1]];
 /** palms: x, z, lean direction, size */
 export const PALMS: [number, number, number, number][] = [
   [-13.9, 17.2, -1.3, 1.08], [-12.9, 17.9, 1.2, 0.86],                                                      // the islet

@@ -16,6 +16,7 @@ const SOFT = /* glsl */`uniform sampler2D tDepth; uniform vec2 uRes, uNF; float 
 export class Sandstorm {
   readonly group = new THREE.Group();
   /** 0 calm … 1 full storm: drives light, spindrift, cloth */ k = 0;
+  /** how much is left of the footprints */ trace = 1;
   private phase: Phase = 'idle'; private prog = 0; private clock = 99; private dust = 0; private shown = -1;
   private u = { ...SUN_SHADOW_UNIFORMS, uSunColor: U.uSunColor, uSkyMid: U.uSkyMid, uSkyTop: U.uSkyTop, uSkyLow: U.uSkyLow, uCam: U.uCamPos, tDepth: U.tOpaqueDepth, uRes: U.uResolution, uNF: U.uCamNearFar, tN: { value: noiseTex() }, uDir: { value: new THREE.Vector2(...WIND) }, uK: { value: 0 }, uFront: { value: 60 }, uWall: { value: 0 }, uGust: { value: 0 } };
   constructor(engine: Engine) { this.group.add(this.wall(engine.quality.name === 'low' ? 46 : engine.quality.name === 'medium' ? 66 : 90), this.snakes(), this.grains(Math.round(520 * Math.max(0.4, engine.quality.particles)))); this.group.name = 'sandstorm'; }
@@ -57,6 +58,7 @@ export class Sandstorm {
     if (this.phase === 'warn') { const p = Math.max(this.prog, 0); want = 0.55 * smooth(0.25, 1, p); front = 40 - 13 * p; wall = smooth(0, 0.7, p); }                                    // it stands up behind the dunes
     else if (this.phase === 'active') { const s = Math.max(this.prog * dur, 0); want = 1; front = 27 - s * 19; wall = 1 - smooth(1.6, 3.6, s) * 0.85; if (front < -46) wall = 0; }          // and walks across the table
     this.k = damp(this.k, want, want > this.k ? 1.5 : 0.62, dt); const k = this.k; u.uK.value = k; u.uFront.value = front; u.uWall.value = damp(u.uWall.value, wall, 5, dt); u.uGust.value = (u.uGust.value + dt * (1 + 5.2 * k)) % 4096;
+    this.trace = k > 0.6 ? Math.max(0, this.trace - dt * 0.35) : Math.min(1, this.trace + dt * 0.02);
     this.dust = this.phase === 'active' ? Math.min(1, this.dust + dt * 0.16) : Math.max(0, this.dust - dt * 0.028); const d = Math.round(clamp01(this.dust) * 40) / 40; if (d !== this.shown) { this.shown = d; if (d > 0) setWorldTop('sand', d * 0.42, '#e2ad72'); else setWorldTop('none', 0); }
     this.group.children[0].visible = u.uWall.value > 0.01; this.group.children[2].visible = k > 0.02;
   }

@@ -8,9 +8,9 @@ import { plant } from '@/kit/flora';
 import { buildGrass } from '@/kit/grass';
 import { along, mask as m, scatter, type Mask, type Spot, type Terrain } from '@/kit/terrain';
 import { rocks } from '@/kit/rocks';
-import { Batch, box, lathe, log, ring, rope, tube, type V3 } from '@/kit';
+import { Batch, box, lathe, log, ring, rope, sheet, tube, type V3 } from '@/kit';
 import { bucket } from '@/kit';
-import { lerp, smooth } from '@/core/math';
+import { lerp, noise2, smooth } from '@/core/math';
 import { BEDS, ISLET, PALMS, RILL, WATER_Y, ground, pool, rock } from './land';
 import { cushion, jar } from './bazaar';
 
@@ -42,13 +42,15 @@ export function plants(engine: Engine, def: LevelDef, rng: Rng, T: Terrain): THR
 
 /** Roots, the rill's stonework, bed edges, and the shaduf. */
 export function gardenWork(b: Batch): void {
-  const R = b.rng; const root = (x0: number, z0: number, a: number, L: number, r: number): void => { const p: V3[] = []; for (let k = 0; k <= 7; k++) { const t = k / 7, d = 0.10 + t * L, w = Math.sin(t * 5 + a * 3) * 0.14 * t, x = x0 + Math.sin(a) * d + Math.cos(a) * w, z = z0 + Math.cos(a) * d - Math.sin(a) * w, y = ground(x, z); p.push([x, lerp(ground(x0, z0) + 0.22, y + 0.03 + 0.16 * Math.sin(t * 6.5 + a) * (1 - t) + (y < WATER_Y ? 0.10 * (1 - t) : 0), smooth(0, 0.35, t)), z]); } b.add(tube(p, (t) => r * (1 - 0.82 * t), { seg: 16, around: 7 }), 'bark', { color: '#8a6446' }); };
-  PALMS.forEach(([x, z], i) => { const q = pool(x, z), isle = i < 2, near = isle || q < 1.22; const n = isle ? 11 : near ? 8 : 5; for (let k = 0; k < n; k++) { let a = (k / n) * 6.2832 + R.range(-0.25, 0.25); if (near && !isle && k < 6) { const dx = -11.6 - x, dz = 18.6 - z; a = Math.atan2(dx, dz) + (k - 2.5) * 0.34 + R.range(-0.1, 0.1); } root(x, z, a, (isle ? R.range(1.2, 2.3) : near && k < 6 ? R.range(1.1, 2.2) : R.range(0.4, 0.7)), isle ? 0.062 : 0.06); } });
+  const R = b.rng; const root = (x0: number, z0: number, a: number, L: number, r: number, isle: boolean): void => { const p: V3[] = []; for (let k = 0; k <= 7; k++) { const t = k / 7, d = 0.10 + t * L, w = Math.sin(t * 5 + a * 3) * 0.14 * t, x = x0 + Math.sin(a) * d + Math.cos(a) * w, z = z0 + Math.cos(a) * d - Math.sin(a) * w, y = ground(x, z); p.push([x, lerp(ground(x0, z0) + 0.22, y + 0.03 + 0.16 * Math.sin(t * 6.5 + a) * (1 - t) + (y < WATER_Y ? 0.10 * (1 - t) : 0), smooth(0, 0.35, t)), z]); } b.add(tube(p, (t) => r * (1 - 0.82 * t), { seg: isle ? 14 : 9, around: isle ? 7 : 6 }), 'bark', { color: '#8a6446' }); };
+  PALMS.forEach(([x, z], i) => { const q = pool(x, z), isle = i < 2, near = isle || q < 1.22; const n = isle ? 11 : near ? 8 : 5; for (let k = 0; k < n; k++) { let a = (k / n) * 6.2832 + R.range(-0.25, 0.25); if (near && !isle && k < 6) { const dx = -11.6 - x, dz = 18.6 - z; a = Math.atan2(dx, dz) + (k - 2.5) * 0.34 + R.range(-0.1, 0.1); } root(x, z, a, (isle ? R.range(1.2, 2.3) : near && k < 6 ? R.range(1.1, 2.2) : R.range(0.4, 0.7)), isle ? 0.062 : 0.06, isle); } });
   // rill: two rows of dressed stones, sand heaped against them
-  const pts = walkRill(0.36); pts.forEach((p, i) => { if (i % 1 === 0) for (const s of [-1, 1]) { const x = p.x + p.nx * s * 0.235, z = p.z + p.nz * s * 0.235; b.add(box(0.35, 0.22, 0.13, { bevel: 0.03, wobble: 0.025, rng: R, grain: 'x' }), 'sandstone', { at: [x, p.y + 0.02, z], rot: p.yaw + Math.PI / 2 + R.range(-0.05, 0.05), color: R.pick(['#d9a783', '#cf9672', '#e6c29c']) }); } b.add(box(0.42, 0.05, 0.42, { bevel: 0.01 }), 'sandstone', { at: [p.x, p.y - 0.10, p.z], rot: p.yaw, color: '#b98a66' }); });
-  for (const [k, q] of [[0.30, 1], [0.56, -1], [0.74, 1]]) { const p = pts[Math.floor(k * pts.length)]; b.add(box(0.62, 0.07, 0.5, { bevel: 0.02, wobble: 0.02, rng: R }), 'sandstone', { at: [p.x, p.y + 0.18, p.z], rot: p.yaw + Math.PI / 2 * q, color: '#e0b890' }); }
-  // little banks round the beds
-  for (const q of BEDS) b.at([q.x, 0, q.z], q.rot, () => { const c = Math.cos(q.rot), s = Math.sin(q.rot), G = (x: number, z: number): number => ground(q.x + x * c + z * s, q.z - x * s + z * c); const w = q.hx + 0.16, d = q.hz + 0.16; const ln: [number, number][] = [[-w, -d], [w, -d], [w, d], [-w, d], [-w, -d]]; for (let k = 0; k < 4; k++) { const n = 8, p: V3[] = []; for (let i = 0; i <= n; i++) { const x = lerp(ln[k][0], ln[k + 1][0], i / n), z = lerp(ln[k][1], ln[k + 1][1], i / n); p.push([x, G(x, z) + 0.02, z]); } b.add(tube(p, 0.10, { seg: 10, around: 8, smooth: false }).scale(1, 1, 1), 'plaster', { color: '#a9784f' }); } });
+  const pts = walkRill(0.36); pts.forEach((p, i) => { if (i % 1 === 0) for (const s of [-1, 1]) { const x = p.x + p.nx * s * 0.31, z = p.z + p.nz * s * 0.31; b.add(box(0.35, 0.22, 0.13, { bevel: 0.03, wobble: 0.025, rng: R, grain: 'x' }), 'sandstone', { at: [x, p.y + 0.02, z], rot: p.yaw + Math.PI / 2 + R.range(-0.05, 0.05), color: R.pick(['#d9a783', '#cf9672', '#e6c29c']) }); } b.add(box(0.56, 0.05, 0.42, { bevel: 0.01 }), 'sandstone', { at: [p.x, p.y - 0.10, p.z], rot: p.yaw, color: '#f0e4c8' }); });
+  for (const [k, q] of [[0.30, 1], [0.56, -1], [0.74, 1]]) { const p = pts[Math.floor(k * pts.length)]; b.add(box(0.62, 0.07, 0.66, { bevel: 0.02, wobble: 0.02, rng: R }), 'sandstone', { at: [p.x, p.y + 0.18, p.z], rot: p.yaw + Math.PI / 2 * q, color: '#e0b890' }); }
+  // little banks round the beds, patted up by hand
+  for (const q of BEDS) { const c = Math.cos(q.rot), sn = Math.sin(q.rot), w = q.hx + 0.14, d = q.hz + 0.14, r = 0.32, n = 56, W = 0.17, H = 0.13; const P: { x: number; z: number; nx: number; nz: number }[] = [];
+    for (let k = 0; k <= n; k++) { const a = ((k % n) / n) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), e = 0.16, px = Math.sign(ca) * Math.abs(ca) ** e * w, pz = Math.sign(sa) * Math.abs(sa) ** e * d; P.push({ x: q.x + px * c + pz * sn, z: q.z - px * sn + pz * c, nx: ca * c + sa * sn, nz: -ca * sn + sa * c }); } void r;
+    b.add(sheet(n, 6, (u, v) => { const k = Math.min(n - 1, Math.floor(u * n)), f = u * n - k, A = P[k], B = P[k + 1], x = lerp(A.x, B.x, f), z = lerp(A.z, B.z, f), nx = lerp(A.nx, B.nx, f), nz = lerp(A.nz, B.nz, f), l = Math.hypot(nx, nz) || 1, s = (0.5 - v) * 2, wob = 1 + 0.28 * (noise2(x * 2.3, z * 2.3) - 0.5), X = x + (nx / l) * s * W * wob, Z = z + (nz / l) * s * W * wob; return [X, ground(X, Z) - 0.02 + H * wob * (1 - s * s), Z]; }), 'plaster', { color: '#a27a50', bucket: 'solid' }); }
   // jars left to fill, a waterskin's worth of shade
   jar(b, 'water', 0.6, { at: [-18.1, ground(-18.1, 12.1), 12.1], color: '#b5623e', handles: true }); jar(b, 'water', 0.5, { at: [-17.5, ground(-17.5, 11.5), 11.5], color: '#d08a5a', handles: true, rot: 1 }); cushion(b, 0.5, 0.4, 0.12, [-3.6, ground(-3.6, 20.3), 20.3], 0.4, '#2c3f82'); void log; void ring; void lathe;
 }
@@ -57,7 +59,7 @@ export function walkRill(step: number): { x: number; y: number; z: number; nx: n
   const c = new THREE.CatmullRomCurve3(RILL.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), n = Math.round(c.getLength() / step), P = c.getSpacedPoints(n); let y = ground(P[0].x, P[0].z) + 0.10; const ys = P.map((p) => ground(p.x, p.z) + 0.08); for (let q = 0; q < 6; q++) for (let i = 1; i < ys.length - 1; i++) ys[i] = (ys[i - 1] + ys[i] * 2 + ys[i + 1]) / 4;
   return P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz); y = Math.min(y - 0.004, Math.max(ys[i], i > P.length - 4 ? WATER_Y - 0.05 : -9)); return { x: p.x, y, z: p.z, nx: dz / l, nz: -dx / l, yaw: Math.atan2(dx, dz) }; });
 }
-export function rill(engine: Engine): Stream { const p = walkRill(0.9); return createStream(engine, { path: p.map((q): V3 => [q.x, q.y + 0.075, q.z]), width: 0.40, bed: (x, z) => { let d = 9, y = 0; for (const q of p) { const e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < d) { d = e; y = q.y; } } return y - 0.06; }, speed: 0.7, white: 0.35, kind: 'lagoon', density: 0.12, fade: { start: 0.2, end: 0.5 } }); }
+export function rill(engine: Engine): Stream { const p = walkRill(0.9); return createStream(engine, { path: p.map((q): V3 => [q.x, q.y + 0.075, q.z]), width: 0.56, bed: (x, z) => { let d = 9, y = 0; for (const q of p) { const e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < d) { d = e; y = q.y; } } return y - 0.06; }, speed: 0.7, white: 0.35, kind: 'lagoon', absorb: [0.9, 0.12, 0.10], scatter: [0.03, 0.44, 0.45], density: 0.7, fade: { start: 0.2, end: 0.5 } }); }
 
 export const SHADUF: V3 = [-19.6, 0, 11.0];
 /** The lever that lifts water into the rill: dips, fills, rises, tips. */

@@ -9,7 +9,7 @@ import { buildTerrain, mask as m, type Mask, type Terrain } from '@/kit/terrain'
 import { noiseTex } from '@/kit/terrain/bank';
 import { clamp01, smooth } from '@/core/math';
 import { STRATA_GLSL } from './strata';
-import { CRESTS, POOL, REPOSE, WIND, ground, pool, rock } from './land';
+import { CRESTS, REPOSE, WIND, ground, pool, rock } from './land';
 import { shadePatch, type Cloth } from './shade';
 
 export interface Sand { terrain: Terrain; /** 0..1 heat given back at dusk */ glow: { value: number }; dispose(): void }
@@ -24,11 +24,10 @@ export function laySand(engine: Engine, def: LevelDef, cloths: Cloth[], bazaar: 
       { tex: 'dirt', color: '#dcb98e', bump: 0.55, mask: bazaar },                                                                     // trodden hard
       { tex: 'sandstone', color: '#cf9270', bump: 0.8, mask: m.any(stone, m.all(m.onSlope(0.72, 0.95), (x, z) => (Math.hypot(x + 21.2, z + 3.4) < 5 || Math.hypot(x + 3.2, z + 14.7) < 4.6 ? 1 : 0))) },
       { tex: 'dirt', color: '#a27c54', bump: 0.8, mask: m.any(garden, m.times(m.all(damp, m.above(-0.22, 0.08), m.patches(0.3, 0.5, 0.15, 5)), 0.55)) },
-      { tex: 'grass', tint: '#c9c78c', mask: m.any(m.all(damp, m.shore(0.02, 0.5, 0.08), m.patches(0.28, 0.62, 0.12, 2)), m.times(m.all(garden, m.patches(0.4, 0.45, 0.1, 9)), 0.8)) },
+      { tex: 'grass', tint: '#efe6a4', mask: m.any(m.times(m.all(damp, m.shore(0.02, 0.4, 0.08), m.patches(0.28, 0.5, 0.12, 2)), 0.75), m.times(m.all(garden, m.patches(0.4, 0.45, 0.1, 9)), 0.8)) },
       { tex: 'sand', color: '#f0dcb6', bump: 0.4, mask: (x, z) => smooth(1.10, 1.0, pool(x, z)) },                                         // washed pale under water
-      { tex: 'pebbles', tint: '#efdcc0', mask: m.all((x, z) => smooth(1.08, 1.0, pool(x, z)), m.all(m.shore(-0.3, 0.04, 0.1), m.patches(0.4, 0.5, 0.12, 4))) },
     ],
-    road: { tex: 'road', color: '#f3e0bd', rut: 0.55, soft: 0.3, wobble: 0.42, bump: 0.8 }, plot: { tex: 'dirt', color: '#d9b189' }, macro: { a: '#ffe9cf', b: '#f2d6cf', amount: 0.5 },
+    road: { tex: 'road', color: '#f1dfbf', rut: 0.7, soft: 0.3, wobble: 0.42, bump: 0.8 }, plot: { tex: 'dirt', color: '#d9b189' }, macro: { a: '#ffe9cf', b: '#f2d6cf', amount: 0.5 },
   });
   sharpen(T);
   const f = T.field, n = f.nx * f.nz, H = THREE.DataUtils.toHalfFloat, d = new Float32Array(n).fill(9), h = new Float32Array(n), R = 2.2, c = 0.125;
@@ -52,13 +51,15 @@ function sharpen(T: Terrain): void {
 }
 
 const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
-  key: 'oasis-sand', uniforms: { tCrest: { value: crest }, uEmber: glow, uSandW: { value: new THREE.Vector2(...WIND) }, uPoolC: { value: new THREE.Vector2(POOL.x, POOL.z) } },
-  fragPars: /* glsl */`uniform sampler2D tCrest; uniform float uEmber; uniform vec2 uSandW, uPoolC; float oSand, oCrest, oGlint; ${STRATA_GLSL}
+  key: 'oasis-sand', uniforms: { tCrest: { value: crest }, uEmber: glow, uSandW: { value: new THREE.Vector2(...WIND) }, uTrod: { value: new THREE.Color('#ecd9b8') } },
+  fragPars: /* glsl */`uniform sampler2D tCrest; uniform float uEmber; uniform vec2 uSandW; uniform vec3 uTrod; float oSand, oCrest, oGlint; ${STRATA_GLSL}
     vec2 oWarp(vec2 p){ vec2 q = vec2(dot(p, uSandW), dot(p, vec2(-uSandW.y, uSandW.x))); return vec2(q.x*2.7 + textureLod(tLandNoise, q*vec2(0.021, 0.012), 0.0).r*13.0 + textureLod(tLandNoise, q*vec2(0.085, 0.05) + 0.37, 0.0).g*2.6, q.y); }
     float oRip(vec2 p){ float a = oWarp(p).x*6.2831853; return sin(a + 0.55*sin(a)) * 0.5 + 0.5; }`,
   fragColor: /* glsl */`
     vec2 ou = (vWPos.xz - uRect.xy)/uRect.zw; vec4 cr = texture2D(tCrest, ou), fl = texture2D(tField, ou), sp = texture2D(tSplat0, ou), sq = texture2D(tSplat1, ou); vec2 px1 = 1.0/uRect.zw;
     float open = smoothstep(-0.15, 0.45, fl.x)*smoothstep(-0.2, 0.4, fl.y), dry = (sp.r + sp.g)*open; oSand = max(dry, 0.45*(1.0 - open)); oCrest = smoothstep(1.7, 0.0, abs(cr.r))*cr.g;
+    // hard-trodden ground: the kit's road and earth are full of little stones; here most of them are under the dust
+    { float trod = max(1.0 - open, sp.b*open)*0.62; vec3 mean = mix(uTrod, uTrod*vec3(0.80, 0.70, 0.60), smoothstep(-0.1, 0.3, fl.x)); mean *= 0.88 + 0.26*textureLod(tLandNoise, vWPos.xz*0.05, 0.0).r; diffuseColor.rgb = mix(diffuseColor.rgb, mean, trod); ldN = normalize(mix(ldN, vec3(fl.z, sqrt(max(0.02, 1.0 - dot(fl.zw, fl.zw))), fl.w), trod*0.8)); }
     // knife edge: on either side of the crest read the slope a hand's breadth away from it
     vec2 sl = fl.zw; if (cr.g > 0.02 && abs(cr.r) < 0.30) { vec2 e = vec2(0.13, 0.0); vec2 g = vec2(texture2D(tCrest, ou + e.xy*px1).r - texture2D(tCrest, ou - e.xy*px1).r, texture2D(tCrest, ou + e.yx*px1).r - texture2D(tCrest, ou - e.yx*px1).r); g /= max(length(g), 1e-4); sl = mix(sl, texture2D(tField, ou + g*sign(cr.r)*(0.32 - abs(cr.r))*px1).zw, smoothstep(0.02, 0.2, cr.g)); }
     vec3 gn = vec3(sl.x, sqrt(max(0.02, 1.0 - dot(sl, sl))), sl.y), g0 = vec3(fl.z, sqrt(max(0.02, 1.0 - dot(fl.zw, fl.zw))), fl.w); ldN = normalize(ldN + (gn - g0)); 
@@ -75,7 +76,7 @@ const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
     { vec2 gp = vWPos.xz*26.0; vec2 id = floor(gp); vec3 h = fract(sin(vec3(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)), dot(id, vec2(419.2, 371.9))))*43758.5453); vec3 gn2 = normalize(vec3(h.x - 0.5, 0.75, h.y - 0.5)); vec3 V = normalize(cameraPosition - vWPos); oGlint = dry*smoothstep(0.9965, 0.9995, dot(gn2, normalize(V + uSunDir)))*smoothstep(0.5, 0.1, length(fract(gp) - 0.5))*smoothstep(0.075, 0.02, foot); }`,
   fragEmissive: /* glsl */`{ float hot = oSand*uEmber, dryK = smoothstep(0.4, 0.9, oSand); if (hot > 0.003) { float side = 0.55 + 0.45*dot(ldN, normalize(vec3(uSunDir.x, 0.35, uSunDir.z))); totalEmissiveRadiance += diffuseColor.rgb*vec3(1.0, 0.42, 0.20)*hot*(0.10*side + 0.55*oCrest*dryK*side + 0.03); } }`,
   fragLight: /* glsl */`reflectedLight.directSpecular += uSunColor*gSun*oGlint*2.2;
-    { float bk = max(dot(ldN, uSunDir), 0.0), wrap = clamp((dot(ldN, uSunDir) + 0.55)/1.55, 0.0, 1.0); reflectedLight.directDiffuse += uSunColor*vec3(1.0, 0.55, 0.28)*diffuseColor.rgb*0.31831*max(0.0, wrap*wrap - bk)*0.22*oSand*mix(0.35, 1.0, gSun); }`,
+    { float bk = max(dot(ldN, uSunDir), 0.0), wrap = clamp((dot(ldN, uSunDir) + 0.55)/1.55, 0.0, 1.0); reflectedLight.directDiffuse += uSunColor*vec3(1.0, 0.70, 0.46)*diffuseColor.rgb*0.31831*max(0.0, wrap*wrap - bk)*0.17*oSand*mix(0.35, 1.0, gSun); }`,
 });
 
 /** Spindrift: a thin veil of sand leaving every crest and falling down the lee side. One draw call. */

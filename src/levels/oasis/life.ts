@@ -12,7 +12,7 @@ import type { Rugs } from './rugs';
 
 // ---------------------------------------------------------------- camels (forward = +z, one unit ≈ a metre)
 type Pose = 'sit' | 'stand' | 'calf';
-const HAIR = ['#cf9f66', '#b98450', '#e0c498', '#c49058', '#a87446', '#e6cda4'];
+const HAIR = ['#cf9f66', '#b98450', '#dcbb8a', '#c49058', '#a87446', '#c08c56'];
 function body(pose: Pose): { f: Sdf; yc: number } {
   const sit = pose === 'sit', yc = sit ? 0.50 : 1.36, L = (x: number, y: number, z: number, a: V3, m: V3, e: V3, r: number): number => Math.min(cap(x, y, z, a, m, r * 1.55, r), cap(x, y, z, m, e, r, r * 0.82)); const f: Sdf = (x0, y, z) => {
     const x = Math.abs(x0); let d = egg(x, y, z, [0, yc, 0], [0.37, 0.41, 0.84]); d = smin(d, egg(x, y, z, [0, yc - 0.02, 0.56], [0.29, 0.40, 0.36]), 0.18); d = smin(d, egg(x, y, z, [0, yc - 0.02, -0.60], [0.32, 0.36, 0.38]), 0.2); d = smin(d, cap(x, y, z, [0, yc + 0.28, -0.03], [0, yc + 0.66, -0.08], 0.30, 0.13), 0.36); d = smin(d, cap(x, y, z, [0, yc - 0.02, 0.74], [0, yc + 0.02, 0.98], 0.23, 0.18), 0.16);

@@ -9,22 +9,22 @@ import { lerp, smooth } from '@/core/math';
 const D = PRESET.desert, BACK = { top: '#241a15', low: '#4a3527' };
 export const HOURS: AtmoKey[] = [
   // rose dawn: the sun just clears the dunes on the right, everything else is still blue
-  atmo(D, 0, { sunAz: 74, sunEl: 19, sunColor: '#ffc4a0', sunI: 4.7, skyTop: '#4168b4', skyMid: '#b3acd6', skyLow: '#ffcab4', skyI: 1.05, bounce: '#94694f', exposure: 1.0, fog: { color: '#ffe2d4', density: 0.009, y: 0, h: 3.4, g: 0.7, rays: 1.4, noise: 0.8 }, grade: { sat: 1.04, contrast: 1.0, tint: '#fff8f5', vignette: 0.33, bloom: 1.1 }, back: BACK }),
+  atmo(D, 0, { sunAz: 74, sunEl: 19, sunColor: '#ffd8cc', sunI: 4.5, skyTop: '#3c62b8', skyMid: '#a7a6e0', skyLow: '#ffd0cc', skyI: 1.3, bounce: '#7d6a74', exposure: 1.0, fog: { color: '#ffe6e2', density: 0.009, y: 0, h: 3.4, g: 0.7, rays: 1.4, noise: 0.8 }, grade: { sat: 1.04, contrast: 1.0, tint: '#fff8f5', vignette: 0.33, bloom: 1.1 }, back: BACK }),
   // white noon: short shadows with hard edges
   atmo(D, 0.2, { sunAz: 38, sunEl: 55, sunColor: '#fff2da', sunI: 4.9, skyTop: '#2a72c8', skyMid: '#9ccbe8', skyLow: '#f6e4c4', skyI: 0.95, bounce: '#a37a50', exposure: 0.84, fog: { color: '#fff0d8', density: 0.0045, y: 0, h: 6, noise: 0.5 }, grade: { sat: 1.03, contrast: 1.02, tint: '#fffdf6', vignette: 0.28, bloom: 0.95 }, back: BACK }),
   // copper: long light from the left
-  atmo(D, 0.42, { sunAz: -57, sunEl: 25, sunColor: '#ffca98', sunI: 5.6, skyTop: '#2f5cba', skyMid: '#839fdc', skyLow: '#f6c9a2', skyI: 1.12, bounce: '#8a6048', exposure: 0.93, fog: { color: '#ffe6ca', density: 0.006, y: 0, h: 4.5, g: 0.72, rays: 1.5, noise: 0.7 }, grade: { sat: 1.03, contrast: 1.02, tint: '#fffcf8', vignette: 0.33, bloom: 1.15 }, back: BACK }),
+  atmo(D, 0.42, { sunAz: -57, sunEl: 25, sunColor: '#ffdfb8', sunI: 5.3, skyTop: '#2a5cc4', skyMid: '#7d9fe4', skyLow: '#f4d2b4', skyI: 1.3, bounce: '#77655c', exposure: 0.93, fog: { color: '#fff0de', density: 0.006, y: 0, h: 4.5, g: 0.72, rays: 1.5, noise: 0.7 }, grade: { sat: 1.03, contrast: 1.02, tint: '#fffcf8', vignette: 0.33, bloom: 1.15 }, back: BACK }),
   // the last ten minutes
-  atmo(D, 0.52, { sunAz: -84, sunEl: 15.5, sunColor: '#ffa878', sunI: 5.4, skyTop: '#2c479f', skyMid: '#7478cc', skyLow: '#f39d86', skyI: 1.25, bounce: '#6e5058', exposure: 1.02, night: 0.18, fog: { color: '#ffd0b4', density: 0.0075, y: 0, h: 4, g: 0.75, rays: 1.6, noise: 0.8 }, grade: { sat: 1.03, contrast: 1.02, tint: '#fffaf6', vignette: 0.36, bloom: 1.3 }, back: { top: '#1a1414', low: '#37291f' } }),
+  atmo(D, 0.52, { sunAz: -84, sunEl: 15.5, sunColor: '#ffbe94', sunI: 5.0, skyTop: '#2a4aaa', skyMid: '#7480da', skyLow: '#eeaaa0', skyI: 1.42, bounce: '#5f5468', exposure: 1.02, night: 0.18, fog: { color: '#ffdccc', density: 0.0075, y: 0, h: 4, g: 0.75, rays: 1.6, noise: 0.8 }, grade: { sat: 1.03, contrast: 1.02, tint: '#fffaf6', vignette: 0.36, bloom: 1.3 }, back: { top: '#1a1414', low: '#37291f' } }),
   // the sun is gone, the sand has not noticed
-  atmo(PRESET.blue, 0.61, { sunAz: -104, sunEl: 15, sunColor: '#f09a8c', sunI: 1.25, skyTop: '#28469e', skyMid: '#5c78d2', skyLow: '#c08cae', skyI: 1.35, bounce: '#54426a', exposure: 1.18, night: 0.72, fog: { color: '#b8b2ea', density: 0.008, y: 0, h: 4, noise: 0.7 }, grade: { sat: 1.05, contrast: 0.99, tint: '#faf8ff', bloom: 1.45 } }),
+  atmo(PRESET.blue, 0.61, { sunAz: -104, sunEl: 15, sunColor: '#f0a8a4', sunI: 1.25, skyTop: '#28469e', skyMid: '#5c78d2', skyLow: '#c08cae', skyI: 1.35, bounce: '#54426a', exposure: 1.18, night: 0.72, fog: { color: '#b8b2ea', density: 0.008, y: 0, h: 4, noise: 0.7 }, grade: { sat: 1.05, contrast: 0.99, tint: '#faf8ff', bloom: 1.45 } }),
   atmo(PRESET.moonlit, 0.71, { sunAz: 52, sunEl: 40, sunColor: '#aec4ff', sunI: 1.75, skyTop: '#13265e', skyMid: '#33508f', skyLow: '#66749f', skyI: 1.1, bounce: '#3b3d58', exposure: 1.22, fog: { color: '#a4b6ea', density: 0.0055, y: 0, h: 4, noise: 0.7 } }),
   atmo(PRESET.moonlit, 0.92, { sunAz: 34, sunEl: 48, sunColor: '#b2c6ff', sunI: 1.75, skyTop: '#152a64', skyMid: '#3a5698', skyLow: '#7a7aa4', skyI: 1.12, bounce: '#403f58', exposure: 1.22, fog: { color: '#a8b8ea', density: 0.0055, y: 0, h: 4, noise: 0.7 } }),
   // victory: rose from the left this time would be a lie; the sun comes back over the dunes
   atmo(PRESET.dawn, 1, { sunAz: 80, sunEl: 18, sunColor: '#ffc3a2', sunI: 4.9, skyTop: '#4a6cba', skyMid: '#c0b0d8', skyLow: '#ffceae', bounce: '#94694f', fog: { color: '#ffe6da', density: 0.009, y: 0, h: 3.4 }, back: BACK }),
 ];
 /** how strongly the sand gives back the heat of the day, 0..1 */
-export const ember = (day: number, night: number): number => smooth(0.44, 0.58, day) * (1 - smooth(0.62, 0.74, day)) + 0.10 * night;
+export const ember = (day: number, night: number): number => 0.62 * smooth(0.46, 0.60, day) * (1 - smooth(0.62, 0.74, day)) + 0.06 * night;
 
 const C = (s: string): THREE.Color => new THREE.Color(s);
 const S = { sun: C('#ff8f3e'), top: C('#7a4a2c'), mid: C('#cf8a4a'), low: C('#eaa862'), bounce: C('#a0622f'), fog: C('#e99c58'), tint: C('#fff1e0'), backTop: C('#2a1a10'), backLow: C('#5a3a20'), moon: C('#c79a86') };

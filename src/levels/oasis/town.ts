@@ -16,7 +16,7 @@ interface Block { x: number; z: number; hx: number; hz: number; h: number; dome?
 /** an opening: on which side it sits, where along it, sill, width, height */
 interface Hole { side: 'z' | '-z' | 'x' | '-x'; at: number; off: number; y: number; w: number; h: number; arch?: boolean; kind: 'door' | 'window' | 'slit'; color?: string; lit?: boolean; trim?: boolean }
 interface House { blocks: Block[]; holes: Hole[]; wash?: string; foot?: string; stair?: { x: number; z: number; dir: 1 | -1; n: number; h: number }; sink?: number }
-const PARAPET = 0.34;
+export const PARAPET = 0.34;
 export function adobe(b: Batch, o: House): void {
   const lip = 0.13, B = o.blocks; const sink = o.sink ?? 0.5;
   const f: Sdf = (x, y, z) => {
@@ -26,7 +26,7 @@ export function adobe(b: Batch, o: House): void {
     return d;
   };
   let lo: V3 = [9, 0, 9], hi: V3 = [-9, 0, -9]; for (const q of B) { lo = [Math.min(lo[0], q.x - q.hx), -sink, Math.min(lo[2], q.z - q.hz)]; hi = [Math.max(hi[0], q.x + q.hx), Math.max(hi[1], q.h + (q.dome ? q.dome + 0.1 : 0.4)), Math.max(hi[2], q.z + q.hz)]; } if (o.stair) { const e = o.stair.x + o.stair.dir * o.stair.n * 0.3; lo[0] = Math.min(lo[0], e, o.stair.x); hi[0] = Math.max(hi[0], e, o.stair.x); lo[2] = Math.min(lo[2], o.stair.z - 0.4); hi[2] = Math.max(hi[2], o.stair.z + 0.4); }
-  const g = skin(f, [lo[0] - 0.25, lo[1], lo[2] - 0.25], [hi[0] + 0.25, hi[1] + 0.1, hi[2] + 0.25], 0.115); const wash = lin(o.wash ?? MUD), foot = lin(o.foot ?? MUD_DARK), lime = lin(LIME);
+  const g = skin(f, [lo[0] - 0.25, lo[1], lo[2] - 0.25], [hi[0] + 0.25, hi[1] + 0.1, hi[2] + 0.25], 0.14); const wash = lin(o.wash ?? MUD), foot = lin(o.foot ?? MUD_DARK), lime = lin(LIME);
   g.paint((x, y, z) => { const n = noise2(x * 1.3 + 7, y * 1.3 + z * 1.7) - 0.5; let c = mixv(foot, wash, smooth(0.05, 0.75, y + n * 0.5)); let t = 0; for (const q of o.holes) if (q.trim !== false && q.kind !== 'slit') { const u = q.side === 'z' || q.side === '-z' ? x - q.at : z - q.at, v = q.side === 'z' ? z - q.off : q.side === '-z' ? q.off - z : q.side === 'x' ? x - q.off : q.off - x; if (Math.abs(v) < 0.45) t = Math.max(t, smooth(0.20, 0.11, Math.max(Math.abs(u) - q.w / 2, Math.abs(y - q.y - q.h / 2) - q.h / 2))); } c = mixv(c, lime, t * 0.92); return c.map((q) => q * (1 + n * 0.10)) as V3; });
   b.add(g, 'plaster', { color: '#ffffff', jitter: 0.02, wear: 0.15 });
   // what goes into the openings
