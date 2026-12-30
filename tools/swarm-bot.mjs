@@ -8,7 +8,7 @@
  *   --solo      every weapon by itself at levels 1, 4, 8 and evolved against the same crowd: damage a second (who falls behind?)
  *   --passives  the same strength test for passives, relics and boons: how much more a middling board does with one of them
  *   --bench     how long a step takes (450 pests, four figures)
- *   --life [--skill fair] [--runs 60]   one player's first evenings: runs, gold, sewing box, errands, what opens when
+ *   --life [--skill fair] [--runs 60] [--from 1,2]   one player's first evenings (or several players', a thread each): runs, gold, sewing box, errands, what opens when
  */
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { bundle } from './run-ts.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), a = process.argv.slice(2), defs = {}, at = a.indexOf('--stages'), want = at < 0 ? ['meadow'] : a[at + 1] === 'all' ? null : a[at + 1].split(',');

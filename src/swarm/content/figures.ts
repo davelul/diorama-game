@@ -15,13 +15,13 @@ export const FIGURES: Record<HeroId, FigureDef> = {
     traits: [
       { id: 'linnea1', at: 5, name: l('Long Sight', 'Langsynt'), desc: l('Whatever is more than eight steps away takes 25 % more damage.', 'Alt som er mer enn åtte skritt unna, tar 25 % mer skade.') },
       { id: 'linnea2', at: 12, name: l('Light Feet', 'Lett på foten'), desc: l('Every dash is followed by two seconds in which all weapons work 50 % faster.', 'Hver rulle følges av to sekunder der alle våpen jobber 50 % raskere.') }] },
-  saga: { id: 'saga', weapon: 'opener', hp: 120, speed: 6.2, stats: (st, n) => { st.armour += 1 + Math.floor(n / 6); },
+  saga: { id: 'saga', weapon: 'opener', hp: 110, speed: 6.2, stats: (st, n) => { st.armour += 1 + Math.floor(n / 6); },
     trait: l('More health than the others. One armour from the start, and one more for every six levels.', 'Mer helse enn de andre. Én rustning fra starten, og én til for hvert sjette nivå.'),
     ult: { name: l('Shards', 'Skår'), desc: l('Six seconds as whirling porcelain. Nothing can hurt what is already in pieces.', 'Seks sekunder som virvlende porselen. Det som alt er i biter, kan ingen skade.') },
     traits: [
       { id: 'saga1', at: 5, name: l('Mended With Gold', 'Lappet med gull'), desc: l('Every thirtieth pest she fells mends her by 4 health.', 'Hvert trettiende skadedyr hun feller, lapper henne med 4 helse.') },
       { id: 'saga2', at: 12, name: l('Fine Cracks', 'Fine sprekker'), desc: l('The less health she has left, the harder she hits: up to 50 % more damage.', 'Jo mindre helse hun har igjen, jo hardere slår hun: opptil 50 % mer skade.') }] },
-  rune: { id: 'rune', weapon: 'quill', hp: 100, speed: 5.9, stats: (st, n) => { st.area += Math.min(0.4, n * 0.01); },
+  rune: { id: 'rune', weapon: 'quill', hp: 95, speed: 5.9, stats: (st, n) => { st.area += Math.min(0.4, n * 0.01); },
     trait: l('Everything he does reaches one per cent further for every level, up to forty.', 'Alt han gjør, rekker én prosent lenger for hvert nivå, opptil førti.'),
     ult: { name: l('The Last Chapter', 'Siste kapittel'), desc: l('Signs fall from the sky, one after another, where they stand thickest.', 'Tegn faller fra himmelen, ett etter ett, der de står tettest.') },
     traits: [
@@ -39,7 +39,7 @@ export const FIGURES: Record<HeroId, FigureDef> = {
     traits: [
       { id: 'naal1', at: 5, name: l('Nothing Wasted', 'Ingenting går til spille'), desc: l('Begins the night with a keepsake of her choice.', 'Begynner natta med et tilbehør etter eget valg.') },
       { id: 'naal2', at: 12, name: l('Double Stitch', 'Dobbeltsøm'), desc: l('All mending counts for half as much again, and what is too much becomes a shield.', 'All lapping teller halvannen gang, og det som blir for mye, blir til skjold.') }] },
-  tinn: { id: 'tinn', weapon: 'musket', hp: 125, speed: 5.5, stats: (st, n) => { st.amount += (n >= 20 ? 1 : 0) + (n >= 40 ? 1 : 0); },
+  tinn: { id: 'tinn', weapon: 'musket', hp: 130, speed: 5.7, stats: (st, n) => { st.amount += (n >= 20 ? 1 : 0) + (n >= 40 ? 1 : 0); },
     trait: l('One more of everything at level 20 and again at level 40. Slow to get there.', 'Én til av alt på nivå 20, og igjen på nivå 40. Treg med å komme dit.'),
     ult: { name: l('Hold the Line', 'Hold linja'), desc: l('Four guards stand around him, and nobody gets past.', 'Fire vakter står rundt ham, og ingen slipper forbi.') },
     traits: [

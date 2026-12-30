@@ -7,9 +7,9 @@ import { VOWS_BY } from './vows';
 
 // ------------------------------------------------------------------------------------------------ the course of a night
 /** heads to keep up and how many a second may come, by minute (alone, night 1) */
-export const HEADS = [18, 30, 46, 64, 82, 96, 118, 152, 195, 232, 252, 265, 275, 285, 295, 300];
-export const RATE = [1.5, 2.1, 2.7, 3.6, 4.6, 5.4, 7, 9.5, 13.5, 17, 18.5, 19.5, 20.5, 21, 22, 23];
-/** how tough at this minute: a beetle's health times this. Gentle until the first evolutions, then it follows them up. */ const TOUGH = [1, 1.4, 1.95, 2.75, 4, 6, 9.2, 14.5, 22.5, 33, 45, 57, 69, 80, 89, 97.4];
+export const HEADS = [18, 30, 46, 64, 82, 98, 126, 166, 208, 236, 252, 265, 275, 285, 295, 300];
+export const RATE = [1.5, 2.1, 2.7, 3.6, 4.6, 5.5, 7.5, 10.5, 14.5, 17, 18.5, 19.5, 20.5, 21, 22, 23];
+/** how tough at this minute: a beetle's health times this. Gentle until the first evolutions, then it follows them up. */ const TOUGH = [1, 1.4, 1.95, 2.8, 4.3, 6.9, 11, 17, 25, 35, 46, 57, 69, 80, 89, 97.4];
 export const toughness = (min: number): number => (min <= 15 ? curve(TOUGH, min) : 97.4 * 1.17 ** (min - 15));
 /** how hard they hit */ export const bite = (min: number): number => Math.min(1, 0.5 + min * 0.1) + Math.min(1.5, min * 0.1) + Math.min(0.42, Math.max(0, min - 8) * 0.07) + Math.max(0, min - 15) * 0.09;
 /** something to do between the first great pest and the seventh minute, whatever else happens: one that has not been there yet tonight. In seconds; `last` = even if the great one still stands. */

@@ -36,7 +36,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   // ------------------------------------------------------------------------------------------ the six of the figures
   longbow: W('longbow', { hero: 'linnea', name: ['Longbow', 'Langbue'],
     desc: ['Quick arrows at whatever is nearest. Wants distance and a clear view.', 'Raske piler mot det som er nærmest. Vil ha avstand og fri sikt.'],
-    base: { dmg: 13.5, cd: 0.72, area: 14, speed: 27, amount: 1, pierce: 1, crit: 0.05, v: { volley: 0, split: 0 } },
+    base: { dmg: 14.2, cd: 0.72, area: 14, speed: 27, amount: 1, pierce: 1, crit: 0.05, v: { volley: 0, split: 0 } },
     steps: [
       ['One more arrow, for the next pest', 'Én pil til, til neste skadedyr', { amount: 1 }],
       ['Drawn {cd%} faster', 'Trekkes {cd%} raskere', { mul: { cd: 0.8 } }],
@@ -49,7 +49,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     evo: { with: 'spool', name: ['Northern Bow', 'Nordlysbuen'], desc: ['Every arrow splits in three where it lands. The sky approves.', 'Hver pil deler seg i tre der den treffer. Himmelen er enig.'], step: { v: { split: 3 }, mul: { dmg: 1.35 } } }, uses: FLY }),
   opener: W('opener', { hero: 'saga', name: ['Letter Opener', 'Brevåpneren'],
     desc: ['Sweeps in front of you, then behind. Go where they are.', 'Feier foran deg, så bak deg. Gå dit de er.'],
-    base: { dmg: 13.5, cd: 1.45, area: 3.3, amount: 2, knock: 0.5, v: { arc: 2.6, chop: 1.8, guard: 0, wave: 0, mend: 0 } },
+    base: { dmg: 12.4, cd: 1.45, area: 3.3, amount: 2, knock: 0.5, v: { arc: 2.6, chop: 1.8, guard: 0, wave: 0, mend: 0 } },
     steps: [
       ['{dmg%} more damage', '{dmg%} mer skade', { mul: { dmg: 1.3 } }],
       ['Reaches {area%} further', 'Når {area%} lenger', { mul: { area: 1.18 } }],
@@ -62,7 +62,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     evo: { with: 'patch', name: ['Golden Seam', 'Gullsømmen'], desc: ['Every stroke sends out a golden wave, and what it cuts mends you a little.', 'Hvert slag sender ut en gyllen bølge, og det den kutter, lapper deg litt.'], step: { speed: 15, v: { wave: 1, mend: 0.25 }, mul: { dmg: 1.8 } } }, uses: ['might', 'haste', 'area', 'amount', 'crit', 'knock'] }),
   quill: W('quill', { hero: 'rune', name: ['Quill', 'Fjærpennen'],
     desc: ['Ink that finds its own way and bursts. Inked pests take {more:p} more from you.', 'Blekk som finner veien selv og sprekker. Med blekk på seg tar de {more:p} mer skade av deg.'],
-    base: { dmg: 14, cd: 1.2, area: 1.6, speed: 15, amount: 2, dur: 5, v: { more: 0.15, spill: 0, next: 0 } },
+    base: { dmg: 13, cd: 1.25, area: 1.6, speed: 15, amount: 2, dur: 5, v: { more: 0.15, spill: 0, next: 0 } },
     steps: [
       ['One more drop', 'Én dråpe til', { amount: 1 }],
       ['Bursts {area%} wider', 'Sprekker {area%} bredere', { mul: { area: 1.25 } }],
@@ -75,7 +75,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     evo: { with: 'magnifier', name: ['The Last Word', 'Siste ord'], desc: ['An inked pest that falls bursts, and inks the next. Sentences may run long.', 'Et skadedyr med blekk på seg sprekker når det faller, og flekker til neste. Setningen kan bli lang.'], step: { v: { spill: 0.15, next: 1 }, mul: { dmg: 1.4 } } }, uses: [...ROUND, 'reach', 'lasting'] }),
   matches: W('matches', { hero: 'flint', name: ['Matches', 'Fyrstikker'],
     desc: ['A bundle where they stand thickest. The ground burns for a while. Lead them through it.', 'En bunt der de står tettest. Bakken brenner en stund. Lokk dem gjennom.'],
-    base: { dmg: 4.6, cd: 1.7, area: 2.1, dur: 3, amount: 1, v: { reach: 10, blast: 0, burn: 0, pull: 0 } },
+    base: { dmg: 5.2, cd: 1.7, area: 2.1, dur: 3, amount: 1, v: { reach: 10, blast: 0, burn: 0, pull: 0 } },
     steps: [
       ['Burns {dur%} longer', 'Brenner {dur%} lenger', { mul: { dur: 1.4 } }],
       ['One more bundle', 'Én bunt til', { amount: 1 }],
@@ -85,10 +85,10 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
       ['Whoever leaves the fire keeps burning', 'De som går ut av bålet, brenner videre', { v: { burn: 0.8 } }],
       ['A new bundle {cd%} more often', 'Ny bunt {cd%} oftere', { mul: { cd: 0.9 } }],
     ],
-    evo: { with: 'candle', name: ['Midsummer', 'Sankthans'], desc: ['Great fires that draw them in. Attendance is not voluntary.', 'Store bål som trekker dem til seg. Oppmøtet er ikke frivillig.'], step: { v: { pull: 2.4 }, mul: { area: 1.35, dmg: 1.25 } } }, uses: [...ROUND, 'lasting', 'ails'] }),
+    evo: { with: 'candle', name: ['Midsummer', 'Sankthans'], desc: ['Great fires that draw them in. Attendance is not voluntary.', 'Store bål som trekker dem til seg. Oppmøtet er ikke frivillig.'], step: { v: { pull: 2.4 }, mul: { area: 1.35, dmg: 1.15 } } }, uses: [...ROUND, 'lasting', 'ails'] }),
   needle: W('needle', { hero: 'naal', name: ['Needle and Thread', 'Nål og tråd'],
     desc: ['Leaps from pest to pest. The thread stays behind and cuts. Best where they stand close.', 'Hopper fra skadedyr til skadedyr. Tråden blir hengende og kutter. Best der de står tett.'],
-    base: { dmg: 9.5, cd: 1.25, speed: 26, area: 6.5, bounce: 4, amount: 1, dur: 1.3, crit: 0.08, v: { cut: 0.18, slow: 0, web: 0 } },
+    base: { dmg: 9.6, cd: 1.25, speed: 26, area: 6.5, bounce: 4, amount: 1, dur: 1.3, crit: 0.08, v: { cut: 0.18, slow: 0, web: 0 } },
     steps: [
       ['{+bounce} more leaps', '{+bounce} hopp til', { bounce: 2 }],
       ['The thread hangs {dur%} longer', 'Tråden henger {dur%} lenger', { mul: { dur: 1.7 } }],
@@ -101,7 +101,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     evo: { with: 'bellows', name: ['The Loom', 'Veven'], desc: ['Threads stay stretched between everything it touched. Tidy work.', 'Trådene blir stående spent mellom alt den har rørt. Pent håndverk.'], step: { v: { web: 1 }, mul: { dur: 1.6, dmg: 1.5 } } }, uses: ['might', 'haste', 'reach', 'lasting', 'amount', 'crit'] }),
   musket: W('musket', { hero: 'tinn', name: ['Musket', 'Musketten'],
     desc: ['A cone of shot that shoves them back. Stand close, stand firm.', 'En vifte av hagl som dytter dem bakover. Stå nær, stå støtt.'],
-    base: { dmg: 10, cd: 1.35, area: 9.5, speed: 32, amount: 7, pierce: 1, knock: 1.3, crit: 0.04, v: { cone: 0.62, near: 0, twice: 0, round: 0 } },
+    base: { dmg: 11.5, cd: 1.3, area: 9.5, speed: 32, amount: 7, pierce: 1, knock: 1.3, crit: 0.04, v: { cone: 0.62, near: 0, twice: 0, round: 0 } },
     steps: [
       ['{+amount} more balls', '{+amount} kuler til', { amount: 2 }],
       ['Shoves {knock%} harder', 'Dytter {knock%} hardere', { mul: { knock: 1.6 } }],
