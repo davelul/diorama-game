@@ -14,6 +14,7 @@ Code is the source of truth: numbers and words in `src/content/*`, behaviour in 
 | `victory` / `defeat` | After the last wave / when the Lamp goes out. |
 
 - **Stars**: 1 won · 2 Lamp ≥ 60 % · 3 Lamp whole at the end (mending it back counts).
+- **A lost evening leaves something**: a campaign run that cleared 60 % of the waves on a diorama not yet won brings the next tower out early and lends the workbench one star (`FAR`, `benchStars` in `content/progress.ts`), until the diorama is won. The report also says what broke through and what could answer it (`content/advise.ts`): the tower just unlocked, one never built, a good plot left empty, coins left in the purse.
 - **Endless**: the roster laps, health grows 13 % per wave after the last regular one, bosses come back in greater numbers. The night breathes between about 0.61 and 0.89 and never ends.
 - **Daily**: diorama, two mutators and a seed from the date (`dailySpecimen`).
 - **Co-op**: more to do rather than tougher shells (`company()` in `content/rules.ts`). One shared purse, +25 % clear bonus per extra hero.
@@ -43,6 +44,8 @@ Whoever joins during a run (or comes back) gets the picks the others have had, a
 ## 2. The Lamp
 Health 100. Pests that get there *stay and chew* every 1.5 s until felled, so a leak is an emergency, not a fait accompli.
 
+**No defeat out of the blue.** A Lamp with more than 60 % of its health when a wave begins, and nobody big in that wave (a boss, a stag beetle), does not go straight out (`lamp.holds`, `EMBER` in `content/lamp.ts`): it comes down to an ember of one health, says so (event `ember`), and glows for 45 seconds or until the wave is over. Not in Endless.
+
 Three steps, paid in coins, bought by standing at the Lamp (`hero.nearLamp`; pour, or `{t:'lamp'}`), `content/lamp.ts`:
 
 | Step | Price | Health | Light | It also |
@@ -62,17 +65,21 @@ Half of a bounty is banked when the pest falls. The other half drops as coins an
 
 A Proper run pays roughly 2000–2600 coins. That is seven or eight towers with two to four fully improved, or fewer and a better Lamp.
 
+**More of the same costs more.** Every tower that stands adds 25 % to the price of the next one of its kind, and every specialist (level 4) 30 % to the price of another one just like it (`SAME` in `content/towers.ts`). Barricades keep their price. A board of many kinds is cheaper than a row of one, which is what new towers are for.
+
 ## 4. Heroes
-Bows aim and shoot by themselves at the nearest pest, preferring ones at the Lamp, on a tower, or running off with coins; `focus` overrides. Standing still for 0.4 s gives **steady aim** (35 % faster). Bow damage grows 5.5 % per wave. A hero within 3.2 u of a jammed tower shakes it free three times as fast, and a hornet that sits on a tower gives up after two seconds instead of eight.
+Weapons aim and strike by themselves at the nearest pest, preferring ones at the Lamp, on a tower, or running off with coins; `focus` overrides. Standing still for 0.4 s gives **steady aim** (35 % faster; not for Saga). Weapon damage grows 5.5 % per wave. A hero within 3.2 u of a jammed tower shakes it free three times as fast, and a hornet that sits on a tower gives up after two seconds instead of eight.
 
-| Hero | Stars | Reach | Bow | Q | R |
+| Hero | Stars | Reach | Weapon | Q | R |
 |---|---|---|---|---|---|
-| Linnea | 0 | 11 | quick arrows, telling hits | Arrow Rain · *Cloudburst / Following Rain* | The Wild Hunt · *The Whole Herd / Rime Riders* |
-| Tinn | 4 | 10 | slow bolts through four pests | Punch Bolt · *Double Load / Nailed Down* | Hold the Line · *The Reserves / Powder Kegs* |
-| Flint | 10 | 9.5 | burning, stacks three times | Strike · *Two Strokes / Slow Burn* | Bonfire · *Midsummer Night / Beacon* |
-| Nål | 18 | 9.5 | the needle goes on to two more | Stitch · *Overlock / Drawstring* | Patchwork · *Double Lining / Tailor's Rush* |
+| Linnea | 0 | 11 | longbow: quick arrows, telling hits | Arrow Rain · *Cloudburst / Following Rain* | The Wild Hunt · *The Whole Herd / Rime Riders* |
+| Saga | 0 | 3.4 | sword: sweeps everything before her, left, right, and a third stroke that stuns and pushes | Gold Seam · *Gold Wire / Good as New* | Shards · *The Whole Service / Stronger at the Joins* |
+| Rune | 0 | 9 | magic: ink that finds its way, bursts, goes through armour, and splashes on when an inked pest falls | Full Stop · *Ellipsis / Exclamation Mark* | The Last Chapter · *Epilogue / Errata* |
+| Tinn | 4 | 10 | crossbow: slow bolts through four pests | Punch Bolt · *Double Load / Nailed Down* | Hold the Line · *The Reserves / Powder Kegs* |
+| Flint | 10 | 9.5 | fire bow: burning, stacks three times | Strike · *Two Strokes / Slow Burn* | Bonfire · *Midsummer Night / Beacon* |
+| Nål | 18 | 9.5 | needle bow: the needle goes on to two more | Stitch · *Overlock / Drawstring* | Patchwork · *Double Lining / Tailor's Rush* |
 
-In italics: the two new forms of each ability, of which a run can have one (charms, second and fourth draft). R charges over 65–75 s of wave time, quicker near dying pests.
+In italics: the two new forms of each ability, of which a run can have one (charms, second and fourth draft). R charges over 65–75 s of wave time, quicker near dying pests. Saga lives in `sim/blade.ts` (she jumps for what flies, and cuts everything in the arc), Rune in `sim/quill.ts`.
 
 ## 5. Towers
 Three levels, then one of two branches. `describeTower()` gives the rows for a card, `towerCost/upgradeCost/sellValue` the current prices.
@@ -112,7 +119,7 @@ Three levels, then one of two branches. `describeTower()` gives the rows for a c
 | Hornet | 86 | 3 | 2.9 | 3.6 | flies to a tower, settles and stings it out of action | stand by the tower: it gives up after two seconds |
 | Stag Beetle | 440 | 9 | 1.3 | 12 | charges barricades, ignores soldiers | armour-piercing towers, brittle, time |
 
-¹ In beetles, what the wave composer pays. Health × `hpScale` for the wave. Armour is subtracted from every hit; at least 25 % always gets through. *Fine specimens* have 3.4 × health and 4 × bounty, and drop oil; a stag beetle, heavy to begin with, 1.8 × and 2 ×.
+¹ In beetles, what the wave composer pays. Health × `hpScale` for the wave. Armour is subtracted from every hit; at least 25 % always gets through. **Shells grow** by 8 % of the listed armour per wave (`shellAt`): a pillbug's 7 is 13 in the twelfth, so many light hits fade against them, heavy hits and beams much less, and smoke not at all. *Fine specimens* have 3.4 × health and 4 × bounty, and drop oil; a stag beetle, heavy to begin with, 1.8 × and 2 ×.
 
 **Bosses** announce every heavy move with an `act` (animation) and a `tell` (floor marker, ≥ 0.8 s, with the towers it will stop): *Spider* webs towers and breeds (never more than two towers in silk at once, and at least 8.5 s between throws, half a second more per further hero; `WEB` in `sim/bosses.ts`) · *Centipede* gets faster as it is hurt, curls at 75/50/25 %, then stampedes, and its tail knocks towers out of true · *Mouse* eats barricades, pockets coins (returned when it falls), tramples · *Hawkmoth* slows towers with dust, dims the lights (range −35 %), dives low enough for ground towers.
 
@@ -149,7 +156,20 @@ node tools/balance.mjs --pick towers                          strength per 100 c
 node tools/balance.mjs --pick perfume --traffic               the same, split by kind of traffic
 node tools/balance.mjs --value one,lamp --tune 1.0 --alltowers   the same whole runs with and without: exactly one of each tower; Lamp steps early or never; also towers, ban, or ids of charms and perks (`coins` = what they earn)
 ```
-Bots play whole runs in worker threads by the same rules as everyone. `*` marks real layouts; the rest use stand-ins. *Competent* spends well (the Lamp included), goes where it is needed, uses abilities and mechanisms, shakes towers free, chases thieves, calls waves early when the last one was easy. *Mediocre* reacts slowly, builds at random-ish and forgets abilities. *Passive* builds one watchtower and stands beside it. Targets on Proper: competent wins 85–90 % (95 % in the cove), mediocre about 50 %, passive under 10 %. Calm: mediocre 85 % or more. Infestation: competent 30–50 %. A run takes 9–16 minutes. **Run `--fit --write` again after a layout changes**, and judge the result on evenings the fit has not seen (`--from 201`).
+More switches: `--plots better|worse` (only the half of the plots that sees more, or less, of the road) · `--only watch,thimble` · `--shift -1` (without the tower that came last; 1 = with the next one) · `--perks none|auto|earned|all` · `--heroes a,b --hero` · `--players 2` · `--grid x0.85,x1,x1.2` (for `--fit`, against today's `tune`).
+
+Bots play whole runs in worker threads by the same rules as everyone. `*` marks real layouts; the rest use stand-ins. *Competent* spends well (the Lamp included), goes where it is needed, uses abilities and mechanisms, shakes towers free, chases thieves, calls waves early when the last one was easy. *Mediocre* reacts slowly, builds at random-ish and forgets abilities. *Passive* builds one watchtower and stands beside it. They never tire and have no ideas: a person who looks at the preview, tries another figure or moves a tower does better than the first and worse than the second.
+
+**Targets**, with what a player owns when they first get there. Hard, but fair: one should not always succeed.
+
+| | Competent | Mediocre |
+|---|---|---|
+| Calm | nearly always | 60–75 % |
+| Proper | 50–65 % (cove about 75 %) | 15–30 % |
+| Proper, back with the perks of somebody who has earned them | 75–80 % | |
+| Infestation, everything unlocked | 25–35 % | under 10 % |
+
+Also: the worse half of the plots costs at least 25 points · a board without the towers unlocked so far clearly struggles from the third diorama on · no figure more than 12 points from the middle · teams of two to four within 10 points of one alone · no Lamp goes from good health to nothing in a wave without somebody big in it. **Run `--fit --write` again after a layout changes** (it aims at 75 % in the cove and 58 % after), and judge the result on evenings the fit has not seen (`--from 201`).
 
 ### How it stands
 Measured on real layouts after the last change to the rules, on evenings no fit has seen: 12 runs per cell on Proper and Infestation, 9 for the passive bot and on Calm (those two from an earlier round of the same day). One run is 8 points, and chance alone moves a cell by about 12 (one standard error), so this table finds what is wrong and does not rank what is right. **Bold** = outside a tolerant reading of the target, give or take one run's rounding: competent 80–95 (cove from 90), mediocre 40–60, Infestation 30–50 competent and at most 30 mediocre. The mediocre bot never pulls a lever, by definition: a mechanism that shows no damage for it is not a weak mechanism.

@@ -44,9 +44,9 @@ describe('the Lamp', () => {
   it('dazzles, then burns, whoever is in its light', () => {
     const v = [0, 1, 2].map((lvl) => { const r = new Rig(); if (lvl) r.cmd({ t: 'cheat', what: 'lamp', v: lvl }); r.noHero(); expect(r.s.lamp.level).toBe(lvl); const m = r.spawn('beetle', 53, { hp: 50 }); r.run(2); return { s: m.e.s, lost: lost(m), f: m.e.flags & EF.DAZZLED }; }); expect(v[1].s).toBeLessThan(v[0].s - 0.5); expect(v[1].f).toBeTruthy(); expect(v[1].lost).toBe(0); expect(v[2].lost).toBeGreaterThan(5);
   });
-  it('no defeat out of the blue: in good health at the start of an ordinary wave, it comes down to an ember and holds', () => {
+  it('no defeat out of the blue: in good health at the start of an ordinary wave, it comes down to an ember and glows for a while', () => {
     const go = (hp: number, wave = 1): Rig => { const r = new Rig(flat(), {}, false); if (wave > 1) r.cmd({ t: 'cheat', what: 'wave', v: wave }); r.s.lampHp = r.s.lampMaxHp * hp; r.cmd({ t: 'cheat', what: 'start' }); r.run(0.1); expect(r.s.phase).toBe('wave'); return r; };
-    const well = go(1); expect(well.s.lamp.holds).toBe(true); well.s.lampHp = 3; well.spawn('beetle', 58, { hp: 1e4 }); const ev = well.run(9); expect(well.s.phase).toBe('wave'); expect(well.s.lampHp).toBe(EMBER.hp); expect(ev.filter((e) => e.e === 'lamp').length).toBeGreaterThan(2); expect(ev.filter((e) => e.e === 'ember')).toHaveLength(1);
+    const well = go(1); expect(well.s.lamp.holds).toBe(true); well.s.lampHp = 3; well.spawn('beetle', 58, { hp: 1e4 }); const ev = well.run(9); expect(well.s.phase).toBe('wave'); expect(well.s.lampHp).toBe(EMBER.hp); expect(ev.filter((e) => e.e === 'lamp').length).toBeGreaterThan(2); expect(ev.filter((e) => e.e === 'ember')).toHaveLength(1); well.run(EMBER.dur); expect(well.s.phase).toBe('defeat');
     const ill = go(0.5); expect(ill.s.lamp.holds).toBe(false); hurtLamp(ill.sim.w, 1e4, 0, 0); ill.run(0.1); expect(ill.s.phase).toBe('defeat');
     const big = go(1, 6); expect(big.s.lamp.holds).toBe(false);
   });

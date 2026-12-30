@@ -17,7 +17,7 @@ What every upgrade does, what it is worth, and why it stayed, changed, or went. 
 | Charms, one of three | a cleared wave | give this evening a shape | after wave 1, then every third, plus one per mini-boss |
 | Workbench | stars | slow growth, and two real choices | between evenings |
 
-No card is dealt that does nothing for this figure, with these towers, now (`charmFits`). Nothing is offered that everybody must take.
+No card is dealt that does nothing for this figure, with these towers, now (`charmFits`). Nothing is offered that everybody must take. Saga is not offered what belongs to shots (standing still, bouncing, bursting), Rune not what belongs to armour, which his ink ignores anyway.
 
 ## Charms
 
@@ -48,6 +48,9 @@ No card is dealt that does nothing for this figure, with these towers, now (`cha
 | Charm | Kind | Max | What it does | Strength | Verdict | Why |
 |---|---|---|---|---|---|---|
 | **Split Quill** · Delt fjær | style | 2 | One more arrow per shot, at another pest, for 42 % damage. | +7 % | change | 45 % became 42 %: it was the card everybody took. |
+| **Waltz Time** · Valsetakt | style | 2 | x | @waltz | new | Saga's own: the third stroke is what she is remembered for. |
+| **Full Turn** · Hel omdreining | style | 1 | x | @fullturn | new | Saga's own: for those who jump into the middle of it. |
+| **Indelible** · Vannfast | style | 2 | x | @indelible | new | Rune's own: one death leads to the next, in ink. |
 | **Ricochet Button** · Sprettknapp | style | 2 | Shots bounce on to one more pest for 75 % damage. | +4 % | change | From 50 to 75 %. Weak against a lone boss, strong in a queue: that is what a style should be. No longer offered to Tinn, whose bolts go through anyway. |
 | **Lavender Sachet** · Lavendelpose | style | 1 | Dashing leaves lavender smoke behind for 4 seconds. It goes through armour. | +7 % | change | The dash is no longer an escape, so it became a weapon: a bigger, longer cloud across the road. |
 | **Steady Hand** · Stø hånd | style | 2 | While you stand still, shots pass through one more pest and hit 28 % harder. | +5 % | change | The standing style, from 20 to 28 %. Rules out Restless. |
@@ -95,6 +98,14 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 | Linnea | Q | **Following Rain** · Regn på hælene | Arrow Rain: moves along with the pests under it, and does 45 % more damage. | +5 % | For open roads, where the rain used to be left behind. |
 | Linnea | R | **The Whole Herd** · Hele flokken | The Wild Hunt: three stags, spread over the roads, each 50 % as strong. | +10 % | For dioramas with two or three roads. |
 | Linnea | R | **Rime Riders** · Rimryttere | The Wild Hunt: whatever survives is frozen for 3 seconds and takes 60 % more damage for 8 seconds. | +6 % | For bosses and tough waves: the towers get eight seconds of brittle pests. |
+| Saga | Q | **Gold Wire** · Gulltråd | x | @goldwire | A trap across the road instead of a blow. |
+| Saga | Q | **Good as New** · God som ny | x | @goodasnew | For crowds: the more that falls, the sooner she goes again. |
+| Saga | R | **The Whole Service** · Hele serviset | x | @dinnerservice | Wider and longer: a road closed for a while. |
+| Saga | R | **Stronger at the Joins** · Sterkest i skjøtene | x | @strongermended | The great ability as a beginning, not an end. |
+| Rune | Q | **Ellipsis** · Tre prikker | x | @ellipsis | Along the road, where a queue is longer than one blot. |
+| Rune | Q | **Exclamation Mark** · Utropstegn | x | @exclamation | One spot, and no doubt about it. |
+| Rune | R | **Epilogue** · Etterord | x | @epilogue | Time for the towers. |
+| Rune | R | **Errata** · Trykkfeil | x | @errata | For swarms: signs that hit are written again. |
 | Tinn | Q | **Double Load** · Dobbel ladning | Punch Bolt: a second bolt follows the first, 75 % as strong. | +6 % | Damage. |
 | Tinn | Q | **Nailed Down** · Naglet fast | Punch Bolt: stuns for 1.6 seconds instead of pushing, and leaves shells cracked: 40 % more damage for 6 seconds. | +6 % | Control: they stay where the towers are. |
 | Tinn | R | **The Reserves** · Reservene | Hold the Line: 6 guards instead of four, and they stay 25 % longer. | +9 % | A wall that stands for longer. |
@@ -257,18 +268,22 @@ Bought by standing at the Lamp. Its light starts to help: it dazzles, then burns
 
 ## Abilities
 
-Nothing here protects the hero any more; everything does something for the road or the Lamp. Q every 9–12 s, R about once a wave.
+Nothing here protects the hero any more; everything does something for the road or the Lamp. Q every 7–11 s, R about once a wave.
 
 | Hero | Ability | What it does | Verdict and why |
 |---|---|---|---|
 | Linnea | **Arrow Rain** · Pileregn | Arrows fall on one spot for 2.6 seconds. Pests below slow down. | Keep. Slows and hurts a spot: the answer to a queue. |
 | Linnea | **The Wild Hunt** · Oskoreia | A carved stag gallops the length of the road, from the Lamp and outward. Pests are advised to move. They will not be in time. | Keep. Runs the length of the road. |
+| Saga | **Gold Seam** · Gullsøm | Darts straight through a line of pests. A seam of gold stays in the air behind her, and bursts a moment later. | New. How a sword gets where it is needed, and why it pays to go through and not up to. |
+| Saga | **Shards** · Skår | Goes to pieces for 3.2 seconds and sweeps the road around her with them. Then she is mended, with a blow of gold. | New. For the thick of it. |
+| Rune | **Full Stop** · Punktum | A blot that draws everything around it to its middle for 2.2 seconds. Then it closes. | New. Gathers a crowd for the mortars, and for the ink that splashes. |
+| Rune | **The Last Chapter** · Siste kapittel | Writes 9 signs into the sky. They come down one after another, where the pests stand thickest. | New. Finds the crowd by itself, wherever it is. |
 | Tinn | **Punch Bolt** · Dundrebolt | One enormous bolt through everything in a line. What survives is moved back a good way. | Keep. Damage through armour plus a push. |
 | Tinn | **Hold the Line** · Hold linja | Four tin guards block the road for 14 seconds, and everything that stands guard is mended. | Keep. A wall that stands where you do. |
 | Flint | **Strike** · Fyr løs | Dash along the ground like a match along its box. The trail keeps burning. | Change. Was a way out of danger; now it is a trail across the road and he ends up where the next one is needed. |
 | Flint | **Bonfire** · Bål | Everything around him catches fire at once. He says it was on purpose. | Keep. Burns everything near him, and the ground goes on. |
 | Nål | **Stitch** · Sy sammen | Sews up to 6 pests together. They slow down, and what hurts one hurts them all. | Keep. The only ability that gets better the more pests there are. |
-| Nål | **Patchwork** · Lappeteppe | Mends and shields the Lamp, shakes every tower free, and hurries bows and towers along for 8 seconds. | Change. Used to heal heroes. Now it mends the Lamp by 5, shields it, frees towers and hurries everybody up. |
+| Nål | **Patchwork** · Lappeteppe | Mends and shields the Lamp, shakes every tower free, and hurries figures and towers along for 8 seconds. | Change. Used to heal heroes. Now it mends the Lamp by 5, shields it, frees towers and hurries everybody up. |
 
 ## Workbench
 
@@ -337,12 +352,12 @@ All reviewed against the new rules: those about falling and reviving went, five 
 | **Called a Professional** · Ringte en fagmann | Win on Infestation. | keep |
 | **Decorated** · Dekorert | Collect 50 stars. | keep |
 | **Curator Emeritus** · Konservator emeritus | Collect all 108 stars. | keep |
-| **Full Drawer** · Full skuff | Win with all four figures. | keep |
+| **Full Drawer** · Full skuff | Win with all six figures. | keep |
 | **Amateur Entomologist** · Amatørentomolog | Pin five specimens. | keep |
 | **Complete Collection** · Komplett samling | Pin every specimen. | keep |
 | **Spring Cleaning** · Vårrengjøring | Clear away 5000 pests. | keep |
 | **Management Material** · Lederemne | Win with towers doing nine tenths of the damage. | keep |
-| **Hands On** · Egen innsats | Win with bows doing more damage than the towers. | keep |
+| **Hands On** · Egen innsats | Win with the figures doing more damage than the towers. | keep |
 | **Less Is More** · Mindre er mer | Win on Proper with six towers or fewer standing. | keep |
 | **Mixed Bag** · Litt av hvert | Win with eight different kinds of tower standing. | keep |
 | **No Time for Tea** · Ikke tid til te | Call eight waves early in one run. | keep |
