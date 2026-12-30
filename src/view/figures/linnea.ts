@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp, clamp01, lerp, smooth } from '@/core/math';
 import { FigureBuilder, M, ball, lathe, rbox, rod, tube } from './builder';
-import { at, blend, cone, cut, ellipsoid, facet, inter, mesh, plane, rbox as sbox, shell, smin, sphere, spun, union, warp, whittle, type SDF } from './sdf';
+import { LOD, at, blend, cone, cut, ellipsoid, facet, inter, mesh, plane, rbox as sbox, shell, smin, sphere, spun, union, warp, whittle, type SDF } from './sdf';
 import { Spring } from './rig';
 import { CELL } from './atlas';
 import { BIRCHW, BRASS, arrow, base, bowLimbs, hand, props, stitches, strings } from './parts';
@@ -40,11 +40,11 @@ function build(b: FigureBuilder, d: Dims): void {
   const face = ellipsoid([0, 0.232, 0.33], [0.212, 0.262, 0.30]);
   const outer = blend(0.11, ellipsoid([0, 0.292, -0.026], [0.296, 0.304, 0.274]), cone([0, 0.40, -0.12], [0, 0.60, -0.25], 0.190, 0.088), cone([0, 0.60, -0.25], [0.012, 0.635, -0.385], 0.090, 0.050), cone([0.012, 0.635, -0.385], [0.02, 0.575, -0.525], 0.052, 0.016), ellipsoid([0, 0.03, -0.03], [0.205, 0.11, 0.18]));
   const inn = blend(0.13, ellipsoid([0, 0.286, -0.022], [0.246, 0.256, 0.226]), ellipsoid([0, 0.0, -0.01], [0.160, 0.14, 0.140]));
-  let hood: SDF = cut(cut(outer, inn, 0.012), face, 0.028); hood = cut(hood, plane([0, 1, 0], -0.075), 0.02);
+  /* seen from afar the felt is solid: two walls thinner than a voxel would tear */ const far = LOD.k > 1.2; let hood: SDF = cut(far ? outer : cut(outer, inn, 0.012), face, 0.028); hood = cut(hood, plane([0, 1, 0], -0.075), 0.02);
   { const h0 = hood; hood = (x, y, z) => h0(x, y, z) + 0.006 * Math.sin(x * 9 + y * 14) * Math.cos(z * 11 + y * 6) + 0.004 * Math.sin(Math.atan2(x, -z) * 9 + y * 5) * smooth(0.16, 0.0, y); }
-  b.add(mesh(hood, [-0.34, -0.12, -0.58], [0.34, 0.78, 0.30], 0.026), { bone: 'head', keep: (x, y, z, nx, ny, nz) => z > 0.12 || nx * x + ny * (y - 0.27) + nz * z > 0, bone2: 'hoodTip', w: (_x, y, z) => smooth(0.16, 0.50, (y - 0.42) * 0.55 - z * 0.80) * smooth(0.38, 0.50, y), mat: M.felt, color: HOOD, ao: 'head', tex: (x, y, z) => [x, y, z] });
+  b.add(mesh(hood, [-0.34, -0.12, -0.58], [0.34, 0.78, 0.30], 0.026), { bone: 'head', keep: far ? undefined : (x, y, z, nx, ny, nz) => z > 0.12 || nx * x + ny * (y - 0.27) + nz * z > 0, bone2: 'hoodTip', w: (_x, y, z) => smooth(0.16, 0.50, (y - 0.42) * 0.55 - z * 0.80) * smooth(0.38, 0.50, y), mat: M.felt, color: HOOD, ao: 'head', tex: (x, y, z) => [x, y, z] });
   // the peak is dipped in the player's colour: it is the part the play camera sees
-  { const cap: SDF = (x, y, z) => Math.max(hood(x, y, z) - 0.013, 0.555 - y - z * 0.18); b.add(mesh(cap, [-0.24, 0.44, -0.60], [0.24, 0.80, 0.16], 0.017), { bone: 'head', bone2: 'hoodTip', w: (_x, y, z) => smooth(0.16, 0.50, (y - 0.42) * 0.55 - z * 0.80) * smooth(0.38, 0.50, y), keep: (x, y, z, nx, ny, nz) => nx * x + ny * (y - 0.46) + nz * (z + 0.22) > 0, mat: M.felt, tint: true, color: '#ffffff', ao: 'head', tex: (x, y, z) => [x, y, z] }); }
+  { const cap = cut((x, y, z) => hood(x, y, z) - 0.016, (x, y, z) => y + z * 0.18 - 0.555, 0.014); /* rolled lower edge */ b.add(mesh(cap, [-0.24, 0.44, -0.60], [0.24, 0.80, 0.16], 0.017), { bone: 'head', bone2: 'hoodTip', w: (_x, y, z) => smooth(0.16, 0.50, (y - 0.42) * 0.55 - z * 0.80) * smooth(0.38, 0.50, y), mat: M.felt, tint: true, color: '#ffffff', ao: 'head', tex: (x, y, z) => [x, y, z] }); }
   { // rolled rim with blanket stitch: trace the opening numerically
     const pts: THREE.Vector3[] = []; for (let i = 0; i < 30; i++) { const a = (i / 30) * Math.PI * 2, dx = Math.sin(a), dy = Math.cos(a); let k = 0.05, best = V(0, 0.23, 0.3), bv = 9; for (; k < 0.34; k += 0.006) { const x = dx * k * 0.94, y = 0.225 + dy * k; for (let z = 0.30; z > -0.05; z -= 0.012) { const v = Math.abs(outer(x, y, z)) + Math.abs(face(x, y, z)) * 1.0; if (v < bv) { bv = v; best = V(x, y, z); } } } if (best.y > -0.05) pts.push(best); }
     const cv = new THREE.CatmullRomCurve3(pts, true), ring_ = tube([...cv.getPoints(44).map((p) => p.toArray() as [number, number, number])], 0.0235, 6, 44, 0.92); b.add(ring_, { bone: 'head', mat: M.felt, color: '#66713e', ao: 'head', uv: () => [-1, -1] });
