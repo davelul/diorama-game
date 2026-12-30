@@ -28,7 +28,7 @@ export const PICTURES: Record<HeroId, { face: PictureOpts; q: PictureOpts; r: Pi
   naal: { face: face({ expr: 'smirk', span: 0.90, eyes: [0.51, 0.58] }), q: cut({ pose: 'q', t: 0.2 }), r: cut({ pose: 'r', t: 1.3, pitch: -4, expr: 'smirk' }) },
   // hers turns a little the other way: the mended side belongs in the picture
   saga: { face: face({ expr: 'happy', t: 0.6, yaw: -6, gaze: [0.6, 0.1], span: 0.88, eyes: [0.50, 0.57] }), q: cut({ pose: 'q', t: 0.17, yaw: 32, pitch: -8, span: 0.78, turn: 0, eyes: [0.30, 0.46], expr: 'shout' }), r: cut({ pose: 'idle', t: 5.0, yaw: -12, pitch: -4, span: 0.72 }) },
-  rune: { face: face({ expr: 'smirk', t: 0.6, yaw: 18, span: 1.14, eyes: [0.53, 0.70] }), q: cut({ pose: 'q', t: 0.3, yaw: -16, pitch: -8, span: 0.80, eyes: [0.30, 0.60] }), r: cut({ pose: 'r', t: 0.66, yaw: 28, pitch: -6, span: 0.78, eyes: [0.30, 0.60], expr: 'shout' }) },
+  rune: { face: face({ expr: 'smirk', t: 0.6, yaw: 18, span: 1.14, eyes: [0.53, 0.70] }), q: cut({ pose: 'q', t: 0.8, yaw: 22, pitch: -8, span: 0.80, eyes: [0.30, 0.60] }), r: cut({ pose: 'r', t: 0.66, yaw: 28, pitch: -6, span: 0.78, eyes: [0.30, 0.60], expr: 'shout' }) },
 };
 
 /** noon in a bright room */
