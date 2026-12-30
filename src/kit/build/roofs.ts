@@ -66,7 +66,7 @@ export function lay(b: Batch, s: Slope, o: CoverOpts & { ridgeGap?: number } = {
       let u0 = (i - off) * w - hw, u1 = u0 + w; if (!s.radial) { u0 = Math.max(u0, -hw); u1 = Math.min(u1, hw); } const pw = u1 - u0; if (pw < W * 0.22) continue; const jit = R.next() - 0.5, slip = R.next() < wear * 0.06 ? R.next() * ex * 0.3 : 0; if (R.next() < (wear - 0.45) * 0.08) continue;
       const len = ex * over * (1 + 0.05 * jit), low = v0 - slip + (pipe ? 0 : (R.next() - 0.5) * ex * 0.12 * (0.4 + wear)); const vm = low + len / 2, f = frameAt(s, (u0 + u1) / 2, Math.min(vm, s.L)); const p = vm > s.L ? add3(f.p, f.d, -(vm - s.L)) : f.p; const tilt = Math.atan2(thick, ex) * (c === 'tile' ? 0.75 : 1), yaw = (R.next() - 0.5) * (0.035 + 0.09 * wear) * (pipe ? 0.4 : 1), lift = thick * 0.5 + 0.02;
       basis.makeBasis(new THREE.Vector3(...f.x), new THREE.Vector3(...f.n), new THREE.Vector3(...f.d)).setPosition(p[0] + f.n[0] * lift, p[1] + f.n[1] * lift, p[2] + f.n[2] * lift).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(tilt * 0.8 + (R.next() - 0.5) * 0.04 * wear, yaw, (R.next() - 0.5) * 0.05 * wear, 'YXZ')));
-      const g = pieceGeo(c, pw * (pipe ? 0.98 : 0.965), len, thick * (1 + 0.3 * jit), R); if (topS < 0.98) g.warp((q) => { q[0] *= 1 + (topS - 1) * Math.max(0, 0.5 - q[2] / len) * over * 0.75; });
+      const g = pieceGeo(c, pw * (pipe ? 1 : 0.988), len, thick * (1 + 0.3 * jit), R); if (topS < 0.98) g.warp((q) => { q[0] *= 1 + (topS - 1) * Math.max(0, 0.5 - q[2] / len) * over * 0.75; });
       g.paint((_x, _y, z) => { const k = z > 0 ? 1 : 0.55; return [k, k, k + (1 - k) * 0.12]; }); b.add(g, surf, { m: basis, color: mixc(col, acc, R.next() ** 1.5 * aa), jitter: 0.09 } as PartOpts);
     }
   }

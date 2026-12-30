@@ -94,7 +94,7 @@ function sizes(g: Geo, m: THREE.Matrix4, grow: number, out: [number, number]): [
 const _z: [number, number] = [0, 0]; const flat0 = (): number => 0;
 /**
  * Distances from the four corners of a flat face (vertices n … n+3) to its edges, sorted by how a painter treats them: the upper edge gets a light stroke, the lower one a dark one,
- * the sides a hint of light. On floors and table tops the near edge (+z) is the light one. Linear over the face, so the stroke is equally wide everywhere.
+ * the sides a hint of light. On floors and table tops the near edge (+z) is the light one. With a lip (shingles) the light runs along the foot and one side is dark: the joint to the neighbour, drawn, since a real gap that narrow would flicker. Linear over the face, so the stroke is equally wide everywhere.
  */
 function edges(pos: Float32Array, nrm: Int16Array, out: Uint16Array, n: number, lip: boolean): void {
   const a = n * 3, cx = (pos[a] + pos[a + 3] + pos[a + 6] + pos[a + 9]) / 4, cy = (pos[a + 1] + pos[a + 4] + pos[a + 7] + pos[a + 10]) / 4, cz = (pos[a + 2] + pos[a + 5] + pos[a + 8] + pos[a + 11]) / 4; const ny = nrm[n * 4 + 1] / 32767, steep = Math.sqrt(Math.max(0, 1 - ny * ny)), lies = steep < 0.35; let sides = 0;
@@ -102,7 +102,7 @@ function edges(pos: Float32Array, nrm: Int16Array, out: Uint16Array, n: number, 
     const p = a + k * 3, q = a + ((k + 1) % 4) * 3; let dx = pos[q] - pos[p], dy = pos[q + 1] - pos[p + 1], dz = pos[q + 2] - pos[p + 2]; const l = Math.sqrt(dx * dx + dy * dy + dz * dz); if (l < 1e-4) continue; dx /= l; dy /= l; dz /= l;
     // outward = from the middle of the face to the nearest point of the edge's line
     const mx = pos[p] - cx, my = pos[p + 1] - cy, mz = pos[p + 2] - cz, t = mx * dx + my * dy + mz * dz, ox = mx - dx * t, oy = my - dy * t, oz = mz - dz * t, ol = Math.sqrt(ox * ox + oy * oy + oz * oz) || 1; let u = lies ? (ny > 0 ? oz / ol : 0) : oy / ol / steep; if (lip) { u = -u; if (u < -0.6) continue; }
-    if (lies && (ny < 0 || u < -0.6)) continue; const slot = u > 0.6 ? 0 : u < -0.6 ? 1 : 2 + (sides++ & 1);
+    if (lies && (ny < 0 || u < -0.6)) continue; const slot = u > 0.6 ? 0 : u < -0.6 ? 1 : lip ? 1 + (sides++ & 1) : 2 + (sides++ & 1);
     for (let j = 0; j < 4; j++) { const o = (n + j) * 4 + slot; let d = 0; if (j !== k && j !== (k + 1) % 4) { const r = a + j * 3, x = pos[r] - pos[p], y = pos[r + 1] - pos[p + 1], z = pos[r + 2] - pos[p + 2], h = x * dx + y * dy + z * dz; d = Math.sqrt(Math.max(0, x * x + y * y + z * z - h * h)); } const v = Math.min(65535, (d / EDGE_MAX) * 65535) | 0; if (v < out[o] || out[o] === 65535) out[o] = v; }
   }
 }

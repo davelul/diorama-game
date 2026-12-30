@@ -53,7 +53,7 @@ One small shader (`materials/uber.ts`) draws every kit surface as hand-painted b
 | Layer of paint | Where it comes from |
 |---|---|
 | calm colour areas, a few strokes, drawn plank, stone and shingle lines | texture array `textures/defs.ts`: 27 layers of 512² (256² below high), channels tone, warmth, line, coat. No normal, roughness or grain maps |
-| light stroke along the upper and near edges of flat faces | the box, beam, hexa and prism builders mark their faces (`Geo.face()`), `Batch` turns that into `aEdge`; the width is held to the pixel, so it neither shimmers nor vanishes. `face(LIP)` puts the stroke on the lower lip instead (shingles) |
+| light stroke along the upper and near edges of flat faces | the box, beam, hexa and prism builders mark their faces (`Geo.face()`), `Batch` turns that into `aEdge`; the width is held to the pixel, so it does not vanish with distance. It is calmer than a real gap, but rows of small edges (tiles, shingles, window bars) still crawl a little under a slowly moving camera: prefer few, large pieces. `face(LIP)` puts the stroke on the lower lip instead (shingles) |
 | warmer and lighter upward, cooler toward the ground | height above `ground` of the Batch, painted into the vertex colours. None with `ground: null` |
 | broad washes | object space, so moving things carry theirs along |
 | ambient shade | baked per vertex, drawn as one coloured step |
