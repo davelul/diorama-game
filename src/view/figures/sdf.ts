@@ -93,7 +93,10 @@ export function facet(a: SDF, y0: number, y1: number, opt: { sides: number; rows
 
 // ---- mesher ---------------------------------------------------------------------------------------------------
 /** Surface nets over box [lo,hi] with cell size h. */
+/** Global coarseness while a low-detail copy of a figure is being built (shadows, x-ray, afterimages). */
+export const LOD = { k: 1 };
 export function mesh(f: SDF, lo: V3, hi: V3, h: number, opt: { safety?: number; smooth?: number } = {}): THREE.BufferGeometry {
+  h *= LOD.k;
   const nx = Math.ceil((hi[0] - lo[0]) / h) + 1, ny = Math.ceil((hi[1] - lo[1]) / h) + 1, nz = Math.ceil((hi[2] - lo[2]) / h) + 1;
   const F = new Float32Array(nx * ny * nz).fill(NaN), B = 4, S = (opt.safety ?? 1.7) * 3.47 * h, sx = 1, sy = nx, sz = nx * ny;
   const val = (i: number, j: number, k: number): number => { const q = i + j * sy + k * sz; let v = F[q]; if (v !== v) v = F[q] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h); return v; };

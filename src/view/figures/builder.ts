@@ -1,6 +1,8 @@
 /** Assembles one figure (all parts, all bones, all materials) into a single BufferGeometry → one draw call. */
 import * as THREE from 'three';
 import type { Rig } from './rig';
+import { LOD } from './sdf';
+const seg_ = (n: number, lo = 5): number => (LOD.k === 1 ? n : Math.max(Math.min(n, lo), Math.round(n / LOD.k)));
 
 /** Material ids understood by the figure shader (material.ts). */
 export const M = {
@@ -94,7 +96,8 @@ export class FigureBuilder {
 // ---- smooth primitives ------------------------------------------------------------------------------------------
 /** Lathe with filleted corners. pts: [radius, y, fillet?]. Ends with r=0 close themselves. */
 export function lathe(pts: readonly (readonly number[])[], seg = 24, opt: { arc?: number; fill?: number; from?: number } = {}): THREE.BufferGeometry {
-  const f = opt.fill ?? 0.008, out: number[] = [];
+  seg = seg_(seg, 6);
+  const f = opt.fill ?? 0.008, out: number[] = []; let ar = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; ar += p[0] * q[1] - q[0] * p[1]; } if (ar < 0) pts = [...pts].reverse(); // accept profiles in either direction
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i]; const r = p[2] ?? f; if (i === 0 || i === pts.length - 1 || r <= 0) { out.push(p[0], p[1]); continue; }
     const a = pts[i - 1], b = pts[i + 1]; let ax = a[0] - p[0], ay = a[1] - p[1], bx = b[0] - p[0], by = b[1] - p[1]; const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by); ax /= la; ay /= la; bx /= lb; by /= lb;
@@ -111,6 +114,7 @@ export function lathe(pts: readonly (readonly number[])[], seg = 24, opt: { arc?
 export function geo(P: number[], N: number[], U: number[], I: number[]): THREE.BufferGeometry { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g; }
 /** Rounded box, half extents h, corner radius r. */
 export function rbox(hx: number, hy: number, hz: number, r: number, k = 2): THREE.BufferGeometry {
+  if (LOD.k > 1) k = 1;
   r = Math.min(r, hx, hy, hz); const P: number[] = [], N: number[] = [], U: number[] = [], I: number[] = [], H = [hx - r, hy - r, hz - r];
   // parameterise each face with extra rows inside the rounded border
   const ts: number[] = []; for (let i = 0; i <= k; i++) ts.push(-1, i); for (let i = 0; i <= k; i++) ts.push(1, i);
@@ -125,10 +129,11 @@ export function rbox(hx: number, hy: number, hz: number, r: number, k = 2): THRE
   }
   return geo(P, N, U, I);
 }
-export function ball(r: number, seg = 14, sy = 1, sz = 1): THREE.BufferGeometry { const g = new THREE.SphereGeometry(r, seg, Math.max(6, Math.round(seg * 0.7))); if (sy !== 1 || sz !== 1) { const P = g.attributes.position, N = g.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { P.setXYZ(i, P.getX(i), P.getY(i) * sy, P.getZ(i) * sz); v.set(N.getX(i), N.getY(i) / sy, N.getZ(i) / sz).normalize(); N.setXYZ(i, v.x, v.y, v.z); } } return g; }
+export function ball(r: number, seg = 14, sy = 1, sz = 1): THREE.BufferGeometry { seg = seg_(seg, 6); const g = new THREE.SphereGeometry(r, seg, Math.max(6, Math.round(seg * 0.7))); if (sy !== 1 || sz !== 1) { const P = g.attributes.position, N = g.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { P.setXYZ(i, P.getX(i), P.getY(i) * sy, P.getZ(i) * sz); v.set(N.getX(i), N.getY(i) / sy, N.getZ(i) / sz).normalize(); N.setXYZ(i, v.x, v.y, v.z); } } return g; }
 export const rod = (r0: number, r1: number, y0: number, y1: number, seg = 10, fill = 0.006): THREE.BufferGeometry => lathe([[0, y0], [r0, y0, fill], [r1, y1, fill], [0, y1]], seg);
 /** Tube through points with per-point radius; optional flattening of the cross-section (flat = thickness ratio along the binormal), capped. */
 export function tube(pts: V3[], rad: number | ((t: number) => number), seg = 8, steps = 16, flat = 1, up: V3 = [0, 0, 1]): THREE.BufferGeometry {
+  seg = seg_(seg, 4); steps = seg_(steps, 6);
   const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal'), P: number[] = [], N: number[] = [], U: number[] = [], I: number[] = [], T = new THREE.Vector3(), B = new THREE.Vector3(...up), S = new THREE.Vector3(), C = new THREE.Vector3(), n = new THREE.Vector3();
   const R = typeof rad === 'number' ? () => rad : rad;
   for (let i = 0; i <= steps; i++) {

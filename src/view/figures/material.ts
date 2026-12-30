@@ -94,7 +94,7 @@ void figSurface(vec3 paint, float curv, float fw){
   } else if (m == 7) {
     vec4 g1 = fg_n(p * 105.0), g2 = fg_n(p * 210.0); float g = g1.x * 0.6 + g2.y * 0.4; c *= 0.55 + 0.85 * mix(0.5, g, fg_f(0.01, fw)); c = mix(c, c * 1.5 + vec3(0.05, 0.02, 0.012), smoothstep(0.66, 0.85, g1.z) * fg_f(0.009, fw));
     float ch = smoothstep(0.30, 0.85, uFx2.z + (lo.x - 0.5) * 0.5); c = mix(c, vec3(0.035, 0.026, 0.024) * (0.7 + g), ch); fg_gRough = 0.88 - 0.25 * smoothstep(0.8, 0.95, g2.w);
-    float cr = 1.0 - abs(fg_n(p * 19.0 + vec3(0.0, uTime * 0.25, 0.0)).x * 2.0 - 1.0); cr = smoothstep(0.62, 0.98, cr * 0.75 + fg_n(p * 47.0).y * 0.3); float e = uFx.y; fg_gEmi = (vec3(3.2, 0.62, 0.07) * cr * (0.15 + 1.6 * e) + vec3(1.3, 0.16, 0.02) * e * e * (0.35 + 0.65 * lo.y)) * smoothstep(0.02, 0.4, e + 0.05);
+    float e = uFx.y * step(0.3, wear); if (e > 0.0) { float y = p.y + (fg_n(p * 13.0 + vec3(0.0, -uTime * 0.7, 0.0)).x - 0.5) * 0.16 + (fg_n(p * 33.0 + vec3(0.0, -uTime * 1.1, 0.0)).y - 0.5) * 0.07; float hot = smoothstep(0.66 - 0.34 * e, 0.74 - 0.10 * e, y); float gr = 0.35 + 0.65 * smoothstep(0.35, 0.8, g1.y * 0.6 + g2.x * 0.4); fg_gEmi = (vec3(2.6, 0.42, 0.045) * hot * gr + vec3(1.5, 0.85, 0.22) * hot * hot * smoothstep(0.5, 1.2, e) * gr) * (0.25 + e); c = mix(c, c * vec3(0.35, 0.22, 0.2), hot * 0.6); }
   } else if (m == 9) {
     c *= 0.92 + 0.12 * md.x + 0.06 * lo.x; fg_gRough = 0.86;
   } else if (m == 10) {

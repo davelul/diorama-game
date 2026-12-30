@@ -5,6 +5,8 @@ import { LAYER, U } from '@/render/shared';
 import { FigureBuilder } from './builder';
 import { ClothMesh, type Ball, type SheetDef } from './cloth';
 import { figUniforms, figureDepth, figureMaterial, type FigUniforms } from './material';
+import { Flames } from './flame';
+import { LOD } from './sdf';
 import { BoneTexture, Rig, Spring, type BoneDef, type FrameDelta } from './rig';
 import { Pose, ease, env, ring, track } from './pose';
 
@@ -36,6 +38,7 @@ export interface HeroSpec {
   perf: Partial<Record<PerfName, { dur: number; run(p: Pose, t: number, f: HeroFigure): void; in?: number; out?: number }>>;
   /** after the core bones are solved, before springs run: extra rigid bones */
   early?(f: HeroFigure, dt: number): void;
+  /** living flames, placed in `late` through f.flames */ flames?: number;
   /** after springs: effects that need final positions */
   late?(f: HeroFigure, dt: number): void;
 }
@@ -68,7 +71,7 @@ const a = X(), b = X(), c = X(), pole = X(), endL = X(), endR = X(), tU = X(), t
 const qE = (out: THREE.Quaternion, p: number, y: number, r: number): THREE.Quaternion => out.setFromEuler(e.set(p, y, r, 'YXZ'));
 
 const DEF_REACH: [number, number, number] = [-0.62, -0.92, -0.38];
-interface Cached { rig: BoneDef[]; geo: THREE.BufferGeometry; refs: number }
+interface Cached { rig: BoneDef[]; geo: THREE.BufferGeometry; low: THREE.BufferGeometry | null; make(): THREE.BufferGeometry }
 const cache = new Map<string, Cached>();
 
 export class HeroFigure {
@@ -93,15 +96,20 @@ export class HeroFigure {
   /** world-space points for effects, updated every frame (figure space) */
   readonly arrowTip = X(); readonly headTop = X();
 
-  constructor(readonly spec: HeroSpec, color: THREE.ColorRepresentation, extra: { bones?: BoneDef[]; build?(b: FigureBuilder, d: Dims): void; key?: string } = {}) {
+  /** low-detail copy sharing the same bones (shadows, silhouettes, afterimages); null unless asked for */ readonly low: THREE.BufferGeometry | null; readonly lowMesh: THREE.InstancedMesh | null = null;
+  readonly flames: Flames | null; /** runs after everything rigid is placed (charms) */ onRigid: ((f: HeroFigure, dt: number) => void) | null = null;
+  constructor(readonly spec: HeroSpec, color: THREE.ColorRepresentation, extra: { bones?: BoneDef[]; build?(b: FigureBuilder, d: Dims): void; key?: string; low?: boolean } = {}) {
     const key = spec.id + (extra.key ?? ''); let k = cache.get(key);
-    if (!k) { const defs = [...COMMON(spec.dims, spec.weapon), ...spec.bones, ...(extra.bones ?? [])]; const fb = new FigureBuilder(new Rig(defs)); spec.build(fb, spec.dims); extra.build?.(fb, spec.dims); k = { rig: defs, geo: fb.build(), refs: 0 }; k.geo.userData.byBone = fb.tris; cache.set(key, k); }
-    k.refs++; this.d = spec.dims; this.geometry = k.geo; this.rig = new Rig(k.rig); this.bones = new BoneTexture(this.rig.n, 1); this.uniforms = figUniforms(this.bones); this.uniforms.uPlayer.value.set(color);
+    if (!k) { const defs = [...COMMON(spec.dims, spec.weapon), ...spec.bones, ...(extra.bones ?? [])]; const make = (): FigureBuilder => { const fb = new FigureBuilder(new Rig(defs)); spec.build(fb, spec.dims); extra.build?.(fb, spec.dims); return fb; }; const fb = make(); k = { rig: defs, geo: fb.build(), low: null, make: () => { LOD.k = 2.15; try { return make().build({ ao: false }); } finally { LOD.k = 1; } } }; k.geo.userData.byBone = fb.tris; cache.set(key, k); }
+    if (extra.low && !k.low) k.low = k.make(); this.low = extra.low ? k.low : null;
+    this.d = spec.dims; this.geometry = k.geo; this.rig = new Rig(k.rig); this.bones = new BoneTexture(this.rig.n, 1); this.uniforms = figUniforms(this.bones); this.uniforms.uPlayer.value.set(color);
     this.bi = Object.fromEntries(this.rig.names.map((n, i) => [n, i])) as Record<CoreBone, number>;
     this.material = figureMaterial(this.uniforms); const depth = figureDepth(this.material);
     const mk = (g: THREE.BufferGeometry, side: THREE.Side): THREE.InstancedMesh => { const m = new THREE.InstancedMesh(g, this.material, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.customDepthMaterial = depth; void side; return m; };
     this.mesh = mk(this.geometry, THREE.FrontSide); this.pivot.add(this.mesh);
     if (spec.sheets) { this.cloth = new ClothMesh(this.rig, spec.sheets(spec.dims), spec.balls?.(this.rig, spec.dims) ?? []); this.clothMesh = mk(this.cloth.geometry, THREE.FrontSide); this.pivot.add(this.clothMesh); } else { this.cloth = null; this.clothMesh = null; }
+    if (this.low) { const m = mk(this.low, THREE.FrontSide); m.layers.set(LAYER.SHADOW); m.receiveShadow = false; this.mesh.castShadow = false; this.lowMesh = m; this.pivot.add(m); }
+    this.flames = spec.flames ? new Flames(spec.flames) : null; if (this.flames) this.pivot.add(this.flames.mesh);
     this.springs = spec.springs?.(this.rig) ?? []; this.object.add(this.pivot); this.object.layers.set(LAYER.OPAQUE);
     this.blinkT = 1 + (spec.id.length % 3);
   }
@@ -139,6 +147,7 @@ export class HeroFigure {
     if (this.perf) { const p = this.perf, sp = this.spec.perf[p.name] ?? GENERIC[p.name]!; p.t += dt; if (p.t >= p.dur) this.perf = null; else { this.arNow = ar; sp.run(this.per.copy(k), p.t, this); k.mix(this.per, env(p.t, p.dur, sp.in ?? 0.08, sp.out ?? 0.2)); } }
     if (this.dashW > 0.01) { this.dashPose(this.per.copy(k), i); k.mix(this.per, this.dashW); }
     this.hitT += dt; if (this.hitT < 0.5) { const h = ring(this.hitT, 2.6, 8), r = wrapAngle(this.hitDir - this.hipYaw); k.cp += -h * 0.32 * Math.cos(r); k.cr += h * 0.32 * Math.sin(r); k.np += -h * 0.45 * Math.cos(r); k.nr += h * 0.4 * Math.sin(r); k.hy -= 0.03 * Math.abs(h); k.bl = Math.max(k.bl, this.hitT < 0.22 ? 1 : 0); }
+    if (this.slopeF || this.slopeS) { const sl = 1 - 0.6 * this.dashW; k.cp += clamp(this.slopeF, -0.8, 0.8) * 0.34 * sl; k.hp += clamp(this.slopeF, -0.8, 0.8) * 0.12 * sl; k.cr += clamp(this.slopeS, -0.8, 0.8) * 0.22 * sl; k.hy -= Math.min(0.10, (Math.abs(this.slopeF) * 0.10 + Math.abs(this.slopeS) * 0.07)); }
     // blink
     this.blinkT -= dt; if (this.blinkT < 0) this.blinkT = 1.6 + 3 * Math.abs(Math.sin(this.t * 12.9898)); if (this.blinkT < 0.11 && !i.down) k.bl = Math.max(k.bl, Math.sin((this.blinkT / 0.11) * Math.PI));
     // ---- figurine topple
@@ -150,11 +159,13 @@ export class HeroFigure {
     this.object.updateWorldMatrix(true, true); const W = this.pivot.matrixWorld; inv.copy(W).invert(); if (this.hasPrev) { this.frame.m.multiplyMatrices(inv, this.prev); old.copy(this.frame.m); this.frame.q.setFromRotationMatrix(old); const tr = Math.hypot(old.elements[12], old.elements[13], old.elements[14]); this.frame.teleport = tr > 1.6; } else this.frame.teleport = true;
     this.prev.copy(W); this.hasPrev = true;
     down.set(0, -1, 0).transformDirection(inv); const uw = U.uWind.value, g = uw.z * (1.2 + uw.w * Math.sin(this.t * 1.3) * Math.sin(this.t * 0.37 + 2)); wind.set(uw.x, 0.1, uw.y).transformDirection(inv).multiplyScalar(g * 2.2);
-    this.solve(k, dt); this.spec.early?.(this, dt);
-    for (const s2 of this.springs) s2.update(this.rig, dt, this.frame, wind); this.spec.late?.(this, dt);
+    if (this.frame.teleport) { this.lastPos.copy(this.object.position); this.rootVel.set(0, 0, 0); } else { a.subVectors(this.object.position, this.lastPos).divideScalar(Math.max(dt, 1e-3)); this.rootVel.lerp(a, 1 - Math.exp(-9 * dt)); this.lastPos.copy(this.object.position); }
+    this.solve(k, dt); this.spec.early?.(this, dt); this.onRigid?.(this, dt);
+    for (const s2 of this.springs) s2.update(this.rig, dt, this.frame, wind); this.spec.late?.(this, dt); this.flames?.update();
     this.cloth?.update(dt, this.frame, down, wind); this.bones.put(this.rig, 0);
     this.flash = Math.max(0, this.flash - dt * 5); const f = this.uniforms.uFx.value; f.x = this.flash * this.flash; f.y = this.ember; f.z = this.glow; const f2 = this.uniforms.uFx2.value; f2.x = this.baseShow; f2.y = damp(f2.y, i.shield > 0 ? 1 : 0, 6, dt); f2.z = this.soot; void s; void D;
   }
+  /** heads tip back a little: the audience sits above */ lookUp = 0.05;
   arNow = 0; /** scratch state for specs */ readonly st: Record<string, number> = {};
 
   // ---- clips -----------------------------------------------------------------------------------------------------
@@ -234,7 +245,7 @@ export class HeroFigure {
     const r = this.rig, B = this.bi, D = this.d, A = D.armU + D.armL, W = this.spec.weapon; void dt;
     r.set(B.fig, a.set(0, 0, 0), I);
     r.set(B.hips, a.set(p.hx, D.hipY + p.hy, p.hz), qE(q, p.hp, p.hyw + p.spin, p.hr));
-    r.anchor(B.chest, a); r.set(B.chest, a, qE(q, p.cp, p.cy + p.spin, p.cr)); r.anchor(B.head, a); r.set(B.head, a, qE(q, p.np, p.ny + p.spin, p.nr));
+    r.anchor(B.chest, a); r.set(B.chest, a, qE(q, p.cp, p.cy + p.spin, p.cr)); r.anchor(B.head, a); r.set(B.head, a, qE(q, p.np - this.lookUp, p.ny + p.spin, p.nr));
     r.anchor(B.eyes, a); r.set(B.eyes, a, r.quat[B.head], sc.set(1, lerp(1, 0.1, clamp01(p.bl)), 1)); this.headTop.set(0, D.headY + D.headR, 0).applyMatrix4(r.world[B.head]);
     // upper frame
     sh.set(0, D.shoulderY - D.waistY, 0).applyMatrix4(r.world[B.chest]); qE(qu, -p.up, p.uy + p.spin, 0);
@@ -263,9 +274,10 @@ export class HeroFigure {
     if (p.pu > 0.02) { qE(q, 0.2, 0, p.pt).premultiply(qu); r.set(B.purse, endR, q, sc.setScalar(p.pu)); a.set(-0.075, 0.03, 0).applyMatrix4(r.world[B.purse]); for (let k = 0; k < 3; k++) { const u = (this.t * 1.9 + k / 3) % 1, bi = B.coin0 + k; if (p.pt > 1.2 && p.pu > 0.8) { b.copy(a); b.y -= u * u * 0.95; b.x += (k - 1) * 0.02 - u * 0.06; if (b.y < 0.02) r.hide(bi); else r.set(bi, b, qE(q, u * 9 + k, k, u * 5), sc.setScalar(smooth(0, 0.1, u))); } else r.hide(bi); } } else { r.hide(B.purse); r.hide(B.coin0); r.hide(B.coin1); r.hide(B.coin2); }
     if (p.hm > 0.02) r.set(B.hammer, endR, r.quat[B.armLR], sc.setScalar(p.hm)); else r.hide(B.hammer);
   }
+  /** ground rise per unit walked forward / to the figure's left: leans into hills */ slopeF = 0; slopeS = 0;
   /** relative ground sampler (set by the view each frame) */
   ground: ((x: number, z: number) => number) | null = null;
-  dispose(): void { this.bones.tex.dispose(); this.material.dispose(); this.cloth?.geometry.dispose(); const k = cache.get(this.spec.id); if (k) k.refs--; }
+  dispose(): void { this.bones.tex.dispose(); this.material.dispose(); this.cloth?.geometry.dispose(); this.flames?.dispose(); this.mesh.dispose(); this.lowMesh?.dispose(); this.clothMesh?.dispose(); }
 }
 /** Straight-backed museum pose. */
 function figurine(p: Pose): void { p.flw = 0.3; p.frw = -0.3; p.lb = 1; p.bx = 0.75; p.by = -0.62; p.bz = 0.22; p.br = -0.06; p.rx = -0.5; p.ry = -0.8; p.rz = 0.12; }
