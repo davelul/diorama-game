@@ -1,7 +1,8 @@
 /** What the cards and pages say about a thing: name, words, picture, partners. One place that knows the content tables, so that a card, the pause page, the report and the album speak alike. */
 import type { L } from '@/core/i18n';
 import { HEROES, ENEMIES } from '@/content';
-import { t } from '@/ui/dom';
+import { mmss, t } from '@/ui/dom';
+import { EVOLVE } from '../content/nights';
 import { WEAPONS, armLine, evolutionOf } from '../content/weapons';
 import { PASSIVES } from '../content/passives';
 import { RELICS } from '../content/relics';
@@ -67,6 +68,8 @@ export function statGroups(h: SwarmHero): { title: L; rows: StatRow[] }[] {
   ];
 }
 /** Which of the weapons in hand can become more, and what is missing for it. */
+/** nothing turns into anything before the night is this deep; says from when, or nothing once it is */
+export const tooEarly = (time: number): string => (time < EVOLVE.from ? mmss(EVOLVE.from) : '');
 export function hopes(h: SwarmHero): { id: WeaponId; level: number; evolved: boolean; into: L; pal: PassiveId; palName: L; have: boolean; ready: boolean }[] {
   return h.weapons.map((w) => { const e = WEAPONS[w.id].evo, have = hasPassive(h, e.with); return { id: w.id, level: w.level, evolved: w.evolved, into: e.name, pal: e.with, palName: passiveName(e.with), have, ready: have && w.level >= MAX_WEAPON && !w.evolved }; });
 }

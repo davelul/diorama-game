@@ -24,10 +24,11 @@ export function madeState(p: URLSearchParams, stage: StageDef): SwarmState {
   if (p.has('boss')) { s.foes.push(foe(901, 'spider', 14, -11, 0.62), ...(p.get('boss') === '2' ? [foe(902, 'centipede', -52, 20, 0.35, FF.SHIELDED)] : [])); s.bosses = p.get('boss') === '2' ? [901, 902] : [901]; }
   if (p.has('event')) { s.event = p.get('event') as SwarmState['event']; s.eventT = 21; if (s.event === 'siege') s.spot = { x: 30, z: 9, r: 5, p: 0.4 }; if (s.event === 'thief') s.foes.push(foe(903, 'earwig', 34, -14, 1, FF.THIEF)); }
   if (!early) s.drops.push({ id: 700, kind: 'chest', x: -30, z: 12, v: 1, t: 0 } as never); if (p.has('near')) { const k = s.shrines.find((x) => x.kind === p.get('near')) ?? s.shrines[0]; k.x = 3; k.z = -1; k.p = 0.4; if (k.kind === 'lamp') k.state = 'busy'; me.near = k.id; }
-  if (p.has('down')) { const v = s.heroes[p.get('down') === '1' ? 1 : 0]; v.state = 'down'; v.hp = 0; v.downT = p.has('out') ? 0 : 17; v.reviveP = p.has('help') ? 0.45 : 0; } return s;
+  if (p.has('down')) { const v = s.heroes[p.get('down') === '1' ? 1 : 0]; v.state = 'down'; v.hp = 0; v.downT = p.has('out') ? 0 : 17; v.reviveP = p.has('help') ? 0.45 : 0; } if (p.has('ripe')) s.heroes[0].weapons[4].level = 8; return s;
 }
 const c = (kind: Choice['kind'], id: string, level: number, rarity: 0 | 1 | 2 | 3, more: Partial<Choice> = {}): Choice => ({ kind, id, level, rarity, fresh: level <= 1, ...more });
 export const HANDS: Record<string, Choice[]> = {
+  ripe: [c('weapon', 'planes', 8, 0), c('weapon', 'matches', 7, 0), c('passive', 'mirror', 1, 1)],
   level: [c('weapon', 'matches', 7, 0), c('passive', 'mirror', 1, 1), c('weapon', 'leyden', 1, 2)], four: [c('weapon', 'musicbox', 8, 0), c('passive', 'bellows', 1, 0), c('weapon', 'cuckoo', 1, 2), c('passive', 'primer', 5, 1)], start: [c('relic', 'favourite', 1, 0), c('relic', 'hourglass', 1, 2), c('relic', 'operaglass', 1, 1)],
   lamp: [c('boon', 'brightwick', 1, 0), c('boon', 'goodsupper', 1, 1), c('boon', 'longshadow', 1, 3)], cursed: [c('relic', 'thorns', 1, 2), c('relic', 'bell', 1, 1), c('relic', 'metronome', 1, 3)], rest: [c('gold', 'gold', 1, 0, { v: 25 }), c('heal', 'heal', 1, 0, { v: 30 }), c('evolve', 'musicbox', 8, 3)],
   scales: [c('weapon', 'matches', 8, 1, { take: { kind: 'passive', id: 'honey', v: 1 } }), c('relic', 'metronome', 1, 2, { take: { kind: 'health', v: 0.2 } }), c('passive', 'whetstone', 5, 1, { take: { kind: 'weapon', id: 'scissors', v: 2 } })],

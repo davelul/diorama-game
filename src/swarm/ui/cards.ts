@@ -5,20 +5,20 @@ import { heroPic } from '@/ui/pictures';
 import { button, uiBus } from '@/ui/widgets';
 import type { Action } from '@/core/input';
 import type { Choice, PassiveId, SwarmDraft, SwarmHero, WeaponId } from '../types';
-import { MAX_PASSIVE, MAX_WEAPON, cardText, passiveName, playerName, rarityMark, relicName, weaponName } from './book';
+import { MAX_PASSIVE, MAX_WEAPON, cardText, passiveName, playerName, rarityMark, relicName, tooEarly, weaponName } from './book';
 import { choiceIcon, dropIcon, passiveIcon, relicIcon, sign, weaponIcon } from './icons';
 import { N } from './strings';
 import { pips } from './parts/bag';
 import { isTouch, keyCap, listen, mine, numCap, type Ctx } from './parts/ctx';
 
 /** One card. Used by the hand, the stall and the gallery. `foot` goes to the bottom, under the words. */
-export function cardEl(c: Choice, x: SwarmHero | undefined, o: { i?: number; tag?: string; foot?: Node | null; side?: string } = {}): HTMLButtonElement {
+export function cardEl(c: Choice, x: SwarmHero | undefined, o: { i?: number; tag?: string; foot?: Node | null; side?: string; /** how far the night has come */ time?: number } = {}): HTMLButtonElement {
   const T = cardText(c, x), C = N.cards, P = T.pips, pals = T.pals.slice(0, c.kind === 'passive' ? 4 : 1), owned = pals.filter((p) => p.have), ready = c.kind === 'weapon' && c.level >= MAX_WEAPON && owned.length > 0;
   const lvl = c.fresh && (c.kind === 'weapon' || c.kind === 'passive') ? h('em.n-new', null, t(C.isNew)) : P.max ? h('em', null, t(C.levelTo, { n: P.now })) : null;
   /** what one owns grows by a number: that is read first */ const change = c.kind === 'passive' || (c.kind === 'weapon' && !c.fresh);
   return h<HTMLButtonElement>('button.n-card', { class: `q${c.rarity} k-${c.kind}${owned.length ? ' pal' : ''}`, tabindex: -1, 'aria-label': `${t(T.name)}. ${t(T.kind)}. ${t(T.desc)}`, style: { '--i': o.i ?? 0, '--hue': T.tint } },
     h('i.n-edge'), h('i.n-sheet'), h('span.n-pic', null, h('i.rays'), h('i.dots'), el(T.icon)), h('small.n-q', null, el(rarityMark(c.rarity)), t(C.rarity[c.rarity])),
-    h('span.n-body', null, h('small.n-kind', null, h('span', null, o.side ?? t(T.kind)), lvl), h('b.n-name', null, t(T.name)), P.max ? pips2(P.have, P.now, P.max) : null, h('span.n-desc', { class: change ? 'chg' : '' }, heavy(t(T.desc))), T.note ? h('span.n-note', null, t(T.note)) : null, pals.length ? h('span.n-pals', { class: owned.length ? 'have' : '' }, h('small', null, ready ? t(C.ready) : c.kind === 'passive' ? t(C.evolvesFor) : t(C.evolves)), h('span', null, pals.map((p) => h('i.n-pal', { class: p.have ? 'on' : '', title: `${t(p.name)} → ${t(p.into)}`, html: p.icon })), pals.length === 1 ? h('b', null, t(pals[0].name)) : owned.length === 1 ? h('b', null, t(owned[0].name)) : null)) : null, c.take ? takeEl(c, x) : null, o.foot ?? null),
+    h('span.n-body', null, h('small.n-kind', null, h('span', null, o.side ?? t(T.kind)), lvl), h('b.n-name', null, t(T.name)), P.max ? pips2(P.have, P.now, P.max) : null, h('span.n-desc', { class: change ? 'chg' : '' }, heavy(t(T.desc))), T.note ? h('span.n-note', null, t(T.note)) : null, pals.length ? h('span.n-pals', { class: owned.length ? 'have' : '' }, h('small', null, ready ? (tooEarly(o.time ?? 1e9) ? t(C.readyAt, { t: tooEarly(o.time ?? 1e9) }) : t(C.ready)) : c.kind === 'passive' ? t(C.evolvesFor) : t(C.evolves)), h('span', null, pals.map((p) => h('i.n-pal', { class: p.have ? 'on' : '', title: `${t(p.name)} → ${t(p.into)}`, html: p.icon })), pals.length === 1 ? h('b', null, t(pals[0].name)) : owned.length === 1 ? h('b', null, t(owned[0].name)) : null)) : null, c.take ? takeEl(c, x) : null, o.foot ?? null),
     o.tag ? h('span.key.ck', null, o.tag) : null);
 }
 /** numbers in heavier type than the words around them */
@@ -71,7 +71,7 @@ export class Hand extends View {
   }
   private deal(d: SwarmDraft, me: SwarmHero, fresh: boolean): void {
     this.list = d.options[this.c.slot] ?? []; this.picked = false; this.banning = false; setClass(this.root, 'banning', false); setText(this.ban.querySelector('span')!, t(N.cards.banish)); if (fresh) this.grace = 0.35; this.root.dataset.why = d.why; this.words();
-    this.cards = this.list.map((c, i) => { const e = cardEl(c, me, { i, tag: numCap(this.c, i + 1) }); e.addEventListener('pointerenter', (ev) => { if (!this.picked && ev.pointerType === 'mouse') this.hi(i, true); }); e.addEventListener('click', () => this.take(i)); return e; });
+    this.cards = this.list.map((c, i) => { const e = cardEl(c, me, { i, tag: numCap(this.c, i + 1), time: this.c.s.time }); e.addEventListener('pointerenter', (ev) => { if (!this.picked && ev.pointerType === 'mouse') this.hi(i, true); }); e.addEventListener('click', () => this.take(i)); return e; });
     this.hand.replaceChildren(...this.cards); setVar(this.hand, '--n', Math.max(3, this.cards.length)); setHidden(this.none, this.list.length > 0); this.hi(0, true); this.tools(); this.carry(me); this.mk = '';
   }
   /** what one carries, small, so that nobody has to remember it */
