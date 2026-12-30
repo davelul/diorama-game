@@ -59,7 +59,7 @@ export class Hud extends View {
     this.lamp = new LampBox().mount(tl); tl.append(this.coins, this.people); this.wave = new WaveBox({ def: o.def }).mount(top); top.append(h('div.btns', null, this.speedB, pause)); tr.append(top, this.net); this.next = new NextBox({ input: o.input, slot, onReady: (on) => this.ready(on) }).mount(tr); this.slips = new Slips().mount(tr);
     this.foe = new FoePlate().mount(tc); this.cluster = new HeroCluster({ input: o.input, slot }).mount(bl); this.titles = new Titles().mount(over); this.edges = new EdgeMarks({ def: o.def, slot, project, corners: () => [tl, tr, bl, ...(this.touch ? [this.touch.tile('q'), this.touch.tile('r'), this.touch.tile('dash')] : [])] }).mount(world);
     this.menu = new PlotMenu({ input: o.input, slot, def: o.def, send, project, onPreview: (p) => o.onPreview(0, p), payAtOnce }).mount(world); this.lampMenu = new LampMenu({ input: o.input, slot, def: o.def, send, project, payAtOnce }).mount(world);
-    this.hints = new Hints({ store: o.store, input: o.input, def: o.def, slot, project, places: { bell: () => this.next.button, tile: (a) => (this.touch ? this.touch.tile(a) : this.cluster.tile(a)), busy: () => this.menuOpen, card: () => this.titles.cardUp } }).mount(over);
+    this.hints = new Hints({ store: o.store, input: o.input, def: o.def, slot, project, places: { bell: () => this.next.button, tile: (a) => (this.touch ? this.touch.tile(a) : this.cluster.tile(a)), busy: () => this.menuOpen, card: () => this.titles.cardUp, reading: () => this.slips.reading } }).mount(over);
     this.draft = new DraftView({ input: o.input, slot, send, perks: () => o.store.profile.perks }).mount(this.root);
   }
   protected onDispose(): void { this.off(); for (const v of this.parts()) v?.dispose(); }
@@ -133,7 +133,7 @@ export class Hud extends View {
     this.wave.update(s); this.next.update(s); this.cluster.update(s); if (k === 'touch') this.touch?.update(s);
     for (const x of s.heroes) if (x.id !== this.slot) { let m = this.mates.get(x.id); if (!m) { m = new MateRow(x.id).mount(this.people); this.mates.set(x.id, m); } m.update(s, net?.pings?.[x.id]); }
     this.foes(s); this.menu.update(s, dt); this.lampMenu.update(s, dt); this.mechTag(s); setClass(this.root, 'hooping', this.menuOpen); this.draft.update(s, dt); setClass(this.root, 'drafting', !!s.draft && !this.draft.root.hidden);
-    this.edges.update(s, dt, s.time - this.lampT < 2.6 && s.phase === 'wave', this.last, this.covered ? -1 : this.hints.mech); const k2 = this.covered ? 0 : dt; this.titles.update(k2); this.slips.update(k2); if (!this.covered) this.hints.update(s, dt);
+    this.edges.update(s, dt, s.time - this.lampT < 2.6 && s.phase === 'wave', this.last, this.covered ? -1 : this.hints.mech); const k2 = this.covered ? 0 : dt; this.titles.update(k2); this.slips.update(k2, this.hints.up); if (!this.covered) this.hints.update(s, dt);
     setClass(this.speedB, 'on', s.speed >= 2); const note = net?.reconnecting ? t(S.hud.connecting) : net?.note ? t(net.note) : net && o.online && net.ping >= 160 ? t(S.hud.ping, { n: Math.round(net.ping) }) : ''; setHidden(this.net, !note); setText(this.net, note); setClass(this.net, 'bad', !!net?.reconnecting); void lampCost;
   }
   /** One plate at the top: the boss, else a fine specimen that is out, else the last few. */

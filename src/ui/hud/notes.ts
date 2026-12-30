@@ -16,9 +16,10 @@ import type { Projected } from './radial';
 
 /** Slips along the right edge. */
 export class Slips extends View {
-  private list: { el: HTMLElement; t: number; key: string }[] = []; /** cards to read: two at a time, the rest wait their turn */ private queue: { el: HTMLElement; t: number; key: string }[] = [];
+  private list: { el: HTMLElement; t: number; key: string }[] = []; /** cards to read: two at a time and never beside a hint, the rest wait their turn */ private held = 0; private queue: { el: HTMLElement; t: number; key: string }[] = [];
   constructor() { super('slips'); this.root.setAttribute('aria-live', 'polite'); }
   protected build(): void { this.list = []; this.queue = []; }
+  /** a card to read is up */ get reading(): boolean { return this.cards > 0; }
   private get cards(): number { let n = 0; for (const x of this.list) if (x.el.classList.contains('spec')) n++; return n; }
   add(key: string, node: HTMLElement, secs = 4): void { const same = this.list.find((x) => x.key === key); if (same) { same.t = secs; return; } if (this.list.length >= 4) this.drop(this.list[0]); this.list.push({ el: node, t: secs, key }); this.root.append(node); }
   text(key: string, ico: UiIcon, s: string, secs = 3.2, kind = ''): void { const same = this.list.find((x) => x.key === key)?.el.lastElementChild; if (same) setText(same as HTMLElement, s); this.add(key, h('div.slip', { class: kind }, el(icon(ico, 'sm')), h('span', null, s)), secs); }
@@ -26,9 +27,11 @@ export class Slips extends View {
   specimen(id: EnemyId): void { const e = ENEMIES[id]; this.card('new' + id, pestArt(id), S.hud.firstSeen, t(e.name), t(e.trait), 7); }
   /** the works of the diorama, the first time they matter */ mechanism(id: string, name: string, desc: string): void { this.card('mech' + id, icon('mech'), S.mech.label, name, desc, 9); }
   private drop(x: { el: HTMLElement }): void { x.el.classList.add('out'); setTimeout(() => x.el.remove(), 200); this.list = this.list.filter((y) => y !== x); }
-  update(dt: number): void {
+  /** `hold`: a hint is up, so new cards wait (but not for ever) */
+  update(dt: number, hold = false): void {
     for (let i = this.list.length - 1; i >= 0; i--) { const x = this.list[i]; x.t -= dt; if (x.t <= 0) this.drop(x); }
-    if (this.queue.length && this.cards < 2) { const x = this.queue.shift()!; this.add(x.key, x.el, x.t); }
+    this.held = hold && this.queue.length ? this.held + dt : 0;
+    if (this.queue.length && this.cards < 2 && (!hold || this.held > 14)) { this.held = 0; const x = this.queue.shift()!; this.add(x.key, x.el, x.t); }
   }
 }
 
@@ -79,7 +82,7 @@ export class EdgeMarks extends View {
 type HintId = 'move' | 'plot' | 'build' | 'pour' | 'lamp' | 'ready' | 'coins' | 'steady' | 'ability' | 'jam' | 'thief' | 'dash' | 'upgrade' | 'lampup' | 'mech' | 'ult';
 /** the way to a first wave: one after the other, and each stays until it is done */ const FIRST: HintId[] = ['move', 'plot', 'build', 'pour'];
 const ORDER: HintId[] = ['move', 'plot', 'build', 'pour', 'lamp', 'ready', 'coins', 'jam', 'thief', 'steady', 'ability', 'dash', 'upgrade', 'lampup', 'mech', 'ult'];
-export interface HintPlaces { bell(): HTMLElement; tile(a: 'q' | 'r' | 'dash'): HTMLElement; /** a menu is open in the world */ busy(): boolean; /** a title card lies low on the left */ card(): boolean }
+export interface HintPlaces { bell(): HTMLElement; tile(a: 'q' | 'r' | 'dash'): HTMLElement; /** a menu is open in the world */ busy(): boolean; /** a title card lies low on the left */ card(): boolean; /** a specimen card is up: only one thing to read at a time */ reading(): boolean }
 /** First-run notes, one at a time, each beside the thing it is about. It appears when it becomes true and leaves when you have done it. */
 export class Hints extends View {
   private cur: HintId | null = null; private txt!: HTMLElement; private card!: HTMLElement; private ring!: HTMLElement; private walked = 0; private steadyT = 0; private shownT = 0; private gap = 0.8; private kind = ''; private w = 0; private hgt = 0;
@@ -87,6 +90,7 @@ export class Hints extends View {
   protected build(): void {
     this.txt = h('p', { 'aria-live': 'polite' }); this.ring = h('i.hring'); this.card = h('div.hint.pnl.paper', null, this.txt, h('div.hb', null, h('button.hx', { tabindex: -1, on: { click: () => this.finish() } }, t(S.hints.dismiss)), h('button.hx.quiet', { tabindex: -1, on: { click: () => { this.o.store.set('hints', false); this.hide(); } } }, t(S.hints.skip))), h('i.tail'), h('i.hgo')); this.card.hidden = this.ring.hidden = true; this.root.append(this.ring, this.card); this.cur = null;
   }
+  get up(): boolean { return this.cur !== null; }
   /** the mechanism being pointed out right now, or -1 */
   get mech(): number { return this.cur === 'mech' ? this.o.def.mechs.findIndex((m) => m.kind === 'interact') : -1; }
   private done(id: HintId): boolean { return this.o.store.seen('hint:' + id); }
@@ -112,7 +116,7 @@ export class Hints extends View {
       if (this.cur) { if (this.o.input.device(0) !== this.kind) this.write(x.hero, s.buildT < 0); this.place(s); } return;
     }
     this.gap -= dt; if (this.gap > 0) return;
-    for (const id of ORDER) { if (this.done(id) || (this.o.places.card() && !FIRST.includes(id))) continue; const [when, ok] = W[id]; if (ok) { this.o.store.once('hint:' + id); continue; } if (when) { this.cur = id; this.shownT = 0; this.write(x.hero, s.buildT < 0); this.card.hidden = false; this.card.classList.remove('out'); replay(this.card, 'in'); this.place(s); return; } if (FIRST.includes(id) && !mine) return; }
+    for (const id of ORDER) { if (this.done(id) || (!FIRST.includes(id) && (this.o.places.card() || this.o.places.reading()))) continue; const [when, ok] = W[id]; if (ok) { this.o.store.once('hint:' + id); continue; } if (when) { this.cur = id; this.shownT = 0; this.write(x.hero, s.buildT < 0); this.card.hidden = false; this.card.classList.remove('out'); replay(this.card, 'in'); this.place(s); return; } if (FIRST.includes(id) && !mine) return; }
   }
   /** Beside its subject: `above` when the words should stand over it. A DOM place wins over the world. */
   private place(s: GameState): void {

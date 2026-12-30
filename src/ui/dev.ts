@@ -1,7 +1,7 @@
 /** UI proving ground, shared by the lab (`/?lab=ui&…`, over the real renderer) and the engine-free page (`/?page=ui&…`, plain DOM). Never part of a release build. */
 import { PerspectiveCamera, Vector3 } from 'three';
 import { setLang } from '@/core/i18n';
-import { EF, HERO_IDS, TOWER_IDS, ENEMY_IDS, type LevelId, type TowerId } from '@/sim/types';
+import { EF, HERO_IDS, TOWER_IDS, ENEMY_IDS, type EnemyId, type LevelId, type TowerId } from '@/sim/types';
 import { ENEMIES } from '@/content';
 import { RULES } from '@/content/rules';
 import { towerCost } from '@/content/towers';
@@ -61,6 +61,7 @@ export function uiDev(root: HTMLElement, stage: HTMLElement, first: URLSearchPar
     if (p.has('jam')) { s.towers = [fakeTower(def, 1, 'thimble', 2), fakeTower(def, 2, 'watch', 1)]; s.towers[0].disabledT = 4; s.towers[0].jam = 'web'; s.enemies = [fakeEnemy(3, 'moth', 4, 3), fakeEnemy(4, 'moth', -60, 3)]; s.enemies[0].flags = EF.LOADED; s.enemies[1].flags = EF.LOADED; after = () => { view.event({ e: 'jam', tower: s.towers[0].id, dur: 4, kind: 'web' }); view.event({ e: 'steal', id: 3, value: 40 } as never); }; }
     if (screen === 'radial' || screen === 'branch') { s.heroes[0].nearPlot = plot; if (screen === 'branch') { s.towers = [fakeTower(def, plot, (p.get('tower') ?? 'thimble') as TowerId, Number(p.get('lvl') ?? 3) as 3)]; s.gold = 600; } after = () => { input.tap(0, 'interact'); }; }
     if (screen === 'draft') s.draft = { round: 1, options: s.heroes.map((_, i) => (i ? ['whetstone', 'ricochet', 'gilder'] : ['cloudburst', 'fuse', 'pinningneedle'])), picked: s.heroes.map((_, i) => (i === 2 ? 'gilder' : null)), t: 21, price: s.heroes.map(() => 20) };
+    const meet = p.get('meet')?.split(',') as EnemyId[] | undefined; if (meet) { const first = after; after = () => { first?.(); for (const type of meet) view.event({ e: 'spawn', id: 1, type, x: 0, z: 0 }); }; }
     let n = 0; tick = (dt) => { if (n === 2) after?.(); n++; s.time += dt; pour(dt); view.update(s, dt, { ping: 42 }); };
   }
   function menus(p: URLSearchParams, screen: string, np: number): void {
