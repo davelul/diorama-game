@@ -16,7 +16,7 @@ const hull = (u: number, v: number, s: number, out = 0): V3 => { const w = wide(
 export function buildGalleon(engine: Engine): { group: THREE.Group; built: Built; update(dt: number, t: number, night: number): void; dispose(): void } {
   const q = P.galleon, base = height(q.x, q.z), b = new Batch({ seed: 'vasa2', ground: height, ao: 0.9, jitter: 0.08 }), R = b.rng;
   const nameTex = ((): THREE.CanvasTexture => { const c = document.createElement('canvas'); c.width = 256; c.height = 48; const g = c.getContext('2d')!; g.fillStyle = '#23404a'; g.fillRect(0, 0, 256, 48); g.strokeStyle = '#e0b255'; g.lineWidth = 4; g.strokeRect(3, 3, 250, 42); g.fillStyle = '#f0c668'; g.font = 'bold 32px Georgia, serif'; g.textAlign = 'center'; g.fillText('V A S A  II', 128, 36); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
-  const root = new THREE.Matrix4().makeTranslation(q.x, base - 1.05, q.z).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.27, q.rot, -0.085, 'YXZ')));
+  const root = new THREE.Matrix4().makeTranslation(q.x, base - 0.55, q.z).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.22, q.rot, -0.085, 'YXZ')));
   b.within(root, () => {
     // ---- planking, one strake at a time, with a hole somebody would have to explain
     const N = 11;

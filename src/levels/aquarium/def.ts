@@ -1,7 +1,7 @@
 /** 10 · The Aquarium / Akvariet — gameplay half. The bottom of the tank lives in land.ts. */
 import { CAMPAIGN } from '@/content/rosters';
 import type { LevelDef } from '../types';
-import { BOUNDS, LAMP, PLACES as P, blocked, colliders, crossing, height, paths, plots } from './land';
+import { BOUNDS, LAMP, airPaths, PLACES as P, blocked, colliders, crossing, height, paths, plots } from './land';
 
 export const def: LevelDef = {
   id: 'aquarium', index: 10,
@@ -13,10 +13,7 @@ export const def: LevelDef = {
   },
   // no waterY: there is no shore down here. Everything is under it.
   bounds: BOUNDS, height, waterY: null, blocked, colliders, paths,
-  airPaths: [
-    { pts: [[-30.5, -2], [-22, 2], [-13, 8], [-4, 5], [2, -3], [LAMP.x, LAMP.z + 1]], width: 4 },   // over the west garden
-    { pts: [[30.5, 18], [21, 15], [13, 6], [12, -5], [5, -10], [LAMP.x, LAMP.z + 1]], width: 4 },     // over the treasure
-  ],
+  airPaths,
   plots, lamp: LAMP, spawn: { x: 1.4, z: 6.4 },
   mechs: [{
     id: 'pump', name: { en: 'The Air Pump', no: 'Luftpumpa' },

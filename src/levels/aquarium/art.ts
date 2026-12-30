@@ -13,6 +13,7 @@ import { buildReef } from './reef';
 import { buildFish } from './fish';
 import { buildLife } from './life';
 import { buildCritters } from './critters';
+import { gates as makeGates } from './gates';
 import { PLACES as P } from './land';
 
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r));
@@ -38,11 +39,11 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const props = buildProps(engine); group.add(props.group); bin.push(props); lap('props'); await tick();
   const reef = buildReef({ def, engine, rng, quality: engine.quality }, land); group.add(reef.group); bin.push(reef); lap('reef'); await tick();
   const fish = buildFish(engine, reef.homes); group.add(fish.group); bin.push(fish); lap('fish'); await tick();
-  const life = buildLife(engine, { ...props.vents, castle: castle.vent }); group.add(life.group); bin.push(life); const crits = buildCritters(); group.add(crits.group); bin.push(crits); lap('life');
+  const life = buildLife(engine, { ...props.vents, castle: castle.vent }); group.add(life.group); bin.push(life); const crits = buildCritters(); group.add(crits.group); bin.push(crits); const gates = makeGates(engine, def); group.add(gates.group); lap('life');
   land.shadeBox?.(P.castle.x, P.castle.z, P.castle.hx, P.castle.hz, 0); land.shadeBox?.(P.galleon.x, P.galleon.z, P.galleon.hx * 0.9, P.galleon.hz, P.galleon.rot); land.shade?.(P.diver.x, P.diver.z, 1.3, 0.6);
   console.log('[v] aquarium ' + log.join(' · '));
   return {
-    group, atmosphere: ATMOSPHERE, weather: [{ kind: 'bubbles', amount: 0.12 }], wind: { dir: 60, strength: 0.16, gust: 0.1 },
+    group, gates, atmosphere: ATMOSPHERE, weather: [{ kind: 'bubbles', amount: 0.12 }], wind: { dir: 60, strength: 0.16, gust: 0.1 },
     update(dt, t, _day, night) { deep.update(engine.air); tank.update(dt, engine.camera, night); castle.update(dt, t, night); ship.update(dt, t, night); props.update(dt, t, night); fish.update(dt, t, night, life.scare); life.update(dt, t, night, fish.gold); crits.update(dt, t, night); },
     onMech(_i, phase, p) { props.onMech(phase, p); life.onMech(phase, p); }, onLamp: castle.onLamp,
     dispose() { for (const x of bin) x.dispose(); },
