@@ -101,11 +101,17 @@ export class CloudSea {
         }`,
       fragmentShader: /* glsl */`precision highp float; varying vec3 vP, vGlow; varying vec2 vUv; varying vec4 vRot; varying float vH; uniform sampler2D tDome; uniform float uSwell; uniform vec3 uPkTop, uPkMid, uPkLit, uPkShade; uniform vec4 uPkAir;
         ${CEL_GLSL}${SUN_SHADOW_GLSL}
+        /** the shade of the islands on the sea: nine texels under a round weight, so that its edge can be drawn as one smooth line */
+        float seaShade(vec3 p){
+          ${low ? 'return sunShadow(p);' : `vec3 c = (uShadowMat*vec4(p, 1.0)).xyz; if (any(lessThan(c, vec3(0.0))) || any(greaterThan(c, vec3(1.0)))) return cloudShadow(p);
+          vec2 q = c.xy/uShadowInfo.x - 0.5, i = floor(q + 0.5), f = q - i; vec3 wx = vec3(0.5*(0.5 - f.x)*(0.5 - f.x), 0.75 - f.x*f.x, 0.5*(0.5 + f.x)*(0.5 + f.x)), wy = vec3(0.5*(0.5 - f.y)*(0.5 - f.y), 0.75 - f.y*f.y, 0.5*(0.5 + f.y)*(0.5 + f.y)); float z = c.z - 0.15/uShadowInfo.y, v = 0.0;
+          for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) v += wx[x]*wy[y]*step(z, textureLod(tShadowLo, (i + vec2(float(x), float(y)) - 0.5)*uShadowInfo.x, 0.0).g*0.5 + 0.5); return v*cloudShadow(p);`}
+        }
         void main(){
           vec4 t = texture2D(tDome, vUv); vec3 n = t.rgb*2.0 - 1.0; n.xz = vec2(n.x*vRot.x - n.z*vRot.y, n.x*vRot.y + n.z*vRot.x); n.y *= vRot.z; n = normalize(n);
           // light on the big form, wobbled by a slow hand; creases fall into shade first. Clouds are always painted with the light from the side: seen from above they would be flat paper otherwise
           vec3 L = normalize(vec3(uCelDir.xz/max(length(uCelDir.xz), 1e-3), min(uCelDir.y/max(length(uCelDir.xz), 1e-3), 0.46)).xzy);
-          float hand = textureLod(tNoise, vP.xz*0.045 + vP.y*0.06, 1.0).r - 0.5, d = dot(n, L)*0.86 + 0.30*(t.a - 0.55) + 0.14*(vH - 0.45) + 0.08*hand, vis = sunShadow(vP); d = min(d, mix(-0.4, 1.0, vis));
+          float hand = textureLod(tNoise, vP.xz*0.045 + vP.y*0.06, 1.0).r - 0.5, d = dot(n, L)*0.86 + 0.30*(t.a - 0.55) + 0.14*(vH - 0.45) + 0.08*hand, vis = seaShade(vP); d = min(d, mix(-0.4, 1.0, vis));
           float w = max(fwidth(d)*0.8, 0.012), a = smoothstep(0.60 - w, 0.60 + w, d), b = smoothstep(0.24 - w, 0.24 + w, d);
           float gold = uPkAir.w, night = uPkAir.x; vec3 lit = vec3(0.90, 0.905, 0.92)*uCelKey, low = mix(celShade(vec3(0.84, 0.83, 0.95), 0.3), uPkShade*vec3(0.93, 0.90, 1.04), 0.35);
           vec3 mid = mix(low, lit, 0.62)*mix(vec3(1.02, 0.965, 1.02), vec3(1.10, 0.91, 0.94), gold);   // cream and lilac meet in a rosy half-tone

@@ -24,7 +24,7 @@ export function puff(b: Batch, k = 1, n = 11): void { const R = b.rng; for (let 
 
 /** [x, z, heading, pose, size, live phase] on the sheep isle and a few who went for a walk */
 const FLOCK: [number, number, number, Pose, number, number?][] = [
-  [-18.6, 6.6, 0.6, 'graze', 1.0, 0.4], [-22.6, 7.6, 2.4, 'stand', 0.95, 1.9], [-22.0, 11.6, -0.8, 'lie', 1.0, 3.3], [-17.6, 14.6, 1.9, 'graze', 1.05, 5.1], [-12.6, 14.0, -2.2, 'graze', 0.95], [-11.0, 8.6, 0.9, 'lie', 0.9], [-18.9, 11.2, -1.4, 'stand', 0.72, 2.6], [-19.6, 11.9, 0.4, 'graze', 1.0], [-13.0, 11.0, 2.9, 'lie', 0.95],
+  [-18.6, 6.6, 0.6, 'graze', 1.0, 0.4], [-22.6, 7.6, 2.4, 'stand', 0.95, 1.9], [-22.0, 11.6, -0.8, 'lie', 1.0, 3.3], [-17.6, 14.6, 1.9, 'graze', 1.05, 5.1], [-15.2, 14.7, -2.2, 'graze', 0.95], [-11.0, 8.6, 0.9, 'lie', 0.9], [-18.9, 11.2, -1.4, 'stand', 0.72, 2.6], [-19.6, 11.9, 0.4, 'graze', 1.0], [-11.2, 6.6, 2.9, 'lie', 0.95],
 ];
 export function flock(b: Batch): void {
   for (const [x, z, a, p, k, l] of FLOCK) b.at([x, ground(x, z) - 0.01, z], a, () => sheepOne(b, p, k, { live: l }));
