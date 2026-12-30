@@ -38,7 +38,7 @@ void flora(vec3 p, vec3 n){
     float s = mod(aL.w, 16.0), f = dot(g, e), inner = floor(aL.w/16.0)*0.125; s *= length(flM[1].xyz);
     bool free = inner > 0.99; /* hangs in the open, no clump behind it */ if (!free) ${still ? 's *= smoothstep(0.55, 0.30, f)*smoothstep(-0.75, -0.45, f);' : 's *= mix(1.0, inner, smoothstep(0.30, 0.80, f))*smoothstep(-0.72, -0.40, f);'}
     vec3 q = g + vec3(0.0, (aG.w*2.0 - 1.0)*0.9, 0.0), ax = normalize(cross(abs(e.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0), e)), ay = cross(e, ax); q += 0.22*(ax*sin(aF.z*9.0) + ay*cos(aF.z*9.0));
-    vec3 up = q - e*dot(q, e); up /= max(1e-4, length(up)); vec3 rt = cross(up, e); float ct = cos(turn), sn = sin(turn); vec3 u2 = up*ct + rt*sn, r2 = rt*ct - up*sn;
+    vec3 up = q - e*dot(q, e); up /= max(1e-4, length(up)); vec3 rt = cross(up, e); if (free) s *= mix(1.0, 0.55 + 0.45*length(q - e*dot(q, e))/max(1e-4, length(q)), 0.8); float ct = cos(turn), sn = sin(turn); vec3 u2 = up*ct + rt*sn, r2 = rt*ct - up*sn;
     vec3 off = (r2*(uv.x - 0.5) + u2*(uv.y - (free ? 0.04 : 0.30)) + e*${still ? '-0.10' : '0.10'})*s; flP += flLocal(off); ${still ? '' : 'flRest = p + n*0.10*mod(aL.w, 16.0);'} }
   ${still ? 'else flP = p;' : ''}
   vec3 tint = vec3(1.0);
@@ -68,6 +68,7 @@ export function floraMaterial(engine: Engine, o: FloraLook = {}): FloraMat {
         hs = s.r; c = mix(c, c*c*vec3(0.75, 0.40, 0.45) + vec3(0.05, 0.02, 0.0), s.g); flT = vFk.z*uFl.w; }
       else if (kd > 0.5) hs = textureGrad(tSpray, vec3(fract(vFuv.xy), ly), fx, fy).r;
       if (kd > 2.5) { N = normalize(N + uCelDir*(hs - 0.5)*(cut ? 1.1 : 0.70)); ao = mix(ao, celStep(0.62, ao + (hs - 0.5)*(cut ? 0.9 : 0.35), 0.03), 0.6); float d = dot(N, uCelDir) + (hs - 0.5)*(cut ? 1.5 : 0.30); c = mix(c, vFs.rgb, celStep(0.80, d, 0.02)*ao); c *= 1.0 + (hs - 0.5)*(cut ? 0.7 : 0.30); }
+      else if (kd < 0.5) { flT = vFk.z*uFl.w; if (vFs.a > 0.5) c = mix(c, vFs.rgb, celStep(0.72, dot(N, uCelDir), 0.02)); }
       else if (kd > 1.5) { N = normalize(N + uCelDir*(hs - 0.5)*0.35); c = flTone(c, hs); }
       else if (cut) { N = normalize(N + uCelDir*(hs - 0.5)*0.9); float d = dot(N, uCelDir); c = mix(c, vFs.a > 0.5 ? vFs.rgb : c*vec3(1.18, 1.11, 0.88), celStep(0.70, d, 0.02)); c *= 1.0 + (hs - 0.5)*1.1; }
       c = mix(c*vec3(0.42, 0.56, 0.80), c, ao);

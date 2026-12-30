@@ -35,12 +35,14 @@ export interface PlantOpts extends PlantStyle, FloraLook {
   /** give it the terrain to darken the ground underneath and paint needles/leaves */
   terrain?: Terrain;
 }
+/** A level names the colour of a leaf as it grows; the painter mixes it fuller and lighter, and the sunny one a touch yellower. The kit's own colours are mixed already. */
+const paint = (c: THREE.ColorRepresentation, sun: boolean): V3 => { const q = new THREE.Color(c), h = { h: 0, s: 0, l: 0 }; q.getHSL(h, THREE.SRGBColorSpace); const green = h.h > 0.17 && h.h < 0.45 ? 1 : 0; q.setHSL(h.h - (sun ? 0.012 * green : 0), h.s < 0.1 ? h.s : Math.min(Math.max(h.s, 0.78), h.s * 1.22), Math.min(Math.max(h.l, 0.88), h.l * (sun ? 1.14 : 1.12)), THREE.SRGBColorSpace); return [q.r, q.g, q.b]; };
 const geoCache = new WeakMap<THREE.WebGLRenderer, Map<string, THREE.BufferGeometry>>();
 /** Geometry of one variant, cached. Useful for bespoke instancing. */
 export function plantGeometry(engine: Engine, name: string, variant: number, lod: Lod, style: PlantStyle = {}, look: FloraLook = {}, seed = ''): THREE.BufferGeometry {
   const spec = PLANTS[name]; if (!spec) throw new Error(`No plant "${name}". Have: ${Object.keys(PLANTS).join(', ')}`);
   let m = geoCache.get(engine.renderer); if (!m) geoCache.set(engine.renderer, m = new Map()); const key = [name, variant, lod, seed, style.leaf, style.leaf2, style.bark, style.flower, style.flower2].join('|'); let g = m.get(key); if (g) return g;
-  const s = new Sculpt(), r = new Rng(`${name}:${variant}:${seed}`); spec.build({ s, r, lod, style, col: (k, d) => rgb(style[k] ?? d) }); g = s.build(floraMaterial(engine, look).resolve); m.set(key, g); return g;
+  const s = new Sculpt(), r = new Rng(`${name}:${variant}:${seed}`); spec.build({ s, r, lod, style, col: (k, d) => { const c = style[k]; return c === undefined ? rgb(d) : k === 'leaf' || k === 'leaf2' ? paint(c, k === 'leaf2') : rgb(c); } }); g = s.build(floraMaterial(engine, look).resolve); m.set(key, g); return g;
 }
 /** triangles one species may spend before it drops a level of detail */
 const TRI_CAP: Record<string, number> = { low: 8e3, medium: 26e3, high: 36e3, ultra: 150e3 };
