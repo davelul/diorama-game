@@ -132,6 +132,7 @@
 
 /* ---------- plot plate ---------- */
 .worldlayer { pointer-events: none; }
+.fps { position: absolute; z-index: 9; right: calc(.25rem + var(--sa-r)); top: calc(.125rem + var(--sa-t)); font-size: var(--fs-xs); color: #f2ead6; text-shadow: 0 1px 2px #000; opacity: .75; }
 .plotui { position: absolute; inset: 0; }
 .v-ui .plottag { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .5rem; min-height: 2.25rem; padding: .1875rem .75rem .1875rem .375rem; border-radius: .4375rem; white-space: nowrap; overflow: visible; will-change: transform; }
 .plottag::after { content: ''; position: absolute; left: 50%; bottom: -.4375rem; width: .625rem; height: .625rem; margin-left: -.3125rem; rotate: 45deg; background: #17352e; border: .125rem solid #a98238; border-width: 0 .125rem .125rem 0; }

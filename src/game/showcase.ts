@@ -20,15 +20,16 @@ type Rect = { left: number; top: number; width: number; height: number };
 
 export class Showcase {
   level: LevelId | null = null; view: ShowcaseView = 'menu'; still = false;
-  private art: LevelArt | null = null; private def: LevelDef | null = null; private t = 0; private day = 0.3; private busy = false; private want: LevelId | null = null;
+  private art: LevelArt | null = null; private def: LevelDef | null = null; private t = 0; private day = 0.3; private want: LevelId | null = null; private work: Promise<void> | null = null;
   private fig: { id: HeroId; f: ReturnType<typeof buildHeroFigure>; group: THREE.Group; t: number; color: number; key: LogicalLight; rim: LogicalLight } | null = null; private rect: Rect | null = null; private figWant: { id: HeroId; color: number } | null = null;
   constructor(readonly engine: Engine) {}
   /** Put a diorama on display. Loads in the background; keeps the old one until the new one is ready to build. */
-  async show(id: LevelId): Promise<void> {
-    if (!hasLevel(id)) return; this.want = id; if (this.busy || this.level === id) return; this.busy = true;
+  show(id: LevelId): Promise<void> { if (!hasLevel(id)) return Promise.resolve(); this.want = id; return (this.work ??= this.build().finally(() => { this.work = null; })); }
+  private async build(): Promise<void> {
+    let next: LevelId | null = null;
     try {
       while (this.want && this.want !== this.level) {
-        const next: LevelId = this.want; const def = await loadDef(next); const build = await loadArt(next); this.clearLevel();
+        next = this.want; const def = await loadDef(next); const build = await loadArt(next); if (this.want !== next) continue; this.clearLevel();
         const art = await build({ def, rng: new Rng(def.id), engine: this.engine, quality: this.engine.quality });
         if (this.want !== next) { disposeArt(this.engine, art); continue; }
         const e = this.engine; e.scene.add(art.group); e.setContent(art.group); e.setAtmosphere(art.atmosphere);
@@ -36,13 +37,14 @@ export class Showcase {
         if (art.wind) U.uWind.value.set(Math.sin(art.wind.dir * DEG), Math.cos(art.wind.dir * DEG), art.wind.strength, art.wind.gust);
         this.art = art; this.def = def; this.level = next; this.day = art.beauty?.[0]?.day ?? 0.3; await e.warmup();
       }
-    } finally { this.busy = false; }
+    } catch (e) { console.warn('[showcase]', next, e); this.engine.clearLevel(); if (this.want === next) this.want = null; }   // the menus work without a view
   }
   /** Hero select: the figure stands in this CSS rectangle. null hides it. */
   portrait(id: HeroId | null, rect: Rect | null, color = 0): void { this.figWant = id && rect ? { id, color } : null; this.rect = rect; }
-  private clearLevel(): void { if (this.art) disposeArt(this.engine, this.art); this.art = null; this.def = null; this.level = null; }
+  private clearLevel(): void { if (this.art) { this.dropFigure(); disposeArt(this.engine, this.art); } this.art = null; this.def = null; this.level = null; }
   private dropFigure(): void { if (this.fig) { this.engine.scene.remove(this.fig.group); this.fig.f.dispose(); this.engine.lights.remove(this.fig.key); this.engine.lights.remove(this.fig.rim); this.fig = null; } }
-  clear(): void { this.want = null; this.dropFigure(); this.figWant = null; this.engine.camera.clearViewOffset(); this.clearLevel(); }
+  /** Take everything down. Resolves once the plinth is really free: a diorama still being put together is thrown away first. */
+  async clear(): Promise<void> { this.want = null; this.dropFigure(); this.figWant = null; this.engine.camera.clearViewOffset(); this.clearLevel(); while (this.work) await this.work; }
   get visible(): boolean { return !!this.art || !!this.fig; }
 
   update(dt: number): void {

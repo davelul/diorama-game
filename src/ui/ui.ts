@@ -50,7 +50,7 @@ export class UI {
   private apply(): void {
     const s = this.store.settings, w = innerWidth, hgt = innerHeight; this.calm = s.calm === 'on' || (s.calm === 'auto' && this.mq.matches); const de = document.documentElement; de.classList.toggle('v-calm', this.calm);
     const auto = hgt < 430 ? 0.82 : hgt < 520 ? 0.9 : w >= 2500 && hgt >= 1300 ? 1.5 : w >= 1880 && hgt >= 1000 ? 1.22 : w >= 1560 && hgt >= 840 ? 1.1 : 1; de.style.fontSize = `${(16 * auto * s.uiScale).toFixed(2)}px`;
-    this.input.invertCam = s.invertCam; if (s.binds !== this.lastBinds) { this.lastBinds = s.binds; this.input.loadBinds(s.binds); }
+    this.input.invertCam = s.invertCam; this.input.vibrate = s.rumble; if (s.binds !== this.lastBinds) { this.lastBinds = s.binds; this.input.loadBinds(s.binds); }
   }
 
   // ---- screens ---------------------------------------------------------------------------------------------------
@@ -80,7 +80,9 @@ export class UI {
   photo(o: PhotoOptions): PhotoScreen { return this.open(new PhotoScreen(this, { def: this.lastDef ?? undefined, ...o })); }
   fail(kind: FailKind, detail?: string): void { this.closeAll(); this.open(new FailScreen(this, kind, detail)); }
   /** a slip of paper at the top, for news outside a run */
-  toast(text: string, ms = 5200): void { if (this.hud) { this.hud.toast(text); return; } this.slip?.remove(); const e = (this.slip = h('div.uislip.paper', { role: 'status' }, text)); this.root.append(e); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 400); }, ms); }
-  private slip: HTMLElement | null = null;
+  toast(text: string, ms = 5200): void { if (this.hud && !this.hud.covered) { this.hud.toast(text); return; } this.slip?.remove(); const e = (this.slip = h('div.uislip.paper', { role: 'status' }, text)); this.root.append(e); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 400); }, ms); }
+  private slip: HTMLElement | null = null; private meter: HTMLElement | null = null; private meterT = 0;
+  /** frames per second in the corner, for those who asked for it */
+  fps(n: number): void { const on = this.store.settings.showFps, now = performance.now(); if (!on) { this.meter?.remove(); this.meter = null; return; } if (now < this.meterT) return; this.meterT = now + 400; if (!this.meter) this.root.append((this.meter = h('div.fps.num', { 'aria-hidden': 'true' }))); this.meter.textContent = String(Math.round(n)); }
   webglOk(): boolean { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } }
 }

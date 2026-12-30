@@ -98,7 +98,7 @@ export class InputManager {
   readonly stick = { active: false, id: -1, ox: 0, oy: 0, x: 0, y: 0, r: 56 };
   /** Fraction of the screen width from the left where a touch starts the stick. */
   stickZone = 0.5;
-  invertCam = false;
+  invertCam = false; vibrate = true;
   /** While a radial menu is open the right stick points at its items instead of turning the camera. */
   camLock = false;
   /** Photo mode: a page is open, yet the stage still turns, pans, zooms and takes clicks. */
@@ -192,7 +192,7 @@ export class InputManager {
   tap(slot: number, a: Action): void { this.virtual(slot, a, true); this.virtual(slot, a, false); }
   push(f: ActionHandler): () => void { this.handlers.push(f); return () => { const i = this.handlers.lastIndexOf(f); if (i >= 0) this.handlers.splice(i, 1); }; }
   rumble(slot: number, strong: number, ms: number): void {
-    const s = this.slots[slot]; if (!s || s.last !== 'pad') return;
+    const s = this.slots[slot]; if (!this.vibrate || !s || s.last !== 'pad') return;
     const g = this.pads().find((p) => p.index === s.padIndex) as any; g?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: strong * 0.6 })?.catch?.(() => { /* unsupported */ });
   }
   glyph(slot: number, a: Action): Glyph {
