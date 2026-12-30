@@ -53,24 +53,29 @@ function relief(x: number, y: number): [number, number] {
     // forehead: three ripples spreading from the root of the nose
     const q = Math.hypot(x, y - 0.42); if (y > 0.46 && q < 0.72) { const m = smooth(0.46, 0.56, y - 0.12 * ax) * smooth(0.72, 0.68, q) * smooth(0.13, 0.17, q), w = 0.5 + 0.5 * Math.cos(((q - 0.2) / 0.165) * Math.PI * 2), e = smooth(0.25, 0.6, w); f += m * 0.02 * e; k += m * (1 - e) * 0.7; }
     // brows run into the nose in one line
-    const yb = 0.34 + 0.13 * Math.sin(Math.min(1, ax / 0.62) * 1.5) - 0.16 * smooth(0.6, 0.95, ax), br = Math.exp(-(((y - yb) / 0.085) ** 2)) * smooth(0.96, 0.78, ax); f += 0.17 * br;
+    const yb = 0.34 + 0.13 * Math.sin(Math.min(1, ax / 0.62) * 1.5) - 0.16 * smooth(0.6, 0.95, ax), br = Math.exp(-(((y - yb) / 0.085) ** 2)) * smooth(0.96, 0.78, ax); f += 0.11 * br;
     const under = Math.exp(-(((y - yb + 0.12) / 0.05) ** 2)) * smooth(0.85, 0.7, ax) * smooth(0.1, 0.2, ax); k += under * 0.22;
     // eyes, shut
-    const ex = ax - 0.43, ey = y - 0.1; f -= 0.12 * Math.exp(-((ex / 0.38) ** 2) - (ey / 0.26) ** 2); const l2 = (ex / 0.30) ** 2 + (ey / 0.19) ** 2; if (l2 < 1) f += 0.2 * Math.sqrt(1 - l2);
-    const slit = ey + 0.12 - 0.13 * (ex / 0.29) ** 2, sl = Math.exp(-((slit / 0.036) ** 2)) * smooth(0.36, 0.29, Math.abs(ex)); f -= 0.05 * sl; k += sl * 1.5;
+    const ex = ax - 0.43, ey = y - 0.1; f -= 0.07 * Math.exp(-((ex / 0.38) ** 2) - (ey / 0.26) ** 2); const l2 = (ex / 0.30) ** 2 + (ey / 0.19) ** 2; if (l2 < 1) f += 0.14 * Math.sqrt(1 - l2);
     // nose
-    const t = clamp01((0.4 - y) / 0.56), wn = lerp(0.075, 0.165, t * t), nose = smooth(wn * 1.35, wn * 0.55, ax) * smooth(-0.26, -0.14, y) * smooth(0.5, 0.36, y); f = Math.max(f, f * (1 - nose) + nose * lerp(0.13, 0.36, t)); f += 0.10 * G(ax, y, 0.18, -0.09, 0.09, 0.08); k += G(ax, y, 0.09, -0.24, 0.06, 0.035) * 0.8;
+    const t = clamp01((0.4 - y) / 0.56), wn = lerp(0.075, 0.165, t * t), nose = smooth(wn * 1.35, wn * 0.55, ax) * smooth(-0.26, -0.14, y) * smooth(0.5, 0.36, y); f = Math.max(f, f * (1 - nose) + nose * lerp(0.10, 0.27, t)); f += 0.06 * G(ax, y, 0.18, -0.09, 0.09, 0.08);
     // the breath they are holding
-    f += 0.36 * G(ax, y, 0.54, -0.38, 0.33, 0.3); k += G(ax, y, 0.24, -0.36, 0.045, 0.16) * 0.35;
-    // pursed mouth
-    const mq = Math.hypot(x, (y + 0.47) * 1.1); f += 0.2 * Math.exp(-(((mq - 0.12) / 0.09) ** 2)) - 0.10 * Math.exp(-((mq / 0.06) ** 2)); k += Math.exp(-((mq / 0.065) ** 2)) * 1.3;
-    f += 0.1 * G(x, y, 0, -0.9, 0.32, 0.13); k += 0.4 * G(x, y, 0, -0.71, 0.26, 0.03);
+    f += 0.22 * G(ax, y, 0.56, -0.38, 0.34, 0.3);
+    // full lips, shut
+    f += 0.11 * G(x, y, 0, -0.48, 0.2, 0.12); f += 0.07 * G(x, y, 0, -0.9, 0.32, 0.14);
     return [f, Math.min(1, k)];
+}
+/** The lines of the face are strokes of their own, laid on the stone: crisp at any fineness of the carving. [from, to, half width, y(x)] */
+const LINES: [number, number, number, (x: number) => number][] = [...[-1, 1].map((s): [number, number, number, (x: number) => number] => [s * 0.43 - 0.31, s * 0.43 + 0.31, 0.034, (x) => -0.025 + 0.135 * ((x - s * 0.43) / 0.31) ** 2]), [-0.2, 0.2, 0.027, (x) => -0.475 + 0.03 * Math.cos(x * 20) * Math.exp(-((x / 0.12) ** 2))], [-0.11, 0.11, 0.016, (x) => -0.66 - 0.9 * x * x]];
+function strokes(g: Geo, dark: number[], lines: typeof LINES, at: (x: number, y: number) => V3): void {
+  for (const [a, b, half, fy] of lines) { const n = 12; let q = -1; for (let i = 0; i <= n; i++) { const x = lerp(a, b, i / n), y = fy(x), h = half * Math.pow(Math.max(0, 1 - (2 * i / n - 1) ** 2), 0.6) + 0.002; for (const s of [-1, 1]) { const p = at(x, y + s * h), j = g.v(p[0], p[1], p[2], 0, 0, 1, p[0], p[1], p[2]); dark.push(1.12); if (s < 0) { if (q >= 0) { g.tri(q, j, j + 1); g.tri(q, j + 1, q + 1); } q = j; } } } }
 }
 /** a slab with eyes, brow and nose only, from the tip of the nose up; the mouth is somewhere else. w wide, foot at y = 0, faces +Z */
 export function brow(w: number, h: number, d: number, nu = 90, nv = 50): Geo { nu = Math.round(nu * chisel.fine); nv = Math.round(nv * chisel.fine);
   const g = new Geo(), y0 = -0.24, y1 = 1.02, dark: number[] = []; for (let j = 0; j <= nv + 2; j++) for (let i = 0; i <= nu + 2; i++) { const ei = i === 0 || i === nu + 2, ej = j === 0 || j === nv + 2, u = Math.min(1, Math.max(0, (i - 1) / nu)), v = Math.min(1, Math.max(0, (j - 1) / nv)), x = u * 2 - 1, y = lerp(y0, y1, v); const edge = smooth(0, 0.07, Math.min(u, 1 - u)) * smooth(0, 0.06, 1 - v) * smooth(-0.01, 0.03, v), [f, k] = relief(x * 0.93, y); g.v(x * w / 2 + (i === 0 ? -0.02 : i === nu + 2 ? 0.02 : 0), v * h + (j === 0 ? -0.02 : j === nv + 2 ? 0.02 : 0), ei || ej ? -d : (f * 1.15 - 0.1 * x * x) * edge * d * 1.5 - 0.1 * (1 - edge), 0, 0, 1, x * w / 2, v * h, 0); dark.push(k * edge); }
-  const W = nu + 3; for (let j = 0; j < nv + 2; j++) for (let i = 0; i < nu + 2; i++) { const p = j * W + i; g.tri(p, p + 1, p + W + 1); g.tri(p, p + W + 1, p + W); } g.smooth(50).remap('y'); return g.paint((_x, _y, _z, i) => { const m = 1 - 0.62 * dark[i]; return [m, m, m * 0.98]; });
+  const W = nu + 3; for (let j = 0; j < nv + 2; j++) for (let i = 0; i < nu + 2; i++) { const p = j * W + i; g.tri(p, p + 1, p + W + 1); g.tri(p, p + W + 1, p + W); }
+  strokes(g, dark, LINES.slice(0, 2), (x, y) => [x / 0.93 * w / 2, (y - y0) / (y1 - y0) * h, (relief(x, y)[0] * 1.15 - 0.1 * (x / 0.93) ** 2) * d * 1.5 + 0.024 * w / 2]);
+  g.smooth(50).remap('y'); return g.paint((_x, _y, _z, i) => { const m = 1 - 0.62 * dark[i]; return [m, m, m * 0.98]; });
 }
 /** About 2 wide, 2.4 high, chin at y = 0, looking along +Z. Closed lids, a long nose, cheeks full of air. */
 export function face(nu = 84, nv = 62): Geo { nu = Math.round(nu * chisel.fine); nv = Math.round(nv * chisel.fine);
@@ -81,6 +86,7 @@ export function face(nu = 84, nv = 62): Geo { nu = Math.round(nu * chisel.fine);
     z += f * w; x += x * 0.12 * Math.max(0, f) * w; if (dz < 0) z *= 0.75; g.v(x, y + HY, z, 0, 0, 1, x, y, z); dark.push(k * w);
   }
   const W = nu + 1; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const p = j * W + i; if (j) g.tri(p, p + 1, p + W + 1); if (j < nv - 1) g.tri(p, p + W + 1, p + W); }
+  strokes(g, dark, LINES, (x, y) => { const f = relief(x, y)[0]; return [x + x * 0.12 * f, y + HY, HZ * Math.pow(Math.max(0, 1 - Math.abs(x) ** P - Math.abs(y / HY) ** P), 1 / P) + f + 0.022]; });
   g.smooth().remap('y'); return g.paint((_x, y, _z, i) => { const d = 1 - 0.62 * dark[i], m = 1 - 0.16 * smooth(0.7, 0.0, y); return [d * m, d * m * (1 + 0.02 * (1 - m)), d * m * 0.98]; });
 }
 let faceCache: Geo | null = null, cachedAt = 0;

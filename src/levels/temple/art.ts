@@ -63,7 +63,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const built = b.build(); group.add(built.group); built.install(engine); const own = repaint(built.group, (k) => k.name === 'batch:solid', TUFTS, GREEN);
   // the yawning head leans out over the edge of the slab: cut it flush
   for (const o of built.group.children) { const p = (o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh ? ((o as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute) : null, n = p && ((o as THREE.Mesh).geometry.getAttribute('normal') as THREE.BufferAttribute); if (p && n) for (let i = 0; i < p.count; i++) if (p.getX(i) > 29.92 && p.getZ(i) > 6) { p.setX(i, 29.92); n.setXYZ(i, 1, 0, 0); } }
-  const gates = raise(engine, def); group.add(gates.group); lap('stone'); await pause();
+  const gates = raise(engine, def); own.push(...repaint(gates.group, (k) => k.name === 'batch:solid', GREEN)); group.add(gates.group); lap('stone'); await pause();
   const green = jungle(engine, def, land, rng); own.push(...repaint(green, (k) => (k.material as THREE.Material).name === 'land-rock', GREEN)); group.add(green); lap('jungle'); await pause();
 
   // --- water: the lagoon, two streams that jump, and the basin behind the dam
