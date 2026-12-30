@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { DEG, clamp, damp } from '@/core/math';
 import type { ViewCtx } from './types';
 
+/** Level cameras are authored for the overview; play a little closer so the figure in your hands matters. */
+const FRAME = 0.85;
+
 export class CameraRig {
   yaw = 0; pitch = 48; dist = 46; fov = 30;
   /** player adjustable offsets */
@@ -27,9 +30,9 @@ export class CameraRig {
     if (n) { x /= n; z /= n; }
     const b = c.def.bounds, bx = b.type === 'rect' ? b.hx : b.r, bz = b.type === 'rect' ? b.hz : b.r;
     // lean toward the centre so the whole object stays readable
-    const tx = clamp(x * 0.72, -bx * 0.55, bx * 0.55), tz = clamp(z * 0.72, -bz * 0.5, bz * 0.5), ty = c.y(x, z) * 0.6;
+    const tx = clamp(x * 0.82, -bx * 0.62, bx * 0.62), tz = clamp(z * 0.82, -bz * 0.58, bz * 0.58), ty = c.y(x, z) * 0.6;
     const spread = n > 1 ? Math.max(maxX - minX, (maxZ - minZ) * 1.4) : 0;
-    const dist = Math.max(d.dist, spread * 1.5 + 18) * this.zoom;
+    const dist = Math.max(d.dist * FRAME, spread * 1.5 + 18) * this.zoom;
     if (!this.init) { this.target.set(tx, ty, tz); this.dist = dist; this.init = true; }
     const k = 3.2; this.target.set(damp(this.target.x, tx, k, c.dt), damp(this.target.y, ty, k, c.dt), damp(this.target.z, tz, k, c.dt));
     this.dist = damp(this.dist, dist, 3, c.dt); this.yaw = d.yaw + this.yawOff;
