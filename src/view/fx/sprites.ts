@@ -105,7 +105,7 @@ void main(){
     if (a < .004) discard;
     vec3 L = normalize(vL); float s = six(A, B, L); s *= mix(.42, 1.12, B.b) * mix(1., .82 + .36 * fib, .8); s *= 1. + 2.2 * pow(max(-L.z, 0.), 3.) * (1. - B.a);
     vec3 U = normalize(vUp + 1e-4); float au = six(A, B, U), ad = six(A, B, -U);
-    vec3 alb = mix(vC2.rgb, vC.rgb, smoothstep(.05, .7, s)), amb = (uSkyMid * .34 + uSkyTop * .5 * au + uSkyLow * .22 * ad) * mix(.55, 1.05, B.b); amb = mix(vec3(dot(amb, vec3(.3, .5, .2))), amb, .6);
+    vec3 alb = mix(vC2.rgb, vC.rgb, smoothstep(.05, .7, s)), amb = (uSkyMid * .34 + uSkyTop * .5 * au + uSkyLow * .22 * ad) * mix(.55, 1.05, B.b); amb = mix(vec3(dot(amb, vec3(.3, .5, .2))), amb, .48);
     float fl = length(vF); vec3 fc = vFc * (fl > .01 ? six(A, B, vF / fl) : .5) * .55;
     c = alb * (vSun * s * 1.7 + amb * .8 + fc);
     if (vC2.a > 0.) { float hot = smoothstep(.55, 0., k) * smoothstep(.3, .95, n * mix(1.5, .75, B.b) * B.a * 1.25); c += vec3(3.2, .85, .14) * vC2.a * hot; } // still burning inside

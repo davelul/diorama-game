@@ -108,12 +108,12 @@ export function hit(c: Core, src: string, x: number, y: number, z: number, crit:
   switch (src) {
     case 'arrow': case 'bolt': case 'needle':
       if (r && r.chips) c.toss(T.chip, src === 'bolt' ? 2 : 1, x, y, z, 2.2, 3, chip, chip, 0.62 * s); else if (r) c.puff(P.lint, 2 * k, x, y, z, 1.6, 1.2, 0.1, 0.7, col(r.lint), col(r.lint2));
-      if (!few) { c.puff(P.dust, 1, x, y, z, 0.8, 0.6, 0.05, 0.5, col(r?.smoke ?? '#cdbfa6'), null, 0, 0.6); if (src !== 'needle') c.toss(T.sliver, 1, x, y, z, 1.8, 2.6, col('#d8b27c'), col('#a87842'), 0.8); }
+      if (!few) { if (Math.random() < 0.5) c.puff(P.dust, 1, x, y, z, 0.8, 0.6, 0.05, 0.3, col(r?.smoke ?? '#cdbfa6'), null, 0, 0.5); if (src !== 'needle') c.toss(T.sliver, 1, x, y, z, 1.8, 2.6, col('#d8b27c'), col('#a87842'), 0.8); }
       if (src === 'bolt') c.puff(P.finespark, 4 * k, x, y, z, 5, 2.5, 0.05); break;
     case 'fire': if (Math.random() < 0.6 * k) { c.puff(P.ember, 1, x, y + 0.2, z, 0.5, 1.2, 0.2, 0.9); if (Math.random() < 0.4) c.puff(P.wisp, 1, x, y + 0.2, z, 0.2, 0.6, 0.1, 0.9, col('#8a8078'), col('#332e2b')); } break;
     case 'blast': c.puff(P.dust, 1, x, y, z, 1, 1, 0.1, 0.7, c.dust); if (r?.chips) c.toss(T.chip, 1, x, y, z, 2.6, 3.6, chip, chip, 0.7 * s); break;
     case 'frost': c.puff(P.rime, 2 * k, x, y, z, 1.4, 1.4, 0.15, 0.9); if (!few) c.toss(T.ice, 1, x, y, z, 1.6, 2.6, col('#d8efff'), col('#ffffff'), 0.55); break;
-    case 'beam': c.puff(P.finespark, 1.6 * k, x, y, z, 3.4, 2.6, 0.04, 0.9); if (Math.random() < 0.28) c.puff(P.wisp, 1, x, y, z, 0.2, 0.7, 0.05, 0.9); if (Math.random() < 0.35) c.puff(P.flare, 1, x, y, z, 0, 0, 0, 0.55); break;
+    case 'beam': c.puff(P.finespark, 1.6 * k, x, y, z, 3.4, 2.6, 0.04, 0.9); if (Math.random() < 0.16) c.puff(P.wisp, 1, x, y, z, 0.2, 0.7, 0.05, 0.5, col('#a59c94'), col('#3d3834'), 0, 0.7); if (Math.random() < 0.35) c.puff(P.flare, 1, x, y, z, 0, 0, 0, 0.55); break;
     case 'spark': c.puff(P.cold, 5 * k, x, y, z, 5, 3, 0.05); break;
     case 'smoke': if (Math.random() < 0.35 * k) c.puff(P.lavender, 1, x, y, z, 0.4, 0.4, 0.2, 0.5, null, null, 0, 0.6); break;
     case 'melee': c.puff(P.finespark, 4 * k, x, y, z, 4, 2.5, 0.05); if (r?.chips) c.toss(T.chip, 1, x, y, z, 2, 2.6, chip, chip, 0.6 * s); break;
@@ -190,7 +190,7 @@ export function upgrade(c: Core, x: number, z: number, level: number): void {
   if (top) { c.toss(T.brass, 5, x, y + 2, z, 2.6, 6, col(BRASS)); c.later(0.18, () => c.decals.add(D.RING, x, z, 3, col(BRASS), 0.7, { alpha: 0.7, p: 0.7 })); }
 }
 export function sell(c: Core, x: number, z: number, gold: number): void {
-  const y = c.y(x, z); c.wheel(P.skirt, 14, x, z, 0.7, 0.2, 3.2, 0.8, 0, 1.1, c.dust); c.puff(P.dust, 6, x, y + 1, z, 1.2, 1.4, 0.6, 1.3, c.dust); c.toss(T.splinter, 9, x, y + 1.2, z, 3, 4.6, col('#c99a62'), col('#8a5a33')); c.puff(P.sawdust, 20, x, y + 1, z, 2.4, 2.4, 0.6); c.toss(T.coin, Math.min(14, 4 + gold / 12), x, y + 1, z, 2.2, 6.5, col(BRASS));
+  const y = c.y(x, z); c.wheel(P.skirt, 10, x, z, 0.8, 0.15, 3.4, 0.4, 0, 0.75, c.dust); c.puff(P.dust, 2, x, y + 0.6, z, 1.6, 1, 0.5, 0.8, c.dust, null, 0, 0.7); c.toss(T.splinter, 9, x, y + 1.2, z, 3, 4.6, col('#c99a62'), col('#8a5a33')); c.puff(P.sawdust, 20, x, y + 1, z, 2.4, 2.4, 0.6); c.toss(T.coin, Math.min(14, 4 + gold / 12), x, y + 1, z, 2.2, 6.5, col(BRASS));
 }
 export function broke(c: Core, x: number, z: number): void {
   const y = c.y(x, z); c.wheel(P.skirt, 15, x, z, 0.5, 0.2, 4, 0.7, 0, 1.05, c.dust); c.toss(T.splinter, 16, x, y + 0.5, z, 4.4, 5.6, col('#b98652'), col('#7b4a2a'), 1.15); c.toss(T.pin, 8, x, y + 0.6, z, 4, 6, C_BUTTONS); c.puff(P.sawdust, 24, x, y + 0.5, z, 3.4, 3, 0.4); c.decals.add(D.RING, x, z, 2.6, c.dust, 0.5, { alpha: 0.7 });
@@ -236,7 +236,7 @@ export function heroQ(c: Core, h: HeroId, x: number, z: number, dir: number, rea
   const sx = Math.sin(dir), sz = Math.cos(dir), y = c.y(x, z);
   if (h === 'linnea') { c.puff(P.leaf, 9, x, y + 1.6, z, 1.6, 4.6, 0.3, 0.9, col('#8fa852'), col('#4f6a2c')); c.wheel(P.dust, 7, x, z, 0.4, 0.15, 2, 0.4, 0, 0.7, c.dust); for (let i = 0; i < 5; i++) c.sprites.emit(P.finespark, x, y + 1.7, z, sx * rnd(0, 3) + rnd(-0.8, 0.8), rnd(9, 14), sz * rnd(0, 3) + rnd(-0.8, 0.8), 1.2, null, null, i * 0.03, 1.4); }
   else if (h === 'tinn') { const L = reach; c.decals.add(D.LINE, x + sx * L / 2, z + sz * L / 2, 1.5, c.dust, 1.3, { rot: dir, hz: L / 2, alpha: 0.95 }); for (let i = 0; i < c.sprites.count(34); i++) { const t = Math.pow(Math.random(), 0.8), s = Math.random() < 0.5 ? -1 : 1, px = x + sx * L * t, pz = z + sz * L * t, v = rnd(1.6, 4.2) * (1.15 - t * 0.6); c.sprites.emit(P.skirt, px + sz * s * 0.2, c.y(px, pz) + 0.18, pz - sx * s * 0.2, sz * s * v + sx * 2, rnd(0.3, 1.4), -sx * s * v + sz * 2, 0.85, c.dust, null, t * 0.13, 0.85); } c.puff(P.flare, 2, x + sx * 0.9, y + 1.1, z + sz * 0.9, 0, 0, 0, 1.6); for (let i = 0; i < 16; i++) { const v = rnd(5, 15), s = rnd(-2.4, 2.4); c.sprites.emit(P.spark, x + sx, y + 1.1, z + sz, sx * v + sz * s, rnd(-0.5, 3), sz * v - sx * s, 1.1); } c.puff(P.smoke, 4, x + sx * 0.9, y + 1.1, z + sz * 0.9, 1.2, 0.5, 0.1, 0.8, col('#d9d2c6'), col('#8b8378')); c.flash(x + sx, y + 1.3, z + sz, '#ffd08a', 16, 9, 0.18); }
-  else if (h === 'flint') { for (let i = 0; i < 24 * c.sprites.k; i++) { const v = rnd(1, 7), s = rnd(-3, 3); c.sprites.emit(P.spark, x, y + 0.15, z, -sx * v * 0.4 + sz * s, rnd(1.5, 6), -sz * v * 0.4 - sx * s, 1.15); } c.puff(P.sulphur, 7, x, y + 0.5, z, 1.4, 1.2, 0.3, 1.1); c.puff(P.flame, 6, x, y, z, 0.8, 1, 0.3, 1.5); c.flash(x, y + 1, z, '#ffb050', 22, 9, 0.3); }
+  else if (h === 'flint') { for (let i = 0; i < 24 * c.sprites.k; i++) { const v = rnd(1, 7), s = rnd(-3, 3); c.sprites.emit(P.spark, x, y + 0.15, z, -sx * v * 0.4 + sz * s, rnd(1.5, 6), -sz * v * 0.4 - sx * s, 1.15); } c.puff(P.sulphur, 4, x, y + 0.5, z, 1.4, 1.2, 0.3, 0.8); c.puff(P.flame, 9, x, y, z, 0.8, 1, 0.3, 1.5); c.flash(x, y + 1, z, '#ffb050', 22, 9, 0.3); }
   else { c.puff(P.fibre, 12, x, y + 1.3, z, 2.6, 2.6, 0.2, 1.2, col(THREAD)); c.puff(P.glint, 3, x, y + 1.4, z, 1.2, 1, 0.2, 0.9, col('#ffffff')); c.decals.add(D.QUILT, x, z, 3.2, col(THREAD), 0.7, { alpha: 0.7, color2: col('#f2e6d0') }); }
 }
 export function heroR(c: Core, h: HeroId, x: number, z: number, dir: number, r: number): void {

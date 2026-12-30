@@ -15,7 +15,7 @@ function drawSheet(cv: HTMLCanvasElement, map: Map<string, Glyph>): void {
 }
 function getSheet(): NonNullable<typeof sheet> {
   if (sheet) return sheet; const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const map = new Map<string, Glyph>(); drawSheet(cv, map);
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 2; sheet = { tex, map };
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.flipY = false; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 2; sheet = { tex, map };
   document.fonts?.load(`800 ${PX}px "Besley Variable"`, '0Aø').then(() => { map.clear(); drawSheet(cv, map); tex.needsUpdate = true; }).catch(() => { /* fallback face stays */ });
   return sheet;
 }

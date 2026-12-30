@@ -14,7 +14,7 @@ ${FX_PARS}${FX_FRAG}
 void main(){ float x = abs(vU.x), a = vC.a * vK; int kd = int(vS.x + .5); if (a < .003) discard;
   if (kd == 0) { float core = smoothstep(.2, .05, x), halo = pow(1. - x, 3.); gl_FragColor = vec4((vec3(1.) * core * 1.4 + vC.rgb * (halo * .55 + core)) * vS.w * a, 0.); return; }
   if (kd == 1) { float tw = .5 + .5 * sin((vU.y * 34. + vU.x * 2.2)); float nl = sqrt(max(0., 1. - x * x)); vec3 lit = uSunColor * max(uSunDir.y, .15) / PI * (.35 + .65 * nl) + uSkyMid * .6; vec3 c = vC.rgb * lit * mix(.62, 1.15, tw) * mix(.7, 1., nl) + vC.rgb * vS.w; float aa = 1. - smoothstep(.75, 1., x); gl_FragColor = vec4(c * a * aa, a * aa); return; }
-  if (kd == 2) { float f = 1. - x * x; vec3 c = vC.rgb * (uSunColor * .3 + uSkyMid * .6); gl_FragColor = vec4(c * f * a + vC.rgb * vS.w * f * a, a * f * (vS.w > 0. ? .2 : 1.)); return; }
+  if (kd == 2) { float f = 1. - x * x; if (vS.w == 0.) f *= .55 + .75 * texture(tFxN, vec2(vU.y * .05, vU.x * .13 + vC.r * 3.)).r; vec3 c = vC.rgb * (uSunColor * .3 + uSkyMid * .6); gl_FragColor = vec4(c * f * a + vC.rgb * vS.w * f * a, a * f * (vS.w > 0. ? .2 : 1.)); return; }
   float n = texture(tFxN, vec2(vU.y * .12 - uFx * .25, vU.x * .16 + vS.z)).r, n2 = texture(tFxN, vec2(vU.y * .3 - uFx * .6, vU.x * .3 + vS.z)).g; float f = pow(max(0., 1. - x), 1.5) * smoothstep(.25, .75, n + n2 * .35); gl_FragColor = vec4(vC.rgb * vS.w * f * a * softFade(.5), 0.); }`;
 
 export class Ribbons {

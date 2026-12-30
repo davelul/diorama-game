@@ -12,7 +12,8 @@ import { Core } from './fx/core';
 import { D } from './fx/decals';
 import * as R from './fx/recipes';
 import { RB } from './fx/ribbons';
-import { SH } from './fx/shapes';
+import { RS, SH } from './fx/shapes';
+import { Q, mulQ, yawQ } from './fx/solids';
 import type { SpriteDef } from './fx/sprites';
 
 export { vfxSettings } from './fx/common';
@@ -31,7 +32,7 @@ export class Vfx implements ViewSystem {
   pins: { x: number; z: number; t: number; c: THREE.Color }[] = []; banners: { x: number; z: number; t: number; dir: number }[] = [];
   private ctx: ViewCtx | null = null;
   private byId = new Map<number, Enemy>(); private mapTick = -1;
-  private hits = 0; private deaths = 0; private numbers = 0; private pickups = 0; private goldT = 0; private gold = 0; private paths: Path[] | null = null;
+  private hits = 0; private spawns = 0; private deaths = 0; private numbers = 0; private pickups = 0; private goldT = 0; private gold = 0; private paths: Path[] | null = null;
   private acc = 0; private lampFlick = -9; private warned = new Map<number, number>();
   private goldText: ReturnType<Core['texts']['add']> | null = null;
 
@@ -68,8 +69,8 @@ export class Vfx implements ViewSystem {
   private quake(a: number, x: number, z: number): void { const f = this.ctx!.engine.focus, d = Math.hypot(f.x - x, f.z - z); this.addShake(a / (1 + d * 0.045)); }
 
   update(ctx: ViewCtx): void {
-    const c = this.init(ctx), dt = ctx.dt; c.begin(dt); this.shake = Math.max(0, this.shake - dt * 2); this.hits = this.deaths = this.pickups = this.numbers = 0;
-    if (dt > 0) { this.enemyStatus(ctx, c, dt); this.heroes(ctx, c, dt); this.mechs(ctx); }
+    const c = this.init(ctx), dt = ctx.dt; c.begin(dt); this.shake = Math.max(0, this.shake - dt * 2); this.hits = this.deaths = this.pickups = this.numbers = this.spawns = 0;
+    if (dt > 0) { this.enemyStatus(ctx, c, dt); this.heroes(ctx, c, dt); this.mechs(ctx); this.ambient(ctx, c, dt); }
     if (this.goldT > 0) this.goldT -= dt;
     c.end(dt);
   }
@@ -90,7 +91,7 @@ export class Vfx implements ViewSystem {
       if (f & EF.POISONED && chance(2.6)) c.puff(R.P.lavender, 1, x, y + h, z, 0.2, 0.5, 0.3 * s, 0.5, null, null, 0, 0.6);
       if (f & EF.CONFUSED && chance(2.4)) c.puff(R.P.wisp, 1, x, y + h * 2, z, 0.3, 0.5, 0.25 * s, 1, col('#b9c6d6'), col('#5b6a85'));
       if (f & (EF.FROZEN | EF.BRITTLE) && chance(3)) { c.puff(R.P.glint, 1, x, y + h, z, 0.1, 0.1, 0.45 * s, 0.6, col('#dff0ff')); c.puff(R.P.mist, 0.6, x, y + 0.1, z, 0.3, 0.1, 0.3 * s, 0.5); }
-      if (f & EF.STUNNED) for (let i = 0; i < 3; i++) { const an = c.now * 4.2 + i * 2.094 + e.id, r = 0.34 + 0.2 * s; c.light.push(SH.SEQUIN, x + Math.cos(an) * r, y + h * 2 + 0.42 + Math.sin(an * 2) * 0.06, z + Math.sin(an) * r, Math.sin(an * 0.7) * 0.6, 0, Math.cos(an * 0.7) * 0.6, 0.529, 0.17, 0.17, 0.17, col(R.BRASS)); }
+      if (f & EF.STUNNED) for (let i = 0; i < 3; i++) { const an = c.now * 4.2 + i * 2.094 + e.id, r = 0.34 + 0.2 * s; if (Math.random() < 1.2 * dt) c.puff(R.P.glint, 1, x + Math.cos(an) * r, y + h * 2 + 0.45, z + Math.sin(an) * r, 0, 0, 0, 0.7); c.light.push(SH.SEQUIN, x + Math.cos(an) * r, y + h * 2 + 0.42 + Math.sin(an * 2) * 0.06, z + Math.sin(an) * r, Math.sin(an * 0.7) * 0.6, 0, Math.cos(an * 0.7) * 0.6, 0.529, 0.26, 0.26, 0.26, col(R.BRASS)); }
       if (f & EF.ASLEEP && Math.random() < 0.8 * dt) c.texts.add('z', x + rnd(-0.1, 0.2), y + h * 2 + 0.3, z, col('#dfe4f6'), rnd(0.55, 0.8), 1.6, 0.8, 0);
       if (f & EF.HEALING && chance(3.5)) c.puff(R.P.firefly, 1, x, y + h, z, 0.2, 0.6, 0.4 * s, 0.6, col('#c8f090'), col('#6fae4a'));
       if (f & EF.ELITE && chance(2.2)) c.puff(R.P.glint, 1, x, y + h, z, 0.1, 0.3, 0.5 * s, 0.55, col('#ffdf95'));
@@ -128,6 +129,19 @@ export class Vfx implements ViewSystem {
     }
   }
 
+  /** states of the whole diorama: quilt over the Lamp, a Lamp in trouble, wing dust while the Hawkmoth darkens the room */
+  private ambient(ctx: ViewCtx, c: Core, dt: number): void {
+    const s = ctx.state, l = ctx.def.lamp, hp = s.lampHp / Math.max(1, s.lampMaxHp);
+    if (s.lampShield > 0) this.quilt(c, l.x, l.y - 0.2, l.z, 1.35, 7, Math.min(1, s.lampShield / 12) * 0.55 + 0.45, 0.5);
+    for (const h of s.heroes) if (h.shield > 0 && h.state === 'alive') { const x = h.px + (h.x - h.px) * ctx.alpha, z = h.pz + (h.z - h.pz) * ctx.alpha; this.quilt(c, x, c.y(x, z) + 0.85, z, 0.72, 3, 1, 0.3); }
+    if (hp < 0.4 && hp > 0) { const q = (0.4 - hp) * 2.5; if (Math.random() < (1 + 3 * q) * dt) c.puff(R.P.wisp, 1, l.x, l.y + 0.35, l.z, 0.1, 0.9, 0.12, 1.3 + q, col('#8a8078'), col('#2b2725')); if (Math.random() < 0.9 * q * dt) { c.puff(R.P.spark, 6, l.x, l.y + 0.1, l.z, 2, 2.4, 0.1); c.flash(l.x, l.y + 0.3, l.z, '#ffb060', 5, 6, 0.12, 0.6); } }
+    if (s.dim > 0.05) { const b = ctx.def.bounds, R2 = b.type === 'rect' ? b.hx : b.r, n = c.sprites.count(26 * s.dim * dt); for (let i = 0; i < n; i++) { const x = rnd(-1, 1) * R2, z = rnd(-1, 1) * (b.type === 'rect' ? b.hz : b.r); if (c.ground.edge(x, z) > 0) c.sprites.emit(R.P.scale, x, c.y(x, z) + rnd(3, 6), z, 0, -0.4, 0, 1.3, col('#caa860'), col('#4a3644'), 0, 1.7); } }
+  }
+  /** a loose ring of quilt squares, tugging at their stitches */
+  private quilt(c: Core, x: number, y: number, z: number, r: number, n: number, k: number, size: number): void {
+    for (let i = 0; i < n; i++) { const a = c.now * 0.9 + i / n * 6.283, s = size * k, w = 0.2 * Math.sin(c.now * 2.3 + i * 1.9), cx = Math.sin(a), cz = Math.cos(a); yawQ(a + w); const qy = Q.y, qw = Q.w; mulQ(0, qy, 0, qw, Math.sin(0.785 + w * 0.3), 0, 0, Math.cos(0.785 + w * 0.3)); c.rich.push(RS.PATCH, x + cx * r, y + 0.12 * Math.sin(c.now * 1.7 + i * 2.4), z + cz * r, Q.x, Q.y, Q.z, Q.w, s, s, s, R.C_BUTTONS[i % 6], R.C_BUTTONS[(i + 2) % 6]); }
+  }
+
   // ------------------------------------------------------------------ mechanisms and telegraphs
   private mechs(ctx: ViewCtx): void { ctx.state.mechs.forEach((m, i) => { if (m.warnT > 0) { if (!this.warned.has(i)) { this.warned.set(i, 1); this.telegraph(ctx, i, m.warnT); } } else if (m.activeT <= 0 || m.cd > 0) this.warned.delete(i); }); }
   private pathOf(ctx: ViewCtx, i: number): Path { this.paths ??= ctx.def.paths.map((p, k) => new Path(p.pts, p.width, k)); return this.paths[Math.min(i, this.paths.length - 1)]; }
@@ -153,6 +167,7 @@ export class Vfx implements ViewSystem {
         break;
       }
       case 'die': this.deaths++; R.death(c, e.type, e.x, e.y, e.z, e.scale, this.deaths > 6 || S.enemies.length > 160); if (e.type === 'mouse' || e.type === 'spider' || e.type === 'centipede' || e.type === 'hawkmoth') this.quake(0.8, e.x, e.z); else if (e.type === 'stag') this.quake(0.25, e.x, e.z); break;
+      case 'spawn': if (!few && this.spawns++ < 3) c.puff(R.P.dust, 1, e.x, c.y(e.x, e.z) + 0.1, e.z, 0.6, 0.5, 0.15, 0.5, c.dust, null, 0, 0.7); break;
       case 'split': c.puff(R.P.lint, 10, e.x, c.y(e.x, e.z) + 0.5, e.z, 3, 2.4, 0.3, 1.1, col('#cbc3b8'), col('#8a8178')); break;
       case 'shieldbreak': { const y = c.y(e.x, e.z) + 0.6; c.toss(R.T.scrap, 5, e.x, y, e.z, 2.6, 4, col('#b8503a'), undefined, 1.1); c.puff(R.P.fibre, 9, e.x, y, e.z, 2.4, 2.4, 0.2, 1.2, col('#d9694f'), col('#e6cfa4')); c.decals.add(D.RING, e.x, e.z, 1.7, col('#e6cfa4'), 0.4, { alpha: 0.8 }); break; }
       case 'shot': this.shot(e, c); break;
