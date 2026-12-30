@@ -9,7 +9,7 @@ import type { ArtContext } from '../types';
 import { Sheet, label } from './labels';
 import { ATLAS, CASE, CROSSING, PROPS, height, local, pageY } from './land';
 import { paintWings, type MothId } from './moths';
-import { SANS, SERIF, canvas, hand, put, skin, texture } from './print';
+import { SANS, SERIF, canvas, hand, paperMat, put, skin, texture } from './print';
 
 const TAU = Math.PI * 2;
 export interface Moving { update(dt: number, t: number): void }
@@ -55,6 +55,15 @@ export function spectacles(group: THREE.Group, b: Batch): void {
     });
     for (const s of [-1, 1]) { const z = -0.42 - (s > 0 ? 0.24 : 0), y1 = R + 0.38; b.add(tube([[s * 3.12, y1 + 0.02, -0.22], [s * 2.9, y1, z], [s * 0.4, y1 - 0.12, z - 0.04], [-s * 1.9, y1 - 0.22, z - 0.05], [-s * 2.7, y1 - 0.55, z - 0.06], [-s * 3.05, y1 - 1.15, z - 0.08]], (t) => 0.09 + 0.045 * t, { around: 9, seg: 34 }), 'lacquer', { color: M }); } // folded one over the other
   });
+}
+
+/** Number 88 itself. By day it sits on the window frame and pretends to be bark; at night it explains to the pane that there is a moon outside. */
+export function escaped(group: THREE.Group): Moving & { night: number } {
+  const [cv, c] = canvas(500, 350); paintWings(c, 'atropos', 5); const m = paperMat(texture(cv), { cut: true, side: THREE.DoubleSide, rough: 0.9 }), w = 2.5, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, w * 0.33, w, 0, w * 0.33, w, 0, -w * 0.62, 0, 0, -w * 0.62], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  const o = new THREE.Group(), half = [1, -1].map((s) => { const h = new THREE.Mesh(g, m); h.scale.x = s; h.castShadow = true; o.add(h); return h; }); o.name = 'number-88'; const b = new Batch({ seed: 'no88', ground: null }); b.add(ball(0.26, 12, 0.9), 'felt', { at: [0, 0.05, -0.5], scale: [1, 1, 1.5], color: '#4a3648' }); b.add(ball(0.13, 9, 0.6), 'felt', { at: [0, 0.27, -0.55], color: '#ffe6b0' }); for (let k = 0; k < 4; k++) b.add(ball(0.24 - k * 0.035, 10, 0.85), 'felt', { at: [0, 0, 0.05 + k * 0.26], color: k % 2 ? '#4a3648' : '#f0b340' }); const built = b.build(); o.add(built.group); o.rotation.order = 'ZXY'; group.add(o);
+  const self = { night: 0, update(_dt: number, t: number): void {
+    const k = smooth(0.35, 0.8, self.night), x = -9 + 6.2 * Math.sin(t * 0.23) + 1.7 * Math.sin(t * 0.61 + 1), y = 20 + 3.4 * Math.sin(t * 0.31 + 2) + 1.2 * Math.sin(t * 0.9); o.position.set(lerp(-1.2, x, k), lerp(16.4, y, k), lerp(-31.9, -30.6 + 0.5 * Math.sin(t * 0.7), k)); o.rotation.set(Math.PI / 2 - 0.25 * k, 0, 0.35 * Math.sin(t * 0.61 + 0.6) * k + 0.2 * (1 - k)); const f = 0.10 + k * (0.45 + 0.6 * Math.sin(t * 23)); half[0].rotation.z = f; half[1].rotation.z = -f; } };
+  return self;
 }
 
 // ------------------------------------------------------------------ glue

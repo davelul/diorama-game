@@ -16,7 +16,7 @@ import { height } from './land';
 import { cuttingMat } from './mat';
 import { bin, fontsReady } from './print';
 import { Sheet } from './labels';
-import { coffeeTop, flame, glue, pigment, specimens, spectacles, steam, tug } from './pieces';
+import { coffeeTop, escaped, flame, glue, pigment, specimens, spectacles, steam, tug } from './pieces';
 import { props } from './props';
 import { foldingRule, maskingTape, steelRuler, tailorsTape, wedge } from './rules';
 
@@ -26,13 +26,13 @@ export const buildArt: ArtBuilder = async (ctx) => {
   const leaves = new Leaves(), foil = new Foil(); atlas(ctx, group, b, leaves); await breathe(); closedBooks(ctx, group, b, leaves, foil); group.add(leaves.mesh(), foil.mesh());
   const tape = tailorsTape(ctx, group, b); steelRuler(group, b); foldingRule(group, b); wedge(b); maskingTape(group, rng.fork('mask')); await breathe();
   const rig = lamp(ctx, group, b); thirteenth(b); const hi = ctx.quality.name === 'high' || ctx.quality.name === 'ultra', sheet = new Sheet(hi ? 3072 : 2048, hi ? 1.2 : 0.8), places = props(b, sheet, rng.fork('props')); await breathe();
-  const moths = specimens(ctx, group, b, sheet), tubeOf = glue(ctx, group, b), fire = flame(ctx, group, places.flame); spectacles(group, b); pigment(ctx, group, b); gateObjects(b, sheet); steam(ctx, group, places.steam); coffeeTop(group); tug(b); group.add(sheet.mesh('labels')); await breathe();
-  const built = b.build(); group.add(built.group); built.install(engine); const pull = built.nodes.tug, home = pull.position.clone(), moving = [moths, tubeOf, fire]; tubeOf.puddle(0.35, 0);
+  const moths = specimens(ctx, group, b, sheet), tubeOf = glue(ctx, group, b), fire = flame(ctx, group, places.flame), moth = escaped(group); spectacles(group, b); pigment(ctx, group, b); gateObjects(b, sheet); steam(ctx, group, places.steam); coffeeTop(group); tug(b); group.add(sheet.mesh('labels')); await breathe();
+  const built = b.build(); group.add(built.group); built.install(engine); const pull = built.nodes.tug, home = pull.position.clone(), moving = [moths, tubeOf, fire, moth]; tubeOf.puddle(0.35, 0);
   const gates = placed(engine, ctx.def); group.add(gates.group); const mine = [...bin]; bin.clear(); let key = false;
   return {
     group, gates, atmosphere: HOURS, wind: { dir: 200, strength: 0.05, gust: 0.1 },
     update(dt, t, day, night) {
-      engine.backdrop.setFootprint(1, 1, 1, FLOOR, 40, 1); built.update(dt, t, night); view.update(dt, t, day, night); rig.update(t, night); for (const m of moving) m.update(dt, t);
+      engine.backdrop.setFootprint(1, 1, 1, FLOOR, 40, 1); built.update(dt, t, night); view.update(dt, t, day, night); rig.update(t, night); moth.night = night; for (const m of moving) m.update(dt, t);
       const k = U.uSunDir.value.x > 0.1; // the lamp cannot stand in its own light
       if (k !== key) { key = k; rig.asKey(k); }
     },
