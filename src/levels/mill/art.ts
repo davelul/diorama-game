@@ -33,7 +33,7 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
   const K = Q.kvern, near = m.any(m.disc(MILL.x, MILL.z, 4.9, 0.7), m.disc(K.x - 1.6, K.z, 2.3, 0.6), m.box(Q.house.x + 0.6, Q.house.z + 3.4, 3.2, 1.5, 0.1, 0.7), m.box(Q.barn.x + 0.3, Q.barn.z + 3.9, 2.2, 1.0, 0, 0.6));
   const land = buildTerrain(engine, def, { ground, layers: [
     { tex: 'grass', tint: '#d4d8a4' }, { tex: 'dryGrass', tint: '#e8d8a6', mask: m.patches(0.09, 0.5, 0.16) },
-    { tex: 'dirt', color: '#9a7a52', mask: m.any(near, m.times(m.patches(0.2, 0.18, 0.05, 6), 0.7)) },
+    { tex: 'dirt', color: '#9a7a52', bump: 0.6, mask: m.any(near, m.times(m.patches(0.2, 0.18, 0.05, 6), 0.7)) },
     { tex: 'tilled', color: '#a5824e', mask: m.any(wheat, highField, barley, m.box(-27.4, -1.4, 1.7, 1.7, 0, 0.25)) },
     { tex: 'dryGrass', tint: '#ffdf9a', mask: stubble },
     { tex: 'rock', mask: m.onSlope(0.95, 1.3) }, { tex: 'pebbles', color: '#8f8672', scale: 1.5, bump: 0.8, mask: m.shore(-9, 0.16, 0.16) },
@@ -91,7 +91,7 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
     beauty: [
       { pos: [25.5, 8.2, 24.5], look: [2.2, 7.2, -9], fov: 30, day: 0.61, focus: 34, aperture: 0.35 },
       { pos: [5.9, 3.0, 13.2], look: [2.7, 4.3, 3], fov: 34, day: 0.6, focus: 5.5, aperture: 0.55 },
-      { pos: [11.2, 1.75, 4.6], look: [18.2, 2.1, 0.5], fov: 37, day: 0.4, focus: 7.6, aperture: 0.35 },
+      { pos: [11.2, 1.75, 4.6], look: [18.2, 2.1, 0.5], fov: 37, day: 0.31, focus: 7.6, aperture: 0.35 },
     ],
   };
 };

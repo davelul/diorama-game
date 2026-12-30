@@ -4,23 +4,23 @@ import { PRESET, atmo } from '@/render/presets';
 
 export const HOURS: AtmoKey[] = [
   // dew: pale gold from the right, mist lying in the brook
-  atmo(PRESET.morning, 0, { sunAz: 74, sunEl: 21, sunColor: '#ffddb0', sunI: 4.6, skyTop: '#4a86c8', skyMid: '#a9cbe6', skyLow: '#f6e3cb', bounce: '#8a7748', fog: { color: '#f3efe6', density: 0.009, y: 0.3, h: 2.2, rays: 1.3 } as never, exposure: 1.06, clouds: 0.12 }),
+  atmo(PRESET.morning, 0, { sunAz: 74, sunEl: 21, sunColor: '#ffddb0', sunI: 5.4, skyTop: '#4688d2', skyMid: '#a4ccec', skyLow: '#f4e4d0', skyI: 1.25, bounce: '#8a7748', fog: { color: '#f3efe6', density: 0.009, y: 0.3, h: 2.2, rays: 0.8 } as never, exposure: 1.12, clouds: 0.12 }),
   // the dew is gone, laundry weather
-  atmo(PRESET.morning, 0.12, { sunAz: 52, sunEl: 40, sunColor: '#fff0d2', sunI: 4.5, skyTop: '#3a7cc8', skyMid: '#93c0e8', skyLow: '#e9e8dc', bounce: '#8c7a4a', fog: { color: '#e9f0f4', density: 0.005, y: 0.2, h: 5, rays: 1 } as never, exposure: 1.02, clouds: 0.28 }),
+  atmo(PRESET.morning, 0.12, { sunAz: 52, sunEl: 40, sunColor: '#fff0d2', sunI: 5, skyTop: '#3a7cc8', skyMid: '#93c0e8', skyLow: '#e9e8dc', bounce: '#8c7a4a', fog: { color: '#e9f0f4', density: 0.005, y: 0.2, h: 5, rays: 0.8 } as never, exposure: 1.1, clouds: 0.28 }),
   // high noon, cloud shadows wander over the fields
-  atmo(PRESET.noon, 0.24, { sunAz: 12, sunEl: 58, sunI: 4.5, skyTop: '#2f72c6', skyMid: '#86b8e8', bounce: '#90794a', clouds: 0.48, exposure: 1.02 }),
+  atmo(PRESET.noon, 0.24, { sunAz: 12, sunEl: 58, sunI: 5, skyTop: '#2f72c6', skyMid: '#86b8e8', bounce: '#90794a', clouds: 0.48, exposure: 1.1 }),
   // the light starts to lean
   atmo(PRESET.golden, 0.36, { sunAz: -94, sunEl: 41, sunColor: '#ffe2ae', sunI: 5.6, skyTop: '#3672cc', skyMid: '#8ab2ea', skyLow: '#ecdfca', skyI: 1.25, bounce: '#8e7446', fog: { density: 0.003, rays: 0.7 } as never, night: 0, clouds: 0.3, exposure: 1.02, grade: { bloom: 1 } as never }),
   // golden hour: the sun stands behind the mill, so the sails sweep their shadows over the home field and every ear of wheat is lit from within
   atmo(PRESET.golden, 0.46, { sunAz: -164, sunEl: 30, sunColor: '#ffd49c', sunI: 7.6, skyTop: '#3468d0', skyMid: '#7ea4ec', skyLow: '#e6d2c4', skyI: 1.95, bounce: '#8e7c66', fog: { color: '#ffecd8', density: 0.002, y: 0, h: 3.6, g: 0.74, rays: 0.55 } as never, night: 0.06, clouds: 0.1, exposure: 1.12 }),
   // it does not want to end
-  atmo(PRESET.golden, 0.56, { sunAz: -156, sunEl: 22, sunColor: '#ffc088', sunI: 7.8, skyTop: '#3260cc', skyMid: '#7c98ea', skyLow: '#ecc0ac', skyI: 2.0, bounce: '#7e6c6c', fog: { color: '#ffe0cc', density: 0.0024, y: 0, h: 3.6, g: 0.76, rays: 0.6 } as never, night: 0.2, clouds: 0.08, exposure: 1.18 }),
+  atmo(PRESET.golden, 0.56, { sunAz: -156, sunEl: 22, sunColor: '#ffc088', sunI: 7.8, skyTop: '#3260cc', skyMid: '#7c98ea', skyLow: '#ecc0ac', skyI: 2.0, bounce: '#7e6c6c', fog: { color: '#ffe0cc', density: 0.0024, y: 0, h: 3.6, g: 0.76, rays: 0.6 } as never, night: 0.2, clouds: 0.08, exposure: 1.24 }),
   // the last beam, straight through the sails: the picture on the poster
-  atmo(PRESET.golden, 0.62, { sunAz: -146, sunEl: 17, sunColor: '#ffb87a', sunI: 7.6, skyTop: '#3560c4', skyMid: '#8494de', skyLow: '#fbbf9c', skyI: 1.65, bounce: '#7a6462', fog: { color: '#ffdabc', density: 0.0044, y: 0.2, h: 3.4, g: 0.76, rays: 1.5 } as never, night: 0.28, clouds: 0.08, exposure: 1.14 }),
+  atmo(PRESET.golden, 0.62, { sunAz: -133, sunEl: 20, sunColor: '#ffbf80', sunI: 7.8, skyTop: '#3560c4', skyMid: '#8494de', skyLow: '#fbbf9c', skyI: 1.65, bounce: '#7a6462', fog: { color: '#ffdabc', density: 0.0034, y: 0.2, h: 3.6, g: 0.76, rays: 1.0 } as never, night: 0.28, clouds: 0.08, exposure: 1.12, back: { top: '#2c1b12', low: '#6b4428' } }),
   // the lamps win
-  atmo(PRESET.blue, 0.69, { sunAz: -152, sunEl: 13, sunColor: '#f09a92', sunI: 1.7, skyTop: '#2b4ea6', skyMid: '#6f86d4', skyLow: '#d9a3a8', bounce: '#4a4a6e', night: 0.74 }),
+  atmo(PRESET.blue, 0.69, { sunAz: -140, sunEl: 14, sunColor: '#f09a92', sunI: 1.7, skyTop: '#2b4ea6', skyMid: '#6f86d4', skyLow: '#d9a3a8', bounce: '#4a4a6e', night: 0.74 }),
   // harvest moon, big and a little warm, over the spring
   atmo(PRESET.moonlit, 0.78, { sunAz: 126, sunEl: 32, sunColor: '#d9d0dc', sunI: 2.5, skyTop: '#1b3478', skyMid: '#4264b4', skyLow: '#7c8cc4', skyI: 1.55, exposure: 1.32, bounce: '#44486a', fog: { color: '#b6bede', density: 0.011, y: 0.4, h: 3.2, rays: 1.5 } as never }),
   atmo(PRESET.moonlit, 0.92, { sunAz: 106, sunEl: 38, sunColor: '#b6c8fb', sunI: 2.5, skyTop: '#1b3478', skyMid: '#4466b6', skyLow: '#8494ca', skyI: 1.55, exposure: 1.32, bounce: '#444a6c', fog: { color: '#b6bede', density: 0.013, y: 0.4, h: 2.8, rays: 1.4 } as never }),
-  atmo(PRESET.dawn, 1, { sunAz: 84, sunEl: 17, fog: { density: 0.009, h: 2.4 } as never }),
+  atmo(PRESET.dawn, 1, { sunAz: 84, sunEl: 19, sunI: 5, skyI: 1.2, exposure: 1.12, fog: { density: 0.008, h: 2.4, rays: 0.9 } as never }),
 ];

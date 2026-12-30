@@ -39,23 +39,27 @@ function staur(b: Brush): void {
 definePlants({ millStaur: { variants: 4, h: 1.9, shade: [0.75, 0.6], vary: 0.07, sink: 0, lean: 0, build: staur } });
 
 const spot = (x: number, z: number, scale = 1, rot = 0, r = 0.5): Spot => ({ x, y: ground(x, z), z, rot, scale, nx: 0, ny: 1, nz: 0, r });
-/** A gust turns the ears over and shows their pale side: this is what makes the wind visible from the play view. Deepens the wind sheen the kit already has. */
+/** A gust turns the ears over and shows their pale side: this is what makes the wind visible from the play view. Deepens the wind sheen the kit already has, and lets the moon take the colour out. */
 function silver(g: THREE.Object3D, k: number): void {
   const seen = new Set<THREE.Material>(); g.traverse((o) => { const mat = (o as THREE.Mesh).material as THREE.Material | undefined; if (!mat || seen.has(mat)) return; seen.add(mat); const was = mat.onBeforeCompile, key = mat.customProgramCacheKey;
-    mat.onBeforeCompile = function (sh, r) { was.call(mat, sh, r); sh.vertexShader = sh.vertexShader.replace('0.16*(wd.z-0.35)*t', `${k.toFixed(2)}*(wd.z-0.30)*t`); }; mat.customProgramCacheKey = () => key.call(mat) + ':silver' + k; });
+    mat.onBeforeCompile = function (sh, r) { was.call(mat, sh, r); sh.vertexShader = sh.vertexShader.replace('0.16*(wd.z-0.35)*t', `${k.toFixed(2)}*(wd.z-0.30)*t`).replace('vGc = col;', 'col = mix(col, vec3(dot(col, vec3(0.3, 0.6, 0.1)))*vec3(1.10, 1.0, 0.84), 0.34*uNight); vGc = col;'); }; mat.customProgramCacheKey = () => key.call(mat) + ':silver' + k; });
+}
+/** Two of the four stalks in every tuft are enough to throw the field's shadow: the index runs stalk by stalk, so half of it is half the crop. Saves a third of a million triangles. */
+function thinShadow(g: THREE.Object3D): void {
+  g.traverse((o) => { const m = o as THREE.Mesh, n = m.isMesh && m.castShadow ? m.geometry.index?.count ?? 0 : 0; if (!n) return; const half = Math.floor(n / 6) * 3; m.onBeforeShadow = () => m.geometry.setDrawRange(0, half); m.onAfterShadow = () => m.geometry.setDrawRange(0, Infinity); });
 }
 /** Everything that grows. Returns the total triangle count for the log. */
 export function plantFields(engine: Engine, def: LevelDef, rng: Rng, T: Terrain, group: THREE.Group): number {
   let tris = 0; const put = (name: string, s: Spot[], o: Parameters<typeof plant>[3] = {}): void => { const g = plant(engine, name, s, { terrain: T, ...o }); tris += g.userData.tris ?? 0; group.add(g); };
   const notCrop = m.not(crop), dryLand: [number, number] = [0.45, 99];
   // trees: dark spruces far back for depth, birches on the hill, fruit in the yard, a willow with its feet in the brook
-  for (const n of new Set(TREES.map((t) => t[0]))) put(n, TREES.filter((t) => t[0] === n).map(([, x, z, k, r], i) => spot(x, z, k, r, (i * 0.37) % 1)), n === 'spruce' ? { leaf: '#33502f', leaf2: '#5f7a42' } : n === 'apple' ? { flower: '#c8402a' } : {});
-  put('berryBush', scatter({ def, rng, count: 9, radius: 3.2, mask: m.all(notCrop, m.nearEdge(5, 1)), avoid: { road: 1.6, plot: 1.6, edge: 0.9 }, water: dryLand, tall: 1.2 }));
-  put('bush', scatter({ def, rng, count: 14, radius: 2.6, mask: notCrop, avoid: { road: 1.3, plot: 1.3, edge: 0.7 }, water: dryLand, tall: 1.2, cluster: { freq: 0.12, amount: 0.7 } }));
+  for (const n of new Set(TREES.map((t) => t[0]))) put(n, TREES.filter((t) => t[0] === n).map(([, x, z, k, r], i) => spot(x, z, k, r, (i * 0.37) % 1)), n === 'spruce' ? { leaf: '#33502f', leaf2: '#5f7a42', lod: 1, variants: 3 } : n === 'apple' ? { flower: '#c8402a' } : {});
+  put('berryBush', scatter({ def, rng, count: 9, radius: 3.2, mask: m.all(notCrop, m.nearEdge(5, 1)), avoid: { road: 1.6, plot: 1.6, edge: 0.9 }, water: dryLand, tall: 1.2 }), { lod: 2, variants: 2 });
+  put('bush', scatter({ def, rng, count: 14, radius: 2.6, mask: notCrop, avoid: { road: 1.3, plot: 1.3, edge: 0.7 }, water: dryLand, tall: 1.2, cluster: { freq: 0.12, amount: 0.7 } }), { lod: 1, variants: 3 });
   // staur
   put('millStaur', STAURS.map(([x, z], k) => spot(x, z, 0.94 + 0.14 * ((k * 0.37) % 1), k * 1.9, (k * 0.61) % 1)));
   // flowers
-  const fl = (n: string, count: number, mask: Mask, seed: number, o: Parameters<typeof plant>[3] = {}, avoid = {}): void => put(n, scatter({ def, rng, count, radius: 0.5, mask, avoid: { road: 0.12, plot: 0.25, edge: 0.25, ...avoid }, water: [0.35, 99], cluster: { freq: 0.16, amount: 0.86, seed }, scale: [0.85, 1.2] }), { castShadow: false, ...o });
+  const fl = (n: string, count: number, mask: Mask, seed: number, o: Parameters<typeof plant>[3] = {}, avoid = {}): void => put(n, scatter({ def, rng, count, radius: 0.5, mask, avoid: { road: 0.12, plot: 0.25, edge: 0.25, ...avoid }, water: [0.35, 99], cluster: { freq: 0.16, amount: 0.86, seed }, scale: [0.85, 1.2] }), { castShadow: false, lod: n === 'poppy' ? 'auto' : 2, ...o });
   fl('poppy', 330, m.any(m.times(m.all(notCrop, m.any(m.disc(-17.6, 5.6, 2.2, 1), m.disc(-14.2, -9.4, 2.6, 1.2), m.disc(-23.4, -10.8, 2.2, 1), m.disc(-0.6, -4.9, 1.4, 0.8))), 0.95), rim(wheat, 1.0), rim(highField, 1.0), rim(barley, 0.9), m.times(m.disc(Q.scarecrow.x, Q.scarecrow.z, 1.6, 0.5), 0.8), m.times(rim(stubble, 0.8), 0.5)), 1); fl('cornflower', 90, m.any(rim(wheat, 0.8), rim(barley, 0.8)), 2);
   fl('daisy', 80, m.all(notCrop, m.any(m.disc(-22.6, -8.6, 3, 1), m.disc(-20.6, -17.4, 2.6, 1), m.disc(18.6, -20.4, 3.4, 1.5), m.disc(-9.6, -14.6, 2.4, 1), m.disc(26.2, 1.8, 2.4, 1))), 3); fl('buttercup', 60, m.all(notCrop, m.shore(0.4, 1.5, 0.3)), 4);
   // a rank of sunflowers behind the barn and one along the back of the wheat
@@ -63,9 +67,9 @@ export function plantFields(engine: Engine, def: LevelDef, rng: Rng, T: Terrain,
   put('cattail', scatter({ def, rng, count: 26, radius: 0.7, mask: m.shore(-0.25, 0.12, 0.12), avoid: { road: 1.5, plot: 0.8, edge: 0.15 }, water: [-0.35, 0.3], cluster: { freq: 0.2, amount: 0.9, seed: 5 } }));
   put('cabbage', (() => { const o: Spot[] = []; for (let j = 0; j < 3; j++) for (let i = 0; i < 5; i++) o.push(spot(-28.4 + i * 0.62, -2.4 + j * 0.8, 0.9 + 0.2 * ((i * j * 0.37) % 1), i * 2 + j)); return o; })()); put('pumpkin', [spot(-28.3, -0.1, 0.9, 1), spot(-27.3, 0.05, 1.1, 2), spot(-26.4, -0.1, 0.8, 3)]);
   // grass last: it reads the finished ground
-  const dress = (o: Parameters<typeof buildGrass>[2]): void => { const g = buildGrass(engine, def, o); tris += g.tris; group.add(g.group); if (o?.kind === 'wheat' || o?.kind === 'barley') silver(g.group, 0.62); };
-  dress({ kind: 'wheat', mask: wheat, density: 0.78, plot: 0.35, road: 0.32 }); dress({ kind: 'wheat', mask: highField, density: 0.62, plot: 0.4, road: 0.4, seed: 'high' }); dress({ kind: 'barley', mask: barley, density: 0.6, tip: '#cfc184', head: '#efdca4', plot: 0.35, seed: 'b' });
-  dress({ kind: 'stubble', mask: stubble, density: 0.7, plot: 0.2, road: 0.15 }); dress({ kind: 'meadow', mask: notCrop, density: 0.46, height: 0.88, dryness: 0.56, root: '#4a5520', tip: '#a8b04a', dry: '#e2c670' });
+  const dress = (o: Parameters<typeof buildGrass>[2]): void => { const g = buildGrass(engine, def, o); tris += g.tris; group.add(g.group); if (o?.kind === 'wheat' || o?.kind === 'barley') { silver(g.group, 0.62); thinShadow(g.group); } };
+  dress({ kind: 'wheat', mask: wheat, density: 0.66, plot: 0.35, road: 0.32 }); dress({ kind: 'wheat', mask: highField, density: 0.55, plot: 0.4, road: 0.4, seed: 'high' }); dress({ kind: 'barley', mask: barley, density: 0.52, tip: '#cfc184', head: '#efdca4', plot: 0.35, seed: 'b' });
+  dress({ kind: 'stubble', mask: stubble, density: 0.7, plot: 0.2, road: 0.15 }); dress({ kind: 'meadow', mask: notCrop, density: 0.38, height: 0.9, dryness: 0.56, root: '#4a5520', tip: '#a8b04a', dry: '#e2c670' });
   return tris;
 }
 

@@ -55,7 +55,7 @@ export const CART = { x: -15.6, z: 20.6, rot: 0.35 };
 /** name, x, z, scale, yaw, trunk radius */
 export const TREES: [string, number, number, number, number, number][] = [
   ['spruce', -28.2, -23.6, 1.0, 0.3, 0.4], ['spruce', -25.4, -24.6, 1.15, 1.9, 0.4], ['spruce', -21.4, -24.7, 0.92, 4.1, 0.4], ['spruce', -28.4, -19.9, 0.8, 2.2, 0.35], ['spruce', 18.6, -24.6, 0.95, 5.2, 0.4], ['spruce', 21.8, -24.9, 1.12, 0.8, 0.4], ['spruce', 28.4, -24.2, 1.0, 3.2, 0.4], ['spruce', 28.6, -19.6, 0.82, 1.2, 0.35],
-  ['birchClump', -17.8, -23.6, 0.95, 0.4, 0.5], ['birchClump', 15.6, -24.3, 0.85, 2.3, 0.5], ['birch', -27.9, -14.6, 0.85, 3, 0.25], ['birch', 28.2, -13.2, 0.9, 5, 0.25], ['oak', -12.6, -23.0, 0.95, 0.7, 0.45], ['apple', -23.4, 3.3, 0.85, 0.5, 0.25], ['apple', -20.2, 9.0, 0.8, 2.4, 0.25], ['willow', 27.2, 6.6, 0.85, 1.2, 0.4],
+  ['birchClump', -17.8, -23.6, 0.95, 0.4, 0.5], ['birchClump', 15.6, -24.3, 0.85, 2.3, 0.5], ['birch', -27.9, -14.6, 0.85, 3, 0.25], ['birch', 28.2, -13.2, 0.9, 5, 0.25], ['oak', -12.6, -23.0, 0.95, 0.7, 0.45], ['apple', -23.4, 3.3, 0.85, 0.5, 0.25], ['apple', -19.6, 9.9, 0.64, 2.4, 0.22], ['willow', 27.2, 6.6, 0.85, 1.2, 0.4],
 ];
 /** sheaf-poles in the stubble, three ragged rows */
 export const STAURS: P2[] = (() => { const o: P2[] = [], w = (x: number, z: number): number => (noise2(x * 0.35 + 9, z * 0.35) - 0.5) * 0.5; for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) { const x = -20.2 + i * 2.35 + (j % 2) * 1.1 + w(i * 7, j * 5), z = 19.9 + j * 2.35 + w(i * 3, j * 9); if (x < cutX(z) - 1 && Math.hypot(x - CART.x, z - CART.z) > 2.6) o.push([x, z]); } return o; })();
