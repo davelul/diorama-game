@@ -24,12 +24,12 @@ export function laySand(engine: Engine, def: LevelDef, cloths: Cloth[], bazaar: 
       { tex: 'sand', color: '#ebd0a0', bump: 0.16, scale: 1.3 },
       { tex: 'sand', color: '#ebc79c', bump: 0.16, scale: 1.7, mask: m.all(m.patches(0.028, 0.5, 0.10, 3), m.not(stone)) },              // rose drift
       { tex: 'dirt', color: '#f0d9b0', bump: 0.4, mask: bazaar },                                                                     // trodden hard
-      { tex: 'sandstone', color: '#cf9270', bump: 0.8, mask: m.any(stone, m.all(m.onSlope(0.72, 0.95), (x, z) => (Math.hypot(x + 21.2, z + 3.4) < 5 || Math.hypot(x + 3.2, z + 14.7) < 4.6 ? 1 : 0))) },
+      { tex: 'sandstone', color: '#cf9270', bump: 0.8, mask: stone },
       { tex: 'dirt', color: '#b98c5e', bump: 0.8, mask: garden },
       { tex: 'grass', tint: '#efe6a4', mask: m.any(m.all(damp, m.above(0.02, 0.05), m.patches(0.16, 0.44, 0.06, 2)), m.all(garden, m.patches(0.3, 0.45, 0.08, 9))) },
       { tex: 'sand', color: '#f0dcb6', bump: 0.4, mask: (x, z) => smooth(1.10, 1.0, pool(x, z)) },                                         // washed pale under water
     ],
-    road: { tex: 'road', color: '#fbf2e0', rut: 0.7, soft: 0.3, wobble: 0.42, bump: 0.8 }, plot: { tex: 'dirt', color: '#eed5ac' }, macro: { a: '#fff6e2', b: '#faeae0', amount: 0.35 },
+    road: { tex: 'sand', color: '#fbf2e0', rut: 0.7, soft: 0.3, wobble: 0.42, bump: 0.8 }, plot: { tex: 'dirt', color: '#eed5ac' }, macro: { a: '#fff6e2', b: '#faeae0', amount: 0.35 },
   });
   sharpen(T, near);
   const f = T.field, n = f.nx * f.nz, H = THREE.DataUtils.toHalfFloat, d = new Float32Array(n).fill(9), h = new Float32Array(n), R = 2.2, c = 0.125;
@@ -69,7 +69,7 @@ function sharpen(T: Terrain, near: Map<number, [number, number][]>): void {
 
 /** Sand is two colours with a drawn edge between them, a light line on every crest, and here and there a few ripples somebody has put in with a brush. */
 const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
-  key: 'oasis-sand5', uniforms: { tCrest: { value: crest }, uEmber: glow, uSandW: { value: new THREE.Vector2(...WIND) } },
+  key: 'oasis-sand6', uniforms: { tCrest: { value: crest }, uEmber: glow, uSandW: { value: new THREE.Vector2(...WIND) } },
   fragPars: /* glsl */`uniform sampler2D tCrest; uniform float uEmber; uniform vec2 uSandW; float oSand, oCrest; ${STRATA_GLSL}`,
   fragColor: /* glsl */`
     vec2 ou = (vWPos.xz - uRect.xy)/uRect.zw; vec4 cr = texture2D(tCrest, ou), fl = texture2D(tField, ou), sp = texture2D(tSplat0, ou); vec2 px1 = 1.0/uRect.zw; float foot = max(length(dFdx(vWPos)), length(dFdy(vWPos)));
@@ -82,7 +82,7 @@ const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
       // shoulders a tone paler: one step, its edge drawn by the wind
       c = mix(c, vec3(1.07, 1.06, 1.03), smoothstep(0.30 - e1, 0.30 + e1, cr.b + (w1 - 0.5)*0.35));
       // the side that has just fallen is rose, whatever the sun does
-      float fall = smoothstep(-foot*0.7, foot*0.7, cr.a + (w2 - 0.5)*0.35*smoothstep(0.12, 0.6, cr.a)); c = mix(c, vec3(0.87, 0.70, 0.67), fall);
+      float fall = smoothstep(-foot*0.7, foot*0.7, cr.a + (w2 - 0.5)*0.35*smoothstep(0.12, 0.6, cr.a)); c = mix(c, vec3(0.82, 0.62, 0.62), fall);
       // ripples: thin strokes that swell and die out, a dark one with a light one at its back; in a few places only, and all over the open ground where the caravan rests
       float rest = smoothstep(10.5, 5.5, length((vWPos.xz - vec2(21.5, 19.5))*vec2(0.85, 1.0))), ph = q.x*1.25 + w1*8.0 + w2*1.5, id = floor(ph), f0 = fract(ph) - 0.5, f = abs(f0), pw = textureLod(tLandNoise, vec2(q.y*0.035 + id*0.37, 0.13 + id*0.21), 0.0).b, pl = textureLod(tLandNoise, vWPos.xz*0.022 + 0.2, 0.0).r;
       float wd = 0.15*smoothstep(0.47 - 0.05*rest, 0.66 - 0.05*rest, pw)*smoothstep(0.50, 0.60, pl + 0.16*rest)*(1.0 - fall), aa = foot*1.0, far = smoothstep(0.14, 0.07, foot); if (wd > 0.01) c *= mix(vec3(1.0), vec3(0.90, 0.80, 0.77), smoothstep(wd + aa, wd - aa, f)*far)*mix(vec3(1.0), vec3(1.08, 1.07, 1.04), smoothstep(wd*0.8 + aa, wd*0.8 - aa, abs(f0 - wd*1.9))*far);
@@ -94,7 +94,7 @@ const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
     }
     if (sp.a > 0.3) { vec3 st = strata(tLandNoise, vWPos, foot); diffuseColor.rgb = mix(diffuseColor.rgb, st, smoothstep(0.45, 0.55, sp.a)*open); }`,
   // after sunset the ridges have not noticed yet
-  fragEmissive: /* glsl */`if (uEmber*oSand > 0.003) { float hi = smoothstep(0.24, 0.30, texture2D(tCrest, (vWPos.xz - uRect.xy)/uRect.zw).b); totalEmissiveRadiance += diffuseColor.rgb*vec3(1.0, 0.46, 0.26)*uEmber*(0.50*oCrest + 0.17*hi + 0.02); }`,
+  fragEmissive: /* glsl */`if (uEmber*oSand > 0.003) { float hi = smoothstep(0.24, 0.30, texture2D(tCrest, (vWPos.xz - uRect.xy)/uRect.zw).b); totalEmissiveRadiance += diffuseColor.rgb*vec3(1.0, 0.46, 0.26)*uEmber*(0.28*oCrest + 0.17*hi + 0.02); }`,
 });
 
 /** Spindrift: a thin veil of sand leaving every crest and falling down the lee side. One draw call. */

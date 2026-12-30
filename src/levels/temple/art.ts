@@ -25,10 +25,10 @@ import { Flame, Macaws, bubbles, butterflies, fish, rainbow } from './life';
  * Everything that is moss or lawn here goes through the same two pots: warm olive and a cooler, deeper green, side by side with a drawn edge; in the shade both lean to blue-green.
  * It reads the finished paint, so brush strokes stay; stone, sand and leaf litter are not green enough to be touched.
  */
-const GREEN: Patch = { key: 'temple-green', uniforms: { tNoiseT: U.tNoise }, fragPars: 'uniform sampler2D tNoiseT; float tMoss;',
+const GREEN: Patch = { key: 'temple-green2', uniforms: { tNoiseT: U.tNoise }, fragPars: 'uniform sampler2D tNoiseT; float tMoss;',
   fragColor: /* glsl */`float mg = max(diffuseColor.g, 1e-3); tMoss = smoothstep(0.40, 0.60, (diffuseColor.g - diffuseColor.b)/mg)*smoothstep(1.04, 0.94, diffuseColor.r/mg);
-    if (tMoss > 0.01) { float lu = dot(diffuseColor.rgb, vec3(0.25, 0.65, 0.10)), w = textureLod(tNoiseT, vWPos.xz*0.050, 0.0).r*0.6 + textureLod(tNoiseT, vWPos.xz*0.21 + 0.3, 0.0).g*0.4, e = fwidth(w)*0.7 + 0.004;
-      diffuseColor.rgb = mix(diffuseColor.rgb, lu*mix(vec3(0.66, 1.02, 0.42), vec3(1.02, 1.14, 0.36), smoothstep(0.5 - e, 0.5 + e, w)), tMoss*0.92); }`,
+    if (tMoss > 0.01) { float lu = dot(diffuseColor.rgb, vec3(0.25, 0.65, 0.10)), w = textureLod(tNoiseT, vWPos.xz*0.046, 0.0).r*0.8 + textureLod(tNoiseT, vWPos.xz*0.15 + 0.3, 0.0).g*0.2, e = fwidth(w)*0.7 + 0.004;
+      diffuseColor.rgb = mix(diffuseColor.rgb, lu*mix(vec3(0.66, 1.09, 0.44), vec3(0.90, 1.15, 0.38), smoothstep(0.5 - e, 0.5 + e, w)), tMoss*0.92); }`,
   fragLight: 'reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.72, 1.0, 1.18), tMoss);' };
 /** Where moss lies on a block it hangs over the rim in tufts: blades of different length, in bunches, down to a hand's breadth. */
 const TUFTS: Patch = { key: 'temple-tufts', fragColor: /* glsl */`vec3 tn = normalize(vWNrm); if (abs(vKSurf.z - ${topId('moss').toFixed(1)}) < 0.5 && vKSurf.w > 20.0 && abs(tn.y) < 0.62 && vKEdge.x < 0.6) {
@@ -48,7 +48,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   // --- ground: dark leaf mould and moss on land, pale coral sand under the lagoon, warm wet rock where it is steep
   const under: Mask = (x, z, h) => smooth(0.05, -0.35, h) * (basinD(x, z) > -0.6 ? 0.3 : 1);
   const land = buildTerrain(engine, def, { ground: bored, road: null, plot: null, layers: [
-    { tex: 'jungle', tint: '#8fbf86' },
+    { tex: 'grass', tint: '#b4d0a4' },
     { tex: 'moss', tint: '#9cc98a', mask: m.patches(0.05, 0.6, 0.08, 2) },
     { tex: 'rock', tint: '#efe5cb', scale: 1.3, mask: m.any(m.onSlope(0.8, 1.2), (x, z) => smooth(-1.2, 0, basinD(x, z))) },
     { tex: 'coralSand', tint: '#ece8cf', mask: m.any(under, m.shore(-0.5, 0.26, 0.1)) },

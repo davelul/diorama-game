@@ -10,6 +10,8 @@ const TONES = ['#d3c9ab', '#cbc3a5', '#c4bea2', '#cfc5a5', '#c2bda3'];
 export const tone = (R: Rng): string => R.pick(TONES);
 /** Two families of stone, so the eye knows where to walk: the ROAD is pale, dry and swept, a worn lane down the middle, a low kerb both sides. Everything else belongs to the moss. */
 export const LANE = ['#f3ead0', '#efe5c9', '#f5edd6'], FLAG = ['#dcd1b2', '#d7ccac', '#e0d6b8'], KERB = ['#c9bd9a', '#c4b893'];
+/** build sites: cooler and a step deeper than the road, so that the road is read first */
+const SITE = ['#98a38f', '#a0ab96', '#929d8a'];
 const OLD = ['#8b977d', '#949d85', '#828d75', '#99a18a', '#7d8a74'];
 export const old = (R: Rng): string => R.pick(OLD);
 /** half width of the worn lane, and where the kerb begins */
@@ -64,9 +66,11 @@ function daises(b: Batch): void {
   const R = b.rng;
   for (const d of DAISES) b.at([d.x, 0, d.z], 0, () => {
     const oct = d.sides === 8, n = 8, to = Math.atan2(d.to[0] - d.x, d.to[1] - d.z), rad = (a: number, r: number): number => (oct ? (r * Math.cos(Math.PI / 8)) / Math.cos((((a % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4)) - Math.PI / 8) : r); const P = (a: number, r: number): P2 => { const q = rad(a, r); return [Math.sin(a) * q, Math.cos(a) * q]; };
-    const ringOf = (r0: number, r1: number, y: number, dep: number, m: number, off: number, col: () => string, miss: number, moss: number): void => { for (let k = 0; k < m; k++) { if (R.chance(miss)) continue; const a0 = ((k + off) / m) * 6.28318 + 0.012, a1 = ((k + 1 + off) / m) * 6.28318 - 0.012, [mx, mz] = P((a0 + a1) / 2, (r0 + r1) / 2); if (y < d.y - 0.2 && (masonryBut(d, mx + d.x, mz + d.z) > y + 0.12 || ground(mx + d.x, mz + d.z) > y)) continue; const t = R.range(-0.015, 0.015); b.add(slab([P(a0, r1), P(a1, r1), P(a1, r0), P(a0, r0)], [y + t, y - t, y - t, y + t], dep, 0.05), 'limestone', { color: col(), jitter: 0.07, top: moss ? 'moss' : 'none', topAmount: moss }); } };
+    const ringOf = (r0: number, r1: number, y: number, dep: number, m: number, off: number, col: () => string, miss: number, moss: number, some = 1): void => { for (let k = 0; k < m; k++) { if (R.chance(miss)) continue; const a0 = ((k + off) / m) * 6.28318 + 0.012, a1 = ((k + 1 + off) / m) * 6.28318 - 0.012, [mx, mz] = P((a0 + a1) / 2, (r0 + r1) / 2); if (y < d.y - 0.2 && (masonryBut(d, mx + d.x, mz + d.z) > y + 0.12 || ground(mx + d.x, mz + d.z) > y)) continue; const t = R.range(-0.015, 0.015); b.add(slab([P(a0, r1), P(a1, r1), P(a1, r0), P(a0, r0)], [y + t, y - t, y - t, y + t], dep, 0.05), 'limestone', { color: col(), jitter: 0.05, top: moss && (some === 1 || R.chance(some)) ? 'moss' : 'none', topAmount: moss }); } };
     b.add(prism(Array.from({ length: 16 }, (_, k): P2 => P((k / 16) * 6.28318, d.r - 0.06)), 1.9, { bevel: 0 }), 'limestone', { at: [0, d.y - 2.14, 0], color: LIME_DARK });
-    ringOf(1.18, d.r, d.y, 0.4, n, oct ? 0 : 0.35, () => old(R), 0.09, 0.36); ringOf(0.02, 1.16, d.y - 0.02, 0.3, 4, 0.5, () => R.pick(['#a0a994', '#969f8b']), 0, 0.2);
+    ringOf(1.18, d.r, d.y, 0.4, n, oct ? 0 : 0.35, () => R.pick(SITE), 0.06, 0.3, 0.4);
+    // one quiet stone in the middle with a pale ring let into it: this is where a machine goes
+    b.add(prism(Array.from({ length: 16 }, (_, k): P2 => P((k / 16) * 6.28318, 1.15)), 0.3, { bevel: 0.04 }), 'limestone', { at: [0, d.y - 0.32, 0], color: '#a5af9b', jitter: 0.03, top: 'none' }); b.add(ring(0.94, 0.045, 32, 5), 'limestone', { at: [0, d.y - 0.03, 0], color: '#e2dcc0', jitter: 0, top: 'none' });
     ringOf(d.r - 0.04, d.r + LEDGE, d.y - 2 * STEP, 1.2, 9, 0.2, () => drowned(-0.4, R), 0.14, 0);
     // three markers, never on the side you come from
     for (let k = 0; k < 3; k++) { const a = to + Math.PI + (k - 1) * 1.5, [x, z] = P(a, d.r - 0.2); b.at([x, d.y - 0.02, z], a + R.range(-0.1, 0.1), () => marker(b, { h: 0.34, broken: R.chance(0.3) })); }

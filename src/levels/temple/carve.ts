@@ -54,10 +54,10 @@ function relief(x: number, y: number): [number, number] {
     const q = Math.hypot(x, y - 0.42); if (y > 0.46 && q < 0.72) { const m = smooth(0.46, 0.56, y - 0.12 * ax) * smooth(0.72, 0.68, q) * smooth(0.13, 0.17, q), w = 0.5 + 0.5 * Math.cos(((q - 0.2) / 0.165) * Math.PI * 2), e = smooth(0.25, 0.6, w); f += m * 0.02 * e; k += m * (1 - e) * 0.7; }
     // brows run into the nose in one line
     const yb = 0.34 + 0.13 * Math.sin(Math.min(1, ax / 0.62) * 1.5) - 0.16 * smooth(0.6, 0.95, ax), br = Math.exp(-(((y - yb) / 0.085) ** 2)) * smooth(0.96, 0.78, ax); f += 0.17 * br;
-    const under = Math.exp(-(((y - yb + 0.12) / 0.05) ** 2)) * smooth(0.85, 0.7, ax) * smooth(0.1, 0.2, ax); k += under * 0.55;
+    const under = Math.exp(-(((y - yb + 0.12) / 0.05) ** 2)) * smooth(0.85, 0.7, ax) * smooth(0.1, 0.2, ax); k += under * 0.22;
     // eyes, shut
     const ex = ax - 0.43, ey = y - 0.1; f -= 0.12 * Math.exp(-((ex / 0.38) ** 2) - (ey / 0.26) ** 2); const l2 = (ex / 0.30) ** 2 + (ey / 0.19) ** 2; if (l2 < 1) f += 0.2 * Math.sqrt(1 - l2);
-    const slit = ey + 0.09 - 0.07 * (ex / 0.27) ** 2, sl = Math.exp(-((slit / 0.032) ** 2)) * smooth(0.33, 0.27, Math.abs(ex)); f -= 0.05 * sl; k += sl * 1.15;
+    const slit = ey + 0.12 - 0.13 * (ex / 0.29) ** 2, sl = Math.exp(-((slit / 0.036) ** 2)) * smooth(0.36, 0.29, Math.abs(ex)); f -= 0.05 * sl; k += sl * 1.5;
     // nose
     const t = clamp01((0.4 - y) / 0.56), wn = lerp(0.075, 0.165, t * t), nose = smooth(wn * 1.35, wn * 0.55, ax) * smooth(-0.26, -0.14, y) * smooth(0.5, 0.36, y); f = Math.max(f, f * (1 - nose) + nose * lerp(0.13, 0.36, t)); f += 0.10 * G(ax, y, 0.18, -0.09, 0.09, 0.08); k += G(ax, y, 0.09, -0.24, 0.06, 0.035) * 0.8;
     // the breath they are holding
