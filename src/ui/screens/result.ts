@@ -8,7 +8,8 @@ import { icon, playerSign, towerIcon } from '../icons';
 import { thingIcon } from '../icons-things';
 import { pestArt } from '../pests-art';
 import { hasPreview, levelColours, levelEmblem, levelInfo, previewUrl, tint } from '../levels-info';
-import { heroPic } from '../pictures';
+import { heroPic, heroUrl } from '../pictures';
+import { logoUrl } from '../logo';
 import { button, uiBus } from '../widgets';
 import { Screen } from './screen';
 import { today } from '../store';
@@ -63,9 +64,12 @@ export class ResultScreen extends Screen {
     P(lv, [0, 0], [1010, 0], [780, H], [0, H]); P('#0c1330', [0, 0], [975, 0], [745, H], [0, H]); g.fillStyle = lv; for (let y = 0; y < 14; y++) for (let x = 0; x < 40; x++) { const r = 7.5 - y * 0.55; if (r > 0.5) { g.beginPath(); g.arc(x * 24 + (y % 2) * 12, H - y * 13, r, 0, 7); if (x * 24 < 740 + y * 3) g.fill(); } }
     g.textBaseline = 'alphabetic'; const D = (px: number): void => { g.font = `400 ${px}px "Dela Gothic One", "Arial Black", sans-serif`; }, fit = (x: string, px: number, max: number): string[] => { D(px); const out: string[] = []; let l = ''; for (const w of x.split(' ')) { const n = l ? `${l} ${w}` : w; if (g.measureText(n).width > max && l) { out.push(l); l = w; } else l = n; } return [...out, l]; };
     g.fillStyle = lv; D(34); g.fillText(t(def.name), 80, 130); g.fillStyle = '#fffdf6'; let y = 230; for (const l of fit(title, 82, 700)) { D(82); g.fillText(l, 76, y); y += 90; } g.font = '400 28px "Kaisei Tokumin", Georgia, serif'; g.fillStyle = '#c3cdf2'; if (sub) g.fillText(sub, 80, y - 26, 660);
-    if (s.mode === 'campaign' && this.won) for (let i = 0; i < 3; i++) { g.save(); g.translate(80 + i * 158, y + 12); g.scale(3.1, 3.1); const p = new Path2D(STAR); g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = '#fffdf6'; g.stroke(p); g.fillStyle = i < s.stars ? '#ffc93c' : '#26357a'; g.fill(p); g.restore(); }
+    if (s.mode === 'campaign' && this.won) for (let i = 0; i < 3; i++) { g.save(); g.translate(80 + i * 158, y + 12); g.scale(3.1, 3.1); const p = new Path2D(STAR); g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = '#fffdf6'; g.stroke(p); g.fillStyle = i < s.stars ? '#ffc93c' : '#26357a'; g.fill(p); if (i < s.stars) { g.clip(p); g.fillStyle = '#f0a01e'; g.fill(new Path2D('M24 34.200 36.200 40.700 33.600 27.700 43 18.700 29.600 17.100 24 5Z')); } g.restore(); }
+    // who stood at the table, on the seam between the words and the picture
+    const pics = (await Promise.all(s.heroes.filter((q) => q.state !== 'gone').map(async (q) => { const u = heroUrl(q.hero); if (!u) return null; const i = new Image(); i.src = u; try { await i.decode(); } catch { return null; } return { i, c: getComputedStyle(this.root).getPropertyValue(`--p${q.color}`).trim() || '#fff' }; }))).filter((q) => q !== null), R0 = pics.length > 1 ? 74 : 128;
+    pics.forEach(({ i, c: col }, k) => { const cy = (pics.length > 1 ? 330 : 420) + k * 158, cx = 992 - cy * (230 / 900); g.save(); g.beginPath(); g.arc(cx, cy, R0, 0, 7); g.fillStyle = '#fffdf6'; g.fill(); g.beginPath(); g.arc(cx, cy, R0 - 8, 0, 7); g.fillStyle = col; g.fill(); g.clip(); g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.arc(cx, cy, R0 - 18, 0, 7); g.fill(); g.drawImage(i, cx - R0, cy - R0 * 0.98, R0 * 2, R0 * 2); g.restore(); });
     const st: [string, string][] = [[t(R.score), Math.round(s.score).toLocaleString('nb-NO')], [t(R.time), mmss(s.stats.time)], [t(R.kills), String(s.stats.kills)]]; let x = 80; for (const [k, v] of st) { g.fillStyle = '#c3cdf2'; g.font = '700 24px "M PLUS 1 Variable", Arial, sans-serif'; g.fillText(k, x, 700); g.fillStyle = '#ffc93c'; D(48); g.fillText(v, x, 754); x += Math.max(g.measureText(v).width, 120) + 50; }
-    D(40); g.textAlign = 'right'; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#0c1330'; g.strokeText('VITRINE', W - 50, H - 44); g.fillStyle = '#fffdf6'; g.fillText('VITRINE', W - 50, H - 44); return new Promise((r) => c.toBlob((b) => r(b), 'image/png'));
+    const lg = new Image(); lg.src = logoUrl(1056); try { await lg.decode(); g.drawImage(lg, W - 400, H - 128, 360, 100); } catch { /* the picture speaks for itself */ } return new Promise((r) => c.toBlob((b) => r(b), 'image/png'));
   }
   private go(f: () => void): void { this.close(); f(); }
 }

@@ -19,6 +19,8 @@ export const setPainter = (p: Painter | null): void => { painter = p; next(); };
 export const heroPic = (id: HeroId, kind: HeroPic = 'face'): string => get(`hero:${id}:${kind}`, heroIcon(id, 'big'));
 /** `ask` false: the painted one only when it is there already (never sculpt in the middle of a wave) */
 export const pestPic = (id: EnemyId, ask = true): string => (ask || done.has(`pest:${id}`) ? get(`pest:${id}`, pestArt(id)) : pestArt(id));
+/** The painted face for a canvas, or null when there is none (yet). */
+export const heroUrl = (id: HeroId): string | null => done.get(`hero:${id}:face`) ?? null;
 /** Have them ready for later. */
 export const wantHero = (id: HeroId, kind: HeroPic): void => want(`hero:${id}:${kind}`);
 export const wantPest = (id: EnemyId): void => want(`pest:${id}`);
