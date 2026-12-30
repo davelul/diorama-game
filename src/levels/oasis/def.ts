@@ -26,7 +26,7 @@ export const def: LevelDef = {
     { pts: [[30.5, -8], [21, -7.5], [12, -8.5], [LAMP.x, LAMP.z]], width: 4 },                    // over the dunes and the flat roofs
     { pts: [[-30.5, 14], [-18, 12], [-8.5, 3], [-2, -7], [LAMP.x, LAMP.z]], width: 4 },            // over the water, between the palms
   ],
-  plots, lamp: LAMP, spawn: { x: 1.6, z: 7.4 },
+  plots, lamp: LAMP, spawn: { x: 0.9, z: 4.7 },
   mechs: [{
     id: 'sandstorm', name: { en: 'Sandstorm', no: 'Sandstorm' },
     desc: { en: 'Comes in over the dunes when it feels like it. Everyone gets sand in the joints. Pests have more joints.', no: 'Kommer inn over sanddynene når den selv vil. Alle får sand i leddene. Skadedyr har flere ledd.' },
