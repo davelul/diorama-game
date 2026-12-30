@@ -48,7 +48,12 @@ export class Geese {
     const m = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), { key: 'geese', vertexPars: 'attribute float aW, aPh;', vertexPos: 'float fl = sin(uTime*5.2 - aPh - aW*1.1); transformed.y += aW*aW*0.55*fl + aW*0.12*fl; transformed.x *= 1.0 - 0.12*abs(fl)*aW;' }); m.name = 'geese'; this.mesh = new THREE.InstancedMesh(g, m, this.n); this.mesh.frustumCulled = false; this.mesh.castShadow = false; this.mesh.userData.noFit = true; this.mesh.name = 'geese';
   }
   update(t: number, night: number): void {
-    const L = this.lane; for (let i = 0; i < this.n; i++) { const f = ((((t * 2.1 - i * 1.45) / this.len) % 1) + 1) % 1 * 256, k = Math.floor(f), a = L[k % 256], b = L[(k + 1) % 256], c = L[(k + 9) % 256], u = f - k, e = L[(k + 255) % 256], g = L[(k + 2) % 256], yaw = Math.atan2(lerp(b.x - e.x, g.x - a.x, u), lerp(b.z - e.z, g.z - a.z, u)), turn = Math.atan2(c.x - b.x, c.z - b.z) - yaw; this.E.set(0, yaw, -Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.9); this.mesh.setMatrixAt(i, this.M.compose(this.V.set(lerp(a.x, b.x, u), 0.2 + 0.16 * Math.sin(t * 0.9 - i * 0.7) + 0.1 * Math.sin(t * 0.31), lerp(a.z, b.z, u)), this.Q.setFromEuler(this.E), this.S)); } this.mesh.instanceMatrix.needsUpdate = true; this.mesh.visible = night < 0.75;
+    // a cubic B-spline through the table: position, heading and bank all without a kink
+    const L = this.lane; for (let i = 0; i < this.n; i++) {
+      const f = ((((t * 2.1 - i * 1.45) / this.len) % 1) + 1) % 1 * 256, k = Math.floor(f), u = f - k, a = L[(k + 255) % 256], b = L[k % 256], c = L[(k + 1) % 256], d = L[(k + 2) % 256], v = 1 - u, w0 = v * v * v / 6, w1 = (3 * u * u * u - 6 * u * u + 4) / 6, w3 = u * u * u / 6, w2 = 1 - w0 - w1 - w3;
+      const d0 = -v * v / 2, d1 = (3 * u * u - 4 * u) / 2, d3 = u * u / 2, d2 = -d0 - d1 - d3, tx = a.x * d0 + b.x * d1 + c.x * d2 + d.x * d3, tz = a.z * d0 + b.z * d1 + c.z * d2 + d.z * d3, ax = a.x * v + b.x * (3 * u - 2) + c.x * (1 - 3 * u) + d.x * u, az = a.z * v + b.z * (3 * u - 2) + c.z * (1 - 3 * u) + d.z * u, bend = (ax * tz - az * tx) / Math.max(1e-9, tx * tx + tz * tz);
+      this.E.set(0, Math.atan2(tx, tz), Math.max(-0.7, Math.min(0.7, -bend * 8))); this.mesh.setMatrixAt(i, this.M.compose(this.V.set(a.x * w0 + b.x * w1 + c.x * w2 + d.x * w3, 0.2 + 0.16 * Math.sin(t * 0.9 - i * 0.7) + 0.1 * Math.sin(t * 0.31), a.z * w0 + b.z * w1 + c.z * w2 + d.z * w3), this.Q.setFromEuler(this.E), this.S));
+    } this.mesh.instanceMatrix.needsUpdate = true; this.mesh.visible = night < 0.75;
   }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }

@@ -59,7 +59,7 @@ export class CloudSea {
   private clock = 0; private atlas: THREE.DataTexture; private mat: THREE.ShaderMaterial;
   /** wells: [x, z, r], places that stay open so that one can look down */
   constructor(engine: Engine, wells: readonly (readonly [number, number, number])[]) {
-    const q = engine.quality.name, low = q === 'low', D = domes(); this.atlas = D.atlas; const geo = q === 'high' || q === 'ultra' ? D.geo(34, 13) : low ? D.geo(18, 7) : D.geo(26, 10);
+    const q = engine.quality.name, low = q === 'low', D = domes(); this.atlas = D.atlas; const geo = q === 'high' || q === 'ultra' ? D.geo(30, 11) : low ? D.geo(18, 7) : D.geo(24, 9);
     for (let i = 0; i < N_GLOW; i++) this.glows.push({ x: 0, y: -90, z: 0, r: 1, color: new THREE.Color(), k: 0 });
     // ---- where they lie. Big ones first, smaller ones into the gaps, crumbs along the shores
     const R = new Rng('cloudsea'), I: number[][] = []; const add = (x: number, y: number, z: number, r: number, flat: number, move: number): void => { I.push([x, y, z, r, R.next() * 6.283, flat, R.next(), move, R.int(0, KINDS - 1)]); };
