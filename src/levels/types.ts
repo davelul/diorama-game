@@ -20,7 +20,7 @@ export interface MechDef {
   cd: number; warn: number /* telegraph seconds */; dur: number /* active seconds */;
   /** Areas affected while active; several shapes allowed. */
   shapes: MechShape[];
-  effect: { dps?: number; burst?: number; stun?: number; slow?: number /* 0..1 speed multiplier */; push?: number /* units/s back along the path */; heroes?: boolean /* also hurts heroes, at 25 % */; buffRate?: number /* hero+tower attack speed multiplier */ ; air?: boolean /* default true */ };
+  effect: { dps?: number; burst?: number; stun?: number; slow?: number /* 0..1 speed multiplier */; push?: number /* units/s back along the path */; buffRate?: number /* hero+tower attack speed multiplier */ ; air?: boolean /* default true */ };
 }
 /** Flavour for the wave composer; the sim generates waves from this unless `waves` is given. */
 export interface Roster {

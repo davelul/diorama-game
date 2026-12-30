@@ -4,10 +4,12 @@ import { CHARM_IDS, CHARMS, charmFits } from '@/content/charms';
 import { emptyProfile, migrateProfile, starsLeft, totalStars } from '@/content/progress';
 import { earlyBonus, RULES } from '@/content/rules';
 import { charmPartners, charmSummary, PARTNER_IDS } from '@/content/summary';
-import { towerStats } from '@/content/towers';
+import { describeTower, TOWERS, towerStats } from '@/content/towers';
+import { nth } from '@/content/text';
+import * as content from '@/content';
 import { canBuyPerk, mendPerks, PERK_IDS, PERKS, perksCost, returnPerk } from '@/content/workbench';
 import { heroMods } from '@/sim/mods';
-import type { HeroId, TowerId } from '@/sim/types';
+import type { Branch, HeroId, TowerId } from '@/sim/types';
 import type { Mob } from '@/sim/world';
 import { flat, Rig } from './sim-util';
 
@@ -120,4 +122,16 @@ it('a drum corps and a music box say what they do for bows', () => { expect(towe
 describe('in plain numbers', () => {
   it('says what charms add up to, and what one more would change', () => { expect(charmSummary('linnea', [])).toEqual([]); const r = charmSummary('linnea', ['waxstring', 'waxstring'], ['yew1'], 'brasstip'); const rate = r.find((q) => q.key === 'rate')!, dmg = r.find((q) => q.key === 'dmg')!; expect(rate.value.en).toBe(`+${Math.round(CHARMS.waxstring.v.rate * 200)} %`); expect(rate.next).toBeUndefined(); expect(dmg.better).toBe(1); expect(dmg.next!.no).toContain('%'); });
   it('partners exist, and nobody is praised for a pair that cannot be had', () => { for (const [a, b] of PARTNER_IDS) { expect(CHARMS[a], a).toBeTruthy(); expect(CHARMS[b], b).toBeTruthy(); expect(CHARMS[a].not?.includes(b) ?? false).toBe(false); const h = CHARMS[a].heroes, k = CHARMS[b].heroes; if (h && k) expect(h).toEqual(k); } expect(charmPartners('snowbead', ['sharpeye', 'thrift'])[0].with).toBe('sharpeye'); });
+});
+describe('every word on every card, in both languages', () => {
+  const walk = (o: unknown, at: string, out: [string, string, 'en' | 'no'][], seen = new Set<unknown>()): void => { if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o); const q = o as Record<string, unknown>; if (typeof q.en === 'string' && typeof q.no === 'string') { out.push([at, q.en, 'en'], [at, q.no, 'no']); return; } for (const k in q) walk(q[k], `${at}.${k}`, out, seen); };
+  const all: [string, string, 'en' | 'no'][] = []; walk(content, 'content', all); for (const t of Object.keys(TOWERS) as TowerId[]) for (const [lv, b] of [[1, ''], [2, ''], [3, ''], [4, 'a'], [4, 'b']] as [number, Branch][]) walk(describeTower(t, lv, b), `${t}${lv}${b}`, all);
+  const heroes: HeroId[] = ['linnea', 'tinn', 'flint', 'naal']; for (const h of heroes) for (const c of CHARM_IDS) walk(charmSummary(h, [c], [], c), `sum.${h}.${c}`, all);
+  it('ordinals and plurals', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 103].map((n) => nth(n).en)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '103rd']); expect(nth(3).no).toBe('3.'); expect(all.length).toBeGreaterThan(600);
+    const ordinals = (t: string): boolean => [...t.matchAll(/(\d+)(st|nd|rd|th)\b/g)].every((m) => m[0] === nth(Number(m[1])).en);
+    const one = { en: /(^|[^\d.,])1 (steps|seconds|coins|pests|waves|arrows|stars|times|points|shots|guards|beams|soldiers)\b/, no: /(^|[^\d.,])1 (sekunder|mynter|bølger|piler|stjerner|ganger|vakter|stråler|soldater|amuletter)(?![a-zæøå])/ };
+    expect(all.filter(([, t, g]) => /[{}]|undefined|NaN| {2}/.test(t) || !ordinals(t) || one[g].test(t))).toEqual([]);
+  });
+  it('numbers have a decimal comma in Norwegian and a point in English', () => { expect(all.filter(([, s, g]) => (g === 'no' ? /\d\.\d/.test(s) : /\d,\d(?!\d\d)/.test(s)))).toEqual([]); });
 });
