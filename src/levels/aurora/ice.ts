@@ -11,7 +11,7 @@ import { Rng } from '@/core/rng';
 import { clamp01, damp, noise2, smooth } from '@/core/math';
 import { outlineSdf } from '@/kit/terrain';
 import { AURORA_GLSL, AURORA_UNIFORMS } from './aurora';
-import { BOUNDS, CRACK, ICE_BOTTOM, WATER_Y, bayD, crackD, driftAt, glacierD, landD, surface } from './land';
+import { BOUNDS, CRACK, ICE_BOTTOM, WATER_Y, bayD, crackD, driftAt, glacierD, hullD, landD, ridgeD, surface } from './land';
 import { Cutter, skirt } from './snowfield';
 
 export const uTex = { tIce: { value: null as THREE.Texture | null }, tTracks: { value: null as THREE.Texture | null } };
@@ -24,15 +24,15 @@ uniform sampler2D tIce;
 const vec3 ICE_K = vec3(1.55, .40, .17);
 float iceSheet(float d, float w){ return smoothstep(w, w*.15, d); }
 /** p on the surface, rd refracted direction, len how far to look, side 0 = from above, 1 = through a cut face; dp = footprint */
-vec4 iceInside(vec3 p, vec3 rd, float len, float side, float dp){
-  float dt = len/float(ICE_STEPS), white = 0.; vec3 S = vec3(0.), T = vec3(1.); float lod = max(log2(dp*.105*1024.), 0.);
+vec4 iceInside(vec3 p, vec3 rd, float len, float side, float dp, float press){
+  float dt = len/float(ICE_STEPS), white = 0.; vec3 S = vec3(0.), T = vec3(1.); float lod = max(log2(dp*.052*1024.), 0.);
   for (int k = 0; k < ICE_STEPS; k++){
     float t = (float(k) + .35)*dt; vec3 q = p + rd*t; float dep = -q.y;
-    vec4 a = textureLod(tIce, (q.xz + vec2(.42, -.30)*q.y)*.105, lod); vec4 b = textureLod(tIce, (q.zx*vec2(1., -1.) + vec2(-.16, .22)*q.y)*.31 + .37, lod + 1.5);
-    float cut = smoothstep(1.55, .5, dep*(.55 + 1.1*a.a)); float s1 = iceSheet(a.r, .11 + .10*b.a)*cut*(.35 + .65*b.g + .35*a.a), s2 = b.g*.16*smoothstep(.9, .2, dep);
-    float lay = abs(fract(q.y*2.35 + a.a*.35) - .5)*2.; float bub = smoothstep(.18 + .62*lay, .30 + .66*lay, b.b)*smoothstep(.04, .16, dep)*.72;
+    vec4 a = textureLod(tIce, (q.xz + vec2(.55, -.38)*q.y)*.052, lod); vec4 b = textureLod(tIce, (q.zx*vec2(1., -1.) + vec2(-.16, .22)*q.y)*mix(.24, .42, side) + .37, max(lod + 1.6, side*2.));
+    float cut = smoothstep(1.55, .5, dep*(.55 + 1.1*a.a)); float w0 = .034 + .030*b.a, w1 = max(w0, length(rd.xz + vec2(.55, -.38)*rd.y)*dt*.52); float s1 = iceSheet(a.r, w1)*(.25 + .75*w0/w1)*cut*(.34 + .60*a.a*b.a + .30*press), s2 = min(b.g, 1.)*smoothstep(.42, .05, dep)*(.02 + .55*press);
+    float lay = abs(fract(q.y*mix(2.35, 5.5, side) + a.a*.35) - .5)*2.; float some = textureLod(tNoiseA, q.xz*.031 + .7, 0.).r; float bub = smoothstep(.18 + .62*lay, .30 + .66*lay, b.b)*smoothstep(.04, .16, dep)*smoothstep(.54, .66, some)*.62;
     float w = clamp(s1*.62 + s2 + bub, 0., 1.)*min(dt*5.5, 1.); vec3 A = exp(-ICE_K*(t*mix(1., .62, side) + dep*.22));
-    S += T*A*w*vec3(.86, .95, 1.); S += T*A*vec3(.020, .085, .125)*dt*(.5 + a.a); T *= 1. - w*.78; white += w; }
+    S += T*A*w*vec3(.86, .95, 1.); S += T*A*vec3(.012, .060, .092)*dt*mix(.12 + .75*a.a*a.a, .5 + a.a, side); T *= 1. - w*.78; white += w; }
   vec3 deep = mix(vec3(.0035, .020, .040), vec3(.006, .062, .118), side); S += T*exp(-ICE_K*len*.55)*deep*1.4 + T*deep*.6; return vec4(S, white); }
 `;
 /** grains that flash when sun, crystal and eye line up */
@@ -41,7 +41,7 @@ vec3 spk3(vec2 p){ vec3 q = fract(vec3(p.xyx)*vec3(.1031, .1030, .0973)); q += d
 float sparkle(vec2 xz, vec3 v, vec3 l, float fw){ float s = exp2(ceil(log2(max(fw*1.25, .011)))), g = 0.; for (int o = 0; o < 2; o++){ vec2 c = floor(xz/s + float(o)*17.3), f = fract(xz/s + float(o)*17.3) - .5; vec3 h = spk3(c); vec3 n = normalize(vec3(h.x - .5, .55, h.y - .5)); float a = max(dot(n, normalize(v + l)), 0.); g += smoothstep(.988, .9995, a)*smoothstep(.5, .15, length(f - (h.zx - .5)*.4))*(.4 + h.z); s *= 2.; } return g; }
 `;
 
-/** the snow-and-ice material. Needs attribute aSurf = (ice 0..1, slope rock 0..1, distance to a floe's edge, 0) */
+/** the snow-and-ice material. Needs attribute aSurf = (ice 0..1, slope rock 0..1, distance to a floe's edge, pressure 0..1) */
 function surfacePatch(low: boolean, floes?: { uT: THREE.IUniform; uQ: THREE.IUniform; n: number }): Patch {
   return {
     key: `aurSurf:${low ? 1 : 0}:${floes ? floes.n : 0}`, defines: { ICE_STEPS: low ? 5 : 11 },
@@ -53,26 +53,26 @@ function surfacePatch(low: boolean, floes?: { uT: THREE.IUniform; uQ: THREE.IUni
       vec2 xz = vRest.xz; vec4 tr = texture2D(tTracks, xz/vec2(60., 52.) + .5); vec2 sl = (tr.rg - .5)*2.5; vec3 V = normalize(cameraPosition - vWPos); float fw = length(fwidth(xz)) + 1e-4;
       vec4 n1 = texture2D(tNoiseA, xz*.043), n2 = texture2D(tNoiseA, xz*.21 + .3), n3 = texture2D(tNoiseA, vec2(xz.x*.93 + xz.y*.37, (-xz.x*.37 + xz.y*.93)*3.2)*.16);
       // wind-combed crust: long low ripples across the wind, plus grain
-      vec2 e = vec2(.012, 0.); vec2 wd = vec2(.93, .37); vec2 rp = vec2(dot(xz, wd), dot(xz, vec2(-.37, .93))); float r0 = texture2D(tNoiseA, rp*vec2(.13, .36)).g; float rx = texture2D(tNoiseA, (rp + vec2(.10, 0.))*vec2(.13, .36)).g, rz = texture2D(tNoiseA, (rp + vec2(0., .10))*vec2(.13, .36)).g; vec2 gr = vec2(rx - r0, rz - r0)*1.15; vec2 cr = vec2(gr.x*wd.x - gr.y*wd.y, gr.x*wd.y + gr.y*wd.x);
+      vec2 e = vec2(.012, 0.); vec2 wd = vec2(.93, .37); vec2 rp = vec2(dot(xz, wd), dot(xz, vec2(-.37, .93))); vec2 rf = vec2(.045, .17); float r0 = texture2D(tNoiseA, rp*rf).r; float rx = texture2D(tNoiseA, (rp + vec2(.22, 0.))*rf).r, rz = texture2D(tNoiseA, (rp + vec2(0., .22))*rf).r; vec2 gr = vec2(rx - r0, rz - r0)*2.6*mix(.25, 1., smoothstep(.42, .62, n1.a)); vec2 cr = vec2(gr.x*wd.x - gr.y*wd.y, gr.x*wd.y + gr.y*wd.x);
       gPack = tr.b; float ice = vSurf.x + (n3.g - .5)*.34 + (n1.r - .5)*.30; ice = smoothstep(.40, .56, ice); ice *= 1. - smoothstep(.12, .5, tr.b + (n2.g - .5)*.25); gRock = smoothstep(.45, .6, vSurf.y + (n2.r - .5)*.6 + (n3.g - .5)*.3);
       // snow
-      vec3 snow = mix(vec3(.80, .86, .93), vec3(.88, .91, .95), n2.r); snow = mix(snow, vec3(.60, .68, .80)*(.96 + .08*n2.g), gPack*.72); snow *= mix(vec3(1.), vec3(.50, .68, .95), tr.a*.75);
+      vec3 snow = mix(vec3(.80, .86, .93), vec3(.88, .91, .95), n2.r); snow = mix(snow, vec3(.525, .505, .510)*(.97 + .06*n2.g), smoothstep(.25, .85, gPack)*.88); snow *= mix(vec3(1.), vec3(.50, .66, .98), smoothstep(.02, .30, gPack)*smoothstep(.92, .45, gPack)*.62); snow *= mix(vec3(1.), vec3(.50, .68, .95), tr.a*.75*(1. - ice));
       float thin = smoothstep(.95, .25, ice + (n2.g - .5)*.5); snow = mix(snow, vec3(.42, .60, .74), gPack*vSurf.x*.12*smoothstep(.45, .8, n1.b));
       vec3 col = snow; gI = ice;
-      if (ice > .003){ vec3 gn = normalize(vec3((n1.g - .5)*.05, 1., (n2.g - .5)*.05)); vec3 rd = refract(-V, gn, 1./1.31); vec4 in_ = iceInside(vec3(vRest.x, 0., vRest.z), rd, 1.75/max(-rd.y, .4), 0., fw); vec4 sc = texture2D(tIce, xz*.105); vec4 s2 = texture2D(tIce, xz*.47 + .2);
-        vec3 ic = in_.rgb; float frost = s2.g*.22 + smoothstep(.05, .0, sc.r)*.30 + smoothstep(.45, .95, n3.g*.7 + n2.g*.45)*.10; ic = mix(ic, vec3(.62, .74, .84), frost); col = mix(snow, ic, ice); }
+      if (ice > .003){ float press = clamp(vSurf.w, 0., 1.)*smoothstep(.38, .62, n1.a*.6 + n2.r*.4); vec3 gn = normalize(vec3((n1.g - .5)*.05, 1., (n2.g - .5)*.05)); vec3 rd = refract(-V, gn, 1./1.31); vec4 in_ = iceInside(vec3(vRest.x, 0., vRest.z), rd, 1.75/max(-rd.y, .4), 0., fw, press); vec4 sc = texture2D(tIce, xz*.052); vec4 s2 = texture2D(tIce, xz*.33 + .2);
+        vec3 ic = in_.rgb; float frost = min(s2.g, 1.)*.26*press + smoothstep(.020, .0, sc.r)*.30 + smoothstep(.55, 1., n3.g*.7 + n2.g*.45)*.10; ic = mix(ic, vec3(.62, .74, .84), frost); col = mix(snow, ic, ice); }
       // rock where the snow cannot hold on
       vec3 rk = mix(vec3(.050, .056, .070), vec3(.13, .135, .15), texture2D(tNoiseA, vRest.xy*vec2(.13, .5) + vRest.zz*.17).g); rk = mix(rk, vec3(.20, .19, .17), smoothstep(.6, .9, n2.a)*.25); col = mix(col, rk, gRock);
       ${floes ? /* glsl */`float sd = vSurf.z + (n2.g - .5)*.06; float open = uFloe.x; float seam = smoothstep(.11, .02, sd); vec3 sc3 = mix(vec3(.10, .27, .38), vec3(.55, .70, .80), open); col = mix(col, sc3, seam*mix(.62, .9, open)*(1. - gRock)); sl += normalize(vec2(n1.r - .5, n1.g - .5) + 1e-3)*seam*.2; gPack = mix(gPack, .5, open*.4);` : ''}
       gRough = mix(mix(.86, .62, gPack), mix(.075, .30, smoothstep(.35, .85, n2.g*.6 + n3.g*.5)), ice); gRough = mix(gRough, .8, gRock); gAlb = col; diffuseColor.rgb = col;
-      vec2 grain = (texture2D(tNoiseA, xz*1.9).rg - .5)*.34*smoothstep(.05, .012, fw); vec2 sn = cr*(1. - gPack*.7) + sl + grain; vec2 ic2 = (texture2D(tNoiseA, xz*.085).rg - .5)*.055 + sl*.4 + (texture2D(tNoiseA, xz*.6).rg - .5)*.03; gN2 = vec3(mix(sn, ic2, ice), 0.);
+      vec2 grain = (texture2D(tNoiseA, xz*1.9).rg - .5)*.22*smoothstep(.04, .010, fw); vec2 sn = cr*(1. - gPack*.8)*smoothstep(.55, .95, vWNrm.y) + sl + grain*(1. - gPack*.5); vec2 ic2 = (texture2D(tNoiseA, xz*.085).rg - .5)*.055 + sl*.05 + (texture2D(tNoiseA, xz*.6).rg - .5)*.03; gN2 = vec3(mix(sn, ic2, ice), 0.);
       gN2.xy = mix(gN2.xy, (texture2D(tNoiseA, vRest.xz*.3 + vRest.y*.2).rg - .5)*1.6, gRock);
       gSpark = sparkle(xz, V, uSunDir, fw)*(1. - ice)*(1. - gRock)*(1. - gPack*.6);`,
     fragRough: 'roughnessFactor = gRough;',
     fragNormal: /* glsl */`vec3 wn = normalize(normalize(vWNrm) - vec3(gN2.x, 0., gN2.y)); normal = normalize((viewMatrix*vec4(wn, 0.)).xyz);`,
     fragLight: /* glsl */`
       vec3 wn = inverseTransformDirection(normal, viewMatrix), V = normalize(cameraPosition - vWPos); float nl = dot(wn, uSunDir); float wrap = max((nl + .35)/1.35, 0.)*.75 - max(nl, 0.)*.75; vec3 bleed = mix(vec3(.35, .55, 1.), vec3(1.), .35);
-      reflectedLight.directDiffuse += uSunColor*gSun*max(wrap, 0.)*bleed*gAlb*(1. - gI)*.3183; vec3 au = aurLight(vWPos, wn)*mix(.55, 1., gAO); reflectedLight.indirectDiffuse += au*gAlb*uAur.z;
+      reflectedLight.directDiffuse += uSunColor*gSun*max(wrap, 0.)*bleed*gAlb*(1. - gI)*.3183; vec3 au = aurLight(vWPos, wn)*mix(.55, 1., gAO); reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(mix(1.1, .22, uNight*gI))); reflectedLight.indirectDiffuse += au*gAlb*uAur.z*(1. - .45*gPack*(1. - gI));
       float fr = .055 + .945*pow(1. - max(dot(wn, V), 0.), 5.); vec3 R = reflect(-V, wn); reflectedLight.indirectSpecular += aurMirror(vWPos, R, 1.2 + gRough*6.)*gI*uAur.w*(fr*2.6 + .16)*smoothstep(.45, .08, gRough);
       reflectedLight.directSpecular += gSpark*(uSunColor*gSun*1.6 + uSkyMid*.35 + au*1.5);`,
   };
@@ -91,13 +91,13 @@ function wallPatch(low: boolean, floes?: { uT: THREE.IUniform; uQ: THREE.IUnifor
       // conchoidal chips
       vec2 bump = (b.rg - .5)*.55 + (c.rg - .5)*.35; float chip = smoothstep(.06, .0, a.r); gWN = normalize(N + T*bump.x + vec3(0., bump.y, 0.));
       float cap = smoothstep(-.02, .03, vRest.y - .015 + (c.g - .5)*.10)*smoothstep(.03, .09, vTop.x); gCap = cap;
-      vec3 rd = refract(-V, gWN, 1./1.31); vec4 in_ = iceInside(vRest, rd, 2.3, 1., fw); float dep = max(vTop.x - vRest.y, 0.);
+      vec3 rd = refract(-V, gWN, 1./1.31); vec4 in_ = iceInside(vRest, rd, 2.3, 1., fw, .35); float dep = max(vTop.x - vRest.y, 0.); float crust = smoothstep(.34, .10, dep + (c.r - .5)*.22 + (b.r - .5)*.25);
       vec3 body = in_.rgb*1.25 + vec3(.05, .20, .30)*exp(-dep*1.5)*.55; float frost = chip*.35 + smoothstep(.55, .95, c.g*.6 + b.g*.5)*.20 + a.g*.12; body = mix(body, vec3(.60, .78, .88), frost*smoothstep(-1.75, -.2, vRest.y + .35));
-      body = mix(body, vec3(.70, .84, .92), smoothstep(.16, .0, dep)*.5);
+      body = mix(body, vec3(.70, .84, .92), crust*.62);
       vec3 snow = vec3(.82, .88, .95)*(.86 + .2*c.g)*mix(1., .86, smoothstep(.4, .6, sin(vRest.y*46. + b.r*5.)*.5 + .5)*.5); gAlb = mix(body, snow, cap); diffuseColor.rgb = gAlb;
-      gGlow = mix(vec3(.03, .42, .72), vec3(.25, .85, .95), exp(-dep*2.2))*(.30 + .75*in_.a + .5*exp(-dep*1.2))*smoothstep(-2.1, -.6, vRest.y + .2*b.r)*(1. - cap); gRough = mix(.16 + .25*c.g, .85, cap);`,
+      gGlow = mix(vec3(.03, .42, .72), vec3(.25, .85, .95), exp(-dep*2.2))*(.34 + .55*in_.a + .55*exp(-dep*1.2))*(1. - crust*.45)*smoothstep(-2.1, -.6, vRest.y + .2*b.r)*(1. - cap); gRough = mix(.16 + .25*c.g, .85, cap);`,
     fragRough: 'roughnessFactor = gRough;', fragNormal: 'normal = normalize((viewMatrix*vec4(gWN, 0.)).xyz);',
-    fragLight: /* glsl */`vec3 up = normalize(gWN + vec3(0., .9, 0.)); vec3 au = aurLight(vWPos, up); float sun = dot(uSunColor, vec3(.3, .5, .2)); vec3 lit = uSunColor*.020*(.35 + .65*gSun) + (uSkyMid + uSkyTop)*.045 + au*.16*uAur.z + vec3(.012, .035, .050)*uNight; reflectedLight.indirectDiffuse += gGlow*lit*(1. + uFloe.z) + au*gAlb*uAur.z*.8;
+    fragLight: /* glsl */`vec3 up = normalize(gWN + vec3(0., .9, 0.)); vec3 au = aurLight(vWPos, up); float sun = dot(uSunColor, vec3(.3, .5, .2)); vec3 lit = uSunColor*.020*(.35 + .65*gSun) + (uSkyMid + uSkyTop)*.045 + au*.16*uAur.z + vec3(.040, .100, .135)*uNight; reflectedLight.indirectDiffuse += gGlow*lit*(1. + uFloe.z) + au*gAlb*uAur.z*.8;
       vec3 V = normalize(cameraPosition - vWPos); vec3 wn = inverseTransformDirection(normal, viewMatrix); reflectedLight.indirectSpecular += aurMirror(vWPos, reflect(-V, wn), 3.)*(1. - gCap)*uAur.w*.10;`,
   };
 }
@@ -107,6 +107,8 @@ export const ADRIFT: [number, number, number][] = [[22.6, 19.7, 2.15], [26.7, 17
 interface Floe { bay?: boolean; x: number; z: number; r: number; t: THREE.Vector3; v: THREE.Vector3; ax: THREE.Vector3; a: number; w: number; aim: number; sink: number; ph: number }
 const iceness = (x: number, z: number): number => { const d = landD(x, z); return clamp01((1 - smooth(0.12, 0.55, driftAt(x, z))) * smooth(-0.5, -1.9, d)) * (1 - smooth(-1.6, 0.2, glacierD(x, z))); };
 
+/** where the ice grinds: ridges, the tide crack, the ship's sides, the shore */
+const pressure = (x: number, z: number): number => Math.max(smooth(-2.6, 0.1, ridgeD(x, z)), 0.8 * smooth(-0.9, 0.3, crackD(x, z)), smooth(-2.4, -0.2, hullD(x, z)), 0.4 * smooth(-2.6, -1.0, landD(x, z)), 0.5 * smooth(-0.9, 0, bayD(x, z)));
 export class Fjord {
   readonly group = new THREE.Group(); private floes: Floe[] = []; private T: THREE.Vector4[] = []; private Q: THREE.Vector4[] = []; private open = 0; private goal = 0; private kick = 0; private shake = 0; private geos: THREE.BufferGeometry[] = [];
   readonly surf: THREE.MeshStandardMaterial; readonly wall: THREE.MeshStandardMaterial;
@@ -127,7 +129,7 @@ export class Fjord {
       for (const f of bis) { if (!c.tri.length) return; c.cut(f).pack(); } if (c.tri.length < 9) return; const id = this.floes.length + 1; let X = 0, Z = 0; for (let i = 0; i < c.x.length; i++) { X += c.x[i]; Z += c.z[i]; } X /= c.x.length; Z /= c.z.length; let r = 0; for (let i = 0; i < c.x.length; i++) r = Math.max(r, Math.hypot(c.x[i] - X, c.z[i] - Z)); const Y = surface(X, Z) - 0.3;
       const ed = (x: number, z: number): number => { let d = crackD(x, z); for (const f of bis) d = Math.min(d, f(x, z)); return d; }; const g = this.top(c, ed), sk = skirt(c, c.rim(), surface, () => -0.62, { rows: 3, relief: (x, y, z, k) => (k === 0 ? 0 : -0.02 - 0.14 * k * k + 0.05 * (noise2(x * 2 + z, y * 3) - 0.5)) });
       for (const q of [g, sk]) { const n = q.attributes.position.count, f = new Float32Array(n * 4); for (let i = 0; i < n; i++) { f[i * 4] = X; f[i * 4 + 1] = Y; f[i * 4 + 2] = Z; f[i * 4 + 3] = id; } q.setAttribute('aFloe', new THREE.BufferAttribute(f, 4)); } tops.push(g); sides.push(sk);
-      const th = rng.range(0, 6.28); this.floes.push({ x: X, z: Z, r, t: new THREE.Vector3(), v: new THREE.Vector3(), ax: new THREE.Vector3(Math.cos(th), 0, Math.sin(th)), a: 0, w: 0, aim: rng.range(0.10, 0.30) + (rng.chance(0.3) ? rng.range(0.25, 0.5) : 0), sink: rng.range(0.10, 0.34), ph: rng.range(0, 6.28) }); this.T.push(new THREE.Vector4()); this.Q.push(new THREE.Vector4(0, 0, 0, 1));
+      const th = rng.range(0, 6.28); this.floes.push({ x: X, z: Z, r, t: new THREE.Vector3(), v: new THREE.Vector3(), ax: new THREE.Vector3(Math.cos(th), 0, Math.sin(th)), a: 0, w: 0, aim: rng.range(0.10, 0.30) + (rng.chance(0.3) ? rng.range(0.25, 0.5) : 0), sink: rng.chance(0.46) ? rng.range(0.62, 1.0) : rng.range(0.08, 0.24), ph: rng.range(0, 6.28) }); this.T.push(new THREE.Vector4()); this.Q.push(new THREE.Vector4(0, 0, 0, 1));
     });
     ADRIFT.forEach(([x0, z0, r0]) => {
       const c = Cutter.grid(x0 - r0 * 1.3, z0 - r0 * 1.3, x0 + r0 * 1.3, z0 + r0 * 1.3, Math.max(0.14, r0 * 0.13)), n = rng.int(6, 8), P: [number, number, number][] = []; for (let k = 0; k < n; k++) { const a = ((k + rng.range(-0.28, 0.28)) / n) * 6.2832; P.push([Math.cos(a), Math.sin(a), r0 * rng.range(0.78, 1.08)]); }
@@ -140,7 +142,7 @@ export class Fjord {
   }
   private add(g: THREE.BufferGeometry, m: THREE.Material, name: string): THREE.Mesh { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = o.receiveShadow = true; this.group.add(o); this.geos.push(g); return o; }
   private top(c: Cutter, edge?: (x: number, z: number) => number): THREE.BufferGeometry {
-    const n = c.x.length, P = new Float32Array(n * 3), N = new Float32Array(n * 3), S = new Float32Array(n * 4), e = 0.22; for (let i = 0; i < n; i++) { const x = c.x[i], z = c.z[i], y = surface(x, z), dx = (surface(x + e, z) - surface(x - e, z)) / (2 * e), dz = (surface(x, z + e) - surface(x, z - e)) / (2 * e), l = Math.hypot(dx, 1, dz); P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; N[i * 3] = -dx / l; N[i * 3 + 1] = 1 / l; N[i * 3 + 2] = -dz / l; S[i * 4] = iceness(x, z); S[i * 4 + 1] = y > 1.6 ? smooth(0.7, 1.35, Math.hypot(dx, dz)) : 0; S[i * 4 + 2] = edge ? edge(x, z) : 1; }
+    const n = c.x.length, P = new Float32Array(n * 3), N = new Float32Array(n * 3), S = new Float32Array(n * 4), e = 0.22; for (let i = 0; i < n; i++) { const x = c.x[i], z = c.z[i], y = surface(x, z), dx = (surface(x + e, z) - surface(x - e, z)) / (2 * e), dz = (surface(x, z + e) - surface(x, z - e)) / (2 * e), l = Math.hypot(dx, 1, dz); P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; N[i * 3] = -dx / l; N[i * 3 + 1] = 1 / l; N[i * 3 + 2] = -dz / l; S[i * 4] = iceness(x, z); S[i * 4 + 1] = y > 1.6 ? smooth(0.7, 1.35, Math.hypot(dx, dz)) : 0; S[i * 4 + 2] = edge ? edge(x, z) : 1; S[i * 4 + 3] = pressure(x, z); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aSurf', new THREE.BufferAttribute(S, 4)); g.setIndex(c.tri); return g;
   }
   /** the mechanism: warn → tremble, active → break, idle → freeze over */
@@ -172,10 +174,10 @@ export function blockMaterial(engine: Engine): THREE.MeshStandardMaterial {
     fragColor: /* glsl */`vec3 V = normalize(cameraPosition - vWPos), N = normalize(vWNrm); float fw = length(fwidth(vRest)) + 1e-4; vec3 an = abs(N); vec2 uv = an.y > .6 ? vRest.xz : an.x > an.z ? vRest.zy : vRest.xy;
       vec4 a = texture2D(tIce, uv*.13 + N.xz*.2), b = texture2D(tNoiseA, uv*.17 + vRest.y*.03), c = texture2D(tNoiseA, uv*.61 + .4); float chip = smoothstep(.05, .0, a.r); vec3 rn = vec3(b.r - .5, c.r - .5, b.g - .5); 
       float cap = smoothstep(.62, .80, N.y + (b.g - .5)*.35 + (c.g - .5)*.2 + vIce.y*.35); gCap = cap; gWN = normalize(N + rn*mix(.38, .16, cap));
-      vec4 in_ = iceInside(vRest, refract(-V, gWN, 1./1.31), 1.3, 1., fw); vec3 body = in_.rgb*1.6 + vec3(.06, .22, .32)*.5; float frost = chip*.30 + smoothstep(.5, .95, c.g*.6 + b.g*.5)*.34 + a.g*.10; body = mix(body, vec3(.62, .79, .88), frost); body = mix(body, vec3(.72, .85, .92), smoothstep(.15, .75, N.y)*.35);
+      vec4 in_ = iceInside(vRest, refract(-V, gWN, 1./1.31), 1.3, 1., fw, .45); vec3 body = in_.rgb*1.6 + vec3(.06, .22, .32)*.5; float frost = chip*.30 + smoothstep(.5, .95, c.g*.6 + b.g*.5)*.34 + a.g*.10; body = mix(body, vec3(.62, .79, .88), frost); body = mix(body, vec3(.72, .85, .92), smoothstep(.15, .75, N.y)*.35);
       vec3 snow = mix(vec3(.80, .86, .94), vec3(.88, .92, .96), b.r); gAlb = mix(body, snow, cap); diffuseColor.rgb = gAlb; gGlow = mix(vec3(.02, .34, .68), vec3(.20, .80, .92), clamp(.35 + .8*vIce.x + (b.r - .5)*.6, 0., 1.))*(.35 + .8*in_.a + .55*vIce.x)*(1. - cap); gRough = mix(.15 + .3*c.g, .85, cap); gSpark = sparkle(vRest.xz, V, uSunDir, fw)*cap;`,
     fragRough: 'roughnessFactor = gRough;', fragNormal: 'normal = normalize((viewMatrix*vec4(gWN, 0.)).xyz);',
-    fragLight: /* glsl */`vec3 au = aurLight(vWPos, gWN); vec3 lit = uSunColor*.022*(.4 + .6*gSun) + (uSkyMid + uSkyTop)*.045 + au*.14*uAur.z + vec3(.012, .035, .050)*uNight; reflectedLight.indirectDiffuse += gGlow*lit + au*gAlb*uAur.z*mix(.6, 1., gAO); reflectedLight.directSpecular += gSpark*(uSunColor*gSun*1.6 + uSkyMid*.35 + au*1.5);
+    fragLight: /* glsl */`vec3 au = aurLight(vWPos, gWN); vec3 lit = uSunColor*.022*(.4 + .6*gSun) + (uSkyMid + uSkyTop)*.045 + au*.14*uAur.z + vec3(.022, .060, .085)*uNight; reflectedLight.indirectDiffuse += gGlow*lit + au*gAlb*uAur.z*mix(.6, 1., gAO); reflectedLight.directSpecular += gSpark*(uSunColor*gSun*1.6 + uSkyMid*.35 + au*1.5);
       vec3 V = normalize(cameraPosition - vWPos); reflectedLight.indirectSpecular += aurMirror(vWPos, reflect(-V, gWN), 4.)*(1. - gCap)*uAur.w*.12;`,
   }); m.name = 'aurora-block'; m.userData.noCaustics = m.userData.noWet = m.userData.noSSR = true; return m;
 }

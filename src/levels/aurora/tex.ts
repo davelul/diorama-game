@@ -7,7 +7,7 @@ import { Path } from '@/sim/path';
 import { Rng } from '@/core/rng';
 import { BOUNDS } from './land';
 
-/** r = distance to the nearest big fracture (0 on it … 1), g = fine fracture lines, b = frozen gas bubbles (flat discs), a = milky cloud. Tiles every 1 uv. */
+/** r = distance to the nearest long fracture (0 on it … 1), g = the white net of a pressure zone, b = frozen gas bubbles (flat discs), a = milky cloud. Tiles every 1 uv. */
 const ICE_FRAG = /* glsl */`
 vec2 h22(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p)*43758.5453); }
 float vn(vec2 p, float per){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); float a = h22(mod(i, per)).x, b = h22(mod(i + vec2(1,0), per)).x, c = h22(mod(i + vec2(0,1), per)).x, d = h22(mod(i + 1., per)).x; return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
@@ -22,10 +22,10 @@ float edge(vec2 u, float per, float seed, float keep){
 }
 void main(){
   vec2 u = vUv, w = vec2(fb(u + .17, 3.), fb(u.yx + .61, 3.)) - .5, w2 = vec2(fb(u + .4, 9.), fb(u.yx + .9, 9.)) - .5;
-  float big = min(edge(u + w*.085 + w2*.022, 3., 3., .72), edge(u.yx + w*.06 + w2*.02 + .37, 5., 11., .38));
-  float fine = min(edge(u + w2*.03, 9., 5., .5), edge(u + w2*.02 + .5, 17., 23., .3)); float lines = smoothstep(.004, .0, fine)*.8 + smoothstep(.016, .0, fine)*.2;
-  float bub = 0.; for (int L = 0; L < 3; L++){ float per = L == 0 ? 6. : L == 1 ? 14. : 30.; vec2 x = u*per + float(L)*.37, n = floor(x), f = fract(x);
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){ vec2 g = vec2(i, j), id = mod(n + g, per), o = h22(id + float(L)*17.), q = h22(id*1.7 + 5. + float(L)); float r = mix(.12, .42, q.x*q.x); float cl = fb(id/per + .2, 3.); if (q.y > (L == 0 ? .30 : .42) || cl < .44) continue;
+  float big = edge(u*vec2(1., 2.) + w*.075 + w2*.014, 2., 3., .42), net = edge(u.yx + w*.05 + w2*.018 + .37, 5., 11., .62);
+  float fine = min(edge(u + w2*.03, 9., 5., .5), edge(u + w2*.02 + .5, 17., 23., .3)); float lines = max(smoothstep(.006, .0, net), smoothstep(.0035, .0, fine)*.55) + smoothstep(.022, .0, net)*.16;
+  float bub = 0.; for (int L = 0; L < 3; L++){ float per = L == 0 ? 12. : L == 1 ? 24. : 48.; vec2 x = u*per + float(L)*.37, n = floor(x), f = fract(x);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){ vec2 g = vec2(i, j), id = mod(n + g, per), o = h22(id + float(L)*17.), q = h22(id*1.7 + 5. + float(L)); float r = mix(.10, .40, q.x*q.x); float cl = fb(id/per + .2, 3.); if (q.y > (L == 0 ? .16 : .34) || cl < .50) continue;
       vec2 d = g + .2 + o*.6 - f; float a = atan(d.y, d.x); float l = length(d)*(1. + .10*sin(a*3. + o.x*9.) + .06*sin(a*5. + o.y*20.)); bub = max(bub, clamp(1. - l/r, 0., 1.)); } }
   float cloud = smoothstep(.35, .75, fb(u + w*.2, 4.));
   o = vec4(clamp(big*9., 0., 1.), lines, bub, cloud);
@@ -45,10 +45,10 @@ export class Tracks {
   private m: number[] = []; private rib: { p: number[]; q: number[]; i: number[] } = { p: [], q: [], i: [] };
   /** half-size sx (along x of the print), sz (along its heading), heading, depth in units, tint strength */
   mark(kind: MarkKind, x: number, z: number, sx: number, sz: number, rot = 0, depth = 0.06, pack = 0.5): this { this.m.push(x, z, sx, sz, rot, MARK[kind], depth, pack); return this; }
-  /** ribbon with a cross profile: kind 0 = road, 1 = ski/runner pair, 2 = single drag line, 3 = trodden path */
+  /** ribbon with a cross profile (taper = fade at both ends, negative = only at the far end): kind 0 = road, 1 = ski/runner pair, 2 = single drag line, 3 = trodden path */
   ribbon(pts: [number, number][], half: number, kind: number, seed = 0, taper = 0): this {
     const r = this.rib, path = new Path(pts, half * 2), n = Math.ceil(path.length / 0.25), s0 = r.p.length / 2;
-    for (let i = 0; i <= n; i++) { const s = (i / n) * path.length, c = path.at(s), e = taper ? Math.min(1, s / taper, (path.length - s) / taper) : 1; for (const k of [-1, 1]) { r.p.push(c.x - c.tz * half * k, c.z + c.tx * half * k); r.q.push(k, s, kind + 0.5, e, half, seed); } if (i < n) { const a = s0 + i * 2; r.i.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } }
+    for (let i = 0; i <= n; i++) { const s = (i / n) * path.length, c = path.at(s), e = taper < 0 ? Math.min(1, (path.length - s) / -taper) : taper ? Math.min(1, s / taper, (path.length - s) / taper) : 1; for (const k of [-1, 1]) { r.p.push(c.x - c.tz * half * k, c.z + c.tx * half * k); r.q.push(k, s, kind + 0.5, e, half, seed); } if (i < n) { const a = s0 + i * 2; r.i.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } }
     return this;
   }
   /** one person walking a line */

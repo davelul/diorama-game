@@ -39,12 +39,12 @@ function hull(b: Batch): void {
   // iron ice-sheathing at the bow
   for (const side of [1, -1]) for (let k = 0; k < 7; k++) b.add(sheet(8, 1, (u, v) => { const s = lerp(0.76, 0.995, side > 0 ? u : 1 - u); return hullAt(s, FOOT + 0.25 + k * 0.26 + v * 0.13, side, 0.02); }, { thick: 0.02 }), 'iron', { color: '#575a60', top: 'none' });
   // portholes: brass rings, warm glass
-  for (const side of [1, -1]) for (const a of [-6.6, -5.0, -3.4, 3.0, 4.6, 6.1]) { const s = a / H, y = dk(-a) - 0.80, p = hullAt(s, y, side, 0.03), q = hullAt(s + 0.02, y, side, 0.03), yaw = Math.atan2(-(q[2] - p[2]), q[0] - p[0]) + (side > 0 ? Math.PI : 0); port(b, p, yaw + (side > 0 ? 0 : 0), side); }
+  for (const side of [1, -1]) for (const a of [-6.6, -5.0, -3.4, 3.0, 4.6, 6.1]) { const s = a / H, y = dk(-a) - 0.80, p = hullAt(s, y, side, 0.03), q = hullAt(s + 0.02, y, side, 0.03), yaw = Math.atan2(-(q[2] - p[2]), q[0] - p[0]) + (side > 0 ? Math.PI : 0); port(b, p, yaw, side); }
   // name on the bow
   letters(b, 'TÅLMOD', 0.24, (x, y) => { const s = (7.55 - x) / H; return hullAt(s, dk(-s * H) + 0.16 + y, 1, 0.07); });
 }
 function port(b: Batch, p: V3, yaw: number, side: number): void {
-  const y = side > 0 ? yaw - Math.PI : yaw; b.at(p, y + (side > 0 ? 0 : Math.PI) * 0, () => { b.add(ring(0.20, 0.045, 18, 6).rot(Math.PI / 2, 0, 0), 'brass.polished', { at: [0, 0, 0.03] }); for (let k = 0; k < 6; k++) b.add(ball(0.02, 5), 'brass', { at: [Math.sin(k * 1.047) * 0.245, Math.cos(k * 1.047) * 0.245, 0.03] }); disc(b, 0.185, [0, 0, 0.022], 0.95); b.add(sheet(8, 1, (u, v) => { const a = lerp(-1.1, 1.1, u), r = 0.27 + v * 0.05; return [Math.sin(a) * r, Math.cos(a) * r, 0.0]; }, { thick: 0.10 }).rot(0, 0, 0), 'snow', {}); });
+  void side; b.at(p, yaw, () => { b.add(ring(0.20, 0.045, 18, 6).rot(Math.PI / 2, 0, 0), 'brass.polished', { at: [0, 0, 0.03] }); for (let k = 0; k < 6; k++) b.add(ball(0.02, 5), 'brass', { at: [Math.sin(k * 1.047) * 0.245, Math.cos(k * 1.047) * 0.245, 0.03] }); disc(b, 0.185, [0, 0, 0.022], 0.95); b.add(sheet(8, 1, (u, v) => { const a = lerp(-1.1, 1.1, u), r = 0.27 + v * 0.05; return [Math.sin(a) * r, Math.cos(a) * r, 0.0]; }, { thick: 0.10 }).rot(0, 0, 0), 'snow', {}); });
 }
 /** round lit pane with a room behind it */
 export function disc(b: Batch, r: number, at: V3, light = 0.9, tint = '#ffb657'): void { const g = new Geo(), s = b.rng.next() * 40, c = g.v(0, 0, 0, 0, 0, 1, 0, r, s, r / 4, r / 4, 0); let p = g.v(r, 0, 0, 0, 0, 1, r, r, s, r / 4, r / 4, 0); for (let k = 1; k <= 14; k++) { const a = (k / 14) * 6.2832, q = g.v(Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, 1, Math.cos(a) * r, r + Math.sin(a) * r, s, r / 4, r / 4, 0); g.tri(c, p, q); p = q; } b.add(g, 'matte', { at, bucket: 'window', color: tint, data: [Math.round(light * 255), 1, 1, 10] }); }
@@ -143,7 +143,7 @@ export function ship(b: Batch): ShipParts {
     hull(b); decks(b); toBatch(rig(b)); toBatch(bow(b)); deckGear(b);
     for (let k = 0; k < 40; k++) { const s = b.rng.range(-0.95, 0.98), p = hullAt(s, dk(-s * H) + RAIL - 0.02, 1, 0.07); if (Math.abs(s * H - GANG.a) > GANG.half + 0.1) toBatch([p]); }
     lantern(b, { kind: 'hang', at: [-GANG.a - 1.55, dk(-1) + 1.95, 2.55], glow: '#ffb35c' }); b.add(tube([[-GANG.a - 1.55, dk(-1) + 0.4, 2.45], [-GANG.a - 1.55, dk(-1) + 2.0, 2.45], [-GANG.a - 1.55, dk(-1) + 2.05, 2.6]], 0.035, { around: 6, smooth: false }), 'iron');
-    b.light([5.3, dk(5) + 0.8, 2.9], { color: '#ffae55', intensity: 9, radius: 7, night: 1, flicker: 0.03, priority: 0.9 }); b.light([-4.0, 1.5, 3.9], { color: '#ffa64d', intensity: 5, radius: 5, night: 1, flicker: 0.02, priority: 0.5 });
+    b.light([5.3, dk(5) + 0.8, 2.9], { color: '#ffae55', intensity: 11, radius: 9, night: 1, flicker: 0.03, priority: 2.2 }); b.light([-4.0, 1.5, 3.9], { color: '#ffa64d', intensity: 10, radius: 7.5, night: 1, flicker: 0.02, priority: 1.8 });
   });
   b.at([SHIP.x, 0, SHIP.z], SHIP.th, () => gangway(b));
   // The Lamp hangs still while everything else heels

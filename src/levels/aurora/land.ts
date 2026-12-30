@@ -19,7 +19,7 @@ const line = (pts: P2[]) => (x: number, z: number): number => { let d = 1e9; for
 /** the shore: hamlet and forest at the back left, the glacier's foot at the back right */
 const SHORE: P2[] = [[-36, 4.5], [-30, 3.2], [-25.5, 1.6], [-20, -3.2], [-14, -3.6], [-8, -8.6], [-4.5, -13.5], [-1.5, -18.6], [3, -22], [10, -23.6], [17, -21.2], [21.5, -17], [25, -14.4], [36, -12], [40, -40], [-40, -40]];
 const mainland = poly(SHORE);
-export const SKERRY = { x: 5.2, z: 6.9, r: 3.5 };
+export const SKERRY = { x: 5.2, z: 6.9, r: 4.1 };
 /** >0 on land (mainland or skerry), <0 out on the ice. Units ≈ distance to the waterline */
 export const landD = (x: number, z: number): number => { const n = (fbm2(x * 0.17 + 3, z * 0.17 - 8, 3)) * 1.5; const s = SKERRY.r + 0.9 * (noise2(x * 0.5 + 7, z * 0.5) - 0.5) - Math.hypot((x - SKERRY.x) * 0.92, z - SKERRY.z); return Math.max(mainland(x, z) + n, s); };
 export const skerryD = (x: number, z: number): number => SKERRY.r - Math.hypot((x - SKERRY.x) * 0.92, z - SKERRY.z);
@@ -82,7 +82,7 @@ function mountain(x: number, z: number, d: number): number {
 function terrain(x: number, z: number): number {
   const d = landD(x, z), sk = skerryD(x, z); let h = 0.22 * driftAt(x, z) + 0.03 * (noise2(x * 0.8, z * 0.8) - 0.5);
   if (d > -1.2) {
-    const land = 0.34 * smooth(-1.2, 1.2, d) + (sk > -1 ? 1.25 * smooth(0.2, 2.2, sk) : 0.95 * smooth(1, 7, d) + mountain(x, z, d)) + 0.3 * (fbm2(x * 0.21, z * 0.21 + 9, 3) + 0.3) * smooth(0, 3, d);
+    const land = 0.34 * smooth(-1.2, 1.2, d) + (sk > -1 ? 1.0 * smooth(-0.6, 2.9, sk) : 0.95 * smooth(1, 7, d) + mountain(x, z, d)) + 0.3 * (fbm2(x * 0.21, z * 0.21 + 9, 3) + 0.3) * smooth(0, 3, d);
     h = h * smooth(1.5, -1.2, d) + land;
   }
   return h;
