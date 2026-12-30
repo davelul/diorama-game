@@ -27,7 +27,7 @@ const countScale = (w: number, threat: number, d: Difficulty, players: number, w
 };
 
 /** A team of three or more on a diorama with a single road (the cove): no second gate can open and everybody stands at the same one, and the board is full already, so the pests are sturdier. */
-const ONE_ROAD = 1.45;
+const ONE_ROAD = 1.4;
 export function composeWave(roster: Roster, w: number, waveCount: number, difficulty: Difficulty, players: number, seed: number, o: ComposeOpts = {}): WavePlan {
   const mods = o.mods ?? NO_MODS, team = company(players), nP = Math.max(1, o.paths ?? 1), nA = Math.max(1, o.airPaths ?? 1);
   const r = new Rng(hashStr(`${seed}:${w}`)); const D = DIFFICULTIES[difficulty];
