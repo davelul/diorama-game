@@ -22,7 +22,8 @@ export function h<T extends HTMLElement = HTMLElement>(spec: string, attrs?: Att
 export function add(el: Element, kids: Child[]): void { for (const c of kids) { if (Array.isArray(c)) add(el, c); else if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : String(c)); } }
 /** Parse trusted markup into one element. */
 export function el<T extends Element = HTMLElement>(html: string): T { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as unknown as T; }
-export const t = tr;
+/** the words in the player's language; a number and its % never part at the end of a line */
+export const t: typeof tr = (s, vars) => { const o = tr(s, vars); return o.includes(' %') ? o.replace(/(\d) %/g, '$1\u00a0%') : o; };
 /** Text of an L in both languages, for places where the string is needed as data. */
 export const L2 = (en: string, no: string): L => ({ en, no });
 
