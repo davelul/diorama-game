@@ -65,7 +65,7 @@ function surfacePatch(low: boolean, floes?: { uT: THREE.IUniform; uQ: THREE.IUni
       vec3 rk = mix(vec3(.050, .056, .070), vec3(.13, .135, .15), texture2D(tNoiseA, vRest.xy*vec2(.13, .5) + vRest.zz*.17).g); rk = mix(rk, vec3(.20, .19, .17), smoothstep(.6, .9, n2.a)*.25); col = mix(col, rk, gRock);
       ${floes ? /* glsl */`float sd = vSurf.z + (n2.g - .5)*.06; float open = uFloe.x; float seam = smoothstep(.11, .02, sd); vec3 sc3 = mix(vec3(.10, .27, .38), vec3(.55, .70, .80), open); col = mix(col, sc3, seam*mix(.36, .9, open)*(1. - gRock)); sl += normalize(vec2(n1.r - .5, n1.g - .5) + 1e-3)*seam*.2; gPack = mix(gPack, .5, open*.4);` : ''}
       gRough = mix(mix(.86, .62, gPack), mix(.075, .30, smoothstep(.35, .85, n2.g*.6 + n3.g*.5)), ice); gRough = mix(gRough, .8, gRock); gAlb = col; diffuseColor.rgb = col;
-      vec2 grain = (texture2D(tNoiseA, xz*1.9).rg - .5)*.22*smoothstep(.04, .010, fw); vec2 sn = cr*(1. - gPack*.8)*smoothstep(.55, .95, vWNrm.y) + sl + grain*(1. - gPack*.5); vec2 ic2 = (texture2D(tNoiseA, xz*.085).rg - .5)*.055 + sl*.05 + (texture2D(tNoiseA, xz*.6).rg - .5)*.03; gN2 = vec3(mix(sn, ic2, ice), 0.);
+      vec2 grain = (texture2D(tNoiseA, xz*1.9).rg - .5)*.22*smoothstep(.04, .010, fw); vec2 sn = cr*(1. - gPack*.8)*smoothstep(.55, .95, vWNrm.y) + sl + grain*(1. - gPack*.5); vec2 ic2 = (texture2D(tNoiseA, xz*.085).rg - .5)*.050 + sl*.05 + (textureLod(tNoiseA, xz*.35, 1.5).rg - .5)*.014; gN2 = vec3(mix(sn, ic2, ice), 0.);
       gN2.xy = mix(gN2.xy, (texture2D(tNoiseA, vRest.xz*.3 + vRest.y*.2).rg - .5)*1.6, gRock);
       gSpark = sparkle(xz, V, uSunDir, fw)*mix(1., .35, uNight)*(1. - ice)*(1. - gRock)*(1. - gPack*.6);`,
     fragRough: 'roughnessFactor = gRough;',
@@ -73,7 +73,7 @@ function surfacePatch(low: boolean, floes?: { uT: THREE.IUniform; uQ: THREE.IUni
     fragLight: /* glsl */`
       vec3 wn = inverseTransformDirection(normal, viewMatrix), V = normalize(cameraPosition - vWPos); float nl = dot(wn, uSunDir); float wrap = max((nl + .35)/1.35, 0.)*.75 - max(nl, 0.)*.75; vec3 bleed = mix(vec3(.35, .55, 1.), vec3(1.), .35);
       reflectedLight.directDiffuse += uSunColor*gSun*max(wrap, 0.)*bleed*gAlb*(1. - gI)*.3183; vec3 au = aurLight(vWPos, wn)*mix(.55, 1., gAO); reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(mix(1.1, .22, uNight*gI))); reflectedLight.indirectDiffuse += au*gAlb*uAur.z*(1. - .45*gPack*(1. - gI));
-      float fr = .055 + .945*pow(1. - max(dot(wn, V), 0.), 5.); vec3 R = reflect(-V, wn); reflectedLight.indirectSpecular += aurMirror(vWPos, R, 1.2 + gRough*6.)*gI*uAur.w*(fr*2.6 + .16)*smoothstep(.45, .08, gRough);
+      float fr = .055 + .945*pow(1. - max(dot(wn, V), 0.), 5.); vec3 R = reflect(-V, wn); reflectedLight.indirectSpecular += aurMirror(vWPos, R, 1.6 + gRough*5.)*gI*uAur.w*(fr*2.6 + .13)*mix(.40, 1., smoothstep(.34, .10, gRough));
       reflectedLight.directSpecular += gSpark*(uSunColor*gSun*1.6 + uSkyMid*.35 + au*1.5);`,
   };
 }
@@ -177,7 +177,7 @@ export function blockMaterial(engine: Engine): THREE.MeshStandardMaterial {
       vec4 in_ = iceInside(vRest, refract(-V, gWN, 1./1.31), 1.3, 1., fw, .45); vec3 body = in_.rgb*1.6 + vec3(.06, .22, .32)*.5; float frost = chip*.30 + smoothstep(.5, .95, c.g*.6 + b.g*.5)*.34 + a.g*.10; body = mix(body, vec3(.62, .79, .88), frost); body = mix(body, vec3(.72, .85, .92), smoothstep(.15, .75, N.y)*.35);
       vec3 snow = mix(vec3(.80, .86, .94), vec3(.88, .92, .96), b.r); gAlb = mix(body, snow, cap); diffuseColor.rgb = gAlb; gGlow = mix(vec3(.02, .34, .68), vec3(.20, .80, .92), clamp(.35 + .8*vIce.x + (b.r - .5)*.6, 0., 1.))*(.35 + .8*in_.a + .55*vIce.x)*(1. - cap); gRough = mix(.15 + .3*c.g, .85, cap); gSpark = sparkle(vRest.xz, V, uSunDir, fw)*cap;`,
     fragRough: 'roughnessFactor = gRough;', fragNormal: 'normal = normalize((viewMatrix*vec4(gWN, 0.)).xyz);',
-    fragLight: /* glsl */`vec3 au = aurLight(vWPos, gWN); vec3 lit = uSunColor*.022*(.4 + .6*gSun) + (uSkyMid + uSkyTop)*.045 + au*.14*uAur.z + vec3(.022, .060, .085)*uNight; reflectedLight.indirectDiffuse += gGlow*lit + au*gAlb*uAur.z*mix(.6, 1., gAO); reflectedLight.directSpecular += gSpark*(uSunColor*gSun*1.6 + uSkyMid*.35 + au*1.5);
+    fragLight: /* glsl */`vec3 au = aurLight(vWPos, gWN); vec3 lit = uSunColor*.022*(.4 + .6*gSun) + (uSkyMid + uSkyTop)*.045 + au*.14*uAur.z + vec3(.022, .060, .085)*uNight; reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, vec3(.80, .97, 1.22)*dot(reflectedLight.directDiffuse, vec3(.33, .45, .22)), .55*(1. - gCap)*(1. - uNight)); reflectedLight.indirectDiffuse += gGlow*lit + au*gAlb*uAur.z*mix(.6, 1., gAO); reflectedLight.directSpecular += gSpark*(uSunColor*gSun*1.6 + uSkyMid*.35 + au*1.5);
       vec3 V = normalize(cameraPosition - vWPos); reflectedLight.indirectSpecular += aurMirror(vWPos, reflect(-V, gWN), 4.)*(1. - gCap)*uAur.w*.12;`,
   }); m.name = 'aurora-block'; m.userData.noCaustics = m.userData.noWet = m.userData.noSSR = true; return m;
 }

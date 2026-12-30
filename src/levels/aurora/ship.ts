@@ -39,12 +39,12 @@ function hull(b: Batch): void {
   // iron ice-sheathing at the bow
   for (const side of [1, -1]) for (let k = 0; k < 7; k++) b.add(sheet(8, 1, (u, v) => { const s = lerp(0.76, 0.995, side > 0 ? u : 1 - u); return hullAt(s, FOOT + 0.25 + k * 0.26 + v * 0.13, side, 0.02); }, { thick: 0.02 }), 'iron', { color: '#575a60', top: 'none' });
   // portholes: brass rings, warm glass
-  for (const side of [1, -1]) for (const a of [-6.6, -5.0, -3.4, 3.0, 4.6, 6.1]) { const s = a / H, y = dk(-a) - 0.80, p = hullAt(s, y, side, 0.03), q = hullAt(s + 0.02, y, side, 0.03), yaw = Math.atan2(-(q[2] - p[2]), q[0] - p[0]) + (side > 0 ? Math.PI : 0); port(b, p, yaw, side); }
+  for (const side of [1, -1]) for (const a of [-6.6, -5.0, -3.4, 3.0, 4.6, 6.1]) { const s = a / H, y = dk(-a) - 0.74, p = hullAt(s, y, side, 0.17), q = hullAt(s + 0.02, y, side, 0.17), yaw = Math.atan2(-(q[2] - p[2]), q[0] - p[0]) + (side > 0 ? Math.PI : 0), lo = hullAt(s, y - 0.2, side), hi = hullAt(s, y + 0.2, side); port(b, p, yaw, Math.atan2(Math.abs(hi[2]) - Math.abs(lo[2]), 0.4)); }
   // name on the bow
-  letters(b, 'TÅLMOD', 0.29, (x, y) => { const s = (6.75 - x) / H; return hullAt(s, dk(-s * H) + 0.13 + y, 1, 0.07); });
+  letters(b, 'TÅLMOD', 0.25, (x, y) => { const s = (6.75 - x) / H; return hullAt(s, dk(-s * H) + 0.07 + y, 1, 0.075); });
 }
-function port(b: Batch, p: V3, yaw: number, side: number): void {
-  void side; b.at(p, yaw, () => { b.add(ring(0.20, 0.045, 18, 6).rot(Math.PI / 2, 0, 0), 'brass.polished', { at: [0, 0, 0.03] }); for (let k = 0; k < 6; k++) b.add(ball(0.02, 5), 'brass', { at: [Math.sin(k * 1.047) * 0.245, Math.cos(k * 1.047) * 0.245, 0.03] }); disc(b, 0.185, [0, 0, 0.022], 0.95); b.add(sheet(8, 1, (u, v) => { const a = lerp(-1.1, 1.1, u), r = 0.27 + v * 0.05; return [Math.sin(a) * r, Math.cos(a) * r, 0.0]; }, { thick: 0.10 }).rot(0, 0, 0), 'snow', {}); });
+function port(b: Batch, p: V3, yaw: number, tilt: number): void {
+  b.at(p, [tilt, yaw, 0], () => { b.add(lathe([[0.235, -0.16], [0.235, 0.02], [0.20, 0.035], [0.18, 0.0], [0, 0.0]], 18).rot(Math.PI / 2, 0, 0), 'brass', { top: 'none' }); b.add(ring(0.205, 0.045, 18, 6).rot(Math.PI / 2, 0, 0), 'brass.polished', { at: [0, 0, 0.03] }); for (let k = 0; k < 6; k++) b.add(ball(0.02, 5), 'brass', { at: [Math.sin(k * 1.047) * 0.245, Math.cos(k * 1.047) * 0.245, 0.04] }); disc(b, 0.185, [0, 0, 0.022], 0.95); b.add(sheet(8, 1, (u, v) => { const a = lerp(-1.1, 1.1, u), r = 0.27 + v * 0.05; return [Math.sin(a) * r, Math.cos(a) * r, 0.0]; }, { thick: 0.10 }).rot(0, 0, 0), 'snow', {}); });
 }
 /** round lit pane with a room behind it */
 export function disc(b: Batch, r: number, at: V3, light = 0.9, tint = '#ffb657'): void { const g = new Geo(), s = b.rng.next() * 40, c = g.v(0, 0, 0, 0, 0, 1, 0, r, s, r / 4, r / 4, 0); let p = g.v(r, 0, 0, 0, 0, 1, r, r, s, r / 4, r / 4, 0); for (let k = 1; k <= 14; k++) { const a = (k / 14) * 6.2832, q = g.v(Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, 1, Math.cos(a) * r, r + Math.sin(a) * r, s, r / 4, r / 4, 0); g.tri(c, p, q); p = q; } b.add(g, 'matte', { at, bucket: 'window', color: tint, data: [Math.round(light * 255), 1, 1, 10] }); }
