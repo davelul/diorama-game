@@ -15,8 +15,8 @@ export const FIGURES: Record<HeroId, FigureDef> = {
     traits: [
       { id: 'linnea1', at: 5, name: l('Long Sight', 'Langsynt'), desc: l('Whatever is more than eight steps away takes 25 % more damage.', 'Alt som er mer enn åtte skritt unna, tar 25 % mer skade.') },
       { id: 'linnea2', at: 12, name: l('Light Feet', 'Lett på foten'), desc: l('Every dash is followed by two seconds in which all weapons work 50 % faster.', 'Hver rulle følges av to sekunder der alle våpen jobber 50 % raskere.') }] },
-  saga: { id: 'saga', weapon: 'opener', hp: 130, speed: 6.2, stats: (st, n) => { st.armour += Math.floor(n / 8); },
-    trait: l('More health than the others, and one more armour for every eight levels.', 'Mer helse enn de andre, og én rustning til for hvert åttende nivå.'),
+  saga: { id: 'saga', weapon: 'opener', hp: 140, speed: 6.2, stats: (st, n) => { st.armour += 1 + Math.floor(n / 6); },
+    trait: l('More health than the others. One armour from the start, and one more for every six levels.', 'Mer helse enn de andre. Én rustning fra starten, og én til for hvert sjette nivå.'),
     ult: { name: l('Shards', 'Skår'), desc: l('Six seconds as whirling porcelain. Nothing can hurt what is already in pieces.', 'Seks sekunder som virvlende porselen. Det som alt er i biter, kan ingen skade.') },
     traits: [
       { id: 'saga1', at: 5, name: l('Mended With Gold', 'Lappet med gull'), desc: l('Every thirtieth pest she fells mends her by 4 health.', 'Hvert trettiende skadedyr hun feller, lapper henne med 4 helse.') },

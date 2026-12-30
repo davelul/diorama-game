@@ -50,17 +50,17 @@ export class Table {
     const h = me.h, r = this.w.rng, n = this.rules.cards + (me.kit.meta.fourth ? 1 : 0) + (h.relics.includes('deck') ? 1 : 0) + (this.rules.cards >= 3 && r.next() < Math.min(0.45, (h.stats.luck - 1) * 0.5) ? 1 : 0), l = this.pool(me), out: Choice[] = [];
     // the first hands are there to give one a second and a third weapon
     if (h.weapons.length < 2 || (h.weapons.length < 3 && this.s.level > 5)) { const f = l.filter((c) => c.kind === 'weapon' && c.fresh); for (let i = h.weapons.length < 2 ? 2 : 1; i > 0; i--) { const c = this.draw(f); if (c) { out.push(plain(c)); l.splice(l.indexOf(c), 1); } } }
-    out.push(...this.deal(l, n - out.length)); r.shuffle(out); if (out.length < 2) out.push(gold(25 + this.s.level), { kind: 'heal', id: 'heal', level: 0, fresh: false, rarity: 0, v: 40 }); return out;
+    out.push(...this.deal(l, n - out.length)); r.shuffle(out); if (out.length < 2) out.push(gold(10), { kind: 'heal', id: 'heal', level: 0, fresh: false, rarity: 0, v: 40 }); return out;
   }
   private startHand(me: Hand): Choice[] { const n = Math.min(4, Math.max(me.h.hero === 'naal' && me.kit.trait === 1 ? 3 : 0, me.kit.meta.packed ? 1 + me.kit.meta.packed : 0)); return n ? this.deal(PASSIVE_IDS.filter((id) => me.kit.passives.includes(id)).map((id): Card => ({ kind: 'passive', id, level: 1, fresh: true, rarity: PASSIVES[id].rarity, w: PASSIVES[id].weight })), n) : []; }
   boons(me: Hand, n: number): Choice[] { return this.deal(Object.values(BOONS).filter((b) => (b.stacks || !me.boons[b.id]) && (!b.only || b.only(me.h))).map((b): Card => ({ kind: 'boon', id: b.id, level: (me.boons[b.id] ?? 0) + 1, fresh: !me.boons[b.id], rarity: b.rarity, w: b.weight * (b.rarity ? me.h.stats.luck : 1) })), n); }
-  relics(me: Hand, n: number): Choice[] { const out = this.deal(Object.values(RELICS).filter((d) => (d.start || me.kit.relics.includes(d.id)) && !me.h.relics.includes(d.id) && !this.banned[me.slot].has(d.id) && (!d.only || d.only(me.h))).map((d): Card => ({ kind: 'relic', id: d.id, level: 1, fresh: true, rarity: d.rarity, w: [1, 1, 0.7, 0.35][d.rarity] * (d.rarity > 1 ? me.h.stats.luck : 1) })), n); return out.length ? out : [gold(60, 1)]; }
+  relics(me: Hand, n: number): Choice[] { const out = this.deal(Object.values(RELICS).filter((d) => (d.start || me.kit.relics.includes(d.id)) && !me.h.relics.includes(d.id) && !this.banned[me.slot].has(d.id) && (!d.only || d.only(me.h))).map((d): Card => ({ kind: 'relic', id: d.id, level: 1, fresh: true, rarity: d.rarity, w: [1, 1, 0.7, 0.35][d.rarity] * (d.rarity > 1 ? me.h.stats.luck : 1) })), n); return out.length ? out : [gold(30, 1)]; }
   /** the scales: something for something */
   private trades(me: Hand): Choice[] {
     const h = me.h, r = this.w.rng, out: Choice[] = [], rel = this.relics(me, 1)[0]; if (rel.kind === 'relic') out.push({ ...rel, take: { kind: 'health', v: 0.2 } });
     const up = this.pool(me, true).filter((c) => c.kind === 'weapon' && c.level < DRAFT.weapon), gives: NonNullable<Choice['take']>[] = [...h.passives.filter((p) => p.level > 1).map((p) => ({ kind: 'passive' as const, id: p.id, v: 1 })), ...h.weapons.filter((o) => o.level > 2 && !o.evolved).map((o) => ({ kind: 'weapon' as const, id: o.id, v: 1 }))];
     if (up.length) { const c = r.pick(up), g = gives.filter((q) => q.id !== c.id); if (g.length) out.push({ ...plain(c), level: c.level + 1, take: r.pick(g) }); }
-    const b = this.boons(me, 1)[0]; if (b) out.push({ ...b, take: { kind: 'gold', v: Math.max(20, Math.min(120, Math.round(h.gold * 0.4))) } }); if (out.length < 3) out.push({ ...gold(60), take: { kind: 'health', v: 0.1 } }); return out;
+    const b = this.boons(me, 1)[0]; if (b) out.push({ ...b, take: { kind: 'gold', v: Math.max(20, Math.min(120, Math.round(h.gold * 0.4))) } }); if (out.length < 3) out.push({ ...gold(35), take: { kind: 'health', v: 0.1 } }); return out;
   }
 
   // -------------------------------------------------------------------------------------------- having
@@ -93,7 +93,7 @@ export class Table {
     if (c.t === 'pick') { const o = l[c.i]; if (!o) return; d.picked[slot] = c.i; this.give(me, o); }
     else if (c.t === 'skip') { if (d.why === 'level') { if (h.skips <= 0) return; h.skips--; this.onSkip(); } d.picked[slot] = -1; }
     else if (c.t === 'reroll') { if (h.rerolls <= 0 || d.why === 'scales' || !this.rules.rerolls) return; h.rerolls--; s.stats.rerolls = (s.stats.rerolls ?? 0) + 1; d.options[slot] = this.hand(me, d.why); this.fresh(d, slot); }
-    else { const o = l[c.i]; if (h.banishes <= 0 || !o || (d.why !== 'level' && d.why !== 'start') || (o.kind !== 'weapon' && o.kind !== 'passive') || !o.fresh) return; h.banishes--; this.banned[slot].add(o.id); const n = this.draw(this.pool(me).filter((q) => !l.some((k) => k.id === q.id && k.kind === q.kind))); if (n) l[c.i] = plain(n); else l.splice(c.i, 1); if (!l.length) l.push(gold(25)); this.fresh(d, slot); }
+    else { const o = l[c.i]; if (h.banishes <= 0 || !o || (d.why !== 'level' && d.why !== 'start') || (o.kind !== 'weapon' && o.kind !== 'passive') || !o.fresh) return; h.banishes--; this.banned[slot].add(o.id); const n = this.draw(this.pool(me).filter((q) => !l.some((k) => k.id === q.id && k.kind === q.kind))); if (n) l[c.i] = plain(n); else l.splice(c.i, 1); if (!l.length) l.push(gold(10)); this.fresh(d, slot); }
     if (this.settled(d)) this.clear();
   }
   private fresh(d: SwarmDraft, slot: number): void { d.seq = ++this.seq; this.since[slot] = d.seq; this.w.emit({ e: 'draft', seq: d.seq }); }
