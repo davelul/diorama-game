@@ -1,0 +1,89 @@
+/**
+ * A stand-in player. Reads only `state` and `def`, answers with ordinary input and commands, so it plays by the same rules as everyone else.
+ * Used by tools/balance.ts, by the fuzz tests, and available for attract mode or an empty chair in co-op.
+ */
+import { CHARMS } from '@/content/charms';
+import { ENEMIES } from '@/content/enemies';
+import { towerCost, TOWERS, towerStats, upgradeCost } from '@/content/towers';
+import { Rng } from '@/core/rng';
+import type { LevelDef } from '@/levels/types';
+import { Nav } from './nav';
+import { Path } from './path';
+import type { Branch, Command, GameState, MoveInput, TowerId } from './types';
+
+export interface BotSkill {
+  /** seconds between decisions */ react: number;
+  /** 0..1 how well money is spent */ build: number;
+  /** 0..1 use of dash and distance */ dodge: number;
+  /** odds per decision of using a ready ability */ cast: number;
+  /** calls waves early when things look fine */ early: boolean;
+  /** uses mechanisms */ mech: boolean;
+}
+export const COMPETENT: BotSkill = { react: 0.2, build: 1, dodge: 0.9, cast: 0.5, early: true, mech: true };
+export const MEDIOCRE: BotSkill = { react: 0.6, build: 0.45, dodge: 0.35, cast: 0.07, early: false, mech: false };
+
+interface Job { plot: number; tower: TowerId; branch: Branch; cost: number; up: boolean }
+/** Rough worth of a tower at level 1..4a/4b, in "damage that matters" per second. */
+const WORTH: Record<TowerId, number[]> = {
+  watch: [13, 24, 40, 88, 92], thimble: [22, 40, 66, 125, 120], globe: [15, 27, 42, 74, 78], lens: [22, 38, 60, 115, 110], leyden: [28, 48, 76, 135, 120], lavender: [20, 36, 60, 100, 100],
+  toybox: [20, 34, 56, 100, 105], musicbox: [10, 19, 32, 65, 62], moneybox: [14, 20, 28, 34, 40], pins: [14, 22, 34, 60, 62],
+};
+export class Bot {
+  input: MoveInput = { mx: 0, mz: 0, pour: false, focus: 0 };
+  /** restrict or bias what it builds (balance experiments) */
+  bias: Partial<Record<TowerId, number>> = {};
+  private paths: Path[]; private nav: Nav; private r: Rng; private t = 0; private job: Job | null = null; private jobT = 0; private cover: number[]; private mind: { x: number; z: number } | null = null; private lane = 0;
+  constructor(readonly def: LevelDef, readonly slot: number, readonly skill: BotSkill, seed = 1, nav?: Nav) {
+    this.paths = def.paths.map((p, i) => new Path(p.pts, p.width, i)); this.nav = nav ?? new Nav(def); this.r = new Rng(seed * 7919 + slot * 31);
+    this.cover = def.plots.map((p) => { let n = 0; for (const q of this.paths) for (let s = 6; s < q.length - 2; s += 1) { const c = q.at(s); if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 < 81) n += 1; } return (n / this.paths.length) * (p.bonus ? 1.25 : 1); });
+  }
+  think(s: GameState): Command[] {
+    const h = s.heroes[this.slot], out: Command[] = []; if (!h || h.state !== 'alive' || s.phase === 'victory' || s.phase === 'defeat') { this.input = { mx: 0, mz: 0, pour: false, focus: 0 }; if (h && s.draft) this.draft(s, out); return out; }
+    this.t -= 1 / 30; if (this.t > 0) { this.steer(s); return out; } this.t = this.skill.react * this.r.range(0.8, 1.2); const K = this.skill, r = this.r;
+    if (s.draft) this.draft(s, out);
+    // ---- look around
+    let close = 0, n8 = 0, lead: (typeof s.enemies)[0] | null = null, lv = 1e9, nearest = 1e9, nx = 0, nz = 0; for (const e of s.enemies) {
+      if (e.flags & 32) continue; const d = Math.hypot(e.x - h.x, e.z - h.z); if (d < 2.4 + ENEMIES[e.type].radius && e.alt < 1.8) close++; if (d < 9) n8++; if (d < nearest) { nearest = d; nx = e.x; nz = e.z; }
+      const p = e.alt > 0.5 ? null : this.paths[e.path]; const rem = p ? p.length - e.s : Math.hypot(e.x - this.def.lamp.x, e.z - this.def.lamp.z) * 1.15; const v = rem + d * 0.45 - (ENEMIES[e.type].boss ? 6 : 0); if (v < lv) { lv = v; lead = e; }
+    }
+    const wave = s.phase === 'wave'; let goal: { x: number; z: number } | null = null; let pour = false;
+    // ---- spend
+    const calm = !wave || (nearest > 7 && lv > 26); if (!this.job || this.jobT <= 0) { this.job = this.plan(s); this.jobT = 6; } this.jobT -= K.react;
+    const job = this.job; if (job) {
+      const p = this.def.plots[job.plot], d = Math.hypot(p.x - h.x, p.z - h.z), q = s.plots[job.plot]; const need = job.cost - (q?.poured ?? 0); const rich = s.gold >= need || (!wave && s.gold > 12 && s.buildT < 6);
+      if (rich && (calm || (d < 5 && nearest > 3))) { if (d > 2.2) goal = p; else { goal = null; if (h.nearPlot === job.plot) { if (q.want !== job.tower || (job.branch && q.branch !== job.branch)) out.push({ t: 'select', plot: job.plot, tower: job.tower, branch: job.branch || undefined }); pour = true; } else goal = p; const done = s.towers.find((t) => t.plot === job.plot); if (done && (!job.up || done.level >= 4)) this.job = null; if (h.flags & 32 && q.poured >= q.cost - 1) this.jobT = 0; } }
+    }
+    if (pour && this.input.pour && !(h.flags & 32) && s.gold > 0) { pour = false; this.job = null; }   // finished: let go of the button
+    // ---- fight
+    if (wave && !goal && !pour) {
+      if (lead) { const d = Math.hypot(lead.x - h.x, lead.z - h.z), want = h.range * 0.72; if (d > h.range * 0.9) goal = { x: lead.x, z: lead.z }; else if (nearest < want * 0.55 && K.dodge > 0.5) { const l = Math.hypot(h.x - nx, h.z - nz) || 1; goal = { x: h.x + ((h.x - nx) / l) * 4, z: h.z + ((h.z - nz) / l) * 4 }; } }
+      if (nearest > 6) { let bd = 14 * 14, c: { x: number; z: number } | null = null; for (const p of s.pickups) if (p.to < 0) { const d = (p.x - h.x) ** 2 + (p.z - h.z) ** 2; if (d < bd) { bd = d; c = p; } } if (c && (lv > 18 || bd < 25)) goal = { x: c.x, z: c.z }; }
+      if (K.mech) s.mechs.forEach((m, i) => { const d = this.def.mechs[i]; if (d.kind !== 'interact' || m.cd > 0 || m.warnT > 0 || m.activeT > 0) return; const reach = Math.hypot(d.x - h.x, d.z - h.z); let n = 0; for (const e of s.enemies) for (const sh of d.shapes) if (sh === 'all' || ('r' in sh ? (e.x - sh.x) ** 2 + (e.z - sh.z) ** 2 < sh.r ** 2 : e.path === sh.path && e.s > sh.from && e.s < sh.to)) { n += ENEMIES[e.type].cost; break; } if (d.effect.buffRate) n = n8 * 0.5; if (reach < 2 && n > 3) out.push({ t: 'mech', index: i }); else if (reach < 13 && n > 7) goal = d; });
+    }
+    if (!wave && !goal && !pour) goal = this.post(s);
+    if (wave) {
+      if (close >= (K.dodge > 0.5 ? 1 : 3) && h.dashCd <= 0 && r.chance(K.dodge * (h.hp < h.maxHp * 0.6 ? 0.9 : 0.4))) { const l = Math.hypot(h.x - nx, h.z - nz) || 1; this.mind = { x: h.x + ((h.x - nx) / l) * 5, z: h.z + ((h.z - nz) / l) * 5 }; goal = this.mind; this.input = { mx: (h.x - nx) / l, mz: (h.z - nz) / l, pour: false, focus: 0 }; out.push({ t: 'dash' }); }
+      if (n8 >= (h.hero === 'flint' ? 3 : 4) || (s.bossId && nearest < 9)) { if (h.qCd <= 0 && r.chance(K.cast)) out.push({ t: 'q' }); }
+      if (h.rCharge >= 1 && r.chance(K.cast * 0.6)) { const crowd = n8 >= 7 || s.bossId > 0 || lv < 14 || (h.hero === 'naal' && (h.hp < h.maxHp * 0.5 || s.lampHp < s.lampMaxHp * 0.7)); if (crowd) out.push({ t: 'r' }); }
+    }
+    if (!wave && !s.draft && K.early && s.buildT > 1 && s.towers.length > 0 && s.gold < 60 && s.lampHp > s.lampMaxHp * 0.6 && h.hp > h.maxHp * 0.7) out.push({ t: 'ready', on: true }); else if (!wave && s.buildT < 0) out.push({ t: 'ready', on: true });
+    this.mind = goal; this.input.pour = pour; this.steer(s); return out;
+  }
+  private steer(s: GameState): void { const h = s.heroes[this.slot], g = this.mind; if (!g || this.input.pour) { this.input.mx = this.input.mz = 0; return; } const d = this.nav.dir(h.x, h.z, g.x, g.z); if (d.d < 0.7) { this.input.mx = this.input.mz = 0; return; } this.input.mx = d.x; this.input.mz = d.z; }
+  /** Where to wait: by the road, about where the towers are. */
+  private post(s: GameState): { x: number; z: number } { if (!s.towers.length) return this.def.spawn; this.lane = (s.nextWave[0]?.path ?? 0) % this.paths.length; const p = this.paths[this.lane]; let b = p.length * 0.5, bs = -1; for (let k = p.length * 0.25; k < p.length * 0.75; k += 3) { const c = p.at(k); let v = 0; for (const t of s.towers) if ((t.x - c.x) ** 2 + (t.z - c.z) ** 2 < 100) v += t.invested; if (v > bs) { bs = v; b = k; } } const c = p.at(b, p.width * 0.5 + 2.5); return { x: c.x, z: c.z }; }
+  private plan(s: GameState): Job | null {
+    const K = this.skill.build, r = this.r; let best: Job | null = null, bv = 0; const has = (t: TowerId): number => s.towers.reduce((n, q) => n + (q.type === t ? 1 : 0), 0); const airComing = s.nextWave.some((g) => ENEMIES[g.enemy].alt > 0); const antiAir = s.towers.reduce((n, t) => n + (TOWERS[t.type].air ? t.level : 0), 0); const left = Math.max(1, (s.waves > 900 ? s.wave + 10 : s.waves) - s.wave + 1); const income = 60 + s.wave * 16;
+    const consider = (plot: number, tower: TowerId, level: number, branch: Branch, cost: number, up: boolean): void => {
+      const w = WORTH[tower], i = level === 4 ? (branch === 'b' ? 4 : 3) : level - 1; let gain = w[i] - (level > 1 ? w[level - 2] : 0); const cov = this.cover[plot] / 14; if (tower === 'moneybox') gain *= left < 4 ? 0 : (0.25 * left) / (1 + has('moneybox') * 1.2); else if (tower === 'pins') gain *= 0.9; else if (tower === 'musicbox') { let near = 0; for (const t of s.towers) if (t.plot !== plot && (t.x - this.def.plots[plot].x) ** 2 + (t.z - this.def.plots[plot].z) ** 2 < 60) near += t.level; gain *= near * 0.22; } else gain *= cov * (tower === 'globe' ? 1.1 : 1);
+      if (!up) gain *= 1 / (1 + 0.45 * has(tower)); if (airComing && antiAir < 4 && TOWERS[tower].air) gain *= 1.6; gain *= this.bias[tower] ?? 1; if (gain <= 0) return;
+      const wait = Math.max(0, cost - s.gold) / income; let v = (gain / cost) * Math.pow(gain, 0.15) / (1 + wait * 0.8); v *= 1 + (1 - K) * r.range(-0.85, 0.85) + K * r.range(-0.06, 0.06); if (v > bv) { bv = v; best = { plot, tower, branch, cost, up }; }
+    };
+    for (const t of s.towers) { if (t.level >= 4) continue; if (t.level < 3) consider(t.plot, t.type, t.level + 1, '', upgradeCost(s, t), true); else for (const b of ['a', 'b'] as const) consider(t.plot, t.type, 4, b, upgradeCost(s, t, b), true); }
+    this.def.plots.forEach((p, i) => { if (s.towers.some((t) => t.plot === i)) return; const part = s.plots[i].poured; for (const t of s.unlocked) if ((TOWERS[t].plot === 'path') === (p.kind === 'path')) consider(i, t, 1, '', Math.max(5, towerCost(s, t) - part), false); });
+    void towerStats; return best;
+  }
+  private draft(s: GameState, out: Command[]): void {
+    const d = s.draft!; if (d.picked[this.slot] !== null || !d.options[this.slot]?.length) return; if (d.t > 27 && this.skill.react > 0) return; let b = '', bv = -1; for (const id of d.options[this.slot]) { const c = CHARMS[id]; if (!c) continue; let v = 1 + c.rarity * 0.8 + (c.tags.includes('bow') ? 0.8 : 0) + this.r.range(0, 0.6); if (this.skill.build < 0.8) v = this.r.next(); if (v > bv) { bv = v; b = id; } } if (b) out.push({ t: 'charm', id: b });
+  }
+}

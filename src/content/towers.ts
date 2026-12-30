@@ -117,6 +117,15 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     b: { cost: 90, range: 3.4, hp: 820, dmg: 12, slow: 0.38, name: l('Flypaper', 'Fluepapir'), desc: l('Sticky on all sides. Nobody leaves in a hurry.', 'Klissete på alle kanter. Ingen har det travelt herfra.') },
   },
 };
+/** Where shots, sparks and smoke leave a tower: [height above ground, distance along aim] for levels 1, 2, 3, 4a, 4b. Matches the models. */
+const MUZZLE: Partial<Record<TowerId, [number, number][]>> = {
+  watch: [[2.3, 0.8], [2.95, 0.85], [3.55, 0.9], [4.9, 1.5], [4.1, 0.9]],
+  thimble: [[1.9, 0.55], [2.3, 0.6], [2.8, 0.65], [3.6, 0.5], [3.4, 0.9]],
+  leyden: [[2.65, 0], [3.2, 0], [4.05, 0], [5, 0], [3.9, 0]],
+  lavender: [[1.8, 0], [2.2, 0], [2.6, 0], [3.3, 0.6], [2.8, 0]],
+  lens: [[2.4, 0.4], [2.8, 0.4], [3.2, 0.4], [3.6, 0.4], [3.6, 0.4]],
+};
+export const muzzle = (type: TowerId, level: number, branch: Branch = ''): [number, number] => MUZZLE[type]?.[level >= 4 ? (branch === 'b' ? 4 : 3) : level - 1] ?? [2, 0];
 export const LENS_RAMP = { time: 2.6, max: 3, keep: 0.35 };
 /** Range bonus of a `high` plot. */
 export const HIGH_BONUS = 0.2;

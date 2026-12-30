@@ -1,0 +1,26 @@
+/** Coarse walkability grid with cached distance fields. Used by bots (balance runs, attract mode, stand-in friends). */
+import type { LevelDef } from '@/levels/types';
+import { canStand, pushOut } from './move';
+
+const N = 100, HALF = 40, C = (2 * HALF) / N;
+export class Nav {
+  private free = new Uint8Array(N * N); private fields = new Map<number, Uint16Array>();
+  constructor(readonly def: LevelDef) {
+    const p = { x: 0, z: 0 }; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { p.x = (i + 0.5) * C - HALF; p.z = (j + 0.5) * C - HALF; const x = p.x, z = p.z; this.free[j * N + i] = canStand(def, x, z) && pushOut(def.colliders, p, 0.45) < 0.25 ? 1 : 0; }
+  }
+  private cell(x: number, z: number): number { const i = Math.max(0, Math.min(N - 1, Math.floor((x + HALF) / C))), j = Math.max(0, Math.min(N - 1, Math.floor((z + HALF) / C))); return j * N + i; }
+  private near(k: number): number { if (this.free[k]) return k; const ci = k % N, cj = (k / N) | 0; for (let r = 1; r < 10; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const a = ci + i, b = cj + j; if (a >= 0 && b >= 0 && a < N && b < N && this.free[b * N + a]) return b * N + a; } return k; }
+  private field(goal: number): Uint16Array {
+    let f = this.fields.get(goal); if (f) return f; if (this.fields.size > 160) this.fields.clear(); f = new Uint16Array(N * N).fill(65535); let q = [goal]; f[goal] = 0; let d = 0;
+    // two-cost flood: straight 2, diagonal 3
+    const buckets: number[][] = [q]; while (d < buckets.length) { q = buckets[d] ?? []; for (const k of q) { if (f[k] !== d) continue; const i = k % N, j = (k / N) | 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if (!a && !b) continue; const u = i + a, v = j + b; if (u < 0 || v < 0 || u >= N || v >= N) continue; const n = v * N + u; if (!this.free[n]) continue; if (a && b && (!this.free[j * N + u] || !this.free[v * N + i])) continue; const c = d + (a && b ? 3 : 2); if (c < f[n]) { f[n] = c; (buckets[c] ??= []).push(n); } } } d++; } this.fields.set(goal, f); return f;
+  }
+  /** Unit direction to walk from (x,z) to get to (gx,gz); zero when there. */
+  dir(x: number, z: number, gx: number, gz: number): { x: number; z: number; d: number } {
+    const dx = gx - x, dz = gz - z, d = Math.hypot(dx, dz); if (d < 0.05) return { x: 0, z: 0, d: 0 }; let clear = true; for (let t = 0.5; t < d; t += 0.5) if (!this.free[this.cell(x + (dx / d) * t, z + (dz / d) * t)]) { clear = false; break; } if (clear) return { x: dx / d, z: dz / d, d };
+    const f = this.field(this.near(this.cell(gx, gz))), k = this.near(this.cell(x, z)); let best = f[k], bi = k; const i = k % N, j = (k / N) | 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const u = i + a, v = j + b; if (u < 0 || v < 0 || u >= N || v >= N) continue; const n = v * N + u; if (f[n] < best && this.line(k, n)) { best = f[n]; bi = n; } }
+    if (bi === k) return { x: dx / d, z: dz / d, d }; const tx = ((bi % N) + 0.5) * C - HALF - x, tz = (((bi / N) | 0) + 0.5) * C - HALF - z, l = Math.hypot(tx, tz) || 1; return { x: tx / l, z: tz / l, d: f[k] * 0.5 * C };
+  }
+  private line(a: number, b: number): boolean { const ai = a % N, aj = (a / N) | 0, bi = b % N, bj = (b / N) | 0; for (let t = 1; t <= 4; t++) { const i = Math.round(ai + ((bi - ai) * t) / 4), j = Math.round(aj + ((bj - aj) * t) / 4); if (!this.free[j * N + i]) return false; } return true; }
+  reachable(x: number, z: number, gx: number, gz: number): boolean { return this.field(this.near(this.cell(gx, gz)))[this.near(this.cell(x, z))] < 65535; }
+}
