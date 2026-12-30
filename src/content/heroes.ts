@@ -83,7 +83,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     bow: { name: l('Tinder Bow', 'Fyrbue'), desc: l('Arrows that set pests alight. The fire stacks three times.', 'Piler som setter fyr på skadedyr. Ilden kan bygges opp i tre lag.') },
     q: { name: l('Strike', 'Fyr løs'), cd: 7, desc: l('Dash along the ground like a match along its box. The trail keeps burning.', 'Suser langs bakken som en fyrstikk langs esken. Sporet brenner videre.') },
     r: { name: l('Bonfire', 'Bål'), cd: 65, desc: l('Everything around him catches fire at once. He says it was on purpose.', 'Alt rundt ham tar fyr på én gang. Han sier det var meningen.') },
-    stars: 10, speed: 6.5, range: 9.5, dmg: 9.2, period: 0.56, arrow: 'firearrow', arrowSpeed: 27, crit: 0.05, critMul: 2, pierce: 0, bounce: 0, bounceMul: 0, ap: 1, burn: 6.2, burnT: 3, knock: 0,
+    stars: 10, speed: 6.5, range: 9.5, dmg: 9.5, period: 0.56, arrow: 'firearrow', arrowSpeed: 27, crit: 0.05, critMul: 2, pierce: 0, bounce: 0, bounceMul: 0, ap: 1, burn: 6.4, burnT: 3, knock: 0,
     ratings: { power: 5, reach: 2, crowd: 4, control: 2, support: 1 },
   },
   naal: {
@@ -92,7 +92,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     bow: { name: l('Needle Bow', 'Nålebue'), desc: l('The thread pulls each needle on to two more pests nearby.', 'Tråden drar hver nål videre til to skadedyr til i nærheten.') },
     q: { name: l('Stitch', 'Sy sammen'), cd: 11, desc: fill(l('Sews up to {n} pests together. They slow down, and what hurts one hurts them all.', 'Syr sammen opptil {n} skadedyr. De sakker farten, og det som skader én, skader alle.'), { n: A.stitch.n }) },
     r: { name: l('Patchwork', 'Lappeteppe'), cd: 70, desc: fill(l('Mends and shields the Lamp, shakes every tower free, and hurries figures and towers along for {dur} seconds.', 'Lapper og skjermer Lampen, løsner alle tårn og får figurer og tårn til å skynde seg i {dur} sekunder.'), { dur: A.patchwork.dur }) },
-    stars: 18, speed: 6.1, range: 9.5, dmg: 9.6, period: 0.56, arrow: 'needle', arrowSpeed: 32, crit: 0.05, critMul: 2, pierce: 0, bounce: 2, bounceMul: 0.7, ap: 3, burn: 0, burnT: 0, knock: 0,
+    stars: 18, speed: 6.1, range: 9.5, dmg: 9.3, period: 0.56, arrow: 'needle', arrowSpeed: 32, crit: 0.05, critMul: 2, pierce: 0, bounce: 2, bounceMul: 0.7, ap: 3, burn: 0, burnT: 0, knock: 0,
     ratings: { power: 3, reach: 3, crowd: 4, control: 4, support: 5 },
   },
   saga: {
@@ -101,7 +101,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     bow: { name: l('Letter Opener', 'Brevåpneren'), desc: l('A brass blade that sweeps everything in front of her: left, right, and a third stroke from above that stuns and pushes. She jumps for whatever flies.', 'Et messingblad som feier alt foran henne: venstre, høyre, og et tredje slag ovenfra som lammer og dytter. Det som flyr, hopper hun etter.') },
     q: { name: l('Gold Seam', 'Gullsøm'), cd: 8, desc: l('Darts straight through a line of pests. A seam of gold stays in the air behind her, and bursts a moment later.', 'Farer tvers gjennom en rekke skadedyr. En søm av gull blir hengende i lufta bak henne og sprenges et øyeblikk etter.') },
     r: { name: l('Shards', 'Skår'), cd: 70, desc: fill(l('Goes to pieces for {dur} seconds and sweeps the road around her with them. Then she is mended, with a blow of gold.', 'Går i knas i {dur} sekunder og feier veien rundt seg med bitene. Så blir hun hel igjen, med et smell av gull.'), { dur: A.shards.dur }) },
-    stars: 0, speed: 6.6, range: 3.4, dmg: 10.5, period: 0.5, arrow: 'shard', arrowSpeed: 26, crit: 0.08, critMul: 2, pierce: 0, bounce: 0, bounceMul: 0, ap: 4, burn: 0, burnT: 0, knock: 0,
+    stars: 0, speed: 6.6, range: 3.4, dmg: 10, period: 0.5, arrow: 'shard', arrowSpeed: 26, crit: 0.08, critMul: 2, pierce: 0, bounce: 0, bounceMul: 0, ap: 4, burn: 0, burnT: 0, knock: 0,
     ratings: { power: 5, reach: 1, crowd: 5, control: 3, support: 1 },
   },
   rune: {
@@ -110,7 +110,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     bow: { name: l('Quill Staff', 'Fjærstaven'), desc: l('Drops of ink that find their own way, burst, and do not mind armour. When an inked pest falls, the ink splashes onto its neighbours.', 'Blekkdråper som finner veien selv, sprekker og ikke bryr seg om panser. Når et skadedyr med blekk på seg faller, spruter blekket på naboene.') },
     q: { name: l('Full Stop', 'Punktum'), cd: 11, desc: fill(l('A blot that draws everything around it to its middle for {dur} seconds. Then it closes.', 'En flekk som trekker alt rundt seg inn mot midten i {dur} sekunder. Så lukker den seg.'), { dur: A.blot.dur }) },
     r: { name: l('The Last Chapter', 'Siste kapittel'), cd: 72, desc: fill(l('Writes {n} signs into the sky. They come down one after another, where the pests stand thickest.', 'Skriver {n} tegn på himmelen. De kommer ned ett etter ett, der skadedyrene står tettest.'), { n: A.chapter.n }) },
-    stars: 0, speed: 5.7, range: 9, dmg: 14.1, period: 1.05, arrow: 'ink', arrowSpeed: 16, crit: 0.05, critMul: 2, pierce: 0, bounce: 0, bounceMul: 0, ap: 99, burn: 0, burnT: 0, knock: 0, splash: 0.6, splashR: 1.6,
+    stars: 0, speed: 5.7, range: 9, dmg: 14.3, period: 1.05, arrow: 'ink', arrowSpeed: 16, crit: 0.05, critMul: 2, pierce: 0, bounce: 0, bounceMul: 0, ap: 99, burn: 0, burnT: 0, knock: 0, splash: 0.6, splashR: 1.6,
     ratings: { power: 3, reach: 3, crowd: 5, control: 4, support: 2 },
   },
 };
