@@ -82,14 +82,14 @@ export class Engine {
     r.setTransparentSort((a: any, b: any) => (a.object.layers.mask & (1 << LAYER.FX) ? 1 : 0) - (b.object.layers.mask & (1 << LAYER.FX) ? 1 : 0) || a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || b.z - a.z || a.id - b.id);
     container.appendChild(r.domElement);
     const cv = r.domElement; cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
-    cv.addEventListener('webglcontextrestored', () => { this.lost = false; this.sky.dirty = true; this.shadowDirty = true; this.tq = null; this.initTimer(); for (const f of this.onRestore) f(); if (this.again) { this.born = -1; void this.warmup({ ...this.again, limit: 8000 }); } });
+    cv.addEventListener('webglcontextrestored', () => { this.lost = false; this.sky.dirty = true; this.backdrop.rebake(); this.shadowDirty = true; this.tq = null; this.initTimer(); for (const f of this.onRestore) f(); if (this.again) { this.born = -1; void this.warmup({ ...this.again, limit: 8000 }); } });
     this.camera.layers.enable(LAYER.REFRACT); this.camera.layers.enable(LAYER.FX);
     this.sun.castShadow = true; this.scene.add(this.sun, this.sun.target);
     this.lights = new LightPool(this.scene, quality.pointLights);
     const n2 = makeNoise2D(); n2.anisotropy = 2; U.tNoise.value = n2;
     this.shared = { uProj: { value: new THREE.Vector4(1, 1, 1, 400) }, uZRef: { value: 0 }, uInvView: { value: this.camera.matrixWorld }, uCamPos: U.uCamPos, uSunDir: U.uSunDir, uDof: { value: new THREE.Vector4(40, 0, 1, 0) } };
     this.sky = new SkyEnv();
-    this.shadow = new SunShadow(this.sun); this.backdrop = new Backdrop(this.sky); this.scene.add(this.backdrop.group);
+    this.shadow = new SunShadow(this.sun); this.backdrop = new Backdrop(); this.scene.add(this.backdrop.group);
     this.ink = new Ink(this.shared); this.scene.add(this.ink.mesh); this.fog = new Fog(this.shared, this.shadow.tall.texture); this.bokeh = new Dof(this.shared);
     this.develop = makeDevelop(this.shared, this.fog.u); this.output = makeOutput();
     this.atmos = new Atmosphere([DEFAULT_ATMO]); this.air = this.atmos.air;
@@ -207,7 +207,7 @@ export class Engine {
     // --- content bounds: measured on the first frames after a level is set
     const nc = this.scene.children.length; if (this.fitIn > 0 || (this.frame < 40 && nc !== this.nChildren)) { this.fitContent(); this.fitIn = 0; } this.nChildren = nc;
     // --- light
-    this.sky.update(r, a, this.time, this.adapt); this.backdrop.sync(a, this.sky);
+    this.sky.update(r, a, this.time, this.adapt); this.backdrop.sync(r, a);
     const auto = this.scene.matrixWorldAutoUpdate; if (auto) this.scene.updateMatrixWorld(); this.scene.matrixWorldAutoUpdate = false;
     r.setRenderTarget(null); this.shadow.render(r, this.scene, this.content, a.sunDir, this.frame, q.shadowEvery, cut || this.shadowDirty); this.shadowDirty = false;
     // --- opaque
@@ -292,7 +292,7 @@ export class Engine {
   }
   /** Remove level content between runs (keeps lights). */
   clearLevel(): void { this.shadow.reset(); this.born = -1; this.again = null; this.lights.clear(); this.preRender.clear(); this.contentRoot = null; this.fitIn = 1; SURFACE.wet = SURFACE.water = false; U.uWetness.value = 0; U.uWaterY.value = -1000; this.rain = null; }
-  dispose(): void { for (const x of [this.sky, this.shadow, this.ink, this.fog, this.bloom, this.bokeh, this.develop, this.output, this.rtScene, this.rtOpaque, this.rtLdr]) x.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); }
+  dispose(): void { for (const x of [this.sky, this.shadow, this.backdrop, this.ink, this.fog, this.bloom, this.bokeh, this.develop, this.output, this.rtScene, this.rtOpaque, this.rtLdr]) x.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); }
 }
 
 interface WarmOptions { /** unparented objects wearing what only appears later */ extra?: THREE.Object3D[]; /** rain or puddles may come later in the day */ wet?: boolean; /** ms to wait for the driver before going on regardless */ limit?: number }
