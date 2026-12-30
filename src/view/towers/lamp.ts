@@ -29,7 +29,7 @@ export class LampView {
   private rig: Rig | null = null; private lvl = 0; private age = 99; private f = stillFrame({ live: true }); private flare = 9; private glow = 0;
   constructor(private parent: THREE.Group) {}
   update(c: ViewCtx, fx: TowerFx): void {
-    const L = c.state.lamp, l = c.def.lamp, dt = c.dt; if (!L) return; this.age += dt; this.flare += dt;
+    const L = c.state.lamp, l = c.def.lamp, dt = c.dt; if (!L || !l) return; this.age += dt; this.flare += dt;
     if (L.level !== this.lvl) { const first = this.f.t === 0 || L.level < this.lvl; this.rig?.dispose(); this.rig = null; this.lvl = L.level; if (L.level > 0) { this.rig = new Rig(lampDesign(Math.min(3, L.level))); this.rig.root.position.set(l.x, l.y, l.z); this.rig.root.rotation.y = c.def.camera.yaw * (Math.PI / 180); this.rig.root.updateMatrixWorld(true); this.parent.add(this.rig.root); this.rig.upgrade = true; this.age = first ? 99 : 0; } }
     const f = this.f, near = c.localSlots.some((s) => c.state.heroes[s]?.nearLamp); this.glow += ((near && L.cost > 0 ? 1 : 0) - this.glow) * (1 - Math.exp(-9 * dt)); f.t = c.engine.time; f.dt = dt; f.spin += dt * (1 + 4 * Math.exp(-this.age * 1.6) + 8 * Math.exp(-this.flare * 1.2)); f.ant = this.glow; const spare = L.level >= 3 && !L.spare ? 0 : 1; f.wealth += (spare - f.wealth) * (1 - Math.exp(-3 * dt));
     const r = this.rig; if (r) { r.age = this.age < 1 ? this.age : 99; r.data.hover = this.glow * 0.8; r.data.flash = Math.max(0, 1 - this.age * 2.5, 1 - this.flare * 1.6); r.resetPose(); r.d.anim(r, f, null); r.update(); }

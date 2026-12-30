@@ -42,7 +42,7 @@ const JAM: Record<JamKind, number> = { '': 0, glue: 1, web: 2, sting: 3, dust: 4
 const HUSH = 0.13;
 
 class TowerView {
-  rig: Rig; f: Frame; light: LogicalLight | null = null; seen = 0; yaw: number; private v: Variant; private aim: number; private hp = 1; private chewT = -99; eventT = -99; private wealth = 0; earned = 0; private built: number; private zap = -9; private jam: JamKind = ''; private lean = 0; private next: Variant | null = null; private hush = 0; private want = 0;
+  rig: Rig; f: Frame; light: LogicalLight | null = null; seen = 0; yaw: number; private v: Variant; private aim: number; private hp = 1; private chewT = -99; eventT = -99; private wealth = 0; earned = 0; private built: number; private zap = -9; private jam: JamKind = ''; private lean = 0; private next: Variant | null = null; private hush = 0; private sun = 0;
   constructor(private ctx: ViewCtx, private parent: THREE.Group, public t: Tower) {
     this.v = variantOf(t.level, t.branch); this.yaw = plotYaw(ctx, t.plot); this.rig = this.mount(); this.aim = wrap(t.aim - this.yaw); this.built = t.builtT; this.hp = t.hp / t.maxHp;
     this.f = stillFrame({ live: true, seed: (t.id * 1.618) % 7, targets: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }); this.f.spin = t.id * 3.7;
@@ -67,6 +67,8 @@ class TowerView {
     const hp = t.hp / Math.max(1, t.maxHp); if (hp < this.hp - 1e-4 && now - this.chewT > 0.32) this.chewT = now; this.hp = hp; f.hp = damp(f.hp, hp, 12, dt); f.chew = now - this.chewT; f.event = now - this.eventT;
     this.wealth = 1 - Math.exp(-(t.invested * 0.6 + this.earned) / 320); f.wealth = damp(f.wealth, this.wealth, 2, dt);
     f.nt = 0; if (t.type === 'lens') for (const id of t.beams) { const e = byId.get(id); if (!e || f.nt >= 3) continue; const k = c.alpha, x = e.px + (e.x - e.px) * k, z = e.pz + (e.z - e.pz) * k; f.targets[f.nt++].set(x, c.y(x, z) + Math.max(0, e.alt) + 0.45 * e.scale, z); if (this.v === 5) break; }
+    // a burning glass within reach of an improved Lamp drinks its light at any hour: a wheel of rays stands behind the eye
+    if (t.type === 'lens') { const L = c.state.lamp, l = c.def.lamp, lit = !!L && L.r > 0 && Math.hypot(t.x - l.x, t.z - l.z) <= L.r; this.sun = damp(this.sun, lit ? 1 : 0, 4, dt); if (lit) f.night *= 1 - this.sun; if (this.sun > 0.02 && r.age > 0.8) { r.at('eye', _p); fx.sprite(Q.HALO, _p, 1.7 * this.sun, WARM, 0.55 * (1 - f.dis), 12, f.t * 0.2, -0.9); } }
     const age = now - this.built; r.age = age < BUILD_T + 0.1 ? Math.max(0, age) : 99; D.dis = f.dis; D.kind = JAM[this.jam]; D.boost = clamp01((f.boost - 1) * 1.6); D.heat = f.ramp; D.swirl = f.spin; D.flash = damp(D.flash, 0, 9, dt); D.charge = t.type === 'leyden' ? (f.shot < 0.25 ? 1 - f.shot * 2 : clamp01(f.shot / f.period) * 0.55 + f.ant * 0.45) * (1 - f.dis) : 0; D.hover = damp(D.hover, hover, 12, dt);
     this.lean = damp(this.lean, stuck && this.jam === 'knock' ? 0.24 : 0, stuck ? 18 : 7, dt); r.lean = this.lean < 0.002 ? 0 : this.lean * (1 + 0.1 * Math.sin(f.t * 2.6)); r.leanDir = f.seed * 2.4 - this.yaw; r.shake = f.dis > 0.02 && this.jam === 'glue' ? 0.035 * Math.sin(f.t * 23) * Math.max(0, Math.sin(f.t * 1.9)) * f.dis : 0;
     r.resetPose(); r.d.anim(r, f, fx); r.update();

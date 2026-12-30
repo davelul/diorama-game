@@ -61,7 +61,7 @@ export function createPlots(ctx: ViewCtx): ViewSystem {
         if (w.tower === 'musicbox' && R > 0) for (const o of S.towers) if (o.plot !== w.plot && Math.hypot(o.x - d.x, o.z - d.z) < R) { const od = defs[o.plot]; if (od.kind === 'std') rings.round(o.x, ys[o.plot], o.z, 1.58, ROSE, 1, 0, 0, 1); }
       });
       { // the Lamp: how far its light reaches, how far it will after the next step, and the coins poured in
-        const L = S.lamp, l = c.def.lamp, y0 = c.y(l.x, l.z); if (L) { const nl = c.localSlots.some((q) => S.heroes[q]?.nearLamp) && L.cost > 0, step = LAMP_STEPS[L.level], k = L.cost > 0 ? Math.min(1, L.poured / L.cost) : 0; lp.glow = damp(lp.glow, nl ? 1 : k > 0 ? 0.4 : 0, 9, dt); lp.k = k < lp.k - 0.02 ? k : damp(lp.k, k, 18, dt); lp.r = damp(lp.r, L.r, 3, dt);
+        const L = S.lamp, l = c.def.lamp; if (L && l) { const y0 = c.y(l.x, l.z), nl = c.localSlots.some((q) => S.heroes[q]?.nearLamp) && L.cost > 0, step = LAMP_STEPS[L.level], k = L.cost > 0 ? Math.min(1, L.poured / L.cost) : 0; lp.glow = damp(lp.glow, nl ? 1 : k > 0 ? 0.4 : 0, 9, dt); lp.k = k < lp.k - 0.02 ? k : damp(lp.k, k, 18, dt); lp.r = damp(lp.r, L.r, 3, dt);
           if (lp.r > 0.5) rings.light(l.x, y0, l.z, lp.r, SUN, 0.7); if (lp.glow > 0.02) { rings.round(l.x, y0, l.z, 2.3, GOLD, lp.glow, lp.k, lp.glow, 1); if (step && step.r > L.r && nl) rings.range(l.x, y0, l.z, step.r, GOLD, 0.8 * lp.glow, 1, 0.8); } }
       }
       base.update(); st.forEach((v, i) => { const r = 1 - v.wake; base.tag('base' + i, r); base.tag('m' + i, r); }); coins.count = nc; coins.instanceMatrix.needsUpdate = nc > 0; rings.flush();
