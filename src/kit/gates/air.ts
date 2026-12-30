@@ -48,7 +48,7 @@ const lofty: Builder = (r) => {
   b.add(beam([0, y1 + 0.08, -0.3], [0, y1 + 0.08, 0.85], 0.16, 0.18), 'wood', { color: wd }); b.add(ring(0.11, 0.035, 14, 6).rot(0, 0, PI / 2), 'iron', { at: [0, y1 - 0.12, 0.72], color: look.metal }); b.add(rope([0, y1 - 0.22, 0.72], [0.08, h * 0.12, 0.7], 0.024), 'rope'); b.add(tube([[0.08, h * 0.12, 0.7], [0.08, h * 0.02, 0.7], [0.15, -0.03, 0.7], [0.2, 0.05, 0.7]], 0.028, { around: 6 }), 'iron', { color: look.metal });
   const leaf = (s: number): void => r.door([s * (w / 2 + 0.01), 0, 0.13], 0, (k) => { const lw = w / 2, n = 4; for (let i = 0; i < n; i++) k.add(box(lw / n - 0.012, h - 0.05, 0.07, { grain: 'y', rng, wobble: 0.006 }), 'wood.paint', { at: [-s * ((i + 0.5) / n) * lw, 0, 0], color: paint, jitter: 0.05 }); for (const y of [-h * 0.3, h * 0.3]) k.add(box(lw - 0.06, 0.13, 0.05, { bevel: 0.015 }), 'wood.paint', { at: [-s * lw / 2, y, 0.055], color: shade(paint, 1.15) }); k.add(beam([-s * 0.06, -h * 0.26, 0.05], [-s * (lw - 0.06), h * 0.26, 0.05], 0.11, 0.04), 'wood.paint', { color: shade(paint, 1.15) }); }, (o, k) => { o.rotation.y = s * k * 2.35; });
   leaf(-1); leaf(1);
-  return { tube: { hole, z0: look.stand ? -0.2 : -0.03, z1: -Math.min(D - 0.1, 1.7), taper: 0.95, floor: -h / 2 }, crumbs: [[-w * 0.35, -h / 2, 0.3], [w * 0.35, -h / 2, 0.3]], sign: [0, y0 - 0.45, 0.3], debris: 'feathers' };
+  return { tube: { hole, z0: look.stand ? -0.2 : -0.03, z1: look.stand === 'roof' ? -0.95 : -Math.min(D - 0.1, 1.7), taper: 0.95, floor: -h / 2, rise: look.stand === 'roof' ? 1.06 : 0 }, crumbs: [[-w * 0.35, -h / 2, 0.3], [w * 0.35, -h / 2, 0.3]], sign: [0, y0 - 0.45, 0.3], debris: 'feathers' };
 };
 /** Great paper lantern on a red gallows; something has eaten its way out. */
 const paperLantern: Builder = (r) => {

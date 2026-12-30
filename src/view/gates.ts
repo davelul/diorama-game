@@ -13,10 +13,10 @@ import type { ViewCtx, ViewSystem } from './types';
 import { setGateMouths } from './gates-emerge';
 import { Signs, type Notice } from './gates-signs';
 
-/** shape: 0 round and curious, 1 slanted and cross, 2 eight in a cluster, 3 beads */
+/** The eyes each one is drawn with (iris colour in ./pests/models), as they look from the dark. shape: 0 round and curious, 1 slanted and cross, 3 beads */
 const EYES: Record<EnemyId, [shape: number, size: number, color: string]> = {
-  silverfish: [3, 0.44, '#c8f0ff'], beetle: [0, 0.5, '#ffc23a'], dustbunny: [0, 0.62, '#ffffff'], dustling: [0, 0.4, '#ffffff'], moth: [0, 0.62, '#d8ffb0'], pillbug: [3, 0.5, '#bfe0ff'], ant: [3, 0.46, '#ff9a5a'], earwig: [1, 0.44, '#ffb040'], larva: [3, 0.5, '#e8ff9a'], woodworm: [3, 0.46, '#ffd08a'],
-  weevil: [0, 0.44, '#b8ff8a'], mold: [0, 0.6, '#8affd0'], hornet: [1, 0.5, '#ffd21e'], stag: [1, 0.7, '#ff6a4a'], spiderling: [2, 0.42, '#e0a0ff'], spider: [2, 1.35, '#ff5a5a'], centipede: [1, 1.05, '#ff7a2a'], mouse: [1, 1.3, '#ff4a4a'], hawkmoth: [0, 1.0, '#ff8a2a'],
+  silverfish: [3, 0.52, '#7fe4ff'], beetle: [0, 0.52, '#ff9a2e'], dustbunny: [0, 0.62, '#ff8ab8'], dustling: [0, 0.42, '#8ab4ff'], moth: [3, 0.72, '#ff8a9e'], pillbug: [0, 0.5, '#5fe0d0'], ant: [1, 0.48, '#d8f04a'], earwig: [1, 0.46, '#ffd52a'], larva: [0, 0.52, '#b98aff'], woodworm: [0, 0.52, '#6accff'],
+  weevil: [0, 0.48, '#ff7ab0'], mold: [0, 0.66, '#ffc85a'], hornet: [1, 0.56, '#ff6a4a'], stag: [1, 0.78, '#ffb03a'], spiderling: [0, 0.44, '#a8f060'], spider: [1, 1.15, '#4aff90'], centipede: [1, 1.05, '#ffb42e'], mouse: [1, 1.25, '#ff4a4a'], hawkmoth: [1, 1.05, '#ff5a9e'],
 };
 const TINT = Object.fromEntries(Object.entries(EYES).map(([k, v]) => [k, new THREE.Color(v[2])])) as Record<EnemyId, THREE.Color>;
 /** what a gate throws up when it opens */
@@ -55,7 +55,7 @@ export function createGates(ctx: ViewCtx): ViewSystem {
         // awake: the closer it gets, the more of them come forward
         const want = !awake ? 0 : build ? 0.35 + 0.65 * (1 - clamp01(eta / 30)) : 1; l.stir += (want - l.stir) * (1 - Math.exp(-dt * 1.5));
         const next = (l.boss || q?.next || l.last) as EnemyId | ''; if (next) l.last = next; const look = next ? EYES[next] : EYES.beetle, wait = l.boss ? 1 : build ? 1 : smooth(0.5, 1.6, eta);
-        const pairs = l.boss ? smooth(0.15, 0.4, run) * (1 - smooth(1.0, 1.25, since / l.dur)) : awake && next ? Math.min(ENEMIES[next].boss ? 1 : 3, 1 + left / 7) * smooth(0.12, 0.4, l.stir) * wait : 0;
+        const pairs = l.boss ? smooth(0.12, 0.35, run) * (1 - smooth(0.78, 0.9, since / l.dur))   /* its own eyes take over */ : awake && next ? Math.min(ENEMIES[next].boss ? 1 : 3, 1 + left / 7) * smooth(0.12, 0.4, l.stir) * wait : 0;
         g.eyes(pairs, l.boss ? 0.15 + 0.75 * run : 0.15 + 0.75 * l.stir, look[1] * Math.min(1.25, g.plan.h / (g.air ? 1.5 : 2.3)), look[0], next ? TINT[next] : TINT.beetle);
         // light in the depth: a hint while something waits, a blaze behind a boss
         const lit = l.boss ? 0.35 + 1.05 * run : opening ? 0.3 + 0.35 * run : awake ? (build ? 0.16 * l.stir : 0.34) : 0; l.glow += (lit - l.glow) * (1 - Math.exp(-dt * (lit > l.glow ? 5 : 1.6))); g.glow(l.glow * (1 + 0.05 * Math.sin(t * 7 + i * 2) + 0.03 * Math.sin(t * 17.3 + i)));
