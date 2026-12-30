@@ -4,6 +4,7 @@ import type { Engine } from '@/render/engine';
 import type { LevelDef } from '@/levels/types';
 import type { LabFactory } from './index';
 import { buildTerrain, mask as m } from '@/kit/terrain';
+import { buildGrass, setBend, type GrassKind } from '@/kit/grass';
 import { buildPlinth, type StrataName, type WoodName } from '@/kit/plinth';
 
 export interface LandScene { group: THREE.Group; cam?: [number, number, number, number?, number?, number?, number?]; update?(dt: number, t: number): void }
@@ -20,6 +21,11 @@ export async function terrainScene(engine: Engine, def: LevelDef, show: string, 
   ] });
   g.add(T.group);
   g.add(buildPlinth(engine, def, { strata: (p.get('strata') ?? 'loam') as StrataName, wood: (p.get('wood') ?? 'walnut') as WoodName }).group);
+  if (show === 'terrain') return { group: g };
+  const kind = (show === 'wheat' ? 'wheat' : p.get('kind') ?? 'meadow') as GrassKind; const field = show === 'wheat' || p.has('field');
+  const t0 = performance.now(); const gr = buildGrass(engine, def, field ? { kind, on: ['grass', 'dryGrass'] } : { kind }); g.add(gr.group); console.log(`[v] grass ${kind}: ${gr.tufts} tufts, ${gr.blades} blades, ${gr.tris} tris, ${(performance.now() - t0).toFixed(0)} ms, ${gr.group.children.length} chunks`);
+  setBend(0, -2, def.height(-2, 1), 1, 1.1);
+  if (show === 'grass' || show === 'wheat') return { group: g };
   if (show === 'plinth') return { group: g, cam: [18, 14, 60, 0, -2, 0, 30] };
   return { group: g };
 }
