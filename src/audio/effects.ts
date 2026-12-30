@@ -123,19 +123,19 @@ export class Effects {
       case 'jam': { const t = s.towers.find((q) => q.id === e.tower), p = t ? { x: t.x, z: t.z } : {}; this.play(`jam_${e.kind}`, { ...p, prio: 3, vary: 0.8 }); if (this.ok('jamnote', 0.25)) { const c = this.music.safe(this.music.tonic(67), 4); [2, 1, 0].forEach((k, i) => this.tone('kalimba', c[k], 0.16 + i * 0.13, 0.62 - 0.08 * i, t?.x, t?.z, 0.15)); } if (t) this.stuck.set(t.id, this.mix.now + 2.4); break; }
       case 'free': { this.stuck.delete(e.tower); const t = s.towers.find((q) => q.id === e.tower), g = e.by >= 0 ? who(e.by) : 0.6; this.play('unjam', { ...(t ? { x: t.x, z: t.z } : {}), g, prio: 2, vary: 0.5 }); if (this.ok('freenote', 0.2)) { const c = this.music.safe(this.music.tonic(67), 4); [0, 1, 2, 3].slice(0, e.by >= 0 ? 4 : 2).forEach((k, i) => this.tone('kalimba', c[k], 0.24 + i * 0.075, (0.5 + 0.08 * i) * g, t?.x, t?.z, 0.25)); } break; }
       case 'pour': {
-        if (e.plot < 0) { const k = this.pours, now = this.mix.now; if (now - k.t > 1.2) k.n = 0; k.t = now; const c = this.music.safe(76, 8); this.play('coin_slot', { g: who(e.by), rate: 1.18, prio: 2, vary: 0.3 }); if (this.ok('pournote', 0.09)) this.tone('celesta', c[Math.min(7, k.n++ >> 1)], 0, 0.42 * who(e.by), undefined, undefined, 0.35); break; }
+        if (e.plot < 0) { const k = this.pours, now = this.mix.now; if (now - k.t > 1.2) k.n = 0; k.t = now; const c = this.music.safe(76, 8); this.play('coin_slot', { g: who(e.by), rate: 1.18, prio: 2, vary: 0.3 }); if (this.ok('pournote', 0.09)) this.tone('mbox', c[Math.min(7, k.n++ >> 1)], 0, 0.42 * who(e.by), undefined, undefined, 0.35); break; }
         const q = s.plots[e.plot], f = q && q.cost > 0 ? clamp(q.poured / q.cost, 0, 1) : 1; const p = tower(e.plot); this.play('coin_slot', { ...p, g: who(e.by), rate: 0.86 + 0.42 * f, prio: 2, vary: 0.3 }); break; }
       case 'coin': this.play('coin_drop', { x: e.x, z: e.z, prio: 0, delay: 0.08, g: 0.8 }); break;
       case 'pickup': this.pickup(e, who); break;
       case 'income': { const t = s.towers.find((q) => q.id === e.tower); this.play('money_clink', { ...(t ? { x: t.x, z: t.z } : {}), delay: Math.random() * 0.12 }); break; }
-      case 'lamp': { const heavy = e.dmg / Math.max(1, s.lampMaxHp); this.play('lamp_hit', { x: e.x, z: e.z, g: clamp(0.5 + heavy * 9, 0.5, 1.15), prio: 3, vary: 0.2 }); this.mix.duck(heavy > 0.03 ? -5 : -2.5, 0.25, 0.9, 0.02); break; }
+      case 'lamp': { const heavy = e.dmg / Math.max(1, s.lampMaxHp); this.play('lamp_hit', { x: e.x, z: e.z, g: clamp(0.5 + heavy * 9, 0.5, 1.15), prio: 3, vary: 0.2 }); this.mix.duck(heavy > 0.03 ? -6 : -3, 0.3, 0.9, 0.015); if (this.ok('lampnote', 0.6)) { const k = this.music.safe(84, 2); this.tone('glock', k[1], 0.06, 0.62, e.x, e.z, 0.3); this.tone('glock', k[0], 0.19, 0.72, e.x, e.z, 0.3); } break; }
       case 'lampup': this.lampUp(e.level, who(e.by)); break;
       case 'flare': this.flare(e.x, e.z); break;
       case 'gate': this.gate(s, e); break;
       case 'entrance': this.entrance(s, e); break;
       case 'wave': if (early) this.music.early(); else this.music.waveHorn(!!e.boss); break;
       case 'waveclear': if (!early && (s.wave < s.waves || s.phase !== 'victory')) this.music.waveClear(e.perfect); break;
-      case 'boss': { const b = BOSS_SFX[e.type], m = s.enemies.find((q) => q.id === e.id), p = m ? { x: m.x, z: m.z } : {}; this.roared = this.mix.now; this.play('boss_land', { ...p, prio: 3, send: 0.35, vary: 0, rate: e.type === 'hawkmoth' ? 1.25 : e.type === 'spider' ? 1.1 : 1 }); if (b) { this.mix.duck(-4, 1.1, 1.6); this.play(b, { ...p, prio: 3, delay: 0.22, send: 0.35, vary: 0 }); } break; }
+      case 'boss': { const b = BOSS_SFX[e.type], m = s.enemies.find((q) => q.id === e.id), p = m ? { x: m.x, z: m.z } : {}; this.roared = this.mix.now; this.play('boss_land', { ...p, prio: 3, send: 0.35, vary: 0, rate: e.type === 'hawkmoth' ? 1.25 : e.type === 'spider' ? 1.1 : 1 }); if (b) { this.mix.duck(-4, 1.1, 1.6); this.play(b, { ...p, prio: 3, delay: 0.22, send: 0.3, vary: 0, g: 0.6 }); } break; }
       case 'act': this.act(e); break;
       case 'tell': this.play('mech_warn', { x: e.x, z: e.z, g: 0.55, rate: clamp(1.1 / Math.max(0.5, e.dur), 0.8, 1.7), prio: 2 }); break;
       case 'steal': this.loaded.add(e.id); this.play('thief_grab', { x: e.x, z: e.z, prio: 3, g: 1, vary: 0.6 }); this.play('squeak', { x: e.x, z: e.z, g: 0.8, delay: 0.42, rate: 1.25 }); this.mix.duck(-3, 0.35, 0.8, 0.02); break;
@@ -177,14 +177,13 @@ export class Effects {
       default: break;
     }
   }
-  /** Heavy things move behind the wall for as long as the gate has left; the recording is entered where it fits. */
+  /** Heavy things move behind the wall for as long as the gate has left; the recording is entered where it fits. For a boss it stands open a breath too early, and nothing comes. */
   private gate(s: GameState, e: Extract<SimEvent, { e: 'gate' }>): void {
-    const d = this.doors[e.gate]; if (!d) return; const boss = !!s.gates[e.gate]?.boss && isBoss(e.type), rate = d.rate * (boss ? 0.85 : 1), left = e.dur / this.pace, from = Math.max(0, OPEN - left * rate), wait = Math.max(0, left - OPEN / rate); if (!this.ok('gate', 0.12)) return;
-    this.play(d.id, { x: d.x, z: d.z, rate, from, delay: wait, prio: 2, vary: 0.25, send: 0.3, g: boss ? 1.35 : clamp(0.62 + 0.05 * e.n, 0.62, 1) });
+    const d = this.doors[e.gate]; if (!d) return; const boss = !!s.gates[e.gate]?.boss && isBoss(e.type), rate = d.rate * (boss ? 0.85 : 1), left = e.dur / this.pace - (boss ? 0.65 : 0), from = Math.max(0, OPEN - left * rate), wait = Math.max(0, left - OPEN / rate); if (!this.ok('gate', 0.12)) return;
+    this.play(d.id, { x: d.x, z: d.z, rate, from, delay: wait, prio: 2, vary: 0.25, send: 0.3, g: boss ? 1.15 : clamp(0.62 + 0.05 * e.n, 0.62, 1) });
   }
   private entrance(s: GameState, e: Extract<SimEvent, { e: 'entrance' }>): void {
-    const dur = e.dur / this.pace, p = { x: e.x, z: e.z }; if (isBoss(e.type)) this.music.entrance(e.type, dur); this.mix.hush(-7, Math.max(0.5, dur - 0.2)); this.play('boss_stir', { ...p, prio: 3, delay: Math.max(0.1, dur - 3.5), send: 0.5, cut: 1500, vary: 0.4, rate: e.type === 'mouse' ? 0.85 : e.type === 'spider' ? 1.15 : e.type === 'hawkmoth' ? 1.3 : 1 }); const d = this.doors[e.gate]; if (d && dur > 1.2) this.play(d.id, { ...p, rate: d.rate * 0.7, from: Math.max(0, OPEN - (dur - 0.3) * d.rate * 0.7), prio: 2, g: 1.1, vary: 0.2, send: 0.4 });
-    if (s.lampHp <= 0) this.silence();
+    const dur = e.dur / this.pace, p = { x: e.x, z: e.z }; if (isBoss(e.type)) this.music.entrance(e.type, dur); this.mix.hush(-7, Math.max(0.5, dur - 0.2)); this.play('boss_stir', { ...p, prio: 3, delay: Math.max(0.1, dur - 3.7), send: 0.15, cut: 1500, g: 0.8, vary: 0.4, rate: e.type === 'mouse' ? 0.85 : e.type === 'spider' ? 1.15 : e.type === 'hawkmoth' ? 1.3 : 1 });
   }
   /** Felled with the loot still on it. */
   private caught(x: number, z: number): void { this.play('coin_rain', { x, z, prio: 3, vary: 0.6, g: 1.05 }); const c = this.music.safe(this.music.tonic(72), 6); [0, 1, 2, 3, 4].forEach((k, i) => this.tone('glock', Math.min(100, c[k] + 12), 0.05 + i * 0.06, 0.55 + 0.05 * i, x, z, 0.4)); }

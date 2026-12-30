@@ -86,7 +86,7 @@ export const GARDEN: SceneScore = {
 
 /** The Drowned Temple: G dorian in 12/8. The marimba counts in four, the kalimba in three, and the water does not count. */
 export const TEMPLE: SceneScore = {
-  id: 'temple', title: 'Det druknede tempelet', key: 'g', scale: 'dorian', bpm: 142, bar: 12, accents: [1, 0.5, 0.6, 0.8, 0.5, 0.6, 0.9, 0.5, 0.6, 0.8, 0.5, 0.62], room: 'hall', wet: 0.75, g: 0.83, tempo: { build: 0.86, wave: 1, boss: 1.1 }, safe: 'g a c d f', sig: { inst: 'marimba', oct: 0, orn: 0.2 },
+  id: 'temple', title: 'Det druknede tempelet', key: 'g', scale: 'dorian', bpm: 142, bar: 12, accents: [1, 0.5, 0.6, 0.8, 0.5, 0.6, 0.9, 0.5, 0.6, 0.8, 0.5, 0.62], room: 'hall', wet: 0.75, g: 0.889, tempo: { build: 0.86, wave: 1, boss: 1.1 }, safe: 'g a c d f', sig: { inst: 'marimba', oct: 0, orn: 0.2 },
   leads: {
     saron: { inst: 'saron', g: 0.72, pan: -0.25, send: 0.4 }, ens: { inst: 'ens', oct: 0, g: 0.70, pan: 0, send: 0.45, legato: 1 }, aah: { inst: 'aah', oct: 0, g: 0.58, pan: 0.1, send: 0.55, legato: 1 },
     ocarina: { inst: 'ocarina', oct: 12, g: 0.6, pan: 0.12, send: 0.5, orn: 0.35 }, kalimba: { inst: 'kalimba', oct: 0, g: 0.95, pan: -0.15, send: 0.35, orn: 0.2 }, flute: { inst: 'flute', oct: 0, g: 0.68, pan: 0.2, send: 0.5, orn: 0.4 }, marimba: { inst: 'marimba', oct: 0, g: 0.85, pan: 0.25, send: 0.35 }, choir: { inst: 'choir', oct: 0, g: 0.48, send: 0.6 },

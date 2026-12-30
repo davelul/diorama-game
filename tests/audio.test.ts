@@ -103,7 +103,7 @@ describe('events', () => {
   it('nobody hurts a hero, so nothing sounds like it', () => { for (const k of ['hero_hit', 'hero_down', 'revive']) expect(SFX[k]).toBeUndefined(); });
   it('a boss takes over the music with its first step and gives it back', async () => {
     const d = desk(); d.music.setScene('cove'); await new Promise((r) => setTimeout(r, 10)); const go = (secs: number, mode: Situation['mode'], gone: number): string[] => { d.heard.length = 0; for (let i = 0; i < secs * 20; i++) { d.clock.currentTime += 0.05; d.music.update(S(mode, 0.5), gone); } return d.heard; };
-    expect(go(6, 'wave', -1).some((k) => k.startsWith('n:'))).toBe(true); d.music.entrance('spider', 4); await new Promise((r) => setTimeout(r, 10)); expect(go(3, 'boss', 0).filter((k) => k.startsWith('n:')).length).toBeLessThan(3); expect(go(9, 'boss', 0.4).some((k) => k === 'n:pizz' || k === 'n:shami')).toBe(true); expect(go(8, 'wave', -1).length).toBeGreaterThan(10); d.music.victory(); expect(d.heard).toContain('n:ens');
+    expect(go(6, 'wave', -1).some((k) => k.startsWith('n:'))).toBe(true); d.music.entrance('spider', 4); await new Promise((r) => setTimeout(r, 10)); const hush = new Set(go(2.6, 'boss', 0).filter((k) => k.startsWith('n:'))); for (const k of hush) expect(['n:bowbass', 'n:strings', 'n:horn'], 'only the breath').toContain(k); expect(go(9, 'boss', 0.4).some((k) => k === 'n:pizz' || k === 'n:shami')).toBe(true); expect(go(8, 'wave', -1).length).toBeGreaterThan(10); d.music.victory(); expect(go(4, 'wave', -1)).toContain('n:ens'); d.music.setScene('mill'); expect(d.heard.length).toBeGreaterThan(0); expect(go(3, 'build', -1).filter((k) => k === 'n:mbox')).toEqual([]);
   });
 });
 

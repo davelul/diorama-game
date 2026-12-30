@@ -3,7 +3,7 @@ import type { SceneScore } from './types';
 
 /** The Forge: E minor in five, three steps and two hammer blows. The tune is a work song for low brass. */
 export const FORGE: SceneScore = {
-  id: 'forge', title: 'Smia', key: 'e', scale: 'aeolian', bpm: 136, bar: 10, accents: [1, 0.5, 0.65, 0.5, 0.7, 0.5, 0.92, 0.5, 0.72, 0.55], room: 'hall', wet: 0.7, g: 0.83, tempo: { build: 0.84, wave: 1, boss: 1.14 }, safe: 'e g a b d', sig: { inst: 'dulcimer', oct: 0, orn: 0.3 },
+  id: 'forge', title: 'Smia', key: 'e', scale: 'aeolian', bpm: 136, bar: 10, accents: [1, 0.5, 0.65, 0.5, 0.7, 0.5, 0.92, 0.5, 0.72, 0.55], room: 'hall', wet: 0.7, g: 0.869, tempo: { build: 0.84, wave: 1, boss: 1.14 }, safe: 'e g a b d', sig: { inst: 'dulcimer', oct: 0, orn: 0.3 },
   leads: {
     brass: { inst: 'brass', oct: 0, g: 0.62, pan: 0.12, send: 0.35 }, ens: { inst: 'ens', oct: 12, g: 0.70, pan: -0.15, send: 0.4, legato: 1 }, piano: { inst: 'piano', oct: 0, g: 0.9, pan: 0.05, send: 0.3 },
     horn: { inst: 'horn', oct: 0, g: 0.75, pan: 0.15, send: 0.45 }, low: { inst: 'horn', oct: -12, g: 0.75, pan: -0.15, send: 0.4 }, viola: { inst: 'violin', oct: 0, g: 0.55, pan: -0.25, send: 0.4 }, violin: { inst: 'violin', oct: 12, g: 0.5, pan: 0.25, send: 0.4 }, dulc: { inst: 'dulcimer', oct: 0, g: 0.8, pan: -0.3, send: 0.3, orn: 0.2 },
@@ -78,7 +78,7 @@ export const FORGE: SceneScore = {
 
 /** The Aquarium: A-flat lydian, now and then leaning into whole tones, as if the glass bent it. */
 export const AQUARIUM: SceneScore = {
-  id: 'aquarium', title: 'Akvariet', key: 'ab', scale: 'lydian', bpm: 58, bar: 6, accents: [1, 0.5, 0.65, 0.5, 0.75, 0.55], room: 'hall', wet: 1.2, g: 0.60, tempo: { build: 0.95, wave: 1.18, boss: 1.65 }, safe: 'bb c eb f g', sig: { inst: 'glass' },
+  id: 'aquarium', title: 'Akvariet', key: 'ab', scale: 'lydian', bpm: 58, bar: 6, accents: [1, 0.5, 0.65, 0.5, 0.75, 0.55], room: 'hall', wet: 1.2, g: 0.547, tempo: { build: 0.95, wave: 1.18, boss: 1.65 }, safe: 'bb c eb f g', sig: { inst: 'glass' },
   leads: {
     vib: { inst: 'vibes', oct: 0, g: 0.95, pan: 0.2, send: 0.5 }, piano: { inst: 'piano', oct: 0, g: 0.9, pan: 0.05, send: 0.5 }, ens: { inst: 'ens', oct: 0, g: 0.75, pan: -0.1, send: 0.6, legato: 1 }, aah: { inst: 'aah', oct: 0, g: 0.62, pan: 0.1, send: 0.65, legato: 1 },
     tongue: { inst: 'tongue', oct: 0, g: 1.06, pan: 0.1, send: 0.55 }, glass: { inst: 'glass', oct: 0, g: 0.69, pan: -0.15, send: 0.65 }, harp: { inst: 'harp', oct: 0, g: 0.9, pan: -0.3, send: 0.5 }, celesta: { inst: 'celesta', oct: 12, g: 0.81, pan: 0.25, send: 0.6 }, choir: { inst: 'choir', oct: 0, g: 0.56, send: 0.7 }, viola: { inst: 'violin', oct: 0, g: 0.5, pan: -0.2, send: 0.6 },
@@ -152,7 +152,7 @@ export const AQUARIUM: SceneScore = {
 
 /** Cloud Isles: A major with the third left open to the wind. Someone is whistling, and has nowhere to be. */
 export const CLOUDS: SceneScore = {
-  id: 'clouds', title: 'Skyøyene', key: 'a', scale: 'major', bpm: 92, bar: 8, accents: [1, 0.5, 0.68, 0.55, 0.84, 0.5, 0.7, 0.58], room: 'outdoors', wet: 1.1, g: 0.63, tempo: { build: 0.9, wave: 1.06, boss: 1.3 }, safe: 'a b c# e f#', sig: { inst: 'whistle', orn: 0.3 },
+  id: 'clouds', title: 'Skyøyene', key: 'a', scale: 'major', bpm: 92, bar: 8, accents: [1, 0.5, 0.68, 0.55, 0.84, 0.5, 0.7, 0.58], room: 'outdoors', wet: 1.1, g: 0.575, tempo: { build: 0.9, wave: 1.06, boss: 1.3 }, safe: 'a b c# e f#', sig: { inst: 'whistle', orn: 0.3 },
   leads: {
     piano: { inst: 'piano', oct: 0, g: 1.05, pan: 0.06, send: 0.35 }, ens: { inst: 'ens', oct: 0, g: 0.83, pan: -0.08, send: 0.45, legato: 1 }, aah: { inst: 'aah', oct: 0, g: 0.65, pan: 0.12, send: 0.55, legato: 1 },
     whistle: { inst: 'whistle', oct: 0, g: 0.73, pan: 0.1, send: 0.5, orn: 0.35, late: 0.015 }, flute: { inst: 'flute', oct: 0, g: 0.77, pan: 0.2, send: 0.5, orn: 0.35 }, harp: { inst: 'harp', oct: 0, g: 1.19, pan: -0.3, send: 0.45 }, choir: { inst: 'choir', oct: -12, g: 0.73, send: 0.65 }, celesta: { inst: 'celesta', oct: 0, g: 1.05, pan: 0.3, send: 0.5 }, violin: { inst: 'violin', oct: 0, g: 0.63, pan: -0.25, send: 0.5 }, viola: { inst: 'violin', oct: -12, g: 0.7, pan: -0.15, send: 0.5 },

@@ -172,7 +172,7 @@ export const MILL: SceneScore = {
 
 /** Stave Church Pines: E dorian, long breaths, parallel fifths on purpose, and a bell from the next valley. */
 export const STAVE: SceneScore = {
-  id: 'stave', title: 'Stavkirkeskogen', key: 'e', scale: 'dorian', bpm: 76, bar: 8, accents: [1, 0.5, 0.68, 0.5, 0.86, 0.5, 0.68, 0.55], room: 'hall', wet: 1, g: 0.73, tempo: { build: 0.92, wave: 1.08, boss: 1.3 }, safe: 'e f# a b d', sig: { inst: 'fiddle', orn: 0.5 },
+  id: 'stave', title: 'Stavkirkeskogen', key: 'e', scale: 'dorian', bpm: 76, bar: 8, accents: [1, 0.5, 0.68, 0.5, 0.86, 0.5, 0.68, 0.55], room: 'hall', wet: 1, g: 0.673, tempo: { build: 0.92, wave: 1.08, boss: 1.3 }, safe: 'e f# a b d', sig: { inst: 'fiddle', orn: 0.5 },
   leads: {
     ens: { inst: 'ens', g: 0.94, pan: -0.1, send: 0.5, legato: 1 }, piano: { inst: 'piano', g: 0.95, pan: 0.12, send: 0.4 }, aah: { inst: 'aah', g: 0.65, send: 0.6, legato: 1 },
     violin: { inst: 'violin', g: 0.84, pan: -0.15, send: 0.5, legato: 1 }, viola: { inst: 'violin', oct: -12, g: 0.87, pan: 0.15, send: 0.5 }, glass: { inst: 'glass', g: 0.84, pan: 0.15, send: 0.6 }, felt: { inst: 'felt', oct: -12, g: 1.19, pan: 0.1, send: 0.35 }, choir: { inst: 'choir', g: 0.63, send: 0.6 },
