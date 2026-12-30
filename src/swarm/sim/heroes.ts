@@ -5,7 +5,7 @@ import type { Hand } from './hand';
 import { startSwarmDash, stepSwarmHero } from './move';
 import type { Mob, World } from './world';
 
-/** seconds nobody can touch a figure after a blow */ export const MERCY = 0.45;
+/** seconds nobody can touch a figure after a blow */ export const MERCY = 0.6;
 /** lies this long, needs this long with one friend beside it */ export const DOWN = { t: 30, help: 3, r: 3.2, hp: 0.4 };
 /** light needed for the great ability, in levels' worth of glimmers */ const ULT_LEVELS = 3.4;
 
@@ -16,7 +16,7 @@ export class Heroes {
     const w = this.w, now = w.now; for (const me of w.heroes) {
       const h = me.h; if (h.state === 'gone') continue; if (me.slowT > 0) me.slowT -= dt; for (let i = 0; i < h.buffs.length; i++) { const b = h.buffs[i]; b.t -= dt; if (b.t <= 0) { h.buffs.splice(i--, 1); if (b.id === 'shield') h.shield = 0; me.dirty = true; } }
       if (me.dirty) me.refresh(w.state.level); const rage = h.hero === 'saga' && h.ultT > 0;
-      h.speed = me.pace * (me.slowT > 0 && !rage ? me.slowK : 1) * (1 - Math.min(0.3, me.crowd * 0.05)); stepSwarmHero(h, input[h.id] ?? this.idle, w.grid, dt);
+      h.speed = me.pace * (me.slowT > 0 && !rage ? me.slowK : 1) * (1 - Math.min(0.2, me.crowd * 0.04)); stepSwarmHero(h, input[h.id] ?? this.idle, w.grid, dt);
       h.flags = (h.flags & SHF.DASHING) | (now < me.safe || rage ? SHF.INVULNERABLE : 0) | (h.ult >= 1 ? SHF.ULT_READY : 0) | (h.reviveP > 0 ? SHF.REVIVING : 0) | (me.slowT > 0 ? SHF.SLOWED : 0); for (const b of h.buffs) if (b.id === 'frenzy') h.flags |= SHF.FRENZY; else if (b.id === 'giant') h.flags |= SHF.GIANT; else if (b.id === 'cloak') h.flags |= SHF.CLOAKED;
       if (h.state === 'down') { this.lies(me, dt); continue; } if ((me.regen += h.stats.regen * dt) >= 0.5) { const v = me.regen; me.regen = 0; this.heal(h.id, v, 'regen'); }
       if (w.stage.creek) this.wade(me, dt); if (h.ultT > 0) { h.ultT = Math.max(0, h.ultT - dt); w.src = 'ult'; ULTS[h.hero].tick?.(w, me, dt); }
@@ -33,7 +33,7 @@ export class Heroes {
     const h = me.h, w = this.w, now = w.now; if (h.state !== 'alive' || now < me.safe || h.dashT > 0 || w.god || (h.hero === 'saga' && h.ultT > 0)) return false;
     dmg = me.hurt(w, dmg, from); if (!(dmg > 0)) { me.safe = now + MERCY; w.emit({ e: 'shieldhit', by: h.id }); return false; }
     dmg = Math.max(dmg * 0.25, 1, dmg - h.stats.armour); me.safe = now + MERCY; h.hurtT = now; if (h.shield > 0) { const q = Math.min(h.shield, dmg); h.shield -= q; dmg -= q; w.emit({ e: 'shieldhit', by: h.id }); if (dmg <= 0.01) return true; }
-    h.hp -= dmg; h.taken += dmg; me.lastBy = from ? from.type : me.lastBy; w.emit({ e: 'hurt', by: h.id, dmg, x, z, from: from ? from.f.id : -1 }); if (h.hp <= 0) this.falls(me); return true;
+    h.hp -= dmg; h.taken += dmg; me.lastBy = from ? from.type : me.lastBy; w.emit({ e: 'hurt', by: h.id, dmg, x, z, from: from ? from.f.id : -1 }); if (h.hp <= 0) this.falls(me); else if (from) for (const m of w.query(h.x, h.z, 1.3)) { const dx = m.f.x - h.x, dz = m.f.z - h.z, q = Math.hypot(dx, dz) || 1; w.push(m, dx / q * 3.2, dz / q * 3.2); } return true;
   }
   private falls(me: Hand): void {
     const h = me.h, w = this.w; if (me.fall(w)) { h.hp = Math.max(1, h.hp); me.safe = w.now + 2; return; }

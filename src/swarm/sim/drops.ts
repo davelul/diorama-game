@@ -39,5 +39,5 @@ export class Drops {
     }
   }
   /** everybody gets all of it: nobody has to race a friend for a coin */
-  gold(v: number): void { for (const me of this.w.heroes) if (me.h.state !== 'gone') me.h.gold += v; this.w.state.stats.gold += v; }
+  gold(v: number): void { for (const me of this.w.heroes) if (me.h.state !== 'gone') { const q = v * me.h.stats.greed + (me.mem.change ?? 0), n = Math.floor(q); me.mem.change = q - n; me.h.gold += n; } this.w.state.stats.gold += v; }
 }

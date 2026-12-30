@@ -191,9 +191,10 @@ export class World implements SwarmWorld {
   }
 
   // -------------------------------------------------------------------------------------------- beginning and end of a step
-  begin(dt: number): void { this.ev = []; this.hitN.clear(); this.depth = 0; if (this.comboT > 0) this.comboT -= dt; for (let i = 0; i < this.later.length; i++) { const q = this.later[i]; if (q.t <= this.now) { this.later.splice(i--, 1); this.src = q.src; q.f(); } } }
+  begin(dt: number): void { this.rehash(); this.ev = []; this.hitN.clear(); this.depth = 0; if (this.comboT > 0) this.comboT -= dt; for (let i = 0; i < this.later.length; i++) { const q = this.later[i]; if (q.t <= this.now) { this.later.splice(i--, 1); this.src = q.src; q.f(); } } }
   tidy(): void { const l = this.mobs, fs = this.state.foes; let n = 0; for (let i = 0; i < l.length; i++) { const m = l[i]; if (m.dead) { this.ids.delete(m.f.id); if (m.boss) { const k = this.state.bosses.indexOf(m.f.id); if (k >= 0) this.state.bosses.splice(k, 1); } continue; } l[n] = m; fs[n] = m.f; n++; } l.length = n; fs.length = n; }
   /** everything the foes have in the air or on the ground, gone (dawn) */
+  forget(slot: number): void { for (const x of this.shotsX) if (x.s.owner === slot) x.s.life = 0; for (const x of this.areasX) if (x.a.owner === slot && x.a.dur < 9e4) x.a.dur = 0; for (const h of this.state.helpers) if (h.owner === slot) h.ttl = 0; }
   hush(): void { for (const x of this.shotsX) if (x.s.owner < 0) x.s.life = 0; for (const x of this.areasX) if (x.a.owner < 0) x.a.dur = 0; }
 }
 export const isGlim = (k: DropKind): boolean => k === 'glim1' || k === 'glim2' || k === 'glim3';

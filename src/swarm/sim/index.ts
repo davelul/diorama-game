@@ -47,11 +47,11 @@ export class SwarmSim {
       const k = m.boss ? 900 : m.elite ? 120 : m.xp * 4; s.score += Math.round(k * (1 + (s.night - 1) * 0.25)); lastWords(w, m); this.drops.fell(m); if (m.elite) s.stats.elites++; void by;
       if (m.boss) { s.stats.bosses++; w.emit({ e: 'bossdown', id: m.f.id, type: m.type, x: m.f.x, z: m.f.z }); if (s.bosses.filter((id) => id !== m.f.id && w.byId(id)).length === 0) this.heroes.comeBack(); }
     };
-    if (!state) { s.heroes.forEach((h, i) => this.sit(h, setup.players[i], true)); this.sun(); for (let i = 0; i < JARS; i++) this.jar(true); this.table.ask('start'); }
+    if (!state) { s.heroes.forEach((h, i) => this.sit(h, setup.players[i], true)); this.sun(); for (let i = 0; i < JARS; i++) this.jar(true); this.director.tune(); this.director.open(); this.table.ask('start'); }
   }
   /** a figure takes its place at the table */
   private sit(h: SwarmHero, p: SwarmPlayer, first: boolean): Hand {
-    const kit = checkKit(p.kit, p.hero), me = new Hand(h, kit), w = this.world, r = this.rules; w.heroes[h.id] = me; me.night = { health: r.health, dash: r.dash }; me.noLives = !r.lives; if (!first) return me;
+    const kit = checkKit(p.kit, p.hero), me = new Hand(h, kit), w = this.world, r = this.rules; w.heroes[h.id] = me; me.night = { health: r.health, dash: r.dash, heal: r.heal }; me.noLives = !r.lives; if (!first) return me;
     h.weapons.push({ id: FIGURES[p.hero].weapon, level: 1, evolved: false, cd: 0, cdMax: 1, damage: 0, kills: 0, a: 0, b: 0 }); h.rerolls = r.rerolls ? 1 + (kit.meta.again ?? 0) + Math.floor(kit.mastery / 5) + (p.hero === 'rune' && kit.trait === 1 ? 2 : 0) : 0; h.banishes = 1 + (kit.meta.strike ?? 0) + (p.hero === 'rune' && kit.trait === 1 ? 1 : 0); h.skips = 1 + (kit.meta.skip ?? 0); h.lives = r.lives ? kit.meta.button ?? 0 : 0; me.refresh(this.state.level); h.hp = h.maxHp; return me;
   }
   private get party(): number { return this.director.party; }
@@ -68,9 +68,9 @@ export class SwarmSim {
     if (s.phase === 'draft' || s.phase === 'chest') { this.freeze(); this.table.step(dt); return w.ev; } if (s.phase === 'defeat') { this.freeze(); return w.ev; } this.still = false;
     if (s.phase === 'victory') { this.heroes.step(input, dt); this.drops.step(dt); w.stepShots(dt); w.stepAreas(dt); w.stepHelpers(dt); w.tidy(); return w.ev; }
     s.time += dt; s.stats.time = s.time; s.day = s.mode === 'endless' && s.time > s.dawn ? ((s.time - s.dawn) / LAP) % 1 : Math.min(this.director.greatDown ? 1 : 0.94, s.time / s.dawn);
-    this.director.tune(); this.heroes.step(input, dt); w.rehash(); stepFoes(w, dt, this.director.ahead); this.heroes.work(dt); w.stepShots(dt); w.stepAreas(dt); w.stepHelpers(dt); this.drops.step(dt); this.places.step(dt); this.director.step(dt, true); this.tricks.step(dt, s.event !== 'calm');
-    if (this.stage.creek && s.tick % 10 === 0) this.creek(); if ((this.jarT -= dt) <= 0) { this.jarT = JAR_AGAIN; if (s.crates.length < JARS) this.jar(); } for (let i = 0; i < s.crates.length; i++) if (s.crates[i].hp <= 0 && s.time - s.crates[i].hitT > 0.05) s.crates.splice(i--, 1); w.tidy();
-    while (s.xp >= s.xpNext) { s.xp -= s.xpNext; this.levelUp(); }
+    this.director.tune(); this.heroes.step(input, dt); stepFoes(w, dt, this.director.ahead); this.heroes.work(dt); w.stepShots(dt); w.stepAreas(dt); w.stepHelpers(dt); this.drops.step(dt); this.places.step(dt); this.director.step(dt, true); this.tricks.step(dt, s.event !== 'calm');
+    if (this.stage.creek && s.tick % 10 === 0) this.creek(); if ((this.jarT -= dt) <= 0) { this.jarT = JAR_AGAIN; if (s.crates.length < JARS) this.jar(); } for (let i = 0; i < s.crates.length; i++) if (s.crates[i].hp <= 0 && s.time - s.crates[i].hitT > 0.05) s.crates.splice(i--, 1);
+    while (s.xp >= s.xpNext) { s.xp -= s.xpNext; this.levelUp(); } w.tidy();
     if (this.heroes.lost) this.end('defeat'); else if (s.mode !== 'endless' && s.time >= s.dawn && this.director.greatDown) this.end('victory'); else this.table.next(); return w.ev;
   }
   /** nothing moves: the place before is the place now, or pictures would tremble between the two */
@@ -112,11 +112,12 @@ export class SwarmSim {
   private beside(h: SwarmHero): void { const n = this.world.closest(h.x, h.z, true), o = n >= 0 && n !== h.id ? this.world.heroes[n].h : null, p = this.world.free((o ?? { x: this.stage.spawn.x }).x + 1.6, (o ?? { z: this.stage.spawn.z }).z + 1, 0.5); h.x = h.px = p.x; h.z = h.pz = p.z; }
   /** missed hands: the rules choose sensibly for all but the last four, those are dealt */
   private catchUp(me: Hand, levels: number): void { for (let i = 0; i < levels - 4; i++) this.auto(me); for (let i = 0; i < Math.min(4, levels); i++) this.table.ask('level', [me.slot], DRAFT.late / 4); }
-  addPlayer(p: SwarmPlayer): number | null {
-    const s = this.state, known = s.heroes.find((h) => h.playerId === p.playerId); if (known) { this.restorePlayer(known.id); return known.id; } let id = s.heroes.length; if (id > 3) { const g = s.heroes.find((h) => h.state === 'gone'); if (!g) return null; id = g.id; }
+  /** `at`: the place of somebody who has left for good, when all four have been given away */
+  addPlayer(p: SwarmPlayer, at = -1): number | null {
+    const s = this.state, known = s.heroes.find((h) => h.playerId === p.playerId); if (known) { this.restorePlayer(known.id); return known.id; } let id = s.heroes.length; if (id > 3) { const g = at >= 0 ? s.heroes[at] : s.heroes.find((h) => h.state === 'gone'); if (!g) return null; id = g.id; }
     const h = newSwarmHero(id, p, this.stage.spawn.x, this.stage.spawn.z); s.heroes[id] = h; this.beside(h); const me = this.sit(h, p, true); if (s.draft) { s.draft.options[id] = []; s.draft.picked[id] = -1; } me.safe = this.world.now + 4; me.missed = s.level; h.gold = Math.round(Math.min(...s.heroes.filter((q) => q.id !== id && q.state !== 'gone').map((q) => q.gold), 200) * 0.5) || 0; this.sun(); this.catchUp(me, s.level - 1); return id;
   }
-  removePlayer(slot: number): void { const s = this.state, me = this.world.heroes[slot]; if (!me || me.h.state === 'gone') return; me.h.state = 'gone'; me.h.buffs.length = 0; me.h.ultT = 0; me.missed = s.level; this.sun(); for (const m of this.world.mobs) if (m.to === slot) m.think = 0; }
+  removePlayer(slot: number): void { const s = this.state, me = this.world.heroes[slot]; if (!me || me.h.state === 'gone') return; me.h.state = 'gone'; me.h.buffs.length = 0; me.h.ultT = 0; me.missed = s.level; this.sun(); this.world.forget(slot); for (const m of this.world.mobs) if (m.to === slot) m.think = 0; }
   restorePlayer(slot: number): void { const me = this.world.heroes[slot]; if (!me || me.h.state !== 'gone') return; const h = me.h; h.state = 'alive'; h.hp = Math.max(h.hp, h.maxHp * 0.5); me.dirty = true; me.safe = this.world.now + 3; this.beside(h); this.sun(); this.catchUp(me, this.state.level - me.missed); me.missed = this.state.level; }
   /** Plain JSON without the crowd: what is in the air stays behind. */
   save(): SwarmSave {

@@ -8,7 +8,7 @@ import { WEAPONS, armNums } from '../content/weapons';
 import type { HeroStats, OwnedWeapon, SwarmHero, SwarmKit } from '../types';
 import type { ArmStats } from './api';
 
-export const plainStats = (): HeroStats => ({ might: 1, haste: 1, area: 1, reach: 1, lasting: 1, speed: 1, luck: 1, greed: 1, growth: 1, magnet: 2.4, curse: 1, amount: 0, armour: 0, regen: 0, crit: 0.05, critMul: 2, revives: 0, pierce: 0, knock: 1, ails: 1, mending: 1, dash: 1, ult: 1 });
+export const plainStats = (): HeroStats => ({ might: 1, haste: 1, area: 1, reach: 1, lasting: 1, speed: 1, luck: 1, greed: 1, growth: 1, magnet: 3, curse: 1, amount: 0, armour: 0, regen: 0, crit: 0.05, critMul: 2, revives: 0, pierce: 0, knock: 1, ails: 1, mending: 1, dash: 1, ult: 1 });
 const PLAIN = plainStats(), KEYS = Object.keys(PLAIN) as (keyof HeroStats)[], tmp = plainStats();
 /** Writes into `out`; returns the health the figure should have in all. `level` is the party's. */
 export function heroStats(out: HeroStats, h: SwarmHero, kit: SwarmKit, boons: Readonly<Record<string, number>>, level: number): number {
