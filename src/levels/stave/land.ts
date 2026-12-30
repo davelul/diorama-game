@@ -32,7 +32,7 @@ export const BELFRY = { x: 13.4, z: -9.6, rot: -0.2 };
 export const ROPE = { x: 12.6, z: -6.6 };
 export const GATE = { x: -8.1, z: -4.4, rot: Math.PI / 2 - 0.02 };
 export const STABBUR = { x: 27.0, z: -1.9, rot: -0.55 };
-export const TROLL = { x: 17.2, z: 2.0, rot: -2.0 };
+export const TROLL = { x: 17.2, z: 2.0, rot: -0.55 };
 export const RUNE = { x: -15.3, z: -2.4, rot: 0.35 };
 /** the plank bridge where road B crosses the outlet */
 export const BRIDGE = { s: 0, x: 0, z: 0, rot: 0, y: 0.98, hx: 1.75, hz: 2.5 };

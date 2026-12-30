@@ -1,0 +1,18 @@
+/** One day in the clearing: mist cut into planks by the sun, a green noon, fire between the trunks, and a church somebody left the candles on in. */
+import type { AtmoKey } from '../types';
+import { PRESET, atmo } from '@/render/presets';
+
+export const DAYLIGHT = (): AtmoKey[] => [
+  // sun low behind the giants on the right, shining toward us: every gap between trunks becomes a beam. Shade stays blue-green so the beams can be warm.
+  atmo(PRESET.morning, 0, { sunAz: 112, sunEl: 36, sunColor: '#ffe9c8', sunI: 6.4, skyTop: '#4a86a8', skyMid: '#a2cad4', skyLow: '#e4e8da', skyI: 1.15, bounce: '#5c6b4e', fog: { color: '#dfeaea', density: 0.0085, y: 0.6, h: 6, g: 0.74, rays: 2.6, noise: 0.85 }, exposure: 1.06, clouds: 0, grade: { sat: 1.06, tint: '#fdfffa', contrast: 1.03 }, back: { top: '#16191a', low: '#333a38' } }),
+  atmo(PRESET.morning, 0.1, { sunAz: 92, sunEl: 44, sunColor: '#ffeed4', sunI: 5.6, skyTop: '#417fae', skyMid: '#9cc8dc', skyLow: '#e4e8dc', skyI: 1.08, bounce: '#64734c', fog: { color: '#e0ecee', density: 0.0055, y: 0.4, h: 6, g: 0.72, rays: 2.2, noise: 0.8 }, exposure: 1.02, clouds: 0.1, grade: { sat: 1.06 }, back: { top: '#1a1b19', low: '#3b3a31' } }),
+  atmo(PRESET.noon, 0.24, { sunAz: 52, sunEl: 57, sunColor: '#fff4de', sunI: 5.0, skyTop: '#357cbc', skyMid: '#8fc2dc', skyLow: '#e0e8dc', skyI: 1.05, bounce: '#69794a', fog: { color: '#e2f0ee', density: 0.003, y: 0.2, h: 8, g: 0.66, rays: 1.8, noise: 0.7 }, exposure: 1.0, grade: { sat: 1.07 }, back: { top: '#1f1c17', low: '#42392b' } }),
+  // evening: the sun finds the gaps on the left and lays long orange boards across the clearing, full in the face of the carvings
+  atmo(PRESET.golden, 0.44, { sunAz: -92, sunEl: 24, sunColor: '#ffbf7a', sunI: 7.2, skyTop: '#3566b0', skyMid: '#7f98cc', skyLow: '#f2c4a0', skyI: 1.2, bounce: '#66614a', fog: { color: '#ffeedb', density: 0.0055, y: 0.3, h: 6.5, g: 0.72, rays: 2.8, noise: 0.8 }, exposure: 1.0, grade: { sat: 1.05 }, back: { top: '#181413', low: '#37281f' } }),
+  atmo(PRESET.golden, 0.53, { sunAz: -106, sunEl: 15, sunColor: '#ff9a58', sunI: 6.4, skyTop: '#3058a6', skyMid: '#8688be', skyLow: '#f0a484', skyI: 1.2, bounce: '#5a4f48', fog: { color: '#ffd9ba', density: 0.007, y: 0.3, h: 6, g: 0.76, rays: 2.8, noise: 0.8 }, exposure: 1.06, night: 0.3, back: { top: '#161112', low: '#33211c' } }),
+  atmo(PRESET.blue, 0.61, { sunAz: -116, sunEl: 15, sunColor: '#d99fb8', skyTop: '#24508f', skyMid: '#5688c4', skyLow: '#a596b8', fog: { color: '#a4c0da', density: 0.008, y: 0.4, h: 6, g: 0.6, rays: 1.4, noise: 0.85 }, night: 0.8 }),
+  // moon behind the church; candlelight does the talking
+  atmo(PRESET.moonlit, 0.7, { sunAz: 146, sunEl: 44, sunColor: '#a9c6ff', sunI: 2.6, skyTop: '#12295a', skyMid: '#2f5488', skyLow: '#56759c', skyI: 1.05, bounce: '#28384a', fog: { color: '#93b4dc', density: 0.0075, y: 0.5, h: 6, g: 0.7, rays: 2.4, noise: 0.9 }, exposure: 1.22, clouds: 0, back: { top: '#0a0b10', low: '#1f1a18' } }),
+  atmo(PRESET.moonlit, 0.92, { sunAz: 158, sunEl: 38, sunColor: '#a9c6ff', sunI: 2.5, skyTop: '#142c5c', skyMid: '#35598c', skyLow: '#6680a2', skyI: 1.05, bounce: '#28384a', fog: { color: '#98b6dc', density: 0.0095, y: 0.6, h: 6, g: 0.7, rays: 2.4, noise: 0.9 }, exposure: 1.22, clouds: 0, back: { top: '#0a0b10', low: '#1f1a18' } }),
+  atmo(PRESET.dawn, 1, { sunAz: 104, sunEl: 27, sunColor: '#ffd3a6', sunI: 6.2, skyTop: '#4f80b4', skyMid: '#b4bccc', skyLow: '#ffe0b8', skyI: 1.08, bounce: '#6a6848', fog: { color: '#fff2e0', density: 0.0095, y: 0.6, h: 6, g: 0.76, rays: 2.7, noise: 0.85 }, exposure: 1.04, grade: { sat: 1.05 }, back: { top: '#1c1816', low: '#423428' } }),
+];
