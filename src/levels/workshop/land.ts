@@ -66,6 +66,8 @@ export const PROPS = {
   drawer: { x: 27.0, z: -4.6, rot: 0.02, hx: 2.5, hz: 6.2 },
   glue: { a: [8.7, 6.4] as P2, b: [14.4, 13.0] as P2 },
   glasses: { x: -9.4, z: -10.2, rot: 0.25, hx: 3.0, hz: 1.0 },
+  /** thimble, matchbox, eraser, seal, sharpener */
+  small: [[-5.6, 22.4, 0.65], [27.2, 4.5, 1.1], [-27.3, 3.4, 0.85], [-28.5, 18.6, 0.6], [27.4, 22.7, 0.75]] as [number, number, number][],
   pigment: { x: -27.6, z: -20.8, r: 1.5 }, letter: { x: -24.6, z: 19.6 },
   jars: [{ x: 6.0, z: -22.0, r: 1.2 }, { x: 8.8, z: -23.4, r: 1.2 }, { x: 11.7, z: -22.2, r: 1.2 }, { x: 14.8, z: -23.6, r: 1.2 }, { x: 21.6, z: 8.2, r: 1.15 }] as { x: number; z: number; r: number }[],
   spools: [{ x: -13.6, z: 19.6, r: 1.2 }, { x: -16.3, z: 21.6, r: 1.2 }, { x: -12.3, z: 22.6, r: 1.2 }, { x: 3.6, z: 13.0, r: 1.15 }, { x: 20.6, z: 16.6, r: 1.2 }, { x: 11.2, z: 24.0, r: 1.15 }] as { x: number; z: number; r: number }[],
@@ -116,4 +118,5 @@ const glueBox = ((): Collider => { const { a, b } = PROPS.glue, dx = b[0] - a[0]
 export const colliders: Collider[] = [
   ...[PROPS.lampBase, PROPS.house, PROPS.mug, PROPS.saucer, PROPS.candle, PROPS.pigment, ...PROPS.jars, ...PROPS.spools].map((p): Collider => ({ c: [p.x, p.z], r: p.r })),
   { c: [PROPS.drawer.x, PROPS.drawer.z], h: [PROPS.drawer.hx, PROPS.drawer.hz], rot: PROPS.drawer.rot }, { c: [PROPS.glasses.x, PROPS.glasses.z], h: [PROPS.glasses.hx, PROPS.glasses.hz], rot: PROPS.glasses.rot }, glueBox,
+  ...PROPS.small.map(([x, z, r]): Collider => ({ c: [x, z], r })),
 ];
