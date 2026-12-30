@@ -70,7 +70,7 @@ export const plots: PlotDef[] = [
   // the south road
   { x: -20.9, z: 13.0, kind: 'std' }, { x: -12.0, z: 11.2, kind: 'std' }, { x: -2.6, z: 16.4, kind: 'std' }, { x: 0.6, z: 8.2, kind: 'std' }, { x: 11.2, z: 14.0, kind: 'std' }, { x: -8.2, z: 4.6, kind: 'std' },
   // the knoll
-  { x: -1.2, z: -8.0, kind: 'std', bonus: 'high' }, { x: 9.2, z: -15.2, kind: 'std', bonus: 'high' }, { x: 11.6, z: -7.0, kind: 'std' }, { x: 19.7, z: -7.2, kind: 'std' }, { x: 17.8, z: -13.8, kind: 'std', bonus: 'high' },
+  { x: -1.2, z: -8.0, kind: 'std', bonus: 'high' }, { x: 9.2, z: -15.2, kind: 'std', bonus: 'high' }, { x: 11.6, z: -7.0, kind: 'std' }, { x: 19.7, z: -7.2, kind: 'std' }, { x: 17.8, z: -13.8, kind: 'std' },
 ];
 const barricade = (path: number, s: number): PlotDef => { const q = P[path].at(s); return { x: q.x, z: q.z, rot: Math.atan2(q.tx, q.tz), kind: 'path' }; };
 plots.push(barricade(0, 34), barricade(1, 38), barricade(0, P[0].length - 30));

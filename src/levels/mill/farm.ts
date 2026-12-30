@@ -1,5 +1,5 @@
 /** The farm on the left bank: white house, red barn, a privy with a view, washing on the line, bees. */
-import { Batch, beam, box, cyl, fence, gate, house, lathe, log, mixc, ring, rope, sheet, stone, tube, type V3 } from '@/kit';
+import { Batch, box, cyl, fence, gate, house, lathe, log, ring, sheet, stone, tube, type V3 } from '@/kit';
 import { CART, FENCES, PLACES as Q, ground } from './land';
 import { hayCart, sheaf, wagonWheel } from './fields';
 
@@ -44,5 +44,5 @@ function hives(b: Batch): void {
 /** Behind the third pole someone has decided that the harvest is over for today. */
 function boots(b: Batch): void {
   const x = -9.5, z = 21.4; b.at(at(x, z), 0.35, () => { for (let k = 0; k < 11; k++) sheaf(b, [b.rng.range(-0.55, 0.55), 0.12 + (k % 4) * 0.13, b.rng.range(-0.5, 0.2)], [0, b.rng.range(-0.6, 0.6), b.rng.range(-0.1, 0.1)], 1.0); for (const s of [1, -1]) b.at([s * 0.14, 0.13, 0.62], [0, s * 0.24, 0], () => { b.add(cyl(0.075, 0.085, 0.42, 10).rot(Math.PI / 2, 0, 0), 'linen', { at: [0, 0, -0.42], color: '#4d5a70' }); b.add(cyl(0.085, 0.08, 0.24, 10).rot(Math.PI / 2, 0, 0), 'leather', { at: [0, 0, -0.08], color: '#5a3c28' }); b.add(lathe([[0, 0], [0.075, 0], [0.085, 0.1], [0.075, 0.25], [0.045, 0.33], [0, 0.35]], 10, { bevel: 0 }), 'leather', { at: [0, -0.02, 0.2], rot: [-0.12, 0, 0], color: '#5a3c28' }); }); b.add(lathe([[0, 0], [0.13, 0], [0.14, 0.06], [0.1, 0.22], [0.07, 0.24], [0, 0.27]], 14), 'enamel', { at: [0.85, 0, 0.5], color: BLUE }); b.add(ring(0.07, 0.012, 12, 5, Math.PI * 1.2).rot(Math.PI / 2, 0, 0), 'enamel', { at: [0.97, 0.13, 0.5], color: BLUE }); });
-  void beam; void rope; void mixc;
+
 }

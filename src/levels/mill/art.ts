@@ -25,7 +25,7 @@ import { windmill, type Spin } from './windmill';
 const only = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('part'); const want = (p: string): boolean => !only || only.split(',').includes(p);
 /** stones the brook has to go round: x, z, radius */
 const BROOKROCKS: [number, number, number][] = [[-7.6, -15.4, 0.34], [-7.2, -9.8, 0.3], [0.2, 1.9, 0.34], [3.4, 2.9, 0.26], [11.2, 3.2, 0.3], [22.6, 5.7, 0.4], [24.3, 11.6, 0.36], [22.6, 18.4, 0.34], [23.2, 21.6, 0.28]];
-const WIND = { dir: 200, strength: 0.42, gust: 0.62 }, IDLE = 0.62;
+const WIND = { dir: 200, strength: 0.48, gust: 0.85 }, IDLE = 0.62;
 
 export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
   const group = new THREE.Group(); group.name = 'mill'; const off: (() => void)[] = [];
@@ -33,16 +33,16 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
   const K = Q.kvern, near = m.any(m.disc(MILL.x, MILL.z, 4.9, 0.7), m.disc(K.x - 1.6, K.z, 2.3, 0.6), m.box(Q.house.x + 0.6, Q.house.z + 3.4, 3.2, 1.5, 0.1, 0.7), m.box(Q.barn.x + 0.3, Q.barn.z + 3.9, 2.2, 1.0, 0, 0.6));
   const land = buildTerrain(engine, def, { ground, layers: [
     { tex: 'grass', tint: '#d4d8a4' }, { tex: 'dryGrass', tint: '#e8d8a6', mask: m.patches(0.09, 0.5, 0.16) },
-    { tex: 'dirt', tint: '#f6dcb2', mask: m.any(near, m.times(m.patches(0.2, 0.18, 0.05, 6), 0.7)) },
-    { tex: 'tilled', tint: '#d8b98a', mask: m.any(wheat, highField, barley, m.box(-27.4, -1.4, 1.7, 1.7, 0, 0.25)) },
+    { tex: 'dirt', color: '#9a7a52', mask: m.any(near, m.times(m.patches(0.2, 0.18, 0.05, 6), 0.7)) },
+    { tex: 'tilled', color: '#a5824e', mask: m.any(wheat, highField, barley, m.box(-27.4, -1.4, 1.7, 1.7, 0, 0.25)) },
     { tex: 'dryGrass', tint: '#ffdf9a', mask: stubble },
-    { tex: 'rock', mask: m.onSlope(0.95, 1.3) }, { tex: 'pebbles', tint: '#d8ccb6', mask: m.shore(-9, 0.16, 0.16) },
-  ], road: { tex: 'road', color: '#d3b98e', bump: 0.6, rut: 0.5, wobble: 0.4, strip: 0.35 }, plot: { tex: 'road', color: '#c0a47a', bump: 0.7 }, macro: { a: '#fff0c8', b: '#d6d8a8', amount: 0.6 } });
+    { tex: 'rock', mask: m.onSlope(0.95, 1.3) }, { tex: 'pebbles', color: '#8f8672', scale: 1.5, bump: 0.8, mask: m.shore(-9, 0.16, 0.16) },
+  ], road: { tex: 'road', color: '#c6ab80', bump: 0.6, rut: 0.5, wobble: 0.4, strip: 0.35 }, plot: { tex: 'road', color: '#ae9064', bump: 0.7 }, macro: { a: '#fff0c8', b: '#d6d8a8', amount: 0.6 } });
   group.add(land.group);
   land.shade(MILL.x, MILL.z, 4.6, 0.6); for (const p of [Q.house, Q.barn, Q.privy, Q.kvern]) land.shadeBox(p.x, p.z, p.hx, p.hz, p.rot, 1.1, 0.6); land.shadeBox(CART.x, CART.z, 1.2, 0.5, CART.rot, 0.9, 0.55);
   // ---- everything that was built
   const b = new Batch({ seed: 'mill', ground }), spin: Spin = { angle: 0.35, speed: IDLE, target: IDLE }, wheel = { angle: 0 };
-  if (want('mill')) windmill(b, spin); if (want('kvern')) watermill(b, wheel); if (want('farm')) farm(b); if (want('scare')) scarecrow(b); if (want('yard')) { yard(b); sheep(b); } const swim = want('yard') ? ducks(b) : null, lamp = new MillLamp(engine, b); group.add(lamp.group); off.push(() => lamp.dispose());
+  if (want('mill')) windmill(b, spin); if (want('kvern')) watermill(b, wheel); if (want('farm')) farm(b); if (want('scare')) scarecrow(b); if (want('yard')) { yard(b); sheep(b); } const swim = want('yard') ? ducks(b) : null, lamp = new MillLamp(b); group.add(lamp.group); off.push(() => lamp.dispose());
   if (want('bridge')) { b.at([BRIDGE.x, BRIDGE.y0, BRIDGE.z], Math.atan2(-BRIDGE.tz, BRIDGE.tx), () => { stoneBridge(b, { len: BRIDGE.half * 2, w: 3.74, rise: BRIDGE.rise, drop: 2.35, parapet: 0.5, color: '#aaa294' }); for (const s of [1, -1]) lantern(b, { at: [s * (BRIDGE.half - 0.05), 0.72, -s * 1.76], kind: 'stone', h: 0.95, light: 1.3 }); }); }
   // lanterns that make the road readable at night
   for (const [x, z, r] of [[-21.9, -15.9, 0.4], [-19.0, -10.3, -1.2], [-18.2, 1.9, 2.2], [-15.1, 12.9, 2.6], [-3.5, 14.0, 1.6], [8.6, 17.6, 2.9], [12.6, -0.9, 1.2], [18.3, -10.6, -2.4], [9.2, -6.4, 0.9]] as const) b.at([x, ground(x, z), z], r, () => lantern(b, { kind: 'post', h: 1.9, light: 1.25 }));
@@ -61,8 +61,8 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
   // ---- water: the brook, the flume, the wheel at work
   const wet: { update(dt: number, t?: number): void }[] = [];
   if (want('water')) {
-    const L = brookPath.length, pts = brookPath.nearest(-8.3, -26).s, e = brookPath.nearest(22.8, 26).s, inner = BROOK.filter((p) => Math.abs(p[1]) < 25.5), path: V3[] = [[brookPath.at(pts).x, WATER_Y + 0.05, -26], ...inner.map((p, i): V3 => [p[0], WATER_Y + 0.05 * (1 - i / inner.length), p[1]]), [brookPath.at(e).x, WATER_Y, 26]];
-    const brook = createStream(engine, { path, width: (q) => bedHalf(pts + q * (e - pts)) * 2 + 2.6, bed: ground, depth: 0.45, speed: 0.95, kind: 'lake', cut: 'both', white: 0.8, rocks: BROOKROCKS.map(([x, z, r]) => ({ x, z, r })) }); group.add(brook.group); wet.push(brook); off.push(() => brook.dispose()); void L;
+    const pts = brookPath.nearest(-8.3, -26).s, e = brookPath.nearest(22.8, 26).s, inner = BROOK.filter((p) => Math.abs(p[1]) < 25.5), path: V3[] = [[brookPath.at(pts).x, WATER_Y + 0.05, -26], ...inner.map((p, i): V3 => [p[0], WATER_Y + 0.05 * (1 - i / inner.length), p[1]]), [brookPath.at(e).x, WATER_Y, 26]];
+    const brook = createStream(engine, { path, width: (q) => bedHalf(pts + q * (e - pts)) * 2 + 2.6, bed: ground, depth: 0.45, speed: 0.95, kind: 'lake', cut: 'both', white: 0.8, rocks: BROOKROCKS.map(([x, z, r]) => ({ x, z, r })) }); group.add(brook.group); wet.push(brook); off.push(() => brook.dispose());
     const flume = createStream(engine, { path: Q.flume.map((p): V3 => [p[0], p[1] - 0.06, p[2]]), width: 0.62, depth: 0.14, speed: 1.9, kind: 'lake', white: 0.7, fade: { start: 0.4, end: 0.05 } }); group.add(flume.group); wet.push(flume); off.push(() => flume.dispose());
     const w = Q.wheel, [fx, fy, fz] = Q.flume[Q.flume.length - 1], fall = createWaterfall(engine, { x: fx - 0.1, y: fy - 0.05, z: fz, dir: -90, width: 0.52, bottomY: w.y + w.r - 0.35, speed: 1.3, flow: 0.8, breakup: 0.5, pool: false, mist: 0 }); group.add(fall.group); wet.push(fall); off.push(() => fall.dispose());
     const spill = createWaterfall(engine, { x: w.x - w.r * 0.8, y: w.y - 0.55, z: w.z, dir: -90, width: w.w * 0.85, bottomY: WATER_Y - 0.02, speed: 0.35, flow: 0.65, breakup: 1, mist: 0.5 }); group.add(spill.group); wet.push(spill); off.push(() => spill.dispose());
@@ -78,20 +78,20 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
   let gust = 0, phase: 'warn' | 'active' | 'idle' = 'idle', front = 0, hp = 1, hit = 99;
   return {
     group, atmosphere: HOURS, wind: WIND,
-    weather: [{ kind: 'pollen', amount: (d) => 0.5 * smooth(0.3, 0.5, d) * (1 - smooth(0.68, 0.76, d)) + 0.2 * (1 - smooth(0.1, 0.3, d)) }, { kind: 'fireflies', amount: (d) => smooth(0.72, 0.82, d) * (1 - smooth(0.95, 1, d)) }],
+    weather: [{ kind: 'pollen', amount: (d) => 0.5 * smooth(0.25, 0.42, d) * (1 - smooth(0.63, 0.7, d)) + 0.2 * (1 - smooth(0.1, 0.3, d)) }, { kind: 'fireflies', amount: (d) => smooth(0.64, 0.76, d) * (1 - smooth(0.95, 1, d)) }],
     update(dt, t, _day, night) {
       // sails have mass: they answer slowly, breathe with the wind, and coast for a long time
       const breath = 0.16 * Math.sin(t * 0.31) + 0.08 * Math.sin(t * 0.83), goal = phase === 'active' ? 6.4 : phase === 'warn' ? 0.08 : IDLE + breath; spin.speed = damp(spin.speed, goal, phase === 'active' ? 1.9 : phase === 'warn' ? 4 : 0.45, dt); spin.angle += spin.speed * dt; wheel.angle += WHEEL_W * (1 + 0.05 * Math.sin(wheel.angle * 3)) * dt;
       gust = damp(gust, phase === 'active' ? 1 : 0, phase === 'active' ? 5 : 1.3, dt); front = phase === 'active' ? Math.min(52, front + dt * 46) : front * Math.exp(-dt * 1.5); setBend(7, MILL.x, 2.1, MILL.z, front > 1.5 ? front * (0.93 + 0.07 * Math.sin(t * 9)) : 0); U.uWind.value.w = WIND.gust + 0.9 * gust; gale.update(dt, gust);
-      built.update(dt, t, night); for (const w of wet) w.update(dt, t); birds?.update(t);
+      built.update(dt, t, night); for (const w of wet) w.update(dt, t); birds?.update(t, night);
       hit += dt; const f = 0.93 + 0.07 * Math.sin(t * 11.3) * Math.sin(t * 7.1), dip = 1 - 0.6 * Math.exp(-hit * 3) * (0.5 + 0.5 * Math.sin(hit * 34)); glow.intensity = lerp(5, 30, clamp01(night * 1.2)) * lerp(0.35, 1, hp) * f * dip; lamp.set(hp, f * dip, night); swim?.(t);
     },
     onMech(_i, p) { phase = p; }, onLamp(h, age) { hp = h; if (age < hit) hit = age; },
     dispose() { setBend(7, 0, -999, 0, 0); for (const f of off) f(); built.dispose(); },
     beauty: [
-      { pos: [25.5, 8.2, 24.5], look: [2.2, 7.2, -9], fov: 30, day: 0.53, focus: 34, aperture: 0.35 },
-      { pos: [5.9, 3.0, 13.2], look: [2.7, 4.3, 3], fov: 34, day: 0.55, focus: 5.5, aperture: 0.55 },
-      { pos: [11.4, 1.5, 4.3], look: [18.2, 2.25, 0.5], fov: 36, day: 0.47, focus: 7.6, aperture: 0.35 },
+      { pos: [25.5, 8.2, 24.5], look: [2.2, 7.2, -9], fov: 30, day: 0.61, focus: 34, aperture: 0.35 },
+      { pos: [5.9, 3.0, 13.2], look: [2.7, 4.3, 3], fov: 34, day: 0.6, focus: 5.5, aperture: 0.55 },
+      { pos: [11.2, 1.75, 4.6], look: [18.2, 2.1, 0.5], fov: 37, day: 0.4, focus: 7.6, aperture: 0.35 },
     ],
   };
 };

@@ -1,6 +1,5 @@
 /** The other brother's mill: a tarred log house with a turf roof, a wooden flume from the spring and a wheel that never stops. */
-import { Batch, beam, box, cyl, door, hexa, house, lantern, lathe, log, mixc, plank, ring, rope, sheet, stone, tube, window, type V3 } from '@/kit';
-import { clamp01 } from '@/core/math';
+import { Batch, beam, box, cyl, hexa, house, lantern, log, mixc, plank, ring, stone, tube, type V3 } from '@/kit';
 import { PLACES as Q, ground } from './land';
 import { sack } from './windmill';
 
@@ -16,7 +15,7 @@ function flume(b: Batch): void {
   const at = (i: number, o: number, y: number): V3 => { const [x, z] = side(i); return [S[i][0] + x * o, S[i][1] + y, S[i][2] + z * o]; };
   for (let i = 0; i < n - 1; i++) {
     const c = mixc(GREY, '#6f6455', R.next());
-    b.add(hexa([at(i, -W, -0.28), at(i, W, -0.28), at(i, W, -0.2), at(i, -W, -0.2), at(i + 1, -W, -0.28), at(i + 1, W, -0.28), at(i + 1, W, -0.2), at(i + 1, -W, -0.2)].map((p, k, a) => a[[4, 5, 6, 7, 0, 1, 2, 3][k]]), { bevel: 0.01, grain: 'z' }), 'wood.old', { color: c });
+    b.add(hexa([at(i, -W, -0.28), at(i, W, -0.28), at(i, W, -0.2), at(i, -W, -0.2), at(i + 1, -W, -0.28), at(i + 1, W, -0.28), at(i + 1, W, -0.2), at(i + 1, -W, -0.2)].map((_, k, a) => a[[4, 5, 6, 7, 0, 1, 2, 3][k]]), { bevel: 0.01, grain: 'z' }), 'wood.old', { color: c });
     for (const s of [1, -1]) b.add(beam(at(i, s * W, -0.03), at(i + 1, s * W, -0.03), 0.065, 0.44, { rng: R, wobble: 0.012 }), 'wood.old', { color: mixc(GREY, '#6f6455', R.next()), jitter: 0.1 });
   }
   for (let i = 0; i < n; i++) {
@@ -41,7 +40,7 @@ function wheel(b: Batch): void {
     const n = 10; for (let k = 0; k < n; k++) { const a0 = (k / n) * 2 * PI + 0.012, a1 = ((k + 1) / n) * 2 * PI - 0.012, m = 3; for (let q = 0; q < m; q++) { const u = a0 + ((a1 - a0) * q) / m, v = a0 + ((a1 - a0) * (q + 1)) / m; b.add(hexa([P(v, r - 0.36, z + 0.035), P(u, r - 0.36, z + 0.035), P(u, r, z + 0.035), P(v, r, z + 0.035), P(v, r - 0.36, z - 0.035), P(u, r - 0.36, z - 0.035), P(u, r, z - 0.035), P(v, r, z - 0.035)], { bevel: q === 0 || q === m - 1 ? 0.01 : 0 }), 'wood.dark', { color: mixc(C, '#5d6a4a', 0.25 + 0.4 * R.next()), jitter: 0.05 }); } }
     for (let k = 0; k < 4; k++) { const a = (k * PI) / 4 + (s > 0 ? 0 : 0); b.add(beam(P(a, -r + 0.2, z * 0.96), P(a, r - 0.2, z * 0.96), 0.11, 0.09, { up: [0, 0, 1], rng: R }), 'wood.dark', { color: mixc(C, '#8b7a63', R.next()) }); } b.add(cyl(0.34, 0.34, 0.1, 18).rot(PI / 2, 0, 0), 'wood.old', { at: [0, 0, z - 0.05] });
   }
-  for (let k = 0; k < BUCKETS; k++) { const a = (k / BUCKETS) * 2 * PI, a2 = a - 0.17, zz = w / 2 - 0.03; b.add(hexa([P(a, r - 0.35, zz), P(a2, r + 0.03, zz), P(a2 - 0.02, r + 0.03, zz), P(a - 0.025, r - 0.35, zz), P(a, r - 0.35, -zz), P(a2, r + 0.03, -zz), P(a2 - 0.02, r + 0.03, -zz), P(a - 0.025, r - 0.35, -zz)].map((p, i, o) => o[[3, 2, 1, 0, 7, 6, 5, 4][i]]), { bevel: 0 }), 'wood.dark', { color: mixc(C, '#46543a', R.next() * 0.7) }); const b1 = ((k + 1) / BUCKETS) * 2 * PI; b.add(hexa([P(b1, r - 0.37, zz), P(a, r - 0.37, zz), P(a, r - 0.33, zz), P(b1, r - 0.33, zz), P(b1, r - 0.37, -zz), P(a, r - 0.37, -zz), P(a, r - 0.33, -zz), P(b1, r - 0.33, -zz)], { bevel: 0 }), 'wood.dark', { color: '#5a4a39' }); }
+  for (let k = 0; k < BUCKETS; k++) { const a = (k / BUCKETS) * 2 * PI, a2 = a - 0.17, zz = w / 2 - 0.03; b.add(hexa([P(a, r - 0.35, zz), P(a2, r + 0.03, zz), P(a2 - 0.02, r + 0.03, zz), P(a - 0.025, r - 0.35, zz), P(a, r - 0.35, -zz), P(a2, r + 0.03, -zz), P(a2 - 0.02, r + 0.03, -zz), P(a - 0.025, r - 0.35, -zz)].map((_, i, o) => o[[3, 2, 1, 0, 7, 6, 5, 4][i]]), { bevel: 0 }), 'wood.dark', { color: mixc(C, '#46543a', R.next() * 0.7) }); const b1 = ((k + 1) / BUCKETS) * 2 * PI; b.add(hexa([P(b1, r - 0.37, zz), P(a, r - 0.37, zz), P(a, r - 0.33, zz), P(b1, r - 0.33, zz), P(b1, r - 0.37, -zz), P(a, r - 0.37, -zz), P(a, r - 0.33, -zz), P(b1, r - 0.33, -zz)], { bevel: 0 }), 'wood.dark', { color: '#5a4a39' }); }
   // moss rides along
   for (let k = 0; k < 16; k++) { const a = R.next() * 6.28, s = R.chance(0.5) ? 1 : -1; b.add(stone(R.range(0.1, 0.24), 0.05, R.range(0.08, 0.14), { rng: R, round: 0.9, detail: 2 }), 'moss', { at: P(a, r - R.range(0.02, 0.3), s * (w / 2 + 0.03)), rot: [PI / 2, 0, a], color: '#6d8a3c' }); }
 }
@@ -61,7 +60,7 @@ export function watermill(b: Batch, st: WheelState): void {
   flume(b);
   // sluice: a board with a handle where the flume ends
   const e = Q.flume[Q.flume.length - 1]; b.at([e[0] + 0.9, e[1], e[2]], 0, () => { b.add(box(0.05, 0.75, 0.56, { rng: R }), 'wood.old', { at: [0, 0.52, 0] }); for (const s of [1, -1]) b.add(box(0.09, 1.15, 0.09, { rng: R, grain: 'y' }), 'wood.rough', { at: [0, 0.4, s * 0.42], color: OAK }); b.add(plank(0.12, 1.0, 0.09, { rng: R }), 'wood.rough', { at: [0, 0.98, 0], color: OAK }); b.add(tube([[0, 0.8, 0], [0, 1.3, 0]], 0.025, { around: 6 }), 'iron'); });
-  void door; void window; void rope; void sheet; void lathe; void clamp01;
+
 }
 /** Half a bench. The saw went straight through the middle; nobody has offered to glue it. */
 export function halfBench(b: Batch, color: string): void {

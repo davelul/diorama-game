@@ -39,6 +39,11 @@ function staur(b: Brush): void {
 definePlants({ millStaur: { variants: 4, h: 1.9, shade: [0.75, 0.6], vary: 0.07, sink: 0, lean: 0, build: staur } });
 
 const spot = (x: number, z: number, scale = 1, rot = 0, r = 0.5): Spot => ({ x, y: ground(x, z), z, rot, scale, nx: 0, ny: 1, nz: 0, r });
+/** A gust turns the ears over and shows their pale side: this is what makes the wind visible from the play view. Deepens the wind sheen the kit already has. */
+function silver(g: THREE.Object3D, k: number): void {
+  const seen = new Set<THREE.Material>(); g.traverse((o) => { const mat = (o as THREE.Mesh).material as THREE.Material | undefined; if (!mat || seen.has(mat)) return; seen.add(mat); const was = mat.onBeforeCompile, key = mat.customProgramCacheKey;
+    mat.onBeforeCompile = function (sh, r) { was.call(mat, sh, r); sh.vertexShader = sh.vertexShader.replace('0.16*(wd.z-0.35)*t', `${k.toFixed(2)}*(wd.z-0.30)*t`); }; mat.customProgramCacheKey = () => key.call(mat) + ':silver' + k; });
+}
 /** Everything that grows. Returns the total triangle count for the log. */
 export function plantFields(engine: Engine, def: LevelDef, rng: Rng, T: Terrain, group: THREE.Group): number {
   let tris = 0; const put = (name: string, s: Spot[], o: Parameters<typeof plant>[3] = {}): void => { const g = plant(engine, name, s, { terrain: T, ...o }); tris += g.userData.tris ?? 0; group.add(g); };
@@ -58,7 +63,7 @@ export function plantFields(engine: Engine, def: LevelDef, rng: Rng, T: Terrain,
   put('cattail', scatter({ def, rng, count: 26, radius: 0.7, mask: m.shore(-0.25, 0.12, 0.12), avoid: { road: 1.5, plot: 0.8, edge: 0.15 }, water: [-0.35, 0.3], cluster: { freq: 0.2, amount: 0.9, seed: 5 } }));
   put('cabbage', (() => { const o: Spot[] = []; for (let j = 0; j < 3; j++) for (let i = 0; i < 5; i++) o.push(spot(-28.4 + i * 0.62, -2.4 + j * 0.8, 0.9 + 0.2 * ((i * j * 0.37) % 1), i * 2 + j)); return o; })()); put('pumpkin', [spot(-28.3, -0.1, 0.9, 1), spot(-27.3, 0.05, 1.1, 2), spot(-26.4, -0.1, 0.8, 3)]);
   // grass last: it reads the finished ground
-  const dress = (o: Parameters<typeof buildGrass>[2]): void => { const g = buildGrass(engine, def, o); tris += g.tris; group.add(g.group); };
+  const dress = (o: Parameters<typeof buildGrass>[2]): void => { const g = buildGrass(engine, def, o); tris += g.tris; group.add(g.group); if (o?.kind === 'wheat' || o?.kind === 'barley') silver(g.group, 0.62); };
   dress({ kind: 'wheat', mask: wheat, density: 0.78, plot: 0.35, road: 0.32 }); dress({ kind: 'wheat', mask: highField, density: 0.62, plot: 0.4, road: 0.4, seed: 'high' }); dress({ kind: 'barley', mask: barley, density: 0.6, tip: '#cfc184', head: '#efdca4', plot: 0.35, seed: 'b' });
   dress({ kind: 'stubble', mask: stubble, density: 0.7, plot: 0.2, road: 0.15 }); dress({ kind: 'meadow', mask: notCrop, density: 0.46, height: 0.88, dryness: 0.56, root: '#4a5520', tip: '#a8b04a', dry: '#e2c670' });
   return tris;
@@ -69,12 +74,12 @@ export function scarecrow(b: Batch): void {
   const R = b.rng, p = Q.scarecrow; b.at([p.x, ground(p.x, p.z), p.z], 0.32, () => {
     b.add(log(2.1, 0.055, 0.05, { rng: R }), 'log.old', { at: [0, 0.95, 0], rot: [0, 0, Math.PI / 2 + 0.05] }); b.add(log(1.95, 0.045, 0.035, { rng: R }), 'log.old', { at: [-0.02, 1.62, 0], rot: [0, 0, -0.06] });
     // coat: a loose sleeved sheet that moves
-    b.add(sheet(16, 8, (u, v) => { const a = u * 2 * Math.PI, r = 0.2 + 0.17 * v + 0.03 * Math.sin(a * 5) * v; return [Math.sin(a) * r * 1.25, 1.72 - 1.0 * v, Math.cos(a) * r * 0.7]; }, { thick: 0.015, sway: (_u, v) => [0.03, 0, 0.05, v * 0.9] }), 'linen', { color: '#4b6076' });
-    for (const s of [1, -1]) { b.add(sheet(10, 6, (u, v) => { const a = u * 2 * Math.PI, r = 0.1 + 0.05 * v; return [s * (0.16 + 0.68 * v), 1.63 - s * 0.04 * v + Math.cos(a) * r - 0.07 * v, Math.sin(a) * r]; }, { thick: 0.012, sway: (u, v) => [0, 0.03, 0.05, v * Math.abs(Math.sin(u * 3.14))] }), 'linen', { color: '#4b6076' }); for (let k = 0; k < 11; k++) { const a = R.next() * 6.28, l = R.range(0.1, 0.24); b.add(tube([[s * 0.84, 1.56 - s * 0.05, 0], [s * (0.84 + l), 1.56 - s * 0.05 + Math.sin(a) * 0.09, Math.cos(a) * 0.09]], 0.009, { around: 3, smooth: false, caps: false }), 'straw'); } }
+    b.add(sheet(16, 8, (u, v) => { const a = u * 2 * Math.PI, r = 0.2 + 0.17 * v + 0.03 * Math.sin(a * 5) * v; return [Math.sin(a) * r * 1.25, 1.72 - 1.0 * v, Math.cos(a) * r * 0.7]; }, { thick: 0.015, sway: (_u, v) => [0.03, 0, 0.05, v * 0.9] }), ['linen', { tile: 0.36 }], { color: '#4b6076' });
+    for (const s of [1, -1]) { b.add(sheet(10, 6, (u, v) => { const a = u * 2 * Math.PI, r = 0.1 + 0.05 * v; return [s * (0.16 + 0.68 * v), 1.63 - s * 0.04 * v + Math.cos(a) * r - 0.07 * v, Math.sin(a) * r]; }, { thick: 0.012, sway: (u, v) => [0, 0.03, 0.05, v * Math.abs(Math.sin(u * 3.14))] }), ['linen', { tile: 0.36 }], { color: '#4b6076' }); for (let k = 0; k < 11; k++) { const a = R.next() * 6.28, l = R.range(0.1, 0.24); b.add(tube([[s * 0.84, 1.56 - s * 0.05, 0], [s * (0.84 + l), 1.56 - s * 0.05 + Math.sin(a) * 0.09, Math.cos(a) * 0.09]], 0.009, { around: 3, smooth: false, caps: false }), 'straw'); } }
     for (let k = 0; k < 5; k++) b.add(cyl(0.022, 0.022, 0.014, 8).rot(Math.PI / 2, 0, 0), 'bone', { at: [0.02, 1.5 - k * 0.14, 0.2 + k * 0.018] });
-    b.add(lathe([[0.0, 0], [0.1, 0.02], [0.18, 0.13], [0.19, 0.24], [0.13, 0.36], [0, 0.4]], 16, { bevel: 0, crease: 150, shape: (a) => 1 + 0.03 * Math.sin(a * 5) }), 'linen', { at: [0.0, 1.78, 0], rot: [0.12, 0.2, 0.09], color: '#d9c49a' }); b.add(ring(0.12, 0.02, 14, 5), 'rope', { at: [0, 1.81, 0] });
+    b.add(lathe([[0.0, 0], [0.1, 0.02], [0.18, 0.13], [0.19, 0.24], [0.13, 0.36], [0, 0.4]], 16, { bevel: 0, crease: 150, shape: (a) => 1 + 0.03 * Math.sin(a * 5) }), ['linen', { tile: 0.36 }], { at: [0.0, 1.78, 0], rot: [0.12, 0.2, 0.09], color: '#d9c49a' }); b.add(ring(0.12, 0.02, 14, 5), 'rope', { at: [0, 1.81, 0] });
     b.at([0.0, 1.78, 0], [0.12, 0.2, 0.09], () => { for (const s of [1, -1]) for (const q of [1, -1]) b.add(box(0.075, 0.014, 0.012, { bevel: 0 }), 'coal', { at: [s * 0.07, 0.24, 0.178], rot: [0, s * 0.35, q * 0.78] }); b.add(tube([[-0.08, 0.13, 0.172], [-0.03, 0.105, 0.187], [0.04, 0.12, 0.187], [0.09, 0.15, 0.165]], 0.008, { around: 4 }), 'coal'); for (let k = 0; k < 14; k++) { const a = R.next() * 6.28; b.add(tube([[Math.cos(a) * 0.05, 0.36, Math.sin(a) * 0.05], [Math.cos(a) * R.range(0.12, 0.2), 0.44 + R.range(-0.06, 0.06), Math.sin(a) * 0.17]], 0.008, { around: 3, smooth: false, caps: false }), 'straw'); } });
-    b.add(sheet(6, 5, (u, v) => [(u - 0.5) * (0.42 - 0.2 * v), 1.78 - v * 0.34, 0.215 + 0.02 * Math.sin(u * 9)], { thick: 0.012, sway: (_u, v) => [0, 0, 0.04, v] }), 'linen', { color: '#b8362a' });
+    b.add(sheet(6, 5, (u, v) => [(u - 0.5) * (0.42 - 0.2 * v), 1.78 - v * 0.34, 0.215 + 0.02 * Math.sin(u * 9)], { thick: 0.012, sway: (_u, v) => [0, 0, 0.04, v] }), ['linen', { tile: 0.36 }], { color: '#b8362a' });
     crow(b, [-0.72, 1.7, 0]);
   });
 }

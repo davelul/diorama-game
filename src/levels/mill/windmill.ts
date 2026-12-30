@@ -1,8 +1,7 @@
 /** The windmill: whitewashed base, shingled smock, boat-shaped cap, gallery, tail pole and four cloth sails that weigh something. */
-import * as THREE from 'three';
-import { Batch, ball, beam, box, chain, coil, cyl, door, extrude, hexa, lantern, lathe, lay, log, mixc, prism, railing, ring, rope, sheet, stairs, stone, tube, wall, window, type Slope, type V2, type V3 } from '@/kit';
+import { Batch, ball, beam, box, coil, door, extrude, hexa, lathe, lay, log, mixc, prism, railing, ring, rope, sheet, stone, tube, wall, window, type Slope, type V2, type V3 } from '@/kit';
 import { clamp01, smooth } from '@/core/math';
-import { DOOR, LAMP, MILL, PLACES } from './land';
+import { DOOR, MILL, PLACES } from './land';
 export { DOOR };
 
 export const RED = '#b03a26', WHITE = '#ece4d2', LIME = '#f1e9d8', TIMBER = '#7b5c41', TAR = '#33271e', CANVAS = '#ead9b4';
@@ -142,10 +141,10 @@ export function windmill(b: Batch, spin: Spin): void {
 }
 /** Brake lever out of the cap's left side, a rope down to a post on the terrace, a red handle at grabbing height. */
 function brake(b: Batch): void {
-  const p = PLACES.brake, dx = p.x - MILL.x, dz = p.z - MILL.z, a = Math.atan2(dx, dz), r = Math.hypot(dx, dz), y = MILL.y, tip: V3 = [MILL.x + Math.sin(a) * 3.35, y + SMOCK + 0.62, MILL.z + Math.cos(a) * 3.35], P = (rr: number, yy: number): V3 => [MILL.x + Math.sin(a) * rr, y + yy, MILL.z + Math.cos(a) * rr];
+  const p = PLACES.brake, dx = p.x - MILL.x, dz = p.z - MILL.z, a = Math.atan2(dx, dz), y = MILL.y, tip: V3 = [MILL.x + Math.sin(a) * 3.35, y + SMOCK + 0.62, MILL.z + Math.cos(a) * 3.35], P = (rr: number, yy: number): V3 => [MILL.x + Math.sin(a) * rr, y + yy, MILL.z + Math.cos(a) * rr];
   b.add(beam(P(1.2, SMOCK + 0.95), tip, 0.16, 0.2, { rng: b.rng }), 'wood.paint', { color: WHITE }); b.add(ring(0.1, 0.02, 12, 5).rot(PI / 2, 0, 0), 'iron', { at: [tip[0], tip[1] - 0.18, tip[2]], rot: a });
   b.at([p.x, y, p.z], a, () => { // the belaying post
     b.add(log(1.35, 0.13, 0.115, { rng: b.rng }), 'log.old', { at: [0, 0.6, -0.1], rot: [0, 0, PI / 2] }); b.add(ball(0.14, 12, 0.7), 'wood.paint', { at: [0, 1.3, -0.1], color: RED }); b.add(beam([-0.3, 0.82, 0.02], [0.3, 0.82, 0.02], 0.07, 0.08), 'wood.old'); for (const q of [0.76, 0.86, 0.93]) b.add(ring(0.14, 0.024, 14, 5), 'rope', { at: [0, q, -0.1] }); b.add(coil(0.26, 0.032, 3, 2), 'rope', { at: [0.5, 0.0, 0.1] });
   });
-  b.anchor('brakeTop', [tip[0], tip[1] - 0.24, tip[2]]); b.anchor('brakeEnd', [p.x + Math.sin(a) * 0.02, y + 0.95, p.z + Math.cos(a) * 0.02]); void r; void chain; void lantern; void stairs; void cyl; void LAMP; void THREE;
+  b.anchor('brakeTop', [tip[0], tip[1] - 0.24, tip[2]]); b.anchor('brakeEnd', [p.x + Math.sin(a) * 0.02, y + 0.95, p.z + Math.cos(a) * 0.02]);
 }

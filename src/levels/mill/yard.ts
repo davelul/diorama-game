@@ -1,6 +1,5 @@
 /** Small lives: the miller's yard, the sack hoist, two signs with opinions, ducks, the cat, a lantern that must not go out. */
 import * as THREE from 'three';
-import type { Engine } from '@/render/engine';
 import { patchMaterial } from '@/render/patch';
 import { Batch, ball, barrel, beam, box, bucket, choppingBlock, clutter, cobbles, crate, cyl, extrude, firewood, haystack, icon, lathe, log, ring, rope, sack as flour, tool, tube, wheel, type V2, type V3 } from '@/kit';
 import { clamp01, smooth } from '@/core/math';
@@ -35,7 +34,7 @@ function hoist(b: Batch): void {
 }
 /** The mill cat, on the retired millstone, tail over the edge. It has seen the rat problem and is delegating. */
 function cat(b: Batch): void {
-  const [x, z] = round(DOOR + 0.6, 3.28); b.at([x, MILL.y + 1.02, z], DOOR + 1.9, () => {
+  const [x, z] = round(DOOR + 0.509, 3.3); b.at([x, MILL.y + 1.04, z], DOOR + PI / 2, () => {
     const C = '#c9823f'; b.add(lathe([[0, -0.23], [0.1, -0.2], [0.135, -0.05], [0.12, 0.12], [0.07, 0.22], [0, 0.24]], 14, { bevel: 0, crease: 150, shape: (a) => 1 - 0.12 * Math.cos(a * 2) }).rot(PI / 2, 0, 0), 'felt', { at: [0, 0.1, 0], color: C }); for (let k = 0; k < 4; k++) b.add(ring(0.122 - 0.006 * k, 0.012, 16, 5).rot(PI / 2, 0, 0), 'felt', { at: [0, 0.103, -0.13 + k * 0.08], color: '#9a5a26' }); for (const s of [1, -1]) b.add(ball(0.045, 9, 0.7), 'felt', { at: [s * 0.06, 0.03, 0.24], color: '#f0e2cc' });
     b.node('cat', [0, 0.17, 0.22], 0, (q) => { q.add(ball(0.092, 14, 0.9), 'felt', { color: C }); q.add(ball(0.045, 10, 0.75), 'felt', { at: [0, -0.02, 0.068], color: '#f0e2cc' }); for (const s of [1, -1]) { q.add(lathe([[0, 0], [0.035, 0], [0, 0.075]], 4, { bevel: 0 }), 'felt', { at: [s * 0.055, 0.06, 0], color: C }); q.add(box(0.03, 0.007, 0.01, { bevel: 0 }), 'coal', { at: [s * 0.036, 0.015, 0.085] }); } q.add(ball(0.011, 6), 'coal', { at: [0, 0.0, 0.112] }); }, (o, t) => { const s = smooth(0.92, 0.97, Math.sin(t * 0.21)); o.rotation.x = 0.25 - 0.35 * s; o.rotation.y = 0.7 * s * Math.sin(t * 0.9); });
     b.node('tail', [0.03, 0.09, -0.2], 0, (q) => { q.add(tube([[0, 0, 0], [0.1, 0.0, -0.1], [0.17, -0.1, -0.12], [0.18, -0.25, -0.1]], (t) => 0.026 - 0.008 * t, { around: 7 }), 'felt', { color: '#9a5a26' }); }, (o, t) => { o.rotation.z = 0.22 * Math.sin(t * 1.1) + 0.12 * Math.sin(t * 2.7); o.rotation.y = 0.2 * Math.sin(t * 0.8); });
@@ -52,9 +51,9 @@ export function ducks(b: Batch): (t: number) => void {
 /** The miller's lantern. Its flame is the player's life: `set(hp, flash, t)`. */
 export class MillLamp {
   readonly group = new THREE.Group(); private mats: THREE.MeshStandardMaterial[] = []; private pane: { value: number } = { value: 1 }; private swing = new THREE.Group(); private hot = new THREE.Color('#ffb65c'); private cold = new THREE.Color('#ff5a2a');
-  constructor(engine: Engine, b: Batch) {
+  constructor(b: Batch) {
     // bracket and cage are kit parts so they sit in the same picture as everything else
-    const nx = Math.sin(DOOR), nz = Math.cos(DOOR), y = LAMP.y; void engine;
+    const nx = Math.sin(DOOR), nz = Math.cos(DOOR), y = LAMP.y;
     b.at([LAMP.x, y, LAMP.z], DOOR, () => { b.add(tube([[0, 0.98, -0.52], [0, 1.02, -0.2], [0, 0.9, 0], [0, 0.72, 0.0]], 0.03, { around: 7 }), 'iron'); b.add(tube([[0, 0.55, -0.52], [0, 0.72, -0.3], [0, 0.99, -0.2]], 0.022, { around: 6 }), 'iron'); });
     b.node('lampCage', [LAMP.x, y + 0.72, LAMP.z], DOOR, (q) => { q.add(ring(0.07, 0.014, 12, 5).rot(PI / 2, 0, 0), 'brass', { at: [0, -0.06, 0] }); q.add(lathe([[0.03, 0], [0.09, -0.02], [0.1, -0.1], [0.24, -0.22], [0.27, -0.27], [0.25, -0.29], [0, -0.29]], 20, { bevel: 0.008 }), 'brass', { at: [0, -0.12, 0] }); q.add(lathe([[0, -0.98], [0.24, -0.98], [0.27, -0.94], [0.26, -0.86], [0.2, -0.84], [0, -0.84]], 20, { bevel: 0.01 }), 'brass'); for (let i = 0; i < 6; i++) { const a = (i / 6) * 2 * PI; q.add(cyl(0.013, 0.013, 0.46, 6), 'brass', { at: [Math.sin(a) * 0.235, -0.86, Math.cos(a) * 0.235] }); } q.add(ring(0.24, 0.012, 24, 5), 'brass', { at: [0, -0.63, 0] }); }, (o, t) => { o.rotation.x = 0.045 * Math.sin(t * 1.3); o.rotation.z = 0.05 * Math.sin(t * 1.05 + 1); this.swing.rotation.copy(o.rotation); });
     const glass = new THREE.MeshStandardMaterial({ color: '#2a1608', emissive: '#ffb65c', emissiveIntensity: 9, roughness: 0.25 }); this.mats.push(glass); const g = lathe([[0, -0.84], [0.13, -0.84], [0.19, -0.7], [0.19, -0.56], [0.12, -0.42], [0, -0.42]], 20, { bevel: 0, crease: 150 }).toBuffer(); const m = new THREE.Mesh(g, patchMaterial(glass, { key: 'mill-lamp', fragEmissive: /* glsl */`{ float y = vWPos.y - ${(LAMP.y + 0.08).toFixed(3)}; vec3 V = normalize(cameraPosition - vWPos); float c = max(0.0, dot(normalize(vWNrm), V)); float fl = 0.5 + 0.5*sin(uTime*13.0 + y*14.0)*sin(uTime*7.3); totalEmissiveRadiance *= 0.30 + 1.25*pow(c, 3.0)*exp(-y*y*26.0) + 0.12*fl; }` })); m.castShadow = false;
