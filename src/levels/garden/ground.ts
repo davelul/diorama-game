@@ -10,7 +10,7 @@ export function layGround({ engine, def }: ArtContext, parent: THREE.Object3D): 
   const court: Mask = (x, z) => (Math.hypot(x - COURT.x, z - COURT.z) < COURT.r + 0.1 ? 1 : 0), yard: Mask = (x, z) => (terraceD(x, z) > 0.05 ? 1 : 0);
   const land = buildTerrain(engine, def, { ground, layers: [
     { tex: 'moss', color: '#6c8049', bump: 0.5, scale: 0.42 },
-    { tex: 'grass', color: '#7b9150', bump: 0.55, mask: m.all(m.patches(0.06, 0.45, 0.1, 2), m.onFlat(0.35, 0.7), m.not(m.nearEdge(1.2, 0.8))) },
+    { tex: 'grass', color: '#7b9150', bump: 0.55, mask: m.all(m.patches(0.06, 0.78, 0.1, 2), m.onFlat(0.35, 0.7), m.not(m.nearEdge(1.2, 0.8))) },
     { tex: 'needles', tint: '#d9c4a4', mask: m.all(m.box(24.4, -4, 4.2, 9.5, 0, 1.2), m.patches(0.3, 0.75, 0.2, 7)) },
     { tex: 'leaves', color: '#eeb6c4', mask: m.all(under, m.above(0.12, 0.05)) },
     { tex: 'rock', tint: '#c9c8c4', mask: m.any(m.onSlope(0.6, 0.95), m.all(m.disc(-8.7, -14.6, 2.3, 0.8), m.above(0.4, 0.4))) },

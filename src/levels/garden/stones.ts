@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { Rng } from '@/core/rng';
 import { fbm2, smooth } from '@/core/math';
-import { Geo, ball, box, cyl, lathe, log, prism, ring, rope, sheet, stone, tube, type Batch, type V2, type V3 } from '@/kit';
+import { Geo, ball, box, cyl, extrude, lathe, log, prism, ring, rope, sheet, stone, tube, type Batch, type V2, type V3 } from '@/kit';
 
 const TAU = Math.PI * 2;
 /** One rock with a character: chiselled planes, soft lumps. flat = height/radius. `wet` darkens it below that local height */
 export function rock(r: number, seed: string | number, o: { flat?: number; long?: number; cuts?: number; detail?: number; wet?: number; lean?: number } = {}): Geo {
-  const R = new Rng('rock' + seed), g = Geo.from(new THREE.IcosahedronGeometry(1, o.detail ?? (r > 0.85 ? 7 : r > 0.4 ? 5 : r > 0.2 ? 3 : 2))), v = new THREE.Vector3(), s = R.range(0, 90), ky = o.flat ?? 0.7, kx = o.long ?? R.range(1.05, 1.4), lean = o.lean ?? R.range(-0.18, 0.18);
+  const R = new Rng('rock' + seed), g = Geo.from(new THREE.IcosahedronGeometry(1, o.detail ?? (r > 0.85 ? 6 : r > 0.4 ? 4 : r > 0.2 ? 2 : 1))), v = new THREE.Vector3(), s = R.range(0, 90), ky = o.flat ?? 0.7, kx = o.long ?? R.range(1.05, 1.4), lean = o.lean ?? R.range(-0.18, 0.18);
   const cuts = Array.from({ length: o.cuts ?? 11 }, () => ({ n: new THREE.Vector3(R.gauss(), R.gauss() * 0.7 + 0.2, R.gauss()).normalize(), d: R.range(0.6, 0.93) }));
   g.warp((p) => { v.set(...p); let k = 1 + 0.18 * fbm2(v.x * 1.2 + s, v.z * 1.2 + v.y * 1.6 + s, 2); for (const c of cuts) { const q = v.dot(c.n) * k; if (q > c.d) k *= 1 - (1 - c.d / q) * 0.9; } k += 0.04 * fbm2(v.x * 3.8 + s, v.z * 3.8 - v.y * 3.2, 3); p[1] = v.y * k * r * ky; p[0] = v.x * k * r * kx + p[1] * lean; p[2] = v.z * k * r; });
   g.smooth(32).remap('x'); if (o.wet !== undefined) { const w = o.wet; g.paint((x, y, z) => { const k = 1 - smooth(w - 0.02, w + 0.22, y + 0.1 * fbm2(x * 2.1 + s, z * 2.1, 2)); return [1 - 0.6 * k, 1 - 0.54 * k, 1 - 0.58 * k]; }); } return g;
@@ -32,7 +32,6 @@ function firebox(b: Batch, y: number, r: number, h: number, color: string, s: nu
         if (i === 0) wall(Array.from({ length: N }, (_, k): V2 => [Math.cos((-k / N) * TAU) * rr, Math.sin((-k / N) * TAU) * rr])); else { const o: V2[] = []; for (let k = 0; k <= 12; k++) { const g = 0.75 + (k / 12) * (TAU - 1.5); o.push([Math.cos(-g) * rr, Math.sin(-g) * rr]); } for (let k = 1; k < 9; k++) { const g = TAU - 0.75 - (k / 9) * (TAU - 1.5); o.push([Math.cos(-g) * rr * 0.72 + rr * 0.26, Math.sin(-g) * rr * 0.8]); } wall(o); } }
       else { for (const e of [-1, 1]) { b.add(box(w * 0.24, h, t, { bevel: 0.01 }), 'granite', { at: [e * w * 0.4, 0, 0], color }); b.add(box(w * 0.62, h * 0.16, t, { bevel: 0.01 }), 'granite', { at: [0, e * h * 0.42, 0], color }); } b.add(box(0.022 * s, h * 0.7, t * 0.5, { bevel: 0.004 }), 'granite', { color }); b.add(box(w * 0.56, 0.022 * s, t * 0.5, { bevel: 0.004 }), 'granite', { color }); } }); }
 }
-import { extrude } from '@/kit';
 const extr = (o: V2[], hole: V2[], t: number): Geo => extrude(o, t, { holes: [hole], bevel: 0.008 });
 
 /** Standing lantern in the Kasuga manner: base with lotus petals, ringed shaft, platform, firebox, roof, jewel. ~2.2 high at s = 1 */

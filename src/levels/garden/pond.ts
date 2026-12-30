@@ -23,6 +23,8 @@ function koiGeometry(): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 2)); g.setIndex(I); return g;
 }
 interface Fish { x: number; z: number; y: number; a: number; v: number; ph: number; tx: number; tz: number; turn: number; size: number; wait: number; deep: number }
+/** how close to the bank (0) one body length ahead, if it turned by `a` */
+const ahead = (f: Fish, a: number): number => inland(f.x + Math.sin(f.a + a) * 1.1, f.z + Math.cos(f.a + a) * 1.1);
 export class Koi {
   readonly mesh: THREE.InstancedMesh; private fish: Fish[] = []; private spots: [number, number][] = []; private rng = new Rng('koi'); private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(0, 0, 0, 'YXZ'); private p = new THREE.Vector3(); private s = new THREE.Vector3(); private dyn: THREE.InstancedBufferAttribute;
   constructor(count: number, private water: Water) {
@@ -30,7 +32,7 @@ export class Koi {
     const g = koiGeometry(), st = new Float32Array(n * 4); this.dyn = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.dyn.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < n; i++) { let c = R.pick(this.spots); for (let k = 0; k < 8 && !(i % 4 ? c[1] > 0 && c[1] < 10 : true); k++) c = R.pick(this.spots); this.fish.push({ x: c[0], z: c[1], y: -0.4, a: R.next() * 6.28, v: 0.5, ph: R.next() * 9, tx: c[0], tz: c[1], turn: 0, size: R.range(1.1, 1.6), wait: R.range(0, 6), deep: R.range(0.08, 0.34) }); st.set([KIND[SCHOOL[i]], R.next() * 10, 0, 0], i * 4); }
     g.setAttribute('aS', new THREE.InstancedBufferAttribute(st, 4)); g.setAttribute('aD', this.dyn);
-    const mat = patchMaterial(new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.32, side: THREE.DoubleSide, clearcoat: 0.6, clearcoatRoughness: 0.2 }), {
+    const mat = patchMaterial(new THREE.MeshStandardMaterial({ name: 'koi', color: '#ffffff', roughness: 0.32, side: THREE.DoubleSide }), {
       key: 'koi3', uniforms: { tNz: U.tNoise },
       vertexPars: `attribute vec2 aK; attribute vec4 aS, aD; varying vec3 vKo; varying vec2 vKk; varying vec4 vKs;`,
       vertexPos: /* glsl */`{ float s = aK.x; float w = 0.012 + 0.10*s*s; float a = aD.x - s*5.2; transformed.x += sin(a)*w*aD.z + aD.y*(s - 0.35)*(s - 0.35)*0.75*sign(s - 0.35); transformed.z += abs(aD.y)*s*0.05; if (aK.y > 0.5 && abs(position.x) > 0.07 && s < 0.3) transformed.y += sin(aD.x*0.6 + position.x*6.0)*0.03; vKo = position; vKk = aK; vKs = aS; }`,
@@ -48,14 +50,14 @@ export class Koi {
     this.mesh = new THREE.InstancedMesh(g, mat, n); this.mesh.castShadow = false; this.mesh.receiveShadow = true; this.mesh.name = 'koi'; this.mesh.frustumCulled = false; for (let i = 0; i < 90; i++) this.update(1 / 6, i / 6);
   }
   update(dt: number, t: number): void {
-    const R = this.rng; dt = Math.min(dt, 0.2); this.fish.forEach((f, i) => {
+    const R = this.rng; dt = Math.min(dt, 0.2); for (let i = 0; i < this.fish.length; i++) { const f = this.fish[i];
       f.wait -= dt; const dx = f.tx - f.x, dz = f.tz - f.z, d = Math.hypot(dx, dz); if (d < 0.8 || f.wait < 0) { let best = 1e9; for (let k = 0; k < 7; k++) { const c = R.pick(this.spots), q = Math.abs(Math.hypot(c[0] - f.x, c[1] - f.z) - 5) + (i % 3 ? Math.abs(c[1] - 3.5) * 0.35 : 0) + R.next() * 3; if (q < best) { best = q; f.tx = c[0]; f.tz = c[1]; } } f.wait = R.range(7, 16); }
       // steer toward the target, but away from anything shallow ahead
-      let want = Math.atan2(dx, dz); const look = 1.1; const probe = (a: number): number => inland(f.x + Math.sin(a) * look, f.z + Math.cos(a) * look); const c0 = probe(f.a); if (c0 > -0.55) want = probe(f.a + 0.8) < probe(f.a - 0.8) ? f.a + 1.4 : f.a - 1.4; let da = want - f.a; da -= Math.round(da / 6.28318) * 6.28318; const tr = clamp(da * 1.4, -1.5, 1.5); f.turn += (tr - f.turn) * Math.min(1, dt * 3); f.a += f.turn * dt;
+      let want = Math.atan2(dx, dz); const c0 = ahead(f, 0); if (c0 > -0.55) want = ahead(f, 0.8) < ahead(f, -0.8) ? f.a + 1.4 : f.a - 1.4; let da = want - f.a; da -= Math.round(da / 6.28318) * 6.28318; const tr = clamp(da * 1.4, -1.5, 1.5); f.turn += (tr - f.turn) * Math.min(1, dt * 3); f.a += f.turn * dt;
       const sp = (0.38 + 0.32 * Math.sin(t * 0.23 + i * 2.1) ** 2) * (c0 > -0.3 ? 0.45 : 1); f.v += (sp - f.v) * Math.min(1, dt * 1.5); const nx = f.x + Math.sin(f.a) * f.v * dt, nz = f.z + Math.cos(f.a) * f.v * dt; if (inland(nx, nz) < -0.3 && Math.hypot(nx, nz) < 27.6) { f.x = nx; f.z = nz; } else f.a += 2.5 * dt * (f.turn >= 0 ? 1 : -1);
       const bed = ground(f.x, f.z), rise = smooth(0.93, 1, Math.sin(t * 0.17 + i * 1.7)); const wy = Math.max(bed + 0.24, -0.22 - f.deep * (1 - rise)); const dy = Math.min(wy, -0.19) - f.y; f.y += dy * Math.min(1, dt * 0.8); f.ph += dt * (3.2 + f.v * 7); if (rise > 0.98 && R.chance(dt * 0.5)) this.water.splash(f.x + Math.sin(f.a) * 0.4, f.z + Math.cos(f.a) * 0.4, 0.22, 0.14);
       this.e.set(clamp(-dy * 0.6, -0.3, 0.3), f.a, -f.turn * 0.18); this.m.compose(this.p.set(f.x, f.y, f.z), this.q.setFromEuler(this.e), this.s.setScalar(f.size)); this.mesh.setMatrixAt(i, this.m); this.dyn.setXYZW(i, f.ph, -f.turn * 0.55, 0.5 + f.v * 1.1, 0);
-    }); this.mesh.instanceMatrix.needsUpdate = true; this.dyn.needsUpdate = true;
+    } this.mesh.instanceMatrix.needsUpdate = true; this.dyn.needsUpdate = true;
   }
 }
 /** petals on the water: they drift, turn, and pile up against the lee shore and the stones */
@@ -63,7 +65,7 @@ export function petalRaft(sources: { x: number; z: number; r: number }[], count:
   const R = new Rng('raft'), at: number[] = [], ex: number[] = []; let guard = 0; while (at.length / 4 < count && guard++ < count * 60) { const s = R.pick(sources), a = R.next() * 6.283, d = Math.sqrt(R.next()) * s.r, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d, i = inland(x, z); if (i > -0.1 || Math.hypot(x, z) > 28.4) continue; if (R.next() > Math.exp(-(-i - 0.12) * 1.5) * 0.95 + 0.10) continue; at.push(x, z, R.next() * 6.283, R.range(0.75, 1.3)); ex.push(R.next(), Math.min(1, -i * 0.8)); }
   const n = at.length / 4, g = new THREE.BufferGeometry(); const o: [number, number][] = [[0, -0.5], [0.3, -0.18], [0.4, 0.16], [0.2, 0.5], [0, 0.38], [-0.2, 0.5], [-0.4, 0.16], [-0.3, -0.18]]; const P: number[] = [0, 0.0, 0], N: number[] = [0, 1, 0], I: number[] = []; o.forEach(([x, z], i) => { P.push(x, 0.12 * (x * x * 2 + z * z), z); const l = Math.hypot(x * 0.9, 1, z * 0.5); N.push((-x * 0.9) / l, 1 / l, (-z * 0.5) / l); I.push(0, 1 + ((i + 1) % 8), 1 + i); });
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); g.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(at), 4)); g.setAttribute('aE', new THREE.InstancedBufferAttribute(new Float32Array(ex), 2));
-  const mat = patchMaterial(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.62, side: THREE.DoubleSide }), { key: 'raft1', uniforms: { tNz: U.tNoise },
+  const mat = patchMaterial(new THREE.MeshStandardMaterial({ name: 'raft', color: '#ffffff', roughness: 0.62, side: THREE.DoubleSide }), { key: 'raft1', uniforms: { tNz: U.tNoise },
     vertexPars: /* glsl */`attribute vec4 aP; attribute vec2 aE; uniform sampler2D tNz; varying float vPt; varying float vPz;`,
     vertexPos: /* glsl */`{ vec2 q = aP.xy; float t = uTime; vec2 dr = (textureLod(tNz, q*0.03 + t*0.0035, 0.0).rg - 0.5)*2.2*aE.y + vec2(sin(t*0.21 + aE.x*40.0), cos(t*0.17 + aE.x*31.0))*0.10*aE.y; q += dr; vec4 w = textureLod(tWater, (q - uCausticsRect.xy)/uCausticsRect.zw, 0.0); float y = w.g > 0.01 ? w.r : uWaterY; float a = aP.z + t*0.06*(aE.x - 0.5) + dr.x; float s = sin(a), c = cos(a), k = 0.155*aP.w*step(0.012, w.g); vec3 p = transformed*k; transformed = vec3(q.x + c*p.x + s*p.z, y + 0.022 + p.y*1.4, q.y - s*p.x + c*p.z); vPt = aE.x; vPz = position.z; }`,
     fragPars: `varying float vPt; varying float vPz;`, fragColor: `diffuseColor.rgb = mix(mix(vec3(0.93, 0.62, 0.70), vec3(0.97, 0.83, 0.86), vPt), vec3(0.86, 0.36, 0.50), smoothstep(-0.1, -0.5, vPz)*0.6);`, fragEmissive: `totalEmissiveRadiance += diffuseColor.rgb*uSkyMid*0.06;` });

@@ -55,7 +55,7 @@ export const buildArt: ArtBuilder = async (ctx) => {
     onMech(_i, phase) { if (phase === 'warn') want = 0.55; else if (phase === 'active') { if (want < 1) sky.fire(); want = 1; } else want = 0; },
     onLamp(hp, age) { lamp.onLamp(hp, age); },
     beauty: [
-      { pos: [-13, 15.5, 44], look: [-1.2, 1.4, -3.5], fov: 32, day: 0.42, aperture: 0.32 },
+      { pos: [-13.5, 16, 45], look: [-1.9, 0.9, -3.5], fov: 32, day: 0.42, aperture: 0.28 },
       { pos: [-5.7, 2.5, 13.2], look: [-9.7, 0.95, 0.5], fov: 36, day: 0.14, aperture: 0.6 },
       { pos: [-3, 12, 45], look: [-6.5, 4.6, 0], fov: 50, day: 0.8, aperture: 0.25 },
     ],

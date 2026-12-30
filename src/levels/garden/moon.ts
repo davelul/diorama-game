@@ -25,7 +25,7 @@ export class Moon {
         void main(){ vec3 N = normalize(vN), V = normalize(vV); vec3 X = normalize(cross(vec3(0.0, 1.0, 0.0), V)), Y = cross(V, X); vec2 p = vec2(dot(N, X), dot(N, Y)); vec3 f = moonFace(p, tNz);
           // paper over hoops: thin shadow lines, a seam, the lamp sits a little low
           float h = vP.y*2.6, hoop = abs(fract(h) - 0.5)*2.0, w = fwidth(h)*2.0; float rib = 1.0 - 0.16*smoothstep(0.86 - w, 0.98, hoop)*(1.0 - smoothstep(0.25, 0.7, w)); float puff = 0.94 + 0.06*cos(fract(h)*6.2832);
-          vec3 paper = vec3(0.86, 0.83, 0.76)*f*rib; vec3 day = paper*(uSunColor*(max(dot(N, uSunDir), 0.0)*0.8 + 0.12)/3.14159 + uSkyMid*(0.35 + 0.25*N.y)); gl_FragColor = vec4(mix(day, f*rib*puff*2.1, uLit), 1.0); }` });
+          vec3 paper = vec3(0.86, 0.83, 0.76)*f*rib; vec3 day = paper*(uSunColor*(max(dot(N, uSunDir), 0.0)*0.8 + 0.12)/3.14159 + uSkyMid*(0.35 + 0.25*N.y)); gl_FragColor = vec4(mix(day, pow(f, vec3(1.7))*vec3(1.0, 0.955, 0.85)*rib*puff*1.3, uLit), 1.0); }` });
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m); this.ball.scale.setScalar(MOON.r); this.ball.name = 'papermoon';
     this.rod = new THREE.Mesh(tube([[0, 0, 0], [0, 0.5, 0], [0, 1, 0]], 0.085, { around: 10 }).toBuffer(), mat('brass', {})); this.rod.castShadow = false;
     const cap = new THREE.Mesh(tube([[0, 0, 0], [0, 0, -0.12]], 0.42, { around: 20 }).toBuffer(), mat('brass', {})); cap.position.z = -1.0; cap.scale.setScalar(1 / MOON.r); this.ball.add(cap);
@@ -37,10 +37,10 @@ export class Moon {
         void main(){ vec2 p = vW.xz; vec4 w0 = texture(tWater, (p - uCausticsRect.xy)/uCausticsRect.zw); if (w0.g < 0.02) discard; const float e = 0.22; vec2 s = vec2(H(p + vec2(e, 0.0)) - H(p - vec2(e, 0.0)), H(p + vec2(0.0, e)) - H(p - vec2(0.0, e)))/(2.0*e);
           float t = uTime; vec4 a = texture(tNz, p*0.075 + t*vec2(0.011, 0.007)), b = texture(tNz, p*0.19 - t*vec2(0.017, -0.013)), c = texture(tNz, p*0.47 + t*vec2(-0.03, 0.022)); s = s*0.10/(1.0 + 8.0*length(s)); s += (a.rg - 0.5)*0.016 + (b.rg - 0.5)*0.010 + (c.gr - 0.5)*0.004;
           vec3 N = normalize(vec3(-s.x, 1.0, -s.y)), V = normalize(vW - cameraPosition), R = reflect(V, N); if (R.y < 0.02) discard; vec3 d = uMoon.xyz - vW; float L = length(d); d /= L; vec3 X = normalize(cross(d, vec3(0.0, 1.0, 0.0))), Y = cross(X, d); float k = dot(R, d); if (k < 0.2) discard; vec2 q = vec2(dot(R, X), dot(R, Y))/k*L/uMoon.w; float r = length(q);
-          float disc = smoothstep(1.03, 0.94, r), halo = exp(-max(r - 1.0, 0.0)*2.6)*0.11*(1.0 - disc);
+          float disc = smoothstep(1.06, 0.90, r), halo = exp(-max(r - 1.0, 0.0)*2.6)*0.11*(1.0 - disc);
           // the bridge stands in front of it from some places
           float tb = (uBr.y - vW.z)/R.z; if (tb > 0.0) { vec2 h = vec2(vW.x + R.x*tb - uBr.x, vW.y + R.y*tb); float dk = uBy + uBr.w*max(0.0, 1.0 - (h.x*h.x)/(uBr.z*uBr.z)); if (abs(h.x) < uBr.z) { float o = smoothstep(dk - 0.62, dk - 0.5, h.y)*smoothstep(dk + 0.22, dk + 0.1, h.y); o = max(o, smoothstep(0.09, 0.05, abs(h.y - dk - 0.79))); disc *= 1.0 - 0.94*o; } }
-          vec3 col = moonFace(clamp(q, -1.0, 1.0), tNz)*vec3(1.0, 0.97, 0.90)*disc*0.36 + vec3(0.72, 0.80, 1.0)*halo*0.7; float sh = smoothstep(0.02, 0.2, w0.g); gl_FragColor = vec4(col*uGain*sh, 1.0); }` });
+          vec3 col = pow(moonFace(clamp(q, -1.0, 1.0), tNz), vec3(2.0))*vec3(1.0, 0.95, 0.84)*disc*0.40 + vec3(0.72, 0.80, 1.0)*halo*0.7; float sh = smoothstep(0.02, 0.2, w0.g); gl_FragColor = vec4(col*uGain*sh, 1.0); }` });
     this.pool = new THREE.Mesh(top, p); this.pool.layers.set(LAYER.FX); this.pool.renderOrder = -5; this.pool.name = 'moonpool'; this.pool.frustumCulled = false; this.pool.position.copy((water.group.children[0] as THREE.Mesh).position); this.group.add(this.ball, this.rod, this.pool); this.update(0, 0);
   }
   private warm = 3; private a = new THREE.Vector3(); private q = new THREE.Vector3(0, 1, 0);
