@@ -13,20 +13,24 @@ export interface Dims {
   hipY: number; hipW: number; legU: number; legL: number; ankleY: number; waistY: number; neckY: number; shoulderY: number; shoulderW: number; armU: number; armL: number /* elbow → palm */; /** line of the eyes and top of the skull above the neck */ eyeY: number; topY: number;
 }
 export interface WeaponDef {
-  kind: 'bow' | 'crossbow';
+  /** blade and staff lie along +Z of the weapon bone and are held with the right hand at `trigger` (weight rn), the left at `fore` (weight lb) */
+  kind: 'bow' | 'crossbow' | 'blade' | 'staff';
   /** limb tips at rest in weapon space */
   tipU: [number, number, number]; tipL: [number, number, number]; limbAt: number /* pivot distance from the grip */; limbZ?: number;
   /** where the free hand fetches the next arrow (upper frame, arm lengths) */ reach?: [number, number, number];
   brace: number; draw: number; bend: number /* limb rotation at full draw */; len?: number /* of the arrow */;
   /** trigger hand / fore hand positions (crossbow) */
   trigger?: [number, number, number]; fore?: [number, number, number];
+  /** blade or staff: where the sharp (or wet) part begins and ends */ root?: [number, number, number]; tip?: [number, number, number];
 }
+/** a bow made of nothing, for figures that carry something else */
+export const NO_BOW = { tipU: [0, 0.1, 0] as [number, number, number], tipL: [0, -0.1, 0] as [number, number, number], limbAt: 0.05, brace: 0.1, draw: 0, bend: 0 };
 export interface Style {
   /** run: distance per cycle, stride (planted travel), foot lift, bounce, forward lean, feet width factor */
   cycle: number; stride: number; lift: number; bounce: number; lean: number; width: number; sway: number;
   stance: number /* idle feet half width */; limp?: number;
 }
-export type PerfName = 'q' | 'r' | 'cheer' | 'build' | 'startle' | 'victory' | 'defeat' | 'hello';
+export type PerfName = 'q' | 'r' | 'mend' | 'cheer' | 'build' | 'startle' | 'victory' | 'defeat' | 'hello';
 interface Perf { dur: number; run(p: Pose, t: number, f: HeroFigure): void; in?: number; out?: number; /** ends only when told to */ hold?: boolean }
 export interface HeroSpec {
   id: string; name: string; dims: Dims; weapon: WeaponDef; style: Style; face: FaceStyle;
@@ -36,6 +40,11 @@ export interface HeroSpec {
   idle(p: Pose, t: number, f: HeroFigure): void;
   carry(p: Pose, t: number, f: HeroFigure): void /* arms & weapon while running without a target */;
   perf: Partial<Record<PerfName, Perf>>;
+  /** what the arms do about a target when it is not drawing a bow; `ar` = direction of the target relative to the hips */
+  attack?(p: Pose, i: FigInput, ar: number, f: HeroFigure): void;
+  /** how far the hips turn away from the target (default: 0.72 with a bow, 0.25 with a crossbow) */ side?: number;
+  dash?(p: Pose, f: HeroFigure): void;
+  /** the weapon goes to the left hand while the right one is busy with something everybody does the same way */ offhand?(p: Pose, f: HeroFigure): void;
   /** after the core bones are solved, before chains swing: extra rigid bones */
   early?(f: HeroFigure, dt: number): void;
   /** after everything: effects that need final positions */
@@ -44,8 +53,9 @@ export interface HeroSpec {
 export interface FigInput {
   dir: number; aim: number; moving: number; dist: number; hasTarget: boolean; shotAge: number; shotPeriod: number;
   steady: boolean; dash: number /* 0..1 */; dashDir: number; pouring: boolean; /** shaking a jammed tower free */ freeing: boolean; night: number; ult: number; qReady: number;
+  /** sword: which blow of the chain, 1–3 (0 = none yet); it goes for something in the air */ step: number; up: boolean;
 }
-export const idleInput = (): FigInput => ({ dir: 0, aim: 0, moving: 0, dist: 0, hasTarget: false, shotAge: 99, shotPeriod: 0.8, steady: false, dash: 0, dashDir: 0, pouring: false, freeing: false, night: 0, ult: 0, qReady: 1 });
+export const idleInput = (): FigInput => ({ dir: 0, aim: 0, moving: 0, dist: 0, hasTarget: false, shotAge: 99, shotPeriod: 0.8, steady: false, dash: 0, dashDir: 0, pouring: false, freeing: false, night: 0, ult: 0, qReady: 1, step: 0, up: false });
 
 const COMMON = (d: Dims, w: WeaponDef): BoneDef[] => {
   const s = d.shoulderW, h = d.hipW, sy = d.shoulderY, bo: [number, number, number] = [0, 1, 0];
@@ -91,7 +101,8 @@ export class HeroFigure {
   onStep: ((x: number, z: number, side: number, force: number) => void) | null = null; private wasStance = [true, true];
   ember = 0; glow = 1; flash = 0;
   /** world-space points for effects, updated every frame (figure space) */
-  readonly arrowTip = X(); readonly headTop = X();
+  readonly arrowTip = X(); readonly headTop = X(); /** both ends of the blade, or of the wet part of the quill */ readonly tipA = X(); readonly tipB = X();
+  /** the weapon drawn wider or longer than it is, for the few frames in which it is fastest; set every frame it is needed */ wide = 1; long = 1;
   // ---- face
   /** ask for an expression this frame (performances, idle); wins over what the state suggests */ want: Expression | null = null; /** keeps this face whatever happens (portraits) */ faceLock: Expression | null = null;
   private exprT = 9; private expr: Expression = 'neutral'; private blinkT = 2; private bLift = 0; private bTilt = 0; private irisK = 1; private blushK = 0.35; private gx = 0; private gy = 0; private gT = 0; private gX = 0; private gY = 0; /** where the eyes go, −1..1; null = they wander */ gaze: [number, number] | null = null; /** shut one eye: 1 = left, 2 = right */ wink = 0;
@@ -123,14 +134,14 @@ export class HeroFigure {
   get rootY(): number { return this.object.position.y; }
 
   update(dt: number, i: FigInput): void {
-    dt = Math.min(Math.max(dt, 1e-5), 0.08); this.t += dt; const k = this.pose; this.want = null; this.wink = 0; this.gaze = null;
+    dt = Math.min(Math.max(dt, 1e-5), 0.08); this.t += dt; const k = this.pose; this.want = null; this.wink = 0; this.gaze = null; this.wide = this.long = 1;
     // ---- state weights
     this.mv = damp(this.mv, i.moving, 13, dt); const mv = this.mv;
     const wantAim = !i.pouring && (i.hasTarget || i.shotAge < Math.min(0.5, i.shotPeriod)); this.aimW = damp(this.aimW, wantAim ? 1 : 0, wantAim ? 16 : 4.5, dt); if (i.shotAge < 0.05) this.aimW = Math.max(this.aimW, 0.9);
     this.steadyW = damp(this.steadyW, i.steady ? 1 : 0, 7, dt); this.dashW = damp(this.dashW, i.dash > 0 ? 1 : 0, i.dash > 0 ? 34 : 10, dt); this.pourW = damp(this.pourW, i.pouring ? 1 : 0, 9, dt); this.freeW = damp(this.freeW, i.freeing ? 1 : 0, 9, dt);
     this.idleT = mv > 0.15 || this.aimW > 0.4 || i.pouring || i.freeing ? 0 : this.idleT + dt; const aw = this.aimW;
     // ---- hips: face travel, compromise with the aim, back-pedal when shooting behind
-    let hip = i.dir; const side = this.spec.weapon.kind === 'bow' ? 0.72 : 0.25;
+    let hip = i.dir; const side = this.spec.side ?? (this.spec.weapon.kind === 'bow' ? 0.72 : 0.25);
     if (aw > 0.25) {
       if (mv > 0.2) { const dl = wrapAngle(i.aim - side * 0.7 - i.dir); this.back = Math.abs(dl) > (this.back ? 1.75 : 2.15); hip = this.back ? i.dir + Math.PI + wrapAngle(dl - Math.PI) * 0.45 : i.dir + dl * 0.42; } else { hip = i.aim - side; this.back = false; }
     } else this.back = false;
@@ -142,12 +153,12 @@ export class HeroFigure {
     k.reset(); this.idlePose(k); if (mv > 0.01) { this.runPose(this.tmp.reset(), i, mx, mz, yawRate); k.mix(this.tmp, smooth(0.05, 0.75, mv)); } else this.feet(k, dt, 1);
     if (mv > 0.01) this.feet(this.tmp, dt, 0);
     // ---- upper body aim
-    if (aw > 0.01) { this.aimPose(this.aimP.copy(k), i, ar); k.mix(this.aimP, aw); }
-    if (this.pourW > 0.01) { pourPose(this.aimP.copy(k), this.t); k.mix(this.aimP, this.pourW); }
-    if (this.freeW > 0.01) { freePose(this.aimP.copy(k), this.t); k.mix(this.aimP, this.freeW); }
+    if (aw > 0.01) { if (this.spec.attack) this.spec.attack(this.aimP.copy(k), i, ar, this); else this.aimPose(this.aimP.copy(k), i, ar); k.mix(this.aimP, aw); }
+    if (this.pourW > 0.01) { pourPose(this.aimP.copy(k), this.t); this.spec.offhand?.(this.aimP, this); k.mix(this.aimP, this.pourW); }
+    if (this.freeW > 0.01) { freePose(this.aimP.copy(k), this.t); this.spec.offhand?.(this.aimP, this); k.mix(this.aimP, this.freeW); }
     // ---- performances
-    const pf = this.perf; if (pf) { const sp = this.spec.perf[pf.name] ?? GENERIC[pf.name]!; pf.t0 = pf.t || -1; pf.t += dt; if (pf.t >= pf.dur && !sp.hold) this.perf = null; else { sp.run(this.per.copy(k), pf.t, this); k.mix(this.per, sp.hold ? ease.io(clamp01(pf.t / (sp.in ?? 0.2))) : env(pf.t, pf.dur, sp.in ?? 0.08, sp.out ?? 0.2)); } }
-    if (this.dashW > 0.01) { this.dashPose(this.per.copy(k)); k.mix(this.per, this.dashW); }
+    const pf = this.perf; if (pf) { const sp = this.spec.perf[pf.name] ?? GENERIC[pf.name]!; pf.t0 = pf.t || -1; pf.t += dt; if (pf.t >= pf.dur && !sp.hold) this.perf = null; else { sp.run(this.per.copy(k), pf.t, this); if (!this.spec.perf[pf.name]) this.spec.offhand?.(this.per, this); k.mix(this.per, sp.hold ? ease.io(clamp01(pf.t / (sp.in ?? 0.2))) : env(pf.t, pf.dur, sp.in ?? 0.08, sp.out ?? 0.2)); } }
+    if (this.dashW > 0.01) { this.dashPose(this.per.copy(k)); this.spec.dash?.(this.per, this); k.mix(this.per, this.dashW); }
     // the Lamp is hit somewhere: a jump of the shoulders, a look over there
     this.startT += dt; if (this.startT < 0.8) { const T = this.startT, h = ring(T, 2.0, 5.5) * smooth(0, 0.05, T), w = smooth(0, 0.08, T) * (1 - smooth(0.5, 0.8, T)); k.hy += 0.035 * h; k.lift += Math.max(0, Math.sin(clamp01(T / 0.24) * Math.PI)) * 0.05 * (1 - mv); k.cp -= 0.16 * h; k.np -= 0.10 * h; k.ny = lerp(k.ny, clamp(wrapAngle(this.startDir - this.hipYaw), -1.1, 1.1), w * 0.8 * (1 - 0.6 * aw)); k.er += 0.3 * w; k.el += 0.3 * w; }
     if (this.slopeF || this.slopeS) { const sl = 1 - 0.6 * this.dashW; k.cp += clamp(this.slopeF, -0.8, 0.8) * 0.34 * sl; k.hp += clamp(this.slopeF, -0.8, 0.8) * 0.12 * sl; k.cr += clamp(this.slopeS, -0.8, 0.8) * 0.22 * sl; k.hy -= Math.min(0.10, Math.abs(this.slopeF) * 0.10 + Math.abs(this.slopeS) * 0.07); }
@@ -253,19 +264,22 @@ export class HeroFigure {
     this.headTop.set(0, D.topY, 0).applyMatrix4(r.world[B.head]);
     // upper frame
     sh.set(0, D.shoulderY - D.waistY, 0).applyMatrix4(r.world[B.chest]); qE(qu, -p.up, p.uy + p.spin, 0);
-    a.set(p.bx * A, p.by * A, p.bz * A).applyQuaternion(qu).add(sh); qE(qb, p.bp, p.bw, p.br).premultiply(qu); r.set(B.bow, a, qb);
+    const cross = W.kind === 'crossbow', held = W.kind === 'blade' || W.kind === 'staff', two = cross || held;
+    a.set(p.bx * A, p.by * A, p.bz * A).applyQuaternion(qu).add(sh); qE(qb, p.bp, p.bw, p.br).premultiply(qu); if (held) { r.set(B.bow, a, qb, sc.set(this.wide, 1, this.long)); this.tipA.set(...W.root!).applyMatrix4(r.world[B.bow]); this.tipB.set(...W.tip!).applyMatrix4(r.world[B.bow]); } else r.set(B.bow, a, qb);
     // string & limbs
-    const cross = W.kind === 'crossbow', bend = p.dr * W.bend; if (cross) { r.fk(B.limbU, 0, bend, 0); r.fk(B.limbL, 0, -bend, 0); } else { r.fk(B.limbU, -bend, 0, 0); r.fk(B.limbL, bend, 0, 0); }
-    const lim = W.limbAt, bw = r.world[B.bow], lz = W.limbZ ?? 0; if (cross) { tU.set(W.tipU[0] - lim, 0, W.tipU[2] - lz); tL.set(W.tipL[0] + lim, 0, W.tipL[2] - lz); } else { tU.set(W.tipU[0], W.tipU[1] - lim, W.tipU[2] - lz); tL.set(W.tipL[0], W.tipL[1] + lim, W.tipL[2] - lz); }
+    const bw = r.world[B.bow]; if (held) { r.hide(B.limbU); r.hide(B.limbL); r.hide(B.strU); r.hide(B.strL); r.hide(B.arrow); this.arrowTip.copy(this.tipB); } else {
+    const bend = p.dr * W.bend; if (cross) { r.fk(B.limbU, 0, bend, 0); r.fk(B.limbL, 0, -bend, 0); } else { r.fk(B.limbU, -bend, 0, 0); r.fk(B.limbL, bend, 0, 0); }
+    const lim = W.limbAt, lz = W.limbZ ?? 0; if (cross) { tU.set(W.tipU[0] - lim, 0, W.tipU[2] - lz); tL.set(W.tipL[0] + lim, 0, W.tipL[2] - lz); } else { tU.set(W.tipU[0], W.tipU[1] - lim, W.tipU[2] - lz); tL.set(W.tipL[0], W.tipL[1] + lim, W.tipL[2] - lz); }
     tU.applyMatrix4(r.world[B.limbU]); tL.applyMatrix4(r.world[B.limbL]); nk.set(0, cross ? W.tipU[1] : 0, cross ? W.brace - p.dr * W.draw : -W.brace - p.dr * W.draw).applyMatrix4(bw);
     r.span(B.strU, tU, nk); r.span(B.strL, tL, nk);
     if (p.ar > 0.02) { if (p.rn > 0.3 || cross) c.copy(nk); r.set(B.arrow, c, r.quat[B.bow], sc.setScalar(p.ar)); this.arrowTip.set(0, 0, W.len ?? 0.55).applyMatrix4(r.world[B.arrow]); } else { r.hide(B.arrow); this.arrowTip.set(0, -99, 0); }
+    }
     // arms
-    const tl = b; if (cross) tl.set(...W.fore!).applyMatrix4(bw); else tl.copy(r.pos[B.bow]); if (p.lb < 1) { a.set(p.lx * A, p.ly * A, p.lz * A).applyQuaternion(qu).add(sh); tl.lerp(a, 1 - p.lb); }
+    const tl = b; if (two) tl.set(...W.fore!).applyMatrix4(bw); else tl.copy(r.pos[B.bow]); if (p.lb < 1) { a.set(p.lx * A, p.ly * A, p.lz * A).applyQuaternion(qu).add(sh); tl.lerp(a, 1 - p.lb); }
     pole.set(lerp(0.55, 0.9, p.el), lerp(-0.75, 0.35, p.el), -0.55).applyQuaternion(r.quat[B.chest]); r.anchor(B.armUL, sh); r.limb(B.armUL, B.armLL, sh, tl, D.armU, D.armL, pole, -1, endL); r.fk(B.handL);
-    sh.set(0, D.shoulderY - D.waistY, 0).applyMatrix4(r.world[B.chest]); a.set(p.rx * A, p.ry * A, p.rz * A).applyQuaternion(qu).add(sh); if (p.rn > 0) { if (cross) { b.set(...W.trigger!).applyMatrix4(bw); if (p.g1 > 0) b.lerp(nk, clamp01(p.g1 * 1.2)); } else b.copy(nk); a.lerp(b, clamp01(p.rn)); }
+    sh.set(0, D.shoulderY - D.waistY, 0).applyMatrix4(r.world[B.chest]); a.set(p.rx * A, p.ry * A, p.rz * A).applyQuaternion(qu).add(sh); if (p.rn > 0) { if (two) { b.set(...W.trigger!).applyMatrix4(bw); if (cross && p.g1 > 0) b.lerp(nk, clamp01(p.g1 * 1.2)); } else b.copy(nk); a.lerp(b, clamp01(p.rn)); }
     pole.set(-lerp(0.55, 0.85, p.er), lerp(-0.75, 0.42, p.er), lerp(-0.55, -0.6, p.er)).applyQuaternion(r.quat[B.chest]); r.anchor(B.armUR, sh); r.limb(B.armUR, B.armLR, sh, a, D.armU, D.armL, pole, -1, endR); r.fk(B.handR);
-    if (p.ar > 0.02 && p.rn <= 0.3 && !cross) { qE(q, 0.35, 0, 0).premultiply(qu); r.set(B.arrow, endR, q, sc.setScalar(p.ar)); }
+    if (p.ar > 0.02 && p.rn <= 0.3 && !two) { qE(q, 0.35, 0, 0).premultiply(qu); r.set(B.arrow, endR, q, sc.setScalar(p.ar)); }
     // legs
     const G = this.ground, cs = Math.cos(this.hipYaw), sn = Math.sin(this.hipYaw), ox = this.object.position.x / this.size, oz = this.object.position.z / this.size, sp = p.spin, cS = Math.cos(sp), sS = Math.sin(sp);
     for (let k = 0; k < 2; k++) {

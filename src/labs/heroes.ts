@@ -19,7 +19,7 @@ import { Stags } from '@/view/figures/stag';
 import { syncFx } from '@/view/fx/common';
 import type { HeroId } from '@/sim/types';
 
-const ORDER: HeroId[] = ['linnea', 'tinn', 'flint', 'naal'];
+const ORDER: HeroId[] = ['linnea', 'saga', 'rune', 'tinn', 'flint', 'naal'], MID = (ORDER.length - 1) / 2;
 const TURN: Partial<Record<ActPose, number>> = { runaim: 1.2, aim: 0.6 };
 const KEYS: [ActPose, number][] = [['idle', 1.6], ['run', 0.62], ['run', 0.80], ['aim', 0.52], ['aim', 0.72], ['runaim', 0.7], ['steady', 0.9], ['dash', 0.22], ['q', 0.16], ['q', 0.42], ['r', 0.22], ['r', 0.60], ['cheer', 0.42], ['build', 0.36], ['pour', 1.0], ['free', 0.8], ['startle', 0.14], ['hello', 0.6], ['victory', 1.2], ['defeat', 1.6]];
 class Actor {
@@ -35,16 +35,16 @@ const lab: LabFactory = (engine, P) => {
   const actors: { a: Actor; x: number; z: number; to: number }[] = []; const put = (a: Actor, x: number, z: number, to: number): void => { a.fig.object.position.set(x, 0, z); engine.scene.add(a.fig.object); actors.push({ a, x, z, to }); };
   if (show === 'turn') { put(mk(hero, color, pose, yaw), 0, 0, at); camFromParams(engine, P, [18, 12, 5.2, 0, 0.82, 0, 26]); }
   else if (show === 'round') { [0, 90, 180, 270].forEach((y, i) => put(mk(hero, color, pose, yaw + y * Math.PI / 180), (i - 1.5) * 1.35, 0, at)); camFromParams(engine, P, [0, 10, 9.5, 0, 0.8, 0, 26]); }
-  else if (show === 'all') { ORDER.filter((h) => heroes[h]).forEach((h, i) => put(mk(h, i, pose, yaw), (i - 1.5) * 1.35, 0, at)); camFromParams(engine, P, [8, 14, 9.5, 0, 0.8, 0, 26]); }
+  else if (show === 'all') { ORDER.filter((h) => heroes[h]).forEach((h, i) => put(mk(h, i % 4, pose, yaw), (i - MID) * 1.35, 0, at)); camFromParams(engine, P, [8, 14, 13.5, 0, 0.8, 0, 26]); }
   else if (show === 'poses') { const cols = Number(P.get('cols') ?? 10); KEYS.forEach(([p, t], i) => { const r = Math.floor(i / cols), a = mk(hero, color, p, yaw || 0.35); put(a, ((i % cols) - (cols - 1) / 2) * 1.75, -r * 2.6, t); a.fig.object.position.y = 0; }); camFromParams(engine, P, [0, 16, cols * 1.72, 0, 1.15, 0, 14]); }
-  else if (show === 'line') { ORDER.forEach((h, i) => { put(mk(h, i, pose, 0.1), (i - 1.5) * 2.4 - 0.55, 0, at); put(mk(h, i, pose, 2.6), (i - 1.5) * 2.4 + 0.6, 0, at); }); camFromParams(engine, P, [0, 10, 17, 0, 0.8, 0, 26]); }
+  else if (show === 'line') { ORDER.forEach((h, i) => { put(mk(h, i % 4, pose, 0.1), (i - MID) * 2.4 - 0.55, 0, at); put(mk(h, i % 4, pose, 2.6), (i - MID) * 2.4 + 0.6, 0, at); }); camFromParams(engine, P, [0, 10, 25, 0, 0.8, 0, 26]); }
   else if (show === 'faces') { const E = Object.keys(EXPRESSIONS) as Expression[]; E.forEach((x, i) => { const a = mk(hero, color, 'idle', yaw || 0.3); a.fig.faceLock = x; put(a, ((i % 6) - 2.5) * 0.95, -Math.floor(i / 6) * 1.6, 1.2); a.fig.object.position.y = Math.floor(i / 6) * 0.95; }); camFromParams(engine, P, [0, 4, 9.2, 0, 1.55, 0, 26]); }
   else if (show === 'pics' && P.has('try')) { (window as unknown as { __heroPicture: unknown }).__heroPicture = (h: HeroId, o: object) => heroPicture(engine.renderer, h, { ...PICTURES[h].q, ...o }); }
   else if (show === 'pics') { const box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;grid-template-columns:150px 1fr 1fr;gap:6px;align-content:start;padding:8px;background:repeating-conic-gradient(#8fb8d8 0 25%, #a9cbe4 0 50%) 0 0/24px 24px'; document.body.append(box); const got: Record<string, string> = {}; (window as unknown as { __heroPics: unknown }).__heroPics = got;
     requestAnimationFrame(() => { for (const h of ORDER) for (const k of ['face', 'q', 'r'] as const) { const c = heroPicture(engine.renderer, h, PICTURES[h][k]); got[h + '-' + k] = c.toDataURL('image/webp', 0.88); c.style.cssText = 'width:100%;height:auto;display:block'; box.append(c); } }); }
-  else if (show === 'far') { ORDER.filter((h) => heroes[h]).forEach((h, i) => { put(mk(h, i, 'idle', 0), (i - 1.5) * 4, -3, at); put(mk(h, i, 'runaim', i * 1.6), (i - 1.5) * 4, 2, at); }); camFromParams(engine, P, [0, 48, 46, 0, 0, 0, 30]); }
+  else if (show === 'far') { ORDER.filter((h) => heroes[h]).forEach((h, i) => { put(mk(h, i % 4, 'idle', 0), (i - MID) * 3, -3, at); put(mk(h, i % 4, 'runaim', i * 1.6), (i - MID) * 3, 2, at); }); camFromParams(engine, P, [0, 48, 46, 0, 0, 0, 30]); }
   else if (show === 'anim') { const n = Number(P.get('n') ?? 8), t0 = Number(P.get('t0') ?? 0.15), t1 = Number(P.get('t1') ?? 1.2), per = Math.min(n, Number(P.get('cols') ?? 8)); for (let k = 0; k < n; k++) put(mk(hero, color, pose, yaw), ((k % per) - (per - 1) / 2) * 1.9, -Math.floor(k / per) * 2.6, t0 + (t1 - t0) * (k / Math.max(1, n - 1))); camFromParams(engine, P, [0, 10, per * 1.72, 0, 0.95, 0, 14]); }
-  else if (show === 'display') { ORDER.forEach((h, i) => { const d = buildHeroFigure(h, i); d.object.position.set((i - 1.5) * 1.6, 0, 0); d.object.rotation.y = yaw; engine.scene.add(d.object); shelf.push(d); }); camFromParams(engine, P, [0, 10, 9.5, 0, 0.95, 0, 26]); for (let t = 0; t < at * 60; t++) for (const d of shelf) d.update(1 / 60, pose as DisplayPose); }
+  else if (show === 'display') { ORDER.forEach((h, i) => { const d = buildHeroFigure(h, i % 4); d.object.position.set((i - MID) * 1.6, 0, 0); d.object.rotation.y = yaw; engine.scene.add(d.object); shelf.push(d); }); camFromParams(engine, P, [0, 10, 14.5, 0, 0.95, 0, 26]); for (let t = 0; t < at * 60; t++) for (const d of shelf) d.update(1 / 60, pose as DisplayPose); }
   else if (show === 'soldiers') { // columns: idle, two march phases, on guard, blow, fallen (at 0.25 s and settled); `kind=` for one row up close
     const only = P.get('kind'), kinds = (['tin', 'drummer', 'guard', 'nutcracker'] as TroopKind[]).filter((k) => !only || k === only); syncFx(engine);
     kinds.forEach((k, r) => { const t = new Troop(k); engine.scene.add(t.mesh); console.log('[v] tris ' + k + ' ' + t.tris); let sd = 5; const rnd = (): number => (sd = (sd * 16807) % 2147483647) / 2147483647, z = (kinds.length - 1) * 0.9 - r * 1.9;
@@ -54,7 +54,8 @@ const lab: LabFactory = (engine, P) => {
   } else if (show === 'stag') { syncFx(engine); const st = new Stags(); engine.scene.add(st.group); console.log('[v] tris stag ' + st.tris); [0.05, 0.3, 0.55, 0.8].forEach((ph, i) => st.put(i, (i - 1.5) * 3.4, 0, 0, yaw || 1.2, 1.05, ph, i === 3 ? 0.55 : 1, 0)); st.sync(); camFromParams(engine, P, [0, 14, 20, 0, 1.6, 0, 30]); }
   let done = false;
   if (P.has('shot')) { for (const k of actors) { const y = k.a.fig.object.position.y; k.a.act.to(k.to, k.a.pose, TURN[k.a.pose]); k.a.fig.object.position.y = y; } done = true; }
-  console.log('[v] tris ' + actors.slice(0, 4).map((k) => k.a.fig.spec.id + ' ' + Math.round(k.a.fig.geometry.userData.tris) + (k.a.fig.low ? ' low ' + k.a.fig.low.index!.count / 3 : '')).join(', '));
+  if (P.has('by') && actors[0]) console.log('[v] by bone ' + Object.entries(actors[0].a.fig.geometry.userData.byBone as Record<string, number>).sort((x, y) => y[1] - x[1]).slice(0, 16).map(([n, t]) => n + ' ' + t).join(', '));
+  console.log('[v] tris ' + actors.slice(0, 6).map((k) => k.a.fig.spec.id + ' ' + Math.round(k.a.fig.geometry.userData.tris) + (k.a.fig.low ? ' low ' + k.a.fig.low.index!.count / 3 : '')).join(', '));
   return { set(q: URLSearchParams) { if (q.has('cam')) camFromParams(engine, q, [18, 12, 5.2, 0, 0.82, 0, 26]); }, update(dt) { engine.setDay(day); if (!done) { for (const k of actors) k.a.step(dt); for (const d of shelf) d.update(dt, pose as DisplayPose); } } };
 };
 export default lab;

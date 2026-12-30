@@ -39,7 +39,7 @@ vec3 figSmear(vec3 p){
 
 /** Second colours of patterns, and the patterns */
 export const PAL = { ink: 0, cream: 1, gold: 2, red: 3, navy: 4, moss: 5, plum: 6, orange: 7, sky: 8, rose: 9, brown: 10, white: 11 } as const;
-export const PAT = { none: 0, hem: 1, zigzag: 2, bark: 3, tape: 4, stripes: 5, sun: 6, leaf: 7, label: 8, patch: 9, dots: 10, stitch: 11, wood: 12 } as const;
+export const PAT = { none: 0, hem: 1, zigzag: 2, bark: 3, tape: 4, stripes: 5, sun: 6, leaf: 7, label: 8, patch: 9, dots: 10, stitch: 11, wood: 12, /** porcelain that was broken and mended with gold */ crack: 13, /** the same with a painted edge all round (uv = the whole piece) */ rim: 14, /** contour lines, a dotted route */ map: 15, /** a page of handwriting */ script: 16, /** blue on white: scallops, dots and a double line */ china: 17 } as const;
 export const PAL_HEX = ['#2b2028', '#f7ead0', '#eab54a', '#c8362f', '#27396b', '#3c8a52', '#5a2c58', '#f08a2c', '#7cc6e8', '#ee8f9c', '#7a4a2c', '#ffffff'];
 const PALS = PAL_HEX.map((c) => { const k = new THREE.Color(c); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`; });
 
@@ -54,6 +54,11 @@ float fg_st(float e, float x){ float w = max(fwidth(x) * 0.75, 1e-4); return smo
 float fg_ln(float x, float h){ float w = max(fwidth(x), 1e-5), k = min(1.0, h / w * 1.4); h = max(h, w * 0.7); return (1.0 - smoothstep(h - w * 0.5, h + w * 0.5, abs(x))) * k; }
 float fg_h(float n){ return fract(sin(n * 91.7) * 43758.5453); }
 vec3 fg_deep(vec3 c){ return celDeep(c) * vec3(0.66, 0.60, 0.70); }
+/* the seams of something mended: borders between scattered cells, about every other one left out */
+float fg_crack(vec2 u){ vec2 n = floor(u), f = fract(u), a = vec2(0.0), ia = vec2(0.0); float d = 9.0, e = 9.0, id = 0.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), c = n + g, r = g + vec2(fg_h(c.x + c.y * 17.0), fg_h(c.x * 7.0 + c.y * 3.0 + 5.0)) * 0.86 + 0.07 - f; float q = dot(r, r); if (q < d) { d = q; a = r; ia = c; } }
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), c = n + g, r = g + vec2(fg_h(c.x + c.y * 17.0), fg_h(c.x * 7.0 + c.y * 3.0 + 5.0)) * 0.86 + 0.07 - f, k = r - a; if (dot(k, k) > 1e-4) { float q = dot(0.5 * (a + r), normalize(k)); if (q < e) { e = q; vec2 s = c + ia; id = fg_h(s.x * 1.7 + s.y * 5.3); } } }
+  return fg_ln(e, 0.034 + 0.020 * id) * step(0.42, id); }
 /* painted details in the second colour: 0..1 */
 float fg_pat(int p, vec2 u){
   if (p == 1) return fg_ln(u.y - 0.16, 0.055);
@@ -68,13 +73,18 @@ float fg_pat(int p, vec2 u){
   if (p == 10) { vec2 q = fract(u * vec2(6.0, 5.0) + vec2(0.5 * mod(floor(u.y * 5.0), 2.0), 0.0)) - 0.5; return 1.0 - fg_st(0.20, length(q)); }
   if (p == 11) return fg_ln(u.y - 0.12, 0.028) * fg_st(0.36, fract(u.x * 26.0));
   if (p == 12) { float x = u.x * 3.0 + 0.22 * sin(u.y * 7.0); return fg_ln(fract(x) - 0.5, 0.05) * fg_st(0.18, abs(fract(u.y * 1.3 + floor(x) * 0.37) - 0.5)) * 0.8; }
+  if (p == 13) return fg_crack(u);
+  if (p == 14) { vec2 q = abs(u * 2.0 - 1.0); return max(fg_st(0.86, max(q.x, q.y)), fg_crack(u * vec2(1.7, 2.1) + 3.0)); }
+  if (p == 15) { vec2 q = u * 3.0; float h = sin(q.x * 1.9 + 0.7 * sin(q.y * 2.3)) + sin(q.y * 1.7 + 1.1 * sin(q.x * 1.3 + 1.0)), k = clamp(1.6 - fwidth(h) * 3.0, 0.0, 1.0), y = q.y - 1.35 - 0.45 * sin(q.x * 2.1); return max(fg_ln(fract(h * 1.6) - 0.5, 0.045) * 0.55 * k, fg_ln(y, 0.040) * fg_st(0.30, abs(fract(q.x * 3.2) - 0.5) * 1.2) * k); }
+  if (p == 16) { float l = u.y * 7.0, i = floor(l), y = fract(l) - 0.5, x = u.x * 30.0 + i * 7.3, k = clamp(1.5 - fwidth(x) * 0.55, 0.0, 1.0), w = step(0.16, fg_h(floor(x / 5.0) + i * 3.0)) * step(fract(u.x), 0.93 - 0.35 * step(4.5, mod(i, 6.0))); return mix(0.45 * (1.0 - fg_st(0.16, abs(y))), fg_ln(y - 0.17 * sin(x * 1.9) - 0.10 * sin(x * 3.7 + i), 0.075), k) * w; }
+  if (p == 17) { float x = fract(u.x * 9.0) - 0.5, y = u.y; float s = fg_ln(length(vec2(x * 1.25, (y - 0.30) * 2.4)) - 0.46, 0.060) * step(0.30, y), d = 1.0 - fg_st(0.115, length(vec2(x, (y - 0.42) * 2.2))); return max(max(s, d), max(fg_ln(y - 0.16, 0.026), max(fg_ln(y - 0.24, 0.012), fg_ln(y - 0.80, 0.030)))); }
   return 0.0;
 }
 /* under cold light (moon, rain, neon) skin keeps most of its own warmth: a hero must not look ill */
 vec3 fg_warm(vec3 c){ vec3 k = uCelKey / max(dot(uCelKey, vec3(0.2126, 0.7152, 0.0722)), 1e-3); return c * mix(vec3(1.0), clamp(1.0 / max(k, vec3(1e-3)), 0.72, 1.55), 0.72 * smoothstep(0.08, 0.50, k.b - k.r)); }
 vec3 fg_surface(){
   vec3 c = vPaint; int m = int(mod(vMatl.x + 0.5, 64.0)); if (vMatl.x > 63.5) c *= uPlayer; float oc = 1.0 - clamp(vMatl.w, 0.0, 1.0); vec2 u = vAtl; float pt = floor(vMatl.z + 0.5); int p = int(mod(pt, 32.0));
-  if (p > 0) c = mix(c, FG_PAL[int(pt / 32.0)], fg_pat(p, u));
+  if (p > 0) { float w = fg_pat(p, u); c = mix(c, FG_PAL[int(pt / 32.0)], w); if (p == 13 || p == 14) fg_emi += vec3(1.0, 0.70, 0.24) * w * (0.10 + uFx.y * 1.6); } // gold seams shine when the ember says so
   if (m == 4 || m == 5 || m == 13) { fg_metal = 1.0; fg_rough = m == 13 ? 0.20 : 0.26; }
   else if (m == 3 || m == 10 || m == 15 || m == 21) fg_rough = m == 15 ? 0.10 : 0.24;
   else if (m == 6) fg_rough = 0.40;
@@ -101,7 +111,7 @@ vec3 fg_surface(){
 /** The figure patch. Uniform objects are per figure; code (and program) is shared by everyone. */
 export function figurePatch(u: FigUniforms): Patch {
   return {
-    key: 'figure23', uniforms: u as unknown as Record<string, THREE.IUniform>,
+    key: 'figure24', uniforms: u as unknown as Record<string, THREE.IUniform>,
     vertexPars: VERT_PARS,
     vertexNormal: `objectNormal = mat3(figM(gl_InstanceID + int(uRow + 0.5))) * objectNormal;`,
     vertexPos: `transformed = figSmear((figM(gl_InstanceID + int(uRow + 0.5)) * vec4(transformed, 1.0)).xyz); vAtl = aUv; vMatl = aMat; vPaint = color; vLine = aBone.w;`,
