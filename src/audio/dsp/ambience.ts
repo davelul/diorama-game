@@ -1,5 +1,5 @@
 /** Air: loopable beds (surf, wind, rain, crickets …) and the small events that happen in them (a gull, an owl, a floorboard). */
-import { add, biquad, buf, cents, crackle, env, hp1, level, line, loopLfo, loopNoise, lp1, pad, peak, pluck, pulses, Rand, ring, smooth01, svf, sweep, swell, TAU, tick, trim, white, type Buf, type Mode, type Sound } from './core';
+import { add, biquad, buf, cents, crackle, env, hp1, level, line, loopLfo, loopNoise, lp1, peak, pulses, Rand, ring, smooth01, svf, sweep, swell, TAU, tick, trim, white, type Buf, type Sound } from './core';
 
 const c = (f: number) => (): number => f;
 /** periodic time-varying filter: run once for state, once for keeps */
@@ -80,7 +80,7 @@ export const BED_IDS = Object.keys(BEDS), SHOT_IDS = Object.keys(SHOTS), shotVar
 
 export function renderBed(id: string, sampleRate: number): Sound {
   const b = BEDS[id]; if (!b) throw new Error(`no bed ${id}`); const sr = sampleRate / 2, N = 2 ** Math.round(Math.log2(b.secs * sr)), T = N / sr; let h = 3; for (const k of id) h = (h * 31 + k.charCodeAt(0)) >>> 0;
-  const ch = [0, 1].map((side) => hp1(b.make(N, sr, new Rand(h % 9973 + side * 13 + 1), side, T, new Rand(h % 9973 + 500)), sr, 28)); level(ch, sr, b.lufs, 3, 0.9); return { sr, ch, loop: [0, T] };
+  // two passes of the rumble filter so that its state is continuous across the seam
+  const ch = [0, 1].map((side) => { const x = b.make(N, sr, new Rand(h % 9973 + side * 13 + 1), side, T, new Rand(h % 9973 + 500)), k = Math.round(sr), y = new Float32Array(N + k); y.set(x.subarray(N - k), 0); y.set(x, k); return hp1(y, sr, 28).slice(k); }); level(ch, sr, b.lufs, 3, 0.9); return { sr, ch, loop: [0, T] };
 }
 export function renderShot(id: string, v: number, sampleRate: number): Sound { const s = SHOTS[id]; if (!s) throw new Error(`no shot ${id}`); let h = 5; for (const k of id) h = (h * 31 + k.charCodeAt(0)) >>> 0; const x = s.make(sampleRate, new Rand(h % 9973 + v * 211), v); hp1(x, sampleRate, 30); const ch = trim([x], sampleRate, -54); level(ch, sampleRate, s.lufs, 0.4, 0.9); return { sr: sampleRate, ch }; }
-void [pad, pluck] satisfies unknown[]; export type { Mode };
