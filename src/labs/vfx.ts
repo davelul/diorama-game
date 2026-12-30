@@ -1,0 +1,96 @@
+/**
+ * Effects bench.
+ *   show=sheet[&page=0..]   every effect at its most telling moment
+ *   fx=die,mortar           time strips: rows = effects, columns = offsets (`t=0.05,0.2,...`); a single fx with a single t = close-up
+ *   show=projectiles|pickups|zones|status    weather=rain[&amt=1]
+ *   day=0..1 · bg=soil|grass|paper|sand|snow|slate · level=cove (real diorama as backdrop) · gap=7 · end=2.5 (must equal the --step of the shot)
+ */
+import * as THREE from 'three';
+import type { LabFactory } from './index';
+import { camFromParams } from './index';
+import { loadArt, loadDef } from '@/levels';
+import type { LevelArt, LevelDef } from '@/levels/types';
+import { Rng } from '@/core/rng';
+import { fbm2 } from '@/core/math';
+import { DAY } from '@/render/presets';
+import { patchMaterial } from '@/render/patch';
+import { U } from '@/render/shared';
+import { EF, HF, type Enemy, type EnemyId, type GameState, type Hero, type HeroId, type LevelId, type Pickup, type PickupKind, type Projectile, type ProjectileKind, type SimEvent, type Soldier, type Tower, type TowerId, type Zone, type ZoneKind } from '@/sim/types';
+import { createPickups } from '@/view/pickups';
+import { createProjectiles } from '@/view/projectiles';
+import type { ViewCtx } from '@/view/types';
+import { Vfx } from '@/view/vfx';
+import { createWeather } from '@/view/weather';
+import { createZones } from '@/view/zones';
+
+interface Env { ctx: ViewCtx; emit(e: SimEvent): void; tower(type: TowerId, x: number, z: number, o?: Partial<Tower>): number; y(x: number, z: number): number }
+type Fx = [t: number, f: (E: Env, x: number, z: number) => void];
+const H = (id: HeroId): number => ['linnea', 'tinn', 'flint', 'naal'].indexOf(id);
+const hit = (src: string, crit = false, n = 1): Fx[1] => (E, x, z) => { for (let i = 0; i < n; i++) E.emit({ e: 'hit', id: 900 + i, src, x, y: E.y(x, z) + 0.6, z, dmg: crit ? 64 : 17, crit } as SimEvent); };
+const die = (type: EnemyId, scale = 1): Fx[1] => (E, x, z) => E.emit({ e: 'die', id: 1, type, x, y: E.y(x, z) + 0.4, z, scale, by: 0 } as unknown as SimEvent);
+const imp = (kind: ProjectileKind, r: number): Fx[1] => (E, x, z) => E.emit({ e: 'impact', kind, x, y: E.y(x, z), z, r } as SimEvent);
+const pulse = (type: TowerId, r: number, o?: Partial<Tower>): Fx[1] => (E, x, z) => E.emit({ e: 'pulse', tower: E.tower(type, x, z, o), type, x, z, r } as SimEvent);
+const plot = (E: Env, x: number, z: number): number => { E.ctx.def.plots.push({ x, z, kind: 'std' }); return E.ctx.def.plots.length - 1; };
+const R0 = (id: HeroId): Fx[1] => (E, x, z) => E.emit({ e: 'r', by: H(id), hero: id, x, z, dir: 1.57 } as SimEvent);
+const Q0 = (id: HeroId): Fx[1] => (E, x, z) => E.emit({ e: 'q', by: H(id), hero: id, x: id === 'linnea' || id === 'naal' ? x : x - 2.5, z, dir: 1.57 } as SimEvent);
+const lamp = (E: Env, x: number, z: number): void => { E.ctx.def.lamp = { x, z, y: E.y(x, z) + 2 }; };
+const act = (a: string, dur = 1.2): Fx[1] => (E, x, z) => E.emit({ e: 'act', id: 1, act: a, x, z, dur } as unknown as SimEvent);
+const FX: Record<string, Fx> = {
+  arrowhit: [0.07, hit('arrow')], crit: [0.1, hit('arrow', true)], needlehit: [0.08, hit('needle')], blasthit: [0.1, hit('blast')], firehit: [0.12, hit('fire')], beamhit: [0.1, hit('beam', false, 2)], sparkhit: [0.08, hit('spark')], frosthit: [0.12, hit('frost')], thornhit: [0.1, hit('thorn')], meleehit: [0.08, hit('melee')],
+  beetle: [0.22, die('beetle')], silverfish: [0.25, die('silverfish')], moth: [0.35, die('moth')], dustbunny: [0.25, die('dustbunny', 1.2)], larva: [0.25, die('larva')], mold: [0.4, die('mold')], woodworm: [0.25, die('woodworm')], hornet: [0.25, die('hornet')], stag: [0.3, die('stag')], mouse: [0.45, die('mouse')],
+  shot: [0.06, (E, x, z) => E.emit({ e: 'shot', owner: 100, kind: 'button', x, y: E.y(x, z) + 1, z, dir: 1.57 } as unknown as SimEvent)], mortar0: [0.06, imp('button', 2.6)], mortar: [0.22, imp('button', 2.6)], bead: [0.18, imp('bead', 1.5)], iron: [0.25, imp('iron', 4)], mothball: [0.3, imp('mothball', 2.4)], webshot: [0.3, imp('web', 2)], spit: [0.3, imp('spit', 1.2)], ground: [0.08, imp('arrow', 0)],
+  frost: [0.4, pulse('globe', 4)], music: [0.6, pulse('musicbox', 4.5)], lullaby: [0.8, pulse('musicbox', 4.5, { branch: 'b', level: 4 })], lavender: [0.9, pulse('lavender', 3.4)], leyden: [0.06, pulse('leyden', 4)], chain: [0.05, (E, x, z) => E.emit({ e: 'chain', pts: [[x - 3, E.y(x, z) + 2.6, z], [x - 0.6, E.y(x, z) + 0.6, z + 0.6], [x + 1.4, E.y(x, z) + 0.5, z - 0.9], [x + 3, E.y(x, z) + 0.6, z + 0.5]] } as unknown as SimEvent)],
+  build: [0.35, (E, x, z) => E.emit({ e: 'build', plot: plot(E, x, z), tower: 1, by: 0 } as unknown as SimEvent)], upgrade: [0.45, (E, x, z) => E.emit({ e: 'upgrade', plot: plot(E, x, z), level: 3, by: 0 } as unknown as SimEvent)], sell: [0.3, (E, x, z) => E.emit({ e: 'sell', plot: plot(E, x, z), gold: 120, by: 0 } as unknown as SimEvent)], broke: [0.25, (E, x, z) => E.emit({ e: 'broke', plot: plot(E, x, z) } as unknown as SimEvent)],
+  jam: [0.8, (E, x, z) => E.emit({ e: 'jam', tower: E.tower('watch', x, z), dur: 4 } as unknown as SimEvent)], income: [0.35, (E, x, z) => E.emit({ e: 'income', tower: E.tower('moneybox', x, z), value: 25 } as unknown as SimEvent)], pickup: [0.12, (E, x, z) => { E.ctx.state.heroes[0].x = E.ctx.state.heroes[0].px = x; E.ctx.state.heroes[0].z = E.ctx.state.heroes[0].pz = z; E.emit({ e: 'pickup', by: 0, kind: 'bigcoin', value: 12, x, z } as unknown as SimEvent); }],
+  lamp: [0.2, (E, x, z) => { lamp(E, x, z); E.emit({ e: 'lamp', dmg: 6, hp: 10, x: x + 1, z } as unknown as SimEvent); }], waveclear: [0.7, (E, x, z) => { lamp(E, x, z); E.emit({ e: 'waveclear', wave: 1, perfect: true, bonus: 0 } as unknown as SimEvent); }], wave: [0.5, (E, x, z) => { E.ctx.def.paths = [{ pts: [[x - 1, z], [x + 4, z]], width: 3 }]; (E.ctx.vfx as unknown as { paths: null }).paths = null; E.emit({ e: 'wave', wave: 3 } as unknown as SimEvent); }],
+  boss: [0.6, (E, x, z) => { E.ctx.state.enemies.push(bug('mouse', 77, x, z)); E.emit({ e: 'boss', id: 77, type: 'mouse' } as unknown as SimEvent); }], windup: [0.6, act('windup')], roar: [0.35, act('roar')], gust: [0.4, act('gust')], sweep: [0.25, act('sweep')],
+  dash: [0.12, (E, x, z) => E.emit({ e: 'dash', by: 0, x, z, dir: 1.57 } as unknown as SimEvent)], qlinnea: [0.2, Q0('linnea')], qtinn: [0.1, Q0('tinn')], qflint: [0.18, Q0('flint')], qnaal: [0.25, Q0('naal')], rlinnea: [0.35, R0('linnea')], rtinn: [0.7, R0('tinn')], rflint: [0.3, R0('flint')], rnaal: [0.5, R0('naal')],
+  herohit: [0.1, (E, x, z) => E.emit({ e: 'herohit', by: 0, x, z, dmg: 12 } as unknown as SimEvent)], herodown: [0.3, (E, x, z) => E.emit({ e: 'herodown', by: 0, x, z } as unknown as SimEvent)], herorevive: [0.4, (E, x, z) => E.emit({ e: 'herorevive', by: 0, x, z } as unknown as SimEvent)], charm: [0.4, (E, x, z) => { const h = E.ctx.state.heroes[1]; h.x = h.px = x; h.z = h.pz = z; E.emit({ e: 'charm', by: 1, id: 'x' } as unknown as SimEvent); }], ping: [0.6, (E, x, z) => E.emit({ e: 'ping', by: 1, x, z } as unknown as SimEvent)],
+  warn: [1, (E, x, z) => E.ctx.vfx.shape(E.ctx, { x, z, r: 3 }, 1.8, new THREE.Color('#b3261e'))], lane: [0.7, (E, x, z) => E.emit({ e: 'tell', x: x - 3, z, r: 1.2, dir: 1.57, len: 6.5, dur: 1.4 } as unknown as SimEvent)],
+  dust: [0.3, (E, x, z) => E.ctx.vfx.burst({ x, y: E.y(x, z), z, count: 12, kind: 'dust' })], splinter: [0.2, (E, x, z) => E.ctx.vfx.burst({ x, y: E.y(x, z) + 0.3, z, count: 14, kind: 'splinter' })], buttons: [0.25, (E, x, z) => E.ctx.vfx.burst({ x, y: E.y(x, z) + 0.3, z, count: 12, kind: 'button' })], petal: [0.4, (E, x, z) => E.ctx.vfx.burst({ x, y: E.y(x, z) + 0.3, z, count: 16, kind: 'petal' })], ice: [0.2, (E, x, z) => E.ctx.vfx.burst({ x, y: E.y(x, z) + 0.3, z, count: 14, kind: 'ice' })], fire: [0.3, (E, x, z) => E.ctx.vfx.burst({ x, y: E.y(x, z) + 0.3, z, count: 14, kind: 'fire' })], star: [0.25, (E, x, z) => E.ctx.vfx.burst({ x, y: E.y(x, z) + 0.6, z, count: 16, kind: 'star' })], splash: [0.15, (E, x, z) => E.ctx.vfx.burst({ x, y: E.y(x, z), z, count: 14, kind: 'splash' })], smoke: [0.6, (E, x, z) => E.ctx.vfx.burst({ x, y: E.y(x, z) + 0.3, z, count: 14, kind: 'smoke' })], lint: [0.3, (E, x, z) => E.ctx.vfx.burst({ x, y: E.y(x, z) + 0.3, z, count: 14, kind: 'lint' })], spark: [0.12, (E, x, z) => E.ctx.vfx.burst({ x, y: E.y(x, z) + 0.6, z, count: 16, kind: 'spark' })],
+};
+for (const id of ['lastmatch', 'thornring']) FX['charm_' + id] = [0.25, (E, x, z) => E.emit({ e: 'charmfx', by: 0, id, x, z, r: 3 } as unknown as SimEvent)];
+
+const bug = (type: EnemyId, id: number, x: number, z: number, flags = 0): Enemy => ({ id, type, x, z, px: x, pz: z, dir: 0.5, pdir: 0.5, alt: 0, hp: 1, maxHp: 1, shield: 0, maxShield: 0, path: 0, s: 0, lane: 0, speed: 1, walk: 0, flags, scale: 1, hitT: -9, bornT: -9, act: '', actT: 0, actD: 0 });
+const BG: Record<string, [string, string]> = { soil: ['#7a6248', '#5d4a37'], grass: ['#66803c', '#475f2c'], paper: ['#e6dcc6', '#d6c8ab'], sand: ['#dcc08a', '#c9a66c'], snow: ['#eef2f6', '#d7e2ec'], slate: ['#565a5e', '#3f4347'] };
+
+const lab: LabFactory = async (engine, p) => {
+  const day = Number(p.get('day') ?? 0.2), end = Number(p.get('end') ?? 2.5), lvl = p.get('level') as LevelId | null; let def: LevelDef, art: LevelArt;
+  const height = (x: number, z: number): number => 0.3 * fbm2(x * 0.11 + 5, z * 0.11, 3) + 0.25 * Math.sin(x * 0.19) * Math.cos(z * 0.16);
+  if (lvl) { def = { ...(await loadDef(lvl)) }; art = await (await loadArt(lvl))({ def, rng: new Rng(lvl), engine, quality: engine.quality }); def.plots = [...def.plots]; }
+  else {
+    const hx = Number(p.get('hx') ?? 34), hz = Number(p.get('hz') ?? 24); def = { id: 'testbed', bounds: { type: 'rect', hx, hz, r: 2 }, height, waterY: p.has('water') ? height(0, 0) + 0.1 : null, colliders: [], paths: [{ pts: [[-20, 0], [20, 0]], width: 3 }], airPaths: [], plots: [], lamp: { x: 0, z: 0, y: 2 }, spawn: { x: 0, z: 0 }, mechs: [], roster: {}, waveCount: 1, startGold: 0, camera: { yaw: 0, pitch: 48, dist: 46 } } as unknown as LevelDef;
+    const g = new THREE.PlaneGeometry(hx * 2, hz * 2, 160, 120).rotateX(-Math.PI / 2), pos = g.attributes.position, c = new Float32Array(pos.count * 3), [a, b] = (BG[p.get('bg') ?? 'soil'] ?? BG.soil).map((s) => new THREE.Color(s)), t = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, height(x, z)); t.lerpColors(a, b, Math.min(1, Math.max(0, 0.5 + fbm2(x * 0.45, z * 0.45, 4) * 1.2))); c.set([t.r, t.g, t.b], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }))); m.receiveShadow = true; const group = new THREE.Group(); group.add(m); art = { group, atmosphere: DAY() };
+  }
+  const wk = p.get('weather'); if (wk) art.weather = wk.split(',').map((k) => ({ kind: k as 'rain', amount: Number(p.get('amt') ?? 1), color: p.get('wcolor') ?? undefined }));
+  engine.scene.add(art.group); engine.setAtmosphere(art.atmosphere); const b = def.bounds; engine.sceneRadius = b.type === 'rect' ? Math.hypot(b.hx, b.hz) + 2 : b.r + 2; U.uWaterY.value = def.waterY ?? -1000; const w = art.wind ?? { dir: 80, strength: Number(p.get('wind') ?? 0.35), gust: 0.5 }; U.uWind.value.set(Math.sin(w.dir / 57.3), Math.cos(w.dir / 57.3), w.strength, w.gust);
+  const hero = (i: number): Hero => ({ id: i, playerId: '', name: '', hero: (['linnea', 'tinn', 'flint', 'naal'] as const)[i], color: i, x: 0, z: 90, px: 0, pz: 90, dir: 0, pdir: 0, aim: 0, moving: 0, hp: 9, maxHp: 9, shield: 0, state: 'gone', flags: 0, charms: [], dashT: 0 }) as unknown as Hero;
+  const state = { tick: 0, time: 0, enemies: [], towers: [], projectiles: [], pickups: [], soldiers: [], zones: [], mechs: [], heroes: [0, 1, 2, 3].map(hero), day } as unknown as GameState;
+  const ctx: ViewCtx = { engine, def, art, y: def.height, state, alpha: 1, now: 0, dt: 0, localSlots: [0], vfx: new Vfx() }, t0 = performance.now(), sys = [createProjectiles, createPickups, createZones, createWeather].map((f) => f(ctx)); sys.push(ctx.vfx); console.log('[v] vfx boot', (performance.now() - t0).toFixed(0), 'ms');
+  let tid = 100; const env: Env = { ctx, emit: (e) => { for (const s of sys) s.onEvent?.(e, ctx); }, y: def.height, tower(type, x, z, o) { state.towers.push({ id: ++tid, type, x, z, level: 1, branch: '', plot: 0, ...o } as unknown as Tower); return tid; } };
+  const queue: { at: number; f: () => void }[] = [], live: ((t: number, dt: number) => void)[] = [], gap = Number(p.get('gap') ?? 7), pawn = patchMaterial(new THREE.MeshStandardMaterial({ color: '#d9c7a6', roughness: 0.6 })), dummy = (x: number, z: number, h = 1.4, r = 0.28): void => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, h - r * 2, 6, 16), pawn); m.position.set(x, def.height(x, z) + h / 2, z); m.castShadow = m.receiveShadow = true; art.group.add(m); };
+  const beetle = (x: number, z: number, s = 0.45): void => { const m = new THREE.Mesh(new THREE.SphereGeometry(s, 24, 16), pawn); m.scale.set(0.8, 0.6, 1.1); m.position.set(x, def.height(x, z) + s * 0.55, z); m.castShadow = true; art.group.add(m); };
+  const ox = Number(p.get('ox') ?? 0), oz = Number(p.get('oz') ?? 0), fxs = (p.get('fx') ?? '').split(',').filter(Boolean), ts = (p.get('t') ?? '').split(',').filter(Boolean).map(Number); let view: [number, number, number] = [0, 48, 46];
+  const place = (names: string[], cols: number): void => { const rows = Math.ceil(names.length / cols); names.forEach((n, i) => { const f = FX[n]; if (!f) throw new Error(`no fx ${n}: ${Object.keys(FX).join(' ')}`); const x = ox + ((i % cols) - (cols - 1) / 2) * gap, z = oz + (Math.floor(i / cols) - (rows - 1) / 2) * gap; queue.push({ at: end - f[0], f: () => f[1](env, x, z) }); }); view = [0, 50, Math.max(rows * gap * 1.75, cols * gap * 1.12) + 6]; };
+  const show = p.get('show');
+  if (fxs.length) { const T = ts.length ? ts : fxs.length === 1 && p.has('close') ? [FX[fxs[0]][0]] : [0.04, 0.12, 0.25, 0.5, 0.9, 1.6]; fxs.forEach((n, r) => T.forEach((t, c) => { const f = FX[n]; if (!f) throw new Error(`no fx ${n}: ${Object.keys(FX).join(' ')}`); const x = ox + (c - (T.length - 1) / 2) * gap, z = oz + (r - (fxs.length - 1) / 2) * gap; queue.push({ at: end - t, f: () => f[1](env, x, z) }); })); view = [0, 48, Math.max(fxs.length * gap * 1.8, T.length * gap * 1.12) + 5]; if (p.has('dummy')) dummy(ox, oz); }
+  else if (show === 'sheet') { const all = Object.keys(FX), per = Number(p.get('per') ?? 28), pg = Number(p.get('page') ?? 0); place(all.slice(pg * per, pg * per + per), 7); }
+  else if (show === 'projectiles') {
+    const K: ProjectileKind[] = ['arrow', 'bolt', 'longshot', 'pin', 'firearrow', 'needle', 'button', 'bead', 'iron', 'mothball', 'web', 'spit', 'spark', 'rainarrow'], V = p.has('close') ? 9 : 16; const only = p.get('kind')?.split(',') ?? K;
+    K.filter((k) => only.includes(k)).forEach((k, i, l) => { const cols = Number(p.get('cols') ?? 2), x0 = ox + (i % cols - (cols - 1) / 2) * 11 - 2.5, z = oz + (Math.floor(i / cols) - (Math.ceil(l.length / cols) - 1) / 2) * 1.9, pr = { id: 500 + i, kind: k, x: x0, y: 0, z, px: x0, py: 0, pz: z, vx: V, vy: 0, vz: 0, owner: k === 'arrow' ? i % 4 : 101, crit: false } as Projectile; state.projectiles.push(pr); live.push((t, dt) => { const u = (t - end) * V; pr.px = pr.x; pr.py = pr.y; pr.x = x0 + 4 + u; pr.vy = -u * 0.35 - 0.4; pr.y = def.height(x0, z) + 1.5 - u * u * 0.012; pr.vx = V; void dt; }); }); view = [0, 40, 24];
+  } else if (show === 'pickups') { const K: PickupKind[] = ['coin', 'coin', 'coin', 'bigcoin', 'heart', 'spark']; for (let i = 0; i < 36; i++) { const k = K[i % 6], row = Math.floor(i / 6), x = ox + (i % 6 - 2.5) * 1.5, z = oz + (row - 2.5) * 1.5; state.pickups.push({ id: 700 + i * 7, kind: k, x, z, px: x, pz: z, value: 1, bornT: end - [0.12, 0.28, 0.6, 1.5, 2.4, 2.4][row], to: -1 } as Pickup); } const h = state.heroes[0]; h.x = h.px = ox + 6.5; h.z = h.pz = oz + 3.6; dummy(h.x, h.z); live.push((t) => { for (const q of state.pickups) if (q.id >= 700 + 30 * 7) { const s = Math.max(0, t - end + 0.5) * 9, i = (q.id - 700) / 7 - 30, x0 = ox + (i - 2.5) * 1.5; if (s > 0) q.to = 0; q.px = q.x; q.x = Math.min(x0 + s, h.x); } }); view = [0, 42, 17]; }
+  else if (show === 'zones') { const K: ZoneKind[] = ['fire', 'smoke', 'drowsy', 'frost', 'spore', 'web', 'rainarrows', 'static', 'sticky', 'dust']; const only = p.get('kind')?.split(',') ?? K; K.filter((k) => only.includes(k)).forEach((k, i, l) => { const cols = Math.min(5, l.length), x = ox + (i % cols - (cols - 1) / 2) * 9, z = oz + (Math.floor(i / cols) - (Math.ceil(l.length / cols) - 1) / 2) * 9; const zn: Zone = { id: 40 + i, kind: k, x, z, r: k === 'fire' ? 2.4 : 3.4, t: 0, dur: 5, owner: 0 }; state.zones.push(zn); live.push((_, dt) => { zn.t += dt; }); beetle(x + 0.8, z + 0.6); }); view = [0, 48, 38]; }
+  else if (show === 'status') { const F: [EnemyId, number][] = [['beetle', EF.BURNING], ['stag', EF.BURNING], ['beetle', EF.POISONED], ['beetle', EF.CONFUSED], ['beetle', EF.FROZEN], ['beetle', EF.STUNNED], ['beetle', EF.ASLEEP], ['beetle', EF.HEALING], ['stag', EF.ELITE], ['pillbug', EF.ROLLING], ['woodworm', EF.BURROWED], ['beetle', EF.STITCHED], ['beetle', EF.STITCHED], ['beetle', EF.STITCHED], ['beetle', EF.STITCHED]]; F.forEach(([t, f], i) => { const x = ox + (i % 5 - 2) * 3.4, z = oz + (Math.floor(i / 5) - 1) * 3.4; state.enemies.push(bug(t, i + 1, x, z, f)); if (!(f & EF.BURROWED)) beetle(x, z, t === 'stag' ? 0.8 : 0.45); }); const h = state.heroes[0]; h.state = 'alive'; h.flags = HF.DASHING; h.dashT = 1; const s = { id: 3, kind: 'stag', owner: 0, x: 0, z: 0, px: 0, pz: 0, dir: 1.57, pdir: 1.57 } as unknown as Soldier; state.soldiers.push(s); live.push((t) => { h.px = h.x; h.x = ox + (t - end) * 20 - 2; h.z = h.pz = oz + 6.6; s.px = s.x; s.x = ox + (t - end) * 12 + 7; s.z = s.pz = oz - 7; }); view = [0, 46, 30]; }
+  else if (wk) { for (let i = 0; i < 5; i++) dummy(i * 5 - 10, 2, 1.4); view = [0, 48, 46]; } else place(['mortar', 'crit', 'beetle'], 3);
+  const c = def.camera; camFromParams(engine, p, lvl && !p.has('cam') && !fxs.length ? [c.yaw, c.pitch, c.dist, 0, 0, 0, c.fov] : [view[0], view[1], view[2], ox, def.height(ox, oz), oz, 30]);
+  let t = 0; return {
+    update(dt) {
+      t += dt; state.time = t; state.tick++; ctx.dt = dt; ctx.now = t; ctx.alpha = 1; engine.setDay(day); for (const f of live) f(t, dt); for (const q of queue) if (q.at <= t - dt * 0.5) { q.f(); q.at = 1e9; }
+      const wet = art.wetness; U.uWetness.value = typeof wet === 'function' ? wet(day) : wet ?? (wk?.includes('rain') ? 0.9 : 0); for (const s of sys) s.update(ctx); art.update?.(dt, engine.time, day, engine.night);
+      if (Math.abs(t - end) < dt / 2 && p.has('stat')) { let calls = 0; engine.scene.traverse((o) => { if (o.visible && (o as THREE.Mesh).isMesh && o.layers.mask & (1 << 2)) calls++; }); console.log('[v] fx draws', calls); }
+    },
+  };
+};
+export default lab;
