@@ -79,7 +79,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     update(dt, t, day, night) {
       fjord.update(dt, t); stepRings(dt); built.update(dt, t, night); flame.update(dt); burst.update(dt); flare = Math.max(0, flare - dt * 0.3);
       const a = smooth(0.32, 0.62, day) * (0.92 + 0.08 * Math.sin(t * 0.11)) * lerp(0.4, 1, night) * smooth(1, 0.94, day); uAur.value.set(a, 1.9 * (1 + flare), 0.5 * (1 + flare * 0.6), 1.0); sky.group.visible = a > 0.002; green.pos.x = -4 + 12 * Math.sin(t * 0.043); green.intensity = 13 * a * (1 + flare); violet.pos.x = 9 + 10 * Math.sin(t * 0.031 + 2); violet.intensity = 13 * a;
-      lampLight.intensity = 17 * (0.35 + 0.65 * flame.level); sawV = damp(sawV, sawing, 6, dt); saw.position.y = saw0 + sawV * 0.34 * Math.sin(t * 13); { const f = (t * 0.25) % 1; seaRed.intensity = 9 * (smooth(0, 0.05, f) * smooth(0.22, 0.14, f) + smooth(0.30, 0.35, f) * smooth(0.52, 0.44, f)); } if (Math.random() < dt * 0.12) ripple(23.9 + Math.sin(t), 21.9 + Math.cos(t * 1.3), 0.5);
+      lampLight.intensity = 17 * (0.35 + 0.65 * flame.level); sawV = damp(sawV, sawing, 6, dt); saw.position.y = saw0 + sawV * 0.34 * Math.sin(t * 13); { const f = (t * 0.25) % 1; seaRed.intensity = 9 * (smooth(0, 0.09, f) * smooth(0.25, 0.13, f) + smooth(0.30, 0.39, f) * smooth(0.55, 0.43, f)); } if (Math.random() < dt * 0.12) ripple(23.9 + Math.sin(t), 21.9 + Math.cos(t * 1.3), 0.5);
     },
     onMech(_i, phase, p) { if (phase === 'active' && last !== 'active') { flare = 1; burst.fire(); ripple(17.5, 12.2, 2); ripple(20, 14.6, 2); } sawing = phase === 'warn' ? 1 : 0; last = phase; fjord.mech(phase, p); },
     onLamp(hp, hit) { flame.set(hp, hit); },
