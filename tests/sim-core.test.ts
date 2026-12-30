@@ -39,7 +39,7 @@ describe('economy', () => {
     const r = new Rig(); r.s.gold = 60; r.cmd({ t: 'build', plot: 0, tower: 'watch' }); expect(r.s.gold).toBe(10); r.cmd({ t: 'build', plot: 1, tower: 'watch' }); expect(r.s.towers.length).toBe(1); r.s.gold = 1000; r.cmd({ t: 'build', plot: 1, tower: 'pins' }); r.cmd({ t: 'build', plot: 3, tower: 'watch' }); expect(r.s.towers.length).toBe(1); r.s.gold = 10; r.cmd({ t: 'sell', plot: 0 }); expect(r.s.gold).toBe(10 + Math.round(50 * RULES.sell)); expect(r.s.towers.length).toBe(0);
   });
   it('locked towers stay locked', () => { const r = new Rig(flat(), { unlockedTowers: ['watch'] }); r.s.gold = 1000; r.cmd({ t: 'build', plot: 1, tower: 'lens' }); expect(r.s.towers.length).toBe(0); });
-  it('pays for kills with coins that must be fetched', () => { const r = new Rig(); const m = r.spawn('stag', 30); r.s.gold = 0; r.sim.w.kill(m, 0); r.run(1); expect(r.s.pickups.some((p) => p.kind === 'bigcoin')).toBe(true); expect(r.s.gold).toBe(0); const h = r.s.heroes[0]; h.x = 0; h.z = 1; r.run(2.5); expect(r.s.gold).toBeGreaterThan(15); });
+  it('pays for kills: some at once, the rest in coins that must be fetched', () => { const r = new Rig(); const m = r.spawn('stag', 30); r.s.gold = 0; r.sim.w.kill(m, 0); r.run(1); expect(r.s.pickups.some((p) => p.kind === 'bigcoin' || p.kind === 'coin')).toBe(true); const now = r.s.gold; expect(now).toBeGreaterThan(5); expect(now).toBeLessThan(20); const h = r.s.heroes[0]; h.x = 0; h.z = 1; r.run(2.5); expect(r.s.gold).toBeGreaterThan(now * 1.6); });
   it('pays a bonus for calling a wave early', () => { const r = new Rig(flat(), {}, false); const g = r.s.gold; r.cmd({ t: 'ready', on: true }); expect(r.s.phase).toBe('wave'); expect(r.s.gold).toBeGreaterThan(g + 15); });
   it('money box pays after a wave, with interest at the top', () => { const r = new Rig(); r.tower(1, 'moneybox', 4, 'a'); r.s.gold = 300; (r.sim as unknown as { queue: unknown[] }).queue = []; const ev = r.run(0.1); expect(ev.some((e) => e.e === 'income' && e.value > 62)).toBe(true); });
   it('prices respond to thrift, tools and the inflation mutator', () => { const a = new Rig(flat(), { perks: ['discount'] }); expect(a.s.prices.upgrade).toBeLessThan(1); a.cmd({ t: 'cheat', what: 'charm:thrift' }); expect(towerCost(a.s, 'watch')).toBeLessThan(50); });
@@ -72,8 +72,9 @@ describe('waves', { timeout: 60000 }, () => {
 
 describe('drafts', () => {
   it('stop the clock, offer three, charge for rerolls, and pick for the undecided', () => {
-    const r = new Rig(flat(), {}, false); r.s.gold = 100; r.cmd({ t: 'cheat', what: 'draft' }); const d = r.s.draft!; const t = r.s.buildT; expect(d.options[0].length).toBe(3); expect(new Set(d.options[0]).size).toBe(3); const before = [...d.options[0]]; r.cmd({ t: 'reroll' }); expect(r.s.gold).toBe(80); expect(r.s.draft!.options[0]).not.toEqual(before); expect(r.s.draft!.price[0]).toBe(40); r.run(5); expect(r.s.buildT).toBeCloseTo(t, 3); expect(r.s.draft).not.toBeNull(); r.run(26); expect(r.s.draft).toBeNull(); expect(r.s.heroes[0].charms.length).toBe(1);
+    const r = new Rig(flat(), { n: 2 }, false); r.s.gold = 100; r.cmd({ t: 'cheat', what: 'draft' }); const d = r.s.draft!; const t = r.s.buildT; expect(d.options[0].length).toBe(3); expect(new Set(d.options[0]).size).toBe(3); const before = [...d.options[0]]; r.cmd({ t: 'reroll' }); expect(r.s.gold).toBe(80); expect(r.s.draft!.options[0]).not.toEqual(before); expect(r.s.draft!.price[0]).toBe(40); r.run(5); expect(r.s.buildT).toBeCloseTo(t, 3); expect(r.s.draft).not.toBeNull(); r.run(RULES.draftTime); expect(r.s.draft).toBeNull(); expect(r.s.heroes[0].charms.length).toBe(1); expect(r.s.heroes[1].charms.length).toBe(1);
   });
+  it('take all the time in the world when you are alone', () => { const r = new Rig(flat(), {}, false); r.cmd({ t: 'cheat', what: 'draft' }); expect(r.s.draft!.t).toBe(-1); r.run(90); expect(r.s.draft).not.toBeNull(); r.cmd({ t: 'charm', id: r.s.draft!.options[0][0] }); r.run(0.1); expect(r.s.draft).toBeNull(); });
   it('waits for everybody, and ignores nonsense', () => { const r = new Rig(flat(), { n: 2 }, false); r.cmd({ t: 'cheat', what: 'draft' }); r.cmd({ t: 'charm', id: 'nonsense' }, 0); expect(r.s.heroes[0].charms.length).toBe(0); r.cmd({ t: 'charm', id: r.s.draft!.options[0][1] }, 0); r.run(0.3); expect(r.s.draft).not.toBeNull(); r.cmd({ t: 'charm', id: r.s.draft!.options[1][0] }, 1); r.run(0.3); expect(r.s.draft).toBeNull(); });
 });
 
@@ -81,9 +82,10 @@ describe('company', () => {
   it('join, leave and come back', () => {
     const r = new Rig(flat(), { n: 1 }, false); expect(r.sim.addPlayer({ playerId: 'b', name: 'B', hero: 'tinn', color: 1, perks: [] })).toBe(1); r.input.push({ ...idle }); r.run(1); r.cmd({ t: 'cheat', what: 'charm:brasstip' }); r.sim.removePlayer(0); r.run(1); expect(r.s.heroes[0].state).toBe('gone'); r.cmd({ t: 'ready', on: true }, 1); expect(r.s.phase).toBe('wave'); r.sim.restorePlayer(0); r.run(1); expect(r.s.heroes[0].state).toBe('alive'); expect(r.s.heroes[0].charms).toEqual(['brasstip']);
   });
-  it('falls, waits, and is helped up faster by a friend', () => {
-    const r = new Rig(flat(), { n: 2 }); const [a, b] = r.s.heroes; a.x = 0; a.z = 14; b.x = 20; b.z = 14; a.hp = 1; const m = r.dummy('earwig', 30); m.e.x = a.x + 0.4; m.e.z = a.z; m.mode = 'hunt'; m.target = 0; r.run(1.5); expect(a.state).toBe('down'); m.dead = true; expect(r.s.stats.downs).toBe(1); b.x = a.x + 1; b.z = a.z; r.run(4); expect(a.state).toBe('alive'); expect(b.revives).toBe(1);
+  it('nothing in the game can hurt or hinder a hero', () => {
+    const r = new Rig(flat({ mechs: [mech({ effect: { burst: 50, stun: 2, slow: 0.3 } })] })); const h = r.s.heroes[0]; h.x = h.px = 0; h.z = h.pz = 0; for (const id of ['earwig', 'hornet', 'spider', 'mouse', 'centipede', 'hawkmoth'] as const) r.spawn(id, 26, { hp: 50 }); r.cmd({ t: 'mech', index: 0 }); const v = h.speed; r.run(12, () => { r.s.lampHp = 100; expect(h.speed).toBeCloseTo(v, 6); expect(Math.hypot(h.x, h.z)).toBeLessThan(1e-6); expect(h.state).toBe('alive'); }); expect('hp' in h).toBe(false);
   });
+  it('friends bring their towers', () => { const r = new Rig(flat(), { unlockedTowers: ['watch'] }); r.sim.unlock(['watch', 'lens']); expect(r.s.unlocked).toEqual(['watch', 'lens']); });
 });
 
 describe('mechanisms', () => {
@@ -92,7 +94,7 @@ describe('mechanisms', () => {
     r.s.heroes[0].x = 20; r.run(6); r.cmd({ t: 'mech', index: 0 }); expect(r.s.mechs[0].warnT).toBe(0);
   });
   it('periodic: pushes and slows only where it says, and only what it says', () => {
-    const r = new Rig(flat({ mechs: [mech({ kind: 'periodic', cd: 2, warn: 0.5, dur: 1.5, shapes: [{ path: 0, from: 20, to: 30 }], effect: { push: 5, dps: 10, air: false } })] })).noHero(); const a = r.dummy('beetle', 25, 1000), b = r.dummy('beetle', 40, 1000), c = r.dummy('moth', 25, 1000); r.run(4); expect(a.e.s).toBeLessThan(23); expect(a.e.hp).toBeLessThan(1000); expect(b.e.s).toBeCloseTo(40, 1); expect(b.e.hp).toBe(1000); expect(c.e.hp).toBe(1000);
+    const r = new Rig(flat({ mechs: [mech({ kind: 'periodic', cd: 2, warn: 0.5, dur: 1.5, shapes: [{ path: 0, from: 20, to: 30 }], effect: { push: 5, dps: 10, air: false } })] })).noHero(); const a = r.dummy('beetle', 25, 1000), b = r.dummy('beetle', 40, 1000), c = r.dummy('moth', 25, 1000); for (const q of [27, 28, 29]) r.dummy('beetle', q, 1000); r.run(4); expect(a.e.s).toBeLessThan(23); expect(a.e.hp).toBeLessThan(1000); expect(b.e.s).toBeCloseTo(40, 1); expect(b.e.hp).toBe(1000); expect(c.e.hp).toBe(1000);
   });
   it('buffs heroes and towers', () => { const r = new Rig(flat({ mechs: [mech({ effect: { buffRate: 1.5 }, dur: 3, warn: 0.1 })] })); const t = r.tower(1, 'watch'); r.cmd({ t: 'mech', index: 0 }); r.run(0.5); expect(t.t.boost).toBeCloseTo(1.5, 1); });
 });

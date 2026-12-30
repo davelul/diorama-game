@@ -13,9 +13,9 @@ const WORDS: string[] = [...new Set([
   'cove', 'mill', 'stave', 'aurora', 'garden', 'temple', 'oasis', 'raincity', 'forge', 'aquarium', 'clouds', 'workshop', 'testbed', 'calm', 'proper', 'infestation', 'campaign', 'endless', 'daily',
   'tick', 'time', 'levelId', 'mode', 'difficulty', 'seed', 'mutators', 'phase', 'build', 'wave', 'victory', 'defeat', 'waves', 'buildT', 'ready', 'day', 'gold', 'goldEarned', 'lampHp', 'lampMaxHp', 'lampHitT', 'lampShield', 'dim',
   'heroes', 'enemies', 'towers', 'projectiles', 'pickups', 'soldiers', 'zones', 'mechs', 'plots', 'draft', 'waveLeft', 'waveSize', 'bossId', 'nextWave', 'speed', 'stars', 'score', 'stats', 'kills', 'leaked', 'built',
-  'enemy', 'count', 'path', 'round', 'options', 'picked', 't', 'id', 'cd', 'cdMax', 'warnT', 'activeT', 'uses', 'playerId', 'name', 'charms', 'beams', 'alive', 'down', 'gone',
+  'enemy', 'count', 'path', 'round', 'options', 'picked', 't', 'id', 'cd', 'cdMax', 'warnT', 'activeT', 'uses', 'playerId', 'name', 'charms', 'beams', 'alive', 'gone',
   'e', 'x', 'y', 'z', 'r', 'dir', 'by', 'plot', 'tower', 'level', 'branch', 'a', 'b', '', 'value', 'kind', 'type', 'index', 'dur', 'bonus', 'perfect', 'boss', 'dmg', 'hero', 'why', 'cooldown', 'locked', 'act', 'actT', 'actD',
-  'spawn', 'hit', 'die', 'split', 'shieldbreak', 'shot', 'impact', 'chain', 'pulse', 'upgrade', 'sell', 'broke', 'jam', 'pour', 'coin', 'pickup', 'income', 'lamp', 'waveclear', 'dash', 'q', 'herohit', 'herodown', 'herorevive', 'mechwarn', 'mech', 'charm', 'ping', 'denied', 'pts',
+  'spawn', 'hit', 'die', 'split', 'shieldbreak', 'shot', 'impact', 'chain', 'pulse', 'upgrade', 'sell', 'broke', 'jam', 'pour', 'coin', 'pickup', 'income', 'lamp', 'waveclear', 'dash', 'q', 'gate', 'entrance', 'gates', 'next', 'eta', 'left', 'free', 'canCall', 'mechwarn', 'mech', 'charm', 'ping', 'denied', 'pts',
   'select', 'reroll', 'on', 'v', 'cheat', 'what', 'm', 'players', 'color', 'perks', 'isHost', 'code', 'unlockedTowers', 'setup', 'slots', 'owner', 'hp', 'maxHp', 'vx', 'vy', 'vz',
 ])];
 export const DICT = WORDS.slice(0, 512);

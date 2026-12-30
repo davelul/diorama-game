@@ -2,14 +2,15 @@
 import { daylight, HIGH_BONUS, LENS_RAMP, muzzle, towerStats, TOWERS } from '@/content/towers';
 import { clamp, lerpAngle, wrapAngle } from '@/core/math';
 import { addSoldier } from './soldiers';
-import type { Tower, TowerId } from './types';
+import type { JamKind, Tower, TowerId } from './types';
+import { HF } from './types';
 import { TICK, type HitSrc, type Mob, type TowerX, type World } from './world';
 
 export function makeTower(w: World, plot: number, type: TowerId, invested: number): TowerX {
   const p = w.def.plots[plot], s = w.state; let aim = p.rot ?? 0; const blocks: { path: number; s: number }[] = []; let rally: TowerX['rally'] = null, bd = 1e9;
   w.paths.forEach((q, i) => { const n = q.nearest(p.x, p.z); if (p.kind === 'path' && n.d < q.width * 0.5 + 0.8) blocks.push({ path: i, s: n.s }); if (n.d < bd) { bd = n.d; const c = q.at(n.s); rally = { x: c.x, z: c.z, path: i, s: n.s }; if (p.kind !== 'path') aim = Math.atan2(c.x - p.x, c.z - p.z); } });
-  const t: Tower = { id: w.nextId++, plot, type, level: 1, branch: '', x: p.x, z: p.z, hp: 100, maxHp: 100, aim, pitch: 0, targetId: 0, shotT: -9, period: 1, ramp: 0, disabledT: 0, boost: 1, range: 10, builtT: s.time, invested, kills: 0, damage: 0, beams: [] };
-  const x: TowerX = { t, st: towerStats(type, 1), cd: 0.3, rate: 1, mechRate: 1, keyT: -1, key: 0, sleepCd: 2, pulse: 0, targets: [], ramps: [], sweep: 0, drum: 0, music: 0, soldiers: [], respawn: 0, muster: 0, rally, blocks, zone: null, high: p.bonus === 'high', dust: 1, range: 0, tick: 0 };
+  const t: Tower = { id: w.nextId++, plot, type, level: 1, branch: '', x: p.x, z: p.z, hp: 100, maxHp: 100, aim, pitch: 0, targetId: 0, shotT: -9, period: 1, ramp: 0, disabledT: 0, jam: '', boost: 1, range: 10, builtT: s.time, invested, kills: 0, damage: 0, beams: [] };
+  const x: TowerX = { t, st: towerStats(type, 1), cd: 0.3, rate: 1, mechRate: 1, keyT: -1, key: 0, sleepCd: 2, pulse: 0, targets: [], ramps: [], sweep: 0, drum: 0, music: 0, soldiers: [], respawn: 0, muster: 0, rally, blocks, zone: null, high: p.bonus === 'high', dust: 1, range: 0, tick: 0, shakeT: -1 };
   s.towers.push(t); w.towers.push(x); refresh(w, x, true); return x;
 }
 /** Re-derive stats after a level change. */
@@ -22,7 +23,11 @@ export function refresh(w: World, x: TowerX, heal = false): void {
 export function removeTower(w: World, x: TowerX): void {
   if (x.zone) x.zone.dur = 0; for (const s of w.soldiers) if (s.src === x) s.s.hp = 0; for (const m of w.mobs) if (m.block === x.t.id) m.block = -1; w.towers = w.towers.filter((q) => q !== x); w.state.towers = w.state.towers.filter((q) => q !== x.t);
 }
-export function jamTower(w: World, x: TowerX, dur: number): void { if (!w.towers.includes(x)) return; x.t.disabledT = Math.max(x.t.disabledT, dur); w.emit({ e: 'jam', tower: x.t.id, dur }); }
+export function jamTower(w: World, x: TowerX, dur: number, kind: JamKind): void { if (!w.towers.includes(x)) return; dur *= w.team.jam; if (dur > x.t.disabledT) { x.t.disabledT = dur; x.t.jam = kind; } w.emit({ e: 'jam', tower: x.t.id, dur, kind }); }
+/** Works again. A hero standing next to it gets the credit. */
+export function releaseTower(w: World, x: TowerX): void { const t = x.t; if (!t.jam) return; t.jam = ''; t.disabledT = 0; let by = -1; for (const h of w.heroes) if (h.h.state === 'alive' && (h.h.x - t.x) ** 2 + (h.h.z - t.z) ** 2 < FREE_REACH ** 2) by = h.h.id; if (by >= 0) { w.heroes[by].h.freed++; w.state.stats.freed++; } w.emit({ e: 'free', tower: t.id, by }); }
+/** How close a hero has to stand to shake a jammed tower free. */
+const FREE_REACH = 3.2;
 export function damageBarricade(w: World, x: TowerX, dmg: number, by: Mob): void {
   const t = x.t; if (t.hp <= 0 || !w.towers.includes(x)) return; t.hp -= dmg; t.shotT = w.time;
   if (!by.dead) w.damage(by, x.st.dmg * tdmg(w) * (by.boss ? 0.5 : 1), 'thorn', 100 + t.id, 4);
@@ -30,7 +35,7 @@ export function damageBarricade(w: World, x: TowerX, dmg: number, by: Mob): void
 }
 const tdmg = (w: World): number => w.mut.towerDmg;
 const hits = (x: TowerX, w: World, m: Mob): boolean => { const d = TOWERS[x.t.type]; return w.isAir(m) ? d.air : d.ground; };
-function first(w: World, x: TowerX, list: Mob[], score?: (m: Mob) => number): Mob | null { let b: Mob | null = null, bs = -1e9; for (const m of list) { if (!hits(x, w, m)) continue; const s = score ? score(m) : -w.remaining(m) + (m.mode === 'lamp' ? 50 : 0) + (m.mode === 'hunt' ? 20 : 0); if (s > bs) { bs = s; b = m; } } return b; }
+function first(w: World, x: TowerX, list: Mob[], score?: (m: Mob) => number): Mob | null { let b: Mob | null = null, bs = -1e9; for (const m of list) { if (!hits(x, w, m)) continue; const s = score ? score(m) : -w.remaining(m) + (m.mode === 'lamp' ? 50 : 0) + (m.mode === 'flee' || m.mode === 'raid' ? 20 : 0); if (s > bs) { bs = s; b = m; } } return b; }
 function face(t: Tower, m: Mob | { x: number; z: number }, y0: number, y1: number, k = 0.3): void { const x = 'e' in m ? m.e.x : m.x, z = 'e' in m ? m.e.z : m.z; const dx = x - t.x, dz = z - t.z; t.aim = wrapAngle(lerpAngle(t.aim, Math.atan2(dx, dz), k)); t.pitch += (Math.atan2(y1 - y0, Math.hypot(dx, dz)) - t.pitch) * k; }
 
 export function updateTowers(w: World): void {
@@ -41,12 +46,12 @@ export function updateTowers(w: World): void {
   for (const b of w.towers) {
     const st = b.st; if (st.rate <= 0 || b.t.disabledT > 0) continue; const r2 = b.range * b.range; const drum = b.t.type === 'toybox'; if (drum && !b.soldiers.some((q) => q.s.hp > 0 && q.s.kind === 'drummer')) continue;
     for (const x of w.towers) if (x !== b && (x.t.x - b.t.x) ** 2 + (x.t.z - b.t.z) ** 2 < r2) { if (drum) x.drum = Math.max(x.drum, st.rate); else x.music = Math.max(x.music, st.rate); }
-    for (const h of w.heroes) if (h.h.state === 'alive' && (h.h.x - b.t.x) ** 2 + (h.h.z - b.t.z) ** 2 < r2) { if (drum) h.aura = Math.max(h.aura, st.rate); if (st.heal > 0 && h.h.hp < h.h.maxHp) h.h.hp = Math.min(h.h.maxHp, h.h.hp + st.heal * TICK); }
+    for (const h of w.heroes) if (h.h.state === 'alive' && (h.h.x - b.t.x) ** 2 + (h.h.z - b.t.z) ** 2 < r2) { h.aura = Math.max(h.aura, drum ? st.rate : st.heal); }
   }
   for (const h of w.heroes) if (h.m.baton > 0 && h.h.state === 'alive') for (const x of w.towers) if ((x.t.x - h.h.x) ** 2 + (x.t.z - h.h.z) ** 2 < h.m.batonR ** 2) x.rate += h.m.baton;
   for (const x of [...w.towers]) {
     const t = x.t, st = x.st; x.rate += x.drum + x.music + (x.keyT > t0 ? x.key : 0); x.drum = 0; x.music = 0; x.rate = Math.min(2.6, x.rate) * x.mechRate * x.dust; x.mechRate = 1; x.dust = 1; t.boost = x.rate; x.tick++;
-    if (t.disabledT > 0) { let k = 1; for (const h of w.heroes) if (h.h.state === 'alive' && (h.h.x - t.x) ** 2 + (h.h.z - t.z) ** 2 < 9) k += 2; t.disabledT = Math.max(0, t.disabledT - TICK * k); if (t.type !== 'pins') { t.beams = []; t.targetId = 0; t.ramp *= 0.96; continue; } }
+    if (t.disabledT > 0) { let k = 1; for (const h of w.heroes) if (h.h.state === 'alive' && (h.h.x - t.x) ** 2 + (h.h.z - t.z) ** 2 < FREE_REACH ** 2) { k += 2 * h.m.free; h.h.flags |= HF.FREEING; } t.disabledT = Math.max(0, t.disabledT - TICK * k); if (t.disabledT === 0) releaseTower(w, x); if (t.type !== 'pins') { t.beams = []; t.targetId = 0; t.ramp *= 0.96; continue; } }
     if (x.cd > 0) x.cd -= TICK * x.rate; t.period = st.period > 0 ? st.period / x.rate : 1; const range = (t.range = x.range * (1 - 0.35 * s.dim));
     const [my, mf] = muzzle(t.type, t.level, t.branch); const gy = w.ground(t.x, t.z); const D = tdmg(w), by = 100 + t.id;
     switch (t.type) {
@@ -58,7 +63,7 @@ export function updateTowers(w: World): void {
       }
       case 'thimble': {
         if (x.cd > 0.2 && x.tick % 4) break; const list = w.query(t.x, t.z, range); let m: Mob | null = null, bs = 0; const lim = Math.min(list.length, 40);
-        for (let i = 0; i < lim; i++) { const a = list[i]; if (w.isAir(a) || a.mode === 'hunt') continue; let n = 1; const pa = a.e.x, pz = a.e.z, r2 = st.radius * st.radius; for (let j = 0; j < lim; j++) if (j !== i && (list[j].e.x - pa) ** 2 + (list[j].e.z - pz) ** 2 < r2 && !w.isAir(list[j])) n += Math.min(1, 0.4 + list[j].e.hp / (st.dmg * 2)); const v = n + (a.boss ? 2 : 0) + a.e.s / a.path.length + (a.mode === 'lamp' ? 2 : 0); if (v > bs) { bs = v; m = a; } }
+        for (let i = 0; i < lim; i++) { const a = list[i]; if (w.isAir(a) || a.mode === 'raid') continue; let n = 1; const pa = a.e.x, pz = a.e.z, r2 = st.radius * st.radius; for (let j = 0; j < lim; j++) if (j !== i && (list[j].e.x - pa) ** 2 + (list[j].e.z - pz) ** 2 < r2 && !w.isAir(list[j])) n += Math.min(1, 0.4 + list[j].e.hp / (st.dmg * 2)); const v = n + (a.boss ? 2 : 0) + a.e.s / a.path.length + (a.mode === 'lamp' ? 2 : 0); if (v > bs) { bs = v; m = a; } }
         t.targetId = m ? m.e.id : 0; if (!m) break; const d = Math.hypot(m.e.x - t.x, m.e.z - t.z), tt = (t.branch === 'b' ? 1.15 : 0.75) + d * 0.022; const p = w.predict(m, tt); t.aim = wrapAngle(lerpAngle(t.aim, Math.atan2(p.x - t.x, p.z - t.z), 0.3)); t.pitch += (1 - t.pitch) * 0.2; if (x.cd > 0) break; x.cd = st.period; t.shotT = t0;
         const y = gy + my, sx = t.x + Math.sin(t.aim) * mf, sz = t.z + Math.cos(t.aim) * mf;
         w.lob(t.branch === 'b' ? 'iron' : 'button', by, sx, y, sz, p.x, p.z, tt, st.dmg * D, st.radius, 'blast', { ap: st.ap, stun: st.stun, tower: x, onLand: st.count > 1 ? (sh) => { for (let i = 0; i < st.count; i++) { const a = (i / st.count) * 6.283 + w.rng.range(0, 0.6), R = w.rng.range(1.3, 2.7), bx = sh.tx + Math.sin(a) * R, bz = sh.tz + Math.cos(a) * R; w.lob('bead', by, sh.tx, w.ground(sh.tx, sh.tz) + 0.4, sh.tz, bx, bz, w.rng.range(0.38, 0.55), st.dmg * 0.42 * D, 1.5, 'blast', { ap: 2, quiet: true }); } } : null }); break;
@@ -78,7 +83,7 @@ export function updateTowers(w: World): void {
           const m = first(w, x, list, (q) => (w.isAir(q) ? 40 : 0) - w.remaining(q) * 0.3 + (q.boss ? 10 : 0)); if (!m) { x.cd = 0.15; break; } x.cd = st.period; t.shotT = t0; t.targetId = m.e.id; const d = Math.hypot(m.e.x - t.x, m.e.z - t.z), tt = 0.45 + d * 0.035, p = w.predict(m, tt); t.aim = Math.atan2(p.x - t.x, p.z - t.z);
           w.lob('mothball', by, t.x + Math.sin(t.aim) * mf, gy + my, t.z + Math.cos(t.aim) * mf, p.x, p.z, tt, st.dmg * D, st.radius, 'blast', { ty: w.ground(p.x, p.z) + m.e.alt + m.h * 0.4, airMul: 1 + st.bonus, ap: 6, poison: st.dps * D, tower: x }); break;
         }
-        const m = first(w, x, list, (q) => -w.remaining(q) * 0.4 - (q.poisonT > t0 + 1 ? 30 : 0) + (q.boss ? 6 : 0) + Math.min(12, q.e.hp / (st.dps * 6)) + (q.mode === 'hunt' ? -20 : 0)); if (!m) { x.cd = 0.15; break; } x.cd = st.period; t.shotT = t0; t.targetId = m.e.id; const p = w.predict(m, 0.9);
+        const m = first(w, x, list, (q) => -w.remaining(q) * 0.4 - (q.poisonT > t0 + 1 ? 30 : 0) + (q.boss ? 6 : 0) + Math.min(12, q.e.hp / (st.dps * 6)) + (q.mode === 'raid' ? -20 : 0)); if (!m) { x.cd = 0.15; break; } x.cd = st.period; t.shotT = t0; t.targetId = m.e.id; const p = w.predict(m, 0.9);
         w.addZone(t.branch === 'b' ? 'drowsy' : 'smoke', p.x, p.z, st.radius, 4.2, by, { dps: st.dps * D, src: 'smoke', mul: st.stun }); w.emit({ e: 'pulse', tower: t.id, type: t.type, x: p.x, z: p.z, r: st.radius }); break;
       }
       case 'toybox': toybox(w, x, D); break;

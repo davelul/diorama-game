@@ -46,7 +46,7 @@ describe('toybox', () => {
   it('nutcracker is one; the band has a drummer who hurries the towers', () => { const r = rig(); r.tower(1, 'toybox', 4, 'a'); r.run(3); expect(r.s.soldiers.map((s) => s.kind)).toEqual(['nutcracker']); const q = rig(); const w = q.tower(5, 'watch'); q.tower(1, 'toybox', 4, 'b'); q.run(32); expect(q.s.soldiers.some((s) => s.kind === 'drummer')).toBe(true); expect(w.t.boost).toBeGreaterThan(1.1); });
 });
 describe('musicbox', () => {
-  it('hurries towers in reach, does not stack, and soothes heroes', () => { const r = new Rig(); const w = r.tower(1, 'watch'); r.tower(5, 'musicbox'); r.run(0.2); const one = w.t.boost; expect(one).toBeCloseTo(1 + TOWERS.musicbox.levels[0].rate!, 2); r.tower(6, 'musicbox'); r.run(0.2); expect(w.t.boost).toBeCloseTo(one, 2); const h = r.s.heroes[0]; h.x = 4; h.z = 7; h.hp = 20; r.sim.w.heroes[0].hurtT = r.sim.w.time + 99; r.run(4); expect(h.hp).toBeGreaterThan(28); });
+  it('hurries towers in reach, does not stack, and gives bows the beat as well', () => { const r = new Rig(); const w = r.tower(1, 'watch'); r.tower(5, 'musicbox'); r.run(0.2); const one = w.t.boost; expect(one).toBeCloseTo(1 + TOWERS.musicbox.levels[0].rate!, 2); r.tower(6, 'musicbox'); r.run(0.2); expect(w.t.boost).toBeCloseTo(one, 2); const h = r.s.heroes[0]; h.x = 4; h.z = 7; r.run(0.2); const near = h.shotPeriod; h.x = -20; r.run(0.2); expect(near).toBeLessThan(h.shotPeriod * 0.97); });
   it('the lullaby puts a few to sleep', () => { const r = rig(); r.tower(1, 'musicbox', 4, 'b'); const l = [28, 30, 32].map((s) => r.dummy('beetle', s)); r.run(1.5); expect(l.every((m) => m.e.flags & EF.ASLEEP)).toBe(true); });
 });
 describe('moneybox', () => {

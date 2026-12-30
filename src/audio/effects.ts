@@ -119,9 +119,6 @@ export class Effects {
       case 'dash': this.play('dash', { x: e.x, z: e.z, g: who(e.by) }); break;
       case 'q': this.play(`q_${e.hero}`, { x: e.x, z: e.z, g: who(e.by), prio: 2, send: 0.25 }); break;
       case 'r': this.play(`r_${e.hero}`, { x: e.x, z: e.z, g: 0.35 + 0.65 * who(e.by), prio: 3, send: 0.35, vary: 0.2 }); this.mix.duck(-5, 1.0, 1.8); this.ult(e.hero); break;
-      case 'herohit': this.play('hero_hit', { x: e.x, z: e.z, g: who(e.by), prio: 2 }); break;
-      case 'herodown': this.play('hero_down', { x: e.x, z: e.z, g: who(e.by), prio: 3 }); if (mine(e.by)) this.mix.duck(-6, 0.8, 2); break;
-      case 'herorevive': { this.play('revive', { x: e.x, z: e.z, prio: 2 }); this.music.safe(this.music.tonic(67), 5).forEach((m, i) => this.tone('kalimba', m, 0.3 + i * 0.07, 0.5 + 0.06 * i, e.x, e.z)); break; }
       case 'mechwarn': this.mechWarn(s, e.index, e.dur); break;
       case 'mech': this.mech(s, e.index); break;
       case 'draft': this.music.draft(); this.play('ui_page', { prio: 3, delay: 0.1 }); break;
@@ -154,7 +151,7 @@ export class Effects {
   }
   /** Coins climb a ladder for as long as you keep collecting. */
   private pickup(e: Extract<SimEvent, { e: 'pickup' }>, who: (n: number) => number): void {
-    const g = who(e.by); if (e.kind === 'heart') { const c = this.music.chordTones(this.mix.now, 67, 4); [0, 1, 2].forEach((i) => this.tone('kalimba', c[i], i * 0.06, 0.6 * g, e.x, e.z)); return; } if (e.kind === 'spark') { this.music.safe(88, 3).forEach((m, i) => this.tone('glock', m, i * 0.045, 0.4 * g, e.x, e.z)); return; }
+    const g = who(e.by); if (e.kind === 'oil') { const c = this.music.chordTones(this.mix.now, 67, 4); [0, 1, 2].forEach((i) => this.tone('kalimba', c[i], i * 0.06, 0.6 * g, e.x, e.z)); return; } if (e.kind === 'spark') { this.music.safe(88, 3).forEach((m, i) => this.tone('glock', m, i * 0.045, 0.4 * g, e.x, e.z)); return; }
     const now = this.mix.now, k = this.streak; if (now - k.t > 1.3) k.n = 0; k.t = now; const at = Math.max(now, k.next); if (at - now > 0.3) return; k.next = at + 0.055; const L = this.music.safe(74, 12), n = k.n++, i = n < 11 ? n : 8 + (n % 4); this.tone('button', L[Math.min(L.length - 1, i)], at - now, (e.kind === 'bigcoin' ? 0.95 : 0.7) * g, e.x, e.z, 0.12); if (e.kind === 'bigcoin' || n % 6 === 5) this.tone('glock', Math.min(104, L[Math.min(L.length - 1, i)] + (e.kind === 'bigcoin' ? 0 : 12)), at - now + 0.012, 0.3 * g, e.x, e.z, 0.3);
   }
   private act(e: Extract<SimEvent, { e: 'act' }>): void {

@@ -8,7 +8,7 @@ import { Rng } from '@/core/rng';
 import type { LevelDef } from '@/levels/types';
 import type { HeroMods, TeamMods } from './mods';
 import { navOf, type Nav } from './nav';
-import { Path } from './path';
+import { gateS, GATE_GRACE, Path } from './path';
 import { EF, TICK, type EnemyAct, type EnemyId, type GameState, type Hero, type MoveInput, type Pickup, type Projectile, type ProjectileKind, type RunSetup, type SimEvent, type Soldier, type Tower, type Zone, type ZoneKind } from './types';
 
 export type HitSrc = Extract<SimEvent, { e: 'hit' }>['src'];
@@ -16,13 +16,14 @@ export const SEG = { n: 9, gap: 0.95 };
 
 export interface Mob {
   e: Enemy_; d: EnemyDef; r: number; h: number; y: number; vx: number; vz: number; dead: boolean;
-  elite: boolean; boss: boolean; air: boolean; path: Path; mode: 'road' | 'hunt' | 'return' | 'lamp';
+  elite: boolean; boss: boolean; air: boolean; path: Path; /** road; raid: off the road after coins or a tower; flee: home with the loot; return: walking back to the road; lamp: there */ mode: 'road' | 'raid' | 'flee' | 'return' | 'lamp';
+  /** in the dark behind the gate / outside, but nobody shoots yet */ inside: boolean; fresh: boolean; /** seconds a boss still waits in the dark */ hold: number; prey: Pickup | null; seat: TowerX | null; hurry: number; dazzleT: number;
   armour: number; bounty: number; bite: number; lamp: number; base: number; cc: number; hpMul: number;
   // statuses (times are absolute sim times)
   aura: number; slow: number; slowT: number; stunT: number; freezeT: number; sleepT: number; confT: number; confImm: number; ccN: number; ccT: number;
   burn: number; burnN: number; burnT: number; burnBy: number; poison: number; poisonT: number; poisonBy: number; stitch: number; stitchT: number; brittle: number; brittleT: number; chillImm: number;
   push: number; kb: number; held: Soldier | null; atk: number; ab: number; ab2: number; timer: number; phase: number; burrow: number; roll: number; target: number; leash: number; stings: number;
-  dot: number; dotT: number; dotSrc: HitSrc; dotBy: number; haste: number; laneT: number; tie: number; q: number; segs: Float32Array | null; ang: number; bag: number; tx: number; tz: number; bitT: number; healT: number; first: boolean; expose: number; block: number;
+  dot: number; dotT: number; dotSrc: HitSrc; dotBy: number; haste: number; laneT: number; tie: number; q: number; segs: Float32Array | null; /** links that are out of the gate */ segN: number; ang: number; bag: number; tx: number; tz: number; healT: number; first: boolean; expose: number; block: number;
 }
 type Enemy_ = import('./types').Enemy;
 export interface Shot {
@@ -31,13 +32,13 @@ export interface Shot {
   airMul: number; poison: number; tower: TowerX | null; onLand: ((s: Shot) => void) | null; burn: number; g: number; fresh: boolean; airOnly: boolean;
 }
 export interface HeroX {
-  h: Hero; perks: string[]; m: HeroMods; cd: number; crane: number; hurtT: number; hasteT: number; haste: number; dashEnd: number; armourT: number; walked: number; charged: boolean; shots: number; bigReady: boolean;
-  matchUsed: boolean; echoT: number; echoMul: number; latch: boolean; downs: number; mechRate: number; aura: number; invulnT: number; slowT: number; slow: number; dimT: number; deniedT: number; strike: { t: number; hits: Set<number>; mul: number; lastX: number; lastZ: number } | null; pourAcc: number; pourEv: number; qx: number; qz: number; input: MoveInput | undefined;
+  h: Hero; perks: string[]; m: HeroMods; cd: number; crane: number; hasteT: number; haste: number; dashEnd: number; walked: number; charged: boolean; shots: number; bigReady: boolean;
+  latch: boolean; mechRate: number; aura: number; deniedT: number; strike: { t: number; hits: Set<number>; mul: number; lastX: number; lastZ: number } | null; pourAcc: number; pourEv: number; qx: number; qz: number; input: MoveInput | undefined;
 }
 export interface TowerX {
-  t: Tower; st: TowerStats; cd: number; rate: number; mechRate: number; keyT: number; key: number; sleepCd: number; pulse: number; targets: number[]; ramps: number[]; sweep: number; drum: number; music: number; soldiers: SoldierX[]; respawn: number; /** soldiers still to march out after building or improving */ muster: number; rally: { x: number; z: number; path: number; s: number } | null; blocks: { path: number; s: number }[]; zone: Zone | null; high: boolean; dust: number; range: number; tick: number;
+  t: Tower; st: TowerStats; cd: number; rate: number; mechRate: number; keyT: number; key: number; sleepCd: number; pulse: number; targets: number[]; ramps: number[]; sweep: number; drum: number; music: number; soldiers: SoldierX[]; respawn: number; /** soldiers still to march out after building or improving */ muster: number; rally: { x: number; z: number; path: number; s: number } | null; blocks: { path: number; s: number }[]; zone: Zone | null; high: boolean; dust: number; range: number; tick: number; /** may not be knocked out of true again before this */ shakeT: number;
 }
-export interface SoldierX { s: Soldier; hx: number; hz: number; target: Mob | null; dmg: number; cd: number; period: number; cleave: number; ap: number; src: TowerX | HeroX | null; by: number; idle: number; slot: number; run: { path: Path; s: number; hits: Set<number>; width: number; stun: number } | null }
+export interface SoldierX { s: Soldier; hx: number; hz: number; target: Mob | null; dmg: number; cd: number; period: number; cleave: number; ap: number; src: TowerX | HeroX | null; by: number; idle: number; slot: number; /** caught in silk until then */ webT: number; run: { path: Path; s: number; hits: Set<number>; width: number; stun: number } | null }
 export interface ZoneX { z: Zone; dps: number; slow: number; by: number; src: HitSrc; tick: number; mul: number; follow: Tower | null }
 
 /** Uniform grid over the diorama, rebuilt once per tick. */
@@ -47,12 +48,12 @@ export class World {
   rng: Rng; ev: SimEvent[] = []; nextId = 1; time = 0;
   mobs: Mob[] = []; byId = new Map<number, Mob>(); shots: Shot[] = []; heroes: HeroX[] = []; towers: TowerX[] = []; zones: ZoneX[] = []; soldiers: SoldierX[] = [];
   team!: TeamMods; mut: MutatorMods; diff: DifficultyDef; hpMul = 1; biteMul = 1; coinCarry = 0; lampX: number; lampZ: number;
-  dimT = -1; later: { t: number; f: () => void }[] = [];
+  dimT = -1; /** damage done by the Lamp's own light */ lampDealt = 0; later: { t: number; f: () => void }[] = [];
   private head = new Int32Array(W * W).fill(-1); private next = new Int32Array(1024); private cellMob: Mob[] = []; private cx = new Float32Array(1024); private cz = new Float32Array(1024); private nCell = 0; private stamp = 1;
   readonly nav: Nav;
   private hGrid = new Float32Array(385 * 385).fill(NaN);
   constructor(readonly setup: RunSetup, readonly def: LevelDef) {
-    this.rng = new Rng(setup.seed); this.paths = def.paths.map((p, i) => new Path(p.pts, p.width, i)); this.airPaths = (def.airPaths.length ? def.airPaths : def.paths).map((p, i) => new Path(p.pts, p.width, i, true));
+    this.rng = new Rng(setup.seed); this.paths = def.paths.map((p, i) => new Path(p.pts, p.width, i, false, gateS(p), p.gate?.w)); this.airPaths = (def.airPaths.length ? def.airPaths : def.paths).map((p, i) => new Path(p.pts, p.width, i, true, gateS(p), p.gate?.w));
     this.mut = mutatorMods(setup.mutators); this.diff = DIFFICULTIES[setup.difficulty]; this.lampX = def.lamp.x; this.lampZ = def.lamp.z; this.nav = navOf(def);
   }
   emit(e: SimEvent): void { this.ev.push(e); }
@@ -65,7 +66,7 @@ export class World {
   // ---------- spatial hash ----------
   rebuild(): void {
     this.head.fill(-1); this.nCell = 0; this.cellMob.length = 0;
-    for (const m of this.mobs) { if (m.dead) continue; this.put(m, m.e.x, m.e.z); if (m.segs) for (let i = 0; i < m.segs.length; i += 2) this.put(m, m.segs[i], m.segs[i + 1]); }
+    for (const m of this.mobs) { if (m.dead || m.inside || m.fresh) continue; this.put(m, m.e.x, m.e.z); if (m.segs) for (let i = 0; i < m.segN * 2; i += 2) this.put(m, m.segs[i], m.segs[i + 1]); }
   }
   private put(m: Mob, x: number, z: number): void {
     if (this.nCell >= this.next.length) { const n = new Int32Array(this.next.length * 2); n.set(this.next); this.next = n; const a = new Float32Array(n.length); a.set(this.cx); this.cx = a; const b = new Float32Array(n.length); b.set(this.cz); this.cz = b; }
@@ -84,9 +85,11 @@ export class World {
   private buf: Mob[][] = [[], [], [], []];
   /** Squared distance from a point to the closest part of a mob (long bodies count). */
   dist2(m: Mob, x: number, z: number): number {
-    let b = (m.e.x - x) ** 2 + (m.e.z - z) ** 2; if (m.segs) for (let i = 0; i < m.segs.length; i += 2) { const d = (m.segs[i] - x) ** 2 + (m.segs[i + 1] - z) ** 2; if (d < b) b = d; } return b;
+    let b = (m.e.x - x) ** 2 + (m.e.z - z) ** 2; if (m.segs) for (let i = 0; i < m.segN * 2; i += 2) { const d = (m.segs[i] - x) ** 2 + (m.segs[i + 1] - z) ** 2; if (d < b) b = d; } return b;
   }
   remaining(m: Mob): number { return m.path.length - m.e.s; }
+  /** Nothing in the game may touch a pest that is still in its gate or has only just stepped out. */
+  safe(m: Mob): boolean { return m.inside || m.fresh; }
 
   // ---------- prediction ----------
   private ps = { x: 0, z: 0, tx: 0, tz: 0 };
@@ -99,7 +102,7 @@ export class World {
   // ---------- damage & statuses ----------
   /** `by`: hero slot, 100+tower id, or -1. Returns the damage that got through. */
   damage(m: Mob, amt: number, src: HitSrc, by: number, ap = 0, crit = false, dot = false, shared = false): number {
-    if (m.dead || (m.burrow > 0 && src !== 'mech') || !(amt > 0)) return 0; const t = this.time, e = m.e;
+    if (m.dead || m.inside || m.fresh || (m.burrow > 0 && src !== 'mech') || !(amt > 0)) return 0; const t = this.time, e = m.e;
     if (m.brittleT > t) amt *= 1 + m.brittle; if (m.sleepT > t) amt *= 1.4;
     const a = src === 'smoke' ? 0 : Math.max(0, m.armour + (m.roll > 0 ? 8 : 0) + (e.act === 'curl' ? 25 : 0) - ap);
     if (dot) amt *= 1 - a / (a + 22); else amt = Math.max(amt * 0.25, amt - a);
@@ -120,7 +123,7 @@ export class World {
   slow(m: Mob, mul: number, dur: number): void { if (mul >= 1) return; if (m.slowT < this.time || mul <= m.slow) { m.slow = mul; m.slowT = this.time + dur; } else if (mul < 1 && m.slow - mul > -0.05) m.slowT = Math.max(m.slowT, this.time + dur); }
   /** Hard crowd control with diminishing returns. */
   stun(m: Mob, dur: number, kind: 'stun' | 'freeze' | 'sleep'): number {
-    if (m.dead || m.burrow > 0) return 0; const t = this.time; if (t > m.ccT) m.ccN = 0; dur *= m.cc * Math.pow(0.62, m.ccN); if (dur < 0.12) return 0;
+    if (m.dead || m.burrow > 0 || m.inside || m.fresh) return 0; const t = this.time; if (t > m.ccT) m.ccN = 0; dur *= m.cc * Math.pow(0.62, m.ccN); if (dur < 0.12) return 0;
     const u = t + dur; if (kind === 'stun') m.stunT = Math.max(m.stunT, u); else if (kind === 'freeze') m.freezeT = Math.max(m.freezeT, u); else m.sleepT = Math.max(m.sleepT, u);
     m.ccN++; m.ccT = u + 6; m.roll = 0; return dur;
   }
@@ -141,21 +144,24 @@ export class World {
   }
 
   // ---------- pests ----------
-  spawn(type: EnemyId, path: number, s: number, o: { hp?: number; elite?: boolean; lane?: number; alt?: number; bounty?: number } = {}): Mob {
+  /** Born at s = 0 in the dark of a gate, or with `out` in the open next to its parent. */
+  spawn(type: EnemyId, path: number, s: number, o: { hp?: number; elite?: boolean; lane?: number; alt?: number; bounty?: number; out?: boolean } = {}): Mob {
     const d = ENEMIES[type], air = d.alt > 0, P = air ? this.airPaths : this.paths, p = P[clamp(path, 0, P.length - 1)], el = !!o.elite; const r = this.rng;
     const scale = (el ? ELITE.scale : 1) * (d.boss ? 1 : r.range(0.93, 1.07)) * (d.boss ? 1 : this.mut.scale); const hp = Math.max(1, d.hp * (o.hp ?? this.hpMul) * (el ? ELITE.hp : 1)), sh = d.shield * (o.hp ?? this.hpMul) * (el ? ELITE.hp : 1);
-    const lane = o.lane ?? r.range(-0.5, 0.5) * Math.max(0.2, p.width - d.radius * 2.2); const q = p.at(s, lane), dir = Math.atan2(q.tx, q.tz);
-    const e: Enemy_ = { id: this.nextId++, type, x: q.x, z: q.z, px: q.x, pz: q.z, dir, pdir: dir, alt: o.alt ?? d.alt, hp, maxHp: hp, shield: sh, maxShield: sh, path: p.id, s, lane, speed: 0, walk: r.range(0, 3), flags: el ? EF.ELITE : 0, scale, hitT: -9, bornT: this.time, act: '', actT: 0, actD: 0 };
+    const lane = o.lane ?? r.range(-0.5, 0.5) * Math.max(0.2, p.width - d.radius * 2.2); if (o.out) s = Math.max(s, p.gate + d.radius * scale + 0.05); const inside = s <= p.gate + d.radius * scale, narrow = Math.max(0.05, p.gateW * 0.5 - d.radius * scale), lane0 = inside ? clamp(lane, -narrow, narrow) : lane; const q = p.at(s, lane0), dir = Math.atan2(q.tx, q.tz);
+    const e: Enemy_ = { id: this.nextId++, type, x: q.x, z: q.z, px: q.x, pz: q.z, dir, pdir: dir, alt: o.alt ?? d.alt, hp, maxHp: hp, shield: sh, maxShield: sh, path: p.id, s, lane: lane0, speed: 0, walk: r.range(0, 3), flags: (el ? EF.ELITE : 0) | (inside ? EF.INSIDE : 0), scale, hitT: -9, bornT: this.time, act: '', actT: 0, actD: 0 };
     const m: Mob = {
-      e, d, r: d.radius * scale, h: d.height * scale, y: this.ground(q.x, q.z) + d.alt + d.height * scale * 0.5, vx: 0, vz: 0, dead: false, elite: el, boss: !!d.boss, air, path: p, mode: 'road',
+      e, d, r: d.radius * scale, h: d.height * scale, y: this.ground(q.x, q.z) + d.alt + d.height * scale * 0.5, vx: 0, vz: 0, dead: false, elite: el, boss: !!d.boss, air, path: p, mode: 'road', inside, fresh: !o.out && s <= p.gate + d.radius * scale + GATE_GRACE, hold: 0, prey: null, seat: null, hurry: 1, dazzleT: -1,
       armour: d.armour + this.mut.armour + (el ? ELITE.armour : 0), bounty: d.bounty * (o.bounty ?? 1) * (el ? ELITE.bounty : 1), bite: d.bite * this.biteMul * (el ? ELITE.bite : 1), lamp: d.lamp * this.diff.lamp * (el ? ELITE.lamp : 1), base: d.speed * (air ? clamp(p.length / 62, 0.62, 1.05) : 1) * this.diff.speed * this.mut.speed * (el ? ELITE.speed : 1) * (d.boss ? 1 : r.range(0.94, 1.06)), cc: d.cc * (el ? ELITE.cc : 1), hpMul: o.hp ?? this.hpMul,
       aura: 1, slow: 1, slowT: -1, stunT: -1, freezeT: -1, sleepT: -1, confT: -1, confImm: -1, ccN: 0, ccT: -1, burn: 0, burnN: 0, burnT: -1, burnBy: -1, poison: 0, poisonT: -1, poisonBy: -1, stitch: 0, stitchT: -1, brittle: 0, brittleT: -1, chillImm: -1,
-      push: 0, kb: 0, held: null, atk: r.range(0, 0.6), ab: r.range(1.5, 5), ab2: 6, timer: 0, phase: 0, burrow: 0, roll: 0, target: -1, leash: 0, stings: 0, dot: 0, dotT: 0, dotSrc: 'fire', dotBy: -1, haste: 1, laneT: lane, tie: r.next(), q: 0, segs: type === 'centipede' ? new Float32Array(SEG.n * 2) : null, ang: r.range(0, 6.28), bag: 0, tx: 0, tz: 0, bitT: -9, healT: -9, first: true, expose: 0, block: -1,
+      push: 0, kb: 0, held: null, atk: r.range(0, 0.6), ab: r.range(1.5, 5), ab2: 6, timer: 0, phase: 0, burrow: 0, roll: 0, target: -1, leash: 0, stings: 0, dot: 0, dotT: 0, dotSrc: 'fire', dotBy: -1, haste: 1, laneT: lane, tie: r.next(), q: 0, segs: type === 'centipede' ? new Float32Array(SEG.n * 2) : null, segN: 0, ang: r.range(0, 6.28), bag: 0, tx: 0, tz: 0, healT: -9, first: true, expose: 0, block: -1,
     };
     if (m.segs) for (let i = 0; i < SEG.n; i++) { m.segs[i * 2] = q.x; m.segs[i * 2 + 1] = q.z; }
-    this.state.enemies.push(e); this.mobs.push(m); this.byId.set(e.id, m); this.emit({ e: 'spawn', id: e.id, type, x: e.x, z: e.z }); if (d.boss) { this.emit({ e: 'boss', id: e.id, type }); if (!this.state.bossId) this.state.bossId = e.id; }
+    this.state.enemies.push(e); this.mobs.push(m); this.byId.set(e.id, m); if (!inside) this.appear(m);
     return m;
   }
+  /** It has stepped into the light. */
+  appear(m: Mob): void { const e = m.e; m.inside = false; this.emit({ e: 'spawn', id: e.id, type: e.type, x: e.x, z: e.z }); if (m.boss) { this.emit({ e: 'boss', id: e.id, type: e.type }); if (!this.state.bossId) this.state.bossId = e.id; } }
   act(m: Mob, act: EnemyAct, dur: number): void { m.e.act = act; m.e.actT = this.time; m.e.actD = dur; if (act) this.emit({ e: 'act', id: m.e.id, act, x: m.e.x, z: m.e.z, dur }); }
 
   // ---------- coins ----------

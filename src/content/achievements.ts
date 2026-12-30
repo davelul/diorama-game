@@ -32,11 +32,11 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'oneofeach', icon: 'toolbox', name: l('Mixed Bag', 'Litt av hvert'), desc: l('Win with eight different kinds of tower standing.', 'Vinn med åtte ulike tårntyper stående.'), test: (r) => r.won && new Set(r.towers.map((t) => t.type)).size >= 8 },
   { id: 'impatient', icon: 'bell', name: l('No Time for Tea', 'Ikke tid til te'), desc: l('Call eight waves early in one run.', 'Kall inn åtte bølger før tida i én runde.'), test: (r) => r.early >= 8 },
   { id: 'hoarder', icon: 'coins', name: l('For a Rainy Day', 'Til en regnværsdag'), desc: l('Win with 500 coins unspent.', 'Vinn med 500 ubrukte mynter.'), test: (r) => r.won && r.goldLeft >= 500 },
-  { id: 'sturdy', icon: 'log', name: l('Well Made', 'Godt håndverk'), desc: l('Win on Proper without anyone falling over.', 'Vinn på Ordentlig uten at noen velter.'), test: (r) => r.won && r.downs === 0 && r.difficulty !== 'calm' },
+  { id: 'sturdy', icon: 'coins', name: l('Safe Hands', 'Trygge hender'), desc: l('Win on Proper without a thief getting away with a coin.', 'Vinn på Ordentlig uten at en tyv slipper unna med én mynt.'), test: (r) => r.won && r.stolen === 0 && r.difficulty !== 'calm' },
   { id: 'toymaker', icon: 'lever', name: l('Read the Manual', 'Leste bruksanvisningen'), desc: l("Use a diorama's mechanism ten times in one run.", 'Bruk mekanismen i et diorama ti ganger i én runde.'), test: (r) => r.mechs >= 10 },
   { id: 'endless20', icon: 'moon', name: l('Insomnia', 'Søvnløs'), desc: l('Reach wave 20 in Endless.', 'Nå bølge 20 i Endeløs.'), test: (r) => r.mode === 'endless' && r.wave >= 20 },
   { id: 'endless35', icon: 'moon', name: l('Night Watchman', 'Nattevakt'), desc: l('Reach wave 35 in Endless.', 'Nå bølge 35 i Endeløs.'), test: (r) => r.mode === 'endless' && r.wave >= 35 },
   { id: 'company', icon: 'friends', name: l('Good Company', 'Godt selskap'), desc: l('Win with friends.', 'Vinn sammen med venner.'), test: (r) => r.won && r.players > 1 },
-  { id: 'firstaid', icon: 'glue', name: l('Wood Glue', 'Trelim'), desc: l('Help friends back on their feet ten times.', 'Hjelp venner på beina ti ganger.'), test: (_, p) => p.revives >= 10, progress: (p) => frac(p.revives, 10) },
+  { id: 'firstaid', icon: 'glue', name: l('Wood Glue', 'Trelim'), desc: l('Shake thirty jammed towers free.', 'Løsne tretti tårn som har satt seg fast.'), test: (_, p) => p.freed >= 30, progress: (p) => frac(p.freed, 30) },
   { id: 'daily7', icon: 'calendar', name: l('Regular Visitor', 'Fast gjest'), desc: l('Play seven Daily Specimens.', 'Spill sju dagens eksemplar.'), test: (_, p) => Object.keys(p.daily).length >= 7, progress: (p) => frac(Object.keys(p.daily).length, 7) },
 ];

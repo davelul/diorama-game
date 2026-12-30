@@ -26,7 +26,7 @@ export class Rig {
   constructor(def: LevelDef = flat(), o: Parameters<typeof setup>[0] = {}, quiet = true) { this.sim = new Sim(setup(o), def); this.input = this.sim.state.heroes.map(() => ({ ...idle })); if (quiet) this.hold(); }
   get s(): GameState { return this.sim.state; }
   /** wave phase that never ends by itself */
-  hold(): void { const s = this.s; s.phase = 'wave'; s.buildT = 0; (this.sim as unknown as { queue: unknown[] }).queue = [{ t: 1e9, enemy: 'beetle', path: 0, hp: 1, elite: false }]; }
+  hold(): void { (this.sim as unknown as { waited: number[] }).waited = this.s.mechs.map(() => 0); const s = this.s; s.phase = 'wave'; s.buildT = 0; (this.sim as unknown as { queue: unknown[] }).queue = [{ t: 1e9, enemy: 'beetle', path: 0, hp: 1, elite: false }]; }
   /** the hero walks out of the picture */
   noHero(): this { for (const h of this.s.heroes) this.sim.removePlayer(h.id); return this; }
   run(sec: number, each?: () => void): SimEvent[] { const out: SimEvent[] = []; for (let i = 0, n = Math.round(sec * 30); i < n; i++) { out.push(...this.sim.step(this.input, [])); each?.(); } this.ev = out; return out; }
@@ -35,7 +35,7 @@ export class Rig {
   tower(plot: number, type: TowerId, level = 1, branch: Branch = ''): TowerX {
     const g = this.s.gold, gone = this.s.heroes[0]?.state === 'gone'; if (gone) this.s.heroes[0].state = 'alive'; this.s.gold = 1e6; this.cmd({ t: 'build', plot, tower: type }); for (let l = 1; l < level; l++) this.cmd({ t: 'upgrade', plot, branch: l === 3 ? branch || 'a' : undefined }); this.s.gold = g; if (gone) this.s.heroes[0].state = 'gone'; const t = this.sim.towerAt(plot); if (!t) throw new Error(`no ${type}`); return t;
   }
-  spawn(type: EnemyId, s = 1, o: { hp?: number; elite?: boolean; lane?: number } = {}): Mob { return this.sim.w.spawn(type, 0, s, { hp: 1, lane: 0, ...o }); }
+  spawn(type: EnemyId, s = 1, o: { hp?: number; elite?: boolean; lane?: number; out?: boolean } = {}): Mob { return this.sim.w.spawn(type, 0, s, { hp: 1, lane: 0, out: true, ...o }); }
   /** a pest that will not die or move on its own accord */
   dummy(type: EnemyId, s: number, hp = 1e6): Mob { const m = this.spawn(type, s); m.e.hp = m.e.maxHp = hp; m.base = 0; m.ab = 1e9; return m; }
   has(e: SimEvent['e']): boolean { return this.ev.some((q) => q.e === e); }

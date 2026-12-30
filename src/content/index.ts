@@ -1,5 +1,6 @@
 export * from './rules';
 export * from './heroes';
+export * from './lamp';
 export * from './towers';
 export * from './enemies';
 export * from './charms';

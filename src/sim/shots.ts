@@ -1,5 +1,5 @@
 /** Arrows, buttons, webs and lingering clouds. */
-import { hurtHero, onArrowHit } from './heroes';
+import { onArrowHit } from './heroes';
 import { hurtSoldier } from './soldiers';
 import { TICK, type Mob, type Shot, type World } from './world';
 
@@ -54,9 +54,9 @@ export function updateZones(w: World): void {
       case 'smoke': if (beat) { x.tick = 0.2; for (const m of w.query(z.x, z.z, z.r, 3)) w.poison(m, x.dps, 1.6, x.by); } break;
       case 'drowsy': if (beat) { x.tick = 0.2; for (const m of w.query(z.x, z.z, z.r, 3)) { w.poison(m, x.dps, 1.6, x.by); m.expose += 0.2; if (m.boss) w.slow(m, 0.6, 0.5); else if (m.expose > 0.7 && w.confuse(m, x.mul)) m.expose = 0; } } break;
       case 'rainarrows': if (beat) { x.tick = 0.26; for (const m of [...w.query(z.x, z.z, z.r, 3)]) { w.slow(m, x.slow, 0.6); w.damage(m, x.dps, 'arrow', x.by, 2); } for (let i = 0; i < 2; i++) { const a = w.rng.range(0, 6.283), d = Math.sqrt(w.rng.next()) * z.r, ix = z.x + Math.sin(a) * d, iz = z.z + Math.cos(a) * d; w.emit({ e: 'impact', kind: 'rainarrow', x: ix, y: w.ground(ix, iz), z: iz, r: 0 }); } } break;
-      case 'spore': if (beat) { x.tick = 0.5; for (const h of w.heroes) if (h.h.state === 'alive' && (h.h.x - z.x) ** 2 + (h.h.z - z.z) ** 2 < z.r * z.r) hurtHero(w, h, 4 * w.biteMul, null); for (const q of s.soldiers) if ((q.x - z.x) ** 2 + (q.z - z.z) ** 2 < z.r * z.r) hurtSoldier(w, q, 5 * w.biteMul, w.mobs[0], true); for (const m of w.query(z.x, z.z, z.r, 3)) if (!m.boss) m.e.hp = Math.min(m.e.maxHp, m.e.hp + m.e.maxHp * 0.02); } break;
-      case 'web': for (const h of w.heroes) if ((h.h.x - z.x) ** 2 + (h.h.z - z.z) ** 2 < z.r * z.r) { h.slow = Math.min(h.slow, x.slow); h.slowT = w.time + 0.1; } break;
-      case 'dust': for (const h of w.heroes) if ((h.h.x - z.x) ** 2 + (h.h.z - z.z) ** 2 < z.r * z.r) { h.slow = Math.min(h.slow, x.slow); h.slowT = w.time + 0.1; h.dimT = w.time + 0.1; } for (const t of w.towers) if ((t.t.x - z.x) ** 2 + (t.t.z - z.z) ** 2 < z.r * z.r) t.dust = 0.5; break;
+      case 'spore': if (beat) { x.tick = 0.5; for (const q of s.soldiers) if ((q.x - z.x) ** 2 + (q.z - z.z) ** 2 < z.r * z.r) hurtSoldier(w, q, 5 * w.biteMul, w.mobs[0], true); for (const m of w.query(z.x, z.z, z.r, 3)) if (!m.boss) m.e.hp = Math.min(m.e.maxHp, m.e.hp + m.e.maxHp * 0.02); } break;
+      case 'web': for (const q of w.soldiers) if ((q.s.x - z.x) ** 2 + (q.s.z - z.z) ** 2 < z.r * z.r) q.webT = w.time + 0.1; break;
+      case 'dust': for (const t of w.towers) if ((t.t.x - z.x) ** 2 + (t.t.z - z.z) ** 2 < z.r * z.r) t.dust = 0.5; break;
     }
   }
   if (gone) { w.zones = w.zones.filter((x) => x.z.t < x.z.dur); s.zones = s.zones.filter((z) => z.t < z.dur); }

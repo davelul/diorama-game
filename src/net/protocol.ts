@@ -3,12 +3,12 @@ import { hashStr } from '@/core/rng';
 import type { LevelDef } from '@/levels/types';
 import { TOWER_IDS, type Command, type Difficulty, type GameMode, type LevelId, type MoveInput, type RunSetup, type TowerId } from '@/sim/types';
 import { BitReader, BitWriter, WireError } from './bits';
-import { cleanProfile, type CleanProfile } from './names';
+import { LEVELS, cleanProfile } from './names';
 import { schemaSignature } from './schema';
 import { DICT, canon, readValue, writeValue, type Json } from './value';
 
 /** Bump when behaviour changes without the layouts changing. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 3;
 export const SIGNATURE = hashStr(PROTOCOL + schemaSignature() + DICT.join());
 export const MAX_PLAYERS = 4;
 export const MSG = { CTL: 1, SNAP: 2, INPUT: 3 } as const;
@@ -29,9 +29,7 @@ export function readCtl(d: Uint8Array): Dict | null {
 export const num = (v: unknown, lo: number, hi: number, d: number): number => (typeof v === 'number' && v >= lo && v <= hi ? v : d);
 export const int = (v: unknown, lo: number, hi: number, d: number): number => (Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi ? (v as number) : d);
 export const text = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
-export function profiles(v: unknown): CleanProfile[] { const a = Array.isArray(v) ? v.slice(0, MAX_PLAYERS) : []; return a.length ? a.map(cleanProfile) : [cleanProfile(null)]; }
 
-const LEVELS: LevelId[] = ['cove', 'mill', 'stave', 'aurora', 'garden', 'temple', 'oasis', 'raincity', 'forge', 'aquarium', 'clouds', 'workshop', 'testbed'];
 export const level = (v: unknown): LevelId => (LEVELS.includes(v as LevelId) ? (v as LevelId) : 'cove');
 export const difficulty = (v: unknown): Difficulty => (v === 'calm' || v === 'infestation' ? v : 'proper');
 export const mode = (v: unknown): GameMode => (v === 'endless' || v === 'daily' ? v : 'campaign');
@@ -63,6 +61,7 @@ export function cleanCommand(v: unknown, def: LevelDef): Command | null {
     case 'sell': return plot >= 0 ? { t: 'sell', plot } : null;
     case 'dash': case 'reroll': return { t: c.t };
     case 'q': case 'r': return { t: c.t, ...at() };
+    case 'lamp': return { t: 'lamp' };
     case 'mech': { const index = int(c.index, 0, def.mechs.length - 1, -1); return index >= 0 ? { t: 'mech', index } : null; }
     case 'ready': return typeof c.on === 'boolean' ? { t: 'ready', on: c.on } : null;
     case 'charm': return typeof c.id === 'string' && /^[\w:.-]{1,40}$/.test(c.id) ? { t: 'charm', id: c.id } : null;
@@ -72,35 +71,34 @@ export function cleanCommand(v: unknown, def: LevelDef): Command | null {
 }
 
 // ---------- guest → host, 30 Hz ----------
-export interface InputEntry { seq: number; in: MoveInput[] }
-export interface WireCmd { id: number; seq: number; slot: number /* index into the sender's own slots */; cmd: unknown }
-export interface InputPacket { run: number; ack: number; ms: number; rtt: number; slots: number; entries: InputEntry[] /* newest first */; cmds: WireCmd[] }
+export interface InputEntry { seq: number; in: MoveInput }
+export interface WireCmd { id: number; seq: number; cmd: unknown }
+export interface InputPacket { run: number; ack: number; ms: number; rtt: number; entries: InputEntry[] /* newest first */; cmds: WireCmd[] }
 export const REDUNDANCY = 15;
 const stick = (v: number): number => { const q = Math.round((v < -1 ? -1 : v > 1 ? 1 : v === v ? v : 0) * 127); return q / 127 + 0; };
 /** What the host will see; the predictor must use exactly this. */
 export const quantInput = (i: MoveInput | undefined): MoveInput => (i ? { mx: stick(i.mx), mz: stick(i.mz), pour: !!i.pour, focus: Number.isInteger(i.focus) && i.focus > 0 ? i.focus : 0 } : { mx: 0, mz: 0, pour: false, focus: 0 });
-const same = (a: MoveInput[], b: MoveInput[]): boolean => a.every((x, i) => x.mx === b[i].mx && x.mz === b[i].mz && x.pour === b[i].pour && x.focus === b[i].focus);
+const same = (a: MoveInput, b: MoveInput): boolean => a.mx === b.mx && a.mz === b.mz && a.pour === b.pour && a.focus === b.focus;
 export function writeInput(w: BitWriter, p: InputPacket): Uint8Array<ArrayBuffer> {
-  w.reset(); w.bits(MSG.INPUT, 8); w.bits(p.run, 8); w.uv(p.ack); w.bits(p.ms, 32); w.bits(Math.min(1023, Math.round(p.rtt / 2)), 10); w.bits(p.slots - 1, 2);
+  w.reset(); w.bits(MSG.INPUT, 8); w.bits(p.run, 8); w.uv(p.ack); w.bits(p.ms, 32); w.bits(Math.min(1023, Math.round(p.rtt / 2)), 10);
   const n = Math.min(REDUNDANCY, p.entries.length); w.bits(n, 4); if (n) w.uv(p.entries[0].seq);
   for (let k = 0; k < n; k++) {
     const e = p.entries[k]; if (k) { const s = same(e.in, p.entries[k - 1].in); w.bit(s); if (s) continue; }
-    for (const i of e.in) { w.bits(Math.round(i.mx * 127) + 128, 8); w.bits(Math.round(i.mz * 127) + 128, 8); w.bit(i.pour); w.bit(i.focus > 0); if (i.focus > 0) w.uv(i.focus); }
+    const i = e.in; w.bits(Math.round(i.mx * 127) + 128, 8); w.bits(Math.round(i.mz * 127) + 128, 8); w.bit(i.pour); w.bit(i.focus > 0); if (i.focus > 0) w.uv(i.focus);
   }
-  const c = p.cmds.slice(0, 15); w.bits(c.length, 4); for (const x of c) { w.uv(x.id); w.uv(x.seq); w.bits(x.slot, 2); writeValue(w, canon(x.cmd)); }
+  const c = p.cmds.slice(0, 15); w.bits(c.length, 4); for (const x of c) { w.uv(x.id); w.uv(x.seq); writeValue(w, canon(x.cmd)); }
   return w.finish();
 }
 export function readInput(d: Uint8Array): InputPacket {
   const r = new BitReader(d); if (r.bits(8) !== MSG.INPUT) throw new WireError('type');
-  const run = r.bits(8), ack = r.uv(), ms = r.bits(32), rtt = r.bits(10) * 2, slots = r.bits(2) + 1, n = r.bits(4), top = n ? r.uv() : 0, entries: InputEntry[] = [];
+  const run = r.bits(8), ack = r.uv(), ms = r.bits(32), rtt = r.bits(10) * 2, n = r.bits(4), top = n ? r.uv() : 0, entries: InputEntry[] = [];
   for (let k = 0; k < n; k++) {
     if (top - k < 0) throw new WireError('seq');
     if (k && r.bit()) { entries.push({ seq: top - k, in: entries[k - 1].in }); continue; }
-    const a: MoveInput[] = []; for (let s = 0; s < slots; s++) { const mx = Math.max(-1, (r.bits(8) - 128) / 127) + 0, mz = Math.max(-1, (r.bits(8) - 128) / 127) + 0, pour = r.bit(); a.push({ mx, mz, pour, focus: r.bit() ? r.uv(0x3fffffff) : 0 }); }
-    entries.push({ seq: top - k, in: a });
+    const mx = Math.max(-1, (r.bits(8) - 128) / 127) + 0, mz = Math.max(-1, (r.bits(8) - 128) / 127) + 0, pour = r.bit(); entries.push({ seq: top - k, in: { mx, mz, pour, focus: r.bit() ? r.uv(0x3fffffff) : 0 } });
   }
-  const cn = r.bits(4), cmds: WireCmd[] = []; for (let i = 0; i < cn; i++) cmds.push({ id: r.uv(), seq: r.uv(), slot: r.bits(2), cmd: readValue(r) });
-  return { run, ack, ms, rtt, slots, entries, cmds };
+  const cn = r.bits(4), cmds: WireCmd[] = []; for (let i = 0; i < cn; i++) cmds.push({ id: r.uv(), seq: r.uv(), cmd: readValue(r) });
+  return { run, ack, ms, rtt, entries, cmds };
 }
 
 // ---------- host → guest ----------

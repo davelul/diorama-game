@@ -119,7 +119,7 @@ describe('guest session', { timeout: 60000 }, () => {
     g.host.sim.step = () => {
       s.tick++; s.time += 1 / 30; const ev: SimEvent[] = [];
       for (const e of s.enemies) { e.px = e.x; e.pz = e.z; e.pdir = e.dir; const d = e.speed / 30; e.x += Math.sin(e.dir) * d; e.z += Math.cos(e.dir) * d; e.s += d; e.walk += d; if (rng.chance(0.5)) e.dir += rng.range(-0.05, 0.05); }
-      for (const h of s.heroes) { h.px = h.x; h.pz = h.z; h.x = Math.sin(s.time + h.id) * 9; h.z = Math.cos(s.time * 0.8 + h.id) * 9; h.dir = s.time % 3; h.hp = 90 + (s.tick % 40) / 4; h.rCharge = (s.time / 40) % 1; h.targetId = s.enemies[(s.tick >> 3) % 200].id; h.aim = s.time; }
+      for (const h of s.heroes) { h.px = h.x; h.pz = h.z; h.x = Math.sin(s.time + h.id) * 9; h.z = Math.cos(s.time * 0.8 + h.id) * 9; h.dir = s.time % 3; h.rCharge = (s.time / 40) % 1; h.targetId = s.enemies[(s.tick >> 3) % 200].id; h.aim = s.time; }
       for (const t of s.towers) { t.aim += 0.05; t.targetId = s.enemies[(s.tick >> 3) % 200].id; t.damage += 3; }
       for (const p of s.projectiles) { p.px = p.x; p.py = p.y; p.pz = p.z; p.x += p.vx / 30; p.y += p.vy / 30; p.z += p.vz / 30; p.vy -= 0.3; } if (s.tick % 20 === 0) s.projectiles = s.projectiles.slice(-30);
       for (let k = 0; k < 3; k++) { const e = rng.pick(s.enemies); if (k < 2) { const p = { id: ++id, kind: 'arrow' as const, x: rng.range(-20, 20), y: 2, z: rng.range(-20, 20), px: 0, py: 0, pz: 0, vx: rng.range(-20, 20), vy: 2, vz: rng.range(-20, 20), owner: 0, crit: false }; s.projectiles.push(p); ev.push({ e: 'shot', owner: 0, kind: 'arrow', x: p.x, y: 2, z: p.z, dir: 1 }); } e.hp -= 1; e.hitT = s.time; ev.push({ e: 'hit', id: e.id, x: e.x, y: 1, z: e.z, dmg: 12, crit: false, src: 'arrow' }); }

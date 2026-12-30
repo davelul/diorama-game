@@ -13,7 +13,7 @@ export interface HeroDef {
   bow: { name: L; desc: L }; q: AbilityDef; r: AbilityDef;
   /** total stars needed before the figure may leave the drawer */
   stars: number;
-  hp: number; speed: number; range: number;
+  speed: number; range: number;
   dmg: number; period: number; arrow: ProjectileKind; arrowSpeed: number;
   crit: number; critMul: number;
   /** extra pests a shot passes through */ pierce: number;
@@ -30,16 +30,16 @@ export const ABILITY = {
   arrowRain: { r: 3.4, dur: 2.6, tick: 0.26, mul: 0.62, slow: 0.7, reach: 12 },
   wildHunt: { mul: 11, speed: 15, width: 2.6, stun: 0.9 },
   punchBolt: { mul: 3.2, reach: 20, width: 1.0, knock: 4.5 },
-  holdLine: { guards: 4, dur: 14, shield: 40, armour: 0.35, guardHp: 260, guardDmg: 16 },
+  holdLine: { guards: 4, dur: 14, guardHp: 260, guardDmg: 16 },
   strike: { reach: 7.5, mul: 2.2, fireR: 1.35, fireDur: 4, fireMul: 0.95 },
   bonfire: { r: 7, mul: 9, burnMul: 1.4, fireR: 3.2, fireDur: 5 },
   stitch: { n: 6, r: 11, dur: 5, share: 0.45, slow: 0.5, mul: 1.1 },
-  patchwork: { heal: 60, shield: 45, lampHeal: 6, lampShield: 20, dur: 8, haste: 0.4 },
+  patchwork: { lampHeal: 6, lampShield: 20, dur: 8, haste: 0.4 },
 } as const;
 /** Steady aim: stand still this long for this much more fire rate. */
 export const STEADY = { t: 0.4, rate: 0.35 };
-export const DASH = { dist: 4.4, time: 0.18, cd: 2.4, iframes: 0.32 };
-export const HERO_COMMON = { radius: 0.5, pickup: 3.2, regen: 4, regenDelay: 4, downSolo: 9, downTeam: 22, reviveTime: 2.4, reviveHp: 0.5, reviveReach: 2.4 };
+export const DASH = { dist: 4.4, time: 0.18, cd: 2.4 };
+export const HERO_COMMON = { radius: 0.5, pickup: 3.2 };
 
 const A = ABILITY;
 export const HEROES: Record<HeroId, HeroDef> = {
@@ -49,7 +49,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     bow: { name: l('Longbow', 'Langbue'), desc: l('Quick, far-reaching arrows. One in six lands particularly well.', 'Raske piler med lang rekkevidde. Hver sjette sitter ekstra godt.') },
     q: { name: l('Arrow Rain', 'Pileregn'), cd: 10, desc: fill(l('Arrows fall on one spot for {dur} seconds. Pests below slow down.', 'Det regner piler på ett sted i {dur} sekunder. Skadedyr under sakker farten.'), { dur: A.arrowRain.dur }) },
     r: { name: l('The Wild Hunt', 'Oskoreia'), cd: 70, desc: l('A carved stag gallops the length of the road, from the Lamp and outward. Do not stand in its way. You may, but it is rude.', 'En utskåret hjort galopperer langs hele veien, fra Lampen og utover. Skadedyr bør flytte seg. De rekker det ikke.') },
-    stars: 0, hp: 100, speed: 6.1, range: 11.5, dmg: 13, period: 0.6, arrow: 'arrow', arrowSpeed: 30, crit: 0.16, critMul: 2.2, pierce: 0, bounce: 0, bounceMul: 0, ap: 0, burn: 0, burnT: 0, knock: 0,
+    stars: 0, speed: 6.1, range: 11.5, dmg: 13, period: 0.6, arrow: 'arrow', arrowSpeed: 30, crit: 0.16, critMul: 2.2, pierce: 0, bounce: 0, bounceMul: 0, ap: 0, burn: 0, burnT: 0, knock: 0,
     ratings: { power: 4, reach: 5, crowd: 2, toughness: 3, support: 1 },
   },
   tinn: {
@@ -57,8 +57,8 @@ export const HEROES: Record<HeroId, HeroDef> = {
     desc: l('Slow to load. Goes straight through a queue. Disapproves of queues.', 'Treg å lade. Går tvers gjennom en kø. Har lite til overs for køer.'),
     bow: { name: l('Crossbow', 'Armbrøst'), desc: l('Heavy bolts that pass through up to four pests in a line and care little for armour.', 'Tunge bolter som går gjennom opptil fire skadedyr på rad, og som bryr seg lite om panser.') },
     q: { name: l('Punch Bolt', 'Dundrebolt'), cd: 9, desc: l('One enormous bolt through everything in a line. What survives is moved back a good way.', 'Én diger bolt gjennom alt på rekke. Det som overlever, blir flyttet et godt stykke tilbake.') },
-    r: { name: l('Hold the Line', 'Hold linja'), cd: 75, desc: fill(l('Four tin guards block the road for {dur} seconds, and every hero is harder to dent.', 'Fire tinnvakter sperrer veien i {dur} sekunder, og alle heltene blir vanskeligere å bulke.'), { dur: A.holdLine.dur }) },
-    stars: 4, hp: 145, speed: 5.5, range: 10.5, dmg: 29, period: 1.28, arrow: 'bolt', arrowSpeed: 34, crit: 0.05, critMul: 2, pierce: 3, bounce: 0, bounceMul: 0, ap: 6, burn: 0, burnT: 0, knock: 0.35,
+    r: { name: l('Hold the Line', 'Hold linja'), cd: 75, desc: fill(l('Four tin guards block the road for {dur} seconds, and everything that stands guard is mended.', 'Fire tinnvakter sperrer veien i {dur} sekunder, og alt som står vakt, blir reparert.'), { dur: A.holdLine.dur }) },
+    stars: 4, speed: 5.5, range: 10.5, dmg: 29, period: 1.28, arrow: 'bolt', arrowSpeed: 34, crit: 0.05, critMul: 2, pierce: 3, bounce: 0, bounceMul: 0, ap: 6, burn: 0, burnT: 0, knock: 0.35,
     ratings: { power: 4, reach: 3, crowd: 4, toughness: 5, support: 2 },
   },
   flint: {
@@ -67,7 +67,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     bow: { name: l('Tinder Bow', 'Fyrbue'), desc: l('Arrows that set pests alight. The fire stacks three times.', 'Piler som setter fyr på skadedyr. Ilden kan bygges opp i tre lag.') },
     q: { name: l('Strike', 'Fyr løs'), cd: 7, desc: l('Dash along the ground like a match along its box. The trail keeps burning.', 'Suser langs bakken som en fyrstikk langs esken. Sporet brenner videre.') },
     r: { name: l('Bonfire', 'Bål'), cd: 65, desc: l('Everything around him catches fire at once. He says it was on purpose.', 'Alt rundt ham tar fyr på én gang. Han sier det var meningen.') },
-    stars: 10, hp: 92, speed: 6.5, range: 10, dmg: 9, period: 0.56, arrow: 'firearrow', arrowSpeed: 27, crit: 0.05, critMul: 2, pierce: 0, bounce: 0, bounceMul: 0, ap: 0, burn: 6.1, burnT: 3, knock: 0,
+    stars: 10, speed: 6.5, range: 10, dmg: 9, period: 0.56, arrow: 'firearrow', arrowSpeed: 27, crit: 0.05, critMul: 2, pierce: 0, bounce: 0, bounceMul: 0, ap: 0, burn: 6.1, burnT: 3, knock: 0,
     ratings: { power: 5, reach: 2, crowd: 4, toughness: 2, support: 1 },
   },
   naal: {
@@ -75,8 +75,8 @@ export const HEROES: Record<HeroId, HeroDef> = {
     desc: l('One needle, several pests. Nothing goes to waste in her drawer.', 'Én nål, flere skadedyr. I hennes skuff kastes ingenting.'),
     bow: { name: l('Needle Bow', 'Nålebue'), desc: l('The thread pulls each needle on to two more pests nearby.', 'Tråden drar hver nål videre til to skadedyr til i nærheten.') },
     q: { name: l('Stitch', 'Sy sammen'), cd: 11, desc: fill(l('Sews up to {n} pests together. They slow down, and what hurts one hurts them all.', 'Syr sammen opptil {n} skadedyr. De sakker farten, og det som skader én, skader alle.'), { n: A.stitch.n }) },
-    r: { name: l('Patchwork', 'Lappeteppe'), cd: 70, desc: l('Mends and shields every hero, the Lamp, and whatever else is coming apart.', 'Lapper og skjermer alle helter, Lampen og det meste annet som er i ferd med å gå opp i sømmene.') },
-    stars: 18, hp: 95, speed: 6.1, range: 10, dmg: 10.6, period: 0.56, arrow: 'needle', arrowSpeed: 32, crit: 0.05, critMul: 2, pierce: 0, bounce: 2, bounceMul: 0.7, ap: 0, burn: 0, burnT: 0, knock: 0,
+    r: { name: l('Patchwork', 'Lappeteppe'), cd: 70, desc: fill(l('Mends and shields the Lamp, shakes every tower free, and hurries bows and towers along for {dur} seconds.', 'Lapper og skjermer Lampen, løsner alle tårn og får buer og tårn til å skynde seg i {dur} sekunder.'), { dur: A.patchwork.dur }) },
+    stars: 18, speed: 6.1, range: 10, dmg: 10.6, period: 0.56, arrow: 'needle', arrowSpeed: 32, crit: 0.05, critMul: 2, pierce: 0, bounce: 2, bounceMul: 0.7, ap: 0, burn: 0, burnT: 0, knock: 0,
     ratings: { power: 3, reach: 3, crowd: 4, toughness: 3, support: 5 },
   },
 };

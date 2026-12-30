@@ -2,6 +2,10 @@
 import { clamp } from '@/core/math';
 
 export type P2 = [number, number];
+/** Where the opening of a road's or route's gate is, in arc length. Pests are born at s = 0 and are EF.INSIDE until their body has passed it. */
+export const gateS = (p: { gate?: { s: number } }): number => p.gate?.s ?? 3;
+/** Beyond the opening pests are EF.FRESH for this many units: everybody can see them, nobody shoots yet. */
+export const GATE_GRACE = 4;
 export interface PathSample { x: number; z: number; tx: number; tz: number }
 
 export class Path {
@@ -10,7 +14,7 @@ export class Path {
   private data: Float32Array;
   private n: number;
   readonly step = 0.25;
-  constructor(readonly points: P2[], readonly width: number, readonly id = 0, readonly air = false) {
+  constructor(readonly points: P2[], readonly width: number, readonly id = 0, readonly air = false, /** arc length of the gate's mouth, and its width */ readonly gate = 3, readonly gateW = width) {
     const fine: P2[] = [];
     const p = points;
     const at = (i: number): P2 => p[clamp(i, 0, p.length - 1)];

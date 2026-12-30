@@ -59,16 +59,16 @@ export class Bot {
     // ---- fight
     if (wave && !goal && !pour) {
       if (lead) { const d = Math.hypot(lead.x - h.x, lead.z - h.z), want = h.range * 0.72; if (d > h.range * 0.9) goal = { x: lead.x, z: lead.z }; else if (nearest < want * 0.55 && K.dodge > 0.5) { const l = Math.hypot(h.x - nx, h.z - nz) || 1; goal = { x: h.x + ((h.x - nx) / l) * 4, z: h.z + ((h.z - nz) / l) * 4 }; } }
-      if (nearest > 6 && !chewed) { let bd = 14 * 14, c: { x: number; z: number } | null = null; for (const p of s.pickups) if (p.to < 0 && (p.kind !== 'heart' || h.hp < h.maxHp - 1)) { const d = (p.x - h.x) ** 2 + (p.z - h.z) ** 2; if (d < bd) { bd = d; c = p; } } if (c && (lv > 18 || bd < 25)) goal = { x: c.x, z: c.z }; }
+      if (nearest > 6 && !chewed) { let bd = 14 * 14, c: { x: number; z: number } | null = null; for (const p of s.pickups) if (p.to < 0 && (p.kind !== 'oil' || s.lampHp < s.lampMaxHp)) { const d = (p.x - h.x) ** 2 + (p.z - h.z) ** 2; if (d < bd) { bd = d; c = p; } } if (c && (lv > 18 || bd < 25)) goal = { x: c.x, z: c.z }; }
       if (K.mech) s.mechs.forEach((m, i) => { const d = this.def.mechs[i]; if (d.kind !== 'interact' || m.cd > 0 || m.warnT > 0 || m.activeT > 0) return; const reach = Math.hypot(d.x - h.x, d.z - h.z); let n = 0; for (const e of s.enemies) for (const sh of d.shapes) if (sh === 'all' || ('r' in sh ? (e.x - sh.x) ** 2 + (e.z - sh.z) ** 2 < sh.r ** 2 : e.path === sh.path && e.s > sh.from && e.s < sh.to)) { n += ENEMIES[e.type].cost; break; } if (d.effect.buffRate) n = n8 * 0.5; if (reach < 2 && n > 3) out.push({ t: 'mech', index: i }); else if (reach < 13 && n > 7) goal = d; });
     }
     if (!wave && !goal && !pour) goal = this.post(s);
     if (wave) {
-      if (close >= (K.dodge > 0.5 ? 1 : 3) && h.dashCd <= 0 && r.chance(K.dodge * (h.hp < h.maxHp * 0.6 ? 0.9 : 0.4))) { const l = Math.hypot(h.x - nx, h.z - nz) || 1; this.mind = { x: h.x + ((h.x - nx) / l) * 5, z: h.z + ((h.z - nz) / l) * 5 }; goal = this.mind; this.input = { mx: (h.x - nx) / l, mz: (h.z - nz) / l, pour: false, focus: 0 }; out.push({ t: 'dash' }); }
+      if (close >= (K.dodge > 0.5 ? 1 : 3) && h.dashCd <= 0 && r.chance(K.dodge * 0.1)) { const l = Math.hypot(h.x - nx, h.z - nz) || 1; this.mind = { x: h.x + ((h.x - nx) / l) * 5, z: h.z + ((h.z - nz) / l) * 5 }; goal = this.mind; this.input = { mx: (h.x - nx) / l, mz: (h.z - nz) / l, pour: false, focus: 0 }; out.push({ t: 'dash' }); }
       if (n8 >= (h.hero === 'flint' ? 3 : 4) || (s.bossId && nearest < 9)) { if (h.qCd <= 0 && r.chance(K.cast)) out.push({ t: 'q' }); }
-      if (h.rCharge >= 1 && r.chance(K.cast * 0.6)) { const crowd = n8 >= 7 || s.bossId > 0 || lv < 14 || (h.hero === 'naal' && (h.hp < h.maxHp * 0.5 || s.lampHp < s.lampMaxHp * 0.7)); if (crowd) out.push({ t: 'r' }); }
+      if (h.rCharge >= 1 && r.chance(K.cast * 0.6)) { const crowd = n8 >= 7 || s.bossId > 0 || lv < 14 || (h.hero === 'naal' && s.lampHp < s.lampMaxHp * 0.7); if (crowd) out.push({ t: 'r' }); }
     }
-    if (!wave && !s.draft && K.early && s.buildT > 1 && s.towers.length > 0 && s.gold < 60 && s.lampHp > s.lampMaxHp * 0.6 && h.hp > h.maxHp * 0.7) out.push({ t: 'ready', on: true }); else if (!wave && s.buildT < 0) out.push({ t: 'ready', on: true });
+    if (!wave && !s.draft && K.early && s.buildT > 1 && s.towers.length > 0 && s.gold < 60 && s.lampHp > s.lampMaxHp * 0.6) out.push({ t: 'ready', on: true }); else if (!wave && s.buildT < 0) out.push({ t: 'ready', on: true });
     this.mind = goal; this.input.pour = pour; this.steer(s); return out;
   }
   /** Wedged somewhere? Step aside for a moment. */
@@ -89,6 +89,6 @@ export class Bot {
     void towerStats; return best;
   }
   private draft(s: GameState, out: Command[]): void {
-    const d = s.draft!; if (d.picked[this.slot] !== null || !d.options[this.slot]?.length) return; if (d.t > 27 && this.skill.react > 0) return; let b = '', bv = -1; for (const id of d.options[this.slot]) { const c = CHARMS[id]; if (!c) continue; let v = 1 + c.rarity * 0.8 + (c.tags.includes('bow') ? 0.8 : 0) + this.r.range(0, 0.6); if (this.skill.build < 0.8) v = this.r.next(); if (v > bv) { bv = v; b = id; } } if (b) out.push({ t: 'charm', id: b });
+    const d = s.draft!; if (d.picked[this.slot] !== null || !d.options[this.slot]?.length) return; if (d.t < 0 && this.skill.react > 0 && s.tick % 60) return; let b = '', bv = -1; for (const id of d.options[this.slot]) { const c = CHARMS[id]; if (!c) continue; let v = 1 + c.rarity * 0.8 + (c.tags.includes('bow') ? 0.8 : 0) + this.r.range(0, 0.6); if (this.skill.build < 0.8) v = this.r.next(); if (v > bv) { bv = v; b = id; } } if (b) out.push({ t: 'charm', id: b });
   }
 }

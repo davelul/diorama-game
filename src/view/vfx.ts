@@ -115,11 +115,9 @@ export class Vfx implements ViewSystem {
     for (const h of ctx.state.heroes) {
       if (h.state === 'gone') continue; const x = h.px + (h.x - h.px) * a, z = h.pz + (h.z - h.pz) * a, y = c.y(x, z);
       if (h.dashT > 0 || h.flags & HF.DASHING) { c.trail(9000 + h.id, x, y + 0.75, z, 0.42, col(R.PLAYER[h.color % 4]), 0.34, RB.STREAK, 0, 0.6); c.trail(9010 + h.id, x, y + 1.25, z, 0.13, col('#fff3dd'), 0.28, RB.STREAK, 0, 0.7); if (Math.random() < 40 * dt) c.puff(R.P.dust, 1, x, y + 0.1, z, 0.8, 0.5, 0.15, 0.7, c.dust, null, 0, 0.7); }
-      if (h.state === 'down' && Math.random() < 1.6 * dt) c.puff(R.P.wisp, 1, x, y + 0.6, z, 0.05, 0.6, 0.05, 1.2);
       if (h.moving > 0.3 && dt > 0 && ctx.def.waterY !== null && c.ground.isWater(x, z)) c.wade(x, z, (h.x - h.px) * 30, (h.z - h.pz) * 30, 0.55);
       if (h.moving > 0.5 && h.state === 'alive' && !(h.flags & HF.DASHING) && Math.random() < 3.2 * dt * c.sprites.k) { if (ctx.def.waterY !== null && c.ground.y(x, z) < ctx.def.waterY - 0.02) R.splash(c, x, ctx.def.waterY, z, 0.55); else c.puff(R.P.dust, 1, x, y + 0.05, z, 0.35, 0.25, 0.1, 0.42, c.dust, null, 0, 0.6); }
       if (h.flags & HF.HASTE && Math.random() < 5 * dt) c.puff(R.P.foil, 1, x, y + 0.5, z, 0.3, 0.9, 0.35, 0.8);
-      if (h.shield > 0 && Math.random() < 1.4 * dt) c.puff(R.P.glint, 1, x, y + 0.9, z, 0.1, 0.2, 0.5, 0.55, col('#ffe9c8'));
     }
     for (const s of ctx.state.soldiers) if (s.kind === 'stag') { // the Wild Hunt: a wake of cold gold light and torn leaves
       const x = s.px + (s.x - s.px) * a, z = s.pz + (s.z - s.pz) * a, y = c.y(x, z), sx = Math.sin(s.dir), sz = Math.cos(s.dir), g = col('#dff5a8'), g2 = col('#8fd06a'), k = 8000 + s.id * 4;
@@ -133,7 +131,6 @@ export class Vfx implements ViewSystem {
   private ambient(ctx: ViewCtx, c: Core, dt: number): void {
     const s = ctx.state, l = ctx.def.lamp, hp = s.lampHp / Math.max(1, s.lampMaxHp);
     if (s.lampShield > 0) this.quilt(c, l.x, l.y - 0.2, l.z, 1.35, 7, Math.min(1, s.lampShield / 12) * 0.55 + 0.45, 0.5);
-    for (const h of s.heroes) if (h.shield > 0 && h.state === 'alive') { const x = h.px + (h.x - h.px) * ctx.alpha, z = h.pz + (h.z - h.pz) * ctx.alpha; this.quilt(c, x, c.y(x, z) + 0.85, z, 0.72, 3, 1, 0.3); }
     if (hp < 0.4 && hp > 0) { const q = (0.4 - hp) * 2.5; if (Math.random() < (1 + 3 * q) * dt) c.puff(R.P.wisp, 1, l.x, l.y + 0.35, l.z, 0.1, 0.9, 0.12, 1.3 + q, col('#8a8078'), col('#2b2725')); if (Math.random() < 0.9 * q * dt) { c.puff(R.P.spark, 6, l.x, l.y + 0.1, l.z, 2, 2.4, 0.1); c.flash(l.x, l.y + 0.3, l.z, '#ffb060', 5, 6, 0.12, 0.6); } }
     if (s.dim > 0.05) { const b = ctx.def.bounds, R2 = b.type === 'rect' ? b.hx : b.r, n = c.sprites.count(26 * s.dim * dt); for (let i = 0; i < n; i++) { const x = rnd(-1, 1) * R2, z = rnd(-1, 1) * (b.type === 'rect' ? b.hz : b.r); if (c.ground.edge(x, z) > 0) c.sprites.emit(R.P.scale, x, c.y(x, z) + rnd(3, 6), z, 0, -0.4, 0, 1.3, col('#caa860'), col('#4a3644'), 0, 1.7); } }
   }
@@ -191,8 +188,7 @@ export class Vfx implements ViewSystem {
       case 'tell': if (e.len > 0) this.lane(e.x, e.z, e.dir, e.len, e.r, e.dur); else c.decals.add(D.WARN, e.x, e.z, e.r, col(R.ENAMEL), e.dur, { alpha: 0.95 }); break;
       case 'steal': { const y = c.y(e.x, e.z); c.toss(R.T.coin, Math.min(8, 2 + e.value / 6), e.x, y + 0.8, e.z, 1.6, 5, col(R.BRASS)); c.texts.add(`−${Math.round(e.value)}`, e.x, y + 2.6, e.z, col('#ff8f76'), 0.9, 1.3, 0.95, 3); break; }
       case 'heal':
-        if (e.what === 'hero') { const h = S.heroes[e.id]; if (h && e.value >= 4) { const y = c.y(h.x, h.z); R.mend(c, h.x, y, h.z, false); c.texts.add(`+${Math.round(e.value)}`, h.x, y + 2.1, h.z, col('#ff9d86'), 0.75, 1.1, 0.9, 2); } }
-        else if (e.what === 'lamp') { c.puff(R.P.firefly, 10, l.x, l.y - 0.4, l.z, 0.8, 1.4, 0.7, 1.2); c.wheel(R.P.foil, 8, l.x, l.z, 0.9, 1, 0.3, 2.4, 1.2); }
+        if (e.what === 'lamp') { c.puff(R.P.firefly, 10, l.x, l.y - 0.4, l.z, 0.8, 1.4, 0.7, 1.2); c.wheel(R.P.foil, 8, l.x, l.z, 0.9, 1, 0.3, 2.4, 1.2); }
         else if (!few) c.puff(R.P.firefly, 3, e.x, c.y(e.x, e.z) + 0.5, e.z, 0.4, 0.8, 0.4, 0.8, col('#c8f090'), col('#6fae4a')); break;
       case 'charmfx': R.charmFx(c, e.id, e.x, e.z, e.r); if (e.id === 'lastmatch') this.quake(0.5, e.x, e.z); break;
       case 'phase':
@@ -203,9 +199,6 @@ export class Vfx implements ViewSystem {
       case 'r':
         R.heroR(c, e.hero, e.x, e.z, e.dir, 7); this.quake(e.hero === 'flint' ? 0.6 : 0.25, e.x, e.z); if (e.hero === 'tinn') this.banners.push({ x: e.x, z: e.z, t: 0, dir: e.dir });
         if (e.hero === 'naal') { for (const h of S.heroes) if (h.state === 'alive') c.later(0.35, () => R.mend(c, h.x, c.y(h.x, h.z), h.z, true)); c.later(0.5, () => { for (let i = 0; i < 6; i++) R.mend(c, l.x + Math.cos(i) * 1.2, l.y - 1, l.z + Math.sin(i) * 1.2, false); }); } break;
-      case 'herohit': { const h = S.heroes[e.by]; R.heroHit(c, h?.hero, e.x, e.z, e.dmg); if (ctx.localSlots.includes(e.by)) { this.addShake(Math.min(0.35, 0.08 + e.dmg * 0.012)); c.texts.add(`−${Math.max(1, Math.round(e.dmg))}`, e.x, c.y(e.x, e.z) + 2, e.z, col('#ff7a62'), 0.75, 1, 0.95, 3); } break; }
-      case 'herodown': R.heroDown(c, e.x, e.z); if (ctx.localSlots.includes(e.by)) this.addShake(0.4); break;
-      case 'herorevive': R.heroRevive(c, e.x, e.z); break;
       case 'mechwarn': if (!this.warned.has(e.index)) { this.warned.set(e.index, 1); this.telegraph(ctx, e.index, e.dur); } break;
       case 'mech': this.mech(e.index, ctx, c); break;
       case 'charm': { const h = S.heroes[e.by]; if (h) R.charm(c, h.x, h.z, 1); break; }
@@ -233,7 +226,7 @@ export class Vfx implements ViewSystem {
   }
   private picked(e: Extract<SimEvent, { e: 'pickup' }>, ctx: ViewCtx, c: Core): void {
     const h = ctx.state.heroes[e.by], x = h ? h.x : e.x, z = h ? h.z : e.z, y = c.y(x, z); if (this.pickups++ < 6) R.pickup(c, e.kind, x, y + 1, z);
-    if (e.kind === 'heart') { c.texts.add(`+${Math.round(e.value)}`, x, y + 2.1, z, col('#ff9d86'), 0.75, 1.1, 0.9, 2); return; }
+    if (e.kind === 'oil') { c.texts.add(`+${Math.round(e.value)}`, x, y + 2.1, z, col('#ffd061'), 0.75, 1.1, 0.9, 2); return; }
     if ((e.kind !== 'coin' && e.kind !== 'bigcoin') || !ctx.localSlots.includes(e.by)) return;
     const live = this.goldT > 0, t = this.goldText; this.gold = live ? this.gold + e.value : e.value; this.goldT = 0.7; // one running total per pocketful
     if (live && t && t.t < t.life * 0.7) { t.s = `+${Math.round(this.gold)}`; t.t = 0.12; t.pop = 0; t.x = x + 0.2; t.z = z; } else this.goldText = c.texts.add(`+${Math.round(this.gold)}`, x + 0.2, y + 2.1, z, col('#ffd061'), 0.62, 1, 0.9, 2);

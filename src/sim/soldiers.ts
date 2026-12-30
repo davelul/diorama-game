@@ -6,7 +6,7 @@ import type { Soldier } from './types';
 
 export function addSoldier(w: World, kind: SoldierKind, x: number, z: number, hx: number, hz: number, hp: number, o: Partial<SoldierX> & { owner: number; ttl?: number }): SoldierX {
   const dir = Math.atan2(hx - x, hz - z); const s: Soldier = { id: w.nextId++, kind, owner: o.owner, x, z, px: x, pz: z, dir, pdir: dir, hp, maxHp: hp, shotT: -9, moving: 0, ttl: o.ttl ?? 9999 };
-  const { owner: _o, ttl: _t, ...rest } = o; const sx: SoldierX = { s, hx, hz, target: null, dmg: 0, cd: 0, period: 0.9, cleave: 0, ap: 0, src: null, by: -1, idle: 0, slot: 0, run: null, ...rest }; w.soldiers.push(sx); w.state.soldiers.push(s); return sx;
+  const { owner: _o, ttl: _t, ...rest } = o; const sx: SoldierX = { s, hx, hz, target: null, dmg: 0, cd: 0, period: 0.9, cleave: 0, ap: 0, src: null, by: -1, idle: 0, slot: 0, webT: -1, run: null, ...rest }; w.soldiers.push(sx); w.state.soldiers.push(s); return sx;
 }
 export function hurtSoldier(w: World, s: Soldier, dmg: number, by: Mob, quiet = false): void {
   if (s.hp <= 0 || s.kind === 'stag') return; s.hp -= dmg; const x = w.soldiers.find((q) => q.s === s); if (x) { x.idle = 0; if (!x.target && !quiet) x.target = by; } if (s.hp <= 0) { s.hp = 0; if (x) x.target = null; }
@@ -18,7 +18,7 @@ export function updateSoldiers(w: World): void {
   const t = w.time;
   for (const x of w.soldiers) {
     const s = x.s; s.px = s.x; s.pz = s.z; s.pdir = s.dir; if (s.hp <= 0) continue; s.ttl -= TICK; if (s.ttl <= 0) { s.hp = 0; continue; }
-    if (x.run) { charge(w, x); continue; }
+    if (x.run) { charge(w, x); continue; } if (x.webT > t) { s.moving = 0; continue; }
     x.idle += TICK; if (x.idle > 3 && s.hp < s.maxHp) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * 0.06 * TICK); if (x.cd > 0) x.cd -= TICK * (x.src && 'rate' in x.src ? x.src.rate : 1);
     let m = x.target; if (m && (!fightable(m, w) || (m.e.x - x.hx) ** 2 + (m.e.z - x.hz) ** 2 > 5.2 * 5.2 || (m.held && m.held !== s && m.held.hp > 0 && w.state.tick % 10 === 0))) m = x.target = null;
     if (!m && s.kind !== 'drummer' && (w.state.tick + s.id) % 4 === 0) {
