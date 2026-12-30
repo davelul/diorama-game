@@ -6,11 +6,11 @@ import { realClock, type Clock } from './clock';
 import { NetError, netAdvice, type LobbyError } from './errors';
 import { cleanProfile, type CleanProfile } from './names';
 import { readCheckpoint } from './revive';
-import { together, type NetLaunch, type RoomHooks, type RoomPlayer } from './room';
+import { together, type NetLaunch, type NightLaunch, type RoomHooks, type RoomPlayer } from './room';
 import { GuestRoom, legacy } from './room-guest';
-import { HostRoom, type Going, type Legacy } from './room-host';
+import { HostRoom, type Going, type GoingNight, type Legacy } from './room-host';
 import { isCode, type Transport } from './transport';
-import type { NetSession } from './view';
+import type { NetSession, SwarmNetSession } from './view';
 
 export interface NetLobbyState extends LobbyState { players: RoomPlayer[]; /** guest: the connection broke and we are trying to get back in */ reconnecting?: boolean; /** host: false while the broker is unreachable, so nobody new can find the room */ reachable?: boolean }
 const EMPTY: NetLobbyState = { code: '', isHost: false, selfId: '', status: 'idle', players: [], levelId: 'cove', difficulty: 'proper', mode: 'campaign', game: 'guard', night: FIRST_NIGHT };
@@ -41,6 +41,8 @@ export class NetLobby implements LobbyApi {
   state: NetLobbyState = EMPTY;
   /** App side: called on every machine when a run starts (and when joining or rejoining one that is under way). */
   onLaunch: (l: NetLaunch) => void = () => {};
+  /** App side: the same when the game in the room is Night Swarm. */
+  onNight: (l: NightLaunch) => void = () => {};
   /** App side, guests: the host has gone back to the lobby. The session's phase is 'ended' without an error. */
   onRunOver: () => void = () => {};
   /** App side: the host had to go and `to` keeps the room now (null: we do). A launch follows. */
@@ -49,6 +51,8 @@ export class NetLobby implements LobbyApi {
   onOutdated: () => void = () => {};
   /** App side, host: seed, mutators and unlocked towers for the next run. Level, mode and difficulty come from setLevel. */
   runExtras: () => Partial<Pick<RunSetup, 'seed' | 'mutators' | 'unlockedTowers'>> = () => ({});
+  /** App side, host: what the choice in the room does not cover. The figure and the kit come from the profile. */
+  nightExtras: () => { seed?: number } = () => ({});
   private subs = new Set<() => void>(); private host: HostRoom | null = null; private guest: GuestRoom | null = null; private me: CleanProfile = cleanProfile(null); private readonly key: string; private turn = 0; private starting = false; private advice: LobbyState['advice']; private awake: (() => void) | null = null; private legacy: Legacy | null = null; private kept = { at: 0, key: '' };
   constructor(private readonly transport: Transport, private readonly o: { clock?: Clock; key?: string; release?: Release } = {}) {
     this.key = o.key ?? tabKey(); if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -96,6 +100,8 @@ saved: (l) => { if (turn === this.turn) { this.legacy = l; this.kept.at = 0; thi
   async openRun(profile: LobbyProfile, going: () => Going): Promise<NetSession> {
     const g = going(); await this.openRoom(profile, () => {}, { levelId: g.setup.levelId, difficulty: g.setup.difficulty, mode: g.setup.mode }); return this.host!.adopt(going());
   }
+  /** The same for a night that is going on: swap the session for the one returned. */
+  async openNight(_profile: LobbyProfile, _going: () => GoingNight): Promise<SwarmNetSession> { throw new NetError('unsupported', 'not yet'); }
   async join(code: string, profile: LobbyProfile): Promise<void> {
     const mine = this.real ? hosted() : null; if (mine && mine.code === code) return this.reopen(mine, profile);
     const known = this.real && lastRoom() === code, linked = this.real && new URLSearchParams(location.search).get('join')?.toUpperCase() === code; this.leave(); const turn = ++this.turn; this.me = cleanProfile(profile); this.set({ ...EMPTY, code, status: 'connecting' }); if (!isCode(code)) throw this.failed(turn, new NetError('not-found'));

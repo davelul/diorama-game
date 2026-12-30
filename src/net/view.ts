@@ -1,5 +1,6 @@
 /** What the app and the HUD can see of an online run. */
 import type { Session } from '@/game/session';
+import type { SwarmSession } from '@/swarm/types';
 import type { LobbyError } from './errors';
 
 export type PlayerLink = 'ok' | 'lagging' | 'loading' | 'away' /* connection lost, place kept */;
@@ -19,6 +20,8 @@ export interface NetView {
   on(cb: (n?: NetNotice) => void): () => void;
 }
 export interface NetSession extends Session { readonly online: true; readonly net: NetView }
+/** Night Swarm in company: the face of a lonely night, plus the connection. */
+export interface SwarmNetSession extends SwarmSession { readonly net: NetView }
 
 export class NetStatus implements NetView {
   phase: NetPhase = 'waiting'; error?: LobbyError; hostPaused = false; rtt = 0; players: NetPlayer[] = [];

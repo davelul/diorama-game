@@ -3,6 +3,9 @@ import { RELEASE, type Release } from '@/game/release';
 import type { LevelDef } from '@/levels/types';
 import type { Sim } from '@/sim/sim';
 import type { Difficulty, GameMode, LevelId, PlayerSetup, RunSetup } from '@/sim/types';
+import type { SwarmSim } from '@/swarm/sim';
+import type { StageDef } from '@/swarm/stages/types';
+import type { SwarmSetup } from '@/swarm/types';
 import { every, patient, type Clock } from './clock';
 import { NetError, netAdvice, type LobbyError } from './errors';
 import { NetHostSession } from './host';
@@ -22,6 +25,8 @@ const LOBBY_SILENCE = 45000, RUN_SILENCE = 10000, LOADING_SILENCE = 150000, LOAD
 
 /** A run that is going on already, to be opened to friends. */
 export interface Going { setup: RunSetup; def: LevelDef; slot: number; sim: Sim; alpha: number; paused: boolean }
+/** The same for a night: `setup` and `sim` as LocalSwarmSession has them. */
+export interface GoingNight { setup: SwarmSetup; stage: StageDef; slot: number; sim: SwarmSim; alpha: number; paused: boolean }
 /** What a room needs to rise again under the same code: on the host's own machine after a reload, or on a friend's when the host has to go. */
 export interface Legacy { code: string; /** number of the run that broke off */ run: number; check: Checkpoint; members: { id: string; key: string; slot: number; player: CleanProfile; color: number }[] }
 

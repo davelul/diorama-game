@@ -5,7 +5,9 @@ import { TOWER_IDS, type Difficulty, type GameMode, type LevelId, type RunSetup,
 import type { LobbyPlayer } from '@/ui/lobby-api';
 import type { CleanProfile } from './names';
 import type { Dict } from './protocol';
-import type { NetNotice, NetPlayer, NetSession, PlayerLink } from './view';
+import type { StageDef } from '@/swarm/stages/types';
+import type { SwarmSetup } from '@/swarm/types';
+import type { NetNotice, NetPlayer, NetSession, PlayerLink, SwarmNetSession } from './view';
 import { difficulty, int, level, mode, num, text } from './protocol';
 import { cleanProfile } from './names';
 import type { Legacy } from './room-host';
@@ -17,12 +19,12 @@ export interface RoomInfo { code: string; players: RoomPlayer[]; levelId: LevelI
 export const together = (ps: readonly { towers: readonly TowerId[] }[], base: readonly TowerId[] = []): TowerId[] => TOWER_IDS.filter((t) => base.includes(t) || ps.some((p) => p.towers.includes(t)));
 
 /** Handed to the app on every machine when a run starts. */
-export interface NetLaunch {
-  readonly setup: RunSetup; /** our hero */ readonly slot: number; readonly isHost: boolean;
+export interface Launch<Setup, Def, S> {
+  readonly setup: Setup; /** our hero */ readonly slot: number; readonly isHost: boolean;
   /** joined while the run was already going: skip the "everyone is loading" screen */
   readonly late: boolean;
-  /** Call once, after `loadDef(setup.levelId)`. Rejecting versions happens here: throws NetError('version'). */
-  createSession(def: LevelDef): NetSession;
+  /** Call once, after the diorama's plan is loaded (`loadDef(setup.levelId)`, `loadStage(setup.stage)`). Rejecting versions happens here: throws NetError('version'). */
+  createSession(def: Def): S;
   /** own loading progress 0..1, shown to the others */
   progress(p: number): void;
   /** Call when the diorama is ready to be shown. Resolves on all machines together when everyone is; rejects with NetError if the room closes first. */
@@ -30,6 +32,9 @@ export interface NetLaunch {
   /** everyone in the room with their loading progress; changes are announced through LobbyApi.onChange */
   readonly players: readonly RoomPlayer[];
 }
+export type NetLaunch = Launch<RunSetup, LevelDef, NetSession>;
+/** The same for Night Swarm, see `NetLobby.onNight`. */
+export type NightLaunch = Launch<SwarmSetup, StageDef, SwarmNetSession>;
 export interface RoomHooks {
   changed(): void;
   launch(l: NetLaunch): void;
