@@ -27,18 +27,18 @@ No card is dealt that does nothing for this figure, with these towers, now (`cha
 
 | Charm | Kind | Max | What it does | Strength | Verdict | Why |
 |---|---|---|---|---|---|---|
-| **Waxed String** · Vokset streng | plain | 4 | Shoots 34 % faster. | +4 % | change | On paper as good as Brass Tips, measured at a third of it: steady aim already adds to the same sum, and abilities do not care. From 13 to 34 %. |
-| **Brass Tips** · Messingspisser | plain | 4 | 16 % more bow damage. | +4 % | keep | The yardstick for common cards. Better against armour, worse when it wastes itself on silverfish. |
-| **Long Grain** · Lange årer | plain | 2 | 15 % longer reach, and 10 % more bow damage. | +4 % | change | Reach alone was worth next to nothing once fights moved to the middle of the map. It now carries some damage too. |
+| **Waxed String** · Vokset streng | plain | 4 | Attack 34 % faster. | +4 % | change | On paper as good as Brass Tips, measured at a third of it: steady aim already adds to the same sum, and abilities do not care. From 13 to 34 %. |
+| **Brass Tips** · Messingspisser | plain | 4 | Your weapon does 16 % more damage. | +4 % | keep | The yardstick for common cards. Better against armour, worse when it wastes itself on silverfish. |
+| **Long Grain** · Lange årer | plain | 2 | 15 % longer reach, and 10 % more damage with your weapon. | +4 % | change | Reach alone was worth next to nothing once fights moved to the middle of the map. It now carries some damage too. |
 | **Sharp Eye** · Skarpt øye | plain | 3 | 24 % better odds of a telling hit, which counts double. | +3 % | change | 10 % better odds hardly showed; now 24 %. Best for Linnea and Nål, and the way into Snow Bead for everybody. |
 | **Felt Soles** · Filtsåler | plain | 2 | Walk 12 % faster and dash again 20 % sooner. Quietly. | being there | change | Swallowed Springheel: walking and dashing are one wish. Now that nobody is hurt, its worth is being where it matters: coins, jammed towers, thieves. |
 | **Deep Pockets** · Dype lommer | money | 2 | Coins come from 45 % further away, and those you pick up are worth 10 % more. | 190 coins | change | Reach for coins alone was a dead pick for anyone who walks. The coins are worth more as well now. |
-| **Whetstone** · Bryne | plain | 2 | Shots ignore 5 points of armour and do 8 % more damage. | +4 % | change | Did nothing against half the pests. Some damage was added, the armour part went from 4 to 5. |
+| **Whetstone** · Bryne | plain | 2 | Your weapon ignores 5 points of armour and does 8 % more damage. | +4 % | change | Did nothing against half the pests. Some damage was added, the armour part went from 4 to 5. |
 | **Quick Fingers** · Kvikke fingre | plain | 2 | The first ability is ready 22 % sooner. | +4 % | change | 15 % became 22 %, and it stops at two. |
-| **Cold Thread** · Kald tråd | style | 2 | Shots slow pests by 24 % for 1.6 seconds. | +4 % | change | Slower and longer, so that it is felt. Two at most. |
-| **Sulphur Tips** · Svovelspisser | style | 2 | Shots leave a burn of 1.8 damage per second. It stacks three times. | +4 % | change | Fire for figures who have none, and the key to Short Fuse. A little weaker, because Nål's needle spreads it so well. |
+| **Cold Thread** · Kald tråd | style | 2 | Your hits slow pests by 24 % for 1.6 seconds. | +4 % | change | Slower and longer, so that it is felt. Two at most. |
+| **Sulphur Tips** · Svovelspisser | style | 2 | Your hits leave a burn of 1.8 damage per second. It stacks three times. | +4 % | change | Fire for figures who have none, and the key to Short Fuse. A little weaker, because Nål's needle spreads it so well. |
 | **Pocket Watch** · Lommeur | plain | 2 | The great ability charges 45 % faster. | ≈ 3 more greats an evening | change | Replaces Encore as well: the great ability more often is one card, not two. |
-| **Nightcap** · Nattlue | plain | 2 | 26 % more bow damage from dusk until dawn. | +4 % | change | Useless before noon; 20 % became 26 %, because dusk comes in wave 7. |
+| **Nightcap** · Nattlue | plain | 2 | 26 % more damage with your weapon from dusk until dawn. | +4 % | change | Useless before noon; 20 % became 26 %, because dusk comes in wave 7. |
 | **Thrift** · Nøysomhet | money | 2 | Towers and the Lamp cost the whole team 6 % less. | ≈ 140 coins saved | change | Covers the Lamp too. Better the earlier it comes. |
 | **Sewing Kit** · Syskrin | towers | 2 | Barricades and soldiers have 35 % more health. Barricades mend by 2 % a second. | +5 % | new | Replaces Hardwood. Only offered when there is something that stands guard. |
 | **Oil Can** · Oljekanne | Lamp | 1 | Lamp oil turns up twice as often, also when nothing needs mending. Each drop charges the great ability by 6 %. | ≈ 15 Lamp health, one more great | new | Oil for the Lamp, and for the great ability. Useful with a whole Lamp as well. |
@@ -47,20 +47,20 @@ No card is dealt that does nothing for this figure, with these towers, now (`cha
 
 | Charm | Kind | Max | What it does | Strength | Verdict | Why |
 |---|---|---|---|---|---|---|
-| **Split Quill** · Delt fjær | style | 2 | One more arrow per shot, at another pest, for 42 % damage. | +7 % | change | 45 % became 42 %: it was the card everybody took. |
-| **Waltz Time** · Valsetakt | style | 2 | x | @waltz | new | Saga's own: the third stroke is what she is remembered for. |
-| **Full Turn** · Hel omdreining | style | 1 | x | @fullturn | new | Saga's own: for those who jump into the middle of it. |
-| **Indelible** · Vannfast | style | 2 | x | @indelible | new | Rune's own: one death leads to the next, in ink. |
+| **Split Quill** · Delt fjær | style | 2 | Every attack sends one more shot at another pest, for 42 % damage. | +7 % | change | 45 % became 42 %: it was the card everybody took. |
+| **Waltz Time** · Valsetakt | style | 2 | Every third stroke hits 45 % harder and stuns 45 % longer. One, two, three. | @waltz | new | Saga's own: the third stroke is what she is remembered for. |
+| **Full Turn** · Hel omdreining | style | 1 | Every third stroke goes all the way round. | @fullturn | new | Saga's own: for those who jump into the middle of it. |
+| **Indelible** · Vannfast | style | 2 | When an inked pest falls, the ink splashes 60 % harder and 25 % further. | @indelible | new | Rune's own: one death leads to the next, in ink. |
 | **Ricochet Button** · Sprettknapp | style | 2 | Shots bounce on to one more pest for 75 % damage. | +4 % | change | From 50 to 75 %. Weak against a lone boss, strong in a queue: that is what a style should be. No longer offered to Tinn, whose bolts go through anyway. |
 | **Lavender Sachet** · Lavendelpose | style | 1 | Dashing leaves lavender smoke behind for 4 seconds. It goes through armour. | +7 % | change | The dash is no longer an escape, so it became a weapon: a bigger, longer cloud across the road. |
 | **Steady Hand** · Stø hånd | style | 2 | While you stand still, shots pass through one more pest and hit 28 % harder. | +5 % | change | The standing style, from 20 to 28 %. Rules out Restless. |
-| **Restless** · Rastløs | style | 1 | Shoot 70 % faster while walking. Standing still no longer helps. | +6 % | change | 45 % became 70 %: it has to beat the 35 % everyone gets for standing still, and it rules out the standing cards instead of quietly fighting them. |
+| **Restless** · Rastløs | style | 1 | Attack 70 % faster while walking. Standing still no longer helps. | +6 % | change | 45 % became 70 %: it has to beat the 35 % everyone gets for standing still, and it rules out the standing cards instead of quietly fighting them. |
 | **First Impression** · Førsteinntrykk | style | 2 | Your first hit on each pest does three times the damage. | +4 % | change | Used to ask for an unhurt pest, and the towers nearly always got there first: worth nothing. Now it is your own first hit, three times as hard. Made for Tinn; good for anyone who keeps changing targets. |
-| **Second Wind** · Ny giv | style | 1 | After a dash, shoot 90 % faster for 3 seconds. Every pest you fell meanwhile starts them over. | +7 % | change | Now that a dash is no escape, it should be a decision: 90 % for three seconds, and every pest felled in time starts them over. Dash in where something is about to fall. |
+| **Second Wind** · Ny giv | style | 1 | After a dash, attack 90 % faster for 3 seconds. Every pest you fell meanwhile starts them over. | +7 % | change | Now that a dash is no escape, it should be a decision: 90 % for three seconds, and every pest felled in time starts them over. Dash in where something is about to fall. |
 | **Woollen Socks** · Ullsokker | style | 2 | Walking charges you up. Every 9 steps, your next hit throws lightning at 4 pests. | +5 % | keep | The walking style. Its sparks count as lightning for Volatile Perfume. |
-| **Pinning Needle** · Preparernål | style | 1 | Your shots pin pests below a third of their health at once, and each one pinned pays a coin more. Those within 2.5 steps stop to look for 0.9 seconds. Fine specimens below a sixth, bosses never. | +5 % | change | 16 % was worth 1 %. A third, a coin for every one, and those beside it stop to look: a finisher that also buys time. |
-| **Collector** · Samler | money | 2 | 1 % more bow damage for every 8 coins the team has not spent, up to 30 %. | +4 % | change | A reason to have money. The cap went down from 40 to 30 % so that hoarding is not the best plan. |
-| **Hot Pennies** · Glohete skillinger | money | 2 | Every coin you pick up flings sparks at the 3 nearest pests, each for 180 % of your bow damage. | +4 % | change | One small spark became three real ones. Fetching coins under fire pays twice. |
+| **Pinning Needle** · Preparernål | style | 1 | Your hits pin pests below a third of their health at once, and each one pinned pays a coin more. Those within 2.5 steps stop to look for 0.9 seconds. Fine specimens below a sixth, bosses never. | +5 % | change | 16 % was worth 1 %. A third, a coin for every one, and those beside it stop to look: a finisher that also buys time. |
+| **Collector** · Samler | money | 2 | 1 % more damage with your weapon for every 8 coins the team has not spent, up to 30 %. | +4 % | change | A reason to have money. The cap went down from 40 to 30 % so that hoarding is not the best plan. |
+| **Hot Pennies** · Glohete skillinger | money | 2 | Every coin you pick up flings sparks at the 3 nearest pests, each for 180 % of your weapon damage. | +4 % | change | One small spark became three real ones. Fetching coins under fire pays twice. |
 | **An Advance** · Forskudd | money | 1 | 160 coins now. Every pest pays 12 % less for the rest of the evening. | 160 now, 140 less later | new | Money now for less money later. Only offered in the first part of a run, where it is a real question. |
 | **Open Purse** · Åpen pung | money | 1 | Pests pay 25 % more, but nothing goes straight into the purse: all of it falls to the ground. | 300 coins for a bot that fetches them all | new | More coins for those who fetch them. Thieves like it too. |
 | **High Stakes** · Høy innsats | money | 1 | A wave without a scratch on the Lamp pays 30 more coins. Any other wave pays no bonus at all. | 280 coins for a good player, a loss for a poor one | new | All or nothing, wave by wave. For those who are sure of their road. |
@@ -72,17 +72,17 @@ No card is dealt that does nothing for this figure, with these towers, now (`cha
 | **Pointer** · Pekestokk | partnership | 1 | Watchtowers aim at whatever you aim at, if they can reach it, and hit it 50 % harder. | +5 % | new | Watchtower + you. You choose the target, they agree. |
 | **Conductor's Baton** · Taktstokk | towers | 2 | Towers within 8 steps of you work 36 % faster. | +4 % | change | From 20 to 36 %. For those who stand among their towers. Two players with it add up. |
 | **Master Key** · Hovednøkkel | towers | 1 | Your first ability frees towers within 9 steps and makes them work 60 % faster for 6 seconds. | +6 % | change | Also frees jammed towers, now that jams are what heroes deal with. |
-| **Lampkeeper** · Lampepasser | Lamp | 1 | Within 11 steps of the Lamp you shoot 55 % faster and 30 % further. It mends by 3 after every wave. | +5 % | change | Was a consolation. Now a post of one's own: by the Lamp you shoot faster and see further, so that standing there covers the last bends of the road. |
+| **Lampkeeper** · Lampepasser | Lamp | 1 | Within 11 steps of the Lamp you attack 55 % faster and reach 30 % further. It mends by 3 after every wave. | +5 % | change | Was a consolation. Now a post of one's own: by the Lamp you shoot faster and see further, so that standing there covers the last bends of the road. |
 | **Reading Light** · Leselys | Lamp | 1 | Pests in the Lamp's light take 10 % more damage from everything, and it reaches 10 % further. | +6 % | new | Turns the Lamp's light into a killing ground. Needs a Lamp step first. At 25 % it was worth 16 %, so 10 it is. |
 
 ### Rare
 
 | Charm | Kind | Max | What it does | Strength | Verdict | Why |
 |---|---|---|---|---|---|---|
-| **Spare Pair of Hands** · Et ekstra par hender | style | 2 | Every 3rd shot is a volley of 4. A second pair makes it one sooner. | +6 % | change | Every third shot instead of every fourth: an event you can hear. |
+| **Spare Pair of Hands** · Et ekstra par hender | style | 2 | Every 3rd attack is a volley of 4. A second pair makes it one sooner. | +6 % | change | Every third shot instead of every fourth: an event you can hear. |
 | **Snow Bead** · Snøperle | style | 1 | Telling hits freeze a pest for 1.5 s, at most every 4 s each. 24 % better odds of one. | +8 % | change | Freezes for longer, but at most once every four seconds per pest: it could hold a stag for ever. |
-| **Full Draw** · Fullt drag | style | 1 | Stand still for 1.8 seconds and the next arrow does 3 times the damage, through everything. | +9 % | keep | The patient style. Excludes Restless. |
-| **Paper Crane** · Papirtrane | style | 2 | A folded crane shoots along with you, as hard as you do, at pests you are not looking at. | +6 % | change | At 45 % nobody missed it. Now it shoots as hard as you do, on the side you are not looking at. |
+| **Full Draw** · Fullt drag | style | 1 | Stand still for 1.8 seconds and the next shot does 3 times the damage, through everything. | +9 % | keep | The patient style. Excludes Restless. |
+| **Paper Crane** · Papirtrane | style | 2 | A folded crane fights along with you, as hard as you do, at pests you are not looking at. | +6 % | change | At 45 % nobody missed it. Now it shoots as hard as you do, on the side you are not looking at. |
 | **Big Buttons** · Store knapper | style | 2 | Shots burst on impact, for 45 % damage to everything within 1.9 steps. | +8 % | change | From 30 to 45 %. Every arrow a small mortar. |
 | **Echo** · Ekko | plain | 1 | Your first ability happens again a moment later, 70 % as strong. | +8 % | change | From 60 to 70 %. |
 | **Gilder** · Forgyller | money | 1 | One pest in 12 drops a large coin worth 10, whoever fells it. | 320 coins | change | Works for the whole team, whoever fells the pest. One in twelve. |
@@ -98,14 +98,14 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 | Linnea | Q | **Following Rain** · Regn på hælene | Arrow Rain: moves along with the pests under it, and does 45 % more damage. | +5 % | For open roads, where the rain used to be left behind. |
 | Linnea | R | **The Whole Herd** · Hele flokken | The Wild Hunt: three stags, spread over the roads, each 50 % as strong. | +10 % | For dioramas with two or three roads. |
 | Linnea | R | **Rime Riders** · Rimryttere | The Wild Hunt: whatever survives is frozen for 3 seconds and takes 60 % more damage for 8 seconds. | +6 % | For bosses and tough waves: the towers get eight seconds of brittle pests. |
-| Saga | Q | **Gold Wire** · Gulltråd | x | @goldwire | A trap across the road instead of a blow. |
-| Saga | Q | **Good as New** · God som ny | x | @goodasnew | For crowds: the more that falls, the sooner she goes again. |
-| Saga | R | **The Whole Service** · Hele serviset | x | @dinnerservice | Wider and longer: a road closed for a while. |
-| Saga | R | **Stronger at the Joins** · Sterkest i skjøtene | x | @strongermended | The great ability as a beginning, not an end. |
-| Rune | Q | **Ellipsis** · Tre prikker | x | @ellipsis | Along the road, where a queue is longer than one blot. |
-| Rune | Q | **Exclamation Mark** · Utropstegn | x | @exclamation | One spot, and no doubt about it. |
-| Rune | R | **Epilogue** · Etterord | x | @epilogue | Time for the towers. |
-| Rune | R | **Errata** · Trykkfeil | x | @errata | For swarms: signs that hit are written again. |
+| Saga | Q | **Gold Wire** · Gulltråd | Gold Seam: hangs in the air for 5 seconds before it bursts, and cuts whoever crosses it. | @goldwire | A trap across the road instead of a blow. |
+| Saga | Q | **Good as New** · God som ny | Gold Seam: every pest that falls to it makes it ready 1.2 seconds sooner. | @goodasnew | For crowds: the more that falls, the sooner she goes again. |
+| Saga | R | **The Whole Service** · Hele serviset | Shards: reach 30 % further and whirl 40 % longer. There were more plates. | @dinnerservice | Wider and longer: a road closed for a while. |
+| Saga | R | **Stronger at the Joins** · Sterkest i skjøtene | Shards: once she is whole again, Saga strikes 80 % faster for 10 seconds. | @strongermended | The great ability as a beginning, not an end. |
+| Rune | Q | **Ellipsis** · Tre prikker | Full Stop: 3 smaller ones along the road, half a second apart. | @ellipsis | Along the road, where a queue is longer than one blot. |
+| Rune | Q | **Exclamation Mark** · Utropstegn | Full Stop: closes with 60 % more damage, and stuns for 1.4 seconds. | @exclamation | One spot, and no doubt about it. |
+| Rune | R | **Epilogue** · Etterord | The Last Chapter: every sign leaves a pool of ink on the road for 6 seconds. Pests in it are 35 % slower. | @epilogue | Time for the towers. |
+| Rune | R | **Errata** · Trykkfeil | The Last Chapter: a sign that fells something is written once more, up to 7 times. | @errata | For swarms: signs that hit are written again. |
 | Tinn | Q | **Double Load** · Dobbel ladning | Punch Bolt: a second bolt follows the first, 75 % as strong. | +6 % | Damage. |
 | Tinn | Q | **Nailed Down** · Naglet fast | Punch Bolt: stuns for 1.6 seconds instead of pushing, and leaves shells cracked: 40 % more damage for 6 seconds. | +6 % | Control: they stay where the towers are. |
 | Tinn | R | **The Reserves** · Reservene | Hold the Line: 6 guards instead of four, and they stay 25 % longer. | +9 % | A wall that stands for longer. |
@@ -117,7 +117,7 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 | Nål | Q | **Overlock** · Overlock | Stitch: up to 8 pests, and 48 % of what hurts one hurts them all. | +6 % | More pests, more shared pain. |
 | Nål | Q | **Drawstring** · Snøring | Stitch: up to 8 pests. Pulls the first ones back to the middle of the flock and holds them all there for 1.4 seconds. | +8 % | Time instead of damage: the front of a queue ends up in its middle, and all of it stands still. |
 | Nål | R | **Double Lining** · Dobbelt fôr | Patchwork: mends the Lamp by 11 instead of 5 and shields it from 45 damage. | ≈ 6 Lamp health each time, thicker shield | The Lamp first. |
-| Nål | R | **Tailor's Rush** · Skreddersøm | Patchwork: bows and towers work 90 % faster, for 12 seconds. | +9 % | Everything else first. |
+| Nål | R | **Tailor's Rush** · Skreddersøm | Patchwork: figures and towers work 90 % faster, for 12 seconds. | +9 % | Everything else first. |
 
 ### Gone
 
@@ -166,11 +166,11 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 | Level | Price | So far | Numbers | Per 100 coins | Verdict and why |
 |---|---|---|---|---|---|
-| 1 | 75 | 75 | reach 6.2, per second 6, slows to 66 % | 23 % | Change: slows harder and hurts a little. |
-| 2 | 65 | 140 | reach 6.8, per second 11, slows to 57 % | – | Change. |
-| 3 | 100 | 240 | reach 7.4, per second 18, slows to 49 % | 20 % | Change. |
-| 4 Blizzard · Snøstorm | 180 | 420 | reach 7.6, damage 45, per second 17, every (s) 4.5, slows to 50 %, stun (s) 1.4 | 16 % | Keep. Freezes everything near, again and again: time. |
-| 4 Frostglass · Frostglass | 170 | 410 | reach 7.6, per second 17, slows to 48 %, brittle 30 % | 15 % | Keep. Everybody else hits harder: strength. |
+| 1 | 75 | 75 | reach 6.2, per second 8, slows to 65 % | 23 % | Change: slows harder and hurts a little. |
+| 2 | 65 | 140 | reach 6.8, per second 14, slows to 56 % | – | Change. |
+| 3 | 100 | 240 | reach 7.4, per second 22, slows to 48 % | 20 % | Change. |
+| 4 Blizzard · Snøstorm | 180 | 420 | reach 7.6, damage 58, per second 21, every (s) 4.5, slows to 48 %, stun (s) 1.5 | 16 % | Keep. Freezes everything near, again and again: time. |
+| 4 Frostglass · Frostglass | 170 | 410 | reach 7.6, per second 21, slows to 47 %, brittle 33 % | 15 % | Keep. Everybody else hits harder: strength. |
 
 ### Burning Glass · Brennglass
 
@@ -178,11 +178,11 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 | Level | Price | So far | Numbers | Per 100 coins | Verdict and why |
 |---|---|---|---|---|---|
-| 1 | 105 | 105 | reach 9.5, per second 16, count 1 | 13 % | Keep. |
-| 2 | 85 | 190 | reach 10, per second 28, count 1 | – | Keep. |
-| 3 | 140 | 330 | reach 10.5, per second 48, count 1 | 9 % | Keep. |
-| 4 Prism · Prisme | 220 | 550 | reach 11, per second 40, count 3 | 8 % | Keep. Three at once: for a queue. |
-| 4 Sun Mirror · Solspeil | 220 | 550 | reach 12, per second 104, count 1, burst 1.1 | 8 % | Change: more damage. Sweeps the road: for a crowd. |
+| 1 | 95 | 95 | reach 9.5, per second 21, count 1 | 13 % | Keep. |
+| 2 | 85 | 180 | reach 10, per second 37, count 1 | – | Keep. |
+| 3 | 135 | 315 | reach 10.5, per second 62, count 1 | 9 % | Keep. |
+| 4 Prism · Prisme | 215 | 530 | reach 11, per second 51, count 3 | 8 % | Keep. Three at once: for a queue. |
+| 4 Sun Mirror · Solspeil | 220 | 535 | reach 12, per second 131, count 1, burst 1.1 | 8 % | Change: more damage. Sweeps the road: for a crowd. |
 
 ### Leyden Jar · Leidnerflaske
 
@@ -190,11 +190,11 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 | Level | Price | So far | Numbers | Per 100 coins | Verdict and why |
 |---|---|---|---|---|---|
-| 1 | 115 | 115 | reach 8.5, damage 26, every (s) 1.7, count 4 | 12 % | Keep. |
-| 2 | 95 | 210 | reach 9, damage 41, every (s) 1.6, count 5 | – | Keep. |
-| 3 | 145 | 355 | reach 9.5, damage 61, every (s) 1.5, count 6 | 10 % | Keep. |
-| 4 Storm Jar · Stormflaske | 220 | 575 | reach 10.5, damage 76, every (s) 1.4, count 13 | 9 % | Keep. Far, and through a whole crowd. |
-| 4 Static Field · Statisk felt | 210 | 565 | reach 8, damage 108, every (s) 2.1, stun (s) 0.8 | 11 % | Change. Close and on all sides, with a stun. Wider and quicker than it was. |
+| 1 | 105 | 105 | reach 8.5, damage 34, every (s) 1.7, count 4 | 12 % | Keep. |
+| 2 | 90 | 195 | reach 9, damage 55, every (s) 1.6, count 5 | – | Keep. |
+| 3 | 140 | 335 | reach 9.5, damage 82, every (s) 1.5, count 6 | 10 % | Keep. |
+| 4 Storm Jar · Stormflaske | 220 | 555 | reach 10.5, damage 100, every (s) 1.4, count 13 | 9 % | Keep. Far, and through a whole crowd. |
+| 4 Static Field · Statisk felt | 210 | 545 | reach 8, damage 140, every (s) 2.1, stun (s) 0.8 | 11 % | Change. Close and on all sides, with a stun. Wider and quicker than it was. |
 
 ### Lavender Censer · Lavendelkar
 
@@ -202,11 +202,11 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 | Level | Price | So far | Numbers | Per 100 coins | Verdict and why |
 |---|---|---|---|---|---|
-| 1 | 90 | 90 | reach 8.5, per second 9, every (s) 2.6, burst 2.4 | 14 % | Keep. |
-| 2 | 75 | 165 | reach 9, per second 15, every (s) 2.4, burst 2.6 | – | Keep. |
-| 3 | 115 | 280 | reach 9.5, per second 24, every (s) 2.2, burst 2.8 | 12 % | Keep. |
-| 4 Mothball · Møllkule | 190 | 470 | reach 12, damage 112, per second 28, every (s) 2.1, burst 2.5, bonus 120 % | 9 % | Change. The one against wings, and further than smoke reaches. |
-| 4 Drowsy Smoke · Døsig røyk | 190 | 470 | reach 9.5, per second 25, every (s) 2.4, burst 3, stun (s) 1.6 | 12 % | Keep. They turn round and walk the road again. |
+| 1 | 85 | 85 | reach 8.5, per second 12.5, every (s) 2.6, burst 2.4 | 14 % | Keep. |
+| 2 | 75 | 160 | reach 9, per second 20, every (s) 2.4, burst 2.6 | – | Keep. |
+| 3 | 115 | 275 | reach 9.5, per second 32, every (s) 2.2, burst 2.8 | 12 % | Keep. |
+| 4 Mothball · Møllkule | 190 | 465 | reach 12, damage 132, per second 36, every (s) 2.1, burst 2.5, bonus 120 % | 9 % | Change. The one against wings, and further than smoke reaches. |
+| 4 Drowsy Smoke · Døsig røyk | 190 | 465 | reach 9.5, per second 34, every (s) 2.4, burst 3, stun (s) 1.6 | 12 % | Keep. They turn round and walk the road again. |
 
 ### Toy Box · Lekekiste
 
@@ -214,11 +214,11 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 | Level | Price | So far | Numbers | Per 100 coins | Verdict and why |
 |---|---|---|---|---|---|
-| 1 | 85 | 85 | reach 6.8, damage 15, every (s) 0.9, count 3, health 115 | 49 % | Change: soldiers were swept aside too early. |
-| 2 | 75 | 160 | reach 7.1, damage 27, every (s) 0.9, count 3, health 210 | – | Change. |
-| 3 | 115 | 275 | reach 7.4, damage 38, every (s) 0.9, count 4, health 300 | 18 % | Change. |
-| 4 Nutcracker · Nøtteknekker | 200 | 475 | reach 8, damage 150, every (s) 1.1, count 1, health 1700, burst 2, ignores armour 10 | 13 % | Change. One giant that holds a boss. |
-| 4 Drum Corps · Trommekorps | 200 | 475 | reach 8, damage 36, every (s) 0.85, count 5, health 260, tower speed 20 % | 12 % | Change. Soldiers that hurry up the towers round them. |
+| 1 | 85 | 85 | reach 6.8, damage 17, every (s) 0.9, count 3, health 130 | 49 % | Change: soldiers were swept aside too early. |
+| 2 | 75 | 160 | reach 7.1, damage 31, every (s) 0.9, count 3, health 235 | – | Change. |
+| 3 | 115 | 275 | reach 7.4, damage 43, every (s) 0.9, count 4, health 340 | 18 % | Change. |
+| 4 Nutcracker · Nøtteknekker | 200 | 475 | reach 8, damage 170, every (s) 1.1, count 1, burst 2, health 1900, ignores armour 10 | 13 % | Change. One giant that holds a boss. |
+| 4 Drum Corps · Trommekorps | 200 | 475 | reach 8, damage 41, every (s) 0.85, count 5, health 290, towers +20 % | 12 % | Change. Soldiers that hurry up the towers round them. |
 
 ### Music Box · Spilledåse
 
@@ -226,11 +226,11 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 | Level | Price | So far | Numbers | Per 100 coins | Verdict and why |
 |---|---|---|---|---|---|
-| 1 | 80 | 80 | reach 8, tower speed 24 %, bow speed 12 % | 10 % | Change: hardly paid for itself. Bows hear it too now. |
-| 2 | 65 | 145 | reach 8.8, tower speed 38 %, bow speed 18 % | – | Change. |
-| 3 | 90 | 235 | reach 9.6, tower speed 55 %, bow speed 25 % | 8 % | Change. |
-| 4 Waltz · Vals | 160 | 395 | reach 11, tower speed 110 %, bow speed 50 % | 9 % | Change. Much faster, and that is all it does. |
-| 4 Lullaby · Vuggesang | 160 | 395 | reach 11, every (s) 6, count 9, stun (s) 2.8, tower speed 55 %, bow speed 25 % | 12 % | Change. A little sleep for the toughest, instead of more speed. |
+| 1 | 70 | 70 | reach 8, towers +30 %, figures +15 % | 10 % | Change: hardly paid for itself. Bows hear it too now. |
+| 2 | 60 | 130 | reach 8.8, towers +47 %, figures +22 % | – | Change. |
+| 3 | 90 | 220 | reach 9.6, towers +66 %, figures +30 % | 8 % | Change. |
+| 4 Waltz · Vals | 160 | 380 | reach 11, towers +120 %, figures +55 % | 9 % | Change. Much faster, and that is all it does. |
+| 4 Lullaby · Vuggesang | 160 | 380 | reach 11, every (s) 6, count 9, stun (s) 2.8, towers +66 %, figures +30 % | 12 % | Change. A little sleep for the toughest, instead of more speed. |
 
 ### Money Box · Sparebøsse
 
@@ -238,11 +238,11 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 
 | Level | Price | So far | Numbers | Per 100 coins | Verdict and why |
 |---|---|---|---|---|---|
-| 1 | 80 | 80 | coins a wave 20 | paid back in 4 waves | Keep. |
-| 2 | 60 | 140 | coins a wave 34 | paid back in 4 waves | Keep. |
-| 3 | 90 | 230 | coins a wave 52 | paid back in 5 waves | Keep. |
-| 4 Interest · Rentes rente | 130 | 360 | coins a wave 62, bonus 10 % | – | Keep. For savers, with a lid on it. |
-| 4 Magnet · Magnet | 140 | 370 | reach 11, coins a wave 52, bonus 40 % | – | Keep. Belongs in the middle of the fight, and beats thieves to the coins. |
+| 1 | 80 | 80 | coins a wave 22 | paid back in 4 waves | Keep. |
+| 2 | 60 | 140 | coins a wave 38 | paid back in 4 waves | Keep. |
+| 3 | 90 | 230 | coins a wave 58 | paid back in 5 waves | Keep. |
+| 4 Interest · Rentes rente | 130 | 360 | coins a wave 69, bonus 10 % | – | Keep. For savers, with a lid on it. |
+| 4 Magnet · Magnet | 140 | 370 | reach 11, coins a wave 58, bonus 40 % | – | Keep. Belongs in the middle of the fight, and beats thieves to the coins. |
 
 ### Pin Barricade · Knappenålsperre
 
@@ -254,7 +254,7 @@ One of two for Q (from the second draft), one of two for R (from the fourth). Wh
 | 2 | 40 | 70 | reach 1.8, damage 11, health 370 | – | Change. |
 | 3 | 65 | 135 | reach 1.8, damage 18, health 620 | 29 % | Change. |
 | 4 Thorns · Torner | 120 | 255 | reach 2.6, damage 34, every (s) 0.8, health 700 | 18 % | Keep. Damage, from the most. |
-| 4 Flypaper · Fluepapir | 120 | 255 | reach 3.4, damage 12, health 780, slows to 38 % | 16 % | Keep. Time, from the longest. |
+| 4 Flypaper · Fluepapir | 120 | 255 | reach 3.4, damage 12, slows to 38 %, health 780 | 16 % | Keep. Time, from the longest. |
 
 ## The Lamp
 
@@ -291,15 +291,15 @@ Permanent, paid in stars. Slow growth on purpose: no single perk moves the stren
 
 | Perk | Stars | What it does | Worth | Verdict | Why |
 |---|---|---|---|---|---|
-| **Better Yew** · Bedre barlind | 2 | Bows do 10 % more damage. | +3 % | keep | First purchase for most. |
-| **Best Yew** · Den beste barlinda | 5 | Another 12 % on top. | +3 % | keep | The long haul for bows. |
-| **Metronome** · Metronom | 6 | Steady aim takes 0.2 seconds instead of 0.4, and gives 65 % more speed instead of 35 %. | +3 % | change | For those who stand still; from 50 to 65 % speed. |
+| **Better Materials** · Bedre emner | 2 | Your weapon does 10 % more damage. | +3 % | keep | First purchase for most. |
+| **The Best Materials** · De beste emnene | 5 | Another 12 % on top. | +3 % | keep | The long haul for bows. |
+| **Metronome** · Metronom | 6 | Steady aim takes 0.2 seconds instead of 0.4, and gives 65 % more speed instead of 35 %. Saga, who never stands still, hits 50 % harder with every third stroke. | +3 % | change | For those who stand still; from 50 to 65 % speed. |
 | **Dress Rehearsal** · Generalprøve | 4 | Begin with the great ability ready. | one more great | keep | One great ability earlier per evening. |
 | **New Soles** · Nye såler | 2 | Walk 8 % faster. | getting there | keep | Coins, thieves and jammed towers are all a walk away. |
 | **Tumbling Lessons** · Turntimer | 3 | Dash again 20 % sooner. | comfort | keep | Cheap, and it feels good. |
 | **Small Screwdriver** · Liten skrutrekker | 3 | Jammed towers you stand beside come loose 70 % faster. | seconds of tower time | new | For whoever ends up being the one who runs to the jammed tower. |
-| **Bowyer** · Buemaker | 6 | Bows shoot 24 % faster. You are either this or a Foreman. | +4 % | new | One half of the real choice on the bench: the archer. |
-| **Foreman** · Formann | 6 | Towers within 8 steps of you work 28 % faster. You are either this or a Bowyer. | +3 % | new | The other half: the builder. Two of them in a team add up. |
+| **Armourer** · Våpensmed | 6 | Attack 24 % faster. You are either this or a Foreman. | +4 % | new | One half of the real choice on the bench: the archer. |
+| **Foreman** · Formann | 6 | Towers within 8 steps of you work 28 % faster. You are either this or an Armourer. | +3 % | new | The other half: the builder. Two of them in a team add up. |
 | **Small Change** · Småpenger | 2 | 40 more coins to begin with. | 40 coins | change | 30 became 40: enough for a barricade more. |
 | **Emergency Fund** · Nødfond | 6 | Another 70 coins to begin with. | 70 coins | change | 60 became 70: a second tower before the first wave. |
 | **Horseshoe Magnet** · Hesteskomagnet | 2 | Coins and oil come from 50 % further away. | comfort | keep | Cheap comfort; also fetches oil. |

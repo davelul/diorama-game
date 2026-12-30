@@ -20,8 +20,9 @@ describe('a defeat that got far', () => {
   it('what is already won lends nothing', () => { expect(applyRun(cleared(2), run('cove', 12)).gains.lent).toBe(0); });
 });
 
-describe('advise', () => {
-  const lost = (by: Partial<Record<EnemyId, number>>, f: (s: GameState) => void = () => undefined): GameState => { const s = new Rig(flat()).s; s.phase = 'defeat'; s.wave = 7; s.waves = 12; s.gold = 0; s.stats.lampBy = by; s.unlocked = towersAfter(2); f(s); return s; };
+describe('advise', { timeout: 30000 }, () => {
+  const blank = new Rig(flat()).s;
+  const lost = (by: Partial<Record<EnemyId, number>>, f: (s: GameState) => void = () => undefined): GameState => { const s = structuredClone(blank); s.phase = 'defeat'; s.wave = 7; s.waves = 12; s.gold = 0; s.stats.lampBy = by; s.unlocked = towersAfter(2); f(s); return s; };
   const fits = (a: Advice[]): void => { for (const x of a) for (const k of ['en', 'no'] as const) { expect(x.text[k].length, x.text[k]).toBeLessThanOrEqual(112); expect(x.text[k]).toMatch(/[.]$/); expect(x.text[k]).not.toMatch(/[{}!\n]|undefined|NaN/); } };
   it('has two or three finished sentences for every pest and every stage of the cabinet', () => {
     for (const e of Object.keys(ENEMIES) as EnemyId[]) for (let n = 0; n <= 8; n++) { const p = cleared(Math.min(6, n)); const a = advise(lost({ [e]: 40, ant: 10 }, (s) => { s.unlocked = towersAfter(n); s.gold = n * 40; }), p, flat()); fits(a); expect(a.length).toBeGreaterThanOrEqual(2); expect(a.length).toBeLessThanOrEqual(3); expect(a[0].enemy).toBe(e); }

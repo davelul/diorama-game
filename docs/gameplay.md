@@ -89,11 +89,11 @@ Three levels, then one of two branches. `describeTower()` gives the rows for a c
 | Watchtower | Single target | 50/45/80 → 175 / 165 | start | Marksman's Nest · Pincushion |
 | Thimble Mortar | Area damage, ground only | 85/75/120 → 200 / 210 | start | Bead Hail · Flatiron |
 | Snow Globe | Slows | 75/65/100 → 180 / 170 | 1 | Blizzard · Frostglass |
-| Burning Glass | Beam | 105/85/140 → 220 / 220 | 4 | Prism · Sun Mirror |
-| Leyden Jar | Chain lightning | 115/95/145 → 220 / 210 | 5 | Storm Jar · Static Field |
-| Lavender Censer | Poison, ignores armour | 90/75/115 → 190 / 190 | 2 | Mothball · Drowsy Smoke |
+| Burning Glass | Beam | 95/85/135 → 215 / 220 | 4 | Prism · Sun Mirror |
+| Leyden Jar | Chain lightning | 105/90/140 → 220 / 210 | 5 | Storm Jar · Static Field |
+| Lavender Censer | Poison, ignores armour | 85/75/115 → 190 / 190 | 2 | Mothball · Drowsy Smoke |
 | Toy Box | Blocks the road, ground only | 85/75/115 → 200 / 200 | 1 | Nutcracker · Drum Corps |
-| Music Box | Support | 80/65/90 → 160 / 160 | 6 | Waltz · Lullaby |
+| Music Box | Support | 70/60/90 → 160 / 160 | 6 | Waltz · Lullaby |
 | Money Box | Income | 80/60/90 → 130 / 140 | 3 | Interest · Magnet |
 | Pin Barricade | Barricade, ground only, on the road | 30/40/65 → 120 / 120 | start | Thorns · Flypaper |
 
