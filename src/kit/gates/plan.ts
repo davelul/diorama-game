@@ -41,7 +41,7 @@ function usual(def: Dioramalike, p: PathDef, air: boolean): GateDef {
 export function planGates(def: Dioramalike): GatePlan[] {
   const out: GatePlan[] = []; const one = (p: PathDef, path: number, air: boolean): void => {
     const g = { ...usual(def, p, air), ...p.gate }, q = new Path(p.pts, p.width).at(g.s), heading = Math.atan2(q.tx, q.tz), ground = def.height(q.x, q.z);
-    let depth = 0; while (depth < 14 && edgeDistance(def.bounds, q.x - q.tx * depth, q.z - q.tz * depth) < 0) depth += 0.05;
+    let depth = 0; const most = p.gate?.depth ?? 14; while (depth < most && edgeDistance(def.bounds, q.x - q.tx * depth, q.z - q.tz * depth) < 0) depth += 0.05;
     out.push({ i: out.length, air, path, style: g.style as GateStyle, s: g.s, w: g.w, h: g.h, x: q.x, z: q.z, y: air ? g.y ?? ground + 2.3 : ground, heading, ground, depth });
   };
   def.paths.forEach((p, i) => one(p, i, false)); def.airPaths.forEach((p, i) => one(p, i, true)); return out;

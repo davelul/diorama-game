@@ -7,7 +7,7 @@ import type { Panes, SceneName } from './rooms';
 
 const AMBER = '#ffb45e', HONEY = '#ffca7e', PEACH = '#ff9d62', ROSE = '#ff9a8a', LEMON = '#ffe09a', MINT = '#c8e8a8';
 const WARM = [AMBER, HONEY, PEACH, LEMON, AMBER, HONEY, ROSE];
-interface Folk { wall: HouseSpec['wall']; color: string; trim: string; frame?: string; gable: Gable; roof: string; door: string; doorAt?: number; curtain: string; tints?: string[]; /** scene per window, floor by floor from the ground, left to right */ who?: Record<string, SceneName>; dark?: string[]; cols?: number; shutters?: string; box?: string[]; hoist?: boolean; quoins?: boolean; cover?: HouseSpec['cover']; pipe?: number; arch?: number[]; wet?: boolean }
+interface Folk { wall: HouseSpec['wall']; color: string; trim: string; frame?: string; gable: Gable; roof: string; door: string; doorAt?: number; curtain: string; tints?: string[]; /** scene per window, floor by floor from the ground, left to right */ who?: Record<string, SceneName>; dark?: string[]; cols?: number; shutters?: string; box?: string[]; hoist?: boolean; quoins?: boolean; cover?: HouseSpec['cover']; pipe?: number; arch?: number[]; wet?: boolean; /** where dormers sit; [] = none, a gate has moved in */ dormers?: number[] }
 export const FOLK: Record<string, Folk> = {
   attic: { wall: 'plaster', color: '#45596f', trim: '#b9b4a6', gable: 'step', roof: '#4a525e', door: '#7f2c24', doorAt: -1, curtain: '#c9a36a', who: { '1.1': 'granny', '2.0': 'cat', g: 'none' }, box: ['1.1'], pipe: 1 },
   tailor: { wall: 'brick', color: '#92503c', trim: '#cbbfa8', gable: 'neck', roof: '#3f4752', door: '#24433f', doorAt: 1, curtain: '#e6dcc6', who: { '0.0': 'dinner', '2.1': 'plants', '3.0': 'reader' }, hoist: true, arch: [0] },
@@ -25,10 +25,11 @@ export const FOLK: Record<string, Folk> = {
   e4: { wall: 'brick', color: '#6a3a34', trim: '#b9ab94', gable: 'step', roof: '#424a55', door: '#a0703a', doorAt: 1, curtain: '#cfc4a8', who: { '1.0': 'books' } },
   e5: { wall: 'plaster', color: '#3e5b56', trim: '#cfc6b0', gable: 'eave', roof: '#4a525e', door: '#6b2f28', doorAt: -1, curtain: '#e6d3b0', who: { '1.1': 'granny' }, box: ['1.1'] },
   w1: { wall: 'brick', color: '#7a463a', trim: '#b9ad98', gable: 'spout', roof: '#434b56', door: '#29463f', curtain: '#d8c8a8', hoist: true, who: { '1.0': 'reader', '0.1': 'pots' } },
-  w2: { wall: 'plaster', color: '#4b6474', trim: '#cbc3b0', gable: 'step', roof: '#4a525e', door: '#6b2f28', curtain: '#b5563f', who: { '1.0': 'cat', '0.1': 'dinner', '1.1': 'none' }, hoist: true },
+  w2: { wall: 'plaster', color: '#4b7c8c', trim: '#dcd3bd', gable: 'eave', dormers: [], roof: '#4a525e', door: '#6b2f28', curtain: '#b5563f', who: { '1.0': 'cat', '0.1': 'dinner', '1.1': 'none' } },
   w3: { wall: 'brick', color: '#99604a', trim: '#d8ccb6', gable: 'bell', roof: '#7d4634', cover: 'tile', door: '#2d4a5c', curtain: '#e9dfc8', who: { '0.0': 'books', '1.1': 'plants', '1.0': 'violin' }, box: ['1.1', '1.0'] },
   w4: { wall: 'plaster', color: '#a9803f', trim: '#e2d6bc', gable: 'neck', roof: '#3f4752', door: '#24433f', curtain: '#7a3f4a', who: { '0.0': 'granny', '1.0': 'bowl' }, tints: [HONEY, LEMON, ROSE] },
   w5: { wall: 'brick', color: '#6b3b34', trim: '#c4b8a0', gable: 'step', roof: '#474f5a', door: '#7f5a2c', curtain: '#dcd2bc', who: { '0.1': 'easel', '1.0': 'leak', '1.1': 'wave' }, hoist: true, wet: true },
+  smoke: { wall: 'clap', color: '#c98a3a', trim: '#f0e6d2', gable: 'eave', dormers: [], roof: '#3f4d5e', door: '#7f2c24', doorAt: 1, curtain: '#a9423a', who: { '0.0': 'dinner' }, box: ['0.0'], pipe: -1 },
   s1: { wall: 'clap', color: '#a04a38', trim: '#e6dcc8', gable: 'plain', roof: '#4a525e', door: '#2f4a44', curtain: '#efe6d2', who: { '0.0': 'cat' }, box: ['0.0'] },
   s2: { wall: 'clap', color: '#d9cdb0', trim: '#f0e8d6', gable: 'plain', roof: '#7d4634', cover: 'tile', door: '#8a3a30', curtain: '#7f9a8a', who: { '0.0': 'dinner' } },
   s3: { wall: 'clap', color: '#4f6f74', trim: '#e6dcc8', gable: 'plain', roof: '#434b57', door: '#b0702c', curtain: '#d8a45a', who: { '0.0': 'plants' }, box: ['0.0'] },
@@ -51,7 +52,7 @@ function spec(h: House, f: Folk): HouseSpec {
   const gx = f.gable === 'eave' ? null : f.gable; if (gx && !small) { const y = h.h + (h.roof > 2.4 ? 0.5 : 0.34); put(`${floors}.0`, { x: 0, y, w: f.gable === 'bell' ? 0.82 : 0.66, h: f.gable === 'bell' ? 0.82 : Math.min(1.05, h.roof * 0.42), round: f.gable === 'bell', arch: f.gable === 'neck' || f.gable === 'step', head: f.gable === 'bell' ? 'none' : undefined, sill: f.gable === 'bell' ? 'none' : 'stone', shutters: undefined }); }
   const bands: number[] = small ? [] : [gf + 0.02]; if (floors > 2 && f.quoins) bands.push(gf + fh);
   const ch: [number, number, number][] = small ? [[W * 0.18, -h.d * 0.55, 0.75]] : f.gable === 'eave' ? [[W * 0.32, -h.d * 0.5, 1.0]] : [[(R.chance(0.5) ? 1 : -1) * W * 0.27, -h.d * 0.62, 1.35]];
-  return { w: W, d: h.d, h: h.h, roof: h.roof, wall: f.wall, color: f.color, trim: f.trim, frame: f.frame ?? '#e6dfcf', gable: f.gable, roofColor: f.roof, cover: f.cover, windows, door: { x: doorX, color: f.door, w: small ? 0.82 : dw, h: small ? 1.6 : 1.85, glass: R.chance(0.5), steps: wharf ? 1 : 1 }, bands, quoins: f.quoins, base: small ? 0.3 : wharf ? 0.4 : 0.55, hoist: f.hoist, chimneys: ch, pipe: f.pipe, dormers: f.gable === 'eave' && !east ? [-W * 0.22, W * 0.2] : f.gable === 'eave' ? [0] : undefined };
+  return { w: W, d: h.d, h: h.h, roof: h.roof, wall: f.wall, color: f.color, trim: f.trim, frame: f.frame ?? '#e6dfcf', gable: f.gable, roofColor: f.roof, cover: f.cover, windows, door: { x: doorX, color: f.door, w: small ? 0.82 : dw, h: small ? 1.6 : 1.85, glass: R.chance(0.5), steps: wharf ? 1 : 1 }, bands, quoins: f.quoins, base: small ? 0.3 : wharf ? 0.4 : 0.55, hoist: f.hoist, chimneys: ch, pipe: f.pipe, dormers: f.dormers ? f.dormers : f.gable === 'eave' && !east ? [-W * 0.22, W * 0.2] : f.gable === 'eave' ? [0] : undefined };
 }
 
 export function town(b: Batch, P: Panes): void {

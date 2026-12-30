@@ -26,10 +26,10 @@ export const onBridge = (x: number, z: number, m = 0): boolean => Math.abs(z - B
 
 // ---------- raised places you can walk onto
 export interface Terrace { x: number; z: number; hx: number; hz: number; y: number; /** stair: runs from the given side */ stair: { x: number; z: number; w: number; len: number; dir: 'x' | '-x' | 'z' | '-z' } }
-/** roof of the fish hall, and the old bastion on the island */
+/** roof of the fish hall in the bend of the tramline, and the old bastion on the island: both in the thick of it, well away from every gate */
 export const TERRACES: Terrace[] = [
-  { x: 25.6, z: 16.6, hx: 3.0, hz: 2.8, y: 2.2, stair: { x: 27.3, z: 19.4, w: 1.9, len: 3.4, dir: 'z' } },
-  { x: -26.6, z: 20.6, hx: 3.1, hz: 2.7, y: 1.35, stair: { x: -23.5, z: 20.6, w: 1.9, len: 2.1, dir: 'x' } },
+  { x: 1.95, z: 2.65, hx: 2.35, hz: 2.05, y: 1.9, stair: { x: 3.2, z: 0.6, w: 1.9, len: 3.0, dir: '-z' } },
+  { x: -16.3, z: 18.7, hx: 2.5, hz: 2.3, y: 1.35, stair: { x: -14.9, z: 21.0, w: 1.9, len: 2.1, dir: 'z' } },
 ];
 const street = (z: number): number => UPPER * smooth(-1.5, -10.5, z);
 /** Pavement level, without canal, bridge and terraces. Smooth everywhere. */
@@ -50,13 +50,19 @@ export function height(x: number, z: number): number {
 
 // ---------- roads
 const MERGED: [number, number][] = [[9.5, 16], [18, 14.8], [21.6, 9], [21.6, -1], [18.6, -9.2], [12.8, -13], [9.6, -17.3]];
+/** Up out of the storm drain in the old town wall, along the upper street, down the tramline. */
+const WALL_DRAIN: [number, number][] = [[-28.26, -14.72], [-25.8, -13.0], [-24.9, -12.5], [-22.2, -12.1], [-16.6, -12.9], [-9.4, -13.0], [-4.7, -10.3], [-3, -5.2], [-3, 1], [-2.4, 9.5], [2.2, 15]];
+/** Out of the cellar at the end of the row of wooden houses, round the island and over the humpback bridge. */
+const CELLAR: [number, number][] = [[-27.5, 17.5], [-27.5, 20.5], [-27.35, 21.5], [-25.5, 23.7], [-22.5, 23.3], [-21, 19.9], [-23.7, 15.6], [-24.3, 11.2], [-21.7, 7.5], [-17.4, 7.4], [-15.4, 11.4], [-13.4, 14], [-9.5, 14], [-5, 14.1], [1.4, 15.4]];
 export const PATHS: PathDef[] = [
-  { width: 3, pts: [[-30.4, -12.2], [-17, -12.2], [-7.5, -12], [-3.2, -8.6], [-3, 1], [-2.4, 9.5], [2.2, 15], ...MERGED] },
-  { width: 3, pts: [[-20, 26.4], [-20.4, 20.5], [-24.6, 14.4], [-22.4, 7.8], [-17.2, 7.2], [-15.6, 11.6], [-13.4, 14], [-9.5, 14], [-5, 14.1], [1.4, 15.4], ...MERGED] },
+  { width: 3, pts: [...WALL_DRAIN, ...MERGED], gate: { s: 3, style: 'drain', w: 2.8, h: 2.15 } },
+  { width: 3, pts: [...CELLAR, ...MERGED], gate: { s: 3, style: 'hatch', w: 2.7, h: 2.05, depth: 3.3 } },
 ];
+/** the two attics the moths have moved into: a dormer on the second wharf house, and one on the smokehouse by the front */
+export const ATTIC = { x: -23.0, y: 4.35, z: -3.95 }, SMOKE = { x: 27.0, y: 3.95, z: 18.35 };
 export const AIR: PathDef[] = [
-  { width: 4, pts: [[-30.4, -2], [-14, 3], [0, 6], [11, 9], [17, -2], [9.6, -17]] },
-  { width: 4, pts: [[30.4, 22], [14, 19], [-1, 12], [-1, -4], [4, -11], [9.6, -17]] },
+  { width: 4, pts: [[ATTIC.x, ATTIC.z - 3], [ATTIC.x, ATTIC.z], [ATTIC.x + 0.4, ATTIC.z + 1.6], [-19.4, 3.4], [-9, 5.6], [1, 7.8], [12, 7.8], [17.4, -2], [9.6, -17]], gate: { s: 3, style: 'loft', w: 1.5, h: 1.3, y: ATTIC.y } },
+  { width: 4, pts: [[SMOKE.x + 0.6, SMOKE.z - 2.94], [SMOKE.x, SMOKE.z], [SMOKE.x - 0.5, SMOKE.z + 1.7], [22.6, 21.6], [13, 19.4], [-1, 12], [-1, -4], [4, -11], [9.6, -17]], gate: { s: 3, style: 'loft', w: 1.5, h: 1.3, y: SMOKE.y } },
 ];
 
 // ---------- tram line 9
@@ -84,6 +90,8 @@ export function railNear(x: number, z: number): { d: number; s: number } { let d
  * doors close, it leaves west and north and disappears into the west portal; the next car comes in from the east portal, crosses the road and brakes.
  */
 export const STOP_X = 9.4, TRAM_T = 12.6, TRAM_GO = 1.3;
+/** the fenced piece of track at the stop, half sizes round (STOP_X, RAIL_Z): nobody walks here, tram or no tram */
+export const STOP = { hx: 4.15, hz: 1.12 };
 /** arc length of the nose when parked, and of both portals' far ends */
 export const S_STOP = 44 - (STOP_X - TRAM_LEN / 2), S_OUT = RAIL_LEN - 14 + TRAM_LEN + 0.5, S_IN = 13.6;
 const ACC = 4.6, VMAX = 10.6, BRAKE = 5.4;
@@ -110,15 +118,17 @@ const row = (list: [string, number, number, number][], x0: number, zf: number, d
 // upper street, back row, west → east; the clock tower stands in the gap
 row([['attic', 4.9, 7.4, 2.9], ['tailor', 4.2, 8.6, 2.6], ['sisters', 5.0, 6.8, 3.2], ['violin', 4.4, 9.2, 2.5], ['captain', 4.8, 7.6, 3.0], ['student', 4.1, 9.8, 2.6], ['doctor', 5.2, 8.2, 3.0]], -29.6, F, 4.6);
 row([['hall', 6.4, 8.4, 3.0], ['widow', 4.6, 9.6, 2.6], ['pharm', 5.0, 7.8, 3.0]], 13.4, F, 4.6);
-// wharf houses, straight out of the canal
-row([['w1', 4.4, 4.5, 2.3], ['w2', 3.9, 5.3, 2.0], ['w3', 4.6, 4.2, 2.4], ['w4', 3.7, 5.5, 2.0], ['w5', 4.6, 4.7, 2.3]], -29.6, CANAL.z0, 5.6);
+// wharf houses, straight out of the canal. Low and shallow: the whole upper street has to be seen over their roofs
+row([['w1', 4.4, 3.0, 1.8], ['w2', 4.4, 3.2, 2.0], ['w3', 4.5, 3.9, 1.8], ['w4', 3.6, 4.4, 1.6], ['w5', 4.3, 3.8, 1.9]], -29.6, CANAL.z0, 3.8);
 // the corner house: books, clocks and bread
 export const CORNER = { x: 11.6, z: -1.6, w: 10.8, d: 6.8, h: 5.0 };
 HOUSES.push({ id: 'corner', x: CORNER.x, z: CORNER.z, w: CORNER.w, d: CORNER.d, rot: 0, h: CORNER.h, roof: 1.9 });
 // east side, facing the street
 for (const [id, z, w, h, roof] of [['e1', -17.6, 4.6, 8.4, 2.4], ['e2', -13.2, 4.2, 6.6, 2.6], ['e3', -8.9, 4.4, 7.4, 2.4], ['e4', -4.6, 4.2, 5.6, 2.4], ['e5', -0.2, 4.6, 5.0, 2.2]] as [string, number, number, number, number][]) HOUSES.push({ id, x: 28.5, z, w: w - 0.04, d: 2.6, rot: -Math.PI / 2, h, roof });
+// the smokehouse by the front, facing the audience
+HOUSES.push({ id: 'smoke', x: 27.0, z: 16.7, w: 5.2, d: 4.6, rot: 0, h: 2.75, roof: 2.0 });
 // three small wooden houses along the island's edge
-for (const [id, z, w, h] of [['s1', 5.2, 3.6, 2.3], ['s2', 9.4, 3.5, 2.1], ['s3', 13.6, 3.6, 2.3]] as [string, number, number, number][]) HOUSES.push({ id, x: -28.6, z, w, d: 2.3, rot: Math.PI / 2, h, roof: 1.2 });
+for (const [id, z, w, h] of [['s1', 5.2, 3.6, 2.3], ['s2', 9.4, 3.5, 2.1], ['s3', 13.5, 3.5, 2.3]] as [string, number, number, number][]) HOUSES.push({ id, x: -28.6, z, w, d: 2.3, rot: Math.PI / 2, h, roof: 1.2 });
 
 /** the clock tower. Its luminous dial is the Lamp. */
 export const TOWER = { x: 9.6, z: -21.4, w: 5.0, top: 15.4, dial: 7.5 };

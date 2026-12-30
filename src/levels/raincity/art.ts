@@ -23,6 +23,7 @@ import { life } from './life';
 import { under } from './under';
 import { drips, vapour, type Puff } from './fx';
 import { DAYLIGHT, rain, wetness } from './light';
+import { gates as openGates } from './gates';
 
 /** outline of the canal's surface: two arms and the rounded inner corner */
 function canalSheet(): THREE.BufferGeometry {
@@ -43,6 +44,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
   // --- light
   const volume = new LightVolume(glow); lap('light'); await tick(); const mirror = new Mirror(engine); mirror.scene.add(proxy.mesh(mirror.material));
   const vp = volume.patch(), wall = kitWith(vp, cutAt(99)), rolling = kitWith(vp, cutAt(HX - 0.04)), mp = mirror.patch(), paved = kitWith(vp, mp, puddles(0.9)), quiet = kitWith(vp, mp, puddles(0)), still = kitWith(vp, mp, puddles(2));
+  const gates = openGates(engine, def); group.add(gates.group);
   const built = b.build(), fl = floor.build(), rd = road.build(), pl = pool.build(); lap('batch ' + Math.round((built.tris + fl.tris + rd.tris) / 1000) + 'k'); await tick();
   const dress = (o: THREE.Object3D, m: THREE.Material): void => o.traverse((q) => { const s = q as THREE.Mesh; if (s.isMesh && s.name === 'batch:solid') s.material = m; }); dress(built.group, wall); dress(fl.group, paved); dress(rd.group, quiet); dress(pl.group, still); const board = signs.build(vp, cutAt(99)); group.add(trees(engine), built.group, fl.group, rd.group, pl.group, panes.build(), board, halos(glow)); built.install(engine);
   const spark = new THREE.Color('#bfe0ff'); const tram = await new Tram(engine, rolling, [vp, cutAt(HX - 0.04)], (p) => engine.lights.flash(p.x, p.y, p.z, spark, 40, 7, 4)).init(); group.add(tram.group); lap('tram');
@@ -56,7 +58,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
 
   const boats = AFLOAT.map((s) => ({ s, f: water.floater(built.nodes[s.name], s) }));
   return {
-    group, atmosphere: DAYLIGHT, wetness, weather: [{ kind: 'rain', amount: rain, color: '#a9bacd' }], wind: { dir: 250, strength: 0.28, gust: 0.35 },
+    group, gates, atmosphere: DAYLIGHT, wetness, weather: [{ kind: 'rain', amount: rain, color: '#a9bacd' }], wind: { dir: 250, strength: 0.28, gust: 0.35 },
     update(dt, t, day, night) {
       water.update(dt, t); built.update(dt, t, night); wet.value = clamp01(0.25 + rain(day)); tram.update(dt, t, night); tm.visible = tram.visible; tm.matrixAutoUpdate = false; tm.matrix.copy(tram.group.matrixWorld);
       const d = dial.update(dt, t, day, night); dialLight.intensity = 20 * d.k; dialLight.color.copy(d.color);
