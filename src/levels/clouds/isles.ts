@@ -84,7 +84,7 @@ export function buildIsles(engine: Engine, T: Terrain, rng: Rng): Isles {
     for (const b of bins) if (b.length) rock.push(meshBlocks(b, { r, floor: -99, soft: 0.13, centre: q !== 'low' && q !== 'medium' }));
   };
   for (const l of loops) {
-    const isle = l.isle!, r = rng.fork('rock:' + isle.id); const from = soil.idx.length; lip(l, 0.62); fixWinding(from); skirt(l, isle.drop, shore, 1, r);
+    const isle = l.isle!, r = rng.fork('rock:' + isle.id); const from = soil.idx.length; lip(l, 0.62); fixWinding(from); skirt(l, isle.drop, shore, q === 'low' ? 1.25 : 1, r);
     let x0 = 99, x1 = -99, z0 = 99, z1 = -99; for (const p of l.pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); } const st = 0.7, nx = Math.ceil((x1 - x0) / st), nz = Math.ceil((z1 - z0) / st);
     rock.push(core((i, j) => { const x = x0 + i * st, z = z0 + j * st, s = -shore(x, z); if (s < 0.25 || isleAt(x, z) !== isle) return null; return [x, ground(x, z) - depthAt(isle.drop, s - 0.35) + 0.25, z]; }, nx, nz));
     // teeth: long in the middle, short and many toward the rim

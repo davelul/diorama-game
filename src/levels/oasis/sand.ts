@@ -16,8 +16,9 @@ export interface Sand { terrain: Terrain; /** 0..1 heat given back at dusk */ gl
 const L_ROCK = 3;
 export function laySand(engine: Engine, def: LevelDef, cloths: Cloth[], bazaar: Mask, garden: Mask): Sand {
   const stone: Mask = (x, z) => smooth(-0.35, 0.1, rock(x, z)), damp: Mask = (x, z) => smooth(1.34, 1.1, pool(x, z));
+  const near = crestPoints(), byCrest = (x: number, z: number): boolean => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of near.get(key(x + a * S, z + b * S)) ?? []) if ((q[0] - x) ** 2 + (q[1] - z) ** 2 < 0.04) return true; return false; };
   const T = buildTerrain(engine, def, {
-    ground, ledge: null, step: 0.25,
+    ground, ledge: null, step: 0.25, keep: byCrest,
     layers: [
       { tex: 'sand', color: '#e8bd8a', bump: 0.22, scale: 1.3 },
       { tex: 'sand', color: '#e3a882', bump: 0.22, scale: 1.7, mask: m.all(m.patches(0.055, 0.42, 0.2, 3), m.not(stone)) },              // rose drift
@@ -29,7 +30,7 @@ export function laySand(engine: Engine, def: LevelDef, cloths: Cloth[], bazaar: 
     ],
     road: { tex: 'road', color: '#fbf2e0', rut: 0.7, soft: 0.3, wobble: 0.42, bump: 0.8 }, plot: { tex: 'dirt', color: '#d9b189' }, macro: { a: '#ffe9cf', b: '#f2d6cf', amount: 0.5 },
   });
-  sharpen(T);
+  sharpen(T, near);
   const f = T.field, n = f.nx * f.nz, H = THREE.DataUtils.toHalfFloat, d = new Float32Array(n).fill(9), h = new Float32Array(n), R = 2.2, c = 0.125;
   for (const crest of CRESTS) for (let k = 0; k < crest.length - 1; k++) { const [ax, az, ha] = crest[k], [bx, bz, hb] = crest[k + 1], ux = bx - ax, uz = bz - az, l2 = ux * ux + uz * uz; const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - R - f.x0) / c)), i1 = Math.min(f.nx - 1, Math.ceil((Math.max(ax, bx) + R - f.x0) / c)), j0 = Math.max(0, Math.floor((Math.min(az, bz) - R - f.z0) / c)), j1 = Math.min(f.nz - 1, Math.ceil((Math.max(az, bz) + R - f.z0) / c));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = f.x0 + i * c - ax, z = f.z0 + j * c - az, t = clamp01((x * ux + z * uz) / l2), dx = x - ux * t, dz = z - uz * t, q = Math.hypot(dx, dz), o = j * f.nx + i; if (q < Math.abs(d[o]) && q < R) { const ht = ha + (hb - ha) * t; const flat = smooth(0.3, 1.6, Math.min(f.road(ax + x, az + z), f.plot(ax + x, az + z))); d[o] = q * (ux * z - uz * x > 0 ? 1 : -1); h[o] = smooth(0.25, 0.9, ht) * flat; } } }
@@ -48,10 +49,16 @@ function blur(s: Float32Array, nx: number, nz: number, r: number): Float32Array 
   for (let i = 0; i < nx; i++) { let q = a[i] * r; for (let j = 0; j <= r; j++) q += a[Math.min(nz - 1, j) * nx + i]; for (let j = 0; j < nz; j++) { b[j * nx + i] = q * w; q += a[Math.min(nz - 1, j + r + 1) * nx + i] - a[Math.max(0, j - r) * nx + i]; } }
   return b;
 }
-/** Pull the mesh onto the crest lines: a grid cannot draw a diagonal knife edge, a row of vertices on the edge can. */
-function sharpen(T: Terrain): void {
-  const p = T.mesh.geometry.attributes.position as THREE.BufferAttribute, f = T.field; const near = new Map<number, [number, number][]>(); const S = 0.5, key = (x: number, z: number): number => Math.round(x / S) * 1000 + Math.round(z / S);
+/** points along the crests, in cells of half a unit */
+const S = 0.5, key = (x: number, z: number): number => Math.round(x / S) * 1000 + Math.round(z / S);
+function crestPoints(): Map<number, [number, number][]> {
+  const near = new Map<number, [number, number][]>();
   for (const c of CRESTS) for (let k = 0; k < c.length - 1; k++) for (let t = 0; t < 1; t += 0.12) { const h = c[k][2] + (c[k + 1][2] - c[k][2]) * t; if (h < 0.35) continue; const x = c[k][0] + (c[k + 1][0] - c[k][0]) * t, z = c[k][1] + (c[k + 1][1] - c[k][1]) * t; const q = key(x, z); (near.get(q) ?? near.set(q, []).get(q)!).push([x, z]); }
+  return near;
+}
+/** Pull the mesh onto the crest lines: a grid cannot draw a diagonal knife edge, a row of vertices on the edge can. */
+function sharpen(T: Terrain, near: Map<number, [number, number][]>): void {
+  const p = T.mesh.geometry.attributes.position as THREE.BufferAttribute, f = T.field;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i); if (f.edge(x, z) < 0.05 || f.road(x, z) < 0.6 || f.plot(x, z) < 0.6) continue; let best = 0.165 * 0.165, bx = 0, bz = 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = near.get(key(x + a * S, z + b * S)); if (l) for (const q of l) { const d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < best) { best = d; [bx, bz] = q; } } }

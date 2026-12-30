@@ -5,7 +5,8 @@ import { patchMaterial } from '@/render/patch';
 import { U } from '@/render/shared';
 import { Rng } from '@/core/rng';
 import { clamp, smooth } from '@/core/math';
-import { ground, inland } from './land';
+import { R, ground, inland } from './land';
+import { gridHeight } from '../helpers';
 
 /** kohaku, sanke, showa, ogon, tancho, asagi */
 const KIND = { kohaku: 0, sanke: 1, showa: 2, ogon: 3, tancho: 4, asagi: 5 } as const;
@@ -24,7 +25,9 @@ function koiGeometry(): THREE.BufferGeometry {
 }
 interface Fish { x: number; z: number; y: number; a: number; v: number; ph: number; tx: number; tz: number; turn: number; size: number; wait: number; deep: number }
 /** how close to the bank (0) one body length ahead, if it turned by `a` */
-const ahead = (f: Fish, a: number): number => inland(f.x + Math.sin(f.a + a) * 1.1, f.z + Math.cos(f.a + a) * 1.1);
+/** the shore as a table: sixteen fish look three ways each, every frame */
+const shore = gridHeight(inland, R, R);
+const ahead = (f: Fish, a: number): number => shore(f.x + Math.sin(f.a + a) * 1.1, f.z + Math.cos(f.a + a) * 1.1);
 export class Koi {
   readonly mesh: THREE.InstancedMesh; private fish: Fish[] = []; private spots: [number, number][] = []; private rng = new Rng('koi'); private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(0, 0, 0, 'YXZ'); private p = new THREE.Vector3(); private s = new THREE.Vector3(); private dyn: THREE.InstancedBufferAttribute;
   constructor(count: number, private water: Water) {

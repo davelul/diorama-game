@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import type { ArtBuilder } from '../types';
 import { buildTerrain, mask as m } from '@/kit/terrain';
 import { Batch } from './kit';
-import { LAMP, PLACES, POND_Y, ground, pondSd, shore } from './land';
+import { LAMP, PLACES, POND_Y, dug, ground, pondSd, shore } from './land';
 import { buildBase, type Base } from './base';
 import { buildBridges } from './bridges';
 import { CloudLamp, observatory, type Obs } from './observatory';
@@ -25,11 +25,14 @@ import { planting, roots, useRims } from './green';
 /** `?craft=sea,isles` builds only those crafts, for quick looks at the bench */
 const only = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('craft'); const want = (p: string): boolean => !only || only.split(',').includes(p);
 
+/** where the turf is cut off or dug away afterwards (isles.ts) the mesh must stay fine */
+const nearRim = (x: number, z: number): boolean => { const d = shore(x, z); return (d > -0.6 && d < 1.2) || dug(x, z, 1e6) < 1e6; };
+
 export const buildArt: ArtBuilder = ({ def, rng, engine }) => {
   const group = new THREE.Group(); group.name = 'clouds'; const off: (() => void)[] = []; const T0 = performance.now(); let T1 = T0;
   /** one craft at a time; a craft that fails leaves a gap in the shelf, not in the evening */
   const craft = <R>(name: string, f: () => R): R | null => { if (!want(name)) return null; try { return f(); } catch (e) { console.error(`[v] clouds: ${name} failed`, e); return null; } finally { const t = performance.now(); if (import.meta.env.DEV) console.info(`[v] clouds ${name} ${(t - T1).toFixed(0)} ms`); T1 = t; } };
-  const T = buildTerrain(engine, def, { ground, ledge: null, layers: [
+  const T = buildTerrain(engine, def, { ground, ledge: null, keep: nearRim, layers: [
     { tex: 'grass', color: '#9fb26e', bump: 0.6 }, { tex: 'dryGrass', color: '#bdb67c', bump: 0.6, mask: m.patches(0.055, 0.34, 0.2) }, { tex: 'moss', color: '#8fa765', bump: 0.6, mask: m.patches(0.07, 0.22, 0.16, 4) },
     { tex: 'dirt', color: '#b3906c', mask: (x, z) => Math.max(0.8 * Math.max(0, 1 + shore(x, z) / 0.5), pondSd(x, z) < 0.1 ? 0.9 : 0) }, { tex: 'needles', mask: () => 0 }, { tex: 'rock', mask: m.onSlope(0.9, 1.3) },
   ], road: { tex: 'snow', color: '#ead5b4', scale: 1, bump: 0.55, rough: 0.25, rut: 0.45, wobble: 0.34, soft: 0.28 }, plot: { tex: 'road', color: '#cfae8a', scale: 0.7, bump: 0.5 }, macro: { a: '#fff4d8', b: '#d2e4d6', amount: 0.6 } }); off.push(() => T.dispose());
