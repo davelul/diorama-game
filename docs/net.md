@@ -65,7 +65,7 @@ Only the host has the insides of the `Sim`, so a run cannot simply jump to anoth
 
 So the host keeps a checkpoint of the last calm (`capture`, once a second at most, a few kB, in this tab's `sessionStorage`), and:
 1. **The host leaves on purpose** (pause page → leave): `handOver()` sends the checkpoint to the first friend present and tells the others. That friend opens the room again under the same code, everybody comes back with the figure they had, and the wave starts over. Takes a loading screen.
-2. **The host's page reloads or crashes and comes back**: the same tab raises the room again under the same code; guests wait for up to 40 s. The same goes for the lobby and for a run that is over (20 s): then the room comes back without a run, and everybody meets in the lobby.
+2. **The host's page reloads or crashes and comes back**: the same tab raises the room again under the same code; guests wait for up to 40 s (longer while the meeting point still knows the host, who is then only busy). Before the new host builds the diorama, friends have up to 8 s to come in: a machine at work does not answer the door. The same goes for the lobby and for a run that is over (20 s): then the room comes back without a run, and everybody meets in the lobby.
 3. **The host's machine is gone for good**: the guests get a clear ending ("The host has left…") after about 45 s. Nobody is elected.
 
 A figure whose player has left is taken over, charms and all, by the next newcomer. So a room never runs out of places because of people who are gone.
@@ -114,7 +114,7 @@ A picture is on the screen for whole periods, but the times a browser hands out 
 
 ## Tests
 - `npx vitest run tests/net` — codec, commands, sessions, rooms, runs that change hands, pacing and whole matches played by the sim's bots, in virtual time under 120 ms round trip ± 40 ms and 5 % loss. A new `Command` variant fails to compile in `tests/net-commands.test.ts` until it is listed there: check `cleanCommand` at the same time, or guests lose it silently. `NET_DEBUG=1` prints the measurements.
-- `node tools/coop-test.mjs [local] [webrtc] [public]` — real pages, through the lab. `VITRINE_URL` points it at a built site.
+- `node tools/coop-test.mjs [local] [webrtc] [public]` — real pages, through the lab. `VITRINE_URL` points it at a built site (`VITE_LABS=1 npx vite build --outDir X`, `node tools/pages.mjs X`): safer than the dev server while others are editing.
 - `node tools/coop-e2e.mjs [outDir] [--shots] [--only run|release]` — builds the game, serves it from `/diorama-game/` the way GitHub Pages does (`tools/pages.mjs`: caching, vanished files) and plays it through its menus in three browsers over WebRTC; then again with two different releases.
 - What these cannot show: all pages sit on one machine, so ICE only ever uses local addresses. Connections between homes have to be tried by hand. Nor is a real background tab or a sleeping phone covered; the world keeps running in a hidden tab through a worker timer, checked with page timers held to 1 Hz.
 - `/?shot=1&lab=net` — top-down map without 3D. `&host=1`, `&join=ABCDE`, `&bot=1`, `&auto=2`.
