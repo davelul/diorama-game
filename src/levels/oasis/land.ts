@@ -42,10 +42,13 @@ export const CAMELS: { x: number; z: number; rot: number; pose: 'sit' | 'stand' 
 ];
 export const FIRE = { x: 21.4, z: 20.1 };
 
-/** market stalls: middle, half size, yaw. Everything on this list blocks the way. */
-export const STALLS: Record<'spice' | 'fruit' | 'pots' | 'rugs' | 'brass' | 'dyer' | 'melons', Site> = {
-  spice: { x: 9.6, z: 0.15, hx: 1.55, hz: 0.95, rot: 0.06 }, fruit: { x: 2.9, z: 9.5, hx: 1.25, hz: 0.8, rot: -0.12 }, pots: { x: 21.4, z: 6.2, hx: 1.6, hz: 0.95, rot: 0.2 }, rugs: { x: 22.4, z: 2.5, hx: 1.75, hz: 0.85, rot: -0.1 },
-  brass: { x: 9.6, z: 15.6, hx: 1.25, hz: 0.85, rot: 0.22 }, dyer: { x: 16.0, z: -5.0, hx: 1.75, hz: 1.2, rot: 0.1 }, melons: { x: -0.1, z: 13.6, hx: 0.95, hz: 0.75, rot: 0.3 },
+/** market stalls: middle, half size, yaw, k = size of everything in it. Everything on this list blocks the way. */
+export interface Stall extends Site { k: number }
+const stall = (x: number, z: number, hx: number, hz: number, rot: number, k = 1.32): Stall => ({ x, z, hx: hx * k, hz: hz * k, rot, k });
+export const STALLS: Record<'spice' | 'fruit' | 'pots' | 'rugs' | 'brass' | 'dyer' | 'melons' | 'grain' | 'baskets', Stall> = {
+  spice: stall(9.7, 0.05, 1.55, 0.95, 0.06), fruit: stall(2.7, 9.9, 1.25, 0.8, -0.12), pots: stall(21.1, 6.7, 1.6, 0.95, 0.2), rugs: stall(22.6, 2.3, 1.75, 0.85, -0.1),
+  brass: stall(9.7, 15.8, 1.25, 0.85, 0.22), dyer: stall(16.0, -5.0, 1.75, 1.2, 0.1, 1), melons: stall(-0.3, 14.2, 0.95, 0.75, 0.3, 1.2),
+  grain: stall(11.9, 11.0, 1.35, 1.35, 0, 1), baskets: stall(12.7, 17.5, 1.1, 0.8, -0.2, 1.1),                                         // the round tent in the fork of the roads, and the basket maker
 };
 
 export const plots: PlotDef[] = [
@@ -70,6 +73,9 @@ const DUNES: Dune[] = [
   { long: 3.4, crest: [[22.6, -13.2, 0], [23.6, -11.6, 1.7], [24.2, -8.6, 2.9], [23.6, -5.6, 3.3], [25.3, -2.6, 2.9], [28.2, -0.8, 1.9], [31.4, 0.6, 1.2]] },             // eating the house
   { long: 3.4, crest: [[-4.2, -27, 1.6], [-0.4, -23.9, 2.7], [4.4, -22.5, 3.3], [8.6, -21.4, 2.6], [11.6, -21.6, 0.6]] },                                                      // behind the dovecote
   { long: 3.6, crest: [[27.2, 11.6, 0], [27.6, 14.2, 1.1], [29.0, 17.2, 1.5], [28.8, 21.4, 1.3], [30.6, 25.6, 0.7]] },                                                       // at the camels' backs
+  { long: 3.0, crest: [[-0.2, 25.9, 0.8], [1.5, 23.6, 1.4], [3.2, 21.4, 1.4], [4.0, 19.6, 0.7], [3.8, 18.2, 0]] },                                                         // three small ones that got left behind: by the south road,
+  { long: 3.0, crest: [[12.4, 26.0, 0.6], [14.6, 24.7, 1.1], [17.2, 24.5, 1.0], [19.4, 25.4, 0.2]] },                                                                       // at the front edge, so the cut shows one in section,
+  { long: 3.2, crest: [[-10.6, -1.9, 0], [-9.8, -3.1, 0.7], [-8.4, -4.2, 1.0], [-7.0, -4.3, 0.7], [-6.0, -3.4, 0]] },                                                       // and in the middle of the loop
   { long: 3.4, crest: [[-31, 8.2, 1.1], [-27.6, 9.8, 1.5], [-25.4, 13.0, 1.7], [-25.7, 17.0, 1.4], [-24.2, 20.6, 0.9], [-24.6, 24.0, 0.2]] },                                  // west of the pool
 ];
 interface Seg { ax: number; az: number; bx: number; bz: number; ha: number; hb: number; t: number; d2: number }
@@ -126,11 +132,18 @@ const RILL_Y = [9, 9, 9, 9, 0.52, 0.42, 0.33, 0.20, 0.02, -0.34];
 /** where the channel runs through the toe of the dune somebody has shovelled it open */
 const dig = (x: number, z: number, h: number): number => { if (x < -27.5 || x > -16.5 || z < 1.4 || z > 15) return h; let d = 1e9, y = 0; for (let k = 4; k < RILL.length - 1; k++) { const [ax, az] = RILL[k], ux = RILL[k + 1][0] - ax, uz = RILL[k + 1][1] - az, t = clamp01(((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz)), q = Math.hypot(x - ax - ux * t, z - az - uz * t); if (q < d) { d = q; y = RILL_Y[k] + (RILL_Y[k + 1] - RILL_Y[k]) * t; } } return -smax(-h, -(y + 0.62 * Math.max(0, d - 0.42)), 0.10); };
 // ---------------------------------------------------------------- ground
+/** Wind waves a stride high: long backs, short steep fronts. They keep clear of water, rock and whatever people have built. */
+const KEEP: [number, number, number, number][] = [...Object.values(HOUSES), ...Object.values(STALLS)].map((q) => [q.x, q.z, Math.max(q.hx, q.hz * 0.6), Math.max(q.hz, q.hx * 0.6)]);
+function waves(x: number, z: number, dn: number): number {
+  let m = smooth(1.3, 0.4, dn) * smooth(1.35, 1.8, poolR(x, z)) * smooth(2.4, 3.8, -rock(x, z)) * smooth(5.0, 7.5, Math.hypot(x - FIRE.x, z - FIRE.z)); if (x < -19 && z > -1 && z < 12) m *= smooth(-20.4, -19, x); if (m <= 0) return 0;
+  for (const [cx, cz, hx, hz] of KEEP) { const d = Math.max(Math.abs(x - cx) - hx, Math.abs(z - cz) - hz); if (d < 1.7) { m *= smooth(0.5, 1.7, d); if (m <= 0) return 0; } }
+  m *= smooth(0.24, 0.52, fbm2(x * 0.07 + 31, z * 0.07 + 4, 2) + 0.38); const q = (x * WIND[0] + z * WIND[1] + 3.2 * fbm2(x * 0.09 + 5, z * 0.09, 2) + 0.8 * fbm2(x * 0.3, z * 0.3 + 9, 2)) / 4.6, t = q - Math.floor(q); return m * 0.34 * (t < 0.875 ? (t / 0.875) ** 1.35 : 1 - (t - 0.875) / 0.125);
+}
 function open(x: number, z: number): number {
   let h = 0.42 + 0.3 * fbm2(x * 0.055 + 2, z * 0.055, 3) + 0.9 * smooth(6, -20, z) + 0.12 * fbm2(x * 0.21, z * 0.21 + 5, 2);
   h += 1.25 * smooth(4.6, 1.8, Math.hypot(x + 21.2, z + 3.4)) + 0.5 * smooth(4.2, 1.9, Math.hypot(x + 3.2, z + 14.7));     // two rock terraces that carry plots
   h += 0.55 * smooth(3.2, -4.5, -rock(x, z)) * smooth(-9, -13, z);                                                             // court rises to the façade
-  h = dig(x, z, smax(h, h + dune(x, z) - 0.05, 0.12)); return poolBed(x, z, h);
+  const dn = dune(x, z); h = dig(x, z, smax(h, h + dn - 0.05, 0.12) + waves(x, z, dn)); return poolBed(x, z, h);
 }
 function terrain(x: number, z: number): number { const h = open(x, z), r = rock(x, z) - 1.05 - (CUT - 1.05) * niche(x, z); return r <= -0.1 ? h : h + (rockTop(x, z) - h) * smooth(-0.1, 0.75, r); }
 /** exact ground: used by the art (crisp crests). `height` is the same thing baked for the game. */

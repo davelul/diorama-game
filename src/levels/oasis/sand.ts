@@ -27,7 +27,7 @@ export function laySand(engine: Engine, def: LevelDef, cloths: Cloth[], bazaar: 
       { tex: 'grass', tint: '#efe6a4', mask: m.any(m.times(m.all(damp, m.shore(0.02, 0.4, 0.08), m.patches(0.28, 0.5, 0.12, 2)), 0.75), m.times(m.all(garden, m.patches(0.4, 0.45, 0.1, 9)), 0.8)) },
       { tex: 'sand', color: '#f0dcb6', bump: 0.4, mask: (x, z) => smooth(1.10, 1.0, pool(x, z)) },                                         // washed pale under water
     ],
-    road: { tex: 'road', color: '#f1dfbf', rut: 0.7, soft: 0.3, wobble: 0.42, bump: 0.8 }, plot: { tex: 'dirt', color: '#d9b189' }, macro: { a: '#ffe9cf', b: '#f2d6cf', amount: 0.5 },
+    road: { tex: 'road', color: '#fbf2e0', rut: 0.7, soft: 0.3, wobble: 0.42, bump: 0.8 }, plot: { tex: 'dirt', color: '#d9b189' }, macro: { a: '#ffe9cf', b: '#f2d6cf', amount: 0.5 },
   });
   sharpen(T);
   const f = T.field, n = f.nx * f.nz, H = THREE.DataUtils.toHalfFloat, d = new Float32Array(n).fill(9), h = new Float32Array(n), R = 2.2, c = 0.125;
@@ -51,7 +51,7 @@ function sharpen(T: Terrain): void {
 }
 
 const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
-  key: 'oasis-sand', uniforms: { tCrest: { value: crest }, uEmber: glow, uSandW: { value: new THREE.Vector2(...WIND) }, uTrod: { value: new THREE.Color('#ecd9b8') } },
+  key: 'oasis-sand', uniforms: { tCrest: { value: crest }, uEmber: glow, uSandW: { value: new THREE.Vector2(...WIND) }, uTrod: { value: new THREE.Color('#f8ecd6') } },
   fragPars: /* glsl */`uniform sampler2D tCrest; uniform float uEmber; uniform vec2 uSandW; uniform vec3 uTrod; float oSand, oCrest, oGlint; ${STRATA_GLSL}
     vec2 oWarp(vec2 p){ vec2 q = vec2(dot(p, uSandW), dot(p, vec2(-uSandW.y, uSandW.x))); return vec2(q.x*2.7 + textureLod(tLandNoise, q*vec2(0.021, 0.012), 0.0).r*13.0 + textureLod(tLandNoise, q*vec2(0.085, 0.05) + 0.37, 0.0).g*2.6, q.y); }
     float oRip(vec2 p){ float a = oWarp(p).x*6.2831853; return sin(a + 0.55*sin(a)) * 0.5 + 0.5; }`,
@@ -59,7 +59,7 @@ const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
     vec2 ou = (vWPos.xz - uRect.xy)/uRect.zw; vec4 cr = texture2D(tCrest, ou), fl = texture2D(tField, ou), sp = texture2D(tSplat0, ou), sq = texture2D(tSplat1, ou); vec2 px1 = 1.0/uRect.zw;
     float open = smoothstep(-0.15, 0.45, fl.x)*smoothstep(-0.2, 0.4, fl.y), dry = (sp.r + sp.g)*open; oSand = max(dry, 0.45*(1.0 - open)); oCrest = smoothstep(1.7, 0.0, abs(cr.r))*cr.g;
     // hard-trodden ground: the kit's road and earth are full of little stones; here most of them are under the dust
-    { float trod = max(1.0 - open, sp.b*open)*0.62; vec3 mean = mix(uTrod, uTrod*vec3(0.80, 0.70, 0.60), smoothstep(-0.1, 0.3, fl.x)); mean *= 0.88 + 0.26*textureLod(tLandNoise, vWPos.xz*0.05, 0.0).r; diffuseColor.rgb = mix(diffuseColor.rgb, mean, trod); ldN = normalize(mix(ldN, vec3(fl.z, sqrt(max(0.02, 1.0 - dot(fl.zw, fl.zw))), fl.w), trod*0.8)); }
+    { float lane = smoothstep(0.35, -0.1, fl.x), trod = max(max(lane, smoothstep(0.3, -0.1, fl.y)), sp.b*0.8)*0.74; vec3 mean = mix(uTrod*vec3(0.80, 0.68, 0.55), uTrod, lane); mean *= 1.0 - 0.10*smoothstep(-0.55, 0.0, fl.x)*lane; mean *= 0.88 + 0.26*textureLod(tLandNoise, vWPos.xz*0.05, 0.0).r; diffuseColor.rgb = mix(diffuseColor.rgb, mean, trod); ldN = normalize(mix(ldN, vec3(fl.z, sqrt(max(0.02, 1.0 - dot(fl.zw, fl.zw))), fl.w), trod*0.8)); }
     // knife edge: on either side of the crest read the slope a hand's breadth away from it
     vec2 sl = fl.zw; if (cr.g > 0.02 && abs(cr.r) < 0.30) { vec2 e = vec2(0.13, 0.0); vec2 g = vec2(texture2D(tCrest, ou + e.xy*px1).r - texture2D(tCrest, ou - e.xy*px1).r, texture2D(tCrest, ou + e.yx*px1).r - texture2D(tCrest, ou - e.yx*px1).r); g /= max(length(g), 1e-4); sl = mix(sl, texture2D(tField, ou + g*sign(cr.r)*(0.32 - abs(cr.r))*px1).zw, smoothstep(0.02, 0.2, cr.g)); }
     vec3 gn = vec3(sl.x, sqrt(max(0.02, 1.0 - dot(sl, sl))), sl.y), g0 = vec3(fl.z, sqrt(max(0.02, 1.0 - dot(fl.zw, fl.zw))), fl.w); ldN = normalize(ldN + (gn - g0)); 
@@ -69,7 +69,8 @@ const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
       if (amp > 0.01) { vec2 p = vWPos.xz; float r0 = oRip(p); ldN = normalize(ldN - vec3(oRip(p + vec2(e, 0.0)) - r0, 0.0, oRip(p + vec2(0.0, e)) - r0)*(0.020*amp/e)); diffuseColor.rgb *= 1.0 + (r0 - 0.55)*0.22*amp; }
       // slip face: thin tongues of sand that have just let go
       if (lee > 0.02) { vec2 dn = normalize(gn.xz + 1e-4), ac = vec2(-dn.y, dn.x); vec2 q = vec2(dot(vWPos.xz, ac), dot(vWPos.xz, dn)); float a = textureLod(tLandNoise, q*vec2(0.16, 0.016), 0.0).g, b = textureLod(tLandNoise, q*vec2(0.16, 0.016) + vec2(0.004, 0.0), 0.0).g; ldN = normalize(ldN + vec3(ac.x, 0.0, ac.y)*(a - b)*5.0*lee*dry); diffuseColor.rgb *= 1.0 + (a - 0.5)*0.16*lee*dry; }
-      diffuseColor.rgb *= 1.0 + 0.10*oCrest*dry;
+      // the two faces of a dune are two colours: bleached to windward, rose where it has just fallen
+      diffuseColor.rgb *= mix(vec3(1.04, 1.03, 1.00), vec3(0.86, 0.74, 0.70), lee*dry)*(1.0 + 0.12*oCrest*(1.0 - lee));
     }
     if (sp.a > 0.02) { vec3 st = strata(tLandNoise, vWPos); float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, st*clamp(l*2.7, 0.25, 1.4), sp.a*open*0.95); }
     // glints: a grain now and then lies just right

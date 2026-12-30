@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { patchMaterial, type Patch } from '@/render/patch';
 import type { V3 } from '@/kit';
 
-/** c centre, u half width (stripes run across it), v half depth */
+/** c centre, u half width (stripes run across it), v half depth. stripes < 0: a round cloth with that many gores */
 export interface Cloth { c: V3; u: V3; v: V3; a: string; b: string; stripes: number }
 export const CLOTHS = 14;
 export function shadePatch(list: Cloth[]): Patch {
@@ -14,8 +14,8 @@ export function shadePatch(list: Cloth[]): Patch {
     fragPars: /* glsl */`uniform vec3 uClC[${CLOTHS}], uClU[${CLOTHS}], uClV[${CLOTHS}], uClA[${CLOTHS}], uClB[${CLOTHS}]; uniform float uClN[${CLOTHS}]; uniform vec4 uClBox;`,
     fragLight: /* glsl */`if (gSun < 0.97 && uSunDir.y > 0.04 && vWPos.x > uClBox.x && vWPos.z > uClBox.y && vWPos.x < uClBox.z && vWPos.z < uClBox.w && vWPos.y < 5.0) {
       vec3 T = vec3(0.0); for (int i = 0; i < ${CLOTHS}; i++) { vec3 n = cross(uClU[i], uClV[i]); float t = dot(n, uClC[i] - vWPos)/dot(n, uSunDir); if (t < 0.12 || t > 9.0) continue; vec3 q = vWPos + uSunDir*t - uClC[i]; float a = dot(q, uClU[i])/dot(uClU[i], uClU[i]), b = dot(q, uClV[i])/dot(uClV[i], uClV[i]), e = 0.03 + 0.03*t;
-        float k = smoothstep(1.0 + e, 1.0 - e, abs(a))*smoothstep(1.0 + e, 1.0 - e, abs(b)); if (k < 0.002) continue; float w = sin((a*0.5 + 0.5)*uClN[i]*3.14159265), s = smoothstep(-0.25 - t*0.12, 0.25 + t*0.12, w); T = max(T, k*mix(uClB[i], uClA[i], s)); }
-      reflectedLight.directDiffuse += T*uSunColor*max(dot(normalize(vWNrm), uSunDir), 0.0)*diffuseColor.rgb*(0.31831*0.62*(1.0 - gSun)); }`,
+        bool rd = uClN[i] < 0.0; float r = length(vec2(a, b)), k = rd ? smoothstep(1.0 + e, 1.0 - e, r) : smoothstep(1.0 + e, 1.0 - e, abs(a))*smoothstep(1.0 + e, 1.0 - e, abs(b)); if (k < 0.002) continue; float w = rd ? sin(atan(a, b)*uClN[i]*0.5)*smoothstep(0.0, 0.3, r) : sin((a*0.5 + 0.5)*uClN[i]*3.14159265), s = smoothstep(-0.25 - t*0.12, 0.25 + t*0.12, w); T = max(T, k*mix(uClB[i], uClA[i], s)); }
+      reflectedLight.directDiffuse += T*uSunColor*max(dot(normalize(vWNrm), uSunDir), 0.0)*diffuseColor.rgb*(0.31831*0.80*(1.0 - gSun)); }`,
   };
 }
 /** Give the meshes of a built batch their own copy of the kit material with extra patches on top. */
