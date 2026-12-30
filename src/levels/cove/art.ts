@@ -122,7 +122,7 @@ function afloat(b: Batch): void {
 }
 
 export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
-  const group = new THREE.Group(); group.name = 'cove'; 
+  const group = new THREE.Group(), lite = engine.quality.name === 'low'; group.name = 'cove'; 
   const land = layGround(engine, def); group.add(land.group, buildPlinth(engine, def, { wood: 'walnut', strata: [{ tex: 'dryGrass', thick: 0.16, dry: true, out: 0.1, tint: '#d8d0b0' }, { tex: 'soil', thick: 0.7, dry: true, out: -0.1 }, { tex: 'sand', thick: 0.5, flat: 0.3, out: -0.02 }, { tex: 'rock', flat: 1, out: 0.08 }] }).group);
 
   // --- models
@@ -149,8 +149,8 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 14), new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#ffcf8a', emissiveIntensity: 8 })); bulb.position.set(...flame); bulb.scale.y = 1.35; group.add(bulb);
   const lampGlow = engine.lights.add({ x: flame[0], y: flame[1], z: flame[2], color: '#ffc983', intensity: 60, radius: 15, night: 0.7, priority: 4 });
   // the beam also touches what it passes over: one real spotlight, no shadow, tilted down so it rakes the hill
-  const sweep = new THREE.SpotLight('#ffdca8', 0, 70, 0.3, 1, 0.6); sweep.position.set(...flame); sweep.layers.enableAll(); group.add(sweep, sweep.target);
-  const perch = (p: V3, yaw: number): { at: V3; yaw: number } => ({ at: p, yaw }); const gulls = new Gulls([perch(tops[0], 0.6), perch(tops[3], -0.4), perch(tops[5], 0.2), perch(built.anchors.perch[0], -0.7), perch([-16.85, 1.38, 21.2], 0.5), perch([P.house.x + 1.6, ground(P.house.x, P.house.z) + 4.75, P.house.z + 0.2], 0.3), perch(tops[1], 1)], 11, [[18, 9, 6], [-14, 8, 17], [20, 15, -10], [6, 10, 12]]); group.add(gulls.mesh);
+  const sweep = new THREE.SpotLight('#ffdca8', 0, 70, 0.3, 1, 0.6); sweep.position.set(...flame); sweep.layers.enableAll(); if (!lite) group.add(sweep, sweep.target);
+  const perch = (p: V3, yaw: number): { at: V3; yaw: number } => ({ at: p, yaw }); const gulls = new Gulls([perch(tops[0], 0.6), perch(tops[3], -0.4), perch(tops[5], 0.2), perch(built.anchors.perch[0], -0.7), perch([-16.85, 1.38, 21.2], 0.5), perch([P.house.x + 1.6, ground(P.house.x, P.house.z) + 4.75, P.house.z + 0.2], 0.3), perch(tops[1], 1)], lite ? 6 : 11, [[18, 9, 6], [-14, 8, 17], [20, 15, -10], [6, 10, 12]]); group.add(gulls.mesh);
 
   // --- motion
   const boats = BOATS.map((s) => ({ ...s, o: built.nodes[s.name], yawQ: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw) })); const up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), q = new THREE.Quaternion(); let hp = 1, hit = 99, tide: 'warn' | 'active' | 'idle' = 'idle', blaze = 1, sealUp = false, jump = false;

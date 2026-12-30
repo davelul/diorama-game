@@ -1,4 +1,5 @@
 /** 1 · Lighthouse Cove / Kystfyret — gameplay half. The land itself lives in land.ts. */
+import { CAMPAIGN } from '@/content/rosters';
 import type { Collider, LevelDef } from '../types';
 import { BOUNDS, LAMP, LOW_ROAD, PLACES as P, WATER_Y, blocked, height, paths, plots, type Place } from './land';
 
@@ -15,7 +16,7 @@ export const def: LevelDef = {
   },
   bounds: BOUNDS, height, waterY: WATER_Y, blocked, colliders, paths,
   airPaths: [
-    { pts: [[30.5, 12], [21, 9], [12, 2], [13, -7], [19.2, -12.6]], width: 4 },      // in from the open sea
+    { pts: [[15, 27], [8.5, 17], [3, 8.5], [4.6, -1.5], [11.5, -9.2], [19.2, -12.6]], width: 4 },      // in from the open sea, over the beach
     { pts: [[-30.5, 12], [-20, 14], [-9, 9], [2, 2], [12, -7], [19.2, -12.6]], width: 4 },  // over the harbour roofs
   ],
   plots, lamp: LAMP, spawn: { x: -4.4, z: 0.8 },
@@ -26,10 +27,6 @@ export const def: LevelDef = {
     shapes: [{ path: 0, from: LOW_ROAD.from, to: LOW_ROAD.to }],
     effect: { burst: 34, slow: 0.45, push: 1.6, air: false },
   }],
-  roster: {
-    intro: [{ enemy: 'silverfish', wave: 1, weight: 1 }, { enemy: 'beetle', wave: 2, weight: 1 }, { enemy: 'moth', wave: 4, weight: 0.5 }, { enemy: 'dustbunny', wave: 5, weight: 0.7 }],
-    miniboss: { enemy: 'stag', wave: 6 }, boss: { enemy: 'spider' }, threat: 1,
-  },
-  waveCount: 10, startGold: 200,
+  ...CAMPAIGN.cove,
   camera: { yaw: 0, pitch: 48, dist: 46 },
 };
