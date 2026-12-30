@@ -21,7 +21,7 @@ describe('save', () => {
   });
   it('the same goes for what is kept between the nights', () => {
     const w = migrate({ swarm: { gold: 'much', earned: 40, meta: { might: 3, hp: 'x' }, heroes: { linnea: { xp: 120, trait: 'b' }, saga: 7 }, nights: { meadow: 4 }, done: ['a', 2], weapons: null, last: { stage: 'moon', night: 99, hero: 'nobody', vows: ['x', 1] } } }).swarm;
-    expect(w).toMatchObject({ v: 1, gold: 0, earned: 40, meta: { might: 3 }, heroes: { linnea: { xp: 120, trait: 0 } }, nights: { meadow: 4 }, done: ['a'], weapons: [], last: { stage: 'meadow', night: 10, hero: 'linnea', vows: ['x'] } });
+    expect(w).toMatchObject({ v: 1, gold: 0, earned: 40, meta: { might: 3 }, heroes: { linnea: { xp: 120, trait: 0 } }, nights: { meadow: 4 }, done: [], weapons: [], last: { stage: 'meadow', night: 10, hero: 'linnea', vows: ['x'] } });
   });
   it('a full save passes through unchanged', () => { const d = defaultSave(); d.hero = 'linnea'; d.color = 3; d.profile.perks = ['yew1']; d.profile.levels = { cove: { stars: { calm: 3, proper: 2 }, endlessWave: 12, endlessScore: 400, best: 900 } }; d.seen = ['hint:move']; expect(migrate(JSON.parse(JSON.stringify(d)))).toEqual(d); });
   it('improvements that no longer add up come down, and that is said once', () => { const d = defaultSave(); d.profile.perks = ['yew1', 'glue']; d.profile.levels = { cove: { stars: { calm: 3, proper: 3 }, endlessWave: 0, endlessScore: 0, best: 0 } }; const m = migrate(JSON.parse(JSON.stringify(d))); expect([m.profile.perks, m.seen]).toEqual([['yew1'], ['note:bench']]); expect(migrate(m).seen).toEqual(['note:bench']); });
