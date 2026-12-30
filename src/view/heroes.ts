@@ -59,7 +59,7 @@ class Actor {
     let humans = 0; for (const q of c.state.heroes) if (q.state !== 'gone' && !isBot(q)) humans++;
     const want = humans > 1 && !isBot(h) && (!local || c.localSlots.length > 1) ? 1 : 0; this.tagK = damp(this.tagK, want, 6, dt); const top = this.y + (f.d.neckY + f.d.topY + 0.30 + f.pose.lift * 0.5) * HERO_SCALE; this.tag.set(x, top, z, this.tagK);
     // ---- an arrow over your own head, only when there is somebody to be mistaken for
-    this.ptrK = damp(this.ptrK, local && this.tagK < 0.1 && (humans > 1 || c.state.heroes.length > 1) ? 1 : 0, 6, dt); this.ptr.set(x, top, z, this.ptrK);
+    this.ptrK = damp(this.ptrK, local && this.tagK < 0.1 && (humans > 1 || c.state.heroes.length > 1) ? 1 : 0, 6, dt); this.ptr.set(x, top, z, this.ptrK, local && this.tagK < 0.1 ? 1 : 0);
   }
   dispose(c: ViewCtx): void { PARTY.value[this.slot].w = 0; this.fig.object.removeFromParent(); this.xray.dispose(); (this.xray.material as THREE.Material).dispose(); this.ghosts.mesh.removeFromParent(); this.ghosts.dispose(); this.tag.mesh.removeFromParent(); this.tag.dispose(); this.ptr.mesh.removeFromParent(); this.ptr.dispose(); this.fig.dispose(); if (this.light) c.engine.lights.remove(this.light); if (this.lamp) c.engine.lights.remove(this.lamp); setBend(this.slot, 0, -999, 0, 0); }
 }

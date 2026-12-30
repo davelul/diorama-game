@@ -9,15 +9,15 @@ const DEPTH = /* glsl */`uniform highp sampler2D tOpaqueDepth; uniform vec2 uRes
 
 /** where the party stands (feet, world space; w = size, 0 = nobody): a friend in front is not cover */
 export const PARTY = { value: Array.from({ length: 4 }, () => new THREE.Vector4()) };
-/** One flat shape in the player's colour, a tone lighter toward the light, hatched; written opaque, so overlapping limbs never add up. */
+/** One flat shape in the player's colour, pale at the rim, hatched; written opaque, so overlapping limbs never add up. */
 export function xrayMesh(geo: THREE.BufferGeometry, bones: THREE.Texture, color: { value: THREE.Color }): THREE.InstancedMesh {
   const m = new THREE.ShaderMaterial({
     uniforms: { tBones: { value: bones }, uPlayer: color, tOpaque: U.tOpaque, tOpaqueDepth: U.tOpaqueDepth, uResolution: U.uResolution, uCamNearFar: U.uCamNearFar, uInvExp: FX.uInvExp, uParty: PARTY },
-    vertexShader: SKIN_GLSL + /* glsl */`varying float vZ, vF; varying vec3 vV; void main(){ mat4 b = figM(0); vec4 v = modelViewMatrix * vec4((b * vec4(position, 1.0)).xyz, 1.0); vec3 n = normalize((modelViewMatrix * vec4(mat3(b) * normal, 0.0)).xyz + 1e-5); v.xy += n.xy * 0.0007 * -v.z; vF = n.z; vZ = -v.z; vV = v.xyz; gl_Position = projectionMatrix * v; }`,
+    vertexShader: SKIN_GLSL + /* glsl */`varying float vZ, vF; varying vec3 vV; void main(){ mat4 b = figM(0); vec4 v = modelViewMatrix * vec4((b * vec4(position, 1.0)).xyz, 1.0); vec3 n = normalize((modelViewMatrix * vec4(mat3(b) * normal, 0.0)).xyz + 1e-5); v.xy += n.xy * 0.0011 * -v.z; vF = n.z; vZ = -v.z; vV = v.xyz; gl_Position = projectionMatrix * v; }`,
     fragmentShader: DEPTH + /* glsl */`varying float vZ, vF; varying vec3 vV; uniform vec4 uParty[4]; uniform vec3 uPlayer; uniform sampler2D tOpaque; uniform float uInvExp;
       void main(){ float sz = sceneZ(vec2(0.0)), d = vZ - sz; if (d < 1.25) discard; vec3 hit = vV * (sz / vZ); for (int i = 0; i < 4; i++) if (uParty[i].w > 0.0) { vec3 q = hit - (viewMatrix * vec4(uParty[i].xyz, 1.0)).xyz, up = viewMatrix[1].xyz; float h = dot(q, up) / uParty[i].w; if (h > -0.1 && h < 2.1 && length(q - up * dot(q, up)) < 0.62 * uParty[i].w) discard; }
-        float k = smoothstep(1.25, 1.6, d), edge = 1.0 - smoothstep(0.30, 0.42, abs(vF)), hatch = smoothstep(0.35, 0.65, abs(fract((gl_FragCoord.x + gl_FragCoord.y) / 8.0) - 0.5) * 2.0); vec3 bg = texture2D(tOpaque, gl_FragCoord.xy / uResolution).rgb, pc = mix(uPlayer, vec3(1.0, 0.94, 0.82), 0.22) * uInvExp;
-        gl_FragColor = vec4(mix(bg, pc * mix(0.72, 1.25, edge), mix(0.50 + 0.18 * hatch, 0.95, edge) * k), 1.0); }`,
+        float k = smoothstep(1.25, 1.6, d), edge = 1.0 - smoothstep(0.26, 0.36, abs(vF)), hatch = smoothstep(0.35, 0.65, abs(fract((gl_FragCoord.x + gl_FragCoord.y) / 8.0) - 0.5) * 2.0); vec3 bg = texture2D(tOpaque, gl_FragCoord.xy / uResolution).rgb, pc = mix(uPlayer * 1.25, vec3(1.0, 0.94, 0.82), 0.10) * uInvExp;
+        gl_FragColor = vec4(mix(bg, mix(pc, vec3(1.0, 0.96, 0.88) * 0.95 * uInvExp, edge), mix(0.74 + 0.16 * hatch, 0.96, edge) * k), 1.0); }`,
     depthTest: false, depthWrite: false, transparent: true, blending: THREE.NoBlending,
   });
   const o = new THREE.InstancedMesh(geo, m, 1); o.setMatrixAt(0, new THREE.Matrix4()); o.frustumCulled = false; o.layers.set(LAYER.FX); o.renderOrder = -50; return o;

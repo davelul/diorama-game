@@ -57,15 +57,17 @@ export class Markers {
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose(); }
 }
 
-/** Your own hero: a small arrow over the head in your colour, in front of everything, the same size at every distance. */
+/** Your own hero: a small arrow over the head in your colour, in front of everything, the same size at every distance. With friends around it always shows (k); alone only while something hides the figure (`cover` = how much that counts). */
 export class Pointer {
-  readonly mesh: THREE.Mesh; private uK = { value: 0 }; private uI = { value: 0 };
+  readonly mesh: THREE.Mesh; private uK = { value: 0 }; private uI = { value: 0 }; private uC = { value: 0 };
   constructor(color: { value: THREE.Color }, slot: number) {
-    this.uI.value = slot; const m = new THREE.ShaderMaterial({ uniforms: { uPlayer: color, uK: this.uK, uSlot: this.uI, uInvExp: FX.uInvExp, uTime: U.uTime }, transparent: true, depthTest: false, depthWrite: false, vertexShader: /* glsl */`varying vec2 vP; uniform float uK, uTime; void main(){ vP = position.xy * 2.0 - vec2(0.0, 1.0); vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); float s = 0.026 * -c.z * uK; c.xy += position.xy * s; c.y += s * 0.10 * sin(uTime * 4.0); gl_Position = projectionMatrix * c; }`,
-      fragmentShader: /* glsl */`varying vec2 vP; uniform vec3 uPlayer; uniform float uK, uInvExp; void main(){ vec2 p = vP; float aa = max(fwidth(p.x), fwidth(p.y)), d = max(abs(p.x) * 0.80 - p.y * 0.60 - 0.36, p.y - 0.42 + abs(p.x) * 0.18); float al = 1.0 - smoothstep(0.24 - aa, 0.24 + aa, d); if (al < 0.01) discard; vec3 c = mix(uPlayer * 1.15, mix(uPlayer, vec3(1.0), 0.5), step(0.12, p.y)); c = mix(c, vec3(1.0, 0.98, 0.93), smoothstep(-aa, aa, d)); c = mix(c, vec3(0.05, 0.03, 0.08), smoothstep(0.13 - aa, 0.13 + aa, d)); gl_FragColor = vec4(c * uInvExp * 0.92, al * min(1.0, uK * 1.5)); }` });
+    this.uI.value = slot; const m = new THREE.ShaderMaterial({ uniforms: { uPlayer: color, uK: this.uK, uSlot: this.uI, uInvExp: FX.uInvExp, uTime: U.uTime, uCover: this.uC, tOpaqueDepth: U.tOpaqueDepth, uCamNearFar: U.uCamNearFar }, transparent: true, depthTest: false, depthWrite: false, vertexShader: /* glsl */`varying vec2 vP; varying float vK; uniform float uK, uTime, uCover; uniform vec2 uCamNearFar; uniform highp sampler2D tOpaqueDepth;
+      float hid(float o){ vec4 p = modelViewMatrix * vec4(0.0, -o, 0.0, 1.0), q = projectionMatrix * p; float d = textureLod(tOpaqueDepth, clamp(q.xy / q.w * 0.5 + 0.5, 0.0, 1.0), 0.0).r, n = uCamNearFar.x, f = uCamNearFar.y; return smoothstep(1.2, 1.9, -p.z - n * f / (f - d * (f - n))); }
+      void main(){ vP = position.xy * 2.0 - vec2(0.0, 1.0); vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); vK = uK; if (uCover > 0.0) vK = max(uK, uCover * smoothstep(0.35, 0.85, (hid(0.45) + hid(0.80) + hid(1.15) + hid(1.50) + hid(1.85)) * 0.2)); float s = 0.026 * -c.z * vK; c.xy += position.xy * s; c.y += s * 0.10 * sin(uTime * 4.0); gl_Position = projectionMatrix * c; }`,
+      fragmentShader: /* glsl */`varying vec2 vP; varying float vK; uniform vec3 uPlayer; uniform float uInvExp; void main(){ if (vK < 0.01) discard; vec2 p = vP; float aa = max(fwidth(p.x), fwidth(p.y)), d = max(abs(p.x) * 0.80 - p.y * 0.60 - 0.36, p.y - 0.42 + abs(p.x) * 0.18); float al = 1.0 - smoothstep(0.24 - aa, 0.24 + aa, d); if (al < 0.01) discard; vec3 c = mix(uPlayer * 1.15, mix(uPlayer, vec3(1.0), 0.5), step(0.12, p.y)); c = mix(c, vec3(1.0, 0.98, 0.93), smoothstep(-aa, aa, d)); c = mix(c, vec3(0.05, 0.03, 0.08), smoothstep(0.13 - aa, 0.13 + aa, d)); gl_FragColor = vec4(c * uInvExp * 0.92, al * min(1.0, vK * 1.5)); }` });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), m); this.mesh.frustumCulled = false; this.mesh.layers.set(LAYER.FX); this.mesh.renderOrder = 61;
   }
-  set(x: number, y: number, z: number, k: number): void { this.mesh.position.set(x, y, z); this.uK.value = k; this.mesh.visible = k > 0.01; }
+  set(x: number, y: number, z: number, k: number, cover = 0): void { this.mesh.position.set(x, y, z); this.uK.value = k; this.uC.value = cover; this.mesh.visible = k > 0.01 || cover > 0; }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
 
