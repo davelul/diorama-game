@@ -44,7 +44,7 @@ export function specimens(ctx: ArtContext, group: THREE.Group, b: Batch, labels:
 // ------------------------------------------------------------------ spectacles
 export function spectacles(group: THREE.Group, b: Batch): void {
   const G = PROPS.glasses, y = pageY(local(ATLAS, G.x, G.z)[0]) + 0.03, R = 1.42, lean = -0.26, M = '#8a5a2b';
-  const lg = lathe([[0, -0.10], [0.5, -0.088], [1.0, -0.05], [R - 0.04, 0.0], [1.0, 0.05], [0.5, 0.088], [0, 0.10]], 44, { bevel: 0, crease: 180 }).rot(Math.PI / 2, 0, 0).toBuffer(), lm = mat('glass', { color: '#eef7f4', bend: 1.5, density: 0.08 });
+  const lg = lathe([[0, -0.10], [0.5, -0.088], [1.0, -0.05], [R - 0.04, 0.0], [1.0, 0.05], [0.5, 0.088], [0, 0.10]], 44, { bevel: 0, crease: 180, exact: true }).rot(Math.PI / 2, 0, 0).toBuffer(), lm = mat('glass', { color: '#eef7f4', bend: 1.5, density: 0.08 });
   const root = new THREE.Group(); root.position.set(G.x, y, G.z); root.rotation.set(lean, G.rot, 0, 'YXZ'); group.add(root); for (const s of [-1, 1]) { const m = new THREE.Mesh(lg, lm); m.position.set(s * 1.66, R + 0.07, 0); m.castShadow = false; setLayer(m, LAYER.REFRACT); m.name = 'lens'; root.add(m); }
   b.at([G.x, y, G.z], G.rot, () => {
     b.at([0, 0, 0], [lean, 0, 0], () => {

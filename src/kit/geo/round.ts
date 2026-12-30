@@ -5,7 +5,7 @@ import { bevelled, detail, keepRows, sides } from '@/core/detail';
 import { Geo, type V2, type V3 } from './core';
 
 const TAU = Math.PI * 2;
-export interface LatheOpts {
+export interface LatheOpts { /** as modelled at every quality: for lenses, where the light bends along the facets */ exact?: boolean;
   /** 'tri' (default: no seams, grain/brushing runs vertically) or 'uv' (texture wraps: u up the profile, v around, metric) */
   map?: 'tri' | 'uv';
   /** chamfer sharp corners of the profile by this much (default 0.02; 0 = keep) */
@@ -32,8 +32,8 @@ export function chamfer(pts: V2[], r: number, minAngle = 30): V2[] {
 const thinLine = (P: V2[]): V2[] => { if (!detail.thin || P.length < 4) return P; return keepRows(P.length, (a, k, b) => { const x = P[b][0] - P[a][0], y = P[b][1] - P[a][1], l = Math.hypot(x, y) || 1, u = P[k][0] - P[a][0], v = P[k][1] - P[a][1]; return Math.max(Math.abs(u * y - v * x) / l, -(u * x + v * y), u * x + v * y - l * l); }).map((k) => P[k]); };
 /** Revolve a profile [[radius, y], …] (bottom → top on the outside) around Y. Corners are bevelled and shaded as soft edges. */
 export function lathe(profile: V2[], seg = 16, o: LatheOpts = {}): Geo {
-  const arc = o.arc ?? TAU, cr = o.crease ?? 62; if (!o.shape) seg = sides(seg, Math.max(...profile.map((p) => p[0])), arc);
-  const g = new Geo(), pf = thinLine(chamfer(profile, cr > 80 ? o.bevel ?? 0.02 : bevelled(o.bevel ?? 0.02))), n = pf.length, st = o.start ?? 0, uv = o.map === 'uv', ccos = Math.cos((cr * Math.PI) / 180);
+  const arc = o.arc ?? TAU, cr = o.crease ?? 62; if (!o.shape && !o.exact) seg = sides(seg, Math.max(...profile.map((p) => p[0])), arc);
+  const g = new Geo(), fine = chamfer(profile, cr > 80 || o.exact ? o.bevel ?? 0.02 : bevelled(o.bevel ?? 0.02)), pf = o.exact ? fine : thinLine(fine), n = pf.length, st = o.start ?? 0, uv = o.map === 'uv', ccos = Math.cos((cr * Math.PI) / 180);
   // segment normals; at creases duplicate the ring
   const sn: V2[] = []; for (let k = 0; k < n - 1; k++) { const dx = pf[k + 1][0] - pf[k][0], dy = pf[k + 1][1] - pf[k][1], l = Math.hypot(dx, dy) || 1; sn.push([dy / l, -dx / l]); }
   const len = pf.map((p, k) => (k ? Math.hypot(p[0] - pf[k - 1][0], p[1] - pf[k - 1][1]) : 0)); const rMax = Math.max(...pf.map((p) => p[0])); const y0 = pf[0][1], yh = pf[n - 1][1] - y0 || 1;

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Rng } from '@/core/rng';
 import { clamp, clamp01, lerp, noise2, smooth } from '@/core/math';
+import { detail } from '@/core/detail';
 import { depthMaterialFor, patchMaterial, type Patch } from '@/render/patch';
 import type { Engine } from '@/render/engine';
 import { BEND } from '@/kit/flora/wind';
@@ -17,7 +18,7 @@ interface Body {
 }
 /** nose at z=+0.5, root of the tail at z=−0.3, unit length without the tail fin */
 function fishGeo(b: Body): THREE.BufferGeometry {
-  const p: number[] = [], c: number[] = [], k: number[] = [], ix: number[] = []; const R = b.rings ?? 14, S = b.seg ?? 10, z = (t: number): number => 0.5 - 0.8 * t;
+  const p: number[] = [], c: number[] = [], k: number[] = [], ix: number[] = []; const small = (b.rings ?? 14) < 40 && detail.name === 'low', R = small ? 8 : b.rings ?? 14, S = small ? 6 : b.seg ?? 10, z = (t: number): number => 0.5 - 0.8 * t;
   const v = (x: number, y: number, q: number, col: [C3, number], fin = 0): number => { p.push(x, y, q); c.push(...col[0]); k.push(fin, col[1]); return p.length / 3 - 1; };
   for (let i = 0; i <= R; i++) { const t = i / R; for (let j = 0; j <= S; j++) { const a = (j / S) * Math.PI * 2, s = Math.sin(a), y = Math.cos(a); v(s * b.wid(t) * (1 - 0.15 * Math.abs(y)), y > 0 ? y * b.top(t) : y * b.bot(t), z(t), b.col(t, y)); } } for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j, d = a + S + 1; ix.push(a, d, a + 1, a + 1, d, d + 1); }
   const strip = (n: number, m: number, f: (u: number, w: number) => C3, cf: (u: number, w: number) => [C3, number]): void => { const o = p.length / 3; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const q = f(i / n, j / m); v(q[0], q[1], q[2], cf(i / n, j / m), 0.15 + 0.85 * (j / m)); } for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = o + i * (m + 1) + j, d = a + m + 1; ix.push(a, d, a + 1, a + 1, d, d + 1); } };

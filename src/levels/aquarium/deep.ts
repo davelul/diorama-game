@@ -142,7 +142,7 @@ function mirrors(ssr: number): THREE.Mesh {
 const ABS = new THREE.Vector3(0.026, 0.0035, 0.0045);
 export interface Deep { group: THREE.Group; /** where the light should keep still: roads and plots */ calm(road: (x: number, z: number) => number, plot: (x: number, z: number) => number): void; update(air: AirState): void; dispose(): void }
 export function buildDeep(engine: Engine): Deep {
-  const q = engine.quality.name, low = q === 'low'; const ca = new Caustics(low ? 256 : 512, low ? 64 : 92); engine.preRender.add(ca.render);
+  const q = engine.quality.name, low = q === 'low'; const ca = new Caustics(low ? 256 : 512, low ? 40 : 92); engine.preRender.add(ca.render);
   U.tCaustics.value = ca.rt.texture; U.uCausticsRect.value.set(0, 0, TILE, TILE); TANK.uTankK.value.w = 1;
   if (!GLOBAL_PATCHES.includes(tankPatch)) GLOBAL_PATCHES.push(tankPatch);
   const group = new THREE.Group(); group.name = 'deep'; group.userData.noFit = true; group.add(volume(low ? 4 : q === 'medium' ? 7 : 10), surface(low ? 6 : 14), mirrors(low ? 5 : 11)); let first = true;

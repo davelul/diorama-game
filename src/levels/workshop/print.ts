@@ -4,6 +4,7 @@ import '@fontsource-variable/besley';
 import '@fontsource-variable/besley/wght-italic.css';
 import '@fontsource-variable/familjen-grotesk/wght.css';
 import { Rng } from '@/core/rng';
+import { shrink } from '@/core/detail';
 import { patchMaterial, type Patch } from '@/render/patch';
 import { U } from '@/render/shared';
 
@@ -16,8 +17,8 @@ export async function fontsReady(): Promise<void> { try { await Promise.all([`50
 /** everything this level made for itself and has to clear away again */
 export const bin = new Set<{ dispose(): void }>();
 export const keep = <T extends { dispose(): void }>(x: T): T => { bin.add(x); return x; };
-export function texture(cv: HTMLCanvasElement, o: { srgb?: boolean; aniso?: number; repeat?: boolean } = {}): THREE.CanvasTexture {
-  const t = new THREE.CanvasTexture(cv); if (o.srgb !== false) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = o.aniso ?? 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; if (o.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return keep(t);
+export function texture(cv: HTMLCanvasElement, o: { srgb?: boolean; aniso?: number; repeat?: boolean; /** has no pixels to spare */ full?: boolean } = {}): THREE.CanvasTexture {
+  const t = new THREE.CanvasTexture(o.full ? cv : shrink(cv)); if (o.srgb !== false) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = o.aniso ?? 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; if (o.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return keep(t);
 }
 
 // ------------------------------------------------------------------ typesetting
