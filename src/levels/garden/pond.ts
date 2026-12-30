@@ -78,7 +78,7 @@ export class Koi {
       // a stroke, a glide: the pace breathes, but it never stops and never jumps
       const slow = Math.sin(c * 0.31 + f.ph), v = f.pace * (1 + 0.42 * slow); f.s += dt * v * f.dir; f.way.at(f.s, o); const w2 = 0.11, off = f.side + f.wide * 0.5 * Math.sin(c * w2 + f.ph * 2), dr = f.wide * 0.5 * w2 * Math.cos(c * w2 + f.ph * 2);
       const dx = o[2] * f.dir, dz = o[3] * f.dir, x = o[0] + o[3] * off, z = o[1] - o[2] * off, a = Math.atan2(dx * v + o[3] * dr, dz * v - o[2] * dr), bend = o[4] * f.dir * f.size;
-      f.tail = (f.tail + dt * (2.4 + v * 6.5)) % 6.2831853; const y = -f.deep + 0.05 * Math.sin(c * 0.19 + f.ph * 3); if (R.chance(dt * 0.012)) this.water.splash(x + Math.sin(a) * 0.5, z + Math.cos(a) * 0.5, 0.2, 0.12);
+      f.tail = (f.tail + dt * (2.4 + v * 6.5)) % 31.4159265;   /* five turns: the fins read 0.6 of it and must come out even, or they snap at every beat */ const y = -f.deep + 0.05 * Math.sin(c * 0.19 + f.ph * 3); if (R.chance(dt * 0.012)) this.water.splash(x + Math.sin(a) * 0.5, z + Math.cos(a) * 0.5, 0.2, 0.12);
       this.e.set(0, a, clamp(bend, -0.6, 0.6) * -0.12); this.m.compose(this.p.set(x, y, z), this.q.setFromEuler(this.e), this.s.setScalar(f.size)); this.mesh.setMatrixAt(i, this.m); this.dyn.setXYZW(i, f.tail, clamp(bend / 1.5, -0.6, 0.6), 0.55 + v * 0.9, 0);
     } this.mesh.instanceMatrix.needsUpdate = true; this.dyn.needsUpdate = true;
   }
