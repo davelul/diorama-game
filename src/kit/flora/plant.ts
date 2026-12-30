@@ -35,8 +35,10 @@ export interface PlantOpts extends PlantStyle, FloraLook {
   /** give it the terrain to darken the ground underneath and paint needles/leaves */
   terrain?: Terrain;
 }
-/** A level names the colour of a leaf as it grows; the painter mixes it fuller and lighter, and the sunny one a touch yellower. The kit's own colours are mixed already. */
-const paint = (c: THREE.ColorRepresentation, sun: boolean): V3 => { const q = new THREE.Color(c), h = { h: 0, s: 0, l: 0 }; q.getHSL(h, THREE.SRGBColorSpace); const green = h.h > 0.17 && h.h < 0.45 ? 1 : 0; q.setHSL(h.h - (sun ? 0.012 * green : 0), h.s < 0.1 ? h.s : Math.min(Math.max(h.s, 0.78), h.s * 1.22), Math.min(Math.max(h.l, 0.88), h.l * (sun ? 1.14 : 1.12)), THREE.SRGBColorSpace); return [q.r, q.g, q.b]; };
+/** A level names the colour of a leaf as it grows; the painter mixes it a little cleaner. The kit's own colours are mixed already. */
+const paint = (c: THREE.ColorRepresentation, sun: boolean): V3 => { const q = new THREE.Color(c), h = { h: 0, s: 0, l: 0 }; q.getHSL(h, THREE.SRGBColorSpace); const st = (a: number, b: number): number => { const t = Math.min(1, Math.max(0, (h.h - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // olive (between straw and leaf green) looks ill among clean colours: it goes most of the way to green. Autumn and blue-greens stay what they are
+  const olive = st(0.140, 0.170) * (1 - st(0.24, 0.30)), hue = h.h + olive * ((sun ? 0.225 : 0.285) - h.h) * 0.62; q.setHSL(hue, h.s < 0.1 ? h.s : Math.min(Math.max(h.s, 0.62), h.s * 1.12), Math.min(Math.max(h.l, 0.86), h.l * (sun ? 1.08 : 1.02)), THREE.SRGBColorSpace); return [q.r, q.g, q.b]; };
 const geoCache = new WeakMap<THREE.WebGLRenderer, Map<string, THREE.BufferGeometry>>();
 /** Geometry of one variant, cached. Useful for bespoke instancing. */
 export function plantGeometry(engine: Engine, name: string, variant: number, lod: Lod, style: PlantStyle = {}, look: FloraLook = {}, seed = ''): THREE.BufferGeometry {
@@ -58,6 +60,6 @@ export function plant(engine: Engine, name: string, spots: Spot[], o: PlantOpts 
     im.receiveShadow = true; im.customDepthMaterial = fm.depth; im.userData.sways = true; im.computeBoundingSphere(); im.name = `${name}#${v}`; group.add(im);
     // the shadow is cast at rest, by simple stand-ins for the clumps: it is drawn once and kept
     const casts = o.castShadow ?? spec.shadow !== false, sg = g.userData.shadow as THREE.BufferGeometry | undefined; im.castShadow = casts && !sg;
-    if (casts && sg) { const sh = new THREE.InstancedMesh(sg, fm.mat, b.length); sh.instanceMatrix = im.instanceMatrix; sh.boundingSphere = im.boundingSphere; sh.customDepthMaterial = fm.depth; sh.userData.sways = true; sh.layers.set(LAYER.SHADOW); sh.castShadow = true; sh.name = `${name}#${v}-shadow`; group.add(sh); } });
+    if (casts && sg) { const sh = new THREE.InstancedMesh(sg, fm.mat, b.length); sh.instanceMatrix = im.instanceMatrix.clone() as THREE.InstancedBufferAttribute; /* its own copy: levels bend or move whatever they find in the group, once each */ sh.boundingSphere = im.boundingSphere; sh.customDepthMaterial = fm.depth; sh.userData.sways = true; sh.layers.set(LAYER.SHADOW); sh.castShadow = true; sh.name = `${name}#${v}-shadow`; group.add(sh); } });
   group.userData.tris = group.children.reduce((a, c) => a + (c.layers.mask !== 1 ? 0 : 1) * ((c as THREE.InstancedMesh).geometry.index!.count / 3) * (c as THREE.InstancedMesh).count, 0); return group;
 }

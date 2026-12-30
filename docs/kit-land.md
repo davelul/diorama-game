@@ -91,7 +91,7 @@ Options: `mask`, `on` (terrain layers it grows on; `[]` = ignore layers), `thin`
 Drawn like the background of an animated film (`src/kit/trees`, `src/kit/flora`):
 
 - **A crown is a few big overlapping clumps.** Each is one opaque, lumpy shape; its shading comes from the clump and the whole crown, so light and shade stay two or three large areas. Leaves are drawn only where they matter: leaf clusters along the outline, and strokes where light meets shade.
-- **Three tones**: `leaf` = body colour, `leaf2` = where the sun sits squarely, and the shade that the shared cel light makes. Parts inside the crown turn cool. Choose `leaf2` lighter and yellower than `leaf`, not just brighter. Give natural leaf colours; the kit mixes them about a fifth fuller and lighter, like its own.
+- **Three tones**: `leaf` = body colour, `leaf2` = where the sun sits squarely, and the shade that the shared cel light makes. Parts inside the crown turn cool. Choose `leaf2` lighter and yellower than `leaf`, not just brighter. Give natural leaf colours; the kit cleans them a little (olive goes towards green, autumn colours stay).
 - **Outline first.** Every species must be recognisable as a black shape (`sil=1` in the lab). Instances of one tree differ in tilt and proportions, so a few variants go a long way.
 - **Small plants** are one clear mark of colour each. Flowers read as drifts, so give them neighbours of their own kind.
 - **Cost**: some 1100–1600 triangles for a tree at `lod` 1, 300–900 at `lod` 2, 2–350 for small plants. Shadows are cast by simple stand-ins, at rest, and are drawn once. Every variant is a draw call: `variants` is capped by the quality level (`detail.kinds`), so use one species in large numbers before you add another.
