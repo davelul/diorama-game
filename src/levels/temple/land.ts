@@ -153,8 +153,11 @@ const levelled = (x: number, z: number): number => { let h = terrain(x, z); cons
 /** the stretches of road that lie on land; elsewhere the paving stands on its own feet */
 const cut = (p: Path, s0: number, s1: number): PathDef => { const n = Math.max(2, Math.round((s1 - s0) / 2.2)); return { pts: Array.from({ length: n + 1 }, (_, i): P2 => { const q = p.at(s0 + ((s1 - s0) * i) / n); return [q.x, q.z]; }), width: 3 }; };
 const LAND_STRETCH: [number, number, number][] = [[0, 0, 9.5], [0, WAY.s1 - 0.5, PLAZA_S[0]], [1, 0, 6], [1, sNear(roadB, [23, 5.4]), sNear(roadB, [21.6, -8.8])]];
+const shaped = shapeGround(levelled, LAND_STRETCH.map(([i, a, b]) => cut(roads[i], a, b)), landPlots, { shoulder: 1.7, pad: 1.7, padFade: 1.5, profile: (k, s) => { const [i, a] = LAND_STRETCH[k]; return roadY(i, a + s) - 0.1; } });
+/** no turf on the paving: earth stops a hand below it and may only climb outside the kerb */
+const cap = (x: number, z: number, h: number): number => { roads.forEach((p, i) => { const q = p.nearest(x, z); if (q.d < 3.4 && q.s < PLAZA_S[i] + 0.5) h = Math.min(h, roadY(i, q.s) - 0.12 + 1.6 * Math.max(0, q.d - 1.8)); }); const [lx, lz] = toLocal(x, z), e = Math.max(Math.abs(lx) - PLAZA.hx, PLAZA.z0 - lz, lz - PLAZA.z1); return e < 1.6 && lz > PLAZA.z0 - 0.5 ? Math.min(h, PLAZA.y - 0.14 + 1.8 * Math.max(0, e)) : h; };
 /** the ground without masonry: what the terrain mesh shows */
-export const ground = gridHeight(shapeGround(levelled, LAND_STRETCH.map(([i, a, b]) => cut(roads[i], a, b)), landPlots, { shoulder: 1.7, pad: 1.7, padFade: 1.5, profile: (k, s) => { const [i, a] = LAND_STRETCH[k]; return roadY(i, a + s) - 0.1; } }), 34, 30, 0.25);
+export const ground = gridHeight((x, z) => cap(x, z, shaped(x, z)), 34, 30, 0.25);
 
 /** signed distance to a rounded box, − inside */
 export const rbox = (x: number, z: number, hx: number, hz: number, r: number): number => { const qx = Math.abs(x) - hx + r, qz = Math.abs(z) - hz + r; return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - r; };

@@ -35,7 +35,7 @@ definePlants({ templeFig: { variants: 1, h: 18, vary: 0, sink: 0, lean: 0, build
   wood(cat([[-5.3, 1.0, 6.9], [-6.0, 1.0, 8.6], [-5.6, 1.02, 10.4], [-6.1, 0.95, 11.9], [-6.2, 0.5, 13.0], [-6.7, 0.0, 14.2], [-6.6, -0.6, 15.4]], 4), 0.17, 0.07, 7);
   // aerial roots hanging from the crown, still looking for something to hold
   s.use({ bark: 'barkSmooth', size: 1.4 }); for (let i = 0; i < pick([18, 14, 8]); i++) { const k = cl[r.int(1, cl.length - 1)], a: V3 = [k.c[0] + r.range(-0.8, 0.8), k.c[1] - k.r[1] * 0.4, k.c[2] + r.range(-0.8, 0.8)], l = r.range(1.8, 5.5); s.branch = 0.1; s.phase = i; s.tint = bark; s.tube(limb(r, a, [a[0] + r.range(-0.2, 0.2), a[1] - l, a[2] + r.range(-0.2, 0.2)], 6, 0.025), (t) => lerp(0.05, 0.018, t), { sides: 5, branchFn: (t) => t }); }
-  const leaf = b.col('leaf', '#3f6a38'), leaf2 = b.col('leaf2', '#87a347'); foliage(s, r, cl, { spray: 'broad', cards: pick([1500, 1050, 560]), size: pick([0.92, 1.08, 1.4]), centre: [c[0], c[1] - 1.6, c[2]], radius: [7.2, 3.9, 6.6], leaf, leaf2, upright: 0.25, fold: pick([0.3, 0, 0]), trans: 0.8, ragged: 0.45, flutter: 0.04, under: 0.15, soft: 0.6 });
+  const leaf = b.col('leaf', '#3f6a38'), leaf2 = b.col('leaf2', '#87a347'); foliage(s, r, cl, { spray: 'broad', cards: pick([1700, 1300, 640]), size: pick([1.05, 1.2, 1.6]), centre: [c[0], c[1] - 1.6, c[2]], radius: [7.2, 3.9, 6.6], leaf, leaf2, upright: 0.25, fold: pick([0.3, 0, 0]), trans: 0.8, ragged: 0.45, flutter: 0.04, under: 0.15, soft: 0.6 });
   for (let i = 0; i < pick([16, 12, 6]); i++) { const k = cl[r.int(3, cl.length - 1)]; vine(s, r, [k.c[0] + r.range(-0.9, 0.9), k.c[1] - k.r[1] * 0.5, k.c[2] + r.range(-0.9, 0.9)], r.range(1.4, 4.2), [0.22, 0.18, 0.1], leaf2, r.chance(0.75)); }
   void smooth;
 } } });

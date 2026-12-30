@@ -9,7 +9,7 @@ import { mask as m, scatter, type Mask, type Spot, type Terrain } from '@/kit/te
 import { definePlants } from '@/kit/flora/plant';
 import { smooth } from '@/core/math';
 import type { LevelDef } from '../types';
-import { BOUNDS, DAISES, FALL_L, FALL_R, ISLES, TEMPLE, TIERS, basinD, damLocal, ground, height, inland, masonry, plots, roads, toWorld } from './land';
+import { BOUNDS, DAISES, FALL_L, FALL_R, ISLES, TEMPLE, TIERS, basinD, damLocal, ground, height, inland, masonry, plots, roads, toLocal, toWorld } from './land';
 import './fig';
 
 type V3 = [number, number, number];
@@ -26,8 +26,12 @@ const hides = (x: number, z: number, tall: number, wide = 0.6): boolean => { con
 export function jungle(engine: Engine, def: LevelDef, land: Terrain, rng: Rng): THREE.Group {
   const g = new THREE.Group(); g.name = 'jungle'; const P = (name: string, s: Spot[], o: Parameters<typeof plant>[3] = {}): void => { g.add(plant(engine, name, s, { terrain: land, ...o })); };
   // --- the fig and the big ones behind
-  P('templeFig', [spot(TEMPLE.x, TEMPLE.z, 1, TEMPLE.rot, 0)], { terrain: undefined, leaf: '#3d6b36', leaf2: '#8dab49' });
+  P('templeFig', [spot(TEMPLE.x, TEMPLE.z, 1, TEMPLE.rot, 0)], { terrain: undefined, leaf: '#2f5c33', leaf2: '#7ea046' });
   const big = [spot(-27.4, -21.8, 1.1, 0.3), spot(-12.6, -22.6, 0.98, 2.1), spot(13.6, -23.2, 1.05, 4), spot(27.0, -21.6, 1.0, 1), spot(-27.8, -7.0, 0.9, 5), spot(28.0, -11.2, 0.92, 2.5), spot(-27.6, 2.2, 0.8, 0.7), spot(17.4, -23.9, 0.86, 3.2), spot(-17.2, -24.7, 1.2, 1.1), spot(-24.8, -24.6, 0.94, 3.9), spot(-8.2, -24.6, 0.9, 0.2), spot(9.4, -24.8, 1.22, 5.2), spot(4.4, -25.0, 0.84, 2.6), spot(25.2, -24.8, 1.18, 0.9), spot(29.0, -17.2, 0.78, 3.6), spot(-28.6, -14.8, 1.02, 1.9)]; P('jungleTree', big, { leaf: '#386436', leaf2: '#7f9f45' });
+  // the wall of green behind and beside them: heavy bushes and young crowns that close the gaps between bare trunks
+  const back: Spot[] = [], young: Spot[] = [], B = rng.fork('back'); const rim: [number, number][] = [...Array.from({ length: 21 }, (_, i): [number, number] => [-28.6 + i * 2.86, -24.6]), ...Array.from({ length: 6 }, (_, i): [number, number] => [-28.8, -20.4 + i * 3.6]), ...Array.from({ length: 5 }, (_, i): [number, number] => [28.8, -20.6 + i * 3.4])];
+  rim.forEach(([x, z], i) => { const a = x + B.range(-0.7, 0.7), c = z + (z < -24 ? B.range(-0.3, 1.5) : B.range(-0.8, 0.8)), [lx, lz] = toLocal(a, c); if (Math.abs(lx) < 8.8 && Math.abs(lz) < 6) return; if (Math.hypot(a - FALL_L.x, c - FALL_L.z) < 4.4 && c > -22 || basinD(a, c) > -0.5) return; (i % 3 === 1 && Math.abs(a - FALL_L.x) > 2 && Math.abs(a - FALL_R.x) > 2 ? young : back).push(spot(a, c, i % 3 === 1 ? B.range(0.42, 0.58) : B.range(1.25, 1.95), B.range(0, 6.28))); });
+  P('laurel', back, { seed: 'back', leaf: '#2f5a33', leaf2: '#6c9242' }); P('jungleTree', young, { seed: 'young', leaf: '#34622f', leaf2: '#86a848' });
   P('palm', [spot(-22.3, 2.2, 0.82, 2.3), spot(-23.5, -0.4, 1.0, 1.2), spot(27.9, -16.2, 0.9, 4.2), spot(12.0, -20.6, 0.95, 5.5), spot(-9.4, -20.8, 0.85, 0.4)], { leaf: '#5c8a3e', leaf2: '#8fae4c' });
   P('bamboo', [spot(-25.6, -11.0, 0.85, 1), spot(-27.4, -12.6, 0.95, 2.2), spot(26.0, -13.6, 0.72, 3)], { lod: 2, leaf: '#7ea043', leaf2: '#b4c25a' });
   P('treeFern', [[-24.6, -3.6, 1.0], [-22.4, -4.6, 0.8], [-26.2, 5.0, 0.75], [-16.0, -14.6, 0.8], [-9.6, -15.6, 0.95], [-5.6, -17.2, 0.8], [12.6, -17.4, 0.95], [18.0, -14.2, 0.7], [26.2, -9.4, 0.9], [28.6, -4.8, 0.85], [28.4, 21.6, 0.7], [-27.6, 22.8, 0.75], [-25.6, 23.8, 0.62]].map(([x, z, k], i) => spot(x, z, k, i * 1.7)), { leaf: '#4f8038', leaf2: '#86a64a' });

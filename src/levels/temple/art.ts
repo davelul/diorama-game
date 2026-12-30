@@ -10,7 +10,7 @@ import { buildPlinth } from '@/kit/plinth';
 import { Batch } from '@/kit';
 import { clamp01, damp, lerp, smooth } from '@/core/math';
 import { COURT, DAISES, FALL_L, FALL_R, GATE, HEADS, LAMP, RESERVOIR, SUNKEN, TEMPLE, WATER_Y, basinD, ground, inland, masonry, wet } from './land';
-import { CAM, build } from './stone';
+import { CAM, CANOE, build } from './stone';
 import { Sluice } from './sluice';
 import { jungle } from './jungle';
 import { DAYLIGHT } from './light';
@@ -56,11 +56,13 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   group.add(butterflies([[-14, 1.6, 5.4], [8.6, 1.5, 4.6], [22.6, 2.4, 0.4], [-9, 2.4, -11]], 3)); group.add(fish([{ at: [COURT.x + 0.6, -0.72, COURT.z], r: 2.9, n: 14, color: ['#ffb43c', '#ffd27a', '#ff8a2a'], size: 0.95 }, { at: [6.0, -0.9, 8.6], r: 2.2, n: 9, color: ['#8fd6ff', '#cfeeff'], size: 0.8 }, { at: [2.5, -1.2, 23.2], r: 1.7, n: 12, color: ['#ff9c5a', '#ffd9a0'], size: 0.9 }]));
   group.add(bubbles([SUNKEN.x + 0.35, ground(SUNKEN.x, SUNKEN.z) + 0.75, SUNKEN.z + 0.25], WATER_Y));
   const dayFoam = (water.uniforms.uFoamTint.value as THREE.Color).clone(), biolume = new THREE.Color(0.35, 2.6, 2.3); let hp = 1, hit = 99, blaze = 1, loud = false;
+  const boat = built.nodes.canoe, up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), q = new THREE.Quaternion(), yaw = new THREE.Quaternion().setFromAxisAngle(up, CANOE.yaw);
 
   return {
     group, atmosphere: DAYLIGHT, wind: { dir: 30, strength: 0.22, gust: 0.35 }, wetness: 0.12,
     weather: [{ kind: 'pollen', amount: (d) => (d < 0.55 ? 0.4 : 0) }, { kind: 'fireflies', amount: (d) => smooth(0.5, 0.64, d) * smooth(0.99, 0.93, d) * 0.9, color: '#9dffd0' }],
     update(dt, t, _day, night) { water.update(dt, t); gate.update(dt, t); for (const s of brooks) s.update(dt, t); for (const f of falls) f.update(dt, t); built.update(dt, t, night); birds.update(dt, t);
+      const y = water.heightAt(CANOE.x, CANOE.z); if (y !== null) { water.normalAt(CANOE.x, CANOE.z, n, 1.3); boat.position.y = damp(boat.position.y, y, 5, dt); boat.quaternion.slerp(q.setFromUnitVectors(up, n).multiply(yaw), 1 - Math.exp(-3.5 * dt)); }
       // after dark whatever stirs the lagoon lights it
       (water.uniforms.uFoamTint.value as THREE.Color).copy(dayFoam).lerp(biolume, smooth(0.55, 1, night));
       const flutter = hit < 0.9 ? 0.4 + 0.6 * Math.abs(Math.sin(t * 29) * Math.sin(t * 17)) : 1 - (1 - hp) * 0.4 * (0.5 + 0.5 * Math.sin(t * 9) * Math.sin(t * 5.3)); blaze = damp(blaze, flutter * lerp(0.42, 1, hp), 16, dt); tint.copy(amber).lerp(red, clamp01((0.8 - hp) * 1.1 + (hit < 0.6 ? 0.35 : 0))); flame.set(blaze * lerp(0.75, 1.15, night), tint, 1 - hp + (hit < 0.6 ? 0.5 : 0)); glow.color.copy(tint); glow.intensity = 46 * blaze * (0.94 + 0.06 * Math.sin(t * 7.3) * Math.sin(t * 3.1));
