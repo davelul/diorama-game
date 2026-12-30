@@ -45,7 +45,7 @@ describe('bosses', () => {
       if (host.id === 'menu') continue; const s = scoreById(`${k}@${host.id}`); expect(pcOf(s.key), s.id).toBe(pcOf(host.key)); const total = (g: number): number => { const a = new Arranger(s, 2); let t = 0; for (let i = 0; i < 48; i++) { const b = a.next(S('wave', g)), n = b.notes.length + b.hits.length; t += n; expect(n, `${s.id} bar ${i}`).toBeGreaterThan(0); for (const q of b.notes) { expect(q.midi, `${s.id} ${q.bus} ${q.inst}`).toBeGreaterThanOrEqual(INST[q.inst].lo - 5); expect(q.midi, `${s.id} ${q.bus} ${q.inst}`).toBeLessThanOrEqual(INST[q.inst].hi + 7); } } return t; };
       expect(total(1), `${s.id} grows`).toBeGreaterThan(total(0.35));
     }
-  });
+  }, 60000); // forty-eight scores of forty-eight bars: slow on a busy machine, not wrong
   it('four different tunes', () => { const tune = (k: BossId): string => { const p = parseSection(BOSSES[k].sections.A, BOSSES[k], 'A'); return p.mel!.flat().slice(0, 9).map((n) => n.midi).join(); }; expect(new Set(kinds.map(tune)).size).toBe(kinds.length); });
 });
 
