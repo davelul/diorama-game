@@ -13,7 +13,7 @@ import { CameraRig } from './camera';
 import { createEnemies } from './enemies';
 import { createHeroes } from './heroes';
 import { createSoldiers } from './soldiers';
-import { createTowers } from './towers';
+import { createTowers, design, prewarmTowers } from './towers';
 import { createPlots } from './plots';
 import { createProjectiles } from './projectiles';
 import { createPickups } from './pickups';
@@ -42,6 +42,7 @@ export class GameView {
     const make = [createPlots, createTowers, createHeroes, createEnemies, createSoldiers, createProjectiles, createPickups, createZones, createWeather]; const systems: ViewSystem[] = [];
     for (const f of make) { systems.push(f(ctx)); progress(0.55 + 0.3 * (systems.length / make.length)); await breathe(); }
     systems.push(ctx.vfx);
+    for (const t of state.unlocked) { design(t, 1); await breathe(); } prewarmTowers(state.unlocked);   // the first of each kind is ready when play begins, the finer ones follow in quiet moments
     return new GameView(ctx, systems);
   }
   events(ev: SimEvent[]): void { for (const e of ev) for (const s of this.systems) s.onEvent?.(e, this.ctx); }
