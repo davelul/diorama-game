@@ -1,6 +1,6 @@
 /** 3 · Stave Church Pines / Stavkirkeskogen — gameplay half. The land itself lives in land.ts. */
 import type { LevelDef } from '../types';
-import { BOUNDS, LAMP, ROPE, WATER_Y, blocked, colliders, height, paths, plots } from './land';
+import { BOUNDS, HOLLOW as H, LAMP, NEST as N, ROPE, STABBUR, WATER_Y, blocked, colliders, height, paths, plots } from './land';
 
 const L = [LAMP.x, LAMP.z] as [number, number];
 export const def: LevelDef = {
@@ -13,8 +13,10 @@ export const def: LevelDef = {
   },
   bounds: BOUNDS, height, waterY: WATER_Y, blocked, colliders, paths,
   airPaths: [
-    { pts: [[-30.5, -1], [-20, 2], [-12, 7], [-4, 3], L], width: 4 },          // between the trunks on the left
-    { pts: [[30.5, 16], [21, 13], [10, 5], [4, -1], L], width: 4 },            // low over the tarn
+    // out of the dead giant on the left, over the fork between the roads
+    { pts: [[H.x - 2.13, H.z - 1.49], [H.x, H.z], [H.x + 3.6, H.z + 2.5], [-17.6, 0.8], [-11, 5.4], [-4.2, 2.8], L], width: 4, gate: { s: 2.6, style: 'hollow', w: 1.6, h: 1.8, y: height(H.x, H.z) + H.up } },
+    // out of the nest in the stabbur's loft, low over the tarn
+    { pts: [[N.x - N.ox * 2.6, N.z - N.oz * 2.6], [N.x, N.z], [N.x + N.ox * 1.4, N.z + N.oz * 1.4], [20.4, 6.8], [13.6, 8.2], [7.4, 4.4], [2.6, -1.6], L], width: 4, gate: { s: 2.6, style: 'nest', w: 1.3, h: 1.3, y: height(STABBUR.x, STABBUR.z) + N.up } },
   ],
   plots, lamp: LAMP, spawn: { x: -1.2, z: 3.2 },
   mechs: [{

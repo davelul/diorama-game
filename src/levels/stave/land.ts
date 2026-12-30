@@ -10,11 +10,13 @@ import type { Bounds, Collider, PathDef, PlotDef } from '../types';
 export const BOUNDS: Bounds = { type: 'rect', hx: 30, hz: 26, r: 3 };
 export const WATER_Y = 0;
 
-/** A: in from the front left, through an S in the old forest. B: in from the back right, round the tarn. Both squeeze through the lychgate. */
+/** A: out of the den under the knoll at the front left, through an S in the old forest. B: out of the hollow giant at the back right, round the tarn. Both squeeze through the lychgate. */
 const LAST: P2[] = [[-8.4, -4.4], [-4.6, -3.9], [-1.35, -4.5], [-0.35, -6.4]];
-export const ROAD_A: P2[] = [[-30.5, 19.4], [-22.6, 19.6], [-15.4, 16], [-16, 8.8], [-23, 4.6], [-25.6, -3], [-22.4, -10.6], [-15.6, -11.6], [-12.6, -6.2], ...LAST];
-export const ROAD_B: P2[] = [[30.5, -12.6], [23.8, -11.4], [20.4, -5], [23, 2.6], [21, 10.6], [13.6, 15.6], [5, 15.7], [-3.4, 13], [-9.2, 7.2], [-11.8, 0.6], [-10.6, -3.4], ...LAST];
-export const paths: PathDef[] = [{ pts: ROAD_A, width: 3 }, { pts: ROAD_B, width: 3 }];
+export const ROAD_A: P2[] = [[-28.4, 11.1], [-27.06, 13.78], [-26.5, 14.9], [-23.9, 18.2], [-19.4, 18.8], [-15.4, 15.6], [-15.9, 8.8], [-23, 4.6], [-25.6, -3], [-22.4, -10.6], [-15.6, -11.6], [-12.6, -6.2], ...LAST];
+export const ROAD_B: P2[] = [[28.3, -20.3], [27.4, -17.44], [27.04, -16.3], [25.2, -12.6], [21.8, -9.4], [20.3, -4.4], [23, 2.6], [21, 10.6], [13.6, 15.6], [5, 15.7], [-3.4, 13], [-9.2, 7.2], [-11.8, 0.6], [-10.6, -3.4], ...LAST];
+/** how far along each road the opening stands */
+const MOUTH = 3;
+export const paths: PathDef[] = [{ pts: ROAD_A, width: 3, gate: { s: MOUTH, style: 'burrow', w: 2.8, h: 2.3, depth: 3.6 } }, { pts: ROAD_B, width: 3, gate: { s: MOUTH, style: 'log', w: 2.9, h: 2.4, depth: 4 } }];
 export const roads = paths.map((p, i) => new Path(p.pts, p.width, i));
 
 /** Church: local +Z is the portal, X across. Everything about it hangs on these four numbers. */
@@ -32,6 +34,10 @@ export const BELFRY = { x: 13.4, z: -9.6, rot: -0.2 };
 export const ROPE = { x: 12.6, z: -6.6 };
 export const GATE = { x: -8.1, z: -4.4, rot: Math.PI / 2 - 0.02 };
 export const STABBUR = { x: 27.0, z: -1.9, rot: -0.55 };
+/** the wasps' nest that has grown out of the stabbur's loft: middle of its opening, and which way it looks */
+export const NEST = { x: STABBUR.x + Math.sin(STABBUR.rot) * 3.6, z: STABBUR.z + Math.cos(STABBUR.rot) * 3.6, up: 3.95, ox: Math.sin(STABBUR.rot), oz: Math.cos(STABBUR.rot) };
+/** the dead giant somebody lives in */
+export const HOLLOW = { x: -27.4, z: -7.6, up: 3.0 };
 export const TROLL = { x: 17.2, z: 2.0, rot: -0.55 };
 export const RUNE = { x: -15.3, z: -2.4, rot: 0.35 };
 /** the plank bridge where road B crosses the outlet */
@@ -61,14 +67,14 @@ export const BROOK: P2[] = [[19.2, -26.6], [18.7, -22.4], [16.9, -18.4], [17.6, 
 
 export const plots: PlotDef[] = [
   // the S in the old forest
-  { x: -20.2, z: 12.6, kind: 'std' }, { x: -19.8, z: 0.0, kind: 'std' }, { x: -18.6, z: -6.6, kind: 'std' }, { x: -27.6, z: 9.6, kind: 'std', bonus: 'high' },
+  { x: -19.4, z: 12.4, kind: 'std' }, { x: -19.8, z: 0.0, kind: 'std' }, { x: -18.6, z: -6.6, kind: 'std' }, { x: -27.7, z: 1.4, kind: 'std', bonus: 'high' },
   // the fork between the two roads
   { x: -10.6, z: 12.6, kind: 'std' }, { x: -15.4, z: 3.4, kind: 'std' }, { x: -7.4, z: 2.2, kind: 'std' }, { x: -3.2, z: 8.6, kind: 'std' },
   // round the tarn
   { x: -0.6, z: 18.4, kind: 'std' }, { x: 13.4, z: 20, kind: 'std' }, { x: 16.2, z: 9.9, kind: 'std' }, { x: 26.6, z: 7.8, kind: 'std', bonus: 'high' }, { x: 24.7, z: -6.3, kind: 'std' },
   // churchyard
   { x: -4.3, z: 0.2, kind: 'std' }, { x: -7.1, z: -9.2, kind: 'std', bonus: 'high' }, { x: 2.4, z: -2.0, kind: 'std' }, { x: 19.2, z: -15.4, kind: 'std' },
-  ...([[0, 17], [0, 47], [1, 52]] as P2[]).map(([p, s]): PlotDef => { const q = roads[p].at(s); return { x: q.x, z: q.z, rot: Math.atan2(q.tx, q.tz), kind: 'path' }; }),
+  ...([[0, -15.2, 14.4], [0, -23.4, -9.4], [1, 1.4, 15.4]] as const).map(([p, x, z]): PlotDef => { const q = roads[p].at(roads[p].nearest(x, z).s); return { x: q.x, z: q.z, rot: Math.atan2(q.tx, q.tz), kind: 'path' }; }),
 ];
 
 const bump = (x: number, z: number, cx: number, cz: number, r: number): number => Math.exp(-1.6 * (((x - cx) ** 2 + (z - cz) ** 2) / (r * r)));
@@ -79,7 +85,7 @@ function terrain(x: number, z: number): number {
   h += 1.7 * smooth(-10, -24, x) * smooth(16, 0, z);                       // the old forest climbs to the left
   h += 2.6 * smooth(-15, -25, z + noise2(x * 0.22, 3) * 3);                // and to the back
   h += 0.9 * smooth(20, 28, x) * smooth(8, -2, z);
-  h += 1.5 * bump(x, z, -28, 9.4, 4.2) + 1.35 * bump(x, z, 27.4, 8, 4);    // two knolls with a view
+  h += 2.7 * bump(x, z, -29, 9.4, 4.6) + 0.7 * bump(x, z, -28, 1.4, 4) + 1.35 * bump(x, z, 27.4, 8, 4) + 1.2 * bump(x, z, 29, -21.5, 5);    // the knoll with the den in it, two with a view, and the bed the hollow giant fell into
   // hummocks: boulders and roots under a hundred years of moss
   const k = noise2(x * 0.62 + 11, z * 0.62); h += 0.38 * k * k * smooth(1, 3, h);
   // churchyard: a level terrace somebody carried up in baskets
@@ -90,8 +96,10 @@ function terrain(x: number, z: number): number {
 }
 const brookD = (x: number, z: number): number => lineD(x, z, BROOK) + (noise2(x * 1.3, z * 1.3) - 0.5) * 0.35;
 const outletD = (x: number, z: number): number => lineD(x, z, OUTLET) + (noise2(x * 1.1 + 5, z * 1.1) - 0.5) * 0.7;
-const roadProfile = (p: number, s: number, h: number): number => { const g = p === 1 ? Math.exp(-(((s - BRIDGE.s) / 5.5) ** 2)) : 0; return h + (BRIDGE.y - 0.04 - h) * g; };
-const shaped = shapeGround(terrain, paths, plots, { profile: roadProfile, shoulder: 1.7, pad: 1.55, padFade: 1.3 });
+/** only the part of a road that sees daylight is cut into the hill; the floor inside is flat */
+const FROM = MOUTH - 0.8, SILL = [1.5, 3.3], daylight = roads.map((p, i): PathDef => ({ width: paths[i].width, pts: Array.from({ length: Math.ceil((p.length - FROM) / 2) + 1 }, (_, k): P2 => { const q = p.at(Math.min(p.length, FROM + k * 2)); return [q.x, q.z]; }) }));
+const roadProfile = (p: number, s0: number, h: number): number => { const s = s0 + FROM; h += (SILL[p] - h) * smooth(12, 5, s); const g = p === 1 ? Math.exp(-(((s - BRIDGE.s) / 5.5) ** 2)) : 0; return h + (BRIDGE.y - 0.04 - h) * g; };
+const shaped = shapeGround(terrain, daylight, plots, { profile: roadProfile, shoulder: 1.7, pad: 1.55, padFade: 1.3 });
 /** the ground without the bridge: what the terrain mesh and the bed of the water show */
 export const ground = gridHeight((x, z) => {
   let h = shaped(x, z);
@@ -101,8 +109,10 @@ export const ground = gridHeight((x, z) => {
 }, 33, 29);
 
 const onBridge = (x: number, z: number): boolean => { const dx = x - BRIDGE.x, dz = z - BRIDGE.z, s = Math.sin(BRIDGE.rot), c = Math.cos(BRIDGE.rot); return Math.abs(dx * c - dz * s) < BRIDGE.hx && Math.abs(dx * s + dz * c) < BRIDGE.hz; };
-/** what you walk on, bridge included */
-export function height(x: number, z: number): number { const h = ground(x, z); return onBridge(x, z) ? Math.max(h, BRIDGE.y) : h; }
+const MOUTHS = roads.map((p) => p.at(MOUTH));
+const sill = (x: number, z: number): number => { for (let i = 0; i < 2; i++) { const m = MOUTHS[i], dx = x - m.x, dz = z - m.z, d = dx * m.tx + dz * m.tz; if (d < 0.05 && d > -4.4 && Math.abs(dx * m.tz - dz * m.tx) < 1.7) return SILL[i]; } return NaN; };
+/** what you walk on, bridge and dens included */
+export function height(x: number, z: number): number { const f = sill(x, z); if (f === f) return f; const h = ground(x, z); return onBridge(x, z) ? Math.max(h, BRIDGE.y) : h; }
 export function blocked(x: number, z: number): boolean {
   if (Math.abs(x) > 29.3 || Math.abs(z) > 25.3) return true;
   const h = height(x, z); if (h < WATER_Y - 0.6) return true; if (h < 1.8) return false;
@@ -112,15 +122,15 @@ export function blocked(x: number, z: number): boolean {
 /** The giants at the back: x, z, trunk radius, height. They were here before the church, and say so. */
 export const GIANTS: { x: number; z: number; r: number; h: number; lean: number }[] = [
   { x: -27.2, z: -22.6, r: 1.25, h: 19, lean: 0.03 }, { x: -21.4, z: -19.2, r: 1.05, h: 17.5, lean: -0.02 }, { x: -15.6, z: -22.9, r: 1.35, h: 20, lean: 0.02 }, { x: -9.8, z: -21.6, r: 0.95, h: 17, lean: 0.05 },
-  { x: -3.2, z: -23.6, r: 1.2, h: 19.5, lean: -0.03 }, { x: 1.6, z: -21.6, r: 0.8, h: 16, lean: -0.05 }, { x: 13.6, z: -23.8, r: 1.3, h: 20, lean: 0.02 }, { x: 22.4, z: -21.8, r: 1.15, h: 18.5, lean: -0.04 }, { x: 28, z: -22.4, r: 1.0, h: 17.5, lean: 0.03 }, { x: 27.8, z: -16.6, r: 0.9, h: 16, lean: 0.05 }, { x: -28.2, z: -14.2, r: 1.1, h: 17.5, lean: -0.05 },
+  { x: -3.2, z: -23.6, r: 1.2, h: 19.5, lean: -0.03 }, { x: 1.6, z: -21.6, r: 0.8, h: 16, lean: -0.05 }, { x: 13.6, z: -23.8, r: 1.3, h: 20, lean: 0.02 }, { x: 21.6, z: -22.2, r: 1.15, h: 18.5, lean: -0.04 }, { x: 25.2, z: -24.0, r: 1.0, h: 17.5, lean: 0.03 }, { x: 28.9, z: -11.8, r: 0.9, h: 16, lean: 0.05 }, { x: -28.2, z: -14.2, r: 1.1, h: 17.5, lean: -0.05 },
 ];
 /** Sized spruces with a trunk you can bump into: x, z, scale of a 7.5 u tree. */
 export const SPRUCES: [number, number, number][] = [
-  [-28.7, -8.6, 0.92], [-28.9, 1.6, 0.8], [-29, 5.0, 0.55], [-24.4, -15.4, 1.0], [-18.4, -16.2, 0.95], [-12.6, -16.8, 0.88], [-23.4, -24, 0.9], [-18.6, -24.4, 0.85], [-12.2, -24.6, 0.9], [-6.6, -24.7, 0.82], [9.4, -24.9, 0.8],
-  [16.2, -21.6, 0.9], [25.2, -19, 0.95], [22.2, -17.8, 0.72], [18.6, -24.8, 0.8], [25.3, -24.6, 0.9], [28.8, -8.6, 0.8], [29, 2.6, 0.78], [29.1, 12.4, 0.62], [28.2, 16.2, 0.66], [25.6, 19.4, 0.6], [28.4, 21.8, 0.55], [23.2, 23.4, 0.46],
+  [-28.9, -11.2, 0.8], [-29, -2.6, 0.74], [-29, 5.4, 0.55], [-24.4, -15.4, 1.0], [-18.4, -16.2, 0.95], [-12.6, -16.8, 0.88], [-23.4, -24, 0.9], [-18.6, -24.4, 0.85], [-12.2, -24.6, 0.9], [-6.6, -24.7, 0.82], [9.4, -24.9, 0.8],
+  [16.2, -21.6, 0.9], [23.4, -19.6, 0.9], [22.0, -17.2, 0.62], [18.6, -24.8, 0.8], [28.5, -24.2, 0.86], [28.9, -7.8, 0.72], [29, 2.6, 0.78], [29.1, 12.4, 0.62], [28.2, 16.2, 0.66], [25.6, 19.4, 0.6], [28.4, 21.8, 0.55], [23.2, 23.4, 0.46], [-28.4, 23.2, 0.52], [-24.2, 24.2, 0.4],
 ];
 export const BOULDERS: { x: number; z: number; r: number }[] = [
-  { x: -21.6, z: -14.6, r: 1.3 }, { x: -11.6, z: -19.4, r: 1.1 }, { x: -21.8, z: 9.4, r: 0.8 }, { x: -6.6, z: 18.8, r: 0.95 }, { x: 24.8, z: 14.6, r: 1.1 }, { x: 10.6, z: -3.2, r: 0.7 }, { x: 20.8, z: -19.4, r: 1.2 }, { x: -14, z: -19.6, r: 0.9 }, { x: 17.8, z: 23.2, r: 0.8 }, { x: -25.4, z: 14.6, r: 0.9 }, { x: 14.8, z: -0.9, r: 0.6 },
+  { x: -21.6, z: -14.6, r: 1.3 }, { x: -11.6, z: -19.4, r: 1.1 }, { x: -21.8, z: 9.4, r: 0.8 }, { x: -6.6, z: 18.8, r: 0.95 }, { x: 24.8, z: 14.6, r: 1.1 }, { x: 10.6, z: -3.2, r: 0.7 }, { x: 20.8, z: -19.4, r: 1.2 }, { x: -14, z: -19.6, r: 0.9 }, { x: 17.8, z: 23.2, r: 0.8 }, { x: -22.4, z: 15.2, r: 0.7 }, { x: 14.8, z: -0.9, r: 0.6 },
 ];
 
 /** Loose things you bump into: x, z, r. They are drawn in buildings.ts. */
@@ -129,7 +139,7 @@ const LOOSE: [number, number, number][] = [
   [-19.4, 21.5, 0.5], [-3.8, 21.4, 0.55], [24.4, 11.2, 0.42], [-26.6, -10.6, 0.45], [12.2, -13.4, 0.4],   // stumps
   [-7.0, -0.2, 0.65], [-5.4, -1.9, 0.5], [-14.4, 19.4, 0.4], [-13.4, 19.15, 0.4], [-8.2, -7.0, 0.45], [15.8, 6.7, 0.35], [15.1, 6.45, 0.35], [-4.4, 22.6, 0.15],   // stone pile, wheelbarrow, mailboxes, roof fund, drowned spruce, birdhouse
 ];
-const FALLEN: [number, number, number, number, number][] = [[-24.4, -19.6, 0.5, 5.6, 0.42], [-13.2, -23.0, -0.3, 4.2, 0.34], [20.2, -23.6, 0.8, 4.8, 0.38], [26.2, 11.6, 1.1, 3.0, 0.26], [-26.8, 13.8, -0.6, 3.2, 0.3], [23.6, 21.0, 0.25, 3.4, 0.28]];
+const FALLEN: [number, number, number, number, number][] = [[-24.4, -19.6, 0.5, 5.6, 0.42], [-13.2, -23.0, -0.3, 4.2, 0.34], [20.2, -23.6, 0.8, 4.8, 0.38], [26.2, 11.6, 1.1, 3.0, 0.26], [-27.2, 21.8, 0.3, 3.2, 0.3], [23.6, 21.0, 0.25, 3.4, 0.28]];
 
 const wallColliders = (): Collider[] => { const o: Collider[] = []; for (const w of WALLS) for (let i = 0; i < w.length - 1; i++) { const [a, b] = [w[i], w[i + 1]], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); o.push({ c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], h: [0.32, l / 2], rot: Math.atan2(dx, dz) }); } return o; };
 const boxAt = (lx: number, lz: number, hx: number, hz: number): Collider => ({ c: churchPt(lx, lz), h: [hx, hz], rot: CHURCH.rot });
