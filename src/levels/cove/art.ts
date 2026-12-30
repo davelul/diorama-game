@@ -23,16 +23,17 @@ function layGround(engine: Parameters<ArtBuilder>[0]['engine'], def: Parameters<
   const sand: Mask = (x, z) => sandy(x, z), rocky: Mask = (x, z) => 1 - sandy(x, z);
   // Few, large, quiet shapes: turf, one rock spine, sand. Everything lively (heather, shells, stones) sits at the borders between them.
   const spine: Mask = m.all(m.patches(0.085, 0.17, 0.045, 8), m.above(1.2)), holm = m.disc(HOLM.x, HOLM.z, 3.1, 0.3);
+  // The road is packed shell sand: a dry, matt wetSand (fine grain, a few fragments, no clouds) with two faint ruts; all irregularity is in its edge.
   return buildTerrain(engine, def, { ground, layers: [
     { tex: 'grass', tint: '#cfd8b0', bump: 0.6 },
     { tex: 'dryGrass', tint: '#b9cdb6', bump: 0.6, mask: m.patches(0.055, 0.3, 0.22) },
-    { tex: 'gravel', tint: '#f0eadd', mask: m.any(m.times(m.nearRoad(0.12, 0.3), 0.85), ...[P.house, P.barn, P.naust, P.keeper].map((p) => m.disc(p.x, p.z, 2.9, 0.8)), m.alongLine([[-21, 8.6], [-17, 11.2], [-12, 12.4]], 1.3, 0.7)) },
+    { tex: 'gravel', tint: '#e0d3bb', mask: m.any(m.times(m.nearRoad(0.05, 0.25), 0.8), ...[P.house, P.barn, P.naust, P.keeper].map((p) => m.disc(p.x, p.z, 2.9, 0.8)), m.alongLine([[-21, 8.6], [-17, 11.2], [-12, 12.4]], 1.3, 0.7)) },
     { tex: 'rock', tint: '#ecedec', scale: 1.35, bump: 0.8, mask: m.any(m.onSlope(0.6, 0.95), m.all(rocky, m.shore(-9, 0.8, 0.35)), m.all(spine, m.not(m.nearRoad(0.7, 0.5))), holm, m.disc(P.lighthouse.x, P.lighthouse.z, 3.6, 0.8)) },
     { tex: 'pebbles', mask: m.all(m.shore(-0.7, 0.55, 0.25), m.patches(0.3, 0.4, 0.1, 5), m.onFlat(0.45, 0.8), m.not(holm)) },
     { tex: 'snow', mask: m.all(m.above(6.6, 1.2), m.patches(0.34, 0.42, 0.06, 11), m.not(m.onSlope(1.5, 2.2))) },          // last winter, still hiding in the gullies
     { tex: 'sand', tint: '#f4f2ea', mask: m.any(m.all(sand, m.shore(-9, 0.95, 0.3), m.onFlat(0.7, 1.1)), m.shore(-9, -1.7, 0.4)) },
     { tex: 'wetSand', mask: m.all(sand, m.shore(-9, 0.1, 0.12), m.onFlat(0.7, 1.1)) },
-  ], road: { tex: 'road', color: '#d3c9b5', scale: 0.7, bump: 0.45, rut: 0.35, wobble: 0.45, soft: 0.3 }, plot: { tex: 'road', color: '#a39882', scale: 0.7, bump: 0.6 }, macro: { a: '#fbf4e4', b: '#d6e2da', amount: 0.55 } });
+  ], road: { tex: 'wetSand', color: '#c6b698', rough: 0.6, scale: 0.85, bump: 0.5, rut: 0.75, wobble: 0.6, soft: 0.14 }, plot: { tex: 'road', color: '#a39882', scale: 0.7, bump: 0.6 }, macro: { a: '#fbf4e4', b: '#d6e2da', amount: 0.55 } });
 }
 
 /** lean a planting downwind (toward −X −Z, as the sea wind blows), roots stay put */
@@ -91,17 +92,17 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
       // whichever of the two beams points into the picture gets the light
       const s = Math.cos(yaw + 0.75) > 0 ? 1 : -1; sweep.target.position.set(flame[0] + Math.sin(yaw) * s * 26, 1, flame[2] + Math.cos(yaw) * s * 26); sweep.intensity = 60 * night * blaze * clamp01(Math.abs(Math.cos(yaw + 0.75)) * 3); sweep.color.copy(tint);
     },
-    // The tide. The bore needs a good two seconds from the open edge to the beach, so it is let go during the warning and lands as the effect begins.
+    // The tide. The bore needs four to five seconds from the open edge to the road, so it is let go early in the warning and lands as the effect begins.
     onMech(_i, phase, progress) {
-      const next = phase === 'warn' ? (progress < 0.36 ? 'ebb' : 'bore') : 'calm'; if (next === tide || (phase === 'active' && tide === 'bore')) return; tide = next; const M = def.mechs[0];
-      if (next === 'ebb') { water.setLevel(WATER_Y - 0.65, M.warn * 0.34); water.swellScale = 0.3; }                    // the sea holds its breath
-      else if (next === 'bore') { water.setLevel(WATER_Y, 1.2); water.surge(1.55, M.warn * 0.64 + M.dur + 1.5); water.swellScale = 1.5; }   // and lets go
+      const next = phase === 'warn' ? (progress < 0.28 ? 'ebb' : 'bore') : 'calm'; if (next === tide || (phase === 'active' && tide === 'bore')) return; tide = next; const M = def.mechs[0];
+      if (next === 'ebb') { water.setLevel(WATER_Y - 0.65, M.warn * 0.26); water.swellScale = 0.3; }                    // the sea holds its breath
+      else if (next === 'bore') { water.setLevel(WATER_Y, 1.2); water.surge(1.3, M.warn * 0.72 + M.dur + 0.8); water.swellScale = 1.4; }   // and lets go
       else { water.setLevel(WATER_Y, 1.5); water.swellScale = 1; }
     },
     onLamp(h, age) { hp = h; hit = age; },
     dispose() { water.dispose(); land.dispose(); built.dispose(); beam.dispose(); gulls.dispose(); },
     beauty: [
-      { pos: [-15, 13.5, 47], look: [3.5, 3.2, -2], fov: 30, day: 0.42, aperture: 0.32, focus: 52 },              // the whole cove in the last sun
+      { pos: [-14, 14.5, 50], look: [2.2, 3.4, -3], fov: 31, day: 0.42, aperture: 0.2, focus: 55 },              // the whole cove in the last sun
       { pos: [25.1, 1.75, 10.4], look: [23.1, 4.0, -1.8], fov: 46, day: 0.03, aperture: 0.16, focus: 5.6 },                 // committee meeting under the light
       { pos: [-13, 5.2, 27.5], look: [-20, 0.9, 17.5], fov: 26, day: 0.62, aperture: 0.7 },                           // nothing biting
     ],
