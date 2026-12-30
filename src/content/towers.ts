@@ -81,8 +81,8 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     desc: l('Slow, fragrant smoke that goes straight through armour.', 'Langsom, velduftende røyk som går rett gjennom panser.'),
     air: true, ground: true, plot: 'std', unlock: 2,
     levels: [{ cost: 90, range: 8.5, period: 2.6, dps: 9, radius: 2.4 }, { cost: 75, range: 9, period: 2.4, dps: 15, radius: 2.6 }, { cost: 115, range: 9.5, period: 2.2, dps: 24, radius: 2.8 }],
-    a: { cost: 190, range: 12, period: 2.1, dmg: 95, dps: 24, radius: 2.5, bonus: 1.2, name: l('Mothball', 'Møllkule'), desc: l('Heavy mothballs. Anything with wings will mind them more.', 'Tunge møllkuler. Alt med vinger tar det ekstra ille opp.') },
-    b: { cost: 190, range: 9.5, period: 2.4, dps: 27, radius: 3, stun: 2.2, name: l('Drowsy Smoke', 'Døsig røyk'), desc: l('Pests forget where they were going and wander back.', 'Skadedyrene glemmer hvor de skulle, og rusler tilbake.') },
+    a: { cost: 190, range: 12, period: 2.1, dmg: 112, dps: 28, radius: 2.5, bonus: 1.2, name: l('Mothball', 'Møllkule'), desc: l('Heavy mothballs. Anything with wings will mind them more.', 'Tunge møllkuler. Alt med vinger tar det ekstra ille opp.') },
+    b: { cost: 190, range: 9.5, period: 2.4, dps: 25, radius: 3, stun: 1.6, name: l('Drowsy Smoke', 'Døsig røyk'), desc: l('Pests forget where they were going and wander back.', 'Skadedyrene glemmer hvor de skulle, og rusler tilbake.') },
   },
   toybox: {
     id: 'toybox', name: l('Toy Box', 'Lekekiste'), object: l('Pine, a brass hinge, and somebody’s childhood', 'Furu, et messinghengsel og noens barndom'), role: l('Blocks the road', 'Sperrer veien'),
@@ -97,7 +97,7 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     desc: l('Towers nearby keep better time. So do bows.', 'Tårn i nærheten holder takten bedre. Det gjør buer også.'),
     air: false, ground: false, plot: 'std', unlock: 6,
     levels: [{ cost: 80, range: 8, rate: 0.24, bow: 0.12 }, { cost: 65, range: 8.8, rate: 0.38, bow: 0.18 }, { cost: 90, range: 9.6, rate: 0.55, bow: 0.25 }],
-    a: { cost: 160, range: 11, rate: 0.95, bow: 0.45, name: l('Waltz', 'Vals'), desc: l('Faster still, in three-four time.', 'Enda raskere, i trefjerdedelstakt.') },
+    a: { cost: 160, range: 11, rate: 1.1, bow: 0.5, name: l('Waltz', 'Vals'), desc: l('Faster still, in three-four time.', 'Enda raskere, i trefjerdedelstakt.') },
     b: { cost: 160, range: 11, rate: 0.55, bow: 0.25, period: 6, count: 9, stun: 2.8, name: l('Lullaby', 'Vuggesang'), desc: l('Every so often a few pests lie down and sleep.', 'Med jevne mellomrom legger noen skadedyr seg ned og sover.') },
   },
   moneybox: {
