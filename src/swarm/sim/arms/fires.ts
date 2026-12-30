@@ -1,20 +1,23 @@
 /** What burns: matches, the lantern, the burning glass. */
 import type { Area } from '../../types';
 import type { Arm, AreaSpec, HeroX, SwarmWorld } from '../api';
-import { TAU, aura, blast, blow, fire, memory, pose, ready, standing, thick, toward, used } from './common';
+import { TAU, aura, blast, blow, fire, makeRoom, memory, pose, ready, solo, standing, thick, toward, used } from './common';
 
 // ---------- matches: the ground burns ----------
+const hearth = memory(() => ({ lit: [] as Area[] }));
 export const matches: Arm = {
   tick(w, me, o, s, dt) {
     if (!ready(o, dt)) return; const h = me.h, l = thick(w, h.x, h.z, s.v.reach, s.area, s.amount); if (!l.length) return; used(o, s.cd); const first = toward(h.x, h.z, l[0].x, l[0].z); pose(w, me, o, first, s.cd); fire(w, me, o, first);
+    // a few large fires rather than a sea of them: more, longer and faster make them hotter
+    const lit = hearth(o).lit, most = s.v.pull > 0 ? solo(w, 5, 3) : solo(w, 6, 4), R = Math.min(3.4, s.area), hot = s.dmg * Math.max(1, s.amount * s.dur / s.cd / most) * (s.area / R);
     for (let i = 0; i < s.amount; i++) {
       const p = l[i % l.length], a = i * 2.4, off = i < l.length ? 0 : s.area * 1.5, x = p.x + Math.sin(a) * off, z = p.z + Math.cos(a) * off, d = Math.hypot(x - h.x, z - h.z), life = 0.5 + d * 0.02;
       w.shoot({ kind: 'matches', owner: me.slot, src: 'matches', x: h.x, z: h.z, h: 1, dir: toward(h.x, h.z, x, z), speed: d / life, r: 0.35, life, dmg: 0, lob: true, evolved: o.evolved, onEnd: (X, Z) => {
-        if (s.v.blast > 0) blast(w, X, Z, s.area, s.dmg * s.v.blast, blow(me, 'matches', { crit: s.crit, critMul: s.critMul, knock: 0.6 }), o.evolved);
-        const pull = s.v.pull, spec: AreaSpec = { kind: 'fire', owner: me.slot, src: 'matches', x: X, z: Z, r: s.area, dur: s.dur, dmg: s.dmg, beat: 0.4, evolved: o.evolved };
+        if (s.v.blast > 0) blast(w, X, Z, R, s.dmg * s.v.blast, blow(me, 'matches', { crit: s.crit, critMul: s.critMul, knock: 0.6 }), o.evolved);
+        const pull = s.v.pull, spec: AreaSpec = { kind: 'fire', owner: me.slot, src: 'matches', x: X, z: Z, r: R, dur: s.dur, dmg: hot, beat: 0.4, evolved: o.evolved };
         if (s.v.burn > 0) spec.onBeat = (m): void => w.ail(m, 'burn', s.v.burn, s.dmg * 1.5, me.slot);
         if (pull > 0) { let k = 0; spec.step = (A): void => { if (++k % 3) return; for (const m of w.query(A.x, A.z, A.r * 1.5)) { const dx = A.x - m.f.x, dz = A.z - m.f.z, q = Math.hypot(dx, dz); if (q > A.r * 0.35) w.push(m, dx / q * pull * 0.1 * (m.mass > 8 ? 1 : m.mass), dz / q * pull * 0.1 * (m.mass > 8 ? 1 : m.mass)); } }; }
-        w.area(spec);
+        makeRoom(w, lit, most); lit.push(w.area(spec));
       } });
     }
   },

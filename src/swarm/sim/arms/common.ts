@@ -2,7 +2,7 @@
 import { TAU } from '@/core/math';
 import { WEAPON_OF } from '../../content/figures';
 import { toughness } from '../../content/nights';
-import type { Area, HurtSrc, OwnedWeapon } from '../../types';
+import type { Area, HurtSrc, OwnedWeapon, Shot } from '../../types';
 import type { ArmStats, AreaSpec, FoeX, HeroX, HurtOpts, SwarmWorld } from '../api';
 
 export { TAU };
@@ -20,6 +20,17 @@ export const blow = (me: HeroX, src: HurtSrc, s: { crit: number; critMul: number
 /** The air is full: fewer shots, each worth more, so that four grown figures together stay within what a step may cost. `times` is what each shot counts for. */
 export const thin = { times: 1 };
 export function few(w: SwarmWorld, n: number, least = 1): number { const l = w.state.shots.length; if (l < 150 || n <= least) { thin.times = 1; return n; } const k = Math.max(least, Math.round(n * Math.max(0.3, 1 - (l - 150) / 200))); thin.times = n / k; return k; }
+
+/** Large things hide the pests, the glimmers and the danger: of each kind only so many are about at once, and none wider than `wide`. What is left out goes into the blows of the others (`worth`), so that one more, longer, wider and faster still count. */
+export const room = { n: 0, r: 0, worth: 1 };
+export function spare(w: SwarmWorld, live: Shot[], amount: number, most: number, s: { area: number; cd: number }, lasts: number, wide: number): typeof room {
+  const now = w.state.time; let k = 0; for (const q of live) if (q.life > 0 && now - q.bornT < q.life) live[k++] = q; live.length = k;
+  room.r = Math.min(wide, s.area); room.worth = Math.max(1, amount * lasts / Math.max(0.1, s.cd) / most) * (s.area / room.r); room.n = Math.max(0, Math.min(few(w, amount), most - k)); if (room.n > 0) room.worth *= thin.times; return room;
+}
+/** the same for places: the oldest goes out when a new one has no room */
+export function makeRoom(w: SwarmWorld, live: Area[], most: number): void { const now = w.state.time; let k = 0; for (const a of live) if (a.dur > 0 && now - a.bornT < a.dur) live[k++] = a; live.length = k; while (live.length >= most) { const a = live.shift()!; a.dur = Math.min(a.dur, now - a.bornT + 0.25); } }
+/** alone or in twos one may have more about than in a company of three or four */
+export const solo = (w: SwarmWorld, alone: number, company: number): number => (w.heroes.length > 2 ? company : alone);
 
 const near: FoeX[] = [], dist: number[] = [];
 /** the n nearest, nearest first; the list is used again by the next call */

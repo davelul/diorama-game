@@ -1,7 +1,7 @@
 /** What comes down from above: thimble mortar and flatiron. */
 import type { Arm, FoeX, HeroX, ArmStats, SwarmWorld } from '../api';
-import type { OwnedWeapon } from '../../types';
-import { TAU, blast, blow, few, fire, memory, ready, thick, toward, used } from './common';
+import type { Area, OwnedWeapon } from '../../types';
+import { TAU, blast, blow, few, fire, makeRoom, memory, ready, solo, thick, toward, used } from './common';
 
 // ---------- mortar ----------
 export const mortar: Arm = {
@@ -19,20 +19,20 @@ export const mortar: Arm = {
 };
 
 // ---------- iron: the toughest first ----------
-const aim = memory(() => ({ ids: [] as number[] }));
+const aim = memory(() => ({ ids: [] as number[], steam: [] as Area[] }));
 function toughest(w: SwarmWorld, x: number, z: number, reach: number, not: number[]): FoeX | null { let b: FoeX | null = null; for (const m of w.query(x, z, reach)) if ((!b || m.f.hp > b.f.hp) && !not.includes(m.f.id)) b = m; return b; }
-function drop(w: SwarmWorld, me: HeroX, o: OwnedWeapon, s: ArmStats, t: FoeX, left: number, wait: number): void {
+function drop(w: SwarmWorld, me: HeroX, o: OwnedWeapon, s: ArmStats, t: FoeX, left: number, wait: number, worth: number): void {
   const life = 0.5 + wait; let at: FoeX | null = t;
-  w.shoot({ kind: 'iron', owner: me.slot, src: 'iron', x: t.f.x, z: t.f.z, h: 9, dir: 0, speed: 0, r: s.area * 0.6, life, dmg: 0, lob: true, evolved: o.evolved, step: (q) => { if (at && !at.dead && w.state.time - q.bornT < life * 0.6) { q.x = at.f.x; q.z = at.f.z; } else at = null; }, onEnd: (x, z) => {
-    const n = blast(w, x, z, s.area, s.dmg, blow(me, 'iron', s), o.evolved, (m) => w.ail(m, 'stun', s.v.stun));
-    if (s.v.steam > 0) w.area({ kind: 'fire', v: 1, owner: me.slot, src: 'iron', x, z, r: s.area * 0.9, dur: s.v.steam, dmg: s.dmg * 0.07, beat: 0.4 });
+  w.shoot({ kind: 'iron', owner: me.slot, src: 'iron', x: t.f.x, z: t.f.z, h: 9, dir: 0, speed: 0, r: Math.min(1.2, s.area * 0.6), life, dmg: 0, lob: true, evolved: o.evolved, step: (q) => { if (at && !at.dead && w.state.time - q.bornT < life * 0.6) { q.x = at.f.x; q.z = at.f.z; } else at = null; }, onEnd: (x, z) => {
+    const n = blast(w, x, z, s.area, s.dmg * worth, blow(me, 'iron', s), o.evolved, (m) => w.ail(m, 'stun', s.v.stun));
+    if (s.v.steam > 0 && left === s.v.again) { const l = aim(o).steam; makeRoom(w, l, solo(w, 4, 3)); l.push(w.area({ kind: 'fire', v: 1, owner: me.slot, src: 'iron', x, z, r: s.area * 0.9, dur: s.v.steam, dmg: s.dmg * worth * 0.07, beat: 0.4 })); }
     // washday: it goes on to the next one, as long as there is something to flatten
-    if (n > 0 && left > 0) { const q = toughest(w, x, z, 7, [t.f.id]); if (q) drop(w, me, o, s, q, left - 1, -0.18); }
+    if (n > 0 && left > 0) { const q = toughest(w, x, z, 7, [t.f.id]); if (q) drop(w, me, o, s, q, left - 1, -0.18, worth); }
   } });
 }
 export const iron: Arm = {
   tick(w, me, o, s, dt) {
-    if (!ready(o, dt)) return; const h = me.h, m = aim(o); m.ids.length = 0; for (let i = 0; i < s.amount; i++) { const t = toughest(w, h.x, h.z, s.v.reach, m.ids) ?? (m.ids.length ? toughest(w, h.x, h.z, s.v.reach, []) : null); if (!t) break; if (!i) { used(o, s.cd); fire(w, me, o, toward(h.x, h.z, t.f.x, t.f.z)); } m.ids.push(t.f.id); drop(w, me, o, s, t, s.v.again, i * 0.12); }
+    if (!ready(o, dt)) return; const h = me.h, m = aim(o); m.ids.length = 0; const n = Math.min(solo(w, 4, 3), s.amount), worth = s.amount / n; for (let i = 0; i < n; i++) { const t = toughest(w, h.x, h.z, s.v.reach, m.ids) ?? (m.ids.length ? toughest(w, h.x, h.z, s.v.reach, []) : null); if (!t) break; if (!i) { used(o, s.cd); fire(w, me, o, toward(h.x, h.z, t.f.x, t.f.z)); } m.ids.push(t.f.id); drop(w, me, o, s, t, s.v.again, i * 0.12, worth); }
   },
   deal(_w, _me, _o, s, m, dmg, h) { return h.src === 'iron' && s.v.big > 0 && (m.elite || m.boss) ? dmg * (1 + s.v.big) : dmg; },
 };

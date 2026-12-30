@@ -14,7 +14,7 @@ function cut(w: SwarmWorld, me: HeroX, o: OwnedWeapon, s: ArmStats): void {
   const m = mem(o), h = me.h, heavy = m.step === 3, dir = (m.k - 1) % 2 === 1 ? m.dir + Math.PI : m.dir, r = s.area * (heavy ? 1.15 : 1), arc = heavy ? 1.9 : s.v.arc, q = blow(me, 'opener', s, h), dmg = s.dmg * (heavy ? s.v.chop : 1); let n = 0; if (heavy) q.knock! += 0.8;
   for (const f of w.arc(h.x, h.z, dir, r, Math.min(TAU, arc))) { n++; if (!w.hurt(f, dmg, q) && heavy) w.ail(f, 'stun', 0.45); } w.smash(h.x + Math.sin(dir) * r * 0.5, h.z + Math.cos(dir) * r * 0.5, r * 0.6, me.slot);
   if (n && s.v.mend > 0) w.heal(me.slot, Math.min(3, n * s.v.mend));
-  if (s.v.wave > 0) w.shoot({ kind: 'wave', owner: me.slot, src: 'opener', x: h.x + Math.sin(dir), z: h.z + Math.cos(dir), h: 0.8, dir, speed: s.speed, r: 1.35 * (s.area / 4.5), life: 0.62, dmg: dmg * 0.6, pierce: 99, knock: 0.3, crit: s.crit, critMul: s.critMul, evolved: true });
+  if (s.v.wave > 0) w.shoot({ kind: 'wave', owner: me.slot, src: 'opener', x: h.x + Math.sin(dir), z: h.z + Math.cos(dir), h: 0.8, dir, speed: s.speed, r: Math.min(1.5, 1.35 * (s.area / 4.5)), life: 0.62, dmg: dmg * 0.6, pierce: 99, knock: 0.3, crit: s.crit, critMul: s.critMul, evolved: true });
 }
 export const opener: Arm = {
   tick(w, me, o, s, dt) {

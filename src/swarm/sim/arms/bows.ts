@@ -1,7 +1,7 @@
 /** What is aimed: longbow, musket, buttons, paper planes. */
 import type { Shot } from '../../types';
 import type { Arm, ArmStats, FoeX, HeroX, ShotSpec, SwarmWorld } from '../api';
-import { TAU, blast, blow, closest, few, fire, memory, pose, ready, thick, thin, toward, used } from './common';
+import { TAU, blast, blow, closest, few, fire, memory, pose, ready, solo, spare, thick, thin, toward, used } from './common';
 
 // ---------- longbow: the nearest first, every arrow another pest ----------
 const bow = memory(() => ({ n: 0 }));
@@ -52,14 +52,14 @@ export const buttons: Arm = {
 };
 
 // ---------- planes: one pest after another ----------
-const hangar = memory(() => ({ got: 0, turn: 0 }));
-function plane(w: SwarmWorld, me: HeroX, s: ArmStats, x: number, z: number, dir: number, crane: boolean, dmg: number): void {
-  w.shoot({ kind: crane ? 'crane' : 'plane', owner: me.slot, src: 'planes', x, z, h: crane ? 1.5 : 1.2, dir, speed: s.speed * (crane ? 1.15 : 1), r: s.area, life: s.dur, dmg, pierce: s.pierce, homing: 7.5, crit: s.crit, critMul: s.critMul, evolved: crane });
+const hangar = memory(() => ({ out: [] as Shot[], got: 0, turn: 0 }));
+function plane(w: SwarmWorld, me: HeroX, s: ArmStats, x: number, z: number, dir: number, crane: boolean, dmg: number): Shot {
+  return w.shoot({ kind: crane ? 'crane' : 'plane', owner: me.slot, src: 'planes', x, z, h: crane ? 1.5 : 1.2, dir, speed: s.speed * (crane ? 1.15 : 1), r: Math.min(0.5, s.area), life: s.dur, dmg, pierce: s.pierce, homing: 7.5, crit: s.crit, critMul: s.critMul, evolved: crane });
 }
 export const planes: Arm = {
   tick(w, me, o, s, dt) {
-    if (!ready(o, dt)) return; const h = me.h; if (!w.nearest(h.x, h.z, 15)) return; const n = few(w, s.amount), k = hangar(o), t = thin.times; used(o, s.cd); k.turn += 0.7; fire(w, me, o, h.dir);
-    for (let i = 0; i < n; i++) plane(w, me, s, h.x, h.z, k.turn + i / n * TAU, o.evolved, s.dmg * t);
+    if (!ready(o, dt)) return; const h = me.h; if (!w.nearest(h.x, h.z, 15)) return; const k = hangar(o), { n, worth } = spare(w, k.out, s.amount, solo(w, 16, 9), s, Math.min(s.dur, 0.5 * (s.pierce + 1)), 0.5); if (!n) return; used(o, s.cd); k.turn += 0.7; fire(w, me, o, h.dir);
+    for (let i = 0; i < n; i++) k.out.push(plane(w, me, s, h.x, h.z, k.turn + i / n * TAU, o.evolved, s.dmg * worth));
   },
   pickup(w, me, o, s, kind) { if (!(s.v.crane > 0) || (kind !== 'glim1' && kind !== 'glim2' && kind !== 'glim3')) return; const k = hangar(o); if (++k.got >= s.v.crane) { k.got = 0; if (few(w, 2) === 2) plane(w, me, s, me.h.x, me.h.z, w.rng.range(0, TAU), true, s.dmg); } },
 };

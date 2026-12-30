@@ -6,7 +6,7 @@ import { PASSIVES } from '@/swarm/content/passives';
 import { RELICS, RELIC_IDS } from '@/swarm/content/relics';
 import { WEAPONS, armLine, armNums, evolutionOf } from '@/swarm/content/weapons';
 import { ULTS } from '@/swarm/sim/arms';
-import { PASSIVE_IDS, WEAPON_IDS, type WeaponId } from '@/swarm/types';
+import { PASSIVE_IDS, WEAPON_IDS, type PassiveId, type WeaponId } from '@/swarm/types';
 import { Bench, HOURS, crowd, type Loadout } from '../tools/swarm-arms/bench';
 
 const words = (t: L, where: string, most = 200): void => { for (const s of [t.en, t.no]) { expect(s.length, where).toBeGreaterThan(1); expect(s.length, `${where}: ${s}`).toBeLessThanOrEqual(most); expect(s, where).not.toMatch(/[{}!]|NaN|undefined|\b0 %/); } };
@@ -29,6 +29,10 @@ describe('weapons at work', { timeout: 120000 }, () => {
   });
   it('an evolved weapon is clearly more than its eighth level', () => { for (const id of WEAPON_IDS) { const sum = (ev: boolean): number => (['near', 'mid'] as const).reduce((a, how) => a + crowd({ weapons: [[id, 8, ev]] }, HOURS['8'], how, 6).dps, 0); expect(sum(true) / sum(false), id).toBeGreaterThan(1.35); } });
   it('the same evening twice is the same evening', () => { const one = (): string => { const b = run({ hero: 'rune', weapons: [['quill', 8, true], ['leyden', 8, true], ['top', 8], ['toybox', 8, true], ['censer', 8, true], ['marbles', 8, true]], relics: ['metronome', 'stray', 'mothjar'] }, 8), s = b.w.state; return JSON.stringify([s.heroes[0].damage, s.kills, s.shots, s.foes.slice(0, 20)]); }; expect(one()).toBe(one()); });
+  it('large things of ours never hide the picture: a dozen at most, whatever one carries', () => {
+    const boost = [['spool', 5], ['magnifier', 5], ['clockwork', 5], ['candle', 5]] as [PassiveId, number][]; for (const id of ['marbles', 'top', 'scissors', 'matches', 'iron', 'toybox', 'opener', 'mortar', 'planes'] as WeaponId[]) for (const ev of [false, true]) { const b = new Bench(HOURS.e, [{ weapons: [[id, 8, ev]], passives: boost }], 7); b.w.god = true; let most = 0; for (let i = 0; i < 300; i++) { b.step('mid'); const s = b.w.state; most = Math.max(most, s.shots.filter((q) => q.owner >= 0 && q.r > 0.5).length + s.areas.filter((q) => q.owner >= 0 && q.r > 0.5 && q.to < 0 && q.bornT + q.dur - s.time > 0.3).length + s.helpers.length); } expect(most, `${id}${ev ? '*' : ''}`).toBeLessThanOrEqual(12); }
+    const b = run({ weapons: [['marbles', 8, true]], passives: boost }, 10), l = b.w.state.shots.filter((q) => q.kind === 'marble'); expect(l.filter((q) => q.r > 1.2).length).toBe(1); expect(l.length).toBeLessThanOrEqual(5); expect(l.filter((q) => q.r > 0.61).length).toBe(1);
+  });
   it('one more of everything is felt by whatever counts its shots', () => { for (const id of ['longbow', 'musket', 'mortar', 'planes', 'scissors', 'needle'] as WeaponId[]) { const b = run({ weapons: [[id, 1]] }, 6, HOURS['4']), c = run({ weapons: [[id, 1]], passives: [['spool', 5]] }, 6, HOURS['4']); expect(c.w.state.heroes[0].damage, id).toBeGreaterThan(b.w.state.heroes[0].damage * 1.1); } });
   it('four figures with six evolved weapons each among 450 pests: the air stays clear enough', () => {
     const heroes: HeroId[] = ['naal', 'tinn', 'rune', 'saga'], b = new Bench({ ...HOURS.e, heads: 450, hp: 30 }, heroes.map((hero, i) => ({ hero, weapons: Array.from({ length: 6 }, (_, k) => [WEAPON_IDS[(i * 6 + k) % 22], 8, true] as [WeaponId, number, boolean]), passives: [['spool', 5], ['magnifier', 5], ['clockwork', 5]] })), 3); b.w.god = true; const t: number[] = []; for (let i = 0; i < 240; i++) { const a = b.armMs; b.step('mid'); t.push(b.armMs - a); } sound(b); t.sort((x, y) => x - y);
