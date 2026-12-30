@@ -19,7 +19,7 @@ Sizes in metres, times in seconds, as they are at level 1 → level 8 → evolve
 | toybox | never: read `shotT` of the helpers | `soldierball` | | helpers `tin` 2 → 5, `drummer` from level 7; evolved `nutcracker`, blow = `boom` r 1.9 |
 | musicbox | each ring 2.4 → 2, real `r` 5.4 → 7.6; `step` 2 = stuns | | `notes` attached, `r` grows from 0.6 to its last size, which is in `v` (`len` is 0), about 0.6 long; evolved = lullaby | |
 | pins | evolved only: when they shoot out, `r` 8.5, `step` 1; 0.95 out and back | | `pinsring` attached, `v` = how many, `dir` = turn, `r` = where they are right now | |
-| iron | 2.4 → 2 | `iron` falls from h 9 in 0.5 | `fire` r 2, 1.8 long (steam, src `iron`) | `boom` r 1.95 → 2.3; evolved falls again up to 4 times, 0.32 apart |
+| iron | 2.4 → 2 | `iron` falls from h 9 in 0.5 | `fire` r 2, 1.8 long, `v` 1 = steam, not flames | `boom` r 1.95 → 2.3; evolved falls again up to 4 times, 0.32 apart |
 | lantern | never | | `lantern` attached, r 2.6 → 4.2, stays; smaller ones circling with more amount; evolved also `lighthouse` len 14 | |
 | top | 2.6 → 2.1 | `top` r 0.6 → 0.85, up to 4 long, turns sharply; evolved ×4 circling for good | | |
 | scissors | 1.8 → 1.5 | `scissors` 1 → 3, 1.15 → 1.5 out and back | | |

@@ -7,7 +7,7 @@ import type { HeroId, HeroStats, PassiveId, WeaponId } from '../types';
 import type { ArmNums, ArmStep, WeaponDef } from './shapes';
 
 type Base = Partial<Omit<ArmNums, 'v'>> & { v?: Record<string, number> };
-const ZERO: ArmNums = { dmg: 0, cd: 0, area: 0, speed: 0, dur: 0, amount: 0, pierce: 0, bounce: 0, knock: 0, crit: 0, critMul: 0, v: {} };
+const ZERO: ArmNums = { dmg: 0, cd: 0, area: 0, speed: 0, dur: 0, amount: 0, pierce: 0, bounce: 0, knock: 0, crit: 0, critMul: 2, v: {} };
 const KEYS = ['dmg', 'cd', 'area', 'speed', 'dur', 'amount', 'pierce', 'bounce', 'knock', 'crit', 'critMul'] as const;
 /** base + everything the steps add, then times everything they multiply */
 function work(base: Base, steps: ArmStep[]): ArmNums {
@@ -79,11 +79,11 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     steps: [
       ['Burns {dur%} longer', 'Brenner {dur%} lenger', { mul: { dur: 1.4 } }],
       ['One more bundle', 'Én bunt til', { amount: 1 }],
-      ['The fire is {area%} wider', 'Bålet er {area%} bredere', { mul: { area: 1.18 } }],
+      ['The fire is {area%} wider', 'Bålet er {area%} bredere', { mul: { area: 1.15 } }],
       ['Goes off with a bang where it lands', 'Smeller der den lander', { v: { blast: 3 } }],
       ['One more bundle', 'Én bunt til', { amount: 1 }],
       ['Whoever leaves the fire keeps burning', 'De som går ut av bålet, brenner videre', { v: { burn: 2 } }],
-      ['{cd%} more often, {dmg%} hotter', '{cd%} oftere, {dmg%} varmere', { mul: { cd: 0.86, dmg: 1.1 } }],
+      ['{cd%} more often, {dmg%} hotter', '{cd%} oftere, {dmg%} varmere', { mul: { cd: 0.9, dmg: 1.1 } }],
     ],
     evo: { with: 'candle', name: ['Midsummer', 'Sankthans'], desc: ['Great fires that draw them in. Attendance is not voluntary.', 'Store bål som trekker dem til seg. Oppmøtet er ikke frivillig.'], step: { v: { pull: 2.4 }, mul: { area: 1.35, dmg: 1.8 } } }, uses: [...ROUND, 'lasting', 'ails'] }),
   needle: W('needle', { hero: 'naal', name: ['Needle and Thread', 'Nål og tråd'],
@@ -98,7 +98,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
       ['{dmg%} more damage', '{dmg%} mer skade', { mul: { dmg: 1.25 } }],
       ['One more needle, {cd%} more often', 'Én nål til, {cd%} oftere', { amount: 1, mul: { cd: 0.88 } }],
     ],
-    evo: { with: 'bellows', name: ['The Loom', 'Veven'], desc: ['Threads stay stretched between everything it touched. Tidy work.', 'Trådene blir stående spent mellom alt den har rørt. Pent håndverk.'], step: { v: { web: 1, cut: 0.34 }, mul: { dur: 1.6, dmg: 1.8 } } }, uses: ['might', 'haste', 'reach', 'lasting', 'amount', 'crit'] }),
+    evo: { with: 'bellows', name: ['The Loom', 'Veven'], desc: ['Threads stay stretched between everything it touched. Tidy work.', 'Trådene blir stående spent mellom alt den har rørt. Pent håndverk.'], step: { v: { web: 1 }, mul: { dur: 1.6, dmg: 1.7 } } }, uses: ['might', 'haste', 'reach', 'lasting', 'amount', 'crit'] }),
   musket: W('musket', { hero: 'tinn', name: ['Musket', 'Musketten'],
     desc: ['A cone of shot that shoves them back. Stand close, stand firm.', 'En vifte av hagl som dytter dem bakover. Stå nær, stå støtt.'],
     base: { dmg: 10, cd: 1.35, area: 9.5, speed: 32, amount: 7, pierce: 1, knock: 1.3, crit: 0.04, v: { cone: 0.62, near: 0, twice: 0, round: 0 } },
@@ -190,7 +190,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
       ['A drummer: all your weapons {drum:p} faster', 'En trommeslager: alle våpnene dine {drum:p} raskere', { v: { drum: 0.1 } }],
       ['One more soldier, {dmg%} more damage', 'Én soldat til, {dmg%} mer skade', { amount: 1, mul: { dmg: 1.6 } }],
     ],
-    evo: { with: 'spool', name: ['The Nutcrackers', 'Nøtteknekkerne'], desc: ['They walk up to pests on their own and crack them. They have waited since December.', 'De går bort til skadedyrene på egen hånd og knekker dem. De har ventet siden desember.'], step: { knock: 1, v: { crack: 1.7 }, mul: { dmg: 0.9 } } }, uses: FLY }),
+    evo: { with: 'spool', name: ['The Nutcrackers', 'Nøtteknekkerne'], desc: ['They walk up to pests on their own and crack them. They have waited since December.', 'De går bort til skadedyrene på egen hånd og knekker dem. De har ventet siden desember.'], step: { knock: -0.4, v: { crack: 1.7 }, mul: { dmg: 0.9 } } }, uses: FLY }),
   musicbox: W('musicbox', { rarity: 0, name: ['Music Box', 'Spilledåsa'],
     desc: ['Rings of notes that push everything away. Buys room when it gets tight.', 'Ringer av toner som skyver alt unna. Gir plass når det blir trangt.'],
     base: { dmg: 5.2, cd: 2.4, area: 5.4, speed: 9, amount: 1, knock: 2.2, v: { stun: 0, beat: 3, sleep: 0 } },
@@ -305,7 +305,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
       ['Strikes {cd%} more often', 'Slår {cd%} oftere', { mul: { cd: 0.88 } }],
       ['Strikes twice', 'Slår to ganger', { amount: 1 }],
       ['Every stroke staggers them for {stun} s', 'Hvert slag får dem til å vakle i {stun} s', { v: { stun: 0.5 } }],
-      ['{dmg%} louder', '{dmg%} høyere', { mul: { dmg: 1.35 } }],
+      ['{dmg%} louder', '{dmg%} høyere', { mul: { dmg: 1.25 } }],
       ['Strikes {cd%} more often', 'Slår {cd%} oftere', { mul: { cd: 0.82 } }],
       ['One more stroke', 'Ett slag til', { amount: 1 }],
     ],

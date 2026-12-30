@@ -50,7 +50,7 @@ export const lens: Arm = {
     const n = m.lit > 0 ? s.amount : 0; while (m.beams.length > n) m.beams.pop()!.a.dur = 0; if (!n) return; m.t += dt;
     // points into the thick of them, turns after them slowly, and wavers; the mirror turns all the way round
     if (across) m.now += 0.42 * s.speed * dt; else { if ((m.look += dt) > 0.6) { m.look = 0; const p = thick(w, h.x, h.z, s.v.len, 2.2, 1)[0]; if (p) m.want = toward(h.x, h.z, p.x, p.z); } const d = Math.atan2(Math.sin(m.want - m.dir), Math.cos(m.want - m.dir)), k = 0.9 * dt; m.dir += d > k ? k : d < -k ? -k : d; m.now = m.dir + Math.sin(m.t * s.speed * 1.4) * 0.4; }
-    const heat = 1 + s.v.heat * Math.min(2, across ? 2 : m.t);
+    const heat = (1 + s.v.heat * Math.min(2, across ? 2 : m.t)) * (across ? h.stats.haste : 1);
     for (let i = 0; i < n; i++) { let b = m.beams[i]; if (!b || b.a.dur <= 0 || b.a.evolved !== across) { if (b) b.a.dur = 0; b = m.beams[i] = shine(w, me, m, across); } b.a.v = i / n * TAU; b.a.len = s.v.len; b.a.r = s.area; b.spec.dmg = s.dmg * heat; b.spec.crit = s.crit; b.spec.critMul = s.critMul; }
   },
   drop(_w, _me, o) { for (const b of glass(o).beams) b.a.dur = 0; glass(o).beams.length = 0; },

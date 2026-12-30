@@ -8,9 +8,10 @@ const over = (w: SwarmWorld, a: Area): boolean => a.dur <= 0 || w.state.time - a
 export const needle: Arm = {
   tick(w, me, o, s, dt) {
     if (!ready(o, dt)) return; const h = me.h, n = few(w, s.amount), l = closest(w, h.x, h.z, 11, n); if (!l.length) return; const dmg = s.dmg * thin.times, m = mem(o); used(o, s.cd); const first = toward(h.x, h.z, l[0].f.x, l[0].f.z); pose(w, me, o, first, s.cd); fire(w, me, o, first);
-    const most = w.heroes.length > 2 ? 16 : 28, hung = (x0: number, z0: number, x1: number, z1: number): void => {
+    // more thread than the air has room for: fewer, thicker ones
+    const most = w.heroes.length > 2 ? 16 : 36, thick = Math.max(1, n * s.bounce * (s.v.web > 0 ? 2 : 1) * s.dur / s.cd / most), hung = (x0: number, z0: number, x1: number, z1: number): void => {
       const len = Math.hypot(x1 - x0, z1 - z0); if (len < 0.6 || len > 12) return; while (m.hang.length && over(w, m.hang[0])) m.hang.shift(); if (m.hang.length >= most) { const a = m.hang.shift()!; a.dur = Math.min(a.dur, w.state.time - a.bornT + 0.15); }
-      const spec: AreaSpec = { kind: 'thread', owner: me.slot, src: 'needle', x: x0, z: z0, dir: toward(x0, z0, x1, z1), len, r: 0.28, dur: s.dur, dmg: dmg * s.v.cut, beat: 0.35, evolved: o.evolved }; if (s.v.slow > 0) spec.onBeat = (q): void => w.ail(q, 'slow', 0.5, 1 - s.v.slow); m.hang.push(w.area(spec));
+      const spec: AreaSpec = { kind: 'thread', owner: me.slot, src: 'needle', x: x0, z: z0, dir: toward(x0, z0, x1, z1), len, r: 0.28, dur: s.dur, dmg: dmg * s.v.cut * thick, beat: 0.35, evolved: o.evolved }; if (s.v.slow > 0) spec.onBeat = (q): void => w.ail(q, 'slow', 0.5, 1 - s.v.slow); m.hang.push(w.area(spec));
     };
     for (let i = 0; i < n; i++) {
       const t = l[i % l.length], px: number[] = [], pz: number[] = []; let last: FoeX | null = null;

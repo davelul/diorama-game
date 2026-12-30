@@ -2,7 +2,7 @@
 import type { Arm } from '../api';
 import { blast, blow, closest, few, fire, memory, pose, ready, thin, toward, used } from './common';
 
-const mem = memory(() => ({ tick: -1, n: 0 }));
+const mem = memory(() => ({ t: 0, n: 0 }));
 export const quill: Arm = {
   tick(w, me, o, s, dt) {
     if (!ready(o, dt)) return; const h = me.h, n = few(w, s.amount), dmg = s.dmg * thin.times, l = closest(w, h.x, h.z, 13, n); if (!l.length) return;
@@ -14,7 +14,7 @@ export const quill: Arm = {
   },
   deal(_w, _me, _o, s, m, dmg) { return m.inkT > 0 ? dmg * (1 + s.v.more) : dmg; },
   kill(w, me, o, s, m) {
-    if (!(m.inkT > 0) || !(s.v.spill > 0)) return; const k = mem(o); if (k.tick !== w.state.tick) { k.tick = w.state.tick; k.n = 0; } if (k.n++ >= 6) return;   // a hundred last words in one breath are one word too many
+    if (!(m.inkT > 0) || !(s.v.spill > 0)) return; const k = mem(o); const t = w.state.time; k.n = Math.min(6, k.n + (t - k.t) * 13); k.t = t; if (k.n < 1) return; k.n--;   // a hundred last words in one breath are one word too many
     const x = m.f.x, z = m.f.z, next = s.v.next > 0; w.after(0.1, () => { blast(w, x, z, s.area * (next ? 1.25 : 1.05), s.dmg * s.v.spill, blow(me, 'quill', { crit: 0, critMul: 2, knock: 0 }, undefined, true), next, next ? (q) => w.ail(q, 'ink', s.dur) : undefined); });
   },
 };

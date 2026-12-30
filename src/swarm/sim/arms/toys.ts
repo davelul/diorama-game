@@ -43,7 +43,7 @@ export const top: Arm = {
       // the carousel: they ride for as long as there is somebody to ride around
       const n = Math.min(w.heroes.length > 2 ? 4 : 6, s.amount); o.cd = 0; o.cdMax = 1; m.dir += s.speed / s.v.ride * dt * 0.95; while (m.ride.length > n) m.ride.pop()!.life = 0;
       if (!m.spec) m.spec = { kind: 'top', owner: me.slot, src: 'top', x: h.x, z: h.z, h: 0.4, dir: 0, speed: s.speed, r: s.area, life: 0.5, dmg: s.dmg, pierce: 1e9, again: 0.42, evolved: true };
-      m.spec.dmg = s.dmg * 1.5; m.spec.knock = s.knock; m.spec.crit = s.crit; m.spec.critMul = s.critMul;
+      m.spec.dmg = s.dmg * 1.5 * h.stats.haste; m.spec.knock = s.knock; m.spec.crit = s.crit; m.spec.critMul = s.critMul;
       for (let i = 0; i < n; i++) { let q = m.ride[i]; if (!q || q.life <= 0) { const k = i, own: ShotSpec = Object.create(m.spec) as ShotSpec; own.x = h.x; own.z = h.z; own.step = (p) => { const N = m.ride.length || 1, a = m.dir + k / N * TAU, R = s.v.ride * (0.6 + 0.4 * Math.sin(w.state.time * 1.3 + k * 2.1)); p.x = h.x + Math.sin(a) * R; p.z = h.z + Math.cos(a) * R; p.dir = a + Math.PI / 2; if (!standing(me)) p.life = 0; }; q = m.ride[i] = w.shoot(own); q.bornT = now; } q.life = now - q.bornT + 0.5; q.r = s.area; }
       return;
     }

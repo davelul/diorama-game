@@ -135,7 +135,7 @@ export class World implements SwarmWorld {
       if (o.lob) { const p = Math.min(1, age / s.life); s.h = x.h0 * (1 - p) + Math.sin(p * Math.PI) * Math.min(5, 1 + s.speed * s.life * 0.22); }
       else if (o.wall && s.owner >= 0) this.wall(x); else if (!this.grid.inside(s.x, s.z, -3)) { s.life = 0; continue; }
       if (s.owner < 0) { if (!o.lob) for (const h of this.heroes) { const f = h.h; if (f.state !== 'alive') continue; const q = s.r + 0.42; if ((f.x - s.x) ** 2 + (f.z - s.z) ** 2 < q * q) { if (this.strike(h, s.x, s.z, o.dmg, null)) o.onEnd?.(s.x, s.z, s); s.life = 0; break; } } }
-      else if (!o.lob) { this.smash(s.x, s.z, s.r, s.owner); this.shotHits(x, now); }
+      else if (!o.lob) this.sweep(x, now, o.step ? 0 : s.speed * dt);
       if (s.life > 0 && now - s.bornT >= s.life) this.endShot(x);
     }
     let n = 0; const ss = this.state.shots; for (let i = 0; i < l.length; i++) if (l[i].s.life > 0) { l[n] = l[i]; ss[n] = l[i].s; n++; } l.length = n; ss.length = n;
@@ -147,6 +147,10 @@ export class World implements SwarmWorld {
     if (!this.grid.inside(s.x, s.z, 0.3)) { s.dir = Math.atan2(h.x - s.x, h.z - s.z) + this.rng.range(-0.7, 0.7); this.grid.clampIn(s, 0.4); b = true; } if (b && x.o.again === undefined) x.ids.length = x.times.length = 0;
   }
   private endShot(x: ShotX): void { const s = x.s; if (x.o.lob && s.owner >= 0) this.smash(s.x, s.z, Math.max(1, s.r), s.owner); s.life = 0; if (x.o.onEnd) { this.depth++; x.o.onEnd(s.x, s.z, s); this.depth--; } }
+  /** fast ones are looked at along the way as well, so that none flies over a pest between two steps */
+  private sweep(x: ShotX, now: number, far: number): void {
+    const s = x.s, n = far > 0.8 ? Math.ceil(far / 0.8) : 1, X = s.x, Z = s.z, dir = s.dir; for (let k = 1; k <= n; k++) { if (n > 1) { s.x = s.px + (X - s.px) * k / n; s.z = s.pz + (Z - s.pz) * k / n; } this.smash(s.x, s.z, s.r, s.owner); this.shotHits(x, now); if (s.life <= 0 || s.dir !== dir) return; }
+  }
   private shotHits(x: ShotX, now: number): void {
     const s = x.s, o = x.o, again = o.again; for (const m of this.query(s.x, s.z, s.r)) {
       const id = m.f.id, k = x.ids.indexOf(id); if (k >= 0 && (again === undefined || now - x.times[k] < again)) continue; if (k >= 0) x.times[k] = now; else { x.ids.push(id); x.times.push(now); if (x.ids.length > 40) { x.ids.shift(); x.times.shift(); } }

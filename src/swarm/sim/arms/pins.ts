@@ -13,7 +13,7 @@ export const pins: Arm = {
     m.a = aura(w, m.a, () => ({ kind: 'pinsring', owner: me.slot, src: 'pins', x: h.x, z: h.z, to: me.slot, r: s.area, dir: m.dir, dur: 1e9, v: s.amount, evolved: o.evolved, step: (A) => { A.dir = m.dir; A.r = m.r; } })); m.a.v = s.amount; m.a.evolved = o.evolved;
     const n = s.amount, R = m.r, q = blow(me, 'pins', s, h), dmg = s.dmg * (out > 0.1 ? 1.4 : 1), each = TAU / n, wait = s.cd;
     for (const f of w.query(h.x, h.z, R + 0.35)) {
-      const dx = f.f.x - h.x, dz = f.f.z - h.z, d = Math.sqrt(dx * dx + dz * dz); if (d + f.r < R - 1) continue; const a = Math.atan2(dx, dz) - m.dir, k = a - Math.round(a / each) * each; if (Math.abs(k) * Math.max(d, 0.5) > 0.42 + f.r) continue;
+      const dx = f.f.x - h.x, dz = f.f.z - h.z, d = Math.sqrt(dx * dx + dz * dz); if (d + f.r < R - 1) continue; const a = Math.atan2(dx, dz) - m.dir, k = a - Math.round(a / each) * each; if (Math.abs(k) * Math.max(d, 0.5) > 0.17 * s.area + f.r) continue;
       const t = m.hit.get(f.f.id); if (t !== undefined && now - t < wait) continue; m.hit.set(f.f.id, now); w.hurt(f, dmg, q);
     }
     w.smash(h.x + Math.sin(m.dir) * R, h.z + Math.cos(m.dir) * R, 0.5, me.slot);
