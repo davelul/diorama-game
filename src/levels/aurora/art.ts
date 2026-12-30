@@ -9,7 +9,7 @@ import { rocks } from '@/kit/rocks';
 import { damp, lerp, smooth } from '@/core/math';
 import { Rng } from '@/core/rng';
 import { MOUTH, bed, cleftD, colliders, fromShip, glacierD, hullD, landD, plots, roads, skerryD, surface } from './land';
-import { gates as makeGates } from './gates';
+import { caves, gates as makeGates } from './gates';
 import { Curtains, uAur } from './aurora';
 import { Fjord, uFloe, uTex } from './ice';
 import { brokenIce, icicles } from './bergs';
@@ -65,7 +65,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   b.node('seal', [23.9, -0.36, 21.9], -0.5, (q) => seal(q), (o, t) => { const k = smooth(-0.55, 0.1, Math.sin(t * 0.19)); o.position.y = lerp(-1.15, -0.34, k) + 0.025 * Math.sin(t * 1.4); o.rotation.y = -0.5 + 0.9 * Math.sin(t * 0.27); });
   for (const [i, x, y, z, s, c] of [[0, -4, -2.9, 25.0, 1.0, '#7c7f5e'], [1, -1.4, -3.3, 24.4, 0.8, '#6f7550'], [2, 5.2, -2.6, 24.7, 1.15, '#8a865e'], [3, 28.9, -2.8, 4.0, 1.1, '#7c7f5e']] as [number, number, number, number, number, string][]) b.node('cod' + i, [x, y, z], 0, (q) => cod(q, s, c), (o, t) => { if (i === 0) { o.position.set(x + 0.10 * Math.sin(t * 0.5), y + 0.12 * Math.sin(t * 0.33), z + 0.2); o.rotation.y = 0.12 * Math.sin(t * 0.7); } else { const w = 0.10 + 0.02 * i, a = t * w + i * 2.1, r = i === 3 ? 0.5 : 3.6; if (i === 3) { o.position.set(x + 0.2 * Math.sin(a), y + 0.2 * Math.sin(a * 1.7), z + 4.5 * Math.sin(a)); o.rotation.y = Math.cos(a) > 0 ? 0.12 * Math.sin(t * 5) : Math.PI + 0.12 * Math.sin(t * 5); } else { o.position.set(x + r * Math.sin(a), y + 0.25 * Math.sin(a * 2.1), z + 0.5 * Math.cos(a)); o.rotation.y = Math.atan2(r * Math.cos(a), -0.5 * Math.sin(a)) + 0.12 * Math.sin(t * 6 + i); } } });
   for (const [x, z, r, h] of [[-23.0, -17.9, 1.3, 0.8], [-9.8, -17.2, 1.2, 0.7], [-28.6, 2.0, 0.9, 0.5], [-15.6, -17.8, 1.0, 0.7]] as const) heap(b, at(x, z, -0.05), r, r * 0.8, h, 0.4, x); lap('parts');
-  icicles(b, drips.filter((_, i) => i % 2 === 0)); const built = b.build(); group.add(built.group); built.install(engine); lap(`batch ${(built.tris / 1000).toFixed(0)}k`);
+  caves(b, def); icicles(b, drips.filter((_, i) => i % 2 === 0)); const built = b.build(); group.add(built.group); built.install(engine); lap(`batch ${(built.tris / 1000).toFixed(0)}k`);
   const w = woods(def, rng); group.add(plant(engine, 'spruce', w.big, { snow: 0.5, seed: 'aurora' }), plant(engine, 'sapling', w.small, { snow: 0.55 })); lap('woods');
   const stones: Spot[] = scatter({ def, rng: rng.fork('rock'), count: 11, radius: 1.6, avoid: { road: 0.9, plot: 0.7, spots: [{ list: w.big, r: 1.0 }] }, scale: [0.6, 1.5], mask: (x, z) => (((z < -9.5 && x < 2) || x < -27) && skerryD(x, z) < -2 && landD(x, z) > -0.4 && landD(x, z) < 2.2 && glacierD(x, z) < -0.5 && hullD(x, z) < -1.5 && !colliders.some((c) => Math.hypot(c.c[0] - x, c.c[1] - z) < 3.4) ? 1 : 0) }); for (const s of stones) Object.assign(s, { sy: 0.55, y: (s.y ?? 0) - 0.05 }); group.add(rocks(engine, 'boulder', stones, { top: 'snow', topAmount: 1, tint: '#8f94bc' })); lap('rocks');
   const gates = makeGates(engine, def); group.add(gates.group); lap('gates');

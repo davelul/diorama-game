@@ -15,7 +15,7 @@ export interface Smokes { chimneys: V3[]; steam: V3[] }
 export function buildings(b: Batch): Smokes {
   const chimneys: V3[] = [], steam: V3[] = []; const l = hut('lodge'), s = hut('station'), k = hut('sauna');
   b.at(at(l.x, l.z, -0.12), l.rot, () => {
-    house(b, { w: l.hx * 2, d: l.hz * 2, h: 2.0, kind: 'log', color: '#7d5a3a', trim: WHITE, foundation: 0.3, footing: 0.8, roof: { cover: 'turf', snow: 1, rise: 1.75 }, front: { door: { x: -0.6, color: RED, frame: WHITE, glass: true }, windows: [{ x: -1.85, w: 0.8, h: 0.85, y: 0.62, shutters: RED }, { x: 1.35, w: 1.0, h: 0.85, y: 0.62, panes: [3, 2], shutters: RED }] }, window: { frame: WHITE, lit: 1.0 }, chimney: { x: 1.3, kind: 'stone', h: 1.5 }, lights: 2 });
+    house(b, { w: l.hx * 2, d: l.hz * 2, h: 2.0, kind: 'log', color: '#7d5a3a', trim: WHITE, foundation: 0.3, footing: 0.8, roof: { cover: 'slate', snow: 1, rise: 1.75 }, front: { door: { x: -0.6, color: RED, frame: WHITE, glass: true }, windows: [{ x: -1.85, w: 0.8, h: 0.85, y: 0.62, shutters: RED }, { x: 1.35, w: 1.0, h: 0.85, y: 0.62, panes: [3, 2], shutters: RED }] }, window: { frame: WHITE, lit: 1.0 }, chimney: { x: 1.3, kind: 'stone', h: 1.5 }, lights: 2 });
     b.anchor('lodge', [0, 0, 0]); lantern(b, { kind: 'wall', at: [0.25, 1.85, l.hz + 0.12], glow: '#ffb35c', light: 1 });
     // wreath, skis against the wall, wood stack under the eave
     b.add(ring(0.17, 0.05, 16, 6).rot(Math.PI / 2, 0, 0), 'moss', { at: [-0.6, 1.55, l.hz + 0.2], color: '#3f6238', top: 'snow' }); b.add(ball(0.045, 7), 'silk', { at: [-0.6, 1.38, l.hz + 0.25], color: '#c8201c' });
@@ -29,7 +29,7 @@ export function buildings(b: Batch): Smokes {
     b.node('vane', [s.hx - 0.25, 4.94, -0.2], 0, (q) => { q.add(cyl(0.014, 0.014, 0.18, 6), 'steel'); q.add(box(0.62, 0.02, 0.02), 'brass', { at: [0, 0.18, 0] }); q.add(sheet(2, 2, (u, v) => [-0.31 - 0.2 * u, 0.18 + (v - 0.5) * 0.2 * (0.6 + u * 0.6), 0], { thick: 0.012 }), 'brass', { bucket: 'solid' }); }, (o, t) => { o.rotation.y = 0.35 + 0.35 * Math.sin(t * 0.33) + 0.1 * Math.sin(t * 1.7); });
   });
   b.at(at(k.x, k.z, -0.1), k.rot, () => {
-    house(b, { w: k.hx * 2 - 0.1, d: k.hz * 2 - 0.1, h: 1.7, kind: 'log', color: '#5e4029', foundation: 0.2, footing: 0.6, roof: { cover: 'turf', snow: 0.95, rise: 1.0 }, front: { door: { x: 0.45, w: 0.75, h: 1.4, color: '#7d4a25', frame: '#5e4029' }, windows: [{ x: -0.6, w: 0.5, h: 0.42, y: 0.8, panes: [2, 1] }] }, window: { frame: '#5e4029', lit: 1.1, glow: '#ff9a3c' }, chimney: { x: -0.7, kind: 'stone', h: 0.9, w: 0.5, d: 0.5 }, lights: 1 });
+    house(b, { w: k.hx * 2 - 0.1, d: k.hz * 2 - 0.1, h: 1.7, kind: 'log', color: '#5e4029', foundation: 0.2, footing: 0.6, roof: { cover: 'slate', snow: 0.95, rise: 1.0 }, front: { door: { x: 0.45, w: 0.75, h: 1.4, color: '#7d4a25', frame: '#5e4029' }, windows: [{ x: -0.6, w: 0.5, h: 0.42, y: 0.8, panes: [2, 1] }] }, window: { frame: '#5e4029', lit: 1.1, glow: '#ff9a3c' }, chimney: { x: -0.7, kind: 'stone', h: 0.9, w: 0.5, d: 0.5 }, lights: 1 });
     b.add(box(0.9, 0.05, 0.09), 'wood.old', { at: [-0.55, 1.62, k.hz + 0.06] }); for (let i = 0; i < 3; i++) { b.add(cyl(0.012, 0.012, 0.08, 5).rot(Math.PI / 2, 0, 0), 'iron', { at: [-0.85 + i * 0.3, 1.6, k.hz + 0.08] }); if (i < 2) b.add(sheet(5, 4, (u, v) => [-0.98 + i * 0.32 + u * 0.24, 1.58 - v * 0.52, k.hz + 0.14 + 0.03 * Math.sin(u * 9)], { thick: 0.015 }), 'linen', { bucket: 'solid', color: i ? '#c25b4a' : '#dfe6ea', top: 'none' }); }
   });
   hotTub(b, steam); rackOfFish(b); tent(b); return { chimneys, steam };

@@ -23,7 +23,7 @@ const ink = (hex: string): string => { const c = new THREE.Color(hex); return `v
 const TILE = 0.052, REACH = (1 / TILE / 9).toFixed(3);
 /** the palette of the whole diorama: white, pale blue and violet for snow, four flat greens-to-blues for ice */
 const PAINT = /* glsl */`
-const vec3 SNOW = ${ink('#dfe9fa')}, SNOW_B = ${ink('#c3d3f5')}, SNOW_V = ${ink('#a9b7ec')}, ROAD = ${ink('#f3ebe4')}, ROAD_B = ${ink('#cfc6e2')}, ROCK_A = ${ink('#8d93bd')}, ROCK_B = ${ink('#646b9c')};
+const vec3 SNOW = ${ink('#dfe9fa')}, SNOW_B = ${ink('#c3d3f5')}, SNOW_V = ${ink('#a9b7ec')}, ROAD = ${ink('#eff0f6')}, ROAD_B = ${ink('#cfc6e2')}, ROCK_A = ${ink('#8d93bd')}, ROCK_B = ${ink('#646b9c')};
 const vec3 ICE_W = ${ink('#e6f7f8')}, ICE_A = ${ink('#b5e6ee')}, ICE_B = ${ink('#86d0e6')}, ICE_C = ${ink('#5cb2da')}, ICE_D = ${ink('#3f8fca')};
 uniform sampler2D tIce;
 vec3 iceTone(float t, float w){ vec3 c = mix(ICE_A, ICE_B, celStep(.26, t, w)); c = mix(c, ICE_C, celStep(.52, t, w)); return mix(c, ICE_D, celStep(.78, t, w)); }
