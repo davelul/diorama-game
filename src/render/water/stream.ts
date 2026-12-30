@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from '@/core/math';
 import type { Engine } from '../engine';
-import { LAYER } from '../shared';
+import { LAYER, U } from '../shared';
 import { laceTexture } from './lace';
 import { Motes } from './motes';
 import { WATER_PRESETS, type WaterKind, type WaterLook } from './presets';
@@ -33,9 +33,12 @@ export interface StreamOptions extends Partial<Omit<WaterLook, 'swell'>> {
   into?: Water; rate?: number;
 }
 const NMAX = 1024;
+/** one ripple tile serves every stream; whichever stream comes first in a frame refreshes it. Lives as long as the renderer, like the lace texture */
+const shared = new WeakMap<THREE.WebGLRenderer, { r: Ripples; at: number }>();
+function sharedRipples(r: THREE.WebGLRenderer): { r: Ripples; at: number } { let s = shared.get(r); if (!s) shared.set(r, s = { r: new Ripples({ size: 256, waves: 24, tileA: 12.7, tileB: 3.9, dir: [1, 0], spread: 1, depth: 0.4, gravity: 7 }), at: -1 }); return s; }
 export class Stream {
   readonly group = new THREE.Group(); readonly samples: RibbonSample[]; readonly length: number;
-  private u: Record<string, THREE.IUniform>; private rip: Ripples; private t = 0; private hook: (r: THREE.WebGLRenderer) => void; private tex: THREE.DataTexture; private mats: THREE.Material[] = []; private src: Source | null = null; private motes: Motes[] = [];
+  private u: Record<string, THREE.IUniform>; private t = 0; private hook: (r: THREE.WebGLRenderer, dt: number) => void; private tex: THREE.DataTexture; private mats: THREE.Material[] = []; private src: Source | null = null; private motes: Motes[] = [];
   private spd: (p: RibbonSample) => number;
   constructor(private engine: Engine, readonly o: StreamOptions) {
     const q = engine.quality, look: WaterLook = { ...WATER_PRESETS[o.kind ?? 'lake'], ...(Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== undefined && k in WATER_PRESETS.lake)) as Partial<WaterLook>) }; this.group.name = 'stream'; this.group.userData.stream = this;
@@ -43,9 +46,9 @@ export class Stream {
     const spd = this.spd = (p: RibbonSample): number => v0 * clamp((meanW / p.w) * (0.75 + 1.5 * Math.sqrt(p.slope)), 0.4, 3.2);
     const maxW = S.reduce((a, p) => Math.max(a, p.w), 0), nl = clamp(Math.round(maxW / 0.1), 12, 96), ns = clamp(Math.round(L / 0.1), 16, NMAX);
     this.tex = this.solve(ns, nl, look.foam * (o.white ?? 1), look.gravity);
-    const mid = S[S.length >> 1]; this.rip = new Ripples({ size: q.name === 'low' ? 128 : 256, waves: 24, tileA: 12.7, tileB: 3.9, dir: [mid.tx, mid.tz], spread: 0.95, depth: Math.max(0.2, depth), gravity: look.gravity });
+    const rip = sharedRipples(engine.renderer);
     this.u = fluidUniforms({ ...look, density: look.density * 1.3 }, laceTexture(engine.renderer, q.name === 'low' ? 512 : 1024), {
-      tRipA: { value: this.rip.texA }, tRipB: { value: this.rip.texB }, tMap: { value: this.tex }, uMap: { value: new THREE.Vector4(L, 1 / ns, 1 / nl, maxW) }, uRip: { value: new THREE.Vector2(look.ripple * 1.5, 0) }, uTile: { value: new THREE.Vector2(12.7, 3.9) }, uT: { value: 0 }, uAmp: { value: 0.35 },
+      tRipA: { value: rip.r.texA }, tRipB: { value: rip.r.texB }, tMap: { value: this.tex }, uMap: { value: new THREE.Vector4(L, 1 / ns, 1 / nl, maxW) }, uRip: { value: new THREE.Vector2(look.ripple * 1.5, 0) }, uTile: { value: new THREE.Vector2(12.7, 3.9) }, uT: { value: 0 }, uAmp: { value: 0.35 },
       uBnd: { value: new THREE.Vector4(1e4, 1e4, 1, 0) }, uFoamTint: { value: new THREE.Color(0.93, 0.965, 0.97) }, uEnds: { value: new THREE.Vector2(o.cut === 'start' || o.cut === 'both' ? 0 : (o.fade?.start ?? 0.8), o.cut === 'end' || o.cut === 'both' ? 0 : (o.fade?.end ?? 0.8)) } });
     const geo = ribbonGeometry(S, clamp(Math.round(maxW / 0.22), 6, 40), spd, (x, z, y, l) => (o.bed ? Math.max(0, y - o.bed(x, z)) : depth * Math.pow(Math.max(0, 1 - l * l), 0.7)));
     const defines: Record<string, string | number> = { FAKE_CAUSTICS: 1 }; if (q.name !== 'low') defines.FANCY = 1; if (q.ssr) defines.SSR = q.name === 'ultra' ? 22 : 14;
@@ -66,7 +69,7 @@ export class Stream {
     // spray over the worst rapids
     if (q.particles > 0.3) for (const r of o.rocks ?? []) { const a = toRibbon(S, r.x, r.z), p = S[a.i], v = spd(p); if (v * v * r.r < 0.9 || Math.abs(a.lat) > p.w * 0.5) continue; const x = r.x - p.tx * r.r * 1.05, z = r.z - p.tz * r.r * 1.05, w = r.r * 0.7, mo = new Motes(engine, { kind: 'drops', count: Math.min(50, 14 * v * v * r.r), from: [x - p.tz * w, p.y + 0.03, z + p.tx * w], to: [x + p.tz * w, p.y + 0.03, z - p.tx * w], jitter: 0.08, vel: [-p.tx * 0.2, 0.75 * v, -p.tz * 0.2], spread: 0.35 * v, life: 0.45, size: 0.06 }); this.motes.push(mo); this.group.add(mo.object); }
     if (o.into) { const p = S[S.length - 1], v = spd(p); this.src = o.into.addSource({ x: p.x, z: p.z, r: Math.max(0.5, p.w * 0.4), rate: o.rate ?? p.w * depth * v * 0.5, vx: p.tx * v, vz: p.tz * v, foam: 0.5 * (o.white ?? 1) }); }
-    this.hook = (r) => { this.rip.render(r); }; engine.preRender.add(this.hook);
+    this.hook = (r, dt) => { if (rip.at === U.uTime.value) return; rip.at = U.uTime.value; rip.r.advance(dt); rip.r.render(r); }; engine.preRender.add(this.hook);
   }
   /** (s, lateral) grid: r,g = velocity relative to the local speed, b = foam, a = height offset */
   private solve(ns: number, nl: number, white: number, G: number): THREE.DataTexture {
@@ -109,8 +112,8 @@ export class Stream {
   heightAt(x: number, z: number): number | null { const a = toRibbon(this.samples, x, z), p = this.samples[a.i]; return Math.abs(a.lat) < p.w * 0.5 && a.s > -0.3 && a.s < this.length + 0.3 ? p.y : null; }
   /** current in u/s, for drifting things */
   velocityAt(x: number, z: number, out = new THREE.Vector2()): THREE.Vector2 { const a = toRibbon(this.samples, x, z), p = this.samples[a.i]; if (Math.abs(a.lat) > p.w * 0.5) return out.set(0, 0); const v = this.spd(p) * (1 - 0.65 * ((2 * a.lat) / p.w) ** 2); return out.set(p.tx * v, p.tz * v); }
-  update(dt: number, _t = 0): void { this.t += dt; this.rip.advance(dt); this.u.uT.value = this.t; }
-  dispose(): void { this.engine.preRender.delete(this.hook); if (this.src) this.o.into?.sources.delete(this.src); for (const m of this.motes) m.dispose(); this.group.removeFromParent(); this.group.traverse((c) => (c as THREE.Mesh).geometry?.dispose()); for (const m of this.mats) m.dispose(); this.tex.dispose(); this.rip.dispose(); }
+  update(dt: number, _t = 0): void { this.t += dt; this.u.uT.value = this.t; }
+  dispose(): void { this.engine.preRender.delete(this.hook); if (this.src) this.o.into?.sources.delete(this.src); for (const m of this.motes) m.dispose(); this.group.removeFromParent(); this.group.traverse((c) => (c as THREE.Mesh).geometry?.dispose()); for (const m of this.mats) m.dispose(); this.tex.dispose(); }
 }
 const MAP = /* glsl */`
 uniform sampler2D tMap; uniform vec4 uMap; // length, 1/ns, 1/nl, max width

@@ -50,7 +50,7 @@ That is a GPU shallow-water simulation: waves shoal, break, run up beaches, drai
 | `canal` | dense green city water; add `flow` |
 | `murky` | swamp / flooded street |
 
-Colour knobs: `absorb` = light removed per unit of water for R,G,B (bigger = darker, and the smallest channel is the colour of depth); `scatter` = colour the water body glows with; `density` = how milky (0.15 gin … 1.2 soup); `sss` = colour of light through thin crests.
+Colour knobs: `absorb` = light removed per unit of water for R,G,B (bigger = darker, and the smallest channel is the colour of depth); `scatter` = colour the water body glows with; `density` = how milky (0.15 gin … 1.2 soup); `sss` = colour of light through thin crests; `caustics` = contrast of the light net on the bed (0 off, 1 physical, presets about 2 because the view through the surface softens it).
 
 ### Methods
 | call | what for |
