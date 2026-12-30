@@ -1,7 +1,7 @@
 /** LobbyApi for the UI, plus what the app needs to turn a lobby into a running session. */
 import type { Release } from '@/game/release';
 import type { Difficulty, GameMode, LevelId, RunSetup } from '@/sim/types';
-import type { LobbyApi, LobbyProfile, LobbyState } from '@/ui/lobby-api';
+import { FIRST_NIGHT, type GameId, type LobbyApi, type LobbyProfile, type LobbyState, type NightPick } from '@/ui/lobby-api';
 import { realClock, type Clock } from './clock';
 import { NetError, netAdvice, type LobbyError } from './errors';
 import { cleanProfile, type CleanProfile } from './names';
@@ -13,7 +13,7 @@ import { isCode, type Transport } from './transport';
 import type { NetSession } from './view';
 
 export interface NetLobbyState extends LobbyState { players: RoomPlayer[]; /** guest: the connection broke and we are trying to get back in */ reconnecting?: boolean; /** host: false while the broker is unreachable, so nobody new can find the room */ reachable?: boolean }
-const EMPTY: NetLobbyState = { code: '', isHost: false, selfId: '', status: 'idle', players: [], levelId: 'cove', difficulty: 'proper', mode: 'campaign' };
+const EMPTY: NetLobbyState = { code: '', isHost: false, selfId: '', status: 'idle', players: [], levelId: 'cove', difficulty: 'proper', mode: 'campaign', game: 'guard', night: FIRST_NIGHT };
 
 // ---------- what this tab remembers across a reload ----------
 const KEEP = 600000;
@@ -124,6 +124,8 @@ saved: (l) => { if (turn === this.turn) { this.legacy = l; this.kept.at = 0; thi
   setReady(b: boolean): void { this.guest?.setReady(b); }
   kick(id: string): void { this.host?.kick(id); }
   setLevel(levelId: LevelId, difficulty: Difficulty, mode: GameMode): void { if (this.host) this.host.setLevel(levelId, difficulty, mode); else if (!this.guest) this.set({ levelId, difficulty, mode }); }
+  setGame(game: GameId): void { if (!this.guest) this.set({ game }); }
+  setNight(night: NightPick): void { if (!this.guest) this.set({ night }); }
   start(): void { this.host?.start(); }
   /** App side, host: the run is finished or abandoned; bring everyone back to the lobby. */
   endRun(): void { this.host?.endRun(); }

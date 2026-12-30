@@ -23,7 +23,8 @@ export const fakeEnemy = (id: number, type: EnemyId, x: number, z: number): Game
 
 /** A lobby that pretends: rooms open after half a second, a friend drops in, nobody is real. */
 export class FakeLobby implements LobbyApi {
-  state: LobbyState = { code: '', isHost: false, selfId: 'me', status: 'idle', players: [], levelId: 'cove', difficulty: 'proper', mode: 'campaign' };
+  state: LobbyState = { code: '', isHost: false, selfId: 'me', status: 'idle', players: [], levelId: 'cove', difficulty: 'proper', mode: 'campaign', game: 'guard', night: { stage: 'meadow', night: 1, mode: 'night', vows: [] } };
+  setGame(game: LobbyState['game']): void { this.go({ game }); } setNight(night: LobbyState['night']): void { this.go({ night }); }
   private subs = new Set<() => void>(); private go(p: Partial<LobbyState>): void { this.state = { ...this.state, ...p }; this.subs.forEach((f) => f()); }
   onChange(f: () => void): () => void { this.subs.add(f); return () => this.subs.delete(f); }
   async create(p: { name: string; hero: HeroId; color?: number }): Promise<string> { this.go({ status: 'connecting', isHost: true, error: undefined }); await new Promise((r) => setTimeout(r, 30)); this.go({ status: 'open', code: 'MØLLE'.replace('Ø', 'O'), players: [{ id: 'me', name: p.name || 'Ada', hero: p.hero, color: p.color ?? 0, ready: false, isHost: true, ping: 0 }, { id: 'b', name: 'Bertil', hero: 'tinn', color: 1, ready: true, isHost: false, ping: 34 }, { id: 'c', name: 'Solveig', hero: 'flint', color: 2, ready: false, isHost: false, ping: 182 }] }); return this.state.code; }

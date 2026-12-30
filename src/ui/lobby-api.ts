@@ -4,9 +4,16 @@
  */
 import type { L } from '@/core/i18n';
 import type { Difficulty, GameMode, HeroId, LevelId, TowerId } from '@/sim/types';
+import type { StageId, SwarmKit, SwarmMode } from '@/swarm/types';
+
+/** The two games that can be played in a room: Guard the Lamp and Night Swarm. */
+export type GameId = 'guard' | 'swarm';
+/** What the host has chosen for Night Swarm. */
+export interface NightPick { stage: StageId; night: number /* 1..10 */; mode: SwarmMode; vows: string[] }
 
 export interface LobbyProfile { name: string; hero: HeroId; /** preferred player colour 0..3; host resolves clashes */ color?: number; /** workbench unlocks */ perks?: string[];
-  /** what this player has achieved, shown on the seat: stars in all, towers that may be built, dioramas cleared */ stars?: number; towers?: TowerId[]; cleared?: LevelId[] }
+  /** what this player has achieved, shown on the seat: stars in all, towers that may be built, dioramas cleared */ stars?: number; towers?: TowerId[]; cleared?: LevelId[];
+  /** what they bring to Night Swarm (sewing box, mastery and trait of `hero`, unlocked cards); the host checks it */ kit?: SwarmKit }
 export interface LobbyPlayer {
   id: string; name: string; hero: HeroId; color: number; ready: boolean; isHost: boolean;
   /** seat in the run that is on (`Hero.id`); before a run it is the place in the list. Decides the shape beside the name */ slot?: number;
@@ -27,13 +34,14 @@ export interface LobbyState {
   status: LobbyStatus;
   error?: LobbyError | (string & {});
   players: LobbyPlayer[];
-  levelId: LevelId; difficulty: Difficulty; mode: GameMode;
+  /** which game is on the table. The choices for both are kept, so the host can switch back and forth */ game: GameId;
+  levelId: LevelId; difficulty: Difficulty; mode: GameMode; /** Night Swarm */ night: NightPick;
   /** set by the net layer once start() has been broadcast; the app then builds a Session */
   starting?: boolean;
   /** guest: the connection broke and the net layer is trying to get back in */ reconnecting?: boolean;
   /** host: false while nobody new can find the room */ reachable?: boolean;
   /** goes with `error`: what was found out about the connection, and what helps. Print it as it is. */ advice?: L;
-  /** a run is going on in this room */ run?: { wave: number; waves: number };
+  /** a run is going on in this room. Night Swarm: `time` of `dawn` seconds and the `level` of the party, the waves are 0 */ run?: { wave: number; waves: number; time?: number; dawn?: number; level?: number };
   /** what can be built in this room: everything any of its players has unlocked */ towers?: TowerId[];
 }
 export interface LobbyApi {
@@ -46,9 +54,12 @@ export interface LobbyApi {
   setReady(b: boolean): void;
   kick(id: string): void;                                                   // host only
   setLevel(levelId: LevelId, difficulty: Difficulty, mode: GameMode): void; // host only
+  /** host only; before a room is open it decides what create() opens. Everybody has to say "ready" anew after a change. */ setGame(g: GameId): void;
+  /** host only: what is played when `game` is 'swarm'. Does not switch the game. */ setNight(n: NightPick): void;
   start(): void;                                                            // host only, when everyone is ready
   onChange(cb: () => void): () => void;
 }
+export const FIRST_NIGHT: NightPick = { stage: 'meadow', night: 1, mode: 'night', vows: [] };
 /** Share link: `?join=ABCDE`. */
 export const LOBBY_CODE_LENGTH = 5;
 export const normaliseCode = (s: string): string => s.toUpperCase().replace(/[^A-Z]/g, '').slice(0, LOBBY_CODE_LENGTH);
