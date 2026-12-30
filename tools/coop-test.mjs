@@ -61,7 +61,7 @@ page.__q = `${query}&name=${who}&${q}`; await load(page, page.__q); return page;
     // full, leave, host leave
     const e = await open('Femte', `join=${code}&hero=naal`); await until(e, () => window.__net.lobby.state.error, 40000); check((await get(e, () => window.__net.lobby.state.error)) === 'started', 'a fifth player is turned away politely'); await e.close();
     await g3.close(); check(await until(host, () => window.__net.session.state.heroes[3].state === 'gone', 25000), 'a closed tab leaves the stage'); check(await get(host, () => window.__net.notices.some((n) => ['left', 'away'].includes(n.t) && n.name.startsWith('Liv'))), 'and the others are told');
-    const e2 = await open('Eva', `join=${code}&hero=naal&bot=1`); check((await playing(e2, 40000)) && (await get(e2, () => window.__net.session.slot)) === 3, 'and somebody new takes the free place in the middle of the run');
+    await sleep(58000); const e2 = await open('Eva', `join=${code}&hero=naal&bot=1`); check((await playing(e2, 40000)) && (await get(e2, () => window.__net.session.slot)) === 3, 'after a minute somebody new may take the place, in the middle of the run');
     // the host's page: reloaded by mistake, then left for good
     await get(host, () => { const s = window.__net.session; s.send(0, { t: 'cheat', what: 'wave', v: 6 }); });
     await sleep(1500); const before = await get(host, () => { const s = window.__net.session.state; return { wave: s.wave, towers: s.towers.length, phase: s.phase }; }); await load(host, `${query}&name=Host&join=${code}&hero=linnea&bot=1`);

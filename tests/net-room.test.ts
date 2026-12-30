@@ -167,6 +167,12 @@ describe('a run that is going already', { timeout: 60000 }, () => {
     const e = w.pc('E'); await w.wait(e.lobby.join(a.lobby.state.code, P('Eva', { hero: 'flint' }))); await w.run(2500); expect(e.s!.slot).toBe(2); expect(e.playing).toBe(true); expect(a.s!.state.heroes.map((h) => [h.name, h.state])).toEqual([['A', 'alive'], ['B', 'alive'], ['Eva', 'alive'], ['D', 'alive']]); expect(e.s!.state.heroes[2].charms).toEqual(['x']); expect(a.lobby.state.players.length).toBe(4); void b; void d;
     await expect(w.wait(w.pc('C').lobby.join(a.lobby.state.code, P('C')))).rejects.toThrow('started');
   });
+  it('a tab that was closed without a word keeps its place for a minute, not for ever', async () => {
+    const w = new World({}, 27), [a, b, c] = await party(w, ['A', 'B', 'C']); const wire = w.net.transport(); let dead = false; const d = new Pc(w, 'D', { ...wire, connect: (code) => (dead ? new Promise(() => {}) : wire.connect(code)) }); w.pcs.push(d);
+    await w.wait(d.lobby.join(a.lobby.state.code, P('D'))); await w.run(300); for (const p of [b, c, d]) p.lobby.setReady(true); await w.run(300); a.lobby.start(); await w.run(2500); expect(d.playing).toBe(true); expect(a.s!.state.heroes.length).toBe(4);
+    dead = true; w.pcs = [a, b, c]; for (const l of w.net.links.slice(-2)) l.drop('lost'); await w.run(8000); expect(a.s!.state.heroes[3].state).toBe('gone'); await expect(w.wait(w.pc('E').lobby.join(a.lobby.state.code, P('E')))).rejects.toThrow('started');
+    await w.run(56000); const f = w.pc('F'); await w.wait(f.lobby.join(a.lobby.state.code, P('F'))); await w.run(2500); expect(f.playing).toBe(true); expect(f.s!.slot).toBe(3); expect(a.s!.state.heroes.map((h) => [h.name, h.state])).toEqual([['A', 'alive'], ['B', 'alive'], ['C', 'alive'], ['F', 'alive']]);
+  });
   it('someone who comes while the host is still loading gets a place too', async () => {
     const w = new World({}, 24), [a, b] = await party(w, ['A', 'B']); a.loadMs = 4000; a.lobby.start(); await w.run(500); const c = w.pc('C'); await w.wait(c.lobby.join(a.lobby.state.code, P('C'))); await w.run(6000); expect(c.playing).toBe(true); expect(b.playing).toBe(true); expect(a.s!.state.heroes.map((h) => h.name)).toEqual(['A', 'B', 'C']); expect(c.s!.slot).toBe(2); expect(c.s!.net.phase).toBe('ok');
   });

@@ -18,7 +18,7 @@ interface Member {
   rate: Bucket; fast: Bucket; strikes: number; bye: (() => void) | null;
 }
 interface Run { id: number; setup: RunSetup; slots: Map<string, number>; session: NetHostSession | null; hash: number; hostReady: boolean; live: boolean; go: (() => void)[]; fail: ((e: NetError) => void)[]; timer: (() => void) | null; late: Set<string>; from: Checkpoint | null }
-const LOBBY_SILENCE = 45000, RUN_SILENCE = 10000, LOADING_SILENCE = 150000, LOAD_LIMIT = 45000;
+const LOBBY_SILENCE = 45000, RUN_SILENCE = 10000, LOADING_SILENCE = 150000, LOAD_LIMIT = 45000, LONG_GONE = 60000;
 
 /** A run that is going on already, to be opened to friends. */
 export interface Going { setup: RunSetup; def: LevelDef; slot: number; sim: Sim; alpha: number; paused: boolean }
@@ -88,7 +88,9 @@ export class HostRoom {
       if (m.left && this.seats >= MAX_PLAYERS) return run ? 'started' : 'full';
       m.bye?.(); m.bye = null; const old = m.link; m.link = null; old?.close(); m.link = link; m.heard = now; m.left = false; m.rate = new Bucket(20, 60, now); m.fast = new Bucket(120, 240, now); m.strikes = 0; if (!run) m.player = p;
     } else {
-      if (this.seats >= MAX_PLAYERS) return run ? 'started' : 'full';
+      if (this.seats >= MAX_PLAYERS) { // a tab that was closed without a word keeps its place for a minute, and then until somebody else wants it
+        const idle = run && this.members.filter((x) => x !== this.self && !x.link && !x.left && now - x.heard > LONG_GONE).sort((a, b) => a.heard - b.heard)[0]; if (!idle) return run ? 'started' : 'full'; idle.left = true; run.session?.detach(idle.id, true);
+      }
       m = this.member('p' + this.n++, key, link, p); this.members.push(m); this.recolor();
       if (run?.session && !this.seat(m, run)) { this.members = this.members.filter((x) => x !== m); this.recolor(); return 'started'; } // while we are still loading ourselves they get their place in openSession
     }
