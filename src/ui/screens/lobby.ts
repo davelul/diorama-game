@@ -14,7 +14,7 @@ const errText = (e?: string): string => t(S.errors[(e && e in S.errors ? e : 'un
 /** A room for four: first the door (name, open or join), then the table with the code on enamel tiles. */
 export class LobbyScreen extends Screen {
   private off: (() => void) | null = null; private busy = false; private err = ''; private typed: string; private was = 0;
-  constructor(private f: MenuFlow, code = '') { super(f.ui, 'lobby'); this.typed = normaliseCode(code); f.o.backdrop?.(f.levelId, 'lobby'); }
+  constructor(private f: MenuFlow, code = '') { super(f.ui, 'lobby'); this.typed = normaliseCode(code); f.o.backdrop?.(f.levelId, 'cabinet'); }
   private get api() { return this.f.o.lobby!; }
   protected override onMount(): void { this.off ??= this.api.onChange(() => { if (this.alive && !this.root.hidden) this.changed(); }); if (this.typed.length === LOBBY_CODE_LENGTH && this.api.state.status !== 'open' && this.ui.store.data.name) void this.join(); }
   protected override onDispose(): void { this.off?.(); if (this.api.state.status !== 'open') { /* left already */ } }
