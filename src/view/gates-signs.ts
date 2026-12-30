@@ -6,7 +6,7 @@ import { ENEMIES } from '@/content/enemies';
 import { pestArt, PEST_WASH } from '@/ui/pests-art';
 import { MAX_GATES } from './gates-emerge';
 
-const CW = 384, CH = 160, COLS = 2, ROWS = 5, PX = 116 /* atlas pixels per unit */; const INK = '#17224f', PAPER = '#fffdf6', CORAL = '#ff5c4d', LAMP = '#ffc93c';
+const CW = 384, CH = 160, COLS = 2, ROWS = 5, PX = 93 /* atlas pixels per unit: readable from the play camera */; const INK = '#17224f', PAPER = '#fffdf6', CORAL = '#ff5c4d', LAMP = '#ffc93c';
 export interface Notice { enemy: EnemyId; count: number }
 
 const pics = new Map<EnemyId, Promise<HTMLImageElement>>();
