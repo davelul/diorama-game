@@ -45,6 +45,8 @@ export class Kit {
   near(x: number, z: number, m = 1): boolean { const s = this.seen; return Math.abs(x - s.x) < s.hx + m && Math.abs(z - s.z) < s.hz + m; }
   /** friends are drawn quieter than oneself */
   loud(by: number): number { return by < 0 || by === this.slot ? 1 : 0.6; }
+  /** solid things of ours are small while they pass over one's own figure and grow as they leave it: 0.35 to 1 */
+  room(x: number, z: number): number { const h = this.hero(this.slot); if (!h) return 1; const dx = x - this.hx(h), dz = z - this.hz(h) - 0.3; return 0.35 + 0.65 * smoothstep(0.6, 1.9, Math.sqrt(dx * dx + dz * dz)); }
   hero(by: number): SwarmHero | undefined { return by >= 0 ? this.ctx.state.heroes[by] : undefined; }
   hx(h: SwarmHero): number { return h.px + (h.x - h.px) * this.ctx.alpha; }
   hz(h: SwarmHero): number { return h.pz + (h.z - h.pz) * this.ctx.alpha; }
