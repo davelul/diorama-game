@@ -36,7 +36,7 @@ void main(){
   vec3 P = cameraPosition + ray * (dz / dot(ray, fwd)); vec3 L = P - v0.xyz;
   vec2 q = vec2(L.x * cos(v1.w) - L.z * sin(v1.w), L.x * sin(v1.w) + L.z * cos(v1.w));
   if (abs(q.x) > v1.x || abs(q.y) > v1.z) discard;
-  float above = P.y - groundY(P.xz); float fit = step(above, .27) * step(-.9, above); /* the ground and what is as low as grass: never the pests and heroes who stand there */ if (fit < .5) discard;
+  float above = P.y - groundY(P.xz); float fit = step(above, .27) * step(boundD(P.xz) < .35 ? -.12 : -.9, above); /* nothing runs down the side of the cabinet */ /* the ground and what is as low as grass: never the pests and heroes who stand there */ if (fit < .5) discard;
   int ty = int(v0.w + .5); float k = v3.x, age = v3.y, seed = v3.z, dur = age / max(k, 1e-4), R = v1.x; px = max(vPx * dz, .004) * .8;
   float d = length(q), r = d / R, an = atan(q.y, q.x), tw = floor(age * 12. + .001), ks = min((floor(age * 24.) + .5) / max(dur * 24., 1.), .999); vec3 C1 = v2.rgb, C2 = v4.rgb; float al = v2.a, p = v4.w; vec4 o = vec4(0.);
   #define SUN smoothstep(.4, .6, sunVis(P + vec3(0., .06, 0.)))
