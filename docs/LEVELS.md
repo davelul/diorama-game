@@ -71,7 +71,7 @@ A diorama that says nothing gets its usual kind, standing where its paths happen
    paths: [{ width: 3, pts: [[-28.2, -21.4], [-26.7, -17.2], …], gate: { s: 3, style: 'tunnel', w: 2.9, h: 2.4 } }],
    airPaths: [{ width: 4, pts: […], gate: { s: 3, style: 'wreck', w: 1.7, h: 1.5, y: 1.3 } }],
    ```
-   `s` = how far along the path the mouth is (2.5–6; what comes before it is inside). `w`, `h` = the opening. `y` (air) = middle of the opening in world height; without it, 2.3 above the ground.
+   `s` = how far along the path the mouth is (2.5–6; what comes before it is inside). `w`, `h` = the opening. `y` (air) = middle of the opening in world height; without it, 2.3 above the ground. `depth` = how far the thing reaches back, for a gate that stands in the middle of the map (a cellar in a market square); without it, it reaches to the edge of the slab.
 2. **A small `gates.ts`** for the looks, and two words in `art.ts`:
    ```ts
    export const gates = (engine, def) => placeGates(engine, def, { ground, all: { top: 'moss' }, looks: [{ signAt: [-0.1, 0, 0.7] }, { stand: false }] });
