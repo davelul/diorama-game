@@ -1,7 +1,7 @@
 /** UI proving ground, shared by the lab (`/?lab=ui&…`, over the real renderer) and the engine-free page (`/?page=ui&…`, plain DOM). Never part of a release build. */
 import { PerspectiveCamera, Vector3 } from 'three';
 import { setLang } from '@/core/i18n';
-import { EF, HERO_IDS, TOWER_IDS, ENEMY_IDS, type EnemyId, type LevelId, type TowerId } from '@/sim/types';
+import { EF, HERO_IDS, TOWER_IDS, ENEMY_IDS, type EnemyId, type HeroId, type LevelId, type TowerId } from '@/sim/types';
 import { ENEMIES } from '@/content';
 import { RULES } from '@/content/rules';
 import { towerCost } from '@/content/towers';
@@ -53,6 +53,7 @@ export function uiDev(root: HTMLElement, stage: HTMLElement, first: URLSearchPar
     const pour = (dt: number): void => { { const i = 0, q = s.plots[s.heroes[i].nearPlot]; if (!q?.want || !view.pour(i)) return; const n = Math.min(Math.max(RULES.pourMin, q.cost * RULES.pourShare) * dt, q.cost - q.poured, s.gold); q.poured += n; s.gold -= n; if (q.poured >= q.cost - 0.01) raise(s.heroes[i].nearPlot); } };
     const view = face.startHud({ def, localSlots: [0], project, send: (_s, cmd) => { console.log('[v] cmd', JSON.stringify(cmd)); if ((cmd.t === 'select' || cmd.t === 'build') && !s.towers.some((t) => t.plot === cmd.plot)) { Object.assign(s.plots[cmd.plot], { want: cmd.tower, cost: towerCost(s, cmd.tower) }); if (cmd.t === 'build') raise(cmd.plot); } }, onPreview: nop, onPause: () => { face.pause({ state: s, localSlots: [0], online: false, isHost: true, onResume: nop, onRestart: nop, onQuit: nop, onPhoto: nop, onInvite: async () => 'MOLLE' }); }, online: np > 1 });
     const plot = Number(p.get('plot') ?? 5); if (p.has('gold')) s.gold = Number(p.get('gold'));
+    if (p.has('as')) s.heroes[0].hero = p.get('as') as HeroId;
     if (p.has('mix')) for (const x of s.heroes) x.color = (x.id + 2) % 4;
     if (p.has('want') && s.plots?.[plot]) Object.assign(s.plots[plot], { want: p.get('want'), cost: 90, poured: Number(p.get('poured') ?? 0) });
     if (screen === 'hud') { s.heroes[0].nearPlot = p.has('near') ? plot : -1; if (np > 1) s.ready[1] = true; }
