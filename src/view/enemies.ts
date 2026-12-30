@@ -51,7 +51,7 @@ export function createEnemies(ctx: ViewCtx): EnemiesView {
     const ph = PHASES[e.type]; if (ph) { let n = 0; for (const q of ph) if (v.hp < q) n++; v.phase = to(v.phase, n / ph.length, 2.2); }
     const act = e.act ?? ''; if (act) { v.act = act; v.actP = clamp01((c.now - e.actT) / Math.max(0.05, e.actD)); v.actW = damp(v.actW, 1, 14 * k, dt); } else { v.actP = 1; v.actW = damp(v.actW, 0, 7 * k, dt); if (v.actW < 0.01) v.act = ''; }
     v.glow = to(v.glow, Math.max(v.heal, boss && act ? 0.8 : 0), 6);
-    if (e.hitT > v.seenHit) { v.seenHit = e.hitT; if (e.hitT > v.hurtT + CALM && c.now - e.hitT < 0.2) v.hurtT = lit < BRIGHT ? c.now : c.now - FLASH; } const ha = c.now - v.hurtT; v.hit = ha >= 0 && ha < FLASH ? (boss ? 0.40 : 0.60) : 0; if (v.hit) lit++; v.hurt = ha >= 0 && ha < STAGGER ? (1 - ha / STAGGER) * (boss ? 0.45 : 1) : 0;
+    if (e.hitT > v.seenHit) { v.seenHit = e.hitT; if (e.hitT > v.hurtT + CALM && c.now - e.hitT < 0.2) v.hurtT = lit < BRIGHT ? c.now : c.now - FLASH * 1.05; } const ha = c.now - v.hurtT; v.hit = ha >= 0 && ha < FLASH ? (boss ? 0.40 : 0.60) : 0; if (v.hit) lit++; v.hurt = ha >= 0 && ha < STAGGER ? (1 - ha / STAGGER) * (boss ? 0.45 : 1) : 0;
     const rate = (1 - on(EF.FROZEN)) * (1 - 0.6 * v.sleep) * (1 - 0.4 * v.slow) * (1 + 0.25 * v.hurry); v.dt = dt * rate; v.clock += v.dt;
     // ground contact and slope
     const s = Math.sin(v.yaw), q = Math.cos(v.yaw), h = m.half * v.scale, w = h * 0.7, yF = c.y(x + s * h, z + q * h), yB = c.y(x - s * h, z - q * h);
