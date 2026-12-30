@@ -51,19 +51,19 @@ const G = (x: number, y: number, cx: number, cy: number, rx: number, ry: number)
 function relief(x: number, y: number): [number, number] {
     const ax = Math.abs(x); let f = 0, k = 0;
     // forehead: three ripples spreading from the root of the nose
-    const q = Math.hypot(x, y - 0.42); if (y > 0.46 && q < 0.72) { const m = smooth(0.46, 0.56, y - 0.12 * ax) * smooth(0.72, 0.68, q) * smooth(0.13, 0.17, q), w = 0.5 + 0.5 * Math.cos(((q - 0.2) / 0.165) * Math.PI * 2), e = smooth(0.25, 0.6, w); f += m * (0.075 * e - 0.02); k += m * (1 - e) * 0.8; }
+    const q = Math.hypot(x, y - 0.42); if (y > 0.46 && q < 0.72) { const m = smooth(0.46, 0.56, y - 0.12 * ax) * smooth(0.72, 0.68, q) * smooth(0.13, 0.17, q), w = 0.5 + 0.5 * Math.cos(((q - 0.2) / 0.165) * Math.PI * 2), e = smooth(0.25, 0.6, w); f += m * 0.02 * e; k += m * (1 - e) * 0.7; }
     // brows run into the nose in one line
-    const yb = 0.34 + 0.13 * Math.sin(Math.min(1, ax / 0.62) * 1.5) - 0.16 * smooth(0.6, 0.95, ax), br = Math.exp(-(((y - yb) / 0.062) ** 2)) * smooth(0.96, 0.78, ax); f += 0.13 * br;
+    const yb = 0.34 + 0.13 * Math.sin(Math.min(1, ax / 0.62) * 1.5) - 0.16 * smooth(0.6, 0.95, ax), br = Math.exp(-(((y - yb) / 0.085) ** 2)) * smooth(0.96, 0.78, ax); f += 0.17 * br;
     const under = Math.exp(-(((y - yb + 0.12) / 0.05) ** 2)) * smooth(0.85, 0.7, ax) * smooth(0.1, 0.2, ax); k += under * 0.55;
     // eyes, shut
-    const ex = ax - 0.43, ey = y - 0.1; f -= 0.12 * Math.exp(-((ex / 0.36) ** 2) - (ey / 0.24) ** 2); const l2 = (ex / 0.27) ** 2 + (ey / 0.165) ** 2; if (l2 < 1) f += 0.2 * Math.sqrt(1 - l2);
-    const slit = ey + 0.085 - 0.05 * (ex / 0.27) ** 2, sl = Math.exp(-((slit / 0.02) ** 2)) * smooth(0.3, 0.24, Math.abs(ex)); f -= 0.075 * sl; k += sl; const lash = Math.exp(-(((slit + 0.05) / 0.022) ** 2)) * smooth(0.29, 0.22, Math.abs(ex)); f += 0.03 * lash;
+    const ex = ax - 0.43, ey = y - 0.1; f -= 0.12 * Math.exp(-((ex / 0.38) ** 2) - (ey / 0.26) ** 2); const l2 = (ex / 0.30) ** 2 + (ey / 0.19) ** 2; if (l2 < 1) f += 0.2 * Math.sqrt(1 - l2);
+    const slit = ey + 0.09 - 0.07 * (ex / 0.27) ** 2, sl = Math.exp(-((slit / 0.032) ** 2)) * smooth(0.33, 0.27, Math.abs(ex)); f -= 0.05 * sl; k += sl * 1.15;
     // nose
-    const t = clamp01((0.4 - y) / 0.56), wn = lerp(0.075, 0.165, t * t), nose = smooth(wn * 1.35, wn * 0.55, ax) * smooth(-0.23, -0.15, y) * smooth(0.5, 0.36, y); f = Math.max(f, f * (1 - nose) + nose * lerp(0.13, 0.36, t)); f += 0.11 * G(ax, y, 0.17, -0.1, 0.075, 0.07); k += G(ax, y, 0.1, -0.225, 0.05, 0.03) * 0.8;
+    const t = clamp01((0.4 - y) / 0.56), wn = lerp(0.075, 0.165, t * t), nose = smooth(wn * 1.35, wn * 0.55, ax) * smooth(-0.26, -0.14, y) * smooth(0.5, 0.36, y); f = Math.max(f, f * (1 - nose) + nose * lerp(0.13, 0.36, t)); f += 0.10 * G(ax, y, 0.18, -0.09, 0.09, 0.08); k += G(ax, y, 0.09, -0.24, 0.06, 0.035) * 0.8;
     // the breath they are holding
-    f += 0.36 * G(ax, y, 0.54, -0.38, 0.33, 0.3); k += G(ax, y, 0.24, -0.36, 0.045, 0.16) * 0.55;
+    f += 0.36 * G(ax, y, 0.54, -0.38, 0.33, 0.3); k += G(ax, y, 0.24, -0.36, 0.045, 0.16) * 0.35;
     // pursed mouth
-    const mq = Math.hypot(x, (y + 0.47) * 1.1); f += 0.2 * Math.exp(-(((mq - 0.11) / 0.075) ** 2)) - 0.12 * Math.exp(-((mq / 0.05) ** 2)); k += Math.exp(-((mq / 0.055) ** 2)) * 1.2 + 0.35 * Math.exp(-(((mq - 0.235) / 0.035) ** 2));
+    const mq = Math.hypot(x, (y + 0.47) * 1.1); f += 0.2 * Math.exp(-(((mq - 0.12) / 0.09) ** 2)) - 0.10 * Math.exp(-((mq / 0.06) ** 2)); k += Math.exp(-((mq / 0.065) ** 2)) * 1.3;
     f += 0.1 * G(x, y, 0, -0.9, 0.32, 0.13); k += 0.4 * G(x, y, 0, -0.71, 0.26, 0.03);
     return [f, Math.min(1, k)];
 }
@@ -87,9 +87,9 @@ let faceCache: Geo | null = null, cachedAt = 0;
 export interface HeadOpts { cap?: boolean; ears?: boolean; color?: string; moss?: number; detail?: [number, number] }
 /** the whole head: face, earrings, and the stepped hat. Chin at y = 0, about 3 high */
 export function head(b: Batch, o: HeadOpts = {}): void {
-  const c = o.color ?? LIME, f = o.detail ? face(...o.detail) : (faceCache && cachedAt === chisel.fine ? faceCache : ((cachedAt = chisel.fine), (faceCache = face()))); b.add(f, 'limestone', { color: c, jitter: 0, top: 'moss', topAmount: o.moss ?? 0.5, wear: 0.05 });
+  const c = o.color ?? LIME, f = o.detail ? face(...o.detail) : (faceCache && cachedAt === chisel.fine ? faceCache : ((cachedAt = chisel.fine), (faceCache = face()))); b.add(f, 'limestone', { color: c, jitter: 0, top: 'none', wear: 0.05 });
   if (o.ears !== false) for (const s of [-1, 1]) { b.add(disc(0.4, 0.2, 22, 2).rot(0, (s * Math.PI) / 2, 0), 'limestone', { at: [s * 0.94, 1.12, -0.12], color: c, jitter: 0.04 }); b.add(extrude(dropShape(0.3, 0.5), 0.16, { bevel: 0.03 }).rot(0, (s * Math.PI) / 2, 0), 'limestone', { at: [s * 1.03, 0.42, -0.1], color: c }); }
-  if (o.cap !== false) [[1.06, 0.8, 0.26], [0.82, 0.62, 0.24], [0.56, 0.44, 0.22]].reduce((y, [w, d, h]) => { b.add(prism(rr(w, d, 0.2), h, { bevel: 0.05, top: 0.96 }), 'limestone', { at: [0, y, -0.02], color: c, top: 'moss', topAmount: (o.moss ?? 0.5) * 1.2 }); return y + h - 0.01; }, 2.22);
+  if (o.cap !== false) [[1.06, 0.8, 0.26], [0.82, 0.62, 0.24], [0.56, 0.44, 0.22]].reduce((y, [w, d, h]) => { b.add(prism(rr(w, d, 0.2), h, { bevel: 0.05, top: 0.96 }), 'limestone', { at: [0, y, -0.02], color: c, top: 'moss', topAmount: 0.45 + (o.moss ?? 0.5) * 0.6 }); return y + h - 0.01; }, 2.22);
 }
 export const rr = (hx: number, hz: number, r: number, n = 3): V2[] => { const o: V2[] = []; for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let k = 0; k <= n; k++) { const a = (a0 + k / n) * (Math.PI / 2); o.push([sx * (hx - r) + Math.cos(a) * r, sz * (hz - r) + Math.sin(a) * r]); } return o; };
 

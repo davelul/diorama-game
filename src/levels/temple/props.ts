@@ -13,9 +13,8 @@ export function tapir(b: Batch): void {
   }, (o, t) => { const k = Math.sin(t * 1.15); o.scale.set(1 + 0.012 * k, 1 + 0.03 * k, 1); });
   b.node('tapirhead', [0, 0.36, 0.56], 0, (q) => {
     q.add(lathe([[0, -0.2], [0.17, -0.16], [0.215, 0.02], [0.185, 0.2], [0.135, 0.36], [0.11, 0.46], [0.085, 0.52], [0, 0.54]], 20).rot(Math.PI / 2, 0, 0).warp((p) => { p[1] += -0.1 * Math.max(0, p[2]) - 0.35 * Math.max(0, p[2] - 0.3) ** 1.2; p[1] *= 1.06; }).smooth(), S, { color: dark, jitter: 0 }); q.add(tube([[0, -0.02, 0.44], [0, -0.06, 0.58], [0, -0.16, 0.65], [0.02, -0.24, 0.64]], (t) => 0.09 - 0.03 * t, { around: 10 }), S, { color: '#4a4048' }); q.add(ball(0.055, 10, 0.55), S, { at: [0.02, -0.245, 0.64], color: '#6d5a60' });
-    for (const s of [-1, 1]) { q.add(tube([[s * 0.165, 0.06, 0.16], [s * 0.18, 0.042, 0.2], [s * 0.168, 0.058, 0.24]], 0.012, { around: 5 }), 'matte', { color: '#0d0b0e' }); }
+    for (const s of [-1, 1]) { q.add(tube([[s * 0.165, 0.06, 0.16], [s * 0.18, 0.042, 0.2], [s * 0.168, 0.058, 0.24]], 0.016, { around: 5 }), S, { color: '#0d0b0e' }); q.at([s * 0.15, 0.17, -0.06], [0, s * 0.3, s * -0.35], () => { q.add(ball(0.09, 12).scale(0.75, 1.15, 0.36), S, { at: [0, 0.07, 0], color: dark }); q.add(ball(0.05, 8).scale(0.8, 0.5, 0.45), S, { at: [0, 0.155, 0], color: '#efe9dc' }); }); }
   }, (o, t) => { const n = Math.max(0, Math.sin(t * 0.23)) ** 24; o.rotation.set(0.14 + 0.02 * Math.sin(t * 1.15 - 0.5) - 0.16 * n, 0.1 * n, 0); });
-  for (const s of [-1, 1]) b.node('tapirear' + s, [s * 0.15, 0.53, 0.5], [0, s * 0.3, s * -0.35], (q) => { q.add(ball(0.09, 12).scale(0.75, 1.15, 0.36), S, { at: [0, 0.07, 0], color: dark }); q.add(ball(0.05, 8).scale(0.8, 0.5, 0.45), S, { at: [0, 0.155, 0], color: '#efe9dc' }); }, (o, t) => { const f = (t * 0.31 + (s > 0 ? 0.4 : 0)) % 1; o.rotation.x = f < 0.06 ? 0.6 * Math.sin((f / 0.06) * Math.PI * 4) : 0; });
 }
 
 /** plate camera on a tripod: bellows, dark cloth, brass lens, and the hat on top so that it will not be forgotten */

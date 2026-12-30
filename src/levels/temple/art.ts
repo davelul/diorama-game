@@ -9,6 +9,7 @@ import { buildTerrain, mask as m, type Mask } from '@/kit/terrain';
 import { buildPlinth } from '@/kit/plinth';
 import { Batch } from '@/kit';
 import { clamp01, damp, lerp, smooth } from '@/core/math';
+import { patchMaterial, type Patch } from '@/render/patch';
 import { COURT, DAISES, FALL_L, FALL_R, GATE, HEADS, LAMP, RESERVOIR, SUNKEN, TEMPLE, WATER_Y, basinD, damLocal, ground, inland, masonry, wet } from './land';
 import { chisel } from './carve';
 import { CAM, CANOE, build } from './stone';
@@ -18,6 +19,14 @@ import { jungle } from './jungle';
 import { DAYLIGHT } from './light';
 import { Flame, Macaws, bubbles, butterflies, fish, rainbow } from './life';
 
+/** The kit's moss, a tone bluer and quieter: on this much pale stone in this much sun it would burn */
+const MOSS: Patch = { key: 'temple-moss', fragColor: 'float gb = diffuseColor.b/max(diffuseColor.g, 1e-3), k = smoothstep(0.52, 0.32, gb)*step(diffuseColor.r, diffuseColor.g*1.02); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.25, 0.65, 0.10)))*vec3(0.66, 1.10, 0.36), k*0.85);' };
+/** own copies of a built batch's materials with one more patch on top */
+function repaint(root: THREE.Object3D, patch: Patch): THREE.Material[] {
+  const made = new Map<THREE.Material, THREE.MeshStandardMaterial>(); root.traverse((o) => { const mesh = o as THREE.Mesh; if (!mesh.isMesh || mesh.name !== 'batch:solid') return; const src = mesh.material as THREE.MeshStandardMaterial; let m = made.get(src);
+    if (!m) { m = new THREE.MeshStandardMaterial({ side: src.side, roughness: src.roughness, metalness: src.metalness }); const q = m as unknown as Record<string, unknown>, s = src as unknown as Record<string, unknown>; q.defaultAttributeValues = s.defaultAttributeValues; m.onBeforeRender = src.onBeforeRender; m.name = src.name + '+moss'; patchMaterial(m, ...((src.userData.patches as Patch[]) ?? []), patch); made.set(src, m); } mesh.material = m; }); return [...made.values()];
+}
+
 const pause = (): Promise<void> => new Promise((r) => setTimeout(r));
 
 export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
@@ -26,7 +35,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const under: Mask = (x, z, h) => smooth(0.05, -0.35, h) * (basinD(x, z) > -0.6 ? 0.3 : 1);
   const land = buildTerrain(engine, def, { ground, road: null, plot: null, layers: [
     { tex: 'jungle', tint: '#8fbf86' },
-    { tex: 'moss', tint: '#a4cf7c', mask: m.patches(0.075, 0.7, 0.12, 2) },
+    { tex: 'moss', tint: '#9cc98a', mask: m.patches(0.05, 0.6, 0.08, 2) },
     { tex: 'rock', tint: '#efe5cb', scale: 1.3, mask: m.any(m.onSlope(0.8, 1.2), (x, z) => smooth(-1.2, 0, basinD(x, z))) },
     { tex: 'coralSand', tint: '#ece8cf', mask: m.any(under, m.shore(-0.5, 0.26, 0.1)) },
   ], macro: { a: '#fbf6d8', b: '#c4e2d0', amount: 0.32 } });
@@ -36,7 +45,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const obstacles: Obstacle[] = [], b = new Batch({ seed: 'temple', ground: (x, z) => Math.max(ground(x, z), masonry(x, z) - 0.02) });
   chisel.fine = { low: 0.4, medium: 0.55, high: 0.75, ultra: 1 }[engine.quality.name] ?? 1; const { solids, lips } = build(b); for (const [x, z, r] of solids) obstacles.push({ x, z, r }); for (const k of HEADS) if (inland(k.x, k.z) < 0) obstacles.push({ x: k.x, z: k.z, r: 0.95 * k.s });
   for (const d of DAISES) land.shade(d.x, d.z, d.r + 2, 0.5); land.shadeBox(TEMPLE.x, TEMPLE.z, 9.6, 7, TEMPLE.rot, 1.2, 0.6); land.shadeBox(GATE.x, GATE.z, 6.5, 1, GATE.yaw, 1, 0.6);
-  const built = b.build(); group.add(built.group); built.install(engine);
+  const built = b.build(); group.add(built.group); built.install(engine); const own = repaint(built.group, MOSS);
   // the yawning head leans out over the edge of the slab: cut it flush
   for (const o of built.group.children) { const p = (o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh ? ((o as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute) : null, n = p && ((o as THREE.Mesh).geometry.getAttribute('normal') as THREE.BufferAttribute); if (p && n) for (let i = 0; i < p.count; i++) if (p.getX(i) > 29.92 && p.getZ(i) > 6) { p.setX(i, 29.92); n.setXYZ(i, 1, 0, 0); } }
   const gates = raise(engine, def); group.add(gates.group); lap('stone'); await pause();
@@ -52,7 +61,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const falls = [createWaterfall(engine, { x: FALL_L.x, y: FALL_L.y, z: FALL_L.z, dir: FALL_L.dir, width: FALL_L.w, bottomY: RESERVOIR.y, speed: 1.35, flow: 0.92, breakup: 0.85, kind: 'lagoon', into: gate.basin, rate: 0, mist: 1.2 }), createWaterfall(engine, { x: FALL_R.x, y: FALL_R.y, z: FALL_R.z, dir: FALL_R.dir, width: FALL_R.w, bottomY: WATER_Y, speed: 1.3, flow: 0.85, breakup: 0.9, kind: 'lagoon', into: water, rate: 0.2, mist: 1.1 })];
   // thin side veils: water never keeps to one path
   if (engine.quality.name !== 'low') for (const [f, side, w, drop] of [[FALL_L, 2.2, 0.8, 0.6], [FALL_R, -1.85, 0.65, 0.5]] as const) { const a = (f.dir * Math.PI) / 180; falls.push(createWaterfall(engine, { x: f.x + Math.cos(a) * side + Math.sin(a) * 0.5, z: f.z - Math.sin(a) * side + Math.cos(a) * 0.5, y: f.y - drop, dir: f.dir, width: w, bottomY: f === FALL_L ? RESERVOIR.y : WATER_Y, speed: 0.75, flow: 0.72, breakup: 1, kind: 'lagoon', mist: 0, pool: false })); }
-  for (const l of lips) falls.push(createWaterfall(engine, { ...l, width: l.w, bottomY: l.to, speed: 0.6, flow: 0.8, breakup: 0.7, kind: 'lagoon', mist: 0, pool: false }));
+  for (const l of engine.quality.name === 'low' ? lips.filter((_, i) => i % 2 === 0) : lips) falls.push(createWaterfall(engine, { ...l, width: l.w, bottomY: l.to, speed: 0.6, flow: 0.8, breakup: 0.7, kind: 'lagoon', mist: 0, pool: false }));
   for (const s of [...brooks, ...falls]) group.add(s.group);
 
   // --- the Lamp and the company it keeps
@@ -83,7 +92,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     },
     onLamp(h, age) { hp = h; hit = age; },
     onMech(_i, phase, p) { gate.onMech(phase, p); },
-    dispose() { gate.dispose(); water.dispose(); land.dispose(); built.dispose(); },
+    dispose() { gate.dispose(); water.dispose(); land.dispose(); built.dispose(); for (const q of own) q.dispose(); },
     beauty: [
       { pos: [-14, 12.4, 42], look: [-2.3, 6.24, 3.6], fov: 34, day: 0.1, aperture: 0.32 },
       { pos: [-9.2, 1.9, 20.0], look: [-4.6, 1.71, 13.4], fov: 37, day: 0.2, aperture: 0.55 },

@@ -9,7 +9,7 @@ import { Motes, createWater, createWaterfall, type Source, type Water, type Wate
 import { Batch, ball, box, convex, cyl, lathe, log, prism, ring, rope, tube, type V3 } from '@/kit';
 import { clamp01, damp, lerp, smooth } from '@/core/math';
 import { LIME, LIME_COOL, LIME_DARK, VERDI, brow, disc, head, ripple, rr } from './carve';
-import { DAM, GATE, RESERVOIR, WAY, WHEEL, damLocal, damWorld, ground, roadA } from './land';
+import { DAM, GATE, RESERVOIR, SWEPT, WAY, WHEEL, damLocal, damWorld, ground, roadA, roadB } from './land';
 import { drowned, split, tone } from './masonry';
 
 const LIFT = 1.75, DRUM = 0.3, SHEAVE_Y = 5.75, WX = 3.35, WZ = 1.55, WY = 1.98, GATE_H = 2.45, CW_Y = 5.0;
@@ -52,7 +52,7 @@ export function sluice(b: Batch): void {
     for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.283; q.add(log(0.62, 0.062, 0.05), 'wood.rough', { at: [Math.cos(a) * (WHEEL.r + 0.2), Math.sin(a) * (WHEEL.r + 0.2), 0.14], rot: [0, 0, a], color: '#8a6a44' }); q.add(ring(0.075, 0.022, 10, 5), 'brass', { at: [Math.cos(a) * (WHEEL.r + 0.02), Math.sin(a) * (WHEEL.r + 0.02), 0.14], rot: [0, 0, a - Math.PI / 2] }); }
     q.add(lathe([[0, 0], [0.2, 0], [0.17, 0.09], [0, 0.13]], 16), 'brass', { at: [0, 0, 0.29], rot: [Math.PI / 2, 0, 0] });
   });
-  for (const s of [-1, 1]) turn('sheave' + s, [s * WX, SHEAVE_Y, 0.02], (q) => { q.add(lathe([[0, -0.08], [0.33, -0.08], [0.35, -0.05], [0.28, 0], [0.35, 0.05], [0.33, 0.08], [0, 0.08]], 22), 'brass', { rot: [Math.PI / 2, 0, 0], color: '#a8854a' }); for (let k = 0; k < 5; k++) { const a = (k / 5) * 6.283; q.add(cyl(0.05, 0.05, 0.2, 8), 'iron', { at: [Math.cos(a) * 0.17, Math.sin(a) * 0.17, -0.1], rot: [Math.PI / 2, 0, 0] }); } });
+  for (const s of [-1, 1]) b.at([GATE.x, 0, GATE.z], GATE.yaw, () => b.at([s * WX, SHEAVE_Y, 0.02], 0, () => { const q = b; q.add(lathe([[0, -0.08], [0.33, -0.08], [0.35, -0.05], [0.28, 0], [0.35, 0.05], [0.33, 0.08], [0, 0.08]], 22), 'brass', { rot: [Math.PI / 2, 0, 0], color: '#a8854a' }); for (let k = 0; k < 5; k++) { const a = (k / 5) * 6.283; q.add(cyl(0.05, 0.05, 0.2, 8), 'iron', { at: [Math.cos(a) * 0.17, Math.sin(a) * 0.17, -0.1], rot: [Math.PI / 2, 0, 0] }); } }));
   turn('weight', [-WX - 0.33, CW_Y, 0.1], (q) => q.at([0, -1.72, 0.95], 0, () => { q.within(new THREE.Matrix4().makeScale(0.42, 0.42, 0.42), () => head(q, { cap: true, ears: true, moss: 0.35, detail: [44, 34] })); q.add(ring(0.12, 0.035, 12, 6), 'brass', { at: [0, 1.34, 0], rot: [Math.PI / 2, 0, 0] }); }));
   turn('weightRope', [-WX - 0.33, SHEAVE_Y, 0.35], (q) => q.add(rope([0, 0, 0], [0, -1, 0.7], 0.045), 'rope'));
 }
@@ -60,6 +60,8 @@ export function sluice(b: Batch): void {
 /** runtime: gate, wheel, basin, jet and the wave that runs down the processional way */
 /** u³/s fed in at each spring: enough to stand knee-deep on the paving and pour over both kerbs, not enough to raise the lagoon */
 const RATE = 1.3;
+/** how fast the front runs, u/s: when the flood takes hold it has cleared the processional way, half a second later it is across the lagoon and over the other road */
+const FRONT = 20;
 export class Sluice {
   readonly group = new THREE.Group(); readonly basin: Water; readonly jet: Waterfall; private open = 0; private want = 0; private src: { s: Source; d: number }[] = []; private mist: { m: Motes; d: number }[] = []; private phase: 'warn' | 'active' | 'idle' = 'idle'; private t = 0; private low = false; private leak: Waterfall[] = [];
   /** seconds since the water broke loose, -1 = not running */
@@ -68,29 +70,31 @@ export class Sluice {
     const bed = (x: number, z: number): number => { const [lx, lz] = damLocal(x, z); return lz > -0.75 && Math.abs(lx) < 8 ? 6 : ground(x, z); };
     this.basin = createWater(engine, { kind: 'lagoon', bed, waterY: RESERVOIR.y, bounds, rect: [-24.5, -16.8, -11, -4.2], ...(engine.quality.name === 'low' ? { cells: 40, spray: 0 } : { cells: 64 }), swell: null, side: false, global: false, runup: 0.8, edges: { '-x': 'wall', '+x': 'wall', '-z': 'wall', '+z': 'wall' } }); this.group.add(this.basin.group);
     const [jx, jz] = damWorld(0, 0.95), deg = (GATE.yaw * 180) / Math.PI; this.jet = createWaterfall(engine, { x: jx, y: GATE.sill + 0.5, z: jz, dir: deg, width: 2.15, bottomY: 0.72, speed: 3.6, flow: 1.3, breakup: 0.75, kind: 'lagoon', into: lagoon, rate: 0, mist: 1.3 }); this.jet.setFlow(0); this.group.add(this.jet.group);
-    for (const [lx, w, y] of [[-0.55, 0.5, 0.06], [0.75, 0.32, 0.06], [-4.35, 0.3, 1.9]] as const) { const [x, z] = damWorld(lx, lx < -2 ? 0.98 : 1.38), f = createWaterfall(engine, { x, y: lx < -2 ? y : GATE.sill + y, z, dir: deg, width: w, bottomY: lx < -2 ? 0.55 : 0.68, speed: 0.55, flow: 0.7, breakup: 0.8, kind: 'lagoon', mist: 0, pool: false }); this.leak.push(f); this.group.add(f.group); }
+    for (const [lx, w, y] of ([[-0.55, 0.5, 0.06], [-4.35, 0.3, 1.9]] as const).slice(0, engine.quality.name === 'low' ? 1 : 2)) { const [x, z] = damWorld(lx, lx < -2 ? 0.98 : 1.38), f = createWaterfall(engine, { x, y: lx < -2 ? y : GATE.sill + y, z, dir: deg, width: w, bottomY: lx < -2 ? 0.55 : 0.68, speed: 0.55, flow: 0.7, breakup: 0.8, kind: 'lagoon', mist: 0, pool: false }); this.leak.push(f); this.group.add(f.group); }
     // springs along the way, switched on as the front passes: the wave overtakes the walkers and spills over both kerbs
     const p = roadA, S1 = WAY.s1 + 1.2; for (let d = 0; d <= S1 - WAY.s0 + 4.5; d += 1.45) { const q = p.at(S1 - d), k = d < 1 ? 1.5 : 1; const s = lagoon.addSource({ x: q.x, z: q.z, r: 1.25, rate: RATE * k, vx: -q.tx * 5.6, vz: -q.tz * 5.6, foam: 0.3 }); s.enabled = false; this.src.push({ s, d }); }
-    for (let d = 1.5; d <= S1 - WAY.s0 + 3; d += 5.2) { const q = p.at(S1 - d), l: V3 = [q.x + q.tz * 1.5, 0.75, q.z - q.tx * 1.5], r: V3 = [q.x - q.tz * 1.5, 0.75, q.z + q.tx * 1.5]; const m = new Motes(engine, { kind: 'mist', count: 34, from: l, to: r, jitter: 1.2, vel: [-q.tx * 3.4, 1.0, -q.tz * 3.4], spread: 1.0, size: 1.0, opacity: 0.2, life: 1.6 }), k = new Motes(engine, { kind: 'drops', count: 90, from: l, to: r, jitter: 1.0, vel: [-q.tx * 4, 2.6, -q.tz * 4], spread: 1.5, life: 0.8 }); for (const o of [m, k]) { o.amount = 0; this.mist.push({ m: o, d }); this.group.add(o.object); } }
+    // it does not stop there: on across the open water, and over the road on the other side
+    { const a = p.at(WAY.s0), D = S1 - WAY.s0; const out = (x: number, z: number, r: number, k: number): void => { const s = lagoon.addSource({ x, z, r, rate: RATE * k, vx: -a.tx * 5.6, vz: -a.tz * 5.6, foam: 0.3 }); s.enabled = false; this.src.push({ s, d: D + Math.hypot(x - a.x, z - a.z) }); }; for (const q of [3.4, 6.4]) out(a.x - a.tx * q, a.z - a.tz * q, 1.7, 1.2); for (let s = SWEPT.from + 0.6; s < SWEPT.to; s += 1.5) { const q = roadB.at(s); out(q.x + a.tx * 0.5, q.z + a.tz * 0.5, 1.25, 1); } }
+    for (let d = 1.5; d <= S1 - WAY.s0 + 3; d += 7.4) { const q = p.at(S1 - d), l: V3 = [q.x + q.tz * 1.5, 0.75, q.z - q.tx * 1.5], r: V3 = [q.x - q.tz * 1.5, 0.75, q.z + q.tx * 1.5]; const m = new Motes(engine, { kind: 'mist', count: 26, from: l, to: r, jitter: 1.2, vel: [-q.tx * 3.4, 1.0, -q.tz * 3.4], spread: 1.0, size: 1.0, opacity: 0.2, life: 1.6 }), k = new Motes(engine, { kind: 'drops', count: 60, from: l, to: r, jitter: 1.0, vel: [-q.tx * 4, 2.6, -q.tz * 4], spread: 1.5, life: 0.8 }); for (const o of [m, k]) { o.amount = 0; this.mist.push({ m: o, d }); this.group.add(o.object); } }
     this.pose();
   }
   onMech(phase: 'warn' | 'active' | 'idle', p: number): void {
-    if (phase === 'warn') { this.want = 0.12 + 0.88 * smooth(0.15, 0.95, p); if (p > 0.42 && this.run < 0) this.run = 0; }
-    else if (phase === 'active') { this.want = 1; if (this.run < 0) this.run = 0.85; if (p > 0.72) this.want = 1 - smooth(0.72, 1, p); }
+    if (phase === 'warn') { this.want = 0.12 + 0.88 * smooth(0.15, 0.95, p); if (p > 0.30 && this.run < 0) this.run = 0; }
+    else if (phase === 'active') { this.want = 1; if (this.run < 0) this.run = 1.05; if (p > 0.72) this.want = 1 - smooth(0.72, 1, p); }
     else { this.want = 0; if (this.phase === 'warn') this.run = -1; }
     this.phase = phase;
   }
   private pose(): void {
-    const y = this.open * LIFT, n = this.nodes, a = y / DRUM; if (n.gate) n.gate.position.y = GATE.sill + y; if (n.gateRope) n.gateRope.scale.y = Math.max(0.05, SHEAVE_Y + 0.33 - (GATE.sill + y + GATE_H + 0.15)); if (n.wheel) n.wheel.rotation.z = -a; if (n.sheave1) n.sheave1.rotation.z = -y / 0.3; if (n['sheave-1']) n['sheave-1'].rotation.z = y / 0.3; if (n.weight) n.weight.position.y = CW_Y - y; if (n.weightRope) n.weightRope.scale.y = SHEAVE_Y - (CW_Y - y) + 0.36;
+    const y = this.open * LIFT, n = this.nodes, a = y / DRUM; if (n.gate) n.gate.position.y = GATE.sill + y; if (n.gateRope) n.gateRope.scale.y = Math.max(0.05, SHEAVE_Y + 0.33 - (GATE.sill + y + GATE_H + 0.15)); if (n.wheel) n.wheel.rotation.z = -a; if (n.weight) n.weight.position.y = CW_Y - y; if (n.weightRope) n.weightRope.scale.y = SHEAVE_Y - (CW_Y - y) + 0.36;
   }
   /** 0..1 how loud the water is right now (camera, birds) */
   get roar(): number { return this.run < 0 ? 0 : smooth(0, 0.4, this.run) * smooth(7, 4.6, this.run); }
   update(dt: number, t: number): void {
     this.t += dt; const was = this.open; this.open = damp(this.open, this.want, this.want > this.open ? 6 : 2.2, dt); if (Math.abs(this.open - this.want) < 0.002) this.open = this.want; if (was !== this.open) this.pose();
     this.basin.update(dt, t); this.jet.update(dt, t); for (const f of this.leak) f.update(dt, t);
-    if (this.run >= 0) { this.run += dt; const front = this.run * 13.5, pour = smooth(0, 0.25, this.run) * smooth(5.6, 4.2, this.run); this.jet.setFlow(1.35 * pour);
-      for (const k of this.src) { const on = clamp01((front - k.d) / 1.2) * smooth(5.4 - 0.5 + k.d * 0.03, 3.6 + k.d * 0.03, this.run); k.s.enabled = on > 0.02; k.s.rate = RATE * on * (k.d < 1 ? 1.5 : 1); const since = this.run - k.d / 13.5; k.s.foam = 0.02 + 1.3 * smooth(0.45, 0.08, since); }
-      for (const k of this.mist) k.m.amount = clamp01((front - k.d) / 2) * smooth(4.6, 2.6, this.run - k.d / 13.5) * 0.9;
+    if (this.run >= 0) { this.run += dt; const front = this.run * FRONT, pour = smooth(0, 0.25, this.run) * smooth(5.6, 4.2, this.run); this.jet.setFlow(1.35 * pour);
+      for (const k of this.src) { const on = clamp01((front - k.d) / 1.2) * smooth(5.4 - 0.5 + k.d * 0.03, 3.6 + k.d * 0.03, this.run); k.s.enabled = on > 0.02; k.s.rate = RATE * on * (k.d < 1 ? 1.5 : 1); const since = this.run - k.d / FRONT; k.s.foam = 0.02 + 1.3 * smooth(0.45, 0.08, since); }
+      for (const k of this.mist) k.m.amount = clamp01((front - k.d) / 2) * smooth(4.6, 2.6, this.run - k.d / FRONT) * 0.9;
       if (!this.low) { this.low = true; this.basin.setLevel(RESERVOIR.y - 0.75, 3.2); }
       if (this.run > 6.2) { this.run = -1; this.low = false; this.basin.setLevel(RESERVOIR.y, 14); this.jet.setFlow(0); for (const k of this.src) k.s.enabled = false; for (const k of this.mist) k.m.amount = 0; }
     }
