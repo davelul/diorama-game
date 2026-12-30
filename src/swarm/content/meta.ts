@@ -8,8 +8,8 @@ export interface MetaDef { id: string; drawer: 1 | 2; name: L; /** with the numb
 /** prices climb: first, factor */ const climb = (first: number, k: number, max: number): number[] => Array.from({ length: max }, (_, i) => Math.round(first * k ** i / 10) * 10);
 const M = (id: string, drawer: 1 | 2, max: number, first: number, k: number, name: L, desc: L, stats?: MetaDef['stats'], hp?: number): MetaDef => ({ id, drawer, name, desc, max, cost: climb(first, k, max), stats, hp });
 export const META: MetaDef[] = [
-  M('might', 1, 8, 25, 2.6, l('Sharper Needles', 'Skarpere nåler'), l('6 % more damage per step.', '6 % mer skade per trinn.'), (s, n) => { s.might += 0.06 * n; }),
-  M('stuffing', 1, 8, 25, 2.5, l('More Stuffing', 'Mer fyll'), l('10 more health per step.', '10 mer helse per trinn.'), undefined, 10),
+  M('might', 1, 8, 25, 2.6, l('Sharper Needles', 'Skarpere nåler'), l('7 % more damage per step.', '7 % mer skade per trinn.'), (s, n) => { s.might += 0.07 * n; }),
+  M('stuffing', 1, 8, 25, 2.5, l('More Stuffing', 'Mer fyll'), l('12 more health per step.', '12 mer helse per trinn.'), undefined, 12),
   M('lining', 1, 3, 80, 4.5, l('Lining', 'Fôr'), l('1 armour per step: every blow takes that much less.', '1 rustning per trinn: Hvert slag tar så mye mindre.'), (s, n) => { s.armour += n; }),
   M('button', 1, 2, 150, 15, l('Spare Button', 'Reserveknapp'), l('One second chance per step and night. Get up with half your health.', 'Én ny sjanse per trinn og natt. Du reiser deg med halv helse.')),
   M('soles', 1, 5, 35, 3, l('New Soles', 'Nye såler'), l('Walk 3 % faster per step.', 'Går 3 % raskere per trinn.'), (s, n) => { s.speed += 0.03 * n; }),

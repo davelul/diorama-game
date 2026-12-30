@@ -8,7 +8,7 @@ import { STAGE_IDS } from '../types';
 import { daily } from './daily';
 import { openStages } from './unlocks';
 
-/** gold for having been there: a minute, a boss, the morning */ export const WAGE = { minute: 7, boss: 20, dawn: 100 }; /** the very first night always pays for a first step at the sewing box */ export const FIRST_NIGHT = 60;
+/** gold for having been there: a minute, a boss, the morning */ export const WAGE = { minute: 12, boss: 20, dawn: 100 }; /** the very first night always pays for a first step at the sewing box */ export const FIRST_NIGHT = 60;
 /** practice for the figure: a minute, a boss, the morning; every further night a seventh more */ export const PRACTICE = { minute: 14, boss: 25, dawn: 80, night: 0.14 };
 const add = <T>(l: readonly T[], ...x: readonly T[]): T[] => [...new Set([...l, ...x])];
 export const settle: Settle = (p0, s, slot, date) => {
