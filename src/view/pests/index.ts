@@ -16,13 +16,14 @@ import { spider, spiderling } from './models/spiders';
 import { dustbunny, dustling, larva, mold, pillbug, woodworm } from './models/soft';
 
 const FACT: Record<EnemyId, () => PestModel> = { silverfish, beetle, ant, earwig, weevil, stag, dustbunny, dustling, larva, mold, pillbug, woodworm, moth, hornet, hawkmoth, spiderling, spider, centipede, mouse };
-/** Sculpted twice at most: `play` for the game camera, `fine` for photo mode, the cabinet and anything seen up close. */
-export type PestLod = 'play' | 'fine';
+/** Sculpted when asked for: `play` for the game camera, `fine` for photo mode, the cabinet and anything seen up close, `crowd` for hundreds at once (Night Swarm). */
+export type PestLod = 'play' | 'fine' | 'crowd';
+const CROWD: Record<string, number> = { low: 0.36, medium: 0.5, high: 0.62 };
 const SPARE: Record<string, number> = { low: 0.72, medium: 0.86 };
 const cache = new Map<string, PestModel>();
 export function pestModel(t: EnemyId, lod: PestLod = 'play'): PestModel {
-  const k = lod === 'play' ? `${t}:${lod}:${detail.name}` : `${t}:${lod}`; let m = cache.get(k); if (m) return m; const f = SPARE[detail.name] ?? 1;
-  if (lod === 'play') { DETAIL.q = f; DETAIL.tuft = Math.min(1, f + 0.1); } else { DETAIL.q = 1.8; DETAIL.tuft = 1; } try { m = FACT[t](); } finally { DETAIL.q = DETAIL.tuft = 1; } cache.set(k, m); return m;
+  const k = lod === 'fine' ? `${t}:${lod}` : `${t}:${lod}:${detail.name}`; let m = cache.get(k); if (m) return m; const f = SPARE[detail.name] ?? 1;
+  if (lod === 'crowd') { DETAIL.q = CROWD[detail.name] ?? 0.72; DETAIL.tuft = Math.min(1, DETAIL.q + 0.1); } else if (lod === 'play') { DETAIL.q = f; DETAIL.tuft = Math.min(1, f + 0.1); } else { DETAIL.q = 1.8; DETAIL.tuft = 1; } try { m = FACT[t](); } finally { DETAIL.q = DETAIL.tuft = 1; } cache.set(k, m); return m;
 }
 
 export interface PestSpecimen extends THREE.Group { userData: { /** full extents x,y,z in units, standing on y = 0 and facing +Z */ size: [number, number, number]; /** pose at time t (seconds); called automatically before each draw unless `auto` is false */ update(t: number): void; auto: boolean; /** middle and side of the square that holds the posed skin (or only its eyes), seen along `dir` with the given tangent of half the field of view */ frame(dir: THREE.Vector3, right: THREE.Vector3, up: THREE.Vector3, tan: number, eyes: boolean): { x: number; y: number; span: number }; dispose(): void } }

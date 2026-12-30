@@ -172,6 +172,8 @@ const OUT = /* glsl */`
     if (vGate > 0.5) { float g = gateLit(vWPos, vGate); outgoingLight = mix(peGlow * 1.8, outgoingLight, max(g, 1.0 - peEye)); }
   }
 `;
+/** the drawing part of the pest shader, for the crowds of Night Swarm (src/swarm/view/crowd/material.ts), which place and pose their pests in another way */
+export const PEST_GLSL = { VARY, FPARS, COLOR, LIGHT };
 const pestPatch = (tex: THREE.IUniform): Patch => ({
   key: 'pest-cel-1', uniforms: { tBones: tex }, vertexPars: VPARS, vertexNormal: VNORMAL, vertexPos: VPOS, fragPars: FPARS, fragColor: COLOR,
   fragEmissive: /* glsl */`totalEmissiveRadiance += peEm;`, fragLight: LIGHT, fragOut: OUT,
