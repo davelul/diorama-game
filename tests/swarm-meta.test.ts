@@ -21,7 +21,7 @@ const end = (o: Partial<SwarmState> = {}, stats: Partial<SwarmState['stats']> = 
 
 describe('the sewing box', () => {
   it('sells in steps, gives everything back, and never goes below zero', () => { let p: SwarmProfile = { ...emptySwarm(), gold: 1000 }; for (let i = 0; i < 40; i++) p = buyMeta(p, META[i % 5].id) ?? p; expect(p.gold).toBeGreaterThanOrEqual(0); expect(spentMeta(p) + p.gold).toBe(1000); expect(refundMeta(p).gold).toBe(1000); expect(refundMeta(p).meta).toEqual({}); });
-  it('keeps the second drawer shut until the third arena', () => { const p = { ...emptySwarm(), gold: 9999 }; expect(buyMeta(p, 'button')).toBeNull(); expect(buyMeta({ ...p, nights: { pines: 1 } }, 'button')).not.toBeNull(); });
+  it('keeps the second drawer shut until the third arena', () => { const p = { ...emptySwarm(), gold: 9999 }; expect(buyMeta(p, 'again')).toBeNull(); expect(buyMeta({ ...p, nights: { pines: 1 } }, 'again')).not.toBeNull(); });
   it('has prices that climb, and ids that are not used twice', () => { for (const m of META) { expect(m.cost.length).toBe(m.max); for (let i = 1; i < m.max; i++) expect(m.cost[i]).toBeGreaterThan(m.cost[i - 1]); } expect(new Set(META.map((m) => m.id)).size).toBe(META.length); });
 });
 describe('errands and what they open', () => {

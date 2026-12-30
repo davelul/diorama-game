@@ -11,7 +11,7 @@ import { openFigures, openPassives, openRelics, openStages, openWeapons } from '
 import { play } from './play';
 
 /** what somebody sensible buys next */ const FIRST = ['might', 'stuffing', 'might', 'soles', 'nurse', 'hinges', 'lining', 'filings', 'glasses', 'seams', 'pockets', 'button', 'fourth', 'extra'];
-export function shop(p: SwarmProfile): { p: SwarmProfile; bought: string[] } { const bought: string[] = []; for (;;) { let b: SwarmProfile | null = null, id = '', bp = 1e9; for (const d of META) { const n = p.meta[d.id] ?? 0; if (n >= d.max || !drawerOpen(p, d.drawer)) continue; const c = d.cost[n] * (FIRST.includes(d.id) ? 1 : 1.7); if (d.cost[n] <= p.gold && c < bp) { const q = buyMeta(p, d.id); if (q) { b = q; bp = c; id = d.id; } } } if (!b) return { p, bought }; p = b; bought.push(id); } }
+export function shop(p: SwarmProfile): { p: SwarmProfile; bought: string[] } { const bought: string[] = []; for (;;) { let b: SwarmProfile | null = null, id = '', bp = 1e9; for (const d of META) { const n = p.meta[d.id] ?? 0; if (n >= d.max || !drawerOpen(p, d.drawer)) continue; const c = d.cost[n] * (d.id === 'button' && !n ? 0.4 : FIRST.includes(d.id) ? 1 : 1.7); if (d.cost[n] <= p.gold && c < bp) { const q = buyMeta(p, d.id); if (q) { b = q; bp = c; id = d.id; } } } if (!b) return { p, bought }; p = b; bought.push(id); } }
 /** `skill` = how good somebody gets: they start as `new`, are `fair` after six nights, and `good` (when asked for) after twenty-five */
 export function life(st: Partial<Record<StageId, StageDef>>, skill: Skill, runs: number, from: number, long: boolean): void {
   let p = emptySwarm(), hours = 0, blank = 0, blanks = 0; const tries: Partial<Record<string, number>> = {}, seen = new Set<HeroId>(); const news: number[] = [];

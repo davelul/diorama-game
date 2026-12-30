@@ -108,7 +108,7 @@ export class Table {
   // -------------------------------------------------------------------------------------------- chests and the stall
   chest(slot: number, x: number, z: number, big: boolean): void {
     const s = this.s; if (s.phase !== 'play') { this.w.after(0.05, () => this.chest(slot, x, z, big)); return; } const me = this.w.heroes[slot], r = this.w.rng, luck = me.h.stats.luck, p = r.next(), n = p < (big ? 0.15 : 0.02) * luck ? 5 : big || p < 0.13 * luck ? 3 : 1, prizes: Choice[] = [];
-    for (let i = 0; i < n; i++) { const c = this.prize(me); prizes.push(c); this.give(me, c, true); } const g = Math.round((4 + r.next() * 6) * Math.sqrt(n) * (1 + s.time / 900)); this.onGold(g); for (const h of this.w.heroes) if (h !== me && h.here) this.give(h, this.prize(h));
+    for (let i = 0; i < n; i++) { const c = this.prize(me); prizes.push(c); this.give(me, c, true); } const g = Math.round((3 + r.next() * 4) * Math.sqrt(n) * (1 + s.time / 900)); this.onGold(g); for (const h of this.w.heroes) if (h !== me && h.here) this.give(h, this.prize(h));
     s.stats.chests++; s.chest = { seq: ++this.seq, by: slot, x, z, prizes, gold: g, t: 0, dur: 2.5 + (n > 1 ? 0.4 * n : 0) }; s.phase = 'chest'; this.w.emit({ e: 'chest', by: slot, n, x, z }); this.w.emit({ e: 'phase', phase: 'chest' });
   }
   private prize(me: Hand): Choice { const l = this.pool(me, true), c = l.find((q) => q.kind === 'evolve') ?? this.draw(l); return c ? plain(c) : gold(8); }

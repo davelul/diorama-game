@@ -59,23 +59,23 @@ export const EVENTS: Record<SwarmEventId, { weight: number; from: number; dur: n
 export interface NightRules { heads: number; rate: number; hp: number; dmg: number; speed: number; elites: number; bossHp: number; /** two at a time from the second on */ pairs: boolean; /** minutes the later cast comes earlier */ early: number; jam: number; heal: number; dark: boolean; events: number; cards: number; slots: number; dash: number; lives: boolean; pay: number; health: number; bossSoon: number; rerolls: boolean }
 const plainRules = (): NightRules => ({ heads: 1, rate: 1, hp: 1, dmg: 1, speed: 1, elites: 1, bossHp: 1, pairs: false, early: 0, jam: 1, heal: 1, dark: false, events: 1, cards: 3, slots: 6, dash: 1, lives: true, pay: 1, health: 1, bossSoon: 0, rerolls: true });
 export interface NightDef { n: number; name: L; desc: L; /** gold, times */ pay: number; twist?(r: NightRules): void }
-/** toughness and bite of night n before twists */ const HARDER = [1, 1.18, 1.38, 1.62, 1.9, 2.2, 2.55, 2.95, 3.45, 4], SHARPER = [1, 1.05, 1.1, 1.15, 1.2, 1.26, 1.32, 1.38, 1.44, 1.5];
+/** toughness and bite of night n before twists */ const HARDER = [1, 1.25, 1.52, 1.85, 2.2, 2.55, 2.95, 3.4, 3.85, 4.3], SHARPER = [1, 1.07, 1.14, 1.21, 1.28, 1.34, 1.4, 1.46, 1.52, 1.58];
 const N = (n: number, pay: number, name: L, desc: L, twist?: NightDef['twist']): NightDef => ({ n, name, desc, pay, twist });
 export const NIGHTS: NightDef[] = [
   N(1, 1, l('A Quiet Night', 'En stille natt'), l('As quiet as they get here.', 'Så stille som det blir her.')),
-  N(2, 1.15, l('Full House', 'Fullt hus'), l('A sixth more of them, and they come faster.', 'En seksdel flere, og de kommer tettere.'), (r) => { r.heads *= 1.16; r.rate *= 1.2; }),
-  N(3, 1.3, l('Collectors', 'Samlere'), l('Fine specimens turn up half as often again. So do their chests.', 'Praktfulle eksemplarer dukker opp halvannen gang så ofte. Det gjør kistene også.'), (r) => { r.elites *= 1.5; }),
-  N(4, 1.45, l('Early Risers', 'Tidlig oppe'), l('Those who usually come late, come two minutes earlier.', 'De som pleier å komme sent, kommer to minutter før.'), (r) => { r.early += 2; }),
-  N(5, 1.65, l('No Crumbs', 'Ingen smuler'), l('Half as much jam in the jars.', 'Halvparten så mye syltetøy i krukkene.'), (r) => { r.jam *= 0.5; }),
-  N(6, 1.85, l('Bad Temper', 'Dårlig humør'), l('Everybody walks 8 % faster. You excepted.', 'Alle går 8 % raskere. Bortsett fra deg.'), (r) => { r.speed *= 1.08; }),
-  N(7, 2.1, l('Never a Dull Moment', 'Aldri kjedelig'), l('Things happen a third more often.', 'Ting skjer en tredel oftere.'), (r) => { r.events *= 1.35; }),
-  N(8, 2.35, l('Two by Two', 'To og to'), l('The second boss brings company.', 'Den andre sjefen tar med seg selskap.'), (r) => { r.pairs = true; }),
-  N(9, 2.65, l('Cold Hands', 'Kalde hender'), l('All mending is worth a third less.', 'All lapping er verdt en tredel mindre.'), (r) => { r.heal *= 0.67; }),
-  N(10, 3, l('The Longest Night', 'Den lengste natta'), l('Everything above, and the bosses have eaten well.', 'Alt det over, og sjefene har spist godt.'), (r) => { r.bossHp *= 1.35; r.heads *= 1.08; }),
+  N(2, 1.1, l('Full House', 'Fullt hus'), l('A sixth more of them, and they come faster.', 'En seksdel flere, og de kommer tettere.'), (r) => { r.heads *= 1.16; r.rate *= 1.2; }),
+  N(3, 1.2, l('Collectors', 'Samlere'), l('Fine specimens turn up half as often again. So do their chests.', 'Praktfulle eksemplarer dukker opp halvannen gang så ofte. Det gjør kistene også.'), (r) => { r.elites *= 1.5; }),
+  N(4, 1.3, l('Early Risers', 'Tidlig oppe'), l('Those who usually come late, come two minutes earlier.', 'De som pleier å komme sent, kommer to minutter før.'), (r) => { r.early += 2; }),
+  N(5, 1.42, l('No Crumbs', 'Ingen smuler'), l('Half as much jam in the jars.', 'Halvparten så mye syltetøy i krukkene.'), (r) => { r.jam *= 0.5; }),
+  N(6, 1.55, l('Bad Temper', 'Dårlig humør'), l('Everybody walks 8 % faster. You excepted.', 'Alle går 8 % raskere. Bortsett fra deg.'), (r) => { r.speed *= 1.08; }),
+  N(7, 1.7, l('Never a Dull Moment', 'Aldri kjedelig'), l('Things happen a third more often.', 'Ting skjer en tredel oftere.'), (r) => { r.events *= 1.35; }),
+  N(8, 1.85, l('Two by Two', 'To og to'), l('The second boss brings company.', 'Den andre sjefen tar med seg selskap.'), (r) => { r.pairs = true; }),
+  N(9, 2, l('Cold Hands', 'Kalde hender'), l('All mending is worth a third less.', 'All lapping er verdt en tredel mindre.'), (r) => { r.heal *= 0.67; }),
+  N(10, 2.2, l('The Longest Night', 'Den lengste natta'), l('Everything above, and the bosses have eaten well.', 'Alt det over, og sjefene har spist godt.'), (r) => { r.bossHp *= 1.35; r.heads *= 1.08; }),
 ];
 export const twist = (night: number): NightDef => NIGHTS[Math.max(0, Math.min(9, night - 1))];
 /** all twists up to this night, and the vows */
 export function rulesOf(s: Pick<SwarmSetup, 'stage' | 'night' | 'vows'>): NightRules {
-  const r = plainRules(), n = Math.max(1, Math.min(10, s.night)), c = CASTS[s.stage]; r.hp = c.hp * HARDER[n - 1]; r.dmg = c.dmg * SHARPER[n - 1]; for (let i = 0; i < n; i++) NIGHTS[i].twist?.(r); r.pay = NIGHTS[n - 1].pay * (1 + (Object.keys(CASTS).indexOf(s.stage)) * 0.08); let more = 0; for (const v of s.vows) { const d = VOWS_BY[v]; if (d) { d.rule(r); more += d.pay; } } r.pay *= 1 + more; return r;
+  const r = plainRules(), n = Math.max(1, Math.min(10, s.night)), c = CASTS[s.stage]; r.hp = c.hp * HARDER[n - 1]; r.dmg = c.dmg * SHARPER[n - 1]; for (let i = 0; i < n; i++) NIGHTS[i].twist?.(r); r.pay = NIGHTS[n - 1].pay * (1 + (Object.keys(CASTS).indexOf(s.stage)) * 0.05); let more = 0; for (const v of s.vows) { const d = VOWS_BY[v]; if (d) { d.rule(r); more += d.pay; } } r.pay *= 1 + more; return r;
 }
 /** the highest night that may be chosen */ export const nightOpen = (p: SwarmProfile, stage: StageId): number => Math.min(10, (p.nights[stage] ?? 0) + 1);
