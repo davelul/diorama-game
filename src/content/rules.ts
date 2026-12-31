@@ -13,6 +13,8 @@ export const RULES = {
   /** share of a bounty that is banked at the kill; the rest falls as coins */ atOnce: 0.5,
   /** drops of lamp oil: health each, odds per unit of a pest's cost while the Lamp is hurt, seconds before it dries */ oil: 2, oilOdds: 0.008, oilT: 25,
   /** with this many pests on the board the gates wait until there is room again (drawing and network are made for 200; some split or breed) */ crowd: 150,
+  /** a soldier holds a pest up for `hold` seconds, then it wriggles free and walks on for `free` before the next one can get a grip, which then lasts `tired` times as long; the others squeeze past at `pass` of their pace */
+  grip: { hold: 4, free: 5, tired: 0.75, pass: 0.5 },
   star2: 0.6,
 } as const;
 

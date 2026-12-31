@@ -12,7 +12,7 @@ export function addSoldier(w: World, kind: SoldierKind, x: number, z: number, hx
 export function hurtSoldier(w: World, s: Soldier, dmg: number, by: Mob, quiet = false): void {
   if (s.hp <= 0 || s.kind === 'stag') return; const x = w.soldiers.find((q) => q.s === s); if (w.team.parade > 0 && x?.src && 'tuned' in x.src && x.src.tuned) dmg *= 1 - w.team.paradeLess; s.hp -= dmg; if (x) { x.idle = 0; if (!x.target && !quiet) x.target = by; } if (s.hp <= 0) { s.hp = 0; if (x) x.target = null; }
 }
-const holdable = (m: Mob, s: Soldier, t: number): boolean => !m.dead && !m.air && m.burrow <= 0 && m.roll <= 0 && m.mode === 'road' && !m.boss && m.d.id !== 'stag' && m.confT < t && (m.held === null || m.held === s || m.held.hp <= 0);
+const holdable = (m: Mob, s: Soldier, t: number): boolean => !m.dead && !m.air && m.burrow <= 0 && m.roll <= 0 && m.mode === 'road' && !m.boss && m.d.id !== 'stag' && m.confT < t && m.slipT <= t && (m.held === null || m.held === s || m.held.hp <= 0);
 const fightable = (m: Mob, w: World): boolean => !m.dead && m.burrow <= 0 && !w.isAir(m);
 
 export function updateSoldiers(w: World): void {
@@ -21,7 +21,7 @@ export function updateSoldiers(w: World): void {
     const s = x.s; s.px = s.x; s.pz = s.z; s.pdir = s.dir; if (s.hp <= 0) continue; s.ttl -= TICK; if (s.ttl <= 0) { s.hp = 0; continue; }
     if (x.run) { charge(w, x); continue; } if (x.webT > t) { s.moving = 0; continue; }
     x.idle += TICK; if (x.idle > 3 && s.hp < s.maxHp) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * 0.06 * TICK); if (x.cd > 0) x.cd -= TICK * (x.src && 'rate' in x.src ? x.src.rate : 1);
-    let m = x.target; if (m && (!fightable(m, w) || (m.e.x - x.hx) ** 2 + (m.e.z - x.hz) ** 2 > 5.2 * 5.2 || (m.held && m.held !== s && m.held.hp > 0 && w.state.tick % 10 === 0))) m = x.target = null;
+    let m = x.target; if (m && (!fightable(m, w) || (m.e.x - x.hx) ** 2 + (m.e.z - x.hz) ** 2 > 5.2 * 5.2 || (((m.held && m.held !== s && m.held.hp > 0) || m.slipT > t) && w.state.tick % 10 === 0))) m = x.target = null;
     if (!m && s.kind !== 'drummer' && (w.state.tick + s.id) % 4 === 0) {
       let b: Mob | null = null, bs = -1e9; for (const o of w.query(x.hx, x.hz, 3.8, 1)) { if (!fightable(o, w)) continue; const h = holdable(o, s, t); const v = (h ? 100 : 0) - Math.sqrt((o.e.x - s.x) ** 2 + (o.e.z - s.z) ** 2) + (o.held ? -20 : 0); if (v > bs) { bs = v; b = o; } } m = x.target = b;
     }

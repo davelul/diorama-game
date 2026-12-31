@@ -1,5 +1,6 @@
 /** Pest behaviour: out of the gate, along the road, queueing, burrowing, rolling, thieving, chewing. Nobody touches a hero. Bosses add their fights in bosses.ts. */
 import { clamp, lerpAngle, wrapAngle } from '@/core/math';
+import { RULES } from '@/content/rules';
 import { hurtSoldier } from './soldiers';
 import { slide } from './move';
 import { damageBarricade, jamTower, releaseTower } from './towers';
@@ -44,7 +45,7 @@ export function updateMobs(w: World): void {
     const x0 = e.x, z0 = e.z; const v = speed - back;
     if (m.turn > 0) turnStep(w, m, speed + back); else if (m.mode === 'road') roadStep(w, m, v, conf); else if (m.mode === 'flee') fleeStep(w, m, speed, back); else if (m.mode === 'lamp') { if (back > 0.5) { m.mode = 'road'; roadStep(w, m, -back, false); } else lampStep(w, m, out); } else freeStep(w, m, speed, back);
     if (m.dead) continue;
-    if (m.held && (m.held.hp <= 0 || m.mode !== 'road')) m.held = null; if (m.held) { flags |= EF.ATTACKING; if (!out && m.atk <= 0) { m.atk = 0.95; hurtSoldier(w, m.held, m.bite, m); } }
+    if (m.held && (m.held.hp <= 0 || m.mode !== 'road')) m.held = null; if (m.held && (m.grip += TICK) >= GRIP.hold * GRIP.tired ** m.grips) { m.held = null; m.grip = 0; m.grips++; m.slipT = w.time + GRIP.free; } if (m.held) { flags |= EF.ATTACKING; if (!out && m.atk <= 0) { m.atk = 0.95; hurtSoldier(w, m.held, m.bite, m); } }
     if (m.block >= 0 || m.mode === 'lamp' || e.act === 'jam') flags |= EF.ATTACKING;
     if (m.inside && m.mode === 'road' && e.s > m.path.gate + m.r) { w.appear(m); if (m.boss) w.act(m, 'roar', 1.5); }
     if (m.fresh && e.s > m.path.gate + m.r + (m.boss ? 1.2 : GATE_GRACE)) m.fresh = false; if (m.inside) flags = (flags & EF.ELITE) | EF.INSIDE; else if (m.fresh) flags |= EF.FRESH;
@@ -64,6 +65,7 @@ function altitude(w: World, m: Mob, out: boolean): number {
 /** Long bodies follow the head along the road; links still behind the gate cannot be hit. */
 function trail(m: Mob): void { const s = m.segs!; let n = 0; for (let i = 0; i < SEG.n; i++) { const at = m.e.s - (i + 1) * SEG.gap * m.e.scale, p = m.path.at(Math.max(0, at), m.e.lane, ps); s[i * 2] = p.x; s[i * 2 + 1] = p.z; if (at > m.path.gate) n = i + 1; } m.segN = n; }
 
+const GRIP = RULES.grip;
 /** Softly keep pests on the same road from standing inside each other: shuffle sideways, and queue when there is no room. */
 const lanes: Mob[][] = [];
 function queue(w: World): void {
@@ -77,7 +79,7 @@ function queue(w: World): void {
         const o = l[j], ds = o.e.s - m.e.s, rr = (m.r + o.r) * 0.92; if (ds > rr + 0.9) break; const dl = m.e.lane - o.e.lane, ad = Math.abs(dl);
         if (ad < rr) {
           const dir = ad < 0.02 ? (m.tie > o.tie ? 1 : -1) : Math.sign(dl); const push = (rr - ad) * 1.6 * TICK; m.laneT = clamp(m.laneT + dir * push * 1.4, -lim, lim); if (o.mode === 'road') o.laneT = clamp(o.laneT - dir * push * 0.6, -(o.path.width * 0.5 - o.r * 0.8), o.path.width * 0.5 - o.r * 0.8);
-          if (ds < rr && o.e.speed < m.base) { const slow = o.e.speed / m.base; block = Math.min(block, ds < rr * 0.55 ? Math.min(0.35, slow) : Math.max(slow, (ds / rr) * 0.8)); if (o.held || o.block >= 0 || o.mode === 'lamp') block = Math.min(block, ds < rr * 0.85 ? 0.02 : 0.5); }
+          if (o.held) { if (ds < rr) block = Math.min(block, GRIP.pass); } else if (ds < rr && o.e.speed < m.base) { const slow = o.e.speed / m.base; block = Math.min(block, ds < rr * 0.55 ? Math.min(0.35, slow) : Math.max(slow, (ds / rr) * 0.8)); if (o.block >= 0 || o.mode === 'lamp') block = Math.min(block, ds < rr * 0.85 ? 0.02 : 0.5); }
         }
       }
       if (m.roll <= 0) m.haste = Math.min(m.haste, block);

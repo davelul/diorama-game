@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TOWERS, towerStats } from '@/content/towers';
 import { EF, TOWER_IDS } from '@/sim/types';
+import { RULES } from '@/content/rules';
 import { flat, Rig } from './sim-util';
 
 const rig = (day = 0.25): Rig => { const r = new Rig().noHero(); r.cmd({ t: 'cheat', what: 'day', v: day }); (r.sim as unknown as { dayFix: number }).dayFix = day; return r; };
@@ -42,7 +43,12 @@ describe('lavender', () => {
   it('mothballs mind wings; drowsy smoke sends them back', () => { const r = rig(); r.tower(1, 'lavender', 4, 'a'); const m = r.dummy('moth', 30); r.run(5); expect(lost(m)).toBeGreaterThan(250); const q = rig(); q.tower(1, 'lavender', 4, 'b'); const b = q.spawn('beetle', 27, { hp: 1000 }); let back = false, prev = b.e.s; q.run(8, () => { back ||= b.e.s < prev - 0.01 && !!(b.e.flags & EF.CONFUSED); prev = b.e.s; }); expect(back).toBe(true); });
 });
 describe('toybox', () => {
-  it('soldiers hold the line and are replaced', () => { const r = rig(); const t = r.tower(1, 'toybox'); r.run(8); expect(r.s.soldiers.length).toBe(3); const m = r.spawn('beetle', 24, { hp: 200 }); r.run(8); expect(m.e.s).toBeLessThan(34); expect(m.held).not.toBeNull(); r.s.soldiers[0].hp = 0; r.run(1); expect(r.s.soldiers.length).toBe(2); let most = 0; r.run(8, () => { most = Math.max(most, r.s.soldiers.length); }); expect(most).toBe(3); r.cmd({ t: 'sell', plot: t.t.plot }); });
+  it('they hold pests up, they do not close the road: everybody gets away in the end, and the others squeeze past', () => {
+    const plots = [-6, -2, 2, 6].map((x) => ({ x, z: 4, kind: 'std' as const })), r = new Rig(flat({ plots })).noHero(); for (const p of [0, 1, 2]) r.tower(p, 'toybox', 3); r.run(12);
+    const all = Array.from({ length: 30 }, (_, i) => r.spawn(i % 2 ? 'ant' : 'beetle', 8 + i * 0.4, { hp: 400, lane: ((i * 7) % 5 - 2) * 0.4 })); let worst = 0; const since = all.map(() => 0), at = all.map((m) => m.e.s); const late = (): void => all.forEach((m, i) => { if (m.e.s > at[i] + 0.3 || m.e.s > 44) { at[i] = m.e.s; since[i] = 0; } else worst = Math.max(worst, ++since[i] / 30); });
+    r.run(45, late); expect(all.filter((m) => m.e.s > 44).length).toBe(30); expect(worst).toBeLessThan(RULES.grip.hold + 2.5);
+  });
+  it('soldiers hold the line and are replaced', () => { const r = rig(); const t = r.tower(1, 'toybox'); r.run(8); expect(r.s.soldiers.length).toBe(3); const m = r.spawn('beetle', 24, { hp: 200 }); let held = 0; r.run(8, () => { if (m.held) held++; }); expect(m.e.s).toBeLessThan(34); expect(held / 30).toBeGreaterThan(RULES.grip.hold * 0.9); r.s.soldiers[0].hp = 0; r.run(1); expect(r.s.soldiers.length).toBe(2); let most = 0; r.run(8, () => { most = Math.max(most, r.s.soldiers.length); }); expect(most).toBe(3); r.cmd({ t: 'sell', plot: t.t.plot }); });
   it('nutcracker is one; the band has a drummer who hurries the towers', () => { const r = rig(); r.tower(1, 'toybox', 4, 'a'); r.run(3); expect(r.s.soldiers.map((s) => s.kind)).toEqual(['nutcracker']); const q = rig(); const w = q.tower(5, 'watch'); q.tower(1, 'toybox', 4, 'b'); q.run(32); expect(q.s.soldiers.some((s) => s.kind === 'drummer')).toBe(true); expect(w.t.boost).toBeGreaterThan(1.1); });
 });
 describe('musicbox', () => {
