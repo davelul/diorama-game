@@ -1,4 +1,4 @@
-# Builds the game and puts it on GitHub Pages: https://davelul.github.io/diorama-game/
+# Builds the game and puts it on GitHub Pages: https://nullquack.github.io/diorama-game/
 # Runs when `.github/release` changes (so ordinary commits do not replace the game people are playing), or by hand.
 name: Publish
 on:
