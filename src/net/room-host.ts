@@ -18,7 +18,7 @@ import { Bucket, type Lane, type Link, type Listener, type Transport } from './t
 import type { NetPlayer } from './view';
 
 interface Member {
-  id: string; key: string; link: Link | null; player: CleanProfile; color: number; ready: boolean; ping: number; heard: number; /** how many times we looked in vain for a word from them: time that our own page slept through does not count */ quiet: number; loaded: boolean; progress: number; left: boolean;
+  id: string; key: string; link: Link | null; player: CleanProfile; color: number; ready: boolean; ping: number; heard: number; /** how many times we looked in vain for a word from them: time that our own page slept through does not count */ quiet: number; loaded: boolean; progress: number; left: boolean; /** plays the very same release as we do: the same dioramas, then, whatever the last digits say */ same?: boolean;
   rate: Bucket; fast: Bucket; strikes: number; bye: (() => void) | null;
 }
 interface Run { id: number; game: RoomGame; setup: AnySetup; slots: Map<string, number>; session: HostSide | null; hash: number; hostReady: boolean; live: boolean; go: (() => void)[]; fail: ((e: NetError) => void)[]; timer: (() => void) | null; late: Set<string>; from: Check | null }
@@ -105,7 +105,7 @@ export class HostRoom {
       m = this.member('p' + this.n++, key, link, p); this.members.push(m); this.recolor();
       if (run?.session && !this.seat(m, run)) { this.members = this.members.filter((x) => x !== m); this.recolor(); return 'started'; } // while we are still loading ourselves they get their place in openSession
     }
-    this.recolor(); this.tell(m, { m: 'welcome', id: m.id, info: infoToWire(this.info) });
+    m.same = rules === mine.rules && rules !== 'dev'; this.recolor(); this.tell(m, { m: 'welcome', id: m.id, info: infoToWire(this.info) });
     if (run && run.slots.has(m.id)) { const same = int(h.resume, 1, 255, 0) === run.id && m.loaded; if (same) { run.session?.attach(m.id, link, run.slots.get(m.id)!, true); if (run.live) this.tell(m, { m: 'go', run: run.id }); } else { m.loaded = false; m.progress = 0; if (run.live) run.late.add(m.id); this.invite(m, run); } }
     const past = int(h.run, 1, 255, 0); if (past && !run && !this.waking) this.tell(m, { m: 'over', run: past });   // we lost that run, with the page or before
     this.gathered(); this.changed(); this.publish(); return m;
@@ -201,7 +201,7 @@ export class HostRoom {
     };
   }
   private connect(m: Member, run: Run, hash: unknown): void {
-    if (hash !== run.hash) { this.expel(m, 'version'); return; } if (!m.link || !run.session) return;
+    if (hash !== run.hash && !m.same) { this.expel(m, 'version'); return; } if (!m.link || !run.session) return;
     run.session.attach(m.id, m.link, run.slots.get(m.id)!); if (run.live) this.tell(m, { m: 'go', run: run.id }); this.barrier(); this.publish();
   }
   /** Everyone who is here has loaded. In a run that broke off, friends who are still finding their way back are given a moment. */

@@ -13,10 +13,10 @@ export const SIGNATURE = hashStr(PROTOCOL + schemaSignature() + DICT.join());
 export const MAX_PLAYERS = 4;
 export const MSG = { CTL: 1, SNAP: 2, INPUT: 3 } as const;
 
-/** Two builds may only play together if the diorama's rules-relevant geometry is identical. */
+/** Two builds may only play together if the diorama's rules-relevant geometry is identical. Numbers are rounded: what is laid out with sines ends a hair apart in different browsers and on different machines. */
 export function defHash(d: LevelDef): number {
   const h: number[] = []; for (const p of d.plots) h.push(d.height(p.x, p.z)); h.push(d.height(d.spawn.x, d.spawn.z));
-  return hashStr(JSON.stringify([d.id, d.bounds, d.colliders, d.paths, d.airPaths, d.plots, d.lamp, d.spawn, d.mechs, d.waveCount, d.startGold, h.map((v) => Math.round(v * 100))]));
+  return hashStr(JSON.stringify([d.id, d.bounds, d.colliders, d.paths, d.airPaths, d.plots, d.lamp, d.spawn, d.mechs, d.waveCount, d.startGold, h], (_, v: unknown) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)));
 }
 
 // ---------- control lane ----------

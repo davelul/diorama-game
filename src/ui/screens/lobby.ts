@@ -19,7 +19,7 @@ const codeOf = (e?: string): LobbyError => (e && e in S.errors ? e : 'unknown') 
 /** Playing together: who you are (once), then make a room or join one, then the room itself. A link leads straight to the room. */
 export class LobbyScreen extends Screen {
   private off: (() => void) | null = null; private busy = false; private err = ''; private typed: string; private invited: boolean; private was = 0; private key = ''; private stamped = new Set<string>(); private go = 0; private since = 0;
-  constructor(private f: MenuFlow, code = '') { super(f.ui, 'page lobby'); this.typed = codeIn(code); this.invited = this.typed.length === LOBBY_CODE_LENGTH; f.look(f.levelId, 'cabinet'); void readNights().then(() => { if (this.alive && !this.root.hidden && this.root.classList.contains('room')) this.rebuild(); }); }
+  constructor(private f: MenuFlow, code = '') { super(f.ui, 'page lobby'); this.typed = codeIn(code); this.invited = this.typed.length === LOBBY_CODE_LENGTH; const s = f.o.lobby?.state; if (s?.status === 'error' && !code) this.err = s.error ?? 'unknown'; /* sent here because the room was lost: say why */ f.look(f.levelId, 'cabinet'); void readNights().then(() => { if (this.alive && !this.root.hidden && this.root.classList.contains('room')) this.rebuild(); }); }
   private get api() { return this.f.o.lobby; }
   protected override onMount(): void { this.off ??= this.api?.onChange(() => { if (this.alive && !this.root.hidden) this.changed(); }) ?? null; if (this.api && this.invited && this.api.state.status !== 'open' && this.ui.store.data.name) void this.join(); }
   protected override onDispose(): void { this.off?.(); }
