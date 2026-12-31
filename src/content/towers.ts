@@ -88,9 +88,9 @@ export const TOWERS: Record<TowerId, TowerDef> = {
     id: 'toybox', name: l('Toy Box', 'Lekekiste'), object: l('Pine, a brass hinge, and somebody’s childhood', 'Furu, et messinghengsel og noens barndom'), role: l('Holds pests up', 'Holder igjen'),
     desc: l('Tin soldiers climb out and hold one pest each, for a few seconds. The rest squeeze past.', 'Tinnsoldater klatrer ut og holder igjen ett skadedyr hver, noen sekunder. Resten smetter forbi.'),
     air: false, ground: true, plot: 'std', unlock: 1,
-    levels: [{ cost: 85, range: 6.8, period: 0.9, count: 3, hp: 130, dmg: 12 }, { cost: 75, range: 7.1, period: 0.9, count: 3, hp: 235, dmg: 20 }, { cost: 115, range: 7.4, period: 0.9, count: 4, hp: 340, dmg: 27 }],
-    a: { cost: 200, range: 8, period: 1.1, count: 1, hp: 1900, dmg: 130, radius: 2, ap: 10, name: l('Nutcracker', 'Nøtteknekker'), desc: l('One nutcracker. He has been waiting for this since December.', 'Én nøtteknekker. Han har ventet på dette siden desember.') },
-    b: { cost: 200, range: 8, period: 0.85, count: 5, hp: 290, dmg: 27, rate: 0.2, name: l('Drum Corps', 'Trommekorps'), desc: l('A full marching band. Everyone nearby works faster to be done with it.', 'Et helt korps. Alle i nærheten jobber fortere for å bli ferdige.') },
+    levels: [{ cost: 85, range: 6.8, period: 0.9, count: 3, hp: 130, dmg: 14 }, { cost: 75, range: 7.1, period: 0.9, count: 3, hp: 235, dmg: 25 }, { cost: 115, range: 7.4, period: 0.9, count: 4, hp: 340, dmg: 34 }],
+    a: { cost: 200, range: 8, period: 1.1, count: 1, hp: 1900, dmg: 150, radius: 2, ap: 10, name: l('Nutcracker', 'Nøtteknekker'), desc: l('One nutcracker. He has been waiting for this since December.', 'Én nøtteknekker. Han har ventet på dette siden desember.') },
+    b: { cost: 200, range: 8, period: 0.85, count: 5, hp: 290, dmg: 34, rate: 0.2, name: l('Drum Corps', 'Trommekorps'), desc: l('A full marching band. Everyone nearby works faster to be done with it.', 'Et helt korps. Alle i nærheten jobber fortere for å bli ferdige.') },
   },
   musicbox: {
     id: 'musicbox', name: l('Music Box', 'Spilledåse'), object: l('Rosewood, a steel comb, a waltz with one note missing', 'Rosentre, en stålkam, en vals der én tone mangler'), role: l('Support', 'Støtte'),
