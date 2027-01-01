@@ -1,6 +1,6 @@
 # ROUND 4 — SKYHEARTH
 
-The direction for round four, by the creative director. Where it disagrees with an older document, this one wins. Detailed tables live in `docs/round4/*.md`; this file is why and what.
+The direction for round four, by the creative director. Where it disagrees with an older document, this one wins. Detailed tables live in `docs/round4/*.md`; this file is why and what. Where a number, a name or an order there differs from this page, the table wins (it was written later and attacked by two critics); `contracts.md` says who owns which file.
 
 ## 0. What the player asked for
 > "Better control over using the attacks. More sense of progression in the tower defence, with upgrades and such. More characters to unlock, more interesting abilities, easier to see when flying units are on the way, many more kinds of towers, and I am not sure about the design direction, a display cabinet with buttons and the like: I had imagined something completely different from flat irons as towers. Make drastic changes and add a lot of new things."
@@ -52,7 +52,7 @@ Attacks may carry an element: **Fire, Frost, Storm, Wild** (no: ild, frost, tord
 
 | | reaction | what happens |
 |---|---|---|
-| fire + frost | **Steam burst / Dampsprekk** | one big hit on that monster |
+| fire + frost | **Steam burst / Dampsmell** | one big hit on that monster |
 | fire + storm | **Blast / Smell** | explodes: damage to everyone near |
 | fire + wild | **Wildfire / Løpeild** | the burning jumps to neighbours |
 | frost + storm | **Shatter / Splintring** | short stun, armour broken for a while |
@@ -64,7 +64,7 @@ This is the reason to mix towers, to choose a team, and to aim: a hero with fros
 ## 5. Towers: twenty-four
 Ten old mechanics in new bodies, fourteen new. Each has three levels, then one of two branches, then **Awakening** (level 5): a great, expensive last step; each player may have **one** awakened tower standing, and it does something spectacular by itself every so often. That is the big moment of a late wave.
 
-You bring a **hand of eight** tower kinds to an island, chosen before the start (a good hand is suggested, and it is remembered). In a team everyone has their own hand, so four friends together can cover everything. The daily island has a fixed hand.
+You bring a **hand of eight** tower kinds (the details, and when it is nine: `round4/towers.md` 3) to an island, chosen before the start (a good hand is suggested, and it is remembered). In a team everyone has their own hand, so four friends together can cover everything. The daily island has a fixed hand.
 
 Old ids and their new bodies:
 `watch` Ballista · `thimble` Stone-thrower · `pins` Bramble Wall (road) · `globe` Frost Spire · `lens` Sun Obelisk · `leyden` Thunder Spire · `lavender` Witch's Cauldron · `toybox` Knights' Hall · `musicbox` Bell Shrine · `moneybox` Gnome Mine.
