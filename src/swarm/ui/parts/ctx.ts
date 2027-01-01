@@ -13,9 +13,12 @@ export interface Ctx {
 /** down, and somebody is still on their feet to do something about it */
 export const canBeHelped = (s: SwarmState, x: SwarmHero): boolean => x.state === 'down' && x.downT > 0 && s.phase !== 'defeat' && s.phase !== 'victory' && s.heroes.some((o) => o !== x && o.state === 'alive');
 export const mine = (c: Ctx): SwarmHero | undefined => c.s.heroes[c.slot];
+/** The ability and the hand on the weapon: their keys come with the four abilities of the day game. */
+export const KEY_A = 'a' as string as Action, KEY_HAND = 'attack' as string as Action;
+export const knows = (c: Ctx, a: Action): boolean => !c.input || a in c.input.binds.solo;
 /** the cap of the key for an action; nothing for fingers. Without an InputManager (development) the usual letters. */
-const PLAIN: Partial<Record<Action, string>> = { dash: 'Space', r: 'R', interact: 'E', cancel: 'Esc', q: 'Q', sell: 'X' };
-export const keyCap = (c: Ctx, a: Action): string => (c.input ? glyphHtml(c.input.glyph(0, a)) : PLAIN[a] ? `<kbd class="key">${PLAIN[a]}</kbd>` : '');
+const PLAIN: Partial<Record<string, string>> = { a: 'Q', attack: 'LMB', dash: 'Space', r: 'R', interact: 'E', cancel: 'Esc', q: 'Q', sell: 'X' };
+export const keyCap = (c: Ctx, a: Action): string => (c.input ? (knows(c, a) ? glyphHtml(c.input.glyph(0, a)) : '') : PLAIN[a] ? `<kbd class="key">${PLAIN[a]}</kbd>` : '');
 export const numCap = (c: Ctx, n: number): string => (c.input ? c.input.number(0, n) : String(n));
 export const isTouch = (c: Ctx): boolean => c.input?.device(0) === 'touch';
 

@@ -3,7 +3,7 @@
  * What flies comes out of the hole in her side.
  */
 import * as THREE from 'three';
-import { Batch, ball, beam, box, cyl, extrude, lathe, log, ring, rope, sheet, tube, type Built } from '@/kit';
+import { Batch, ball, box, cyl, extrude, lathe, log, ring, rope, sheet, tube, type Built } from '@/kit';
 import { Geo, type V2, type V3 } from '@/kit/geo';
 import { clamp01, lerp, smooth } from '@/core/math';
 import type { Engine } from '@/render/engine';

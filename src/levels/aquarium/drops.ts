@@ -4,7 +4,6 @@
 import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import { LAYER, U } from '@/render/shared';
-import { PAINTED_SKY_UNIFORMS } from '@/render/painted';
 import { Rng } from '@/core/rng';
 import type { V3 } from '@/kit/geo';
 import { gauge } from './dome';
@@ -30,7 +29,7 @@ function drops(): THREE.InstancedMesh {
         // light goes in at the top and comes out as a bright crescent at the bottom on the far side, as in every drop
         vec2 m = (viewMatrix*vec4(n, 0.0)).xy, sd = (viewMatrix*vec4(uSunDir, 0.0)).xy; sd = normalize(sd + vec2(1e-4)); float r = length(m), ra = max(fwidth(r), 0.006), al = dot(m/max(r, 1e-3), sd); c = mix(c, uBeam, 0.55*smoothstep(-0.35, -0.75, al)*smoothstep(0.58 - ra, 0.58 + ra, r)*smoothstep(0.90 + ra, 0.90 - ra, r));
         float web = smoothstep(0.10, 0.06, w.r)*0.35*smoothstep(0.1, 0.5, q); c += uBeam*web; float gl = smoothstep(0.10 + ra, 0.10 - ra, abs(r - 0.68))*smoothstep(0.80, 0.90, al); gl = max(gl, smoothstep(0.07 + ra, 0.07 - ra, length(m - sd*0.40 - vec2(-sd.y, sd.x)*0.12))); float edge = smoothstep(0.72 - aa, 0.72 + aa, q); c = mix(c, mix(uWall0, uBeam, 0.6), 0.65*edge); A = max(A, 0.9*edge); c = mix(c, uBeam*1.15, gl); A = mix(A, 1.0, gl); float k = smoothstep(0.45, 0.75, vH); c += uBeam*0.5*k; gl_FragColor = vec4(c*A, A); }` });
-  void PAINTED_SKY_UNIFORMS; const o = new THREE.InstancedMesh(g, m, DROPS.length), M = new THREE.Matrix4(); for (let i = 0; i < DROPS.length; i++) o.setMatrixAt(i, M); o.layers.set(LAYER.FX); o.renderOrder = 7; o.frustumCulled = false; o.name = 'reef-drops'; o.userData.noFit = true; return o;
+  const o = new THREE.InstancedMesh(g, m, DROPS.length), M = new THREE.Matrix4(); for (let i = 0; i < DROPS.length; i++) o.setMatrixAt(i, M); o.layers.set(LAYER.FX); o.renderOrder = 7; o.frustumCulled = false; o.name = 'reef-drops'; o.userData.noFit = true; return o;
 }
 /** what a fish takes with it when it leaves the water */
 function spray(n: number): THREE.Mesh {
@@ -47,7 +46,7 @@ export function buildDrops(engine: Engine): Drops {
   const [dx, dy, dz, dr] = DROPS[0], o = dr * 0.55, lane = new Lane([[20, 9.0, -13], [24.5, 7.4, -8.5], [27.6, 7.0, -5.4], [31.4, 9.4, -4.2], [34.6, 13.2, -3.6], [37.6, 13.0, -3.4], [dx + 0.4, dy + 1.2, dz], [dx + o, dy - 0.3, dz + 0.5], [dx, dy - o, dz + o], [dx - o, dy, dz + 0.6], [dx - 0.4, dy + o, dz - o * 0.6], [dx + o, dy + 0.4, dz - 0.4], [dx + 0.6, dy - 0.6, dz + o], [dx - o, dy - 0.2, dz + 0.9], [dx - 1.6, dy + 1.8, dz + 0.9], [35.0, 13.6, -1.6], [31.8, 12.2, -0.6], [28.4, 7.6, 0.6], [24.6, 6.6, 3.0], [20.0, 8.0, 0.6], [17.6, 10.0, -6.0]], 1);
   // where the line goes through a skin: out of the sea, into the drop, and both again the other way. Only the two on the great skin and the two on the drop ring
   const cut: { s: number; at: V3; way: V3 }[] = []; const wet = (s: number): number => { const q = lane.at(s); return gauge(q.x, q.y, q.z) < 1 ? 1 : Math.hypot(q.x - dx, q.y - dy, q.z - dz) < dr ? 2 : 0; }; for (let s = 0, w = wet(0); s < lane.length; s += 0.05) { const k = wet(s); if (k !== w) { const q = lane.at(s), up = k ? -1 : 1; cut.push({ s, at: [q.x, q.y, q.z], way: [q.dx * up, q.dy * up + 0.6, q.dz * up] }); w = k; } }
-  const V = 5.2, GAP = 0.62, r = new Rng('flyers'), off = Array.from({ length: n }, () => [r.range(-0.5, 0.5), r.range(-0.4, 0.4), r.range(0.8, 1.2)]); let s = 0, turn = 0; SEA.uSplash.value.forEach((q) => q.set(0, -99, 0, 99));
+  const V = 5.2, GAP = 1.2, r = new Rng('flyers'), off = Array.from({ length: n }, () => [r.range(-0.8, 0.8), r.range(-0.7, 0.7), r.range(0.75, 1.15)]); let s = 0, turn = 0; SEA.uSplash.value.forEach((q) => q.set(0, -99, 0, 99));
   const api: Drops = {
     group,
     update(dt, t, night) {

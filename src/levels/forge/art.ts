@@ -12,7 +12,7 @@ import { gates as openGates } from './gates';
 import { BOUNDS, LAVA_Y, PLACES as P, bridgeAt, ground, height, inside, melt, roads, shoreD, wallD } from './land';
 import { HEAT, buildColumns, buildCrystals, buildShell } from './rock';
 import { ISLE } from './isle';
-import { blow, script, stir } from './marvels';
+import { blow, molten, script, stir } from './marvels';
 import { Runes } from '../temple/runes';
 import { buildHammer } from './hammer';
 import { buildFurnace } from './furnace';
@@ -39,7 +39,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
       { tex: 'rock', color: '#514b75', mask: (x, z, _h, sl) => Math.max(0, Math.min(1, 1.2 - wallD(x, z)), shoreD(x, z) > 1.4 ? smooth(0.42, 0.8, sl) : 0) },
     ],
   });
-  const plinth = buildPlinth(engine, def, { strata: [{ tex: 'gravel', thick: 0.25, tint: '#8a82a8', out: 0.04 }, { tex: 'rock', tint: '#6f6490', thick: 2.2, out: 0.0 }, { tex: 'basalt', scale: 1.1, tint: '#57496e', thick: 1.0, flat: 1, out: 0.08, glow: '#e8541c', bump: 1.0 }], island: ISLE });
+  const plinth = buildPlinth(engine, def, { strata: [{ tex: 'gravel', thick: 0.25, tint: '#8a82a8', out: 0.04 }, { tex: 'rock', tint: '#6f6490', thick: 2.2, out: 0.0 }, { tex: 'basalt', scale: 1.1, tint: '#57496e', thick: 1.0, flat: 1, out: 0.08, glow: '#e8541c', bump: 1.0 }], island: ISLE }); molten(plinth.group);
   dressRoad(land.mesh); group.add(land.group, plinth.group); bin.push(land, plinth);
   const lava = createLava(engine, { bounds: BOUNDS, y: LAVA_Y, bed: (x, z) => (melt(x, z) < 0.6 ? Math.min(ground(x, z), LAVA_Y + 0.4 + Math.max(0, melt(x, z)) * 3) : 9), crust: 0.44, speed: 0.14, scale: 0.38, lights: 0, embers: 1 });
   group.add(lava.group); bin.push(lava);
@@ -70,22 +70,22 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   const other = (q: Spot): boolean => noise2(q.x * 0.32 + 3, q.z * 0.32 + 8) > 0.6 && roads.every((r) => r.nearest(q.x, q.z).d > 1.62) && !bridgeAt(q.x, q.z, 0.7) && shoreD(q.x, q.z) > 0.6 && wallD(q.x, q.z) > 0.8 && !inside(q.x, q.z, 0, 0.8) && !inside(q.x, q.z, 1, 0.8);
   group.add(rocks(engine, 'stone', along(def, rng, { every: 0.8, jitter: 0.25, off: [0.2, 0.4], scale: [1.4, 2.3], chance: 0.9 }).filter(other), { ...rk, color: '#7d76aa', seed: 'kerb' }));
   // the star between the dragon's jaws, and everything that is written: the wheel round the lever, the signs on the stones, and the ring of the blow (only there while it is meant)
-  const star = Hearth.for(engine, def, ground(P.furnace.x, P.furnace.z + 1.5)), M0 = def.mechs[0], reach = M0.shapes[0] as { x: number; z: number; r: number }, runes = new Runes({ hue: '#ffa04a', cut: '#3c3460' }), ring = new Runes({ hue: '#ff8a34', cut: '#3c2440' }); script(runes); blow(ring, reach.x, reach.z, reach.r, height); const inFire = ring.build(); inFire.visible = false; group.add(star.group, runes.build(), inFire); bin.push(star, runes, ring); let due = 0, running = false, after = 0; runes.fill.y = 1;
+  const star = Hearth.for(engine, def, ground(P.furnace.x, P.furnace.z + 1.5)), M0 = def.mechs[0], reach = M0.shapes[0] as { x: number; z: number; r: number }, runes = new Runes({ hue: '#ffa04a', cut: '#3c3460' }), ring = blow(reach.x, reach.z, reach.r, height); script(runes); group.add(star.group, runes.build(), ring.mesh); bin.push(star, runes, ring); let due = 0, running = false, after = 0; runes.fill.y = 1;
   const hot = new THREE.Color().setRGB(1, 0.41, 0.13);
   performance.measure('art:forge', { start: t0 });
   return {
     group, gates, atmosphere: ATMOSPHERE, wind: { dir: 20, strength: 0.12, gust: 0.2 },
     onMech(i, phase, p) { // the eyes open, the signs run round the anvil, the fist comes down, and the ring burns out
-      if (i !== 0) return; hammer.mech(phase, p); furnace.wake = phase === 'idle' ? 0 : 1; if (phase === 'warn') { ring.fill.x = smooth(0, 0.92, p); ring.surge.x = 0; after = 1; } else if (phase === 'active' && after === 1) { ring.fill.x = 1; ring.surge.x = 1; after = 0.999; stir.k = 1; }
+      if (i !== 0) return; hammer.mech(phase, p); furnace.wake = phase === 'idle' ? 0 : 1; if (phase === 'warn') { ring.fill.value = smooth(0, 0.92, p); ring.flame.value = 0.30 * ring.fill.value; ring.surge.value = 0; after = 1; } else if (phase === 'active' && after === 1) { ring.fill.value = ring.surge.value = ring.flame.value = 1; after = 0.999; stir.k = 1; }
       if (phase !== 'idle' && !running) { running = true; runes.surge.x = 1; } else if (phase === 'idle' && running) { running = false; due = 0; runes.fill.x = 0; }
     },
     onLamp(hp, age) { furnace.lamp(hp, age); star.health(hp, age); },
     update(dt, t, day, night) {
       built.update(dt, t, night); hammer.update(dt, t, heatAt(day)); furnace.update(dt, t, heatAt(day)); star.update(dt); works.update(dt, t, heatAt(day));
       lava.update(dt, t); fall.update(dt, t); drip.update(dt, t); launder.update(dt, t); pour.update(dt, t); steam.amount = hammer.steam; const h = heatAt(day); pulse = Math.max(0, pulse - dt * 0.9); lava.setHeat(0.74 + 0.42 * h + 0.5 * pulse * pulse, 0.64 - 0.15 * h - 0.14 * pulse);
-      due = Math.min(1, due + dt / M0.cd); runes.fill.x += ((running ? 1 : due) - runes.fill.x) * Math.min(1, dt * 6); runes.surge.x = Math.max(0, runes.surge.x - dt * 0.7); stir.k = damp(stir.k, 0, 0.8, dt); HEAT.value = 0.5 + 0.35 * h + 0.25 * night + 0.5 * pulse * pulse; ring.surge.x = Math.max(0, ring.surge.x - dt * 1.1);
+      due = Math.min(1, due + dt / M0.cd); runes.fill.x += ((running ? 1 : due) - runes.fill.x) * Math.min(1, dt * 6); runes.surge.x = Math.max(0, runes.surge.x - dt * 0.7); stir.k = damp(stir.k, 0, 0.8, dt); HEAT.value = 0.5 + 0.35 * h + 0.25 * night + 0.5 * pulse * pulse; ring.surge.value = Math.max(0, ring.surge.value - dt * 1.1);
       // when the blow has fallen the signs go out again, from the first to the last
-      if (after > 0 && after < 1) { after = Math.max(0, after - dt * 0.55); ring.fill.x = after > 0.55 ? 1 : after / 0.55; } else if (after === 1 && !running) after = 0; inFire.visible = after > 0;
+      if (after > 0 && after < 1) { after = Math.max(0, after - dt * 0.55); ring.fill.value = after > 0.55 ? 1 : after / 0.55; ring.flame.value = Math.max(0, ring.flame.value - dt * 0.9); } else if (after === 1 && !running) after = ring.fill.value = 0;
       const fl = 1 + 0.05 * Math.sin(t * 1.7) + 0.03 * Math.sin(t * 5.3); GLOW.uForgeK.value.copy(hot).multiplyScalar((6.0 + 4.0 * h) * fl * (1 + 0.8 * pulse * pulse));
     },
     dispose() { for (const b of bin) b.dispose(); },

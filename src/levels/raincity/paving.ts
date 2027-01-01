@@ -84,8 +84,8 @@ function picture(R: Rng): HTMLCanvasElement {
   // flagstones across the street, drawn thinly, two out of three left to the eye
   paths.forEach((p, pi) => { const q = { x: 0, z: 0, tx: 0, tz: 0 }, at = (s: number, l: number): P2 => { p.at(clamp(s, 0, p.length), 0, q); return [q.x - q.tz * l, q.z + q.tx * l]; }; let row = 0;
     for (let s = -1; s < p.length; s += 1.18, row++) { const cut = [-1.46, -0.5 + (row % 2 ? 0.34 : -0.1), 0.46 + (row % 2 ? 0.2 : -0.3), 1.46]; for (let k = 0; k < 3; k++) { const m = at(s + 0.6, (cut[k] + cut[k + 1]) / 2); if (s > p.length - 1.4 || (pi && paths[0].nearest(m[0], m[1]).d < 2.4) || some(m[0], m[1], 11) < 0.47 + R.next() * 0.1) continue; stone([at(s, cut[k]), at(s, cut[k + 1]), at(s + 1.18, cut[k + 1]), at(s + 1.18, cut[k])], mix(C.road, R.pick([0.965, 1, 1.035])), '#bdb39c', 0.05); } } });
-  // a zebra from the tram stop to the front
-  { const p = paths[0], s0 = p.nearest(9.4, 15.6).s; for (let k = -3; k <= 3; k++) { const a = p.at(s0 + k * 0.62), n: P2 = [-a.tz, a.tx], t: P2 = [a.tx, a.tz], P = (u: number, l: number): P2 => [a.x + t[0] * u + n[0] * l, a.z + t[1] * u + n[1] * l]; poly([P(-0.16, -1.3), P(0.16, -1.3), P(0.16, 1.3), P(-0.16, 1.3)]); g.fillStyle = C.zebra; g.fill(); } }
+  // pale stones let into the road, from the dragon's stop to the front: seven long stars between two rows of small ones
+  { const p = paths[0], s0 = p.nearest(9.4, 15.6).s; g.fillStyle = C.zebra; for (let k = -3; k <= 3; k++) { const a = p.at(s0 + k * 0.66), n: P2 = [-a.tz, a.tx], t: P2 = [a.tx, a.tz], P = (u: number, l: number): P2 => [a.x + t[0] * u + n[0] * l, a.z + t[1] * u + n[1] * l], star = (l: number, w: number, h: number): void => { poly([P(0, l - h), P(w * 0.3, l - w * 0.3), P(w, l), P(w * 0.3, l + w * 0.3), P(0, l + h), P(-w * 0.3, l + w * 0.3), P(-w, l), P(-w * 0.3, l - w * 0.3)]); g.fill(); }; star(0, 0.27, k % 2 ? 0.72 : 0.95); for (const e of [-1, 1]) star(e * 1.3, 0.13, 0.13); } }
   return cv;
 }
 

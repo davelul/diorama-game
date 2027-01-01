@@ -1,7 +1,7 @@
 /** Cloud drakes asleep, small and white, and the whales that pass outside with the weather. */
 import * as THREE from 'three';
 import { patchMaterial } from '@/render/patch';
-import { Batch, ball, extrude, lathe, sheet, sweep, tube, type V2, type V3 } from './kit';
+import { Batch, ball, extrude, sweep, tube, type V2, type V3 } from './kit';
 import { lerp, smooth } from '@/core/math';
 import { FROST, GOLD, PI, fan, gem } from './craft';
 
@@ -27,7 +27,7 @@ export function drake(b: Batch, at: V3, yaw: number, k: number, o: { tail?: numb
     for (const a of [0.15, -0.35]) d.add(sweep([[-0.5, -0.4], [0.5, -0.4], [0.5, 0.4], [-0.5, 0.4]].map(([x, y]): V2 => [x, y]), [ring(a, 0.86, 0.20), ring(a + 0.08, 1.05, 0.10), ring(a + 0.12, 1.20, 0.07)], { smooth: true, seg: 5, scale: (q) => (0.24 - 0.04 * q) * k }), 'enamel', { color: SNOW, jitter: 0 }); gem(d, ring(0.3, 0.72, 0.36), 0.07 * k, 0.1 * k, 0.1 * k, FROST);
   }, (n, t) => { const q = Math.sin(t * 0.85 + ph); n.scale.set(1 + 0.008 * q, 1 + 0.032 * q, 1 + 0.008 * q); });
 }
-void lathe; void sheet; void smooth;
+
 
 /** A cloud whale and her calf: wings for fins, a sea of air for a sea. One mesh, two bodies, the swimming in the vertex shader. */
 export class Whales {

@@ -15,7 +15,7 @@ import type { SwarmHostSession } from './host';
 import { nameSignature } from './names';
 
 /** Bump when the packets change and neither the lists nor the events do. */
-const VERSION = 1;
+const VERSION = 2;
 /** seconds of the night between two pictures of the world */ const EVERY = 5;
 let heavy: typeof import('./sessions') | null = null;
 const need = (): NonNullable<typeof heavy> => { if (!heavy) throw new NetError('network', 'the night could not be fetched'); return heavy; };
@@ -36,11 +36,12 @@ function plain(v: unknown, depth = 0): boolean {
 const same = (like: object, v: unknown): boolean => typeof v === 'object' && v !== null && Object.entries(like).every(([k, a]) => { const b = (v as Record<string, unknown>)[k]; return a === null || b === null ? a === b || typeof b === 'object' : typeof a === typeof b && Array.isArray(a) === Array.isArray(b); });
 const HERO: Partial<SwarmHero> = { id: 0, playerId: '', name: '', hero: 'linnea', color: 0, x: 0, z: 0, state: 'alive', hp: 0, maxHp: 0, shield: 0, lives: 0, weapons: [], passives: [], relics: [], buffs: [], gold: 0, rerolls: 0, banishes: 0, skips: 0 };
 const STATE = { tick: 0, time: 0, phase: '', dawn: 0, level: 0, xp: 0, xpNext: 0, heroes: [], foes: [], shots: [], areas: [], helpers: [], drops: [], crates: [], shrines: [], bosses: [], kills: 0, score: 0, stats: {} };
-function save(v: unknown): SwarmSave | null {
-  const c = v as SwarmSave | null, s = setup(c?.setup); if (!c || !s || !plain({ ...c, setup: 0 }) || !same(STATE, c.state) || !same({ hands: [], banned: [], seq: 0, pending: 0, clocks: [], rng: 0, nextId: 0, bosses: [] }, c)) return null; const st = c.state, n = s.players.length;
+/** `p`: the packets it was made with. A night that was begun before an update is over. */ type Box = SwarmSave & { p: number };
+function save(v: unknown): Box | null {
+  const c = v as Box | null; if (c?.p !== VERSION) return null; const s = setup(c.setup); if (!s || !plain({ ...c, setup: 0 }) || !same(STATE, c.state) || !same({ hands: [], banned: [], seq: 0, pending: 0, clocks: [], rng: 0, nextId: 0, bosses: [] }, c)) return null; const st = c.state, n = s.players.length;
   if (st.heroes.length !== n || c.hands.length !== n || !st.heroes.every((h, i) => same(HERO, h) && HERO_IDS.includes(h.hero) && h.id === i && h.weapons.every((w) => WEAPON_IDS.includes(w?.id)) && h.passives.every((p) => PASSIVE_IDS.includes(p?.id)))) return null;
   if (!c.hands.every((h) => same({ boons: {}, mem: {}, owed: 0, given: 0 }, h)) || !c.banned.every(Array.isArray) || c.pending < 0 || c.pending > 60) return null;
-  return { v: 1, setup: s, state: { ...st, foes: [], shots: [], areas: [], helpers: [], stage: s.stage, night: s.night, mode: s.mode, vows: s.vows }, hands: c.hands, banned: c.banned, seq: c.seq, pending: c.pending, clocks: c.clocks, rng: c.rng, nextId: c.nextId, bosses: c.bosses };
+  return { p: VERSION, v: 1, setup: s, state: { ...st, foes: [], shots: [], areas: [], helpers: [], stage: s.stage, night: s.night, mode: s.mode, vows: s.vows }, hands: c.hands, banned: c.banned, seq: c.seq, pending: c.pending, clocks: c.clocks, rng: c.rng, nextId: c.nextId, bosses: c.bosses };
 }
 /** when each night was last written down */ const written = new WeakMap<object, number>();
 
@@ -58,6 +59,6 @@ export const swarm: RoomGame = {
   },
   host: (s, d: StageDef, slot, o) => new (need().SwarmHostSession)(S(s), d, slot, o) as unknown as ReturnType<RoomGame['host']>, guest: (s, d: StageDef, slot, o) => new (need().SwarmClientSession)(S(s), d, slot, o),
   progress: (s) => { const st = s && H(s).state; return { wave: 0, waves: 0, time: Math.round(st?.time ?? 0), dawn: st?.dawn ?? 0, level: st?.level ?? 1, key: st ? 1 + Math.floor(st.time / 10) : 0 }; },
-  capture: (s) => { const h = H(s), st = h.state; if (st.phase === 'victory' || st.phase === 'defeat') return null; const was = written.get(h) ?? 0; if (st.time < 3 || Math.abs(st.time - was) < EVERY) return undefined; written.set(h, st.time); return h.sim.save(); },
+  capture: (s) => { const h = H(s), st = h.state; if (st.phase === 'victory' || st.phase === 'defeat') return null; const was = written.get(h) ?? 0; if (st.time < 3 || Math.abs(st.time - was) < EVERY) return undefined; written.set(h, st.time); return { ...h.sim.save(), p: VERSION } satisfies Box; },
   readCheck: save, revive: (c, d: StageDef): SwarmSim => need().SwarmSim.load(c as SwarmSave, d),
 };

@@ -18,6 +18,7 @@ export interface HeroMods {
   /** charge of the great ability per drop of oil */ oil: number;
   /** new forms of the abilities: charm ids, or '' */ qe: string; re: string;
   /** Watchtowers aim along: extra damage */ spotter: number;
+  /** × the rest of a alone, extra charges on a, how full the great ability can be (1 or 2), extra points at the start, × the time between great moments of towers */ a: number; charges: number; rMax: number; points: number; act: number;
   /** how much faster than others this hero shakes towers free */ free: number; startCharge: number; options: number; freeRerolls: number; luck: number;
 }
 const v = (id: string): Record<string, number> => CHARMS[id].v;
@@ -46,7 +47,7 @@ export function heroMods(hero: HeroId, charms: readonly string[], perks: readonl
     dash: DASH.cd * less('feltsoles', 'dash') * (has('tumble') ? 1 - pv('tumble').dash : 1), lavender: stack('lavendersachet', 'mul'), lavenderR: v('lavendersachet').r, lavenderT: v('lavendersachet').dur,
     baton: stack('baton', 'rate'), batonR: v('baton').r, foreman: has('foreman') ? pv('foreman').rate : 0, foremanR: pv('foreman').r, key: stack('masterkey', 'rate'), keyR: v('masterkey').r, keyT: v('masterkey').dur, echo: stack('echo', 'mul'), echoDelay: v('echo').delay,
     chop: stack('waltz', 'dmg') + (hero === 'saga' && has('metronome') ? pv('metronome').chop : 0), turn: stack('fullturn', 'dmg'), ink: stack('indelible', 'mul'),
-    oil: stack('oilcan', 'charge'), qe: evo('q'), re: evo('r'), spotter: stack('spotter', 'dmg'),
+    oil: stack('oilcan', 'charge'), qe: evo('q'), re: evo('r'), spotter: stack('spotter', 'dmg'), a: 1, charges: 0, rMax: 1, points: 0, act: 1,
     free: 1 + (has('loosen') ? pv('loosen').free * 1.5 : 0), startCharge: has('warmup') ? pv('warmup').charge : 0, options: 3 + (has('fourth') ? pv('fourth').n : 0), freeRerolls: has('reroll') ? pv('reroll').n : 0, luck: has('luck') ? pv('luck').luck : 0,
   };
 }
@@ -56,7 +57,11 @@ export interface TeamMods {
   /** the Lamp's steps: price, health they add, reach, burn and dazzle of the light, extra damage pests in it take */ lampCost: number; lampSteps: number; lampLight: number; lampBurn: number; lampDazzle: number; lampExpose: number;
   /** partnerships, 0 = not made */ perfume: number; perfumeR: number; perfumeIcd: number; perfumeSplash: number; thermal: number; fuse: number; parade: number; paradeLess: number; toll: number; tollR: number;
   /** how long towers stay jammed */ jam: number;
+  /** what cards and stars change about the reactions */ react: ReactMods; /** on top of the multiplier for weak */ weak: number; /** extra damage of towers while the Hearth is low */ lasthope: number;
 }
+/** Steam: radius and share for the others. Blast: × radius and damage. Wildfire: more bodies, × time. Cracked armour: ×. Ice roots: longer, and so near the next is held too. Seeds: more of them, and do they mark. chain: links of the chain reaction. coins: for each reaction. */
+export interface ReactMods { steamR: number; steamMul: number; blastR: number; blastDmg: number; fireN: number; fireT: number; crackMul: number; holdT: number; holdNext: number; seedN: number; seedMark: boolean; chain: number; coins: number }
+export const NO_REACT: Readonly<ReactMods> = { steamR: 0, steamMul: 0, blastR: 1, blastDmg: 1, fireN: 0, fireT: 1, crackMul: 1, holdT: 0, holdNext: 0, seedN: 0, seedMark: false, chain: 0, coins: 0 };
 /** Effects shared by the whole team: perks count once, charms add up over players, partnerships count once. */
 export function teamMods(heroes: readonly { charms: readonly string[]; perks: readonly string[] }[]): TeamMods {
   const any = (id: string): boolean => heroes.some((h) => h.perks.includes(id)), sum = (id: string): number => heroes.reduce((a, h) => a + charmCount(h.charms, id), 0), on = (id: string, k: string): number => (sum(id) ? v(id)[k] : 0);
@@ -67,6 +72,6 @@ export function teamMods(heroes: readonly { charms: readonly string[]; perks: re
     towerRate: on('grandfatherclock', 'rate'), gold: (any('purse1') ? pv('purse1').gold : 0) + (any('purse2') ? pv('purse2').gold : 0), early: any('earlybird') ? 1 + pv('earlybird').more : 1,
     bounty: (1 + on('openpurse', 'more')) * Math.pow(1 - v('advance').less, Math.min(4, sum('advance'))), atOnce: sum('openpurse') ? 0 : 1, stakes: on('stakes', 'win'), gild: sum('gilder') ? Math.min(3, sum('gilder')) / v('gilder').odds : 0, gildValue: v('gilder').value, oilOdds: sum('oilcan') ? v('oilcan').odds : 1, oilAlways: sum('oilcan') > 0,
     lampCost: cost * (any('lampdeal') ? 1 - pv('lampdeal').cost : 1), lampSteps: 1, lampLight: 1 + on('readinglight', 'r'), lampBurn: 1, lampDazzle: 1, lampExpose: on('readinglight', 'dmg'),
-    perfume: on('perfume', 'dmg'), perfumeR: v('perfume').r, perfumeIcd: v('perfume').icd, perfumeSplash: v('perfume').splash, thermal: on('thermal', 'dmg'), fuse: on('fuse', 'dmg'), parade: on('parade', 'dmg'), paradeLess: on('parade', 'less'), toll: on('tollbar', 'more'), tollR: v('tollbar').r, jam: 1,
+    perfume: on('perfume', 'dmg'), perfumeR: v('perfume').r, perfumeIcd: v('perfume').icd, perfumeSplash: v('perfume').splash, thermal: on('thermal', 'dmg'), fuse: on('fuse', 'dmg'), parade: on('parade', 'dmg'), paradeLess: on('parade', 'less'), toll: on('tollbar', 'more'), tollR: v('tollbar').r, jam: 1, react: { ...NO_REACT }, weak: 0, lasthope: 0,
   };
 }

@@ -6,4 +6,5 @@ import { flint } from './flint';
 import { naal } from './naal';
 import { saga } from './saga';
 import { rune } from './rune';
-export const heroes: Record<HeroId, HeroSpec> = { linnea, tinn, flint, naal, saga, rune };
+import { perHero } from '@/content/standins';
+export const heroes: Record<HeroId, HeroSpec> = perHero({ linnea, tinn, flint, naal, saga, rune });

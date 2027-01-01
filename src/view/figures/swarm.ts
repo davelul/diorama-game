@@ -87,7 +87,7 @@ const naalNight: HeroSpec = {
   idle(p, t, f) {
     // the shuttle floats over her hand and turns, drawing its thread in a slow figure of eight; once in a while she catches it, looks along it, or winks
     const s = Math.sin(f.t * 0.9), c = t % 9, k = bump(3.4, 3.8, 5.0, 5.5, c), l = bump(7.2, 7.5, 8.4, 8.7, c); p.hr -= s * 0.02; p.hyw += s * 0.10; p.lb = 0; p.lx = 0.55; p.ly = -0.62; p.lz = 0.30 + s * 0.02; p.el = 0.3; p.er = 0.45; p.nr += 0.05; p.cr -= 0.03; f.want = 'cool'; f.glow = Math.max(f.glow, 0.9);
-    p.rn = k; p.rx = -0.56; p.ry = -0.42 + 0.02 * s; p.rz = 0.62; p.gr = -0.5 * (1 - k); p.bx = lerp(-0.50, -0.50, k); p.by = lerp(0.00 + 0.05 * Math.sin(f.t * 1.7), 0.30, k); p.bz = lerp(0.72, 0.74, k); p.bp = lerp(-0.25 + 0.20 * Math.sin(f.t * 1.1), -1.20, k); p.bw = lerp(f.t * 1.6 % TAU, 0, k); p.br = 0.10 * s;
+    p.rn = k; p.rx = -0.50; p.ry = -0.20 + 0.03 * Math.sin(f.t * 1.7); p.rz = 0.68; p.wr = -0.5 * (1 - k); p.gr = -0.5 * (1 - k); p.bx = lerp(-0.50, -0.50, k); p.by = lerp(0.06 + 0.05 * Math.sin(f.t * 1.7), 0.30, k); p.bz = lerp(0.72, 0.74, k); p.bp = lerp(-0.25 + 0.20 * Math.sin(f.t * 1.1), -1.20, k); p.bw = lerp(f.t * 1.6 % TAU, 0, k); p.br = 0.10 * s;
     if (k > 0) { p.ny += 0.10 * k; p.np -= 0.12 * k; f.gaze = [-0.4, 0.8]; } if (l > 0.5) { f.want = 'happy'; f.wink = 1; } p.lx = lerp(p.lx, 0.30, l); p.ly = lerp(p.ly, 0.35, l); p.lz = lerp(p.lz, 0.82, l); p.gl = -0.3 * l;
   },
   carry(p) { const w = Math.cos(p.g0 * TAU); p.lb = 0; p.rn = 1; p.lx = 0.72; p.ly = -0.60; p.lz = 0.06 - w * 0.22; p.bx = -0.76; p.by = -0.42 + 0.02 * w; p.bz = 0.16 + w * 0.10; p.bw = 0.10; p.bp = -0.10 - 0.04 * w; p.br = 0; p.er = 0.55; p.hyw *= 0.4; },

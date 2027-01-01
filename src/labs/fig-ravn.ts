@@ -1,6 +1,6 @@
 /**
  * Ravn before the camera. `?lab=fig-ravn&items=idle:1.6:25,run:0.6:20 …` — every view without reloading (`tools/shot.mjs --views "…;…"`).
- *   items = pose:seconds:yaw[:x[:z[:expression[:turn[:look]]]]]   pose = idle run runaim aim dash | a perf (a b c r a2 hello cheer victory defeat …) · look = shade | after
+ *   items = pose:seconds:yaw[:x[:z[:expression[:turn[:look]]]]]   pose = idle run runaim aim dash | ready-a … ready-r (held while the player aims) | a perf (a b c r a2 hello cheer victory defeat …) · look = shade | after
  *   strip = pose:n:t0:t1:yaw · faces=1 · with=saga,rune (others beside him, as in a run) · game=1 (size and detail as in a run)
  *   bg=isle | plain · day=0..1 · cam=yaw,pitch,dist,x,y,z,fov · gap · cols · color=0..3 · raven=1 · by=1 (triangles per bone) · rates=1 (how far 60 and 165 Hz are apart)
  *   scene = four (the great one) | step (from there to here) | looks (fold, afterimage, copy, going)
@@ -20,9 +20,9 @@ import type { HeroId } from '@/sim/types';
 const D2R = Math.PI / 180, PERIOD = 0.54;
 /** straight to second t of a pose */
 function drive(f: HeroFigure, pose: string, t: number, yaw: number, turn = 0, face?: number, hz = 60): void {
-  const i = idleInput(), run = pose === 'run' || pose === 'runaim' || pose === 'dash', aim = pose === 'aim' || pose === 'runaim', perf = !run && !aim && pose !== 'idle', pre = perf ? 0.5 : 0, n = Math.max(1, Math.round((t + pre) * hz)), o = f.object.position, x = o.x, z = o.z, v = run ? (RUN * (pose === 'dash' ? 2.9 : 1)) / hz : 0;
+  const i = idleInput(), run = pose === 'run' || pose === 'runaim' || pose === 'dash', aim = pose === 'aim' || pose === 'runaim', hold = pose.startsWith('ready-'), perf = !run && !aim && !hold && pose !== 'idle', pre = perf ? 0.5 : 0, n = Math.max(1, Math.round((t + pre) * hz)), o = f.object.position, x = o.x, z = o.z, v = run ? (RUN * (pose === 'dash' ? 2.9 : 1)) / hz : 0;
   i.dir = yaw; i.aim = yaw + turn; i.shotPeriod = PERIOD;
-  for (let k = n; k > 0; k--) { const T = (n - k) / hz; o.x = x - Math.sin(yaw) * v * (k - 1); o.z = z - Math.cos(yaw) * v * (k - 1); i.moving = run ? 1 : 0; i.dist = v; i.dash = pose === 'dash' ? 1 : 0; i.hasTarget = aim; i.shotAge = aim ? T % PERIOD : 99; if (perf && n - k === Math.round(pre * hz)) f.play(pose as PerfName, yaw + turn); if (face !== undefined) f.showFace(face, 0.30); f.update(1 / hz, i); }
+  for (let k = n; k > 0; k--) { const T = (n - k) / hz; o.x = x - Math.sin(yaw) * v * (k - 1); o.z = z - Math.cos(yaw) * v * (k - 1); i.moving = run ? 1 : 0; i.dist = v; i.dash = pose === 'dash' ? 1 : 0; i.hasTarget = aim; i.ready = hold ? (pose.slice(6) as 'a') : ''; i.shotAge = aim ? T % PERIOD : 99; if (perf && n - k === Math.round(pre * hz)) f.play(pose as PerfName, yaw + turn); if (face !== undefined) f.showFace(face, 0.30); f.update(1 / hz, i); }
 }
 const lab: LabFactory = async (engine, P) => {
   const isle = P.get('bg') === 'isle'; let height = (_x: number, _z: number): number => 0;
@@ -40,10 +40,11 @@ const lab: LabFactory = async (engine, P) => {
   };
   /** the same seconds at 60 and at 165 Hz: the bone that is furthest off, in hundredths of a unit */
   const rates = (): void => {
-    for (const [pose, t] of [['idle', 4.2], ['run', 1.5], ['aim', 1.5], ['dash', 0.3], ['a', 0.3], ['b', 0.4], ['c', 0.5], ['r', 0.9], ['cheer', 0.9], ['hello', 0.8], ['victory', 2], ['defeat', 1.5]] as const) {
+    const out: string[] = []; for (const [pose, t] of [['idle', 4.2], ['run', 1.5], ['aim', 1.5], ['dash', 0.3], ['a', 0.3], ['b', 0.4], ['c', 0.5], ['r', 0.9], ['cheer', 0.9], ['hello', 0.8], ['victory', 2], ['defeat', 1.5], ['ready-a', 1]] as const) {
       const [a, b] = [60, 165].map((hz) => { const f = new HeroFigure(ravn, '#c23a26'); drive(f, pose, t, 0.3, 0, undefined, hz); const q = f.rig.names.map((n, i) => ({ n, e: f.rig.world[i].elements.slice(12, 15), on: f.rig.world[i].elements[0] !== 0 || f.rig.world[i].elements[5] !== 0 })); f.dispose(); return q; });
-      const d = a.map((x, i) => ({ n: x.n, d: x.on && b[i].on ? Math.hypot(x.e[0] - b[i].e[0], x.e[1] - b[i].e[1], x.e[2] - b[i].e[2]) * 100 : x.on === b[i].on ? 0 : 99 })).sort((x, y) => y.d - x.d); console.log(`[v] rates ${pose} ${t}: ` + d.slice(0, 4).map((x) => `${x.n} ${x.d.toFixed(1)}`).join(', '));
+      const d = a.map((x, i) => ({ n: x.n, d: x.on && b[i].on ? Math.hypot(x.e[0] - b[i].e[0], x.e[1] - b[i].e[1], x.e[2] - b[i].e[2]) * 100 : x.on === b[i].on ? 0 : 99 })).sort((x, y) => y.d - x.d); out.push(`${pose} ${d[0].n} ${d[0].d.toFixed(1)}`);
     }
+    console.log('[v] rates ' + out.join(' · '));
   };
   if (P.has('rates')) rates();
   const set = (p: URLSearchParams): void => {

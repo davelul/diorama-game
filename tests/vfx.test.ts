@@ -12,8 +12,8 @@ beforeAll(() => {
 describe('vfx', () => {
   it('survives a late wave with four heroes: finite buffers, few draw calls, little time', async () => {
     const THREE = await import('three'); const { Vfx } = await import('@/view/vfx'); const { createProjectiles } = await import('@/view/projectiles'); const { createPickups } = await import('@/view/pickups'); const { createZones } = await import('@/view/zones'); const { createWeather } = await import('@/view/weather');
-    const { Sim } = await import('@/sim/sim'); const { Bot, COMPETENT } = await import('@/sim/bot'); const { def } = await import('@/levels/testbed/def'); const { HERO_IDS } = await import('@/sim/types');
-    const sim = new Sim({ levelId: 'testbed', mode: 'campaign', difficulty: 'proper', seed: 7, mutators: [], players: HERO_IDS.map((hero, i) => ({ playerId: `p${i}`, name: hero, hero, color: i, perks: [] })) }, def);
+    const { Sim } = await import('@/sim/sim'); const { Bot, COMPETENT } = await import('@/sim/bot'); const { def } = await import('@/levels/testbed/def'); const { heroesBuilt } = await import('@/content/heroes'); const { player } = await import('@/sim/setup'); const HERO_IDS = heroesBuilt();
+    const sim = new Sim({ levelId: 'testbed', mode: 'campaign', difficulty: 'proper', seed: 7, mutators: [], players: HERO_IDS.map((hero, i) => player({ playerId: `p${i}`, name: hero, hero, color: i })) }, def);
     const bots = HERO_IDS.map((_, i) => new Bot(def, i, { ...COMPETENT, early: true }, 7)); const scene = new THREE.Scene(); let lights = 0;
     const engine = { scene, quality: { particles: 1, name: 'high' }, atmo: { bounce: '#8a7a5a', exposure: 1 }, air: { bounce: '#8a7a5a', exposure: 1 }, camera: new THREE.PerspectiveCamera(30, 16 / 9, 1, 300), day: 0.3, night: 0, time: 0, focus: new THREE.Vector3(), lights: { flash: () => { lights++; } }, preRender: new Set() };
     const c = { engine, def, art: { group: new THREE.Group(), atmosphere: [], weather: [{ kind: 'rain', amount: 1 }] }, y: def.height, state: sim.state, alpha: 1, now: 0, dt: 1 / 30, localSlots: [0], vfx: new Vfx() } as unknown as ViewCtx;

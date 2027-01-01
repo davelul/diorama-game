@@ -1,4 +1,4 @@
-import { HERO_IDS, type EnemyId, type GameState, type LevelId } from '@/sim/types';
+import { type EnemyId, type GameState, type LevelId } from '@/sim/types';
 import type { LevelDef } from '@/levels/types';
 import { ACHIEVEMENTS, CABINET, DIFFICULTIES, ENEMIES, HEROES, FAR_NOTE, RULES, TOWERS, advise, applyRun, summarise, unlockedLevels, type RunGains } from '@/content';
 import { el, h, mmss, t } from '../dom';

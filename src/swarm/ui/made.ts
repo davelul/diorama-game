@@ -18,7 +18,7 @@ function kit(h: SwarmHero, i: number, early: boolean): void {
 }
 export function madeState(p: URLSearchParams, stage: StageDef): SwarmState {
   const s = newSwarmState(madeSetup(p), stage), early = p.has('early'); s.time = Number(p.get('at') ?? (early ? 4 : 492)); s.tick = Math.round(s.time * 30); s.day = s.time / 900; s.level = early ? 3 : 27; s.xp = early ? 8 : 312; s.xpNext = early ? 17 : 470; s.kills = early ? 38 : 3250;
-  const at = [[0, 0], [7, -3], [-6, 4], [-46, -30]]; s.heroes.forEach((h, i) => { h.x = h.px = at[i][0]; h.z = h.pz = at[i][1]; kit(h, i, early); h.maxHp = 130 + i * 20; h.hp = h.maxHp * [0.72, 0.45, 0.9, 0.2][i]; h.ult = [0.64, 1, 0.3, 0.1][i]; h.dashCd = i ? 0 : 0.8; });
+  const at = [[0, 0], [7, -3], [-6, 4], [-46, -30]]; s.heroes.forEach((h, i) => { h.x = h.px = at[i][0]; h.z = h.pz = at[i][1]; kit(h, i, early); h.maxHp = 130 + i * 20; h.hp = h.maxHp * [0.72, 0.45, 0.9, 0.2][i]; h.ult = [0.64, 1, 0.3, 0.1][i]; h.dashCd = i ? 0 : 0.8; /* the ability, also while the rules do not have it */ if (!p.has('plain')) Object.assign(h, { aMax: 8, aAt: i || p.has('full') ? 0 : s.time + 3.4, againAt: p.has('again') ? 1e9 : 0 }); });
   const me = s.heroes[0]; if (!early) { me.shield = 24; me.buffs = [{ id: 'frenzy', t: 5.4, dur: 8, v: 1 }, { id: 'double', t: 12, dur: 20, v: 2 }]; }
   if (p.has('low')) { me.hp = 21; me.shield = 0; } if (p.has('full')) { me.ult = 1; me.dashCd = 0; }
   if (p.has('boss')) { s.foes.push(foe(901, 'spider', 14, -11, 0.62), ...(p.get('boss') === '2' ? [foe(902, 'centipede', -52, 20, 0.35, FF.SHIELDED)] : [])); s.bosses = p.get('boss') === '2' ? [901, 902] : [901]; }

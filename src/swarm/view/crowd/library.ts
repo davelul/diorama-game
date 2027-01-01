@@ -11,7 +11,7 @@ import { Rig } from '@/view/pests/rig';
 import { PestView, type PestModel, type PoseEnv } from '@/view/pests/types';
 
 /** width of the texture, a power of two */ export const SHEET_W = 1024;
-export type SmallId = Exclude<EnemyId, 'spider' | 'centipede' | 'mouse' | 'hawkmoth'>;
+export type SmallId = Exclude<EnemyId, 'spider' | 'centipede' | 'mouse' | 'hawkmoth' | 'bats' | 'balloon' | 'wyvern' | 'knight' | 'shade' | 'sapper' | 'dragon'>;
 export const SMALL: SmallId[] = ['silverfish', 'beetle', 'ant', 'earwig', 'weevil', 'stag', 'dustbunny', 'dustling', 'larva', 'mold', 'pillbug', 'woodworm', 'moth', 'hornet', 'spiderling'];
 export const isSmall = (t: EnemyId): t is SmallId => (SMALL as string[]).includes(t);
 

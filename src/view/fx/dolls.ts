@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { HF, type SimEvent } from '@/sim/types';
 import { CHARMS } from '@/content/charms';
-import { ABILITY, shardsReach, SWING_HIT } from '@/content/heroes';
+import { abilityOf, shardsReach, SWING_HIT } from '@/content/heroes';
 import type { ViewCtx } from '../types';
 import { ARC } from './arcs';
 import { col, rnd, len2 } from './common';
@@ -149,7 +149,7 @@ export class Dolls {
       if (h.hero !== 'saga') continue; const x = h.px + (h.x - h.px) * a, z = h.pz + (h.z - h.pz) * a, y = c.y(x, z); c.arcs.follow(h.id, x, c.arcs.live.length ? y + 1 : y, z);
       if (!(h.flags & HF.SHARDS) || h.state === 'gone') { this.broke.delete(h.id); continue; }
       const t0 = this.broke.get(h.id) ?? 0, t = t0 + dt, loud = ctx.localSlots.includes(h.id) ? 1 : 0.5; this.broke.set(h.id, t); if (t < BREAK) continue; if (t0 < BREAK) shatter(c, x, z, loud);
-      const dur = ABILITY.shards.dur * (h.charms.includes('dinnerservice') ? 1 + CHARMS.dinnerservice.v.dur : 1); whirl(c, h.id, x, z, shardsReach(h.charms), t - BREAK, dur - t, col(PLAYER[h.color % 4]), loud);
+      const dur = abilityOf('saga', 'r').n.dur[Math.max(0, h.rR - 1)] * (h.charms.includes('dinnerservice') ? 1 + CHARMS.dinnerservice.v.dur : 1); whirl(c, h.id, x, z, shardsReach(h.charms), t - BREAK, dur - t, col(PLAYER[h.color % 4]), loud);
     }
     if (this.signs.length) this.sky(ctx, c, dt);
   }

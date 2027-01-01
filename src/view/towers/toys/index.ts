@@ -10,4 +10,5 @@ import { toybox } from './toybox';
 import { musicbox } from './musicbox';
 import { moneybox } from './moneybox';
 import { pins } from './pins';
-export const TOYS: Record<TowerId, Build> = { watch, thimble, globe, lens, leyden, lavender, toybox, musicbox, moneybox, pins };
+import { perTower } from '@/content/standins';
+export const TOYS: Record<TowerId, Build> = perTower({ watch, thimble, globe, lens, leyden, lavender, toybox, musicbox, moneybox, pins });

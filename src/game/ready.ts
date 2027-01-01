@@ -3,8 +3,7 @@
  * the pictures are unpacked, the figures are carved, and the code of all the other dioramas is read. The bar moves on with each step; the order puts what cannot be hurried first.
  */
 import type { LevelId } from '@/sim/types';
-import { HERO_IDS } from '@/sim/types';
-import { CABINET } from '@/content';
+import { CABINET, heroesBuilt } from '@/content';
 import { hasLevel, loadArt, loadDef } from '@/levels';
 import { unpackFiles } from '@/ui/files';
 import { breathe } from '@/view/gameview';
@@ -14,7 +13,7 @@ export async function makeReady(show: Showcase, level: LevelId): Promise<void> {
   const door = window.__door; if (!door || door.gone) { void show.show(level); return; }
   // as soon as everything has come, beside the other work; a visitor who does not wait gets it a little later
   const rest = Promise.all([door.all.then(() => unpackFiles()), door.all.then(readAll)]);
-  await door.work(0.12, 'heroes', 0.24); for (const id of HERO_IDS) { show.carve(id); await breathe(); }
+  await door.work(0.12, 'heroes', 0.24); for (const id of heroesBuilt()) { show.carve(id); await breathe(); }
   await door.work(0.26, 'place', 0.88, level); await show.show(level);
   await door.work(0.9, 'unpack', 0.97); await Promise.race([rest, new Promise((r) => setTimeout(r, 2500))]);
 }

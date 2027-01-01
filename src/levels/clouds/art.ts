@@ -64,7 +64,7 @@ export const buildArt: ArtBuilder = ({ def, rng, engine }) => {
     onLamp(hp, age) { hearth.health(hp, age); },
     dispose() { for (const f of off) f(); },
     beauty: [
-      { pos: [-10, 8.5, 64], look: [0.5, -1.2, -2], fov: 40, day: 0.3, focus: 62, aperture: 0.05 },   // the seven, from a ship on its way in
+      { pos: [16, 9, 62], look: [0.5, -1.2, -2], fov: 40, day: 0.3, focus: 62, aperture: 0.05 },   // the seven, from a ship on its way in
       { pos: [-52, 10, 30], look: [-6, 2.2, -5], fov: 40, day: 0.55, focus: 46, aperture: 0.08 },   // past the dock to the star
       { pos: [7.5, 13.5, 5.5], look: [-3, 9.2, -20], fov: 44, day: 0.82, focus: 22, aperture: 0.2 },
     ],

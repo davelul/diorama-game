@@ -13,6 +13,7 @@ import { Markers, NameTag, Pointer } from './figures/marker';
 import { OnTop } from './figures/ontop';
 import { BREAK } from './fx/dolls';
 import type { ViewCtx, ViewSystem } from './types';
+import { qWait } from '@/content/heroes/keys';
 
 /** Heroes are drawn larger than the rules think they are: they must be the first thing the eye finds. */
 export const HERO_SCALE = 1.35;
@@ -58,7 +59,7 @@ class Actor {
     f.object.position.set(x, this.y, z);
     // ---- drive the figure
     i.dir = lerpAngle(h.pdir, h.dir, a); i.aim = h.aim; i.dist = jump ? 0 : Math.hypot(x - this.lx, z - this.lz); i.moving = clamp01(Math.max(h.moving, dash ? 1 : 0)); i.hasTarget = h.targetId > 0; i.shotAge = Math.max(0, c.now - h.shotT); i.shotPeriod = h.shotPeriod || 0.6;
-    i.steady = (h.flags & HF.STEADY) !== 0; i.dash = dash ? 1 : 0; i.pouring = (h.flags & HF.POURING) !== 0; i.freeing = (h.flags & HF.FREEING) !== 0; i.night = c.engine.night; i.step = h.step || (i.shotAge < i.shotPeriod + 0.4 ? i.step : 0); i.up = this.up; i.full = this.full; this.shT = h.flags & HF.SHARDS ? this.shT + dt : 0; f.broken = this.shT > BREAK; i.ult = h.rCharge; i.qReady = h.qCd <= 0 ? 1 : 0;
+    i.steady = (h.flags & HF.STEADY) !== 0; i.dash = dash ? 1 : 0; i.pouring = (h.flags & HF.POURING) !== 0; i.freeing = (h.flags & HF.FREEING) !== 0; i.night = c.engine.night; i.step = h.step || (i.shotAge < i.shotPeriod + 0.4 ? i.step : 0); i.up = this.up; i.full = this.full; this.shT = h.flags & HF.SHARDS ? this.shT + dt : 0; f.broken = this.shT > BREAK; i.ult = h.rCharge; i.qReady = qWait(h) <= 0 ? 1 : 0;
     this.lx = x; this.lz = z; this.live = true; if (this.cheerAt >= 0) { this.cheerAt -= dt; if (this.cheerAt < 0) f.play('cheer'); }
     this.rack.set(h.charms); const cp = c.engine.camera.position; f.showFace(Math.atan2(cp.x - x, cp.z - z), 0.30); f.update(dt, i); f.pivot.updateWorldMatrix(true, false); this.ghosts.update(dt, dash, f.pivot.matrixWorld);
     // whoever stands at a tower is drawn in front of it, or nobody would see where they are
@@ -91,7 +92,7 @@ export function createHeroes(ctx: ViewCtx): ViewSystem {
     update(c) { for (const h of c.state.heroes) get(h, c).update(h, c, markers); if (c.state.heroes.length !== seen) { seen = c.state.heroes.length; for (const [id, a] of actors) if (!c.state.heroes.some((h) => h.id === id)) { a.dispose(c); actors.delete(id); markers.s[id % 4].show = 0; } } markers.sync(); },
     onEvent(e: SimEvent, c) {
       switch (e.e) {
-        case 'q': case 'r': actors.get(e.by)?.play(e.e, e.dir); break;
+        case 'cast': if (!e.again) actors.get(e.by)?.play(e.slot === 'r' ? 'r' : 'q', e.dir); break;
         case 'swing': { const a = actors.get(e.by); if (a) { a.up = e.up; a.full = e.arc > 3; } break; }
         case 'hit': if (e.src === 'blade') actors.forEach((a) => a.bite(e.x, e.z)); break;
         case 'burst': if (e.kind === 'shards') actors.get(e.by)?.play('mend'); break;

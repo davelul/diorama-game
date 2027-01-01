@@ -1,4 +1,4 @@
-/** The magpie who keeps the stall: a bookkeeper's green eyeshade, a satchel, and an eye for whatever glitters. Built and posed like a pest (src/view/pests), so it shares their one material and draw. */
+/** The magpie who keeps the stall: a green eyeshade, a small backpack with a bedroll on it, and an eye for whatever glitters. Built and posed like a pest (src/view/pests), so it shares their one material and draw. */
 import { clamp01 } from '@/core/math';
 import { ease, fract, pulse } from '@/view/pests/anim';
 import { eyePair, onHead } from '@/view/pests/models/parts';
@@ -10,7 +10,7 @@ let made: PestModel | null = null;
 /** about 1.5 high, facing +Z. `v.run` = hopping, `v.attack` = busy with a customer (nods, looks at the goods) */
 export function magpie(): PestModel {
   if (made) return made; const s = new Sculpt(), ink = hex('#1c2030'), white = hex('#fbf4e4'), sheen = hex('#1f6f86'), teal = hex('#2fa38c'), beak = hex('#33303c'), leg = hex('#4a4250'), leather = hex('#a8622c'), brass = hex('#f2b632'), shade = hex('#2f9a4e'), red = hex('#d23a34');
-  // 1 body, 2 head, 3 lower beak, 4/5 wings, 6 tail, 7 tail tip, 8/9 legs, 10 satchel
+  // 1 body, 2 head, 3 lower beak, 4/5 wings, 6 tail, 7 tail tip, 8/9 legs, 10 backpack
   const w = prof([[0, 0.05], [0.18, 0.27], [0.45, 0.36], [0.75, 0.27], [1, 0.08]]);
   s.loft({ path: (t) => [0, 0.92 - 0.46 * t + 0.06 * Math.sin(t * 3.14), 0.30 - 0.78 * t], sec: (t) => [w(t), w(t) * 1.02], n: 16, m: 12, ts: 'lin' }, { col: (p) => (p.y < 0.70 + 0.10 * Math.sin(p.x * 14) * 0.3 && p.z < 0.42 ? white : ink), bone: 1, gloss: 0.4 });
   s.ball([0, 0.60, 0.13], [0.285, 0.27, 0.25], { col: white, bone: 1 }, 14, 9); for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 2.3; s.tuft([Math.sin(a) * 0.23, 0.80, 0.18 + Math.cos(a) * 0.14], [Math.sin(a) * 0.5, -0.9, 0.5], 0.17, 0.10, [Math.sin(a), 0.2, 0.8], { col: ink, bone: 1 }, { flat: 0.5 }); }
@@ -24,8 +24,12 @@ export function magpie(): PestModel {
   // the long tail, cut like a stair
   for (let i = -2; i <= 2; i++) { const l = 1.02 - Math.abs(i) * 0.17; s.loft({ path: (t) => [i * 0.052 * (1 + 0.6 * t), 0.50 - 0.16 * t + 0.02 * (2 - Math.abs(i)), -0.40 - l * t], sec: (t) => [0.062 * (1 - 0.35 * t) * Math.sqrt(Math.max(0.03, Math.min(1, (1 - t) * 6))), 0.014], n: 6, m: 8, ts: 'lin' }, { col: i % 2 ? sheen : ink, col2: teal, pat: PAT.trim, a2: 0.70, uv: (p) => [0, p.v], gloss: 0.9, bone: (p) => [6, 7, ss(-0.75, -1.05, p.z)] }); }
   for (const d of [1, -1]) { const b = d > 0 ? 8 : 9, x = 0.13 * d; s.ball([x, 0.36, -0.02], [0.095, 0.13, 0.11], { col: ink, bone: b }, 8, 6); s.tube([[x, 0.32, -0.02], [x, 0.18, -0.05], [x, 0.04, 0]], [0.034, 0.026, 0.028], { col: leg, col2: ink, pat: PAT.stripe, a2: 0.25, uv: (p) => [0, p.v * 9], bone: b }, 6, 6); for (const q of [-0.5, 0, 0.5, 3.14]) s.tube([[x, 0.035, 0], [x + Math.sin(q) * 0.10, 0.030, Math.cos(q) * (q > 1 ? 0.10 : 0.16)], [x + Math.sin(q) * 0.14, 0.012, Math.cos(q) * (q > 1 ? 0.14 : 0.22)]], [0.026, 0.021, 0.008], { col: leg, bone: b }, 5, 3); }
-  // scarf and satchel, where the money goes
-  s.ring([0, 0.905, 0.235], 0.215, 0.052, { col: red, col2: white, pat: PAT.stripe, a2: 0.30, uv: (p) => [0, p.u * 14], bone: 1 }, 18, 6); s.tube([[0.20, 0.96, 0.10], [0.06, 0.78, 0.44], [-0.22, 0.56, 0.30], [-0.36, 0.48, 0.02]], 0.022, { col: leather, bone: 1 }, 5, 12); s.ball([-0.40, 0.40, 0.0], [0.085, 0.125, 0.155], { col: leather, col2: hex('#6d3a18'), pat: PAT.trim, uv: (p) => [0, (p.y - 0.27) / 0.26], a2: 0.55, gloss: 0.4, bone: 10 }, 9, 7); s.lens([-0.484, 0.42, 0.0], [0.045, 0.045, 0.02], -Math.PI / 2, 0, { col: brass, col2: hex('#b9790f'), pat: PAT.coin, gloss: 1, bone: 10 }, 9, 1);
+  // scarf and pack, where the money goes
+  s.ring([0, 0.905, 0.235], 0.215, 0.052, { col: red, col2: white, pat: PAT.stripe, a2: 0.30, uv: (p) => [0, p.u * 14], bone: 1 }, 18, 6); for (const d of [1, -1]) s.tube([[0.15 * d, 1.00, 0.02], [0.235 * d, 0.90, 0.24], [0.265 * d, 0.70, 0.28], [0.23 * d, 0.56, 0.10]], 0.026, { col: leather, bone: 1 }, 5, 8);
+  { // the pack sits high between the wings: a round bag with a flap, a bedroll strapped under it, a golden clasp and a cup that dangles
+    const dark = hex('#6d3a18'), roll = hex('#3f5cb0'), pale = hex('#dfe8ff'); s.ball([0, 1.00, -0.23], [0.215, 0.215, 0.165], { col: leather, col2: dark, pat: PAT.trim, uv: (p) => [0, (p.y - 0.80) / 0.42], a2: 0.45, gloss: 0.3, bone: 10 }, 12, 9); s.ball([0, 1.085, -0.245], [0.228, 0.145, 0.185], { col: dark, bone: 10 }, 12, 6);
+    s.tube([[-0.27, 0.80, -0.35], [0, 0.80, -0.37], [0.27, 0.80, -0.35]], 0.078, { col: roll, col2: pale, pat: PAT.stripe, a2: 0.3, uv: (p) => [0, p.v * 7], bone: 10 }, 9, 6); for (const d of [1, -1]) s.ball([0.275 * d, 0.80, -0.35], [0.014, 0.060, 0.060], { col: pale, bone: 10 }, 8, 4); s.lens([0, 0.985, -0.405], [0.045, 0.045, 0.022], Math.PI, 0, { col: brass, col2: hex('#b9790f'), pat: PAT.coin, gloss: 1, bone: 10 }, 9, 1); s.ball([0.235, 0.90, -0.28], [0.045, 0.052, 0.045], { col: brass, gloss: 1, bone: 10 }, 7, 5);
+  }
   s.paint(0.04, 0.6, 0.62);
   return (made = {
     type: 'magpie' as EnemyId /* no pest, but the herd files its draws under this name */, bones: 11, body: s.build(), top: 1.5, head: [2, 0, 1.4, 0.35], foot: [0.36, 0.48], dieDur: 0.3, dust: '#fbf4e4', dust2: '#1f6f86', half: 0.6,
@@ -34,7 +38,7 @@ export function magpie(): PestModel {
       r.root(0, v.x, v.y, v.z, v.yaw, v.pitch, v.roll, v.scale * born); r.joint(1, 0, 0, 0.36, 0, -0.10 * hop + 0.02 * Math.sin(t * 1.9), 0, 0.02 * Math.sin(t * 1.1), 0, 0.30 * hop, 0, 1, 1 + 0.018 * Math.sin(t * 2.4) + 0.08 * hop, 1);
       const peck = look > 0.86 && v.run < 0.1 ? pulse((look - 0.86) / 0.14) : 0; r.joint(2, 1, 0, 0.92, 0.22, 0.10 * peck + nod + 0.06 * Math.sin(t * 0.9), turn * (1 - v.run), 0.22 * side * ease(Math.min(1, fract(t * 0.42) * 7)) * (1 - v.run)); r.joint(3, 2, 0, 1.08, 0.50, 0.20 * v.attack * Math.max(0, Math.sin(t * 13)) + 0.10 * peck, 0, 0);
       const flap = v.alt > 0.1 ? 0.9 + 0.7 * Math.sin(t * 22) : 0.30 * hop + 0.5 * pulse(clamp01((fract(t * 0.13) - 0.93) / 0.07)) * Math.abs(Math.sin(t * 24)); for (const d of [1, -1]) r.joint(d > 0 ? 4 : 5, 1, 0.27 * d, 0.90, 0.16, 0, d * 0.10 * flap, d * flap);
-      const wag = Math.sin(t * 7.5) * 0.16 * Math.exp(-3 * fract(t * 0.55)) + 0.10 * hop; r.joint(6, 1, 0, 0.50, -0.42, wag, 0.05 * Math.sin(t * 1.3), 0); r.joint(7, 6, 0, 0.42, -0.85, wag * 0.7, 0.04 * Math.sin(t * 1.3 - 0.7), 0); for (const d of [1, -1]) r.joint(d > 0 ? 8 : 9, 0, 0.13 * d, 0.40, 0, -0.35 * hop, 0, 0, 0, 0.26 * hop, 0); r.joint(10, 1, -0.34, 0.50, 0.02, 0.10 * Math.sin(t * 1.7) + 0.4 * hop, 0, 0.05);
+      const wag = Math.sin(t * 7.5) * 0.16 * Math.exp(-3 * fract(t * 0.55)) + 0.10 * hop; r.joint(6, 1, 0, 0.50, -0.42, wag, 0.05 * Math.sin(t * 1.3), 0); r.joint(7, 6, 0, 0.42, -0.85, wag * 0.7, 0.04 * Math.sin(t * 1.3 - 0.7), 0); for (const d of [1, -1]) r.joint(d > 0 ? 8 : 9, 0, 0.13 * d, 0.40, 0, -0.35 * hop, 0, 0, 0, 0.26 * hop, 0); r.joint(10, 1, 0, 0.82, -0.12, 0.02 * Math.sin(t * 1.9 - 0.6) - 0.16 * hop, 0, 0.03 * Math.sin(t * 1.1), 0, 0.05 * hop, 0);
     },
   });
 }

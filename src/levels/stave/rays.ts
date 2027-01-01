@@ -26,8 +26,8 @@ export function rays(low: boolean): { mesh: THREE.Mesh; update(day: number): voi
       void main(){ vec3 V = normalize(cameraPosition - aP.xyz), X = cross(uCelDir, V); float l = length(X); X /= max(l, 1e-3); vec3 p = aP.xyz + uCelDir*(position.y*${LENGTH.toFixed(1)}) + X*(position.x*aP.w*(1.0 + 0.25*position.y));
         q = vec3(position.x, position.y, aP.w); s = uK*aS.x*smoothstep(0.15, 0.5, l)*(0.8 + 0.2*sin(uTime*0.35 + aS.y*6.2832)); gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.0); }`,
     fragmentShader: /* glsl */`${CEL_GLSL} varying vec3 q; varying float s;
-      void main(){ float e = abs(q.x), w = max(fwidth(q.x), 0.004), side = 1.0 - smoothstep(0.97 - w, 0.97 + w*0.5, e), core = 1.0 - smoothstep(0.5 - w, 0.5 + w, abs(q.x + 0.22));
-        float along = smoothstep(0.0, 0.16, q.y)*smoothstep(1.0, 0.45, q.y); gl_FragColor = vec4(uCelKey*vec3(1.0, 0.9, 0.62)*(0.062 + 0.06*core)*side*along*s, 0.0); }`,
+      void main(){ float w = max(fwidth(q.x), 0.004), side = smoothstep(-0.97 - w*0.5, -0.97 + w, q.x)*smoothstep(1.0, -0.35, q.x), core = 1.0 - smoothstep(0.5 - w, 0.5 + w, abs(q.x + 0.42));   // one edge cut with a knife, the other wiped out with a wet brush
+        float along = smoothstep(0.0, 0.16, q.y)*smoothstep(1.0, 0.45, q.y); gl_FragColor = vec4(uCelKey*vec3(1.0, 0.9, 0.62)*(0.085 + 0.055*core)*side*along*s, 0.0); }`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.layers.set(LAYER.FX); mesh.name = 'planks of light';
   return { mesh, update(day) { k.value = strength(day); }, dispose() { g.dispose(); m.dispose(); } };

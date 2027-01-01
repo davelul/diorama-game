@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { smooth } from '@/core/math';
 import { U } from '@/render/shared';
 import { LAMP_STEPS } from '@/content/lamp';
-import { HIGH_BONUS, TOWERS, towerCost, towerStats } from '@/content/towers';
+import { HIGH_BONUS, priceOf, TOWERS, towerStats } from '@/content/towers';
 import type { Branch, Tower } from '@/sim/types';
 import type { ViewCtx, ViewSystem } from './types';
 import { BASE_PATH, BASE_STD, plotUi, plotYaw, variantOf, type PlotPreview } from './towers/index';
@@ -15,6 +15,7 @@ import { foundations, SILL_X, SILL_Z } from './plots/foundation';
 import { Rings } from './plots/rings';
 import { trinket } from './plots/coins';
 import { uberMaterial } from './towers/paint';
+import { holds } from '@/content/hand';
 
 export { plotUi, setPlotPreview, type PlotPreview } from './towers/ui';
 
@@ -35,7 +36,7 @@ export function createPlots(ctx: ViewCtx): ViewSystem {
       // pouring without the dial open: show what the coins are becoming
       c.localSlots.forEach((slot, w) => { const h = S.heroes[slot]; if (w > 1 || want[w] || !h || h.nearPlot < 0) return; const o = S.plots[h.nearPlot]; if (o?.want && o.poured > 0) { const t = tw.get(h.nearPlot); study[w] = !t; want[w] = { plot: h.nearPlot, tower: o.want, level: t ? t.level + 1 : 1, branch: o.branch }; } });
       // an empty plot rests until a hero of this screen comes close: 3 m, or from a little further off with the money to build
-      let least = Infinity, leastPath = Infinity; for (const id of S.unlocked) { const c0 = towerCost(S, id); if (TOWERS[id].plot === 'path') leastPath = Math.min(leastPath, c0); else least = Math.min(least, c0); }
+      let least = Infinity, leastPath = Infinity; const me = c.localSlots[0] ?? 0, hand = S.heroes[me]?.hand ?? 0; for (const id of S.unlocked) { if (!holds(hand, id)) continue; const c0 = priceOf(S, me, id, 1, ''); if (TOWERS[id].plot === 'path') leastPath = Math.min(leastPath, c0); else least = Math.min(least, c0); }
       const wakeOf = (i: number): number => { const d = defs[i], rich = S.gold >= (d.kind === 'path' ? leastPath : least), R = rich ? 4.6 : 3; let v = 0; for (const s of c.localSlots) { const h = S.heroes[s]; if (!h) continue; const x = h.px + (h.x - h.px) * c.alpha, z = h.pz + (h.z - h.pz) * c.alpha; v = Math.max(v, 1 - smooth(R - 0.6, R + 0.9, Math.hypot(x - d.x, z - d.z))); } return v; };
       for (let i = 0; i < defs.length; i++) {
         const d = defs[i], o = S.plots[i], v = st[i], t = tw.get(i), n = near(i), hov = plotUi.hover === i ? 0.7 : 0, pv = want[0]?.plot === i || want[1]?.plot === i ? 1 : 0, y = ys[i], path = d.kind === 'path', k = o && o.cost > 0 ? Math.min(1, o.poured / o.cost) : 0;

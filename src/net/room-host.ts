@@ -19,10 +19,10 @@ import type { NetPlayer } from './view';
 
 interface Member {
   id: string; key: string; link: Link | null; player: CleanProfile; color: number; ready: boolean; ping: number; heard: number; /** how many times we looked in vain for a word from them: time that our own page slept through does not count */ quiet: number; loaded: boolean; progress: number; left: boolean; /** plays the very same release as we do: the same dioramas, then, whatever the last digits say */ same?: boolean;
-  rate: Bucket; fast: Bucket; strikes: number; bye: (() => void) | null;
+  rate: Bucket; fast: Bucket; strikes: number; bye: (() => void) | null; /** has been asked for a fresh card and has not answered yet */ asked: boolean;
 }
 interface Run { id: number; game: RoomGame; setup: AnySetup; slots: Map<string, number>; session: HostSide | null; hash: number; hostReady: boolean; live: boolean; go: (() => void)[]; fail: ((e: NetError) => void)[]; timer: (() => void) | null; late: Set<string>; from: Check | null }
-const LOBBY_SILENCE = 45000, RUN_SILENCE = 10000, LOADING_SILENCE = 150000, LOAD_LIMIT = 45000, LONG_GONE = 60000, LOBBY_AWAY = 8000, GATHER = 8000;
+const LOBBY_SILENCE = 45000, RUN_SILENCE = 10000, LOADING_SILENCE = 150000, LOAD_LIMIT = 45000, LONG_GONE = 60000, LOBBY_AWAY = 8000, GATHER = 8000, CARDS = 1000;
 
 /** A run that is going on already, to be opened to friends. */
 export interface Going { setup: RunSetup; def: LevelDef; slot: number; sim: Sim; alpha: number; paused: boolean }
@@ -42,7 +42,7 @@ export class HostRoom {
     this.selfId = o.selfId ?? 'p0'; this.members = [this.member(this.selfId, '', null, player)]; this.recolor();
   }
   private get release(): Release { return this.o.release ?? RELEASE; }
-  private member(id: string, key: string, link: Link | null, player: CleanProfile): Member { const now = this.clock.now(); return { id, key, link, player, color: -1, ready: false, ping: 0, heard: now, quiet: 0, loaded: false, progress: 0, left: false, rate: new Bucket(20, 60, now), fast: new Bucket(120, 240, now), strikes: 0, bye: null }; }
+  private member(id: string, key: string, link: Link | null, player: CleanProfile): Member { const now = this.clock.now(); return { id, key, link, player, color: -1, ready: false, ping: 0, heard: now, quiet: 0, loaded: false, progress: 0, left: false, rate: new Bucket(20, 60, now), fast: new Bucket(120, 240, now), strikes: 0, bye: null, asked: false }; }
   async open(t: Transport, code?: string): Promise<string> {
     this.listener = await t.listen(code); if (this.closed) { this.listener.close(); throw new NetError('unknown', 'cancelled'); }
     this.listener.onLink = (l) => this.greet(l); this.listener.onReachable = () => { if (!this.closed) this.hooks.changed(); }; let k = 0; this.swept = this.clock.now();
@@ -51,9 +51,9 @@ export class HostRoom {
   }
   get code(): string { return this.listener?.code ?? ''; }
   get reachable(): boolean { return this.listener?.reachable ?? false; }
-  get info(): RoomInfo { const { key: _, ...p } = this.run ? this.run.game.progress(this.run.session) : { wave: 0, waves: 0, key: 0 }; return { code: this.code, ...this.choice, running: this.run !== null, ...p, players: this.players }; }
+  get info(): RoomInfo { const { key: _, ...p } = this.run ? this.run.game.progress(this.run.session) : { wave: 0, waves: 0, key: 0 }; return { code: this.code, ...this.choice, running: this.run !== null, ...(this.gathering ? { starting: true } : {}), ...p, players: this.players }; }
   get players(): RoomPlayer[] {
-    return this.members.filter((m) => !m.left).map((m): RoomPlayer => { const p = m.player, me = m === this.self; return { id: m.id, name: p.name, hero: p.hero, color: m.color, ready: me || (m.ready && !!m.link), isHost: me, ping: Math.round(m.ping), progress: m.progress, away: !me && (!m.link || (!this.run && this.silent(m, LOBBY_AWAY))), stars: p.stars, towers: p.towers, perks: p.perks.length, cleared: p.cleared, slot: this.run?.slots.get(m.id) }; });
+    return this.members.filter((m) => !m.left).map((m): RoomPlayer => { const p = m.player, me = m === this.self; return { id: m.id, name: p.name, hero: p.hero, color: m.color, ready: me || (m.ready && !!m.link), isHost: me, ping: Math.round(m.ping), progress: m.progress, away: !me && (!m.link || (!this.run && this.silent(m, LOBBY_AWAY))), stars: p.stars, towers: p.towers, perks: p.perks.length, cleared: p.cleared, hand: p.hand, mastery: p.mastery, outfit: p.outfit, slot: this.run?.slots.get(m.id) }; });
   }
   private get self(): Member { return this.members[0]; }
   /** Nothing heard for so long, and we were awake to hear it (we look once a second). */
@@ -71,7 +71,7 @@ export class HostRoom {
   private remove(m: Member): void {
     m.bye?.(); m.bye = null; const s = this.run?.session;
     if (this.run) { m.left = true; m.link = null; s?.detach(m.id, true); this.barrier(); } else { this.members = this.members.filter((x) => x !== m); this.recolor(); }
-    this.changed(); this.publish();
+    this.changed(); this.publish(); this.cards();
   }
   /** Names and colours must be unique; earlier arrivals keep theirs. */
   private recolor(): void {
@@ -112,7 +112,7 @@ export class HostRoom {
   }
   /** A place on the stage for someone who comes in the middle of a run: a new one, or that of somebody who has left. Their towers can be built from now on. */
   private seat(m: Member, run: Run): boolean {
-    const s = run.session!, p = run.game.seat(m.id, m.player, m.color); let slot = s.addPlayer(p);
+    const s = run.session!, p = run.game.seat(m.id, m.player, m.color, run.setup); let slot = s.addPlayer(p);
     if (slot === null) { // everybody who ever played has a figure on the stage: carry on with that of somebody who has left
       const gone = this.members.find((x) => x.left && run.slots.has(x.id)), at = gone ? run.slots.get(gone.id)! : s.state.heroes.findIndex((h, i) => h.state === 'gone' && ![...run.slots.values()].includes(i)); if (gone) { run.slots.delete(gone.id); this.members = this.members.filter((x) => x !== gone); }
       slot = s.takeOver(gone?.id ?? '', at, p);
@@ -122,7 +122,7 @@ export class HostRoom {
   private lost(m: Member): void {
     m.link = null;
     if (this.run) { this.run.session?.detach(m.id); this.barrier(); this.changed(); this.publish(); }
-    else { m.bye?.(); m.bye = patient(this.clock, 8000, () => { if (!m.link) this.remove(m); }); this.changed(); }
+    else { m.bye?.(); m.bye = patient(this.clock, 8000, () => { if (!m.link) this.remove(m); }); this.changed(); this.cards(); }
   }
 
   // ---------- messages ----------
@@ -132,7 +132,7 @@ export class HostRoom {
     if (!m.rate.take(now)) return; const c = d.length <= 16384 ? readCtl(d) : null; if (!c) { this.strike(m); return; } const run = this.run;
     switch (c.m) {
       case 'pong': { const rtt = now - num(c.t, 0, now, now); m.ping = m.ping ? m.ping * 0.7 + rtt * 0.3 : rtt; break; }
-      case 'profile': if (!run) { m.player = cleanProfile(c.player); this.recolor(); this.changed(); } break;
+      case 'profile': if (!run) { m.player = cleanProfile(c.player); m.asked = false; this.recolor(); this.changed(); this.cards(); } break;
       case 'ready': if (!run) { m.ready = c.on === true; this.changed(); } break;
       case 'progress': if (run && c.run === run.id) { const p = num(c.p, 0, 1, 0); if (p - m.progress >= 0.02 || p === 1) { m.progress = p; this.changed(); } } break;
       case 'loaded': if (run && c.run === run.id) { m.progress = 1; m.loaded = true; if (!run.session) this.pendingHash.set(m.id, c.def); else if (!m.link || run.session.peers.get(m.id)?.link !== m.link) this.connect(m, run, c.def); this.changed(); } break;
@@ -155,10 +155,19 @@ export class HostRoom {
   }
 
   // ---------- runs ----------
+  /** Somebody who has just won something plays on with it: before the seats are made, everybody is asked for their card once more. */
   start(): void {
-    if (this.run || this.waking) return;
+    if (this.run || this.waking || this.gathering || this.closed) return;
     for (const m of this.members) if (m.link && this.silent(m, LOBBY_AWAY)) { const l = m.link; m.link = null; l.close(); } // asleep or gone: nobody waits for them, and they come in later if they wake up
-    this.members = this.members.filter((x) => x === this.self || x.link); this.recolor();
+    const game = this.games[this.choice.game]; if (!game) return; const own = this.hooks.card?.(); if (own) this.self.player = own; this.members = this.members.filter((x) => x === this.self || x.link); this.recolor();
+    for (const m of this.members) if ((m.asked = m !== this.self && !!m.link)) this.tell(m, { m: 'card?' });
+    this.gathering = this.clock.after(CARDS, () => this.cards(true)); if (this.members.some((m) => m.asked)) this.changed(); this.cards();
+  }
+  /** set while cards are being asked for: stops the clock that gives up on those who do not answer */ private gathering: (() => void) | null = null;
+  /** All have answered, or left, or had their second: whoever is here now gets a seat. Who has said nothing plays with the card from before. */
+  private cards(late = false): void {
+    if (!this.gathering || (!late && this.members.some((m) => m.asked && m.link))) return; this.gathering(); this.gathering = null; if (this.run || this.closed) return;
+    this.members = this.members.filter((x) => x === this.self || x.link); for (const m of this.members) m.asked = false; this.recolor();
     const game = this.games[this.choice.game]; if (!game) return; const slots = new Map<string, number>(), seats: Seat[] = []; for (const m of this.members) { slots.set(m.id, seats.length); seats.push(game.seat(m.id, m.player, m.color)); }
     this.kickOff(game, game.setup(this.choice, seats, this.members.map((m) => m.player), this.extras(game.id)), slots, null);
   }
@@ -240,6 +249,6 @@ export class HostRoom {
   close(): void {
     if (this.closed) return; this.closed = true; for (const t of this.timers) t(); const w = this.handed ? null : ctl({ m: 'bye', why: 'host-left' });
     for (const m of this.members) { m.bye?.(); if (m.link) { if (w) m.link.send('ctl', w); const l = m.link; m.link = null; l.close(); } }
-    const r = this.run; this.run = null; r?.timer?.(); if (r) for (const f of r.fail) f(new NetError('unknown', 'closed')); r?.session?.dispose(); this.listener?.close();
+    this.gathering?.(); this.gathering = null; const r = this.run; this.run = null; r?.timer?.(); if (r) for (const f of r.fail) f(new NetError('unknown', 'closed')); r?.session?.dispose(); this.listener?.close();
   }
 }

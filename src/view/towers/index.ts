@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { DEG, clamp01 } from '@/core/math';
 import type { LogicalLight } from '@/render/lights';
 import type { Branch, Enemy, JamKind, Tower, TowerId } from '@/sim/types';
-import { TOWER_IDS } from '@/sim/types';
+import { towersBuilt } from '@/content/towers';
 import type { ViewCtx, ViewSystem } from '../types';
 import { BUILD_T, FOLD_T, Rig, WRECK_T, design, finish, hasDesign, stillFrame, variantOf, type Frame, type Variant } from './rig';
 import { R, Q, TowerFx } from './fx';
@@ -33,14 +33,14 @@ const queue: [TowerId, Variant][] = []; let idle = false;
 const later = (f: () => void): void => { const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }; if (w.requestIdleCallback) w.requestIdleCallback(f, { timeout: 1500 }); else setTimeout(f, 120); };
 function pump(): void { let q = queue.shift(); while (q && hasDesign(q[0], q[1])) q = queue.shift(); if (!q) { idle = false; return; } design(q[0], q[1]); later(pump); }
 /** Model designs in idle moments so that building one never hitches. Safe to call from the menu; everything is cached for the session. */
-export function prewarmTowers(types: readonly TowerId[] = TOWER_IDS, upto: Variant = 5): void { for (let v = 1; v <= upto; v++) for (const t of types) if (!hasDesign(t, v as Variant)) queue.push([t, v as Variant]); if (!idle && queue.length) { idle = true; later(pump); } }
+export function prewarmTowers(types: readonly TowerId[] = towersBuilt(), upto: Variant = 5): void { for (let v = 1; v <= upto; v++) for (const t of types) if (!hasDesign(t, v as Variant)) queue.push([t, v as Variant]); if (!idle && queue.length) { idle = true; later(pump); } }
 
 // ---------------------------------------------------------------- one standing tower
 const damp = (a: number, b: number, k: number, dt: number): number => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = (a: number): number => { a = (a + Math.PI) % (2 * Math.PI); return a < 0 ? a + Math.PI : a - Math.PI; };
 const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _c = new THREE.Vector3(), SILK = new THREE.Color('#f4f8ff'), GLUE = new THREE.Color('#ffb52e'), DUST = new THREE.Color('#e2cfa8'), STARS = new THREE.Color('#ffd84a'), VENOM = new THREE.Color('#c8f04a'), WARM = new THREE.Color('#ffd45a'), VOLT = new THREE.Color('#9fb0ff'), BURN = new THREE.Color('#ff8a30');
 const SNOW = snow(), PANE = glassS('#9fe8ff');
-const JAM: Record<JamKind, number> = { '': 0, glue: 1, web: 2, sting: 3, dust: 4, knock: 5 };
+const JAM: Record<JamKind, number> = { '': 0, glue: 1, web: 2, sting: 3, dust: 4, knock: 5, rime: 3 };
 /** seconds a tower holds its breath before it changes shape */
 const HUSH = 0.13;
 
@@ -101,7 +101,7 @@ class TowerView {
 export function createTowers(ctx: ViewCtx): ViewSystem {
   const group = new THREE.Group(); group.name = 'towers'; ctx.engine.scene.add(group); const fx = new TowerFx(), lamp = new LampView(group); ctx.engine.scene.add(fx.group);
   const views = new Map<number, TowerView>(), leaving: Rig[] = [], byId = new Map<number, Enemy>(), soldiers = new Set<number>(); let anyLens = false, first = true;
-  const kit = ctx.state.unlocked?.length ? ctx.state.unlocked : TOWER_IDS; for (const t of kit) design(t, 1); for (const t of ctx.state.towers) design(t.type, variantOf(t.level, t.branch)); prewarmTowers(kit); for (let i = 1; i < 4; i++) lampDesign(i);
+  const kit = ctx.state.unlocked?.length ? ctx.state.unlocked : towersBuilt(); for (const t of kit) design(t, 1); for (const t of ctx.state.towers) design(t.type, variantOf(t.level, t.branch)); prewarmTowers(kit); for (let i = 1; i < 4; i++) lampDesign(i);
   const spare: Rig[] = [];   // one with glass wears every shader a tower can need
   const hoverOf = (c: ViewCtx, plot: number): number => { let h = plotUi.hover === plot || plotUi.preview?.plot === plot || plotUi.preview2?.plot === plot ? 1 : 0; for (const s of c.localSlots) if (c.state.heroes[s]?.nearPlot === plot) h = Math.max(h, 0.55); return h; };
   return {

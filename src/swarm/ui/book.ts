@@ -1,4 +1,4 @@
-/** What the cards and pages say about a thing: name, words, picture, partners. One place that knows the content tables, so that a card, the pause page, the report and the album speak alike. */
+/** What the cards and pages say about a thing: name, words, picture, partners. One place that knows the content tables, so that a card, the pause page, the report and the Chronicle speak alike. */
 import type { L } from '@/core/i18n';
 import { HEROES, ENEMIES } from '@/content';
 import { mmss, t } from '@/ui/dom';
@@ -32,7 +32,7 @@ export interface Pal { id: string; name: L; into: L; icon: string; intoIcon: str
 export interface CardText { name: L; kind: L; desc: L; icon: string; /** level pips: how many are filled, which one is new, how many there are; none = 0 */ pips: { have: number; now: number; max: number }; pals: Pal[]; note?: L; tint: string }
 /** colour behind the picture on a card, by the family of what it shows */
 const TINT: Record<string, string> = { weapon: '#8fd3f2', passive: '#93d99a', evolve: '#ffc93c', relic: '#c7a8f0', boon: '#ffdf7d', gold: '#ffd24d', heal: '#ff9a8c' };
-const W_TINT: Partial<Record<WeaponId, string>> = { matches: '#ffb48a', lantern: '#ffb48a', lens: '#ffd98a', leyden: '#bfa6f5', censer: '#cdb4f3', quill: '#cdb4f3', opener: '#a9d8ff', needle: '#ffa99c', musket: '#ffa99c', iron: '#c3cde0', globe: '#b6e6fb', toybox: '#a5cdf5', musicbox: '#e9c39d', marbles: '#a8e3cf', buttons: '#ffd98a', pins: '#ffc0d2', top: '#ffa99c', scissors: '#ffc0d2', cuckoo: '#e9c39d', planes: '#b6e6fb', mortar: '#ffc0d2' };
+const W_TINT: Record<string, string> = { matches: '#ffb48a', lantern: '#ffd98a', lens: '#ffd98a', leyden: '#a9b8f5', censer: '#a9dcb0', quill: '#cdb4f3', opener: '#a9d8ff', needle: '#ffe08a', musket: '#b6e6fb', iron: '#c3cde0', globe: '#b6e6fb', toybox: '#e9d3a4', musicbox: '#ffe08a', marbles: '#b9c9f7', buttons: '#ffd98a', pins: '#a3cfa6', top: '#a8e3cf', scissors: '#cfd9f0', cuckoo: '#e9c39d', planes: '#9db8f0', mortar: '#ffe9a8', sledge: '#9fd0ff', glo: '#ff9a8c', icespear: '#b6e6fb', ravenknives: '#c7a8f0' };
 
 export const weaponTint = (id: WeaponId): string => W_TINT[id] ?? TINT.weapon;
 export const hasWeapon = (h: SwarmHero | undefined, id: WeaponId): boolean => !!h?.weapons.some((w) => w.id === id);
@@ -56,7 +56,7 @@ export const fillN = (s: L, n: number | string): L => ({ en: s.en.replace('{n}',
 export const RARITY_SHAPE = ['<circle cx="8" cy="8" r="5"/>', '<path d="M8 1.500 14.500 8 8 14.500 1.500 8Z"/>', '<path d="M8 1.200 14 4.600v6.800L8 14.800 2 11.400V4.600Z"/>', '<path d="M8 .8l2.200 4.700 5 .7-3.700 3.600.9 5.100L8 12.400l-4.400 2.500.9-5.100L.8 6.200l5-.7Z"/>'];
 export const rarityMark = (r: number): string => `<svg class="n-rar" viewBox="0 0 16 16" aria-hidden="true">${RARITY_SHAPE[r] ?? RARITY_SHAPE[0]}</svg>`;
 
-/** What a figure's numbers are called and how they are written, in three groups. `plain` = the value that says nothing (shown quietly). */
+/** What a Warden's numbers are called and how they are written, in three groups. `plain` = the value that says nothing (shown quietly). */
 export interface StatRow { key: string; label: L; value: string; better: -1 | 0 | 1; icon: string }
 const pc = (v: number): string => `${Math.round(v * 100)}\u00a0%`, dec = (v: number, d = 1): string => t({ en: v.toFixed(d), no: v.toFixed(d).replace('.', ',') });
 export function statGroups(h: SwarmHero): { title: L; rows: StatRow[] }[] {
@@ -74,7 +74,7 @@ export function hopes(h: SwarmHero): { id: WeaponId; level: number; evolved: boo
   return h.weapons.map((w) => { const e = WEAPONS[w.id].evo, have = hasPassive(h, e.with); return { id: w.id, level: w.level, evolved: w.evolved, into: e.name, pal: e.with, palName: passiveName(e.with), have, ready: have && w.level >= MAX_WEAPON && !w.evolved }; });
 }
 /** Long words that may be broken where they are joined (narrow tiles). */
-export const soft = (s: string): string => s.replace(/(sprettert|general|ferdig|reserve|fingerbøl|lavendel|leidner|klinke|knappe|stryke|snurre|brenn|papir|leke|forstørrelses|paraffin|hybel|edderkopp|skrukke|sølv|pels|bore|snute|eike|geite|hus|dødning)(?=[a-zæøå]{4})/i, '$1\u00ad');
+export const soft = (s: string): string => s.replace(/(?<![a-zæøå])(alve|aske|bauta|bein|blekk|bok|brenn|drage|dverge|edderkopp|evighets|ferdig|fir|frost|full|general|glass|gnist|goblin|hagl|hauke|hekse|helte|heste|himmel|hunge|hviske|inn(?=høst)|jotun|krone|krutt|luft|lykte|lys|magnet|midnatts|mjød|mynt|måne|nordlys|pinn|reserve|ridder|rulle|rune|røyk|sankthans|sjumils|skjold|skjære|slim|snø|sol|speil|sprettert|spyd|stein|stjerne|syns|thunder|time|tjære|torden|torne|troll|tvilling|tønne|vepse|vind|vugge)(?=[a-zæøå]{4})/i, '$1\u00ad');
 /** Something one is given: its picture and its name. */
 export function gift(kind: GiftKind, id: string, n = 0): { icon: string; name: string } {
   switch (kind) {

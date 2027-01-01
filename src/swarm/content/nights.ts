@@ -1,4 +1,4 @@
-/** What a night is made of: who comes when in each arena, how many, how tough, what happens in between; the ten nights and their twists. Read by sim/director.ts. */
+/** What a night is made of: who comes when on each island, how many, how tough, what happens in between; the ten nights and their twists. Read by sim/director.ts. */
 import type { L } from '@/core/i18n';
 import { l } from '@/content/text';
 import type { EnemyId, StageId, SwarmEventId, SwarmSetup } from '../types';
@@ -9,20 +9,20 @@ import { VOWS_BY } from './vows';
 /** heads to keep up and how many a second may come, by minute (alone, night 1) */
 export const HEADS = [18, 30, 46, 64, 82, 98, 126, 166, 208, 236, 252, 265, 275, 285, 295, 300];
 export const RATE = [1.5, 2.1, 2.7, 3.6, 4.6, 5.5, 7.5, 10.5, 14.5, 17, 18.5, 19.5, 20.5, 21, 22, 23];
-/** how tough at this minute: a beetle's health times this. Gentle until the first evolutions, then it follows them up. */ const TOUGH = [1, 1.4, 1.95, 2.8, 4.3, 6.9, 11.2, 17.8, 26.5, 37.5, 49, 60, 71, 80, 89, 97.4];
+/** how tough at this minute: a goblin's health times this. Gentle until the first evolutions, then it follows them up. */ const TOUGH = [1, 1.4, 1.95, 2.8, 4.3, 6.9, 11.2, 17.8, 26.5, 37.5, 49, 60, 71, 80, 89, 97.4];
 export const toughness = (min: number): number => (min <= 15 ? curve(TOUGH, min) : 97.4 * 1.17 ** (min - 15));
 /** how hard they hit */ export const bite = (min: number): number => Math.min(1, 0.5 + min * 0.1) + Math.min(1.5, min * 0.1) + Math.min(0.42, Math.max(0, min - 8) * 0.07) + Math.max(0, min - 15) * 0.09;
-/** something to do between the first great pest and the seventh minute, whatever else happens: one that has not been there yet tonight. In seconds; `last` = even if the great one still stands. */
+/** something to do between the first boss and the seventh minute, whatever else happens: one that has not been there yet tonight. In seconds; `last` = even if the great one still stands. */
 export const ERRAND: { from: number; last: number; of: SwarmEventId[] } = { from: 332, last: 385, of: ['siege', 'hunt', 'thief'] };
 export const curve = (t: readonly number[], min: number): number => { const i = Math.min(t.length - 1, Math.floor(min)), j = Math.min(t.length - 1, i + 1); return t[i] + (t[j] - t[i]) * Math.min(1, min - i); };
 /** glimmers from level n to n + 1, alone */
 export const xpNeed = (n: number): number => (n < 2 ? 6 : n <= 10 ? 2 + (n - 1) * 17 : n <= 17 ? 155 + (n - 10) * 35 : 400 + (n - 17) * 32);
-/** a weapon turns into something else from this second on, and so long after the one before it (each figure for itself) */ export const EVOLVE = { from: 450, gap: 95 };
+/** a weapon turns into something else from this second on, and so long after the one before it (each Warden for himself) */ export const EVOLVE = { from: 450, gap: 95 };
 export const BOSS_AT = [300, 600, 840]; export const DAWN = 900; /** bosses who are still about so long after dawn stand in daylight, and that wears at them: seconds, share of their health a second. A night that has been lived through gets its morning. */ export const DAYLIGHT = { after: 40, share: 0.012 };
 export const ELITE_FROM = 90, ELITE_EVERY = 54; /** seconds between two things that happen */ export const EVENT_EVERY: [number, number] = [70, 100]; export const EVENT_FROM = 75;
 
 export type Shape = 'wall' | 'circle' | 'wedge' | 'column' | 'shield';
-interface Cast { /** who comes in this minute, with weights */ mix: Partial<Record<EnemyId, number>>[]; /** formations: from minute, shape, who leads, who follows */ shapes: [number, Shape, EnemyId, EnemyId][]; bosses: [EnemyId, EnemyId, EnemyId]; /** fine specimens by third of the night */ fine: EnemyId[][]; /** what is likelier here */ events: Partial<Record<SwarmEventId, number>>; /** how much harder than the meadow */ hp: number; dmg: number; rush: EnemyId; cloud: EnemyId }
+interface Cast { /** who comes in this minute, with weights */ mix: Partial<Record<EnemyId, number>>[]; /** formations: from minute, shape, who leads, who follows */ shapes: [number, Shape, EnemyId, EnemyId][]; bosses: [EnemyId, EnemyId, EnemyId]; /** who wears the crown, by third of the night */ fine: EnemyId[][]; /** what is likelier here */ events: Partial<Record<SwarmEventId, number>>; /** how much harder than Bonfire Meadow */ hp: number; dmg: number; rush: EnemyId; cloud: EnemyId }
 const M = (s: string): Partial<Record<EnemyId, number>> => Object.fromEntries(s.split(' ').map((q) => { const [k, v] = q.split(':'); return [k, Number(v ?? 1)]; }));
 export const CASTS: Record<StageId, Cast> = {
   meadow: { hp: 1, dmg: 1, bosses: ['spider', 'centipede', 'mouse'], rush: 'silverfish', cloud: 'moth', events: { rush: 1.2, rain: 1.2 },
@@ -49,17 +49,17 @@ export const EVENTS: Record<SwarmEventId, { weight: number; from: number; dur: n
   rush: { weight: 1.2, from: 1, dur: 11, name: l('Stampede', 'Stormløp'), hint: l('Straight through. Do not stand in the way.', 'Tvers gjennom. Ikke stå i veien.') },
   ring: { weight: 1, from: 2.5, dur: 14, name: l('The Ring Closes', 'Ringen lukker seg'), hint: l('There are two gaps. There always are.', 'Det er to åpninger. Det er det alltid.') },
   thief: { weight: 0.9, from: 2, dur: 22, name: l('Thief', 'Tyv'), hint: l('The golden one has a bag. It is not his.', 'Den gylne har en pose. Den er ikke hans.') },
-  cloud: { weight: 1, from: 3, dur: 16, name: l('A Cloud of Wings', 'En sky av vinger'), hint: l('They have seen your light.', 'De har sett lyset ditt.') },
-  eclipse: { weight: 0.8, from: 4, dur: 20, name: l('Lights Out', 'Mørketid'), hint: l('Only your own light. Glimmers count double.', 'Bare ditt eget lys. Glimt teller dobbelt.') },
-  hunt: { weight: 0.8, from: 5.5, dur: 45, name: l('The Hunt', 'Jakta'), hint: l('Three fine specimens. They are after you, for once.', 'Tre praktfulle eksemplarer. For en gangs skyld er det de som jakter.') },
+  cloud: { weight: 1, from: 3, dur: 16, name: l('A Cloud of Wings', 'En sky av vinger'), hint: l('They have seen your light. Look up.', 'De har sett lyset ditt. Se opp.') },
+  eclipse: { weight: 0.8, from: 4, dur: 20, name: l('No Stars', 'Uten stjerner'), hint: l('Only your own light. Glimmers count double.', 'Bare ditt eget lys. Glimt teller dobbelt.') },
+  hunt: { weight: 0.8, from: 5.5, dur: 45, name: l('The Hunt', 'Jakta'), hint: l('Three crowned ones. For once it is they who hunt.', 'Tre kronede. For en gangs skyld er det de som jakter.') },
   rain: { weight: 0.7, from: 2, dur: 12, name: l('It Rains Light', 'Det regner lys'), hint: l('No catch. Honestly.', 'Ingen hake ved det. Helt sant.') },
-  siege: { weight: 0.9, from: 4, dur: 36, name: l('Hold the Spot', 'Hold plassen'), hint: l('Stay in the circle. Something good comes of it.', 'Bli i sirkelen. Det kommer noe godt ut av det.') },
+  siege: { weight: 0.9, from: 4, dur: 36, name: l('Hold the Spot', 'Hold plassen'), hint: l('Stay in the circle. Something good comes of it.', 'Bli i ringen. Det kommer noe godt ut av det.') },
   calm: { weight: 0.8, from: 3.5, dur: 28, name: l('A Lull', 'En pust i bakken'), hint: l('Nobody comes. The magpie does.', 'Ingen kommer. Bortsett fra skjæra.') },
 };
 
 // ------------------------------------------------------------------------------------------------ ten nights, one twist each
 /** What nights and vows change; everything multiplies or adds up. */
-export interface NightRules { heads: number; rate: number; hp: number; /** how much tougher they get by the minute after the sixth, on top: the far arenas begin like the near ones and grow a longer shadow */ grow: number; dmg: number; speed: number; elites: number; bossHp: number; /** two at a time from the second on */ pairs: boolean; /** minutes the later cast comes earlier */ early: number; jam: number; heal: number; dark: boolean; events: number; cards: number; slots: number; dash: number; lives: boolean; pay: number; health: number; bossSoon: number; rerolls: boolean }
+export interface NightRules { heads: number; rate: number; hp: number; /** how much tougher they get by the minute after the sixth, on top: the far islands begin like the near ones and grow a longer shadow */ grow: number; dmg: number; speed: number; elites: number; bossHp: number; /** two at a time from the second on */ pairs: boolean; /** minutes the later cast comes earlier */ early: number; jam: number; heal: number; dark: boolean; events: number; cards: number; slots: number; dash: number; lives: boolean; pay: number; health: number; bossSoon: number; rerolls: boolean }
 const plainRules = (): NightRules => ({ heads: 1, rate: 1, hp: 1, grow: 0, dmg: 1, speed: 1, elites: 1, bossHp: 1, pairs: false, early: 0, jam: 1, heal: 1, dark: false, events: 1, cards: 3, slots: 6, dash: 1, lives: true, pay: 1, health: 1, bossSoon: 0, rerolls: true });
 export interface NightDef { n: number; name: L; desc: L; /** gold, times */ pay: number; twist?(r: NightRules): void }
 /** toughness and bite of night n before twists */ const HARDER = [1, 1.3, 1.66, 2.1, 2.6, 3.1, 3.65, 4.2, 4.8, 5.5], SHARPER = [1, 1.07, 1.14, 1.21, 1.28, 1.34, 1.4, 1.46, 1.52, 1.58];
@@ -67,9 +67,9 @@ const N = (n: number, pay: number, name: L, desc: L, twist?: NightDef['twist']):
 export const NIGHTS: NightDef[] = [
   N(1, 1, l('A Quiet Night', 'En stille natt'), l('As quiet as they get here.', 'Så stille som det blir her.')),
   N(2, 1.1, l('Full House', 'Fullt hus'), l('A sixth more of them, and they come faster.', 'En seksdel flere, og de kommer tettere.'), (r) => { r.heads *= 1.16; r.rate *= 1.2; }),
-  N(3, 1.2, l('Collectors', 'Samlere'), l('Fine specimens turn up half as often again. So do their chests.', 'Praktfulle eksemplarer dukker opp halvannen gang så ofte. Det gjør kistene også.'), (r) => { r.elites *= 1.5; }),
+  N(3, 1.2, l('Crown Night', 'Kronenatt'), l('Crowned ones turn up half as often again. So do their chests.', 'Kronede dukker opp halvannen gang så ofte. Det gjør kistene også.'), (r) => { r.elites *= 1.5; }),
   N(4, 1.3, l('Early Risers', 'Tidlig oppe'), l('Those who usually come late, come two minutes earlier.', 'De som pleier å komme sent, kommer to minutter før.'), (r) => { r.early += 2; }),
-  N(5, 1.42, l('No Crumbs', 'Ingen smuler'), l('Half as much jam in the jars.', 'Halvparten så mye syltetøy i krukkene.'), (r) => { r.jam *= 0.5; }),
+  N(5, 1.42, l('A Poor Year for Berries', 'Dårlig bærår'), l('Half as many cloudberries.', 'Halvparten så mange multer.'), (r) => { r.jam *= 0.5; }),
   N(6, 1.55, l('Bad Temper', 'Dårlig humør'), l('Everybody walks 8 % faster. You excepted.', 'Alle går 8 % raskere. Bortsett fra deg.'), (r) => { r.speed *= 1.08; }),
   N(7, 1.7, l('Never a Dull Moment', 'Aldri kjedelig'), l('Things happen a third more often.', 'Ting skjer en tredel oftere.'), (r) => { r.events *= 1.35; }),
   N(8, 1.85, l('Two by Two', 'To og to'), l('From the second boss on, they bring company.', 'Fra den andre sjefen av har de med seg selskap.'), (r) => { r.pairs = true; }),

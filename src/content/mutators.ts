@@ -10,8 +10,9 @@ export interface MutatorMods {
   /** every tower makes the next this much dearer */ inflation: number;
   lampHp: number; draftEvery: number; /** the day starts here */ dayStart: number;
   /** extra share of flyers */ moths: number; /** extra share of thieves */ thieves: number; elite: number; sell: number; buildTime: number;
+  /** on what reactions do */ react: number; /** on how long a mark stays */ markT: number; /** on the rest of every ability */ cd: number;
 }
-export const NO_MODS: MutatorMods = { hp: 1, count: 1, speed: 1, armour: 0, bounty: 1, scale: 1, heroDmg: 1, heroSpeed: 1, heroRate: 1, towerDmg: 1, towerCost: 1, inflation: 0, lampHp: 1, draftEvery: 0, dayStart: 0, moths: 0, thieves: 0, elite: 0, sell: 0, buildTime: 1 };
+export const NO_MODS: MutatorMods = { hp: 1, count: 1, speed: 1, armour: 0, bounty: 1, scale: 1, heroDmg: 1, heroSpeed: 1, heroRate: 1, towerDmg: 1, towerCost: 1, inflation: 0, lampHp: 1, draftEvery: 0, dayStart: 0, moths: 0, thieves: 0, elite: 0, sell: 0, buildTime: 1, react: 1, markT: 1, cd: 1 };
 export interface MutatorDef { id: string; name: L; desc: L; /** makes it harder (1), easier (-1) or just odd (0) */ mood: -1 | 0 | 1; m: Partial<MutatorMods>; not?: string[] }
 const LIST: MutatorDef[] = [
   { id: 'haste', name: l('Late for Dinner', 'Sent ute til middag'), desc: l('Pests are a third faster and a fifth weaker.', 'Skadedyrene er en tredel raskere og en femdel svakere.'), mood: 1, m: { speed: 1.32, hp: 0.8 } },

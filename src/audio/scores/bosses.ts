@@ -1,13 +1,13 @@
 /**
- * Four that come in through the big door, each with a tune of its own: the weaver, the long march, the king of the crumbs, and the one that wants the lamp.
- * All of them bend the four-note turn: the spider lands it on a tritone, the centipede crawls it, the mouse swaggers it, and the moth turns the leap around and falls.
- * In the middle of every one the refrain breaks through (H), carried by an instrument from the diorama it happens in. Written in D; performed in the key of the shelf.
+ * Five that come in through the big gate, each with a tune of its own: the weaver, the long march, the king of the crumbs, the one that wants the light, and the dragon whose own fire has gone out.
+ * All of them bend the four-note turn: the spider lands it on a tritone, the centipede crawls it, the king swaggers it, the night owl turns the leap around and falls, and the dragon has forgotten how it goes on.
+ * In the middle of every one the refrain breaks through (H), carried by an instrument from the island it happens on. Written in D; performed in the key of the island.
  * They run in `wave` mode: intensity is how much of the boss is gone, and the band fills up with it.
  */
 import { pcOf } from '../theory';
-import type { BossId, Score } from './types';
+import type { BossId, BossTune, Score } from './types';
 
-type Boss = Omit<Score<BossId>, 'room' | 'wet'>;
+type Boss = Omit<Score<BossTune>, 'room' | 'wet'>;
 const same = (f: string): Score['form'] => ({ build: f, wave: f, boss: f, draft: f });
 const LEADS: Score['leads'] = {
   ens: { inst: 'ens', g: 0.66, pan: -0.1, send: 0.4, legato: 1 }, violin: { inst: 'violin', g: 0.5, pan: -0.3, send: 0.4 }, brass: { inst: 'brass', g: 0.6, pan: 0.15, send: 0.35 }, horn: { inst: 'horn', oct: 0, g: 0.6, pan: 0.25, send: 0.45 }, aah: { inst: 'aah', g: 0.5, pan: 0.05, send: 0.55, legato: 1 },
@@ -179,10 +179,61 @@ export const HAWKMOTH: Boss = {
   form: same('I:- A:ens,horn=cnt B:sig,ens,horn=cnt A:aah,ens,horn=cnt H:sig,ens,horn=cnt C:celesta,horn=cnt B:brass,ens,horn=cnt A:violin,hi,horn=cnt H^2:ens,sig,horn=cnt C:aah,horn=cnt B:hi,brass,horn=cnt'),
 };
 
-export const BOSSES: Record<BossId, Boss> = { spider: SPIDER, centipede: CENTIPEDE, mouse: MOUSE, hawkmoth: HAWKMOTH };
+/**
+ * The Ash Dragon. Cold ash to begin with: low strings, slow wing beats, and a horn that tries the tune and breaks off, again and again (`early`).
+ * When she has lost a third of herself she remembers it, and from there on it is whole. 0.59 on the scale of intensity is her second phase: 0.35 + 0.65 × 0.38 gone.
+ */
+const WAKES = 0.59;
+export const DRAGON: Boss = {
+  id: 'dragon', title: 'The Ash Dragon', key: 'd', scale: 'harmonic', bpm: 92, bar: 8, accents: [1, 0.5, 0.66, 0.55, 0.84, 0.5, 0.7, 0.58], g: 0.8, safe: 'd f a',
+  leads: { ...LEADS, call: { inst: 'horn', oct: -12, g: 0.92, pan: 0.1, send: 0.5 }, cello: { inst: 'violin', g: 0.42, pan: 0.3, send: 0.45 } },
+  parts: [
+    { id: 'ash', role: 'pad', inst: 'strings', n: 3, lo: 43, hi: 60, pan: -0.08, send: 0.45, when: { w: 0.62 } },
+    { id: 'floor', role: 'bass', inst: 'bowbass', lo: 31, pat: 'R _ _ _ _ _ _ _', cell: 1, send: 0.35, when: { w: 0.5 } },
+    { id: 'pulse', role: 'arp', inst: 'spic', n: 3, lo: 45, hi: 62, pat: '0 - 0 0 - 0 0 - | 0 - 0 0 - 0 1 0', cell: 1, ring: 1, vel: 0.5, pan: -0.28, send: 0.3, when: { w: 0.52 } },
+    { id: 'wingbeat', role: 'perc', hits: { taiko: 'X.......|X....ox.', boom: 'x.......|........', swish: '......x.|......x.' }, cell: 1, fill: { taiko: 'X..x.xXx' }, fills: [{ taiko: 'X.x.x.Xx' }], fillEvery: 4, send: 0.35, when: { w: 0.74 } },
+    { id: 'cinder', role: 'perc', hits: { seeds: 'o,.,o,..|.,o,.,o.', anvil_lo: '........|....o...' }, cell: 1, pan: 0.38, send: 0.4, when: { w: 0.5 } },
+    { id: 'hall', role: 'pad', inst: 'choir', n: 3, lo: 50, hi: 69, send: 0.6, when: { w: 0.26, min: 0.5 } },
+    { id: 'bass', role: 'bass', inst: 'ebass', lo: 31, pat: 'R _ - R - R 5 _ | R _ - R - R u l', alts: ['R _ - R 8 _ 5 a'], cell: 1, send: 0.07, when: { w: 0.86, min: 0.45 } },
+    { id: 'kit', role: 'perc', hits: { bd: 'X..X..o.|X..X.X..', sn: '....X..,|....X...', hat: 'x.x.x.xo' }, cell: 1, fill: { sn: '....X.xX' }, fills: [{ tom_h: '....xx..', tom_l: '......xx' }], fillEvery: 4, pan: 0.04, send: 0.18, when: { w: 0.66, min: WAKES, out: 'C' } },
+    { id: 'wings', role: 'arp', inst: 'spic', n: 3, lo: 57, hi: 74, pat: '0 1 2 1 0 1 2 1 0 1 2 1 0 2 1 2 | 2 1 0 1 2 1 0 1 2 1 0 1 2 1 2 0', cell: 0.5, ring: 0.9, vel: 0.52, pan: 0.32, send: 0.3, when: { w: 0.48, min: WAKES } },
+    { id: 'furnace', role: 'bass', inst: 'brass', lo: 41, pat: 'R _ _ _ _ _ u _ | R _ _ _ 5 _ l _', cell: 1, pan: -0.15, send: 0.3, when: { w: 0.34, min: 0.76 } },
+    { id: 'break', role: 'perc', hits: {}, cell: 1, into: 'A B H', pan: -0.2, send: 0.4, when: { w: 0.42, min: 0.45 } },
+  ],
+  sections: {
+    I: { ch: 'D5 | D5 | Eb/D | A7' },
+    A: {
+      ch: 'Dm | Dm/C | Bb | Gm/Bb | Dm/A | Gm | Em7b5 | A7',
+      mel: 'd5:3 e5 c#5:2 d5:2 | a5:6! g5:2 | f5:3 g5 e5:2 f5:2 | d5:6 a4:2 | d5:3 e5 f5:2 a5:2 | bb5:6! a5:2 | g5:3 f5 e5:2 bb5:2 | a5:4 c#5:4',
+      early: { under: WAKES, mel: 'd5:3 e5 c#5 -:3 | -:8 | d5:3 e5 c#5:2 d5 -:1 | -:8 | d5:3 e5 f5:2 a5 -:1 | -:8 | g5:3 f5 e5 -:3 | -:8' },
+      lines: { cnt: 'f4:8 | a4:4 f4:4 | d4:8 | bb3:4 d4:4 | f4:8 | d4:4 g4:4 | bb4:4 g4:4 | e4:4 g4:4' },
+    },
+    B: {
+      ch: 'Bb | F/A | Gm | Dm | Eb | Bb/D | Em7b5 | A7',
+      mel: 'bb5:5! a5 g5:2 | a5:4 f5:4 | g5:5 f5 d5:2 | f5:6 d5:2 | g5:5! f5 eb5:2 | f5:4 bb5:4 | g5:4 bb5:2 d6:2 | c#6:8!',
+      early: { under: WAKES, mel: 'bb5:3 a5 -:4 | -:8 | g5:3 f5 -:4 | -:8 | g5:5 f5 eb5 -:1 | -:8 | e5:3 g5 -:4 | -:8' },
+      lines: { cnt: 'd4:4 f4:4 | c4:4 f4:4 | bb3:4 d4:4 | a3:4 f4:4 | bb3:4 g4:4 | d4:4 f4:4 | e4:4 g4:4 | e4:4 g4:4' },
+    },
+    C: {
+      ch: 'Dm | Eb/D | Dm | Eb/D | Gm | Dm/A | Bb | A7', dyn: 0.86,
+      mel: 'd5:8 | eb5:6 bb4:2 | a4:4 d5:4 | g5:8 | bb4:4 d5:4 | f5:6 d5:2 | d5:4 f5:4 | e5:8',
+      early: { under: WAKES, mel: 'd5:5 -:3 | -:8 | a4:4 d5 -:3 | -:8 | bb4:4 d5 -:3 | -:8 | d5:4 -:4 | -:8' },
+      lines: { cnt: 'a4:8 | g4:8 | f4:8 | bb4:4 g4:4 | d4:8 | a4:4 f4:4 | f4:4 bb4:4 | c#4:4 g4:4' },
+    },
+    H: {
+      ch: 'Bbmaj7 | C | Am7 | Dm | Gm7 | A7 | Bb C | D5', scale: ['f', 'major'], pu: 'd5 e5 c#5 d5', dyn: 1.06,
+      mel: 'd6:6! c6 bb5 | c6:5 bb5 g5:2 | c6:4 g5:2 a5:2 | a5:6 f5:2 | bb5:5 a5 g5:2 | c#6:4 e6:4! | f6:4! e6:2 c6:2 | d6:8',
+      early: { under: WAKES, mel: 'a5:5 -:3 | -:8 | g5:3 a5 -:4 | -:8 | bb5:3 a5 -:4 | -:8 | f5:3 e5 -:4 | d5:6 -:2' },
+      lines: { cnt: 'f4:4 d4:4 | e4:8 | e4:4 g4:4 | f4:4 d4:4 | d4:4 g4:4 | e4:4 g4:4 | f4:4 g4:4 | a4:8' },
+    },
+  },
+  form: same('I:- A:call,cello=cnt B:call,cello=cnt H:call,sig,cello=cnt A:call,ens,cello=cnt C:aah,cello=cnt B:ens,brass,cello=cnt H^2:ens,sig,horn=cnt A:brass,call,cello=cnt C:sig,cello=cnt B:brass,ens/h,horn=cnt'),
+};
+
+export const BOSSES: Record<BossId, Boss> = { spider: SPIDER, centipede: CENTIPEDE, mouse: MOUSE, hawkmoth: HAWKMOTH, ...{ dragon: DRAGON } /* spread, so that it may be here before the rules know her */ };
 export const isBoss = (t: string): t is BossId => t in BOSSES;
 const PC = ['c', 'c#', 'd', 'eb', 'e', 'f', 'f#', 'g', 'ab', 'a', 'bb', 'b'];
-/** The boss as it sounds in this diorama: in its key, in its room, and with one of its own instruments answering. */
+/** The boss as it sounds on this island: in its key, in its room, and with one of its own instruments answering. */
 export function bossScore(kind: BossId, host: Score): Score<`${BossId}@${string}`> {
   const b = BOSSES[kind], d = (pcOf(host.key) - pcOf(b.key) + 12) % 12, up = d > 6 ? d - 12 : d;
   return { ...b, id: `${kind}@${host.id}`, room: host.room, wet: Math.min(1, host.wet), up, safe: b.safe.split(' ').map((p) => PC[(pcOf(p) + up + 12) % 12]).join(' '), key: PC[(pcOf(b.key) + up + 12) % 12], leads: { ...b.leads, sig: { inst: 'violin', g: 0.7, pan: -0.15, send: 0.35, ...host.sig } } };

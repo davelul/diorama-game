@@ -13,7 +13,7 @@ class BossBar extends View {
   constructor(private f: Foe) { super('n-boss'); this.id = f.id; }
   protected build(): void {
     const E = ENEMIES[this.f.type]; this.bar = h('i.g'); this.ghost = h('i.s');
-    this.root.append(h('span.n-bpic', { html: pestPic(this.f.type, false) }), h('div', null, h('p.n-bn', null, h('b', null, E ? t(E.name) : ''), E ? h('i.latin', null, E.latin) : null), h('div.n-bbar', null, this.ghost, this.bar)));
+    this.root.append(h('span.n-bpic', { html: pestPic(this.f.type, false) }), h('div', null, h('p.n-bn', null, h('b', null, E ? t(E.name) : '')), h('div.n-bbar', null, this.ghost, this.bar)));
   }
   update(f: Foe, dt: number): void { const v = Math.max(0, f.hp / f.maxHp); this.lag = v > this.lag ? v : Math.max(v, this.lag - dt * 0.35); move(this.bar, `scaleX(${v.toFixed(3)})`); move(this.ghost, `scaleX(${this.lag.toFixed(3)})`); if (v < this.was - 0.03) replay(this.root, 'hit'); this.was = v; setClass(this.root, 'shut', (f.flags & (FF.SHIELDED | FF.CURLED)) !== 0); }
 }

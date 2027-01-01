@@ -47,8 +47,9 @@ Blue-white crystal in curved claws with gold and a four-pointed star is the Hear
 - Night: crystals, falls and windows keep a light of their own. Stars come in three sizes, the largest with four points.
 
 ## 5. Clouds
-- Two tones, no more: lit tops and one blue. Large shapes; nothing smaller than 3 % of the picture's width.
-- Seen from the side they are white towers with scalloped edges. Under the board (steep camera) they keep half that contrast and turn bluer. The board must always have more contrast than the clouds.
+- Two tones, no more: lit tops and the shade of the hour (`uPkShade`: blue by day, lilac at dusk, rose in the forge). Never a fixed blue. Large shapes; nothing smaller than 3 % of the picture's width.
+- Light from above and a little from one side: one shady belly for each cloud, not one for each lobe. Only the foot may be as blue as the sky; higher up it looks like a hole.
+- Seen from the side they are white towers with scalloped edges. Under the board (steep camera) they keep half that contrast and sink into the shade. The board must always have more contrast than the clouds.
 - Every cloud, near or far, is painted by `pkCloud` or `pkBank`. Single clouds come from the strip (`PUFF_CELLS`). No soft balls, no noise smoke, no cloud between camera and road.
 - What is far away ends with `c = mix(c, pkAir(dir), pkHaze(distance))`.
 

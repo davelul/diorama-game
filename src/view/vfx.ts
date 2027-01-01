@@ -4,7 +4,7 @@
  * Loudness: what this player does is drawn in full, what friends do is quieter, and in a crowd every blow is one shape only.
  */
 import * as THREE from 'three';
-import { EF, HF, type Enemy, type EnemyId, type SimEvent } from '@/sim/types';
+import { BRANCH_LEVEL, EF, HF, type Enemy, type EnemyId, type SimEvent } from '@/sim/types';
 import type { MechShape } from '@/levels/types';
 import { Path } from '@/sim/path';
 import type { ViewCtx, ViewSystem } from './types';
@@ -225,9 +225,8 @@ export class Vfx implements ViewSystem {
         case 'sign': X.signLands(c, e.x, e.z, e.r, k); this.quake(0.2 * k, e.x, e.z); break;
         default: { const b: { x: number; z: number; r: number } = e; this.ring(b.x, b.z, b.r, '#fff0d0'); } } break; }
       case 'dash': R.dash(c, e.x, e.z, e.dir); break;
-      case 'q': if (e.hero === 'saga') { this.dolls.dart(e.by, c.now); X.dart(c, e.x, e.z, e.dir, this.loud(e.by)); this.quake(0.14 * this.loud(e.by), e.x, e.z); break; } if (e.hero === 'rune') { X.fullStop(c, e.x, e.z, e.dir, this.loud(e.by)); break; }
-        R.heroQ(c, e.hero, e.x, e.z, e.dir, e.hero === 'flint' ? 7.5 : 20, this.loud(e.by)); this.quake((e.hero === 'tinn' ? 0.4 : 0.12) * this.loud(e.by), e.x, e.z); break;
-      case 'r':
+      case 'cast': if (e.again) break; if (e.slot !== 'r') { if (e.hero === 'saga') { this.dolls.dart(e.by, c.now); X.dart(c, e.x, e.z, e.dir, this.loud(e.by)); this.quake(0.14 * this.loud(e.by), e.x, e.z); break; } if (e.hero === 'rune') { X.fullStop(c, e.x, e.z, e.dir, this.loud(e.by)); break; }
+        R.heroQ(c, e.hero, e.x, e.z, e.dir, e.hero === 'flint' ? 7.5 : 20, this.loud(e.by)); this.quake((e.hero === 'tinn' ? 0.4 : 0.12) * this.loud(e.by), e.x, e.z); break; }
         R.heroR(c, e.hero, e.x, e.z, e.dir, 7, this.loud(e.by)); if (e.hero === 'rune') X.lastChapter(c, e.x, e.z, this.loud(e.by)); this.quake((e.hero === 'flint' ? 0.7 : 0.4) * this.loud(e.by), e.x, e.z); if (e.hero === 'tinn') this.banners.push({ x: e.x, z: e.z, t: 0, dir: e.dir });
         if (e.hero === 'naal') { c.later(0.4, () => { for (let i = 0; i < 6; i++) R.mend(c, l.x + Math.cos(i) * 1.2, l.y - 1, l.z + Math.sin(i) * 1.2, false); }); c.decals.add(D.QUILT, l.x, l.z, 6, col('#d8283a'), 2.4, { p: 1, delay: 0.3, color2: col('#2f7fb8'), alpha: 0.9 }); } break;
       case 'mechwarn': if (!this.warned.has(e.index)) { this.warned.set(e.index, 1); this.telegraph(ctx, e.index, e.dur); } break;
@@ -243,7 +242,7 @@ export class Vfx implements ViewSystem {
   private pulse(e: Extract<SimEvent, { e: 'pulse' }>, ctx: ViewCtx, c: Core): void {
     const { x, z, r } = e, y = c.y(x, z);
     if (e.type === 'globe') R.frostPulse(c, x, z, r);
-    else if (e.type === 'musicbox') { const t = ctx.state.towers.find((q) => q.id === e.tower); R.musicPulse(c, x, z, r, t?.branch === 'b' && t.level === 4); }
+    else if (e.type === 'musicbox') { const t = ctx.state.towers.find((q) => q.id === e.tower); R.musicPulse(c, x, z, r, t?.branch === 'b' && t.level >= BRANCH_LEVEL); }
     else if (e.type === 'lavender') { c.wheel(R.P.lavender, 5 + r * 1.2, x, z, 0.6, 0.4, r * 1.6, 0.3, 0.3, 1.25); c.puff(R.P.lavender, 3, x, y + 1.9, z, 0.7, 0.7, 0.3, 0.9); }
     else if (e.type === 'leyden') { c.decals.add(D.STATIC, x, z, r, col('#6fa8ff'), 0.6); for (let i = 0; i < 5; i++) { const a = i / 6 * 6.28 + Math.random(), q = r * rnd(0.6, 0.95), bx = x + Math.cos(a) * q, bz = z + Math.sin(a) * q, by = c.y(bx, bz); c.bolt(x, y + 2.4, z, bx, by + 0.1, bz, col('#3f8cff'), 0.15, 0.3, 1); c.sprites.emit(R.P.zap, bx, by + 0.2, bz, 0, 0, 0, 0.7); } c.flash(x, y + 2, z, '#9cc4ff', 14, r + 3, 0.22, 0.5); }
     else if (e.type === 'toybox') c.wheel(R.P.foil, 8, x, z, 0.6, 1.6, 1, 2.6, 0.6);

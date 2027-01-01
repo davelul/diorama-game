@@ -1,14 +1,19 @@
 /**
- * The orchestra. Every instrument is a small object from the cabinet: comb tines, gourds, harp strings, wine glasses, a felted piano.
+ * The orchestra. Struck crystal carries the tune of the sky; around it gourds, harp strings, glass rims, a felted piano and everybody who came up with the islands.
  * `renderNote` returns one sampled pitch; the bank bakes a note every few semitones and transposes in between.
  */
 import { ad, add, biquad, body, buf, cents, clamp, db, env, fadeEdges, gain, hp1, level, loudness, lp1, mix, mtof, pad, peak, pink, pluck, Rand, ring, sealLoop, shape, smooth01, svf, sweep, TAU, tick, trim, white, type Buf, type Mode, type Sound } from './core';
 
-export type InstId =
-  | 'mbox' | 'celesta' | 'glock' | 'kalimba' | 'harp' | 'nylon' | 'koto' | 'oud' | 'felt' | 'rhodes' | 'bass' | 'marimba' | 'pizz' | 'toypiano' | 'bell' | 'tongue' | 'bubble' | 'button' | 'dulcimer'
+type Real =
+  | 'crystal' | 'celesta' | 'glock' | 'kalimba' | 'harp' | 'nylon' | 'koto' | 'oud' | 'felt' | 'rhodes' | 'bass' | 'marimba' | 'pizz' | 'bell' | 'tongue' | 'bubble' | 'button' | 'dulcimer'
   | 'glass' | 'strings' | 'fiddle' | 'violin' | 'flute' | 'ocarina' | 'whistle' | 'reed' | 'horn' | 'choir' | 'bowbass'
-  // the band that joined when the cabinet went on an adventure
+  // the band for the big scenes
   | 'piano' | 'ebass' | 'steel' | 'spic' | 'ens' | 'brass' | 'shaku' | 'shami' | 'saron' | 'clar' | 'vibes' | 'aah';
+
+/** What the two effect books still call the crystal. One sound, one recording, two names; goes the day `effects.ts` and `swarm.ts` say `crystal` themselves. */
+type OldName = 'mbox';
+export const nameOf = (id: InstId): Real => (id === 'mbox' ? 'crystal' : id);
+export type InstId = Real | OldName;
 
 export interface InstMeta {
   lo: number; hi: number;         // useful midi range
@@ -19,13 +24,14 @@ export interface InstMeta {
   div?: number;                   // bake at sampleRate / div (dark instruments)
   touch: number;                  // how much velocity opens the tone, 0..1 (runtime lowpass)
   lufs: number;                   // momentary loudness of a full-velocity note
+  top?: number;                   // dB a note is lighter when its fundamental is over 1.6 kHz; eases in from 1.1 kHz
 }
-export const INST: Record<InstId, InstMeta> = {
-  mbox: { lo: 60, hi: 103, step: 4, hold: false, a: 0, r: 0.5, touch: 0.5, lufs: -19 },
+const ALL: Record<Real, InstMeta> = {
+  crystal: { lo: 60, hi: 103, step: 4, hold: false, a: 0, r: 0.5, div: 2, touch: 0.5, lufs: -19, top: 4 },
   celesta: { lo: 55, hi: 100, step: 4, hold: false, a: 0, r: 0.5, div: 2, touch: 0.4, lufs: -19 },
   glock: { lo: 67, hi: 108, step: 5, hold: false, a: 0, r: 0.5, touch: 0.5, lufs: -21 },
   kalimba: { lo: 48, hi: 91, step: 4, hold: false, a: 0, r: 0.3, div: 2, touch: 0.5, lufs: -18 },
-  harp: { lo: 33, hi: 96, step: 4, hold: false, a: 0, r: 0.5, touch: 0.6, lufs: -18 },
+  harp: { lo: 33, hi: 96, step: 4, hold: false, div: 2, a: 0, r: 0.5, touch: 0.6, lufs: -18 },
   nylon: { lo: 40, hi: 88, step: 4, hold: false, a: 0, r: 0.18, damp: 1, touch: 0.6, lufs: -18 },
   koto: { lo: 43, hi: 91, step: 4, hold: false, a: 0, r: 0.4, div: 2, touch: 0.6, lufs: -18 },
   oud: { lo: 38, hi: 81, step: 4, hold: false, a: 0, r: 0.15, touch: 0.6, lufs: -18 },
@@ -35,7 +41,6 @@ export const INST: Record<InstId, InstMeta> = {
   bass: { lo: 28, hi: 58, step: 4, hold: false, a: 0, r: 0.12, damp: 1, div: 2, touch: 0.4, lufs: -18 },
   marimba: { lo: 40, hi: 91, step: 4, hold: false, a: 0, r: 0.3, div: 2, touch: 0.6, lufs: -18 },
   pizz: { lo: 36, hi: 88, step: 4, hold: false, a: 0, r: 0.2, touch: 0.6, lufs: -18 },
-  toypiano: { lo: 60, hi: 96, step: 4, hold: false, a: 0, r: 0.4, touch: 0.5, lufs: -20 },
   bell: { lo: 48, hi: 84, step: 6, hold: false, a: 0, r: 1.5, touch: 0.5, lufs: -19 },
   tongue: { lo: 45, hi: 84, step: 4, hold: false, a: 0, r: 0.6, div: 2, touch: 0.5, lufs: -18 },
   bubble: { lo: 60, hi: 96, step: 6, hold: false, a: 0, r: 0.1, touch: 0, lufs: -20 },
@@ -49,8 +54,8 @@ export const INST: Record<InstId, InstMeta> = {
   whistle: { lo: 67, hi: 96, step: 4, hold: true, a: 0.03, r: 0.12, touch: 0, lufs: -21 },
   reed: { lo: 43, hi: 88, step: 4, hold: true, a: 0.05, r: 0.12, div: 2, touch: 0.4, lufs: -21 },
   horn: { lo: 34, hi: 74, step: 4, hold: true, a: 0.02, r: 0.22, div: 2, touch: 0.8, lufs: -19 },
-  choir: { lo: 43, hi: 84, step: 5, hold: true, a: 0.6, r: 1.0, div: 2, touch: 0, lufs: -21 },
-  bowbass: { lo: 26, hi: 55, step: 5, hold: true, a: 0.35, r: 0.6, div: 2, touch: 0, lufs: -21 },
+  choir: { lo: 43, hi: 84, step: 5, hold: true, a: 0.6, r: 1.0, div: 4, touch: 0, lufs: -21 },
+  bowbass: { lo: 26, hi: 55, step: 5, hold: true, a: 0.35, r: 0.6, div: 4, touch: 0, lufs: -21 },
   piano: { lo: 28, hi: 100, step: 4, hold: false, a: 0, r: 0.3, damp: 1, div: 2, touch: 0.75, lufs: -18 },
   ebass: { lo: 28, hi: 56, step: 4, hold: false, a: 0, r: 0.09, damp: 1, div: 2, touch: 0.3, lufs: -18 },
   steel: { lo: 40, hi: 88, step: 4, hold: false, a: 0, r: 0.14, damp: 1, touch: 0.6, lufs: -18 },
@@ -64,6 +69,8 @@ export const INST: Record<InstId, InstMeta> = {
   vibes: { lo: 53, hi: 91, step: 4, hold: false, a: 0, r: 0.4, div: 2, touch: 0.5, lufs: -19 },
   aah: { lo: 48, hi: 84, step: 5, hold: true, a: 0.22, r: 0.5, div: 2, touch: 0, lufs: -20 },
 };
+/** All instruments. The old name can be looked up, but is not listed: nothing is counted or baked twice. */
+export const INST = Object.defineProperty(ALL, 'mbox', { get: () => ALL.crystal, enumerable: false }) as Record<InstId, InstMeta>;
 
 type Maker = (f: number, sr: number, r: Rand, midi: number) => Sound;
 const T = (base: number, ref: number, f: number, k: number): number => base * (ref / f) ** k;
@@ -97,13 +104,18 @@ function table(sr: number, secs: number, mk: () => [number, number, number][], r
 }
 const formant = (f: number, peaks: [number, number, number][]): number => { let a = 0; for (const [c, w, g] of peaks) a += g / (1 + ((f - c) / w) ** 2); return a; };
 
-const MAKE: Record<InstId, Maker> = {
-  /** Steel comb over a walnut box. The fundamental sings, the overtones only sparkle for a moment, a twin tine beats slowly against it. */
-  mbox(f, sr, r) {
-    const t = clamp(T(3.4, 523, f, 0.5), 1.1, 4.6), x = buf(Math.min(4.2, t * 1.05), sr);
-    ring(x, sr, 0.004, [[f, 1, t], [f * 1.0011, 0.32, t * 0.8, 0.4], [f * 2.003, 0.075, t * 0.3], [f * 3.01, 0.04, t * 0.18], [f * 6.267, 0.24, T(0.32, 523, f, 0.3)], [f * 10.1, 0.02, 0.08], [f * 17.55, 0.05, 0.05]], 0.5, 0.00006);
-    tick(x, sr, 0, r, 0.0022, 2600, 9000, 0.16);                                                   // the pin lets go
-    const w = buf(0.12, sr); ring(w, sr, 0.004, [[418, 0.5, 0.07], [705, 0.35, 0.05], [1180, 0.22, 0.035], [1910, 0.12, 0.022]], 0.075, 0.0002); add(x, w); return one(x, sr);
+const MAKE: Record<Real, Maker> = {
+  /**
+   * Struck crystal: a wine glass touched with a small mallet. The voice of Skyhearth, and mostly heard in quick runs, so it is short.
+   * Each ear has its own glass, 2.5 cents to its side, over one they share: two glasses alone would cancel out five times a second when a phone adds them up.
+   */
+  crystal(f, sr, r) {
+    const P: Mode[] = [[1, 1, 1.7], [2.005, 0.34, 1.1], [2.76, 0.26, 0.7], [5.4, 0.11, 0.28], [8.93, 0.04, 0.12]], seed = Math.floor(r.next() * 1e6);
+    return { sr, ch: [-2.5, 2.5].map((c, side) => {
+      const x = buf(1.75, sr), q = new Rand(seed + side * 17); for (const [d, g] of [[0, 0.78], [c, 0.22]]) ring(x, sr, 0, P.filter(([k]) => k * f < 8700).map(([k, a, t]) => [k * f * cents(d), a * g, t, Math.PI / 2] as Mode), 0.5, 0);
+      const b = white(Math.round(0.06 * sr), q); biquad(b, sr, 'bp', Math.min(7000, 3 * f), 1.4); env(b, sr, (t) => smooth01(t / 0.006) * Math.exp(-6.91 * t / 0.04)); add(x, b, 0.02 * 0.5 / peak(b)); // the felt of the mallet
+      return env(x, sr, (t) => smooth01(t / 0.003));
+    }) };
   },
   celesta(f, sr, r) {
     const t = clamp(T(2.1, 523, f, 0.55), 0.7, 3.4), x = buf(t * 1.05, sr);
@@ -172,11 +184,6 @@ const MAKE: Record<InstId, Maker> = {
     const t = clamp(T(0.75, 220, f, 0.45), 0.24, 1.2), x = buf(t * 1.1, sr);
     for (let k = 0; k < 4; k++) pluck(x, sr, k ? r.range(0.001, 0.011) : 0, { f: f * cents(r.range(-7, 7)), t60: t * r.range(0.8, 1.1), hf: 0.09, pick: r.range(0.12, 0.24), exc: 3000, bend: 10, bendT: 0.03, gain: 0.34 }, r);
     body(x, sr, [[275, 4, 0.6], [460, 5, 0.5], [900, 3, 0.25], [2200, 2, 0.12]]); ring(x, sr, 0, [[190, 0.5, 0.05], [330, 0.3, 0.035]], 0.07, 0.001); return one(x, sr);
-  },
-  toypiano(f, sr, r) {
-    const t = clamp(T(1.5, 523, f, 0.4), 0.6, 2.2), x = buf(t, sr);
-    ring(x, sr, 0.001, [[f, 0.8, t], [f * 1.003, 0.35, t * 0.8], [f * 2.02, 0.12, t * 0.4], [f * 2.78, 0.3, 0.28], [f * 5.46, 0.24, 0.14], [f * 8.7, 0.08, 0.06]], 0.5, 0.0001);
-    ring(x, sr, 0, [[340, 0.6, 0.03], [890, 0.5, 0.022], [1650, 0.3, 0.014]], 0.2, 0.0002); tick(x, sr, 0, r, 0.0015, 1500, 7000, 0.12); return one(x, sr);
   },
   /** A church bell heard from the next valley. `f` is the strike note. */
   bell(f, sr) {
@@ -317,9 +324,9 @@ const MAKE: Record<InstId, Maker> = {
 
 /** Render one pitch, levelled so that all instruments and registers speak equally loud at full velocity. */
 export function renderNote(id: InstId, midi: number, sampleRate: number): Sound {
-  const m = INST[id], sr = sampleRate / (m.div ?? 1), r = new Rand(midi * 131 + id.length * 7 + id.charCodeAt(0) * 17 + id.charCodeAt(1)); const s = MAKE[id](mtof(midi), sr, r, midi);
+  const m = INST[id], f = mtof(midi), sr = Math.max(12000, sampleRate / (m.div ?? 1)), r = new Rand(midi * 131 + id.length * 7 + id.charCodeAt(0) * 17 + id.charCodeAt(1)); const s = MAKE[nameOf(id)](f, sr, r, midi);
   if (!s.loop) s.ch = trim(s.ch, sr, -50);
   // our ears expect high notes of a real instrument to be lighter
-  level(s.ch, sr, m.lufs - Math.max(0, midi - 76) * 0.12, 0.3, 0.92); return s;
+  level(s.ch, sr, m.lufs - Math.max(0, midi - 76) * 0.12 - (m.top ?? 0) * smooth01(Math.log2(f / 1100) / Math.log2(1600 / 1100)), 0.3, 0.92); return s;
 }
 void [db, fadeEdges, gain, loudness, peak, shape, svf];

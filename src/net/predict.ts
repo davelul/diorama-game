@@ -1,19 +1,20 @@
 /** Runs the local hero ahead of the host with the Sim's own motion code, and folds corrections in so gently that nobody notices. */
 import type { LevelDef } from '@/levels/types';
-import { lunge as carry, nearMechAt, nearPlotAt, startDash, stepHeroMotion } from '@/sim/move';
+import { groundOf } from '@/sim/foes';
+import type { Ground } from '@/sim/landing';
+import { nearMechAt, nearPlotAt, pushHero, startDash, stepHeroMotion } from '@/sim/move';
+import { petStep } from '@/sim/pets';
 import { HF, TICK, type GameState, type Hero, type MoveInput } from '@/sim/types';
 import { lerpAngle } from '@/core/math';
 import { entity, type Frame } from './codec';
 import { HEROES, TABLES } from './schema';
 
-/** `lunge`: Flint's strike and Saga's dart carry the figure toward a point, so they move the hero like a dash does. */
-export interface Pending { seq: number; in: MoveInput; dash: boolean; lunge: { x: number; z: number } | null }
-/** Same rule as `doQ` in the sim; tests/net-session checks that they agree. */
-function lunge(h: Hero, to: { x: number; z: number }): void { if (h.state !== 'alive') return; const dx = to.x - h.x, dz = to.z - h.z; carry(h, Math.atan2(dx, dz), Math.hypot(dx, dz)); }
+/** `leap`: an ability that carries the figure somewhere moves it like a dash does: what sim/landing.ts reckoned, and castMove on the host will push it by. `ride`: takes the saddle, until the host says otherwise. tests/net-session checks that both sides agree. */
+export interface Pending { seq: number; in: MoveInput; dash: boolean; leap?: { dir: number; len: number; time: number; over: boolean }; ride?: boolean }
 /** Corrections larger than this are teleports (revival, level mechanisms): show them as such. */
 const SNAP = 9;
 /** Motion fields owned by the prediction; everything else on the hero stays the host's word. */
-const OWN = ['x', 'z', 'dir', 'moving', 'stillT', 'dashT', 'dashCd', 'dashDir', 'dashV'] as const;
+const OWN = ['x', 'z', 'dir', 'moving', 'stillT', 'dashT', 'dashCd', 'dashDir', 'dashV', 'over', 'dashN', 'petX', 'petZ', 'petDir'] as const;
 
 export class Predictor {
   private h: Hero | null = null; private p = { x: 0, z: 0, dir: 0 }; private ox = 0; private oz = 0; private od = 0;
@@ -21,10 +22,11 @@ export class Predictor {
   error = 0;
   /** where the hero is drawn, minus where the host's (delayed) picture has it */
   gapX = 0; gapZ = 0;
-  constructor(readonly slot: number, private readonly def: LevelDef) {}
+  private readonly ground: Ground;
+  constructor(readonly slot: number, private readonly def: LevelDef) { this.ground = groundOf(def, []); }
   get ready(): boolean { return this.h !== null; }
   /** where the hero really stands by our reckoning, without smoothing */
-  get at(): { x: number; z: number; dir: number } | null { return this.h; }
+  get at(): Readonly<Hero> | null { return this.h; }
   /** Start over from the host's truth and replay what it has not seen yet. */
   reconcile(f: Frame, pending: Pending[], towers: GameState['towers']): void {
     const rec = f.tabs[HEROES]?.recs.get(this.slot); if (!rec) return;
@@ -36,7 +38,10 @@ export class Predictor {
     }
     this.p = pending.length ? prev : { x: n.x, z: n.z, dir: n.dir }; this.h = n;
   }
-  private apply(h: Hero, e: Pending, towers: GameState['towers']): boolean { const d = e.dash && startDash(h, e.in); if (e.lunge) lunge(h, e.lunge); stepHeroMotion(h, e.in, this.def, TICK, towers); return d; }
+  private apply(h: Hero, e: Pending, towers: GameState['towers']): boolean {
+    const d = e.dash && startDash(h, e.in), l = e.leap; if (h.state === 'alive') { if (e.ride) h.petS = 5; if (l) { h.over = l.over; pushHero(h, l.dir, l.len, l.time); h.dir = l.dir; } }
+    stepHeroMotion(h, e.in, this.def, TICK, towers); petStep(h, e.in, TICK, this.ground); return d;
+  }
   /** One local tick. Returns the dash start when one began. */
   step(e: Pending, towers: GameState['towers']): { x: number; z: number; dir: number } | null {
     const h = this.h; if (!h) return null; this.p = { x: h.x, z: h.z, dir: h.dir }; const x = h.x, z = h.z; return this.apply(h, e, towers) ? { x, z, dir: h.dashDir } : null;
@@ -44,7 +49,7 @@ export class Predictor {
   /** Write the predicted motion into the displayed hero. `a` = fraction of the current local tick, `alpha` = the view's interpolation factor. */
   show(o: Hero, a: number, alpha: number, dt: number, s: GameState): void {
     const h = this.h; if (!h) return; const k = Math.exp(-dt / 0.11); this.ox *= k; this.oz *= k; this.od *= k;
-    const hostX = o.x, hostZ = o.z; for (const f of OWN) o[f] = h[f];
+    const hostX = o.x, hostZ = o.z; for (const f of OWN) (o as Record<typeof f, unknown>)[f] = h[f];
     const vx = h.x - this.p.x, vz = h.z - this.p.z, x = this.p.x + vx * a + this.ox, z = this.p.z + vz * a + this.oz;
     this.gapX = x - hostX; this.gapZ = z - hostZ;
     // the view shows lerp(px, x, alpha): keep a true velocity in the pair while landing exactly on x

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { detail } from '@/core/detail';
 import { LAYER } from '@/render/shared';
-import type { Branch, Tower, TowerId } from '@/sim/types';
+import { BRANCH_LEVEL, type Branch, type Tower, type TowerId } from '@/sim/types';
 import { Make, type Anchor, type JointDef } from './make';
 import { uberMaterial } from './paint';
 import { glassFov, glassMaterial } from './glass';
@@ -12,7 +12,7 @@ import { boing } from './toys/common'; // it lives there so that the toys never 
 
 /** 1, 2, 3, 4 = 4a, 5 = 4b */
 export type Variant = 1 | 2 | 3 | 4 | 5;
-export const variantOf = (level: number, branch: Branch): Variant => (level >= 4 ? (branch === 'b' ? 5 : 4) : (level as Variant));
+export const variantOf = (level: number, branch: Branch): Variant => (level >= BRANCH_LEVEL ? (branch === 'b' ? 5 : 4) : (level as Variant));
 export interface Frame {
   /** seconds since the last shot / pulse */ shot: number; /** seconds between shots */ period: number;
   /** 0..1 drawing breath: rises in the last moments before the next shot, only when there is something to shoot at */ ant: number;

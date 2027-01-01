@@ -55,7 +55,7 @@ export function tower(b: Batch, P: Panes, S: Signs, glow: Glow[]): void {
 const circle = (r: number): V2[] => Array.from({ length: 40 }, (_, k): V2 => [Math.cos((k / 40) * 6.28319) * r, Math.sin((k / 40) * 6.28319) * r]);
 const sq = (s: number, _r: number): V2[] => [[-s, -s], [s, -s], [s, s], [-s, s]];
 
-/** The big front dial: its own material (the Lamp breathes, reddens, flutters) and two hands that tell the diorama's time. */
+/** The big front dial: its own material (the Lamp breathes, reddens, flutters) and two hands that tell the island's time. */
 export class Dial {
   readonly group = new THREE.Group(); private face: THREE.MeshStandardMaterial; private hour: THREE.Group; private minute: THREE.Group; private hp = 1; private age = 99; private lvl = 1; private spin = 0; private warm = new THREE.Color('#ffe2b0'); private red = new THREE.Color('#ff5a38');
   constructor(tex: THREE.Texture, uv: number[], hands: { hour: THREE.Group; minute: THREE.Group }) {

@@ -1,4 +1,4 @@
-/** What the menus ask of the tables of `core`, in one place: errands with their progress, what is open, the night of the day; and the words of the arenas, read once. */
+/** What the menus ask of the tables of `core`, in one place: quests with their progress, what is open, the night of the day; and the words of the islands, read once. */
 import type { L } from '@/core/i18n';
 import { ERRANDS, ERRANDS_BY, ERRAND_GROUPS, progress, type ErrandDef } from '../content/errands';
 import { nightOpen } from '../content/nights';
@@ -14,8 +14,8 @@ export { ERRANDS, ERRAND_GROUPS, progress, type ErrandDef };
 export type GiftKind = 'weapon' | 'passive' | 'relic' | 'figure' | 'stage' | 'night' | 'trait' | 'gold';
 export const errand = (id: string): ErrandDef | null => ERRANDS_BY[id] ?? null;
 export const isDone = (p: SwarmProfile, id: string): boolean => p.done.includes(id);
-/** the errand that gives this */ export const errandFor = (kind: GiftKind, id: string): ErrandDef | null => ERRANDS.find((e) => e.gives.some((g) => g.kind === kind && g.id === id)) ?? null;
-/** Where one goes after this night was won: the next one here; after the last one the arena that has just opened, or else the nearest that still has nights left. Null when everything is won. */
+/** the quest that gives this */ export const errandFor = (kind: GiftKind, id: string): ErrandDef | null => ERRANDS.find((e) => e.gives.some((g) => g.kind === kind && g.id === id)) ?? null;
+/** Where one goes after this night was won: the next one here; after the last one the island that has just opened, or else the nearest that still has nights left. Null when everything is won. */
 export function nextNight(p: SwarmProfile, r: Pick<NightReport, 'stage' | 'night' | 'unlocked'>): { stage: StageId; night: number } | null {
   if (r.night < nightOpen(p, r.stage)) return { stage: r.stage, night: r.night + 1 }; const left = (id: StageId): boolean => hasStage(id) && openStages(p).includes(id) && (p.nights[id] ?? 0) < 10, i = STAGE_IDS.indexOf(r.stage), fresh = r.unlocked.filter((u) => u.kind === 'stage').map((u) => u.id as StageId);
   const to = [...fresh, ...STAGE_IDS.slice(i + 1), ...STAGE_IDS.slice(0, i)].find(left); return to ? { stage: to, night: nightOpen(p, to) } : null;

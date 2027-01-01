@@ -132,7 +132,7 @@ export function entity(l: Layout, id: number, r: Rec): Record<string, unknown> {
 }
 
 const SKIP = new Set(['px', 'py', 'pz', 'pdir']);
-/** Paths at which `b` differs from `a` by more than the wire precision. Used by tests and by the dev-time self-check of the host. */
+/** Paths at which `b` differs (a field left out counts as its default) from `a` by more than the wire precision. Used by tests and by the dev-time self-check of the host. */
 export function diffState(a: GameState, b: GameState, slowToo = true): string[] {
   const out: string[] = [], A = a as unknown as Record<string, unknown>, B = b as unknown as Record<string, unknown>;
   for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) {
@@ -143,7 +143,7 @@ export function diffState(a: GameState, b: GameState, slowToo = true): string[] 
       const p = y[i] as Record<string, unknown>;
       for (const f of new Set([...Object.keys(o), ...Object.keys(p)])) {
         if (SKIP.has(f)) continue;
-        const F = l.fields[l.ix[f]], u = o[f], v = p[f], at = `${k}[${i}].${f}`;
+        const F = l.fields[l.ix[f]], u = o[f] ?? (F && value(F, F.def)), v = p[f] ?? (F && value(F, F.def)), at = `${k}[${i}].${f}`;
         if (F && typeof u === 'number' && typeof v === 'number' && Number.isFinite(u)) {
           if (F.slow && !slowToo) continue;
           let d = Math.abs(u - v), tol = F.t === 'a' ? Math.PI / ANG + 1e-6 : 0.5 / (F.t === 't' ? 60 : F.m) + 1e-6 + Math.abs(u) * 1e-7;

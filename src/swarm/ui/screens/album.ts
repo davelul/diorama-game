@@ -1,6 +1,5 @@
-/** The Album: everything there is, glued in as it is found. What is missing leaves a shadow and says how to come by it. */
-import { ENEMIES } from '@/content';
-import { ENEMY_IDS } from '@/sim/types';
+/** The Chronicle: everything there is, written down as it is found. What is missing leaves a shadow and says how to come by it. */
+import { ENEMIES, enemiesBuilt } from '@/content';
 import { el, h, t } from '@/ui/dom';
 import { icon } from '@/ui/icons';
 import { pestPic } from '@/ui/pictures';
@@ -19,6 +18,11 @@ import { N } from '../strings';
 import { count } from './errands';
 
 type Tab = 'weapons' | 'passives' | 'relics' | 'pests' | 'places'; const TABS: Tab[] = ['weapons', 'passives', 'relics', 'pests', 'places'];
+/** how much of it has been found, for the sign in the Camp */
+export function found(ui: UI): { n: number; m: number } {
+  const p = ui.store.data.swarm, pests = enemiesBuilt().filter((id) => PESTS[id]);
+  return { n: openWeapons(p).length + openPassives(p).length + Object.keys(RELICS).filter((id) => (p.seenRelics as string[]).includes(id)).length + pests.filter((id) => (p.kills[id] ?? 0) > 0).length + openStages(p).length, m: WEAPON_IDS.length + PASSIVE_IDS.length + Object.keys(RELICS).length + pests.length + STAGE_IDS.length };
+}
 interface Item { id: string; name: string; icon: string; have: boolean; sheet(): (HTMLElement | null)[]; mark?: string }
 export class AlbumScreen extends Screen {
   private tab: Tab = 'weapons'; private sel: Partial<Record<Tab, string>> = {}; private cache = new Map<Tab, Item[]>();
@@ -29,7 +33,7 @@ export class AlbumScreen extends Screen {
     if (tab === 'weapons') { const open = openWeapons(p); r = WEAPON_IDS.map((id) => { const d = WEAPONS[id], have = !!d.hero || open.includes(id), seen = p.evolved.includes(id); return { id, name: t(d.name), icon: weaponIcon(id, seen), have, mark: seen ? icon('starSolid', 'sm') : '', sheet: () => [d.hero ? h('small.latin', null, t(A.belongs, { name: t(heroName(d.hero)) })) : null, para(t(d.desc)), have ? evo(id, seen) : lock('weapon', id)] }; }); }
     if (tab === 'passives') { const open = openPassives(p); r = PASSIVE_IDS.map((id: PassiveId) => { const d = PASSIVES[id], have = open.includes(id); return { id, name: t(d.name), icon: passiveIcon(id), have, sheet: () => [para(t(d.desc)), have ? h('ul.nd-pals', null, h('li.t', null, t(A.changes)), evolutionOf(id).map((w) => { const seen = p.evolved.includes(w); return h('li', { class: seen ? '' : 'dark' }, h('span', { html: weaponIcon(w, false, 'sm') }), el(icon('next', 'sm')), h('span', { html: weaponIcon(w, true, 'sm') }), h('b', null, seen ? t(weaponName(w, true)) : t(weaponName(w)))); })) : lock('passive', id)] }; }); }
     if (tab === 'relics') { const open = openRelics(p); r = Object.values(RELICS).map((d) => { const seen = (p.seenRelics as string[]).includes(d.id), can = seen || open.includes(d.id); return { id: d.id, name: seen ? t(d.name) : '…', icon: relicIcon(d.id), have: seen, mark: seen ? rarityMark(d.rarity) : '', sheet: () => (seen ? [h('small.latin.nd-rare', { class: 'r' + d.rarity }, el(rarityMark(d.rarity)), t(N.cards.rarity[d.rarity])), para(t(d.desc)), h('p.nd-note', null, h('em', null, t(d.note)))] : [can ? para(t(A.unknown)) : lock('relic', d.id)]) }; }); }
-    if (tab === 'pests') r = ENEMY_IDS.filter((id) => (PESTS as Record<string, unknown>)[id]).map((id: EnemyId) => { const n = p.kills[id] ?? 0, d = ENEMIES[id]; return { id, name: n ? t(d.name) : '…', icon: pestPic(id), have: n > 0, sheet: () => (n ? [h('small.latin', null, t(A.felled, { n: big(n) })), para(t(PESTS[id].habit)), h('p.nd-note', null, h('em', null, d.latin))] : [para(t(A.neverMet))]) }; });
+    if (tab === 'pests') r = enemiesBuilt().filter((id) => PESTS[id]).map((id: EnemyId) => { const n = p.kills[id] ?? 0, d = ENEMIES[id]; return { id, name: n ? t(d.name) : '…', icon: pestPic(id), have: n > 0, sheet: () => (n ? [h('small.latin', null, t(A.felled, { n: big(n) })), h('p', null, h('b', null, t(A.habit) + ': '), t(PESTS[id].habit))] : [para(t(A.neverMet))]) }; });
     if (tab === 'places') { const open = openStages(p); r = STAGE_IDS.map((id: StageId) => { const d = stageDef(id), have = open.includes(id) && !!d, b = p.best[id], sec = p.secrets.includes(id); return { id, name: d ? t(d.name) : '…', icon: `<span class="nd-stamp">${placeArt(id)}</span>`, have, mark: sec ? icon('starSolid', 'sm') : '', sheet: () => (d ? [h('small.latin', null, t(d.place)), para(t(d.blurb)), have ? h('p', null, h('b', null, t(N.desk.trick) + ': ' + t(d.trick.name) + '. '), t(d.trick.desc)) : lock('stage', id), have ? h('p.nd-how', { class: sec ? 'good' : '' }, el(shrineIcon('secret', 'sm')), h('span', null, t(sec ? A.secretFound : A.secretNot))) : null, b ? h('p.nd-bestl', null, t(N.desk.best, { t: mmss(b.time), n: b.level })) : null] : [para(t(N.desk.building))]) }; }); }
     this.cache.set(tab, r); return r;
   }

@@ -822,7 +822,7 @@ Ids, goals and gifts unchanged unless it says so. Groups: `first` The first even
 | beetle | Nobody Sent Them Home | Ingen sendte dem hjem | Fell 40 000 Goblins. | Fell 40 000 gobliner. |
 | ant | Census | Folketelling | Fell 25 000 Spear Goblins. Counting them was the hard part. | Fell 25 000 spydgobliner. Tellingen var det vanskelige. |
 | silverfish | Something Moved | Noe rørte seg | Fell 15 000 Darklings. | Fell 15 000 mørklinger. |
-| moth | Never Good at Landing | Dårlig til å lande | Fell 6000 Winged Slimes. | Fell 6000 vingeslim. |
+| moth | Never Good at Landing | Dårlig til å lande | Fell 6000 Ember Imps. | Fell 6000 flammeunger. |
 | dustbunny | Mind Your Boots | Pass støvlene | Fell 6000 Slimes. The small ones they turn into do not count. | Fell 6000 slimklumper. De små de blir til, teller ikke. |
 | spiderling | Small Print | Liten skrift | Fell 8000 Spiderlings. | Fell 8000 edderkoppunger. |
 | larva | Scraping the Barrel | Bunnen av tønna | Fell 5000 Barrel Goblins. | Fell 5000 tønnegobliner. |

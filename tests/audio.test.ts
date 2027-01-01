@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { audio, AudioEngine, nightAt } from '@/audio';
-import { airOf } from '@/audio/ambience';
+import { airOf, Ambience } from '@/audio/ambience';
 import { Arranger, parseForm, parseSection, type Situation } from '@/audio/arranger';
 import { fft, loudness, mtof, peak } from '@/audio/dsp/core';
-import { BED_IDS, SHOT_IDS } from '@/audio/dsp/ambience';
-import { INST, renderNote, type InstId } from '@/audio/dsp/instruments';
+import { BED_IDS, SHOT_IDS, shotVariants } from '@/audio/dsp/ambience';
+import { INST, nameOf, renderNote, type InstId } from '@/audio/dsp/instruments';
 import { PERC, renderPerc, type PercId } from '@/audio/dsp/perc';
 import { renderKey } from '@/audio/dsp/render';
 import { renderSfx, SFX } from '@/audio/dsp/sfx';
@@ -18,7 +18,7 @@ import { planFor } from '@/audio/plan';
 import { AFTER, BOSSES, bossScore, DAWN, DEFEAT, NIGHTS, SCORES, scoreById, scoreFor, VICTORY, type BossId } from '@/audio/scores';
 import { AIR_STYLES, GROUND_STYLES } from '@/kit/gates/plan';
 import { CHARMS } from '@/content/charms';
-import { ENEMY_IDS, type HeroId, type SimEvent } from '@/sim/types';
+import { EF, type HeroId, type SimEvent } from '@/sim/types';
 import { pcOf, scaleSet } from '@/audio/theory';
 import { clicks } from '../tools/audio/clicks';
 import { LEVEL_ORDER, loadDef } from '@/levels';
@@ -29,12 +29,21 @@ const SR = 24000; const all = Object.values(SCORES), nights = Object.values(NIGH
 function pitch(x: Float32Array, sr: number, f: number): number { const N = 1 << 16, re = new Float64Array(N), im = new Float64Array(N); const n = Math.min(N, x.length); for (let i = 0; i < n; i++) re[i] = x[i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)); fft(re, im); const P = (k: number): number => Math.log(re[k] ** 2 + im[k] ** 2 + 1e-20); let b = 0, v = -1e9; for (let k = Math.floor((f * 0.95 * N) / sr); k <= Math.ceil((f * 1.05 * N) / sr); k++) if (P(k) > v) { v = P(k); b = k; } const a = P(b - 1), c = P(b + 1); return ((b + (0.5 * (a - c)) / (a - 2 * v + c)) * sr) / N; }
 
 describe('scores', () => {
-  it('has a score for every diorama and the menu', () => { expect(all.map((s) => s.id).sort()).toEqual(['aquarium', 'aurora', 'clouds', 'cove', 'forge', 'garden', 'menu', 'mill', 'oasis', 'raincity', 'stave', 'temple', 'workshop']); expect(scoreFor('testbed').id).toBe('cove'); expect(nights.map((s) => s.id).sort()).toEqual(['night-attic', 'night-cinders', 'night-dunes', 'night-fells', 'night-meadow', 'night-pines']); expect(scoreFor('night-fells')).toBe(NIGHTS.fells); });
+  it('has a score for every island and the menu', () => { expect(all.map((s) => s.id).sort()).toEqual(['aquarium', 'aurora', 'clouds', 'cove', 'forge', 'garden', 'menu', 'mill', 'oasis', 'raincity', 'stave', 'temple', 'workshop']); expect(scoreFor('testbed').id).toBe('cove'); expect(nights.map((s) => s.id).sort()).toEqual(['night-attic', 'night-cinders', 'night-dunes', 'night-fells', 'night-meadow', 'night-pines']); expect(scoreFor('night-fells')).toBe(NIGHTS.fells); });
   it.each(every.map((s) => [s.id, s] as const))('%s: every bar adds up and every form can be played', (_id, s) => {
     for (const [k, sec] of Object.entries(s.sections)) expect(() => parseSection(sec, s, k)).not.toThrow(); expect(s.accents).toHaveLength(s.bar);
     for (const f of Object.values(s.form)) for (const st of parseForm(f)) { expect(s.sections[st.sec], st.sec).toBeDefined(); for (const v of st.voices) { expect(s.leads[v.lead], v.lead).toBeDefined(); if (v.line) expect(s.sections[st.sec].lines?.[v.line], `${st.sec}=${v.line}`).toBeDefined(); } }
     const scale = scaleSet(pcOf(s.key), s.scale); for (const p of s.safe.split(' ')) expect(scale.has(pcOf(p)), `safe ${p}`).toBe(true);
   });
+  it.each(every.map((s) => [s.id, s] as const))('%s: names nothing nobody plays, and plays nothing nobody has made', (_id, s) => {
+    const used = new Set(Object.values(s.form).flatMap((f) => parseForm(f).flatMap((st) => st.voices.map((v) => v.lead)))); expect(Object.keys(s.leads).filter((k) => !used.has(k))).toEqual([]); const ids = s.parts.map((q) => q.id); expect(ids.filter((k, i) => ids.indexOf(k) !== i), 'two layers of one name would share one fader').toEqual([]);
+    const insts = [...Object.values(s.leads).flatMap((l) => [l, ...(l.with ? [l.with] : [])]), ...s.parts, ...(s.sig ? [s.sig] : [])].flatMap((q) => ('inst' in q && q.inst ? [q.inst] : [])); for (const i of insts) expect(Object.keys(INST)).toContain(i);
+  });
+  it('a musical box is no longer among the instruments; who still asks for it hears crystal', () => {
+    expect(Object.keys(INST)).not.toContain('mbox'); expect(Object.keys(INST)).not.toContain('toypiano'); expect(nameOf('mbox' as InstId)).toBe('crystal'); expect(INST['mbox' as InstId]).toBe(INST.crystal);
+    for (const s of every) { const p = planFor(s), k = [...p.first, ...p.calm, ...p.rest]; expect(k.filter((x) => /mbox|toypiano|:tick:|:tock:|cabinet/.test(x)), s.id).toEqual([]); }
+  });
+  it('before every dawn the Hearth is remembered, at half the pace', () => { for (const s of nights) { expect(s.form.boss, s.id).toMatch(/\bZ:/); const z = parseSection(s.sections.Z, s, 'Z'), long = z.mel!.flat().filter((n) => n.dur >= s.bar * 0.5); expect(long.length, s.id).toBeGreaterThan(3); } });
   it('stings add up', () => { expect(() => parseSection(VICTORY, { bar: 6, key: 'd', scale: 'major' })).not.toThrow(); expect(() => parseSection(DAWN, { bar: 8, key: 'd', scale: 'major' })).not.toThrow(); for (const q of [DEFEAT, AFTER]) expect(() => parseSection(q, { bar: 6, key: 'd', scale: 'harmonic' })).not.toThrow(); });
   it.each(every.map((s) => [s.id, s] as const))('%s: strong notes of the tune sit in the harmony', (_id, s) => {
     let good = 0, n = 0; for (const [k, sec] of Object.entries(s.sections)) { const p = parseSection(sec, s, k); p.mel?.forEach((bar, i) => { for (const m of bar) { if (s.accents[Math.floor(m.t)] < 0.8 || m.dur < 2) continue; let c = p.ch[i][0]; for (const q of p.ch[i]) if (q.t <= m.t + 0.01) c = q; n++; if (c.pcs.includes(((m.midi % 12) + 12) % 12)) good++; } }); } expect(good / Math.max(1, n)).toBeGreaterThan(0.7);
@@ -43,13 +52,16 @@ describe('scores', () => {
 
 describe('bosses', () => {
   const kinds = Object.keys(BOSSES) as BossId[];
-  it('each has a tune, and it can break into every diorama in that diorama\'s key', () => {
-    expect(kinds.sort()).toEqual(ENEMY_IDS.filter((t) => t in BOSSES).sort()); for (const k of kinds) for (const host of every) {
+  it('each has a tune, and it can break into every island in that island\'s key', () => {
+    expect([...kinds].sort()).toEqual(['centipede', 'dragon', 'hawkmoth', 'mouse', 'spider']); for (const k of kinds) for (const host of every) {
       if (host.id === 'menu') continue; const s = scoreById(`${k}@${host.id}`); expect(pcOf(s.key), s.id).toBe(pcOf(host.key)); const total = (g: number): number => { const a = new Arranger(s, 2); let t = 0; for (let i = 0; i < 48; i++) { const b = a.next(S('wave', g)), n = b.notes.length + b.hits.length; t += n; expect(n, `${s.id} bar ${i}`).toBeGreaterThan(0); for (const q of b.notes) { expect(q.midi, `${s.id} ${q.bus} ${q.inst}`).toBeGreaterThanOrEqual(INST[q.inst].lo - 5); expect(q.midi, `${s.id} ${q.bus} ${q.inst}`).toBeLessThanOrEqual(INST[q.inst].hi + 7); } } return t; };
       expect(total(1), `${s.id} grows`).toBeGreaterThan(total(0.35));
     }
-  }, 60000); // forty-eight scores of forty-eight bars: slow on a busy machine, not wrong
-  it('four different tunes', () => { const tune = (k: BossId): string => { const p = parseSection(BOSSES[k].sections.A, BOSSES[k], 'A'); return p.mel!.flat().slice(0, 9).map((n) => n.midi).join(); }; expect(new Set(kinds.map(tune)).size).toBe(kinds.length); });
+  }, 90000); // some eighty scores of forty-eight bars: slow on a busy machine, not wrong
+  it('five different tunes', () => { const tune = (k: BossId): string => { const p = parseSection(BOSSES[k].sections.A, BOSSES[k], 'A'); return p.mel!.flat().slice(0, 9).map((n) => n.midi).join(); }; expect(new Set(kinds.map(tune)).size).toBe(kinds.length); });
+  it('the dragon only tries its tune before it is awake', () => {
+    const s = scoreById('dragon@cove'), horn = (g: number): number => { const a = new Arranger(s, 3); let n = 0; for (let i = 0; i < 40; i++) n += a.next(S('wave', g)).notes.filter((q) => q.inst === 'horn').length; return n; }; const asleep = horn(0.4), awake = horn(0.9); expect(asleep).toBeGreaterThan(4); expect(awake).toBeGreaterThan(asleep * 1.3);
+  });
 });
 
 describe('arranger', () => {
@@ -72,7 +84,12 @@ describe('arranger', () => {
     }
   });
   it('gets busier with the fight', () => { for (const s of every) { if (s.id === 'menu') continue; const count = (i: number): number => { const a = new Arranger(s, 1); let n = 0; for (let k = 0; k < 32; k++) { const b = a.next(S('wave', i)); n += b.notes.length + b.hits.length; } return n; }; expect(count(1), s.id).toBeGreaterThan(count(0.15) * 1.25); } });
-  it('plans what it will play', () => { const p = planFor(SCORES.mill); expect(p.first.length).toBeGreaterThan(4); expect(p.first.length).toBeLessThan(48); expect(new Set([...p.first, ...p.calm, ...p.rest]).size).toBe(p.first.length + p.calm.length + p.rest.length); });
+  it('wings in the air put a layer on top, and only then', () => {
+    const play = (s: (typeof every)[number], air: number, mode: Situation['mode'] = 'wave'): Set<string> => { const a = new Arranger(s, 7), got = new Set<string>(); for (let i = 0; i < 24; i++) { const b = a.next({ ...S(mode, 0.5), air }); for (const n of b.notes) if (n.bus === 'wings') { got.add(`n:${n.inst}:${n.midi}`); expect(n.midi, s.id).toBeGreaterThanOrEqual(72); } } return got; };
+    for (const s of all) { const on = play(s, 1); if (s.id === 'menu') { expect(on.size).toBe(0); continue; } expect(play(s, 0).size, `${s.id} without`).toBe(0); expect(on.size, `${s.id} with`).toBeGreaterThan(3); expect(play(s, 0.5, 'draft').size).toBe(0); expect(play(s, 0.45, 'build').size, `${s.id} a rumour`).toBeGreaterThan(3); }
+  });
+  it('the temple\'s call has a tongue drum under it', () => { const s = SCORES.temple; expect(s.sig).toMatchObject({ with: { inst: 'tongue', oct: -12 } }); });
+  it('plans what it will play', () => { const p = planFor(SCORES.mill); expect(p.first.length).toBeGreaterThan(4); expect(p.first.length).toBeLessThan(48); expect(new Set([...p.first, ...p.calm, ...p.rest]).size).toBe(p.first.length + p.calm.length + p.rest.length); expect([...p.first, ...p.calm, ...p.rest].filter((k) => k.startsWith('n:flute:')).length, 'what flyers bring is baked too').toBeGreaterThan(2); });
 });
 
 describe('sounds', () => {
@@ -85,8 +102,22 @@ describe('sounds', () => {
     const check = (name: string, s: { sr: number; ch: Float32Array[] }, lufs: number, win: number): void => { for (const c of s.ch) { let dc = 0, bad = 0; for (const v of c) { dc += v; if (!Number.isFinite(v)) bad++; } expect(bad, name).toBe(0); expect(peak(c), name).toBeLessThan(0.97); expect(Math.abs(dc / c.length), name).toBeLessThan(0.02); } expect(Math.abs(loudness(s.ch, s.sr, win) - lufs), name).toBeLessThan(3.5); };
     for (const [id, s] of Object.entries(SFX)) check(id, renderSfx(id, 0, SR), s.lufs, s.loop ? 0.8 : s.win ?? 0.2); for (const id of Object.keys(PERC) as PercId[]) expect(peak(renderPerc(id, 0, SR).ch[0]), id).toBeLessThan(0.97);
   }, 120000);
-  it('rooms keep their energy and beds close their loop', () => { for (const k of ['i:cabinet', 'i:hall', 'i:outdoors']) { const s = renderKey(k, SR); let e = 0; for (const c of s.ch) for (const v of c) e += v * v; expect(e / 2).toBeCloseTo(1, 1); } const b = renderKey('b:crickets', SR); expect(b.loop).toBeDefined(); }, 60000);
-  it('every diorama breathes', () => { for (const s of every) { const a = airOf(s.id); expect(a.beds.length).toBeGreaterThan(0); for (const b of a.beds) expect(BED_IDS).toContain(b.id); for (const x of a.shots) expect(SHOT_IDS).toContain(x.id); } });
+  it('the same amount of room is as loud in every room, and beds close their loop', () => {
+    // what comes back of pink noise between 100 Hz and 5 kHz, which is where the music is
+    const back = ['i:sky', 'i:hall', 'i:outdoors'].map((k) => { const s = renderKey(k, SR), N = 1 << 16; let e = 0, w = 0; for (const c of s.ch) { const re = new Float64Array(N), im = new Float64Array(N); re.set(c.subarray(0, N)); fft(re, im); for (let i = Math.ceil(100 * N / SR); i < 5000 * N / SR; i++) { e += (re[i] ** 2 + im[i] ** 2) / i; w += 1 / i; } } return 10 * Math.log10(e / w); });
+    expect(Math.max(...back) - Math.min(...back), back.map((v) => v.toFixed(1)).join()).toBeLessThan(1.2); const b = renderKey('b:crickets', SR); expect(b.loop).toBeDefined();
+  }, 60000);
+  it('crystal: level in the middle, nothing that whistles, gone within a second and a half, and it does not vanish on one loudspeaker', () => {
+    const lufs: number[] = []; for (const m of [74, 77, 81, 96]) {
+      const s = renderNote('crystal', m, 48000), [a, b] = s.ch; expect(a.length / s.sr).toBeLessThan(1.5); if (m < 90) lufs.push(loudness(s.ch, s.sr, 0.3)); const N = 1 << 15, re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < Math.min(N, a.length); i++) re[i] = a[i]; fft(re, im); let hi = 0, sum = 0; for (let k = 1; k < N / 2; k++) { const p = re[k] ** 2 + im[k] ** 2; sum += p; if (k * s.sr / N > 9000) hi += p; } expect(10 * Math.log10(hi / sum + 1e-12), `${m} over 9 kHz`).toBeLessThan(-36);
+      for (let t = 0.02; t < 0.6; t += 0.02) { const i = Math.round(t * s.sr); let mono = 0, both = 0; for (let j = i; j < i + 600; j++) { mono += (a[j] + b[j]) ** 2 / 4; both += (a[j] ** 2 + b[j] ** 2) / 2; } expect(mono / both, `${m} at ${t.toFixed(2)} s`).toBeGreaterThan(0.6); }
+    } expect(Math.max(...lufs) - Math.min(...lufs)).toBeLessThan(1.5);
+  });
+  it('a scene fits into the memory the old one had, and one megabyte more', () => {
+    for (const [id, was] of [['menu', 46.9], ['forge', 49.8], ['night-attic', 37.9]] as const) { const s = every.find((q) => q.id === id)!, p = planFor(s), a = airOf(s.id), keys = new Set([...p.first, ...p.calm, ...p.rest, `i:${s.room}`, ...a.beds.map((b) => `b:${b.id}`), ...a.shots.flatMap((q) => Array.from({ length: shotVariants(q.id) }, (_, v) => `a:${q.id}:${v}`))]); let bytes = 0; for (const k of keys) for (const c of renderKey(k, 48000).ch) bytes += c.length * 4; expect(bytes / 1e6, id).toBeLessThan(was + 1); }
+  }, 120000);
+  it('there is no room with a floor and a clock in it any more', () => { for (const k of ['room', 'floorboard', 'clock_strike', 'scratch']) expect([...BED_IDS, ...SHOT_IDS]).not.toContain(k); for (const k of ['falls']) expect(BED_IDS).toContain(k); for (const k of ['crystal_hum', 'drake_far']) expect(shotVariants(k)).toBeGreaterThan(1); });
+  it('every island breathes', () => { for (const s of every) { const a = airOf(s.id); expect(a.beds.length).toBeGreaterThan(0); for (const b of a.beds) expect(BED_IDS).toContain(b.id); for (const x of a.shots) expect(SHOT_IDS).toContain(x.id); } });
 });
 
 /* A sound that begins or ends in the middle of its wave is a click, and a hundred of them an hour is a broken loudspeaker. tools/audio-clicks.mjs asks the same of whole mixes. */
@@ -123,16 +154,16 @@ describe('events', () => {
   const state = (over: object = {}): GameState => ({ towers: [{ id: 1, plot: 0, x: 1, z: 1, type: 'watch', level: 2, branch: '', jam: '', beams: [] }], enemies: [], heroes: [{ id: 0, hero: 'linnea', x: 0, z: 0, charms: [] as string[] }], soldiers: [], zones: [], plots: [{ poured: 1, cost: 4 }], gates: [], mechs: [], speed: 1, lampHp: 50, lampMaxHp: 100, wave: 2, waves: 12, phase: 'wave', stats: {}, ...over }) as unknown as GameState;
   const sfx = (heard: string[]): string[] => heard.filter((k) => k.startsWith('s:')).map((k) => k.split(':')[1]);
   it('every new thing that can happen has a voice', () => {
-    const E: [SimEvent, string][] = [[{ e: 'steal', id: 5, x: 0, z: 0, value: 9 }, 'thief_grab'], [{ e: 'escaped', id: 5, x: 0, z: 0, value: 9 }, 'thief_gone'], [{ e: 'free', tower: 1, by: 0 }, 'unjam'], [{ e: 'lampup', level: 3, by: 0 }, 'lamp_up'], [{ e: 'flare', x: 0, z: 0, r: 9 }, 'lamp_flare'], [{ e: 'ember', x: 0, z: 0 }, 'lamp_ember'], [{ e: 'pickup', kind: 'oil', x: 0, z: 0, value: 1, by: 0 }, 'oil_drop'], [{ e: 'pour', plot: -1, by: 0 }, 'coin_slot'], [{ e: 'boss', id: 7, type: 'mouse' }, 'boss_mouse'], [{ e: 'entrance', id: 7, type: 'mouse', gate: 0, x: 0, z: 0, dir: 0, dur: 4 }, 'boss_stir'], [{ e: 'r', by: 0, hero: 'naal', x: 0, z: 0, dir: 0 }, 'cutin'], ...(['glue', 'web', 'sting', 'dust', 'knock'] as const).map((kind) => [{ e: 'jam', tower: 1, dur: 4, kind }, `jam_${kind}`] as [SimEvent, string])];
+    const E: [SimEvent, string][] = [[{ e: 'steal', id: 5, x: 0, z: 0, value: 9 }, 'thief_grab'], [{ e: 'escaped', id: 5, x: 0, z: 0, value: 9 }, 'thief_gone'], [{ e: 'free', tower: 1, by: 0 }, 'unjam'], [{ e: 'lampup', level: 3, by: 0 }, 'lamp_up'], [{ e: 'flare', x: 0, z: 0, r: 9 }, 'lamp_flare'], [{ e: 'ember', x: 0, z: 0 }, 'lamp_ember'], [{ e: 'pickup', kind: 'oil', x: 0, z: 0, value: 1, by: 0 }, 'oil_drop'], [{ e: 'pour', plot: -1, by: 0 }, 'coin_slot'], [{ e: 'boss', id: 7, type: 'mouse' }, 'boss_mouse'], [{ e: 'entrance', id: 7, type: 'mouse', gate: 0, x: 0, z: 0, dir: 0, dur: 4 }, 'boss_stir'], [{ e: 'cast', by: 0, hero: 'naal', slot: 'r', rank: 2, form: 0, x: 0, z: 0, tx: 0, tz: 0, dir: 0, again: false }, 'cutin'], ...(['glue', 'web', 'sting', 'dust', 'knock'] as const).map((kind) => [{ e: 'jam', tower: 1, dur: 4, kind }, `jam_${kind}`] as [SimEvent, string])];
     for (const [e, want] of E) { const d = desk(); d.fx.onEvents([e], state(), [0]); expect(sfx(d.heard), e.e).toContain(want); }
   });
   it('a thief that is felled with the loot rains coins; one without does not', () => { const d = desk(), die = (id: number): SimEvent => ({ e: 'die', id, type: 'ant', x: 0, z: 0, scale: 1 }) as SimEvent; d.fx.onEvents([die(3)], state(), [0]); expect(sfx(d.heard)).not.toContain('coin_rain'); d.fx.onEvents([{ e: 'steal', id: 4, x: 0, z: 0, value: 9 }, die(4)], state(), [0]); expect(sfx(d.heard)).toContain('coin_rain'); });
-  it('gates open in their own material and in time', async () => { const d = desk(); d.fx.prepare('aurora'); await new Promise((r) => setTimeout(r, 300)); d.fx.onEvents([{ e: 'gate', gate: 0, type: 'beetle', n: 5, dur: 2 }], state({ gates: [{ boss: false }] }), [0]); expect(sfx(d.heard)).toContain('gate_ice'); for (const s of [...GROUND_STYLES, ...AIR_STYLES]) expect(SFX[GATE[s][0]], s).toBeDefined(); });
-  it('every evolution of an ability adds something to it', () => { for (const [id, c] of Object.entries(CHARMS)) if (c.evo) { expect(EVO[id], id).toBeDefined(); for (const [k] of EVO[id]) expect(SFX[k], k).toBeDefined(); const d = desk(); d.fx.onEvents([{ e: c.evo, by: 0, hero: c.heroes![0] as HeroId, x: 0, z: 0, dir: 0 }], state({ heroes: [{ id: 0, charms: [id] }] }), [0]); expect(sfx(d.heard), id).toContain(EVO[id][0][0]); } });
+  it('gates open in their own material and in time', async () => { const d = desk(); d.fx.prepare('aurora'); for (let i = 0; i < 40 && !sfx(d.heard).includes('gate_ice'); i++) /* the island is being fetched, and the machine may be busy */ { await new Promise((r) => setTimeout(r, 100)); d.clock.currentTime += 5; d.fx.onEvents([{ e: 'gate', gate: 0, type: 'beetle', n: 5, dur: 2 }], state({ gates: [{ boss: false }] }), [0]); } expect(sfx(d.heard)).toContain('gate_ice'); for (const s of [...GROUND_STYLES, ...AIR_STYLES]) expect(SFX[GATE[s][0]], s).toBeDefined(); });
+  it('every evolution of an ability adds something to it', () => { for (const [id, c] of Object.entries(CHARMS)) if (c.evo) { expect(EVO[id], id).toBeDefined(); for (const [k] of EVO[id]) expect(SFX[k], k).toBeDefined(); const d = desk(); d.fx.onEvents([{ e: 'cast', by: 0, hero: c.heroes![0] as HeroId, slot: c.evo === 'r' ? 'r' : 'a', rank: 2, form: 0, x: 0, z: 0, tx: 0, tz: 0, dir: 0, again: false }], state({ heroes: [{ id: 0, charms: [id] }] }), [0]); expect(sfx(d.heard), id).toContain(EVO[id][0][0]); } });
   it('nobody hurts a hero, so nothing sounds like it', () => { for (const k of ['hero_hit', 'hero_down', 'revive']) expect(SFX[k]).toBeUndefined(); });
   it('a boss takes over the music with its first step and gives it back', async () => {
     const d = desk(); d.music.setScene('cove'); await new Promise((r) => setTimeout(r, 10)); const go = (secs: number, mode: Situation['mode'], gone: number): string[] => { d.heard.length = 0; for (let i = 0; i < secs * 20; i++) { d.clock.currentTime += 0.05; d.music.update(S(mode, 0.5), gone); } return d.heard; };
-    expect(go(6, 'wave', -1).some((k) => k.startsWith('n:'))).toBe(true); d.music.entrance('spider', 4); await new Promise((r) => setTimeout(r, 10)); const hush = new Set(go(2.6, 'boss', 0).filter((k) => k.startsWith('n:'))); for (const k of hush) expect(['n:bowbass', 'n:strings', 'n:horn'], 'only the breath').toContain(k); expect(go(9, 'boss', 0.4).some((k) => k === 'n:pizz' || k === 'n:shami')).toBe(true); expect(go(8, 'wave', -1).length).toBeGreaterThan(10); d.music.victory(); expect(go(4, 'wave', -1)).toContain('n:ens'); d.music.setScene('mill'); expect(d.heard.length).toBeGreaterThan(0); expect(go(3, 'build', -1).filter((k) => k === 'n:mbox')).toEqual([]);
+    expect(go(6, 'wave', -1).some((k) => k.startsWith('n:'))).toBe(true); d.music.entrance('spider', 4); await new Promise((r) => setTimeout(r, 10)); const hush = new Set(go(2.6, 'boss', 0).filter((k) => k.startsWith('n:'))); for (const k of hush) expect(['n:bowbass', 'n:strings', 'n:horn'], 'only the breath').toContain(k); expect(go(9, 'boss', 0.4).some((k) => k === 'n:pizz' || k === 'n:shami')).toBe(true); expect(go(8, 'wave', -1).length).toBeGreaterThan(10); d.music.victory(); expect(go(4, 'wave', -1)).toContain('n:ens'); d.music.setScene('mill'); expect(d.heard.length).toBeGreaterThan(0); expect(go(3, 'build', -1).filter((k) => k === 'n:crystal')).toEqual([]);
   });
 });
 
@@ -165,6 +196,25 @@ describe('engine', () => {
   it('does nothing, quietly, without a sound card', async () => {
     const e = new AudioEngine(); e.setVolumes({ master: 0.5 }); e.setScene('cove'); e.setListener(1, 2, 40, 0); e.ui('press'); e.ui('nonsense'); e.onEvents([{ e: 'wave', wave: 1, boss: null }], {} as GameState, [0]); e.update(null, 0.016); e.muted = true; await expect(e.init()).resolves.toBeUndefined(); expect(e.mix).toBeNull(); expect(audio).toBeInstanceOf(AudioEngine);
   });
-  it('every mechanism in the cabinet has a voice of its own', async () => { for (const id of LEVEL_ORDER) { const d = await loadDef(id); for (const m of d.mechs) expect(mechCue(m.id, id), `${id}: ${m.id}`).toBe(m.id.replace(/\d+$/, '')); } }, 60000);
+  it('every mechanism on every island has a voice of its own', async () => { for (const id of LEVEL_ORDER) { const d = await loadDef(id); for (const m of d.mechs) expect(mechCue(m.id, id), `${id}: ${m.id}`).toBe(m.id.replace(/\d+$/, '')); } }, 60000);
+  const foe = (type: string, over: object = {}): object => ({ id: 1, type, flags: 0, hp: 10, maxHp: 10, ...over }), game = (over: object = {}): GameState => ({ towers: [], enemies: [], heroes: [], soldiers: [], zones: [], plots: [], gates: [], mechs: [], nextWave: [], speed: 1, time: 100, day: 0.3, lampHp: 20, lampMaxHp: 20, wave: 2, waves: 16, phase: 'wave', bossId: 0, draft: null, stats: {}, ...over }) as unknown as GameState;
+  const hear = (...steps: [GameState, number][]): { s: Situation; e: AudioEngine; falls: boolean[] } => { const d = desk(), e = new AudioEngine(), falls: boolean[] = []; Object.assign(e, { ctx: {}, mix: d.mix, music: d.music, fx: d.fx, air: { update: () => undefined, brace: () => undefined, setScene: () => undefined, fall: (on: boolean) => { falls.push(on); } }, scene: 'cove' }); for (const [s, secs] of steps) for (let i = 0; i < secs * 30; i++) { d.clock.currentTime += 1 / 30; e.update(s, 1 / 30); } return { s: e.situation, e, falls }; };
+  it('hears wings: one is enough, six are all, and the next wave is a rumour', () => {
+    const on = (g: GameState, secs = 6): number => hear([g, secs]).s.air ?? 0, moth = foe('moth'); expect(on(game({ enemies: [foe('beetle')] }))).toBe(0); const one = on(game({ enemies: [moth] })); expect(one).toBeGreaterThan(0.6); expect(on(game({ enemies: Array(8).fill(moth) }))).toBeGreaterThan(one + 0.2); expect(on(game({ enemies: [foe('moth', { flags: EF.INSIDE })] })), 'still behind its gate').toBe(0);
+    expect(on(game({ phase: 'build', nextWave: [{ enemy: 'moth', count: 5 }] }))).toBeCloseTo(0.45, 1); expect(on(game({ phase: 'build', nextWave: [{ enemy: 'ant', count: 5 }] }))).toBe(0); expect(hear([game({ enemies: [moth] }), 6], [game(), 12]).s.air).toBe(0);
+  });
+  it('crowned ones and the last wave are worth more than their number', () => {
+    const at = (over: object): number => hear([game(over), 12]).s.intensity, plain = at({ enemies: [foe('ant')] }); expect(at({ enemies: [foe('ant', { flags: EF.ELITE })] })).toBeGreaterThan(plain + 0.05); expect(at({ enemies: [foe('ant')], wave: 16 })).toBeGreaterThanOrEqual(0.54); expect(at({ enemies: [foe('ant')], wave: 4, waves: 4 })).toBeGreaterThanOrEqual(0.54); expect(at({ enemies: [], phase: 'build' })).toBeLessThan(0.2);
+  });
+  it('when the Hearth is out the island falls, once; a new scene stands again', () => { const q = hear([game(), 1], [game({ phase: 'defeat', lampHp: 0 }), 2]); expect(q.falls).toEqual([true]); q.e.setScene('mill'); expect(q.falls.at(-1)).toBe(false); });
+  it('falling: the wind comes up, everything else steps back; and a whale that swims past sings when it does', async () => {
+    const live: { key: string; to: number }[] = [], played: string[] = [], num = (): void => undefined, clock = { currentTime: 1 }; let key = '';
+    const node = (own?: { key: string; to: number }): object => ({ gain: { value: 0, setValueAtTime: num, linearRampToValueAtTime: num, cancelScheduledValues: num, setTargetAtTime: (v: number) => { if (own) own.to = v; } }, pan: { value: 0 }, connect: (n: unknown) => n, disconnect: num, start: num, stop: num });
+    const ctx = new Proxy(clock, { get: (t, k) => (k === 'currentTime' ? t.currentTime : () => { const own = { key, to: 0 }; if (k === 'createGain' && key.startsWith('b:')) live.push(own); return node(own); }) }), mix = { ctx, get now() { return clock.currentTime; }, amb: node(), ambSend: node(), variant: () => 0, shot: () => { played.push(key); return {}; } } as unknown as Mix;
+    const a = new Ambience(mix, { want: num, cancel: num, ready: () => Promise.resolve(), get: (k: string) => { key = k; return { buf: { duration: 4 } }; } } as unknown as Bank); const run = (from: number, to: number): void => { for (let t = from; t < to; t += 0.1) { clock.currentTime += 0.1; a.update(0, 46, 0.1, t); } }, at = (k: string): number => live.find((l) => l.key === k)!.to;
+    a.setScene('mill'); await new Promise((r) => setTimeout(r, 5)); run(0, 2); const wind = at('b:wind'), falls = at('b:falls'); expect(falls).toBeCloseTo(0.2, 2); a.fall(true); run(2, 3); expect(20 * Math.log10(at('b:wind') / wind)).toBeGreaterThan(5.9); expect(20 * Math.log10(at('b:falls') / falls)).toBeCloseTo(-12, 0); played.length = 0; run(3, 300); expect(played, 'nothing calls while it falls').toEqual([]); a.fall(false); run(300, 301); expect(at('b:falls')).toBeCloseTo(falls, 3);
+    live.length = 0; a.setScene('garden'); await new Promise((r) => setTimeout(r, 5)); run(0, 1); expect(live.some((l) => l.key === 'b:wind' && l.to > 0.2)).toBe(false); a.fall(true); await new Promise((r) => setTimeout(r, 5)); run(1, 2); expect(at('b:wind'), 'an island without wind gets one to fall through').toBeGreaterThan(0.4); a.setScene('aquarium'); await new Promise((r) => setTimeout(r, 5)); played.length = 0; const sung = (from: number, to: number): number => { const n = played.filter((k) => k.startsWith('a:whale')).length; run(from, to); return played.filter((k) => k.startsWith('a:whale')).length - n; };
+    expect(sung(500, 585)).toBe(1); expect(sung(585, 700)).toBe(1); expect(sung(700, 790)).toBe(0);
+  });
   it('knows day from night', () => { expect(nightAt(0.2)).toBe(0); expect(nightAt(0.85)).toBeGreaterThan(0.95); expect(nightAt(1)).toBe(0); });
 });

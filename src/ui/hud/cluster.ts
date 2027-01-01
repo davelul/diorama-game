@@ -6,6 +6,7 @@ import type { Action, InputManager } from '@/core/input';
 import { View, el, h, q, replay, setClass, setHidden, setHtml, setText, setVar, t } from '../dom';
 import { S } from '../strings';
 import { ABILITY_ICON, icon, playerSign } from '../icons';
+import { qAbility, qPart, qText, qWait, rAbility, rText } from '@/content/heroes/keys';
 import { heroPic } from '../pictures';
 import { thingIcon } from '../icons-things';
 import { glyphHtml } from '../widgets';
@@ -38,8 +39,8 @@ export class HeroCluster extends View {
   /** where a hint about an ability points */ tile(a: 'q' | 'r' | 'dash'): HTMLElement { return (a === 'q' ? this.qd : a === 'r' ? this.rd : this.dash).root; }
   update(s: GameState): void {
     const x = s.heroes[this.o.slot]; if (!x) return; const here = x.state === 'alive', i = this.o.input, many = s.heroes.length > 1;
-    if (this.hero !== x.hero || this.many !== many) { this.hero = x.hero; this.many = many; const d = HEROES[x.hero], ic = ABILITY_ICON[x.hero]; this.face.innerHTML = heroPic(x.hero) + (many ? playerSign(x.id) : ''); this.face.setAttribute('aria-label', t(d.name)); this.qd.icon(icon(ic.q), t(d.q.name), `${t(d.q.name)}: ${t(d.q.desc)}`); this.rd.icon(icon(ic.r), t(d.r.name), `${t(d.r.name)}: ${t(d.r.desc)}`); setVar(this.root, '--pc', `var(--p${x.color})`); }
-    setClass(this.face, 'steady', here && !!(x.flags & HF.STEADY)); this.qd.update(x.qCdMax ? x.qCd / x.qCdMax : 0, x.qCd, here); this.dash.update(x.dashCdMax ? x.dashCd / x.dashCdMax : 0, x.dashCd > 1.2 ? x.dashCd : 0, here); this.rd.update(1 - x.rCharge, 0, here); setClass(this.rd.root, 'charged', x.rCharge >= 0.999);
+    if (this.hero !== x.hero || this.many !== many) { this.hero = x.hero; this.many = many; const d = HEROES[x.hero], ic = ABILITY_ICON[x.hero], Q = qAbility(x), R = rAbility(x); this.face.innerHTML = heroPic(x.hero) + (many ? playerSign(x.id) : ''); this.face.setAttribute('aria-label', t(d.name)); this.qd.icon(icon(ic.q), t(Q.name), `${t(Q.name)}: ${t(qText(x))}`); this.rd.icon(icon(ic.r), t(R.name), `${t(R.name)}: ${t(rText(x))}`); setVar(this.root, '--pc', `var(--p${x.color})`); }
+    setClass(this.face, 'steady', here && !!(x.flags & HF.STEADY)); this.qd.update(qPart(x), qWait(x), here); this.dash.update(x.dashCdMax ? x.dashCd / x.dashCdMax : 0, x.dashCd > 1.2 ? x.dashCd : 0, here); this.rd.update(Math.max(0, 1 - x.rCharge), 0, here); setClass(this.rd.root, 'charged', x.rCharge >= 0.999);
     this.qd.key(glyphHtml(i.glyph(0, 'q'))); this.rd.key(glyphHtml(i.glyph(0, 'r'))); this.dash.key(glyphHtml(i.glyph(0, 'dash'))); const ck = x.charms.join(); if (ck !== this.ck) { this.ck = ck; this.fill(x); }
   }
   private fill(x: Hero): void {
@@ -55,6 +56,6 @@ export class MateRow extends View {
   update(s: GameState, ping?: number): void {
     const x = s.heroes[this.slot]; setHidden(this.root, !x || x.state === 'gone'); if (!x) return; const k = x.hero + x.name + x.color; if (k !== this.key) { this.key = k; this.cam.innerHTML = heroPic(x.hero); this.name.innerHTML = playerSign(x.id); this.name.append(x.name || t(HEROES[x.hero].name)); setVar(this.root, '--pc', `var(--p${x.color})`); }
     const ready = s.phase === 'build' && !!s.ready[this.slot] && !s.draft; setClass(this.root, 'ready', ready); setClass(this.root, 'charged', x.rCharge >= 0.999);
-    setText(this.note, ping && ping > 140 ? t(S.hud.ping, { n: Math.round(ping) }) : x.flags & HF.FREEING ? t(S.hud.mateFrees) : x.flags & HF.POURING ? t(S.hud.matePours) : x.rCharge >= 0.999 ? t(HEROES[x.hero].r.name) : '');
+    setText(this.note, ping && ping > 140 ? t(S.hud.ping, { n: Math.round(ping) }) : x.flags & HF.FREEING ? t(S.hud.mateFrees) : x.flags & HF.POURING ? t(S.hud.matePours) : x.rCharge >= 0.999 ? t(rAbility(x).name) : '');
   }
 }

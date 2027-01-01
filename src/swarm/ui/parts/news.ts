@@ -1,4 +1,4 @@
-/** Words that come and go: announcements in the upper third, slips on the right, three hints for beginners, the picture when a weapon becomes something else, a second chance, and dawn. Nothing here covers the figure. */
+/** Words that come and go: announcements in the upper third, slips on the right, four hints for beginners, the picture when a weapon becomes something else, a second chance, and dawn. Nothing here covers the Warden. */
 import { View, el, h, mmss, reducedMotion, replay, setClass, setHidden, setText, setVar, t } from '@/ui/dom';
 import type { L } from '@/core/i18n';
 import { ENEMIES } from '@/content';
@@ -10,7 +10,8 @@ import type { DropKind, EnemyId, SwarmEventId, WeaponId } from '../../types';
 import { passiveName, pestName, playerName, weaponName } from '../book';
 import { dropIcon, eventIcon, passiveIcon, sign, weaponIcon } from '../icons';
 import { N } from '../strings';
-import { canBeHelped, isTouch, keyCap, listen, mine, type Ctx } from './ctx';
+import { abilityClock } from '../abilities';
+import { KEY_A, KEY_HAND, canBeHelped, isTouch, keyCap, knows, listen, mine, type Ctx } from './ctx';
 
 interface Card { cls: string; icon: string; title: string; sub: string; dur: number; prio: number }
 /** One thing is said at a time; the more important one goes first and may cut the other short. */
@@ -23,7 +24,7 @@ export class Announce extends View {
     const e = h('div.n-say', { class: c.cls }, h('i.bg'), h('i.tail'), c.icon ? h('span.n-si', { html: c.icon }) : null, h('div', null, h('b.disp', null, c.title), c.sub ? h('p', null, c.sub) : null)); this.root.append(e); this.now = { el: e, t: c.dur, prio: c.prio };
   }
   event(id: SwarmEventId): void { const E = EVENTS[id]; this.say({ cls: ['rain', 'calm'].includes(id) ? 'good' : 'warn', icon: eventIcon(id), title: t(E.name), sub: t(E.hint), dur: 2.4, prio: 2 }); }
-  boss(type: EnemyId, last: boolean): void { const E = ENEMIES[type]; if (!E) return; uiBus.sound('stamp'); this.say({ cls: 'boss', icon: pestPic(type, false), title: t(E.name), sub: `${t(last ? N.boss.great : N.boss.minor)} · ${E.latin}`, dur: 3, prio: 4 }); }
+  boss(type: EnemyId, last: boolean): void { const E = ENEMIES[type]; if (!E) return; uiBus.sound('stamp'); this.say({ cls: 'boss', icon: pestPic(type, false), title: t(E.name), sub: `${t(last ? N.boss.great : N.boss.minor)}`, dur: 3, prio: 4 }); }
   fallen(type: EnemyId): void { this.say({ cls: 'good', icon: sign('medal'), title: t(N.boss.down, { name: t(pestName(type)) }), dur: 2.2, prio: 3 }); }
 }
 export class Slips extends View {
@@ -33,21 +34,22 @@ export class Slips extends View {
   find(k: DropKind, v: number): void { const M: Partial<Record<DropKind, L>> = N.finds, x = M[k]; if (x) this.add(t(x, { n: Math.round(v) }), dropIcon(k, 'sm'), '', 2.2); }
 }
 /** Three at most, once in a lifetime each; the first one says what is different here. */
+type Hint = 'hurt' | 'auto' | 'dash' | 'aim';
 export class Hints extends View {
-  private step = 0; private cur: 'hurt' | 'auto' | 'dash' | null = null; private age = 0; private wait = 2.5; private from = { x: 0, z: 0, set: false }; private p!: HTMLElement; covered = false;
+  private step = 0; private cur: Hint | null = null; private age = 0; private wait = 2.5; private from = { x: 0, z: 0, set: false }; private p!: HTMLElement; covered = false;
   constructor(private c: Ctx) { super('n-hint pnl'); this.root.hidden = true; }
   private get on(): boolean { return !!this.c.ui && this.c.ui.store.settings.hints; } private seen(k: string): boolean { return this.c.ui?.store.seen(`night:${k}`) ?? true; }
   protected build(): void { this.p = h('p'); this.root.append(this.p, h('button.hx', { tabindex: -1, on: { click: () => this.done() } }, t(N.hints.gotIt))); if (this.cur) this.write(); }
   private write(): void {
     const T = N.hints, touch = isTouch(this.c), k = this.cur!, i = this.c.input, keys = i && i.device(0) !== 'pad' ? (['up', 'left', 'down', 'right'] as const).map((a) => keyCap(this.c, a)).join('') : i ? '<span class="key pad wide">L</span>' : '';
-    const s = k === 'hurt' ? (touch ? T.hurtTouch : T.hurt) : k === 'auto' ? T.auto : touch ? T.dashTouch : T.dash; this.p.replaceChildren(richText(t(s), { move: keys, dash: keyCap(this.c, 'dash'), ult: keyCap(this.c, 'r') }));
+    const s = k === 'hurt' ? (touch ? T.hurtTouch : T.hurt) : k === 'auto' ? T.auto : k === 'aim' ? T.hordeAim : touch ? T.dashTouch : T.dash; const me = mine(this.c), line = me && abilityClock(me, 0) ? t(s) : t(s).replace(/ [^.]*\{a\}[^.]*\./, ''); this.p.replaceChildren(richText(line, { move: keys, dash: keyCap(this.c, 'dash'), a: keyCap(this.c, KEY_A), ult: keyCap(this.c, 'r'), attack: keyCap(this.c, KEY_HAND) }));
   }
-  private show(k: 'hurt' | 'auto' | 'dash'): void { this.cur = k; this.age = 0; this.write(); this.root.hidden = false; replay(this.root, 'in'); }
+  private show(k: Hint): void { this.cur = k; this.age = 0; this.write(); this.root.hidden = false; replay(this.root, 'in'); }
   /** the player has done it, or says so */ done(k = this.cur): void { if (!k || k !== this.cur) return; this.c.ui?.store.once(`night:${k}`); this.cur = null; this.root.hidden = true; this.wait = 3; }
   update(dt: number): void {
     if (!this.on || this.covered || this.c.s.phase !== 'play') { if (this.cur) this.root.hidden = true; return; } const me = mine(this.c); if (!me) return;
-    if (this.cur) { this.root.hidden = false; this.age += dt; if (!this.from.set) this.from = { x: me.x, z: me.z, set: true }; if (this.cur === 'hurt' && this.age > 3 && Math.hypot(me.x - this.from.x, me.z - this.from.z) > 5) this.done(); else if (this.cur === 'auto' && this.age > 6) this.done(); else if (this.age > 14) this.done(); return; }
-    if ((this.wait -= dt) > 0) return; const s = this.c.s; if (!this.seen('hurt') && s.time < 40) this.show('hurt'); else if (!this.seen('auto') && this.seen('hurt') && s.time < 90) this.show('auto'); else if (!this.seen('dash') && this.seen('auto') && s.time > 25) this.show('dash'); else this.wait = 1;
+    if (this.cur) { this.root.hidden = false; this.age += dt; if (!this.from.set) this.from = { x: me.x, z: me.z, set: true }; if (this.cur === 'hurt' && this.age > 3 && Math.hypot(me.x - this.from.x, me.z - this.from.z) > 5) this.done(); else if (this.cur === 'auto' && this.age > 6) this.done(); else if (this.cur === 'aim' && this.age > 2 && (me as { atk?: number }).atk === 2) this.done(); else if (this.age > 14) this.done(); return; }
+    if ((this.wait -= dt) > 0) return; const s = this.c.s; if (!this.seen('hurt') && s.time < 40) this.show('hurt'); else if (!this.seen('auto') && this.seen('hurt') && s.time < 90) this.show('auto'); else if (!this.seen('dash') && this.seen('auto') && s.time > 25) this.show('dash'); /* a thumb finds the other stick by itself */ else if (!this.seen('aim') && this.seen('dash') && s.time > 45 && !isTouch(this.c) && abilityClock(me, 0) && knows(this.c, KEY_HAND)) this.show('aim'); else this.wait = 1;
   }
 }
 /** A weapon becomes something else: what went in on the left, what came out on the right. Friends' evolutions are a slip on the right instead. */

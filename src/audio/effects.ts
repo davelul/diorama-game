@@ -2,35 +2,27 @@
 import type { Bank } from './bank';
 import { clamp, Rand } from './dsp/core';
 import type { InstId } from './dsp/instruments';
-import { CUT, OPEN, SFX } from './dsp/sfx';
+import { CUT, limitOf, OPEN, SFX } from './dsp/sfx';
 import { settle, type Mix } from './mix';
 import type { Music } from './music';
 import { isBoss } from './scores';
 import { planGates, type GateStyle } from '@/kit/gates/plan';
 import { loadDef } from '@/levels';
 import { SWING_HIT } from '@/content/heroes';
-import { EF, type BurstKind, type EnemyId, type GameState, type HeroId, type LevelId, type SimEvent, type TowerId } from '@/sim/types';
+import { BRANCH_LEVEL, EF, type BurstKind, type EnemyId, type GameState, type HeroId, type LevelId, type SimEvent, type TowerId } from '@/sim/types';
+import { perHero, perPest, perTower } from '@/content/standins';
 
 export interface Listener { x: number; z: number; dist: number; yaw: number /* degrees */ }
 interface Opt { x?: number; z?: number; g?: number; rate?: number; delay?: number; send?: number; prio?: number /* 0 chatter … 3 must be heard */; cut?: number; vary?: number; from?: number /* start this far into the recording */ }
-/** Crowd control per sound: least seconds between starts, most at once. */
-const LIMIT: Record<string, [number, number]> = {
-  hit_chitin: [0.045, 4], hit_lint: [0.05, 4], hit_shell: [0.05, 4], hit_crit: [0.09, 3], hit_frost: [0.32, 2], hit_spark: [0.06, 3], hit_melee: [0.07, 3], thorn: [0.09, 2],
-  die_pop: [0.035, 6], die_poof: [0.045, 5], die_flutter: [0.06, 4], die_heavy: [0.09, 3], die_spore: [0.12, 2], split: [0.08, 2], shield_break: [0.1, 2],
-  bow_long: [0.05, 4], bow_cross: [0.05, 4], bow_match: [0.05, 4], bow_needle: [0.05, 4], watch_shot: [0.05, 4], pin_fan: [0.07, 3], long_shot: [0.08, 3], thimble_shot: [0.06, 4], thimble_land: [0.05, 4], bead_land: [0.04, 4], iron_slam: [0.12, 2], moth_land: [0.08, 3], moth_throw: [0.08, 3],
-  leyden_zap: [0.07, 4], static_pulse: [0.15, 2], globe_pulse: [0.45, 2], frost_burst: [0.2, 2], lav_puff: [0.18, 3], rain_hit: [0.035, 5], web_land: [0.1, 2], spit: [0.09, 3], coin_drop: [0.06, 3], coin_slot: [0.035, 4], chew: [0.16, 3], lamp_hit: [0.28, 2], mech_warn: [0.5, 2], mech_tram: [8, 1], mech_pass: [0.6, 2], toy_march: [0.8, 1], step: [0.09, 3], step_tin: [0.09, 3], spawn_big: [0.5, 1], ui_hover: [0.03, 3], ui_dial: [0.02, 4], squeak: [0.4, 1], gate: [0.3, 3],
-  hit_blade: [0.06, 3], saga_sweep: [0.08, 3], saga_chop: [0.12, 2], saga_shard: [0.07, 3], rune_cast: [0.08, 3], ink_land: [0.07, 3], ink_splash: [0.09, 3], rune_write: [0.12, 3], rune_sign: [0.07, 4],
-  sw_musket: [0.07, 3], sw_snip: [0.09, 2], sw_top: [0.16, 2], sw_marble: [0.08, 3], sw_plane: [0.09, 3], sw_cuckoo: [0.3, 2], sw_button: [0.06, 3], sw_light: [0.5, 1], sw_boom: [0.09, 3], sw_many: [0.13, 3], sw_hurt: [0.13, 2], sw_jar: [0.07, 3],
-  thief_jingle: [0.16, 2], thief_grab: [0.12, 2], coin_rain: [0.1, 3], unjam: [0.08, 3], jam_glue: [0.2, 2], jam_web: [0.2, 2], jam_sting: [0.2, 2], jam_dust: [0.25, 2], jam_knock: [0.2, 2], evo_keg: [0.09, 3], evo_zip: [0.12, 2],
-};
 export const LINT = new Set<EnemyId>(['dustbunny', 'dustling', 'moth', 'larva', 'mold', 'mouse', 'hawkmoth']), SHELL = new Set<EnemyId>(['pillbug', 'stag', 'weevil', 'hornet', 'centipede']), WINGS = new Set<EnemyId>(['moth', 'hornet']);
-export const DEATH: Record<EnemyId, [id: string, rate: number, g: number]> = {
+export const DEATH: Record<EnemyId, [id: string, rate: number, g: number]> = perPest({
   silverfish: ['die_pop', 1.35, 0.7], beetle: ['die_pop', 1, 1], dustbunny: ['die_poof', 0.9, 1], dustling: ['die_poof', 1.4, 0.7], moth: ['die_flutter', 1, 1], pillbug: ['die_pop', 0.72, 1.15], ant: ['die_pop', 1.2, 0.8], earwig: ['die_pop', 0.85, 1], larva: ['die_poof', 1.05, 1], woodworm: ['die_pop', 0.9, 0.9],
   weevil: ['die_pop', 0.8, 1.05], mold: ['die_spore', 1, 1], hornet: ['die_flutter', 0.8, 1.25], stag: ['die_heavy', 1, 1], spiderling: ['die_pop', 1.5, 0.65], spider: ['die_boss', 1.05, 1], centipede: ['die_boss', 1, 1], mouse: ['die_boss', 0.9, 1], hawkmoth: ['die_boss', 0.95, 1],
-};
-const BUILT: Record<TowerId, string> = { watch: 'built_wood', thimble: 'built_metal', globe: 'built_glass', lens: 'built_glass', leyden: 'built_glass', lavender: 'built_metal', toybox: 'built_wood', musicbox: 'built_wood', moneybox: 'built_metal', pins: 'built_metal' };
-const BOW: Record<HeroId, string> = { linnea: 'bow_long', tinn: 'bow_cross', flint: 'bow_match', naal: 'bow_needle', saga: 'saga_shard', rune: 'rune_cast' };
-const MADE: Record<BurstKind, string> = { seam: 'saga_seam', shards: 'saga_whole', splash: 'ink_splash', blot: 'rune_blot', sign: 'rune_sign' };
+});
+const BUILT: Record<TowerId, string> = perTower({ watch: 'built_wood', thimble: 'built_metal', globe: 'built_glass', lens: 'built_glass', leyden: 'built_glass', lavender: 'built_metal', toybox: 'built_wood', musicbox: 'built_wood', moneybox: 'built_metal', pins: 'built_metal' });
+const BOW: Record<HeroId, string> = perHero({ linnea: 'bow_long', tinn: 'bow_cross', flint: 'bow_match', naal: 'bow_needle', saga: 'saga_shard', rune: 'rune_cast' });
+const MADE: Record<BurstKind, string> = { seam: 'saga_seam', shards: 'saga_whole', splash: 'ink_splash', blot: 'rune_blot', sign: 'rune_sign',
+  /* not made yet */ liftoff: 'ink_splash', landing: 'ink_splash', flare: 'ink_splash', overload: 'ink_splash', burp: 'ink_splash', icebreak: 'ink_splash', star: 'ink_splash' };
 /** What each diorama's mechanism sounds like: while it gathers itself, and when it goes. Several pieces may sound together: [effect, delay, gain]. */
 type Cue = readonly [id: string, delay: number, g: number][];
 const T = (id: string, g = 1, delay = 0): Cue[number] => [id, delay, g];
@@ -58,7 +50,11 @@ export const EVO: Record<string, Cue> = {
 const GREAT = new Set(['herd', 'frostriders', 'reserves', 'powderkegs', 'midsummer', 'beacon', 'lining', 'tailorsrush', 'dinnerservice', 'strongermended', 'epilogue', 'errata']);
 export const BOSS_SFX: Partial<Record<EnemyId, string>> = { spider: 'boss_spider', centipede: 'boss_centipede', mouse: 'boss_mouse', hawkmoth: 'boss_hawkmoth' };
 export const uiKeys = (): string[] => Object.keys(SFX).filter((k) => k.startsWith('ui_')).flatMap(keys);
-export const keys = (id: string): string[] => Array.from({ length: SFX[id].n }, (_, v) => `s:${id}:${v}`);
+/** the recordings of a sound; none for a name nobody has recorded */
+export const keys = (id: string): string[] => Array.from({ length: SFX[id]?.n ?? 0 }, (_, v) => `s:${id}:${v}`);
+/** A name without a recording is silence, never an error. Whoever writes the game hears of it once. */
+const unheard = new Set<string>();
+const missing = (id: string): false => { if (import.meta.env?.DEV && !unheard.has(id)) { unheard.add(id); console.warn(`no sound called ${id}`); } return false; };
 
 /** A bed that follows the state of play: started on demand, tuned and panned while it runs. */
 interface Loop { src: AudioBufferSourceNode; g: GainNode; pan: StereoPannerNode; quiet: number }
@@ -83,9 +79,9 @@ export class Effects {
   /** Make room without cutting anybody off in mid-wave. */
   private hushVoice(g: GainNode): void { const now = this.mix.now; settle(g.gain, now); g.gain.setTargetAtTime(0, now, 0.012); }
   play(id: string, o: Opt = {}): boolean {
-    const spec = SFX[id]; if (!spec) return false; const now = this.mix.now, t = now + (o.delay ?? 0), lim = LIMIT[id], prio = o.prio ?? 1; if (lim && t - (this.last.get(id) ?? -9) < lim[0]) return false;
+    const spec = SFX[id]; if (!spec) return missing(id); const now = this.mix.now, t = now + (o.delay ?? 0), lim = limitOf(id), prio = o.prio ?? 1; if (t - (this.last.get(id) ?? -9) < lim[0]) return false;
     const b = this.bank.get(`s:${id}:${this.mix.variant(id, spec.n)}`) ?? this.bank.get(`s:${id}:0`); if (!b) { this.bank.want(keys(id), 3); return false; } let same = 0; for (let i = this.voices.length - 1; i >= 0; i--) { const v = this.voices[i]; if (v.end < now) this.voices.splice(i, 1); else if (v.id === id) same++; }
-    if (lim && same >= lim[1]) { if (prio < 2) return false; const v = this.voices.find((q) => q.id === id)!; this.hushVoice(v.g); this.voices.splice(this.voices.indexOf(v), 1); }
+    if (same >= lim[1]) { if (prio < 2) return false; const v = this.voices.find((q) => q.id === id)!; this.hushVoice(v.g); this.voices.splice(this.voices.indexOf(v), 1); }
     if (this.busy >= this.cap) { let k = -1; this.voices.forEach((v, i) => { if (v.prio < prio && (k < 0 || v.prio < this.voices[k].prio)) k = i; }); if (k < 0) { if (prio < 3) return false; k = 0; } if (this.voices[k]) { this.hushVoice(this.voices[k].g); this.voices.splice(k, 1); } }
     // a crowd gets quieter per head, or two hundred beetles become a machine gun
     const h = this.heat.get(id) ?? { v: 0, t: now }; h.v = h.v * Math.exp(-(now - h.t) / 0.5) + 1; h.t = now; this.heat.set(id, h); const crowd = 1 / (1 + 0.16 * Math.max(0, h.v - 1.5)); const p = o.x === undefined ? { g: 1, pan: 0, far: 0 } : this.place(o.x, o.z!); const g = (o.g ?? 1) * (prio > 2 ? Math.max(0.6, p.g) : p.g) * (prio >= 2 ? 1 : crowd * this.r.range(0.84, 1.12)); if (g < 0.02) return false;
@@ -126,7 +122,7 @@ export class Effects {
       case 'chain': { const p = e.pts[0]; this.play('leyden_zap', { x: p[0], z: p[2], g: e.tower > 0 ? 1 : 0.6, rate: 1 + 0.02 * e.pts.length }); break; }
       case 'pulse': this.pulse(e, s); break;
       case 'build': { const p = tower(e.plot), k = BUILT[e.tower]; this.play('hammer', { ...p, prio: 2, g: who(e.by) }); this.play(k, { ...p, delay: 0.62, prio: 2, g: who(e.by) }); const c = this.music.chordTones(this.mix.now, 74, 4); this.tone('kalimba', c[0], 0.64, 0.6, p.x, p.z); this.tone('kalimba', c[2], 0.76, 0.7, p.x, p.z); break; }
-      case 'upgrade': { const p = tower(e.plot); this.play('ratchet', { ...p, prio: 2, g: who(e.by) }); const n = 2 + e.level, c = this.music.chordTones(this.mix.now + 0.5, 76, 8); for (let i = 0; i < n; i++) this.tone('glock', c[Math.min(7, i)], 0.52 + i * 0.075, 0.5 + 0.05 * i, p.x, p.z, 0.4); if (e.level === 4) { this.tone('mbox', c[0], 0.52, 0.8, p.x, p.z, 0.4); this.tone('mbox', c[2], 0.53, 0.7, p.x, p.z, 0.4); } break; }
+      case 'upgrade': { const p = tower(e.plot); this.play('ratchet', { ...p, prio: 2, g: who(e.by) }); const n = 2 + e.level, c = this.music.chordTones(this.mix.now + 0.5, 76, 8); for (let i = 0; i < n; i++) this.tone('glock', c[Math.min(7, i)], 0.52 + i * 0.075, 0.5 + 0.05 * i, p.x, p.z, 0.4); if (e.level >= BRANCH_LEVEL) { this.tone('mbox', c[0], 0.52, 0.8, p.x, p.z, 0.4); this.tone('mbox', c[2], 0.53, 0.7, p.x, p.z, 0.4); } break; }
       case 'sell': this.play('sell', { ...tower(e.plot), prio: 2 }); break;
       case 'broke': this.play('broke', { ...tower(e.plot), prio: 2 }); break;
       case 'jam': { const t = s.towers.find((q) => q.id === e.tower), p = t ? { x: t.x, z: t.z } : {}; this.play(`jam_${e.kind}`, { ...p, prio: 3, vary: 0.8 }); if (this.ok('jamnote', 0.25)) { const c = this.music.safe(this.music.tonic(67), 4); [2, 1, 0].forEach((k, i) => this.tone('kalimba', c[k], 0.16 + i * 0.13, 0.62 - 0.08 * i, t?.x, t?.z, 0.15)); } if (t) this.stuck.set(t.id, this.mix.now + 2.4); break; }
@@ -154,8 +150,7 @@ export class Effects {
       case 'charmfx': this.charm(e, who(e.by)); break;
       case 'phase': if (e.phase === 'victory') { this.music.victory(); this.silence(); } else if (e.phase === 'defeat') { this.play('broke', { prio: 3, g: 0.8, rate: 0.8 }); this.music.defeat(); this.silence(); } break;
       case 'dash': this.play('dash', { x: e.x, z: e.z, g: who(e.by) }); break;
-      case 'q': this.play(`q_${e.hero}`, { x: e.x, z: e.z, g: who(e.by), prio: 2, send: 0.25 }); this.evolved(s, e.by, 'q', e.x, e.z, who(e.by)); break;
-      case 'r': { const own = mine(e.by); if (own) { this.play('cutin', { prio: 3, send: 0.2, vary: 0.2 }); const c = this.music.chordTones(this.mix.now + CUT, 64, 6); c.slice(0, 5).forEach((m, i) => this.tone(i % 2 ? 'glock' : 'harp', i % 2 ? m + 24 > 98 ? m + 12 : m + 24 : m, CUT + i * 0.018, 0.75 - 0.06 * i, undefined, undefined, 0.35)); }
+      case 'cast': { if (e.slot !== 'r') { this.play(`q_${e.hero}`, { x: e.x, z: e.z, g: who(e.by), prio: 2, send: 0.25 }); this.evolved(s, e.by, 'q', e.x, e.z, who(e.by)); break; } const own = mine(e.by); if (own) { this.play('cutin', { prio: 3, send: 0.2, vary: 0.2 }); const c = this.music.chordTones(this.mix.now + CUT, 64, 6); c.slice(0, 5).forEach((m, i) => this.tone(i % 2 ? 'glock' : 'harp', i % 2 ? m + 24 > 98 ? m + 12 : m + 24 : m, CUT + i * 0.018, 0.75 - 0.06 * i, undefined, undefined, 0.35)); }
         this.play(`r_${e.hero}`, { x: e.x, z: e.z, delay: own ? CUT : 0, g: 0.35 + 0.65 * who(e.by), prio: 3, send: 0.35, vary: 0.2 }); this.mix.duck(-5, 1.0, 1.8); this.ult(e.hero); this.evolved(s, e.by, 'r', e.x, e.z, who(e.by)); break; }
       // the recording of the chop has its own way down; if the blade is quicker or slower than that, it starts further in
       case 'swing': if (e.step === 3) { const lands = 0.17, from = Math.max(0, lands - SWING_HIT[3]); this.play('saga_chop', { x: e.x, z: e.z, g: who(e.by), prio: 2, from, vary: 0.6 }); } else this.play('saga_sweep', { x: e.x, z: e.z, g: who(e.by), rate: e.step === 2 ? 0.9 : 1.02, vary: 0.8 }); break;

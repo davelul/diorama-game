@@ -2,6 +2,7 @@
  * The pests as ink drawings, seen from above like a pinned specimen (96×96). `w` shapes are flat colour with a hard-edged shade
  * laid over them; the shade is left out where drawings are small, and CSS fattens the line there.
  */
+import { perPest } from '@/content/standins';
 import type { EnemyId } from '@/sim/types';
 import { draw } from './icons';
 
@@ -33,7 +34,7 @@ const centipede = (): string => {
   return legs(leg) + p('M50 12C46 4 38 2 30 5M56 11c4-6 11-8 18-5M50 82c-2 5-6 9-11 10M54 82c1 5 4 9 9 10') + body;
 };
 
-const ART: Record<EnemyId, string> = {
+const ART: Record<EnemyId, string> = perPest({
   silverfish: p('M48 77v16') + m(p('M52 21C57 9 69 5 82 11M50 77c3 8 9 13 18 14') + legs('M59 36l10 3 4 6M60 43l9 5 3 7M58 51l8 6 2 7') + hb('M48 19C57 19 62 26 62 35C62 52 55 66 50.500 78H48') + k('M48 31c5 0 10 .8 13.500 2M48 37c5 0 10 .9 14 2.300M48 43c5 0 9.500 1 13 2.300M48 49c4 0 8.500 1 12 2.300M48 55c4 0 7.500 .8 10 2M48 61c3 0 6 .7 8 1.700M48 67c2 0 4.500 .5 6 1.300') + c(54, 25, 1.4, 's')),
   beetle: m(p('M53 18c4-6 9-7 13-4') + c(67.5, 15, 2.6, 's') + legs('M69 40l9-6 3-8M74 58l11-2 6 4M70 72l10 6 3 9') + hb('M48 13C54 13 57 17 57 24H48') + hb('M48 22C59 22 67 29 70 41C62 37 55 36 48 36') + hb('M48 36C63 34 75 45 75 59C75 75 63 86 48 86') + s('M53 45c5-4 12-2 16 3-4 4-13 3-16-3ZM51 60c4-4 9 1 13-2s7-2 9 1c-1 5-7 6-11 5s-9 3-11-4ZM51 75c5-3 9-2 14-1-3 5-9 7-14 5Z') + k('M53 27c5 1 9 3 13 8M52 31c4 .5 8 2 11 4M56 53l12 2M54 70l14-1') + c(53, 17, 1.2, 's')) + p('M48 36v50'),
   dustbunny: w(fluff(48, 54, 26, 17, 2.4)) + p(fluff(48, 54, 26, 17, 2.4)) + p('M38 31C31 20 30 9 35 6c5-2 9 8 9 22M58 31c7-11 8-22 3-25-5-2-9 8-9 22') + k(spokes(48, 54, 8, 24, 26) + spokes(48, 54, 27, 37, 18, 0.5) + 'M36 10c0 6 2 12 4 17M60 10c0 6-2 12-4 17') + c(40, 48, 3, 's') + c(56, 48, 3, 's') + p('M46 57l2 2 2-2M48 59v3'),
@@ -53,12 +54,12 @@ const ART: Record<EnemyId, string> = {
   centipede: centipede(),
   mouse: p('M48 83c1 8 9 11 18 8s16-4 21 2') + m(p('M53 16l15-4M54 19l15 0M53 21l14 5') + disc(63, 28, 9) + c(63, 28, 5, 'k') + legs('M62 50l9-3M61 78l10 4') + hb('M48 7C53 9 59 20 59 31C67 40 71 52 70 63C69 77 60 84 48 84') + k('M52 40c5 3 8 8 9 14M52 48c4 3 6 7 7 12M52 56c3 3 5 6 6 10M66 52c2 6 2 12 0 18M63 74c-3 4-7 6-12 7M52 28l4 5M51 34l4 4') + c(54, 20, 2, 's')) + s('M45.500 9.500c0-3 5-3 5 0 0 1.500-1.500 2.500-2.500 2.500s-2.500-1-2.500-2.500Z'),
   hawkmoth: m(p('M51 18C57 9 63 7 69 8l-3 4c-5 0-9 3-13 8') + hb('M48 44C62 44 78 50 80 60C77 74 60 74 48 60') + hb('M48 27C62 20 82 10 94 12C93 32 78 50 48 48') + p('M60 24c6 4 9 10 8 18M74 18c5 5 6 13 3 21M58 63c6 0 13-2 19-7M56 57c7 0 14-2 20-6') + s('M78 17c5 0 10-1 14-3-1 6-3 11-6 15-1-5-4-9-8-12Z') + k('M54 28c10-3 20-7 30-12M56 33c10-1 21-5 31-11M57 38c9 0 18-3 27-8M57 43c7 0 14-2 20-5') + c(67, 30, 1.8, 's')) + m(hb('M48 15C54 15 57 19 56 24C60 30 60 40 56 46H48') + hb('M48 46H57C59 60 55 78 48 88') + s('M48 52h9l0 4h-9ZM48 60h8.500l-.8 4H48ZM48 68h7l-1.200 4H48ZM48 76h4.500l-1.700 4H48Z') + c(53, 20, 1.5, 's')) + `<g class="skull"><path class="w2" d="M48 28c-5 0-7 3-7 7 0 3 1.500 4.500 3 5.500V44h8v-3.500c1.500-1 3-2.500 3-5.500 0-4-2-7-7-7Z"/><path d="M48 28c-5 0-7 3-7 7 0 3 1.500 4.500 3 5.500V44h8v-3.500c1.500-1 3-2.500 3-5.500 0-4-2-7-7-7Z"/>${c(45, 35, 1.8, 's')}${c(51, 35, 1.8, 's')}</g>`,
-};
+});
 /** Watercolour tint per species. */
-export const PEST_WASH: Record<EnemyId, string> = {
+export const PEST_WASH: Record<EnemyId, string> = perPest({
   silverfish: '#9fc6dc', beetle: '#e8a13c', dustbunny: '#b9b4c9', dustling: '#cdc8da', moth: '#f2cd6b', pillbug: '#7d95bf', ant: '#d1573c', earwig: '#c96a2e', larva: '#b9cf78', woodworm: '#b57842',
   weevil: '#6fb068', mold: '#86cdb4', hornet: '#ffc22e', stag: '#8d4a5e', spiderling: '#a58ac2', spider: '#7a5da8', centipede: '#ef6a43', mouse: '#c9b2a4', hawkmoth: '#e58f3a',
-};
+});
 /** `small` for wave previews and list rows, otherwise the full plate. */
 export const pestArt = (id: EnemyId, small = false): string => `<svg class="ico pest${small ? ' sm' : ''}" style="--wash:${PEST_WASH[id]}" viewBox="${id === 'spiderling' && small ? '18 18 60 64' : id === 'dustling' && small ? '18 14 60 64' : '0 0 96 96'}" aria-hidden="true" focusable="false">${ART[id]}</svg>`;
 void f;

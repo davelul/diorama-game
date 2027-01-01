@@ -12,6 +12,7 @@ import { Act, type ActPose } from './act';
 import type { Expression } from './face';
 import { HeroFigure } from './figure';
 import { heroes } from './specs';
+import { perHero } from '@/content/standins';
 
 export interface PictureOpts {
   w: number; h: number; /** player colour 0–3 or a CSS colour */ color?: number | string; pose?: ActPose; /** seconds into the pose */ t?: number; expr?: Expression; /** eyes, −1..1; 0, 0 = straight ahead */ gaze?: [number, number];
@@ -21,7 +22,7 @@ export interface PictureOpts {
 }
 const face = (o: Partial<PictureOpts>): PictureOpts => ({ w: 320, h: 320, pose: 'idle', t: 0.8, yaw: 26, pitch: 4, span: 0.86, eyes: [0.51, 0.56], fov: 20, line: 3, gaze: [-0.35, 0.1], expr: 'happy', ...o }), cut = (o: Partial<PictureOpts>): PictureOpts => ({ w: 1080, h: 360, yaw: 24, pitch: -10, roll: -7, span: 0.62, eyes: [0.30, 0.50], fov: 34, line: 4, expr: 'determined', ...o });
 /** The pictures the interface uses. `face` looks to the right; `q` and `r` are the strips, eyes in the left third. */
-export const PICTURES: Record<HeroId, { face: PictureOpts; q: PictureOpts; r: PictureOpts }> = {
+export const PICTURES: Record<HeroId, { face: PictureOpts; q: PictureOpts; r: PictureOpts }> = perHero({
   linnea: { face: face({ expr: 'happy' }), q: cut({ pose: 'r', t: 1.4, yaw: 24, roll: -5 }), r: cut({ pose: 'q', t: 0.9, expr: 'shout' }) },
   tinn: { face: face({ expr: 'proud', span: 1.02, eyes: [0.49, 0.66] }), q: cut({ pose: 'q', t: 0.8, eyes: [0.30, 0.56], expr: 'shout' }), r: cut({ pose: 'r', t: 0.6, eyes: [0.30, 0.56], expr: 'determined' }) },
   flint: { face: face({ expr: 'smirk', span: 1.02, eyes: [0.49, 0.64] }), q: cut({ pose: 'q', t: 0.8, span: 0.70, eyes: [0.30, 0.58], expr: 'joy' }), r: cut({ pose: 'r', t: 0.9, span: 0.70, eyes: [0.30, 0.58], expr: 'shout' }) },
@@ -29,13 +30,14 @@ export const PICTURES: Record<HeroId, { face: PictureOpts; q: PictureOpts; r: Pi
   // hers turns a little the other way: the mended side belongs in the picture
   saga: { face: face({ expr: 'happy', t: 0.6, yaw: -6, gaze: [0.6, 0.1], span: 0.88, eyes: [0.50, 0.57] }), q: cut({ pose: 'q', t: 0.17, yaw: 32, pitch: -8, span: 0.78, turn: 0, eyes: [0.30, 0.46], expr: 'shout' }), r: cut({ pose: 'idle', t: 5.0, yaw: -12, pitch: -4, span: 0.72 }) },
   rune: { face: face({ expr: 'smirk', t: 0.6, yaw: 18, span: 1.14, eyes: [0.53, 0.70] }), q: cut({ pose: 'q', t: 0.8, yaw: 22, pitch: -8, span: 0.80, eyes: [0.30, 0.60] }), r: cut({ pose: 'r', t: 0.66, yaw: 28, pitch: -6, span: 0.78, eyes: [0.30, 0.60], expr: 'shout' }) },
-};
+});
 
 /** noon in a bright room */
 const STUDIO: Partial<Record<keyof typeof CEL_UNIFORMS, readonly number[]>> = { uCelKey: [1.24, 1.20, 1.12], uCelShade: [0.52, 0.50, 0.78], uCelLow: [0.46, 0.42, 0.62], uCelAir: [0.012, 0.010, 0.030], uCelGlint: [1.2, 1.15, 1.05], uCelDir: [-0.34, 0.52, 0.78], uCelSky: [0.62, 0.80, 1.05], uCelGround: [0.40, 0.32, 0.34] };
 const SS = 2;
+/** the colour of the ribbon when nobody says which */ const TIE = perHero({ linnea: 0, tinn: 1, flint: 2, naal: 3, saga: 1, rune: 2 });
 export function heroPicture(r: THREE.WebGLRenderer, id: HeroId, o: PictureOpts): HTMLCanvasElement {
-  const W = o.w * SS, H = o.h * SS, f = new HeroFigure(heroes[id], typeof o.color === 'string' ? o.color : PLAYER_COLORS[o.color ?? ({ linnea: 0, tinn: 1, flint: 2, naal: 3, saga: 1, rune: 2 } as const)[id]]), scene = new THREE.Scene(), D = Math.PI / 180, act = new Act(f, 0); f.material.userData.noClouds = true; if (o.expr) f.faceLock = o.expr; f.lookUp = 0;
+  const W = o.w * SS, H = o.h * SS, f = new HeroFigure(heroes[id], typeof o.color === 'string' ? o.color : PLAYER_COLORS[o.color ?? TIE[id]]), scene = new THREE.Scene(), D = Math.PI / 180, act = new Act(f, 0); f.material.userData.noClouds = true; if (o.expr) f.faceLock = o.expr; f.lookUp = 0;
   // the figure stays where it is and the camera walks around it: springs and feet behave as in the game
   scene.add(f.object); act.to(o.t ?? 0.8, o.pose ?? 'idle', (o.turn ?? 14) * D); if (o.gaze) { f.uniforms.uFaceB.value.x = o.gaze[0] * 0.011; f.uniforms.uFaceB.value.y = o.gaze[1] * 0.009; } if (o.expr && o.expr !== 'joy') f.uniforms.uFaceA.value.setX(f.uniforms.uFaceA.value.x);
   const fov = o.fov ?? 24, cam = new THREE.PerspectiveCamera(fov, o.w / o.h, 0.05, 30), hd = f.bi.head, eye = new THREE.Vector3(0, f.d.eyeY, 0.06).applyQuaternion(f.rig.quat[hd]).add(f.rig.pos[hd]); f.object.updateWorldMatrix(true, true); eye.applyMatrix4(f.pivot.matrixWorld);

@@ -13,6 +13,7 @@ export interface NightPick { stage: StageId; night: number /* 1..10 */; mode: Sw
 
 export interface LobbyProfile { name: string; hero: HeroId; /** preferred player colour 0..3; host resolves clashes */ color?: number; /** workbench unlocks */ perks?: string[];
   /** what this player has achieved, shown on the seat: stars in all, towers that may be built, dioramas cleared */ stars?: number; towers?: TowerId[]; cleared?: LevelId[];
+  /** what they bring into a run of the tower game, see PlayerSetup; the host checks it */ hand?: TowerId[]; craft?: string; talents?: string[]; outfit?: 0 | 1 | 2; mastery?: number;
   /** what they bring to Night Swarm (sewing box, mastery and trait of `hero`, unlocked cards); the host checks it */ kit?: SwarmKit }
 export interface LobbyPlayer {
   id: string; name: string; hero: HeroId; color: number; ready: boolean; isHost: boolean;
@@ -21,7 +22,7 @@ export interface LobbyPlayer {
   ping: number;
   /** 0..1: how far this player has loaded the run that is starting */ progress?: number;
   /** connection lost, the place is kept */ away?: boolean;
-  /** from their profile; `perks` is how many workbench improvements they own */ stars?: number; towers?: TowerId[]; perks?: number; cleared?: LevelId[];
+  /** from their profile; `perks` is how many workbench improvements they own */ stars?: number; towers?: TowerId[]; perks?: number; cleared?: LevelId[]; /** the towers they take along, in the order of the ring */ hand?: TowerId[]; mastery?: number; outfit?: number;
 }
 export type LobbyStatus = 'idle' | 'connecting' | 'open' | 'error';
 /** Machine-readable failure; the UI has a sentence for each in both languages. Anything else is shown as "unknown". */
@@ -36,7 +37,7 @@ export interface LobbyState {
   players: LobbyPlayer[];
   /** which game is on the table. The choices for both are kept, so the host can switch back and forth */ game: GameId;
   levelId: LevelId; difficulty: Difficulty; mode: GameMode; /** Night Swarm */ night: NightPick;
-  /** set by the net layer once start() has been broadcast; the app then builds a Session */
+  /** the run is on its way: from the moment the host has asked everybody for their card. Once start() has been broadcast the app builds a Session */
   starting?: boolean;
   /** guest: the connection broke and the net layer is trying to get back in */ reconnecting?: boolean;
   /** host: false while nobody new can find the room */ reachable?: boolean;

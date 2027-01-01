@@ -1,0 +1,406 @@
+{
+ "v": 1,
+ "settings": {
+  "quality": "auto",
+  "master": 0.8,
+  "music": 0.5,
+  "sfx": 0.9,
+  "ambience": 0.8,
+  "damageNumbers": false,
+  "shake": 0.5,
+  "rumble": true,
+  "calm": "auto",
+  "uiScale": 1,
+  "pour": "hold",
+  "clickMove": true,
+  "invertCam": false,
+  "hints": true,
+  "showFps": false,
+  "cutin": true,
+  "binds": {
+   "solo": {
+    "interact": [
+     "KeyE",
+     "Enter"
+    ],
+    "dash": [
+     "Space",
+     "ShiftLeft"
+    ],
+    "q": [
+     "KeyV"
+    ],
+    "r": [
+     "KeyR"
+    ],
+    "ready": [
+     "KeyG"
+    ],
+    "next": [
+     "Tab"
+    ],
+    "prev": [],
+    "cancel": [
+     "Escape"
+    ],
+    "pause": [
+     "Escape",
+     "KeyP"
+    ],
+    "sell": [
+     "KeyX"
+    ],
+    "ping": [
+     "KeyT"
+    ],
+    "speed": [
+     "KeyF"
+    ],
+    "camLeft": [
+     "KeyZ"
+    ],
+    "camRight": [
+     "KeyC"
+    ],
+    "zoomIn": [
+     "Equal",
+     "NumpadAdd"
+    ],
+    "zoomOut": [
+     "Minus",
+     "NumpadSubtract"
+    ],
+    "up": [
+     "KeyW",
+     "ArrowUp"
+    ],
+    "down": [
+     "KeyS",
+     "ArrowDown"
+    ],
+    "left": [
+     "KeyA",
+     "ArrowLeft"
+    ],
+    "right": [
+     "KeyD",
+     "ArrowRight"
+    ],
+    "confirm": [
+     "Enter",
+     "KeyE"
+    ],
+    "slot1": [
+     "Digit1"
+    ],
+    "slot2": [
+     "Digit2"
+    ],
+    "slot3": [
+     "Digit3"
+    ],
+    "slot4": [
+     "Digit4"
+    ],
+    "slot5": [
+     "Digit5"
+    ],
+    "slot6": [
+     "Digit6"
+    ],
+    "slot7": [
+     "Digit7"
+    ],
+    "slot8": [
+     "Digit8"
+    ],
+    "slot9": [
+     "Digit9"
+    ],
+    "slot10": [
+     "Digit0"
+    ]
+   }
+  }
+ },
+ "profile": {
+  "levels": {
+   "cove": {
+    "stars": {
+     "proper": 2
+    },
+    "endlessWave": 14,
+    "endlessScore": 21350,
+    "best": 14820
+   },
+   "mill": {
+    "stars": {
+     "proper": 2
+    },
+    "endlessWave": 0,
+    "endlessScore": 0,
+    "best": 13260
+   },
+   "stave": {
+    "stars": {
+     "proper": 2
+    },
+    "endlessWave": 0,
+    "endlessScore": 0,
+    "best": 15940
+   },
+   "aurora": {
+    "stars": {
+     "proper": 2
+    },
+    "endlessWave": 0,
+    "endlessScore": 0,
+    "best": 16410
+   },
+   "garden": {
+    "stars": {
+     "proper": 2
+    },
+    "endlessWave": 0,
+    "endlessScore": 0,
+    "best": 17130
+   },
+   "temple": {
+    "stars": {
+     "proper": 2
+    },
+    "endlessWave": 0,
+    "endlessScore": 0,
+    "best": 18060
+   },
+   "oasis": {
+    "stars": {},
+    "endlessWave": 0,
+    "endlessScore": 0,
+    "best": 9870,
+    "far": 0.6666666666666666
+   }
+  },
+  "kills": {
+   "silverfish": 1210,
+   "beetle": 894,
+   "ant": 655,
+   "dustbunny": 342,
+   "pillbug": 168,
+   "earwig": 131,
+   "larva": 74,
+   "moth": 31,
+   "woodworm": 22,
+   "weevil": 17,
+   "mold": 9,
+   "hornet": 4,
+   "stag": 2,
+   "spiderling": 48,
+   "spider": 1
+  },
+  "perks": [
+   "yew1",
+   "purse1",
+   "soles",
+   "receipts"
+  ],
+  "achievements": [
+   "firstlight",
+   "untouched",
+   "shelf1",
+   "nobow",
+   "oneofeach",
+   "impatient",
+   "pin5",
+   "greatlens",
+   "evolved",
+   "firstaid",
+   "company"
+  ],
+  "runs": 23,
+  "wins": 14,
+  "time": 17460,
+  "coins": 30240,
+  "built": 251,
+  "wavesCleared": 236,
+  "earlyCalls": 58,
+  "freed": 34,
+  "oil": 61,
+  "heroWins": {
+   "linnea": 9,
+   "saga": 4,
+   "tinn": 1
+  },
+  "daily": {
+   "2026-11-07": 6120,
+   "2026-11-21": 8940,
+   "2026-12-05": 7710
+  }
+ },
+ "name": "Ada",
+ "hero": "linnea",
+ "color": 2,
+ "lastLevel": "oasis",
+ "lastDifficulty": "proper",
+ "lastGame": "guard",
+ "swarm": {
+  "v": 1,
+  "gold": 1380,
+  "earned": 5210,
+  "meta": {
+   "might": 2,
+   "lining": 1,
+   "soles": 1,
+   "again": 1
+  },
+  "heroes": {
+   "linnea": {
+    "xp": 900,
+    "trait": 0,
+    "dawns": 2,
+    "best": 900
+   },
+   "tinn": {
+    "xp": 340,
+    "trait": 0,
+    "dawns": 0,
+    "best": 512
+   },
+   "rune": {
+    "xp": 2000,
+    "trait": 1,
+    "dawns": 1,
+    "best": 900
+   }
+  },
+  "nights": {
+   "meadow": 3,
+   "pines": 1
+  },
+  "best": {
+   "meadow": {
+    "time": 900,
+    "score": 48210,
+    "level": 44
+   },
+   "pines": {
+    "time": 733,
+    "score": 21980,
+    "level": 31
+   }
+  },
+  "endless": {
+   "meadow": {
+    "time": 1391,
+    "score": 91200
+   }
+  },
+  "daily": {},
+  "errands": {
+   "three": 512,
+   "fell1": 1500,
+   "fell2": 7420,
+   "jars": 9,
+   "five": 512,
+   "chests": 4,
+   "lamps": 3,
+   "boss1": 1,
+   "six": 4,
+   "worn": 820,
+   "ten": 512
+  },
+  "done": [
+   "box"
+  ],
+  "weapons": [
+   "toybox",
+   "planes"
+  ],
+  "passives": [],
+  "relics": [],
+  "figures": [
+   "linnea",
+   "tinn",
+   "flint",
+   "rune"
+  ],
+  "stages": [
+   "meadow",
+   "pines"
+  ],
+  "seenRelics": [
+   "bell",
+   "hourglass",
+   "favourite",
+   "operaglass",
+   "thorns"
+  ],
+  "evolved": [
+   "longbow",
+   "quill"
+  ],
+  "kills": {
+   "beetle": 5210,
+   "ant": 4100,
+   "moth": 1220,
+   "dustbunny": 980,
+   "spider": 4,
+   "silverfish": 2010,
+   "larva": 310
+  },
+  "secrets": [],
+  "runs": 14,
+  "dawns": 4,
+  "time": 9000,
+  "last": {
+   "stage": "meadow",
+   "night": 4,
+   "hero": "linnea",
+   "vows": []
+  }
+ },
+ "seen": [
+  "hint:move",
+  "hint:plot",
+  "hint:build",
+  "hint:pour",
+  "hint:lamp",
+  "hint:ready",
+  "hint:melee",
+  "hint:coins",
+  "hint:jam",
+  "hint:thief",
+  "hint:steady",
+  "hint:ability",
+  "hint:dash",
+  "hint:upgrade",
+  "hint:lampup",
+  "hint:mech",
+  "hint:ult",
+  "night:hurt",
+  "night:auto",
+  "night:dash",
+  "enemy:silverfish",
+  "enemy:beetle",
+  "enemy:ant",
+  "enemy:dustbunny",
+  "enemy:pillbug",
+  "enemy:earwig",
+  "enemy:larva",
+  "enemy:moth",
+  "enemy:woodworm",
+  "enemy:weevil",
+  "enemy:mold",
+  "enemy:hornet",
+  "enemy:stag",
+  "enemy:spiderling",
+  "enemy:spider",
+  "mech:cove:tide",
+  "mech:mill:gust",
+  "mech:stave:bell",
+  "mech:aurora:icebreak",
+  "mech:garden:lanterns",
+  "mech:temple:sluice",
+  "mech:oasis:sandstorm"
+ ]
+}

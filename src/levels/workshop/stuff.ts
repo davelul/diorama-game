@@ -4,14 +4,13 @@
  */
 import * as THREE from 'three';
 import { Batch, Geo, ball, box, cyl, extrude, lathe, ring, sheet, sweep, tube, xform, type V2, type V3 } from '@/kit';
-import { GOLD_TRIM } from '@/kit/island';
 import { clamp01 } from '@/core/math';
 import type { Shine } from './shine';
 
 export const TAU = Math.PI * 2, PI = Math.PI;
 export const C = {
   white: '#e4def3', pale: '#d0c9e8', shade: '#b6afd8', lilac: '#a29cce', slate: '#56609a', deep: '#3c478c', navy: '#2b3478',
-  gold: GOLD_TRIM, pale_gold: '#ffe2a0', copper: '#5694a6', copper_l: '#a4d6d0', copper_d: '#3c7690', bronze: '#a87c58', bronze_d: '#7a5648', iron: '#4b5080', royal: '#3450bc', star: '#ffe9a8', rose: '#d8578e',
+  /** the gold of the islands (GOLD_TRIM), a step toward yellow: the warm sun of this place turns the full tone orange */ gold: '#e8c866', pale_gold: '#fff0a6', copper: '#5694a6', copper_l: '#a4d6d0', copper_d: '#3c7690', bronze: '#a87c58', bronze_d: '#7a5648', iron: '#4b5080', royal: '#3450bc', star: '#ffe9a8', rose: '#d8578e',
 };
 /** surfaces: [name in the kit]. Stone is calm here, the painted ashlar only where a wall is large */
 export const M = { stone: 'limestone', wall: 'wall.ashlar', fine: 'marble', gold: 'gold', bronze: 'brass', copper: 'matte', roof: 'matte', iron: 'iron', cloth: 'linen', plain: 'matte' } as const;
@@ -37,6 +36,8 @@ export const hoop = (out: V2[], inn: V2[], d: number, bevel = 0.02): Geo => extr
 export const star = (n: number, R: number, r: number, turn = 0): V2[] => Array.from({ length: n * 2 }, (_, i): V2 => { const a = (i / (n * 2)) * TAU + turn, q = i % 2 ? r : R; return [Math.sin(a) * q, Math.cos(a) * q]; }).reverse();
 /** the sign of the forge: four long points, four short */
 export const sign = (R: number): V2[] => Array.from({ length: 16 }, (_, i): V2 => { const a = (i / 16) * TAU, q = i % 2 ? R * 0.30 : i % 4 ? R * 0.52 : R; return [Math.sin(a) * q, Math.cos(a) * q]; }).reverse();
+/** a rim of even make round the sign: from R0 out to R1, standing on z0, as high as z1 */
+export function signRim(R0: number, R1: number, z0: number, z1: number): Geo { const I = sign(R0), O = sign(R1), q: [V3, V3, V3, V3][] = []; for (let i = 0; i < 16; i++) { const j = (i + 1) % 16, p = (v: V2, z: number): V3 => [v[0], v[1], z]; q.push([p(O[i], z1), p(O[j], z1), p(I[j], z1), p(I[i], z1)], [p(O[i], z0), p(O[j], z0), p(O[j], z1), p(O[i], z1)], [p(I[j], z0), p(I[i], z0), p(I[i], z1), p(I[j], z1)]); } return quads(q); }
 /** a cut stone: three planes per side, pointed above, blunt or pointed below. Grows from y 0 */
 export const gem = (r: number, h: number, n = 6, o: { foot?: number; shoulder?: number; turn?: number } = {}): Geo => facet([[r * (o.foot ?? 0.62), 0], [r, h * 0.16], [r * 0.88, h * (o.shoulder ?? 0.72)], [0, h]], n, { cap: false, base: true, turn: o.turn });
 export { ball, box, cyl, extrude, lathe, ring, sweep, tube, sheet };
@@ -103,3 +104,11 @@ export function gable(b: Batch, at: V3, rot: number, w: number, d: number, h: nu
 import { beam } from '@/kit';
 /** a straight piece from a to b with sharp corners */
 export const beamed = (a: V3, c: V3, w: number, h = w): Geo => beam(a, c, w, h, { bevel: 0, wobble: 0 });
+
+/** gold ivy: a stem along P with leaves to both sides, and a white star here and there. `out` = away from the wall at a point of it */
+export function ivy(b: Batch, P: V3[], out: (p: V3) => V3, k = 1, seed = 1): void {
+  b.add(tube(P, 0.04 * k, { around: 4 }), M.gold, { color: '#b5a050' }); for (let j = 0; j < P.length; j++) { const o = out(P[j]), a = Math.atan2(o[0], o[2]), h = (n: number): number => Math.abs(Math.sin(seed * 17.3 + j * 9.7 + n * 5.1)); for (const e of [-1, 1]) { const q = (0.62 + 0.42 * h(e)) * k; b.add(extrude([[0, 0], [0.13 * q, 0.12 * q], [0.07 * q, 0.3 * q], [0, 0.38 * q], [-0.07 * q, 0.3 * q], [-0.13 * q, 0.12 * q]], 0.03, { bevel: 0 }), M.gold, { at: [P[j][0] + o[0] * 0.05, P[j][1], P[j][2] + o[2] * 0.05], rot: [-0.3, a, e * (0.7 + 0.5 * h(e + 3))], color: h(e + 1) > 0.5 ? '#eedc8e' : '#d6bc62' }); }
+    if (h(8) > 0.72) b.add(extrude(sign(0.15 * k), 0.05, { bevel: 0.01 }), M.plain, { at: [P[j][0] + o[0] * 0.12, P[j][1] + 0.1, P[j][2] + o[2] * 0.12], rot: [0, a, h(9)], color: '#fff6e0' }); }
+}
+/** a way up a flat wall that looks to +z: from (x, 0) to (x + dx, h), with a few turns */
+export const climb = (x: number, dx: number, h: number, z: number, seed = 1, n = 9): V3[] => Array.from({ length: n + 1 }, (_, i): V3 => { const t = i / n; return [x + dx * t + 0.22 * Math.sin(t * 7 + seed * 2.1), h * t, z]; });

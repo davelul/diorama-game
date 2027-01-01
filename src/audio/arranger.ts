@@ -8,19 +8,20 @@ import { RISE, type PercId } from './dsp/perc';
 import type { Lead, Mode, Part, Score, Section, When } from './scores/types';
 import { above, harmonize, midi, parseChords, parseLine, pcOf, scaleSet, step, voice, type Chord, type Note } from './theory';
 
-export interface Situation { mode: Mode; intensity: number /* 0..1 */; night: number /* 0..1 */ }
+export interface Situation { mode: Mode; intensity: number /* 0..1 */; night: number /* 0..1 */; air?: number /* 0..1: how much is flying about, or about to */ }
 export interface NoteEvent { t: number /* s from bar start */; dur: number /* s */; inst: InstId; midi: number; vel: number; bus: string }
 export interface HitEvent { t: number; perc: PercId; vel: number; bus: string }
 export interface Bar { dur: number; notes: NoteEvent[]; hits: HitEvent[]; gains: Record<string, number>; chords: Chord[]; section: string; barInSection: number; sectionStart: boolean; unit: number; tr: number /* semitones away from the written key */ }
 export interface Step { sec: string; tr: number; voices: { lead: string; harm: boolean; line: string }[] }
 
-interface Parsed { bars: number; ch: Chord[][]; mel: Note[][] | null; pu: Note[] | null; puLen: number; lines: Record<string, Note[][]>; scale: Set<number>; dyn: number }
+interface Parsed { early: { under: number; mel: Note[][] } | null; bars: number; ch: Chord[][]; mel: Note[][] | null; pu: Note[] | null; puLen: number; lines: Record<string, Note[][]>; scale: Set<number>; dyn: number }
 export function parseSection(s: Section, score: Pick<Score, 'bar' | 'key' | 'scale'>, name = ''): Parsed {
   const ch = parseChords(s.ch, score.bar, name), mel = s.mel ? parseLine(s.mel, score.bar, name + '.mel') : null; let pu: Note[] | null = null, puLen = 0;
   if (s.pu) { puLen = s.pu.trim().split(/\s+/).reduce((a, t) => a + (t.includes(':') ? parseFloat(t.split(':')[1]) : 1), 0); pu = parseLine(s.pu, puLen, name + '.pu')[0]; }
   const lines: Record<string, Note[][]> = {}; for (const [k, v] of Object.entries(s.lines ?? {})) { lines[k] = parseLine(v, score.bar, `${name}.${k}`); if (lines[k].length !== ch.length) throw new Error(`${name}.${k}: ${lines[k].length} bars, chords have ${ch.length}`); }
   if (mel && mel.length !== ch.length) throw new Error(`${name}: melody has ${mel.length} bars, chords have ${ch.length}`);
-  return { bars: ch.length, ch, mel, pu, puLen, lines, scale: s.scale ? scaleSet(pcOf(s.scale[0]), s.scale[1]) : scaleSet(pcOf(score.key), score.scale), dyn: s.dyn ?? 1 };
+  const early = s.early ? { under: s.early.under, mel: parseLine(s.early.mel, score.bar, name + '.early') } : null; if (early && early.mel.length !== ch.length) throw new Error(`${name}.early: ${early.mel.length} bars, chords have ${ch.length}`);
+  return { early, bars: ch.length, ch, mel, pu, puLen, lines, scale: s.scale ? scaleSet(pcOf(s.scale[0]), s.scale[1]) : scaleSet(pcOf(score.key), score.scale), dyn: s.dyn ?? 1 };
 }
 /** `A2:fiddle,reed/h,horn=cnt H^2:violin B:-` */
 export function parseForm(src: string): Step[] {
@@ -29,6 +30,7 @@ export function parseForm(src: string): Step[] {
 /** Is this part playing now, and how loudly? */
 export function partGain(w: When, s: Situation, pass: number, sec = ''): number {
   if ((w.in && !w.in.split(' ').includes(sec)) || (w.out && w.out.split(' ').includes(sec))) return 0;
+  if (w.air) return s.mode === 'draft' ? 0 : w.air * (s.air ?? 0);
   let g = (s.mode === 'build' ? w.b : s.mode === 'wave' ? w.w : s.mode === 'boss' ? (w.x ?? 0) * 0.87 : w.d) ?? 0; if (!g) return 0;
   if (s.mode === 'wave') { const lo = w.min ?? 0, hi = w.max ?? 1.01; if (s.intensity < lo || s.intensity > hi) return 0; g *= 0.8 + 0.2 * clamp((s.intensity - lo) / 0.3, 0, 1); }
   if (w.turn && !w.turn.slice(1).includes(pass % w.turn[0])) return 0;
@@ -84,7 +86,7 @@ export class Arranger {
     // ---- the tune
     const nextStep = last ? after : null, np = nextStep?.voices.length ? this.sections[nextStep.sec] : null;
     st.voices.forEach((v, vi) => {
-      const L = sc.leads[v.lead]; if (!L) throw new Error(`${sc.id}: no lead "${v.lead}"`); const src = v.line ? sec.lines[v.line] : sec.mel; bar.gains['L:' + v.lead] = L.g * LIFT[sit.mode]; if (!src) return;
+      const L = sc.leads[v.lead]; if (!L) throw new Error(`${sc.id}: no lead "${v.lead}"`); const src = v.line ? sec.lines[v.line] : sec.early && sit.mode === 'wave' && sit.intensity < sec.early.under ? sec.early.mel : sec.mel; bar.gains['L:' + v.lead] = L.g * LIFT[sit.mode]; if (!src) return;
       let notes = src[bi]; if (!v.line && np?.pu) notes = cut(notes, sc.bar - np.puLen);
       if (v.harm) { const k = v.lead; notes = harmonize(notes, chordAt, sec.scale, this.harm[k] ?? null); this.harm[k] = notes.length ? notes[notes.length - 1].midi : null; }
       this.play(bar, notes, L, v, sec, { time, accent, arch, push, unit, human, put, soft: v.line ? 0.62 : v.harm ? 0.66 : vi > 0 ? 0.8 : 1, pass, sec: st.sec, tr });
@@ -107,6 +109,7 @@ export class Arranger {
   private peek(m: Mode): Step { const keep = { ...this.pos[m] }; this.advance(m); const s = this.stepNow(m); this.pos[m] = keep; return s; }
 
   private play(bar: Bar, notes: Note[], L: Lead, v: Step['voices'][number], sec: Parsed, k: { time(u: number): number; accent(u: number): number; arch: number; push: number; unit: number; human(ms: number): number; put(n: NoteEvent): void; soft: number; pass: number; sec: string; tr: number }): void {
+    const mate = L.with, solo = k.put; if (mate) k = { ...k, put: (n) => { solo(n); solo({ ...n, inst: mate.inst, midi: n.midi + mate.oct, vel: n.vel * mate.g ** 0.8 /* a note's strength is its velocity to the power of 1.25 */ }); } };
     const r = this.r, bus = 'L:' + v.lead, oct = (L.oct ?? 0) + this.fold(k.sec, v.line, L, k.tr), late = (L.late ?? 0) + (v.harm ? 0.006 : 0), orn = v.line || v.harm ? 0 : (L.orn ?? 0) * (0.6 + 0.4 * Math.min(1, k.pass / 6));
     notes.forEach((n, i) => {
       const t0 = k.time(n.t) + late + k.human(9), end = k.time(n.t + n.dur) + late; const m = n.midi + oct; const next = notes[i + 1]; const leap = i > 0 ? Math.abs(n.midi - notes[i - 1].midi) : 0;

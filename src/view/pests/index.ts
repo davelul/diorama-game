@@ -18,10 +18,11 @@ import { spider, spiderling } from './models/spiders';
 import { larva, mold, pillbug, woodworm } from './models/soft';
 import { dustbunny, dustling } from './models/slimes';
 import { wyvern } from './models/wyvern';
+import { perPest } from '@/content/standins';
 
-const FACT: Record<EnemyId, () => PestModel> = { silverfish, beetle, ant, earwig, weevil, stag, dustbunny, dustling, larva, mold, pillbug, woodworm, moth, hornet, hawkmoth, spiderling, spider, centipede, mouse };
+const FACT: Record<EnemyId, () => PestModel> = perPest({ silverfish, beetle, ant, earwig, weevil, stag, dustbunny, dustling, larva, mold, pillbug, woodworm, moth, hornet, hawkmoth, spiderling, spider, centipede, mouse, wyvern });
 /** Sculpted and animated, but without rules yet: no wave, no text, no icon. To see one: ?lab=pests&type=wyvern. To put it in the game: give it an EnemyId and move it up into FACT. */
-export const EXTRA: Record<string, () => PestModel> = { wyvern };
+export const EXTRA: Record<string, () => PestModel> = {};
 /** Sculpted when asked for: `play` for the game camera, `fine` for photo mode, the cabinet and anything seen up close, `crowd` for hundreds at once (Night Swarm). */
 export type PestLod = 'play' | 'fine' | 'crowd';
 const CROWD: Record<string, number> = { low: 0.36, medium: 0.5, high: 0.62 };

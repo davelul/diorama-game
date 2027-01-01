@@ -2,7 +2,7 @@
 import { Batch, ball, box, cyl, extrude, lathe, ring, sheet, tube, type V2, type V3 } from './kit';
 import { damp, lerp, smooth } from '@/core/math';
 import { LAMP, PLACES, ground } from './land';
-import { FROST, GLYPHS, GOLD, IVORY, NAVY, PI, gem, lancet, rune, starPoly } from './craft';
+import { FROST, GLYPHS, GOLD, NAVY, PI, gem, lancet, rune, starPoly } from './craft';
 
 const C = PLACES.obs, Q = PLACES.porch, FACE = Math.atan2(Q.x - C.x, Q.z - C.z), BACK = 0.95;
 /** the house stands at the back of its terrace, so that the star has air all round it */
@@ -41,5 +41,5 @@ export function observatory(b: Batch): Obs {
   });
   // ---- the step under the star
   const py = ground(Q.x, Q.z), top = HEART[1] - 1.74 - py; b.at([Q.x, py, Q.z], FACE, () => { b.add(lathe([[1.16, -0.6], [1.16, top * 0.45], [1.02, top * 0.55], [1.02, top], [0, top]], 8, { crease: 20, bevel: 0.02 }), 'limestone', { color: '#efe5d6', rot: PI / 8 }); b.add(lathe([[1.0, top - 0.02], [1.05, top + 0.01], [1.05, top + 0.05], [0.92, top + 0.06]], 8, { crease: 20 }), 'brass.polished', { rot: PI / 8, color: GOLD }); });
-  st.update = (dt, _t, night) => { st.open = damp(st.open, smooth(0.3, 0.7, night), 0.7, dt); }; void IVORY; return st;
+  st.update = (dt, _t, night) => { st.open = damp(st.open, smooth(0.3, 0.7, night), 0.7, dt); }; return st;
 }

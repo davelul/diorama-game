@@ -60,6 +60,7 @@ export class GuestRoom {
       case 'ping': this.tell({ m: 'pong', t: c.t }); break;
       case 'welcome': this.selfId = text(c.id, 24); this.info = infoFromWire(c.info); if (this.run?.session && this.link) this.run.session.setLink(this.link); this.welcome?.(); this.hooks.changed(); break;
       case 'lobby': this.info = infoFromWire(c.info); this.hooks.changed(); break;
+      case 'card?': { const p = this.hooks.card?.(); if (p) this.player = p; this.tell({ m: 'profile', player: this.player }); break; }
       case 'start': this.begin(c); break;
       case 'go': if (this.run && c.run === this.run.id) { this.run.live = true; for (const f of this.run.go) f(); this.run.go = []; this.run.fail = []; } break;
       case 'over': if (this.run && c.run === this.run.id) { this.finish(new NetError('unknown', 'run is over')); this.hooks.over(); } break;

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import { Rng } from '@/core/rng';
-import { lerp, smooth } from '@/core/math';
+import { lerp } from '@/core/math';
 import { Air, CRYSTAL_HUES, Crystals, Paint, Rocks, Spill, bob, islet, type Islet, type RockLook } from '@/kit/island';
 import { ISLES, ISLETS, ground, isle, isleAt, shore, type Isle } from './land';
 import { depthAt, type Isles, type Loop } from './isles';
@@ -60,8 +60,6 @@ export class Under {
     const len = H * 0.17 + 0.6; crystals.cluster({ at: [tip[0], tip[1] + 0.25, tip[2]], dir: [r.range(-0.1, 0.1), -1, r.range(-0.1, 0.1)], r: len * 0.17, len, n: 5, spread: 0.4, on: rocks, glow: 1.8 }); air.halo(tip[0], tip[1] - len * 0.3, tip[2], len * 1.5, GLOW, 0.9);
     // where the sun and the camera look: a family breaks out between the courses
     const n = i.id === 'hub' || i.id === 'obs' ? 3 : 2; let s0 = 0, best = -1; for (const p of l.pts) if (p.nz > best) { best = p.nz; s0 = p.s; } for (let j = 0; j < n; j++) { let p = l.at(s0 + (j - (n - 1) / 2) * l.len * 0.17 + r.range(-0.6, 0.6)); for (let t = 0; t < 5 && p.nz < 0.35; t++) p = l.at(p.s + (j < (n - 1) / 2 ? 1 : -1)); const y = p.y - r.range(1.7, 2.5), sz = r.range(0.9, 1.3); crystals.cluster({ at: [p.x - p.nx * 0.42, y, p.z - p.nz * 0.42], dir: [p.nx * 0.9, 0.15, p.nz * 0.9], r: sz * 0.15, len: sz, n: 5, spread: 0.8 }); air.halo(p.x + p.nx * 0.5, y + 0.1, p.z + p.nz * 0.5, sz * 1.25, GLOW, 0.75); }
-    void smooth;
   }
   dispose(): void { for (const f of this.off) f(); }
 }
-void isle;

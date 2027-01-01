@@ -3,22 +3,23 @@
  * (the 3D ghost shows in the open centre), hold it to pour coins.
  *   tap  = open / choose          hold = pour into what is chosen          walk away = close
  */
-import type { Branch, Command, GameState, Tower, TowerId } from '@/sim/types';
-import { TOWER_IDS } from '@/sim/types';
+import type { Branch, Command, GameState, Tower, TowerId, TowerLevel } from '@/sim/types';
 import type { LevelDef } from '@/levels/types';
-import { SAME, TOWERS, describeTower, sameKind, sellValue, towerCost, towerDesc, towerName, upgradeCost } from '@/content';
+import { SAME, TOWERS, describeTower, sameKind, priceOf, sellValue, TOWER_AFTER, towerDesc, towerName, towersBuilt } from '@/content';
+import { holds } from '@/content/hand';
 import type { Action, InputManager } from '@/core/input';
 import { View, el, h, q, replay, setClass, setHidden, setHtml, setText, setVar, t } from '../dom';
 import { S } from '../strings';
 import { icon, towerIcon } from '../icons';
-import { JAM_ICON } from './notes';
+import { JAM_ICON } from './edge';
 import { Plate, type PlateWorld } from './plate';
 import { glyphHtml, richText, uiBus } from '../widgets';
 
 export interface Projected { x: number; y: number; behind: boolean }
 export interface PlotPreview { plot: number; tower: TowerId; branch: Branch; level: number }
 interface Item { kind: 'build' | 'up' | 'sell'; tower: TowerId; branch: Branch; cost: number; locked?: string; ang: number; el: HTMLElement; costEl: HTMLElement; key: number }
-const STD = TOWER_IDS.filter((x) => x !== 'pins');
+/** what the ring offers on ordinary ground. The ones a player has not brought are shown, but closed. */
+const std = (): TowerId[] => towersBuilt().filter((x) => x !== 'pins' && TOWER_AFTER[x] !== undefined);
 const HOLD = 0.2, SELL = 0.65;
 
 /** where the longest names may break */
@@ -59,10 +60,13 @@ export class PlotMenu extends View {
     if (this.plot < 0) return false;
     if (a === 'interact') { if (rep) return true; if (down) this.pressClosed(); else { const tap = this.heldT >= 0 && this.heldT < HOLD; this.release(); if (tap && this.canOpen()) this.show(); } return true; }
     // a number key at an empty plot picks and pours in one go
-    const d = /^slot(\d+)$/.exec(a); if (d) { const p = this.o.def.plots[this.plot]; const id = STD[Number(d[1]) - 1]; if (!down) { this.release(); return true; } if (rep || !id || p.kind !== 'std' || this.tower()) return !!rep; if (s.unlocked && !s.unlocked.includes(id)) { uiBus.sound('deny'); return true; } if (this.o.payAtOnce()) this.o.send({ t: 'build', plot: this.plot, tower: id }); else { this.o.send({ t: 'select', plot: this.plot, tower: id }); this.heldT = HOLD; this.mustRelease = false; } return true; }
+    const d = /^slot(\d+)$/.exec(a); if (d) { const p = this.o.def.plots[this.plot]; const id = std()[Number(d[1]) - 1]; if (!down) { this.release(); return true; } if (rep || !id || p.kind !== 'std' || this.tower()) return !!rep; if (!this.has(s, id)) { uiBus.sound('deny'); return true; } if (this.o.payAtOnce()) this.o.send({ t: 'build', plot: this.plot, tower: id }); else { this.o.send({ t: 'select', plot: this.plot, tower: id }); this.heldT = HOLD; this.mustRelease = false; } return true; }
     if (down && !rep && (a === 'next' || a === 'sell') && this.canOpen()) { this.show(); if (a === 'sell') this.handle('sell', true, false); return true; }
     return false;
   }
+  /** what the next step costs whoever holds this ring: the same question the host asks (priceOf) */
+  private cost(s: GameState, type: TowerId, tw?: Tower, branch: Branch = ''): number { return priceOf(s, this.o.slot, type, ((tw?.level ?? 0) + 1) as TowerLevel, branch); }
+  /** did this player bring it along? */ private has(s: GameState, id: TowerId): boolean { return holds(s.heroes[this.o.slot]?.hand ?? 0, id); }
   private tower(p = this.plot): Tower | undefined { return this.s?.towers.find((x) => x.plot === p); }
   private canOpen(): boolean { const p = this.o.def.plots[this.plot]; return !!p && (p.kind === 'std' || !!this.tower()); }
   private pressClosed(): void {
@@ -96,8 +100,8 @@ export class PlotMenu extends View {
         h('span.tok', { html: locked ? icon('lock') : kind === 'sell' ? icon('sell') : kind === 'up' && !branch ? icon('up') : towerIcon(tower, branch) }), num.length === 1 ? h('span.hk.num', null, num) : null, costEl);
       this.items.push({ kind, tower, branch, cost, locked, ang, el: e, costEl, key }); this.ring.append(e);
     };
-    if (!tw) STD.forEach((id, i) => { const lk = s.unlocked && !s.unlocked.includes(id) ? (TOWERS[id].unlock === 1 ? t(S.plot.lockedOne) : t(S.plot.locked, { n: TOWERS[id].unlock })) : undefined; mk('build', id, '', towerCost(s, id), i * (360 / STD.length), i + 1, lk); });
-    else { if (tw.level < 3) mk('up', tw.type, '', upgradeCost(s, tw), 0, 1); else if (tw.level === 3) { mk('up', tw.type, 'a', upgradeCost(s, tw, 'a'), -52, 1); mk('up', tw.type, 'b', upgradeCost(s, tw, 'b'), 52, 2); } mk('sell', tw.type, '', 0, 180, 9); }
+    if (!tw) std().forEach((id, i, all) => { const after = TOWER_AFTER[id] ?? 0, lk = this.has(s, id) ? undefined : after === 1 ? t(S.plot.lockedOne) : t(S.plot.locked, { n: after }); mk('build', id, '', this.cost(s, id), i * (360 / all.length), i + 1, lk); });
+    else { if (tw.level < 3) mk('up', tw.type, '', this.cost(s, tw.type, tw), 0, 1); else if (tw.level === 3) { mk('up', tw.type, 'a', this.cost(s, tw.type, tw, 'a'), -52, 1); mk('up', tw.type, 'b', this.cost(s, tw.type, tw, 'b'), 52, 2); } mk('sell', tw.type, '', 0, 180, 9); }
     setClass(this.ring, 'few', !!tw); this.ring.hidden = false; replay(this.ring, 'show'); uiBus.sound('open'); this.o.input.camLock.add(0);
     const st = s.plots?.[this.openPlot]; let first = tw ? 0 : this.items.findIndex((x) => x.tower === st?.want); if (first < 0) first = this.items.findIndex((x) => !x.locked && x.cost <= s.gold); this.setHi(Math.max(0, first), true); this.place(); this.costs(s);
   }
@@ -117,7 +121,7 @@ export class PlotMenu extends View {
     }
     if (!it.branch) { const rows = describeTower(it.tower, this.level, '', { level: this.level + 1, branch: '' }).slice(0, 7); return [head(towerIcon(it.tower), t(S.plot.upgrade, { n: this.level + 1 }), t(d.name), it.cost), h('dl.rows', null, rows.map((r) => { const ch = r.next && t(r.next) !== t(r.value), up = (r.better ?? 0) > 0; return h('div', { class: ch ? (up ? 'up' : r.better ? 'dn' : 'ch') : '' }, h('dt', null, t(r.label)), h('dd.num', null, ch ? [h('span.old', null, t(r.value)), h('span.arr', null, '→'), t(r.next!)] : t(r.value))); })), ...(this.level === 2 ? [h('p.foot', null, t(S.plot.later, { a: t(d.a.name), b: t(d.b.name) }))] : [])]; }
     const A = describeTower(it.tower, 3, '', { level: 4, branch: 'a' }), B = describeTower(it.tower, 3, '', { level: 4, branch: 'b' }); const keys = [...new Set([...A, ...B].map((r) => r.key))]; const cell = (r: (typeof A)[number] | undefined, on: boolean): Node => { const ch = r?.next && t(r.next) !== t(r.value); return h('td.num', { class: `${on ? 'on ' : ''}${ch ? ((r!.better ?? 0) > 0 ? 'up' : r!.better ? 'dn' : 'ch') : ''}` }, r ? t(r.next ?? r.value) : '–'); };
-    const on = it.branch, cost = (b: Branch): number => upgradeCost(this.s!, tw!, b);
+    const on = it.branch, cost = (b: Branch): number => this.cost(this.s!, tw!.type, tw, b);
     return [h('p.role', null, t(S.plot.branch)), h('table.cmp', null, h('thead', null, h('tr', null, h('td'), h('th.now', { scope: 'col' }, h('span.rico', { html: towerIcon(it.tower) }), h('b', null, t(S.plot.now))), (['a', 'b'] as const).map((b) => h('th', { scope: 'col', class: on === b ? 'on' : '' }, h('span.rico', { html: towerIcon(it.tower, b) }), h('b', { style: { '--n': Math.max(...soft(t(d[b].name)).split(/[ \u00ad-]/).map((w) => w.length)) } }, soft(t(d[b].name))), tw ? price(cost(b)) : null)))),
       h('tbody', null, keys.slice(0, 8).map((k) => { const a = A.find((r) => r.key === k), b = B.find((r) => r.key === k); return h('tr', null, h('th', { scope: 'row' }, t((a ?? b)!.label)), h('td.num.now', null, a && a.value ? t(a.value) : '–'), cell(a, on === 'a'), cell(b, on === 'b')); }))), h('p.cdesc', null, t(d[on].desc)), ...this.dear(it.tower, on, SAME.expert)];
   }
@@ -159,7 +163,7 @@ export class PlotMenu extends View {
   private updateTag(s: GameState, dt: number, tw?: Tower): void {
     const p = this.o.def.plots[this.plot]; const showTag = !!p && !this.open && ((!tw && s.phase === 'build') || this.stay > (this.shown ? 0 : 0.15)); setHidden(this.tag, !showTag); this.shown = showTag; if (!showTag || !p) { this.seat.rest(); return; }
     const st = s.plots?.[this.plot]; const c = this.o.project(p.x, this.o.def.height(p.x, p.z) + (tw ? 4.4 : 1.9), p.z);
-    const want = st?.want; const cost = want ? st!.cost : tw && tw.level < 3 ? upgradeCost(s, tw) : !tw && p.kind === 'path' ? towerCost(s, 'pins') : 0; const poured = st?.poured ?? 0;
+    const want = st?.want; const cost = want ? st!.cost : tw && tw.level < 3 ? this.cost(s, tw.type, tw) : !tw && p.kind === 'path' ? this.cost(s, 'pins') : 0; const poured = st?.poured ?? 0;
     setHtml(this.tagKey, glyphHtml(this.o.input.glyph(0, 'interact')));
     let title: string, sub = '';
     if (tw && tw.disabledT > 0) { title = t(S.jam[tw.jam || 'knock']); sub = t(S.plot.jammed, { n: Math.ceil(tw.disabledT) }); }

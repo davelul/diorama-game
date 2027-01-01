@@ -1,8 +1,11 @@
 import type { LevelDef, MechDef, WaveGroup } from '@/levels/types';
 import { Sim, type SlotCommand } from '@/sim/sim';
-import type { Branch, Command, EnemyId, GameState, HeroId, MoveInput, RunSetup, SimEvent, TowerId } from '@/sim/types';
+import { HEROES } from '@/content/heroes';
+import { player } from '@/sim/setup';
+import type { AbilitySlot, Branch, Command, EnemyId, GameState, HeroId, MoveInput, RunSetup, SimEvent, TowerId } from '@/sim/types';
 import type { Mob, TowerX } from '@/sim/world';
 
+/** a seat with nothing special about it, for whoever needs one: everything left out is at its neutral value */ export { player };
 const none = { en: '', no: '' };
 /** One straight road from x = -30 to the Lamp at x = 30, plots either side, a barricade spot in the middle. */
 export function flat(o: Partial<LevelDef> = {}): LevelDef {
@@ -16,7 +19,7 @@ export function flat(o: Partial<LevelDef> = {}): LevelDef {
 }
 export const mech = (o: Partial<MechDef>): MechDef => ({ id: 'm', name: none, desc: none, kind: 'interact', x: 0, z: 14, cd: 10, warn: 0.5, dur: 1, shapes: ['all'], effect: {}, ...o });
 export const setup = (o: Partial<RunSetup> & { hero?: HeroId; perks?: string[]; n?: number } = {}): RunSetup => {
-  const { hero = 'linnea', perks = [], n = 1, ...r } = o; return { levelId: 'testbed', mode: 'campaign', difficulty: 'proper', seed: 7, mutators: [], players: Array.from({ length: n }, (_, i) => ({ playerId: `p${i}`, name: `P${i}`, hero, color: i, perks })), ...r };
+  const { hero = 'linnea', perks = [], n = 1, ...r } = o; return { levelId: 'testbed', mode: 'campaign', difficulty: 'proper', seed: 7, mutators: [], players: Array.from({ length: n }, (_, i) => player({ playerId: `p${i}`, name: `P${i}`, hero, color: i, perks })), ...r };
 };
 export const idle: MoveInput = { mx: 0, mz: 0, pour: false, focus: 0 };
 
@@ -31,6 +34,12 @@ export class Rig {
   noHero(): this { for (const h of this.s.heroes) this.sim.removePlayer(h.id); return this; }
   run(sec: number, each?: () => void): SimEvent[] { const out: SimEvent[] = []; for (let i = 0, n = Math.round(sec * 30); i < n; i++) { out.push(...this.sim.step(this.input, [])); each?.(); } this.ev = out; return out; }
   cmd(cmd: Command, slot = 0): SimEvent[] { const c: SlotCommand = { slot, cmd }; return this.sim.step(this.input, [c]); }
+  /** an ability of the first one here, where it is told to go or where it finds itself */
+  cast(slot: AbilitySlot, x?: number, z?: number): SimEvent[] { return this.cmd({ t: 'cast', slot, ...(x === undefined ? {} : { x, z }) }); }
+  /** the ability everybody had before there were four, and how long until it is back */
+  q(x?: number, z?: number): SimEvent[] { return this.cast(this.first, x, z); }
+  get first(): 'a' | 'b' | 'c' { return HEROES[this.s.heroes[0].hero].echo as 'a'; }
+  get qCd(): number { return this.s.heroes[0][`${this.first}Cd`]; }
   /** build for free, bypassing the purse */
   tower(plot: number, type: TowerId, level = 1, branch: Branch = ''): TowerX {
     const g = this.s.gold, gone = this.s.heroes[0]?.state === 'gone'; if (gone) this.s.heroes[0].state = 'alive'; this.s.gold = 1e6; this.cmd({ t: 'build', plot, tower: type }); for (let l = 1; l < level; l++) this.cmd({ t: 'upgrade', plot, branch: l === 3 ? branch || 'a' : undefined }); this.s.gold = g; if (gone) this.s.heroes[0].state = 'gone'; const t = this.sim.towerAt(plot); if (!t) throw new Error(`no ${type}`); return t;

@@ -3,12 +3,14 @@ import type { AtmoKey } from '@/levels/types';
 import { PRESET, atmo } from '@/render/presets';
 
 export const NIGHT: AtmoKey[] = [
-  // the last of the sun, pink on the birches; lanterns are being lit
-  atmo(PRESET.golden, 0, { sunAz: -98, sunEl: 21, sunColor: '#ffc4a4', sunI: 4.6, skyTop: '#4a5cc4', skyMid: '#9a9ce4', skyLow: '#f4b8b8', skyI: 1.4, bounce: '#6a6488', fog: { color: '#f0d4dc', density: 0.004, y: 0, h: 4, rays: 0.8 }, night: 0.45, clouds: 0.1, exposure: 1.06 }),
+  // the last of the sun lies flat and gold over the grass; lanterns are being lit
+  atmo(PRESET.golden, 0, { sunAz: -98, sunEl: 24, sunColor: '#ffcf96', sunI: 5.0, skyTop: '#3f6cd0', skyMid: '#8fb0ec', skyLow: '#ffd0a4', skyI: 1.35, bounce: '#7c7a60', fog: { color: '#ffe2c4', density: 0.0035, y: 0, h: 4, rays: 0.8 }, night: 0.3, clouds: 0.1, exposure: 1.08 }),
+  // a minute and a half later it is redder, and no less
+  atmo(PRESET.golden, 0.11, { sunAz: -103, sunEl: 21, sunColor: '#ffb87c', sunI: 4.7, skyTop: '#4058c4', skyMid: '#9a98e0', skyLow: '#ffb898', skyI: 1.4, bounce: '#74685c', fog: { color: '#f8ccb8', density: 0.004, y: 0, h: 4, rays: 0.8 }, night: 0.5, clouds: 0.08, exposure: 1.1 }),
   // blue hour, rose along the edges
-  atmo(PRESET.blue, 0.12, { sunAz: -108, sunEl: 19, sunColor: '#e89cc0', sunI: 2.2, skyTop: '#2c50b8', skyMid: '#6c86e4', skyLow: '#dca4c8', skyI: 1.5, bounce: '#444c8c', fog: { color: '#9cacec', density: 0.0045, y: 0, h: 4 }, night: 0.85, exposure: 1.2, clouds: 0.06 }),
+  atmo(PRESET.blue, 0.2, { sunAz: -110, sunEl: 19, sunColor: '#f0a0a8', sunI: 2.5, skyTop: '#2c50b8', skyMid: '#6c86e4', skyLow: '#e4a4c0', skyI: 1.5, bounce: '#4c5084', fog: { color: '#a4acec', density: 0.0045, y: 0, h: 4 }, night: 0.85, exposure: 1.2, clouds: 0.06 }),
   // night. The moon has come up over the birches and lays their shadows down the hill
-  atmo(PRESET.moonlit, 0.26, { sunAz: 152, sunEl: 34, sunColor: '#9cbcff', sunI: 2.2, skyTop: '#16327c', skyMid: '#3864c0', skyLow: '#6478c4', skyI: 1.3, bounce: '#2c3c7c', fog: { color: '#5c84e0', density: 0.0045, y: 0, h: 4 }, night: 1, exposure: 1.2, clouds: 0 }),
+  atmo(PRESET.moonlit, 0.3, { sunAz: 152, sunEl: 34, sunColor: '#9cbcff', sunI: 2.2, skyTop: '#16327c', skyMid: '#3864c0', skyLow: '#6478c4', skyI: 1.3, bounce: '#2c3c7c', fog: { color: '#5c84e0', density: 0.0045, y: 0, h: 4 }, night: 1, exposure: 1.2, clouds: 0 }),
   // midnight, such as it is
   atmo(PRESET.moonlit, 0.5, { sunAz: 146, sunEl: 40, sunColor: '#a4c4ff', sunI: 2.3, skyTop: '#122c74', skyMid: '#3460bc', skyLow: '#5c74c4', skyI: 1.3, bounce: '#283a78', fog: { color: '#547ce0', density: 0.005, y: 0, h: 4 }, night: 1, exposure: 1.2, clouds: 0 }),
   // the birds have opinions, the light has not

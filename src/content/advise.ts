@@ -1,11 +1,11 @@
 /** After a defeat: what broke through, and what could answer it. Belongs to the rules; the report page prints the lines as they come. */
 import type { L } from '@/core/i18n';
 import type { LevelDef } from '@/levels/types';
-import type { EnemyId, GameState, HeroId, TowerId } from '@/sim/types';
+import { BRANCH_LEVEL, type EnemyId, type GameState, type HeroId, type TowerId } from '@/sim/types';
 import { ENEMIES } from './enemies';
-import { benchStars, unlockedTowers, type Profile } from './progress';
+import { benchStars, TOWER_AFTER, towersAfter, unlockedTowers, type Profile } from './progress';
 import { fill, l } from './text';
-import { sameKind, towerCost, TOWERS, towersAfter, upgradeCost } from './towers';
+import { priceOf, sameKind, TOWERS } from './towers';
 import { canBuyPerk, PERKS, perksCost } from './workbench';
 
 /** `tower`, `enemy` or `hero`: the picture beside the line. `plot`: an index into `def.plots`. */
@@ -13,7 +13,8 @@ export interface Advice { text: L; tower?: TowerId; enemy?: EnemyId; hero?: Hero
 
 /** Six ways to get past a row of towers. */
 export type Trouble = 'air' | 'shell' | 'crowd' | 'under' | 'jam' | 'big';
-const TROUBLE: Record<EnemyId, Trouble> = { silverfish: 'crowd', beetle: 'crowd', dustbunny: 'crowd', dustling: 'crowd', moth: 'air', pillbug: 'shell', ant: 'crowd', earwig: 'crowd', larva: 'shell', woodworm: 'under', weevil: 'jam', mold: 'big', hornet: 'air', stag: 'shell', spiderling: 'crowd', spider: 'big', centipede: 'big', mouse: 'big', hawkmoth: 'air' };
+const TROUBLE: Record<EnemyId, Trouble> = { silverfish: 'crowd', beetle: 'crowd', dustbunny: 'crowd', dustling: 'crowd', moth: 'air', pillbug: 'shell', ant: 'crowd', earwig: 'crowd', larva: 'shell', woodworm: 'under', weevil: 'jam', mold: 'big', hornet: 'air', stag: 'shell', spiderling: 'crowd', spider: 'big', centipede: 'big', mouse: 'big', hawkmoth: 'air',
+  sapper: 'crowd', knight: 'shell', bats: 'air', balloon: 'air', wyvern: 'air', dragon: 'big', shade: 'under' };
 export const troubleOf = (e: EnemyId): Trouble => TROUBLE[e] ?? 'crowd';
 /** What there is to know about it. */
 const HOW: Record<Trouble, L> = {
@@ -61,7 +62,7 @@ export function advise(s: GameState, profile: Profile, def?: Pick<LevelDef, 'plo
   const sum = new Map<Trouble, number>(); for (const [e, v] of bites) sum.set(troubleOf(e), (sum.get(troubleOf(e)) ?? 0) + v); const kind = [...sum].sort((a, b) => b[1] - a[1])[0]?.[0]; const worst = bites.filter(([e]) => troubleOf(e) === kind).sort((a, b) => b[1] - a[1])[0];
   if (kind && worst) { const part = Math.round((100 * worst[1]) / total), name = BIG[worst[0]] ?? ENEMIES[worst[0]].plural; out.push({ enemy: worst[0], text: fill(l(`{name} did {part} % of the damage to the Lamp. ${(OWN[worst[0]] ?? HOW[kind]).en}`, `{name} sto for {part} % av skaden på Lampen. ${(OWN[worst[0]] ?? HOW[kind]).no}`), { name, part: String(part) }) }); }
   // ---- which tower answers it
-  const have = s.unlocked, now = unlockedTowers(profile).filter((t) => !have.includes(t)); const next = towersAfter(99).filter((t) => !have.includes(t) && !now.includes(t)).sort((a, b) => TOWERS[a].unlock - TOWERS[b].unlock)[0]; const best = (t: TowerId): number => s.towers.reduce((n, q) => (q.type === t ? Math.max(n, q.level) : n), 0);
+  const have = s.unlocked, now = unlockedTowers(profile).filter((t) => !have.includes(t)); const next = towersAfter(99).filter((t) => !have.includes(t) && !now.includes(t)).sort((a, b) => (TOWER_AFTER[a] ?? 0) - (TOWER_AFTER[b] ?? 0))[0]; const best = (t: TowerId): number => s.towers.reduce((n, q) => (q.type === t ? Math.max(n, q.level) : n), 0);
   if (s.mode === 'campaign' || s.mode === 'endless' || s.mode === 'daily') {
     const list = kind ? ANSWER[kind] : ANSWER.crowd; const pick = (ok: (t: TowerId) => boolean): [TowerId, L] | undefined => list.find(([t]) => ok(t)); const say = (t: TowerId, why: L, en: string, no: string): void => { out.push({ tower: t, text: fill(l(en, no), { t: TOWERS[t].name, why }) }); };
     const fresh = pick((t) => now.includes(t)), unused = pick((t) => have.includes(t) && !best(t)), small = pick((t) => have.includes(t) && best(t) > 0 && best(t) < 3), soon = pick((t) => t === next);
@@ -72,12 +73,12 @@ export function advise(s: GameState, profile: Profile, def?: Pick<LevelDef, 'plo
     else if (soon) say(soon[0], soon[1], 'The next diorama you finish gives you {t}: {why}', 'Neste diorama du klarer, gir deg {t}: {why}');
   }
   // ---- one habit
-  const habits: [number, Advice][] = []; const add = (w: number, a: Advice): void => { habits.push([w, a]); }; const share = (s.wave - 1) / Math.max(1, s.waves), std = s.towers.filter((t) => TOWERS[t.type].plot === 'std'), cheapest = Math.min(...have.filter((t) => TOWERS[t].plot === 'std').map((t) => towerCost(s, t)), ...s.towers.filter((t) => t.level < 3).map((t) => upgradeCost(s, t)));
+  const habits: [number, Advice][] = []; const add = (w: number, a: Advice): void => { habits.push([w, a]); }; const share = (s.wave - 1) / Math.max(1, s.waves), std = s.towers.filter((t) => TOWERS[t.type].plot === 'std'), cheapest = Math.min(...have.filter((t) => TOWERS[t].plot === 'std').map((t) => priceOf(s, -1, t, 1, '')), ...s.towers.filter((t) => t.level < 3).map((t) => priceOf(s, -1, t.type, (t.level + 1) as 2 | 3, '')));
   if (s.gold >= Math.max(90, cheapest * 1.5)) add(10, { text: fill(l('You had {n} coins left. They do nothing in the purse.', 'Du hadde {n} mynter igjen. De gjør ingenting i pungen.'), { n: String(Math.floor(s.gold)) }) });
   if (def) { const v = plotViews(def), taken = new Set(s.towers.map((t) => t.plot)), order = v.map((x, i) => [x, i]).filter(([x]) => x > 0).sort((a, b) => b[0] - a[0]); const free = order.find(([, i]) => !taken.has(i)), poor = std.filter((t) => free && v[t.plot] < free[0] * 0.7).length; if (free && poor && order.indexOf(free) < Math.max(3, order.length * 0.4)) add(8, { plot: free[1], text: l('One of the best plots stood empty: it sees more of the road than some you used.', 'En av de beste tomtene sto tom: den ser mer av veien enn flere du brukte.') });
     if (s.stats.mechs === 0 && s.wave > 3 && def.mechs.some((m) => m.kind === 'interact')) add(4.5, { text: l('The mechanism was never pulled. Wait until the road is full, then do.', 'Mekanismen ble aldri brukt. Vent til veien er full, og bruk den da.') }); }
   const crowd = [...new Set(std.map((t) => t.type))].map((t) => [t, sameKind(s, t)] as const).sort((a, b) => b[1] - a[1])[0]; if (crowd && crowd[1] >= 4 && crowd[1] > std.length * 0.6) add(7, { tower: crowd[0], text: fill(l('{n} of the same kind: each one more costs more. Another kind is cheaper, and sees other things.', '{n} av samme slag: hvert nytt blir dyrere. Et annet slag er billigere og ser andre ting.'), { n: String(crowd[1]) }) });
-  if (std.length >= 5 && s.wave > 6 && !std.some((t) => t.level >= 4)) add(6.5, { text: l('Many small towers. One at level 4 does the work of several at level 1.', 'Mange små tårn. Ett på nivå 4 gjør jobben til flere på nivå 1.') });
+  if (std.length >= 5 && s.wave > 6 && !std.some((t) => t.level >= BRANCH_LEVEL)) add(6.5, { text: l('Many small towers. One at level 4 does the work of several at level 1.', 'Mange små tårn. Ett på nivå 4 gjør jobben til flere på nivå 1.') });
   if (s.lamp.level === 0 && s.wave > 5) add(6, { text: l('The Lamp can be improved as well. Brighter light slows whoever comes close.', 'Lampen kan også bli bedre. Sterkere lys bremser dem som kommer nær.') });
   if (s.stats.stolen >= 60) add(5.5, { enemy: 'earwig', text: fill(l('{n} coins left with a thief. Stop it on the way out, and they are yours again.', '{n} mynter gikk ut døra med en tyv. Ta den på vei ut, så er de dine igjen.'), { n: String(Math.round(s.stats.stolen)) }) });
   if (kind === 'jam' && s.stats.freed < 2) add(6.2, { enemy: 'weevil', text: l('Stand beside a tower that is stuck, and it comes loose much sooner.', 'Stå ved siden av et tårn som sitter fast, så løsner det mye fortere.') });

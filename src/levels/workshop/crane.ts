@@ -3,7 +3,7 @@ import type { Batch, V2, V3 } from '@/kit';
 import { chain } from '@/kit';
 import { LAMP, PROPS } from './land';
 import { Shine } from './shine';
-import { C, M, TAU, ball, banner, beamed, belt, box, cyl, emblem, facet, frame, gem, gothic, grow, hoop, extrude, lathe, merlons, rose, spire, tube, windowed } from './stuff';
+import { C, M, TAU, ball, banner, beamed, belt, box, cyl, emblem, facet, frame, gem, gothic, grow, hoop, ivy, extrude, lathe, merlons, rose, spire, tube, windowed } from './stuff';
 
 const T = PROPS.lampBase, DX = LAMP.x - T.x, DZ = LAMP.z - T.z, LEN = Math.hypot(DX, DZ);
 /** which way the arm points, as rotation.y */ export const AIM = Math.atan2(-DZ, DX);
@@ -14,6 +14,7 @@ export function craneTower(b: Batch, s: Shine): void {
     belt(b, 2.58, 3.3, n, { h: 0.26, out: 0.14 }); belt(b, 2.46, 6.4, n, { h: 0.22, out: 0.12 }); belt(b, 3.02, 8.16, n, { h: 0.16, out: 0.08 });
     for (let k = 0; k < n; k++) { const a = (k / n) * TAU, p = (r: number, y: number): V3 => [Math.sin(a) * r, y, Math.cos(a) * r]; b.add(box(0.72, 0.5, 0.3, { bevel: 0.05 }), M.stone, { at: p(2.86, 8.8), rot: a, color: C.white }); b.add(box(0.5, 0.8, 0.5, { bevel: 0.06, taper: 1.3 }), M.stone, { at: p(2.5, 7.55), rot: a, color: C.pale });
       const face = Math.abs(((a + 2.2) % TAU) - 0) ; void face; if (k % 2 === 0) { windowed(b, s, p(2.43, 4.3), a, 0.66, 1.45, { deep: 0.1, bars: false }); windowed(b, s, p(2.0, 8.95), a, 0.6, 1.2, { deep: 0.1, bars: false }); } else if (k !== 5 && k !== 7) b.add(box(0.34, 2.7, 0.42, { bevel: 0.06, taper: 0.8 }), M.stone, { at: p(2.72, 1.9), rot: a, color: C.pale }); }
+    for (const [a0, h, k] of [[0.35, 3.4, 1], [-1.3, 2.6, 2], [0.9, 2.2, 3]]) ivy(b, Array.from({ length: 11 }, (_, i): V3 => { const t = i / 10, y = 0.6 + h * t, a = a0 + 0.35 * t + 0.07 * Math.sin(t * 8 + k), r = 3.12 - 0.34 * Math.min(1, t * 2.2) - 0.1 * t; return [Math.sin(a) * r, y, Math.cos(a) * r]; }), (p) => { const l = Math.hypot(p[0], p[2]); return [p[0] / l, 0, p[2] / l]; }, 1.2, k);
     // the front door looks to the star, a banner over it
     for (const a of [-0.52]) b.at([0, 0, 0], a, () => { const g = gothic(1.35, 2.2); b.at([0, 0.6, 2.72], () => { b.add(hoop(grow(g, 0.24), g, 0.5, 0.03), M.stone, { color: C.white }); b.add(hoop(grow(g, 0.07), g, 0.1, 0.01), M.gold, { at: [0, 0, 0.26], color: C.gold }); b.add(extrude(g, 0.12, { bevel: 0 }), M.bronze, { at: [0, 0, 0.04], color: C.bronze_d }); b.add(box(0.06, 1.9, 0.06), M.gold, { at: [0, 0.95, 0.12], color: C.gold }); for (const y of [0.5, 1.2]) b.add(box(1.25, 0.09, 0.06), M.gold, { at: [0, y, 0.12], color: C.gold }); }); banner(b, [0, 6.2, 2.62], 0, 1.3, 2.5, { free: 0.4 }); for (let i = 0; i < 3; i++) b.add(box(2.2 + i * 0.3, 0.16, 0.5, { bevel: 0.03 }), M.stone, { at: [0, 0.5 - i * 0.17, 3.45 + i * 0.3], color: C.white }); });
   });

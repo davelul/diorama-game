@@ -1,4 +1,4 @@
-/** The real night without the picture, for the dev page (`/?page=night&screen=play`): real rules, real glue (src/swarm/run.ts), real rooms (`&net=local`, second window with `&join=CODE`), dots instead of pests. Nothing here needs WebGL, so a whole night can be played through in a minute by a script. */
+/** The real night without the picture, for the dev page (`/?page=night&screen=play`): real rules, real glue (src/swarm/run.ts), real rooms (`&net=local`, second window with `&join=CODE`), dots instead of monsters. Nothing here needs WebGL, so a whole night can be played through in a minute by a script. */
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { Engine } from '@/render/engine';
 import { tr } from '@/core/i18n';
@@ -28,7 +28,7 @@ class Table {
   }
 }
 export interface DevTable { run: NightRun | null; lobby: NetLobby; flow: MenuFlow; tick(dt: number): void; dispose(): void }
-/** menus and nights in a circle: desk, night, report, desk … */
+/** menus and nights in a circle: Camp, night, report, Camp … */
 export function playTable(ui: UI): DevTable {
   let run: NightRun | null = null, table: Table | null = null; const lobby = createLobby();
   const end = (): void => { run?.dispose(); run = null; T.run = null; table = null; ui.input.menuMode = true; }, leave = (then: () => void): void => { end(); then(); };

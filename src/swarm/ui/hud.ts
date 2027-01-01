@@ -1,6 +1,6 @@
 /**
  * The interface over a night. Mounted by the glue (src/swarm/run.ts, quickrun.ts): everything it needs comes in through the options, everything the player decides goes out through `send`.
- * Everything hugs the edges; the middle belongs to the figure. `update` runs every frame and writes only what has changed: transforms, words, a few variables. It never measures the page.
+ * Everything hugs the edges; the middle belongs to the Warden. `update` runs every frame and writes only what has changed: transforms, words, a few variables. It never measures the page.
  */
 import '@/ui/style/base.css';
 import '@/ui/style/hud.css';
@@ -19,6 +19,7 @@ import { uiBus } from '@/ui/widgets';
 import type { StageDef } from '../stages/types';
 import type { SwarmCommand, SwarmEvent, SwarmHero, SwarmState } from '../types';
 import { big, pestName, playerName } from './book';
+import { abilityClock } from './abilities';
 import { Hand } from './cards';
 import { ChestStage } from './chest';
 import { installInks, sign } from './icons';
@@ -28,6 +29,7 @@ import { Buffs, MeCard, Thumbs } from './parts/me';
 import { Announce, CutIn, Fate, Hints, Slips, evolvedNews } from './parts/news';
 import { TopEdge } from './parts/top';
 import { WorldMarks } from './parts/world';
+import { STAGE_NAMES } from './rules';
 import { Stall, Waiting } from './stall';
 import { N } from './strings';
 
@@ -36,12 +38,13 @@ export interface SwarmHud { event(e: SwarmEvent): void; update(s: SwarmState, dt
 
 /** A friend in the corner: who, how they are, and when they will be back. */
 class Mate extends View {
-  private bar!: HTMLElement; private note!: HTMLElement; private name!: HTMLElement; private cam!: HTMLElement; private key = '';
+  private bar!: HTMLElement; private note!: HTMLElement; private name!: HTMLElement; private cam!: HTMLElement; private pip!: HTMLElement; private key = '';
   constructor(readonly slot: number) { super('mate n-mate'); }
-  protected build(): void { this.key = ''; this.cam = h('span.mc'); this.name = h('b.mn'); this.bar = h('i'); this.note = h('small.mp'); this.root.append(this.cam, h('span.mx', null, this.name, h('span.n-tbar', null, this.bar), this.note)); }
-  update(x: SwarmHero, help: boolean): void {
+  protected build(): void { this.key = ''; this.cam = h('span.mc'); this.name = h('b.mn'); this.bar = h('i'); this.note = h('small.mp'); this.pip = h('i.n-apip', { hidden: true }); this.root.append(this.pip, this.cam, h('span.mx', null, this.name, h('span.n-tbar', null, this.bar), this.note)); }
+  /** `own`: there is room to say when their own ability is ready; in a company of four only the great one is told */
+  update(x: SwarmHero, help: boolean, time: number, own: boolean): void {
     const k = x.hero + x.name + x.color; if (k !== this.key) { this.key = k; this.cam.innerHTML = heroPic(x.hero); this.name.innerHTML = playerSign(x.id); this.name.append(playerName(x)); setVar(this.root, '--pc', `var(--p${x.color})`); }
-    const f = Math.round((x.maxHp > 0 ? Math.max(0, x.hp / x.maxHp) : 0) * 60) / 60; setVar(this.bar, '--hp', f); setClass(this.root, 'down', x.state === 'down'); setClass(this.root, 'low', x.state === 'alive' && f < 0.3); setHidden(this.root, x.state === 'gone'); setClass(this.root, 'charged', x.ult >= 0.999);
+    const f = Math.round((x.maxHp > 0 ? Math.max(0, x.hp / x.maxHp) : 0) * 60) / 60; setVar(this.bar, '--hp', f); setClass(this.root, 'down', x.state === 'down'); setClass(this.root, 'low', x.state === 'alive' && f < 0.3); setHidden(this.root, x.state === 'gone'); setClass(this.root, 'charged', x.ult >= 0.999); const A = own && x.state === 'alive' ? abilityClock(x, time) : null; setHidden(this.pip, !A || A.left > 0);
     setText(this.note, x.state !== 'down' ? '' : help && x.reviveP > 0.02 ? t(N.hud.helping) : help ? `${t(N.hud.down)} · ${Math.ceil(x.downT)}` : t(x.downT > 0 ? N.hud.down : N.hud.out));
   }
 }
@@ -67,15 +70,16 @@ class NightHud extends View implements SwarmHud {
 
   update(s: SwarmState, dt: number, net?: { ping: number; reconnecting: boolean; note: string }): void {
     const c = this.c; c.s = s; const me = mine(c); if (!me) return;
-    if (!this.started) { this.started = true; if (s.time < 3) this.ann.say({ cls: 'night', title: t(c.stage.name), sub: `${s.mode === 'daily' ? t(N.start.daily) : s.mode === 'endless' ? t(N.start.endless) : t(N.start.title, { n: s.night })}${c.stage.trick ? ` · ${t(c.stage.trick.name)}: ${t(c.stage.trick.desc)}` : ''}`, dur: 4.2, prio: 5 }); }
+    if (!this.started) { this.started = true; if (s.time < 3) this.ann.say({ cls: 'night', title: t(STAGE_NAMES[c.stage.id]), sub: `${s.mode === 'daily' ? t(N.start.daily) : s.mode === 'endless' ? t(N.start.endless) : t(N.start.title, { n: s.night })}${c.stage.trick ? ` · ${t(c.stage.trick.name)}: ${t(c.stage.trick.desc)}` : ''}`, dur: 4.2, prio: 5 }); }
     this.top.update(dt); this.bag.update(dt); this.me.update(dt); this.buffs.update(); this.thumbs.update(); if (!this.cov) this.world.update(dt); this.kills.set(s.kills, dt); this.gold.set(me.gold, dt); setClass(this.fast, 'on', s.speed > 1); setHidden(this.fast, c.net);
-    if (s.heroes.length > 1) for (let i = 0, k = 0; i < s.heroes.length; i++) { if (i === c.slot) continue; let m = this.mates[k]; if (!m || m.slot !== i) { m?.dispose(); this.mates[k] = m = new Mate(i).mount(this.people); } m.update(s.heroes[i], canBeHelped(s, s.heroes[i])); k++; }
+    if (s.heroes.length > 1) for (let i = 0, k = 0; i < s.heroes.length; i++) { if (i === c.slot) continue; let m = this.mates[k]; if (!m || m.slot !== i) { m?.dispose(); this.mates[k] = m = new Mate(i).mount(this.people); } m.update(s.heroes[i], canBeHelped(s, s.heroes[i]), s.time, s.heroes.length < 4); k++; }
     const note = net ? net.note || (net.ping > 180 ? t(N.hud.ping, { n: Math.round(net.ping / 10) * 10 }) : '') : ''; setHidden(this.info, !note); if (note) { setText(this.info, note); setClass(this.info, 'bad', !!net?.reconnecting); }
     this.hand.update(dt); this.chest.update(dt); this.stall.update(dt); this.fate.update(); this.wait.update(); const table = this.hand.open || this.chest.up || this.stall.up; if (!table) { if (!this.cuts.busy) this.ann.update(dt); this.hints.update(dt); } this.cuts.update(dt, table); this.slips.update(dt);
     const low = me.state === 'alive' && me.hp < me.maxHp * 0.3 && !table, h2 = `${table ? 'table ' : ''}${low ? 'danger ' : ''}${isTouch(c) ? 'is-touch ' : ''}${me.state !== 'alive' ? 'fallen ' : ''}${s.phase === 'victory' || s.phase === 'defeat' ? 'over' : ''}`; if (h2 !== this.hides) { this.hides = h2; this.root.className = `night ${h2}`; }
   }
   event(e: SwarmEvent): void {
-    const c = this.c, s = c.s, slot = c.slot;
+    const c = this.c, s = c.s, slot = c.slot, x = e as { e: string; by?: number; slot?: string }; /* the events of the ability; the rules send them once they have it */
+    if (x.e === 'cast') { if (x.by === slot) this.hints.done('dash'); return; } if (x.e === 'denied' && x.slot === 'a') { if (x.by === slot) this.me.no('a'); return; }
     switch (e.e) {
       case 'hurt': if (e.by === slot) this.me.hurt(e.dmg); break; case 'heal': if (e.by === slot) this.me.heal(e.v); break;
       case 'pickup': if (e.by === slot && !e.kind.startsWith('glim') && e.kind !== 'coin') this.slips.find(e.kind, e.value); break;

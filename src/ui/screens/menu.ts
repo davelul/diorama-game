@@ -1,4 +1,4 @@
-import { ACHIEVEMENTS, CABINET, ENEMIES, MUTATORS, isCleared, isPinned, starsLeft, unlockedLevels } from '@/content';
+import { ACHIEVEMENTS, CABINET, enemiesBuilt, MUTATORS, isCleared, isPinned, starsLeft, unlockedLevels } from '@/content';
 import { getLang, setLang } from '@/core/i18n';
 import type { EnemyId } from '@/sim/types';
 import { h, t } from '../dom';
@@ -22,7 +22,7 @@ import { HowScreen } from './how';
 export class MenuScreen extends Screen {
   constructor(private f: MenuFlow) { super(f.ui, 'menu'); }
   protected build(): void {
-    const { f, ui } = this, p = ui.store.profile, M = S.menu, d0 = ui.store.data; const spare = starsLeft(p); const pins = (Object.keys(ENEMIES) as EnemyId[]).filter((e) => isPinned(p, e)).length;
+    const { f, ui } = this, p = ui.store.profile, M = S.menu, d0 = ui.store.data; const spare = starsLeft(p); const pins = enemiesBuilt().filter((e) => isPinned(p, e)).length;
     const item = (k: string, ic: UiIcon, label: string, on: () => void, note?: string, hot = false): HTMLElement => h('button.menuitem', { 'data-k': k, 'data-snd': 'open', on: { click: on } }, h('span.mi', { html: icon(ic) }), h('span.mt', null, label, note ? h('em', { class: hot ? 'hot' : '' }, note) : null));
     /** a game: the large part is for playing alone, the small one beside it for playing with friends */
     const way = (g: 'guard' | 'swarm', k: string, pals: string, art: string, title: string, sub: string, on: () => void, withPals: () => void): HTMLElement => h('div.duo', { class: g }, h('button.lead', { 'data-auto': d0.lastGame === g || undefined, 'data-k': k, 'data-snd': 'open', on: { click: on } }, h('i.wdots'), h('span.wart', { 'aria-hidden': 'true', html: art }), h('span.wt', null, h('b', null, title), h('small', null, sub))), h('button.pals', { 'data-k': pals, 'data-snd': 'open', 'aria-label': `${title}, ${t(M.withFriends)}`, on: { click: withPals } }, h('span', { html: icon('people') }), h('small', null, t(M.withFriends))));
@@ -35,7 +35,7 @@ export class MenuScreen extends Screen {
         way('swarm', 'swarm', 'swarm-online', (['hornet', 'dustbunny', 'mouse'] as const).map((x) => pestPic(x)).join(''), t(M.swarm), d0.swarm.runs ? t(M.nightNext, { n: d0.swarm.last.night }) : t(M.swarmSub), () => f.desk(), () => f.together('swarm'))),
       h('nav.mlist', null,
         item('bench', 'wrench', t(M.bench), () => ui.open(new BenchScreen(ui)), spare > 0 ? t(M.sparePl, { n: spare }) : undefined, true),
-        item('drawer', 'drawer', t(M.drawer), () => ui.open(new DrawerScreen(ui)), pins ? `${pins}/${Object.keys(ENEMIES).length}` : undefined),
+        item('drawer', 'drawer', t(M.drawer), () => ui.open(new DrawerScreen(ui)), pins ? `${pins}/${enemiesBuilt().length}` : undefined),
         item('badges', 'trophy', t(M.badges), () => ui.open(new BadgesScreen(ui)), p.achievements.length ? `${p.achievements.length}/${ACHIEVEMENTS.length}` : undefined),
         item('how', 'book', t(M.how), () => ui.open(new HowScreen(ui))), item('settings', 'gear', t(M.settings), () => ui.open(new SettingsScreen(ui)))),
       h('button.dailytag', { 'data-k': 'daily', 'data-snd': 'stamp', style: { '--lv': a, '--lv-2': b }, on: { click: () => f.daily() } }, h('span.dem', { html: levelEmblem(d.levelId) }), h('span.dt', null, h('small.latin', null, t(M.daily)), h('b', null, t(levelInfo(d.levelId).name)), h('span.dmut', null, d.mutators.map((m) => t(MUTATORS[m]!.name)).join(' · ')), h('small', null, best ? t(M.dailyBest, { n: best }) : t(M.dailyNone)))),

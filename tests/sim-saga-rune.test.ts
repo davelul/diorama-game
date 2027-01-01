@@ -1,7 +1,7 @@
 /** Saga (sword) and Rune (ink): what the sheet says is what happens. */
 import { describe, expect, it } from 'vitest';
 import { CHARM_IDS, CHARMS, charmFits } from '@/content/charms';
-import { ABILITY, HEROES, SWING_HIT } from '@/content/heroes';
+import { abilityOf, HEROES, SWING, SWING_HIT } from '@/content/heroes';
 import { EF, HF, type HeroId, type SimEvent } from '@/sim/types';
 import type { Mob } from '@/sim/world';
 import { flat, Rig } from './sim-util';
@@ -14,7 +14,7 @@ const of = <E extends SimEvent['e']>(ev: SimEvent[], e: E): Extract<SimEvent, { 
 describe('Saga', () => {
   it('strikes left, right, and hard from above; the blow lands a moment after the stroke begins', () => {
     const r = at('saga', 2); const m = r.dummy('beetle', 30); const first = r.run(1 / 30); expect(of(first, 'swing').map((e) => e.step)).toEqual([1]); expect(lost(m)).toBe(0); r.run(SWING_HIT[1] + 0.05); expect(lost(m)).toBeGreaterThan(HEROES.saga.dmg * 0.8);
-    const ev = r.run(4); const steps = of(ev, 'swing').map((e) => e.step); expect(steps.slice(0, 5)).toEqual([2, 3, 1, 2, 3]); expect(r.has('shot')).toBe(false); expect(of(ev, 'hit').every((e) => e.src === 'blade')).toBe(true); const hits = of(ev, 'hit').filter((e) => !e.crit).map((e) => e.dmg); expect(Math.max(...hits) / Math.min(...hits)).toBeCloseTo(ABILITY.swing.chop, 0);
+    const ev = r.run(4); const steps = of(ev, 'swing').map((e) => e.step); expect(steps.slice(0, 5)).toEqual([2, 3, 1, 2, 3]); expect(r.has('shot')).toBe(false); expect(of(ev, 'hit').every((e) => e.src === 'blade')).toBe(true); const hits = of(ev, 'hit').filter((e) => !e.crit).map((e) => e.dmg); expect(Math.max(...hits) / Math.min(...hits)).toBeCloseTo(SWING.chop, 0);
   });
   it('hits everything in front of her and nobody behind; a full turn takes them all', () => {
     const r = at('saga', 0); const front = [31.5, 32.5].map((s) => r.dummy('beetle', s)), back = r.dummy('beetle', 27); r.input[0].focus = front[0].e.id; r.run(2.4); expect(front.every((m) => lost(m) > 0)).toBe(true); expect(lost(back)).toBe(0);
@@ -25,16 +25,16 @@ describe('Saga', () => {
   });
   it('jumps for a moth that comes close, and cannot reach one that does not', () => { const r = at('saga', 2); const m = r.dummy('moth', 30); const ev = r.run(1); expect(of(ev, 'swing')[0].up).toBe(true); expect(lost(m)).toBeGreaterThan(0); const q = at('saga', 8); const n = q.dummy('moth', 30); q.run(2); expect(lost(n)).toBe(0); });
   it('Gold Seam: through the line, then the seam bursts', () => {
-    const r = at('saga', 0, -3); const l = [28.5, 30, 31.5].map((s) => r.dummy('pillbug', s)); const h = r.s.heroes[0]; r.sim.w.heroes[0].cd = 99; const ev = [...r.cmd({ t: 'q', x: 0, z: 0 }), ...r.run(0.4)]; expect(h.x).toBeGreaterThan(1); expect(of(ev, 'q').length).toBe(1); const z = r.s.zones.find((o) => o.kind === 'seam')!; expect(z.r * 2).toBeCloseTo(h.x + 3, 0); expect(z.dir).toBeCloseTo(Math.PI / 2, 1); const cut = l.map(lost); expect(cut.every((v) => v > 0)).toBe(true);
+    const r = at('saga', 0, -3); const l = [28.5, 30, 31.5].map((s) => r.dummy('pillbug', s)); const h = r.s.heroes[0]; r.sim.w.heroes[0].cd = 99; const ev = [...r.q(0, 0), ...r.run(0.4)]; expect(h.x).toBeGreaterThan(1); expect(of(ev, 'cast').length).toBe(1); const z = r.s.zones.find((o) => o.kind === 'seam')!; expect(z.r * 2).toBeCloseTo(h.x + 3, 0); expect(z.dir).toBeCloseTo(Math.PI / 2, 1); const cut = l.map(lost); expect(cut.every((v) => v > 0)).toBe(true);
     const later = r.run(0.8); expect(of(later, 'burst').map((e) => e.kind)).toEqual(['seam']); l.forEach((m, i) => expect(lost(m)).toBeGreaterThan(cut[i] * 1.5));
   });
   it('Gold Wire hangs and cuts whoever crosses; Good as New comes back sooner for each one felled', () => {
-    const r = charm(at('saga', 3), 'goldwire'); r.cmd({ t: 'q', x: 0, z: -1 }); r.run(0.5); r.s.heroes[0].x = 25; const m = r.spawn('beetle', 27, { hp: 100 }); r.run(3); expect(lost(m)).toBeGreaterThan(0); expect(r.s.zones.some((z) => z.kind === 'seam')).toBe(true); r.run(3); expect(r.s.zones.some((z) => z.kind === 'seam')).toBe(false);
-    const cd = (id: string): number => { const q = charm(at('saga', 0, -3), id); [28.5, 30, 31.5].forEach((s) => q.dummy('beetle', s, 5)); q.cmd({ t: 'q', x: 0, z: 0 }); q.run(1.2); return q.s.heroes[0].qCd; }; expect(cd('goodasnew')).toBeLessThan(cd('goldwire') - 3 * CHARMS.goodasnew.v.s + 0.2);
+    const r = charm(at('saga', 3), 'goldwire'); r.q(0, -1); r.run(0.5); r.s.heroes[0].x = 25; const m = r.spawn('beetle', 27, { hp: 100 }); r.run(3); expect(lost(m)).toBeGreaterThan(0); expect(r.s.zones.some((z) => z.kind === 'seam')).toBe(true); r.run(3); expect(r.s.zones.some((z) => z.kind === 'seam')).toBe(false);
+    const cd = (id: string): number => { const q = charm(at('saga', 0, -3), id); [28.5, 30, 31.5].forEach((s) => q.dummy('beetle', s, 5)); q.q(0, 0); q.run(1.2); return q.qCd; }; expect(cd('goodasnew')).toBeLessThan(cd('goldwire') - 3 * CHARMS.goodasnew.v.s + 0.2);
   });
   it('Shards: in pieces for a while, everything around suffers, then whole again', () => {
-    const go = (...c: string[]): { t: number; r: Rig; m: Mob; far: Mob } => { const r = charm(at('saga', 2), ...c); const m = r.dummy('beetle', 30), far = r.dummy('beetle', 34.6); r.cmd({ t: 'cheat', what: 'ult' }); r.cmd({ t: 'r' }); let t = 0; r.run(6, () => { if (r.s.heroes[0].flags & HF.SHARDS) t += 1 / 30; }); expect(of(r.ev, 'burst').map((e) => e.kind)).toEqual(['shards']); return { t, r, m, far }; };
-    const a = go(), b = go('dinnerservice'); expect(a.t).toBeCloseTo(ABILITY.shards.dur, 0); expect(lost(a.m)).toBeGreaterThan(HEROES.saga.dmg * 8); expect(b.t).toBeGreaterThan(a.t * 1.3); expect(lost(b.far)).toBeGreaterThan(lost(a.far)); const c = go('strongermended'); expect(c.r.s.heroes[0].flags & HF.HASTE).toBeTruthy();
+    const go = (...c: string[]): { t: number; r: Rig; m: Mob; far: Mob } => { const r = charm(at('saga', 2), ...c); const m = r.dummy('beetle', 30), far = r.dummy('beetle', 34.6); r.cmd({ t: 'cheat', what: 'ult' }); r.cast('r'); let t = 0; r.run(6, () => { if (r.s.heroes[0].flags & HF.SHARDS) t += 1 / 30; }); expect(of(r.ev, 'burst').map((e) => e.kind)).toEqual(['shards']); return { t, r, m, far }; };
+    const a = go(), b = go('dinnerservice'); expect(a.t).toBeCloseTo(abilityOf('saga', 'r').n.dur[1], 0); expect(lost(a.m)).toBeGreaterThan(HEROES.saga.dmg * 8); expect(b.t).toBeGreaterThan(a.t * 1.3); expect(lost(b.far)).toBeGreaterThan(lost(a.far)); const c = go('strongermended'); expect(c.r.s.heroes[0].flags & HF.HASTE).toBeTruthy();
   });
   it('charms that give a bow more arrows give her splinters', () => { const r = charm(at('saga', 2), 'splitquill'); r.dummy('beetle', 30); const far = r.dummy('moth', 36); const ev = r.run(2); expect(of(ev, 'shot').every((e) => e.kind === 'shard')).toBe(true); expect(lost(far)).toBeGreaterThan(0); });
 });
@@ -48,14 +48,14 @@ describe('Rune', () => {
     const r = at('rune', 5); const a = r.dummy('beetle', 30), b = r.dummy('beetle', 31); r.run(1.4); expect(lost(b)).toBeGreaterThan(0); expect(a.e.flags & EF.INKED).toBeTruthy(); expect(b.e.flags & EF.INKED).toBeTruthy(); r.sim.w.heroes[0].cd = 99; r.run(0.5); const c = r.dummy('pillbug', 31.8), b0 = lost(b); r.run(0.1); r.sim.w.kill(a, 0); const ev = r.run(0.3); expect(of(ev, 'burst').map((e) => e.kind)).toEqual(['splash']); expect(lost(b)).toBeGreaterThan(b0); expect(lost(c)).toBeGreaterThan(0); expect(c.e.flags & EF.INKED).toBeTruthy();
   });
   it('Full Stop draws them to its middle, then closes', () => {
-    const r = at('rune', 6); r.sim.w.heroes[0].cd = 99; const ahead = r.dummy('beetle', 32.6), behind = r.dummy('beetle', 27.4); const gap = ahead.e.s - behind.e.s; r.cmd({ t: 'q', x: 0, z: 0 }); r.run(1.6); expect(ahead.e.s - behind.e.s).toBeLessThan(gap * 0.4); expect(lost(ahead)).toBe(0); const ev = r.run(1); expect(of(ev, 'burst').map((e) => e.kind)).toEqual(['blot']); expect(lost(ahead)).toBeGreaterThan(HEROES.rune.dmg); expect(ahead.e.flags & EF.INKED).toBeTruthy();
-    const q = charm(at('rune', 6), 'ellipsis'); q.cmd({ t: 'q', x: 0, z: 0 }); q.run(1.3); expect(q.s.zones.filter((z) => z.kind === 'blot').length).toBe(3); const x = charm(at('rune', 6), 'exclamation'); x.sim.w.heroes[0].cd = 99; const m = x.dummy('beetle', 30); x.cmd({ t: 'q', x: 0, z: 0 }); x.run(2.4); expect(m.e.flags & EF.STUNNED).toBeTruthy();
+    const r = at('rune', 6); r.sim.w.heroes[0].cd = 99; const ahead = r.dummy('beetle', 32.6), behind = r.dummy('beetle', 27.4); const gap = ahead.e.s - behind.e.s; r.q(0, 0); r.run(1.6); expect(ahead.e.s - behind.e.s).toBeLessThan(gap * 0.4); expect(lost(ahead)).toBe(0); const ev = r.run(1); expect(of(ev, 'burst').map((e) => e.kind)).toEqual(['blot']); expect(lost(ahead)).toBeGreaterThan(HEROES.rune.dmg); expect(ahead.e.flags & EF.INKED).toBeTruthy();
+    const q = charm(at('rune', 6), 'ellipsis'); q.q(0, 0); q.run(1.3); expect(q.s.zones.filter((z) => z.kind === 'blot').length).toBe(3); const x = charm(at('rune', 6), 'exclamation'); x.sim.w.heroes[0].cd = 99; const m = x.dummy('beetle', 30); x.q(0, 0); x.run(2.4); expect(m.e.flags & EF.STUNNED).toBeTruthy();
   });
   it('The Last Chapter: announced, one after another, where they stand thickest', () => {
-    const go = (...c: string[]): SimEvent[] => { const r = charm(at('rune', 20), ...c); [29, 30, 31].forEach((s) => r.dummy('beetle', s)); r.dummy('beetle', 10); r.cmd({ t: 'cheat', what: 'ult' }); return [...r.cmd({ t: 'r' }), ...r.run(7)]; };
-    const ev = go(), signs = of(ev, 'sign'), landed = of(ev, 'burst').filter((e) => e.kind === 'sign'); expect(signs.length).toBe(ABILITY.chapter.n); expect(landed.length).toBe(signs.length); expect(Math.abs(signs[0].x)).toBeLessThan(1.5); expect(signs[signs.length - 1].last).toBe(true); expect(signs.filter((s) => Math.abs(s.x) < 3).length).toBeGreaterThan(4);
-    const r = charm(at('rune', 20), 'epilogue'); r.dummy('beetle', 30); r.cmd({ t: 'cheat', what: 'ult' }); r.cmd({ t: 'r' }); r.run(3); expect(r.s.zones.some((z) => z.kind === 'ink')).toBe(true);
-    const e = charm(at('rune', 20), 'errata'); for (let i = 0; i < 40; i++) { e.dummy('beetle', 12 + i, 60); e.dummy('beetle', 12 + i, 125); e.dummy('beetle', 12 + i, 190); }; e.cmd({ t: 'cheat', what: 'ult' }); expect(of([...e.cmd({ t: 'r' }), ...e.run(9)], 'sign').length).toBe(ABILITY.chapter.n + CHARMS.errata.v.n);
+    const go = (...c: string[]): SimEvent[] => { const r = charm(at('rune', 20), ...c); [29, 30, 31].forEach((s) => r.dummy('beetle', s)); r.dummy('beetle', 10); r.cmd({ t: 'cheat', what: 'ult' }); return [...r.cast('r'), ...r.run(7)]; };
+    const ev = go(), signs = of(ev, 'sign'), landed = of(ev, 'burst').filter((e) => e.kind === 'sign'); expect(signs.length).toBe(abilityOf('rune', 'r').n.n[1]); expect(landed.length).toBe(signs.length); expect(Math.abs(signs[0].x)).toBeLessThan(1.5); expect(signs[signs.length - 1].last).toBe(true); expect(signs.filter((s) => Math.abs(s.x) < 3).length).toBeGreaterThan(4);
+    const r = charm(at('rune', 20), 'epilogue'); r.dummy('beetle', 30); r.cmd({ t: 'cheat', what: 'ult' }); r.cast('r'); r.run(3); expect(r.s.zones.some((z) => z.kind === 'ink')).toBe(true);
+    const e = charm(at('rune', 20), 'errata'); for (let i = 0; i < 40; i++) { e.dummy('beetle', 12 + i, 60); e.dummy('beetle', 12 + i, 125); e.dummy('beetle', 12 + i, 190); }; e.cmd({ t: 'cheat', what: 'ult' }); expect(of([...e.cast('r'), ...e.run(9)], 'sign').length).toBe(abilityOf('rune', 'r').n.n[1] + CHARMS.errata.v.n);
   });
 });
 

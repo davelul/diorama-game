@@ -8,7 +8,7 @@ import { RB } from './fx/ribbons';
 import { trinket, type Trinket } from './plots/coins';
 import { uberMaterial } from './towers/paint';
 
-const CAP: Record<Trinket, number> = { coin: 260, oil: 40, spark: 40 }, KIND: Record<PickupKind, Trinket> = { coin: 'coin', bigcoin: 'coin', oil: 'oil', spark: 'spark' }, SIZE: Record<PickupKind, number> = { coin: 0.27, bigcoin: 0.46, oil: 0.4, spark: 0.36 };
+const CAP: Record<Trinket, number> = { coin: 260, oil: 40, spark: 40 }, KIND: Record<PickupKind, Trinket> = { coin: 'coin', bigcoin: 'coin', oil: 'oil', spark: 'spark', silver: 'coin' }, SIZE: Record<PickupKind, number> = { coin: 0.27, bigcoin: 0.46, oil: 0.4, spark: 0.36, silver: 0.46 };
 const T = [0.52, 0.3, 0.17], H = [1.35, 0.42, 0.12];
 /** height at age t after hopping out: three decaying arcs */
 function hop(t: number): number { for (let i = 0; i < 3; i++) { if (t < T[i]) { const k = t / T[i]; return H[i] * 4 * k * (1 - k); } t -= T[i]; } return 0; }

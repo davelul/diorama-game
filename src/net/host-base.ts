@@ -13,7 +13,7 @@ export interface Drive<Cmd> { walk(slot: number, i: MoveInput): void; bound(c: C
 
 /** One remote player. Survives a change of Link. */
 export class HostPeer<Cmd = unknown> {
-  link: Link | null; readonly waiting = new Map<number, InputEntry>(); used = 0; private primed = false; private starved = 0; /** ticks on which this peer's hero had to stand still for want of input */ dry = 0; private tokens = 30; private lows: number[] = [];
+  link: Link | null; readonly waiting = new Map<number, InputEntry>(); used = 0; private primed = false; private starved = 0; private last: MoveInput | null = null; /** ticks on which this peer's hero had to stand still for want of input */ dry = 0; private tokens = 30; private lows: number[] = [];
   readonly cmds = new Map<number, { seq: number; cmd: Cmd | null }>(); cmdNext = 1; private cmdWait = 0; readonly cmdRate: Bucket;
   acked = 0; ackEv: number; heard: number; rtt = 0; echo = 0; echoAt = 0; /** ticks since the last snapshot */ since = 99; fullAt = -1e9; size = 400; interval = 1; bytes = 0; gone = false; stop: (() => void) | null = null;
   constructor(readonly id: string, link: Link, readonly slot: number, now: number, ev: number) { this.link = link; this.heard = now; this.ackEv = ev; this.cmdRate = new Bucket(12, 30, now); }
@@ -29,8 +29,8 @@ export class HostPeer<Cmd = unknown> {
       e = this.shift();
       for (let n = 0; e && n < 3 && this.waiting.size >= HIGH - n && this.tokens > 1 && !this.boundAt(e.seq, d); n++) { d.walk(this.slot, e.in); this.tokens--; this.used = e.seq; e = this.shift(); }
     }
-    if (e) { this.tokens--; this.used = e.seq; this.starved = 0; inputs[this.slot] = e.in; }
-    else if (this.primed) { this.dry++; if (++this.starved > 12) this.primed = false; }
+    if (e) { this.tokens--; this.used = e.seq; this.starved = 0; inputs[this.slot] = this.last = e.in; }
+    else if (this.primed) { this.dry++; if (++this.starved > 12) this.primed = false; else if (this.last) { const { focus, aim, dist, atk } = this.last; inputs[this.slot] = { mx: 0, mz: 0, pour: false, focus, aim, dist, atk, hold: 0 }; } }   // a hole in the line: stands still, but goes on looking and shooting where it was told to
     this.lows.push(this.waiting.size); if (this.lows.length > 30) this.lows.shift();
     for (let c = this.cmds.get(this.cmdNext); c; c = this.cmds.get(this.cmdNext)) {
       if (c.cmd && d.bound(c.cmd) && c.seq > this.used && ++this.cmdWait < 12) break;

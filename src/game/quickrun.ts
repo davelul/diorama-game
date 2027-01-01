@@ -10,13 +10,15 @@ import { GameView } from '@/view/gameview';
 import { camFromParams } from '@/labs';
 import { Bot, COMPETENT } from '@/sim/bot';
 import { LocalSession } from './session';
-import { HERO_IDS, type Difficulty, type HeroId, type LevelId, type TowerId } from '@/sim/types';
+import { HEROES, heroesBuilt } from '@/content/heroes';
+import { player } from '@/sim/setup';
+import type { AbilitySlot, Difficulty, HeroId, LevelId, TowerId } from '@/sim/types';
 
 export async function quickRun(engine: Engine, p: URLSearchParams): Promise<(dt: number) => void> {
   const def = await loadDef((p.get('level') ?? 'testbed') as LevelId);
   const first = (p.get('hero') ?? 'linnea') as HeroId, n = Math.max(1, Math.min(4, Number(p.get('players') ?? 1)));
-  const order = [first, ...HERO_IDS.filter((h) => h !== first)];
-  const session = new LocalSession({ levelId: def.id, mode: p.has('endless') ? 'endless' : 'campaign', difficulty: (p.get('diff') ?? 'proper') as Difficulty, seed: Number(p.get('seed') ?? 7), mutators: [], players: order.slice(0, n).map((hero, i) => ({ playerId: `local${i}`, name: i ? `Bot ${i}` : 'You', hero, color: i, perks: [] })) }, def);
+  const order = [first, ...heroesBuilt().filter((h) => h !== first)];
+  const session = new LocalSession({ levelId: def.id, mode: p.has('endless') ? 'endless' : 'campaign', difficulty: (p.get('diff') ?? 'proper') as Difficulty, seed: Number(p.get('seed') ?? 7), mutators: [], players: order.slice(0, n).map((hero, i) => player({ playerId: `local${i}`, name: i ? `Bot ${i}` : 'You', hero, color: i })) }, def);
   const view = await GameView.create(engine, def, session.state, [0]);
   if (p.has('day')) view.dayOverride = Number(p.get('day'));
   await view.warm(session.state);
@@ -30,7 +32,7 @@ export async function quickRun(engine: Engine, p: URLSearchParams): Promise<(dt:
   const bots = new Map<number, Bot>(); const skill = { ...COMPETENT, early: false };
   for (let i = p.has('bot') ? 0 : 1; i < n; i++) bots.set(i, new Bot(def, i, skill, 7));
   const keys = new Set<string>(); addEventListener('keydown', (e) => keys.add(e.code)); addEventListener('keyup', (e) => keys.delete(e.code));
-  if (window.__v) { window.__v.game = { session, view }; window.__v.set = (q) => { const v = new URLSearchParams(q); cheats(v); if (v.has('cam')) still = v.get('cam') ? v : null; if (v.has('day')) view.dayOverride = Number(v.get('day')); if (v.has('yaw')) view.cam.yawOff = Number(v.get('yaw')); if (v.has('zoom')) view.cam.zoom = Number(v.get('zoom')); if (v.has('cast')) { const [t, cx, cz] = v.get('cast')!.split(','); session.send(0, { t: t as 'q' | 'r', x: cx ? Number(cx) : undefined, z: cz ? Number(cz) : undefined }); } if (v.has('hero')) { const h = session.state.heroes[0], [x, z] = v.get('hero')!.split(',').map(Number); h.x = h.px = x; h.z = h.pz = z; } }; }
+  if (window.__v) { window.__v.game = { session, view }; window.__v.set = (q) => { const v = new URLSearchParams(q); cheats(v); if (v.has('cam')) still = v.get('cam') ? v : null; if (v.has('day')) view.dayOverride = Number(v.get('day')); if (v.has('yaw')) view.cam.yawOff = Number(v.get('yaw')); if (v.has('zoom')) view.cam.zoom = Number(v.get('zoom')); if (v.has('cast')) { const [t, cx, cz] = v.get('cast')!.split(','); /* q = the one this Warden starts with; a b c r by name */ session.send(0, { t: 'cast', slot: t === 'q' ? HEROES[session.state.heroes[0].hero].echo : (t as AbilitySlot), x: cx ? Number(cx) : undefined, z: cz ? Number(cz) : undefined }); } if (v.has('hero')) { const h = session.state.heroes[0], [x, z] = v.get('hero')!.split(',').map(Number); h.x = h.px = x; h.z = h.pz = z; } }; }
   return (dt) => {
     for (const [i, b] of bots) { for (const c of b.think(session.state)) session.send(i, c); session.setInput(i, b.input); }
     if (!bots.has(0)) { const mx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), mz = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0), l = Math.hypot(mx, mz) || 1; session.setInput(0, { mx: mx / l, mz: mz / l, pour: keys.has('KeyE'), focus: 0 }); }

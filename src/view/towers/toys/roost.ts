@@ -55,7 +55,7 @@ const _e = new THREE.Vector3();
 /** where the fire meets the road: light on the ground, sparks that jump up. The flame itself is part of the dragon (fire.ts) */
 function scorch(r: Rig, f: Frame, fx: TowerFx, D: Drake, I: number, k: number, c: THREE.Color): void {
   const len = 1.55 * k * I, o = r.root.position; _e.copy(D.mouth).addScaledVector(D.ahead, len); _e.y = Math.max(o.y + 0.12, _e.y - 0.5 * k); for (let i = 0; i < 3; i++) fx.sprite(Q.GLOW, _e, (1.15 - i * 0.3) * k * I, c, 0.13 + 0.2 * f.night, 0, 0, 0.1 + i * 0.02);
-  for (let i = 0; i < 8; i++) { const u = (f.t * 1.7 + i / 8) % 1, a = i * 2.4 + Math.floor(f.t * 1.7 + i / 8) * 1.3; _b.set(_e.x + Math.sin(a) * u * 0.9 * k, _e.y + u * (1.5 - u) * 1.3 * k, _e.z + Math.cos(a) * u * 0.9 * k); fx.sprite(Q.MOTE, _b, 0.17 * k * (1 - u), i % 3 ? c : E.pale, I, 0, 0, 0.4); }
+  for (let i = 0; i < 8; i++) { const u = (f.t * 1.7 + i / 8) % 1, a = i * 2.4 + Math.floor(f.t * 1.7 + i / 8) * 1.3; _b.set(_e.x + Math.sin(a) * u * 0.9 * k, _e.y + u * (1.5 - u) * 1.3 * k, _e.z + Math.cos(a) * u * 0.9 * k); fx.sprite(Q.GLOW, _b, 0.3 * k * (1 - u), i % 3 ? c : E.pale, I, 0, 0, 0.4); }
 }
 /** one dragon of a roost: on the nest, or `s` seconds into a flight */
 function living(r: Rig, f: Frame, fx: TowerFx | null, n: string, s: number, k: number, open: number, seed: number, wrap = 0): void {
@@ -70,20 +70,20 @@ export const roost: Build = (b, v) => {
   const t = tierOf(v), br = branchOf(v), D = HIDE.dusk;
   if (t === 1) {
     const y0 = foot(b, v, R, E, { marks: true, rock: 2.0 }), top = y0 + 1.16; b.drop(1, () => columns(b, y0 - 0.06, [[0, 0, 0.44, 1.2], [-0.52, 0.28, 0.27, 0.62], [0.04, 0.6, 0.27, 0.34], [0.5, 0.34, 0.28, 0.8], [0.58, -0.24, 0.27, 1.02], [-0.58, -0.28, 0.28, 0.94], [0.02, -0.6, 0.28, 0.8]], { fire: 0.7, fr: 0.52 }));
-    b.drop(2, () => { nest(b, top - 0.02, 0.68); egg(b, D, 0.4, top + 0.1, 0.26, 0.19); egg(b, HIDE.tide, 0.24, top + 0.1, 0.46, 0.15); }); b.drop(3, () => b.at([-0.08, top + 0.1, -0.04], () => drake(b, 'd', 0.86, 'cub')));
-    return (r, f, fx) => { breathe(r, f); living(r, f, fx, 'd', f.shot, 0.86, 0.3, f.seed); beacon(r, f, fx, 'dmouth', E, 1.0); };
+    b.drop(2, () => { nest(b, top - 0.02, 0.68); egg(b, D, 0.4, top + 0.1, 0.26, 0.19); egg(b, HIDE.tide, 0.24, top + 0.1, 0.46, 0.15); }); b.drop(3, () => b.at([-0.08, top + 0.1, -0.04], () => drake(b, 'd', 0.86, 'cub'))); b.anchor('lava', 0.05, y0 + 0.5, 0.8);
+    return (r, f, fx) => { breathe(r, f); living(r, f, fx, 'd', f.shot, 0.86, 0.3, f.seed); beacon(r, f, fx, 'lava', E, 1.1); };
   }
   if (t === 2) {
     const y0 = foot(b, v, R, E, { steps: true }), H = 1.2, mid = y0 + H, top = mid + 0.62; b.drop(1, () => { shaft(b, R, { y: y0, h: H, r0: 0.8, r1: 0.7, skip: [0, 1, 7] }); face(b, 0.8, 0, y0, () => gate(b, R, E, t)); face(b, 0.76, 1, y0 + 0.6, () => archWindow(b, 0.25, 0.48, E, R.hi), 0.08); });
     b.drop(1, () => columns(b, 0, [[-0.98, 0.16, 0.26, 1.15], [-0.86, -0.36, 0.3, 2.0], [-0.44, -0.84, 0.29, 1.5]])); b.drop(2, () => columns(b, mid - 0.16, [[0, 0, 0.46, 0.76], [-0.48, 0.24, 0.27, 0.56], [0.02, 0.54, 0.27, 0.38], [0.48, 0.28, 0.27, 0.5], [0.5, -0.28, 0.28, 0.62], [0, -0.55, 0.28, 0.5]], { fire: 0.5, fr: 0.5 }));
-    b.drop(3, () => { nest(b, top - 0.02, 0.8); hoard(b, top + 0.04, 0.6, 0.12, 8); }); b.drop(4, () => b.at([0, top + 0.1, -0.02], () => drake(b, 'd', 1.06, 'young'))); b.light = { anchor: 'dmouth', color: E.lamp, intensity: 4, radius: 5, night: 1 };
-    return (r, f, fx) => { breathe(r, f); living(r, f, fx, 'd', f.shot, 1.06, 0.52, f.seed); beacon(r, f, fx, 'dmouth', E, 1.4); };
+    b.drop(3, () => { nest(b, top - 0.02, 0.8); hoard(b, top + 0.04, 0.6, 0.12, 8); }); b.drop(4, () => b.at([0, top + 0.1, -0.02], () => drake(b, 'd', 1.06, 'young'))); b.anchor('lava', 0.05, mid + 0.2, 0.9); b.light = { anchor: 'lava', color: E.lamp, intensity: 3.5, radius: 5, night: 1 };
+    return (r, f, fx) => { breathe(r, f); living(r, f, fx, 'd', f.shot, 1.06, 0.52, f.seed); beacon(r, f, fx, 'lava', E, 1.5); };
   }
   if (t === 3) {
     const y0 = foot(b, v, R, E, { steps: true }), H = 1.72, mid = y0 + H, top = mid + 0.7; b.drop(1, () => { shaft(b, R, { y: y0, h: H, r0: 0.82, r1: 0.64, skip: [0, 1, 2, 7] }); face(b, 0.82, 0, y0, () => gate(b, R, E, t)); face(b, 0.74, 7, y0 + 0.92, () => archWindow(b, 0.26, 0.52, E, R.hi), 0.1); stairs(b, { a0: 0.72, a1: 2.9, y0: 0.35, y1: 1.7, rad: (q) => 0.8 - 0.1 * q, w: 0.36, R, n: 9 }); });
     b.drop(1, () => columns(b, 0, [[-1.0, -0.06, 0.28, 1.5], [-0.84, -0.52, 0.32, 2.7], [-0.36, -0.94, 0.3, 2.0]])); b.drop(2, () => columns(b, mid - 0.3, [[0, 0, 0.5, 0.98], [-0.5, 0.3, 0.3, 0.74], [0.04, 0.62, 0.3, 0.6], [0.56, 0.3, 0.3, 0.84], [0.56, -0.32, 0.31, 0.72], [0, -0.62, 0.31, 0.8], [-0.56, -0.28, 0.3, 0.9]], { fire: 0.7, fr: 0.56 })); b.drop(2, () => face(b, 0.94, 0, mid + 0.34, () => banner(b, CLOTH.ember, 0.46, 0.66, { sign: 'flame', lo: '#a0104a', lift: 0.03 })));
-    b.drop(3, () => { nest(b, top - 0.06, 0.94); hoard(b, top, 0.76, 0.18, 14); }); b.drop(4, () => b.at([0, top + 0.12, -0.04], () => drake(b, 'd', 1.28, 'grown'))); b.light = { anchor: 'dmouth', color: E.lamp, intensity: 5, radius: 6, night: 0.9 };
-    return (r, f, fx) => { breathe(r, f); living(r, f, fx, 'd', f.shot, 1.28, 0.74, f.seed); embers(r, f, fx, E, 4, mid, 0.9, 1.4); beacon(r, f, fx, 'dmouth', E, 1.8); };
+    b.drop(3, () => { nest(b, top - 0.06, 0.94); hoard(b, top, 0.76, 0.18, 14); }); b.drop(4, () => b.at([0, top + 0.12, -0.04], () => drake(b, 'd', 1.28, 'grown'))); b.anchor('lava', 0.1, mid + 0.3, 1.05); b.light = { anchor: 'lava', color: E.lamp, intensity: 4.5, radius: 6, night: 0.9 };
+    return (r, f, fx) => { breathe(r, f); living(r, f, fx, 'd', f.shot, 1.28, 0.74, f.seed); embers(r, f, fx, E, 4, mid, 0.9, 1.4); beacon(r, f, fx, 'lava', E, 1.9); };
   }
   const K = t === 5 ? AWAKE : 1;
   if (br === 1) { // ---- the old one on its throne
@@ -92,16 +92,16 @@ export const roost: Build = (b, v) => {
       b.drop(2, () => { glaze(b, { lo: R.glaze, k: 0.5 }, () => b.facets(R.lo, 8, [[0.74, 0, 0.5], [1.1, 0.32, 0.5]], 0, mid - 0.04, 0)); slab(b, R.hi, 8, 1.12, 0.13, mid + 0.28, 0.04); b.facets(GOLD, 8, [[1.12, 0, 0.5], [1.145, 0.015, 0.5], [1.12, 0.045, 0.5]], 0, mid + 0.32, 0); });
       // behind it the rock stands up like the pipes of an organ
       b.drop(3, () => pipes(b, mid - 0.3, -0.98));
-      b.drop(4, () => { hoard(b, top - 0.04, 1.02, 0.34, 20, true); for (const s of [1, -1]) b.at([s * 0.86, top - 0.04, 0.5], () => cluster(b, E, 3, 0.56, 0.13, {})); }); b.drop(5, () => b.at([0, top + 0.24, 0.02], () => drake(b, 'd', 1.62, 'old')));
-    }, undefined, K); if (t === 5) awaken(b, E, R, { y: 6.9, r: 0.72, waist: 1.9, wr: 1.9, crown: horns(b) }); else b.light = { anchor: 'dmouth', color: E.lamp, intensity: 8, radius: 7, night: 0.9 };
-    return (r, f, fx) => { breathe(r, f); living(r, f, fx, 'd', f.shot, 1.62 * K, 0.86, f.seed, 1); embers(r, f, fx, E, 6, mid, 1.0, 2.0, 0.2); beacon(r, f, fx, 'dmouth', E, 2.3); if (t === 5) awakenAnim(r, f, fx, E); };
+      b.drop(4, () => { hoard(b, top - 0.04, 1.02, 0.34, 20, true); for (const s of [1, -1]) b.at([s * 0.86, top - 0.04, 0.5], () => cluster(b, E, 3, 0.56, 0.13, {})); }); b.drop(5, () => b.at([0, top + 0.24, 0.02], () => drake(b, 'd', 1.62, 'old'))); b.anchor('lava', 0, mid + 0.1, 1.25);
+    }, undefined, K); if (t === 5) awaken(b, E, R, { y: 6.9, r: 0.72, waist: 1.9, wr: 1.9, crown: horns(b) }); else b.light = { anchor: 'lava', color: E.lamp, intensity: 3.5, radius: 7, night: 0.9 };
+    return (r, f, fx) => { breathe(r, f); living(r, f, fx, 'd', f.shot, 1.62 * K, 0.86, f.seed, 1); embers(r, f, fx, E, 6, mid, 1.0, 2.0, 0.2); if (t < 5) beacon(r, f, fx, 'lava', E, 1.6); if (t === 5) awakenAnim(r, f, fx, E); };
   }
   // ---- the two sisters
   const y0 = foot(b, v, R, E, { steps: true }), H = 1.3, mid = y0 + H; b.at([0, 0, 0], () => {
     b.drop(1, () => { shaft(b, R, { y: y0, h: H, r0: 0.88, r1: 0.76, skip: [0, 1, 7] }); face(b, 0.88, 0, y0, () => gate(b, R, E, t)); for (const i of [3, 5]) b.at([Math.sin((i / 8) * TAU) * 0.78, y0, Math.cos((i / 8) * TAU) * 0.78], () => buttress(b, R, 0.28, H * 0.75, 0.34), [0, (i / 8) * TAU, 0]); face(b, 0.82, 1, y0 + 0.62, () => archWindow(b, 0.25, 0.48, E, R.hi), 0.08); if (t === 5) for (const i of [2, 6, 7]) vein(b, E, 0.88, 0.76, i, y0 + 0.2, H * 0.75, i); });
     // a low perch and a high one, grown from one rock
-    b.drop(2, () => columns(b, mid - 0.2, [[0.62, 0.18, 0.46, 0.66], [1.02, 0.44, 0.27, 0.4], [1.08, -0.14, 0.28, 0.5], [0.52, 0.66, 0.27, 0.36], [0.5, -0.4, 0.3, 0.8]], { lean: [0, 0, -0.05] })); b.drop(2, () => columns(b, mid - 0.2, [[-0.6, -0.14, 0.46, 1.72], [-0.98, 0.18, 0.28, 1.1], [-0.5, 0.36, 0.3, 0.8], [-1.06, -0.36, 0.3, 1.4], [-0.5, -0.66, 0.3, 1.2], [-0.06, -0.3, 0.3, 1.24]], { lean: [0, 0, 0.05] })); b.drop(2, () => b.at([0, mid - 0.1, 0], () => glaze(b, { lo: E.tip, hi: E.deep, k: 0.5, kh: 0.5 }, () => b.facets(lit(E.mid, 0.34, 0.7), 8, [[0.66, 0], [0.5, 0.4]]))));
-    b.drop(3, () => { b.at([0.65, 0, 0.18], () => { nest(b, mid + 0.46, 0.68); hoard(b, mid + 0.5, 0.52, 0.12, 8); }); b.at([-0.68, 0, -0.14], () => nest(b, mid + 1.5, 0.66)); }); b.drop(4, () => { b.at([0.65, mid + 0.58, 0.16], () => drake(b, 'e', 1.16, 'tide'), [0, 0.35, 0]); b.at([-0.68, mid + 1.62, -0.16], () => drake(b, 'd', 1.22, 'young'), [0, -0.3, 0]); });
-  }, undefined, K); if (t === 5) awaken(b, E, R, { y: 6.2, r: 0.66, waist: 1.7, wr: 1.9, crown: horns(b) }); else b.light = { anchor: 'dmouth', color: E.lamp, intensity: 6, radius: 7, night: 0.9 };
-  return (r, f, fx) => { breathe(r, f); const turn = Math.floor(f.whirl) % 2; living(r, f, fx, 'd', f.live && turn ? 99 : f.shot, 1.22 * K, 0.72, f.seed); living(r, f, fx, 'e', f.live && turn ? f.shot : f.shot - 1.1 < 0 ? 99 : f.shot - 1.1, 1.16 * K, 0.66, f.seed + 2.3); embers(r, f, fx, E, 4, mid, 0.9, 1.6); beacon(r, f, fx, 'dmouth', E, 2.0); if (t === 5) awakenAnim(r, f, fx, E); };
+    b.drop(2, () => columns(b, mid - 0.2, [[0.62, 0.18, 0.46, 0.66], [1.02, 0.44, 0.27, 0.4], [1.08, -0.14, 0.28, 0.5], [0.52, 0.66, 0.27, 0.36], [0.5, -0.4, 0.3, 0.8], [0.06, 0.56, 0.25, 0.3]], { lean: [0, 0, -0.05] })); b.drop(2, () => columns(b, mid - 0.2, [[-0.6, -0.14, 0.46, 1.72], [-0.98, 0.18, 0.28, 1.1], [-0.5, 0.36, 0.3, 0.8], [-1.06, -0.36, 0.3, 1.4], [-0.5, -0.66, 0.3, 1.2], [-0.06, -0.3, 0.3, 1.24]], { lean: [0, 0, 0.05] })); b.drop(2, () => b.at([0, mid - 0.1, 0], () => glaze(b, { lo: E.tip, hi: E.deep, k: 0.5, kh: 0.5 }, () => b.facets(lit(E.mid, 0.34, 0.7), 8, [[0.56, 0], [0.42, 0.3]]))));
+    b.drop(3, () => { b.at([0.65, 0, 0.18], () => { nest(b, mid + 0.46, 0.68); hoard(b, mid + 0.5, 0.52, 0.12, 8); }); b.at([-0.68, 0, -0.14], () => nest(b, mid + 1.5, 0.66)); }); b.drop(4, () => { b.at([0.65, mid + 0.58, 0.16], () => drake(b, 'e', 1.16, 'tide'), [0, 0.35, 0]); b.at([-0.68, mid + 1.62, -0.16], () => drake(b, 'd', 1.22, 'young'), [0, -0.3, 0]); }); b.anchor('lava', 0.0, mid + 0.5, 1.0);
+  }, undefined, K); if (t === 5) awaken(b, E, R, { y: 6.95, r: 0.68, waist: 1.7, wr: 1.9, crown: horns(b) }); else b.light = { anchor: 'lava', color: E.lamp, intensity: 3, radius: 6, night: 0.9 };
+  return (r, f, fx) => { breathe(r, f); const turn = Math.floor(f.whirl) % 2; living(r, f, fx, 'd', f.live && turn ? 99 : f.shot, 1.22 * K, 0.72, f.seed); living(r, f, fx, 'e', f.live && turn ? f.shot : f.shot - 1.1 < 0 ? 99 : f.shot - 1.1, 1.16 * K, 0.66, f.seed + 2.3); embers(r, f, fx, E, 4, mid, 0.9, 1.6); if (t < 5) beacon(r, f, fx, 'lava', E, 1.6); if (t === 5) awakenAnim(r, f, fx, E); };
 };

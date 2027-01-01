@@ -81,10 +81,10 @@ export const swing = (t: number): number => (t < 0 ? 0 : -0.42 * Math.exp(-t * 0
 
 /** the serpent's back: three arches of ice scales that come up through the crack one after another, and go under. Nodes coil0 … coil2, resting well below the ice */
 export const COILS: [number, number, number][] = [[-16.6, 2.5, -0.35], [-6.1, 6.0, 0.25], [18.6, -0.6, 0.55]];
-const SCALE: BeastColours = { back: '#3f8fd0', belly: '#d8f4ff', fin: '#9fe8ff', trim: GOLD, eye: '#fff', horn: '#fff', surface: 'lacquer' };
-export function coils(b: Batch): void { COILS.forEach(([x, z, yaw], i) => b.node('coil' + i, [x, -4, z], yaw, (q) => { const R = 1.55, p: V3[] = []; for (let k = 0; k <= 10; k++) { const a = lerp(-1.9, 1.9, k / 10); p.push([Math.sin(a) * R, Math.cos(a) * R * 0.92, 0]); } serpentBody(q, p, () => 0.66, SCALE, { n: 20, around: 12, fin: 0.75, every: 2 }); })); }
+const SCALE: BeastColours = { back: '#3c5cc8', belly: '#d8f4ff', fin: '#b8f6ff', trim: GOLD, eye: '#fff', horn: '#fff', surface: 'lacquer' };
+export function coils(b: Batch): void { COILS.forEach(([x, z, yaw], i) => b.node('coil' + i, [x, -4, z], yaw, (q) => { const R = 2.15, p: V3[] = []; for (let k = 0; k <= 10; k++) { const a = lerp(-1.9, 1.9, k / 10); p.push([Math.sin(a) * R, Math.cos(a) * R * 0.92, 0]); } serpentBody(q, p, (t) => 0.62 + 0.24 * Math.sin(Math.PI * t), SCALE, { n: 22, around: 12, fin: 0.9, every: 2, plates: true, scutes: '#2c43a4' }); })); }
 /** height of coil i, t seconds after the blow */
-export const coilY = (t: number, i: number): number => { const s = t - i * 0.16, k = smooth(0, 0.34, s) * smooth(1.25, 0.72, s); return lerp(-3.4, -0.55, k); };
+export const coilY = (t: number, i: number): number => { const s = t - i * 0.16, k = smooth(0, 0.34, s) * smooth(1.95, 1.25, s); return lerp(-3.9, -0.6, k); };
 
 /**
  * 11.5, 21: what lies under the ice. A dark coil seen through it: it takes light away from whatever the ice shows, so cracks, snow and northern lights still lie on top of it. It moves one unit a minute.

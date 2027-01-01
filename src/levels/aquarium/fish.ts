@@ -98,7 +98,7 @@ export function buildFish(engine: Engine, homes: THREE.Vector3[]): Fish {
   ];
   const clowns = new Shoal(CLOWN, Math.max(1, homes.length * 2), 'clown', glow); group.add(clowns.mesh);
   // ---- the dragon's round: behind the towers, out over the wreck, across in front of them and back over the jaw of the whale. Always in the back half and always high: it never hides a road
-  const koi = new Koi(new Lane([[-9, 13.4, -23.2], [0, 14.6, -24.2], [9, 13.6, -23.0], [17.5, 11.0, -20.5], [22.5, 9.2, -14.5], [19.0, 9.6, -8.4], [11.4, 11.0, -8.0], [6.0, 12.6, -12.2], [-1.0, 13.0, -13.6], [-7.4, 11.8, -10.0], [-14.0, 10.0, -7.4], [-20.8, 9.0, -9.6], [-23.4, 9.6, -15.4], [-17.6, 11.8, -21.4]], 8), 7.4, 10); group.add(koi.mesh);
+  const koi = new Koi(new Lane([[-9, 13.4, -23.2], [0, 14.6, -24.2], [9, 13.6, -23.0], [17.5, 11.0, -20.5], [22.5, 9.2, -14.5], [19.0, 9.6, -8.4], [11.4, 11.0, -8.0], [6.0, 12.6, -12.2], [-1.0, 13.0, -13.6], [-7.4, 11.8, -10.0], [-14.0, 10.0, -7.4], [-20.8, 9.0, -9.6], [-23.4, 9.6, -15.4], [-17.6, 11.8, -21.4]], 8), 7.4, 58); group.add(koi.mesh);
   const HOME = homes.map((h) => ({ h, a: R.next() * 6, w: R.range(0.5, 0.62) * R.sign() }));
 
   const swimAll = (t: number, scare: number): void => {

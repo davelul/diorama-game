@@ -84,7 +84,7 @@ export function plantFields(engine: Engine, def: LevelDef, rng: Rng, T: Terrain,
   // three fields, three golds: `tip` is the body of the field, `dry` the crest of the wind
   dress({ kind: 'wheat', mask: wheat, height: 0.84, density: 0.72, plot: CLEAR, road: 0.32, root: '#bd842e', tip: '#ecbc50', dry: '#f7dd88' }); dress({ kind: 'wheat', mask: highField, density: 0.5, plot: CLEAR, road: 0.4, seed: 'high', root: '#a88f3c', tip: '#dac866', dry: '#efe596' });
   dress({ kind: 'barley', mask: barley, density: 0.46, root: '#b48c44', tip: '#e8ca7c', dry: '#f6e4a6', plot: CLEAR, seed: 'b' });
-  dress({ kind: 'stubble', mask: stubble, density: 0.7, plot: 0.2, road: 0.15 }); dress({ kind: 'meadow', mask: notCrop, density: 0.35, height: 0.9, dryness: 0.5, root: '#4a5520', tip: '#9db04a', dry: '#cfc562' });
+  dress({ kind: 'stubble', mask: stubble, density: 0.7, plot: 0.2, road: 0.15 }); dress({ kind: 'meadow', mask: m.all(notCrop, (x, z) => smooth(1.1, 1.4, Math.hypot(x - Q.brake.x, z - Q.brake.z))), density: 0.35, height: 0.9, dryness: 0.5, root: '#4a5520', tip: '#9db04a', dry: '#cfc562' });
   return tris;
 }
 

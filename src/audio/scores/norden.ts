@@ -1,13 +1,13 @@
-/** Shelf I. Fiddle, pump organ, harp, wood: four Nordic rooms. */
+/** The first four islands. Fiddle, pump organ, harp, wood: the North, as it was before it floated. */
 import type { SceneScore } from './types';
 
-/** Lighthouse Cove: a D mixolydian shanty over hardanger drones. The turn rocks like a rowing boat; the leap is the beam coming round. */
+/** Beacon Isle: a D mixolydian shanty over hardanger drones. The turn rocks like a rowing boat; the leap is the beam coming round. */
 export const COVE: SceneScore = {
-  id: 'cove', title: 'Kystfyret', key: 'd', scale: 'mixolydian', bpm: 118, bar: 6, accents: [1, 0.5, 0.62, 0.85, 0.5, 0.66], room: 'outdoors', wet: 0.8, g: 0.89, tempo: { build: 0.9, wave: 1.02, boss: 1.12 }, safe: 'd e g a', sig: { inst: 'fiddle', orn: 0.4 },
+  id: 'cove', title: 'Fyrholmen', key: 'd', scale: 'mixolydian', bpm: 118, bar: 6, accents: [1, 0.5, 0.62, 0.85, 0.5, 0.66], room: 'outdoors', wet: 0.8, g: 0.89, tempo: { build: 0.9, wave: 1.02, boss: 1.12 }, safe: 'd e g a', sig: { inst: 'fiddle', orn: 0.4 },
   leads: {
     ens: { inst: 'ens', g: 0.67, pan: -0.05, send: 0.45, legato: 1 }, whistle: { inst: 'whistle', g: 0.42, pan: 0.3, send: 0.5, orn: 0.3 },
     fiddle: { inst: 'fiddle', oct: 0, g: 0.67, pan: -0.15, send: 0.4, orn: 0.45, legato: 0.98 }, low: { inst: 'fiddle', oct: -12, g: 0.59, pan: 0.2, send: 0.4 }, reed: { inst: 'reed', oct: -12, g: 0.59, pan: 0.25, send: 0.3 }, flute: { inst: 'flute', g: 0.65, pan: 0.15, send: 0.45, orn: 0.35 },
-    mbox: { inst: 'mbox', g: 0.92, pan: 0.05, send: 0.4 }, harp: { inst: 'harp', g: 0.81, pan: -0.25, send: 0.4 }, horn: { inst: 'horn', oct: -12, g: 0.76, pan: 0.2, send: 0.45 }, dulc: { inst: 'dulcimer', oct: -12, g: 0.76, pan: -0.3, send: 0.35 },
+    crystal: { inst: 'crystal', g: 0.92, pan: 0.05, send: 0.4 }, harp: { inst: 'harp', g: 0.81, pan: -0.25, send: 0.4 }, horn: { inst: 'horn', oct: -12, g: 0.76, pan: 0.2, send: 0.45 }, dulc: { inst: 'dulcimer', oct: -12, g: 0.76, pan: -0.3, send: 0.35 },
   },
   parts: [
     { id: 'organ', role: 'drone', inst: 'reed', notes: 'd3 a3', every: 4, pan: 0.2, send: 0.35, when: { b: 0.24, w: 0.16, d: 0.26, out: 'H H2 C' } },
@@ -24,7 +24,7 @@ export const COVE: SceneScore = {
     { id: 'spray', role: 'perc', hits: { tamb: 'o.xo.x', shaker: 'o,oo,o' }, cell: 1, pan: 0.38, send: 0.2, when: { w: 0.36, min: 0.3, in: 'H H2 B2' } },
     { id: 'breaker', role: 'perc', hits: {}, cell: 1, into: 'H', pan: -0.25, send: 0.3, when: { w: 0.60, min: 0.15 } },
     { id: 'haul', role: 'arp', inst: 'spic', n: 3, lo: 57, hi: 74, pat: '0 1 2 0 1 2 | 2 1 0 1 2 1', cell: 1, ring: 1, vel: 0.6, pan: -0.35, send: 0.25, when: { w: 0.42, min: 0.62 } },
-    { id: 'buoy', role: 'arp', inst: 'mbox', n: 3, lo: 74, hi: 91, pat: '- - - 2 - - | - - - - - - | - 1 - - - - | - - - - - 0', cell: 1, ring: 6, vel: 0.4, pan: 0.5, send: 0.7, when: { b: 0.35, w: 0.2, d: 0.6, night: 1.6 } },
+    { id: 'buoy', role: 'arp', inst: 'crystal', n: 3, lo: 74, hi: 91, pat: '- - - 2 - - | - - - - - - | - 1 - - - - | - - - - - 0', cell: 1, ring: 6, vel: 0.4, pan: 0.5, send: 0.7, when: { b: 0.35, w: 0.2, d: 0.6, night: 1.6 } },
     { id: 'swell', role: 'bass', inst: 'bass', lo: 33, pat: 'R R u R l R | R 5 8 5 u l', cell: 1, send: 0.12, when: { x: 0.95 } },
     { id: 'swell2', role: 'bass', inst: 'bowbass', lo: 33, pat: 'R _ _ _ _ _', cell: 1, send: 0.3, when: { x: 0.45 } },
     { id: 'storm', role: 'perc', hits: { taiko: 'X..x.o|X.xx..', bodhran_t: 'oxoxox', boom: 'x.....|......' }, cell: 1, fill: { taiko: 'XxxXxx' }, fillEvery: 4, send: 0.3, when: { x: 0.75 } },
@@ -81,13 +81,13 @@ export const COVE: SceneScore = {
     },
   },
   form: {
-    build: 'I:- A:harp H:flute,harp=cnt I:- A2:fiddle B:reed B2:flute,fiddle/h H2:mbox,low=cnt C:low,harp=cnt I:- A:mbox A2:harp,flute/h H:reed,harp=cnt B:dulc',
+    build: 'I:- A:harp H:flute,harp=cnt I:- A2:fiddle B:reed B2:flute,fiddle/h H2:crystal,low=cnt C:low,harp=cnt I:- A:crystal A2:harp,flute/h H:reed,harp=cnt B:dulc',
     wave: 'A:fiddle H:fiddle,flute,low=cnt H2:fiddle,whistle,reed=cnt B:flute,reed=cnt A2:reed,fiddle/h C:horn,harp=cnt H:whistle,ens,horn=cnt H2:ens,fiddle,horn=cnt A:flute,low=cnt B2:fiddle,low=cnt A2:dulc,fiddle/h H^2:fiddle,ens,horn=cnt H2^2:ens,flute,fiddle/h,horn=cnt C:fiddle,low=cnt',
-    boss: 'X:horn,low=cnt X2:fiddle,horn=cnt X:fiddle,horn,reed=cnt X2:fiddle,flute/h,horn=cnt X^1:horn,low=cnt X2^1:ens,fiddle/h,horn=cnt', draft: 'S:mbox S:harp',
+    boss: 'X:horn,low=cnt X2:fiddle,horn=cnt X:fiddle,horn,reed=cnt X2:fiddle,flute/h,horn=cnt X^1:horn,low=cnt X2^1:ens,fiddle/h,horn=cnt', draft: 'S:crystal S:harp',
   },
 };
 
-/** The Mill: a ländler in F with flour on its shoes. The water wheel keeps time in wood. */
+/** Windmill Hill: a ländler in F with flour on its shoes. The water wheel keeps time in wood. */
 export const MILL: SceneScore = {
   id: 'mill', title: 'Kornmølla', key: 'f', scale: 'major', bpm: 140, bar: 6, accents: [1, 0.5, 0.7, 0.55, 0.74, 0.58], room: 'outdoors', wet: 0.7, g: 1.05, tempo: { build: 0.88, wave: 1, boss: 1.12 }, safe: 'f g a c d', sig: { inst: 'clar', orn: 0.3 },
   leads: {
@@ -106,7 +106,7 @@ export const MILL: SceneScore = {
     { id: 'stamp', role: 'perc', hits: { bd: 'X.....|X..o..', rim: '..o.o,|..o.oo', tamb: '..o.o.|..o.xx' }, cell: 1, fill: { bd: 'X...x.', tamb: 'xoxoxx' }, fills: [{ sn: '..xoxx' }, { rim: 'x.xx.x' }], fillEvery: 4, pan: 0.1, send: 0.15, when: { w: 0.68, min: 0.35 } },
     { id: 'boots', role: 'perc', hits: { clap: '..x.x.|..x.xo' }, cell: 1, pan: -0.15, send: 0.25, when: { w: 0.36, min: 0.45, in: 'H H2' } },
     { id: 'gust2', role: 'perc', hits: {}, cell: 1, into: 'H', pan: 0.25, send: 0.3, when: { w: 0.51, min: 0.15 } },
-    { id: 'motor', role: 'arp', inst: 'marimba', n: 3, lo: 60, hi: 77, pat: '0 2 1 2 0 2 1 2 0 2 1 2', cell: 0.5, ring: 1, vel: 0.5, pan: 0.3, send: 0.2, when: { w: 0.36, min: 0.7, x: 0.45 } },
+    { id: 'motor', role: 'arp', inst: 'harp', n: 3, lo: 57, hi: 74, pat: '0 2 1 2 0 2 1 2 0 2 1 2', cell: 0.5, ring: 1, vel: 0.5, pan: 0.3, send: 0.2, when: { w: 0.36, min: 0.7, x: 0.45 } },
     { id: 'skip', role: 'arp', inst: 'spic', n: 3, lo: 60, hi: 77, pat: '0 - 1 2 1 2 | 0 1 2 - 1 2', cell: 1, ring: 1, vel: 0.55, pan: -0.3, send: 0.25, when: { w: 0.4, min: 0.55, in: 'H H2 C' } },
     { id: 'glint', role: 'arp', inst: 'glock', n: 3, lo: 77, hi: 94, pat: '- - - - 2 - | - - - - - - | - - 0 - 1 - | - - - - - -', cell: 1, ring: 6, vel: 0.35, pan: 0.45, send: 0.55, when: { b: 0.4, w: 0.25, d: 0.5, night: 1.4 } },
     { id: 'sails', role: 'bass', inst: 'bass', lo: 31, pat: 'R 8 u 8 l 8 | R 8 5 8 u l', cell: 1, stac: true, send: 0.1, when: { x: 0.95 } },
@@ -170,13 +170,13 @@ export const MILL: SceneScore = {
   },
 };
 
-/** Stave Church Pines: E dorian, long breaths, parallel fifths on purpose, and a bell from the next valley. */
+/** The Stave Wood: E dorian, long breaths, parallel fifths on purpose, and a bell from the next valley. */
 export const STAVE: SceneScore = {
-  id: 'stave', title: 'Stavkirkeskogen', key: 'e', scale: 'dorian', bpm: 76, bar: 8, accents: [1, 0.5, 0.68, 0.5, 0.86, 0.5, 0.68, 0.55], room: 'hall', wet: 1, g: 0.673, tempo: { build: 0.92, wave: 1.08, boss: 1.3 }, safe: 'e f# a b d', sig: { inst: 'fiddle', orn: 0.5 },
+  id: 'stave', title: 'Stavskogen', key: 'e', scale: 'dorian', bpm: 76, bar: 8, accents: [1, 0.5, 0.68, 0.5, 0.86, 0.5, 0.68, 0.55], room: 'hall', wet: 1, g: 0.673, tempo: { build: 0.92, wave: 1.08, boss: 1.3 }, safe: 'e f# a b d', sig: { inst: 'fiddle', orn: 0.5 },
   leads: {
     ens: { inst: 'ens', g: 0.94, pan: -0.1, send: 0.5, legato: 1 }, piano: { inst: 'piano', g: 0.95, pan: 0.12, send: 0.4 }, aah: { inst: 'aah', g: 0.65, send: 0.6, legato: 1 },
     violin: { inst: 'violin', g: 0.84, pan: -0.15, send: 0.5, legato: 1 }, viola: { inst: 'violin', oct: -12, g: 0.87, pan: 0.15, send: 0.5 }, glass: { inst: 'glass', g: 0.84, pan: 0.15, send: 0.6 }, felt: { inst: 'felt', oct: -12, g: 1.19, pan: 0.1, send: 0.35 }, choir: { inst: 'choir', g: 0.63, send: 0.6 },
-    flute: { inst: 'flute', g: 0.81, pan: 0.2, send: 0.5, orn: 0.35 }, fiddle: { inst: 'fiddle', g: 0.77, pan: -0.25, send: 0.45, orn: 0.5 }, horn: { inst: 'horn', oct: -12, g: 1.01, pan: 0.2, send: 0.5 }, harp: { inst: 'harp', g: 1.05, pan: -0.3, send: 0.45 }, mbox: { inst: 'mbox', g: 1.12, pan: 0.05, send: 0.5 },
+    flute: { inst: 'flute', g: 0.81, pan: 0.2, send: 0.5, orn: 0.35 }, fiddle: { inst: 'fiddle', g: 0.77, pan: -0.25, send: 0.45, orn: 0.5 }, horn: { inst: 'horn', oct: -12, g: 1.01, pan: 0.2, send: 0.5 }, harp: { inst: 'harp', g: 1.05, pan: -0.3, send: 0.45 }, crystal: { inst: 'crystal', g: 1.12, pan: 0.05, send: 0.5 },
   },
   parts: [
     { id: 'drone', role: 'drone', inst: 'strings', notes: 'e3 b3', every: 4, pan: -0.1, send: 0.5, when: { b: 0.3, w: 0.26, d: 0.3, out: 'H H2 B' } },
@@ -187,7 +187,7 @@ export const STAVE: SceneScore = {
     { id: 'felt', role: 'arp', inst: 'felt', n: 3, lo: 52, hi: 71, pat: 'R - 0+1+2 - R - 0+1+2 - ', cell: 1, ring: 2.5, vel: 0.42, pan: 0.1, send: 0.35, when: { w: 0.5, b: 0.4, turn: [3, 0], out: 'H H2 B' } },
     { id: 'bass', role: 'bass', inst: 'bass', lo: 28, pat: 'R _ _ _ 5 _ _ a | R _ _ R 5 _ _ _', alts: ['R _ _ 5 8 _ a _'], cell: 1, send: 0.1, when: { w: 0.8 } },
     { id: 'floor', role: 'bass', inst: 'bowbass', lo: 28, pat: 'R _ _ _ _ _ _ _', cell: 1, send: 0.3, when: { b: 0.26, w: 0.3, in: 'H H2 B' } },
-    { id: 'choir', role: 'pad', inst: 'choir', n: 3, lo: 52, hi: 71, send: 0.6, when: { b: 0.14, w: 0.3, x: 0.45, d: 0.35, night: 1.5 } },
+    { id: 'choir', role: 'pad', inst: 'choir', n: 3, lo: 52, hi: 71, send: 0.6, when: { b: 0.22, w: 0.36, x: 0.45, d: 0.35, night: 1.5 } },
     { id: 'nave', role: 'pad', inst: 'ens', n: 3, lo: 62, hi: 80, pan: 0.15, send: 0.55, when: { w: 0.26, min: 0.35, in: 'H H2' } },
     { id: 'staff', role: 'perc', hits: { bodhran_d: 'x.....o.|x...o...', bodhran_t: '..o.o..o|..o..oo.' }, cell: 1, fill: { bodhran_d: 'x..x.xx.' }, fillEvery: 4, send: 0.35, when: { w: 0.7, min: 0.15 } },
     { id: 'march', role: 'perc', hits: { tom_l: 'X.....x.|X..x....', sn: '....x..,|....x.,o', bd: 'x.......' }, cell: 1, fill: { tom_l: 'X..x.xxx', sn: '....x.xx' }, fills: [{ tom_h: '....xx..', tom_l: 'X.....xx' }], fillEvery: 4, send: 0.35, when: { w: 0.74, min: 0.42 } },
@@ -246,7 +246,7 @@ export const STAVE: SceneScore = {
     },
   },
   form: {
-    build: 'I:- A:viola H:glass,harp=cnt I:- B:flute A2:felt C:harp=cnt H2:viola,piano=cnt I:- A:flute B2:viola,glass=cnt C:mbox H:piano,viola=cnt A2:glass,harp=cnt',
+    build: 'I:- A:viola H:glass,harp=cnt I:- B:flute A2:felt C:harp=cnt H2:viola,piano=cnt I:- A:flute B2:viola,glass=cnt C:crystal H:piano,viola=cnt A2:glass,harp=cnt',
     wave: 'A:violin H:ens,choir,viola=cnt H2:ens,violin,horn=cnt A2:fiddle,viola/h B:flute,viola=cnt B2:horn,choir,viola=cnt C:glass,horn=cnt H:fiddle,ens,horn=cnt H2:ens,flute,aah,horn=cnt A:horn,choir B:violin,glass,viola=cnt A2:piano,violin/h H^2:ens,violin,horn=cnt H2^2:ens,aah,violin/h,horn=cnt',
     boss: 'X:horn,viola=cnt X2:fiddle,horn=cnt X:choir,horn,violin X2:violin,fiddle/h,horn=cnt X^1:ens,horn,viola=cnt X2^1:ens,violin,horn=cnt', draft: 'S:glass S:harp',
   },
@@ -257,7 +257,7 @@ export const AURORA: SceneScore = {
   id: 'aurora', title: 'Nordlysfjorden', key: 'eb', scale: 'lydian', bpm: 64, bar: 8, accents: [1, 0.5, 0.66, 0.5, 0.8, 0.5, 0.66, 0.55], room: 'hall', wet: 1.15, g: 0.73, tempo: { build: 0.94, wave: 1.12, boss: 1.5 }, safe: 'f g bb c d', sig: { inst: 'celesta' },
   leads: {
     piano: { inst: 'piano', g: 0.85, pan: 0.05, send: 0.5 }, ens: { inst: 'ens', g: 0.75, pan: -0.15, send: 0.6, legato: 1 }, aah: { inst: 'aah', g: 0.55, pan: 0.1, send: 0.65, legato: 1 },
-    celesta: { inst: 'celesta', g: 0.85, pan: 0.1, send: 0.55 }, glass: { inst: 'glass', g: 0.6, pan: -0.1, send: 0.65 }, violin: { inst: 'violin', g: 0.48, pan: -0.2, send: 0.6, legato: 1 }, mbox: { inst: 'mbox', g: 0.85, pan: 0.15, send: 0.5 }, harp: { inst: 'harp', g: 0.75, pan: -0.3, send: 0.5 }, viola: { inst: 'violin', oct: -12, g: 0.5, pan: 0.2, send: 0.55 },
+    celesta: { inst: 'celesta', g: 0.85, pan: 0.1, send: 0.55 }, glass: { inst: 'glass', g: 0.7, pan: -0.1, send: 0.65 }, violin: { inst: 'violin', g: 0.48, pan: -0.2, send: 0.6, legato: 1 }, crystal: { inst: 'crystal', g: 0.85, pan: 0.15, send: 0.5 }, harp: { inst: 'harp', g: 0.75, pan: -0.3, send: 0.5 }, viola: { inst: 'violin', oct: -12, g: 0.5, pan: 0.2, send: 0.55 },
     choir: { inst: 'choir', oct: 0, g: 0.42, send: 0.65 }, horn: { inst: 'horn', oct: -12, g: 0.62, pan: 0.15, send: 0.6 }, felt: { inst: 'felt', oct: -12, g: 0.85, pan: 0.1, send: 0.45 }, glock: { inst: 'glock', oct: 12, g: 0.45, pan: 0.35, send: 0.6 },
   },
   parts: [
@@ -269,7 +269,7 @@ export const AURORA: SceneScore = {
     { id: 'harp', role: 'arp', inst: 'harp', n: 4, lo: 51, hi: 75, pat: 'R - 1 2 3 - 4 - | 0 1 2 3 4 5 6 -', cell: 1, ring: 10, vel: 0.45, pan: -0.35, send: 0.5, when: { b: 0.5, w: 0.5, d: 0.4, turn: [2, 0], out: 'H H2' } },
     { id: 'keys', role: 'arp', inst: 'piano', n: 4, lo: 53, hi: 77, pat: 'R 2 3 4 5 4 3 2 | R 2 3 4 5 6 4 3', cell: 1, ring: 6, vel: 0.4, pan: 0.1, send: 0.5, when: { b: 0.55, w: 0.62, in: 'H H2' } },
     { id: 'bass', role: 'bass', inst: 'ebass', lo: 31, pat: 'R _ _ _ _ R 5 _ | R _ _ _ _ _ 8 a', alts: ['R _ _ 5 _ _ 8 _'], cell: 1, send: 0.1, when: { w: 0.62 } },
-    { id: 'pulse', role: 'arp', inst: 'mbox', n: 4, lo: 63, hi: 87, pat: '0 1 2 3 2 1 2 3 0 1 2 3 2 1 2 3', cell: 0.5, ring: 3, vel: 0.35, pan: 0.3, send: 0.45, when: { w: 0.4, min: 0.6 } },
+    { id: 'pulse', role: 'arp', inst: 'celesta', n: 4, lo: 63, hi: 87, pat: '0 1 2 3 2 1 2 3 0 1 2 3 2 1 2 3', cell: 0.5, ring: 3, vel: 0.35, pan: 0.3, send: 0.45, when: { w: 0.36, min: 0.6 } },
     { id: 'snow', role: 'perc', hits: { seeds: 'o,o,o,o,', brush: '..o...o.|..o...o,' }, cell: 1, pan: -0.25, send: 0.35, when: { w: 0.36, min: 0.12 } },
     { id: 'heart', role: 'perc', hits: { bd: 'X....o..|X..o....', rim: '....x...|....x..o' }, cell: 1, fill: { rim: '....x.xo' }, fillEvery: 8, send: 0.3, when: { w: 0.76, min: 0.3 } },
     { id: 'halo', role: 'perc', hits: { hat: 'o,x,o,xo', sn: '....x...|....x..,' }, cell: 1, fill: { sn: '....x.xx', tom_l: '...x....' }, fills: [{ tom_h: '....x.x.', tom_l: '.....x.x' }], fillEvery: 8, send: 0.4, when: { w: 0.62, min: 0.5 } },
@@ -327,8 +327,8 @@ export const AURORA: SceneScore = {
     },
   },
   form: {
-    build: 'I:- A:celesta H:piano,glass=cnt I:- B:glass A2:mbox H2:harp,viola=cnt I:- B2:harp A:felt,glass=cnt H:celesta,viola=cnt B:violin,celesta=cnt',
-    wave: 'A:mbox,viola=cnt H:ens,celesta,viola=cnt H2:ens,violin,horn=cnt B:glass,harp=cnt A2:violin,viola=cnt B2:celesta,viola=cnt H:piano,aah,viola=cnt H2:ens,aah,horn=cnt A:choir,celesta A2:harp,glock B:violin,choir=cnt H^2:ens,violin,horn=cnt H2^2:ens,aah,violin/h,horn=cnt B2:horn,glass=cnt',
+    build: 'I:- A:celesta H:piano,glass=cnt I:- B:glass A2:crystal H2:harp,viola=cnt I:- B2:harp A:felt,glass=cnt H:celesta,viola=cnt B:violin,celesta=cnt',
+    wave: 'A:crystal,viola=cnt H:ens,celesta,viola=cnt H2:ens,violin,horn=cnt B:glass,harp=cnt A2:violin,viola=cnt B2:celesta,viola=cnt H:piano,aah,viola=cnt H2:ens,aah,horn=cnt A:choir,celesta A2:harp,glock B:violin,choir=cnt H^2:ens,violin,horn=cnt H2^2:ens,aah,violin/h,horn=cnt B2:horn,glass=cnt',
     boss: 'X:horn,viola=cnt X2:violin,horn=cnt X:choir,horn,viola=cnt X2:violin,choir/h,horn=cnt X^1:ens,horn,viola=cnt X2^1:ens,violin,horn=cnt', draft: 'S:celesta S:glass',
   },
 };

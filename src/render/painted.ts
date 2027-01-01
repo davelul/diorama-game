@@ -29,7 +29,7 @@ vec4 pkBank(vec2 uv, float lo, float hi, vec3 l, float soft){
   if (uv.y <= 0.0 || uv.y >= 1.0) return vec4(0.0);
   vec4 t = texture2D(tPuff, vec2(uv.x, mix(lo, hi, uv.y))); float a = smoothstep(0.42 - soft, 0.58 + soft, t.a); if (a < 0.003) return vec4(0.0); t = texture2D(tPuff, vec2(uv.x, mix(lo, hi, uv.y)), 2.6);   // sharp outline, broad forms inside
   vec3 q = t.rgb / max(t.a, 0.2); vec2 n = q.xy * 2.0 - 1.0; float d = dot(vec3(n, sqrt(max(0.0, 1.0 - dot(n, n)))), l) + 0.55 * (q.z - 0.42), w = max(fwidth(d) * 0.7, 0.025 + soft * 0.2);
-  float lit = 0.35 * smoothstep(0.16 - w, 0.16 + w, d) + 0.65 * smoothstep(0.46 - w, 0.46 + w, d);
+  float lit = 0.35 * smoothstep(0.16 - w, 0.16 + w, d) + 0.65 * smoothstep(0.46 - w, 0.46 + w, d); lit = max(lit, 0.35 * smoothstep(0.18, 0.42, q.z));   // only the foot of a cloud is as blue as the sky. Higher up it would be a hole
   return vec4(mix(uPkShade * mix(0.90, 1.0, smoothstep(0.0, 0.35, q.z)), uPkLit, lit), a);
 }
 /** the air: what is left when everything is far away */
@@ -47,7 +47,7 @@ vec3 pkSide(vec3 fwd){
 }
 vec3 pkCloud(vec3 n, vec3 L, float h, float sh){
   float d = dot(n, L) + 0.30 * (h - 0.45) - 0.50 * (1.0 - sh), w = max(fwidth(d) * 0.8, 0.022), gold = uPkAir.w, night = uPkAir.x;
-  float a = smoothstep(0.50 - w, 0.50 + w, d), b = smoothstep(0.16 - w * 1.6, 0.16 + w * 1.6, d), soft = smoothstep(-0.5, 0.9, d);
+  float a = smoothstep(0.50 - w, 0.50 + w, d), b = max(smoothstep(0.16 - w * 1.6, 0.16 + w * 1.6, d), 0.85 * smoothstep(0.10, 0.60, h)), soft = smoothstep(-0.5, 0.9, d);
   vec3 low = mix(uPkShade * vec3(0.90, 0.93, 1.06), mix(uPkMid, uPkTop, 0.35), 0.45 * smoothstep(0.55, 0.0, h)), lit = uPkLit * mix(vec3(0.965, 0.985, 1.0), vec3(1.0), soft);
   vec3 mid = mix(low, lit, 0.46) * mix(vec3(1.0, 0.985, 1.03), vec3(1.10, 0.92, 0.95), gold) * (1.0 - 0.03 * night);
   return mix(mix(low * mix(0.92, 1.06, soft), mid, b), lit, a);
@@ -71,7 +71,7 @@ vec3 paintedSky(vec3 d){
     }
   }
   // clouds: far towers on the horizon, then nearer and smaller ones drifting faster above
-  vec3 r = normalize(vec3(-d.z, 0.0, d.x)), h = normalize(vec3(d.x, 0.0, d.z)); float sx = dot(uPkSunDir, r); vec3 l = normalize(vec3((abs(sx) + 0.22) * (sx < 0.0 ? -1.0 : 1.0) * 0.72, 0.60, 0.14 - dot(uPkSunDir, h) * 0.20));   // always from above and from one side, never straight from the front: every cloud has a belly and a shady flank
+  vec3 r = normalize(vec3(-d.z, 0.0, d.x)), h = normalize(vec3(d.x, 0.0, d.z)); float sx = dot(uPkSunDir, r); vec3 l = normalize(vec3((abs(sx) * 0.7 + 0.24) * (sx < 0.0 ? -1.0 : 1.0) * 0.72, 0.74, 0.12 - dot(uPkSunDir, h) * 0.20));   // always from above and from one side, never straight from the front: every cloud has a belly and a shady flank
   float k1 = 0.4775; // three turns of the strip make the horizon
   vec4 b = pkBank(vec2(az * k1 + uTime * 0.00012, (y + 0.015) * 1.85), 0.0, 0.6667, l, 0.02); vec3 far = mix(b.rgb, uPkMid, 0.16); c = mix(c, mix(uPkLow, far, smoothstep(-0.02, 0.16, y)), b.a * (0.55 + 0.45 * smoothstep(0.0, 0.10, y)));
   b = pkBank(vec2(az * k1 * 1.35 + 0.37 + uTime * 0.00035, (y - 0.43 + 0.06 * sin(az * 3.0)) * 5.8), 0.6667, 1.0, l, 0.04); c = mix(c, b.rgb, b.a * 0.94 * smoothstep(0.05, 0.3, cover + 0.12));
@@ -96,9 +96,9 @@ export function syncPainted(a: AirState): void {
 }
 
 /** what stands where in the strip, 4 wide and 1.5 high: towers [middle, width, height] on the lower two thirds, small fair-weather clouds [middle, width] above */
-const TALL: [number, number, number][] = [[0.52, 1.12, 0.84], [1.56, 0.78, 0.44], [2.42, 0.92, 0.70], [3.36, 0.96, 0.54]], SMALL: [number, number][] = [[0.34, 0.34], [1.00, 0.50], [1.66, 0.28], [2.30, 0.54], [2.98, 0.40], [3.64, 0.36]];
+const TALL: [number, number, number][] = [[0.56, 0.90, 0.84], [1.54, 0.64, 0.44], [2.43, 0.76, 0.70], [3.42, 0.80, 0.54]], SMALL: [number, number][] = [[0.34, 0.34], [1.00, 0.50], [1.66, 0.28], [2.30, 0.54], [2.98, 0.40], [3.64, 0.36]];
 /** single clouds cut from the strip: [u from, u to, v from, v to, width over height] */
-export const PUFF_CELLS: [number, number, number, number, number][] = [...TALL.map(([x, w, h]) => [x - w * 0.64, x + w * 0.64, 0.0, Math.min(0.99, h + 0.16)]), ...SMALL.map(([x, w]) => [x - w * 0.5 - 0.10, x + w * 0.5 + 0.10, 1.03, 1.36])].map(([a, b, c, d]) => [a / 4, b / 4, c / 1.5, d / 1.5, (b - a) / (d - c)]);
+export const PUFF_CELLS: [number, number, number, number, number][] = [...TALL.map(([x, w, h]) => [x - w * 0.5 - 0.10, x + w * 0.5 + 0.10, 0.0, Math.min(0.99, h + 0.16)]), ...SMALL.map(([x, w]) => [x - w * 0.5 - 0.10, x + w * 0.5 + 0.10, 1.03, 1.36])].map(([a, b, c, d]) => [a / 4, b / 4, c / 1.5, d / 1.5, (b - a) / (d - c)]);
 
 /**
  * Model the strip: a row of towering cumulus (v 0..2/3) and above it a row of small fair-weather puffs. Every cloud is a few big lobes, every lobe is covered in billows, every billow in smaller ones;
@@ -130,7 +130,7 @@ export function bakePuffs(r: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
   g.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 4)); g.setAttribute('aLobe', new THREE.InstancedBufferAttribute(new Float32Array(lobe), 4)); g.setAttribute('aBase', new THREE.InstancedBufferAttribute(new Float32Array(base), 3)); g.instanceCount = N;
   const m = new THREE.ShaderMaterial({ name: 'puffs', toneMapped: false, vertexShader: 'attribute vec4 aAt, aLobe; attribute vec3 aBase; varying vec2 vQ; varying vec3 vBase; varying vec4 vAt, vLobe; void main(){ vQ = position.xy; vAt = aAt; vLobe = aLobe; vBase = aBase; vec2 p = aAt.xy + position.xy*aAt.w; gl_Position = vec4(p.x/2.0 - 1.0, p.y/0.75 - 1.0, 0.0, 1.0); }',
     fragmentShader: `varying vec2 vQ; varying vec3 vBase; varying vec4 vAt, vLobe; void main(){ float r = dot(vQ, vQ); if (r > 1.0) discard; vec3 q = vec3(vQ, sqrt(1.0 - r)), p = vAt.xyz + q*vAt.w; float h = p.y - vBase.x; if (h < 0.006*sin(p.x*23.0) + 0.004*sin(p.x*61.0)) discard;
-      vec3 l = (p - vLobe.xyz)/vLobe.w; l.z = max(l.z, 0.15); vec3 n = normalize(q*0.20 + normalize(l)*0.90 + vec3((p.x - vBase.z)*1.6, (h/vBase.y - 0.35)*1.5, 0.45)*0.42); gl_FragDepth = 0.5 - p.z*0.4; gl_FragColor = vec4(n.xy*0.5 + 0.5, clamp(h/vBase.y, 0.0, 1.0), 1.0); }` });
+      vec3 l = (p - vLobe.xyz)/vLobe.w; l.z = max(l.z, 0.32); l.y = max(l.y, -0.12); /* a belly belongs to the whole cloud, not to every lobe: it would look like a hole */ vec3 n = normalize(q*0.20 + normalize(l)*0.90 + vec3((p.x - vBase.z)*1.6, (h/vBase.y - 0.34)*2.2, 0.45)*0.50); gl_FragDepth = 0.5 - p.z*0.4; gl_FragColor = vec4(n.xy*0.5 + 0.5, clamp(h/vBase.y, 0.0, 1.0), 1.0); }` });
   const half = new THREE.ShaderMaterial({ name: 'halve', toneMapped: false, depthTest: false, depthWrite: false, uniforms: { t: { value: big.texture } }, vertexShader: 'varying vec2 v; void main(){ v = position.xy*0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 v; uniform sampler2D t; void main(){ gl_FragColor = texture2D(t, v); }' });
   const cam = new THREE.Camera(), sc = new THREE.Scene(), mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(g, m); mesh.frustumCulled = false; sc.add(mesh); const quad = new THREE.PlaneGeometry(2, 2);
   const old = r.getRenderTarget(), c = new THREE.Color(), al = r.getClearAlpha(); r.getClearColor(c); r.setClearColor(new THREE.Color(0, 0, 0), 0); r.setRenderTarget(big); r.clear(); r.render(sc, cam);

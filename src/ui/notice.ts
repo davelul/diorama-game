@@ -1,4 +1,4 @@
-/** The card that hangs beside a gate, in units: the view draws it (src/view/gates-signs.ts), the interface keeps clear of it (src/ui/hud/notes.ts). */
+/** The card that hangs beside a gate, in units: the view draws it (src/view/gates-signs.ts), the interface keeps clear of it (src/ui/hud/edge.ts). */
 /** atlas pixels per unit */
 export const NOTICE_PX = 93;
 /** room for one pest with its count, atlas pixels */

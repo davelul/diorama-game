@@ -37,7 +37,7 @@ export function plants(engine: Engine, def: LevelDef, rng: Rng, T: Terrain): THR
   // stones: pale rounded ones at the water, chips along the road, a few big ones under the cliff
   const shore = scatter({ def, rng: rng.fork('shore'), count: 30, radius: 0.7, avoid: { road: 0.6, plot: 0.4, collider: 0.1, edge: 0.3 }, water: [-0.5, 0.35], cluster: { freq: 0.3, amount: 0.7, seed: 4 }, mask: (x, z) => (pool(x, z) > 0.86 && pool(x, z) < 1.12 ? 1 : 0), scale: [0.9, 2.1] });
   g.add(rocks(engine, 'stone', [...shore, ...kerb(rng.fork('kerb'))], { variants: 2, tex: 'sandstone', color: '#ecd0a6', top: 'sand', topAmount: 0.25, terrain: T }));
-  g.add(rocks(engine, 'boulder', [[-28.4, -8.0, 0.9], [-24.9, -10.6, 0.75], [-8.2, -14.9, 0.85], [-7.0, -16.1, 1.15], [-5.6, -17.3, 0.7], [-24.0, -5.4, 0.8], [-18.7, -1.3, 0.6], [-23.8, -1.0, 0.75], [22.6, -8.2, 0.5], [12.1, -19.6, 0.7]].map(([x, z, s], i) => spot(x, z, i * 2.3, s, (i * 0.29) % 1)), { variants: 2, tex: 'sandstone', color: '#dc9f7c', top: 'sand', topAmount: 0.5, terrain: T }));
+  g.add(rocks(engine, 'boulder', [[-28.4, -8.0, 0.9], [-24.9, -10.6, 0.75], [-8.2, -14.9, 0.85], [-7.0, -16.1, 1.15], [-9.4, -15.5, 0.7], [-24.0, -5.4, 0.8], [-18.7, -1.3, 0.6], [-23.8, -1.0, 0.75], [22.6, -8.2, 0.5], [12.1, -19.6, 0.7]].map(([x, z, s], i) => spot(x, z, i * 2.3, s, (i * 0.29) % 1)), { variants: 2, tex: 'sandstone', color: '#dc9f7c', top: 'sand', topAmount: 0.5, terrain: T }));
   return g;
 }
 

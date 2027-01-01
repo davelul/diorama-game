@@ -1,4 +1,4 @@
-/** Shelf II. Silk strings, wet wood, warm sand, wet asphalt. */
+/** The next four islands: silk strings, wet stone, warm sand, lanterns in the rain. */
 import type { SceneScore } from './types';
 
 /** Moon Garden: hirajoshi on A (A B C E F). Five notes and a lot of air; a large bronze bell; a bamboo pipe that tips when it is full. */
@@ -86,7 +86,7 @@ export const GARDEN: SceneScore = {
 
 /** The Drowned Temple: G dorian in 12/8. The marimba counts in four, the kalimba in three, and the water does not count. */
 export const TEMPLE: SceneScore = {
-  id: 'temple', title: 'Det druknede tempelet', key: 'g', scale: 'dorian', bpm: 142, bar: 12, accents: [1, 0.5, 0.6, 0.8, 0.5, 0.6, 0.9, 0.5, 0.6, 0.8, 0.5, 0.62], room: 'hall', wet: 0.75, g: 0.889, tempo: { build: 0.86, wave: 1, boss: 1.1 }, safe: 'g a c d f', sig: { inst: 'marimba', oct: 0, orn: 0.2 },
+  id: 'temple', title: 'Det druknede tempelet', key: 'g', scale: 'dorian', bpm: 142, bar: 12, accents: [1, 0.5, 0.6, 0.8, 0.5, 0.6, 0.9, 0.5, 0.6, 0.8, 0.5, 0.62], room: 'hall', wet: 0.75, g: 0.889, tempo: { build: 0.86, wave: 1, boss: 1.1 }, safe: 'g a c d f', sig: { inst: 'marimba', oct: 0, orn: 0.2, with: { inst: 'tongue', oct: -12, g: 0.35 } },
   leads: {
     saron: { inst: 'saron', g: 0.72, pan: -0.25, send: 0.4 }, ens: { inst: 'ens', oct: 0, g: 0.70, pan: 0, send: 0.45, legato: 1 }, aah: { inst: 'aah', oct: 0, g: 0.58, pan: 0.1, send: 0.55, legato: 1 },
     ocarina: { inst: 'ocarina', oct: 12, g: 0.6, pan: 0.12, send: 0.5, orn: 0.35 }, kalimba: { inst: 'kalimba', oct: 0, g: 0.95, pan: -0.15, send: 0.35, orn: 0.2 }, flute: { inst: 'flute', oct: 0, g: 0.68, pan: 0.2, send: 0.5, orn: 0.4 }, marimba: { inst: 'marimba', oct: 0, g: 0.85, pan: 0.25, send: 0.35 }, choir: { inst: 'choir', oct: 0, g: 0.48, send: 0.6 },
@@ -160,9 +160,9 @@ export const TEMPLE: SceneScore = {
   },
 };
 
-/** The Oasis: D hijaz over a maqsum. In this mode the turn is already a sigh. */
+/** Starwell: D hijaz over a maqsum. In this mode the turn is already a sigh. */
 export const OASIS: SceneScore = {
-  id: 'oasis', title: 'Oasen', key: 'd', scale: 'hijaz', bpm: 98, bar: 8, accents: [1, 0.55, 0.7, 0.6, 0.88, 0.5, 0.72, 0.6], room: 'outdoors', wet: 0.7, g: 0.99, tempo: { build: 0.86, wave: 1.02, boss: 1.22 }, safe: 'd g a c', sig: { inst: 'oud', orn: 0.5 },
+  id: 'oasis', title: 'Stjernebrønnen', key: 'd', scale: 'hijaz', bpm: 98, bar: 8, accents: [1, 0.55, 0.7, 0.6, 0.88, 0.5, 0.72, 0.6], room: 'outdoors', wet: 0.7, g: 0.99, tempo: { build: 0.86, wave: 1.02, boss: 1.22 }, safe: 'd g a c', sig: { inst: 'oud', orn: 0.5 },
   leads: {
     ens: { inst: 'ens', oct: 0, g: 0.70, pan: -0.15, send: 0.4, legato: 0.99 }, ensl: { inst: 'ens', oct: -12, g: 0.62, pan: 0.2, send: 0.4, legato: 0.99 },
     oud: { inst: 'oud', oct: 0, g: 0.95, pan: -0.12, send: 0.25, orn: 0.5 }, low: { inst: 'oud', oct: -12, g: 0.9, pan: 0.15, send: 0.25, orn: 0.4 }, ney: { inst: 'flute', oct: 0, g: 0.62, pan: 0.2, send: 0.5, orn: 0.6, late: 0.025 }, violin: { inst: 'violin', oct: 0, g: 0.5, pan: -0.3, send: 0.4, orn: 0.4 }, viola: { inst: 'violin', oct: -12, g: 0.55, pan: -0.2, send: 0.4, orn: 0.3 },
@@ -234,18 +234,19 @@ export const OASIS: SceneScore = {
   },
 };
 
-/** Rain City: a C minor jazz waltz heard through a wet window. Brushes, upright bass, a tired electric piano. */
+/** Rain City: a C minor jazz waltz heard through a wet window. Brushes, upright bass, an electric piano far back, and a koto on the two and the three. */
 export const RAINCITY: SceneScore = {
-  id: 'raincity', title: 'Regnbyen', key: 'c', scale: 'dorian', bpm: 128, bar: 6, swing: 0.64, accents: [0.95, 0.55, 0.8, 0.6, 0.86, 0.66], room: 'cabinet', wet: 0.9, g: 0.94, tempo: { build: 0.88, wave: 1, boss: 1.16 }, safe: 'c eb f g', sig: { inst: 'vibes' },
+  id: 'raincity', title: 'Regnbyen', key: 'c', scale: 'dorian', bpm: 128, bar: 6, swing: 0.64, accents: [0.95, 0.55, 0.8, 0.6, 0.86, 0.66], room: 'outdoors', wet: 0.9, g: 0.94, tempo: { build: 0.88, wave: 1, boss: 1.16 }, safe: 'c eb f g', sig: { inst: 'vibes' },
   leads: {
     vib: { inst: 'vibes', oct: 0, g: 0.8, pan: 0.28, send: 0.4, late: 0.012 }, clar: { inst: 'clar', oct: 0, g: 0.62, pan: -0.15, send: 0.35, orn: 0.4, late: 0.022 }, piano: { inst: 'piano', oct: 0, g: 0.85, pan: 0.05, send: 0.3, late: 0.01, orn: 0.2 }, ens: { inst: 'ens', oct: 0, g: 0.64, pan: -0.1, send: 0.45, legato: 1, late: 0.01 },
     rhodes: { inst: 'rhodes', oct: 0, g: 0.85, pan: 0.12, send: 0.3, late: 0.018 }, vibes: { inst: 'celesta', oct: 0, g: 0.75, pan: 0.3, send: 0.4, late: 0.012 }, violin: { inst: 'violin', oct: 0, g: 0.52, pan: -0.25, send: 0.4, orn: 0.3, late: 0.03 }, viola: { inst: 'violin', oct: -12, g: 0.55, pan: -0.2, send: 0.4, late: 0.02 }, felt: { inst: 'felt', oct: 0, g: 0.9, pan: -0.1, send: 0.25, late: 0.015 },
-    reed: { inst: 'reed', oct: 0, g: 0.45, pan: 0.25, send: 0.35, orn: 0.4, late: 0.01 }, whistle: { inst: 'whistle', oct: 0, g: 0.42, pan: 0.1, send: 0.5, orn: 0.3, late: 0.03 }, horn: { inst: 'horn', oct: -12, g: 0.66, pan: 0.2, send: 0.4 }, toy: { inst: 'toypiano', oct: 0, g: 0.5, pan: 0.35, send: 0.3 },
+    reed: { inst: 'reed', oct: 0, g: 0.45, pan: 0.25, send: 0.35, orn: 0.4, late: 0.01 }, whistle: { inst: 'whistle', oct: 0, g: 0.42, pan: 0.1, send: 0.5, orn: 0.3, late: 0.03 }, horn: { inst: 'horn', oct: -12, g: 0.66, pan: 0.2, send: 0.4 },
   },
   parts: [
     { id: 'walk', role: 'bass', inst: 'bass', lo: 31, pat: 'R _ 5 _ 3 _ | R _ 3 _ a _', alts: ['R _ 8 _ a _', 'R _ u _ 3 a'], cell: 1, send: 0.08, when: { w: 0.98, x: 0.5 } },
     { id: 'two', role: 'bass', inst: 'bass', lo: 31, pat: 'R _ _ _ - - | R _ _ - a _', cell: 1, send: 0.1, when: { b: 0.7 } },
-    { id: 'comp', role: 'arp', inst: 'rhodes', n: 4, lo: 55, hi: 74, pat: '- - - 0+1+2+3 - - | - 0+1+2+3 - - - 1+2+3', alts: ['- 0+1+2+3 - - 1+2+3 -', '- - - 0+1+2+3 - 0+1+2+3'], cell: 1, ring: 1.8, vel: 0.42, pan: -0.25, send: 0.25, when: { b: 0.45, w: 0.6 } },
+    { id: 'comp', role: 'arp', inst: 'rhodes', n: 4, lo: 55, hi: 74, pat: '- - - 0+1+2+3 - - | - 0+1+2+3 - - - 1+2+3', alts: ['- 0+1+2+3 - - 1+2+3 -', '- - - 0+1+2+3 - 0+1+2+3'], cell: 1, ring: 1.8, vel: 0.42, pan: -0.25, send: 0.25, when: { b: 0.32, w: 0.42 } },
+    { id: 'koto', role: 'arp', inst: 'koto', n: 3, lo: 58, hi: 77, pat: '- - 0+1+2 - 0+1+2 -', cell: 1, ring: 2, vel: 0.42, pan: 0.36, send: 0.4, when: { b: 0.35, w: 0.35 } },
     { id: 'left', role: 'arp', inst: 'piano', n: 4, lo: 53, hi: 72, pat: '0+1+2+3 - - - - - | - - 1+2+3 - - -', cell: 1, ring: 4, vel: 0.36, pan: 0.2, send: 0.3, when: { b: 0.46, turn: [2, 1] } },
     { id: 'kit', role: 'perc', hits: { swish: 'x...x.|x...x.', brush: '..x..o|..x.,o' }, cell: 1, fill: { brush: '..xoxx' }, fillEvery: 8, pan: 0.1, send: 0.15, when: { b: 0.26, w: 0.6 } },
     { id: 'cym', role: 'perc', hits: { ride: 'x.xox.|x.x.xo' }, cell: 1, pan: 0.25, send: 0.15, when: { w: 0.6, min: 0.2 } },

@@ -4,6 +4,7 @@ import { heroMods } from '@/sim/mods';
 import { el, h, mmss, t } from '../dom';
 import { S } from '../strings';
 import { ABILITY_ICON, icon, playerSign, towerIcon } from '../icons';
+import { qAbility, qText, rAbility, rText } from '@/content/heroes/keys';
 import { heroPic } from '../pictures';
 import { thingIcon } from '../icons-things';
 import { charmHue, partners } from '../charm-links';
@@ -66,7 +67,7 @@ export class PauseScreen extends Screen {
       h('section.pch', null, h('h2', null, t(P.charms)), stacks.length ? h('ul.chl', null, stacks.map(({ def, n }) => h('li', { class: `r${def.rarity}` }, h('span.chip', { style: { '--hue': `var(--c-${charmHue(def)})` } }, el(thingIcon(def.icon))), h('div', null, h('b', null, t(def.name), n > 1 ? h('span.num', null, ` ×${n}`) : null), h('p', null, t(def.desc)))))) : h('p.none', null, t(P.noCharms)),
         pairs.length ? h('div.pairs', null, h('h3', null, t(P.pairs)), h('ul', null, pairs.map((p) => h('li', null, el(thingIcon(p.ia, 'sm')), el(thingIcon(p.ib, 'sm')), h('span', null, h('b', null, p.x), h('small', null, p.y)))))) : null),
       h('section.ptw', null, h('h2', null, t(P.towers)), tw.size ? h('ul.standing', null, [...tw.values()].map(({ n, w, kills }) => h('li', null, h('span', { html: towerIcon(w.type, w.level > 3 ? w.branch : '') }), h('div', null, h('b', null, t(towerName(w.type, w.level, w.branch)), n > 1 ? h('span.num', null, ` ×${n}`) : null), h('small', null, `${w.level > 3 ? t(S.plot.final) : t(S.plot.level, { n: w.level })} · ${kills} ${t(S.result.kills).toLowerCase()}`))))) : h('p.none', null, t(P.noTowers))),
-      H ? h('section.pab', null, h('h2', null, t(H.name)), sums.length ? h('dl.sums', null, sums.map((r) => h('div', null, h('dt', null, t(r.label)), h('dd.num', null, t(r.value))))) : null, h('ul.abils', null, ab(icon(ABILITY_ICON[x.hero].q), t(H.q.name) + form(hm!.qe), t(H.q.desc)), ab(icon(ABILITY_ICON[x.hero].r), t(H.r.name) + form(hm!.re), t(H.r.desc)))) : null);
+      H ? h('section.pab', null, h('h2', null, t(H.name)), sums.length ? h('dl.sums', null, sums.map((r) => h('div', null, h('dt', null, t(r.label)), h('dd.num', null, t(r.value))))) : null, h('ul.abils', null, ab(icon(ABILITY_ICON[x.hero].q), t(qAbility(x).name) + form(hm!.qe), t(qText(x))), ab(icon(ABILITY_ICON[x.hero].r), t(rAbility(x).name) + form(hm!.re), t(rText(x))))) : null);
   }
   override onBack(): boolean { if (this.sure) { this.sure = null; this.rebuild(); return true; } if (this.side === 'invite') { this.side = 'run'; this.rebuild(); return true; } this.resume(); return true; }
 }

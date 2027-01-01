@@ -4,7 +4,7 @@ import { setLang } from '@/core/i18n';
 import { EF, HERO_IDS, TOWER_IDS, ENEMY_IDS, type EnemyId, type HeroId, type LevelId, type TowerId } from '@/sim/types';
 import { ENEMIES } from '@/content';
 import { RULES } from '@/content/rules';
-import { towerCost } from '@/content/towers';
+import { priceOf } from '@/content/towers';
 import { loadDef } from '@/levels';
 import type { LevelDef } from '@/levels/types';
 import { MenuFlow, UI } from '@/ui';
@@ -51,7 +51,7 @@ export function uiDev(root: HTMLElement, stage: HTMLElement, first: URLSearchPar
     // just enough of the rules to try building by hand: choose, pour, stand
     const raise = (i: number): void => { const q = s.plots[i]; s.gold -= q.cost - q.poured; s.towers.push(fakeTower(def, i, q.want as TowerId)); Object.assign(q, { want: '', cost: 0, poured: 0 }); };
     const pour = (dt: number): void => { { const i = 0, q = s.plots[s.heroes[i].nearPlot]; if (!q?.want || !view.pour(i)) return; const n = Math.min(Math.max(RULES.pourMin, q.cost * RULES.pourShare) * dt, q.cost - q.poured, s.gold); q.poured += n; s.gold -= n; if (q.poured >= q.cost - 0.01) raise(s.heroes[i].nearPlot); } };
-    const view = face.startHud({ def, localSlots: [0], project, send: (_s, cmd) => { console.log('[v] cmd', JSON.stringify(cmd)); if ((cmd.t === 'select' || cmd.t === 'build') && !s.towers.some((t) => t.plot === cmd.plot)) { Object.assign(s.plots[cmd.plot], { want: cmd.tower, cost: towerCost(s, cmd.tower) }); if (cmd.t === 'build') raise(cmd.plot); } }, onPreview: nop, onPause: () => { face.pause({ state: s, localSlots: [0], online: false, isHost: true, onResume: nop, onRestart: nop, onQuit: nop, onPhoto: nop, onInvite: async () => 'MOLLE' }); }, online: np > 1 });
+    const view = face.startHud({ def, localSlots: [0], project, send: (_s, cmd) => { console.log('[v] cmd', JSON.stringify(cmd)); if ((cmd.t === 'select' || cmd.t === 'build') && !s.towers.some((t) => t.plot === cmd.plot)) { Object.assign(s.plots[cmd.plot], { want: cmd.tower, cost: priceOf(s, 0, cmd.tower, 1, '') }); if (cmd.t === 'build') raise(cmd.plot); } }, onPreview: nop, onPause: () => { face.pause({ state: s, localSlots: [0], online: false, isHost: true, onResume: nop, onRestart: nop, onQuit: nop, onPhoto: nop, onInvite: async () => 'MOLLE' }); }, online: np > 1 });
     const plot = Number(p.get('plot') ?? 5); if (p.has('gold')) s.gold = Number(p.get('gold'));
     if (p.has('eye')) { const [x, z] = p.get('eye')!.split(',').map(Number); Object.assign(s.heroes[0], { x, z, px: x, pz: z }); }
     if (p.has('gates')) s.nextWave = [...def.paths.flatMap((_, path) => [{ enemy: 'beetle' as const, count: 12, path }, ...(path % 2 ? [] : [{ enemy: 'silverfish' as const, count: 118, path }, { enemy: 'pillbug' as const, count: 3, path }])]), ...def.airPaths.map((_, path) => ({ enemy: 'moth' as const, count: 4, path })), ...(p.get('gates') === 'boss' ? [{ enemy: 'spider' as const, count: 1, path: 0 }] : [])];
@@ -59,12 +59,12 @@ export function uiDev(root: HTMLElement, stage: HTMLElement, first: URLSearchPar
     if (p.has('mix')) for (const x of s.heroes) x.color = (x.id + 2) % 4;
     if (p.has('want') && s.plots?.[plot]) Object.assign(s.plots[plot], { want: p.get('want'), cost: 90, poured: Number(p.get('poured') ?? 0) });
     if (screen === 'hud') { const x0 = s.heroes[0]; x0.nearPlot = !p.has('near') ? -1 : p.has('eye') ? def.plots.reduce((b, q, i) => (Math.hypot(q.x - x0.x, q.z - x0.z) < Math.hypot(def.plots[b].x - x0.x, def.plots[b].z - x0.z) ? i : b), 0) : plot; if (np > 1) s.ready[1] = true; }
-    if (screen === 'wave' || screen === 'boss' || screen === 'touch') { s.phase = 'wave'; s.heroes[0].qCd = 6.2; s.heroes[0].dashCd = 0.9; s.heroes[0].rCharge = 1; after = () => { view.event({ e: 'wave', wave: 4, boss: null }); view.event({ e: 'spawn', id: 1, type: 'pillbug', x: 0, z: 0 }); }; }
+    if (screen === 'wave' || screen === 'boss' || screen === 'touch') { s.phase = 'wave'; Object.assign(s.heroes[0], { aCd: 6.2, bCd: 6.2 }); s.heroes[0].dashCd = 0.9; s.heroes[0].rCharge = 1; after = () => { view.event({ e: 'wave', wave: 4, boss: null }); view.event({ e: 'spawn', id: 1, type: 'pillbug', x: 0, z: 0 }); }; }
     if (screen === 'boss') { s.wave = 12; s.lampHp = 24; s.enemies = [fakeEnemy(9, 'spider', 80, -40)]; s.bossId = 9; after = () => { view.event({ e: 'wave', wave: 12, boss: 'spider' }); view.event({ e: 'lamp', dmg: 2, x: 0, z: 0 }); }; }
-    if (p.has('card')) after = () => view.event({ e: 'entrance', id: 9, type: 'spider', gate: 0, x: 0, z: 0, dir: 0, dur: 3 }); if (p.has('cut')) after = () => view.event({ e: 'r', by: 0, hero: s.heroes[0].hero, x: 0, z: 0 } as never);
+    if (p.has('card')) after = () => view.event({ e: 'entrance', id: 9, type: 'spider', gate: 0, x: 0, z: 0, dir: 0, dur: 3 }); if (p.has('cut')) after = () => view.event({ e: 'cast', by: 0, hero: s.heroes[0].hero, slot: 'r', rank: 2, form: 0, x: 0, z: 0, tx: 0, tz: 0, dir: 0, again: false });
     if (p.has('jam')) { s.towers = [fakeTower(def, 1, 'thimble', 2), fakeTower(def, 2, 'watch', 1)]; s.towers[0].disabledT = 4; s.towers[0].jam = 'web'; s.enemies = [fakeEnemy(3, 'moth', 4, 3), fakeEnemy(4, 'moth', -60, 3)]; s.enemies[0].flags = EF.LOADED; s.enemies[1].flags = EF.LOADED; after = () => { view.event({ e: 'jam', tower: s.towers[0].id, dur: 4, kind: 'web' }); view.event({ e: 'steal', id: 3, value: 40 } as never); }; }
     if (screen === 'radial' || screen === 'branch') { s.heroes[0].nearPlot = plot; if (p.has('have')) s.towers = p.get('have')!.split(',').map((x, i) => fakeTower(def, i, x as TowerId)); if (screen === 'branch') { s.towers = [fakeTower(def, plot, (p.get('tower') ?? 'thimble') as TowerId, Number(p.get('lvl') ?? 3) as 3)]; s.gold = 600; } after = () => { input.tap(0, 'interact'); }; }
-    if (screen === 'draft') s.draft = { round: 1, options: s.heroes.map((_, i) => (i ? ['whetstone', 'ricochet', 'gilder'] : ['cloudburst', 'fuse', 'pinningneedle'])), picked: s.heroes.map((_, i) => (i === 2 ? 'gilder' : null)), t: 21, price: s.heroes.map(() => 20) };
+    if (screen === 'draft') s.draft = { round: 1, options: s.heroes.map((_, i) => (i ? ['whetstone', 'ricochet', 'gilder'] : ['cloudburst', 'fuse', 'pinningneedle'])), picked: s.heroes.map((_, i) => (i === 2 ? 'gilder' : null)), t: 21, price: s.heroes.map(() => 20), more: s.heroes.map(() => 0), chest: false };
     const meet = p.get('meet')?.split(',') as EnemyId[] | undefined; if (meet) { const first = after; after = () => { first?.(); for (const type of meet) view.event({ e: 'spawn', id: 1, type, x: 0, z: 0 }); }; }
     let n = 0; tick = (dt) => { if (n === 2) after?.(); n++; s.time += dt; pour(dt); view.update(s, dt, { ping: 42 }); };
   }
@@ -84,7 +84,7 @@ export function uiDev(root: HTMLElement, stage: HTMLElement, first: URLSearchPar
       case 'victory': st.phase = 'victory'; if (p.has('clean')) st.stats.lampDmg = 0; face.result(end()); break; case 'defeat': st.phase = 'defeat'; st.wave = 9; st.stars = 0; face.result(end()); break;
       case 'photo': face.photo({ day: 0.3, aperture: 0.5, focus: 0.4, fov: 28, def, onChange: nop, capture: async () => new Blob(), onExit: nop }); break;
       case 'loading': { const l = face.loading({ levelId: (p.get('pick') ?? 'aurora') as LevelId }); l.progress(0.46); if (np > 1) l.team(st.heroes.slice(1).map((x, i) => ({ name: x.name, progress: 0.3 + i * 0.3, color: x.color, slot: x.id }))); break; } case 'fail': face.fail('webgl'); break;
-      default: console.warn('no screen', screen);
+      default: flow.menu(); flow.open(screen);   // every page has a name
     }
   }
   return {

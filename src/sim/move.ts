@@ -1,12 +1,14 @@
 /**
  * Hero locomotion as pure functions, shared by the Sim and by client-side prediction.
- * They touch only the motion fields of `h` (x, z, px, pz, dir, pdir, moving, stillT, dashT, dashCd, dashV, flags DASHING/STEADY).
+ * They touch only the motion fields of `h` (x, z, px, pz, dir, pdir, moving, stillT, dashT, dashCd, dashV, over, flags DASHING/STEADY).
  */
-import { ABILITY, DASH, HERO_COMMON } from '@/content/heroes';
+import { DASH, HERO_COMMON, type AbilityDef } from '@/content/heroes';
 import { RULES } from '@/content/rules';
+import { shapeOf } from '@/content/shapes';
 import { clamp, lerpAngle } from '@/core/math';
 import type { Collider, LevelDef } from '@/levels/types';
-import { HF, type Hero, type MoveInput, type TowerId } from './types';
+import { walkStep, type Landing } from './landing';
+import { HF, type Form, type Hero, type MoveInput, type TowerId } from './types';
 
 const R = HERO_COMMON.radius;
 export interface SoftTower { x: number; z: number; type: TowerId }
@@ -55,25 +57,34 @@ export function slide(def: LevelDef, o: { x: number; z: number }, dx: number, dz
 export function startDash(h: Hero, input: MoveInput | undefined): boolean {
   if (h.state !== 'alive' || h.dashCd > 0 || h.dashT > 0) return false;
   const m = input ? Math.hypot(input.mx, input.mz) : 0; if (m > 0.1) h.dir = Math.atan2(input!.mx, input!.mz);
-  pushHero(h, h.dir, DASH.dist, DASH.time); h.dashCd = h.dashCdMax; h.flags |= HF.DASHING; return true;
+  pushHero(h, h.dir, h.dashD, DASH.time); h.dashCd = h.dashCdMax; h.flags |= HF.DASHING; return true;
 }
-/** Flint's strike and Saga's dart: a first ability that carries the figure toward a point `d` units away. The guest's prediction uses the same rule. */
-export function lunge(h: Hero, dir: number, d: number): void { const A = ABILITY; if (h.hero === 'saga') pushHero(h, dir, Math.min(A.seam.reach, Math.max(A.seam.least, d + A.seam.past)), A.seam.time); else pushHero(h, dir, Math.min(A.strike.reach, Math.max(4, d + 1.5)), 0.28); h.dir = dir; }
-export const lunges = (h: Hero): boolean => h.hero === 'saga' || h.hero === 'flint';
+/** The only way an ability moves a Warden: one that runs or leaps there is pushed, one that rides takes the saddle, everybody else stays. The host and the guest that runs ahead both call this, so nobody's own file ever sets a place. */
+export function castMove(h: Hero, l: Landing, ab: AbilityDef, rank: number, form: Form): void {
+  if (ab.id === 'ride') { h.petS = RIDDEN; return; } const S = shapeOf(ab.id, form, rank); if (!(l.pl > 0)) return; h.over = !!S.over; pushHero(h, l.pd, l.pl, S.time ?? DASH.time); h.dir = l.pd;
+}
 /** Carry a hero `dist` units toward `dir` over `time` seconds (dash, strike, knockback). */
 export function pushHero(h: Hero, dir: number, dist: number, time: number): void { h.dashDir = dir; h.dashT = time; h.dashV = dist / time; h.stillT = 0; }
 
+/** In the air, as a shadow or in the saddle nothing stops a body but the edge of the world; on the ground it glides along whatever is in the way. */
+interface Glide { slide(o: { x: number; z: number }, dx: number, dz: number): void }
+const glides = new WeakMap<LevelDef, { walk: Glide; fly: Glide }>();
+function glideIn(def: LevelDef, h: Hero): Glide {
+  let g = glides.get(def); if (!g) glides.set(def, (g = { walk: { slide: (o, dx, dz) => { slide(def, o, dx, dz); } }, fly: { slide: (o, dx, dz) => { if (inBounds(def, o.x + dx, o.z + dz)) { o.x += dx; o.z += dz; } else slide(def, o, dx, dz); } } })); return h.over || h.petS === RIDDEN ? g.fly : g.walk;
+}
+/** Hero.petS while she is in the saddle, and how much faster that is. */
+const RIDDEN = 5, RIDE = 1.35;
 /** One tick of walking, dashing and collisions. */
 export function stepHeroMotion(h: Hero, input: MoveInput | undefined, def: LevelDef, dt: number, towers: readonly SoftTower[] = []): void {
   h.px = h.x; h.pz = h.z; h.pdir = h.dir;
   if (h.dashCd > 0) h.dashCd = Math.max(0, h.dashCd - dt);
   if (h.state !== 'alive') { h.moving = 0; h.dashT = 0; h.stillT = 0; h.flags &= ~HF.DASHING; return; }
   if (h.dashT > 0) {
-    const t = Math.min(dt, h.dashT); slide(def, h, Math.sin(h.dashDir) * h.dashV * t, Math.cos(h.dashDir) * h.dashV * t); h.dashT -= dt; h.moving = 1; h.stillT = 0;
-    if (h.dashT <= 1e-6) { h.dashT = 0; h.flags &= ~HF.DASHING; } return;
+    h.dashT = walkStep(glideIn(def, h), h, h.dashDir, h.dashV, h.dashT, dt); h.moving = 1; h.stillT = 0;
+    if (h.dashT <= 1e-6) { h.dashT = 0; h.over = false; h.flags &= ~HF.DASHING; } return;
   }
   let mx = input ? input.mx : 0, mz = input ? input.mz : 0, m = Math.hypot(mx, mz); if (!(m < 1e6)) { mx = mz = m = 0; } if (m > 1) { mx /= m; mz /= m; m = 1; }
-  if (m > 0.08) { slide(def, h, mx * h.speed * dt, mz * h.speed * dt); h.moving = m; h.stillT = 0; h.dir = lerpAngle(h.dir, Math.atan2(mx, mz), Math.min(1, dt * 16)); }
+  if (m > 0.08) { const v = h.petS === RIDDEN ? h.speed * RIDE : h.speed; glideIn(def, h).slide(h, mx * v * dt, mz * v * dt); h.moving = m; h.stillT = 0; h.dir = lerpAngle(h.dir, Math.atan2(mx, mz), Math.min(1, dt * 16)); }
   else { h.moving = 0; h.stillT += dt; }
   for (const t of towers) {   // towers are soft: they ease you out instead of stopping you dead
     if (t.type === 'pins') continue; const dx = h.x - t.x, dz = h.z - t.z, d2 = dx * dx + dz * dz; if (d2 > SOFT * SOFT) continue;

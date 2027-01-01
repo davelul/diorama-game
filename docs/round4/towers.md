@@ -398,8 +398,8 @@ So: always two that reach the air, always two elements that react, always someth
 | when | has | what flies then | the answer |
 |---|---|---|---|
 | first island, wave 1 to 3 | watch thimble pins globe | nothing | |
-| first island, wave 4 on | the same | Winged Slimes, three to six at a time | **Ballista and Frost Spire both reach the air.** Linnea and Rune reach it with their weapons. **Saga does not**: her air is Skyward Cut, which takes her up as well, so for her the slip of monsters.md 12.8 always comes in the calm before wave 4 and names the Ballista. The ring on that plot marks them with the wing badge (monsters.md 12.8) |
-| after the first island (about 165 dust) | two of falcon toybox lavender brazier, 80 each | the mill: two Winged Slimes in wave 4, two hornets in wave 6, a small flock in wave 8 | the goal that is pinned when the Armoury opens is the **Falcon Loft**: first in the list of tier 1. It costs 35 coins on the island |
+| first island, wave 4 on | the same | Ember Imps, three to six at a time | **Ballista and Frost Spire both reach the air.** Linnea and Rune reach it with their weapons. **Saga does not**: her air is Skyward Cut, which takes her up as well, so for her the slip of monsters.md 12.8 always comes in the calm before wave 4 and names the Ballista. The ring on that plot marks them with the wing badge (monsters.md 12.8) |
+| after the first island (about 165 dust) | two of falcon toybox lavender brazier, 80 each | the mill: two Ember Imps in wave 4, two hornets in wave 6, a small flock in wave 8 | the goal that is pinned when the Armoury opens is the **Falcon Loft**: first in the list of tier 1. It costs 35 coins on the island |
 | 1 island saved | tier 2: moneybox wind runes lens pylon | stave, aurora: one wave in four | Wind Shrine, Sun Obelisk |
 | 3 islands | tier 3: leyden musicbox moonwell mortar roost pixie | garden: from the first wave | Star Mortar, Thunder Spire, Pixie Tree, Dragon Roost |
 | 5 islands | tier 4: titan souls orrery portal hex | clouds: everything | |

@@ -9,7 +9,8 @@ import { Sim } from '@/sim/sim';
 import { createEnemies } from '@/view/enemies';
 import type { ViewCtx } from '@/view/types';
 import { runSetup } from './net-util';
-import { ENEMY_IDS, TICK, type EnemyAct, type SimEvent } from '@/sim/types';
+import { enemiesBuilt } from '@/content/enemies';
+import { TICK, type EnemyAct, type SimEvent } from '@/sim/types';
 import { buildPestSpecimen, pestModel } from '@/view/pests';
 import { Rig } from '@/view/pests/rig';
 import { PAT } from '@/view/pests/sculpt';
@@ -19,7 +20,7 @@ const tris = (g?: { index: { count: number } | null }): number => (g?.index?.cou
 const BUDGET = { play: { common: 2600, knight: 3800, boss: 9000 }, fine: { common: 9000, knight: 14000, boss: 28000 } };
 describe('pests', () => {
   const rows: string[] = [];
-  for (const t of ENEMY_IDS) test(t, () => {
+  for (const t of enemiesBuilt()) test(t, () => {
     const t0 = performance.now(), m = pestModel(t), ms = performance.now() - t0; const sum = (q: typeof m): number => tris(q.body); const n = sum(m), fine = pestModel(t, 'fine'); expect(fine.bones).toBe(m.bones); rows.push(`${t.padEnd(11)} ${String(n).padStart(6)}   bones ${m.bones}   ${Math.round(ms)} ms   fine ${sum(fine)}`);
     for (const g of [m.body]) { const a = g.attributes.position.array as Float32Array; expect(a.every(Number.isFinite)).toBe(true); const b = g.attributes.aBone.array as Uint8Array; for (let i = 0; i < b.length; i += 4) { if (b[i] >= m.bones || (b[i + 2] > 0 && b[i + 1] >= m.bones)) throw new Error(`${t}: vertex on missing bone ${b[i]}/${b[i + 1]}`); } }
     const r = new Rig(), M = new Float32Array(m.bones * 12), env = { ground: (x: number, z: number) => Math.sin(x) * 0.2 + z * 0.05, time: 0 };
@@ -45,7 +46,7 @@ describe('pests', () => {
   });
   test('portraits find the whole animal and its eyes', () => {
     const d = new THREE.Vector3(0.45, 0.35, 0.82).normalize(), a = new THREE.Vector3(0.88, 0, -0.48).normalize(), b = new THREE.Vector3().crossVectors(d, a);
-    for (const t of ENEMY_IDS) { const g = buildPestSpecimen(t), all = g.userData.frame(d, a, b, 0.16, false), eyes = g.userData.frame(d, a, b, 0.16, true); g.userData.dispose(); for (const f of [all, eyes]) expect([f.x, f.y, f.span].every(Number.isFinite), t).toBe(true); expect(eyes.span, t).toBeGreaterThan(0.1); expect(eyes.span, t).toBeLessThan(all.span * 0.7); expect(Math.hypot(eyes.x - all.x, eyes.y - all.y), t).toBeLessThan(all.span * 0.62); }
+    for (const t of enemiesBuilt()) { const g = buildPestSpecimen(t), all = g.userData.frame(d, a, b, 0.16, false), eyes = g.userData.frame(d, a, b, 0.16, true); g.userData.dispose(); for (const f of [all, eyes]) expect([f.x, f.y, f.span].every(Number.isFinite), t).toBe(true); expect(eyes.span, t).toBeGreaterThan(0.1); expect(eyes.span, t).toBeLessThan(all.span * 0.7); expect(Math.hypot(eyes.x - all.x, eyes.y - all.y), t).toBeLessThan(all.span * 0.62); }
   });
   test('table', () => { if (process.env.PEST_TRIS) writeFileSync(process.env.PEST_TRIS, rows.join('\n')); });
 });
@@ -73,6 +74,6 @@ describe('pests in a run', () => {
         for (let k = 0; k < SEG.n; k++) { let d = 9; for (let q = 0; q < B.length; q += 4) d = Math.min(d, Math.hypot(B[q] - segs[k * 2], B[q + 2] - segs[k * 2 + 1])); worst = Math.max(worst, d); checks++; } }
     }
     if (process.env.PEST_TRIS) writeFileSync(process.env.PEST_TRIS + '.run', `species ${seen.size}, most at once ${most}, cpu ${(ms / frames).toFixed(2)} ms/frame, centipede worst gap ${worst.toFixed(2)} over ${checks} checks`);
-    expect(seen.size).toBe(ENEMY_IDS.length); expect(checks).toBeGreaterThan(20); expect(worst).toBeLessThan(0.6); sys.dispose!(); expect(engine.scene.children.length).toBe(0);
+    expect(seen.size).toBe(enemiesBuilt().length); expect(checks).toBeGreaterThan(20); expect(worst).toBeLessThan(0.6); sys.dispose!(); expect(engine.scene.children.length).toBe(0);
   }, 60000);
 });

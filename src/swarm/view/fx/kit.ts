@@ -29,6 +29,7 @@ export class Kit {
   readonly glims: Glims; /** what flies */ readonly small: Lit; /** what lies about */ readonly things: Lit; /** what one walks to */ readonly places: Lit;
   readonly numbers: Numbers; readonly calm = { value: 0 };
   /** how hard the ground shakes right now, 0..1, already multiplied by the player's setting. The camera reads it. */ shake = 0; private jolt = 0;
+  /** 0..1, how far the colour has gone out of everything (the deep bell). The view reads it. */ pale = 0;
   /** 0..1, how much is going on: the more, the less each single thing is allowed to say */ busy = 0; private noise = 0;
   /** the slot whose eyes these are */ slot = 0;
   private list: Moment[] = []; private pool: Moment[] = []; private seen: SwarmCtx['seen']; private ctx: SwarmCtx;

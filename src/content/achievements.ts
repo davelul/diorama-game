@@ -1,16 +1,15 @@
 import type { L } from '@/core/i18n';
-import type { EnemyId, HeroId } from '@/sim/types';
 import type { Profile, RunSummary } from './progress';
 import { CHARMS } from './charms';
-import { ENEMIES } from './enemies';
+import { enemiesBuilt, ENEMIES } from './enemies';
+import { heroesBuilt } from './heroes';
 import { l } from './text';
 
 export interface AchievementDef { id: string; name: L; desc: L; icon: string; /** hidden until earned */ secret?: boolean; test(r: RunSummary, p: Profile): boolean; /** 0..1 for a progress bar, if it makes sense */ progress?(p: Profile): number }
 const stars = (p: Profile): number => Object.values(p.levels).reduce((n, v) => n + (v?.stars.calm ?? 0) + (v?.stars.proper ?? 0) + (v?.stars.infestation ?? 0), 0);
 const cleared = (p: Profile): number => Object.values(p.levels).filter((v) => v && ((v.stars.calm ?? 0) + (v.stars.proper ?? 0) + (v.stars.infestation ?? 0)) > 0).length;
-const pinned = (p: Profile): number => (Object.keys(ENEMIES) as EnemyId[]).filter((e) => (p.kills[e] ?? 0) >= ENEMIES[e].pinAt).length;
+const pinned = (p: Profile): number => enemiesBuilt().filter((e) => (p.kills[e] ?? 0) >= ENEMIES[e].pinAt).length;
 const kills = (p: Profile): number => Object.values(p.kills).reduce<number>((a, b) => a + (b ?? 0), 0);
-const HEROES: HeroId[] = ['linnea', 'saga', 'rune', 'tinn', 'flint', 'naal'];
 const frac = (a: number, b: number): number => Math.min(1, a / b);
 
 export const ACHIEVEMENTS: AchievementDef[] = [
@@ -23,9 +22,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'exterminator', icon: 'broom', name: l('Called a Professional', 'Ringte en fagmann'), desc: l('Win on Infestation.', 'Vinn på Full invasjon.'), test: (r) => r.won && r.difficulty === 'infestation' },
   { id: 'stars50', icon: 'star', name: l('Decorated', 'Dekorert'), desc: l('Collect 50 stars.', 'Samle 50 stjerner.'), test: (_, p) => stars(p) >= 50, progress: (p) => frac(stars(p), 50) },
   { id: 'stars108', icon: 'star', name: l('Curator Emeritus', 'Konservator emeritus'), desc: l('Collect all 108 stars.', 'Samle alle 108 stjernene.'), test: (_, p) => stars(p) >= 108, progress: (p) => frac(stars(p), 108) },
-  { id: 'fourfigures', icon: 'figures', name: l('Full Drawer', 'Full skuff'), desc: l('Win with all six figures.', 'Vinn med alle seks figurene.'), test: (_, p) => HEROES.every((h) => (p.heroWins[h] ?? 0) > 0), progress: (p) => frac(HEROES.filter((h) => (p.heroWins[h] ?? 0) > 0).length, HEROES.length) },
+  { id: 'fourfigures', icon: 'figures', name: l('Full Drawer', 'Full skuff'), desc: l('Win with all six figures.', 'Vinn med alle seks figurene.'), test: (_, p) => heroesBuilt().every((h) => (p.heroWins[h] ?? 0) > 0), progress: (p) => frac(heroesBuilt().filter((h) => (p.heroWins[h] ?? 0) > 0).length, heroesBuilt().length) },
   { id: 'pin5', icon: 'pin', name: l('Amateur Entomologist', 'Amatørentomolog'), desc: l('Pin five specimens.', 'Nål opp fem eksemplarer.'), test: (_, p) => pinned(p) >= 5, progress: (p) => frac(pinned(p), 5) },
-  { id: 'pinall', icon: 'drawer', name: l('Complete Collection', 'Komplett samling'), desc: l('Pin every specimen.', 'Nål opp alle eksemplarene.'), test: (_, p) => pinned(p) >= 19, progress: (p) => frac(pinned(p), 19) },
+  { id: 'pinall', icon: 'drawer', name: l('Complete Collection', 'Komplett samling'), desc: l('Pin every specimen.', 'Nål opp alle eksemplarene.'), test: (_, p) => pinned(p) >= enemiesBuilt().length, progress: (p) => frac(pinned(p), enemiesBuilt().length) },
   { id: 'kills5000', icon: 'dustpan', name: l('Spring Cleaning', 'Vårrengjøring'), desc: l('Clear away 5000 pests.', 'Rydd unna 5000 skadedyr.'), test: (_, p) => kills(p) >= 5000, progress: (p) => frac(kills(p), 5000) },
   { id: 'nobow', icon: 'tower', name: l('Management Material', 'Lederemne'), desc: l('Win with towers doing nine tenths of the damage.', 'Vinn der tårnene gjør ni tideler av skaden.'), test: (r) => r.won && r.towerDamage > 9 * r.heroDamage },
   { id: 'bowonly', icon: 'bow', name: l('Hands On', 'Egen innsats'), desc: l('Win with the figures doing more damage than the towers.', 'Vinn der figurene gjør mer skade enn tårnene.'), test: (r) => r.won && r.heroDamage > r.towerDamage },

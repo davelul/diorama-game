@@ -1,6 +1,7 @@
 /** Titles over the picture: the wave card low on the left, the boss card low on the right, and the cut-in of a great ability. None of them touches the middle. */
 import type { EnemyId, HeroId } from '@/sim/types';
-import { ENEMIES, HEROES } from '@/content';
+import { ENEMIES } from '@/content';
+import { rAbility } from '@/content/heroes/keys';
 import { View, el, h, setHidden, setText, setVar, t } from '../dom';
 import { S } from '../strings';
 import { pestPic, heroPic } from '../pictures';
@@ -19,7 +20,7 @@ export class Titles extends View {
   }
   private present(id: EnemyId, secs: number, last: boolean): void {
     const e = ENEMIES[id]; this.bossT = secs; this.bossAge = this.flipAt = 0; this.bossId = id;
-    this.boss = h('div.bosscard', { 'aria-hidden': 'true' }, h('i.bg'), h('i.rays'), h('div.bpic', { html: pestPic(id) }), h('div.btxt', null, h('small', null, t(last ? S.titles.boss : S.titles.miniboss)), h('b.disp', { style: { '--n': Math.max(8, ...t(e.name).split(/[ -]/).map((w) => w.length)) } }, t(e.name)), h('i.latin', null, e.latin), h('p', null, t(e.trait)))); this.root.append(this.boss); setText(this.live, `${t(e.name)}. ${t(e.trait)}`);
+    this.boss = h('div.bosscard', { 'aria-hidden': 'true' }, h('i.bg'), h('i.rays'), h('div.bpic', { html: pestPic(id) }), h('div.btxt', null, h('small', null, t(last ? S.titles.boss : S.titles.miniboss)), h('b.disp', { style: { '--n': Math.max(8, ...t(e.name).split(/[ -]/).map((w) => w.length)) } }, t(e.name)), h('p', null, t(e.trait)))); this.root.append(this.boss); setText(this.live, `${t(e.name)}. ${t(e.trait)}`);
   }
   /** the figure in your hands, on the screen: the boss card steps to the other side rather than stand on it */
   keepOff(l: number, t: number, r: number, b: number): void {
@@ -30,7 +31,7 @@ export class Titles extends View {
   /** whose card is up */ get naming(): EnemyId | null { return this.bossId; }
   get cardUp(): boolean { return !!this.cur || this.q.length > 0; }
   cutin(hero: HeroId, color: number): void {
-    this.strip?.remove(); this.stripT = 0.62; const H = HEROES[hero]; this.strip = h('div.cutin', { 'aria-hidden': 'true', style: { '--pc': `var(--p${color})` } }, h('i.bg'), h('i.rays'), h('div.cutpic', { html: heroPic(hero, 'r') }), h('b.disp', null, t(H.r.name))); this.root.append(this.strip);
+    this.strip?.remove(); this.stripT = 0.62; this.strip = h('div.cutin', { 'aria-hidden': 'true', style: { '--pc': `var(--p${color})` } }, h('i.bg'), h('i.rays'), h('div.cutpic', { html: heroPic(hero, 'r') }), h('b.disp', null, t(rAbility({ hero }).name))); this.root.append(this.strip);
   }
   update(dt: number): void {
     if (this.strip && (this.stripT -= dt) <= 0) { this.strip.remove(); this.strip = null; }
@@ -46,7 +47,7 @@ export class FoePlate extends View {
   constructor() { super('foeplate'); }
   protected build(): void { this.key = this.keys = ''; this.more = h('div.fmore'); this.pic = h('span.fpic'); this.name = h('b'); this.latin = h('i.latin'); this.root.append(this.pic, h('div.fx', null, h('div.fn', null, this.name, this.latin), h('div.fbar', null, h('i'))), this.more); this.root.hidden = true; }
   set(f: { id: EnemyId; hp: number; note: string; big: boolean } | null, more: readonly { type: EnemyId; hp: number; maxHp: number }[] = []): void {
-    setHidden(this.root, !f); if (!f) return; const k = `${f.id}|${f.note}|${f.big}`; if (k !== this.key) { this.key = k; this.root.className = `foeplate${f.big ? ' big' : ''}${f.note ? ' noted' : ''}`; this.pic.replaceChildren(el(pestPic(f.id, false))); const nm = t(ENEMIES[f.id].name); setText(this.name, nm); setVar(this.name, '--n', Math.max(8, nm.length)); setText(this.latin, f.note || ENEMIES[f.id].latin); } setVar(this.root, '--hp', Math.round(f.hp * 300) / 300);
+    setHidden(this.root, !f); if (!f) return; const k = `${f.id}|${f.note}|${f.big}`; if (k !== this.key) { this.key = k; this.root.className = `foeplate${f.big ? ' big' : ''}${f.note ? ' noted' : ''}`; this.pic.replaceChildren(el(pestPic(f.id, false))); const nm = t(ENEMIES[f.id].name); setText(this.name, nm); setVar(this.name, '--n', Math.max(8, nm.length)); setText(this.latin, f.note); } setVar(this.root, '--hp', Math.round(f.hp * 300) / 300);
     const ks = more.map((e) => e.type).join(); if (ks !== this.keys) { this.keys = ks; this.more.replaceChildren(...more.map((e) => h('div.fslim', { role: 'img', 'aria-label': t(ENEMIES[e.type].name) }, h('span.fpic', null, el(pestPic(e.type, false))), h('div.fbar', null, h('i'))))); } more.forEach((e, i) => setVar(this.more.children[i] as HTMLElement, '--hp', Math.round((e.hp / e.maxHp) * 300) / 300));
   }
 }

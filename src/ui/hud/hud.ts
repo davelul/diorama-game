@@ -22,7 +22,10 @@ import { FoePlate, Titles, type CardKind } from './titles';
 import { HeroCluster, MateRow } from './cluster';
 import { PlotMenu, type PlotPreview, type Projected } from './radial';
 import { DraftView } from './draft';
-import { EdgeMarks, Hints, JAM_ICON, Slips, type CardRect } from './notes';
+import { EdgeMarks, JAM_ICON, type CardRect } from './edge';
+import { Hints } from './hints';
+import { qSlot, qWait } from '@/content/heroes/keys';
+import { Slips } from './slips';
 import { TouchControls } from './touch';
 
 export type { PlotPreview, Projected };
@@ -83,8 +86,8 @@ export class Hud extends View {
     const s = this.s; if (!s || this.hidden || !down || rep) return false; const send = (c: Command): void => this.o.send(this.slot, c), x = s.heroes[this.slot];
     switch (a) {
       case 'dash': send({ t: 'dash' }); return false;
-      case 'q': send({ t: 'q' }); if (x && x.qCd <= 0) this.hints.used('q'); else this.cluster.notYet('q'); return false;
-      case 'r': send({ t: 'r' }); if (x && x.rCharge >= 1) this.hints.used('r'); else this.cluster.notYet('r'); return false;
+      case 'q': if (x) send({ t: 'cast', slot: qSlot(x) }); if (x && qWait(x) <= 0) this.hints.used('q'); else this.cluster.notYet('q'); return false;
+      case 'r': send({ t: 'cast', slot: 'r' }); if (x && x.rCharge >= 1) this.hints.used('r'); else this.cluster.notYet('r'); return false;
       case 'interact': if (x && x.nearPlot < 0 && x.nearMech >= 0) { this.useMech(); return true; } return false;
       case 'ready': if (s.phase === 'build') { this.ready(!s.ready[this.slot]); uiBus.sound('stamp'); } else if (s.phase === 'wave' && s.canCall) { this.ready(true); uiBus.sound('stamp'); } return false;
       case 'speed': this.toggleSpeed(); return false;
@@ -122,7 +125,7 @@ export class Hud extends View {
       case 'ping': this.edges.ping(e.x, e.z, e.by); break;
       case 'upgrade': if (mine(e.by)) this.hints.used('upgrade'); break;
       case 'dash': if (mine(e.by)) this.hints.used('dash'); break;
-      case 'r': if (mine(e.by) && this.o.store.settings.cutin && !reducedMotion()) this.titles.cutin(e.hero, s?.heroes[e.by]?.color ?? 0); break;
+      case 'cast': if (e.slot === 'r' && !e.again && mine(e.by) && this.o.store.settings.cutin && !reducedMotion()) this.titles.cutin(e.hero, s?.heroes[e.by]?.color ?? 0); break;
       default: break;
     }
   }

@@ -19,7 +19,7 @@ export function paintAsh(T: Terrain): void {
   const mat = T.mesh.material as THREE.MeshStandardMaterial; patchMaterial(mat, ...(mat.userData.patches as Patch[]), {
     key: 'cinders-ash', uniforms: { ...uAsh, tNoise2: U.tNoise },
     fragPars: /* glsl */`${POOL_GLSL} uniform sampler2D tTracks, tNoise2, tMelt, tCrack; uniform float uHeat; vec2 aSl; vec3 aAlb, aHot, aEmb;
-      const vec3 ASH = ${ink('#6c6b92')}, ASH_L = ${ink('#928fb0')}, ASH_D = ${ink('#514f7a')}, SOOT = ${ink('#343154')}, BLACK = ${ink('#2a2840')}, BLACK_L = ${ink('#383554')}, GREY = ${ink('#928e98')}, GREY_L = ${ink('#aaa6ab')}, PLATE = ${ink('#48466c')}, PLATE_L = ${ink('#57557e')};`,
+      const vec3 ASH = ${ink('#6c6b92')}, ASH_L = ${ink('#928fb0')}, ASH_D = ${ink('#514f7a')}, SOOT = ${ink('#343154')}, BLACK = ${ink('#3e3a64')}, BLACK_L = ${ink('#4a4574')}, GREY = ${ink('#8f8aa8')}, GREY_L = ${ink('#aaa5bc')}, PLATE = ${ink('#48466c')}, PLATE_L = ${ink('#57557e')};`,
     fragColor: /* glsl */`
       vec2 xz = vWPos.xz; vec4 tr = texture2D(tTracks, xz/${(HALF * 2).toFixed(1)} + .5); vec3 base = diffuseColor.rgb; vec2 rp = vec2(dot(xz, vec2(.98, .17)), dot(xz, vec2(-.17, .98)));
       float isAsh = smoothstep(.100, .125, gdB.g)*smoothstep(.04, .09, gdB.b - gdB.r), isPlate = smoothstep(.095, .080, gdB.g)*smoothstep(.02, .05, gdB.b - gdB.r), n1 = texture2D(tNoise2, xz*.027).a, big = texture2D(tNoise2, rp*vec2(.0095, .034)).r, fin = texture2D(tNoise2, rp*vec2(.028, .095) + .37).r, mid = smoothstep(13., 26., length(xz + vec2(0., 2.)));

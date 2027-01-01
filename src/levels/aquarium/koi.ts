@@ -10,7 +10,7 @@ import { lin, mixV } from './shapes';
 
 /** a line to follow: place at so many units along it */
 export interface Line { readonly length: number; at(s: number): { x: number; y: number; z: number } }
-const N = 40, LAST = 1.5;   // samples along the spine, from the nose to the hem of the tail (1 = the root of the tail)
+const N = 40, LAST = 1.62;   // samples along the spine, from the nose to the hem of the tail (1 = the root of the tail)
 
 export class Koi {
   readonly mesh: THREE.Mesh; readonly head = new THREE.Vector3(); private s = 0; private ph = 0; private rest: Float32Array; private rn: Float32Array; private pos: THREE.BufferAttribute; private nor: THREE.BufferAttribute; private glow = { value: 0 }; private depth: THREE.Material;
@@ -26,12 +26,15 @@ export class Koi {
     for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j, d = a + S + 1; ix.push(a, a + 1, d, a + 1, d + 1, d); }
     const nose = v(0, 0, -L * 0.004, 0, 0, 0, -1, WHITE, 0); for (let j = 0; j < S; j++) ix.push(nose, j + 1, j);
     const strip = (nu: number, nv: number, f: (u: number, w: number) => [number, number, number, number], nr: V3, col: (u: number, w: number) => V3, g = 0.3): void => { const o = p.length / 4; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const q = f(i / nu, j / nv); v(q[0], q[1], q[2], q[3], ...nr, col(i / nu, j / nv), 0.15 + 0.85 * (j / nv), g * (j / nv)); } for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = o + i * (nv + 1) + j, d = a + nv + 1; ix.push(a, a + 1, d, a + 1, d + 1, d); } };
-    const silk = (_u: number, w: number): V3 => mixV(mixV(RED, GOLD, smooth(0.0, 0.5, w)), PALE, smooth(0.6, 1, w));
+    const silk = (_u: number, w: number): V3 => mixV(mixV(RED, GOLD, smooth(0.05, 0.55, w)), PALE, smooth(0.72, 1, w));
+    const flame = (_u: number, w: number): V3 => mixV(mixV(RED, lin('#ff8424'), smooth(0.0, 0.5, w)), GOLD, smooth(0.55, 1, w));
     // a mane from the crown to the tail, in flames; a low one under the belly; two pairs of fins, and a tail like the sleeves of a dancer
-    strip(56, 3, (u, w) => { const t = lerp(0.075, 0.99, u), h = L * (0.066 * Math.sin(Math.PI * Math.pow(u, 0.55)) + 0.016) * (0.55 + 0.45 * Math.abs(Math.sin(u * Math.PI * 11))); return [t + w * h / L * 0.9, 0, rad(t) * 0.94 + w * h, w * 0.5]; }, [1, 0.15, 0], silk);
-    strip(16, 2, (u, w) => { const t = lerp(0.60, 0.97, u), h = L * 0.045 * Math.sin(Math.PI * Math.pow(u, 0.7)); return [t + w * 0.05, 0, -rad(t) * 0.94 - w * h, w * 0.5]; }, [1, -0.15, 0], silk);
-    for (const s of [-1, 1]) for (const [t0, k2] of [[0.20, 1], [0.58, 0.62]] as const) strip(7, 4, (u, w) => { const a = lerp(-0.55, 0.85, u), r = L * 0.145 * k2 * w * (0.86 + 0.14 * Math.cos(u * 18)); return [t0 + (w * 0.02) + (r * Math.cos(a) * 0.72) / L, s * (rad(t0) * 0.86 + r * 0.80), -rad(t0) * 0.35 + Math.sin(a) * r * 0.35 - r * 0.16, w * 1.0]; }, [0, 1, 0], silk);
-    for (const s of [-1, 1]) for (const q of [0, 1]) strip(5, 9, (u, w) => { const o = (u * 2 - 1); return [0.97 + w * (q ? 0.34 : 0.50), s * L * (0.008 + w * (q ? 0.035 : 0.070)), L * ((q ? -1 : 1) * w * (q ? 0.055 : 0.085) + o * (0.012 + 0.062 * Math.sin(Math.PI * Math.min(1, w * 0.8 + 0.08)) * (1 - 0.55 * w))), 0.3 + w * 1.5]; }, [s * 0.9, 0.5, 0], silk, 0.5);
+    strip(56, 3, (u, w) => { const t = lerp(0.075, 0.99, u), h = L * (0.088 * Math.sin(Math.PI * Math.pow(u, 0.5)) + 0.020) * (0.55 + 0.45 * Math.abs(Math.sin(u * Math.PI * 11))); return [t + w * h / L * 0.9, 0, rad(t) * 0.94 + w * h, w * 0.5]; }, [1, 0.15, 0], flame);
+    strip(16, 2, (u, w) => { const t = lerp(0.60, 0.97, u), h = L * 0.045 * Math.sin(Math.PI * Math.pow(u, 0.7)); return [t + w * 0.05, 0, -rad(t) * 0.94 - w * h, w * 0.5]; }, [1, -0.15, 0], flame);
+    for (const s of [-1, 1]) for (const [t0, k2] of [[0.20, 1], [0.58, 0.62]] as const) strip(7, 4, (u, w) => { const a = lerp(-0.55, 0.85, u), r = L * 0.22 * k2 * w * (0.86 + 0.14 * Math.cos(u * 18)); return [t0 + (w * 0.02) + (r * Math.cos(a) * 0.72) / L, s * (rad(t0) * 0.86 + r * 0.80), -rad(t0) * 0.35 + Math.sin(a) * r * 0.35 - r * 0.16, w * 1.0]; }, [0, 1, 0], silk);
+    // the tail: seven ribbons of silk that leave the root together, belly out, and run to a point each at its own length
+    const tail: [number, number, number, number][] = [[0, 0.015, 0.66, 0.030]]; for (const s of [-1, 1]) tail.push([s * 0.055, 0.150, 0.50, 0.032], [s * 0.120, 0.045, 0.60, 0.036], [s * 0.065, -0.100, 0.44, 0.028]);
+    for (const [x, y, l, h] of tail) strip(2, 12, (u, w) => { const o = u * 2 - 1, wd = h * Math.pow(Math.sin(Math.PI * Math.pow(Math.min(1, 0.05 + 0.95 * w), 0.62)), 0.85) * (1 - 0.35 * w) + 0.006 * (1 - w), q = Math.hypot(x, y) || 1; return [0.95 + w * l + Math.abs(o) * 0.02 * w, L * (x * Math.pow(w, 0.8) * (1 + 0.25 * Math.sin(w * 5)) - o * wd * y / q * 0.5), L * (y * Math.pow(w, 0.75) + 0.014 * Math.sin(w * 7 + x * 30) + o * wd * (0.55 + 0.45 * Math.abs(x) / q)), 0.2 + w * 2.6]; }, [Math.sign(x) * 0.8 || 0.5, 0.6, 0], silk, 0.5);
     // the head: horns like young antlers, whiskers, and two calm eyes
     const rod = (pts: [number, number, number, number][], r0: number, r1: number, col: V3, g: number): void => { const o = p.length / 4, m = 6; pts.forEach((q, i) => { const r = lerp(r0, r1, i / (pts.length - 1)); for (let j = 0; j <= m; j++) { const a = (j / m) * Math.PI * 2; v(q[0], q[1] + Math.sin(a) * r, q[2] + Math.cos(a) * r, q[3], Math.sin(a), Math.cos(a), 0, col, 0, g); } }); for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < m; j++) { const a = o + i * (m + 1) + j, d = a + m + 1; ix.push(a, a + 1, d, a + 1, d + 1, d); } };
     for (const s of [-1, 1]) {
@@ -46,7 +49,7 @@ export class Koi {
       // rows of scales over the back, each a drawn crescent; rays in the silk
       fragColor: /* glsl */`{ vec2 q = vec2(vT.x*5.2, vT.y*3.2); q.y += 0.5*mod(floor(q.x), 2.0); vec2 f = vec2(fract(q.x), fract(q.y) - 0.5); float c_ = length(f*vec2(1.0, 1.1) - vec2(0.10, 0.0)) - 0.66, k_ = max(fwidth(c_), 0.01); diffuseColor.rgb *= 1.0 - 0.20*step(vK.x, 0.001)*smoothstep(0.07 + k_, 0.07, abs(c_))*step(0.9, vT.x)*step(abs(vT.y), 1.9)*smoothstep(0.5, 0.2, k_);
         float y_ = sin(vT.x*9.0 + vK.x*3.0), a_ = max(fwidth(y_), 0.02); diffuseColor.rgb *= 1.0 - 0.14*step(0.16, vK.x)*smoothstep(0.55 - a_, 0.55 + a_, y_); }`,
-      fragEmissive: 'totalEmissiveRadiance += vColor.rgb*vK.y*uKoi;' });
+      fragEmissive: 'totalEmissiveRadiance += vColor.rgb*(vK.y*uKoi + 0.10 + 0.38*step(0.1, vK.x));' });
     this.mesh = new THREE.Mesh(g, mat); this.mesh.name = 'koi dragon'; this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.customDepthMaterial = this.depth = depthMaterialFor(mat); this.mesh.userData.noFit = this.mesh.userData.noContact = true; this.update(0, 0, 0);
   }
   update(dt: number, t: number, night: number): void {

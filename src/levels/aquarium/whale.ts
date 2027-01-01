@@ -1,7 +1,7 @@
 /** The whale under the island. Nobody has told it that the sea has moved; it heard the conch long ago, came up through the clouds, and swims its rounds below the root. When the conch sounds the marks along its side light up, and it answers. */
 import * as THREE from 'three';
 import { HANG_FRAG, HANG_VERT, hangUniforms } from '@/kit/island/hang';
-import { damp, lerp } from '@/core/math';
+import { damp } from '@/core/math';
 import type { V3 } from '@/kit/geo';
 import { lin, mixV } from './shapes';
 
@@ -35,10 +35,10 @@ export class ReefWhale {
           vec3 c = hangPaint(a, n, vW, 1.0, lit); float g = 0.35 + 0.9*uNight + 2.4*uCall; c += vec3(0.16, 0.80, 1.0)*(mark*g*(0.8 + 0.2*sin(uTime*1.3 - vQ.z*0.5))) + vC*vG*step(1.7, vQ.y)*(0.25 + 0.9*uNight + uCall); gl_FragColor = vec4(max(hangFar(c, vW), vec3(0.0)), celInk(0.4*(1.0 - 0.9*pkHaze(distance(vW, uCamPos))), (viewMatrix*vec4(n, 0.0)).xyz)); }` });
     this.mesh = new THREE.Mesh(g, m); this.mesh.name = 'reefwhale'; this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = false; this.mesh.userData.noFit = this.mesh.userData.noContact = true; this.update(0, 0);
   }
-  /** deep behind and under the root, up and past the left rim, down again in front */
+  /** once round, always under the land: deepest where it comes past the left rim, so that one sees it below the rock */
   update(t: number, dt: number, singing = false): void {
     this.call = damp(this.call, singing ? 1 : 0, 2.2, dt); this.uCall.value = this.call;
-    const a = ((t / ROUND) % 1) * Math.PI * 2 + 4.35, at = (q: number): V3 => [Math.sin(q) * 57 - 5, lerp(-24, -9, 0.5 - 0.5 * Math.sin(q)) + 1.2 * Math.sin(q * 5), Math.cos(q) * 54], p = at(a), n = at(a + 0.05), dx = n[0] - p[0], dy = n[1] - p[1], dz = n[2] - p[2];
+    const a = ((t / ROUND) % 1) * Math.PI * 2 + 4.2, at = (q: number): V3 => [Math.sin(q) * 60, -20 - 6 * Math.cos(q - 4.2) + 1.2 * Math.sin(q * 5), Math.cos(q) * 54], p = at(a), n = at(a + 0.05), dx = n[0] - p[0], dy = n[1] - p[1], dz = n[2] - p[2];
     this.mesh.rotation.set(-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), -0.16, 'YXZ'); this.mesh.position.set(...p);
   }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }

@@ -1,63 +1,66 @@
 /** A guest's session: plays back the host's world, predicts its own hero, and sends inputs and commands. */
-import { ENEMIES } from '@/content/enemies';
-import { ABILITY } from '@/content/heroes';
+import { abilityOf, DASH } from '@/content/heroes';
+import { shapeOf } from '@/content/shapes';
 import type { LevelDef } from '@/levels/types';
+import { autoAim } from '@/sim/aim';
+import { foesOf, groundOf, towersOf } from '@/sim/foes';
+import { landing, type Ground } from '@/sim/landing';
 import { Sim } from '@/sim/sim';
-import { lunges } from '@/sim/move';
-import { EF, TICK, type Command, type GameState, type MoveInput, type Projectile, type RunSetup, type SimEvent } from '@/sim/types';
+import { SLOTS, TICK, type AbilitySlot, type Command, type Form, type GameState, type Hero, type MoveInput, type Projectile, type RunSetup, type SimEvent } from '@/sim/types';
 import type { BitReader } from './bits';
 import { ClientBase, IDLE, type ClientOptions } from './client-base';
-import { readEvents, readFrame, type Frame } from './codec';
+import { entity, readEvents, readFrame, type Frame } from './codec';
 import { Predictor, type Pending } from './predict';
 import { quantInput, type SnapHead } from './protocol';
-import { HEROES, TABLES, value } from './schema';
+import { HEROES, TABLES } from './schema';
 import { Timeline } from './timeline';
 import type { NetSession } from './view';
 
+/** The point of a cast, so fine that both sides reckon from the very same number. */
+const fine = (v: number): number => Math.round(v * 64) / 64;
+/** what an event of our own is known by when the host's word for it comes */
+const sign = (e: SimEvent & { e: 'dash' | 'cast' }): string => (e.e === 'dash' ? 'dash' : e.slot + (e.again ? '!' : ''));
 export class NetClientSession extends ClientBase<Pending> implements NetSession {
   readonly online = true as const; readonly state: GameState; readonly timeline: Timeline; readonly predictor: Predictor; readonly localSlots: number[];
-  private frames = new Map<number, Frame>(); private dashNext = false; private lungeNext: Pending['lunge'] = null;
+  private frames = new Map<number, Frame>(); private dashNext = false; private moveNext: Pick<Pending, 'leap' | 'ride'> = {}; private readonly ground: Ground;
   /** effects shown ahead of the host's word: swallow the echo, and hold the cooldown dial until the host has caught up */
-  private echo: { e: 'dash' | 'q' | 'r'; at: number }[] = []; private cast: { q: number; r: number; cmd: number } | null = null; private shots = new Map<number, { gx: number; gz: number; gy: number; tick: number }>();
+  private echo: { e: string; at: number }[] = []; private cast: Record<AbilitySlot, number> & { cmd: number } | null = null; private shots = new Map<number, { gx: number; gz: number; gy: number; tick: number }>();
 
   constructor(setup: RunSetup, readonly def: LevelDef, slot: number, o: ClientOptions = {}) {
     super(slot, o); this.localSlots = [slot];
     this.state = new Sim(setup, def).state; this.timeline = new Timeline(this.state); this.timeline.onTick = (k) => this.nudge(k);
-    this.predictor = new Predictor(slot, def);
+    this.predictor = new Predictor(slot, def); this.ground = groundOf(def, []);
   }
   get alpha(): number { return this.timeline.alpha; }
   setInput(slot: number, i: MoveInput): void { if (slot === this.slot) this.input = quantInput(i); }
   send(slot: number, cmd: Command): void {
     if (slot !== this.slot || cmd.t === 'speed' || cmd.t === 'cheat' || this.cmds.length >= 48) return;
-    if ((cmd.t === 'q' || cmd.t === 'r') && (cmd.x === undefined || cmd.z === undefined)) cmd = { ...cmd, ...this.aim() };
+    if (cmd.t === 'cast') { const p = cmd.x === undefined || cmd.z === undefined ? this.aim(cmd.slot) : { x: cmd.x, z: cmd.z }; cmd = { ...cmd, x: fine(p.x), z: fine(p.z) }; }
     this.command(cmd);
     if (cmd.t === 'dash') this.dashNext = true;
-    if (cmd.t === 'q' || cmd.t === 'r') this.foresee(cmd);
+    if (cmd.t === 'cast') this.foresee(cmd);
   }
-  /** Where an ability without a given point goes: the sim's `aimAt`, but judged by what this player sees, and leading by the age of the picture. Deciding here lets the effect appear in the right place at once. */
-  private aim(): { x?: number; z?: number } {
-    const o = this.state.heroes[this.slot], h = this.predictor.at ?? o; if (!h) return {}; const near = this.state.enemies.filter((e) => !(e.flags & EF.BURROWED) && Math.hypot(e.x - h.x, e.z - h.z) < ABILITY.arrowRain.reach + ENEMIES[e.type].radius); let b: (typeof near)[0] | null = null, best = -1;
-    for (const e of near) { let v = ENEMIES[e.type].boss ? 5 : e.flags & EF.ELITE ? 2 : 1; for (const q of near) if (q !== e && (q.x - e.x) ** 2 + (q.z - e.z) ** 2 < 10) v++; if (e.id === o.targetId) v += 0.5; if (v > best) { best = v; b = e; } }
-    if (!b) return { x: Math.fround(h.x + Math.sin(h.dir) * 6), z: Math.fround(h.z + Math.cos(h.dir) * 6) };
-    const lead = Math.min(1, 0.5 + (this.timeline.delay + this.net.rtt / 2) / 1000) / TICK; return { x: Math.fround(b.x + (b.x - b.px) * lead), z: Math.fround(b.z + (b.z - b.pz) * lead) };
+  /** Where an ability without a given point goes: the same rule as the host's, but judged by what this player sees, and leading by the age of the picture. Deciding here lets the effect appear in the right place at once. */
+  private aim(slot: AbilitySlot): { x: number; z: number } {
+    const o = this.state.heroes[this.slot], h = this.predictor.at; if (!o) return { x: 0, z: 0 };
+    return autoAim(foesOf(this.state, this.def, 0.5 + (this.timeline.delay + this.net.rtt / 2) / 1000), towersOf(this.state), this.ground, h ? { ...o, x: h.x, z: h.z, dir: h.dir } : o, slot);
   }
   /** Show our own ability at once if the last word from the host says it is ready. */
-  private foresee(cmd: Command & { t: 'q' | 'r' }): void {
-    const slot = this.slot, h = this.state.heroes[slot], n = this.hostHero(slot); if (!h || !n || h.state !== 'alive' || !this.live) return; const c = this.cast ?? { q: -1, r: -1, cmd: 0 };
-    if (cmd.t === 'q' ? n.qCd > 0 || c.q >= 0 : n.rCharge < 1 || c.r >= 0) return;
-    c[cmd.t] = this.clock.now(); c.cmd = this.cmdId; this.cast = c;
-    const me = this.predictor.at ?? h, tx = cmd.x ?? me.x, tz = cmd.z ?? me.z, dx = tx - me.x, dz = tz - me.z, d = Math.hypot(dx, dz), dir = d > 1e-3 ? Math.atan2(dx, dz) : me.dir; let x = h.px + (h.x - h.px) * this.alpha, z = h.pz + (h.z - h.pz) * this.alpha;
-    if (cmd.t === 'q') { if (h.hero === 'linnea') { const r = Math.min(1, ABILITY.arrowRain.reach / (d || 1)); x = me.x + dx * r; z = me.z + dz * r; } else if (h.hero === 'naal') { x = tx; z = tz; } else if (h.hero === 'rune') { const r = Math.min(1, ABILITY.blot.reach / (d || 1)); x = me.x + dx * r; z = me.z + dz * r; } else if (lunges(h)) this.lungeNext = { x: tx, z: tz }; }
-    this.show({ e: cmd.t, by: slot, hero: h.hero, x, z, dir });
+  private foresee(cmd: Command & { t: 'cast' }): void {
+    const by = this.slot, slot = cmd.slot, h = this.state.heroes[by], n = this.hostHero(by); if (!h || !n || h.state !== 'alive' || !this.live) return; const c = this.cast ?? { a: -1, b: -1, c: -1, r: -1, cmd: 0 }, rank = n[`${slot}R`], form = n[`${slot}F`] as Form;
+    if (rank <= 0 || c[slot] >= 0 || (slot === 'r' ? n.rCharge < 1 : n[`${slot}Cd`] > 0 && n[`${slot}N`] <= 0)) return;
+    c[slot] = this.clock.now(); c.cmd = this.cmdId; this.cast = c;
+    const me = this.predictor.at ?? h, ab = abilityOf(h.hero, slot), S = shapeOf(ab.id, form, rank), l = landing(this.ground, me, slot, form, rank, { x: cmd.x!, z: cmd.z! }, null);
+    if (ab.id === 'ride') this.moveNext = { ride: true }; else if (l.pl > 0) this.moveNext = { leap: { dir: l.pd, len: l.pl, time: S.time ?? DASH.time, over: !!S.over } };
+    this.show({ e: 'cast', by, hero: h.hero, slot, rank, form, x: h.px + (h.x - h.px) * this.alpha, z: h.pz + (h.z - h.pz) * this.alpha, tx: l.x, tz: l.z, dir: l.dir, again: false });
   }
-  private show(ev: SimEvent & { e: 'dash' | 'q' | 'r' }): void { this.mine.add(ev); this.timeline.emit(ev); this.echo.push({ e: ev.e, at: this.clock.now() }); }
-  private hostHero(slot: number): { qCd: number; rCharge: number } | null {
-    const r = this.timeline.latest?.tabs[HEROES]?.recs.get(slot), l = TABLES[HEROES]; return r ? { qCd: value(l.fields[l.ix.qCd], r.q[l.ix.qCd]) as number, rCharge: value(l.fields[l.ix.rCharge], r.q[l.ix.rCharge]) as number } : null;
-  }
+  private show(ev: SimEvent & { e: 'dash' | 'cast' }): void { this.mine.add(ev); this.timeline.emit(ev); this.echo.push({ e: sign(ev), at: this.clock.now() }); }
+  /** our own hero as the newest picture from the host has it, not the delayed one that is drawn */
+  private hostHero(slot: number): Hero | null { const r = this.timeline.latest?.tabs[HEROES]?.recs.get(slot); return r ? (entity(TABLES[HEROES], slot, r) as unknown as Hero) : null; }
   drainEvents(): SimEvent[] {
     const now = this.clock.now(); this.echo = this.echo.filter((e) => now - e.at < 2500);
     return this.timeline.drain().filter((e) => {
-      if ((e.e === 'dash' || e.e === 'q' || e.e === 'r') && e.by === this.slot && !this.mine.has(e)) { const i = this.echo.findIndex((x) => x.e === e.e); if (i >= 0) { this.echo.splice(i, 1); return false; } }
+      if ((e.e === 'dash' || e.e === 'cast') && e.by === this.slot && !this.mine.has(e)) { const k = sign(e), i = this.echo.findIndex((x) => x.e === k); if (i >= 0) { this.echo.splice(i, 1); return false; } }
       const by = e.e === 'shot' ? e.owner : e.e === 'pickup' ? e.by : -1, p = this.predictor;
       if (by === this.slot && p.ready && 'x' in e) { e.x += p.gapX; e.z += p.gapZ; }
       return true;
@@ -83,14 +86,14 @@ export class NetClientSession extends ClientBase<Pending> implements NetSession 
   protected get speed(): number { const sp = this.timeline.latest?.root.speed; return typeof sp === 'number' ? sp : 1; }
   protected draw(ms: number, real: number, now: number): void {
     this.timeline.advance(now);
-    const p = this.predictor, h = this.state.heroes[this.slot]; if (!h) return; const o = this.hostHero(this.slot), c = this.cast; if (o) { h.qCd = o.qCd; h.rCharge = o.rCharge; }
-    if (c) { if (c.q >= 0) h.qCd = Math.max(0.01, h.qCdMax - (real - c.q) / 1000); if (c.r >= 0) h.rCharge = 0; if (real - Math.max(c.q, c.r) > 2500) this.cast = null; }
+    const p = this.predictor, h = this.state.heroes[this.slot]; if (!h) return; const o = this.hostHero(this.slot), c = this.cast; if (o) { h.aCd = o.aCd; h.bCd = o.bCd; h.cCd = o.cCd; h.aN = o.aN; h.bN = o.bN; h.cN = o.cN; h.rCharge = o.rCharge; }
+    if (c) { for (const k of SLOTS) if (c[k] >= 0) { if (k === 'r') h.rCharge = Math.max(0, h.rCharge - 1); else if (h[`${k}N`] > 1) h[`${k}N`]--; else { h[`${k}N`] = 0; h[`${k}Cd`] = Math.max(0.01, h[`${k}CdMax`] - (real - c[k]) / 1000); } } if (real - Math.max(c.a, c.b, c.c, c.r) > 2500) this.cast = null; }
     if (this.truth) { h.x = this.truth.x; h.z = this.truth.z; } p.show(h, this.acc / TICK, this.alpha, ms / 1000, this.state);
   }
   /** `show` overwrites the hero in place, so put the host's delayed position back first; the gap is measured against it. */
   private truth: { x: number; z: number } | null = null;
   protected tick(): void {
-    const e: Pending = { seq: ++this.seq, in: this.paused ? IDLE : this.input, dash: this.dashNext, lunge: this.lungeNext }; this.dashNext = false; this.lungeNext = null; this.pending.push(e); if (this.pending.length > 90) this.pending.shift();
+    const e: Pending = { seq: ++this.seq, in: this.paused ? IDLE : this.input, dash: this.dashNext, ...this.moveNext }; this.dashNext = false; this.moveNext = {}; this.pending.push(e); if (this.pending.length > 90) this.pending.shift();
     const d = this.predictor.step(e, this.state.towers); if (d) this.show({ e: 'dash', by: this.slot, ...d });
   }
   /**

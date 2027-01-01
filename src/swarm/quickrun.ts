@@ -6,7 +6,8 @@
  */
 import type { Engine } from '@/render/engine';
 import { camFromParams } from '@/labs';
-import { HERO_IDS, type HeroId } from '@/sim/types';
+import { heroesBuilt } from '@/content/heroes';
+import type { HeroId } from '@/sim/types';
 import { loadStage } from './stages';
 import { FakeSwarmSession } from './fake';
 import { LocalSwarmSession } from './session';
@@ -16,7 +17,7 @@ import { swarmBot, type SwarmBot } from './sim/bot';
 import { PASSIVE_IDS, WEAPON_IDS, type StageId, type SwarmEvent, type SwarmSetup } from './types';
 
 export async function quickSwarm(engine: Engine, p: URLSearchParams): Promise<(dt: number) => void> {
-  const id = (p.get('swarm') || 'meadow') as StageId, stage = await loadStage(id), first = (p.get('hero') ?? 'linnea') as HeroId, n = Math.max(1, Math.min(4, Number(p.get('players') ?? 1))), order = [first, ...HERO_IDS.filter((h) => h !== first)];
+  const id = (p.get('swarm') || 'meadow') as StageId, stage = await loadStage(id), first = (p.get('hero') ?? 'linnea') as HeroId, n = Math.max(1, Math.min(4, Number(p.get('players') ?? 1))), order = [first, ...heroesBuilt().filter((h) => h !== first)];
   const setup: SwarmSetup = { game: 'swarm', stage: id, night: Number(p.get('night') ?? 1), mode: p.has('endless') ? 'endless' : 'night', seed: Number(p.get('seed') ?? 7), vows: [], players: order.slice(0, n).map((hero, i) => ({ playerId: `local${i}`, name: i ? `Bot ${i}` : 'You', hero, color: i, kit: { meta: {}, mastery: 1, trait: 0, weapons: [...WEAPON_IDS], passives: [...PASSIVE_IDS], relics: [] } })) };
   const real = p.has('fake') ? null : new LocalSwarmSession(setup, stage), session = real ?? new FakeSwarmSession(setup, stage, Number(p.get('foes') ?? 200), p.get('fake') ?? '');
   const cheat = (q: URLSearchParams): void => { for (const c of (q.get('cheat') ?? '').split(',').filter(Boolean)) { const [what, v] = c.split(':'); session.send({ t: 'cheat', what, v: v === undefined ? undefined : Number(v) }); } for (const g of (q.get('give') ?? '').split(',').filter(Boolean)) { const [what, l = '1'] = g.split(':'); session.send({ t: 'cheat', what: l.endsWith('e') ? 'evolve' : 'give', id: what, v: parseInt(l) }); } };

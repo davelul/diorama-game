@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, tuneOf } from '@/content/rosters';
 import { ENEMIES } from '@/content/enemies';
-import { REGRET, SAME, TOWERS, towerCost, upgradeCost } from '@/content/towers';
+import { priceOf, REGRET, SAME, TOWERS } from '@/content/towers';
 import { company, RULES } from '@/content/rules';
 import { MUTATORS } from '@/content/mutators';
 import { Bot, COMPETENT, PASSIVE } from '@/sim/bot';
@@ -9,7 +9,7 @@ import { standIn } from '../tools/balance/layouts';
 import { Sim } from '@/sim/sim';
 import { EF, type Difficulty, type GameMode, type HeroId, type LevelId } from '@/sim/types';
 import { composeWave, composeWaves, dayAt } from '@/sim/waves';
-import { finite, flat, idle, mech, Rig, setup } from './sim-util';
+import { finite, flat, idle, mech, player, Rig, setup } from './sim-util';
 
 /** Play with bots until something ends or `ticks` have passed. */
 function play(sim: Sim, ticks: number, seed = 1, each?: () => void, skill = COMPETENT): Sim {
@@ -45,10 +45,10 @@ describe('economy', () => {
   it('pays a bonus for calling a wave early', () => { const r = new Rig(flat(), {}, false); const g = r.s.gold; r.cmd({ t: 'ready', on: true }); expect(r.s.phase).toBe('wave'); expect(r.s.gold).toBeGreaterThan(g + 15); });
   it('money box pays after a wave, with interest at the top', () => { const r = new Rig(); r.tower(1, 'moneybox', 4, 'a'); r.s.gold = 300; (r.sim as unknown as { queue: unknown[] }).queue = []; const ev = r.run(0.1); expect(ev.some((e) => e.e === 'income' && e.value > 62)).toBe(true); });
   it('more of the same costs more, another kind does not, and barricades never do', () => {
-    const r = new Rig(); const p = (t: 'watch' | 'thimble' | 'pins'): number => towerCost(r.s, t); const [w, th, pi] = [p('watch'), p('thimble'), p('pins')]; r.tower(0, 'watch'); r.tower(1, 'watch'); r.tower(3, 'pins'); expect(p('watch')).toBe(Math.round(w * (1 + 2 * SAME.build))); expect(p('thimble')).toBe(th); expect(p('pins')).toBe(pi);
-    const three = { type: 'watch', level: 3 } as const, a = upgradeCost(r.s, three, 'a'), b = upgradeCost(r.s, three, 'b'); r.tower(2, 'watch', 4, 'a'); expect(upgradeCost(r.s, three, 'a')).toBe(Math.round(a * (1 + SAME.expert))); expect(upgradeCost(r.s, three, 'b')).toBe(b);
+    const r = new Rig(); const p = (t: 'watch' | 'thimble' | 'pins'): number => priceOf(r.s, 0, t, 1, ''); const [w, th, pi] = [p('watch'), p('thimble'), p('pins')]; r.tower(0, 'watch'); r.tower(1, 'watch'); r.tower(3, 'pins'); expect(p('watch')).toBe(Math.round(w * (1 + 2 * SAME.build))); expect(p('thimble')).toBe(th); expect(p('pins')).toBe(pi);
+    const top = (b: 'a' | 'b'): number => priceOf(r.s, 0, 'watch', 4, b), a = top('a'), b = top('b'); r.tower(2, 'watch', 4, 'a'); expect(top('a')).toBe(Math.round(a * (1 + SAME.expert))); expect(top('b')).toBe(b);
   });
-  it('prices respond to thrift, tools and the inflation mutator', () => { const a = new Rig(flat(), { perks: ['discount'] }); expect(a.s.prices.upgrade).toBeLessThan(1); a.cmd({ t: 'cheat', what: 'charm:thrift' }); expect(towerCost(a.s, 'watch')).toBeLessThan(50); });
+  it('prices respond to thrift, tools and the inflation mutator', () => { const a = new Rig(flat(), { perks: ['discount'] }); expect(a.s.prices.upgrade).toBeLessThan(1); a.cmd({ t: 'cheat', what: 'charm:thrift' }); expect(priceOf(a.s, 0, 'watch', 1, '')).toBeLessThan(50); });
 });
 
 describe('waves', { timeout: 60000 }, () => {
@@ -111,12 +111,12 @@ describe('drafts', () => {
 describe('company', () => {
   it('a friend who comes late gets the picks the others have had, all but one, one in every calm', () => {
     const r = new Rig(flat({ waveCount: 30 }), { n: 1 }, false), calm = (): void => { r.s.phase = 'wave'; (r.sim as unknown as { toBuild(t: number): void }).toBuild(20); }; const pickAll = (): void => { for (let k = 0; k < 6 && r.s.draft; k++) { for (const h of r.s.heroes) { const o = r.s.draft?.options[h.id]; if (o?.length && r.s.draft!.picked[h.id] === null) r.cmd({ t: 'charm', id: o[0] }, h.id); } r.run(0.1); } };
-    for (let k = 0; k < 4; k++) { r.cmd({ t: 'cheat', what: 'draft' }); r.run(0.1); pickAll(); } expect(r.s.heroes[0].charms.length).toBe(4); r.sim.addPlayer({ playerId: 'b', name: 'B', hero: 'tinn', color: 1, perks: [] }); r.input.push({ ...idle }); const [a, b] = r.s.heroes; r.run(0.2);
+    for (let k = 0; k < 4; k++) { r.cmd({ t: 'cheat', what: 'draft' }); r.run(0.1); pickAll(); } expect(r.s.heroes[0].charms.length).toBe(4); r.sim.addPlayer(player({ playerId: 'b', name: 'B', hero: 'tinn', color: 1 })); r.input.push({ ...idle }); const [a, b] = r.s.heroes; r.run(0.2);
     expect(r.s.draft!.options[0]).toEqual([]); expect(r.s.draft!.picked[0]).toBe(''); expect(r.s.draft!.options[1].length).toBeGreaterThan(2); expect(r.s.draft!.t).toBeGreaterThan(0); const round = r.s.draft!.round; pickAll(); r.run(1); expect(b.charms.length).toBe(1); expect(r.s.draft).toBeNull();
     calm(); r.run(0.2); expect(r.s.draft!.round).not.toBe(round); pickAll(); expect(b.charms.length).toBe(2); calm(); r.run(0.2); pickAll(); expect(b.charms.length).toBe(3); calm(); r.run(0.5); expect(r.s.draft).toBeNull(); expect(a.charms.length).toBe(4);
   });
   it('join, leave and come back', () => {
-    const r = new Rig(flat(), { n: 1 }, false); expect(r.sim.addPlayer({ playerId: 'b', name: 'B', hero: 'tinn', color: 1, perks: [] })).toBe(1); r.input.push({ ...idle }); r.run(1); r.cmd({ t: 'cheat', what: 'charm:brasstip' }); r.sim.removePlayer(0); r.run(1); expect(r.s.heroes[0].state).toBe('gone'); r.cmd({ t: 'ready', on: true }, 1); expect(r.s.phase).toBe('wave'); r.sim.restorePlayer(0); r.run(1); expect(r.s.heroes[0].state).toBe('alive'); expect(r.s.heroes[0].charms).toEqual(['brasstip']);
+    const r = new Rig(flat(), { n: 1 }, false); expect(r.sim.addPlayer(player({ playerId: 'b', name: 'B', hero: 'tinn', color: 1 }))).toBe(1); r.input.push({ ...idle }); r.run(1); r.cmd({ t: 'cheat', what: 'charm:brasstip' }); r.sim.removePlayer(0); r.run(1); expect(r.s.heroes[0].state).toBe('gone'); r.cmd({ t: 'ready', on: true }, 1); expect(r.s.phase).toBe('wave'); r.sim.restorePlayer(0); r.run(1); expect(r.s.heroes[0].state).toBe('alive'); expect(r.s.heroes[0].charms).toEqual(['brasstip']);
   });
   it('nothing in the game can hurt or hinder a hero', () => {
     const r = new Rig(flat({ mechs: [mech({ effect: { burst: 50, stun: 2, slow: 0.3 } })] })); const h = r.s.heroes[0]; h.x = h.px = 0; h.z = h.pz = 0; for (const id of ['earwig', 'hornet', 'spider', 'mouse', 'centipede', 'hawkmoth'] as const) r.spawn(id, 26, { hp: 50 }); r.cmd({ t: 'mech', index: 0 }); const v = h.speed; r.run(12, () => { r.s.lampHp = 100; expect(h.speed).toBeCloseTo(v, 6); expect(Math.hypot(h.x, h.z)).toBeLessThan(1e-6); expect(h.state).toBe('alive'); }); expect('hp' in h).toBe(false);
@@ -139,7 +139,7 @@ describe('long evenings', () => {
   const heroes: HeroId[] = ['linnea', 'tinn', 'flint', 'naal'];
   const cases: [string, LevelId | 'x', GameMode, Difficulty, number, string[]][] = [['workshop roster, four heroes', 'workshop', 'endless', 'infestation', 4, []], ['calm daily with every mutator', 'clouds', 'daily', 'calm', 2, Object.keys(MUTATORS)], ['forge, alone', 'forge', 'endless', 'proper', 1, []]];
   for (const [name, id, mode, difficulty, n, mutators] of cases) it(`${name}: nothing becomes NaN, nothing leaks`, () => {
-    const c = CAMPAIGN[id as keyof typeof CAMPAIGN]; const def = flat({ ...c, id: id as LevelId, mechs: busy.mechs }); const sim = new Sim({ ...setup({ n, mode, difficulty, mutators, seed: 31 }), players: heroes.slice(0, n).map((hero, i) => ({ playerId: `${i}`, name: '', hero, color: i, perks: ['yew1', 'warmup'] })) }, def); const s = sim.state; let peak = 0;
+    const c = CAMPAIGN[id as keyof typeof CAMPAIGN]; const def = flat({ ...c, id: id as LevelId, mechs: busy.mechs }); const sim = new Sim({ ...setup({ n, mode, difficulty, mutators, seed: 31 }), players: heroes.slice(0, n).map((hero, i) => player({ playerId: `${i}`, name: '', hero, color: i, perks: ['yew1', 'warmup'] })) }, def); const s = sim.state; let peak = 0;
     for (let k = 0; k < 14 && s.phase !== 'defeat' && s.phase !== 'victory'; k++) { s.lampHp = s.lampMaxHp = 1e5; s.gold += 150; play(sim, 1500, 3 + k); finite(s); peak = Math.max(peak, s.enemies.length); expect(sim.w.mobs.length).toBe(s.enemies.length); expect(sim.w.shots.length).toBe(s.projectiles.length); expect(s.projectiles.length).toBeLessThan(600); expect(s.pickups.length).toBeLessThan(400); expect(s.zones.length).toBeLessThan(120); }
     expect(s.wave).toBeGreaterThan(5); expect(peak).toBeGreaterThan(5); for (const e of s.enemies) expect(ENEMIES[e.type]).toBeTruthy();
   }, 60000);

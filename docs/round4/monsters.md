@@ -24,7 +24,7 @@ A wave should look like a people who have packed and left home. So: few families
 | family id | EN / NO | who | what tells you at a glance | body colours |
 |---|---|---|---|---|
 | `goblin` | The goblins / Goblinene | beetle ant earwig larva weevil mold knight sapper balloon, and their king mouse | two legs, huge ears, big nose, something *stolen* in the hands. Patched cloth in rust red | skin moss green `#7fa651`, shade `#4f7a3c`, cloth `#b4472e`, patch `#e0b15a`, leather `#6b4630` |
-| `slime` | The slimes / Slimet | dustbunny dustling (moth is a cousin with wings) | a drop of jelly with a bright core and two eyes, hops, never walks | jelly `#58c9d8`, core `#d9fff4`, rim `#2b7f9c` |
+| `slime` | The slimes / Slimet | dustbunny dustling | a drop of jelly with a bright core and two eyes, hops, never walks | jelly `#58c9d8`, core `#d9fff4`, rim `#2b7f9c` |
 | `stone` | The stone folk / Steinfolket | pillbug woodworm stag, and the great worm centipede | carved grey stone with amber light in the cracks, heavy steps, moss on top | stone `#8d93a6`, shade `#565b70`, crack `#ffb648`, moss `#6f9a4d` |
 | `gloom` | The gloom / Mørket | silverfish spiderling shade, and the queen spider | dark indigo, no outline inside the shape, only eyes and a trail of smoke | night `#2a2450`, edge `#6b55c4`, eyes `#8ef7c9` |
 | `wing` | The wings / Vingene | moth bats hornet wyvern, and hawkmoth, and dragon | wings. Always lit from below by a rose rim light (section 12) | membrane `#e58aa6`, hide `#5d4a86`, bone `#f3e6cf` |
@@ -109,7 +109,7 @@ E('dustbunny', l('Slime', 'Slimklump'), l('Slimes', 'Slimklumper'), 'slime', { h
 E('dustling', l('Slimelet', 'Slimdråpe'), l('Slimelets', 'Slimdråper'), 'slime', { hp: 15, speed: 3, bounty: 1.2, bite: 2, lamp: 1, radius: .36, height: .4, cost: .4, tags: ['swarm', 'minion'], pinAt: 100, w: 'storm', t: 'fire' },
   l('A third of a slime, in twice the hurry.', 'En tredel av en slimklump, med dobbelt så dårlig tid.'),
   l('Will be a whole slime one day. Has told everyone.', 'Skal bli en hel slimklump en dag. Det har den fortalt alle.')),
-E('moth', l('Winged Slime', 'Vingeslim'), l('Winged Slimes', 'Vingeslim'), 'wing', { hp: 32, speed: 2.7, bounty: 3.8, bite: 3, lamp: 2, radius: .55, height: .6, cost: 1.2, alt: 2.3, tags: ['air'], pinAt: 60, w: 'frost', t: '' },
+E('moth', l('Ember Imp', 'Flammeunge'), l('Ember Imps', 'Flammeunger'), 'wing', { hp: 32, speed: 2.7, bounty: 3.8, bite: 3, lamp: 2, radius: .55, height: .6, cost: 1.2, alt: 2.3, tags: ['air'], pinAt: 60, w: 'frost', t: '' },
   l('Flies its own way, over walls and roads. Only what reaches the air can touch it.', 'Flyr sin egen vei, over murer og veier. Bare det som når opp i lufta, kan treffe den.'),
   l('Nobody has told it that slimes cannot fly.', 'Ingen har fortalt den at slim ikke kan fly.')),
 E('pillbug', l('Boulderback', 'Rullestein'), l('Boulderbacks', 'Rullesteiner'), 'stone', { hp: 78, speed: 1.7, armour: 7, bounty: 6.3, bite: 5, lamp: 4, radius: .6, height: .7, cost: 2.2, tags: ['armour'], pinAt: 40, w: 'wild', t: 'storm' },
@@ -361,13 +361,13 @@ Stance by kind (`o.lean`, `o.squat`): see below.
 | sapper | runs leaning back with a **keg** overhead, fuse burning | keg `#7a3326`, hoops `#d8a13a`, spark `#ffe38a` | 1.28 | flat-out run, stride 1.0, arms up | `windup`: sets the keg down, covers its ears, shuts its eyes | spark is additive, .12 u, flickers 14 Hz, steady in calm mode. Frozen or damp: blue smoke, no spark |
 
 ### 5.2 Slimes (`soft.ts`)
-Rig of the dust bunny and the winged one as today; `blobs` stay. Material: `PAT.sheet` with a bright core (an inner ball drawn by `glow`), a wet highlight top left, rim `#2b7f9c`. Translucent only in looks: no alpha.
+Rig of the dust bunny as today; `blobs` stay. Material: `PAT.sheet` with a bright core (an inner ball drawn by `glow`), a wet highlight top left, rim `#2b7f9c`. Translucent only in looks: no alpha.
 
 | id | body | size | moves | attack | dies |
 |---|---|---|---|---|---|
 | dustbunny | a drop .9 high with a wide foot, two eyes high up, a small content mouth, **something swallowed** in the middle: a boot, a fishbone, a bell (LOOKS) | 1.20 | hops: .28 s gather, .24 s in the air, .2 s land; `walk` drives it, so no sliding | leans over and sits on it | bulges to 1.3, splits along a white line, three drops fly out |
 | dustling | a drop .4, eyes too large | 1.35 | quick hops, now and then a somersault | headbutt | pop |
-| moth | a **ball** .55 with two bat wings .8 wide in `#e58aa6`, tiny feet that run in the air | 1.35 | `wingPair` at 9 Hz, body sinks between beats | bites downwards | wings fold, falls, splashes |
+| moth | **the Ember Imp** (built, `models/ember.ts`; it took the place of a winged slime): a big head with horns and hair of fire, two bat wings, tiny clawed feet that run in the air. It belongs to the family `wing`, not to the slimes, and is weak to frost like the rest of them | as built | `wingPair` at 9 Hz, body sinks between beats | bites downwards | wings fold, the hair goes out, a puff of ash |
 
 ### 5.3 Stone folk (`soft.ts`, `knight.ts`, `centipede.ts`)
 Stone = `PAT.plain` with ink cracks, amber light in the cracks through `glow`, moss as `tuft` on everything that faces up. Dust `#b6b2a6` at every step.
@@ -1014,7 +1014,7 @@ Own element `.skybanner` under the wave strip, **not** in the queue of titles: a
 Checked when a building phase begins, and again at 10 s left, if `skyNews` has a route with `n > 0`:
 
 `airCover`: `towers` = standing towers that reach the air (`reachesAir(t)`: `TOWERS[type].air`, or the branch's own, or the awakening's). `heroes` = a living Warden whose basic attack reaches flyers well (`HEROES[h].air`: everybody but Saga, who has to jump for it). **For Saga alone at Beacon Isle this slip therefore always comes, in the calm before wave 4**, and since a new player's hand is four towers it names the Ballista first: `ANSWER.air` is cut to what is in the hand, and the Ballista is cheapest.
-Warn when `towers === 0` **and** the flyers of the next wave cost together ≥ 1.2 (that is one Winged Slime).
+Warn when `towers === 0` **and** the flyers of the next wave cost together ≥ 1.2 (that is one Ember Imp).
 
 What happens, **once per building phase and at most three times in a run**:
 1. A slip (`Slips.text`, 9 s, stays during a draft), with wing and warning mark, and the pictures of the two towers:
@@ -1163,4 +1163,4 @@ Loading: seven more bodies to sculpt at start, about 15 ms each at play quality,
 | flyers that are seen in time | +3 for people, 0 for bots |
 | after refitting `tune` | 0 by definition |
 
-Watch the first three islands with a fresh save and no stardust: cove has only Winged Slimes (wave 4, about 9 % of everything, plus one promised wave, number 9), mill two Winged Slimes in wave 4, two hornets at half-time, and bats from wave 8, at most ten at a time. A player with nothing but a Ballista and a Frost Spire must manage both: the middling bot with the four first towers and two blessings wins the mill in at least 55 % on Proper, or `tune` goes down there alone.
+Watch the first three islands with a fresh save and no stardust: cove has only Ember Imps (wave 4, about 9 % of everything, plus one promised wave, number 9), mill two Ember Imps in wave 4, two hornets at half-time, and bats from wave 8, at most ten at a time. A player with nothing but a Ballista and a Frost Spire must manage both: the middling bot with the four first towers and two blessings wins the mill in at least 55 % on Proper, or `tune` goes down there alone.

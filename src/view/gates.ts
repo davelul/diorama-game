@@ -13,12 +13,13 @@ import type { ViewCtx, ViewSystem } from './types';
 import { setGateMouths } from './gates-emerge';
 import { Room, clearings } from './gates-notice';
 import { Signs, type Notice } from './gates-signs';
+import { perPest } from '@/content/standins';
 
 /** The eyes each one is drawn with (iris colour in ./pests/models), as they look from the dark. shape: 0 round and curious, 1 slanted and cross, 3 beads */
-const EYES: Record<EnemyId, [shape: number, size: number, color: string]> = {
+const EYES: Record<EnemyId, [shape: number, size: number, color: string]> = perPest({
   silverfish: [3, 0.52, '#7fe4ff'], beetle: [0, 0.52, '#ff9a2e'], dustbunny: [0, 0.62, '#ff8ab8'], dustling: [0, 0.42, '#8ab4ff'], moth: [3, 0.72, '#ff8a9e'], pillbug: [0, 0.5, '#5fe0d0'], ant: [1, 0.48, '#d8f04a'], earwig: [1, 0.46, '#ffd52a'], larva: [0, 0.52, '#b98aff'], woodworm: [0, 0.52, '#6accff'],
   weevil: [0, 0.48, '#ff7ab0'], mold: [0, 0.66, '#ffc85a'], hornet: [1, 0.56, '#ff6a4a'], stag: [1, 0.78, '#ffb03a'], spiderling: [0, 0.44, '#a8f060'], spider: [1, 1.15, '#4aff90'], centipede: [1, 1.05, '#ffb42e'], mouse: [1, 1.25, '#ff4a4a'], hawkmoth: [1, 1.05, '#ff5a9e'],
-};
+});
 const TINT = Object.fromEntries(Object.entries(EYES).map(([k, v]) => [k, new THREE.Color(v[2])])) as Record<EnemyId, THREE.Color>;
 /** what a gate throws up when it opens */
 const DEBRIS: Record<Gate['debris'], Partial<BurstOpts>> = {

@@ -1,12 +1,14 @@
 import type { InstId } from '../dsp/instruments';
 import type { PercId } from '../dsp/perc';
 import type { ScaleName } from '../theory';
-import type { LevelId } from '@/sim/types';
+import type { EnemyId, LevelId } from '@/sim/types';
 
 export type ScoreId = 'menu' | Exclude<LevelId, 'testbed'>;
-/** The four that get music of their own. */
-export type BossId = 'spider' | 'centipede' | 'mouse' | 'hawkmoth';
-export type RoomId = 'cabinet' | 'hall' | 'outdoors';
+/** The five that get music of their own. */
+export type BossTune = 'spider' | 'centipede' | 'mouse' | 'hawkmoth' | 'dragon';
+/** …of whom these exist in the rules so far. */
+export type BossId = Extract<EnemyId, BossTune>;
+export type RoomId = 'sky' | 'hall' | 'outdoors';
 export interface Section {
   ch: string;                          // chords, one bar per `|`
   mel?: string;                        // the tune
@@ -14,14 +16,16 @@ export interface Section {
   lines?: Record<string, string>;      // counter-melodies and written ostinati
   scale?: [string, ScaleName];         // when the section leaves the home mode
   dyn?: number;                        // how hard everybody leans in here; 1 = as marked
+  early?: { under: number; mel: string };   // in a wave, while the intensity is below `under`, the tune is this instead: it has not learned the rest yet
 }
 /** A solo voice that can be asked to carry a tune. */
-export interface Lead { inst: InstId; oct?: number /* semitones */; g: number; pan?: number; send?: number; orn?: number /* 0..1 how much it decorates */; legato?: number /* note length factor */; late?: number /* seconds behind the beat */ }
+export interface Lead { inst: InstId; oct?: number /* semitones */; g: number; pan?: number; send?: number; orn?: number /* 0..1 how much it decorates */; legato?: number /* note length factor */; late?: number /* seconds behind the beat */; with?: { inst: InstId; oct: number; g: number } /* somebody who plays every note along, softer */ }
 /** Gains per situation. 0/undefined = silent. */
 export interface When {
   b?: number; w?: number; x?: number; d?: number;      // build, wave, boss, draft
   min?: number; max?: number;                          // intensity window, waves only
   night?: number; day?: number;                        // multipliers
+  air?: number;                                        // plays only while something with wings is out (waves, bosses), or expected (build, softer)
   turn?: [number, ...number[]];                        // plays only in passes where pass % turn[0] is listed
   in?: string; out?: string;                           // plays only in / stays out of these sections: 'H H2'
 }
@@ -49,7 +53,7 @@ export interface Score<I extends string = string> {
   leads: Record<string, Lead>;
   parts: Part[];
   sections: Record<string, Section>;
-  sig?: Pick<Lead, 'inst' | 'oct' | 'orn'>;   // the instrument this diorama lends to whatever boss walks in
+  sig?: Pick<Lead, 'inst' | 'oct' | 'orn' | 'with'>;   // the instrument this island lends to whatever boss walks in
   up?: number;                         // semitones added in performance: written in one key, played in another
   form: Record<Mode, string>;          // `A:fiddle A2:fiddle,reed/h H^2:violin B:- …` (^n = n semitones up)
 }

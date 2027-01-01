@@ -30,7 +30,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
       { tex: 'sand', color: '#2b94a4', scale: 1.7 },
       { tex: 'moss', color: '#3fa88c', scale: 1.5, mask: m.all(m.patches(0.075, 0.40, 0.06, 8), (x: number) => (x < 6 ? 1 : 0)) },
       { tex: 'sand', color: '#4378c4', scale: 1.7, mask: m.all(m.patches(0.07, 0.38, 0.05, 3), (x: number) => (x > -6 ? 1 : 0)) },
-      { tex: 'sand', color: '#7480d0', scale: 1.5, mask: m.patches(0.10, 0.13, 0.05, 21) },
+      { tex: 'sand', color: '#3c8fc6', scale: 1.5, mask: m.patches(0.10, 0.13, 0.05, 21) },
       { tex: 'sand', color: '#2380a0', mask: m.onSlope(0.8, 1.15) },
     ],
   }); lap('terrain'); await tick();
@@ -52,7 +52,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
     beauty: [
       { pos: [34, 10.5, 78], look: [0, -1.2, 0], fov: 41, day: 0.12, aperture: 0.05 },
       { pos: [9.5, 2.9, 21.2], look: [-1.2, 6.0, -14], fov: 52, day: 0.3, focus: 30, aperture: 0.05 },
-      { pos: [-4, 2.4, 16], look: [-22, 4, -16], fov: 42, day: 0.55, focus: 18, aperture: 0.12 },
+      { pos: [2.2, 4.4, -4.6], look: [-16.5, 5.4, -18.2], fov: 50, day: 0.4, focus: 22, aperture: 0.08 },
       { pos: [9.6, 3.9, 2.4], look: [-1.6, 6.6, -20], fov: 50, day: 0.8, focus: 20, aperture: 0.14 },
       { pos: [55, 11.5, 17], look: [31, 8.4, -5], fov: 42, day: 0.12, aperture: 0.05 },
       { pos: [-62, -3, 62], look: [-8, 0.5, -2], fov: 42, day: 0.5, aperture: 0.05 },

@@ -6,6 +6,8 @@
 import { CHARMS } from '@/content/charms';
 import { ENEMIES } from '@/content/enemies';
 import { PERKS } from '@/content/workbench';
+import { HEROES } from '@/content/heroes';
+import { player } from '@/sim/setup';
 import { Sim } from '@/sim/sim';
 import type { Branch, HeroId, MoveInput, TowerId } from '@/sim/types';
 import { standIn } from './layouts';
@@ -33,7 +35,7 @@ export function area(j: PickJob): number {
   const base = standIn('cove', 1), road = base.paths[0]; void road; let sum = 0;
   for (const k of K) {
     const def = { ...base, waves: [TRAFFIC[j.traffic].map((q) => ({ ...q, hp: k * MID[j.traffic] }))], waveCount: 1, mechs: [] }; const perks = j.pick.filter((p) => PERKS[p]), charms = j.pick.filter((p) => CHARMS[p]), extra: B = j.pick.filter((p) => p[0] === '+').map(extraOf), roam = charms.includes('restless');
-    const sim = new Sim({ levelId: 'testbed', mode: 'campaign', difficulty: 'proper', seed: j.seed, mutators: [], players: [{ playerId: 'x', name: 'x', hero: j.hero, color: 0, perks }] }, def), s = sim.state, h = s.heroes[0];
+    const sim = new Sim({ levelId: 'testbed', mode: 'campaign', difficulty: 'proper', seed: j.seed, mutators: [], players: [player({ playerId: 'x', name: 'x', hero: j.hero, color: 0, perks })] }, def), s = sim.state, h = s.heroes[0];
     const c: Parameters<Sim['step']>[1] = [{ slot: 0, cmd: { t: 'cheat', what: 'gold', v: 99999 } }]; let p = 0, pp = def.plots.findIndex((q) => q.kind === 'path'); for (const [t, lv, b] of [...BOARDS[j.board], ...extra]) { const plot = t === 'pins' ? pp++ : PLOTS[j.board]?.[p] ?? p; if (t !== 'pins') p++; c.push({ slot: 0, cmd: { t: 'build', plot, tower: t } }); for (let l = 1; l < lv; l++) c.push({ slot: 0, cmd: { t: 'upgrade', plot, branch: l === 3 ? b : undefined } }); } sim.step([], c);
     // the Lamp has two of its steps, so that charms about its light can be measured with the others
     sim.step([], [{ slot: 0, cmd: { t: 'cheat', what: 'lamp', v: 2 } }, ...charms.map((id) => ({ slot: 0, cmd: { t: 'cheat' as const, what: `charm:${id}` } }))]); s.gold = 90; sim.step([], [{ slot: 0, cmd: { t: 'cheat', what: 'day', v: j.night ? 0.7 : 0.3 } }, { slot: 0, cmd: { t: 'cheat', what: 'start' } }]);
@@ -43,7 +45,7 @@ export function area(j: PickJob): number {
     while (n++ < 2700 && s.phase === 'wave') {
       // six seconds: four at rest, two under way, with a roll now and then
       const beat = n % 180, to = home[Math.floor(n / (roam ? 75 : 180)) % 2], cmds: Parameters<Sim['step']>[1] = []; input.mx = input.mz = 0; if (beat < 60 || roam) { const d = sim.w.nav.dir(h.x, h.z, to.x, to.z); if (d.d > 0.5) { input.mx = d.x; input.mz = d.z; } if (beat === 20) cmds.push({ slot: 0, cmd: { t: 'dash' } }); }
-      const near = s.enemies.filter((e) => !(e.flags & 65536) && (e.x - h.x) ** 2 + (e.z - h.z) ** 2 < 81).length; if (h.qCd <= 0 && near > 2) cmds.push({ slot: 0, cmd: { t: 'q' } }); if (h.rCharge >= 1 && near > 0) wait++; if (h.rCharge >= 1 && (near > 3 || wait > 90)) cmds.push({ slot: 0, cmd: { t: 'r' } });
+      const near = s.enemies.filter((e) => !(e.flags & 65536) && (e.x - h.x) ** 2 + (e.z - h.z) ** 2 < 81).length; const first = HEROES[j.hero].echo, cd = first === 'a' ? h.aCd : first === 'b' ? h.bCd : h.cCd; if (cd <= 0 && near > 2) cmds.push({ slot: 0, cmd: { t: 'cast', slot: first } }); if (h.rCharge >= 1 && near > 0) wait++; if (h.rCharge >= 1 && (near > 3 || wait > 90)) cmds.push({ slot: 0, cmd: { t: 'cast', slot: 'r' } });
       sim.step([input], cmds); for (const m of sim.w.mobs) if (m.mode === 'lamp' && !seen.has(m.e.id)) { seen.add(m.e.id); out += m.d.cost * (m.e.hp / m.e.maxHp); m.dead = true; }
     }
     for (const m of sim.w.mobs) if (!m.dead) out += m.d.cost * (m.e.hp / m.e.maxHp); sum += Math.max(0, 1 - out / total) * STEP;

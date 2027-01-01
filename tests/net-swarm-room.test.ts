@@ -78,8 +78,8 @@ describe('a room for two games', { timeout: 120000 }, () => {
 });
 describe('a night in a box', () => {
   it('is believed only when it is whole', async () => {
-    await swarm.load!(); const s = new LocalSwarmSession(nightSetup(2), stage); for (let i = 0; i < 600; i++) { s.update(1 / 60); const d = s.state.draft; if (d) for (const k of [0]) s.send({ t: 'pick', seq: d.seq, i: k }); } const c = JSON.parse(JSON.stringify(s.sim.save())) as ReturnType<typeof s.sim.save>;
+    await swarm.load!(); const s = new LocalSwarmSession(nightSetup(2), stage); for (let i = 0; i < 600; i++) { s.update(1 / 60); const d = s.state.draft; if (d) for (const k of [0]) s.send({ t: 'pick', seq: d.seq, i: k }); } const c = JSON.parse(JSON.stringify({ ...s.sim.save(), p: 2 })) as ReturnType<typeof s.sim.save> & { p: number };
     expect(swarm.readCheck(c)).not.toBeNull(); const bad = (f: (x: typeof c) => void): void => { const x = structuredClone(c); f(x); expect(swarm.readCheck(x)).toBeNull(); };
-    bad((x) => { x.state.time = NaN; }); bad((x) => { x.state.heroes.pop(); }); bad((x) => { x.hands.pop(); }); bad((x) => { x.state.heroes[0].weapons[0].id = 'bazooka' as never; }); bad((x) => { (x.state as { level: unknown }).level = 'x'; }); bad((x) => { x.setup.players = []; }); bad((x) => { x.setup.stage = 'nowhere' as never; }); bad((x) => { x.state.crates = Array(5000).fill(0) as never; }); expect(swarm.readCheck(null)).toBeNull(); expect(swarm.readCheck('x')).toBeNull();
+    bad((x) => { x.p = 1; }); bad((x) => { delete (x as { p?: number }).p; }); bad((x) => { x.state.time = NaN; }); bad((x) => { x.state.heroes.pop(); }); bad((x) => { x.hands.pop(); }); bad((x) => { x.state.heroes[0].weapons[0].id = 'bazooka' as never; }); bad((x) => { (x.state as { level: unknown }).level = 'x'; }); bad((x) => { x.setup.players = []; }); bad((x) => { x.setup.stage = 'nowhere' as never; }); bad((x) => { x.state.crates = Array(5000).fill(0) as never; }); expect(swarm.readCheck(null)).toBeNull(); expect(swarm.readCheck('x')).toBeNull();
   });
 });

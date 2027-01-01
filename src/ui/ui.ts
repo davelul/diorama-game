@@ -1,12 +1,5 @@
 /** The front of house: owns fonts, materials, the save, input, the stack of screens and the HUD. One per page. */
-import '@fontsource/dela-gothic-one/latin-400.css';
-import '@fontsource/kaisei-tokumin/latin-400.css';
-import '@fontsource/kaisei-tokumin/latin-800.css';
-import './style/fonts.css';
-import './style/base.css';
-import './style/brand.css';
-import './style/hud.css';
-import './style/screens.css';
+import './style';
 import { InputManager } from '@/core/input';
 import { getLang, onLang } from '@/core/i18n';
 import { PLAYER_COLORS } from '@/core/palette';

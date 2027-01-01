@@ -5,11 +5,11 @@
  */
 import * as THREE from 'three';
 import { clamp, clamp01, damp, lerp, smooth, TAU } from '@/core/math';
-import { FigureBuilder, LOD, M, ball, lathe, link, lock, loft, plate, rod, sheet, tube, type P3, type PartOpts, type Ring, type Skin } from './builder';
+import { FigureBuilder, LOD, M, ball, lathe, link, loft, plate, rod, sheet, tube, type P3, type PartOpts, type Ring, type Skin } from './builder';
 import type { ChainDef } from './chain';
 import { brush, type FaceStyle } from './face';
 import { calm, boot, hair, hand, limb, props, ribbon, type LockDef } from './parts';
-import { NO_BOW, type Dims, type FigInput, type HeroFigure, type HeroSpec, type PerfName, type WeaponDef } from './figure';
+import { NO_BOW, type Dims, type FigInput, type HeroFigure, type HeroSpec, type WeaponDef } from './figure';
 import { ring, track, type Pose } from './pose';
 import { LAYER } from '@/render/shared';
 import { FX } from '../fx/common';
@@ -32,7 +32,7 @@ const FACE: FaceStyle = {
     brush(g, (t) => [0.003 + 0.006 * t, -0.040 - 0.016 * t], (t) => 0.0052 * Math.sin(Math.PI * (0.2 + 0.7 * t)), s.line, 8);
   },
 };
-const EDGE = new THREE.Color('#9fd8dc'), V3 = THREE.Vector3, { sin, cos, exp, abs, pow, PI } = Math;
+const EDGE = new THREE.Color('#9fd8dc'), NAPE = new THREE.Color('#3f6f92'), V3 = THREE.Vector3, { sin, cos, exp, abs, pow, PI } = Math;
 const H = (p: P3): P3 => [p[0] * HS, p[1] * HS + D.neckY, p[2] * HS];
 
 // ---- surfaces everything is cut from ------------------------------------------------------------------------------
@@ -42,7 +42,7 @@ const cr = (a: number, b: number, c: number, d: number, t: number): number => 0.
 const HK: [number, number, number, number][] = [[0.244, 0.160, 0.258, 0.296], [0.262, 0.020, 0.274, 0.306], [0.256, -0.120, 0.262, 0.288], [0.216, -0.250, 0.196, 0.222], [0.150, -0.366, 0.100, 0.120], [0.090, -0.465, 0.002, 0.002]];
 /** u 0..1 from his right cheek over the crown to the left one, v 0..1 from the edge backwards; the edge runs out into a beak over the brow and falls back along the cheeks */
 const HOOD = (u: number, v: number, o: THREE.Vector3, grow = 0): void => {
-  const n = HK.length - 1, q = Math.min(n - 1e-5, Math.max(0, v * n)), i = Math.floor(q), t = q - i, at = (k: number): number => cr(HK[Math.max(0, i - 1)][k], HK[i][k], HK[i + 1][k], HK[Math.min(n, i + 2)][k], t), a = (u * 2 - 1) * lerp(2.42, PI, smooth(0.02, 0.40, v)), w = Math.max(0, 1 - v), e = pow(w, 2.8), b = exp(-((a / 0.56) ** 2)), ridge = exp(-((a / 0.22) ** 2)) * 0.026 * (1 - smooth(0.15, 0.7, v)), rx = Math.max(0, at(2)) + grow, ry = Math.max(0, at(3)) + grow + ridge;
+  const n = HK.length - 1, q = Math.min(n - 1e-5, Math.max(0, v * n)), i = Math.floor(q), t = q - i, at = (k: number): number => cr(HK[Math.max(0, i - 1)][k], HK[i][k], HK[i + 1][k], HK[Math.min(n, i + 2)][k], t), a = (u * 2 - 1) * lerp(2.42, PI, smooth(0.02, 0.40, v)), w = Math.max(0, 1 - v), e = pow(w, 2.8), b = exp(-((a / 0.56) ** 2)), ridge = exp(-((a / 0.30) ** 2)) * 0.012 * (1 - smooth(0.15, 0.7, v)), rx = Math.max(0, at(2)) + grow, ry = Math.max(0, at(3)) + grow + ridge;
   o.set(sin(a) * rx, at(0) + cos(a) * ry - pow(w, 4.0) * 0.112 * exp(-((a / 0.50) ** 2)), at(1) + e * (0.205 * b - 0.115 * smooth(0.7, 2.2, abs(a))));
 };
 /** the mantle over the shoulders: u −1..1 around him (0 = behind), v from the neck down */
@@ -65,9 +65,9 @@ const CHAINS: ChainDef[] = [
 ];
 
 /** one feather laid on a surface: middle u, half width in u, from v0 to v1. `up` = how far it stands off the cloth */
-function feather(f: Surf, uc: number, du: number, v0: number, v1: number, o: { up?: number; grow?: number; thick?: number; single?: boolean; flip?: boolean; nv?: number; lean?: number; /** outward from this point (default: from the axis of the body) */ from?: P3; /** lies this far above what it is laid on, all along, like a tile on a roof; only the tip lifts (by `up`) */ tile?: number; nu?: number } = {}): THREE.BufferGeometry {
+function feather(f: Surf, uc: number, du: number, v0: number, v1: number, o: { up?: number; grow?: number; thick?: number; single?: boolean; flip?: boolean; nv?: number; lean?: number; /** outward from this point (default: from the axis of the body) */ from?: P3; /** grows out of what it is laid on and lies this far above it from there on, like a tile on a roof; only the tip lifts (by `up`) */ tile?: number; nu?: number } = {}): THREE.BufferGeometry {
   const g = o.grow ?? 0, up = o.up ?? 0.008;
-  return sheet((x, y, p) => { const k = x * 2 - 1, w = (y < 0.42 ? lerp(0.78, 1, sin((y / 0.42) * PI * 0.5)) : pow(Math.max(0, 1 - pow((y - 0.42) / 0.58, 2.1)), 0.78)) * (1 + g), v = lerp(v0, v1 + g * 0.045, y); f(uc + k * du * w + (o.lean ?? 0) * y * y, v, p); const c = o.from ?? [0, p.y, 0], x0 = p.x - c[0], y0 = p.y - c[1], z0 = p.z - c[2], r = Math.hypot(x0, y0, z0) || 1, l = (o.tile !== undefined ? o.tile + up * y * y * y + 0.004 * (1 - k * k) : up * (0.35 + 0.65 * y) + 0.010 * (1 - k * k) * (1 - y * 0.5)) / r; p.x += x0 * l; p.y += y0 * l; p.z += z0 * l; }, o.nu ?? 2, o.nv ?? 4, { thick: o.thick ?? 0, single: o.single ?? true, flip: !o.flip });
+  return sheet((x, y, p) => { const k = x * 2 - 1, w = (y < 0.42 ? lerp(0.78, 1, sin((y / 0.42) * PI * 0.5)) : pow(Math.max(0, 1 - pow((y - 0.42) / 0.58, 2.1)), 0.78)) * (1 + g), v = lerp(v0, v1 + g * 0.045, y); f(uc + k * du * w + (o.lean ?? 0) * y * y, v, p); const c = o.from ?? [0, p.y, 0], x0 = p.x - c[0], y0 = p.y - c[1], z0 = p.z - c[2], r = Math.hypot(x0, y0, z0) || 1, l = (o.tile !== undefined ? -0.012 + (o.tile + 0.012) * smooth(0, 0.30, y) + up * y * y * y + 0.004 * (1 - k * k) * y : up * (0.35 + 0.65 * y) + 0.010 * (1 - k * k) * (1 - y * 0.5)) / r; p.x += x0 * l; p.y += y0 * l; p.z += z0 * l; }, o.nu ?? 2, o.nv ?? 4, { thick: o.thick ?? 0, single: o.single ?? true, flip: !o.flip });
 }
 const mixHex = (a: string, b: string, t: number): THREE.Color => new THREE.Color(a).lerp(new THREE.Color(b), clamp01(t));
 
@@ -90,18 +90,19 @@ function build(b: FigureBuilder, d: Dims): void {
   hair(b, [K({ pts: LOCK, w: 0.044, root: 0.8, chain: ['lock', 3], steps: 7 })], HAIR, d, { band: 0.17, centre: hc }); b.add(lathe([[0.012, -0.022], [0.021, -0.016, 0], [0.021, 0.012, 0], [0.012, 0.018]], 7), { bone: 'lock2', at: [0, -0.070, 0], mat: M.glow, color: GLOW, ao: '' });
   // ---- the hood: a raven's head, seen from everywhere but inside
   const hs = { bone: 'head', scale: HS } as const, hood: Surf = (u, v, o) => HOOD(u, v, o);
-  b.add(sheet(hood, 18, 9, { single: true, flip: true, thick: 0 }), { ...hs, mat: M.felt, color: (_p, u, v) => mixHex(COAT, DARK, smooth(0.1, 0.9, v) * 0.8 + 0.2 * abs(u * 2 - 1)), ao: 'head', aoMul: 0.5 });
-  b.add(sheet((u, v, o) => HOOD(u, v * 0.42, o, -0.016 - 0.030 * v), 14, 3, { single: true, thick: 0 }), { ...hs, mat: M.felt, color: (_p, u) => (abs(u - 0.5) < 0.24 ? HAIR : LINING), ao: 'head', ink: 0.4 });
+  b.add(sheet(hood, 18, 9, { single: true, flip: true, thick: 0 }), { ...hs, mat: M.felt, color: (_p, u, v) => mixHex(COAT, DARK, smooth(0.1, 0.5, v) * 0.8 + 0.2 * abs(u * 2 - 1)).lerp(NAPE, 0.45 * smooth(0.55, 0.9, v)), ao: 'head', aoMul: 0.5 });
+  b.add(sheet((u, v, o) => HOOD(u, v * 0.42, o, -0.016 - 0.030 * v), 12, 3, { single: true, thick: 0 }), { ...hs, mat: M.felt, color: (_p, u) => (abs(u - 0.5) < 0.24 ? HAIR : LINING), ao: 'head', ink: 0.4 });
   { const o = new V3(), rim = (g: number, dz: number, a: number, e: number): P3[] => { const p: P3[] = []; for (let i = 0; i <= 16; i++) { HOOD(lerp(a, e, i / 16), 0, o, g); p.push([o.x, o.y, o.z + dz]); } return p; }; b.add(tube(rim(-0.002, 0.000, 0.0, 1.0), 0.0185, 4, 20, 0.85), { ...hs, mat: M.felt, color: MINT, ao: '' }); }
   // the crest: feathers laid over the back of the hood, the tips stand off; a mark like an eye on either side
-  const plume = (u: number, du: number, v0: number, v1: number, tile: number, c0: string, c1: string): void => { b.add(feather(hood, u, du, v0, v1, { up: 0.034, tile, from: [0, 0.22, -0.12], nu: 4, nv: 6 }), { ...hs, mat: M.felt, color: (_p, x, v) => mixHex(c0, c1, smooth(0.30, 1, v)).lerp(EDGE, abs(x - 0.5) > 0.45 || v > 0.99 ? 0.5 * smooth(0.25, 0.7, v) : 0), ao: '' }); };
-  for (const [u, l, t] of [[0.165, 0.74, 0.012], [0.835, 0.74, 0.012], [0.330, 0.82, 0.020], [0.670, 0.82, 0.020], [0.5, 0.86, 0.028]] as const) plume(u, 0.100, 0.40, l, t, DARK, TIP); if (!far) for (const [u, l, t] of [[0.245, 0.54, 0.034], [0.755, 0.54, 0.034], [0.415, 0.60, 0.040], [0.585, 0.60, 0.046]] as const) plume(u, 0.085, 0.20, l, t, COAT, '#5a7cb0');
+  const plume = (u: number, du: number, v0: number, v1: number, tile: number, c0: string, c1: string, nu: number): void => { b.add(feather(hood, u, du, v0, v1, { up: 0.026, tile, from: [0, 0.22, -0.12], nu, nv: 6 }), { ...hs, mat: M.felt, color: (_p, x, v) => mixHex(c0, c1, smooth(0.30, 1, v)).lerp(EDGE, abs(x - 0.5) > 0.45 || v > 0.99 ? 0.5 * smooth(0.25, 0.7, v) : 0), ao: '' }); };
+  for (const [u, l, t] of [[0.270, 0.90, 0.010], [0.730, 0.90, 0.010], [0.420, 0.97, 0.016], [0.580, 0.97, 0.022]] as const) plume(u, 0.105, 0.38, l, t, DARK, TIP, 3);
+  if (!far) for (const [u, l, t] of [[0.195, 0.50, 0.024], [0.805, 0.50, 0.024], [0.340, 0.60, 0.032], [0.660, 0.60, 0.032], [0.5, 0.70, 0.042]] as const) plume(u, 0.095, 0.20, l, t, COAT, '#5a7cb0', 4);
   for (const s of [1, -1]) b.add(sheet((x, y, p) => { const k = x * 2 - 1, w = pow(sin(PI * pow(y, 0.62)), 0.9) * 0.020; HOOD(0.5 + s * (0.168 + 0.050 * y + k * w), 0.085 + 0.155 * y - k * w * 0.35, p, 0.006); }, 1, 6, { single: true, flip: s > 0, thick: 0 }), { ...hs, mat: M.glow, color: GLOW, ao: '' });
   // the light in the eye leaves a mark in the air when he is quick
   b.add(lathe([[0, -0.006], [0.0130, 0.030, 0], [0.0085, 0.120, 0], [0, 0.400]], 4).rotateZ(-PI / 2), { bone: 'gleam', mat: M.glow, color: GLOW, ao: '', ink: 0 });
   // ---- the scarf: a mask over the nose, a thick turn around the neck, two ends
-  b.add(loft([{ y: -0.020, w: 0.146, f: 0.138 }, { y: 0.016, w: 0.168, f: 0.166, z: 0.004 }, { y: 0.060, w: 0.180, f: 0.184, z: 0.008 }, { y: 0.106, w: 0.187, f: 0.193, z: 0.006 }, { y: 0.122, w: 0.181, f: 0.189, z: 0.004 }, { y: 0.118, w: 0.168, f: 0.172, z: 0.002 }], { seg: 18, sub: 1, warp: (p, a, v) => { const c = cos(a), k = smooth(0, 0.5, v); p.y += (0.016 * c * (c > 0 ? 1 : 0.6) - 0.010 + 0.014 * exp(-((sin(a) / 0.22) ** 2)) * (c > 0 ? 1 : 0) + 0.005 * sin(a * 3 + 1)) * k; const q = 1 + 0.026 * sin(p.y * 92 + a * 1.4) * (1 - smooth(0.75, 0.9, v)); p.x *= q; p.z *= q; } }), { bone: 'mask', abs: true, at: [0, d.neckY, 0], skin: (_u, v) => ['roll', 'mask', smooth(0.02, 0.45, v)], mat: M.wool, tint: true, ao: '' });
-  b.add(loft([{ y: 0.940, w: 0.100, f: 0.094 }, { y: 0.958, w: 0.146, f: 0.146, z: 0.008 }, { y: 0.990, w: 0.172, f: 0.176, z: 0.010 }, { y: 1.024, w: 0.166, f: 0.168, z: 0.006 }, { y: 1.044, w: 0.120, f: 0.120 }], { seg: 16, sub: 1, warp: (p, a) => { p.y += 0.014 * sin(a + 0.6) + 0.007 * sin(a * 3); } }), { bone: 'roll', abs: true, mat: M.wool, tint: true, color: '#e6dbe4', ao: '' });
+  b.add(loft([{ y: -0.020, w: 0.146, f: 0.138 }, { y: 0.016, w: 0.169, f: 0.172, z: 0.006 }, { y: 0.060, w: 0.181, f: 0.190, z: 0.009 }, { y: 0.106, w: 0.187, f: 0.193, z: 0.006 }, { y: 0.122, w: 0.181, f: 0.189, z: 0.004 }, { y: 0.118, w: 0.168, f: 0.172, z: 0.002 }], { seg: 18, sub: 1, warp: (p, a, v) => { const c = cos(a), k = smooth(0, 0.5, v); p.y += (0.016 * c * (c > 0 ? 1 : 0.6) - 0.010 + 0.014 * exp(-((sin(a) / 0.22) ** 2)) * (c > 0 ? 1 : 0) + 0.005 * sin(a * 3 + 1)) * k; const q = 1 + 0.026 * sin(p.y * 92 + a * 1.4) * (1 - smooth(0.75, 0.9, v)); p.x *= q; p.z *= q; } }), { bone: 'mask', abs: true, at: [0, d.neckY, 0], skin: (_u, v) => ['roll', 'mask', smooth(0, 0.24, v)], mat: M.wool, tint: true, ao: '' });
+  b.add(loft([{ y: 0.940, w: 0.100, f: 0.094 }, { y: 0.958, w: 0.146, f: 0.146, z: 0.008 }, { y: 0.990, w: 0.172, f: 0.176, z: 0.010 }, { y: 1.024, w: 0.166, f: 0.168, z: 0.006 }, { y: 1.030, w: 0.064, f: 0.064 }], { seg: 16, sub: 1, warp: (p, a) => { p.y += 0.014 * sin(a + 0.6) + 0.007 * sin(a * 3); } }), { bone: 'roll', abs: true, mat: M.wool, tint: true, color: '#e6dbe4', ao: '' });
   ribbon(b, 'scarf', 5, SCARF, (t) => 0.042 + 0.046 * smooth(0, 0.8, t), { mat: M.wool, tint: true, ao: '', side: [0.55, 0.75, 0.15], cut: 0.20, nv: 11 });
   ribbon(b, 'short', 3, SHORT, (t) => 0.036 + 0.022 * t, { mat: M.wool, tint: true, color: '#e6dbe4', ao: '', side: [1, 0.25, -0.1], cut: 0.20, nv: 7 });
   // ---- body: a narrow coat, open over the shirt, two belts of knives across it
@@ -115,16 +116,16 @@ function build(b: FigureBuilder, d: Dims): void {
   // ---- the mantle: two rows of feathers over a plain collar
   b.add(sheet((u, v, o) => MAN(u * 2 - 1, v * 0.80, o), 16, 4, { single: true, flip: true, thick: 0 }), { bone: 'chest', abs: true, skin: (_u, _v, p) => mantle(p), mat: M.felt, color: DARK, ao: 'body', aoMul: 0.3 }); if (!far) b.add(sheet((u, v, o) => { MAN(u * 2 - 1, v * 0.86, o); o.y -= 0.006; }, 12, 3, { single: true, thick: 0 }), { bone: 'chest', abs: true, skin: (_u, _v, p) => mantle(p), mat: M.felt, color: LINING, ao: '', ink: 0.5 });
   const lay = (g: THREE.BufferGeometry, c: PartOpts['color'], skin: PartOpts['skin'], bone: string, more: Partial<PartOpts> = {}): void => { b.add(g, { bone, abs: true, skin, mat: M.felt, color: c, ao: '', ...more }); };
-  for (let i = 0; i < 9; i++) { const u = ((i + 0.5) / 9) * 2 - 1, l = 1.02 - 0.10 * abs(u) + (i % 2 ? 0.05 : 0); lay(feather(MAN, u, 0.150, 0.42, l, { up: 0.006, grow: 0.18 }), LINING, (_u, _v, p) => mantle(p), 'chest'); lay(feather(MAN, u, 0.150, 0.42, l, { up: 0.014 }), (_p, _u, v) => mixHex(DARK, TIP, smooth(0.35, 1, v)), (_u, _v, p) => mantle(p), 'chest'); }
-  if (!far) for (let i = 0; i < 8; i++) { const u = (i / 7) * 1.80 - 0.90; lay(feather(MAN, u, 0.155, 0.06, 0.64 + (i % 2 ? 0.04 : 0), { up: 0.024, nv: 3 }), (_p, _u, v) => mixHex(COAT, '#48608e', smooth(0.45, 1, v)), (_u, _v, p) => mantle(p), 'chest'); }
+  for (let i = 0; i < 9; i++) { const u = ((i + 0.5) / 9) * 2 - 1, l = 1.02 - 0.10 * abs(u) + (i % 2 ? 0.05 : 0); lay(feather(MAN, u, 0.150, 0.42, l, { tile: i % 2 ? 0.014 : 0.008, up: 0.016, grow: 0.18 }), LINING, (_u, _v, p) => mantle(p), 'chest'); lay(feather(MAN, u, 0.150, 0.42, l, { tile: i % 2 ? 0.018 : 0.012, up: 0.016 }), (_p, _u, v) => mixHex(DARK, TIP, smooth(0.35, 1, v)), (_u, _v, p) => mantle(p), 'chest'); }
+  if (!far) for (let i = 0; i < 8; i++) { const u = (i / 7) * 1.80 - 0.90; lay(feather(MAN, u, 0.155, 0.06, 0.64 + (i % 2 ? 0.04 : 0), { tile: i % 2 ? 0.029 : 0.024, up: 0.012, nv: 4 }), (_p, _u, v) => mixHex(COAT, '#48608e', smooth(0.45, 1, v)), (_u, _v, p) => mantle(p), 'chest'); }
   // ---- the coat: two halves, each its own wing; three rows of feathers, the last one long and edged with light
   for (const s of [1, -1]) {
     const sk = (_u: number, _v: number, p: THREE.Vector3): Skin => { let w = clamp01((Math.atan2(abs(p.x), -p.z)) / 2.30); if (p.x * s < 0) w = 0; const v = clamp01((0.745 - p.y) / lerp(0.640, 0.470, pow(w, 1.4))); return tail(s * Math.max(0.01, w), v); };
     const base: Surf = (u, v, o) => TAIL(s * (u * 1.03 - 0.03), v, o), put = (g: THREE.BufferGeometry, c: PartOpts['color'], m: Partial<PartOpts> = {}): void => lay(g, c, sk, 'hips', m);
     put(sheet((u, v, o) => base(u, v * 0.80, o), 6, 6, { single: true, flip: s > 0, thick: 0 }), (_p, _u, v) => mixHex(COAT, DARK, v)); put(sheet((u, v, o) => { base(u, v * 0.84, o); const k = 1 - 0.010 / Math.hypot(o.x, o.z); o.x *= k; o.z *= k; }, 6, 5, { single: true, flip: s < 0, thick: 0 }), LINING, { ink: 0.5 });
-    for (let i = 0; i < 4; i++) { const u = (i + 0.42) / 4, l = 1.03 - 0.09 * (i % 2) + (i === 0 ? 0.03 : 0); put(feather(base, u, 0.140, 0.58, l, { up: 0.004, grow: 0.15, single: false, thick: 0.003, flip: s < 0 }), (_p, _u, v) => mixHex(LINING, MINT, smooth(0.2, 0.9, v))); put(feather(base, u, 0.140, 0.58, l, { up: 0.012, flip: s < 0 }), (_p, _u, v) => mixHex(DARK, TIP, smooth(0.3, 1, v))); }
-    if (!far) for (let i = 0; i < 4; i++) { const u = (i + 0.86) / 4.4; put(feather(base, u, 0.135, 0.36, 0.80 - 0.04 * (i % 2), { up: 0.017, nv: 3, flip: s < 0 }), (_p, _u, v) => mixHex(DARK, '#3f5a88', smooth(0.4, 1, v))); }
-    for (let i = 0; i < 4; i++) { const u = (i + 0.42) / 4.1; put(feather(base, u, 0.135, 0.12, 0.54 + 0.03 * (i % 2), { up: 0.022, nv: 3, flip: s < 0 }), (_p, _u, v) => mixHex(COAT, '#48608e', smooth(0.45, 1, v))); }
+    for (let i = 0; i < 4; i++) { const u = (i + 0.42) / 4, l = 1.03 - 0.09 * (i % 2) + (i === 0 ? 0.03 : 0); put(feather(base, u, 0.140, 0.58, l, { tile: i % 2 ? 0.010 : 0.006, up: 0.006, grow: 0.15, single: false, thick: 0.003, flip: s < 0 }), (_p, _u, v) => mixHex(LINING, MINT, smooth(0.2, 0.9, v))); put(feather(base, u, 0.140, 0.58, l, { tile: i % 2 ? 0.014 : 0.010, up: 0.006, flip: s < 0 }), (_p, _u, v) => mixHex(DARK, TIP, smooth(0.3, 1, v))); }
+    if (!far) for (let i = 0; i < 4; i++) { const u = (i + 0.86) / 4.4; put(feather(base, u, 0.135, 0.36, 0.80 - 0.04 * (i % 2), { tile: i % 2 ? 0.020 : 0.016, up: 0.005, nv: 4, flip: s < 0 }), (_p, _u, v) => mixHex(DARK, '#3f5a88', smooth(0.4, 1, v))); }
+    for (let i = 0; i < 4; i++) { const u = (i + 0.42) / 4.1; put(feather(base, u, 0.135, 0.12, 0.54 + 0.03 * (i % 2), { tile: i % 2 ? 0.027 : 0.023, up: 0.006, nv: 4, flip: s < 0 }), (_p, _u, v) => mixHex(COAT, '#48608e', smooth(0.45, 1, v))); }
   }
   // ---- arms, legs
   b.both((s, t) => {
@@ -149,8 +150,6 @@ export function ravenKnife(b: FigureBuilder, bone: string, far = false): void {
   if (!far) b.add(lathe([[0, 0.050], [0.0165, 0.084, 0], [0.0140, 0.148, 0], [0, 0.226]], 4).rotateX(PI / 2).scale(1, 0.62, 1), { bone, mat: M.enamel, color: BLADE, ao: '' });
   b.add(rod(0.0075, 0.0085, 0.010, 0.056, 5, 0).rotateX(PI / 2), { bone, mat: M.leather, color: STRAP, ao: '' }); b.add(new THREE.TorusGeometry(0.0150, 0.0050, 3, 7).rotateX(PI / 2), { bone, mat: M.steel, color: STEEL, ao: '', fine: true });
 }
-/** turned with the chest at x */
-function x_(x: number): number { return Math.asin(clamp(x / 0.13, -0.9, 0.9)); }
 
 /** a raven the size of a raven; feet at the origin, looks along +Z */
 function raven(b: FigureBuilder): void {
@@ -201,8 +200,15 @@ export const CUES = { a: [0, 0.14], b: [0.17], c: [0.29], r: [0.14, 0.37, 0.58, 
 
 /** a deep bow to one side, one arm across, the other thrown up behind */
 const bowing = (p: Pose, k: number, to: number): void => { p.cp = lerp(p.cp, 0.78, k); p.np = lerp(p.np, 0.34, k); p.hy -= 0.045 * k; p.hz -= 0.05 * k; p.rx = lerp(-0.60, 0.10, k); p.ry = lerp(-0.40, -0.42, k); p.rz = lerp(0.30, 0.46, k); p.lx = lerp(0.60, 0.90, k); p.ly = lerp(-0.40, 0.18, k); p.lz = lerp(0.20, -0.42, k); p.flz += 0.10 * k; p.frz -= 0.10 * k; p.frp += 0.4 * k; p.uy = p.cy = to; p.ny = to; };
+/** about to go through: down on one hand like a runner at the start, eyes on the place where he will be */
+const poised = (p: Pose, f: HeroFigure): void => {
+  const A = act(f), ar = f.arNow, b = sin(f.t * 3.1) * 0.010; p.lb = p.rn = 0; p.uy = ar; p.cy = ar + 0.30; p.ny = ar; p.cp = 0.86 + b; p.np = -0.62 - b; p.nr = 0.08; p.hy = -0.215 + b * 0.5; p.hz = 0.04; p.er = p.el = 0.5;
+  p.rx = -0.16; p.ry = -0.90; p.rz = 0.50; p.lx = 0.66; p.ly = 0.20 + b; p.lz = -0.62; p.gr = 0.4; p.gl = 0.5; p.flz += 0.17; p.frz -= 0.24; p.frp += 0.85; p.flx += 0.02; p.frx -= 0.02;
+  A.r = 0; A.l = 3; A.fl = 1.1; A.open = 0.30; A.wing = 0.62; A.swing = 0; A.eye = 1.1; f.want = 'focused';
+};
 /** a step through the dark ends here: folded up in the coat, and then the coat opens */
 const arrive = (mir: 1 | -1) => (p: Pose, t: number, f: HeroFigure): void => {
+  if (!f.perf) return poised(p, f); // still aiming
   const A = act(f), ar = f.arNow, up = smooth(0.05, 0.19, t), w = 1 - up, e = smooth(0.24, 0.44, t), s = mir; p.uy = ar; p.cy = ar + s * lerp(-0.9, 0.25, up); p.ny = ar; p.cp = lerp(0.92, 0.26, up); p.np = lerp(0.05, -0.12, up); p.hy = lerp(-0.235, -0.085, up); p.hz = 0; p.lb = p.rn = 0; p.er = p.el = lerp(0.9, 0.5, up); p.spin = s * lerp(-1.9, 0, smooth(0.0, 0.16, t));
   p.rx = lerp(0.24, -0.92, up) + 0.3 * e; p.ry = lerp(-0.22, 0.10, up) - 0.3 * e; p.rz = lerp(0.52, -0.42, up) + 0.5 * e; p.lx = lerp(-0.24, 0.94, up) - 0.3 * e; p.ly = lerp(-0.14, 0.16, up) - 0.3 * e; p.lz = lerp(0.56, -0.30, up) + 0.6 * e; p.flz += 0.17 * up; p.frz -= 0.19 * up; p.flx += 0.03 * up; p.frx -= 0.03 * up; p.frp += 0.7 * up; p.flz += 0.05 * w; p.frz -= 0.07 * w; p.frp += 0.6 * w;
   A.open = lerp(-1, 1.2, up) * (1 - 0.7 * e); A.wing = lerp(0.8, 1.1, up) * (1 - 0.75 * e); A.swing = -s * 0.8 * w; A.r = A.l = 3; A.fr = A.fl = lerp(0.3, 1.25, up); A.eye = smooth(0.02, 0.10, t) * (1 - 0.6 * e) * 1.3; f.want = 'determined'; if (f.cue(0.05)) f.kick(2.2); if (f.cue(0.24)) f.kick(-1.2);
@@ -233,7 +239,7 @@ export const ravn: HeroSpec = {
   /** he runs the way a bird glides: bent forward, arms and knives trailing behind him */
   carry(p, _t, f) { const A = act(f), w = cos(p.g0 * TAU); blend(A, smooth(0.3, 0.7, f.mv), { l: 3, r: 3, fr: 0.9, fl: 0.9, tr: 1.5, tl: -1.5, open: 0.18, wing: 0.30, twirl: 0, toss: 0, bare: 0, eye: 0.35 }); p.lb = p.rn = 0; p.rx = -0.62; p.ry = -0.42 + 0.03 * w; p.rz = -0.66 + 0.06 * w; p.lx = 0.62; p.ly = -0.42 - 0.03 * w; p.lz = -0.66 - 0.06 * w; p.er = p.el = 0.5; p.cy *= 0.5; p.cp += 0.10; p.np -= 0.14; p.hy -= 0.045; p.gl = p.gr = 0.5; f.want = 'focused'; },
   /** through things instead of round them: flat as a shadow, coat and arms one pair of wings */
-  dash(p, f) { const A = act(f); p.lb = p.rn = 0; p.cp = 1.22; p.hp = 0.85; p.np = -0.62; p.hy = -0.20; p.rx = -0.72; p.ry = 0.34; p.rz = -0.62; p.lx = 0.72; p.ly = 0.34; p.lz = -0.62; p.er = p.el = 0.6; p.flz = -0.46; p.fly = 0.22; p.flp = 1.4; p.frz = 0.20; p.fry = 0.06; p.frp = 0.1; blend(A, f.dashW, { l: 3, r: 3, fr: 1, fl: 1, open: 1.1, wing: 1.05, eye: 1.5, toss: 0 }); },
+  dash(p, f) { const A = act(f); p.lb = p.rn = 0; p.cp = 1.22; p.hp = 0.85; p.np = -0.50; p.hy = -0.20; p.rx = -0.72; p.ry = 0.34; p.rz = -0.62; p.lx = 0.72; p.ly = 0.34; p.lz = -0.62; p.er = p.el = 0.6; p.flz = -0.46; p.fly = 0.22; p.flp = 1.4; p.frz = 0.20; p.fry = 0.06; p.frp = 0.1; blend(A, f.dashW, { l: 3, r: 3, fr: 1, fl: 1, open: 1.1, wing: 1.05, eye: 1.5, toss: 0 }); },
   perf: {
     /** Shadow Step, seen from where he arrives. Aiming: crouched, one hand on the ground, about to */
     a: { dur: 0.46, in: 0.001, out: 0.16, wait: 0.045, run: arrive(1) },
@@ -249,9 +255,9 @@ export const ravn: HeroSpec = {
       A.r = 0; A.l = 3; A.fl = 1.1; A.open = lerp(0.1, 1.25, d) * (1 - 0.7 * e); A.wing = lerp(0.85 * up, 1.1, d) * (1 - 0.7 * e); A.swing = 0.5 * d * (1 - e); A.eye = 1.5 * d * (1 - e); f.want = d > 0.4 ? 'determined' : 'focused'; if (f.cue(0.03)) f.kick(1.4); if (f.cue(CUES.c[0])) f.kick(-2.8); } },
     /** Four of Him: a bow to three sides, one for each that steps out of him, and then the coat flies open */
     r: { dur: 1.12, in: 0.06, out: 0.26, wait: 0.10, run(p, t, f) {
-      const A = act(f), ar = f.arNow, k1 = hop((t - 0.02) / 0.26), k2 = hop((t - 0.24) / 0.26), k3 = smooth(0.46, 0.58, t) * (1 - smooth(0.66, 0.74, t)), b = Math.max(k1, k2, k3), to = track([0.02, 0], [0.12, 1.5], [0.25, 1.5], [0.36, -1.5], [0.48, -1.5], [0.58, 0])(t), o = smooth(0.70, 0.80, t), n = ring(t - 0.78, 2.4, 6) * (t > 0.78 ? 1 : 0); p.lb = p.rn = 0; p.er = p.el = 0.45; p.spin = to * 0.55; bowing(p, b, ar + to * 0.45); if (k2 > k1 && k2 > k3) { [p.rx, p.lx] = [-p.lx, -p.rx]; [p.ry, p.ly] = [p.ly, p.ry]; [p.rz, p.lz] = [p.lz, p.rz]; }
+      const A = act(f), ar = f.arNow, k1 = hop((t - 0.02) / 0.26), k2 = hop((t - 0.24) / 0.26), k3 = smooth(0.46, 0.58, t) * (1 - smooth(0.66, 0.74, t)), b = Math.max(k1, k2, k3), to = track([0.10, 0], [0.18, 1.5], [0.27, 1.5], [0.36, -1.5], [0.48, -1.5], [0.58, 0])(t), o = smooth(0.70, 0.80, t), n = ring(t - 0.78, 2.4, 6) * (t > 0.78 ? 1 : 0); p.lb = p.rn = 0; p.er = p.el = 0.45; p.spin = to * 0.55; bowing(p, b, ar + to * 0.45); p.np -= 0.74 * b * (1 - smooth(0.10, 0.18, t)); if (k2 > k1 && k2 > k3) { [p.rx, p.lx] = [-p.lx, -p.rx]; [p.ry, p.ly] = [p.ly, p.ry]; [p.rz, p.lz] = [p.lz, p.rz]; }
       if (o > 0) { p.cp = lerp(p.cp, -0.20 + 0.06 * n, o); p.np = lerp(p.np, -0.06, o); p.rx = lerp(p.rx, -0.98, o); p.ry = lerp(p.ry, 0.46 - 0.05 * n, o); p.rz = lerp(p.rz, 0.04, o); p.lx = lerp(p.lx, 0.98, o); p.ly = lerp(p.ly, 0.46 - 0.05 * n, o); p.lz = lerp(p.lz, 0.04, o); p.lift = 0.13 * hop((t - 0.70) / 0.34); p.hy = lerp(p.hy, -0.03, o); p.flp += 0.8 * hop((t - 0.70) / 0.34); p.frp += 0.9 * hop((t - 0.70) / 0.34); p.frz -= 0.07 * o; p.flz += 0.06 * o; }
-      A.r = A.l = 3 * Math.max(o, 0.34 * (1 - o)); A.fr = A.fl = 0.6 + 0.8 * o; A.open = lerp(0.35 * b, 1.35 + 0.1 * n, o); A.wing = lerp(0.35 + 0.35 * b, 1.15, o); A.swing = -to * 0.35; A.eye = Math.max(0.3, 1.8 * o); f.want = o > 0.3 ? 'determined' : 'cool'; if (b > 0.75 && o < 0.1) p.bl = 1; if (f.cue(CUES.r[0]) || f.cue(CUES.r[1])) f.kick(-0.9); if (f.cue(CUES.r[2])) f.kick(-1.6); if (f.cue(CUES.r[3])) f.kick(3.0); if (f.cue(1.02)) f.kick(-1.4); } },
+      A.r = A.l = 3 * Math.max(o, 0.34 * (1 - o)); A.fr = A.fl = 0.6 + 0.8 * o; A.open = lerp(0.35 * b, 1.35 + 0.1 * n, o); A.wing = lerp(0.35 + 0.35 * b, 1.15, o); A.swing = -to * 0.35; A.eye = Math.max(0.3, 1.8 * o); f.want = o > 0.3 ? 'determined' : 'cool'; if (b > 0.75 && o < 0.1 && t > 0.13) p.bl = 1; if (f.cue(CUES.r[0]) || f.cue(CUES.r[1])) f.kick(-0.9); if (f.cue(CUES.r[2])) f.kick(-1.6); if (f.cue(CUES.r[3])) f.kick(3.0); if (f.cue(1.02)) f.kick(-1.4); } },
     /** two fingers from the brow */
     hello: { dur: 1.5, in: 0.14, out: 0.3, run(p, t, f) { const A = act(f), o = smooth(0.42, 0.58, t); p.lb = p.rn = 0; p.uy = 0; p.rx = lerp(-0.36, -0.70, o); p.ry = lerp(0.58, 0.66, o); p.rz = lerp(0.48, 0.66, o); p.er = 0.75; p.pr = 1; p.gr = 0.7; p.nr = 0.16; p.np = 0.06 - 0.10 * o; p.cr = 0.08; A.r = 0; A.l = 0; A.eye = 1.1 * hop((t - 0.42) / 0.5); f.want = 'smirk'; f.gaze = [0, 0.2]; if (t > 0.5 && t < 0.9) f.wink = 2; if (f.cue(0.5)) f.kick(0.8); } },
     /** all six go up, round and come back to the hand: he has not moved his head */
@@ -286,7 +292,7 @@ export const ravn: HeroSpec = {
     // the eye, the scarf over the mouth
     S.eye = Math.max(A.eye, (S.eye ?? 0) * Math.exp(-7 * dt)); { // the light of the eye stays in the air behind it
       const i = ix('gleam'); r.fk(i); v1.copy(r.pos[i]); const P = f.pivot.matrixWorld; v0.copy(v1).applyMatrix4(P); if (S.ex === undefined || f.frame.teleport) { S.ex = v0.x; S.ey = v0.y; S.ez = v0.z; } const e = 1 - Math.exp(-dt / 0.045); S.ex += (v0.x - S.ex) * e; S.ey += (v0.y - S.ey) * e; S.ez += (v0.z - S.ez) * e; // a point that follows the eye 45 ms late: the line to it is the streak
-      v2.set(S.ex, S.ey, S.ez).applyMatrix4(m0.copy(P).invert()).sub(v1); const l = v2.length(), k = clamp01((l - 0.030) / 0.08) * clamp01(S.eye * 1.4) * (f.pose.bl > 0.5 ? 0 : 1); if (k < 0.03) r.hide(i); else r.set(i, v1, q0.setFromUnitVectors(v0.set(1, 0, 0), v2.divideScalar(l)), s0.set(clamp(l * 3.4, 0.1, 1.5), k, k)); } f.glow = 0.95 + 0.55 * clamp01(S.eye) + 0.06 * sin(f.t * 2.3);
+      v2.set(S.ex, S.ey, S.ez).applyMatrix4(m0.copy(P).invert()).sub(v1); const l = v2.length(), k = clamp01((l - 0.050) / 0.09) * clamp01(S.eye * 1.4) * (f.pose.bl > 0.5 ? 0 : 1); if (k < 0.03) r.hide(i); else r.set(i, v1, q0.setFromUnitVectors(v0.set(1, 0, 0), v2.divideScalar(l)), s0.set(clamp(l * 3.4, 0.1, 1.5), k, k)); } f.glow = 0.95 + 0.55 * clamp01(S.eye) + 0.06 * sin(f.t * 2.3);
     r.fk(ix('roll')); S.bare = damp(S.bare ?? 0, A.bare, 14, dt); { const i = ix('mask'); r.fk(i, S.bare * 0.34, 0, 0); if (S.bare > 0.01) { v0.set(0, -0.085 * S.bare, 0.004 * S.bare).applyQuaternion(r.quat[i]).add(r.pos[i]); r.set(i, v0, r.quat[i]); } }
     bird(f, A, dt); A.eye = 0; A.open = A.swing = A.wing = 0; A.toss = A.twirl = A.bare = A.bird = 0;
   },

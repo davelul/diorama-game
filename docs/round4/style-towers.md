@@ -17,7 +17,7 @@ Order of value at play distance: heroes and monsters, tower tops, Hearth, road, 
 - Curved claws + blue-white star or crystal + gold belong to **the Hearth** alone. A tower never holds a crystal in claws, and never wears a big four-pointed star of light.
 - Gold is `#e9b64e`, light edge `#ffe6a0`, shade `#b9783a` (`GOLD`, `OLDGOLD`). Always a thin line (rim, ring, hem), at most 8 % of what is seen. Never a tip, a cap, a wall.
 - No round plate under a tower. The foot is broken stone; grass grows over a third of it.
-- No light sprite by day on top of a tower. By day light lies on stone and glass; halos belong to the night (`beacon`, `awakenAnim` do this).
+- No light sprite by day on top of a tower. By day light lies on stone and glass. At night the glow is soft, in many thin layers, without rays and without an edge (`beacon`, `awakenAnim` do this).
 - Fire is flat tongues, white-yellow root to red points (`pests/fire.ts`). No stars on a ribbon.
 
 ## 3. Proportions (units)
@@ -27,7 +27,7 @@ Order of value at play distance: heroes and monsters, tower tops, Hearth, road, 
 | 2 | r 1.0, .40 high, 3 steps | 3.6-4.3 | the gate, the first tall part, cloth or a wall on one side |
 | 3 | r 1.05, .48, two way-stones with runes | 4.2-5.5 | full height, turret or split roof, something waves or floats |
 | 4a / 4b | r 1.07, .54, thin gold rim, fins | 4.9-5.5 | two DIFFERENT shapes: a = bigger and heavier, b = more and finer. They may not share a silhouette |
-| 5 | 4a or 4b times 1.14 | 6.6-7.8 | floating crown, splinter of light, wide ring, torn-off stones, light in the joints |
+| 5 | 4a or 4b times 1.14 | 6.6-7.9 | floating crown, splinter of light, wide ring, torn-off stones, light in the joints |
 
 - Shaft: height at least 2 x its width, top radius 65-80 % of the bottom one. The foot covers at most 75 % of the plot.
 - Below y = 1 stay inside radius 2. The top may reach out to 1.9 on one side.
@@ -61,15 +61,15 @@ One kind of tower = ONE stone + ONE light + ONE colour of cloth or roof. A new k
 - `glaze(b, { lo, hi, k, kh }, f)`: second colour over a shape. Everything larger than .5 gets one. Stone runs toward its `glaze` colour downward, crystal toward the point with `glazeUp`.
 - `crystal`, `cluster`: crystals that GROW from rock. `crystal(…, { float: true })` with two points only for things that hang in the air.
 - `sculpt(b, (s) => …)`: the monsters' sculpting kit inside a tower, for bone, skulls, roots. Keep one sculpture under 2000 triangles (sdf cell .09).
-- Animation: `breathe` always; `beacon` for the one light seen from afar at night; `embers`, `skystonesAnim`, `awakenAnim`. Jammed (`f.dis`) = lights out, things sink, beasts sleep.
-- Level 5: `b.at([0,0,0], build, undefined, AWAKE)`, then `awaken(b, c, R, { y, r, waist, wr, crown })`. `crown(i, big)` draws one point of the crown: bolts, ice splinters, horns. Never the same as another kind.
+- Animation: `breathe` always; `beacon` for the one light seen from afar at night (on stone under a beast, never on its face: it turns the skin pink); `embers`, `skystonesAnim`, `awakenAnim`. Jammed (`f.dis`) = lights out, things sink, beasts sleep.
+- Level 5: `b.at([0,0,0], build, undefined, AWAKE)`, then `awaken(b, c, R, { y, r, waist, wr, crown })`. `crown(i, big)` draws one point of the crown: bolts, ice splinters, horns. Never the same as another kind. It hangs clear above every head, wing and bolt: look from play distance before you settle `y`.
 - A beast: `drake(b, 'd', size, kind)` puts a seat in the builder, `poseDrake(r, 'd', { t, dt, seed, open, … })` in the animation brings it to life. Kinds are in `KIN`: head, horns, wings, hide. New beasts follow that file: a `PestModel` from the monsters' kit, one `Crowd` per tower. Size grows .86, 1.06, 1.28, 1.62 and the wings open wider with each level (.3, .5, .75, .86).
 
 ## 6. The dragon who is a friend
 Round head a third of the body, eyes as large as the snout, soft belly in bands, small cream spines without gold, three round toes, wings that open in a curve. It looks about, blinks, stretches its wings now and then, lets its tail hang over the edge. No hard facets, no bared rows of teeth, no slanted brows unless it breathes fire. Enemy dragons (`pests/models/wyvern.ts`) are long, plated and pointed: the two must never be mistaken for each other.
 
 ## 7. Plots
-- Quiet until they are needed: a quarter darker than the road, in the ground instead of on it, open at the front. Three broken rings; `RINGS` is the place for a fourth.
+- Quiet until they are needed: a quarter darker than the road (measured in the cove: disc 151, road 201, grass 143), in the ground instead of on it, open at the front. Three broken rings; `RINGS` is the place for a fourth.
 - The sign is a drawing in the floor (a tower in an octagon). It is gold light only while somebody stands near and can pay. No coins, no gold, no glow in an empty plot at rest.
 - Grass of the island grows over 30-40 % of the edge (`GREEN` by level id; snow in the north; nothing in the workshop). Add a line there for every new island.
 - A tower stands `BASE_STD` = .06 above the ground. Nothing on a plot is higher than .1.
@@ -85,7 +85,7 @@ Round head a third of the body, eyes as large as the snout, soft belly in bands,
 | rock as columns, slabs with one clean top | jagged flat cut-outs: they look like cardboard |
 
 ## 9. Limits
-Under 7000 triangles at the highest detail for levels 1-4 (awakened 9000), a dragon about 6000 more; under 64 joints; 1 draw call + 1 for glass + 1 per beast. `npx vitest run tests/towers.test.ts` checks this. Level 2 is taller than 1, and 3 taller than 2. Anchors: `muzzle`, `eye`, `tip` or `dmouth` is where shots leave; give the height to whoever owns `MUZZLE` in `src/content/towers.ts`.
+Under 7000 triangles at the highest detail for levels 1-4 (awakened 9000), a dragon about 6000 more; under 64 joints; 1 draw call + 1 for glass + 1 per beast. `npx vitest run tests/towers.test.ts` checks the towers that are in the game (looks 1-4b); it does not see the Roost, a dragon or level 5 yet, so count those in the lab (the log line `[v]`). Level 2 is taller than 1, and 3 taller than 2. Anchors: `muzzle`, `eye`, `tip` or `dmouth` is where shots leave; give the height to whoever owns `MUZZLE` in `src/content/towers.ts`.
 
 ## 10. Render and check
     node tools/shot.mjs "lab=towers&types=watch&levels=1,2,3&day=0&gap=4&cam=12,26,17,0,2.0,0,30" out.png --size 1600x900

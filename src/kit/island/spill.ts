@@ -37,7 +37,7 @@ export class Spill {
           #ifdef SEA
             if (aG.w > 0.5) { vec2 uv = clamp((position.xz - uRect.xy) / uRect.zw, vec2(0.004), vec2(0.996)); float s = textureLod(tSurf, uv, 0.0).r - uStill; flow *= smoothstep(-0.42, -0.02, s) * (1.0 + clamp(s, 0.0, 1.2) * 0.7); p.y += clamp(s, -0.4, 1.2) * mix(1.0, 0.6, k); }
           #endif
-          float b = textureLod(tLace, vec2(aF.x * 0.055 + aF.z * 0.37, e * 0.11), 3.0).a - 0.5, b2 = textureLod(tLace, vec2(aF.x * 0.17 + aF.z * 0.21, e * 0.27), 2.0).a - 0.5; p += normal * (b * 0.5 + b2 * 0.22) * (0.10 + k * 1.2);
+          float own = fract(aF.z), b = textureLod(tLace, vec2(aF.x * 0.055 + own * 0.37, e * 0.11), 3.0).a - 0.5, b2 = textureLod(tLace, vec2(aF.x * 0.17 + own * 0.21, e * 0.27), 2.0).a - 0.5; p += normal * ((b * 0.5 + b2 * 0.22) * (0.10 + k * 1.2) + 0.05 * floor(aF.z));   // both sheets billow together, or they would cut through each other
           vF = aF; vN = normal; vK = vec2(k, flow); vW = (modelMatrix * vec4(hang(p, aG.z), 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
       fragmentShader: /* glsl */`${HANG_FRAG} uniform sampler2D tLace; uniform vec3 uT0, uT1, uT2; varying vec3 vW, vN; varying vec4 vF; varying vec2 vK;
         float band(float e, float x, float w){ return smoothstep(e - w, e + w, x); }

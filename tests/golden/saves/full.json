@@ -1,0 +1,458 @@
+{
+ "v": 1,
+ "settings": {
+  "quality": "auto",
+  "master": 0.8,
+  "music": 0.7,
+  "sfx": 0.9,
+  "ambience": 0.8,
+  "damageNumbers": true,
+  "shake": 0.5,
+  "rumble": true,
+  "calm": "auto",
+  "uiScale": 1,
+  "pour": "hold",
+  "clickMove": true,
+  "invertCam": false,
+  "hints": true,
+  "showFps": false,
+  "cutin": true,
+  "binds": {}
+ },
+ "profile": {
+  "levels": {
+   "cove": {
+    "stars": {
+     "calm": 3,
+     "proper": 3,
+     "infestation": 3
+    },
+    "endlessWave": 37,
+    "endlessScore": 88420,
+    "best": 21400
+   },
+   "mill": {
+    "stars": {
+     "calm": 3,
+     "proper": 3,
+     "infestation": 3
+    },
+    "endlessWave": 24,
+    "endlessScore": 51200,
+    "best": 22710
+   },
+   "stave": {
+    "stars": {
+     "calm": 3,
+     "proper": 3,
+     "infestation": 3
+    },
+    "endlessWave": 22,
+    "endlessScore": 47310,
+    "best": 24020
+   },
+   "aurora": {
+    "stars": {
+     "calm": 3,
+     "proper": 3,
+     "infestation": 3
+    },
+    "endlessWave": 21,
+    "endlessScore": 45900,
+    "best": 25330
+   },
+   "garden": {
+    "stars": {
+     "calm": 3,
+     "proper": 3,
+     "infestation": 3
+    },
+    "endlessWave": 26,
+    "endlessScore": 58240,
+    "best": 26640
+   },
+   "temple": {
+    "stars": {
+     "calm": 3,
+     "proper": 3,
+     "infestation": 3
+    },
+    "endlessWave": 20,
+    "endlessScore": 43660,
+    "best": 27950
+   },
+   "oasis": {
+    "stars": {
+     "calm": 3,
+     "proper": 3,
+     "infestation": 3
+    },
+    "endlessWave": 18,
+    "endlessScore": 38120,
+    "best": 29260
+   },
+   "raincity": {
+    "stars": {
+     "calm": 3,
+     "proper": 3,
+     "infestation": 3
+    },
+    "endlessWave": 23,
+    "endlessScore": 49870,
+    "best": 30570
+   },
+   "forge": {
+    "stars": {
+     "calm": 3,
+     "proper": 3,
+     "infestation": 3
+    },
+    "endlessWave": 19,
+    "endlessScore": 40250,
+    "best": 31880
+   },
+   "aquarium": {
+    "stars": {
+     "calm": 3,
+     "proper": 3,
+     "infestation": 3
+    },
+    "endlessWave": 17,
+    "endlessScore": 36400,
+    "best": 33190
+   },
+   "clouds": {
+    "stars": {
+     "calm": 3,
+     "proper": 3,
+     "infestation": 3
+    },
+    "endlessWave": 16,
+    "endlessScore": 34980,
+    "best": 34500
+   },
+   "workshop": {
+    "stars": {
+     "calm": 3,
+     "proper": 3,
+     "infestation": 3
+    },
+    "endlessWave": 21,
+    "endlessScore": 46010,
+    "best": 35810
+   }
+  },
+  "kills": {
+   "silverfish": 880,
+   "beetle": 1440,
+   "dustbunny": 640,
+   "dustling": 1400,
+   "moth": 720,
+   "pillbug": 760,
+   "ant": 2040,
+   "earwig": 600,
+   "larva": 520,
+   "woodworm": 440,
+   "weevil": 720,
+   "mold": 480,
+   "hornet": 420,
+   "stag": 144,
+   "spiderling": 1900,
+   "spider": 51,
+   "centipede": 45,
+   "mouse": 39,
+   "hawkmoth": 33
+  },
+  "perks": [
+   "yew1",
+   "soles",
+   "purse1",
+   "yew2",
+   "wick1",
+   "discount",
+   "bowyer",
+   "receipts",
+   "reroll",
+   "fourth",
+   "tumble",
+   "purse2",
+   "luck",
+   "metronome",
+   "warmup",
+   "wick2",
+   "loosen",
+   "magnet",
+   "earlybird",
+   "longerpins",
+   "lampdeal"
+  ],
+  "achievements": [
+   "firstlight",
+   "untouched",
+   "closecall",
+   "shelf1",
+   "shelf2",
+   "shelf3",
+   "exterminator",
+   "stars50",
+   "stars108",
+   "fourfigures",
+   "pin5",
+   "pinall",
+   "kills5000",
+   "nobow",
+   "bowonly",
+   "minimalist",
+   "oneofeach",
+   "impatient",
+   "hoarder",
+   "sturdy",
+   "toymaker",
+   "endless20",
+   "endless35",
+   "company",
+   "firstaid",
+   "greatlens",
+   "evolved",
+   "partners",
+   "oil100",
+   "secondwind",
+   "daily7"
+  ],
+  "runs": 204,
+  "wins": 155,
+  "time": 164300,
+  "coins": 402600,
+  "built": 3120,
+  "wavesCleared": 2890,
+  "earlyCalls": 1140,
+  "freed": 388,
+  "oil": 742,
+  "heroWins": {
+   "linnea": 40,
+   "saga": 25,
+   "rune": 22,
+   "tinn": 20,
+   "flint": 18,
+   "naal": 30
+  },
+  "daily": {
+   "2026-11-03": 9200,
+   "2026-11-07": 10573,
+   "2026-11-11": 11946,
+   "2026-11-15": 13319,
+   "2026-11-19": 14692,
+   "2026-11-23": 9965,
+   "2026-12-03": 11338,
+   "2026-12-07": 12711,
+   "2026-12-11": 14084,
+   "2026-12-15": 9357,
+   "2026-12-19": 10730,
+   "2026-12-23": 12103
+  }
+ },
+ "name": "Ada",
+ "hero": "naal",
+ "color": 1,
+ "lastLevel": "workshop",
+ "lastDifficulty": "infestation",
+ "lastGame": "guard",
+ "swarm": {
+  "v": 1,
+  "gold": 12840,
+  "earned": 48200,
+  "meta": {
+   "might": 5,
+   "lining": 3,
+   "soles": 2,
+   "filings": 2,
+   "bookmark": 3,
+   "again": 2,
+   "strike": 1,
+   "button": 1,
+   "haggle": 1,
+   "window": 1
+  },
+  "heroes": {
+   "linnea": {
+    "xp": 9200,
+    "trait": 0,
+    "dawns": 9,
+    "best": 900
+   },
+   "tinn": {
+    "xp": 340,
+    "trait": 0,
+    "dawns": 0,
+    "best": 512
+   },
+   "rune": {
+    "xp": 2000,
+    "trait": 1,
+    "dawns": 1,
+    "best": 900
+   }
+  },
+  "nights": {
+   "meadow": 10,
+   "pines": 7,
+   "fells": 4,
+   "dunes": 2,
+   "cinders": 1
+  },
+  "best": {
+   "meadow": {
+    "time": 900,
+    "score": 48210,
+    "level": 44
+   },
+   "pines": {
+    "time": 733,
+    "score": 21980,
+    "level": 31
+   }
+  },
+  "endless": {
+   "meadow": {
+    "time": 1391,
+    "score": 91200
+   }
+  },
+  "daily": {},
+  "errands": {
+   "three": 900,
+   "fell1": 41000,
+   "fell2": 41000,
+   "fell3": 26100,
+   "jars": 90,
+   "five": 900,
+   "chests": 44,
+   "lamps": 20,
+   "boss1": 9,
+   "evolve1": 6,
+   "six": 6,
+   "worn": 4200,
+   "ten": 900,
+   "five5": 3,
+   "fine5": 11,
+   "dawn": 9
+  },
+  "done": [
+   "box"
+  ],
+  "weapons": [
+   "toybox",
+   "globe",
+   "cuckoo",
+   "mortar",
+   "planes"
+  ],
+  "passives": [],
+  "relics": [],
+  "figures": [
+   "linnea",
+   "tinn",
+   "flint",
+   "naal",
+   "saga",
+   "rune"
+  ],
+  "stages": [
+   "meadow",
+   "pines",
+   "fells",
+   "dunes",
+   "cinders",
+   "attic"
+  ],
+  "seenRelics": [
+   "bell",
+   "hourglass",
+   "favourite",
+   "operaglass",
+   "thorns"
+  ],
+  "evolved": [
+   "longbow",
+   "quill"
+  ],
+  "kills": {
+   "beetle": 5210,
+   "ant": 4100,
+   "moth": 1220,
+   "dustbunny": 980,
+   "spider": 4,
+   "silverfish": 2010,
+   "larva": 310
+  },
+  "secrets": [
+   "meadow"
+  ],
+  "runs": 14,
+  "dawns": 4,
+  "time": 9000,
+  "last": {
+   "stage": "meadow",
+   "night": 4,
+   "hero": "linnea",
+   "vows": []
+  }
+ },
+ "seen": [
+  "hint:move",
+  "hint:plot",
+  "hint:build",
+  "hint:pour",
+  "hint:lamp",
+  "hint:ready",
+  "hint:melee",
+  "hint:coins",
+  "hint:jam",
+  "hint:thief",
+  "hint:steady",
+  "hint:ability",
+  "hint:dash",
+  "hint:upgrade",
+  "hint:lampup",
+  "hint:mech",
+  "hint:ult",
+  "night:hurt",
+  "night:auto",
+  "night:dash",
+  "enemy:silverfish",
+  "enemy:beetle",
+  "enemy:dustbunny",
+  "enemy:dustling",
+  "enemy:moth",
+  "enemy:pillbug",
+  "enemy:ant",
+  "enemy:earwig",
+  "enemy:larva",
+  "enemy:woodworm",
+  "enemy:weevil",
+  "enemy:mold",
+  "enemy:hornet",
+  "enemy:stag",
+  "enemy:spiderling",
+  "enemy:spider",
+  "enemy:centipede",
+  "enemy:mouse",
+  "enemy:hawkmoth",
+  "mech:cove:tide",
+  "mech:mill:gust",
+  "mech:stave:bell",
+  "mech:aurora:icebreak",
+  "mech:garden:lanterns",
+  "mech:temple:sluice",
+  "mech:oasis:sandstorm",
+  "mech:raincity:tram",
+  "mech:raincity:tram2",
+  "mech:raincity:tram3",
+  "mech:raincity:tram4",
+  "mech:forge:hammer",
+  "mech:aquarium:pump",
+  "mech:clouds:storm",
+  "mech:workshop:glue",
+  "mech:workshop:tape"
+ ]
+}

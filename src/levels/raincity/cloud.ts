@@ -55,6 +55,8 @@ export function clouds(lite: boolean): THREE.Mesh {
   }
   // the root stands in cloud: a collar of great soft heads round the keel, lower in front where the homes hang, broken on its outside
   const R = new Rng('collar'), N = lite ? 10 : 13; for (let i = 0; i < N; i++) { const a = (i / N) * 6.283 + R.range(-0.12, 0.12), sn = Math.sin(a), cs = Math.cos(a), far = R.range(0.9, 1.12), h = sn > 0.3 ? R.range(3.4, 4.6) : R.range(5, 8), x = cs * (sn > 0.3 ? 33 : 37) * far, z = sn * 36 * far; c.heap([x, sn > 0.3 ? -15.6 : -14.4, z], R.range(13, 18), h, R.range(7, 9)); }
+  // and close against the rock, so that stone ends in white and not in blue
+  for (const [x, z, w, h] of [[-21, 23, 12, 3.2], [-2.5, 21.5, 13, 3.4], [10, 21, 12, 3.0], [22, 22, 12, 3.2], [29, 6, 9, 3.4], [-29, 10, 9, 3.4]]) c.heap([x, -14.2, z], w, h, 5);
   // where the canal goes: three heaps that take the whole fall
   for (const [x, z, w, h] of [[-9.5, 28.6, 9, 2.6], [-32.6, -0.5, 7, 2.6], [32, 20, 5, 1.8]]) c.heap([x, -13.2, z], w, h, 4.5);
   STEPS.forEach((p, k) => { const o = { y0: p[1] - 0.8, y1: p[1] + 0.35 }; c.puff([p[0], p[1] - 0.24, p[2]], [0.62, 0.26, 0.5], o).puff([p[0] - 0.42, p[1] - 0.30, p[2] + 0.16], [0.34, 0.24, 0.32], o).puff([p[0] + 0.40, p[1] - 0.32, p[2] + 0.10], [0.36, 0.25, 0.32], o).puff([p[0] + 0.05, p[1] - 0.42, p[2] + 0.22], [0.40, 0.24, 0.30], o); if (k === 0) c.puff([p[0] + 0.1, p[1] - 0.34, p[2] + 0.5], [0.5, 0.2, 0.34], o); });

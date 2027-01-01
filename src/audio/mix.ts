@@ -42,7 +42,7 @@ export class Mix {
     Object.assign(this.vol, v); this.mute = muted; const t = this.now, V = this.vol, to = (p: AudioParam, g: number): void => { settle(p, t); if (first && p !== this.master.gain) p.value = g; else p.setTargetAtTime(g, t, first ? 0.2 : 0.04); };
     to(this.master.gain, this.mute ? 0 : taper(V.master, NOMINAL.master)); const m = 0.84 * taper(V.music, NOMINAL.music), s = 1.12 * taper(V.sfx, NOMINAL.sfx); to(this.musicVol.gain, m); to(this.sends[0].gain, m); to(this.sfxVol.gain, s); to(this.sends[1].gain, s); const a = taper(V.ambience, NOMINAL.ambience); to(this.ambVol.gain, a); to(this.sends[2].gain, a);
   }
-  /** Move the diorama into another room. */
+  /** Move the island into another room. */
   async room(id: RoomId, wet: number): Promise<void> {
     if (this.rooms?.id === id) { this.rooms.wet = wet; this.rooms.g.gain.setTargetAtTime(wet, this.now, 0.4); return; }
     const key = `i:${id}`; this.bank.want([key], 0); await this.bank.ready([key]); const b = this.bank.get(key); if (!b) return; const old = this.rooms; if (old?.id === id) return;

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CHARM_IDS, CHARMS } from '@/content/charms';
-import { HEROES } from '@/content/heroes';
+import { HEROES, heroesBuilt } from '@/content/heroes';
 import { PERK_IDS, PERKS, perksCost } from '@/content/workbench';
 import { applyRun, CABINET, emptyProfile, summarise } from '@/content/progress';
 import { Nav } from '@/sim/nav';
-import { EF, HERO_IDS, type HeroId } from '@/sim/types';
+import { EF, type HeroId } from '@/sim/types';
 import { flat, Rig } from './sim-util';
 
 const lost = (m: { e: { hp: number; maxHp: number } }): number => m.e.maxHp - m.e.hp;
@@ -12,15 +12,15 @@ const at = (hero: HeroId): Rig => { const r = new Rig(flat(), { hero }); const h
 
 describe('weapons', () => {
   it('shoot by themselves, and faster when standing still', () => {
-    for (const hero of HERO_IDS) { const r = at(hero); const m = r.dummy('beetle', 30); r.run(4); expect(lost(m), hero).toBeGreaterThan(HEROES[hero].dmg * 2); } const a = at('linnea'), b = at('linnea'); const m = a.dummy('beetle', 30), n = b.dummy('beetle', 30); let k = 0; a.run(6); b.run(6, () => { b.input[0].mx = Math.floor(k++ / 20) % 2 ? 0.5 : -0.5; }); expect(a.s.heroes[0].flags & 1).toBeTruthy(); expect(lost(m)).toBeGreaterThan(lost(n) * 1.1);
+    for (const hero of heroesBuilt()) { const r = at(hero); const m = r.dummy('beetle', 30); r.run(4); expect(lost(m), hero).toBeGreaterThan(HEROES[hero].dmg * 2); } const a = at('linnea'), b = at('linnea'); const m = a.dummy('beetle', 30), n = b.dummy('beetle', 30); let k = 0; a.run(6); b.run(6, () => { b.input[0].mx = Math.floor(k++ / 20) % 2 ? 0.5 : -0.5; }); expect(a.s.heroes[0].flags & 1).toBeTruthy(); expect(lost(m)).toBeGreaterThan(lost(n) * 1.1);
   });
-  it('hit running targets', () => { for (const hero of HERO_IDS.filter((h) => h !== 'saga')) { const r = at(hero); const m = r.spawn('silverfish', 22, { hp: 200 }); r.run(3); expect(lost(m), hero).toBeGreaterThan((3 / HEROES[hero].period) * HEROES[hero].dmg * 0.5); } });
+  it('hit running targets', () => { for (const hero of heroesBuilt().filter((h) => h !== 'saga')) { const r = at(hero); const m = r.spawn('silverfish', 22, { hp: 200 }); r.run(3); expect(lost(m), hero).toBeGreaterThan((3 / HEROES[hero].period) * HEROES[hero].dmg * 0.5); } });
   it('obey a focused target', () => { const r = at('linnea'); const near = r.dummy('beetle', 30), far = r.dummy('beetle', 36); r.input[0].focus = far.e.id; r.run(3); expect(lost(near)).toBe(0); expect(lost(far)).toBeGreaterThan(0); });
   it('bolts pierce, embers burn, needles bounce', () => { const t = at('tinn'); t.s.heroes[0].x = -8; t.s.heroes[0].z = 0; const l = [25, 27, 29].map((s) => t.dummy('silverfish', s)); t.run(3); expect(l.filter((m) => lost(m) > 0).length).toBeGreaterThan(1); const f = at('flint'), m = f.dummy('beetle', 30); f.run(1.5); expect(m.e.flags & EF.BURNING).toBeTruthy(); const n = at('naal'); const q = [30, 33, 36].map((s) => n.dummy('beetle', s)); n.run(2); expect(q.every((x) => lost(x) > 0)).toBe(true); });
 });
 describe('abilities', () => {
   it('q and r do something for everyone, then rest', () => {
-    for (const hero of HERO_IDS) { const r = at(hero); r.s.lampHp = 50; const l = [27, 29, 30, 31, 33].map((s) => r.dummy('beetle', s)); r.cmd({ t: 'q', x: 0, z: 0 }); expect(r.s.heroes[0].qCd, hero).toBeGreaterThan(2); r.run(3); expect(l.reduce((a, m) => a + lost(m), 0), hero).toBeGreaterThan(20); r.cmd({ t: 'cheat', what: 'ult' }); const before = l.reduce((a, m) => a + lost(m), 0); const ev = r.cmd({ t: 'r', x: 0, z: 0 }); expect(ev.some((e) => e.e === 'r'), hero).toBe(true); r.run(10); expect(r.s.heroes[0].rCharge).toBeLessThan(0.5); if (hero === 'naal') expect(r.s.lampHp).toBeGreaterThan(50); else expect(l.reduce((a, m) => a + lost(m), 0), hero).toBeGreaterThan(before + 100); }
+    for (const hero of heroesBuilt()) { const r = at(hero); r.s.lampHp = 50; const l = [27, 29, 30, 31, 33].map((s) => r.dummy('beetle', s)); r.q(0, 0); expect(r.qCd, hero).toBeGreaterThan(2); r.run(3); expect(l.reduce((a, m) => a + lost(m), 0), hero).toBeGreaterThan(20); r.cmd({ t: 'cheat', what: 'ult' }); const before = l.reduce((a, m) => a + lost(m), 0); const ev = r.cast('r', 0, 0); expect(ev.some((e) => e.e === 'cast' && e.slot === 'r'), hero).toBe(true); r.run(10); expect(r.s.heroes[0].rCharge).toBeLessThan(0.5); if (hero === 'naal') expect(r.s.lampHp).toBeGreaterThan(50); else expect(l.reduce((a, m) => a + lost(m), 0), hero).toBeGreaterThan(before + 100); }
   });
   it('dash moves and rests', () => { const r = at('linnea'); const h = r.s.heroes[0]; r.input[0].mz = 1; r.cmd({ t: 'dash' }); expect(h.dashT).toBeGreaterThan(0); const z = h.z; r.run(0.4); expect(h.z).toBeGreaterThan(z + 1.5); const ev = r.cmd({ t: 'dash' }); expect(ev.some((e) => e.e === 'dash')).toBe(false); });
 });

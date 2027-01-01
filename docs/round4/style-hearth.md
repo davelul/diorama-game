@@ -40,6 +40,7 @@ A door beside it is as high as a hero (1.6) or is not there.
 | Stone, its shade, the inlay | `#f1edf4` `#c4c6e4` `#31408c` |
 | **Trim gold: edge, highlight, shade** | `#e9b64e` `#ffe6a0` `#b9783a` |
 
+These are the colours **as seen in daylight**. The towers' metal paint deepens what it is given, so use the surfaces GOLD, GOLD_LIGHT, GOLD_DEEP from `cradle.ts` there; in a level's `Batch` use the surface 'gold' with the hex above.
 Trim gold is an edge: under 8 % of what one sees of the thing, never a solid tip, never a plate. White stone carries the form.
 The sun's yellow is light, not metal. Do not paint metal with it, and do not put gold right behind it: on a gold wall the disc is lost. Blue, white, green, stone and dark wood all work.
 

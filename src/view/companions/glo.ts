@@ -4,7 +4,7 @@
  *
  *   const flock = new GloFlock(); scene.add(flock.group);                     // every player's dragon in ONE draw (and one more while somebody breathes)
  *   const glo = new Glo(seed);                                                // one per Embla: what the sim says in, what is seen out
- *   each frame: flock.begin(camera, heightInPixels); glo.step(dt, { petX, petZ, petDir, petS, petEl, perch, neck, … }); flock.put(glo); flock.end(time);
+ *   each frame: flock.begin(camera, heightInPixels); glo.step(dt, { petX, petZ, petDir, petS, petEl, perch, nest, … }); flock.put(glo); flock.end();
  *   glo.bite()  glo.pardon()  glo.yawn()                                      // events; everything else follows from petS
  *   glo.seat                                                                 // world: where she sits while petS is 5, written by put()
  *
@@ -100,7 +100,7 @@ export function gloModel(hide: GloHide = HIDES.coral): PestModel {
 // ------------------------------------------------------------------------------------------------ how it moves
 /** What is asked of the body, all 0..1 unless it says otherwise */
 export class GloView extends PestView {
-  /** 0 sits … 1 flies */ fly = 0; /** lies on her head */ nap = 0; /** 0 on the shoulder … 1 carries her */ grow = 0; /** beats of the wings so far */ beat = 0; /** how deep the strokes are */ amp = 1;
+  /** 0 sits … 1 flies */ fly = 0; /** lies on her head */ nap = 0; /** sits beside her hair: the wing on that side drawn in, the tail down the other way */ hug = 0; /** 0 on the shoulder … 1 carries her */ grow = 0; /** beats of the wings so far */ beat = 0; /** how deep the strokes are */ amp = 1;
   jaw = 0; /** neck out, chest up, wings held against the push */ breath = 0; /** filling its lungs first */ gasp = 0; /** wings back, claws first */ dive = 0; /** holding something in its hind claws */ grip = 0; /** the belly is full of light */ swell = 0; /** snaps: −1 drawn back … 1 struck */ snap = 0;
   /** head against the body, radians */ look = 0; nod = 0; tilt = 0; /** ears: −1 flat … 1 up */ ear = 0.3; /** tail */ wag = 0; /** nose up, radians */ climb = 0; /** the whole animal to its left (−) or right, radians */ lean = 0; /** filled by pose(): mouth and where it points, seat */ readonly muzzle = new THREE.Vector3(); readonly aim = new THREE.Vector3(); readonly saddle = new THREE.Vector3(); readonly claws = new THREE.Vector3();
 }
@@ -120,22 +120,22 @@ function pose(r: Rig, v: GloView): void {
     r.joint(HORN + e, HEAD, Q[0] + 0.110 * HS * d, Q[1] + 0.285 * HS, Q[2], -0.20 * g, d * 0.12 * g, 0, 0, -0.02 * g, 0, lerp(1, 1.55, g), lerp(1, 1.7, g), lerp(1, 2.1, g));
   }
   // the tail says the rest
-  const k = lerp(1, 1.5, v.wag); T.bend(r, (_i, u) => { const a = t * lerp(1.7, 3.0, v.wag) - u * 1.7 + sd * 6.28; return [st * lerp(-0.62, 0.52, u) * (1 - 0.3 * u) - sc * (0.10 + 0.55 * Math.sin(Math.PI * Math.min(1, u * 0.9 + 0.1))) + f * (-W.lift(v.beat - 0.10 - u * 0.2) * 0.10 - 0.04 + 0.16 * br - 0.20 * di + 0.1 * hang), Math.sin(a) * (0.08 + 0.13 * u) * k * (1 - 0.6 * sc) - 0.72 * (1 - 0.8 * u) * sc - v.turn * 0.07 * f + st * 0.10, 0]; });
+  const k = lerp(1, 1.5, v.wag); T.bend(r, (_i, u) => { const a = t * lerp(1.7, 3.0, v.wag) - u * 1.7 + sd * 6.28; return [st * lerp(-0.62, 0.52, u) * (1 - 0.3 * u) - sc * (0.10 + 0.55 * Math.sin(Math.PI * Math.min(1, u * 0.9 + 0.1))) + f * (-W.lift(v.beat - 0.10 - u * 0.2) * 0.10 - 0.04 + 0.16 * br - 0.20 * di + 0.1 * hang), Math.sin(a) * (0.08 + 0.13 * u) * k * (1 - 0.6 * sc) - 0.72 * (1 - 0.8 * u) * sc - v.turn * 0.07 * f + st * 0.10 - v.hug * 0.19, 0]; });
   if (g > 0.001) for (let i = 1; i < 4; i++) shift(r, TAIL + i, TAIL + i - 1, 0, 0, -0.07 * g);
   for (const d of [1, -1]) {
     const e = d > 0 ? 0 : 1, kick = Math.sin(t * 5.3 + d) * 0.06 * air, big = lerp(1, 1.12, g);
     r.joint(FORE + e, BODY, 0.135 * d, -0.050, 0.165, 0.52 * st - 1.15 * sc + f * (1.00 + 0.20 * v.run) - 0.5 * br * (1 - g) - 0.7 * back - 0.9 * hit + kick, 0, d * (0.10 * f + 0.10 * br + 0.55 * sc), 0, -0.055 * st, 0, big); r.joint(HIND + e, HIPS, 0.140 * d, -0.045, -0.195, -0.98 * st - 0.5 * sc + f * (0.95 + 0.25 * v.run) * (1 - hang) - 1.25 * di + 0.10 * hang - kick, d * 0.25 * st, d * (0.16 * st + 0.12 * hang + 0.85 * sc), 0, 0, 0, big);
   }
   const wg = lerp(1, 1.36, g); r.joint(WROOT, BODY, 0, 0.120, 0.060, 0, 0, 0, 0, 0.01 * g, 0, wg);
-  sail(r, v.beat, { amp: f * (0.80 - 0.16 * v.run + 0.14 * hang) * v.amp * (1 - 0.72 * br) * (1 - 0.8 * di), rise: 0.30 + 0.30 * br + 0.66 * di, fold: 0.60 * (1 - br), twist: 0.40, lag: 0.085, sweep: 0.9 * di + 0.1 * v.run, tilt: -clamp(v.turn, -2, 2) * 0.06, shut: clamp01(q - 0.06 * breathe * st) });
+  sail(r, v.beat, { amp: f * (0.80 - 0.16 * v.run + 0.14 * hang) * v.amp * (1 - 0.72 * br) * (1 - 0.8 * di), rise: 0.30 + 0.30 * br + 0.66 * di, fold: 0.60 * (1 - br), twist: 0.40, lag: 0.085, sweep: 0.9 * di + 0.1 * v.run, tilt: -clamp(v.turn, -2, 2) * 0.06, shut: clamp01(q - 0.06 * breathe * st) }, v.hug);
   r.pt(HEAD, MOUTH[0], MOUTH[1], MOUTH[2]); v.muzzle.set(r.px, r.py, r.pz); r.dir(HEAD, 0, 0, 1); v.aim.set(r.px, r.py, r.pz).normalize(); r.pt(BODY, 0, 0.215, -0.050); v.saddle.set(r.px, r.py, r.pz); r.pt(HIPS, 0, -0.34, -0.10); v.claws.set(r.px, r.py, r.pz);
 }
 // the stroke is the kit's; folded, a wing stands against the flank: upper arm back and up, forearm forward to a high wrist, fingers swept back from it
 const FOLDED = [1, -1].map((q) => { const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.72, q * 1.36, 0, 'YXZ')).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), q * -0.92)), 'YXZ'); return [e.x, e.y, e.z] as V3; }), FINGER = [1.80, 1.24, 0.90];
-function sail(r: Rig, ph: number, o: Parameters<typeof flap>[4]): void {
+function sail(r: Rig, ph: number, o: Parameters<typeof flap>[4], hug: number): void {
   const sh = o.shut ?? 0; flap(r, W, WROOT, ph, { ...o, shut: 0 }); if (sh < 0.01) return; const k = sh * sh * (3 - 2 * sh), d = W.d, A = W.arm(1), M = r.M, keep = SAVE; // blend between two finished poses, bone by bone: what is halfway between them is a wing being shaken out
   const n = W.bones * 12, o0 = r.o + A * 12; if (k < 0.99) for (let i = 0; i < n; i++) keep[i] = M[o0 + i];
-  for (const q of [1, -1]) { const F = FOLDED[q > 0 ? 0 : 1]; r.joint(W.arm(q), WROOT, d.root[0] * q, d.root[1], d.root[2], F[0], F[1], F[2]); r.joint(W.fore(q), W.arm(q), d.elbow[0] * q, d.elbow[1], d.elbow[2], 0, q * -1.02, 0); for (let i = 0; i < 3; i++) r.joint(W.finger(q, i), W.fore(q), d.wrist[0] * q, d.wrist[1], d.wrist[2], 0, q * FINGER[i], 0); }
+  for (const q of [1, -1]) { const F = FOLDED[q > 0 ? 0 : 1]; r.joint(W.arm(q), WROOT, d.root[0] * q, d.root[1], d.root[2], F[0], F[1], F[2], q < 0 ? 0.03 * hug : 0, 0, 0, q < 0 ? 1 - 0.40 * hug : 1); r.joint(W.fore(q), W.arm(q), d.elbow[0] * q, d.elbow[1], d.elbow[2], 0, q * -1.02, 0); for (let i = 0; i < 3; i++) r.joint(W.finger(q, i), W.fore(q), d.wrist[0] * q, d.wrist[1], d.wrist[2], 0, q * FINGER[i], 0); }
   if (k < 0.99) for (let i = 0; i < n; i++) M[o0 + i] = keep[i] + (M[o0 + i] - keep[i]) * k;
 }
 const SAVE = new Float64Array(W.bones * 12);
@@ -219,7 +219,7 @@ export class Glo {
   step(dt: number, i: GloInput): void {
     const v = this.view; dt = Math.min(0.05, Math.max(1e-5, dt)); v.dt = dt; v.clock += dt; if (i.petS !== this.s) { this.s = i.petS; this.sT = 0; } else this.sT += dt; this.biteT += dt; this.burpT += dt; this.yawnT += dt; v.phase = i.petEl; const S = this.s, t = this.sT, K = i.size * GLO;
     // ---- where it is: on her, or where the sim has it; between the two it hops
-    const atHome = S === 0 || S === 4, wasHome = this.home; this.home = this.live ? damp(this.home, atHome ? 1 : 0, atHome ? 7 : 16, dt) : atHome ? 1 : 0; const h = this.home * this.home * (3 - 2 * this.home), lie = atHome && i.still > 4 && S !== 4 && this.burpT > 1.5 ? 1 : 0; v.nap = damp(v.nap, lie, 5, dt); const sc = v.nap;
+    const atHome = S === 0 || S === 4, wasHome = this.home; this.home = this.live ? damp(this.home, atHome ? 1 : 0, atHome ? 7 : 16, dt) : atHome ? 1 : 0; const h = this.home * this.home * (3 - 2 * this.home), lie = atHome && i.still > 4 && S !== 4 && this.burpT > 1.5 ? 1 : 0; v.nap = damp(v.nap, lie, 5, dt); const sc = v.nap; v.hug = h * (1 - sc);
     const gr = S === 5 ? smooth(0, TIMES.grow, t) : 0; v.grow = S === 5 ? gr + 0.10 * Math.sin(clamp01((t - TIMES.grow * 0.7) / 0.35) * Math.PI) : damp(v.grow, 0, 9, dt); const G = v.grow, ground = i.ground(i.petX, i.petZ), A = S === 5 ? ALT.ride : S === 2 ? lerp(0.55, ALT.carry, smooth(0.10, 0.45, t)) : S === 1 ? ALT.bite : ALT.bite + 0.15; this.alt = damp(this.alt, A, 10, dt);
     const px = lerp(i.perch.x, i.nest.x, sc), py = lerp(i.perch.y, i.nest.y, sc) + Math.sin(sc * Math.PI) * 0.16 * i.size, pz = lerp(i.perch.z, i.nest.z, sc), fx = i.petX, fy = ground + this.alt, fz = i.petZ; v.x = lerp(fx, px, h); v.y = lerp(fy, py, h) + Math.sin(h * Math.PI) * 0.35; v.z = lerp(fz, pz, h);
     const homeYaw = lerp(i.perch.yaw + 0.42, i.nest.yaw + 0.16, sc), yaw = i.petDir + wrapAngle(homeYaw - i.petDir) * h, turn = this.live ? clamp(wrapAngle(yaw - v.yaw) / dt, -9, 9) : 0; v.yaw = yaw; v.turn = damp(v.turn, turn, 9, dt) * (1 - h); v.roll = damp(v.roll, -clamp(v.turn, -4, 4) * 0.16, 9, dt); const sp = this.live ? Math.hypot(v.x - this.lx, v.z - this.lz) / dt : 0; this.lx = v.x; this.lz = v.z; v.run = damp(v.run, S === 0 ? 0 : clamp01(sp / 9), 9, dt);

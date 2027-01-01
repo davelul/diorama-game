@@ -19,7 +19,7 @@ import * as fx from './fx';
 import { makeHelpers } from './helpers';
 import type { SwarmCtx, SwarmSystem } from './types';
 
-/** the toolbox of `fx`, once it is there: how much the picture should tremble */ const kitOf = (c: SwarmCtx): { shake: number } | null => (fx as unknown as { kitOf?: (c: SwarmCtx) => { shake: number } | null }).kitOf?.(c) ?? null;
+/** the toolbox of `fx`, once it is there: how much the picture should tremble, how much of its colour it keeps */ const kitOf = (c: SwarmCtx): { shake: number; pale: number } | null => (fx as unknown as { kitOf?: (c: SwarmCtx) => { shake: number; pale: number } | null }).kitOf?.(c) ?? null;
 const RAY = new THREE.Vector3(), lum = (c: THREE.Color): number => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
 export class SwarmView {
@@ -31,7 +31,7 @@ export class SwarmView {
     engine.scene.add(art.group); engine.setContent(art.group); engine.setAtmosphere(art.atmosphere); const b = stage.land.bounds; engine.sceneRadius = b.type === 'rect' ? Math.hypot(b.hx, b.hz) + 2 : b.r + 2;
     if (art.wind) U.uWind.value.set(Math.sin(art.wind.dir * DEG), Math.cos(art.wind.dir * DEG), art.wind.strength, art.wind.gust); U.uWaterY.value = stage.land.waterY ?? -1000;
     const ctx: SwarmCtx = { engine, stage, art, y: stage.land.height, state, alpha: 1, now: state.time, dt: 0, slot, dark: 0, seen: { x: 0, z: 0, hx: 24, hz: 18 } };
-    const crowd = makeCrowd(ctx); progress(0.68); await breathe(); const bosses = makeBosses(ctx, crowd); progress(0.74); await breathe(); const figures = makeFigures(ctx); progress(0.8); await breathe(); const helpers = makeHelpers(ctx, crowd); await breathe();
+    const crowd = makeCrowd(ctx); progress(0.68); await breathe(); const bosses = makeBosses(ctx, crowd); progress(0.74); await breathe(); const figures = makeFigures(ctx); progress(0.8); await breathe(); const helpers = makeHelpers(ctx, crowd, figures); await breathe();
     const systems: SwarmSystem[] = [crowd, bosses, figures, helpers]; for (const f of fx.FX) { systems.push(f(ctx)); await breathe(); } progress(0.92); return new SwarmView(ctx, systems, crowd, figures);
   }
   get zoom(): number { return this.cam.zoom; } set zoom(v: number) { this.cam.zoom = v; } get yawOff(): number { return this.cam.yawOff; } set yawOff(v: number) { this.cam.yawOff = v; }
@@ -48,7 +48,7 @@ export class SwarmView {
     // the hour: the rules say it, but the last of the night becomes morning in one long breath, whatever the clock stood at
     if (state.phase === 'victory') this.dawn = this.dawn < 0 ? Math.min(state.day, 0.97) : this.dawn + (1 - this.dawn) * (1 - Math.exp(-0.9 * dt)); else this.dawn = -1; e.setDay(this.dayOverride ?? (this.dawn >= 0 ? this.dawn : state.day));
     { const a = e.air; /* what falls on a flat piece of ground, as the picture shows it: 2.4 at sunset, 1.3 under a bright moon, 0.6 in the blackest hour */ c.dark = clamp01((1.7 - a.exposure * (a.sunI * 0.6 * lum(a.sunColor) + a.skyI * 1.05 * lum(a.skyMid))) / 1.1) * e.night; }
-    const w = c.art.wetness; U.uWetness.value = typeof w === 'function' ? w(e.day) : w ?? 0; this.cam.update(c, kitOf(c)?.shake ?? 0); this.gloom = this.cam.gloom; if (this.gloom > 0.002) { const a = e.air, g = this.gloom; a.exposure *= 1 - 0.62 * g; a.sat *= 1 - 0.55 * g; a.vignette += 0.35 * g; }
+    const w = c.art.wetness; U.uWetness.value = typeof w === 'function' ? w(e.day) : w ?? 0; this.cam.update(c, kitOf(c)?.shake ?? 0); this.gloom = this.cam.gloom; if (this.gloom > 0.002) { const a = e.air, g = this.gloom; a.exposure *= 1 - 0.62 * g; a.sat *= 1 - 0.55 * g; a.vignette += 0.35 * g; } { const p = kitOf(c)?.pale ?? 0; if (p > 0) e.air.sat *= 1 - 0.72 * p; }
     for (const s of this.systems) s.update(c); this.crowd.finish(); c.art.update?.(dt, e.time + dt, e.day, e.night); e.update(dt);
   }
   dispose(): void { U.uLampImage.value = 1; for (const s of this.systems) s.dispose?.(); disposeArt(this.ctx.engine, this.ctx.art); }

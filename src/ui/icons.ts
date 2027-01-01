@@ -1,180 +1,30 @@
 /**
- * One hand for every pictogram: an ink line on a 48×48 grid around flat colour (`f`) with a hard-edged shade, a few thin inner
- * lines (`k`) that disappear at small sizes, and solid marks (`s`). The line is currentColor; the colours are given per drawing
- * by a short code (`TINT`): one letter per filled shape, and after a bar one per solid mark. Letters: patterns.ts, CEL.
+ * Finds every pictogram. They are drawn in `icons/<topic>.ts`, one file a topic, all with the same pen (`icons/pen.ts`).
+ * A tower or a Warden may be known to the rules before anybody has drawn it: it is a plain hammer, or a plain person, until then.
  */
 import type { PLAYER_SHAPES } from '@/view/figures';
 import type { HeroId, TowerId } from '@/sim/types';
+import { b, c, f, find, k, o, p, s, wrap } from './icons/pen';
+import * as abilities from './icons/abilities';
+import * as air from './icons/air';
+import * as common from './icons/common';
+import * as heroes from './icons/heroes';
+import * as towers from './icons/towers';
+import { lay } from './lay';
 
-const p = (d: string): string => `<path d="${d}"/>`;
-const f = (d: string): string => `<path class="f" d="${d}"/>`;
-const k = (d: string): string => `<path class="k" d="${d}"/>`;
-const s = (d: string): string => `<path class="s" d="${d}"/>`;
-const c = (x: number, y: number, r: number, cls = ''): string => `<circle${cls ? ` class="${cls}"` : ''} cx="${x}" cy="${y}" r="${r}"/>`;
-/** closed shape with tone + outline */
-const b = (d: string): string => f(d) + p(d);
-/** disc with tone + outline */
-const o = (x: number, y: number, r: number): string => c(x, y, r, 'f') + c(x, y, r);
+export { ABILITY_ICON, ARMS } from './icons/abilities';
+export { airBadge } from './icons/air';
 
-const STAR = 'M24 6.500l5.200 11.200 12.300 1.500-9.100 8.300 2.400 12.100L24 33.500 13.200 39.600l2.400-12.100-9.100-8.300 12.300-1.500Z';
-const UI = {
-  // --- run ---
-  coin: o(24, 24, 17) + c(24, 24, 12.5, 'k') + c(20, 20, 2, 's') + c(28, 20, 2, 's') + c(20, 28, 2, 's') + c(28, 28, 2, 's') + k('M10 30a15.500 15.500 0 0 0 9 9M38 18a15.500 15.500 0 0 0-9-9'),
-  heart: b('M24 40C11 31 7 24.500 7 18.200 7 12.600 11 9 15.600 9c3.600 0 6.600 1.900 8.400 5.200C25.800 10.900 28.800 9 32.400 9 37 9 41 12.600 41 18.200 41 24.500 37 31 24 40Z') + k('M12 19c0-3 1.800-5 4.500-5M27 34l8-8M30 34l7-7'),
-  star: b(STAR) + k('M24 6.500V24M24 24l17.500-4.800M24 24l10.800 15.600M24 24 13.200 39.600M24 24 6.500 19.200'),
-  starSolid: b(STAR),
-  lamp: b('M17 19c-2.500 2.600-3.500 5-3.500 8 0 3.600 2 6.300 4.500 8h12c2.500-1.700 4.500-4.400 4.500-8 0-3-1-5.400-3.500-8') + p('M17 19c0-5 2-6.500 2-11h10c0 4.500 2 6 2 11M15 40h18M18 35v5M30 35v5') + s('M24 17c3 3.500 4.300 5.800 4.300 8.500a4.300 4.300 0 0 1-8.600 0c0-2.700 1.300-5 4.300-8.500Z') + k('M16.500 27c.300 2.200 1.200 4 2.700 5.500'),
-  oil: b('M24 5c8 10.500 13 16.500 13 24a13 13 0 0 1-26 0C11 21.500 16 15.500 24 5Z') + k('M31 27c.500 4-1.500 7-5 8.500') + s('M17.500 27c.300-3.500 2-6.500 4-9.500-.500 4-1 7-1 10a1.500 1.500 0 0 1-3-.500Z'),
-  flame: b('M24 6c8 9 12 14.500 12 21.500A12 12 0 0 1 24 40a12 12 0 0 1-12-12.500C12 20.500 16 15 24 6Z') + p('M24 23c3.300 3.800 5 6.200 5 9.200a5 5 0 0 1-10 0c0-3 1.700-5.400 5-9.200Z'),
-  shield: b('M24 6l15 5v11c0 9.500-5.800 16-15 20C14.800 38 9 31.500 9 22V11Z') + k('M24 10v28M28 13v21M32 14.500v16M36 16v9'),
-  wave: p('M5 33c6 0 7-5 10-10s6-10 13-10c6 0 11 4.500 11 10 0 4-3 6.500-6.500 6.500S27 27 27 24.200c0-2.200 1.500-3.700 3.500-3.700') + p('M27 34h16M5 40h38') + k('M12 33c4-1 5.500-5 8-9.500'),
-  skull: b('M24 7c-9 0-15 6-15 14 0 5 2.500 8.600 6 10.700V38h18v-6.300c3.500-2.100 6-5.700 6-10.700C39 13 33 7 24 7Z') + c(18, 22, 3.6, 's') + c(30, 22, 3.6, 's') + p('M24 27v3M20.500 34v4M27.500 34v4'),
-  crown: b('M8 35 6 16l9.500 7L24 10l8.500 13 9.500-7-2 19Z') + p('M9 40h30') + c(24, 29, 2, 's'),
-  hourglass: p('M12 7h24M12 41h24') + b('M15 7c0 9 7 11 7 17s-7 8-7 17h18c0-9-7-11-7-17s7-8 7-17Z') + s('M18 38c1-4 4-6 6-7.500 2 1.500 5 3.500 6 7.500Z') + k('M19 13h10'),
-  bell: b('M24 8c-7 0-10 5-10 12 0 8-3 10-5 13h30c-2-3-5-5-5-13 0-7-3-12-10-12Z') + p('M24 8V5M20 37a4 4 0 0 0 8 0') + k('M29 12c2 2.500 2.500 5 2.500 9s1 7 2.500 9'),
-  hammer: b('M10 13h20l6 5v5H10Z') + p('M20 23v19h5V23') + k('M14 17h14M22.500 26v13'),
-  sell: b('M9 22h30l-3 19H12Z') + p('M9 22l6-3M39 22l-6-3M24 6v18M17.500 17.500 24 24l6.500-6.500') + k('M15 27l2 10M33 27l-2 10M24 29v8'),
-  up: b('M24 8 40 25h-9v15H17V25H8Z') + k('M24 13v23M28 18v18'),
-  ff: b('M7 12v24l15-12ZM23 12v24l15-12Z') + p('M42 12v24'),
-  play: b('M14 9v30l24-15Z') + k('M18 16v16M22 19v10M26 21v6'),
-  pause: b('M12 9h8v30h-8ZM28 9h8v30h-8Z'),
-  reroll: p('M39 21A15.500 15.500 0 0 0 11 16M9 27a15.500 15.500 0 0 0 28 5') + p('M11 7v9h9M37 41v-9h-9'),
-  ping: b('M24 43C15 32.500 11 26.500 11 20a13 13 0 0 1 26 0c0 6.500-4 12.500-13 23Z') + c(24, 20, 4.5, 's'),
-  mech: b('M21 4h6l1 6 4.300 1.800 4.900-3.500 4.300 4.300-3.500 4.900L39.800 21l6 1v6l-6 1-1.800 4.300 3.500 4.900-4.300 4.300-4.900-3.500L28 41l-1 5h-6l-1-5-4.300-2-4.900 3.500-4.300-4.300 3.500-4.900L8.200 29l-6-1v-6l6-1L10 16.700l-3.500-4.900 4.300-4.300 4.900 3.500L20 10Z') + c(24, 25, 7.5),
-  // --- menus ---
-  lock: b('M11 21h26v20H11Z') + p('M16 21v-5a8 8 0 0 1 16 0v5') + c(24, 29, 2.6, 's') + p('M24 31v4') + k('M31 25v12M34 25v12'),
-  gear: o(24, 24, 12) + c(24, 24, 5) + p('M24 5v7M24 36v7M5 24h7M36 24h7M10.600 10.600l5 5M32.400 32.400l5 5M37.400 10.600l-5 5M15.600 32.400l-5 5'),
-  check: p('M9 25l10 10L39 12'),
-  close: p('M12 12l24 24M36 12 12 36'),
-  back: p('M29 9 14 24l15 15'),
-  save: b('M7 30v11h34V30h-8l-3 5H18l-3-5Z') + p('M24 6v20M15 18l9 9 9-9'),
-  next: p('M19 9l15 15-15 15'),
-  plus: p('M24 9v30M9 24h30'), minus: p('M9 24h30'),
-  copy: b('M16 15h22v26H16Z') + p('M11 34V7h21') + k('M21 22h12M21 27h12M21 32h8'),
-  link: p('M21 28l8-9M18 21l-6 6.500a7 7 0 0 0 10 10l5-5.500M29 27l6-6.500a7 7 0 0 0-10-10l-5 5.500'),
-  people: o(32, 18, 5) + b('M32 28c6 0 10.500 4 10.500 11H29') + o(17, 16, 6) + b('M5 39c0-8 5-12.500 12-12.500S29 31 29 39Z'),
-  invite: o(19, 16, 7.5) + b('M5 41c0-9 5.500-13.500 14-13.500 4 0 7.300 1 9.700 3V41Z') + p('M38 24v14M31 31h14'),
-  web: p('M24 5v38M7.500 14.500l33 19M40.500 14.500l-33 19') + p('M24 12c2 4 6 6 10.500 6-2 4-2 8 0 12-4.500 0-8.500 2-10.500 6-2-4-6-6-10.500-6 2-4 2-8 0-12 4.500 0 8.500-2 10.500-6Z') + k('M24 18c1 2 3 3 5.200 3-1 2-1 4 0 6-2.200 0-4.200 1-5.200 3-1-2-3-3-5.200-3 1-2 1-4 0-6 2.200 0 4.200-1 5.200-3Z'),
-  sting: b('M14 5c8 0 15 5 18 13l10 25L20 27C13 22 10 13 14 5Z') + s('M42 43 31 33l5-3Z') + k('M20 12c5 2 8 6 9.500 11M17 17c3 4 7 7 11 9'),
-  thief: b('M5 16c6-3 12-1 19 1 7-2 13-4 19-1 1 8-3 16-10 16-5 0-6-4-9-4s-4 4-9 4C8 32 4 24 5 16Z') + s('M11 21c4-1 7 1 8 4-4 1.500-7 0-8-4ZM37 21c-4-1-7 1-8 4 4 1.500 7 0 8-4Z') + p('M43 17l3-4M42 21l5 0'),
-  person: o(24, 15, 7.5) + b('M9 41c0-9 6-14 15-14s15 5 15 14Z'),
-  globeNet: c(24, 24, 17) + p('M7 24h34M24 7c-6 5-8.500 10.500-8.500 17S18 36 24 41c6-5 8.500-10.500 8.500-17S30 12 24 7') + k('M10 15.500h28M10 32.500h28'),
-  book: b('M24 12c-4-3-9-4-17-4v29c8 0 13 1 17 4 4-3 9-4 17-4V8c-8 0-13 1-17 4Z') + p('M24 12v29') + k('M11 15c4 .2 7 .8 9 2M11 21c4 .2 7 .8 9 2M11 27c4 .2 7 .8 9 2M37 15c-4 .2-7 .8-9 2M37 21c-4 .2-7 .8-9 2'),
-  drawer: b('M6 10h36v28H6Z') + p('M6 24h36M20 17h8M20 31h8') + k('M10 13v8M38 13v8M10 27v8M38 27v8'),
-  cabinet: b('M8 8h32v33H8Z') + p('M5 8h38M24 8v33M8 19h32M8 30h32M11 41v3M37 41v3') + k('M12 15l3-3M12 26l3-3M28 15l3-3M28 26l3-3'),
-  trophy: b('M15 8h18v10c0 7-3.500 11-9 11s-9-4-9-11Z') + p('M15 12H8c0 6 2 10 8 10.500M33 12h7c0 6-2 10-8 10.500M24 29v7M16 41h16M19 36h10') + k('M28 11v12M31 11v8'),
-  wrench: b('M30 7a10 10 0 0 0-9 13.500L7.500 34a4.700 4.700 0 0 0 6.500 6.500L27.500 27A10 10 0 0 0 41 17.500l-6 3-5.500-1.500L28 13.500l5-5.300A10 10 0 0 0 30 7Z') + c(11, 37, 1.6, 's'),
-  help: c(24, 24, 17) + p('M18.500 19c0-3.500 2.500-5.500 5.700-5.500 3.200 0 5.500 2 5.500 5 0 4.500-5.700 4.500-5.700 9') + c(24, 33.5, 1.8, 's'),
-  camera: b('M6 14h9l3-5h12l3 5h9v25H6Z') + c(24, 26, 8) + c(24, 26, 4, 'k') + c(37, 19, 1.4, 's'),
-  calendar: b('M8 11h32v30H8Z') + p('M8 19h32M16 7v7M32 7v7') + c(24, 30, 5) + k('M13 24h4M31 24h4M13 36h4M31 36h4'),
-  infinity: p('M24 24c-4-6-7-9-11-9a9 9 0 0 0 0 18c4 0 7-3 11-9s7-9 11-9a9 9 0 0 1 0 18c-4 0-7-3-11-9Z'),
-  sound: b('M8 18h8l11-9v30l-11-9H8Z') + p('M33 17c3 4 3 10 0 14M37.500 12c5.500 7 5.500 17 0 24'),
-  mute: b('M8 18h8l11-9v30l-11-9H8Z') + p('M33 19l9 10M42 19l-9 10'),
-  eye: b('M5 24c5-8.500 11.500-12.500 19-12.500S38 15.500 43 24c-5 8.500-11.500 12.500-19 12.500S10 32.500 5 24Z') + c(24, 24, 6.5) + c(24, 24, 2.6, 's'),
-  sun: o(24, 24, 8) + p('M24 6v5M24 37v5M6 24h5M37 24h5M11.300 11.300l3.500 3.500M33.200 33.200l3.500 3.500M36.700 11.300l-3.500 3.500M14.800 33.200l-3.500 3.500') + k('M26 19v10M29 20.500v7'),
-  moon: b('M31 7.500A17.500 17.500 0 1 0 41 30 14.500 14.500 0 0 1 31 7.500Z') + k('M13 21c0 8 4 13 11 15M17 19c0 7 4 12 11 14'),
-  aperture: c(24, 24, 17) + p('M24 7l8 13M39 16 30.500 29M39.500 32H24M24 41l-8-13M9 32l8.500-13M8.500 16H24'),
-  focus: p('M8 16V8h8M32 8h8v8M40 32v8h-8M16 40H8v-8') + c(24, 24, 6) + c(24, 24, 1.5, 's'),
-  lens: p('M10 38V10M38 38V10') + p('M10 24h28') + p('M15 19l-5 5 5 5M33 19l5 5-5 5'),
-  download: p('M24 7v23M14 21l10 10 10-10M8 40h32'),
-  home: b('M8 22 24 8l16 14v19H8Z') + p('M20 41V29h8v12'),
-  flag: p('M12 43V6') + b('M12 8c8-4 14 4 25 0v17c-11 4-17-4-25 0Z') + k('M20 9v14M28 11v15'),
-  pin: o(24, 17, 9) + p('M24 26v17') + k('M20 14a5 5 0 0 1 4-2'),
-  warn: b('M24 7 43 40H5Z') + p('M24 19v10') + c(24, 34.5, 1.8, 's'),
-  leaf: b('M9 39C7 22 16 9 40 8c1 20-9 31-27 29') + p('M9 41C14 30 21 22 31 16') + k('M20 26l1-9M25 21l1-8M17 30l12 1M22 25l12 0'),
-  wifi: p('M7 20c10-9 24-9 34 0M13 27c6.500-6 15.500-6 22 0M19 34c3-2.500 7-2.500 10 0') + c(24, 40, 1.8, 's'),
-  chevUp: p('M10 30 24 16l14 14'), chevDown: p('M10 18l14 14 14-14'),
-  kbd: b('M5 13h38v23H5Z') + p('M15 30h18') + c(12, 20, 1.3, 's') + c(18, 20, 1.3, 's') + c(24, 20, 1.3, 's') + c(30, 20, 1.3, 's') + c(36, 20, 1.3, 's') + c(15, 25, 1.3, 's') + c(21, 25, 1.3, 's') + c(27, 25, 1.3, 's') + c(33, 25, 1.3, 's'),
-  pad: b('M14 14h20c6 0 9 7 9.500 16 .200 5-2 7.500-5 7.500-4 0-5-6.500-8.500-6.500H18c-3.500 0-4.500 6.500-8.500 6.500-3 0-5.200-2.500-5-7.500C5 21 8 14 14 14Z') + p('M15 19.500v7M11.500 23h7') + c(31, 20.5, 1.6, 's') + c(35, 25, 1.6, 's'),
-  hand: b('M17 27V11a3 3 0 0 1 6 0v9a3 3 0 0 1 6 0v2a2.800 2.800 0 0 1 5.500 0v2a2.700 2.700 0 0 1 5 0v7c0 7-4 11-11.500 11-6 0-9-3-11.500-7.500L10 27.500a3 3 0 0 1 5-3Z'),
-  mouse: b('M24 6c-7 0-11 5-11 12v12c0 7 4 12 11 12s11-5 11-12V18c0-7-4-12-11-12Z') + p('M13 20h22M24 6v14'),
-  // --- abilities ---
-  dash: p('M28 10l12 14-12 14') + p('M16 13l9 11-9 11') + k('M5 17h9M3 24h13M5 31h9'),
-  arrowrain: p('M12 5v22M24 9v27M36 5v22') + s('M8.500 25h7L12 33ZM20.500 34h7L24 43ZM32.500 25h7L36 33Z') + k('M9 8l3 3 3-3M21 12l3 3 3-3M33 8l3 3 3-3M4 39h11M33 39h11'),
-  hunt: b('M24 43c-4-3-7-9-7-15l3-5h8l3 5c0 6-3 12-7 15Z') + p('M20 23c-6-1-10-4-11-9M9 14c-3-1-4-4-4-7M10.500 17c-3 1-5.500 0-7-2M15 20.500c-1-4 0-7 2-10') + p('M28 23c6-1 10-4 11-9M39 14c3-1 4-4 4-7M37.500 17c3 1 5.500 0 7-2M33 20.500c1-4 0-7-2-10') + c(21, 30, 1.3, 's') + c(27, 30, 1.3, 's'),
-  punchbolt: p('M5 24h27') + s('M30 15.500 45 24 30 32.500 33 24Z') + p('M5 24l5-5M5 24l5 5M11 24l5-5M11 24l5 5') + k('M22 11c4 3 6 7 6 13s-2 10-6 13'),
-  holdline: b('M7 41V19l4-3 4 3v22ZM20 41V19l4-3 4 3v22ZM33 41V19l4-3 4 3v22Z') + p('M8 10h6v4H8ZM21 10h6v4h-6ZM34 10h6v4h-6Z') + p('M4 41h40') + k('M9 24l4 8M13 24l-4 8M22 24l4 8M26 24l-4 8M35 24l4 8M39 24l-4 8'),
-  strike: p('M6 42 26 22') + b('M26 22c-3-6 1-11 5-17 0 5 3 6 6 9 4 5 2 12-3 14-4 1.500-7-1-8-6Z') + k('M4 30l9-9M3 22l7-7M14 42l8-8') + s('M31 24c-1.500-3 .500-5 2-7 1.500 2 3 4 2 6.500-.800 1.800-3 2-4 .500Z'),
-  bonfire: b('M24 5c7 8 10 11.500 10 17.500A10 10 0 0 1 24 33a10 10 0 0 1-10-10.500C14 16.500 17 13 24 5Z') + s('M24 18c3 3.500 4 5.500 4 8a4 4 0 0 1-8 0c0-2.500 1-4.500 4-8Z') + p('M8 42l32-9M8 33l32 9') + k('M5 24c0 4 1 6 3 8M43 24c0 4-1 6-3 8'),
-  stitch: p('M39 9 21 27') + b('M21 27l-4.500 1.500L18 24 37 6.500a2.600 2.600 0 0 1 4 3.700Z') + p('M39 9c-12-4-26-2-29 6s8 8 8 13-9 4-11 9 6 7 12 4') + k('M25 38h5M33 38h5M41 38h3'),
-  patchwork: b('M24 40C11 31 7 24.500 7 18.200 7 12.600 11 9 15.600 9c3.600 0 6.600 1.900 8.400 5.200C25.800 10.900 28.800 9 32.400 9 37 9 41 12.600 41 18.200 41 24.500 37 31 24 40Z') + b('M17 19h14v12H17Z') + k('M15 22h4M15 27h4M29 22h4M29 27h4M21 17v4M26 17v4M21 29v4M26 29v4'),
-  steady: c(24, 24, 15) + c(24, 24, 7) + c(24, 24, 1.8, 's') + p('M24 4v9M24 35v9M4 24h9M35 24h9'),
-  bow: p('M14 5c18 6 18 32 0 38') + p('M14 5 9 24l5 19') + p('M9 24h30') + s('M36 19.500 45 24l-9 4.500 2-4.500Z') + p('M9 24l-4-3M9 24l-4 3'),
-  blade: b('M43 5 41 16 20 34l-6-6L32 7Z') + k('M37 11 18 30') + b('M9 25c5 2 12 9 14 14l-4 3C17 36 12 31 6 29Z') + b('M12 33l4 4-7 8-6-6Z'),
-  quill: b('M44 4C27 4 16 13 14 28l-1 8 7-2C34 31 43 20 44 4Z') + p('M44 4 7 42') + k('M27 14l3 6M21 20l4 6M36 9l1 5') + s('M8 36c3.500 4 4 6 1.500 8.500-2.500 1.500-6 0-6-3 0-2 2-3 4.500-5.500Z'),
-  goldseam: p('M3 36 13 25l4 6 9-13 4 6 8-10') + s('M34 9 46 4 41 17Z') + k('M4 24h9M9 16h13M22 40h13M18 34h9') + s('M25 33l1.500 3.500L30 38l-3.500 1.500L25 43l-1.500-3.500L20 38l3.500-1.500Z'),
-  shards: b('M24 3l5 13-9 3Z') + b('M44 14l-9 11-5-8Z') + b('M44 36l-14-2 4-9Z') + b('M25 46l-5-13 9-2Z') + b('M4 35l9-11 5 8Z') + b('M4 13l14 2-4 9Z') + c(24, 24.5, 3.6, 's') + k('M10 6C6 9 4 11 3 15M38 43c4-3 6-5 7-9'),
-  fullstop: s('M24 14c7 0 10 4.500 10 10s-4 10-10 10-10-4.500-10-10 3-10 10-10Z') + p('M24 3c13 0 21 9 21 21M24 45C11 45 3 36 3 24') + p('M40.500 20l4.500 4 2.500-5.500M7.500 28 3 24.500.8 29.500') + c(35, 38, 2, 's') + c(12.5, 10, 2, 's'),
-  chapter: b('M5 5h18v16H5Z') + b('M25 15h18v17H25Z') + b('M6 26h16v16H6Z') + p('M10 17l4-8 4 8M30 19v9M38 19l-7 4.500 7 4.500M14 30v8M10 32l8 4M18 32l-8 4') + k('M31 4v7M38 3v8M29 36v7M37 36v5'),
-} as const;
+/** what goes by a name of its own; towers, Wardens, charms, stars, distinctions and islands have a shelf each, where the same word may stand for something else */
+const UI = lay('icons', common.art, abilities.art, air.art);
 export type UiIcon = keyof typeof UI;
-
-const TOWERS: Record<TowerId, string> = {
-  watch: b('M17 42l2-22h10l2 22Z') + b('M14 14h20l-1.500 6h-17Z') + b('M24 3 12 14h24Z') + p('M22 27h4v7h-4ZM12 42h24') + k('M28 23l1 16M24 6v8M28 9v5'),
-  thimble: b('M10 27 23 9c5-1.500 13 4 14.500 9L26 37c-6 1-15-4-16-10Z') + p('M10 27c4-1 13 4 16 10') + o(38, 8, 4) + p('M8 42h32M15 42l3-6M30 42l-3-7') + c(21, 20, 1, 's') + c(26, 17, 1, 's') + c(24, 25, 1, 's') + c(29, 21, 1, 's') + c(18, 25.5, 1, 's') + c(28, 27, 1, 's'),
-  globe: o(24, 20, 14.5) + b('M13 32h22l3 10H10Z') + s('M24 8l-6 9h3l-4.500 8h15L27 17h3Z') + c(14.5, 17, 1.1, 's') + c(33, 13, 1.1, 's') + c(34, 22, 1.1, 's') + c(16.5, 11.5, 1.1, 's') + k('M28 8c4 1.600 7 5 7.500 9M14 37h20'),
-  lens: o(28, 17, 12.5) + p('M22 44h16M30 29.500V44') + p('M20 25 7 41') + s('M5 38l7 5.500-5 1.500-4-3Z') + k('M21 14c1.200-3 3.500-4.800 6.500-5M32 25l4-4M29 26.500l8-8') + p('M12 6l3 3M6 15h4'),
-  leyden: b('M14 18c0-2 2-3 2-5h16c0 2 2 3 2 5v22c0 1.500-1 2.500-2.500 2.500h-15c-1.500 0-2.500-1-2.500-2.500Z') + p('M24 13V8') + c(24, 6, 3, 's') + s('M27 21l-8 11h5l-2 8 8-11h-5Z') + k('M31 22v17M17 22v17') + p('M33 8l4-3M34 11h5M15 8l-4-3M14 11H9'),
-  lavender: b('M13 28h22l-3 14H16Z') + p('M10 28h28') + p('M18 28c0-6-2-10-5-13M24 28V13M30 28c0-6 2-10 5-13') + s('M24 3c2.200 2 2.200 4.500 0 6.500-2.200-2-2.200-4.500 0-6.500ZM24 9c2 1.800 2 4 0 6-2-2-2-4.200 0-6ZM11.500 6c2.700.800 4 3 3.200 5.700-2.600-.800-4-3-3.200-5.700ZM13.500 11.500c2.500.800 3.500 2.700 2.800 5.200-2.400-.800-3.500-2.700-2.800-5.200ZM36.500 6c-2.700.800-4 3-3.200 5.700 2.600-.800 4-3 3.200-5.700ZM34.500 11.500c-2.500.800-3.500 2.700-2.800 5.200 2.400-.800 3.500-2.700 2.800-5.200Z') + k('M27 32l-1.500 8M31 32l-2 8M17.500 33h6'),
-  toybox: b('M7 24h34v18H7Z') + p('M7 24 12 13M41 24l3-9') + b('M18 24V14c0-6 12-6 12 0v10Z') + p('M18 15h12M24 9.500V4M21 5h6') + c(21.5, 19, 1.1, 's') + c(26.5, 19, 1.1, 's') + p('M20 31h8v5h-8Z') + k('M11 28v11M37 28v11M34 28v11'),
-  musicbox: b('M8 25h28v16H8Z') + p('M8 25 12 12h4M36 25l3-13h-4M36 33h5v-5') + c(41, 26.5, 1.8, 's') + p('M21 19v-9l9-2.500V17') + c(18.5, 19.5, 2.8, 's') + c(27.5, 17.5, 2.8, 's') + p('M13 33h18') + k('M15 29v8M19 29v8M23 29v8M27 29v8'),
-  moneybox: b('M9 25c0-8 6-12.500 14-12.500 2.500 0 4.800.400 7 1.300L36 10v7c2 1.700 3.300 3.500 4 5.500h3v8h-3.800c-1 2-2.700 4-5.200 5.300V41h-6v-3.200c-3.300.500-6.500.400-9.500-.200V41h-6v-6.500C10 32 9 29 9 25Z') + p('M20 17.500h8') + c(34, 22, 1.5, 's') + p('M9 24c-3 0-4.500-1.500-4-4.500') + k('M13 27c.500 3.500 2 5.500 4.500 7M17 28c.500 2.500 1.500 4 3.500 5'),
-  pins: p('M10 41 29 9M38 41 19 9M24 42V13') + o(30.5, 6.5, 3.6) + o(17.5, 6.5, 3.6) + c(24, 10, 3.2, 's') + p('M8 28c5-2.500 11 2.500 16 0s11-2.500 16 0') + k('M8 31.500c5-2.500 11 2.500 16 0s11-2.500 16 0M4 42h40'),
-};
-const BRANCHES: Record<string, string> = {
-  'watch:a': b('M11 28h26l-3 11H14Z') + p('M9 28h30M24 39v5') + p('M10 23c6-8 13-12 24-14') + s('M31 4 43 6l-8 8Z') + p('M10 23l-1-6M10 23l6 1') + k('M15 31l18 5M33 31l-18 5'),
-  'watch:b': b('M7 31c0-8 7.500-13 17-13s17 5 17 13-7.500 11-17 11S7 39 7 31Z') + p('M24 18c-3 8-3 16 0 24M24 18c-8 4-11 11-10 20M24 18c8 4 11 11 10 20') + p('M24 18V7M17 19 12 8M31 19l5-11M11 23l-6-7M37 23l6-7') + c(24, 5.5, 2.3, 's') + c(11.3, 6.5, 2.3, 's') + c(36.7, 6.5, 2.3, 's') + c(4.5, 14.500, 2.3, 's') + c(43.5, 14.500, 2.3, 's'),
-  'thimble:a': o(24, 12, 6) + o(11, 27, 5) + o(37, 27, 5) + o(24, 34, 6.5) + c(24, 12, 1.4, 's') + c(11, 27, 1.3, 's') + c(37, 27, 1.3, 's') + c(24, 34, 1.5, 's') + k('M24 21v3M17 18l-2 3M31 18l2 3M6 41h9M33 41h9'),
-  'thimble:b': b('M5 36c3-10 12-14 22-14h13l3 14Z') + b('M5 36h38v4H5Z') + p('M18 22c0-7 3-10 9-10h9c3 0 3 5 0 5h-8c-2 0-3 2-3 5') + k('M12 32h28M15 29h25M9 44h30'),
-  'globe:a': p('M24 5v38M7.500 14.500l33 19M40.500 14.500l-33 19') + p('M19 8l5 5 5-5M19 40l5-5 5 5M7 21l6.800-1.900L12 12.300M41 27l-6.800 1.900L36 35.700M41 21l-6.800-1.900L36 12.300M7 27l6.800 1.900L12 35.700') + o(24, 24, 4),
-  'globe:b': b('M24 4 39 13v22L24 44 9 35V13Z') + p('M24 4v14l15-5M24 18 9 13M24 18l-7 12 7 14M24 18l8 11 7 6M17 30l-8 5M17 30l15-1') + k('M28 9l7 4M13 18v12M30 36l5-3'),
-  'lens:a': b('M24 8 40 35H8Z') + p('M2 27l14-6M30 18l14-5M32 22h13M34 27l11 5') + k('M16 21l14-3M16 21l16 1M16 21l18 6M12 35l3-5M18 35l4-7'),
-  'lens:b': o(24, 20, 12) + c(24, 20, 7.5, 'k') + p('M24 32v5M14 43h20M18 43l6-6 6 6') + p('M24 2v3M8 20H4M44 20h-4M12.500 8.500l-2-2M35.500 8.500l2-2') + s('M24 14.500l1.600 3.900 3.900 1.600-3.900 1.600L24 25.500l-1.600-3.900-3.900-1.600 3.900-1.600Z'),
-  'leyden:a': b('M16 22c0-1.500 1.500-2.500 1.500-4h13c0 1.500 1.500 2.500 1.500 4v18c0 1.500-1 2.500-2.500 2.500h-11c-1.500 0-2.500-1-2.500-2.500Z') + p('M24 18v-5') + c(24, 11, 2.6, 's') + p('M20 9 13 4l1 6-7-2M28 9l7-5-1 6 7-2M12 16l-6 4M36 16l6 4') + s('M25.500 24l-6 8h3.700l-1.700 7 7-9h-4Z') + k('M29.500 26v12'),
-  'leyden:b': p('M24 40V21') + o(24, 14, 7) + p('M13 24c-5-6-5-14 0-20M35 24c5-6 5-14 0-20M8 29C1 20 1 9 7 2M40 29c7-9 7-20 1-27') + p('M13 42h22M18 42l6-6 6 6') + s('M25.500 8.500l-5 6.500h3.300l-1.300 5 4.800-6.500h-3Z'),
-  'lavender:a': o(24, 26, 14.5) + p('M15 15c6 4 12 4 18 0') + p('M20 24l8 8M28 24l-8 8') + k('M13 30c1.500 3.500 4 5.500 7 6.500M36 20c1 3 1 6 0 9') + p('M24 11V7M17 6c-2 1-2 3 0 4M31 6c2 1 2 3 0 4'),
-  'lavender:b': b('M9 33c-5-5-1-11 5-9-1-8 9-12 14-6 6-3 13 2 11 8 5 1 5 7 0 7Z') + p('M18 23h6l-6 6h6M28 24h5l-5 5h5') + p('M8 40c4-2.500 7 2 11 0s7 2 11 0 6 1.500 10 0') + p('M34 5h5l-5 5h5'),
-  'toybox:a': b('M15 11h18v12H15Z') + p('M13 11V6h22v5M15 23c0 5 1 7 3 9M33 23c0 5-1 7-3 9') + b('M11 43V32c5-2 8 2 13 2s8-4 13-2v11Z') + c(20, 15.5, 1.4, 's') + c(28, 15.5, 1.4, 's') + p('M17.500 20.500h13M18 25.500h12M22 20.500v5M26 20.500v5') + k('M24 34v9M14 36v7M34 36v7'),
-  'toybox:b': b('M9 18c0-5 30-5 30 0v20c0 5-30 5-30 0Z') + p('M9 18c0 5 30 5 30 0') + p('M10 22l7 19 7-18 7 18 7-19') + p('M17 15 5 5M31 15 43 5') + c(4.5, 4.5, 2, 's') + c(43.5, 4.5, 2, 's'),
-  'musicbox:a': o(18, 9, 4) + b('M18 14c-3 4-4 8-4 13L9 42h18l-5-14c0-6-1-10-4-14Z') + o(32, 11, 4) + p('M32 16c3 3 4 8 3 13l2 13M30 30l-1 12M32 16l-11 6M34 21l6 5-9 4') + k('M15 32l-2 9M19 31v10M22 33l1 8'),
-  'musicbox:b': b('M22 8A16 16 0 1 0 38 30 13 13 0 0 1 22 8Z') + p('M33 22V8l9-2v13') + c(30.5, 22, 2.8, 's') + c(39.5, 19, 2.8, 's') + k('M10 24c0 7 4 12 10 13.500M14 23c0 5 3 9 8 11'),
-  'moneybox:a': b('M6 33h15v8H6ZM6 25h15v8H6ZM27 33h15v8H27ZM27 25h15v8H27ZM27 17h15v8H27ZM27 9h15v8H27Z') + p('M6 18 18 6M11 6h7v7') + k('M10 29h7M10 37h7M31 13h7M31 21h7M31 29h7M31 37h7'),
-  'moneybox:b': b('M8 10h9v16a7 7 0 0 0 14 0V10h9v16a16 16 0 0 1-32 0Z') + p('M8 18h9M31 18h9') + k('M12 29a13 13 0 0 0 9 9') + p('M20 5l2 5M28 5l-2 5M24 3v7'),
-  'pins:a': p('M4 40c8-14 14 4 20-10S38 24 44 8') + s('M10 34 6 25l8 5ZM19 34l5 7-8-3ZM27 26l-6-6h8ZM33 23l7 5h-8ZM39 17l-8-4 9-1Z') + k('M4 43c9-12 15 4 22-9s13-7 18-22'),
-  'pins:b': b('M14 4h20v30c0 4-4 4-4 8H18c0-4-4-4-4-8Z') + p('M14 11h20') + s('M20 24c-6-5-7-1-2 1-2 3 1 4 2 1 1 3 4 2 2-1 5-2 4-6-2-1ZM28 33c-6-5-7-1-2 1-2 3 1 4 2 1 1 3 4 2 2-1 5-2 4-6-2-1Z') + k('M31 14v13M17 32v4'),
-};
-const HEROES: Record<HeroId, string> = {
-  // cameo busts, facing right: what one knows them by is the hood, the shako, the flame and the pin cushion
-  linnea: b('M8 43c0-7 3-10 8-12C9 25 6 17 5 6c6 1 11-2 18-1 10 1 15 8 15 17-1 5-3 6-4 9 4 2 8 5 8 12Z') + b('M26 12c-7 1-9 8-7 14 1 5 5 7 10 7 4 0 6-4 6-10 0-7-3-12-9-11Z') + b('M26 11c6-1 10 3 10 10-2-1-3-3-4-5-2 3-6 4-9 3-1 2-2 4-3 5-2-6 0-12 6-13Z') + b('M18 33c3 1 4 3 3 6l-3 5-4-2c0-4 1-7 4-9Z') + c(30.5, 23.5, 1.7, 's') + k('M29 29.500c1 .600 2 .500 3-.200'),
-  tinn: b('M15 20v9c0 5 4 8 9 8s9-3 9-8l2-1-2-4v-4Z') + b('M14 20h13c-1 4-4 6-8 6 1 3 0 6-2 8-3-3-4-9-3-14Z') + b('M13 20V5c5-3 16-3 21 0v15Z') + b('M11 20c7-2 18-2 27 1l-1 3c-7-2-17-3-26-1Z') + b('M7 44c0-5 5-8 11-8l6 3 5-3c7 0 12 3 12 8Z') + c(25, 12, 3, 's') + c(29.5, 28, 1.7, 's') + k('M27 33c1.500 .600 3 .400 4-.300'),
-  flint: b('M24 3c1 4 4 5 7 5l5-5c0 5 1 8 4 10h5c-3 3-4 6-4 10l3 4c-4 0-6 2-8 4H14c-2-3-5-4-10-3 3-2 4-5 3-8l-5-3c4 1 7 0 8-3L7 7c5 2 8 2 10 0 3-1 5-2 7-4Z') + b('M16 20c3-4 12-6 18-2 3 5 2 13-2 17-4 3-10 3-13-1-3-3-5-9-3-14Z') + b('M13 24c0-7 7-12 14-11 5 0 8 3 9 9l-4-3-2 4-4-4-3 5-3-3-3 6Z') + b('M9 44c1-6 6-9 12-9h8c6 0 10 3 11 9Z') + c(30.5, 26.5, 1.7, 's') + k('M27 31.500c2 .800 3.500 .300 5-.700'),
-  naal: o(20, 6.5, 4.5) + b('M24 9c10 0 15 6 15 14l1 15-6 3c-7-3-14-3-20 0l-5-3 1-15c0-9 5-14 14-14Z') + b('M19 20h15c2 6 1 12-3 15-4 2-8 1-10-2-2-4-3-8-2-13Z') + b('M16 23c-1-7 4-11 9-11 7 0 10 4 10 11Z') + b('M10 45c1-6 6-8 12-9h7c6 1 9 3 10 9Z') + c(30, 26.5, 1.7, 's') + k('M28 31.500c1 .500 2 .300 3-.300M21 2l2-2'),
-  saga: b('M17 9C7 8 3 16 5 26c1.500 7 .500 11-3 15 7 .500 11-3.500 12-9.500 1-7-2-12 4-20Z') + b('M17 10 9 3 8.500 13ZM17 10 26 2.500l.500 9.500Z') + b('M20 18h16c3 6 2 13-3 17-4 2-8 1-10-2-3-5-4-9-3-15Z') + b('M14 28C10 15 17 7.500 26 7.500c9 0 14 6 14 15.500l-4-5.500-2 5-4.500-6-6 7-2.500-4-2.500 8.500.500 9-5-3Z') + b('M9 45c0-4 2-6.500 6-7l5-2.500h9l5 2.500c4 .500 6 3 6 7Z') + c(31, 25, 1.7, 's') + s('M23 26.500l2.500 1.200 1 2.800 2.500 1-1 1.500-3-1.200-1-2.800-2-1Z') + k('M29.500 31.500c1 .400 2 .300 3-.300M24 36v9'),
-  rune: b('M7 45c1-6 6-9 13-10h9c7 1 11 4 12 10Z') + b('M15 34.500c6 2 13 2 18.500 0l1 4c-6.500 2-14 2-20.500 0Z') + b('M19 21h16c2 5 1 11-3 14-4 2-8 1-10-2-2-4-4-7-3-12Z') + b('M13 34c-2-6-1-11 3-14h20l1.500 6-3.500-3-2 3.500-3.500-3.500-4 4.500-3.500-3-2 4.500 1 5.500Z') + b('M12 17 21 3.500C23 1 27 .500 32 3l-4.500 2L35 15.500Z') + b('M13 14.500c6-2.500 14-3 20-2l2.500 4c-8-1.500-17-.500-24.500 2Z') + b('M4 23c6-5 14-7.500 21-7.500S39 17 44 21c-6 2-12 .500-18 .500S11 21 4 23Z') + c(30.5, 27, 1.7, 's') + s('M33 30.500a1.200 1.200 0 1 1 .200 2.200l-1.200 1.500c0-1.500.200-2.700 1-3.700Z') + k('M27.500 32c1 .500 2 .300 2.800-.300M22 9l3 3M25 9l-3 3'),
-};
-export const ABILITY_ICON: Record<HeroId, { q: UiIcon; r: UiIcon }> = { linnea: { q: 'arrowrain', r: 'hunt' }, tinn: { q: 'punchbolt', r: 'holdline' }, flint: { q: 'strike', r: 'bonfire' }, naal: { q: 'stitch', r: 'patchwork' }, saga: { q: 'goldseam', r: 'shards' }, rune: { q: 'fullstop', r: 'chapter' } };
-/** what they fight with, in three kinds */
-export const ARMS: Record<HeroId, 'bow' | 'blade' | 'quill'> = { linnea: 'bow', tinn: 'bow', flint: 'bow', naal: 'bow', saga: 'blade', rune: 'quill' };
-
-/** colours: see the head of this file. What is not listed is white with ink marks. */
-const TINT: Record<string, string> = {
-  coin: 'y', heart: 'r', star: 'w', starSolid: 'y', lamp: 'w|y', oil: 'y|w', flame: 'y', shield: 'b', crown: 'y', hourglass: 'w|y', bell: 'y', hammer: 's', sell: 'n', up: 'y', ff: 'y', play: 'y', ping: 'r|w', mech: 's', lock: 'y', gear: 's', people: 'kbkr', person: 'kb', invite: 'kb',
-  save: 'y', book: 'w', drawer: 'n', cabinet: 'n', trophy: 'y', wrench: 's', camera: 's|r', sound: 'b', mute: 's', sun: 'y', moon: 'y', home: 'r', flag: 'r', pin: 'r', warn: 'y', leaf: 'g', pad: 's', sting: 'y', thief: 'i|w', arrowrain: '|b', hunt: 'b', punchbolt: '|y', holdline: 'r', strike: 'y|r', bonfire: 'r|y', stitch: 's', patchwork: 'rb', bow: '|y', steady: '|r',
-  blade: 'syn', quill: 'b|d', goldseam: '|y', shards: 'wbwbwb|y', fullstop: '|p', chapter: 'pip',
-  watch: 'wnr', thimble: 'sr', globe: 'bn|w', lens: 'b|n', leyden: 'b|y', lavender: 'n|p', toybox: 'by', musicbox: 'n', moneybox: 'k', pins: 'ry|w',
-  'watch:a': 'n|r', 'watch:b': 'r|y', 'thimble:a': 's', 'thimble:b': 's', 'globe:a': 'b', 'globe:b': 'b', 'lens:a': 'b', 'lens:b': 'y|w', 'leyden:a': 'b|y', 'leyden:b': 'y', 'lavender:a': 'p', 'lavender:b': 'p', 'toybox:a': 'ir', 'toybox:b': 'r|n', 'musicbox:a': 'kpk', 'musicbox:b': 'y', 'moneybox:a': 'w', 'moneybox:b': 'r', 'pins:a': '|g', 'pins:b': 'y',
-  linnea: 'gkrr', tinn: 'ksiyc|yk', flint: 'rnyc', naal: 'rpkpc', saga: 'brkbw|dy', rune: 'ipkiwpw|dp',
-};
-const tint = (inner: string, code: string): string => { const [a, z] = code.split('|'); let i = 0, j = 0; const any = inner.includes('class="f"'); return inner.replace(/class="([fs])"/g, (_, t: string) => (t === 'f' ? `class="f c${a[Math.min(i++, a.length - 1)] ?? 'w'}"` : z ? `class="s ${z[Math.min(j++, z.length - 1)]}"` : any ? 'class="s d"' : 'class="s"')); };
-/** every drawing passes through here; `code` as in TINT */
-const wrap = (inner: string, cls = '', code = 'w', vb = '0 0 48 48'): string => `<svg class="ico${inner.includes('class="f"') ? '' : ' ln'}${cls ? ' ' + cls : ''}" viewBox="${vb}" aria-hidden="true" focusable="false">${tint(inner, code)}</svg>`;
-export const icon = (n: UiIcon, cls = ''): string => wrap(UI[n], cls, TINT[n]);
+export const UI_ICONS = Object.keys(UI) as UiIcon[];
+export const hasUiIcon = (n: string): n is UiIcon => n in UI;
+export const icon = (n: UiIcon, cls = ''): string => find(n, cls, common, abilities, air) ?? icon('star', cls);
+export const towerIcon = (t: TowerId, branch: '' | 'a' | 'b' = '', cls = ''): string => (branch && find(`${t}:${branch}`, cls, towers)) || (find(t, cls, towers) ?? icon('hammer', cls));
+export const heroIcon = (x: HeroId, cls = ''): string => find(x, cls, heroes) ?? icon('person', cls);
 /** Every player has a shape besides the colour. It goes by the seat (`Hero.id`, the slot), not by the colour, exactly as the ring on the ground and the label over the head: the type makes sure the order stays the same. */
 const SHAPES: typeof PLAYER_SHAPES = ['circle', 'square', 'triangle', 'diamond'], SHAPE_ART: Record<(typeof PLAYER_SHAPES)[number], string> = { circle: '<circle cx="12" cy="12" r="8"/>', square: '<rect x="4.500" y="4.500" width="15" height="15" rx="2"/>', triangle: '<path d="M12 3.500 21 19.500H3Z"/>', diamond: '<path d="M12 2.500 21.500 12 12 21.500 2.500 12Z"/>' };
 export const playerSign = (slot: number): string => `<svg class="sign" viewBox="0 0 24 24" aria-hidden="true">${SHAPE_ART[SHAPES[((slot % 4) + 4) % 4]]}</svg>`;
-export const towerIcon = (t: TowerId, branch: '' | 'a' | 'b' = '', cls = ''): string => { const key = branch && BRANCHES[`${t}:${branch}`] ? `${t}:${branch}` : t; return wrap(BRANCHES[key] ?? TOWERS[t], cls, TINT[key]); };
-export const heroIcon = (x: HeroId, cls = ''): string => wrap(HEROES[x], cls, TINT[x]);
-export const UI_ICONS = Object.keys(UI) as UiIcon[];
-export const hasUiIcon = (n: string): n is UiIcon => n in UI;
-/** For icon sets that live in other files (charms, pests, perks) and share this hand. */
+/** For icon sets that live in other files (pests, islands, the night) and share this hand. */
 export const draw = { p, f, k, s, c, b, o, wrap };

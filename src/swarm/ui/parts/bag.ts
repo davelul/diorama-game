@@ -1,4 +1,4 @@
-/** What one carries: six weapons that fill up again, six passive things, and the curiosities. Rebuilt when something in it changes, otherwise only the fill moves. */
+/** What one carries: six weapons that fill up again, six talismans, and the relics. Rebuilt when something in it changes, otherwise only the fill moves. */
 import { View, h, replay, setClass, t } from '@/ui/dom';
 import type { OwnedWeapon, SwarmHero } from '../../types';
 import { rulesOf } from '../../content/nights';

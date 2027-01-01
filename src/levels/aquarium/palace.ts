@@ -10,7 +10,7 @@ import type { Engine } from '@/render/engine';
 import type { LevelDef } from '@/levels/types';
 import { Hearth } from '@/view/hearth';
 import { LAMP, PLACES, height } from './land';
-import { AQUA, CORAL, INDIGO, LILAC, PEARL, ROSE, TAU, arch, girth, glyph, lin, mixV, pearl, ramp, scallop, screw, twigs } from './shapes';
+import { AQUA, CORAL, LILAC, TAU, arch, girth, glyph, lin, mixV, pearl, ramp, scallop, screw, twigs } from './shapes';
 
 const C = PLACES.castle, Y = height(0, -20.6) - 0.25;
 /** a window of pearl: a low round dome of light in a ring of gold, with a lid of shell over it */
@@ -67,7 +67,6 @@ export function buildPalace(engine: Engine, def: LevelDef): Palace {
     b.at([0, 0.16, 2.8], 0, () => { b.add(cyl(2.35, 2.28, 0.14, 40), 'marble', { color: '#efeaf8', jitter: 0 }); b.add(ring(2.1, 0.035, 48, 5), 'gold', { at: [0, 0.14, 0] }); for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU; b.add(glyph(i, 0.34, 0.022).rot(-Math.PI / 2, 0, 0), 'glow', { at: [Math.sin(a) * 1.8, 0.145, Math.cos(a) * 1.8], rot: a, color: '#6fd8ff', jitter: 0 }); } });
     vent = b.point([0, 9.0, -0.4]); b.light([0, 5.6, 1.6], { color: '#ffc46a', intensity: 20, radius: 9, night: 1, priority: 2 });
   });
-  void INDIGO; void PEARL; void ROSE; void LAMP;
   const built = b.build(); built.group.name = 'palace'; built.install(engine); const group = new THREE.Group(); group.name = 'palace'; group.add(built.group);
   const hearth = Hearth.for(engine, def, height(0, LAMP.z - 1.4) + 0.05); group.add(hearth.group);
   return { group, built, hearth, vent, update(dt, t, night) { built.update(dt, t, night); hearth.update(dt); }, dispose() { built.dispose(); hearth.dispose(); } };

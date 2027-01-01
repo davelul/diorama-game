@@ -6,6 +6,7 @@
 import type { V3 } from '@/kit';
 import { CRYSTAL_HUES, type CrystalHue } from '@/kit/island/crystal';
 import type { IslandKit, IslandOpts } from '@/kit/island';
+import { ROCK_LOOKS } from '@/kit/island/rock';
 import type { Fall } from '@/kit/island/spill';
 import { noise2, smooth } from '@/core/math';
 import { WATER_Y, ground } from './land';
@@ -16,7 +17,7 @@ export const QUAY = { x: -24.5, y: 14, z: -34, r: 3.4 };
 /** rose quartz. If the kit has no rose, the dusk of the same family */
 export const QUARTZ = ('rose' in CRYSTAL_HUES ? 'rose' : 'dusk') as CrystalHue;
 export const ISLE: IslandOpts = {
-  look: 'sand', crystal: QUARTZ, turf: TURF, bloom: BLOOM, depth: 36, tones: ['#d6fff0', '#62e0cf', '#22adc2'],
+  look: { ...ROCK_LOOKS.sand, moss: '#b98a45', moss2: '#e3b768' }, crystal: QUARTZ, turf: TURF, bloom: BLOOM, depth: 36, tones: ['#d6fff0', '#62e0cf', '#22adc2'],
   grown: (x, z) => smooth(7.5, 5.5, ground(x, z)) * smooth(0.40, 0.60, noise2(x * 0.16 + 4, z * 0.16 + 9) + (z > 10 && x < 0 ? 0.25 : 0)),
   peaks: [{ x: -11, z: -4, h: 36, r: 20 }, { x: 13, z: 3, h: 24, r: 14 }, { x: 21, z: -13, h: 16, r: 10 }, { x: -20, z: 12, h: 17, r: 9 }],
   bays: [{ x: -12.2, z: 31.6, r: 7.0 }, { x: -35.2, z: -31.2, r: 11.2 }, { x: -24.0, z: -31.8, r: 6.8 }, { x: -13.5, z: -31.4, r: 6.6 }, { x: -35.4, z: -18.6, r: 6.2 }],

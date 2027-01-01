@@ -1,6 +1,6 @@
-/** One name per sound: `n:mbox:64` a note · `p:kick:0` percussion · `s:bow_long:2` effect · `b:sea` bed · `a:gull:1` one-shot · `i:hall` room. */
+/** One name per sound: `n:crystal:64` a note · `p:kick:0` percussion · `s:bow_long:2` effect · `b:sea` bed · `a:gull:1` one-shot · `i:hall` room. */
 import type { Sound } from './core';
-import { INST, renderNote, type InstId } from './instruments';
+import { INST, nameOf, renderNote, type InstId } from './instruments';
 import { renderPerc, type PercId } from './perc';
 import { renderSfx } from './sfx';
 import { renderBed, renderShot } from './ambience';
@@ -20,4 +20,4 @@ export function renderKey(key: string, sr: number): Sound {
 }
 /** The baked pitch closest to `m`. */
 export const zoneOf = (inst: InstId, m: number): number => { const I = INST[inst]; return Math.min(I.hi, Math.max(I.lo, I.lo + Math.round((m - I.lo) / I.step) * I.step)); };
-export const noteKey = (inst: InstId, m: number): string => `n:${inst}:${zoneOf(inst, m)}`;
+export const noteKey = (inst: InstId, m: number): string => `n:${nameOf(inst)}:${zoneOf(inst, m)}`;

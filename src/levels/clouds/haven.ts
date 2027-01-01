@@ -4,7 +4,7 @@ import { lerp, smooth } from '@/core/math';
 import { ISLETS, PLACES, ground } from './land';
 import { sheepOne } from './life';
 import { drake } from './drake';
-import { FROST, GLYPHS, GOLD, IVORY, PI, TWELVE, banner, gem, lancet, menhir, rune, starPoly } from './craft';
+import { FROST, GLYPHS, GOLD, PI, TWELVE, banner, gem, lancet, menhir, rune, starPoly } from './craft';
 
 const islet = (k: string, n = 0) => ISLETS.filter((i) => i.kind === k)[n];
 /** how far the second stone has filled up again, 0..1; 1 = the thunderbird will listen */
@@ -59,7 +59,7 @@ export function haven(b: Batch, gauge: Gauge): void {
   // ---- lines of small flags: shrine on the point to the observatory, and over the fold
   flags(b, [1.35, ground(1.3, -19.9) + 3.1, -19.9], [7.3, ground(6.9, -18.8) + 2.75, -18.7], 0.8); flags(b, [7.3, ground(6.9, -18.8) + 2.75, -18.7], [11.95, 6.9, -20.55], 0.5);
   // ---- two who sleep
-  drake(b, [-7.3, ground(-7.3, -14.4) - 0.02, -14.4], -1.92, 1.2, { tail: 0.6, seed: 1 }); drake(b, [-19.5, ground(-19.5, 15.6) - 0.02, 15.6], -1.48, 0.72, { tail: 0.5, seed: 2.6 }); void IVORY; void rope; void smooth;
+  drake(b, [-7.3, ground(-7.3, -14.4) - 0.02, -14.4], -1.92, 1.2, { tail: 0.6, seed: 1 }); drake(b, [-19.5, ground(-19.5, 15.6) - 0.02, 15.6], -1.48, 0.72, { tail: 0.5, seed: 2.6 });
 }
 /** small square flags on a line, each in the colour of an island */
 export function flags(b: Batch, a: V3, c: V3, sag: number, every = 0.46, size = 0.30): void { const L = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]), n = Math.max(2, Math.round(L / every)), P = (t: number): V3 => [lerp(a[0], c[0], t), lerp(a[1], c[1], t) - sag * 4 * t * (1 - t), lerp(a[2], c[2], t)]; b.add(tube(Array.from({ length: 13 }, (_, i) => P(i / 12)), 0.016, { around: 3, smooth: false, caps: false }), 'rope'); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, p = P(t), q = P(t + 0.01), d = Math.atan2(-(q[2] - p[2]), q[0] - p[0]), s = size * b.rng.range(0.92, 1.08); b.at(p, d, () => b.add(sheet(2, 3, (u, v): V3 => [(u - 0.5) * s, -0.01 - v * s * 1.2, 0], { thick: 0.008, sway: (_u, v) => [0, 0, 0.10 * v, v] }), 'silk', { color: TWELVE[i % 12], jitter: 0 })); } }

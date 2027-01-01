@@ -14,8 +14,8 @@ export interface NightPauseOptions {
 /** The report after a night. `profile` is already saved; `before` is what it was, for the things that grow. */
 export interface NightReportOptions {
   state: SwarmState; stage: StageDef; slot: number; setup: SwarmSetup; online: boolean; isHost: boolean; report: NightReport; before: SwarmProfile; profile: SwarmProfile;
-  onAgain(): void; /** after a won night: this one now, same figures, same vows; a host takes everybody to the room with it chosen */ onNext(stage: StageId, night: number): void; /** to the desk of Night Swarm (figure, arena, sewing box) */ onDesk(): void; /** to the front page */ onHome(): void; onLobby?(): void;
+  onAgain(): void; /** after a won night: this one now, same Wardens, same vows; a host takes everybody to the room with it chosen */ onNext(stage: StageId, night: number): void; /** to the Camp of the Night Horde (Warden, island, Knapsack) */ onDesk(): void; /** to the front page */ onHome(): void; onLobby?(): void;
 }
 export interface NightPages { pause(ui: UI, o: NightPauseOptions): { close(): void }; report(ui: UI, o: NightReportOptions): { close(): void } }
-/** What the desk starts. The seed of a daily is that of its date. */
+/** What the Camp starts. The seed of a daily is that of its date. */
 export interface NightRequest { setup: SwarmSetup; online: boolean; date?: string }

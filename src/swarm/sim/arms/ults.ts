@@ -2,13 +2,14 @@
 import type { HeroId } from '../../types';
 import type { FoeX, HeroX, SwarmWorld } from '../api';
 import { TAU, beetle, blast, blow, boom, thick } from './common';
+import { perHero } from '@/content/standins';
 
 export interface Ult { start(w: SwarmWorld, me: HeroX): void; tick?(w: SwarmWorld, me: HeroX, dt: number): void }
 const force = (w: SwarmWorld, me: HeroX, beetles: number): number => beetle(w) * beetles * (0.5 + 0.5 * me.h.stats.might);
 const S = (me: HeroX, knock = 0): { crit: number; critMul: number; knock: number } => ({ crit: me.h.stats.crit, critMul: me.h.stats.critMul, knock });
 /** how far Saga's shards whirl */ export const SHARDS = 4;
 
-export const ULTS: Record<HeroId, Ult> = {
+export const ULTS: Record<HeroId, Ult> = perHero({
   // three rows of carved stags straight through the picture, toward where it is fullest
   linnea: { start(w, me) {
     const h = me.h, p = thick(w, h.x, h.z, 14, 4, 1)[0], dir = p ? Math.atan2(p.x - h.x, p.z - h.z) : h.dir, s = Math.sin(dir), c = Math.cos(dir), q = blow(me, 'ult', S(me, 3)); h.ultT = 2.6;
@@ -46,4 +47,4 @@ export const ULTS: Record<HeroId, Ult> = {
       if ((cd -= dt) > 0) return; const f: FoeX | null = w.nearest(g.x, g.z, 3); if (!f) { cd = 0.15; return; } cd = 0.55; g.dir = Math.atan2(f.f.x - g.x, f.f.z - g.z); g.shotT = w.state.time; const q = blow(me, 'ult', S(me, 2.2), h); for (const m of w.arc(g.x, g.z, g.dir, 3.2, 2.4)) w.hurt(m, force(w, me, 1.8), q);
     }); }
   } },
-};
+});

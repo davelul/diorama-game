@@ -3,7 +3,7 @@ import type { Batch, V3 } from '@/kit';
 import { GLYPHS } from '@/view/hearth';
 import { BRIDGE, NOTE, RAMP_IN, RAMP_OUT, SLIM, STACK, STACK_LOW, WEDGE, local, stripBox, type Slab, type Strip } from './land';
 import type { Shine } from './shine';
-import { C, M, ball, banner, beamed, box, emblem, extrude, facet, frame, gem, hoop, grow, gothic, merlons, quads, rose, sign, spire, tube, windowed } from './stuff';
+import { C, M, ball, banner, beamed, box, climb, emblem, extrude, facet, frame, gem, hoop, grow, gothic, ivy, merlons, quads, rose, sign, signRim, spire, tube, windowed } from './stuff';
 
 /** a body with a foot, a cornice and a gold line; its top is laid by floor.ts */
 function block(b: Batch, s: Slab, y0: number, color: string, o: { foot?: boolean; gold?: boolean; wall?: string } = {}): void {
@@ -29,6 +29,7 @@ export function bastion(b: Batch, s: Shine): void {
     b.at([0, 0.02, z], 0, () => { const g = gothic(1.3, 1.36); b.add(hoop(grow(g, 0.2), g, 0.4, 0.03), M.stone, { color: C.white }); b.add(hoop(grow(g, 0.06), g, 0.08, 0.01), M.gold, { at: [0, 0, 0.2], color: C.gold }); b.add(extrude(g, 0.08, { bevel: 0 }), M.bronze, { color: C.bronze_d }); for (const e of [-1, 1]) b.add(box(0.05, 1.1, 0.05), M.gold, { at: [e * 0.06, 0.6, 0.06], color: C.gold }); for (const y of [0.35, 0.85]) b.add(box(1.2, 0.08, 0.05), M.gold, { at: [0, y, 0.06], color: C.gold }); b.add(box(1.9, 0.14, 0.7, { bevel: 0.04 }), M.stone, { at: [0, 0.05, 0.35], color: C.white }); });
     for (const v of [-4.2, -1.6, 1.0, 3.6]) windowed(b, s, [L.hx + 0.01, 0.34, v], Math.PI / 2, 0.8, 0.98, { deep: 0.08 });
     for (const e of [-1, 1]) lampPost(b, s, [e * 4.1, L.h, 6.72], 0.62);
+    ivy(b, climb(-4.75, 0.5, 1.5, z + 0.24, 1, 7), () => [0, 0, 1], 1.1, 1); ivy(b, climb(4.7, -0.3, 1.3, z + 0.24, 3, 6), () => [0, 0, 1], 1.0, 3);
   });
   b.within(frame(T.x, 0, T.z, T.rot), () => {
     block(b, T, L.h - 0.02, C.white, { foot: false, wall: M.wall }); const z = T.hz + 0.01, y = L.h;
@@ -60,8 +61,8 @@ export function mould(b: Batch, s: Shine): void {
     rose(b, s, [0, 1.08, z + 0.05], 0, 0.62, { color: '#ffb84e' }); for (const e of [-1, 1]) windowed(b, s, [e * 1.25, 0.36, z], 0, 0.5, 0.9, { deep: 0.08, bars: false, kind: 'coal', color: '#ff9a3c' });
     const cope = (x0: number, z0: number, x1: number, z1: number): void => { b.add(box(Math.max(0.34, Math.abs(x1 - x0)), 0.12, Math.max(0.34, Math.abs(z1 - z0)), { bevel: 0.03 }), M.stone, { at: [(x0 + x1) / 2, y + 0.04, (z0 + z1) / 2], color: C.white, jitter: 0 }); }, X = q.hx - 0.1, Z = q.hz - 0.1; cope(-X, Z, X, Z); cope(-X, -Z, X, -Z); cope(-X, -Z, -X, -0.25); cope(X, -Z, X, -1.35); cope(-X, 3.4, -X, Z); cope(X, 2.2, X, Z);
     // the hollow of a star, still full; and the small one, long cold
-    b.at([0, y, -2.55], [-Math.PI / 2, 0, 0], () => { const R = 1.62; b.add(extrude(sign(R + 0.34), 0.2, { bevel: 0.04, holes: [sign(R)] }), M.stone, { at: [0, 0, 0.06], color: C.white, jitter: 0 }); b.add(extrude(sign(R + 0.1), 0.1, { bevel: 0.02, holes: [sign(R - 0.06)] }), M.gold, { at: [0, 0, 0.15], color: C.gold }); s.add(extrude(sign(R), 0.02, { bevel: 0 }), b.matrix.multiply(frame(0, 0, 0.05)), C.star, 'molten', { at: (x, v) => [x * 1.4 + v * 0.6, 0.5 + 0.25 * (Math.hypot(x, v) / R)], k: 1.06 }); });
-    b.at([-0.1, y, 3.4], [-Math.PI / 2, 0, 0.3], () => { const R = 0.72; b.add(extrude(sign(R + 0.2), 0.14, { bevel: 0.03, holes: [sign(R)] }), M.stone, { at: [0, 0, 0.04], color: C.white, jitter: 0 }); b.add(extrude(sign(R), 0.02, { bevel: 0 }), M.plain, { at: [0, 0, 0.02], color: C.navy }); });
+    b.at([0, y, -2.55], [-Math.PI / 2, 0, 0], () => { const R = 1.5; b.add(signRim(R + 0.12, R + 0.55, 0, 0.16), M.stone, { color: C.white, jitter: 0 }); b.add(signRim(R - 0.04, R + 0.26, 0, 0.2), M.gold, { color: C.gold, jitter: 0 }); s.add(extrude(sign(R), 0.02, { bevel: 0 }), b.matrix.multiply(frame(0, 0, 0.05)), C.star, 'molten', { at: (x, v) => [x * 1.4 + v * 0.6, 0.5 + 0.25 * (Math.hypot(x, v) / R)], k: 1.06 }); });
+    b.at([-0.1, y, 3.4], [-Math.PI / 2, 0, 0.3], () => { const R = 0.72; b.add(signRim(R, R + 0.3, 0, 0.12), M.stone, { color: C.white, jitter: 0 }); b.add(extrude(sign(R), 0.02, { bevel: 0 }), M.plain, { at: [0, 0, 0.02], color: C.navy }); });
   });
   ramp(b, RAMP_OUT, 0.2);
 }
@@ -71,7 +72,7 @@ export function quench(b: Batch, s: Shine): { steam: [V3, V3] } {
     block(b, q, 0, C.pale); const y = q.h, z = q.hz + 0.02; for (const x of [-2.6, -1.3, 0, 1.3, 2.6]) { b.at([x, 0.3, z], () => { const g = gothic(0.72, 0.82); b.add(hoop(grow(g, 0.12), g, 0.14, 0.02), M.stone, { color: C.white }); b.add(extrude(g, 0.04, { bevel: 0 }), M.plain, { color: '#4d5aa6' }); }); } for (const x of [-3.28, -1.95, -0.65, 0.65, 1.95, 3.28]) b.add(box(0.26, 1.15, 0.2, { bevel: 0.04 }), M.stone, { at: [x, 0.58, z + 0.06], color: C.white });
     // the basin: cold water, and something in it that was white a moment ago
     const [x0, x1, z0, z1] = [1.42, 3.22, -2.0, 2.0], mx = (x0 + x1) / 2, w = x1 - x0, d = z1 - z0; for (const e of [-1, 1]) { b.add(box(w + 0.36, 0.3, 0.28, { bevel: 0.05 }), M.stone, { at: [mx, y + 0.1, e * (d / 2)], color: C.white, jitter: 0 }); b.add(box(0.28, 0.3, d, { bevel: 0.05 }), M.stone, { at: [mx + e * (w / 2), y + 0.1, 0], color: C.white, jitter: 0 }); b.add(box(0.1, 0.05, d, { bevel: 0 }), M.gold, { at: [mx + e * (w / 2), y + 0.27, 0], color: C.gold }); b.add(box(w, 0.05, 0.1, { bevel: 0 }), M.gold, { at: [mx, y + 0.27, e * (d / 2)], color: C.gold }); }
-    s.add(box(w, 0.02, d, { bevel: 0 }), b.matrix.multiply(frame(mx, y + 0.13, 0)), '#58b8ff', 'pool', { at: (x, _y, v) => [0, Math.max(Math.abs(x) / (w / 2), Math.abs(v) / (d / 2))] }); b.at([mx, y + 0.12, -0.5], [0.35, 0.4, 0.3], () => s.add(extrude(sign(0.72), 0.16, { bevel: 0.05 }), b.matrix, '#ffb04e', 'glass', { k: 1.1, ph: 0.2 })); st = [b.point([mx - 0.3, y + 0.25, -1.3]), b.point([mx + 0.3, y + 0.25, 1.2])];
+    const water = quads([[[0, 0, 0], [-w / 2, 0, d / 2], [w / 2, 0, d / 2], [0, 0, 0]], [[0, 0, 0], [w / 2, 0, d / 2], [w / 2, 0, -d / 2], [0, 0, 0]], [[0, 0, 0], [w / 2, 0, -d / 2], [-w / 2, 0, -d / 2], [0, 0, 0]], [[0, 0, 0], [-w / 2, 0, -d / 2], [-w / 2, 0, d / 2], [0, 0, 0]]]); s.add(water, b.matrix.multiply(frame(mx, y + 0.14, 0)), '#58b8ff', 'pool', { k: 2, at: (x, _y, v) => [0, Math.max(Math.abs(x) / (w / 2), Math.abs(v) / (d / 2))] }); b.at([mx, y + 0.2, -0.4], [0.28, 0.4, 0.12], () => s.add(extrude(sign(0.86), 0.2, { bevel: 0.05 }), b.matrix, '#ffb04e', 'glass', { k: 1.1, ph: 0.2 })); st = [b.point([mx - 0.3, y + 0.25, -1.3]), b.point([mx + 0.3, y + 0.25, 1.2])];
   }); return { steam: st };
 }
 void local;

@@ -48,7 +48,7 @@ const lab: LabFactory = async (engine, P) => {
       if (p.has('fly') && mine) { // the rest of the story
         const a = yaw + turn, sx = Math.sin(a), cz = Math.cos(a), y0 = height(x, z), hand = 0.98 * S; let d = -1, age = 0; if (AIMS.has(k.pose) && !k.pose.endsWith('spark')) { age = k.t % period; const reach = ((period - 0.15) * OUT * HOME) / (OUT + HOME), up = reach / OUT; d = age < up ? 0.9 + age * OUT : age < period - 0.15 ? 0.7 + (period - 0.15 - age) * HOME : -1; } else if (k.pose === 'a' && k.t > RELEASE.a) { age = k.t - RELEASE.a; d = 0.9 + age * OUT; }
         if (d > 0 && d < 6) sledge(x + sx * d, y0 + hand, z + cz * d, S, age * 26, a, 0, 2.2);
-        if (k.pose === 'r' && k.t > LANDS.r - 0.2) { const q = Math.min(1, (k.t - LANDS.r + 0.2) / 0.2), s = 4.6 * S, h = (1 - q * q) * 9; sledge(x + sx * 3.0, y0 + 0.44 * s * 0.5 + h, z + cz * 3.0, s, -Math.PI / 2 - 0.5, a + 0.5, Math.PI / 2, 2.4, 0.45); }
+        if (k.pose === 'r' && k.t > LANDS.r - 0.2) { const q = Math.min(1, (k.t - LANDS.r + 0.2) / 0.2), s = 4.6 * S, h = (1 - q * q) * 9; sledge(x + sx * 3.0, y0 + 0.44 * s * 0.5 + h, z + cz * 3.0, s, -Math.PI / 2 - 0.45, 0.45, Math.PI / 2, 2.4, 0.22); }
       }
     });
     if (engine.dof) engine.dof.aperture = Number(p.get('blur') ?? (isle ? 0.12 : 0));

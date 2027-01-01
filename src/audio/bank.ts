@@ -1,7 +1,7 @@
 /** All baked sounds. Asks a worker for what is missing, most urgent first, and forgets what no scene needs. */
 import type { Sound } from './dsp/core';
 import type { InstId } from './dsp/instruments';
-import { INST } from './dsp/instruments';
+import { INST, nameOf } from './dsp/instruments';
 import { renderKey, zoneOf } from './dsp/render';
 import { planFor, type Plan } from './plan';
 import { scoreById } from './scores';
@@ -28,8 +28,8 @@ export class Bank {
   has(key: string): boolean { return this.have.has(key); }
   get(key: string): Baked | null { const e = this.have.get(key); if (!e) return null; e.used = ++this.clock; if (!e.baked) this.adopt(e); return e.baked; }
   /** Nearest baked pitch of an instrument, preferring the exact zone. */
-  note(inst: InstId, midi: number): { b: Baked; rate: number } | null {
-    const z = zoneOf(inst, midi), st = INST[inst].step; for (const d of [0, st, -st, 2 * st, -2 * st]) { const b = this.get(`n:${inst}:${z + d}`); if (b) { if (d) this.want([`n:${inst}:${z}`], 4); return { b, rate: 2 ** ((midi - z - d) / 12) }; } }
+  note(as: InstId, midi: number): { b: Baked; rate: number } | null {
+    const inst = nameOf(as), z = zoneOf(inst, midi), st = INST[inst].step; for (const d of [0, st, -st, 2 * st, -2 * st]) { const b = this.get(`n:${inst}:${z + d}`); if (b) { if (d) this.want([`n:${inst}:${z}`], 4); return { b, rate: 2 ** ((midi - z - d) / 12) }; } }
     this.want([`n:${inst}:${z}`], 3); return null;
   }
   ready(keys: string[], timeoutMs = 8000): Promise<void> {

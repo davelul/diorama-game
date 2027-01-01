@@ -62,9 +62,9 @@ void main(){
   // two tones, no more: tops in the light, everything else one blue that deepens slowly between the heads
   float curl = (mix(texture2D(tBillow, ub, 1.0).b, texture2D(tBillow, ua, 1.0).b, k) - mix(b.b, a.b, k)) * (1.0 - steep) * smoothstep(260.0, 120.0, dist);   // from the side the edge of the light curls with the small heads
   float d = dot(n, L) * cov + 2.2 * curl - 0.5 * own + 0.34 * (h - 0.5) - 0.55 * (1.0 - sun) - 0.06 * steep, e = max(fwidth(d) * 0.8, 0.02), cut = mix(0.50, 0.40, steep), lit = smoothstep(cut - e, cut + e, d), soft = smoothstep(-0.2, 1.0, d), night = uPkAir.x;
-  vec3 low = mix(mix(uPkMid, uPkTop, 0.34), uPkShade, 0.30 + 0.55 * smoothstep(0.05, 0.65, h) * cov) * mix(0.90, 1.0, sun), hi = uPkLit * mix(vec3(0.74, 0.86, 1.02), vec3(1.0), smoothstep(0.46, 1.02, d));
+  vec3 low = mix(mix(uPkMid, uPkTop, 0.34), uPkShade, 0.30 + 0.55 * smoothstep(0.05, 0.65, h) * cov) * mix(0.90, 1.0, sun), rim = mix(uPkShade, uPkLit, 0.48), hi = mix(rim, uPkLit, smoothstep(0.46, 1.02, d));   // the rims take the shade of the hour: fixed blue would be foreign under a pink sky
   // under the board it holds back: half the contrast, a shade darker and bluer
-  hi = mix(hi, mix(low, uPkLit * vec3(0.78, 0.89, 1.0), 0.40) * 0.94, steep);
+  hi = mix(hi, mix(low, mix(rim, uPkLit, 0.25), 0.40) * 0.94, steep);
   gl_FragColor = vec4(max(finish(mix(low * mix(0.97, 1.03, soft), hi, lit), vW, 1.0), vec3(0.0)), 1.0);
 }`;
 const PUFF_VERT = /* glsl */`precision highp float; uniform float uTime; uniform sampler2D tNoise; uniform vec3 uCamPos;${PAINTED_SKY_PARS}
@@ -90,7 +90,7 @@ void main(){
   vec3 q = t.rgb / max(t.a, 0.2); vec2 e = q.xy * 2.0 - 1.0; vec3 n = normalize(vX * e.x + vY * e.y + vZ * sqrt(max(0.05, 1.0 - dot(e, e))));
   vec3 L = pkSide(-vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])), c;
   // the light stands a little higher and nearer to the painter than on the sea: white heads, one blue belly each
-  L = normalize(L + (vec3(0.0, 0.42, 0.0) + vZ * 0.20) * mix(1.0, 0.15, smoothstep(0.3, 0.8, vZ.y))); c = finish(pkCloud(n, L, clamp(q.z * 2.1 - 0.35, -0.4, 1.3), mix(0.55, 1.0, underSun(vW))), vW, 0.62); gl_FragColor = vec4(max(c, vec3(0.0)) * a, a);
+  L = normalize(L * vec3(0.62, 1.0, 0.62) + (vec3(0.0, 0.70, 0.0) + vZ * 0.16) * mix(1.0, 0.15, smoothstep(0.3, 0.8, vZ.y))); c = finish(pkCloud(n, L, clamp(q.z * 2.1 - 0.35, -0.4, 1.3), mix(0.55, 1.0, underSun(vW))), vW, 0.62); gl_FragColor = vec4(max(c, vec3(0.0)) * a, a);
 }`;
 const SKY_FRAG = /* glsl */`${HEAD}varying vec3 vW;
 void main(){

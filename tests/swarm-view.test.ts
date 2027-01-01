@@ -10,6 +10,10 @@ import { SwarmCamera } from '@/swarm/view/camera';
 import { makeCrowd } from '@/swarm/view/crowd';
 import { makeBosses } from '@/swarm/view/crowd/bosses';
 import { SMALL } from '@/swarm/view/crowd/library';
+import { makeFigures } from '@/swarm/view/figures';
+import { FX } from '@/swarm/view/fx';
+import { placeShapes, smallShapes, thingShapes } from '@/swarm/view/fx/shapes';
+import { makeHelpers } from '@/swarm/view/helpers';
 import type { SwarmCtx } from '@/swarm/view/types';
 
 const TICK = 1 / 30, BIG = ['spider', 'centipede', 'mouse', 'hawkmoth'] as const;
@@ -39,4 +43,27 @@ describe('what draws the crowd', () => {
     for (const a of [16 / 9, 9 / 16]) for (const [x, z] of [[0, 0], [R, 0], [0, R], [0, -R]]) for (let d = 0; d < 8; d++) expect(q.flee(x, z, (d * Math.PI) / 4, a), `${a} ${x} ${z} ${d}`).toBeLessThan(0.9);
   }, 40000);
   it('survives a torn line: pests that vanish, change kind or die unseen', () => { const q = night(160, 10, true); expect(q.bad).toEqual([]); expect(q.bodies).toBeLessThanOrEqual(q.living + 60); }, 40000);
+});
+
+/** a canvas that swallows everything: what is painted on it is not looked at here */
+function blindCanvas(): void { (globalThis as unknown as { Path2D: unknown }).Path2D ??= class { moveTo(): void {} lineTo(): void {} bezierCurveTo(): void {} quadraticCurveTo(): void {} arc(): void {} ellipse(): void {} closePath(): void {} addPath(): void {} rect(): void {} }; const ctx: unknown = new Proxy(() => {}, { get: (_t, k) => (k === 'measureText' ? () => ({ width: 20, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 }) : k === 'getImageData' || k === 'createImageData' ? (_x: number, _y: number, w = 4, h = 4) => ({ data: new Uint8ClampedArray(Math.max(4, w * h * 4)), width: w, height: h }) : /create.*(Gradient|Pattern)/.test(String(k)) ? () => ({ addColorStop() {} }) : () => undefined), set: () => true }); (globalThis as unknown as { document: unknown }).document ??= { createElement: () => ({ width: 4, height: 4, getContext: () => ctx }), fonts: { load: async () => [], ready: Promise.resolve() } }; }
+describe('the things of the night', () => {
+  it('keep to their triangles: a whole batch is drawn with the count of its largest shape', () => {
+    for (const [list, most] of [[smallShapes(), 100], [thingShapes(), 420], [placeShapes(), 900]] as const) { expect(list.length).toBeGreaterThan(8); list.forEach((b, i) => { expect(b.tris, `${most}: ${i}`).toBeLessThanOrEqual(most); expect(b.tris, `${most}: ${i}`).toBeGreaterThan(7); expect(b.v.every(Number.isFinite), `${most}: ${i} is broken`).toBe(true); }); }
+  });
+  it('show every id of the design, those the rules do not know yet, and those nobody has ever heard of', () => {
+    blindCanvas(); const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1.6, 0.5, 400); camera.position.set(0, 40, 27); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
+    const engine = { scene, camera, focus: new THREE.Vector3(), quality: QUALITY.high, renderer: { domElement: { width: 1280, height: 720 } }, night: 1, day: 0.5, time: 0, atmo: { bounce: '#8a7a5a', exposure: 1 }, air: { bounce: '#8a7a5a', exposure: 1 }, preRender: new Set(), lights: { add: () => ({ pos: new THREE.Vector3(), color: new THREE.Color() }), flash() {}, remove() {} } } as unknown as SwarmCtx['engine'];
+    const WARDEN = { playerId: 'p', name: 'A', color: 0, dir: 0.4, pdir: 0.3, aim: 0, moving: 1, state: 'alive', hp: 80, maxHp: 100, shield: 0, hurtT: -9, reviveP: 0, downT: 20, lives: 0, dashT: 0, dashCd: 0, dashCdMax: 1, dashDir: 0, dashV: 0, speed: 6, stillT: 0, ult: 0, ultT: 0, shotT: 0, shotPeriod: 0.6, combo: 1, passives: [], relics: [], buffs: [], stats: {}, flags: 0, kills: 0 }, ids = [...new Set<string>([...WEAPON_IDS, 'sledge', 'glo', 'icespear', 'ravenknives', 'cheesegrater'])];
+    const heroes = [0, 1].map((id) => ({ ...WARDEN, id, hero: 'saga', x: id * 6, z: 0, px: id * 6, pz: 0, weapons: ids.map((w) => ({ id: w, level: 5, evolved: id > 0, cd: 0, cdMax: 1, damage: 0, kills: 0, a: 0, b: 0 })) }));
+    const at = (i: number): { x: number; z: number; px: number; pz: number } => { const x = ((i * 37) % 17) - 8, z = ((i * 23) % 11) - 5; return { x, z, px: x - 0.1, pz: z }; }, state = { time: 1, phase: 'play', day: 0.5, stage: 'meadow', bosses: [], chest: null, heroes, foes: [], drops: [], crates: [], shrines: [],
+      shots: ['arrow', 'splitarrow', 'wave', 'ink', 'matches', 'needle', 'ball', 'shell', 'bead', 'pin', 'top', 'scissors', 'marble', 'plane', 'crane', 'button', 'note', 'iron', 'soldierball', 'spit', 'web', 'sting', 'spore', 'sledge', 'knife', 'icewind', 'teapot'].flatMap((kind, i) => [false, true].map((evolved) => ({ id: i * 2 + Number(evolved), kind, owner: Number(evolved), ...at(i), h: 1, ph: 1, dir: i, speed: 14, r: 0.5, bornT: 0.4, life: 9, evolved, crit: false }))),
+      areas: ['fire', 'smoke', 'mothball', 'frost', 'blizzard', 'lantern', 'lighthouse', 'lens', 'sunmirror', 'blot', 'seam', 'thread', 'notes', 'pinsring', 'glue', 'light', 'web', 'spores', 'dust', 'lava', 'ice', 'winter', 'inkline', 'teapot'].map((kind, i) => ({ id: 200 + i, kind, owner: i % 2, to: -1, ...at(i + 3), r: 2, dir: 1, pdir: 1, len: 5, v: 6, bornT: 0.2, dur: 9, evolved: i % 2 > 0 })),
+      helpers: ['tin', 'nutcracker', 'drummer', 'guard', 'stag', 'glo', 'grim', 'copy', 'glo', 'teapot'].map((kind, i) => ({ id: 300 + i, kind, owner: i % 2, ...at(i + 5), dir: 1, pdir: 1, moving: 1, shotT: 0, bornT: 0, ttl: 9 })) } as unknown as SwarmCtx['state'];
+    const c: SwarmCtx = { engine, stage, art: {} as SwarmCtx['art'], y: stage.land.height, state, alpha: 0.5, now: 1, dt: 1 / 60, slot: 0, seen: { x: 0, z: 0, hx: 24, hz: 18 } }, crowd = makeCrowd(c), figures = makeFigures(c), systems = [crowd, figures, makeHelpers(c, crowd, figures), ...FX.map((f) => f(c))]; for (const s of systems) s.warm?.();
+    const ult = ['linnea', 'naal', 'tora', 'embla', 'ylva', 'ravn', 'nobody'], events = (k: number): unknown[] => [...ids.map((weapon, i) => ({ e: 'fire', by: i % 2, weapon, evolved: k > 0, ...at(i), dir: 1, r: 4, arc: 1.2, step: 1 + k })), ...[...ids, 'cast', 'react', 'ult'].flatMap((src, i) => [{ e: 'boom', by: i % 2, src, evolved: k > 0, ...at(i), r: 2 + k }, { e: 'hit', id: -1, ...at(i), dmg: 12, crit: k > 0, src, n: 1 }]), ...ult.map((hero, i) => ({ e: 'ult', by: i % 2, hero, ...at(i), dir: 1 })), ...ids.map((weapon, i) => ({ e: 'evolve', by: i % 2, weapon }))];
+    const seen = new Set<string>(); for (let i = 0; i < 90; i++) { state.time += 1 / 60; c.now = state.time; if (i === 20 || i === 50) for (const e of events(i > 20 ? 1 : 0)) for (const s of systems) s.onEvent?.(e as SwarmEvent, c); if (i === 70) { state.helpers.length = 0; state.shots.length = 0; } for (const s of systems) s.update(c); crowd.finish(); scene.traverse((o) => { if (o.visible && o.name) seen.add(o.name); }); }
+    for (const n of ['grim', 'ravn shades', 'swarm-bell']) expect(seen.has(n), n).toBe(true); scene.traverse((o) => { const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry | undefined; for (const a of Object.values(g?.attributes ?? {})) { const l = (a as THREE.InterleavedBufferAttribute).data?.array ?? (a as THREE.BufferAttribute).array; if (!(l instanceof Float32Array)) continue; for (let i = 0; i < l.length; i++) if (!Number.isFinite(l[i])) throw new Error(`${o.name} holds something that is no number`); } });
+    for (const s of systems) s.dispose?.();
+  }, 40000);
 });

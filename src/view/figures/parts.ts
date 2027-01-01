@@ -68,19 +68,15 @@ export function props(b: FigureBuilder, d: Dims): void {
   b.add(tube([[-0.066, 0.028, 0], [-0.030, 0.020, 0], [0.010, 0.004, 0], [0.060, -0.006, 0], [0.112, -0.006, 0]], (t) => (t < 0.25 ? lerp(0.042, 0.024, t * 4) : 0.024 + 0.046 * Math.sin(Math.PI * Math.min(1, (t - 0.25) / 0.80))), 9, 9), { bone: 'purse', mat: M.leather, color: '#9a5a30', ao: '', fine: true, scale: s });
   b.add(tube([[-0.036, 0.022, 0], [-0.024, 0.018, 0]], 0.029, 8, 1), { bone: 'purse', mat: M.flat, color: '#f3cf6a', ao: '', fine: true, scale: s });
   for (const c of ['coin0', 'coin1', 'coin2']) b.add(rod(0.034, 0.034, -0.007, 0.007, 8, 0), { bone: c, mat: M.brass, color: '#ffc94d', ao: '', fine: true });
-  b.add(rod(0.013, 0.016, -0.08, 0.20, 6), { bone: 'hammer', mat: M.birch, color: WOOD, ao: '', fine: true, rot: [Math.PI / 2 - 0.35, 0, 0], scale: s }); b.add(rbox(0.034, 0.034, 0.066, 0.010), { bone: 'hammer', mat: M.steel, color: '#a9b3bf', ao: '', fine: true, at: [0, 0.072 * s, 0.185 * s], rot: [-0.35, 0, 0], scale: s });
+  b.add(rod(0.013, 0.016, -0.08, 0.20, 6), { bone: 'hammer', mat: M.darkwood, color: '#9a6440', ao: '', fine: true, rot: [Math.PI / 2 - 0.35, 0, 0], scale: s }); b.add(rbox(0.034, 0.034, 0.066, 0.010), { bone: 'hammer', mat: M.steel, color: '#a9b3bf', ao: '', fine: true, at: [0, 0.072 * s, 0.185 * s], rot: [-0.35, 0, 0], scale: s });
 }
 /** String halves: unit cylinders along +Y, stretched between tip and nock. */
 export function strings(b: FigureBuilder, r: number, color: string, mat: number = M.flat): void { for (const s of ['strU', 'strL']) b.add(lathe([[r, 0, 0], [r, 1, 0]], 4), { bone: s, mat, color, ao: '', ink: 0.35 }); }
 /** Arrow lying along +Z with its nock at the origin. */
-export function arrow(b: FigureBuilder, bone: string, o: { len?: number; r?: number; at?: [number, number, number]; rot?: [number, number, number]; shaft?: string; fletch?: string; tint?: boolean; tip?: 'brass' | 'steel' | 'match' | 'needle' | 'bolt' | 'leaf'; head?: boolean; matShaft?: number; vanes?: number; size?: number; fine?: boolean } = {}): void {
+export function arrow(b: FigureBuilder, bone: string, o: { len?: number; r?: number; at?: [number, number, number]; rot?: [number, number, number]; shaft?: string; fletch?: string; tint?: boolean; tip?: 'brass' | 'steel' | 'bolt' | 'leaf'; head?: boolean; matShaft?: number; vanes?: number; size?: number; fine?: boolean } = {}): void {
   const L = o.len ?? 0.58, r = o.r ?? 0.0095, base = { bone, ao: '', at: o.at ?? ([0, 0, 0] as [number, number, number]), fine: o.fine }, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...(o.rot ?? [0, 0, 0]), 'YXZ')), put = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.applyQuaternion(q), z = o.size ?? 1;
-  b.add(put(rod(r, r, 0, L, 5, 0).rotateX(Math.PI / 2)), { ...base, mat: o.matShaft ?? M.birch, color: o.shaft ?? '#e3b980' });
-  if (o.head !== false) {
-    if (o.tip === 'match') b.add(put(ball(0.030, 8, 1, 1.35).translate(0, 0, L)), { ...base, mat: M.sulphur, color: '#d8321f' });
-    else if (o.tip === 'needle') b.add(put(rod(0.010, 0.0008, 0, 0.15, 5, 0).rotateX(Math.PI / 2).translate(0, 0, L - 0.02)), { ...base, mat: M.steel, color: '#dfe7f2' });
-    else { const w = o.tip === 'bolt' ? 0.030 : 0.030, l = o.tip === 'bolt' ? 0.090 : 0.105; b.add(put(lathe([[0, 0], [w * 0.9, 0.012, 0], [w * 0.7, 0.042, 0], [0, l]], 4).rotateX(Math.PI / 2).scale(1, 0.55, 1).translate(0, 0, L - 0.02)), { ...base, mat: o.tip === 'steel' || o.tip === 'bolt' ? M.steel : M.brass, color: o.tip === 'steel' || o.tip === 'bolt' ? '#b9c3cf' : BRASS }); }
-  }
+  b.add(put(rod(r, r, 0, L, 5, 0).rotateX(Math.PI / 2)), { ...base, mat: o.matShaft ?? M.flat, color: o.shaft ?? '#e3b980' });
+  if (o.head !== false) { const w = 0.030, l = o.tip === 'bolt' ? 0.090 : 0.105; b.add(put(lathe([[0, 0], [w * 0.9, 0.012, 0], [w * 0.7, 0.042, 0], [0, l]], 4).rotateX(Math.PI / 2).scale(1, 0.55, 1).translate(0, 0, L - 0.02)), { ...base, mat: o.tip === 'steel' || o.tip === 'bolt' ? M.steel : M.brass, color: o.tip === 'steel' || o.tip === 'bolt' ? '#b9c3cf' : BRASS }); }
   const n = o.vanes ?? 3; for (let i = 0; i < n; i++) b.add(put(plate([[0, 0], [0.020 * z, 0.040 * z], [0.112 * z, 0.040 * z], [0.136 * z, 0]], 0.008, 0).rotateY(-Math.PI / 2).translate(0, r * 0.4, 0.012).rotateZ((i * Math.PI * 2) / n)), { ...base, mat: M.flat, color: o.tint ? '#ffffff' : o.fletch ?? '#f7efe0', tint: !!o.tint });
 }
 /** Pair of bow limbs built from a side profile; they bend through the limb bones. */

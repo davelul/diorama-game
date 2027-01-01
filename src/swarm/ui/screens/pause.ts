@@ -20,6 +20,7 @@ import type { SwarmHero } from '../../types';
 import type { NightPauseOptions } from '../api';
 import { MAX_PASSIVE, MAX_WEAPON, big, heroName, hopes, passiveName, playerName, relicName, statGroups, tooEarly, weaponName } from '../book';
 import { passiveIcon, relicIcon, sign, uiIcon, ultIcon, weaponIcon } from '../icons';
+import { STAGE_NAMES } from '../rules';
 import { N } from '../strings';
 import { pips } from '../parts/bag';
 
@@ -38,7 +39,7 @@ export class NightPause extends Screen {
     const { state: s, stage } = this.o, P = N.pause, me = s.heroes[this.o.slot]; this.went = this.goesOn; const row = (label: string, o: BtnOpts & { k: string }): HTMLElement => { const b = button(label, o); b.dataset.k = o.k; return b; };
     const ask = (k: 'restart' | 'quit' | 'room', f: () => void) => (): void => { if (this.sure === k) { this.close(); f(); } else { this.sure = k; uiBus.sound('deny'); this.rebuild(); } };
     const vows = s.vows.map((v) => VOWS_BY[v]).filter(Boolean);
-    this.root.append(h('section.pmenu', null, h('h1', null, t(this.went ? P.titleOn : P.title)), h('p.when', null, `${t(stage.name)} · ${s.mode === 'endless' ? t(N.start.endless) : s.mode === 'daily' ? t(N.start.daily) : t(N.start.title, { n: s.night })} · ${mmss(s.time)}`), h('p.pstate', { class: this.went ? 'on' : '', role: 'status' }, t(this.went ? P.goesOn : P.stands)),
+    this.root.append(h('section.pmenu', null, h('h1', null, t(this.went ? P.titleOn : P.title)), h('p.when', null, `${t(STAGE_NAMES[stage.id])} · ${s.mode === 'endless' ? t(N.start.endless) : s.mode === 'daily' ? t(N.start.daily) : t(N.start.title, { n: s.night })} · ${mmss(s.time)}`), h('p.pstate', { class: this.went ? 'on' : '', role: 'status' }, t(this.went ? P.goesOn : P.stands)),
       h('div.stackb', null, row(t(P.resume), { k: 'resume', kind: 'brass', size: 'big', icon: 'play', auto: true, back: true, on: () => this.resume() }),
         this.o.onInvite || this.o.lobby ? row(t(S.lobby.invite), { k: 'invite', icon: 'invite', cls: this.tab === 'invite' ? 'cur' : '', on: () => { if (this.tab === 'invite' && !this.busy && !this.err) { this.tab = 'bag'; this.rebuild(); } else void this.invite(); } }) : null,
         row(t(P.settings), { k: 'settings', icon: 'gear', on: () => this.ui.open(new SettingsScreen(this.ui)) }),

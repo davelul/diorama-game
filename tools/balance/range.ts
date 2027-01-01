@@ -2,8 +2,9 @@
  * Firing range: equal gold spent on one kind of tower, no hero, five kinds of traffic.
  * Prints the pest-health multiplier at which the board still stops 85 % of the traffic. Higher = stronger. Run: node tools/balance.mjs --range [--gold 1600]
  */
-import { TOWERS, upgradeListCost } from '@/content/towers';
+import { TOWERS, towersBuilt, upgradeListCost } from '@/content/towers';
 import { ENEMIES } from '@/content/enemies';
+import { player } from '@/sim/setup';
 import { Sim } from '@/sim/sim';
 import type { WaveGroup } from '@/levels/types';
 import type { Branch, TowerId } from '@/sim/types';
@@ -19,7 +20,7 @@ export const TRAFFIC: Record<string, WaveGroup[]> = {
 };
 export function strength(build: { t: TowerId; b: Branch; n: number }[], traffic: string, max = 4): number {
   const base = standIn('cove', 1); let lo = 0.05, hi = 60; const stops = (k: number): boolean => {
-    const def = { ...base, waves: [TRAFFIC[traffic].map((q) => ({ ...q, hp: k }))], waveCount: 1, mechs: [] }; const sim = new Sim({ levelId: 'cove', mode: 'campaign', difficulty: 'proper', seed: 5, mutators: [], players: [{ playerId: 'x', name: 'x', hero: 'linnea', color: 0, perks: [] }] }, def); const s = sim.state;
+    const def = { ...base, waves: [TRAFFIC[traffic].map((q) => ({ ...q, hp: k }))], waveCount: 1, mechs: [] }; const sim = new Sim({ levelId: 'cove', mode: 'campaign', difficulty: 'proper', seed: 5, mutators: [], players: [player({ playerId: 'x', name: 'x', hero: 'linnea', color: 0 })] }, def); const s = sim.state;
     sim.step([], [{ slot: 0, cmd: { t: 'cheat', what: 'gold', v: 99999 } }]); let p = 0, pp = def.plots.findIndex((q) => q.kind === 'path'); const cmds = []; for (const b of build) for (let i = 0; i < b.n; i++) { const plot = b.t === 'pins' ? pp++ : p++; if (!def.plots[plot]) continue; cmds.push({ slot: 0, cmd: { t: 'build' as const, plot, tower: b.t } }); for (let l = 1; l < max; l++) cmds.push({ slot: 0, cmd: { t: 'upgrade' as const, plot, branch: l === 3 ? b.b : undefined } }); } sim.step([], cmds); s.gold = 0; sim.removePlayer(0); s.day = 0.35;
     for (let i = 0; i < 200; i++) sim.step([], []); sim.step([], [{ slot: 0, cmd: { t: 'cheat', what: 'start' } }]); s.buildT = 0; let total = 0, out = 0; const seen = new Set<number>(); s.lampHp = s.lampMaxHp = 1e9; let n = 0;
     while (n++ < 6000 && s.phase !== 'victory') { for (const e of sim.step([], [])) if (e.e === 'spawn' && !['dustling', 'spiderling'].includes(e.type)) total += ENEMIES[e.type].cost; for (const m of sim.w.mobs) if (m.mode === 'lamp' && !seen.has(m.e.id)) { seen.add(m.e.id); out += m.d.cost; m.dead = true; } } return out < total * 0.15;
@@ -27,7 +28,7 @@ export function strength(build: { t: TowerId; b: Branch; n: number }[], traffic:
 }
 export function rangeReport(gold: number, level: number): void {
   const full = (t: TowerId, b: Branch, lv: number): number => { let c = TOWERS[t].levels[0].cost; for (let l = 1; l < lv; l++) c += upgradeListCost(t, l, b); return c; }; const kinds = Object.keys(TRAFFIC); console.log(`gold ${gold}, level ${level}\n${'tower'.padEnd(12)} n   cost ${kinds.map((k) => k.padStart(7)).join('')}   mean(rel)`);
-  const rows: { k: string; n: number; c: number; v: number[] }[] = []; const T = (Object.keys(TOWERS) as TowerId[]).filter((t) => t !== 'moneybox');
+  const rows: { k: string; n: number; c: number; v: number[] }[] = []; const T = towersBuilt().filter((t) => t !== 'moneybox');
   for (const t of T) for (const b of (level === 4 ? ['a', 'b'] : ['']) as Branch[]) {
     const c = full(t, b, level); const support = ['musicbox', 'globe', 'pins', 'toybox'].includes(t); const base: { t: TowerId; b: Branch; n: number }[] = support ? [{ t: 'watch', b: 'b', n: Math.max(1, Math.round((gold * 0.5) / full('watch', 'b', level) / 2)) }, { t: 'thimble', b: 'a', n: Math.max(1, Math.round((gold * 0.5) / full('thimble', 'a', level) / 2)) }] : []; const G = support ? gold * 0.5 : gold; const n = Math.max(1, Math.min(t === 'pins' ? 2 : 13, Math.round(G / c)));
     rows.push({ k: (support ? 'mix+' : '') + t + (level === 4 ? b : ''), n, c, v: kinds.map((q) => strength([...base, { t, b, n }], q, level) * Math.pow(G / (n * c), 0.5)) });

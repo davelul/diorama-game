@@ -1,6 +1,7 @@
 /** Four boss fights. They go for towers, barricades, soldiers and the Lamp; every heavy move is announced: an 'act' for the animation and a 'tell' for the floor, with the towers it will put out of action. */
 import type { JamKind } from './types';
 import { hurtSoldier } from './soldiers';
+import { isFree } from './states';
 import { damageBarricade, jamTower } from './towers';
 import { TICK, type Mob, type TowerX, type World } from './world';
 
@@ -28,10 +29,10 @@ function spider(w: World, m: Mob, speed: number): number {
   const e = m.e, f = e.hp / e.maxHp; if (e.act === 'roar' || e.act === 'summon' || e.act === 'spit') return 0;
   if (m.phase === 0 && phase(w, m, 0.6)) return 0; if (m.phase === 1 && phase(w, m, 0.28)) return 0;
   const b = barricade(w, m); if (b && m.atk <= 0) { m.atk = 0.9; damageBarricade(w, b, m.bite * 2.2, m); }
-  if (m.ab2 <= 0) {   // brood
+  if (m.ab2 <= 0 && isFree(m)) {   // brood
     m.ab2 = [11, 9, 6.5][m.phase]; w.act(m, 'summon', 1.1); const n = 3 + m.phase * 2; w.after(0.7, () => { if (m.dead) return; for (let i = 0; i < n; i++) { const k = w.spawn('spiderling', e.path, Math.max(0.2, e.s - 0.5 + w.rng.range(-1, 1.2)), { hp: m.hpMul > 0 ? w.hpMul : 1, lane: w.rng.range(-1, 1), out: true }); k.laneT = w.rng.range(-1.2, 1.2); if (m.mode === 'lamp') k.mode = 'road'; } }); return 0;
   }
-  if (m.ab <= 0) {
+  if (m.ab <= 0 && isFree(m)) {
     m.ab = [5.5, 4.6, 4][m.phase]; m.tie = (m.tie * 7.13 + 0.31) % 1; let room = w.time < w.webT ? 0 : WEB.most; for (const t of w.towers) if (t.t.disabledT > 0 && t.t.jam === 'web') room--;
     const g = w.state.soldiers.find((s) => s.hp > 0 && s.kind !== 'stag' && (s.x - e.x) ** 2 + (s.z - e.z) ** 2 < 11 * 11); if (g && (m.phase > 0 || room <= 0) && (m.tie < 0.4 || room <= 0)) { w.act(m, 'spit', 1.1); const x = g.x, z = g.z; w.emit({ e: 'tell', id: e.id, x, z, r: 2.8, dir: 0, len: 0, dur: 1, towers: [] }); w.after(0.4, () => { if (!m.dead) w.lob('web', -1, e.x, m.y + 0.4, e.z, x, z, 0.6, 0, 0, 'melee', { onLand: () => { w.addZone('web', x, z, 2.8, 5, -1); } }); }); return 0; }
     if (room <= 0) { m.ab = 1; return speed; } w.act(m, 'spit', 1.1); let team = -1; for (const h of w.heroes) if (h.h.state === 'alive') team++; w.webT = w.time + WEB.rest + WEB.more * Math.max(0, team);
@@ -59,8 +60,8 @@ function mouse(w: World, m: Mob, speed: number): number {
   const b = barricade(w, m);
   if (e.act === 'charge' && m.timer > 0) { if (b) { damageBarricade(w, b, 320 * w.biteMul, m); e.act = ''; m.timer = 0; w.stun(m, 1.5, 'stun'); return 0; } return speed * 3.1; }
   if (b) { m.block = -1; w.act(m, 'eat', 1.6); w.after(1.4, () => { if (m.dead) return; damageBarricade(w, b, 1e6, m); const heal = Math.min(e.maxHp - e.hp, e.maxHp * 0.035); e.hp += heal; w.emit({ e: 'heal', what: 'enemy', id: e.id, x: e.x, z: e.z, value: Math.round(heal) }); }); return 0; }
-  let got = 0; for (const p of s.pickups) if ((p.kind === 'coin' || p.kind === 'bigcoin') && p.to < 0 && p.value > 0 && (p.x - e.x) ** 2 + (p.z - e.z) ** 2 < 2.8 * 2.8 && w.time - p.bornT > 0.8) { got += p.value; p.value = 0; } if (got > 0) { m.bag += got; w.emit({ e: 'steal', id: e.id, x: e.x, z: e.z, value: got }); }
-  if (m.ab2 <= 0) { m.ab2 = [13, 10.5, 8][m.phase]; if (m.phase > 0) { const k = Math.min(s.gold, Math.round(12 + s.gold * 0.06), 60); if (k > 0) { s.gold -= k; m.bag += k; w.act(m, 'steal', 0.6); w.emit({ e: 'steal', id: e.id, x: e.x, z: e.z, value: k }); } } }
+  let got = 0; for (const p of s.pickups) if ((p.kind === 'coin' || p.kind === 'bigcoin' || p.kind === 'silver') && isFree(m) && p.to < 0 && p.value > 0 && (p.x - e.x) ** 2 + (p.z - e.z) ** 2 < 2.8 * 2.8 && w.time - p.bornT > 0.8) { got += p.value; p.value = 0; } if (got > 0) { m.bag += got; w.emit({ e: 'steal', id: e.id, x: e.x, z: e.z, value: got }); }
+  if (m.ab2 <= 0 && isFree(m)) { m.ab2 = [13, 10.5, 8][m.phase]; if (m.phase > 0) { const k = Math.min(s.gold, Math.round(12 + s.gold * 0.06), 60); if (k > 0) { s.gold -= k; m.bag += k; w.act(m, 'steal', 0.6); w.emit({ e: 'steal', id: e.id, x: e.x, z: e.z, value: k }); } } }
   if (m.ab <= 0) {
     if (works(w, e.x, e.z, 4.8).some((t) => t.t.disabledT <= 0) || s.soldiers.some((q) => q.hp > 0 && q.kind !== 'stag' && (q.x - e.x) ** 2 + (q.z - e.z) ** 2 < 4 * 4)) { m.ab = [7, 6, 5][m.phase]; w.act(m, 'sweep', 1.1); slam(w, m, e.x, e.z, 5, 0.95, 26, 4, 'knock'); return 0; }
     if (m.path.length - e.s > 9 && m.mode === 'road') { m.ab = [11, 9, 6.5][m.phase]; m.stings = 1; w.act(m, 'windup', 1.1); w.emit({ e: 'tell', id: e.id, x: e.x, z: e.z, r: m.r, dir: e.dir, len: 13, dur: 1.1, towers: [] }); return 0; } m.ab = 1;
@@ -72,8 +73,8 @@ function hawkmoth(w: World, m: Mob, speed: number): number {
   const e = m.e; if (e.act === 'roar') return 0; if (m.phase === 0 && phase(w, m, 0.65)) return 0; if (m.phase === 1 && phase(w, m, 0.32)) return 0;
   if (e.act === 'dive') return speed * 0.45; if (e.act === 'gust' || e.act === 'dim' || e.act === 'summon') return speed * 0.25;
   if (m.stings === 1) { m.stings = 0; w.act(m, 'dive', 5); m.ab = Math.max(m.ab, 5.5); return speed * 0.45; }
-  if (m.phase > 0 && m.ab2 <= 0) { m.ab2 = m.phase > 1 ? 15 : 19; w.act(m, 'dim', 1.6); w.after(1.2, () => { if (!m.dead) w.dimT = w.time + 7; }); return speed * 0.25; }
-  if (m.ab <= 0) {
+  if (m.phase > 0 && m.ab2 <= 0 && isFree(m)) { m.ab2 = m.phase > 1 ? 15 : 19; w.act(m, 'dim', 1.6); w.after(1.2, () => { if (!m.dead) w.dimT = w.time + 7; }); return speed * 0.25; }
+  if (m.ab <= 0 && isFree(m)) {
     m.ab = [8, 7, 5.5][m.phase]; m.tie = (m.tie * 5.31 + 0.37) % 1; m.stings = 1;
     if (m.phase > 0 && m.tie < 0.4) { w.act(m, 'summon', 1.1); const n = 3 + m.phase; w.after(0.7, () => { if (m.dead) return; for (let i = 0; i < n; i++) { const k = w.spawn('moth', e.path, Math.max(0.2, e.s - 1 - i * 0.8), { hp: w.hpMul, lane: w.rng.range(-1.6, 1.6), out: true }); k.e.alt = e.alt; } }); return speed * 0.25; }
     const list = works(w, e.x, e.z, 15).sort((a, b) => b.t.invested - a.t.invested || a.t.id - b.t.id), spots: TowerX[] = []; for (let i = m.phase % 2; i < list.length && spots.length < 1 + (m.phase > 1 ? 1 : 0); i++) if (!spots.some((q) => (q.t.x - list[i].t.x) ** 2 + (q.t.z - list[i].t.z) ** 2 < 36)) spots.push(list[i]);

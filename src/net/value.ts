@@ -17,7 +17,23 @@ const WORDS: string[] = [...new Set([
   'e', 'x', 'y', 'z', 'r', 'dir', 'by', 'plot', 'tower', 'level', 'branch', 'a', 'b', '', 'value', 'kind', 'type', 'index', 'dur', 'bonus', 'perfect', 'boss', 'dmg', 'hero', 'why', 'cooldown', 'locked', 'act', 'actT', 'actD',
   'spawn', 'hit', 'die', 'split', 'shieldbreak', 'shot', 'impact', 'chain', 'pulse', 'upgrade', 'sell', 'broke', 'jam', 'pour', 'coin', 'pickup', 'income', 'lamp', 'waveclear', 'dash', 'q', 'gate', 'entrance', 'gates', 'next', 'eta', 'left', 'free', 'canCall', 'mechwarn', 'mech', 'charm', 'ping', 'denied', 'pts',
   'select', 'reroll', 'on', 'v', 'cheat', 'what', 'm', 'players', 'color', 'perks', 'isHost', 'code', 'unlockedTowers', 'setup', 'slots', 'owner', 'hp', 'maxHp', 'vx', 'vy', 'vz',
+  // release 4. Added at the end, so that nothing before it moves
+  'cast', 'rank', 'unrank', 'mode', 'keep', 'twice', 'pass', 'slot', 'form', 'want', 'up', 'poured', 'cost', 'price', 'more', 'chest', 'xp', 'xpLost', 'nextTheme', 'reactions', 'reactKinds', 'react', 'reactDmg', 'kegs', 'chests',
+  'kept', 'woke', 'craft', 'hand', 'talents', 'outfit', 'mastery', 'patient', 'byType', 'lampBy', 'lampDmg', 'perfect', 'bosses', 'elites', 'sold', 'early', 'spent', 'stolen', 'freed', 'oil', 'waiting', 'spare', 'holds', 'ember', 'prices', 'unlocked', 'waveSize', 'tx', 'tz', 'n', 'k', 'x2', 'z2', 'ok',
+  'levelup', 'boon', 'chestopen', 'lampmend', 'bang', 'wake', 'burst', 'swing', 'sign', 'last', 'tell', 'len', 'towers', 'road', 's', 'heal', 'charmfx', 'jaws', 'flare', 'lampup', 'steal', 'escaped', 'card?', 'profile', 'player',
+  'mixed', 'rush', 'column', 'armour', 'air', 'hunt', 'siege', 'debut', 'miniboss', 'wall', 'drop',
+  'haste', 'thickshell', 'longnight', 'cheapbrass', 'openwindow', 'lightfingers', 'thinglass', 'magnifier', 'fullhouse', 'generous', 'inflation', 'waxedfloor', 'dampstrings', 'solo', 'fineyear', 'nobreaks',
+  // blessings
+  'brasstip', 'waxstring', 'sharpeye', 'feltsoles', 'quickfingers', 'pocketwatch', 'thrift', 'sewingkit', 'oilcan', 'sulphurtip', 'coldthread', 'stormtip', 'thorntip', 'huntluck', 'opening', 'knowenemy', 'splitquill',
+  'lavendersachet', 'steadyhand', 'restless', 'firstimpression', 'afterdash', 'woolsocks', 'pinningneedle', 'collector', 'hotpennies', 'parade', 'spotter', 'masterkey', 'lampkeeper', 'thermal', 'fuse', 'tinderwood', 'glassheart',
+  'deeproots', 'perfume', 'alchemy', 'longshot', 'pointblank', 'skypiercer', 'combo', 'oldmagic', 'readymade', 'fullturn', 'indelible', 'longway', 'appetite', 'packhunt', 'frombehind', 'sparehands', 'snowbead',
+  'fulldraw', 'papercrane', 'bigbuttons', 'echo', 'overflow', 'gilder', 'grandfatherclock', 'chainreaction', 'fourwinds', 'starfall', 'lasthope', 'glasshearth', 'comeandgetit',
+  // stars
+  'bow1', 'bow2', 'bow3', 'bow4', 'bow5', 'bow6', 'bow7', 'wolf1', 'wolf2', 'wolf3', 'wolf4', 'wolf5', 'wolf6', 'crown1', 'crown2', 'crown3', 'crown4', 'crown5', 'crown6', 'crown7', 'hammer1', 'hammer2', 'hammer3',
+  'hammer4', 'hammer5', 'hammer6', 'hammer7', 'ship1', 'ship2', 'ship3', 'ship4', 'ship5', 'ship6', 'flame1', 'flame2', 'flame3', 'flame4', 'flame5', 'flame6', 'owl1', 'owl2', 'owl3', 'owl4', 'owl5', 'owl6',
 ])];
+/** All of them have to fit: a word past the end costs ten times as much and nobody notices (a test holds the number). */
+export const WORD_COUNT = WORDS.length;
 export const DICT = WORDS.slice(0, 512);
 const INDEX = new Map(DICT.map((w, i) => [w, i]));
 

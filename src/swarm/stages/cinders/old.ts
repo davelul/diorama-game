@@ -50,7 +50,7 @@ export function graves(b: Batch): void {
   b.light(at3(-46.5, 32, 2.2), { color: '#b98cff', intensity: 15, radius: 10, night: 1, flicker: 0.02, priority: 1.4 }); void script;
 }
 /** the nostrils: a lip of crust round each of the twelve holes, higher behind, drawn in at one side */
-export function vents(b: Batch): void { b.instanced(VENTS.map(([x, z], i) => ({ at: [x, height(x, z), z] as V3, rot: [0, [0.35, -0.35][i % 2], 0] as V3, scale: [i % 2 ? 1 : -1, 1, 1] as V3 })), (q) => {
+export function vents(b: Batch): void { b.instanced(VENTS.map(([x, z], i) => ({ at: [x, height(x, z), z] as V3, rot: [0, [0.35, -0.35][i % 2], 0] as V3, scale: 1 })), (q) => {
   q.add(sheet(34, 7, (u, v) => { const a = -u * TAU, back = 0.5 - 0.5 * Math.cos(a), lob = 1 + 0.10 * Math.sin(a * 2 + 0.6), r = lerp(0.84, 1.95, v) * (v > 0.5 ? lob : 1) + 0.14 * Math.exp(-(((Math.atan2(Math.sin(a - 1.1), Math.cos(a - 1.1))) / 0.5) ** 2)) * (1 - v), h = (0.34 + 0.52 * back) * Math.sin(Math.min(1, v * 1.35 + 0.16) * Math.PI) ** 0.8; return [Math.sin(a) * r, h + (v > 0.95 ? -0.12 : 0) + (v < 0.02 ? -0.10 : 0), Math.cos(a) * r]; }, { closedU: true }).paint((x, y, z) => { const r = Math.hypot(x, z), hot = smooth(1.12, 0.84, r); return [0.84 + 0.20 * y + 1.5 * hot, 0.84 + 0.20 * y + 0.25 * hot, 0.90 + 0.14 * y - 0.25 * hot]; }), 'stone', { color: '#67629c', ...N, jitter: 0 });
   for (let k = 0; k < 3; k++) q.add(tube([0, 1, 2, 3, 4, 5, 6].map((i): V3 => { const a = Math.PI - 1.15 + i * 0.38, r = 1.28 + k * 0.30; return [Math.sin(a) * r, 0.80 - 0.19 * k - 0.05 * Math.abs(i - 3), Math.cos(a) * r]; }), (t) => 0.13 * Math.sin(Math.min(1, t * 1.02 + 0.02) * Math.PI) + 0.02, { around: 6, seg: 12 }), 'stone', { color: '#8480ba', ...N }); }, { ground: null }); }
 

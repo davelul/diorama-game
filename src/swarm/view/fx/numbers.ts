@@ -6,7 +6,7 @@ import type { HurtSrc } from '../../types';
 
 type Entry = ReturnType<Texts['add']>;
 interface Sum { e: Entry; key: number; x: number; z: number; v: number; age: number; crit: boolean; shown: number }
-const INK: Partial<Record<HurtSrc, string>> = { longbow: '#fff3d0', opener: '#ffe9b0', quill: '#cdbcff', matches: '#ffe07a', needle: '#ffc4cc', musket: '#ffe2a0', mortar: '#ffd08a', globe: '#a6dcff', lens: '#ffe46a', leyden: '#8fc0ff', censer: '#d0a8ff', musicbox: '#ffd45a', lantern: '#ffbe5a', cuckoo: '#fff0b8', planes: '#e6f1ff', buttons: '#ffd45a', burn: '#ffe07a', poison: '#d0a8ff', iron: '#e6f0ff', ult: '#fff3d0', arena: '#fff3d0' };
+const INK: Partial<Record<string, string>> = { longbow: '#f4ffe0', opener: '#ffe9b0', quill: '#cdbcff', matches: '#ffe07a', needle: '#ffe9a8', musket: '#dff2ff', mortar: '#fff0b8', globe: '#a6dcff', lens: '#ffe46a', leyden: '#8fc0ff', censer: '#b4f0b4', musicbox: '#d4c8ff', pins: '#d4f0b0', lantern: '#ffce7a', cuckoo: '#fff0b8', planes: '#e6f1ff', buttons: '#ffd45a', burn: '#ffe07a', poison: '#b4f0b4', iron: '#e6ecf8', sledge: '#bfe4ff', glo: '#ffd98a', icespear: '#c8ecff', ravenknives: '#d8ccff', cast: '#fff3d0', react: '#ffffff', ult: '#fff3d0', arena: '#fff3d0' };
 const CRIT = col('#ffc21e'), HURT = col('#ff5a3c'), HEAL = col('#8fe89a'), PLAIN = 26, CRITS = 12;
 
 export class Numbers {

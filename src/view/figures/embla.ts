@@ -4,7 +4,7 @@
  *
  *   embla                       her HeroSpec. Performances: a (sends it), b (breathes with it), c (shows it how), r (up into the saddle), ride (held until stop), land, cheer, victory, startle — and attack = she points, two fingers
  *   perchOf(fig, out)           world: the pad on her shoulder and the way she faces — where Glo is at home
- *   nestOf(fig, out)            world: the top of her head — where it goes to sleep when she stands still, its tail round her neck like a scarf
+ *   nestOf(fig, out)            world: the top of her head — where it goes to sleep when she stands still, its tail hanging down over her hair
  *   mount(fig, seat, k)         puts her into the saddle (k 0..1), instead of on the ground
  *   Duet                        both of them in one act, for the hero page and the lab: what the sim would say, second by second
  *   fig.st.petting 0..1         somebody sits on the pad (she scratches it under the chin in idle) · fig.st.beat  wing beats so far while she rides · fig.st.hue  petEl: the whistle shines in that colour

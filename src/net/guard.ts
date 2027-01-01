@@ -1,19 +1,23 @@
 /** Guard the Lamp, as the room sees it. */
 import type { LevelDef } from '@/levels/types';
+import { suggestHand } from '@/content/hand';
 import type { Sim } from '@/sim/sim';
 import type { PlayerSetup, RunSetup } from '@/sim/types';
 import { NetClientSession } from './client';
 import type { RoomGame } from './game';
 import { NetHostSession } from './host';
 import { SIGNATURE, defHash, runSetup } from './protocol';
+import { BASICS, type CleanProfile } from './names';
 import { capture, readCheckpoint, revive, type Checkpoint } from './revive';
 import { together } from './room';
 
 const R = (s: unknown): RunSetup => s as RunSetup, H = (s: unknown): NetHostSession => s as NetHostSession;
+/** Somebody whose card names no hand gets one that suits the island, out of what they have learned. */
+const withHand = (s: PlayerSetup, p: CleanProfile | undefined, mates: readonly PlayerSetup[]): PlayerSetup => (s.hand.length ? s : { ...s, hand: suggestHand([...BASICS, ...(p?.towers ?? [])], null, mates.flatMap((m) => m.hand)) });
 export const guard: RoomGame = {
   id: 'guard', sig: SIGNATURE,
-  seat: (id, p, color): PlayerSetup => ({ playerId: id, name: p.name, hero: p.hero, color, perks: p.perks }),
-  setup: (c, seats, players, x: Partial<RunSetup>): RunSetup => ({ seed: Math.floor(Math.random() * 0x7fffffff), mutators: [], ...x, ...(x.unlockedTowers ? { unlockedTowers: together(players, x.unlockedTowers) } : {}), levelId: c.levelId, mode: c.mode, difficulty: c.difficulty, players: seats as PlayerSetup[] }),
+  seat: (id, p, color, run): PlayerSetup => { const s: PlayerSetup = { playerId: id, name: p.name, hero: p.hero, color, perks: p.perks, hand: p.hand, craft: p.craft, talents: p.talents, outfit: p.outfit, mastery: p.mastery }; return run && !R(run).unlockedTowers ? withHand(s, p, R(run).players) : s; },
+  setup: (c, seats, players, x: Partial<RunSetup>): RunSetup => ({ seed: Math.floor(Math.random() * 0x7fffffff), mutators: [], ...x, ...(x.unlockedTowers ? { unlockedTowers: together(players, x.unlockedTowers) } : {}), levelId: c.levelId, mode: c.mode, difficulty: c.difficulty, players: (seats as PlayerSetup[]).map((s, i, all) => (x.unlockedTowers ? s : withHand(s, players[i], all))) }),
   choice: (s) => ({ levelId: R(s).levelId, difficulty: R(s).difficulty, mode: R(s).mode }),
   readSetup: runSetup, place: (s) => R(s).levelId, placeOf: (d: LevelDef) => d.id, hash: defHash,
   host: (s, def: LevelDef, slot, o) => new NetHostSession(R(s), def, slot, o) as unknown as ReturnType<RoomGame['host']>, guest: (s, def: LevelDef, slot, o) => new NetClientSession(R(s), def, slot, o),

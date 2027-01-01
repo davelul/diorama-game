@@ -6,6 +6,7 @@ import { NetHostSession } from '@/net/host';
 import { LoopNet, type Weather } from '@/net/transport-loop';
 import type { Link } from '@/net/transport';
 import { def } from '@/levels/testbed/def';
+import { HEROES } from '@/content/heroes';
 import type { GameState, HeroId, MoveInput, SimEvent } from '@/sim/types';
 import { bigState, runSetup } from './net-util';
 
@@ -81,9 +82,9 @@ describe('guest session', { timeout: 60000 }, () => {
     const g = await game(2, BAD, 14, ['linnea', 'tinn', who]); const c = g.guests[1]; expect(c.state.heroes[2].hero).toBe(who); let worst = 0;
     for (const reach of [0, 1]) {
       if (reach) { g.host.send(0, { t: 'cheat', what: 'elite:beetle', v: 12 }); g.run(800); expect(c.state.enemies.length).toBeGreaterThan(5); for (let k = 0; k < 400 && c.state.enemies.length && Math.hypot(c.state.enemies[0].x - shown(c, 2).x, c.state.enemies[0].z - shown(c, 2).z) > 6; k++) { const q = shown(c, 2), t = c.state.enemies[0], d = Math.hypot(t.x - q.x, t.z - q.z); c.setInput(2, { mx: (t.x - q.x) / d, mz: (t.z - q.z) / d, pour: false, focus: 0 }); g.run(17); } }
-      c.setInput(2, still); g.host.send(0, { t: 'cheat', what: 'ult' }); g.run(700); const n = g.ev.guests[1].filter((e) => e.e === 'q').length, p = shown(c, 2); c.stats.error = 0;
-      c.send(2, { t: 'q' }); g.run(110); const q = shown(c, 2); expect(Math.hypot(q.x - p.x, q.z - p.z)).toBeGreaterThan(1); g.run(2500, () => { worst = Math.max(worst, c.stats.error); });
-      expect(g.ev.guests[1].filter((e) => e.e === 'q').length).toBe(n + 1); const a = shown(c, 2), b = g.host.state.heroes[2]; expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(0.03);
+      c.setInput(2, still); g.host.send(0, { t: 'cheat', what: 'ult' }); g.run(700); const n = g.ev.guests[1].filter((e) => e.e === 'cast').length, p = shown(c, 2); c.stats.error = 0;
+      c.send(2, { t: 'cast', slot: HEROES[g.host.state.heroes[2].hero].echo }); g.run(110); const q = shown(c, 2); expect(Math.hypot(q.x - p.x, q.z - p.z)).toBeGreaterThan(1); g.run(2500, () => { worst = Math.max(worst, c.stats.error); });
+      expect(g.ev.guests[1].filter((e) => e.e === 'cast').length).toBe(n + 1); const a = shown(c, 2), b = g.host.state.heroes[2]; expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(0.03);
     }
     console.log(`strike: worst correction ${worst.toFixed(4)} u`); expect(worst).toBeLessThan(0.1);
   });

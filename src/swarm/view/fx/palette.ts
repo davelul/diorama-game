@@ -21,7 +21,7 @@ export const P = {
   smoke: { ...TOWER.smoke, life: [0.35, 0.65], color: '#c4bccb', color2: '#8f879c' },
 } as const;
 
-const COLD = [col('#e6f0ff'), col('#2f62ff')], ICE = [col('#eaf8ff'), col('#2f8fe8')], NEEDLE = [col('#ffe3e8'), col('#c04ad0')];
+const COLD = [col('#e6f0ff'), col('#2f62ff')], ICE = [col('#eaf8ff'), col('#2f8fe8')], NEEDLE = [col('#fffbe0'), col('#f0b030')], THORN = [col('#f0ffd8'), col('#5f9a3c')], RAVEN = [col('#e8e0ff'), col('#7a5ae0')], STARS = [col('#ffffff'), col('#8fb4ff')], HAIL = [col('#ffffff'), col('#7ab8f4')];
 /** one clear star where a blow lands; `few` = only that. BLOW says which way it goes. */
 export function star(c: Core, src: string, x: number, y: number, z: number, crit: boolean, r: (typeof PEST)[keyof typeof PEST] | undefined, few: boolean, hard: boolean): void {
   const s = 0.85 + Math.min(0.4, (r?.size ?? 1) * 0.14), q = few ? 0.8 : 1, { x: bx, y: by, z: bz } = BLOW, blow = c.sprites;
@@ -33,7 +33,8 @@ export function star(c: Core, src: string, x: number, y: number, z: number, crit
     case 'beam': if (Math.random() < 0.4) blow.emit(P.star, x, y, z, bx, by, bz, 0.6 * s * q); break;
     case 'blast': case 'mech': blow.emit(P.thud, x, y, z, bx, by, bz, (src === 'mech' ? 1.15 : 1) * s * q); if (!few && r?.chips) c.toss(T.chip, 1, x, y, z, 2.6, 3.6, col(r.chip), col(r.chip2), 0.7 * s); break;
     case 'melee': blow.emit(P.slash, x, y, z, bx, by, bz, s * q); if (!few) blow.emit(hard ? P.clang : P.star, x, y, z, bx, by, bz, 0.6 * s); break;
-    case 'needle': blow.emit(P.star, x, y, z, bx, by, bz, 0.78 * s * q, NEEDLE[0], NEEDLE[1]); break;
+    case 'needle': case 'thorn': case 'raven': case 'hail': { const cc = src === 'needle' ? NEEDLE : src === 'thorn' ? THORN : src === 'raven' ? RAVEN : HAIL; blow.emit(P.star, x, y, z, bx, by, bz, 0.78 * s * q, cc[0], cc[1]); break; }
+    case 'back': blow.emit(P.crit, x, y, z, bx, by, bz, 0.8 * s * q, STARS[0], STARS[1]); break; // from behind: a white star with four long rays
     default: blow.emit(hard ? P.clang : P.star, x, y, z, bx, by, bz, 0.9 * s * q); if (!few && r?.chips && Math.random() < 0.5) c.toss(T.chip, 1, x, y, z, 2.2, 3, col(r.chip), col(r.chip2), 0.62 * s);
   }
 }

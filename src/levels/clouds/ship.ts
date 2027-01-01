@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Batch, ball, beam, box, cyl, extrude, lathe, plank, ring, rope, sheet, sweep, tube, type V2, type V3 } from './kit';
 import { lerp, smooth } from '@/core/math';
 import { PLACES, ground } from './land';
-import { FROST, GLYPHS, GOLD, IVORY, PI, fan, gem, rune, starPoly } from './craft';
+import { GLYPHS, GOLD, IVORY, PI, fan, gem, rune, starPoly } from './craft';
 
 const M = PLACES.mast, AT: V3 = [-25.4, 4.2, -18.4], YAW = -0.30, LACQUER = '#2f62b6', SCALE = '#eef3ff';
 /** the hull: u 0 stern … 1 bow, a −1 … 1 from one rail round the keel to the other */
@@ -46,7 +46,7 @@ export function ship(b: Batch): void {
     k.at([-1.9, sheer(0.23) - 0.3, 0], () => { k.add(lathe([[0.16, 0], [0.10, 0.1], [0.08, 0.6], [0.14, 0.7]], 8), 'wood.varnish', { color: '#a86a3c' }); k.node('helm', [-0.02, 0.78, 0], 0, (w) => { w.add(ring(0.30, 0.03, 24, 6).rot(0, 0, PI / 2), 'brass.polished', { color: GOLD }); for (let i = 0; i < 6; i++) { const a = (i / 6) * 2 * PI; w.add(tube([[0, 0, 0], [0, Math.sin(a) * 0.40, Math.cos(a) * 0.40]], 0.02, { around: 5 }), 'wood.varnish', { color: '#c98a50' }); } }, (o, t) => { o.rotation.x = 0.5 * Math.sin(t * 0.31); }); });
     for (const [x, c] of [[1.7, '#8c5a3c'], [-0.75, '#7a4f38']] as const) k.at([x, sheer(0.5) - 0.3, R.range(-0.2, 0.2)], R.range(-0.4, 0.4), () => { k.add(box(0.62, 0.32, 0.42, { bevel: 0.02 }), 'wood', { at: [0, 0.16, 0], color: c }); k.add(box(0.66, 0.07, 0.46, { bevel: 0.02 }), 'brass.polished', { at: [0, 0.35, 0], color: GOLD }); });
   }, (o, t) => { o.position.y = AT[1] + 0.22 * Math.sin(t * 0.42); o.position.x = AT[0] + 0.12 * Math.sin(t * 0.27 + 1); o.rotation.order = 'YXZ'; o.rotation.y = YAW + 0.02 * Math.sin(t * 0.19); o.rotation.x = 0.035 * Math.sin(t * 0.51); o.rotation.z = 0.022 * Math.sin(t * 0.42 - 0.8); });
-  b.add(rope([M.x + 0.05, gy + 1.0, M.z - 0.45], [-24.4, AT[1] + 0.55, -17.2], 0.04, 0.5), 'rope', { color: '#d9b56a' }); void smooth;
+  b.add(rope([M.x + 0.05, gy + 1.0, M.z - 0.45], [-24.4, AT[1] + 0.55, -17.2], 0.04, 0.5), 'rope', { color: '#d9b56a' });
   // ---- waiting for wind: jars with lids of gold, a barrel, a coil
-  b.at([-18.8, ground(-18.8, -12.0), -12.0], 0.25, () => { for (const [x, z, h, c] of [[0, 0, 0.72, '#4f8fc8'], [0.52, 0.12, 0.52, '#e0e8f4'], [-0.46, 0.2, 0.58, '#d98a5a'], [0.14, 0.50, 0.40, '#7fc4b8']] as const) { b.add(lathe([[0, 0], [h * 0.26, 0], [h * 0.42, h * 0.42], [h * 0.36, h * 0.72], [h * 0.20, h * 0.86], [h * 0.25, h * 0.94], [0, h * 0.94]], 14), 'ceramic', { at: [x, 0, z], color: c }); b.add(lathe([[h * 0.27, h * 0.94], [h * 0.24, h * 1.02], [h * 0.06, h * 1.08], [h * 0.07, h * 1.15], [0, h * 1.18]], 12), 'brass.polished', { at: [x, 0, z], color: GOLD }); } }); void FROST;
+  b.at([-18.8, ground(-18.8, -12.0), -12.0], 0.25, () => { for (const [x, z, h, c] of [[0, 0, 0.72, '#4f8fc8'], [0.52, 0.12, 0.52, '#e0e8f4'], [-0.46, 0.2, 0.58, '#d98a5a'], [0.14, 0.50, 0.40, '#7fc4b8']] as const) { b.add(lathe([[0, 0], [h * 0.26, 0], [h * 0.42, h * 0.42], [h * 0.36, h * 0.72], [h * 0.20, h * 0.86], [h * 0.25, h * 0.94], [0, h * 0.94]], 14), 'ceramic', { at: [x, 0, z], color: c }); b.add(lathe([[h * 0.27, h * 0.94], [h * 0.24, h * 1.02], [h * 0.06, h * 1.08], [h * 0.07, h * 1.15], [0, h * 1.18]], 12), 'brass.polished', { at: [x, 0, z], color: GOLD }); } });
 }

@@ -2,13 +2,14 @@
 import type { L } from '@/core/i18n';
 import { l } from '@/content/text';
 import type { HeroId, HeroStats, WeaponId } from '../types';
+import { perHero } from '@/content/standins';
 
 export interface TraitDef { id: string; name: L; desc: L; /** level of mastery that teaches it */ at: 5 | 12; stats?(st: HeroStats): void; hp?: number }
 export interface FigureDef {
   id: HeroId; weapon: WeaponId; hp: number; speed: number; /** what the figure is, whatever it wears */ trait: L; /** one is worn at a time: kit.trait 1 or 2, 0 = none */ traits: [TraitDef, TraitDef];
   ult: { name: L; desc: L }; /** plain differences from the others, at this level of the night */ stats(st: HeroStats, level: number): void;
 }
-export const FIGURES: Record<HeroId, FigureDef> = {
+export const FIGURES: Record<HeroId, FigureDef> = perHero<FigureDef>({
   linnea: { id: 'linnea', weapon: 'longbow', hp: 100, speed: 6.2, stats: (st, n) => { st.crit += Math.min(0.4, n * 0.01); },
     trait: l('One per cent more telling hits for every level of the night, up to forty.', 'Én prosent flere kritiske treff for hvert nivå natta gir, opptil førti.'),
     ult: { name: l('The Wild Hunt', 'Oskoreia'), desc: l('Carved stags cross the picture in a row. They do not swerve.', 'Utskårne hjorter krysser bildet på rekke. De svinger ikke unna.') },
@@ -45,7 +46,7 @@ export const FIGURES: Record<HeroId, FigureDef> = {
     traits: [
       { id: 'tinn1', at: 5, name: l('At Attention', 'Giv akt'), desc: l('Standing still for a second: 2 armour more, and 20 % more damage until he moves.', 'Står han stille i ett sekund: 2 rustning mer og 20 % mer skade til han flytter seg.') },
       { id: 'tinn2', at: 12, name: l('Old Soldier', 'Gammel soldat'), desc: l('The first blow every twelve seconds bounces off.', 'Det første slaget hvert tolvte sekund preller av.') }] },
-};
+});
 export const WEAPON_OF = (h: HeroId): WeaponId => FIGURES[h].weapon;
 
 // ------------------------------------------------------------------------------------------------ mastery: 20 levels

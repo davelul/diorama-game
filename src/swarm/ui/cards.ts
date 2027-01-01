@@ -1,4 +1,4 @@
-/** The hand of cards: after a level, at a lamp, at the scales, before one goes. Alone the night waits; in company there is a clock and one sees who is still thinking. */
+/** The hand of cards: after a level, at a beacon, at the scales, before one goes. Alone the night waits; in company there is a clock and one sees who is still thinking. */
 import { View, el, h, q, replay, setClass, setHidden, setText, setVar, t } from '@/ui/dom';
 import { playerSign } from '@/ui/icons';
 import { heroPic } from '@/ui/pictures';

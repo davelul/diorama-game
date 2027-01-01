@@ -1,5 +1,5 @@
 /**
- * Light from below. The melt is by far the biggest lamp in this diorama and it is an area, not a point, so it gets its own light field:
+ * Light from below. The melt is by far the biggest lamp on this island and it is an area, not a point, so it gets its own light field:
  * a small 3D texture holding, for every place in the cavity, which way the melt's light arrives from and how much of it there is.
  * Every material in the scene (rock, iron, pests, heroes, towers) reads it through one global patch, so orange creeps up whatever stands near the lava.
  */

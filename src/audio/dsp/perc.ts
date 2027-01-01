@@ -1,14 +1,14 @@
-/** Percussion found in drawers: felt, hide, brushes, seeds in a tin, clock parts, a very small anvil. */
+/** Percussion for a small band on a small island: felt, hide, brushes, seeds in a tin, wood, a very small anvil. */
 import { ad, add, biquad, buf, cents, env, gain, level, lp1, plate, pulses, Rand, ring, shape, smooth01, svf, sweep, tick, trim, white, type Buf, type Sound } from './core';
 
 export type PercId =
   | 'kick' | 'taiko' | 'boom' | 'bodhran_d' | 'bodhran_t' | 'doum' | 'tek' | 'ka' | 'brush' | 'swish' | 'ride' | 'shaker' | 'seeds' | 'snare' | 'tamb' | 'zill' | 'triangle'
-  | 'wood_hi' | 'wood_lo' | 'clave' | 'tick' | 'tock' | 'tin' | 'anvil_hi' | 'anvil_lo' | 'drip_hi' | 'drip_lo'
+  | 'wood_hi' | 'wood_lo' | 'clave' | 'tin' | 'anvil_hi' | 'anvil_lo' | 'drip_hi' | 'drip_lo'
   | 'bd' | 'sn' | 'rim' | 'hat' | 'hat_o' | 'tom_h' | 'tom_l' | 'crash' | 'clap' | 'rise';
 /** loudness of a full stroke, number of round-robin variants */
 export const PERC: Record<PercId, { lufs: number; n: number }> = {
   kick: { lufs: -19, n: 2 }, taiko: { lufs: -16, n: 3 }, boom: { lufs: -17, n: 1 }, bodhran_d: { lufs: -19, n: 3 }, bodhran_t: { lufs: -25, n: 4 }, doum: { lufs: -18, n: 3 }, tek: { lufs: -23, n: 4 }, ka: { lufs: -26, n: 4 }, brush: { lufs: -26, n: 4 }, swish: { lufs: -29, n: 3 }, ride: { lufs: -29, n: 3 },
-  shaker: { lufs: -30, n: 4 }, seeds: { lufs: -30, n: 4 }, snare: { lufs: -25, n: 4 }, tamb: { lufs: -28, n: 3 }, zill: { lufs: -28, n: 2 }, triangle: { lufs: -29, n: 2 }, wood_hi: { lufs: -26, n: 3 }, wood_lo: { lufs: -24, n: 3 }, clave: { lufs: -24, n: 2 }, tick: { lufs: -28, n: 3 }, tock: { lufs: -27, n: 3 },
+  shaker: { lufs: -30, n: 4 }, seeds: { lufs: -30, n: 4 }, snare: { lufs: -25, n: 4 }, tamb: { lufs: -28, n: 3 }, zill: { lufs: -28, n: 2 }, triangle: { lufs: -29, n: 2 }, wood_hi: { lufs: -26, n: 3 }, wood_lo: { lufs: -24, n: 3 }, clave: { lufs: -24, n: 2 },
   tin: { lufs: -26, n: 3 }, anvil_hi: { lufs: -25, n: 3 }, anvil_lo: { lufs: -23, n: 3 }, drip_hi: { lufs: -26, n: 3 }, drip_lo: { lufs: -24, n: 3 },
   // the drum kit
   bd: { lufs: -18, n: 2 }, sn: { lufs: -21, n: 4 }, rim: { lufs: -25, n: 3 }, hat: { lufs: -31, n: 4 }, hat_o: { lufs: -29, n: 2 }, tom_h: { lufs: -20, n: 2 }, tom_l: { lufs: -19, n: 2 }, crash: { lufs: -23, n: 2 }, clap: { lufs: -24, n: 3 }, rise: { lufs: -26, n: 1 },
@@ -56,8 +56,6 @@ const MAKE: Record<PercId, (sr: number, r: Rand) => Buf | Buf[]> = {
   wood_hi(sr, r) { const x = buf(0.12, sr), f = 1130 * cents(r.range(-30, 30)); ring(x, sr, 0, [[f, 1, 0.06], [f * 1.52, 0.5, 0.04], [f * 2.76, 0.35, 0.022], [f * 4.1, 0.15, 0.014]], 0.6, 0.00012); tick(x, sr, 0, r, 0.0015, 1500, 7000, 0.15); return x; },
   wood_lo(sr, r) { const x = buf(0.16, sr), f = 545 * cents(r.range(-30, 30)); ring(x, sr, 0, [[f, 1, 0.09], [f * 1.61, 0.5, 0.055], [f * 2.76, 0.3, 0.03], [f * 4.3, 0.12, 0.016]], 0.6, 0.0002); tick(x, sr, 0, r, 0.002, 900, 5000, 0.12); return x; },
   clave(sr, r) { const x = buf(0.34, sr), f = 1760 * cents(r.range(-8, 8)); ring(x, sr, 0, [[f, 1, 0.24], [f * 2.71, 0.2, 0.06]], 0.5, 0.0001); ring(x, sr, 0, [[430, 0.3, 0.05]], 0.4, 0.0004); return x; },
-  tick(sr, r) { const x = buf(0.09, sr); ring(x, sr, 0, [[3150, 0.7, 0.03], [4780, 0.5, 0.02], [2080, 0.4, 0.025], [7300, 0.2, 0.012]], 0.5, 0.00005); ring(x, sr, 0.012, [[3150, 0.25, 0.02], [1650, 0.3, 0.02]], 0.5, 0.0001); ring(x, sr, 0, [[410, 0.2, 0.03]], 0.4, 0.0006); void r; return x; },
-  tock(sr, r) { const x = buf(0.11, sr); ring(x, sr, 0, [[1980, 0.7, 0.035], [2960, 0.4, 0.022], [1240, 0.5, 0.032], [4700, 0.15, 0.012]], 0.5, 0.00007); ring(x, sr, 0.014, [[1980, 0.25, 0.02], [1050, 0.3, 0.02]], 0.5, 0.0001); ring(x, sr, 0, [[295, 0.35, 0.045]], 0.45, 0.0006); void r; return x; },
   tin(sr, r) { const x = buf(0.4, sr); ring(x, sr, 0, plate(r, 14, 720, 5200, 0.26, 0.55), 0.35, 0.0001); add(x, burst(0.02, sr, r, 1500, 8000, 0.0003, 0.01), 0.2); return x; },
   anvil_hi(sr, r) { const x = buf(1.5, sr); const f = 1318.5; ring(x, sr, 0, [[f, 0.7, 1.4], [f * 1.003, 0.4, 1.2], [f * 2.41, 0.6, 0.9], [f * 3.87, 0.4, 0.55], [f * 5.6, 0.22, 0.3], [f * 0.5, 0.12, 0.25]], 0.35, 0.00004); tick(x, sr, 0, r, 0.0012, 2500, 11000, 0.22); return x; },
   anvil_lo(sr, r) { const x = buf(1.7, sr); const f = 659.3; ring(x, sr, 0, [[f, 0.7, 1.6], [f * 1.004, 0.4, 1.3], [f * 2.33, 0.6, 1.0], [f * 3.64, 0.4, 0.65], [f * 5.2, 0.25, 0.4], [f * 7.1, 0.12, 0.2]], 0.35, 0.00007); tick(x, sr, 0, r, 0.002, 1500, 8000, 0.25); ring(x, sr, 0, [[120, 0.5, 0.08]], 0.4, 0.001); return x; },

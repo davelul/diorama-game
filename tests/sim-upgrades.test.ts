@@ -9,6 +9,7 @@ import { nth } from '@/content/text';
 import * as content from '@/content';
 import { canBuyPerk, mendPerks, PERK_IDS, PERKS, perksCost, returnPerk } from '@/content/workbench';
 import { heroMods } from '@/sim/mods';
+import { ABILITIES, abilityText } from '@/content/heroes';
 import { HF, type Branch, type HeroId, type TowerId } from '@/sim/types';
 import type { Mob } from '@/sim/world';
 import { flat, Rig } from './sim-util';
@@ -44,37 +45,37 @@ describe('what is offered', () => {
 
 describe('new forms of the abilities', () => {
   /** total damage of one cast on a row of dummies */
-  const cast = (hero: HeroId, key: 'q' | 'r', charms: string[], sec = 6, spots = [28, 29, 30, 31, 32, 33]): { r: Rig; l: Mob[]; sum: number } => { const r = at(hero, charms); const l = spots.map((s) => r.dummy('beetle', s)); still(r); if (key === 'r') r.s.heroes[0].rCharge = 1; r.cmd({ t: key, x: 0.5, z: 0 }); r.run(sec); return { r, l, sum: l.reduce((a, m) => a + lost(m), 0) }; };
+  const cast = (hero: HeroId, key: 'q' | 'r', charms: string[], sec = 6, spots = [28, 29, 30, 31, 32, 33]): { r: Rig; l: Mob[]; sum: number } => { const r = at(hero, charms); const l = spots.map((s) => r.dummy('beetle', s)); still(r); if (key === 'r') r.s.heroes[0].rCharge = 1; if (key === 'q') r.q(0.5, 0); else r.cast('r', 0.5, 0); r.run(sec); return { r, l, sum: l.reduce((a, m) => a + lost(m), 0) }; };
   it('Linnea: a longer rain, a rain that follows', () => {
     const base = cast('linnea', 'q', []).sum; expect(base).toBeGreaterThan(0); expect(cast('linnea', 'q', ['cloudburst']).sum).toBeGreaterThan(base * 1.4);
-    const walk = (c: string[]): number => { const r = at('linnea', c); const m = r.spawn('stag', 24); m.e.hp = m.e.maxHp = 1e6; m.cc = 0; m.base = 4; r.sim.w.heroes[0].m.range = 0; r.cmd({ t: 'q', x: -4, z: 0 }); r.run(4); return lost(m); }; expect(walk(['followingrain'])).toBeGreaterThan(walk([]) * 1.4);
+    const walk = (c: string[]): number => { const r = at('linnea', c); const m = r.spawn('stag', 24); m.e.hp = m.e.maxHp = 1e6; m.cc = 0; m.base = 4; r.sim.w.heroes[0].m.range = 0; r.q(-4, 0); r.run(4); return lost(m); }; expect(walk(['followingrain'])).toBeGreaterThan(walk([]) * 1.4);
   });
   it('Linnea: three stags, or frozen survivors', () => {
-    const r = at('linnea', ['herd']); r.s.heroes[0].rCharge = 1; r.cmd({ t: 'r' }); expect(r.s.soldiers.filter((s) => s.kind === 'stag').length).toBe(3);
+    const r = at('linnea', ['herd']); r.s.heroes[0].rCharge = 1; r.cast('r'); expect(r.s.soldiers.filter((s) => s.kind === 'stag').length).toBe(3);
     const f = cast('linnea', 'r', ['frostriders'], 2.5); expect(f.l.some((m) => m.freezeT > r.s.time)).toBe(true); expect(f.l.some((m) => m.brittle >= CHARMS.frostriders.v.brittle)).toBe(true);
   });
   it('Tinn: twice, or nailed down', () => {
     const base = cast('tinn', 'q', []), two = cast('tinn', 'q', ['doubleload']), nail = cast('tinn', 'q', ['naileddown'], 0.6); expect(two.sum).toBeGreaterThan(base.sum * 1.3); const hit = nail.l.filter((m) => lost(m) > 0); expect(hit.length).toBeGreaterThan(0); for (const m of hit) { expect(m.stunT).toBeGreaterThan(nail.r.s.time); expect(m.brittle).toBeCloseTo(CHARMS.naileddown.v.brittle); }
   });
   it('Tinn: six guards, or guards that go off', () => {
-    const r = at('tinn', ['reserves']); r.s.heroes[0].rCharge = 1; r.cmd({ t: 'r', x: 0, z: 0 }); expect(r.s.soldiers.length).toBe(CHARMS.reserves.v.n);
-    const k = at('tinn', ['powderkegs']); k.s.heroes[0].rCharge = 1; k.cmd({ t: 'r', x: 0, z: 0 }); k.sim.w.heroes[0].m.range = 0; const m = k.dummy('beetle', 30); for (const s of k.s.soldiers) { s.x = s.px = 0; s.z = s.pz = 0; s.hp = 0; } k.run(0.2); expect(lost(m)).toBeGreaterThan(50); expect(k.s.soldiers.length).toBe(0);
+    const r = at('tinn', ['reserves']); r.s.heroes[0].rCharge = 1; r.cast('r', 0, 0); expect(r.s.soldiers.length).toBe(CHARMS.reserves.v.n);
+    const k = at('tinn', ['powderkegs']); k.s.heroes[0].rCharge = 1; k.cast('r', 0, 0); k.sim.w.heroes[0].m.range = 0; const m = k.dummy('beetle', 30); for (const s of k.s.soldiers) { s.x = s.px = 0; s.z = s.pz = 0; s.hp = 0; } k.run(0.2); expect(lost(m)).toBeGreaterThan(50); expect(k.s.soldiers.length).toBe(0);
   });
   it('Flint: two strokes before a rest, or a trail that slows', () => {
-    const r = at('flint', ['twostrokes']); r.cmd({ t: 'q', x: 3, z: 0 }); expect(r.s.heroes[0].qCd).toBeLessThan(1); r.run(1); r.cmd({ t: 'q', x: -3, z: 0 }); expect(r.s.heroes[0].qCd).toBeGreaterThan(5);
-    const s = at('flint', ['slowburn']); s.s.heroes[0].z = 0; const m = s.spawn('beetle', 31); m.e.hp = m.e.maxHp = 1e6; s.cmd({ t: 'q', x: 3, z: 0 }); s.run(0.6); expect(m.slow).toBeLessThan(0.75);
+    const r = at('flint', ['twostrokes']); r.q(3, 0); expect(r.qCd).toBeLessThan(1); r.run(1); r.q(-3, 0); expect(r.qCd).toBeGreaterThan(5);
+    const s = at('flint', ['slowburn']); s.s.heroes[0].z = 0; const m = s.spawn('beetle', 31); m.e.hp = m.e.maxHp = 1e6; s.q(3, 0); s.run(0.6); expect(m.slow).toBeLessThan(0.75);
   });
   it('Flint: midsummer pests burst when they fall, a beacon burns where he aims and hurries towers', () => {
-    const r = at('flint', ['midsummer']); r.s.heroes[0].rCharge = 1; const a = r.dummy('beetle', 30), b = r.dummy('beetle', 31.5); still(r); r.cmd({ t: 'r' }); r.s.zones.length = 0; r.sim.w.zones.length = 0; for (const m of [a, b]) m.burnT = -1; const before = lost(b); r.sim.w.kill(a, 0); r.run(0.3); expect(lost(b)).toBeGreaterThan(before + 10);
-    const k = at('flint', ['beacon']); const t = k.tower(2, 'watch'); k.s.heroes[0].rCharge = 1; k.cmd({ t: 'r', x: 8, z: 0 }); k.run(0.2); expect(k.s.zones.some((z) => z.kind === 'fire' && z.x > 6)).toBe(true); expect(t.key).toBeCloseTo(CHARMS.beacon.v.rate);
+    const r = at('flint', ['midsummer']); r.s.heroes[0].rCharge = 1; const a = r.dummy('beetle', 30), b = r.dummy('beetle', 31.5); still(r); r.cast('r'); r.s.zones.length = 0; r.sim.w.zones.length = 0; for (const m of [a, b]) m.burnT = -1; const before = lost(b); r.sim.w.kill(a, 0); r.run(0.3); expect(lost(b)).toBeGreaterThan(before + 10);
+    const k = at('flint', ['beacon']); const t = k.tower(2, 'watch'); k.s.heroes[0].rCharge = 1; k.cast('r', 8, 0); k.run(0.2); expect(k.s.zones.some((z) => z.kind === 'fire' && z.x > 6)).toBe(true); expect(t.key).toBeCloseTo(CHARMS.beacon.v.rate);
   });
   it('Nål: more pests on the thread, or pulled together', () => {
     const o = cast('naal', 'q', ['overlock'], 0.2, [27, 28, 29, 30, 31, 32, 33, 34]); expect(o.l.filter((m) => m.stitch).length).toBe(8);
-    const d = at('naal', ['drawstring']); const l = [27, 29, 31, 32].map((s) => d.dummy('beetle', s)); const lead = (): number => Math.max(...l.map((m) => m.e.s)), last = (): number => Math.min(...l.map((m) => m.e.s)); still(d); const a0 = lead(), b0 = last(); d.cmd({ t: 'q', x: 0, z: 0 }); d.run(0.5); expect(l.every((m) => m.stunT > d.s.time)).toBe(true); d.run(1); expect(lead()).toBeLessThan(a0 - 1.5); expect(last()).toBeCloseTo(b0, 1);
+    const d = at('naal', ['drawstring']); const l = [27, 29, 31, 32].map((s) => d.dummy('beetle', s)); const lead = (): number => Math.max(...l.map((m) => m.e.s)), last = (): number => Math.min(...l.map((m) => m.e.s)); still(d); const a0 = lead(), b0 = last(); d.q(0, 0); d.run(0.5); expect(l.every((m) => m.stunT > d.s.time)).toBe(true); d.run(1); expect(lead()).toBeLessThan(a0 - 1.5); expect(last()).toBeCloseTo(b0, 1);
   });
   it('Nål: a thicker blanket, or a hurry', () => {
-    const r = at('naal', ['lining']); r.s.lampHp = 50; r.s.heroes[0].rCharge = 1; r.cmd({ t: 'r' }); expect(r.s.lampHp).toBe(50 + CHARMS.lining.v.heal); expect(r.s.lampShield).toBe(CHARMS.lining.v.shield);
-    const t = at('naal', ['tailorsrush']); const w = t.tower(1, 'watch'); t.s.heroes[0].rCharge = 1; t.cmd({ t: 'r' }); expect(w.key).toBeCloseTo(CHARMS.tailorsrush.v.haste); expect(t.sim.w.heroes[0].haste).toBeCloseTo(CHARMS.tailorsrush.v.haste);
+    const r = at('naal', ['lining']); r.s.lampHp = 50; r.s.heroes[0].rCharge = 1; r.cast('r'); expect(r.s.lampHp).toBe(50 + CHARMS.lining.v.heal); expect(r.s.lampShield).toBe(CHARMS.lining.v.shield);
+    const t = at('naal', ['tailorsrush']); const w = t.tower(1, 'watch'); t.s.heroes[0].rCharge = 1; t.cast('r'); expect(w.key).toBeCloseTo(CHARMS.tailorsrush.v.haste); expect(t.sim.w.heroes[0].haste).toBeCloseTo(CHARMS.tailorsrush.v.haste);
   });
 });
 
@@ -136,12 +137,13 @@ describe('in plain numbers', () => {
 describe('every word on every card, in both languages', () => {
   const walk = (o: unknown, at: string, out: [string, string, 'en' | 'no'][], seen = new Set<unknown>()): void => { if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o); const q = o as Record<string, unknown>; if (typeof q.en === 'string' && typeof q.no === 'string') { out.push([at, q.en, 'en'], [at, q.no, 'no']); return; } for (const k in q) walk(q[k], `${at}.${k}`, out, seen); };
   const all: [string, string, 'en' | 'no'][] = []; walk(content, 'content', all); for (const t of Object.keys(TOWERS) as TowerId[]) for (const [lv, b] of [[1, ''], [2, ''], [3, ''], [4, 'a'], [4, 'b']] as [number, Branch][]) walk(describeTower(t, lv, b), `${t}${lv}${b}`, all);
-  const heroes: HeroId[] = ['linnea', 'tinn', 'flint', 'naal']; for (const h of heroes) for (const c of CHARM_IDS) walk(charmSummary(h, [c], [], c), `sum.${h}.${c}`, all);
+  const heroes: HeroId[] = ['linnea', 'tinn', 'flint', 'naal']; for (const h of heroes) for (const c of CHARM_IDS) walk(charmSummary(h, [c], [], c), `sum.${h}.${c}`, all); for (const a of Object.values(ABILITIES)) for (const r of [1, 2, 3, 4]) walk(abilityText(a, r), `${a.id}${r}`, all);
+  /** sentences with a gap in them: abilities are read above with the numbers in, the others nobody is shown yet */ const gaps = /\.ABILITIES\.|\.TALENTS\.|\.TOWERS\.\w+\.(wake|ways|sig)\b/;
   it('ordinals and plurals', () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 103].map((n) => nth(n).en)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '103rd']); expect(nth(3).no).toBe('3.'); expect(all.length).toBeGreaterThan(600);
     const ordinals = (t: string): boolean => [...t.matchAll(/(\d+)(st|nd|rd|th)\b/g)].every((m) => m[0] === nth(Number(m[1])).en);
     const one = { en: /(^|[^\d.,])1 (steps|seconds|coins|pests|waves|arrows|stars|times|points|shots|guards|beams|soldiers)\b/, no: /(^|[^\d.,])1 (sekunder|mynter|bølger|piler|stjerner|ganger|vakter|stråler|soldater|amuletter)(?![a-zæøå])/ };
-    expect(all.filter(([, t, g]) => /[{}]|undefined|NaN| {2}/.test(t) || !ordinals(t) || one[g].test(t))).toEqual([]);
+    expect(all.filter(([at, t, g]) => (!gaps.test(at) && /[{}]/.test(t)) || /undefined|NaN| {2}/.test(t) || !ordinals(t) || one[g].test(t))).toEqual([]);
   });
   it('numbers have a decimal comma in Norwegian and a point in English', () => { expect(all.filter(([, s, g]) => (g === 'no' ? /\d\.\d/.test(s) : /\d,\d(?!\d\d)/.test(s)))).toEqual([]); });
 });

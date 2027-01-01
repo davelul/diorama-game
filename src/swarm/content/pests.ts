@@ -2,6 +2,7 @@
 import type { L } from '@/core/i18n';
 import { l } from '@/content/text';
 import type { EnemyId } from '../types';
+import { perPest } from '@/content/standins';
 
 /** how it moves and what one can learn about it */
 export type Mind = 'walk' | 'weave' | 'march' | 'flutter' | 'roll' | 'flank' | 'case' | 'burrow' | 'spit' | 'mend' | 'dive' | 'charge' | 'jump' | 'boss';
@@ -11,7 +12,7 @@ export interface PestDef {
   /** for the album: what it does at night and what helps */ habit: L;
 }
 const P = (hp: number, speed: number, r: number, mass: number, dmg: number, xp: number, mind: Mind, cost: number, habit: L, more: Partial<PestDef> = {}): PestDef => ({ hp, speed, r, mass, dmg, xp, mind, cost, habit, armour: 0, alt: 0, cc: 1, ...more });
-export const PESTS: Record<EnemyId, PestDef> = {
+export const PESTS: Record<EnemyId, PestDef> = perPest({
   silverfish: P(5, 4.1, 0.32, 0.5, 5, 1, 'weave', 0.5, l('Comes at a run, in curves. One of them is nothing. It is never one of them.', 'Kommer løpende, i svinger. Én av dem er ingenting. Det er aldri én av dem.')),
   beetle: P(10, 2.35, 0.5, 1, 7, 1, 'walk', 1, l('Walks straight at the light. Has no other ideas.', 'Går rett mot lyset. Har ingen andre ideer.')),
   dustbunny: P(20, 2.05, 0.7, 1.3, 8, 2, 'walk', 1.6, l('Comes apart into three. Best done at a distance.', 'Går i tre deler. Gjøres best på avstand.')),
@@ -31,7 +32,7 @@ export const PESTS: Record<EnemyId, PestDef> = {
   centipede: P(1650, 2.3, 1.1, 30, 18, 60, 'boss', 1, l('Runs in long lines and throws its tail around. Curls up when it has had enough, and that is when it sheds its plates.', 'Løper i lange linjer og slenger halen rundt seg. Krøller seg sammen når den har fått nok, og da mister den platene.'), { cc: 0.3, armour: 4 }),
   mouse: P(1900, 2.0, 1.9, 60, 21, 60, 'boss', 1, l('Jumps, and the ground jumps with it. Then it eats something, and is better. Interrupt the meal.', 'Hopper, og bakken hopper med. Så spiser den litt og blir bedre. Forstyrr måltidet.'), { cc: 0.3 }),
   hawkmoth: P(1600, 2.6, 1.6, 30, 20, 60, 'boss', 1, l('Dives along a line, beats up dust, and puts out every light but yours for a while.', 'Stuper langs en linje, virvler opp støv og slukker alle lys unntatt ditt en stund.'), { cc: 0.3, armour: 1, alt: 2.2 }),
-};
+});
 /** A fine specimen: larger, tougher, carries a chest. Heavy ones grow less. */
 /** nobody walks faster than this, however late it is: a figure can always walk away (rushes, which are announced, are another matter) */ export const FASTEST = 5.2;
 /** announced blows (lanes and circles) of ordinary pests at one figure: so many at a time, one more from `late` on, and at least `gap` seconds between two */ export const AIMS = { most: 3, late: 720, gap: 0.35 };

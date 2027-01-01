@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { BitReader, BitWriter, WireError } from '@/net/bits';
 import { buildFrame, diffState, frameToState, newLives, readEvents, readFrame, writeEvents, writeFrame, type Frame } from '@/net/codec';
-import { canon, equal, readDelta, readValue, writeDelta, writeValue, type Json } from '@/net/value';
+import { EVENTS, TABLES, value } from '@/net/schema';
+import { canon, equal, readDelta, readValue, WORD_COUNT, writeDelta, writeValue, type Json } from '@/net/value';
 import { Rng } from '@/core/rng';
 import { Sim } from '@/sim/sim';
 import { def } from '@/levels/testbed/def';
-import type { GameState, SimEvent } from '@/sim/types';
+import { HEROES } from '@/content/heroes';
+import type { Command, GameState, SimEvent } from '@/sim/types';
 import { bigState, runSetup } from './net-util';
 
 describe('bits', () => {
@@ -41,7 +43,7 @@ describe('state codec', { timeout: 60000 }, () => {
     sim.step([], [0, 1, 2, 3].map((slot) => ({ slot, cmd: { t: 'ready' as const, on: true } })));
     for (let i = 0; i < 2400; i++) {
       const inp = [0, 1, 2, 3].map((s) => ({ mx: Math.sin(i / 40 + s), mz: Math.cos(i / 33 + s * 2), pour: i % 200 > 150, focus: 0 }));
-      const cmds = i % 97 === 5 ? [0, 1, 2, 3].map((slot) => ({ slot, cmd: { t: (['dash', 'q', 'r'] as const)[(i + slot) % 3] } })) : i % 300 === 10 ? [{ slot: 0, cmd: { t: 'ready' as const, on: true } }] : [];
+      const cmds = i % 97 === 5 ? [0, 1, 2, 3].map((slot) => ({ slot, cmd: ([{ t: 'dash' }, { t: 'cast', slot: HEROES[sim.state.heroes[slot].hero].echo }, { t: 'cast', slot: 'r' }] satisfies Command[])[(i + slot) % 3] })) : i % 300 === 10 ? [{ slot: 0, cmd: { t: 'ready' as const, on: true } }] : [];
       if (sim.state.draft) for (let s = 0; s < 4; s++) { const id = sim.state.draft.options[s]?.[0]; if (id && !sim.state.draft.picked[s]) cmds.push({ slot: s, cmd: { t: 'charm', id } } as never); }
       sim.step(inp, cmds);
       if (i % 2) continue;
@@ -62,6 +64,15 @@ describe('state codec', { timeout: 60000 }, () => {
     const s2 = structuredClone(s); s2.enemies[0].aura = 'silver'; s2.enemies.splice(5, 3); s2.enemies.reverse(); s2.enemies[2].x += 3; s2.futureThing.n = 0.5; s2.heroes[0].charms.push('c'); s2.tick += 2;
     const f2 = buildFrame(s2 as unknown as GameState, 8, 66, 0, f); expect(diffState(s2 as unknown as GameState, frameToState(trip(g, f2).frame))).toEqual([]);
   });
+  it('a record with every optional field left out comes back with its defaults and without extras', () => {
+    const s = structuredClone(bigState(2, 3)) as unknown as Record<string, any>; s.zones = [{ id: 1, kind: 'fire', x: 1, z: 1, r: 1, t: 0, dur: 1, owner: 0 }]; for (const k of ['mark', 'held', 'maxShield', 'act', 'actD']) delete s.enemies[0][k]; for (const k of ['craft', 'mode', 'act', 'lent', 'by']) delete s.towers[0][k];
+    const f = buildFrame(s as unknown as GameState, 1, 0, 0, null), g = trip(null, f).frame, n = frameToState(g); expect(diffState(s as unknown as GameState, n)).toEqual([]);
+    expect(n.zones[0]).toMatchObject({ dir: 0, len: 0, path: -1, v: 0, p: 0 }); expect(n.enemies[0]).toMatchObject({ mark: 0, held: 0, maxShield: 0, act: '', actD: 0 }); expect(n.towers[0]).toMatchObject({ craft: 0, mode: 0, act: 0, lent: 0, by: -1 });
+    TABLES.forEach((t, i) => { const lists: Record<string, string[]> = { heroes: ['playerId', 'name', 'charms', 'craft', 'kept', 'woke'], towers: ['beams'] }; for (const [id, r] of g.tabs[i]!.recs) expect(Object.keys(r.x ?? {}).filter((k) => !lists[t.key]?.includes(k)), `${t.key} ${id}`).toEqual([]); });
+    // events the same way: what is left out is not sent, and it does not make the event a generic one
+    for (const l of EVENTS) { const e = { e: l.key } as unknown as SimEvent, w = new BitWriter(); writeEvents(w, [{ i: 1, tick: 5, ev: e }], 5); const by = w.finish(), got = readEvents(new BitReader(by), 5)[0].ev as unknown as Record<string, unknown>; expect(by.length, l.key).toBeLessThan(8); expect(Object.keys(got).sort(), l.key).toEqual(['e', ...l.fields.map((q) => q.k)].sort()); for (const q of l.fields) expect(got[q.k], `${l.key}.${q.k}`).toEqual(value(q, q.def)); }
+  });
+  it('the dictionary is no longer than its code', () => { expect(WORD_COUNT).toBeLessThanOrEqual(512); });
   it('falls back to generic when ids are unusable', () => {
     const s = structuredClone(bigState(2, 5)) as unknown as Record<string, any>; s.zones = [{ id: 1, kind: 'fire', x: 1, z: 1, r: 1, t: 0, dur: 1, owner: 0 }, { id: 1, kind: 'web', x: 2, z: 1, r: 1, t: 0, dur: 1, owner: 0 }]; delete s.soldiers;
     const f = buildFrame(s as unknown as GameState, 1, 0, 0, null); expect(diffState(s as unknown as GameState, frameToState(trip(null, f).frame))).toEqual([]);
@@ -81,7 +92,7 @@ describe('state codec', { timeout: 60000 }, () => {
       { e: 'wave', wave: 3, boss: null }, { e: 'shot', owner: 101, kind: 'bead', x: 4, y: 1, z: 2, dir: 0 }, { e: 'newthing', foo: 'bar' }, { e: 'tell', id: 5, x: 1, z: 2, r: 3, dir: 0.5, len: 4, dur: 1 }, { e: 'coin', x: 1, z: 1, value: 1 },
     ] as unknown as SimEvent[];
     const list = ev.map((e, i) => ({ i: 40 + i * (i > 3 ? 2 : 1), tick: 100 + (i >> 1), ev: e })); const w = new BitWriter(); writeEvents(w, list, 104);
-    const got = readEvents(new BitReader(w.finish()), 104); expect(got.map((g) => [g.i, g.tick])).toEqual(list.map((g) => [g.i, g.tick])); expect(got.map((g) => g.ev)).toEqual(ev);
+    const got = readEvents(new BitReader(w.finish()), 104); expect(got.map((g) => [g.i, g.tick])).toEqual(list.map((g) => [g.i, g.tick])); expect(got.map((g) => g.ev)).toEqual(ev.map((e) => (e.e === 'hit' ? { ...e, g: 0 } : e)));
   });
 });
 void ({} as Json);

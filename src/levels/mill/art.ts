@@ -13,13 +13,14 @@ import { createStream, createWaterfall, Motes } from '@/render/water';
 import { U } from '@/render/shared';
 import { damp, smooth } from '@/core/math';
 import { Hearth } from '@/view/hearth';
-import { BRIDGE, BROOK, CART, LANTERNS, MILL, PLACES as Q, PLANKS, WATER_Y, bedHalf, brookPath, ground, onBridge } from './land';
+import { BRIDGE, BROOK, CART, LANTERNS, MILL, P, PLACES as Q, PLANKS, WATER_Y, bedHalf, brookPath, ground, onBridge, paths } from './land';
 import { Gale, Geese, Swallows, bees, smoke } from './air';
 import { farm } from './farm';
 import { gates as makeGates } from './gates';
 import { barley, crow, highField, plantFields, stubble, wheat } from './fields';
 import { HOURS } from './hours';
 import { ISLE, grow } from './isle';
+import { keepOpen } from './open';
 import { Magic } from './magic';
 import { GIANT } from './places';
 import { WHEEL_W, watermill } from './watermill';
@@ -65,7 +66,7 @@ export const buildArt: ArtBuilder = async ({ def, rng, engine, quality }) => {
     group.add(rocks(engine, 'stone', small, { variants: 4, tint: '#d9d2c4', terrain: land }), rocks(engine, 'boulder', big, { variants: 3, tint: '#cfc9bd', top: 'moss', topAmount: 0.42, terrain: land }));
   }
   // ---- plants, the island under it all
-  const tris = want('green') ? plantFields(engine, def, rng, land, group) : 0; const isle = buildPlinth(engine, def, { strata: 'loam', island: { ...ISLE, dress: grow } }); group.add(isle.group); off.push(() => isle.dispose());
+  const tris = want('green') ? plantFields(engine, def, rng, land, group) : 0; const isle = buildPlinth(engine, def, { strata: 'loam', island: { ...ISLE, dress: grow } }); keepOpen(isle.group, paths, P, ground); group.add(isle.group); off.push(() => isle.dispose());
   // ---- water: the brook, the flume, the wheel at work
   const wet: { update(dt: number, t?: number): void }[] = [];
   if (want('water')) {

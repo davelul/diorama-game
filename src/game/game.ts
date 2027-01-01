@@ -10,7 +10,7 @@ import { vfxSettings } from '@/view/vfx';
 import { setPlotPreview, type PlotPreview } from '@/view/plots';
 import { createLobby, lastRoom, NetError, netErrorText, netStatusText, type NetLaunch, type NetNotice, type NetSession, type NightLaunch } from '@/net';
 import { MenuFlow, UI, type RunRequest } from '@/ui';
-import { unlockedTowers } from '@/content/progress';
+import { playerCard, playerSeat } from '@/ui/card';
 import { audio } from '@/audio';
 import { tr, type L } from '@/core/i18n';
 import { clamp, damp } from '@/core/math';
@@ -64,7 +64,7 @@ export class Game {
     });
     this.ui.onSound = (id) => audio.ui(id);
     this.ui.store.onChange(() => this.applySettings()); this.applySettings();
-    this.lobby.runExtras = () => ({ unlockedTowers: unlockedTowers(this.ui.store.profile) });
+    this.lobby.card = () => playerCard(this.ui.store);   // what the room asks for in the moment a run starts
     this.lobby.onLaunch = (l) => this.launch(l); this.lobby.onNight = (l) => { void this.launchNight(l); };
     this.lobby.onHanded = (from, to) => { this.news = tr(to === null ? netStatusText.handedToYou : netStatusText.handed, { host: from, name: to ?? '' }); this.run?.hud.toast(this.news); this.night?.toast(this.news); };
     // an old page cannot fetch pieces of itself that a new release has replaced, and cannot play with friends who have the new one: get it, keeping the address
@@ -197,7 +197,7 @@ export class Game {
     });
   }
   /** The same again, with what has been won since. */
-  private again(req: RunRequest): RunRequest { const setup: RunSetup = { ...req.setup, unlockedTowers: req.setup.mode === 'daily' ? undefined : unlockedTowers(this.ui.store.profile), seed: req.setup.mode === 'daily' ? req.setup.seed : (req.setup.seed * 48271 + 11) >>> 0 }; return { ...req, setup }; }
+  private again(req: RunRequest): RunRequest { const day = req.setup.mode === 'daily', setup: RunSetup = { ...req.setup, players: req.setup.players.map((p, i) => (i === req.localSlots[0] && !day ? { ...playerSeat(this.ui.store), playerId: p.playerId, name: p.name } : p)), seed: day ? req.setup.seed : (req.setup.seed * 48271 + 11) >>> 0 }; return { ...req, setup }; }
   private finish(r: Run): void {
     r.over = true; keepAwake(false); this.ui.stopHud(); if (r.net && this.solo(r)) { this.lobby.leave(); r.net = null; } const s = r.session.state; const go = (id: LevelId): void => { void this.start(this.again({ ...r.req, setup: { ...r.req.setup, levelId: id, mode: 'campaign', mutators: [] } })); };
     this.ui.result({

@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '@/core/rng';
 import { diagnose, kindOf, kindsIn } from '@/net/diagnose';
 import { netAdvice } from '@/net/errors';
+import { heroesBuilt, TALENTS } from '@/content/heroes';
+import { towersBuilt } from '@/content/towers';
+import { PERK_IDS } from '@/content/workbench';
+import { guard } from '@/net/guard';
+import { cleanProfile } from '@/net/names';
+import { PROTOCOL } from '@/net/protocol';
 import { capture, readCheckpoint, revive } from '@/net/revive';
 import { def } from '@/levels/testbed/def';
 import { Bot, COMPETENT } from '@/sim/bot';
 import { Sim } from '@/sim/sim';
-import type { Command, MoveInput } from '@/sim/types';
+import { TOWER_IDS, type Command, type MoveInput, type PlayerSetup, type RunSetup } from '@/sim/types';
 import { runSetup } from './net-util';
 
 const wire = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
@@ -23,10 +29,20 @@ describe('a run that outlives its machine', { timeout: 60000 }, () => {
     const { sim, setup } = played(7), a = sim.state, c = readCheckpoint(wire(capture(sim, setup)))!, b = revive(c, def).state; expect(a.phase).toBe('build'); expect(a.towers.length).toBeGreaterThan(1);
     for (const k of ['wave', 'waves', 'gold', 'goldEarned', 'lampHp', 'lampMaxHp', 'score', 'stats', 'unlocked', 'day', 'lamp', 'prices', 'mutators', 'seed', 'nextWave', 'time', 'tick'] as const) expect(b[k], k).toEqual(a[k]);
     expect(b.towers.map((t) => [t.id, t.type, t.level, t.branch, t.plot, t.maxHp, t.range, t.kills, t.invested])).toEqual(a.towers.map((t) => [t.id, t.type, t.level, t.branch, t.plot, t.maxHp, t.range, t.kills, t.invested]));
-    for (const k of ['hero', 'name', 'charms', 'range', 'shotPeriod', 'qCdMax', 'dashCdMax', 'rCharge', 'coins', 'state'] as const) expect(b.heroes.map((h) => h[k]), k).toEqual(a.heroes.map((h) => h[k]));
+    for (const k of ['hero', 'name', 'charms', 'range', 'shotPeriod', 'aCdMax', 'bCdMax', 'cCdMax', 'dashCdMax', 'aR', 'bR', 'cR', 'rR', 'hand', 'craft', 'dashD', 'rCharge', 'coins', 'state'] as const) expect(b.heroes.map((h) => h[k]), k).toEqual(a.heroes.map((h) => h[k]));
     expect(b.buildT).toBeGreaterThanOrEqual(12);
   });
   it('can be played on to the end', () => { const { sim, setup, bots } = played(3), b = revive(readCheckpoint(wire(capture(sim, setup)))!, def), w = b.state.wave; run(b, bots, (s) => s.state.wave >= w + 2 || s.state.phase === 'defeat', 30 * 300); expect(b.state.wave).toBeGreaterThanOrEqual(w + 2); expect(b.state.stats.kills).toBeGreaterThan(sim.state.stats.kills); });
+  it('every seat comes out of the setup, the box and the new world exactly as it went in', () => {
+    const rng = new Rng(77), some = <T,>(from: readonly T[], n: number): T[] => [...from].sort(() => rng.next() - 0.5).slice(0, n), signs = '012345cdew'.split(''), stars = [0, 12, 60, 120]; let hands = 0, gifts = 0;
+    for (let k = 0; k < 50; k++) {
+      const seats = Array.from({ length: 4 }, (_, i): PlayerSetup => { const hero = rng.pick(heroesBuilt()), card = cleanProfile({ name: 'P' + i, hero, color: i, perks: some(PERK_IDS, rng.int(0, 20)), stars: rng.pick(stars), towers: some(TOWER_IDS, rng.int(0, 24)), hand: some(TOWER_IDS, rng.int(0, 12)), craft: Array.from({ length: 24 }, () => rng.pick(signs)).join(''), talents: some(Object.keys(TALENTS), rng.int(0, 12)), outfit: rng.int(0, 2), mastery: rng.int(1, 20) }); hands += card.hand.length; gifts += card.talents.length; return guard.seat('p' + i, card, i, runSetup(1)) as PlayerSetup; });
+      const setup: RunSetup = { ...runSetup(1), players: seats }, c = readCheckpoint(wire(capture(new Sim(structuredClone(setup), def), setup)))!; expect(c, String(k)).not.toBeNull(); expect(c.setup.players).toEqual(seats); const b = revive(c, def);
+      b.state.heroes.forEach((h, i) => expect([h.hero, TOWER_IDS.filter((_, n) => h.hand >> n & 1), h.craft]).toEqual([seats[i].hero, TOWER_IDS.filter((t) => !seats[i].hand.length ? towersBuilt().includes(t) : seats[i].hand.includes(t)), seats[i].craft]));
+    }
+    expect(hands).toBeGreaterThan(200); if (Object.keys(TALENTS).length > 20) expect(gifts).toBeGreaterThan(50);
+  });
+  it('made under other rules is no picture at all', () => { const { sim, setup } = played(1), c = wire(capture(sim, setup)) as { p?: number }; expect(c.p).toBe(PROTOCOL); expect(readCheckpoint(c)).not.toBeNull(); for (const p of [PROTOCOL - 1, PROTOCOL + 1, '5', null, undefined]) expect(readCheckpoint({ ...c, p })).toBe(null); });
   it('is not taken in the middle of a wave', () => { const { sim, setup, bots } = played(2); run(sim, bots, (s) => s.state.phase === 'wave'); expect(capture(sim, setup)).toBe(null); });
   it('garbage from storage or from a peer is refused or harmless', () => {
     for (const v of [null, 1, 'x', {}, { setup: {} }, { setup: runSetup(2), state: null, more: {} }, { setup: runSetup(2), state: { heroes: [] }, more: {} }]) expect(readCheckpoint(v)).toBe(null);

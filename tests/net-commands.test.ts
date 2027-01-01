@@ -9,7 +9,7 @@ describe('commands from guests', () => {
     // the type makes this list fail to compile when the sim learns a new command
     const every: { [K in Command['t']]: (Command & { t: K })[] } = {
       select: [{ t: 'select', plot: 1, tower: 'watch' }, { t: 'select', plot: 1, tower: 'watch', branch: 'b' }], build: [{ t: 'build', plot: 0, tower: 'lens' }], upgrade: [{ t: 'upgrade', plot: 2 }, { t: 'upgrade', plot: 2, branch: 'a' }], sell: [{ t: 'sell', plot: 3 }],
-      dash: [{ t: 'dash' }], q: [{ t: 'q' }, { t: 'q', x: 1.5, z: -2.25 }], r: [{ t: 'r' }, { t: 'r', x: 0, z: 3 }], mech: [{ t: 'mech', index: 0 }], lamp: [{ t: 'lamp' }], ready: [{ t: 'ready', on: true }, { t: 'ready', on: false }], charm: Object.keys(CHARMS).map((id) => ({ t: 'charm', id })), reroll: [{ t: 'reroll' }], ping: [{ t: 'ping', x: 1, z: 2, kind: 1 }], speed: [], cheat: [],
+      dash: [{ t: 'dash' }], cast: [{ t: 'cast', slot: 'a' }, { t: 'cast', slot: 'b', x: 1.5, z: -2.25 }, { t: 'cast', slot: 'r', x: 0, z: 3 }], rank: [{ t: 'rank', slot: 'c' }, { t: 'rank', slot: 'r', form: 2 }], unrank: [{ t: 'unrank' }], mode: [{ t: 'mode', plot: 1, mode: 2 }], keep: [{ t: 'keep', id: 'whetstone' }], twice: [{ t: 'twice' }], pass: [{ t: 'pass' }], mech: [{ t: 'mech', index: 0 }], lamp: [{ t: 'lamp' }], ready: [{ t: 'ready', on: true }, { t: 'ready', on: false }], charm: Object.keys(CHARMS).map((id) => ({ t: 'charm', id })), reroll: [{ t: 'reroll' }], ping: [{ t: 'ping', x: 1, z: 2, kind: 1 }], speed: [], cheat: [],
     };
     const mechs = def.mechs.length ? def.mechs : [{} as never]; for (const c of Object.values(every).flat()) expect(cleanCommand(JSON.parse(JSON.stringify(c)), { ...def, mechs })).toEqual(c);
   });

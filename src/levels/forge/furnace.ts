@@ -25,7 +25,7 @@ const fang = (r: number, h: number): ReturnType<typeof lathe> => lathe([[r, 0], 
 export interface Furnace { update(dt: number, t: number, heat: number): void; lamp(hp: number, hitAge: number): void; /** 0 asleep … 1 wide awake: the wonder */ wake: number; dispose(): void }
 export function buildFurnace(b: Batch): (built: Built, engine: Engine) => Furnace {
   const F = P.furnace, g = ground(F.x, F.z + 1.5) - 0.05, Y = 0.62; const S = { hp: 1, hit: 99, blink: 0, next: 2, air: 0, breath: 0, lid: 0.7, wake: 0 };
-  const eyeX = 1.62, eyeY = 5.25, EY = skin(eyeX, eyeY), eyeZ = EY.z + 0.10, eyeR: V3 = [EY.pitch * 0.35 + 0.02, EY.yaw * 0.5, 0];
+  const eyeX = 1.62, eyeY = 5.25, EY = skin(eyeX, eyeY), eyeZ = EY.z + 0.16, eyeR: V3 = [-0.30, EY.yaw * 0.5, 0];
   b.at([F.x, g, F.z], F.rot, () => {
     b.add(box(8.6, 0.55, 5.6, { bevel: 0.1 }), 'granite', { at: [0, 0.12, 0.2], color: '#7c74a6' }); b.add(box(7.6, 0.4, 5.0, { bevel: 0.08 }), 'granite', { at: [0, 0.55, 0.05], color: '#958dbe' }); for (const s of [-1, 1]) for (const z of [-1.6, 0.2, 2.0]) b.add(ball(0.13, 8, 0.8), 'brass', { at: [s * 4.05, 0.42, z], color: GOLD });
     b.at([0, Y, 0], () => {
@@ -83,7 +83,7 @@ export function buildFurnace(b: Batch): (built: Built, engine: Engine) => Furnac
       update(dt, t, heat) {
         const hurt = S.hit < 1.1 ? 1 - S.hit / 1.1 : 0; S.wake = damp(S.wake, api.wake, api.wake > S.wake ? 9 : 1.6, dt); S.air += dt * (0.8 + 0.7 * heat + 2.5 * hurt + 3 * S.wake); S.breath = 0.5 + 0.5 * Math.sin(S.air); S.next -= dt; if (S.next < 0) { S.next = 3.2 + ((Math.sin(t * 91.7) * 43758.5) % 1 + 1) % 1 * 5; S.blink = 1; } S.blink = Math.max(0, S.blink - dt * 3.2);
         // asleep with one thought awake: half shut by night, a little less so at noon; wide open for the hammer, and for whoever bites the star
-        const lid = lerp(0.44, 0.38, heat) + 0.1 * (1 - S.hp); S.lid = damp(S.lid, Math.min(lid, lerp(lid, -0.05, Math.max(S.wake, hurt * 1.4))), 8, dt); const shut = Math.max(S.lid, S.blink > 0 && S.wake < 0.2 ? Math.sin(S.blink * Math.PI) : 0);
+        const lid = lerp(0.30, 0.34, heat) + 0.1 * (1 - S.hp); S.lid = damp(S.lid, Math.min(lid, lerp(lid, -0.05, Math.max(S.wake, hurt * 1.4))), 8, dt); const shut = Math.max(S.lid, S.blink > 0 && S.wake < 0.2 ? Math.sin(S.blink * Math.PI) : 0);
         for (let i = 0; i < 2; i++) lids[i].quaternion.copy(base[i]).multiply(rx.setFromAxisAngle(X, lerp(-0.60, 1.35, clamp01(shut + 0.05))));
         look.set(Math.sin(t * 0.31) * 0.7 - 0.25 + 0.3 * Math.sin(t * 0.83), -0.5 + 0.3 * Math.sin(t * 0.47)); if (hurt > 0) look.set(-0.05, -0.95); if (S.wake > 0.1) look.lerp(new THREE.Vector2(-0.95, -0.35), Math.min(1, S.wake * 1.5));
         const m = eyeMat.uniforms; m.uHeat.value = lerp(0.62, 1.0, heat) * (0.55 + 0.45 * S.hp); m.uAng.value = damp(m.uAng.value as number, Math.max(hurt, (1 - S.hp) * 0.7), 6, dt); m.uWake.value = S.wake; fire.uniforms.uK.value = (0.55 + 0.35 * heat) * (0.9 + 0.2 * S.breath) + 0.5 * S.wake; for (const q of puffs) q.amount = 0.35 + 0.65 * heat; nose.amount = 0.25 + 0.75 * S.wake;

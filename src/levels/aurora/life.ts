@@ -22,13 +22,13 @@ export function dogAsleep(b: Batch, i: number, yaw: number): void {
 }
 const PIV: V2 = [Math.cos(RUMP) * 0.27, Math.sin(RUMP) * 0.25];
 const tail = (q: Batch, fur: string, pale: string): void => { const pts: V3[] = []; for (let k = 0; k <= 9; k++) { const t = k / 9, a = lerp(RUMP, -1.72, t), r = lerp(0.27, 0.405, Math.sin(t * 2.2)); pts.push([Math.cos(a) * r - PIV[0], 0.02 + 0.03 * Math.sin(t * 3), Math.sin(a) * r - PIV[1]]); } const A = lin(fur), B = lin(pale), e = pts[9]; q.add(tube(pts, (t) => 0.040 + 0.062 * Math.sin(Math.min(1, t * 1.08) * Math.PI * 0.92), { around: 10 }).paint((x, _y, z) => { const k = smooth(0.10, 0.24, Math.hypot(x - e[0], z - e[2]) + 0.05 * (noise2(x * 20, z * 20) - 0.5)); return [lerp(B[0], A[0], k), lerp(B[1], A[1], k), lerp(B[2], A[2], k)]; }), 'felt', { color: '#ffffff', bucket: 'solid', top: 'snow', topAmount: 0.3 }); };
-export const DOGS: [number, number, number][] = [[-11.9, 21.4, 0.4], [-11.2, 22.5, 2.6], [-9.7, 21.3, 1.3], [-9.2, 22.6, 5.2], [-7.4, 21.5, 3.9], [-7.0, 22.7, 0.9], [-5.0, 22.1, 5.8], [-22.0, -12.4, 0.8], [6.9, -5.1, 2.2]];
+export const DOGS: [number, number, number][] = [[-12.3, 21.35, 0.4], [-11.9, 22.6, 2.6], [-10.75, 21.3, 1.3], [-10.3, 22.65, 5.2], [-9.2, 21.4, 3.9], [-8.75, 22.7, 0.9], [-7.95, 21.95, 5.8], [-22.0, -12.4, 0.8], [6.9, -5.1, 2.2]];
 export function dogTeam(b: Batch): void {
   DOGS.forEach(([x, z, yaw], i) => { const p = at(x, z, -0.035); b.at(p, 0, () => { dogAsleep(b, i, yaw); heap(b, [0, -0.02, 0], 0.62, 0.58, 0.10, yaw, i + 3); });
     // every third tail has a dream in it; the others keep noses warm
     const [fur, pale] = COATS[i % COATS.length], c = Math.cos(yaw), s = Math.sin(yaw), o = PIV; b.node('tail' + i, [p[0] + o[0] * c + o[1] * s, p[1] + 0.09, p[2] - o[0] * s + o[1] * c], yaw, (q) => tail(q, fur, pale), i % 2 ? undefined : (m, t) => { const e = Math.max(0, Math.sin(t * 0.43 + i * 1.7)) ** 6; m.rotation.y = yaw + e * 0.28 * Math.sin(t * 9 + i); m.rotation.x = 0.03 * Math.sin(t * 1.3 + i); }); });
   // gang line from the sledge to the leader
-  const y = (x: number, z: number): V3 => at(x, z, 0.05); const pts: V3[] = [y(-13.6, 22), y(-11.4, 22), y(-9.4, 21.95), y(-7.2, 22.1), y(-5.4, 22.05)]; b.add(tube(pts, 0.018, { around: 5 }), 'rope.dark', { top: 'none' }); for (let i = 0; i < 6; i++) { const [x, z] = DOGS[i], k = pts[1 + (i >> 1)]; b.add(tube([k, y(lerp(k[0], x, 0.7), lerp(k[2], z, 0.7))], 0.011, { around: 4 }), 'rope.dark', { top: 'none' }); }
+  const y = (x: number, z: number): V3 => at(x, z, 0.05); const pts: V3[] = [y(-13.6, 22), y(-12.1, 22), y(-10.5, 21.95), y(-9.0, 22.05), y(-8.3, 22.0)]; b.add(tube(pts, 0.018, { around: 5 }), 'rope.dark', { top: 'none' }); for (let i = 0; i < 6; i++) { const [x, z] = DOGS[i], k = pts[1 + (i >> 1)]; b.add(tube([k, y(lerp(k[0], x, 0.7), lerp(k[2], z, 0.7))], 0.011, { around: 4 }), 'rope.dark', { top: 'none' }); }
 }
 export function snowman(b: Batch): void {
   b.add(ball(0.52, 18, 0.88), 'snow', { at: [0, 0.38, 0], top: 'none' }); b.add(ball(0.37, 16, 0.92), 'snow', { at: [0.02, 1.02, 0.01], top: 'none' }); b.add(ball(0.25, 16, 0.96), 'snow', { at: [0, 1.50, 0.03], top: 'none' });

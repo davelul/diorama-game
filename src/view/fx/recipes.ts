@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { PLAYER_COLORS } from '@/core/palette';
-import type { EnemyId, HeroId } from '@/sim/types';
+import { BRANCH_LEVEL, type EnemyId, type HeroId } from '@/sim/types';
 import { FL } from './atlas';
 import { col, rnd, len2 } from './common';
 import type { Core } from './core';
@@ -13,6 +13,7 @@ import type { DebrisDef } from './debris';
 import { D } from './decals';
 import { G, M, type SpriteDef } from './sprites';
 import { RS, SH } from './shapes';
+import { perHero, perPest } from '@/content/standins';
 
 export const P = {
   // ---------- smoke: solid cel balls, few, short, gone by falling apart
@@ -91,7 +92,7 @@ export const C_BUTTONS = set(BUTTONS), C_BEADS = set(['#c8432f', '#3b7fa0', '#e6
 
 /** what each pest leaves behind */
 interface Remains { chip: string; chip2: string; lint: string; lint2: string; scale?: [string, string]; chips: number; lints: number; scales: number; smoke: string; thing?: DebrisDef; n?: number; size: number }
-export const PEST: Record<EnemyId, Remains> = {
+export const PEST: Record<EnemyId, Remains> = perPest({
   silverfish: { chip: '#aeb9c4', chip2: '#6d7a88', lint: '#cfd6dc', lint2: '#8b98a5', scale: ['#e8f0f6', '#93a6b8'], chips: 2, lints: 1, scales: 7, smoke: '#c9cfd4', size: 0.7 },
   beetle: { chip: '#3d2618', chip2: '#c48a48', lint: '#a88a68', lint2: '#5e4631', scale: ['#e2b469', '#7a4a26'], chips: 4, lints: 2, scales: 4, smoke: '#bfae98', size: 1 },
   dustbunny: { chip: '#9c948a', chip2: '#6f675f', lint: '#cbc3b8', lint2: '#8a8178', chips: 0, lints: 16, scales: 0, smoke: '#c8c0b5', size: 1.4 },
@@ -111,7 +112,7 @@ export const PEST: Record<EnemyId, Remains> = {
   centipede: { chip: '#a8481c', chip2: '#e39a3e', lint: '#c49a72', lint2: '#6b3c20', chips: 28, lints: 8, scales: 0, smoke: '#c9ac8c', size: 2.6 },
   mouse: { chip: '#8a7c70', chip2: '#d8b0a0', lint: '#a89a8c', lint2: '#6d6058', chips: 0, lints: 40, scales: 0, smoke: '#c2b7aa', thing: { shape: RS.NBUTTON, rich: true, size: [0.18, 0.28], rest: 0.17, bounce: 0.5, life: [2.4, 4] }, n: 14, size: 3.6 },
   hawkmoth: { chip: '#3b2c36', chip2: '#d9a03c', lint: '#cdb98e', lint2: '#574553', scale: ['#f0c766', '#4a3644'], chips: 6, lints: 12, scales: 60, smoke: '#cbb794', size: 3 },
-};
+});
 
 const WHITE = col('#ffffff');
 /** which pests ring when struck */
@@ -225,7 +226,7 @@ export function build(c: Core, x: number, z: number, big: boolean): void {
     const a = i * 2.1 + Math.random(), px = x + Math.cos(a) * 0.95, pz = z + Math.sin(a) * 0.95, py = y + 0.4 + i * 0.45; c.sprites.emit(P.star, px, py, pz, 0, 0, 0, 1.05); c.puff(P.sawdust, 6, px, py, pz, 1.8, 2, 0.1); c.toss(T.sliver, 1, px, py, pz, 2, 3, col('#f0ca90'), col('#b8884a')); c.puff(P.curl, 1, px, py, pz, 1.3, 2.2, 0.1); if (!i) c.toss(T.pin, 2, px, py, pz, 1.8, 4, C_BUTTONS); });
 }
 export function upgrade(c: Core, x: number, z: number, level: number): void {
-  const y = c.y(x, z), top = level >= 4, k = top ? 1.5 : 1; c.decals.add(D.RING, x, z, top ? 4.4 : 3, col('#ffc93c'), 0.55, { p: 1 }); c.decals.add(D.BURST, x, z, top ? 5.5 : 3.8, col('#ffe9a0'), 0.55, { p: 1 }); c.wheel(P.foil, 12 * k, x, z, 1.25, 0.25, 0.6, 4.4, 2.6, 1.15); c.toss(T.sequin, 5 * k, x, y + 1.2, z, 2.2, 5, col(BRASS), col(BRASS));
+  const y = c.y(x, z), top = level >= BRANCH_LEVEL, k = top ? 1.5 : 1; c.decals.add(D.RING, x, z, top ? 4.4 : 3, col('#ffc93c'), 0.55, { p: 1 }); c.decals.add(D.BURST, x, z, top ? 5.5 : 3.8, col('#ffe9a0'), 0.55, { p: 1 }); c.wheel(P.foil, 12 * k, x, z, 1.25, 0.25, 0.6, 4.4, 2.6, 1.15); c.toss(T.sequin, 5 * k, x, y + 1.2, z, 2.2, 5, col(BRASS), col(BRASS));
   c.sprites.emit(P.rays, x, y + 1.8, z, 0, 0, 0, top ? 2.6 : 1.9, col('#ffe27a'), null, 0, 1.3); c.wheel(P.glint, 4 * k, x, z, 0.9, 1.6, 0.4, 1.2, 0.6, 1.1, null, null, 0.2); c.flash(x, y + 2.2, z, '#ffd98a', 9 * k, 7, 0.45);
   if (top) { c.toss(T.brass, 5, x, y + 2, z, 2.6, 6, col(BRASS)); c.later(0.16, () => c.decals.add(D.RING, x, z, 3, col('#fff0b0'), 0.55, { p: 1 })); }
 }
@@ -307,7 +308,7 @@ export function heroQ(c: Core, h: HeroId, x: number, z: number, dir: number, rea
 }
 const SHEAF: SpriteDef = { ...P.spark, life: [0.3, 0.38], size: [0.085, 0.11], gravity: 0, drag: 0.5, stretch: 0.15, ground: G.NONE, color: '#fffbe0', color2: '#a8d84a' };
 /** a hero's great moment: tone of the room, colour of the speed lines */
-const MOMENT: Record<HeroId, readonly [string, string]> = { linnea: ['#123f36', '#d8ffa0'], tinn: ['#1b2c5c', '#ffe0a0'], flint: ['#7a4208', '#ffd24a'], naal: ['#3a2560', '#e8d6ff'], saga: ['#1d3a5f', '#ffe9b0'], rune: ['#241a5e', '#b9a8ff'] };
+const MOMENT: Record<HeroId, readonly [string, string]> = perHero({ linnea: ['#123f36', '#d8ffa0'], tinn: ['#1b2c5c', '#ffe0a0'], flint: ['#7a4208', '#ffd24a'], naal: ['#3a2560', '#e8d6ff'], saga: ['#1d3a5f', '#ffe9b0'], rune: ['#241a5e', '#b9a8ff'] });
 export function heroR(c: Core, h: HeroId, x: number, z: number, dir: number, r: number, loud = 1): void {
   const y = c.y(x, z), mine = loud > 0.9, k = mine ? 1 : 0.4;
   // one beat in the hero's own colour, only for the one who did it; a friend's is a ring on the ground. Red belongs to the Lamp in trouble.

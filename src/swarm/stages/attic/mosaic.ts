@@ -5,7 +5,7 @@ import { GLYPHS } from '@/view/hearth';
 import { CARPET } from './land';
 
 const T = 6.2832, S = 50;                                                        // pixels to a unit
-const DEEP = '#34418f', FIELD = '#4c5fbc', FIELD2 = '#566bca', FIELD3 = '#6379d6', WAVE = '#4657b2', GOLD = '#d8bd80', GOLD2 = '#b79a68', SILVER = '#e9eeff', PALE = '#c3cff6', DIM = '#8a9be0', NIGHT = '#2c3779';
+const DEEP = '#34418f', FIELD = '#4c5fbc', FIELD2 = '#566bca', FIELD3 = '#6379d6', WAVE = '#4657b2', GOLD = '#dcb05a', GOLD2 = '#b98c42', SILVER = '#e9eeff', PALE = '#c3cff6', DIM = '#8a9be0', NIGHT = '#2c3779';
 type C = CanvasRenderingContext2D;
 const disc = (c: C, x: number, y: number, r: number, f: string): void => { c.fillStyle = f; c.beginPath(); c.arc(x, y, r, 0, T); c.fill(); };
 const star = (c: C, x: number, y: number, n: number, r: number, q: number, f: string, a0 = 0): void => { c.fillStyle = f; c.beginPath(); for (let k = 0; k < n * 2; k++) { const a = a0 + (k / (n * 2)) * T, l = k % 2 ? q : r; c.lineTo(x + Math.sin(a) * l, y - Math.cos(a) * l); } c.closePath(); c.fill(); };

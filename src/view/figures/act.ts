@@ -1,4 +1,4 @@
-/** Puts a figure through its paces without a game: the shelf, the pictures and the studio all use this one driver. Same time in, same picture out. */
+/** Puts a figure through its paces without a game: the menus, the pictures and the studio all use this one driver. Same time in, same picture out. */
 import type { HeroFigure } from './figure';
 import { idleInput, type FigInput, type PerfName } from './figure';
 

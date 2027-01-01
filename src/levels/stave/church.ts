@@ -203,4 +203,4 @@ function porch(b: Batch): void {
   sanctuary(b);
   for (const s of [-1, 1]) { b.at([s * 0.98, F, AI.z + 0.16], s * 1.5, () => { for (let i = 0; i < 4; i++) b.add(box(0.22, 2.2, 0.07, { grain: 'y', bevel: 0.015 }), 'wood.tar', { at: [-s * (0.12 + i * 0.225), 1.12, 0], color: HONEY }); for (const y of [0.4, 1.7]) b.add(tube([[0, y, 0.05], [-s * 0.5, y, 0.05], [-s * 0.66, y + 0.14, 0.05], [-s * 0.56, y + 0.22, 0.05]], 0.022, { around: 5, seg: 8 }), 'iron'); }); }
 }
-export { F as FLOOR, SV, wheel, wheel as cross, lantern, staves, skirt, gable, post, plane };
+export { F as FLOOR, SV, wheel, lantern, staves, skirt, gable, post, plane };

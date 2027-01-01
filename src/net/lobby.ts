@@ -55,6 +55,8 @@ export class NetLobby implements LobbyApi {
   runExtras: () => Partial<Pick<RunSetup, 'seed' | 'mutators' | 'unlockedTowers'>> = () => ({});
   /** App side, host: what the choice in the room does not cover. The figure and the kit come from the profile. */
   nightExtras: () => { seed?: number } = () => ({});
+  /** App side: our own card, made from what is stored at this moment. Asked for whenever a run begins. */
+  card: () => LobbyProfile | null = () => null;
   private subs = new Set<() => void>(); private host: HostRoom | null = null; private guest: GuestRoom | null = null; private me: CleanProfile = cleanProfile(null); private readonly key: string; private turn = 0; private starting = false; private advice: LobbyState['advice']; private awake: (() => void) | null = null; private legacy: Legacy | null = null; private kept = { at: 0, key: '' }; private readonly games: Games;
   /** `games`: what can be played here; the tower game alone unless told otherwise */
   constructor(private readonly transport: Transport, private readonly o: { clock?: Clock; key?: string; release?: Release; games?: Games } = {}) {
@@ -75,6 +77,7 @@ export class NetLobby implements LobbyApi {
       changed: mine(() => this.refresh()), over: mine(() => { this.starting = false; this.legacy = null; this.kept.at = 0; this.refresh(); if (!this.host) this.onRunOver(); }), advice: (a) => { if (turn === this.turn) { this.advice = a; this.refresh(); } },
       launch: (l, game) => { if (turn !== this.turn) return; this.starting = true; this.advice = undefined; this.refresh(); if (this.real) place(this.state.code); if (game !== 'swarm') { this.onLaunch(l as NetLaunch); return; }
         const go = mine(() => this.onNight(l as NightLaunch)); this.games.swarm!.load!().then(go, go); }, // what could not be fetched is reported by createSession
+      card: () => { const p = turn === this.turn ? this.card() : null; return p ? (this.me = cleanProfile(p)) : null; },
       saved: (l) => { if (turn === this.turn) { this.legacy = l; this.kept.at = 0; this.keep(); } },
     };
   }
@@ -88,7 +91,7 @@ export class NetLobby implements LobbyApi {
     const h = this.host, g = this.guest, r = h ?? g; if (!r) return; const i = r.info;
     if (g?.error) { if (this.state.status === 'connecting') return; this.starting = false; remember(''); this.set({ status: 'error', error: g.error, advice: g.advice, starting: false, reconnecting: false }); this.settle(g.error, g.advice, i.code); return; }
     if (this.state.status === 'connecting' && !i.players.length) return;
-    if (this.real) place(i.code); this.keep(); this.set({ code: i.code, isHost: !!h, selfId: r.selfId, status: 'open', error: undefined, advice: this.advice, players: i.players, towers: together(i.players), run: i.running && (i.wave || i.time !== undefined) ? { wave: i.wave, waves: i.waves, ...(i.time !== undefined ? { time: i.time, dawn: i.dawn, level: i.level } : {}) } : undefined, ...chosen(i), starting: this.starting, reconnecting: g?.reconnecting ?? false, reachable: h ? h.reachable : true });
+    if (this.real) place(i.code); this.keep(); this.set({ code: i.code, isHost: !!h, selfId: r.selfId, status: 'open', error: undefined, advice: this.advice, players: i.players, towers: together(i.players), run: i.running && (i.wave || i.time !== undefined) ? { wave: i.wave, waves: i.waves, ...(i.time !== undefined ? { time: i.time, dawn: i.dawn, level: i.level } : {}) } : undefined, ...chosen(i), starting: this.starting || i.starting === true, reconnecting: g?.reconnecting ?? false, reachable: h ? h.reachable : true });
   }
   /** After a failure the address no longer leads into the room, unless a newer version of the page can get there. */
   private settle(e: LobbyError, advice: LobbyState['advice'], code: string): void { const old = e === 'version' && advice === netAdvice.guestOld; if (this.real) place(old ? code : null); if (old) this.onOutdated(); }

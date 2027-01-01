@@ -1,9 +1,8 @@
 /** Everything that rises, drifts and glows. */
 import * as THREE from 'three';
-import { Batch, ball, cyl, extrude, lathe, tube, type Built } from '@/kit';
 import type { V3 } from '@/kit/geo';
 import { Rng } from '@/core/rng';
-import { clamp, damp, lerp, smooth } from '@/core/math';
+import { damp, smooth } from '@/core/math';
 import type { Engine } from '@/render/engine';
 import { LAYER, U } from '@/render/shared';
 import { SEA } from './deep';
