@@ -1,5 +1,5 @@
 /**
- * The floor under all the other floors: boards as wide as roads, nails like manhole covers, the carpet, a rag rug, and what the round window throws on it.
+ * The floor of the ballroom, open to the sky: dark blue marble laid on the slant with gold in the corners, the mosaic, the silver groove the Moon Dragon runs in, the rings before the horn and the star under the fountain.
  * Everything is drawn by the shader of one ground, so whatever stands on it gets its dark foot.
  */
 import * as THREE from 'three';
@@ -9,68 +9,48 @@ import { patchMaterial, type Patch } from '@/render/patch';
 import { U } from '@/render/shared';
 import { buildTerrain, type Terrain } from '@/kit/terrain';
 import { smooth } from '@/core/math';
-import { CARPET, HALF, RUG, floor, on } from './land';
-import { WINDOW, patch } from './light';
-import { carpet } from './carpet';
+import { CARPET, LEAK, RUG, TRACK, floor, on } from './land';
+import { mosaic } from './mosaic';
 
-export const BOARD = 7.587;
-/** beams of the floor below: rows of nails */ export const JOIST = 17.5;
-export interface Floor { terrain: Terrain; update(day: number): void; moon: { at: THREE.Vector4; tint: THREE.Vector3 }; dispose(): void }
-/** the light of the window: `at` = middle x, z and half sizes; one function for floor, wall and dust */
-const LIGHT_GLSL = /* glsl */`uniform vec4 uMoonAt; uniform vec3 uMoonTint;
-  float paneLight(vec2 p, float e){ vec2 q = (p - uMoonAt.xy)/uMoonAt.zw; float r = length(q), k = smoothstep(1.0 + e, 1.0 - e, r); if (k < 0.001) return 0.0; k *= smoothstep(0.050 - e, 0.050 + e, abs(q.x))*smoothstep(0.050 - e, 0.050 + e, abs(q.y)); k *= 1.0 - smoothstep(0.045 + e, 0.045 - e, abs(r - 0.52))*0.95; return k; }`;
-/** boards, in units: colour multiplier. Also used for the dark floor beyond the edge */
-const BOARD_GLSL = /* glsl */`
-  // at night the light keeps to the middle of the room: two steps down on the way out, their edge as uneven as lamplight on wood
-  uniform float uDark; vec3 outer(vec2 p, sampler2D tn){ float k = smoothstep(0.55, 0.95, uDark); if (k < 0.01) return vec3(1.0); vec2 a = abs(p - vec2(0.0, -9.0)); float L = mix(max(a.x, a.y), length(a), 0.6) + (textureLod(tn, p*0.012 + 0.31, 0.0).r - 0.5)*13.0 + (textureLod(tn, p*0.06, 0.0).g - 0.5)*2.0; return mix(vec3(1.0), vec3(0.83, 0.84, 0.92), k*smoothstep(35.6, 36.4, L))*mix(vec3(1.0), vec3(0.78, 0.79, 0.89), k*smoothstep(49.6, 50.4, L)); }
-
-  float bHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*43758.5453); }
-  vec3 boards(vec2 p, float foot, sampler2D nt){
-    float bx = p.x/${BOARD.toFixed(3)} + 0.5, id = floor(bx), f = (fract(bx) - 0.5)*${BOARD.toFixed(3)}, h = bHash(vec2(id, 3.0)), L = ${(JOIST * 3).toFixed(1)}, bz = p.y/L + floor(h*3.0)/3.0 + 0.09, sg = floor(bz), fz = (fract(bz) - 0.5)*L, h2 = bHash(vec2(id, sg)); float aa = foot*0.9;
-    vec3 c = mix(vec3(0.90, 0.87, 0.86), vec3(1.10, 1.08, 1.02), h2); c = mix(c, c*vec3(1.05, 0.97, 0.90), step(0.62, bHash(vec2(sg, id + 7.0))));
-    // one or two knots to a board; the grain has to go round them
-    vec2 q = vec2(f, p.y); float bend = 0.0, eye = 0.0; for (int k = 0; k < 2; k++) { float s = bHash(vec2(id + float(k)*17.0, sg + 5.0)); vec2 o = vec2((s - 0.5)*3.6, (fract(s*7.3 + float(k)*0.5) - 0.5)*L*0.86 + (sg + 0.5 - floor(h*3.0)/3.0 - 0.09)*L); vec2 d = (q - o)*vec2(1.0, 0.42); float r = length(d); bend += 1.5*exp(-r*r*0.9)*sign(d.x + 0.001); eye = max(eye, smoothstep(0.42 + aa, 0.42 - aa, r)); eye = max(eye, 0.45*smoothstep(0.10 + aa, 0.10, abs(r - 0.68))); }
-    float n = textureLod(nt, vec2((f + bend)*0.045 + h2*3.0, p.y*0.0042 + h*5.0), 0.0).r, g = n*13.0 + (f + bend)*0.42, w = fwidth(g)*0.9, gf = abs(fract(g) - 0.5); float ln = smoothstep(0.10 + w, 0.10 - w, gf)*smoothstep(0.55, 0.22, w); float wide = smoothstep(0.50 - 0.05, 0.50 + 0.05, textureLod(nt, vec2(f*0.03 + h2*7.0, p.y*0.0035), 0.0).g);
-    c *= mix(vec3(1.0), vec3(0.955, 0.94, 0.93), wide); c *= mix(vec3(1.0), vec3(0.87, 0.81, 0.79), ln*(0.35 + 0.65*bHash(vec2(floor(g), id)))); c *= mix(vec3(1.0), vec3(0.62, 0.50, 0.47), eye);
-    // gaps, with a light lip on the side the window looks at
-    float dg = ${(BOARD / 2).toFixed(2)} - abs(f), dz = L*0.5 - abs(fz), gap = max(smoothstep(0.12 + aa, 0.12 - aa, dg), smoothstep(0.09 + aa, 0.09 - aa, dz)); float lip = max(smoothstep(0.13 + aa, 0.13 - aa, abs(dg - 0.30))*step(0.0, f), 0.0); c *= mix(vec3(1.0), vec3(1.16, 1.14, 1.10), lip*0.8); c *= mix(vec3(1.0), vec3(0.27, 0.23, 0.30), gap);
-    // two nails over every beam
-    float jz = p.y/${JOIST.toFixed(1)} + 0.09; float dj = (fract(jz) - 0.5)*${JOIST.toFixed(1)}; vec2 nq = vec2(abs(f) - 2.35, dj + 0.25*(bHash(vec2(id, floor(jz))) - 0.5)); float nr = length(nq); c *= mix(vec3(1.0), vec3(0.80, 0.76, 0.76), smoothstep(0.42 + aa, 0.42 - aa, nr)); c = mix(c, vec3(0.42, 0.42, 0.52), smoothstep(0.24 + aa, 0.24 - aa, nr)); c = mix(c, vec3(0.95, 0.92, 0.95), smoothstep(0.24 + aa, 0.24 - aa, nr)*smoothstep(0.06, 0.10, dot(nq, vec2(-0.4, -0.9)))*0.7);
-    return c; }`;
-
-export function layFloor(engine: Engine, def: LevelDef): Floor {
-  const T = buildTerrain(engine, def, { ground: floor, ledge: null, step: 0.25, road: null, plot: null, macro: { a: '#fff4e0', b: '#f0dcd8', amount: 0.35 }, layers: [
-    { tex: 'felt', color: '#b69c84' }, { tex: 'felt', color: '#ffffff', mask: (x, z) => smooth(0.12, -0.02, on(CARPET, x, z).d) }, { tex: 'felt', color: '#f4e6cc', mask: (x, z) => smooth(0.1, -0.05, Math.hypot(x - RUG.x, z - RUG.z) - RUG.r) },
+export interface Floor { terrain: Terrain; /** the groove: `head` = where she is, units from the gate (< 0 = at home), `alarm` 0..1 = how awake it is */ groove: { head: { value: number }; alarm: { value: number } }; dispose(): void }
+const lin = (hex: string): string => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
+const f = (n: number): string => n.toFixed(3), IX = TRACK.hx - TRACK.r, IZ = TRACK.hz - TRACK.r, Q = (TRACK.r * Math.PI) / 2;
+/** from the corner the sum below starts at to the mouth of the gate */ export const MOUTH = IX + 6.4;
+const MARBLE = /* glsl */`
+  float aGlow, aGold; vec3 aTint;
+  float pHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*43758.5453); }
+  /* x: distance to the middle of the groove, y: how far along it, clockwise from the start of the north side */
+  vec2 groove(vec2 p){ vec2 q = p - vec2(${f(TRACK.x)}, ${f(TRACK.z)}), i = vec2(${f(IX)}, ${f(IZ)}), w = abs(q) - i; float d = length(max(w, 0.0)) + min(max(w.x, w.y), 0.0) - ${f(TRACK.r)}, s;
+    if (w.x > 0.0 && w.y > 0.0) { float a = atan(w.y, w.x); s = q.y < 0.0 ? (q.x > 0.0 ? ${f(2 * IX + Q)} - a*${f(TRACK.r)} : ${f(4 * IX + 4 * IZ + 3 * Q)} + a*${f(TRACK.r)}) : (q.x > 0.0 ? ${f(2 * IX + Q + 2 * IZ)} + a*${f(TRACK.r)} : ${f(4 * IX + 2 * Q + 2 * IZ + Q)} - a*${f(TRACK.r)}); }
+    else if (w.x > w.y) s = q.x > 0.0 ? ${f(2 * IX + Q + IZ)} + q.y : ${f(4 * IX + 3 * Q + 3 * IZ)} - q.y; else s = q.y < 0.0 ? ${f(IX)} + q.x : ${f(3 * IX + 2 * Q + 2 * IZ)} - q.x; return vec2(d, s); }
+  vec3 marble(vec2 p, float aa, sampler2D tn){
+    vec2 q = vec2(p.x + p.y, p.y - p.x)*${f(Math.SQRT1_2 / 6.4)}, id = floor(q), c = fract(q) - 0.5; float h = pHash(id), odd = mod(id.x + id.y, 2.0), wa = aa/6.4;
+    vec3 k = mix(${lin('#5266bd')}, ${lin('#3f4fa4')}, odd)*(0.94 + 0.12*h);
+    // veins: the same cloud twice, cut through at its middle height; every slab was sawn from another place
+    vec2 s = p*0.030 + vec2(h*3.7, h*9.1), wv = textureLod(tn, s*0.6, 0.0).rg - 0.5; float a = abs(textureLod(tn, s + wv*0.35, 0.0).r - 0.5), b = abs(textureLod(tn, s*1.9 + wv*0.5 + 0.4, 0.0).g - 0.5); k = mix(k, k*1.16, smoothstep(0.50, 0.56, textureLod(tn, s*0.7 + 0.2, 0.0).r)); k = mix(k, ${lin('#8ea4ea')}, 0.55*smoothstep(0.016, 0.005, a)); k = mix(k, ${lin('#7f93de')}, 0.34*smoothstep(0.013, 0.004, b));
+    vec2 e = 0.5 - abs(c); float g = min(e.x, e.y), dm = e.x + e.y; k *= mix(0.66, 1.0, smoothstep(0.006, 0.006 + max(wa, 0.004), g)); k = mix(k, k*1.13, smoothstep(0.020 + wa, 0.020, g)*step(c.x + c.y, 0.0)*step(0.008, g)); k = mix(k, ${lin('#3a478f')}, smoothstep(0.100 + wa, 0.100 - wa, dm)); k = mix(k, ${lin('#cdb27a')}, smoothstep(0.076 + wa, 0.076 - wa, dm)); return k; }`;
+const LAY = /* glsl */`{
+      vec2 wp = vWPos.xz; float foot = max(length(dFdx(vWPos)), length(dFdy(vWPos))), aa = foot*0.8; aGlow = 0.0; aTint = vec3(0.45, 0.70, 1.0);
+      vec2 rd = wp - uMatPos.xy, ru = vec2(rd.x*uMatPos.z - rd.y*uMatPos.w, rd.x*uMatPos.w + rd.y*uMatPos.z), ra = abs(ru) - uMatHalf; float dR = max(ra.x, ra.y); vec2 kq = wp - vec2(${f(RUG.x)}, ${f(RUG.z)}), fq = wp - vec2(${f(LEAK.x)}, ${f(LEAK.z)}); float kr = length(kq), kd = kr - ${f(RUG.r)}, fr = length(fq); vec2 gr = groove(wp); float gd = abs(gr.x);
+      if (dR < 0.0) { diffuseColor.rgb *= texture2D(tMosaic, vec2(ru.x/uMatHalf.x, 0.5 - ru.y/(2.0*uMatHalf.y))).rgb; }
+      else if (kd < 0.0) { // the rings before the horn: every one a note, and now and then one of them still goes out
+        float n = kr/1.27, r = (fract(n) - 0.5)*1.27, i = floor(n); vec3 c = mix(${lin('#4a5cb6')}, ${lin('#5f74cc')}, mod(i, 2.0)); c *= 0.95 + 0.10*pHash(vec2(i, floor((atan(kq.x, kq.y) + i*0.7)*(i + 1.0)*1.3))); c = mix(c, ${lin('#dfe7ff')}, smoothstep(0.07 + aa, 0.07 - aa, abs(r))*step(0.9, n)); c = mix(c, ${lin('#cdb27a')}, smoothstep(-0.34 - aa, -0.34 + aa, kd)); float st = abs(atan(kq.x, kq.y))*1.2732; float a8 = abs(fract(st + 0.5) - 0.5)*kr*0.785; c = mix(c, ${lin('#cdb27a')}, smoothstep(0.20 + aa, 0.20 - aa, a8 - 0.30*(1.0 - kr/3.2))*step(kr, 3.2)); diffuseColor.rgb *= c; aGlow = 0.55*exp(-3.0*abs(kr - fract(uTime*0.16)*9.0))*smoothstep(7.6, 5.0, kr); }
+      else { diffuseColor.rgb *= marble(wp, aa, tLandNoise);
+        vec2 ab = abs(wp); float ed = 56.0 - max(ab.x, ab.y); { vec3 b = mix(${lin('#6f83d4')}, ${lin('#5a6dc2')}, step(0.5, fract((ab.x > ab.y ? wp.y : wp.x)/3.2))); float k = smoothstep(2.9 + aa, 2.9 - aa, ed); diffuseColor.rgb = mix(diffuseColor.rgb, b, k); diffuseColor.rgb = mix(diffuseColor.rgb, ${lin('#cdb27a')}, smoothstep(0.13 + aa, 0.13 - aa, abs(ed - 2.9)) + smoothstep(0.08 + aa, 0.08 - aa, abs(ed - 0.9))); }
+        if (fr < 4.6) { float a = atan(fq.x, fq.y)*1.2732, sp = abs(fract(a) - 0.5)*2.0, l = mix(1.5, 4.1, pow(1.0 - sp, 1.6)); vec3 c = mix(${lin('#dfe7ff')}, ${lin('#aebdf2')}, step(0.5, fract(a))); float k = smoothstep(l + aa, l - aa, fr); diffuseColor.rgb = mix(diffuseColor.rgb, ${lin('#34418f')}, smoothstep(4.5 + aa, 4.5 - aa, fr)); diffuseColor.rgb = mix(diffuseColor.rgb, c, k); diffuseColor.rgb = mix(diffuseColor.rgb, ${lin('#cdb27a')}, smoothstep(0.12 + aa, 0.12 - aa, abs(fr - 4.4))); aGlow = 0.5*exp(-5.0*abs(fr - fract(uTime*0.30)*4.4)); }
+        float ld = min(dR, kd); diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.24 - aa, 0.24 + aa, ld)); }
+      if (gd < 2.0) { // the groove: two rails of silver, scales between them
+        float s = gr.y, sc = s/0.84 + abs(gr.x)*0.95; vec3 c = mix(${lin('#3a489e')}, ${lin('#4b5cb8')}, smoothstep(0.5 - aa, 0.5 + aa, abs(fract(sc) - 0.5)*2.0)); c = mix(c, ${lin('#aebdf2')}, smoothstep(0.10 + aa, 0.10 - aa, gd)); c = mix(c, ${lin('#f0f4ff')}, smoothstep(1.34 - aa, 1.34 + aa, gd)); c = mix(c, ${lin('#8b9cd8')}, smoothstep(1.60 - aa, 1.60 + aa, gd)); float in_ = smoothstep(1.76 + aa, 1.76 - aa, gd); diffuseColor.rgb = mix(diffuseColor.rgb*mix(0.72, 1.0, smoothstep(1.76, 1.98, gd)), c, in_); diffuseColor.rgb *= mix(1.0, 0.60, smoothstep(0.16 + aa, 0.16 - aa, abs(gd - 1.24)));
+          float at = mod(s - ${f(MOUTH)}, uLen), ahead = mod(at - uHead, uLen), behind = mod(uHead - at, uLen), run = step(0.0, uHead), body = smoothstep(1.3, 0.9, gd); float pulse = smoothstep(0.72, 1.0, fract((at - uTime*16.0)/10.0)); aGlow = in_*((0.10 + 0.05*sin(at*0.5 - uTime))*body + uAlarm*(0.30 + 1.15*pulse*body + 0.35*smoothstep(1.30, 1.40, gd)) + run*(1.5*smoothstep(15.0, 0.0, ahead)*step(ahead, 15.0) + 0.9*exp(-behind*0.09)*step(behind, 60.0))*body); aTint = mix(aTint, mix(vec3(0.55, 0.85, 1.25), vec3(1.25, 0.95, 0.70), smoothstep(15.0, 0.0, ahead)*run), max(uAlarm, run)); }
+      // moonlight makes gold grey; this gold keeps some of the day
+      aGold = smoothstep(0.015, 0.16, diffuseColor.r - diffuseColor.b)*0.95 + smoothstep(0.42, 0.80, diffuseColor.r)*0.20;
+    }`;
+export function layFloor(engine: Engine, def: LevelDef, len: number): Floor {
+  const T = buildTerrain(engine, def, { ground: floor, ledge: null, step: 0.25, road: null, plot: null, macro: { a: '#ffffff', b: '#e6e4f6', amount: 0.3 }, layers: [
+    { tex: 'felt', color: '#ffffff' }, { tex: 'felt', color: '#ffffff', mask: (x, z) => smooth(0.12, -0.02, on(CARPET, x, z).d) }, { tex: 'felt', color: '#ffffff', mask: (x, z) => smooth(0.1, -0.05, Math.hypot(x - RUG.x, z - RUG.z) - RUG.r) },
   ] });
-  const map = carpet(), at = new THREE.Vector4(0, -34, 8, 6), tint = new THREE.Vector3(), mat = T.mesh.material as THREE.MeshStandardMaterial;
-  const lay: Patch = { key: 'attic-floor4', uniforms: { uDark: U.uNight, tCarpet: { value: map }, uMoonAt: { value: at }, uMoonTint: { value: tint }, uRugPos: { value: new THREE.Vector4(CARPET.x, CARPET.z, Math.cos(CARPET.rot), Math.sin(CARPET.rot)) }, uRugHalf: { value: new THREE.Vector2(CARPET.hx, CARPET.hz) } },
-    fragPars: /* glsl */`uniform sampler2D tCarpet; uniform vec4 uRugPos; uniform vec2 uRugHalf; float aPane; ${LIGHT_GLSL} ${BOARD_GLSL}`,
-    fragColor: /* glsl */`
-      float foot = max(length(dFdx(vWPos)), length(dFdy(vWPos))), aa = foot*0.8; vec2 rd = vWPos.xz - uRugPos.xy, ru = vec2(rd.x*uRugPos.z - rd.y*uRugPos.w, rd.x*uRugPos.w + rd.y*uRugPos.z), ra = abs(ru) - uRugHalf; float dR = max(ra.x, ra.y); aPane = paneLight(vWPos.xz, 0.012 + foot*0.12);
-      vec2 kq = vWPos.xz - vec2(${RUG.x.toFixed(2)}, ${RUG.z.toFixed(2)}); float kr = length(kq), kd = kr - ${RUG.r.toFixed(2)};
-      if (dR < 0.0) { vec3 c = texture2D(tCarpet, vec2(abs(ru.x)/uRugHalf.x, 1.0 - abs(ru.y)/uRugHalf.y)).rgb; float bind = smoothstep(-0.16 - aa, -0.16 + aa, dR); c = mix(c, vec3(0.30, 0.10, 0.16), bind*0.7); diffuseColor.rgb *= c; }
-      else if (kd < 0.0) { // a rag rug, plaited round and round out of everybody's old shirts
-        float ph = atan(kq.x, kq.y)/6.2831853, tr = kr/0.62 + ph, n = floor(tr), f = fract(tr) - 0.5, on = n - ph, id = mod(floor(on*0.83 + 0.32*sin(on*1.7) + 40.0), 6.0); /* on: how far along the plait. A shirt lasts a little more than one round, so the joints wander */
-          vec3 pal = n < 1.0 ? vec3(0.42, 0.22, 0.46) : id < 1.0 ? vec3(0.66, 0.42, 0.62) : id < 2.0 ? vec3(0.96, 0.88, 0.72) : id < 3.0 ? vec3(0.30, 0.46, 0.66) : id < 4.0 ? vec3(0.90, 0.76, 0.48) : id < 5.0 ? vec3(0.94, 0.86, 0.74) : vec3(0.42, 0.60, 0.56);
-        float st = fract((tr*tr*0.5)*1.9*0.62*3.1 + f*0.9), sw = fwidth(f)*1.2; pal *= mix(1.0, 0.86, smoothstep(0.42 - sw*2.0, 0.5, abs(st - 0.5))*smoothstep(0.25, 0.10, foot)); pal *= mix(1.0, 0.66, smoothstep(0.40 - sw, 0.46 + sw, abs(f))); diffuseColor.rgb *= pal; }
-      else {
-        diffuseColor.rgb *= boards(vWPos.xz, foot, tLandNoise);
-        // the carpet's fringe, and the dark line where it lies on the wood
-        float ends = ra.x, fr = step(0.0, ends)*step(ra.y, 0.0); if (fr > 0.5 && ends < 1.7) { float n = textureLod(tLandNoise, ru*vec2(0.03, 0.05), 0.0).r, s = (ru.y + (n - 0.5)*1.6*ends)/0.46, id = floor(s), f = abs(fract(s) - 0.5), l = 1.15 + 0.4*bHash(vec2(id, sign(ru.x))), w = fwidth(s); float k = smoothstep(0.30 + w, 0.30 - w, f - 0.05*sin(ends*5.0))*smoothstep(l + aa, l - aa, ends); diffuseColor.rgb = mix(diffuseColor.rgb*mix(0.72, 1.0, smoothstep(0.0, 1.7, ends)), vec3(0.88, 0.76, 0.55), k); }
-        else diffuseColor.rgb *= mix(0.58, 1.0, smoothstep(0.30 - aa, 0.30 + aa, dR)); diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.22 - aa, 0.22 + aa, kd));
-      }
-      diffuseColor.rgb *= outer(vWPos.xz, tLandNoise);`,
-    fragLight: /* glsl */`if (aPane > 0.002) { vec3 pc = diffuseColor.rgb; reflectedLight.directDiffuse += uMoonTint*mix(pc, vec3(dot(pc, vec3(0.3, 0.5, 0.2))), 0.65)*aPane; }` };
-  patchMaterial(mat, ...(mat.userData.patches as Patch[]), lay);
-  return { terrain: T, moon: { at, tint }, update(day) { const p = patch(day), run = Math.abs(p.z - WINDOW.z), k = (run / WINDOW.y) * WINDOW.r; at.set(p.x, p.z, WINDOW.r, k); tint.set(p.r, p.g, p.b).multiplyScalar(p.k); }, dispose() { map.dispose(); T.dispose(); } };
-}
-/** Where the boards end nobody has finished the floor: beams, and a soft dark full of wood shavings. This is the last hand's breadth of the boards, sawn off by eye. */
-export function beyond(): { mesh: THREE.Mesh; dispose(): void } {
-  const P: number[] = [], N: number[] = [], E: number[] = [], I: number[] = [], q = HALF - 0.02, X = BOARD * 7.5, y = -0.012, D = -1.0; const quad = (a: number[], b: number[], c: number[], d: number[], n: number[], e: number): void => { const o = P.length / 3; P.push(...a, ...b, ...c, ...d); for (let k = 0; k < 4; k++) { N.push(...n); E.push(e); } I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
-  const top = (x0: number, z0: number, x1: number, z1: number): void => quad([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], [0, 1, 0], 0); top(-X, -60.2, X, -q); top(-X, -q, -q, q); top(q, -q, X, q); let last = q; const END = 15;
-  for (let k = 0; k < END; k++) { const x0 = -X + k * BOARD, x1 = x0 + BOARD, r = Math.abs(Math.sin(k * 12.9898) * 43758.5) % 1, z = 58.4 + 3.1 * r * r; top(x0, q, x1, z); quad([x0 + 0.06, y, z], [x0 + 0.06, D, z], [x1 - 0.06, D, z], [x1 - 0.06, y, z], [0, 0, 1], 1); if (k) { const a = Math.min(last, z), b = Math.max(last, z), s = last > z ? 1 : -1; if (s > 0) quad([x0 - 0.06, y, b], [x0 - 0.06, D, b], [x0 - 0.06, D, a], [x0 - 0.06, y, a], [1, 0, 0], 1); else quad([x0 + 0.06, y, a], [x0 + 0.06, D, a], [x0 + 0.06, D, b], [x0 + 0.06, y, b], [-1, 0, 0], 1); } last = z; }
-  quad([X, y, 58.4], [X, D, 58.4], [X, D, -60.2], [X, y, -60.2], [1, 0, 0], 1); quad([-X, y, -60.2], [-X, D, -60.2], [-X, D, 58.4], [-X, y, 58.4], [-1, 0, 0], 1);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aEnd', new THREE.Float32BufferAttribute(E, 1)); g.setIndex(I); const m = new THREE.MeshStandardMaterial({ color: '#b69c84', roughness: 0.9, side: THREE.DoubleSide });
-  patchMaterial(m, { key: 'attic-beyond3', vertexPars: 'attribute float aEnd; varying float vEnd;', vertexPos: 'vEnd = aEnd;', uniforms: { tNoise: U.tNoise, uDark: U.uNight }, fragPars: /* glsl */`uniform sampler2D tNoise; varying float vEnd; ${BOARD_GLSL}`, fragColor: /* glsl */`{ float foot = max(length(dFdx(vWPos)), length(dFdy(vWPos))); if (vEnd < 0.5) diffuseColor.rgb *= boards(vWPos.xz, foot, tNoise)*outer(vWPos.xz, tNoise); else { float r = length(vec2(fract((vWPos.x + vWPos.z*0.2)/${BOARD.toFixed(3)} + 0.5) - 0.5, (vWPos.y + 1.6)*0.13))*26.0, w = fwidth(r); diffuseColor.rgb *= mix(vec3(0.92, 0.84, 0.78), vec3(1.12, 1.04, 0.94), smoothstep(0.5 - w, 0.5 + w, abs(fract(r) - 0.5)*2.0))*mix(0.55, 1.0, smoothstep(-1.0, -0.2, vWPos.y)); } }` });
-  const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.name = 'floor beyond'; mesh.userData = { noFit: true, noContact: true }; return { mesh, dispose() { g.dispose(); m.dispose(); } };
+  const map = mosaic(), head = { value: -1 }, alarm = { value: 0 }, mat = T.mesh.material as THREE.MeshStandardMaterial;
+  const lay: Patch = { key: 'palace-floor', uniforms: { uTime: U.uTime, tMosaic: { value: map }, uHead: head, uAlarm: alarm, uEve: U.uNight, uLen: { value: len }, uMatPos: { value: new THREE.Vector4(CARPET.x, CARPET.z, Math.cos(CARPET.rot), Math.sin(CARPET.rot)) }, uMatHalf: { value: new THREE.Vector2(CARPET.hx, CARPET.hz) } },
+    fragPars: /* glsl */`uniform sampler2D tMosaic; uniform float uHead, uAlarm, uLen, uEve; uniform vec4 uMatPos; uniform vec2 uMatHalf; ${MARBLE}`, fragColor: LAY, fragEmissive: 'totalEmissiveRadiance += aTint*aGlow + diffuseColor.rgb*aGold*uEve;' };
+  patchMaterial(mat, ...(mat.userData.patches as Patch[]), lay); return { terrain: T, groove: { head, alarm }, dispose() { map.dispose(); T.dispose(); } };
 }

@@ -1,4 +1,4 @@
-/** Mud, lime and palm wood: the houses, their wind towers, and the dovecote that carries the Lamp. */
+/** Mud, lime and palm wood: the houses, their wind towers, and the star tower: once a dovecote, until something better moved in on the top. */
 import * as THREE from 'three';
 import { Batch, Geo, ball, box, cyl, extrude, faceStone, lathe, log, ring, sheet, tube, type V2, type V3 } from '@/kit';
 import { patchMaterial } from '@/render/patch';
@@ -39,6 +39,8 @@ export function adobe(b: Batch, o: House): void {
   for (const q of B) if (q.h > 1.6) for (const s of [1, -1]) { const n = Math.max(2, Math.round(q.hx * 1.7)); for (let k = 0; k < n; k++) { const x = q.x + (-1 + (2 * (k + 0.5)) / n) * (q.hx - 0.25), z = q.z + s * (q.hz - q.h * 0.035), y = q.h - PARAPET - 0.22; if (f(x, y, z - s * 0.12) > 0.02 || f(x, y, z + s * 0.16) < 0) continue; b.add(log(0.5, 0.055, 0.05, { rng: b.rng, around: 7 }).rot(0, Math.PI / 2, 0), 'bark', { at: [x, y, z + s * 0.02], color: '#a07f5b' }); } }
   void lip;
 }
+/** where blue fire burns: [x, y, z, height] (starfire.ts). Filled in as the towers are built */
+export const FIRES: [number, number, number, number][] = [];
 /** A wind tower: catches the breeze at the top and sends it down into the cool room. Foot at y = 0. */
 export function windTower(b: Batch, w: number, h: number, o: { wash?: string; band?: string } = {}): void {
   const c = o.wash ?? MUD, L = 1.75, y1 = h - L, t = w * 0.92, S = 'plaster'; const lime = o.band ?? LIME;
@@ -46,11 +48,14 @@ export function windTower(b: Batch, w: number, h: number, o: { wash?: string; ba
   b.add(box(t - 0.34, L, t - 0.34), 'matte', { at: [0, y1 + L / 2, 0], color: '#1d130e' }); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) b.add(box(0.2, L, 0.2, { bevel: 0.035, grain: 'y' }), S, { at: [x * (t / 2 - 0.10), y1 + L / 2, z * (t / 2 - 0.10)], color: c });
   for (let k = 0; k < 4; k++) b.at([0, y1 + 0.06, 0], (k * Math.PI) / 2, () => { const n = 3, g = (t - 0.4) / n; for (let i = 1; i < n; i++) b.add(box(0.085, L - 0.1, 0.2, { bevel: 0.02, grain: 'y' }), S, { at: [-t / 2 + 0.2 + i * g, L / 2, t / 2 - 0.12], color: c }); for (let i = 0; i < n; i++) { const a: V2[] = [[-g / 2, 0.34], [-g / 2, 0]]; for (let q = 0; q <= 6; q++) { const f = (q / 6) * Math.PI; a.push([-Math.cos(f) * (g / 2 - 0.045), Math.sin(f) * (g / 2 - 0.02) + 0.02]); } a.push([g / 2, 0], [g / 2, 0.34]); b.add(extrude(a.reverse(), 0.14, { bevel: 0.01 }), S, { at: [-t / 2 + 0.2 + (i + 0.5) * g, L - 0.42, t / 2 - 0.12], color: lime }); } });
   b.add(box(t + 0.10, 0.18, t + 0.10, { bevel: 0.04 }), S, { at: [0, h - 0.02, 0], color: c }); b.add(box(t + 0.24, 0.12, t + 0.24, { bevel: 0.035 }), S, { at: [0, h + 0.12, 0], color: lime }); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) b.add(lathe([[0.11, 0], [0.09, 0.12], [0.03, 0.30], [0, 0.32]], 9), S, { at: [x * t * 0.46, h + 0.17, z * t * 0.46], color: lime });
+  // a bowl of gold on the roof. What burns in it came down with the star and has not gone out since
+  b.add(lathe([[0.10, 0], [0.16, 0.02], [0.11, 0.10], [0.14, 0.18], [0.36, 0.34], [0.43, 0.46], [0.38, 0.46], [0.24, 0.34], [0, 0.30]], 20, { bevel: 0.01 }), 'gold', { at: [0, h + 0.17, 0], color: '#f0bd50', jitter: 0 }); { const p = b.point([0, h + 0.50, 0]); FIRES.push([p[0], p[1], p[2], 0.95]); }
   for (const y of [y1 - 0.35, y1 * 0.55]) for (const s of [-1, 1]) { b.add(log(w + 0.75, 0.042, 0.036, { rng: b.rng, around: 6 }), 'bark', { at: [0, y, s * w * 0.27], color: '#a07f5b' }); b.add(log(w + 0.75, 0.042, 0.036, { rng: b.rng, around: 6 }).rot(0, Math.PI / 2, 0), 'bark', { at: [s * w * 0.27, y + 0.11, 0], color: '#a07f5b' }); }
 }
 
-export interface Roofs { [k: string]: { y: number } }
+
 export function houses(b: Batch): void {
+  FIRES.length = 0;
   const site = (s: Site, y: number, fn: () => void): void => { b.at([s.x, y, s.z], s.rot, fn); };
   // the saffron house: shop below, sleeping terrace above
   site(HOUSES.saffron, 0.36, () => {
@@ -69,8 +74,10 @@ export function houses(b: Batch): void {
   site(HOUSES.swallowed, 1.55, () => { adobe(b, { wash: '#dba673', blocks: [{ x: 0, z: 0, hx: 1.6, hz: 1.5, h: 3.0 }], holes: [{ side: '-x', at: 0.3, off: -1.5, y: 0.7, w: 0.7, h: 1.3, kind: 'door', color: '#7f8d6a' }, { side: 'z', at: -0.5, off: 1.4, y: 1.35, w: 0.8, h: 0.8, arch: true, kind: 'window' }] }); });
 }
 
-// ---------------------------------------------------------------- the dovecote
-const G0 = ground(LAMP.x, LAMP.z) - 0.08, FL = LAMP.y - G0;                                 // flame height over the foot
+// ---------------------------------------------------------------- the star tower
+const G0 = ground(LAMP.x, LAMP.z) - 0.08, FL = LAMP.y - G0;                                 // height of the star's place over the foot
+/** how far above def.lamp the heart of the star hangs (view/hearth SPOTS.oasis) */
+const CROWN_LIFT = 0.3;
 export interface Hole3 { m: THREE.Matrix4; order: number }
 /** Mud drum with real pigeon holes: every hole is a wall panel with an opening, bent round the tower. */
 function drum(b: Batch, r0: number, r1: number, y0: number, rows: number, n: number, holes: Hole3[], wash: V3): void {
@@ -90,18 +97,14 @@ export function dovecote(b: Batch): Dovecote {
     // foot, two drums, cornices like folded dough
     for (let j = 0; j < 2; j++) { const n = 22 - j, rr = DOVECOTE.r - 0.02 - j * 0.12; for (let k = 0; k < n; k++) { const a = ((k + j * 0.5) / n) * 6.2832; b.add(faceStone(((rr * 6.2832) / n) * 0.98, 0.36, 0.34, { rng: b.rng }), 'sandstone', { at: [Math.sin(a) * (rr - 0.14), 0.02 + j * 0.34, Math.cos(a) * (rr - 0.14)], rot: a, color: ['#c98d6c', '#d9a67c', '#b9775c'][k % 3] }); } } drum(b, 2.06, 1.66, 0.52, 7, 18, holes, wash);
     const y1 = 0.52 + 7 * 0.56; b.add(lathe([[1.5, y1 - 0.04], [1.70, y1], [1.86, y1 + 0.14], [1.90, y1 + 0.24], [1.86, y1 + 0.32], [1.30, y1 + 0.36]], 40, { bevel: 0.02, crease: 60 }), S, { color: '#ecd3aa' });
-    for (let k = 0; k < 10; k++) { const a = ((k + 0.5) / 10) * 6.2832; b.add(lathe([[0.17, 0], [0.18, 0.12], [0.10, 0.40], [0.045, 0.66], [0, 0.70]], 9), S, { at: [Math.sin(a) * 1.70, y1 + 0.28, Math.cos(a) * 1.70], color: '#c4875a' }); ledges.push([at[0] + Math.sin(a + 0.31) * 1.76, G0 + y1 + 0.33, at[2] + Math.cos(a + 0.31) * 1.76]); }
+    for (let k = 0; k < 12; k++) { if (k % 3 === 1) continue; const a = (k / 12) * 6.2832 + 0.2618; b.add(lathe([[0.17, 0], [0.18, 0.12], [0.10, 0.40], [0.045, 0.66], [0, 0.70]], 9), S, { at: [Math.sin(a) * 1.70, y1 + 0.28, Math.cos(a) * 1.70], color: '#c4875a' }); ledges.push([at[0] + Math.sin(a + 0.31) * 1.76, G0 + y1 + 0.33, at[2] + Math.cos(a + 0.31) * 1.76]); }
     const y2 = y1 + 0.32; drum(b, 1.22, 1.12, y2, 3, 12, holes, wash); const y3 = y2 + 3 * 0.56; b.add(lathe([[1.04, y3 - 0.03], [1.22, y3], [1.46, y3 + 0.14], [1.50, y3 + 0.24], [1.44, y3 + 0.30], [0, y3 + 0.32]], 36, { bevel: 0.02, crease: 60 }), S, { color: lime });
-    // crown: six fat posts, pointed arches, a ribbed onion of a cap with room for one more dove
-    const y4 = y3 + 0.30, yA = FL + 0.62; for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.2832 + Math.PI / 6; b.add(lathe([[0.17, 0], [0.18, 0.10], [0.12, 0.2], [0.105, yA - y4 - 0.2], [0.15, yA - y4]], 12, { bevel: 0.02 }), S, { at: [Math.sin(a) * 1.0, y4, Math.cos(a) * 1.0], color: lime }); ledges.push([at[0] + Math.sin(a + 0.52) * 1.36, G0 + y3 + 0.31, at[2] + Math.cos(a + 0.52) * 1.36]); }
-    for (let k = 0; k < 6; k++) b.at([0, yA - 0.02, 0], (k / 6) * 6.2832, () => { const o: V2[] = [[0.56, 0.44], [-0.56, 0.44], [-0.56, -0.12], [-0.42, -0.10]]; for (let q = 1; q < 8; q++) { const t = q / 8, x = lerp(-0.42, 0.42, t), u = 1 - Math.abs(t - 0.5) * 2; o.push([x, -0.10 + 0.36 * Math.pow(u, 0.62)]); } o.push([0.42, -0.10], [0.56, -0.12]); b.add(extrude(o, 0.16, { bevel: 0.015 }), S, { at: [0, 0, 0.90], color: mud }); });
-    b.add(lathe([[0.95, yA + 0.36], [1.22, yA + 0.40], [1.27, yA + 0.48], [1.20, yA + 0.56], [1.02, yA + 0.60]], 36, { bevel: 0.015 }), S, { color: lime });
-    b.add(lathe([[1.00, yA + 0.58], [1.05, yA + 0.76], [0.95, yA + 1.02], [0.68, yA + 1.28], [0.34, yA + 1.48], [0.13, yA + 1.61], [0.07, yA + 1.72], [0, yA + 1.72]], 48, { bevel: 0, crease: 180, shape: (a, t) => 1 + 0.045 * Math.abs(Math.cos(a * 8)) * (1 - t) }), 'plaster', { color: '#fbf3e2' });
-    b.add(lathe([[0.05, yA + 1.68], [0.12, yA + 1.77], [0.05, yA + 1.85], [0.035, yA + 1.92], [0.08, yA + 1.99], [0.02, yA + 2.08], [0.015, yA + 2.3], [0, yA + 2.3]], 14, { bevel: 0.004 }), 'brass.polished');
-    // the Lamp: brass, six panes, hung in the middle of it all
-    b.add(lathe([[0, FL - 0.62], [0.44, FL - 0.62], [0.48, FL - 0.55], [0.34, FL - 0.46], [0.20, FL - 0.40], [0.18, FL - 0.32], [0, FL - 0.32]], 24, { bevel: 0.01 }), 'brass.polished'); for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.2832; b.add(tube([[Math.sin(a) * 0.36, FL - 0.5, Math.cos(a) * 0.36], [Math.sin(a) * 0.45, FL + 0.02, Math.cos(a) * 0.45], [Math.sin(a) * 0.30, FL + 0.46, Math.cos(a) * 0.30]], 0.022, { seg: 8, around: 6 }), 'brass.polished'); } b.add(ring(0.45, 0.022, 30, 6), 'brass.polished', { at: [0, FL + 0.02, 0] });
-    b.add(lathe([[0.36, FL + 0.44], [0.38, FL + 0.50], [0.20, FL + 0.62], [0.07, FL + 0.76], [0.05, FL + 0.9], [0, FL + 0.9]], 20, { bevel: 0.01 }), 'brass.polished');
-    b.node('flame', [0, FL - 0.02, 0], 0, (v) => { v.add(lathe([[0, -0.30], [0.12, -0.22], [0.17, -0.05], [0.13, 0.12], [0.05, 0.28], [0, 0.36]], 14, { bevel: 0, crease: 180 }), 'glow.always', { color: '#ffc873' }); });
+    // the top is open to the sky now. A belt of blue tiles with gold stars, a floor for the star to stand on (view/hearth: its collar reaches 1.58 below the heart), and four horns of stone that grew toward it
+    for (const [q, r] of [[y1 + 0.15, 1.895], [y3 + 0.15, 1.475]] as const) { b.add(lathe([[r - 0.1, -0.11], [r + 0.02, -0.11], [r + 0.035, 0], [r + 0.02, 0.11], [r - 0.1, 0.11]], 40, { bevel: 0.01, crease: 40 }), 'terracotta.glazed', { at: [0, q, 0], color: '#2b4bb0', jitter: 0 }); const n = Math.round(r * 9); for (let k = 0; k < n; k++) { const a = (k / n) * 6.2832; b.add(ball(0.042, 7).scale(1, 1, 0.5), 'gold', { at: [Math.sin(a) * (r + 0.035), q, Math.cos(a) * (r + 0.035)], rot: a, color: '#ffd878', jitter: 0 }); } }
+    const yS = FL + CROWN_LIFT - 1.60; b.add(lathe([[1.30, y3 + 0.24], [1.30, yS - 0.14], [1.38, yS - 0.10], [1.38, yS], [0, yS + 0.01]], 36, { bevel: 0.02, crease: 50 }), S, { color: lime }); for (let k = 0; k < 8; k++) { const a = ((k + 0.5) / 8) * 6.2832; ledges.push([at[0] + Math.sin(a) * 1.44, G0 + y3 + 0.33, at[2] + Math.cos(a) * 1.44]); }
+    for (let k = 0; k < 4; k++) b.at([0, 0, 0], k * 1.5708 + 0.7854, () => { const H = (t: number): V3 => [0, y1 + 0.16 + 5.15 * Math.pow(t, 0.92), 1.74 + 1.16 * Math.sin(Math.pow(t, 0.9) * 2.72) - 0.05 * t], P = Array.from({ length: 31 }, (_, i) => H(i / 30)), R0 = (t: number): number => 0.36 * Math.pow(1 - t, 0.72) + 0.004; const cut = 0.70, q0 = P.slice(0, 22), q1 = P.slice(21);
+      b.add(tube(q0, (t) => R0(t * cut), { around: 12, seg: 30 }), 'sandstone', { color: '#f0cf9e', jitter: 0 }); b.add(tube(q1, (t) => R0(cut + t * (1 - cut)) * 1.07, { around: 12, seg: 14 }), 'gold', { color: '#f6c860', jitter: 0 }); for (const t of [0.06, 0.36, 0.70]) { const p = H(t), n = H(t + 0.02), m = new THREE.Matrix4().makeRotationX(Math.atan2(n[2] - p[2], n[1] - p[1])).setPosition(...p); b.within(m, () => b.add(ring(R0(t) * 1.05, 0.055, 20, 7), 'gold', { color: '#f0bd50', jitter: 0 })); }
+      b.add(lathe([[0.48, -0.22], [0.50, 0], [0.42, 0.16], [0.34, 0.24]], 14, { bevel: 0.02 }), 'sandstone', { at: [0, y1 + 0.14, 1.66], color: '#e2b386' }); });
   });
   const lit = { value: new THREE.Vector2(1, 0) }; const g = new THREE.BoxGeometry(0.25, 0.33, 0.02), ord = new Float32Array(holes.length); const sorted = holes.map((h) => h.order).sort((a, c) => a - c); const mat = new THREE.MeshStandardMaterial({ color: '#241610', roughness: 1 });
   patchMaterial(mat, { key: 'oasis-holes', uniforms: { uLit: lit, uNightH: U.uNight }, vertexPars: 'attribute float aOrd; varying float vOrd;', vertexPos: 'vOrd = aOrd;', fragPars: 'uniform vec2 uLit; varying float vOrd;', fragEmissive: 'totalEmissiveRadiance += vec3(1.0, 0.50, 0.16) * smoothstep(uLit.x + 0.03, uLit.x - 0.03, vOrd) * uLit.y * (2.4 + 1.6 * fract(vOrd * 37.0));' });

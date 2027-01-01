@@ -155,7 +155,12 @@ export const colliders: Collider[] = [
   { c: [-21.6, -4.7], h: [1.7, 0.75], rot: 0.55 },                 // stockfish rack
   { c: [-25.6, 0.9], r: 0.95 },                                     // hot tub
   { c: [-27.4, 20.6], r: 1.35 },                                    // expedition tent
-  { c: fromShip(2.9, 0), r: 0.3 }, { c: fromShip(-1.35, -1.25), r: 0.55 }, // foremast, windmill
+  { c: fromShip(2.9, 0), r: 0.3 }, { c: fromShip(-1.35, -1.25), r: 0.55 }, // foremast, star compass
+  { c: [-1, -18.6], r: 4.2 },                                       // the dragon in the ice
+  { c: [11.5, -20.2], r: 2.6 }, { c: [19, -21.3], r: 1.8 },         // spires of ice
+  ...[0.25, 1.45, 2.75, 3.95, 5.15].map((a): Collider => ({ c: [-5 + Math.sin(a) * 1.85, 21.3 + Math.cos(a) * 1.85], r: 0.4 })), // sky stones: one may walk in between them
+  { c: [-20, -1.5], r: 0.9 },                                       // snow knight
+  { c: [-26.5, -6], r: 1.2 },                                       // frost shrine
 ];
 /** where heroes may not go: open water, hull sides (except the gangway), the after deck, ice ridges, the glacier, steep mountain */
 export function blocked(x: number, z: number): boolean {

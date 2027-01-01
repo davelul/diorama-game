@@ -1,4 +1,4 @@
-/** 3 · Stave Church Pines / Stavkirkeskogen — gameplay half. The land itself lives in land.ts. */
+/** 3 · The Stave Wood — gameplay half. The land itself lives in land.ts. */
 import type { LevelDef } from '../types';
 import { BOUNDS, HOLLOW as H, LAMP, NEST as N, ROPE, STABBUR, WATER_Y, blocked, colliders, height, paths, plots } from './land';
 
@@ -6,10 +6,10 @@ const L = [LAMP.x, LAMP.z] as [number, number];
 export const def: LevelDef = {
   id: 'stave', index: 3,
   name: { en: 'Stave Church Pines', no: 'Stavkirkeskogen' },
-  place: { en: 'Fig. 3 — Upper Valdres, 1:87', no: 'Fig. 3 — Øvre Valdres, 1:87' },
+  place: { en: 'Under the oldest roofs', no: 'Under de eldste takene' },
   blurb: {
-    en: 'Stave church, raised about 1180 and tarred every other summer since. The dragons on the roof are there to keep evil out. They have made no mention of moths.',
-    no: 'Stavkirke, reist omkring 1180 og tjæret annenhver sommer siden. Dragene på taket skal holde det onde ute. Om møll har de ikke sagt noe.',
+    en: 'The dragons on the roof were carved to scare off something worse. It has taken its time, but now it is on its way up the path.',
+    no: 'Dragene på taket ble skåret for å skremme noe som var verre. Det har tatt seg god tid, men nå er det på vei opp stien.',
   },
   bounds: BOUNDS, height, waterY: WATER_Y, blocked, colliders, paths,
   airPaths: [
@@ -20,8 +20,8 @@ export const def: LevelDef = {
   ],
   plots, lamp: LAMP, spawn: { x: -1.2, z: 3.2 },
   mechs: [{
-    id: 'bell', name: { en: 'Ring the Bell', no: 'Ring med klokka' },
-    desc: { en: 'One pull on the rope. Everything with too many legs forgets what it was doing, and every bird in the forest remembers.', no: 'Ett drag i tauet. Alt som har for mange bein, glemmer hva det holdt på med, og hver fugl i skogen kommer på noe.' },
+    id: 'bell', name: { en: 'Ring the Dragon Bell', no: 'Ring med drageklokka' },
+    desc: { en: 'One pull, and the dragons on the roof answer. Everyone who hears it stands still until it is over.', no: 'Ett drag i tauet, og dragene på taket svarer. Alle som hører det, blir stående til det er over.' },
     kind: 'interact', x: ROPE.x, z: ROPE.z, cd: 42, warn: 0.7, dur: 2.5, shapes: ['all'], effect: { stun: 2.5 },
   }],
   roster: {

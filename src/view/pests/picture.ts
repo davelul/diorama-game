@@ -20,7 +20,7 @@ const POSE: Partial<Record<EnemyId, { yaw?: number; pitch?: number }>> = { centi
 const STUDIO: Partial<Record<keyof typeof CEL_UNIFORMS, readonly number[]>> = { uCelKey: [1.24, 1.20, 1.12], uCelShade: [0.52, 0.50, 0.78], uCelLow: [0.46, 0.42, 0.62], uCelAir: [0.012, 0.010, 0.030], uCelGlint: [1.2, 1.15, 1.05], uCelDir: [-0.52, 0.66, 0.54], uCelSky: [0.62, 0.80, 1.05], uCelGround: [0.40, 0.32, 0.34] };
 const SS = 2, FOV = 18;
 export function pestPicture(r: THREE.WebGLRenderer, id: EnemyId, o: PestPictureOpts = {}): HTMLCanvasElement {
-  const size = o.size ?? 320, W = size * SS, g = buildPestSpecimen(id, { elite: o.elite }), scene = new THREE.Scene(), D = Math.PI / 180; g.userData.auto = false; scene.add(g);
+  const size = o.size ?? 320, W = size * SS, g = buildPestSpecimen(id, { elite: o.elite, seed: id === 'dustling' ? 0.1 : undefined }), scene = new THREE.Scene(), D = Math.PI / 180; g.userData.auto = false; scene.add(g);
   const t = o.t ?? 1.1; for (let q = 0; q <= t; q += 1 / 30) g.userData.update(q); // let it settle into its idle pose
   const yaw = -(o.yaw ?? POSE[id]?.yaw ?? 30) * D, pitch = (o.pitch ?? POSE[id]?.pitch ?? 20) * D, dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)), right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), up = new THREE.Vector3().crossVectors(dir, right);
   const tan = Math.tan((FOV * D) / 2), near = o.crop === 'face', f = g.userData.frame(dir, right, up, tan, near), cx = f.x, cy = f.y, span = f.span * (near ? BUST[id] ?? 2.1 : 1.08), at = new THREE.Vector3();

@@ -1,4 +1,4 @@
-/** The sandstorm, in four parts: a wall that rolls in over the big dunes, sand snakes along the ground, grains in the air, and a thin layer left on everything afterwards. */
+/** The sandstorm. First the Sand Spirit looks in over the back rim and draws breath (spirit.ts); then, in four parts: a wall that rolls in over the big dunes, sand snakes along the ground, grains in the air, and a thin layer left on everything afterwards. */
 import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import { LAYER, U } from '@/render/shared';
@@ -8,6 +8,7 @@ import { noiseTex } from '@/kit/terrain/bank';
 import { setWorldTop } from '@/kit';
 import { Rng } from '@/core/rng';
 import { clamp01, damp, smooth } from '@/core/math';
+import { Spirit } from './spirit';
 import { WIND, height, pool, roads, rock } from './land';
 
 type Phase = 'warn' | 'active' | 'idle';
@@ -20,7 +21,8 @@ export class Sandstorm {
   /** how much is left of the footprints */ trace = 1;
   private phase: Phase = 'idle'; private prog = 0; private clock = 99; private dust = 0; private shown = -1;
   private u = { ...SUN_SHADOW_UNIFORMS, ...CEL_UNIFORMS, uCam: U.uCamPos, tDepth: U.tOpaqueDepth, uRes: U.uResolution, uNF: U.uCamNearFar, tN: { value: noiseTex() }, uDir: { value: new THREE.Vector2(...WIND) }, uK: { value: 0 }, uFront: { value: 60 }, uWall: { value: 0 }, uGust: { value: 0 } };
-  constructor(engine: Engine) { this.group.add(this.wall(engine.quality.name === 'low' ? 46 : engine.quality.name === 'medium' ? 66 : 90), this.snakes(), this.grains(Math.round(520 * Math.max(0.4, engine.quality.particles)))); this.group.name = 'sandstorm'; }
+  readonly spirit: Spirit;
+  constructor(engine: Engine) { this.spirit = new Spirit(engine.quality.name === 'low' ? 0.7 : 1); this.group.add(this.wall(engine.quality.name === 'low' ? 46 : engine.quality.name === 'medium' ? 66 : 90), this.snakes(), this.grains(Math.round(520 * Math.max(0.4, engine.quality.particles))), this.spirit.mesh); this.group.name = 'sandstorm'; }
 
   /** puffs, big at the foot, boiling upward: a cumulus the colour of a brick, cut out of paper in two tones, the ones behind drawn first */
   private wall(n: number): THREE.Mesh {
@@ -64,6 +66,7 @@ export class Sandstorm {
     this.k = damp(this.k, want, want > this.k ? 1.5 : 0.62, dt); const k = this.k; u.uK.value = k; u.uFront.value = front; u.uWall.value = damp(u.uWall.value, wall, 5, dt); u.uGust.value = (u.uGust.value + dt * (1 + 5.2 * k)) % 4096;
     this.trace = k > 0.6 ? Math.max(0, this.trace - dt * 0.35) : Math.min(1, this.trace + dt * 0.02);
     this.dust = this.phase === 'active' ? Math.min(1, this.dust + dt * 0.16) : Math.max(0, this.dust - dt * 0.028); const d = Math.round(clamp01(this.dust) * 40) / 40; if (d !== this.shown) { this.shown = d; if (d > 0) setWorldTop('sand', d * 0.42, '#e2ad72'); else setWorldTop('none', 0); }
+    this.spirit.update(this.phase === 'warn' ? clamp01(this.prog) : -1, this.phase === 'active' ? Math.max(this.prog * dur, 0) : -1);
     this.group.children[0].visible = u.uWall.value > 0.01; this.group.children[2].visible = k > 0.02;
   }
   dispose(): void { setWorldTop('none', 0); for (const o of this.group.children as THREE.Mesh[]) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }

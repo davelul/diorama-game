@@ -34,9 +34,11 @@ export class Carpets {
   lay(design: number, x: number, z: number, w: number, l: number, rot: number): void {
     const c = Math.cos(rot), s = Math.sin(rot), e = 0.25; this.add(design, (u, v) => { const p = (u - 0.5) * w, q = (v - 0.5) * l, X = x + p * c + q * s, Z = z - p * s + q * c; return [X, Math.max(height(X, Z), height(X + e, Z), height(X - e, Z), height(X, Z + e), height(X, Z - e)) + 0.075 + 0.012 * Math.sin(q * 5 + x) * Math.sin(p * 3), Z]; }, 8, 14);
   }
+  /** one that will not lie down: hangs in the air at `y`, waves run through it, it rises and sinks (free 3 = all of it does) */
+  hover(design: number, x: number, y: number, z: number, w: number, l: number, rot: number): void { const c = Math.cos(rot), s = Math.sin(rot); this.add(design, (u, v) => { const p = (u - 0.5) * w, q = (v - 0.5) * l; return [x + p * c + q * s, y + 0.10 * Math.sin(v * 7 + x) + 0.16 * Math.max(0, Math.abs(v - 0.5) * 2 - 0.72) * 4, z - p * s + q * c]; }, 6, 16, () => 3); }
   build(): { mesh: THREE.Mesh; dispose(): void } {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('aFree', new THREE.Float32BufferAttribute(this.s, 1)); g.setIndex(this.i); g.computeVertexNormals(); const map = paint(), m = new THREE.MeshStandardMaterial({ map, roughness: 0.95, side: THREE.DoubleSide, alphaTest: 0.5 });
-    patchMaterial(m, { key: 'dunes-rug', vertexPars: 'attribute float aFree;', vertexPos: 'if (aFree > 0.0) { float a = uTime*1.9 + position.x*1.7 + position.z*1.1; transformed += vec3(uWind.x, 0.0, uWind.y)*aFree*uWind.z*(0.10*sin(a) + 0.05*sin(a*2.3 + position.y*3.0)); }' });
+    patchMaterial(m, { key: 'dunes-rug', vertexPars: 'attribute float aFree;', vertexPos: 'if (aFree > 2.0) { transformed.y += .22*sin(uTime*.9 + floor(position.x*.25)*2.1) + .09*sin(uTime*2.6 + position.x*1.9 + position.z*1.6); } else if (aFree > 0.0) { float a = uTime*1.9 + position.x*1.7 + position.z*1.1; transformed += vec3(uWind.x, 0.0, uWind.y)*aFree*uWind.z*(0.10*sin(a) + 0.05*sin(a*2.3 + position.y*3.0)); }' });
     const mesh = new THREE.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'carpets'; return { mesh, dispose() { g.dispose(); map?.dispose(); m.dispose(); } };
   }
 }

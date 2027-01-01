@@ -27,7 +27,7 @@ export class Ground extends Layer {
       vertexShader: /* glsl */`attribute vec4 iA; attribute vec4 iB; varying vec2 vP; varying float vA; void main(){ vP = position.xy; vA = iB.w; float s = sin(iA.w), c = cos(iA.w); vec2 q = position.xy * iB.xy; vec3 w = vec3(iA.x + c * q.x + s * q.y, iA.y - q.y * iB.z + 0.035, iA.z - s * q.x + c * q.y); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
       fragmentShader: /* glsl */`uniform float uTime; varying vec2 vP; varying float vA; void main(){ float d = length(vP), w = fwidth(d);
         if (vA < 0.0) { float a = atan(vP.x, vP.y) / 6.28318, k = fract(a * 9.0 + uTime * 0.25), e = fwidth(a * 9.0); if (e > 1.0) e = 0.1; float ring = max(abs(d - 0.86) - 0.055, abs(k - 0.5) - 0.34), dot_ = abs(d - 0.70) - 0.022; float m = max(smoothstep(w, -w, ring), smoothstep(w, -w, dot_) * 0.75); if (m < 0.01) discard; gl_FragColor = vec4(vec3(1.0, 0.60, 0.10) * 1.15 * m, m * 0.55) * -vA; return; }
-        float a = smoothstep(1.0, 1.0 - 2.0 * w - 0.10, d) * vA; if (a < 0.01) discard; gl_FragColor = vec4(vec3(0.050, 0.035, 0.150) * a, a); }`,
+        float a = (0.50 * smoothstep(1.0, 1.0 - 2.0 * w - 0.06, d) + 0.95 * smoothstep(0.70, 0.70 - 2.0 * w - 0.05, d)) * min(vA, 0.62); /* two flat tones: a light edge and a firm core right under the body */ if (a < 0.01) discard; gl_FragColor = vec4(vec3(0.050, 0.035, 0.150) * a, a); }`,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     }), -5, 'pest:ground');
   }
@@ -44,7 +44,7 @@ export class Marks extends Layer {
       transparent: true, depthWrite: false, uniforms: { uTime: U.uTime, uPx: px }, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       // iA = xyz, half width · iB = four numbers (bar: hp, trailing hp, shield; puff: rgb, age) · iC = kind, alpha, seed, how far towards the eye
       vertexShader: /* glsl */`uniform float uPx; attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; varying vec2 vP; varying vec4 vB; flat varying vec3 vK; varying float vW;
-        void main(){ vB = iB; vK = iC.xyz; vec4 mv = viewMatrix * vec4(iA.xyz, 1.0); float px = -mv.z / uPx; vec2 hs = vec2(iA.w); if (iC.x < 0.5) { hs.y = max(0.058, 2.6 * px); hs.x = max(hs.x, 9.0 * px); } vW = hs.x / hs.y; vP = position.xy * vec2(vW, 1.0); mv.xy += position.xy * hs; mv.xyz *= 1.0 - iC.w / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }`,
+        void main(){ vB = iB; vK = iC.xyz; vec4 mv = viewMatrix * vec4(iA.xyz, 1.0); float px = -mv.z / uPx; vec2 hs = vec2(iA.w); if (iC.x < 0.5) { mv.y += 0.50 * iA.w; /* clear of the head, seen from above */ hs.y = max(0.050, 2.3 * px); hs.x = max(hs.x, 9.0 * px); } vW = hs.x / hs.y; vP = position.xy * vec2(vW, 1.0); mv.xy += position.xy * hs; mv.xyz *= 1.0 - iC.w / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: /* glsl */`uniform float uTime; varying vec2 vP; varying vec4 vB; flat varying vec3 vK; varying float vW;
         const vec3 INK = vec3(0.020, 0.014, 0.045); vec4 acc = vec4(0.0); float W;
         float cv(float d){ return clamp(0.5 - d / W, 0.0, 1.0); }

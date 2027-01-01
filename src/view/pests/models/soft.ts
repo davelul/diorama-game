@@ -1,55 +1,11 @@
-/** Fluff, wool and spores: dust bunny and dustling, pillbug, the larva in its jumper, woodworm, mould. */
+/** Wool and spores: pillbug, the larva in its jumper, woodworm, mould. */
 import { clamp01, lerp } from '@/core/math';
-import { bite, chomp, ease, feel, flinch, fract, popping, pulse, stand, walkPegs, outBack } from '../anim';
-import type { Peg, Rig } from '../rig';
-import { hex, PAT, prof, Sculpt, ss, type Skin, type V3 } from '../sculpt';
-import type { PestModel, PestView } from '../types';
+import { bite, chomp, ease, feel, flinch, pulse, stand, walkPegs, outBack } from '../anim';
+import type { Peg } from '../rig';
+import { hex, PAT, prof, Sculpt, ss, type V3 } from '../sculpt';
+import type { PestModel } from '../types';
 import { crown, eyePair, feelers, INK, IVORY, mouth, onHead, pegPair, spine } from './parts';
 import { dome } from './crawlers';
-
-/** A ball that hops: bones 0 ground, 1 body. Returns how high it is, 0..1. */
-function hopper(r: Rig, v: PestView, o: { stride: number; leap: number }): number {
-  const born = v.age < 0.36 ? 0.35 + 0.65 * ease(v.age / 0.36) : 1; r.root(0, v.x, v.y, v.z, v.yaw, v.pitch, v.roll, v.scale * born);
-  const c = fract(v.walk / (o.stride * v.scale) + v.seed), air = c < 0.60 ? c / 0.60 : -1, up = air >= 0 ? Math.sin(Math.PI * air) : 0, land = air < 0 ? pulse((c - 0.60) / 0.40) : 0;
-  let y = up * o.leap * v.run, sy = 1 + ((air >= 0 ? 0.20 * Math.cos(Math.PI * 2 * air) * up : 0) - 0.30 * land) * v.run + Math.sin(v.clock * 2.4 + v.seed * 7) * 0.025 * (1 - v.run), rx = air >= 0 ? lerp(-0.28, 0.30, air) * v.run : 0, tz = 0, rz = Math.sin(v.clock * 1.7 + v.seed * 9) * 0.04;
-  if (v.attack > 0.01) { const s = chomp(v); sy += (s < 0 ? 0.22 * s : 0.18 * s) * v.attack; tz += (s > 0 ? 0.26 * s : 0.10 * s) * v.attack; y += (s > 0 ? 0.12 * s : 0) * v.attack; }
-  const f = flinch(v); sy -= 0.30 * f; rz += 0.14 * f * v.deathDir; tz -= 0.10 * f; if (v.sleep > 0) sy -= (0.18 + 0.05 * Math.sin(v.clock * 3)) * v.sleep; if (v.stun > 0) rz += Math.sin(v.clock * 6) * 0.2 * v.stun;
-  let sx = 1 / Math.sqrt(Math.max(0.4, sy)); if (v.death >= 0) { const p = popping(v.death); sx = p.sx; sy = p.sy; y = p.y; rx = 0; tz = 0; }
-  r.joint(1, 0, 0, 0.02, 0, rx, v.confuse * Math.sin(v.clock * 3) * 0.4, rz, 0, y, tz, sx, sy, sx); return up * v.run;
-}
-
-export function dustbunny(): PestModel {
-  const s = new Sculpt(); const lilac = hex('#a59cc4'), pale = hex('#e4ddf2'), dusk = hex('#6b6296'), red = hex('#e0353a'); // 1 body, 2/3 ears, 4/5 ear tips, 6 button, 7 thread, 8 pin
-  const C: V3 = [0, 0.42, 0], R: V3 = [0.42, 0.375, 0.40]; s.ball(C, [0.40, 0.355, 0.38], { col: lilac, bone: 1 }, 13, 9);
-  s.fluff(C, [0.40, 0.36, 0.38], 44, 0.20, 0.125, { col: lilac, col2: pale, bone: 1 }, { comb: [0, 0.12, -0.45], bend: [0, -0.30, -0.10], skip: (d) => d[2] > 0.60 && d[1] < 0.72 && d[1] > -0.75, vary: 0.35, seed: 1 });
-  for (const d of [1, -1]) for (let i = 0; i < 4; i++) { const a = 0.75 + i * 0.16, y = 0.30 - i * 0.24; s.tuft([Math.sin(a) * R[0] * d, C[1] + y * R[1], Math.cos(a) * R[2] * 0.9], [d * 0.9, -0.15 - i * 0.1, -0.15], 0.22, 0.095, [d * 0.6, 0.4, 0.6], { col: lilac, col2: pale, bone: 1 }, { bend: [0, -0.4, -0.2] }); } // cheeks
-  for (const d of [1, -1]) { const b: Skin['bone'] = (p) => [d > 0 ? 2 : 3, d > 0 ? 4 : 5, ss(0.35, 0.70, p.v)];
-    s.loft({ path: [[0.13 * d, 0.70, -0.02], [0.17 * d, 0.92, -0.05], [0.25 * d, 1.14, -0.10], [0.36 * d, 1.30, -0.20]], sec: (t) => { const q = prof([[0, 0.055], [0.40, 0.105], [0.75, 0.090], [1, 0.012]])(t); return [q, q * 0.55]; }, n: 8, m: 8 }, { col: lilac, col2: pale, pat: PAT.trim, a2: 0.62, bone: b });
-    s.loft({ path: [[0.145 * d, 0.78, 0.030], [0.175 * d, 0.92, 0.028], [0.245 * d, 1.10, -0.020]], sec: (t) => { const q = 0.052 * Math.sin(Math.PI * (0.12 + 0.80 * t)); return [q, 0.016]; }, n: 5, m: 4 }, { col: dusk, bone: b }); }
-  eyePair(s, [0, 0.43, 0.02], [0.40, 0.36, 0.40], { yaw: 0.44, pitch: 0.10, r: [0.128, 0.150], iris: hex('#ff4f8b'), lid: dusk, slant: 0.30, bone: 1, up: 0.30, bulge: 0.07 }); mouth(s, [0, 0.43, 0.02], [0.40, 0.36, 0.40], { pitch: -0.42, r: [0.150, 0.105], skin: lilac, fang: 1, bone: 1 });
-  { const h = onHead([0, 0.43, 0.02], [0.40, 0.36, 0.40], 0, -0.10); s.lens(h.p, [0.045, 0.032, 0.03], 0, -0.1, { col: red, gloss: 0.6, bone: 1 }, 7, 1); }
-  s.lens([0.34, 0.66, 0.10], [0.125, 0.125, 0.035], 1.15, 0.65, { col: red, col2: hex('#ff8f70'), pat: PAT.button, gloss: 0.8, bone: 6 }, 11, 1); // swept up under a sofa and proud of it
-  s.tube([[-0.30, 0.68, -0.05], [-0.47, 0.72, -0.18], [-0.53, 0.52, -0.33], [-0.40, 0.40, -0.44], [-0.53, 0.22, -0.52]], [0.022, 0.022, 0.022, 0.022, 0.014], { col: red, bone: 7 }, 4, 10);
-  s.tube([[-0.26, 0.66, 0.02], [-0.40, 0.90, -0.04]], [0.014, 0.014], { col: hex('#8a92a8'), gloss: 0.6, bone: 8 }, 4, 1); s.ball([-0.41, 0.92, -0.04], 0.062, { col: hex('#3ad0c0'), gloss: 1, bone: 8 }, 8, 6);
-  crown(s, [0, 0.79, 0.04], 0.135, 1); s.paint(0.05, 0.50, 0.50);
-  return {
-    type: 'dustbunny', bones: 9, body: s.build(), top: 1.36, head: [1, 0, 0.78, 0.22], foot: [0.50, 0.50], dieDur: 0.24, dust: '#d8d0ee', dust2: '#a59cc4', half: 0.45,
-    pose(r, v) {
-      const up = hopper(r, v, { stride: 1.05, leap: 0.36 }), flop = up * 0.75 - 0.18 * v.run + 0.9 * v.sleep + 0.5 * Math.max(0, flinch(v)) - 0.3 * v.attack;
-      for (const d of [1, -1]) { const w = Math.sin(v.clock * 2.3 + d * 1.4 + v.seed * 8) * 0.10, tw = pulse(fract(v.clock * 0.31 + v.seed + d * 0.13) * 9) * 0.35; r.joint(d > 0 ? 2 : 3, 1, 0.13 * d, 0.70, -0.02, -flop * 0.6 + w, 0, -d * (0.10 * flop + tw * 0.4)); r.joint(d > 0 ? 4 : 5, d > 0 ? 2 : 3, 0.21 * d, 1.02, -0.07, -flop * 0.9 + w * 1.4, 0, -d * (0.25 * flop + tw)); }
-      const what = Math.floor(v.seed * 97) % 3; for (let i = 0; i < 3; i++) if (what === i) r.copy(6 + i, 1); else r.hide(6 + i);
-    },
-  };
-}
-
-export function dustling(): PestModel {
-  const s = new Sculpt(); const blue = hex('#a9bfe8'), pale = hex('#eef4ff'), dusk = hex('#6076b0'); const C: V3 = [0, 0.245, 0], R: V3 = [0.235, 0.215, 0.23];
-  s.ball(C, [0.215, 0.195, 0.21], { col: blue, bone: 1 }, 10, 7); s.fluff(C, R, 26, 0.135, 0.092, { col: blue, col2: pale, bone: 1 }, { comb: [0, 0.15, -0.35], bend: [0, -0.3, -0.1], skip: (d) => d[2] > 0.52 && d[1] < 0.72 && d[1] > -0.75, vary: 0.4, seed: 4 });
-  for (const d of [1, -1]) s.tuft([0.20 * d, 0.24, 0.10], [d, 0.05, 0.05], 0.13, 0.07, [d * 0.6, 0.4, 0.6], { col: blue, col2: pale, bone: 1 });
-  s.tube([[0.0, 0.42, 0.0], [0.05, 0.56, -0.03], [-0.02, 0.68, -0.07], [-0.12, 0.66, -0.08], [-0.10, 0.59, -0.08]], [0.050, 0.048, 0.040, 0.030, 0.014], { col: blue, col2: pale, a2: 0.55, pat: PAT.trim, bone: 2 }, 5, 9);
-  eyePair(s, C, [0.235, 0.215, 0.24], { yaw: 0.46, pitch: 0.12, r: [0.092, 0.108], iris: hex('#3f7dff'), lid: dusk, slant: 0.12, bone: 1, up: 0.34, bulge: 0.05 }); mouth(s, C, [0.235, 0.215, 0.24], { pitch: -0.48, r: [0.068, 0.052], skin: blue, fang: 0.5, bone: 1 }); s.paint(0.02, 0.28, 0.55);
-  return { type: 'dustling', bones: 3, body: s.build(), top: 0.74, head: [1, 0, 0.46, 0.12], foot: [0.28, 0.28], dieDur: 0.24, dust: '#eef4ff', dust2: '#a9bfe8', half: 0.28, pose(r, v) { const up = hopper(r, v, { stride: 0.72, leap: 0.26 }); r.joint(2, 1, 0, 0.42, 0, -up * 0.6 + Math.sin(v.clock * 3 + v.seed * 9) * 0.15 + 0.7 * v.sleep, 0, Math.sin(v.clock * 2.3 + v.seed * 5) * 0.2); } };
-}
 
 // ------------------------------------------------------------------ pillbug
 export function pillbug(): PestModel {

@@ -5,6 +5,6 @@
 .biglogo { width: 100%; height: auto; display: block; overflow: visible; }
 .lg-back { fill: #0c1330; stroke: #0c1330; stroke-width: 20; stroke-linejoin: round; }
 .brand h1 { margin: 0; }
-.brand p { font-size: 1.3125rem; margin: .5rem 0 0 .625rem; color: #fffdf6; }
-@media (max-height: 640px) { .brand { width: min(27rem, 46vw); margin-top: .25rem; } .brand p { font-size: 1.0625rem; margin-top: .25rem; } .slab { clip-path: polygon(0 0, 33rem 0, 27rem 100%, 0 100%); } .slabdots { display: none; } }
+.brand p { font-size: 1.3125rem; color: #fffdf6; } .brand p, #door .brand p { margin: .5rem 0 0 .625rem; }
+@media (max-height: 640px) { .brand { width: min(27rem, 46vw); margin-top: .25rem; } .brand p { font-size: 1.0625rem; } .brand p, #door .brand p { margin-top: .25rem; } .slab { clip-path: polygon(0 0, 33rem 0, 27rem 100%, 0 100%); } .slabdots { display: none; } }
 @media (max-width: 760px) { .slab { clip-path: none; opacity: .72; } .brand { width: 100%; margin: 2.5rem 0 0; } }

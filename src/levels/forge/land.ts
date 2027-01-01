@@ -142,6 +142,8 @@ export const colliders: Collider[] = [
   { c: [PLACES.shaft.x, PLACES.plane + 1.55], h: [1.3, 0.6], rot: 0 }, { c: [PLACES.shaft.x + 0.4, PLACES.plane - 1.4], h: [1.7, 1.3], rot: 0 },
   { c: [PLACES.furnace.x, PLACES.furnace.z], h: [4.2, 2.35], rot: PLACES.furnace.rot },
   { c: [PLACES.bench.x, PLACES.bench.z], h: [1.6, 0.6], rot: PLACES.bench.rot }, { c: [23.8, -17.0], h: [1.4, 0.25], rot: -0.35 },
-  // ingots, crates, the big crystals, somebody's camp chair
-  ...([[20.9, -17.9, 0.8], [23.4, -3.8, 0.8], [24.0, -1.6, 0.8], [-10.2, -5.2, 0.8], [-9.6, 23.6, 0.8], [-20.0, -1.6, 0.6], [27.4, 22.4, 0.65], [26.2, 23.2, 0.55], [6.9, -9.0, 0.7], [-9.4, 10.9, 0.65], [22.6, -18.2, 1.1], [6.4, -20.6, 1.0], [-25.2, -15.2, 0.9], [27.6, 9.6, 0.7]] as const).map(([x, z, r]): Collider => ({ c: [x, z], r })),
+  // bars of metal, crates, the big crystals, a small dragon's bed
+  ...([[20.9, -17.9, 0.8], [23.4, -3.8, 0.8], [24.0, -1.6, 0.8], [-10.2, -5.2, 0.8], [-9.6, 23.6, 0.8], [-20.0, -1.6, 0.6], [27.4, 22.4, 0.65], [26.2, 23.2, 0.55], [6.9, -9.0, 0.7], [-9.4, 10.9, 0.65], [22.6, -18.2, 1.1], [6.4, -20.6, 1.0], [-25.2, -15.2, 0.9], [27.6, 9.6, 0.7],
+    // round four (docs/round4/world.md 4.10): the dwarf king, the shields, the rune anvil, the ring of the chains
+    [8, -15.8, 1.1], [-9.5, -14, 1.3], [22, 22.4, 1.3], [-27.5, 23, 1.2]] as const).map(([x, z, r]): Collider => ({ c: [x, z], r })),
 ];

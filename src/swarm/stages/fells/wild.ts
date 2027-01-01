@@ -1,11 +1,13 @@
-/** What was here before the cabin: stones piled by hand, sticks, reindeer, birches bent by the wind, and round the slab a sea of cotton fog with mountains cut out of paper. */
-import { Batch, ball, cyl, extrude, lathe, sheet, stone, tube, xform, type V2, type V3 } from '@/kit';
+/** What was here before the cabin: stones piled by hand with an old light on them, sticks, reindeer, birches bent by the wind; and outside, where the lake runs over the edge of the world, the fall that froze in one night. */
+import { Batch, ball, cyl, sheet, stone, tube, xform, type V3 } from '@/kit';
 import { heap } from '@/levels/aurora/hamlet';
 import { definePlants } from '@/kit/flora';
 import { Path } from '@/sim/path';
 import { Rng } from '@/core/rng';
-import { TAU, clamp01, lerp, noise2, smooth } from '@/core/math';
-import { BIRCHES, BOULDER, CAIRNS, DEER, HALF, ICE_Y, ROUTES, SUMMIT, VARDE, at3, ground, lakeD } from './land';
+import { TAU, lerp, noise2, smooth } from '@/core/math';
+import { rune } from '../kit/runes';
+import { cap, egg, skin, smin, type Sdf } from '@/levels/oasis/sdf';
+import { BIRCHES, CAIRNS, DEER, HALF, ICE_Y, ROUTES, SUMMIT, VARDE, at3, ground, lakeD } from './land';
 
 const GREY = ['#8f94b4', '#7d83a8', '#a3a6bf', '#878aa6', '#9a96ae'];
 /** a cairn: courses of flat stones, each a little smaller and turned, one that has slipped */
@@ -13,12 +15,11 @@ function cairn(b: Batch, r: number, h: number, seed: number, mark = false): void
   const R = new Rng('cairn' + seed), t = 0.27 * Math.max(0.8, r / 1.1), n = Math.round(h / t);
   for (let k = 0; k < n; k++) { const v = k / n, q = r * (1 - 0.70 * v ** 1.25), m = Math.max(1, Math.round((TAU * q) / (0.72 * Math.max(0.8, r / 1.15)))); if (q > 0.45) b.add(cyl(q * 0.72, q * 0.66, t * 1.02, 8), 'granite', { at: [0, k * t - 0.05, 0], color: '#6d7298', top: 'none' });
     for (let i = 0; i < (q < 0.42 ? 1 : m); i++) { const a = ((i + (k % 2) * 0.5 + R.range(-0.08, 0.08)) / m) * TAU, w = q < 0.42 ? q * 2.2 : ((TAU * q) / m) * 1.12, d = q < 0.42 ? q * 2 : 0.52 * Math.max(0.8, r / 1.15), c = q < 0.42 ? 0 : q - d * 0.36; b.add(stone(w, t * R.range(0.98, 1.16), d, { rng: R, round: 0.35, cuts: 2 }), 'granite', { at: [Math.sin(a) * c, k * t + t * 0.45, Math.cos(a) * c], rot: [R.range(-0.05, 0.05), a, R.range(-0.05, 0.05)], color: GREY[R.int(0, 4)], top: v > 0.72 || (i + k) % 5 === 0 ? 'snow' : 'none', topAmount: 0.7 }); } }
-  // the red T of the marked routes, painted on the course one looks at
-  if (mark) { const z = r * 0.66, y = h * 0.52; b.add(stone(1.25, 0.95, 0.34, { rng: R, round: 0.2, cuts: 2 }), 'granite', { at: [0, y, z], rot: [-0.30, 0, 0], color: '#a3a6bf', top: 'snow', topAmount: 0.7 }); b.at([0, y, z], [-0.30, 0, 0], () => { b.add(cyl(0.085, 0.085, 0.66, 6).scale(1, 1, 0.5), 'enamel', { at: [0, -0.36, 0.165], color: '#d8321f', top: 'none' }); b.add(cyl(0.085, 0.085, 0.66, 6).scale(1, 1, 0.5).rot(0, 0, Math.PI / 2), 'enamel', { at: [0.33, 0.27, 0.165], color: '#d8321f', top: 'none' }); }); }
+  // a slab with the sign of the old road on the side one looks at
+  if (mark) { const z = r * 0.66, y = h * 0.52; b.add(stone(1.25, 1.15, 0.34, { rng: R, round: 0.2, cuts: 2 }), 'granite', { at: [0, y, z], rot: [-0.30, 0, 0], color: '#a3a6bf', top: 'snow', topAmount: 0.7 }); b.at([0, y, z + 0.155], [-0.30, 0, 0], () => rune(b, seed === 1 ? 1 : 7, 0.86, { color: '#8fe8ff', w: 0.15, deep: 0.08 })); }
 }
 export function middle(b: Batch): void {
-  b.at(at3(VARDE.x, VARDE.z, -0.05), 0.12, () => { cairn(b, VARDE.r, 2.5, 1, true); heap(b, [1.25, 0, -0.5], 1.4, 0.9, 0.42, 0.2, 3); // an iron lantern on top: the middle of the world, for those who need one
-    b.add(lathe([[0, 0], [0.24, 0], [0.24, 0.07], [0.16, 0.10], [0, 0.10]], 8), 'iron', { at: [0, 2.44, 0], color: '#3a3f5c', top: 'none' }); b.add(cyl(0.15, 0.17, 0.36, 8), 'glow.always', { at: [0, 2.54, 0], color: '#ffc266', top: 'none' }); for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; b.add(cyl(0.028, 0.028, 0.40, 5), 'iron', { at: [Math.sin(a) * 0.20, 2.52, Math.cos(a) * 0.20], color: '#3a3f5c', top: 'none' }); } b.add(lathe([[0.29, 0], [0.22, 0.06], [0.07, 0.24], [0, 0.26]], 8), 'iron', { at: [0, 2.90, 0], color: '#3a3f5c', top: 'snow', topAmount: 1 }); b.light([0, 2.8, 1.3], { color: '#ffb864', intensity: 17, radius: 10, night: 0.9, flicker: 0.03, priority: 2 }); });
+  b.at(at3(VARDE.x, VARDE.z, -0.05), 0.12, () => { cairn(b, VARDE.r, 2.5, 1, true); heap(b, [1.25, 0, -0.5], 1.4, 0.9, 0.42, 0.2, 3); b.light([0, 3.4, 1.0], { color: '#8fd4ff', intensity: 19, radius: 11, night: 0.9, flicker: 0.02, priority: 2 }); }); // the crystal on top is in art.ts
   CAIRNS.forEach(([x, z, k], i) => b.at(at3(x, z, -0.05), i * 1.3, () => cairn(b, 0.58 * k, 1.35 * k, i + 5)));
   // birch sticks along the routes, a ribbon on each, thinner the further one gets from people
   for (const r of ROUTES) { const p = new Path(r.pts, 1), n = Math.floor((p.length - 2) / 7.4); let side = 1; for (let i = 0; i <= n; i++) { side = -side; const c = p.at(2 + i * 7.4, side * 1.05), y = lakeD(c.x, c.z) > 0 ? ICE_Y : ground(c.x, c.z), a = Math.sin(c.x * 3 + c.z) * 0.10, e = Math.cos(c.x + c.z * 2) * 0.08; b.at([c.x, y - 0.15, c.z], [e, 0.4 * a * 10, a], () => { b.add(tube([[0, 0, 0], [0.03, 1.2, 0.02], [0.0, 2.25, 0.05]], (t) => 0.058 - 0.022 * t, { around: 6 }), 'birch', { color: '#a88f74', top: 'none' }); b.add(tube([[0.02, 1.55, 0.03], [0.20, 1.95, 0.10]], 0.026, { around: 5 }), 'birch', { color: '#a88f74', top: 'none' }); b.add(sheet(3, 1, (u, v) => [0.03 + u * 0.62, 2.02 - 0.14 * u * u + v * 0.24 * (1 - 0.3 * u), 0.05 + 0.08 * Math.sin(u * 4)], { thick: 0.025, sway: (u) => [0, 0.05, 0.16, u] }), 'silk', { color: r.color, top: 'none' }); }); } }
@@ -26,14 +27,10 @@ export function middle(b: Batch): void {
 export function summit(b: Batch): void {
   b.at(at3(SUMMIT.x, SUMMIT.z, -0.05), 0, () => cairn(b, SUMMIT.r, 3.3, 2, true)); // a low wall against the wind, open toward the view
   for (let i = 0; i < 9; i++) { const a = lerp(-2.55, -0.6, i / 8), x = SUMMIT.x + 6.4 * Math.sin(a), z = SUMMIT.z + 1 + 6.4 * Math.cos(a) * 0.8; b.at(at3(x, z, 0.12), a, () => { b.add(stone(1.2, 0.5, 0.7, { rng: b.rng, round: 0.3, cuts: 2 }), 'granite', { color: GREY[i % 5], top: 'snow', topAmount: 0.9 }); if (i % 3) b.add(stone(0.9, 0.36, 0.6, { rng: b.rng, round: 0.3, cuts: 2 }), 'granite', { at: [0.1, 0.4, 0], color: GREY[(i + 2) % 5], top: 'snow', topAmount: 0.9 }); }); }
-  b.at(at3(SUMMIT.x + 4.2, SUMMIT.z + 1.6), 0, () => { b.add(cyl(0.34, 0.26, 0.95, 10), 'granite', { color: '#8f94b4', top: 'none' }); b.add(cyl(0.62, 0.62, 0.10, 20), 'brass', { at: [0, 0.95, 0], color: '#d8b25a', top: 'none' }); for (let i = 0; i < 8; i++) b.add(cyl(0.02, 0.02, 0.5, 4).rot(Math.PI / 2, 0, 0), 'iron', { at: [0, 1.06, 0], rot: (i / 8) * TAU, top: 'none' }); });
+  for (const [dx, dz, h, a, i] of [[4.4, 1.5, 1.9, -0.5, 3], [5.4, -0.9, 1.35, -0.9, 8]] as const) b.at(at3(SUMMIT.x + dx, SUMMIT.z + dz, -0.1), [-0.10, a, 0.05], () => { b.add(stone(0.95, h * 1.15, 0.5, { rng: b.rng, round: 0.25, cuts: 3 }), 'granite', { at: [0, h * 0.5, 0], color: '#9aa0c4', top: 'snow', topAmount: 0.8 }); b.at([0, h * 0.56, 0.24], [0, 0, 0], () => rune(b, i, 0.72, { color: '#8fe8ff', w: 0.14, deep: 0.08 })); });
 }
-/** the erratic: carried here by the ice, put down carefully on three small stones */
 /** paper lanterns in the birches, for whoever has to wait there */
 export function birchLamps(b: Batch): void { for (const [x, z, k] of BIRCHES.slice(0, 4)) b.at(at3(x + 0.55 * k, z + 0.75, 1.15), 0, () => { b.add(ball(0.30, 12, 1.2), 'glow.paper', { color: '#ffe27a', top: 'none' }); for (const s of [1, -1]) b.add(cyl(0.13, 0.13, 0.07, 8), 'wood.dark', { at: [0, s * 0.35 - 0.035, 0], top: 'none' }); b.add(tube([[0, 0.38, 0], [-0.1, 0.95, -0.3]], 0.022, { around: 4 }), 'rope', { top: 'none' }); }); b.light(at3(-32.5, 26.6, 2.4), { color: '#ffd84a', intensity: 15, radius: 11, night: 1, flicker: 0.02, priority: 1.3 }); }
-export function erratic(b: Batch): void {
-  b.at(at3(BOULDER.x, BOULDER.z), 0.4, () => { for (const a of [0.3, 2.3, 4.5]) b.add(stone(1.1, 0.8, 0.9, { rng: b.rng, round: 0.5, cuts: 1 }), 'granite', { at: [Math.sin(a) * 1.7, 0.25, Math.cos(a) * 1.7], color: '#7d83a8', top: 'none' }); const g = stone(6.6, 4.3, 5.8, { rng: new Rng('erratic'), round: 0.9, rough: 0.14, cuts: 7, detail: 6 }); b.add(g, 'granite', { at: [0, 2.5, 0], rot: [0.06, 0.5, -0.05], color: '#8087b0', top: 'snow', topAmount: 1 }); });
-}
 /** a reindeer, 1.35 at the shoulder. 0 grazing, 1 looking, 2 lying */
 export function reindeer(b: Batch): void {
   DEER.forEach(([x, z, yaw, pose], i) => b.at(at3(x, z, pose === 2 ? -0.62 : 0), yaw, () => {
@@ -54,16 +51,18 @@ definePlants({ fellBirch: { variants: 3, h: 3.6, shade: 0.9, floor: null, vary: 
   if (tips.length) s.crown(r, tips, { spray: 'birch', size: 0.34, cells: [3, 2, 2][lod], dense: 0.55, leaf: col('leaf', '#b5532c'), sun: col('leaf2', '#e08a3c') });
 } } } as never);
 
-/** three sheets of blue paper with torn snow, standing on the table behind the slab: the mountains one never gets to */
-export function paperRange(b: Batch, y0: number, reach: number): void {
-  const card = (at: V3, yaw: number, L: number, H: number, f: number, seed: number, dark: string, snow: string): void => {
-    const n = Math.round(L / 1.6), top: V2[] = [], line: V2[] = []; for (let i = 0; i <= n; i++) { const u = i / n, x = (u - 0.5) * L, a = 1 - Math.abs((((u * f + seed * 0.37) % 1) + 1) % 1 * 2 - 1), c = 1 - Math.abs((((u * f * 2.3 + seed * 0.71) % 1) + 1) % 1 * 2 - 1), e = smooth(0, 0.14, u) * smooth(1, 0.86, u), h = H * (0.22 + 0.78 * Math.max(a, c * 0.72)) * (0.35 + 0.65 * e); top.push([x, h]); line.push([x, h * (0.60 + 0.16 * noise2(i * 0.9, seed * 5)) + 0.35 * (i % 2)]); }
-    b.at(at, yaw, () => { b.add(extrude([[L / 2, 0], ...top.slice().reverse(), [-L / 2, 0]], 0.18), 'paper', { color: dark, top: 'none', jitter: 0 }); b.add(extrude([...line, ...top.map(([x, h]): V2 => [x, h + 0.05]).reverse()], 0.10), 'paper', { at: [0, 0, 0.14], color: snow, top: 'none', jitter: 0 }); });
-  };
-  const e = HALF + reach; card([-8, y0, -e - 9], 0, 136, 25, 4.2, 1, '#8f9fcc', '#d6dff5'); card([14, y0, -e - 5.4], 0, 112, 17.5, 5.1, 2, '#7286bc', '#e2e9f8'); card([-20, y0, -e - 2.2], 0, 84, 11, 5.6, 3, '#586da8', '#edf1fa');
+
+/** where the lake goes over the front edge: from, to */
+export const SPILL: [number, number] = (() => { let a = 99, c = -99; for (let x = -50; x <= 50; x += 0.5) if (lakeD(x, HALF - 0.3) > 0.5) { a = Math.min(a, x); c = Math.max(c, x); } return [a, c]; })();
+/** the lake on its way down, as it was on the night of the great frost: ropes of ice, thick and thin, one in front of the other, blue inside and white where the snow has caught */
+export function icefall(b: Batch): void {
+  const R = new Rng('icefall'), [x0, x1] = SPILL, W = x1 - x0, long = (x: number): number => { const u = (x - x0) / W; return (4.5 + 10.5 * Math.sin(Math.min(1, Math.max(0, u)) * Math.PI) ** 0.7) * (0.55 + 0.75 * noise2(x * 0.28 + 3, 7)); };
+  for (let row = 0; row < 3; row++) for (let x = x0 + 0.4 + row * 0.35; x < x1 - 0.3; ) { const r = [R.range(0.75, 1.15), R.range(0.42, 0.72), R.range(0.18, 0.34)][row], l = long(x) * [0.8, 1.0, 0.7][row] * R.range(0.75, 1.1), out = [0.35, 1.0, 1.5][row] + R.range(-0.1, 0.25), lean = R.range(-0.12, 0.12);
+    b.add(tube([[x, ICE_Y - 0.22, HALF - 1.2], [x, ICE_Y - 0.20 - r * 0.25, HALF + out * 0.55], [x, ICE_Y - 1.3, HALF + out], [x + lean, ICE_Y - 0.45 * l, HALF + out + 0.15], [x + lean * 2, ICE_Y - l, HALF + out]], (t) => r * (0.50 + 0.55 * smooth(0, 0.3, t)) * (1 - 0.94 * smooth(0.42, 1, t) ** 1.15), { around: 7, seg: 12 }).paint((_x, y) => { const d = smooth(ICE_Y - 0.4, ICE_Y - 7, y); return [1 - 0.30 * d, 1 - 0.13 * d, 1]; }), row === 0 ? 'snow' : 'ice', { color: ['#a9d6f4', '#c6ecfb', '#f2fbff'][row], top: 'none' }); x += r * [1.25, 2.2, 4.6][row] * R.range(0.9, 1.3); }
 }
-/** cotton wool for fog: lumps along the foot of the slab, flat in front so that nothing hides the edge */
-export function cotton(b: Batch, y0: number, reach: number): void {
-  const R = new Rng('cotton'), e = HALF + reach, P: { at: V3; rot: V3; scale: V3 }[] = []; for (let i = 0; i < 118; i++) { const side = i % 4, u = R.range(-1, 1) * (e + 3), d = e + R.range(0.2, 3.4) + (side === 2 ? 0.8 : 0), r = R.range(1.3, 3.0) * (side === 2 ? 0.62 : 1), x = side === 0 ? u : side === 1 ? -d : side === 2 ? u : d, z = side === 0 ? -d : side === 2 ? d : u; if (side === 2 && clamp01(noise2(u * 0.09, 3) * 1.6 - 0.35) < R.next() * 0.8) continue; P.push({ at: [x, y0 + r * 0.12, z], rot: [0, R.range(0, TAU), 0], scale: [r * R.range(1, 1.5), r * 0.62, r] }); }
-  b.instanced(P, (q) => q.add(ball(1, 14, 1), 'snow', { color: '#e9effc', top: 'none', jitter: 0 }), { ground: null });
+/** a whale of cloud, from a country where all of this is sea */
+const whaleF: Sdf = (x0, y, z) => { const x = Math.abs(x0); let d = egg(x, y, z, [0, 0, 2.4], [2.9, 2.6, 6.2]); d = smin(d, cap(x, y, z, [0, 0.3, -2], [0, 1.3, -8.4], 1.7, 0.42), 1.6); d = smin(d, cap(x, y, z, [0, 1.35, -8.2], [3.3, 2.1, -10.2], 0.5, 0.24), 0.5); d = smin(d, cap(x, y, z, [2.2, -1.0, 3.2], [5.6, -2.2, 0.6], 0.55, 0.24), 0.5); return smin(d, cap(x, y, z, [0, 2.1, -1.6], [0, 2.9, -2.8], 0.45, 0.16), 0.4); };
+export function whale(b: Batch): void {
+  b.add(skin(whaleF, [-6.4, -3.2, -11], [6.4, 3.6, 9.2], 0.98).paint((x, y, z) => { const belly = smooth(0.3, -0.9, y), spot = smooth(0.58, 0.64, noise2(x * 0.55 + 3, z * 0.42)), w = Math.max(belly, 0.75 * spot); return [0.78 + 0.26 * w, 0.84 + 0.18 * w, 1]; }), ['matte', { ink: 0.5 }], { color: '#dbe4ff', top: 'none', jitter: 0 }); for (const s of [-1, 1]) b.add(ball(0.24, 6), 'lacquer', { at: [s * 2.48, -0.3, 5.9], color: '#2c3466', top: 'none' });
+  for (const [x, y, z, r] of [[0, 2.35, 3.4, 1.2], [0.9, 2.2, 1.9, 1.4], [-0.9, 2.25, 0.6, 1.1], [0.2, 2.0, -1.4, 0.9], [-0.5, 2.3, 5.0, 0.8]]) b.add(ball(r, 9, 0.62), ['matte', { ink: 0.3 }], { at: [x, y, z], color: '#ffffff', top: 'none' });
 }

@@ -4,7 +4,8 @@ import type { Obstacle } from '@/render/water';
 import { Batch, ball, box, cyl, lathe, log, ring, type V3 } from '@/kit';
 import { clamp01 } from '@/core/math';
 import { DECKS, HOLM, LATER, LOW_ROAD, MOLE, PLACES as P, ROCK_Y, WATER_Y, coastPoints, ground, height, roadPath, sandy } from './land';
-import { keeperStore, lighthouse } from './lighthouse';
+import { brokenLight } from '@/view/hearth/beacon';
+import { keeperStore } from './lighthouse';
 import { LIMEWASH, barrel, bollard, crate, float, lampPost, naust, netHeap, pile, planking, pot, rorbu, washing } from './harbour';
 import { faering, flag, sleeper, smack } from './boats';
 import { cat, cod, puffin, seal } from './animals';
@@ -19,9 +20,9 @@ const SKERRIES: [number, number, number, number][] = [
 /** what floats: position, heading, and how long a piece of sea it rides on */
 export const BOATS = [{ name: 'smack', x: -11.95, z: 18.4, yaw: 0.02, span: 1.6 }, { name: 'gig', x: -21.35, z: 14.4, yaw: 3.05, span: 1.0 }, { name: 'nap', x: -19.6, z: 19.2, yaw: 0.55, span: 1.0 }, { name: 'buoy', x: 18.6, z: 10.4, yaw: 0, span: 0.5 }];
 
-/** the lighthouse on its rock, the keeper's store, and the road's end */
+/** the broken light on its rock (the Hearth burns in it, see art.ts), the keeper's store, and the road's end */
 export function headland(b: Batch): void {
-  b.at([P.lighthouse.x, ROCK_Y, P.lighthouse.z], P.lighthouse.rot, () => lighthouse(b));
+  b.at([P.lighthouse.x, ROCK_Y, P.lighthouse.z], P.lighthouse.rot, () => brokenLight(b));
   b.at([P.keeper.x, ground(P.keeper.x, P.keeper.z), P.keeper.z], P.keeper.rot, () => keeperStore(b, P.keeper.hx, P.keeper.hz));
   const at = (x: number, z: number, y = 0): V3 => [x, ground(x, z) + y, z]; barrel(b, at(23.4, -10.6)); barrel(b, at(22.9, -11.2), 0.85, '#6f7f7a'); crate(b, at(22.5, -12.2), 0.7);
 }

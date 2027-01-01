@@ -4,11 +4,14 @@ import type { ArtBuilder, LevelDef } from '../types';
 import { Batch, setWorldTop, type V3 } from '@/kit';
 import { plant } from '@/kit/flora';
 import { buildPlinth } from '@/kit/plinth';
+import { Edge } from '@/kit/island';
+import { landOf } from '@/kit/terrain/field';
+import { Hearth } from '@/view/hearth';
 import { buildTerrain, mask as m, scatter, type Spot } from '@/kit/terrain';
 import { rocks } from '@/kit/rocks';
 import { damp, lerp, smooth } from '@/core/math';
 import { Rng } from '@/core/rng';
-import { MOUTH, bed, cleftD, colliders, drawn, fromShip, glacierD, hullD, landD, plots, roads, skerryD, surface } from './land';
+import { MOUTH, SAW, WATER_Y, bed, cleftD, colliders, drawn, fromShip, glacierD, hullD, landD, plots, roads, skerryD, surface } from './land';
 import { caves, gates as makeGates } from './gates';
 import { Curtains, uAur } from './aurora';
 import { Fjord, uFloe, uTex } from './ice';
@@ -16,10 +19,13 @@ import { brokenIce, icicles } from './bergs';
 import { buildWater, ripple, stepRings } from './water';
 import { iceTexture, settle, Tracks } from './tex';
 import { ship } from './ship';
-import { buildings, heap, iceSaw, kicksled, onGround as at, roadside, seaLight, skis, sledge } from './hamlet';
-import { bear, cod, dogTeam, fishingHole, seal, snowman, watcher } from './life';
-import { Flame, Outburst, vapour } from './air';
-import { paperHorizon } from './panel';
+import { buildings, heap, onGround as at, roadside, skis, sledge, starMark } from './hamlet';
+import { bear, dogTeam, fishingHole, seal, snowman, watcher } from './life';
+import { Outburst, vapour } from './air';
+import { BAYS, ISLE, grow } from './isle';
+import { Narwhals } from './narwhal';
+import { RuneRing } from './rune';
+import { COILS, UnderIce, coilY, coils, frostShrine, gong, iceDragon, moonObelisk, skyStones, snowKnight, swing } from './wonders';
 import { DAYLIGHT } from './light';
 
 type P2 = [number, number];
@@ -39,10 +45,10 @@ function tracks(): Tracks {
   // hollows round everything heavy
   for (const c of colliders) { const r = 'r' in c ? c.r : Math.max(...c.h); if (r > 0.6) T.mark('hollow', c.c[0], c.c[1], r * 0.9, r * 0.9, 0, 0.05, 0.4); } return T;
 }
-function woods(def: LevelDef, rng: Rng): { big: Spot[]; small: Spot[] } {
-  const ok = (x: number, z: number): number => (landD(x, z) > 1.1 && skerryD(x, z) < -3 && glacierD(x, z) < -1.0 && cleftD(x, z) < -0.6 && hullD(x, z) < -2.6 && !(Math.abs(x + 19.2) < 5.2 && z < -15.5) && !(Math.abs(x + 25.6) < 3.4 && z > -16 && z < -6) ? 1 : 0); const spots = [{ list: colliders.filter((c) => 'h' in c).map((c) => ({ x: c.c[0], z: c.c[1] })) as Spot[], r: 3.3 }];
+function woods(def: LevelDef, rng: Rng, rim: (x: number, z: number) => number): { big: Spot[]; small: Spot[] } {
+  const ok = (x: number, z: number): number => (rim(x, z) > 1.3 && landD(x, z) > 1.1 && skerryD(x, z) < -3 && glacierD(x, z) < -1.0 && cleftD(x, z) < -0.6 && hullD(x, z) < -2.6 && !(Math.abs(x + 19.2) < 5.2 && z < -15.5) && !(Math.abs(x + 25.6) < 3.4 && z > -16 && z < -6) ? 1 : 0); const spots = [{ list: colliders.filter((c) => 'h' in c).map((c) => ({ x: c.c[0], z: c.c[1] })) as Spot[], r: 3.3 }];
   const big = scatter({ def, rng: rng.fork('spruce'), count: 30, radius: 1.75, tall: 6, avoid: { road: 1.3, plot: 1.2, edge: 1.2, spots }, cluster: { freq: 0.12, amount: 0.7 }, scale: [0.55, 1.0], mask: (x, z) => ok(x, z) * smooth(-6, -12, z) + ok(x, z) * smooth(-24, -28, x) * 0.7 });
-  for (const [x, z, s] of [[3.5, 5.3, 0.42], [-28.4, -20.5, 1.1], [-24.4, -21.8, 1.1], [-9.0, -20.6, 1.05], [-6.6, -18.6, 0.8], [-13.6, -21.4, 1.0]] as [number, number, number][]) big.push({ x, z, y: surface(x, z), rot: rng.next() * 6, scale: s, nx: 0, ny: 1, nz: 0, r: rng.next() });
+  for (const [x, z, s] of [[3.5, 5.3, 0.42], [-28.0, -18.6, 1.1], [-22.9, -20.9, 1.1], [-9.0, -20.6, 1.05], [-7.2, -18.2, 0.8], [-13.6, -21.4, 1.0]] as [number, number, number][]) if (rim(x, z) > 0.8) big.push({ x, z, y: surface(x, z), rot: rng.next() * 6, scale: s, nx: 0, ny: 1, nz: 0, r: rng.next() });
   const small = scatter({ def, rng: rng.fork('sapling'), count: 34, radius: 0.9, avoid: { road: 0.8, plot: 0.7, edge: 0.7, spots: [...spots.map((q) => ({ ...q, r: 2.4 })), { list: big, r: 1.2 }] }, cluster: { freq: 0.2, amount: 0.75 }, scale: [0.35, 0.95], mask: ok }); return { big, small };
 }
 
@@ -50,40 +56,45 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const t0 = performance.now(); const lap = (n: string): void => { if (location.search.includes('shot')) console.log(`[v] aurora ${n} ${(performance.now() - t0).toFixed(0)} ms`); };
   const group = new THREE.Group(); group.name = 'aurora'; setWorldTop('snow', 0.8);
   const tIce = iceTexture(engine), tTracks = tracks().bake(engine); uTex.tIce.value = tIce.texture; uTex.tTracks.value = tTracks.texture; lap('textures');
-  const fjord = new Fjord(engine); group.add(fjord.group); lap('fjord'); const bergs = brokenIce(); group.add(bergs); lap('bergs');
-  // the sea bed, and the rock under the snow that only the cut shows
-  const below: LevelDef = { ...def, height: (x, z) => bed(x, z) }, hidden: LevelDef = { ...def, height: (x, z) => { const b = bed(x, z); return landD(x, z) > 0 ? Math.min(b, drawn(x, z) - 0.25) : b; } };
-  const T = buildTerrain(engine, hidden, { contact: false, step: 0.8, road: null, plot: null, layers: [{ tex: 'pebbles', tint: '#7f96a0' }, { tex: 'rock', tint: '#8fa2ae', mask: m.patches(0.2, 0.5) }], macro: { a: '#dfe8f0', b: '#b9c9d6', amount: 0.4 } }); group.add(T.group); lap('bed');
-  const plinth = buildPlinth(engine, below, { strata: 'snow', wood: 'ebony', metal: 'silver', depth: 1.5 }); group.add(plinth.group); lap('plinth');
-  group.add(buildWater(engine)); const sky = new Curtains(engine); group.add(sky.group, paperHorizon());
+  // the edge of the island, bays and all: everything that is cut is cut along this
+  const edge = new Edge(def, landOf(def), BAYS), rim = (x: number, z: number): number => -edge.sd(x, z);
+  const fjord = new Fjord(engine, rim); group.add(fjord.group); lap('fjord'); const bergs = brokenIce(rim); group.add(bergs); lap('bergs');
+  // the bed of the fjord: what one sees through the open water
+  const hidden: LevelDef = { ...def, height: (x, z) => { const b = bed(x, z); return landD(x, z) > 0 ? Math.min(b, drawn(x, z) - 0.25) : b; } };
+  const T = buildTerrain(engine, hidden, { contact: false, step: 0.8, road: null, plot: null, layers: [{ tex: 'pebbles', color: '#7f9fd0' }, { tex: 'rock', color: '#94aede', mask: m.patches(0.2, 0.5) }], macro: { a: '#dfe8f0', b: '#b9c9d6', amount: 0.4 } }); group.add(T.group); lap('bed');
+  const isle = buildPlinth(engine, def, { strata: 'snow', depth: 1.5, island: { ...ISLE, trim: [T.group], dress: grow } }); group.add(isle.group); lap('isle');
+  group.add(buildWater(rim)); const sky = new Curtains(engine), whales = new Narwhals(), under = new UnderIce(); group.add(sky.group, whales.mesh, under.mesh);
   // timber, iron, wool
-  const b = new Batch({ seed: 'aurora', ground: def.height }); const { drips } = ship(b); const { steam } = buildings(b); iceSaw(b); roadside(b); dogTeam(b);
-  b.at(at(-14.9, 22.0, -0.03), 0, () => sledge(b)); b.at(at(-14.6, -13.2), 0.9, () => kicksled(b)); b.at(at(-22.4, -14.6), 0.3, () => skis(b)); b.at(at(-22.0, -14.9), -0.2, () => skis(b, '#6d3f22'));
-  b.at(at(2.7, 8.5, -0.06), 0.3, () => seaLight(b)); const seaRed = engine.lights.add({ x: 2.7, y: at(2.7, 8.5)[1] + 2.0, z: 8.5, color: '#ff5a3c', intensity: 0, radius: 6, night: 0.8, flicker: 0, priority: 0.6 });
+  const b = new Batch({ seed: 'aurora', ground: def.height }); const { drips } = ship(b); const { steam } = buildings(b); roadside(b); dogTeam(b);
+  gong(b); coils(b); iceDragon(b); skyStones(b); snowKnight(b); moonObelisk(b); frostShrine(b);
+  b.at(at(-14.9, 22.0, -0.03), 0, () => sledge(b)); b.at(at(-22.4, -14.6), 0.3, () => skis(b)); b.at(at(-22.0, -14.9), -0.2, () => skis(b, '#6d3f22'));
+  b.at(at(2.7, 8.5, -0.06), 0.3, () => starMark(b));
   const g = fromShip(6.2, 6.6); b.at(at(g[0], g[1], -0.04), 0.25, () => snowman(b)); b.at(at(g[0] - 1.35, g[1] - 0.05, -0.05), Math.PI - 0.25, () => watcher(b, '#35557a', '#c8372b')); b.at(at(g[0] - 2.15, g[1] + 0.35, -0.05), Math.PI - 0.05, () => watcher(b, '#7a3b2c', '#d9a441', { arm: true, tilt: 0.6 }));
   b.at(at(-20.6, 21.6, -0.03), 0.35, () => bear(b)); { const h = [-20.6 + Math.sin(0.35) * 2.2, 21.6 + Math.cos(0.35) * 2.2]; b.at(at(h[0], h[1]), 0.35, () => fishingHole(b)); }
   b.node('seal', [23.9, -0.36, 21.9], -0.5, (q) => seal(q), (o, t) => { const k = smooth(-0.55, 0.1, Math.sin(t * 0.19)); o.position.y = lerp(-1.15, -0.34, k) + 0.025 * Math.sin(t * 1.4); o.rotation.y = -0.5 + 0.9 * Math.sin(t * 0.27); });
-  for (const [i, x, y, z, s, c] of [[0, -4, -2.9, 25.0, 1.0, '#7c7f5e'], [1, -1.4, -3.3, 24.4, 0.8, '#6f7550'], [2, 5.2, -2.6, 24.7, 1.15, '#8a865e'], [3, 28.9, -2.8, 4.0, 1.1, '#7c7f5e']] as [number, number, number, number, number, string][]) b.node('cod' + i, [x, y, z], 0, (q) => cod(q, s, c), (o, t) => { if (i === 0) { o.position.set(x + 0.10 * Math.sin(t * 0.5), y + 0.12 * Math.sin(t * 0.33), z + 0.2); o.rotation.y = 0.12 * Math.sin(t * 0.7); } else { const w = 0.10 + 0.02 * i, a = t * w + i * 2.1, r = 3.6; if (i === 3) { /* a long narrow loop, never a line there and back: at its ends he would have to turn round in one frame */ o.position.set(x + 0.55 * Math.cos(a), y + 0.2 * Math.sin(a * 1.7), z + 4.5 * Math.sin(a)); o.rotation.y = Math.atan2(-0.55 * Math.sin(a), 4.5 * Math.cos(a)) + 0.12 * Math.sin(t * 5); } else { o.position.set(x + r * Math.sin(a), y + 0.25 * Math.sin(a * 2.1), z + 0.5 * Math.cos(a)); o.rotation.y = Math.atan2(r * Math.cos(a), -0.5 * Math.sin(a)) + 0.12 * Math.sin(t * 6 + i); } } });
   for (const [x, z, r, h] of [[-23.0, -17.9, 1.3, 0.8], [-9.8, -17.2, 1.2, 0.7], [-28.6, 2.0, 0.9, 0.5], [-15.6, -17.8, 1.0, 0.7]] as const) heap(b, at(x, z, -0.05), r, r * 0.8, h, 0.4, x); lap('parts');
   caves(b, def); icicles(b, drips.filter((_, i) => i % 2 === 0)); const built = b.build(); group.add(built.group); built.install(engine); lap(`batch ${(built.tris / 1000).toFixed(0)}k`);
-  const w = woods(def, rng); group.add(plant(engine, 'spruce', w.big, { snow: 0.5, seed: 'aurora' }), plant(engine, 'sapling', w.small, { snow: 0.55 })); lap('woods');
-  const stones: Spot[] = scatter({ def, rng: rng.fork('rock'), count: 11, radius: 1.6, avoid: { road: 0.9, plot: 0.7, spots: [{ list: w.big, r: 1.0 }] }, scale: [0.6, 1.5], mask: (x, z) => (((z < -9.5 && x < 2) || x < -27) && skerryD(x, z) < -2 && landD(x, z) > -0.4 && landD(x, z) < 2.2 && glacierD(x, z) < -0.5 && hullD(x, z) < -1.5 && !colliders.some((c) => Math.hypot(c.c[0] - x, c.c[1] - z) < 3.4) ? 1 : 0) }); for (const s of stones) Object.assign(s, { sy: 0.55, y: (s.y ?? 0) - 0.05 }); group.add(rocks(engine, 'boulder', stones, { top: 'snow', topAmount: 1, tint: '#8f94bc' })); lap('rocks');
+  const w = woods(def, rng, rim); group.add(plant(engine, 'spruce', w.big, { snow: 0.5, seed: 'aurora' }), plant(engine, 'sapling', w.small, { snow: 0.55 })); lap('woods');
+  const stones: Spot[] = scatter({ def, rng: rng.fork('rock'), count: 11, radius: 1.6, avoid: { road: 0.9, plot: 0.7, spots: [{ list: w.big, r: 1.0 }] }, scale: [0.6, 1.5], mask: (x, z) => (rim(x, z) > 1.4 && ((z < -9.5 && x < 2) || x < -27) && skerryD(x, z) < -2 && landD(x, z) > -0.4 && landD(x, z) < 2.2 && glacierD(x, z) < -0.5 && hullD(x, z) < -1.5 && !colliders.some((c) => Math.hypot(c.c[0] - x, c.c[1] - z) < 3.4) ? 1 : 0) }); for (const s of stones) Object.assign(s, { sy: 0.55, y: (s.y ?? 0) - 0.05 }); group.add(rocks(engine, 'boulder', stones, { top: 'snow', topAmount: 1, tint: '#8f94bc' })); lap('rocks');
   const gates = makeGates(engine, def); group.add(gates.group); lap('gates');
   // air
   const L = def.lamp, smoke = (built.anchors.smoke ?? []) as V3[]; group.add(vapour([...smoke.map((p): [number, number, number, number, number, number] => [...p, 0.20, 5.2, 0.12]), ...steam.map((p): [number, number, number, number, number, number] => [...p, 0.30, 2.4, 0.25]), ...((built.anchors.tentsmoke ?? []) as V3[]).map((p): [number, number, number, number, number, number] => [...p, 0.10, 2.6, 0.2])]));
-  const flame = new Flame([L.x, L.y, L.z]), burst = new Outburst(); group.add(flame.mesh, burst.group); const lampLight = engine.lights.add({ x: L.x, y: L.y + 0.1, z: L.z, color: '#ffb257', intensity: 17, radius: 11, night: 0.55, flicker: 0.07, priority: 5 });
+  const burst = new Outburst(), hearth = Hearth.for(engine, def), rune = new RuneRing([SAW.x, at(SAW.x, SAW.z)[1] + 0.145, SAW.z], { cd: def.mechs[0].cd }); group.add(burst.group, hearth.group, rune.mesh);
   const green = engine.lights.add({ x: -6, y: 11, z: -4, color: '#48ffa0', intensity: 0, radius: 21, night: 1, flicker: 0, priority: 1.3 }), violet = engine.lights.add({ x: 15, y: 13, z: -12, color: '#8a6bff', intensity: 0, radius: 23, night: 1, flicker: 0, priority: 1.1 }); settle(engine, def, group, tTracks); lap('ready');
-  let flare = 0, sawing = 0, sawV = 0, last = 'idle'; const saw = built.nodes.saw, saw0 = saw.position.y;
+  let warm = 3, flare = 0, struck = -1, rolled = -1, last = 'idle'; const N = built.nodes, bell = N.gong, beater = N.beater, beat0 = beater.rotation.clone(), back = COILS.map((_, i) => N['coil' + i]);
   return {
     group, gates, atmosphere: DAYLIGHT, weather: [{ kind: 'snow', amount: (d) => 0.07 + 0.08 * smooth(0.3, 0.6, d) - 0.04 * smooth(0.75, 0.9, d) }], wind: { dir: 20, strength: 0.25, gust: 0.4 },
     update(dt, t, day, night) {
-      fjord.update(dt, t); stepRings(dt); built.update(dt, t, night); flame.update(dt); burst.update(dt); flare = Math.max(0, flare - dt * 0.3);
+      fjord.update(dt, t); stepRings(dt); built.update(dt, t, night); hearth.update(dt); rune.update(dt); burst.update(dt); flare = Math.max(0, flare - dt * 0.3);
       const a = smooth(0.32, 0.62, day) * (0.92 + 0.08 * Math.sin(t * 0.11)) * lerp(0.4, 1, night) * smooth(1, 0.94, day); uAur.value.set(a, 1.9 * (1 + flare), 0.5 * (1 + flare * 0.6), 1.0); sky.group.visible = a > 0.002; green.pos.x = -4 + 12 * Math.sin(t * 0.043); green.intensity = 13 * a * (1 + flare); violet.pos.x = 9 + 10 * Math.sin(t * 0.031 + 2); violet.intensity = 13 * a;
-      lampLight.intensity = 17 * (0.35 + 0.65 * flame.level); sawV = damp(sawV, sawing, 6, dt); saw.position.y = saw0 + sawV * 0.34 * Math.sin(t * 13); { const f = (t * 0.25) % 1; seaRed.intensity = 9 * (smooth(0, 0.09, f) * smooth(0.25, 0.13, f) + smooth(0.30, 0.39, f) * smooth(0.55, 0.43, f)); } if (Math.random() < dt * 0.12) ripple(23.9 + Math.sin(t), 21.9 + Math.cos(t * 1.3), 0.5);
+      // the beater swings back and hits, the bell answers, and then the one below turns over
+      if (struck >= 0) { struck += dt; const k = struck < 0.22 ? smooth(0, 0.22, struck) * -0.7 : struck < 0.32 ? lerp(-0.7, 0.55, (struck - 0.22) / 0.10) : 0.55 * smooth(1.1, 0.32, struck); beater.rotation.set(beat0.x, beat0.y + k, beat0.z); bell.rotation.x = swing(struck - 0.30); if (struck > 7) struck = -1; }
+      if (rolled >= 0) { rolled += dt; if (rolled > 2.4) rolled = -1; } back.forEach((o, i) => { const on = rolled >= 0; o.visible = on || warm > 0; o.position.y = on ? coilY(rolled, i) : -4; o.rotation.z = on ? -0.5 * (rolled - 0.6) : 0; }); warm--; under.update(t, rolled >= 0 ? smooth(0, 0.3, rolled) : 0);
+      if (Math.random() < dt * 0.12) ripple(23.9 + Math.sin(t), 21.9 + Math.cos(t * 1.3), 0.5);
     },
-    onMech(_i, phase, p) { if (phase === 'active' && last !== 'active') { flare = 1; burst.fire(); ripple(17.5, 12.2, 2); ripple(20, 14.6, 2); } sawing = phase === 'warn' ? 1 : 0; last = phase; fjord.mech(phase, p); },
-    onLamp(hp, hit) { flame.set(hp, hit); },
-    dispose() { setWorldTop('none'); fjord.dispose(); sky.dispose(); bergs.geometry.dispose(); built.dispose(); tIce.dispose(); tTracks.dispose(); plinth.dispose(); uFloe.value.set(0, 0, 0, 0); uAur.value.set(0, 0, 0, 0); },
-    beauty: [{ pos: [-15, 5.4, 23], look: [3.5, 5.6, -8], fov: 44, day: 0.8, aperture: 0.04 }, { pos: [25, 3.0, 30], look: [3, 3.0, -4], fov: 36, day: 0.7, aperture: 0.045 }, { pos: [-5.6, 2.3, 9.5], look: [3.2, 5.2, -10], fov: 46, day: 0.16, aperture: 0.08 }],
+    onMech(_i, phase, p) { if (phase === 'warn' && last !== 'warn') struck = 0; if (phase === 'active' && last !== 'active') { flare = 1; rolled = 0; burst.fire(); for (const [x, z] of COILS) ripple(x, z, 2); ripple(17.5, 12.2, 2); ripple(20, 14.6, 2); } last = phase; rune.phase(phase, p); fjord.mech(phase, p); },
+    onLamp(hp, hit) { hearth.health(hp, hit); },
+    dispose() { setWorldTop('none'); fjord.dispose(); sky.dispose(); bergs.geometry.dispose(); built.dispose(); tIce.dispose(); tTracks.dispose(); isle.dispose(); hearth.dispose(); whales.dispose(); under.dispose(); rune.dispose(); uFloe.value.set(0, 0, 0, 0); uAur.value.set(0, 0, 0, 0); },
+    beauty: [{ pos: [-33, 9.5, 74], look: [1.5, -2.8, 0], fov: 41, day: 0.8 }, { pos: [-15, 5.0, 24], look: [2.5, 5.4, -8], fov: 46, day: 0.76, aperture: 0.03 }, { pos: [25, 3.0, 30], look: [3, 3.0, -4], fov: 36, day: 0.7, aperture: 0.045 }, { pos: [-5.6, 2.3, 9.5], look: [1.2, 5.4, -10], fov: 48, day: 0.16, aperture: 0.06 }],
   };
 };

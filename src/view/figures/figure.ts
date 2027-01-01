@@ -30,10 +30,20 @@ export interface Style {
   cycle: number; stride: number; lift: number; bounce: number; lean: number; width: number; sway: number;
   stance: number /* idle feet half width */; limp?: number;
 }
-export type PerfName = 'q' | 'r' | 'mend' | 'cheer' | 'build' | 'startle' | 'victory' | 'defeat' | 'hello' | /** where figures can be hurt: a blow (`dir` = the way it pushes), flat on the back until told to stop, up again */ 'hurt' | 'fall' | 'rise';
-interface Perf { dur: number; run(p: Pose, t: number, f: HeroFigure): void; in?: number; out?: number; /** ends only when told to */ hold?: boolean }
+/** the four abilities; a second press of the same one; riding something (held until `stop`), coming down again, catching what comes back. 'q' is what an old figure calls the one of a and b it already had */
+export type CastName = 'a' | 'b' | 'c' | 'r' | 'a2' | 'b2' | 'c2' | 'r2' | 'ride' | 'land' | 'catch' | 'q';
+export type PerfName = CastName | 'mend' | 'cheer' | 'build' | 'startle' | 'victory' | 'defeat' | 'hello' | /** where figures can be hurt: a blow (`dir` = the way it pushes), flat on the back until told to stop, up again */ 'hurt' | 'fall' | 'rise';
+interface Perf { dur: number; run(p: Pose, t: number, f: HeroFigure): void; in?: number; out?: number; /** ends only when told to */ hold?: boolean; /** the second at which it is wound up as far as it goes: while the player still aims, the figure stands there (FigInput.ready), and the cast goes on from there */ wait?: number }
+const CASTS: ReadonlySet<string> = new Set<CastName>(['a', 'b', 'c', 'r', 'a2', 'b2', 'c2', 'r2', 'ride', 'land', 'catch', 'q']);
+/** abilities are not interrupted by cheering, building or coins: only by another one, or by falling */
+export const isCast = (n: string): n is CastName => CASTS.has(n);
+/** which of the new slots the first ability of an old figure went to */
+const WAS_Q: Record<string, 'a' | 'b'> = { linnea: 'b', saga: 'a', rune: 'b', tinn: 'a', flint: 'b', naal: 'b' };
+export interface Grow { head: number; leg: number; arm: number }
+/** People, not dolls: everybody is modelled with the large head and short legs of the first season and grows up in the solver. About three heads tall. */
+export const GROW: Grow = { head: 0.83, leg: 1.28, arm: 1.11 };
 export interface HeroSpec {
-  id: string; name: string; dims: Dims; weapon: WeaponDef; style: Style; face: FaceStyle;
+  id: string; name: string; dims: Dims; weapon: WeaponDef; style: Style; face: FaceStyle; /** other proportions than everybody's (GROW): 1 = exactly as modelled */ grow?: Partial<Grow>;
   bones: BoneDef[]; build(b: FigureBuilder, d: Dims): void;
   chains?: ChainDef[]; balls?: Ball[];
   /** Personality: called on top of the generic breathing pose. t = seconds idle */
@@ -55,9 +65,12 @@ export interface FigInput {
   dir: number; aim: number; moving: number; dist: number; hasTarget: boolean; shotAge: number; shotPeriod: number;
   steady: boolean; dash: number /* 0..1 */; dashDir: number; pouring: boolean; /** shaking a jammed tower free */ freeing: boolean; night: number; ult: number; qReady: number;
   /** sword: which blow of the chain, 1–3 (0 = none yet); it goes for something in the air */ step: number; up: boolean; /** … and it goes all the way round */ full?: boolean;
+  /** the player holds this ability's key and aims: the figure winds up and waits ('' or nothing = no) */ ready?: CastName | '';
 }
 export const idleInput = (): FigInput => ({ dir: 0, aim: 0, moving: 0, dist: 0, hasTarget: false, shotAge: 99, shotPeriod: 0.8, steady: false, dash: 0, dashDir: 0, pouring: false, freeing: false, night: 0, ult: 0, qReady: 1, step: 0, up: false, full: false });
 
+/** from the middle of the palm to the knuckles */
+export const KNUCKLE = 0.020;
 const COMMON = (d: Dims, w: WeaponDef): BoneDef[] => {
   const s = d.shoulderW, h = d.hipW, sy = d.shoulderY, bo: [number, number, number] = [0, 1, 0];
   const lim = (sg: number): [number, number, number] => (w.kind === 'bow' ? [bo[0], bo[1] + sg * w.limbAt, w.limbZ ?? 0] : [bo[0] + sg * w.limbAt, bo[1] + w.tipU[1], w.limbZ ?? 0]);
@@ -65,6 +78,7 @@ const COMMON = (d: Dims, w: WeaponDef): BoneDef[] => {
     { name: 'fig', at: [0, 0, 0] }, { name: 'hips', parent: 'fig', at: [0, d.hipY, 0] }, { name: 'chest', parent: 'hips', at: [0, d.waistY, 0] }, { name: 'head', parent: 'chest', at: [0, d.neckY, 0] },
     { name: 'armUL', parent: 'chest', at: [s, sy, 0] }, { name: 'armLL', parent: 'armUL', at: [s, sy - d.armU, 0] }, { name: 'handL', parent: 'armLL', at: [s, sy - d.armU - d.armL, 0] },
     { name: 'armUR', parent: 'chest', at: [-s, sy, 0] }, { name: 'armLR', parent: 'armUR', at: [-s, sy - d.armU, 0] }, { name: 'handR', parent: 'armLR', at: [-s, sy - d.armU - d.armL, 0] },
+    ...([['L', s], ['R', -s]] as const).flatMap(([t, x]): BoneDef[] => ['point', 'grip'].flatMap((n): BoneDef[] => [{ name: n + t, parent: 'hand' + t, at: [x, sy - d.armU - d.armL - KNUCKLE, 0] }, { name: n + t + '2', parent: n + t, at: [x, sy - d.armU - d.armL - KNUCKLE - 0.028, 0] }])),
     { name: 'legUL', parent: 'hips', at: [h, d.ankleY + d.legL + d.legU, 0] }, { name: 'legLL', parent: 'legUL', at: [h, d.ankleY + d.legL, 0] }, { name: 'footL', parent: 'legLL', at: [h, d.ankleY, 0] },
     { name: 'legUR', parent: 'hips', at: [-h, d.ankleY + d.legL + d.legU, 0] }, { name: 'legLR', parent: 'legUR', at: [-h, d.ankleY + d.legL, 0] }, { name: 'footR', parent: 'legLR', at: [-h, d.ankleY, 0] },
     { name: 'bow', parent: 'fig', at: bo }, { name: 'limbU', parent: 'bow', at: lim(1) }, { name: 'limbL', parent: 'bow', at: lim(-1) }, { name: 'strU', parent: 'bow', at: bo }, { name: 'strL', parent: 'bow', at: bo }, { name: 'arrow', parent: 'bow', at: bo },
@@ -72,10 +86,10 @@ const COMMON = (d: Dims, w: WeaponDef): BoneDef[] => {
   ];
 };
 /** Bone names every hero has. */
-export type CoreBone = 'fig' | 'hips' | 'chest' | 'head' | 'armUL' | 'armLL' | 'handL' | 'armUR' | 'armLR' | 'handR' | 'legUL' | 'legLL' | 'footL' | 'legUR' | 'legLR' | 'footR' | 'bow' | 'limbU' | 'limbL' | 'strU' | 'strL' | 'arrow' | 'purse' | 'coin0' | 'coin1' | 'coin2' | 'hammer';
+export type CoreBone = 'pointL' | 'pointL2' | 'gripL' | 'gripL2' | 'pointR' | 'pointR2' | 'gripR' | 'gripR2' | 'fig' | 'hips' | 'chest' | 'head' | 'armUL' | 'armLL' | 'handL' | 'armUR' | 'armLR' | 'handR' | 'legUL' | 'legLL' | 'footL' | 'legUR' | 'legLR' | 'footR' | 'bow' | 'limbU' | 'limbL' | 'strU' | 'strL' | 'arrow' | 'purse' | 'coin0' | 'coin1' | 'coin2' | 'hammer';
 
 const X = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
-const a = X(), b = X(), c = X(), pole = X(), endL = X(), endR = X(), tU = X(), tL = X(), nk = X(), sh = X(), q = new THREE.Quaternion(), qu = new THREE.Quaternion(), qb = new THREE.Quaternion(), e = new THREE.Euler(), sc = X(), inv = new THREE.Matrix4(), down = X(), wind = X(), I = new THREE.Quaternion();
+const nh = X(), nc = X(), a = X(), b = X(), c = X(), pole = X(), endL = X(), endR = X(), tU = X(), tL = X(), nk = X(), sh = X(), q = new THREE.Quaternion(), qu = new THREE.Quaternion(), qb = new THREE.Quaternion(), e = new THREE.Euler(), sc = X(), inv = new THREE.Matrix4(), down = X(), wind = X(), I = new THREE.Quaternion();
 const qE = (out: THREE.Quaternion, p: number, y: number, r: number): THREE.Quaternion => out.setFromEuler(e.set(p, y, r, 'YXZ'));
 
 const DEF_REACH: [number, number, number] = [-0.62, -0.92, -0.38];
@@ -95,7 +109,8 @@ export class HeroFigure {
   /** squash & stretch */ readonly sq = new Springy(1, 3.3, 0.42);
   /** how the body leans into speeding up and stopping */ private leanF = new Springy(0, 2.2, 0.45); private leanS = new Springy(0, 2.2, 0.5); private spd = 0;
   private foot = [{ x: 0, z: 0, yaw: 0, t: 1, fx: 0, fz: 0, fy: 0 }, { x: 0, z: 0, yaw: 0, t: 1, fx: 0, fz: 0, fy: 0 }]; private feetLive = false;
-  perf: { name: PerfName; t: number; t0: number; dur: number } | null = null; private startT = 9; private startDir = 0; private hurtT = 9; private hurtDir = 0;
+  perf: { name: PerfName; t: number; t0: number; dur: number } | null = null; /** victory or defeat that waits for an ability to end */ private next: PerfName | null = null; private readyW = 0; private readyN: CastName | '' = '';
+  /** proportions */ readonly grow: Grow; /** set by a performance every frame it is wanted: how hard the figure is smeared (0..1) and where it is going, relative to the hips */ rush = 0; rushDir = 0; private startT = 9; private startDir = 0; private hurtT = 9; private hurtDir = 0;
   private prev = new THREE.Matrix4(); private hasPrev = false; readonly frame: FrameDelta = { m: new THREE.Matrix4(), q: new THREE.Quaternion(), teleport: true };
   readonly rootVel = X(); private lastPos = X();
   /** step callback: world position of a foot plant */
@@ -116,7 +131,7 @@ export class HeroFigure {
     const key = spec.id + (extra.key ?? ''); let k = cache.get(key);
     if (!k) { const defs = [...COMMON(spec.dims, spec.weapon), ...spec.bones, ...chainBones(spec.chains ?? []), ...(extra.bones ?? [])], make = (all: boolean, lod: number, ao: boolean): THREE.BufferGeometry => { LOD.k = lod; try { const fb = new FigureBuilder(new Rig(defs)); spec.build(fb, spec.dims); if (all) extra.build?.(fb, spec.dims); const g = fb.build({ ao }); g.userData.byBone = fb.tris; return g; } finally { LOD.k = 1; } }; k = { rig: defs, geo: make(true, extra.coarse ?? 1, true), low: null, make: () => make(false, 2.4, false) }; cache.set(key, k); }
     if (extra.low && !k.low) k.low = k.make(); this.low = extra.low ? k.low : null;
-    this.size = extra.scale ?? 1; this.object.scale.setScalar(this.size); this.d = spec.dims; this.geometry = k.geo; this.rig = new Rig(k.rig); this.bones = new BoneTexture(this.rig.n, 1); this.uniforms = figUniforms(this.bones, 0, { id: spec.id, style: spec.face }); this.uniforms.uPlayer.value.set(color);
+    this.grow = { ...GROW, ...spec.grow }; this.size = extra.scale ?? 1; this.object.scale.setScalar(this.size); this.d = spec.dims; this.geometry = k.geo; this.rig = new Rig(k.rig); this.bones = new BoneTexture(this.rig.n, 1); this.uniforms = figUniforms(this.bones, 0, { id: spec.id, style: spec.face }); this.uniforms.uPlayer.value.set(color);
     this.bi = Object.fromEntries(this.rig.names.map((n, i) => [n, i])) as Record<CoreBone, number>;
     this.material = figureMaterial(this.uniforms); const depth = figureDepth(this.material);
     const mk = (g: THREE.BufferGeometry): THREE.InstancedMesh => { const m = new THREE.InstancedMesh(g, this.material, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.customDepthMaterial = depth; m.name = 'hero ' + spec.id; return m; };
@@ -128,16 +143,19 @@ export class HeroFigure {
   setColor(col: THREE.ColorRepresentation): void { this.uniforms.uPlayer.value.set(col); }
   play(name: PerfName, dir = 0): void {
     const now = this.perf; if (name === 'startle') { this.startT = 0; this.startDir = dir; this.kick(1.6); if (now) return; } if (name === 'hurt') { this.hurtT = 0; this.hurtDir = dir; this.kick(-1.5); return; }
-    const s = this.spec.perf[name] ?? GENERIC[name]; if (!s) return; if (now && (now.name === 'q' || now.name === 'r') && name !== 'q' && name !== 'r' && name !== 'fall') return; if (now?.name === name && s.hold) return; this.perf = { name, t: 0, t0: -1, dur: s.dur };
+    const s = this.perfOf(name); if (!s) return; if (now && isCast(now.name) && !isCast(name) && name !== 'fall') { if (name === 'victory' || name === 'defeat') this.next = name; return; } if (now?.name === name && s.hold) return;
+    const t = s.wait && this.readyW > 0.5 && this.readyN === name ? s.wait : 0; this.perf = { name, t, t0: t || -1, dur: s.dur };
   }
-  /** ends a held performance */ stop(name: PerfName): void { if (this.perf?.name === name) { const s = this.spec.perf[name] ?? GENERIC[name]!; if (s.hold) this.perf = null; } }
+  /** the figure's own performance, the one that stands in for it, or the one everybody has */
+  private perfOf(name: PerfName): Perf | undefined { const P = this.spec.perf; return P[name] ?? (name === 'q' ? P[WAS_Q[this.spec.id] ?? 'a'] ?? P.a : name === 'a' || name === 'b' ? P.q : undefined) ?? GENERIC[name]; }
+  /** ends a held performance */ stop(name: PerfName): void { if (this.next === name) this.next = null; if (this.perf?.name === name && this.perfOf(name)?.hold) this.perf = null; }
   kick(v: number): void { this.sq.v += v; }
   /** the running performance passes second x in this very frame */ cue(x: number): boolean { return !!this.perf && this.perf.t0 < x && this.perf.t >= x; }
   /** the blade meets something: it sticks for a moment and then makes up for it. Once per stroke; seconds */ bite(s: number): void { if (this.bitten) return; this.bitten = true; this.biteT = s; } private bitten = false; private biteT = 0; private held = 0; private age0 = 0;
   get rootY(): number { return this.object.position.y; }
 
   update(dt: number, i: FigInput): void {
-    dt = Math.min(Math.max(dt, 1e-5), 0.08); this.t += dt; const k = this.pose; this.want = null; this.wink = 0; this.gaze = null; this.wide = this.long = 1;
+    dt = Math.min(Math.max(dt, 1e-5), 0.08); this.t += dt; const k = this.pose; this.want = null; this.wink = 0; this.gaze = null; this.wide = this.long = 1; this.rush = 0;
     if (i.shotAge < this.age0) { this.held = this.biteT = 0; this.bitten = false; } this.age0 = i.shotAge; if (this.biteT > 0) { this.held += Math.min(dt, this.biteT); this.biteT -= dt; } else this.held = Math.max(0, this.held - dt * 0.5); if (this.held > 0) i.shotAge = Math.max(0, i.shotAge - this.held);
     // ---- state weights
     this.mv = damp(this.mv, i.moving, 13, dt); const mv = this.mv;
@@ -149,6 +167,7 @@ export class HeroFigure {
     if (aw > 0.25) {
       if (mv > 0.2) { const dl = wrapAngle(i.aim - side * 0.7 - i.dir); this.back = Math.abs(dl) > (this.back ? 1.75 : 2.15); hip = this.back ? i.dir + Math.PI + wrapAngle(dl - Math.PI) * 0.45 : i.dir + dl * 0.42; } else { hip = i.aim - side; this.back = false; }
     } else this.back = false;
+    if (aw <= 0.25 && mv < 0.3 && ((this.perf && isCast(this.perf.name)) || this.readyW > 0.3)) hip = i.aim - side * 0.5; // an ability turns the whole body to where it goes
     if (this.dashW > 0.5) hip = i.dir;
     if (!this.yawInit) { this.hipYaw = hip; this.yawInit = true; }
     const turn = wrapAngle(hip - this.hipYaw), dy = turn * (1 - Math.exp(-(mv > 0.2 ? 15 : 9) * dt)); this.hipYaw = wrapAngle(this.hipYaw + dy); this.object.rotation.y = this.hipYaw; const yawRate = clamp(dy / dt, -8, 8);
@@ -161,7 +180,11 @@ export class HeroFigure {
     if (this.pourW > 0.01) { pourPose(this.aimP.copy(k), this.t); this.spec.offhand?.(this.aimP, this); k.mix(this.aimP, this.pourW); }
     if (this.freeW > 0.01) { freePose(this.aimP.copy(k), this.t); this.spec.offhand?.(this.aimP, this); k.mix(this.aimP, this.freeW); }
     // ---- performances
-    const pf = this.perf; if (pf) { const sp = this.spec.perf[pf.name] ?? GENERIC[pf.name]!; pf.t0 = pf.t || -1; pf.t += dt; if (pf.t >= pf.dur && !sp.hold) this.perf = null; else { sp.run(this.per.copy(k), pf.t, this); if (!this.spec.perf[pf.name] && pf.name !== 'fall' && pf.name !== 'rise') this.spec.offhand?.(this.per, this); k.mix(this.per, sp.hold ? ease.io(clamp01(pf.t / (sp.in ?? 0.2))) : env(pf.t, pf.dur, sp.in ?? 0.08, sp.out ?? 0.2)); } }
+    { // an ability held for aiming: wound up, breathing, nothing let go
+      const n = i.ready ?? '', sp = n && !this.perf ? this.perfOf(n) : undefined, on = !!sp?.wait; if (on && n !== this.readyN) this.readyN = n; this.readyW = damp(this.readyW, on ? 1 : 0, on ? 15 : 9, dt); const r = this.readyN && this.readyW > 0.01 && !this.perf ? this.perfOf(this.readyN) : undefined; if (r?.wait) { r.run(this.per.copy(k), r.wait * (0.94 + 0.03 * Math.sin(this.t * 3.1)), this); k.mix(this.per, this.readyW); }
+    }
+    const pf = this.perf; if (pf) { const sp = this.perfOf(pf.name)!; pf.t0 = pf.t || -1; pf.t += dt; if (pf.t >= pf.dur && !sp.hold) this.perf = null; else { sp.run(this.per.copy(k), pf.t, this); if (GENERIC[pf.name] === sp && pf.name !== 'fall' && pf.name !== 'rise') this.spec.offhand?.(this.per, this); k.mix(this.per, sp.hold ? ease.io(clamp01(pf.t / (sp.in ?? 0.2))) : Math.max(this.readyW, ease.io(clamp01(pf.t / (sp.in ?? 0.08)))) * ease.io(clamp01((pf.dur - pf.t) / (sp.out ?? 0.2)))); } }
+    if (!this.perf && this.next) { const n = this.next; this.next = null; this.play(n); }
     if (this.broken) this.spec.whirl?.(k, this); this.uniforms.uBare.value = this.broken ? 1 : 0;
     if (this.dashW > 0.01) { this.dashPose(this.per.copy(k)); this.spec.dash?.(this.per, this); k.mix(this.per, this.dashW); }
     // the Lamp is hit somewhere: a jump of the shoulders, a look over there
@@ -181,7 +204,7 @@ export class HeroFigure {
     this.solve(k); this.spec.early?.(this, dt); this.onRigid?.(this, dt);
     const speed = this.rootVel.length() / this.size; for (const s of this.chains) s.update(this.rig, dt, this.frame, down, wind, speed); this.spec.late?.(this, dt); this.bones.put(this.rig, 0);
     // ---- smear: only while the dash is on, against the direction of travel
-    const S = this.uniforms.uSmear.value; if (this.dashW > 0.02) { const l = -clamp(speed * 0.035, 0, 0.55) * smooth(0.25, 1, this.dashW), ph = i.dir - this.hipYaw; S.set(Math.sin(ph) * l, 0, Math.cos(ph) * l, 0); } else S.set(0, 0, 0, 0);
+    const S = this.uniforms.uSmear.value; if (this.dashW > 0.02) { const l = -clamp(speed * 0.035, 0, 0.55) * smooth(0.25, 1, this.dashW), ph = i.dir - this.hipYaw; S.set(Math.sin(ph) * l, 0, Math.cos(ph) * l, 0); } else if (this.rush > 0.01) S.set(-Math.sin(this.rushDir) * 0.5 * this.rush, 0, -Math.cos(this.rushDir) * 0.5 * this.rush, 0); else S.set(0, 0, 0, 0);
     this.flash = Math.max(0, this.flash - dt * 6); const f = this.uniforms.uFx.value; f.x = this.flash * this.flash; f.y = this.ember; f.z = this.glow; this.faceStep(k, i, ar, dt);
   }
   /** heads tip back a little, and toward whoever watches from above: how far backward, how far to the side */ lookUp = 0.05; lookSide = 0; private lookTurn = 0;
@@ -244,13 +267,13 @@ export class HeroFigure {
     const cross = this.spec.weapon.kind === 'crossbow', T = Math.max(0.16, i.shotPeriod), age = i.shotAge, u = clamp(age / T, 0, 1.4), sd = this.steadyW, idleish = age > T + 0.6 && !i.hasTarget ? 1 : 0;
     p.uy = ar; p.lb = 1; const rec = age < 0.45 ? ring(age, 2.9, 9) * smooth(0, 0.02, age) : 0;
     if (!cross) {
-      const twist = 0.92; p.cy = ar - twist; p.cp += 0.03 + sd * 0.05; p.cr += 0.04; p.ny = ar - 0.10 - sd * 0.03; p.np = 0.04 + sd * 0.03; p.nr = 0.16 + sd * 0.05;
+      const twist = 0.92; p.cy = ar - twist; p.cp += 0.03 + sd * 0.05; p.cr += 0.04; p.ny = ar - 0.10 - sd * 0.03; p.np = 0.04 + sd * 0.03; p.nr = 0.10 + sd * 0.05;
       const hold = 1 - idleish, reach = track4(u, 0.10, 0.16, 0.34), nock = smooth(0.46, 0.62, u), dr = ease.io(smooth(0.60, 0.94, u)) * hold;
       p.dr = u < 0.10 ? ring(age, 9, 14) * -0.10 : dr; p.ar = u < 0.40 ? 0 : smooth(0.40, 0.46, u); p.rn = u < 0.02 ? 1 - u * 50 : nock;
       // release: hand flicks back past the ear, then a round arc down to the quiver at the right hip and up to the string
       const Q = this.spec.weapon.reach ?? DEF_REACH; p.rx = lerp(lerp(-0.42, -1.02, smooth(0, 0.10, u)), Q[0], reach); p.ry = lerp(0.10 + 0.26 * Math.sin(clamp01(u / 0.2) * Math.PI), Q[1], reach); p.rz = lerp(-0.50, Q[2], reach);
-      const br = smooth(0.46, 0.60, u), wide = Math.max(0, Q[1]) * 2.2 * smooth(0.34, 0.45, u) * (1 - smooth(0.52, 0.64, u)) /* from behind the shoulder the arrow travels around the neck, not through it */; p.rx = lerp(p.rx, -0.30, br) - wide; p.ry = lerp(p.ry, -0.1 + 0.3 * Math.sin(br * Math.PI), br); p.rz = lerp(p.rz, 0.45, br);
-      const ext = lerp(1.02, 1.2, Math.max(p.dr, 0)); p.bx = -0.10; p.by = -0.02 - rec * 0.06 + (1 - smooth(0.4, 0.75, u)) * -0.10; p.bz = ext + rec * 0.07; p.bp = rec * 0.42; p.bw = 0; p.br = 0.62 + sd * -0.04 + rec * 0.14; p.er = lerp(0.55, 1, dr); p.el = 0.35;
+      const br = smooth(0.46, 0.60, u), wide = Math.max(0, Q[1]) * 3.0 * smooth(0.34, 0.45, u) * (1 - smooth(0.52, 0.64, u)) /* from behind the shoulder the arrow travels around the neck, not through it */; p.rx = lerp(p.rx, -0.30, br) - wide; p.ry = lerp(p.ry, -0.1 + 0.3 * Math.sin(br * Math.PI), br); p.rz = lerp(p.rz, 0.45, br);
+      const ext = lerp(1.02, 1.2, Math.max(p.dr, 0)); p.bx = -0.12; p.by = -0.055 - rec * 0.06 + (1 - smooth(0.4, 0.75, u)) * -0.10; p.bz = ext + rec * 0.07; p.bp = rec * 0.42; p.bw = 0; p.br = 0.62 + sd * -0.04 + rec * 0.14; p.er = lerp(0.55, 1, dr); p.el = 0.35;
       p.cp += -0.07 * dr + rec * 0.10; p.hy += -0.018 * dr - sd * 0.060; p.hz += -0.020 * dr + rec * 0.012; if (sd > 0.5) { p.flz += 0.05 * sd; p.frz -= 0.06 * sd; }
     } else {
       p.cy = ar - 0.34; p.ny = ar - 0.04; p.cp += 0.06 + sd * 0.06 - rec * 0.26; p.np = 0.06 + sd * 0.05; p.nr = -0.12 - sd * 0.06;
@@ -264,10 +287,10 @@ export class HeroFigure {
 
   // ---- solver ------------------------------------------------------------------------------------------------------
   private solve(p: Pose): void {
-    const r = this.rig, B = this.bi, D = this.d, A = D.armU + D.armL, W = this.spec.weapon;
+    const r = this.rig, B = this.bi, D = this.d, G0 = this.grow, A = (D.armU + D.armL) * G0.arm, W = this.spec.weapon, rise = (G0.leg - 1) * (D.legU + D.legL);
     r.set(B.fig, a.set(0, 0, 0), I);
-    r.set(B.hips, a.set(p.hx, D.hipY + p.hy, p.hz), qE(q, p.hp, p.hyw + p.spin, p.hr));
-    r.anchor(B.chest, a); r.set(B.chest, a, qE(q, p.cp, p.cy + p.spin, p.cr)); r.anchor(B.head, a); r.set(B.head, a, qE(q, p.np - this.lookUp, p.ny + this.lookTurn + p.spin, p.nr + this.lookSide));
+    r.set(B.hips, a.set(p.hx, D.hipY + rise + p.hy, p.hz), qE(q, p.hp, p.hyw + p.spin, p.hr));
+    r.anchor(B.chest, a); r.set(B.chest, a, qE(q, p.cp, p.cy + p.spin, p.cr)); r.anchor(B.head, a); r.set(B.head, a, qE(q, p.np - this.lookUp, p.ny + this.lookTurn + p.spin, p.nr + this.lookSide), sc.setScalar(G0.head));
     this.headTop.set(0, D.topY, 0).applyMatrix4(r.world[B.head]);
     // upper frame
     sh.set(0, D.shoulderY - D.waistY, 0).applyMatrix4(r.world[B.chest]); qE(qu, -p.up, p.uy + p.spin, 0);
@@ -282,21 +305,30 @@ export class HeroFigure {
     if (p.ar > 0.02) { if (p.rn > 0.3 || cross) c.copy(nk); r.set(B.arrow, c, r.quat[B.bow], sc.setScalar(p.ar)); this.arrowTip.set(0, 0, W.len ?? 0.55).applyMatrix4(r.world[B.arrow]); } else { r.hide(B.arrow); this.arrowTip.set(0, -99, 0); }
     }
     // arms
-    const tl = b; if (two) tl.set(...W.fore!).applyMatrix4(bw); else tl.copy(r.pos[B.bow]); if (p.lb < 1) { a.set(p.lx * A, p.ly * A, p.lz * A).applyQuaternion(qu).add(sh); tl.lerp(a, 1 - p.lb); }
-    pole.set(lerp(0.55, 0.9, p.el), lerp(-0.75, 0.35, p.el), -0.55).applyQuaternion(r.quat[B.chest]); r.anchor(B.armUL, sh); r.limb(B.armUL, B.armLL, sh, tl, D.armU, D.armL, pole, -1, endL); r.fk(B.handL);
-    sh.set(0, D.shoulderY - D.waistY, 0).applyMatrix4(r.world[B.chest]); a.set(p.rx * A, p.ry * A, p.rz * A).applyQuaternion(qu).add(sh); if (p.rn > 0) { if (two) { b.set(...W.trigger!).applyMatrix4(bw); if (cross && p.g1 > 0) b.lerp(nk, clamp01(p.g1 * 1.2)); } else b.copy(nk); a.lerp(b, clamp01(p.rn)); }
-    pole.set(-lerp(0.55, 0.85, p.er), lerp(-0.75, 0.42, p.er), lerp(-0.55, -0.6, p.er)).applyQuaternion(r.quat[B.chest]); r.anchor(B.armUR, sh); r.limb(B.armUR, B.armLR, sh, a, D.armU, D.armL, pole, -1, endR); r.fk(B.handR);
+    const tl = b; if (two) tl.set(...W.fore!).applyMatrix4(bw); else tl.copy(r.pos[B.bow]); if (p.lb < 1) { a.set(p.lx * A, p.ly * A, p.lz * A).applyQuaternion(qu).add(sh); this.nearHead(a, sh); tl.lerp(a, 1 - p.lb); }
+    pole.set(lerp(0.55, 0.9, p.el), lerp(-0.75, 0.35, p.el), -0.55).applyQuaternion(r.quat[B.chest]); r.anchor(B.armUL, sh); r.limb(B.armUL, B.armLL, sh, tl, D.armU, D.armL, pole, -1, endL, 1, G0.arm); this.hand(1, B.handL, B.pointL, B.gripL, p.lb, p.lb, p.gl, p.pl, p.wl);
+    sh.set(0, D.shoulderY - D.waistY, 0).applyMatrix4(r.world[B.chest]); a.set(p.rx * A, p.ry * A, p.rz * A).applyQuaternion(qu).add(sh); this.nearHead(a, sh); if (p.rn > 0) { if (two) { b.set(...W.trigger!).applyMatrix4(bw); if (cross && p.g1 > 0) b.lerp(nk, clamp01(p.g1 * 1.2)); } else b.copy(nk); a.lerp(b, clamp01(p.rn)); }
+    pole.set(-lerp(0.55, 0.85, p.er), lerp(-0.75, 0.42, p.er), lerp(-0.55, -0.6, p.er)).applyQuaternion(r.quat[B.chest]); r.anchor(B.armUR, sh); r.limb(B.armUR, B.armLR, sh, a, D.armU, D.armL, pole, -1, endR, 1, G0.arm); this.hand(-1, B.handR, B.pointR, B.gripR, p.rn, Math.max(p.rn, p.pu, p.hm, two ? 0 : p.ar * 0.8), p.gr, p.pr, p.wr);
     if (p.ar > 0.02 && p.rn <= 0.3 && !two) { qE(q, 0.35, 0, 0).premultiply(qu); r.set(B.arrow, endR, q, sc.setScalar(p.ar)); }
     // legs
     const G = this.ground, cs = Math.cos(this.hipYaw), sn = Math.sin(this.hipYaw), ox = this.object.position.x / this.size, oz = this.object.position.z / this.size, sp = p.spin, cS = Math.cos(sp), sS = Math.sin(sp);
     for (let k = 0; k < 2; k++) {
       const sg = k ? -1 : 1; let fx = sg * D.hipW + (k ? p.frx : p.flx), fz = k ? p.frz : p.flz; if (sp) { const t = fx * cS + fz * sS; fz = -fx * sS + fz * cS; fx = t; } const fy = D.ankleY + (k ? p.fry : p.fly), pit = k ? p.frp : p.flp, yw = (k ? p.frw : p.flw) + sp;
       let gy = 0; if (G && p.lay < 0.5) gy = (1 - 2 * p.lay) * clamp(G((ox + fx * cs + fz * sn) * this.size, (oz - fx * sn + fz * cs) * this.size) / this.size, -0.32, 0.32);
-      a.set(fx, fy + gy + Math.max(0, pit) * 0.10, fz); const U_ = k ? B.legUR : B.legUL, L_ = k ? B.legLR : B.legLL, F_ = k ? B.footR : B.footL; pole.set(Math.sin(yw) * 0.6 + sg * 0.12, 0.1, 1).applyQuaternion(r.quat[B.hips]); r.anchor(U_, sh); r.limb(U_, L_, sh, a, D.legU, D.legL, pole, 1, c); r.set(F_, c, qE(q, pit, yw, 0));
+      a.set(fx, fy + gy + Math.max(0, pit) * 0.10, fz); const U_ = k ? B.legUR : B.legUL, L_ = k ? B.legLR : B.legLL, F_ = k ? B.footR : B.footL; pole.set(Math.sin(yw) * 0.6 + sg * 0.12, 0.1, 1).applyQuaternion(r.quat[B.hips]); r.anchor(U_, sh); r.limb(U_, L_, sh, a, D.legU, D.legL, pole, 1, c, 1, G0.leg); r.set(F_, c, qE(q, pit, yw, 0));
     }
     // props
     if (p.pu > 0.02) { qE(q, 0.2, 0, p.pt).premultiply(qu); r.set(B.purse, endR, q, sc.setScalar(p.pu)); a.set(-0.075, 0.03, 0).applyMatrix4(r.world[B.purse]); for (let k = 0; k < 3; k++) { const u = (this.t * 1.9 + k / 3) % 1, bi = B.coin0 + k; if (p.pt > 1.2 && p.pu > 0.8) { b.copy(a); b.y -= u * u * 0.95; b.x += (k - 1) * 0.02 - u * 0.06; if (b.y < 0.02) r.hide(bi); else r.set(bi, b, qE(q, u * 9 + k, k, u * 5), sc.setScalar(smooth(0, 0.1, u))); } else r.hide(bi); } } else { r.hide(B.purse); r.hide(B.coin0); r.hide(B.coin1); r.hide(B.coin2); }
     if (p.hm > 0.02) r.set(B.hammer, endR, r.quat[B.armLR], sc.setScalar(p.hm)); else r.hide(B.hammer);
+  }
+  /** performances were drawn for a larger head and shorter arms: a hand that means to touch the face, shade the eyes or hold a horn to the lips still does. `t` = where the hand goes, `s` = between the shoulders */
+  private nearHead(t: THREE.Vector3, s: THREE.Vector3): void {
+    const i = this.bi.head, r = this.rig, g = this.grow, hb = r.pos[i]; nh.copy(t).sub(s).divideScalar(g.arm).add(s); nc.set(0, this.d.eyeY, 0).applyQuaternion(r.quat[i]).add(hb); const w = 1 - smooth(0.28, 0.44, nh.distanceTo(nc)); if (w > 0) t.lerp(nh.sub(hb).multiplyScalar(g.head).add(hb), w);
+  }
+  /** wrist and fingers. side +1 left; at = the hand is on a weapon (its handle lies in the fingers, not in the palm), hold = it is closed around something */
+  private hand(side: 1 | -1, h: number, pt: number, gr: number, at: number, hold: number, add: number, point: number, wrist: number): void {
+    const r = this.rig; r.fk(h, 0, 0, -side * wrist); nh.set(side * 0.019 * at, 0.020 * at, 0).applyQuaternion(r.quat[h]).add(r.pos[h]); r.set(h, nh, r.quat[h]);
+    const c = clamp01(lerp(0.26 + 0.30 * this.mv, 1, clamp01(hold)) + add), one = c * (1 - point), rest = Math.max(c, point); r.fk(pt, 0, 0, -side * (0.06 + 1.22 * one)); r.fk(pt + 1, 0, 0, -side * (0.10 + 1.55 * one)); r.fk(gr, 0, 0, -side * (0.12 + 1.26 * rest)); r.fk(gr + 1, 0, 0, -side * (0.16 + 1.55 * rest));
   }
   /** ground rise per unit walked forward / to the figure's left: leans into hills */ slopeF = 0; slopeS = 0;
   /** relative ground sampler (set by the view) */
@@ -310,18 +342,34 @@ function pourPose(p: Pose, t: number): void { p.cp = 0.30; p.np = 0.30; p.ny = -
 /** both hands on the thing, shaking it */
 function freePose(p: Pose, t: number): void { const s = Math.sin(t * 24); p.cp = 0.42 + s * 0.05; p.np = -0.10; p.cy = 0; p.ny = 0; p.uy = 0; p.hy -= 0.09; p.hz = 0.03; p.rn = 0; p.rx = -0.30; p.ry = 0.02 + s * 0.05; p.rz = 0.88; p.er = 0.7; p.bx = 0.75; p.by = -0.45; p.bz = -0.35; p.bp = 0.9; p.ar = p.dr = 0; p.flz += 0.10; p.frz -= 0.12; p.nr = s * 0.06; }
 
+const track2 = track([0, 0], [0.05, -0.15], [0.14, 1, 'out'], [0.34, 1]);
 const hm = track([0, 0], [0.16, 1, 'out'], [0.25, -0.35, 'in'], [0.42, 0.95, 'out'], [0.51, -0.35, 'in'], [0.69, 1.1, 'out'], [0.78, -0.4, 'in'], [1, 0.1]);
 const ch = track([0, 0], [0.14, -1, 'out'], [0.42, 1.6, 'out'], [0.72, -0.7, 'in'], [0.82, -0.2], [1.1, 1.1, 'out'], [1.36, -0.5, 'in'], [1.6, 0]);
 const top = track([0, 0], [0.12, 0.10, 'out'], [0.50, 1, 'in']), stand = track([0, 1], [0.16, 1], [0.46, 0, 'io']);
 const vic = track([0, 0], [0.12, -1, 'out'], [0.34, 1.7, 'out'], [0.62, -0.6, 'in'], [0.78, 0, 'back']);
+const cw = track([0, 0], [0.15, -1, 'out'], [0.21, 1.25, 'in'], [0.36, 1, 'out'], [0.60, 0]);
+/** the weapon waits at the side while the right hand does something */
+const aside = (p: Pose): void => { p.rn = 0; p.ar = p.dr = 0; p.bx = 0.78; p.by = -0.50; p.bz = -0.05; p.bp = 0.5; p.br = -0.2; };
 const GENERIC: Partial<Record<PerfName, Perf>> = {
+  /** a throw of the open hand: gathered at the shoulder, out along the aim, fingers spread */
+  a: { dur: 0.60, in: 0.05, out: 0.16, wait: 0.14, run(p, t, f) { const h = cw(t), w = Math.max(0, -h), o = Math.max(0, h), ar = f.arNow; p.uy = ar; aside(p); p.cy = ar - 0.75 * w + 0.60 * o; p.ny = ar; p.cp += -0.10 * w + 0.26 * o; p.hy -= 0.05 * w + 0.03 * o; p.hz += 0.05 * o - 0.03 * w; p.rx = lerp(-0.62, -0.10, clamp01(o)); p.ry = lerp(0.34, 0.06, clamp01(o)); p.rz = lerp(-0.25, 1.02, clamp01(o)); p.er = 0.7; p.gr = -0.5 * o + 0.4 * w; p.wr = -0.5 * o; p.flz += 0.14 * o; p.frz -= 0.12 * o; f.want = o > 0.3 ? 'shout' : 'determined'; if (f.cue(0.20)) f.kick(1.4); } },
+  /** the arm straight up, two fingers: listen to me */
+  c: { dur: 0.70, in: 0.06, out: 0.18, wait: 0.12, run(p, t, f) { const u = smooth(0.06, 0.22, t), r = ring(Math.max(0, t - 0.20), 3, 6) * smooth(0.18, 0.22, t); aside(p); p.uy = f.arNow; p.cy = f.arNow - 0.25; p.ny = f.arNow; p.np = -0.22 * u; p.cp += -0.10 * u; p.hy += 0.02 * u - 0.05 * (1 - u) + 0.01 * r; p.rx = lerp(-0.55, -0.30, u); p.ry = lerp(-0.30, 1.02, u) + 0.03 * r; p.rz = lerp(0.40, 0.18, u); p.er = 0.6; p.pr = 1; p.gr = 0.5; f.want = t > 0.2 ? 'shout' : 'determined'; if (f.cue(0.20)) f.kick(1.2); } },
+  /** called again: a jerk of the arm toward oneself */
+  a2: { dur: 0.34, in: 0.03, out: 0.14, run(p, t, f) { const h = track2(t); aside(p); p.uy = f.arNow; p.cy = f.arNow + 0.35 - 0.8 * h; p.ny = f.arNow; p.cp += 0.14 - 0.24 * h; p.rx = lerp(-0.10, -0.66, h); p.ry = lerp(0.08, 0.02, h); p.rz = lerp(1.0, 0.10, h); p.er = 0.7; p.gr = lerp(-0.4, 0.8, h); f.want = 'determined'; if (f.cue(0.06)) f.kick(-1.0); } },
+  /** something heavy comes home into the hand */
+  catch: { dur: 0.36, in: 0.02, out: 0.18, run(p, t, f) { const h = ring(t, 2.4, 9); p.cp -= 0.20 * h; p.cy -= 0.35 * h; p.hz -= 0.06 * h; p.hy -= 0.05 * h; p.frz -= 0.10 * h; f.want = 'proud'; if (f.cue(0.001)) f.kick(-1.2); } },
+  /** in the saddle: knees apart, a hand on the neck, rising and sinking with the wings */
+  ride: { dur: 9, hold: true, in: 0.25, run(p, t, f) { const b = Math.sin(f.t * 5.2); aside(p); p.hy += -0.10 + 0.02 * b; p.cp = 0.34 - 0.05 * b; p.np = -0.22 + 0.04 * b; p.uy = p.cy = 0; p.flx += 0.10; p.frx -= 0.10; p.fly = p.fry = 0.16; p.flz = p.frz = 0.02; p.flp = p.frp = 0.4; p.flw = 0.5; p.frw = -0.5; p.rx = -0.24; p.ry = -0.34; p.rz = 0.72; p.gr = 0.6; p.er = 0.5; f.want = 'joy'; } },
+  /** down from high up: one deep knee, a fist on the ground, and up */
+  land: { dur: 0.50, in: 0.01, out: 0.24, run(p, t, f) { const d = 1 - smooth(0.10, 0.42, t); p.hy -= 0.24 * d; p.cp += 0.55 * d; p.np -= 0.35 * d; p.flz += 0.20 * d; p.frz -= 0.20 * d; p.frp += 1.0 * d; p.rn *= 1 - d; p.rx = lerp(p.rx, -0.30, d); p.ry = lerp(p.ry, -0.95, d); p.rz = lerp(p.rz, 0.55, d); p.gr = 0.8 * d; f.want = 'determined'; if (f.cue(0.001)) f.kick(-3.0); } },
   build: { dur: 1, run(p, t, f) { const h = hm(t); p.hm = 1; p.rn = 0; p.ar = 0; p.dr = 0; p.uy = 0; p.cy = 0.25 * h; p.cp = 0.28 - 0.24 * h; p.np = 0.24; p.ny = 0; p.rx = -0.28; p.ry = lerp(-0.42, 0.85, clamp01(h * 0.5 + 0.35)); p.rz = lerp(0.95, 0.15, clamp01(h)); p.er = 0.5 + h * 0.5; p.bx = 0.8; p.by = -0.55; p.bz = -0.15; p.hy -= 0.04 - 0.04 * h; f.want = t > 0.75 ? 'happy' : 'effort'; for (const k of [0.25, 0.51, 0.78]) if (f.cue(k)) f.kick(-1.0); } },
   cheer: { dur: 1.6, run(p, t, f) { const h = ch(t), j = Math.max(0, h); p.lift += j * 0.30; p.hy += Math.min(0, h) * 0.13; p.uy = p.cy = Math.sin(t * 8) * 0.2; p.ny = p.cy * 0.5; p.np = -0.26 * j; p.cp = -0.12 * j + 0.12 * Math.max(0, -h); p.rn = 0; p.ar = 0; p.dr = 0; p.rx = -0.88; p.ry = lerp(-0.3, 0.72, clamp01(j + 0.3)); p.rz = 0.18; p.er = 0.7; p.el = 0.7; p.bx = 0.88; p.by = lerp(-0.3, 0.66, clamp01(j + 0.3)); p.bz = 0.16; p.bp = -0.3; p.br = -0.5 + Math.sin(t * 16) * 0.12; p.flz = 0.05 * j; p.fly = 0.12 * j; p.flp = 0.7 * j; p.frz = -0.10 * j; p.fry = 0.05 * j; p.frp = 0.8 * j; f.want = 'joy'; if (f.cue(0.16)) f.kick(2.4); if (f.cue(0.72)) f.kick(-2); if (f.cue(1.36)) f.kick(-1.4); } },
   startle: { dur: 0.01, run() { /* additive, see update */ } },
   victory: { dur: 9, hold: true, in: 0.12, run(p, t, f) { const h = vic(t), j = Math.max(0, h) * (t < 0.7 ? 1 : 0), b = Math.sin(f.t * 4.2) * 0.5 + 0.5, w = smooth(0.45, 0.75, t); p.lift += j * 0.34; p.hy += Math.min(0, h) * 0.12 - 0.012 * b * w; p.uy = 0; p.cy = 0.18 * w; p.ny = -0.10 * w; p.np = -0.20 * j - 0.10 * w; p.nr = 0.10 * w; p.cp = -0.12; p.cr = -0.05 * w; p.rn = 0; p.ar = p.dr = 0; p.rx = lerp(-0.7, -0.60, w); p.ry = lerp(-0.1, lerp(0.76, -0.42, w), smooth(0.1, 0.3, t)); p.rz = lerp(0.2, 0.06, w); p.er = lerp(0.6, 0.35, w); p.bx = 0.86; p.by = lerp(-0.1, 0.74, smooth(0.1, 0.3, t)) + 0.03 * b; p.bz = 0.20; p.br = -0.30; p.el = 0.6; p.flp = 0.6 * j; p.frp = 0.7 * j; f.want = t > 0.2 && t < 3.6 ? 'joy' : 'happy'; if (f.cue(0.13)) f.kick(2.6); if (f.cue(0.62)) f.kick(-2.2); } },
   defeat: { dur: 9, hold: true, in: 0.5, run(p, t, f) { const s = ease.io(clamp01(t / 0.9)), br = Math.sin(f.t * 1.5); p.cp = 0.30 * s + br * 0.02; p.np = 0.42 * s; p.nr = 0.10; p.ny = -0.12; p.cy = p.uy = 0; p.hy -= 0.045 * s; p.rn = 0; p.ar = p.dr = 0; p.rx = -0.34; p.ry = -0.98; p.rz = 0.10; p.er = 0; p.bx = 0.62; p.by = -0.88; p.bz = 0.02; p.bp = 0.25; p.br = -0.3; p.flw = 0.1; p.frw = -0.1; f.want = 'sad'; } },
   fall: { dur: 9, hold: true, in: 0.07, run(p, t, f) {
-    // staggers, topples like a doll, bounces once and stays; one knee up, one hand on the heart, breathing
+    // staggers, topples, bounces once and stays; one knee up, one hand on the heart, breathing
     const g = top(t), l = smooth(0.30, 0.52, t), b = t > 0.50 ? Math.max(0, Math.sin(clamp01((t - 0.50) / 0.20) * Math.PI)) * 0.075 : 0, br = Math.sin(f.t * 2.1) * l, w = f.spec.weapon.kind; p.lay = g * (1 - b * 0.5); p.lift = b; p.hx = p.hz = p.hyw = p.hr = p.hp = 0; p.hy = -0.075 * smooth(0, 0.12, t) * (1 - l);
     p.cp = lerp(-0.34, 0.10, l) + 0.025 * br; p.cy = p.uy = p.cr = 0; p.np = lerp(-0.30, 0.20, l) + 0.02 * br; p.ny = 0.30 * l; p.nr = 0.14 * l; p.dr = p.ar = p.pu = p.hm = 0; p.rn = 0; p.lb = 1 - smooth(0.16, 0.30, t);
     p.rx = lerp(-1.0, -0.98, l); p.ry = lerp(0.35, 0.16, l); p.rz = lerp(0.30, -0.26, l); p.er = lerp(0.8, 0.25, l); p.lx = lerp(0.9, 0.06, l); p.ly = lerp(0.3, -0.50, l) + 0.01 * br; p.lz = lerp(0.4, 0.50, l) + 0.02 * br; p.el = lerp(0.8, 0.30, l);
@@ -334,3 +382,4 @@ const GENERIC: Partial<Record<PerfName, Perf>> = {
   hello: { dur: 1.7, in: 0.16, out: 0.3, run(p, t, f) { const w = Math.sin(t * 15) * 0.16; p.rn = 0; p.ar = p.dr = 0; p.rx = -0.90 + w * 0.6; p.ry = 0.62; p.rz = 0.30; p.er = 0.85; p.nr = 0.12; p.np = -0.05; p.cr = 0.06; p.uy = 0; p.hy += 0.01 * Math.abs(w); f.want = 'happy'; f.gaze = [0, 0.3]; } },
 };
 export { ring, track, env, ease };
+export { type Perf };

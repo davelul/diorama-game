@@ -1,12 +1,13 @@
 /**
  * The trip-hammer. Everything in it does what it looks like it does: melt runs down a launder onto an overshot wheel, the wheel turns a shaft,
  * four cams on the shaft lean on the tail of a fourteen-unit beam, the beam tips over its trunnions, and eleven tonnes of head come up. Then the cam lets go.
- * What it makes is buttons.
+ * The head is the fist of a giant who lost a wager with the smiths. It has never stopped being angry about it.
  */
 import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
-import { ball, beam, box, chain, cyl, extrude, lathe, log, prism, ring, rrect, sweep, tube, type Batch, type Built, type V2, type V3 } from '@/kit';
+import { ball, beam, box, chain, cyl, extrude, hexa, lathe, log, prism, ring, rrect, sweep, tube, type Batch, type Built, type V2, type V3 } from '@/kit';
 import { clamp01, damp, lerp, smooth } from '@/core/math';
+import { GLYPHS } from '@/view/hearth';
 import { LAVA_Y, PLACES as P, ground } from './land';
 
 const TIMBER = '#cf9158', TIMBER2 = '#ab7044', GREEN = '#3fb59b', IRON = '#5f749f', PALE = '#8fa2c8';
@@ -24,7 +25,7 @@ const hoop = (b: Batch, x: number, y: number, w: number, h: number, d: number, c
 /** two raking legs, a king post, a sill and iron shoes. Stands in the XY plane with its bearing at height h */
 function trestle(b: Batch, x: number, z: number, h: number, spread: number, o: { t?: number; post?: number } = {}): void {
   const g = Math.min(ground(x - spread, z), ground(x + spread, z), ground(x, z)), t = o.t ?? 0.52;
-  b.add(box(spread * 2 + 1.0, 0.7, t + 0.55, { bevel: 0.07 }), 'granite', { at: [x, g + 0.05, z], color: '#8c97bf' });
+  b.add(box(spread * 2 + 1.0, 0.7, t + 0.55, { bevel: 0.07 }), 'granite', { at: [x, g + 0.05, z], color: '#8a83b4' });
   b.add(beam([x - spread - 0.1, g + 0.55, z], [x + spread + 0.1, g + 0.55, z], t, 0.36), 'wood.rough', { color: TIMBER2 });
   for (const s of [-1, 1]) { b.add(beam([x + s * spread, g + 0.6, z], [x + s * 0.32, h - 0.15, z], t * 0.86, t * 0.86), 'wood.rough', { color: TIMBER }); b.add(box(0.62, 0.34, t + 0.12), 'iron', { at: [x + s * (spread - 0.02), g + 0.84, z], rot: [0, 0, s * 0.28], color: IRON }); }
   b.add(box(t * 0.8, h - g - 0.4, t * 0.8, { grain: 'y' }), 'wood.rough', { at: [x, (h + g) / 2, z], color: TIMBER2 });
@@ -43,17 +44,17 @@ export function buildHammer(b: Batch): (built: Built, engine: Engine) => Hammer 
   b.add(beam([PX, 8.2, Z - 2.7], [PX, 8.2, Z + 2.7], 0.5, 0.5), 'wood.rough', { color: TIMBER }); for (const s of [-1, 1]) { b.add(beam([PX, 7.3, Z + s * 1.75], [PX, 8.0, Z + s * 0.9], 0.24, 0.24), 'wood.rough', { color: TIMBER2 }); b.add(box(0.6, 0.12, 0.6), 'copper.patina', { at: [PX, 8.5, Z + s * 2.4], color: GREEN }); }
   trestle(b, SX, Z + 1.6, SY, 1.25); trestle(b, SX, Z - 1.5, SY, 1.25);
   // back bearing stands in the melt on a bundle of basalt
-  for (const [dx, dz, h] of [[0, 0, 2.6], [0.62, 0.3, 1.7], [-0.6, 0.25, 1.5], [0.2, -0.6, 1.9], [-0.35, 0.7, 1.1]]) b.add(prism(Array.from({ length: 6 }, (_, i): V2 => [Math.cos(i * 1.047) * 0.42, Math.sin(i * 1.047) * 0.42]), h + 1.6, { bevel: 0.05 }), 'basalt', { at: [SX + dx, LAVA_Y - 1.4, WZ - 1.9 + dz], color: '#4c5686' });
+  for (const [dx, dz, h] of [[0, 0, 2.6], [0.62, 0.3, 1.7], [-0.6, 0.25, 1.5], [0.2, -0.6, 1.9], [-0.35, 0.7, 1.1]]) b.add(prism(Array.from({ length: 6 }, (_, i): V2 => [Math.cos(i * 1.047) * 0.42, Math.sin(i * 1.047) * 0.42]), h + 1.6, { bevel: 0.05 }), 'basalt', { at: [SX + dx, LAVA_Y - 1.4, WZ - 1.9 + dz], color: '#554e80' });
   b.add(box(0.9, SY - 1.0, 0.7, { grain: 'y' }), 'iron', { at: [SX, (SY + 1.0) / 2 - 0.1, WZ - 1.9], color: IRON }); b.add(box(1.5, 0.5, 0.9), 'iron', { at: [SX, SY - 0.4, WZ - 1.9], color: IRON }); b.add(cyl(0.6, 0.6, 0.8, 18).rot(Math.PI / 2, 0, 0), 'copper.patina', { at: [SX, SY, WZ - 2.3], color: GREEN });
   // ---------------------------------------------------------------- anvil
   const ax = P.anvil.x, az = P.anvil.z, ag = ground(ax, az);
-  b.add(box(4.5, 0.75, 2.5, { bevel: 0.09 }), 'granite', { at: [ax, ag + 0.1, az], color: '#98a3ca' });
+  b.add(box(4.5, 0.75, 2.5, { bevel: 0.09 }), 'granite', { at: [ax, ag + 0.1, az], color: '#9a93c4' });
   b.add(box(3.7, 0.5, 2.0, { bevel: 0.05 }), 'wood.rough', { at: [ax, ag + 0.68, az], color: TIMBER2 }); for (const x of [-1.5, 1.5]) b.at([ax + x, ag + 0.68, az], () => hoop(b, 0, 0, 0.26, 0.5, 2.0));
   const y0 = ag + 0.92, H = TOP - y0, out: V2[] = [[-1.7, 0], [1.7, 0], [1.72, 0.16], [1.25, 0.34], [0.92, 0.52], [0.86, 0.68], [1.15, 0.8], [1.7, 0.84], [2.45, 0.9], [2.95, 0.985], [2.9, 1.0], [-2.05, 1.0], [-2.1, 0.86], [-1.2, 0.76], [-0.9, 0.62], [-0.98, 0.46], [-1.3, 0.32], [-1.72, 0.16]];
   const anvil = extrude(out.map(([x, y]): V2 => [x, y * H]), 1.55, { bevel: 0.06 }).warp((p) => { const y = p[1] / H, w = y < 0.6 ? lerp(1.18, 0.74, smooth(0.05, 0.55, y)) : lerp(0.74, 1, smooth(0.6, 0.82, y)); p[2] *= w * (p[0] > 1.25 ? Math.sqrt(Math.max(0.02, 1 - ((p[0] - 1.25) / 1.72) ** 1.7)) : 1); if (p[0] > 1.45 && y > 0.97) p[1] -= 0.05; }).smooth(38);
   b.add(anvil, ['steel', { color: '#6c86bc', rough: 1.8, core: '#c6d6f0', edge: 0.6, dirt: 0.12, dirtColor: '#2a3050' }], { at: [ax, y0, az], wear: 0.06 }); b.add(box(3.1, 0.05, 1.5, { bevel: 0.02 }), 'steel', { at: [ax - 0.35, TOP + 0.0, az], color: '#d2e0f4' });
-  // today's production
-  b.add(lathe([[0, 0], [0.42, 0], [0.42, 0.07], [0.33, 0.1], [0.3, 0.06], [0, 0.06]], 20), 'glow.fire', { at: [ax + 0.05, TOP + 0.03, az], color: '#ff9a3c' });
+  // what is being made: a blade, white at the heart and red at the edge
+  b.at([ax - 0.35, TOP + 0.03, az], [0, 0.34, 0], () => { b.add(hexa([[-1.5, 0, 0.17], [1.15, 0, 0.17], [1.15, 0.08, 0.1], [-1.5, 0.08, 0.1], [-1.5, 0, -0.17], [1.15, 0, -0.17], [1.15, 0.08, -0.1], [-1.5, 0.08, -0.1]], { bevel: 0.01 }), 'glow.fire', { color: '#ff8a2c' }); b.add(hexa([[1.15, 0, 0.17], [1.8, 0, 0.01], [1.8, 0.03, 0.01], [1.15, 0.08, 0.1], [1.15, 0, -0.17], [1.8, 0, -0.01], [1.8, 0.03, -0.01], [1.15, 0.08, -0.1]], { bevel: 0.01 }), 'glow.fire', { color: '#ff7a24' }); b.add(box(2.5, 0.03, 0.09, { bevel: 0.01 }), 'glow.fire', { at: [-0.15, 0.09, 0], color: '#ffe0a0' }); b.add(box(0.7, 0.07, 0.12, { bevel: 0.02 }), 'iron', { at: [-1.8, 0.04, 0], color: '#4c4868' }); });
   // ---------------------------------------------------------------- the beam and its eleven tonnes
   b.node('helve', [PX, PY, Z], 0, (n) => {
     n.add(box(12.4, 0.86, 0.95, { bevel: 0.06, grain: 'x' }), 'wood.rough', { at: [2.7, -0.04, 0], color: '#dba668' });
@@ -63,12 +64,15 @@ export function buildHammer(b: Batch): (built: Built, engine: Engine) => Hammer 
     n.add(box(1.5, 1.5, 1.24, { bevel: 0.08 }), 'iron', { color: IRON }); n.add(cyl(0.3, 0.3, 4.4, 16).rot(Math.PI / 2, 0, 0).move(0, 0, -2.2), 'steel', { color: '#9db0d4' }); for (const s of [-1, 1]) { n.add(cyl(0.5, 0.42, 0.12, 6).rot((s * Math.PI) / 2, 0, 0), 'steel', { at: [0, 0, s * 2.2] }); n.add(cyl(0.6, 0.6, 0.12, 20).rot(Math.PI / 2, 0, 0), 'copper.patina', { at: [0, 0, s * 0.68 - 0.06], color: GREEN }); rivets(n, [[-0.55, 0.55, s * 0.64], [0.55, 0.55, s * 0.64], [-0.55, -0.55, s * 0.64], [0.55, -0.55, s * 0.64]], 0.08); }
     // tail shoe, worn bright where the cams have leaned on it for years
     n.add(box(0.9, 1.05, 1.1, { bevel: 0.06 }), 'iron', { at: [-3.5, -0.02, 0], color: IRON }); n.add(box(0.62, 0.14, 1.0, { bevel: 0.03 }), 'steel', { at: [-3.72, 0.55, 0], color: '#dce8f6' });
-    // head
+    // the fist: knuckles to the right, the palm toward the road, the thumb locked over the fingers; a cuff of brass where the beam goes into the arm
     n.at([ARM, 0, 0], () => {
-      const b0 = TOP + 0.06 - PY; const o: V2[] = [[-1.22, b0], [1.22, b0], [1.22, b0 + 0.42], [1.42, b0 + 0.72], [1.42, 0.75], [1.18, 1.35], [0.72, 1.62], [-0.72, 1.62], [-1.18, 1.35], [-1.42, 0.75], [-1.42, b0 + 0.72], [-1.22, b0 + 0.42]];
-      n.add(extrude(o, 2.25, { bevel: 0.1, smooth: 20 }), ['steel', { color: '#6c86bc', rough: 1.8, core: '#c6d6f0', edge: 0.6, dirt: 0.12, dirtColor: '#2a3050' }], { wear: 0.06 }); n.add(box(2.5, 0.2, 2.2, { bevel: 0.05 }), 'steel', { at: [0, b0 + 0.09, 0], color: '#dce8f6' });
-      for (const y of [-0.92, 0.62]) { n.add(box(2.98, 0.34, 2.4, { bevel: 0.05 }), 'copper.patina', { at: [0, y, 0], color: GREEN, wear: 0.2 }); for (const s of [-1, 1]) rivets(n, [-1.15, -0.4, 0.4, 1.15].map((x): V3 => [x, y, s * 1.22]), 0.09, '#c9a26a'); }
-      n.add(ring(0.42, 0.11, 18, 8).rot(Math.PI / 2, 0, 0), 'iron', { at: [0, 1.9, 0], color: IRON }); n.add(box(0.5, 0.24, 0.6), 'iron', { at: [0, 1.62, 0], color: IRON }); n.add(box(0.3, 0.5, 1.5, { taper: 0.7 }), 'wood.rough', { at: [1.5, 0.0, 0], color: '#e2b478' });
+      const b0 = TOP + 0.06 - PY, SK = '#8f8ac0', SK2 = '#a29cd2', LOW = '#736da6';
+      n.add(cyl(1.02, 1.16, 1.5, 12).rot(0, 0, -Math.PI / 2), 'granite', { at: [-2.5, -0.15, 0], color: LOW }); for (const [x, r] of [[-2.55, 1.10], [-1.32, 1.24]]) n.add(lathe([[r, -0.2], [r + 0.13, -0.15], [r + 0.13, 0.15], [r, 0.2]], 18, { bevel: 0 }).rot(0, 0, Math.PI / 2), 'brass', { at: [x, -0.15, 0], color: '#f0b64a' }); for (let k = 0; k < 8; k++) { const a = k * 0.785; n.add(lathe([[0.17, 0], [0.14, 0.12], [0, 0.42]], 6, { bevel: 0 }), 'brass', { at: [-1.95, -0.15 + Math.cos(a) * 1.16, Math.sin(a) * 1.16], rot: [a, 0, 0], color: '#f0b64a' }); }
+      n.add(box(2.5, 3.0, 2.0, { bevel: 0.34, taper: [0.94, 0.94] }), 'granite', { at: [0.05, b0 + 1.55, -0.2], color: SK }); n.add(box(2.3, 0.34, 2.2, { bevel: 0.1 }), 'granite', { at: [0.05, b0 + 0.17, -0.05], color: LOW });
+      // four fingers, one over the other: knuckle, middle joint at the front, tip tucked back into the palm
+      for (let k = 0; k < 4; k++) { const y = b0 + 0.46 + k * 0.70, h = 0.64 - (k === 0 ? 0.06 : 0), o = [-0.06, 0.02, 0.06, 0][k], c = k % 2 ? SK2 : SK; n.add(box(0.98, h, 1.5, { bevel: 0.2 }), 'granite', { at: [1.06 + o, y, 0.28], color: c }); n.add(box(1.5, h, 0.74, { bevel: 0.2 }), 'granite', { at: [0.66 + o, y, 1.12], color: c }); n.add(box(0.9, h * 0.94, 0.66, { bevel: 0.18 }), 'granite', { at: [-0.34 + o * 0.5, y, 0.98], rot: [0, 0.16, 0], color: LOW }); n.add(ball(0.3, 9, 0.86), 'granite', { at: [1.5 + o, y, 0.36], color: SK2 }); n.add(ring(0.40, 0.07, 14, 6).rot(0, 0, Math.PI / 2).scale(1, 0.86, 1.08), k === 2 ? 'brass' : 'iron', { at: [0.9 + o, y, 1.12], color: k === 2 ? '#f0b64a' : IRON }); }
+      n.add(tube([[-1.0, b0 + 2.5, 0.5], [-0.72, b0 + 2.75, 1.1], [-0.1, b0 + 2.55, 1.66], [0.55, b0 + 2.3, 1.72]], (t) => 0.40 - 0.07 * t, { around: 10, seg: 14 }), 'granite', { color: SK2 }); n.add(box(0.36, 0.34, 0.1, { bevel: 0.05 }), 'granite', { at: [0.6, b0 + 2.34, 2.04], rot: [0.1, 0.2, -0.3], color: '#cfc8ec' });
+      n.add(ring(0.42, 0.11, 18, 8).rot(Math.PI / 2, 0, 0), 'iron', { at: [0, b0 + 3.35, -0.2], color: IRON }); n.add(box(0.5, 0.24, 0.6), 'iron', { at: [0, b0 + 3.06, -0.2], color: IRON });
     });
   });
   // ---------------------------------------------------------------- shaft: cams in front, wheel behind
@@ -100,17 +104,17 @@ export function buildHammer(b: Batch): (built: Built, engine: Engine) => Hammer 
   b.node('bell', [PX, 7.92, Z], 0, (n) => { n.add(cyl(0.05, 0.05, 0.25, 6), 'iron', { at: [0, -0.22, 0] }); n.add(lathe([[0.38, 0], [0.42, 0.03], [0.3, 0.24], [0.24, 0.5], [0.16, 0.62], [0, 0.66]], 20), 'brass.polished', { at: [0, -0.86, 0] }); n.add(ball(0.1, 8), 'iron', { at: [0, -0.88, 0] }); });
   // signal lever on its quadrant
   const vx = P.lever.x, vz = P.lever.z, vg = ground(vx, vz);
-  b.at([vx, vg, vz], () => { b.add(box(1.0, 0.26, 0.8, { bevel: 0.04 }), 'granite', { at: [0, 0.08, 0], color: '#98a3ca' }); for (const s of [-1, 1]) b.add(extrude([[-0.42, 0], [0.42, 0], [0.5, 0.42], [0.28, 0.72], [0, 0.8], [-0.28, 0.72], [-0.5, 0.42]], 0.07, { bevel: 0.02 }), 'copper.patina', { at: [0, 0.2, s * 0.17], color: GREEN }); });
-  b.node('lever', [vx, vg + 0.36, vz], 0, (n) => { n.add(tube([[0, 0, 0], [0, 1.0, 0], [0, 1.35, 0]], 0.05, { around: 8 }), 'steel', { color: '#dce8f6' }); n.add(cyl(0.085, 0.07, 0.42, 10), 'enamel', { at: [0, 1.28, 0], color: '#e0402c' }); n.add(ball(0.1, 10), 'brass', { at: [0, 1.72, 0] }); }, (o, t, dt) => { state.lv = damp(state.lv, state.warn >= 0 || state.act >= 0 ? 0.62 : -0.5, 9, dt); o.rotation.z = -state.lv + Math.sin(t * 40) * 0.01 * (state.warn >= 0 ? 1 : 0); });
+  b.at([vx, vg, vz], () => { b.add(box(1.0, 0.26, 0.8, { bevel: 0.04 }), 'granite', { at: [0, 0.08, 0], color: '#9a93c4' }); for (const s of [-1, 1]) b.add(extrude([[-0.42, 0], [0.42, 0], [0.5, 0.42], [0.28, 0.72], [0, 0.8], [-0.28, 0.72], [-0.5, 0.42]], 0.07, { bevel: 0.02 }), 'copper.patina', { at: [0, 0.2, s * 0.17], color: GREEN }); });
+  b.node('lever', [vx, vg + 0.36, vz], 0, (n) => { n.add(tube([[0, 0, 0], [0, 1.0, 0], [0, 1.35, 0]], 0.05, { around: 8 }), 'steel', { color: '#dce8f6' }); n.add(cyl(0.075, 0.065, 0.42, 10), 'leather', { at: [0, 1.28, 0], color: '#8a2f44' }); n.add(box(0.44, 0.1, 0.12, { bevel: 0.03 }), 'brass', { at: [0, 1.24, 0], color: '#f0b64a' }); n.add(lathe([[0, 0], [0.11, 0.06], [0.13, 0.2], [0, 0.42]], 6, { bevel: 0, crease: 10 }), 'glow.fire', { at: [0, 1.68, 0], color: '#ff8a34' }); }, (o, t, dt) => { state.lv = damp(state.lv, state.warn >= 0 || state.act >= 0 ? 0.62 : -0.5, 9, dt); o.rotation.z = -state.lv + Math.sin(t * 40) * 0.01 * (state.warn >= 0 ? 1 : 0); });
   // chains that hold the head for repairs, and a spare head face leaning on the frame
   b.add(chain([PX + 0.2, 8.0, Z + 1.2], [PX + 0.3, 6.1, Z + 1.6], { link: 0.26 }), 'iron', { color: PALE });
 
   const state = { a: 0.3, w: 0.4, th: 0, vth: 0, warn: -1, act: -1, rest: 99, a0: 0, a1: 0, lv: -0.5, bellV: 0, bell: 0, steam: 0, hitDone: true, heat: 0, tap: 0 };
   return (built, engine) => {
     const helve = built.nodes.helve, bell = built.nodes.bell; const bin: { dispose(): void }[] = [];
-    // IX cut through the front of the head: it glows when the machine means it
-    const nine = new THREE.MeshStandardMaterial({ color: '#141114', roughness: 0.6, emissive: '#ff6a1c', emissiveIntensity: 0 }); const gm = [box(0.13, 0.72, 0.05), box(0.13, 0.84, 0.05).rot(0, 0, 0.5), box(0.13, 0.84, 0.05).rot(0, 0, -0.5)]; gm[0].move(-0.36, 0, 0); gm[1].move(0.2, 0, 0); gm[2].move(0.2, 0, 0);
-    const ng = gm[0].merge(gm[1], gm[2]).scale(1.05).toBuffer(); const nm = new THREE.Mesh(ng, nine); nm.position.set(ARM, -0.15, 1.13); helve.add(nm); bin.push(ng, nine);
+    // signs cut across the fingers: they glow when the fist means it
+    const nine = new THREE.MeshStandardMaterial({ color: '#2a1c34', roughness: 0.6, emissive: '#ff6a1c', emissiveIntensity: 0 }); let all: ReturnType<typeof box> | null = null; for (let k = 0; k < 4; k++) for (const l of GLYPHS[(k * 3 + 1) % 10]) for (let i = 0; i < l.length - 1; i++) { const [ax2, ay2] = l[i], [bx2, by2] = l[i + 1], dx = (bx2 - ax2) * 0.42, dy = (by2 - ay2) * 0.42, q = box(Math.hypot(dx, dy) + 0.05, 0.075, 0.04).rot(0, 0, Math.atan2(dy, dx)).move((ax2 + bx2) * 0.21, (ay2 + by2) * 0.21 + k * 0.70, 0); all = all ? all.merge(q) : q; }
+    const ng = all!.toBuffer(); const nm = new THREE.Mesh(ng, nine); nm.position.set(ARM + 0.86, TOP + 0.06 - PY + 0.46, 1.50); helve.add(nm); bin.push(ng, nine);
     // melt carried round in the buckets on the falling side
     const lm = new THREE.MeshStandardMaterial({ color: '#20100a', roughness: 0.7, emissive: '#ff9a22', emissiveIntensity: 1.8 }), lg = box(0.62, 0.3, 1.5, { bevel: 0.1 }).toBuffer(), load = new THREE.InstancedMesh(lg, lm, 8); load.frustumCulled = false; load.castShadow = false; const holder = new THREE.Group(); holder.position.set(SX, SY, WZ); holder.add(load); built.group.add(holder); bin.push(lg, lm, load);
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s3 = new THREE.Vector3(), zAx = new THREE.Vector3(0, 0, 1), col = new THREE.Color('#ff7a2c'); let flash = 0;

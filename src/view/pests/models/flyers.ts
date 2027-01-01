@@ -1,4 +1,4 @@
-/** The clothes moth, the hornet and the death's-head hawkmoth, who has a dressing room of her own. */
+/** The hornet and the death's-head hawkmoth, who has a dressing room of her own. */
 import { clamp01, lerp } from '@/core/math';
 import { bite, chomp, ease, feel, flinch, popping, pulse } from '../anim';
 import { Leg, type Rig } from '../rig';
@@ -23,32 +23,6 @@ function fly(r: Rig, v: PestView, o: { pitch: number; bob: number; wob: number; 
   if (v.sleep > 0) { y -= 0.35 * v.sleep; p += 0.35 * v.sleep; } if (v.stun > 0) rl += Math.sin(v.clock * 7) * 0.4 * v.stun; if (v.confuse > 0) yw += Math.sin(v.clock * 3) * 0.6 * v.confuse;
   if (v.death >= 0 && !o.big) { const q = popping(v.death); sx = q.sx; sy = q.sy; rl += v.deathDir * 2.2 * ease(v.death / 0.24); y += q.y * 0.4; }
   r.root(0, v.x, v.y, v.z, v.yaw, 0, 0, v.scale * (0.5 + 0.5 * born)); r.joint(1, 0, 0, 0, 0, p, yw, rl, 0, y, 0, sx, sy, sx);
-}
-
-export function moth(): PestModel {
-  const s = new Sculpt(); const butter = hex('#ffe3a3'), cream = hex('#fff6dc'), rose = hex('#f07f96'), wine = hex('#a8324e'); // 1 body, 2 head, 3/4 feelers, 5 6 / 7 8 forewings, 9 / 10 hindwings, 11 legs, 12 tail
-  s.loft({ path: (t) => [0, 0, 0.14 - 0.76 * t], sec: (t) => { const a = prof([[0, 0.10], [0.25, 0.155], [0.6, 0.135], [0.9, 0.07], [1, 0.02]])(t); return [a, a]; }, n: 9, m: 9 }, { col: butter, col2: rose, pat: PAT.stripe, a2: 0.40, uv: (p) => [0, p.v * 4.5], bone: (p) => [1, 12, ss(0.0, -0.25, p.z)] });
-  for (let row = 0; row < 2; row++) for (let i = 0; i < 11; i++) { const a = ((i + row * 0.5) / 11) * 6.283, x = Math.cos(a), y = Math.sin(a), q = row ? 0.115 : 0.13; if (row && y < -0.7) continue; s.tuft([x * q, 0.02 + y * q, row ? 0.24 : 0.13], [x * 1.0, y * 1.0 + 0.1, row ? 0.10 : -0.55], row ? 0.17 : 0.22, 0.078, [x * 0.7, y * 0.5 + 0.7, 0.2], { col: cream, col2: butter, bone: 1 }, { flat: 0.55 }); } // the collar
-  const C: V3 = [0, 0.075, 0.345], R: V3 = [0.185, 0.170, 0.165]; s.ball(C, R, { col: cream, bone: 2 }, 11, 7);
-  eyePair(s, C, R, { yaw: 0.62, pitch: 0.26, r: [0.112, 0.128], iris: wine, lid: rose, slant: 0.08, kind: PAT.bead, bone: 2, up: 0.50 }); mouth(s, C, R, { pitch: -0.36, r: [0.062, 0.050], skin: cream, fang: 0.5, bone: 2 });
-  for (const d of [1, -1]) { const b = d > 0 ? 3 : 4; s.tube([[0.06 * d, 0.21, 0.38], [0.14 * d, 0.34, 0.46], [0.29 * d, 0.40, 0.56]], [0.022, 0.018, 0.012], { col: wine, bone: b }, 4, 4); s.loft({ path: [[0.085 * d, 0.25, 0.42], [0.18 * d, 0.36, 0.50], [0.34 * d, 0.41, 0.60]], sec: (t) => { const q = 0.075 * Math.sin(Math.PI * Math.min(1, t * 0.94 + 0.05)); return [q, 0.012]; }, n: 5, m: 6, ts: 'lin' }, { col: rose, col2: wine, pat: PAT.stripe, a2: 0.35, uv: (p) => [0, p.v * 6], bone: b });
-    for (const [z, l] of [[0.10, 0.17], [-0.04, 0.22]] as const) s.tube([[0.06 * d, -0.10, z], [0.13 * d, -0.19, z - 0.01], [0.11 * d, -0.19 - l * 0.6, z - 0.08]], [0.030, 0.026, 0.022], { col: wine, bone: 11 }, 4, 3); }
-  const fl = (u: number): number => 0.14 + 0.16 * Math.sin(u * 2.3) - 0.20 * u * u, hl = (u: number): number => 0.03 - 0.12 * u, bitten = (u: number, a: number, w: number, k: number): number => k * Math.max(0, 1 - ((u - a) / w) ** 2);
-  wingPair(s, { root: [0.08, 0.05, 0.06], len: 0.98, lead: fl, trail: (u) => fl(u) - lerp(0.24, 0.62, Math.sin(u * 1.9)) * Math.sqrt(Math.max(0, 1 - Math.pow(u, 5))) + bitten(u, 0.62, 0.10, 0.13), bones: [5, 6], pat: PAT.wingArgyle, col: rose, col2: butter, nu: 13, nv: 3 }, [7, 8]);
-  wingPair(s, { root: [0.08, 0.02, -0.08], len: 0.66, lead: hl, trail: (u) => hl(u) - lerp(0.22, 0.56, Math.sin(u * 1.9)) * Math.sqrt(Math.max(0, 1 - Math.pow(u, 4))), bones: [9], pat: PAT.trim, col: butter, col2: rose, nu: 8, nv: 3 }, [10]);
-  crown(s, [0, 0.225, 0.33], 0.085, 2);
-  return {
-    type: 'moth', bones: 13, body: s.build(), top: 0.52, head: [2, 0, 0.24, 0.32], foot: [0.55, 0.45], dieDur: 0.24, dust: '#fff6dc', dust2: '#f07f96', half: 0.42, flying: true,
-    pose(r, v) {
-      const ph = v.clock * 12.5 + v.seed * 6.28, amp = 1.0 - 0.45 * v.sleep; fly(r, v, { pitch: -0.34, bob: 0.10, wob: 0.07, lift: -Math.cos(ph - 0.3) * 0.045 });
-      r.joint(2, 1, 0, 0.05, 0.24, 0.26 + Math.sin(v.clock * 2.7 + v.seed * 5) * 0.08 + 0.3 * v.sleep, Math.sin(v.clock * 1.6 + v.seed * 6) * 0.18, 0);
-      for (const d of [1, -1]) {
-        const [x, y] = feel(v, d, 1.1); r.joint(d > 0 ? 3 : 4, 2, 0.06 * d, 0.21, 0.38, x * 0.8, y, 0);
-        const a = Math.sin(ph) * amp * 0.80 + 0.28, tw = Math.cos(ph) * 0.34 * amp; r.joint(d > 0 ? 5 : 7, 1, 0.08 * d, 0.05, 0.06, tw, -d * 0.14, d * a); r.joint(d > 0 ? 6 : 8, d > 0 ? 5 : 7, 0.54 * d, 0.05, 0.06, tw * 0.5, 0, d * Math.sin(ph - 1.0) * 0.42 * amp); r.joint(d > 0 ? 9 : 10, 1, 0.08 * d, 0.02, -0.08, tw * 0.6, 0, d * (Math.sin(ph - 0.5) * amp * 0.66 + 0.14));
-      }
-      r.joint(11, 1, 0, -0.10, 0.05, 0.25 + Math.sin(v.clock * 2.9 + v.seed * 5) * 0.15, 0, Math.sin(v.clock * 2.2) * 0.08); r.joint(12, 1, 0, 0, -0.08, 0.10 * Math.sin(ph + 1) * amp + 0.18, 0, 0);
-    },
-  };
 }
 
 export function hornet(): PestModel {

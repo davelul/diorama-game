@@ -141,4 +141,6 @@ export const colliders: Collider[] = [
   ...[PROPS.lampBase, PROPS.house, PROPS.mug, PROPS.saucer, PROPS.candle, PROPS.pigment, { x: MITTEN.x - Math.sin(MITTEN.rot) * 1.7, z: MITTEN.z - Math.cos(MITTEN.rot) * 1.7, r: 1.1 }, ...PROPS.jars, ...PROPS.spools].map((p): Collider => ({ c: [p.x, p.z], r: p.r })),
   { c: [PROPS.drawer.x, PROPS.drawer.z], h: [PROPS.drawer.hx, PROPS.drawer.hz], rot: PROPS.drawer.rot }, { c: [PROPS.glasses.x, PROPS.glasses.z], h: [PROPS.glasses.hx, PROPS.glasses.hz], rot: PROPS.glasses.rot }, glueBox,
   ...PROPS.small.map(([x, z, r]): Collider => ({ c: [x, z], r })),
+  // anvil · stone hand · two heaps of star splinters · rune stele · two lanterns · standing banner · rack of moulds
+  { c: [21.2, -12.6], r: 1.6 }, { c: [-20.4, 18.4], r: 1.9 }, { c: [13, 23], r: 1.2 }, { c: [-8.5, 23.4], r: 0.9 }, { c: [27.2, -13.8], r: 0.8 }, { c: [17.2, -20.4], r: 0.6 }, { c: [-28.3, -12.5], r: 0.6 }, { c: [-24.5, 13.4], r: 0.6 }, { c: [18.2, -23.6], r: 1.2 },
 ];

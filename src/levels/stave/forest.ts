@@ -8,7 +8,8 @@ import { definePlants, plant, type Brush, type V3 } from '@/kit/flora';
 import { limb } from '@/kit/trees';
 import { mask as m, scatter, type Mask, type Spot, type Terrain } from '@/kit/terrain';
 import { buildGrass } from '@/kit/grass';
-import { GIANTS, SPRUCES, WATER_Y, churchLocal, ground, tarnD } from './land';
+import { BROOK, GIANTS, ROPE, SPRUCES, WATER_Y, churchLocal, ground, lineD, tarnD } from './land';
+import { ELDER, SKULL } from './places';
 
 const TAU = Math.PI * 2;
 const norm = (v: V3): V3 => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -39,7 +40,19 @@ function giant(b: Brush): void {
 function lichen(b: Brush): void { const { s, r } = b; s.use({ spray: 'spruce' }); s.trans = 0.4; s.flutter = 0.04; s.rough = 0.95; for (let i = 0; i < 9; i++) { const x = r.range(-0.35, 0.35), a = r.next() * TAU, l = r.range(0.35, 0.95); s.branch = 0.08; s.phase = i; s.card([x, 0, r.range(-0.08, 0.08)], [r.range(-0.1, 0.1), -1, 0], [Math.cos(a), 0, Math.sin(a)], 0.2, l, { tint: [0.30, 0.40, 0.27], tint1: [0.50, 0.60, 0.42], branch0: 0 }); } }
 /** Blueberry heath: knee-high cloud of small leaves, red where the light gets in. */
 function blueberry(b: Brush): void { const { s, r, lod } = b; const g = b.col('leaf', '#3f6a44'), g2 = b.col('leaf2', '#79a45c'); s.swayTop = 0.4; s.swayAmt = 0.03; const n = [60, 34, 20][lod]; s.use({ spray: 'clover' }); s.trans = 0.7; s.flutter = 0.02; for (let i = 0; i < n; i++) { const a = i * 2.4, q = Math.sqrt((i + 0.5) / n) * 0.55, y = 0.3 * (1 - q * q * 1.8) * r.range(0.6, 1.15), p: V3 = [Math.cos(a) * q, y, Math.sin(a) * q], up = norm([p[0] * 1.4, 1, p[2] * 1.4]); const c = mix(g, g2, r.next()); s.card(p, norm([r.range(-1, 1), 0.35, r.range(-1, 1)]), up, 0.26, 0.28, { tint: mul(c, r.range(0.8, 1.15)), nrm: () => up, aoFn: () => lerp(0.55, 1, y / 0.35) }); } s.use(null); s.trans = 0; for (let i = 0; i < (lod ? 5 : 9); i++) { const a = r.next() * TAU, q = r.range(0.1, 0.45); s.tint = [0.035, 0.05, 0.14]; s.blob([Math.cos(a) * q, 0.3 * (1 - q * q * 1.6) + 0.04, Math.sin(a) * q], [0.032, 0.03, 0.032], { seg: 6, rings: 4 }); } }
+/** The old pine: three trunks that leaned on each other until they were one, and a crown in flat clouds, as a pine has when it has seen everything */
+function elder(b: Brush): void {
+  const { s, r, lod } = b, H = 13, bark = b.col('bark', '#a07862'), red = b.col('bark', '#c98a62'), leaf = b.col('leaf', '#2f6a4c'), leaf2 = b.col('leaf2', '#86c060'); s.swayTop = H; s.swayAmt = 0.2; s.rough = 0.9; s.trans = 0; s.flutter = 0; const moss: V3 = [0.10, 0.25, 0.08], puffs: { c: V3; r: V3; flat: number; lump: number }[] = [];
+  const pad = (c: V3, R: number, k = 1): void => { puffs.push({ c, r: [R, R * 0.42 * k, R * 0.92], flat: 0.55, lump: 0.12 }); };
+  for (let i = 0; i < 3; i++) { const a = 0.9 + (i / 3) * TAU, X = Math.sin(a), Z = Math.cos(a), h = H * [0.94, 0.8, 0.68][i], tw = 1.5, P = (t: number): V3 => { const q = a + tw * t, d = 0.62 - 0.42 * Math.sin(Math.min(1, t * 1.7) * Math.PI) + 2.7 * Math.pow(Math.max(0, t - 0.5), 1.4) * (1 + 0.5 * i); return [Math.sin(q) * d, h * t - 0.3, Math.cos(q) * d]; };
+    s.use({ bark: 'barkOak', size: 2.2 }); s.tint = bark; s.tube(Array.from({ length: 13 }, (_, k) => P(k / 12)), (t) => 0.86 * Math.pow(1 - t, 0.75) + 0.1 + 0.55 * Math.exp((-t * h) / 0.8), { sides: [14, 11, 8][lod], lump: 0.05, rng: r, aoFn: (t) => lerp(0.62, 1, smooth(0, 0.07, t)), tintFn: (t, u) => mix(mix(bark, moss, smooth(0.5, 0.62, 0.95 * Math.exp((-t * h) / 2.6) + Math.sin(u * 2 + t * 9) * 0.14)), red, smooth(0.42, 0.62, t)) });
+    for (let k = 0; k < 3; k++) { const t0 = Math.atan2(X, Z) + (k - 1) * 0.55 + 0.25, L = r.range(1.5, 2.6), pts: V3[] = []; for (let q = 0; q <= 5; q++) { const t = q / 5, d = 0.95 + t * L; pts.push([Math.sin(t0 + 0.3 * t) * d, 0.8 * Math.exp(-t * 3.6) - 0.3 * t * t, Math.cos(t0 + 0.3 * t) * d]); } s.tube(pts, (t) => 0.34 * (1 - 0.85 * t) + 0.03, { sides: [7, 6, 4][lod], lump: 0.1, rng: r, tintFn: (t) => mix(bark, moss, smooth(0.2, 0.7, t)) }); }
+    const tip = P(1); pad([tip[0], tip[1] + 0.35, tip[2]], 2.3 - 0.25 * i, 1.15);
+    for (let k = 0; k < 4; k++) { const t = 0.5 + k * 0.13, p = P(t), q = a + tw * t + (k % 2 ? 1.3 : -1.0) + 0.3 * i, L = r.range(1.7, 2.7) * (1.15 - 0.5 * (t - 0.5)), e: V3 = [p[0] + Math.sin(q) * L, p[1] + 0.35 + 0.1 * L, p[2] + Math.cos(q) * L]; s.use({ bark: 'barkOak', size: 2.2 }); s.tint = red; s.tube([p, [lerp(p[0], e[0], 0.5), p[1] - 0.12, lerp(p[2], e[2], 0.5)], e], (u) => 0.19 * (1 - 0.6 * u), { sides: [6, 5, 4][lod] }); pad([e[0], e[1] + 0.25, e[2]], r.range(1.35, 1.8)); } }
+  s.phase = 0; s.branch = 0.02; s.crown(r, puffs, { spray: 'fringe', mass: 'mNeedle', size: [0.62, 0.75, 0.95][lod], cells: [3, 2, 2][lod], dense: [0.6, 0.5, 0.4][lod], leaf, sun: leaf2, hang: 0.35, whole: 0 } as never);
+}
 definePlants({
+  staveElder: { variants: 1, h: 13, shade: [4.2, 0.7], floor: ['needles', 3.2], vary: 0, sink: 0, build: elder },
   staveGiant: { variants: 4, h: 21, shade: [3.6, 0.72], floor: ['needles', 2.8], vary: 0.06, sink: 0, build: giant },
   staveLichen: { variants: 3, h: 0, vary: 0.1, sink: 0, shadow: false, build: lichen },
   staveBlueberry: { variants: 3, h: 0.35, shadow: false, shade: [0.7, 0.35], bend: true, vary: 0.12, build: blueberry },
@@ -47,6 +60,9 @@ definePlants({
 
 const spot = (x: number, z: number, scale: number, rot: number, r: number, y = ground(x, z)): Spot => ({ x, y, z, rot, scale, nx: 0, ny: 1, nz: 0, r });
 const shoreD: Mask = (x, z) => tarnD(x, z);
+
+/** ferns in the dragon's teeth, behind his horns and round the small house in the pine */
+const teeth = (): Spot[] => { const s = Math.sin(SKULL.yaw), c = Math.cos(SKULL.yaw); return ([[0.75, 0.25, 1.5, 0.8], [-0.7, 0.25, 1.1, 0.75], [0.35, 0.2, 2.5, 0.65], [-0.95, 0.15, 0.1, 0.95], [1.25, 0.1, -0.7, 1.0], [-0.5, 1.75, -1.1, 0.7], [0.35, 1.85, -0.8, 0.6], [0.2, 0.45, -2.1, 0.9], [-0.9, 0.1, -2.0, 1.0]] as const).map(([x, y, z, k], i) => spot(SKULL.x + c * x + s * z, SKULL.z - s * x + c * z, k, i * 2.3, (i * 0.37) % 1, ground(SKULL.x, SKULL.z) + y - 0.05)); };
 
 export function growForest(engine: Engine, def: LevelDef, T: Terrain, rng: Rng): { group: THREE.Group; tris: number } {
   const g = new THREE.Group(); g.name = 'forest'; const q = engine.quality, k = q.name === 'low' ? 0.5 : q.name === 'medium' ? 0.8 : 1; let tris = 0; const put = (name: string, s: Spot[], o: Parameters<typeof plant>[3] = {}): Spot[] => { const p = plant(engine, name, s, { terrain: T, ...o }); tris += p.userData.tris ?? 0; g.add(p); return s; };
@@ -56,17 +72,19 @@ export function growForest(engine: Engine, def: LevelDef, T: Terrain, rng: Rng):
   const fine = q.name === 'low' ? 2 : q.name === 'medium' ? 1 : 0;
   const giants = GIANTS.map((t, i) => spot(t.x, t.z, t.r / 1.05, i * 2.399, (i * 0.618) % 1)); put('staveGiant', giants, { lod: fine, variants: 4 });
   const spruces = SPRUCES.map(([x, z, s], i) => spot(x, z, s * 1.02, i * 2.1, (i * 0.618) % 1)); put('spruce', spruces.filter((_, i) => i % 2 === 0), { lod: fine, leaf: '#3f5f3e', leaf2: '#78995c' }); put('spruceSlim', spruces.filter((_, i) => i % 2 === 1).map((s) => ({ ...s, scale: s.scale * 0.92 })), { lod: fine, leaf: '#3a5a42', leaf2: '#6a9060' });
-  const big = [...giants, ...spruces];
+  put('staveElder', [spot(ELDER.x, ELDER.z, 1, 0.3, 0.5)], { lod: fine }); const big = [...giants, ...spruces, { ...giants[0], x: ELDER.x, z: ELDER.z }];
   const sap = scatter({ def, rng, count: Math.round(34 * k), radius: 1.5, avoid: { road: 1.1, plot: 1.0, collider: 0.4, spots: [{ list: big, r: 1.5 }] }, mask: m.any(wood, m.times(m.all(yard, m.nearEdge(3.2)), 0.35)), tall: 2.6, scale: [0.35, 1.0] }); put('sapling', sap, { leaf: '#4b7044', leaf2: '#86ab62' });
   // understorey: in drifts, never sprinkled
   const shade: Mask = (x, z) => { let s = 0; for (const t of big) { const d = Math.hypot(t.x - x, t.z - z); s = Math.max(s, smooth(4.6, 1.2, d)); } return s; };
+  /** the brook runs above the tarn's level, so nothing else keeps the heath out of it; nor may it grow over the dial of the bell */
+  const dryShod: Mask = (x, z) => (lineD(x, z, BROOK) > 1.5 && Math.hypot(x - ROPE.x, z - ROPE.z) > 2.1 ? 1 : 0);
   const damp: Mask = (x, z) => smooth(4.2, 1.2, shoreD(x, z, 0, 0, null as never));
   put('fernTall', scatter({ def, rng, count: Math.round(120 * k), radius: 0.55, avoid: { road: 0.55, plot: 0.6, collider: 0.12 }, mask: m.any(m.times(shade, 0.95), m.times(m.all(yard, m.nearEdge(3.5)), 0.6)), cluster: { freq: 0.18, amount: 0.9 }, tall: 1.0, scale: [0.7, 1.15], slope: 1.3 }), { leaf: '#3f6f42', leaf2: '#7dad5a' });
-  put('fern', scatter({ def, rng, count: Math.round(260 * k), radius: 0.42, avoid: { road: 0.3, plot: 0.35, collider: 0.06 }, mask: m.any(shade, m.times(damp, 0.6), m.times(m.patches(0.19, 0.32, 0.08, 6), 0.7)), cluster: { freq: 0.2, amount: 0.88, seed: 2 }, scale: [0.75, 1.35], slope: 1.3 }), { leaf: '#3f6c40', leaf2: '#7aaa58' });
-  put('staveBlueberry', scatter({ def, rng, count: Math.round(210 * k), radius: 0.42, avoid: { road: 0.4, plot: 0.4, collider: 0.1 }, mask: m.all(m.not(damp), yard, m.patches(0.08, 0.36, 0.05, 33)), cluster: { freq: 0.17, amount: 0.85, seed: 5 }, scale: [0.75, 1.35], slope: 1.1 }));
+  put('fern', scatter({ def, rng, count: Math.round(260 * k), radius: 0.42, avoid: { road: 0.3, plot: 0.35, collider: 0.06 }, mask: m.any(shade, m.times(damp, 0.6), m.times(m.patches(0.19, 0.32, 0.08, 6), 0.7)), cluster: { freq: 0.2, amount: 0.88, seed: 2 }, scale: [0.75, 1.35], slope: 1.3 }).concat(teeth()), { leaf: '#3f6c40', leaf2: '#7aaa58' });
+  put('staveBlueberry', scatter({ def, rng, count: Math.round(210 * k), radius: 0.42, avoid: { road: 0.4, plot: 0.4, collider: 0.1 }, mask: m.all(m.not(damp), dryShod, yard, m.patches(0.08, 0.36, 0.05, 33)), cluster: { freq: 0.17, amount: 0.85, seed: 5 }, scale: [0.75, 1.35], slope: 1.1 }));
   const cush = scatter({ def, rng, count: Math.round(90 * k), radius: 0.3, avoid: { road: 0.12, plot: 0.2, collider: -0.1 }, mask: shade, cluster: { freq: 0.2, amount: 0.9, seed: 3 }, scale: [0.45, 1.0], slope: 1.6 }); put('mossCushion', cush, { leaf: '#4f8044', leaf2: '#86b45a' });
   // red dots: amanitas in fairy arcs at the foot of the spruces, where the eye wants them
-  const am: Spot[] = []; const arcs: [number, number, number, number, number][] = [[-20.9, 6.6, 1.2, 0.2, 5], [-13.9, -14.3, 1.1, 2.2, 4], [-10.7, -18.6, 1.0, 1.0, 3], [24.6, 13.0, 1.1, 2.6, 5], [-10.7, 16.3, 0.85, 5.6, 6], [-6.4, 21.6, 0.8, 1.2, 4], [-25.6, -9.6, 0.9, 0.0, 4], [27.4, -10.2, 1.0, 2.0, 3]];
+  const am: Spot[] = []; const arcs: [number, number, number, number, number][] = [[-20.9, 6.6, 1.2, 0.2, 5], [-13.9, -14.3, 1.1, 2.2, 4], [-10.7, -18.6, 1.0, 1.0, 3], [24.6, 13.0, 1.1, 2.6, 5], [-10.9, 16.9, 1.5, 5.6, 7], [-6.4, 21.6, 0.8, 1.2, 4], [-25.6, -9.6, 0.9, 0.0, 4], [27.4, -10.2, 1.0, 2.0, 3]];
   for (const [x, z, R, a0, n] of arcs) for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 3.4, px = x + Math.cos(a) * R * rng.range(0.8, 1.2), pz = z + Math.sin(a) * R * rng.range(0.8, 1.2); am.push(spot(px, pz, rng.range(0.6, 1.15), rng.next() * TAU, rng.next())); } put('amanita', am.filter((p) => p.z > 0), { lod: 1, variants: 2 }); put('amanita', am.filter((p) => p.z <= 0), { lod: 2, variants: 1 });
   put('mushroom', scatter({ def, rng, count: Math.round(30 * k), radius: 0.8, avoid: { road: 0.25, plot: 0.4 }, mask: shade, scale: [0.7, 1.3] }), { lod: 2 });
   put('cones', scatter({ def, rng, count: Math.round(36 * k), radius: 0.5, avoid: { road: 0.1, plot: 0.2 }, mask: shade, scale: [0.8, 1.3] }), { lod: 1 }); put('twigs', scatter({ def, rng, count: Math.round(56 * k), radius: 0.7, avoid: { road: 0.05, plot: 0.2 }, mask: m.any(shade, m.patches(0.2, 0.25, 0.1, 12)), scale: [0.8, 1.5] }));

@@ -13,8 +13,11 @@ import { bucket } from '@/kit';
 import { lerp, noise2, smooth } from '@/core/math';
 import { BEDS, ISLET, MOUTHS, PALMS, RILL, STALLS, WATER_Y, ground, pool, roads, rock } from './land';
 import { cushion, jar } from './bazaar';
+import { CAT, DOCK, MOSAIC, POST, WYRM } from './wonders';
 
 export const bedMask: Mask = (x, z) => { let k = 0; for (const q of BEDS) k = Math.max(k, m.box(q.x, q.z, q.hx, q.hz, q.rot, 0.12)(x, z, 0, 0, null as never)); return k; };
+/** nothing grows on the mosaic, through the ribs or round the feet of the cat */
+const clear: Mask = (x, z) => ([[...MOSAIC, 0.25], [...CAT, 0.3], [...POST, 0.5], [...DOCK, 0.3], [...WYRM, -0.4]].some(([a, b, r, q]) => Math.hypot(x - a, z - b) < r + q) ? 0 : 1);
 const spot = (x: number, z: number, rot: number, scale: number, r: number, y = ground(x, z)): Spot => ({ x, y, z, rot, scale, nx: 0, ny: 1, nz: 0, r });
 
 export function plants(engine: Engine, def: LevelDef, rng: Rng, T: Terrain): THREE.Group {
@@ -23,11 +26,11 @@ export function plants(engine: Engine, def: LevelDef, rng: Rng, T: Terrain): THR
   palms.push(...[[-17.9, 11.0, 0.42], [-6.4, 10.6, 0.36], [-23.6, 12.6, 0.46], [-3.4, 16.6, 0.40], [-29.0, -7.6, 0.5]].map(([x, z, s], i) => spot(x, z, i * 2.1, s, i * 0.21))); g.add(plant(engine, 'datePalm', palms, { terrain: T, lod: low ? 2 : 1, variants: 2, leaf: '#6f9f48', leaf2: '#93b552' }));
   g.add(buildGrass(engine, def, { kind: 'barley', mask: bedMask, on: [], density: 1.15, height: 0.62, tip: '#d9c069', head: '#e6cc7c' }).group);
   g.add(buildGrass(engine, def, { kind: 'reeds', mask: m.all(m.shore(-0.35, 0.14, 0.08), m.patches(0.22, 0.42, 0.06, 6), (x, z) => (z < 24.6 && Math.hypot(x - ISLET.x, z - ISLET.z) > 2.2 ? 1 : 0)), on: [], density: 0.85, height: 0.8 }).group);
-  g.add(buildGrass(engine, def, { kind: 'dune', mask: m.all(m.patches(0.10, 0.20, 0.03, 11), /* nobody lets it grow between the jars and the vats */ m.not(m.any(...Object.values(STALLS).map((q) => m.box(q.x, q.z, q.hx + 0.1, q.hz + 0.45, q.rot, 0.1)))), (x, z) => (rock(x, z) < -1 && pool(x, z) > 1.25 ? 1 : 0), (x, z) => smooth(0.75, 0.4, Math.abs(ground(x + 0.4, z) - ground(x - 0.4, z)))), on: [], density: 0.5, height: 0.7, dryness: 0.6 }).group);
+  g.add(buildGrass(engine, def, { kind: 'dune', mask: m.all(m.patches(0.10, 0.20, 0.03, 11), clear, /* nobody lets it grow between the jars and the vats */ m.not(m.any(...Object.values(STALLS).map((q) => m.box(q.x, q.z, q.hx + 0.1, q.hz + 0.45, q.rot, 0.1)))), (x, z) => (rock(x, z) < -1 && pool(x, z) > 1.25 ? 1 : 0), (x, z) => smooth(0.75, 0.4, Math.abs(ground(x + 0.4, z) - ground(x - 0.4, z)))), on: [], density: 0.5, height: 0.7, dryness: 0.6 }).group);
   g.add(buildGrass(engine, def, { kind: 'wild', mask: m.all((x, z) => smooth(1.42, 1.18, pool(x, z)), m.above(-0.24, 0.05), m.patches(0.3, 0.55, 0.08, 2)), on: [], density: 0.55, height: 0.5, dryness: 0.35 }).group);
   const free = { road: 0.4, plot: 0.4, collider: 0.25, edge: 0.5 };
-  g.add(plant(engine, 'dryTuft', scatter({ def, rng: rng.fork('tuft'), count: low ? 14 : 22, radius: 0.8, avoid: free, cluster: { freq: 0.10, amount: 1, seed: 3 }, slope: 0.35, mask: (x, z) => (pool(x, z) > 1.3 && rock(x, z) < -0.8 ? 1 : 0), scale: [0.9, 1.5] }), { terrain: T, lod: low ? 2 : 1, variants: 1, castShadow: false }));
-  g.add(plant(engine, 'agave', [[-19.4, 0.6, 0.8], [-18.6, 1.3, 0.6], [6.9, -14.2, 0.9], [8.9, -13.2, 0.7], [14.5, -15.6, 0.8], [-6.0, -18.9, 0.9], [-5.2, -18.2, 0.6], [28.8, 9.8, 0.8], [-1.6, 13.6, 0.8]].map(([x, z, s], i) => spot(x, z, i * 1.7, s * 1.25, (i * 0.31) % 1)), { terrain: T, lod: 1, variants: 1 }));
+  g.add(plant(engine, 'dryTuft', scatter({ def, rng: rng.fork('tuft'), count: low ? 14 : 22, radius: 0.8, avoid: free, cluster: { freq: 0.10, amount: 1, seed: 3 }, slope: 0.35, mask: (x, z) => (pool(x, z) > 1.3 && rock(x, z) < -0.8 ? clear(x, z, 0, 0, null as never) : 0), scale: [0.9, 1.5] }), { terrain: T, lod: low ? 2 : 1, variants: 1, castShadow: false }));
+  g.add(plant(engine, 'agave', [[-19.4, 0.6, 0.8], [-18.6, 1.3, 0.6], [6.9, -14.2, 0.9], [8.9, -13.2, 0.7], [14.5, -15.6, 0.8], [-2.3, -20.6, 0.9], [-1.9, -19.6, 0.6], [28.8, 9.8, 0.8], [-1.6, 13.6, 0.8]].map(([x, z, s], i) => spot(x, z, i * 1.7, s * 1.25, (i * 0.31) % 1)), { terrain: T, lod: 1, variants: 1 }));
   g.add(plant(engine, 'aloe', scatter({ def, rng: rng.fork('aloe'), count: 14, radius: 1.2, avoid: free, slope: 0.4, mask: (x, z) => smooth(1.75, 1.3, pool(x, z)) * (pool(x, z) > 1.15 ? 1 : 0), scale: [0.9, 1.3] }), { terrain: T, lod: 1, variants: 1, castShadow: false, flower: '#e0673a' }));
   const pad = [[-7.6, 13.4], [-6.9, 14.5], [-6.4, 16.2], [-16.6, 20.6], [-17.2, 22.1], [-7.0, 21.4], [-15.4, 13.2]].map(([x, z], i) => spot(x, z, i * 1.3, 0.72 + 0.12 * (i % 3), (i * 0.27) % 1, WATER_Y + 0.03));
   g.add(plant(engine, 'lilyPads', pad, { variants: 1, lod: 1, castShadow: false }));

@@ -26,13 +26,13 @@ export class Rig {
   /** Rest position of bone i carried by its parent, in figure space. */
   anchor(i: number, out: THREE.Vector3): THREE.Vector3 { const p = this.parent[i], r = this.rest; return out.set(r[i * 3] - r[p * 3], r[i * 3 + 1] - r[p * 3 + 1], r[i * 3 + 2] - r[p * 3 + 2]).applyMatrix4(this.world[p]); }
   /** Two-bone IK. Limbs are modelled hanging along -Y, joint bending so that the lower bone swings toward `fwd`*(sign). Returns the actual end position. */
-  limb(up: number, lo: number, root: THREE.Vector3, target: THREE.Vector3, l1: number, l2: number, pole: THREE.Vector3, bendFwd: 1 | -1, out: THREE.Vector3, sx = 1): THREE.Vector3 {
-    v1.subVectors(target, root); let d = v1.length(); const mx = (l1 + l2) * 0.999; let st = 1; if (d > mx) { st = Math.min(1.12, d / mx); d = Math.min(d, mx * st); } if (d < 0.02) d = 0.02; if (v1.lengthSq() < 1e-8) v1.set(0, -1, 0); v1.normalize();
+  limb(up: number, lo: number, root: THREE.Vector3, target: THREE.Vector3, l1: number, l2: number, pole: THREE.Vector3, bendFwd: 1 | -1, out: THREE.Vector3, sx = 1, /** longer than it was modelled */ grow = 1): THREE.Vector3 {
+    l1 *= grow; l2 *= grow; v1.subVectors(target, root); let d = v1.length(); const mx = (l1 + l2) * 0.999; let st = 1; if (d > mx) { st = Math.min(1.12, d / mx); d = Math.min(d, mx * st); } if (d < 0.02) d = 0.02; if (v1.lengthSq() < 1e-8) v1.set(0, -1, 0); v1.normalize();
     const a = l1 * st, b = l2 * st, c = Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d))), s = Math.sqrt(1 - c * c);
     v2.copy(pole).addScaledVector(v1, -pole.dot(v1)); if (v2.lengthSq() < 1e-6) v2.set(1, 0, 0); v2.normalize();
     v3.copy(root).addScaledVector(v1, a * c).addScaledVector(v2, a * s); out.copy(root).addScaledVector(v1, d);
     v4.copy(v2).multiplyScalar(bendFwd); // bone +Z
-    this.aim(up, root, v3, v4, sx, st); this.aim(lo, v3, out, v4, sx, st); return out;
+    this.aim(up, root, v3, v4, sx, st * grow); this.aim(lo, v3, out, v4, sx, st * grow); return out;
   }
   /** Orient bone so -Y points from `a` to `b`, +Z close to `fwd`; y-stretch st. */
   aim(i: number, a: THREE.Vector3, b: THREE.Vector3, fwd: THREE.Vector3, sx = 1, st = 1): void {

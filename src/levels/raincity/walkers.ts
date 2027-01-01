@@ -5,10 +5,10 @@ import { person, umbrella } from './parts';
 
 /** x from, x to, z, pace, where on the round, coat, umbrella */
 const WALKS: [number, number, number, number, number, Parameters<typeof person>[1], string][] = [
-  [-24.5, -9.0, -20.0, 0.62, 0.1, { coat: '#3a4a7a', hat: '#22263c' }, '#ff6a50'],
+  [-24.5, -9.0, -20.0, 0.62, 0.1, { coat: '#3a4a7a', hat: '#e6c478' }, '#ff6a50'],
   [-22.0, -7.5, -20.0, 0.54, 0.62, { coat: '#8a3a56', hair: '#2a1c22', scarf: '#f2c24a' }, '#ffc23c'],
   [13.8, 23.4, -19.35, 0.58, 0.3, { coat: '#2f6f6a', hair: '#7a4326' }, '#ff8a4a'],
-  [0.6, 18.6, 25.0, 0.66, 0.45, { coat: '#e8b83a', hat: '#e8b83a', h: 1.2 }, '#36b8ae'],
+  [0.6, 18.6, 25.0, 0.66, 0.45, { coat: '#e8b83a', hood: true, h: 1.2 }, '#36b8ae'],
 ];
 const R = 0.2;
 export function walkers(b: Batch): void {

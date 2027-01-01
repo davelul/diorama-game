@@ -121,6 +121,7 @@ Keys not listed keep their text except for the word swaps in 1.1. Where `control
 | menu.drawer | Bestiary | Monsterboka |
 | menu.badges | Feats | Bragder |
 | menu.daily | Island of the day | Dagens øy |
+| menu.weekly (new) | Island of the week | Ukas øy |
 | cabinet.title | The islands | Øyene |
 | cabinet.shelfN (1, 2, 3) | The Near Isles · The Far Isles · The High Isles | De nære øyene · De fjerne øyene · De høye øyene |
 | cabinet.locked | Hidden in cloud | Skjult i skyene |
@@ -861,9 +862,10 @@ Behind: a real island from `beauty[0]` (3.4) with root, falls, far islands and i
 ```
 
 - `.lead` has a picture strip at its right end, 9rem wide, cut slanted: the Hearth on the navy of evening, and the moon with bat wings.
-- `.mlist` gets one item: order `bench armoury drawer badges how settings`, 3 × 2. `.newdot` on `bench` (free stars and a node they can light) and `armoury` (stardust enough for something not owned).
-- `.dailytag`: island picture 7rem, name, the two odd things of the day, face of the Warden of the day, and "done today" with the score. Text: **Island of the day** / **Dagens øy**.
-- **Gifts.** One plate at a time in the lower right over the daily tag, 24rem, paper: picture, name, one line, `[data-k=gift-ok]` "Good" / "Fint". Order: old-save greeting, Wardens, awakenings, towers. Shown once each (`profile.seen`, owned by `growth.md`). Never more than five in a row; the rest wait for next time.
+- **What is not open yet is not there.** `opens(p)` (`growth.md` 10.1) decides for `bench`, `armoury`, `badges`, the daily tag and the weekly one. On the very first start the list is one row: Bestiary, How to play, Settings; and there is no tag in the corner, only the island.
+- `.mlist` gets one item: order `bench armoury drawer badges how settings`, at most 3 × 2, closed up from the left. `.newdot` on `bench` (free stars and a node they can light) and `armoury` (stardust enough for something not owned).
+- `.dailytag`: island picture 7rem, name, the two odd things of the day, face of the Warden of the day, and "done today" with the score. Text: **Island of the day** / **Dagens øy**. When the Island of the week is open, a second tag of the same width and half the height stands on top of it: `[data-k=weekly]`, name, its two rules, days left (texts `growth.md` 12.3).
+- **Gifts.** One plate at a time in the lower right over the daily tag, 24rem, paper: picture, name, one line, `[data-k=gift-ok]` "Good" / "Fint". Order: old-save greeting, pages that have opened, Wardens, towers. At most one on the way in after the very first run. Shown once each (`profile.seen`, owned by `growth.md`). Never more than five in a row; the rest wait for next time.
 - Greeting for old saves: the one card of `growth.md` 13.2 ("The islands have risen"), before all gifts. No other.
 
 Keyboard: start on `play`. `play` ↓ `swarm` ↓ `bench`; `play` → `online`; `.mlist` → past the last column goes to `daily`.
@@ -918,7 +920,7 @@ Several opened at once (friends): one after the other, .5 s apart.
 | who comes | faces of up to six monsters, 2.25rem, flyers with the wing badge |
 | difficulty | `.pickd .dopt[data-k=d<difficulty>]`, three or what `growth.md` gives, stars under each |
 | kind of game | `.seg`: campaign, endless |
-| foot `.go` | `[data-k=hero]` face and name · `[data-k=hand]` eight small tower signs, 1.75rem · `[data-k=begin]` |
+| foot `.go` | `[data-k=hero]` face and name · `[data-k=hand]` eight small tower signs, 1.75rem (from the ninth tower on, `opens`) · `[data-k=begin]` |
 
 `hand` warns with a coral edge when `advise` finds no tower in it against the air and the island has flyers; the line under says so (5.5). On the daily island `hero` and `hand` are shown but fixed.
 
@@ -940,7 +942,7 @@ New `screens/hand.ts`, `HandScreen(f, back)`. Opens from the map (`hand`), from 
 
 - Cell `.pick[data-k=<tower>][aria-pressed]`: the tower's picture, name, a stripe in its element's colour, the wing and/or foot badge top right. Not yet learned: silhouette with the price in stardust, press → its page in the Armoury.
 - Slot `.hslot[data-k=h0…h7]`: number, picture. The star `hammer4` (The Ninth) gives a ninth slot `h8`; until then it is a dashed outline with a small star that leads to the Constellations. Empty: dashed line. The order in the hand is the order in the build menu; arrow + hold, or drag, moves a plate.
-- Press an unpicked cell: goes to the first empty slot. Press a picked one: leaves the hand. **Hand full:** the cell lifts (`held`), the focus jumps to the bar, text "Swap it for which?"; press a slot and they trade places; back puts it down.
+- Press an unpicked cell: goes to the first empty slot. Press a picked one: leaves the hand. **Hand full:** the cell lifts (`held`), the focus jumps to the bar, text `hand.swap`; press a slot and they trade places; back puts it down.
 - `[data-k=suggest]` fills the hand for the chosen island; plates fly in, .25 s. `[data-k=take]` keeps it and goes back.
 - Advice, one line, the first that is true:
 
@@ -957,11 +959,11 @@ New `screens/hand.ts`, `HandScreen(f, back)`. Opens from the map (`hand`), from 
 | hand.sub | Eight towers go with you. The rest stay at home. | Åtte tårn blir med. Resten blir hjemme. |
 | hand.take, takeN | Take these eight · Take these {n} | Ta med disse åtte · Ta med disse {n} |
 | hand.suggest | Suggest a hand | Foreslå en hånd |
-| hand.swap | Swap it for which? | Bytte det med hvilket? |
+| hand.swap | Swap it for which? | Hvilket vil du bytte ut? |
 | hand.daily | Today's hand is already dealt. | Dagens hånd er delt ut. |
 | hand.unknown | Not learned yet. {n} stardust in the Armoury. | Ikke lært ennå. {n} stjernestøv i Våpenkammeret. |
 
-Everybody starts with four towers (`growth.md` 6.1). With eight or fewer learned the hand is all of them, `hand` on the map shows them without opening anything, and the page opens from the ninth on.
+Everybody starts with four towers (`growth.md` 6.1). With eight or fewer known the hand is all of them, and **nothing about hands is shown anywhere**: no row on the map, no page, no word in the lobby. With the ninth it opens, with a gift on the title screen. The first line of advice (nothing reaches the air) stands on its own under the facts of the island until then, with `[data-k=armoury]` beside it once that is open.
 
 ### 5.6 The Armoury
 
@@ -969,7 +971,7 @@ New `screens/armoury.ts`, menu item `armoury`. Prices, steps, rules and all text
 
 - Left `.towers`: four rows (the tiers), six cells each, minmax(6.5rem, 1fr), row heading small: "From the start", "After one island" and so on from `armoury.after`. Cell `.tower[data-k=<tower>]`: the tower on a slab of cloud, name, five small lights. Learned = full colour · open = dark outline with price · closed = fainter outline, no price. What you can afford has a soft edge of light.
 - Under the rows, after a gap of 1rem, one wide cell `[data-k=embla]`: a nest with an egg that moves a little every 7 s. Bought: it cracks (1.2 s), a snout, then Embla's page.
-- Right `.detail` 22rem: the tower large and turning (`Showcase` view `'tower'`, new, in the `.jarfig` rectangle; the picture on low quality) at the step that has focus, air/ground signs, element, one line, then `[data-k=learn]` or the five steps `.mstep[data-k=m1…m5]`, 3.25rem each, on a vertical line: diamond with number, name, text, price. Done = gold, next = bright, later = pale. Step 3 opens two plates side by side `[data-k=way-1|way-2]`, free to change. `[data-k=goal]` pins the goal.
+- Right `.detail` 22rem: the tower large and turning (`Showcase` view `'tower'`, new, in the `.jarfig` rectangle; the picture on low quality) at the step that has focus, air/ground signs, element, one line, then `[data-k=learn]` or the five steps `.mstep[data-k=m1…m5]` (awakening, two ways, regalia, signature, masterwork), 3.25rem each, on a vertical line: diamond with number, name, text, price. Done = gold, next = bright, later = pale; of what is later only the name stands there until it is pointed at. Step 2 opens two plates side by side `[data-k=way-1|way-2]`, free to change; with step 5 both are lit. `[data-k=goal]` pins the goal.
 - Buying: hold .5 s (`.holdable`) or Enter; stardust pours from the wallet into the tower, which fills from the foot up in .8 s.
 
 ### 5.7 The Constellations
@@ -977,6 +979,7 @@ New `screens/armoury.ts`, menu item `armoury`. Prices, steps, rules and all text
 `screens/bench.ts`, same file, new picture. Figures, 45 stars with positions, rules and texts: `growth.md` 8. Here the page:
 
 - `.benchgrid` `1fr | 22rem`. Left the map, a square as large as the height allows, centred: navy `#101a4a`, painted milky way, thin circles of an astrolabe in `#33439a`. Lines are one SVG under the buttons, and under it the drawing of each figure. The Pole Star in the middle is `GLYPHS[0]`, 2.5rem, always lit.
+- Figures with a star that can be lit now or soon are drawn in full; the others are `.far`: outline .3, no prices, no names, in full as soon as the pointer, the focus or a finger is on one of their stars. All 45 buttons are always there. `suggest` has the focus the first three times (`growth.md` 8.5).
 - A star is `button.tool[data-k=<id>][aria-pressed]` at `left: x·100 %, top: y·100 %`, hit area 2.75rem, drawn `8 + 2.2 · cost` px at a map of 1000. All are siblings in the table's order.
 
 | state | looks |
@@ -994,9 +997,9 @@ New `screens/armoury.ts`, menu item `armoury`. Prices, steps, rules and all text
 
 `screens/hero.ts`. `.herogrid`: `13.5rem | minmax(14rem,1fr) | minmax(22rem,30rem)`, gap 1.5rem.
 
-- **Left** `.figs`, two columns, five rows, gap .5rem: `.figbtn[data-k=<hero>]`, 6.5 × 6.25rem, face, name, level in a diamond. Exactly ten buttons. Locked: silhouette in the hero's colour and what remains ("12 of 250"). Order: linnea saga rune tinn flint naal tora embla ylva ravn.
+- **Left** `.figs`, two columns, five rows, gap .5rem: `.figbtn[data-k=<hero>]`, 6.5 × 6.25rem, face, name, level in a diamond. Exactly ten buttons. Locked: silhouette in the hero's colour and what remains ("12 of 100"). Order: linnea saga rune tinn flint naal tora embla ylva ravn.
 - **Middle** the live figure on a round stone `slab` with its tower of sky behind, instead of the bell jar. `.ribbons [data-k=c0…c3]` under. While an ability has focus, the stone becomes a 12 u piece of road with three slimes and the ability is played in a loop, 2.6 s, with its real effect and shape (`heroes.md` §10). One scene, one camera: pitch 38°, 11 u away.
-- **Right**, one page with three tabs (`role=tab`, `[data-k=tab-a|tab-t|tab-o]`): **Abilities / Evner · Talents / Talenter · Outfits / Drakter**.
+- **Right**, one page with three tabs (`role=tab`, `[data-k=tab-a|tab-t|tab-o]`): **Abilities / Evner · Talents / Talenter · Outfits / Drakter**. The last two appear with that Warden's level 4; before that there are no tabs, only the abilities.
 
 | tab | content |
 |---|---|
@@ -1005,7 +1008,7 @@ New `screens/armoury.ts`, menu item `armoury`. Prices, steps, rules and all text
 | Talents | the ladder 1–20 as a slim row with diamonds at 4, 8, 12, 16, 20; under each the choice `[data-k=t4-0\|t4-1 …]`, locked ones readable but pale. Texts `hero.mastery`, `hero.toNext` and so on: `growth.md` 9. The Night Horde's number beside it, small, with a moon |
 | Outfits | three plates `[data-k=o0\|o1\|o2]` with the figure's colours as slanted stripes; the figure changes at once |
 
-- Foot: `[data-k=take]` **Take {name}** / **Velg {name}**. Locked: what it needs instead, and for Embla a way to the Armoury.
+- Foot: `[data-k=take]` **Take {name}** / **Velg {name}**. Locked: what it needs instead, for Embla a way to the Armoury, and under it once for each `[data-k=borrow]` **Borrow for one run** / **Lån for én runde** (`heroes.md` 1.3; not before an island is saved).
 
 ### 5.9 Bestiary
 
@@ -1044,11 +1047,13 @@ Needs each seat's hand in the lobby message: field owned by `growth.md`/`towers.
 
 | left | right `.gains`, 22rem |
 |---|---|
-| title "The island is saved" / "The island sank", 4.5rem, slanted | the three blocks of `growth.md` 10, one under the other: |
+| title "The island is saved" / "The island sank", 4.5rem, slanted | the blocks of `growth.md` 10.2, one under the other: |
 | three stars 7rem: each falls, lands, rings (`star` with `crystal`) | **stardust**: lines one by one, the sum beside them, the dust flies to the wallet |
-| one line of what the next star needs | **your Warden**: face 4rem, level in its diamond, bar; a waiting talent is a button to the page |
-| `.report` table: waves, monsters, flyers felled, built, Hearth left | **what you can do now**: up to three plates, each a button to its page |
-| who did what (co-op): four faces, one thing each was best at, level | |
+| one line of what the next star needs | **your Warden**: face 4rem, level in its diamond, bar |
+| `.report` table: waves, monsters, flyers felled, built, Hearth left | **what now**: **one** large plate `[data-k=step]`, a button to its page |
+| who did what (co-op): four faces, one thing each was best at, level | `[data-k=more]` **More** / **Mer** with a number, folded |
+
+After the very first run only title, stars, stardust and the one plate (`growth.md` 10.2).
 
 Foot `.foot`: `[data-k=again]`, `[data-k=next]`, the way to the map and the sharing button with the keys they have today. Focus on `next` after a victory, on `again` after a defeat.
 **Poster** 1600 × 900: the island (`islands/<id>.webp` at 900 px, morning sky, or clouds with a lone star), name in Dela Gothic 104 px, stars, wave and time, faces of the team in their colours on a slanted band, logo bottom right 420 px. No frame.
@@ -1121,7 +1126,8 @@ Owned by `horde.md`. Should it be silent: the six arenas lie in an arc under a l
 
 Kept: `.niche` (12) and `.niche[data-k=<level>]` · `[data-k=play|online|swarm|swarm-online|bench|drawer|badges|how|settings|daily]` · `.duo .lead` 2, `.duo .pals` 2 · `[data-k=hero|begin|create|name|join|invite|resume|quit|act|next|again|g-guard|g-swarm]` · `.report` · `.tool` (45) · `.cell[data-k=<enemy>]` · `.foot [data-k=next|again]` · `[data-k=f-saga|box|errands|album|vows]` (ids, whatever the texts say).
 Changed: `.figbtn` 6 → **10** (`tools/e2e.mjs`), `.tool:nth-of-type(2)` → `.tool[data-k=bow1]`.
-New: `[data-k=armoury|hand|suggest|take|learn|goal|way-1|way-2|reset|buy|gift-ok]`, `.pick` 24, `.hslot` 9, `.tower` 24, `.mstep` 5, `.wallet`, `.niche.waking`, `[data-k=tab-a|tab-t|tab-o]`, `[data-k=ab-a|ab-b|ab-c|ab-r]`.
+New: `[data-k=armoury|hand|weekly|suggest|take|learn|goal|way-1|way-2|reset|buy|gift-ok|borrow|step|more]`, `.pick` 24, `.hslot` 9, `.tower` 24, `.mstep` 5, `.wallet`, `.niche.waking`, `[data-k=tab-a|tab-t|tab-o]`, `[data-k=ab-a|ab-b|ab-c|ab-r]`.
+The tools that click through the menus start with the save `tests/golden/saves/full.json`, where every page is open; one more walk with `fresh.json` looks at what a newcomer meets.
 `tools/menus.mjs` takes a picture of every page above at 1280 × 720, 390 × 844 and 844 × 390, both languages on title, map and Armoury.
 
 ---
@@ -1272,13 +1278,15 @@ Horns and wings for what comes flying: `monsters.md` §12.5. Abilities: `heroes.
 
 ### 7.1 Order
 
+Within this file only. Who builds which step and when it may start: `contracts.md` D.
+
 | step | what | depends on | files |
 |---|---|---|---|
 | 1 | words: 1.3, `tests/words.test.ts` (starts as a list of what is left, ends at zero) | – | `ui/strings.ts`, `door/words.ts`, `content/*` |
 | 2 | names and texts of islands and arenas (4.0, 4.15) | 1 | `levels/*/def.ts`, `swarm/stages/*`, `door/words.ts` NAMES |
 | 3 | small additions to the kit (3.2), far islands and passers (3.3) | – | `kit/island/*`, new `kit/island/passer.ts` |
 | 4 | every island hangs: one `island:` row each (4.1), sides of seas, sky hours | 3 | `levels/*/art.ts`, `swarm/stages/*/art.ts` |
-| 5 | Hearth: three places moved (2.2), three steps, `veins.ts`, both end scenes | 3 | `view/hearth/*`, `game/gameview.ts` |
+| 5 | Hearth: three places moved (2.2), three steps, `veins.ts`, both end scenes | 3 | `view/hearth/*`, `view/endings.ts` |
 | 6 | new things on the land, two islands at a time: cove + mill, stave + aurora, garden + temple, oasis + raincity, forge + clouds, then **aquarium**, then **workshop**; arenas last | 4 | `levels/<id>/*` |
 | 7 | pictures: `islands`, `previews`, arenas | 6 (a first set after 4 is good enough to build menus with) | `tools/menu-pics.mjs`, `vite.config.ts` |
 | 8 | map, title, loading page | 2, 7 | `ui/screens/{menu,cabinet,loading}.ts`, `door/*`, `style/screens.css` |

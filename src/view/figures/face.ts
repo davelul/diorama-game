@@ -29,7 +29,7 @@ export const EXPRESSIONS: Record<Expression, Look> = {
 export interface FaceStyle {
   /** half width, half height of the open eye, distance from the middle */
   eye: { x: number; w: number; h: number; /** corner heights */ inner: number; outer: number; /** where the arch is highest, −1 inner … 1 outer; how square it is */ peak: number; square: number; lash: number; /** wing at the outer corner */ wing: [number, number]; /** single lashes */ spikes?: number; crease?: number; colour: string };
-  iris: { w: number; h: number; top: string; mid: string; low: string; ring: string; pupil: string };
+  iris: { w: number; h: number; top: string; mid: string; low: string; ring: string; pupil: string; /** the eye itself shines, 0..1 */ glow?: number };
   brow: { y: number; w: number; t: number; arch: number; colour: string; /** 0 = tapering outward, 1 = a short block */ block?: number };
   mouth: { y: number; w: number; line: string; inside?: string; fang?: boolean; lips?: string };
   /** drawn under everything: shade of the fringe on the forehead, the nose, marks of what the figure is made of */
@@ -120,7 +120,7 @@ export function faceSheet(id: string, s: FaceStyle): THREE.CanvasTexture {
 
 /** What the shader needs to know about a face; one set per figure. */
 export interface FaceUniforms { tFace: { value: THREE.Texture | null }; /** eye left, eye right, mouth, blush */ uFaceA: { value: THREE.Vector4 }; /** gaze x, y, brows up, brows tilted */ uFaceB: { value: THREE.Vector4 }; /** eye x, iris half width, half height, iris scale */ uFaceC: { value: THREE.Vector4 }; /** brow y, mouth y, blush y, – */ uFaceD: { value: THREE.Vector4 } }
-export const faceUniforms = (id = '', s?: FaceStyle): FaceUniforms => ({ tFace: { value: s ? faceSheet(id, s) : null }, uFaceA: { value: new THREE.Vector4(0, 0, 0, 0.35) }, uFaceB: { value: new THREE.Vector4() }, uFaceC: { value: new THREE.Vector4(s?.eye.x ?? 0.1, s?.iris.w ?? 0.03, s?.iris.h ?? 0.05, 1) }, uFaceD: { value: new THREE.Vector4(s?.brow.y ?? 0.1, s?.mouth.y ?? -0.1, -0.082, 0) } });
+export const faceUniforms = (id = '', s?: FaceStyle): FaceUniforms => ({ tFace: { value: s ? faceSheet(id, s) : null }, uFaceA: { value: new THREE.Vector4(0, 0, 0, 0.35) }, uFaceB: { value: new THREE.Vector4() }, uFaceC: { value: new THREE.Vector4(s?.eye.x ?? 0.1, s?.iris.w ?? 0.03, s?.iris.h ?? 0.05, 1) }, uFaceD: { value: new THREE.Vector4(s?.brow.y ?? 0.1, s?.mouth.y ?? -0.1, -0.082, s?.iris.glow ?? 0) } });
 
 const f3 = (x: number): string => x.toFixed(4);
 /** vec3 fg_face(vec3 skin, vec2 q): q = position on the face in figure units, y from the line of the eyes */
@@ -135,7 +135,7 @@ vec3 fg_face(vec3 c, vec2 q){
   { float i = floor(uFaceA.z + 0.5); fg_over(c, fg_cell((q - vec2(0.0, uFaceD.y)) / vec2(${f3(CELLS.mouth[0] * 2)}, ${f3(CELLS.mouth[1] * 2)}) + 0.5, vec4(mod(i, 4.0) * 256.0, 512.0 + floor(i / 4.0) * 128.0, 256.0, 128.0), clamp(L + ${f3(Math.log2(256 / (CELLS.mouth[0] * 2)))}, 0.0, 4.5))); }
   { float i = floor((s > 0.0 ? uFaceA.x : uFaceA.y) + 0.5); vec4 e = fg_cell((a - vec2(uFaceC.x, 0.0)) / vec2(${f3(CELLS.eye[0] * 2)}, ${f3(CELLS.eye[1] * 2)}) + 0.5, vec4(mod(i, 4.0) * 256.0, floor(i / 4.0) * 256.0, 256.0, 256.0), clamp(L + ${f3(Math.log2(256 / (CELLS.eye[1] * 2)))}, 0.0, 5.0));
     if (e.a > 0.0) { float w = smoothstep(0.35, 0.95, min(e.r, min(e.g, e.b))); vec2 r = (q - vec2(s * (uFaceC.x - 0.006), -0.004) - uFaceB.xy) / uFaceC.yz / uFaceC.w; vec4 o = fg_cell(r / ${f3(CELLS.iris * 2)} + 0.5, vec4(0.0, 768.0, 256.0, 256.0), clamp(L + log2(${f3(256 / (CELLS.iris * 2))} / uFaceC.y), 0.0, 5.0));
-      vec3 k = pow(e.rgb, vec3(2.2)) * mix(vec3(1.0), vec3(0.62, 0.66, 0.84), w * smoothstep(0.022, 0.036, q.y)); k = mix(k, pow(o.rgb, vec3(2.2)), o.a * w); c = mix(c, k, e.a); } }
+      vec3 k = pow(e.rgb, vec3(2.2)) * mix(vec3(1.0), vec3(0.62, 0.66, 0.84), w * smoothstep(0.022, 0.036, q.y)); k = mix(k, pow(o.rgb, vec3(2.2)), o.a * w); fg_emi += pow(o.rgb, vec3(2.2)) * o.a * w * e.a * uFaceD.w; c = mix(c, k, e.a); } }
   { vec2 w = a - vec2(uFaceC.x + 0.006, uFaceD.x + uFaceB.z); float ca = cos(uFaceB.w), sa = sin(uFaceB.w); w = vec2(w.x * ca + w.y * sa, w.y * ca - w.x * sa); fg_over(c, fg_cell(w / vec2(${f3(CELLS.brow[0] * 2)}, ${f3(CELLS.brow[1] * 2)}) + 0.5, vec4(256.0, 768.0, 256.0, 128.0), clamp(L + ${f3(Math.log2(256 / (CELLS.brow[0] * 2)))}, 0.0, 4.5))); }
   return c;
 }

@@ -1,4 +1,4 @@
-/** The squall: a front of blown snow that crosses the plain once in a while. Puffs and long streaks in one instanced draw call that sleeps (hidden) between two squalls. */
+/** The giant's breath: a front of blown snow that crosses the plain once in a while. Puffs and long streaks in one instanced draw call that sleeps (hidden) between two. `quiet` = it only looks like one: what comes out of his mouth before it. */
 import * as THREE from 'three';
 import { CEL_GLSL, CEL_UNIFORMS } from '@/render/cel';
 import { LAYER, U } from '@/render/shared';
@@ -10,7 +10,7 @@ import { uFells } from './snow';
 
 export class Squall {
   readonly mesh: THREE.Mesh; private g = { x: 0, z: 0, dir: Math.PI / 2, r: 9, len: 90, dur: 5, t: -1 }; private u = { uA: { value: new THREE.Vector4(0, 0, 0, 0) }, uD: { value: new THREE.Vector4(1, 0, 9, 0) } };
-  constructor(low: boolean) {
+  constructor(low: boolean, private quiet = false) {
     const n = low ? 90 : 190, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const a = new Float32Array(n * 4), b = new Float32Array(n * 4), R = new Rng('squall'); for (let i = 0; i < n; i++) { const streak = i % 3 === 0, back = R.next() ** 1.5 * 17; a.set([R.range(-1, 1), back, streak ? R.range(0.3, 2.6) : R.range(0.0, 1.5) * (1 - back / 24), R.next()], i * 4); b.set(streak ? [R.range(2.4, 5), R.range(0.05, 0.11), 1, R.range(0.2, 1.4)] : [R.range(1.4, 3.2), R.range(0.7, 1.35), 0, R.range(-0.4, 0.8)], i * 4); }
     g.setAttribute('aA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('aB', new THREE.InstancedBufferAttribute(b, 4)); g.instanceCount = n;
@@ -27,9 +27,9 @@ export class Squall {
   blow(e: { x: number; z: number; r: number; dur: number; dir?: number; len?: number }): void { Object.assign(this.g, { x: e.x, z: e.z, r: e.r, dur: Math.max(0.5, e.dur), dir: e.dir ?? Math.PI / 2, len: e.len ?? 90, t: 0 }); }
   /** 0..1 how hard it blows just now */
   update(dt: number): number {
-    const g = this.g; if (g.t < 0) { uFells.uGust.value.w = 0; this.mesh.visible = false; return 0; }
+    const g = this.g; if (g.t < 0) { if (!this.quiet) uFells.uGust.value.w = 0; this.mesh.visible = false; return 0; }
     g.t += dt; const k = g.t / g.dur; if (k > 1.25) { g.t = -1; return 0; } const f = smooth(0, 0.08, k) * smooth(1.25, 1, k), way = clamp01(k) * g.len + Math.max(0, k - 1) * g.len * 0.6, dx = Math.sin(g.dir), dz = Math.cos(g.dir), x = g.x + dx * way, z = g.z + dz * way;
-    this.u.uA.value.set(g.x, g.z, height(Math.max(-55, Math.min(55, x)), Math.max(-55, Math.min(55, z))), way); this.u.uD.value.set(dx, dz, g.r, f); uFells.uGust.value.set(x, z, g.dir, f); uFells.uGustR.value = g.r; this.mesh.visible = true; return f;
+    this.u.uA.value.set(g.x, g.z, height(Math.max(-55, Math.min(55, x)), Math.max(-55, Math.min(55, z))), way); this.u.uD.value.set(dx, dz, g.r, f); if (!this.quiet) { uFells.uGust.value.set(x, z, g.dir, f); uFells.uGustR.value = g.r; } this.mesh.visible = true; return f;
   }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); uFells.uGust.value.w = 0; }
 }

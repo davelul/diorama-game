@@ -90,10 +90,10 @@ export function face(nu = 84, nv = 62): Geo { nu = Math.round(nu * chisel.fine);
   g.smooth().remap('y'); return g.paint((_x, y, _z, i) => { const d = 1 - 0.62 * dark[i], m = 1 - 0.16 * smooth(0.7, 0.0, y); return [d * m, d * m * (1 + 0.02 * (1 - m)), d * m * 0.98]; });
 }
 let faceCache: Geo | null = null, cachedAt = 0;
-export interface HeadOpts { cap?: boolean; ears?: boolean; color?: string; moss?: number; detail?: [number, number] }
+export interface HeadOpts { /** false = only hat and ears */ face?: boolean; cap?: boolean; ears?: boolean; color?: string; moss?: number; detail?: [number, number] }
 /** the whole head: face, earrings, and the stepped hat. Chin at y = 0, about 3 high */
 export function head(b: Batch, o: HeadOpts = {}): void {
-  const c = o.color ?? LIME, f = o.detail ? face(...o.detail) : (faceCache && cachedAt === chisel.fine ? faceCache : ((cachedAt = chisel.fine), (faceCache = face()))); b.add(f, 'limestone', { color: c, jitter: 0, top: 'none', wear: 0.05 });
+  const c = o.color ?? LIME; if (o.face !== false) b.add(o.detail ? face(...o.detail) : (faceCache && cachedAt === chisel.fine ? faceCache : ((cachedAt = chisel.fine), (faceCache = face()))), 'limestone', { color: c, jitter: 0, top: 'none', wear: 0.05 });
   if (o.ears !== false) for (const s of [-1, 1]) { b.add(disc(0.4, 0.2, 22, 2).rot(0, (s * Math.PI) / 2, 0), 'limestone', { at: [s * 0.94, 1.12, -0.12], color: c, jitter: 0.04 }); b.add(extrude(dropShape(0.3, 0.5), 0.16, { bevel: 0.03 }).rot(0, (s * Math.PI) / 2, 0), 'limestone', { at: [s * 1.03, 0.42, -0.1], color: c }); }
   if (o.cap !== false) [[1.06, 0.8, 0.26], [0.82, 0.62, 0.24], [0.56, 0.44, 0.22]].reduce((y, [w, d, h]) => { b.add(prism(rr(w, d, 0.2), h, { bevel: 0.05, top: 0.96 }), 'limestone', { at: [0, y, -0.02], color: c, top: 'moss', topAmount: 0.45 + (o.moss ?? 0.5) * 0.6 }); return y + h - 0.01; }, 2.22);
 }

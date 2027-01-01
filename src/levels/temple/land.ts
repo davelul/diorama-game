@@ -216,6 +216,8 @@ export const colliders: Collider[] = [
   wall(0, TIERS[1].cz, TIERS[1].hx, TIERS[1].hz), { c: [LAMP.x, LAMP.z], r: 0.75 },
   damWall(DAM.left, DAM.right), { c: [WHEEL.x, WHEEL.z], r: 0.95 },
   ...HEADS.map((k): Collider => ({ c: [k.x, k.z], r: 0.95 * k.s })),
+  // what stands in wonders.ts: two star pillars, the nest, the shrine of the drop, the tide stone
+  ...([[14, -21.4, 1.0], [-9.5, -20.4, 1.0], [-26, 22, 1.6], [-22.5, -3.3, 1.2], [10, 6, 0.5]] as const).map(([x, z, r]): Collider => ({ c: [x, z], r })),
 ];
 /** deep water, the basin, walls and cliffs */
 export function blocked(x: number, z: number): boolean {

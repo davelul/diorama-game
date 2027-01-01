@@ -10,6 +10,9 @@ import { rocks } from '@/kit/rocks';
 import { buildGrass } from '@/kit/grass';
 import { clamp01, lerp, noise2, smooth } from '@/core/math';
 import { MOUNDS, MOUTHS, PLACES as P, ROAD_W, height, plots, roads } from './land';
+import { onDome, roofY } from './dome';
+import { ISLE } from './isle';
+import { LONE } from './props';
 
 type Spots = ReturnType<typeof scatter>; type V = [number, number, number];
 const mul = (c: V, k: number): V => [c[0] * k, c[1] * k, c[2] * k], mixV = (a: V, b: V, t: number): V => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)], add = (a: V, b: V, k = 1): V => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -43,10 +46,11 @@ type Kind = { name: string; o: PlantOpts; bio: [string, number]; r: number /* ro
 const KINDS = {
   stagHot: { name: 'staghorn', o: { flower: '#ff6a42', flower2: '#ffdcb8' }, bio: ['#ff5a2a', 1.3], r: 0.5, s: [2.1, 3.4] },
   stagBlue: { name: 'staghorn', o: { flower: '#3a86e0', flower2: '#c8f2ff', seed: 'b' }, bio: ['#28a8ff', 1.6], r: 0.5, s: [2.0, 3.2] },
-  cloudRose: { name: 'aqCloud', o: { flower: '#f2608c', flower2: '#ffc6cc' }, bio: ['#ff3a7a', 0.7], r: 0.72, s: [1.2, 2.2] },
-  cloudGold: { name: 'aqCloud', o: { flower: '#ffb02e', flower2: '#ffeaa0', seed: 'g' }, bio: ['#ffb03a', 0.5], r: 0.72, s: [1.1, 2.0] },
+  cloudRose: { name: 'aqCloud', o: { flower: '#ff7a84', flower2: '#ffd2cc' }, bio: ['#ff3a7a', 0.7], r: 0.72, s: [1.2, 2.2] },
+  cloudGold: { name: 'aqCloud', o: { flower: '#ffa53e', flower2: '#ffeaa8', seed: 'g' }, bio: ['#ffb03a', 0.5], r: 0.72, s: [1.1, 2.0] },
   cloudPearl: { name: 'aqCloud', o: { flower: '#f3a9c4', flower2: '#fff1ec', seed: 'm' }, bio: ['#ff9ad0', 0.6], r: 0.72, s: [1.1, 2.0] },
-  cloudVio: { name: 'aqCloud', o: { flower: '#9a70e4', flower2: '#ead6ff', seed: 'v' }, bio: ['#8a5aff', 0.9], r: 0.72, s: [1.1, 2.0] },
+  cloudAqua: { name: 'aqCloud', o: { flower: '#2fbfb2', flower2: '#d2fff0', seed: 'q' }, bio: ['#3affe0', 0.8], r: 0.72, s: [1.1, 2.0] },
+  cloudVio: { name: 'aqCloud', o: { flower: '#b068e0', flower2: '#f0d8ff', seed: 'v' }, bio: ['#8a5aff', 0.9], r: 0.72, s: [1.1, 2.0] },
   finger: { name: 'fingerCoral', o: { flower: '#ff6f86', flower2: '#ffd8d0' }, bio: ['#ff4a8a', 0.9], r: 0.45, s: [1.8, 3.0] },
   table: { name: 'aqPlate', o: { flower: '#7a62d4', flower2: '#d9c6ff' }, bio: ['#8a5aff', 1.0], r: 0.95, s: [1.5, 2.6] },
   tablePink: { name: 'aqPlate', o: { flower: '#ee6f8e', flower2: '#ffd2cc', seed: 'p' }, bio: ['#ff5a8a', 0.8], r: 0.95, s: [1.4, 2.4] },
@@ -60,22 +64,26 @@ type K = keyof typeof KINDS;
 /** crown, shoulder, foot, for each palette: every bed keeps to three or four of them, so it reads as one colour chord */
 const PAL: [K[], K[], K[]][] = [
   [['stagHot', 'fan', 'tablePink'], ['cloudRose', 'tube', 'fan', 'stagHot'], ['finger', 'cloudGold', 'cloudRose']],
-  [['table', 'stagBlue', 'vase'], ['cloudVio', 'vaseRose', 'fanVio', 'stagBlue'], ['cloudPearl', 'cloudVio', 'finger']],
-  [['tube', 'vase'], ['cloudGold', 'fanVio', 'tube'], ['cloudPearl', 'cloudGold']],
+  [['table', 'stagBlue', 'vase'], ['cloudVio', 'vaseRose', 'fanVio', 'stagBlue'], ['cloudPearl', 'cloudAqua', 'finger']],
+  [['tube', 'vase'], ['cloudGold', 'fanVio', 'cloudAqua'], ['cloudPearl', 'cloudGold', 'cloudAqua']],
 ];
 /** meadows of eelgrass, cool green under the reefs */
-const MEADOWS: [number, number, number][] = [[-26.4, 18.0, 3.0], [27, 11.5, 2.8], [-13, -21.8, 2.6], [8.0, -22.8, 2.6], [-24.5, 22.5, 2.6], [22.5, 22.8, 2.8], [6.2, 23.4, 2.2]];
+const MEADOWS: [number, number, number][] = [[-26.4, 18.0, 3.0], [27, 11.5, 2.8], [-13, -21.8, 2.6], [8.0, -22.8, 2.6], [-24.5, 22.5, 2.6], [19.5, 23.0, 2.6], [6.2, 23.4, 2.2], [-4.5, 9.6, 2.4], [-19.2, 9.4, 2.4], [9.2, 2.2, 2.4], [19.6, 1.4, 2.6], [-14.6, -3.2, 2.6], [5.6, -7.4, 2.2], [-22.4, -12.2, 2.2], [12.6, 18.6, 2.2]];
 const drift = (x: number, z: number, s: number): number => smooth(0.42, 0.62, noise2(x * 0.18 + s, z * 0.18 - s));
 
 export function buildReef(ctx: ArtContext, land: Terrain): { group: THREE.Group; homes: THREE.Vector3[]; dispose(): void } {
   const { def, engine } = ctx, group = new THREE.Group(); group.name = 'reef'; const R = ctx.rng.fork('reef'), q = engine.quality.name, kQ = q === 'low' ? 0.6 : q === 'medium' ? 0.85 : 1; const bin: { dispose(): void }[] = [], homes: THREE.Vector3[] = [];
-  const LET = [[4.6, 4.9, 3.4], [-7.6, 3.4, 3.1], [14.4, 1.9, 2.9], [10.4, -7.4, 3.2], [24.4, 20.0, 3.0]] as const;   // the big anemones, and who may not grow on top of them
+  const LET = [[4.6, 4.9, 3.4], [-7.6, 3.4, 3.1], [14.4, 1.9, 2.9], [10.4, -7.4, 3.2], [24.4, 20.0, 3.0], [-26.5, 20, 3.0]] as const;   // the big anemones, and who may not grow on top of them
   const f = land.field, clearOfGate = (x: number, z: number, r: number): boolean => MOUTHS.every((g) => { const dx = x - g.x, dz = z - g.z, d = dx * g.tx + dz * g.tz, l = Math.abs(dx * g.tz - dz * g.tx); return d < -5.6 || d > 5 || l > 3.6 + r; }) && Math.hypot(x - P.cowl.x, z - P.cowl.z) > 2.2 + r && Math.hypot(x - P.arch.x, z - P.arch.z) > 3.4 + r;
-  const room = (x: number, z: number, r: number): boolean => LET.every(([ax, az, s]) => Math.hypot(ax - x, az - z) > s * 0.36 + r) && f.road(x, z) > r && f.plot(x, z) > r && Math.abs(x) < 29.3 - r * 0.5 && Math.abs(z) < 25.3 - r * 0.5 && clearOfGate(x, z, r * 0.6);
+  // who stands alone must be seen from the front: nothing big right before them
+  const SEEN = [[P.diver.x, P.diver.z, 1.5, 2.6], [P.chest.x, P.chest.z, 2.2, 2.6], [P.valve.x, P.valve.z, 1.5, 1.8], [P.sign.x, P.sign.z, 0.8, 1.2], ...Object.entries(LONE).flatMap(([k, v]): number[][] => (k === 'columns' ? (v as readonly (readonly number[])[]).map((c) => [c[0], c[1], 0.9, 1.2]) : [[(v as readonly number[])[0], (v as readonly number[])[1], k === 'horse' || k === 'pearls' ? 1.2 : 0.7, 1.6]]))] as const;
+  const lonely = (x: number, z: number, r: number): boolean => SEEN.every(([a, c, w, d]) => Math.hypot((x - a) / (w + r), Math.max(0, Math.abs(z - c - d / 2) - d / 2) / (w + r)) > 1);
+  const room = (x: number, z: number, r: number): boolean => lonely(x, z, r * 0.8) && LET.every(([ax, az, s]) => Math.hypot(ax - x, az - z) > s * 0.36 + r) && f.road(x, z) > r && f.plot(x, z) > r && roofY(x, z) > height(x, z) + 2.2 && Math.abs(x) < 29.3 - r * 0.5 && Math.abs(z) < 25.3 - r * 0.5 && clearOfGate(x, z, r * 0.6);
   const beds = new Map<K, Spots>(), spot = (x: number, z: number, scale: number, y = height(x, z)): Spots[number] => { const e = 0.15, nx = -(height(x + e, z) - height(x - e, z)) / (2 * e), nz = -(height(x, z + e) - height(x, z - e)) / (2 * e), l = Math.hypot(nx, 1, nz); return { x, y, z, rot: R.range(0, TAU), scale, nx: nx / l, ny: 1 / l, nz: nz / l, r: R.next() }; };
   // nothing hides a building site from the player, who looks down from +z: whatever stands in front of one grows smaller until its picture is clear of the rim, or not at all
   const veils = (k: K, s: Spots[number], q: number): boolean => { const up = PLANTS[KINDS[k].name].h * q, wide = KINDS[k].r * q; return plots.some((p) => { if (p.kind === 'path' || s.z < p.z - 0.3) return false; const dz = s.z - p.z; return Math.hypot(p.x - s.x, dz - Math.min(Math.max(dz, 0), up * 0.95)) < 1.25 + wide * 0.85; }); };
-  const put = (k: K, s: Spots[number]): void => { for (let i = 0; i < 6; i++) { const q = s.scale * (1 - i * 0.1); if (veils(k, s, q)) continue; let b = beds.get(k); if (!b) beds.set(k, (b = [])); b.push(q === s.scale ? s : { ...s, scale: q }); return; } };
+  const all: [number, number, number][] = [];
+  const put = (k: K, s: Spots[number]): void => { for (let i = 0; i < 6; i++) { const q = s.scale * (1 - i * 0.1); if (veils(k, s, q) || !lonely(s.x, s.z, KINDS[k].r * q * 0.8) || s.y + PLANTS[KINDS[k].name].h * q > roofY(s.x, s.z) - 0.5) continue; all.push([s.x, s.z, KINDS[k].r * q]); let b = beds.get(k); if (!b) beds.set(k, (b = [])); b.push(q === s.scale ? s : { ...s, scale: q }); return; } };
 
   // ---- reef heads: a few big round rocks, one tall thing off centre, its shoulders, and a low skirt on the side toward the light
   const big: Spots = [];
@@ -92,10 +100,16 @@ export function buildReef(ctx: ArtContext, land: Terrain): { group: THREE.Group;
   const sow = (seed: string, count: number, radius: number, w: (x: number, z: number) => number, scale: [number, number], o: { road?: number; plot?: number; tall?: number; edge?: number; cluster?: number } = {}): Spots => scatter({ def, rng: R.fork(seed), count: Math.round(count * kQ), radius, avoid: { road: o.road ?? 0.35, plot: o.plot ?? 0.3, collider: 0.2, edge: o.edge ?? 0.8 }, mask: (x: number, z: number) => (clearOfGate(x, z, 0.8) ? w(x, z) : 0), cluster: { freq: 0.12, amount: o.cluster ?? 0.9, seed: seed.length * 3.1 }, scale, tall: o.tall });
   const warm = (x: number): number => smooth(4, -8, x);
   for (const [k, n, hot] of [['finger', 14, 1], ['cloudRose', 8, 1], ['cloudGold', 6, 1], ['cloudVio', 8, 0], ['cloudPearl', 12, 0], ['stagBlue', 5, 0]] as [K, number, number][]) for (const s of sow(k, n, 1.7, (x, z) => (hot ? warm(x) : 1 - warm(x)) * drift(x, z, k.length + hot), [0.9, 1.7])) put(k, s);
+
+  // ---- the rim: where the water touches the rock the reef has built itself a wall, one colour to a stretch, low in front, open where the threads of water leave and at the mouths
+  { const L: V[] = []; for (let i = 0; i < 720; i++) { const a = (i / 720) * TAU, p = onDome(a, -0.373); L.push([p[0] * 0.968, 0, p[2] * 0.965]); } const falls = (ISLE.falls as { x: number; z: number; width: number }[]), stones: Spots = []; let acc = 0, seg = 0, want = 0.5; const CH: K[][] = [['fan', 'cloudRose', 'finger', 'tube'], ['cloudGold', 'stagHot', 'finger', 'tube'], ['cloudAqua', 'fanVio', 'cloudPearl', 'vase'], ['cloudVio', 'stagBlue', 'cloudPearl', 'fanVio'], ['cloudRose', 'vaseRose', 'tablePink', 'finger']];
+    for (let i = 1; i < L.length; i++) { const step = Math.hypot(L[i][0] - L[i - 1][0], L[i][2] - L[i - 1][2]); acc += step; seg += step; if (acc < want) continue; acc = 0; const x = L[i][0] + R.range(-0.35, 0.35), z = L[i][2] + R.range(-0.35, 0.35), front = z > 8, tall = front ? R.range(0.75, 1.4) : lerp(1.3, 3.0, R.next() ** 1.4); want = (front ? 1.15 : 1.5) / kQ * R.range(0.8, 1.25); if (falls.some((w) => Math.hypot(w.x - x, w.z - z) < w.width * 0.5 + 1.5) || f.road(x, z) < 0.5 || f.plot(x, z) < 0.5 || !clearOfGate(x, z, 0.5)) continue;
+      const c = CH[Math.floor(seg / 11) % CH.length], k = c[R.int(0, c.length - 1)], s = Math.min(KINDS[k].s[1] * 1.1, tall / PLANTS[KINDS[k].name].h); if (all.some((q2) => Math.hypot(q2[0] - x, q2[1] - z) < (q2[2] + KINDS[k].r * s) * 0.7)) continue; put(k, spot(x, z, s)); if (R.chance(0.45)) { const u = R.range(0.9, 1.5), m = L[(i + 6) % 720]; stones.push({ ...spot(m[0] * 1.012, m[2] * 1.012, front ? u * 0.5 : u * 0.75), y: height(m[0], m[2]) - 0.1 }); } }
+    rk(stones, '#c9a6dc', 'c'); }
   for (const [k, s] of beds) { const d: Kind = KINDS[k], g = plant(engine, d.name, s, { terrain: land, vary: 0.06, variants: 2, castShadow: true, ...d.o }); alight(g, glow(d.bio[0], d.bio[1])); group.add(g); }
 
   // ---- kelp: a wood along the back, thinning down the sides
-  const kelp = sow('kelp', 46, 1.35, (x, z) => { const back = smooth(-16, -21, z) * smooth(8.4, 11, Math.abs(x)) * (x < 0 && z > -21.6 ? 0 : 1), side = smooth(24.5, 28, Math.abs(x)) * smooth(7, -8, z) * 0.55 * (x < 0 ? smooth(2, -3, z) : 1); return clamp01(back + side); }, [1.3, 2.3], { road: 1.3, plot: 1.0, tall: 9, edge: 0.9, cluster: 0.6 });
+  const kelp = sow('kelp', 46, 1.35, (x, z) => { const back = smooth(-16, -21, z) * smooth(8.4, 11, Math.abs(x)) * (x < 0 && z > -21.6 ? 0 : 1), side = smooth(24.5, 28, Math.abs(x)) * smooth(7, -8, z) * 0.55 * (x < 0 ? smooth(2, -3, z) : 1); return clamp01(back + side) * smooth(10.5, 13, roofY(x, z)); }, [1.2, 1.9], { road: 1.3, plot: 1.0, tall: 9, edge: 0.9, cluster: 0.6 }).map((s) => ({ ...s, scale: Math.min(s.scale, (roofY(s.x, s.z) - s.y - 1.4) / 7.0) })).filter((s) => s.scale > 0.7);
   const kg = plant(engine, 'kelp', kelp, { leaf: '#5f9a3c', leaf2: '#d8cc52', terrain: land, variants: 3 }); alight(kg, glow('#2fd0a0', 0.05)); group.add(kg);
 
   // ---- anemones: the big ones are let

@@ -6,10 +6,10 @@ import { AIR, BOUNDS, LAMP, SWEPT, WATER_Y, WAY, WHEEL, blocked, colliders, heig
 export const def: LevelDef = {
   id: 'temple', index: 6,
   name: { en: 'Drowned Temple', no: 'Det druknede tempelet' },
-  place: { en: 'Fig. 6 — The upper lagoon, 1:72', no: 'Fig. 6 — Øvre lagune, 1:72' },
+  place: { en: 'Older than the clouds', no: 'Eldre enn skyene' },
   blurb: {
-    en: 'The builders could make water do anything except stop. The faces have been holding their breath ever since.',
-    no: 'Byggmestrene fikk vannet til å gjøre alt unntatt å stoppe. Ansiktene har holdt pusten siden.',
+    en: 'The builders could make water do anything except stay. The stone faces have held their breath for a thousand years. One of them is getting tired.',
+    no: 'De som bygde her, kunne få vannet til å gjøre alt unntatt å bli. Steinansiktene har holdt pusten i tusen år. Ett av dem begynner å bli sliten.',
   },
   bounds: BOUNDS, height, waterY: WATER_Y, blocked, colliders, paths,
   airPaths: [
@@ -18,8 +18,8 @@ export const def: LevelDef = {
   ],
   plots, lamp: LAMP, spawn: { x: 1.4, z: -6.8 },
   mechs: [{
-    id: 'sluice', name: { en: 'Open the Sluice', no: 'Åpne slusa' },
-    desc: { en: 'Turn the stone wheel. The basin empties itself down the processional way, and whoever is walking there goes with it.', no: 'Drei på steinhjulet. Bassenget tømmer seg nedover prosesjonsveien, og den som går der, blir med.' },
+    id: 'sluice', name: { en: 'Breath of the Stone', no: 'Steinens pust' },
+    desc: { en: 'Turn the wheel, and the old face lets go of its breath. The whole basin comes with it, down the road and over everyone on it.', no: 'Drei på hjulet, så slipper det gamle ansiktet pusten. Hele bassenget følger med, nedover veien og over alle som går der.' },
     kind: 'interact', x: WHEEL.sx, z: WHEEL.sz, cd: 22, warn: 1.5, dur: 8,
     shapes: [{ path: 0, from: WAY.s0 - 6, to: WAY.s1 + 1.5 }, SWEPT], effect: { burst: 60, dps: 14, push: 6, slow: 0.3, air: false },
   }],

@@ -4,7 +4,7 @@ import { clamp01, smooth } from '@/core/math';
 import { DOOR, MILL, PLACES } from './land';
 export { DOOR };
 
-export const RED = '#b03a26', WHITE = '#ece4d2', LIME = '#f1e9d8', TIMBER = '#7b5c41', TAR = '#33271e', CANVAS = '#ead9b4';
+export const RED = '#c8484a', WHITE = '#f4ead6', LIME = '#f1e9d8', TIMBER = '#7b5c41', TAR = '#33271e', CANVAS = '#f0dfba', INDIGO = '#4356a8', GILT = '#edbb52';
 const T8 = Math.tan(Math.PI / 8), C8 = Math.cos(Math.PI / 8), PI = Math.PI;
 /** heights above the knoll */
 const BASE = 2.35, DECK = 2.5, SMOCK = 8.55, HUB = 9.45, A0 = 2.72, A1 = 2.4, A2 = 1.46, GAL = 3.62;
@@ -36,6 +36,8 @@ function entrance(b: Batch): void {
     // both leaves of the door stand open, the grinding floor glows
     door(b, { w: 1.45, h: 2.0, arch: true, style: 'double', color: '#7d2e22', frame: '#b9b0a0', open: 1.75, surround: false, step: false });
     const vs = 11; for (let k = 0; k < vs; k++) { const a0 = (k / vs) * PI + 0.02, a1 = ((k + 1) / vs) * PI - 0.02, r0 = 0.725, r1 = r0 + (k === 5 ? 0.42 : 0.3), y = 2.0 - r0, P = (a: number, r: number, z: number): V3 => [Math.cos(a) * r, y + Math.sin(a) * r, z]; b.add(hexa([P(a1, r0, 0.09), P(a0, r0, 0.09), P(a0, r1, 0.09), P(a1, r1, 0.09), P(a1, r0, -0.2), P(a0, r0, -0.2), P(a0, r1, -0.2), P(a1, r1, -0.2)], { bevel: 0.025 }), 'stone', { color: k === 5 ? '#cbbfa8' : '#b3a996', jitter: 0.1 }); }
+    // the grinding floor behind it is lit
+    { const P: V2[] = [[-0.69, 0], [0.69, 0], [0.69, 1.28], ...Array.from({ length: 9 }, (_, i): V2 => [Math.cos((i / 8) * PI) * 0.69, 1.28 + Math.sin((i / 8) * PI) * 0.69]), [-0.69, 1.28]]; b.add(extrude(P, 0.04, { bevel: 0, skipBack: true }), ['glow', { emissive: 2.6, night: 0.8 }], { at: [0, 0, -0.26], color: '#ffb25a' }); b.add(lathe([[0, 0], [0.62, 0], [0.62, 0.24], [0, 0.24]], 20, { bevel: 0.03, arc: PI, start: -PI / 2 }), 'granite', { at: [0.02, 0.36, -0.28], color: '#8f8494' }); b.add(beam([-0.3, 0, -0.18], [-0.3, 1.9, -0.18], 0.1, 0.1), 'wood.dark'); }
     // worn half-round step: an old millstone
     b.add(lathe([[0, -0.3], [1.02, -0.3], [1.02, 0.02], [0.94, 0.07], [0.2, 0.05], [0.16, -0.06], [0, -0.06]], 30, { bevel: 0.025, shape: (a) => 1 + 0.01 * Math.sin(a * 7) }), 'granite', { at: [0, 0.03, 0.62], color: '#a49c92' });
     for (let k = 0; k < 10; k++) { const a = (k / 10) * 2 * PI; b.add(box(0.62, 0.012, 0.03, { bevel: 0 }), 'stone.dark', { at: [Math.sin(a) * 0.58, 0.093, 0.62 + Math.cos(a) * 0.58], rot: a + 1.15, color: '#6f6a64' }); }
@@ -67,7 +69,7 @@ function smock(b: Batch): void {
   b.add(prism(Array.from({ length: 8 }, (_, k): V2 => { const c = corner(k, A1 - 0.06, 0); return [c[0], c[2]]; }), H, { bevel: 0, top: A2 / A1 * 0.985 }), 'wood.rough', { at: [0, DECK, 0], color: '#5a4431' });
   for (let k = 0; k < 8; k++) {
     const a = k * PI / 4, s: Slope = { L: H, half: (v) => T8 * apo(DECK + v), P: (u, v) => at8(a, apo(DECK + v), DECK + v, u) };
-    lay(b, s, { cover: 'shingle', tileW: 0.29, tileL: 0.31, color: '#a58467', accent: '#8f8b86', accentAmount: 0.75, wear: 0.4 });
+    lay(b, s, { cover: 'shingle', tileW: 0.29, tileL: 0.31, color: '#c0925f', accent: '#a87a58', accentAmount: 0.6, wear: 0.25 });
     const pts: V3[] = [0, 0.08, 0.2, 0.6, 1].map((t) => corner(k, apo(DECK + H * t) + 0.055, DECK + H * t)); for (let i = 1; i < pts.length; i++) b.add(beam(pts[i - 1], pts[i], 0.17, 0.12, { up: [Math.cos(a + PI / 8), 0, -Math.sin(a + PI / 8)], rng: R, wobble: 0.006 }), 'wood.paint', { color: WHITE });
   }
   // windows and the gallery door: dormer frames standing proud of the shingles
@@ -85,10 +87,11 @@ function cap(b: Batch): void {
   const Pp = (sx: number, z: number, t: number): V3 => { const [c, s] = sec(t); return [sx * half(z) * c, y0 + top(z) * s, z]; };
   for (const sx of [1, -1]) {
     b.add(sheet(12, 10, (i, j) => Pp(sx, Z0 + (Z1 - Z0) * (sx > 0 ? 1 - i : i), j), { thick: 0.08, map: 'tri' }), 'wood.rough', { color: '#4a382a' });
-    const s: Slope = { L, half: () => (Z1 - Z0) / 2 + 0.06, P: (u, v) => Pp(sx, (Z0 + Z1) / 2 - sx * u, Math.min(1, Math.max(0, v / L))) }; lay(b, s, { cover: 'shingle', tileW: 0.27, tileL: 0.29, color: '#6c4936', accent: '#8c8078', accentAmount: 0.55, wear: 0.35, ridgeGap: 0.1 });
+    const s: Slope = { L, half: () => (Z1 - Z0) / 2 + 0.06, P: (u, v) => Pp(sx, (Z0 + Z1) / 2 - sx * u, Math.min(1, Math.max(0, v / L))) }; lay(b, s, { cover: 'shingle', tileW: 0.27, tileL: 0.29, color: '#3f7f9c', accent: '#35628c', accentAmount: 0.4, wear: 0.12, ridgeGap: 0.1 });
     b.add(tube([Z0 - 0.06, -1, 0, 1, Z1 + 0.06].map((z) => Pp(sx, z, 0).map((q, i) => q + [sx * 0.05, -0.04, 0][i]) as V3), 0.075, { around: 8, map: 'tri' }), 'wood.paint', { color: WHITE });
   }
   b.add(tube([Z0 - 0.1, -1.2, 0, 1, Z1 + 0.12].map((z): V3 => [0, y0 + top(z) + 0.09, z]), 0.1, { around: 8, map: 'tri' }), 'wood.old', { color: '#8a7561' });
+  for (const [z, d] of [[Z0 - 0.12, -1], [Z1 + 0.16, 1]]) b.at([0, y0 + top(z) + 0.05, z], [d * 0.35, 0, 0], () => { b.add(lathe([[0, -0.12], [0.14, -0.06], [0.1, 0.08], [0.19, 0.26], [0.07, 0.48], [0.035, 0.8], [0, 1.15]], 12, { bevel: 0.008 }), 'gold'); });
   // front and rear boards
   const shape = (z: number, k = 1): V2[] => { const o: V2[] = []; for (let i = 0; i <= 10; i++) { const [c, s] = sec(i / 10); o.push([half(z) * c * k, top(z) * s * k]); } for (let i = 9; i >= 0; i--) { const [c, s] = sec(i / 10); o.push([-half(z) * c * k, top(z) * s * k]); } return o; };
   b.add(extrude(shape(Z1, 0.985), 0.1, { bevel: 0.02, grain: 'y' }), 'wood.paint', { at: [0, y0, Z1 - 0.02], color: RED }); b.add(extrude(shape(Z0, 0.985), 0.1, { bevel: 0.02, grain: 'y' }), 'wood.paint', { at: [0, y0, Z0 + 0.02], color: RED });
@@ -104,8 +107,8 @@ function cap(b: Batch): void {
   b.at([0, 0.85, -5.95], 0, () => { b.add(ring(0.62, 0.05, 26, 7).rot(0, 0, PI / 2), 'wood.dark', { at: [0.34, 0, 0] }); for (let k = 0; k < 4; k++) b.add(beam([0.34, -0.72 * Math.cos(k * PI / 4), -0.72 * Math.sin(k * PI / 4)], [0.34, 0.72 * Math.cos(k * PI / 4), 0.72 * Math.sin(k * PI / 4)], 0.06, 0.07), 'wood.old'); b.add(log(0.9, 0.12, 0.12, { rng: R }), 'log.old'); for (const x of [-0.42, 0.18]) b.add(box(0.1, 1.5, 0.16, { grain: 'y', rng: R }), 'wood.rough', { at: [x, -0.35, 0], color: TIMBER }); });
 }
 
-/** One sail, stock along +Y, wind from +Z. `cloth` 0..1 = how much canvas is set. */
-function sail(b: Batch, cloth: number, patch: boolean): void {
+/** One sail, stock along +Y, wind from +Z. `cloth` 0..1 = how much canvas is set. Hemmed with blue and stitched with gold: the wind should know whose it is */
+function sail(b: Batch, cloth: number): void {
   const R = b.rng, Y0 = 1.15, Y1 = SAIL_R, wd = 1.3, n = 15; const tw = (y: number): number => 0.42 - 0.34 * smooth(Y0, Y1, y); const P = (x: number, y: number, z = 0): V3 => { const a = tw(y); return [x * Math.cos(a) + z * Math.sin(a), y, -x * Math.sin(a) + z * Math.cos(a)]; };
   // sail bars, uplongs
   for (let i = 0; i <= n; i++) { const y = Y0 + ((Y1 - Y0) * i) / n; b.add(beam(P(-0.36, y, 0.0), P(wd, y, 0.0), 0.06, 0.05, { rng: R, wobble: 0.006 }), 'wood.light', { color: mixc('#b8936a', '#9f8465', R.next()) }); }
@@ -119,11 +122,16 @@ function sail(b: Batch, cloth: number, patch: boolean): void {
   b.add(tube([0, 0.25, 0.5, 0.75, 1].map((t) => P(wd + 0.04, bot + (top - bot) * t, 0.08)), 0.022, { around: 5, rope: true, caps: false }), 'rope');
   for (let i = 0; i < 6; i++) { const y = bot + ((top - bot) * (i + 0.5)) / 6; b.add(rope(P(wd + 0.03, y, 0.09), P(wd + 0.02, y, -0.08), 0.014), 'rope'); b.add(ring(0.045, 0.012, 8, 4).rot(PI / 2, 0, 0), 'rope', { at: P(0.12, y, 0.11) }); }
   if (cloth < 0.95) { b.add(tube([0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => P(0.14 + (wd - 0.16) * t, bot - 0.06 - 0.05 * Math.sin(t * PI), 0.11)), (t) => 0.1 + 0.02 * Math.sin(t * 19), { around: 8, map: 'tri', seg: 16 }), 'canvas', { color: '#dcc79c' }); for (const t of [0.15, 0.5, 0.85]) b.add(ring(0.125, 0.014, 10, 4).rot(0, 0, PI / 2), 'rope', { at: P(0.14 + (wd - 0.16) * t, bot - 0.09, 0.11) }); }
-  if (patch) { const y = bot + 1.7; b.add(sheet(3, 4, (u, v) => { const x = 0.42 + 0.44 * u, yy = y + 0.52 * v; return P(x, yy, belly(x, yy) + 0.014); }, { thick: 0.008 }), 'linen', { color: '#c4604a' }); for (let k = 0; k < 14; k++) { const e = k / 14, s = Math.floor(e * 4), f = (e * 4) % 1, [px, py] = s === 0 ? [f, 0] : s === 1 ? [1, f] : s === 2 ? [1 - f, 1] : [0, 1 - f], x = 0.42 + 0.44 * px, yy = y + 0.52 * py; b.add(box(s % 2 ? 0.07 : 0.018, s % 2 ? 0.018 : 0.07, 0.012, { bevel: 0 }), 'linen', { at: P(x, yy, belly(x, yy) + 0.03), color: '#fff3dc' }); } }
+  // embroidery: bands that lie on the canvas and move with it. u, v as on the canvas
+  const on = (x: number, y: number, lift: number): V3 => P(x, y, belly(x, y) + lift), free = (x: number, y: number): [number, number, number, number] => { const u = clamp01((x - 0.1) / (wd - 0.1)); return [0, 0, 0.028 * u, u * (1 - clamp01((y - bot) / (top - bot))) * 0.8]; };
+  const patchwork = (nu: number, nv: number, f: (u: number, v: number) => V2, lift: number, color: string): void => { b.add(sheet(nu, nv, (u, v) => { const [x, y] = f(u, v); return on(x, y, lift); }, { thick: 0.006, sway: (u, v) => free(...f(u, v)) }), 'silk', { color, jitter: 0.02 }); }; const x1 = wd - 0.12, h = top - bot, rhomb = (x: number, y: number, rx: number, ry: number, lift: number, color: string): void => patchwork(2, 2, (u, v) => [x + (u - v) * rx, y + (u + v - 1) * ry], lift, color);
+  patchwork(2, 40, (u, v) => [x1 - 0.26 + 0.26 * u, bot + 0.03 + (h - 0.06) * v], 0.012, INDIGO); patchwork(8, 3, (u, v) => [0.14 + (x1 - 0.38) * u, top - 0.34 + 0.3 * v], 0.012, INDIGO); for (const [x, w] of [[x1 - 0.28, 0.035], [x1 - 0.005, 0.03]]) patchwork(1, 40, (u, v) => [x + w * u, bot + 0.03 + (h - 0.06) * v], 0.018, GILT); patchwork(8, 1, (u, v) => [0.14 + (x1 - 0.4) * u, top - 0.37 + 0.035 * v], 0.018, GILT);
+  const m2 = Math.round(h / 0.36); for (let i = 0; i < m2; i++) rhomb(x1 - 0.13, bot + (h * (i + 0.5)) / m2, 0.062, i % 2 ? 0.07 : 0.12, 0.022, i % 2 ? '#fff0cc' : GILT); for (let i = 0; i < 3; i++) rhomb(0.3 + i * 0.25, top - 0.19, 0.085, 0.085, 0.022, i % 2 ? '#fff0cc' : GILT);
+  { const x = 0.5, y = bot + h * 0.56, r = Math.min(0.62, h * 0.18); rhomb(x, y, 0.13, r * 0.5 + 0.18, 0.014, INDIGO); rhomb(x, y, 0.33, 0.13, 0.016, INDIGO); rhomb(x, y, 0.075, r * 0.5 + 0.1, 0.022, GILT); rhomb(x, y, 0.25, 0.075, 0.024, GILT); rhomb(x, y, 0.05, 0.055, 0.03, '#fff8e4'); }
 }
 function sails(b: Batch): void {
   const R = b.rng;
-  for (const [a, z] of [[0, 0.0], [PI / 2, 0.27]] as const) b.at([0, 0, z], [0, 0, a], () => { b.add(beam([0, -SAIL_R - 0.1, 0], [0, SAIL_R + 0.1, 0], 0.27, 0.25, { up: [0, 0, 1], rng: R, bevel: 0.05 }), 'wood.tar', { color: '#3a2b20' }); for (const s of [1, -1]) { b.at([0, 0, 0.05], [0, 0, s > 0 ? 0 : PI], () => { b.add(beam([0, 0.55, 0.13], [0, 2.4, 0.13], 0.2, 0.09, { up: [0, 0, 1], rng: R }), 'wood.dark'); for (const y of [0.8, 1.5, 2.2]) b.add(box(0.33, 0.07, 0.42, { bevel: 0.012 }), 'iron', { at: [0, y, 0] }); sail(b, a === 0 && s > 0 ? 0.62 : 1, a !== 0 && s > 0); }); } });
+  for (const [a, z] of [[0, 0.0], [PI / 2, 0.27]] as const) b.at([0, 0, z], [0, 0, a], () => { b.add(beam([0, -SAIL_R - 0.1, 0], [0, SAIL_R + 0.1, 0], 0.27, 0.25, { up: [0, 0, 1], rng: R, bevel: 0.05 }), 'wood.tar', { color: '#3a2b20' }); for (const s of [1, -1]) { b.at([0, 0, 0.05], [0, 0, s > 0 ? 0 : PI], () => { b.add(beam([0, 0.55, 0.13], [0, 2.4, 0.13], 0.2, 0.09, { up: [0, 0, 1], rng: R }), 'wood.dark'); for (const y of [0.8, 1.5, 2.2]) b.add(box(0.33, 0.07, 0.42, { bevel: 0.012 }), 'iron', { at: [0, y, 0] }); sail(b, a === 0 && s > 0 ? 0.7 : 1); }); } });
   // canister, shaft and the brass nose
   b.add(box(0.62, 0.62, 0.72, { bevel: 0.09 }), 'iron', { at: [0, 0, 0.13] }); b.add(lathe([[0, -1.5], [0.3, -1.5], [0.3, -0.5], [0.36, -0.42], [0.36, -0.2], [0, -0.2]], 14).rot(PI / 2, 0, 0), 'wood.dark'); for (const z of [-0.5, -0.75, -1.0]) b.add(ring(0.31, 0.03, 18, 6).rot(PI / 2, 0, 0), 'iron', { at: [0, 0, z] });
   b.add(lathe([[0, 0], [0.24, 0], [0.26, 0.06], [0.16, 0.12], [0.2, 0.2], [0.17, 0.32], [0.06, 0.42], [0.05, 0.5], [0, 0.52]], 18, { bevel: 0.01 }).rot(PI / 2, 0, 0), 'brass', { at: [0, 0, 0.48] });

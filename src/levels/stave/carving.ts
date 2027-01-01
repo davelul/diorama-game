@@ -1,8 +1,16 @@
 /** Woodcarver's bench: dragon heads, pierced ridge crests, interlaced portal planks, turned columns. Everything is real relief, cut slightly too deep, as on any good model. */
-import { Batch, ball, box, cyl, extrude, lathe, rrect, sweep, tube, type V2, type V3 } from '@/kit';
+import { Batch, ball, box, cyl, extrude, lathe, ring, rrect, sweep, tube, type V2, type V3 } from '@/kit';
 
 export const TAR = '#2c211b', TAR_DARK = '#1f1713', TAR_WARM = '#4b3424', HONEY = '#9c6836', GILT = '#e0ac4c';
 const TAU = Math.PI * 2;
+/** the dragons look at you with crystal */
+const EYE: [string, object] = ['glow', { emissive: 2.6, night: 0.6, flicker: 0.04 }];
+
+/** a wheel of the sun, flat on +Z: eight spokes and a rim. `rays`: pointed flames all round, for the ones that stand against the sky */
+export function sunwheel(b: Batch, p: V3, r: number, w: number, d: number, surface: string, color?: string, rays = 0): void {
+  b.at(p, 0, () => { const o = color ? { color } : {}, M = Math.PI; b.add(ring(r, w * 0.55, 26, 6).rot(M / 2, 0, 0), surface, { scale: [1, 1, d / w], ...o }); for (let i = 0; i < 4; i++) b.add(box(r * 2, w * 0.72, d * 0.8, { bevel: w * 0.14 }), surface, { rot: [0, 0, (i * M) / 4], ...o }); b.add(lathe([[0, 0], [r * 0.34, 0], [r * 0.3, d * 0.6], [0, d]], 16, { bevel: 0 }).rot(M / 2, 0, 0), surface, o); if (rays) b.add(lathe([[0, 0], [r * 0.34, 0], [r * 0.3, d * 0.6], [0, d]], 16, { bevel: 0 }).rot(-M / 2, 0, 0), surface, o);
+    for (let i = 0; i < rays; i++) { const a = (i / rays) * TAU, L = r * (i % 2 ? 0.34 : 0.62), h = (M * r) / rays * 0.98; b.at([Math.sin(a) * r, Math.cos(a) * r, 0], [0, 0, -a], () => b.add(extrude([[-h, 0], [h, 0], [h * 0.35, L * 0.55], [0, L], [-h * 0.35, L * 0.55]], d * 0.8, { bevel: d * 0.15 }), surface, o)); } });
+}
 
 /**
  * Dragon for a gable: looks along +X, grows out of its origin (the peak of the bargeboards). About 2 u long at scale 1.
@@ -25,7 +33,7 @@ export function dragon(b: Batch, o: { at: V3; rot?: V3 | number; s?: number; col
       b.add(extrude(sc([[-0.14, -0.08], [0.08, -0.1], [0.28, -0.2], [0.46, -0.24], [0.58, -0.2], [0.6, -0.27], [0.44, -0.34], [0.24, -0.32], [0.02, -0.24], [-0.14, -0.2]]), 0.16 * k, { bevel: 0.035 * k, smooth: 50 }), S, { color: col, wear: 0.06 });
       b.add(tube([p(0.06, -0.09), p(0.3, -0.12), p(0.52, -0.06), p(0.72, -0.08), p(0.84, 0.02), p(0.8, 0.14), p(0.72, 0.12)], (t) => (0.034 - 0.018 * t) * k, { around: 6, seg: 9 }), 'wood.paint', { color: '#a02c1e', wear: 0.15 });
       for (const z of [1, -1]) {
-        b.add(ball(0.05 * k, 9), 'gold', { at: p(0.2, 0.17, z * 0.105) }); b.add(tube([p(0.06, 0.22, z * 0.1), p(0.18, 0.27, z * 0.12), p(0.32, 0.22, z * 0.1)], 0.024 * k, { around: 5, seg: 5 }), S, { color: TAR_WARM });
+        b.add(ball(0.062 * k, 9), EYE, { at: p(0.2, 0.17, z * 0.1), color: '#62f0a4' }); b.add(tube([p(0.06, 0.22, z * 0.1), p(0.18, 0.27, z * 0.12), p(0.32, 0.22, z * 0.1)], 0.024 * k, { around: 5, seg: 5 }), S, { color: TAR_WARM });
         b.add(tube([p(0.0, 0.22, z * 0.07), p(-0.16, 0.42, z * 0.13), p(-0.34, 0.5, z * 0.15), p(-0.5, 0.44, z * 0.13)], (t) => 0.05 * k * (1 - t * 0.85), { around: 6, seg: 7 }), S, { color: TAR_WARM, wear: 0.08 });
         for (let i = 0; i < 3; i++) b.add(cyl(0.02 * k, 0.003 * k, 0.07 * k, 5, { bevel: 0 }), 'bone', { at: p(0.36 + i * 0.12, 0.055 + i * 0.015, z * 0.06), rot: [Math.PI, 0, 0] });
       }

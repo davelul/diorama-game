@@ -167,4 +167,6 @@ export const colliders: Collider[] = [
   { c: [KOGETSU.x, KOGETSU.z], r: KOGETSU.r },
   ...COURT_ROCKS.filter((r) => r[3] > 0.45).map((r): Collider => ({ c: [r[0], r[1]], r: r[2] })),
   ...CHERRIES.map((c): Collider => ({ c: [c.x, c.z], r: 0.42 * c.s })), ...[...NIWAKI, ...MOMIJI, ...PINES].map(([x, z, s]): Collider => ({ c: [x, z], r: 0.3 * s })),
+  // five gates up the hill, the spirit cherry, the bronze hare, the pine with bells, the dragon of stone
+  { c: [2, -21.8], r: 2.2 }, { c: [9, -24.2], r: 1.2 }, { c: [18, 17.6], r: 1.0 }, { c: [-0.5, -13.6], r: 0.9 }, { c: [-2, 24.8], r: 1.5 },
 ];

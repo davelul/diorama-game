@@ -7,8 +7,20 @@ export const fract = (x: number): number => x - Math.floor(x);
 export const ease = (x: number): number => { x = clamp01(x); return x * x * (3 - 2 * x); };
 export const outBack = (x: number): number => { x = clamp01(x) - 1; return 1 + 2.70158 * x * x * x + 1.70158 * x * x; };
 export const pulse = (x: number): number => (x <= 0 || x >= 1 ? 0 : Math.sin(Math.PI * x));
+/** A curve that goes round: [phase 0..1, value] keys, smooth through all of them and over the seam. What an animator would draw for a hop, a step, a wing beat. */
+export function cycle(keys: [number, number][]): (c: number) => number {
+  const n = keys.length; return (c) => {
+    c -= Math.floor(c); let i = n - 1; for (let k = 0; k < n; k++) if (keys[k][0] <= c) i = k; else break; if (c < keys[0][0]) i = n - 1;
+    const at = (k: number): [number, number] => { const w = Math.floor(k / n), q = keys[k - w * n]; return [q[0] + w, q[1]]; }; if (c < keys[0][0]) c += 1;
+    const a = at(i - 1), b = at(i), d = at(i + 1), e = at(i + 2), h = d[0] - b[0], f = (c - b[0]) / h, m0 = ((d[1] - a[1]) / (d[0] - a[0])) * h, m1 = ((e[1] - b[1]) / (e[0] - b[0])) * h, f2 = f * f, f3 = f2 * f;
+    return (2 * f3 - 3 * f2 + 1) * b[1] + (f3 - 2 * f2 + f) * m0 + (3 * f2 - 2 * f3) * d[1] + (f3 - f2) * m1;
+  };
+}
 /** bite rhythm: draw back (0…-1), snap (…1), rest */
 export const chomp = (v: PestView): number => { const p = fract(v.clock * 1.9 + v.seed); return p < 0.52 ? -ease(p / 0.52) : pulse((p - 0.52) / 0.40); };
+/** the same rhythm for a weapon: raised slowly (…-1), held, down in a twentieth of a second (1), and back. No jump anywhere */
+const BLOW = cycle([[0.02, 0], [0.16, -0.55], [0.34, -1], [0.45, -1.04], [0.545, 1], [0.66, 0.94], [0.86, 0.12]]);
+export const blow = (v: PestView): number => BLOW(v.clock * 1.9 + v.seed);
 /** the stagger after a hit: a quick squash that springs back once */
 export const flinch = (v: PestView): number => (v.hurt > 0 ? Math.cos((1 - v.hurt) * 7.5) * v.hurt * v.hurt : 0);
 

@@ -1,94 +1,85 @@
-/** Charms you can see: small finds tied to a hero, simplified to one clear shape each. All are modelled into the figure and hidden until drafted, so they cost no draw calls. */
+/**
+ * Blessings you can see: every one a Warden has taken is a small star in a slow ring at hip height, in the colour of its kind, newest first, ten at most.
+ * Gold ones are half as large again. A star flares when its blessing does something. The familiar is the one that leaves the ring.
+ * The ring is measured from the figure itself, so it fits whoever wears it: no table of heroes to keep.
+ */
 import * as THREE from 'three';
 import { clamp01, damp, lerp, TAU } from '@/core/math';
+import { LAYER, U } from '@/render/shared';
+import { CHARMS } from '@/content/charms';
 import type { HeroId } from '@/sim/types';
-import { FigureBuilder, LOD, M, ball, lathe, plate, rod, tube } from './builder';
-import { ease } from './pose';
+import { FX } from '../fx/common';
+import type { FigureBuilder } from './builder';
 import type { BoneDef } from './rig';
 import type { Dims, HeroFigure } from './figure';
-import { BRASS } from './parts';
 
-type P3 = [number, number, number];
-interface Mount { bone: string; at: P3 /* figure space at rest */; rot?: P3; s?: number }
-type Slot = 'beltL' | 'beltR' | 'beltB' | 'chest' | 'quills' | 'shield' | 'needle' | 'tip';
-/** where things hang on each figure */
-const MOUNT: Record<HeroId, Record<Slot, Mount>> = {
-  linnea: { beltL: { bone: 'hips', at: [0.150, 0.530, -0.045], rot: [0, 1.75, 0] }, beltR: { bone: 'hips', at: [-0.140, 0.535, 0.040], rot: [0, -1.25, 0] }, beltB: { bone: 'hips', at: [0.050, 0.530, 0.135], rot: [0, 0.3, 0] }, chest: { bone: 'chest', at: [0, 0.770, 0.155] }, quills: { bone: 'hips', at: [-0.150, 0.62, -0.125], rot: [-0.5, 0, 0.42] }, shield: { bone: 'armLL', at: [0, 0, 0] }, needle: { bone: 'chest', at: [0, 0.70, -0.260], rot: [0, 0, -0.72] }, tip: { bone: 'arrow', at: [0, 1, 0.500] } },
-  tinn: { beltL: { bone: 'hips', at: [0.145, 0.570, 0.050], rot: [0, 1.25, 0] }, beltR: { bone: 'hips', at: [-0.145, 0.570, 0.050], rot: [0, -1.25, 0] }, beltB: { bone: 'hips', at: [0.060, 0.565, 0.130], rot: [0, 0.4, 0] }, chest: { bone: 'chest', at: [0, 0.800, 0.140] }, quills: { bone: 'hips', at: [-0.160, 0.60, -0.10], rot: [-0.35, 0, 0.25] }, shield: { bone: 'armLL', at: [0, 0, 0] }, needle: { bone: 'chest', at: [0, 0.72, -0.200], rot: [0, 0, -0.72] }, tip: { bone: 'arrow', at: [0, 1, 0.300] } },
-  flint: { beltL: { bone: 'hips', at: [0.125, 0.480, 0.055], rot: [0, 1.4, 0] }, beltR: { bone: 'hips', at: [-0.125, 0.480, 0.055], rot: [0, -1.4, 0] }, beltB: { bone: 'hips', at: [0.050, 0.480, 0.115], rot: [0, 0.4, 0] }, chest: { bone: 'chest', at: [0.0, 0.690, 0.120] }, quills: { bone: 'hips', at: [-0.150, 0.54, -0.11], rot: [-0.35, 0, 0.25] }, shield: { bone: 'armLL', at: [0, 0, 0] }, needle: { bone: 'chest', at: [0, 0.62, -0.215], rot: [0, 0, -0.72] }, tip: { bone: 'arrow', at: [0, 1, 0.440] } },
-  naal: { beltL: { bone: 'chest', at: [0.105, 0.625, 0.050], rot: [0, 1.1, 0] }, beltR: { bone: 'chest', at: [-0.105, 0.625, 0.050], rot: [0, -1.1, 0] }, beltB: { bone: 'chest', at: [0, 0.625, 0.100], rot: [0, 0, 0] }, chest: { bone: 'chest', at: [0, 0.832, 0.112] }, quills: { bone: 'chest', at: [-0.125, 0.66, -0.09], rot: [-0.35, 0, 0.25] }, shield: { bone: 'armLL', at: [0, 0, 0] }, needle: { bone: 'chest', at: [0, 0.73, -0.150], rot: [0, 0, -0.72] }, tip: { bone: 'arrow', at: [0, 1, 0.480] } },
-  saga: { beltL: { bone: 'hips', at: [0.150, 0.628, 0.030], rot: [0, 1.35, 0] }, beltR: { bone: 'hips', at: [-0.150, 0.628, 0.030], rot: [0, -1.35, 0] }, beltB: { bone: 'hips', at: [0.070, 0.622, 0.125], rot: [0, 0.5, 0] }, chest: { bone: 'chest', at: [0, 0.835, 0.140] }, quills: { bone: 'hips', at: [-0.150, 0.66, -0.135], rot: [-0.45, 0, 0.42] }, shield: { bone: 'armLL', at: [0, 0, 0] }, needle: { bone: 'chest', at: [0, 0.76, -0.190], rot: [0, 0, -0.72] }, tip: { bone: 'bow', at: [0, 1, 1.075] } },
-  rune: { beltL: { bone: 'chest', at: [0.040, 0.512, 0.128], rot: [0, 0.3, 0] }, beltR: { bone: 'chest', at: [-0.105, 0.512, 0.090], rot: [0, -0.8, 0] }, beltB: { bone: 'chest', at: [-0.030, 0.512, 0.130], rot: [0, -0.2, 0] }, chest: { bone: 'chest', at: [0, 0.775, 0.128] }, quills: { bone: 'head', at: [-0.205, 1.345, -0.030], rot: [-0.25, -1.2, 0.50] }, shield: { bone: 'armLL', at: [0, 0, 0] }, needle: { bone: 'chest', at: [0, 0.64, -0.262], rot: [0, 0, -0.72] }, tip: { bone: 'bow', at: [0, 1, 0.560] } },
-};
-/** bone → [slot, charm ids that show it] */
-const ITEMS: Record<string, [Slot, string[]]> = {
-  c_watch: ['beltR', ['pocketwatch', 'grandfatherclock', 'restless', 'baton']], c_lamp: ['beltL', ['lampkeeper', 'readinglight', 'oilcan', 'beacon']], c_sachet: ['beltL', ['lavendersachet', 'perfume']], c_key: ['beltR', ['masterkey']], c_pouch: ['beltB', ['deeppockets', 'hotpennies', 'gilder', 'thrift', 'openpurse', 'advance', 'collector']],
-  c_bead: ['chest', ['snowbead', 'coldthread', 'frostriders']], c_moon: ['chest', ['nightcap']], c_quills: ['quills', ['splitquill', 'sparehands']], c_button: ['shield', ['ricochet', 'bigbuttons']], c_needle: ['needle', ['pinningneedle', 'sewingkit']], c_brass: ['tip', ['brasstip', 'whetstone', 'firstimpression']], c_ember: ['tip', ['sulphurtip']],
-};
-const PAIRS = ['c_sockL', 'c_sockR', 'c_springL', 'c_springR'], CRANE = ['c_crane', 'c_craneL', 'c_craneR'];
-export const charmBones = (hero: HeroId, d: Dims): BoneDef[] => [
-  ...Object.entries(ITEMS).map(([n, [s]]) => { const m = MOUNT[hero][s]; return { name: n, parent: m.bone, at: (m.bone === 'arrow' ? [0, 1, m.at[2]] : m.bone === 'armLL' ? [d.shoulderW + 0.056, d.shoulderY - d.armU - d.armL * 0.42, 0] : m.at) as P3 }; }),
-  { name: 'c_sockL', parent: 'legLL', at: [d.hipW, d.ankleY + 0.095, 0] }, { name: 'c_sockR', parent: 'legLR', at: [-d.hipW, d.ankleY + 0.095, 0] }, { name: 'c_springL', parent: 'footL', at: [d.hipW, d.ankleY, 0] }, { name: 'c_springR', parent: 'footR', at: [-d.hipW, d.ankleY, 0] },
-  { name: 'c_crane', parent: 'fig', at: [0, 0, 0] }, { name: 'c_craneL', parent: 'c_crane', at: [0.012, 0.012, 0] }, { name: 'c_craneR', parent: 'c_crane', at: [-0.012, 0.012, 0] },
-];
-/** all items hang down (−Y) from their origin and face +Z */
-export function buildCharms(b: FigureBuilder, d: Dims): void {
-  const fine = LOD.k; LOD.k *= 1.35; // seen from afar only
-  const no = { ao: '' } as const, disc = (r: number, t: number, n = 10): THREE.BufferGeometry => rod(r, r, -t / 2, t / 2, n, 0.003).rotateX(Math.PI / 2);
-  // pocket watch
-  b.add(disc(0.046, 0.024), { bone: 'c_watch', at: [0, -0.066, 0.016], mat: M.brass, color: BRASS, ...no }); b.add(disc(0.034, 0.006), { bone: 'c_watch', at: [0, -0.066, 0.030], mat: M.flat, color: '#fff9ea', ...no, ink: 0.4 }); b.add(plate([[-0.004, 0], [-0.004, 0.026], [0.004, 0.026], [0.004, 0.004], [0.020, 0.004], [0.020, -0.004], [-0.004, -0.004]], 0.004, 0), { bone: 'c_watch', at: [0, -0.066, 0.035], mat: M.flat, color: '#2b2028', ...no, ink: 0 }); b.add(rod(0.008, 0.012, -0.024, 0.004, 5, 0), { bone: 'c_watch', at: [0, 0, 0.016], mat: M.brass, color: BRASS, ...no });
-  // lantern
-  b.add(lathe([[0, 0.0], [0.010, -0.006, 0], [0.038, -0.036, 0], [0.030, -0.044]], 6), { bone: 'c_lamp', at: [0, 0, 0.026], mat: M.brass, color: BRASS, ...no }); b.add(lathe([[0.025, -0.042], [0.030, -0.066, 0], [0.025, -0.092]], 6), { bone: 'c_lamp', at: [0, 0, 0.026], mat: M.glow, color: '#ffc04a', ...no }); b.add(lathe([[0.024, -0.088], [0.037, -0.092, 0], [0.037, -0.106, 0], [0, -0.106]], 6), { bone: 'c_lamp', at: [0, 0, 0.026], mat: M.brass, color: BRASS, ...no });
-  // lavender sachet
-  b.add(ball(0.050, 8, 1.05, 0.66), { bone: 'c_sachet', at: [0, -0.078, 0.022], mat: M.cloth, color: '#b28ae0', ...no }); b.add(lathe([[0.012, -0.032], [0.032, -0.004, 0], [0, -0.010]], 7), { bone: 'c_sachet', at: [0, 0, 0.022], mat: M.cloth, color: '#e9d9ff', ...no }); for (const x of [-0.3, 0, 0.3]) b.add(ball(0.012, 5, 2.6), { bone: 'c_sachet', at: [x * 0.06, 0.028, 0.022], rot: [0, 0, -x], mat: M.flat, color: '#7e4fd0', ...no });
-  // key
-  b.add(new THREE.TorusGeometry(0.022, 0.0075, 4, 9), { bone: 'c_key', at: [0, -0.026, 0.012], mat: M.brass, color: BRASS, ...no }); b.add(plate([[-0.007, 0], [-0.007, -0.085], [0.026, -0.085], [0.026, -0.070], [0.007, -0.070], [0.007, -0.058], [0.022, -0.058], [0.022, -0.046], [0.007, -0.046], [0.007, 0]], 0.012, 0.003), { bone: 'c_key', at: [0, -0.046, 0.012], mat: M.brass, color: BRASS, ...no });
-  // coin pouch
-  b.add(ball(0.054, 8, 1.0, 0.72), { bone: 'c_pouch', at: [0, -0.068, 0.030], mat: M.leather, color: '#a9633a', ...no }); b.add(lathe([[0.014, -0.028], [0.034, -0.002, 0], [0, -0.008]], 7), { bone: 'c_pouch', at: [0, 0, 0.028], mat: M.leather, color: '#c97c48', ...no }); b.add(disc(0.022, 0.008, 8), { bone: 'c_pouch', at: [0.004, -0.066, 0.070], mat: M.brass, color: '#ffc94d', ...no });
-  // bead, moon
-  b.add(ball(0.030, 8), { bone: 'c_bead', at: [0, -0.016, 0.014], mat: M.glass, color: '#7fd4ff', ...no }); { const p: [number, number][] = []; for (let i = 0; i <= 6; i++) { const a = 0.75 + (i / 6) * (TAU - 1.5); p.push([Math.cos(a) * 0.040, Math.sin(a) * 0.040]); } for (let i = 0; i <= 5; i++) { const a = TAU - 1.12 - (i / 5) * (TAU - 2.24); p.push([0.018 + Math.cos(a) * 0.030, Math.sin(a) * 0.030]); } b.add(plate(p, 0.014, 0.003), { bone: 'c_moon', at: [0, 0, 0.010], rot: [0, 0, 0.35], mat: M.brass, color: '#ffe48a', ...no }); }
-  // a second bundle of quills
-  for (let i = 0; i < 3; i++) { const x = (i - 1) * 0.026; b.add(plate([[-0.004, -0.09], [-0.004, 0.02], [-0.022, 0.04], [-0.018, 0.12], [0, 0.145], [0.018, 0.12], [0.022, 0.04], [0.004, 0.02], [0.004, -0.09]], 0.008, 0), { bone: 'c_quills', at: [x, 0, (i % 2) * 0.018], rot: [0, 0.4 * i, -x * 4], mat: M.flat, color: i === 1 ? '#7cc6e8' : '#fff6e2', ...no }); }
-  // button on the bow arm
-  b.add(rod(0.092, 0.092, -0.010, 0.010, 14, 0.005).rotateZ(-Math.PI / 2), { bone: 'c_button', mat: M.enamel, color: '#fff0c8', ...no }); b.add(rod(0.066, 0.066, -0.012, 0.0135, 12, 0).rotateZ(-Math.PI / 2), { bone: 'c_button', mat: M.enamel, color: '#e8495a', ...no, ink: 0.5 }); for (const [y, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) b.add(ball(0.013, 6), { bone: 'c_button', at: [0.014, y * 0.024, z * 0.024], scale: [0.25, 1, 1], mat: M.flat, color: '#4a1828', ...no, ink: 0 });
-  // a great needle with a tail of red thread, slung across the back
-  b.add(rod(0.013, 0.013, -0.30, 0.30, 5, 0), { bone: 'c_needle', mat: M.steel, color: '#dfe6f6', ...no }); b.add(rod(0.0010, 0.013, -0.42, -0.30, 5, 0), { bone: 'c_needle', mat: M.steel, color: '#dfe6f6', ...no }); b.add(new THREE.TorusGeometry(0.016, 0.008, 4, 8).scale(0.9, 1.8, 1), { bone: 'c_needle', at: [0, 0.32, 0], mat: M.steel, color: '#dfe6f6', ...no }); b.add(tube([[0, 0.32, 0], [0.05, 0.27, -0.02], [-0.03, 0.17, -0.02], [0.03, 0.06, -0.02]], 0.0075, 4, 8), { bone: 'c_needle', mat: M.flat, color: '#e8495a', ...no });
-  // arrow heads
-  b.add(lathe([[0, 0], [0.034, 0.012, 0], [0.026, 0.050, 0], [0, 0.125]], 4).rotateX(Math.PI / 2), { bone: 'c_brass', scale: [1, 0.55, 1], mat: M.brass, color: '#ffcf5a', ...no }); b.add(ball(0.030, 7, 1, 1.5), { bone: 'c_ember', at: [0, 0, 0.005], mat: M.glow, color: '#ff7a2a', ...no });
-  // wool socks and spring heels
-  for (const t of ['L', 'R']) { b.add(lathe([[0.046, 0], [0.066, 0.008, 0], [0.066, 0.040, 0], [0.046, 0.048]], 9), { bone: 'c_sock' + t, mat: M.wool, color: '#fff0da', pat: 'stripes', pal: 'red', uv: (_p, _u, v) => [0, v * 0.5], ...no }); for (let i = 0; i < 2; i++) b.add(new THREE.TorusGeometry(0.030, 0.0080, 3, 7).rotateX(Math.PI / 2 + 0.2), { bone: 'c_spring' + t, at: [0, -0.046 + i * 0.034, -0.088], mat: M.steel, color: '#dfe6f6', ...no }); }
-  // paper crane
-  const pap = { mat: M.paper, color: '#fffaf0', ...no }; b.add(plate([[-0.095, 0.080], [-0.030, 0], [0.030, 0], [0.105, 0.090], [0.040, 0.024], [0, 0.038], [-0.042, 0.024]], 0.020, 0).rotateY(-Math.PI / 2), { bone: 'c_crane', ...pap }); b.add(plate([[0.100, 0.094], [0.140, 0.066], [0.090, 0.068]], 0.016, 0).rotateY(-Math.PI / 2), { bone: 'c_crane', mat: M.paper, tint: true, ...no });
-  for (const s of [1, -1]) b.add(plate([[0, -0.040], [0, 0.040], [0.170, -0.006]].map(([x, y]) => [x * s, y] as [number, number]), 0.010, 0).rotateX(-Math.PI / 2), { bone: s > 0 ? 'c_craneL' : 'c_craneR', ...pap }); LOD.k = fine; void d;
+/** the kinds of docs/round4/growth.md, and what they were called before */
+export const KIND_COLOR: Record<string, string> = { plain: '#e8ecf8', style: '#ff8a5c', ability: '#8fb4ff', evolution: '#8fb4ff', element: '#ffffff', fire: '#ff7a3c', frost: '#8fe2ff', spark: '#ffe45c', storm: '#ffe45c', wild: '#8fe070', reaction: '#ff7ad0', partner: '#ff7ad0', tower: '#7fe0b0', coin: '#ffc93c', hearth: '#9fe4ff', lamp: '#9fe4ff', own: '#ffffff', pact: '#e0364c' };
+const ELEMENTS = ['fire', 'frost', 'spark', 'storm', 'wild'];
+interface Blessing { color: string; gold: boolean; free: boolean }
+const known = new Map<string, Blessing>();
+/** colour and weight of a blessing; also for the ring in menus */
+export function blessing(id: string): Blessing {
+  let b = known.get(id); if (b) return b; const c = (CHARMS as Record<string, { kind: string; rarity: number; tags?: readonly string[] } | undefined>)[id], el = c?.kind === 'style' || c?.kind === 'element' ? c.tags?.find((t) => ELEMENTS.includes(t)) : undefined;
+  known.set(id, b = { color: id === 'papercrane' ? '#ffdf8c' : KIND_COLOR[el ?? c?.kind ?? 'plain'] ?? '#ffffff', gold: c?.rarity === 2, free: id === 'papercrane' || id === 'followingrain' }); return b;
 }
+/** nothing is tied to the body any more */
+export const charmBones = (_hero: HeroId, _d: Dims): BoneDef[] => [];
+export function buildCharms(_b: FigureBuilder, _d: Dims): void { /* the stars are drawn on their own */ }
 
-const v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
-/** Shows and swings whatever the hero has drafted. */
+/** most stars in a ring, and the lights that fly free */ const MAX = 10, FREE = 2, N = MAX + FREE;
+const VS = /* glsl */`
+attribute vec4 aStar; attribute vec3 aHue; varying vec2 vQ; varying vec4 vS; varying vec3 vC;
+void main(){ vQ = position.xy; vS = aStar; vC = aHue; vec3 c = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float s = length(modelMatrix[0].xyz) * aStar.x; vec4 p = viewMatrix * vec4(c, 1.0); p.xy += position.xy * s; p.z += s * 0.15; gl_Position = projectionMatrix * p; if (aStar.x < 0.001) gl_Position = vec4(0.0, 0.0, 9.0, 1.0); }`;
+const FS = /* glsl */`
+uniform float uTime, uInvExp; varying vec2 vQ; varying vec4 vS; varying vec3 vC;
+float star(vec2 p, float r){ p = abs(p); return pow(sqrt(p.x) + sqrt(p.y), 2.0) - r; }
+void main(){
+  float a = vS.y, c = cos(a), s = sin(a), f = vS.z, d; vec2 p = mat2(c, -s, s, c) * vQ;
+  if (vS.w > 0.5) { // a light with wings: a body like a drop, two blades that beat
+    vec2 q = vQ; float beat = sin(uTime * 15.0 + vS.y * 3.0), x = abs(q.x), up = q.y - x * (0.55 + 0.55 * beat) * (1.0 - x * 0.5); d = min(length(q * vec2(1.35, 1.0) + vec2(0.0, 0.02)) - 0.17, max(abs(up - 0.05 * sin(x * 7.0)) - 0.13 * sqrt(max(0.0, 1.0 - x / 0.66)) * smoothstep(0.0, 0.14, x), x - 0.66));
+  } else d = min(star(p, 0.62), star(mat2(0.7071, -0.7071, 0.7071, 0.7071) * p, 0.24 + 0.30 * f));
+  float w = max(fwidth(d), 0.004), body = 1.0 - smoothstep(-w, w, d), rim = 1.0 - smoothstep(-w, w, d - 0.055), r = length(vQ), halo = pow(max(0.0, 1.0 - r), 3.0) * (0.30 + 0.9 * f), cr = vS.w > 0.5 ? 0.055 : 0.10, core = 1.0 - smoothstep(cr, cr + 2.0 * fwidth(r), r - 0.10 * f);
+  vec3 deep = vC * vC * 0.55, col = mix(mix(deep, vC * 1.10, body), vec3(1.0, 1.0, 0.96) * (1.15 + 0.6 * f), max(core, body * (1.0 - smoothstep(-0.34, -0.26, d)))); float al = max(rim, body);
+  gl_FragColor = vec4((col * al + vC * halo * (1.0 - al)) * uInvExp, al + halo * 0.15 * (1.0 - al)); if (gl_FragColor.a < 0.003) discard;
+}`;
+let quad: THREE.PlaneGeometry | null = null, paint: THREE.ShaderMaterial | null = null;
+const v = new THREE.Vector3(), mt = new THREE.Matrix4(), c = new THREE.Color();
+interface Star { id: string; b: Blessing; /** where it is, figure space */ p: THREE.Vector3; /** grown 0..1 */ g: number; /** seconds since it did something */ hit: number; /** angle in the ring */ a: number; fly: number; live: boolean; going: boolean }
+
+/** The ring around one Warden. Call `update` once a frame after the figure has its pose. */
 export class CharmRack {
-  private on = new Map<string, number>(); private want = new Set<string>(); private n = -1; private mounts: Record<Slot, Mount>; private crane = new THREE.Vector3(); private live = false;
-  /** 0..1 lantern light, for the view's light pool */ lamp = 0;
-  constructor(hero: HeroId) { this.mounts = MOUNT[hero]; for (const k of [...Object.keys(ITEMS), ...PAIRS, CRANE[0]]) this.on.set(k, 0); }
+  /** 0..1 how much light the ring gives, for the view's light pool */ lamp = 0;
+  private stars: Star[] = []; private key = ''; private mesh: THREE.InstancedMesh | null = null; private star!: THREE.InstancedBufferAttribute; private hue!: THREE.InstancedBufferAttribute; private turn = 0;
+  constructor(readonly hero: HeroId) {}
+  /** what the Warden has taken so far, oldest first; copies count as one brighter star */
   set(charms: readonly string[]): void {
-    if (charms.length === this.n) return; this.n = charms.length; const w = this.want; w.clear(); const used = new Set<Slot>(), has = new Set(charms);
-    // the rarer or later find takes the hook when two want the same one
-    for (const [bone, [slot, ids]] of Object.entries(ITEMS).reverse()) if (!used.has(slot) && ids.some((i) => has.has(i))) { used.add(slot); w.add(bone); }
-    if (has.has('woolsocks') || has.has('feltsoles')) { w.add('c_sockL'); w.add('c_sockR'); } if (has.has('afterdash')) { w.add('c_springL'); w.add('c_springR'); } if (has.has('papercrane') || has.has('followingrain')) w.add('c_crane');
+    const key = charms.join(); if (key === this.key) return; this.key = key; const ids = [...new Set(charms)].reverse(), free = ids.filter((i) => blessing(i).free).slice(0, FREE), ring = ids.filter((i) => !blessing(i).free).slice(0, MAX), want = [...free, ...ring];
+    for (const s of this.stars) s.going = !want.includes(s.id); for (const id of want) if (!this.stars.some((s) => s.id === id)) this.stars.push({ id, b: blessing(id), p: new THREE.Vector3(), g: 0, hit: 9, a: -1, fly: Math.random() * 6, live: false, going: false });
+    this.stars.sort((p, q) => want.indexOf(p.id) - want.indexOf(q.id));
   }
+  /** this one just did something */
+  flare(id: string): void { const s = this.stars.find((q) => q.id === id); if (s) s.hit = 0; }
+  /** where its star is, in the world: for the card that turns to light and goes there */
+  where(id: string, f: HeroFigure, out: THREE.Vector3): THREE.Vector3 { const s = this.stars.find((q) => q.id === id); return f.pivot.localToWorld(s?.live ? out.copy(s.p) : out.set(0, f.d.hipY, 0)); }
   update(f: HeroFigure, dt: number): void {
-    const r = f.rig, t = f.t, sw = f.mv; this.lamp = 0;
-    for (const [k, k0] of this.on) {
-      const i = r.index(k), g = damp(k0, this.want.has(k) ? 1 : 0, 7, dt); this.on.set(k, g < 0.004 ? 0 : g); if (g < 0.01) { r.hide(i); if (k === 'c_crane') { r.hide(r.index('c_craneL')); r.hide(r.index('c_craneR')); this.live = false; } continue; }
-      const s = ease.back(clamp01(g)); if (k === 'c_crane') { this.flyCrane(f, dt, s); continue; }
-      const it = ITEMS[k]; if (!it) { r.fk(i, 0, 0, 0, s); continue; }
-      const m = this.mounts[it[0]], rot = m.rot ?? ZERO, hang = it[0].startsWith('belt'); if (m.bone === 'arrow' && f.pose.ar < 0.05) { r.hide(i); continue; }
-      const a = hang ? Math.sin(f.phase * TAU * 2 + 1) * 0.34 * sw + Math.sin(t * 1.7) * 0.03 - 0.12 : 0, z = hang ? Math.sin(f.phase * TAU) * 0.26 * sw : 0; r.fk(i, rot[0] + a, rot[1], rot[2] + z, s * (m.s ?? 1.25)); if (it[0] === 'tip') r.set(i, r.pos[i], r.quat[i], sc.setScalar(m.bone === 'bow' ? s * 1.25 : s)); if (k === 'c_lamp') this.lamp = s;
-    }
+    const n = this.stars.length; if (!n) { if (this.mesh) this.mesh.visible = false; this.lamp = 0; return; } const m = this.mesh ?? this.make(f); m.visible = true; if (m.parent !== f.pivot) f.pivot.add(m);
+    const hip = f.rig.pos[f.bi.hips], tele = f.frame.teleport, ring = this.stars.filter((s) => !s.b.free && !s.going), R = Math.max(0.44, f.d.hipW * 2 + 0.34); this.turn = (this.turn + dt * (0.50 + 0.5 * f.mv)) % TAU; let lamp = 0;
+    this.stars.forEach((s, i) => {
+      s.g = damp(s.g, s.going ? 0 : 1, s.going ? 12 : 5, dt); s.hit += dt; const big = s.b.gold ? 1.5 : 1, fl = Math.exp(-s.hit * 7) * (1 - Math.exp(-s.hit * 90)) * 1.25;
+      if (s.b.free) { s.fly += dt; const t = s.fly; v.set((i ? -1 : 1) * (0.46 + 0.10 * Math.sin(t * 0.9)), hip.y + 0.78 + 0.07 * Math.sin(t * 2.1), -0.18 + 0.20 * Math.cos(t * 0.7)); }
+      else { const k = ring.indexOf(s), at = this.turn + (k < 0 ? s.a : (k / Math.max(3, ring.length)) * TAU); if (s.a < 0) s.a = (k / Math.max(3, ring.length)) * TAU; v.set(Math.sin(at) * R, hip.y + 0.02 + 0.045 * Math.sin(at * 2 + this.turn * 1.7) + 0.05 * fl, Math.cos(at) * R); }
+      // in the ring, but a little late: running draws it out like a comet
+      if (!s.live || tele) { s.p.copy(v); s.live = true; } else { s.p.applyMatrix4(f.frame.m); s.p.lerp(v, 1 - Math.exp(-(s.b.free ? 4.5 : 11 - 0.5 * i) * dt)); if (s.p.distanceTo(v) > 0.5) s.p.sub(v).setLength(0.5).add(v); }
+      const size = clamp01(s.g) * (s.b.free ? 0.24 : 0.135 * big) * (1 + 0.9 * fl) * (1 + 0.07 * Math.sin(f.t * 5 + i * 2.4)); m.setMatrixAt(i, mt.makeTranslation(s.p.x, s.p.y, s.p.z)); this.star.setXYZW(i, size, 0.30 * Math.sin(f.t * 1.3 + i * 1.9), clamp01(fl), s.b.free ? 1 : 0); c.set(s.b.color); this.hue.setXYZ(i, c.r, c.g, c.b); lamp += s.g * (s.b.free ? 0.30 : 0.05 * big) + fl * 0.2;
+    });
+    for (let i = this.stars.length - 1; i >= 0; i--) if (this.stars[i].going && this.stars[i].g < 0.02) this.stars.splice(i, 1);
+    m.count = Math.min(N, n); m.instanceMatrix.needsUpdate = this.star.needsUpdate = this.hue.needsUpdate = true; this.lamp = Math.min(1, lerp(0, lamp, 0.8));
   }
-  /** phase of its wings, added up: time × a speed that changes would whip */ private flap = 0;
-  /** the crane flies beside the shoulder in figure space but lags behind the walk */
-  private flyCrane(f: HeroFigure, dt: number, s: number): void {
-    const r = f.rig, t = f.t; v.set(0.56 + Math.sin(t * 0.9) * 0.10, 1.42 + Math.sin(t * 2.3) * 0.06, -0.20 + Math.cos(t * 0.7) * 0.16); if (!this.live || f.frame.teleport) { this.crane.copy(v); this.live = true; } else { this.crane.applyMatrix4(f.frame.m); this.crane.lerp(v, 1 - Math.exp(-4.5 * dt)); }
-    const i = r.index('c_crane'), fl = Math.sin(this.flap += dt * lerp(7, 13, f.mv)), ar = f.aimW * (f.arNow || 0); r.set(i, v.copy(this.crane).setY(this.crane.y - fl * 0.018), q.setFromEuler(e.set(-0.10 - 0.15 * f.mv, ar * 0.8, Math.sin(t * 0.9) * 0.15, 'YXZ')), sc.setScalar(s * 1.5)); r.fk(r.index('c_craneL'), 0, 0, 0.25 + fl * 0.62); r.fk(r.index('c_craneR'), 0, 0, -0.25 - fl * 0.62);
+  private make(f: HeroFigure): THREE.InstancedMesh {
+    quad ??= new THREE.PlaneGeometry(2, 2); paint ??= new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uInvExp: FX.uInvExp }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    const g = quad.clone(); this.star = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); this.hue = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); g.setAttribute('aStar', this.star); g.setAttribute('aHue', this.hue);
+    const m = this.mesh = new THREE.InstancedMesh(g, paint, N); m.layers.set(LAYER.FX); m.frustumCulled = false; m.renderOrder = 6; m.name = 'blessings'; m.castShadow = m.receiveShadow = false; f.pivot.add(m); return m;
   }
+  dispose(): void { if (this.mesh) { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.dispose(); this.mesh = null; } }
 }
-const ZERO: P3 = [0, 0, 0];

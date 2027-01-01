@@ -1,9 +1,9 @@
-/** Woven and painted things that need a picture: rugs from the market and one hand-lettered sign. One atlas, one draw call. */
+/** Woven and painted things that need a picture: rugs from the market and one painted board. One atlas, one draw call. */
 import * as THREE from 'three';
-import { getLang } from '@/core/i18n';
 import { Rng } from '@/core/rng';
 import { patchMaterial, type Patch } from '@/render/patch';
 import type { V3 } from '@/kit';
+import { GLYPHS } from '@/view/hearth';
 import { LAID, ground } from './land';
 
 const W = 256, H = 512, COLS = 4;                                                             // 4 × 2 cells
@@ -23,14 +23,14 @@ function paint(): THREE.Texture | null {
     for (let y = 0; y < H; y += 2) { g.fillStyle = `rgba(${R.chance(0.5) ? '0,0,0' : '255,240,210'},${R.range(0, 0.10)})`; g.fillRect(0, y < px * 2 || y >= H - px * 2 ? -9 : y, W, 2); } for (let k = 0; k < 9; k++) { g.fillStyle = `rgba(255,236,200,${R.range(0.02, 0.09)})`; g.fillRect(0, R.range(20, H - 30), W, R.range(3, 14)); }   // abrash: the dyer never gets two vats alike
     g.restore();
   });
-  // the sign
-  g.save(); g.translate(2 * W, H); g.fillStyle = '#e9d9b8'; g.fillRect(0, 0, W, 256); g.strokeStyle = '#2c3f82'; g.lineWidth = 7; g.strokeRect(12, 12, W - 24, 232); g.fillStyle = '#2c3f82'; g.textAlign = 'center'; const no = getLang() === 'no'; g.font = 'italic 600 50px "Besley Variable", "EB Garamond", Georgia, serif'; g.fillText(no ? 'Vann' : 'Water', W / 2, 66); g.font = '600 34px Georgia, serif'; g.fillStyle = '#5a3a26'; g.fillText(no ? 'gratis' : 'free', W / 2, 104); g.strokeStyle = '#b5482f'; g.lineWidth = 3; g.beginPath(); for (let x = 60; x <= W - 60; x += 4) g.lineTo(x, 126 + 5 * Math.sin(x * 0.16)); g.stroke(); g.fillStyle = '#2c3f82'; g.font = 'italic 600 50px "Besley Variable", "EB Garamond", Georgia, serif'; g.fillText(no ? 'Skygge' : 'Shade', W / 2, 178); g.font = '600 34px Georgia, serif'; g.fillStyle = '#5a3a26'; g.fillText(no ? '2 øre' : '2 pence', W / 2, 216); g.restore();
+  // the board by the tea corner: two signs of the star script, water and shade
+  g.save(); g.translate(2 * W, H); g.fillStyle = '#23367f'; g.fillRect(0, 0, W, 256); g.strokeStyle = '#f4c65c'; g.lineWidth = 8; g.strokeRect(12, 12, W - 24, 232); g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 11; g.strokeStyle = '#ffe2a0'; for (const [n, x] of [[3, 80], [7, 176]]) for (const l of GLYPHS[n]) { g.beginPath(); l.forEach(([p, q], k) => (k ? g.lineTo(x + p * 104, 128 - q * 104) : g.moveTo(x + p * 104, 128 - q * 104))); g.stroke(); } g.restore();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 export const SIGN = 6;
 export class Rugs {
   private p: number[] = []; private uv: number[] = []; private i: number[] = []; private s: number[] = [];
-  /** fn maps (u, v) 0..1 to a point; the rug's length runs along v. free = how much the point may move in the wind */
+  /** fn maps (u, v) 0..1 to a point; the rug's length runs along v. free = how much the point may move in the wind, 0..1; from 1.5 on it is a rug that flies: a wave runs through it from 2 to 3 */
   add(design: number, fn: (u: number, v: number) => V3, nu = 6, nv = 12, free: (u: number, v: number) => number = () => 0): void {
     const o = this.p.length / 3, sign = design === SIGN, u0 = (design % COLS) / COLS, v0 = 1 - Math.floor(design / COLS) * 0.5; for (let b = 0; b <= nv; b++) for (let a = 0; a <= nu; a++) { this.p.push(...fn(a / nu, b / nv)); this.s.push(free(a / nu, b / nv)); this.uv.push(u0 + (0.004 + (0.992 * a) / nu) / COLS, v0 - (0.002 + (0.996 * b) / nv) * (sign ? 0.25 : 0.5)); } for (let b = 0; b < nv; b++) for (let a = 0; a < nu; a++) { const k = o + b * (nu + 1) + a; this.i.push(k, k + nu + 1, k + 1, k + 1, k + nu + 1, k + nu + 2); }
   }
@@ -41,7 +41,7 @@ export class Rugs {
   }
   build(...extra: Patch[]): { mesh: THREE.Mesh; dispose(): void } {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('aFree', new THREE.Float32BufferAttribute(this.s, 1)); g.setIndex(this.i); g.computeVertexNormals(); const map = paint(), m = new THREE.MeshStandardMaterial({ map, roughness: 0.95, side: THREE.DoubleSide, alphaTest: 0.5 });
-    patchMaterial(m, { key: 'oasis-rug', vertexPars: 'attribute float aFree;', vertexPos: 'if (aFree > 0.0) { float a = uTime*1.9 + position.x*1.7 + position.z*1.1; transformed += vec3(uWind.x, 0.0, uWind.y)*aFree*uWind.z*(0.10*sin(a) + 0.05*sin(a*2.3 + position.y*3.0)); }', fragPars: '', fragNormal: '{ vec2 k = vMapUv*vec2(1024.0, 1024.0)*0.25*6.2831853; float f = smoothstep(0.35, 0.10, length(fwidth(vMapUv))*110.0); normal = normalize(normal + (viewMatrix*vec4(sin(k.x), 0.0, sin(k.y), 0.0)).xyz*0.22*f); }' }, ...extra);
+    patchMaterial(m, { key: 'oasis-rug2', vertexPars: 'attribute float aFree;', vertexPos: 'if (aFree > 1.5) { float q = aFree - 2.0; transformed.y += 0.10*sin(uTime*1.3 + position.z) + (0.05 + 0.15*max(q, 0.0))*sin(uTime*3.1 - q*6.5); } else if (aFree > 0.0) { float a = uTime*1.9 + position.x*1.7 + position.z*1.1; transformed += vec3(uWind.x, 0.0, uWind.y)*aFree*uWind.z*(0.10*sin(a) + 0.05*sin(a*2.3 + position.y*3.0)); }', fragPars: '', fragNormal: '{ vec2 k = vMapUv*vec2(1024.0, 1024.0)*0.25*6.2831853; float f = smoothstep(0.35, 0.10, length(fwidth(vMapUv))*110.0); normal = normalize(normal + (viewMatrix*vec4(sin(k.x), 0.0, sin(k.y), 0.0)).xyz*0.22*f); }' }, ...extra);
     const mesh = new THREE.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'rugs'; return { mesh, dispose() { g.dispose(); map?.dispose(); m.dispose(); } };
   }
 }

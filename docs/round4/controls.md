@@ -53,7 +53,7 @@ Contents: 1 Rules in short · 2 Buttons · 3 Reading the mouse, pad and fingers 
 Why these:
 - `ShiftLeft` leaves the dash. Firefox opens its own menu on shift + right click whatever the page says, and the right button is now an ability. Who wants it can bind it again.
 - `KeyF` goes to interact, so double speed moves to `KeyH` (Haste, Hurtig).
-- Digits stay with the towers: you stand at plots in the middle of a fight, and a digit that sometimes builds and sometimes learns is a trap. Hence `rank`: press **B**, then the ability (10.4).
+- Digits stay with the towers: you stand at plots in the middle of a fight, and a digit that sometimes builds and sometimes learns is a trap. Hence `rank`: press **B**, then the ability (10.4). One exception: 1 and 2 choose between the two plates of a form (10.5), and those stand there only while no ring is open.
 
 ### 2.2 Pad: several actions on one button
 Today's rule stays: each press has a number, the first action with effect spends it. Order of asking per button, top first:
@@ -218,6 +218,8 @@ Each tick in `tickHero`, before the weapon: `atk ∈ {1, 2}` sets `HF.AIMING = 4
 `STEADY` is untouched: standing still still pays, whoever aims. `stillT` counts walking only, never the mouse.
 
 ### 5.2 Accepting the focus (`atk 2`)
+**The lane is run twice: first on the player's own machine, on the picture they see, and only if nothing comes from there by the host on its own.** The client always sends `focus`, also with the assist off: then the assist never bends the shot, but the one whose body the aim already touches (widened by .35 u) goes out as `focus`. Without that a guest who aims right at a goblin 10 u away would miss it by the .4 u it has walked on the way to the host.
+
 The host takes `focus` if the monster lives, is not `INSIDE`, `FRESH`, burrowed or hidden, its edge is within `range + 2`, and the angle to it is within .60 rad of `inp.aim` or it is closer than 2.5 u. Otherwise **the lane**: the nearest monster within `range` whose body, widened by .35 u, touches the ray along `aim` (`World.spot` of `monsters.md`, so nobody hidden is chosen). Otherwise nobody: the shot goes straight, and hits what it meets, hidden or not (`query`). That is how an aimed shot uncovers a shade.
 
 The lane is what keeps rule 4 when assist is off: a flyer on the line becomes the target of the shot, so the shot rises to it. Also set `s.flat = true` on every shot fired with `atk 2`: in `shots.ts` the height test (`dy > 1.1 / 1.5 + half height`) is skipped for it.
@@ -250,15 +252,16 @@ A melee hero looks for a target within ±60° of `aim` and `range + 1.2` before 
 Runs on the player's own machine, in `src/sim/aim.ts` (`assist()`, pure, no DOM), on what the player **sees** (for a guest: the delayed picture). Result goes out as `focus`. The simulation knows nothing of strengths or devices.
 
 ```ts
-assist(foes: readonly AimFoe[], hero: {x, z}, aim: number, ray: (y: number) => Aim | null, o: { cone: number; range: number; melee: boolean; last: number }): number /* id or 0 */
-interface AimFoe { id: number; x: number; z: number; y: number /* middle of the body */; r: number; air: boolean; hidden: boolean; hunted: boolean; guard: number /* the way a raised shield faces, NaN = none */ }
+assist(foes: readonly AimFoe[], hero: Aim, aim: number, ray: (y: number) => Aim | null, o: { cone: number; range: number; melee: boolean; last: number }): number /* id or 0 */
+interface Aim { x: number; z: number }          // a point on the ground, everywhere in this file and in contracts.md B3
+interface AimFoe { … }   // one monster as the aim sees it; all fields and their meaning: contracts.md B3. The list is made by foesOf() in src/sim/foes.ts
 ```
 
 Half width of the cone in degrees, added to the angle the body itself fills (`atan((r + .35) / d)`):
 
 | setting | mouse, pen | pad | touch |
 |---|---|---|---|
-| off | 0 | 0 | 0 |
+| off | the lane of 5.2 and nothing more | the same | the same |
 | light (default) | 5 | 9 | 12 |
 | strong | 9 | 15 | 20 |
 
@@ -266,6 +269,7 @@ Flyers + 3. Melee heroes at least 25 / 30 / 35, except "off".
 
 1. Leave out everybody further than `range + 1` (to the edge), hidden, inside a gate, burrowed. **A shade that has not been revealed is never chosen, never marked, never counted**, or the assist would give it away.
 2. `δ` = angle between the aim and the monster, where the aim for a monster at height y is taken toward `ray(y)`, not toward the ground point. With pad and touch there is no ray: the plain angle.
+2b. Setting "off": steps 3 and 4 with cone 0, so only bodies the aim touches, the nearest first.
 3. `lim = cone + atan((r + .35) / d)`, ×1.25 for the one chosen last frame, cone ×2 for one who is hunted (Linnea's mark, for everybody). `δ > lim`: out.
 4. Score `δ / lim + .35 × d / range − .10 if it flies − .15 if chosen last frame`; if the ray passes within `r + .25` of its middle: − 1. Lowest wins; a tie goes to the lower id.
 
@@ -291,8 +295,8 @@ export type Form = 0 | 1 | 2;   // 0 = none chosen yet
 | { e: 'cast'; by: number; hero: HeroId; slot: AbilitySlot; rank: number; form: Form; x: number; z: number; tx: number; tz: number; dir: number; again: boolean }   // SimEvent, replaces q and r
 | { e: 'denied'; by: number; why: 'gold' | 'cooldown' | 'locked' | 'target' }  // 'target' is new
 ```
-- `x, z` is the point the hand pointed at, **not** the landing. Rounded to 1/64 u by the sender before it is used at home and sent, so both sides reckon from the same number.
-- `id`: the monster (shape `unit`, or a flyer a `path` has caught) or the tower (shape `tower`).
+- `x, z` is the point the hand pointed at, **not** the landing. One exception, shape `path`: there it is **the landing the player has seen** (`l.x, l.z` of the preview after `settle`), because a leap that is reckoned a second time toward a monster that has walked on ends somewhere else than drawn. The host goes to that point (within reach, walkable); `id` only says who is meant to be hit (7.4). Rounded to 1/64 u by the sender before it is used at home and sent, so both sides reckon from the same number.
+- `id`: the monster (shape `unit`, or the one a `path` was drawn to) or the tower (shape `tower`).
 - No point: the automatic place (7.5), as today. Bots, echoes, a tap on a tile.
 - `cast` is a **bound** command like `dash` (`isBound`): it runs in the tick of its input. `rank` is not bound.
 - `cleanCommand`: slot must be one of four; x and z must be finite numbers, otherwise both are left out; they are **clamped** to the bounds + 5, not dropped (dropped would mean "choose for me", and the player has chosen). `id` an integer 1 … 2³⁰, or −1 … −4 (a friend, −1 − slot), else left out. `form` 1 or 2.
@@ -409,14 +413,14 @@ Forms that change the drawing. All others leave it alone.
 
 ```ts
 export interface Ground { inside(x: number, z: number): boolean; stand(x: number, z: number): boolean;
-  /** one tick of sliding along walls, as sim/move.ts `slide` */ slide(o: Aim, dx: number, dz: number): void;
+  /** one tick of sliding along walls, as sim/move.ts `slide` */ slide(o: Aim, dx: number, dz: number): void; /** walkable and inside, moved at most `r` u; null if there is nothing */ near(x: number, z: number, r: number): Aim | null;
   /** nearest point of any road, direction toward the Hearth */ road(x: number, z: number): { x: number; z: number; tx: number; tz: number; path: number; s: number; d: number } | null }
 export interface Landing { shape: Shape; x0: number; z0: number /* where it begins */; x: number; z: number /* middle or end */; dir: number; len: number; r: number; ang: number; end: number;
-  /** how far beyond reach the hand pointed, u */ over: number; /** path: what `pushHero` is given: wanted direction and length */ pd: number; pl: number; path: number /* road, cross */; id: number; n: number /* places of a row, lanes of a fan; the i-th one by copyAt(l, i) */ }
+  /** how far beyond reach the hand pointed, u */ over: number; /** path: what `pushHero` is given: wanted direction and length */ pd: number; pl: number; path: number /* road, cross */; id: number; n: number /* places of a row, lanes of a fan; the i-th one by copyAt(l, S, i, out) */ }
 
 export function landing(g: Ground, h: { hero: HeroId; x: number; z: number; aim: number; petX: number; petZ: number }, slot: AbilitySlot, form: Form, rank: number, at: Aim | null, mark: { id: number; x: number; z: number } | null, out?: Landing): Landing
 ```
-`castMove` in `heroes.md` is this function followed by `pushHero(h, l.pd, l.pl, time)`. The ability is `HEROES[h.hero].abilities[slot]`; its second shape is `landing2(l)`, same rules, from the same numbers.
+`castMove` in `heroes.md` is this function followed by `pushHero(h, l.pd, l.pl, time)`. The ability is `abilityOf(h.hero, slot)` and its shape `shapeOf(id, form, rank)` (`contracts.md` A2.1, A2.2); its second shape is `landing2(l, S)`, same rules, from the same numbers.
 `at` null: straight ahead along `h.aim`, .6 × reach.
 `d` = distance hero to point; `dir = d > .25 ? atan2(point − hero) : h.aim`.
 
@@ -426,7 +430,7 @@ export function landing(g: Ground, h: { hero: HeroId; x: number; z: number; aim:
 | place | point at `clamp(d, min, reach)` along dir; while it lies outside the island: .5 u back toward the hero. `moves`: then the nearest walkable point within 2.5 u. x0 = hero |
 | line | from .6 u in front of the hero; `len` = reach, always: also with `first`, since who is first is settled when it bites |
 | cone | tip at the hero (`pet`: at the companion, and dir is reckoned from there), `len` = reach |
-| path | wanted length `clamp(d + past, min, reach)`; if there is a `mark`: exactly to it, still within reach. Then the walk itself is played: `n = round(time × 30)` ticks of `slide` with `len / n` each. x, z = where that ends, `len` and `dir` = from start to end, for the drawing. `pd`, `pl` = the wanted direction and length, for the walk itself: it plays the same ticks from the same numbers and so ends in the same place. `over`: no walls; the end is the wanted point, moved to the nearest walkable one within 2.5 u, and while the hero is on the way `stepHeroMotion` does not slide (`h.over = true` for `time`) |
+| path | wanted length `clamp(d + past, min, reach)`; if there is a `mark`: exactly to it, still within reach. Then the walk itself is played with `walkPath(g, p, dir, len, time)` of this file, which goes step by step through `walkStep`, and so does `stepHeroMotion`: `v = len / time; for (let left = time; left > 1e-6; left -= TICK) g.slide(p, v · min(TICK, left) · sin dir, v · min(TICK, left) · cos dir)`. x, z = where that ends, `len` and `dir` = from start to end, for the drawing. `pd`, `pl` = the wanted direction and length, for the walk itself: `stepHeroMotion` uses the **same line with the same last, shorter step**, and so ends in the same place, to the bit. (`time` need not be a whole number of ticks.) `over`: no walls; the end is the wanted point, moved by `g.near(…, 2.5)`, and while the hero is on the way `stepHeroMotion` does not slide (`h.over = true` for `time`) |
 | cross | point as for `place`; nearest road within 4 u: its point is the middle, the band lies at right angles to it, `dir` = along the road toward the gate. No road within 4 u: stays where it is, at right angles to dir. x0, z0 and x, z are the two ends |
 | unit, tower | x, z = `mark`; dir toward it; over = 0. No `mark`: x, z = the pulled-in point, id 0, and the cast is refused (7.4) |
 | road | `path` = the road nearest the point; x, z = the Hearth end |
@@ -445,16 +449,23 @@ Height first. `up` = flies now (`w.isAir`), `low` = a flyer within reach of the 
 One thing the preview cannot know: who walks in or out between the release and the bite. For a guest add the trip to the host. Brackets look `delay` ahead for that reason and stop there.
 
 ### 7.4 Choosing a monster or a tower
-Before `landing()` is called, the hand's machine (client or bot) settles the mark with `settle(spec, at, foes, towers)` in `src/sim/aim.ts`:
-- `unit`: the one under the pointer; else the nearest to the point within `snap` (default 1.8 u) and reach + .5; else the best of `assist()` with twice the cone; else none.
+Before `landing()` is called, the hand's machine (client or bot) settles the mark with
+`settle(spec: ShapeSpec, from: { x: number; z: number; aim: number }, at: Aim, foes: readonly AimFoe[], towers: readonly AimTower[], friends: readonly AimFriend[]): Mark | null` in `src/sim/aim.ts` (`Mark = { id, x, z }`, all types in `contracts.md` B3). The foes are always an `AimFoe[]` from `foesOf(s, def, lag + delay)` (`src/sim/foes.ts`), for the host as well (there `lag` is 0), so that one function serves both:
+- `unit`: the one under the pointer; else the nearest to the point within `snap` (default 1.8 u) and reach + .5; else the one with the smallest angle off the line from the hero to the point, if that is under 30°; else none. (The pointer's ray is used once, by the client, before this: what lies right under the pointer is `at`.)
 - `path` with `snap`: the nearest to the point within snap. With `snapAir` only flyers: the ground under a flyer is easy to miss, and the leap is meant for them.
 - `tower`: the nearest to the point within 3.0 u and reach + 1; with `ally` a friend within that distance of the point comes first (`id` = −1 − slot); else none.
 
-The host believes `id` if it lives and stands within 4 u of `x, z` and reach + 2 of the hero. Otherwise it settles anew around the point by the same function. Nobody found: event `denied`, why `target`, nothing is spent.
+The host believes `id` if it lives and stands within 4 u of `x, z` and reach + 2 of the hero. Otherwise it settles anew around the point by the same function.
+
+**Shape `path`**: the host never moves the landing after the monster. It goes to `x, z`. The one named by `id` is hit first and in full if its edge is within `end + 1.5 u` of where the hero lands, at the moment of landing; if it is not, the blow falls on whoever `hits()` finds there.
+
+Nobody found: event `denied`, why `target`, nothing is spent.
 
 ### 7.5 The automatic place
-`autoAim(w, h, slot)` in `src/sim/aim.ts`, used by bots, echoes, a tap on a touch tile and the pad when the right stick is not touched while holding.
-Candidates: the 12 most valuable monsters within reach + r, each where it will be after `delay` (`predict`). Value: boss 5, elite 2, thief with loot 3, healer 1.5, else 1. For each candidate point: `landing()`, sum the values inside, − .02 per u of distance. Best wins, ties to the lower id. `first`: the monster with least road left. `strong`: most health now. `flyer`: candidates are flyers only; none: as crowd. `away`: reach straight away from the nearest monster. `tower`: the jammed one within reach, else the one with most damage. Conditions of a single ability are in `heroes.md` under Bot and come before this. Never more than 12 × n tests, only on demand: under .1 ms with 200 monsters.
+`autoAim(foes: readonly AimFoe[], towers: readonly AimTower[], g: Ground, h: Hero, slot: AbilitySlot): { x: number; z: number; id: number; value: number }` in `src/sim/aim.ts`, used by bots, echoes, a tap on a touch tile and the pad when the right stick is not touched while holding.
+Candidates: the 12 most valuable monsters within reach + r, each where it will be after `delay + lag` (that is how `foesOf` has made the list). Value: boss 5, elite 2, thief with loot 3, healer 1.5, else 1. For each candidate point: `landing()`, sum the values inside, − .02 per u of distance. Best wins, ties to the lower id. `first`: the monster with least road left. `strong`: most health now. `flyer`: candidates are flyers only; none: as crowd. `away`: reach straight away from the nearest monster. `tower`: the jammed one within reach, else the one with most damage. Conditions of a single ability are in `heroes.md` under Bot and come before this. Never more than 12 × n tests, only on demand: under .1 ms with 200 monsters.
+
+`ahead(e: Enemy, sec: number, def: LevelDef): Aim` in `src/sim/foes.ts`: where a monster will be, along its road or its line in the air, at the pace it has now; held, stunned, frozen, lifted: where it is. It is the function that today sits in the guest's aim (`net/client.ts aimAt`), moved. In the Horde: `x + vx · sec`.
 
 ---
 
@@ -472,7 +483,7 @@ class Aimer {
 }
 interface AimUi { slot: 0|1|2|3|4; l: Landing | null; spec: ShapeSpec | null; state: 'ok' | 'wait' | 'none' | 'drop'; ready: number /* 0..1 */; inside: number[] /* ids */; n: number; lock: number /* assist */; x: number; z: number /* the hand */; device: Device }
 ```
-`AimerWorld` hides the game: hero, seconds left per slot, rank, form, range, list of `AimFoe`, `Ground`, `aimPoint`, `rayAt`, `send(cast)`, `blocked()`.
+`AimerWorld` hides the game: hero, seconds left per slot, rank, form, range, list of `AimFoe`, `Ground`, `aimPoint`, `rayAt`, `send(cast)`, `blocked()`, and **`lag`**: how far behind this screen is and how long a word takes, in seconds: `(timeline.delay + rtt / 2) / 1000 + TICK` on a guest, 0 on the host and alone. Brackets, `settle()` and `autoAim()` look `delay + lag` ahead; the weapon's `focus` is chosen on the picture as it is.
 
 ### 8.2 States
 
@@ -499,7 +510,8 @@ interface AimUi { slot: 0|1|2|3|4; l: Landing | null; spec: ShapeSpec | null; st
 | | |
 |---|---|
 | while Q, E or R is held | a new press of the right button. It is spent: it does not begin the first ability |
-| while the right button is held | a **new** press of the left button. If it is still down .2 s later, it is an attack again. A left button that was already down keeps firing and cancels nothing |
+| while the right button is held | a press of the left button, **if that button has been up for .6 s or more** before it. If it is still down .2 s later, it is an attack again. A left button that is down, or that was let go less than .6 s ago, is somebody who is fighting: it attacks, and the aim stays |
+| mouse, all of them | the pointer back onto the own Warden, within .8 u: the shape closes into a small ring at the feet, and letting go there puts it away |
 | keyboard | Esc. It is spent: no pause page |
 | pad | B. It is spent: no dash |
 | dash | cancels and dashes (keyboard, touch) |
@@ -604,7 +616,8 @@ A new mark `MK.aim = 10` in `src/view/pests/overlay.ts` (the `Marks` layer: one 
 `iB`: x = 0 white, 1 gold (the chosen one of `unit`, `tower`, `path`, `first`, and those that `gold` names: burning for Flare Up, marked for Swallow) · y = 0 four corners, 1 only the two lower ones, thin (the weapon's assist), 2 a closed bar below (a shield in the way, 6) · z = alpha. Golden ones also have a short stroke in the middle of each side: gold is not told by colour alone.
 Recipe: `vec2 a = abs(vP); float b = max(a.x, a.y), c = step(.55, min(a.x, a.y)); dark = c · I(.11 − |b − .86|), line = c · I(.065 − |b − .86|)`; for y = 1 keep `vP.y < 0`, line .045.
 
-- Who: every monster for which `hits()` says yes at where it will be after `delay`. In Guard the Hearth: `ahead(e, delay)`, along its road, the function the guest's aim uses today. In Horde: `x + vx · delay`.
+- Who: every monster for which `hits()` says yes at where it will be after `delay + lag`: `ahead(e, delay + lag, def)` of 7.5. For `path` and `unit` the one meant by `id` is always among them.
+- An ability that borrows its element (`'near'`: Gold Seam, Full Stop, Punch Bolt) is drawn in the colour of the tower it would borrow from, and its button carries the same small light: `nearElement()` (`contracts.md` B2), asked each frame while it is held and four times a second for the button. No such tower near: white, like an ability without an element.
 - Brackets close from 1.5 to 1.25 in 90 ms when one comes in. Reduced motion: they just stand there.
 - Hidden ones (shade): never. Monsters that cannot be touched (`INSIDE`, `FRESH`, burrowed): never.
 - Flyers get the same brackets at their own height. Together with their shadow and line (`ROUND4` 10) one sees both where it is and that it will be hit. If the ability does not reach the air they get none, and that is the message.
@@ -658,6 +671,10 @@ At the top left of the face, 1.5rem, two arrows in a circle round a small blade.
 ### 10.3 Plus signs
 While `points > 0`, each ability that may be raised now (`growth.md`: level and rank limits) has a round plate above it: 1.5rem, gold, a **+** in ink, one soft swell when the point arrives and then still. The number of points on the face, top right. Abilities that may not be raised yet show nothing. Nothing else waits, darkens or asks.
 
+**In the very first run** (`profile.runs === 0`) the same in small steps, all on this screen, the host knows nothing of it: until the cards after wave 1 have been dealt no plate is shown at all, and nothing is said; then, until wave 4 begins, **one** plate, over the ability `growth.md` 2.8 suggests, and B (pad X, or a tap) raises that one at once without a second press. From wave 4 on, and in every later run, as below.
+
+**The third rank is drawn differently**: not a plus but **two small diamonds side by side** (.6rem each, gold, ink edge). It says: here is a choice between two, not only more of the same. In a wave they stand still, and on the pad they wait for the calm.
+
 Ways: click the plate (the pointer over it is the hand cursor; the press does not attack) · **B**, then the ability · pad X, then LT, LB, RB or Y · touch: tap the plate (2.75rem target).
 
 ### 10.4 B, then the ability
@@ -666,7 +683,17 @@ Press: the row lifts .25rem, plates grow to 1.9rem, one line above: "Which abili
 The command is `rank { slot }`. The host checks and answers through the state; the tile shows the new stroke at once and takes it back if the host says no within 1 s. Sound `rank_up`, a burst of light from the tile to the hero (view: `D.BURST` r 1.6, .5 s, for everybody).
 
 ### 10.5 Two forms
-When the next rank is the third, raising opens two plates above the tile instead, 12 × 4.75rem each, side by side: picture, name, one line (from `heroes.md`). Nothing is spent until one is chosen. The game goes on. Left: `b` (Q, LB). Right: `c` (E, RB). Or click, or tap. Closes by Esc, pad B, `rank`, or after 8 s; the point is still there. While open, Q and E do not cast, and the key caps on the plates say so. In the building phase it does not close by itself. Title: "Choose a form" / "Velg form".
+When the next rank is the third, raising opens two plates above the tile instead, 12 × 4.75rem each, side by side: picture, name, one line (from `heroes.md`). Nothing is spent until one is chosen. The game goes on. Title: "Choose a form" / "Velg form".
+
+| | to choose |
+|---|---|
+| mouse | click |
+| touch | tap |
+| keyboard, in a wave | the digits **1** and **2**, shown as key caps on the plates. **Never Q, E or R**: they go on casting what they cast, also while the plates are up. (The digits choose towers only at a plot; if the ring is open, the plates wait until it is closed) |
+| keyboard, in the calm | 1 and 2, or `b` (Q) for the left and `c` (E) for the right |
+| pad | only in the calm: LB left, RB right. In a wave X says "Wait for the calm" / "Vent til det er rolig" and the diamonds stay |
+
+Closes by Esc, pad B, `rank`, or in a wave after 8 s; the point is still there. In the building phase it does not close by itself. In the very first run the plates open only in a calm, for everybody.
 
 ### 10.6 Touch
 Right side, thumbs on a phone held across. Numbers are the **middle** of each control from the right and the bottom edge, plus the safe area.
@@ -716,15 +743,16 @@ Own machine, at once; the host's word afterwards. One rule: **a guest's own hand
 |---|---|
 | looking and aiming | `net/predict.ts show`: under `atk 1 2 3` the own hero's `aim` is the local angle, not the host's and not toward `targetId`. Others: interpolated as today |
 | walking, dash | as today; `startDash` reads `aim` (8.6) |
-| `path` abilities | `Pending.lunge` becomes `leap?: { dir: number; len: number; time: number }`, taken from `landing()`. Replaces `lunges()`, `foresee()` and the copy of `aimAt()` in `net/client.ts`. Everything that moves a hero by an ability goes through `pushHero` with these three numbers |
+| `path` abilities | `Pending.lunge` becomes `leap?: { dir: number; len: number; time: number }`, taken from `landing()`; the same landing goes out as the command's `x, z` (7.1), so host and guest walk to one and the same point. Replaces `lunges()`, `foresee()` and the copy of `aimAt()` in `net/client.ts`. Everything that moves a hero by an ability goes through `pushHero` with these three numbers |
 | cast | event `cast` is played at home in the same frame (gesture, sound, cut-in, ground effect), entered in `echo[]` under `slot`, and the host's is swallowed for 2.5 s. Cooldown and charge at home fall at once, kept until the host confirms or 1 s has gone |
 | a refused cast | `denied` from the host within 2.5 s: dial back, tile shakes. Movement is corrected by the smoothing that is there |
 | own shots | the client counts the period itself (`shotPeriod` from the host; the clock is set right by each own `shot` from the host, never by more than 20 % a shot). When due under `atk 2`: recoil, sound and a **streak** from the weapon, at most .25 s and 6 u long, in the shape of the arrow. The real shot takes over where it is when it arrives; its `shot` event is then silent for us. Under `atk 0 3`: as today |
 | hits, damage, deaths, coins | only the host |
 | `unit`, `tower` | the id chosen on our picture; the host checks (7.4). Trade Places moves the hero only when the host says so: gesture and smoke at once, place at most 120 ms later |
 | Shadow Step | the place of `landing()` at once: `pushHero` over one tick. Back again: to `againX, againZ` |
-| the dragon | Glo's flight toward our own P runs ahead (`petStep`); what it bites, the host tells |
+| the dragon | Glo's flight toward our own P runs ahead: `petStep(h, input, dt, ground)` is pure and is called in the replay as well; what it bites, the host tells |
 | Off the Ground | walking without walls, both sides, while `petS = 5` |
+| what the replay owns | beside place, direction and dash of today: `over`, `dashN`, `petX`, `petZ`, `petDir`. `petS` and `dashD` are taken from the host in every picture **before** the replay (`contracts.md` C1 step 7) |
 | `rank` | shown at once, taken back after 1 s |
 
 `hold` and the aim of others are two fields among the rest, nothing to predict.
@@ -819,28 +847,73 @@ New ids in `SFX` and, where a second pair stands, in `LIMIT` (a missing id is si
 
 Nobody loses a key they chose themselves.
 
-### 15.3 Hints
-One at a time, first time only, as today. New ids, so that old saves get them too. `seen` is set when the thing has been done, or after it has been shown three times.
+### 15.3 Slips: the one list, for every file
+**Every small note the game ever pins up during a run stands here, in the order it is allowed to come**, whoever has written its text. Code: `SLIPS` in `src/ui/hud/slips.ts` (new), an array of `{ id, runs, isles, group, when, ok }` in this order; `Hints` walks it from the top. No other file shows a slip by itself.
 
-| id | when | EN | NO |
-|---|---|---|---|
-| `move2` | first | Walk with {move}. | Gå med {move}. |
-| `aim` kbm | then, until 3 shots have been aimed | Aim with the mouse. Hold {attack} to attack. | Sikt med musa. Hold {attack} for å angripe. |
-| `aim` pad | | Aim with the right stick. All the way out attacks. | Sikt med høyre stikke. Helt ut angriper. |
-| `aim` touch | | The hero attacks by itself. Drag the round one to choose where. | Helten angriper av seg selv. Dra i den runde for å velge hvor. |
-| `grip` | instead of `aim`, if the save has any star: one card, in the building phase | New grip. {attack} attacks, {interact} builds and pays, and {auto} makes the attack automatic again. | Nytt grep. {attack} angriper, {interact} bygger og betaler, og {auto} gjør angrepet automatisk igjen. |
-| `cast` | first wave, monster in reach, a ready | Hold {a} to see where it lands. Let go to cast. | Hold {a} for å se hvor den treffer. Slipp for å bruke den. |
-| `cast` touch | | Drag the button to aim. Let go to cast, or drag it back. | Dra knappen for å sikte. Slipp for å bruke den, eller dra den tilbake. |
-| `drop` | an aim held for 2 s, cast seen at least twice | Changed your mind? {drop} puts it away. | Ombestemt deg? {drop} legger den bort. |
-| `point` | first point, no later than the next pause in the wave | You have a point. {rank}, then the ability it is for. | Du har et poeng. {rank}, så evnen det er til. |
-| `point` touch | | You have a point. Tap the plus on an ability. | Du har et poeng. Trykk på plusset ved en evne. |
-| `form` | 10.5 opens for the first time | Two forms. The one you take stays for the whole run. | To former. Den du tar, varer hele runden. |
-| `great` | r charged for the first time | The great ability is charged. Hold {r}, aim, let go. | Den store evnen er ladet. Hold {r}, sikt, slipp. |
-| `sky` | first flyer within 14 u, and not before the slip about the first flyers (monsters.md 12.10) has been gone for 10 s | Flyers are no harder to hit. Point at them. | De som flyr, er ikke vanskeligere å treffe. Pek på dem. |
-| `alone` | two waves played by hand with the button up more than 60 % of the time monsters were in reach | Would you rather not? {auto} lets the hero attack alone. | Vil du slippe? {auto} lar helten angripe alene. |
-| `oldE` | `c` pressed at a plot while a tower could be built, rank 0 or not ready | Building is on {interact} now. | Bygging ligger på {interact} nå. |
+**The rules**
+1. One at a time. `FIRST` is a chain: each stays until it is done.
+2. **At most one new slip a wave** (the calm before a wave belongs to it), in every run. The one highest in the list whose time has come. What is not shown now waits for its next occasion.
+3. **In the very first run at most eight beside `FIRST`.**
+4. `runs` = finished runs the player must have behind them, `isles` = islands saved. Below that it does not exist.
+5. Never while an ability is being aimed, while cards lie on the table, or while a monster's card is up. The card a new monster gets (`enemy2:<id>`) is not a slip and is not counted, nor is the advice `noair`, which may come three times a run.
+6. `seen` (`hint:<id>`) is set when the thing has been done, or when the slip has stood for 12 s, or after it has been shown three times.
 
-`{drop}` = the right button's glyph, or the left if the ability is on the right, pad B, touch: leave the sentence out. FIRST becomes `move2, aim | grip, plot, build, pour`. The hints `move`, `moveTouch`, `ability`, `ult` go. `melee`, `steady`, `dash` stay, `dash`: "{dash} carries you out of trouble. Or into it." / "{dash} bærer deg ut av trøbbel. Eller inn i det." The word for a dash is **byks** in all Norwegian text (was "rull").
+| no. | id | runs, isles | when | text |
+|---|---|---|---|---|
+| FIRST | `move2` | 0, 0 | at once | below |
+| FIRST | `aim` / `grip` | 0, 0 | until three shots have been aimed · `grip` instead, if the save is older than this round | below |
+| FIRST | `plot` `build` `pour` | 0, 0 | as today, one after the other | as today with new words (`world.md` 1.3) |
+| FIRST | `ready` | 0, 0 | the first tower stands, still calm | as today |
+| free | `noair` | 0, 0 | `monsters.md` 12.8 | there |
+| 1 | `cast` | 0, 0 | first wave, monster in reach, a ready | below |
+| 2 | `point` | 0, 0 | a point to spend **and** the cards after wave 1 are dealt, in the calm | below |
+| 3 | `flyer` | 0, 0 | after the horn of the first flyers ever | `monsters.md` 12.10 |
+| 4 | `jam` | 0, 0 | a tower has been stuck for more than 2 s | as today |
+| 5 | `great` | 0, 0 | r charged for the first time, in a wave | below |
+| 6 | `form` | 0, 0 | the two plates of 10.5 open for the first time | below |
+| 7 | `lampup` | 0, 0 | from wave 3, calm, the Hearth's next step can be paid | as today |
+| 8 | `upgrade` | 0, 0 | from wave 2, a tower can be improved | as today |
+| 9 | `lamp` | 0, 0 | somebody has reached the Hearth for the first time | as today |
+| 10 | `thief` | 0, 0 | a thief carries coins | as today |
+| 11 | `mech` | 1, 0 | near the island's wonder, or from wave 3 | as today |
+| 12 | `taste` | 1, 1 | the first tower with the sign `w` reaches a branch | `towers.md` 2.2 `wake.tasteOnce` |
+| 13 | `mark1` | 1, 1 | the first mark that sits, in a wave | `towers.md` 1.10 |
+| 14 | `react1` | 1, 1 | the first reaction, after `mark1` | `towers.md` 1.10 |
+| 15 | `melee` / `steady` | 1, 0 | Saga, Tora, Ylva, Ravn / the others; in a wave | as today |
+| 16 | `coins` | 1, 0 | 12 coins lie on the ground | as today |
+| 17 | `dash` | 1, 0 | from wave 2, not dashed yet | below |
+| 18 | `low` | 1, 0 | somebody is brought down from the air for the first time | `monsters.md` 12.10 |
+| 19 | `sky` | 1, 0 | a flyer within 14 u, `flyer` has been seen in an earlier wave | below |
+| 20 | `drop` | 1, 0 | an aim held for 2 s, `cast` seen at least twice | below |
+| 21 | `alone` | 1, 0 | two waves played by hand with the button up more than 60 % of the time monsters were in reach | below |
+| 22 | `mono1` | 2, 2 | two or more towers of one element, no other in the hand | `towers.md` 1.10 |
+| 23 | `react6` | 2, 2 | the sixth kind of reaction | `towers.md` 1.10 |
+| free | `oldE` | only older saves | `c` pressed at a plot while a tower could be built, rank 0 or not ready | below |
+
+The texts that belong here:
+
+| id | EN | NO |
+|---|---|---|
+| `move2` | Walk with {move}. | Gå med {move}. |
+| `aim` kbm | Aim with the mouse. Hold {attack} to attack. | Sikt med musa. Hold {attack} for å angripe. |
+| `aim` pad | Aim with the right stick. All the way out attacks. | Sikt med høyre stikke. Helt ut angriper. |
+| `aim` touch | The hero attacks by itself. Drag the round one to choose where. | Helten angriper av seg selv. Dra i den runde for å velge hvor. |
+| `grip` (one card, in the building phase) | New grip. {attack} attacks, {interact} builds and pays, and {auto} makes the attack automatic again. | Nytt grep. {attack} angriper, {interact} bygger og betaler, og {auto} gjør angrepet automatisk igjen. |
+| `cast` | Hold {a} to see where it lands. Let go to cast. | Hold {a} for å se hvor den treffer. Slipp for å bruke den. |
+| `cast` touch | Drag the button to aim. Let go to cast, or drag it back. | Dra knappen for å sikte. Slipp for å bruke den, eller dra den tilbake. |
+| `drop` | Changed your mind? Point at yourself and let go, or use {drop}. | Ombestemt deg? Pek på deg selv og slipp, eller bruk {drop}. |
+| `point`, first run | You have a point. {rank} gives it to the one with the plus. | Du har et poeng. {rank} gir det til den med plusstegnet. |
+| `point`, later | You have a point. {rank}, then the ability it is for. | Du har et poeng. {rank}, så evnen det er til. |
+| `point` touch | You have a point. Tap the plus on an ability. | Du har et poeng. Trykk på plusset ved en evne. |
+| `form` | Two forms. The one you take stays for the whole run. | To former. Den du tar, varer hele runden. |
+| `great` | The great ability is charged. Hold {r}, aim, let go. | Den store evnen er ladet. Hold {r}, sikt, slipp. |
+| `sky` | Flyers are no harder to hit. Point at them. | De som flyr, er ikke vanskeligere å treffe. Pek på dem. |
+| `alone` | Would you rather not? {auto} lets the hero attack alone. | Vil du slippe? {auto} lar helten angripe alene. |
+| `oldE` | Building is on {interact} now. | Bygging ligger på {interact} nå. |
+
+**Test** (`tests/hints.test.ts`): every `hint:` key in the code has exactly one row; a first run on Beacon Isle by the good bot, and one by the middling one: at most one new slip a wave, at most eight beside FIRST, none with `runs` or `isles` above 0; three runs on: still one a wave.
+
+`{drop}` = the right button's glyph, or Esc if the ability is on the right, pad B; touch: no such slip, `cast` has said it. The hints `move`, `moveTouch`, `ability`, `ult` go. `melee`, `steady`, `dash` stay, `dash`: "{dash} carries you out of trouble. Or into it." / "{dash} bærer deg ut av trøbbel. Eller inn i det." (`dash`, when: row 17.) The word for a dash is **byks** in all Norwegian text (was "rull").
 
 With `castMode 'now'`: `cast`: "Press {a} while you point." / "Trykk {a} mens du peker."
 
@@ -874,7 +947,7 @@ export function meant(w: SwarmWorld, me: HeroX, o: OwnedWeapon, reach: number): 
 | musket | the cone opens toward the hand |
 | the four new ones (`horde.md`) | a shot like the longbow, a sweep like the opener, a throw straight on and home, a pet flies to the hand's point |
 
-With `atk 2` they fire although nobody is in reach. Pace, damage, number: unchanged. The `reach` test that today holds the fire is only skipped for the hand. The client's assist picks by the same table as 6 and sends `focus`; the host takes it if within 34° and reach + 2, else `meant()`. `h.aim` is the hand while `atk > 0`, so the figure looks there.
+**What it is worth to do it oneself.** While `atk 2` is on, the own weapon works **25 % faster** (`rate × 1.25`, `HAND.rate` in `arms/common.ts`), and its **first hit on a crowned one or a boss counts double** (once per monster each 6 s, `m.handT`). The gain is taken back from everybody in `rules.hp` (`horde.md` 17.4), so a hand on the weapon is the normal strength and no hand a little below it. With `atk 2` they fire although nobody is in reach. Damage and number: unchanged. The `reach` test that today holds the fire is only skipped for the hand. The client's assist picks by the same table as 6 and sends `focus`; the host takes it if within 34° and reach + 2, else `meant()`. `h.aim` is the hand while `atk > 0`, so the figure looks there.
 
 ### 16.2 One ability beside the great one
 The hero brings the ability of slot **a** (right button, LT, the first tile). Same shape and reach as rank 2 in 7.2, same `landing()`, same preview, same brackets, same cast flow. What is different there, in beetles (`force(w, me, n)`, as the great ones are measured):
@@ -924,6 +997,8 @@ Camera: 14. Hit pause: 13.1, last three rows.
 ---
 
 ## 18. Worth
+**Measured on people, not bots** (`Aimer.stats: { casts, drops, drops1 }`, on the own machine only, in the dev report): how many aims are put away, and how many of those are followed by a cast of the same ability within 1 s. The second number is the share that were mistakes: under 3 % of all casts, or 8.3 is changed.
+
 Against today's weapon, same waves, one hero:
 
 | | expected |
@@ -943,21 +1018,21 @@ Time per frame: `assist` .02 ms, `landing` .02 ms, `hits` for 200 monsters .02 m
 
 ## 19. Files, tests, order of work
 
-**New:** `src/content/shapes.ts` · `src/sim/landing.ts` · `src/sim/aim.ts` · `src/game/aimer.ts` · `src/view/aim.ts` · `src/ui/style/cursors.ts` · `tests/landing.test.ts` · `tests/aimer.test.ts` · `tests/assist.test.ts`.
+**New:** `src/content/shapes.ts` · `src/sim/landing.ts` · `src/sim/aim.ts` · `src/sim/foes.ts` · `src/game/aimer.ts` · `src/ui/hud/slips.ts` · `src/ui/hud/hints.ts` · `src/view/aim.ts` · `src/ui/style/cursors.ts` · `tests/landing.test.ts` · `tests/aimer.test.ts` · `tests/assist.test.ts`.
 
 **Changed:** `core/input.ts` (actions, mouse, pad orders, `by`) · `game/game.ts` (L276–304: taps, setInput, lean) · `game/ground.ts` · `game/quickrun.ts` · `sim/types.ts` · `sim/heroes.ts` (`shoot`, `aimAt` and `doQ` go, `cast`) · `sim/shots.ts` L31 (`flat`) · `sim/blade.ts` · `sim/quill.ts` · `sim/move.ts` · `sim/bot.ts` · `sim/sim.ts` L143 · `net/protocol.ts` · `net/host-base.ts` · `net/client.ts` · `net/predict.ts` · `net/schema.ts` · `net/revive.ts` · `view/fx/decals.ts` (constructor, 5 kinds) · `view/pests/overlay.ts` (`MK.aim`) · `view/enemies.ts` L83–94 and `swarm/view/crowd/index.ts` `around()`, `crowd/bosses.ts` `shade()` (brackets, pause) · `view/figures/figure.ts` L129–160 · `view/figures/marker.ts` · `view/heroes.ts` · both cameras · `ui/hud/{hud,cluster,touch,radial,notes}.ts` · `ui/style/hud.css` · `ui/screens/settings.ts` · `ui/store.ts` · `ui/strings.ts` · `ui/widgets.ts` · `audio/effects.ts` and the recipes · `swarm/{types,run}.ts` · `swarm/net/{commands,client,host,own,papers,events,limits,game}.ts` · `swarm/sim/{heroes,hand,move,index,bot}.ts` · `swarm/sim/arms/*` (own weapons) · `swarm/ui/parts/{me,ctx}.ts`.
 
 Since the new input fields are optional, `IDLE` in `net/client-base.ts`, `sim/bot.ts:41`, `labs/net.ts:31`, `tests/sim-util.ts:21`, `tests/net-session.test.ts:28` and `tools/balance/pick.ts:42` need no change.
 
 **Tests**
-1. `landing`: every row of every hero, form and rank: the landing lies within reach and inside the island from 200 random places; the same call twice gives the same bits; a `path` ends where `pushHero` + `stepHeroMotion` put a real hero (≤ .01 u).
+1. `landing`: every row of every hero, form and rank: the landing lies within reach and inside the island from 200 random places; the same call twice gives the same bits; a `path` ends where `pushHero` + `stepHeroMotion` put a real hero: 3000 random starts on cove, forge and raincity, difference 0.
 2. `hits` against the simulation: cast each damaging ability into a field of 60 still monsters; exactly those with `hits() = true` at the moment it bites have lost health.
-3. `assist`: flyer behind and above the ground point is chosen; hidden shade is not; off chooses nobody; ties to the lower id.
+3. `assist`: flyer behind and above the ground point is chosen; hidden shade is not; off chooses only the one whose body the aim touches; ties to the lower id. Over the line: 150 ms, assist off, a goblin at 2.5 u/s across the aim 10 u away, 200 shots aimed at what the guest sees: at least 90 % hit.
 4. `atk 2` straight shot under a flyer hits it. `atk 0` runs give the same hash as before this change, for 3 islands and 6 heroes (take the hashes first).
-5. `aimer`: every row of 8.2 and 8.3. Above all: `releaseAll()` while holding sends no cast; left held, right pressed and released sends one; a press and release within one tick gives one shot.
+5. `aimer`: every row of 8.2 and 8.3. Left let go .4 s ago and pressed again while right is held: the aim stays. Let go .7 s ago: it is put away. Above all: `releaseAll()` while holding sends no cast; left held, right pressed and released sends one; a press and release within one tick gives one shot.
 6. Mouse: `pointermove` with `buttons` 1 → 3 → 1 gives one press and one release of `Mouse2`.
 7. Packet: round trip of 500 random lists of inputs, `k ≥ 5` inherits the aim; size in the three situations of 4.2; aim changes cost no walking step under 20 % loss.
-8. Guest: cast of every `path` with 120 ms and 2 % loss: correction ≤ .15 u, one gesture, one sound.
+8. Guest: cast of every `path` with 150 ms and 2 % loss, monsters walking at 3 u/s: correction ≤ .15 u, one gesture, one sound, and the one it was drawn to is hit. The same for a ride on Glo, a leap over a wall, and two dashes straight after each other.
 9. Store: old saves with `q`, KeyE, KeyF bound in all combinations: no code twice, nothing unbound, `clickMove` gone.
 10. `tests/input.test.ts`: right stick = camera is now right stick = aim, d-pad = camera. End-to-end scripts: E → F for building; where a script casts with Q, it sends the command `cast` with the slot the ability has in 7.2.
 11. `shapes`: all forty rows exist, `shapeOf` gives a row for every form and rank, and no reach, radius or span shrinks as the rank goes up.

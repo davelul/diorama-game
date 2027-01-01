@@ -1,4 +1,4 @@
-/** Water that leaves the island and never arrives: a pond, its fall, and two springs that come out of the bare rock. Also smoke, and the lamps somebody lost in the clouds. */
+/** Water that leaves the island and never arrives: a pond, its fall, and two springs that come out of the bare rock. Also smoke. */
 import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import { createWaterfall } from '@/render/water';
@@ -7,10 +7,8 @@ import { CEL_GLSL, CEL_UNIFORMS } from '@/render/cel';
 import { PUFF_GLSL } from '@/render/water/puffs';
 import { SUN_SHADOW_GLSL, SUN_SHADOW_UNIFORMS } from '@/render/sunshadow';
 import { Rng } from '@/core/rng';
-import { damp, lerp, smooth } from '@/core/math';
-import { LAMP, PLACES, POND_Y, pondSd, shore } from './land';
+import { PLACES, POND_Y, pondSd, shore } from './land';
 import type { Loop } from './isles';
-import type { CloudSea } from './sea';
 
 /** The pond: one flat pane of paint, light at the shore and deeper in the middle, a few drawn rings, and streaks that gather speed toward the lip. */
 class Pond {
@@ -48,10 +46,10 @@ export class Falls {
     this.group.name = 'falls'; this.group.add(this.pond.mesh);
     // where the channel meets the rim
     let x = 23.3, z = 12.4; for (let i = 0; i < 40 && shore(x, z) < -0.05; i++) { x += 0.012; z += 0.03; } const e = 0.06, gx = shore(x + e, z) - shore(x - e, z), gz = shore(x, z + e) - shore(x, z - e);
-    this.fall(engine, { x, y: POND_Y - 0.03, z, dir: Math.atan2(gx, gz) * 180 / Math.PI, width: 1.25, bottomY: -4.2, speed: 0.85, flow: 1, breakup: 0.28, mist: 1 });
+    this.fall(engine, { x, y: POND_Y - 0.03, z, dir: Math.atan2(gx, gz) * 180 / Math.PI, width: 1.25, bottomY: -19, speed: 0.85, flow: 1, breakup: 0.28, mist: 1 });
     // threads that come out between the courses
     const thread = (isle: string, tx: number, tz: number, down: number, w: number, bottom: number): void => { const l = loops.find((q) => q.isle?.id === isle); if (!l) return; let best = l.pts[0], d = 1e9; for (const p of l.pts) { const q = (p.x - tx) ** 2 + (p.z - tz) ** 2; if (q < d) { d = q; best = p; } } this.fall(engine, { x: best.x + best.nx * 0.18, y: best.y - down, z: best.z + best.nz * 0.18, dir: Math.atan2(best.nx, best.nz) * 180 / Math.PI, width: w, bottomY: bottom, speed: 0.4, flow: 0.55, breakup: 0.95, mist: 0.6 }); };
-    thread('hub', 5.4, 8.4, 0.95, 0.55, -4.0); thread('obs', -4.6, -11.2, 1.1, 0.7, -3.4);
+    thread('hub', 5.4, 8.4, 0.95, 0.9, -17); thread('obs', -4.6, -11.2, 1.1, 1.1, -15);
   }
   private fall(engine: Engine, o: Parameters<typeof createWaterfall>[1]): void { const f = createWaterfall(engine, { pool: false, fade: true, kind: 'fjord', ...o }); this.falls.push(f); this.group.add(f.group); }
   update(dt: number, t: number): void { for (const f of this.falls) f.update(dt, t); }
@@ -65,11 +63,4 @@ export function smoke(at: [number, number, number][]): THREE.Mesh {
     vertexShader: `attribute vec4 aO; uniform float uTime; uniform vec2 uResolution; varying vec2 q, L; varying vec3 k; uniform vec3 uCelDir; void main(){ float s = fract(aO.w*37.7), l = fract(aO.w + uTime*0.07); q = position.xy; vec3 c = aO.xyz; c.y += l*2.3; c.xz += vec2(0.940, 0.342)*pow(l, 1.4)*1.9 + 0.12*l*vec2(sin(uTime*0.5 + s*19.0), cos(uTime*0.43 + s*29.0)); float r = (0.13 + 0.34*pow(l, 0.7))*(0.85 + 0.3*s); vec4 v = viewMatrix*vec4(c, 1.0); k = vec3(l, s, r*projectionMatrix[1][1]*uResolution.y*0.5/max(0.1, -v.z)); L = normalize((viewMatrix*vec4(uCelDir, 0.0)).xy + 1e-4); v.xy += q*r; gl_Position = projectionMatrix*v; }`,
     fragmentShader: `${CEL_GLSL}${PUFF_GLSL} varying vec2 q, L; varying vec3 k; void main(){ vec2 t = puffShape(q, k.y, k.x, k.z, L); if (t.x < 0.01) discard; vec3 a = vec3(0.93, 0.91, 0.95); float o = t.x*0.92*smoothstep(1.0, 0.8, k.x); gl_FragColor = vec4(mix(celShade(a, 0.5), a*uCelKey, t.y)*o, o); }` }));
   m.frustumCulled = false; m.layers.set(LAYER.FX); m.name = 'smoke'; m.userData.noFit = true; return m;
-}
-
-/** Lamps drowned in the cloud: they come on at dusk. Slots 0..8 of the sea's glows; 9..11 belong to the storm */
-export class Drowned {
-  private k = 0; private at: [number, number, number, string, number][] = [[-7.8, -3.0, 11.2, '#ffb35c', 0.95], [7.6, -3.1, 7.6, '#ffab5a', 0.8], [-12.6, -3.0, -3.0, '#ff9a5c', 0.8], [11.2, -3.2, -5.6, '#ffc27a', 0.8], [13.2, -3.0, 14.6, '#ffb05c', 0.85], [-14.6, -3.2, -13.4, '#ff9f5a', 0.7], [23.4, -3.1, -1.4, '#ffc07a', 0.7], [-22.4, -3.0, 2.2, '#7fa6ff', 0.65]];
-  constructor(private sea: CloudSea) { this.at.forEach(([x, y, z, c, k], i) => { const g = sea.glows[i]; g.x = x; g.y = y; g.z = z; g.r = lerp(5, 7.5, k); g.color.set(c); }); const g = sea.glows[8]; g.x = LAMP.x + 0.6; g.y = -2.2; g.z = LAMP.z + 5.4; g.r = 9; g.color.set('#ffae55'); }
-  update(dt: number, t: number, night: number, lamp: number): void { this.k = damp(this.k, smooth(0.12, 0.6, night), 2, dt); this.at.forEach(([, , , , k], i) => { this.sea.glows[i].k = this.k * k * 2.3 * (0.82 + 0.18 * Math.sin(t * 0.7 + i * 2.1) * Math.sin(t * 0.31 + i)); }); this.sea.glows[8].k = 2.6 * this.k * lamp; }
 }

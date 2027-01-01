@@ -1,5 +1,5 @@
 /**
- * One day in the garden, and most of it is evening: a rinsed morning, a white noon, an hour of rose and peach, plum dusk while the paper moon is hoisted, then the blue night everything here is built for, and a pink dawn.
+ * One day in the garden, and most of it is evening: a rinsed morning, a white noon, an hour of rose and peach, plum dusk while the moon wakes, then the blue night everything here is built for, and a pink dawn.
  * At night the light really comes from where the moon hangs (back left), so roofs, crowns and water have bright edges and the house front keeps to its own warm windows.
  */
 import type { AtmoKey } from '../types';

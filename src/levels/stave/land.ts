@@ -6,6 +6,7 @@ import { clamp01, fbm2, noise2, smin, smooth } from '@/core/math';
 import { Path, type P2 } from '@/sim/path';
 import { gridHeight, shapeGround } from '../helpers';
 import type { Bounds, Collider, PathDef, PlotDef } from '../types';
+import { wonders } from './places';
 
 export const BOUNDS: Bounds = { type: 'rect', hx: 30, hz: 26, r: 3 };
 export const WATER_Y = 0;
@@ -44,7 +45,7 @@ export const RUNE = { x: -15.3, z: -2.4, rot: 0.35 };
 export const BRIDGE = { s: 0, x: 0, z: 0, rot: 0, y: 0.98, hx: 1.75, hz: 2.5 };
 { const q = roads[1].nearest(7.6, 16); const p = roads[1].at(q.s); BRIDGE.s = q.s; BRIDGE.x = p.x; BRIDGE.z = p.z; BRIDGE.rot = Math.atan2(p.tx, p.tz); }
 
-/** Dry-stone wall round the churchyard, in stretches; it has been under repair since 1954. */
+/** Dry-stone wall round the churchyard, in stretches; every stone was carried here. */
 export const WALLS: P2[][] = [
   [[-9.5, -7.5], [-10.4, -10.4], [-9.9, -14.2], [-8, -18], [-5.2, -20.6]],
   [[-7.3, -1.7], [-6.0, -1.0]],
@@ -139,7 +140,7 @@ export const BOULDERS: { x: number; z: number; r: number }[] = [
 const LOOSE: [number, number, number][] = [
   [-5.9, -13.0, 0.2], [-7.6, -13.7, 0.35], [-6.4, -15.6, 0.2], [-8.5, -11.9, 0.3], [-4.7, -17.2, 0.25], [-6.7, -17.5, 0.35], [-3.4, -19.4, 0.2], [10.2, -15.8, 0.2], [11.6, -17.4, 0.3], [9.7, -18.2, 0.25], [11.9, -14.8, 0.35], [6.9, -4.7, 0.2], [8.3, -5.6, 0.3], [9.9, -4.9, 0.25],   // graves
   [-19.4, 21.5, 0.5], [-3.8, 21.4, 0.55], [24.4, 11.2, 0.42], [-26.6, -10.6, 0.45], [12.2, -13.4, 0.4],   // stumps
-  [-7.0, -0.2, 0.65], [-5.4, -1.9, 0.5], [-14.4, 19.4, 0.4], [-13.4, 19.15, 0.4], [-8.2, -7.0, 0.45], [15.8, 6.7, 0.35], [15.1, 6.45, 0.35], [-4.4, 22.6, 0.15],   // stone pile, wheelbarrow, mailboxes, roof fund, drowned spruce, birdhouse
+  [-7.0, -0.2, 0.65], [-5.4, -1.9, 0.5], [-14.4, 19.4, 0.4], [-13.4, 19.15, 0.4], [15.8, 6.7, 0.35], [15.1, 6.45, 0.35], [-4.4, 22.6, 0.15],   // stone pile, stone lamp, the small ones with scarves, drowned spruce, the birds' church
 ];
 const FALLEN: [number, number, number, number, number][] = [[-24.4, -19.6, 0.5, 5.6, 0.42], [-13.2, -23.0, -0.3, 4.2, 0.34], [20.2, -23.6, 0.8, 4.8, 0.38], [26.2, 11.6, 1.1, 3.0, 0.26], [-27.2, 21.8, 0.3, 3.2, 0.3], [23.6, 21.0, 0.25, 3.4, 0.28]];
 
@@ -152,5 +153,5 @@ export const colliders: Collider[] = [
   { c: [TROLL.x, TROLL.z], r: 1.45 }, { c: [RUNE.x, RUNE.z], r: 0.5 },
   ...GIANTS.map((g): Collider => ({ c: [g.x, g.z], r: g.r * 1.25 })), ...SPRUCES.map(([x, z, s]): Collider => ({ c: [x, z], r: 0.42 * s })), ...BOULDERS.map((b): Collider => ({ c: [b.x, b.z], r: b.r * 0.95 })),
   ...LOOSE.map(([x, z, r]): Collider => ({ c: [x, z], r })), ...FALLEN.map(([x, z, yaw, l, r]): Collider => ({ c: [x, z], h: [l / 2, r], rot: yaw })), { c: churchPt(-3.1, 6.2), h: [0.95, 0.24], rot: CHURCH.rot - 0.42 }, { c: churchPt(4.9, 6.0), r: 0.36 },
-  ...wallColliders(),
+  ...wallColliders(), ...wonders,
 ];

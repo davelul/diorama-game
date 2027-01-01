@@ -101,6 +101,8 @@ export const colliders: Collider[] = [
   { c: [PLACES.chest.x, PLACES.chest.z], h: [1.25, 0.85], rot: PLACES.chest.rot },
   ...MOUNDS.map(([x, z, r]): Collider => ({ c: [x, z], r: r * 0.72 })),
   ...[-1, 1].map((k): Collider => ({ c: [PLACES.arch.x + k * 2.1 * Math.cos(PLACES.arch.rot), PLACES.arch.z - k * 2.1 * Math.sin(PLACES.arch.rot)], r: 0.9 })),
+  // round four: what has been put up on open ground since (props.ts LONE)
+  { c: [-9.6, -13.4], r: 0.9 }, { c: [10.6, -13.2], r: 0.9 }, { c: [27, -8], r: 1.2 }, { c: [-9, -10], r: 0.4 }, { c: [-26.5, 20], r: 1.4 }, { c: [20.8, 21.6], r: 1.1 }, { c: [19.5, 8], r: 0.6 }, { c: [-4, 23], r: 0.6 },
 ];
 export const blocked = (x: number, z: number): boolean => Math.abs(x) > 29.0 || Math.abs(z) > 25.0;
 

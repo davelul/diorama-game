@@ -3,13 +3,18 @@ import { Batch, ball, barrel, bench, box, cyl, firewood, flag, house, lantern, l
 import { heap, kicksled, skis, sledge } from '@/levels/aurora/hamlet';
 import { dogAsleep, fishingHole, watcher } from '@/levels/aurora/life';
 import { TAU, lerp } from '@/core/math';
+import { starlet } from '../kit/runes';
 import { BOATHOUSE, CABIN, CAMPFIRE, FENCES, HOLE, ICE_Y, LAVVOS, PRIVY, ROWBOAT, SIGN, SNOWHOLE, at3, height } from './land';
 
 /** Lavvo: a ring of poles that meet at the top and canvas round them. At night the canvas glows, warmest at the bottom where the fire is. Door toward +Z */
 function lavvo(b: Batch, k: number, seed: number): void {
   const H = 3.9 * k, R = 2.35 * k, N = 18, rad = (v: number): number => R * (1 - v) + 0.30 * k * v + 0.06 * Math.sin(v * Math.PI) * R * -1;
   const skin = (v0: number, v1: number, color: string, glow: number): void => { b.add(sheet(N * 2, 3, (u, q) => { const v = lerp(v0, v1, q), a = 0.20 + u * (TAU - 0.40), r = rad(v) * (1 + 0.035 * Math.cos(a * N * 0.5) * (1 - v)); return [Math.sin(a) * r, 0.02 + H * v, Math.cos(a) * r]; }, { thick: 0.03 }), glow ? ['canvas', { emissive: glow, night: 1, flicker: 0.12 }] : 'canvas', { color, bucket: 'solid', top: 'snow', topAmount: 0.12, jitter: 0.02 }); };
-  skin(0, 0.10, '#8f7f6c', 0.12); skin(0.10, 0.42, '#f0b878', 0.46); skin(0.42, 0.70, '#e0a468', 0.26); skin(0.70, 1, '#7d6c5e', 0);
+  skin(0, 0.13, '#3d4aa0', 0.10); skin(0.13, 0.44, '#f6cf96', 0.46); skin(0.44, 0.72, '#e8b074', 0.26); skin(0.72, 1, '#3d4aa0', 0);
+  // the sky they travel under, sewn on: large stars round the middle, small ones over them, the moon beside the door
+  const lean = -Math.atan2(R - 0.3 * k, H), on = (a: number, v: number, fn: () => void): void => void b.at([Math.sin(a) * (rad(v) + 0.07), 0.02 + H * v, Math.cos(a) * (rad(v) + 0.07)], [0, a, 0], () => b.at([0, 0, 0], [lean, 0, 0], fn)), G = { surface: 'glow.paper', deep: 0.05 } as const;
+  for (let i = 0; i < 7; i++) { const a = 0.80 + (i / 6) * (TAU - 1.6); on(a, 0.29, () => starlet(b, 0.40 * k, { ...G, color: i % 2 ? '#fff2c0' : '#4f62c8', n: i % 2 ? 8 : 4, q: i % 2 ? 0.55 : 0.34 })); if (i < 6) on(a + (TAU - 1.6) / 12, 0.56, () => starlet(b, 0.21 * k, { ...G, color: '#fff2c0' })); }
+  for (let i = 0; i < 14; i++) on(0.42 + (i / 13) * (TAU - 0.84), 0.065, () => starlet(b, 0.12 * k, { ...G, color: '#ffe08a' }));
   for (let i = 0; i < 11; i++) { const a = (i / 11) * TAU + 0.28, r0 = R * 1.0, c = Math.sin(a), s = Math.cos(a), t = 1.17 + 0.09 * Math.sin(i * 2.4 + seed); b.add(tube([[c * r0, 0, s * r0], [c * r0 * (1 - 0.92), H * 0.965, s * r0 * (1 - 0.92)], [c * r0 * (1 - 1.04 * t), H * t, s * r0 * (1 - 1.04 * t)]], 0.045 * k, { around: 5, smooth: false }), 'birch', { color: '#cdb594', top: 'none' }); }
   // door: a flap thrown aside, and the light inside
   b.add(sheet(2, 4, (u, v) => { const a = (u - 0.5) * 0.40, r = rad(v * 0.52) - 0.05; return [Math.sin(a) * r, 0.03 + H * 0.52 * v, Math.cos(a) * r]; }, { thick: 0.02 }), ['canvas', { emissive: 0.9, night: 0.8, flicker: 0.12 }], { color: '#ffa03c', bucket: 'solid', top: 'none' });

@@ -38,17 +38,19 @@ A goblin is two heads tall. It reaches a Warden's chest. Nobody in this game is 
 
 ## 2. Weak and tough
 
-One rule per family, so that it can be learned in an evening. Exceptions are only bosses and balloon, and each has a reason one can see.
+One rule per family, so that it can be learned in an evening. The exceptions are bosses and three goblins that carry something (a wet barrel, a door, a balloon), and each has a reason one can see. Two rules for the whole table: **no element is right against everybody** (fire used to be), and **nothing that flies is tough against an element that the towers and branches for the air carry**, so that the answer on the plate is never the wrong one.
 
 | family | weak to | why, in words used in the bestiary | tough against | why |
 |---|---|---|---|---|
-| goblins | **fire** | cloth, straw, tar and powder | none | a goblin is a goblin |
+| goblins | **fire** | cloth, straw, tar and powder | **frost** | four layers of stolen wool |
 | slimes | **storm** | wet all through | **fire** | too wet to burn |
 | stone folk | **wild** | roots split stone | **storm** | lightning goes to ground |
 | gloom | **storm** | a flash tears the dark apart | **frost** | was born cold |
-| wings | **frost** | ice on the wings | **wild** | nothing grows that high |
+| wings | **frost** | ice on the wings | none | |
 
-Exceptions: `mouse` weak fire, tough **wild** (eats brambles) · `spider` weak **fire** (silk burns), tough frost · `dragon` weak **fire**, tough **frost** · `balloon` weak **fire** (bedsheets), tough wild. `moth` follows the wings, not the slimes.
+Exceptions: `larva` weak **storm** (the barrel is wet), tough nothing · `knight` weak **wild** (the door was a tree once), tough nothing · `balloon` weak fire (bedsheets), tough nothing · `mouse` weak fire, tough **wild** (eats brambles) · `dragon` weak **fire**, tough **frost**. `spider` follows the gloom. `moth` follows the wings, not the slimes.
+
+Tough against frost is about **damage and the mark** only: the cold slows and freezes a goblin as much as anybody.
 
 Fields on `EnemyDef`: `kin: KinId`, `weak: ElementId`, `tough: ElementId | ''`.
 
@@ -68,14 +70,15 @@ How it shows:
 | goblin weak | cloth, straw and tar | tøy, halm og tjære |
 | slime weak | wet all through | våt tvers igjennom |
 | slime tough | too wet to burn | for våt til å brenne |
+| goblin tough | four layers of stolen wool | fire lag stjålet ull |
 | stone weak | roots split stone | røtter sprenger stein |
 | stone tough | it goes straight to ground | det går rett i jorda |
 | gloom weak | a flash tears the dark apart | et lynglimt river mørket i to |
 | gloom tough | was born cold | er født kald |
 | wing weak | ice on the wings | is på vingene |
-| wing tough | nothing grows that high | ingenting gror så høyt |
 | mouse tough | eats brambles | spiser torner |
-| spider weak | silk burns | spinn brenner |
+| larva weak | the barrel is wet | tønna er våt |
+| knight weak | the door remembers being a tree | døra husker at den var et tre |
 | dragon weak | she has missed it | hun har savnet den |
 | dragon tough | it is all she has | det er alt hun har |
 | balloon weak | bedsheets burn | laken brenner |
@@ -97,7 +100,7 @@ export const KIN: Record<KinId, { name: L }> = {
 E('silverfish', l('Darkling', 'Mørkling'), l('Darklings', 'Mørklinger'), 'gloom', { hp: 15, speed: 3.7, bounty: 1.3, bite: 2, lamp: 1, radius: .32, height: .35, cost: .45, tags: ['swarm', 'fast'], pinAt: 80, w: 'storm', t: 'frost' },
   l('Fast, frail, and never alone.', 'Rask, skjør og aldri alene.'),
   l('A piece of the night that never learned to stand still.', 'En bit av natta som aldri lærte å stå stille.')),
-E('beetle', l('Goblin', 'Goblin'), l('Goblins', 'Gobliner'), 'goblin', { hp: 38, speed: 2.3, bounty: 3.7, bite: 4, lamp: 2, radius: .5, height: .6, cost: 1, tags: ['base'], pinAt: 80, w: 'fire', t: '' },
+E('beetle', l('Goblin', 'Goblin'), l('Goblins', 'Gobliner'), 'goblin', { hp: 38, speed: 2.3, bounty: 3.7, bite: 4, lamp: 2, radius: .5, height: .6, cost: 1, tags: ['base'], pinAt: 80, w: 'fire', t: 'frost' },
   l('Walks the road. That is the whole plan.', 'Går langs veien. Det er hele planen.'),
   l('Was told there would be fire and soup. Has brought a spoon.', 'Har hørt at det skal være ild og suppe. Har tatt med skje.')),
 E('dustbunny', l('Slime', 'Slimklump'), l('Slimes', 'Slimklumper'), 'slime', { hp: 62, speed: 1.9, bounty: 2.6, bite: 4, lamp: 3, radius: .7, height: .9, cost: 1.9, tags: ['base', 'swarm'], pinAt: 40, w: 'storm', t: 'fire' },
@@ -106,31 +109,31 @@ E('dustbunny', l('Slime', 'Slimklump'), l('Slimes', 'Slimklumper'), 'slime', { h
 E('dustling', l('Slimelet', 'Slimdråpe'), l('Slimelets', 'Slimdråper'), 'slime', { hp: 15, speed: 3, bounty: 1.2, bite: 2, lamp: 1, radius: .36, height: .4, cost: .4, tags: ['swarm', 'minion'], pinAt: 100, w: 'storm', t: 'fire' },
   l('A third of a slime, in twice the hurry.', 'En tredel av en slimklump, med dobbelt så dårlig tid.'),
   l('Will be a whole slime one day. Has told everyone.', 'Skal bli en hel slimklump en dag. Det har den fortalt alle.')),
-E('moth', l('Winged Slime', 'Vingeslim'), l('Winged Slimes', 'Vingeslim'), 'wing', { hp: 32, speed: 2.7, bounty: 3.8, bite: 3, lamp: 2, radius: .55, height: .6, cost: 1.2, alt: 2.3, tags: ['air'], pinAt: 60, w: 'frost', t: 'wild' },
+E('moth', l('Winged Slime', 'Vingeslim'), l('Winged Slimes', 'Vingeslim'), 'wing', { hp: 32, speed: 2.7, bounty: 3.8, bite: 3, lamp: 2, radius: .55, height: .6, cost: 1.2, alt: 2.3, tags: ['air'], pinAt: 60, w: 'frost', t: '' },
   l('Flies its own way, over walls and roads. Only what reaches the air can touch it.', 'Flyr sin egen vei, over murer og veier. Bare det som når opp i lufta, kan treffe den.'),
   l('Nobody has told it that slimes cannot fly.', 'Ingen har fortalt den at slim ikke kan fly.')),
 E('pillbug', l('Boulderback', 'Rullestein'), l('Boulderbacks', 'Rullesteiner'), 'stone', { hp: 78, speed: 1.7, armour: 7, bounty: 6.3, bite: 5, lamp: 4, radius: .6, height: .7, cost: 2.2, tags: ['armour'], pinAt: 40, w: 'wild', t: 'storm' },
   l('Curls up and rolls, fast and hard. A wall stops it, and the wall notices.', 'Krøller seg sammen og ruller, fort og hardt. En mur stopper den, og det merker muren.'),
   l('Lies still for a hundred years. Then it finds a slope.', 'Ligger stille i hundre år. Så finner den en bakke.')),
-E('ant', l('Spear Goblin', 'Spydgoblin'), l('Spear Goblins', 'Spydgobliner'), 'goblin', { hp: 26, speed: 2.5, bounty: 2, bite: 3, lamp: 1, radius: .38, height: .4, cost: .65, tags: ['swarm'], pinAt: 120, w: 'fire', t: '' },
+E('ant', l('Spear Goblin', 'Spydgoblin'), l('Spear Goblins', 'Spydgobliner'), 'goblin', { hp: 26, speed: 2.5, bounty: 2, bite: 3, lamp: 1, radius: .38, height: .4, cost: .65, tags: ['swarm'], pinAt: 120, w: 'fire', t: 'frost' },
   l('They march in step, in one long column. Hit the column, not the goblin.', 'De går i takt, i én lang rekke. Slå på rekka, ikke på goblinen.'),
   l('They drill at night, under the clouds, to a drum that is really a pot.', 'De øver om natta, nede under skyene, til en tromme som egentlig er ei gryte.')),
-E('earwig', l('Cutpurse', 'Lommetyv'), l('Cutpurses', 'Lommetyver'), 'goblin', { hp: 60, speed: 3, armour: 1, bounty: 6.3, bite: 11, lamp: 3, radius: .5, height: .45, cost: 1.9, tags: ['hunter', 'fast'], pinAt: 40, w: 'fire', t: '' },
+E('earwig', l('Cutpurse', 'Lommetyv'), l('Cutpurses', 'Lommetyver'), 'goblin', { hp: 60, speed: 3, armour: 1, bounty: 6.3, bite: 11, lamp: 3, radius: .5, height: .45, cost: 1.9, tags: ['hunter', 'fast'], pinAt: 40, w: 'fire', t: 'frost' },
   l('Grabs coins off the road and runs home with them. Fell it, and they are yours again.', 'Rapper mynter fra veien og løper hjem med dem. Feller du den, er de dine igjen.'),
   l('Says it is only borrowing. Has said so for years.', 'Sier at den bare låner. Det har den sagt i årevis.')),
-E('larva', l('Barrel Goblin', 'Tønnegoblin'), l('Barrel Goblins', 'Tønnegobliner'), 'goblin', { hp: 46, speed: 1.6, shield: 62, bounty: 6.3, bite: 5, lamp: 3, radius: .5, height: .55, cost: 2, tags: ['base', 'armour'], pinAt: 40, w: 'fire', t: '' },
+E('larva', l('Barrel Goblin', 'Tønnegoblin'), l('Barrel Goblins', 'Tønnegobliner'), 'goblin', { hp: 46, speed: 1.6, shield: 62, bounty: 6.3, bite: 5, lamp: 3, radius: .5, height: .55, cost: 2, tags: ['base', 'armour'], pinAt: 40, w: 'storm', t: '' },
   l('The barrel takes the first blows. Without it, the goblin runs.', 'Tønna tar de første slagene. Uten den løper goblinen.'),
   l('There used to be herring in it. There still is, a little.', 'Det var sild i tønna før. Det er det litt ennå.')),
 E('woodworm', l('Stone Mole', 'Steinmuldvarp'), l('Stone Moles', 'Steinmuldvarper'), 'stone', { hp: 70, speed: 1.95, armour: 2, bounty: 6.3, bite: 6, lamp: 3, radius: .5, height: .6, cost: 2.4, tags: ['base'], pinAt: 40, w: 'wild', t: 'storm' },
   l('Digs under walls and comes up on the other side. Nothing can hit it down there.', 'Graver seg under murene og kommer opp på den andre siden. Der nede er det ingenting som treffer.'),
   l('Had never seen the sky before. Is not impressed so far.', 'Hadde aldri sett himmelen før. Er foreløpig ikke imponert.')),
-E('weevil', l('Tar Thrower', 'Tjærekaster'), l('Tar Throwers', 'Tjærekastere'), 'goblin', { hp: 70, speed: 1.9, armour: 3, bounty: 7.5, bite: 5, lamp: 3, radius: .55, height: .7, cost: 2.5, tags: ['siege'], pinAt: 40, w: 'fire', t: '' },
+E('weevil', l('Tar Thrower', 'Tjærekaster'), l('Tar Throwers', 'Tjærekastere'), 'goblin', { hp: 70, speed: 1.9, armour: 3, bounty: 7.5, bite: 5, lamp: 3, radius: .55, height: .7, cost: 2.5, tags: ['siege'], pinAt: 40, w: 'fire', t: 'frost' },
   l('Throws tar at the towers, and they stick. Stand beside a tower to free it.', 'Kaster tjære på tårnene, så de setter seg fast. Stå ved et tårn, så løsner det.'),
   l('Throws with its left hand and eats with its left hand. Has regretted it.', 'Kaster med venstre hånd og spiser med venstre hånd. Har angret.')),
-E('mold', l('Shaman', 'Sjaman'), l('Shamans', 'Sjamaner'), 'goblin', { hp: 165, speed: 1.15, bounty: 10, bite: 6, lamp: 5, radius: .8, height: 1, cost: 3.4, tags: ['support', 'tank'], pinAt: 30, w: 'fire', t: '' },
+E('mold', l('Shaman', 'Sjaman'), l('Shamans', 'Sjamaner'), 'goblin', { hp: 165, speed: 1.15, bounty: 10, bite: 6, lamp: 5, radius: .8, height: 1, cost: 3.4, tags: ['support', 'tank'], pinAt: 30, w: 'fire', t: 'frost' },
   l('Mends everyone around it, and leaves healing smoke where it falls. Take it first.', 'Lapper sammen alle rundt seg og legger igjen legende røyk der den faller. Ta den først.'),
   l('Knows eleven herbs, and uses all of them at once.', 'Kan elleve urter og bruker alle på én gang.')),
-E('hornet', l('Wasp Rider', 'Vepserytter'), l('Wasp Riders', 'Vepseryttere'), 'wing', { hp: 86, speed: 2.9, armour: 3, bounty: 10, bite: 13, lamp: 3, radius: .6, height: .6, cost: 3.6, alt: 2.1, tags: ['air', 'hunter'], pinAt: 30, w: 'frost', t: 'wild' },
+E('hornet', l('Wasp Rider', 'Vepserytter'), l('Wasp Riders', 'Vepseryttere'), 'wing', { hp: 86, speed: 2.9, armour: 3, bounty: 10, bite: 13, lamp: 3, radius: .6, height: .6, cost: 3.6, alt: 2.1, tags: ['air', 'hunter'], pinAt: 30, w: 'frost', t: '' },
   l('Lands on your dearest tower and stings it still. Stand beside the tower to drive it off.', 'Setter seg på det dyreste tårnet ditt og stikker det stille. Stå ved tårnet, så jager du den.'),
   l('The goblin thinks it is steering.', 'Goblinen tror det er han som styrer.')),
 E('stag', l('Golem', 'Golem'), l('Golems', 'Golemer'), 'stone', { hp: 440, speed: 1.3, armour: 9, bounty: 35, bite: 22, lamp: 4, radius: 1, height: 1.2, cost: 12, cc: .6, tags: ['tank', 'armour'], pinAt: 12, w: 'wild', t: 'storm' },
@@ -139,7 +142,7 @@ E('stag', l('Golem', 'Golem'), l('Golems', 'Golemer'), 'stone', { hp: 440, speed
 E('spiderling', l('Spiderling', 'Edderkoppunge'), l('Spiderlings', 'Edderkoppunger'), 'gloom', { hp: 13, speed: 3.5, bounty: .6, bite: 2, lamp: 1, radius: .3, height: .3, cost: .35, tags: ['swarm', 'minion', 'fast'], pinAt: 100, w: 'storm', t: 'frost' },
   l('Swarms around its mother. She makes more.', 'Myldrer rundt mora si. Hun lager flere.'),
   l('Eight legs and no patience.', 'Åtte bein og ingen tålmodighet.')),
-E('spider', l('The Spider Queen', 'Edderkoppdronninga'), l('Spider Queens', 'Edderkoppdronninger'), 'gloom', { hp: 4000, speed: 1.25, armour: 3, bounty: 160, bite: 20, lamp: 7, radius: 1.5, height: 2, cost: 30, cc: .3, tags: ['boss'], pinAt: 3, boss: true, w: 'fire', t: 'frost' },
+E('spider', l('The Spider Queen', 'Edderkoppdronninga'), l('Spider Queens', 'Edderkoppdronninger'), 'gloom', { hp: 4000, speed: 1.25, armour: 3, bounty: 160, bite: 20, lamp: 7, radius: 1.5, height: 2, cost: 30, cc: .3, tags: ['boss'], pinAt: 3, boss: true, w: 'storm', t: 'frost' },
   l('Spins towers in, two at a time, and breeds along the way.', 'Spinner inn tårnene, to om gangen, og legger egg underveis.'),
   l('Has four thousand children and remembers every name.', 'Har fire tusen unger og husker navnet på alle.')),
 E('centipede', l('The Lindworm', 'Lindormen'), l('Lindworms', 'Lindormer'), 'stone', { hp: 4400, speed: 1.35, armour: 5, bounty: 160, bite: 18, lamp: 7, radius: 1.1, height: 1, cost: 30, cc: .3, tags: ['boss'], pinAt: 3, boss: true, w: 'wild', t: 'storm' },
@@ -148,28 +151,28 @@ E('centipede', l('The Lindworm', 'Lindormen'), l('Lindworms', 'Lindormer'), 'sto
 E('mouse', l('The Troll King', 'Trollkongen'), l('Troll Kings', 'Trollkonger'), 'goblin', { hp: 5200, speed: 1.3, bounty: 185, bite: 30, lamp: 8, radius: 1.9, height: 2.6, cost: 34, cc: .3, tags: ['boss'], pinAt: 3, boss: true, w: 'fire', t: 'wild' },
   l('Eats walls, pockets coins and charges. A wall in the middle of his run knocks him silly.', 'Spiser murer, stikker til seg mynter og stormer. En mur midt i løpet slår ham ør.'),
   l('Crowned himself. Nobody felt like arguing.', 'Kronte seg selv. Ingen hadde lyst til å krangle om det.')),
-E('hawkmoth', l('The Night Owl', 'Nattugla'), l('Night Owls', 'Nattugler'), 'wing', { hp: 4300, speed: 1.35, armour: 3, bounty: 195, bite: 18, lamp: 7, radius: 1.7, height: 1.4, cost: 36, alt: 3, cc: .3, tags: ['boss', 'air'], pinAt: 3, boss: true, w: 'frost', t: 'wild' },
+E('hawkmoth', l('The Night Owl', 'Nattugla'), l('Night Owls', 'Nattugler'), 'wing', { hp: 4300, speed: 1.35, armour: 3, bounty: 195, bite: 18, lamp: 7, radius: 1.7, height: 1.4, cost: 36, alt: 3, cc: .3, tags: ['boss', 'air'], pinAt: 3, boss: true, w: 'frost', t: '' },
   l('Never walks. Puts out lights, beats up dust, and dives now and then. That is your moment.', 'Går aldri. Slukker lys, virvler opp støv og stuper nå og da. Da er det din tur.'),
   l('Sleeps all day, and blames everybody else for it.', 'Sover hele dagen og gir alle andre skylda.')),
 
 // ---- seven new
-E('bats', l('Bat', 'Flaggermus'), l('Bats', 'Flaggermus'), 'wing', { hp: 9, speed: 3.4, bounty: .8, bite: 1, lamp: 1, radius: .3, height: .35, cost: .34, alt: 2.2, tags: ['air', 'swarm'], pinAt: 120, w: 'frost', t: 'wild' },
+E('bats', l('Bat', 'Flaggermus'), l('Bats', 'Flaggermus'), 'wing', { hp: 9, speed: 3.4, bounty: .8, bite: 1, lamp: 1, radius: .3, height: .35, cost: .34, alt: 2.2, tags: ['air', 'swarm'], pinAt: 120, w: 'frost', t: '' },
   l('They come as one flock and cross fast. One arrow at a time is not enough.', 'De kommer som én flokk og flyr fort. Én pil om gangen er ikke nok.'),
   l('Find their way by shouting. Have never learned to keep it down.', 'Finner veien ved å rope. Har aldri lært å dempe seg.')),
-E('balloon', l('Goblin Balloon', 'Goblinballong'), l('Goblin Balloons', 'Goblinballonger'), 'goblin', { hp: 150, speed: 1.55, bounty: 9, bite: 4, lamp: 4, radius: .95, height: 1.9, cost: 4.8, alt: 2.9, cc: .8, tags: ['air'], pinAt: 20, w: 'fire', t: 'wild' },
+E('balloon', l('Goblin Balloon', 'Goblinballong'), l('Goblin Balloons', 'Goblinballonger'), 'goblin', { hp: 150, speed: 1.55, bounty: 9, bite: 4, lamp: 4, radius: .95, height: 1.9, cost: 4.8, alt: 2.9, cc: .8, tags: ['air'], pinAt: 20, w: 'fire', t: '' },
   l('Flies over the walls and lets three goblins down. Shoot it early, and they land hard.', 'Flyr over murene og slipper ned tre gobliner. Skyt den ned tidlig, så lander de hardt.'),
   l('Sewn from forty stolen bedsheets. Some of them are still warm.', 'Sydd av førti stjålne laken. Noen av dem er varme ennå.')),
-E('wyvern', l('Wyvern', 'Wyvern'), l('Wyverns', 'Wyverner'), 'wing', { hp: 230, speed: 2.35, armour: 8, bounty: 23, bite: 14, lamp: 5, radius: .9, height: .9, cost: 8, alt: 2.6, cc: .7, tags: ['air', 'armour'], pinAt: 12, w: 'frost', t: 'wild' },
+E('wyvern', l('Wyvern', 'Wyvern'), l('Wyverns', 'Wyverner'), 'wing', { hp: 230, speed: 2.35, armour: 8, bounty: 23, bite: 14, lamp: 5, radius: .9, height: .9, cost: 8, alt: 2.6, cc: .7, tags: ['air', 'armour'], pinAt: 12, w: 'frost', t: '' },
   l('Its scales shrug off small hits. It swoops at soldiers and walls, and down there it is soft.', 'Skjellene tåler småtreff. Den stuper på soldater og murer, og der nede er den myk.'),
   l('Has two legs where a dragon has four. Do not bring it up.', 'Har to bein der en drage har fire. Ikke nevn det.')),
-E('knight', l('Shield-Bearer', 'Skjoldbærer'), l('Shield-Bearers', 'Skjoldbærere'), 'goblin', { hp: 118, speed: 1.5, armour: 2, bounty: 10.5, bite: 7, lamp: 4, radius: .62, height: 1.1, cost: 3.6, cc: .8, tags: ['armour', 'base'], pinAt: 30, w: 'fire', t: '' },
+E('knight', l('Shield-Bearer', 'Skjoldbærer'), l('Shield-Bearers', 'Skjoldbærere'), 'goblin', { hp: 118, speed: 1.5, armour: 2, bounty: 10.5, bite: 7, lamp: 4, radius: .62, height: 1.1, cost: 3.6, cc: .8, tags: ['armour', 'base'], pinAt: 30, w: 'wild', t: '' },
   l('The shield stops whatever comes from the front. Hit it from the side or from behind.', 'Skjoldet stopper alt som kommer forfra. Treff den fra siden eller bakfra.'),
   l('The shield is a door. Somewhere there is a castle with a draught.', 'Skjoldet er ei dør. Et sted står det en borg med trekk.')),
 E('shade', l('Shade', 'Skygge'), l('Shades', 'Skygger'), 'gloom', { hp: 44, speed: 2.5, bounty: 5.4, bite: 6, lamp: 3, radius: .45, height: 1, cost: 1.9, tags: ['hunter'], pinAt: 40, w: 'storm', t: 'frost' },
   l('Slips out of sight. The Hearth, a Warden close by or a hit brings it back.', 'Glir ut av syne. Stjerneilden, en vokter like ved eller et treff gjør den synlig igjen.'),
   l('Followed somebody home once. They never turned round.', 'Fulgte etter noen hjem en gang. De snudde seg aldri.')),
-E('sapper', l('Powder Goblin', 'Kruttgoblin'), l('Powder Goblins', 'Kruttgobliner'), 'goblin', { hp: 34, speed: 2.6, bounty: 4, bite: 0, lamp: 6, radius: .45, height: .65, cost: 1.5, tags: ['siege', 'fast'], pinAt: 40, w: 'fire', t: '' },
-  l('Runs at walls and soldiers with a lit keg. Fell it among its own, and the bang is yours.', 'Løper mot murer og soldater med en tent kagge. Feller du den midt blant sine egne, er smellet ditt.'),
+E('sapper', l('Powder Goblin', 'Kruttgoblin'), l('Powder Goblins', 'Kruttgobliner'), 'goblin', { hp: 34, speed: 2.6, bounty: 4, bite: 0, lamp: 6, radius: .45, height: .65, cost: 1.5, tags: ['siege', 'fast'], pinAt: 40, w: 'fire', t: 'frost' },
+  l('Runs at walls and soldiers with a lit keg. Fell it among its own, and the bang is yours.', 'Løper mot murer og soldater med en tent kagge. Feller du den midt i flokken, er smellet ditt.'),
   l('Very well liked. Always given plenty of room.', 'Svært godt likt. Får alltid god plass.')),
 E('dragon', l('The Ash Dragon', 'Askedragen'), l('Ash Dragons', 'Askedrager'), 'wing', { hp: 4600, speed: 1.5, armour: 4, bounty: 205, bite: 22, lamp: 8, radius: 1.8, height: 1.6, cost: 38, alt: 3.2, cc: .3, tags: ['boss', 'air'], pinAt: 3, boss: true, w: 'fire', t: 'frost' },
   l('Flies in, lands on the road and breathes along it. Strike while she gets her breath back.', 'Flyr inn, lander på veien og blåser langs den. Slå til mens hun henter pusten.'),
@@ -499,7 +502,7 @@ Gates in the sky (`world.md` 4) need the same opening measures as today: `w`, `h
 ### 9.1 What was wrong, measured
 I ran today's composer over 24 seeds per island. **On five of the twelve islands most runs never have a wave of wings at all** (none in 21 of 24 runs at the cove, aurora 16, oasis 16, temple 15, workshop 15), and on six more it is missing in every third run. Flyers come as a handful inside something else, and that is half of why they are overlooked. So the composer gets a promise, and the rosters get more wings.
 
-Share of a run's monsters that fly, by cost, before the promise below (today → new): cove 8 → 9 · mill 12 → 11 · stave 12 → 21 · aurora 18 → 16 · garden 26 → 32 · temple 13 → about 18 · oasis 9 → 13 · raincity 13 → 20 · forge 15 → 24 · aquarium 10 → 18 · clouds 19 → 40 · workshop 11 → 23. (Measured with these rosters before the last small changes to mill, stave and temple.) I expect the promise to add 3 to 6 points. Target: 12 % on the first two, 18 to 28 % later, 40 % in the clouds, where everything flies.
+Share of a run's monsters that fly, by cost, before the promise below (today → new): cove 8 → 9 · mill 12 → about 9 · stave 12 → 21 · aurora 18 → 16 · garden 26 → 32 · temple 13 → about 18 · oasis 9 → 13 · raincity 13 → 20 · forge 15 → 24 · aquarium 10 → 18 · clouds 19 → 40 · workshop 11 → 23. (Measured with these rosters before the last small changes to mill, stave and temple.) I expect the promise to add 3 to 6 points. Target: 12 % on the first two, 18 to 28 % later, 40 % in the clouds, where everything flies.
 
 ### 9.2 Rosters (paste into `src/content/rosters.ts`)
 `waveCount`, `startGold`, `threat` and `infestation` unchanged. `tune` starts at today's value and **must be refitted** when sections 3 and 4 are in: `node tools/balance.mjs --fit --write` (expect the islands with balloons and wyverns to land 3 to 8 % lower).
@@ -507,8 +510,9 @@ Share of a run's monsters that fly, by cost, before the promise below (today →
 ```ts
 cove:     intro: I(['beetle',1,1],['silverfish',2,1],['dustbunny',3,.7],['moth',4,.6],['ant',6,.6],['larva',7,.5],['pillbug',8,.5]),
           miniboss: { enemy: 'stag', wave: 5 }, boss: { enemy: 'spider' }
-mill:     intro: I(['beetle',1,.9],['ant',2,.9],['silverfish',3,.5],['pillbug',4,.6],['bats',5,.7],['sapper',7,.6],['dustbunny',8,.5]),
-          miniboss: { enemy: 'hornet', wave: 6, count: 3 }, boss: { enemy: 'mouse' }
+mill:     intro: I(['beetle',1,.9],['ant',2,.9],['silverfish',3,.5],['pillbug',4,.6],['dustbunny',5,.6],['sapper',7,.6],['bats',8,.6]),
+          visit: { enemy: 'moth', wave: 4, count: 2 }, most: { bats: 10 },
+          miniboss: { enemy: 'hornet', wave: 6, count: 2 }, boss: { enemy: 'mouse' }
 stave:    intro: I(['beetle',1,.9],['silverfish',2,.6],['woodworm',3,.7],['knight',4,.6],['moth',5,.7],['mold',7,.5],['bats',8,.4]),
           miniboss: { enemy: 'spider', wave: 6 }, boss: { enemy: 'centipede' }
 aurora:   intro: I(['silverfish',1,.8],['beetle',1,.8],['shade',3,.7],['moth',4,.7],['earwig',5,.6],['hornet',7,.5],['larva',8,.5]),
@@ -537,7 +541,7 @@ Who is new where, in the order the campaign is played. After the first island th
 | island | never seen before | who leads | the idea of the evening |
 |---|---|---|---|
 | cove | beetle silverfish dustbunny moth ant larva pillbug, stag, spider | the Spider Queen | goblins first. They are the face of the game |
-| mill | bats (w5), sapper (w7), hornet as half-time (w6) | the Troll King | he eats walls, they blow them up |
+| mill | hornet as half-time (w6), sapper (w7), bats (w8) | the Troll King | he eats walls, they blow them up |
 | stave | woodworm (w3), knight (w4), mold (w7) | the Lindworm | forest: what comes from below, and what hides behind a door |
 | aurora | shade (w3), earwig (w5) | the Night Owl | dark and cold; stand close, and you see them |
 | garden | wyvern (w8) | two Spider Queens | wings from the first wave |
@@ -549,10 +553,12 @@ Who is new where, in the order the campaign is played. After the first island th
 | clouds | none | the Night Owl and the Ash Dragon | everything flies |
 | workshop | none | the Ash Dragon, the Spider Queen and the Troll King | all of them |
 
+**Two new fields on a roster**, both only on the mill for now. `visit: { enemy, wave, count }`: so many of a kind the player already knows, as one group at .6 of that wave's span, outside the budget and the composer's choices, never in `gates`' debut sign. It is there so that wings are seen once more, small, before they matter. `most: Partial<Record<EnemyId, number>>`: never more of that kind in one wave on this island; what is over goes to the other kinds of the wave. Beside these, every roster gets `suits: TowerId[]` (`towers.md` 3.2).
+
 Debut rules (kept, with two additions):
 1. A kind's first wave is theme `debut`: it opens the wave, .3 of the budget, and comes again past the middle.
 2. At most two debuts in one wave, and never two flyers, and never `knight` with `shade`.
-3. New: a flyer's debut wave has **no other flyers** in the escort, so that the lesson is one lesson.
+3. New: a flyer's debut wave has **no other flyers** in the escort (a `visit` is never put in one), so that the lesson is one lesson.
 4. New: cost ≥ 8 at debut: one, not a pair (`wyvern` is 8).
 
 ### 9.3 Composer changes (`src/sim/waves.ts`)
@@ -887,8 +893,17 @@ The rule: **three warnings, each at its own time, each in its own form, none of 
 | when | what | asks of you |
 |---|---|---|
 | the whole building phase | the card says it, the sky shows the way | build something |
-| 5 s before the first | a horn, a banner, an arrow | look there |
+| 5 s before the first | a horn and an arrow; the first times a banner as well | look there |
 | while they fly | shadow, ring and line under each, an arrow if you look elsewhere | aim |
+
+**How much, and when.** A warning that is given forty times is furniture. So there are two sizes:
+
+| size | when | what |
+|---|---|---|
+| **full** | the first two waves of a run that bring wings · the first wave of a run with a flying kind that has not flown in it yet · a boss in the air | everything in this section |
+| **plain** | all other waves | the horn, once in the wave · the arrow, with a small wing unfolding from it for 1.2 s in place of the banner · the ribbon in its quiet form (12.4) · the card, rings and lines as always |
+
+`skyNews` decides it (`SkyRoute.full: boolean`, from a small memory on this screen: which flying kinds have come, and how many waves with wings). Somebody who joins in the middle starts with full.
 
 ### 12.1 The look of "air"
 One set of signs for everything that has to do with the air, everywhere (wave card, ribbon, arrow, tower menu, range rings, bestiary, build badges):
@@ -904,11 +919,11 @@ Pure and shared by view, HUD and audio. Called once a frame; does work 10 times 
 ```ts
 export interface SkyRoute { k: number /* air route */; gate: number /* roads + k */; kinds: { enemy: EnemyId; n: number }[]; n: number; boss: boolean;
   eta: number /* seconds of play until the next one is in the light, real time; -1 = none */; out: number /* of this route, alive in the light */; lead: number /* id of the one nearest the Hearth, 0 = none */;
-  state: 'none' | 'coming' | 'soon' | 'here' }
+  state: 'none' | 'coming' | 'soon' | 'here'; full: boolean /* the large warning or the plain one */ }
 export function skyNews(s: GameState, roads: number, routes: number): SkyRoute[];
 export function airCover(s: GameState): { towers: number; heroes: boolean; ok: boolean };
 ```
-- In the building phase: `kinds`, `n` from `s.nextWave` (flyers, `path % routes`); `eta` from `s.gates[roads + k].eta / max(1, s.speed)`; `state` `coming`, and `soon` from 8 s.
+- In the building phase: `kinds`, `n` from `s.nextWave` (flyers, `path % routes`); `eta` from `s.gates[roads + k].eta / max(1, s.speed)`; `state` `coming`, and `soon` from 10 s.
 - In a wave: `kinds` is **remembered from the last building phase on this screen**. Somebody who joins in the middle knows `next` and `left` from the gate, which is enough for everything but the exact list. `n = left + out`.
 - `here` while `out > 0`.
 - **No new state is needed in `GameState` for any part of this section.** The only addition is `nextTheme` (section 9), and it is used for the title of the card.
@@ -950,8 +965,9 @@ Drawing: one material, one draw per route and one more for what is behind things
 
 | state | strength | chevrons | width | when |
 |---|---|---|---|---|
-| coming | .38 | 1.2 u/s | 1.2 | the whole building phase. Grows out of the gate over .9 s when the phase begins, from the gate toward the Hearth |
-| soon | .38 → .75 | 1.2 → 4 u/s | 1.5 | last 8 s before the first one |
+| coming | .38 | 1.2 u/s | 1.2 | the first 6 s of the building phase. Grows out of the gate over .9 s, from the gate toward the Hearth |
+| quiet | only the chevrons, .18 | .6 u/s | 1.2 | the rest of the building phase. Back to .38 at once while the pointer, the finger or the focus is on the air band of the card, or while a tower that reaches the air is held up in the ring |
+| soon | .38 → .75 | 1.2 → 4 u/s | 1.5 | last 10 s before the first one |
 | here | .75 for 4 s, then .20 | 2.5 u/s | 1.2 | from when the first is in the light, while any of the route is alive or still to come |
 | none | fades in .6 s | | | |
 
@@ -970,14 +986,15 @@ Setting `Flight paths / Flyveier`: `Always`, `When building`, `Off` (`Alltid`, `
 Recipe: 440, 587, 880 Hz; .16 s, .16 s, .62 s with 15 ms of silence between; a saw and a square (70/30) through lowpass 2400 (q 1.2) that opens 600 Hz on each note; breath noise bandpass 1.8 kHz at −22 dB; the last note bends 12 cents up and has a 5.5 Hz vibrato from .25 s; echo 190 ms, two taps. Gain .6, prio 3, panned 40 % toward the gate's side. `mix.duck(.72, 1.4)`. Then from the gate itself `loop_wings`, .9 s in.
 For a flock of bats the last note is answered by `bat_flock`; for a boss the horn is played twice, the second time a fourth lower, and the boss's own sound follows as today.
 
-When: the first time `min(eta)` over the routes falls to **5 s** (real time) or less, and nothing has flown, and no horn has sounded, for 14 s. At most **two** horns a wave. A bell rung early: the composer guarantees 2.5 s in the wave (section 9.3), the horn then sounds at once. If the wave has flyers only from half-way, it sounds then, not at the start. That is the point of it.
+When: the first time `min(eta)` over the routes falls to **5 s** (real time) or less, and nothing has flown, and no horn has sounded, for 14 s. **One** horn a wave. A bell rung early: the composer guarantees 2.5 s in the wave (section 9.3), the horn then sounds at once. If the wave has flyers only from half-way, it sounds then, not at the start. That is the point of it.
 Everybody in a team hears it at their own screen. Nothing is sent.
 
 ### 12.6 The banner
+Only with the full warning (top of section 12). With the plain one the arrow of 12.7 does it alone, and unfolds a small wing.
 Own element `.skybanner` under the wave strip, **not** in the queue of titles: a title card or the boss card would push it out.
 - 300 × 46 px (phone: full width minus 24, 40 high), slanted, `--air` with ink edge, a wing at each end, white text. From the top: in .22 s, stands 3.0 s, out .25 s.
 - Text, one line: `From the air` / `Fra lufta`, then pictures and numbers, then the side arrow and side word.
-- Two routes at the same time: one banner, two sides. A new horn inside 3 s: the banner is filled again, not doubled.
+- Two routes at the same time: one banner, two sides. A second route inside 3 s: the banner is filled again, not doubled.
 - During a draft it is above the cards, at the top edge (`.hud.drafting` must not hide it).
 - Boss in the air: the boss card comes as today; the banner is skipped, the horn is not.
 - `aria-live="polite"`: the full sentence from 12.3.
@@ -996,7 +1013,7 @@ Own element `.skybanner` under the wave strip, **not** in the queue of titles: a
 ### 12.8 Nobody can hit the air
 Checked when a building phase begins, and again at 10 s left, if `skyNews` has a route with `n > 0`:
 
-`airCover`: `towers` = standing towers that reach the air (`reachesAir(t)`: `TOWERS[type].air`, or the branch's own, or the awakening's). `heroes` = a living Warden whose basic attack reaches flyers well (`HEROES[h].air`: everybody but Saga, who has to jump for it).
+`airCover`: `towers` = standing towers that reach the air (`reachesAir(t)`: `TOWERS[type].air`, or the branch's own, or the awakening's). `heroes` = a living Warden whose basic attack reaches flyers well (`HEROES[h].air`: everybody but Saga, who has to jump for it). **For Saga alone at Beacon Isle this slip therefore always comes, in the calm before wave 4**, and since a new player's hand is four towers it names the Ballista first: `ANSWER.air` is cut to what is in the hand, and the Ballista is cheapest.
 Warn when `towers === 0` **and** the flyers of the next wave cost together ≥ 1.2 (that is one Winged Slime).
 
 What happens, **once per building phase and at most three times in a run**:
@@ -1038,16 +1055,16 @@ Cost: at most 48 bats and 20 others: 68 shadows, 36 lines. One more draw call. U
 Night Horde: ring shadow for all flyers, line for `hornet balloon wyvern hawkmoth dragon` only, `EF.LOW`'s broken ring for `wyvern` when it sits. The event `cloud` plays `horn_air`, shows its own banner as today with the wing mark, and a wide wing arrow on each side they come from. No ribbon: they have no route.
 
 ### 12.10 The first time
-First flyer ever (`seen` key `enemy2:<id>` for any with alt > 0, kept apart from old saves): after the horn a slip, 8 s: title `They fly` / `De flyr`, text `They take their own way, over walls and roads. The ring on the ground is right under them.` / `De tar sin egen vei, over murer og veier. Ringen på bakken er rett under dem.`
+First flyer ever (`seen` key `hint:flyer`): after the horn a slip, 8 s: title `They fly` / `De flyr`, text `They take their own way, over walls and roads. The ring on the ground is right under them.` / `De tar sin egen vei, over murer og veier. Ringen på bakken er rett under dem.`
 First time something is brought low: `Now everything can reach it.` / `Nå kan alt nå den.` Once in a lifetime each.
-Order of hints: after `build` and `pour`, before `ability`. Never while aiming a held ability. The hint `sky` in `controls.md` (how to hit them) waits until this slip has been gone for 10 s.
+**Which slip may come when, for every slip in the game, stands in one table: `controls.md` 15.3.** This one is `flyer` there, "now everything can reach it" is `low`.
 
 ### 12.11 Text keys
 `S.air`: `title` From the air / Fra lufta · `air` Air / Luft · `ground` Ground / Bakke · `both` Air and ground / Luft og bakke · `none` Nothing here reaches the air / Ingen tårn her når opp i lufta · `noneYet` Nothing reaches them yet / Ingenting når dem ennå · `little` Little reaches them / Lite når dem · `sides` (four) · `paths` Flight paths / Flyveier · `aria`. Today's unused `S.plot.air/ground/noAir/noGround` go.
 
 ### 12.12 How to see that it works
-- Player test: five people, mill wave 5 with the sound **off**, and again with the picture turned grey: all five look toward the right side before the first bat is out.
-- Automatic: for every island and 24 seeds: the time between horn and the first flyer in the light is 2.5 to 5.2 s; no wave with flyers without exactly one or two horns; no slip about air when an air tower stands.
+- Player test: five people, mill wave 8 with the sound **off**, and again with the picture turned grey: all five look toward the right side before the first bat is out.
+- Automatic: for every island and 24 seeds: the time between horn and the first flyer in the light is 2.5 to 5.2 s; no wave with flyers without exactly one horn; no slip about air when an air tower stands.
 
 ---
 
@@ -1065,10 +1082,10 @@ Order of hints: after `build` and `pour`, before `ability`. Never while aiming a
 | foe plate, knight with the door up | From the front: a quarter | Forfra: en firedel |
 | foe plate, shade | The towers cannot see it | Tårnene ser den ikke |
 | foe plate, dragon panting | Out of breath | Andpusten |
-| reveal, floating word, once per shade | There! | Der! |
+| reveal, floating word, once per shade | There. | Der. |
 | damp powder, floating word | Damp | Fuktig |
 | `S.jam.rime` | Iced over | Nediset |
-| `S.jammed.rime` | {tower} is iced over | {tower} er iset ned |
+| `S.jammed.rime` | {tower} is iced over | {tower} er nediset |
 
 The bestiary (`drawer.ts`, `album.ts`): sorted by family in the order goblins, slimes, stone folk, gloom, wings, bosses last in each. A page: family in small type, name, trait as lead, label, numbers, wing or foot, weak and tough with their reason, then the Horde habit under its own small heading `At night` / `Om natta`. Not met yet: black shape of the body, `Not met yet` / `Ikke møtt ennå`, and nothing else, except that the family is shown.
 
@@ -1146,4 +1163,4 @@ Loading: seven more bodies to sculpt at start, about 15 ms each at play quality,
 | flyers that are seen in time | +3 for people, 0 for bots |
 | after refitting `tune` | 0 by definition |
 
-Watch the first three islands with a fresh save and no stardust: cove has only Winged Slimes (wave 4, about 9 % of everything, plus one promised wave, number 9), mill has bats from wave 5. A player with nothing but a Ballista must manage both. If mill falls under the target, move `bats` to wave 8 and `dustbunny` to 5 before touching `tune`.
+Watch the first three islands with a fresh save and no stardust: cove has only Winged Slimes (wave 4, about 9 % of everything, plus one promised wave, number 9), mill two Winged Slimes in wave 4, two hornets at half-time, and bats from wave 8, at most ten at a time. A player with nothing but a Ballista and a Frost Spire must manage both: the middling bot with the four first towers and two blessings wins the mill in at least 55 % on Proper, or `tune` goes down there alone.

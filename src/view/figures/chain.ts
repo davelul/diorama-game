@@ -42,8 +42,8 @@ export class Chain {
     const c = this.c, z = Math.min(0.98, c.damp ?? 0.35), lag = c.lag ?? 0.03, soft = c.soft ?? 0.92, hang = c.hang ?? 0; this.clock += dt * (1 + 0.5 * Math.min(1.5, speed * 0.25)); if (dt <= 0) dt = 1e-4;
     let w0 = c.hz * 6.2832;
     for (let i = 0; i < this.n; i++, w0 *= soft) {
-      const bi = this.first + i, p = rig.parent[bi], l = this.len[i], x = this.tip[i], v = this.vel[i], o = this.old[i]; rig.anchor(bi, base); rest.copy(this.dir[i]).applyQuaternion(rig.quat[p]); if (hang > 0) rest.lerp(down, hang * (i ? 1 : 0.6)).normalize();
-      tgt.copy(base).addScaledVector(rest, l);
+      const bi = this.first + i, p = rig.parent[bi], x = this.tip[i], v = this.vel[i], o = this.old[i]; rig.anchor(bi, base); rest.copy(this.dir[i]).applyQuaternion(rig.quat[p]); if (hang > 0) rest.lerp(down, hang * (i ? 1 : 0.6)).normalize();
+      const l = this.len[i] * rig.scale[p].y; tgt.copy(base).addScaledVector(rest, l);
       if (!this.live || frame.teleport) { x.copy(tgt); v.set(0, 0, 0); o.copy(tgt); }
       else {
         x.applyMatrix4(frame.m); v.applyQuaternion(frame.q); o.applyMatrix4(frame.m); u.subVectors(tgt, o).divideScalar(dt); if (u.lengthSq() > 900) u.setLength(30); o.copy(tgt);

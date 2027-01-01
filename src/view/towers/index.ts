@@ -8,9 +8,11 @@ import type { LogicalLight } from '@/render/lights';
 import type { Branch, Enemy, JamKind, Tower, TowerId } from '@/sim/types';
 import { TOWER_IDS } from '@/sim/types';
 import type { ViewCtx, ViewSystem } from '../types';
-import { BUILD_T, FOLD_T, Rig, WRECK_T, design, hasDesign, stillFrame, variantOf, type Frame, type Variant } from './rig';
+import { BUILD_T, FOLD_T, Rig, WRECK_T, design, finish, hasDesign, stillFrame, variantOf, type Frame, type Variant } from './rig';
 import { R, Q, TowerFx } from './fx';
-import { glassFov } from './glass';
+import { glassFov, glassS } from './glass';
+import { Make } from './make';
+import { snow } from './paint';
 import { LampView, lampDesign } from './lamp';
 import { plotUi } from './ui';
 import { vfxSettings } from '../fx/common';
@@ -19,7 +21,7 @@ export { design, Rig, stillFrame, variantOf } from './rig';
 export { plotUi, setPlotPreview, type PlotPreview } from './ui';
 
 /** top of the foundation above def.height (path plots have only a sill) */
-export const BASE_STD = 0.14, BASE_PATH = 0.045;
+export const BASE_STD = 0.06, BASE_PATH = 0.03;
 /** heading of the object's face: toward the default camera, with a little disorder; barricades follow the road */
 export function plotYaw(ctx: Pick<ViewCtx, 'def'>, i: number): number { const p = ctx.def.plots[i]; if (p.kind === 'path') return p.rot ?? 0; const h = Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453; return ctx.def.camera.yaw * DEG + (h - Math.floor(h) - 0.5) * 0.3; }
 
@@ -37,6 +39,7 @@ export function prewarmTowers(types: readonly TowerId[] = TOWER_IDS, upto: Varia
 const damp = (a: number, b: number, k: number, dt: number): number => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = (a: number): number => { a = (a + Math.PI) % (2 * Math.PI); return a < 0 ? a + Math.PI : a - Math.PI; };
 const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _c = new THREE.Vector3(), SILK = new THREE.Color('#f4f8ff'), GLUE = new THREE.Color('#ffb52e'), DUST = new THREE.Color('#e2cfa8'), STARS = new THREE.Color('#ffd84a'), VENOM = new THREE.Color('#c8f04a'), WARM = new THREE.Color('#ffd45a'), VOLT = new THREE.Color('#9fb0ff'), BURN = new THREE.Color('#ff8a30');
+const SNOW = snow(), PANE = glassS('#9fe8ff');
 const JAM: Record<JamKind, number> = { '': 0, glue: 1, web: 2, sting: 3, dust: 4, knock: 5 };
 /** seconds a tower holds its breath before it changes shape */
 const HUSH = 0.13;
@@ -112,7 +115,8 @@ export function createTowers(ctx: ViewCtx): ViewSystem {
       lamp.update(c, fx); fx.end(); first = false;
     },
     onEvent(e) { if (e.e === 'income') { const v = views.get(e.tower); if (v) { v.eventT = ctx.now; v.earned += e.value; v.rig.data.flash = 0.6; } } else if (e.e === 'free') { const v = views.get(e.tower); if (v) v.rig.data.flash = 0.8; } else if (e.e === 'lampup') lamp.lampup(); else if (e.e === 'flare') lamp.flared(); },
-    warm() { const r = new Rig(lampDesign(3), false); r.update(); r.root.updateMatrixWorld(true); spare.push(r); return [r.root]; },
+    // the Hearth's gold, and a pebble with a skinned piece of glass: Glass Ice may be built in the middle of a fight, and its shader must not be born there
+    warm() { const b = new Make('warm'); b.ball(SNOW, 0.1); b.part('g', [0, 0.2, 0], () => b.glass(() => b.ball(PANE, 0.1))); return [lampDesign(3), finish(b, 'warm', 'globe', 5, () => {})].map((d) => { const r = new Rig(d, false); r.update(); r.root.updateMatrixWorld(true); spare.push(r); return r.root; }); },
     dispose() { for (const r of spare) r.dispose(); for (const v of views.values()) { v.dispose(); v.rig.dispose(); } for (const r of leaving) r.dispose(); views.clear(); lamp.dispose(); fx.dispose(); group.removeFromParent(); fx.group.removeFromParent(); queue.length = 0; },
   };
 }

@@ -1,9 +1,9 @@
-/** Small things for people who lean in: the owl in the hollow, the roof fund, and housing for smaller congregations. */
+/** Small things for people who lean in: the owl in the hollow, and housing for smaller congregations. */
 import { Batch, ball, beam, box, cyl, extrude, lathe, log, ring, stone, tube, type V2, type V3 } from '@/kit';
 import { GIANTS, ground } from './land';
 import { HONEY, TAR, TAR_WARM, dragon } from './carving';
 
-/** A knot-hole four metres up (at 1:1 forty) with a tenant who has seen the church built and is not impressed. */
+/** A knot-hole four metres up with a tenant who has seen the church built and is not impressed. */
 export function owl(b: Batch): void {
   const g = GIANTS[1], y = ground(g.x, g.z) + 4.35, yaw = 0.5, R = b.rng, d = 0.74 * (g.r / 1.05); b.at([g.x, y, g.z], yaw, () => {
     b.add(cyl(0.36, 0.36, 0.12, 18).rot(Math.PI / 2, 0, 0), 'coal', { at: [0, 0, d], scale: [0.95, 1.2, 1] }); for (let i = 0; i < 13; i++) { const a = (i / 13) * 6.283, k = R.range(0.9, 1.1); b.add(stone(0.24 * k, 0.17, 0.2, { rng: R, round: 0.8, detail: 2 }), 'bark.dark', { at: [Math.cos(a) * 0.38, Math.sin(a) * 0.47, d + 0.07], rot: [0, 0, a + Math.PI / 2], color: '#7d6d5e', top: 'moss', topAmount: 0.55 }); }
@@ -13,16 +13,7 @@ export function owl(b: Batch): void {
   });
 }
 
-/** "Roof fund": a thermometer on a board. The red has reached a point some way below the first mark. */
-export function fund(b: Batch): void {
-  const x = -8.2, z = -7.0; b.at([x, ground(x, z), z], 0.12, () => { for (const s of [-1, 1]) b.add(log(1.75, 0.065, 0.055, { rng: b.rng }), 'log.old', { at: [s * 0.5, 0.78, 0], rot: [0, 0, Math.PI / 2] }); b.add(box(0.92, 1.12, 0.07, { bevel: 0.02 }), 'wood.paint.new', { at: [0, 1.12, 0.05], color: '#ece4d0' }); for (const s of [-1, 1]) b.add(beam([s * 0.62, 1.68, 0.04], [0, 2.06, 0.04], 0.14, 0.07), 'wood.tar', { color: TAR_WARM });
-    b.add(extrude([[-0.075, 0], [0.075, 0], [0.075, 0.72], [0.04, 0.78], [-0.04, 0.78], [-0.075, 0.72]], 0.02, { bevel: 0.006 }), 'enamel', { at: [-0.16, 0.76, 0.095], color: '#ffffff' }); b.add(ball(0.1, 12), 'enamel', { at: [-0.16, 0.74, 0.09], scale: [1, 1, 0.35], color: '#c02a1e' }); b.add(box(0.06, 0.14, 0.02), 'enamel', { at: [-0.16, 0.85, 0.108], color: '#c02a1e' }); for (let i = 0; i < 6; i++) b.add(box(i % 5 === 0 ? 0.13 : 0.08, 0.014, 0.012), 'coal', { at: [0.0, 0.92 + i * 0.105, 0.092] });
-    // tiny painted church with a tiny gap in its roof
-    b.add(extrude([[-0.12, 0], [0.12, 0], [0.12, 0.12], [0.06, 0.2], [0.06, 0.26], [0, 0.4], [-0.06, 0.26], [-0.06, 0.2], [-0.12, 0.12]], 0.012, { bevel: 0.003 }), 'wood.tar', { at: [0.22, 1.2, 0.092], color: TAR }); for (let i = 0; i < 3; i++) b.add(box(0.26 - i * 0.05, 0.018, 0.01), 'coal', { at: [0.2, 1.08 - i * 0.07, 0.092] });
-    b.add(box(0.26, 0.22, 0.2, { bevel: 0.02 }), 'iron', { at: [0.62, 0.86, 0.1], color: '#51606a' }); b.add(box(0.14, 0.02, 0.02), 'coal', { at: [0.62, 0.95, 0.205] }); });
-}
-
-/** Birdhouse, scale 1:87 of a church in 1:87. Services daily at four in the morning. */
+/** A church for smaller congregations. They sing every morning at four. */
 export function birdhouse(b: Batch): void {
   const x = -4.4, z = 22.6; b.at([x, ground(x, z), z], -0.35, () => { b.add(log(1.95, 0.075, 0.06, { rng: b.rng }), 'log.old', { at: [0, 0.92, 0], rot: [0, 0, Math.PI / 2 + 0.03] }); b.at([0.03, 1.86, 0], 0, () => {
     b.add(box(0.74, 0.05, 0.86, { bevel: 0.012 }), 'wood.old', {}); const C = '#6d4a30'; b.add(box(0.5, 0.26, 0.6), 'wood.tar', { at: [0, 0.15, 0], color: C }); const roof = (w: number, d: number, y: number, rise: number): void => { for (const s of [1, -1]) for (let k = 0; k < 3; k++) { const t = (k + 0.5) / 3; b.add(box(w / 3 / Math.cos(Math.atan2(rise, w / 2)) * 0.62, 0.03, d, { bevel: 0.006 }), 'shingle.tar', { at: [s * (w / 2) * (1 - t), y + rise * t + 0.012, 0], rot: [0, 0, -s * Math.atan2(rise, w / 2)], color: k % 2 ? '#7a6048' : '#5d4736' }); } };

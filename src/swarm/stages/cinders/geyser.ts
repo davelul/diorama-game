@@ -1,5 +1,5 @@
 /**
- * The bellows under the ground. A tell makes the leather over that vent swell; the burst sends up a column of hot ash and steam, a skirt of dust out to where it hurts, and leaves the hole glowing for a while.
+ * The dragon's breath. A tell makes the hot skin over that nostril swell; the burst sends up a column of hot ash and steam, a skirt of dust out to where it hurts, and leaves the hole glowing for a while.
  * Twelve vents, two instanced draw calls that sleep when nothing happens.
  */
 import * as THREE from 'three';
@@ -7,7 +7,7 @@ import type { Engine } from '@/render/engine';
 import { CEL_GLSL, CEL_UNIFORMS } from '@/render/cel';
 import { LAYER, U } from '@/render/shared';
 import { PUFF_GLSL } from '@/render/water/puffs';
-import { Batch, lathe, type V3 } from '@/kit';
+import { Batch, lathe, tube, type V3 } from '@/kit';
 import { Rng } from '@/core/rng';
 import { smooth } from '@/core/math';
 import { VENTS, height } from './land';
@@ -16,7 +16,7 @@ const N = VENTS.length, HOT = new THREE.Color('#ff9040');
 export class Geysers {
   readonly group = new THREE.Group(); /** seconds until the burst, or since it (negative = swelling); 99 = asleep */ private t = new Float32Array(N).fill(99); private warn = new Float32Array(N).fill(1.5); private puffs: THREE.Mesh; private lungs: THREE.InstancedMesh; private uV = { value: Array.from({ length: N }, () => new THREE.Vector4(0, 0, 0, 99)) }; private m = new THREE.Matrix4(); private built: ReturnType<Batch['build']>; private live = true;
   constructor(low: boolean) {
-    const b = new Batch({ seed: 'lungs', ground: null }); b.instanced(VENTS.map(([x, z], i) => ({ at: [x, height(x, z) + 0.30, z] as V3, rot: [0, i, 0] as V3, scale: [1, 1, 1] as V3 })), (q) => { q.add(lathe([[0.86, 0], [0.90, 0.10], [0.80, 0.34], [0.60, 0.52], [0.34, 0.62], [0, 0.66]], 18), 'leather', { color: '#b0705a', top: 'none' }); q.add(lathe([[0.16, 0.60], [0.16, 0.70], [0, 0.72]], 10), 'brass', { color: '#d8a850', top: 'none' }); }, { ground: null }); this.built = b.build(); this.group.add(this.built.group); let l!: THREE.InstancedMesh; this.built.group.traverse((o) => { if ((o as THREE.InstancedMesh).isInstancedMesh) { o.userData.keep = o.userData.noContact = true; o.castShadow = false; l ??= o as THREE.InstancedMesh; } }); this.lungs = l; l.instanceMatrix.setUsage(THREE.DynamicDrawUsage); l.frustumCulled = false;
+    const b = new Batch({ seed: 'lungs', ground: null }); b.instanced(VENTS.map(([x, z], i) => ({ at: [x, height(x, z) + 0.30, z] as V3, rot: [0, i, 0] as V3, scale: [1, 1, 1] as V3 })), (q) => { q.add(lathe([[0.86, 0], [0.90, 0.10], [0.80, 0.34], [0.60, 0.52], [0.34, 0.62], [0, 0.66]], 18), ['matte', { emissive: 0.25, night: 0.3 }], { color: '#8c3048', top: 'none' }); const on = (a: number, r: number): V3 => [Math.sin(a) * r, 0.68 * Math.sqrt(Math.max(0, 1 - (r / 0.93) ** 2.2)) + 0.015, Math.cos(a) * r]; for (const [a, l] of [[0.3, 0.84], [1.5, 0.6], [2.5, 0.84], [3.7, 0.55], [4.6, 0.84], [5.5, 0.5]] as const) q.add(tube([on(a, 0.02), on(a + 0.25, l * 0.4), on(a - 0.1, l * 0.72), on(a + 0.12, l)], (t) => 0.055 * (1 - 0.7 * t), { around: 5, seg: 8 }), 'glow.always', { color: '#ff8a34', top: 'none' }); }, { ground: null }); this.built = b.build(); this.group.add(this.built.group); let l!: THREE.InstancedMesh; this.built.group.traverse((o) => { if ((o as THREE.InstancedMesh).isInstancedMesh) { o.userData.keep = o.userData.noContact = true; o.castShadow = false; l ??= o as THREE.InstancedMesh; } }); this.lungs = l; l.instanceMatrix.setUsage(THREE.DynamicDrawUsage); l.frustumCulled = false;
     const per = low ? 18 : 34, n = N * per, g = new THREE.InstancedBufferGeometry(), a = new Float32Array(n * 4), c = new Float32Array(n * 4), R = new Rng('geyser'); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     for (let i = 0; i < N; i++) for (let k = 0; k < per; k++) { const o = (i * per + k) * 4, kind = k % 6 === 5 ? 2 : k % 3 === 1 ? 1 : 0, w = (k + R.next()) / per; a.set([i, kind, R.next(), w], o); c.set(kind === 0 ? [R.range(0, 6.28), R.range(0.0, 0.75), R.range(4.6, 8.6), R.range(0.75, 1.4)] : kind === 1 ? [w * 6.28 * 3, R.range(2.2, 3.1), R.range(0.2, 0.8), R.range(0.6, 1.0)] : [R.range(0, 6.28), R.range(1.2, 3.6), R.range(4, 9), R.range(0.07, 0.12)], o); }
     g.setAttribute('aA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('aB', new THREE.InstancedBufferAttribute(c, 4)); g.instanceCount = n;

@@ -1,6 +1,6 @@
 /**
  * Where they come from: a gallery through the ridge that the great dune is closing, an oil jar the last caravan let roll, and the cellar over the old water tunnel, which has come up in the middle of the market.
- * In the air: two pigeon towers whose pigeons have moved in with the Lamp. Positions are in land.ts.
+ * In the air: two pigeon towers whose pigeons have moved in with the star. Positions are in land.ts.
  */
 import type { Engine } from '@/render/engine';
 import { Batch, ball, box, lathe, log, tube, type V3 } from '@/kit';

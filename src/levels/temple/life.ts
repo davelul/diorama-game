@@ -1,33 +1,13 @@
-/** Moving things: the Lamp's flame, the rainbow, macaws, butterflies, fish. One draw call each, no allocations per frame. */
+/** Moving things: the rainbow, butterflies, fish, bubbles. One draw call each, no allocations per frame. */
 import * as THREE from 'three';
 import { depthMaterialFor, patchMaterial } from '@/render/patch';
 import { CEL_GLSL, CEL_UNIFORMS } from '@/render/cel';
 import { LAYER, U } from '@/render/shared';
 import { Rng } from '@/core/rng';
-import { damp, lerp, smooth } from '@/core/math';
-import { turn } from '@/render/water/float';
+import { lerp } from '@/core/math';
 import type { V3 } from '@/kit';
 
 const ADD = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
-
-/** a drop of fire standing on the water in the bowl. Drop-shaped, like everything these people cared about */
-export class Flame {
-  readonly mesh: THREE.Mesh; private u = { uTime: U.uTime, uAt: { value: new THREE.Vector3() }, uK: { value: 1 }, uS: { value: 1 }, uCol: { value: new THREE.Color('#ffa63c') }, uHurt: { value: 0 } };
-  constructor(at: V3, size: number) {
-    this.u.uAt.value.set(...at); this.u.uS.value = size; const g = new THREE.PlaneGeometry(2, 2); this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...ADD, uniforms: this.u,
-      vertexShader: /* glsl */`uniform vec3 uAt; uniform float uS; varying vec2 q; void main(){ q = vec2(position.x*1.15, position.y*1.5 + 0.5); vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = normalize(mix(vec3(0,1,0), vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), 0.35)); vec3 p = uAt + (r*q.x + up*q.y)*uS; vec4 mv = viewMatrix*vec4(p, 1.0); mv.xyz *= 0.985; gl_Position = projectionMatrix*mv; }`,
-      // drawn on twos: three flat colours inside one another, tongues that let go of a drop now and then
-      fragmentShader: /* glsl */`uniform float uTime, uK, uHurt; uniform vec3 uCol; varying vec2 q;
-        float lick(vec2 p, float wide, float h, float t){ float y = p.y, u = clamp(y/h, 0.0, 1.0); float sway = (0.10*sin(y*4.2 - t*7.0) + 0.06*sin(y*8.6 - t*11.0 + 1.3))*(0.35 + uHurt)*u*2.0; float w = wide*sqrt(clamp(y/0.22 + 0.01, 0.0, 1.0))*pow(1.0 - u, 0.8)*(1.0 + 0.16*sin(y*11.0 - t*9.0)*u); return (w - abs(p.x + sway))*step(0.0, y)*step(y, h) - step(y, 0.0) - step(h, y); }
-        void main(){ float t = floor(uTime*12.0)/12.0, aa = fwidth(q.x)*1.2, h = 1.22*(0.80 + 0.20*uK);
-          float a = smoothstep(-aa, aa, lick(q, 0.36, h, t)), b = smoothstep(-aa, aa, lick(q - vec2(0.0, 0.03), 0.25, h*0.72, t + 0.21)), c = smoothstep(-aa, aa, lick(q - vec2(0.0, 0.05), 0.14, h*0.42, t + 0.4));
-          float k = fract(t*0.9), dr = smoothstep(aa, -aa, length((q - vec2(0.10*sin(t*3.0), h*0.86 + k*0.42))*vec2(1.0, 0.7)) - 0.055*(1.0 - k)); a = max(a, dr);
-          vec3 col = mix(uCol*vec3(1.0, 0.42, 0.22)*2.4, uCol*vec3(1.0, 0.92, 0.6)*3.2, b); col = mix(col, vec3(1.0, 0.95, 0.76)*3.8, c);
-          float r = length(vec2(q.x, (q.y - 0.42)*0.85)), halo = 0.05*smoothstep(0.98 + aa, 0.98 - aa, r) + 0.07*smoothstep(0.70 + aa, 0.70 - aa, r); gl_FragColor = vec4(mix(uCol*halo*1.4, col, a)*uK, a); }` }));
-    this.mesh.layers.set(LAYER.FX); this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; this.mesh.name = 'flame';
-  }
-  set(k: number, col: THREE.Color, hurt: number): void { this.u.uK.value = k; this.u.uCol.value.copy(col); this.u.uHurt.value = hurt; }
-}
 
 /** a bow of light over the basin: six flat ribbons, brushed out at both ends. It goes with the sun */
 export function rainbow(at: V3, R: number, yaw: number, a0 = 0.12, a1 = 2.5): THREE.Mesh {
@@ -38,37 +18,6 @@ export function rainbow(at: V3, R: number, yaw: number, a0 = 0.12, a1 = 2.5): TH
         // the brush runs dry: each ribbon ends in its own strokes
         float dry = 0.05*sin(i*2.7 + 1.0) + 0.03*sin(vUv.y*46.0), e = min(vUv.x - 0.06 - dry, 0.80 + dry - vUv.x), a = 0.34*smoothstep(0.0, 0.26, e)*smoothstep(0.75, 0.25, uNight); gl_FragColor = vec4(celLight(c, uCelDir, 1.0)*a, a); }` }));
   m.layers.set(LAYER.FX); m.renderOrder = 5; m.name = 'rainbow'; return m;
-}
-
-// ------------------------------------------------------------------ macaws
-type Col = THREE.Color; const C = (s: string): Col => new THREE.Color(s);
-/** ~300 triangles of macaw, beak toward +Z, long tail behind. aWing: signed span position, 0 = body */
-function macaw(): THREE.BufferGeometry {
-  const P: number[] = [], K: number[] = [], W: number[] = [], I: number[] = []; const v = (x: number, y: number, z: number, c: Col, w = 0): number => { P.push(x, y, z); K.push(c.r, c.g, c.b); W.push(w); return W.length - 1; }; const red = C('#d8291c'), deep = C('#a81a16'), yel = C('#f3b81f'), blue = C('#1f62c4'), ivory = C('#efe3cd'), black = C('#1d1c20');
-  const body: [number, number, number, Col][] = [[-0.24, 0.02, 0.0, deep], [-0.15, 0.062, 0, red], [-0.04, 0.092, 0.0, red], [0.07, 0.095, 0.012, red], [0.15, 0.072, 0.045, red], [0.2, 0.066, 0.075, red], [0.26, 0.068, 0.092, red], [0.3, 0.05, 0.088, ivory], [0.325, 0.036, 0.075, ivory], [0.36, 0.026, 0.05, black], [0.372, 0.008, 0.01, black]], n = 9;
-  const rows = body.map(([z, r, y, c], k) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.283, side = k === 6 && Math.abs(Math.sin(a)) > 0.6 && Math.cos(a) < 0.5; return v(Math.sin(a) * r, y + Math.cos(a) * r, z, side ? ivory : k === 8 && Math.cos(a) < -0.2 ? black : c); })); for (let k = 0; k < rows.length - 1; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n; I.push(rows[k][i], rows[k + 1][i], rows[k + 1][j], rows[k][i], rows[k + 1][j], rows[k][j]); }
-  for (const s of [-1, 1]) { const a = v(s * 0.064, 0.112, 0.262, black), b = v(s * 0.066, 0.096, 0.274, black), c = v(s * 0.067, 0.096, 0.25, black); I.push(a, b, c); }
-  const tail = [[0, 0.03, red], [-0.22, 0.045, red], [-0.5, 0.032, deep], [-0.76, 0.006, blue]] as [number, number, Col][]; for (let k = 0; k < 3; k++) { const [z0, w0, c0] = tail[k], [z1, w1, c1] = tail[k + 1]; const a = v(-w0, 0.0, z0 - 0.2, c0), b = v(w0, 0.0, z0 - 0.2, c0), c = v(w1, -0.012 * (k + 1), z1 - 0.2, c1), d = v(-w1, -0.012 * (k + 1), z1 - 0.2, c1); I.push(a, b, c, a, c, d); }
-  const sp = [0, 0.13, 0.27, 0.4, 0.54, 0.68, 0.78], lead = [0.1, 0.13, 0.145, 0.14, 0.08, -0.02, -0.14], ch = [0.24, 0.25, 0.25, 0.25, 0.22, 0.16, 0.04]; for (const s of [-1, 1]) { const r = sp.map((w, k) => [0, 0.3, 0.55, 1].map((f, j) => v(0, 0.045 - 0.01 * j, lead[k] - ch[k] * f, [red, j === 1 ? (k > 3 ? blue : yel) : red, k > 2 ? blue : yel, blue][j], s * Math.max(0.002, w)))); for (let k = 0; k < 6; k++) for (let j = 0; j < 3; j++) I.push(r[k][j], r[k + 1][j], r[k + 1][j + 1], r[k][j], r[k + 1][j + 1], r[k][j + 1]); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setAttribute('aWing', new THREE.Float32BufferAttribute(W, 1)); g.setIndex(I); const q = g.clone(), p = q.attributes.position; for (let i = 0; i < p.count; i++) if (W[i]) p.setX(i, W[i]); q.computeVertexNormals(); g.setAttribute('normal', q.attributes.normal); return g;
-}
-/** they commute between the crest and the cliff, always as a pair, always complaining. `scare` sends everyone up at once */
-export class Macaws {
-  readonly mesh: THREE.InstancedMesh; private a: THREE.InstancedBufferAttribute; private birds: { c: V3; rx: number; rz: number; w: number; ph: number; perch: V3 | null; yaw: number; cyc: number; off: number; fly: number }[] = []; private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(); private P = new THREE.Vector3(); private S = new THREE.Vector3(1.25, 1.25, 1.25); private last: THREE.Vector3[] = []; private head: { x: number; v: number }[] = []; private fright = 0;
-  constructor(perches: { at: V3; yaw: number }[], pairs: V3[]) {
-    const n = perches.length + pairs.length * 2, R = new Rng('macaws'), g = macaw(); this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); g.setAttribute('aFly', this.a);
-    const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide }), { key: 'temple-macaw', vertexPars: 'attribute vec2 aFly; attribute float aWing;', vertexPos: /* glsl */`{ float s = sign(aWing), w = abs(aWing), flap = aFly.x, open = aFly.y; if (w > 0.001) { float a1 = flap*0.8*open + 0.1*open, a2 = (flap*0.6 - 0.3)*open; float inner = min(w, 0.36), outer = max(0.0, w - 0.36); vec2 q = vec2(cos(a1), sin(a1))*inner + vec2(cos(a1 + a2), sin(a1 + a2))*outer; vec3 fly = vec3(s*(0.05 + q.x), transformed.y + q.y, transformed.z - outer*0.3); vec3 fold = vec3(s*(0.088 + 0.012*w), transformed.y + 0.01 + transformed.z*0.25, transformed.z*0.5 - w*0.4 + 0.03); transformed = mix(fold, fly, open); } }` });
-    this.mesh = new THREE.InstancedMesh(g, mat, n); this.mesh.customDepthMaterial = depthMaterialFor(mat); this.mesh.castShadow = true; this.mesh.frustumCulled = false; this.mesh.name = 'macaws';
-    for (const [i, p] of perches.entries()) this.birds.push({ c: [p.at[0] * 0.6, 14 + (i % 3) * 1.2, p.at[2] * 0.5 + 1], rx: R.range(8, 13), rz: R.range(6, 9), w: 0.42 * R.sign(), ph: R.range(0, 6), perch: p.at, yaw: p.yaw, cyc: R.range(46, 80), off: R.range(0, 40), fly: 0 }); pairs.forEach((c) => { const w = R.range(0.3, 0.4) * R.sign(), rx = R.range(13, 19), rz = R.range(8, 12), ph = R.range(0, 6); for (const k of [0, 1]) this.birds.push({ c: [c[0] + k * 0.7, c[1] + k * 0.5, c[2] - k * 0.6], rx, rz, w, ph: ph - k * 0.075 * Math.sign(w), perch: null, yaw: 0, cyc: 1, off: 0, fly: 1 }); }); for (let i = 0; i < n; i++) { this.last.push(new THREE.Vector3()); this.head.push({ x: NaN, v: 0 }); }
-  }
-  scare(): void { this.fright = 9; }
-  update(dt: number, t: number): void {
-    this.fright = Math.max(0, this.fright - dt); for (let i = 0; i < this.birds.length; i++) {
-      const b = this.birds[i], a = b.ph + t * b.w, x = b.c[0] + Math.sin(a) * b.rx, z = b.c[2] + Math.cos(a) * b.rz, y = b.c[1] + 0.7 * Math.sin(t * 0.33 + b.ph) + 0.6 * Math.sin(a * 2); let sit = 0; if (b.perch) { const c = ((t + b.off) % b.cyc) / b.cyc; b.fly = damp(b.fly, this.fright > 0 ? 1 : smooth(0.72, 0.78, c) * smooth(1, 0.93, c), 0.9, dt); sit = 1 - smooth(0.02, 0.9, b.fly); }
-      const P = this.P; if (b.perch) P.set(lerp(x, b.perch[0], sit), lerp(y, b.perch[1] + 0.1, sit) + Math.sin(Math.PI * sit) * 0.8, lerp(z, b.perch[2], sit)); else P.set(x, y, z); const L = this.last[i], vx = P.x - L.x, vz = P.z - L.z, sp = Math.hypot(vx, vz), goal = sit > 0.9 ? b.yaw + 0.5 * Math.sin(t * 0.4 + i * 2) * Math.max(0, Math.sin(t * 0.17 + i)) : sp > dt * 0.3 && dt > 0 ? Math.atan2(vx, vz) : a + (b.w > 0 ? Math.PI / 2 : -Math.PI / 2), H = this.head[i], head = H.x === H.x && dt > 0 ? turn(H, goal, 5, dt) : (H.x = goal); L.copy(P);
-      const down = smooth(0.8, 0.99, sit); this.E.set(lerp(0.05 - 0.4 * Math.sin(Math.PI * sit), -0.75, down), head, -0.35 * Math.sign(b.w) * (1 - sit), 'YXZ'); this.mesh.setMatrixAt(i, this.M.compose(P, this.Q.setFromEuler(this.E), this.S)); this.a.setXY(i, Math.sin(t * (9 + (i % 3) * 0.6) + b.ph) * (0.35 + 0.65 * smooth(-0.3, 0.5, Math.sin(t * 0.6 + b.ph * 3))), damp(this.a.getY(i), sit > 0.985 ? 0 : 1, 7, dt || 1));
-    } this.mesh.instanceMatrix.needsUpdate = true; this.a.needsUpdate = true;
-  }
 }
 
 // ------------------------------------------------------------------ small fry, driven on the GPU

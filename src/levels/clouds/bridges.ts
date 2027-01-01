@@ -1,10 +1,11 @@
 /** Ten bridges. Everything that hangs is one mesh with one shader: it swings in the wind and gives under the feet of whoever crosses. */
 import * as THREE from 'three';
 import { patchMaterial, depthMaterialFor } from '@/render/patch';
-import { Batch, ball, beam, box, kitSolid, lantern, lathe, plank, rope, tube, type Built, type V3 } from './kit';
+import { Batch, ball, beam, box, kitSolid, lantern, lathe, plank, rope, sheet, tube, type Built, type V3 } from './kit';
 import { uberPatch } from '@/kit/materials/uber';
 import { BEND } from '@/kit/grass';
 import { clamp01, lerp } from '@/core/math';
+import { TWELVE } from './craft';
 import { DECKS, deckY, ground, plots, shore, type Deck } from './land';
 
 const yawOf = (k: Deck): number => Math.atan2(-k.uz, k.ux);
@@ -16,16 +17,15 @@ const WOODS = ['#dcae7c', '#cf9f6c', '#e4bb8b', '#c69462', '#d8ab7a'];
 
 function hanging(b: Batch, k: Deck, i: number): void {
   const road = k.bridge!.kind === 'road', R = b.rng, L = k.half * 2, W = k.w + (road ? 0.18 : 0.1), pw = road ? 0.50 : 0.42, n = Math.round((L + 0.5) / (pw + 0.05)), rr = road ? 0.07 : 0.055;
-  // planks: none quite the same; one was replaced by whoever had paint left over
-  const odd = R.int(3, n - 4);
+  // planks: none quite the same
   for (let j = 0; j < n; j++) { const u = -k.half - 0.25 + ((j + 0.5) / n) * (L + 0.5), a = at(k, u - 0.1, 0, 0), c = at(k, u + 0.1, 0, 0), sl = Math.atan2(c[1] - a[1], 0.2), p = at(k, u, R.range(-0.05, 0.05), -0.04 + R.range(-0.012, 0.012)), w = pw * R.range(0.92, 1.04);
-    b.add(plank(W * R.range(0.965, 1.03), w, 0.10, { rng: R }), j === odd ? 'wood.paint' : 'wood', { m: lay(k, p, sl + R.range(-0.02, 0.02), R.range(-0.025, 0.025)), color: j === odd ? (i % 2 ? '#e8806a' : '#7fb2cf') : WOODS[(j * 7 + i * 3) % 5], jitter: 0.04, wear: 0 }); }
+    b.add(plank(W * R.range(0.965, 1.03), w, 0.10, { rng: R }), 'wood', { m: lay(k, p, sl + R.range(-0.02, 0.02), R.range(-0.025, 0.025)), color: WOODS[(j * 7 + i * 3) % 5], jitter: 0.04, wear: 0 }); }
   // cables under, rails over, hangers between
   const line = (v: number, h: number, dip: number, r: number, over: number, col?: string): void => { const pts: V3[] = [], m = 16; for (let q = 0; q <= m; q++) { const t = q / m, u = lerp(-k.half - over, k.half + over, t); pts.push(at(k, u, v, h - dip * 4 * t * (1 - t))); } b.add(tube(pts, r, { around: 6, rope: true, caps: false }), 'rope', { color: col }); };
   const rail = road ? 1.02 : 0.98, e = k.half + 0.42;
   for (const s of [-1, 1]) { const v = s * (W / 2 - 0.02), vt = s * (W / 2 + 0.13); line(v - s * 0.12, -0.12, 0, rr * 1.35, 0.42, '#9c8058'); line(vt, rail, 0.14, rr, 0.42); if (road) line(vt - s * 0.03, rail * 0.55, 0.09, rr * 0.7, 0.42, '#b89a6c');
     const m = Math.round(L / (road ? 1.15 : 0.9)); for (let q = 0; q <= m; q++) { const t = q / m, u = lerp(-k.half, k.half, t) , dip = 0.14 * 4 * t * (1 - t), top = at(k, u, vt, rail - dip), foot = at(k, u, v, -0.09); b.add(tube([top, foot], rr * 0.6, { around: 5, rope: true, caps: false, smooth: false }), 'rope', { color: '#bfa274' }); b.add(ball(rr * 1.5, 6), 'rope', { at: top, color: '#a98a5a' }); } }
-  void e;
+  void e; if (!road) for (const s of [-1, 1]) { const vt = s * (W / 2 + 0.13), m = Math.round(L / 0.42); for (let q = 0; q < m; q++) { const t = (q + 0.5) / m, u = lerp(-k.half, k.half, t), dip = 0.14 * 4 * t * (1 - t), p = at(k, u, vt + s * 0.03, rail - dip - 0.03), w = 0.27, h = 0.30; b.at(p, yawOf(k), () => b.add(sheet(1, 1, (x, y): V3 => [(x - 0.5) * w, -y * h, 0], { thick: 0.012 }), 'silk', { color: TWELVE[(q + i * 5 + (s > 0 ? 6 : 0)) % 12], jitter: 0 })); } }
 }
 /** gate posts, stays, pegs: the part that stands still */
 function anchors(b: Batch, k: Deck, i: number): void {

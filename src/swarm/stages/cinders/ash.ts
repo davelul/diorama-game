@@ -41,7 +41,7 @@ export function paintAsh(T: Terrain): void {
       // the heat goes on under the crust: cracks that glow at the bank, dull further out, and are only dark lines at last
       { float px = length(fwidth(xz))*.5 + 1e-4, far = m + (n1 - .5)*5., h = smoothstep(7.6, 1.2, far)*step(.3, m), dead = smoothstep(6.8, 4.6, far)*smoothstep(7.6, 6., m)*step(.3, m); vec4 k = texture2D(tCrack, xz*.045); float d = min(k.r*2.47, (k.g*2.47 + .10)*mix(3., 1., smoothstep(4.4, 2.6, far))), w = .018 + .070*h, line = smoothstep(w + px, w - px*.5, d)*min(1., w/(px*.7));
         c = mix(c, SOOT*.42, smoothstep(w + .11 + px, w + .05, d)*dead*.75); aEmb = mix(vec3(.62, .06, .02), vec3(1.25, .36, .07), smoothstep(.45, .9, h))*line*smoothstep(.02, .55, h)*uHeat*mix(.6, 1., uNight); }
-      c *= mix(vec3(1.), vec3(.50, .48, .60), uNight); aAlb = c; diffuseColor.rgb = c;`,
+      c *= mix(vec3(1.), vec3(.66, .58, .76), uNight); aAlb = c; diffuseColor.rgb = c;`,
     fragNormal: /* glsl */`{ vec3 wn = normalize(inverseTransformDirection(normal, viewMatrix) - vec3(aSl.x, 0., aSl.y)*.5); normal = normalize((viewMatrix*vec4(wn, 0.)).xyz); }`,
     fragLight: /* glsl */`reflectedLight.indirectDiffuse += poolLight(vWPos.xz)*uNight*2.6*(aAlb + .03) + aHot*(aAlb*1.6 + .035) + aEmb;`,
   });

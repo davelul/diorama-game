@@ -8,9 +8,8 @@ import type { Engine } from '@/render/engine';
 import { depthMaterialFor, patchMaterial, type Patch } from '@/render/patch';
 import { Rng } from '@/core/rng';
 import { clamp01, damp, noise2, smooth } from '@/core/math';
-import { outlineSdf } from '@/kit/terrain';
 import { AURORA_GLSL, AURORA_UNIFORMS } from './aurora';
-import { BOUNDS, CRACK, ICE_BOTTOM, bayD, crackD, drawn, driftAt, glacierD, hullD, landD, ridgeD, surface } from './land';
+import { CRACK, ICE_BOTTOM, bayD, crackD, drawn, driftAt, glacierD, hullD, landD, ridgeD, surface } from './land';
 import { Cutter, skirt } from './snowfield';
 
 export const uTex = { tIce: { value: null as THREE.Texture | null }, tTracks: { value: null as THREE.Texture | null } };
@@ -102,8 +101,9 @@ const pressure = (x: number, z: number): number => Math.max(smooth(-2.6, 0.1, ri
 export class Fjord {
   readonly group = new THREE.Group(); private floes: Floe[] = []; private T: THREE.Vector4[] = []; private Q: THREE.Vector4[] = []; private open = 0; private goal = 0; private kick = 0; private shake = 0; private geos: THREE.BufferGeometry[] = [];
   readonly surf: THREE.MeshStandardMaterial; readonly wall: THREE.MeshStandardMaterial;
-  constructor(engine: Engine) {
-    const low = engine.quality.name === 'low'; if (BOUNDS.type !== 'rect') throw new Error('rect'); const rim = (x: number, z: number): number => -outlineSdf(BOUNDS, x, z);
+  /** rim = distance to the edge of the island, positive inside */
+  constructor(engine: Engine, rim: (x: number, z: number) => number) {
+    const low = engine.quality.name === 'low';
     const base = Cutter.grid(-30, -26, 30, 26, low ? 0.4 : 0.25); base.cut(rim).cut((x, z) => -bayD(x, z)); const crackArea = base.clone(); const ground = base.cut((x, z) => -crackD(x, z)).pack(); crackArea.cut(crackD).pack();
     this.T.push(new THREE.Vector4()); this.Q.push(new THREE.Vector4(0, 0, 0, 1)); const still = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.setAttribute('aFloe', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4), 4)) as THREE.BufferGeometry; const base0 = still(this.top(ground));
     // cut faces wherever the ice ends: slab edge, bay, crack

@@ -87,8 +87,8 @@ export class Sluice {
   private pose(): void {
     const y = this.open * LIFT, n = this.nodes, a = y / DRUM; if (n.gate) n.gate.position.y = GATE.sill + y; if (n.gateRope) n.gateRope.scale.y = Math.max(0.05, SHEAVE_Y + 0.33 - (GATE.sill + y + GATE_H + 0.15)); if (n.wheel) n.wheel.rotation.z = -a; if (n.weight) n.weight.position.y = CW_Y - y; if (n.weightRope) n.weightRope.scale.y = SHEAVE_Y - (CW_Y - y) + 0.36;
   }
-  /** 0..1 how loud the water is right now (camera, birds) */
-  get roar(): number { return this.run < 0 ? 0 : smooth(0, 0.4, this.run) * smooth(7, 4.6, this.run); }
+  /** 0..1 how far the water has come down the processional way; 0 once it has gone */
+  get front(): number { return this.run < 0 ? 0 : clamp01((this.run * FRONT) / (WAY.s1 - WAY.s0 + 2)) * smooth(6.2, 5.2, this.run); }
   update(dt: number, t: number): void {
     this.t += dt; const was = this.open; this.open = damp(this.open, this.want, this.want > this.open ? 6 : 2.2, dt); if (Math.abs(this.open - this.want) < 0.002) this.open = this.want; if (was !== this.open) this.pose();
     this.basin.update(dt, t); this.jet.update(dt, t); for (const f of this.leak) f.update(dt, t);

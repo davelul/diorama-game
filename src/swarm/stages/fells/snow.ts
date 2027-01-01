@@ -46,7 +46,7 @@ float gustAt(vec2 p){ if (uGust.w < .003) return 0.; vec2 d = vec2(sin(uGust.z),
 /** snow that runs along the ground with the wind */
 float spindrift(vec2 p, float k){ float n = texture2D(tNoise2, vec2(p.x*.017 - uTime*.085, p.y*.115 + .03*sin(p.x*.11 + uTime*.4))).r, m = texture2D(tNoise2, p*.011 + vec2(-uTime*.012, .4)).g; return smoothstep(.60 - .10*k, .66 - .08*k, n)*smoothstep(.40 - .3*k, .62 - .3*k, m); }
 `;
-const NIGHT = 'vec3(.135, .182, .335)';
+const NIGHT = 'vec3(.160, .232, .430)';
 
 /** lay the second coat on the kit's ground (call before the ground is cut into squares) */
 export function paintSnow(T: Terrain): void {

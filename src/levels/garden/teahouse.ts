@@ -8,7 +8,7 @@ import { CEDAR, CEDAR_DARK, gableZ, irimoya, skirt } from './kawara';
 
 export const JURAKU = '#dcc79c', JURAKU_UP = '#ece0c4', PAPER = '#ffecc9';
 const FLOOR = 0.62, HEAD = 2.42, EAVE = 2.68;
-/** the round window, in the house's own frame: the Lamp stands behind it */
+/** the round window, in the house's own frame: the Hearth floats in front of it */
 export const MARUMADO = { x: -1.3, y: 5.32, z: 2.42, r: 0.86 };
 const PLAN = { x0: -4.3, x1: 4.3, z0: -2.9, z1: 2.9, vx: -5.65, vz: 4.25, up: { cx: -0.5, cz: 0.45, hx: 2.5, hz: 1.9 }, bay: { x0: 0.95, x1: 4.3, z: 4.32 } };
 

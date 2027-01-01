@@ -12,6 +12,7 @@ import { norm } from '@/kit/flora/sculpt';
 import { smooth } from '@/core/math';
 import type { LevelDef } from '../types';
 import { AIR, FALL_L, FALL_R, ISLES, MOUTHS, TEMPLE, TIERS, basinD, ground, inland, masonry, plots, roadY, roads, toLocal, toWorld } from './land';
+import { NEST, SHRINE } from './wonders';
 import './fig';
 
 type V3 = [number, number, number];
@@ -45,13 +46,15 @@ export function jungle(engine: Engine, def: LevelDef, land: Terrain, rng: Rng): 
   // the wall of green behind and beside them: heavy cushions that close the gaps between bare trunks
   const back: Spot[] = [], B = rng.fork('back'); const rim: P2[] = [...Array.from({ length: 15 }, (_, i): P2 => [-28.4 + i * 4.05, -24.4]), ...Array.from({ length: 4 }, (_, i): P2 => [-28.7, -21 + i * 4.4]), ...Array.from({ length: 4 }, (_, i): P2 => [28.7, -21 + i * 4.0])];
   rim.forEach(([x, z]) => { const a = x + B.range(-0.7, 0.7), c = z + (z < -24 ? B.range(-0.3, 1.2) : B.range(-0.8, 0.8)), [lx, lz] = toLocal(a, c); if (Math.abs(lx) < 8.8 && Math.abs(lz) < 6 || Math.hypot(a - FALL_L.x, c - FALL_L.z) < 4.4 && c > -22 || Math.abs(a - FALL_R.x) < 2 && c > -23 || basinD(a, c) > -0.5 || !clear(a, c)) return; back.push(spot(a, c, B.range(2.2, 3.1), B.range(0, 6.28))); });
-  P('palm', at([[-22.6, 1.6, 0.95], [-29.0, -1.8, 1.0], [27.6, -16.8, 1.0], [11.8, -20.4, 1.05], [-10.2, -20.4, 0.95], [28.2, 20.6, 0.85]]), { leaf: '#4f9a4c', leaf2: '#a5c95c' });
-  P('treeFern', at([[22.4, -4.2, 0.8], [-22.8, -4.4, 0.95], [-23.6, -2.6, 0.95], [-9.6, -15.8, 1.05], [-5.6, -17.2, 0.85], [12.6, -17.4, 1.05], [18.0, -14.2, 0.8], [24.2, -12.4, 0.9], [29.0, -3.6, 0.9], [-27.8, 22.8, 0.85], [-25.8, 23.8, 0.7], [-29.0, 6.4, 0.8], [28.9, 9.4, 0.8]]), { leaf: '#3f8f50', leaf2: '#98c45a' });
-  P('banana', at([[-23.4, 0.2, 1.05], [-11.6, -14.6, 1.05], [10.6, -18.4, 1.0], [28.8, 2.6, 0.95], [-28.2, 12.2, 0.85], [23.4, -13.4, 0.85], [-20.4, -1.8, 0.8]], 2.3), { leaf: '#5aa548', leaf2: '#b4d264' });
+  P('palm', at([[-25.6, 1.9, 0.95], [-29.0, -1.8, 1.0], [27.6, -16.8, 1.0], [11.2, -20.2, 1.05], [-6.9, -21.6, 0.95], [28.2, 20.6, 0.85]]), { leaf: '#4f9a4c', leaf2: '#a5c95c' });
+  P('treeFern', at([[22.4, -4.2, 0.8], [-25.2, -4.9, 0.95], [-20.6, -5.6, 0.85], [-9.6, -15.8, 1.05], [-5.6, -17.2, 0.85], [12.6, -17.4, 1.05], [18.0, -14.2, 0.8], [24.2, -12.4, 0.9], [29.0, -3.6, 0.9], [-28.9, 20.0, 0.85], [-23.2, 24.4, 0.7], [-29.0, 6.4, 0.8], [28.9, 9.4, 0.8]]), { leaf: '#3f8f50', leaf2: '#98c45a' });
+  P('banana', at([[-27.0, 0.4, 1.05], [-11.6, -14.6, 1.05], [10.6, -18.4, 1.0], [28.8, 2.6, 0.95], [-28.2, 12.2, 0.85], [23.4, -13.4, 0.85], [-19.6, -4.8, 0.8]], 2.3), { leaf: '#5aa548', leaf2: '#b4d264' });
   // --- middle storey: broad leaves along banks and walls, in groups
   const dry = (x: number, z: number): number => (masonry(x, z) > ground(x, z) - 0.05 || basinD(x, z) > -0.35 ? 0 : 1) * (clear(x, z) ? 1 : 0), bank = (x: number, z: number): number => smooth(-0.1, 0.5, inland(x, z)) * smooth(5.5, 2.5, inland(x, z)) * dry(x, z), wood: Mask = (x, z) => smooth(0.4, 1.6, inland(x, z)) * dry(x, z);
-  const mid = scatter({ def, rng: rng.fork('mid'), count: low ? 44 : 70, radius: 0.9, tall: 1.4, avoid: { road: 0.6, plot: 0.8, edge: 0.7, collider: 0.4, spots: [{ list: big, r: 1.3 }] }, mask: (x, z) => bank(x, z) * (hides(x, z, 1.3) ? 0 : 1), cluster: { freq: 0.12, amount: 0.9, seed: 3 }, scale: [0.8, 1.3], slope: 0.9 });
-  P('elephantEar', mid.filter((_, i) => i % 5 < 3), { variants: 2, leaf: '#3f9a58', leaf2: '#a2cf62' }); P('laurel', [...back, ...at([[-24.8, 0.4, 1.25], [-28.9, -4.6, 1.7], [28.9, 8.4, 1.2], [29.5, 0.2, 1.1]]), ...mid.filter((_, i) => i % 5 >= 3)], { variants: 2, leaf: '#2f7a48', leaf2: '#86b652' });
+  /** in front of a thing worth seeing, as the play camera looks at it */
+  const shows = (x: number, z: number): boolean => [SHRINE, NEST].some(([a, b, r]) => Math.abs(x - a) < r + 0.9 && z > b - 1 && z < b + r + 2.6);
+  const mid = scatter({ def, rng: rng.fork('mid'), count: low ? 44 : 70, radius: 0.9, tall: 1.4, avoid: { road: 0.6, plot: 0.8, edge: 0.7, collider: 0.4, spots: [{ list: big, r: 1.3 }] }, mask: (x, z) => bank(x, z) * (hides(x, z, 1.3) || shows(x, z) ? 0 : 1), cluster: { freq: 0.12, amount: 0.9, seed: 3 }, scale: [0.8, 1.3], slope: 0.9 });
+  P('elephantEar', mid.filter((_, i) => i % 5 < 3), { variants: 2, leaf: '#3f9a58', leaf2: '#a2cf62' }); P('laurel', [...back, ...at([[-25.0, -6.6, 1.25], [-28.9, -4.6, 1.7], [28.9, 8.4, 1.2], [29.5, 0.2, 1.1]]), ...mid.filter((_, i) => i % 5 >= 3)], { variants: 2, leaf: '#2f7a48', leaf2: '#86b652' });
   const small = scatter({ def, rng: rng.fork('low'), count: low ? 70 : 130, radius: 0.5, tall: 0.6, avoid: { road: 0.25, plot: 0.4, edge: 0.4, collider: 0.15 }, mask: wood, cluster: { freq: 0.17, amount: 0.95, seed: 5 }, scale: [0.9, 1.6], slope: 1.3 });
   // --- in the cracks of the terraces
   const T = (lx: number, lz: number, y: number, k = 1, r = 0): Spot => { const [x, z] = toWorld(lx, lz); return spot(x, z, k, r, y); }; const [t0, t1, t2] = TIERS; const terrace: Spot[] = [], orch: Spot[] = [];

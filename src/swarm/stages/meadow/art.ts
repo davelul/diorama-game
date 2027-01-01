@@ -1,5 +1,5 @@
 /**
- * The Meadow, put on the table. land.ts where things stand · light.ts the night · green.ts what grows · farm.ts, feast.ts, shore.ts what was built · air.ts what flies, burns and rolls.
+ * The Meadow: Midsummer Eve on an island at the edge of the sky. land.ts where things stand · light.ts the night · green.ts what grows · farm.ts, feast.ts, shore.ts what was built · beasts.ts dragons of wood and bone · glyphs.ts signs that wake · air.ts what flies, burns and rolls · sky.ts what is outside the rim.
  */
 import * as THREE from 'three';
 import type { ArtBuilder } from '../types';
@@ -14,13 +14,17 @@ import { seeThrough } from '../kit/see';
 import { skyOnWater } from '../kit/skywater';
 import { trails } from '../kit/trail';
 import { noise2, smooth } from '@/core/math';
-import { BARN, BOATHOUSE, BROOK_HALF, FIELD, FIRE, HALF, POLE, STAGE, WATER_Y, brookX, brookY, ground, shoreZ } from './land';
+import { APPLES, BARN, BOATHOUSE, BROOK_HALF, FIELD, FIRE, HALF, POLE, STAGE, WATER_Y, brookX, brookY, ground, shoreZ } from './land';
 import { NIGHT } from './light';
 import { green } from './green';
-import { crossing, dance, glade, lamps, maypole } from './feast';
+import { Gems } from '../kit/isle';
+import { STAR, barrow, crossing, dance, glade, hollow, lamps, starpole } from './feast';
 import { farm, fields } from './farm';
 import { shore } from './shore';
-import { Rolling, bonfire, fireflies } from './air';
+import { Rolling, bonfire, fireflies, wisps } from './air';
+import { Signs } from './glyphs';
+import { Skein, moored } from './sky';
+import { serpent } from './beasts';
 
 export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   const group = new THREE.Group(); group.name = 'meadow'; const T0 = performance.now(), took: string[] = []; const lap = (s: string): void => { took.push(`${s} ${(performance.now() - T0).toFixed(0)}`); };
@@ -37,26 +41,35 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   group.add(land.group); lap('ground');
   land.shadeBox(BARN.x, BARN.z, BARN.hx, BARN.hz, 0, 1.2, 0.6); land.shadeBox(BOATHOUSE.x, BOATHOUSE.z, BOATHOUSE.hx, BOATHOUSE.hz, 0, 1, 0.6); land.shadeBox(STAGE.x, STAGE.z, STAGE.hx, STAGE.hz, 0, 0.8, 0.5);
   // ---- water: the sea with its long swell, and the brook that has somewhere to be
-  const sea = createWater(engine, { kind: 'sea', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-HALF, 12, HALF, HALF], swell: { dir: 200, amp: 0.1, period: 3.4, sets: 0.7 }, tones: ['#9fe6e0', '#58bcd6', '#2f86c0', '#2560a4'], obstacles: [{ x: 21, z: 52, r: 1.6 }] }); group.add(sea.group);
+  const sea = createWater(engine, { kind: 'sea', side: false, bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-HALF, 12, HALF, HALF], swell: { dir: 200, amp: 0.1, period: 3.4, sets: 0.7 }, tones: ['#9fe6e0', '#58bcd6', '#2f86c0', '#2560a4'], obstacles: [{ x: 21, z: 52, r: 1.6 }] }); group.add(sea.group);
   const path: [number, number, number][] = []; for (let z = -HALF; z <= 40; z += 4) path.push([brookX(z), brookY(z), z]);
   const brook = createStream(engine, { path, width: BROOK_HALF * 2 + 1.5, bed: ground, depth: 0.32, speed: 0.9, kind: 'lake', cut: 'start', white: 0.5, tones: ['#9adcd0', '#4fa9bd', '#2f80aa', '#24608f'], fade: { end: 1.2 } });  group.add(brook.group);
   // the sky has fallen into the water: stars down the brook and across the bay, and a moon in each
   const low = quality.name === 'low', stars: [number, number, number][] = [], sr = rng.fork('sky'); for (let z = -53; z < 37; z += low ? 2.6 : 1.7) stars.push([brookX(z) + sr.range(-0.85, 0.85), brookY(z), z]); for (let k = 0; k < (low ? 40 : 80); k++) { const x = sr.range(-52, 54), z = shoreZ(x) + sr.range(2.5, 14); if (z < 54.5) stars.push([x, WATER_Y + 0.1, z]); }
   group.add(skyOnWater(stars, [25.6, brookY(15.6), 15.6, 0.72]), skyOnWater([], [31, WATER_Y + 0.1, 46.4, 1.9])); lap('water');
-  // ---- what grows, then the table it stands on
+  // ---- what grows, then the island it stands on
   const plants = green(engine, def, rng, land); lap('green'); group.add(plants.group);
-  const plinth = buildPlinth(engine, def, { strata: 'loam', wood: 'walnut' }); plinth.group.traverse((o) => { if (o.parent?.name === 'embeds') o.castShadow = false; }); group.add(plinth.group); lap('plinth');
+  const plinth = buildPlinth(engine, def, { strata: 'loam', island: {
+    look: 'loam', crystal: 'aether', turf: ['#8a9f3c', '#e0d65e'], bloom: '#ffd24a', water: sea, falls: [{ x: 0, z: HALF, width: 30 }, { x: -28, z: HALF, width: 3 }, { x: 30, z: HALF, width: 3 }],
+    dress: (k) => { // the brook comes out of a cleft at the northern rim, between two stones that lean together
+      const x = brookX(-HALF), y = brookY(-HALF); k.rocks.mass(y + 6, 20); for (const [dx, h, l] of [[-2.9, 5.2, 0.9], [2.9, 4.4, -0.8], [0.3, 3.2, 0.2]] as const) k.rocks.spire({ x: x + dx, z: -HALF - (dx > 2 || dx < -2 ? 0.9 : 2.2), foot: y - 1.4, r: 1.5, h, lean: [l, 0.3], moss: 0.5 }); k.crystals.cluster({ at: [x - 1.2, y + 0.4, -HALF - 1.6], dir: [0.2, 1, 0.3], r: 0.3, len: 2.1, n: 5, on: k.rocks }); k.air.halo(x - 1.2, y + 1.3, -HALF - 1.4, 2.4, k.glow, 0.8); },
+  } }); plinth.group.traverse((o) => { if (o.parent?.name === 'embeds') o.castShadow = false; }); group.add(plinth.group); lap('plinth');
   // ---- what was built: one batch for each quarter of the land and one for the middle, so that only what is near is drawn
   const quarters = ['nw', 'ne', 'sw', 'se'].map((n) => new Batch({ seed: 'meadow-' + n, ground })), q = (x: number, z: number): Batch => quarters[(x > 0 ? 1 : 0) + (z > 0 ? 2 : 0)], mid = new Batch({ seed: 'meadow-mid', ground });
-  const swell = (x: number, z: number): number => (sea.heightAt(x, z) ?? WATER_Y) - WATER_Y; maypole(mid); crossing(mid); lamps(q); dance(q(1, -1)); glade(q(-1, -1)); farm(q); fields(q, low); shore(q, swell);
+  const swell = (x: number, z: number): number => (sea.heightAt(x, z) ?? WATER_Y) - WATER_Y; starpole(mid); crossing(mid); lamps(q); dance(q(1, -1)); hollow(q(1, -1)); const signs = new Signs(); for (const s of barrow(q(1, -1))) signs.add(...s); glade(q(-1, -1));
+  // it came down the brook to the sea, once, and was nearly there
+  { const Z = (t: number): number => 7.6 + t * 12.6; serpent(q(1, 1), (t) => [brookX(Z(t)) + 0.55 * Math.sin(t * 9), brookY(Z(t)), Z(t)], (t) => -0.28 + 0.82 * Math.abs(Math.sin(t * Math.PI * 2.5)) * (1 - 0.45 * t) + (t > 0.9 ? 0.25 : 0), 24, 0.95); } farm(q); fields(q, low); shore(q, swell);
   const built: Built[] = [mid, ...quarters].map((b) => b.build()); for (const b of built) { group.add(b.group); b.install(engine); } lap('built');
-  const fire = bonfire(engine, FIRE.x, FIRE.z, 1.35), flies = fireflies(low ? 90 : 220), hay = new Rolling(engine); group.add(fire, flies, hay.group);
+  const fire = bonfire(engine, FIRE.x, FIRE.z, 1.35), flies = fireflies(low ? 90 : 220), hay = new Rolling(engine); group.add(fire, flies, hay.group, signs.build(), wisps([...APPLES.map((p): [number, number, number] => [p.x, ground(p.x, p.z) + 2.2, p.z]), ...APPLES.slice(0, low ? 1 : 3).map((p): [number, number, number] => [p.x + 2, ground(p.x + 2, p.z + 1) + 1.3, p.z + 1])]));
+  const gems = new Gems('meadow', 'aether'); gems.one([STAR[0], ground(POLE.x, POLE.z) + STAR[1] - 0.62, STAR[2]], [0, 1, 0], 0.30, 1.25, 1.2).halo(STAR[0], ground(POLE.x, POLE.z) + STAR[1], STAR[2], 2.6, 0.9, '#bfe4ff'); { const y = ground(21, 52) + 1.5; gems.grow([21, y, 52], 1.9, { r: 0.26, n: 5, light: 1 }); } group.add(gems.build());
+  // outside the rim: drawn only when the picture reaches it
+  const out = new Batch({ seed: 'meadow-out', ground: null }); moored(out); const outer = out.build(), geese = low ? null : new Skein(), hang = plinth.group.getObjectByName('embeds') ?? group; outer.group.traverse((o) => { o.castShadow = false; o.userData.noContact = o.userData.noFit = true; }); hang.add(outer.group); if (geese) hang.add(geese.mesh);
   const see = [seeThrough(plants.tall, engine), ...built.map((b) => seeThrough(b.group, engine, { rx: 4.6, rz: 4, from: 2.3, to: 3.4 }))]; land.settle(group); cutGround(land); const seen = new InView().add(group), dusk = new Dusk(engine, { shade: 0.46 }).add(group); lap('all');
   console.info('[v] meadow', took.join(' · '), '· kit', built.map((b) => (b.tris / 1e3).toFixed(0)).join('+') + 'k');
   return {
     group, atmosphere: NIGHT, wind: { dir: 20, strength: 0.4, gust: 0.7 },
-    update(dt, t, day, night) { dusk.update(day); sea.update(dt, t); brook.update(dt, t); for (const b of built) b.update(dt, t, night); hay.update(dt); for (const s of see) s.update(); seen.update(engine); },
+    update(dt, t, day, night) { dusk.update(day); sea.update(dt, t); brook.update(dt, t); for (const b of built) b.update(dt, t, night); hay.update(dt); outer.update(dt, t, night); geese?.update(t); signs.power.value = 0.25 * night + 0.75 * smooth(0.34, 0.46, day) * smooth(0.72, 0.60, day) + 0.1; for (const s of see) s.update(); seen.update(engine); },
     onEvent(e: SwarmEvent) { if (e.e === 'arena' && e.what === 'hay') hay.go(e); },
-    dispose() { dusk.dispose(); sea.dispose(); brook.dispose(); land.dispose(); hay.dispose(); for (const b of built) b.dispose(); },
+    dispose() { dusk.dispose(); sea.dispose(); brook.dispose(); land.dispose(); hay.dispose(); gems.dispose(); outer.dispose(); geese?.dispose(); plinth.dispose(); for (const b of built) b.dispose(); },
   };
 };

@@ -94,7 +94,7 @@ All rules in `controls.md` 16.1. What the four new weapons do with the hand (`at
 | `icespear` | nearest within `area` + .3 | first thrust along the hand, the others by their fixed angles from it | line them up; tip on the big one |
 | `ravenknives` | nearest within `area` | `meant()`, else straight on, fan as usual | pick the one that looks the other way |
 
-- No bonus for aiming, no penalty for not. Reckoned gain for a player who does it well: 5 to 10 % of the own weapon.
+- **It is worth doing** (`controls.md` 16.1): with the hand on it the own weapon works 25 % faster, and its first hit on a crowned one or a boss counts double (each monster once in 6 s). With the better choice of target that is a third more out of the own weapon, about 8 % of everything. It is taken back from everybody in `rules.hp` (17.4): the hand is the normal strength.
 - `thick()` is not asked while the hand is on it, so a held button is **cheaper** than none.
 - Evolved own weapons obey too. `glo` evolved turns its breath toward the hand from where he hangs.
 - The picture: no aim line at night. Only the small ring at the pointer and, on those it means, the same bracket as by day. With a stick or a thumb: a faint line of 3 u from the Warden, alpha .35.
@@ -115,7 +115,7 @@ Damage in beetles. Cooldown `cd / (1 + .5 × (haste − 1))`, radius × √area,
 | `goldseam` | path 4 to 6.5 u, width 1.4, untouchable on the way. Cuts, and the seam bursts .7 s later | 1.2, then 3.0 | 8.5 | |
 | `inkline` | across the hand, span 6. Nothing on foot crosses for 2.4 s (golems and bosses: 1 s at half speed). Inked | 1.4 on touch | 9 | |
 | `punchbolt` | 18 × 1.3, straight through everybody, knock 4.5 | 3.8 | 9.5 | |
-| `flareup` | r 3.6 at the point. Whoever burns goes off and gives half to others within 1.7; the rest catch fire (3 s, .5 beetles a second) | 3.2 | 6 | fire |
+| `flareup` | r 3.6 at the point. Whoever burns goes off and gives half to others within 1.7, but nobody takes that from more than two; the rest catch fire (3 s, .5 beetles a second) | 3.2 | 6 | fire |
 | `haulin` | line 11 × 1.2, takes up to 6, lays them 2.2 u in front of her, held .8 s | 2.0 | 8.5 | |
 | `calledhome` | lands r 2.2, stun .4. Second press within 3 s: comes home, width 1.5; more than 8 u to go: × 1.25. Not pressed: comes home by itself after 3 s | 1.8, then 3.4 | 8.5 from the catch | storm |
 | `fetch` | Glo takes the largest ordinary one within 1.8 u of the point, up to 9 u away, and drops it where they stand thickest, r 2.4. Crowned ones and bosses are not lifted: he bites | 3.2 (bite 5) | 9 | fire |
@@ -168,7 +168,7 @@ Names as in `heroes.md`. `patchwork` is called **Light over the Land / Lys over 
 
 | id | weapon | hp | speed | always (numbers) | ability | great |
 |---|---|---|---|---|---|---|
-| linnea | `longbow` | 100 | 6.2 | crit +1 % a level, at most 40 | `rootarrow` | `hunt` |
+| linnea | `longbow` | 100 | 6.2 | crit +2 % for every third level, at most 26 | `rootarrow` | `hunt` |
 | saga | `opener` | **114** | 6.2 | armour **1 + ⌊level / 8⌋** | `goldseam` | `shards` |
 | rune | `quill` | 95 | 5.9 | area +1 % a level, at most 40 | `inkline` | `chapter` |
 | flint | `matches` | 112 | 6.6 | ails **+.25**, fire spreads | `flareup` | `bonfire` |
@@ -183,9 +183,9 @@ Ravn's trait is rolled with `w.rng` in `hurt`, after the dash's own safety. A bl
 
 | id | EN | NO |
 |---|---|---|
-| linnea | One per cent more telling hits for every level of the night, up to forty. | Én prosent flere kritiske treff for hvert nivå natta gir, opptil førti. |
+| linnea | Two per cent more telling hits for every three levels of the night, up to twenty-six. | To prosent flere kritiske treff for hvert tredje nivå natta gir, opptil tjueseks. |
 | linnea1 | **Long Sight** · Whatever is more than eight steps away takes 25 % more damage. | **Langsynt** · Alt som er mer enn åtte skritt unna, tar 25 % mer skade. |
-| linnea2 | **Light Feet** · Every dash is followed by two seconds in which all weapons work 50 % faster. | **Lett på foten** · Hvert byks følges av to sekunder der alle våpen jobber 50 % raskere. |
+| linnea2 | **Light Feet** · Every dash is followed by two seconds in which all weapons work 50 % faster. | **Lette steg** · Hvert byks følges av to sekunder der alle våpen jobber 50 % raskere. |
 | saga | More health than most. One armour from the start, and one more for every eighth level. | Mer helse enn de fleste. Én rustning fra starten, og én til for hvert åttende nivå. |
 | saga1 | **Mended With Gold** · Every thirtieth monster she fells mends her by 4 health. | **Lappet med gull** · Hvert trettiende monster hun feller, lapper henne med 4 helse. |
 | saga2 | **Fine Cracks** · The less health she has left, the harder she hits: up to 50 % more damage. | **Fine sprekker** · Jo mindre helse hun har igjen, jo hardere slår hun: opptil 50 % mer skade. |
@@ -307,7 +307,7 @@ Number = the level one comes to. Lines not listed stay letter for letter.
 | id | level | EN | NO |
 |---|---|---|---|
 | longbow | 2 | One more arrow, for the next monster | Én pil til, til neste monster |
-| longbow | 4 | Arrows pass through one more monster | Piler går gjennom ett monster til |
+| longbow | 4 | Arrows pass through one more monster and hit {dmg%} harder | Piler går gjennom ett monster til og treffer {dmg%} hardere |
 | longbow | 8 | {dmg%} more damage, through one more monster | {dmg%} mer skade, gjennom ett monster til |
 | opener | 6 | While the blade moves, you take a quarter less harm | Mens bladet er i bevegelse, tar du en firedel mindre skade |
 | quill | 2 | One more bolt of ink | Ett blekkskudd til |
@@ -1094,7 +1094,7 @@ Burning, poison, cold, ink stay as they are, on everybody, as today.
 
 | `k`, id | pair | EN | NO | what happens | beetles |
 |---|---|---|---|---|---|
-| 0 `steam` | fire + frost | Steam burst | Dampsprekk | the one itself: straight through armour. Those within 3 stunned .5 s | 10, others 3 |
+| 0 `steam` | fire + frost | Steam burst | Dampsmell | the one itself: straight through armour. Those within 3 stunned .5 s | 10, others 3 |
 | 1 `blast` | fire + storm | Blast | Smell | r 4, everybody, knock 2 | 6 |
 | 2 `wildfire` | fire + wild | Wildfire | Løpeild | r 4, everybody burns 4 s | .9 a second |
 | 3 `shatter` | frost + storm | Shatter | Splintring | the one itself: 8 % of its full health, at most 12 beetles (boss 2 %, at most 12), and half its armour for 4 s. Splinters r 3 | 3 |
@@ -1156,7 +1156,7 @@ Won, in per cent, meadow / pines / dunes and the middle of the three:
 
 | | today (60 nights) | | with the changes | |
 |---|---|---|---|---|
-| linnea | 45 / 25 / 40 | 37 | unchanged | |
+| linnea | 45 / 25 / 40 | 37 | bow up, trait down (below): to be measured, meant to land at 40 to 45 | |
 | saga | 70 / 15 / 60 | 48 | 70 / 15 / 35 (60) | **40** |
 | rune | 90 / 45 / 25 | 53 | 67 / 58 / 8 (36) | **44** |
 | flint | 45 / 30 / 5 | 27 | 70 / 30 / 35 (60) | **45** |
@@ -1179,11 +1179,17 @@ Saga and Flint were measured with the changes to both in. The quill was lowered 
 | | `matches` dmg, cd | 6.1, 1.7 | **7.2, 1.6** |
 | | `matches` area, dur | 2.1, 3 | **2.2, 3.2** |
 | rune | `quill` dmg | 12.8 | **11.3** |
+| linnea | `longbow` level 4 | pierce +1 | pierce +1, **dmg × 1.25** |
+| | level 5 | dmg × 1.5 | **× 1.7** |
+| | level 7 | every 4th draw a volley | **every 3rd** |
+| | level 8 | dmg × 1.7, pierce +1 | **× 2.0**, pierce +1 |
+| | trait, crit | +1 % a level, at most 40 | **+2 % for every third level, at most 26** |
 
 Why so, and not otherwise:
 
 - **Saga was never strong because she hits hard.** Her blade is among the weakest (7.5: .44 of the median), and she got to dawn all the same. She simply did not die. So her health, armour and six untouchable seconds go down, and her blade stays as it is. (`heroes.md` 8 suggests dmg 10 as a start value: do not do both.)
 - **Flint** had the damage but nothing between him and them. Larger, longer fires are a wall. If a later run still finds him under the middle, the next step is `v.slow .15` in the fires from level 1, not more damage.
+- **Linnea** got to dawn on critical hits with other Wardens' weapons, while her own bow was .27 of the median. Now a third of the trait goes into the bow. Goal: `--solo` at level 4 to 8 at .55 to .65 of the median, and her wins where they were or a little above.
 - **Rune** was the strongest of all, which nobody had seen because the ink works far from him. One number.
 
 ### 17.2 The four new ones
@@ -1240,9 +1246,9 @@ Targets, not measurements, except where 17.1 to 17.3 say so.
 | `good`, `--kit full` | over 90 % | over 80 % | 60 to 75 % | 25 to 40 % |
 | two to four, `good`, `--kit 1500` | **50 to 65 %** | 35 to 55 % | 20 to 35 % | under 10 % |
 
-And across all of it: no Warden more than 10 points from the middle; no weapon under .5 or over 1.6 in `--solo` except those whose job is something else (`longbow` and `opener`, which live on their Warden's trait, `globe`, `musicbox`, `buttons`, `planes`); nobody waits longer than 20 s for a level in the first three minutes; first dawn for an ordinary player after 3 to 6 tries (`--life --skill fair`).
+And across all of it: no Warden more than 10 points from the middle; no weapon under .5 or over 1.6 in `--solo` except those whose job is something else (`opener`, which lives on its Warden's trait, `globe`, `musicbox`, `buttons`, `planes`); every Warden's **own** weapon does 20 to 30 % of their damage at minute 10 (`--abilities`); nobody waits longer than 20 s for a level in the first three minutes; first dawn for an ordinary player after 3 to 6 tries (`--life --skill fair`).
 
-With aim, ability and elements in, reckon with + 8 to 12 points for everybody alone. Take that back with one number, `rules.hp` of `plainRules()` from 1 to about 1.08, not weapon by weapon.
+With the hand on the weapon, ability and elements in, reckon with + 10 to 15 points for everybody alone. Take that back with one number, `rules.hp` of `plainRules()` from 1 to about 1.12, not weapon by weapon. From then on bots of skill `good` and `fair` keep a hand on the weapon like a player does (`atk 2` at whom the assist would take); one run with `--no hand` must come out 5 to 8 points lower, not more.
 
 ### 17.5 How to measure
 
@@ -1254,7 +1260,7 @@ node tools/swarm-bot.mjs --stages all --nights 1,5,10 --skills fair,good --seeds
 node tools/swarm-bot.mjs --life --skill fair --runs 60 --from 1,2                                                # the first evenings
 node tools/swarm-bot.mjs --bench
 ```
-Add to the tool: `--abilities` (share of damage per source: own weapon, others, `cast`, `ult`, `react`, per Warden, minutes 4 to 12) and `--no cast,react` (switches them off, so that one sees what they are worth). About 40 lines in `tools/swarm-bot/main.ts`. Always compare the same seeds before and after, and never change two Wardens between two runs.
+Add to the tool: `--abilities` (share of damage per source: own weapon, others, `cast`, `ult`, `react`, per Warden, minutes 4 to 12) and `--no cast,react,hand` (switches them off, so that one sees what they are worth). About 40 lines in `tools/swarm-bot/main.ts`. Always compare the same seeds before and after, and never change two Wardens between two runs.
 
 ---
 

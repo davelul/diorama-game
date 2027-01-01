@@ -5,10 +5,10 @@ import { LAYER, U } from '@/render/shared';
 import { smooth } from '@/core/math';
 import { ground } from './land';
 
-/** foot x, z, width, how strong: three bundles, broad and narrow side by side, behind and beside the church; none where the fighting is */
+/** foot x, z, width, how strong: three bundles, broad and narrow side by side, behind and beside the church, never across its front; none where the fighting is */
 const PLANKS: [number, number, number, number][] = [
-  [-24.4, -16.4, 1.5, 0.9], [-21.8, -17.4, 0.5, 0.7], [-19.8, -13.8, 2.3, 1], [-16.4, -16.8, 0.7, 0.8],
-  [-8.4, -13.0, 1.1, 0.8], [-6.2, -9.4, 2.5, 1], [-3.6, -14.0, 0.6, 0.7],
+  [-26.4, -16.0, 1.5, 0.9], [-24.0, -17.4, 0.5, 0.7], [-21.6, -13.6, 2.1, 1], [-18.6, -16.8, 0.7, 0.8],
+  [-14.2, -15.4, 1.0, 0.8], [-12.2, -12.6, 1.9, 0.9], [-10.0, -16.2, 0.6, 0.7],
   [9.0, -13.6, 1.9, 0.9], [10.8, -10.2, 0.6, 0.7], [20.4, -17.2, 1.4, 0.8], [23.6, -13.2, 0.6, 0.7],
 ];
 const LENGTH = 17;
@@ -27,7 +27,7 @@ export function rays(low: boolean): { mesh: THREE.Mesh; update(day: number): voi
         q = vec3(position.x, position.y, aP.w); s = uK*aS.x*smoothstep(0.15, 0.5, l)*(0.8 + 0.2*sin(uTime*0.35 + aS.y*6.2832)); gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.0); }`,
     fragmentShader: /* glsl */`${CEL_GLSL} varying vec3 q; varying float s;
       void main(){ float e = abs(q.x), w = max(fwidth(q.x), 0.004), side = 1.0 - smoothstep(0.97 - w, 0.97 + w*0.5, e), core = 1.0 - smoothstep(0.5 - w, 0.5 + w, abs(q.x + 0.22));
-        float along = smoothstep(0.0, 0.16, q.y)*smoothstep(1.0, 0.45, q.y); gl_FragColor = vec4(uCelKey*vec3(1.0, 0.94, 0.76)*(0.088 + 0.066*core)*side*along*s, 0.0); }`,
+        float along = smoothstep(0.0, 0.16, q.y)*smoothstep(1.0, 0.45, q.y); gl_FragColor = vec4(uCelKey*vec3(1.0, 0.9, 0.62)*(0.062 + 0.06*core)*side*along*s, 0.0); }`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.layers.set(LAYER.FX); mesh.name = 'planks of light';
   return { mesh, update(day) { k.value = strength(day); }, dispose() { g.dispose(); m.dispose(); } };

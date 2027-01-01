@@ -33,9 +33,9 @@ export function faering(b: Batch, colors: string[], o: { oars?: boolean; load?: 
   if (o.oars !== false) { oar(b, [-0.3, 0.44, -0.15], [0.03, 0.08, 0]); oar(b, [0.32, 0.43, 0.1], [-0.02, Math.PI + 0.1, 0]); }
   if (o.load) { crate(b, [0, 0.1, 0.62], 0.1, { w: 0.62, d: 0.42, h: 0.28, fish: true }); b.add(coil(0.18, 0.026, 3, 2), 'rope', { at: [0, 0.12, -1.25] }); float(b, [0.16, 0.24, 1.25], 0.12); }
 }
-/** Small cloth flag with a Nordic cross. Staff at u = 0. */
+/** The colours of the light-keepers: deep blue with a white stripe, gold at the staff. Staff at u = 0. */
 export function flag(b: Batch, at: V3, rot: number, w: number): void {
-  const X = [0, 6, 7, 9, 10, 22], Y = [0, 6, 7, 9, 10, 16], s = w / 22, col = (i: number, j: number): string => (i === 2 || j === 2 ? '#2a4aa0' : i === 1 || i === 3 || j === 1 || j === 3 ? '#ffffff' : '#dc362e');
+  const X = [0, 6, 7, 9, 10, 22], Y = [0, 6, 7, 9, 10, 16], s = w / 22, col = (i: number, j: number): string => (i === 0 ? '#f0c458' : j === 2 ? '#ffffff' : '#2f5fc4');
   b.at(at, rot, () => { for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { const p = (u: number, v: number): [number, number] => [(X[i] + (X[i + 1] - X[i]) * u) * s, -(Y[j] + (Y[j + 1] - Y[j]) * v) * s]; b.add(sheet(i === 4 ? 6 : i === 0 ? 3 : 1, j % 4 ? 1 : 3, (u, v) => { const [x, y] = p(u, v); return [x, y - x * 0.14, 0.05 * Math.sin(x * 7)]; }, { sway: (u, v) => [0, 0, 0.3, Math.min(1, p(u, v)[0] / w)] }), 'silk', { color: col(i, j), jitter: 0, aligned: true }); } });
 }
 /** The village's one motor smack. */

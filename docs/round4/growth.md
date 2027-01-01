@@ -20,8 +20,9 @@ Decisions made here
 5. The draft is **64 cards**: 38 of today's under new names, 26 new, 12 dropped. Ability forms are out of it.
 6. Chests are drafts without bronze. Nobody has to fetch them.
 7. Stardust is **paid for waves cleared**, so a lost run pays about a third of a won one.
-8. Everything in the game is learned after about 10 hours and mastered after about 45. Stars are still missing then.
+8. All towers are learned after about 12 hours and mastered after about 33. Stars are still missing then, and from about the tenth hour there is an Island of the week (12.3).
 9. The Constellations have 45 stars in seven figures. Each figure ends in an either-or. With all 108 you own one end of each and everything before it, and nothing is left over.
+10. **Nothing lies on the table before it is of use.** The menus open one after the other by one pure function, `opens(p)` (10.1), and the first run shows only the parts of this file that it needs (2.7).
 
 ## 1. Six things that grow, and what each is for
 
@@ -116,6 +117,16 @@ export const heroGrowth = (level: number, wave: number, waves: number): number =
    At the last wave: cove +7 % against today, mill +3 %, twelve waves equal, workshop −6 %. In the middle of a run about +6 %.
 3. In Endless there are no levels past 12 and no more points.
 
+**Done well.** The level comes like a clock, the same for everybody. What is played **well** is paid in the great ability instead, at once, to the whole team:
+
+| why | when | charge | text over the portrait, 1.2 s, EN | NO |
+|---|---|---|---|---|
+| 1 | a crowned monster is felled (at most two a wave count) | +.10 | A crowned one down. | En kronet er felt. |
+| 2 | a wave is cleared and nobody has touched the Hearth in it | +.10 | Not a scratch. | Ikke en ripe. |
+| 3 | the next wave is rung in early (at least 5 s before its time, at most once a wave) | +.10 | Rung in early. | Ringt inn før tida. |
+
+`h.rCharge = min(max, rCharge + .10)` for everybody with `rR > 0`; event `{ e: 'boon', why: 1 | 2 | 3 }`. The same light as a level runs into every portrait (no ring over the ground). The text is shown to those who got something from it, and only the first time of each kind in a run; later only the light.
+
 Towers get nothing from the level. They have gold.
 
 ### 2.6 Points, ranks and limits
@@ -153,6 +164,7 @@ What four ranks are worth: 1 → 2 about +25 %, 2 → 3 about +15 % and a form, 
 | one thing only | 4 1 3 4 | bosses, teams |
 
 ### 2.7 A new point with no time for it
+- **The first run ever** goes in small steps (`controls.md` 10.3, `profile.runs === 0`): no plate before the cards after wave 1 are dealt, then one plate and one key at a time until wave 4, and the two forms only in a calm. The numbers underneath are the same.
 - Nothing opens by itself during a wave. The plates of `controls.md` 10.3 wait.
 - At the start of every calm with unspent points, the suggested plate (2.8) swells once.
 - Ways in: see `controls.md` 10.3 to 10.5: click the plate · **B** then the ability · pad **X** then LT LB RB Y · tap the plate.
@@ -207,7 +219,7 @@ Bot: sends `rank` with `suggest()` .4 s after a level. Form: `1 + (seed + slot i
 | cost | one decal, four ribbons, 32 sparks, eleven times in a run |
 
 ### 2.11 Where it goes in the code
-`src/content/growth.ts` (new, pure): `XP NEED CUM purse levelAt heroGrowth GATE mayRank pointsOf ORDER suggest draftAfter dustOf priceOf`. `src/sim/sim.ts`: per wave `this.per`; in `kill()` and where a mob leaves. `src/sim/heroes.ts` `bowDamage`: `heroGrowth`. `GameState`: `xp: number`, `level: number`, `xpLost: number`. Mob (host only): `xp`.
+`src/content/growth.ts` (new, pure): `XP NEED CUM purse levelAt heroGrowth GATE mayRank pointsOf ORDER suggest draftAfter craftOf teamElements` (`dustOf` and prices: `content/dust.ts`). `src/sim/sim.ts`: per wave `this.per`; in `kill()` and where a mob leaves. `src/sim/heroes.ts` `bowDamage`: `heroGrowth`. `GameState`: `xp: number`, `level: number`, `xpLost: number`. Mob (host only): `xp`.
 
 ---
 
@@ -244,6 +256,7 @@ For each Warden alone, from `w.rng`:
 1. Number: 3, or 4 with `owl4`. A kept card (`owl3`) lies in the last place first.
 2. For each place: rarity from 3.4. Candidates = cards of that rarity where `charmFits` is true, not on the table already, not excluded (`not`) by one on the table.
 3. **Variety**: at most one card of kind `plain` and one of kind `coin` in a hand. In the very first draft of a run at least one of kind `style` or `element` (if none came, the last place is dealt again from those).
+   **First draft, a Warden without an element** (`HeroDef.element === ''`: saga rune tinn naal ravn): the last place is always one of the four weapon marks `sulphurtip coldthread stormtip thorntip`. Which one: the element that makes a reaction with a tower that **stands** (most expensive first), otherwise with one in the hand; among the three that do, `w.rng` decides. Never the tower's own element. The line under the card names it: "With your {tower}: {reaction}." / "Sammen med {tower}: {reaction}." (names from `towers.md` 1.3; only when the tower stands, otherwise no line).
 4. Weight of each candidate: `1 × bias × (1.35 if it shares a tag with something you own) × (1.6 if it is one half of a pair and you own the other) × (1.5 for a weapon mark that makes a reaction possible the team does not have yet) × (.5 if you left it lying in your last draft)`.
 5. Empty rarity: one lower, then one higher.
 
@@ -288,10 +301,10 @@ Texts: `draft.title` "Choose a blessing" / "Velg en velsignelse" and its line ar
 | `brasstip` | plain | **Keen Edge** | **Skarp egg** | Your weapon does {dmg%} more damage. | Våpenet ditt gjør {dmg%} mer skade. | dmg .16 | 4 |  | everybody | 4 |
 | `waxstring` | plain | **Nimble Fingers** | **Kvikke fingre** | Attack {rate%} faster. | Du angriper {rate%} raskere. | rate .34 | 4 |  | everybody, most of all saga, ylva, ravn | 4.5 |
 | `sharpeye` | plain | **Sharp Eye** | **Skarpt øye** | {crit%} better odds of a critical hit, which counts double. | {crit%} større sjanse for et kritisk treff, som teller dobbelt. | crit .24 | 3 | bias flint .4, embla .6 | linnea, ravn | 4 |
-| `feltsoles` | plain | **Light Feet** | **Lette føtter** | Walk {speed%} faster and dash again {dash%} sooner. | Du går {speed%} raskere og kan bykse igjen {dash%} tidligere. | speed .12 · dash .2 | 2 |  | close fighters | 3 |
+| `feltsoles` | plain | **Road Legs** | **Veivante bein** | Walk {speed%} faster and dash again {dash%} sooner. | Du går {speed%} raskere og kan bykse igjen {dash%} tidligere. | speed .12 · dash .2 | 2 |  | close fighters | 3 |
 | `quickfingers` | ability | **Quick Mind** | **Rask i hodet** | Your three quick abilities are ready {q%} sooner. | De tre raske evnene dine er klare {q%} tidligere. | q .14 | 2 |  | everybody, most of all flint, rune | 4.5 |
 | `pocketwatch` | ability | **Rising Star** | **Stigende stjerne** | Your great ability charges {ult%} faster. | Den store evnen din lades {ult%} raskere. | ult .45 | 2 |  | everybody | 4 |
-| `thrift` | coin | **Fair Prices** | **Gode priser** | Towers and the Hearth cost the whole team {cost%} less. | Tårn og Stjerneild koster hele laget {cost%} mindre. | cost .06 | 2 |  | builders | 4.5 |
+| `thrift` | coin | **Fair Prices** | **Gode priser** | Towers and the Hearth cost the whole team {cost%} less. | Tårnene og Stjerneilden koster hele laget {cost%} mindre. | cost .06 | 2 |  | builders | 4.5 |
 | `sewingkit` | tower | **Oak and Iron** | **Eik og jern** | Barricades and soldiers have {hp%} more health. Barricades mend by {mend%} a second. | Sperringer og soldater har {hp%} mer helse. Sperringer reparerer seg med {mend%} i sekundet. | hp .35 · mend .02 | 2 | needs 'soldiers' | pins, toybox, tinn | 4 |
 | `oilcan` | hearth | **Stardrops** | **Stjernedrypp** | Drops of light fall twice as often, also when the Hearth is whole. Each one charges your great ability by {charge%}. | Lysdråper faller dobbelt så ofte, også når Stjerneilden er hel. Hver dråpe lader den store evnen din med {charge%}. | odds 2 · charge .06 | 1 | team | everybody who walks a lot | 3.5 |
 | `sulphurtip` | element | **Kindled** | **Antent** | Every {every#} attack leaves the mark of fire, and a burn of {burn} damage a second. | Hvert {every#} angrep setter ildmerket, og gir en brann på {burn} skade i sekundet. | every 3 · burn 5.4 · dur 3 | 1 | tips · never to a hero whose weapon is fire | with frost, storm or wild towers | 5 |
@@ -308,7 +321,7 @@ Texts: `draft.title` "Choose a blessing" / "Velg en velsignelse" and its line ar
 |---|---|---|---|---|---|---|---|---|---|---|
 | `splitquill` | style | **Split Shot** | **Delt skudd** | Every attack sends one more shot at another monster, for {mul%} damage. | Hvert angrep sender ett skudd til mot et annet monster, med {mul%} skade. | mul .42 | 2 |  | everybody | 6 |
 | `lavendersachet` | element | **Mist Step** | **Tåkesteg** | A dash leaves green mist behind for {dur} seconds. It goes through armour and leaves the mark of the wild. | Et byks legger igjen grønn tåke i {dur} sekunder. Den går gjennom panser og setter villmerket. | mul 1.6 · dur 4 · r 2.5 | 1 |  | saga, ylva, ravn, and anybody with feltsoles | 5 |
-| `steadyhand` | style | **Planted Feet** | **Støtt ståsted** | While you stand still, your shots pass through one more monster and hit {dmg%} harder. | Når du står stille, går skuddene dine gjennom ett monster til og treffer {dmg%} hardere. | pierce 1 · dmg .28 | 2 | steady heroes · not restless | linnea, tinn | 6 |
+| `steadyhand` | style | **Planted Feet** | **Stødig på beina** | While you stand still, your shots pass through one more monster and hit {dmg%} harder. | Når du står stille, går skuddene dine gjennom ett monster til og treffer {dmg%} hardere. | pierce 1 · dmg .28 | 2 | steady heroes · not restless | linnea, tinn | 6 |
 | `restless` | style | **Restless** | **Rastløs** | Attack {rate%} faster while you walk. Standing still no longer helps. | Du angriper {rate%} raskere mens du går. Å stå stille hjelper ikke lenger. | rate .7 | 1 | steady heroes · not steadyhand, fulldraw | flint, naal | 6 |
 | `firstimpression` | style | **First Strike** | **Første slag** | Your first hit on each monster does {mul} times the damage. | Det første treffet ditt på hvert monster gjør {mul} ganger så stor skade. | mul 3 | 1 | bias tinn 2, flint .3 | tinn, rune, ylva | 5.5 |
 | `afterdash` | style | **Second Wind** | **Ny giv** | After a dash you attack {rate%} faster for {dur} seconds. Every monster you fell meanwhile starts them over. | Etter et byks angriper du {rate%} raskere i {dur} sekunder. Hvert monster du feller imens, starter dem på nytt. | rate .9 · dur 3 | 1 |  | saga, ravn, ylva, flint | 6 |
@@ -318,16 +331,16 @@ Texts: `draft.title` "Choose a blessing" / "Velg en velsignelse" and its line ar
 | `hotpennies` | element | **Hot Coins** | **Glohete mynter** | Every coin you pick up flings sparks at the {n} nearest monsters. They leave the mark of fire. | Hver mynt du plukker opp, kaster gnister på de {n} nærmeste monstrene. De setter ildmerket. | n 3 · mul 1.8 · r 10 | 2 |  | close fighters, ship and wolf on the star map | 5 |
 | `parade` | tower | **Battle Hymn** | **Kampsang** | Soldiers from a {toybox} that hears a {musicbox} hit {dmg%} harder and take {less%} less damage. | Soldater fra en {toybox} som hører en {musicbox}, slår {dmg%} hardere og tar {less%} mindre skade. | dmg .3 · less .25 | 1 | team · towers toybox + musicbox | toybox with musicbox | 5 |
 | `spotter` | tower | **Follow My Lead** | **Følg meg** | Towers within {r} steps of you shoot at whatever you last hit, if they can reach it, and hit it {dmg%} harder. | Tårn innen {r} skritt fra deg skyter på det du sist traff, hvis de når det, og treffer det {dmg%} hardere. | r 9 · dmg .22 | 1 |  | whoever aims by hand and picks targets | 6 |
-| `masterkey` | tower | **Battle Cry** | **Kamprop** | {b} frees towers within {r} steps and makes them work {rate%} faster for {dur} seconds. | {b} løsner tårn innen {r} skritt og får dem til å jobbe {rate%} raskere i {dur} sekunder. | r 9 · rate .45 · dur 5 | 1 |  | everybody who stands among towers | 5.5 |
+| `masterkey` | tower | **Battle Cry** | **Kamprop** | {b} frees towers within {r} steps, and nothing can jam them for {dur} seconds. | {b} løsner tårn innen {r} skritt, og ingenting kan sette dem fast på {dur} sekunder. | r 9 · dur 8 | 1 |  | everybody who stands among towers | 5 |
 | `lampkeeper` | hearth | **Hearth Guard** | **Ildvakt** | Within {r} steps of the Hearth you attack {rate%} faster and reach {far%} further. It mends by {heal} after every wave. | Innen {r} skritt fra Stjerneilden angriper du {rate%} raskere og når {far%} lenger. Den leges med {heal} etter hver bølge. | rate .55 · far .3 · r 11 · heal 3 | 1 |  | the one who stays at home in a team | 5 |
-| `thermal` | reaction | **Boiling Point** | **Kokepunktet** | Steam bursts also scald everything within {r} steps, for {mul%} of the damage. | Dampsprekk skålder også alt innen {r} skritt, med {mul%} av skaden. | r 2.5 · mul .5 | 1 | team · marks fire + frost | globe, ylva, flint, brazier | 6 |
-| `fuse` | reaction | **Short Fuse** | **Kort lunte** | Blasts reach {r%} further and hit {dmg%} harder. | Smell når {r%} lenger og slår {dmg%} hardere. | r .3 · dmg .35 | 1 | team · marks fire + storm | flint, tora, leyden, brazier | 6 |
+| `thermal` | reaction | **Boiling Point** | **Kokepunktet** | Steam bursts also scald everything within {r} steps, for {mul%} of the damage. | Dampsmell skålder også alt innen {r} skritt, med {mul%} av skaden. | r 2.5 · mul .5 | 1 | team · marks fire + frost | globe, ylva, flint, brazier | 6 |
+| `fuse` | reaction | **Dry Powder** | **Tørt krutt** | Blasts reach {r%} further and hit {dmg%} harder. | Smell når {r%} lenger og slår {dmg%} hardere. | r .3 · dmg .35 | 1 | team · marks fire + storm | flint, tora, leyden, brazier | 6 |
 | `tinderwood` n | reaction | **Dry Summer** | **Tørkesommer** | Wildfire jumps to {n} more and burns {dur%} longer. | Løpeild hopper til {n} flere og brenner {dur%} lenger. | n 3 · dur .5 | 1 | team · marks fire + wild | linnea, flint, lavender, roost | 6 |
 | `glassheart` n | reaction | **Thin Ice** | **Tynn is** | Shattered monsters take {dmg%} more damage from everything for as long as their armour is broken. | Monstre som er splintret, tar {dmg%} mer skade av alt så lenge panseret er i stykker. | dmg .18 | 1 | team · marks frost + storm | ylva, tora, globe, leyden; against bosses | 6 |
 | `deeproots` n | reaction | **Well Rooted** | **Godt rotfestet** | Ice roots hold {t} second longer and take the nearest neighbour as well. | Isrøtter holder {t} sekund lenger og tar med seg den nærmeste naboen. | t 1 · r 2.5 | 1 | team · marks frost + wild | linnea, ylva, thimble, mortar | 5.5 |
 | `perfume` | reaction | **Pollen** | **Pollen** | Spark seeds fly to {n} more, and leave the mark of the wild where they land. | Gnistfrø flyr til {n} flere og setter villmerket der de lander. | n 2 | 1 | team · marks storm + wild | tora, lavender, pixie, leyden | 6 |
-| `alchemy` n | coin | **Alchemy** | **Alkymi** | Every reaction drops a coin, up to {cap} in a wave. | Hver reaksjon slipper en mynt, opptil {cap} i hver bølge. | cap 14 | 1 | team · needs 'reaction' | two elements or more | 5 |
-| `longshot` n | style | **Falcon Eye** | **Falkeblikk** | {dmg%} more damage with your weapon for every step beyond {from}, up to {cap%}. | {dmg%} mer skade med våpenet ditt for hvert skritt lenger unna enn {from}, opptil {cap%}. | dmg .07 · from 5 · cap .42 | 1 | weapon range 8.5 or more · not pointblank | linnea, tinn, tora, rune | 6 |
+| `alchemy` n | coin | **Alchemy** | **Alkymi** | Every reaction drops a coin, up to {cap} in a wave. | Hver reaksjon slipper en mynt, opptil {cap} i hver bølge. | cap 14 (out of the purse of 3.8) | 1 | team · needs 'reaction' | two elements or more | 5 |
+| `longshot` n | style | **Long View** | **Vidsyn** | {dmg%} more damage with your weapon for every step beyond {from}, up to {cap%}. | {dmg%} mer skade med våpenet ditt for hvert skritt lenger unna enn {from}, opptil {cap%}. | dmg .07 · from 5 · cap .42 | 1 | weapon range 8.5 or more · not pointblank | linnea, tinn, tora, rune | 6 |
 | `pointblank` n | style | **Close Quarters** | **På kloss hold** | Your weapon does {dmg%} more damage to monsters within {r} steps of you. | Våpenet ditt gjør {dmg%} mer skade på monstre innen {r} skritt fra deg. | dmg .38 · r 4 | 1 | not melee · not longshot | flint, ravn, embla, naal | 6 |
 | `skypiercer` n | style | **Skybreaker** | **Himmelstormer** | You hit flyers {dmg%} harder, and at most every {icd} seconds a hit brings one down for {down} seconds. Bosses stay up. | Du treffer flygende {dmg%} hardere, og høyst hvert {icd#} sekund tar et treff en av dem ned på bakken i {down} sekunder. Sjefer blir i lufta. | dmg .3 · icd 5 · down 1.8 | 1 | needs 'flyers' | everybody, when flyers are left in the run | 5.5 |
 | `combo` n | ability | **Three in a Row** | **Tre på rad** | Use your three quick abilities within {t} seconds, and each of them is ready {s} seconds sooner. | Bruk de tre raske evnene dine innen {t} sekunder, så er hver av dem klar {s} sekunder tidligere. | t 8 · s 3 | 1 | all of a, b, c at rank 1 or more | everybody who likes buttons | 5.5 |
@@ -356,7 +369,7 @@ Texts: `draft.title` "Choose a blessing" / "Velg en velsignelse" and its line ar
 | `chainreaction` n | reaction | **One Thing Leads to Another** | **Det ene tar det andre** | A reaction throws its last mark on to the {n} nearest monsters within {r} steps. | En reaksjon kaster det siste merket sitt videre til de {n} nærmeste monstrene innen {r} skritt. | n 2 · r 3 | 1 | team · needs 'reaction' | any two elements | 8.5 |
 | `fourwinds` n | element | **Four Winds** | **Fire vinder** | Every other attack leaves a mark, a new one each time: fire, frost, storm, wild. | Annethvert angrep setter et merke, et nytt hver gang: ild, frost, torden, villskap. | every 2 | 1 | tips | fast weapons: flint, ravn, naal, linnea | 8.5 |
 | `starfall` n | style | **Starfall** | **Stjernefall** | For every {n#} monster the team fells, a star falls where they stand thickest. | For hvert {n#} monster laget feller, faller det en stjerne der de står tettest. | n 25 · mul 8 · r 3 | 1 | team | everybody, best on full roads | 8 |
-| `lasthope` n | hearth | **Defiance** | **Trass** | While the Hearth has less than half its health, Wardens and towers work {rate%} faster. | Når Stjerneilden har under halvparten av helsa igjen, jobber voktere og tårn {rate%} raskere. | rate .35 | 1 | team · not at full health | when it has already hurt | 7 |
+| `lasthope` n | hearth | **Defiance** | **Trass** | While the Hearth has less than half its health, Wardens work {rate%} faster, and towers hit that much harder. | Når Stjerneilden har under halvparten av helsa igjen, jobber vokterne {rate%} raskere, og tårnene slår tilsvarende hardere. | rate .35 | 1 | team · not at full health | when it has already hurt | 7 |
 | `glasshearth` n | pact | **Brittle Flame** | **Skjør ild** | The Hearth loses {hp%} of its health for good. All Wardens do {dmg%} more damage. | Stjerneilden mister {hp%} av helsa for godt. Alle voktere gjør {dmg%} mer skade. | hp .25 · dmg .25 | 1 | team · Hearth above 50 % | teams that let nothing through | 8 |
 | `comeandgetit` n | pact | **Come and Get It** | **Bare kom** | From now on {more%} more monsters come. Take two more blessings at once. | Fra nå av kommer det {more%} flere monstre. Ta to velsignelser til med en gang. | more .12 · n 2 | 1 | team · needs 'early' | the bold, early | 8 |
 
@@ -396,13 +409,14 @@ Only where the text is not enough. Everything hits walkers and flyers alike, and
 | `knowenemy` | the multiplier for weak goes from 1.3 to 1.5, bosses 1.2 to 1.4. Everybody's damage, towers too |
 | `splitquill` | as today: at the next nearest within range, not the same one. Saga throws a splinter of light, 8 u; tora, embla, ylva and ravn as `heroes.md` 7, with this card's {mul} |
 | `lavendersachet` | zone `mist` along the dash, r 2.5, 1.6 B over its 4 s to whoever stands in it all the time, wild mark on entering and every 2 s |
+| `opening`, `combo`, `overflow`, `huntluck` | may not bring a cooldown under `HeroX.least` (`heroes.md` 2.2 rule 7); with `opening` the ability rests at least as long as its effect lasts |
 | `steadyhand` | from `STEADY.t`; pierce does nothing for `tora`, who gets +28 % alone |
 | `firstimpression` | once per monster and Warden (bit per slot on the mob, as today). Not the abilities |
 | `pinningneedle` | weapon hits only. Shown as a short white cut; the monster falls as it otherwise would |
 | `woolsocks` | copies shorten the way: 9 u, 4.5 u. 1.6 B each, r 7 from the target. Dashing counts |
 | `hotpennies` | 1.8 B shared by three sparks, r 10. At most 6 coins per second count |
 | `spotter` | towers within 9 u of **you** take your last target (weapon or ability, 3 s) if they can reach it and may hit it. A tower under two such Wardens follows the last hit. ×1.22 on that target only |
-| `masterkey` | {b} = the name of the Warden's second ability (Q). On its first press. The tower that is already quicker from this card starts over, it does not add up |
+| `masterkey` | {b} = the name of the Warden's second ability (Q). On its first press: every tower within 9 u of the Warden is shaken loose and gets `TowerX.free = 8`. Does not add up, starts over |
 | `lampkeeper` | team members may each have it; `heal` counts twice at most |
 | `thermal` | half the steam's damage to all others within 2.5 u. They lose no marks |
 | `fuse` | radius ×1.3, damage ×1.35 |
@@ -410,12 +424,12 @@ Only where the text is not enough. Everything hits walkers and flyers alike, and
 | `glassheart` | ×1.18 from everything for as long as `crackT` runs (`towers.md` 1). Bosses too |
 | `deeproots` | +1 s, and the nearest monster within 2.5 u is held for half as long. Bosses are slowed 1 s longer, never held |
 | `perfume` | +2 seeds, each sets the wild mark. Seeds from seeds: no |
-| `alchemy` | a coin of 1 falls where it happened (magnet and `hotpennies` work on it). 14 per wave for the team |
+| `alchemy` | `w.extra(1, x, z)`: a silver coin of 1 falls where it happened (magnet and `hotpennies` work on it). 14 per wave for the team |
 | `longshot` `pointblank` | distance Warden to monster when it is hit. Weapon only. For `embla` from **her**, not the dragon |
 | `skypiercer` | `bringDown(m, 1.8)` of `heroes.md` 2.2. One clock for the Warden, not per monster |
 | `combo` | the third different one within 8 s of the first. `−3 s` on a, b and c, charges fill by 3 s. Then the count starts anew |
 | `oldmagic` | only towers this Warden awakens or has awakened |
-| `readymade` | `Hero.ready = 3`, one less each time **you** order a new tower (roads too). The worth of level 2 is not paid back when it is taken down |
+| `readymade` | `Hero.ready = 3`, one less each time a new tower that **you** ordered is finished (roads too). The worth of level 2 is not paid back when it is taken down |
 | `fullturn` | the heavy stroke, r 3.4 all round |
 | `longway` | on the way back ×1.25, +6 % per monster on the way out, at most +30 % more |
 | `appetite` | splash r ×1.4; each fifth bite 2 B and its mark goes on all it touches |
@@ -428,12 +442,13 @@ Only where the text is not enough. Everything hits walkers and flyers alike, and
 | `bigbuttons` | as today; the second copy .9 |
 | `echo` | {echo} = `HeroDef.echo`: linnea b · saga a · rune b · tinn a · flint b · naal b · tora c · embla b · ylva c · ravn c. Same place, .9 s later, ×.7 in damage and time, no movement of the Warden, no cooldown |
 | `overflow` | the three cooldowns go to 0, charges are filled |
-| `gilder` | odds add up, three copies at most |
+| `gilder` | odds add up, three copies at most. Goes **beside** the purse below: it is what the card is |
+| coins on the side | everything that pays besides bounty, mine, wave bonus, stars and `gilder` goes through `w.extra(n, x, z)` and shares **25 coins a wave for the whole team** (`towers.md` 7.3): `alchemy`, `pinningneedle`, Window Seat, Bounty, Good Manners, Pickpocket, the towers' own. No card, talent or way has a purse of its own |
 | `grandfatherclock` | everything a tower does by time, also soldiers and mines |
 | `chainreaction` | the mark of the **second** element goes on the two nearest within 3 u that can take one. If that makes a new reaction it happens .15 s later. At most three links |
 | `fourwinds` | the order never changes; a counter of its own. So the second and fourth mark usually make a reaction: steam, then spark seeds |
 | `starfall` | counts every monster the team fells, those born on the road as half. At 25: the thickest place on the island (`crowd()`), ring `tell` r 3 for .7 s, then 8 B of the owner to all within 3. Shown to all. Light, no mark |
-| `lasthope` | Hearth below 50 % of its **full** health: +.35 rate for all Wardens, towers and soldiers. On and off at once |
+| `lasthope` | Hearth below 50 % of its **full** health: +.35 rate for all Wardens, and `hard .35` for all towers and soldiers (`heroes.md` 2.2 rule 8: the strongest counts). On and off at once |
 | `glasshearth` | full health ×.75, health at most that. Ember and stars reckon with the new full health. B ×1.25 for all Wardens |
 | `comeandgetit` | `count × 1.12` from the next wave composed (the card of the next wave is drawn again). They pay and weigh as usual. The same Warden gets two more hands at once, one after the other, ordinary odds, never a bargain. The time starts again at 45 s. New `Draft.more: number[]` |
 
@@ -475,7 +490,7 @@ Only where the text is not enough. Everything hits walkers and flyers alike, and
 | comeandgetit | starfall | More monsters, more stars. | Flere monstre, flere stjerner. |
 | parade | sewingkit | Soldiers with better shields and a better tune. | Soldater med bedre skjold og bedre sang. |
 | spotter | masterkey | Towers beside you hear both. | Tårn ved siden av deg hører begge. |
-| grandfatherclock | masterkey | Speed on top of speed. | Fart på toppen av fart. |
+| grandfatherclock | masterkey | Nothing stops them now. | Nå er det ingenting som stopper dem. |
 | skypiercer | fullturn | Brought down, they stand within reach of the blade. | Nede på bakken er de innen rekkevidde av bladet. |
 
 ### 3.10 How a card looks, and how a blessing shows
@@ -483,7 +498,7 @@ Only where the text is not enough. Everything hits walkers and flyers alike, and
 
 **Picture.** One drawn icon, 64 × 64 view box, two line weights, one fill in the kind's colour. Ids and motif:
 
-`blade` edge of a sword with one glint (brasstip) · `swift` three hands in a fan, one line (waxstring) · `eye` an eye with a star for pupil (sharpeye) · `feet` a winged boot (feltsoles) · `mind` a spark above a brow (quickfingers) · `risingstar` a star going up, three strokes under it (pocketwatch) · `scales` scales, a coin and a stone (thrift) · `shield` a round shield with oak rings (sewingkit) · `drop` a drop with a star inside (oilcan) · `fire` an arrowhead in flame (sulphurtip) · `frost` an arrowhead in rime (coldthread) · `storm` an arrowhead with a bolt through it (stormtip) · `wild` an arrowhead with thorns (thorntip) · `trail` a footprint and an arrow turning back (huntluck) · `gate` a gate standing ajar, light through it (opening) · `book` an open book with two arrows, up and down (knowenemy) · `split` one line that becomes two (splitquill) · `mist` a curl of mist with a leaf (lavendersachet) · `rooted` two boots with roots (steadyhand) · `wind` a ribbon of wind round a running leg (restless) · `first` a burst with a 1 of light in it (firstimpression) · `dash` a lung of light, three speed lines (afterdash) · `sparks` a sole with sparks (woolsocks) · `mercy` a thin blade straight down (pinningneedle) · `hoard` a claw on a heap of coins (collector) · `hotcoin` a coin with a glowing edge (hotpennies) · `banner` a banner and two notes (parade) · `point` a pointing hand, a tower behind it (spotter) · `horn` a horn with three strokes (masterkey) · `hearth` a small figure before a great star (lampkeeper) · `steam` a cloud of steam with a drop (thermal) · `fuse` a very short fuse on a round bomb (fuse) · `wildfire` a leaf with its edge on fire (tinderwood) · `crack` a sheet of ice with a foot-shaped crack (glassheart) · `root` a root holding an ankle (deeproots) · `seed` five seeds flying from a pod (perfume) · `alchemy` a flask with a coin in it (alchemy) · `falcon` a falcon's head in profile (longshot) · `close` two blades crossed close (pointblank) · `skyfall` a wing with an arrow down (skypiercer) · `three` three stars on one line (combo) · `awake` a stone face opening one eye (oldmagic) · `blocks` three cut stones, one still hanging (readymade) · `circle` a blade drawn all the way round (fullturn) · `ink` a blot with two small ones (indelible) · `hammer` a hammer on a curved path home (longway) · `jaws` a small dragon's mouth, wide open (appetite) · `paw` a paw and a spear point (packhunt) · `dagger` a cloak seen from behind, a knife in it (frombehind) · `fan` four arrows in a fan (sparehands) · `iceheart` a heart of cut ice (snowbead) · `fulldraw` a bow drawn to the ear (fulldraw) · `wisp` a small light with two eyes (papercrane) · `burst` a star that comes apart (bigbuttons) · `echo` the same shape three times, fainter (echo) · `overflow` a cup that runs over with light (overflow) · `nugget` a hand with one gold finger (gilder) · `gears` a tower leaning into three lines of wind (grandfatherclock) · `chain` three rings, a spark jumping between (chainreaction) · `winds` a cross of four marks in a wheel (fourwinds) · `starfall` a star coming down on a hill (starfall) · `defy` a raised fist before a low flame (lasthope) · `brittle` a flame of cracked glass (glasshearth) · `drum` a hand beckoning (comeandgetit)
+`blade` edge of a sword with one glint (brasstip) · `swift` three hands in a fan, one line (waxstring) · `eye` an eye with a star for pupil (sharpeye) · `feet` a winged boot (feltsoles) · `mind` a spark above a brow (quickfingers) · `risingstar` a star going up, three strokes under it (pocketwatch) · `scales` scales, a coin and a stone (thrift) · `shield` a round shield with oak rings (sewingkit) · `drop` a drop with a star inside (oilcan) · `fire` an arrowhead in flame (sulphurtip) · `frost` an arrowhead in rime (coldthread) · `storm` an arrowhead with a bolt through it (stormtip) · `wild` an arrowhead with thorns (thorntip) · `trail` a footprint and an arrow turning back (huntluck) · `gate` a gate standing ajar, light through it (opening) · `book` an open book with two arrows, up and down (knowenemy) · `split` one line that becomes two (splitquill) · `mist` a curl of mist with a leaf (lavendersachet) · `rooted` two boots with roots (steadyhand) · `wind` a ribbon of wind round a running leg (restless) · `first` a burst with a 1 of light in it (firstimpression) · `dash` a lung of light, three speed lines (afterdash) · `sparks` a sole with sparks (woolsocks) · `mercy` a thin blade straight down (pinningneedle) · `hoard` a claw on a heap of coins (collector) · `hotcoin` a coin with a glowing edge (hotpennies) · `banner` a banner and two notes (parade) · `point` a pointing hand, a tower behind it (spotter) · `horn` a horn with three strokes (masterkey) · `hearth` a small figure before a great star (lampkeeper) · `steam` a cloud of steam with a drop (thermal) · `fuse` an open keg with a spark above it (fuse) · `wildfire` a leaf with its edge on fire (tinderwood) · `crack` a sheet of ice with a foot-shaped crack (glassheart) · `root` a root holding an ankle (deeproots) · `seed` five seeds flying from a pod (perfume) · `alchemy` a flask with a coin in it (alchemy) · `falcon` a falcon's head in profile (longshot) · `close` two blades crossed close (pointblank) · `skyfall` a wing with an arrow down (skypiercer) · `three` three stars on one line (combo) · `awake` a stone face opening one eye (oldmagic) · `blocks` three cut stones, one still hanging (readymade) · `circle` a blade drawn all the way round (fullturn) · `ink` a blot with two small ones (indelible) · `hammer` a hammer on a curved path home (longway) · `jaws` a small dragon's mouth, wide open (appetite) · `paw` a paw and a spear point (packhunt) · `dagger` a cloak seen from behind, a knife in it (frombehind) · `fan` four arrows in a fan (sparehands) · `iceheart` a heart of cut ice (snowbead) · `fulldraw` a bow drawn to the ear (fulldraw) · `wisp` a small light with two eyes (papercrane) · `burst` a star that comes apart (bigbuttons) · `echo` the same shape three times, fainter (echo) · `overflow` a cup that runs over with light (overflow) · `nugget` a hand with one gold finger (gilder) · `gears` a tower leaning into three lines of wind (grandfatherclock) · `chain` three rings, a spark jumping between (chainreaction) · `winds` a cross of four marks in a wheel (fourwinds) · `starfall` a star coming down on a hill (starfall) · `defy` a raised fist before a low flame (lasthope) · `brittle` a flame of cracked glass (glasshearth) · `drum` a hand beckoning (comeandgetit)
 
 **On the Warden.** Today's little things on belt and ankles go (`src/view/figures/charms.ts`: `ITEMS`, `MOUNT`, `PAIRS`, `CRANE`). Instead each blessing is a **small star** in a slow ring at hip height, r .55, in the colour of its kind, gold ones 1.5 times as large, at most 10 shown, newest first. One instanced draw for all Wardens (quad, additive, 40 at most). When a card does something, its star flares for .3 s. The familiar (`papercrane`) is the one that leaves the ring.
 **Taken.** The card turns to light and goes into the ring, .35 s. Sound `bless_0 bless_1 bless_2`: one, two and three bells. A partner line: the two stars shine at once.
@@ -532,7 +547,7 @@ Bot: as today (`bot.ts` 135, `gain = [40, 74, 130]`, the second raised to 82).
 
 ### 5.1 What a run pays
 ```ts
-export const DUST = { v0: 1.2, v1: .15, win: 10, star: 2, mini: 3, final: 5, far: 10, daily: 40, page: 10, level: 15,
+export const DUST = { v0: 1.2, v1: .15, win: 10, star: 2, mini: 3, final: 5, far: 10, daily: 40, weekly: 120, page: 10, level: 15,
   diff: { calm: .75, proper: 1, infestation: 1.4 }, first: { calm: 30, proper: 60, infestation: 90 }, least: 5 };
 // p = place of the island on the map, 1..12 · cleared = waves cleared while this player was there
 waves  = (v0 + v1 · (p − 1)) · cleared
@@ -571,6 +586,7 @@ So a minute is worth about the same everywhere (3.3 to 4.5 stardust), a little m
 
 ### 5.3 Island of the day, Endless, Night Horde
 - **Island of the day**: waves, victory and chests as its island on Proper, no stars. The first finished run of the day (won or lost, at least 2 waves) **+40**.
+- **Island of the week** (12.3): as its island on Full Invasion, no stars. The first **win** of the week **+120**.
 - **Endless**: waves and boss chests all the way, no limit. Example: temple, wave 30 reached: 29 × 1.95 + 4 chests × 3 = 69.
 - **Night Horde** pays no stardust. It has its own purse.
 
@@ -586,7 +602,7 @@ So a minute is worth about the same everywhere (3.3 to 4.5 stardust), a little m
 
 ## 6. The Armoury / Våpenkammeret
 
-Opens with the first stardust (after the first run). Texts of the page: 6.6.
+Opens after the first finished run (10.1). Texts of the page: 6.6.
 
 ### 6.1 Learning a tower
 Everybody starts with four: `watch thimble pins globe`. Twenty are learned, in any order within what is open.
@@ -604,57 +620,67 @@ Islands on account (`almost`) count, as for towers today. What is closed is show
 
 Why these: tier 1 answers the first three problems (something flies, something must stop them, they come in crowds, they come too many at once), tier 2 is the first plans (money, pushing, ambush, one strong target, neighbours), tier 3 specialists, tier 4 what changes how a board is built.
 
-**What it means in play.** `setup.unlockedTowers` per player = `learned`, and out of those the hand. In a team each builds from their own hand (`towers.md`). The Island of the day has its own fixed hand for everybody, learned or not: that is how one tries a tower. `towersAfter()` and `HEROES[h].stars` for towers go.
+**What it means in play.** Out of what is learned each player puts together a hand, and in a team each builds from their own (`towers.md` 3.6). The Island of the day has its own fixed hand for everybody, learned or not: that is how one tries a tower. `towersAfter()` and `HEROES[h].stars` for towers go.
 
 ### 6.2 Mastering a tower: five steps
-The same five for all towers, in order.
+The same five for all towers, in order. What is fun comes first: the awakening is the **first** step, and the second way is the last.
 
 | step | name EN / NO | what it does | worth |
 |---|---|---|---|
-| 1 | Practised Hands / Øvde hender | You build this tower 8 % cheaper. | .4 per tower in the hand |
-| 2 | Awakening / Oppvåkning | You may awaken it (level 5). | the big one: about 5, once |
-| 3 | Two Ways / To veier | You choose one of two properties for it. Change it here whenever you like. (`towers.md` has the two) | .5 per tower |
-| 4 | Regalia / Pynt | It wears gold and your colours, and counts the monsters it has felled. For show only. | 0 |
-| 5 | Masterwork / Mesterverk | When it is awake, its great moment comes 25 % sooner. | 1 for the one that is awake |
+| 1 | Awakening / Oppvåkning | You may awaken it (level 5), as often as you like. You also build it 8 % cheaper. | the big one: about 5, once, and .4 per tower in the hand |
+| 2 | Two Ways / To veier | You choose one of two properties for it. Change it here whenever you like. (`towers.md` has the two) | .5 per tower |
+| 3 | Regalia / Pynt | It wears gold and your colours, and counts the monsters it has felled. For show only. | 0 |
+| 4 | Signature / Signatur | When it is awake, its great moment does one thing more. (`TowerDef.sig`) | 1 for the one that is awake |
+| 5 | Masterwork / Mesterverk | It has both ways at once, and what they used to cost falls away. | .5 per tower |
 
 | step | EN | NO |
 |---|---|---|
-| 1 | You build it {cost%} cheaper. | Du bygger det {cost%} billigere. |
-| 2 | On an island it can be awakened when it is fully grown. | På en øy kan det vekkes når det er fullt utbygd. |
-| 3 | Choose one of two. You can change your mind here. | Velg én av to. Du kan ombestemme deg her. |
-| 4 | Gold edges, a banner in your colour, and a count of everything it has felled. It does nothing for you but look good. | Gullkanter, et banner i din farge og en teller for alt det har felt. Det gjør ingen nytte, men det er pent. |
-| 5 | When it is awake, its great moment comes {haste%} sooner. | Når det er våkent, kommer det store øyeblikket {haste%} tidligere. |
+| 1 | You can awaken it when it is fully grown. You also build it {cost%} cheaper. | Du kan vekke det når det er fullt utbygd. Du bygger det også {cost%} billigere. |
+| 2 | Choose one of two. You can change your mind here. | Velg én av to. Du kan ombestemme deg her. |
+| 3 | Gold edges, a banner in your colour, and a count of everything it has felled. It does nothing for you but look good. | Gullkanter, et banner i din farge og en teller for alt det har felt. Det gjør ingen nytte, men det er pent. |
+| 4 | When it is awake, its great moment does one thing more: | Når det er våkent, gjør det store øyeblikket én ting til: |
+| 5 | Both ways at once, and neither of them costs you anything. | Begge veiene på én gang, og ingen av dem koster deg noe. |
 
-The **Ballista** (`watch`) has steps 1 and 2 from the start, for everybody: the first evening should show what an awakening is.
-Every tower has its own pair in `towers.md` (`TowerDef.ways`), and its own second line for step 5 (`TowerDef.sig`): the row above is the first line of step 5, the signature the second.
+Under step 4 stands the tower's own line (`TowerDef.sig`), and so it does under the act on a tower that has it.
+
+**Before the first step.** The **Ballista** (`watch`) has step 1 from the start, for everybody: the first evening should show what an awakening is. And every other tower you have learned may be awakened **once** without it, from the second island on: the permission is free, the coins are as usual (`towers.md` 2.2). `profile.tasted: TowerId[]` remembers which have been used up.
 
 ### 6.3 What the steps cost
 | tier | 1 | 2 | 3 | 4 | 5 | one tower | all of the tier |
 |---|---|---|---|---|---|---|---|
-| start and 1 (8 towers) | 30 | 60 | 80 | 50 | 130 | 350 | 2710 (the Ballista's first two are free) |
-| 2 (5) | 35 | 70 | 95 | 60 | 155 | 415 | 2075 |
-| 3 (6) | 40 | 85 | 110 | 70 | 180 | 485 | 2910 |
-| 4 (5) | 50 | 95 | 130 | 80 | 210 | 565 | 2825 |
-| | | | | | | | **10 520** |
+| start and 1 (8 towers) | 40 | 50 | 30 | 50 | 70 | 240 | 1880 (the Ballista's first is free) |
+| 2 (5) | 50 | 60 | 35 | 60 | 75 | 280 | 1400 |
+| 3 (6) | 55 | 65 | 40 | 65 | 95 | 320 | 1920 |
+| 4 (5) | 65 | 75 | 45 | 75 | 100 | 360 | 1800 |
+| | | | | | | | **7000** |
 
 The look is cheaper than what stands before and after it: nobody should be made to buy a hat to get to the real thing.
-**Everything**: learning 2880 + steps 10 520 + Embla 600 = **14 000**.
+**Everything**: learning 2880 + steps 7000 + Embla 350 = **10 230**.
 
 ### 6.4 A Warden for stardust
-Embla, **600** (`heroes.md` 1.3). Bought here, on a shelf of her own: "Embla, and something that bites" / "Embla, og noe som biter".
+Embla, **350** (`heroes.md` 1.3). Bought here, on a shelf of her own: "Embla, and something that bites" / "Embla, og noe som biter".
 
 ### 6.5 In the simulation
-- `Tower.by: number` = slot of whoever ordered it (`-1` none), `Tower.craft: number` = that player's steps in this tower **when it was ordered**: 0 to 5, +10 if way 2 is chosen (so 13, 14, 15). Stored in the tower: it survives that the builder leaves or the host changes, and nobody's tower changes under them.
-- Step 1: price for the one who orders (`costMul × .92`). Who pours in the coins does not matter.
-- Step 2: who may **awaken** is whoever stands there, if **their own** mastery of this tower is ≥ 2 or the tower's `craft ≥ 2`; it then counts as theirs (`by` changes). One awake per player (two with `hammer6`).
-- Steps 3 and 5 are read from `craft` in the tower's own rules.
-- Player card and `PlayerSetup`: `craft: string`, 24 characters in the order of `TOWER_IDS`, each `0–5` or `d e f` for 3 4 5 with way 2. Cleaned by `/^[0-5d-f]{24}$/`, otherwise all zeros with `watch` 2.
+- `Tower.by: number` = slot of whoever ordered it (`-1` none), `Tower.craft: number` = that player's steps in this tower **when it was ordered**: 0 to 5, and with way 2 chosen 12, 13, 14 for the steps 2, 3, 4 (step 5 has both ways, so it needs no second number). Stored in the tower: it survives that the builder leaves or the host changes, and nobody's tower changes under them. `stepsOf(craft)` and `wayOf(craft)` read it (`contracts.md` A2.3).
+- The 8 % of step 1: price for the one who orders, by their own sign (`priceOf`, `contracts.md` A2.3). Who pours in the coins does not matter.
+- Who may **awaken** is whoever stands there, by their **own** sign for this tower: 1 to 5, 12 to 14 or `w`; it then counts as theirs (`by` changes). One awake per player (two with `hammer6`). Full rule: `towers.md` 2.2.
+- The ways, the signature and the masterwork are read from `craft` in the tower's own rules.
+- Player card and `PlayerSetup`: `craft: string`, 24 characters in the order of `TOWER_IDS`, each one of
+
+| sign | `Hero.craft` and `Tower.craft` | means |
+|---|---|---|
+| `0` | 0 | no step |
+| `1` to `5` | 1 to 5 | steps, way 1 |
+| `c` `d` `e` | 12 13 14 | 2, 3, 4 steps, way 2 |
+| `w` | 0 | no step, but the first awakening is still free |
+
+  Cleaned by `/^[0-5cdew]{24}$/`, otherwise `CRAFT0` = `'1'` and 23 × `'0'`. Made by `craftOf(p: Profile): string` in `content/growth.ts`: a tower not learned `0`; learned, `mastery` 0, not in `tasted` and at least one island saved: `w`.
 
 ### 6.6 The page
-Layout (menus own the style): left the 24 towers in their four tiers, 6 × 4, each a small turning tower on a slab of cloud, in full colour when learned, as a dark outline with a price when open, as a fainter one when closed. Five small lights under each for the steps. Right, the chosen one: large, turning, at the level of the step you hover (step 2 shows it awake, step 4 in regalia), air or ground, element, one line, and the five steps as a stair with price and button. Top right the stardust.
+Layout (menus own the style): left the 24 towers in their four tiers, 6 × 4, each a small turning tower on a slab of cloud, in full colour when learned, as a dark outline with a price when open, as a fainter one when closed. Five small lights under each for the steps. Right, the chosen one: large, turning, at the level of the step you hover (step 1 shows it awake, step 3 in regalia, step 5 with the parts of both ways), air or ground, element, one line, and the five steps as a stair with price and button. Top right the stardust.
 
 - **Learn**: hold .5 s or Enter. The outline fills with light from the foot up (.8 s), colour comes, sound `learn` (stone on stone, then a bell), it says its name. It goes straight into the hand if there is room.
-- **Step**: one light comes on, `master_1` … `master_5`, each one tone higher. Step 2: the tower wakes for 3 s on the spot.
+- **Step**: one light comes on, `master_1` … `master_5`, each one tone higher. Step 1: the tower wakes for 3 s on the spot. Step 2 opens two plates, one for each way.
 - What you can afford has a soft edge of light. Nothing blinks.
 - A **next goal** may be pinned (one): it is shown on the result page with a bar. Default: the cheapest open tower you do not have.
 - Nothing can be sold back. Except way 1 or 2, which is free to change.
@@ -677,9 +703,10 @@ Layout (menus own the style): left the 24 towers in their four tiers, 6 × 4, ea
 | armoury.done | Mastered. There is no more to learn about this one. | Mestret. Det er ikke mer å lære om dette. |
 | armoury.first | Your first stardust. Choose a tower to learn. | Ditt første stjernestøv. Velg et tårn du vil lære deg. |
 | armoury.felled | Felled by yours: {n} | Felt av dine: {n} |
+| armoury.taste | You may awaken it once without this. | Du kan vekke det én gang uten dette. |
 | armoury.all | You know them all. They know you too. | Du kan alle. De kjenner deg også. |
 
-The count for `armoury.felled`: `profile.felled: Partial<Record<TowerId, number>>`, from `Tower.kills` of towers with `by` = me. Shown from step 4.
+The count for `armoury.felled`: `profile.felled: Partial<Record<TowerId, number>>`, from `Tower.kills` of towers with `by` = me. Shown from step 3.
 
 ---
 
@@ -689,14 +716,16 @@ A model player who starts from nothing, wins about half the runs on new islands,
 
 | after | runs | won | islands saved | stars | stardust so far | towers learned | steps taken | best Warden |
 |---|---|---|---|---|---|---|---|---|
-| 1 hour | 4 | 2 | 2 | 4 | 420 | 7 | 0 | 3 |
-| 3 hours | 13 | 7 | 6 | 13 | 1 430 | 11 | 2 | 6 |
-| 10 hours | 42 | 21 | 12 | 33 | 4 050 | 22, and Embla | 20 | 10 |
-| 30 hours | 123 | 63 | 12 | 55 | 9 670 | all | 88 of 118 | 17 |
-| 45 hours | 184 | 93 | 12 | 62 | 13 230 | all | 114 of 118 | 20 |
-| 60 hours | 245 | 125 | 12 | 66 | 16 400 | all | all | 20 |
+| 1 hour | 4 | 2 | 2 | 4 | 420 | 7 | 1 | 3 |
+| 3 hours | 13 | 7 | 6 | 13 | 1 430 | 10, and Embla | 6 | 6 |
+| 10 hours | 42 | 21 | 12 | 33 | 4 050 | 20 | 27 | 10 |
+| 20 hours | 82 | 42 | 12 | 46 | 6 860 | all | 64 of 119 | 14 |
+| 33 hours | 135 | 69 | 12 | 57 | 10 350 | all | all | 18 |
+| 45 hours | 184 | 93 | 12 | 62 | 13 230 | all | all | 20 |
 
-After that: stars up to 108, Wardens to 20, Endless, the day's island. Stardust beyond 14 000 has nothing to buy, and the page says so kindly (`armoury.all`).
+**Three different awakenings seen within three hours** is the goal behind the free first ones: the Ballista in the first run, and one new kind in about every second run from the second island on.
+
+After that: stars up to 108, Wardens to 20, Endless, the day's island, the Island of the week. Stardust beyond 10 230 has nothing to buy, and the page says so kindly (`armoury.all`).
 
 Where it comes from at 30 hours: runs 5050, first wins 1980, feats 1580, days 400, mastery 400, bestiary 260.
 
@@ -704,18 +733,18 @@ Where it comes from at 30 hours: runs 5050, first wins 1980, feats 1580, days 40
 
 | run | island | how | stardust | in all | and then |
 |---|---|---|---|---|---|
-| 1 | cove | won, 2 stars | 35 + first time 90 + Still Burning 30 + a page 10 | 165 | `brazier` and `falcon`, 80 each. Tier 2 opens |
-| 2 | mill | lost at 7 of 11 | 12 + got far 10 | 187 | a star on account |
-| 3 | mill | won, 1 star | 37 + 90 + page 10 + Warden level 3: 15 | 339 | one from tier 2 for 120 |
-| 4 | stave | lost at 5 of 12 | 8 | 347 | |
-| 5 | stave | won, 2 stars, with a friend | 43 + 90 + Good Company 30 + page 10 | 520 | tier 3 opens: one for 160 |
-| 6 | cove again | won, 3 stars | 37 + Not a Scratch 40 + Let Them Work 40 + Warden 15 | 652 | a second from tier 2 |
+| 1 | cove | won, 2 stars | 35 + first time 90 + Still Burning 30 + a page 10 | 165 | the Armoury opens: `brazier` and `falcon`, 80 each. Tier 2 opens |
+| 2 | mill | lost at 7 of 11, to bats in wave 8 | 12 + got far 10 | 187 | a star on account. Something new was awakened at the end, without having been learned |
+| 3 | mill | won, 1 star | 37 + 90 + page 10 + Warden level 3: 15 | 339 | the Constellations open (3 stars). One tower from tier 2 for 120. Island of the day opens |
+| 4 | stave | lost at 5 of 12 | 8 | 347 | the first talent is waiting (level 4) |
+| 5 | stave | won, 2 stars, with a friend | 43 + 90 + Good Company 30 + page 10 | 520 | Tora (4 stars). Tier 3 opens: one for 160 |
+| 6 | cove again | won, 3 stars | 37 + Not a Scratch 40 + Let Them Work 40 + Warden 15 | 652 | step 1 for a favourite, 40. The rest is saved |
 | 7 | aurora | lost at 8 of 12 | 16 + 10 + page 10 | 688 | |
-| 8 | aurora | won, 1 star | 44 + 90 + Four Lights 30 + page 10 | 862 | one from tier 3 for 160 |
+| 8 | aurora | won, 1 star | 44 + 90 + Four Lights 30 + page 10 | 862 | Flint (7 stars). Embla for 350, or two more towers |
 | 9 | the day's: temple | lost at 7 | 17 + 40 | 919 | |
-| 10 | garden | won, 2 stars | 49 + 90 + First Pages 30 + Lighthouse 40 + 2 pages + Warden 15 | 1 163 | tier 4 opens. 200 for a great one, 95 for the first two steps of a favourite |
-| 11 | temple | lost at 9 of 12 | 21 + 10 + Good Morning 30 | 1 224 | |
-| 12 | temple | won, 2 stars | 51 + 90 | 1 365 | eleven towers now |
+| 10 | garden | won, 2 stars | 49 + 90 + First Pages 30 + Lighthouse 40 + 2 pages + Warden 15 | 1 163 | tier 4 opens. 200 for a great one |
+| 11 | temple | lost at 9 of 12 | 21 + 10 + Good Morning 30 | 1 224 | two steps, 50 each |
+| 12 | temple | won, 2 stars | 51 + 90 | 1 365 | Tinn (10 stars). Nine or ten towers, five Wardens, four awakenings seen |
 
 Something new can be bought after nearly every run for the first ten hours, and after every second or third later. If a test shows two evenings in a row with nothing to buy: lower the steps, not the learning.
 
@@ -753,7 +782,7 @@ Positions in a square 0 to 1, x to the right, y **down**. Checked: no two closer
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `bow1` | Pole Star |  | each | 1 | .365 | .365 | **Firm Grip** | **Fast grep** | Your weapon does 6 % more damage. | Våpenet ditt gjør 6 % mer skade. | dmg .06 | 1.5 |
 | `bow2` | bow1 |  | each | 2 | .235 | .385 | **Far Reach** | **Lang rekkevidde** | You reach 10 % further. | Du når 10 % lenger. | range .10 | 1 |
-| `bow3` | bow1 |  | each | 2 | .35 | .225 | **Keen Eye** | **Skarpt blikk** | 6 % better odds of a critical hit. | 6 % større sjanse for et kritisk treff. | crit .06 | 1.5 |
+| `bow3` | bow1 |  | each | 2 | .35 | .225 | **Lucky Strike** | **Heldig treff** | 6 % better odds of a critical hit. | 6 % større sjanse for et kritisk treff. | crit .06 | 1.5 |
 | `bow4` | bow2 |  | each | 3 | .105 | .335 | **Calm Breath** | **Rolig pust** | Stand still, and your aim steadies in 0.2 seconds instead of 0.4. Saga, Embla, Ylva and Ravn hit 30 % harder with every third blow instead. | Står du stille, blir siktet støtt på 0,2 sekunder i stedet for 0,4. Saga, Embla, Ylva og Ravn slår i stedet 30 % hardere med hvert tredje slag. | t .2, chop .30 | 2 |
 | `bow5` | bow3 |  | each | 3 | .3 | .115 | **Open Wound** | **Åpent sår** | Your critical hits make the mark on a monster last anew, and the next reaction there hits 25 % harder. | De kritiske treffene dine fornyer merket på et monster, og neste reaksjon der slår 25 % hardere. | react .25 | 2 |
 | `bow6` | bow5 | bow7 | each | 6 | .165 | .085 | **Borrowed Rune** | **Lånt rune** | Your weapon takes the element of the nearest tower within 8 steps. Every third hit leaves its mark. | Våpenet ditt låner elementet til det nærmeste tårnet innen 8 skritt. Hvert tredje treff setter merket. | r 8, every 3 | 4 |
@@ -768,7 +797,7 @@ Positions in a square 0 to 1, x to the right, y **down**. Checked: no two closer
 | `wolf3` | wolf1 |  | each | 2 | .265 | .58 | **A Good Nose** | **God nese** | Coins and drops of light come to you from 50 % further away. | Mynter og lysdråper kommer til deg fra 50 % lenger unna. | pickup .50 | 1 |
 | `wolf4` | wolf3 |  | each | 2 | .16 | .61 | **Warm Hands** | **Varme hender** | Jammed towers beside you come loose 70 % faster, and cannot be jammed again for 8 seconds. | Tårn som har satt seg fast, løsner 70 % raskere når du står ved dem, og kan ikke sette seg fast igjen på 8 sekunder. | free .70, safe 8 | 1.5 |
 | `wolf5` | wolf2 | wolf6 | each | 6 | .125 | .445 | **Close Shave** | **På nære nippet** | Every monster you dash past makes your three quick abilities ready 0.4 seconds sooner, 4 monsters at most. | Hvert monster du bykser forbi, gjør de tre raske evnene dine klare 0,4 sekunder tidligere, høyst 4 monstre. | s .4, n 4, r 1.8 | 4 |
-| `wolf6` | wolf4 | wolf5 | each | 6 | .05 | .56 | **Pack Leader** | **Flokkleder** | Towers and soldiers within 8 steps of you work 18 % faster. | Tårn og soldater innen 8 skritt fra deg jobber 18 % raskere. | rate .18, r 8 | 4.5 |
+| `wolf6` | wolf4 | wolf5 | each | 6 | .05 | .56 | **Pack Leader** | **Flokkleder** | Towers and soldiers within 8 steps of you work 12 % faster. | Tårn og soldater innen 8 skritt fra deg jobber 12 % raskere. | rate .12, r 8 | 3.5 |
 
 **The Crown / Kronen**
 
@@ -838,11 +867,12 @@ Positions in a square 0 to 1, x to the right, y **down**. Checked: no two closer
 | bow7 | counts on the first monster an attack hits. ×(1 + .04 · hits before), at most ×1.40. New target: 0. Falls with the monster. A thin ring round the target fills as it grows |
 | wolf4 | as `loosen` today (`free · 1.5`), and the tower cannot be jammed for 8 s |
 | wolf5 | during a dash, every monster within 1.8 u of the line: −.4 s on a, b and c, at most 4 per dash. Also charges |
-| wolf6 | `aura` of today's foreman with .18, r 8, soldiers too. Two in a team do not add up: the stronger counts |
+| wolf6 | `aura` of today's foreman with .12, r 8, soldiers too. Counts among what stands (the cap of 2.6 in `towers.md` 7.3). Two in a team do not add up: the stronger counts |
 | crown1 | `rCharge + .15` at each of the eleven levels |
 | crown2 | `extra = 1` in 2.6. Spent when you like, from the first second |
 | crown3 | a: `cd × .88` |
 | crown4 | in the calm: the button "Take back my points" / "Ta tilbake poengene mine" by the abilities. All ranks back to the start, forms open again. Cooldowns stand. Once per calm. Command `{ t: 'unrank' }` |
+| crown3 to crown6 | keep to the floor of `heroes.md` 2.2 rule 7 |
 | crown5 | the cast hit nobody and did nothing for a tower or Warden: the cooldown is halved. Checked when the cast's effect ends, at most 1 s after |
 | crown6 | `aMax + 1`. One at a time comes back. Adds to charges from forms |
 | crown7 | `rCharge` goes to 2. A cast takes 1. The tile shows a second, thinner ring. Two Wild Hunts in a row is allowed |
@@ -853,7 +883,7 @@ Positions in a square 0 to 1, x to the right, y **down**. Checked: no two closer
 | hammer7 | the surcharge for towers of the same kind counts from the third as if it were the second |
 | ship1, ship2 | starting gold, team, once |
 | ship4 | on top of what the thief carried, dropped where it falls. Only thieves that have taken something |
-| ship5 | `Hero.free0`: the first tower **you** order costs `max(0, price − 100)`. Taken down it gives back what was paid |
+| ship5 | `Hero.free0`: the first tower **you** order costs `max(0, price − 100)`; it is used up when that tower is finished. Taken down it gives back what was paid |
 | ship6 | when a wave is cleared: `min(20, floor(gold · .06))`, before the bonus. Team, once |
 | flame4 | r 5, slow 15 %, no burning. From step 1 on the step's own numbers count |
 | flame5 | 40 damage · `w.hpMul`, like the Hearth's burning; leaves the mark of storm; the biter only. Bosses at the Hearth too |
@@ -880,6 +910,8 @@ Old ids are unknown to the new table, so their stars come back by themselves (`m
 Plain percent is now the small change at the start of a figure. The ends are rules.
 
 ### 8.5 The page
+- **Not everything at once.** A figure with a star you can light now or soon (`from` lit and its price at most 3 above what you have free) is drawn in full. The others are faint outlines without words, and come forward when you point at them or move to them. With the first stars only the Bow, the Crown and the Ship are likely to stand there in full: that is meant.
+- **Suggest** has the focus the first three times the page is opened (`seen: sky1 sky2 sky3`), so Enter is a good answer.
 - A night sky that is the island sky turned to night. The square map in the middle, 45 stars, lines of the figures as thin chalk; behind each figure a faint drawn picture of the thing (bow, wolf's head, crown, hammer, ship, flame, owl), alpha .07 dark, .22 when the figure has an end lit.
 - Star size by cost: r = 8 + 2.2 · cost px at 1000 px. Dark ones a ring. Can be lit: the ring breathes. Lit: white core, colour of the figure, line to the one before filled with light. Ends: eight points, gold.
 - The two ends of a figure have a thin dotted line between them with a small "or" / "eller" in the middle. Lighting one while the other is lit asks nothing: the other goes out, its stars are back, the line swings over.
@@ -939,15 +971,38 @@ A win with two stars on a twelve-wave island gives 160, a loss after seven waves
 | 2, 6, 10, 14, 18, 20 | looks: frame, outfit, greeting, outfit, trail, title and gold thread. `heroes.md` 5 |
 | 3, 5, 7, 9, 11, 13, 15, 17, 19 | **15 stardust** |
 
+- The tab for talents and looks on a Warden's page is there from **that** Warden's level 4 (10.1).
 - A talent level without a choice made takes none; the hero page and the result page say "A talent is waiting" / "Et talent venter".
-- The Warden lent out on the Island of the day earns too, also if you do not have them yet. It is there when they join you.
+- The Warden lent out on the Island of the day, or borrowed for one run (`heroes.md` 1.3), earns too, also if you do not have them yet. It is there when they join you.
 - On the hero page: the level in a six-sided plate, a bar, and the whole ladder of twenty as a slim row where one can look ahead. Nothing hidden.
 
 Texts: `hero.mastery` "Mastery {n}" / "Mestring {n}" · `hero.toNext` "{n} to level {m}" / "{n} til nivå {m}" · `hero.top` "Level 20. {title}." / "Nivå 20. {title}." · `hero.talent` "Choose a talent" / "Velg et talent" · `hero.change` "Change" / "Bytt".
 
 ---
 
-## 10. The result page
+## 10. What is open, and the result page
+
+### 10.1 Pages open one after the other
+`src/content/opens.ts` (new, pure), read by the title screen, the map, the lobby, the result page and nobody else:
+```ts
+export type Page = 'armoury' | 'hand' | 'sky' | 'feats' | 'daily' | 'weekly';
+export function opens(p: Profile): Record<Page, boolean>;
+export const talentsOpen = (p: Profile, h: HeroId): boolean => masteryLevel(p.heroXp[h] ?? 0) >= 4;
+```
+| page | opens when |
+|---|---|
+| Play, Night Horde, Play together, the Wardens, the Bestiary, How to play, Settings | always |
+| `armoury` | `p.runs >= 1` |
+| `feats` | `p.runs >= 1` |
+| `hand` | nine towers or more are known (four and five learned): until then the hand is everything you have, and there is nothing to choose |
+| `sky` (the Constellations) | two islands saved |
+| `daily` (Island of the day) | `p.runs >= 3` |
+| `weekly` (Island of the week) | all twelve islands saved |
+| talents and looks of a Warden | that Warden has level 4 |
+
+What is closed is **not shown at all**: no lock, no grey plate, no "opens when". When a page opens it is one of the plates of block 3 below, or a gift on the title screen (`world.md` 5.3), once. `runs` is today's counter of finished runs; the move (13.2) lifts it to at least 3 for everybody who has played before, so nobody loses a page they know.
+
+### 10.2 The result page
 
 Keeps the poster (sentence, three stars, numbers, team, advice). The column "New" becomes three blocks that run once, in order, in about 4 s. Any key or click shows all at once. Reduced motion: all at once.
 
@@ -971,14 +1026,18 @@ The `diff` line is what is left when the rounded lines above are taken from `run
 
 **2. Your Warden.** Face, name, level; the bar fills from where it was (`.9 s`, over each level with `level_up` soft); under it what the level gave, or what the next gives: "Level {n}: a talent" / "Nivå {n}: et talent".
 
-**3. What you can do now.** At most three plates, each a button to its page, the first that apply of:
+**3. What now.** **One** plate, large, a button to its page: the first that applies of
 1. a new Warden ("{name} joins you" / "{name} blir med deg")
-2. the next island is free of cloud (`world.md` `result.newLevel`)
-3. a talent is waiting
+2. a page that has just opened (10.1), with its own line: armoury "Your first stardust. Learn a tower." / "Ditt første stjernestøv. Lær deg et tårn." · hand "You know more towers than you can carry." / "Du kan flere tårn enn du kan ta med." · sky "Stars to place. They do more than shine." / "Stjerner å plassere. De gjør mer enn å skinne." · daily "There is a new island every day." / "Det er en ny øy hver dag." · weekly "Two rules at once, every week." / "To regler på én gang, hver uke."
+3. a tower can be learned for what you have: the pinned goal, otherwise the cheapest ("{name} can be learned" / "{name} kan læres")
 4. "{n} stars to place" / "{n} stjerner å plassere"
-5. the goal can be paid: "{name} can be learned" / "{name} kan læres"
-6. Endless opened here
-7. otherwise the goal with its bar: "{name}: {n} to go" / "{name}: {n} igjen"
+5. a talent is waiting
+6. a step can be paid: "{name} can be awakened" / "{name} kan vekkes" for the first step, otherwise "{name}: {step}"
+7. the goal with its bar: "{name}: {n} to go" / "{name}: {n} igjen"
+
+The rest that applies lies folded under **More** / **Mer**, closed, with its number. The next island and Endless are buttons of the page itself (`world.md` 5.13), not plates.
+
+**After the very first run** the page shows only the sentence, the stars, block 1 with its sum, and this one plate. Block 2, the numbers, the team table and More come from the second run on.
 
 Feats, pages and unlocks are all in block 1 or 3. **Nothing is cut off silently**: more than nine lines in block 1, and the rest become one: "and {n} more" / "og {n} til", which opens on click.
 
@@ -1033,8 +1092,8 @@ In a team everybody sees their own. Beside each in the team list: the Warden's l
 | `grounded` n | **No Flying Here** | **Flyging forbudt** | Fell 500 flying monsters. | Fell 500 flygende monstre. | 50 | sum of `kills[e]` with `alt > 0` ≥ 500 |
 | `dragondown` n | **Out of Breath** | **Tom for pust** | Beat the Ash Dragon. | Slå Askedragen. | 50 | `r.won && byType.dragon > 0` |
 | `tooclose` n | **Their Own Powder** | **Sitt eget krutt** | Fell ten monsters in one run with the kegs of powder goblins. | Fell ti monstre i samme runde med kaggene til kruttgoblinene. | 30 | `r.kegs >= 10` |
-| `hero10` n | **An Old Hand** | **Gammel i gamet** | Reach level 10 with a Warden. | Nå nivå 10 med en vokter. | 40 | `heroLevel >= 10` for one |
-| `hero20` n | **Songs Will Be Sung** | **Det skal synges om dette** | Reach level 20 with a Warden. | Nå nivå 20 med en vokter. | 100 | `heroLevel >= 20` for one |
+| `hero10` n | **An Old Hand** | **Gammel i gamet** | Reach level 10 with a Warden. | Nå nivå 10 med en vokter. | 40 | `masteryLevel >= 10` for one |
+| `hero20` n | **Songs Will Be Sung** | **Det skal synges om dette** | Reach level 20 with a Warden. | Nå nivå 20 med en vokter. | 100 | `masteryLevel >= 20` for one |
 | `learn12` n | **Good With Stone** | **God med stein** | Learn twelve towers. | Lær deg tolv tårn. | 40 | `p.learned.length >= 12` |
 | `learn24` n | **Master Builder** | **Byggmester** | Learn all twenty-four towers. | Lær deg alle de tjuefire tårnene. | 100 | `p.learned.length >= 24` |
 | `master1` n | **A Masterwork** | **Et mesterverk** | Take one tower all five steps. | Ta ett tårn gjennom alle fem trinnene. | 50 | one `mastery >= 5` |
@@ -1073,7 +1132,7 @@ Sixteen with their ids and numbers, two new at the end of `LIST`. *Mood* as toda
 | longnight | The Long Night | Den lange natta | It is already dark. {lens} gives little, but monsters pay better. | Det er allerede mørkt. {lens} gir lite, men monstrene betaler bedre. | as today |
 | cheapbrass | Masons in a Good Mood | Murere i godt humør | Towers cost a fifth less. Nobody wants them back. | Tårn koster en femdel mindre. Ingen vil ha dem tilbake. | as today |
 | openwindow | Good Flying Weather | Flyvær | Every wave has something in the air. | Hver bølge har noe i lufta. | as today; flyers from the island's roster, `bats` if it has none |
-| lightfingers | Light Fingers | Lange fingre | Every wave brings thieves. Coins are worth more, for as long as you have them. | Hver bølge har med seg tyver. Myntene er mer verdt, så lenge du har dem. | as today |
+| lightfingers | Thieves' Night | Tyvenatt | Every wave brings thieves. Coins are worth more, for as long as you have them. | Hver bølge har med seg tyver. Myntene er mer verdt, så lenge du har dem. | as today |
 | thinglass | Thin Flame | Tynn flamme | The Hearth has half its health. Coins are worth more. | Stjerneilden har halv helse. Myntene er mer verdt. | as today |
 | magnifier | Giants | Kjemper | Half as many monsters, all of them far too large. | Halvparten så mange monstre, og alle er altfor store. | as today |
 | fullhouse | The Whole Family | Hele slekta | Far more monsters, each of them rather frail. | Langt flere monstre, alle nokså skrøpelige. | as today |
@@ -1089,7 +1148,21 @@ Sixteen with their ids and numbers, two new at the end of `LIST`. *Mood* as toda
 
 New fields in `MutatorMods`, all ×, default 1: `react`, `markT`, `cd`.
 
-Island of the day: the Warden of the day is lent to all (`heroes.md` 1.3). Hand of the day: `dailyHand(day)` in `towers.md` 3.5. Everybody's `craft` there is exactly 2 for all eight, whatever they own: an awakening is possible for a beginner too, no ways and no signatures for anybody, and the scores can be compared.
+Island of the day: the Warden of the day is lent to all (`heroes.md` 1.3). Hand of the day: `dailyHand(day)` in `towers.md` 3.5. Everybody's `craft` there is exactly `1` for all eight, whatever they own: an awakening is possible for a beginner too, no ways and no signatures for anybody, and the scores can be compared.
+
+### 12.3 Island of the week / Ukas øy
+The one new thing behind the tenth hour. Opens with the twelfth island. `weekSpecimen(week, levels)` beside `dailySpecimen` in `content/mutators.ts`, `week` = ISO week, `2027-W01`, changes Monday 00:00 UTC like the day does at midnight.
+- One of the twelve islands, never the same two weeks in a row, on the numbers of **Full Invasion**, and **two** rules of 12.2 at once, drawn from `hash('week:' + week)`. Pairs that are never drawn: `dampstrings`+`solo`, `haste`+`waxedfloor`, `cheapbrass`+`inflation`, `magnifier`+`fullhouse`, `magnifier`+`fineyear`, `thinglass`+`nobreaks`.
+- Your **own** Warden, hand, steps and stars: this is where all of it is for something. That is also why the day's island is not like this.
+- `RunSetup.mode 'daily'`, `date` = the week key. The best score lies in `profile.daily[week]`; `daily7` counts only keys without `W`.
+- Stardust: 5.3.
+
+| key | EN | NO |
+|---|---|---|
+| week.title | Island of the week | Ukas øy |
+| week.sub | Two rules at once, and everybody they know. Bring what you have. | To regler på én gang, og alle de kjenner. Ta med det du har. |
+| week.done | Saved this week. Your best: {n} | Reddet denne uka. Din beste: {n} |
+| week.left | New island in {n} days | Ny øy om {n} dager |
 
 ---
 
@@ -1101,11 +1174,13 @@ Key, version and export word stay: `vitrine.save.v1`, `v: 1`, `VITRINE1.…`. Ne
 ```ts
 export interface Profile {                                  // today's fields stay, except where noted
   perks: string[];                                          // now the lit stars, in the order they were lit. Name kept: it is on the wire
-  /** 4 = has been through the move to round four */ gen: number;
+  /** 4 = has been through the move to round four. Only `migrateProfile` writes it */ gen: number;
   dust: number; /** ever earned */ dustAll: number;
   learned: TowerId[];                                       // without the four everybody has
-  mastery: Partial<Record<TowerId, number>>;                // 0..5, watch is never below 2
-  ways: Partial<Record<TowerId, 1 | 2>>;                    // from step 3; missing = 1
+  mastery: Partial<Record<TowerId, number>>;                // 0..5, watch is never below 1
+  ways: Partial<Record<TowerId, 1 | 2>>;                    // steps 2 to 4; missing = 1
+  tasted: TowerId[];                                        // the free first awakening has been used (6.2)
+  borrowed: HeroId[];                                       // has been along for its one free run (heroes.md 1.3)
   heroXp: Partial<Record<HeroId, number>>;
   talents: Partial<Record<HeroId, string[]>>;
   outfit: Partial<Record<HeroId, number>>;
@@ -1118,25 +1193,33 @@ export interface Profile {                                  // today's fields st
 ```
 `Settings`: `autoPoints: boolean` (false). The other new ones are `controls.md` 15.
 
-`emptyProfile()`: `gen: 4`, numbers 0, lists and maps empty.
+`emptyProfile()`: `gen: 0`, numbers 0, lists and maps empty. A fresh start goes through `migrate(null)` like everything else and comes out with `gen: 4` and nothing moved.
 
-**Cleaning in `migrate()`**, in the style of the lines there: `dust`, `dustAll`, `heroXp`, `felled` whole numbers 0 to 10⁷, `dustAll ≥ dust`; `learned`, `woken`, `hands`, `bought` only known ids, no doubles; `mastery` 0 to 5; `ways` 1 or 2; `outfit` 0 to 2; `talents` only ids that exist for that Warden and that the level allows, one per level; `perks` through `mendPerks`; `goal` must match a known id, else ''.
+**Cleaning in `migrate()`**, in the style of the lines there: `dust`, `dustAll`, `heroXp`, `felled` whole numbers 0 to 10⁷, `dustAll ≥ dust`; `learned`, `woken`, `hands`, `bought`, `tasted`, `borrowed` only known ids, no doubles; `mastery` 0 to 5; `ways` 1 or 2; `outfit` 0 to 2; `talents` only ids that exist for that Warden and that the level allows, one per level; `perks` through `mendPerks`; `goal` must match a known id, else ''.
 
 `mendPerks` and `canBuyPerk` get the new table: `requires` = `from`, `not` = the other end. Nothing else changes in them.
 
 ### 13.2 The move, once
-In `migrate(raw)`, **before** the merge: `const old = isObj(raw) && isObj(raw.profile) && !((raw.profile as any).gen >= 4);` (the merge would fill in `gen: 4` and hide it). If `old`, after the ordinary cleaning:
+The steps in `migrate(raw)` (`src/ui/store.ts`), in this order, because the merge would otherwise fill in what it is meant to find missing:
+1. `const was = { gen: raw?.profile?.gen ?? 0, bindsV: raw?.settings?.bindsV ?? 0 }`, read from the **raw** object.
+2. The ordinary merge with `defaultSave()` as the base (`gen: 0`, `bindsV: 0` there) and the cleaning of 13.1.
+3. `mendSettings(settings, was.bindsV)` (`controls.md` 15).
+4. `const { profile, notes, moved } = migrateProfile(profile, was.gen)`: with `was.gen >= 4` it changes nothing. Otherwise the table below, and `gen = 4`. `moved` = there was something to move. `notes` = what the card below says.
+5. `moved` and the key `vitrine.save.v1.r3` empty: the raw text is written there.
+
+What `migrateProfile` does to an old save:
 
 | from | to | rule |
 |---|---|---|
-| `levels`, `kills`, `runs`, `wins`, `time`, `coins`, `built`, `wavesCleared`, `earlyCalls`, `freed`, `oil`, `daily`, `heroWins` | the same | untouched |
+| `runs` | `max(3, runs)` | every page that was there before stays open (10.1) |
+| `levels`, `kills`, `wins`, `time`, `coins`, `built`, `wavesCleared`, `earlyCalls`, `freed`, `oil`, `daily`, `heroWins` | the same | untouched |
 | `achievements` | the same | untouched, and each pays its stardust (11) |
 | `levels[*].stars` | stardust | for each island the hardest difficulty with a star: 30, 90 or 180 (the easier ones are in it) |
 | `levels[*].far` | nothing | the star on account is still there |
 | `kills` | stardust | 10 for each of the nineteen old kinds that is full (`isPinned`) |
 | saved islands `n` (+1 on account) | `learned` | free: n ≥ 1 `toybox`, 2 `lavender`, 3 `moneybox`, 4 `lens`, 5 `leyden`, 6 `musicbox`. (`globe` has everybody) |
 | `heroWins[h]` | `heroXp[h]` | `min(1400, 140 · wins)`: level 8 at most. Levels 3, 5 and 7 reached this way pay their 15 |
-| stars | heroes | Tinn, Flint and Naal open by the same stars as before. Ylva, Tora, Ravn may be open at once (`heroes.md` 1.3) |
+| stars | heroes | whoever was open under the old thresholds (Tinn 4, Flint 10, Naal 18 stars) goes into `bought` and stays. Tora, Ylva and Ravn may be open at once (`heroes.md` 1.3) |
 | `perks` | empty | all stars free. `seen` gets `TIDIED` |
 | Endless, records, `swarm` | the same | untouched |
 | `gen` | 4 | |
@@ -1144,16 +1227,18 @@ In `migrate(raw)`, **before** the merge: `const old = isObj(raw) && isObj(raw.pr
 
 `dust = dustAll =` the sum. Rescue: the raw text from before the move is written once to `vitrine.save.v1.r3`. It is never read by the game; the export button on the settings page offers it as "Save from before the islands rose" / "Lagring fra før øyene steg".
 
-If a tab with the old version is still open and writes its save afterwards, `gen` is missing again and the move runs once more from that save: what was bought since is gone, but all of it is paid for again. Acceptable, and told here so that nobody hunts for it.
+**A tab with the old version that is still open.** Every time the new version saves, it writes the same text under `vitrine.save.v1.r4` too. If a save **without** `gen: 4` is read while that key holds one **with** it, an old tab has written over us. Then nothing is moved again: the profile and the settings are taken from the r4 key, and what the old tab has won is added with `mergeMax(ours, theirs)`: numbers the larger one, lists both together, maps key by key, everything else ours; `swarm` the same way. First wins and feats that are new after it are paid like in the table above. Tested with an r4 save and an old save that has one island more.
 
-An imported old export goes the same way.
+An imported old export goes the way of the table, not of the r4 key.
 
 **First time in the menus after the move**, one card, not three: title "The islands have risen" / "Øyene har steget". Text: "Everything you have won is still yours. Your {s} stars are free to place again, and what you did before has become {d} stardust for the Armoury." / "Alt du har vunnet, er fortsatt ditt. De {s} stjernene dine kan plasseres på nytt, og det du har gjort før, er blitt til {d} stjernestøv i Våpenkammeret." Buttons: **The Constellations / Stjernebildene**, **The Armoury / Våpenkammeret**, **Later / Senere**. With 0 stars and 0 dust it is not shown. `bench.tidied` is then not shown as well. New Wardens come after it, one at a time.
 
 ### 13.3 Three examples
+They lie as whole saves in `tests/golden/saves/fresh.json`, `middling.json`, `full.json` (F2 writes them from the lines here), and the tests read those.
+
 **Fresh.** Nothing stored: `emptyProfile()`. Four towers, three Wardens, 0 stardust, no card.
 
-**Middling.** Saved cove to temple on Proper (two stars each, 12 stars), nothing on Calm or Full Invasion, oasis lost at 8 of 12. Perks `yew1 purse1 soles receipts` (9 stars). Wins: Linnea 9, Saga 4, Tinn 1. Seven monsters full. Feats: firstlight untouched shelf1 nobow oneofeach impatient pin5 greatlens evolved firstaid company.
+**Middling.** Saved cove to temple on Proper (two stars each, 12 stars), nothing on Calm or Full Invasion, oasis lost in wave 9 of 12 (`far` .667). Perks `yew1 purse1 soles receipts` (9 stars). Wins: Linnea 9, Saga 4, Tinn 1. Seven monsters full. Feats: firstlight untouched shelf1 nobow oneofeach impatient pin5 greatlens evolved firstaid company.
 
 | | |
 |---|---|
@@ -1165,7 +1250,8 @@ An imported old export goes the same way.
 | towers | watch thimble pins globe + toybox lavender moneybox lens leyden musicbox (6 islands and one on account): all ten of before |
 | open to learn | all four tiers |
 | stars | 12 + 1 on account = 13, all free (9 came back) |
-| what it buys | four or five new towers, and the awakening of a favourite |
+| Wardens | Tinn and Flint as before, and Tora (4 stars) |
+| what it buys | three new towers (say 120, 160 and 200), Embla (350), and the awakening of four favourites |
 
 **Full.** 108 stars, all 31 feats, nineteen full pages, wins Linnea 40, Saga 25, Rune 22, Tinn 20, Flint 18, Naal 30.
 
@@ -1178,8 +1264,8 @@ An imported old export goes the same way.
 | **stardust** | **4 060** |
 | towers | the ten of before |
 | stars | 108, all free: every figure to one of its ends |
-| Wardens | the six, and Tora (30 stars); Ylva if 250 flyers have been felled; Ravn if three islands are untouched on Proper. Embla for 600 |
-| what it buys | all fourteen new towers (2 160), Embla (600), and 1 300 over for steps: about a dozen favourites awakened |
+| Wardens | the six, and Tora; Ylva if 100 flyers have been felled; Ravn if one island is untouched on Proper. Embla for 350 |
+| what it buys | all fourteen new towers (2 160), Embla (350), and 1 550 over for steps: every tower awakened, with some over |
 
 Nobody is poorer: every tower, Warden, star, record and feat is there, and the new things are within reach the same evening without everything being open at once.
 
@@ -1189,18 +1275,18 @@ Nobody is poorer: every tower, Warden, star, record and feat is there, and the n
 | where | new | size |
 |---|---|---|
 | `GameState` | `xp` (whole), `level` 1–12, `xpLost` (host and checkpoint only) | 3 bytes, group 2 |
-| `Hero` | ranks, forms, points: `controls.md`. Here: `since` 0–255, `ready` 0–3 (readymade), `free0` bool (true until ship5 has been used), `twice` bool (owl5 used), `kept` string (owl3), `woke` string | group 3, changes rarely |
+| `Hero` | ranks, forms, points: `controls.md`. Here: `since` 0–255, `ready` 0–3 (readymade), `free0` bool (true until ship5 has been used), `twice` bool (owl5 used), `kept` string (owl3), `woke` string, `craft` string (24 signs), `buy` bits (what the stars say about prices) | `contracts.md` A1.3 and A4; change rarely |
 | `Hero.rCharge` | 0–2 instead of 0–1 (crown7) | same width, half the steps |
-| `Tower` | `by` −1–3, `craft` 0–15 | 1 byte, at birth |
+| `Tower` | `by` −1–3, `craft` 0–5, 12–14 (4 bits) | 1 byte, at birth |
 | `Draft` | `more: number[]`, `chest: boolean` | |
 | `Command` | `{ t: 'unrank' }`, `{ t: 'keep', id }`, `{ t: 'twice' }`, `{ t: 'pass' }` (`rank` is `controls.md`'s) | whitelist in `cleanCommand` |
-| `SimEvent` | `{ e: 'levelup', level }`, `{ e: 'rank', by, slot, rank, form }`, `{ e: 'chest', x, z }`, `{ e: 'chestopen', x, z }`, `{ e: 'lampmend', by }` (flame6) | |
+| `SimEvent` | `{ e: 'levelup', level }`, `{ e: 'boon', why }` (2.5), `{ e: 'rank', by, slot, rank, form }`, `{ e: 'chest', x, z }`, `{ e: 'chestopen', x, z }`, `{ e: 'lampmend', by }` (flame6) | |
 | player card, `PlayerSetup`, `LobbyProfile` | `perks` (the lit stars), `craft: string` (24), `talents: string[]`, `outfit`, `hand: TowerId[]`, `mastery: number` (level of the Warden, for the seat) | cleaned in `net/names.ts` |
 | `ZoneKind` `mist starfall` · `ProjectileKind` `thorn starling` · `BurstKind` `star` | | |
 | `PROTOCOL` | 4 → 5 (once, for all of round four) | |
 
 - `cleanProfile`: `perks` must also be **known** ids and must fit the stars on the card: `mendPerks(perks, stars)`. (Today only the pattern is checked.)
-- The card is sent at joining, when Warden, hand or stars change, **and when a room goes back to the lobby or starts again after a run**: today `Game.again()` plays on with the old one. One helper `playerCard(store)`; the host asks for it with `{ t: 'card?' }` when a new run begins and waits at most 1 s.
+- The card is sent at joining, when Warden, hand or stars change, **and when a room goes back to the lobby or starts again after a run**: today `Game.again()` plays on with the old one. One helper `playerCard(store)`; the host asks for it with `{ m: 'card?' }` when a new run begins and waits at most 1 s.
 - New words go at the **end** of `WORDS`: all card, star, feat, tower, hero and ability ids that travel. About 190 of the 309 free places.
 - `Checkpoint.more` is unchanged: `rng rounds drafts`. The purse `per` is reckoned at wave start; `bonus` is always used up before a calm.
 
@@ -1218,8 +1304,8 @@ In worth, 0 = today's Warden and towers without a workbench.
 | level instead of wave | 0 | 0 | 0 |
 | awakening | | +5 | +6 |
 | reactions, weak and tough | | +6 | +9 |
-| Constellations (was: workbench) | 0 to 45 | 0 | about 70 |
-| Armoury | | 0 | 8 |
+| Constellations (was: workbench) | 0 to 45 | 0 | about 68 |
+| Armoury | | 0 | 10 |
 | talents | | 0 | 8 |
 | | 27 (to 72) | 59 | 161 |
 
@@ -1228,9 +1314,9 @@ So the fresh one is about 30 above today's fresh, which is what the islands must
 ### 15.2 Test profiles
 ```ts
 // tools/balance.mjs --save fresh|mid|full
-fresh: { perks: [], learned: [], craft: watch 2, talents: none }
-mid:   { perks: SUGGEST.slice(0, 19),                // 50 stars, about 25 hours
-         learned: falcon toybox lavender brazier moneybox wind lens leyden, craft: 2 for watch brazier leyden lens, 1 for the rest, talents: levels 4 and 8 }
+fresh: { perks: [], learned: [], craft: CRAFT0, talents: none }
+mid:   { perks: SUGGEST.slice(0, 19),                // 50 stars, about 22 hours
+         learned: falcon toybox lavender brazier moneybox wind lens leyden, craft: 4 for watch brazier leyden lens, 2 for the rest, talents: levels 4 and 8 }
 full:  { perks: SUGGEST, learned: all, craft: 5 for all, talents: all five }
 ```
 Hand in each: what `towers.md` suggests for the island.
@@ -1238,7 +1324,7 @@ Hand in each: what `towers.md` suggests for the island.
 ### 15.3 What must come out
 | | |
 |---|---|
-| good bot, full − fresh, average of 12 islands | +10 to +15 points. If more: lower the seven pairs of ends by a fifth first, then `ship2`, then step 3 of the towers |
+| good bot, full − fresh, average of 12 islands | +10 to +15 points. If more: lower the seven pairs of ends by a fifth first, then `ship2`, then the ways of the towers (steps 2 and 5) |
 | fresh, good bot, cove mill stave on Proper | ≥ 60 % |
 | full, good bot, forge to workshop on Proper | ≤ 85 % |
 | no single blessing in winning runs more than 1.6 times as often as in losing ones, 400 runs | else its number −15 % |
@@ -1264,8 +1350,11 @@ Tests (`tests/growth.test.ts`, `tests/save-r4.test.ts`, beside today's):
 - Host gone in the calm after wave 5: level, xp, ranks, forms, points, blessings the same on the new host.
 - 64 cards: EN and NO, every `{x}` filled, no dash longer than a hyphen, no exclamation mark, no word from `world.md` 1.2, each offered at least once in 300 runs, `charmFits` never lets a dead one through (each card changes `heroMods`, `teamMods` or a listed rule).
 - 45 stars: sum with one end each = 108; each has a way to the Pole Star; no two within .085; `mendPerks` of any random list costs no more than the stars there are.
-- Prices: the sums in 6.3. No step cheaper than nothing, no tower without five.
-- The move: the three saves of 13.3 give 0, 1 050 and 4 060. Twice in a row gives the same as once. `swarm` is byte for byte the same. 200 damaged saves come through without an exception, and no number is NaN.
+- Prices: the sums in 6.3 (7000, and 10 230 for everything). No step cheaper than nothing, no tower without five. `craftOf` for 500 random profiles passes `/^[0-5cdew]{24}$/`, and `w` only from the second island on.
+- `opens`: a table of eight profiles from nothing to everything; never closes again what was open.
+- First draft: for each of the five Wardens without an element and each of the 24 towers standing alone with an element: a weapon mark that reacts with it is on the table, never its own.
+- The week: 200 weeks, never a forbidden pair, never the same island twice running.
+- The move: the three saves of 13.3, **through `migrate()`** and not only through `migrateProfile`, give 0, 1 050 and 4 060. Twice in a row gives the same as once. An r4 save plus an old tab's save: nothing bought is lost, the new island is there, paid once. `swarm` is byte for byte the same. 200 damaged saves come through without an exception, and no number is NaN.
 - `applyRun` pays a first win once, a feat once, a page once; the sum of `dust` lines = `dustSum` = the change in `profile.dust`.
 - All islands of the day for 400 dates: eight kinds, at least two that reach the air.
 

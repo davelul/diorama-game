@@ -1,5 +1,5 @@
-/** Small things the meadow is made of: hay in four shapes, wreaths, garlands. Everything a third larger than life: they are looked at from fifty steps away. */
-import { Batch, ball, log, ring, sheet, tube, type V3 } from '@/kit';
+/** Small things the meadow is made of: hay, wheels of the sun, wreaths, garlands. Everything a third larger than life: they are looked at from fifty steps away. */
+import { Batch, ball, extrude, log, ring, sheet, tube, type V3 } from '@/kit';
 import { ground } from './land';
 
 export const HAY = '#dcc27a', RED = '#a93624', WHITE = '#efe9dc';
@@ -17,17 +17,22 @@ export function rack(b: Batch, x: number, z: number, len: number, rot: number): 
     b.add(sheet(Math.round(len * 2.4), 12, P, { thick: 0.1 }), 'straw', { color: HAY, jitter: 0.05 }); tufts(b, Math.round(len * 9), P, (_u, v) => [v < 0.5 ? Math.PI : 0, 0.05], HAY);
   });
 }
-/** A round bale, lying on its side: axle along X, middle at the origin. */
-export function bale(b: Batch, r = 1.05, w = 2.0): void {
-  const R = b.rng, p = R.next() * 9, S = 18; const rim = (a: number, u: number): number => r * (1 + 0.025 * Math.sin(a * 7 + p) + 0.02 * Math.sin(a * 13 + u * 9)) * (1 - 0.09 * Math.pow(Math.abs(u - 0.5) * 2, 6));
-  b.add(sheet(6, S, (u, v) => { const a = -v * T, q = rim(a, u); return [(u - 0.5) * w, Math.cos(a) * q, Math.sin(a) * q]; }), 'straw', { color: HAY, jitter: 0.04 });
-  for (const s of [-1, 1]) { b.add(sheet(S, 3, (u, v) => { const a = -s * u * T, q = v * rim(a, 0) * 0.99; return [s * (w / 2 - 0.02 + 0.07 * (1 - v)), Math.cos(a) * q, Math.sin(a) * q]; }), 'straw', { color: '#c9a95c' }); const spiral: V3[] = Array.from({ length: 34 }, (_, i) => { const t = i / 33, a = t * T * 2.6 + p, q = r * (0.12 + 0.76 * t); return [s * (w / 2 + 0.03 + 0.05 * (1 - t)), Math.cos(a) * q, Math.sin(a) * q]; }); b.add(tube(spiral, 0.045, { around: 4 }), 'straw', { color: '#a5803f' }); }
-  for (const x of [-0.55, 0.55]) b.add(ring(r * 1.012, 0.028, 22, 4).rot(0, 0, Math.PI / 2), 'rope', { at: [x, 0, 0], color: '#8c6a3c' });
+/** A wheel of plaited straw with the face of the sun on both sides: it waits for the night it may burn. Axle along X, middle at the origin. `fire`: it does burn */
+export function sunwheel(b: Batch, r = 1.1, w = 0.8, fire = false): void {
+  const R = b.rng, S = 20, GOLD = '#f2c14e', straw = fire ? '#f0a63c' : HAY;
+  b.add(sheet(5, S, (u, v) => { const a = -v * T, q = r * (1 - 0.10 * Math.pow(Math.abs(u - 0.5) * 2, 3)) * (1 + 0.02 * Math.sin(a * 10)); return [(u - 0.5) * w, Math.cos(a) * q, Math.sin(a) * q]; }), 'straw', { color: straw, jitter: 0.04 }); for (const x of [-0.27, 0, 0.27]) b.add(ring(r * 1.02, 0.05, 26, 5).rot(0, 0, Math.PI / 2), 'rope', { at: [x * w, 0, 0], color: '#a8703a' }); for (let k = 0; k < 10; k++) { const a = (k / 10) * T; b.add(tube([[-w * 0.5, Math.cos(a) * r * 1.0, Math.sin(a) * r * 1.0], [w * 0.5, Math.cos(a + 0.3) * r * 1.0, Math.sin(a + 0.3) * r * 1.0]], 0.045, { around: 4 }), 'rope', { color: '#8a5a30' }); }
+  for (const s of [-1, 1]) b.at([s * w * 0.5, 0, 0], [0, s * Math.PI / 2, 0], () => {
+    b.add(sheet(S, 3, (u, v) => { const a = -u * T, q = v * r * 0.93; return [Math.sin(a) * q, Math.cos(a) * q, 0.10 * (1 - v)]; }), 'straw', { color: fire ? '#d9832c' : '#c9a95c' });
+    for (let k = 0; k < 12; k++) b.at([0, 0, 0.09], [0, 0, (k / 12) * T], () => b.add(extrude(k % 2 ? [[-0.11 * r, 0.5 * r], [0.11 * r, 0.5 * r], [0, 0.78 * r]] : [[-0.13 * r, 0.5 * r], [0.13 * r, 0.5 * r], [0.05 * r, 0.74 * r], [0, 0.95 * r], [-0.05 * r, 0.74 * r]], 0.05, { bevel: 0.012 }), 'brass.polished', { color: k % 2 ? '#ff9a3c' : GOLD })); b.add(ball(0.5 * r, 18, 1), fire ? ['glow.always', { emissive: 1.5 }] : 'brass.polished', { at: [0, 0, 0.07], scale: [1, 1, 0.30], color: '#ffd35e' }); b.add(ring(0.5 * r, 0.05 * r, 26, 6).rot(Math.PI / 2, 0, 0), 'brass.polished', { at: [0, 0, 0.10], color: '#e0952c' });
+    const z = 0.07 + 0.15 * r, D = '#7a3a1c'; for (const e of [-1, 1]) { b.add(tube([-1, -0.4, 0.4, 1].map((q): V3 => [e * 0.19 * r + q * 0.085 * r, (0.09 + 0.05 * (1 - q * q)) * r, z - 0.012 * r]), 0.022 * r + 0.006, { around: 5 }), 'matte', { color: D }); b.add(ball(0.055 * r, 7), 'matte', { at: [e * 0.29 * r, -0.04 * r, z - 0.045 * r], scale: [1, 0.7, 0.3], color: '#f0784a' }); } b.add(tube([-1, -0.5, 0, 0.5, 1].map((q): V3 => [q * 0.16 * r, (-0.15 - 0.07 * (1 - q * q)) * r, z - 0.01 * r - 0.03 * q * q * r]), 0.022 * r + 0.006, { around: 5 }), 'matte', { color: D });
+  });
+  // tongues that the wind of its own going lays back along the rim: broad at the root, a hook at the tip
+  if (fire) for (let k = 0; k < 27; k++) { const a = (k / 27) * T + R.range(-0.06, 0.06), h = r * R.range(0.34, 0.66), x = ((k % 3) - 1) * w * 0.36 + R.range(-0.06, 0.06), B = r * R.range(0.20, 0.30), c = ['#ff6a24', '#ffb03a', '#ffe28a'][k % 3]; b.add(sheet(2, 7, (u, v) => { const q = r * 0.94 + h * (1 - Math.pow(1 - v, 1.3)), an = a - 0.62 * v * v, wd = B * Math.pow(1 - v, 0.75) * (0.55 + 0.9 * Math.sin(Math.min(1, v * 1.5 + 0.12) * Math.PI) * 0.6); return [x + (u - 0.5) * 2 * wd * 0.55, Math.cos(an - (u - 0.5) * 0.34 * (1 - v)) * q, Math.sin(an - (u - 0.5) * 0.34 * (1 - v)) * q]; }, { thick: 0.05 }), ['glow.always', { emissive: k % 3 ? 2.0 : 2.8 }], { color: c, jitter: 0 }); }
 }
 /** Green wreath in the XY plane with flowers all round it. */
 export function wreath(b: Batch, r: number, thick: number, flowers: string[], n = Math.round(r * 34)): void {
-  const R = b.rng; b.add(ring(r, thick, Math.round(12 + r * 8), 6).rot(Math.PI / 2, 0, 0).warp((p) => { p[2] *= 1 + 0.16 * Math.sin(p[0] * 13 + p[1] * 17); }), 'moss', { color: '#4f8a4a' });
-  for (let k = 0; k < n; k++) { const a = (k / n) * T + R.range(-0.05, 0.05), c = R.range(0, T), x = Math.cos(a) * (r + Math.cos(c) * thick), y = Math.sin(a) * (r + Math.cos(c) * thick), z = Math.sin(c) * thick; if (k % 2) b.add(ball(thick * R.range(0.5, 0.74), 7), 'silk', { at: [x, y, z], color: R.pick(flowers) }); else b.add(sheet(1, 1, (u, v) => [(u - 0.5) * 0.2, v * 0.4, 0]), 'moss', { at: [x, y, z], rot: [R.range(-1, 1), R.range(0, T), a - Math.PI / 2 + R.range(-0.9, 0.9)], color: '#72ab54' }); }
+  const R = b.rng; b.add(ring(r, thick, Math.round(12 + r * 8), 6).rot(Math.PI / 2, 0, 0).warp((p) => { p[2] *= 1 + 0.16 * Math.sin(p[0] * 13 + p[1] * 17); }), 'moss', { color: '#6aa850' });
+  for (let k = 0; k < n; k++) { const a = (k / n) * T + R.range(-0.05, 0.05), c = R.range(0, T), x = Math.cos(a) * (r + Math.cos(c) * thick), y = Math.sin(a) * (r + Math.cos(c) * thick), z = Math.sin(c) * thick; if (k % 2) { const f = R.pick(flowers), lit = k % 6 === 1; b.add(ball(thick * R.range(0.5, 0.74), 7), lit ? ['glow', { emissive: 0.9, night: 0.9 }] : 'silk', { at: [x, y, z], color: lit ? '#ffe2a0' : f }); } else b.add(sheet(1, 1, (u, v) => [(u - 0.5) * 0.2, v * 0.4, 0]), 'moss', { at: [x, y, z], rot: [R.range(-1, 1), R.range(0, T), a - Math.PI / 2 + R.range(-0.9, 0.9)], color: '#93c95e' }); }
 }
 /** leaves wound round a line */
 export function garland(b: Batch, pts: V3[], r: number, flowers: string[], per = 3): void {

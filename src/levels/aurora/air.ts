@@ -1,4 +1,4 @@
-/** Breath and fire, drawn: chimney smoke and tub steam as round puffs, the Lamp's flame in three flat colours, and what flies up when the ice goes. */
+/** Breath, drawn: chimney smoke and tub steam as round puffs, and what flies up when the ice goes. */
 import * as THREE from 'three';
 import { patchMaterial } from '@/render/patch';
 import { CEL_GLSL, CEL_UNIFORMS } from '@/render/cel';
@@ -24,22 +24,6 @@ export function vapour(src: [number, number, number, number, number, number][], 
     fragmentShader: /* glsl */`${CEL_GLSL} ${PUFF_GLSL} uniform float uNight; uniform vec4 uAur; varying vec2 vP; varying vec4 vK; varying vec3 vL, vA; void main(){ vec2 s = puffShape(vP, vK.y, vK.x, vK.w, vL.xy); float a = s.x*.80*smoothstep(1., .72, vK.x); if (a < .02) discard;
       vec3 p = vec3(.83, .87, .95), c = mix(celShade(p, 1.)*1.12, p*uCelKey, s.y) + p*vA*uAur.z*.8 + vec3(1., .46, .16)*vK.z*uNight*smoothstep(.30, .0, vK.x)*(.6 + .8*s.y); gl_FragColor = vec4(c*a, a); }` });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.layers.set(LAYER.FX); o.name = 'vapour'; o.userData.noFit = true; return o;
-}
-/** the flame in the Lamp: a tongue and a halo on one quad */
-export class Flame {
-  readonly mesh: THREE.Mesh; private u = { uK: { value: new THREE.Vector4(1, 0, 0, 0) } }; private hp = 1; private hit = 9;
-  constructor(at: V3) { const g = new THREE.PlaneGeometry(2, 2); const m = new THREE.ShaderMaterial({ ...PRE, name: 'lampflame', uniforms: { ...this.u, uTime: U.uTime, tN: U.tNoise, uO: { value: new THREE.Vector3(...at) }, uNight: U.uNight },
-    vertexShader: 'uniform vec3 uO; varying vec2 vP; void main(){ vP = position.xy; vec4 mv = viewMatrix*vec4(uO, 1.); mv.xy += position.xy*1.7; mv.z += .30; gl_Position = projectionMatrix*mv; }',
-    fragmentShader: /* glsl */`uniform vec4 uK; uniform float uTime, uNight; uniform sampler2D tN; varying vec2 vP;
-      float tongue(vec2 q, float H, float w){ float t = clamp(q.y/H, 0., 1.), wd = w*sqrt(t)*pow(1. - t, .7)*2.1, aa = fwidth(q.x) + .002; return smoothstep(wd + aa, wd - aa, abs(q.x))*step(0., q.y)*step(q.y, H); }
-      void main(){ vec2 p = vP*1.7; float hp = uK.x, hit = uK.y, r = length(p); float w = texture2D(tN, vec2(p.x*.2, p.y*.35 - uTime*.45)).r - .5; vec2 q = vec2(p.x + w*(.10 + hit*.25)*(p.y + .22), p.y + .17); float H = .26 + .24*hp, W = .085*(.65 + .35*hp);
-        float f0 = tongue(q, H, W), f1 = tongue(q - vec2(0., .012), H*.72, W*.68), f2 = tongue(q - vec2(0., .022), H*.42, W*.40); vec3 c = mix(mix(vec3(2.6, .62, .10), vec3(4.4, 2.2, .42), f1), vec3(5.4, 4.6, 2.6), f2)*f0; c = mix(c, c.brg*.6 + c*.4, hit*.35);
-        // two flat rings of warm air round it, breathing slowly
-        float br = 1. + .03*sin(uTime*2.3), aa = fwidth(r)*1.5; float h1 = smoothstep(.62*br + aa, .62*br - aa, r), h2 = smoothstep(1.15*br + aa, 1.15*br - aa, r); vec3 halo = vec3(1., .52, .18)*(h1*.13 + h2*.06)*(.25 + .75*uNight)*(.4 + .6*hp); gl_FragColor = vec4(c + halo*(1. - f0), f0); }` });
-    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.layers.set(LAYER.FX); this.mesh.name = 'lampflame'; this.mesh.userData.noFit = true; }
-  set(hp: number, hit: number): void { this.hp = hp; this.hit = hit; }
-  update(dt: number): void { const k = this.u.uK.value; k.x = damp(k.x, this.hp, 5, dt); k.y = Math.max(0, 1 - this.hit * 1.6); this.hit += dt; }
-  get level(): number { return this.u.uK.value.x; }
 }
 /** shards and spray thrown up along the tide crack */
 export class Outburst {

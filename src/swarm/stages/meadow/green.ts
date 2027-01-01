@@ -8,7 +8,7 @@ import { buildGrass } from '@/kit/grass';
 import { plant } from '@/kit/flora';
 import { rocks } from '@/kit/rocks';
 import { scatter, type Spot, type Terrain } from '@/kit/terrain';
-import { APPLES, BIRCHES, BROOK_HALF, FIELD, OAK, POLE, RUNES, brookX, ground, runeAt, shoreZ, type Birch } from './land';
+import { APPLES, BIRCHES, BROOK_HALF, FIELD, OAK, POLE, brookX, ground, shoreZ, type Birch } from './land';
 
 const spot = (x: number, z: number, scale = 1, r = 0.5, rot = 0, y = 0): Spot => ({ x, y: ground(x, z) + y, z, rot, scale, nx: 0, ny: 1, nz: 0, r });
 /** 0 in the calm middle, 1 toward the rim */
@@ -29,11 +29,10 @@ export function green(engine: Engine, def: LevelDef, rng: Rng, T: Terrain): { gr
   const wetEdge = (x: number, z: number): number => { const d = shoreZ(x) - z; return x > 26 && d > -3.4 && d < 1.2 ? 1 : 0; };
   group.add(buildGrass(engine, def, { kind: 'reeds', on: [], mask: (x, z) => (wetEdge(x, z) && Math.hypot(x - 43, z - 31.5) > 2.2 ? smooth(0.42, 0.56, 0.5 + 0.5 * Math.sin(x * 0.55) * Math.cos(z * 0.6 + x * 0.2)) : 0), tip: '#9cc070', cell: low ? 38 : 28, density: 0.8, road: 0.6, castShadow: false, seed: 'reeds' }).group);
   drift('iris', 4, 34, {}, (x, z) => { const u = Math.abs(x - brookX(z)); return z < 36 && u > BROOK_HALF && u < BROOK_HALF + 1.2 ? 1 : 0; });
-  // stones: along the brook, on the beach, five old ones on the mound
+  // stones: along the brook, on the beach
   const small: Spot[] = [], big: Spot[] = [], q = rng.fork('stones'); for (let z = -55; z < 38; z += 0.62) { if (Math.abs(z + 26.6) < 2 || Math.abs(z + 0.4) < 1.5) continue; const s = q.sign(), x = brookX(z) + s * (BROOK_HALF + q.range(0, 0.9)); if (q.chance(0.72)) small.push(spot(x, z, q.range(0.9, 2.4), q.next(), q.range(0, 6.28))); if (q.chance(0.1)) big.push(spot(x + s * 0.3, z, q.range(0.4, 0.75), q.next(), q.range(0, 6.28), -0.05)); }
   for (const [x, z, k] of [[21, 52, 2.4], [19.2, 50.8, 1.2], [23.4, 53, 1.3], [-14, 47.6, 0.9], [-12.4, 48.6, 0.6], [2.4, 45.4, 0.8], [52, 23.6, 0.9], [-37, 47, 1.0], [-8, 51.4, 1.3], [44, 45, 1.5], [46, 44.2, 0.9]]) big.push(spot(x, z, k, q.next(), q.range(0, 6.28), -0.12));
   group.add(rocks(engine, 'stone', small, { variants: 2, tint: '#cfd4d8', terrain: T }), rocks(engine, 'boulder', big, { variants: 3, tint: '#c4c8d0', top: 'moss', topAmount: 0.3, terrain: T }));
-  group.add(rocks(engine, 'shard', RUNES.map(([a, h], i) => { const [x, z] = runeAt(a); return { ...spot(x, z, h / 2.6, (i * 0.37) % 1, a + 0.4, -0.15), sx: 1.25, sz: 1.1 }; }), { tint: '#b8bcc8', top: 'moss', topAmount: 0.35, variants: 2, terrain: T }));
   // the meadow itself: short and thin in the middle, so that a beetle has nowhere to hide
   const g = buildGrass(engine, def, { kind: 'meadow', cell: low ? 28 : 19, density: low ? 0.55 : 0.66, height: 0.8, road: -3, tip: '#a8d070', dry: '#c8d088', dryness: 0.2, mask: (x, z) => (Math.hypot(x - POLE.x, z - POLE.z) < 3.2 ? 0 : dry(x, z) ? 0.3 + 0.7 * wild(x, z) : 0.18), flowers: { colors: ['#fffaf0', '#c8d4ff', '#f4c4dc', '#fff0b0'], amount: 0.1 } });
   group.add(g.group); console.info(`[v] meadow grass ${(g.tris / 1e3).toFixed(0)}k in ${g.group.children.length}`);

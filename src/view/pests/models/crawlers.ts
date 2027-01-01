@@ -1,6 +1,6 @@
-/** Hard little walkers: silverfish, carpet beetle, ant, earwig the thief, and the weevil with its trumpet. */
+/** Hard little walkers: silverfish, ant, earwig the thief, and the weevil with its trumpet. */
 import { lerp } from '@/core/math';
-import { bite, chomp, ease, feel, flinch, fract, pulse, stand, walkPegs } from '../anim';
+import { bite, chomp, ease, feel, fract, pulse, stand, walkPegs } from '../anim';
 import type { Peg } from '../rig';
 import { hex, mulc, PAT, prof, Sculpt, ss, type Skin, type V3 } from '../sculpt';
 import type { PestModel } from '../types';
@@ -35,28 +35,6 @@ export function silverfish(): PestModel {
       for (const d of [1, -1]) { const [x, y] = feel(v, d, 1.2); r.joint(d > 0 ? 6 : 7, 1, 0.07 * d, 0.40, 0.46, x * 0.8, y - v.turn * 0.04, 0); }
       for (let i = 0; i < 3; i++) r.joint(8 + i, 5, 0, 0.13, -0.60, 0.10 * Math.sin(v.clock * 3.1 + i * 2) - 0.10 * v.run, Math.sin(p - 6.2 - i * 0.4) * (0.10 + 0.26 * v.run) + Math.sin(v.clock * 2.2 + i * 2.1) * 0.10, 0);
       walkPegs(r, v, legs, { stride: 0.62, duty: 0.55, lift: 0.08 });
-    },
-  };
-}
-
-export function beetle(): PestModel {
-  const s = new Sculpt(), legs: Peg[] = []; const red = hex('#e8432c'), navy = hex('#27336f'), cream = hex('#ffe9b8'), orange = hex('#ff9a2e'); // 1 body, 2 head, 3/4 wing cases, 5/6 feelers, 7.. legs
-  const c: V3 = [0, 0.235, -0.12], R: V3 = [0.485, 0.43, 0.53]; s.ball([0, 0.25, -0.10], [0.42, 0.20, 0.46], { col: navy, bone: 1 }, 12, 6);
-  for (const d of [1, -1]) wingCase(s, d, c, R, { col: red, col2: cream, pat: PAT.carpet, uv: (p) => [p.x / 0.485, (p.z + 0.12) / 0.53], gloss: 0.9, bone: d > 0 ? 3 : 4 }, { nu: 7, nv: 11 });
-  for (let i = 0; i < 11; i++) { const a = Math.PI + (i / 10 - 0.5) * 3.5, x = Math.sin(a), z = Math.cos(a); s.tuft([c[0] + x * 0.455, 0.185, c[2] + z * 0.50], [x, -0.42, z], 0.17, 0.052, [x * 0.4, 0.9, z * 0.4], { col: orange, col2: cream, bone: x > 0 ? 3 : 4 }, { flat: 0.5 }); } // every rug has a fringe
-  s.ball([0, 0.29, 0.27], [0.33, 0.26, 0.12], { col: cream, bone: 1 }, 12, 6);
-  const C: V3 = [0, 0.325, 0.42], H: V3 = [0.275, 0.235, 0.225]; s.ball(C, H, { col: navy, gloss: 0.7, bone: 2 }, 12, 8);
-  eyePair(s, C, H, { yaw: 0.56, pitch: 0.24, r: [0.145, 0.160], iris: orange, lid: navy, slant: 0.30, bone: 2, up: 0.48 }); mouth(s, C, H, { pitch: -0.42, r: [0.10, 0.075], skin: navy, fang: 0.5, bone: 2 });
-  feelers(s, [[0.10, 0.50, 0.50], [0.19, 0.64, 0.58], [0.31, 0.69, 0.62]], [0.030, 0.024], 0.062, { col: navy }, { col: orange, gloss: 0.8 }, [5, 6]);
-  let b = 7; for (const [z, kz, fz, ph] of [[0.20, 0.10, 0.20, 0], [-0.04, 0, -0.04, 0.5], [-0.28, -0.08, -0.32, 0]] as const) b = pegPair(s, legs, b, ph, { hip: [0.28, 0.17, z], knee: [0.52, 0.21, z + kz], foot: [0.57, 0, z + fz], r: [0.070, 0.062, 0.052], skin: { col: navy }, sock: orange });
-  crown(s, [0, 0.535, 0.38], 0.125, 2); s.paint(0.05, 0.42, 0.55);
-  return {
-    type: 'beetle', bones: b, body: s.build(), top: 0.98, head: [2, 0, 0.55, 0.45], foot: [0.55, 0.62], dieDur: 0.24, dust: '#ffb27a', dust2: '#e8432c', half: 0.45,
-    pose(r, v) {
-      stand(r, v, { h: 0.24, bob: 0.055, stride: 0.80 }); const s1 = chomp(v) * v.attack;
-      r.joint(2, 1, 0, 0.27, 0.30, Math.sin(v.clock * 1.7 + v.seed * 6) * 0.07 + (s1 < 0 ? s1 * 0.25 : s1 * 0.30) + 0.35 * v.sleep, Math.sin(v.clock * 1.1 + v.seed * 4) * 0.16 * (1 - v.sleep) + v.turn * 0.05, 0, 0, 0, 0.05 * s1);
-      const open = Math.max(0, flinch(v)) * 0.35 + v.heal * 0.10 + (v.death >= 0 ? 0.9 * ease(v.death / 0.09) : 0); for (const d of [1, -1]) r.joint(d > 0 ? 3 : 4, 1, 0.03 * d, 0.46, 0.30, -open * 0.45, d * open * 0.8, -d * open * 0.28);
-      for (const d of [1, -1]) { const [x, y] = feel(v, d); r.joint(d > 0 ? 5 : 6, 2, 0.10 * d, 0.50, 0.50, x, y, 0); } walkPegs(r, v, legs, { stride: 0.80, duty: 0.56, lift: 0.13 });
     },
   };
 }

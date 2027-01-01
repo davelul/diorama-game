@@ -1,24 +1,28 @@
-/** What stood here first: a hall with a tiled floor, the face of whoever had it built, a compass let into the plain, a waymark, and an anchor for which there is no good explanation. */
+/** What stood here first: a hall with a tiled floor and a harp of a wyrm's ribs over its gate, the face of whoever had it built (it hums), a sun of bronze let into the plain, a waymark, and the anchor of a ship that sailed the sky. */
+import { rest } from '../kit/isle';
 import { Batch, ball, box, convex, lathe, prism, ring, stone, tube, type V2, type V3 } from '@/kit';
 import { noise2, smooth } from '@/core/math';
+import { rune } from '../kit/runes';
 import { cap, egg, skin, smaxd, smin, type Sdf } from '@/levels/oasis/sdf';
 import { ANCHOR, COLUMNS, COMPASS, FACE, GATE, PLACES, RUIN, STONE, columnAt, fallenAt, height, local, onFloor, sand } from './land';
 
+/** how loud the harp plays, 0..1: set by art.ts */ export const harp = { k: 0 };
 const T = 6.2832, PALE = '#ecd3aa', WARM = '#dfc09c', DEEP = '#c9a084', TEAL = '#4f9c9a', INK = '#34539a', GOLD = '#e2b04a', RED = '#bf5c44';
 /** a flat inlay whose upper face lies at y (it goes a little way down, so no gap shows under it) */
 const inlay = (b: Batch, poly: V2[], y: number, color: string, surface = 'sandstone', jitter = 0.05): void => { b.add(prism(poly, 0.12, { bevel: 0 }), surface, { at: [0, y - 0.12, 0], color, jitter, top: 'none' }); };
 const arc = (r0: number, r1: number, a0: number, a1: number, n = 3): V2[] => { const o: V2[] = []; for (let k = 0; k <= n; k++) { const a = a0 + ((a1 - a0) * k) / n; o.push([Math.sin(a) * r1, Math.cos(a) * r1]); } for (let k = n; k >= 0; k--) { const a = a0 + ((a1 - a0) * k) / n; o.push([Math.sin(a) * r0, Math.cos(a) * r0]); } return o; };
 
-/** Let into the hard plain, worn, a third of it under the sand. Its long points tell where things are. Quiet colours: a hundred feet run over it. */
-export function compass(b: Batch): void {
-  const y = height(COMPASS.x, COMPASS.z) + 0.045, R = COMPASS.r, gone = (x: number, z: number): boolean => noise2(x * 0.42 + 3.1, z * 0.42 + 8.4) + 0.10 * noise2(x * 2.1, z * 2.1) > 0.70;
+/** The sun, let into the hard plain in bronze and stone, a third of it under the sand. Quiet colours: a hundred feet run over it. Its signs wake at night. */
+export function sunDisc(b: Batch): void {
+  const y = height(COMPASS.x, COMPASS.z) + 0.045, R = COMPASS.r, gone = (x: number, z: number): boolean => noise2(x * 0.42 + 3.1, z * 0.42 + 8.4) + 0.10 * noise2(x * 2.1, z * 2.1) > 0.70, M = 'copper', BR = '#c58a50', BR2 = '#b27848', LI = '#dfae6c', PAT = '#9fae90';
   b.at([COMPASS.x, y, COMPASS.z], 0, () => {
-    for (let k = 0; k < 36; k++) { const a = (k / 36) * T, m = a + T / 72; if (gone(Math.sin(m) * R, Math.cos(m) * R)) continue; inlay(b, arc(R - 0.42, R - 0.02, a + 0.008, a + T / 36 - 0.008, 1), 0, k % 3 ? '#e2c69e' : '#b9b69c'); }
-    for (let k = 0; k < 24; k++) { const a = (k / 24) * T, m = a + T / 48; if (gone(Math.sin(m) * R * 0.86, Math.cos(m) * R * 0.86)) continue; inlay(b, arc(R - 0.94, R - 0.48, a + 0.01, a + T / 24 - 0.01, 1), 0, k % 2 ? '#ead3ae' : '#d9b48f'); }
-    // eight points, each of a light and a dark half; cut across so that single stones can be missing
-    for (let k = 0; k < 16; k++) { const main = k % 2 === 0, big = k % 4 === 0, a = (k / 16) * T, L = big ? R - 1.0 : main ? R - 1.5 : 2.3, w = big ? 0.30 : main ? 0.26 : 0.18, r0 = main ? 1.0 : 1.5; if (!main && k % 2 && false) continue;
-      for (const s of [-1, 1]) for (let q = 0; q < 3; q++) { const t0 = q / 3, t1 = (q + 1) / 3, ra = r0 + (L - r0) * t0, rb = r0 + (L - r0) * t1, wa = w * (1 - t0) * 1.0, wb = w * (1 - t1), P = (r: number, o: number): V2 => [Math.sin(a) * r + Math.cos(a) * o * s, Math.cos(a) * r - Math.sin(a) * o * s]; const c = P((ra + rb) / 2, wa); if (gone(c[0], c[1])) continue; inlay(b, q === 2 ? [P(ra, 0.012), P(rb, 0), P(ra, wa * r0 * 1.6)] : [P(ra, 0.012), P(rb, 0.012), P(rb, wb * r0 * 1.6), P(ra, wa * r0 * 1.6)], 0.004, s > 0 ? (big ? '#8fa6a6' : '#cfa583') : '#f0dcb8'); } }
-    for (let k = 0; k < 8; k++) inlay(b, arc(0.42, 0.92, (k / 8) * T + 0.03, ((k + 1) / 8) * T - 0.03, 2), 0.004, k % 2 ? '#d9b48f' : '#ead3ae'); inlay(b, arc(0, 0.36, 0, T * 0.9999, 14).slice(0, 14), 0.01, '#d8b160', 'brass');
+    // the rim: bronze plates with a sign in every second one
+    for (let k = 0; k < 24; k++) { const a = (k / 24) * T, m = a + T / 48; if (gone(Math.sin(m) * R, Math.cos(m) * R)) continue; inlay(b, arc(R - 0.95, R - 0.02, a + 0.010, a + T / 24 - 0.010, 2), 0, k % 2 ? BR : k % 3 ? BR2 : PAT, M); if (k % 2) b.at([Math.sin(m) * (R - 0.48), 0.012, Math.cos(m) * (R - 0.48)], [-Math.PI / 2, 0, 0], () => b.at([0, 0, 0], [0, 0, m + Math.PI], () => rune(b, k >> 1, 0.58, { surface: 'glow', color: '#ffd27a', w: 0.15, deep: 0.03 }))); }
+    for (let k = 0; k < 36; k++) { const a = (k / 36) * T, m = a + T / 72; if (gone(Math.sin(m) * R * 0.8, Math.cos(m) * R * 0.8)) continue; inlay(b, arc(R - 1.22, R - 1.02, a + 0.006, a + T / 36 - 0.006, 1), 0.002, '#ecd6b0'); }
+    // sixteen rays, straight and waved by turns, each with a light and a dark side
+    const S = [1.32, 1.35, 1.3, R - 1.4]; for (let k = 0; k < 16; k++) { const a = (k / 16) * T, L = k % 2 ? R - 1.95 : S[3], w = k % 2 ? 0.20 : 0.30; for (const s of [-1, 1]) for (let q = 0; q < 3; q++) { const t0 = q / 3, t1 = (q + 1) / 3, ra = S[0] + (L - S[0]) * t0, rb = S[0] + (L - S[0]) * t1, wob = (t: number): number => (k % 2 ? 0.16 * Math.sin(t * 6.28) : 0), P = (r: number, o: number, t: number): V2 => [Math.sin(a) * r + Math.cos(a) * (o * s + wob(t)), Math.cos(a) * r - Math.sin(a) * (o * s + wob(t))], c = P((ra + rb) / 2, w * 0.5, t0); if (gone(c[0], c[1])) continue; inlay(b, q === 2 ? [P(ra, 0, t0), P(rb, 0, t1), P(ra, w * (1 - t0) + 0.012, t0)] : [P(ra, 0, t0), P(rb, 0, t1), P(rb, w * (1 - t1) + 0.012, t1), P(ra, w * (1 - t0) + 0.012, t0)], 0.004, s > 0 ? BR : LI, M); } }
+    // and its face, that looks straight up
+    inlay(b, arc(0, 1.18, 0, T * 0.9999, 28).slice(0, 28), 0.006, '#d39c5a', M); for (let k = 0; k < 28; k++) inlay(b, arc(1.08, 1.24, (k / 28) * T, ((k + 1) / 28) * T, 1), 0.012, BR2, M); for (const s of [-1, 1]) { inlay(b, arc(0.16, 0.28, 1.2, 5.1, 5).map(([x, z]): V2 => [x + s * 0.42, z - 0.22]), 0.02, '#8f5c3c', M, 0); } inlay(b, arc(0.52, 0.64, -0.95, 0.95, 8), 0.02, '#8f5c3c', M, 0); inlay(b, [[-0.06, -0.15], [0.06, -0.15], [0.14, 0.22], [-0.14, 0.22]], 0.02, '#b27848', M, 0);
   });
 }
 
@@ -40,6 +44,12 @@ export function hall(b: Batch): void {
     // a winged lamp over the door: the only thing that still shines
     b.at([-1.15, 6.2, GATE.v + 0.72], () => { b.add(ball(0.30, 12), 'brass.polished'); b.add(ring(0.44, 0.05, 18, 6).rot(Math.PI / 2, 0, 0), 'brass.polished'); for (const s of [-1, 1]) for (let k = 0; k < 4; k++) b.add(box(1.5 - k * 0.24, 0.13, 0.08, { bevel: 0.02 }), 'brass', { at: [s * (1.22 - k * 0.12), 0.22 - k * 0.15, 0], rot: [0, 0, s * (0.10 - k * 0.05)], color: k % 2 ? GOLD : '#d39a3e' }); });
   });
+  // the harp: two ribs of the wyrm, set up over the gate by people who knew what they were doing. The wind plays it; when it plays by itself, run
+  b.at([RUIN.x, RUIN.y, RUIN.z + 0], RUIN.rot, () => {
+    const rib = (s: number, t: number): V3 => [s * (GATE.half + 0.95) * Math.max(0, Math.cos(t * 1.5708)) ** 0.62 + (s > 0 ? 0.3 * t : -0.2 * t), 5.2 + 6.6 * Math.sin(t * 1.5708) ** 0.9, GATE.v - 0.25]; for (const s of [-1, 1]) b.add(tube(Array.from({ length: 10 }, (_, k) => rib(s, k / 9)), (t) => 0.42 - 0.24 * t, { around: 9, seg: 22 }), 'bone', { color: '#f6e9cc', jitter: 0.03 }); b.add(ball(0.42, 12), 'gold', { at: [0.05, 11.75, GATE.v - 0.25], color: GOLD }); b.add(lathe([[0, 0], [0.16, 0.1], [0, 1.0]], 8), 'gold', { at: [0.05, 12.0, GATE.v - 0.25], color: GOLD });
+    b.node('strings', [0, 0, GATE.v - 0.25], 0, (q) => { for (let k = 0; k < 9; k++) { const x = -2.7 + k * 0.68 + (k === 4 ? 0.02 : 0), u = Math.min(1, Math.abs(x - 0.05) / (GATE.half + 0.95)), t = Math.acos(Math.min(1, u ** (1 / 0.62))) / 1.5708, y1 = 5.2 + 6.6 * Math.sin(t * 1.5708) ** 0.9; q.add(box(0.07, y1 - 6.75, 0.07, { bevel: 0 }), 'glow.always', { at: [x, (y1 + 6.75) / 2, 0], color: k % 2 ? '#8ff4e6' : '#ffe9a8', top: 'none' }); } }, (o, t) => { const k = harp.k; o.position.x = rest(o).x + (0.012 + 0.07 * k) * Math.sin(t * 46) * (0.4 + 0.6 * Math.sin(t * 3.1) ** 2); o.scale.z = 1 + 1.2 * k; });
+    b.light([0, 8.2, GATE.v + 1.6], { color: '#8ff4e6', intensity: 10, radius: 9, night: 1, priority: 1 });
+  });
   // one that has lain down
   const f = fallenAt(0), y = height(f.x, f.z); b.at([f.x, y, f.z], f.rot, () => { for (let k = 0; k < 5; k++) b.add(drum(0.62 - k * 0.012, 1.18, k), 'sandstone', { at: [-2.55 + k * 1.26 + (k > 2 ? 0.16 : 0), 0.42 + 0.02 * k, (k > 2 ? 0.16 : 0) + 0.03 * k], rot: [0.3 * k, 0.05 * (k - 2), -Math.PI / 2], color: k % 2 ? PALE : WARM }); });
   for (let k = 0; k < 16; k++) { const s = k % 4, t = R.range(-1, 1), [x, z] = F(s < 2 ? t * 13.5 : (s === 2 ? -1 : 1) * R.range(13.2, 15), s < 2 ? (s ? -1 : 1) * R.range(9.6, 11) : t * 8), q = R.range(0.4, 0.95); if (Math.hypot(x - 4, z + 30) < 3 || onFloor(x, z).d < 0.6) continue; b.add(stone(q, q * 0.75, q * 0.9, { rng: R, round: 0.12, cuts: 5 }), 'sandstone', { at: [x, height(x, z) + q * 0.18, z], rot: [R.range(-0.4, 0.4), R.next() * 6, R.range(-0.4, 0.4)], color: R.pick([PALE, WARM, DEEP]) }); }
@@ -55,7 +65,7 @@ function column(b: Batch, h: number, r: number, broken: number): void {
   else if (h > 2.6) for (let k = 0; k < 3; k++) { const a = R.next() * T, d = r * R.range(2, 3), q = R.range(0.3, 0.5); b.add(stone(q, q * 0.7, q, { rng: R, round: 0.15, cuts: 5 }), S, { at: [Math.cos(a) * d, q * 0.2, Math.sin(a) * d], rot: R.next() * 6, color: WARM }); }
 }
 
-/** Whoever had it built, up to the chin in sand and not the least put out. */
+/** Whoever had it built, up to the chin in sand and not the least put out. It hums, low, and the notes can be seen. */
 export function face(b: Batch): void {
   const f: Sdf = (x0, y, z) => { const x = Math.abs(x0); let d = egg(x, y, z, [0, 1.35, -0.1], [1.42, 1.95, 1.38]); d = smin(d, egg(x, y, z, [0.0, 0.42, 0.55], [0.78, 0.62, 0.72]), 0.5);                                // skull, chin
     d = smin(d, egg(x, y, z, [0.66, 1.02, 0.78], [0.52, 0.46, 0.42]), 0.35); d = smin(d, cap(x, y, z, [0, 2.12, 1.10], [0, 1.18, 1.52], 0.15, 0.25), 0.16); d = smin(d, egg(x, y, z, [0.17, 1.14, 1.38], [0.17, 0.14, 0.17]), 0.10);       // cheeks, nose
@@ -67,6 +77,7 @@ export function face(b: Batch): void {
     for (let k = 0; k < 9; k++) { const y = 2.42 + (k < 3 ? k * 0.30 : 0), t = k / 8; void y; const a0 = -2.35 + t * 4.7 - 0.27, a1 = a0 + 0.50; b.add(lathe([[1.30, 1.9], [1.52, 2.2], [1.46, 2.75], [1.08, 3.22], [0.5, 3.45], [0, 3.5]], 6, { bevel: 0, shape: () => 1 }).warp((p) => { const q = Math.atan2(p[0], p[2]), r = Math.hypot(p[0], p[2]), n = Math.PI + a0 + ((q + Math.PI) / T) * (a1 - a0); p[0] = Math.sin(n) * r; p[2] = Math.cos(n) * r * 0.98 - 0.12; }), k % 2 ? 'terracotta.glazed' : 'sandstone', { color: k % 2 ? INK : '#efd19a', jitter: 0.03 }); }
     b.add(ring(1.44, 0.13, 26, 7).rot(0.06, 0, 0), 'brass', { at: [0, 2.32, -0.10], color: GOLD }); b.at([0, 2.40, 1.36], () => { b.add(tube([[0, -0.1, 0], [0, 0.25, 0.14], [0, 0.5, 0.05], [0, 0.62, 0.22]], (t) => 0.12 - 0.04 * t, { around: 7 }), 'brass.polished'); b.add(ball(0.13, 9), 'brass.polished', { at: [0, 0.64, 0.24] }); });
   });
+  for (let i = 0; i < 3; i++) b.node('note' + i, [FACE.x + Math.sin(FACE.rot) * 2.2, height(FACE.x, FACE.z) + 0.9, FACE.z + Math.cos(FACE.rot) * 2.2], [-0.35, 0, 0], (q) => rune(q, [3, 1, 8][i], 0.72, { color: '#9ff2ea', w: 0.17, deep: 0.05 }), (o, t) => { const u = (t * 0.13 + i / 3) % 1, k = Math.sin(u * Math.PI); o.position.set(FACE.x + Math.sin(FACE.rot) * 2.2 + 0.5 * Math.sin(t * 0.9 + i * 2) + u * 1.1, height(FACE.x, FACE.z) + 0.8 + u * 3.6, FACE.z + Math.cos(FACE.rot) * 2.2); o.scale.setScalar(Math.max(0.001, k)); o.rotation.z = 0.25 * Math.sin(t * 1.3 + i); });
 }
 
 /** A needle of stone with the road written on it; its tip still catches the light before anything else does. */
@@ -79,7 +90,7 @@ export function waymark(b: Batch): void {
   });
 }
 
-/** Formerly at sea: the anchor, a good deal of its chain, and shells nobody has collected. */
+/** Dropped from a ship that sailed over this place when it was sea, or sky: the anchor, a good deal of its chain, and a shell nobody has collected. */
 export function anchor(b: Batch): void {
   const y = height(ANCHOR.x, ANCHOR.z), S = 'iron.rusty', C = '#b0654a'; b.at([ANCHOR.x, y - 0.35, ANCHOR.z], [-0.42, 0.5, 0.40], () => {
     b.add(tube([[0, 0, 0], [0, 4.6, 0]], (t) => 0.30 - 0.09 * t, { around: 9 }), S, { color: C }); b.add(tube(Array.from({ length: 13 }, (_, k): V3 => { const a = -1.25 + (2.5 * k) / 12; return [Math.sin(a) * 1.95, 1.55 - Math.cos(a) * 1.55, 0]; }), (t) => 0.30 - 0.12 * Math.abs(t * 2 - 1), { around: 9, seg: 20 }), S, { color: C });

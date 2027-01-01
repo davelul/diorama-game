@@ -29,8 +29,10 @@ const colliders: Collider[] = [
   // the stop: rails, railings, cattle grids at both ends, and most of the time a tram
   { c: [STOP_X, RAIL_Z], h: [STOP.hx, STOP.hz], rot: 0 },
   { c: [TOWER.x, TOWER.z], h: [TOWER.w / 2 + 0.1, TOWER.w / 2 + 0.1], rot: 0 },
-  // piers of the two tram portals; the arch itself stays shut to people
+  // pillars of the two gates; between them it stays shut to people, nobody walks on a cloud
   { c: [GATE_E.x, GATE_E.z], h: [GATE_E.hx, GATE_E.hz], rot: 0 }, { c: [GATE_W.x, GATE_W.z], h: [GATE_W.hx, GATE_W.hz], rot: 0 },
+  // the rain dragon, the stair of clouds, the moon well, the tree of lanterns, two herons, noodles, the splinter of a storm (marvels.ts)
+  { c: [-2.3, -16.3], r: 1.6 }, { c: [22.5, -14], r: 2.2 }, { c: [7.5, -9.5], r: 1.0 }, { c: [-22, -17.6], r: 0.9 }, { c: [-13.6, 22.6], r: 0.6 }, { c: [-3, 23.6], r: 0.6 }, { c: [20.5, 21.8], r: 1.6 }, { c: [26.5, 22.8], r: 0.8 },
 ];
 
 export const def: LevelDef = {

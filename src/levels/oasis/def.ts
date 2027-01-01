@@ -10,16 +10,17 @@ const colliders: Collider[] = [
   ...CAMELS.map((c): Collider => ({ c: [c.x, c.z], r: c.pose === 'calf' ? 0.55 : 0.85 })),
   { c: [FIRE.x, FIRE.z], r: 0.5 }, { c: [COIN.x, COIN.z], r: 1.1 }, { c: [ISLET.x, ISLET.z], r: ISLET.r + 0.9 },
   { c: [-20.7, -10.9], r: 1.0 }, { c: [-12.7, -12.7], r: 0.6 }, { c: [2.5, -6.25], h: [2.2, 0.14], rot: -0.12 }, { c: [13.6, 1.3], r: 0.3 }, { c: [3.7, 6.9], r: 0.3 },   // sledge, dove-to-be, carpets out to air, braziers
+  { c: [-6.3, -21.2], r: 3.6 }, { c: [-26, -8.3], r: 0.9 }, { c: [-19.4, -8], r: 0.8 }, { c: [11, -22.8], r: 1.6 }, { c: [8.5, -9.5], r: 0.8 }, { c: [27, 12.3], r: 1.1 },   // bones of the wyrm, two obelisks, rose quartz, carpet post, the cat (wonders.ts, isle.ts)
   ...PALMS.slice(2).map(([x, z]): Collider => ({ c: [x, z], r: 0.32 })),
 ];
 
 export const def: LevelDef = {
   id: 'oasis', index: 7,
   name: { en: 'The Oasis', no: 'Oasen' },
-  place: { en: 'Fig. 7 — One day’s ride from the nearest shade, 1:87', no: 'Fig. 7 — En dagsmarsj fra nærmeste skygge, 1:87' },
+  place: { en: 'Where the desert keeps its stars', no: 'Der ørkenen gjemmer stjernene sine' },
   blurb: {
-    en: 'Three caravan roads meet here because of the water. The market came for the roads, the doves came for the market. The coin in the dune has not been claimed.',
-    no: 'Tre karavaneveier møtes her på grunn av vannet. Basaren kom for veienes skyld, duene for basarens. Mynten i sanddynen er ennå ikke avhentet.',
+    en: 'At noon you can see stars at the bottom of the well. Three caravans came to find out why, and opened a market instead.',
+    no: 'Midt på dagen kan du se stjerner nede i brønnen. Tre karavaner kom for å finne ut hvorfor, og så åpnet de et marked.',
   },
   bounds: BOUNDS, height, waterY: WATER_Y, blocked, colliders, paths,
   airPaths: [
@@ -28,8 +29,8 @@ export const def: LevelDef = {
   ],
   plots, lamp: LAMP, spawn: { x: 0.9, z: 4.7 },
   mechs: [{
-    id: 'sandstorm', name: { en: 'Sandstorm', no: 'Sandstorm' },
-    desc: { en: 'Comes in over the dunes when it feels like it. Everyone gets sand in the joints. Pests have more joints.', no: 'Kommer inn over sanddynene når den selv vil. Alle får sand i leddene. Skadedyr har flere ledd.' },
+    id: 'sandstorm', name: { en: 'The Sand Spirit', no: 'Sandånden' },
+    desc: { en: 'It sweeps in over the dunes when it pleases. Nobody gets through it quickly, and monsters least of all.', no: 'Den feier inn over sanddynene når den selv vil. Ingen kommer fort gjennom, og aller minst monstrene.' },
     kind: 'periodic', x: 21, z: -21, cd: 31, warn: 4, dur: 9,
     shapes: ['all'], effect: { slow: 0.55, dps: 4 },
   }],

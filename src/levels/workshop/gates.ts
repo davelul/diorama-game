@@ -1,106 +1,63 @@
-/** Where they come from: a row of books with a door (kit), a matchbox, a paper theatre that folds out of the atlas; a jar of cobalt, one mitten and the case with the empty pin. Positions are in land.ts. */
-import * as THREE from 'three';
-import { Batch, ball, box, cyl, extrude, lathe, tube, type V2, type V3 } from '@/kit';
+/** Where they break in: a broken gate of white stone with its seal hanging by one chain, the mine where star ore was dug, a rift in the air over the sunken hall; a chimney that fell, the helmet of a giant, and one hole in the rookery (its wall is in props.ts). The kit makes only the dark, the eyes and the sign. */
 import { placeGates, type GateSet } from '@/kit/gates';
-import { loft, outline } from '@/kit/gates/shapes';
+import { loft, solid } from '@/kit/gates/shapes';
+import { Geo, chain, hexa, type Batch, type V2, type V3 } from '@/kit';
 import type { Engine } from '@/render/engine';
+import { Rng } from '@/core/rng';
+import { GLYPHS } from '@/view/hearth';
 import type { LevelDef } from '../types';
-import { label, type Sheet } from './labels';
-import { ATLAS, JAR, MATCHBOX, MITTEN, THEATRE, height, world } from './land';
-import { SANS, SERIF, put, type Ctx } from './print';
+import { JAR, MATCHBOX, MITTEN } from './land';
 import { cap, clay, ell, smin } from './sculpt';
+import type { Shine } from './shine';
+import { C, M, TAU, beamed, box, emblem, extrude, facet, frame, gem, gothic, grow, hoop, plates, ring, sign, spire, tube } from './stuff';
 
-const PI = Math.PI;
-/** local frame of a gate → world */
-const frame = (x: number, y: number, z: number, rot: number): THREE.Matrix4 => new THREE.Matrix4().makeRotationY(rot).setPosition(x, y, z);
+/** stones of an arch: wedges between two outlines, each a little forward or back */
+function wedges(b: Batch, out: V2[], inn: V2[], z: number, d: number, color: string, R: Rng, skip: (i: number) => boolean = () => false): void { for (let i = 0; i + 1 < out.length; i++) { if (skip(i)) continue; const A = inn[i], B = inn[i + 1], D = out[i + 1], E = out[i], k = 0.985, c: V2 = [(A[0] + B[0] + D[0] + E[0]) / 4, (A[1] + B[1] + D[1] + E[1]) / 4], q = [A, B, D, E].map(([x, y]): V2 => [c[0] + (x - c[0]) * k, c[1] + (y - c[1]) * k]); if (Math.hypot(A[0] - B[0], A[1] - B[1]) < 0.01) continue; b.add(extrude(q[0][0] * q[1][1] - q[1][0] * q[0][1] > 0 ? q : q.reverse(), d * R.range(0.92, 1.1), { bevel: 0.035 }), M.stone, { at: [0, 0, z], color: i % 2 ? color : C.pale, jitter: 0.02 }); } }
 
-// ------------------------------------------------------------------ the matchbox: only the sleeve, somebody moved out with the drawer
-function matchbox(b: Batch, s: Sheet): void {
-  const { w, h } = MATCHBOX, T = 0.13, W = w / 2 + T, H = h + T, D = 3.35, m = frame(MATCHBOX.x, height(MATCHBOX.x, MATCHBOX.z), MATCHBOX.z, MATCHBOX.rot), blue = '#2f62c8';
-  b.within(m, () => {
-    for (const e of [-1, 1]) { b.add(box(T, H, D), 'cardboard', { at: [e * (W - T / 2), H / 2, -D / 2], color: blue }); b.add(box(0.03, H * 0.62, D - 0.35), 'matte', { at: [e * (W + 0.012), H * 0.5, -D / 2], color: '#7a3a30' }); }
-    b.add(box(W * 2, T, D), 'cardboard', { at: [0, H, -D / 2], color: blue }); b.add(box(W * 2, 0.04, D), 'cardboard', { at: [0, 0.0, -D / 2], color: '#d9b98a' });
-    // the cut edge of the card, light as a biscuit
-    b.add(extrude([[-W, 0], [-W, H + T / 2], [W, H + T / 2], [W, 0], [W - T, 0], [W - T, H - T / 2], [-W + T, H - T / 2], [-W + T, 0]], 0.05, { bevel: 0 }), 'paper', { at: [0, 0, 0.01], color: '#f2dcb0' });
-  });
-  const flame = (c: Ctx, x: number, y: number, k: number): void => { c.save(); c.translate(x, y); c.scale(k, k); for (const [r, col] of [[1, '#e8462c'], [0.68, '#ffb733'], [0.36, '#fff1c4']] as const) { c.fillStyle = col; c.save(); c.translate(0, (1 - r) * 34); c.scale(r, r); c.beginPath(); c.moveTo(0, -78); c.bezierCurveTo(14, -40, 46, -22, 42, 14); c.bezierCurveTo(40, 44, 18, 54, 0, 54); c.bezierCurveTo(-24, 54, -44, 40, -40, 8); c.bezierCurveTo(-38, -14, -20, -18, -16, -38); c.bezierCurveTo(-8, -30, -6, -52, 0, -78); c.fill(); c.restore(); } c.restore(); };
-  const top = s.area(620, 640, (c, w0, h0) => { c.fillStyle = '#f7ecd0'; c.fillRect(0, 0, w0, h0); c.fillStyle = '#d8402c'; c.fillRect(22, 22, w0 - 44, h0 - 44); c.fillStyle = '#f7ecd0'; c.fillRect(34, 34, w0 - 68, h0 - 68); c.fillStyle = '#ffd65a'; c.save(); c.translate(w0 / 2, 262); for (let i = 0; i < 16; i++) { c.rotate(PI / 8); c.beginPath(); c.moveTo(-16, -96); c.lineTo(16, -96); c.lineTo(34, -212); c.lineTo(-34, -212); c.fill(); } c.restore(); flame(c, w0 / 2, 276, 2.05); put(c, 'FLINT', w0 / 2, 528, { size: 176, weight: 800, align: 'center', color: '#1f3f9c', track: 10, fit: w0 - 100 }); put(c, 'sikkerhetsfyrstikker · ca. 40', w0 / 2, 584, { size: 34, weight: 700, font: SANS, align: 'center', color: '#1f3f9c' }); });
-  s.patch(top, 1, 1, (u, v) => [(u - 0.5) * (w * 0.98), H + T / 2 + 0.012, -0.14 - v * (D - 0.35)], m);
-  // what was in it
-  const match = (x: number, z: number, yaw: number, y = 0.13): void => { b.at([x, height(x, z) + y, z], yaw, () => { b.add(box(4.6, 0.24, 0.24), 'wood.light', { color: '#f3d9a4' }); b.add(ball(0.24, 12), 'matte', { at: [2.35, 0, 0], scale: [1.5, 1, 1], color: '#d8402c' }); }); };
-  match(26.6, 13.6, 0.9); match(27.6, 13.2, 1.35); match(26.9, 13.4, 1.08, 0.37);
+function broken(b: Batch, s: Shine, R: Rng): void { // the west gate
+  const hole = gothic(2.9, 2.75, 6), D = 2.9; b.add(extrude([[-2.35, 0], [-2.35, 3.0], [0, 4.15], [2.35, 3.0], [2.35, 0], ...[...hole].reverse()], 0.5, { bevel: 0.03, smooth: 32 }), M.stone, { at: [0, 0, -0.35], color: C.white, jitter: 0 });
+  for (const e of [-1, 1]) b.add(box(0.5, 2.9, D - 0.4, { bevel: 0.03 }), M.stone, { at: [e * 2.05, 1.42, -D / 2 - 0.35], color: C.pale, jitter: 0 }); b.add(extrude([[-2.3, 0], [2.3, 0], [2.3, 2.9], [0, 4.0], [-2.3, 2.9]], 0.3, { bevel: 0.02 }), M.stone, { at: [0, 0, -D - 0.3], color: C.pale, jitter: 0 });
+  const H = 1.28, e0 = 2.5, zf = -0.2, zb = -D - 0.5; plates(b, [e0, 2.86, zf], [e0, 2.86, zb], [0, 2.86 + H, zb], [0, 2.86 + H, zf], 4, 3, 3); plates(b, [-e0, 2.86, zb], [-e0, 2.86, zf], [0, 2.86 + H, zf], [0, 2.86 + H, zb], 4, 3, 4); for (let i = 0; i < 5; i++) { const z = zf - 0.05 - i * 0.76; for (const e of [-1, 1]) b.add(tube([[e * e0, 2.9, z], [0, 2.9 + H, z]], 0.05, { around: 4, smooth: false }), M.copper, { color: C.copper_l }); } b.add(box(0.22, 0.13, D + 0.5, { bevel: 0.03 }), M.gold, { at: [0, 2.9 + H, -D / 2 - 0.35], color: C.gold });
+  wedges(b, grow(hole, 0.5, 0.52), hole, 0.06, 0.52, C.white, R); b.add(hoop(grow(hole, 0.06), hole, 0.1, 0.01), M.gold, { at: [0, 0, 0.32], color: C.gold });
+  // two towers; the right one broke off and lies beside it
+  for (const e of [-1, 1]) b.at([e * 2.75, 0, 0.0], () => { const h = e < 0 ? 4.5 : 2.5; b.add(facet([[0.98, -0.05], [0.98, 0.3], [0.8, 0.5], [0.72, h - 0.5], [0.92, h - 0.2], [0.92, h]], 8), M.stone, { color: C.white, jitter: 0 }); b.add(facet([[0.77, 1.2], [0.82, 1.24], [0.77, 1.32]], 8, { cap: false }), M.gold, { color: C.gold }); if (e < 0) { spire(b, [0, h, 0], 0.84, 1.7, { star: 0.28 }); s.add(extrude(gothic(0.34, 0.9), 0.05, { bevel: 0 }), b.matrix.multiply(frame(0, 2.5, 0.72)), '#b8a2ff', 'pane'); } else for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU, q = 0.2 + 0.5 * Math.abs(Math.sin(k * 2.3)); b.add(box(0.5, q, 0.42, { bevel: 0.06 }), M.stone, { at: [Math.sin(a) * 0.62, h + q / 2 - 0.05, Math.cos(a) * 0.62], rot: a, color: C.pale }); } });
+  b.at([4.5, 0.45, 0.6], [0, 0.5, 1.45], () => { b.add(facet([[0.7, 0], [0.7, 1.2], [0.86, 1.4], [0.86, 1.6]], 8, { base: true }), M.stone, { color: C.white }); }); for (const [x, z, k] of [[3.9, 1.6, 0.5], [-3.9, 1.2, 0.36]] as const) b.add(box(k * 1.5, k, k * 1.2, { bevel: 0.07, wobble: 0.05 }), M.stone, { at: [x, k * 0.4, z], rot: [0.2, x, 0.1], color: C.pale });
+  // the seal that held it shut
+  b.add(chain([-0.95, 2.62, 0.42], [-1.02, 1.9, 0.55], { link: 0.3, r: 0.05 }), M.gold, { color: C.gold }); b.at([-1.22, 1.18, 0.62], [0.1, 0.25, 0.5], () => { b.add(ring(0.66, 0.085, 24, 6).rot(Math.PI / 2, 0, 0), M.gold, { color: C.gold }); b.add(extrude(sign(0.58), 0.1, { bevel: 0.02 }), M.gold, { color: C.pale_gold }); });
+  for (let k = 0; k < 7; k++) { const t = (k + 0.5) / 7, i = Math.min(hole.length - 2, Math.floor(t * (hole.length - 1))), o = grow(hole, 0.27, 0.28), [x, y] = [(o[i][0] + o[i + 1][0]) / 2, (o[i][1] + o[i + 1][1]) / 2], m = b.matrix, n: V3 = [m.elements[8], m.elements[9], m.elements[10]]; s.stroke(GLYPHS[(k * 3) % GLYPHS.length], 0.34, 0.055, (a, c) => b.point([x + a, y + c, 0.38]), n, '#b79cff', 'rune', { k: -1, ph: k / 7 }); }
 }
-
-// ------------------------------------------------------------------ the paper theatre: five sheets on accordion folds, every one a diorama one has been through
-const mixed = (p: V2[], q: V2[]): V2[] => [...p, ...q];
-function theatre(b: Batch, s: Sheet): void {
-  const [x, z] = world(ATLAS, THEATRE.u, THEATRE.v), y = height(x, z) - 0.03, m = frame(x, y, z, ATLAS.rot), hole = outline('arch', 2.9, 2.4, { n: 22 });
-  /** a card with the arch cut out: `sky` runs over the top from the left foot to the right foot */
-  const card = (sky: V2[], at: number, color: string, grow = 0): void => { const inner = [...hole].reverse().map(([a, c]): V2 => [a * (1 + grow), c * (1 + grow * 0.6)]); b.within(m, () => b.add(extrude([...sky, ...inner], 0.07, { bevel: 0, smooth: 30 }), 'paper', { at: [0, 0, at], color, jitter: 0 })); };
-  const arcTo = (x0: number, x1: number, y0: number, h: number, n = 8): V2[] => Array.from({ length: n + 1 }, (_, i): V2 => { const t = i / n; return [x0 + (x1 - x0) * t, y0 + Math.sin(t * PI) * h]; });
-  // the proscenium, scalloped
-  const scallop: V2[] = [[-3.1, 0], [-3.1, 2.5]]; for (let i = 0; i < 5; i++) scallop.push(...arcTo(-3.1 + i * 1.24, -3.1 + (i + 1) * 1.24, 2.5 + 0.75 * Math.sin(((i + 0.5) / 5) * PI), 0.42, 6)); scallop.push([3.1, 2.5], [3.1, 0]); card(scallop, -0.05, '#e2543c');
-  { const rim = outline('arch', 3.3, 2.62, { n: 22 }); b.within(m, () => b.add(extrude([...rim, ...[...hole].reverse()], 0.05, { bevel: 0, smooth: 30 }), 'paper', { at: [0, 0, 0.02], color: '#ffe2a0' })); }
-  // green country: a lighthouse on the left, a windmill on the right
-  card(mixed(mixed([[-3.8, 0], [-3.8, 1.9], [-3.3, 2.2], [-2.75, 2.35], [-2.62, 4.15], [-2.85, 4.15], [-2.85, 4.35], [-2.55, 4.35], [-2.55, 4.85], [-2.3, 5.2], [-2.05, 4.85], [-2.05, 4.35], [-1.75, 4.35], [-1.75, 4.15], [-1.98, 4.15], [-1.85, 2.5]], arcTo(-1.4, 1.2, 2.65, 0.35, 6)), [[1.95, 2.5], [2.15, 3.75], [2.5, 4.25], [2.85, 3.75], [3.05, 2.4], [3.5, 2.2], [3.9, 1.8], [3.9, 0]]), -0.85, '#4f9a62');
-  // woods, and a stave church standing in them
-  const fir = (cx: number, y0: number, h: number, w: number): V2[] => [[cx - w, y0], [cx - w * 0.45, y0 + h * 0.4], [cx - w * 0.7, y0 + h * 0.4], [cx, y0 + h], [cx + w * 0.7, y0 + h * 0.4], [cx + w * 0.45, y0 + h * 0.4], [cx + w, y0]];
-  card([[-4.2, 0], [-4.2, 2.3], ...fir(-3.65, 2.5, 1.5, 0.45), ...fir(-0.95, 3.1, 1.3, 0.4), [-0.3, 3.2], [-0.1, 3.9], [0.05, 3.9], [0.25, 4.7], [0.38, 4.7], [0.6, 5.9], [0.82, 4.7], [0.95, 4.7], [1.15, 3.9], [1.3, 3.9], [1.5, 3.2], ...fir(3.65, 2.6, 1.7, 0.5), [4.3, 2.3], [4.3, 0]], -1.7, '#2f7f8c', 0.02);
-  // blue mountains, and a pagoda that had room
-  card([[-4.7, 0], [-4.7, 2.7], [-4.0, 3.5], [-3.55, 3.1], [-1.55, 3.6], [-1.75, 4.0], [-1.2, 4.05], [-1.35, 4.6], [-0.9, 4.65], [-1.0, 5.2], [-0.6, 5.3], [-0.45, 6.1], [-0.3, 5.3], [0.1, 5.2], [0, 4.65], [0.45, 4.6], [0.3, 4.05], [0.85, 4.0], [0.65, 3.6], [1.7, 4.1], [2.7, 5.3], [3.2, 4.7], [3.6, 5.0], [4.8, 3.2], [4.8, 0]], -2.55, '#5a7fc4', 0.04);
-  { const sun: V2[] = [[-3.9, 0]]; for (let i = 0; i <= 28; i++) { const a = PI - (PI * i) / 28; sun.push([Math.cos(a) * 3.9, 2.6 + Math.sin(a) * 3.9]); } sun.push([3.9, 0]); card(sun, -3.35, '#ffd873', 0.06); }
-  // accordion folds hold the sheets apart
-  b.within(m, () => {
-    for (const e of [-1, 1]) for (let k = 0; k < 4; k++) { const z0 = -0.1 - k * 0.83, x0 = e * (2.6 + 0.2 * k), out = x0 + e * 0.42; for (const [p, q] of [[[x0, z0], [out, z0 - 0.4]], [[out, z0 - 0.4], [x0 + e * 0.2, z0 - 0.8]]] as [V2, V2][]) { const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz); b.add(box(l, 1.7, 0.05), 'paper', { at: [(p[0] + q[0]) / 2, 0.85, (p[1] + q[1]) / 2], rot: Math.atan2(-dz, dx), color: k % 2 ? '#fff3d6' : '#f6dcae' }); } }
-  // lamp glass of the lighthouse, door of the mill, eye of the storm
-    b.add(box(0.5, 0.42, 0.03), 'glow.paper', { at: [-2.3, 4.6, -0.8], color: '#ffd970' }); b.add(box(0.26, 0.5, 0.03), 'paper', { at: [2.5, 2.95, -0.8], color: '#1f5a48' }); for (const yy of [2.9, 3.5]) b.add(box(0.72, 0.24, 0.03), 'paper', { at: [-2.3, yy, -0.8], rot: [0, 0, 0.06], color: '#f7f0da' });
-  });
-  // an arrow for those who cannot read, a line for those who can
-  const ban = s.area(860, 190, (c, w, h) => { c.fillStyle = '#fff3d6'; c.beginPath(); c.moveTo(0, 30); c.lineTo(110, 30); c.lineTo(110, 6); c.lineTo(w - 110, 6); c.lineTo(w - 110, 30); c.lineTo(w, 30); c.lineTo(w - 46, 104); c.lineTo(w, 180); c.lineTo(w - 130, 180); c.lineTo(w - 130, 156); c.lineTo(130, 156); c.lineTo(130, 180); c.lineTo(0, 180); c.lineTo(46, 104); c.closePath(); c.fill(); put(c, 'HIC SVNT MVRES', w / 2, 116, { size: 96, weight: 800, font: SERIF, align: 'center', color: '#b8321f', track: 4, fit: w - 260 }); void h; });
-  s.patch(ban, 10, 1, (u, v) => { const t = (u - 0.5) * 2; return [t * 2.25, 2.62 + v * 0.98 + 0.34 * (1 - t * t), 0.1 + 0.06 * (1 - t * t)]; }, m);
+function mine(b: Batch, s: Shine, R: Rng): void { // ore that still glows
+  const { w, h } = MATCHBOX, W = w / 2, D = 3.1; const rock = (x: number, y: number, z: number, a: number, bb: number, c: number, yaw: number, col: string): void => { const j = (): number => R.range(0.72, 1.05); b.at([x, y, z], [R.range(-0.1, 0.1), yaw, R.range(-0.1, 0.1)], () => b.add(hexa([[-a * j(), 0, -c * j()], [a * j(), 0, -c * j()], [a * j(), 0, c * j()], [-a * j(), 0, c * j()], [-a * 0.7 * j(), bb * j(), -c * 0.7 * j()], [a * 0.7 * j(), bb * j(), -c * 0.7 * j()], [a * 0.7 * j(), bb * j(), c * 0.7 * j()], [-a * 0.7 * j(), bb * j(), c * 0.7 * j()]] as never, { bevel: 0.08 }), M.stone, { color: col, jitter: 0.03 })); };
+  for (const e of [-1, 1]) { rock(e * (W + 0.95), -0.1, -0.9, 0.95, 2.1, 1.0, 0.2 * e, '#7780bb'); rock(e * (W + 0.85), -0.1, -2.4, 1.0, 2.5, 1.0, -0.3 * e, '#6a73b0'); rock(e * (W + 1.5), -0.1, 0.05, 0.6, 0.9, 0.6, 0.6 * e, '#8a92c8'); } rock(0, h - 0.02, -1.3, 2.0, 0.85, 0.95, 0.05, '#7f88c2'); rock(0.2, h - 0.02, -2.6, 2.0, 1.0, 1.0, -0.1, '#6a73b0'); rock(0, -0.1, -D - 0.4, 2.1, 2.5, 0.7, 0, '#5f68a6');
+  for (const z of [0.05, -1.2]) { for (const e of [-1, 1]) b.add(box(0.34, h + 0.1, 0.36, { bevel: 0.05 }), M.bronze, { at: [e * (W + 0.06), h / 2, z], color: C.bronze }); b.add(box(w + 1.0, 0.38, 0.42, { bevel: 0.05 }), M.bronze, { at: [0, h + 0.16, z], color: C.bronze }); } for (const e of [-1, 1]) { b.add(beamed([e * (W + 0.02), h - 0.75, 0.06], [e * (W - 0.7), h + 0.02, 0.06], 0.2, 0.2), M.bronze, { color: C.bronze_d }); b.add(box(0.46, 0.2, 0.46, { bevel: 0.03 }), M.gold, { at: [e * (W + 0.06), h - 0.1, 0.05], color: C.gold }); b.add(box(0.5, 0.3, 0.5, { bevel: 0.04 }), M.stone, { at: [e * (W + 0.06), 0.1, 0.05], color: C.white }); } emblem(b, [0, h + 0.18, 0.28], 0, 0.42);
+  for (const e of [-1, 1]) b.add(box(0.09, 0.07, 3.6, { bevel: 0 }), M.gold, { at: [e * 0.55, 0.08, -0.4], color: '#8f95c8' }); for (let k = 0; k < 6; k++) b.add(box(1.5, 0.05, 0.2, { bevel: 0 }), M.bronze, { at: [0, 0.045, 1.2 - k * 0.6], color: C.bronze_d });
+  for (const [x, y, z, l, ax, az] of [[-2.4, 1.3, 0.1, 1.0, 0.5, 0.5], [-2.15, 1.5, -0.1, 0.7, 0.2, 0.2], [2.3, 1.7, -0.5, 0.95, 0.5, -0.5], [1.2, h + 0.7, -0.8, 0.9, 0.3, -0.3], [-0.6, h + 0.75, -1.5, 0.7, -0.2, 0.3], [2.5, 0.2, 0.9, 0.55, 0.3, -0.5]] as const) b.at([x, y, z], [ax, 0, az], () => s.add(gem(l * 0.2, l, 6, { foot: 0.8 }), b.matrix, '#ffc24e', 'glass', { ph: x }));
 }
-/** sails of the paper windmill, on a pin, turning in the draught from the window */
-function sails(b: Batch): void {
-  const [x, z] = world(ATLAS, THEATRE.u, THEATRE.v), y = height(x, z), c = Math.cos(ATLAS.rot), n = Math.sin(ATLAS.rot), lx = 2.5, lz = -0.74; let a = 0.4;
-  b.node('sails', [x + lx * c + lz * n, y + 3.95, z - lx * n + lz * c], ATLAS.rot, (q) => { for (let k = 0; k < 4; k++) q.at([0, 0, 0], [0, 0, (k * PI) / 2], () => { q.add(box(0.09, 1.25, 0.04), 'paper', { at: [0, 0.62, 0], color: '#fff3d6' }); q.add(box(0.3, 0.86, 0.03), 'paper', { at: [0.17, 0.8, 0], color: '#fff3d6' }); }); q.add(cyl(0.1, 0.1, 0.08, 12), 'brass', { rot: [PI / 2, 0, 0] }); }, (o, _t, dt) => { a += dt * 0.55; o.rotation.set(0, ATLAS.rot, a); });
+function rift(b: Batch, s: Shine, R: Rng): void { // the sky has a crack in it
+  const P: V2[] = [[-0.5, 0], [-1.15, 0.5], [-0.95, 0.95], [-1.45, 1.5], [-1.05, 2.05], [-0.95, 2.7], [-0.35, 3.1], [-0.1, 4.1], [0.15, 3.3], [0.75, 2.85], [0.85, 2.2], [1.4, 1.75], [1.1, 1.15], [1.3, 0.6], [0.5, 0]], back = (k: number, z: number): V3[] => P.map(([x, y]) => [x * k, 1.6 + (y - 1.6) * k, z]); const g = solid(loft([back(1.10, 0.02), back(1.16, -0.35), back(0.72, -1.0), back(0.16, -1.5)], { crease: 20 })); s.add(g, b.matrix, '#5b3fd6', 'glass', { k: 0.72, ph: 0.4 });
+  const edge = new Geo(), n = P.length; for (let i = 0; i < n - 1; i++) { const a = P[i], c = P[i + 1], k = edge.verts, o = (q: V2, r: number): V3 => [q[0] * r, 1.6 + (q[1] - 1.6) * r, 0.05]; for (const v of [o(a, 0.97), o(c, 0.97), o(c, 1.13), o(a, 1.13)]) edge.v(...v, 0, 0, 1, v[0], v[1], 0); edge.quad(k, k + 1, k + 2, k + 3); } s.add(edge, b.matrix, '#b07cff', 'molten', { k: 1.0, at: (x, y) => [x * 3 + y * 2, 0.5] });
+  for (const [x, y, k, z] of [[-2.2, 0.8, 0.42, 0.3], [-1.9, 2.3, 0.3, -0.2], [2.1, 1.5, 0.46, 0.1], [1.7, 3.1, 0.34, -0.1], [2.5, 0.5, 0.3, 0.5], [-1.3, 3.7, 0.26, 0.1], [0.9, 4.2, 0.22, -0.2]] as const) { b.add(box(k * 1.5, k, k * 1.1, { bevel: 0.05, wobble: 0.06 }), M.stone, { at: [x, y, z], rot: [R.range(-0.6, 0.6), R.range(0, 3), R.range(-0.6, 0.6)], color: R.next() < 0.5 ? C.white : C.pale }); }
+  for (const [x, l, a] of [[-1.5, 1.0, 0.5], [-1.15, 0.6, 0.2], [1.5, 0.9, -0.45], [1.1, 0.55, -0.15]] as const) b.at([x, -0.05, -0.25], [0.1, 0, a], () => s.add(gem(l * 0.19, l, 6, { foot: 0.8 }), b.matrix, '#8f74ea', 'glass', { ph: x }));
 }
-
-// ------------------------------------------------------------------ cobalt: the jar lies on its side, mouth toward the room
-function jar(b: Batch, s: Sheet): void {
-  const r = JAR.w / 2, m = frame(JAR.x, JAR.y, JAR.z, JAR.rot), P: V2[] = [[r - 0.06, -1.5], [r - 0.02, -0.16], [r + 0.02, 0.05], [r + 0.13, 0.1], [r + 0.2, 0.0], [r + 0.18, -0.24], [r + 0.02, -0.38], [r + 0.05, -0.55], [1.1, -0.78], [1.12, -1.4], [1.12, -2.5], [0.98, -2.72], [0, -2.74]];
-  b.within(m, () => { b.add(lathe(P, 44, { bevel: 0, crease: 50 }).rot(PI / 2, 0, 0), 'ceramic', { color: '#f1ead8' }); b.add(lathe([[1.13, -0.98], [1.15, -0.96], [1.15, -0.84], [1.12, -0.8]], 44, { bevel: 0 }).rot(PI / 2, 0, 0), 'ceramic', { color: '#2450c8' }); b.add(lathe([[1.13, -2.42], [1.15, -2.4], [1.15, -2.28], [1.13, -2.26]], 44, { bevel: 0 }).rot(PI / 2, 0, 0), 'ceramic', { color: '#2450c8' }); });
-  const a = s.area(560, 330, (c, W, H) => { label(c, W, H, { cut: true, border: '#2450c8', paper: '#fbf2da' }); put(c, 'KOBOLT', W / 2, H * 0.56, { size: H * 0.36, align: 'center', weight: 800, color: '#2450c8', fit: W * 0.82 }); put(c, 'smitter', W / 2, H * 0.8, { size: H * 0.18, align: 'center', italic: true, weight: 600 }); });
-  s.patch(a, 4, 12, (u, v) => { const l = -2.2 + u * 1.16, t = 0.95 - v * 1.25; void l; const R = 1.135; return [Math.sin(-t + 0.35) * R, Math.cos(-t + 0.35) * R, -1.02 - (1 - u) * 1.2]; }, m);
-  b.at([-25.7, 0, -20.9], 0.5, () => { b.add(cyl(1.02, 0.9, 0.55, 30, { bevel: 0.05 }), 'cork', { color: '#d9a566' }); });
+function chimney(b: Batch, s: Shine): void { // lies where it fell
+  const r = JAR.w / 2, out = r + 0.34, L = 3.6, n = 10; b.at([0, 0, 0], [0, 0, 0], () => { const shell = (r0: number, r1: number, z0: number, z1: number, mat: string, col: string): void => { b.add(facet([[r1, 0], [r1, z1 - z0], [r0, z1 - z0]], n, { cap: false }).rot(Math.PI / 2, 0, 0), mat, { at: [0, 0, z0], color: col, jitter: 0 }); }; shell(r, out, -L, -0.25, M.wall, C.white); shell(r, out + 0.2, -0.3, 0.1, M.stone, C.pale); shell(r + 0.02, out + 0.24, -0.12, -0.02, M.gold, C.gold); shell(r, out + 0.12, -2.1, -1.8, M.stone, C.pale); shell(0, out - 0.05, -L - 0.05, -L + 0.1, M.stone, C.lilac);
+    for (let k = 0; k < n; k++) { if (k % 3 === 1) continue; const a = (k / n) * TAU, m = (r + out) / 2 + 0.05; b.add(box(0.5, 0.36, 0.3 + 0.2 * (k % 2), { bevel: 0.05 }), M.stone, { at: [Math.sin(a) * m, Math.cos(a) * m, 0.2], rot: [0, 0, -a], color: C.white }); } });
+  for (const [x, z, k] of [[-1.6, 0.5, 0.5], [1.7, 0.2, 0.42], [1.5, -1.5, 0.55], [-1.5, -2.0, 0.5]] as const) b.add(box(k * 1.3, k, k, { bevel: 0.06, wobble: 0.05 }), M.stone, { at: [x, k * 0.4 - JAR.y, z], rot: [0.2, x * 2, 0.15], color: C.pale }); s.add(ring(r - 0.01, 0.045, 20, 5).rot(Math.PI / 2, 0, 0), b.matrix.multiply(frame(0, 0, 0.1)), '#b79cff', 'spark');
 }
-
-// ------------------------------------------------------------------ the mitten (left)
-function mitten(b: Batch, s: Sheet): void {
-  const w = MITTEN.w / 2, h = MITTEN.h / 2, m = frame(MITTEN.x, MITTEN.y, MITTEN.z, MITTEN.rot), red = '#d83a2e', cream = '#fff0d4';
-  b.within(m, () => {
-    // cuff: turned over, ribbed, white with two red stripes
-    const n = 60, ov = (rx: number, ry: number, z: number, rib = 0): V3[] => Array.from({ length: n + 1 }, (_, i): V3 => { const a = PI * 1.5 - ((i % n) / n) * PI * 2, k = 1 + rib * (Math.cos(a * 15) > 0 ? 1 : -0.4); return [Math.cos(a) * rx * k, Math.max(-MITTEN.y + 0.02, Math.sin(a) * ry * k), z]; });
-    const band = (z0: number, z1: number, g0: number, g1: number, col: string): void => { b.add(loft([ov(w + g0, h + g0, z0, 0.05), ov(w + g1, h + g1, z1, 0.05)], { crease: 32 }), 'knit', { color: col }); };
-    b.add(loft([ov(w - 0.02, h - 0.02, -0.7), ov(w, h, -0.02), ov(w + 0.1, h + 0.1, 0.1, 0.02), ov(w + 0.24, h + 0.24, 0.02, 0.05), ov(w + 0.27, h + 0.27, -0.12, 0.05)], { crease: 60 }), 'knit', { color: cream });
-    band(-0.12, -0.4, 0.27, 0.27, cream); band(-0.4, -0.62, 0.27, 0.26, red); band(-0.62, -0.8, 0.26, 0.25, cream); band(-0.8, -1.02, 0.25, 0.22, red); band(-1.02, -1.4, 0.22, 0.05, cream);
-    // the hand, asleep on its side, thumb out
-    const y0 = -MITTEN.y; const f = (x: number, y: number, z: number): number => { let d = cap(x * 0.62, y * 1.0, z, [0, -0.12, -1.6], [0.05, -0.16, -3.5], 0.66, 0.7); d = smin(d, cap(x, y, z, [0.75, -0.25, -2.0], [1.75, -0.38, -2.75], 0.42, 0.44), 0.35); d = smin(d, ell(x, y, z, [0, -0.1, -1.5], [w + 0.06, h + 0.05, 0.6]), 0.3); return Math.max(d, y0 - y); };
-    b.add(clay(f, [-1.7, y0 - 0.05, -4.5], [2.5, 1.0, -0.85], 0.17), 'knit', { color: red });
-  });
-  // an eight-petalled star on the back of the hand
-  const star = s.area(420, 420, (c, W, H) => { c.translate(W / 2, H / 2); c.fillStyle = '#fff0d4'; const q = 25; const P = [[0, -1], [0, -2], [1, -3], [1, -4], [2, -5], [2, -6], [3, -7], [3, -4], [2, -3], [1, -2]]; for (let r = 0; r < 4; r++) for (const mx of [1, -1]) { c.save(); c.rotate((r * PI) / 2); c.scale(mx, 1); for (const [i, j] of P) for (let k = 0; k <= Math.min(3, i); k++) c.fillRect((i - k) * q + 3, j * q + 3, q - 5, q - 5); c.restore(); } });
-  s.patch(star, 8, 8, (u, v) => { const x = -0.05 + (u - 0.5) * 1.55, z = -1.75 - v * 1.7, k = 1 - Math.min(0.96, ((x * 0.62) / 0.69) ** 2); return [x, -0.14 + 0.69 * Math.sqrt(k) + 0.03, z]; }, m);
-  // the thread it hung by, bitten through
-  b.within(m, () => { b.add(tube([[w * 0.7, -0.5, -0.1], [w + 0.6, -0.85, 0.5], [w + 1.6, -0.93, 0.3], [w + 2.3, -0.93, 1.1], [w + 2.0, -0.93, 1.9]], 0.06, { around: 6, seg: 26 }), 'rope', { color: cream }); });
+function helmet(b: Batch): void { // whoever wore it was taller than the tower
+  const { w, h, y } = MITTEN, rx = w / 2, ry = h / 2, G = -y, steel = '#aeb6e4'; // it stands upright, a little sunk in, and looks out of the gate
+  const f = (x: number, yy: number, z: number): number => { let d = smin(ell(x, yy, z, [0, 0.42, -1.5], [1.5, 1.42, 1.56]), cap(x, yy, z, [0, G - 0.2, -1.5], [0, 0.3, -1.5], 1.46, 1.44), 0.3); d = smin(d, Math.max(Math.abs(x) * 0.84 + (z + 0.55) * 0.54 - 0.72, -z - 1.5, yy - 0.9, -yy + G - 0.3), 0.22); d = Math.max(d, -cap(x, yy, z, [-rx + ry, 0, 0.9], [rx - ry, 0, 0.9], ry, ry)); d = Math.max(d, -(Math.max(Math.hypot(x / rx, yy / ry) - 1, -z - 2.1) * 0.6)); return Math.max(d, -(yy - G + 0.05)); };
+  b.add(clay(f, [-1.8, G - 0.1, -3.3], [1.8, 2.1, 0.9], 0.125), M.iron, { color: steel, jitter: 0 });
+  const ov = (k: number): V2[] => Array.from({ length: 24 }, (_, i): V2 => { const a = -(i / 24) * TAU; return [Math.sin(a) * (rx + k), Math.cos(a) * (ry + k)]; }); b.add(extrude(ov(0.2), 0.34, { bevel: 0.05, holes: [ov(0)], smooth: 40 }), M.gold, { at: [0, 0, 0.16], color: C.gold, jitter: 0 });
+  // brow, ridge, rivets, the plates at the neck
+  const arc = (r: number, yy: number, a0: number, a1: number, z0: number): V3[] => Array.from({ length: 15 }, (_, i): V3 => { const a = a0 + ((a1 - a0) * i) / 14; return [Math.sin(a) * r, yy + 0.14 * Math.cos(a), z0 + Math.cos(a) * r * 1.05]; }); b.add(tube(arc(1.56, 0.72, -2.5, 2.5, -1.5), 0.13, { around: 6 }), M.gold, { color: C.gold }); b.add(tube(Array.from({ length: 13 }, (_, i): V3 => { const a = (i / 12) * 2.9 - 0.25; return [0, 0.42 + Math.sin(a + 0.5) * 1.48, -1.5 + Math.cos(a + 0.5) * 1.62]; }), 0.15, { around: 6 }), M.gold, { color: C.gold });
+  for (const e of [-1, 1]) { for (let k = 0; k < 4; k++) { const a = e * (0.75 + k * 0.42); b.add(facet([[0.11, 0], [0.09, 0.08]], 6).rot(Math.PI / 2, 0, 0), M.gold, { at: [Math.sin(a) * 1.5, 0.3, -1.5 + Math.cos(a) * 1.56], rot: a, color: C.pale_gold }); } b.at([e * 0.98, -0.2, 0.18], [0.06, e * 0.5, e * 0.05], () => { b.add(extrude(e > 0 ? [[-0.1, 0.8], [-0.22, -0.72], [0.28, -0.62], [0.52, 0.1], [0.44, 0.8]] : [[-0.44, 0.8], [-0.52, 0.1], [-0.28, -0.62], [0.22, -0.72], [0.1, 0.8]], 0.16, { bevel: 0.05 }), M.iron, { color: '#c4cbf0' }); });
+    b.at([e * 1.42, 0.86, -1.5], [0, 0, 0], () => { b.add(facet([[0.42, 0], [0.38, 0.2], [0.26, 0.32]], 8).rot(0, 0, -e * Math.PI / 2), M.gold, { color: C.gold }); const L = e > 0 ? 1 : 0.55; b.add(tube([[e * 0.2, 0, 0], [e * 0.8 * L, 0.1, 0.1], [e * (0.6 + 0.62 * L), 0.55 * L + 0.1, 0.25], [e * (0.7 + 0.5 * L), 1.5 * L, 0.3]], (t) => 0.27 * (1 - (e > 0 ? 0.9 : 0.45) * t), { around: 8, seg: 12 }), M.stone, { color: C.white }); }); }
+  for (let k = 0; k < 3; k++) b.add(ring(1.5 + k * 0.1, 0.11, 24, 5), M.iron, { at: [0, -0.28 - k * 0.24, -1.52], color: k % 2 ? steel : '#c4cbf0' });
+  // the crest
+  const R: V2[] = []; for (let i = 0; i <= 12; i++) { const a = 0.35 + (i / 12) * 2.5; R.push([-1.5 + Math.cos(a) * (1.9 + 0.5 * Math.sin((i / 12) * Math.PI)), 0.36 + Math.sin(a) * (1.8 + 0.62 * Math.sin((i / 12) * Math.PI)) + (i % 2 ? 0.1 : -0.05)]); } for (let i = 12; i >= 0; i--) { const a = 0.35 + (i / 12) * 2.5; R.push([-1.5 + Math.cos(a) * 1.62, 0.42 + Math.sin(a) * 1.46]); } b.add(extrude(R.map(([z, q]): V2 => [-z, q]), 0.3, { bevel: 0.05 }).rot(0, Math.PI / 2, 0), M.cloth, { color: C.royal, jitter: 0 });
 }
-
-/** All six. `sheet` takes what is printed on them. */
-export function gateObjects(b: Batch, sheet: Sheet): void { matchbox(b, sheet); theatre(b, sheet); sails(b); jar(b, sheet); mitten(b, sheet); }
-export const gates = (engine: Engine, def: LevelDef): GateSet => placeGates(engine, def, { own: [1, 2, 3, 4, 5], all: { lamp: true }, looks: [
-  { accent: '#d8402c', sign: 1, signAt: [0.2, 0, 0.4] },
-  { tone: '#3a4a86', dark: '#1a1a44', wood: '#c08a52', accent: '#d8402c', sign: -1, signAt: [-0.4, 0, 0.6] },
-  { tone: '#8a4a5a', dark: '#34184a', wood: '#c08a52', accent: '#e2543c', sign: 1, signAt: [1.6, 0, 0.9] },
-  { tone: '#2f55c8', dark: '#101c66', signAt: [0.4, 4.0, -0.6] },
-  { tone: '#a83a3a', dark: '#4a1430', signAt: [0, 3.6, -0.6] },
-  { tone: '#7a4a2e', dark: '#2c1420', signAt: [0, 3.9, -0.4] },
-] });
+export function gateways(b: Batch, s: Shine, def: LevelDef, engine: Engine): GateSet {
+  const look = { wood: '#b9aee0', accent: C.gold, dark: '#1a1440', tone: '#4a4690', lamp: true }, set = placeGates(engine, def, { own: [0, 1, 2, 3, 4, 5], all: look, looks: [{ tone: '#6a58b8', tube: { z1: -2.9 }, signAt: [0.9, 0, 0.6] }, { tone: '#8a6a50', tube: { z1: -3.0, taper: 0.95 } }, { tone: '#7a50e0', tube: { z1: -1.1, taper: 0.4 }, glow: '#b48cff' }, { tone: '#5a4a90', tube: { z1: -3.3, taper: 0.95, bend: [0, 0] } }, { tone: '#4a5090', tube: { z1: -2.2, taper: 0.8 } }, { tone: '#6a5a90', tube: { z1: -2.1, taper: 0.9 } }] });
+  const R = new Rng('gateways'), make = [broken, mine, rift, chimney, helmet]; set.gates.forEach((g, i) => { const p = g.plan; if (make[i]) b.within(frame(p.x, p.y, p.z, p.heading), () => (make[i] as typeof broken)(b, s, R)); }); return set;
+}

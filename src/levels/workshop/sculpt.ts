@@ -1,4 +1,4 @@
-/** Clay: signed distance functions poured into a smooth mesh (surface nets). For the few soft things on a desk made of hard ones. */
+/** Clay: signed distance functions poured into a smooth mesh (surface nets). For the two things at the forge that no mason cut: the hand of stone and the helmet of the giant. */
 import { Geo, type V3 } from '@/kit';
 
 export type Sdf = (x: number, y: number, z: number) => number;

@@ -6,7 +6,7 @@ Design for round four, Guard the Hearth. Builds on `docs/ROUND4.md`. Heroes' att
 
 - **u** = one unit of ground, "step" (skritt) in player texts. Seconds are sim seconds, 30 steps each.
 - Stat rows use today's field names of `TowerStats` (`src/content/towers.ts`). New fields are in section 9.1.
-- `1 · 2 · 3 · a · b` are the levels and the two branches. **The ten old towers keep their numbers to the last decimal**, also where a price looks odd. Only bodies, names, sounds, the Awakening and the mastery are new.
+- `1 · 2 · 3 · a · b` are the levels and the two branches. **The ten old towers keep their numbers**, also where a price looks odd, except four places that lay outside the band of 10.3: Frost Spire level 1 and branch a, Witch's Cauldron a, Thunder Spire b. Otherwise only bodies, names, sounds, the Awakening and the mastery are new.
 - **Worth** = what today's tool measures: `node tools/balance.mjs --pick +id1,+id3,+id4a` (strength in percent for one more tower on a half built board, and per 100 coins). I built the fourteen new ones, the marks and all the great acts as a rough copy outside the project and measured them there. Numbers marked **(m)** were measured, **(r)** are reckoned from it. Bands of the old ones in the same tool: level 1: 12 to 20 per 100 coins, level 3: 8 to 15, a branch: 8 to 11. Crowd holders lie higher, support lower because that tool cannot see everything they do. Seeds were few (spread ±10 %), so: build, then run the list in section 10.
 - "Large" = `cost >= 8` in `ENEMIES`, or Crowned. "Small" = `cost <= 2.6`.
 - Texts are in tables EN / NO. `{n}` and its like are filled from the stats. No exclamation marks.
@@ -77,7 +77,7 @@ Who reacts first when many are hit in the same tick: in the order they are hit, 
 
 | pair | id, number | EN / NO | the one who reacts | others | status | bosses |
 |---|---|---|---|---|---|---|
-| fire + frost | `steam` 0 | Steam burst / Dampsprekk | **20 · S · K**, ignores armour | | | in full |
+| fire + frost | `steam` 0 | Steam burst / Dampsmell | **20 · S · K**, ignores armour | | | in full |
 | fire + storm | `blast` 1 | Blast / Smell | 6 · S · K | the same to everyone within **2.6**, also in the air, ap 6, knock .5 | | in full, no knock |
 | fire + wild | `wildfire` 2 | Wildfire / Løpeild | 6 · S · K over 3 s | the 3 nearest within **4.0** get the same | burning; those who were not marked get a fire mark | in full |
 | frost + storm | `shatter` 3 | Shatter / Splintring | **14 · S · K** | | stun .5 s · armour −70 % for 5 s | no stun, armour −40 % |
@@ -159,7 +159,7 @@ One sound each, .15 to .4 s, `LIMIT` `[.09, 2]`, and together (`bus 'react'`) at
 
 ### 1.10 How it is taught
 
-Never a page of text. Slips, each once (`seen` keys):
+Never a page of text. Slips, each once (`seen` keys). **When and in what order they may come is decided in one place, `controls.md` 15.3**: `mark1` and `react1` wait for the second island.
 
 | key | when | EN | NO |
 |---|---|---|---|
@@ -183,15 +183,15 @@ In the ring and on the hand page every element tower shows its sign. On the hand
 
 ## 2. What is common to all towers
 
-### 2.1 The five steps
+### 2.1 The five levels
 
-Level 1, 2, 3, then branch **a** or **b** (level 4), then the **Awakening** (level 5, branch kept). Sale, refund, damage bonus from height, jams, company prices, "a lot of the same costs more": as today. `Tower.level` becomes `1 | 2 | 3 | 4 | 5`, 3 bits as before. Every place that says 4 as the roof (`sim.ts:106, 119, 139`, `bot.ts:132`, `variantOf` in the view, `compact.ts`) uses `LEVEL_TOP = 5` or `BRANCH_LEVEL = 4`.
+Level 1, 2, 3, then branch **a** or **b** (level 4), then the **Awakening** (level 5, branch kept). Sale, refund, damage bonus from height, jams, company prices, "a lot of the same costs more": as today. `Tower.level` becomes `1 | 2 | 3 | 4 | 5`, 3 bits as before. Every place that says 4 as the roof (`sim.ts:106, 119, 139`, `bot.ts:132`, `variantOf` in the view, `compact.ts`) uses `TOP_LEVEL = 5` or `BRANCH_LEVEL = 4`.
 
 ### 2.2 The Awakening
 
-1. **One per player** (two with the star `hammer6`), standing or under way. Who may order it: whoever stands there, if their **own** mastery of this kind is 2 or more, or the tower's `craft` is (`growth.md` 6.5). It then counts as theirs: `Tower.by` becomes their slot. Anyone may pour. If the owner leaves the game, the tower stays awake, `by` becomes −1, and it takes up nobody's place.
-2. Refused? The ring says why: `You already have one awake: {tower}.` / `Du har allerede ett som er våkent: {tower}.` · `It is asleep. You can learn to wake it in the Armoury.` / `Det sover. Å vekke det lærer du i våpenkammeret.`
-3. The **Ballista** can be awakened by everybody from the first run. On the island of the day all eight can.
+1. **One per player** (two with the star `hammer6`), standing or under way. Who may order it: whoever stands there, if their **own** sign for this kind in `Hero.craft` is anything but `0` (`mayWake`, `growth.md` 6.5). It then counts as theirs: `Tower.by` becomes their slot. Anyone may pour. If the owner leaves the game, the tower stays awake, `by` becomes −1, and it takes up nobody's place.
+2. Refused? The ring says why: `You already have one awake: {tower}.` / `Du har allerede ett som er våkent: {tower}.` · `It is asleep. You can learn to wake it in the Armoury.` / `Det sover. Å vekke det lærer du i Våpenkammeret.`
+3. The **Ballista** can be awakened by everybody from the first run. **Every other tower you have may be awakened for the first time without having learned it**: the permission is free, the coins are as usual (sign `w`, `growth.md` 6.5). It is used up when a run in which you awakened that kind is over. The first time such a tower reaches a branch, the ring says `It wants to show you something.` / `Det har noe å vise deg.` (`wake.taste`). On the first island only the Ballista; the others from the second one on. On the island of the day all eight can.
 4. The moment it is paid: .9 s in which everything goes quiet (light drawn in from 8 u around), then it is up. Banner `{tower} is awake` / `{tower} er våken`. Its first act comes 3 s later if a wave is on, so that one sees what was bought.
 5. The branch's `dmg`, `dps`, `hp`, `income` × **1.25** (pins ×1.5, `rate` and `bow` ×1.15). Range, period, count as the branch.
 6. **The act**: every `actT` seconds of wave time, as long as its condition in the sheet holds; if not, it waits, ready, and goes as soon as it does. Not hurried by bells or Wardens, except where a text says so. `great = true` for the marks. Damage counts as the tower's.
@@ -199,7 +199,7 @@ Level 1, 2, 3, then branch **a** or **b** (level 4), then the **Awakening** (lev
 8. The act is told: `{ e: 'wake', id, t: 0..1.2, x, z, x2, z2, r }` at the start of the wind-up, and it lands `t` later. The ring round the tower's foot (`plinth` gems and a thin line on the plot) fills as the act draws near: `Tower.act` 0..1.
 9. Taking it down gives 75 % back as always, and frees the place.
 
-Price: between 300 and 540, in each sheet. The step from 4 to 5 is worth about as much per coin as a new tower at level 3 would be, but it needs no plot, and it is the only thing in the game that does that. A run pays 2000 to 2600 coins in all, so it is there from about the last third of a run, or earlier for one who builds little else.
+Price: between 300 and 540, in each sheet. The step from 4 to 5 is worth 9 to 16 % per 100 coins, about as much as a new tower at level 3 would be, but it needs no plot, and it is the only thing in the game that does that. A run pays 2000 to 2600 coins in all, so it is there from about the last third of a run, or earlier for one who builds little else.
 
 ### 2.3 What a tower aims at
 
@@ -218,17 +218,17 @@ Today: whoever has least road left; some have their own choice. One control, bec
 
 ### 2.4 Mastery: what the five steps are for each tower
 
-`growth.md` 6.2 owns the five steps and their prices, 6.5 how they travel: `Tower.by` (−1 to 3, 3 bits) and `Tower.craft` (0 to 5, +10 for way 2; 4 bits on the line as steps + 8 · way), written once when the tower is ordered. In the sheets here stands what is special for each:
+`growth.md` 6.2 owns the five steps and their prices, 6.5 how they travel: `Tower.by` (−1 to 3, 3 bits) and `Tower.craft` (0 to 5, or 12 to 14 = step 2 to 4 with way 2; 4 bits on the line), written once when the tower is ordered. In the sheets here stands what is special for each:
 
 | step | the same for all | in the sheet |
 |---|---|---|
-| 1 Practised Hands | 8 % cheaper to build | |
-| 2 Awakening | level 5 is open | name, price, act |
-| 3 Two Ways | choose one of two | **Way 1**, **Way 2**: name, text, numbers. About 6 to 8 % of the tower's worth each. Never a pure plus: each changes how or where one builds it |
-| 4 Regalia | gold edges, banner in your colour, a count | what this tower wears |
-| 5 Masterwork | the act comes 25 % sooner | **Signature**: one small thing that only a masterwork does, shown as a second line under the common text. Counts only while that tower is awake. Worth at most a fifth of the act |
+| 1 Awakening | level 5 is open, and the kind is 8 % cheaper to build | name, price, act |
+| 2 Two Ways | choose one of two, free to change between runs | **Way 1**, **Way 2**: name, text, numbers. About 6 to 8 % of the tower's worth each. Never a pure plus: each changes how or where one builds it |
+| 3 Regalia | gold edges, banner in your colour, a count of what this kind has felled | what this tower wears |
+| 4 Signature | one small thing more in the act | **Signature**: shown as a second line under the act. Counts only while that tower is awake. Worth at most a fifth of the act |
+| 5 Masterwork | **both ways at once, and neither costs anything**: what a way takes away (`Way.less`) falls out | |
 
-Everything is read from `craft` in `towerStats(type, level, branch, craft)` or in the tower's own step. On the island of the day `craft = 2` for all: may be awakened, no ways.
+In the sheets the parts of a way with a minus, "a little less", "but", "fewer" are its `less`; all else is its `v`. Everything is read from `craft` in `towerStats(type, level, branch, craft)` or in the tower's own step. On the island of the day `craft = 1` for all: may be awakened, no ways.
 
 ### 2.5 Hidden ones
 
@@ -267,6 +267,8 @@ On a road plot the ring shows `pins`, `portal`, `brazier`, as far as they are in
 
 A pure function, so that it can be tested, shown to a friend and used by the bots. Eight places with a purpose: 1 the cheap one · 2 the road · 3 something heavy · 4 the crowd · 5 the air · 6 something that holds them · 7 an element that reacts with what is there · 8 the helper. Each takes the first in its list that is learned and free. Three things move the order: what the island's monsters are **weak or tough** to, what **friends** already have, and **one tower that was never tried**, which always gets in. Then the two commonest troubles of the island (crowds are seen to already) each get their best answer. Last five checks: at least three that reach the air (four if flyers are over a quarter), one that can stand on the road, two elements, at most two that do no damage, three that cost 85 or less.
 
+And **every island suits three towers** (`RosterInfo.suits`, table below): those move six places up. That is what keeps one and the same hand from being right everywhere: with all 24 learned, two islands that follow each other share at most four of the eight, and every one of the 24 is suggested somewhere.
+
 It is written and run (80 000 random sets of learned towers on four islands, no check failed), with the rosters of `monsters.md` 9.2 and its `TROUBLE`, `ANSWER`, `weak`, `tough`:
 
 ```ts
@@ -289,11 +291,11 @@ export function suggestHand(learned: TowerId[], roster: RosterInfo, mates: Tower
   const need = new Map<string, number>(), bites: Record<string, number> = {}; let all = 0;
   for (const [e, from, w] of roster.intro) { const v = (w * (roster.waves - from + 1)) / roster.waves, k = TROUBLE[e], [weak, tough] = [ENEMIES[e].weak, ENEMIES[e].tough]; need.set(k, (need.get(k) ?? 0) + v); all += v; bites[weak] = (bites[weak] ?? 0) + v; if (tough) bites[tough] = (bites[tough] ?? 0) - v; }
   const air = (need.get('air') ?? 0) / all, novel = fresh.find((t) => know.has(t));
-  // place in the list, moved by the element (up to about four places), by friends (down) and by one that was never tried (up)
-  const late = (list: TowerId[], el = 6): TowerId[] => list.map((t, i) => [t, i - (elementOf(t) ? (el * (bites[elementOf(t)] ?? 0)) / all : 0) + (t !== 'watch' && mates.includes(t) ? 2.5 : 0) - (t === novel ? 20 : 0)] as const).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+  // place in the list, moved by the element (up to about five places), by the island (up), by friends (down) and by one that was never tried (up)
+  const late = (list: TowerId[], el = 9): TowerId[] => list.map((t, i) => [t, i - (elementOf(t) ? (el * (bites[elementOf(t)] ?? 0)) / all : 0) + (t !== 'watch' && mates.includes(t) ? 2.5 : 0) - (roster.suits.includes(t) ? 6 : 0) - (t === novel ? 20 : 0)] as const).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
   const hand: TowerId[] = []; const els = (h = hand): Set<string> => new Set(h.map((t) => elementOf(t)).filter(Boolean));
   PLACE.forEach((list, p) => {
-    const free = late(list, p === 1 ? 0 : 6).filter((t) => know.has(t) && !hand.includes(t)); if (p === 6) { const have = els(); hand[p] = free.find((t) => elementOf(t) && !have.has(elementOf(t))) ?? free[0]; } else hand[p] = free[0];
+    const free = late(list, p === 1 ? 0 : 9).filter((t) => know.has(t) && !hand.includes(t)); if (p === 6) { const have = els(); hand[p] = free.find((t) => elementOf(t) && !have.has(elementOf(t))) ?? free[0]; } else hand[p] = free[0];
   });
   // the two troubles there is most of
   const want = [...need].filter(([k]) => k !== 'crowd').sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k);
@@ -305,28 +307,35 @@ export function suggestHand(learned: TowerId[], roster: RosterInfo, mates: Tower
   const swap = (bad: () => boolean, good: (t: TowerId) => boolean): void => { for (let k = 0; k < 4 && bad(); k++) { const t = rest().find(good), p = YIELD.find((q) => !keep.has(hand[q]) && !good(hand[q])); if (!t || p === undefined) return; hand[p] = t; keep.add(t); } };
   swap(() => hand.filter((t) => AIR.has(t)).length < (air > 0.25 ? 4 : 3), (t) => AIR.has(t));
   swap(() => !hand.some((t) => ROAD.has(t)), (t) => ROAD.has(t));
-  swap(() => els().size < 2, (t) => !!elementOf(t));
+  swap(() => els().size < 2, (t) => !!elementOf(t) && !els().has(elementOf(t)));
   swap(() => hand.filter((t) => HELP.has(t)).length > 2, (t) => !HELP.has(t));
   swap(() => hand.filter((t) => TOWERS[t].levels[0].cost <= 85).length < 3, (t) => TOWERS[t].levels[0].cost <= 85);
   return hand.slice(0, n);
 }
 ```
 
-`fresh` = learned, `profile.felled` has nothing for it, newest first. `RosterInfo = { waves, intro: [EnemyId, wave, weight][] }`, from the level. What comes out, as test cases:
+`fresh` = learned, `profile.felled` has nothing for it, newest first. `RosterInfo = { waves, intro: [EnemyId, wave, weight][], suits: TowerId[] }`, from the level. `suits`, in `rosters.ts` (not shown anywhere, it only moves the suggestion):
+
+cove thimble orrery toybox · mill wind runes titan · stave hex toybox brazier · aurora souls roost musicbox · garden moonwell pixie globe · temple portal thimble lavender · oasis lens titan moneybox · raincity leyden pylon falcon · forge orrery hex runes · aquarium souls toybox leyden · clouds mortar pixie wind · workshop pylon titan musicbox
+
+What comes out, as test cases:
 
 | learned | island | hand |
 |---|---|---|
 | watch thimble pins globe | cove | those four |
 | + falcon brazier toybox lavender | mill | all eight, no question asked |
-| + moneybox wind lens leyden | stave | watch pins toybox brazier falcon globe leyden moneybox |
-| the same | aurora | watch pins thimble brazier falcon wind globe moneybox |
-| the same | clouds | watch pins lens brazier falcon globe leyden moneybox |
-| the same, `wind` never tried | clouds | watch pins lens brazier wind globe leyden moneybox |
-| all 24 | cove | watch pins titan brazier mortar wind orrery moneybox |
-| all 24 | oasis | watch pins lavender brazier mortar globe leyden toybox |
-| all 24 | raincity | watch pins lens brazier mortar wind orrery moneybox |
-| all 24, `souls` never tried | mill | watch pins souls brazier mortar globe leyden titan |
-| all 24, a friend has the suggestion for the same island | temple | watch portal thimble brazier falcon toybox lavender musicbox |
+| + moneybox wind lens leyden | stave | watch brazier thimble leyden falcon toybox lavender moneybox |
+| the same | aurora | watch pins thimble brazier wind toybox globe moneybox |
+| the same | clouds | watch pins lens leyden wind globe brazier moneybox |
+| all 24 | cove | watch pins wind leyden mortar toybox orrery thimble |
+| all 24 | mill | watch pins titan runes wind toybox roost moneybox |
+| all 24 | garden | watch pins thimble brazier pixie globe leyden moonwell |
+| all 24 | oasis | watch pins titan brazier mortar hex leyden moneybox |
+| all 24 | raincity | watch pins lens leyden falcon wind roost pylon |
+| all 24, `souls` never tried | mill | watch pins souls runes wind toybox roost titan |
+| all 24, a friend has the suggestion for the same island | temple | watch portal thimble brazier mortar hex leyden roost |
+
+And two rules for the whole campaign with all 24 learned: consecutive islands share at most **five** of eight (today: four), and all 24 come up.
 
 It is a sound hand, not the best one. Finding a better one is the player's part of it.
 
@@ -378,7 +387,7 @@ So: always two that reach the air, always two elements that react, always someth
 
 ### 3.6 In the code
 
-`Seat.hand` in the lobby and `PlayerSetup.hand: TowerId[]` (the wish of the one who plays) → `hands(setup)` cleans it: known ids, no doubles, at most 8 (9 if `perks` has `hammer4`), learned by that player (not on the daily), and if fewer than 1 is left: the suggestion. `GameState.heroes[i].hand: number` = 24 bits in the order of `TOWER_IDS`, in the standing part of the player's row. `sim.ts`: `allowed(plot, tower)` unchanged, plus `handHas(slot, tower)` in `select` and `build`, `denied 'hand'` with the text `{tower} is not in your hand.` / `{tower} er ikke i hånda di.` `RunSetup.unlockedTowers` stays as an optional override for tests and bots: if it is there it stands in for "learned"; the game itself no longer writes it. Night Horde has no hand.
+`profile.hands` → `Seat.hand` in the lobby → **`guard.seat`, at the host's door, makes it final**: known ids, no doubles, learned by that player, at most 8 (9 if `perks` has `hammer4`), and if fewer than 1 is left: `suggestHand`. On the daily: `dailyHand(day)` for everybody. From there on `PlayerSetup.hand: TowerId[]` is the truth **in its order**: the ring, the digits and the HUD read `setup.players[slot].hand`. `GameState.heroes[i].hand: number` = 24 bits in the order of `TOWER_IDS`, in the standing part of the player's row, and answers one question only: may this one build it. `sim.ts`: `allowed(plot, tower)` unchanged, plus `handHas(slot, tower)` in `select` and `build`, `denied 'hand'` with the text `{tower} is not in your hand.` / `{tower} er ikke i hånda di.` An **empty** hand exists only in tests and bots and means `setup.unlockedTowers ?? towersBuilt()`. The game itself no longer writes `unlockedTowers`, not in `runExtras` and not in `again()`. Somebody who joins late is welcomed with their own hand (`guard.welcome`). Night Horde has no hand.
 
 ---
 
@@ -389,13 +398,13 @@ So: always two that reach the air, always two elements that react, always someth
 | when | has | what flies then | the answer |
 |---|---|---|---|
 | first island, wave 1 to 3 | watch thimble pins globe | nothing | |
-| first island, wave 4 on | the same | Winged Slimes, three to six at a time | **Ballista and Frost Spire both reach the air**, and every one of the three Wardens does. The ring on that plot marks them with the wing badge (monsters.md 12.8) |
-| after the first island (about 165 dust) | two of falcon toybox lavender brazier, 80 each | the mill: a flock in wave 5, hornets in wave 6 | the goal that is pinned when the Armoury opens is the **Falcon Loft**: first in the list of tier 1. It costs 35 coins on the island |
+| first island, wave 4 on | the same | Winged Slimes, three to six at a time | **Ballista and Frost Spire both reach the air.** Linnea and Rune reach it with their weapons. **Saga does not**: her air is Skyward Cut, which takes her up as well, so for her the slip of monsters.md 12.8 always comes in the calm before wave 4 and names the Ballista. The ring on that plot marks them with the wing badge (monsters.md 12.8) |
+| after the first island (about 165 dust) | two of falcon toybox lavender brazier, 80 each | the mill: two Winged Slimes in wave 4, two hornets in wave 6, a small flock in wave 8 | the goal that is pinned when the Armoury opens is the **Falcon Loft**: first in the list of tier 1. It costs 35 coins on the island |
 | 1 island saved | tier 2: moneybox wind runes lens pylon | stave, aurora: one wave in four | Wind Shrine, Sun Obelisk |
 | 3 islands | tier 3: leyden musicbox moonwell mortar roost pixie | garden: from the first wave | Star Mortar, Thunder Spire, Pixie Tree, Dragon Roost |
 | 5 islands | tier 4: titan souls orrery portal hex | clouds: everything | |
 
-Order inside tier 1 on the page: falcon, brazier, toybox, lavender. First reaction: globe (from the start) with brazier (fire + frost): Steam burst, the easiest of the six to see. Or globe with the thorns of `pins`: Ice roots, already on the first island, without having bought anything. The slip `react1` comes by itself there.
+Order inside tier 1 on the page: falcon, brazier, toybox, lavender. First reaction: globe (from the start) with brazier (fire + frost): Steam burst, the easiest of the six to see. Or globe with the thorns of `pins`: Ice roots, already on the first island, without having bought anything. The slip about it waits until the second island (`controls.md` 15.3).
 
 Old saves keep every tower they had (`towersAfter(cleared)`), plus globe.
 
@@ -407,7 +416,7 @@ Prices are coins on the island: level 1 / 2 / 3 / a / b / Awakening. `A` air, `G
 
 | id | EN | NO | reach | plot | element | prices | best when | weak when |
 |---|---|---|---|---|---|---|---|---|
-| watch | Ballista | Ballista | A G | std | | 50/45/80/175/165/420 | always something to do | crowds |
+| watch | Ballista | Ballista | A G | std | | 50/45/80/175/165/380 | always something to do | crowds |
 | thimble | Stone-thrower | Steinkaster | G | std | | 85/75/120/200/210/480 | crowds on a bend | anything that flies or runs fast |
 | pins | Bramble Wall | Tornehekk | G | path | wild | 30/40/65/120/120/300 | in front of other towers | diggers, flyers, powder |
 | globe | Frost Spire | Frostspir | A G | std | frost | 75/65/100/180/170/430 | close to two or three others | alone |
@@ -434,13 +443,13 @@ Prices are coins on the island: level 1 / 2 / 3 / a / b / Awakening. `A` air, `G
 
 On the **road**: `pins`, `portal`, `brazier`. Only the first blocks it.
 
-No two do the same: three hold (pins stop the front, toybox one each, globe all a little) · three move them (wind pushes, portal takes back, hex makes them crawl) · four hit everybody near (titan the ground around itself, brazier a cone, orrery a ring, leyden from one to the next) · three work along the road (roost flies it, runes wait on it, lavender lies on it) · three are for the air (falcon only, mortar in bursts, wind brings it down) · two for single large ones (watch.a, lens) · five change others (musicbox pace, pylon reach and element, moonwell healing and Wardens, hex the target, souls pays back).
+No two do the same: three hold (pins stop the front, toybox one each, globe all a little) · three move them (wind pushes, portal takes back, hex makes them crawl) · four hit everybody near (titan the ground around itself when enough of them stand there, brazier a cone, orrery a ring, leyden from one to the next) · three work along the road (roost flies it, runes wait on it, lavender lies on it) · three are for the air (falcon only, mortar in bursts, wind brings it down) · two for single large ones (watch.a, lens) · five change others (musicbox pace, pylon reach and element, moonwell healing and Wardens, hex the target, souls pays back).
 
 ---
 
 ## 6. The sheets
 
-**How to read a sheet.** *Texts*: everything a player reads. *Numbers*: `cost range …` in today's fields; what is not in the table is not there. *Does*: the rule step by step. *Ways*: mastery step 3, free to change before a run. *Regalia*: step 4, for show. *Signature*: step 5, beside the common 25 %. *Worth*: strength in the tool, percent for one more of it, and per 100 coins; then the bot's `WORTH` `[1, 2, 3, a, b, a awake, b awake]`.
+**How to read a sheet.** *Texts*: everything a player reads. *Numbers*: `cost range …` in today's fields; what is not in the table is not there. *Does*: the rule step by step. *Ways*: mastery step 2, free to change before a run; both at step 5. *Regalia*: step 3, for show. *Signature*: step 4. *Worth*: strength in the tool, percent for one more of it, and per 100 coins; then the bot's `WORTH` `[1, 2, 3, a, b, a awake, b awake]`.
 
 **Building language, the same for all** (kit: `src/view/towers/toys/masonry.ts`; `watch`, `globe` and `roost` exist there already and set the standard): `plinth` says the level (1 plain eight-sided block · 2 square with corner stones · 3 gold caps, lit crystals, a gold band · branch a lotus of stone leaves, tall pylons · awakened the same, burning, with stones torn loose). One clear large shape each, readable at 45 pixels per unit from 36 u away. From level 2 something waves, from level 3 something floats. One `ROCK`, one roof or cloth, one `LIGHT` per kind; the light is the element's. Variants `1 2 3 4(a) 5(b) 6(a awake) 7(b awake)`. Awakened = the branch at ×1.14, `awaken()` over it (crown, star, ring round the waist, stones), and **one thing of its own**, named in the sheet. Limits as the tests have them: under 7000 triangles (awakened 9000), under 64 joints, footprint radius under 2 below y 1, each level taller than the one before.
 
@@ -466,7 +475,7 @@ No two do the same: three hold (pins stop the front, toybox one each, globe all 
 | 3 | 80 | 11 | .63 | 25 | |
 | a | 175 | 13.5 | 1.9 | 112 | ap 14, goes through 1 |
 | b | 165 | 9 | .75 | 15 | count 7, ap 2, fan as today |
-| awake | 420 | as the branch | | ×1.25 | act every 12 s |
+| awake | 380 | as the branch | | ×1.25 | act every 12 s |
 
 **Does.** As today. Air and ground, std. No element. Aims by mode; `a` starts in Strongest.
 **Act.** Wind-up .9 s, then a line from the tower through the strongest within range × 1.3 (bosses first), on to the edge of the island: everyone within 1.4 of it, in the air too, takes **520**, ap 99. Nobody in range: waits.
@@ -563,19 +572,19 @@ Damage shows in thirds: leaves go first, then branches, then the posts lean.
 
 | | cost | range | slow | dps | other |
 |---|---|---|---|---|---|
-| 1 | 75 | 6.2 | .65 | 8 | |
+| 1 | 75 | 6.2 | .74 | 6 | |
 | 2 | 65 | 6.8 | .56 | 14 | |
 | 3 | 100 | 7.4 | .48 | 22 | |
-| a | 180 | 7.6 | .48 | 21 | every 4.5 s: 58 and frozen 1.5 s |
+| a | 180 | 7.6 | .48 | 21 | every 4.5 s: 46 and frozen 1.2 s |
 | b | 170 | 7.6 | .47 | 21 | brittle .33 |
 | awake | 430 | as the branch | | ×1.25 | act every 18 s |
 
 **Does.** As today: a field, damage each 6 steps. Air and ground, std. Element **frost**; the field marks everybody it touches, which makes this the easiest half of any reaction.
-**Act.** Needs three monsters or one large within range × 1.5. All there: **420**, ap 10, frozen 2.5 s (bosses × cc), then 6 s at half speed wherever they are.
+**Act.** Needs three monsters or one large within range × 1.5. All there: **520**, ap 10, frozen 2.5 s (bosses × cc), then 6 s at half speed wherever they are.
 **Ways.** 1: `{p}` = 50, for `knock`, wind and `putBack`. 2: `{t}` = 1.5. **Signature**: 12 % of its full health within 1.8 (at most 400), frost, bosses never. **Regalia**: gold on the ribs, a scarf of light in the owner's colour round the crystal.
 **Sound.** `globe_pulse` (a breath over ice), `frost_burst`. Act `wake_globe`: all sound dips for .3 s, then a crack across a whole lake.
 **Icon.** A tall crystal between three horns of stone.
-**Worth.** 26 %, 31 (most of it from the others) · a 106 · awake +33 (m) → `[19, 35, 54, 98, 100, 186, 190]`. Bot as today: where most towers see the same road.
+**Worth.** 26 %, 31 with today's numbers (most of it from the others), aim 16 with these · a 106, aim 92 · awake +33 with 420 (m) → `[19, 35, 54, 98, 100, 186, 190]`. Bot as today: where most towers see the same road.
 **Model.** Done in `toys/globe.ts`. ROCK.frost, ROOF.ice, LIGHT.frost. Own thing when awake: it snows inside the whole range, slowly, and the ground there is white (`D.FROST` at .35).
 
 ---
@@ -621,7 +630,7 @@ Damage shows in thirds: leaves go first, then branches, then the posts lean.
 | role | Chain lightning | Kjedelyn |
 | text | Keeps a small thunderstorm in the top. The lightning jumps from one monster to the next. | Har et lite tordenvær i toppen. Lynet hopper fra det ene monsteret til det neste. |
 | a | **Stormcaller** · The lightning keeps jumping until it runs out of monsters. | **Stormkaller** · Lynet hopper til det går tomt for monstre. |
-| b | **Ring of Thunder** · Strikes in every direction and stuns whatever is close. | **Tordenring** · Slår i alle retninger og lammer alt som er nær. |
+| b | **Ring of Thunder** · Saves up while nobody is near. The first ones in get all of it, in every direction. | **Tordenring** · Sparer opp mens ingen er i nærheten. De første som kommer, får alt sammen, i alle retninger. |
 | Awakening | **Thunderstorm** · Every {n} seconds a cloud draws over, and it knows where to strike. | **Tordenvær** · Hvert {n}. sekund trekker en sky over, og den vet hvor den skal slå. |
 | way 1 | **Forked** · One jump fewer, but the first bolt strikes two at once. | **Forgreinet** · Ett hopp færre, men det første lynet slår ned i to på én gang. |
 | way 2 | **Saved Up** · After three seconds of rest the next bolt does double damage. | **Oppspart** · Etter tre sekunders hvile gjør neste lyn dobbel skade. |
@@ -633,12 +642,12 @@ Damage shows in thirds: leaves go first, then branches, then the posts lean.
 | 2 | 90 | 9 | 1.6 | 55 | 5 | |
 | 3 | 140 | 9.5 | 1.5 | 82 | 6 | |
 | a | 220 | 10.5 | 1.4 | 100 | 13 | |
-| b | 210 | 8 | 2.1 | 140 | | all around, stun .8, ap 4 |
+| b | 210 | 8 | 2.1 | 125 | | all around, stun .8, ap 4, saves up to ×2.5 |
 | awake | 520 | as the branch | | ×1.25 | | act every 14 s |
 
-**Does.** As today. Air and ground, std. Element **storm**; each link of a chain marks. A reaction is set off by at most one link (the clock).
+**Does.** As today. b: while nobody is in range the charge goes on growing after the cooldown is over, from ×1 to ×2.5 in 5 s (`TowerX.rest`, shown by `Tower.act` at level 4); the next strike uses all of it. Best far forward, or where they come in groups. Air and ground, std. Element **storm**; each link of a chain marks. A reaction is set off by at most one link (the clock).
 **Act.** Cloud for .3 s, then 8 bolts within 2 s inside range × 1.4, every other at the strongest, every other at anybody: **260** within 1.9, ap 20.
-**Ways.** 1: count −1, both first ones start a chain of half the length. 2: ×2, once per rest. **Signature**: `ball` zone 4 s, r 1.2, 4 u/s against the traffic from the last strike, 60 each half second, storm. **Regalia**: gold rings, sparks in the owner's colour.
+**Ways.** 1: count −1, both first ones start a chain of half the length. 2: ×2, once per rest; b is full after 2.5 s instead. **Signature**: `ball` zone 4 s, r 1.2, 4 u/s against the traffic from the last strike, 60 each half second, storm. **Regalia**: gold rings, sparks in the owner's colour.
 **Sound.** `leyden_zap`, `static_pulse`. Act `wake_leyden`: thunder rolls in, eight cracks, each in its own place in the stereo.
 **Icon.** A spire of three rings with a bolt coming out of it.
 **Worth.** 19 %, 17 · 53, 13 · a 83, 11 · awake +67 (m) → `[27, 47, 74, 133, 127, 238, 230]`. Bot as today.
@@ -666,7 +675,7 @@ Damage shows in thirds: leaves go first, then branches, then the posts lean.
 | 1 | 85 | 8.5 | 2.6 | 12.5 | 2.4 | zone 4.2 s |
 | 2 | 75 | 9 | 2.4 | 20 | 2.6 | |
 | 3 | 115 | 9.5 | 2.2 | 32 | 2.8 | |
-| a | 190 | 12 | 2.1 | 36 | 2.5 | bottle 132, air +120 %, ap 6 |
+| a | 190 | 12 | 2.1 | 42 | 2.5 | bottle 165, air +75 %, ap 6 |
 | b | 190 | 9.5 | 2.4 | 34 | 3 | confused 1.6 s |
 | awake | 460 | as the branch | | ×1.25 | | act every 16 s |
 
@@ -676,7 +685,7 @@ Damage shows in thirds: leaves go first, then branches, then the posts lean.
 **Kinds.** zone `smoke`, `drowsy`; projectile `mothball` drawn as a bottle.
 **Sound.** `lav_puff` (a fat bubble), `moth_throw`, `moth_land` (glass). Act `wake_lavender`: lid off, a long boil.
 **Icon.** A three-legged kettle with a green bubble rising.
-**Worth.** 19 %, 20 · 51, 15 · a 63, 11 · awake +48 (m) → `[23, 40, 65, 112, 117, 208, 212]`. Bot as today.
+**Worth.** 19 %, 20 · 51, 15 · a 63 with 36 and 132, aim 79 · awake +48 (m) → `[23, 40, 65, 112, 117, 208, 212]`. Bot as today.
 **Model.** ROCK.moss, ROOF.violet, LIGHT.wild. Silhouette: a round belly on three legs.
 1 a black iron kettle 1.5 wide on three stones, green glow from within, a bent ladle · 2 under a crooked wooden roof on two posts, herbs hang and sway, bottles on a shelf · 3 the kettle hangs in chains **from nothing**, three green flames under it, a small crooked witch's tower behind with one lit window · a a rack of bottles and a sling that throws them · b a tall chimney with a violet hat that breathes in and out · awake: **the kettle is a well**, 2.2 wide, with a whirl in it; something large turns over in there once in a while and is never seen.
 **When it fires**: kettle swells 6 %, lets go of one bubble that bursts into the cloud.
@@ -706,7 +715,7 @@ Damage shows in thirds: leaves go first, then branches, then the posts lean.
 | awake | 460 | as the branch | | | ×1.25 | ×1.25 | act every 18 s |
 
 **Does.** As today. Ground, std. No element.
-**Act.** Three riders (`soldier` kind `rider`, one at a time each .4 s) from 6 u on the Hearth's side of the hall's post, 30 u against the traffic at 13 u/s, half width 1.9: each hits everyone on the ground once: **180**, ap 10, stun .6, knock 1. Nobody can stop or bite them. Uses the stag's `run`.
+**Act.** Three riders (`soldier` kind `rider`, one at a time each .4 s) from 6 u on the Hearth's side of the hall's post, 30 u against the traffic at 13 u/s, half width 1.9: each hits everyone on the ground once: **230**, ap 10, stun .6, knock 1. Nobody can stop or bite them. Uses the stag's `run`.
 **Ways.** 1: `GRIP.hold` +1.5 s (`{t}`), dmg −15 %. 2: post 4 u (`{n}`) nearer the gate. **Signature**: where each ride ends, a knight as level 3, 10 s (`{t}`). **Regalia**: gold helmets, cloaks in the owner's colour.
 **Kinds.** soldiers `tin` → knight, `nutcracker` → champion, `drummer` keep ids; new `rider`.
 **Sound.** `toy_march` (mail and boots), soldier blows as today. Act `wake_toybox`: one horn, then hooves that pass from left to right.
@@ -741,7 +750,7 @@ Damage shows in thirds: leaves go first, then branches, then the posts lean.
 | awake | 360 | as the branch | ×1.15 | ×1.15 | act every 15 s |
 
 **Does.** As today: only the strongest bell counts for each tower. Std, no attack, no element.
-**Act.** Needs a monster in range. Towers in range: +1.5 to the rate for 6 s (the cap of 2.6 is 4.0 meanwhile, and the cooldown that runs is counted with it); monsters in range: stun .9 s.
+**Act.** Needs a monster in range. Towers in range: +1.5 to the rate for 8 s (the cap of 2.6 is 4.0 meanwhile, and the cooldown that runs is counted with it); monsters in range: stun .9 s.
 **Ways.** 1: two nearest ×1.3, others ×.85. 2: +2.0 (`{n}` = 2), rate −.04. **Signature** as written, and their timers of the jam are cleared. **Regalia**: gold bell rope, ribbons in the owner's colour.
 **Sound.** `musicPulse`'s bell, one of three notes in the key of the music. Act `wake_musicbox`: one stroke, 4 s, everything else ducks by 4 dB.
 **Icon.** A bell in an open arch.
@@ -758,7 +767,7 @@ Damage shows in thirds: leaves go first, then branches, then the posts lean.
 |---|---|---|
 | role | Income | Inntekt |
 | text | Gnomes dig, and hand over after every wave. They want to be left alone. | Nisser graver, og leverer etter hver bølge. De vil helst være i fred. |
-| a | **The Hoard** · Also pays interest on whatever you have not spent. | **Skattkisten** · Gir også rente av det du ikke har brukt. |
+| a | **The Hoard** · Also pays interest on whatever you have not spent. | **Skattkista** · Gir også rente av det du ikke har brukt. |
 | b | **Coin Snatchers** · Fetch coins by themselves. Monsters nearby are worth more. | **Myntsankere** · Henter mynter på egen hånd. Monstre i nærheten er mer verdt. |
 | Awakening | **Motherlode** · Every {n} seconds they find something large, and throw it at the largest monster. There is money in it. | **Hovedåra** · Hvert {n}. sekund finner de noe stort og kaster det på det største monsteret. Det er penger i det. |
 | way 1 | **Overtime** · Pays {p} % more after a wave you called early. Otherwise a little less. | **Overtid** · Gir {p} % mer etter en bølge du har kalt inn tidlig. Ellers litt mindre. |
@@ -775,7 +784,7 @@ Damage shows in thirds: leaves go first, then branches, then the posts lean.
 | awake | 320 | ×1.25 | act every 20 s |
 
 **Does.** As today. Each further mine pays ×.65. Std, no attack, no element.
-**Act.** A nugget to the largest monster on the whole island, flight .9 s: **380** within 1.8, ap 20, and **8** coins lie there (paid at once if nobody can reach the place).
+**Act.** A nugget to the largest monster on the whole island, flight .9 s: **520** within 1.8, ap 20, and **8** coins lie there (paid at once if nobody can reach the place; part of what a mine earns, so outside the purse of 7.3).
 **Ways.** 1: +45 % / −8 %. 2: −5 now, +1.5 per wave stood, at most +18. **Signature**: 25 coins as one `bigcoin`, at the mine. **Regalia**: gold rails, caps in the owner's colour.
 **Kinds.** projectile `nugget`.
 **Sound.** `coin_rain`, small picks now and then (every 6 to 14 s, `LIMIT` 1). Act `wake_moneybox`: a cheer, far down, a whistle, a clonk.
@@ -793,7 +802,7 @@ Damage shows in thirds: leaves go first, then branches, then the posts lean.
 | a | **Gyrfalcons** · A pair of large ones. What they take comes down to the ground. | **Jaktfalker** · Et par store. Det de tar, må ned på bakken. |
 | b | **Falcon Eyes** · Four birds that point out the target. Flyers take more damage from everybody. | **Falkeøyne** · Fire fugler som peker ut målet. Flygende tar mer skade av alle. |
 | Awakening | **The Sky Queen** · Every {n} seconds she sweeps the sky and brings all of them down. No wings about? She finds something else. | **Himmeldronninga** · Hvert {n}. sekund feier hun over himmelen og tar alle med seg ned. Ingen vinger å se? Da finner hun noe annet. |
-| way 1 | **Retrievers** · When nothing flies, the birds fetch coins. | **Hentefugler** · Når ingenting flyr, henter fuglene mynter. |
+| way 1 | **Retrievers** · When nothing flies, the birds fetch coins, up to {n} in each wave. | **Hentefugler** · Når ingenting flyr, henter fuglene mynter, opptil {n} i hver bølge. |
 | way 2 | **Riders First** · Go for those that attack towers and soldiers, and hit them {p} % harder. | **Ryttere først** · Tar dem som går løs på tårn og soldater først, og treffer dem {p} % hardere. |
 | signature | The queen has brought her mate. He comes a second later. | Dronninga har tatt med seg maken. Han kommer et sekund etter. |
 
@@ -806,10 +815,10 @@ Damage shows in thirds: leaves go first, then branches, then the posts lean.
 | b | 110 | 16 | 1.3 | 4 | 44 | flyers in range take +30 % from all (`brittle`) |
 | awake | 320 | as the branch | | | ×1.25 | act every 12 s |
 
-**Does.** 1. Every `period / count` a bird is thrown at a flyer in range: the one with least way left, but not the same as the bird before it if there is another. 2. It is a homing shot: `falcon`, 20 u/s, never misses, strikes, and goes home as a picture only. 3. **Nobody who walks is ever a target**, also not a flyer that has been brought down and still counts as `air` (`m.d.alt > 0`): that one may be finished. 4. Balloons: +50 % damage (cloth). Air only, std. No element. Mode First or Strongest.
+**Does.** 1. Every `period / count` a bird is thrown at a flyer in range: the one with least way left, but not the same as the bird before it if there is another. 2. It is a homing shot: `falcon`, 28 u/s, never misses, strikes, and goes home as a picture only. 3. **Nobody who walks is a target, unless somebody has thrown them into the air.** The test is one line, `inAir(m)` in `states.ts`: a kind with `alt > 0` (also when it has been brought down: it may be finished), or a walker with `EF.LOW` (lifted). A bird that is on its way when they land still hits, if it arrives within .6 s. 4. Balloons: +50 % damage (cloth). Air only, std. No element. Mode First or Strongest.
 Brings down: `bringDown(m, 2.2)` (heroes.md 2.2), bosses at most as there.
 **Act.** With flyers within range × 1.3: **320** to all of them, ap 20, and down for 2 s. Without: **510** to the strongest on the ground within the same, ap 20. Never waits while a wave is on.
-**Ways.** 1: no flyer in range for 2 s: one coin at a time within range, each 1.2 s, paid on arrival. 2: `hornet wyvern balloon hawkmoth dragon` first, `{p}` = 25. **Signature**: again 1.0 s later for half. **Regalia**: small gold hoods, jesses in the owner's colour.
+**Ways.** 1: no flyer in range for 2 s: one coin at a time within range, each 1.2 s, at most 8 a wave, paid on arrival. 2: `hornet wyvern balloon hawkmoth dragon` first, `{p}` = 25; the others 8 % weaker. **Signature**: again 1.0 s later for half. **Regalia**: small gold hoods, jesses in the owner's colour.
 **Kinds.** projectile `falcon` (airOnly by the tower's own choice).
 **Sound.** `falcon_out` (one wing beat, two notes of a cry, `LIMIT` `[.12, 2]`), `falcon_hit` (dry slap). Act `wake_falcon`: a long cry with echo, wind.
 **Icon.** A falcon's head in profile under a small roof.
@@ -828,7 +837,7 @@ Birds on perch are missing while they are out: 1 per shot in flight.
 | role | Fire, close range | Ild på kort hold |
 | text | Breathes fire in a broad cone. Stands beside the road, or right across it. | Puster ild i en bred kjegle. Står ved siden av veien, eller midt over den. |
 | a | **Dragon's Mouth** · A narrow flame that reaches far. | **Dragegap** · En smal flamme som når langt. |
-| b | **Ring of Fire** · Fire all the way round. Nobody gets past without being warmed. | **Ildring** · Ild hele veien rundt. Ingen kommer forbi uten å bli varm. |
+| b | **Line of Fire** · Draws a line of fire across the road. Nobody gets past without being warmed. | **Ildlinja** · Trekker en strek av ild tvers over veien. Ingen kommer forbi uten å bli varm. |
 | Awakening | **Wall of Flame** · Every {n} seconds a wall of fire rolls up the road. | **Flammevegg** · Hvert {n}. sekund ruller en vegg av ild oppover veien. |
 | way 1 | **Bellows** · The flame grows for as long as it may go on. It starts a little smaller. | **Blåsebelg** · Flammen vokser så lenge den får holde på. Den begynner litt mindre. |
 | way 2 | **Pilot Light** · After three seconds of rest, the first one in gets all of it. | **Vaktbluss** · Etter tre sekunders hvile får den første som kommer, alt på én gang. |
@@ -840,20 +849,21 @@ Birds on perch are missing while they are out: 1 per shot in flight.
 | 2 | 65 | 6.3 | 74° | 26 | |
 | 3 | 100 | 6.6 | 78° | 41 | |
 | a | 175 | 9.5 | 40° | 84 | ap 6 |
-| b | 170 | 6.2 | 360° | 68 | |
+| b | 170 | 6.6 | 78° | 41 | a strip of fire across the road every 5 s: 90 to whoever crosses it, then 20 a second for 3 s |
 | awake | 440 | as the branch | | ×1.25 | act every 14 s |
 
 **Does.** 1. Turns (at .16 a step) toward the first on the ground in range. 2. While somebody is there, everybody inside the cone takes `dps · .1` every 3 steps (armour as for `dot`), and burns: 12 % of `dps` for 1.5 s after, does not pile up with itself. 3. No target: pilot flame only. Ground. **Plot `both`**: on a road plot it is a gate that monsters walk under. It blocks nobody, cannot be bitten and has no health. Element **fire**. Hits shades it cannot see. Does not choose by mode.
+b: the cone goes on as at level 3. Every 5 s, as long as somebody is on the ground within range × 1.5: a strip across the road (`fire` zone, 3.8 long, .6 half width, 5 s) at the point within range that the nearest of them has yet to pass. The same strip hits the same monster once; ap 4; jumping ones too.
 Against a knight the fire comes from the gate itself: standing over the road it burns the door first and the back afterwards.
-**Act.** From 3 u on the Hearth's side of its point of the road, 17 u against the traffic at 8 u/s, half width 1.9, ground: **600** once, burns 20 a second for 3 s. Waits for anybody on the ground within range × 1.6.
+**Act.** From 3 u on the Hearth's side of its point of the road, 17 u against the traffic at 8 u/s, half width 1.9, ground: **780** once, burns 20 a second for 3 s. Waits for anybody on the ground within range × 1.6.
 **Ways.** 1: ×.85 at first, +12 % a second to ×1.35, falls back in 1.5 s. 2: 3.5 × `dps` at once to the first one, cone, each rest. **Signature**: `fire` zones along the same 17 u, 4 s, 30 a second. **Regalia**: gold horns, a strip of cloth in the owner's colour on each post.
 **Kinds.** HitSrc `fire`. Draws `flame` in a cone: 14 a second, one `RB.LIGHT` in the middle.
 **Sound.** `loop_fire` (one loop for all, volume by how many burn), `fire_lick` when it starts. Act `wake_brazier`: a breath in, then a front of fire that goes past.
 **Icon.** Two horns with a flame between them.
-**Worth.** 10 to 12 %, 12 to 15 · 26, 10 · a 58, b 42 with 62 a second (now 68) · awake +32 (m) → `[20, 34, 54, 101, 99, 172, 168]`. Against goblins ×1.3 on top.
+**Worth.** 10 to 12 %, 12 to 15 · 26, 10 · a 58, b aim 46 (the ring of before gave 42) · awake +32 (m) → `[20, 34, 54, 101, 99, 172, 168]`. Against goblins ×1.3 on top.
 **Bot.** Only where at least 7 u of road lie within its range (`coverNear(plot, range)`, the same count as `cover` with the tower's own reach); weight × that / 8. Road plot only when no wall is planned there.
 **Model.** ROCK.basalt, CLOTH.ember, LIGHT.ember. Silhouette: two horns that bend toward each other over an opening.
-1 two bent horns of dark stone 1.7 high, a bowl of coals between · 2 the horns meet, a dragon's head of stone hangs in the middle and turns, chains · 3 gold bands, teeth, the head has come **loose** and floats in the gate, sparks rise · a one large dragon's head on a long neck of stone, mouth open, throat glows · b a ring of eight small heads round a pillar of fire · awake: **the head is alive**: eyes that see, smoke from the nostrils, the flame is white at the root.
+1 two bent horns of dark stone 1.7 high, a bowl of coals between · 2 the horns meet, a dragon's head of stone hangs in the middle and turns, chains · 3 gold bands, teeth, the head has come **loose** and floats in the gate, sparks rise · a one large dragon's head on a long neck of stone, mouth open, throat glows · b a broad stone threshold reaches from the gate to the road, with eight small heads in it; the strip of fire runs out of their mouths · awake: **the head is alive**: eyes that see, smoke from the nostrils, the flame is white at the root.
 On a road plot the same gate stands across the road: the posts go out to 1.9 on each side (`span` 3.8), plinths as two halves. That is the only tower with two builds of its foot (`Design` key `brazier:road`).
 
 ---
@@ -876,7 +886,7 @@ On a road plot the same gate stands across the road: the posts go out to 1.9 on 
 | 1 | 110 | 11 | 7 | 44 | 9 | 1.6 | |
 | 2 | 95 | 11.5 | 6.6 | 76 | 10 | 1.7 | |
 | 3 | 145 | 12 | 6.2 | 112 | 11 | 1.8 | |
-| a | 225 | 13 | 6.5 | 165 | 16 | 2.0 | road burns 20 a second, 3.5 s |
+| a | 225 | 13 | 6.5 | 140 | 16 | 2.0 | road burns 20 a second, 3.5 s |
 | b | 220 | 13 | 2.2 | 78 | 6 | 1.6 | in turn, each every 4.4 s |
 | awake | 540 | as the branch | | ×1.25 | | | act every 20 s |
 
@@ -886,7 +896,7 @@ On a road plot the same gate stands across the road: the posts go out to 1.9 on 
 **Kinds.** **Zone** `drake` (moving): `{ kind, x, z, r, s, to, path, v, t }`; the host moves it along `path`, the picture draws a dragon at it (`poseDrake`) with `fly` 1 and fire from its mouth. Guests move it themselves between updates. `zones` get `path` and `v` (also used by `ball`, `flamewall`).
 **Sound.** `drake_out` (two wing beats and a small cry), `drake_fire` (a hoarse breath, .6 s). Act `wake_roost`: the same cry an octave and a half lower, from far off, then over one's head.
 **Icon.** A small dragon curled round a rock, one eye open.
-**Worth.** 21 %, 17 · 63, 14 · a 113, 13 · b 86, 11 · awake +73 (m). Strong in rows; weakest per coin of all against a lone quick one → `[29, 49, 82, 143, 141, 258, 250]`.
+**Worth.** 21 %, 17 · 63, 14 · a 113 with 165, aim 97 · b 86, 11 · awake +73 (m). Strong in rows; weakest per coin of all against a lone quick one → `[29, 49, 82, 143, 141, 258, 250]`.
 **Bot.** Plot with the longest road within range, far from the gate. Not as one of the first three.
 **Model.** Done in `toys/roost.ts` and `drake.ts` (`HIDE.dusk`, for b also `HIDE.tide`, the mother `HIDE.flame` at ×2.6). ROCK.basalt, CLOTH.ember, LIGHT.ember. `FLIGHT` 4.2 s fits: the real path replaces `flightPath`. Own thing when awake: the mother's claw marks go round the rock, and an egg as large as a hero lies in the nest, warm.
 
@@ -898,7 +908,7 @@ On a road plot the same gate stands across the road: the posts go out to 1.9 on 
 |---|---|---|
 | role | Pushes back, brings wings down | Dytter tilbake, tar ned vinger |
 | text | A gust now and then. It pushes them back along the road, and whatever flies has to walk for a while. | Et vindkast nå og da. Det dytter dem bakover på veien, og det som flyr, må gå en stund. |
-| a | **Whirlwind** · Blows in every direction at once, and harder. | **Virvelvind** · Blåser i alle retninger på én gang, og hardere. |
+| a | **Whirlwind** · Lets a whirlwind go. It walks up the road and takes everybody it meets a little way back. | **Virvelvind** · Slipper løs en virvelvind. Den går oppover veien og tar med seg alle den møter et stykke tilbake. |
 | b | **Downdraught** · Nothing flies near it. They can walk like other people. | **Fallvind** · Ingenting flyr i nærheten. De får gå som folk flest. |
 | Awakening | **The North Wind** · Every {n} seconds the door in the north is opened. | **Nordavinden** · Hvert {n}. sekund går døra i nord opp. |
 | way 1 | **At Your Back** · Wardens near it run faster, and are ready to dash again sooner. | **Vind i ryggen** · Voktere i nærheten løper fortere og kan bykse igjen tidligere. |
@@ -910,21 +920,22 @@ On a road plot the same gate stands across the road: the posts go out to 1.9 on 
 | 1 | 80 | 8 | 60° | 4.2 | 14 | 2.0 | 1.4 | |
 | 2 | 65 | 8.5 | 64° | 3.9 | 24 | 2.5 | 1.7 | |
 | 3 | 100 | 9 | 68° | 3.6 | 38 | 3.0 | 2.0 | |
-| a | 175 | 9.5 | 360° | 3.6 | 46 | 3.6 | 2.0 | |
-| b | 170 | 10.5 | 360° | 3.6 | 38 | 3.0 | always | flyers in range at 85 % speed besides |
+| a | 175 | 9.5 | | 3.6 | 46 | 2.8 | 2.0 | the whirlwind walks 11 u, half width 1.7 |
+| b | 170 | 10.5 | 360° | 3.6 | 38 | 2.2 | always | flyers in range at 85 % speed besides |
 | awake | 430 | as the branch | | | ×1.25 | | | act every 18 s |
 
 **Does.** 1. Every `period` toward the first in range (the first **flyer**, if there is one). 2. Everyone in the cone: `dmg` (src `spark`, ap 2), `putBack(m, push)` along their own road (heavy ones ×.4, bosses ×.12 as `knock`), the same monster no more than once in 3 s by any shrine. 3. Flyers: `bringDown` for `stun` seconds: at .3 above the ground, on at 60 % speed in their own line (the 40 % of heroes.md is for abilities; a shrine is gentler because it comes back). Bosses at most 2 s, then 12 s rest. Air and ground, std. Element **storm**.
-b: flyers inside the range are down for as long as they are there.
-**Act.** Needs three in range × 2. All of them: **240**, ap 5, back 6 u (bosses .7), flyers down 3 s. Counts as one cast for the rule of 4 u.
+a: no cone. From the point of the road that the first one in range (the first flyer, if there is one: then from under it) is about to pass: `twister` zone, 11 u against the traffic at 7 u/s, half width 1.7, height 4. Each one it meets, once: `dmg`, `push`, flyers down. So it stands best where the road comes straight at it.
+b: flyers inside the range are down for as long as they are there. Presses down more than back.
+**Act.** Needs three in range × 2. All of them: **300**, ap 5, back 6 u (bosses .7), flyers down 3 s. Counts as one cast for the rule of 4 u.
 **Ways.** 1: within 8 u: speed +12 %, dash ready 25 % sooner. 2: 78 % speed for 2 s. **Signature**: 4 s for all that were hit: 60 % speed at most, flyers stay down 5 s. **Regalia**: gold vanes, a long streamer in the owner's colour.
 **Kinds.** event `{ e: 'tower', k: 'gust', id, x, z, x2, z2, r }`: from x, z toward x2, z2 (the end of the middle line); all round when the branch says so.
 **Sound.** `gust` (soft start, a hollow whistle on top, `LIMIT` `[.25, 2]`). Act `wake_wind`: a door, and then all of it.
 **Icon.** Three curved strokes of wind from a small gate.
-**Worth.** 14 %, 17 · 30, 11 · a 84, b 77 · awake +36 (m) → `[20, 34, 55, 102, 99, 176, 172]`. Best next to thimble, titan, toybox: for them every flyer that walks is a new customer.
+**Worth.** 14 %, 17 · 30, 11 · a 84, b 77 with the old pushes, aim 64 and 62 · awake +36 (m) → `[20, 34, 55, 102, 99, 176, 172]`. Best next to thimble, titan, toybox: for them every flyer that walks is a new customer.
 **Bot.** Beside towers that only reach the ground when the next waves have flyers (bonus 1.5), else two thirds of the way along.
 **Model.** ROCK.moon, ROOF.teal, LIGHT.aether with storm gems in the base. Silhouette: a light gate with sails, nothing in the middle.
-1 two thin posts and a cross beam, three strips of cloth, a ball of moving air between · 2 a round platform, four vanes that turn, a small teal roof · 3 the roof is gone up in the air and **turns by itself**; between the posts one sees a piece of another sky · a a slow funnel of wind and leaves stands in the gate, 2 u high · b a heavy gold disc hangs over it face down; the grass is pressed flat all around · awake: **a door of stone** stands free in the air, closed, white light round its edges; it opens in the act.
+1 two thin posts and a cross beam, three strips of cloth, a ball of moving air between · 2 a round platform, four vanes that turn, a small teal roof · 3 the roof is gone up in the air and **turns by itself**; between the posts one sees a piece of another sky · a a slow funnel of wind and leaves stands in the gate, 2 u high; it leaves, and a new one gathers · b a heavy gold disc hangs over it face down; the grass is pressed flat all around · awake: **a door of stone** stands free in the air, closed, white light round its edges; it opens in the act.
 
 ---
 
@@ -934,7 +945,7 @@ b: flyers inside the range are down for as long as they are there.
 |---|---|---|
 | role | Shakes the ground | Rister bakken |
 | text | An arm of stone that strikes the ground. Everyone on their feet nearby notices. | En arm av stein som slår i bakken. Alle som står på beina i nærheten, merker det. |
-| a | **Mountain King** · A larger fist. Armour cracks with it. | **Bergekongen** · En større neve. Panseret sprekker på kjøpet. |
+| a | **Mountain King** · Waits for a crowd, or for somebody large. The more of them, the harder he strikes, and armour cracks with it. | **Bergekongen** · Venter på en flokk, eller på én stor. Jo flere, jo hardere slår han, og panseret sprekker på kjøpet. |
 | b | **Shock Waves** · The blow runs on along the road, in both directions. | **Sjokkbølger** · Slaget løper videre langs veien, i begge retninger. |
 | Awakening | **The Giant Wakes** · Every {n} seconds he tries to get up. | **Jotunen våkner** · Hvert {n}. sekund prøver han å reise seg. |
 | way 1 | **Slow and Heavy** · Strikes less often, and a good deal harder. | **Tung hånd** · Slår sjeldnere, og en god del hardere. |
@@ -946,18 +957,19 @@ b: flyers inside the range are down for as long as they are there.
 | 1 | 90 | 5.2 | 3.4 | 46 | .35 | 5 | |
 | 2 | 80 | 5.5 | 3.2 | 78 | .4 | 5 | |
 | 3 | 125 | 5.8 | 3.0 | 120 | .5 | 5 | |
-| a | 205 | 7.2 | 3.2 | 185 | .6 | 14 | those hit take +20 % for 4 s (`brittle`) |
-| b | 200 | 5.8 | 2.8 | 138 | .5 | 5 | waves 12 u both ways, 75 %, stun .3 |
+| a | 205 | 7.2 | 3.2 | 165 | .6 | 14 | +12 % for each one standing there, at most +100 %; those hit take +20 % for 4 s (`brittle`) |
+| b | 200 | 5.8 | 2.8 | 170 | .5 | 5 | waves 12 u both ways, 75 %, stun .3 |
 | awake | 480 | as the branch | | ×1.25 | | | act every 18 s |
 
 **Does.** 1. Somebody on the ground in range and it is ready: wind-up .35 s, then `dmg` to **everybody** on the ground within `range`, the same at the rim as in the middle. 2. Those that are **burrowed** too, and they come up. Flyers that have been brought down too. 3. Otherwise it rests. Ground, std. No element. No direction: a door does not help.
+a: strikes when **four** stand in the ring (a large one counts as four), or when the first of them is about to walk out of it, so that nobody passes for free. With four there 244, with nine or more 330.
 b: waves from the nearest point of the road, half width 1.6, 11 u/s, those already hit by the blow not again.
-**Act.** Radius × 1.6: **900**, ap 30, stun 1.6, back 2 u. Falls off to 70 % at the rim.
+**Act.** Radius × 1.6: **1150**, ap 30, stun 1.6, back 2 u. Falls off to 70 % at the rim.
 **Ways.** 1: period +28 %, dmg +38 %. 2: with 5 inside (`{n}`) and at least 60 % of the cooldown gone; blows with fewer than 5 are 8 % weaker. **Signature**: a second fist 1.0 s later at half, behind the tower's other side, same circle. **Regalia**: a gold ring on the finger with a stone in the owner's colour.
 **Kinds.** HitSrc `blast`. Event `{ e: 'tower', k: 'quake', x, z, r }`; for the waves of b a second one with x2, z2 per direction.
 **Sound.** `titan_hit` (stone on earth, tail of gravel, `LIMIT` `[.12, 2]`), `stone_up` when the arm rises. Act `wake_titan`: a voice that is too low to be words, then the blow.
 **Icon.** A stone fist, from the front.
-**Worth.** 11 %, 12 · 28, 8.5 · a 56, b 45 · awake +36 (m). Per coin low in the open, double inside a bend with 14 u of road → `[23, 39, 65, 120, 116, 210, 200]`.
+**Worth.** 11 %, 12 · 28, 8.5 · a 56, b 45 with 185 and 138, aim 66 and 56 · awake +36 with 900 (m). Per coin low in the open, double inside a bend with 14 u of road → `[23, 39, 65, 120, 116, 210, 200]`.
 **Bot.** As brazier: `coverNear` with its range, at least 7 u; weight × that / 9.
 **Model.** ROCK.moss, no roof, LIGHT.amber in the cracks. Silhouette: a forearm out of the ground, fist on top.
 1 a fist of rough stone on a wrist, 1.9 high, grass on the knuckles · 2 a forearm with a bracelet of carved stone, cracks that glow before a blow · 3 the arm stands in a ring of broken floor, gold on the bracelet, small stones **float** around the fist and fall with it · a a fist twice as wide with a crown of rock on the knuckles · b an open hand that slaps, with rings in the ground that are always faintly there · awake: **half a face** has come up beside the arm: brow, one eye that is mostly shut, a nose with a birch on it. It opens the eye in the act.
@@ -983,7 +995,7 @@ b: waves from the nearest point of the road, half width 1.6, 11 u/s, those alrea
 | 1 | 80 | 9 | 2.8 | 56 | 2.0 | 4 | |
 | 2 | 70 | 9.5 | 2.6 | 94 | 2.1 | 5 | |
 | 3 | 105 | 10 | 2.4 | 140 | 2.2 | 6 | |
-| a | 185 | 10.5 | 2.0 | 160 | 2.4 | 9 | stun .7 |
+| a | 185 | 10.5 | 2.0 | 205 | 2.4 | 9 | stun .7 |
 | b | 190 | 10.5 | 9 | 1150 | 3.6 | 2 | ap 20 |
 | awake | 460 | as the branch | | ×1.25 | | | act every 16 s |
 
@@ -994,7 +1006,7 @@ b: trigger 1.6; only for a large one, a Crowned, a boss or 5 within its radius. 
 **Kinds.** **Zone** `rune` (r, `p`: 0 common, 1 great; `t` < .8 = not live). At most 18 from towers on the island: older towers wait.
 **Sound.** `rune_lay` (chalk on stone, `LIMIT` `[.4, 1]`), `rune_go` (one plucked low string and a crack, `[.08, 3]`). Act `wake_runes`: eight notes in a row, the last one thunder.
 **Icon.** A standing stone with one rune.
-**Worth.** 9 %, 10 · 26, 9 · a 43, b 40 · awake +49 (m). The tool starts with no runes lying; with a calm before the wave, as in the game, +15 to 25 % (r) → `[21, 35, 58, 107, 104, 200, 196]`.
+**Worth.** 9 %, 10 · 26, 9 · a 43 with 160, aim 55, b 40 · awake +49 (m). The tool starts with no runes lying; with a calm before the wave, as in the game, +15 to 25 % (r) → `[21, 35, 58, 107, 104, 200, 196]`.
 **Bot.** Plot with most road; early in a run rather than late, two at most.
 **Model.** ROCK.basalt, no roof, LIGHT.storm. Silhouette: three standing stones, uneven.
 1 two stones, a flat one between them like a desk, one rune each that glows by turns · 2 three stones, moss, a ring of small ones · 3 the middle stone **hangs** a little over the ground, turns, runes run up it; a chisel of light writes in the air when a rune is laid · a five thin stones in a circle with sparks between · b one huge slab, 3.2 high, with one single rune as large as a door · awake: **a book of stone** opens over them, pages like slabs that turn by themselves, and the line it writes runs as light down to the road.
@@ -1016,20 +1028,20 @@ b: trigger 1.6; only for a large one, a Crowned, a boss or 5 within its radius. 
 
 | | cost | range (ring) | count | dmg | touch r | turns | other |
 |---|---|---|---|---|---|---|---|
-| 1 | 100 | 5.0 | 3 | 22 | .75 | 2.2 rad/s | |
-| 2 | 85 | 5.3 | 4 | 35 | .75 | 2.1 | |
-| 3 | 130 | 5.6 | 5 | 52 | .75 | 2.0 | |
-| a | 215 | 8.0 | 2 | 190 | 1.15 | 1.4 | ap 10, knock 1 |
-| b | 210 | 2.0 to 6.5 | 8 | 56 | .75 | 1.7 | breathes in 10 s |
+| 1 | 100 | 5.0 | 3 | 20 | .75 | 2.2 rad/s | |
+| 2 | 85 | 5.3 | 4 | 32 | .75 | 2.1 | |
+| 3 | 130 | 5.6 | 5 | 48 | .75 | 2.0 | |
+| a | 215 | 8.0 | 2 | 175 | 1.15 | 1.4 | ap 10, knock 1 |
+| b | 210 | 2.0 to 6.5 | 8 | 76 | .75 | 1.7 | breathes in 10 s |
 | awake | 500 | as the branch | | ×1.25 | | | act every 16 s |
 
-**Does.** 1. `count` moons evenly on a circle round the tower, always, also in the calm (no harm then); speed `11 / range` u per second and radian × the tower's rate. 2. Anybody within `touch r` + own size of one takes `dmg`, ap 3, but the same monster at most every .4 s from all orreries. 3. Height: they follow the ground at .9 and rise to 2.2 when a flyer is within 1.5 of their way, so they always look as if they hit what they hit. 4. No target, no mode, never misses, never waits. Air and ground, std. Element **frost**. Jammed: they stand still and do nothing.
+**Does.** 1. `count` moons evenly on a circle round the tower, always, also in the calm (no harm then); speed `11 / range` u per second and radian × the tower's rate. 2. Anybody within `touch r` + own size of one takes `dmg`, ap 3, but the same monster at most every .4 s **from the same orrery** (`Mob.orb: number[]` by tower id, cleared with the wave). 3. Height: they follow the ground at .9 and rise to 2.2 when a flyer is within 1.5 of their way, so they always look as if they hit what they hit. 4. No target, no mode, never misses, never waits. Air and ground, std. Element **frost**. Jammed: they stand still and do nothing.
 **Act.** The moons stop on one line for .5 s. Then six comets, .3 s apart, each at the thickest place within ring × 2: **240** within 2.2, ap 10, frost.
 **Ways.** 1: one more at half the ring, 70 %. 2: 80 % speed for 1 s. **Signature**: ×2 speed for 4 s. **Regalia**: gold rings, one moon wears the owner's colour.
 **Kinds.** No net cost: the angle is `ang(t)` of game time, rate changes sent as `Tower.ramp`.
 **Sound.** `orb_hit` (a small cold glass note, one of five, `LIMIT` `[.06, 3]`), a very soft turning hum. Act `wake_orrery`: five notes that find the same chord, six falls.
 **Icon.** A ball with two rings and a small moon.
-**Worth.** 20 %, 18 · 50, 13 · a 78, b 48 · awake +64 (m) → `[26, 43, 71, 128, 124, 232, 222]`.
+**Worth.** 20 %, 18 · 50, 13 · a 78, b 48 (less than level 3: that is why b now has 76), aim 72 and 66 · awake +64 (m) → `[26, 43, 71, 128, 124, 232, 222]`.
 **Bot.** Plot where most road lies between .8 and 1.15 × ring from it (`ringCover`), weight × that / 5. Not if under 3 u.
 **Model.** ROCK.moon, ROOF.royal, LIGHT.frost. Silhouette: a column with wide thin rings, like a drawn planet.
 1 a column 1.6 high with a blue glass ball, one gold ring; three moons of pale stone with ice on one side · 2 two rings at a slant, star signs on the column · 3 the ball has left the column and **floats**, three rings turn through each other, small stars blink · a a long arm of gold on each side that points at its comet; these have tails · b the rings open and close like a flower · awake: **a dark half globe of night sky** stands over it, 2.4 wide, with real constellations in it, and the moons come out of it.
@@ -1079,7 +1091,7 @@ Fields: `hp` (percent), `income` (Hearth), `bow` (cooldowns), `rate` is **not** 
 |---|---|---|
 | role | Pays back what falls | Betaler tilbake det som faller |
 | text | Gathers a light from everyone who falls nearby, and sends it after the next ones. Sees those who hide. | Samler et lys fra alle som faller i nærheten, og sender det etter de neste. Ser dem som gjemmer seg. |
-| a | **Ghost Watch** · Six lights together become a knight. He does not remember what he is angry about. | **Gjengangere** · Seks lys sammen blir en ridder. Han husker ikke hva han er sint for. |
+| a | **Ghost Watch** · Six lights become a knight. He does not remember what he is angry about. | **Gjengangere** · Seks lys blir til én ridder. Han husker ikke hva han er sint for. |
 | b | **Fit to Burst** · Saves up, and gives somebody large all of it at once. | **Sprengfull** · Sparer opp, og gir en av de store alt på én gang. |
 | Awakening | **All Hallows** · Every {n} seconds the largest stand quite still while their souls have a look around. | **Allehelgensnatt** · Hvert {n}. sekund står de største bom stille mens sjelene deres ser seg om. |
 | way 1 | **Long Memory** · Gathers from {n} steps further away than it shoots. | **Langt minne** · Samler fra {n} skritt lenger unna enn den skyter. |
@@ -1091,8 +1103,8 @@ Fields: `hp` (percent), `income` (Hearth), `bow` (cooldowns), `rate` is **not** 
 | 1 | 90 | 9 | .45 | 30 | 20 | |
 | 2 | 75 | 9.5 | .40 | 50 | 25 | |
 | 3 | 120 | 10 | .36 | 84 | 30 | |
-| a | 200 | 10.5 | .36 | 86 | 36 | 6 lights = a ghost: hp 420, 69 each .9 s, 14 s, at most 4 |
-| b | 195 | 11 | | 90 | 30 | r 3.2, from 24 lights, or from 10 with a large one in range |
+| a | 200 | 10.5 | .36 | 86 | 36 | 6 lights = a ghost: hp 560, 130 each .9 s, 14 s, at most 5 |
+| b | 195 | 11 | | 98 | 30 | r 3.2, from 24 lights, or from 10 with a large one in range |
 | awake | 430 | as the branch | | ×1.25 | | act every 16 s |
 
 **Does.** 1. Whoever falls within range gives lights: 1 · small brood (`cost < .5`) ½ · large 6 · Crowned 5 · boss 20 · never more than it holds. The light flies to the lantern in .8 s. Two lanterns: the nearer one gets it. 2. One more every 2 s of a wave by itself. 3. Somebody in range and a light inside: one out every `period`, homing, 16 u/s, ap 4, at the first (if they fall meanwhile: at the next within 5). 4. What is left at the end of a wave stays. Air and ground, std. No element (light). `light: true`.
@@ -1103,7 +1115,7 @@ b: throws all it has: number × `dmg` × .8 within 3.2 of the strongest, flight 
 **Kinds.** projectile `soul`; soldier `ghost`; event `{ e: 'tower', k: 'soul', id, x, z, x2, z2 }` (x2, z2 the lantern). Lights inside = `Tower.ramp`.
 **Sound.** `soul_in` (a breath, upwards, `LIMIT` `[.1, 2]`), `soul_out` (the same, downwards, `[.08, 3]`). Act `wake_souls`: a choir of four, far away, singing something cheerful too slowly.
 **Icon.** A lantern with a small face of light in it.
-**Worth.** 11 %, 11 · 21, 7 · a 27, b 38 · awake +50 (m). The tool starts with an empty lantern and lets few fall; over a whole run with lights carried over I reckon 1.7 times that → `[22, 38, 63, 112, 113, 208, 205]`.
+**Worth.** 11 %, 11 · 21, 7 · a 27 with the ghosts of half the strength, aim 42, b 38 · awake +50 (m). The tool starts with an empty lantern and lets few fall; over a whole run with lights carried over I reckon 1.7 times that → `[22, 38, 63, 112, 113, 208, 205]`.
 **Bot.** Second half of the road, where most fall (`gone` by plot within 9); third tower or later.
 **Model.** ROCK.basalt, CLOTH.violet, LIGHT.aether. Silhouette: a hook with a lantern hanging from it, higher than it is wide.
 1 a bent iron post on a stone, a lantern as large as a head, one blue-green flame · 2 a small gate of stone with a hanging lantern, chains, candles on the steps · 3 a chapel without walls; the lantern **hangs from nothing**, lights swim about in it like fish; their number is what it holds (at most 12 drawn) · a tombstones round the foot that open a little, hands of light · b the glass has cracks, and swells as it fills · awake: **a great pale figure** in a cloak stands behind and holds the lantern in its hand; face never seen; it lifts the light in the act.
@@ -1132,13 +1144,13 @@ b: throws all it has: number × `dmg` × .8 within 3.2 of the strongest, flight 
 | b | 140 | 28 | 12 | 1.5 | frozen 1.6 s, 90 damage, frost |
 | awake | 320 | | | | act every 14 s |
 
-**Does.** 1. Stands across the road, blocks nobody, has no health. 2. Somebody on the ground walks through (within .7 of its line) and it has charges: gone in a flash, and out `push` further back along the same road (never closer to the gate than 5), same lane. `held` is let go. 3. Price in charges: 1, large ones 3, Crowned 2. Not enough: walks through. 4. **The same monster only once** per arch (`Mob.arch`, a bit for each road plot). It counts as being put back more than 4 u: 35 % for everybody else's pushes for 6 s. 5. Bosses: never sent. They take 2 charges and go back `2.0`. 6. Burrowed ones go under it, jumping ones over it. 7. Somebody who carries stolen coins on the way **out** is not sent anywhere. Ground, **path**. No element; b frost.
-**Act.** At least 4 within 7 u on the same road, none of them bosses: up to 16 of them, drawn in over .5 s, out between 6 and 9 from the gate. Uses no charges, and counts as their once.
-**Ways.** 1: 65 % speed for 3 s. 2: 12 (`{n}`). **Signature** as written; the second time half as far. **Regalia**: gold keystone, cloth in the owner's colour.
+**Does.** 1. Stands across the road, blocks nobody, has no health. 2. Somebody on the ground walks through (within .7 of its line) and it has charges: gone in a flash, and out `push` further back along the same road (never closer to the gate than 5), same lane. `held` is let go. 3. Price in charges: 1, large ones 3, Crowned 2. Not enough: walks through. 4. **The same monster only once** per arch (`Mob.arch`, a bit for each road plot). It counts as being put back more than 4 u: 35 % for everybody else's pushes for 6 s. No card, form or day is let off that rule (Rune's `onceagain` neither). 5. Bosses: never sent. They take 2 charges and go back `2.0`. 6. Burrowed ones go under it, jumping ones over it. 7. Somebody who carries stolen coins on the way **out** is not sent anywhere. Ground, **path**. No element; b frost.
+**Act.** At least 4 within 7 u on the same road, none of them bosses: up to **8** of them, drawn in over .5 s, **260** each (ap 10, b with frost), out between 6 and 9 from the gate at 65 % speed for 3 s. Uses no charges. **The same monster goes through any arch's act only once a wave**, whatever the arch and whoever owns it, and it counts as their once for that arch too.
+**Ways.** 1: 65 % speed for 3 s. 2: 12 (`{n}`). **Signature**: the same monster may be sent back twice by this arch's charges, the second time half as far. Not by the act. **Regalia**: gold keystone, cloth in the owner's colour.
 **Kinds.** event `{ e: 'tower', k: 'port', id, x, z, x2, z2 }` (9.3; `id` is the monster): the picture must not glide between the two places. It needs no flag: on the event, and whenever a monster is more than 6 u from where the last snapshot had it, `net/client.ts` takes the new place at once.
 **Sound.** `port_in`, `port_out` (the same sound backwards, `LIMIT` `[.12, 2]`). Act `wake_portal`: a very large straw.
 **Icon.** An arch with a spiral in it.
-**Worth.** On mixed traffic 3 %, 21 at 3 (11 per 100), 42 for a; against armour 47; nothing against flyers and bosses (m), awake +8 by the tool, more in a full run. Stands or falls with what shoots **behind** it → `[13, 25, 42, 78, 76, 132, 130]` × coins within 9 u of the 20 u before it / 300 (at most 1.6).
+**Worth.** On mixed traffic 3 %, 21 at 3 (11 per 100), 42 for a; against armour 47; nothing against flyers and bosses (m), awake +8 by the tool without the blow, aim +30 with it. Stands or falls with what shoots **behind** it → `[13, 25, 42, 78, 76, 132, 130]` × coins within 9 u of the 20 u before it / 300 (at most 1.6).
 **Bot.** The last road plot before the Hearth that has at least 20 u of covered road before it. Never together with a wall on the same road within 6 u in front.
 **Model.** ROCK.moon, no roof, LIGHT.rose (b: LIGHT.frost). Silhouette: one round arch over the road, `span` 3.8.
 1 an arch of old stones 2.6 high, in it a thin skin of light that ripples · 2 runes round it, two pillars, the skin turns slowly · 3 the keystones have let go and **float** in their places, ring of gold, one sees another bit of road through it: the one they will come out on · a a second, smaller arch of light stands where they come out (decal and a ring) · b the arch has grown over with ice, breath of frost · awake: **the arch has teeth**, and something like an eye in the top; it breathes, and everything loose on the road rolls a little toward it.
@@ -1151,7 +1163,7 @@ b: throws all it has: number × `dmg` × .8 within 3.2 of the strongest, flight 
 |---|---|---|
 | role | Lights that find their own way | Lys som finner veien selv |
 | text | Many small lights. Up in the air or down on the road is all the same to them. | Mange små lys. Oppe i lufta eller nede på veien er det samme for dem. |
-| a | **Stingers** · Six sharp ones at the same target. Wings first. | **Stikkalver** · Seks spisse på samme mål. Vinger først. |
+| a | **Stingers** · Six sharp ones at the same target. Wings first. | **Stikkere** · Seks spisse på samme mål. Vinger først. |
 | b | **Fairy Dance** · Eighteen at once. Hard to count, and hard to get away from. | **Alvedans** · Atten på én gang. Vanskelige å telle, og vanskelige å komme unna. |
 | Awakening | **Everybody Out** · Every {n} seconds all of them come out. | **Alle mann ut** · Hvert {n}. sekund kommer alle sammen ut. |
 | way 1 | **Curious** · Lights that lose their target go on to the next one, as often as they have to. | **Nysgjerrige** · Lys som mister målet sitt, flyr videre til det neste, så ofte de må. |
@@ -1168,7 +1180,7 @@ b: throws all it has: number × `dmg` × .8 within 3.2 of the strongest, flight 
 | awake | 460 | as the branch | | | ×1.25 | act every 16 s |
 
 **Does.** 1. Somebody in range: lets go of `count` lights at once, one for each monster in turn, those with least way left first; fewer monsters than lights: round again. 2. Homing, 13 to 16 u/s, each in its own curve, hit for `dmg` each (armour takes its share of every one: that is the weakness). 3. Target falls: on to the nearest within 4, once. Air and ground, std. Element **wild**. Mode: for 1 to 3 and b who goes first in the row, for a whom they all take (starts as Flyers, then Strongest).
-**Act.** 40 lights in 2.4 s, each at somebody by lot within range × 1.2: **70**, ap 5.
+**Act.** 40 lights in 2.4 s, each at somebody by lot within range × 1.2: **78**, ap 5.
 **Ways.** 1: no end to it, for up to 3 s. 2: range −2 (`{n}`), dmg +12 %. **Signature**: marks from the act last 8 s. **Regalia**: small gold lanterns in the branches, and the lights have the owner's colour at the core.
 **Kinds.** projectile `pixie` (small). At most 90 in the air from all trees; over that two become one with double damage. Net: 40 in 2.4 s is the worst; use `quiet` for all but the first of each throw and let guests make the curves from id and target.
 **Sound.** `pixie_out` (a handful of tiny bells, one sound for the whole throw, `LIMIT` `[.15, 2]`), `pixie_hit` (`[.07, 3]`). Act `wake_pixie`: laughter, very small, from all sides, and a fiddle.
@@ -1203,7 +1215,7 @@ b: throws all it has: number × `dmg` × .8 within 3.2 of the strongest, flight 
 | awake | 420 | as the branch | | +2 | | act every 15 s |
 
 **Does.** 1. Every tower within `range`: `reach` × (1 + `bonus`). Only the strongest pylon counts. Also for walls of thorns no, for bells and wells yes. 2. The `count` nearest **without** an element of their own (watch thimble lens toybox titan falcon souls, and portal): their hits carry the chosen one (`TowerX.lent`). Soldiers too. 3. All within range: `quick` for the clock in 1.3: .2, .3, .45, .5, .6. 4. The chosen element is the mode: fire, frost, storm, wild. May be changed any time, works after 1 s. 5. Jammed: nothing. Std, no attack. Two pylons beside each other with different elements: each tower takes that of the nearer. Embla's dragon and Ravn's copy take the pylon's element from it.
-**Act.** To the 6 nearest towers within its range (at least one): along each line 3 × **120** over 1.5 s to everyone within .8 of it, ap 10, in the air too, with its element. The towers at the ends +30 % pace for 4 s. Waits for somebody within .8 of any line, at most 6 s, then goes anyway.
+**Act.** To the 6 nearest towers within its range (at least one): along each line 3 × **120** over 1.5 s to everyone within .8 of it, ap 10, in the air too, with its element. The towers at the ends hit 30 % harder for 4 s. Waits for somebody within .8 of any line, at most 6 s, then goes anyway.
 **Ways.** 1 as written, for reach and element. 2: `{t}` = 2.5. **Signature**: order fire, frost, storm, wild, fire. So one tower can set off a reaction by itself, every other second at best. **Regalia**: gold claws, runes in the owner's colour.
 **Kinds.** event `{ e: 'tower', k: 'ley', id, x, z, x2, z2, r }`, one for each line. `Tower.lent` 3 bits (so that guests draw the coloured edge on a tower that has borrowed).
 **Sound.** a hum in the key of the music, one fifth higher for each level; `ley_switch` when the element is changed (one of four notes). Act `wake_pylon`: a choir of wires.
@@ -1240,12 +1252,12 @@ The four crystals are four joints (`e1` to `e4`): chosen = up and lit, others ha
 
 **Does.** Every `period`: 1. The strongest in range (bosses first), rather one who is not cursed: takes `brittle` more from everybody for 5 s (bosses 60 % of it) and `dps` poison for 5 s. Does not add up with Brittle Ice, the Gyrfalcons or the titan: the highest counts. 2. The `count` dearest of the small ones in range, never a Crowned, never a boss, not the cursed one: **toad**. Toad: speed ×.3, armour and shield 0, does nothing but hop: no bite, throw, heal, thieving, digging, jumping. One that flies falls down. Shell-rollers stop rolling. It takes hits as itself, keeps its health and its coins, and becomes itself again. Not again until 4 s after. Air and ground, std. Element **wild** (curse, poison's first hit and the change).
 b: the cursed one falls: the curse goes on to the strongest within 6, with the time that is left plus 2 s.
-**Act.** Needs 4 in range × 1.25. All under cost 8, no Crowned: toads for 5 s, and take +50 %. All others there: curse of +35 % for 5 s and **250**.
+**Act.** Needs 4 in range × 1.25. All under cost 8, no Crowned: toads for 5 s, and take +50 %. All others there: curse of +35 % for 5 s and **450**.
 **Ways.** 1: within 2.0. 2: 10 (`{n}`). **Signature**: falls as a toad: 25 % of its full health within 1.6 to the others, at most 300, wild. **Regalia**: gold teeth, a feather in the owner's colour.
 **Kinds.** `Enemy.flags` `EF.TOAD = 1 << 27` (monsters.md has 22 to 24, heroes.md 25 and 26). Toads are one instanced mesh, 420 triangles, in the skin colour of the one it was, with its hat if it had one.
 **Sound.** `hex_word` (a dry whisper backwards, `LIMIT` `[.3, 2]`), `toad` (croak, five of them, `[.15, 3]`). Act `wake_hex`: one enormous croak, silence, then all of them.
 **Icon.** A carved mask with a tongue, a toad on its head.
-**Worth.** 14 %, 15 · 29, 9 · a 52, b 71 · awake about +25 (r; the tool gave +17 before the last change) → `[22, 37, 62, 110, 114, 190, 196]`. The curse is worth what the others do: with fewer than four towers in reach of the same road ×.6.
+**Worth.** 14 %, 15 · 29, 9 · a 52, b 71 · awake aim +38 (r; the tool gave +17 with 250 and a shorter curse) → `[22, 37, 62, 110, 114, 190, 196]`. The curse is worth what the others do: with fewer than four towers in reach of the same road ×.6.
 **Bot.** Where most towers see the same road, as globe. One.
 **Model.** TIMBER and BEAM on ROCK.moss, CLOTH.violet, LIGHT.wild. Silhouette: a tall carved pole of faces. (`Nidstang`: a pole that one sets up to wish somebody ill. They did have them.)
 1 a pole 2.0 high with one mask, tongue out, a horse's skull on top · 2 two masks, one cross, one amused; rags that wave; small bones on a string · 3 three masks that turn **each their own way** with air between them, eyes lit green · a a fat stone toad sits on top with a crown, smaller ones round the foot; one of them blinks · b one single eye, 1.1 wide, lid of wood, that follows its victim · awake: **the masks have come off the pole** and hang round it in the air, five of them as large as shields, talking without a sound.
@@ -1257,12 +1269,12 @@ b: the cursed one falls: the curse goes on to the strongest within 6, with the t
 | | EN | NO |
 |---|---|---|
 | role | Bursts in the air | Sprenger i lufta |
-| text | Fires at the sky, and it bursts wide. Those on the ground get the sparks. | Skyter mot himmelen, og det smeller bredt. De på bakken får gnistene. |
+| text | Fires upwards, and it bursts right across the sky. Those on the ground get the sparks. | Skyter opp, og så smeller det over hele himmelen. De på bakken får gnistene. |
 | a | **Chrysanthemum** · Seven stars fall out of every burst, and they land. | **Krysantemum** · Sju stjerner faller ut av hvert smell, og de lander. |
 | b | **Blinding Light** · So bright that wings forget what they are for. | **Blendende lys** · Så lyst at vinger glemmer hva de er til for. |
 | Awakening | **The Grand Finale** · Every {n} seconds it is New Year's Eve. | **Storslått finale** · Hvert {n}. sekund er det nyttårsaften. |
 | way 1 | **Low Burst** · Bursts lower. More for those on the ground, a little less for those above. | **Lavt smell** · Smeller lavere. Mer til dem på bakken, litt mindre til dem i lufta. |
-| way 2 | **Wide Burst** · Reaches wider in the air, and not as far away. | **Bredt smell** · Rekker bredere i lufta, men ikke så langt av sted. |
+| way 2 | **Wide Burst** · Reaches wider in the air, and not as far away. | **Stort smell** · Rekker videre ut i lufta, men ikke så langt av sted. |
 | signature | The last four rockets have other colours, and they mean it. | De fire siste rakettene har andre farger, og de mener det. |
 
 | | cost | range | period | dmg | radius | on the ground (`bonus`) | other |
@@ -1270,19 +1282,19 @@ b: the cursed one falls: the curse goes on to the strongest within 6, with the t
 | 1 | 95 | 12 | 2.6 | 42 | 3.0 | 40 % | |
 | 2 | 80 | 12.5 | 2.4 | 68 | 3.3 | 40 % | |
 | 3 | 125 | 13 | 2.2 | 104 | 3.6 | 40 % | |
-| a | 210 | 13.5 | 2.2 | 104 | 3.6 | 50 % | 7 stars, 34 %, r 1.6 |
+| a | 210 | 13.5 | 2.2 | 104 | 3.6 | 50 % | 7 stars, 25 %, r 1.6 |
 | b | 205 | 14 | 2.2 | 124 | 4.0 | 40 % | stun 1.0, flyers down 2 s |
 | awake | 480 | as the branch | | ×1.25 | | | act every 18 s |
 
 **Does.** 1. Place with the most in range: a flyer counts 3, a walker 1, and if the one in the middle flies +4 more. 2. A rocket, flight .5 s + .03 per u, leads the target. 3. Bursts at the flyers' height: everyone in the air within `radius` takes `dmg`, everyone on the ground below `bonus` of it, ap 4 (`dmg` the same all the way out). Air and ground, std. Element **fire**. No direction.
-a: seven stars on a ring of 2.6 under it, .45 s later, ground: `dmg` · .34 within 1.6 each, ap 3, fire.
+a: seven stars on a ring of 2.6 under it, .45 s later, ground: `dmg` · .25 within 1.6 each, ap 3, fire.
 b: in the air: stun 1 s, then `bringDown` 2 s. On the ground stun .6, only if it burst over walkers alone.
 **Act.** 10 rockets in 2.2 s. Each at the thickest place of flyers within range × 1.1, or of walkers if none: **210** within 3, half on the ground, ap 8.
 **Ways.** 1: ground +16 points, air −10 %. 2: radius +.5 in the air, range −1.5. **Signature**: rockets 7 to 10 carry frost, storm, wild, frost. Six kinds of bang in two seconds. **Regalia**: gold tubes, the burst has the owner's colour in its heart.
 **Kinds.** projectile `rocket`, `star`.
 **Sound.** `mortar_up` (thump and a whistle that rises, `LIMIT` `[.15, 2]`), `mortar_burst` (dry crack and crackle, `[.1, 3]`). Act `wake_mortar`: ten of them, in time with the music.
 **Icon.** A slanting tube with a burst over it.
-**Worth.** 18 %, 17 (53 in the air) · 47, 13 (143) · a about 95, b 75 · awake +45 (m) → `[26, 44, 72, 128, 122, 224, 216]`.
+**Worth.** 18 %, 17 (53 in the air) · 47, 13 (143) · a about 95 with 34 %, aim 84, b 75 · awake +45 (m) → `[26, 44, 72, 128, 122, 224, 216]`.
 **Bot.** In the middle of the island where the flyers' lines pass; before falcon when they are many and small (`bats`).
 **Model.** ROCK.sun, CLOTH.crimson and gold, LIGHT.ember. Silhouette: a fat tube at a slant, with a star on it.
 1 a short bronze tube on a stone cradle, a heap of paper rockets, a lantern · 2 a longer tube with a dragon's mouth, a wheel to aim it, a small awning in stripes · 3 three tubes round each other, stars that **float** round the mouth, a gold moon as sight · a the tube opens like a flower with seven petals · b a big silver shell like a mirror round the mouth · awake: **a battery** of five tubes in a half circle with the great one in the middle; sparks run along the fuses before the act; paper in all colours drifts over the whole range afterwards.
@@ -1333,6 +1345,8 @@ Common labels: period `Every` / `Hvert` · radius `Blast` / `Treffområde` · st
 | wake.ring | {price} · {name} | {price} · {name} |
 | wake.taken | You already have one awake: {tower}. | Du har allerede ett som er våkent: {tower}. |
 | wake.asleep | It is asleep. You can learn to wake it in the Armoury. | Det sover. Å vekke det lærer du i Våpenkammeret. |
+| wake.taste | It wants to show you something. | Det har noe å vise deg. |
+| wake.tasteOnce | The first time is free. Except for the coins. | Første gang er gratis. Bortsett fra myntene. |
 | wake.banner | {tower} is awake | {tower} er våken |
 | wake.ready | It is ready. It waits for something worth the trouble. | Det er klart. Det venter på noe som er verdt bryet. |
 | mode.0 · 1 · 2 | First · Strongest · Flyers | Først · Sterkest · Flygende |
@@ -1359,11 +1373,15 @@ Common labels: period `Every` / `Hvert` · radius `Blast` / `Treffområde` · st
 
 ### 7.3 Blessings and stars that touch towers
 
-`growth.md` has them; this is where they bite. Multiply, then hold inside the limits: an act never sooner than **half** its time; an awakening never under **half** its price; rate never over 2.6 (4.0 under the Great Bell); `reach` never over ×1.5.
+`growth.md` has them; this is where they bite. Multiply, then hold inside the limits: an act never sooner than **half** its time; an awakening never under **half** its price; `reach` never over ×1.5. **Rate**: everything that stands (bells, drums, Full Tilt) adds up to at most 2.6; what a Warden does for a few seconds (only Tinn's signal) is laid on top, × 1.25, so that it is felt also where a bell stands; the Great Bell lifts the roof to 4.0. Speed for towers belongs to these and to nobody else: whatever else helps a tower gives it blows, reach, armour or freedom, never pace (Pack Leader, a star, is the one small exception: .12, and it counts under the roof).
+
+**What a Warden can do for a tower**, all in `TowerX`, read in one place each (`contracts.md` B6): `hard { k, t }`, everything it does × (1 + k), the strongest source counts (Light over the Land, Beacon, Defiance) · `temper { n, t, … }`, the next n blows count double and jump on as storm (Tora) · `line { t, far }`, ignores armour and reaches further (Naal) · `free`, cannot be jammed for so long (Battle Cry, In Her Lee, Dedication, Safe Knot). A **blow** is one shot, one throw, one pulse of a cloud, one swing of somebody the tower has sent: each tower wraps it in `w.blow(x, (mul) => …)` and multiplies with `mul` (`contracts.md` B1).
+
+**One purse for coins on the side.** Everything that is not bounty, mine, wave bonus, a star or Golden Touch (Retrievers, Toll, Toad Skins, Alchemy, Window Seat, a shade's pocket and the like) goes through `w.extra(n, x, z)` and gives the **whole team at most 25 coins a wave together** (`World.extraLeft`, filled up when a wave begins; in the calm it counts to the wave before). When it is empty nothing falls and nothing is said. They are drawn as small **silver** coins.
 
 | what | where |
 |---|---|
-| `oldmagic`, `hammer5`, step 5 | `wakeCost()`, `actT` |
+| `oldmagic`, `hammer5`, `hammer6`, `hammer7`, step 1 | `priceOf` (`contracts.md` A2.3) and nothing else; `oldmagic` also `actT` |
 | `readymade` | the order is for level 1, `craft` as usual, and it stands at level 2 |
 | `grandfatherclock` | period, cooldown of thrown birds, moons, charges of the arch, runes. Not the act, not the well's 4 s |
 | `spotter` | goes before `mode`, not before Tinn's signal |
@@ -1380,10 +1398,10 @@ const WORTH: Record<TowerId, number[]> = {
   watch: [15, 27, 43, 86, 86, 190, 190],
   thimble: [21, 38, 62, 116, 118, 212, 214],
   pins: [12, 18, 28, 54, 50, 110, 104],
-  globe: [19, 35, 54, 98, 100, 186, 190],
+  globe: [17, 34, 54, 96, 100, 186, 190],
   lens: [25, 43, 68, 130, 127, 226, 220],
   leyden: [27, 47, 74, 133, 127, 238, 230],
-  lavender: [23, 40, 65, 112, 117, 208, 212],
+  lavender: [23, 40, 65, 116, 117, 210, 212],
   toybox: [25, 43, 67, 118, 112, 208, 198],
   musicbox: [12, 23, 38, 76, 77, 150, 146],
   moneybox: [16, 23, 32, 40, 46, 90, 96],
@@ -1404,7 +1422,7 @@ const WORTH: Record<TowerId, number[]> = {
 };
 ```
 
-The ten old ones keep their first five numbers. The new ones are set from the strengths I measured, on the same scale (leyden 27 = 19 %). **Refit them after the build**: one run of the tool per tower, then `WORTH[id][i] = 27 · strength / 19`, half way from the number here.
+The ten old ones keep their first five numbers, but globe and lavender.a. The new ones are set from the strengths I measured, on the same scale (leyden 27 = 19 %). **Refit them after the build**: one run of the tool per tower, then `WORTH[id][i] = 27 · strength / 19`, half way from the number here.
 
 `HELPS`: globe toybox musicbox pins wind portal moonwell pylon hex.
 `PIERCING` (names with the branch, as today) gets also: titan titana titanb runes runesa runesb roost roosta roostb hex hexa hexb orrerya braziera soulsb pixiea.
@@ -1446,7 +1464,7 @@ export type ElementId = 'fire' | 'frost' | 'storm' | 'wild';
 TowerId += 'falcon' | 'roost' | 'brazier' | 'wind' | 'titan' | 'runes' | 'orrery' | 'moonwell' | 'souls' | 'portal' | 'pixie' | 'pylon' | 'hex' | 'mortar'   // appended in this order; the order is the 24 bits of a hand
 Tower.level: 1 | 2 | 3 | 4 | 5;
 Tower.by: number      // -1..3
-Tower.craft: number   // 0..5, +10 for way 2 (growth.md 6.5); 4 bits on the line
+Tower.craft: number   // 0..5, or 12..14 = step 2..4 with way 2 (growth.md 6.5); 4 bits on the line
 Tower.mode: number    // 0..3: aim, or the pylon's element
 Tower.act: number     // 0..1, how near the next act is
 Tower.lent: number    // 0..4, the element a pylon gives it
@@ -1455,7 +1473,7 @@ Enemy.mark: number    // 0..4
 EF.TOAD = 1 << 27
 HitSrc += 'react' | 'curse'
 ProjectileKind += 'falcon' | 'soul' | 'pixie' | 'rocket' | 'star' | 'nugget' | 'seed'
-ZoneKind += 'drake' | 'rune' | 'flamewall' | 'ball'
+ZoneKind += 'drake' | 'rune' | 'flamewall' | 'ball' | 'twister'
 Zone.path?: number; Zone.v?: number                        // moving ones: u per s along path, minus = against the traffic; Zone.p?: number (rune: 0 common, 1 great)
 SoldierKind += 'ghost' | 'rider'
 Command += { t: 'mode'; plot: number; mode: number }
@@ -1469,7 +1487,7 @@ RunStats += { reactions: number; reactKinds: number; react: number[]; reactDmg: 
 TowerStats += push · arc · cap · quick · hit · free          // all also in ZERO, all 0 there
 TowerDef: − object, − unlock; + element: ElementId | ''; light?: true; plot: 'std' | 'path' | 'both'; modes?: number[]; wake: Wake; ways: [Way, Way]; sig: L
 interface Wake { name: L; desc: L; cost: number; every: number; power: number; v: Record<string, number> }
-interface Way { name: L; desc: L; v: Record<string, number> }
+interface Way { name: L; desc: L; v: Record<string, number>; less?: Record<string, number> }   // less: what it costs; falls out at step 5
 towerStats(type, level, branch, craft = 0)                    // level 5 = the branch × power; ways applied here where they are plain numbers
 ```
 
@@ -1489,7 +1507,7 @@ Field by field, so that nobody has to guess:
 
 `describeTower`, `towerName`, `towerDesc` take level 5: the name becomes `{branch}` with the act's name as a line of its own under it.
 
-Host only, in `TowerX` (`src/sim/towers.ts`), lost without harm unless noted: `actCd` (**kept**, `revive.ts`, from `act`), `reactT`, `quick`, `reach`, `hit`, `surge`, `rest` (way 1 of several), `souls` (**kept** through `ramp`), `charges` (**kept** through `ramp`), `passUntil`. In `Mob`: `markT markBy reactT crackT last ripe gustT orbT toadT arch downT`. `arch` is a bit per road plot and is lost with the host: then they may be sent once more. Fine.
+Host only, in `TowerX` (all fields: `contracts.md` B1), lost without harm unless noted: `actCd` (**kept**, `revive.ts`, from `act`), `reactT`, `quick`, `reach`, `hit`, `surge`, `rest` (way 1 of several), `souls` (**kept** through `ramp`), `charges` (**kept** through `ramp`), `passUntil`. In `Mob`: `markT markBy reactT crackT last ripe gustT orb toadT arch downT`. `arch` is a bit per road plot and is lost with the host: then they may be sent once more. Fine.
 
 ### 9.2 On the line
 
@@ -1542,7 +1560,7 @@ Roof of levels: `sim.ts:106, 119, 139`, `bot.ts:132`, `towers.ts` (`lvl`, `upgra
 
 ### 10.2 Tests (`tests/sim-towers.test.ts`, new `tests/elements.test.ts`, `tests/hand.test.ts`)
 
-- All 24: build at level 1, go to 5 in both branches, each hits what its badge says and never anything else. `air: false` never harms one that flies. `falcon` never harms one that has walked all its life, except with its act.
+- All 24: build at level 1, go to 5 in both branches, each hits what its badge says and never anything else. `air: false` never harms one that flies. `falcon` never harms one that walks, **unless it has been thrown into the air** (`EF.LOW` on a walker; a bird under way may land its blow up to .6 s after), except with its act. The same for every rule that says flyers: Falcon Eyes, Wyvern Bane, Tinn's Skewer.
 - Six pairs, both orders, same result. Mark 4 s, pause 6 s, bosses 4 s. Same element: no reaction. One tower: no more than one each 2.5 s (1.0 with pylon.b). Great: no more than 12. No reaction marks, except wildfire.
 - Burning does not mark. Smoke does. A portal never sends the same one twice, never a boss, never one with loot on the way out.
 - Runes: never over `cap`, none nearer than 6 to the gate, still there after the wave, gone with the tower.
@@ -1550,10 +1568,16 @@ Roof of levels: `sim.ts:106, 119, 139`, `bot.ts:132`, `towers.ts` (`lvl`, `upgra
 - Toads: no bite, no throw, no theft, no mending, no door; wings fall; health unchanged when they turn back; coins the same.
 - One awakening a player; a friend's does not count; the one who leaves; selling gives the place back; two with `hammer6`.
 - Act waits for its condition and fires within .2 s of it. Jam stops its clock. `{ n }` in the texts equals `every`.
-- Ways: every one changes something measurable; switching `craft` from 3 to 13 changes which.
-- Host change in the middle of an act, with eight souls in the lantern and three runes on the road: all still there.
+- Ways: every one changes something measurable; switching `craft` from 2 to 12 changes which.
+- Host change: everybody stands as at the last calm: level, points, ranks, cards, hand, eight souls in the lantern, charges of the arch, the clock of the act. Runes on the road are **laid anew** at once when the calm is taken up (as many as lay there, by the tower's own rule). A wave that was going on begins again.
+- One roof for coins: all sources at once, one wave: 25, never 26. Mine, bounty and stars outside it.
+- An arch's act: 20 monsters under two awakened arches: nobody through twice, never more than 8 at a time.
+- Ballista awakened on the first island; a `w` tower awakened on the second, and `0` after the run. `taste` is not used up by a run where it was not awakened.
+- Way `less`: at step 5 both `v`, no `less`.
+- Strengths per coin (10.3): the test fails outside the bands.
 - `cleanCommand('mode')`, `guard.seat(hand)`. Codec: bytes of a hard picture under budget.
-- `suggestHand`: 11 rows of 3.2, 5000 random sets. `dailyHand`: 400 dates.
+- `suggestHand`: 12 rows of 3.2, 5000 random sets; with all learned: consecutive islands share at most five, all 24 come up. `dailyHand`: 400 dates.
+- Words against elements (`tests/words.test.ts`): no tower whose role, text or branch says flyers, wings or air carries an element that more than one flying kind is tough against.
 - Words: world.md's test over `content/towers.ts`.
 
 ### 10.3 Balance list, in this order
@@ -1562,18 +1586,19 @@ Roof of levels: `sim.ts:106, 119, 139`, `bot.ts:132`, `towers.ts` (`lvl`, `upgra
 
 | what | should land in |
 |---|---|
-| level 1, per 100 coins | 10 to 20 (falcon counted in the air only: 40 to 60) |
-| level 3 | 7.5 to 15 |
-| a, b | 7 to 14, and a and b within a third of each other on average over the five kinds of traffic |
-| awake, over its branch, per 100 coins | 7 to 16 |
+| level 1, per 100 coins | **9 to 22** (falcon counted in the air only: 40 to 60) |
+| the step from 3 to a and from 3 to b, per 100 coins | **9 to 22**, and a and b within a third of each other on average over the five kinds of traffic |
+| level 3, whole price | 7.5 to 15 |
+| awake, over its branch, per 100 coins | **9 to 16** |
+| measured in a set-up of their own, same bands | pins (in front of four towers; as today ± 5, it is the road plots that hold it back), musicbox, pylon and hex (beside four), portal (20 u of covered road behind it), moonwell and moneybox (over a whole run) |
 | no tower best in all five kinds of traffic | |
 | reactions | 10 to 20 % of all damage by the good bot over whole runs; over 22 % → `own` 3.0 |
 | hand | the good bot with `suggestHand` wins no more than 6 points more than with the best of ten random hands that pass the checks, and no less than 4 points fewer |
 | old islands with the old ten only | as today ± 3 points |
 
-If one is off: change `dmg` or `dps` first, then period, never price (the prices have been chosen so that one can remember them).
+The first three rows are a test (`tests/tower-worth.test.ts`, slow suite): it fails outside the band. If one is off: change `dmg` or `dps` first, then period, never price (the prices have been chosen so that one can remember them).
 
-What I measured with a rough copy (two or three seeds, hero Linnea or none), so that one can see whether the real one behaves likewise. Strength in percent for one more:
+What I measured with a rough copy (two or three seeds, hero Linnea or none), so that one can see whether the real one behaves likewise. **With the numbers as they were then**; where a sheet says `aim`, the number has been changed since to bring it into the band, and the sheet counts. Strength in percent for one more:
 
 | | 1 | 3 | a | b | a awake |
 |---|---|---|---|---|---|
@@ -1598,7 +1623,7 @@ What I measured with a rough copy (two or three seeds, hero Linnea or none), so 
 | toybox | 15 | 26 | 48 | | 83 |
 | globe | 26 | | 106 | | 139 |
 
-Strongest per coin among the new: roost and orrery at level 1. If they are in every good hand after a week of bots, take 6 % of their damage before anything else.
+Strongest per coin among the new: roost and orrery at level 1. The orrery has already lost 8 % for that. If the roost is in every good hand after a week of bots, take 6 % of its damage before anything else.
 
 Not measured, only reckoned: moonwell, ways, signatures, pylon awake, the last values of hex awake and the Great Bell.
 
@@ -1607,5 +1632,6 @@ Not measured, only reckoned: moonwell, ways, signatures, pylon awake, the last v
 - No fifth element, no tower that changes element by itself except with the pylon.
 - No tower that needs to be steered. One button, on six of them.
 - No act that stops a boss for more than .9 s.
-- No tower that earns coins beside the mine; the toll and the toad skins are capped at 12 and 10 a wave.
+- No steering of the whirlwind: a button for its direction was tried on paper. It can only ever push along the road, so there was nothing to choose.
+- No tower that earns coins beside the mine; toll, toad skins and the falcons' finds are capped at 12, 10 and 8 a wave, and all of them together by the purse of 7.3.
 - No wall number two. Only the Bramble Wall blocks, so the road stays readable.

@@ -4,7 +4,7 @@
  */
 import { Batch, ball, beam, box, chain, cyl, extrude, lathe, ring, rrect, sheet, stone, sweep, tube, window, type Slope, type V2, type V3 } from '@/kit';
 import { shingle } from './roofing';
-import { GILT, HONEY, TAR, TAR_DARK, TAR_WARM, archHole, column, crest, dragon, interlace } from './carving';
+import { GILT, HONEY, TAR, TAR_DARK, TAR_WARM, archHole, column, crest, dragon, interlace, sunwheel } from './carving';
 
 const F = 0.55;                                   // floor on its boulders
 const SV = { x: 4.05, z: 4.7 }, AI = { x: 2.8, z: 3.45 }, NA = { x: 1.75, z: 2.4 };   // half sizes: gallery, aisle, nave
@@ -79,14 +79,15 @@ function lantern(b: Batch, p: V3, s = 1): void {
 }
 
 /** Steep gable along local Z between z0 and z1 (ridge), eave half width hx + over, with bargeboards, crest and optional dragons. */
-function gable(b: Batch, hx: number, z0: number, z1: number, y0: number, ridge: number, o: { over?: number; og?: number; dragons?: [boolean, boolean]; ds?: number; crest?: number; tw?: number; tl?: number; moss?: number } = {}): void {
+function gable(b: Batch, hx: number, z0: number, z1: number, y0: number, ridge: number, o: { over?: number; og?: number; dragons?: [boolean, boolean]; alive?: boolean; ds?: number; crest?: number; tw?: number; tl?: number; moss?: number } = {}): void {
   const ov = o.over ?? 0.5, og = o.og ?? 0.45, m = (ridge - y0) / hx, ex = hx + ov, ey = y0 - ov * m * 0.72, za = z0 - og, zb = z1 + og;
   for (const s of [1, -1]) plane(b, s > 0 ? { a: [ex, ey, zb], b: [ex, ey, za] } : { a: [-ex, ey, za], b: [-ex, ey, zb] }, s > 0 ? { a: [0.02, ridge, zb], b: [0.02, ridge, za] } : { a: [-0.02, ridge, za], b: [-0.02, ridge, zb] }, { hollow: 0.16, tw: o.tw, tl: o.tl, moss: o.moss });
   const L = zb - za, c = (za + zb) / 2; for (const s of [1, -1]) b.add(beam([s * 0.1, ridge + 0.02, za], [s * 0.1, ridge + 0.02, zb], 0.28, 0.06, { up: [s * Math.sin(Math.atan(m)), Math.cos(Math.atan(m)), 0], rng: b.rng }), 'wood.tar', { color: TAR_WARM });
   if (o.crest !== 0) crest(b, L - 0.3, { at: [0, ridge + 0.12, c], rot: Math.PI / 2, h: o.crest ?? 0.42 });
-  for (const [k, z] of [[0, zb], [1, za]] as const) { const sg = k ? -1 : 1; for (const s of [1, -1]) { const pts: V3[] = []; for (let q = 0; q <= 7; q++) { const t = q / 7; pts.push([s * ex * (1 - t) * 1.02, ey + (ridge - ey) * t - 0.16 * Math.sin(Math.PI * t) + 0.02, z + sg * 0.05]); } b.add(sweep(rrect(0.09, 0.36, 0.025), pts, { seg: 8, up: [0, 1, 0] }), 'wood.tar', { color: TAR_WARM, wear: 0.12 }); b.add(sweep(rrect(0.05, 0.1, 0.015), pts.map((p): V3 => [p[0], p[1] + 0.02, p[2] + sg * 0.06]), { seg: 8, up: [0, 1, 0] }), 'wood.tar', { color: HONEY, wear: 0.15 }); } if (o.dragons?.[k]) dragon(b, { at: [0, ridge + 0.1, z - sg * 0.1], rot: -sg * Math.PI / 2, s: o.ds ?? 0.95 }); }
+  for (const [k, z] of [[0, zb], [1, za]] as const) { const sg = k ? -1 : 1; for (const s of [1, -1]) { const pts: V3[] = []; for (let q = 0; q <= 7; q++) { const t = q / 7; pts.push([s * ex * (1 - t) * 1.02, ey + (ridge - ey) * t - 0.16 * Math.sin(Math.PI * t) + 0.02, z + sg * 0.05]); } b.add(sweep(rrect(0.09, 0.36, 0.025), pts, { seg: 8, up: [0, 1, 0] }), 'wood.tar', { color: TAR_WARM, wear: 0.12 }); b.add(sweep(rrect(0.05, 0.1, 0.015), pts.map((p): V3 => [p[0], p[1] + 0.02, p[2] + sg * 0.06]), { seg: 8, up: [0, 1, 0] }), 'wood.tar', { color: HONEY, wear: 0.15 }); } if (o.dragons?.[k]) { const at: V3 = [0, ridge + 0.1, z - sg * 0.1], rot = -sg * Math.PI / 2, s = o.ds ?? 0.95; if (o.alive) b.node(`dragon${k}`, at, rot, (n) => dragon(n, { at: [0, 0, 0], s })); else dragon(b, { at, rot, s }); } }
 }
-function cross(b: Batch, at: V3, s = 1, color = GILT): void { b.at(at, 0, () => { const S = 'gold'; b.add(lathe([[0, 0], [0.07, 0], [0.05, 0.1], [0.1, 0.17], [0.03, 0.24], [0, 0.24]].map(([r, y]): V2 => [r * s, y * s]), 8), S, { color }); b.add(box(0.055 * s, 0.72 * s, 0.05 * s, { bevel: 0.012 }), S, { at: [0, 0.55 * s, 0], color }); b.add(box(0.42 * s, 0.055 * s, 0.05 * s, { bevel: 0.012 }), S, { at: [0, 0.66 * s, 0], color }); for (const [x, y] of [[-0.22, 0.66], [0.22, 0.66], [0, 0.92]]) b.add(ball(0.05 * s, 7), S, { at: [x * s, y * s, 0], color }); }); }
+/** the wheel of the sun on a short gilt foot: eight spokes, one for each island that was there when the church was raised */
+function wheel(b: Batch, at: V3, s = 1, color = GILT): void { b.at(at, 0, () => { b.add(lathe([[0, 0], [0.07, 0], [0.05, 0.1], [0.1, 0.17], [0.03, 0.24], [0.028, 0.42], [0, 0.42]].map(([r, y]): V2 => [r * s, y * s]), 8), 'gold', { color }); sunwheel(b, [0, 0.72 * s, 0], 0.27 * s, 0.055 * s, 0.05 * s, 'gold', color, 12); }); }
 
 /** Round apse: gallery, drum, conical roofs. Centre at (0, z). */
 function apse(b: Batch, z: number): void {
@@ -98,10 +99,10 @@ function apse(b: Batch, z: number): void {
   const nb = 13; for (let i = 0; i <= nb; i++) { const a = H + (i / nb) * Math.PI, at: V3 = [Math.sin(a) * R0, Y.sill + 0.06, z + Math.cos(a) * R0]; column(b, Y.g0 - Y.sill - 0.1, 0.07, { at, seg: 8 }); }
   cone(R0 + 0.48, Y.g0 - 0.12, CI.x - 0.1, Y.g1 - 0.1); arcWall(CI.x - 0.12, Y.g1 - 0.4, Y.a0 - 0.1, H, 3 * H, 0.24); cone(CI.x + 0.3, Y.a0 - 0.2, 0.5, Y.a1 - 0.1);
   // little round turret on top
-  arcWall(0.5, Y.a1 - 0.5, Y.a1 + 0.62, 0, 4 * H, 0.2); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.3; b.add(box(0.16, 0.34, 0.05, { bevel: 0.01 }), 'coal', { at: [Math.sin(a) * 0.54, Y.a1 + 0.28, z + Math.cos(a) * 0.54], rot: a }); } cone(0.82, Y.a1 + 0.5, 0.05, Y.a1 + 2.2, true, 0.25); cross(b, [0, Y.a1 + 2.12, z], 0.8);
+  arcWall(0.5, Y.a1 - 0.5, Y.a1 + 0.62, 0, 4 * H, 0.2); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.3; b.add(box(0.16, 0.34, 0.05, { bevel: 0.01 }), 'coal', { at: [Math.sin(a) * 0.54, Y.a1 + 0.28, z + Math.cos(a) * 0.54], rot: a }); } cone(0.82, Y.a1 + 0.5, 0.05, Y.a1 + 2.2, true, 0.25); wheel(b, [0, Y.a1 + 2.12, z], 0.8);
 }
 
-/** The whole building. Returns nothing; nodes: 'cock', 'ridgebell'. */
+/** The whole building. Returns nothing; nodes: 'cock', 'ridgebell', 'dragon0', 'dragon1'. */
 export function church(b: Batch): void {
   const R = b.rng;
   // --- footing: rounded boulders under a heavy sill, a dry plinth course in front
@@ -131,10 +132,10 @@ export function church(b: Batch): void {
   for (const s of [-1, 1]) window(b, { at: [s * 1.7, Y.g1 + 0.2, AI.z + 0.05], w: 0.36, h: 0.36, round: true, style: 'church', lit: 1, frame: HONEY, surface: 'wood.tar', proud: true });
   skirt(b, AI.x + 0.42, -AI.z - 0.42, AI.z + 0.42, NA.x, -NA.z, NA.z, Y.a0 - 0.06, Y.a1, { moss: 0.45 });
   box4(NA.x, -NA.z, NA.z, Y.a1 - 0.25, Y.n0 + 0.1); for (const sx of [1, -1]) for (const sz of [1, -1]) post(b, sx * NA.x, sz * NA.z, Y.a1 - 0.35, Y.n0 + 0.15, 0.13);
-  // St Andrew's crosses and portholes round the clerestory
+  // crossed braces and portholes round the clerestory
   for (const s of [1, -1]) for (let i = 0; i < 4; i++) { const z = -NA.z + ((i + 0.5) / 4) * 2 * NA.z, x = s * (NA.x + 0.09), d = 0.5; for (const q of [1, -1]) b.add(beam([x, Y.a1 + 0.1, z - q * d], [x, Y.n0 - 0.02, z + q * d], 0.05, 0.1), 'wood.tar', { color: TAR_WARM, wear: 0.1 }); }
   ports(NA.x + 0.03, -NA.z, NA.z, Y.a1 + 0.28, 4, 0.34);
-  gable(b, NA.x, -NA.z, NA.z, Y.n0, Y.ridge, { dragons: [true, true], ds: 1.12, og: 0.5, moss: 0.42 });
+  gable(b, NA.x, -NA.z, NA.z, Y.n0, Y.ridge, { dragons: [true, true], alive: true, ds: 1.12, og: 0.5, moss: 0.42 });
   // front and back gable walls
   for (const s of [1, -1]) { const w = NA.x, z = s * NA.z, tri = (t: number): number => Y.n0 + 0.02 + (Y.ridge - Y.n0 - 0.2) * (1 - Math.abs(t * 2 - 1)); if (s > 0) staves(b, [-w, z], [w, z], Y.n0 - 0.1, tri); else staves(b, [w, z], [-w, z], Y.n0 - 0.1, tri); b.add(box(w * 2 + 0.2, 0.16, 0.2, { bevel: 0.03 }), 'wood.tar', { at: [0, Y.n0 + 0.02, z + s * 0.05], color: HONEY, wear: 0.1 }); }
   window(b, { at: [0, Y.n0 + 0.55, NA.z + 0.07], w: 0.72, h: 0.72, round: true, style: 'church', lit: 1.1, frame: HONEY, surface: 'wood.tar', proud: true }); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283, r = 0.52; b.add(ball(0.045, 7), 'gold', { at: [Math.cos(a) * r, Y.n0 + 0.91 + Math.sin(a) * r, NA.z + 0.09] }); }
@@ -146,7 +147,7 @@ export function church(b: Batch): void {
   turret(b); porch(b);
 }
 
-/** Ridge turret: bell chamber under four small gables with four small dragons, a second storey, a spire, a cock. */
+/** Ridge turret: bell chamber under four small gables with four small dragons, a second storey, a spire, a sun of gold. */
 function turret(b: Batch): void {
   const y0 = Y.ridge - 0.9, w = 0.78, y1 = Y.ridge + 1.05, ring4 = (f: (yaw: number) => void): void => { for (let i = 0; i < 4; i++) f((i * Math.PI) / 2); };
   ring4((yaw) => b.at([0, 0, 0], yaw, () => { staves(b, [-w, w], [w, w], y0, y0 + 1.15, { w: 0.22 }); b.add(box(w * 2 + 0.16, 0.12, 0.16), 'wood.tar', { at: [0, y0 + 1.2, w], color: HONEY, wear: 0.1 }); const H = y1 - y0 - 1.2; b.add(extrude([[-w, 0], [w, 0], [w, H], [-w, H]], 0.1, { bevel: 0.025, holes: [archHole(-w * 0.48, 0.06, 0.5, H - 0.16), archHole(w * 0.48, 0.06, 0.5, H - 0.16)] }), 'wood.tar', { at: [0, y0 + 1.24, w - 0.02], color: TAR_WARM, wear: 0.1 }); }));
@@ -162,7 +163,7 @@ function turret(b: Batch): void {
   const y3 = y2 + h2 - 0.04, e = w2 + 0.3, tip = y3 + 2.9;
   ring4((yaw) => b.at([0, 0, 0], yaw, () => { const pts = (t: number): [number, number] => { const r = e * (1 - t) ** 1.0 * (1 - 0.42 * Math.sin(Math.PI * t) * (1 - 0.35 * t)); return [Math.max(0.035, r), y3 + (tip - y3) * t]; }; const L = Math.hypot(e, tip - y3); const s: Slope = { L, half: (v) => pts(v / L)[0], P: (u, v) => { const [r, y] = pts(v / L); return [u, y, r]; } }; shingle(b, s, { w: 0.25, l: 0.24, point: 0.8, moss: 0.05, bleach: 0.5, seg: 5, pads: false }); const hip: V3[] = []; for (let k = 0; k <= 10; k++) { const [r, y] = pts(k / 10); hip.push([r, y + 0.03, r]); } b.add(tube(hip, (t) => 0.055 * (1 - 0.6 * t), { around: 5, map: 'tri' }), 'wood.tar', { color: TAR_WARM }); }));
   b.add(lathe([[0, 0], [0.09, 0], [0.05, 0.12], [0.12, 0.24], [0.12, 0.32], [0.04, 0.44], [0.022, 1.1], [0, 1.12]], 10), 'gold', { at: [0, tip - 0.1, 0] });
-  b.node('cock', [0, tip + 1.0, 0], 0, (n) => { const c: V2[] = [[-0.5, 0.34], [-0.44, 0.12], [-0.28, 0.04], [-0.2, -0.12], [0.02, -0.2], [0.2, -0.12], [0.28, 0.06], [0.3, 0.26], [0.42, 0.28], [0.32, 0.36], [0.36, 0.46], [0.28, 0.44], [0.24, 0.54], [0.18, 0.44], [0.12, 0.46], [0.14, 0.24], [0.0, 0.12], [-0.14, 0.18], [-0.2, 0.34], [-0.34, 0.46], [-0.3, 0.3], [-0.42, 0.42]]; n.add(extrude(c, 0.05, { bevel: 0.015, smooth: 30 }), 'gold', { at: [0, 0.22, 0] }); n.add(ball(0.05, 8), 'gold', { at: [0, -0.02, 0] }); }, (o, t) => { o.rotation.y = 0.5 + Math.sin(t * 0.31) * 0.35 + Math.sin(t * 1.1) * 0.08; });
+  b.node('cock', [0, tip + 1.0, 0], 0, (n) => { sunwheel(n, [0, 0.58, 0], 0.4, 0.075, 0.06, 'gold', undefined, 16); n.add(ball(0.06, 8), 'gold', { at: [0, -0.02, 0] }); }, (o, t) => { o.rotation.y = 0.5 + Math.sin(t * 0.31) * 0.35 + Math.sin(t * 1.1) * 0.08; });
 }
 /** One slope of a small gable that dies into its neighbour along a valley: shingles, clipped to the diagonal. */
 function valley(b: Batch, eave: Side, head: Side, s: number): void {
@@ -175,12 +176,12 @@ export function bell(b: Batch, r: number): void { // hangs from its origin
   b.add(lathe([[0, -r * 0.25], [r * 0.34, -r * 0.27], [r * 0.5, -r * 0.42], [r * 0.56, -r * 0.8], [r * 0.66, -r * 1.35], [r * 0.9, -r * 1.75], [r, -r * 1.86], [r * 0.98, -r * 1.95], [r * 0.88, -r * 1.94], [r * 0.6, -r * 1.3], [r * 0.46, -r * 0.6], [0, -r * 0.42]], 20, { bevel: 0.01, crease: 50 }), 'brass', { color: '#9a7a42' }); for (const y of [0.72, 1.5]) b.add(ring(r * (y < 1 ? 0.56 : 0.78), r * 0.035, 20, 5), 'brass', { at: [0, -r * y, 0] }); b.add(cyl(r * 0.05, r * 0.07, r * 1.3, 6), 'iron', { at: [0, -r * 1.95, 0] }); b.add(ball(r * 0.17, 8), 'iron', { at: [0, -r * 1.98, 0] }); b.add(box(r * 0.3, r * 0.4, r * 0.3), 'iron', { at: [0, -r * 0.1, 0] });
 }
 
-/** What you see through the open door: a red runner, candles in rows, and an altar somebody has polished. Lit by paint; the only cost is a second look. */
+/** What you see through the open door: a red runner, candles in rows, and what the church was built round: a crystal that was here first. Lit by paint; the only cost is a second look. */
 function sanctuary(b: Batch): void {
   const z1 = AI.z, z0 = -1.7, w = 1.28, h = 3.0, L = z1 - z0, C: V3[] = []; for (const z of [2.5, 1.2, -0.1]) for (const s of [-1, 1]) C.push([s * 0.98, F + 1.25, z]); for (const x of [-0.5, -0.25, 0.25, 0.5]) C.push([x, F + 1.22, z0 + 0.5]); const O = { from: C, night: 0.45, reach: 1.5 };
   for (const s of [-1, 1]) litBoards(b, 16, 8, (u, v) => [s * w, F + v * h, s > 0 ? z1 - u * L : z0 + u * L], [-s, 0, 0], 0.8, O); litBoards(b, 10, 10, (u, v) => [(u * 2 - 1) * w, F + v * h, z0], [0, 0, 1], 1.0, O); litBoards(b, 8, 16, (u, v) => [(u * 2 - 1) * w, F + 0.03, z1 - v * L], [0, 1, 0], 0.7, O); litBoards(b, 4, 16, (u, v) => [(u * 2 - 1) * 0.36, F + 0.045, z1 + 1.6 - v * (L + 0.9)], [0, 1, 0], 1.1, { ...O, color: '#e04024', tex: 'linen' });
   for (const c of C) { const y = c[1] - 0.18; b.add(cyl(0.026, 0.024, 0.2, 7), 'paper', { at: [c[0], y - 0.08, c[2]], color: '#f4e6c4' }); b.add(lathe([[0, 0], [0.02, 0.025], [0.022, 0.05], [0.007, 0.11], [0, 0.13]], 7, { bevel: 0 }), 'glow.always', { at: [c[0], y + 0.13, c[2]], color: '#ffc46a' }); if (Math.abs(c[0]) > 0.9) { b.add(lathe([[0, 0], [0.13, 0], [0.05, 0.05], [0.03, 0.5], [0.05, 0.9], [0.09, 0.94], [0, 0.94]], 9), 'gold', { at: [c[0], F + 0.02, c[2]], color: '#b8862f' }); } }
-  b.add(box(1.3, 0.92, 0.5, { bevel: 0.03 }), 'wood.paint', { at: [0, F + 0.48, z0 + 0.42], color: '#7a2418' }); b.add(box(1.4, 0.07, 0.6, { bevel: 0.02 }), 'linen', { at: [0, F + 0.97, z0 + 0.42] }); b.add(extrude([[-0.62, 0], [0.62, 0], [0.62, 0.95], [0.4, 1.3], [0, 1.5], [-0.4, 1.3], [-0.62, 0.95]], 0.08, { bevel: 0.025 }), 'gold', { at: [0, F + 1.02, z0 + 0.1], color: '#a87a2c' }); b.add(extrude([[-0.5, 0.08], [0.5, 0.08], [0.5, 0.9], [0.32, 1.18], [0, 1.34], [-0.32, 1.18], [-0.5, 0.9]], 0.05, { bevel: 0.01 }), ['glow', { tex: 'paintwood', emissive: 0.7, night: 0.4 }], { at: [0, F + 1.02, z0 + 0.15], color: '#3a62a0' }); cross(b, [0, F + 1.05, z0 + 0.28], 1.05);
+  for (const [x, z, r] of [[-0.55, 0.5, 0.42], [0.5, 0.62, 0.38], [0, 0.34, 0.6], [0.12, 0.86, 0.3]]) b.add(stone(r * 1.5, r * 0.9, r * 1.2, { rng: b.rng, round: 0.6 }), 'granite', { at: [x, F + r * 0.25, z0 + z], rot: x * 3, color: '#7f8592', top: 'moss', topAmount: 0.7 }); for (const [x, z, h, r, t] of [[0, 0.42, 1.75, 0.24, 0], [-0.32, 0.5, 1.1, 0.17, 0.3], [0.34, 0.52, 1.25, 0.18, -0.26], [0.1, 0.72, 0.7, 0.12, -0.1], [-0.12, 0.74, 0.5, 0.1, 0.2]]) b.add(lathe([[0, 0], [r, 0], [r * 1.12, h * 0.62], [r * 0.7, h * 0.84], [0, h]], 6, { bevel: 0, crease: 5 }), ['glow', { emissive: 1.5, night: 0.5, flicker: 0.05 }], { at: [x, F + 0.1, z0 + z], rot: [0.06, x * 4, t], color: x === 0 ? '#8affc4' : '#3fd695' });
 }
 /** Porch with the carved portal: the road ends here, and so does patience. */
 function porch(b: Batch): void {
@@ -198,9 +199,8 @@ function porch(b: Batch): void {
   // gable
   gable(b, w - 0.05, z - 1.1, zf - 0.1, F + hIn + 0.05, F + hIn + 1.85, { over: 0.42, og: 0.42, dragons: [true, false], ds: 0.82, crest: 0.34, tw: 0.3, tl: 0.27 });
   const tri = (t: number): number => F + hIn + 0.1 + 1.6 * (1 - Math.abs(t * 2 - 1)); staves(b, [-w + 0.05, zf - 0.08], [w - 0.05, zf - 0.08], F + hIn - 0.1, tri, { w: 0.22, color: TAR_WARM }); b.add(box(w * 2 + 0.24, 0.17, 0.22, { bevel: 0.035 }), 'wood.tar', { at: [0, F + hIn + 0.06, zf - 0.04], color: HONEY, wear: 0.12 });
-  cross(b, [0, F + hIn + 0.42, zf + 0.06], 0.62);
   // inner walls and the church door, standing open
   sanctuary(b);
   for (const s of [-1, 1]) { b.at([s * 0.98, F, AI.z + 0.16], s * 1.5, () => { for (let i = 0; i < 4; i++) b.add(box(0.22, 2.2, 0.07, { grain: 'y', bevel: 0.015 }), 'wood.tar', { at: [-s * (0.12 + i * 0.225), 1.12, 0], color: HONEY }); for (const y of [0.4, 1.7]) b.add(tube([[0, y, 0.05], [-s * 0.5, y, 0.05], [-s * 0.66, y + 0.14, 0.05], [-s * 0.56, y + 0.22, 0.05]], 0.022, { around: 5, seg: 8 }), 'iron'); }); }
 }
-export { F as FLOOR, SV, cross, lantern, staves, skirt, gable, post, plane };
+export { F as FLOOR, SV, wheel, wheel as cross, lantern, staves, skirt, gable, post, plane };

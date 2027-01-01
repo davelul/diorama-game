@@ -1,4 +1,4 @@
-/** The tongue of the glacier in the north-east corner: broken blocks of blue ice, snow on every ledge, and a cave with a light in it that nobody has lit. One mesh, one draw call. */
+/** The tongue of the glacier in the north-east corner: broken blocks of blue ice, snow on every ledge, and a cave with a light in it that nobody has lit: the mouth of the one who lies under it (giant.ts), for whose head there is room in the wall. One mesh, one draw call. */
 import * as THREE from 'three';
 import { patchMaterial } from '@/render/patch';
 import { U } from '@/render/shared';
@@ -18,14 +18,14 @@ const steps = (s: number, back: number): [number, number] => { let y = 0, top = 
 export function buildGlacier(low: boolean): THREE.Mesh {
   const step = low ? 0.55 : 0.36, NS = Math.ceil((LEN + 4) / step), NW = low ? 11 : 17, NT = low ? 22 : 34, P: number[] = [], A: number[] = [], I: number[] = [], R = NW + NT + 3;
   for (let i = 0; i <= NS; i++) {
-    const s = -2 + ((LEN + 4) * i) / NS, H = wallH(s), a = (s - GLACIER.cave) / GLACIER.wide; let D = 0; while (D < 40) { const [x, z] = onGlacier(s, -D - 0.25); if (outlineSdf(BOUNDS, x, z) > -0.02) break; D += 0.25; }
+    const s = -2 + ((LEN + 4) * i) / NS, H = wallH(s), a = (s - GLACIER.cave) / GLACIER.wide; const room = smooth(8.6, 6.9, Math.abs(s - GLACIER.cave)) * 4.9; let D = 0; while (D < 40) { const [x, z] = onGlacier(s, -D - 0.25); if (outlineSdf(BOUNDS, x, z) > -0.02) break; D += 0.25; }
     const y0 = (() => { const [x, z] = onGlacier(s, 0.3); return ground(x, z); })();
     for (let k = 0; k < R; k++) {
       let d: number, y: number, deep = 0, top = 0; if (k <= NW) {
         const t = k / NW; y = y0 - 0.35 + (H + 0.35) * t; const blk = cell(s / 2.3 + 0.5 * Math.floor(y / 1.7), y / 1.7), up = y - y0;
         d = 0.9 * (1 - t) ** 2 - 0.55 * t * t + 0.75 * (blk - 0.5) * smooth(0, 0.25, t) + 0.5 * (noise2(s * 0.8, y * 0.9) - 0.5);
-        const arch = Math.hypot(a, Math.max(0, up) / 3.75) + 0.10 * (noise2(s * 0.9, y * 0.8) - 0.5); deep = smooth(1.02, 0.62, arch); d = lerp(d, -GLACIER.deep * (0.45 + 0.55 * deep), smooth(1.04, 0.93, arch)); if (up < 0.1 && deep > 0) y = Math.max(y, y0 - 0.02);
-      } else if (k <= NW + NT) { const j = k - NW, nf = NT - 4, back = Math.min(D, j <= nf ? (12.6 * j) / nf : 12.6 + ((D - 12.6) * (j - nf)) / 4), fade = smooth(0, 5, Math.min(s, LEN - s)); d = -0.55 - back * (1 - 0.55 / Math.max(D, 0.6)); const [x, z] = onGlacier(s, d), [u, v] = steps(s, back); y = y0 + H + u * fade + 0.5 * smooth(0, 3, back) + 0.5 * noise2(x * 0.16, z * 0.16) * smooth(0, 2, back) - 1.6 * smooth(6, 0, Math.min(s, LEN - s)); top = v * fade + 0.5; }
+        const arch = Math.hypot(a, Math.max(0, up) / 3.75) + 0.10 * (noise2(s * 0.9, y * 0.8) - 0.5); deep = smooth(1.02, 0.62, arch); d = lerp(d, -GLACIER.deep * (0.45 + 0.55 * deep), smooth(1.04, 0.93, arch)); if (up < 0.1 && deep > 0) y = Math.max(y, y0 - 0.02); d -= room * smooth(1.0, 1.12, arch) * smooth(-0.2, 0.6, up); if (up > 4.4) y -= (up - 4.4) * 0.5 * (room / 4.9);
+      } else if (k <= NW + NT) { const j = k - NW, nf = NT - 4, back = Math.min(D, j <= nf ? (12.6 * j) / nf : 12.6 + ((D - 12.6) * (j - nf)) / 4), fade = smooth(0, 5, Math.min(s, LEN - s)); d = Math.min(-0.55 - room, -0.55 - back * (1 - 0.55 / Math.max(D, 0.6))); const [x, z] = onGlacier(s, d), [u, v] = steps(s, back); y = y0 + H + u * fade + 0.5 * smooth(0, 3, back) + 0.5 * noise2(x * 0.16, z * 0.16) * smooth(0, 2, back) - 1.6 * smooth(6, 0, Math.min(s, LEN - s)); top = v * fade + 0.5; }
       else { d = -D + 0.02; y = -0.7; const n = P.length; y = k === R - 1 ? y : P[n - 2]; if (k === NW + NT + 1) y -= 0.02; }
       const [x0, z0] = onGlacier(s, d), x = Math.min(x0, 55.97), z = Math.max(z0, -55.97); P.push(x, y, z); A.push(y0 + H + 0.2 + top, deep);
       if (i < NS && k < R - 1) { const p = i * R + k; I.push(p, p + R, p + 1, p + 1, p + R, p + R + 1); }
@@ -44,6 +44,8 @@ export function buildGlacier(low: boolean): THREE.Mesh {
     fragLight: 'reflectedLight.indirectDiffuse += aurOnSnow(vWPos, normalize(vWNrm))*fAlb*.8 + fAlb*vec3(.01, .07, .09);' });
   mat.shadowSide = THREE.FrontSide /* the depth shader everything else uses */; mat.name = 'fells-glacier'; mat.userData.ink = 0.35; mat.userData.noWet = true; const m = new THREE.Mesh(g, mat); m.name = 'glacier'; m.castShadow = m.receiveShadow = true; return m;
 }
+/** how high the ice stands here, from the mesh itself */
+export function iceTop(m: THREE.Mesh, x: number, z: number): number { const p = m.geometry.attributes.position; let y = -99; for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i) - x, p.getZ(i) - z) < 1.1) y = Math.max(y, p.getY(i)); return y; }
 /** middle of the cave's mouth, a little inside */
 export const caveAt = (d = -1.6, y = 1.3): [number, number, number] => { const [x, z] = onGlacier(GLACIER.cave, d), [gx, gz] = onGlacier(GLACIER.cave, 1); return [x, ground(gx, gz) + y, z]; };
 export { clamp01 };

@@ -1,135 +1,61 @@
-/** The object itself: cut slab with strata, turned hardwood plinth, engraved brass plate, brass feet. See docs/kit-land.md. */
+/**
+ * What a level stands on: the body of a floating island. The cut side of the ground is a plain wall of the same rock, and round and under it hang the stone, green, crystals, falls and islets of kit/island.
+ *   group.add(buildPlinth(engine, def, { strata: 'loam' }).group)                                 colours, turf and crystals follow from the strata
+ *   buildPlinth(engine, def, { strata: [...], island: { crystal: 'ember', depth: 24, falls: [...] } })   or say what you want (see kit/island)
+ *   buildPlinth(engine, def, { strata: [...], island: false })                                    only the cut wall with its painted beds (strata.ts), for a model that stands by itself
+ * The first child is always the wall ('strata'); the hanging parts are children of a group named 'embeds' (the arenas of Night Swarm leave both out while the camera cannot see past the edge).
+ */
 import * as THREE from 'three';
-import '@fontsource-variable/besley';
 import type { Engine } from '@/render/engine';
 import type { LevelDef } from '@/levels/types';
-import { patchMaterial, type Patch } from '@/render/patch';
-import { onLang, tr } from '@/core/i18n';
-import { smooth } from '@/core/math';
-import { keepRows, sides } from '@/core/detail';
 import { landOf } from '../terrain/field';
 import { rimOf } from '../terrain/mesh';
-import { noiseTex } from '../terrain/bank';
-import { pigment } from '../terrain/material';
-import { outlinePoints, perimeter, rimAt, type RimPoint } from '../terrain/outline';
+import { boundsHalf, outlineSdf } from '../terrain/outline';
+import { buildIsland, Edge, rockMaterial, rootDepth, ROCK_LOOKS, type CrystalHue, type IslandOpts, type RockLook, type RockLookName } from '../island';
+import type { Rim } from '../terrain/mesh';
+import { LAYER } from '@/render/shared';
+import { lerp, noise2, smooth } from '@/core/math';
 import { buildStrata, STRATA, type StrataName, type Stratum } from './strata';
-import { STRATA_ROWS } from './strata';
-import { buildEmbeds, type EmbedOpts } from './embed';
-export { STRATA, type Stratum, type StrataName } from './strata';
+export { STRATA, STRATA_ROWS, type Stratum, type StrataName } from './strata';
 
 export type WoodName = 'walnut' | 'oak' | 'ebony' | 'mahogany' | 'ash' | 'painted';
 export interface PlinthOpts {
   /** named recipe or your own list from the surface down (max 5) */
   strata?: StrataName | Stratum[];
-  /** how much rock shows below the lowest front edge, units. Default 2.4 */
+  /** how much of the cut wall shows below the lowest front edge, units. Default 2.4. Only without an island */
   depth?: number;
   /** strength of the carved relief on the cut side, default 1 */
   relief?: number;
-  wood?: WoodName;
-  /** lacquer colour for `painted` */
-  paint?: THREE.ColorRepresentation;
-  metal?: 'brass' | 'silver' | 'copper';
-  plate?: boolean;
-  /** stones, roots and fossils showing in the cut; false = a clean cut */
-  embed?: EmbedOpts | false;
+  /** the body of the island; false = only the wall */
+  island?: IslandOpts | false;
+  /** @deprecated of the wooden days: taken and not used */
+  wood?: WoodName; /** @deprecated */ paint?: THREE.ColorRepresentation; /** @deprecated */ metal?: 'brass' | 'silver' | 'copper'; /** @deprecated */ plate?: boolean; /** @deprecated */ embed?: object | false;
 }
-export interface Plinth { group: THREE.Group; /** y where the slab meets the wood */ baseY: number; /** y of the table the feet stand on */ tableY: number; /** outline offset of the widest part of the wood */ reach: number; dispose(): void }
+export interface Plinth { group: THREE.Group; /** lower edge of the cut wall: the hanging rock begins here */ baseY: number; /** a few units further down. There was a table here once; put nothing on it */ tableY: number; /** how far the lip of rock reaches outside the outline */ reach: number; dispose(): void }
 
-/** moulding profile: [offset outward from the slab edge, y below the slab]. Sampled into arcs below. */
-function profile(): { o: number; y: number; nx: number; ny: number; ao: number }[] {
-  const p: [number, number][] = []; const arc = (cx: number, cy: number, r: number, a0: number, a1: number, n: number, ry = r): void => { for (let i = 0; i <= n; i++) { const a = ((a0 + (a1 - a0) * i) / n) * 0 + a0 + ((a1 - a0) * i) / n; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * ry]); } };
-  const H = Math.PI / 2;
-  p.push([-1.2, 0], [0.30, 0]); arc(0.42, 0.0, 0.10, Math.PI, 0, 8, 0.09);            // little raised bead that holds the slab
-  p.push([0.52, -0.06]); p.push([0.60, -0.06]); arc(0.60, -0.30, 0.24, H, 0, 8);        // ovolo
-  p.push([0.84, -0.36]); p.push([0.78, -0.36]); arc(0.98, -0.36, 0.20, Math.PI, Math.PI * 1.5, 6); // fillet and cove
-  p.push([1.02, -0.56]); p.push([1.02, -0.60]);
-  p.push([0.94, -0.62], [0.94, -2.14]);                                                 // fascia: carries the plate
-  p.push([1.02, -2.16], [1.02, -2.22]); arc(1.02, -2.34, 0.12, H, -H, 8);               // astragal
-  p.push([1.06, -2.46]); for (let i = 0; i <= 14; i++) { const t = i / 14; p.push([1.06 + 0.62 * (smooth(0, 1, t) * 0.75 + t * 0.25), -2.48 - 0.74 * t]); } // cyma
-  p.push([1.70, -3.24]); arc(1.66, -3.36, 0.10, H, -H, 8, 0.12); p.push([1.2, -3.48], [-0.5, -3.48]);
-  // dedupe, normals by neighbours with crease detection
-  const q: [number, number][] = []; for (const a of p) { const l = q[q.length - 1]; if (!l || Math.hypot(a[0] - l[0], a[1] - l[1]) > 0.004) q.push(a); }
-  const out: { o: number; y: number; nx: number; ny: number; ao: number }[] = []; const N = (i: number): [number, number] => { const a = q[i], b = q[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return [-dy / l, dx / l]; };
-  const need = new Set(keepRows(q.length, (a, k, b) => { const ux = q[b][0] - q[a][0], uy = q[b][1] - q[a][1]; return Math.abs((q[k][0] - q[a][0]) * uy - (q[k][1] - q[a][1]) * ux) / (Math.hypot(ux, uy) || 1); }));   // fewer steps in the mouldings where that cannot be seen
-  for (let i = 0; i < q.length; i++) { if (!need.has(i)) continue; const a = i > 0 ? N(i - 1) : N(0), b = i < q.length - 1 ? N(i) : a; const cr = a[0] * b[0] + a[1] * b[1], cross = a[0] * b[1] - a[1] * b[0]; const ao = cross > 0.3 ? 0.55 : 1; if (cr > 0.75) { const x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y); out.push({ o: q[i][0], y: q[i][1], nx: x / l, ny: y / l, ao }); } else { // bevel hard corners a hair
-      out.push({ o: q[i][0], y: q[i][1], nx: a[0], ny: a[1], ao }, { o: q[i][0], y: q[i][1], nx: b[0], ny: b[1], ao }); } }
-  return out;
+/** rock, turf and light that suit a list of strata */
+function suits(strata: Stratum[]): IslandOpts {
+  const first = strata[0].tex, last = strata[strata.length - 1].tex, has = (n: string): boolean => strata.some((s) => s.tex === n), green = ['grass', 'moss', 'jungle', 'dryGrass'].includes(first), look: RockLookName = has('basalt') ? 'basalt' : first === 'snow' ? 'snow' : first === 'jungle' ? 'jungle' : first === 'moss' ? 'slate' : ['sand', 'coralSand'].includes(first) || last === 'sandstone' ? 'sand' : 'loam', hue: CrystalHue = ({ basalt: 'ember', snow: 'frost', jungle: 'verdant', sand: 'dusk', slate: 'aether', loam: 'aether' } as const)[look];
+  return { look, crystal: hue, ...(look === 'basalt' ? { trees: 'snag' as const } : {}), turf: green ? (first === 'jungle' ? ['#2f6c39', '#5a9040'] : ['#4f8a46', '#84a359']) : first === 'snow' ? ['#c8d8f2', '#ffffff'] : look === 'basalt' ? false : ['#6b8444', '#98a452'] };
 }
-const WOOD: Record<WoodName, { a: string; b: string; c: string; ring: number }> = {
-  walnut: { a: '#5a3a2a', b: '#7c523a', c: '#96684a', ring: 1.5 },
-  oak: { a: '#83582f', b: '#a27343', c: '#b98a58', ring: 1.6 },
-  ebony: { a: '#2f2733', b: '#463b49', c: '#605264', ring: 1.7 },
-  mahogany: { a: '#6e3024', b: '#934936', c: '#b0624a', ring: 1.4 },
-  ash: { a: '#b2987a', b: '#cdb797', c: '#dfcdb0', ring: 1.5 },
-  painted: { a: '#8a643f', b: '#a98054', c: '#c39b6e', ring: 1.5 },
-};
-/** Painted wood: boards in one flat colour each, a few broad strokes of grain that swell and lift like a brush, a light edge along the mouldings. */
-export function woodMaterial(name: WoodName, per: number, boards: number, paint?: THREE.ColorRepresentation): THREE.MeshStandardMaterial {
-  const w = WOOD[name], painted = name === 'painted';
-  const patch: Patch = { key: `plinthwood2:${painted ? 1 : 0}`, uniforms: { tWNoise: { value: noiseTex() }, uWA: { value: new THREE.Color(w.a) }, uWB: { value: new THREE.Color(w.b) }, uWC: { value: new THREE.Color(w.c) }, uWP: { value: new THREE.Vector4(per, boards, w.ring, 0) }, uPaint: { value: pigment(paint ?? '#2f5e54') } },
-    vertexPars: 'attribute vec4 aWood; varying vec4 vWood;', vertexPos: 'vWood = aWood;',
-    fragPars: /* glsl */`varying vec4 vWood; uniform sampler2D tWNoise; uniform vec3 uWA, uWB, uWC, uPaint; uniform vec4 uWP;
-      float wdRing(vec3 q, float id){ vec2 pith = vec2(-2.6 - 1.4*fract(id*0.37+0.2), -4.4 + 3.0*fract(id*0.61)); float w1 = texture2D(tWNoise, vec2(q.x*0.0045 + id*0.31, 0.13+id*0.17)).r - 0.5, w2 = texture2D(tWNoise, vec2(q.x*0.013 + id*0.7, (q.y+q.z)*0.02)).g - 0.5; return length((q.yz - pith)*vec2(1.0, 1.25) + vec2(w1*1.6, w1*1.2))*uWP.z + w2*0.5; }`,
-    fragColor: /* glsl */`float seg = uWP.x/uWP.y, bs = vWood.x + seg*0.5, id = mod(floor(bs/seg), uWP.y), js = seg*0.5 - abs(fract(bs/seg)-0.5)*seg; vec3 q = vec3((fract(bs/seg)-0.5)*seg, vWood.yz); float R = wdRing(q, id), f = fract(R), n = floor(R), fw = max(fwidth(R), 1e-4), px = fwidth(vWood.x) + 0.004;
-      // how hard the brush presses on this stroke, here
-      vec2 br = texture2D(tWNoise, vec2(q.x*0.030 + n*0.37 + id*0.21, 0.09*n)).rg; float wa = 0.26*smoothstep(0.36, 0.66, br.x), wb = 0.20*smoothstep(0.46, 0.72, br.y), calm = smoothstep(0.7, 0.2, fw);
-      vec3 wc = mix(uWB, uWC, 0.28*step(0.5, fract(id*0.618 + 0.3))); wc = mix(wc, uWA, calm*0.85*smoothstep(wa + fw, wa, abs(f - 0.30))*step(0.02, wa)); wc = mix(wc, uWC, calm*0.9*smoothstep(wb + fw, wb, abs(f - 0.78))*step(0.02, wb));
-      ${painted ? 'float wear = smoothstep(0.80, 0.84, vWood.w*0.9 + (br.x-0.5)*0.9); wc = mix(uPaint*mix(vec3(1.0), vec3(0.90, 0.92, 0.96), calm*smoothstep(wa + fw, wa, abs(f - 0.30))*step(0.02, wa)), wc, wear);' : ''}
-      wc = mix(wc, wc*1.32 + 0.02, smoothstep(0.42, 0.52, vWood.w + (br.y-0.5)*0.35)); wc *= 1.0 - 0.45*smoothstep(0.030 + px, 0.030, js); diffuseColor.rgb = wc;`,
-    fragRough: 'roughnessFactor = 0.62;',
-  };
-  const m = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.62 }), patch); m.name = 'plinth-wood'; Object.assign(m.userData, { noWet: true, noCaustics: true, ink: 0.5 }); return m;
-}
-const METAL = { brass: '#e6b64a', silver: '#c3c9d2', copper: '#cc8258' };
-export function plateMetal(metal: keyof typeof METAL = 'brass', extra: Partial<THREE.MeshStandardMaterialParameters> = {}): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color: METAL[metal], metalness: 0.55, roughness: 0.34, ...extra }); Object.assign(m.userData, { noWet: true, noCaustics: true, ink: 0.7 }); m.name = 'plinth-metal'; return m;
-}
-
-function sweep(def: LevelDef, y0: number): { geo: THREE.BufferGeometry; per: number } {
-  const b = def.bounds, pr = profile(); const pts: RimPoint[] = []; const per = perimeter(b); { let s = 0; while (s < per - 1e-3) { pts.push(rimAt(b, s)); const a = rimAt(b, s + 0.01), c = rimAt(b, s + 0.6), far = rimAt(b, s + 4.4); if (Math.abs(a.nx - far.nx) + Math.abs(a.nz - far.nz) < 1e-3) { s += 4.4; continue; } /* straight runs need no more */ s += Math.abs(a.nx - c.nx) + Math.abs(a.nz - c.nz) > 1e-3 ? (b.type === 'circle' ? 0.55 : Math.max(0.16, b.r * 0.09)) : 1.1; } }
-  const C = pts.length + 1, R = pr.length; const P = new Float32Array(C * R * 3), N = new Float32Array(C * R * 3), W = new Float32Array(C * R * 4), uv = new Float32Array(C * R * 2); let len = 0; const cum = pr.map((p, i) => (i ? (len += Math.hypot(p.o - pr[i - 1].o, p.y - pr[i - 1].y)) : 0));
-  const convex = pr.map((p, i) => { const a = pr[Math.max(0, i - 1)], c = pr[Math.min(R - 1, i + 1)]; return Math.max(0, Math.min(1, (a.nx * c.ny - a.ny * c.nx) * -2.2)); });
-  for (let c = 0; c < C; c++) { const r = pts[c % pts.length], s = c === C - 1 ? per : r.s; for (let j = 0; j < R; j++) { const p = pr[j], k = c * R + j; P[k * 3] = r.x + r.nx * p.o; P[k * 3 + 1] = y0 + p.y; P[k * 3 + 2] = r.z + r.nz * p.o; N[k * 3] = r.nx * p.nx; N[k * 3 + 1] = p.ny; N[k * 3 + 2] = r.nz * p.nx; W[k * 4] = s; W[k * 4 + 1] = p.o; W[k * 4 + 2] = p.y; W[k * 4 + 3] = convex[j]; uv[k * 2] = s; uv[k * 2 + 1] = cum[j]; } }
-  const idx: number[] = []; for (let c = 0; c < C - 1; c++) for (let j = 0; j < R - 1; j++) { if (cum[j + 1] - cum[j] < 1e-5) continue; const a = c * R + j, d = a + R; idx.push(a, a + 1, d, d, a + 1, d + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aWood', new THREE.BufferAttribute(W, 4)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeBoundingSphere(); return { geo: g, per };
-}
-
-/** engraved plate; redraws itself when the language changes */
-function nameplate(def: LevelDef, mat: THREE.MeshStandardMaterial, curve: number): { mesh: THREE.Mesh; dispose(): void } {
-  const W = 1024, H = 130, w = 9.6, h = 1.22, K = W / 1536; const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d')!;
-  const tc = new THREE.CanvasTexture(cv); tc.colorSpace = THREE.SRGBColorSpace; tc.generateMipmaps = true; tc.minFilter = THREE.LinearMipmapLinearFilter; tc.anisotropy = 8;
-  const draw = (): void => { // drawn at 1536 wide; white is bare metal, dark brown the engraving, with a light lower lip
-    const VH = H / K; cx.setTransform(K, 0, 0, K, 0, 0); cx.fillStyle = '#fff'; cx.fillRect(0, 0, 1536, VH); cx.lineJoin = 'round'; const F = '"Besley Variable", Besley, "Clarendon", Rockwell, Georgia, serif', name = tr(def.name).toUpperCase(), place = tr(def.place), c2 = cx as CanvasRenderingContext2D & { letterSpacing: string }; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
-    let fs = 104; c2.letterSpacing = '9px'; do { cx.font = `700 ${fs}px ${F}`; fs -= 3; } while (cx.measureText(name).width > 1536 - 250 && fs > 30);
-    const ink = '#4a2c1c'; cx.strokeStyle = ink; cx.lineWidth = 6; cx.beginPath(); cx.roundRect(18, 18, 1536 - 36, VH - 36, 20); cx.stroke();
-    cx.fillStyle = ink; cx.fillText(name, 772, 110); c2.letterSpacing = '3px'; cx.font = `italic 600 47px ${F}`; cx.fillText(place, 768, 164);
-    const tw = cx.measureText(place).width / 2 + 40; for (const s of [-1, 1]) { cx.lineWidth = 4; cx.beginPath(); cx.moveTo(768 + s * tw, 150); cx.lineTo(768 + s * (tw + 150), 150); cx.stroke(); cx.beginPath(); cx.arc(768 + s * (tw + 168), 150, 7, 0, 7); cx.fill(); } tc.needsUpdate = true;
-  };
-  draw(); void document.fonts?.load(`600 98px "Besley Variable"`).then(() => document.fonts.load(`italic 500 47px "Besley Variable"`)).then(draw, () => {}); const off = onLang(draw);
-  // rounded slab with a soft bevel; uv from xy
-  const s = new THREE.Shape(); const hw = w / 2, hh = h / 2, r = 0.16; s.moveTo(-hw + r, -hh); s.lineTo(hw - r, -hh); s.absarc(hw - r, -hh + r, r, -Math.PI / 2, 0, false); s.lineTo(hw, hh - r); s.absarc(hw - r, hh - r, r, 0, Math.PI / 2, false); s.lineTo(-hw + r, hh); s.absarc(-hw + r, hh - r, r, Math.PI / 2, Math.PI, false); s.lineTo(-hw, -hh + r); s.absarc(-hw + r, -hh + r, r, Math.PI, Math.PI * 1.5, false);
-  let g: THREE.BufferGeometry = new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.035, bevelOffset: -0.035, bevelSegments: 3, curveSegments: 8 });
-  if (curve > 0) { g.dispose(); const n = 48; g = new THREE.BoxGeometry(w, h, 0.07, n, 1, 1).translate(0, 0, 0.035); }
-  const p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / w + 0.5; uv[i * 2 + 1] = p.getY(i) / h + 0.5; if (curve > 0) { const a = p.getX(i) / curve, R = curve + p.getZ(i); p.setXYZ(i, Math.sin(a) * R, p.getY(i), Math.cos(a) * R - curve); } } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (curve > 0) g.computeVertexNormals();
-  mat.map = tc;
-  const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.name = 'nameplate'; return { mesh, dispose: () => { off(); tc.dispose(); g.dispose(); mat.dispose(); } };
-}
-
 export function buildPlinth(engine: Engine, def: LevelDef, o: PlinthOpts = {}): Plinth {
-  const f = landOf(def), rim = rimOf(f), g = new THREE.Group(); let lo = 1e9, front = 0, nf = 0; for (const r of rim) { lo = Math.min(lo, r.y); if (r.nz > 0.7) { front += r.y; nf++; } } front = nf ? front / nf : lo;
-  const baseY = Math.min(lo - 0.7, front - (o.depth ?? 2.4)); const strata: Stratum[] = typeof o.strata === 'object' ? o.strata : STRATA[o.strata ?? 'loam'];
-  const wall = buildStrata(engine, f, rim, baseY, strata, o.relief ?? (o.strata === 'wood' ? 0.1 : 1)); g.add(wall); if (o.embed !== false) g.add(buildEmbeds(engine, wall, strata, STRATA_ROWS, perimeter(def.bounds), def.id, o.embed));
-  const sw = sweep(def, baseY); const boards = def.bounds.type === 'rect' ? 4 : 6; const wood = new THREE.Mesh(sw.geo, woodMaterial(o.wood ?? 'walnut', sw.per, boards, o.paint)); wood.castShadow = wood.receiveShadow = true; wood.name = 'plinth'; g.add(wood);
-  const metal = plateMetal(o.metal); const disposers: (() => void)[] = [() => { wall.geometry.dispose(); (wall.material as THREE.Material).dispose(); sw.geo.dispose(); (wood.material as THREE.Material).dispose(); metal.dispose(); }];
-  const fz = def.bounds.type === 'rect' ? def.bounds.hz : def.bounds.r;
-  if (o.plate !== false) {
-    const np = nameplate(def, plateMetal(o.metal), def.bounds.type === 'circle' ? fz + 0.94 : 0); np.mesh.position.set(0, baseY - 1.38, fz + 0.935); g.add(np.mesh); disposers.push(np.dispose);
-    const sg = new THREE.SphereGeometry(0.1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.55); const slot = new THREE.BoxGeometry(0.17, 0.028, 0.05); const dark = new THREE.MeshStandardMaterial({ color: '#2a1d10', roughness: 0.8 }); for (const s of [-1, 1]) { const x = s * 4.38, a = def.bounds.type === 'circle' ? x / (fz + 0.94) : 0; const m = new THREE.Mesh(sg, metal); m.position.set(a ? Math.sin(a) * (fz + 1.0) : x, baseY - 1.38, (a ? Math.cos(a) * (fz + 1.0) : fz + 0.995)); m.rotation.y = a; const k = new THREE.Mesh(slot, dark); k.position.set(0, 0, 0.045); k.rotation.z = 0.5 + s; m.add(k); g.add(m); }
-  }
-  // bun feet
-  const prof: THREE.Vector2[] = [[0, 0.02], [0.62, 0.02], [0.66, -0.06], [0.56, -0.12], [0.52, -0.18], [0.72, -0.26], [0.88, -0.42], [0.92, -0.58], [0.84, -0.76], [0.66, -0.88], [0.44, -0.93], [0, -0.94]].map((a) => new THREE.Vector2(a[0], a[1])); const fg = new THREE.LatheGeometry(new THREE.SplineCurve(prof.slice(1, -1)).getPoints(sides(20, 0.9)), sides(24, 0.9)); const nFeet = def.bounds.type === 'rect' ? 4 : 6; const feet = new THREE.InstancedMesh(fg, metal, nFeet); const M = new THREE.Matrix4(); const per = perimeter(def.bounds); (metal as THREE.Material).side = THREE.DoubleSide;
-  for (let i = 0; i < nFeet; i++) { let r: RimPoint; if (def.bounds.type === 'rect') { const s = [1, 1, -1, -1][i], t = [1, -1, -1, 1][i]; const b = def.bounds, q = b.r * 0.72; r = { x: s * (b.hx - q * 0.42), z: t * (b.hz - q * 0.42), nx: s * 0.7, nz: t * 0.7, s: 0 }; } else r = rimAt(def.bounds, (per * (i + 0.5)) / nFeet); feet.setMatrixAt(i, M.makeTranslation(r.x, baseY - 3.46, r.z)); }
-  feet.receiveShadow = true; feet.name = 'feet'; g.add(feet); disposers.push(() => fg.dispose());
-  void outlinePoints;
-  g.userData.noContact = true; return { group: g, baseY, tableY: baseY - 4.4, reach: 1.76, dispose: () => disposers.forEach((d) => d()) };
+  const f = landOf(def), rim = rimOf(f), g = new THREE.Group(); let lo = 1e9, front = 0, nf = 0; const [hx, hz] = boundsHalf(def.bounds); for (let x = -hx; x <= hx; x += 1.5) for (let z = -hz; z <= hz; z += 1.5) if (outlineSdf(def.bounds, x, z) < -1) lo = Math.min(lo, f.height(x, z)); /* a hollow in the middle counts as well */ for (const r of rim) { lo = Math.min(lo, r.y); if (r.nz > 0.7) { front += r.y; nf++; } } front = nf ? front / nf : lo;
+  const low = Math.min(lo - 0.7, front - (o.depth ?? 2.4)), baseY = o.island === false ? low : lo - 0.7 /* only as deep as the ground itself needs: what is below belongs to the rock */, strata: Stratum[] = typeof o.strata === 'object' ? o.strata : STRATA[o.strata ?? 'loam'];
+  const io: IslandOpts | null = o.island === false ? null : { ...suits(strata), base: baseY, ...o.island }, wall = io ? cliff(io.bays ? new Edge(def, f, io.bays).rim : rim, baseY, typeof io.look === 'object' ? io.look : ROCK_LOOKS[io.look ?? 'loam'], io.depth ?? rootDepth(hx, hz), def.waterY) : buildStrata(engine, f, rim, baseY, strata, o.relief ?? (o.strata === 'wood' ? 0.1 : 1)); g.add(wall); g.userData.noContact = true;
+  const isle = io && buildIsland(engine, def, io); if (isle) { isle.group.name = 'embeds'; g.add(isle.group); }
+  return { group: g, baseY, tableY: low - 4.4, reach: 1.76, dispose: () => { wall.geometry.dispose(); (wall.material as THREE.Material).dispose(); isle?.dispose(); } };
+}
+/**
+ * The side of the ground in the colours of the hanging rock: it meets the turf (or still water) at the top and draws in below, behind the stones of the lip, and it is closed underneath, so that no sky shows between the stones.
+ * No beds of earth: nothing may be seen there but more of the same mountain.
+ */
+function cliff(rim: Rim[], baseY: number, look: RockLook, depth: number, water: number | null): THREE.Mesh {
+  const step = rim.length > 1 && rim[1].s - rim[0].s < 0.3 ? 2 : 1, R = rim.filter((_, i) => i % step === 0), n = R.length, rows = 5, foot = baseY - 0.1, pos: number[] = [], nor: number[] = [], rk: number[] = [], ex: number[] = [], idx: number[] = [], dark = Math.min(1, Math.max(0, (3 - foot) / (depth + 3)));
+  for (const r of R) { const top = Math.max(r.y, (water ?? -99) - 0.06), wet = top > r.y + 0.1; for (let j = 0; j < rows; j++) {
+    // over a flooded edge it stands outside the bed of the sea and only then draws in
+    const y = j === 0 ? top : j === 1 ? (wet ? r.y - 0.12 : top - 0.4) : lerp(wet ? r.y - 0.12 : top - 0.4, foot, (j - 1) / (rows - 2)), k = smooth(0, 1, (j - 1) / (rows - 2)), v = noise2(r.x * 0.5 + 7, r.z * 0.5 + y * 0.6) - 0.5, ou = (j < 2 ? 0.05 : 0.05 - 1.5 * k) + (j > 1 ? v * 0.5 : 0); pos.push(r.x + r.nx * ou, y, r.z + r.nz * ou); nor.push(r.nx * 0.97, -0.24, r.nz * 0.97); rk.push(j ? 0.42 : 0.6, 0, v, Math.min(1, Math.max(0, (3 - y) / (depth + 3)))); ex.push(0, j > 1 ? -0.4 : 0.3, 0, top); } }
+  for (let i = 0; i < n; i++) for (let j = 0; j < rows - 1; j++) { const a = i * rows + j, b = ((i + 1) % n) * rows + j; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const c = n * rows; pos.push(0, foot - 1.5, 0); nor.push(0, -1, 0); rk.push(0.2, 0, 0, dark); ex.push(0, -1, 0, foot); for (const r of R) { pos.push(r.x - r.nx * 1.45, foot + 0.02, r.z - r.nz * 1.45); nor.push(0, -1, 0); rk.push(0.3, 0, 0, dark); ex.push(0, -1, 0, foot); } for (let i = 0; i < n; i++) idx.push(c, c + 1 + ((i + 1) % n), c + 1 + i);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aRk', new THREE.Float32BufferAttribute(rk, 4)); g.setAttribute('aEx', new THREE.Float32BufferAttribute(ex, 4)); g.setIndex(idx); g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, rockMaterial(look)); m.name = 'strata'; m.layers.set(LAYER.OPAQUE); return m;
 }

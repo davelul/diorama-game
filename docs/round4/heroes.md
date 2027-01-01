@@ -59,16 +59,18 @@ Exactly one way each. The hero page always shows the next one and what remains. 
 | hero | `unlock` | text EN | text NO | when, for a normal player |
 |---|---|---|---|---|
 | linnea, saga, rune | `{kind:'start'}` | | | |
-| tinn | `{kind:'stars', n:4}` | 4 stars | 4 stjerner | second island |
-| flint | `{kind:'stars', n:10}` | 10 stars | 10 stjerner | fourth or fifth |
-| ylva | `{kind:'flyers', n:250}` | Fell 250 flying monsters. {n} to go. | Fell 250 flygende monstre. {n} igjen. | after 8 to 10 runs |
-| naal | `{kind:'stars', n:18}` | 18 stars | 18 stjerner | after the ninth island |
-| embla | `{kind:'dust', n:600}` | 600 stardust in the Armoury | 600 stjernestøv i våpenkammeret | when saved up for, about ten runs |
-| tora | `{kind:'stars', n:30}` | 30 stars | 30 stjerner | a few islands on Proper |
-| ravn | `{kind:'unhurt', n:3}` | Win on three islands on Proper without a scratch on the Hearth. {n} to go. | Vinn på tre øyer på Ordentlig uten en ripe i Stjerneilden. {n} igjen. | the one to be proud of |
+| tora | `{kind:'stars', n:4}` | 4 stars | 4 stjerner | second island |
+| flint | `{kind:'stars', n:7}` | 7 stars | 7 stjerner | third or fourth island |
+| tinn | `{kind:'stars', n:10}` | 10 stars | 10 stjerner | fifth island |
+| ylva | `{kind:'flyers', n:100}` | Fell 100 flying monsters. {n} to go. | Fell 100 flygende monstre. {n} igjen. | after 4 to 6 runs |
+| embla | `{kind:'dust', n:350}` | 350 stardust in the Armoury | 350 stjernestøv i våpenkammeret | when saved up for, about the sixth run |
+| naal | `{kind:'stars', n:18}` | 18 stars | 18 stjerner | after the eighth or ninth island |
+| ravn | `{kind:'unhurt', n:1, stars:20}` | 20 stars, and one island won on Proper without a scratch on the Hearth. | 20 stjerner, og én øy vunnet på Ordentlig uten en ripe i Stjerneilden. | the one to be proud of |
 
-- `flyers` = sum of `profile.kills[e]` over every enemy with `alt > 0`, old kills counted. `unhurt` = number of islands where `stars.proper === 3` or `stars.infestation === 3`. Old saves therefore keep the six and may open Ylva, Tora or Ravn on the first start: show it as a gift on the title screen, one at a time.
-- `dust`: bought heroes live in `profile.bought: HeroId[]`. Price is growth.md's to move; keep it at about ten runs' income.
+- `flyers` = sum of `profile.kills[e]` over every enemy with `alt > 0`, old kills counted. `unhurt` = number of islands where `stars.proper === 3` or `stars.infestation === 3`; Ravn needs one of them **and** 20 stars, and the line shows only what is still missing. Opening one while the title screen is not up waits for it: shown as a gift, one at a time.
+- Nobody loses anybody: the heroes an old save had under the old thresholds are written into `profile.bought` when it is moved (`growth.md` 13). `heroOpen(p, id)` = `bought` has it, or the rule above holds.
+- `dust`: bought heroes live in `profile.bought: HeroId[]`. Price is growth.md's to move; keep it at about six runs' income.
+- **Borrow for one run** (`Borrow for one run` / `Lån for én runde`): every Warden that is still closed can be taken along **once**, on an island that already has a star. The button stands on the hero page under the line that says how the Warden is opened. Taking it writes the id into `profile.borrowed: HeroId[]` when the run **starts**; stars and dust count as always, mastery is kept and waits. Then the button is gone. Under it: `Just this once, to see how it feels.` / `Bare denne ene gangen, for å kjenne etter.`
 - Co-op: each player brings their own heroes. Two of the same hero are allowed, as today.
 - The daily island lends out the hero of the day (`HERO_IDS[day % 10]`) to everybody, opened or not. That is also the trial.
 
@@ -81,7 +83,7 @@ Exactly one way each. The hero page always shows the next one and what remains. 
 | state | helper to write | what it is | bosses | flyers |
 |---|---|---|---|---|
 | held (root) | `root(m, dur, boss?)` | speed 0, can still bite, throw and heal | slowed to 60 % instead, same time. Ice roots and the Bramble Wall pass their own: 65 % for 1.5 s and for 1 s | stay up, stand still |
-| lifted | `lift(m, dur, dmg, r)` | thrown up in an arc to alt 2.4, cannot act, lands with damage | not lifted: stun .25 s and +50 % of the damage | tossed, then hauled down for 1.2 s |
+| lifted | `lift(m, dur, dmg, r)` | thrown up in an arc to alt 2.4, cannot act, lands with damage. Falcons and everything else that hunts only the air may take it (`inAir(m)` in `states.ts`, `towers.md` 5) | not lifted: stun .25 s and +50 % of the damage | tossed, then hauled down for 1.2 s |
 | down | `bringDown(m, dur, pace = .4)` | flyer at alt .3 (`EF.LOW` in monsters.md), goes on toward the Hearth at 40 % speed (a Wind Shrine passes .6) in a straight line, soldiers do not stop it; a wyvern's armour is halved, a balloon lets go of everybody at once | at most 2 s, then immune 12 s | that is what it is for |
 | turned | `confuse` as today | walks back the way it came | not turned, slowed to 70 % | fly back |
 | lured | `lure(m, x, z, dur)` | leaves the road and goes to the point at 70 % speed, stands there, then walks back to the road where it left it | not lured, slowed to 80 % | circle the point at alt |
@@ -95,15 +97,18 @@ Rules that hold for all of them, so that four players cannot juggle one monster 
 3. **No hero ability ever brings a monster nearer the Hearth** than it was when it was hit (measured along its road). `Full Stop` is the one old exception, and only within its own circle.
 4. Lifted and down monsters can be hit by **everything**, both what reaches only air and what reaches only ground.
 5. `INSIDE` and `FRESH` monsters cannot be touched, as today.
+6. **More damage from everybody** (Hunter's Mark, Taut Thread, Blackout, brittle armour, Backs Turned, Caught in the Air, Heavy Chain, a tower's curse, a reaction): the largest counts in full, each of the others with half of its extra, and the sum is never over ×1.8, on bosses ×1.5. One function, `taken(w, m)` (`contracts.md` B1).
+7. **Nothing that lasts is on all the time.** The rest after a cast is `max(cd × what the hero has to shorten it, .6 × cd, how long it lasts / .75)`. How long it lasts is the number that `AbilityDef.lasts` names, with form and talent counted. Nothing that fills cooldowns (wells, Full Moon, cards, a friend) brings it under that floor; only what is written in the ability's **own** card, form or talent gives back more (Hunter's Mark, Good as New, Applause, Good Boy). The host keeps the floor in `HeroX.least[slot]` and counts it down one second per second.
+8. **What a hero does for a tower is never more pace**, except On My Mark. It is freedom from jams, reach, a hole in the armour, or heavier blows, so that it is felt the same beside a bell as alone. Heavier blows from several sources do not add up: the strongest counts (`TowerX.hard`).
 
 ### 2.3 Elements without an element
-Five heroes put no mark on anything. They do something **to** marks, so that they belong in the same game:
+Five heroes have no element of their own. Three of them **borrow** one: one ability each carries the mark of the nearest tower with an element within 6 u of the hero in the moment of the cast (`AbilityDef.element: 'near'`; none there: no mark). The button in the corner and the preview take the colour of the element while such a tower is near, so that it is seen before the key is pressed. The other two spread what is there. And all five get one weapon mark offered in the first draft of every run (growth.md 3.3).
 
 | hero | rule | text EN | text NO |
 |---|---|---|---|
-| saga | the third stroke uses up a mark and hits 60 % harder | Her third stroke breaks a mark and hits harder for it. | Det tredje slaget knuser et merke og treffer hardere for det. |
-| rune | when ink splashes from a fallen monster, its mark splashes with it | Ink carries the mark along when it splashes. | Blekket tar merket med seg når det spruter. |
-| tinn | bolts crack frozen or frost-marked armour: ap 6 becomes ap 20 there | His bolts go straight through armour with frost in it. | Boltene går tvers gjennom panser med frost i. |
+| saga | Gold Seam borrows. The third stroke uses up a mark and hits 60 % harder | Gold Seam takes its element from the nearest tower. Her third stroke breaks a mark and hits harder for it. | Gullsøm låner element av det nærmeste tårnet. Det tredje slaget knuser et merke og treffer hardere for det. |
+| rune | Full Stop borrows (marks when it closes). When ink splashes from a fallen monster, its mark splashes with it | Full Stop takes its element from the nearest tower, and ink carries marks along when it splashes. | Punktum låner element av det nærmeste tårnet, og blekket tar merker med seg når det spruter. |
+| tinn | Punch Bolt borrows. Bolts crack frozen or frost-marked armour: ap 6 becomes ap 20 there | Punch Bolt takes its element from the nearest tower. His bolts go straight through armour with frost in it. | Dundrebolt låner element av det nærmeste tårnet. Boltene går tvers gjennom panser med frost i. |
 | naal | a mark on one linked monster is a mark on all of them | What marks one in the seam marks them all. | Det som merker én i sømmen, merker alle. |
 | ravn | a copy left within 3 u of a tower borrows the tower's element | A copy next to a tower borrows its element. | En kopi ved siden av et tårn låner elementet. |
 
@@ -157,7 +162,7 @@ Each card: who, basic attack, four abilities, forms, drawing, sound, bot, synerg
 |---|---|---|---|---|---|---|
 | a | `rootarrow` | Root Arrow / Rotpil | line, 12 × .7, stops in the first | 1.2 / 1.5 / 1.8 / 2.3 B; held 1.2 / 1.5 / 1.8 / 2.2 s, also those within 1.7 u (.5 of the damage) | 8 / 7.5 / 7 / 6 | wild |
 | b | `arrowrain` | Arrow Rain / Pileregn | place, reach 12, r 3.0 / 3.4 / 3.6 / 4.0 | ten falls of .46 / .62 / .68 / .84 B over 2.6 s, slowed to 70 % | 11 / 10 / 9.5 / 8.5 | wild |
-| c | `huntmark` | Hunter's Mark / Jaktmerket | unit, reach 16 | the marked takes 18 / 24 / 28 / 36 % more from everybody for 7 / 8 / 9 / 11 s and is seen wherever it goes; if it falls in time, 40 % of the cooldown is given back | 15 / 14 / 13 / 11 | none |
+| c | `huntmark` | Hunter's Mark / Jaktmerket | unit, reach 16 | the marked takes 18 / 24 / 28 / 36 % more from everybody for 7 / 7.5 / 8 / 9 s and is seen wherever it goes; if it falls in time, 40 % of the cooldown is given back (under the floor too) | 15 / 14 / 13.5 / 13 | none |
 | r | `hunt` | The Wild Hunt / Oskoreia | road | stag from the Hearth outward, speed 15, width 2.6: 8 / 11 / 12.5 / 16 B, stun .9 s | 70 | wild |
 
 - Root Arrow: both. A flyer is held in the air. Bosses are slowed. Shots bend to the hunted one: aim assist radius ×2 for everybody.
@@ -207,18 +212,18 @@ Each card: who, basic attack, four abilities, forms, drawing, sound, bot, synerg
 
 | slot | id | name EN / NO | shape | numbers | cd | element |
 |---|---|---|---|---|---|---|
-| a | `goldseam` | Gold Seam / Gullsøm | path, 4 to 6.5 u, width 1.4 | cut .8 / 1 / 1.15 / 1.4 B on the way, bursts after .7 s for 2.0 / 2.6 / 3.0 / 3.8 B | 9 / 8 / 7.5 / 6.5 | none |
+| a | `goldseam` | Gold Seam / Gullsøm | path, 4 to 6.5 u, width 1.4 | cut .8 / 1 / 1.15 / 1.4 B on the way, bursts after .7 s for 2.0 / 2.6 / 3.0 / 3.8 B | 9 / 8 / 7.5 / 6.5 | borrowed (the cut marks) |
 | b | `risingcut` | Skyward Cut / Himmelhugg | cone, length 4.2, half angle .75 | 1.2 / 1.5 / 1.8 / 2.3 B, lifted .8 / .9 / 1.0 / 1.2 s, lands for 1.0 / 1.3 / 1.5 / 2.0 B | 11 / 10 / 9.5 / 8.5 | none |
 | c | `answer` | Answer in Kind / Svar på tiltale | self, r 4.0 / 4.4 / 4.8 / 5.4, then line toward the pointer, 9 × 2.2 | catches for 1.2 / 1.3 / 1.4 / 1.7 s (walks at 45 % meanwhile), then a wave of 2.0 / 2.5 / 3.0 / 3.8 B plus .8 B per thing caught, at most 6 | 16 / 15 / 14 / 12 | none |
 | r | `shards` | Shards / Skår | self, r 3.6 | 3.2 s whirl, per .2 s .27 / .36 / .41 / .52 B, slowed to 70 %, then 3.8 / 5 / 5.7 / 7.2 B, stun .8 s, knock 1.6 | 70 | none |
 
-- Skyward Cut: both. Everything lifted counts as in the air **and** on the ground, so every tower can hit it. Heavy ones go up half as long. Flyers are tossed and come down for 1.2 s.
+- Skyward Cut: both. **She goes up with them** and hangs there for the same time (host: `HeroX.up`; the view lifts her 1.6 u in an arc): meanwhile her strokes reach .8 u further and hit flyers at any height, and she can still be steered at 60 % pace. Everything lifted counts as in the air **and** on the ground, so every tower can hit it. Heavy ones go up half as long. Flyers are tossed and come down for 1.2 s.
 - Answer: what it catches is every throw (spit, web, sting, dust, a wyvern's or dragon's fire) that is in flight within r or on its way to a tower within r. Jams already sitting on towers within r are cut loose the moment she lifts the blade. Monsters that touch her (within 1.3 u) are stunned .8 s once. The wave always comes, also when nothing was caught.
 
 | text EN | text NO |
 |---|---|
 | Darts straight through a row of monsters. A seam of gold stays in the air behind her, and bursts a moment later. | Farer tvers gjennom en rekke monstre. En søm av gull blir hengende i lufta bak henne og sprenges et øyeblikk etter. |
-| A cut from below. Everything in front of her goes up for {air} seconds and comes down hard. Any tower can reach it up there. | Et hugg nedenfra. Alt foran henne går til værs i {air} sekunder og kommer hardt ned. Der oppe når alle tårn det. |
+| A cut from below. She and everything in front of her go up for {air} seconds, and they come down hard. Any tower can reach them there. | Et hugg nedenfra. Hun og alt foran henne går til værs i {air} sekunder, og de kommer hardt ned. Der oppe når alle tårn dem. |
 | For {dur} seconds she catches whatever is thrown nearby. Then she sends it back, with interest. Towers close to her come loose. | I {dur} sekunder fanger hun alt som blir kastet i nærheten. Så sender hun det tilbake, med renter. Tårn tett ved henne løsner. |
 | The blade goes to pieces and whirls around her for {dur} seconds. Then it is whole again, with a blow of gold. | Sverdet går i hundre biter som virvler rundt henne i {dur} sekunder. Så er det helt igjen, med et smell av gull. |
 
@@ -226,10 +231,10 @@ Each card: who, basic attack, four abilities, forms, drawing, sound, bot, synerg
 |---|---|---|---|---|
 | `goldwire` | a | Gold Wire / Gulltråd | Hangs in the air for {dur} seconds before it bursts, and cuts whoever crosses it. (today's: dur 5, mul .7, slow .75) | Blir hengende i {dur} sekunder før den sprenges, og kutter alle som krysser den. |
 | `goodasnew` | a | Good as New / God som ny | Every monster she darts through makes it ready {s} seconds sooner, {n} monsters at most. (today's: s .9, n 5) | Hvert monster hun farer gjennom, gjør den klar {s} sekunder tidligere, høyst {n} monstre. |
-| `oncemore` | b | Once More / En gang til | She follows them up and strikes again in the air. They stay there {air} seconds longer. (+1.8 B, air +.5; costs her .35 s, she hangs with them, r 2.4) | Hun følger etter og slår en gang til oppe i lufta. De blir der {air} sekunder lenger. |
+| `oncemore` | b | Once More / En gang til | She strikes once more up there, all the way round. They stay up {air} seconds longer. (+1.8 B, r 2.4, air +.5) | Hun slår en gang til der oppe, hele veien rundt. De blir i lufta {air} sekunder lenger. |
 | `hardground` | b | Hard Ground / Hard bakke | Whoever lands also hits whoever stands there: {mul} times her blow, {r} steps wide. (1.3 B, r 1.6, stun .5, a monster is hit at most twice) | Den som lander, treffer også dem som står der: {mul} ganger slaget hennes, {r} skritt bredt. |
 | `mirrorsteel` | c | Mirror Steel / Speilstål | The answer goes out in every direction. (circle r 5.5 instead of the line, same damage, no aim) | Svaret går ut i alle retninger. |
-| `inherlee` | c | In Her Lee / I ly av henne | Towers nearby cannot be jammed for {dur} seconds afterwards, and work {rate%} faster. (r 6, dur 8, rate .2) | Tårn i nærheten kan ikke settes fast i {dur} sekunder etterpå, og jobber {rate%} raskere. |
+| `inherlee` | c | In Her Lee / I ly av henne | Towers nearby cannot be jammed for {dur} seconds afterwards, and reach {far%} further. (r 6, dur 8, far .2) | Tårn i nærheten kan ikke settes fast i {dur} sekunder etterpå, og når {far%} lenger. |
 | `dinnerservice` | r | More Pieces / Flere biter | The shards reach {r%} further, whirl {dur%} longer and cut {dmg%} deeper. There were more of them than anybody thought. (today's: r +.5, dur +.6, dmg +1.8) | Bitene når {r%} lenger, virvler {dur%} lenger og kutter {dmg%} dypere. Det var flere av dem enn noen trodde. |
 | `strongermended` | r | Strongest at the Joins / Sterkest i skjøtene | Once the blade is whole again, she strikes {rate%} faster for {dur} seconds. (today's: rate +1, dur 15) | Når sverdet er helt igjen, slår hun {rate%} raskere i {dur} sekunder. |
 
@@ -259,7 +264,7 @@ Each card: who, basic attack, four abilities, forms, drawing, sound, bot, synerg
 | slot | id | name EN / NO | shape | numbers | cd | element |
 |---|---|---|---|---|---|---|
 | a | `inkline` | Draw the Line / Sett strek | cross, reach 10, half length 2.0 / 2.4 / 2.8 / 3.4 | nobody on foot crosses for 1.6 / 2.0 / 2.4 / 3.0 s; .8 / 1 / 1.2 / 1.6 B on touching it, and inked | 9.5 / 9 / 8.5 / 7.5 | none |
-| b | `fullstop` | Full Stop / Punktum | place, reach 10, r 3.2 / 3.6 / 3.8 / 4.2 | pulls 4.5 u/s for 2.2 s, slowed to 30 %, then 2.2 / 3 / 3.5 / 4.4 B in r 2.8 | 12 / 11 / 10.5 / 9.5 | none |
+| b | `fullstop` | Full Stop / Punktum | place, reach 10, r 3.2 / 3.6 / 3.8 / 4.2 | pulls 4.5 u/s for 2.2 s, slowed to 30 %, then 2.2 / 3 / 3.5 / 4.4 B in r 2.8 | 12 / 11 / 10.5 / 9.5 | borrowed |
 | c | `strikeout` | Strike That / Stryk det | place, reach 11, r 2.6 / 2.8 / 3.0 / 3.4 | everything inside is put back to where it was 2.0 / 2.5 / 3.0 / 3.6 s ago, .8 B, inked | 17 / 16 / 15 / 13 | none |
 | r | `chapter` | The Last Chapter / Siste kapittel | self (signs choose the thickest places within 16 u) | 9 signs, .3 s apart, r 2.4: 2.7 / 3.6 / 4.1 / 5.2 B each | 72 | none |
 
@@ -280,7 +285,7 @@ Each card: who, basic attack, four abilities, forms, drawing, sound, bot, synerg
 | `ellipsis` | b | Ellipsis / Tre prikker | {n} smaller ones in a row along the road, half a second apart. (today's: n 3, gap 4, delay .5, mul .8, r .85) | {n} mindre etter hverandre langs veien, med et halvt sekund imellom. |
 | `exclamation` | b | Exclamation Mark / Utropstegn | Closes with {dmg%} more damage, and stuns for {stun} seconds. (today's: dmg +.4, stun .9) | Lukker seg med {dmg%} mer skade og lammer i {stun} sekunder. |
 | `pageone` | c | Page One / Side én | The strongest one in the ring has to start again from its gate. Not bosses. (cost ≤ 9, not elites; cd +4 s) | Den sterkeste i ringen må begynne på nytt fra porten sin. Gjelder ikke sjefer. |
-| `onceagain` | c | And Again / Og en gang til | The same monsters are struck out once more {delay} seconds later, half as far. (delay 2.0; ignores shared rule 2) | De samme monstrene strykes en gang til {delay} sekunder senere, halvparten så langt. |
+| `onceagain` | c | And Again / Og en gang til | The same monsters are struck out once more {delay} seconds later, half as far. (delay 2.0; shared rule 2 counts as for everything else: one who was put back more than 4 u by the first goes only 35 % of the second) | De samme monstrene strykes en gang til {delay} sekunder senere, halvparten så langt. |
 | `epilogue` | r | Epilogue / Etterord | Every sign leaves a pool of ink for {dur} seconds. Monsters in it are {slow%} slower. (today's: dur 6, slow .35, mul .5) | Hvert tegn etterlater en blekkdam i {dur} sekunder. Monstre i den går {slow%} saktere. |
 | `errata` | r | Misprints / Trykkfeil | Signs hit {dmg%} harder, and one that fells something is written once more, up to {n} times. (today's: dmg +.35, n 8) | Tegnene slår {dmg%} hardere, og et som feller noe, skrives én gang til, opptil {n} ganger. |
 
@@ -309,7 +314,7 @@ Each card: who, basic attack, four abilities, forms, drawing, sound, bot, synerg
 
 | slot | id | name EN / NO | shape | numbers | cd | element |
 |---|---|---|---|---|---|---|
-| a | `punchbolt` | Punch Bolt / Dundrebolt | line, 20 × 1.0 | 2.5 / 3.2 / 3.6 / 4.6 B, ap 12, put back 3.6 / 4.5 / 5.0 / 6.0 u | 10 / 9 / 8.5 / 7.5 | none |
+| a | `punchbolt` | Punch Bolt / Dundrebolt | line, 20 × 1.0 | 2.5 / 3.2 / 3.6 / 4.6 B, ap 12, put back 3.6 / 4.5 / 5.0 / 6.0 u | 10 / 9 / 8.5 / 7.5 | borrowed |
 | b | `anchorbolt` | Anchor Bolt / Ankerbolt | place, reach 13, r 2.6 / 2.9 / 3.2 / 3.7 | flyers inside 1.6 / 2.0 / 2.4 / 3.1 B and down for 3.0 / 3.5 / 4.0 / 5.0 s; walkers within 1.4 of the middle 1.2 B and slowed to 60 % for 1.5 s | 13 / 12 / 11 / 9.5 | none |
 | c | `onmymark` | On My Mark / På mitt signal | place, reach 15, r 3.2 / 3.4 / 3.7 / 4.2 | every tower that reaches the signal with {reach} +15 / 20 / 25 / 30 % range shoots there first, 15 / 20 / 24 / 32 % faster, 5 / 5.5 / 6 / 7.5 s | 18 / 17 / 16 / 14 | none |
 | r | `holdline` | Hold the Line / Hold linja | cross, reach 12, 3.4 long (rank 4: 4.3) | 3 / 4 / 4 / 5 guards, 200 / 260 / 300 / 380 hp, 16 dmg, 14 s; everything that stands guard is mended | 75 | none |
@@ -360,12 +365,12 @@ Each card: who, basic attack, four abilities, forms, drawing, sound, bot, synerg
 
 | slot | id | name EN / NO | shape | numbers | cd | element |
 |---|---|---|---|---|---|---|
-| a | `flareup` | Flare Up / Bluss opp | place, reach 10, r 2.8 / 3.0 / 3.2 / 3.6 | every burning monster inside goes off: .9 / 1.1 / 1.3 / 1.6 B per layer to itself and half of that to others within 1.5 u; its fire is used up. Those not burning catch one layer | 6.5 / 6 / 5.5 / 4.5 | fire |
+| a | `flareup` | Flare Up / Bluss opp | place, reach 10, r 2.8 / 3.0 / 3.2 / 3.6 | every burning monster inside goes off: .9 / 1.1 / 1.3 / 1.6 B per layer to itself and half of that to others within 1.5 u, **but nobody takes the neighbours' share from more than two others in one cast**; its fire is used up. Those not burning catch one layer | 6.5 / 6 / 5.5 / 4.5 | fire |
 | b | `strike` | Strike / Fyr løs | path, 7.5 u | 1.7 / 2.2 / 2.5 / 3.2 B on the way, trail r 1.35 for 4 s, .72 / .95 / 1.1 / 1.4 B per s | 8 / 7 / 6.5 / 5.5 | fire |
 | c | `wisp` | Will-o'-the-Wisp / Lyktemann | place, reach 10, r 4.0 / 4.3 / 4.6 / 5.2 | lured for 2.4 / 2.8 / 3.2 / 4.0 s; then it bursts for 1.2 / 1.6 / 1.9 / 2.4 B in r 2.4 and lights everybody, one layer | 17 / 16 / 15 / 13 | fire |
 | r | `bonfire` | Bonfire / Bål | self, r 7 | 6.8 / 9 / 10.3 / 13 B, burning ×1.4, fire r 3.2 for 5 s | 65 | fire |
 
-- Flare Up: both. Counts as one fire hit per monster for reactions, so on frost-marked monsters every one of them steams. Tower fire counts too: layers from a brazier are as good as his own.
+- Flare Up: both. Counts as one fire hit per monster for reactions, so on frost-marked monsters every one of them steams. Tower fire counts too, as **one** layer however much of it there is: the other two he lights himself.
 - Will-o'-the-Wisp: both, flyers circle it. Monsters that have been lured are deaf to it for 8 s. Saboteurs and thieves are lured from r ×1.5 and give up their errand until it is over. Place it where it is good to stand still, not where it is good to walk.
 
 | text EN | text NO |
@@ -384,12 +389,12 @@ Each card: who, basic attack, four abilities, forms, drawing, sound, bot, synerg
 | `outforawalk` | c | Out for a Walk / På tur | The light wanders back along the road, and they wander after it. (1.7 u/s toward their gate; shared rule 2 does not apply, they walk themselves) | Lyset vandrer tilbake langs veien, og de vandrer etter. |
 | `badcompany` | c | Bad Company / Dårlig selskap | Bursts {mul} times as hard, {r} steps wide. (×2.3, r 3.4, stun .5) | Sprekker {mul} ganger så hardt, {r} skritt bredt. |
 | `midsummer` | r | Midsummer Night / Sankthans | Monsters that caught fire burst when they fall within {t} seconds, and hurt everything {r} steps around. (today's: t 20, r 3.4, mul 26) | Monstre som tok fyr, sprenges når de faller innen {t} sekunder, og skader alt innen {r} skritt. |
-| `beacon` | r | Beacon / Vardebål | Is lit where you point and stands for {dur} seconds. Towers within {r} steps work {rate%} faster meanwhile. (today's: place, reach 11, dur 10, r 9, rate .4) | Tennes der du peker og står i {dur} sekunder. Tårn innen {r} skritt jobber {rate%} raskere så lenge. |
+| `beacon` | r | Beacon / Vardebål | Is lit where you point and stands for {dur} seconds. Towers within {r} steps hit {dmg%} harder meanwhile. (place, reach 11, dur 10, r 9, dmg .4) | Tennes der du peker og står i {dur} sekunder. Tårn innen {r} skritt slår {dmg%} hardere så lenge. |
 
 **Drawn.** a: a snap of the fingers, a spark runs along the ground to the spot (`c.streak`, .12 s), then one small `bonfire` per burning monster, delayed .03 s each from the middle outward so that it ripples. b, r as today. c: a blue-white flame the size of a fist with two dark eyes, bobbing, `firefly` round it, lured monsters get a small flame in the eye (`flare` at the head); it laughs once before it bursts.
 **Heard.** a `flareup` (snap + up to 8 short crackles, pitch falls with count, LIMIT 8), c `wisp` (glass flute, two sliding notes), `wisp_burst` (evo_keg small), q_flint, r_flint as today plus `ult('flint')`, which is missing: a fast rising run in D minor, 1.1 s.
 **Bot.** a when the layers inside sum to 5 or more, or 2 with health under that damage. b as today. c on 4 within r at a place at least 4 u from the Hearth with two towers in reach. r as today.
-**Worth, rank 2.** a on 4 monsters with 2 layers 13 B per 6 s. b 21 B per 7 s. c 6 B + 11 s of holding per 16 s. r 55 to 90 B. He is the one to watch for being too good on crowds; the cure is the .5 share to neighbours, not the layers.
+**Worth, rank 2.** a on 4 monsters with 2 layers 18 B per 6 s, on 8 with 3 layers 53 B (rank 4: 77 B), and that is the ceiling of it. b 21 B per 7 s. c 6 B + 11 s of holding per 16 s. r 55 to 90 B. He is the one to watch for being too good on crowds; the cure is the .5 share to neighbours (then two others become one), not the layers.
 **Goes with.** Flame Gate, Dragon Roost, every frost tower (Steam burst on a whole group), his own wisp.
 
 **Figure.** The smallest, with the largest hair. Signature: orange and red.
@@ -405,42 +410,43 @@ Each card: who, basic attack, four abilities, forms, drawing, sound, bot, synerg
 |---|---|---|
 | line | Holds things together. Also things that would rather not be. | Holder ting sammen. Også ting som helst ville sluppet. |
 | desc | Spins thread from the light of the Hearths. Once mended a river. It has been polite to her ever since. | Spinner tråd av lyset fra Stjerneilden. Har lappet en elv. Den har vært høflig mot henne siden. |
-| basic | **Bow of Light** · The thread pulls every shot on to two more monsters nearby. | **Lysbuen** · Tråden drar hvert skudd videre til to monstre til i nærheten. |
+| basic | **Bow of Light** · The thread pulls every shot on to two more monsters nearby. | **Buen av lys** · Tråden drar hvert skudd videre til to monstre til i nærheten. |
 
 **Basic, by hand.** The thread goes from the first hit to the nearest not yet hit, within 5 u. Skill: choose where the chain starts, so that it ends in the one you want.
 
 | slot | id | name EN / NO | shape | numbers | cd | element |
 |---|---|---|---|---|---|---|
 | a | `haulin` | Haul In / Hal inn | line, 11 × .8, takes the first | 1.2 / 1.5 / 1.8 / 2.3 B, pulled up to 6 / 7 / 8 / 9.5 u toward her, held .4 s on arrival | 9 / 8.5 / 8 / 7 | none |
-| b | `stitch` | Stitch / Sy sammen | place, reach 11, r 5 | links up to 5 / 6 / 7 / 9 for 5 / 5 / 5.5 / 6.5 s: .9 / 1.1 / 1.3 / 1.6 B, slowed to 50 %, .38 / .45 / .48 / .54 of what hurts one hurts the others | 12 / 11 / 10 / 9 | none |
-| c | `lifeline` | Lifeline / Livline | tower (or a Warden within 2 u of the pointer), reach 9 | 7 / 8 / 9 / 11 s: both 16 / 20 / 24 / 32 % faster, the tower cannot be jammed, .35 / .45 / .55 / .7 B per .4 s to whoever touches the thread, slowed to 75 % | 17 / 16 / 15 / 13 | none |
-| r | `patchwork` | Light over the Land / Lys over landet | self, everything | Hearth +4 / 5 / 6 / 8, shield 15 / 20 / 24 / 32, all towers freed, everybody 30 / 40 / 45 / 58 % faster for 8 s | 70 | none |
+| b | `stitch` | Stitch / Sy sammen | place, reach 11, r 5 | links up to 5 / 6 / 7 / 9 for 5 / 5 / 5.5 / 6.5 s: .9 / 1.1 / 1.3 / 1.6 B, slowed to 50 %. What hurts one is felt by the others: 1.2 / 1.2 / 1.35 / 1.5 times the hit **in all**, split evenly between them (key `share`) | 12 / 11 / 10 / 9 | none |
+| c | `lifeline` | Lifeline / Livline | tower (or a Warden within 2 u of the pointer), reach 9 | 7 / 8 / 8.5 / 9.5 s. She is 16 / 20 / 24 / 32 % faster (`rate`), and so is a Warden in the other end. A tower in the other end ignores armour, reaches 15 / 20 / 24 / 32 % further (`far`) and cannot be jammed. .35 / .45 / .55 / .7 B per .4 s to whoever touches the thread, slowed to 75 % | 17 / 16 / 15 / 13 | none |
+| r | `patchwork` | Light over the Land / Lys over landet | self, everything | Hearth +4 / 5 / 6 / 8, shield 15 / 20 / 24 / 32, all towers freed; for 8 s Wardens are 30 / 40 / 45 / 58 % faster and towers hit as much harder (`haste`) | 70 | none |
 
 - Haul In: both. It can only give road back (shared rule 3): stand **behind** them, or beside a bend. A walker that is pulled lands on the nearest bit of its own road, a flyer on its own line. Heavy ones come 60 % of the way, bosses 1.5 u. If the caught one is linked, all in the link are drawn along by half the distance: that is the trick of the hero.
-- Lifeline: the thread is a straight line between the two, as long as they are within 12 u of each other; beyond that it goes slack and waits 1.5 s, then it snaps. She attacks as usual while it holds. To a Warden: both get the rate and both may walk, the line between them cuts.
+- Stitch: both. The share is reckoned from what the first monster really lost, is not passed on again and cannot start a reaction. **A blow that hits an area** (one cast, one shell, one pulse of a cloud) passes on only from the first linked monster it hits in that tick: the seam is for single heavy shots, areas have their own reward. A hit of 100 on a full Tight Seam makes at most 280 in all.
+- Lifeline: the thread is a straight line between the two, as long as they are within 12 u of each other; beyond that it goes slack and waits 1.5 s, then it snaps. She attacks as usual while it holds. To a Warden: both may walk, the line between them cuts.
 
 | text EN | text NO |
 |---|---|
 | A thread of light catches the first one in its way and pulls it to where she stands. Never nearer the Hearth. | En tråd av lys får tak i den første i veien og drar den dit hun står. Aldri nærmere Stjerneilden. |
 | Sews up to {n} monsters together. They slow down, and what hurts one hurts them all. | Syr sammen opptil {n} monstre. De sakker farten, og det som skader én, skader alle. |
-| Ties her to a tower or a friend for {dur} seconds. Both work {rate%} faster, and whoever crosses the thread is cut. | Knytter henne til et tårn eller en venn i {dur} sekunder. Begge jobber {rate%} raskere, og den som krysser tråden, blir kuttet. |
-| Mends and shields the Hearth, shakes every tower free, and hurries Wardens and towers along for {dur} seconds. | Lapper og skjermer Stjerneilden, løsner alle tårn og får voktere og tårn til å skynde seg i {dur} sekunder. |
+| Ties her to a tower or a friend for {dur} seconds. The tower shoots straight through armour and {far%} further. The friend works {rate%} faster, and so does she. Whoever crosses the thread is cut. | Knytter henne til et tårn eller en venn i {dur} sekunder. Tårnet skyter tvers gjennom panser og {far%} lenger. Vennen jobber {rate%} raskere, og det gjør hun også. Den som krysser tråden, blir kuttet. |
+| Mends and shields the Hearth and shakes every tower free. For {dur} seconds Wardens work {haste%} faster, and towers hit that much harder. | Lapper og skjermer Stjerneilden og løsner alle tårn. I {dur} sekunder jobber vokterne {haste%} raskere, og tårnene slår tilsvarende hardere. |
 
 | form | of | name EN / NO | what, text EN | text NO |
 |---|---|---|---|---|
 | `fullnet` | a | Full Net / Full not | Catches up to {n} on the same thread. (n 4, all in the line) | Får tak i opptil {n} på samme tråd. |
 | `tautthread` | a | Taut Thread / Stram tråd | Holds the catch for {dur} seconds and everybody hits it {k%} harder meanwhile. (dur 1.8, k .25) | Holder fangsten fast i {dur} sekunder, og alle treffer den {k%} hardere så lenge. |
-| `overlock` | b | Tight Seam / Tett søm | Up to {n} monsters, and {share%} of what hurts one hurts them all. (rank 3: n 9, share .52; rank 4: n 12, share .58) | Opptil {n} monstre, og {share%} av det som skader én, skader alle. |
+| `overlock` | b | Tight Seam / Tett søm | Up to {n} monsters, and the others feel {share} times as much in all as the one that was hit. (rank 3: n 9; rank 4: n 12; share 1.8) | Opptil {n} monstre, og til sammen kjenner de andre {share} ganger så mye som den som ble truffet. |
 | `drawstring` | b | Draw Tight / Snør igjen | Pulls the first ones back to the middle of the flock and holds them all there for {stun} seconds. (today's: max 6, stun 1.4) | Drar de forreste tilbake til midten av flokken og holder alle fast der i {stun} sekunder. |
 | `threecorners` | c | Three Corners / Tre hjørner | Ties to the next tower as well. Inside the three threads everybody walks {slow%} slower. (nearest other tower within 8 u of the first; slow .3) | Knytter seg til enda et tårn. Innenfor de tre trådene går alle {slow%} saktere. |
 | `heartstring` | c | Heartstring / Hjertestreng | Every {k}th monster that is cut gives the Hearth 1 health back, at most {n} each time. (k 6, n 3, distinct monsters) | Hvert {k}. monster som blir kuttet, gir Stjerneilden 1 helse tilbake, høyst {n} hver gang. |
 | `lining` | r | Double Thread / Dobbel tråd | Mends the Hearth by {heal} instead of {heal0} and shields it from {shield} damage. (rank 3: heal 11, shield 45; rank 4: 13, 55) | Lapper Stjerneilden med {heal} i stedet for {heal0} og skjermer den mot {shield} skade. |
-| `tailorsrush` | r | Quick Hands / Raske hender | Wardens and towers work {haste%} faster, for {dur} seconds. (today's: haste .9, dur 12) | Voktere og tårn jobber {haste%} raskere, i {dur} sekunder. |
+| `tailorsrush` | r | Quick Hands / Raske hender | Wardens work {haste%} faster, and towers hit that much harder, for {dur} seconds. (today's: haste .9, dur 12) | Vokterne jobber {haste%} raskere, og tårnene slår tilsvarende hardere, i {dur} sekunder. |
 
 **Drawn.** a: `RB.THREAD` shot out in .12 s with a small bright hook, snaps back with the monster, `needles`, `glint`. b as today, thread is light, no wool. c: one long ribbon `RB.LIGHT` at .9 height with a slow pulse running toward the tower, `spark` where it cuts, the tower's edges glow in her colour; slack = it droops. r: a net of light lines spreads from her over the ground to the whole island (`D.QUILT` pattern redrawn as a fine star net), every tower gets a `halo`.
 **Heard.** a `haulin` (bow_needle + reel up, .3 s), c `lifeline` (one harp string, held, LIMIT 2), `lifeline_cut` (soft pluck, LIMIT 5), q_naal, r_naal as today.
 **Bot.** Stands one third of the way out from the Hearth, never in front. a on a flyer, or the foremost beyond her, or any linked one when 4 are linked. b as today. c on the tower with most damage when 4 monsters pass between her and it. r as today (Hearth under 70 %, or 3 jams).
-**Worth, rank 2.** a 3.5 s of road for one, up to 12 for a linked group, per 8.5 s. b 20 to 30 % more on a group of six. c about 1.2 B per s + 20 % on one good tower. r 40 % on all for 8 s per 70.
+**Worth, rank 2.** a 3.5 s of road for one, up to 12 for a linked group, per 8.5 s. b single shots into the group count 2.2 times, areas about 1.2 times: together 20 to 30 % more on a group of six. c about 1.2 B per s, and one good tower that sees no armour and reaches a fifth further. r 40 % on all for 8 s per 70.
 **Goes with.** Single hard hits: Sun Obelisk on a link, Tinn. And everybody in co-op.
 
 **Figure.** Narrow waist, wide skirt with its own slow swing, hair with two long straight side locks, a bow like a half moon. Signature: wine red and rose light.
@@ -464,27 +470,27 @@ While the hammer is away (ability a) she throws sparks from her gloves: .45 B, r
 | slot | id | name EN / NO | shape | numbers | cd | element |
 |---|---|---|---|---|---|---|
 | a | `calledhome` | Called Home / Kalt hjem | place, reach 10, r 2.0; second press: line from the hammer to her, width 1.2 | lands for 1.1 / 1.4 / 1.6 / 2.1 B, stun .4; stays up to 3.5 s; comes home for 2.4 / 3.0 / 3.5 / 4.5 B, +6 % per u it has to travel, at most 12 u | 9 / 8.5 / 8 / 7 (from the catch) | storm |
-| b | `temper` | Temper / Smi | tower, reach 9 | frees it, 22 / 28 / 33 / 42 % faster for 5 / 5.5 / 6 / 7.5 s, its hits carry **storm** instead of nothing (towers with their own element keep it) | 14 / 13 / 12 / 10.5 | storm |
-| c | `rod` | Lightning Rod / Lynavleder | place, reach 9, r 4.4 / 4.8 / 5.2 / 6.0 | stands 7 / 8 / 9 / 11 s; each .9 s lightning strikes one inside, flyers first: 1.0 / 1.3 / 1.5 / 1.9 B, jumps to one more if the first had a mark | 18 / 17 / 16 / 14 | storm |
+| b | `temper` | Temper / Smi | tower, reach 9 | frees it. Its next 6 / 8 / 9 / 12 blows (`shots`), within 6 / 6 / 6.5 / 7.5 s (`dur`), hit **twice** as hard, and each jumps to the nearest other monster within 3 u for half, as **storm** (on top of the tower's own element) | 14 / 13 / 12 / 10.5 | storm |
+| c | `rod` | Lightning Rod / Lynavleder | place, reach 9, r 4.4 / 4.8 / 5.2 / 6.0 | stands 7 / 8 / 9 / 10 s; each .9 s lightning strikes one inside, flyers first: 1.0 / 1.3 / 1.5 / 1.9 B, jumps to one more if the first had a mark | 18 / 17 / 16 / 14 | storm |
 | r | `greathammer` | The Great Hammer / Storhammeren | place, reach 14, r 3.6 (inner) and 10 (outer) | inner 7 / 9.5 / 11 / 14 B, stun 1.2 s; outer: every flyer down for 3 / 4 / 4.5 / 6 s and 2 / 2.6 / 3 / 4 B | 72 | storm |
 
 - Called Home: both. Called by itself when the time is out. If she walks through the planted hammer she picks it up and it counts as called, without damage.
-- Temper also works on a Bramble Wall or a soldier (mended 40 %, +30 % damage for the time). One tower can be tempered by one Tora at a time.
+- Temper: a *blow* is one shot, one pulse of a cloud or one swing of somebody the tower has sent out (`w.blow`, `contracts.md` B1). A tower that never strikes (bell, well, lantern) is only shaken free and cannot be jammed meanwhile. A new temper, from anybody, starts the count over. The slow heavy ones get the most out of it: that is the choice.
 - Lightning Rod: both. Saboteurs (hornet and its like) within 9 u that are on their way to a tower go for the rod instead, sting it (it loses 2 s) and fly on. Nothing else attacks it. It may stand on the road, they walk round it.
 - The Great Hammer: bosses in the air are down 2 s.
 
 | text EN | text NO |
 |---|---|
 | Plants the hammer in the ground. Press again, and it comes home through everything in between. | Setter hammeren i bakken. Trykk igjen, så kommer den hjem gjennom alt som er imellom. |
-| A few good blows on a tower. It comes loose, works {rate%} faster for {dur} seconds and strikes with lightning. | Noen gode slag på et tårn. Det løsner, jobber {rate%} raskere i {dur} sekunder og slår med lyn. |
+| A few good blows on a tower. It comes loose, and its next {shots} shots hit twice as hard and jump on as lightning. | Noen gode slag på et tårn. Det løsner, og de neste {shots} skuddene treffer dobbelt så hardt og hopper videre som lyn. |
 | Lightning strikes around the rod for {dur} seconds, flyers first. Those who came to wreck a tower go for the rod instead. | Lynet slår ned rundt staven i {dur} sekunder, flygende først. De som er ute etter et tårn, går løs på staven i stedet. |
 | The great hammer falls where you point. The ground jumps, and everything that flies nearby has to walk. | Storhammeren faller der du peker. Bakken hopper, og alt som flyr i nærheten, må gå. |
 
 | form | of | name EN / NO | what, text EN | text NO |
 |---|---|---|---|---|
-| `thelongway` | a | The Long Way / Omveien | On the way home it drops by up to {n} others. (n 3, nearest within 5 u of the path and not on it, each 70 %) | På vei hjem stikker den innom opptil {n} andre. |
+| `thelongway` | a | Calls on the Way / Småvisitter | On the way home it drops by up to {n} others. (n 3, nearest within 5 u of the path and not on it, each 70 %) | På vei hjem stikker den innom opptil {n} andre. |
 | `livewire` | a | Live Wire / Strømførende | As long as the hammer is out, lightning runs between it and her. Whoever crosses is struck and slowed. (.55 B per .3 s, slowed to 70 %, width .8) | Så lenge hammeren er ute, går det strøm mellom den og henne. Den som krysser, får støt og går saktere. |
-| `overload` | b | Overload / Overlading | When the time is up the tower lets go of everything: {n} bolts of lightning. (n 5, nearest within 9 u, 2.4 B each, both) | Når tida er ute, slipper tårnet alt på én gang: {n} lyn. |
+| `overload` | b | Overload / Overlading | When the blows are used up, the tower lets go of everything: {n} bolts of lightning. (n 5, nearest within 9 u, 2.4 B each, both; also when the time runs out first) | Når slagene er brukt opp, slipper tårnet alt på én gang: {n} lyn. |
 | `twoontheanvil` | b | Two on the Anvil / To på ambolten | The nearest other tower gets the same. (within 7 u) | Det nærmeste tårnet ved siden av får det samme. |
 | `weathervane` | c | Weather Vane / Værhane | Every time two elements meet near the rod, lightning strikes once more. (1.6 B, at most one per .4 s) | Hver gang to elementer møtes i nærheten av staven, slår lynet ned en gang til. |
 | `betweentwo` | c | Between Two / Mellom to | Puts up two rods with lightning between them. (6 u apart, across the road; .6 B per .3 s to those who cross, slowed to 60 %) | Setter opp to staver med lyn imellom. |
@@ -495,9 +501,9 @@ While the hammer is away (ability a) she throws sparks from her gloves: .45 B, r
 MOMENT `#1c2f6b` / `#ffe45c`.
 **Heard.** `hammer_throw` (whoosh, LIMIT 4), `hammer_hit` (anvil, short, three pitches, LIMIT 6), `hammer_catch` (leather slap + ring, LIMIT 4), a `calledhome` (iron_slam + hum), b `temper` (three anvil strokes, G D G), c `rod` (leyden_zap low), r `r_tora` (evo_thunder + iron_slam, pitch −5), `ult('tora')`: low brass, two notes and a drum.
 **Bot.** Basic: throws at the second nearest in line. a where 3 stand, calls when 3 are in the line or at 3 s. b on the tower with most damage while a wave is on, jammed ones first. c under the flyers' line, else in the thickest crowd. r on a boss, 3 flyers and 6 walkers, or 8 near.
-**Worth, rank 2.** a 15 B on four per 8.5 s. b 28 % on one tower 40 % of the time. c 12 B per 17 s, more on flying waves. r 60 B + flyers out of the sky.
+**Worth, rank 2.** a 15 B on four per 8.5 s. b one tower strikes double for 6 of 13 s: with a stone-thrower or a mortar about 15 to 25 B. c 12 B per 17 s, more on flying waves. r 60 B + flyers out of the sky.
 **Goes with.** Frost and fire towers (Shatter, Blast), Falcon Loft, her own tempered stone-thrower: stone with storm in it.
-**Opened by** 30 stars.
+**Opened by** 4 stars: the first new face, already on the second island.
 
 **Figure.** Broad shoulders, short legs, big gloves, one thick braid. Square where Linnea is narrow. Signature: yellow sparks on dark blue.
 - Dims: hipY .49, shoulderW .165, neckY .865, armU .18, armL .19 (long arms), topY .53. `style {cycle 1.85, stride .42, lift .13, bounce .05, lean .14, width 1.15, sway .8, stance .12}`.
@@ -525,7 +531,7 @@ The dragon's name is **Glo** in both languages.
 |---|---|---|---|---|---|---|
 | a | `fetch` | Fetch / Hent | unit, reach 10 | bites for 1.2 / 1.5 / 1.8 / 2.3 B and carries one back 7 / 8.5 / 10 / 12 u along its road; dropped for 1.0 / 1.3 / 1.5 / 2.0 B in r 1.5 | 9.5 / 9 / 8.5 / 7.5 | Glo's |
 | b | `breath` | Long Breath / Langt pust | cone, starts at **Glo**, length 6.5 / 6.8 / 7.1 / 7.8, half angle .65 | swept from side to side in .8 s: 2.0 / 2.6 / 3.0 / 3.9 B, two layers of burning if it is fire | 11 / 10 / 9.5 / 8.5 | Glo's |
-| c | `swallow` | Swallow / Svelg | place, reach 10, r 2.5 | takes the element of the nearest tower, mark or burning patch there and breathes that for 9 / 11 / 13 / 17 s, +18 / 24 / 28 / 36 % on all Glo does; what was swallowed bites for 1.5 / 2 / 2.3 / 3 B if it sat on a monster | 15 / 14 / 13 / 11 | chosen |
+| c | `swallow` | Swallow / Svelg | place, reach 10, r 2.5 | takes the element of the nearest tower, mark or burning patch there and breathes that for 9 / 11 / 12.5 / 14 s, +18 / 24 / 28 / 36 % on all Glo does; what was swallowed bites for 1.5 / 2 / 2.3 / 3 B if it sat on a monster | 20 / 20 / 19.5 / 19 | chosen |
 | r | `ride` | Off the Ground / Til værs | self, then she steers | 7 / 8 / 9 / 11 s: speed ×1.35, over everything; breath straight below and ahead, 5.5 u long, half angle .5: .45 / .6 / .7 / .9 B per .25 s, ap 4 | 70 | Glo's |
 
 - Long Breath: both. While the key is held Glo stays where it is and does not follow the pointer, so you turn the breath round it like a hand on a dial. Pointer within 1 u of Glo: straight on along Embla's aim. Glo burns no ground without its form.
@@ -555,9 +561,9 @@ The dragon's name is **Glo** in both languages.
 **Drawn.** Glo: own rig (bones: body 3, neck 2, head, jaw, tail 3, wings 2×2), 1350 tris, coarse 420, one instanced mesh for all players' dragons; coral red `#e8553c` with a cream belly that **shines in the colour of `petEl`** (fire orange, frost ice blue, storm yellow, wild green); wings flap 3.2 Hz, hover bob, `c.trail` thin. Spit: `flame` ×3 or `cold` / `zap` / `leaf`. Shadow on the ground, `D.SHADOW`. a: dives (.18 s), claws, `dust`, flies with the monster hanging, a dotted line of `D.LINE` shows the way. b: `flame` cone as the brazier tower's, colours by element; sweep visible as it happens. c: a swirl runs from the source into the mouth (`c.streak` ×5), Glo swells 25 % for .3 s. r: Glo grows to 2.6 u wingspan in .5 s behind a `flash`, the figure sits (new pose `ride`), breath as a band of `flame` with `D.SCORCH` under, large shadow. MOMENT `#5a1030` / `#ff8a5c`.
 **Heard.** `glo_bite` (small snap, LIMIT 5), `glo_spit` (short hiss, LIMIT 5), `glo_chirp` idle every 14 to 30 s, a `fetch` (loop_wings burst + yelp), b `breath` (1 s roar, small dragon, filtered noise), c `swallow` (gulp, pitch by element), `pardon` (it is what you think, .3 s, warm), r `r_embla` (wing stroke + big roar), `ult('embla')`: flute melody that the brass takes over.
 **Bot.** Glo on the foremost. a on the foremost ordinary one beyond two thirds of the road, or thieves. b at 3 in the cone. c picks an element the nearest towers do **not** have. r at 7 near or a boss; flies along the road toward the gate and back.
-**Worth, rank 2.** a 3 B + 6 s of road per 9 s. b 10 B + burning per 10 s. c 24 % on her 80 % of the time, plus reactions. r 19 B per monster in the way for 8 s.
+**Worth, rank 2.** a 3 B + 6 s of road per 9 s. b 10 B + burning per 10 s. c 24 % on her a little more than half the time, plus reactions. r 19 B per monster in the way for 8 s.
 **Goes with.** Any mix of towers: she is the one who brings the missing element. Ley Pylon.
-**Opened by** 600 stardust.
+**Opened by** 350 stardust.
 
 **Figure.** Slight, windblown, one shoulder in thick leather where the dragon sits. Signature: coral red against dark green.
 - Dims as Linnea, hipY .48, armL .18. `style {cycle 2.1, stride .48, lift .22, bounce .04, lean .24, width .9, sway 1.1, stance .09}`.
@@ -616,7 +622,7 @@ The wolf's name is **Grim** in both languages.
 **Bot.** Walks as Saga but stops at 4 u. a on any flyer within 7.5 u first, else 3 walkers. b on the strongest ordinary one, runners, thieves. c when 4 within r and the front is past half the road. r at 7 within r, or boss.
 **Worth, rank 2.** a 7 B + a flyer 2.8 s on foot per 8 s. b 5 s worth 5 B per 12 s. c 5 to 8 s of walking back ×2 per 18 s. r 60 to 90 B + 15 s of holding.
 **Goes with.** Fire (Steam burst under the snow: bring Flint), Thunder Spire (Shatter on everything frozen). She covers for a hand of towers without reach into the air.
-**Opened by** felling 250 flying monsters.
+**Opened by** felling 100 flying monsters.
 
 **Figure.** Long legs, wide fur over the shoulders, a spear half as tall again as she is. Signature: ice white with one red stripe.
 - Dims: hipY .575, legs .235/.235 (as Saga), shoulderW .135. `style {cycle 2.0, stride .56, lift .20, bounce .03, lean .30, width .85, sway .9, stance .10}`.
@@ -700,7 +706,7 @@ Each row: **name** · text. Numbers in brackets are for the engineer, not shown.
 | id | EN | NO |
 |---|---|---|
 | 4a | **Deep Breath** · Standing still, her arrows go through one more. | **Dypt pust** · Når hun står stille, går pilene gjennom ett monster til. |
-| 4b | **Light on Her Feet** · Aims steadily while walking too, but only half as well. (+.17 rate) | **Lett på foten** · Sikter støtt også mens hun går, men bare halvparten så godt. |
+| 4b | **Light on Her Feet** · Aims steadily while walking too, but only half as well. (+.17 rate) | **Lett på foten** · Sikter stødig også mens hun går, men bare halvparten så godt. |
 | 8a | **Two Clouds** · Two Arrow Rains in store. Each takes a third longer to gather. | **To skyer** · To pileregn på lager. Hvert av dem bruker en tredel lenger tid på å samle seg. |
 | 8b | **Deep Roots** · What is rooted can neither throw, heal nor steal. (`blind` for the time held) | **Dype røtter** · Det som er rotfestet, kan verken kaste, lege eller stjele. |
 | 16a | **Old Grudge** · When the marked one falls, the mark jumps to the strongest nearby and lives out its time there. (8 u; then no cooldown back) | **Gammelt nag** · Når den merkede faller, hopper merket til den sterkeste i nærheten og lever ut tida si der. |
@@ -716,7 +722,7 @@ Each row: **name** · text. Numbers in brackets are for the engineer, not shown.
 | 8a | **Turn Around** · Gold Seam can be pressed again at once, back the way she came, half as hard. (again 2 s) | **Snu** · Gullsøm kan trykkes en gang til med det samme, tilbake samme vei, halvparten så hardt. |
 | 8b | **Gold Road** · Wardens who dash through the seam can dash again at once. | **Gullvei** · Voktere som bykser gjennom sømmen, kan bykse igjen med en gang. |
 | 16a | **With Interest** · Each thing she catches also charges her great ability a little. (.02, at most .12) | **Rentes rente** · Hver ting hun fanger, lader også den store evnen litt. |
-| 16b | **Caught in the Air** · Monsters that are up in the air take a fifth more from everybody. (her own launches) | **Grepet i lufta** · Monstre som er til værs, tar en femdel mer skade av alle. |
+| 16b | **Caught in the Air** · Monsters that are up in the air take a fifth more from everybody. (her own launches) | **Tatt i lufta** · Monstre som er til værs, tar en femdel mer skade av alle. |
 | 20a | **Undertow** · The whirling shards drag monsters in toward her. (1.3 u/s, not nearer the Hearth) | **Understrøm** · Bitene som virvler, drar monstrene inn mot henne. |
 | 20b | **Whole Again** · When the blade is whole, all three other abilities are ready. | **Hel igjen** · Når sverdet er helt igjen, er de tre andre evnene klare. |
 
@@ -730,7 +736,7 @@ Each row: **name** · text. Numbers in brackets are for the engineer, not shown.
 | 16a | **For Good** · What is struck out loses its shield, and cannot be healed for a while. (shield 0, 6 s) | **For godt** · Det som blir strøket, mister skjoldet sitt og kan ikke leges på en stund. |
 | 16b | **Second Thoughts** · Wardens inside the ring get some of their waiting time back too. (25 % of what remains of a, b, c; not his own c) | **Nærmere ettertanke** · Voktere i ringen får også igjen litt av ventetida si. |
 | 20a | **Footnote** · The last sign falls on the strongest monster on the whole island, three times as hard. | **Fotnote** · Det siste tegnet faller på det sterkeste monsteret på hele øya, tre ganger så hardt. |
-| 20b | **Dedication** · Towers near a sign come loose and work faster for {dur} seconds. (3 u, dur 5, +25 %) | **Dedikasjon** · Tårn i nærheten av et tegn løsner og jobber raskere i {dur} sekunder. |
+| 20b | **Dedication** · Towers near a sign come loose, and nothing can jam them for {dur} seconds. (3 u, dur 15) | **Dedikasjon** · Tårn i nærheten av et tegn løsner, og ingenting kan sette dem fast på {dur} sekunder. |
 
 ### 4.5 Tinn
 | id | EN | NO |
@@ -749,7 +755,7 @@ Each row: **name** · text. Numbers in brackets are for the engineer, not shown.
 |---|---|---|
 | 4a | **Kindling** · The first arrow into an unhurt monster gives two layers at once. | **Opptenning** · Den første pila i et uskadd monster gir to lag på én gang. |
 | 4b | **Draught** · What runs, burns better. (burning +30 % on monsters with speed above 2.6) | **Trekk** · Det som løper, brenner bedre. |
-| 8a | **Applause** · For each one that goes off, Flare Up is ready a little sooner. (−.4 s each, at most 5) | **Applaus** · For hver som går av, er Bluss opp klar litt tidligere. |
+| 8a | **Applause** · For each one that goes off, Flare Up is ready a little sooner. (−.3 s each, at most 3) | **Applaus** · For hver som går av, er Bluss opp klar litt tidligere. |
 | 8b | **Hot Feet** · Running through somebody else's fire makes Strike ready again. (once per run; any fire zone, also a tower's) | **Varme føtter** · Løper han gjennom andres ild, er Fyr løs klar igjen. |
 | 16a | **Family Friend** · The light also calls everyone who is on an errand, from twice as far away. (thieves, saboteurs) | **Venn av familien** · Lyset lokker også alle som er ute i et ærend, fra dobbelt så langt unna. |
 | 16b | **Good Manners** · The light thanks for the company: {n} coin for each that stood round it. (n 1, at most 10) | **God folkeskikk** · Lyset takker for selskapet: {n} mynt for hver som sto rundt det. |
@@ -764,7 +770,7 @@ Each row: **name** · text. Numbers in brackets are for the engineer, not shown.
 | 8a | **Both Hands** · The heavy ones come the whole way too. | **Med begge hender** · De tunge kommer også hele veien. |
 | 8b | **Loose End** · When one in the seam falls, another is sewn on. (nearest within 4 u, at most 6 per cast) | **Løs ende** · Når en i sømmen faller, blir en annen sydd på. |
 | 16a | **Long Line** · The thread holds for half as long again. (18 u) | **Lang line** · Tråden holder halvannen gang så langt. |
-| 16b | **Safe Knot** · When the thread lets go, the tower stays quick for a while. (half the rate for 8 s) | **Sikker knute** · Når tråden slipper, fortsetter tårnet å være raskt en stund. |
+| 16b | **Safe Knot** · When the thread lets go, nothing can jam the tower for {dur} seconds more. (dur 10; a friend keeps half the pace for 3 s) | **Sikker knute** · Når tråden slipper, kan ingenting sette tårnet fast de neste {dur} sekundene. |
 | 20a | **Everybody Home** · Her friends' abilities are ready sooner. (a third of what remains) | **Alle hjem** · Evnene til vennene hennes blir klare tidligere. |
 | 20b | **Not Yet** · If the Hearth is about to go out while this is ready, it happens by itself. Once per island. (Hearth at 1, then the cast) | **Ikke ennå** · Er Stjerneilden i ferd med å slukne mens denne er klar, skjer den av seg selv. Én gang per øy. |
 
@@ -775,10 +781,10 @@ Each row: **name** · text. Numbers in brackets are for the engineer, not shown.
 | 4b | **Longer Shaft** · Throws further, but it takes longer to come home. (range 11, home 20) | **Lengre skaft** · Kaster lenger, men den bruker lengre tid hjem. |
 | 8a | **Patience** · The hammer stays in the ground until she calls it. (at most 12 s; +3 % per s, at most +30 %) | **Tålmodighet** · Hammeren blir i bakken til hun roper på den. |
 | 8b | **Earthed** · Flyers close to its way home are pulled down. (2.5 u, 1.5 s) | **Jordet** · Flygende tett ved veien hjem blir dratt ned. |
-| 16a | **Good Steel** · A tower she has tempered keeps the lightning until the wave is over. (the element only) | **Godt stål** · Et tårn hun har smidd, beholder lynet til bølgen er over. |
+| 16a | **Good Steel** · A tower she has tempered keeps the lightning until the wave is over. (only the storm mark, and only on a tower without an element of its own) | **Godt stål** · Et tårn hun har smidd, beholder lynet til bølgen er over. |
 | 16b | **Draws It In** · The rod also catches what is thrown at towers nearby. (spit, web, sting within 6 u; −1 s each) | **Trekker det til seg** · Staven fanger også det som blir kastet på tårn i nærheten. |
 | 20a | **Heard on the Next Island** · Every flyer there is comes down, but for a shorter time. (whole island, ×.6) | **Hørt på naboøya** · Alt som flyr på hele øya, kommer ned, men i kortere tid. |
-| 20b | **Anvil** · Towers within the inner ring are tempered by it. (as rank 2, both forms off) | **Ambolt** · Tårn i den indre ringen blir smidd av det. |
+| 20b | **Anvil** · Towers within the inner ring are tempered by it. (as rank 2, without its form) | **Ambolt** · Tårn i den indre ringen blir smidd av det. |
 
 ### 4.9 Embla
 | id | EN | NO |
@@ -788,9 +794,9 @@ Each row: **name** · text. Numbers in brackets are for the engineer, not shown.
 | 8a | **Not There, There** · Press again while Glo carries, and it is dropped where you point. (nearest road within 3 u, within 12 u, never nearer the Hearth) | **Ikke der, der** · Trykk igjen mens Glo bærer, så slippes den der du peker. |
 | 8b | **Snack** · If the prey has a mark, Glo swallows it on the way. (as Swallow, 6 s, without its cooldown) | **Matbit** · Har byttet et merke, svelger Glo det på veien. |
 | 16a | **Deep Lungs** · The breath goes on longer and sweeps back again, half as hard. | **Dype lunger** · Pusten varer lenger og feier tilbake igjen, halvparten så hardt. |
-| 16b | **Good Appetite** · Every reaction Glo starts makes the taste last longer. (+.7 s, at most +7) | **God appetitt** · Hver reaksjon Glo setter i gang, gjør at smaken varer lenger. |
+| 16b | **Good Appetite** · Every reaction Glo starts makes the taste last longer. (+.5 s, at most +4; does not move the floor) | **God appetitt** · Hver reaksjon Glo setter i gang, gjør at smaken varer lenger. |
 | 20a | **Passengers** · Wardens close by at take-off are quicker on their feet and hands as long as it lasts. (5 u; speed +25 %, rate +20 %) | **Passasjerer** · Voktere i nærheten når de letter, er raskere til beins og på hendene så lenge det varer. |
-| 20b | **Window Seat** · Glo finds the coins by itself: everything that falls under them is picked up twice. (+100 %, at most 60) | **Vindusplass** · Glo finner myntene selv: Alt som faller under dem, telles dobbelt. |
+| 20b | **Window Seat** · Glo finds the coins by itself: everything that falls under them is picked up twice. (+100 %, at most 25 per ride, through `w.extra`) | **Vindusplass** · Glo finner myntene selv: Alt som faller under dem, telles dobbelt. |
 
 ### 4.10 Ylva
 | id | EN | NO |
@@ -830,7 +836,7 @@ An outfit is a **palette**, never new geometry: each spec gets named colour slot
 | tinn | Parade White / Paradehvit | `#f4f1e8 #2b3f7d #e0b04c` | Storm Watch / Stormvakt | `#2a3550 #6f8fb8 #ffd35c` | Major / Major |
 | flint | Blue Flame / Blå flamme | `#2c5fd8 #bfe6ff #2a2f4a` | Charcoal / Trekull | `#3a3438 #ff6a2c #1e1a20` | Known to the Fire Brigade / Kjent av brannvesenet |
 | naal | Morning / Morgen | `#f6d6c8 #e88aa0 #fff3df` | Moon Thread / Månetråd | `#3a3f78 #b9c6ff #e8f0ff` | She Who Mends / Hun som lapper |
-| tora | Copper / Kobber | `#b8683a #3d2a2a #7fe0d0` | Thunderhead / Tordensky | `#4a4f63 #cfd6e6 #ffe45c` | Master Smith / Mestersmed |
+| tora | Copper / Kobber | `#b8683a #3d2a2a #7fe0d0` | Squall Line / Uværsfront | `#4a4f63 #cfd6e6 #ffe45c` | Master Smith / Mestersmed |
 | embla | Moss Dragon / Mosedrage | jacket `#6b4a2f`, Glo `#5fa84a` | Night Dragon / Nattdrage | jacket `#2a2540`, Glo `#4a3f9a` | Somebody's Mother / Moren til noen |
 | ylva | Brown Bear / Brunbjørn | fur `#7a4e30`, Grim `#6a4a3a` | Midnight Sun / Midnattssol | fur `#f6dcae`, Grim `#2c3040` | One of the Pack / En av flokken |
 | ravn | Dove / Due | `#dfe3ea #8a93a8 #ff9fb0` | Magpie / Skjære | `#14161c #ffffff #3fa0c8` | Nobody / Ingen |
@@ -963,16 +969,17 @@ Figures at night: linnea, saga, rune, ylva, ravn, tora, embla carry the same wea
 ## 9. Data and network
 
 ### 9.1 Shape of the data
-`src/content/abilities.ts` (new), one table, read by sim, view, UI, bots, tests:
+`src/content/heroes/<id>.ts` (new), one file for each Warden, put together in `content/heroes/index.ts` (`contracts.md` A2.1), read by sim, view, UI, bots, tests:
 
 ```ts
 export type AbilityId = 'rootarrow' | 'arrowrain' | 'huntmark' | 'hunt' | 'goldseam' | 'risingcut' | 'answer' | 'shards' | 'inkline' | 'fullstop' | 'strikeout' | 'chapter'
   | 'punchbolt' | 'anchorbolt' | 'onmymark' | 'holdline' | 'flareup' | 'strike' | 'wisp' | 'bonfire' | 'haulin' | 'stitch' | 'lifeline' | 'patchwork'
   | 'calledhome' | 'temper' | 'rod' | 'greathammer' | 'fetch' | 'breath' | 'swallow' | 'ride' | 'leap' | 'seize' | 'howl' | 'fimbul' | 'shadowstep' | 'tradeplaces' | 'blackout' | 'fourofhim';
 type R4 = readonly [number, number, number, number];
-export interface AbilityDef { id: AbilityId; hero: HeroId; slot: AbilitySlot; name: L; desc: L; element: ElementId | ''; cd: R4 /* r: the same charge four times */; n: Record<string, R4> /* mul, hold, r, dur … */; shape: ShapeSpec; forms: readonly [FormDef, FormDef] }
-export interface FormDef { id: string; name: L; desc: L; v: Record<string, number>; shape?: Partial<ShapeSpec>; element?: ElementId /* only where the form changes it */ }
+export interface AbilityDef { id: AbilityId; hero: HeroId; slot: AbilitySlot; name: L; desc: L; element: ElementId | '' | 'near' /* borrowed: 2.3 */; cd: R4 /* r: the same charge four times */; n: Record<string, R4> /* mul, hold, r, dur … */; lasts?: string /* the key in n that says how long the effect stays; 2.2 rule 7 */; forms: readonly [FormDef, FormDef] }
+export interface FormDef { id: string; name: L; desc: L; v: Record<string, number>; element?: ElementId /* only where the form changes it */ }
 ```
+The drawing of an ability is **not** here: `SHAPES` in `src/content/shapes.ts` has it for abilities and forms, and only `shapeOf(ability, form, rank)` reads it (`contracts.md` A2.2). `lasts` is set on: `huntmark dur` · `onmymark dur` · `lifeline dur` · `temper dur` · `rod dur` · `swallow dur` · `blackout dur`. Great abilities and everything else need none.
 `EVO` charms move here with their `v`. They are no cards any more: `CHARMS` does not hold them. `RETIRED_CHARMS` in `content/charms.ts` lists their ids together with those growth.md 3 drops; an old checkpoint that names one is read without a stumble and the card is left out. `HeroDef.q` and `.r` go; readers use `abilities`. Damage from the table: `mul[rank−1] × B`.
 Simulation: one file per new hero under `src/sim/heroes/` (`tora.ts embla.ts ylva.ts ravn.ts`), each exporting a `HeroSim` (`contracts.md` B5); shared states in `src/sim/states.ts`.
 
@@ -987,8 +994,10 @@ The whole table, forty rows and the forms that change a drawing, is in `controls
 |---|---|
 | `Hero` | `again 0..4` · `againT` s · `againX againZ` (controls.md 8.5) · `petX petZ petDir petS 0..5 petEl 0..4` (a group of their own, so they cost nothing for the other eight: `contracts.md` A4) |
 | `HF` | `RIDING 512` · `CATCHING 1024` · `FOUR 2048` · `TIED 4096` · `EMPTYHAND 8192` (Tora without her hammer) |
-| `Enemy` | `grip` 3 bits: 0 none, 1 rooted, 2 lifted, 3 down, 4 lured, 5 in the claws or jaws |
+| `Enemy` | `held` 3 bits: 0 none, 1 rooted, 2 lifted, 3 down, 4 lured, 5 in the claws or jaws |
 | `EF` | `HUNTED 1 << 25` · `BLINDED 1 << 26` (22 to 24 are monsters.md's) |
+| `HeroX`, host only | `least[4]` (2.2 rule 7) · `up` s (Skyward Cut) |
+| `TowerX`, host only | `temper {n, t, mul, form, by}` · `hard {k, t}` · `free` s (cannot be jammed) · `line {t, far}` (Lifeline) |
 | `EnemyX`, host only | `past` ring of 8 · `movedT` (shared rule 2) · `lureT, lx, lz, deafT` · `huntT, huntBy, huntK` · `blindT` |
 | `ZoneKind` | `thicket inkline wisp rod signal blackout winter ice thunder hammer` (`Zone.dir` and `Zone.len` must be in the layout: `inkline`, `rod` in pairs) |
 | `ProjectileKind` | `hammer knife anchor hook raven rootarrow wave` |
@@ -997,13 +1006,13 @@ The whole table, forty rows and the forms that change a drawing, is in `controls
 | `HitSrc` | `hammer knife bite spear shadow` |
 | `SimEvent` | none beyond `cast`; `{e:'react'}` belongs to towers.md 1 |
 | `Command` | none beyond `cast` and `rank` |
-| `Profile` | `bought: HeroId[]` (Embla). Mastery, talents and outfits per hero: growth.md; this file needs `talents: Partial<Record<HeroId, string[]>>` and `outfit: Partial<Record<HeroId, 0 \| 1 \| 2>>` |
+| `Profile` | `bought: HeroId[]` (Embla, and what an old save had open) · `borrowed: HeroId[]` (1.3). Mastery, talents and outfits per hero: growth.md; this file needs `talents: Partial<Record<HeroId, string[]>>` and `outfit: Partial<Record<HeroId, 0 \| 1 \| 2>>` |
 | `PlayerSetup` | `talents: string[]` (at most 5, cleaned against the table), `outfit: 0 \| 1 \| 2` |
 | `HERO_IDS` | append `tora embla ylva ravn`, in that order |
 | achievements | `growth.md` 11 has the list, the names and the tests: `fourfigures` is every Warden in `HERO_IDS`, no list of its own (`achievements.ts:13`); `evolved` reads `aF bF cF rF` at the end of the run. There is no `tenwardens` |
 | shade (monsters.md) | `huntT > 0` or inside a `blackout` zone counts as "not hidden" |
 
-Both lists of words in `net/value.ts` and the packing tests must follow. A change of host loses `past`, `movedT`, lures and hunts (at most a few seconds of effect) and keeps everything in `Hero`. Hammer, rod, wisp, line, winter and signal are zones and survive.
+Both lists of words in `net/value.ts` and the packing tests must follow. A change of host goes back to the last calm (`contracts.md` C1): monsters, zones, shots and guards on the road are gone with the wave, everything in `Hero` is kept except what belonged to the moment. `again` and `againT` are 0, and an ability that was waiting for its second press starts a whole rest; `petS` is 0 and the companion stands beside its hero.
 
 ## 10. Sounds, pictures, icons
 
@@ -1017,16 +1026,20 @@ Both lists of words in `net/value.ts` and the packing tests must follow. A chang
 
 ## 11. Order of work and tests
 
-1. Data: `abilities.ts`, `HeroDef` without `q` and `r`, `melee`, `steady`; six old heroes on slots with ranks fixed at 2 and no forms. Bench must equal today within 3 points.
+1. Data: `content/heroes/`, `HeroDef` without `q` and `r`, `melee`, `steady`; six old heroes on slots with ranks fixed at 2 and no forms. Bench must equal today within 3 points.
 2. States (`states.ts`) with the five shared rules. 3. a and c for the six. 4. Ranks and forms. 5. Tora, Ylva, Embla, Ravn in that order (hammer and leap reuse most; the dragon needs `petStep`; Ravn needs copies). 6. Figures: shared parts first (boots, gloves, faces without toy marks), then one by one, each with a lab picture at play distance. 7. Talents, outfits. 8. Horde.
 
-Tests (`tests/heroes-abilities.test.ts` and beside it):
+Tests (`states.test.ts`, `abilities-old` `-h2` `-h3`; who writes which: `contracts.md` E1):
 - No verb twice in a slot; forty ids, eighty forms, each with EN and NO, no exclamation mark, no long dash, no word from the list thimble, button, teacup, porcelain, matchbox, needle, cabinet, museum, pest and the Norwegian ones.
 - For each ability and rank: every `{x}` in the text is filled; cooldown falls, damage does not fall with rank; preview and simulation mark the same monsters (`hits`) in 50 random places.
 - Put back: no cast ends with a monster nearer the Hearth than before (all forms, 200 seeds, except Full Stop); four Ravns cannot keep one golem more than 40 s on the same road.
 - Bosses are never rooted, lifted, lured or frozen still. Flyers brought down are hit by a tower that reaches only ground.
 - Guest and host agree on where the hero stands .3 s after each `path` ability and after `ride`, with 120 ms delay.
-- Codec: a world with every new zone, shot, soldier and grip survives a round trip.
+- Codec: a world with every new zone, shot, soldier and `held` survives a round trip.
+- Twelve monsters in a Tight Seam, one hit of 100: the sum over all of them is at most 280; an area that covers all twelve passes on once. Eight burning monsters with three layers: Flare Up at rank 4 does at most 77 B.
+- For every ability with `lasts`, every form, talent and card: the effect is up at most 75 % of the time over two minutes of casting it as soon as it is ready (own refunds aside).
+- `taken()` with every source in the game lit is 1.8, on a boss 1.5.
+- Bench: besides the plain run, one per hero with slot b and one with slot c bought to rank 4 first: neither more than 8 points from the plain one.
 - Bench (`tools/balance`): each hero alone with a good bot on islands 2, 5, 8, 11 on Proper: nobody more than 12 points from the middle; a full set of talents lifts a hero by at most 4 points.
 
 **Knobs, in this order, if a hero is off:** basic damage ±8 %, then cooldown of the main slot, then `mul` of r. Never touch the verb. Watch first: Flint (Flare Up with tower fire), Naal (Haul In on a linked group), Embla (Ride on two crossing roads), Ravn (too good on bosses), Tinn (useless where nothing flies: then it is On My Mark that must carry him).

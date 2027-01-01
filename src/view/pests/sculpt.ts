@@ -24,13 +24,23 @@ export const PAT = {
   /** uv -1..1 on a lens; col iris, col2 lid, a2 darkness of the white, gloss = slant */ eye: 5, /** same, dark all over */ bead: 6, /** same, a lamp behind a slit */ lamp: 7, /** uv -1..1, col skin, col2 fang side */ mouth: 8,
   wingArgyle: 9, wingGlass: 10, hawkFore: 11, hawkHind: 12, /** planar uv -1..1 */ skull: 13, wallpaper: 14, /** lantern cap: uv.x round, uv.y rim 0 → top 1 */ cap: 15, auger: 16, /** uv.y 0 front → 1 hem, col2 trim, a2 how late it glows */ plate: 17,
   /** uv.x 0 root → 1 tip */ tuft: 18, crown: 19, /** gives light of its own */ glow: 20, /** planar uv: a robber's mask */ mask: 21, /** trim where uv.y > a2 */ trim: 22, /** disc with four holes, uv -1..1 */ button: 23, coin: 24, /** planar uv */ damask: 25,
+  // ---- Skyhearth (how to fill them in: kit.ts, which has a ready skin for each)
+  /** looked into: col body, col2 deep, uv = height and size of the star inside, gloss = its hue, a2 = .5 if small ones circle it + how much individuals differ */ jelly: 26,
+  /** uv.x 0..1 from finger to finger, uv.y 0 arm → 1 hem; col arm, col2 hem, a2 light that comes through */ membrane: 27,
+  /** uv in scales; a2 = share of scales picked out in col2 */ scales: 28, /** a square lens (n -4): col cloth, col2 thread */ patch: 29,
+  /** uv.x in stitches, uv.y 0 hem → 1; hem of width a2 in col2 */ cloth: 30, /** uv.y 0 root → 1 tip; col hot, col2 outer; redrawn eight times a second, gives light */ flame: 31,
+  /** an eye with a slit: col iris, col2 lid */ slit: 32, /** two-tone mirror: col lit, col2 deep */ metal: 33, /** facets with a light inside: col light, col2 deep, uv.y 0 root → 1 tip, a2 glow */ crystal: 34,
+  /** a hood or cap seen from above: uv.x round (0.5 = along the top), uv.y 0 brim → 1 tip; col cloth, col2 the light seam on the ridge, a2 how wide */ hood: 36,
+  /** uv.y 0..1: a light under the skin (throat, belly) in col2 where uv.y > a2; uv.x counts windows along it, 0 = one piece */ lit: 35,
 } as const;
+/** patterns that are eyes, for portraits and faces */
+export const isEye = (pat: number): boolean => pat === PAT.eye || pat === PAT.bead || pat === PAT.lamp || pat === PAT.slit;
 
 export interface Pt { x: number; y: number; z: number; u: number; v: number }
 export type BoneW = [number, number, number];
 export interface Skin {
   col: Col | ((p: Pt) => Col); col2?: Col | ((p: Pt) => Col); /** pattern parameter 0..1 */ a2?: number | ((p: Pt) => number);
-  /** strength of the hard highlight 0..1 */ gloss?: number;
+  /** strength of the hard highlight 0..1. NEGATIVE on anything that is no face: dyed cloth, so much of its colour (0..1) changes from one to the next (as painted, darker and cooler, lighter and warmer) */ gloss?: number;
   pat?: number; /** pattern space, default the surface's own u,v */ uv?: (p: Pt) => [number, number];
   /** painted shade, 1 = none */ shade?: number | ((p: Pt) => number);
   bone?: number | ((p: Pt) => BoneW);
@@ -66,8 +76,10 @@ const norm = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; retur
 export const vec = { sub, cross, dot, norm };
 
 /** Mesh density while sculpting. pestModel() lowers it for the version seen from the play camera. */
-export const DETAIL = { q: 1, tuft: 1 };
-/** negative = exactly so many */ const around = (n: number): number => (n < 0 ? -n : n <= 5 ? n : Math.max(5, Math.round(n * DETAIL.q))), along = (m: number): number => (m < 0 ? -m : m <= 3 ? m : Math.max(3, Math.round(m * DETAIL.q)));
+export const DETAIL = { q: 1, tuft: 1, /** one of hundreds */ crowd: false };
+/** sculpting for the crowds of Night Horde: leave out what nobody sees at forty pixels (fingers, toes, teeth, the far side of things). Never leave out a bone */
+export const far = (): boolean => DETAIL.crowd;
+/** negative = exactly so many */ const around = (n: number): number => (n < 0 ? -n : n <= 5 && DETAIL.q < 1.3 ? n : Math.max(5, Math.round(n * DETAIL.q))), along = (m: number): number => (m < 0 ? -m : m <= 3 && DETAIL.q < 1.3 ? m : Math.max(3, Math.round(m * DETAIL.q)));
 
 export interface LoftOpts {
   /** centre line */
@@ -87,6 +99,19 @@ export interface LoftOpts {
   shell?: number;
 }
 export interface SdfPrim { d: (x: number, y: number, z: number) => number; k?: number; skin: Skin; cut?: boolean }
+
+/** the field of several shapes flowing into each other (k = how softly) */
+export const union = (prims: SdfPrim[]) => (x: number, y: number, z: number): number => {
+  let d = 1e9;
+  for (const p of prims) { const q = p.d(x, y, z), k = p.k ?? 0.1; if (p.cut) { const h = clamp01(0.5 - (0.5 * (d + q)) / k); d = lerp(d, -q, h) + k * h * (1 - h); } else { if (q - d > k) continue; const h = clamp01(0.5 + (0.5 * (d - q)) / k); d = lerp(d, q, h) - k * h * (1 - h); } }
+  return d;
+};
+/** where the skin of such a body lies on the way from `from` towards `to`, and which way it faces: for eyes, patches and crystals that sit on it */
+export function onSkin(prims: SdfPrim[], from: V3, to: V3): { p: V3; n: V3; yaw: number; pitch: number } {
+  const f = union(prims), d = norm(sub(to, from)); let t = 0; for (let i = 0; i < 80; i++) { const q = f(from[0] + d[0] * t, from[1] + d[1] * t, from[2] + d[2] * t); if (q < 1e-4) break; t += q * 0.8; }
+  const p: V3 = [from[0] + d[0] * t, from[1] + d[1] * t, from[2] + d[2] * t], e = 2e-3, n = norm([f(p[0] + e, p[1], p[2]) - f(p[0] - e, p[1], p[2]), f(p[0], p[1] + e, p[2]) - f(p[0], p[1] - e, p[2]), f(p[0], p[1], p[2] + e) - f(p[0], p[1], p[2] - e)]);
+  return { p, n, yaw: Math.atan2(n[0], n[2]), pitch: Math.asin(clamp(n[1], -1, 1)) };
+}
 
 export class Sculpt {
   pos: number[] = []; nrm: number[] = []; col: number[] = []; col2: number[] = []; gloss: number[] = []; bone: number[] = []; uv: number[] = []; idx: number[] = [];
@@ -221,6 +246,10 @@ export class Sculpt {
     n = around(n); m = around(m); const v0 = this.count, i0 = this.idx.length; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2, b = (j / m) * Math.PI * 2, q = R + r * Math.cos(b); this.push([c[0] + Math.cos(a) * q, c[1] + Math.sin(a) * q, c[2] + r * Math.sin(b)], i / n, j / m, s); }
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = v0 + j * (n + 1) + i, b = a + 1, d = a + n + 1; this.idx.push(a, b, d, b, d + 1, d); } this.smooth(v0, i0); return this;
   }
+  /** Flat cut faces (crystals, chipped stone): points and polygons, counter-clockwise from outside. uv.y comes from `v`, one number per point. */
+  facets(pts: V3[], faces: number[][], v: number[], s: Skin): this {
+    for (const f of faces) { const n = norm(cross(sub(pts[f[1]], pts[f[0]]), sub(pts[f[2]], pts[f[0]]))), v0 = this.count; for (const i of f) { const k = this.push(pts[i], 0, v[i], s) * 3; this.nrm[k] = n[0]; this.nrm[k + 1] = n[1]; this.nrm[k + 2] = n[2]; } for (let i = 2; i < f.length; i++) this.idx.push(v0, v0 + i - 1, v0 + i); } return this;
+  }
   /** Append a three geometry (torus, box...) */
   geo(g: THREE.BufferGeometry, m: THREE.Matrix4, s: Skin): this {
     const h = g.clone().applyMatrix4(m); if (!h.index) h.setIndex([...Array(h.attributes.position.count).keys()]);
@@ -231,11 +260,7 @@ export class Sculpt {
   /** Smooth-blended implicit sculpture, meshed with surface nets. Colours, surface and bones follow the blend weights. */
   sdf(prims: SdfPrim[], cell: number, box: [V3, V3], disp?: (x: number, y: number, z: number) => number): this {
     cell /= DETAIL.q; const [lo, hi] = box, nx = Math.ceil((hi[0] - lo[0]) / cell) + 1, ny = Math.ceil((hi[1] - lo[1]) / cell) + 1, nz = Math.ceil((hi[2] - lo[2]) / cell) + 1;
-    const ev = (x: number, y: number, z: number): number => {
-      let d = 1e9;
-      for (const p of prims) { const q = p.d(x, y, z), k = p.k ?? 0.1; if (p.cut) { const h = clamp01(0.5 - (0.5 * (d + q)) / k); d = lerp(d, -q, h) + k * h * (1 - h); } else { if (q - d > k) continue; const h = clamp01(0.5 + (0.5 * (d - q)) / k); d = lerp(d, q, h) - k * h * (1 - h); } }
-      return disp ? d - disp(x, y, z) : d;
-    };
+    const body = union(prims), ev = disp ? (x: number, y: number, z: number): number => body(x, y, z) - disp(x, y, z) : body;
     const F = new Float32Array(nx * ny * nz); let q = 0;
     for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) F[q++] = ev(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell);
     const v0 = this.count, i0 = this.idx.length, V = new Int32Array(nx * ny * nz).fill(-1), sx = 1, sy = nx, sz = nx * ny;

@@ -123,6 +123,7 @@ export const PINES: [number, number, number, number][] = [
   [-9.0, -18.6, 0.34, 0.96], [6.9, -18.8, 0.34, 1.0], [2.8, -21.6, 0.28, 0.74],
 ];
 export const colliders: Collider[] = [
+  { c: [3, -18.5], r: 0.9 }, { c: [5.5, 3], r: 0.5 },                                     // the tall crystals, and the stone that counts the thunder
   { c: [PLACES.obs.x, PLACES.obs.z], r: PLACES.obs.r }, { c: [PLACES.porch.x, PLACES.porch.z], r: PLACES.porch.r },
   { c: [PLACES.cock.x, PLACES.cock.z], r: PLACES.cock.r },
   { c: [PLACES.office.x, PLACES.office.z], h: [PLACES.office.hx, PLACES.office.hz], rot: PLACES.office.rot },
