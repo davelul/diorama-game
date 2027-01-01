@@ -1,5 +1,5 @@
 /**
- * What people and others have put in this garden since the moon moved in: five gates up the hill, two foxes with a flame between them, a hare of bronze that never stops pounding rice, a dragon of stone that sleeps round its water, a pine with bells, a star on a hook.
+ * What people and others have put in this garden since the moon moved in: five gates up the hill, two foxes with a flame between them, a hare of bronze that never stops pounding rice, a dragon of stone that sleeps round its water, a pine with bells, a paper moon on a hook.
  * Everything here goes into the level's own batch; only the foxes' flame is a part of its own.
  */
 import * as THREE from 'three';
@@ -86,11 +86,16 @@ export const BELLPINE_K = 1.14;
 export function bells(b: Batch): void {
   const tints = ['#ff9ec4', '#8fe4ff', '#ffe08a', '#c4a6ff', '#9af0c8', '#ffb48a', '#a8c8ff']; b.at(on(BELLPINE.x, BELLPINE.z), 0, () => b.within(scale(BELLPINE_K), () => ([[0, 0.5], [0, 2.2], [1, 1.4], [2, 2.5], [3, 0.3], [4, 2.9], [5, 1.1]] as const).forEach(([p, a], i) => { const [x, y, z, k] = PADS[p], c: V3 = [x + Math.cos(a) * k * 0.80, y - 0.12, z + Math.abs(Math.sin(a)) * k * 0.86]; b.at(c, a, () => b.within(scale(0.74), () => { b.add(tube([[0, 0.14, 0], [0, -0.16, 0]], 0.012, { around: 4 }), 'rope', { color: RED, ...none }); b.add(lathe([[0, 0], [0.07, -0.01], [0.125, -0.07], [0.135, -0.15], [0.105, -0.22], [0.085, -0.22], [0.10, -0.15], [0, -0.06]], 12, {}).move(0, -0.14, 0), 'glow.paper', { color: tints[i], ...none }); b.add(tube([[0, -0.30, 0], [0, -0.44, 0]], 0.008, { around: 4 }), 'rope', { color: '#ffffff', ...none }); b.add(box(0.085, 0.24, 0.012, { bevel: 0 }), 'paper', { at: [0, -0.56, 0], rot: [0.08, 0.3, 0.06 * (i % 3 - 1)], color: i % 2 ? '#fff6ea' : RED, ...none }); })); })));
 }
-/** a star on a hook, for those who come along the lower road after dark */
+/** a paper moon on a hook, for those who come along the lower road after dark */
 export function starLantern(b: Batch): void {
   b.at(on(STAR.x, STAR.z, -0.04), Math.PI + 0.35, () => {
     b.add(lathe([[0, -0.2], [0.34, -0.2], [0.30, 0.12], [0.16, 0.20], [0, 0.20]], 10, { bevel: 0.02 }), 'granite', { color: '#b4b2c4', top: 'moss', topAmount: 0.4 }); b.add(tube([[0, 0.1, 0], [0.02, 1.5, 0], [0.06, 2.28, 0], [0.30, 2.62, 0], [0.62, 2.55, 0], [0.70, 2.34, 0]], (t) => lerp(0.075, 0.04, t), { around: 8, seg: 22 }), 'lacquer', { color: '#33306a', ...none }); b.add(ball(0.065, 8), 'gold', { at: [0.70, 2.31, 0], color: GOLD, ...none }); for (const y of [0.42, 1.52]) b.add(ring(0.085, 0.022, 12, 5), 'gold', { at: [0.01, y, 0], color: GOLD, ...none });
-    const R = 0.46, q: V3[] = [], e: V3[] = []; for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? R * 0.46 : R; q.push([Math.cos(a) * r, Math.sin(a) * r, 0]); } for (let i = 0; i <= 10; i++) e.push(q[i % 10]); b.at([0.70, 1.80, 0], [0, -Math.PI - 0.15, 0], () => { b.add(leaf(q, 0.46, [0, 0, 0]), 'glow.paper', { color: '#ffd668', ...none }); for (let i = 0; i < 10; i++) b.add(tube([e[i], e[i + 1]], 0.022, { around: 5, smooth: false }), 'gold', { color: GOLD, ...none }); b.add(tube([[0, -R * 0.5, 0], [0, -0.52, 0], [0, -0.80, 0]], (t) => lerp(0.03, 0.055, t), { around: 6 }), 'silk', { color: RED, ...none }); b.add(ball(0.045, 7), 'gold', { at: [0, -0.44, 0], color: GOLD, ...none }); });
+    // white paper over nine hoops, a crescent of gold that carries it, and a tassel: a small moon somebody has folded for those who cannot see the big one from here
+    b.at([0.70, 1.78, 0], [0, -Math.PI - 0.15, 0], () => {
+      const rib: V2[] = [[0.13, -0.33]]; for (let i = 0; i <= 18; i++) { const t = i / 18, y = -0.31 + 0.62 * t, r = 0.335 * Math.sqrt(Math.max(0, 1 - (y / 0.43) ** 2)); rib.push([r * (i % 2 ? 1 : 0.955), y]); } rib.push([0.13, 0.33]); b.add(lathe(rib, 18, {}), 'glow.paper', { color: '#fff0c8', ...none }); for (const s of [-1, 1]) b.add(lathe([[0, -0.035], [0.165, -0.035], [0.175, 0], [0.165, 0.035], [0, 0.035]], 14, { bevel: 0.006 }), 'lacquer', { at: [0, s * 0.335, 0], color: BLACK, ...none });
+      { const c: V3[] = []; for (let j = 0; j <= 14; j++) { const a = lerp(-2.25, 2.25, j / 14) - Math.PI / 2; c.push([Math.cos(a) * 0.43, Math.sin(a) * 0.43, 0]); } b.add(tube(c, (t) => 0.008 + 0.046 * Math.sin(t * Math.PI), { around: 7 }), 'gold', { color: GOLD, ...none }); }
+      b.add(tube([[0, 0.34, 0], [0, 0.53, 0]], 0.014, { around: 5 }), 'rope', { color: RED, ...none }); b.add(ball(0.05, 8), 'gold', { at: [0, -0.49, 0], color: GOLD, ...none }); b.add(tube([[0, -0.52, 0], [0, -0.60, 0], [0, -0.86, 0]], (t) => lerp(0.028, 0.06, t), { around: 7 }), 'silk', { color: RED, ...none });
+    });
   });
 }
 /** the post that holds the moon, and the stone in front of the big lantern that wakes the garden */

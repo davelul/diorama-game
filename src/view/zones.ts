@@ -9,6 +9,7 @@ import { FL } from './fx/atlas';
 import { col, rnd } from './fx/common';
 import { D } from './fx/decals';
 import * as X from './fx/dolls';
+import { lookOf, zoneBy } from './fx/looks';
 import * as R from './fx/recipes';
 import { RB } from './fx/ribbons';
 import { SH } from './fx/shapes';
@@ -38,6 +39,7 @@ export function createZones(ctx: ViewCtx): ViewSystem {
   const spot = (z: Zone, inner = 0, outer = 0.94): boolean => { pa = Math.random() * 6.283; const d = z.r * Math.sqrt(inner * inner + (outer * outer - inner * inner) * Math.random()); px = z.x + Math.sin(pa) * d; pz = z.z + Math.cos(pa) * d; if (fx.ground.edge(px, pz) <= 0) return false; py = fx.y(px, pz); return true; };
   const zone = (c: ViewCtx, z: Zone): void => {
     const k = Math.min(1, z.t / z.dur), y = fx.y(z.x, z.z), seed = h(z.id), area = z.r * z.r, rim = z.r * 2, left = z.dur - z.t, fade = Math.min(1, z.t / 0.25) * Math.min(1, left / 0.5);
+    const mine = lookOf(c, z.owner)?.zones?.[z.kind]; if (mine) { mine(fx, z, k, c); return; }
     switch (z.kind) {
       case 'fire': {
         ground(z, D.FIRE, y, white, fade, k, seed); const burn = fade * (0.6 + 0.4 * Math.min(1, (1 - k) * 3)); // low tongues all over, a few tall ones near the middle
@@ -76,7 +78,7 @@ export function createZones(ctx: ViewCtx): ViewSystem {
       case 'seam': X.seam(fx, z.id, z.x, z.z, z.r, z.dir ?? 0, z.t, z.dur); break;
       case 'blot': X.blot(fx, z.id, z.x, z.z, z.r, z.t, z.dur); break;
       case 'ink': ground(z, D.BLOTCH, y, col(X.NIGHTINK), 1, k, seed, col(X.VIOLET), 1); for (let n = some(0.8 + area * 0.12); n > 0; n--) if (spot(z, 0, 0.8)) S.emit(R.P.firefly, px, py + 0.15, pz, 0, 0.7, 0, 0.9, col('#e2ccff'), col('#8a4dff')); break;
-      default: break; // 'mech': the diorama's own art tells the story
+      default: zoneBy(z.kind)?.(fx, z, k, c); break; // new kinds. 'mech': the diorama's own art tells the story
     }
   };
   const ground = (z: Zone, type: number, y: number, c: ReturnType<typeof col>, alpha: number, k: number, seed: number, c2 = white, p = 0): void => fx.decals.push(type, z.x, y, z.z, z.r, z.r, 0, c, alpha, k, z.t, seed, c2, p);

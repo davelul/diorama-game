@@ -8,8 +8,8 @@ import { NetStatus } from './view';
 
 /** Inputs kept waiting before the first one is used; more than HIGH waiting means a burst arrived, and the surplus is walked off at once. */
 const PRIME = 2, HIGH = 6;
-/** What a peer's inputs do to the world. `walk`: one more step for this figure within the same tick. `bound`: this command has to run in the very tick of its input. */
-export interface Drive<Cmd> { walk(slot: number, i: MoveInput): void; bound(c: Cmd): boolean }
+/** What a peer's inputs do to the world. `walk`: one more step for this figure within the same tick. `bound`: this command has to run in the very tick of its input. `flies`: this figure is being carried and moves on in this tick whatever anybody says. */
+export interface Drive<Cmd> { walk(slot: number, i: MoveInput): void; bound(c: Cmd): boolean; flies?(slot: number): boolean }
 
 /** One remote player. Survives a change of Link. */
 export class HostPeer<Cmd = unknown> {
@@ -30,7 +30,8 @@ export class HostPeer<Cmd = unknown> {
       for (let n = 0; e && n < 3 && this.waiting.size >= HIGH - n && this.tokens > 1 && !this.boundAt(e.seq, d); n++) { d.walk(this.slot, e.in); this.tokens--; this.used = e.seq; e = this.shift(); }
     }
     if (e) { this.tokens--; this.used = e.seq; this.starved = 0; inputs[this.slot] = this.last = e.in; }
-    else if (this.primed) { this.dry++; if (++this.starved > 12) this.primed = false; else if (this.last) { const { focus, aim, dist, atk } = this.last; inputs[this.slot] = { mx: 0, mz: 0, pour: false, focus, aim, dist, atk, hold: 0 }; } }   // a hole in the line: stands still, but goes on looking and shooting where it was told to
+    else if (this.primed) { this.dry++; if (d.flies?.(this.slot)) this.used++;   // in the middle of a dash the step is taken all the same: so the input that should have said so is used up, or the guest would count it twice
+      if (++this.starved > 12) this.primed = false; else if (this.last) { const { focus, aim, dist, atk } = this.last; inputs[this.slot] = { mx: 0, mz: 0, pour: false, focus, aim, dist, atk, hold: 0 }; } }   // a hole in the line: stands still, but goes on looking and shooting where it was told to
     this.lows.push(this.waiting.size); if (this.lows.length > 30) this.lows.shift();
     for (let c = this.cmds.get(this.cmdNext); c; c = this.cmds.get(this.cmdNext)) {
       if (c.cmd && d.bound(c.cmd) && c.seq > this.used && ++this.cmdWait < 12) break;

@@ -32,6 +32,7 @@ export interface RoomGame {
   readonly id: GameId; /** hash of everything that decides the bits on the wire */ readonly sig: number;
   /** what is not fetched with the page; called before a session is made */ load?(): Promise<void>;
   /** a figure at the table. `setup`: of the run that is going on, for somebody who comes late */ seat(id: string, p: CleanProfile, color: number, setup?: AnySetup): Seat;
+  /** the same seat for somebody who carries on with the figure of another who has left: what of it holds for that Warden. Missing = this game gives them a figure of their own */ carry?(p: Seat, hero: HeroId): Seat;
   /** the run that `start` begins. `extras`: what the app adds */ setup(c: Choice, seats: Seat[], players: CleanProfile[], extras: any): AnySetup;
   /** what the host has chosen, read from a run */ choice(s: AnySetup): Partial<Choice>;
   /** A guest checks what the host sends just as strictly as the other way round. */ readSetup(v: unknown): AnySetup | null;

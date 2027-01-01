@@ -1,6 +1,6 @@
 /**
  * Ravn before the camera. `?lab=fig-ravn&items=idle:1.6:25,run:0.6:20 …` — every view without reloading (`tools/shot.mjs --views "…;…"`).
- *   items = pose:seconds:yaw[:x[:z[:expression[:turn[:look]]]]]   pose = idle run runaim aim dash | ready-a … ready-r (held while the player aims) | a perf (a b c r a2 hello cheer victory defeat …) · look = shade | after
+ *   items = pose:seconds:yaw[:x[:z[:expression[:turn[:colour 0-3]]]]]   pose = idle run runaim aim dash | ready-a … ready-r (held while the player aims) | a perf (a b c r a2 hello cheer victory defeat …) · wear=own.frost.dove.magpie (one for each)
  *   strip = pose:n:t0:t1:yaw · faces=1 · with=saga,rune (others beside him, as in a run) · game=1 (size and detail as in a run)
  *   bg=isle | plain · day=0..1 · cam=yaw,pitch,dist,x,y,z,fov · gap · cols · color=0..3 · raven=1 · by=1 (triangles per bone) · rates=1 (how far 60 and 165 Hz are apart)
  *   scene = four (the great one) | step (from there to here) | looks (fold, afterimage, copy, going)
@@ -13,7 +13,7 @@ import { patchMaterial } from '@/render/patch';
 import { HeroFigure, heroes, idleInput, PLAYER_COLORS, type PerfName } from '@/view/figures';
 import { Act, RUN } from '@/view/figures/act';
 import { EXPRESSIONS, type Expression } from '@/view/figures/face';
-import { ravn, ravenOn, Shades } from '@/view/figures/ravn';
+import { ravn, ravenOn, Shades, wear, type RavnLook } from '@/view/figures/ravn';
 import { HERO_SCALE, makeHero } from '@/view/heroes';
 import type { HeroId } from '@/sim/types';
 
@@ -40,7 +40,7 @@ const lab: LabFactory = async (engine, P) => {
   };
   /** the same seconds at 60 and at 165 Hz: the bone that is furthest off, in hundredths of a unit */
   const rates = (): void => {
-    const out: string[] = []; for (const [pose, t] of [['idle', 4.2], ['run', 1.5], ['aim', 1.5], ['dash', 0.3], ['a', 0.3], ['b', 0.4], ['c', 0.5], ['r', 0.9], ['cheer', 0.9], ['hello', 0.8], ['victory', 2], ['defeat', 1.5], ['ready-a', 1]] as const) {
+    const out: string[] = []; for (const [pose, t] of [['idle', 4.2], ['idle', 13], ['run', 1.5], ['aim', 1.5], ['dash', 0.3], ['a', 0.3], ['b', 0.4], ['c', 0.5], ['r', 0.9], ['cheer', 0.9], ['hello', 0.8], ['victory', 2], ['defeat', 1.5], ['ready-a', 1]] as const) {
       const [a, b] = [60, 165].map((hz) => { const f = new HeroFigure(ravn, '#c23a26'); drive(f, pose, t, 0.3, 0, undefined, hz); const q = f.rig.names.map((n, i) => ({ n, e: f.rig.world[i].elements.slice(12, 15), on: f.rig.world[i].elements[0] !== 0 || f.rig.world[i].elements[5] !== 0 })); f.dispose(); return q; });
       const d = a.map((x, i) => ({ n: x.n, d: x.on && b[i].on ? Math.hypot(x.e[0] - b[i].e[0], x.e[1] - b[i].e[1], x.e[2] - b[i].e[2]) * 100 : x.on === b[i].on ? 0 : 99 })).sort((x, y) => y.d - x.d); out.push(`${pose} ${d[0].n} ${d[0].d.toFixed(1)}`);
     }
@@ -48,17 +48,17 @@ const lab: LabFactory = async (engine, P) => {
   };
   if (P.has('rates')) rates();
   const set = (p: URLSearchParams): void => {
-    for (const q of shades) q.dispose(); shades = []; for (const f of figs) { f.object.removeFromParent(); f.dispose(); } figs = []; day = Number(p.get('day') ?? 0); const gap = Number(p.get('gap') ?? 1.3), game = p.has('game'), col = PLAYER_COLORS[Number(p.get('color') ?? 0)];
-    interface Item { pose: string; t: number; yaw: number; x?: number; z?: number; e?: Expression; turn?: number; look?: string; who?: HeroId } let items: Item[] = [];
+    for (const q of shades) q.dispose(); shades = []; for (const f of figs) { f.object.removeFromParent(); f.dispose(); } figs = []; day = Number(p.get('day') ?? 0); const gap = Number(p.get('gap') ?? 1.3), game = p.has('game'), col = PLAYER_COLORS[Number(p.get('color') ?? 0) % 4];
+    interface Item { pose: string; t: number; yaw: number; x?: number; z?: number; e?: Expression; turn?: number; look?: number; who?: HeroId } let items: Item[] = [];
     if (p.has('strip')) { const [pose, n, t0, t1, yaw] = p.get('strip')!.split(':'), N = Number(n); items = Array.from({ length: N }, (_, i) => ({ pose, t: Number(t0) + ((Number(t1) - Number(t0)) * i) / Math.max(1, N - 1), yaw: Number(yaw ?? 25) })); }
     else if (p.has('faces')) items = (Object.keys(EXPRESSIONS) as Expression[]).map((e) => ({ pose: 'idle', t: 1.2, yaw: 12, e }));
-    else items = (p.get('items') ?? 'idle:1.6:25').split(',').map((s) => { const a = s.split(':'), n = (i: number): number | undefined => (a[i] ? Number(a[i]) : undefined); return { pose: a[0] || 'idle', t: n(1) ?? 1.6, yaw: n(2) ?? 20, x: n(3), z: n(4), e: (a[5] || undefined) as Expression | undefined, turn: n(6), look: a[7] }; });
+    else items = (p.get('items') ?? 'idle:1.6:25').split(',').map((s) => { const a = s.split(':'), n = (i: number): number | undefined => (a[i] ? Number(a[i]) : undefined); return { pose: a[0] || 'idle', t: n(1) ?? 1.6, yaw: n(2) ?? 20, x: n(3), z: n(4), e: (a[5] || undefined) as Expression | undefined, turn: n(6), look: n(7) }; });
     for (const w of p.get('with')?.split(',') ?? []) items.push({ pose: 'idle', t: 1.6, yaw: 15, who: w as HeroId });
     if (p.has('scene')) { scene(p, col); camFromParams(engine, p, [0, 16, 9, 0, 0.8, 0, 24]); if (engine.dof) engine.dof.aperture = Number(p.get('blur') ?? 0); return; }
     camFromParams(engine, p, [0, 9, Math.max(5.4, Number(p.get('cols') ?? items.length) * gap * 2.0), 0, 0.80, 0, 24]); const c = engine.camera.position, cols = Number(p.get('cols') ?? items.length);
     items.forEach((k, i) => {
-      const row = Math.floor(i / cols), x = k.x ?? ((i % cols) - (cols - 1) / 2) * gap, z = k.z ?? -row * gap * 1.6, f = k.who ? (game ? makeHero(k.who, PLAYER_COLORS[(i + 1) % 4]) : new HeroFigure(heroes[k.who], PLAYER_COLORS[(i + 1) % 4])) : new HeroFigure(ravn, col, { low: game, coarse: game ? 1.2 : 1, scale: game ? HERO_SCALE : 1, key: game ? '+game' : '' });
-      if (k.e) f.faceLock = k.e; if (p.has('raven') && !k.who) ravenOn(f, true); f.object.position.set(x, height(x, z), z); engine.scene.add(f.object); if (isle) f.ground = (gx, gz) => height(gx, gz) - f.object.position.y; if (game) f.uniforms.uFx.value.w = 0.13;
+      const row = Math.floor(i / cols), x = k.x ?? ((i % cols) - (cols - 1) / 2) * gap, z = k.z ?? -row * gap * 1.6, f = k.who ? (game ? makeHero(k.who, PLAYER_COLORS[(i + 1) % 4]) : new HeroFigure(heroes[k.who], PLAYER_COLORS[(i + 1) % 4])) : new HeroFigure(ravn, k.look !== undefined ? PLAYER_COLORS[k.look % 4] : col, { low: game, coarse: game ? 1.2 : 1, scale: game ? HERO_SCALE : 1, key: game ? '+game' : '' });
+      if (k.e) f.faceLock = k.e; if (p.has('raven') && !k.who) ravenOn(f, true); if (p.has('wear') && !k.who) wear(f, (p.get('wear')!.split('.')[i] ?? p.get('wear')!.split('.')[0]) as RavnLook); f.object.position.set(x, height(x, z), z); engine.scene.add(f.object); if (isle) f.ground = (gx, gz) => height(gx, gz) - f.object.position.y; if (game) f.uniforms.uFx.value.w = 0.13;
       const face = game ? Math.atan2(c.x - x, c.z - z) : undefined; if (k.who) new Act(f, k.yaw * D2R).to(k.t, 'idle'); else drive(f, k.pose, k.t, k.yaw * D2R, (k.turn ?? 0) * D2R, face); f.object.position.y = height(x, z); figs.push(f);
     });
     if (engine.dof) engine.dof.aperture = Number(p.get('blur') ?? (isle ? 0.12 : 0));

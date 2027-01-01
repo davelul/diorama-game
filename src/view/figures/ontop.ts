@@ -9,7 +9,7 @@ import { LAYER, U } from '@/render/shared';
 import { FX } from '../fx/common';
 import { M } from './builder';
 import type { HeroFigure } from './figure';
-import { SKIN_GLSL } from './material';
+import { SKIN_GLSL, SMEAR_GLSL } from './material';
 
 /** how far in front of itself the shape stands, units (never behind the lens) */ const AHEAD = 14;
 export class OnTop {
@@ -19,10 +19,11 @@ export class OnTop {
     const m = new THREE.ShaderMaterial({
       name: 'on top', uniforms: { tBones: fig.tBones, uSmear: fig.uSmear, uPlayer: fig.uPlayer, uResolution: U.uResolution, uInvExp: FX.uInvExp, ...this.u },
       vertexShader: SKIN_GLSL + /* glsl */`attribute vec4 aMat; uniform vec4 uSmear; uniform vec2 uResolution; uniform float uOwn; flat varying int vK;
+${SMEAR_GLSL}
         vec2 px(vec4 c){ return c.xy / c.w * uResolution * 0.5; }
         void main(){
           vK = gl_InstanceID; mat4 b = figM(0); vec3 p = (b * vec4(position, 1.0)).xyz;
-          if (dot(uSmear.xyz, uSmear.xyz) > 1e-4) { vec3 d = normalize(uSmear.xyz); float k = p.y * 9.0, f = fract(k), h = fract(sin(floor(k) * 12.9898) * 43758.5453); p += uSmear.xyz * smoothstep(-0.05, 0.30, dot(p - vec3(0.0, 0.8, 0.0), d)) * (0.12 + 0.88 * h * smoothstep(0.0, 0.35, f) * smoothstep(1.0, 0.65, f)); } /* as in the figure's own material */
+          p = figSmear(p); /* as in the figure's own material */
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); vec2 n = normalize(mat3(modelViewMatrix) * (mat3(b) * normal) + 1e-5).xy; float l = length(n), w = 0.0; n /= max(l, 1e-4);
           if (vK > 0) {
             w = max(1.0, uResolution.y * 0.0020); if (vK == 2) w += max(0.85, uResolution.y * 0.0012);

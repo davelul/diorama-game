@@ -11,6 +11,7 @@ import type { Engine } from '@/render/engine';
 import { patchMaterial, type Patch } from '@/render/patch';
 import { LAYER, U } from '@/render/shared';
 import { mat } from '@/kit';
+import { BRIGHTER, air } from './fx';
 import { HOUSES, HX, HZ, TOWER, pavement } from './plan';
 
 export interface Glow { x: number; y: number; z: number; color: THREE.ColorRepresentation; /** candela-ish */ i: number; r: number; /** halo size, 0 = none */ halo?: number; /** facing (panes, shop fronts) */ n?: [number, number, number]; /** no volume contribution, halo only */ haloOnly?: boolean }
@@ -83,16 +84,16 @@ export class Proxy {
     const o = make(this, m); if (this.tails.i.length) { const t = (m.userData.tail ??= tailOf(m as THREE.ShaderMaterial)) as THREE.Material, q = make(this.tails, t); q.renderOrder = 1; o.add(q); } return o;
   }
 }
-/** the same light, laid over what is there: the brighter one wins, so tails never fight each other */
-const tailOf = (m: THREE.ShaderMaterial): THREE.ShaderMaterial => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: m.uniforms, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader.replace(/0\.5\)/g, '0.0)'), transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+/** the same light, laid over what is there: the brighter one wins, so tails never fight each other. Same program as the town's own shapes: only the alpha (a uniform) and the blending differ. */
+const tailOf = (m: THREE.ShaderMaterial): THREE.ShaderMaterial => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...m.uniforms, uSolid: { value: 0 } }, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, transparent: true, depthWrite: false, ...BRIGHTER });
 export class Mirror {
   readonly scene = new THREE.Scene(); readonly rt: THREE.WebGLRenderTarget; private cam = new THREE.PerspectiveCamera();
   readonly material: THREE.ShaderMaterial; get uniforms(): Record<string, THREE.IUniform> { return this.uni; }
   private uni: Record<string, THREE.IUniform>; private hook: (r: THREE.WebGLRenderer) => void; private flip = new THREE.Matrix4().makeScale(1, -1, 1); private clear = new THREE.Color();
   constructor(private engine: Engine) {
     this.rt = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
-    this.material = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uNight: U.uNight }, vertexShader: `attribute vec3 aCol; attribute float aGlow; varying vec3 vC; varying float vG; varying float vY; void main(){ vC = aCol; vG = aGlow; vec4 w = modelMatrix*vec4(position, 1.0); vY = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: `varying vec3 vC; varying float vG; varying float vY; uniform float uNight; void main(){ if (vY < -0.02) discard; gl_FragColor = vG > 0.0 ? vec4(vC*(vG*uNight + 0.03), 0.5) : vec4(0.0, 0.0, 0.0, 0.5); }` });
+    this.material = new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, uniforms: { uNight: U.uNight, uSolid: { value: 0.5 } }, vertexShader: `attribute vec3 aCol; attribute float aGlow; varying vec3 vC; varying float vG; varying float vY; void main(){ vC = aCol; vG = aGlow; vec4 w = modelMatrix*vec4(position, 1.0); vY = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: `varying vec3 vC; varying float vG; varying float vY; uniform float uNight, uSolid; void main(){ if (vY < -0.02) discard; gl_FragColor = vec4(vG > 0.0 ? vC*(vG*uNight + 0.03) : vec3(0.0), uSolid); }` });
     this.uni = { tMirror: { value: this.rt.texture }, uMirrorVP: { value: new THREE.Matrix4() }, uMirrorK: { value: new THREE.Vector2(1, 1) } };
     this.hook = (r) => this.render(r); engine.preRender.add(this.hook);
   }
@@ -108,9 +109,6 @@ export class Mirror {
 // ------------------------------------------------------------------ halos
 export function halos(list: Glow[]): THREE.Mesh {
   const L = list.filter((g) => g.halo), n = L.length, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n; const a = new Float32Array(n * 4), b = new Float32Array(n * 3), c = new THREE.Color();
-  L.forEach((q, k) => { a.set([q.x, q.y, q.z, q.halo!], k * 4); c.set(q.color); b.set([c.r, c.g, c.b], k * 3); }); g.setAttribute('aAt', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('aCol', new THREE.InstancedBufferAttribute(b, 3));
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uNight: U.uNight, uTime: U.uTime, uWetness: U.uWetness },
-    vertexShader: `attribute vec4 aAt; attribute vec3 aCol; varying vec2 vU; varying vec3 vC; uniform float uNight, uTime; void main(){ vU = position.xy; float f = 0.94 + 0.06*sin(uTime*7.0 + aAt.x*3.0)*sin(uTime*4.3 + aAt.z*5.0); vec4 v = viewMatrix*vec4(aAt.xyz, 1.0); vC = aCol*uNight*f*(0.18 + 0.82*smoothstep(5.0, 22.0, length(v.xyz))); v.xyz *= 1.0 - 0.6/length(v.xyz); v.xy += position.xy*aAt.w; gl_Position = projectionMatrix*v; }`,
-    fragmentShader: `varying vec2 vU; varying vec3 vC; uniform float uWetness; void main(){ float r = length(vU); if (r > 1.0) discard; float e = 1.0 - r, w = max(fwidth(r), 0.004), k = 0.30*smoothstep(0.17 + w, 0.17 - w, r) + 0.10*smoothstep(0.46, 0.34, r) + 0.06*(0.5 + 0.5*uWetness)*e*e*(1.0 + 2.0*r) + 0.06*exp(-r*5.0)*e; gl_FragColor = vec4(vC*k, 1.0); }` });
-  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.layers.set(LAYER.FX); o.name = 'halos'; return o;
+  L.forEach((q, k) => { a.set([q.x, q.y, q.z, q.halo!], k * 4); c.set(q.color); b.set([c.r, c.g, c.b], k * 3); }); g.setAttribute('aA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('aB', new THREE.InstancedBufferAttribute(b, 3));
+  const o = new THREE.Mesh(g, air('disc', {}, { blending: THREE.AdditiveBlending })); o.frustumCulled = false; o.layers.set(LAYER.FX); o.name = 'halos'; return o;
 }

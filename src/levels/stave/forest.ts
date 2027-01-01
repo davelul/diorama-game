@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import type { LevelDef } from '../types';
 import type { Rng } from '@/core/rng';
-import { fbm2, lerp, smooth } from '@/core/math';
+import { fbm2, lerp, noise2, smooth } from '@/core/math';
 import { definePlants, plant, type Brush, type V3 } from '@/kit/flora';
 import { limb } from '@/kit/trees';
 import { mask as m, scatter, type Mask, type Spot, type Terrain } from '@/kit/terrain';
 import { buildGrass } from '@/kit/grass';
 import { BROOK, GIANTS, ROPE, SPRUCES, WATER_Y, churchLocal, ground, lineD, tarnD } from './land';
 import { CIRCLE, ELDER, SKULL } from './places';
+import { clearOf, waterline } from './bank';
 
 const TAU = Math.PI * 2;
 const norm = (v: V3): V3 => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -64,8 +65,12 @@ const shoreD: Mask = (x, z) => tarnD(x, z);
 /** ferns in the dragon's teeth, behind his horns and round the small house in the pine */
 const teeth = (): Spot[] => { const s = Math.sin(SKULL.yaw), c = Math.cos(SKULL.yaw); return ([[0.75, 0.25, 1.5, 0.8], [-0.7, 0.25, 1.1, 0.75], [0.35, 0.2, 2.5, 0.65], [-0.95, 0.15, 0.1, 0.95], [1.25, 0.1, -0.7, 1.0], [-0.5, 1.75, -1.1, 0.7], [0.35, 1.85, -0.8, 0.6], [0.2, 0.45, -2.1, 0.9], [-0.9, 0.1, -2.0, 1.0]] as const).map(([x, y, z, k], i) => spot(SKULL.x + c * x + s * z, SKULL.z - s * x + c * z, k, i * 2.3, (i * 0.37) % 1, ground(SKULL.x, SKULL.z) + y - 0.05)); };
 
+/** on weak machines: how much of the undergrowth is left, in its plainest shape */
+const THIN: Record<string, number> = { cones: 0.4, staveBlueberry: 0.5, fern: 0.6, fernTall: 0.75, mossCushion: 0.5, amanita: 0.7, mushroom: 0.6, twigs: 0.5, sapling: 0.7, cattail: 0.7 };
+/** knee high: at medium these are never seen close enough for their better model */
+const SMALL = new Set(['cones', 'staveBlueberry', 'fern', 'fernTall', 'mossCushion', 'amanita', 'mushroom', 'twigs']);
 export function growForest(engine: Engine, def: LevelDef, T: Terrain, rng: Rng): { group: THREE.Group; tris: number } {
-  const g = new THREE.Group(); g.name = 'forest'; const q = engine.quality, k = q.name === 'low' ? 0.5 : q.name === 'medium' ? 0.8 : 1; let tris = 0; const put = (name: string, s: Spot[], o: Parameters<typeof plant>[3] = {}): Spot[] => { const p = plant(engine, name, s, { terrain: T, ...o }); tris += p.userData.tris ?? 0; g.add(p); return s; };
+  const g = new THREE.Group(); g.name = 'forest'; const q = engine.quality, k = q.name === 'low' ? 0.5 : q.name === 'medium' ? 0.7 : 1; let tris = 0; const put = (name: string, s: Spot[], o: Parameters<typeof plant>[3] = {}): Spot[] => { if (q.name === 'low') { const f = THIN[name]; if (f) { s = s.filter((_, i) => (i * 0.618034) % 1 < f); o = { ...o, lod: 2 }; } } else if (q.name === 'medium' && SMALL.has(name)) o = { ...o, lod: 2 }; const p = plant(engine, name, s, { terrain: T, ...o }); tris += p.userData.tris ?? 0; g.add(p); return s; };
   const yard: Mask = (x, z) => { const [lx, lz] = churchLocal(x, z); return smooth(6.4, 7.8, Math.max(Math.abs(lx), Math.abs(lz + 1.8) - 3.4)); };
   const wood: Mask = (x, z, h, s, p) => Math.max(smooth(-15, -19, z), smooth(-20, -26, x) * smooth(16, 8, z), smooth(24, 28, x)) * yard(x, z, h, s, p);
   // the giants, and the sized spruces that gameplay knows about. They are the picture, so they get the good brushes as far as the machine allows
@@ -82,6 +87,14 @@ export function growForest(engine: Engine, def: LevelDef, T: Terrain, rng: Rng):
   put('fernTall', scatter({ def, rng, count: Math.round(120 * k), radius: 0.55, avoid: { road: 0.55, plot: 0.6, collider: 0.12 }, mask: m.all(offDial, m.any(m.times(shade, 0.95), m.times(m.all(yard, m.nearEdge(3.5)), 0.6))), cluster: { freq: 0.18, amount: 0.9 }, tall: 1.0, scale: [0.7, 1.15], slope: 1.3 }), { leaf: '#3f6f42', leaf2: '#7dad5a' });
   put('fern', scatter({ def, rng, count: Math.round(260 * k), radius: 0.42, avoid: { road: 0.3, plot: 0.35, collider: 0.06 }, mask: m.all(offDial, m.any(shade, m.times(damp, 0.6), m.times(m.patches(0.19, 0.32, 0.08, 6), 0.7))), cluster: { freq: 0.2, amount: 0.88, seed: 2 }, scale: [0.75, 1.35], slope: 1.3 }).concat(teeth()), { leaf: '#3f6c40', leaf2: '#7aaa58' });
   put('staveBlueberry', scatter({ def, rng, count: Math.round(175 * k), radius: 0.42, avoid: { road: 0.4, plot: 0.4, collider: 0.1 }, mask: m.all(m.not(damp), dryShod, yard, m.patches(0.08, 0.36, 0.05, 33)), cluster: { freq: 0.17, amount: 0.85, seed: 5 }, scale: [0.75, 1.35], slope: 1.1 }));
+  // fern and rush along the brook, both banks, in clumps with gaps; where the road or a plot comes near there is only moss
+  const bank = waterline(0.34).filter((p) => p.z > -13 && fbm2(p.s * 0.55 + p.side * 7, 3.1, 2) > -0.10), wetFoot: Spot[] = [], rush: Spot[] = []; for (const p of bank) { if (rng.chance(0.34 * k)) { const o = rng.range(0.3, 0.75), x = p.x + p.nx * o, z = p.z + p.nz * o; if (clearOf(x, z, 0.25)) wetFoot.push(spot(x, z, rng.range(0.55, 0.95), rng.next() * TAU, rng.next())); } if (rng.chance(0.30 * k)) { const o = rng.range(-0.12, 0.16), x = p.x + p.nx * o, z = p.z + p.nz * o; if (clearOf(x, z, 0.2)) rush.push(spot(x, z, rng.range(0.34, 0.56), rng.next() * TAU, rng.next())); } }
+  put('fern', wetFoot, { leaf: '#3f6c40', leaf2: '#86b65e' }); put('cattail', rush);
+  // the open moss is not a green on a golf course: cushions, cones, twigs, all of it outside the roads and off the plots
+  const open: Mask = (x, z) => T.weight('moss', x, z) * (1 - 0.7 * T.weight('grass', x, z));
+  const bare = { def, rng, avoid: { road: 0.35, plot: 0.45, collider: 0.1 }, mask: m.all(offDial, open), slope: 1.2 } as const;
+  put('mossCushion', scatter({ ...bare, count: Math.round(110 * k), radius: 0.34, cluster: { freq: 0.3, amount: 0.85, seed: 8 }, scale: [0.35, 0.8] }), { leaf: '#577f45', leaf2: '#8aa85a' });
+  put('cones', scatter({ ...bare, count: Math.round(46 * k), radius: 0.45, cluster: { freq: 0.35, amount: 0.8, seed: 4 }, scale: [0.8, 1.2] }), { lod: 2 }); put('twigs', scatter({ ...bare, count: Math.round(40 * k), radius: 0.7, scale: [0.7, 1.2] }));
   const cush = scatter({ def, rng, count: Math.round(90 * k), radius: 0.3, avoid: { road: 0.12, plot: 0.2, collider: -0.1 }, mask: shade, cluster: { freq: 0.2, amount: 0.9, seed: 3 }, scale: [0.45, 1.0], slope: 1.6 }); put('mossCushion', cush, { leaf: '#4f8044', leaf2: '#86b45a' });
   // red dots: amanitas in fairy arcs at the foot of the spruces, where the eye wants them
   const am: Spot[] = []; const arcs: [number, number, number, number, number][] = [[-20.9, 6.6, 1.2, 0.2, 5], [-13.9, -14.3, 1.1, 2.2, 4], [-10.7, -18.6, 1.0, 1.0, 3], [24.6, 13.0, 1.1, 2.6, 5], [-10.9, 16.9, 1.5, 5.6, 7], [-6.4, 21.6, 0.8, 1.2, 4], [-25.6, -9.6, 0.9, 0.0, 4], [27.4, -10.2, 1.0, 2.0, 3]];
@@ -94,7 +107,7 @@ export function growForest(engine: Engine, def: LevelDef, T: Terrain, rng: Rng):
   put('cattail', scatter({ def, rng, count: Math.round(20 * k), radius: 0.4, avoid: { road: 0.9, plot: 0.5, edge: 0.3 }, water: [-0.35, 0.22], slope: 2, mask: (x, z) => smooth(4.5, 2.5, Math.hypot(x - 13.8, z - 9.0)) + smooth(3.2, 1.6, Math.hypot(x - 1.4, z - 2.2)) + smooth(3, 1.4, Math.hypot(x - 10.4, z - 22)), scale: [0.62, 1.0] }));
   // grasses: moss is the carpet; grass gathers where light reaches the ground
   // it stands exactly on the painted lawn, so a tuft is never a light speck on dark moss
-  const sun: Mask = (x, z, h, s, p) => Math.min(1, 1.5 * T.weight('grass', x, z)) * (1 - 0.85 * shade(x, z, h, s, p));
+  const sun: Mask = (x, z, h, s, p) => Math.max(Math.min(1, 1.5 * T.weight('grass', x, z)), 0.5 * T.weight('moss', x, z) * smooth(0.36, 0.6, noise2(x * 0.8 + 4, z * 0.8 + 9)) /* clover in the moss: short and thin */) * (1 - 0.85 * shade(x, z, h, s, p));
   const lawn = buildGrass(engine, def, { kind: 'meadow', density: 0.74 * k, height: 0.8, on: [], mask: m.all((x, z) => smooth(1.05, 1.35, Math.hypot(x - ROPE.x, z - ROPE.z - 0.1)) * smooth(1.3, 1.9, Math.hypot(x - CIRCLE.x, z - CIRCLE.z)) /* the signs in the ring of stones lie on a lawn */, m.any(sun, m.times(m.all(damp, m.shore(0.05, 1.2)), 0.8))), tip: '#6f9e59', dry: '#8dac6a', head: '#a3bb7c', dryness: 0.12, road: 0.05, plot: 0.05, flowers: { colors: ['#fffaf0', '#fffaf0', '#c9dcff'], amount: 0.36 } }); g.add(lawn.group);
   const sedge = buildGrass(engine, def, { kind: 'reeds', density: 0.8 * k, height: 0.5, on: [], mask: (x, z, _h, _s, p) => smooth(-0.3, -0.05, p.water) * smooth(0.36, 0.1, p.water) * smooth(-0.1, 0.25, fbm2(x * 0.34, z * 0.34, 3) + 0.08), root: '#4a7040', tip: '#94bb66', dry: '#c0b878', slope: 2 }); g.add(sedge.group);
   tris += lawn.tris + sedge.tris; return { group: g, tris };

@@ -1,6 +1,6 @@
 /** Wires the menu pages to each other and hands the app one finished request: start this run. */
 import type { Difficulty, GameMode, HeroId, LevelId, RunSetup } from '@/sim/types';
-import { CABINET, dailySpecimen, endlessUnlocked, unlockedHeroes, unlockedLevels } from '@/content';
+import { borrowHero, CABINET, dailySpecimen, daySeat, endlessUnlocked, unlockedHeroes, unlockedLevels, weekOf, weekSpecimen } from '@/content';
 import type { GameId, LobbyApi, LobbyProfile, NightPick } from './lobby-api';
 import { kitOf } from '@/swarm/content/profile';
 import { normaliseCode } from './lobby-api';
@@ -22,10 +22,14 @@ export interface FlowOptions {
   /** the other game, alone: a night of Nattsverm */ startNight?(r: NightRequest): void;
   /** the pages of Night Swarm (`openDesk`, src/swarm/ui) */ desk?(f: MenuFlow, o?: { room?: boolean }): void;
   /** a room this window was in a moment ago (reload, crash): offered as "Back to ABCDE" */ lastRoom?(): string | null;
-  /** a page about this diorama is up; answers with the one that stands behind the glass, if any */ backdrop?(id: LevelId, view: 'menu' | 'cabinet' | 'hero'): LevelId | null | void;
+  /** a page about this diorama is up; answers with the one that stands behind the glass, if any */ backdrop?(id: LevelId, view: ShowcaseView): LevelId | null | void;
   /** fetch the newest release and reload (keeps `?join=…`) */ onReload?(): void;
   /** draw this figure inside the rectangle (CSS px), or stop drawing with null */ portrait?(hero: HeroId | null, rect: DOMRect | null, color: number): void;
+  /** the same for a tower or an ability at work; say it again when the rectangle moves */ live?(what: TowerPicture | AbilityPicture | null, rect: DOMRect | null): void;
 }
+import type { ShowcaseView } from '@/game/showcase';
+import type { AbilityPicture } from '@/game/show-ability';
+import type { TowerPicture } from '@/game/show-tower';
 import type { NightRequest } from '@/swarm/ui/api';
 import type { SwarmPlayer } from '@/swarm/types';
 export type Party = 'solo' | 'online';
@@ -42,7 +46,7 @@ export class MenuFlow {
   /** what this player brings along, as the room gets to know it */ profile(): LobbyProfile { const c = playerCard(this.ui.store); this.told = JSON.stringify(c); return c; }
   /** the room hears of it when something on that card has changed, on whatever page */ private tell(): void { if (this.o.lobby?.state.status === 'open' && JSON.stringify(playerCard(this.ui.store)) !== this.told) this.o.lobby.setProfile(this.profile()); }
   /** The colours of the interface follow the diorama: the chosen one, and on the title page the one that can be seen. */
-  look(id: LevelId, view: 'menu' | 'cabinet' | 'hero'): void { const seen = this.o.backdrop?.(id, view); tint(view === 'menu' && seen ? seen : id); }
+  look(id: LevelId, view: ShowcaseView): void { const seen = this.o.backdrop?.(id, view); tint(view === 'menu' && seen ? seen : id); }
 
   /** First screen: the menu, or straight into the room when the link carries a code. */
   start(): void { const code = normaliseCode(new URLSearchParams(location.search).get('join') ?? ''); if (code.length === 5 && this.o.lobby) this.lobby(code); else this.menu(); }
@@ -59,7 +63,7 @@ export class MenuFlow {
   /** Level select over the menu, so "back" leads there. */
   cabinet(): void { this.reset(); const d = this.ui.store.data; if (unlockedLevels(this.ui.store.profile).includes(d.lastLevel)) this.levelId = d.lastLevel; this.ui.open(new MenuScreen(this)); this.ui.open(new CabinetScreen(this)); }
   lobby(code = ''): void { this.reset(); this.ui.open(new MenuScreen(this)); this.setParty('online'); this.game = this.o.lobby?.state.game ?? this.game; this.ui.open(new LobbyScreen(this, code)); }
-  close(): void { this.o.portrait?.(null, null, 0); this.ui.closeAll(); }
+  close(): void { this.o.portrait?.(null, null, 0); this.o.live?.(null, null); this.ui.closeAll(); }
   private reset(): void { this.close(); this.setParty('solo'); }
   /** the page for playing with friends, with this game on the table */ together(g: GameId): void { this.game = g; if (this.o.lobby?.state.status !== 'open') this.o.lobby?.setGame(g); this.setParty('online'); this.ui.open(new LobbyScreen(this)); }
   /** any page, by the name of the button that leads there (screens/index.ts) */ open(page: string): void { const make = PAGES[page]; if (make) this.ui.open(make(this)); else if (import.meta.env?.DEV) console.warn('no page', page); }
@@ -68,11 +72,16 @@ export class MenuFlow {
 
   // ---- starting ------------------------------------------------------------------------------------------------------
   begin(): void {
-    const mode = this.mode === 'endless' && !endlessUnlocked(this.ui.store.profile, this.levelId) ? 'campaign' : this.mode; this.ui.store.update((d) => { d.lastLevel = this.levelId; d.lastDifficulty = this.difficulty; d.lastGame = 'guard'; });
+    const mode = this.mode === 'endless' && !endlessUnlocked(this.ui.store.profile, this.levelId) ? 'campaign' : this.mode; this.chosen();
     this.go({ levelId: this.levelId, mode, difficulty: this.difficulty, seed: (Math.random() * 0x7fffffff) | 0, mutators: [], players: [playerSeat(this.ui.store)], patient: this.ui.store.settings.hints && !this.ui.store.profile.runs });
   }
-  /** everybody with the same towers, learned or not: an empty hand is everything that can be built */
-  daily(): void { const date = today(), d = this.dailySpec(date); this.go({ levelId: d.levelId, mode: 'daily', difficulty: 'proper', seed: d.seed, mutators: [...d.mutators], players: [{ ...playerSeat(this.ui.store), hand: [] }] }, date); }
+  /** everybody with the same hand, learned or not, and one step in all of it */
+  daily(): void { const date = today(), d = this.dailySpec(date); this.go({ levelId: d.levelId, mode: 'daily', difficulty: 'proper', seed: d.seed, mutators: [...d.mutators], players: [daySeat(playerSeat(this.ui.store), date)] }, date); }
+  /** two rules at once on the numbers of Full Invasion, with everything one has; `date` is the week */
+  weekly(): void { const week = weekOf(new Date().toISOString().slice(0, 10)), d = weekSpecimen(week, CABINET); this.go({ levelId: d.levelId, mode: 'daily', difficulty: 'infestation', seed: d.seed, mutators: [...d.mutators], players: [playerSeat(this.ui.store)] }, week); }
+  /** a Warden who is still closed, once: it is written down in the moment the run starts */
+  borrow(hero: HeroId): void { const st = this.ui.store, p = borrowHero(st.profile, hero, this.levelId); if (!p) return; this.chosen(); st.setProfile(p); this.go({ levelId: this.levelId, mode: 'campaign', difficulty: this.difficulty, seed: (Math.random() * 0x7fffffff) | 0, mutators: [], players: [playerSeat(st, hero)] }); }
+  /** the map opens where one played last */ private chosen(): void { this.ui.store.update((d) => { d.lastLevel = this.levelId; d.lastDifficulty = this.difficulty; d.lastGame = 'guard'; }); }
   dailySpec(date = today()): ReturnType<typeof dailySpecimen> { const built = CABINET.filter(isBuilt); return dailySpecimen(date, built.length ? built : CABINET); }
   private go(setup: RunSetup, date?: string): void { this.close(); this.o.startRun({ setup, localSlots: [0], online: false, date }); }
 }

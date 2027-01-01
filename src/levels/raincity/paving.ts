@@ -10,6 +10,7 @@ import { Geo, type V3 } from '@/kit';
 import { detail } from '@/core/detail';
 import * as THREE from 'three';
 import { GAUGE, HOUSES, HX, HZ, PATHS, R as CR, RAIL_LEN, TERRACES, TOWER, canalSd, deckY, onBridge, pavement, railAt } from './plan';
+import { TRACK } from './cloud';
 import type { LevelDef } from '../types';
 import { landOf } from '@/kit/terrain';
 import { contact } from '@/kit/terrain/contact';
@@ -36,10 +37,15 @@ export const roadD = (x: number, z: number): number => look(field().road, x, z);
 export const railD = (x: number, z: number): number => look(field().rail, x, z);
 export const houseD = (x: number, z: number): number => look(field().house, x, z);
 
-/** > 0.5 where water stands; the outline is drawn at 0.5 */
-function puddle(x: number, z: number): number {
-  const slope = Math.abs(pavement(x, z + 0.6) - pavement(x, z - 0.6)), n = noise2(x * 0.24 + 3.7, z * 0.34 + 1.1) * 0.78 + noise2(x * 0.62, z * 0.8 + 8) * 0.22, rd = roadD(x, z), gutter = smooth(0.7, 0, Math.abs(rd - 2.35)) * 0.05;
-  return clamp(0.5 + (n + gutter - 0.655) * 2.6 - 0.5 * smooth(0.02, 0.07, slope) - 0.6 * smooth(2.35, 1.95, rd) - 0.5 * smooth(0.9, 0.35, canalSd(x, z)) - 0.5 * smooth(0.5, 0.1, houseD(x, z)) - (onBridge(x, z, 0.8) ? 0.5 : 0), 0, 1);
+/** Where water stands when it has rained: nine pools and no more, each where there is something worth seeing upside down (the clock, the shop windows, a lamp). None on a road, none within a step of a place to build. x, z, half width, half depth */
+const POOLS: [number, number, number, number][] = [[-23.9, -16.5, 2.3, 1.0], [-6.2, -17.5, 2.4, 0.95], [8.3, -12.7, 2.2, 1.0], [23.5, -17.6, 2.2, 1.05], [24.7, 10.2, 2.3, 1.25], [11.9, 12.9, 1.7, 0.8], [9.4, 5.25, 2.5, 0.62], [20.8, 22.7, 2.4, 1.05], [0.9, 23.3, 2.0, 0.8]];
+/**
+ * > 0.5 where water stands, the outline is drawn at 0.5; the value climbs half a step for every unit inward. Far from water it rests at 0.3, and it sinks to 0 round a place to build: there the ground shines of nothing at all (wet.ts)
+ */
+function puddle(x: number, z: number, plots: { x: number; z: number }[]): number {
+  let p = 9, v = -9; for (const q of plots) p = Math.min(p, Math.hypot(q.x - x, q.z - z)); const wob = (noise2(x * 0.55 + 3.7, z * 0.75 + 1.1) - 0.5) * 1.1 + (noise2(x * 1.5, z * 1.7 + 8) - 0.5) * 0.3;
+  for (const [cx, cz, rx, rz] of POOLS) { const d = Math.hypot((x - cx - 0.35 * (z - cz)) / rx, (z - cz) / rz); if (d < 2.2) v = Math.max(v, (1 - d + wob) * rz * 1.15); }
+  v = Math.min(v, roadD(x, z) - 2.15, canalSd(x, z) - 0.7, houseD(x, z) - 0.25, p - 2.9); return Math.max(0.3 * smooth(1.8, 2.5, p), clamp(0.5 + v * 0.5, 0, 1) * (p < 2.5 ? 0 : 1));
 }
 const lin = (r: number, g: number, b: number): V3 => [r, g, b];
 /** the kerb of the streets is blue stone: a line between the light road and the dark setts */
@@ -84,13 +90,14 @@ function picture(R: Rng): HTMLCanvasElement {
   // flagstones across the street, drawn thinly, two out of three left to the eye
   paths.forEach((p, pi) => { const q = { x: 0, z: 0, tx: 0, tz: 0 }, at = (s: number, l: number): P2 => { p.at(clamp(s, 0, p.length), 0, q); return [q.x - q.tz * l, q.z + q.tx * l]; }; let row = 0;
     for (let s = -1; s < p.length; s += 1.18, row++) { const cut = [-1.46, -0.5 + (row % 2 ? 0.34 : -0.1), 0.46 + (row % 2 ? 0.2 : -0.3), 1.46]; for (let k = 0; k < 3; k++) { const m = at(s + 0.6, (cut[k] + cut[k + 1]) / 2); if (s > p.length - 1.4 || (pi && paths[0].nearest(m[0], m[1]).d < 2.4) || some(m[0], m[1], 11) < 0.47 + R.next() * 0.1) continue; stone([at(s, cut[k]), at(s, cut[k + 1]), at(s + 1.18, cut[k + 1]), at(s + 1.18, cut[k])], mix(C.road, R.pick([0.965, 1, 1.035])), '#bdb39c', 0.05); } } });
-  // pale stones let into the road, from the dragon's stop to the front: seven long stars between two rows of small ones
-  { const p = paths[0], s0 = p.nearest(9.4, 15.6).s; g.fillStyle = C.zebra; for (let k = -3; k <= 3; k++) { const a = p.at(s0 + k * 0.66), n: P2 = [-a.tz, a.tx], t: P2 = [a.tx, a.tz], P = (u: number, l: number): P2 => [a.x + t[0] * u + n[0] * l, a.z + t[1] * u + n[1] * l], star = (l: number, w: number, h: number): void => { poly([P(0, l - h), P(w * 0.3, l - w * 0.3), P(w, l), P(w * 0.3, l + w * 0.3), P(0, l + h), P(-w * 0.3, l + w * 0.3), P(-w, l), P(-w * 0.3, l - w * 0.3)]); g.fill(); }; star(0, 0.27, k % 2 ? 0.72 : 0.95); for (const e of [-1, 1]) star(e * 1.3, 0.13, 0.13); } }
+  // one great star of pale stone let into the road, where the dragon's passengers step off: two rings, eight points, a small star on each
+  { const p = paths[0], a = p.at(p.nearest(9.4, 15.6).s), star = (x: number, z: number, n: number, r: number, q: number, turn: number): void => { g.beginPath(); for (let k = 0; k < n * 2; k++) { const t = turn + (k / (n * 2)) * Math.PI * 2, e = k % 2 ? r * q : n === 8 && k % 4 ? r * 0.66 : r; if (k) g.lineTo(x + Math.sin(t) * e, z + Math.cos(t) * e); else g.moveTo(x + Math.sin(t) * e, z + Math.cos(t) * e); } g.closePath(); g.fill(); };
+    g.strokeStyle = '#bfb298'; for (const [r, w] of [[1.34, 0.09], [1.12, 0.05]]) { g.lineWidth = w; g.beginPath(); g.arc(a.x, a.z, r, 0, 7); g.stroke(); } g.fillStyle = '#c6b99f'; star(a.x, a.z, 8, 1.08, 0.36, 0.2); g.fillStyle = C.zebra; star(a.x, a.z, 4, 0.62, 0.34, 0.2); }
   return cv;
 }
 
 /** all ground in world space */
-export function pave(): Paving {
+export function pave(plots: { x: number; z: number }[]): Paving {
   const R = new Rng('paviour'), kerbs = new Geo(); kerbs.c = [];
   // ---- the sheet: whole squares where it is flat, half squares where something happens
   const pos: number[] = [], nor: number[] = [], idx: number[] = [], ids = new Map<number, number>(), H = 0.5, vert = (i: number, j: number): number => { const k = j * 1000 + i, old = ids.get(k); if (old !== undefined) return old; const x = i * H - HX, z = j * H - HZ, e = 0.12, dx = topY(x + e, z) - topY(x - e, z), dz = topY(x, z + e) - topY(x, z - e), q = 1 / Math.hypot(dx, 2 * e, dz); pos.push(x, topY(x, z), z); nor.push(-dx * q, 2 * e * q, -dz * q); const n = pos.length / 3 - 1; ids.set(k, n); return n; };
@@ -98,8 +105,8 @@ export function pave(): Paving {
   for (let j = 0; j < 4 * HZ; j += 2) for (let i = 0; i < 4 * HX; i += 2) { const cell: [number, number][] = [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]], ok = cell.map(([a, b]) => { const x = (a + 0.5) * H - HX, z = (b + 0.5) * H - HZ; return open(x, z) && inSlab(x, z); }); let lo = 9, hi = -9; for (let a = 0; a <= 2; a++) for (let b = 0; b <= 2; b++) { const y = topY((i + a) * H - HX, (j + b) * H - HZ); lo = Math.min(lo, y); hi = Math.max(hi, y); } if (ok.every(Boolean) && hi - lo < 0.002) quad(i, j, 2); else cell.forEach(([a, b], k) => { if (ok[k]) quad(a, b, 1); }); }
   const sheet = new THREE.BufferGeometry(); sheet.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sheet.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); sheet.setIndex(idx);
   const paint = new THREE.CanvasTexture(picture(R)); paint.colorSpace = THREE.SRGBColorSpace; paint.flipY = false; paint.anisotropy = 8; paint.generateMipmaps = true; paint.minFilter = THREE.LinearMipmapLinearFilter; paint.wrapS = paint.wrapT = THREE.ClampToEdgeWrapping;
-  // ---- r puddles · g street 1 … 0 · b nearness of a wall, 1 = at its foot
-  const FX = 240, FZ = 208, d = new Uint8Array(FX * FZ * 4); for (let j = 0; j < FZ; j++) for (let i = 0; i < FX; i++) { const x = ((i + 0.5) / FX) * 2 * HX - HX, z = ((j + 0.5) / FZ) * 2 * HZ - HZ, o = (j * FX + i) * 4; d[o] = puddle(x, z) * 255; d[o + 1] = smooth(2.1, 1.1, roadD(x, z)) * 255; d[o + 2] = clamp(1 - houseD(x, z) / 2, 0, 1) * 255; d[o + 3] = 255; /* a: the feet of what stands here, see feet() */ }
+  // ---- r puddles and places to build · g street 1 … 0 · b nearness of a wall, 1 = at its foot
+  const FX = 240, FZ = 208, d = new Uint8Array(FX * FZ * 4); for (let j = 0; j < FZ; j++) for (let i = 0; i < FX; i++) { const x = ((i + 0.5) / FX) * 2 * HX - HX, z = ((j + 0.5) / FZ) * 2 * HZ - HZ, o = (j * FX + i) * 4; d[o] = puddle(x, z, plots) * 255; d[o + 1] = smooth(2.1, 1.1, roadD(x, z)) * 255; d[o + 2] = clamp(1 - houseD(x, z) / 2, 0, 1) * 255; d[o + 3] = 255; /* a: the feet of what stands here, see feet() */ }
   const field = new THREE.DataTexture(d, FX, FZ); field.minFilter = field.magFilter = THREE.LinearFilter; field.needsUpdate = true;
 
   // ---- kerbs beside the streets
@@ -114,7 +121,7 @@ export function pave(): Paving {
 
   // ---- grooved rails
   const rails = new Geo(); const prof: P2[] = [[-0.07, -0.12], [-0.07, 0.016], [-0.06, 0.026], [-0.005, 0.03], [0.005, 0.022], [0.012, -0.03], [0.034, -0.03], [0.04, 0.012], [0.05, 0.02], [0.06, 0.012], [0.065, -0.12]];
-  for (const sd of [-1, 1]) { const base = rails.verts; let n = 0; for (let s = 13.98; s <= RAIL_LEN - 13.97; s += 0.6) { const q = railAt(s); prof.forEach(([a, y], k) => { const l = sd * (GAUGE / 2 - a); const x = clamp(q.x - q.tz * l, -HX, HX), z = q.z + q.tx * l; const p0 = prof[Math.max(0, k - 1)], p1 = prof[Math.min(prof.length - 1, k + 1)]; let na = -(p1[1] - p0[1]), ny = p1[0] - p0[0]; const L = Math.hypot(na, ny); na /= L; ny /= L; rails.v(x, topY(x, z) + y + 0.012, z, q.tz * sd * na * 1, ny, -q.tx * sd * na, s, a, y, 0, ny, na, 2); }); n++; }
+  for (const sd of [-1, 1]) { const base = rails.verts; let n = 0; for (let s = 44 - TRACK; s <= RAIL_LEN - 43.99 + TRACK; s += 0.6) { const q = railAt(s); prof.forEach(([a, y], k) => { const l = sd * (GAUGE / 2 - a); const x = clamp(q.x - q.tz * l, -TRACK, TRACK), z = q.z + q.tx * l; const p0 = prof[Math.max(0, k - 1)], p1 = prof[Math.min(prof.length - 1, k + 1)]; let na = -(p1[1] - p0[1]), ny = p1[0] - p0[0]; const L = Math.hypot(na, ny); na /= L; ny /= L; rails.v(x, topY(x, z) + y + 0.012, z, q.tz * sd * na * 1, ny, -q.tx * sd * na, s, a, y, 0, ny, na, 2); }); n++; }
     const w = prof.length; for (let k = 0; k < n - 1; k++) for (let j = 0; j < w - 1; j++) { const a = base + k * w + j; if (sd > 0) rails.quad(a, a + 1, a + w + 1, a + w); else rails.quad(a, a + w, a + w + 1, a + 1); } }
   return { sheet, paint, field, kerbs, rails };
 }

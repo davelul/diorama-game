@@ -1,4 +1,4 @@
-/** Small things for people who lean in: the owl in the hollow, and housing for smaller congregations. */
+/** A small thing for people who lean in: the owl in the hollow. */
 import { Batch, ball, beam, box, cyl, extrude, lathe, log, ring, stone, tube, type V2, type V3 } from '@/kit';
 import { GIANTS, ground } from './land';
 import { HONEY, TAR, TAR_WARM, dragon } from './carving';
@@ -13,14 +13,4 @@ export function owl(b: Batch): void {
   });
 }
 
-/** A church for smaller congregations. They sing every morning at four. */
-export function birdhouse(b: Batch): void {
-  const x = -4.4, z = 22.6; b.at([x, ground(x, z), z], -0.35, () => { b.add(log(1.95, 0.075, 0.06, { rng: b.rng }), 'log.old', { at: [0, 0.92, 0], rot: [0, 0, Math.PI / 2 + 0.03] }); b.at([0.03, 1.86, 0], 0, () => {
-    b.add(box(0.74, 0.05, 0.86, { bevel: 0.012 }), 'wood.old', {}); const C = '#6d4a30'; b.add(box(0.5, 0.26, 0.6), 'wood.tar', { at: [0, 0.15, 0], color: C }); const roof = (w: number, d: number, y: number, rise: number): void => { for (const s of [1, -1]) for (let k = 0; k < 3; k++) { const t = (k + 0.5) / 3; b.add(box(w / 3 / Math.cos(Math.atan2(rise, w / 2)) * 0.62, 0.03, d, { bevel: 0.006 }), 'shingle.tar', { at: [s * (w / 2) * (1 - t), y + rise * t + 0.012, 0], rot: [0, 0, -s * Math.atan2(rise, w / 2)], color: k % 2 ? '#7a6048' : '#5d4736' }); } };
-    roof(0.76, 0.8, 0.27, 0.2); b.add(box(0.28, 0.2, 0.4), 'wood.tar', { at: [0, 0.48, 0], color: C }); roof(0.5, 0.6, 0.56, 0.36); b.add(box(0.12, 0.2, 0.12), 'wood.tar', { at: [0, 0.95, 0], color: C }); b.add(lathe([[0.12, 0], [0.05, 0.14], [0, 0.42]], 4, { bevel: 0 }), 'shingle.tar', { at: [0, 1.02, 0], rot: Math.PI / 4, color: '#5d4736' }); for (const [yy, zz, s] of [[0.93, 0.3, 0.13], [0.93, -0.3, 0.13]]) dragon(b, { at: [0, yy, zz], rot: zz > 0 ? -Math.PI / 2 : Math.PI / 2, s, lod: 1 });
-    b.add(cyl(0.062, 0.062, 0.02, 14).rot(Math.PI / 2, 0, 0), 'coal', { at: [0, 0.18, 0.302] }); b.add(ring(0.066, 0.01, 14, 5).rot(Math.PI / 2, 0, 0), 'wood.tar', { at: [0, 0.18, 0.31], color: HONEY }); b.add(cyl(0.012, 0.012, 0.12, 5).rot(Math.PI / 2, 0, 0), 'wood', { at: [0, 0.07, 0.3] });
-    // great tit, about to say something
-    b.node('tit', [0, 0.085, 0.4], 0, (n) => { n.add(ball(0.05, 10, 0.95), 'felt', { at: [0, 0.05, 0], scale: [0.9, 1, 1.15], color: '#d8bd3a' }); n.add(ball(0.038, 9), 'felt', { at: [0, 0.112, 0.03], color: '#1b2028' }); for (const s of [-1, 1]) n.add(ball(0.018, 6), 'felt', { at: [s * 0.024, 0.104, 0.046], color: '#f2efe6' }); n.add(tube([[0, 0.11, 0.06], [0, 0.106, 0.09]], (t) => 0.008 * (1 - t) + 0.001, { around: 4, smooth: false }), 'coal'); n.add(box(0.034, 0.012, 0.11), 'felt', { at: [0, 0.05, -0.09], rot: [0.3, 0, 0], color: '#5a7486' }); }, (o, t) => { const h = t % 4.7; const i = Math.floor(t * 1.4), u = Math.min(1, (t * 1.4 - i) * 4), e = u * u * (3 - 2 * u), p = Math.sin((i - 1) * 2.7), q = Math.sin(i * 2.7); o.rotation.y = 0.8 * (p + (q - p) * e); /* a quick look, but not in one frame */ o.position.y = 0.085 + (h < 0.24 ? Math.sin((h / 0.24) * Math.PI) * 0.05 : 0); });
-  }); });
-}
 export type { V2, V3 };

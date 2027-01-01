@@ -6,10 +6,13 @@ import type { GameState, SimEvent } from '@/sim/types';
 import { TICK } from '@/sim/types';
 import { isCosmetic, newLives, type Frame, type LoggedEvent } from './codec';
 import { Playhead, type Mark } from './playhead';
-import { ANG, TABLES, clone, value, type Layout, type Rec } from './schema';
+import { ANG, ENEMIES, TABLES, clone, value, type Layout, type Rec } from './schema';
 import type { Json } from './value';
 
 const TAU = Math.PI * 2;
+/** Units. Nobody walks so far between two pictures: a monster that is further off than this was put there (a portal, a gust, a full stop), and is drawn there at once. */
+const JUMP = 6;
+const apart = (l: Layout, a: Rec, b: Rec): boolean => { const { x, z } = l.ix, m = l.fields[x].m; return (a.q[x] - b.q[x]) ** 2 + (a.q[z] - b.q[z]) ** 2 > (JUMP * m) ** 2; };
 interface Slot { o: Record<string, unknown>; x: Json; tick: number }
 interface Kept extends Mark { f: Frame }
 
@@ -78,6 +81,7 @@ export class Timeline {
     const l = TABLES[t], ta = A.tabs[t]!, tb = B?.tabs[t] ?? null, pool = this.pool[t], born = this.lives.born[t], died = this.lives.died[t]; let arr = this.st[l.key] as Record<string, unknown>[]; if (!Array.isArray(arr)) arr = this.st[l.key] = []; let n = 0;
     const now60 = Math.round((this.st.time as number) * 60);
     const put = (id: number, ra: Rec | undefined, rb: Rec | undefined): void => {
+      if (t === ENEMIES && ra && rb && apart(l, ra, rb)) rb = undefined;   // goes on as it went, until the tick in which it is elsewhere
       let s = pool.get(id); const old = !!s && s.tick >= k - 1 && s.tick >= 0; if (!s) { s = { o: { id }, x: null, tick: -1 }; pool.set(id, s); }
       const o = s.o; let ox = 0, oy = 0, oz = 0, od = 0; if (old) { ox = o.x as number; oy = o.y as number; oz = o.z as number; od = o.dir as number; }
       this.fill(l, o, ra, rb, k - A.tick, B ? B.tick - k : 0, f, now60);
@@ -86,6 +90,7 @@ export class Timeline {
         const ix = l.ix; if (ix.x !== undefined) { const v = ix.vx !== undefined; o.px = old ? ox : v ? (o.x as number) - (o.vx as number) * TICK : o.x; o.pz = old ? oz : v ? (o.z as number) - (o.vz as number) * TICK : o.z; if (ix.y !== undefined) o.py = old ? oy : (o.y as number) - (o.vy as number) * TICK; }
         if (ix.dir !== undefined) o.pdir = old ? od : o.dir;
       }
+      if (t === ENEMIES && ((o.x as number) - (o.px as number)) ** 2 + ((o.z as number) - (o.pz as number)) ** 2 > JUMP ** 2) { o.px = o.x; o.pz = o.z; o.pdir = o.dir; }
       s.tick = k; arr[n++] = o;
     };
     for (const id of ta.ids) { const d = died.get(id); if (d !== undefined && d <= k) continue; put(id, ta.recs.get(id), tb?.recs.get(id)); }

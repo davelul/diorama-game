@@ -25,18 +25,21 @@ mat4 figB(int r, float b){ int c = int(b + 0.5) * 3; return transpose(mat4(texel
 mat4 figL(mat4 a, mat4 b, float w){ return mat4(mix(a[0], b[0], w), mix(a[1], b[1], w), mix(a[2], b[2], w), mix(a[3], b[3], w)); }
 mat4 figM(int r){ mat4 m = figB(r, aBone.x); if (aBone.z > 0.002) m = figL(m, figB(r, aBone.y), aBone.z); if (aBone2.w > 0.002) { mat4 n = figB(r, aBone2.x); if (aBone2.z > 0.002) n = figL(n, figB(r, aBone2.y), aBone2.z); m = figL(m, n, aBone2.w); } return m; }
 `;
-/** speed lines made of the figure itself: bands of the trailing side are drawn out backwards */
+/** speed lines made of the figure itself: cloth and tails on the trailing side are drawn out backwards in a few broad tongues. Head, hands, boots and weapon keep their shape (aBone2.w < 0 says how stiff a vertex is) */
+export const SMEAR_GLSL = /* glsl */`
+vec3 figSmear(vec3 p){
+  if (dot(uSmear.xyz, uSmear.xyz) < 1e-4) return p;
+  vec3 d = normalize(uSmear.xyz); vec2 e = vec2(-d.z, d.x); float b = smoothstep(-0.02, 0.34, dot(p - vec3(0.0, 0.8, 0.0), d)), free = aBone2.w < 0.0 ? 1.0 + aBone2.w : abs(aBone.x - 3.0) < 0.5 ? aBone2.w : 1.0;
+  float k = 0.5 + 0.5 * cos(6.2832 * (p.y * 2.3 + dot(p.xz, e) * 1.1 + 0.15));
+  return p + uSmear.xyz * b * free * (0.10 + 0.90 * k * k) * mix(0.44, 0.80, smoothstep(0.95, 1.25, p.y));
+}
+`;
 const VERT_PARS = /* glsl */`
 attribute vec3 color; attribute vec2 aUv; attribute vec4 aMat;
 uniform float uRow; uniform vec4 uSmear;
 varying vec2 vAtl; varying vec4 vMatl; varying vec3 vPaint; varying float vLine;
 ${SKIN_GLSL}
-vec3 figSmear(vec3 p){
-  if (dot(uSmear.xyz, uSmear.xyz) < 1e-4) return p;
-  vec3 d = normalize(uSmear.xyz); float b = smoothstep(-0.05, 0.30, dot(p - vec3(0.0, 0.8, 0.0), d)), k = p.y * 9.0, f = fract(k), h = fract(sin(floor(k) * 12.9898) * 43758.5453);
-  return p + uSmear.xyz * b * (0.12 + 0.88 * h * smoothstep(0.0, 0.35, f) * smoothstep(1.0, 0.65, f));
-}
-`;
+${SMEAR_GLSL}`;
 
 /** Second colours of patterns, and the patterns */
 export const PAL = { ink: 0, cream: 1, gold: 2, red: 3, navy: 4, moss: 5, plum: 6, orange: 7, sky: 8, rose: 9, brown: 10, white: 11, blue: 12, teal: 13, silver: 14, steel: 15, ember: 16, leaf: 17, frost: 18, violet: 19, night: 20 } as const;
@@ -118,14 +121,16 @@ vec3 fg_surface(){
   else if (m == 14) { float k = clamp(vMatl.y, 0.0, 1.0); fg_emi = c * uFx.z * vMatl.y; c *= mix(0.9, 0.25, k); gInk *= 1.0 - smoothstep(0.2, 0.6, k); } // along = how much of it is light
   else if (m == 25) { fg_rough = 0.08; fg_emi = c * c * (0.16 + 0.34 * uFx.z); c = mix(c, vec3(1.0), 0.55 * fg_st(0.0, 0.055 - abs(u.x + u.y * 0.35 - 0.62))); } // crystal: light inside, one hard streak
   else if (m == 23) c = fg_face(c, u);
-  else if (m == 24 || m == 7) { // hair: x across the lock, y height on the head (1 = crown), t root to tip
-    float x = u.x, y = u.y, t = vMatl.y, w = 0.034 * (1.0 - 1.35 * x * x), e = 0.60 + 0.012 * cos(x * 12.6) - 0.050 * x * x, f = clamp(1.7 - fwidth(x) * 2.2, 0.0, 1.0);
-    float st = fg_ln(x - 0.40 + 0.20 * t, 0.065 * (1.0 - t)); c = mix(c, fg_deep(c), min(st, 1.0) * f * 0.75 * smoothstep(0.02, 0.20, t));
-    float h = fg_st(0.0, w - abs(y - e));
-    if (m == 24) c = mix(c, mix(c, vec3(1.0, 0.93, 0.82), 0.62), h);
-    else { // sulphur: the tips of this hair are fire, and the fire grows with the ember
+  else if (m == 24 || m == 7) { // hair: x across the lock, y height on the head (1 = crown), along = root to tip + which kind of light the lock carries
+    float x = u.x, y = u.y, id = floor(vMatl.y + 0.002), t = max(0.0, vMatl.y - id), f = clamp(1.7 - fwidth(x) * 2.2, 0.0, 1.0);
+    float st = fg_ln(x - 0.40 + 0.20 * t, 0.065 * (1.0 - t)); vec3 c0 = c; c = mix(c, fg_deep(c), min(st, 1.0) * f * 0.75 * smoothstep(0.02, 0.20, t));
+    // the band: below it is one calm arc round the head, above it a lock here and there runs up into a long soft point
+    float pt = max(0.0, 1.0 - abs(x + 0.10) * 1.25), up = 0.582 + 0.034 * (1.0 - 0.45 * x * x) + (id > 1.5 ? 0.135 * pt * sqrt(pt) : 0.0), h = id > 0.5 && y < 1.2 ? fg_st(0.572, y) * (1.0 - fg_st(up, y)) * (1.0 - 0.55 * smoothstep(0.605, 0.72, y)) : 0.0;
+    vec3 q = sqrt(max(c0, vec3(0.0))); float lum = dot(c0, vec3(0.2126, 0.7152, 0.0722)); q = min(vec3(1.0), q * vec3(1.16, 1.12, 1.07) + vec3(0.20, 0.175, 0.145)); // its own colour, lighter and a little warmer
+    if (m == 24) c = mix(c, q * q, h * mix(0.50, 0.92, smoothstep(0.035, 0.13, lum)));
+    else { // flame: the tips of this hair are fire, and the fire grows with the ember
       float k = uFx.y, a = fg_st(1.02 - 0.42 * min(k, 1.3), t + 0.07 * cos(x * 7.0)), b = fg_st(1.10 - 0.36 * min(k, 1.3), t - 0.10 * x * x); vec3 hot = mix(vec3(1.0, 0.30, 0.045), vec3(1.0, 0.80, 0.24), b);
-      c = mix(c, vec3(1.0, 0.56, 0.36), h * 0.85); c = mix(c, hot, a); fg_emi += hot * a * (0.35 + 0.75 * k);
+      c = mix(c, vec3(1.0, 0.56, 0.36), h * 0.60); c = mix(c, hot, a); fg_emi += hot * a * (0.35 + 0.75 * k);
     }
   }
   // what lies in a fold, under the hood or the hat is painted a tone deeper
@@ -138,7 +143,7 @@ vec3 fg_surface(){
 /** The figure patch. Uniform objects are per figure; code (and program) is shared by everyone. */
 export function figurePatch(u: FigUniforms): Patch {
   return {
-    key: 'figure31', uniforms: u as unknown as Record<string, THREE.IUniform>,
+    key: 'figure32', uniforms: u as unknown as Record<string, THREE.IUniform>,
     vertexPars: VERT_PARS,
     vertexNormal: `objectNormal = mat3(figM(gl_InstanceID + int(uRow + 0.5))) * objectNormal;`,
     vertexPos: `transformed = figSmear((figM(gl_InstanceID + int(uRow + 0.5)) * vec4(transformed, 1.0)).xyz); vAtl = aUv; vMatl = aMat; vPaint = color; vLine = aBone.w;`,

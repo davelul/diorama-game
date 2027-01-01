@@ -3,14 +3,12 @@ import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import type { LevelDef } from '../types';
 import { patchMaterial, type Patch } from '@/render/patch';
-import { LAYER, U } from '@/render/shared';
-import { CEL_GLSL, CEL_UNIFORMS } from '@/render/cel';
-import { SUN_SHADOW_GLSL, SUN_SHADOW_UNIFORMS } from '@/render/sunshadow';
+import { LAYER } from '@/render/shared';
 import { buildTerrain, mask as m, type Mask, type Terrain } from '@/kit/terrain';
-import { noiseTex } from '@/kit/terrain/bank';
 import { clamp01, smooth } from '@/core/math';
 import { STRATA_GLSL } from './strata';
-import { CRESTS, REPOSE, WIND, bored, ground, lee, pool, rock } from './land';
+import { hazeMat } from './haze';
+import { CRESTS, WIND, bored, ground, lee, pool, rock } from './land';
 import { shadePatch, type Cloth } from './shade';
 
 export interface Sand { terrain: Terrain; /** 0..1 heat given back at dusk */ glow: { value: number }; dispose(): void }
@@ -103,16 +101,8 @@ export class Spindrift {
   constructor() {
     const P: number[] = [], A: number[] = [], I: number[] = [], N = 8; let row = -1, prev = -1;
     for (const c of CRESTS) { prev = -1; let s = 0; for (let k = 0; k < c.length; k++) { const [x, z, h] = c[k]; if (k) s += Math.hypot(x - c[k - 1][0], z - c[k - 1][1]); const w = smooth(0.5, 1.6, h); if (w <= 0 || Math.abs(x) > 30.2 || Math.abs(z) > 26.2) { prev = -1; continue; } row = P.length / 3; const y = ground(x, z); for (let i = 0; i <= N; i++) { P.push(x, y, z); A.push(i / N, s, h, w); } if (prev >= 0) for (let i = 0; i < N; i++) I.push(prev + i, prev + i + 1, row + i, row + i, prev + i + 1, row + i + 1); prev = row; } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(A, 4)); g.setIndex(I);
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true,
-      uniforms: { ...SUN_SHADOW_UNIFORMS, ...CEL_UNIFORMS, uPow: this.power, uDir: { value: new THREE.Vector2(...WIND) }, tN: { value: noiseTex() } },
-      vertexShader: /* glsl */`attribute vec4 aS; uniform float uPow, uTime; uniform vec2 uDir; varying vec4 vS; varying vec3 vP;
-        void main(){ vS = aS; float u = aS.x, L = (1.3 + 0.5*aS.z)*(0.75 + 0.9*uPow); vec3 p = position; p.xz += uDir*u*L; float fl = sin(uTime*2.3 + aS.y*0.9)*0.5 + sin(uTime*3.7 + aS.y*2.1)*0.3; p.y += 0.02 + (0.32 + 0.55*uPow)*sqrt(u) + fl*0.10*u - ${REPOSE.toFixed(2)}*0.55*L*u*u; vP = p; gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.0); }`,
-      fragmentShader: /* glsl */`uniform float uPow; uniform sampler2D tN; varying vec4 vS; varying vec3 vP; ${SUN_SHADOW_GLSL}
-        ${CEL_GLSL}
-        void main(){ float u = vS.x, sp = uTime*0.6; /* one speed: time × a changing strength whips */ float a = texture2D(tN, vec2(u*0.10 - sp*0.42, vS.y*0.020 + 0.1)).r, b = texture2D(tN, vec2(u*0.24 - sp*0.9, vS.y*0.075)).g;
-          float g = (a*0.75 + b*0.45)*(1.0 - 0.45*u) + 0.30*uPow*vS.w, e = fwidth(g)*0.7 + 0.004; float k = 0.5*smoothstep(0.66 - e, 0.66 + e, g) + 0.5*smoothstep(0.76 - e, 0.76 + e, g); k *= smoothstep(0.0, 0.03, u)*smoothstep(1.0, 0.75, u)*vS.w*(0.30 + 0.45*uPow);
-          if (k < 0.004) discard; gl_FragColor = vec4(celLight(vec3(0.95, 0.78, 0.55), vec3(0.0, 1.0, 0.0), sunShadow(vP + vec3(0.0, 0.12, 0.0)))*k, k); }` }));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(A, 4)); g.setIndex(I);
+    this.mesh = new THREE.Mesh(g, hazeMat('drift', { uPow: this.power }));
     this.mesh.layers.set(LAYER.FX); this.mesh.frustumCulled = false; this.mesh.name = 'spindrift'; this.mesh.renderOrder = 8;
   }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
@@ -123,11 +113,8 @@ export class Heat {
   readonly mesh: THREE.Mesh; readonly power = { value: 0 };
   constructor(at: [number, number, number][]) {
     const N = 22, P: number[] = [], A: number[] = [], I: number[] = []; at.forEach(([x, y, z], c) => { for (let k = 0; k < 3; k++) { const o = P.length / 3, L = 1.5 - 0.35 * k + 0.3 * (c % 2); for (let i = 0; i <= N; i++) for (const s of [-1, 1]) { P.push((i / N) * 2 - 1, s, L); A.push(x, y + k * 0.42, z, c * 1.7 + k * 2.3); } for (let i = 0; i < N; i++) { const a = o + i * 2; I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } } });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(A, 4)); g.setIndex(I);
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...CEL_UNIFORMS, uPow: this.power, uTime: U.uTime },
-      vertexShader: /* glsl */`attribute vec4 aC; uniform float uTime, uPow; varying float vA; void main(){ float over = smoothstep(0.60, 0.34, abs(viewMatrix[1][2])); /* from above they would lie on the sand like string */ float t = floor(uTime*8.0)/8.0, x = position.x, life = fract(t*0.16 + aC.w*0.31), grow = smoothstep(0.0, 0.25, life)*smoothstep(1.0, 0.7, life); vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); float w = 0.05*sqrt(max(0.0, 1.0 - x*x))*grow; vA = uPow*0.55*step(0.01, w)*over;
-        vec3 p = aC.xyz + r*(x*position.z*(0.5 + 0.5*grow)) + vec3(0.0, life*0.55 + 0.11*sin(x*7.0 + aC.w + t*5.0)*(1.0 - 0.4*x*x) + position.y*w, 0.0); gl_Position = uPow*over < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix*viewMatrix*vec4(p, 1.0); }`,
-      fragmentShader: `varying float vA; ${CEL_GLSL} void main(){ gl_FragColor = vec4(celLight(vec3(1.0, 0.97, 0.90), vec3(0.0, 1.0, 0.0), 1.0), vA); }` }));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(A, 4)); g.setIndex(I);
+    this.mesh = new THREE.Mesh(g, hazeMat('heat', { uPow: this.power }));
     this.mesh.layers.set(LAYER.FX); this.mesh.frustumCulled = false; this.mesh.name = 'heat'; this.mesh.renderOrder = 7;
   }
   set(k: number): void { this.power.value = k; this.mesh.visible = k > 0.01; }

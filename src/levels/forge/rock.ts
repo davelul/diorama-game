@@ -28,40 +28,48 @@ const bearing = (x: number, z: number): number => (Math.atan2(x, -(z - 4)) / Mat
 const teeth = (q: number, seed = 0): number => { const i = Math.floor(q), f = q - i, v = (k: number): number => (((k % 2) + 2) % 2 ? 0.55 + 0.45 * HASH(k + seed) : 0.42 * HASH(k * 3.1 + seed)); return lerp(v(i), v(i + 1), f); };
 /** height of the inner rim at a point: below the line the camera needs, broken into teeth, and down to the sill where the wall has its gap */
 export function topY(x: number, z: number): number {
-  const c = cutY(z); let y = z > 9 ? c : 0.4 + c * (0.74 + 0.27 * teeth(bearing(x, z))); if (z < -17) { const q = Math.abs(x - CLEFT.x) - CLEFT.w + 0.5 * (teeth(bearing(x, z) * 2.1, 5) - 0.5) + (y - 11) * -0.05; const sill = CLEFT.sill + 0.5 * teeth(x * 0.7, 9); y = Math.min(y, sill + (y - sill) * smooth(-0.1, 1.1, q)); } return y;
+  const c = cutY(z); let y = z > 9 ? c : 0.4 + c * (0.74 + 0.27 * teeth(bearing(x, z))); if (z < -17) { const q = Math.abs(x - CLEFT.x) - CLEFT.w + 0.5 * (teeth(bearing(x, z) * 2.1, 5) - 0.5) + (y - 11) * -0.05; const sill = CLEFT.sill + 0.5 * teeth(x * 0.7, 9); y = Math.min(y, sill + (y - sill) * smooth(-0.1, 1.1, q)); y -= 1.5 * Math.exp(-(((x - 20.5) / 1.9) ** 2)); /* the crater behind it has its lip here */ } return y;
 }
 /** how much higher the outer crest stands behind the inner rim */
-const crest = (x: number): number => 4.6 * Math.exp(-(((x + 19) / 6.5) ** 2)) + 2.8 * Math.exp(-(((x - 5.5) / 4.0) ** 2)) + 5.4 * Math.exp(-(((x - 18.5) / 6.5) ** 2)) + 0.5;
+const crest = (x: number): number => 4.6 * Math.exp(-(((x + 19) / 6.5) ** 2)) + 2.8 * Math.exp(-(((x - 5.5) / 4.0) ** 2)) + 1.9 * Math.exp(-(((x - 13.2) / 2.2) ** 2)) + 2.2 * Math.exp(-(((x - 25.5) / 2.0) ** 2)) + 0.5;
 const inCleft = (x: number): number => smooth(CLEFT.w + 1.8, CLEFT.w + 0.2, Math.abs(x - CLEFT.x));
 
 const REC = (y: number, H: number, T: number): number => Math.min(1.5 * Math.pow(clamp01(y / 14), 1.1) + 0.5 * Math.sin(clamp01(y / Math.max(H, 1)) * Math.PI), Math.max(0, T > 3.2 ? T * 0.34 : T * 0.12));
 
+/** a place on the wall inside, at a height y: how far out from its foot the rock stands there */
+const dent = (s: number, y: number, H: number, T: number): number => { const t = clamp01((y + 1.8) / (H + 1.8)), n = (ridge2(s * 0.17, y * 0.13 + 3, 4) - 0.45) * 1.5 + fbm2(s * 0.8, y * 0.7, 3) * 0.32; return REC(Math.max(0, y), H, T) + n * smooth(0, 0.12, 1 - t) * Math.min(1, T * 0.4); };
+let WALL: Section[] | null = null;
+export function wall(s: number, y: number): { p: [number, number, number]; n: [number, number]; H: number } { const S = (WALL ??= sections(0.24)), q = S.reduce((a, b) => (Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a)), k = REC(cutY(q.z), cutY(q.z), q.T), H = topY(q.x + q.nx * k, q.z + q.nz * k), d = dent(q.s, y, H, q.T); return { p: [q.x + q.nx * d, y, q.z + q.nz * d], n: [-q.nx, -q.nz], H }; }
+/** more triangles for the same mesh: three corners each, flat. r = (see buildShell: aR), u = (along, height) */
+export interface Tris { p: number[]; n: number[]; r: number[]; u: number[] }
+
 export interface Shell { group: THREE.Group; mat: THREE.Material; /** surface points of the upper inner wall, for crystals */ spots: { p: THREE.Vector3; n: THREE.Vector3; k: number }[]; dispose(): void }
 /** the flank, as broken blocks between knots. Everything that stands on it or leans on it asks here. `d` = how far out from the foot of the wall, y = height, by row: lip, crest, shoulder, knee, foot, root, and two under the edge */
-interface Knot { x: number; z: number; nx: number; nz: number; s: number; row: { d: number; y: number }[]; back: number; /** a ridge, not a gully */ up: boolean }
+export interface Knot { x: number; z: number; nx: number; nz: number; s: number; row: { d: number; y: number }[]; back: number; /** a ridge, not a gully */ up: boolean }
 let KNOTS: Knot[] | null = null;
 export function flank(): Knot[] {
   if (KNOTS) return KNOTS; const S = sections(0.24), out: Knot[] = []; let next = -1, k = 0; for (const q of S) {
     const { x, z, nx, nz, T, s } = q; if (T < 0.7 || topY(x + nx * 1.2, z + nz * 1.2) < ground(x, z) + 0.25) { next = s; continue; } if (s < next) continue; k++; next = s + (k % 2 ? 1.7 + 1.5 * HASH(k) : 0.9 + 1.1 * HASH(k + 50));
     const H0 = topY(x + nx * REC(cutY(z), cutY(z), T), z + nz * REC(cutY(z), cutY(z), T)), d0 = REC(Math.max(0, H0), H0, T), back = smooth(-9, -19, z), cl = back * inCleft(x), big = clamp01((H0 - 1.5) / 11), h = (i: number): number => HASH(k * 7.3 + i), up = k % 2 ? 1 : 0;
     const top = H0 + (crest(x) * back * (1 - cl) * (0.62 + 0.6 * h(1)) + (up ? 0.9 : -0.5) * big) * (1 - cl * 0.8), W = Math.max(0.5, T - d0), r = (up ? 0.95 : -0.55) * big; // r: ridge or gully; the slope gets flatter on its way down, as ash and melt lie
-    out.push({ x, z, nx, nz, s, back, up: up === 1, row: [{ d: d0 - 0.03, y: H0 - 0.1 }, { d: d0 + 0.22 + 0.2 * h(2), y: H0 + 0.05 + 0.25 * h(3) * big }, { d: d0 + W * (0.42 + 0.2 * h(4)), y: top }, { d: T * (0.9 + 0.1 * h(5)) + 0.7 * big + r * 0.7, y: top * (0.58 + 0.12 * h(6)) + r * 0.5 }, { d: T + 0.35 + 2.6 * big * (0.85 + 0.3 * h(7)) + r, y: top * (0.28 + 0.1 * h(8)) + r * 0.5 }, { d: T + 0.5 + 5.2 * big * (0.85 + 0.3 * h(9)) + r * 1.3, y: -0.3 - 1.1 * h(10) }, { d: T + 0.3 + 3.9 * big + r, y: -4.2 - (up ? 6.5 : 2.6) * big - 2.6 * h(11) }, { d: T * 0.6 + (up ? 1.2 : -0.6) * big, y: -7 - (up ? 13 : 2.0) * big - 3.5 * h(12) }] });
+    const end = smooth(0.5, 15, Math.min(s - 10.5, 110.5 - s)); // toward both ends the skirt rises into the rock of the island
+    out.push({ x, z, nx, nz, s, back, up: up === 1, row: [{ d: d0 - 0.03, y: H0 - 0.1 }, { d: d0 + 0.22 + 0.2 * h(2), y: H0 + 0.05 + 0.25 * h(3) * big }, { d: d0 + W * (0.42 + 0.2 * h(4)), y: top }, { d: T * (0.9 + 0.1 * h(5)) + 0.7 * big + r * 0.7, y: top * (0.58 + 0.12 * h(6)) + r * 0.5 }, { d: T + 0.35 + 2.6 * big * (0.85 + 0.3 * h(7)) + r, y: top * (0.28 + 0.1 * h(8)) + r * 0.5 }, { d: T + 0.5 + 5.2 * big * (0.85 + 0.3 * h(9)) + r * 1.3, y: 0.9 * big * end - (0.4 + 3.2 * h(10) * big + 0.6 * h(13)) * end }, { d: T + 0.3 + 3.2 * big + r * 0.8, y: -1.2 - (2.4 + 1.9 * big + 3.0 * h(11)) * end }, { d: T * 0.45 - 0.6, y: -1.6 - (3.6 + 2.2 * big + 4.2 * h(12)) * end }] });
   }
   return (KNOTS = out);
 }
-/** the gullies that melt runs down, from a break under the crest to the root: indices of knots. Two behind, one on each side */
-export const runs = (): number[] => { const K = flank(), got: number[] = []; for (const [x, z] of [[-13, -26], [13, -26], [29, -15], [-29, -14]]) { let b = -1, m = 1e9; for (let k = 1; k < K.length - 1; k++) { const q = K[k], d = Math.hypot(q.x + q.nx * 3 - x, q.z + q.nz * 3 - z); if (!q.up && d < m && K[k + 1].s - K[k - 1].s < 7.5 && !got.includes(k)) { m = d; b = k; } } if (b > 0) got.push(b); } return got; };
+/** the gullies that melt runs down, from a break under the crest to the root: indices of knots. One behind, one on the right; the other streams cross the blocks (volcano.ts) */
+export const runs = (): number[] => { const K = flank(), got: number[] = []; for (const [x, z] of [[-13, -26], [29, -15]]) { let b = -1, m = 1e9; for (let k = 1; k < K.length - 1; k++) { const q = K[k], d = Math.hypot(q.x + q.nx * 3 - x, q.z + q.nz * 3 - z); if (!q.up && d < m && K[k + 1].s - K[k - 1].s < 7.5 && !got.includes(k)) { m = d; b = k; } } if (b > 0) got.push(b); } return got; };
 /** places on the crest and the shoulders of the flank behind, highest first: for charred trees and crystals */
 export const perches = (): { x: number; y: number; z: number; nx: number; nz: number }[] => flank().filter((k) => k.back > 0.6 && inCleft(k.x) < 0.1).flatMap((k) => [2, 3, 4].map((i) => ({ x: k.x + k.nx * k.row[i].d, y: k.row[i].y, z: k.z + k.nz * k.row[i].d, nx: k.nx, nz: k.nz }))).sort((a, b) => b.y - a.y);
 
-export function buildShell(_engine: Engine, step = 0.24): Shell {
+export function buildShell(_engine: Engine, step = 0.24, more?: (flank: Tris) => Tris[]): Shell {
   const S = sections(step), IN = 26; const pos: number[] = [], aR: number[] = [], uvs: number[] = [], idx: number[] = []; const rows = IN; const spots: Shell['spots'] = []; const tmp = new THREE.Vector3();
   // aR: x = how far under the rim, y = 0 inside · 1 rim and flank, z = a number of its own for every block, w = how hot its cracks are
   let prevS = -99, base = 0;
   for (const q of S) {
     const { x, z, nx, nz, T } = q; const yb = -1.8, top0 = topY(x + nx * 1.2, z + nz * 1.2); if (T < 0.7 || top0 < ground(x, z) + 0.25) { prevS = -99; continue; }
     const H = (q.H = topY(x + nx * REC(cutY(z), cutY(z), T), z + nz * REC(cutY(z), cutY(z), T)));
-    for (let j = 0; j < IN; j++) { const t = j / (IN - 1), y = yb + (H - yb) * t; const rough = smooth(0, 0.12, 1 - t); const n1 = (ridge2(q.s * 0.17, y * 0.13 + 3, 4) - 0.45) * 1.5 + fbm2(q.s * 0.8, y * 0.7, 3) * 0.32, d = REC(Math.max(0, y), H, T) + n1 * rough * Math.min(1, T * 0.4); pos.push(x + nx * d, y, z + nz * d); aR.push(H - y, 0, 0, 0); uvs.push(q.s, y); }
+    for (let j = 0; j < IN; j++) { const t = j / (IN - 1), y = yb + (H - yb) * t; const d = dent(q.s, y, H, T); pos.push(x + nx * d, y, z + nz * d); aR.push(H - y, 0, 0, 0); uvs.push(q.s, y); }
     if (prevS > -90) for (let j = 0; j < rows - 1; j++) { const a = base - rows + j, b = a + 1, c = base + j, d = c + 1; idx.push(a, c, b, b, c, d); }
     prevS = q.s; base += rows;
   }
@@ -74,6 +82,7 @@ export function buildShell(_engine: Engine, step = 0.24): Shell {
   // the melt: a ribbon in the gully, wider the further down. aR = across −1 … 1, 2, how far it has come, 1
   for (const k of RUN) { const A = K[k], out = new THREE.Vector3(A.nx, 0.35, A.nz).normalize(); let come = 0; const row = (i: number): { p: THREE.Vector3[]; l: number } => { const c = P(A, i), w = i === 2 ? 0.5 : 0.62 + 0.14 * i, side = (q: Knot): THREE.Vector3 => { const o = P(q, i); return c.clone().lerp(o, Math.min(0.9, w / Math.max(0.1, c.distanceTo(o)))); }; if (i > 2) come += c.distanceTo(P(A, i - 1)); return { p: [side(K[k - 1]), c.clone(), side(K[k + 1])].map((v) => v.addScaledVector(out, 0.09)), l: come }; };
     let a = row(2); for (let i = 3; i < A.row.length - 1; i++) { const b = row(i); for (let u = 0; u < 2; u++) for (const [v, e] of [[[a.p[u], b.p[u], a.p[u + 1]], [u - 1, u - 1, u]], [[a.p[u + 1], b.p[u], b.p[u + 1]], [u, u - 1, u]]] as [THREE.Vector3[], number[]][]) { e1.subVectors(v[1], v[0]); e2.subVectors(v[2], v[0]); e1.cross(e2).normalize(); if (e1.dot(out) < 0) e1.negate(); v.forEach((q, n) => { fp.push(q.x, q.y, q.z); fn.push(e1.x, e1.y, e1.z); fr.push(e[n], 2, a.p.includes(q) ? a.l : b.l, 1); fu.push(A.s, q.y); }); } a = b; } }
+  if (more) for (const m of more({ p: fp.slice(), n: fn.slice(), r: fr.slice(), u: fu.slice() })) { for (const [a, b] of [[fp, m.p], [fn, m.n], [fr, m.r], [fu, m.u]]) for (const v of b) a.push(v); }
   const one = new THREE.BufferGeometry(), v0 = pos.length / 3; one.setAttribute('position', new THREE.Float32BufferAttribute(pos.concat(fp), 3)); one.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from(N.array).concat(fn), 3)); one.setAttribute('aR', new THREE.Float32BufferAttribute(aR.concat(fr), 4)); one.setAttribute('uv', new THREE.Float32BufferAttribute(uvs.concat(fu), 2)); one.setIndex(idx.concat(Array.from({ length: fp.length / 3 }, (_, i) => v0 + i))); g.dispose();
   const mat = shellMaterial(); const m = new THREE.Mesh(one, mat); m.castShadow = m.receiveShadow = true; m.name = 'crater'; const group = new THREE.Group(); group.add(m);
   return { group, mat, spots, dispose() { one.dispose(); mat.dispose(); } };
@@ -85,7 +94,7 @@ const V = (hex: string): string => { const c = new THREE.Color(hex); return `vec
 function shellMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 1 }); m.name = 'crater'; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; m.userData.ink = 0.5; m.userData.noWet = true; const M = MOUTHS[0], my = ground(M.x, M.z);
   return patchMaterial(m, {
-    key: 'crater2', uniforms: { tNoise: U.tNoise, uHeat: HEAT }, vertexPars: 'attribute vec4 aR; varying vec4 vR; varying vec2 vS;', vertexPos: 'vR = aR; vS = uv;',
+    key: 'crater3', uniforms: { tNoise: U.tNoise, uHeat: HEAT }, vertexPars: 'attribute vec4 aR; varying vec4 vR; varying vec2 vS;', vertexPos: 'vR = aR; vS = uv;',
     fragPars: /* glsl */`uniform sampler2D tNoise; uniform float uHeat; varying vec4 vR; varying vec2 vS; vec3 gFire; float hg(float n){ return fract(sin(n*47.31)*4375.545); }`,
     fragColor: /* glsl */`
       { float mx_ = vWPos.x - ${M.x.toFixed(3)}, mz_ = vWPos.z - ${M.z.toFixed(3)}, ma_ = mx_*${M.tx.toFixed(4)} + mz_*${M.tz.toFixed(4)}; if (ma_ < 1.8 && ma_ > -6.0 && abs(mx_*${M.tz.toFixed(4)} - mz_*${M.tx.toFixed(4)}) < 1.75 && vWPos.y < ${(my + 2.9).toFixed(3)}) discard; }
@@ -94,8 +103,11 @@ function shellMaterial(): THREE.MeshStandardMaterial {
       { float q = vS.x*0.62 + 0.9*(texture2D(tNoise, vec2(vS.x*0.03, vWPos.y*0.045)).r - 0.5), id = floor(q), f = fract(q), h = hg(id), row = vWPos.y*0.21 + h*5.0, ir = floor(row), k = hg(id + ir*13.7);
         c = mix(${V('#565080')}, ${V('#48426f')}, celStep(0.45, k, 0.01)); c = mix(c, ${V('#675f95')}, celStep(0.84, k, 0.01)); float up = celStep(6.2, vWPos.y + (h - 0.5)*3.4, 0.05); c = mix(c, c*vec3(1.14, 0.86, 1.02), up);
         float ln = 1.0 - celStep(0.035, min(f, 1.0 - f), 0.008); ln = max(ln*step(0.28, hg(id*3.1 + ir)), (1.0 - celStep(0.016, min(fract(row), 1.0 - fract(row)), 0.004))*step(0.5, k)); c = mix(c, ${V('#2c2645')}, ln*0.75); }
-      if (outside > 0.0) if (vR.y > 1.5) { float fl_ = vR.z*0.17 - uTime*0.11, n1_ = texture2D(tNoise, vec2(vR.x*0.10 + 0.3, fl_)).r, n2_ = texture2D(tNoise, vec2(vR.x*0.22 + 0.7, fl_*1.7)).g, e_ = abs(vR.x) + (n1_ - 0.5)*0.55; c = mix(${V('#ffe9a0')}, ${V('#ff8a2c')}, celStep(0.30 + 0.5*(n2_ - 0.5), e_, 0.02)); c = mix(c, ${V('#d23a1c')}, celStep(0.62, e_, 0.02)); gFire = c*0.9; float cr_ = celStep(0.80, e_, 0.02); c = mix(c, ${V('#2a1c34')}, cr_); gFire *= 1.0 - cr_; }
-      else { float bed = vWPos.y*0.34 + (texture2D(tNoise, vec2(vS.x*0.012, vWPos.y*0.02)).r - 0.5)*2.4, id = hg(floor(bed) + 3.0); vec3 o = mix(${V('#4a3f5e')}, ${V('#5c4a68')}, celStep(0.45, vR.z, 0.01)); o = mix(o, ${V('#6f5060')}, celStep(0.82, id, 0.01)); o = mix(o, ${V('#2e2440')}, (1.0 - celStep(0.035, fract(bed), 0.01))*step(0.62, id)*0.7);
+      if (vR.y > 2.5) { // the throat of the volcano: white-hot at the melt, then orange, then red, and ribs of black rock standing out of it that grow together under the rim
+        float h_ = vR.x + (texture2D(tNoise, vec2(vS.x*0.05, vWPos.y*0.03 - uTime*0.004)).r - 0.5)*2.2, rib = abs(fract(vS.x*0.36 + 0.10*sin(vWPos.y*0.9 + vR.z*9.0)) - 0.5)*2.0, hi = clamp(vR.x/max(vR.w, 1.0), 0.0, 1.0);
+        c = mix(${V('#ffe08a')}, ${V('#ffab34')}, celStep(1.2, h_, 0.03)); c = mix(c, ${V('#f26a1e')}, celStep(2.9, h_, 0.03)); c = mix(c, ${V('#c23a1c')}, celStep(5.0, h_, 0.03)); gFire = c*mix(0.85, 0.50, hi); float rk = celStep(1.04 - 0.62*hi*hi - 0.16*hi, rib, 0.03)*celStep(1.0, h_, 0.05); rk = max(rk, celStep(0.90, hi + 0.10*(rib - 0.5), 0.02)); c = mix(c, mix(${V('#3a2340')}, ${V('#6a3040')}, celStep(0.55, 1.0 - hi, 0.02)), rk); gFire *= 1.0 - rk; }
+      else if (outside > 0.0) if (vR.y > 1.5) { float fl_ = vR.z*0.17 - uTime*0.11, n1_ = texture2D(tNoise, vec2(vR.x*0.10 + 0.3, fl_)).r, n2_ = texture2D(tNoise, vec2(vR.x*0.22 + 0.7, fl_*1.7)).g, e_ = abs(vR.x) + (n1_ - 0.5)*0.55; c = mix(${V('#ffc54e')}, ${V('#ff8426')}, celStep(0.20 + 0.6*(n2_ - 0.5), e_, 0.02)); c = mix(c, ${V('#d23a1c')}, celStep(0.60, e_, 0.02)); gFire = c*0.8; float cr_ = celStep(0.80, e_, 0.02); c = mix(c, ${V('#2a1c34')}, cr_); gFire *= 1.0 - cr_; }
+      else { float bed = vWPos.y*0.34 + (texture2D(tNoise, vec2(vS.x*0.012, vWPos.y*0.02)).r - 0.5)*2.4, id = hg(floor(bed) + 3.0); vec3 o = mix(${V('#51446a')}, ${V('#634f70')}, celStep(0.45, vR.z, 0.01)); o = mix(o, ${V('#6f5060')}, celStep(0.82, id, 0.01)); o = mix(o, ${V('#2e2440')}, (1.0 - celStep(0.035, fract(bed), 0.01))*step(0.62, id)*0.7); o = mix(o, ${V('#2f2444')}, 0.55*smoothstep(-1.0, -10.0, vWPos.y));
         // ash lies on whatever faces the sky
         o = mix(o, ${V('#94839c')}, celStep(0.56, n0.y + (texture2D(tNoise, vWPos.xz*0.06).r - 0.5)*0.30, 0.02));
         // cracks: a vein of fire where the noise crosses its middle, black at the edges, widest at the rim and at the foot
@@ -169,8 +181,8 @@ export function buildCrystals(shell: Shell, clusters: Druse[], rng: Rng, density
   const put = (p: THREE.Vector3, dir: THREE.Vector3, L: number, R: number): void => { q.setFromUnitVectors(up, d.copy(dir).normalize()); ms.push(new THREE.Matrix4().compose(p, q, new THREE.Vector3(R, L, R)).multiply(new THREE.Matrix4().makeRotationY(r.next() * 6.28))); };
   // the lining: a sparse row of big points under the rim, in families, so that the rock between them stays calm
   const tw = new THREE.Vector3(), side = new THREE.Vector3(), taken: THREE.Vector3[] = []; for (const s of shell.spots) {
-    if (s.k < 0.80 || inside(s.p.x, s.p.z, 0, 1.5) || Math.hypot(s.p.x - MOUTHS[0].x + 1, s.p.z - MOUTHS[0].z) < 5.2 || (s.p.x > 25 && Math.abs(s.p.z + 10) < 2.6 && s.p.y < 8) || (s.p.z < -18 && s.p.y > CLEFT.sill - 0.6 && Math.abs(Math.abs(s.p.x - CLEFT.x) - CLEFT.w) < 1.1)) continue;
-    const n = noise2(s.p.x * 0.16 + 4, s.p.z * 0.16 + 9); if (n < 0.56 || r.next() > 0.2 * density || taken.some((q) => q.distanceToSquared(s.p) < 20)) continue; taken.push(s.p); const S = 1.7 + 2.4 * (n - 0.5) * 2 * r.next(), m = r.int(6, 8);
+    if (s.k < 0.80 || (s.p.z < -15 && Math.abs(s.p.x - 16.5) < 9.5) /* the wall behind the dragon's head stays bare, or its horns are lost in it */ || inside(s.p.x, s.p.z, 0, 1.5) || Math.hypot(s.p.x - MOUTHS[0].x + 1, s.p.z - MOUTHS[0].z) < 5.2 || (s.p.x > 25 && Math.abs(s.p.z + 10) < 2.6 && s.p.y < 8) || (s.p.z < -18 && s.p.y > CLEFT.sill - 0.6 && Math.abs(Math.abs(s.p.x - CLEFT.x) - CLEFT.w) < 1.1)) continue;
+    const n = noise2(s.p.x * 0.16 + 4, s.p.z * 0.16 + 9); if (n < 0.56 || r.next() > 0.2 * density || taken.some((q) => q.distanceToSquared(s.p) < 64)) continue; taken.push(s.p); const S = 1.7 + 2.4 * (n - 0.5) * 2 * r.next(), m = r.int(6, 8);
     for (let i = 0; i < m; i++) { const f = i / m; side.copy(j3()); side.addScaledVector(s.n, -side.dot(s.n)); const L = S * (i ? 0.95 - 0.6 * f : 1.35); put(s.p.clone().addScaledVector(side, 0.11 * S * (i ? 1 : 0)).addScaledVector(s.n, -0.16 * S), tw.copy(s.n).addScaledVector(up, 0.35).addScaledVector(side, i ? 0.36 : 0.04), L * 1.25, L * 0.155); }
   }
   for (const c of clusters) { const n = new THREE.Vector3(...c.n).normalize(), at = new THREE.Vector3(...c.at); for (let i = 0; i < c.count; i++) { const f = i / c.count, spread = 0.15 + f * 0.85; const dir = n.clone().addScaledVector(j3(), 0.32 * spread); const L = c.size * (1.05 - 0.72 * f) * (0.75 + 0.5 * r.next()); const off = j3().multiplyScalar(c.size * 0.17 * spread); off.addScaledVector(n, -off.dot(n)); put(at.clone().add(off).addScaledVector(n, -0.12 * c.size), dir, L, L * (0.17 + 0.07 * r.next())); } }

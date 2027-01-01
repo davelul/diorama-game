@@ -1,120 +1,133 @@
-/** Wool and spores: pillbug, the larva in its jumper, woodworm, mould. */
-import { clamp01, lerp } from '@/core/math';
-import { bite, chomp, ease, feel, flinch, pulse, stand, walkPegs, outBack } from '../anim';
-import type { Peg } from '../rig';
-import { hex, PAT, prof, Sculpt, ss, type V3 } from '../sculpt';
+/**
+ * Two of the stone folk that are mostly alive.
+ *
+ *   pillbug   Boulderback   an armadillo under seven overlapping slabs with light in the seams; rolled up it is a boulder with a spiral of light
+ *   woodworm  Stone Mole    a wedge of plum fur, two enormous spade hands, a star for a nose and a candle stub on a helmet of rock
+ */
+import { Euler } from 'three';
+import { lerp } from '@/core/math';
+import { chomp, ease, flinch, fract, outBack, popping, pulse, stand, walkPegs } from '../anim';
+import { blaze, flicker, type Tongue } from '../fire';
+import { fade, horn, paw, SKY } from '../kit';
+import { Peg } from '../rig';
+import { curve, DETAIL, far, hex, mixc, PAT, prof, Sculpt, ss, vec, type Skin, type V3 } from '../sculpt';
 import type { PestModel } from '../types';
-import { crown, eyePair, feelers, INK, IVORY, mouth, onHead, pegPair, spine } from './parts';
-import { dome } from './crawlers';
+import { royal } from './goblins';
+import { crown, mouth, onHead, pegPair, spine } from './parts';
+import { crack, glowing, moss, ribbon, rock, slab, STONE } from './stone';
 
-// ------------------------------------------------------------------ pillbug
+const TAU = 6.28318;
+/** the living skin of this family: sun-warm, so that it stands off from blue slate */
+const HIDE = { lo: hex('#c25f4a'), hi: hex('#ffb184'), pink: hex('#ff8d86'), dark: hex('#5e2a3c'), claw: hex('#fff3dc'), clawLo: hex('#c99a72'), eye: hex('#ffd21e') } as const;
+const claw: Skin = { col: HIDE.claw, col2: HIDE.clawLo, pat: PAT.trim, a2: 2 };
+
+// ------------------------------------------------------------------ Boulderback
 export function pillbug(): PestModel {
-  const N = 9, D = 0.145, z0 = 0.565, M = 4, s = new Sculpt(), legs: { b: number; p: number; x: number; z: number; d: number; ph: number }[] = []; // plates 1..9 front → back (1 is the visor), 10/11 feelers, 12.. leg pairs
-  const cobalt = hex('#2f62d8'), navy = hex('#1a2f7a'), trim = hex('#bfe4ff'), cream = hex('#ffe3b0'); const wide = prof([[0, 0.335], [0.2, 0.435], [0.5, 0.475], [0.8, 0.42], [1, 0.27]]), tall = prof([[0, 0.34], [0.25, 0.43], [0.55, 0.455], [0.85, 0.36], [1, 0.22]]), at = (i: number): number => i / (N - 1), y0 = 0.10;
-  for (let i = 0; i < N; i++) { const z = z0 - i * D, W = wide(at(i)), H = tall(at(i)), last = i === N - 1, first = i === 0;
-    s.film((u, q) => { const a = lerp(-1.52, 1.52, u), e = lerp(D * 0.62, -D * (last ? 0.72 : 0.95), q), k = (first ? lerp(0.90, 1, ss(0, 0.5, q)) : 1) * (last ? 1 - 0.62 * q * q : 1) * (1 + 0.055 * q); return [Math.sin(a) * W * k, y0 + Math.cos(a) * H * k, z + e]; }, 11, last ? 3 : 2, { col: cobalt, col2: trim, a2: last ? 0.62 : 0.66, pat: PAT.trim, gloss: 1, bone: 1 + i });
-    s.film((u, q) => { const a = lerp(-1.52, 1.52, u), e = lerp(-D * (last ? 0.72 : 0.95), D * 0.4, q), k = (last ? 1 - 0.62 * (1 - q) * (1 - q) : 1) * lerp(1.055, 0.90, q); return [Math.sin(a) * W * k, y0 + Math.cos(a) * H * k - 0.01 * q, z + e]; }, 9, 1, { col: navy, bone: 1 + i }, true); }
-  s.loft({ path: (t) => [0, 0.17, z0 - 0.02 - (N - 1) * D * t], sec: (t) => { const q = Math.sqrt(Math.min(1, Math.min(t, 1 - t) * 8 + 0.1)); return [wide(t) * 0.86 * q, 0.13 * q, 0.07 * q]; }, n: 9, m: N * 2, ts: 'lin' }, { col: cream, bone: spine(Array.from({ length: N }, (_, i) => z0 - i * D), 1, 0.5) });
-  const C: V3 = [0, 0.245, 0.60], R: V3 = [0.245, 0.185, 0.17]; s.ball(C, R, { col: cream, bone: 1 }, 11, 7); eyePair(s, C, R, { yaw: 0.56, pitch: 0.18, r: [0.112, 0.120], iris: hex('#18b6a8'), lid: navy, slant: 0.10, bone: 1, up: 0.40 }); mouth(s, C, R, { pitch: -0.50, r: [0.075, 0.055], skin: cream, fang: 0.5, bone: 1 });
-  feelers(s, [[0.11, 0.33, 0.68], [0.22, 0.42, 0.84], [0.38, 0.36, 0.92]], [0.026, 0.020], 0.040, { col: navy }, { col: trim }, [10, 11]);
-  let b = 12; for (let i = 0; i < 5; i++) for (const d of [1, -1]) { const p = 1 + i, z = z0 - (i + 0.8) * D, x = 0.24; s.tube([[x * d, 0.13, z], [(x + 0.18) * d, 0.12, z], [(x + 0.24) * d, 0.03, z + 0.01]], [0.050, 0.044, 0.040], { col: cream, col2: navy, pat: PAT.trim, a2: 0.60, bone: b }, 5, 3); legs.push({ b, p, x: x * d, z, d, ph: i * 0.17 + (d > 0 ? 0 : 0.5) }); b++; }
-  const BR = 0.53; s.loft({ path: (t) => [lerp(-0.47, 0.47, t), BR, 0], up: [0, 1, 0], sec: (t) => { const q = BR * Math.pow(Math.max(0, 1 - (2 * t - 1) ** 2), 0.40); return [q, q]; }, n: 18, m: 8, ts: 'lin' }, { col: cobalt, col2: trim, pat: PAT.stripe, a2: 0.30, uv: (p) => [0, p.u * 9], gloss: 1, bone: b }); // what it becomes: one ball, nine bands
-  for (const d of [1, -1]) s.lens([0.462 * d, BR, 0], [0.20, 0.20, 0.03], d * Math.PI / 2, 0, { col: navy, col2: trim, pat: PAT.trim, a2: 0.74, bone: b }, 10, 1); const NB = b + 1;
-  crown(s, [0, 0.495, 0.40], 0.125, 2); s.paint(0.03, 0.42, 0.55);
+  const N = 9, D = 0.145, z0 = 0.455, M = 4, y0 = 0.10, s = new Sculpt(), legs: Peg[] = [], HEAD = 10, EAR = 11, LEG = 13, BALL = 17; // 1 collar and body, 2…8 the slabs, 9 tail
+  const wide = prof([[0, 0.330], [0.2, 0.445], [0.45, 0.500], [0.75, 0.440], [1, 0.250]]), tall = prof([[0, 0.330], [0.25, 0.455], [0.5, 0.500], [0.8, 0.400], [1, 0.210]]), at = (i: number): number => i / (N - 1);
+  /* the light between the slabs: three wide seams, the others thin. All alike would be a striped ball */ const seam = [0, 0, 0.050, 0, 0.062, 0, 0.056, 0, 0.03], keel = [0, 0.02, 0.05, 0.03, 0.065, 0.03, 0.055, 0.02, 0.02];
+  for (let i = 0; i < N; i++) slab(s, { z: z0 - i * D, y: y0, w: wide(at(i)), h: tall(at(i)), f: D * (i ? 0.62 : 0.40), b: D * (i === 8 ? 1.25 : 0.98), step: i === 8 ? -0.35 : 0.115, thick: 0.045, span: 1.50, k: 5, peak: 0.030, keel: keel[i], from: i ? 0.36 : 0, glow: seam[i], bone: 1 + i, seed: i + 1, green: i === 3 || i === 5 ? 0.90 : i === 4 ? 0.62 : undefined, narrow: i ? 0.02 : 0.10, lip: i > 0 && i < 5 });
+  s.loft({ path: (t) => [0, 0.17, z0 - 0.02 - (N - 1) * D * t], sec: (t) => { const q = Math.sqrt(Math.min(1, Math.min(t, 1 - t) * 8 + 0.1)); return [wide(t) * 0.86 * q, 0.13 * q, 0.08 * q]; }, n: 7, m: N, ts: 'lin' }, { col: fade(HIDE.lo, HIDE.hi, 0.08, 0.28), bone: spine(Array.from({ length: N }, (_, i) => z0 - i * D), 1, 0.5) });
+  s.ball([0, 0.235, z0 + 0.02], [0.275, 0.215, 0.115], { col: HIDE.dark, bone: 1 }, 9, 4); // the neck, or one would look through under the collar
+  // head: a broad brow of stone over a short snout
+  const C: V3 = [0, 0.285, 0.620], R: V3 = [0.205, 0.175, 0.190], hide: Skin = { col: fade(HIDE.lo, HIDE.hi, 0.16, 0.38), bone: HEAD }; s.ball(C, R, hide, 10, 6);
+  s.loft({ path: [[0, 0.270, 0.690], [0, 0.245, 0.820], [0, 0.215, 0.925], [0, 0.205, 0.955]], sec: (t) => { const q = prof([[0, 0.135], [0.5, 0.105], [0.85, 0.074], [1, 0.012]])(t); return [q, q * 0.86]; }, n: 8, m: 5, ts: 'lin' }, hide); s.ball([0, 0.240, 0.955], [0.058, 0.044, 0.040], { col: HIDE.dark, gloss: 0.8, bone: HEAD }, 6, 4);
+  rock(s, [0, 0.400, 0.590], [0.205, 0.085, 0.185], { seed: 5, n: 11, bone: HEAD, rot: [0.28, 0, 0], rough: 0.35, rim: 0.016 });
+  for (const d of [1, -1]) {
+    const h = onHead(C, R, 0.62 * d, 0.20, 0.97); s.lens(h.p, [0.086, 0.082, 0.034], 0.50 * d, 0.16, { col: HIDE.eye, col2: STONE.deep, pat: PAT.slit, gloss: 0.62 * d, bone: HEAD }, 12, 2);
+    s.tube([[0.040 * d, 0.345, 0.815], [0.115 * d, 0.398, 0.775], [0.215 * d, 0.415, 0.650]], [0.022, 0.032, 0.012], { col: STONE.lo, bone: HEAD }, 4, 3); // the brow, slanting to the nose
+    { const e: V3 = [0.150 * d, 0.420, 0.530], tip: V3 = [0.330 * d, 0.660, 0.470], X = vec.norm(vec.sub(tip, e)), L = Math.hypot(...vec.sub(tip, e)), ear = (k: number, off: number): ((u: number, v: number) => V3) => (u, v) => { const w = 0.108 * k * Math.sqrt(Math.max(0, 1 - (1.9 * v - 0.95) ** 2)) + 0.012, q = (u - 0.5) * 2; return [e[0] + X[0] * L * v * k + X[1] * q * w * d, e[1] + X[1] * L * v * k - X[0] * q * w * d, e[2] + X[2] * L * v + off - 0.050 * q * q]; }; s.film(ear(1, 0), 4, 5, { col: fade(HIDE.lo, HIDE.hi, 0.44, 0.66), bone: d > 0 ? EAR : EAR + 1 }, d < 0); s.film(ear(1, 0), 4, 5, { col: HIDE.lo, bone: d > 0 ? EAR : EAR + 1 }, d > 0); s.film(ear(0.74, 0.016), 2, 4, { col: HIDE.pink, bone: d > 0 ? EAR : EAR + 1 }, d < 0); }
+  }
+  mouth(s, [0, 0.262, 0.800], [0.110, 0.095, 0.130], { pitch: -0.35, r: [0.088, 0.048], skin: HIDE.lo, fang: 1, bone: HEAD, sink: 1.0 });
+  // tail: a blunt thorn of stone
+  s.facets([[-0.10, 0.20, -0.84], [0.10, 0.20, -0.84], [0.075, 0.07, -0.84], [-0.075, 0.07, -0.84], [0, 0.17, -1.04]], [[1, 0, 4], [2, 1, 4], [3, 2, 4], [0, 3, 4]], [0, 0, 0, 0, 1], { col: STONE.mid, col2: STONE.edge, pat: PAT.trim, a2: 0.78, bone: 9 });
+  // four short legs with digging claws
+  let b = LEG; for (const [z, ph] of [[0.300, 0], [-0.420, 0.5]] as const) { b = pegPair(s, legs, b, ph, { hip: [0.225, 0.17, z], knee: [0.350, 0.13, z + 0.01], foot: [0.345, 0, z + 0.03], r: [0.082, 0.072, 0.060], skin: { col: fade(HIDE.lo, HIDE.hi, 0, 0.2) }, n: 6, m: 4 }); for (const d of [1, -1]) paw(s, [0.350 * d, 0.050, z + 0.050], [0.22 * d, -0.06, 1], 0.095, { col: HIDE.lo }, claw, b - (d > 0 ? 2 : 1), { curl: 0.30, spread: 0.5 }); }
+  // what it becomes: the same slabs closed round an axle, a spiral of light on either side
+  const BR = 0.53, K = 8, W = 5, arch = [-0.46, -0.30, -0.11, 0.11, 0.30, 0.46], bulge = (x: number): number => Math.sqrt(Math.max(0.05, 1 - (x / 0.56) ** 2)), P = (x: number, a: number, r: number): V3 => [x, BR + Math.cos(a) * r * bulge(x), Math.sin(a) * r * bulge(x)];
+  for (let i = 0; i < K; i++) for (let j = 0; j < W; j++) {
+    const a0 = (i / K) * TAU, a1 = ((i + 1) / K) * TAU, wg = i % 3 === 1 ? 0.24 : i % 3 === 2 ? 0.10 : 0.16, am = lerp(a0, a1, wg), x0 = arch[j], x1 = arch[j + 1], r0 = 0.492, r1 = 0.548, mid = j === 2, green = (i === 2 || i === 3) && (j === 2 || j === 1 || (i === 2 && j === 3)), col = green ? mixc(STONE.mossMid, STONE.moss, j === 2 ? 1 : 0.4) : mixc(STONE.mid, STONE.hi, mid ? 0.9 : j === 0 || j === 4 ? 0.1 : 0.55);
+    s.facets([P(x0, a0, r0), P(x1, a0, r0), P(x1, am, lerp(r0, r1, 0.15)), P(x0, am, lerp(r0, r1, 0.15))], [[3, 2, 1, 0]], [1, 1, 0, 0], { col: STONE.deep, col2: STONE.crack, pat: PAT.lit, a2: 0.24, bone: BALL });
+    const q = [P(x0, am, lerp(r0, r1, 0.15)), P(x1, am, lerp(r0, r1, 0.15)), P(x1, a1, r1), P(x0, a1, r1)]; s.facets([...q, [0, 1, 2].map((z) => (q[0][z] + q[1][z] + q[2][z] + q[3][z]) / 4) as V3], [[1, 0, 4], [2, 1, 4], [3, 2, 4], [0, 3, 4]], [0, 0, 1, 1, 0.5], { col, col2: green ? STONE.moss : STONE.edge, pat: PAT.trim, a2: 0.86, bone: BALL }); s.facets([P(x0, a1, r1), P(x1, a1, r1), P(x1, a1, r0), P(x0, a1, r0)], [[3, 2, 1, 0]], [0, 0, 1, 1], { col: STONE.lo, bone: BALL });
+  }
+  for (const d of [1, -1]) { const x = 0.465 * d, rim = (i: number): V3 => [x, BR + Math.cos((i / K) * TAU * d) * 0.325, Math.sin((i / K) * TAU * d) * 0.325]; s.facets([...Array.from({ length: K }, (_, i) => rim(i)), [x + 0.045 * d, BR, 0]], Array.from({ length: K }, (_, i) => [i, (i + 1) % K, K]), [...Array(K).fill(1), 0], { col: STONE.lo, col2: STONE.mid, pat: PAT.trim, a2: 0.86, bone: BALL }); const m = far() ? 9 : 16, S: V3[] = [], U: V3[] = []; for (let i = 0; i <= m; i++) { const t = i / m, a = t * 10.2 * d, r = 0.045 + 0.265 * t; S.push([x + (0.060 - 0.045 * t) * d, BR + Math.cos(a) * r, Math.sin(a) * r]); U.push([d, 0, 0]); } ribbon(s, S, U, (t) => 0.018 + 0.030 * t, { ...glowing(0.20), bone: BALL }); }
+  // crystals along the back of the crowned
+  for (const [i, x, l, r] of [[3, 0.10, 0.30, 0.060], [4, -0.07, 0.44, 0.080], [5, 0.08, 0.27, 0.058], [6, -0.06, 0.34, 0.062]] as const) { const z = z0 - i * D - 0.06, y = y0 + tall(at(i)) * 1.02, n = far() ? 3 : 5, p = (k: number, u: number, q: number): V3 => [x + Math.cos(u) * r * q + x * 0.9 * k, y + l * k, z + Math.sin(u) * r * q - l * k * 0.42]; for (let e = 0; e < n; e++) { const a = (e / n) * TAU, c = ((e + 1) / n) * TAU; s.facets([p(-0.1, c, 0.7), p(-0.1, a, 0.7), p(0.62, a, 1), p(0.62, c, 1), p(1, 0, 0.02)], [[0, 1, 2, 3], [3, 2, 4]], [0, 0, 0.5, 0.5, 1], { ...royal(hex('#ffb228'), hex('#fff0b0')), bone: 1 + i }); } }
+  crown(s, [0, 0.480, 0.600], 0.135, HEAD); s.paint(0.03, 0.34, 0.62);
   return {
-    type: 'pillbug', bones: NB, body: s.build(), top: 0.86, head: [1, 0, 0.45, 0.62], foot: [0.46, 0.66], dieDur: 0.24, dust: '#bfe4ff', dust2: '#2f62d8', half: 0.5,
+    type: 'pillbug', bones: BALL + 1, body: s.build(), top: 0.84, head: [HEAD, 0, 0.47, 0.60], foot: [0.48, 0.80], dieDur: 0.24, dust: '#b6b2a6', dust2: '#ffb648', half: 0.5,
     pose(r, v) {
-      const curl = ease(v.curl), shut = ease((curl - 0.72) / 0.16), open = Math.max(0.001, 1 - shut); stand(r, v, { h: 0.2, bob: 0.02 * (1 - curl), stride: 0.6, lunge: 0.14, waddle: 0.03 * (1 - curl) });
-      // the hinge line bends into a circle; plates slide apart over the longer outer rim, so the ball closes without gaps
-      const kap = Math.max(1e-3, (curl * Math.PI * 2 * 0.985) / (N * D)), rho = 1 / kap, rb = 0.17 + 0.36, roll = (v.death < 0 ? (v.walk / v.scale / rb) % 6.28318 : 0) * ease((v.curl - 0.6) / 0.4), cyc = lerp(y0 - rho, rb, curl > 0.001 ? curl : 0), tuck = ease((curl - 0.6) / 0.4), hub = lerp(rho, 0.06, tuck);
-      for (let i = N - 1; i >= 0; i--) { // plate 0 shares bone 1 with the body frame, so it is written last
-        const z = z0 - i * D, sq = (M - i) * D, f = kap * sq + roll, wob = (1 - curl) * v.run; let ty = y0, tz = z; if (curl > 0.001) { ty = cyc + hub * Math.cos(f); tz = lerp(z0 - M * D, 0, curl) + hub * Math.sin(f); }
-        const lift = i === 0 ? (1 - curl) * (-0.05 - 0.20 * Math.max(0, chomp(v)) * v.attack + 0.10 * v.sleep) : 0, tall_ = tall(at(i)), k = v.death >= 0 && i > 0 ? 1 : 1;
-        r.joint(1 + i, v.death >= 0 && i !== 0 ? 1 : i === 0 ? 1 : 0, 0, y0, z, f * (curl > 0.001 ? 1 : 0) + 0.035 * Math.sin((v.walk / v.scale) * 9 - i * 0.9) * wob + lift, (v.turn * -0.05 * (i - M) + (i === 0 ? Math.sin(v.clock * 1.4 + v.seed * 5) * 0.14 : 0)) * (1 - curl), 0, 0.03 * v.turn * (1 - curl) * Math.pow((i - M) / M, 2), ty - y0 + 0.012 * Math.sin((v.walk / v.scale) * 9 - i * 0.9) * wob, tz - z, lerp(1, 0.46 / wide(at(i)), curl) * k * open, lerp(1, lerp(0.36, 0.335 + rho - hub, tuck) / tall_, curl) * k * open, (i === 0 ? 1 : Math.max(1, kap * lerp(rho + tall_, 0.55, tuck) * 0.86)) * open); // and grow longer over the outer rim, or the ball would show gaps
+      const curl = v.death >= 0 ? 0 : ease(v.curl), shut = ease((curl - 0.72) / 0.16), open = Math.max(0.001, 1 - shut), w = (v.walk / (v.scale * 0.63)) * TAU, dead = v.death >= 0 ? ease(v.death / 0.22) : 0, s1 = chomp(v) * v.attack; stand(r, v, { h: 0.2, bob: 0.030 * (1 - curl), stride: 0.63, lunge: 0.20, waddle: 0.06 * (1 - curl) });
+      // the hinge line bends into a circle; slabs slide apart over the longer outer rim, so the ball closes without gaps
+      const kap = Math.max(1e-3, (curl * Math.PI * 2 * 0.985) / (N * D)), rho = 1 / kap, rb = BR, roll = (v.death < 0 ? (v.walk / v.scale / rb) % TAU : 0) * ease((v.curl - 0.6) / 0.4), cyc = lerp(y0 - rho, rb, curl > 0.001 ? curl : 0), tuck = ease((curl - 0.6) / 0.4), hub = lerp(rho, 0.06, tuck);
+      for (let i = N - 1; i >= 0; i--) { // the collar shares bone 1 with the body frame, so it is written last
+        const z = z0 - i * D, sq = (M - i) * D, f = kap * sq + roll, wob = (1 - curl) * v.run, th = tall(at(i)); let ty = y0, tz = z; if (curl > 0.001) { ty = cyc + hub * Math.cos(f); tz = lerp(z0 - M * D, 0, curl) + hub * Math.sin(f); }
+        const side = i % 2 ? 1 : -1, burst = i ? dead : 0, slump = -0.05 * v.sleep * Math.abs(i - M) / M;
+        r.joint(1 + i, v.death >= 0 && i !== 0 ? 1 : i === 0 ? 1 : 0, 0, y0, z, f * (curl > 0.001 ? 1 : 0) + 0.045 * Math.sin(w * 2 - i * 0.9) * wob + burst * side * 0.9 - 0.06 * Math.max(0, flinch(v)) * (i - M), v.turn * -0.05 * (i - M) * (1 - curl), burst * side * 0.8, 0.03 * v.turn * (1 - curl) * Math.pow((i - M) / M, 2) + burst * side * 0.26, ty - y0 + 0.014 * Math.sin(w * 2 - i * 0.9) * wob + burst * (0.22 + 0.05 * ((i * 5) % 3)) + slump, tz - z - burst * (i - M) * 0.05, lerp(1, 0.46 / wide(at(i)), curl) * open, lerp(1, lerp(0.36, 0.335 + rho - hub, tuck) / th, curl) * open, (i === 0 ? 1 : Math.max(1, kap * lerp(rho + th, 0.55, tuck) * 0.86)) * open);
       }
-      if (shut > 0.01) r.joint(NB - 1, 0, 0, BR, 0, roll, 0, 0, 0, rb - BR, 0, 0.6 + 0.4 * outBack(shut)); else r.hide(NB - 1);
-      for (const d of [1, -1]) { const [x, y] = feel(v, d, 1.3); r.joint(d > 0 ? 10 : 11, 1, 0.11 * d, 0.33, 0.68, x, y - d * curl * 1.2, 0, 0, 0, -0.1 * curl, (1 - 0.9 * curl) * open); }
-      const c = v.walk / v.scale / 0.42; for (const l of legs) { const a = (c + l.ph) * 6.283; r.joint(l.b, l.p, l.x, 0.13, l.z, 0, -l.d * Math.sin(a) * 0.55 * v.run, l.d * (Math.max(0, Math.cos(a)) * 0.45 * v.run - curl * 1.9), 0, 0.02 * curl, 0, (1 - 0.8 * curl) * open); }
+      if (shut > 0.01) r.joint(BALL, 0, 0, BR, 0, roll, 0, 0, 0, rb - BR, 0, 0.6 + 0.4 * outBack(shut)); else r.hide(BALL);
+      // the head nods with every step, goes in first when it curls, and butts
+      const bit = Math.max(0, s1), back = Math.max(0, -s1), tuckin = ease(curl * 2.2), look = Math.sin(v.clock * 1.3 + v.seed * 7) * 0.22 * (1 - v.run) * (1 - v.sleep); r.joint(HEAD, 1, 0, 0.27, 0.470, 0.05 * Math.sin(w * 2 + 0.6) * v.run + 0.30 * v.sleep + 1.1 * tuckin - 0.30 * back + 0.34 * bit - 0.25 * Math.max(0, flinch(v)), look + 0.20 * v.turn, 0.05 * Math.sin(w) * v.run, 0, 0.02 * Math.sin(w * 2) * v.run - 0.06 * v.sleep - 0.10 * tuckin, 0.06 * bit - 0.05 * back - 0.14 * tuckin, open);
+      for (const d of [1, -1]) { const tw = pulse(fract(v.clock * 0.41 + v.seed + d * 0.19) * 7) * 0.4 * (1 - v.run); r.joint(d > 0 ? EAR : EAR + 1, HEAD, 0.150 * d, 0.420, 0.530, -0.30 * v.run - 0.5 * bit + 0.10 * Math.sin(w * 2 + 1.2) * v.run - 0.9 * tuckin, 0, d * (0.10 * Math.sin(w * 2 + 0.4) * v.run - 0.7 * v.sleep + tw + 0.35 * Math.max(0, flinch(v))), 0, 0, 0, open); }
+      walkPegs(r, v, legs, { stride: 0.63, duty: 0.58, lift: 0.09 }); if (curl > 0.35) for (const l of legs) r.hide(l.d.bone);
     },
   };
 }
 
-// ------------------------------------------------------------------ the larva in its jumper
-export function larva(): PestModel {
-  const s = new Sculpt(), legs: Peg[] = [], zs = [0.20, -0.02, -0.26, -0.48], ids = [1, 5, 6, 7]; // 1 thorax, 2 head, 3 jumper, 4 turtle neck, 5 6 7 soft body, 8/9 sleeves, 10/11 feelers, 12.. legs
-  const pink = hex('#ffb9a6'), rose = hex('#e8705f'), pine = hex('#12705e'), wool = hex('#fff1d6'), red = hex('#d62f35'); const bw = spine(zs, 0, 0.5);
-  s.loft({ path: (t) => [0, 0.265 - 0.05 * t, 0.36 - 1.04 * t], sec: (t) => { const q = prof([[0, 0.10], [0.10, 0.215], [0.35, 0.245], [0.65, 0.235], [0.9, 0.16], [1, 0.05]])(t) * (0.94 + 0.09 * Math.abs(Math.sin(t * Math.PI * 5.5))); return [q, q]; }, n: 10, m: 18, ts: 'lin' }, { col: pink, col2: rose, a2: 0.18, pat: PAT.stripe, uv: (p) => [p.u, p.v * 5.5 + 0.5], bone: (p) => { const [a, b, w] = bw(p); return [ids[a], ids[b], w]; } });
-  const C: V3 = [0, 0.36, 0.46], R: V3 = [0.285, 0.265, 0.25]; s.ball(C, R, { col: pink, gloss: 0.5, bone: 2 }, 13, 9);
-  eyePair(s, C, R, { yaw: 0.52, pitch: 0.10, r: [0.128, 0.150], iris: hex('#7a3cd8'), lid: rose, slant: 0.16, bone: 2, up: 0.34 }); mouth(s, C, R, { pitch: -0.48, r: [0.095, 0.070], skin: pink, fang: 0.5, bone: 2 });
-  feelers(s, [[0.10, 0.58, 0.48], [0.17, 0.78, 0.48], [0.28, 0.92, 0.50]], [0.030, 0.026], 0.105, { col: rose }, { col: red, gloss: 0.6 }, [10, 11]);
-  const js = prof([[0, 0.245], [0.10, 0.315], [0.45, 0.375], [0.80, 0.345], [0.95, 0.31], [1, 0.30]]), jp = (t: number): V3 => [0, 0.33 + 0.03 * Math.sin(t * 3), 0.27 - 0.92 * t];
-  s.loft({ path: jp, sec: (t) => { const q = js(t); return [q, q * 0.96, q * 0.82]; }, n: 15, m: 11, ts: 'lin' }, { col: pine, col2: wool, pat: PAT.knit, uv: (p) => [p.u, 1 - p.v], bone: 3 });
-  s.ring([0, 0.345, 0.27], 0.215, 0.080, { col: red, col2: hex('#8f1420'), pat: PAT.stripe, a2: 0.40, uv: (p) => [0, p.u * 14], bone: 4 }, 14, 6); s.ring([0, 0.345, -0.63], 0.245, 0.070, { col: red, col2: hex('#8f1420'), pat: PAT.stripe, a2: 0.40, uv: (p) => [0, p.u * 14], bone: 3 }, 13, 5);
-  for (const d of [1, -1]) s.tube([[0.28 * d, 0.40, 0.12], [0.45 * d, 0.36, 0.20], [0.55 * d, 0.22, 0.30], [0.57 * d, 0.11, 0.36]], [0.105, 0.100, 0.090, 0.098], { col: pine, col2: red, pat: PAT.trim, a2: 0.74, bone: d > 0 ? 8 : 9 }, 7, 8); // sleeves nobody asked for
-  let b = 12; for (const [z, fz, ph] of [[0.24, 0.10, 0], [0.08, 0.0, 0.5], [-0.12, -0.08, 0]] as const) b = pegPair(s, legs, b, ph, { hip: [0.12, 0.12, z], knee: [0.23, 0.11, z + fz * 0.5], foot: [0.26, 0, z + fz], r: [0.058, 0.052, 0.050], skin: { col: rose }, m: 4, n: 5 });
-  crown(s, [0, 0.605, 0.42], 0.125, 2); s.paint(0.03, 0.42, 0.55);
-  return {
-    type: 'larva', bones: b, body: s.build(), top: 1.12, head: [2, 0, 0.60, 0.46], foot: [0.42, 0.68], dieDur: 0.24, dust: '#fff1d6', dust2: '#12705e', half: 0.5,
-    pose(r, v) {
-      const clad = v.shield > 0.001 && v.death < 0; if (!v.mem) v.mem = new Float32Array([clad ? 1 : 0]); if (clad) v.mem[0] = 1; else v.mem[0] = Math.max(0, v.mem[0] - v.dt * 2.6); const off = 1 - v.mem[0]; v.shield = 0; // the jumper is the shield
-      const stride = clad ? 0.56 : 0.90; stand(r, v, { h: 0.24, bob: clad ? 0.02 : 0.07, stride, waddle: clad ? 0.10 : 0.14, lunge: 0.16 }); const c = (v.walk / (stride * v.scale)) * 6.283, inch = v.run * (clad ? 0.6 : 1);
-      r.joint(5, 1, 0, 0.24, zs[1] + 0.1, 0.14 * Math.sin(c) * inch, 0.10 * Math.sin(c * 0.5) * inch, 0); r.joint(6, 5, 0, 0.23, zs[2] + 0.1, -0.22 * Math.sin(c - 0.8) * inch, 0.05 * Math.sin(v.clock * 2), 0); r.joint(7, 6, 0, 0.22, zs[3] + 0.1, 0.20 * Math.sin(c - 1.6) * inch - (clad ? 0 : 0.3 * v.run), 0.10 * Math.sin(v.clock * 2.3), 0);
-      const peek = clad ? Math.max(0.6 * v.hurt, v.sleep) * 0.12 : 0, s1 = chomp(v) * v.attack; r.joint(2, 1, 0, 0.30, 0.34, Math.sin(v.clock * 2.1 + v.seed * 6) * 0.08 + 0.30 * v.sleep + 0.2 * s1, Math.sin(v.clock * 1.5 + v.seed * 5) * 0.20 * (1 - v.sleep), Math.sin(c * 0.5) * 0.08 * v.run, 0, 0, -peek + 0.05 * s1);
-      if (v.mem[0] > 0.01) { const q = v.mem[0], k = off > 0 ? Math.min(1, q * 2.5) : 1; r.joint(3, off > 0 ? 0 : 1, 0, 0.05, -0.2, off * -2.2 + 0.05 * Math.sin(c + 0.6) * v.run, off * 2 * (v.seed - 0.5), off * 1.3 * v.deathDir, 0, off * 1.9 * (1 - 0.35 * off), -off * 1.0, k * (1 + 0.12 * Math.max(0, flinch(v)))); r.joint(4, off > 0 ? 3 : 1, 0, 0.34, 0.27, -0.06, 0, 0, 0, 0, 0, off > 0 ? 1 : 1 + 0.10 * v.hurt); }
-      else { r.hide(3); r.hide(4); }
-      for (const d of [1, -1]) { const [x, y] = feel(v, d, 1.1); r.joint(d > 0 ? 10 : 11, 2, 0.10 * d, 0.58, 0.48, x, y, 0); if (v.mem[0] > 0.01) r.joint(d > 0 ? 8 : 9, 3, 0.28 * d, 0.40, 0.12, 0.25 * Math.sin(c + d * 1.4) * v.run - 0.7 * v.attack, 0, d * (0.10 * Math.sin(v.clock * 2.2 + d) + off * 1.2)); else r.hide(d > 0 ? 8 : 9); }
-      walkPegs(r, v, legs, { stride, duty: 0.58, lift: clad ? 0.07 : 0.13 });
-    },
-  };
-}
-
-// ------------------------------------------------------------------ woodworm
+// ------------------------------------------------------------------ Stone Mole
+const FUR = { lo: hex('#4b2350'), mid: hex('#7d3f7c'), hi: hex('#c272ae') } as const;
 export function woodworm(): PestModel {
-  const s = new Sculpt(), legs: Peg[] = [], zs = [0.20, -0.02, -0.24, -0.46]; // 1 2 3 4 body front → back, 5 drill, 6 heap, 7/8 strap ends, 9.. legs
-  const peach = hex('#ffcf8f'), tan = hex('#e39a4a'), steel = hex('#8fa2bc'), dark = hex('#3a3f5e'), brown = hex('#8a4a22'), bw = spine(zs, 1, 0.5);
-  s.loft({ path: (t) => [0, 0.30 + 0.05 * Math.sin(t * 3.0) - 0.07 * t, 0.36 - 1.08 * t], sec: (t) => { const q = prof([[0, 0.20], [0.08, 0.275], [0.3, 0.300], [0.6, 0.285], [0.85, 0.205], [1, 0.04]])(t) * (0.93 + 0.09 * Math.sqrt(Math.abs(Math.sin(t * Math.PI * 5)))); return [q, q * 0.98]; }, n: 12, m: 20, ts: 'lin' }, { col: peach, col2: tan, pat: PAT.stripe, a2: 0.20, uv: (p) => [p.u, p.v * 5 + 0.5], gloss: 0.7, bone: bw });
-  const C: V3 = [0, 0.33, 0.30], R: V3 = [0.300, 0.285, 0.19];
-  s.loft({ path: (t) => [0, 0.345, 0.30 + 0.105 * t], sec: (t) => { const q = 0.320 - 0.01 * t; return [q, q * 0.96]; }, n: 14, m: 1, ts: 'lin' }, { col: brown, col2: hex('#5e2e14'), pat: PAT.stripe, a2: 0.35, uv: (p) => [0, p.u * 18], bone: 1 }); // goggle strap
-  eyePair(s, C, R, { yaw: 0.62, pitch: 0.46, r: [0.140, 0.140], iris: hex('#19a7e0'), lid: brown, slant: 0.28, bone: 1, up: 0.42, bulge: 0.075, out: 0.34 }); for (const d of [1, -1]) { const h = onHead(C, R, 0.62 * d, 0.46, 0.90); s.lens(h.p, [0.172, 0.172, 0.055], 0.34 * d, 0.42, { col: hex('#f2b233'), gloss: 0.8, bone: 1 }, 13, 2); }
-  s.loft({ path: (t) => [0, 0.255, 0.43 + 0.075 * t], sec: () => [0.205, 0.195], n: 12, m: 1, ts: 'lin' }, { col: dark, col2: steel, pat: PAT.stripe, a2: 0.45, uv: (p) => [0, p.u * 12], gloss: 0.6, bone: 1 }); // the chuck
-  s.loft({ path: (t) => [0, 0.255, 0.49 + 0.90 * t], sec: (t) => { const q = prof([[0, 0.185], [0.15, 0.190], [0.55, 0.115], [0.9, 0.036], [1, 0.004]])(t); return [q, q]; }, n: 10, m: 16, ts: 'lin', disp: (t, a) => 0.044 * Math.max(0, Math.cos(a - t * 17)) * Math.min(1, (1 - t) * 3) }, { col: steel, col2: dark, pat: PAT.auger, a2: 0.40, uv: (p) => [p.u, p.v * 0.80], gloss: 1, bone: 5 });
-  for (const d of [1, -1]) s.loft({ path: [[0.04 * d, 0.45, 0.10], [0.13 * d, 0.50, -0.05], [0.20 * d, 0.44, -0.22]], sec: () => [0.045, 0.014], n: 5, m: 3, ts: 'lin' }, { col: brown, bone: d > 0 ? 7 : 8 });
-  s.loft({ path: (t) => [0, 0.0, 0.62 - 1.6 * t], sec: (t) => { const q = prof([[0, 0.05], [0.18, 0.44], [0.5, 0.52], [0.8, 0.34], [1, 0.05]])(t); return [q, q * 0.55, 0.04]; }, n: 9, m: 7, disp: (t, a) => 0.05 * Math.sin(a * 5 + t * 11) }, { col: hex('#eab872'), col2: hex('#b87a3c'), pat: PAT.dots, a2: 0.25, uv: (p) => [p.x * 5, p.z * 5], bone: 6 });
-  let b = 9; for (const [z, fz, ph] of [[0.22, 0.12, 0], [0.04, 0.0, 0.5], [-0.14, -0.10, 0]] as const) b = pegPair(s, legs, b, ph, { hip: [0.18, 0.14, z], knee: [0.34, 0.15, z + fz * 0.5], foot: [0.38, 0, z + fz], r: [0.066, 0.058, 0.054], skin: { col: tan }, sock: brown, m: 4, n: 5 });
-  crown(s, [0, 0.60, 0.18], 0.130, 1); s.paint(0.04, 0.46, 0.55); const inside: PestModel['pose'] = () => {}; void inside;
+  const s = new Sculpt(), zs = [0.20, -0.04, -0.26, -0.48], NOSE = 5, HEAP = 6, ARM = 7, LEG = 9, HELM = 11, FIRE = 12, legs: Peg[] = [], bw = spine(zs, 1, 0.5); // 1…4 body front → back
+  // the wedge: as wide as it gets at the shoulders, a point in front, nothing that could be called a neck
+  s.loft({ path: [[0, 0.215, 0.760], [0, 0.245, 0.600], [0, 0.300, 0.340], [0, 0.315, 0.050], [0, 0.285, -0.300], [0, 0.220, -0.600], [0, 0.185, -0.700]], sec: (t) => { const q = prof([[0, 0.055], [0.06, 0.095], [0.18, 0.165], [0.33, 0.285], [0.48, 0.375], [0.60, 0.385], [0.80, 0.310], [0.94, 0.160], [1, 0.015]])(t); return [q, q * 0.84, q * 0.66]; }, n: 11, m: 11, ts: 'lin' }, { col: (p) => { const k = p.y; return mixc(mixc(FUR.lo, FUR.mid, ss(0.10, 0.34, k)), FUR.hi, ss(0.40, 0.62, k)); }, bone: bw });
+  // tufts of fur lie back along the spine and stick out at the rump: the outline may not be an egg
+  for (const [x, y, z, l, w] of [[0.24, 0.500, -0.02, 0.26, 0.095], [-0.26, 0.480, -0.08, 0.22, 0.085], [0.20, 0.400, -0.46, 0.25, 0.095], [-0.04, 0.440, -0.54, 0.31, 0.115], [-0.22, 0.380, -0.44, 0.22, 0.090]] as const) s.tuft([x, y, z], [x * 1.5, 0.75, -1], l, w, [x, 1, 0.2], { col: FUR.mid, col2: FUR.hi, bone: bw }, { bend: [0, -0.35, 0] });
+  // one of your paving stones, roped to its back
+  { const c: V3 = [0.02, 0.650, -0.200], U = new Euler(-0.10, 0.28, 0.06); rock(s, c, [0.215, 0.066, 0.245], { seed: 21, n: 0, bone: 3, rot: [U.x, U.y, U.z], rough: 0, cut: [[[1, 0, 0], 1], [[-1, 0, 0], 1], [[0, 0, 1], 1], [[0, 0, -1], 1], [[0, 1, 0], 1], [[0, -1, 0], 1], [[1, 0, 1], 1.20], [[-1, 0, 1], 1.30], [[-1, 0, -1], 1.16], [[1, 0, -1], 1.34], [[0, 1, 1], 1.30], [[1, 1, 0], 1.30]], rim: 0.016, hi: hex('#c4b6e4'), mid: hex('#8f7fc4'), lo: hex('#4a3d86') }); const rp: Skin = { col: SKY.rope, bone: 3 }; s.tube([[-0.24, 0.440, -0.16], [-0.20, 0.735, -0.185], [0.24, 0.725, -0.215], [0.28, 0.430, -0.24]], 0.021, rp, 4, 6); s.tube([[0.03, 0.560, 0.06], [0.03, 0.735, 0.030], [-0.01, 0.730, -0.430], [-0.01, 0.480, -0.50]], 0.021, rp, 4, 6); }
+  // tail: short, pink, pointing up
+  s.tube([[0, 0.20, -0.64], [0, 0.26, -0.80], [0.03, 0.42, -0.90], [0.05, 0.54, -0.88]], [0.062, 0.050, 0.038, 0.010], { col: HIDE.pink, col2: HIDE.lo, pat: PAT.stripe, a2: 0.28, uv: (p) => [0, p.v * 4], bone: 4 }, 5, 5);
+  // the star it smells with
+  { const nz: V3 = [0, 0.215, 0.775]; s.ball(nz, [0.066, 0.060, 0.050], { col: HIDE.pink, gloss: 0.5, bone: NOSE }, 7, 4); const n = far() ? 7 : 9; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + 0.35, l = i % 2 ? 0.135 : 0.175, p = (k: number, f: number): V3 => [nz[0] + Math.sin(a) * k, nz[1] + Math.cos(a) * k, nz[2] + f]; horn(s, [p(0.030, 0.015), p(l * 0.6, 0.045), p(l, 0.020)], 0.040, { col: HIDE.pink, col2: hex('#ffd0c0'), pat: PAT.trim, a2: 0.62, uv: (q) => [0, q.v] }, NOSE, { n: -4, m: -2, pow: 0.45 }); } }
+  // small eyes that screw up against the light, heavy brows
+  for (const d of [1, -1]) { s.lens([0.158 * d, 0.408, 0.470], [0.080, 0.074, 0.034], 0.56 * d, 0.46, { col: HIDE.eye, col2: FUR.lo, pat: PAT.slit, gloss: 0.80 * d, bone: 1 }, 12, 2); s.tube([[0.045 * d, 0.400, 0.580], [0.140 * d, 0.478, 0.495], [0.255 * d, 0.480, 0.380]], [0.022, 0.034, 0.012], { col: FUR.lo, bone: 1 }, 4, 3); }
+  s.lens([0, 0.150, 0.600], [0.120, 0.050, 0.020], 0, -0.62, { col: FUR.mid, a2: 1, pat: PAT.mouth, bone: 1 }, 10, 1); for (const d of [1, -1]) for (const e of [0, 1]) if (!far()) s.tube([[0.075 * d, 0.225 + 0.03 * e, 0.690], [0.170 * d, 0.250 + 0.09 * e, 0.720], [0.255 * d, 0.235 + 0.15 * e, 0.700]], [0.007, 0.002], { col: HIDE.claw, bone: NOSE }, 3, 2);
+  // helmet: half a boulder with a strap, and the stub of a candle that has dripped all over it
+  const H = rock(s, [0, 0.530, 0.235], [0.245, 0.170, 0.225], { seed: 11, n: 15, bone: HELM, rot: [0.22, 0, 0], rough: 0.5, cut: [[[0, -1, 0], 0.42]], rim: 0.018 }); crack(s, H, [[-0.75, 0.25, 0.6], [-0.45, 0.6, 0.55], [-0.5, 0.9, 0.1]], 0.030, { bone: HELM });
+  for (const d of [1, -1]) s.tube([[0.225 * d, 0.480, 0.250], [0.300 * d, 0.330, 0.270], [0.200 * d, 0.130, 0.300]], 0.018, { col: SKY.leather, bone: 1 }, 4, 3);
+  const wax: Skin = { col: hex('#fff3dc'), col2: hex('#ffd9a0'), pat: PAT.trim, a2: 0.90, bone: HELM }, tip: V3 = [0.030, 0.930, 0.215]; s.loft({ path: [[0.02, 0.640, 0.220], [0.03, 0.780, 0.215], [0.03, 0.900, 0.215], [0.03, 0.905, 0.215]], sec: (t) => { const q = prof([[0, 0.092], [0.35, 0.076], [0.9, 0.074], [1, 0.03]])(t); return [q, q]; }, n: 8, m: 4, ts: 'lin' }, { ...wax, uv: (p) => [0, p.v] });
+  for (const [a, l, w] of [[0.5, 0.95, 0.042], [1.9, 0.62, 0.034], [3.4, 1.05, 0.046], [4.9, 0.72, 0.034]] as const) { const q = (k: number): V3 => H.at([Math.sin(a) * k, 1 - k * 0.45, Math.cos(a) * k], 0.008); s.tube([[tip[0] + Math.sin(a) * 0.05, 0.735, tip[2] + Math.cos(a) * 0.05], q(0.45 * l), q(0.95 * l)], [w * 0.7, w * 0.8, w], wax, 4, 3); }
+  const T: Tongue[] = [{ at: tip, h: 0.315, w: 0.085, bone: FIRE, blow: 0.30, n: 6, m: 6 }]; blaze(s, T, { sweep: [0.3, -1] });
+  // the spade hands: a palm like a shovel, five claws in a fan
+  for (const d of [1, -1]) {
+    const bone = d > 0 ? ARM : ARM + 1, hip: V3 = [0.265 * d, 0.240, 0.200], palm: V3 = [0.560 * d, 0.105, 0.330]; s.limb(hip, [0.470 * d, 0.165, 0.290], 0.135, 0.085, { col: fade(FUR.lo, FUR.mid, 0.08, 0.32), bone }, { n: 7, m: 4, belly: 0.1 });
+    s.ball(palm, [0.185, 0.062, 0.175], { col: fade(HIDE.lo, HIDE.pink, 0.04, 0.16), bone }, 9, 5, undefined, new Euler(0.15, 0.5 * d, -0.22 * d));
+    for (let i = 0; i < 5; i++) { const a = (-0.62 + i * 0.40) * d + 0.50 * d, l = [0.200, 0.255, 0.280, 0.250, 0.190][i], X = Math.sin(a), Z = Math.cos(a), p = (k: number, y: number): V3 => [palm[0] + X * k, palm[1] + y, palm[2] + Z * k]; horn(s, [p(0.105, 0.020), p(0.12 + l * 0.55, 0.030), p(0.12 + l, -0.045)], 0.052, claw, bone, { n: -4, m: -3, pow: 0.55, flat: 0.7 }); }
+    legs.push(new Peg({ hip, knee: [0.42 * d, 0.34, 0.26], foot: [palm[0], 0.0, palm[2]], bone, ph: d > 0 ? 0 : 0.06 }));
+  }
+  const hind: Peg[] = []; pegPair(s, hind, LEG, 0.2, { hip: [0.200, 0.17, -0.38], knee: [0.330, 0.14, -0.36], foot: [0.325, 0, -0.34], r: [0.100, 0.082, 0.066], skin: { col: fade(HIDE.lo, FUR.mid, 0.06, 0.12) }, n: 6, m: 4 }); for (const d of [1, -1]) paw(s, [0.330 * d, 0.050, -0.320], [0.25 * d, -0.06, 1], 0.095, { col: HIDE.pink }, claw, d > 0 ? LEG : LEG + 1, { curl: 0.3 });
+  // the earth it throws up
+  { const e: Skin = { col: (p) => mixc(STONE.earthLo, STONE.earth, ss(0.02, 0.26, p.y)), bone: HEAP }; s.loft({ path: (t) => [0.05 * Math.sin(t * 7), 0, 0.66 - 1.75 * t], sec: (t) => { const q = prof([[0, 0.05], [0.14, 0.38], [0.36, 0.46], [0.7, 0.28], [1, 0.03]])(t); return [q, q * (0.62 + 0.10 * Math.sin(t * 26)), 0.03]; }, n: 7, m: 6, ts: 'lin' }, e); const E = { hi: hex('#c98a52'), mid: STONE.earth, lo: STONE.earthLo, edge: hex('#f0bd7c'), bone: HEAP, rim: 0.014 }; for (const [x, y, z, q, sd] of [[0.20, 0.19, 0.38, 0.120, 1], [-0.24, 0.16, 0.20, 0.140, 2], [0.06, 0.25, 0.02, 0.105, 3], [-0.10, 0.19, -0.34, 0.110, 4]] as const) rock(s, [x, y, z], [q, q * 0.8, q], { seed: sd, n: 8, ...E, rough: 0.7 }); for (const [x, z] of [[0.30, 0.10], [-0.30, 0.42], [-0.28, -0.20], [0.16, -0.50]] as const) s.tuft([x, 0.10, z], [x, 0.7, -0.3], 0.20, 0.060, [0, 0, 1], { col: STONE.mossMid, col2: STONE.moss, bone: HEAP }); }
+  // a lantern on a bent stick for the crowned
+  { const g = (c: V3[], k: number, y = 0): void => { s.tube(c, k, { ...royal(SKY.wood, SKY.gold), uv: () => [0, y], bone: 2 }, 4, 4); }; g([[-0.16, 0.44, -0.02], [-0.24, 0.86, -0.12], [-0.34, 1.12, 0.02], [-0.36, 1.08, 0.16]], 0.022); const L: V3 = [-0.36, 0.93, 0.16]; s.loft({ path: [[L[0], L[1] - 0.12, L[2]], [L[0], L[1] - 0.10, L[2]], [L[0], L[1] + 0.06, L[2]], [L[0], L[1] + 0.07, L[2]], [L[0], L[1] + 0.14, L[2]]], up: [0, 0, 1], sec: (t) => { const q = prof([[0, 0.085], [0.14, 0.062], [0.60, 0.072], [0.68, 0.105], [1, 0.012]])(t); return [q, q]; }, n: -6, m: -6, ts: 'lin' }, { ...royal(hex('#ffcf50'), hex('#fff0b0')), uv: (p) => [0, p.v > 0.2 && p.v < 0.66 ? 1 : 0], bone: 2 }); }
+  crown(s, [0.03, 1.220, 0.215], 0.125, HELM); s.paint(0.03, 0.34, 0.60);
   return {
-    type: 'woodworm', bones: b, body: s.build(), top: 0.94, head: [1, 0, 0.60, 0.30], foot: [0.42, 0.68], dieDur: 0.24, dust: '#eab872', dust2: '#ffcf8f', half: 0.5,
+    type: 'woodworm', bones: FIRE + 1, body: s.build(), top: 1.24, head: [HELM, 0, 0.66, 0.22], foot: [0.56, 0.72], dieDur: 0.24, dust: '#b6b2a6', dust2: '#ffb648', half: 0.55,
     pose(r, v) {
-      stand(r, v, { h: 0.28, bob: 0.04, stride: 0.66, lunge: 0.24, waddle: 0.09 }); const u = ease(v.burrow), dive = pulse(v.burrow), s1 = chomp(v); // nose down on the way, gone at 1
-      if (u > 0.001) r.joint(1, 0, 0, 0.28, 0.1, 1.05 * dive + 0.15 * u, 0, 0, 0, -1.02 * u + 0.16 * dive, 0.14 * dive); const w = (v.walk / v.scale) * 9.52;
-      for (let i = 1; i < 4; i++) r.joint(1 + i, i, 0, 0.26, zs[i] + 0.11, (Math.sin(w - i * 1.2) * 0.13 * v.run + 0.05) - 0.34 * dive, Math.sin(v.clock * 1.8 + i + v.seed * 6) * 0.06 - v.turn * 0.04, 0);
-      const spin = v.clock * 5.5 + (v.walk / v.scale) * 2 + (v.attack * (0.5 + 0.5 * s1) + v.burrow) * v.clock * 3; r.joint(5, 1, 0, 0.255, 0.49, 0, 0, -(spin % 6.28318), 0, 0, 0.08 * v.attack * s1);
-      for (const d of [1, -1]) r.joint(d > 0 ? 7 : 8, 1, 0.04 * d, 0.45, 0.10, -0.4 * v.run + 0.12 * Math.sin(v.clock * 6 + d), d * 0.1 * Math.sin(v.clock * 4.4 + d), 0);
-      if (u > 0.02) { const j = 1 + 0.04 * Math.sin(v.clock * 19); r.root(6, v.x, v.y - 0.02, v.z, v.yaw + Math.sin(w * 0.6) * 0.06, v.pitch, v.roll, v.scale * ease(u * 1.4) * j, v.scale * ease(u * 1.2) * (1 + 0.09 * Math.sin(v.clock * 15))); } else r.hide(6);
-      walkPegs(r, v, legs, { stride: 0.66, duty: 0.55, lift: 0.10 }); if (u > 0.6) for (const l of legs) r.hide(l.d.bone);
+      const c = v.walk / (v.scale * 0.66), w = c * TAU, u = ease(v.burrow), dive = pulse(v.burrow), s1 = chomp(v) * v.attack, dead = v.death >= 0, run = v.run; stand(r, v, { h: 0.26, bob: 0.0, stride: 0.66, steps: 1, lunge: 0.10, waddle: 0 });
+      // it swims: both hands reach out, dig in, and the body is hauled over them
+      if (!dead) { const surge = Math.sin(w - 0.9) * run, f = Math.max(0, flinch(v)); r.joint(1, 0, 0, 0.26, -0.10, 0.10 * surge + 1.10 * dive + 0.20 * u + 0.16 * s1 - 0.20 * f, 0.10 * v.turn + Math.sin(v.clock * 3.1) * 0.4 * v.confuse, 0.05 * Math.sin(v.clock * 2) * (1 - run) * (1 - v.sleep) + Math.sin(v.clock * 6 + v.seed * 5) * 0.14 * v.stun, 0, 0.055 * Math.max(0, Math.sin(w + 0.4)) * run - 1.10 * u + 0.16 * dive - 0.03 * v.sleep, 0.05 * Math.sin(w + 0.2) * run + 0.12 * dive + 0.06 * s1 - 0.10 * f, 1 + 0.03 * surge + 0.10 * f, 1 - 0.04 * surge - 0.16 * f + 0.02 * Math.sin(v.clock * 2.3 + v.seed * 9) * (1 - run), 1); }
+      else { const p = popping(v.death), k = ease(v.death / 0.15); r.joint(1, 0, 0, 0.26, 0, -0.1, 0, 2.5 * k * (v.deathDir || 1), 0, p.y + 0.10 * k, 0, p.sx, p.sy, p.sx); }
+      for (let i = 1; i < 4; i++) r.joint(1 + i, i, 0, 0.28, zs[i] + 0.11, Math.sin(w - 0.9 - i * 0.9) * 0.09 * run - 0.30 * dive + 0.06 * Math.max(0, flinch(v)), Math.sin(v.clock * 1.8 + i + v.seed * 6) * 0.05 * (1 - run) - v.turn * 0.06, 0);
+      { const sn = pulse(fract(v.clock * 0.9 + v.seed) * 2.2) * (1 - v.sleep); r.joint(NOSE, 1, 0, 0.23, 0.680, 0.16 * Math.sin(v.clock * 13) * sn - 0.15 * s1, 0.20 * Math.sin(v.clock * 2.1 + v.seed * 8) * (1 - v.sleep), 0.12 * Math.sin(v.clock * 9) * sn, 0, 0, 0, 1 + 0.14 * Math.sin(v.clock * 17) * sn); }
+      if (u > 0.02) { const j = 1 + 0.03 * Math.sin(v.clock * 19); r.root(HEAP, v.x, v.y - 0.02, v.z, v.yaw + Math.sin(w * 0.5) * 0.06, v.pitch, v.roll, v.scale * ease(u * 1.5) * j, v.scale * ease(u * 1.2) * (1 + 0.08 * Math.sin(v.clock * 15))); } else r.hide(HEAP);
+      // only the candle looks out of the ridge while it digs
+      if (u > 0.85) r.joint(HELM, 0, 0, 0.530, 0.235, 0.10 * Math.sin(v.clock * 9), 0, 0.14 * Math.sin(w * 0.5 + 0.7), 0, -0.455, 0.05); else r.joint(HELM, 1, 0, 0.480, 0.215, -0.07 * Math.sin(w + 0.5) * run + 0.16 * v.sleep - 0.18 * Math.max(0, flinch(v)) - 0.10 * s1, 0, 0.05 * Math.sin(w * 0.5) * run, 0, 0.030 * Math.max(0, Math.sin(w + 1.2)) * run + 0.05 * Math.max(0, flinch(v)), 0);
+      flicker(r, v, T, HELM, { fan: 0.38 * run, side: 0.1 * v.turn, k: (1 - 0.45 * v.sleep) * (dead ? 1 - ease((v.death - 0.16) / 0.08) * 0.98 : 1) });
+      // hands: planted in the ground frame, so they do not slide
+      for (let i = 0; i < 2; i++) { const l = legs[i], F = l.d.foot, d = i ? -1 : 1, f = fract(c + l.d.ph); let z: number, y = 0, x = 0; if (f < 0.55) z = (0.275 - f) * 0.66; else { const q = (f - 0.55) / 0.45; z = lerp(-0.275, 0.275, ease(q)) * 0.66; y = Math.sin(Math.PI * q) * 0.20 * run; x = Math.sin(Math.PI * q) * 0.05; } const dig = v.attack * (i ? Math.sin(v.clock * 11.9 + v.seed * TAU) : -Math.sin(v.clock * 11.9 + v.seed * TAU)); y += Math.max(0, dig) * 0.28; z = z * (0.25 + 0.75 * run) + 0.24 * dig + 0.05 * v.attack; if (v.stun > 0) y += Math.max(0, Math.sin(v.clock * 9 + i * 2.1)) * 0.10 * v.stun;
+        if (dead || dive > 0.02 || u > 0.02) { const k = dead ? 1 : Math.max(dive, u), g = dead ? 0 : k; r.pt(1, lerp(F[0], 0.20 * d, g), lerp(F[1] + (dead ? 0.10 : 0), 0.16, g), lerp(F[2] + z, 0.78, g)); } else r.pt(0, F[0] * (1 + 0.08 * v.sleep) + x * d, F[1] + y, F[2] + z); r.peg(l, 1, r.px, r.py, r.pz, v.scale); }
+      walkPegs(r, v, hind, { stride: 0.66, duty: 0.55, lift: 0.09 }); if (u > 0.55) { for (const l of hind) r.hide(l.d.bone); } if (u > 0.9) { for (const l of legs) r.hide(l.d.bone); for (const q of [1, 2, 3, 4, NOSE]) r.hide(q); }
     },
   };
 }
-
-// ------------------------------------------------------------------ mould, the shaman
-export function mold(): PestModel {
-  const s = new Sculpt(); const mint = hex('#7fd8b4'), pale = hex('#d6fff0'), moss = hex('#2f8a74'), violet = hex('#7a3fc0'), amber = hex('#ffb52e'); // 1 robe, 2 head and cap, 3..5 hems, 6/7 hanging lanterns, 8 beads
-  s.loft({ path: (t) => [0, 0.03 + 0.66 * t, 0.0], up: [0, 0, 1], sec: (t) => { const q = prof([[0, 0.53], [0.15, 0.55], [0.5, 0.42], [0.85, 0.30], [1, 0.22]])(t); return [q, q * 0.96]; }, n: 14, m: 6, ts: 'lin' }, { col: moss, bone: (p) => [1, 2, ss(0.40, 0.75, p.y) * 0.6] });
-  for (let row = 0; row < 3; row++) { const n = [15, 13, 10][row], y = [0.24, 0.42, 0.60][row], q = [0.50, 0.42, 0.33][row]; for (let i = 0; i < n; i++) { const a = ((i + row * 0.5) / n) * 6.283, x = Math.sin(a), z = Math.cos(a); if (row === 2 && z > 0.55) continue; s.tuft([x * q, y, z * q * 0.96], [x * 0.75, -1, z * 0.75], [0.30, 0.28, 0.24][row], 0.125 - row * 0.012, [x * 0.8, 0.55, z * 0.8], { col: mint, col2: pale, bone: 3 + ((i + row) % 3) }, { flat: 0.45, bend: [x * 0.12, 0.10, z * 0.12] }); } }
-  const C: V3 = [0, 0.74, 0.15], R: V3 = [0.36, 0.275, 0.33]; s.ball(C, R, { col: hex('#173f4a'), bone: 2 }, 13, 8); // a face in the shade of the cap, which is pushed back so that it can see who is coming
-  eyePair(s, C, R, { yaw: 0.47, pitch: 0.16, r: [0.150, 0.165], iris: amber, lid: hex('#173f4a'), slant: 0.10, kind: PAT.lamp, bone: 2, up: 0.18, bulge: 0.045 });
-  dome(s, [0, 0.80, 0.02], [0.68, 0.52, 0.66], { col: violet, col2: amber, pat: PAT.cap, gloss: 0.8, bone: 2 }, { n: 18, m: 6, cut: 0.0, tip: 0.56 }); s.film((u, v) => { const a = u * Math.PI * 2 + Math.PI, q = lerp(1, 0.40, v), lo = 0.56 * (0.5 + 0.5 * Math.cos(a)); return [Math.sin(a) * Math.cos(lo) * 0.68 * q, 0.80 + Math.sin(lo) * 0.52 - 0.02 * v, 0.02 + Math.cos(a) * Math.cos(lo) * 0.66 * q]; }, 16, 1, { col: hex('#ffd9a0'), col2: violet, pat: PAT.stripe, a2: 0.4, uv: (p) => [0, p.u * 26], bone: 2 }, true);
-  s.tube([[0, 1.30, 0.02], [0.03, 1.40, 0.0], [0.10, 1.47, -0.03]], [0.055, 0.045, 0.030], { col: violet, bone: 2 }, 5, 4); s.ball([0.12, 1.49, -0.03], 0.060, { col: amber, pat: PAT.glow, bone: 2 }, 7, 5);
-  for (const d of [1, -1]) { const B = d > 0 ? 6 : 7, x = 0.62 * d; s.tube([[x * 0.94, 0.86, 0.14], [x * 1.04, 0.74, 0.20], [x * 1.02, 0.62, 0.22]], [0.020, 0.018, 0.018], { col: pale, bone: B }, 4, 4); dome(s, [x * 1.02, 0.49, 0.22], [0.145, 0.15, 0.145], { col: violet, col2: amber, pat: PAT.cap, bone: B }, { n: 8, m: 3 }); s.ball([x * 1.02, 0.47, 0.22], [0.095, 0.075, 0.095], { col: amber, pat: PAT.glow, bone: B }, 8, 5); }
-  crown(s, [0, 1.235, 0.02], 0.20, 2); s.paint(0.02, 0.55, 0.50);
-  return {
-    type: 'mold', bones: 8, body: s.build(), top: 1.62, head: [2, 0, 0.95, 0.45], foot: [0.62, 0.62], dieDur: 0.24, dust: '#d6fff0', dust2: '#7a3fc0', half: 0.55,
-    pose(r, v) {
-      stand(r, v, { h: 0.05, bob: 0.03, stride: 0.80, waddle: 0.12, lunge: 0.12 }); const cast = Math.max(v.heal, v.attack * 0.6), c = (v.walk / (0.80 * v.scale)) * 6.283;
-      r.joint(2, 1, 0, 0.55, 0, 0.10 * Math.sin(c * 2 - 0.8) * v.run - 0.18 * cast + 0.30 * v.sleep, Math.sin(v.clock * 1.1 + v.seed * 5) * 0.16 * (1 - cast) + cast * 0.25 * Math.sin(v.clock * 5), 0.08 * Math.sin(c - 0.7) * v.run + 0.03 * Math.sin(v.clock * 1.6), 0, 0.06 * cast);
-      for (let i = 0; i < 3; i++) r.joint(3 + i, 1, 0, 0.6, 0, 0.07 * Math.sin(c * 2 + i * 2.1) * v.run + 0.02 * Math.sin(v.clock * 1.9 + i * 2), 0.06 * Math.sin(c + i * 2.1) * v.run, 0.06 * Math.cos(c * 2 + i * 2.1) * v.run, 0, 0, 0, 1 + 0.05 * cast * Math.sin(v.clock * 8 + i * 2));
-      for (const d of [1, -1]) r.joint(d > 0 ? 6 : 7, 2, 0.58 * d, 0.87, 0.14, 0.22 * Math.sin(v.clock * 2.6 + d + v.seed * 7) + 0.25 * Math.sin(c * 2) * v.run + v.swZ * 0, 0, d * (0.10 + 0.55 * cast) + 0.20 * Math.sin(c - 0.6) * v.run); v.glow = Math.max(v.glow, v.heal);
-    },
-  };
-}
-void INK; void IVORY; void bite; void clamp01;
+void DETAIL; void curve; void moss;

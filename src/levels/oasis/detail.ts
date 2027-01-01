@@ -1,14 +1,16 @@
 /** Small evidence of work: fences against the sand, footprints, the masons' yard, carpets out to air, dates on the roof. */
 import * as THREE from 'three';
-import { Batch, ball, box, cyl, lathe, log, prism, sheet, tube, wanderers, type V2, type V3 } from '@/kit';
+import { Batch, ball, box, cyl, extrude, lathe, log, prism, ring, tube, wanderers, type V2, type V3 } from '@/kit';
 import { LAYER } from '@/render/shared';
 import { Rng } from '@/core/rng';
 import { lerp, noise2 } from '@/core/math';
 import { Path, type P2 } from '@/sim/path';
 import { HOUSES, ground, pool, roads, rock } from './land';
+import { hazeMat } from './haze';
 import { PARAPET } from './town';
 import { basket, jar } from './bazaar';
 import type { Rugs } from './rugs';
+import { star, starLamp } from './stars';
 
 /** Lines of palm fronds stuck in the sand to stop the dunes. The dunes have views on this. [from, to] */
 const FENCES: [P2, P2][] = [[[16.0, -21.8], [21.2, -17.9]], [[19.4, -22.6], [24.4, -18.6]], [[21.4, -13.0], [22.0, -9.6]], [[29.0, -8.6], [26.7, -8.1]], [[-28.9, 11.6], [-27.2, 15.2]], [[-29.2, 14.6], [-27.4, 18.6]], [[1.6, -23.8], [6.2, -22.6]]];
@@ -28,14 +30,16 @@ export function yard(b: Batch): void {
     b.add(tube([[-0.52, 0.02, 0.5], [-0.20, 0.52, 0.36]], 0.02, { around: 6 }), 'wood'); b.add(cyl(0.055, 0.055, 0.16, 10), 'wood.old', { at: [0.30, 0.80, 0.24], rot: [0, 0, 1.4] }); for (let k = 0; k < 14; k++) b.add(box(R.range(0.04, 0.12), R.range(0.03, 0.07), R.range(0.04, 0.10), { bevel: 0.008 }), S, { at: [R.range(-0.9, 0.9), 0.02, R.range(0.4, 1.0)], rot: [R.range(-0.4, 0.4), R.range(0, 6), 0], color: '#e2b08c' }); }); }
 }
 
-/** Behind the saffron house: airing day. On the roofs: dates and washing. */
+/** Behind the saffron house: airing day. On the roofs: dates, and somebody's instrument. */
 export function airing(b: Batch, rugs: Rugs): void {
   const R = b.rng; { const A: P2 = [0.4, -6.5], B: P2 = [4.6, -6.0], h = 1.72, pt = (t: number): V3 => { const x = lerp(A[0], B[0], t), z = lerp(A[1], B[1], t); return [x, lerp(ground(...A), ground(...B), t) + h - 0.20 * (1 - (2 * t - 1) ** 2), z]; }; for (const p of [A, B]) b.add(log(h + 0.25, 0.055, 0.045, { rng: R, around: 8 }).rot(0, 0, Math.PI / 2), 'wood.old', { at: [p[0], ground(...p) + h / 2, p[1]], rot: [0, R.range(0, 3), 0], color: '#a5835c' }); b.add(tube(Array.from({ length: 9 }, (_, i) => pt(i / 8)), 0.014, { around: 5, seg: 16 }), 'rope');
     [[0.05, 0.30, 0, 1.15], [0.36, 0.62, 4, 1.35], [0.69, 0.94, 2, 1.05]].forEach(([t0, t1, d, l]) => rugs.add(d, (u, v) => { const p = pt(lerp(t0, t1, u)), s = (v - 0.36) * l * 1.55, f = s < 0 ? -1 : 1; return [p[0], p[1] + 0.02 - Math.abs(s), p[2] + f * Math.min(0.045, Math.abs(s)) + 0.03 * Math.sin(u * 9) * Math.abs(s)]; }, 8, 14, (_u, v) => Math.max(0, Math.abs(v - 0.36) - 0.06) * 1.1)); }
-  // [x, z, r] trays of dates and apricots, a line of washing that is all one colour (the dyer's)
+  // [x, z, r] trays of dates and apricots
   const tray = (x: number, y: number, z: number, r: number, c: string): void => { b.add(lathe([[0, 0], [r, 0], [r, 0.05], [r - 0.03, 0.05], [r - 0.05, 0.02], [0, 0.02]], 18, { bevel: 0.004 }), 'wicker', { at: [x, y, z] }); for (let k = 0; k < 26; k++) { const a = k * 2.4, q = Math.sqrt((k + 0.5) / 26) * (r - 0.09); b.add(ball(0.042, 6, 0.75), 'leather', { at: [x + Math.cos(a) * q, y + 0.04, z + Math.sin(a) * q], rot: [0, a, 0], color: c }); } };
   { const h = HOUSES.saffron, Y = 2.0 - PARAPET; b.at([h.x, 0.36, h.z], h.rot, () => { tray(0.95, Y, 0.95, 0.34, '#7a3b1c'); tray(1.72, Y, 0.80, 0.34, '#e08a34'); tray(0.98, Y, 0.16, 0.30, '#5c2a16'); tray(1.75, Y, 0.02, 0.32, '#7a3b1c'); b.add(box(0.8, 0.05, 1.3, { bevel: 0.02 }), 'canvas', { at: [1.36, Y + 0.02, -0.85], color: '#e9dcc0' }); }); }
-  { const h = HOUSES.dyer, Y = 2.45 - PARAPET; b.at([h.x, 0.52, h.z], h.rot, () => { for (const x of [-1.0, 1.65]) b.add(tube([[x, Y - 0.05, -0.5], [x, Y + 1.25, -0.5]], 0.03, { around: 6, seg: 2 }), 'wood.old'); const L = (t: number): V3 => [lerp(-1.0, 1.65, t), Y + 1.2 - 0.13 * (1 - (2 * t - 1) ** 2), -0.5]; b.add(tube(Array.from({ length: 7 }, (_, i) => L(i / 6)), 0.01, { around: 4, seg: 10 }), 'rope'); ([[0.06, 0.24, 0.55], [0.28, 0.40, 0.42], [0.45, 0.66, 0.62], [0.71, 0.78, 0.30], [0.80, 0.87, 0.30]] as const).forEach(([t0, t1, l], k) => b.add(sheet(6, 6, (u, v) => { const p = L(lerp(t0, t1, u)); return [p[0], p[1] - v * l, p[2] + 0.05 * v * Math.sin(u * 7 + k)]; }, { sway: (_u, v) => [0.02, 0, 0.09, v] }), 'linen', { color: ['#3450a0', '#f1e9d6', '#2c3f82', '#4a66b4', '#4a66b4'][k] })); }); }
+  // the white house: its roof is where the star is watched from. Three rings of old gold that turn inside each other, a splinter of it in the middle, and two lamps to read by
+  { const h = HOUSES.dyer, Y = 2.45 - PARAPET; b.at([h.x, 0.52, h.z], h.rot, () => { b.at([0.35, Y, -0.1], 0, () => { b.add(cyl(0.34, 0.44, 0.30, 8, { bevel: 0.03 }), 'sandstone', { at: [0, 0.13, 0], color: '#e6b98c' }); b.add(cyl(0.10, 0.16, 0.34, 8, { bevel: 0.02 }), 'gold', { at: [0, 0.42, 0], color: '#c8994c', jitter: 0 }); for (const [r, rx, rz] of [[0.56, 0.35, 0.25], [0.46, 1.35, -0.3], [0.37, 0.9, 1.1]] as const) b.add(ring(r, 0.028, 32, 6), 'gold', { at: [0, 1.04, 0], rot: [rx, 0, rz], color: '#d8ab5c', jitter: 0 }); b.add(extrude(star(4, 0.2, 0.07), 0.1, { bevel: 0.03 }), ['glow', { emissive: 0.5, night: 0.9, flicker: 0.05 }], { at: [0, 1.04, 0], rot: [0, 0.5, 0], color: '#ff9cc0', jitter: 0 }); });
+    for (const [x, z, s] of [[-0.95, 0.75, 1], [1.6, -0.8, -1]] as const) { b.add(tube([[x, Y - 0.05, z], [x, Y + 0.95, z], [x + s * 0.14, Y + 1.2, z], [x + s * 0.36, Y + 1.12, z]], (t) => 0.034 - 0.012 * t, { around: 6, seg: 9 }), 'wood.old', { color: '#94623f' }); starLamp(b, 0.15, [x + s * 0.36, Y + 1.12, z], 0.1); } }); }
   basket(b, 0.24, 0.26, [5.0, ground(5.0, -5.5), -5.5]); jar(b, 'oil', 0.42, { at: [-0.2, ground(-0.2, -5.7), -5.7], color: '#b5623e' });
   wanderers(b, { at: [-1.6, 0, -6.6], kind: 'hen', n: 4, r: 1.5, ground });
 }
@@ -49,11 +53,10 @@ export class Tracks {
       // round the fire: who sat where, and who went to look after whom
       { c: [[19.0, 16.2], [20.4, 18.4], [22.6, 19.0], [23.6, 17.6]], w: 0.4, k: 1 }, { c: [[25.2, 20.6], [23.4, 21.6], [20.6, 22.0], [18.0, 20.6], [16.0, 18.6], [15.6, 16.0]], w: 0.4, k: 1 }, { c: [[27.6, 23.4], [25.0, 24.4], [23.6, 23.6]], w: 0.4, k: 1 },
     ];
-    const quad = (x: number, z: number, a: number, s: number, toe: number): void => { if (pool(x, z) < 1.02 || rock(x, z) > -0.6) return; const c = Math.cos(a), n = Math.sin(a), o = P.length / 3; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const px = x + (u * c + v * n) * s, pz = z + (-u * n + v * c) * s; P.push(px, ground(px, pz) + 0.045, pz); Q.push(u, v, toe); } I.push(o, o + 2, o + 1, o, o + 3, o + 2); };
+    const quad = (x: number, z: number, a: number, s: number, toe: number): void => { if (pool(x, z) < 1.02 || rock(x, z) > -0.6) return; const c = Math.cos(a), n = Math.sin(a), o = P.length / 3; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const px = x + (u * c + v * n) * s, pz = z + (-u * n + v * c) * s; P.push(px, ground(px, pz) + 0.045, pz); Q.push(u, v, toe, 0); } I.push(o, o + 2, o + 1, o, o + 3, o + 2); };
     for (const l of lines) { const path = new Path(l.c, 1, 9); for (let k = 0; k < l.k; k++) { const off = (k - (l.k - 1) / 2) * l.w + R.range(-0.1, 0.1), ph = R.next(); let i = 0; for (let s = ph * 0.4; s < path.length; s += 0.62 + R.range(-0.05, 0.05)) { const p = path.at(s), a = Math.atan2(p.tx, p.tz), side = (i++ % 2 ? 1 : -1) * 0.13 + off + 0.16 * (noise2(s * 0.3, k * 7) - 0.5) * 2; quad(p.x + Math.cos(a) * side, p.z - Math.sin(a) * side, a + R.range(-0.12, 0.12), 0.175, 1); } } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(Q, 3)); g.setIndex(I);
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, uniforms: { uPow: this.power }, vertexShader: 'attribute vec3 aQ; varying vec2 vQ; void main(){ vQ = aQ.xy; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.0); }',
-      fragmentShader: 'uniform float uPow; varying vec2 vQ; void main(){ vec2 q = vQ*vec2(1.25, 1.02); float r = length(q), e = fwidth(r) + 0.02; float d = smoothstep(0.92 + e, 0.92 - e, r)*smoothstep(0.03, 0.03 + e, abs(q.x) + 0.10*smoothstep(0.3, -0.5, q.y)); gl_FragColor = vec4(mix(vec3(1.0), vec3(0.84, 0.74, 0.74), d*uPow), 1.0); }' }));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(Q, 4)); g.setIndex(I);
+    this.mesh = new THREE.Mesh(g, hazeMat('tracks', { uPow: this.power }, { multiply: true }));
     this.mesh.layers.set(LAYER.REFRACT); this.mesh.renderOrder = -5; this.mesh.name = 'tracks';
   }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }

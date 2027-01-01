@@ -12,7 +12,11 @@ import { SIGNATURE, ctl } from '@/net/protocol';
 import type { Release } from '@/game/release';
 import { def } from '@/levels/testbed/def';
 import { LocalSession } from '@/game/session';
-import { TOWER_IDS, type HeroId } from '@/sim/types';
+import { bitsOf } from '@/content/hand';
+import { TALENTS } from '@/content/heroes';
+import { mendPerks, PERK_IDS } from '@/content/workbench';
+import { handOf } from '@/sim/setup';
+import { TOWER_IDS, type HeroId, type RunSetup, type TowerId } from '@/sim/types';
 import { runSetup } from './net-util';
 import type { LobbyProfile } from '@/ui/lobby-api';
 
@@ -72,7 +76,7 @@ describe('lobby', { timeout: 60000 }, () => {
     const l = await w.wait(w.net.transport().connect(pcs[0].lobby.state.code)); let closed = false; const got: number[] = []; l.onClose = () => { closed = true; }; l.onMessage = (_, d) => got.push(d.length); l.send('ctl', ctl({ m: 'hello', sig: SIGNATURE + 1, key: 'x'.repeat(32), player: null })); await w.run(500); expect(closed).toBe(true); expect(got.length).toBe(1);
   });
   it('everyone sees who the others are and what they have achieved', async () => {
-    const w = new World(BAD), a = w.pc('A'), b = w.pc('B'); const code = await w.wait(a.lobby.create(P('A', { stars: 9, towers: ['watch', 'pins'], cleared: ['cove'], perks: ['yew1', 'warmup'] }))); await w.wait(b.lobby.join(code, P('B', { stars: 41, towers: ['watch', 'lens'], cleared: ['cove', 'mill'] }))); await w.run(400);
+    const w = new World(BAD), a = w.pc('A'), b = w.pc('B'); const code = await w.wait(a.lobby.create(P('A', { stars: 9, towers: ['watch', 'pins'], cleared: ['cove'], perks: PERK_IDS.filter((id) => mendPerks([id], 4).length).slice(0, 2) }))); await w.wait(b.lobby.join(code, P('B', { stars: 41, towers: ['watch', 'lens'], cleared: ['cove', 'mill'] }))); await w.run(400);
     for (const p of [a, b]) { const s = p.lobby.state; expect(s.players.map((q) => [q.stars, q.perks, q.cleared])).toEqual([[9, 2, ['cove']], [41, 0, ['cove', 'mill']]]); expect(s.towers).toEqual(TOWER_IDS.filter((t) => ['watch', 'pins', 'lens'].includes(t))); }
   });
 
@@ -183,6 +187,19 @@ describe('a run that is going already', { timeout: 60000 }, () => {
     const w = new World({}, 23), [a, b, c, d] = await party(w, ['A', 'B', 'C', 'D']); a.lobby.start(); await w.run(2500); a.s!.state.heroes[2].charms.push('x'); c.lobby.leave(); await w.run(500); expect(a.s!.state.heroes[2].state).toBe('gone');
     const e = w.pc('E'); await w.wait(e.lobby.join(a.lobby.state.code, P('Eva', { hero: 'flint' }))); await w.run(2500); expect(e.s!.slot).toBe(2); for (const p of [a, e]) expect(p.lobby.state.players.find((q) => q.name === 'Eva')!.slot).toBe(2); expect(e.playing).toBe(true); expect(a.s!.state.heroes.map((h) => [h.name, h.state])).toEqual([['A', 'alive'], ['B', 'alive'], ['Eva', 'alive'], ['D', 'alive']]); expect(e.s!.state.heroes[2].charms).toEqual(['x']); expect(a.lobby.state.players.length).toBe(4); void b; void d;
     await expect(w.wait(w.pc('C').lobby.join(a.lobby.state.code, P('C')))).rejects.toThrow('started');
+  });
+  it('five people with five hands on four places: what the world goes by is what stands in the setup, also for the one who takes over as host', async () => {
+    const own = Object.values(TALENTS).filter((t) => t.hero === 'flint' && t.level <= 12).map((t) => t.id).slice(0, 1), craft = (k: number): string => '1' + String(k).repeat(5) + '0'.repeat(18), hands: TowerId[][] = [['watch', 'lens'], ['watch', 'pins'], ['thimble', 'globe'], ['globe', 'lens'], ['pins', 'lens']], root = PERK_IDS.filter((id) => mendPerks([id], 60).length === 1), stars = [[root[0]], [root[1]], [root[2]], [root[0], root[1]], [root[1], root[2]]], gifts = [[], ['dash12b'], ['dash12c'], [], ['dash12a', ...own]];
+    const card = (k: number, x: Partial<LobbyProfile> = {}): LobbyProfile => P('ABCDE'[k], { towers: [...hands[k]], hand: hands[k], craft: craft(k), perks: stars[k], stars: 60, mastery: 12, talents: gifts[k], ...x });
+    const w = new World({}, 31), pcs: Pc[] = []; for (let k = 0; k < 4; k++) pcs.push(w.pc('ABCD'[k])); const [a, b, c] = pcs, code = await w.wait(a.lobby.create(card(0))); for (let k = 1; k < 4; k++) await w.wait(pcs[k].lobby.join(code, card(k))); a.lobby.setLevel('testbed', 'proper', 'campaign'); await w.run(400); a.lobby.start(); await w.run(2500);
+    const same = (p: Pc, who: string[]): void => {
+      const setup = (p.lobby as unknown as { host: { run: { setup: RunSetup } } }).host.run.setup, sim = (p.s as unknown as { sim: { w: { heroes: { h: { hand: number; craft: string }; perks: string[]; talents: Set<string> }[] } } }).sim; expect(setup.players.map((q) => q.name)).toEqual(who);
+      setup.players.forEach((q, i) => { const x = sim.w.heroes[i]; expect([x.h.hand, x.h.craft, [...x.perks], [...x.talents]], q.name).toEqual([bitsOf(handOf(setup, i)), q.craft, q.perks, q.talents]); const k = 'ABCDE'.indexOf(q.name); expect([handOf(setup, i), q.craft, q.perks], q.name).toEqual([hands[k], craft(k), stars[k]]); });
+    };
+    same(a, ['A', 'B', 'C', 'D']); for (const [i, p] of pcs.entries()) p.s!.send(i, { t: 'ready', on: true }); await w.run(3000); expect(a.s!.state.phase).toBe('wave');   // so the picture the next host gets was taken while C was still there
+    c.lobby.leave(); await w.run(500); const e = w.pc('E'); await w.wait(e.lobby.join(code, card(4, { hero: 'flint' }))); await w.run(2500); expect(e.s!.slot).toBe(2); same(a, ['A', 'B', 'E', 'D']);
+    const h = a.s!.state.heroes[2]; expect(h.hero).toBe('linnea'); expect((a.lobby as unknown as { host: { run: { setup: RunSetup } } }).host.run.setup.players[2].talents).toEqual(['dash12a']); expect(e.s!.state.heroes[2]).toMatchObject({ hand: h.hand, craft: h.craft }); expect(a.s!.state.unlocked).toEqual(expect.arrayContaining(hands.flat()));
+    expect(a.lobby.handOver()).toBe('B'); w.pcs = [b, pcs[3], e]; await w.run(9000); expect(b.lobby.state.isHost).toBe(true); expect(b.s!.state.phase).toBe('build'); same(b, ['A', 'B', 'E', 'D']);
   });
   it('a phone that slept for five minutes, and has no Wi-Fi at first, finds its way back to the same figure', async () => {
     const w = new World({}, 28), [a] = await party(w, ['A']); let asleep = false; const held: (() => void)[] = [], clock: Clock = { now: () => w.clock.now(), after: (ms, fn) => { let off = false; const stop = w.clock.after(ms, () => { if (asleep) held.push(() => { if (!off) fn(); }); else fn(); }); return () => { off = true; stop(); }; } };

@@ -17,19 +17,19 @@ export function meltTexture(): THREE.DataTexture { const n = 384, d = new Uint8A
 
 export function paintAsh(T: Terrain): void {
   const mat = T.mesh.material as THREE.MeshStandardMaterial; patchMaterial(mat, ...(mat.userData.patches as Patch[]), {
-    key: 'cinders-ash', uniforms: { ...uAsh, tNoise2: U.tNoise },
+    key: 'cinders-ash2', uniforms: { ...uAsh, tNoise2: U.tNoise },
     fragPars: /* glsl */`${POOL_GLSL} uniform sampler2D tTracks, tNoise2, tMelt, tCrack; uniform float uHeat; vec2 aSl; vec3 aAlb, aHot, aEmb;
       const vec3 ASH = ${ink('#6c6b92')}, ASH_L = ${ink('#928fb0')}, ASH_D = ${ink('#514f7a')}, SOOT = ${ink('#343154')}, BLACK = ${ink('#3e3a64')}, BLACK_L = ${ink('#4a4574')}, GREY = ${ink('#8f8aa8')}, GREY_L = ${ink('#aaa5bc')}, PLATE = ${ink('#48466c')}, PLATE_L = ${ink('#57557e')};`,
     fragColor: /* glsl */`
       vec2 xz = vWPos.xz; vec4 tr = texture2D(tTracks, xz/${(HALF * 2).toFixed(1)} + .5); vec3 base = diffuseColor.rgb; vec2 rp = vec2(dot(xz, vec2(.98, .17)), dot(xz, vec2(-.17, .98)));
-      float isAsh = smoothstep(.100, .125, gdB.g)*smoothstep(.04, .09, gdB.b - gdB.r), isPlate = smoothstep(.095, .080, gdB.g)*smoothstep(.02, .05, gdB.b - gdB.r), n1 = texture2D(tNoise2, xz*.027).a, big = texture2D(tNoise2, rp*vec2(.0095, .034)).r, fin = texture2D(tNoise2, rp*vec2(.028, .095) + .37).r, mid = smoothstep(13., 26., length(xz + vec2(0., 2.)));
+      float isAsh = smoothstep(.100, .125, gdB.g)*smoothstep(.04, .09, gdB.b - gdB.r), isPlate = smoothstep(.095, .080, gdB.g)*smoothstep(.02, .05, gdB.b - gdB.r), n1 = texture2D(tNoise2, xz*.027).a, big = texture2D(tNoise2, rp*vec2(.0062, .0205)).r, fin = texture2D(tNoise2, rp*vec2(.019, .060) + .37).r, mid = smoothstep(17., 31., length(xz + vec2(0., 2.)) + (n1 - .5)*9.);
       { float lost = smoothstep(.50, .61, texture2D(tNoise2, xz*.019 + .3).r); tr.ba *= 1. - lost; aSl = (tr.rg - .5)*2.5*(1. - lost)*isAsh; }
-      // ash lies in long tongues, two tones, quiet in the middle
-      float q = (big*.78 + fin*.22)*3.2, cw = fwidth(q), k = fract(q), calm = smoothstep(.34, .58, n1)*smoothstep(.45, .12, cw), back = smoothstep(.34, .95, k)*(1. - smoothstep(1. - max(cw*1.2, .015), 1., k)); vec3 a = mix(ASH, ASH_D, back*(.35 + .55*calm)*(.40 + .60*mid));
+      // ash lies in long tongues, few and large, two tones; where most of the fighting is done they are only hinted at
+      float q = (big*.84 + fin*.16)*2.3, cw = fwidth(q), k = fract(q), calm = smoothstep(.34, .58, n1)*smoothstep(.45, .12, cw), back = smoothstep(.34, .95, k)*(1. - smoothstep(1. - max(cw*1.2, .015), 1., k)); vec3 a = mix(ASH, ASH_D, back*(.30 + .50*calm)*(.26 + .62*mid));
       // two more large tones: soot, nearly black, and the pale ash that came down last, with a shaded lip where a drift ends
       vec4 md = texture2D(tMelt, xz/${(HALF * 2).toFixed(1)} + .5); float gy = md.b*2. - 1. + (fin - .5)*.42, so = md.g*2. - 1. + (fin - .5)*.36, sw = max(fwidth(so), .01);
-      a = mix(a, ASH_D, smoothstep(-.17, -.15, gy)*.5); a = mix(a, mix(GREY, GREY_L, smoothstep(.36, .38, gy + (big - .5)*.5)*.8), smoothstep(0., .02, gy)*(.62 + .30*mid));
-      float dark = smoothstep(-sw, sw, so)*(.80 + .16*mid); a = mix(a, mix(BLACK, BLACK_L, smoothstep(.52, .54, fin + (n1 - .5)*.4)), dark);
+      a = mix(a, ASH_D, smoothstep(-.17, -.15, gy)*(.18 + .26*mid)); a = mix(a, mix(GREY, GREY_L, smoothstep(.36, .38, gy + (big - .5)*.5)*.8), smoothstep(0., .02, gy)*(.26 + .46*mid));
+      float dark = smoothstep(-sw, sw, so)*(.34 + .50*mid); a = mix(a, mix(BLACK, BLACK_L, smoothstep(.52, .54, fin + (n1 - .5)*.4)), dark);
       vec3 wn = normalize(vWNrm); float wob = (fin - .5)*.05; a = mix(a, ASH_L, celStep(.045, -wn.x*.95 - wn.z*.3 + wob, .006)*(.80 - .55*dark)); a = mix(a, ASH_D, celStep(.075, wn.x*.95 + wn.z*.3 + wob, .008)*.80); a = mix(a, SOOT, celStep(.07, 1. - wn.y, .008)*step(0., wn.x)*.45);
       a = mix(a, ASH_D, celStep(.17, tr.b, .05)*.55); a = mix(a, ASH_L, celStep(.55, tr.b + (fin - .5)*.10, .04)*.7);
       // cooled melt: one dark sheet, a few ropes where it wrinkled, its cracks only hinted at

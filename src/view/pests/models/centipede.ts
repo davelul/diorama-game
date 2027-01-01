@@ -1,82 +1,105 @@
-/** Forty-two legs, counted twice: a dragon that takes the shape of the road its head has already walked. */
+/**
+ * centipede: the Lindworm. A carved dragon's head with a mane of moss, two front legs, and behind them a walking wall: nine links of slate with light in the joints and standing stones along the back, the last of them a club.
+ * It takes the shape of the road its head has already walked. Twenty-one pieces carry the nine links: the sim measures it along those. (The name of the file is older than the monster.)
+ */
 import { clamp01, lerp } from '@/core/math';
 import type { PathSample } from '@/sim/path';
-import { bite, ease, flinch, fract, pulse } from '../anim';
-import { Peg, type Rig } from '../rig';
-import { hex, PAT, Sculpt, ss, type V3 } from '../sculpt';
+import { chomp, ease, flinch, fract, pulse } from '../anim';
+import { dragonHead } from '../dragon';
+import { paw, SKY } from '../kit';
+import { Leg, type Rig } from '../rig';
+import { curve, far, hex, mixc, PAT, prof, Sculpt, ss, vec, type Skin, type V3 } from '../sculpt';
 import type { PestModel, PestView, PoseEnv } from '../types';
-import { crown, eyePair, IVORY, mouth, spine } from './parts';
+import { crown, spine } from './parts';
+import { crack, glowing, ribbon, rock, slab, STONE } from './stone';
 
-const N = 21, D = 0.40, Z0 = 0.46, H = 0.40;
+const N = 21, D = 0.40, Z0 = 0.46, H = 0.40, LINKS = 9, TAU = 6.28318;
+/* bones: 0 head, 1…21 pieces */ const JAW = 22, LEG = 23 /* 23 24 left, 25 26 right */, MANE = 27 /* left, middle, right */, LIGHT = 30 /* nine, one for every link */, CLUB = 39, NB = 40;
+/** the piece that carries link j */ const pieceOf = (j: number): number => 3 + 2 * j;
 const zs = Array.from({ length: N }, (_, i) => -(Z0 + i * D));
 const PX = new Float32Array(N + 3), PY = new Float32Array(N + 3), PZ = new Float32Array(N + 3), Q: PathSample = { x: 0, z: 0, tx: 0, tz: 0 };
 const dist = (k: number): number => (k === 0 ? 0 : Z0 + (k - 1) * D);
 /** place bone i so that rest point c lands on (x,y,z) with the given attitude */
 function place(r: Rig, i: number, cy: number, cz: number, x: number, y: number, z: number, yaw: number, pitch: number, roll: number, s: number): void { r.root(i, 0, 0, 0, yaw, pitch, roll, s); r.pt(i, 0, cy, cz); const o = r.o + i * 12; r.M[o + 3] = x - r.px; r.M[o + 7] = y - r.py; r.M[o + 11] = z - r.pz; }
 
+/** the tail blow: how far it is bent round (radians over the whole tail) and how high it hangs, by the share of the act. It lands at 0.84, when the sim strikes */
+const lash = (p: number): [number, number] => (p < 0.42 ? [-1.25 * ease(p / 0.42), 0.55 * ease(p / 0.42)] : p < 0.84 ? [lerp(-1.25, 4.3, Math.pow((p - 0.42) / 0.42, 1.7)), 0.55 + 0.75 * Math.sin(Math.PI * clamp01((p - 0.42) / 0.42)) - 0.55 * ease((p - 0.60) / 0.24)] : [4.3 - 0.5 * ease((p - 0.84) / 0.16), 0]);
 function layout(v: PestView, env: PoseEnv): void {
   const s = v.scale, sy = Math.sin(v.yaw), cy = Math.cos(v.yaw), road = v.road; let ox = 0, oz = 0, use = false;
   if (road) { road.at(Math.max(0, v.s), v.lane, Q); ox = v.x - Q.x; oz = v.z - Q.z; use = Math.hypot(ox, oz) < 4; }
-  const curl = v.act === 'curl' ? ease(v.actW) * (1 - ease((v.actP - 0.86) / 0.14) * 0.6) : 0; const a0 = v.yaw + Math.PI / 2, R0 = 1.72 * s, cx = v.x - R0 * Math.sin(a0), cz = v.z - R0 * Math.cos(a0); let th = 0;
-  const hurry = v.act === 'charge' ? 1 : 0, rear = (v.act === 'roar' ? v.actW : 0) + (v.act === 'sweep' ? 0.55 * v.actW : 0) + 0.25 * v.attack, sweep = v.act === 'sweep' ? Math.sin(v.actP * Math.PI * 3) * v.actW : 0;
+  const curl = v.act === 'curl' ? ease(v.actW) * (1 - ease((v.actP - 0.86) / 0.14) * 0.6) : 0, a0 = v.yaw + Math.PI / 2, R0 = 1.90 * s, cx = v.x - R0 * Math.sin(a0), cz = v.z - R0 * Math.cos(a0); let th = 0;
+  const hurry = v.act === 'charge' ? v.actW : 0, rear = (v.act === 'roar' ? v.actW : 0) + (v.act === 'summon' ? 0.6 * v.actW : 0) + 0.20 * v.attack * (0.5 - 0.5 * chomp(v)) + (v.act === 'sweep' ? 0.30 * v.actW : 0), [bend, high] = v.act === 'sweep' ? lash(v.actP) : [0, 0], lw = v.act === 'sweep' ? v.actW : 0; let turn = 0, lx = 0, lz = 0;
   for (let k = 0; k < N + 2; k++) {
     const d = dist(k) * s; let x: number, z: number, tx = sy, tz = cy, y: number, under = 0;
     if (use) { const a = v.s - d; road!.at(Math.max(0, a), v.lane, Q); tx = Q.tx; tz = Q.tz; const f = Math.exp(-d / 2.6); x = Q.x + ox * f; z = Q.z + oz * f; if (a < 0) { const o = Math.min(-a, 0.7); x -= tx * o; z -= tz * o; under = -a; } } else { x = v.x - sy * d; z = v.z - cy * d; }
     y = env.ground(x, z); if (under > 0) y = env.ground(Q.x, Q.z) - Math.max(0, under - 0.35) * 0.95;
-    const wv = Math.min(1, d / 1.5) * (0.05 + 0.10 * v.run + 0.05 * hurry) * (1 - v.sleep) + (v.death >= 0 ? 0.28 * Math.max(0, 1 - v.death / 1.3) * Math.min(1, d) : 0), w = Math.sin(d * 1.25 - v.walk * 1.7 - v.clock * (v.death >= 0 ? 16 : 0.5)) * wv; x += tz * w; z -= tx * w;
-    const L = Math.max(0, 1 - d / (2.6 * s)), lift = Math.pow(L, 1.35) * rear * 1.75 * s; y += lift; if (sweep) { const q = L * sweep * 1.5 * s; x += tz * q; z -= tx * q; }
-    if (rear > 0.01) { const back = Math.pow(L, 1.35) * rear * 0.7 * s; x -= tx * back; z -= tz * back; }
-    if (curl > 0.001) { if (k > 0) { const R = Math.max(0.55 * s, R0 - (1.0 * s * th) / 6.283); th += ((k === 1 ? Z0 : D) * s) / R; } const R = Math.max(0.55 * s, R0 - (1.0 * s * th) / 6.283), a = a0 + th, gx = cx + R * Math.sin(a), gz = cz + R * Math.cos(a); x = lerp(x, gx, curl); z = lerp(z, gz, curl); y = lerp(y, env.ground(gx, gz) + (k < 3 ? 0.10 * s : 0), curl); }
+    // it swims along the road: a slow S that runs back through the whole body
+    const wv = Math.min(1, d / 2) * (0.06 + 0.15 * v.run + 0.03 * hurry) * (1 - v.sleep) * (v.death >= 0 ? Math.max(0, 1 - v.death / 0.8) : 1), w = Math.sin(d * 0.95 - v.walk * 1.25 - v.clock * 0.5) * wv; x += tz * w; z -= tx * w;
+    if (lw > 0.001 && k > 3) { const q = (bend * lw) / (N - 3); turn += q * (0.6 + 0.8 * ((k - 3) / (N - 3))); const h = Math.atan2(tx, tz) + turn, st = D * s; lx -= Math.sin(h) * st; lz -= Math.cos(h) * st; x = lerp(x, lx, lw); z = lerp(z, lz, lw); y += high * lw * s * Math.pow((k - 3) / (N - 3), 1.4); } else { lx = x; lz = z; }
+    const L = Math.max(0, 1 - d / (2.8 * s)), lift = Math.pow(L, 1.35) * rear * 1.55 * s; y += lift; if (rear > 0.01) { const back = Math.pow(L, 1.35) * rear * 0.7 * s; x -= tx * back; z -= tz * back; }
+    if (curl > 0.001) { if (k > 0) { const R = Math.max(0.62 * s, R0 - (1.15 * s * th) / 6.283); th += ((k === 1 ? Z0 : D) * s) / R; } const R = Math.max(0.62 * s, R0 - (1.15 * s * th) / 6.283), a = a0 + th, gx = cx + R * Math.sin(a), gz = cz + R * Math.cos(a); x = lerp(x, gx, curl); z = lerp(z, gz, curl); y = lerp(y, env.ground(gx, gz) + 0.34 * s * ss(4, 0, k) + 0.25 * s * ss(13, 21, k), curl); }
     PX[k] = x; PY[k] = y; PZ[k] = z;
   }
 }
 export function centipede(): PestModel {
-  const s = new Sculpt(), legs: Peg[] = []; const teal = hex('#0f9c98'), indigo = hex('#26307c'), orange = hex('#ff8a1e'), saff = hex('#ffc62e'), coral = hex('#f0402c'), cream = hex('#ffe6b0'), black = hex('#2a1630');
-  // bones: 0 head, 1..21 pieces, 22..27 feelers (3 each), 28/29 poison claws, 30/31 whiskers, 32.. legs, the last pair trailing as a tail
-  s.loft({ path: (t) => [0, 0.34, -0.12 - 8.42 * t], sec: (t) => { const q = Math.sqrt(Math.min(1, Math.min(t * 40, (1 - t) * 26) + 0.02)) * (1 - 0.22 * ss(0.5, 1, t)); return [0.36 * q, 0.20 * q, 0.20 * q]; }, n: 8, m: -42, ts: 'lin' }, { col: cream, col2: orange, pat: PAT.stripe, a2: 0.35, uv: (p) => [0, (-p.z - Z0) / D + 0.5], bone: spine(zs, 1, 0.5) });
-  for (let i = 0; i < N; i++) { // one car after another, every other one bigger
-    const z = zs[i], big = i % 2 === 0, w = 0.545 * (1 - 0.24 * ss(12, 20, i)) * (i === 0 ? 0.90 : 1) * (big ? 1.04 : 0.95), hh = big ? 0.375 : 0.33, f0 = big ? 0.225 : 0.19, f1 = big ? 0.285 : 0.235;
-    s.film((u, q) => { const a = lerp(-1.62, 1.62, u), c = Math.cos(a), sn = Math.sin(a), k = lerp(0.93, 1.06, q); return [Math.sign(sn) * Math.pow(Math.abs(sn), 0.86) * w * k, 0.33 + (c > 0 ? Math.pow(c, 0.72) * hh * k : c * 0.4) + 0.03 * q, z + lerp(f0, -f1, q)]; }, 12, 2, { col: big ? teal : indigo, col2: orange, a2: i / N, pat: PAT.plate, uv: (p) => [(p.u - 0.5) * 2, p.v], gloss: 1, bone: 1 + i });
-    s.film((u, q) => { const a = lerp(-1.62, 1.62, u), c = Math.cos(a), sn = Math.sin(a), k = lerp(1.06, 0.84, q); return [Math.sign(sn) * Math.pow(Math.abs(sn), 0.86) * w * k, 0.33 + (c > 0 ? Math.pow(c, 0.72) * hh * k : c * 0.4) + 0.03 * (1 - q), z + lerp(-f1, 0, q)]; }, 9, 1, { col: black, bone: 1 + i }, true);
-    if (big && i < 19) s.loft({ path: [[0, 0.68, z + 0.08], [0, 0.86 - 0.006 * i, z - 0.06], [0, 0.94 - 0.012 * i, z - 0.26]], sec: (t) => [0.055 * (1 - t) + 0.004, 0.13 * (1 - t) + 0.004], n: 5, m: 3, ts: 'lin' }, { col: orange, col2: saff, pat: PAT.trim, a2: 0.55, bone: 1 + i }); // a fin on every carriage
+  const s = new Sculpt(), legs: Leg[] = [], K = 1.72, hide = { lo: hex('#3c4396'), hi: STONE.hi }, bone: Skin = { col: SKY.bone, col2: SKY.boneDeep };
+  // ------------------------------------------------ the head: the same skull every dragon has, cut in slate
+  const h = dragonHead(s, { at: [0, 0.470, -0.02], k: K, head: 0, jaw: JAW, lo: hide.lo, hi: hide.hi, pale: STONE.dim, ivory: SKY.bone, frill: STONE.mossMid, frill2: hex('#ff8a5a'), eye: STONE.crack, light: STONE.crack, rim: SKY.gold, under: STONE.lo, fins: false });
+  const P = (x: number, y: number, z: number): V3 => [x * K, 0.470 + y * K, -0.02 + z * K];
+  // the nose rolls up like the stem of a ship
+  { const c: V3 = P(0, 0.150, 0.500), f = curve(Array.from({ length: 13 }, (_, i) => { const t = i / 12, a = -2.05 + 6.9 * t, R = lerp(0.215, 0.050, Math.pow(t, 0.8)); return [0, c[1] + Math.sin(a) * R, c[2] + 0.02 - Math.cos(a) * -R] as V3; })); s.loft({ path: f, up: [1, 0, 0], sec: (t) => { const q = prof([[0, 0.092], [0.4, 0.078], [0.85, 0.046], [1, 0.030]])(t); return [q * 1.15, q]; }, n: 6, m: 15, ts: 'lin' }, { col: SKY.bone, col2: SKY.boneDeep, pat: PAT.stripe, a2: 0.16, uv: (p) => [0, p.v * 6], bone: 0 }); }
+  // a spiral of light at either nostril, the sign of this people
+  for (const d of [1, -1]) { const c: V3 = P(0.098 * d, 0.030, 0.415), m = far() ? 8 : 14, A: V3[] = [], U: V3[] = []; for (let i = 0; i <= m; i++) { const t = i / m, a = 2.2 + t * 8.6, r = 0.018 + 0.100 * t; A.push([c[0] + (0.022 - 0.02 * t) * d, c[1] + Math.sin(a) * r * 0.86, c[2] + Math.cos(a) * r]); U.push([d, 0.25, 0.1]); } ribbon(s, A, U, (t) => 0.012 + 0.016 * t, { ...glowing(0.18), bone: 0 }); }
+  // mane: moss in three locks that swing after the head, roots hanging under it
+  const M0: V3 = [0, 0.56, -0.20]; for (let i = 0; i < (far() ? 9 : 15); i++) { const q = far() ? i * 1.75 : i, a = -1.75 + (3.5 * q) / 14, big = i % 3 === 1, l = (big ? 0.78 : i % 3 ? 0.60 : 0.47) * (1 - 0.15 * Math.abs(a) / 1.75), b = a < -0.6 ? MANE + 2 : a > 0.6 ? MANE : MANE + 1, x = Math.sin(a), y = Math.cos(a); s.tuft([x * 0.27, M0[1] + y * 0.20 - 0.04, M0[2] - 0.05 * (i % 2)], [x * 0.95, y * 0.80 + 0.12, -0.85], l, big ? 0.155 : 0.125, [x, y, 0.3], { col: i % 2 ? STONE.mossMid : mixc(STONE.mossMid, STONE.mossLo, 0.5), col2: STONE.moss, bone: b }, { bend: [0, -0.35, -0.1], flat: 0.5 }); }
+  for (const [x, l, k] of [[0.20, 0.52, 0.045], [-0.24, 0.42, 0.040], [0.06, 0.34, 0.036], [-0.08, 0.60, 0.046]] as const) s.tube([[x, 0.36, -0.06], [x * 1.3, 0.36 - l * 0.45, -0.16], [x * 1.1 + 0.05, 0.36 - l * 0.62, -0.36]], [k, k * 0.7, 0.006], { col: STONE.earth, col2: STONE.earthLo, pat: PAT.stripe, a2: 0.35, uv: (p) => [0, p.v * 5], bone: x > 0 ? MANE : MANE + 2 }, 4, 4);
+  // ------------------------------------------------ what bends: a dark body with fire in it, seen only where the links part
+  s.loft({ path: (t) => [0, 0.335, 0.10 - 8.55 * t], sec: (t) => { const q = (1 - 0.48 * ss(0.35, 1, t)) * Math.min(1, 0.55 + t * 9); return [0.400 * q, 0.240 * q, 0.190 * q]; }, n: 8, m: far() ? 21 : 34, ts: 'lin' }, { col: (p) => mixc(mixc(hide.lo, STONE.dim, ss(0.30, 0.12, p.y)), STONE.deep, ss(-0.72, -0.95, p.z)), col2: STONE.crack, pat: PAT.lit, a2: 0.30, uv: (p) => [0, p.z > -0.95 ? 0 : 0.5 + 0.5 * Math.cos(((-p.z - 0.86) / 0.80) * TAU)], bone: spine(zs, 1, 0.5) });
+  const WIDE = prof([[0, 0.560], [0.2, 0.665], [0.42, 0.690], [0.7, 0.560], [1, 0.390]]), TALL = prof([[0, 0.500], [0.25, 0.600], [0.45, 0.610], [0.72, 0.480], [1, 0.330]]);
+  // ------------------------------------------------ nine links and their standing stones, big and small by turns
+  const STAND: [number, number, number, number][] = [[0.34, 0.11, 0.17, -0.05], [0.96, 0.150, 0.290, 0.05], [0.56, 0.120, 0.215, -0.05], [0.30, 0.10, 0.18, 0.06], [0.82, 0.140, 0.260, -0.05], [0.36, 0.10, 0.17, 0.05], [0.64, 0.115, 0.215, 0.03], [0.24, 0.09, 0.14, -0.03], [0.42, 0.090, 0.160, 0.02]];
+  for (let j = 0; j < LINKS; j++) {
+    const b = pieceOf(j), z = zs[b - 1], t = j / (LINKS - 1), w = WIDE(t), hh = TALL(t), green = j === 2 || j === 5; slab(s, { z, y: 0.065, w, h: hh, f: 0.49, b: 0.46, step: 0.13, thick: 0.085, k: 7, span: 1.52, peak: 0.07, keel: 0.03, from: 0.10, glow: 0.085, lamp: LIGHT + j, bone: b, seed: 30 + j, green: green ? 0.80 : undefined, heat: 0.06 + 0.92 * (1 - t) * 0.95, rim: 0.040, narrow: 0.02, lip: true });
+    const [l, rx, rz, x] = STAND[j], top = 0.065 + hh * 1.07, sd = j % 2 ? 1 : -1, R = rock(s, [x, top + l * 0.38, z - 0.02 - l * 0.13], [rx, l * 0.62, rz], { seed: 70 + j * 3, n: 0, bone: b, rot: [-0.30 - 0.05 * (j % 3), 0.20 * sd, x * 1.4], cut: [[[1, 0.10, 0.05 * sd], 1], [[-1, 0.14, 0.04], 1], [[0, 0.16, 1], 1], [[0, 0.06, -1], 1], [[0, -1, 0], 1], [[0, 1, 0.55 * sd], 0.80 + 0.03 * (j % 3)], [[0.10, 1, -0.75 * sd], 0.84], ...(far() ? [] : [[[1, 0.1, 0.9], 1.18], [[-1, 0.1, 0.9], 1.22], [[1, 0.05, -0.9], 1.20], [[-1, 0.1, -0.9], 1.16], [[1, 0.9, 0.1], 1.16], [[-1, 0.9, -0.1], 1.20]] as [V3, number][])], rim: 0.024, green: j === 1 || j === 4 ? 0.50 : undefined });
+    if (l > 0.4) for (const d of [1, -1]) { const u = rx, g = (y: number, zz: number): V3 => [d * u, y * l * 0.62 - zz * rz * 0.3 * 0, zz * rz - y * l * 0.20], o = { bone: LIGHT + j, mid: 2, lift: 0.010, k: 1 }; crack(s, R, [g(-0.62, -0.08), g(0.66, -0.08)], 0.034, o); if (j % 3 === 1) { crack(s, R, [g(0.62, -0.08), g(0.18, 0.62)], 0.030, o); crack(s, R, [g(0.18, -0.08), g(-0.22, 0.55)], 0.030, o); } else { crack(s, R, [g(0.62, -0.08), g(0.28, 0.58)], 0.030, o); crack(s, R, [g(0.28, 0.58), g(-0.06, -0.08)], 0.030, o); } } // a rune: it says whose it is
+    if (green && !far()) for (let i = 0; i < 4; i++) { const a = -0.7 + i * 0.45; s.tuft([Math.sin(a) * w * 1.05, 0.065 + Math.cos(a) * hh * 1.05, z - 0.30 + 0.16 * (i % 2)], [Math.sin(a), 0.9, -0.4], 0.19, 0.050, [0, 0.4, 1], { col: STONE.mossMid, col2: STONE.moss, bone: b }); }
   }
-  const C: V3 = [0, 0.50, 0.10], R: V3 = [0.56, 0.40, 0.50]; s.ball(C, R, { col: coral, gloss: 0.9, bone: 0 }, 16, 11); s.ball([0, 0.30, 0.10], [0.46, 0.17, 0.42], { col: cream, bone: 0 }, 11, 6);
-  eyePair(s, C, R, { yaw: 0.56, pitch: 0.34, r: [0.235, 0.225], iris: saff, lid: hex('#8f1a24'), slant: 0.80, bone: 0, up: 0.58, n: 18 }); mouth(s, C, R, { pitch: -0.26, r: [0.250, 0.150], skin: coral, fang: 1, bone: 0 }); s.lens([0, 0.875, 0.02], [0.12, 0.25, 0.04], 0, 1.45, { col: saff, bone: 0 }, 4, 1);
+  // ------------------------------------------------ the club
+  { const z = zs[N - 1] - 0.16, c: V3 = [0, 0.42, z], R = rock(s, c, [0.450, 0.400, 0.440], { seed: 88, n: 20, bone: N, rough: 0.40, rim: 0.026 }); for (const [x, y, q, l] of [[1, 0.10, 0.05, 0.34], [-1, 0.16, -0.1, 0.30], [0.35, 1, -0.15, 0.36], [-0.45, 0.72, -0.72, 0.30], [0.50, 0.30, -0.95, 0.38], [-0.30, -0.1, -1, 0.26], [-0.55, 0.75, 0.55, 0.24]] as const) { const d = vec.norm([x, y, q]), a = R.at(d, -0.10), X = vec.norm(vec.cross(d, [0.3, 0.2, 0.9])), Y = vec.cross(d, X), n = far() ? 3 : 4, B: V3[] = Array.from({ length: n }, (_, i) => { const e = (i / n) * TAU; return [0, 1, 2].map((m) => a[m] + (X[m] * Math.cos(e) + Y[m] * Math.sin(e)) * 0.150) as V3; }), tip = [0, 1, 2].map((m) => a[m] + d[m] * (l + 0.10)) as V3; s.facets([...B, tip], Array.from({ length: n }, (_, i) => [i, (i + 1) % n, n]), [...Array(n).fill(0), 1], { ...bone, pat: PAT.trim, a2: 2, bone: N }); }
+    crack(s, R, [[-0.75, 0.55, 0.45], [-0.25, 0.9, 0.25], [0.15, 0.9, -0.20], [0.70, 0.65, -0.25]], 0.060, { bone: CLUB }); crack(s, R, [[0.10, 0.9, -0.15], [0.05, 0.55, -0.80], [0.25, 0.05, -0.95]], 0.042, { bone: CLUB, mid: 0.2 }); }
+  // ------------------------------------------------ two front legs, bowed like a lizard's
   for (const d of [1, -1]) {
-    s.tube([[0.36 * d, 0.76, -0.02], [0.52 * d, 1.00, -0.16], [0.50 * d, 1.22, -0.42]], [0.115, 0.090, 0.006], { col: orange, col2: cream, pat: PAT.trim, a2: 0.55, gloss: 0.8, bone: 0 }, 6, 6); // horns, as a dragon should have
-    const a = d > 0 ? 22 : 25, A: V3[] = [[0.16 * d, 0.80, 0.36], [0.42 * d, 1.14, 0.66], [0.80 * d, 1.22, 1.00], [1.20 * d, 1.02, 1.30]]; for (let i = 0; i < 3; i++) s.tube([A[i], [(A[i][0] + A[i + 1][0]) / 2, (A[i][1] + A[i + 1][1]) / 2 + 0.05, (A[i][2] + A[i + 1][2]) / 2], A[i + 1]], [[0.062, 0.055, 0.048, 0.042][i], [0.062, 0.055, 0.048, 0.042][i + 1]], { col: orange, col2: indigo, pat: PAT.stripe, a2: 0.45, uv: (p) => [0, p.v * 2 + 0.2], bone: a + i }, 5, 4); s.ball(A[3], 0.095, { col: saff, gloss: 0.8, bone: a + 2 }, 8, 5);
-    const j = d > 0 ? 28 : 29; s.tube([[0.36 * d, 0.24, 0.08], [0.62 * d, 0.22, 0.42], [0.50 * d, 0.22, 0.78], [0.14 * d, 0.24, 0.90]], [0.140, 0.130, 0.090, 0.006], { col: black, col2: saff, pat: PAT.trim, a2: 0.72, gloss: 1, bone: j }, 8, 10);
-    s.tube([[0.34 * d, 0.36, 0.48], [0.68 * d, 0.30, 0.62], [0.98 * d, 0.38, 0.46], [1.22 * d, 0.32, 0.18]], [0.030, 0.030, 0.026, 0.008], { col: saff, bone: d > 0 ? 30 : 31 }, 4, 8);
+    const b = LEG + (d > 0 ? 0 : 2), hip: V3 = [0.40 * d, 0.440, -0.900], knee: V3 = [0.860 * d, 0.600, -1.020], foot: V3 = [0.940 * d, 0, -0.700]; s.limb(hip, knee, 0.185, 0.135, { col: hide.lo, bone: b }, { n: 7, m: 4, belly: 0.1 }); s.limb(knee, [foot[0], 0.13, foot[2] - 0.05], 0.125, 0.100, { col: hide.lo, bone: b + 1 }, { n: 7, m: 4 });
+    rock(s, [0.800 * d, 0.640, -1.000], [0.210, 0.165, 0.190], { seed: d > 0 ? 61 : 64, n: 12, bone: b, rough: 0.45, rot: [0, 0, -0.5 * d], rim: 0.022 }); rock(s, [0.930 * d, 0.290, -0.790], [0.135, 0.175, 0.125], { seed: d > 0 ? 66 : 69, n: 10, bone: b + 1, rough: 0.4, rot: [0.35, 0, 0], rim: 0.020 }); paw(s, [foot[0], 0.085, foot[2] + 0.02], [0.18 * d, -0.08, 1], 0.215, { col: hide.lo }, { ...bone, pat: PAT.trim, a2: 2 }, b + 1, { curl: 0.28, spread: 0.55 }); legs.push(new Leg({ hip, knee, foot, bone: b, ph: d > 0 ? 0 : 0.5 }));
   }
-  let b = 32; const tail: number[] = [];
-  for (let i = 0; i < N; i++) for (const d of [1, -1]) {
-    const z = zs[i], m = (p: V3): V3 => [p[0] * d, p[1], p[2]], back = ss(8, 20, i);
-    if (i === N - 1) { s.tube([m([0.20, 0.34, z - 0.10]), m([0.44, 0.50, z - 0.60]), m([0.74, 0.44, z - 1.10]), m([0.86, 0.62, z - 1.52])], [0.110, 0.100, 0.075, 0.008], { col: coral, col2: saff, pat: PAT.stripe, a2: 0.40, uv: (p) => [0, p.v * 4], gloss: 0.8, bone: b }, 7, 10); tail.push(b); b++; continue; }
-    const hip = m([0.38, 0.28, z]), knee = m([0.86, 0.66, z - 0.03 - 0.08 * back]), foot = m([1.12 + 0.06 * back, 0, z - 0.04 - 0.24 * back]);
-    s.tube([hip, knee, [foot[0], 0.10, foot[2]], foot], [0.085, 0.080, 0.045, 0.012], { col: saff, col2: coral, pat: PAT.trim, a2: 0.60, bone: b }, 5, 6); legs.push(new Peg({ hip, knee, foot, bone: b, ph: (i * 0.135 + (d > 0 ? 0 : 0.5)) % 1 })); b++;
-  }
-  crown(s, [0, 0.90, 0.12], 0.21, 0); s.paint(0.05, 0.45, 0.6); const NB = b; void IVORY;
+  crown(s, [0, h.top[1] + 0.06, 0.10], 0.270, 0); s.paint(0.02, 0.46, 0.55);
   return {
-    type: 'centipede', bones: NB, body: s.build(), top: 1.35, head: [0, 0, 0.95, 0.2], foot: [0.95, 0.9], dieDur: 2.4, dust: '#ffc62e', dust2: '#0f9c98', half: 0.7,
+    type: 'centipede', bones: NB, body: s.build(), top: 1.55, head: [0, 0, 0.95, 0.35], foot: [0.95, 1.0], dieDur: 3.6, dust: '#b6b2a6', dust2: '#ffb648', half: 0.7,
     pose(r, v, env) {
-      layout(v, env); const s = v.scale, M = (v.mem ??= new Float32Array((N + 1) * 4)), dead = v.death >= 0; const stride = v.act === 'charge' ? 0.95 : 0.62, c = v.walk / (stride * s), curl = v.act === 'curl' ? v.actW : 0;
+      layout(v, env); const s = v.scale, M = (v.mem ??= new Float32Array((N + 1) * 4)), dead = v.death >= 0, t = v.clock, charge = v.act === 'charge' ? v.actW : 0, curl = v.act === 'curl' ? v.actW : 0, roar = (v.act === 'roar' ? v.actW : 0) + (v.act === 'summon' ? 0.6 * v.actW : 0), wind = v.act === 'windup' ? v.actW : 0, sweep = v.act === 'sweep' ? v.actW : 0, c = v.walk / ((v.act === 'charge' ? 1.5 : 1.1) * s), bite = chomp(v) * v.attack, f = Math.max(0, flinch(v));
+      /** when the light of link j goes out, and what is left of it */ const out = (j: number): number => 0.25 + j * 0.19, off = (j: number): number => (dead ? 1 - ease((v.death - out(j)) / 0.16) : 1), lie = dead ? ease((v.death - 2.15) / 0.55) : 0;
       for (let k = 0; k <= N; k++) {
-        const a = Math.max(0, k - 1), n = k + 1; const dx = PX[a] - PX[n], dy = PY[a] - PY[n], dz = PZ[a] - PZ[n]; let yaw = Math.atan2(dx, dz), pitch = -Math.atan2(dy, Math.hypot(dx, dz) + 1e-4), roll = 0, y = PY[k] + H * s; const z = k ? zs[k - 1] : 0;
-        if (k === 0) { yaw += 0.22 * Math.sin(v.clock * 1.7 + v.seed * 6) * (1 - v.sleep) + v.confuse * 0.5 * Math.sin(v.clock * 3); const rear = v.act === 'roar' ? v.actW : 0; pitch = pitch * 0.35 + 0.06 * Math.sin(v.clock * 2.3) + 0.28 * rear + v.attack * (0.35 * pulse(fract(v.clock * 1.9 + v.seed)) - 0.1); pitch -= 0.10 * flinch(v); }
-        y += Math.sin(c * 6.283 + k * 0.85) * 0.030 * v.run * s - 0.10 * v.sleep * s; roll = Math.sin(c * 3.1 - k * 0.5) * 0.07 * v.run + Math.sin(v.clock * 7 + k * 0.6) * 0.12 * v.stun;
-        if (dead) { const q = clamp01((v.death - k * 0.028) / 0.42), e = ease(q); roll = v.deathDir * Math.PI * e; y += (Math.sin(Math.PI * q) * 0.55 - 0.02 * e) * s; }
+        const a = Math.max(0, k - 1), n = k + 1, dx = PX[a] - PX[n], dy = PY[a] - PY[n], dz = PZ[a] - PZ[n]; let yaw = Math.atan2(dx, dz), pitch = -Math.atan2(dy, Math.hypot(dx, dz) + 1e-4), roll = 0, y = PY[k] + H * s; const z = k ? zs[k - 1] : 0;
+        if (k === 0) {
+          yaw += 0.20 * Math.sin(t * 1.3 + v.seed * 6) * (1 - v.sleep) * (1 - charge) * (dead ? 0 : 1) + 0.12 * Math.sin(v.walk * 1.25 + 1.2) * v.run + v.confuse * 0.5 * Math.sin(t * 3) + 0.10 * Math.sin(t * 31) * roar; roll = 0.10 * Math.sin(t * 1.1 + v.seed * 3) * (1 - v.sleep) + 0.14 * lie;
+          pitch = pitch * 0.35 + 0.05 * Math.sin(t * 2.1) - 0.10 + 0.34 * roar * 0.4 - 0.42 * roar * 0.3 + 0.22 * charge + 0.20 * wind - 0.30 * Math.max(0, -bite) + 0.34 * Math.max(0, bite) + 0.24 * v.sleep - 0.18 * f + 0.25 * lie; y += (0.16 - 0.16 * v.sleep - 0.20 * charge - 0.06 * wind + 0.05 * Math.sin(t * 1.7) - 0.24 * lie + 0.10 * Math.max(0, -bite) - 0.10 * Math.max(0, bite)) * s;
+        } else {
+          // where the road bends, every link lifts its edge a little: stone grates over stone
+          const p = Math.max(0, k - 2), q = Math.min(N + 1, k + 2), b = Math.atan2(PX[p] - PX[k], PZ[p] - PZ[k]) - Math.atan2(PX[k] - PX[q], PZ[k] - PZ[q]), turn = Math.atan2(Math.sin(b), Math.cos(b)); pitch -= Math.min(0.20, Math.abs(turn) * 0.16); roll = -turn * 0.16;
+          y += Math.sin(c * TAU - k * 0.62) * 0.060 * v.run * s * (1 - curl) - 0.03 * v.sleep * s; roll += Math.sin(v.clock * 5 + k * 0.6) * 0.10 * v.stun; pitch += Math.sin(t * 2.0 - k * 0.45) * 0.014 * (dead ? 0 : 1) + f * 0.10 * Math.sin(k * 1.9);
+          if (dead) { const j = (k - 3) / 2, e = ease((v.death - out(j) - 0.05) / 0.28), side = (k >> 1) % 2 ? 1 : -1; roll += side * (0.07 + 0.05 * ((k * 7) % 3)) * e; pitch += 0.05 * side * e; y -= 0.09 * e * s; } // it is only stones now
+        }
         place(r, k, H, z, PX[k], y, PZ[k], yaw, pitch, roll, s); M[k * 4] = PX[k]; M[k * 4 + 1] = PY[k]; M[k * 4 + 2] = PZ[k]; M[k * 4 + 3] = yaw;
       }
-      const amp = (v.act === 'charge' ? 0.5 : 1) * (1 - 0.7 * v.sleep) * (dead ? 0.3 : 1);
-      for (const d of [1, -1]) { const a = d > 0 ? 22 : 25, t = v.clock, o = d * 1.3 + v.seed * 9; const px = Math.sin(t * 2.9 + o) * 0.20 * amp + 0.35 * v.sleep, py = Math.sin(t * 2.2 + o * 1.7) * 0.24 * amp; r.joint(a, 0, 0.16 * d, 0.80, 0.36, px - 0.6 * (v.act === 'charge' ? v.actW : 0), py - d * 0.25 * (v.act === 'charge' ? v.actW : 0), 0); r.joint(a + 1, a, 0.42 * d, 1.14, 0.66, Math.sin(t * 2.9 + o - 0.8) * 0.22 * amp, Math.sin(t * 2.2 + o * 1.7 - 0.8) * 0.26 * amp, 0); r.joint(a + 2, a + 1, 0.80 * d, 1.22, 1.00, Math.sin(t * 2.9 + o - 1.6) * 0.30 * amp, Math.sin(t * 2.2 + o * 1.7 - 1.6) * 0.32 * amp, 0); const g = Math.max(bite(v), v.act === 'roar' ? 0.8 + 0.2 * Math.sin(t * 16) : 0, v.act === 'charge' ? 0.7 : 0); r.joint(d > 0 ? 28 : 29, 0, 0.36 * d, 0.24, 0.08, 0, d * (0.05 + 0.50 * g), 0); r.joint(d > 0 ? 30 : 31, 0, 0.34 * d, 0.36, 0.48, 0.15 * Math.sin(t * 2.6 + d), d * (0.20 * Math.sin(t * 1.9 + d * 1.7) + 0.35 * v.run), d * 0.15 * Math.sin(t * 2.3)); }
-      for (let i = 0; i < legs.length; i++) {
-        const l = legs[i], F = l.d.foot, hp = l.d.hip, k = 1 + (i >> 1);
-        if (dead) { const q = ease((v.death - k * 0.028) / 0.5), w = Math.sin(v.death * 24 + i * 0.9) * 0.10 * Math.max(0, 1 - v.death / 1.5); r.pt(k, lerp(F[0], hp[0] * 1.5, q), lerp(F[1], -0.16, q) + w, F[2] + w); r.peg(l, k, r.px, r.py, r.pz, s); continue; }
-        const f = fract(c + l.d.ph), du = 0.60; let dz: number, y = 0; if (f < du) dz = (du * 0.5 - f) * stride; else { const q = (f - du) / (1 - du); dz = lerp(-du * 0.5, du * 0.5, ease(q)) * stride; y = Math.sin(Math.PI * q) * 0.20 * Math.min(1, v.run * 2.5); } dz *= 0.4 + 0.6 * v.run;
-        const sp = 1 - 0.30 * curl; r.pt(k, F[0] * sp, 0, F[2] + dz); const g = env.ground(r.px, r.pz), h = PY[k] - g, air = clamp01(Math.abs(h) / (0.45 * s)), wave = Math.sin(v.clock * 9 + i * 0.7) * 0.10 * air; r.peg(l, k, r.px, lerp(g + y * s, r.py + y * s + wave, ease(air)), r.pz, s);
+      for (let j = 0; j < LINKS; j++) if (off(j) > 0.02) r.copy(LIGHT + j, pieceOf(j)); else r.hide(LIGHT + j); if (off(LINKS) > 0.02) r.copy(CLUB, N); else r.hide(CLUB);
+      const open = clamp01(0.16 + 0.05 * Math.sin(t * 2.3) + 0.95 * roar * (0.85 + 0.15 * Math.sin(t * 23)) + 0.75 * Math.max(0, -bite) - 0.25 * Math.max(0, bite) + 0.35 * sweep + 0.30 * wind - 0.14 * v.sleep + 0.30 * f) * (1 - 0.9 * charge) * (1 - lie) + (dead ? 0.35 * pulse(v.death / 2.3) : 0); r.joint(JAW, 0, h.hinge[0], h.hinge[1], h.hinge[2], 0.62 * open, 0, 0);
+      for (let i = 0; i < 3; i++) { const d = 1 - i; r.joint(MANE + i, 0, 0.18 * d, 0.56, -0.16, -0.22 * v.run - 0.45 * charge + 0.08 * Math.sin(t * 2.6 + i * 1.4) + 0.24 * roar * Math.sin(t * 27 + i), d * (0.12 * v.run + 0.20 * charge - 0.25 * roar) + 0.14 * Math.sin(v.walk * 1.25 - 0.6) * v.run + 0.06 * Math.sin(t * 1.9 + i * 2), d * (-0.12 * roar + 0.15 * lie)); }
+      for (let i = 0; i < 2; i++) {
+        const l = legs[i], F = l.d.foot, d = i ? -1 : 1, q0 = fract(c + l.d.ph), stride = v.act === 'charge' ? 1.5 : 1.1; let dz: number, up = 0; if (q0 < 0.58) dz = (0.29 - q0) * stride; else { const q = (q0 - 0.58) / 0.42; dz = lerp(-0.29, 0.29, ease(q)) * stride; up = Math.sin(Math.PI * q) * 0.30 * Math.min(1, v.run * 2); } dz *= v.run; if (wind) dz += 0.30 * wind * (i ? 1 : -ease(fract(t * 2))); const raise = roar + 0.4 * sweep;
+        r.pt(2, F[0] * (1 - 0.12 * curl) + 0.15 * d * lie, 0, F[2] + dz + 0.15 * raise); const gy = env.ground(r.px, r.pz), claw = raise * (0.55 + 0.20 * Math.sin(t * 9 + i * 2)) * s; r.leg(l, 2, r.px, lerp(Math.min(gy, PY[2] + 0.2 * s), PY[2], clamp01(raise)) + up * s + claw, r.pz, s);
       }
-      for (let q = 0; q < 2; q++) { const d = q ? -1 : 1; r.joint(tail[q], N, 0.20 * d, 0.34, zs[N - 1] - 0.10, 0.10 * Math.sin(v.clock * 1.9 + q), d * 0.18 * Math.sin(v.walk * 1.8 + v.clock * 1.4 + q * 2), 0); }
     },
     blobs: (v) => v.mem,
   };
 }
+void ({} as V3);

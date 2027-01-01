@@ -1,4 +1,4 @@
-/** Pest behaviour: out of the gate, along the road, queueing, burrowing, rolling, thieving, chewing. Nobody touches a hero. Bosses add their fights in bosses.ts; whoever came later thinks in a file of its own (sim/monsters). */
+/** What monsters do: out of the gate, along the road, queueing, burrowing, rolling, thieving, chewing. Nobody touches a Warden. Bosses add their fights in bosses.ts; whoever came later thinks in a file of its own (sim/monsters). */
 import { clamp, lerpAngle, wrapAngle } from '@/core/math';
 import { RULES } from '@/content/rules';
 import { hurtSoldier } from './soldiers';
@@ -8,9 +8,11 @@ import { bossThink } from './bosses';
 import { JAWS } from '@/content/lamp';
 import { hurtLamp, jaws } from './lamp';
 import { guarding, hidden, MONSTER_SIM } from './monsters';
+import { FUSE } from './monsters/sapper';
 import { GATE_GRACE } from './path';
 import { isFree, stepStates } from './states';
 import { lost } from './xp';
+import type { EnemyId } from './types';
 import { EF, Q, SEG, TICK, type Mob, type TowerX, type World } from './world';
 
 const ps = { x: 0, z: 0, tx: 0, tz: 0 };
@@ -28,32 +30,32 @@ export function updateMobs(w: World): void {
     if (m.dead) continue; const e = m.e; e.px = e.x; e.pz = e.z; e.pdir = e.dir;
     if (m.hold > 0) { m.hold -= TICK; e.speed = 0; e.flags = EF.INSIDE; continue; }   // a boss waits behind its gate
     // damage over time
-    if (m.burnT > t) w.damage(m, m.burn * m.burnN * TICK, 'fire', m.burnBy, 0, false, true);
+    const muted = w.muted; w.muted = true; if (m.burnT > t) w.damage(m, m.burn * m.burnN * TICK, 'fire', m.burnBy, 0, false, true);   // what burns on its skin comes from no side: no door helps
     if (!m.dead && m.poisonT > t) w.damage(m, m.poison * TICK, 'smoke', m.poisonBy, 0, false, true);
-    if (m.dead) continue; w.flushDot(m); const own = MONSTER_SIM[m.d.id]; own?.step?.(w, m); if (m.dead) continue;
+    w.muted = muted; if (m.dead) continue; w.flushDot(m); const own = MONSTER_SIM[m.d.id]; own?.step?.(w, m); if (m.dead) continue; const xs = e.x, zs = e.z;
     if (e.act && t > e.actT + e.actD && e.act !== 'chew') e.act = '';
     if (m.atk > 0) m.atk -= TICK;
-    const out = m.stunT > t || m.freezeT > t || m.sleepT > t; const conf = m.confT > t; let flags = m.elite ? EF.ELITE : 0;
-    let mul = m.aura; m.aura = 1; if (m.slowT > t && m.slow < mul) mul = m.slow; if (m.stitchT > t && mul > 0.5) mul = 0.5; mul = 1 - (1 - mul) * (0.25 + 0.75 * m.cc);
+    const out = m.stunT > t || m.freezeT > t || m.sleepT > t, toad = m.toadT > t; if (toad) hop(w, m); const conf = m.confT > t; let flags = m.elite ? EF.ELITE : 0;
+    let mul = m.aura; m.aura = 1; if (m.slowT > t && m.slow < mul) mul = m.slow; if (m.stitchT > t && mul > 0.5) mul = 0.5; mul = 1 - (1 - mul) * (0.25 + 0.75 * m.cc); if (toad && mul > TOAD) mul = TOAD;
     if (mul < 0.98) flags |= EF.SLOWED; if (m.freezeT > t) flags |= EF.FROZEN; if (m.stunT > t) flags |= EF.STUNNED; if (m.sleepT > t) flags |= EF.ASLEEP; if (m.burnT > t) flags |= EF.BURNING; if (m.poisonT > t) flags |= EF.POISONED; if (m.stitchT > t) flags |= EF.STITCHED; if (m.brittleT > t) flags |= EF.BRITTLE; if (conf) flags |= EF.CONFUSED; if (m.healT > t) flags |= EF.HEALING; if (e.shield > 0) flags |= EF.SHIELDED;
     if (m.dazzleT > t) flags |= EF.DAZZLED; if (m.inkT > t) flags |= EF.INKED; if (m.bag > 0) flags |= EF.LOADED; if (m.hurry > 1.05) flags |= EF.HURRY;
     if (m.blindT > t) flags |= EF.BLINDED; if (m.toadT > t) flags |= EF.TOAD; if (m.huntT > t) flags |= EF.HUNTED;
     let speed = out ? 0 : m.base * mul * m.haste * m.hurry; const brisk = m.path.brisk; if (brisk && !m.boss && m.mode === 'road' && !conf && e.s < brisk.to) speed *= 1 + (brisk.mul - 1) * Math.min(1, (brisk.to - e.s) / 6);
     if (m.inside || m.fresh) speed = m.inside ? Math.max(speed, Math.min(2.2, m.base * 1.6) * m.haste) : e.act === 'roar' ? 0 : speed;   // nobody dawdles in the doorway
     else if (m.turn > 0) speed = out ? 0 : m.base * JAWS.pace * Math.max(0.5, mul);
-    else if (!out) speed = own ? own.think(w, m, speed, mul) : m.boss ? bossThink(w, m, speed) : think(w, m, speed, mul);
-    if (m.dead) continue;
-    /** a state may slow it, hold it, or carry it along by itself */ const led = m.inside || m.fresh ? speed : stepStates(w, m, speed); if (led !== null) speed = led;
+    /** a state may slow it, hold it, or carry it along by itself; then it has no thoughts of its own */ const led = m.inside || m.fresh ? speed : stepStates(w, m, speed); if (m.dead) continue;
+    if (!m.inside && !m.fresh && led !== null) { const pace = led === speed ? 1 : speed > 0 ? led / speed : 0; if (!out && !toad && !(m.turn > 0)) speed = own ? own.think(w, m, speed, mul) : m.boss ? bossThink(w, m, speed) : think(w, m, speed, mul); speed = pace === 0 ? led : speed * pace; }
+    if (m.dead) continue; if (!m.air && e.alt > 0.05) speed = 0;   // still falling: it walks when it stands
     // knockback and pushes walk the pest backwards
     let back = m.push; m.push = 0; if (m.kb > 0) { const k = Math.min(m.kb, Math.max(3, m.kb * 7) * TICK); m.kb -= k; if (m.kb < 0.02) m.kb = 0; back += k / TICK; }
-    const x0 = e.x, z0 = e.z; const v = speed - back;
-    if (led === null) speed = 0; else if (m.turn > 0) turnStep(w, m, speed + back); else if (m.mode === 'road') roadStep(w, m, v, conf); else if (m.mode === 'flee') fleeStep(w, m, speed, back); else if (m.mode === 'lamp') { if (back > 0.5) { m.mode = 'road'; roadStep(w, m, -back, false); } else lampStep(w, m, out); } else freeStep(w, m, speed, back);
-    if (m.dead) continue;
-    if (m.held && (m.held.hp <= 0 || m.mode !== 'road')) m.held = null; if (m.held && (m.grip += TICK) >= GRIP.hold * GRIP.tired ** m.grips) { m.held = null; m.grip = 0; m.grips++; m.slipT = w.time + GRIP.free; } if (m.held) { flags |= EF.ATTACKING; if (!out && m.atk <= 0) { m.atk = 0.95; hurtSoldier(w, m.held, m.bite, m); } }
+    const x0 = e.px, z0 = e.pz; const v = speed - back;
+    if (led === null) speed = 0; else if (m.turn > 0) turnStep(w, m, speed + back); else if (m.mode === 'road') roadStep(w, m, v, conf); else if (m.mode === 'flee') fleeStep(w, m, speed, back); else if (m.mode === 'lamp') { if (back > 0.5) { m.mode = 'road'; roadStep(w, m, -back, false); } else lampStep(w, m, out || toad); } else freeStep(w, m, speed, back);
+    if (m.dead) continue; if (m.boss && m.plan) { e.x = xs; e.z = zs; }   // one who has come down for a whole round stays where that round has put it, whatever has been done to it
+    if (m.held && (m.held.hp <= 0 || m.mode !== 'road')) m.held = null; if (m.held && (m.grip += TICK) >= GRIP.hold * GRIP.tired ** m.grips) { m.held = null; m.grip = 0; m.grips++; m.slipT = w.time + GRIP.free; } if (m.held) { flags |= EF.ATTACKING; if (!out && !toad && m.atk <= 0) { m.atk = 0.95; hurtSoldier(w, m.held, m.bite, m); } }
     if (m.block >= 0 || m.mode === 'lamp' || e.act === 'jam') flags |= EF.ATTACKING;
     if (m.inside && m.mode === 'road' && e.s > m.path.gate + m.r) { w.appear(m); if (m.boss) w.act(m, 'roar', 1.5); }
     if (m.fresh && e.s > m.path.gate + m.r + (m.boss ? 1.2 : GATE_GRACE)) m.fresh = false; if (m.inside) flags = (flags & EF.ELITE) | EF.INSIDE; else if (m.fresh) flags |= EF.FRESH;
-    m.vx = (e.x - x0) / TICK; m.vz = (e.z - z0) / TICK; e.speed = Math.max(0, m.held || m.block >= 0 || m.mode === 'lamp' ? 0 : Math.min(speed, Math.hypot(m.vx, m.vz) + 0.3)); const walked = Math.hypot(e.x - x0, e.z - z0); e.walk += walked;
+    m.vx = (e.x - x0) / TICK; m.vz = (e.z - z0) / TICK; e.speed = Math.max(0, m.held || m.block >= 0 || m.mode === 'lamp' ? 0 : Math.min(speed, Math.hypot(m.vx, m.vz) + 0.3)); const walked = e.held === 2 ? 0 : Math.hypot(e.x - x0, e.z - z0); e.walk += walked;
     if (mul < 0.45 && walked < 0.02) flags |= EF.STUCK; if (m.roll > 0) flags |= EF.ROLLING; if (m.burrow > 0) flags |= EF.BURROWED;
     if (hidden(w, m)) flags |= EF.HIDDEN; if (guarding(w, m)) flags |= EF.GUARD; if (e.held === 2 || (m.air && !m.inside && !w.isAir(m))) flags |= EF.LOW; e.flags = flags;
     // altitude
@@ -63,12 +65,16 @@ export function updateMobs(w: World): void {
 }
 /** Out of the earth, now. */
 export function surface(_w: World, m: Mob): void { m.burrow = 0; }
-/** Drops whatever it has or sits on: the loot, the tower, the one it is fighting. */
+/** how fast a toad hops */ const TOAD = 0.3;
+/** A toad does nothing but hop: what it was about to do is off, whatever it sat on is free. Armour and shield are the totem's business. */
+function hop(w: World, m: Mob): void { m.roll = m.burrow = 0; if (m.seat || m.mode === 'raid') letGo(w, m); if (m.e.act) m.e.act = ''; }
+/** Drops whatever it has or sits on: the loot, the crew, the tower, the one it is fighting. */
 export function letGo(w: World, m: Mob): void {
-  if (m.bag >= 1) { const v = m.bag; m.bag = 0; w.dropCoins(m.e.x, m.e.z, v, 0.7); } if (m.seat) { const x = m.seat; m.seat = null; if (m.e.act === 'jam') m.e.act = ''; releaseTower(w, x); } m.prey = null; m.held = null; if (m.mode === 'raid' || m.mode === 'flee') m.mode = m.air || m.mode === 'raid' ? 'return' : 'road';
+  if (m.bag >= 1) { const v = m.bag; m.bag = 0; w.dropCoins(m.e.x, m.e.z, v, 0.7); } m.plan = null; if (m.seat) { const x = m.seat; m.seat = null; if (m.e.act === 'jam') m.e.act = ''; releaseTower(w, x); } m.prey = null; m.held = null; if (m.mode === 'raid' || m.mode === 'flee') m.mode = m.air || m.mode === 'raid' ? 'return' : 'road';
 }
 function altitude(w: World, m: Mob, out: boolean): number {
-  if (m.burrow > 0) return -1.1; if (!m.air) return 0; if (out && !m.boss) return 0.5; if (m.inside) return m.d.alt;
+  const t = w.time; if (m.e.held === 2) return m.e.alt; /* thrown: the state knows how high */ if (m.burrow > 0) return -1.1; if (!m.air || m.toadT > t) return 0;
+  const own = MONSTER_SIM[m.d.id]?.alt?.(w, m, out) ?? null; if (own !== null) return own; if (m.downT > t) return 0.3; if (out && !m.boss) return 0.5; if (m.inside) return m.d.alt;
   if (m.e.act === 'dive') return 0.5; if (m.mode === 'raid') return m.e.act === 'jam' ? 2.1 : m.d.alt;
   if (m.mode === 'lamp') return clamp(w.def.lamp.y - w.ground(m.e.x, m.e.z), m.d.alt * 0.8, 7) + Math.sin(w.time * 2.3 + m.ang * 3) * 0.35;
   return m.d.alt + Math.sin(w.time * 1.7 + m.ang) * 0.25;
@@ -79,9 +85,10 @@ function trail(m: Mob): void { const s = m.segs!; let n = 0; for (let i = 0; i <
 const GRIP = RULES.grip;
 /** Softly keep pests on the same road from standing inside each other: shuffle sideways, and queue when there is no room. */
 const lanes: Mob[][] = [];
+/** one flock, no queue */ const LOOSE: ReadonlySet<EnemyId> = new Set<EnemyId>(['bats']);
 function queue(w: World): void {
   const n = w.paths.length + w.airPaths.length; while (lanes.length < n) lanes.push([]); for (let i = 0; i < n; i++) lanes[i].length = 0;
-  for (const m of w.mobs) { m.haste = 1; if (!m.dead && (m.mode === 'road' || (m.mode === 'lamp' && !m.air)) && m.burrow <= 0 && !m.boss) lanes[m.air ? w.paths.length + m.e.path : m.e.path].push(m); }
+  for (const m of w.mobs) { m.haste = 1; if (!m.dead && (m.mode === 'road' || (m.mode === 'lamp' && !m.air)) && m.burrow <= 0 && !m.boss && !LOOSE.has(m.d.id)) lanes[m.air ? w.paths.length + m.e.path : m.e.path].push(m); }
   for (const l of lanes) {
     if (l.length < 2) continue; l.sort((a, b) => b.e.s - a.e.s || a.e.id - b.e.id);
     for (let i = 1; i < l.length; i++) {
@@ -93,10 +100,13 @@ function queue(w: World): void {
           if (o.held) { if (ds < rr) block = Math.min(block, GRIP.pass); } else if (ds < rr && o.e.speed < m.base) { const slow = o.e.speed / m.base; block = Math.min(block, ds < rr * 0.55 ? Math.min(0.35, slow) : Math.max(slow, (ds / rr) * 0.8)); if (o.block >= 0 || o.mode === 'lamp') block = Math.min(block, ds < rr * 0.85 ? 0.02 : 0.5); }
         }
       }
-      if (m.roll <= 0) m.haste = Math.min(m.haste, block);
+      if (m.roll <= 0) m.haste = Math.min(m.haste, m.d.id === 'sapper' ? Math.max(FUSE.pass, block) : block);
     }
   }
 }
+/** how much faster a flyer gets back to its route than it is flying or being thrown */ const DRIFT = 5;
+/** Whoever was thrown out of its round about the Hearth, or comes from anywhere else, is not on its route yet: it gets there through the air, not in one leap. Only the new ones: the old flyers leap as they did in round three, as long as the golden runs stand for it. */
+function drift(m: Mob, v: number): void { const e = m.e, dx = e.x - e.px, dz = e.z - e.pz, d = Math.hypot(dx, dz), lim = (Math.abs(v) + DRIFT) * TICK; if (d > lim) { e.x = e.px + (dx * lim) / d; e.z = e.pz + (dz * lim) / d; } }
 function roadStep(w: World, m: Mob, v: number, conf: boolean): void {
   const e = m.e, L = m.path.length, mouth = m.path.gate + m.r; const lim = m.inside ? Math.max(0.05, m.path.gateW * 0.5 - m.r) : Math.max(0.1, m.path.width * 0.5 - m.r * 0.7); m.block = -1;
   if (conf) v = v > 0 ? -v * 0.85 : v; if (m.held && v > 0) v = 0;
@@ -106,13 +116,13 @@ function roadStep(w: World, m: Mob, v: number, conf: boolean): void {
   }
   if (s >= L - 1.2 - m.tie * 1.6 && v > 0) { m.mode = 'lamp'; m.atk = 0.7; if (!m.fed) { w.state.stats.leaked++; lost(w, m); } m.burrow = 0; m.roll = 0; }
   e.s = Math.min(L, s); e.lane += clamp(clamp(m.laneT, -lim, lim) - e.lane, -1.1 * TICK, 1.1 * TICK);
-  const p = m.path.at(e.s, e.lane, ps); e.x = p.x; e.z = p.z; const want = Math.atan2(p.tx, p.tz) + (conf && v < 0 ? Math.PI : 0); e.dir = wrapAngle(lerpAngle(e.dir, want, Math.min(1, TICK * 9)));
+  const p = m.path.at(e.s, e.lane, ps); e.x = p.x; e.z = p.z; if (m.air && MONSTER_SIM[m.d.id]) drift(m, v); const want = m.held && m.d.id === 'knight' ? Math.atan2(m.held.x - e.x, m.held.z - e.z) : Math.atan2(p.tx, p.tz) + (conf && v < 0 ? Math.PI : 0); e.dir = wrapAngle(lerpAngle(e.dir, want, Math.min(1, TICK * 9)));
 }
 function atBarricade(w: World, m: Mob, b: TowerX): void {
   if (m.roll > 0) { m.roll = 0; m.ab = 5; damageBarricade(w, b, 34 * w.biteMul, m); w.stun(m, 0.6, 'stun'); return; }
-  if (m.stunT > w.time || m.freezeT > w.time || m.sleepT > w.time) return;
+  if (m.stunT > w.time || m.freezeT > w.time || m.sleepT > w.time || m.toadT > w.time) return;
   if (m.boss) return;   // bosses have their own table manners
-  if (m.atk <= 0) { m.atk = 0.9; damageBarricade(w, b, m.bite * (m.d.id === 'stag' ? 2.2 : 1), m); }
+  if (m.atk <= 0) { m.atk = 0.9; const muted = w.muted; w.muted = true; /* its thorns reach round every door */ damageBarricade(w, b, m.bite * (m.d.id === 'stag' ? 2.2 : 1), m); w.muted = muted; }
 }
 function lampStep(w: World, m: Mob, out: boolean): void {
   const e = m.e, s = w.state; const lx = w.lampX, lz = w.lampZ;
@@ -146,14 +156,18 @@ function fleeStep(w: World, m: Mob, speed: number, back: number): void {
   if (speed > 0) e.dir = wrapAngle(lerpAngle(e.dir, Math.atan2(-p.tx, -p.tz), Math.min(1, TICK * 9))); if (m.held) m.held = null;
   if (e.s < g - m.r) { m.inside = true; if (e.s < Math.max(0.2, g - 2.2)) { const v = Math.round(m.bag); w.state.stats.stolen += v; lost(w, m); w.emit({ e: 'escaped', id: e.id, x: e.x, z: e.z, value: v }); m.dead = true; } }
 }
-/** Off the road: after coins or towards a tower, or walking back. */
+/** how much further on a flyer may come back to its route than where it left it */ const ON = 6;
+/** The nearest point of its route that is not behind where it left. */
+function ahead(m: Mob): number { const e = m.e, P = m.path, to = Math.min(P.length, e.s + ON); let b = e.s, bd = 1e9; for (let s = e.s; s <= to; s += 0.25) { const p = P.at(s, 0, ps), d = (p.x - e.x) ** 2 + (p.z - e.z) ** 2; if (d < bd) { bd = d; b = s; } } return b; }
+/** Off the road: after coins or towards a tower, to the place it has in mind, or back again. */
 function freeStep(w: World, m: Mob, speed: number, back: number): void {
   const e = m.e; let tx: number, tz: number, stop = 0;
-  if (m.mode === 'raid' && m.prey) { tx = m.prey.x; tz = m.prey.z; }
+  if (m.mode === 'raid' && m.plan) { tx = m.plan.x; tz = m.plan.z; }
+  else if (m.mode === 'raid' && m.prey) { tx = m.prey.x; tz = m.prey.z; }
   else if (m.mode === 'raid' && m.seat) { const a = m.ang + (e.act === 'jam' ? w.time * 1.4 : 0); tx = m.seat.t.x + Math.sin(a) * 0.75; tz = m.seat.t.z + Math.cos(a) * 0.75; }
-  else { m.mode = 'return'; const q = m.path.nearest(e.x, e.z), s = Math.max(q.s, m.path.gate + m.r + 0.1); const p = m.path.at(s, clamp(e.lane, -0.8, 0.8), ps); tx = p.x; tz = p.z; if (Math.hypot(tx - e.x, tz - e.z) < 0.7) { m.mode = 'road'; e.s = s; m.laneT = clamp(e.lane, -0.8, 0.8); e.lane = m.laneT; return; } }
+  else { m.mode = 'return'; const s = Math.max(m.air && MONSTER_SIM[m.d.id] ? ahead(m) : m.path.nearest(e.x, e.z).s, m.path.gate + m.r + 0.1); const p = m.path.at(s, clamp(e.lane, -0.8, 0.8), ps); tx = p.x; tz = p.z; if (Math.hypot(tx - e.x, tz - e.z) < 0.7) { m.mode = 'road'; e.s = s; m.laneT = clamp(e.lane, -0.8, 0.8); e.lane = m.laneT; return; } }
   let dx = tx - e.x, dz = tz - e.z; const d = Math.hypot(dx, dz) || 1e-4; dx /= d; dz /= d; if (m.air) stop = 0.05;
-  if (m.air) for (const o of w.query(e.x, e.z, 0.6, Q.enemies)) if (o !== m && o.air) { const ax = e.x - o.e.x, az = e.z - o.e.z, l = Math.hypot(ax, az) || 1; dx += (ax / l) * 0.5; dz += (az / l) * 0.5; }
+  if (m.air && !m.plan) for (const o of w.query(e.x, e.z, 0.6, Q.enemies)) if (o !== m && o.air) { const ax = e.x - o.e.x, az = e.z - o.e.z, l = Math.hypot(ax, az) || 1; dx += (ax / l) * 0.5; dz += (az / l) * 0.5; }
   const go = d > stop ? Math.min(speed, d / TICK) : 0; const vx = dx * (go - back * 0.6) * TICK, vz = dz * (go - back * 0.6) * TICK;
   if (m.air) { e.x += vx; e.z += vz; } else { const moved = slide(w.def, e, vx, vz, m.r * 0.7); if (go > 0.2 && moved < go * TICK * 0.25) { m.stings += 1; if (m.stings > 40) { const q = m.path.nearest(e.x, e.z); if (m.bag > 0) goHome(w, m); else { m.mode = 'road'; e.s = Math.max(q.s, m.path.gate + m.r + 0.1); m.leash = 4; } m.prey = null; m.stings = 0; } } }
   if (d > 0.3) e.dir = wrapAngle(lerpAngle(e.dir, Math.atan2(dx, dz), Math.min(1, TICK * 10)));
@@ -177,7 +191,7 @@ function think(w: World, m: Mob, speed: number, mul: number): number {
       if (e.act === 'spit') return 0;
       if (m.ab <= 0 && !m.held && isFree(m)) {
         let b: TowerX | null = null, bd = 8.5 * 8.5; for (const x of w.towers) { if (x.t.type === 'pins' || x.t.type === 'moneybox' || x.t.disabledT > 0.5) continue; const d = (x.t.x - e.x) ** 2 + (x.t.z - e.z) ** 2; if (d < bd) { bd = d; b = x; } }
-        if (b) { const tw = b; m.ab = 8.5; w.act(m, 'spit', 0.7); e.dir = Math.atan2(tw.t.x - e.x, tw.t.z - e.z); w.after(0.4, () => { if (m.dead) return; w.lob('spit', -1, e.x, m.y + 0.3, e.z, tw.t.x, tw.t.z, 0.35 + Math.sqrt(bd) / 14, 0, 0, 'smoke', { ty: w.ground(tw.t.x, tw.t.z) + 2, onLand: () => jamTower(w, tw, 4.5, 'glue') }); }); return 0; } m.ab = 0.4;
+        if (b) { const tw = b; m.ab = 8.5; w.act(m, 'spit', 0.7); e.dir = Math.atan2(tw.t.x - e.x, tw.t.z - e.z); w.after(0.4, () => { if (m.dead || !isFree(m)) return; w.lob('spit', -1, e.x, m.y + 0.3, e.z, tw.t.x, tw.t.z, 0.35 + Math.sqrt(bd) / 14, 0, 0, 'smoke', { ty: w.ground(tw.t.x, tw.t.z) + 2, onLand: () => jamTower(w, tw, 4.5, 'glue') }); }); return 0; } m.ab = 0.4;
       } return speed;
     case 'mold':
       if (m.ab <= 0 && isFree(m)) { m.ab = 1; let sum = 0; for (const o of w.query(e.x, e.z, 4.6, Q.enemies)) if (o !== m && o.d.id !== 'mold' && o.e.hp < o.e.maxHp) { const h = Math.min(o.e.maxHp - o.e.hp, (o.boss ? 0.004 : 0.045) * o.e.maxHp + (o.boss ? 0 : 2 * m.hpMul)); o.e.hp += h; o.healT = w.time + 1; sum += h; } if (sum > 0) w.emit({ e: 'heal', what: 'enemy', id: e.id, x: e.x, z: e.z, value: Math.round(sum) }); } return speed;
@@ -206,8 +220,8 @@ function loot(w: World, m: Mob, see: number): Mob['prey'] {
 function saboteur(w: World, m: Mob, speed: number): number {
   const e = m.e, t = w.time; if (m.confT > t) return speed;
   if (m.mode === 'raid') {
-    const x = m.seat; if (!x || !w.towers.includes(x)) { m.seat = null; m.mode = 'return'; m.leash = 2; if (e.act === 'jam') e.act = ''; return speed; } const d = Math.hypot(x.t.x - e.x, x.t.z - e.z);
-    if (e.act !== 'jam') { if (d < 1.2 && isFree(m)) { m.timer = SABOTEUR.sit; w.act(m, 'jam', 1e4); jamTower(w, x, 1.2, 'sting'); } return speed * 1.15; }
+    const x = m.seat; if (!x || !w.towers.includes(x)) { m.seat = null; m.mode = 'return'; m.leash = 2; if (e.act === 'jam') e.act = ''; return speed; } if (!isFree(m)) { letGo(w, m); m.leash = SABOTEUR.rest; return speed; } const d = Math.hypot(x.t.x - e.x, x.t.z - e.z);
+    if (e.act !== 'jam') { if (d < 1.2) { m.timer = SABOTEUR.sit; w.act(m, 'jam', 1e4); jamTower(w, x, 1.2, 'sting'); } return speed * 1.15; }
     if (heroNear(w, x, SABOTEUR.near) >= 0) m.timer -= TICK * (SABOTEUR.shake - 1); x.t.disabledT = Math.max(x.t.disabledT, 0.6); if (m.timer <= 0) { e.act = ''; m.seat = null; m.mode = 'return'; m.leash = SABOTEUR.rest; m.kb = 0; releaseTower(w, x); } return speed;
   }
   if (m.mode !== 'road' || !isFree(m)) return speed; if (m.leash > 0) { m.leash -= TICK; return speed; }

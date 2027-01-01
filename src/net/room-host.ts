@@ -112,9 +112,10 @@ export class HostRoom {
   }
   /** A place on the stage for someone who comes in the middle of a run: a new one, or that of somebody who has left. Their towers can be built from now on. */
   private seat(m: Member, run: Run): boolean {
-    const s = run.session!, p = run.game.seat(m.id, m.player, m.color, run.setup); let slot = s.addPlayer(p);
+    const s = run.session!; let p = run.game.seat(m.id, m.player, m.color, run.setup), slot = s.addPlayer(p);
     if (slot === null) { // everybody who ever played has a figure on the stage: carry on with that of somebody who has left
       const gone = this.members.find((x) => x.left && run.slots.has(x.id)), at = gone ? run.slots.get(gone.id)! : s.state.heroes.findIndex((h, i) => h.state === 'gone' && ![...run.slots.values()].includes(i)); if (gone) { run.slots.delete(gone.id); this.members = this.members.filter((x) => x !== gone); }
+      const hero = s.state.heroes[at]?.hero; if (hero && run.game.carry) p = run.game.carry(p, hero);   // what the world now goes by, and the setup the next host starts from, is one and the same seat
       slot = s.takeOver(gone?.id ?? '', at, p);
     }
     if (slot === null) return false; const players = [...run.setup.players]; players[slot] = { ...p, hero: s.state.heroes[slot].hero }; run.setup = { ...run.setup, players }; run.slots.set(m.id, slot); run.late.add(m.id); run.game.welcome?.(s, run.setup, m.player); return true;

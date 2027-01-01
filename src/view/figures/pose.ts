@@ -32,6 +32,8 @@ export class Pose {
   pl = 0; pr = 0;
   /** wrists: bend toward the palm side (+) or back (−), radians */
   wl = 0; wr = 0;
+  /** elbows kept away from the body, 0..1: a hand hanging at the thigh moves out, the elbow turns to the side */
+  ol = 0; or = 0;
   /** hero specific gauges */
   g0 = 0; g1 = 0;
   reset(): this { for (const k of KEYS) this[k] = ZERO[k]; return this; }
@@ -49,10 +51,29 @@ export class Pose {
     this.bp += (o.bp - this.bp) * w; this.bw += (o.bw - this.bw) * w; this.br += (o.br - this.br) * w; this.dr += (o.dr - this.dr) * w; this.ar += (o.ar - this.ar) * w;
     this.el += (o.el - this.el) * w; this.er += (o.er - this.er) * w; this.bl += (o.bl - this.bl) * w; this.pu += (o.pu - this.pu) * w; this.hm += (o.hm - this.hm) * w;
     this.sp += (o.sp - this.sp) * w; this.pt += (o.pt - this.pt) * w; this.spin += (o.spin - this.spin) * w; this.lift += (o.lift - this.lift) * w; this.g0 += (o.g0 - this.g0) * w;
-    this.g1 += (o.g1 - this.g1) * w; this.lay += (o.lay - this.lay) * w;
+    this.g1 += (o.g1 - this.g1) * w; this.lay += (o.lay - this.lay) * w; this.ol += (o.ol - this.ol) * w; this.or += (o.or - this.or) * w;
     this.gl += (o.gl - this.gl) * w; this.gr += (o.gr - this.gr) * w; this.pl += (o.pl - this.pl) * w; this.pr += (o.pr - this.pr) * w; this.wl += (o.wl - this.wl) * w; this.wr += (o.wr - this.wr) * w;
     return this;
   }
+}
+/** How somebody stands when nothing is asked of them: all the weight on one leg, the hip out over it, the shoulders leaning the other way, the other foot free. */
+export interface Stand {
+  /** the leg that carries: 1 = left, −1 = right */ side: 1 | -1;
+  /** the whole thing, 0 … 1.4 (default 1) */ k?: number;
+  /** tilt of the pelvis in radians (0.10 – 0.17) */ hip?: number;
+  /** the free foot: how far forward (− = behind), how far out to the side (− = crossed over), both in half feet; how far it is turned out, radians; on its toes 0..1 */ step?: number; out?: number; turn?: number; heel?: number;
+  /** both knees bent, units */ sink?: number;
+  /** how far the elbows keep from the body at least, 0..1, left and right */ elbows?: [number, number];
+}
+/** at least `t` in its own direction; what leans the other way is turned round, and some of it stays as movement */
+const atLeast = (v: number, t: number): number => (v * t > 0 ? Math.sign(t) * Math.max(Math.abs(v), Math.abs(t)) : t + 0.35 * v);
+/**
+ * The stance itself: called for everybody after `idle`, with what `HeroSpec.stand` says. Gestures of the idle go on top of it; `w` 0..1 how much of it counts right now. The feet are put down by HeroFigure.feet.
+ */
+export function contrapposto(p: Pose, s: Stand, w: number): void {
+  w *= s.k ?? 1; if (w < 0.01) return; const d = s.side, h = s.hip ?? 0.13, q = Math.min(1, w);
+  p.hr = lerp(p.hr, atLeast(p.hr, d * h), q); p.cr = lerp(p.cr, atLeast(p.cr, -d * h * 0.85), q); p.nr = lerp(p.nr, p.nr + d * h * 0.30, q); p.hx = lerp(p.hx, atLeast(p.hx, d * (0.018 + h * 0.20)), q);
+  p.hyw += d * 0.10 * w; p.cy -= d * 0.05 * w; p.hy -= (0.008 + h * 0.10 + (s.sink ?? 0)) * w; const e = s.elbows ?? [0.45, 0.45]; p.ol = e[0] * q; p.or = e[1] * q;
 }
 type Num = { [K in keyof Pose]: Pose[K] extends number ? K : never }[keyof Pose];
 const ZERO = new Pose(); const KEYS = Object.keys(ZERO) as Num[];

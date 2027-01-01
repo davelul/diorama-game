@@ -2,10 +2,11 @@
  * «Tålmod» — a round-bellied wooden ship with a dragon at her bow, locked in the ice. Local frame: X toward the stern, Z toward the camera, y = 0 at the ice.
  * The hull is planked strake by strake over one shape function (hullAt), so rail, wales, portholes and ice crust all sit where they should.
  */
+import * as THREE from 'three';
 import { Batch, Geo, ball, box, chain, coil, cyl, lathe, log, plank, ring, rope, rrect, sheet, sweep, tube, type V2, type V3 } from '@/kit';
 import { door, lantern, window } from '@/kit/build';
 import { clamp01, lerp, noise2, smooth } from '@/core/math';
-import { GANG, SHIP, deckY, hullHalf } from './land';
+import { GANG, LAMP, SHIP, deckY, hullHalf } from './land';
 import { figurehead, line, sailOfLight, shields, signs, starCompass, tail } from './dragonship';
 
 const H = SHIP.L / 2, RAIL = 0.62, FOOT = -0.55; const TAR = '#241c17', TEAL = '#1f7486', WHITE = '#f1ece0', SPAR = '#b98b57';
@@ -79,11 +80,13 @@ function rig(b: Batch): V3[] {
   // crow's nest on the main
   const m = masts[1], cy = 9.2; b.add(lathe([[0, 0], [0.34, 0], [0.42, 0.75], [0.36, 0.75], [0.30, 0.06], [0, 0.06]], 14, {}), 'wood.paint', { at: [m.x - 0.5, cy, 0], color: '#b8a27c', top: 'snow' }); for (const y of [0.12, 0.6]) b.add(ring(0.37 + y * 0.07, 0.02, 18, 5), 'iron', { at: [m.x - 0.5, cy + y, 0] }); b.add(tube([[m.x - 0.75, cy + 0.85, 0.1], [m.x - 1.2, cy + 1.0, 0.25]], 0.04, { around: 7 }), 'gold'); for (let k = 0; k < 9; k++) b.add(box(0.30, 0.03, 0.04), 'wood.old', { at: [m.x - 0.17, 7.6 + k * 0.2, 0] });
   // two long streamers
-  b.node('pennant', [m.x - 0.12, m.h - 0.05, 0], 0, (q) => { const L = 3.4; for (const [o, w0, c] of [[0, 0.20, '#58dcb4'], [-0.14, 0.13, '#8a7bff']] as const) q.add(sheet(22, 2, (u, v) => { const w = w0 * (1 - u * 0.9); return [u * L * (o ? 0.8 : 1), o + (v - 0.5) * 2 * w - 0.05 * u, o * 0.3]; }, { sway: (u) => [0, 0.25, 1, u * u * 0.9] }), 'silk', { color: c, bucket: 'sheet' }); });
+  b.node('pennant', [m.x - 0.12, m.h - 0.05, 0], 0, (q) => { const L = 3.4; for (const [o, w0, c] of [[0, 0.20, '#58dcb4'], [-0.14, 0.13, '#8a7bff']] as const) q.add(sheet(22, 2, (u, v) => { const w = w0 * (1 - u * 0.9); return [u * L * (o ? 0.8 : 1), o + (v - 0.5) * 2 * w - 0.05 * u + 0.06 * Math.sin(u * 7 + o * 20), o * 0.3 + 0.30 * u * Math.sin(u * 8.5 + o * 12)]; }, { thick: 0.02 }), 'silk', { color: c, bucket: 'solid' }); }, (o, t) => { o.rotation.y = 0.16 * Math.sin(t * 0.8) + 0.07 * Math.sin(t * 2.3); o.rotation.z = 0.05 * Math.sin(t * 1.3 + 1); o.scale.z = 1 + 0.35 * Math.sin(t * 1.9); });
   return drips;
 }
 function bow(b: Batch): V3[] {
-  const dr = figurehead(b); tail(b);
+  // the points of the moon (view/hearth: a crescent of .8 that faces the camera), brought into the ship's frame: that is where the chains take hold
+  const q = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(SHIP.roll, SHIP.th, -SHIP.trim, 'YXZ')).setPosition(SHIP.x, 0, SHIP.z).invert(), horn = (s: number): V3 => new THREE.Vector3(LAMP.x + s * 1.27, LAMP.y + 0.9 + 1.28, LAMP.z - 0.336).applyMatrix4(q).toArray() as V3;
+  const dr = figurehead(b, [horn(-1), horn(1)]); tail(b);
   // stays from the foremast to the dragon's neck: the sail pulls, she leans
   line(b, [-9.35, 6.9, -0.5], [-3.0, 12.4, 0], 0.024, 0.12); line(b, [-9.3, 5.4, -0.4], [-3.0, 8.6, 0], 0.022, 0.15);
   // anchor at the cathead

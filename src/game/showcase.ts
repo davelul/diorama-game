@@ -17,11 +17,12 @@ import type { HeroId, LevelId } from '@/sim/types';
 import { buildHeroFigure } from '@/view/figures';
 import { PLAYER_COLORS } from '@/core/palette';
 import type { LogicalLight } from '@/render/lights';
+import { showAbility, type AbilityPicture } from './show-ability';
+import { showTower, type LivePicture, type ShowRect as Rect, type TowerPicture } from './show-tower';
 
-export type ShowcaseView = 'menu' | 'cabinet' | 'hero';
+export type ShowcaseView = 'menu' | 'cabinet' | 'hero' | 'tower' | 'ability';
 const right = new THREE.Vector3(), fwd = new THREE.Vector3();
 const place = (l: LogicalLight, x: number, y: number, z: number, i: number): void => { l.pos.set(x, y, z); l.intensity = i; };
-type Rect = { left: number; top: number; width: number; height: number };
 
 export class Showcase {
   level: LevelId | null = null; view: ShowcaseView = 'menu'; still = false;
@@ -44,10 +45,18 @@ export class Showcase {
   }
   /** Hero select: the figure stands in this CSS rectangle. null hides it. */
   portrait(id: HeroId | null, rect: Rect | null, color = 0): void { this.figWant = id && rect ? { id, color } : null; this.rect = rect; }
+  /** A tower or an ability at work in this CSS rectangle (show-tower.ts, show-ability.ts); null takes it away. Asked again and again with the same, it goes on. */
+  live(what: TowerPicture | AbilityPicture | null, rect: Rect | null): void { this.liveWant = what && rect ? what : null; if (rect) { const r = this.liveRect; r.left = rect.left; r.top = rect.top; r.width = rect.width; r.height = rect.height; } }
+  private liveWant: TowerPicture | AbilityPicture | null = null; private readonly liveRect: Rect = { left: 0, top: 0, width: 0, height: 0 }; private act: { key: string; p: LivePicture } | null = null;
+  private stageLive(dt: number): void {
+    const w = this.liveWant, key = w ? JSON.stringify(w) : ''; if (this.act?.key !== key) this.dropLive(); if (!w) return;
+    if (!this.act) { const p = 'tower' in w ? showTower(this.engine, w) : showAbility(this.engine, w); p.enter(this.engine.scene, this.liveRect); this.act = { key, p }; } this.act.p.frame(dt);
+  }
+  private dropLive(): void { const a = this.act; this.act = null; a?.p.leave(); }
   private hold(def: LevelDef, art: LevelArt): void { this.art = art; this.def = def; this.level = def.id; this.day = art.beauty?.[0]?.day ?? 0.3; this.made = this.engine.quality.name; } private made = '';
   /** Hand the diorama over to a run on it; it stays on the plinth. Null when another one is on display, or this one was made for another quality of picture. */
   take(id: LevelId): LevelArt | null {
-    if (this.work || this.level !== id || !this.art || this.made !== this.engine.quality.name) return null; const art = this.art; this.want = null; this.dropFigure(); this.figWant = null; this.engine.camera.clearViewOffset(); this.art = null; this.def = null; this.level = null; return art;
+    if (this.work || this.level !== id || !this.art || this.made !== this.engine.quality.name) return null; const art = this.art; this.want = null; this.dropFigure(); this.figWant = null; this.dropLive(); this.liveWant = null; this.engine.camera.clearViewOffset(); this.art = null; this.def = null; this.level = null; return art;
   }
   /** … and get it back afterwards. Its shaders have been in use all along, and so have those of the figures: nothing to make anew. */
   adopt(def: LevelDef, art: LevelArt): void { this.want = null; this.clearLevel(); this.hold(def, art); }
@@ -58,7 +67,7 @@ export class Showcase {
     if (!this.sheet) { this.sheet = document.createElement('i'); this.sheet.className = 'cloth'; this.engine.container.append(this.sheet); } this.sheet.style.backgroundImage = `url("${fileUrl(c)}")`;
   }
   /** nobody is in the menus now */ away(): void { const c = this.cloth; this.cloth = ''; this.hang(); this.cloth = c; }
-  private clearLevel(): void { if (this.art) { this.dropFigure(); disposeArt(this.engine, this.art); } this.art = null; this.def = null; this.level = null; }
+  private clearLevel(): void { if (this.art) { this.dropFigure(); this.dropLive(); disposeArt(this.engine, this.art); } this.art = null; this.def = null; this.level = null; }
   /** Figures are carved once and kept: turning from one to the next in hero select costs nothing. */
   private carved = new Map<HeroId, { f: ReturnType<typeof buildHeroFigure>; group: THREE.Group }>(); private grain = '';
   carve(id: HeroId): { f: ReturnType<typeof buildHeroFigure>; group: THREE.Group } {
@@ -69,7 +78,7 @@ export class Showcase {
   private warm(): Promise<void> { return this.engine.warmup({ extra: [...this.carved.values()].map((c) => c.group) }); }
   private dropFigure(): void { if (this.fig) { this.engine.scene.remove(this.fig.group); this.engine.lights.remove(this.fig.key); this.engine.lights.remove(this.fig.rim); this.fig = null; } }
   /** Take everything down. Resolves once the plinth is really free: a diorama still being put together is thrown away first. */
-  async clear(): Promise<void> { this.want = null; this.dropFigure(); this.figWant = null; this.engine.camera.clearViewOffset(); this.clearLevel(); while (this.work) await this.work; }
+  async clear(): Promise<void> { this.want = null; this.dropFigure(); this.figWant = null; this.dropLive(); this.liveWant = null; this.engine.camera.clearViewOffset(); this.clearLevel(); while (this.work) await this.work; }
   get visible(): boolean { return !!this.art || !!this.fig; }
 
   update(dt: number): void {
@@ -86,7 +95,7 @@ export class Showcase {
       } else { const d = def.camera.dist * 1.5 * far, p = 34 * DEG, y = def.camera.yaw * DEG + a; cam.position.set(Math.sin(y) * Math.cos(p) * d, Math.sin(p) * d, Math.cos(y) * Math.cos(p) * d); cam.lookAt(0, 1, 0); e.focus.set(0, 1, 0); }
       e.dof.aperture = damp(e.dof.aperture, this.view === 'menu' ? s?.aperture ?? 0.5 : 0.9, 2, dt);
     }
-    this.stageFigure(dt);
+    this.stageFigure(dt); this.stageLive(dt);
     e.update(dt);
   }
   /** The figure stands on the diorama's lamp-lit air in front of the camera, sized to the rectangle; the world behind falls out of focus. */

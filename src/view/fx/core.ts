@@ -8,7 +8,8 @@ import { Debris, type DebrisDef } from './debris';
 import { Decals } from './decals';
 import { Ribbons, RB } from './ribbons';
 import { Overlay } from './overlay';
-import { lightShapes, richShapes } from './shapes';
+import { cellsOf, solidsOf } from './looks';
+import { givenShapes, lightShapes, richShapes } from './shapes';
 import { Solids } from './solids';
 import { M, Sprites, type SpriteDef } from './sprites';
 import { Texts } from './text';
@@ -31,8 +32,8 @@ export class Core {
   /** seconds covered by this frame */
   dt = 0;
   constructor(readonly ctx: ViewCtx) {
-    initAtlas(); const s = this.scene = ctx.engine.scene, q = ctx.engine.quality.particles; FX.uFx.value = 0;
-    this.ground = new Ground(ctx.def); this.sprites = new Sprites(s, q); this.light = new Solids(s, lightShapes(), 900, 'fx-light'); this.rich = new Solids(s, richShapes(), 520, 'fx-rich');
+    initAtlas(cellsOf()); const more = givenShapes(solidsOf()), s = this.scene = ctx.engine.scene, q = ctx.engine.quality.particles; FX.uFx.value = 0;
+    this.ground = new Ground(ctx.def); this.sprites = new Sprites(s, q); this.light = new Solids(s, [...lightShapes(), ...more], 900, 'fx-light'); this.rich = new Solids(s, [...richShapes(), ...more], 520, 'fx-rich');
     this.debris = new Debris(this.ground, this.light, this.rich); this.decals = new Decals(s, this.ground); this.ribbons = new Ribbons(s); this.arcs = new Arcs(s); this.texts = new Texts(s); this.flashes = new Flashes(ctx.engine); this.overlay = new Overlay(s, ctx.engine.camera);
     ctx.art?.group?.traverse((o) => { const w = (o.userData.water ?? o.userData.stream) as Fluid | undefined; if (w && typeof w.heightAt === 'function') this.fluids.push({ b: w, kind: o.userData.stream ? 'stream' : /lava/.test(o.name) ? 'lava' : 'water' }); });
   }

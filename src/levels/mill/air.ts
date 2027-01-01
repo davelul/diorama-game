@@ -1,6 +1,6 @@
 /** Things made of air: chimney smoke, swallows, bees, and the great breath when the brake is let go. One draw call each, nothing allocated per frame. */
 import * as THREE from 'three';
-import { patchMaterial, depthMaterialFor } from '@/render/patch';
+import { patchMaterial } from '@/render/patch';
 import { LAYER, U } from '@/render/shared';
 import { CEL_GLSL, CEL_UNIFORMS } from '@/render/cel';
 import { SUN_SHADOW_GLSL, SUN_SHADOW_UNIFORMS } from '@/render/sunshadow';
@@ -13,14 +13,24 @@ const QUAD = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], over = { transparent: tru
 const quads = (n: number): THREE.InstancedBufferGeometry => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(QUAD, 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n; return g; };
 const fx = (g: THREE.BufferGeometry, m: THREE.Material, name: string): THREE.Mesh => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.layers.set(LAYER.FX); o.name = name; return o; };
 
-/** Peat smoke: a string of small drawn clouds, two tones each, that swell, lean with the wheat and are eaten by the air from the shaded side. */
-export function smoke(at: V3[]): THREE.Mesh {
-  const n = 11, R = new Rng('millsmoke'), g = quads(at.length * n), a = new Float32Array(at.length * n * 4); at.forEach((p, i) => { for (let k = 0; k < n; k++) a.set([p[0], p[1], p[2], (k + R.range(0, 0.5)) / n], (i * n + k) * 4); }); g.setAttribute('aO', new THREE.InstancedBufferAttribute(a, 4));
-  return fx(g, new THREE.ShaderMaterial({ ...over, uniforms: { ...CEL_UNIFORMS, uTime: U.uTime, uWind: U.uWind, tNoise: U.tNoise },
-    vertexShader: /* glsl */`attribute vec4 aO; uniform float uTime; uniform vec4 uWind; varying vec2 q; varying vec2 k; varying vec3 vx, vy, vz; void main(){ float s = fract(aO.w*37.7), l = fract(aO.w + uTime*0.062); k = vec2(l, s); q = position.xy; vec3 c = aO.xyz; float h = l*(3.9 - 1.4*uWind.z); c.y += h; c.xz += uWind.xy*uWind.z*0.9*pow(l, 1.4)*5.0 + 0.24*l*vec2(sin(uTime*0.8 + s*19.0 + h), cos(uTime*0.7 + s*29.0 + h));
-      float r = (0.14 + 0.62*pow(l, 0.75))*(0.8 + 0.45*s)*smoothstep(0.0, 0.06, l); vec4 m = viewMatrix*vec4(c, 1.0); m.xy += q*r; vx = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); vy = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); vz = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); gl_Position = projectionMatrix*m; }`,
-    fragmentShader: /* glsl */`${CEL_GLSL} uniform sampler2D tNoise; varying vec2 q; varying vec2 k; varying vec3 vx, vy, vz; void main(){ float d = length(q), an = atan(q.y, q.x), lobe = 0.80 + 0.07*sin(an*5.0 + k.y*40.0) + 0.05*sin(an*8.0 - k.y*23.0), gone = smoothstep(0.42, 1.0, k.x); vec2 u = vec2(dot(vx, uCelDir), dot(vy, uCelDir)); float t = texture2D(tNoise, q*0.10 + vec2(k.y*7.0, k.y*3.0)).r;
-      float e = lobe - gone*(0.95 + 0.5*(t - 0.5) - 0.35*dot(q, u)) - d, w = fwidth(e); if (e < -w) discard; vec3 N = normalize(vx*q.x + vy*q.y + vz*sqrt(max(0.05, 1.0 - d*d))); float a = 0.90*smoothstep(-w, w, e); gl_FragColor = vec4(celLight(vec3(0.80, 0.77, 0.74), N, 1.0)*a, a); }` }), 'smoke');
+/**
+ * Peat smoke and bees, one mesh and one program. Smoke: a string of small drawn clouds, two tones each, that swell, lean with the wheat and are eaten by the air from the shaded side.
+ * Bees: tiny lit specks on lazy loops at the hives, gone by night.
+ */
+export function smokeAndBees(at: V3[], hive: V3, bees = 34): THREE.Mesh {
+  const n = 11, N = at.length * n + bees, g = quads(N), a = new Float32Array(N * 4), kind = new Float32Array(N), R = new Rng('millsmoke'), Q = new Rng('bees');
+  at.forEach((p, i) => { for (let k = 0; k < n; k++) a.set([p[0], p[1], p[2], (k + R.range(0, 0.5)) / n], (i * n + k) * 4); });
+  for (let i = at.length * n; i < N; i++) { kind[i] = 1; a.set([hive[0] + Q.range(-1.8, 1.8), hive[1] + Q.range(-0.25, 0.9), hive[2] + Q.range(-0.2, 1.4), Q.next()], i * 4); }
+  g.setAttribute('aO', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('aBee', new THREE.InstancedBufferAttribute(kind, 1));
+  return fx(g, new THREE.ShaderMaterial({ ...over, uniforms: { ...CEL_UNIFORMS, uTime: U.uTime, uWind: U.uWind, tNoise: U.tNoise, uNight: U.uNight },
+    vertexShader: /* glsl */`attribute vec4 aO; attribute float aBee; uniform float uTime, uNight; uniform vec4 uWind; varying vec2 q; varying vec3 k; varying vec3 vx, vy, vz;
+      void main(){ q = position.xy; k = vec3(0.0, 0.0, aBee); vx = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); vy = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); vz = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); vec3 c = aO.xyz; vec2 r;
+        if (aBee > 0.5) { float s = aO.w*90.0, t = uTime*(1.6 + aO.w); c += vec3(sin(t + s) + 0.6*sin(t*2.7 + s*2.0), 0.35*sin(t*1.9 + s*3.0), cos(t*0.8 + s) + 0.4*sin(t*3.1 + s))*0.55; r = uNight > 0.55 ? vec2(0.0) : vec2(0.062, 0.046); }
+        else { float s = fract(aO.w*37.7), l = fract(aO.w + uTime*0.062); k.xy = vec2(l, s); float h = l*(3.9 - 1.4*uWind.z); c.y += h; c.xz += uWind.xy*uWind.z*0.9*pow(l, 1.4)*5.0 + 0.24*l*vec2(sin(uTime*0.8 + s*19.0 + h), cos(uTime*0.7 + s*29.0 + h)); r = vec2((0.14 + 0.62*pow(l, 0.75))*(0.8 + 0.45*s)*smoothstep(0.0, 0.06, l)); }
+        vec4 m = viewMatrix*vec4(c, 1.0); m.xy += q*r; gl_Position = projectionMatrix*m; }`,
+    fragmentShader: /* glsl */`${CEL_GLSL} uniform sampler2D tNoise; varying vec2 q; varying vec3 k; varying vec3 vx, vy, vz; void main(){ float d = length(q), an = atan(q.y, q.x), lobe = 0.80 + 0.07*sin(an*5.0 + k.y*40.0) + 0.05*sin(an*8.0 - k.y*23.0), gone = smoothstep(0.42, 1.0, k.x); vec2 u = vec2(dot(vx, uCelDir), dot(vy, uCelDir)); float t = texture2D(tNoise, q*0.10 + vec2(k.y*7.0, k.y*3.0)).r;
+      float e = lobe - gone*(0.95 + 0.5*(t - 0.5) - 0.35*dot(q, u)) - d, w = fwidth(e); if (k.z > 0.5) { if (d > 1.0) discard; gl_FragColor = vec4(uCelKey*mix(vec3(0.16, 0.08, 0.03), vec3(1.0, 0.66, 0.10), step(0.0, sin(q.x*7.0))), 1.0); return; }
+      if (e < -w) discard; vec3 N = normalize(vx*q.x + vy*q.y + vz*sqrt(max(0.05, 1.0 - d*d))); float a = 0.90*smoothstep(-w, w, e); gl_FragColor = vec4(celLight(vec3(0.80, 0.77, 0.74), N, 1.0)*a, a); }` }), 'smoke and bees');
 }
 
 /** the material of everything here that flaps: one program */
@@ -35,7 +45,7 @@ export class Swallows {
     for (const s of [1, -1]) { const A = [s * 0.03, 0.02, 0.12, s * 0.02], B = [s * 0.2, 0.02, 0.17, s * 0.2], C = [s * 0.54, 0.02, -0.1, s * 0.56], D = [s * 0.18, 0.02, 0.04, s * 0.2], F = [s * 0.03, 0.02, 0.0, s * 0.02]; tri(A, B, D, NAVY); tri(A, D, F, NAVY); tri(B, C, D, NAVY); tri([s * 0.012, 0, -0.12], [s * 0.05, 0, -0.17], [s * 0.1, 0, -0.42], NAVY); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('aWing', new THREE.Float32BufferAttribute(w, 1)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); this.fl = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); g.setAttribute('aFlap', this.fl);
     const mat = feathers();
-    const m = this.mesh = new THREE.InstancedMesh(g, mat, n); m.customDepthMaterial = depthMaterialFor(mat); m.castShadow = true; m.frustumCulled = false; m.name = 'swallows'; const R = new Rng('swallow'); for (let i = 0; i < n; i++) { const hi = i % 3 === 0; this.b.push({ cx: hi ? MILL.x : R.range(-4, 14), cz: hi ? MILL.z + 3 : R.range(4, 15), rx: hi ? R.range(7, 9) : R.range(6, 12), rz: hi ? R.range(6.5, 8) : R.range(4, 7), y: hi ? R.range(9.5, 13) : R.range(5.6, 6.9), dy: hi ? 1.6 : 1.0, w: R.range(0.5, 0.75) * R.sign(), p: R.range(0, 6.28), k: R.range(1.4, 2.4) }); }
+    const m = this.mesh = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.name = 'swallows'; /* no shadow: it would be three texels, and a program of its own */ const R = new Rng('swallow'); for (let i = 0; i < n; i++) { const hi = i % 3 === 0; this.b.push({ cx: hi ? MILL.x : R.range(-4, 14), cz: hi ? MILL.z + 3 : R.range(4, 15), rx: hi ? R.range(7, 9) : R.range(6, 12), rz: hi ? R.range(6.5, 8) : R.range(4, 7), y: hi ? R.range(9.5, 13) : R.range(5.6, 6.9), dy: hi ? 1.6 : 1.0, w: R.range(0.5, 0.75) * R.sign(), p: R.range(0, 6.28), k: R.range(1.4, 2.4) }); }
   }
   private pos(q: Swallows['b'][0], t: number, o: THREE.Vector3): THREE.Vector3 { const a = q.p + t * q.w; return o.set(q.cx + Math.sin(a) * q.rx + 2.2 * Math.sin(a * q.k + q.p), q.y + q.dy * Math.sin(a * 1.7 + q.p * 2), q.cz + Math.cos(a) * q.rz + 1.6 * Math.cos(a * q.k * 1.2)); }
   /** one by one they go to roost as the lamps are lit */
@@ -59,11 +69,17 @@ export class Geese {
   update(t: number): void { const lead = t * (6.2832 / this.turn) + 2.2; for (let i = 0; i < this.n; i++) { const r = Math.ceil(i / 2), s = i % 2 ? 1 : -1, a = lead - r * 0.030 - 0.006 * Math.sin(t * 0.23 + i * 1.9), P = this.way(a, this.P), L = this.way(a + 0.01, this.L), dx = L.x - P.x, dz = L.z - P.z, l = Math.hypot(dx, dz) || 1, o = s * r * 1.5 + 0.3 * Math.sin(t * 0.31 + i * 2.3); P.x -= (dz / l) * o; P.z += (dx / l) * o; P.y += 0.22 * Math.sin(t * 0.7 + i * 1.3) + 0.12 * r; this.E.set(0, Math.atan2(dx, dz), 0.06 * Math.sin(t * 0.5 + i)); this.M.compose(P, this.q.setFromEuler(this.E), this.one); this.mesh.setMatrixAt(i, this.M); const glide = smooth(0.55, 0.8, Math.sin(t * 0.21 + i * 0.16)); this.fl.array[i] = 0.1 * glide + (1 - glide) * 0.62 * Math.sin(t * 4.6 - r * 0.7 + s * 0.2); } this.mesh.instanceMatrix.needsUpdate = true; this.fl.needsUpdate = true; }
 }
 
-/** Bees at the hives and crumbs of light over the flowers: tiny lit specks on lazy loops. */
-export function bees(c: V3, n = 34): THREE.Mesh {
-  const g = quads(n), a = new Float32Array(n * 4), R = new Rng('bees'); for (let i = 0; i < n; i++) a.set([c[0] + R.range(-1.8, 1.8), c[1] + R.range(-0.25, 0.9), c[2] + R.range(-0.2, 1.4), R.next()], i * 4); g.setAttribute('aO', new THREE.InstancedBufferAttribute(a, 4));
-  return fx(g, new THREE.ShaderMaterial({ ...over, uniforms: { ...CEL_UNIFORMS, uNight: U.uNight, uTime: U.uTime }, vertexShader: /* glsl */`uniform float uTime; attribute vec4 aO; varying vec2 q; void main(){ q = position.xy; float s = aO.w*90.0, t = uTime*(1.6 + aO.w); vec3 p = aO.xyz + vec3(sin(t + s) + 0.6*sin(t*2.7 + s*2.0), 0.35*sin(t*1.9 + s*3.0), cos(t*0.8 + s) + 0.4*sin(t*3.1 + s))*0.55; vec4 m = viewMatrix*vec4(p, 1.0); m.xy += q*vec2(0.062, 0.046); gl_Position = projectionMatrix*m; }`,
-    fragmentShader: /* glsl */`${CEL_GLSL} varying vec2 q; uniform float uNight; void main(){ if (dot(q, q) > 1.0 || uNight > 0.55) discard; gl_FragColor = vec4(uCelKey*mix(vec3(0.16, 0.08, 0.03), vec3(1.0, 0.66, 0.10), step(0.0, sin(q.x*7.0))), 1.0); }` }), 'bees');
+/** Everything the great breath is drawn with, one program. aI.x = 0 a streak along the ground, 1 a straw in it, 2 a brush stroke of the wind's own face (windface.ts: geometry in place, aI.y along the stroke, aI.z across, aI.w when it is drawn). */
+export function breath(u: { uK: { value: number }; uT: { value: number }; uC: { value: THREE.Vector3 } }): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({ ...over, side: THREE.DoubleSide, uniforms: { ...CEL_UNIFORMS, ...SUN_SHADOW_UNIFORMS, ...u }, vertexShader: /* glsl */`${SUN_SHADOW_GLSL} attribute vec4 aI; uniform vec3 uC; uniform float uK, uT; varying vec4 col; varying vec2 al;
+      vec3 way(float r, vec4 h, float t){ float a = h.y*6.2832 + 0.016*r + 0.05*sin(r*0.25 + h.z*9.0); float y = mix(uC.y + 1.0 + 5.0*h.z, 2.1 + 2.0*h.z*h.z, smoothstep(2.0, 17.0, r)) + 0.35*sin(r*0.35 + h.w*20.0); return vec3(uC.x + sin(a)*r, y, uC.z + cos(a)*r); }
+      void main(){ al.y = 0.0;
+        if (aI.x > 1.5) { vec4 w = vec4(position, 1.0); w.y += 0.22*smoothstep(-1.6, -7.0, position.x)*sin(position.x*0.9 + uT*11.0); w = modelMatrix*w; float on = smoothstep(aI.w - 0.02, aI.w + 0.22, uK*(1.0 + aI.y*0.2) - aI.y*0.2); al = vec2(0.6*on*smoothstep(1.0, 0.8, aI.y*step(position.x, -1.0)), aI.z); col = vec4(0.95, 0.97, 1.0, 1.0); gl_Position = projectionMatrix*viewMatrix*w; return; }
+        float life = 0.9 + 0.6*aI.w, k = fract(uT/life + aI.z*7.0), r = 3.0 + k*42.0; float s = aI.x; vec3 P, side;
+        if (s < 0.5){ float x = position.x, len = 9.0*(0.6 + aI.w); P = way(r + x*len, aI, uT); vec3 Q = way(r + x*len + 0.2, aI, uT); vec3 T = normalize(Q - P); side = normalize(cross(T, normalize(cameraPosition - P))); P += side*position.y*0.15*sin(3.1416*x)*smoothstep(0.0, 0.12, k)*smoothstep(1.0, 0.72, k); al.x = 0.72; }
+        else { P = way(r, aI, uT); P += 0.7*vec3(sin(uT*3.0 + aI.y*40.0), 0.5*sin(uT*4.1 + aI.w*40.0), cos(uT*2.7 + aI.z*40.0)); float an = uT*(5.0 + 5.0*aI.w) + aI.y*50.0; vec3 d = normalize(vec3(sin(an), 0.6*cos(an*1.3), cos(an))); side = normalize(cross(d, normalize(cameraPosition - P))); float sz = smoothstep(0.0, 0.1, k)*smoothstep(1.0, 0.8, k); P += (d*(position.x - 0.5)*(0.22 + 0.34*aI.w) + side*position.y*(0.030 + 0.022*aI.z))*sz; al.x = 1.0; }
+        al.x *= step(aI.w*0.98, uK); col = vec4(s < 0.5 ? vec3(0.92, 0.90, 0.82) : vec3(0.90, 0.60, 0.16), sunShadow(P)); gl_Position = projectionMatrix*viewMatrix*vec4(P, 1.0); }`,
+    fragmentShader: /* glsl */`${CEL_GLSL} varying vec4 col; varying vec2 al; void main(){ if (al.x < 0.003) discard; float e = abs(al.y), w = fwidth(e) + 1e-4, ink = smoothstep(0.7 - w, 0.7 + w, e); gl_FragColor = vec4(celPaint(mix(col.rgb, vec3(0.34, 0.44, 0.70), ink), col.a, 1.0), 1.0)*al.x; }` });
 }
 
 /** The breath of the mill: long pale streaks that hug the ground outward from the knoll, straw and chaff tumbling between them. */
@@ -72,13 +88,7 @@ export class Gale {
   constructor(n: number) {
     // strip of 14 segments; aI.x = 0 streak / 1 straw
     const p: number[] = [], id: number[] = []; for (let i = 0; i <= 14; i++) p.push(i / 14, -1, 0, i / 14, 1, 0); for (let i = 0; i < 14; i++) id.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); const a = new Float32Array(n * 4), R = new Rng('gale'); for (let i = 0; i < n; i++) a.set([i % 7 === 0 ? 0 : 1, R.next(), R.next(), R.next()], i * 4); g.setAttribute('aI', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = n;
-    this.mesh = fx(g, new THREE.ShaderMaterial({ ...over, side: THREE.DoubleSide, uniforms: { ...CEL_UNIFORMS, ...SUN_SHADOW_UNIFORMS, ...this.u }, vertexShader: /* glsl */`${SUN_SHADOW_GLSL} attribute vec4 aI; uniform vec3 uC; uniform float uK, uT; varying vec4 col; varying float al;
-      vec3 way(float r, vec4 h, float t){ float a = h.y*6.2832 + 0.016*r + 0.05*sin(r*0.25 + h.z*9.0); float y = mix(uC.y + 1.0 + 5.0*h.z, 2.1 + 2.0*h.z*h.z, smoothstep(2.0, 17.0, r)) + 0.35*sin(r*0.35 + h.w*20.0); return vec3(uC.x + sin(a)*r, y, uC.z + cos(a)*r); }
-      void main(){ float life = 0.9 + 0.6*aI.w, k = fract(uT/life + aI.z*7.0), r = 3.0 + k*42.0; float s = aI.x; vec3 P, side;
-        if (s < 0.5){ float x = position.x, len = 9.0*(0.6 + aI.w); P = way(r + x*len, aI, uT); vec3 Q = way(r + x*len + 0.2, aI, uT); vec3 T = normalize(Q - P); side = normalize(cross(T, normalize(cameraPosition - P))); P += side*position.y*0.15*sin(3.1416*x)*smoothstep(0.0, 0.12, k)*smoothstep(1.0, 0.72, k); al = 0.72; }
-        else { P = way(r, aI, uT); P += 0.7*vec3(sin(uT*3.0 + aI.y*40.0), 0.5*sin(uT*4.1 + aI.w*40.0), cos(uT*2.7 + aI.z*40.0)); float an = uT*(5.0 + 5.0*aI.w) + aI.y*50.0; vec3 d = normalize(vec3(sin(an), 0.6*cos(an*1.3), cos(an))); side = normalize(cross(d, normalize(cameraPosition - P))); float sz = smoothstep(0.0, 0.1, k)*smoothstep(1.0, 0.8, k); P += (d*(position.x - 0.5)*(0.22 + 0.34*aI.w) + side*position.y*(0.030 + 0.022*aI.z))*sz; al = 1.0; }
-        al *= step(aI.w*0.98, uK); col = vec4(s < 0.5 ? vec3(0.92, 0.90, 0.82) : vec3(0.90, 0.60, 0.16), sunShadow(P)); gl_Position = projectionMatrix*viewMatrix*vec4(P, 1.0); }`,
-      fragmentShader: /* glsl */`${CEL_GLSL} varying vec4 col; varying float al; void main(){ if (al < 0.003) discard; gl_FragColor = vec4(celPaint(col.rgb, col.a, 1.0)*al, al); }` }), 'gale'); this.mesh.visible = false;
+    this.mesh = fx(g, breath(this.u), 'gale'); this.mesh.visible = false;
   }
   update(dt: number, k: number): void { this.u.uK.value = k; this.u.uT.value += dt; this.mesh.visible = k > 0.01; }
 }

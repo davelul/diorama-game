@@ -47,7 +47,7 @@ export function thunderbird(b: Batch, st: BirdState): void {
     // tail: seven blades spread over the edge of the ball
     for (let i = 0; i < 7; i++) { const f = (i - 3) / 3, a = f * 0.52; feather(c, [-0.5, 0.42, f * 0.06], [-Math.cos(a), -0.42 - 0.12 * (1 - Math.abs(f)), Math.sin(a)], [Math.sin(a), 0, Math.cos(a)], 1.12 - 0.22 * Math.abs(f), 0.115, i % 2 ? TEAL : COPPER, i % 2 ? 'copper.patina' : 'copper', 0.05); feather(c, [-0.5 - Math.cos(a) * 0.74, 0.445 - 0.33 - 0.05, f * 0.06 + Math.sin(a) * 0.74], [-Math.cos(a), -0.44, Math.sin(a)], [Math.sin(a), 0, Math.cos(a)], 0.40 - 0.1 * Math.abs(f), 0.10, GOLD, 'brass.polished'); }
     for (const s of [-1, 1]) { c.add(tube([[-0.02, 0.44, s * 0.15], [-0.05, 0.2, s * 0.17], [0.02, 0.0, s * 0.12]], (t) => 0.085 - 0.04 * t, { around: 7 }), 'copper', { color: DEEP }); for (let k = 0; k < 4; k++) { const a = k < 3 ? (k - 1) * 0.6 : PI, x = Math.cos(a), z = Math.sin(a); c.add(tube([[0.02, 0.01, s * 0.12], [0.02 + x * 0.13, 0.02, s * 0.12 + z * 0.13], [0.02 + x * 0.2, -0.09, s * 0.12 + z * 0.2]], (t) => 0.03 * (1 - 0.6 * t), { around: 5 }), 'brass.polished', { color: GOLD }); } }
-  }, (o) => { o.rotation.y = st.a; o.scale.setScalar(1.28); });
+  }, (o) => { o.rotation.y = st.a; o.scale.setScalar(1.0); });
 }
 
 /** Lightning: a few bolts drawn once, thrown again and again, and the light they throw up through the sea of clouds. */

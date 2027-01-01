@@ -8,9 +8,10 @@ import { hasLevel, loadDef } from '@/levels';
 import { breathe, GameView } from '@/view/gameview';
 import { vfxSettings } from '@/view/vfx';
 import { setPlotPreview, type PlotPreview } from '@/view/plots';
+import { showAim } from '@/view/boards';
 import { createLobby, lastRoom, NetError, netErrorText, netStatusText, type NetLaunch, type NetNotice, type NetSession, type NightLaunch } from '@/net';
 import { MenuFlow, UI, type RunRequest } from '@/ui';
-import { playerCard, playerSeat } from '@/ui/card';
+import { playAgain, playerCard } from '@/ui/card';
 import { audio } from '@/audio';
 import { tr, type L } from '@/core/i18n';
 import { clamp, damp } from '@/core/math';
@@ -18,11 +19,13 @@ import { S } from '@/ui/strings';
 import { setPainter } from '@/ui/pictures';
 import { fileReady } from '@/ui/files';
 import type { Door } from '@/door/api';
-import { applyRun, summarise } from '@/content/progress';
+import { applyRun, summarise, worthBanking, type RunSummary } from '@/content/progress';
 import type { LevelId, RunSetup, SimEvent } from '@/sim/types';
 import { AutoQuality } from './autoquality';
 import { keepAwake } from './awake';
-import { noticeAt, pickGround, project } from './ground';
+import { guardWorld } from './aim-guard';
+import { Aimer } from './aimer';
+import { noticeAt, pickGround, project, rayAt } from './ground';
 import { LocalSession, type Session } from './session';
 import { PhotoRig } from './photo';
 import { makeReady } from './ready';
@@ -35,11 +38,13 @@ import type { StageDef } from '@/swarm/stages';
 import { openDesk } from '@/swarm/ui';
 
 interface Run {
-  session: Session; net: NetSession | null; view: GameView; def: LevelDef; hud: ReturnType<UI['startHud']>; req: RunRequest;
-  endT: number; over: boolean; paused: ReturnType<UI['pause']> | null; photo: PhotoRig | null; slow: number;
+  session: Session; net: NetSession | null; view: GameView; def: LevelDef; hud: ReturnType<UI['startHud']>; req: RunRequest; aimer: Aimer;
+  /** seconds since victory or defeat, and that the island has begun to tell of it */ endT: number; ends: boolean; over: boolean; paused: ReturnType<UI['pause']> | null; photo: PhotoRig | null; slow: number;
   /** guest: the host is waiting in the lobby */ recall?: boolean; /** guest: has been told that the host is gone */ told?: boolean;
 }
 
+/** in the corner, when a run is banked without a page of its own (growth.md 10.2) */
+const TAKEN: L = { en: '{n} stardust', no: '{n} stjernestøv' };
 const NEWS: Record<NetNotice['t'], L> = { joined: { en: '{n} joined', no: '{n} ble med' }, back: { en: '{n} is back', no: '{n} er tilbake' }, left: { en: '{n} left', no: '{n} gikk' }, kicked: { en: '{n} left', no: '{n} gikk' }, away: { en: '{n} lost the connection', no: '{n} mistet forbindelsen' } };
 
 export class Game {
@@ -55,7 +60,7 @@ export class Game {
       desk: openDesk, startNight: (req) => { if (!req.online) void this.startNight(req); },
       startRun: (req) => { if (!req.online) void this.start(req); },          // online runs arrive through lobby.onLaunch on every machine
       backdrop: (_level, view) => { this.show.view = view; return this.show.level; },   // choosing builds nothing: what stands there stays
-      portrait: (hero, rect, color) => this.show.portrait(hero, rect, color ?? this.ui.store.data.color),
+      portrait: (hero, rect, color) => this.show.portrait(hero, rect, color ?? this.ui.store.data.color), live: (what, rect) => this.show.live(what, rect),
       onReload: () => { void newestRelease(5000).then((n) => refresh(n, true)); },
     });
     setPainter({
@@ -77,6 +82,8 @@ export class Game {
     this.ui.input.onTap = (x, y, kind) => this.tap(x, y, kind);
     const wake = (): void => { void audio.init(); };
     for (const ev of ['pointerdown', 'keydown', 'touchend'] as const) addEventListener(ev, wake, { once: true, capture: true });
+    // how a run ends may be hurried along when it has gone on for a moment: any key, button, click or tap
+    const hurry = (): void => { const r = this.run; if (r?.ends && !r.over && !r.paused && !r.photo && r.endT > 1.5) r.view.ending.skip(); }; for (const ev of ['pointerdown', 'keydown'] as const) addEventListener(ev, hurry, { capture: true }); this.ui.input.push((_slot, _a, down) => { if (down) hurry(); });
     // nobody at the table: a game of one's own waits, also when it had not quite begun
     const gone = (): void => { this.away = true; this.wait(); }; addEventListener('blur', gone); addEventListener('focus', () => { this.away = false; }); document.addEventListener('visibilitychange', () => { if (document.hidden) gone(); else this.away = false; });
     this.ui.input.onPadLost = () => { if (!(this.run && !this.run.over) && !(this.night && !this.night.over)) return; this.wait(); this.ui.toast(tr(S.hud.padLost)); };
@@ -130,26 +137,28 @@ export class Game {
   private async launch(l: NetLaunch): Promise<void> {
     this.loading++; const me = ++this.token; this.flow.close(); audio.prepare(l.setup.levelId); const load = this.ui.loading({ levelId: l.setup.levelId });
     const team = (): void => load.team(l.players.filter((p) => p.id !== this.lobby.state.selfId && !p.away).map((p) => ({ name: p.name, progress: p.progress, color: p.color, slot: Math.max(0, l.setup.players.findIndex((x) => x.playerId === p.id)) }))), off = l.late ? (): void => {} : this.lobby.onChange(team);
+    let owed: RunSummary | null = null;
     try {
-      this.endRun(); await breathe(); const def = await loadDef(l.setup.levelId); if (me !== this.token) return; load.def(def); l.progress(0.1);
+      owed = this.endRun(l.setup); await breathe(); const def = await loadDef(l.setup.levelId); if (me !== this.token) return; load.def(def); l.progress(0.1);
       let session!: NetSession; const view = await this.assemble(me, def, () => (session = l.createSession(def)), (p) => { load.progress(p); l.progress(p * 0.9); }); if (!view) return; load.progress(1); l.progress(1);
       try { await l.ready(); } catch { if (me !== this.token) return; this.scrap(); await load.done(); if (me === this.token) { this.menuScene(); this.flow.lobby(); } return; }
       if (me !== this.token) return;
-      this.enter({ session, net: session, view, def, req: { setup: l.setup, localSlots: session.localSlots, online: true } }); void load.done(); if (this.news) { this.ui.toast(this.news, 7000); this.news = null; }
+      this.enter({ session, net: session, view, def, req: { setup: l.setup, localSlots: session.localSlots, online: true } }); owed = null; void load.done(); if (this.news) { this.ui.toast(this.news, 7000); this.news = null; }
     } catch (e) {
       if (me !== this.token) { console.warn(e); return; }
       if (e instanceof NetError) { await load.done(); this.lobby.leave(); this.leave(() => this.flow.menu()); this.ui.toast(tr(netErrorText[e.code])); return; }
       console.error(e); await load.done(); this.lobby.leave(); this.ui.fail('crash', String((e as Error)?.stack ?? e)); }
-    finally { off(); this.loading--; }
+    finally { if (owed) this.bank(owed); off(); this.loading--; }
   }
   private enter(r: Pick<Run, 'session' | 'net' | 'view' | 'def' | 'req'>): void {
-    const { session, view, def } = r, cam = this.engine; this.made = null;
-    const run: Run = this.run = { ...r, hud: null!, endT: 0, over: false, paused: null, photo: null, slow: 1 };
+    const { session, view, def } = r, cam = this.engine, input = this.ui.input, hand = input.pointer; this.made = null;
+    const run: Run = this.run = { ...r, hud: null!, aimer: null!, endT: 0, ends: false, over: false, paused: null, photo: null, slow: 1 };
     // the session may be exchanged while the run goes on (see `invite`): always ask the run
+    const aimer = run.aimer = new Aimer(input, guardWorld({ session: () => run.session, def, point: () => (hand.over ? pickGround(cam, def, hand.x, hand.y) : null), ray: (y) => rayAt(cam, hand.x, hand.y, y), blocked: () => !!(run.paused || run.photo || run.over) }), () => this.ui.store.settings);
     run.hud = this.ui.startHud({
       def, localSlots: session.localSlots, get online() { return !!run.net; }, canSpeed: session.isHost,
       send: (slot, cmd) => run.session.send(slot, cmd), project: (x, y, z) => project(cam, x, y, z), notice: (gate) => noticeAt(cam, gate), opening: () => view.cam.inIntro,
-      onPreview: (_i, p) => setPlotPreview(p), onPause: () => this.pause(), pick: (x, y) => pickGround(cam, def, x, y),
+      onPreview: (_i, p) => setPlotPreview(p), onPause: () => this.pause(), pick: (x, y) => pickGround(cam, def, x, y), aim: (a, down) => { aimer.action(a, down); },
     });
     this.engine.dof.aperture = 0.25; audio.setScene(def.id);
     const shot = view.ctx.art.beauty?.[0]; if (shot && !this.ui.calm) view.cam.startIntro(shot);
@@ -163,7 +172,7 @@ export class Game {
 
   // ---------------------------------------------------------------- during a run
   private pause(): void {
-    const r = this.run; if (!r || r.paused || r.over || r.photo) return; if (this.mine(r)) r.session.paused = true; audio.ui('open'); const lobby = this.lobby;
+    const r = this.run; if (!r || r.paused || r.over || r.photo) return; if (this.mine(r)) r.session.paused = true; r.aimer.cancel('page'); audio.ui('open'); const lobby = this.lobby;
     r.paused = this.ui.pause({
       state: r.session.state, localSlots: r.session.localSlots, online: !!r.net, isHost: r.session.isHost,
       onResume: () => { r.paused = null; r.session.paused = false; },
@@ -184,11 +193,11 @@ export class Game {
     const old = r.session as LocalSession; if (r.net) return this.lobby.state.code;
     const net = await this.lobby.openRun(this.flow.profile(), () => ({ setup: r.req.setup, def: r.def, slot: old.slot, sim: old.sim, alpha: old.alpha, paused: old.paused }));
     if (this.run !== r) { this.lobby.leave(); throw new NetError('unknown', 'run is over'); }
-    r.session = r.net = net; this.listen(r, net); return this.lobby.state.code;
+    r.aimer.cancel('host'); r.session = r.net = net; this.listen(r, net); return this.lobby.state.code;
   }
   private photoPage: ReturnType<UI['photo']> | null = null;
   private photo(): void {
-    const r = this.run; if (!r) return; if (this.mine(r)) r.session.paused = true; r.hud.setHidden(true);
+    const r = this.run; if (!r) return; if (this.mine(r)) r.session.paused = true; r.aimer.cancel('photo'); r.hud.setHidden(true);
     const rig = r.photo = new PhotoRig(this.engine, r.view, r.def);
     this.photoPage = this.ui.photo({
       day: this.engine.day, aperture: rig.aperture, focus: rig.focus, fov: rig.fov, onChange: (p) => rig.set(p),
@@ -197,9 +206,9 @@ export class Game {
     });
   }
   /** The same again, with what has been won since. */
-  private again(req: RunRequest): RunRequest { const day = req.setup.mode === 'daily', setup: RunSetup = { ...req.setup, players: req.setup.players.map((p, i) => (i === req.localSlots[0] && !day ? { ...playerSeat(this.ui.store), playerId: p.playerId, name: p.name } : p)), seed: day ? req.setup.seed : (req.setup.seed * 48271 + 11) >>> 0 }; return { ...req, setup }; }
+  private again(req: RunRequest): RunRequest { return playAgain(req, this.ui.store); }
   private finish(r: Run): void {
-    r.over = true; keepAwake(false); this.ui.stopHud(); if (r.net && this.solo(r)) { this.lobby.leave(); r.net = null; } const s = r.session.state; const go = (id: LevelId): void => { void this.start(this.again({ ...r.req, setup: { ...r.req.setup, levelId: id, mode: 'campaign', mutators: [] } })); };
+    r.over = true; r.aimer.cancel('over'); showAim(null); keepAwake(false); this.ui.stopHud(); if (r.net && this.solo(r)) { this.lobby.leave(); r.net = null; } const s = r.session.state; const go = (id: LevelId): void => { void this.start(this.again({ ...r.req, setup: { ...r.req.setup, levelId: id, mode: 'campaign', mutators: [] } })); };
     this.ui.result({
       state: s, def: r.def, localSlots: r.session.localSlots, online: !!r.net, isHost: r.session.isHost, date: r.req.date,
       onNext: r.net ? undefined : go, onRetry: () => { if (r.net) { this.lobby.endRun(); this.leave(() => this.flow.lobby()); } else void this.start(this.again(r.req)); },
@@ -208,12 +217,14 @@ export class Game {
       onLobby: r.net ? () => { if (r.session.isHost) this.lobby.endRun(); this.leave(() => this.flow.lobby()); } : undefined,
     });
   }
-  /** An endless run counts however it ends, and so does one that was decided just before the player left. */
-  private unbanked(r: Run): boolean { const s = r.session.state; return !r.over && (s.phase === 'victory' || s.phase === 'defeat' || (s.mode === 'endless' && s.wave > 0)); }
-  private endRun(): void {
+  /** Whoever leaves takes home what was cleared so far (growth.md 5.4). */
+  private unbanked(r: Run): boolean { return !r.over && worthBanking(r.session.state); }
+  private bank(s: RunSummary): void { const { profile, gains } = applyRun(this.ui.store.profile, s); this.ui.store.setProfile(profile); if (gains.dustSum > 0) this.ui.toast(tr(TAKEN, { n: gains.dustSum })); }
+  /** `next`: what is played now. Is it the same run under another host, then it is not over, and what it would pay is handed back: the caller banks it if nothing comes of that. */
+  private endRun(next?: RunSetup): RunSummary | null {
     const w = this.night; if (w) { this.night = null; keepAwake(false); w.dispose(); }
-    const r = this.run; if (!r) return; this.run = null; keepAwake(false); if (this.unbanked(r)) this.ui.store.setProfile(applyRun(this.ui.store.profile, summarise(r.session.state, r.session.localSlots[0], r.req.date)).profile);
-    r.photo?.end(); setPlotPreview(null); this.ui.stopHud(); this.show.adopt(r.def, r.view.release()); r.session.dispose();
+    const r = this.run; if (!r) return null; this.run = null; keepAwake(false); const was = r.req.setup, s = this.unbanked(r) ? summarise(r.session.state, r.session.localSlots[0], r.req.date) : null, goesOn = !!next && next.seed === was.seed && next.levelId === was.levelId;
+    r.photo?.end(); r.aimer.cancel('over'); showAim(null); setPlotPreview(null); this.ui.stopHud(); this.show.adopt(r.def, r.view.release()); r.session.dispose(); if (s && !goesOn) this.bank(s); return goesOn ? s : null;
   }
   // ---------------------------------------------------------------- the other game: a night of Nattsverm (src/swarm/run.ts)
   private async startNight(req: NightRequest): Promise<void> {
@@ -301,7 +312,7 @@ export class Game {
     else { rig.yawOff += dt * 3.2; rig.zoom = damp(rig.zoom, 1.25, 0.6, dt); }
     const s = session.state;
     if (rig.inIntro && (c.yaw || c.zoom !== 1 || Math.hypot(input.move(0, 0).mx, input.move(0, 0).mz) > 0.2)) rig.skipIntro();
-    const free = r.photo || r.over || r.paused, h = s.heroes[session.slot], m = free || !h ? { mx: 0, mz: 0 } : input.move(0, rig.yaw, h); if (Math.hypot(m.mx, m.mz) > 0.2) rig.skipIntro(); session.setInput(session.slot, { mx: m.mx, mz: m.mz, pour: !free && !!h && hud.pour(0), focus: 0 });
+    const free = r.photo || r.over || r.paused, h = s.heroes[session.slot], m = free || !h ? { mx: 0, mz: 0 } : input.move(0, rig.yaw, h); if (Math.hypot(m.mx, m.mz) > 0.2) rig.skipIntro(); const aim = r.aimer.frame(dt); if (!r.over) showAim(r.aimer.ui); session.setInput(session.slot, { mx: m.mx, mz: m.mz, pour: !free && !!h && hud.pour(0), ...aim });
     if (r.net && !session.paused && !r.over && (r.paused || r.photo) && this.mine(r)) session.paused = true;   // the last friend dropped out while our pause page was open
     const ended = s.phase === 'victory' || s.phase === 'defeat'; r.slow = damp(r.slow, ended && r.endT < 1.4 ? 0.35 : 1, 6, dt);
     session.update(r.net ? dt : this.engine.busy ? 0 : dt * r.slow); const ev: SimEvent[] = session.drainEvents();
@@ -310,7 +321,7 @@ export class Game {
     if (!r.over) hud.update(session.state, dt, r.net ? { ping: r.net.net.rtt, pings: this.pings(r.net), reconnecting: r.net.net.phase === 'reconnecting', note: this.note(r.net) } : undefined);
     audio.setListener(this.engine.focus.x, this.engine.focus.z, rig.dist, rig.yaw); audio.update(r.paused || r.photo || (r.over && session.paused) ? null : session.state, dt);
     this.auto.update(dt);
-    if (ended && !r.over && !r.paused && !r.photo) { r.endT += dt; if (r.endT > (s.phase === 'victory' ? 4 : 3)) this.finish(r); }
+    if (ended && !r.over && !r.paused && !r.photo) { if (!r.ends) { r.ends = true; view.ending.start(s.phase === 'victory'); } r.endT += dt; if (view.ending.update(dt)) this.finish(r); }
     if (r.over && r.recall && (r.endT += dt) > 8.4) { this.leave(() => this.flow.lobby()); return; }
     if (r.over && r.net?.net.error && !r.told) { r.told = true; this.ui.toast(tr(netErrorText[r.net.net.error])); }
     if (r.net && r.net.net.phase === 'ended' && r.net.net.error && !r.over) { const code = r.net.net.error as keyof typeof netErrorText; const text = tr(netErrorText[code] ?? netErrorText.unknown); this.leave(() => this.flow.menu()); this.ui.toast(text, 9000); }

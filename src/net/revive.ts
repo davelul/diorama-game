@@ -35,13 +35,16 @@ function take<T extends object>(to: T, from: Partial<T> | undefined, but: readon
 }
 /** What belongs to the moment and not to the run: whoever takes over begins it anew. */
 const MOMENT = ['id', 'playerId', 'name', 'color', 'hero', 'state', 'flags', 'targetId', 'dashT', 'dashV', 'again', 'againT', 'againX', 'againZ', 'petX', 'petZ', 'petDir', 'petS', 'dashN', 'over', 'hold'] as const;
+/** What belongs to the player and not to the figure (Sim.reseat): in the seat it is right, in the picture it may still be that of somebody who has left. */
+const BROUGHT = ['hand', 'craft', 'buy', 'since', 'woke'] as const;
 export function revive(c: Checkpoint, def: LevelDef): Sim {
   const a = c.state, sim = new Sim(structuredClone(c.setup), def), s = sim.state, w = sim.w;
   take(s, a, ['levelId', 'mode', 'difficulty', 'seed', 'mutators', 'phase', 'heroes', 'towers', 'enemies', 'projectiles', 'pickups', 'soldiers', 'zones', 'mechs', 'plots', 'ready', 'nextWave', 'gates', 'draft', 'prices', 'speed', 'unlocked']);
   sim.unlock(a.unlocked); w.time = s.time; if (s.buildT >= 0) s.buildT = Math.max(s.buildT, BREATH);
   s.mechs.forEach((m, i) => { take(m, a.mechs[i]); m.warnT = m.activeT = 0; }); s.plots.forEach((p, i) => take(p, a.plots[i]));
   w.heroes.forEach((x, i) => {
-    const h = x.h, was = a.heroes[i]; take(h, was, MOMENT); h.px = h.petX = h.x; h.pz = h.petZ = h.z; h.pdir = h.petDir = h.dir; h.charms = h.charms.filter((id) => typeof id === 'string');
+    const h = x.h, was = a.heroes[i], same = was?.playerId === h.playerId; take(h, was, same ? MOMENT : [...MOMENT, ...BROUGHT]); if (!same) h.since = Math.min(255, s.wave - 1);   // somebody else has sat down there since the picture was taken
+    h.px = h.petX = h.x; h.pz = h.petZ = h.z; h.pdir = h.petDir = h.dir; h.charms = h.charms.filter((id) => typeof id === 'string');
     x.m = heroMods(h.hero, h.charms, x.perks); setDash(x); const open = SLOTS[was?.again - 1]; if (open) startCd(w, x, open);   // the second press is lost with the machine it was waiting on
     if (was?.state === 'gone') sim.removePlayer(i);   // and the places they were saving for are free again
   });

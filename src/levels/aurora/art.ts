@@ -11,7 +11,7 @@ import { buildTerrain, mask as m, scatter, type Spot } from '@/kit/terrain';
 import { rocks } from '@/kit/rocks';
 import { damp, lerp, smooth } from '@/core/math';
 import { Rng } from '@/core/rng';
-import { MOUTH, SAW, WATER_Y, bed, cleftD, colliders, drawn, fromShip, glacierD, hullD, landD, plots, roads, skerryD, surface } from './land';
+import { MOUTH, SAW, WATER_Y, bayD, bed, cleftD, colliders, drawn, fromShip, glacierD, hullD, landD, plots, roads, skerryD, surface } from './land';
 import { caves, gates as makeGates } from './gates';
 import { Curtains, uAur } from './aurora';
 import { Fjord, uFloe, uTex } from './ice';
@@ -61,8 +61,11 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const fjord = new Fjord(engine, rim); group.add(fjord.group); lap('fjord'); const bergs = brokenIce(rim); group.add(bergs); lap('bergs');
   // the bed of the fjord: what one sees through the open water
   const hidden: LevelDef = { ...def, height: (x, z) => { const b = bed(x, z); return landD(x, z) > 0 ? Math.min(b, drawn(x, z) - 0.25) : b; } };
-  const T = buildTerrain(engine, hidden, { contact: false, step: 0.8, road: null, plot: null, layers: [{ tex: 'pebbles', color: '#7f9fd0' }, { tex: 'rock', color: '#94aede', mask: m.patches(0.2, 0.5) }], macro: { a: '#dfe8f0', b: '#b9c9d6', amount: 0.4 } }); group.add(T.group); lap('bed');
-  const isle = buildPlinth(engine, def, { strata: 'snow', depth: 1.5, island: { ...ISLE, trim: [T.group], dress: grow } }); group.add(isle.group); lap('isle');
+  const T = buildTerrain(engine, hidden, { contact: false, step: 0.8, road: null, plot: null, layers: [{ tex: 'pebbles', color: '#7f9fd0' }, { tex: 'rock', color: '#94aede', mask: m.patches(0.2, 0.5) }], macro: { a: '#dfe8f0', b: '#b9c9d6', amount: 0.4 } }); group.add(T.group);
+  // nobody sees the bed but through the open water: under the ice it ends well inside the edge, or from outside it shows between the stones as a shelf
+  T.group.traverse((o) => { const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined, q = g?.index, P = g?.attributes.position; if (!g || !q || !P) return; const out: number[] = [], seen = (i: number): boolean => { const x = P.getX(i), z = P.getZ(i); return rim(x, z) > 2.6 || bayD(x, z) > -0.8; }; for (let i = 0; i < q.count; i += 3) { const a = q.getX(i), b = q.getX(i + 1), c = q.getX(i + 2); if (seen(a) || seen(b) || seen(c)) out.push(a, b, c); } g.setIndex(out); });
+  lap('bed');
+  const isle = buildPlinth(engine, def, { strata: 'snow', depth: 1.5, island: { ...ISLE, trim: [T.group], dress: grow(group) } }); group.add(isle.group); lap('isle');
   group.add(buildWater(rim)); const sky = new Curtains(engine), whales = new Narwhals(), under = new UnderIce(); group.add(sky.group, whales.mesh, under.mesh);
   // timber, iron, wool
   const b = new Batch({ seed: 'aurora', ground: def.height }); const { drips } = ship(b); const { steam } = buildings(b); roadside(b); dogTeam(b);
@@ -74,10 +77,10 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   b.node('seal', [23.9, -0.36, 21.9], -0.5, (q) => seal(q), (o, t) => { const k = smooth(-0.55, 0.1, Math.sin(t * 0.19)); o.position.y = lerp(-1.15, -0.34, k) + 0.025 * Math.sin(t * 1.4); o.rotation.y = -0.5 + 0.9 * Math.sin(t * 0.27); });
   for (const [x, z, r, h] of [[-23.0, -17.9, 1.3, 0.8], [-9.8, -17.2, 1.2, 0.7], [-28.6, 2.0, 0.9, 0.5], [-15.6, -17.8, 1.0, 0.7]] as const) heap(b, at(x, z, -0.05), r, r * 0.8, h, 0.4, x); lap('parts');
   caves(b, def); icicles(b, drips.filter((_, i) => i % 2 === 0)); const built = b.build(); group.add(built.group); built.install(engine); lap(`batch ${(built.tris / 1000).toFixed(0)}k`);
-  const w = woods(def, rng, rim); group.add(plant(engine, 'spruce', w.big, { snow: 0.5, seed: 'aurora' }), plant(engine, 'sapling', w.small, { snow: 0.55 })); lap('woods');
+  const w = woods(def, rng, rim), trees = [plant(engine, 'spruce', w.big, { snow: 0.5, seed: 'aurora' }), plant(engine, 'sapling', w.small, { snow: 0.55 })]; group.add(...trees); lap('woods');
+  // the stand-ins that throw the trees' shade get the trees' tints: without them they are another kind of instance and cost shaders of their own
+  for (const t of trees) t.traverse((o) => { const s = o as THREE.InstancedMesh; if (!s.isInstancedMesh || s.instanceColor || !s.name.endsWith('-shadow')) return; const twin = s.parent?.children.find((c) => c.name === s.name.slice(0, -7)) as THREE.InstancedMesh | undefined; if (twin?.instanceColor && twin.count === s.count) s.instanceColor = twin.instanceColor; });
   const stones: Spot[] = scatter({ def, rng: rng.fork('rock'), count: 11, radius: 1.6, avoid: { road: 0.9, plot: 0.7, spots: [{ list: w.big, r: 1.0 }] }, scale: [0.6, 1.5], mask: (x, z) => (rim(x, z) > 1.4 && ((z < -9.5 && x < 2) || x < -27) && skerryD(x, z) < -2 && landD(x, z) > -0.4 && landD(x, z) < 2.2 && glacierD(x, z) < -0.5 && hullD(x, z) < -1.5 && !colliders.some((c) => Math.hypot(c.c[0] - x, c.c[1] - z) < 3.4) ? 1 : 0) }); for (const s of stones) Object.assign(s, { sy: 0.55, y: (s.y ?? 0) - 0.05 });
-  // snowed-over stones along the front, where the ice would otherwise end in a line drawn with a ruler; low, and never where the water goes over
-  { const r = rng.fork('cornice'); for (let x = -26.6; x < 12.3; x += r.range(0.75, 2.1)) { const z = 26 + r.range(-0.45, 0.2), k = r.range(0.34, 0.86); stones.push(Object.assign({ x, y: surface(x, z) - 0.06 - 0.12 * k, z, rot: r.range(0, 6.28), scale: k, nx: 0, ny: 1, nz: 0, r: r.next() }, { sy: 0.5 })); } }
   group.add(rocks(engine, 'boulder', stones, { top: 'snow', topAmount: 1, tint: '#8f94bc' })); lap('rocks');
   const gates = makeGates(engine, def); group.add(gates.group); lap('gates');
   // air

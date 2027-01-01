@@ -6,12 +6,15 @@
 import * as THREE from 'three';
 import { BRANCH_LEVEL, EF, HF, type Enemy, type EnemyId, type SimEvent } from '@/sim/types';
 import type { MechShape } from '@/levels/types';
+import { REACTIONS } from '@/sim/elements';
 import { Path } from '@/sim/path';
 import type { ViewCtx, ViewSystem } from './types';
 import { col, rnd, vfxSettings, len2 } from './fx/common';
 import { Core } from './fx/core';
 import { D } from './fx/decals';
 import * as X from './fx/dolls';
+import { burstBy, landBy, lookOf } from './fx/looks';
+import { react } from './fx/react';
 import * as R from './fx/recipes';
 import { RB } from './fx/ribbons';
 import { RS, SH } from './fx/shapes';
@@ -78,17 +81,23 @@ export class Vfx implements ViewSystem {
   private enemy(id: number, c: ViewCtx): Enemy | undefined { if (this.mapTick !== c.state.tick) { this.mapTick = c.state.tick; this.byId.clear(); for (const e of c.state.enemies) this.byId.set(e.id, e); } return this.byId.get(id); }
   /** 1 = done by a player at this screen, less = by a friend */
   private loud(by: number): number { return this.ctx!.localSlots.includes(by) ? 1 : 0.4; }
+  /** the same for the looks, which are quieter in themselves. A tower is nobody's: it speaks as its builder would */
+  private near(ctx: ViewCtx, by: number): number { return by >= 100 || ctx.localSlots.includes(by) ? 1 : 0.55; }
   /** shake falls off with distance from what the player looks at */
   private quake(a: number, x: number, z: number, must = false): void { const f = this.ctx!.engine.focus, d = len2(f.x - x, f.z - z); this.addShake(a / (1 + d * 0.045), must); }
 
   update(ctx: ViewCtx): void {
     const c = this.init(ctx), dt = ctx.dt; c.begin(dt); this.shake = Math.max(0, this.shake - dt * 2); this.tired = Math.max(0, this.tired - dt * 0.5); this.hits = this.deaths = this.pickups = this.numbers = this.spawns = this.splashes = 0;
-    if (dt > 0) { this.enemyStatus(ctx, c, dt); this.heroes(ctx, c, dt); this.dolls.update(ctx, c, dt); this.mechs(ctx); this.ambient(ctx, c, dt); }
+    if (dt > 0) { this.enemyStatus(ctx, c, dt); this.heroes(ctx, c, dt); this.dolls.update(ctx, c, dt); this.mechs(ctx); this.ambient(ctx, c, dt); this.each(ctx, c); }
     if (this.goldT > 0) this.goldT -= dt;
     c.end(dt);
   }
 
   // ------------------------------------------------------------------ continuous
+  /** what the looks draw all the time round whoever stands: beams, threads, moons */
+  private each(ctx: ViewCtx, c: Core): void {
+    for (const h of ctx.state.heroes) if (h.state !== 'gone') lookOf(ctx, h.id)?.each?.(c, ctx, h); for (const t of ctx.state.towers) lookOf(ctx, 100 + t.id)?.each?.(c, ctx, t);
+  }
   private enemyStatus(ctx: ViewCtx, c: Core, dt: number): void {
     const L = ctx.state.enemies, a = ctx.alpha, q = c.sprites.k * dt * Math.min(1, 40 / Math.max(1, L.length * 0.5)); tmp.length = 0; let lights = 0, wet = 0;
     for (const e of L) {
@@ -178,7 +187,7 @@ export class Vfx implements ViewSystem {
       case 'split': { const y = c.y(e.x, e.z) + 0.5; c.sprites.emit(R.P.pop, e.x, y, e.z, 0, 0, 0, 1.4); c.puff(R.P.lint, 6, e.x, y, e.z, 3, 2.4, 0.3, 1.1); break; }
       case 'shieldbreak': { const y = c.y(e.x, e.z) + 0.6; c.sprites.emit(R.P.crit, e.x, y, e.z, 0, 0, 0, 1.1, col('#ffffff'), col('#e07a5a')); c.toss(R.T.scrap, 5, e.x, y, e.z, 2.6, 4, col('#e0705a'), undefined, 1.1); c.puff(R.P.fibre, 5, e.x, y, e.z, 2.4, 2.4, 0.2, 1.2, col('#ff9a7a')); break; }
       case 'shot': this.shot(e, c); break;
-      case 'impact': this.impact(e, c); break;
+      case 'impact': { const mine = landBy(e.kind); if (mine) mine(c, e, ctx); else this.impact(e, c); break; }
       case 'chain': this.chain(e.pts, c); break;
       case 'pulse': this.pulse(e, ctx, c); break;
       case 'build': if (plot) R.build(c, plot.x, plot.z, plot.kind === 'std'); break;
@@ -217,15 +226,18 @@ export class Vfx implements ViewSystem {
           for (let i = 0; i < 16; i++) c.sprites.emit(R.P.wisp, l.x, l.y, l.z, rnd(-0.12, 0.12), rnd(1, 1.6), rnd(-0.12, 0.12), 2.2, null, null, 0.4 + i * 0.2, 1.8); } break;
       case 'swing': { const k = this.loud(e.by); X.swing(c, e, S.heroes[e.by]?.color ?? 0, k); this.dolls.stroke(e, c.now); if (e.step === 3 && k > 0.9) { const x = e.x + Math.sin(e.dir) * 2.4, z = e.z + Math.cos(e.dir) * 2.4; c.later(0.17, () => this.quake(0.16, x, z)); } break; }
       case 'sign': this.dolls.sign(e, this.loud(e.by)); break;
-      case 'burst': { const k = this.loud(e.by); switch (e.kind) {
+      case 'burst': { const mine = lookOf(ctx, e.by)?.bursts?.[e.kind]; if (mine) { mine(c, e, ctx, this.near(ctx, e.by)); break; } const k = this.loud(e.by); switch (e.kind) {
         case 'seam': X.seamBurst(c, e.x, e.z, e.r, e.dir, k); this.quake(0.24 * k, e.x, e.z); break;
         case 'shards': X.mended(c, e.x, e.z, e.r, k); this.quake(0.5 * k, e.x, e.z); break;
         case 'splash': X.inkSplash(c, e.x, e.z, e.r, few || ++this.splashes > 4); break;
         case 'blot': X.blotShut(c, e.x, e.z, e.r, k); this.quake(0.34 * k, e.x, e.z); break;
         case 'sign': X.signLands(c, e.x, e.z, e.r, k); this.quake(0.2 * k, e.x, e.z); break;
-        default: { const b: { x: number; z: number; r: number } = e; this.ring(b.x, b.z, b.r, '#fff0d0'); } } break; }
+        default: { const any = burstBy(e.kind), b: { x: number; z: number; r: number } = e; if (any) any(c, e, ctx, this.near(ctx, e.by)); else this.ring(b.x, b.z, b.r, '#fff0d0'); } } break; }
       case 'dash': R.dash(c, e.x, e.z, e.dir); break;
-      case 'cast': if (e.again) break; if (e.slot !== 'r') { if (e.hero === 'saga') { this.dolls.dart(e.by, c.now); X.dart(c, e.x, e.z, e.dir, this.loud(e.by)); this.quake(0.14 * this.loud(e.by), e.x, e.z); break; } if (e.hero === 'rune') { X.fullStop(c, e.x, e.z, e.dir, this.loud(e.by)); break; }
+      case 'react': react(c, e.k, e.x, e.y, e.z, Math.max(1, REACTIONS[e.k]?.r ?? 1)); break;
+      case 'wake': lookOf(ctx, 100 + e.id)?.wake?.(c, e, ctx); break;
+      case 'tower': lookOf(ctx, 100 + e.id)?.tower?.(c, e, ctx); break;
+      case 'cast': { const mine = lookOf(ctx, e.by)?.cast; if (mine) { mine(c, e, ctx, this.near(ctx, e.by)); break; } } if (e.again) break; if (e.slot !== 'r') { if (e.hero === 'saga') { this.dolls.dart(e.by, c.now); X.dart(c, e.x, e.z, e.dir, this.loud(e.by)); this.quake(0.14 * this.loud(e.by), e.x, e.z); break; } if (e.hero === 'rune') { X.fullStop(c, e.x, e.z, e.dir, this.loud(e.by)); break; }
         R.heroQ(c, e.hero, e.x, e.z, e.dir, e.hero === 'flint' ? 7.5 : 20, this.loud(e.by)); this.quake((e.hero === 'tinn' ? 0.4 : 0.12) * this.loud(e.by), e.x, e.z); break; }
         R.heroR(c, e.hero, e.x, e.z, e.dir, 7, this.loud(e.by)); if (e.hero === 'rune') X.lastChapter(c, e.x, e.z, this.loud(e.by)); this.quake((e.hero === 'flint' ? 0.7 : 0.4) * this.loud(e.by), e.x, e.z); if (e.hero === 'tinn') this.banners.push({ x: e.x, z: e.z, t: 0, dir: e.dir });
         if (e.hero === 'naal') { c.later(0.4, () => { for (let i = 0; i < 6; i++) R.mend(c, l.x + Math.cos(i) * 1.2, l.y - 1, l.z + Math.sin(i) * 1.2, false); }); c.decals.add(D.QUILT, l.x, l.z, 6, col('#d8283a'), 2.4, { p: 1, delay: 0.3, color2: col('#2f7fb8'), alpha: 0.9 }); } break;

@@ -9,7 +9,7 @@ import { depthMaterialFor, patchMaterial, type Patch } from '@/render/patch';
 import { Rng } from '@/core/rng';
 import { clamp01, damp, noise2, smooth } from '@/core/math';
 import { AURORA_GLSL, AURORA_UNIFORMS } from './aurora';
-import { CRACK, ICE_BOTTOM, bayD, crackD, drawn, driftAt, glacierD, hullD, landD, ridgeD, surface } from './land';
+import { CRACK, ICE_BOTTOM, MOUTH, bayD, crackD, drawn, driftAt, glacierD, hullD, landD, ridgeD, roads, surface } from './land';
 import { Cutter, skirt } from './snowfield';
 
 export const uTex = { tIce: { value: null as THREE.Texture | null }, tTracks: { value: null as THREE.Texture | null } };
@@ -22,7 +22,7 @@ const ink = (hex: string): string => { const c = new THREE.Color(hex); return `v
 const TILE = 0.052, REACH = (1 / TILE / 9).toFixed(3);
 /** the palette of the whole diorama: white, pale blue and violet for snow, four flat greens-to-blues for ice */
 const PAINT = /* glsl */`
-const vec3 SNOW = ${ink('#dfe9fa')}, SNOW_B = ${ink('#c3d3f5')}, SNOW_V = ${ink('#a9b7ec')}, ROAD = ${ink('#eff0f6')}, ROAD_B = ${ink('#cfc6e2')}, ROCK_A = ${ink('#8d93bd')}, ROCK_B = ${ink('#646b9c')};
+const vec3 SNOW = ${ink('#dfe9fa')}, SNOW_B = ${ink('#c3d3f5')}, SNOW_V = ${ink('#a9b7ec')}, /* the same three beside a road, by day: deeper, so that the road stays the lightest thing there */ NEAR = ${ink('#c3d2f3')}, NEAR_B = ${ink('#abbfee')}, NEAR_V = ${ink('#98a9e8')}, BANK = ${ink('#8ea3ea')}, ROAD = ${ink('#eff0f6')}, ROAD_B = ${ink('#cfc6e2')}, ROCK_A = ${ink('#8d93bd')}, ROCK_B = ${ink('#646b9c')};
 const vec3 ICE_W = ${ink('#e6f7f8')}, ICE_A = ${ink('#b5e6ee')}, ICE_B = ${ink('#86d0e6')}, ICE_C = ${ink('#5cb2da')}, ICE_D = ${ink('#3f8fca')};
 uniform sampler2D tIce;
 vec3 iceTone(float t, float w){ vec3 c = mix(ICE_A, ICE_B, celStep(.26, t, w)); c = mix(c, ICE_C, celStep(.52, t, w)); return mix(c, ICE_D, celStep(.78, t, w)); }
@@ -37,20 +37,22 @@ const STRIPS = /* glsl */`{ float al = max(au_.r, max(au_.g, au_.b)), aw = max(f
 /** the snow-and-ice material. Needs attribute aSurf = (ice 0..1, slope rock 0..1, distance to a floe's edge, pressure 0..1) */
 function surfacePatch(floes?: { uT: THREE.IUniform; uQ: THREE.IUniform; n: number }): Patch {
   return {
-    key: `aurSurf2:${floes ? floes.n : 0}`,
+    key: `aurSurf3:${floes ? floes.n : 0}`,
     uniforms: { ...AURORA_UNIFORMS, tIce: uTex.tIce, tTracks: uTex.tTracks, uFloe, ...(floes ? { uFT: floes.uT, uFQ: floes.uQ } : {}) },
-    vertexPars: /* glsl */`attribute vec4 aSurf; varying vec4 vSurf; varying vec3 vRest; ${floes ? FLOE_VERT(floes.n) : ''}`,
-    vertexNormal: floes ? 'objectNormal = floeN(objectNormal);' : '', vertexPos: /* glsl */`vRest = position; vSurf = aSurf; ${floes ? 'transformed = floeP(transformed);' : ''}`,
-    fragPars: /* glsl */`${AURORA_GLSL}${PAINT} uniform sampler2D tTracks; uniform vec4 uFloe; varying vec4 vSurf; varying vec3 vRest; float gI; vec2 gSl; vec3 gAlb;`,
+    vertexPars: /* glsl */`attribute vec4 aSurf; attribute float aRoad; varying vec4 vSurf; varying vec3 vRest; varying float vRoad; ${floes ? FLOE_VERT(floes.n) : ''}`,
+    vertexNormal: floes ? 'objectNormal = floeN(objectNormal);' : '', vertexPos: /* glsl */`vRest = position; vSurf = aSurf; vRoad = aRoad; ${floes ? 'transformed = floeP(transformed);' : ''}`,
+    fragPars: /* glsl */`${AURORA_GLSL}${PAINT} uniform sampler2D tTracks; uniform vec4 uFloe; varying vec4 vSurf; varying vec3 vRest; varying float vRoad; float gI; vec2 gSl; vec3 gAlb;`,
     fragColor: /* glsl */`
       vec2 xz = vRest.xz; float fw = length(fwidth(xz))*.7 + 1e-4; vec4 tr = texture2D(tTracks, xz/vec2(60., 52.) + .5); gSl = (tr.rg - .5)*2.5; vec3 V = normalize(cameraPosition - vWPos);
       vec2 rp = vec2(dot(xz, vec2(.93, .37)), dot(xz, vec2(-.37, .93))); vec4 n1 = texture2D(tNoiseA, xz*.043); float big = texture2D(tNoiseA, rp*vec2(.015, .046)).r, fin = texture2D(tNoiseA, rp*vec2(.040, .13) + .37).r;
       // snow: the wind lays it in tongues, each with a soft blue back and one crisp edge
       float q = (big*.76 + fin*.24)*3.6, cw = fwidth(q), k = fract(q), calm = smoothstep(.36, .60, n1.a)*smoothstep(.45, .12, cw), back = smoothstep(.34, .95, k)*(1. - smoothstep(1. - max(cw*1.2, .015), 1., k));
-      vec3 snow = mix(SNOW, SNOW_B, back*(.30 + .55*calm)); snow = mix(snow, SNOW_V, celStep(.80, k, .02)*back*calm*.30);
+      // rd = how far outside the edge of the nearest road, by = that it lies near one and it is day
+      float rd = vRoad - 1.46 - (texture2D(tNoiseA, xz*.055).r - .5)*.42, lit_ = 1. - smoothstep(.10, .55, uNight), by = lit_*smoothstep(4.4, 2.4, rd); vec3 sA = mix(SNOW, NEAR, by), sB = mix(SNOW_B, NEAR_B, by), sV = mix(SNOW_V, NEAR_V, by);
+      vec3 snow = mix(sA, sB, back*(.30 + .55*calm)); snow = mix(snow, sV, celStep(.80, k, .02)*back*calm*.30);
       // where people went: warm trodden snow with a blue edge; footpaths and runners are only the blue
-      float road = tr.b, sunny = dot(gSl, uCelDir.xz); snow = mix(snow, SNOW_V, celStep(.17, road, .05)*.72); float R = celStep(.55, road + (fin - .5)*.10, .04); snow = mix(snow, ROAD, R); snow = mix(snow, mix(SNOW_V, ROAD_B, R), celStep(.36, tr.a, .05)*(.45 + .35*R));
-      snow = mix(snow, vec3(1.)*ICE_W, celStep(.16, sunny, .04)*(1. - R)*.5);
+      float road = tr.b, sunny = dot(gSl, uCelDir.xz); snow = mix(snow, sV, (1. - celStep(.52 + (fin - .5)*.5, rd, .02))*lit_*.8); snow = mix(snow, mix(SNOW_V, BANK, lit_), max(celStep(.17, road, .05)*.72, (1. - celStep(.17, rd, .02))*lit_)); float R = celStep(.55, road + (fin - .5)*.10, .04); snow = mix(snow, ROAD, R); snow = mix(snow, mix(SNOW_V, ROAD_B, R), celStep(.36, tr.a, .05)*(.45 + .35*R));
+      snow = mix(snow, vec3(1.)*ICE_W, celStep(.16, sunny, .04)*(1. - R)*.5*(1. - .8*by));
       // ice: swept clean in a few big lakes
       float f = (vSurf.x + (n1.r - .5)*.26 + (fin - .5)*.16)*(1. - smoothstep(.12, .5, road)); float I = celStep(.50, f, .008); vec3 col = snow; gI = I;
       if (I > .003){
@@ -96,6 +98,9 @@ export const ADRIFT: [number, number, number][] = [[22.6, 19.7, 2.15], [26.7, 17
 interface Floe { bay?: boolean; x: number; z: number; r: number; t: THREE.Vector3; v: THREE.Vector3; ax: THREE.Vector3; a: number; w: number; aim: number; sink: number; ph: number }
 const iceness = (x: number, z: number): number => { const d = landD(x, z); return clamp01((1 - smooth(0.12, 0.55, driftAt(x, z))) * smooth(-0.5, -1.9, d)) * (1 - smooth(-1.6, 0.2, glacierD(x, z))); };
 
+/** distance to the middle of the nearest road one can see, at most 9 */
+const LINE = roads.map((q) => Array.from({ length: Math.ceil((q.length - MOUTH) / 0.5) + 1 }, (_, i) => q.at(Math.min(q.length, MOUTH + i * 0.5))));
+const roadD = (x: number, z: number): number => { let d = 9; for (const l of LINE) for (let i = 0; i + 1 < l.length; i++) { const a = l[i], b = l[i + 1]; if (Math.abs(a.x - x) > d + 1 || Math.abs(a.z - z) > d + 1) continue; const bx = b.x - a.x, bz = b.z - a.z, t = clamp01(((x - a.x) * bx + (z - a.z) * bz) / (bx * bx + bz * bz || 1e-9)); d = Math.min(d, Math.hypot(x - a.x - bx * t, z - a.z - bz * t)); } return d; };
 /** where the ice grinds: ridges, the tide crack, the ship's sides, the shore */
 const pressure = (x: number, z: number): number => Math.max(smooth(-2.6, 0.1, ridgeD(x, z)), 0.8 * smooth(-0.9, 0.3, crackD(x, z)), smooth(-2.4, -0.2, hullD(x, z)), 0.4 * smooth(-2.6, -1.0, landD(x, z)), 0.5 * smooth(-0.9, 0, bayD(x, z)));
 export class Fjord {
@@ -121,7 +126,7 @@ export class Fjord {
       for (const q of [g, sk]) { const n = q.attributes.position.count, f = new Float32Array(n * 4); for (let i = 0; i < n; i++) { f[i * 4] = X; f[i * 4 + 1] = Y; f[i * 4 + 2] = Z; f[i * 4 + 3] = id; } q.setAttribute('aFloe', new THREE.BufferAttribute(f, 4)); } tops.push(g); sides.push(sk);
       const th = rng.range(0, 6.28), soft = Math.max(smooth(-0.15, -1.1, shore), 0.4 * smooth(-0.6, -1.2, landD(X, Z))) /* nearly fast to the shore */; this.floes.push({ x: X, z: Z, r, t: new THREE.Vector3(), v: new THREE.Vector3(), ax: new THREE.Vector3(Math.cos(th), 0, Math.sin(th)), a: 0, w: 0, aim: (rng.range(0.10, 0.30) + (rng.chance(0.3) ? rng.range(0.25, 0.5) : 0)) * soft, sink: (rng.chance(0.46) ? rng.range(0.62, 1.0) : rng.range(0.08, 0.24)) * soft, ph: rng.range(0, 6.28) }); this.T.push(new THREE.Vector4()); this.Q.push(new THREE.Vector4(0, 0, 0, 1));
     });
-    ADRIFT.forEach(([x0, z0, r0]) => {
+    ADRIFT.forEach(([x0, z0, r0]) => { if (rim(x0, z0) < r0 + 0.5) return; // none may stick out over the falls
       const c = Cutter.grid(x0 - r0 * 1.3, z0 - r0 * 1.3, x0 + r0 * 1.3, z0 + r0 * 1.3, Math.max(0.14, r0 * 0.13)), n = rng.int(6, 8), P: [number, number, number][] = []; for (let k = 0; k < n; k++) { const a = ((k + rng.range(-0.28, 0.28)) / n) * 6.2832; P.push([Math.cos(a), Math.sin(a), r0 * rng.range(0.78, 1.08)]); }
       const f0 = (x: number, z: number): number => { let d = 9; for (const [nx, nz, l] of P) d = Math.min(d, l - (x - x0) * nx - (z - z0) * nz); return d + 0.10 * (noise2(x * 2.4, z * 2.4) - 0.5); }; c.cut(f0).pack(); const id = this.floes.length + 1; const g = this.top(c, () => 1), sk = skirt(c, c.rim(), surface, () => -0.95, { rows: 5, relief: (x, y, z, k) => (k === 0 ? 0 : 0.05 - 0.55 * k * k + 0.09 * (noise2(x * 2 + z, y * 3) - 0.5)) }); const S = g.attributes.aSurf as THREE.BufferAttribute; for (let i = 0; i < S.count; i++) S.setX(i, 0.25 * S.getX(i));
       for (const q of [g, sk]) { const m = q.attributes.position.count, f = new Float32Array(m * 4); for (let i = 0; i < m; i++) { f[i * 4] = x0; f[i * 4 + 1] = -0.4; f[i * 4 + 2] = z0; f[i * 4 + 3] = id; } q.setAttribute('aFloe', new THREE.BufferAttribute(f, 4)); } tops.push(g); sides.push(sk);
@@ -132,8 +137,8 @@ export class Fjord {
   }
   private add(g: THREE.BufferGeometry, m: THREE.Material, name: string): THREE.Mesh { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = o.receiveShadow = true; this.group.add(o); this.geos.push(g); return o; }
   private top(c: Cutter, edge?: (x: number, z: number) => number): THREE.BufferGeometry {
-    const n = c.x.length, P = new Float32Array(n * 3), N = new Float32Array(n * 3), S = new Float32Array(n * 4), e = 0.22; for (let i = 0; i < n; i++) { const x = c.x[i], z = c.z[i], y = drawn(x, z), dx = (surface(x + e, z) - surface(x - e, z)) / (2 * e), dz = (surface(x, z + e) - surface(x, z - e)) / (2 * e), l = Math.hypot(dx, 1, dz); P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; N[i * 3] = -dx / l; N[i * 3 + 1] = 1 / l; N[i * 3 + 2] = -dz / l; S[i * 4] = iceness(x, z); S[i * 4 + 1] = y > 1.6 ? smooth(0.7, 1.35, Math.hypot(dx, dz)) : 0; S[i * 4 + 2] = edge ? edge(x, z) : 1; S[i * 4 + 3] = pressure(x, z); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aSurf', new THREE.BufferAttribute(S, 4)); g.setIndex(c.tri); return g;
+    const n = c.x.length, P = new Float32Array(n * 3), N = new Float32Array(n * 3), S = new Float32Array(n * 4), W = new Float32Array(n), e = 0.22; for (let i = 0; i < n; i++) { const x = c.x[i], z = c.z[i], y = drawn(x, z), dx = (surface(x + e, z) - surface(x - e, z)) / (2 * e), dz = (surface(x, z + e) - surface(x, z - e)) / (2 * e), l = Math.hypot(dx, 1, dz); P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; N[i * 3] = -dx / l; N[i * 3 + 1] = 1 / l; N[i * 3 + 2] = -dz / l; S[i * 4] = iceness(x, z); S[i * 4 + 1] = y > 1.6 ? smooth(0.7, 1.35, Math.hypot(dx, dz)) : 0; S[i * 4 + 2] = edge ? edge(x, z) : 1; S[i * 4 + 3] = pressure(x, z); W[i] = roadD(x, z); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aSurf', new THREE.BufferAttribute(S, 4)); g.setAttribute('aRoad', new THREE.BufferAttribute(W, 1)); g.setIndex(c.tri); return g;
   }
   /** the mechanism: warn → tremble, active → break, idle → freeze over */
   mech(phase: 'warn' | 'active' | 'idle', p: number): void {
@@ -156,14 +161,14 @@ function merge(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const out = new THREE.BufferGeometry(); let nv = 0, ni = 0; for (const g of gs) { nv += g.attributes.position.count; ni += g.index!.count; } for (const k of Object.keys(gs[0].attributes)) { const s = gs[0].attributes[k].itemSize, a = new Float32Array(nv * s); let o = 0; for (const g of gs) { a.set(g.attributes[k].array as Float32Array, o); o += g.attributes[k].count * s; } out.setAttribute(k, new THREE.BufferAttribute(a, s)); }
   const idx = new Uint32Array(ni); let o = 0, b = 0; for (const g of gs) { const q = g.index!; for (let i = 0; i < q.count; i++) idx[o++] = q.getX(i) + b; b += g.attributes.position.count; g.dispose(); } out.setIndex(new THREE.BufferAttribute(idx, 1)); return out;
 }
-/** pressure ridges and glacier: any closed shape in world space becomes painted ice, deep at the foot and pale at the top, with bright edges and snow where it lies level. aIce = (paler 0..1, extra snow) */
+/** pressure ridges and glacier: any closed shape in world space becomes painted ice, deep at the foot and pale at the top, with bright edges and snow where it lies level. aIce = (paler 0..1, extra snow, distance to the nearest upright edge, distance down from the top edge; 9 = no such edge) */
 export function blockMaterial(): THREE.MeshStandardMaterial {
   const m = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.4 }), {
-    key: 'aurBlock2', uniforms: { ...AURORA_UNIFORMS, tIce: uTex.tIce }, vertexPars: 'attribute vec2 aIce; varying vec2 vIce; varying vec3 vRest;', vertexPos: 'vRest = position; vIce = aIce;',
-    fragPars: /* glsl */`${AURORA_GLSL}${PAINT} varying vec2 vIce; varying vec3 vRest; vec3 gAlb; float gCap;`,
-    fragColor: /* glsl */`{ vec3 N = normalize(vWNrm); float s = vRest.x*.8 + vRest.z, y = vRest.y, a = texture2D(tNoiseA, vec2(s*.050, y*.020 + .1)).r, b = texture2D(tNoiseA, vec2(s*.11, y*.10 + .5)).r; gCap = celStep(.70, N.y + vIce.y*.35 + (b - .5)*.10, .015);
+    key: 'aurBlock3', uniforms: { ...AURORA_UNIFORMS, tIce: uTex.tIce }, vertexPars: 'attribute vec4 aIce; varying vec4 vIce; varying vec3 vRest;', vertexPos: 'vRest = position; vIce = aIce;',
+    fragPars: /* glsl */`${AURORA_GLSL}${PAINT} varying vec4 vIce; varying vec3 vRest; vec3 gAlb; float gCap;`,
+    fragColor: /* glsl */`{ vec3 N = normalize(vWNrm); float s = vRest.x*.8 + vRest.z, y = vRest.y, a = texture2D(tNoiseA, vec2(s*.050, y*.020 + .1)).r, b = texture2D(tNoiseA, vec2(s*.11, y*.10 + .5)).r; gCap = celStep(.70, N.y + vIce.y*.35 + (b - .5)*.10, .015); float drip = texture2D(tNoiseA, vec2((vRest.x + vRest.z*.7)*.16, .41)).r; gCap = max(gCap, step(vIce.w, 8.)*(1. - celStep(.10 + .75*smoothstep(.32, .66, drip), vIce.w, .02))); // snow hangs over the top in a lip
       // long upright planes, one tone each
-      float t = .96 - vIce.x*.72 - smoothstep(-.2, 5.5, y)*.55 + (a - .5)*.60; vec3 c = iceTone(t, .012); c = mix(c, ICE_A, celStep(.62, a, .015)*.35); c = mix(c, ICE_W, iceEdge(N, vRest)*.85); gAlb = mix(c, mix(SNOW, SNOW_B, celStep(.60, b, .02)*.6), gCap)*mix(vec3(1.), vec3(.60, .68, .85), uNight); diffuseColor.rgb = gAlb; gInk = .32; }`,
+      float t = .96 - vIce.x*.72 - smoothstep(-.2, 5.5, y)*.55 + (a - .5)*.60; vec3 c = iceTone(t, .012); c = mix(c, ICE_A, celStep(.62, a, .015)*.35); c = mix(c, ICE_W, iceEdge(N, vRest)*.85); { float e = min(vIce.z, vIce.w), fw = length(fwidth(vRest))*.7 + 1e-4; c = mix(c, ICE_W, iceLine(e, .055, fw)*.95); c = mix(c, ICE_A, iceLine(abs(vIce.z - .30), .03, fw)*step(vIce.z, 8.)*.35); } gAlb = mix(c, mix(SNOW, SNOW_B, celStep(.60, b, .02)*.6), gCap)*mix(vec3(1.), vec3(.60, .68, .85), uNight); diffuseColor.rgb = gAlb; gInk = .32; }`,
     fragRough: 'roughnessFactor = mix(.40, .95, gCap);',
     fragLight: /* glsl */`reflectedLight.indirectDiffuse += gAlb*(1. - gCap)*vec3(.02, .13, .16)*(1. - .55*gLit) + aurLight(vWPos, normalize(vWNrm))*gAlb*uAur.z*.8;`,
   }); m.name = 'aurora-block'; m.userData.noCaustics = m.userData.noWet = m.userData.noSSR = true; m.userData.ink = 0.32; return m;

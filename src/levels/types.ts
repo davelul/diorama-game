@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import type { L } from '@/core/i18n';
-import type { EnemyId, LevelId } from '@/sim/types';
+import type { EnemyId, LevelId, TowerId } from '@/sim/types';
 import type { P2 } from '@/sim/path';
 import type { Rng } from '@/core/rng';
 
@@ -31,8 +31,14 @@ export interface Roster {
   boss: { enemy: EnemyId; count?: number; with?: { enemy: EnemyId; count: number }[] };
   /** 1 = first diorama … 12 = last. The sim turns this into health and head-count. */
   threat: number;
+  /** so many of a kind the player already knows, as one group in that wave, outside the budget (docs/round4/monsters.md 9) */
+  visit?: { enemy: EnemyId; wave: number; count: number };
+  /** never more of a kind than this in one wave here; what is over goes to the others of the wave (the same place) */
+  most?: Partial<Record<EnemyId, number>>;
+  /** three towers this island suits: they move up in the hand that is suggested (docs/round4/towers.md 3.2). Loses its question mark when all twelve have theirs */
+  suits?: TowerId[];
 }
-export interface WaveGroup { enemy: EnemyId; count: number; every: number; at: number; path: number; hp?: number /* health multiplier */; elite?: number /* how many of them are fine specimens */ }
+export interface WaveGroup { enemy: EnemyId; count: number; every: number; at: number; path: number; hp?: number /* health multiplier */; elite?: number /* how many of them are fine specimens */; lane?: number /* u beside the middle of the road, the same for the whole group; missing = each finds its own */ }
 export interface LevelDef {
   id: LevelId;
   index: number;                    // 1..12 cabinet order

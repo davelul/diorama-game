@@ -23,7 +23,7 @@ const CUSHIONS: [number, number, number, number, number][] = [[5.6, 1.5, -0.05, 
 /** How much of the building sites a pine's crown hides from the player, who looks down from +z. */
 export function hides(x: number, z: number, yaw: number, k: number): number {
   let sum = 0; const y = ground(x, z), c = Math.cos(yaw), s = Math.sin(yaw);
-  for (const [f, dx, dy, dz, size] of CUSHIONS) { const t = f / 10, lx = (1.8 * Math.pow(t, 1.9) + dx + size * 0.35) * k, ly = (4.05 * (t - 0.1 * t * t * t) + dy) * k, lz = dz * k; for (const p of plots) { const h = y + ly - ground(p.x, p.z); if (h > 0) for (const q of [0.9, 1.2]) sum += Math.max(0, 1.5 + size * k * 1.65 - Math.hypot(x + lx * c + lz * s - p.x, z - lx * s + lz * c - h * q - p.z)); } } /* two slants: near the middle of the picture and toward its top */
+  for (const [f, dx, dy, dz, size] of CUSHIONS) { const t = f / 10, lx = (1.8 * Math.pow(t, 1.9) + dx + size * 0.35) * k, ly = (4.05 * (t - 0.1 * t * t * t) + dy) * k, lz = dz * k; for (const p of plots) { const h = y + ly - ground(p.x, p.z); if (h > 0) for (const q of [0.9, 1.2]) sum += Math.max(0, 1.5 + size * k * 1.65 - Math.hypot(x + lx * c + lz * s - p.x, z - lx * s + lz * c - h * q - p.z)); sum += 2.4 * Math.max(0, 1.5 + size * k * 1.5 - Math.hypot(x + lx * c + lz * s - p.x, z - lx * s + lz * c - p.z)); /* and no crown in the flag of a plot */ } } /* two slants: near the middle of the picture and toward its top */
   return sum;
 }
 /** The wind bends them all one way; one that would hang before a building site has turned a little further. */

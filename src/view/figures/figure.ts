@@ -7,7 +7,7 @@ import { Chain, chainBones, type Ball, type ChainDef } from './chain';
 import { EXPRESSIONS, EYE, MOUTH, type Expression, type FaceStyle } from './face';
 import { figUniforms, figureDepth, figureMaterial, type FigUniforms } from './material';
 import { BoneTexture, Rig, Springy, type BoneDef, type FrameDelta } from './rig';
-import { Pose, ease, env, ring, track } from './pose';
+import { Pose, contrapposto, ease, env, ring, track, type Stand } from './pose';
 
 export interface Dims {
   hipY: number; hipW: number; legU: number; legL: number; ankleY: number; waistY: number; neckY: number; shoulderY: number; shoulderW: number; armU: number; armL: number /* elbow → palm */; /** line of the eyes and top of the skull above the neck */ eyeY: number; topY: number;
@@ -42,10 +42,27 @@ const WAS_Q: Record<string, 'a' | 'b'> = { linnea: 'b', saga: 'a', rune: 'b', ti
 export interface Grow { head: number; leg: number; arm: number }
 /** People, not dolls: everybody is modelled with the large head and short legs of the first season and grows up in the solver. About three heads tall. */
 export const GROW: Grow = { head: 0.83, leg: 1.28, arm: 1.11 };
+/** … and not everybody gets equally far: Flint stops a hand below the others, Naal has the legs of a dancer. A hero's own `grow` has the last word. */
+const GROWS: Record<string, Partial<Grow>> = { flint: { leg: 1.15 }, naal: { leg: 1.37 } };
+/** the Wardens as they stand, no two alike. A hero file that says `stand` wins */
+export const STANDS: Record<string, Stand> = {
+  /** long and easy, leaning on nothing but the bow */ linnea: { side: -1, hip: 0.15, step: 0.9, out: 0.7, turn: 0.50, elbows: [0.5, 0.6] },
+  /** like a statue of herself */ saga: { side: 1, hip: 0.17, step: 1.2, out: 0.4, turn: 0.45, elbows: [0.9, 0.5] },
+  /** half hanging on the staff, one foot behind the other */ rune: { side: 1, hip: 0.11, step: -0.9, out: -0.3, turn: 0.25, heel: 0.8, elbows: [0.9, 0.3] },
+  /** parade rest: the brass leg a little in front, toes out, elbows out */ tinn: { side: 1, hip: 0.09, step: 1.0, out: 0.5, turn: 0.65, elbows: [0.9, 1] },
+  /** wide and low, ready to be off */ flint: { side: -1, hip: 0.11, step: 0.8, out: 1.6, turn: 0.65, sink: 0.030, elbows: [0.6, 0.9] },
+  /** a dancer: one foot crossed in front, on its toes */ naal: { side: -1, hip: 0.16, step: 1.3, out: -1.1, turn: 0.10, heel: 1, elbows: [0.5, 0.5] },
+  /** a smith: as broad as the anvil */ tora: { side: 1, hip: 0.12, step: 0.7, out: 1.4, turn: 0.70, elbows: [0.9, 0.5] },
+  /** ready to whistle: one boot kicked out to the side */ embla: { side: 1, hip: 0.16, step: 0.5, out: 1.1, turn: 0.75, elbows: [0.9, 0.6] },
+  /** a hunter: a long step forward, the spear planted */ ylva: { side: -1, hip: 0.14, step: 1.9, out: 0.5, turn: 0.35, elbows: [0.9, 0.5] },
+  /** all of him hangs from one hip */ ravn: { side: 1, hip: 0.17, step: 1.4, out: -0.4, turn: 0.50, heel: 0.5, elbows: [0.5, 0.5] },
+};
+const STAND: Stand = { side: 1, hip: 0.12, step: 0.8, out: 0.4, turn: 0.4 };
 export interface HeroSpec {
   id: string; name: string; dims: Dims; weapon: WeaponDef; style: Style; face: FaceStyle; /** other proportions than everybody's (GROW): 1 = exactly as modelled */ grow?: Partial<Grow>;
   bones: BoneDef[]; build(b: FigureBuilder, d: Dims): void;
   chains?: ChainDef[]; balls?: Ball[];
+  /** how this one stands: on which leg, how much hip (default: STANDS, or the left leg and 7 degrees) */ stand?: Stand;
   /** Personality: called on top of the generic breathing pose. t = seconds idle */
   idle(p: Pose, t: number, f: HeroFigure): void;
   carry(p: Pose, t: number, f: HeroFigure): void /* arms & weapon while running without a target */;
@@ -110,6 +127,7 @@ export class HeroFigure {
   /** how the body leans into speeding up and stopping */ private leanF = new Springy(0, 2.2, 0.45); private leanS = new Springy(0, 2.2, 0.5); private spd = 0;
   private foot = [{ x: 0, z: 0, yaw: 0, t: 1, fx: 0, fz: 0, fy: 0 }, { x: 0, z: 0, yaw: 0, t: 1, fx: 0, fz: 0, fy: 0 }]; private feetLive = false;
   perf: { name: PerfName; t: number; t0: number; dur: number } | null = null; /** victory or defeat that waits for an ability to end */ private next: PerfName | null = null; private readyW = 0; private readyN: CastName | '' = '';
+  /** the way it stands, and how much of it the idle wants just now: set it in `idle` (1 at the start of every frame, 0 = legs and hips are the idle's own business) */ readonly stand: Stand; rest = 1;
   /** proportions */ readonly grow: Grow; /** set by a performance every frame it is wanted: how hard the figure is smeared (0..1) and where it is going, relative to the hips */ rush = 0; rushDir = 0; private startT = 9; private startDir = 0; private hurtT = 9; private hurtDir = 0;
   private prev = new THREE.Matrix4(); private hasPrev = false; readonly frame: FrameDelta = { m: new THREE.Matrix4(), q: new THREE.Quaternion(), teleport: true };
   readonly rootVel = X(); private lastPos = X();
@@ -129,9 +147,9 @@ export class HeroFigure {
   /** runs after everything rigid is placed (charms) */ onRigid: ((f: HeroFigure, dt: number) => void) | null = null;
   constructor(readonly spec: HeroSpec, color: THREE.ColorRepresentation, extra: { bones?: BoneDef[]; build?(b: FigureBuilder, d: Dims): void; key?: string; low?: boolean; /** coarser modelling for figures seen from afar (1 = full) */ coarse?: number; /** size in the world; everything inside stays in figure units */ scale?: number } = {}) {
     const key = spec.id + (extra.key ?? ''); let k = cache.get(key);
-    if (!k) { const defs = [...COMMON(spec.dims, spec.weapon), ...spec.bones, ...chainBones(spec.chains ?? []), ...(extra.bones ?? [])], make = (all: boolean, lod: number, ao: boolean): THREE.BufferGeometry => { LOD.k = lod; try { const fb = new FigureBuilder(new Rig(defs)); spec.build(fb, spec.dims); if (all) extra.build?.(fb, spec.dims); const g = fb.build({ ao }); g.userData.byBone = fb.tris; return g; } finally { LOD.k = 1; } }; k = { rig: defs, geo: make(true, extra.coarse ?? 1, true), low: null, make: () => make(false, 2.4, false) }; cache.set(key, k); }
+    if (!k) { const defs = [...COMMON(spec.dims, spec.weapon), ...spec.bones, ...chainBones(spec.chains ?? []), ...(extra.bones ?? [])], make = (all: boolean, lod: number, ao: boolean): THREE.BufferGeometry => { LOD.k = lod; try { const fb = new FigureBuilder(new Rig(defs)); fb.who = spec.id; spec.build(fb, spec.dims); if (all) extra.build?.(fb, spec.dims); const g = fb.build({ ao }); g.userData.byBone = fb.tris; return g; } finally { LOD.k = 1; } }; k = { rig: defs, geo: make(true, extra.coarse ?? 1, true), low: null, make: () => make(false, 2.4, false) }; cache.set(key, k); }
     if (extra.low && !k.low) k.low = k.make(); this.low = extra.low ? k.low : null;
-    this.grow = { ...GROW, ...spec.grow }; this.size = extra.scale ?? 1; this.object.scale.setScalar(this.size); this.d = spec.dims; this.geometry = k.geo; this.rig = new Rig(k.rig); this.bones = new BoneTexture(this.rig.n, 1); this.uniforms = figUniforms(this.bones, 0, { id: spec.id, style: spec.face }); this.uniforms.uPlayer.value.set(color);
+    this.grow = { ...GROW, ...GROWS[spec.id], ...spec.grow }; this.stand = spec.stand ?? STANDS[spec.id] ?? STAND; this.size = extra.scale ?? 1; this.object.scale.setScalar(this.size); this.d = spec.dims; this.geometry = k.geo; this.rig = new Rig(k.rig); this.bones = new BoneTexture(this.rig.n, 1); this.uniforms = figUniforms(this.bones, 0, { id: spec.id, style: spec.face }); this.uniforms.uPlayer.value.set(color);
     this.bi = Object.fromEntries(this.rig.names.map((n, i) => [n, i])) as Record<CoreBone, number>;
     this.material = figureMaterial(this.uniforms); const depth = figureDepth(this.material);
     const mk = (g: THREE.BufferGeometry): THREE.InstancedMesh => { const m = new THREE.InstancedMesh(g, this.material, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.customDepthMaterial = depth; m.name = 'hero ' + spec.id; return m; };
@@ -152,6 +170,7 @@ export class HeroFigure {
   kick(v: number): void { this.sq.v += v; }
   /** the running performance passes second x in this very frame */ cue(x: number): boolean { return !!this.perf && this.perf.t0 < x && this.perf.t >= x; }
   /** the blade meets something: it sticks for a moment and then makes up for it. Once per stroke; seconds */ bite(s: number): void { if (this.bitten) return; this.bitten = true; this.biteT = s; } private bitten = false; private biteT = 0; private held = 0; private age0 = 0;
+  /** a copy to work on; the elbows of the stance belong to the idle alone */ private arms(o: Pose, k: Pose): Pose { o.copy(k); o.ol = o.or = 0; return o; }
   get rootY(): number { return this.object.position.y; }
 
   update(dt: number, i: FigInput): void {
@@ -176,17 +195,17 @@ export class HeroFigure {
     k.reset(); this.idlePose(k); if (mv > 0.01) { this.runPose(this.tmp.reset(), i, mx, mz, yawRate); k.mix(this.tmp, smooth(0.05, 0.75, mv)); } else this.feet(k, dt, 1);
     if (mv > 0.01) this.feet(this.tmp, dt, 0);
     // ---- upper body aim
-    if (aw > 0.01) { if (this.spec.attack) this.spec.attack(this.aimP.copy(k), i, ar, this); else this.aimPose(this.aimP.copy(k), i, ar); k.mix(this.aimP, aw); }
-    if (this.pourW > 0.01) { pourPose(this.aimP.copy(k), this.t); this.spec.offhand?.(this.aimP, this); k.mix(this.aimP, this.pourW); }
-    if (this.freeW > 0.01) { freePose(this.aimP.copy(k), this.t); this.spec.offhand?.(this.aimP, this); k.mix(this.aimP, this.freeW); }
+    if (aw > 0.01) { if (this.spec.attack) this.spec.attack(this.arms(this.aimP, k), i, ar, this); else this.aimPose(this.arms(this.aimP, k), i, ar); k.mix(this.aimP, aw); }
+    if (this.pourW > 0.01) { pourPose(this.arms(this.aimP, k), this.t); this.spec.offhand?.(this.aimP, this); k.mix(this.aimP, this.pourW); }
+    if (this.freeW > 0.01) { freePose(this.arms(this.aimP, k), this.t); this.spec.offhand?.(this.aimP, this); k.mix(this.aimP, this.freeW); }
     // ---- performances
     { // an ability held for aiming: wound up, breathing, nothing let go
-      const n = i.ready ?? '', sp = n && !this.perf ? this.perfOf(n) : undefined, on = !!sp?.wait; if (on && n !== this.readyN) this.readyN = n; this.readyW = damp(this.readyW, on ? 1 : 0, on ? 15 : 9, dt); const r = this.readyN && this.readyW > 0.01 && !this.perf ? this.perfOf(this.readyN) : undefined; if (r?.wait) { r.run(this.per.copy(k), r.wait * (0.94 + 0.03 * Math.sin(this.t * 3.1)), this); k.mix(this.per, this.readyW); }
+      const n = i.ready ?? '', sp = n && !this.perf ? this.perfOf(n) : undefined, on = !!sp?.wait; if (on && n !== this.readyN) this.readyN = n; this.readyW = damp(this.readyW, on ? 1 : 0, on ? 15 : 9, dt); const r = this.readyN && this.readyW > 0.01 && !this.perf ? this.perfOf(this.readyN) : undefined; if (r?.wait) { r.run(this.arms(this.per, k), r.wait * (0.94 + 0.03 * Math.sin(this.t * 3.1)), this); k.mix(this.per, this.readyW); }
     }
-    const pf = this.perf; if (pf) { const sp = this.perfOf(pf.name)!; pf.t0 = pf.t || -1; pf.t += dt; if (pf.t >= pf.dur && !sp.hold) this.perf = null; else { sp.run(this.per.copy(k), pf.t, this); if (GENERIC[pf.name] === sp && pf.name !== 'fall' && pf.name !== 'rise') this.spec.offhand?.(this.per, this); k.mix(this.per, sp.hold ? ease.io(clamp01(pf.t / (sp.in ?? 0.2))) : Math.max(this.readyW, ease.io(clamp01(pf.t / (sp.in ?? 0.08)))) * ease.io(clamp01((pf.dur - pf.t) / (sp.out ?? 0.2)))); } }
+    const pf = this.perf; if (pf) { const sp = this.perfOf(pf.name)!; pf.t0 = pf.t || -1; pf.t += dt; if (pf.t >= pf.dur && !sp.hold) this.perf = null; else { sp.run(this.arms(this.per, k), pf.t, this); if (GENERIC[pf.name] === sp && pf.name !== 'fall' && pf.name !== 'rise') this.spec.offhand?.(this.per, this); k.mix(this.per, sp.hold ? ease.io(clamp01(pf.t / (sp.in ?? 0.2))) : Math.max(this.readyW, ease.io(clamp01(pf.t / (sp.in ?? 0.08)))) * ease.io(clamp01((pf.dur - pf.t) / (sp.out ?? 0.2)))); } }
     if (!this.perf && this.next) { const n = this.next; this.next = null; this.play(n); }
     if (this.broken) this.spec.whirl?.(k, this); this.uniforms.uBare.value = this.broken ? 1 : 0;
-    if (this.dashW > 0.01) { this.dashPose(this.per.copy(k)); this.spec.dash?.(this.per, this); k.mix(this.per, this.dashW); }
+    if (this.dashW > 0.01) { this.dashPose(this.arms(this.per, k)); this.spec.dash?.(this.per, this); k.mix(this.per, this.dashW); }
     // the Lamp is hit somewhere: a jump of the shoulders, a look over there
     this.startT += dt; if (this.startT < 0.8) { const T = this.startT, h = ring(T, 2.0, 5.5) * smooth(0, 0.05, T), w = smooth(0, 0.08, T) * (1 - smooth(0.5, 0.8, T)); k.hy += 0.035 * h; k.lift += Math.max(0, Math.sin(clamp01(T / 0.24) * Math.PI)) * 0.05 * (1 - mv); k.cp -= 0.16 * h; k.np -= 0.10 * h; k.ny = lerp(k.ny, clamp(wrapAngle(this.startDir - this.hipYaw), -1.1, 1.1), w * 0.8 * (1 - 0.6 * aw)); k.er += 0.3 * w; k.el += 0.3 * w; }
     // a blow: thrown the way it pushes, the head comes after
@@ -207,12 +226,13 @@ export class HeroFigure {
     const S = this.uniforms.uSmear.value; if (this.dashW > 0.02) { const l = -clamp(speed * 0.035, 0, 0.55) * smooth(0.25, 1, this.dashW), ph = i.dir - this.hipYaw; S.set(Math.sin(ph) * l, 0, Math.cos(ph) * l, 0); } else if (this.rush > 0.01) S.set(-Math.sin(this.rushDir) * 0.5 * this.rush, 0, -Math.cos(this.rushDir) * 0.5 * this.rush, 0); else S.set(0, 0, 0, 0);
     this.flash = Math.max(0, this.flash - dt * 6); const f = this.uniforms.uFx.value; f.x = this.flash * this.flash; f.y = this.ember; f.z = this.glow; this.faceStep(k, i, ar, dt);
   }
-  /** heads tip back a little, and toward whoever watches from above: how far backward, how far to the side */ lookUp = 0.05; lookSide = 0; private lookTurn = 0;
+  /** heads tip back a little, and toward whoever watches from above: how far backward, how far to the side */ lookUp = 0.05; lookSide = 0; private lookTurn = 0; /** 1 = nothing to do but stand or walk */ private calm = 1;
   /** the audience sits in direction `dir` (world angle), high up: show it the face, not the hat */
-  showFace(dir: number, k: number): void { const r = wrapAngle(dir - this.hipYaw - this.pose.ny), c = Math.cos(r); k *= 0.7 + 0.3 * c; this.lookUp = k * c; this.lookSide = k * 0.7 * Math.sin(r); this.lookTurn = k * 1.7 * Math.sin(r) * smooth(-0.85, 0.1, c); }
+  showFace(dir: number, k: number): void { const r = wrapAngle(dir - this.hipYaw - this.pose.ny), c = Math.cos(r); k *= 0.7 + 0.3 * c; this.lookUp = k * c + 0.155 * this.calm * (1 - smooth(0, 0.35, this.aimW)) * smooth(0.25, 0.9, c); this.lookSide = k * 0.7 * Math.sin(r); this.lookTurn = k * 1.7 * Math.sin(r) * smooth(-0.85, 0.1, c); }
  
   arNow = 0; /** scratch state for specs */ readonly st: Record<string, number> = {};
   private faceStep(k: Pose, i: FigInput, ar: number, dt: number): void {
+    this.calm = damp(this.calm, this.perf || i.hasTarget || i.pouring || i.freeing || i.dash > 0 || i.ready || this.hurtT < 0.4 ? 0 : 1, 7, dt);
     const u = this.uniforms, want: Expression = this.faceLock ?? (this.hurtT < 0.34 ? 'hurt' : this.startT < 0.55 ? 'surprised' : this.want ?? (i.dash > 0 ? 'determined' : i.pouring ? 'happy' : i.freeing ? 'effort' : this.aimW > 0.5 ? (i.steady || i.shotAge < 0.12 ? 'determined' : 'focused') : 'neutral'));
     this.exprT += dt; if (want !== this.expr && this.exprT > 0.07) { this.expr = want; this.exprT = 0; } const x = EXPRESSIONS[this.expr];
     this.bLift = damp(this.bLift, x.lift, 26, dt); this.bTilt = damp(this.bTilt, x.tilt, 26, dt); this.irisK = damp(this.irisK, x.iris, 22, dt); this.blushK = damp(this.blushK, x.blush, 6, dt);
@@ -231,18 +251,18 @@ export class HeroFigure {
     const t = this.t, st = this.spec.style, br = Math.sin(t * 1.9), sw = Math.sin(t * 0.62);
     p.hx = sw * 0.020 * st.sway; p.hy = -0.012 + br * 0.005; p.hr = -sw * 0.035 * st.sway; p.cr = sw * 0.03 * st.sway; p.cp = 0.01 + br * 0.022; p.cy = Math.sin(t * 0.41) * 0.06; p.nr = -sw * 0.05; p.np = -br * 0.016;
     const lk = Math.sin(t * 0.33) * Math.sin(t * 0.71 + 1.3); p.ny = clamp(lk * 1.4, -0.6, 0.6) * 0.8; p.flw = 0.22; p.frw = -0.22; p.uy = p.cy;
-    this.spec.idle(p, this.idleT, this);
+    this.rest = 1; this.spec.idle(p, this.idleT, this); contrapposto(p, this.stand, this.rest);
   }
   /** Idle feet stay where they are in the world until the body has turned or drifted too far; then they step. blend=0 just re-seeds them. */
   private feet(p: Pose, dt: number, blend: number): void {
-    const st = this.spec.style, D = this.d, sn = Math.sin(this.hipYaw), cs = Math.cos(this.hipYaw), ox = this.object.position.x / this.size, oz = this.object.position.z / this.size, stag = lerp(0.02, 0.09, this.aimW);
+    const st = this.spec.style, D = this.d, sn = Math.sin(this.hipYaw), cs = Math.cos(this.hipYaw), ox = this.object.position.x / this.size, oz = this.object.position.z / this.size, stag = lerp(0.02, 0.09, this.aimW), S = this.stand, w = (S.k ?? 1) * this.rest * (1 - this.aimW) * (1 - 0.5 * this.readyW);
     for (let s = 0; s < 2; s++) {
-      const f = this.foot[s], sg = s ? -1 : 1, lx = sg * st.stance + sg * this.steadyW * 0.05, lz = sg * stag, wx = ox + lx * cs + lz * sn, wz = oz - lx * sn + lz * cs;
+      const f = this.foot[s], sg = s ? -1 : 1, free = sg !== S.side, lx = sg * (st.stance * (free ? 1 : 1 - 0.38 * w) + (free ? 0.050 * (S.out ?? 0.4) * w : 0) + this.steadyW * 0.05), lz = free ? lerp(sg * stag, 0.072 * (S.step ?? 0.8), Math.min(1, w)) : lerp(sg * stag, -0.012, Math.min(1, w)), wx = ox + lx * cs + lz * sn, wz = oz - lx * sn + lz * cs;
       if (!this.feetLive || !blend || this.frame.teleport) { f.x = f.fx = wx; f.z = f.fz = wz; f.yaw = f.fy = this.hipYaw; f.t = 1; if (!blend) continue; }
       const err = Math.hypot(wx - f.x, wz - f.z) + Math.abs(wrapAngle(this.hipYaw - f.yaw)) * 0.16, o = this.foot[1 - s];
       if (f.t >= 1 && o.t >= 0.75 && err > 0.075) { f.t = 0; f.fx = f.x; f.fz = f.z; f.fy = f.yaw; }
       let up = 0; if (f.t < 1) { f.t = Math.min(1, f.t + dt / 0.17); const u = ease.io(f.t); f.x = lerp(f.fx, wx, u); f.z = lerp(f.fz, wz, u); f.yaw = f.fy + wrapAngle(this.hipYaw - f.fy) * u; up = Math.sin(f.t * Math.PI) * 0.07; if (f.t >= 1) this.onStep?.(f.x * this.size, f.z * this.size, sg, 0.25); }
-      const dx = f.x - ox, dz = f.z - oz, X0 = dx * cs - dz * sn - sg * D.hipW, Z0 = dx * sn + dz * cs, yw = clamp(wrapAngle(f.yaw - this.hipYaw), -0.9, 0.9) + sg * 0.25;
+      const dx = f.x - ox, dz = f.z - oz, X0 = dx * cs - dz * sn - sg * D.hipW, Z0 = dx * sn + dz * cs, yw = clamp(wrapAngle(f.yaw - this.hipYaw), -0.9, 0.9) + sg * lerp(0.25, free ? S.turn ?? 0.4 : 0.14, Math.min(1, w)); if (free && S.heel) { const q = S.heel * w; if (s) p.frp += 0.55 * q; else p.flp += 0.55 * q; }
       if (s) { p.frx += X0; p.frz += Z0; p.fry += up; p.frp += up * 3; p.frw = yw; } else { p.flx += X0; p.flz += Z0; p.fly += up; p.flp += up * 3; p.flw = yw; }
     }
     this.feetLive = blend > 0;
@@ -305,17 +325,17 @@ export class HeroFigure {
     if (p.ar > 0.02) { if (p.rn > 0.3 || cross) c.copy(nk); r.set(B.arrow, c, r.quat[B.bow], sc.setScalar(p.ar)); this.arrowTip.set(0, 0, W.len ?? 0.55).applyMatrix4(r.world[B.arrow]); } else { r.hide(B.arrow); this.arrowTip.set(0, -99, 0); }
     }
     // arms
-    const tl = b; if (two) tl.set(...W.fore!).applyMatrix4(bw); else tl.copy(r.pos[B.bow]); if (p.lb < 1) { a.set(p.lx * A, p.ly * A, p.lz * A).applyQuaternion(qu).add(sh); this.nearHead(a, sh); tl.lerp(a, 1 - p.lb); }
-    pole.set(lerp(0.55, 0.9, p.el), lerp(-0.75, 0.35, p.el), -0.55).applyQuaternion(r.quat[B.chest]); r.anchor(B.armUL, sh); r.limb(B.armUL, B.armLL, sh, tl, D.armU, D.armL, pole, -1, endL, 1, G0.arm); this.hand(1, B.handL, B.pointL, B.gripL, p.lb, p.lb, p.gl, p.pl, p.wl);
-    sh.set(0, D.shoulderY - D.waistY, 0).applyMatrix4(r.world[B.chest]); a.set(p.rx * A, p.ry * A, p.rz * A).applyQuaternion(qu).add(sh); this.nearHead(a, sh); if (p.rn > 0) { if (two) { b.set(...W.trigger!).applyMatrix4(bw); if (cross && p.g1 > 0) b.lerp(nk, clamp01(p.g1 * 1.2)); } else b.copy(nk); a.lerp(b, clamp01(p.rn)); }
-    pole.set(-lerp(0.55, 0.85, p.er), lerp(-0.75, 0.42, p.er), lerp(-0.55, -0.6, p.er)).applyQuaternion(r.quat[B.chest]); r.anchor(B.armUR, sh); r.limb(B.armUR, B.armLR, sh, a, D.armU, D.armL, pole, -1, endR, 1, G0.arm); this.hand(-1, B.handR, B.pointR, B.gripR, p.rn, Math.max(p.rn, p.pu, p.hm, two ? 0 : p.ar * 0.8), p.gr, p.pr, p.wr);
+    const tl = b; if (two) tl.set(...W.fore!).applyMatrix4(bw); else tl.copy(r.pos[B.bow]); if (p.lb < 1) { a.set(lerp(p.lx, Math.max(p.lx, 0.76), p.ol * smooth(-0.30, -0.60, p.ly)) * A, p.ly * A, p.lz * A).applyQuaternion(qu).add(sh); this.nearHead(a, sh); tl.lerp(a, 1 - p.lb); }
+    pole.set(lerp(lerp(0.55, 0.9, p.el), 1, p.ol), lerp(lerp(-0.75, 0.35, p.el), 0.05, p.ol), lerp(-0.55, -0.30, p.ol)).applyQuaternion(r.quat[B.chest]); r.anchor(B.armUL, sh); r.limb(B.armUL, B.armLL, sh, tl, D.armU, D.armL, pole, -1, endL, 1, G0.arm); this.hand(1, B.handL, B.pointL, B.gripL, p.lb, p.lb, p.gl, p.pl, p.wl);
+    sh.set(0, D.shoulderY - D.waistY, 0).applyMatrix4(r.world[B.chest]); a.set(lerp(p.rx, Math.min(p.rx, -0.76), p.or * smooth(-0.30, -0.60, p.ry)) * A, p.ry * A, p.rz * A).applyQuaternion(qu).add(sh); this.nearHead(a, sh); if (p.rn > 0) { if (two) { b.set(...W.trigger!).applyMatrix4(bw); if (cross && p.g1 > 0) b.lerp(nk, clamp01(p.g1 * 1.2)); } else b.copy(nk); a.lerp(b, clamp01(p.rn)); }
+    pole.set(-lerp(lerp(0.55, 0.85, p.er), 1, p.or), lerp(lerp(-0.75, 0.42, p.er), 0.05, p.or), lerp(lerp(-0.55, -0.6, p.er), -0.30, p.or)).applyQuaternion(r.quat[B.chest]); r.anchor(B.armUR, sh); r.limb(B.armUR, B.armLR, sh, a, D.armU, D.armL, pole, -1, endR, 1, G0.arm); this.hand(-1, B.handR, B.pointR, B.gripR, p.rn, Math.max(p.rn, p.pu, p.hm, two ? 0 : p.ar * 0.8), p.gr, p.pr, p.wr);
     if (p.ar > 0.02 && p.rn <= 0.3 && !two) { qE(q, 0.35, 0, 0).premultiply(qu); r.set(B.arrow, endR, q, sc.setScalar(p.ar)); }
     // legs
     const G = this.ground, cs = Math.cos(this.hipYaw), sn = Math.sin(this.hipYaw), ox = this.object.position.x / this.size, oz = this.object.position.z / this.size, sp = p.spin, cS = Math.cos(sp), sS = Math.sin(sp);
     for (let k = 0; k < 2; k++) {
       const sg = k ? -1 : 1; let fx = sg * D.hipW + (k ? p.frx : p.flx), fz = k ? p.frz : p.flz; if (sp) { const t = fx * cS + fz * sS; fz = -fx * sS + fz * cS; fx = t; } const fy = D.ankleY + (k ? p.fry : p.fly), pit = k ? p.frp : p.flp, yw = (k ? p.frw : p.flw) + sp;
       let gy = 0; if (G && p.lay < 0.5) gy = (1 - 2 * p.lay) * clamp(G((ox + fx * cs + fz * sn) * this.size, (oz - fx * sn + fz * cs) * this.size) / this.size, -0.32, 0.32);
-      a.set(fx, fy + gy + Math.max(0, pit) * 0.10, fz); const U_ = k ? B.legUR : B.legUL, L_ = k ? B.legLR : B.legLL, F_ = k ? B.footR : B.footL; pole.set(Math.sin(yw) * 0.6 + sg * 0.12, 0.1, 1).applyQuaternion(r.quat[B.hips]); r.anchor(U_, sh); r.limb(U_, L_, sh, a, D.legU, D.legL, pole, 1, c, 1, G0.leg); r.set(F_, c, qE(q, pit, yw, 0));
+      a.set(fx, fy + gy + Math.max(0, pit) * 0.10, fz); const U_ = k ? B.legUR : B.legUL, L_ = k ? B.legLR : B.legLL, F_ = k ? B.footR : B.footL; pole.set(Math.sin(yw) * 0.95 + sg * 0.10, 0.1, 1).applyQuaternion(r.quat[B.hips]); r.anchor(U_, sh); r.limb(U_, L_, sh, a, D.legU, D.legL, pole, 1, c, 1, G0.leg); r.set(F_, c, qE(q, pit, yw, 0));
     }
     // props
     if (p.pu > 0.02) { qE(q, 0.2, 0, p.pt).premultiply(qu); r.set(B.purse, endR, q, sc.setScalar(p.pu)); a.set(-0.075, 0.03, 0).applyMatrix4(r.world[B.purse]); for (let k = 0; k < 3; k++) { const u = (this.t * 1.9 + k / 3) % 1, bi = B.coin0 + k; if (p.pt > 1.2 && p.pu > 0.8) { b.copy(a); b.y -= u * u * 0.95; b.x += (k - 1) * 0.02 - u * 0.06; if (b.y < 0.02) r.hide(bi); else r.set(bi, b, qE(q, u * 9 + k, k, u * 5), sc.setScalar(smooth(0, 0.1, u))); } else r.hide(bi); } } else { r.hide(B.purse); r.hide(B.coin0); r.hide(B.coin1); r.hide(B.coin2); }

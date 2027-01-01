@@ -1,8 +1,8 @@
 /** Everything that is built rather than grown, poured into one Batch. Free of the engine, so it can be looked at (and counted) on its own. */
 import * as THREE from 'three';
-import { extrude, prism, type Batch, type V3 } from '@/kit';
+import { extrude, tube, type Batch, type V3 } from '@/kit';
 import { HEADS, SUNKEN, TEMPLE, ground, toWorld } from './land';
-import { JADE, JADE_TINT, dropShape, face, head, rr } from './carve';
+import { JADE, JADE_TINT, dropShape, face, head } from './carve';
 import { paving } from './masonry';
 import { temple } from './temple';
 import { sluice } from './sluice';
@@ -24,6 +24,7 @@ export function build(b: Batch): { solids: V3[]; lips: Trickle[] } {
 /** the eldest of them, as tall as the temple, in the flank of the island under the front of the lagoon. The shelf over its brow is its hat. A batch of its own: it hangs under the ground and casts no shadow on it */
 export function elder(b: Batch): void {
   const { x, y, z, s } = ELDER; b.at([x, y, z], [0.10, 0, 0], () => b.within(new THREE.Matrix4().makeScale(s, s * 1.02, s * 0.92), () => { b.add(face(150, 110), 'limestone', { color: '#c3bea0', jitter: 0, top: 'moss', topAmount: 0.5 }); head(b, { moss: 0.9, cap: true, ears: true, face: false, color: '#b9b798' });
-    // the third eye, and a band of gold round the hat: what is left of what they gave it
-    b.at([0, 1.80, 0.965], [-0.06, 0, 0], () => { b.add(extrude(dropShape(0.30, 0.46, 16), 0.16, { bevel: 0.03 }), 'gold', { color: '#e9c063', jitter: 0 }); b.add(extrude(dropShape(0.21, 0.34, 16), 0.16, { bevel: 0.04 }), JADE, { at: [0, 0.03, 0.05], color: JADE_TINT, jitter: 0 }); }); b.add(prism(rr(1.075, 0.815, 0.2), 0.075, { bevel: 0.02 }), 'gold', { at: [0, 2.25, -0.02], color: '#e9c063', jitter: 0 }); }));
+    // the third eye, let into the brow, and a fillet of gold under the hat: what is left of what they gave it
+    b.at([0, 1.79, 0.80], [-0.20, 0, 0], () => { b.add(extrude(dropShape(0.30, 0.46, 16), 0.13, { bevel: 0.03 }), 'gold', { color: '#e9c063', jitter: 0 }); b.add(extrude(dropShape(0.21, 0.34, 16), 0.13, { bevel: 0.04 }), JADE, { at: [0, 0.03, 0.045], color: JADE_TINT, jitter: 0 }); });
+    b.add(tube(Array.from({ length: 13 }, (_, i): V3 => { const q = (i / 6 - 1) * 0.74, h = 0.90 - 0.10 * (1 - (q / 0.74) ** 2); return [q, h + 1.18, 0.9 * Math.pow(Math.max(0, 1 - Math.abs(q) ** 3.1 - (h / 1.18) ** 3.1), 1 / 3.1) + 0.012]; }), 0.034, { around: 8 }), 'gold', { color: '#e9c063', jitter: 0 }); }));
 }

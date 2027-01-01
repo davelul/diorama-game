@@ -1,4 +1,5 @@
 /** Woodcarver's bench: dragon heads, pierced ridge crests, interlaced portal planks, turned columns. Everything is real relief, cut slightly too deep, as on any good model. */
+import { detail } from '@/core/detail';
 import { Batch, ball, box, cyl, extrude, lathe, ring, rrect, sweep, tube, type V2, type V3 } from '@/kit';
 
 export const TAR = '#2c211b', TAR_DARK = '#1f1713', TAR_WARM = '#4b3424', HONEY = '#9c6836', GILT = '#e0ac4c';
@@ -79,7 +80,8 @@ export function interlace(b: Batch, w: number, h: number, o: { at?: V3; rot?: V3
 
 /** Stout turned column with a cushion capital. Origin: foot. */
 export function column(b: Batch, h: number, r: number, o: { at?: V3; seg?: number; color?: string } = {}): void {
-  const f = r * 1.55; b.add(lathe([[0, 0], [f, 0], [f, r * 0.7], [r * 1.12, r * 1.15], [r * 1.32, r * 1.55], [r, r * 2.0], [r * 0.92, h * 0.5], [r * 0.96, h - r * 2.6], [r * 1.25, h - r * 2.3], [r * 1.0, h - r * 1.95], [f, h - r * 0.9], [f, h], [0, h]], o.seg ?? 10, { crease: 45, bevel: 0.012 }), 'wood.tar', { at: o.at, color: o.color ?? TAR_WARM, wear: 0.1 });
+  const f = r * 1.55; if (detail.name === 'low' && r < 0.07) { b.add(lathe([[f, 0], [f, r * 0.9], [r, r * 1.6], [r * 0.96, h - r * 2.2], [f, h - r * 0.9], [f, h]], 5, { crease: 45, bevel: 0 }), 'wood.tar', { at: o.at, color: o.color ?? TAR_WARM, wear: 0.1 }); return; }
+  b.add(lathe([[0, 0], [f, 0], [f, r * 0.7], [r * 1.12, r * 1.15], [r * 1.32, r * 1.55], [r, r * 2.0], [r * 0.92, h * 0.5], [r * 0.96, h - r * 2.6], [r * 1.25, h - r * 2.3], [r * 1.0, h - r * 1.95], [f, h - r * 0.9], [f, h], [0, h]], o.seg ?? 10, { crease: 45, bevel: 0.012 }), 'wood.tar', { at: o.at, color: o.color ?? TAR_WARM, wear: 0.1 });
 }
 /** Outline of a round-headed opening, feet at y0. */
 export const archHole = (x: number, y0: number, w: number, h: number, n = 8): V2[] => { const r = w / 2, o: V2[] = [[x - r, y0], [x + r, y0]]; for (let k = 0; k <= n; k++) { const a = (k / n) * Math.PI; o.push([x + Math.cos(a) * r, y0 + h - r + Math.sin(a) * r]); } return o; };

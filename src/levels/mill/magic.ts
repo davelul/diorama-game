@@ -7,7 +7,10 @@ import { Batch, ball, beam, box, extrude, lathe, log, mixc, ring, rope, sheet, s
 import { Crystals, GLYPHS, crystalMaterial } from '@/view/hearth';
 import type { Engine } from '@/render/engine';
 import { damp, smooth } from '@/core/math';
-import { GIANT, HARP, KITES, KNIGHT, MAST, RING, RUNE, WINDSHRINE } from './places';
+import { giant } from './giant';
+import { WindFace } from './windface';
+import { spray } from './leaf';
+import { HARP, KITES, KNIGHT, MAST, RING, RUNE, WINDSHRINE } from './places';
 import { MILL, P as ROADS, PLACES as Q, ground } from './land';
 
 const PI = Math.PI, TAU = PI * 2;
@@ -33,40 +36,10 @@ function menhir(b: Batch, c: Crystals, p: V3, yaw: number, w: number, h: number,
   });
 }
 
-/** his head in the frame of the body, and how far it is turned and laid back */
-const HEAD = { x: -2.9, y: 0.16, z: 0.45, turn: -0.66, up: -0.5 };
-/** The sleeper. Hip, belly, shoulder and head are domes of moss; face, hands and feet are the stone he is made of. He breathes once in seven seconds and has one eye for the mill */
-function giant(b: Batch, c: Crystals): void {
-  const MOSS = '#8fb04a', DEEP = '#6f9544', STONE = '#a69ba6', G = GIANT;
-  bothAt(b, c, [G.x, G.y, G.z], G.yaw, () => {
-    b.node('sleeper', [0, 0, 0], 0, (q) => {
-      const R = q.rng, dome = (x: number, y: number, z: number, rx: number, ry: number, rz: number, col = MOSS, top = true): void => { const ph = R.next() * 6; q.add(lathe(Array.from({ length: 10 }, (_, i): V2 => { const a = -PI / 2 + (i / 9) * PI; return [Math.max(0, Math.cos(a)), Math.sin(a)]; }), 20, { bevel: 0, crease: 170, shape: (a, t) => 1 + 0.035 * Math.sin(a * 3 + ph) + 0.03 * Math.sin(a * 5 + t * 7 + ph * 2) }), ['moss', { ink: 0.6 }], { at: [x, y, z], scale: [rx, ry, rz], color: col, top: top ? 'grass' : 'none', topAmount: 0.85, jitter: 0.02 }); };
-      dome(1.75, 0.95, -0.15, 1.62, 1.75, 1.35); dome(0.15, 0.8, -0.2, 1.7, 1.4, 1.25); dome(-1.35, 1.0, -0.05, 1.12, 1.28, 1.08); dome(0.35, 0.55, 0.42, 1.35, 1.0, 0.95, '#c2bd86', false); // belly, paler
-      // legs drawn up, feet of stone
-      dome(1.75, 0.62, 0.95, 0.86, 0.8, 1.12, DEEP); q.add(tube([[1.6, 0.5, 1.75], [2.3, 0.36, 1.75], [2.95, 0.3, 1.45]], (t) => 0.46 - 0.1 * t, { around: 12 }), ['moss', { ink: 0.6 }], { color: MOSS, top: 'grass', topAmount: 0.6 }); q.add(stone(0.7, 0.62, 1.15, { rng: R, round: 0.6, detail: 3 }), 'rock', { at: [3.15, 0.3, 1.75], rot: 0.5, color: STONE }); for (let i = 0; i < 3; i++) q.add(stone(0.26, 0.28, 0.34, { rng: R, round: 0.8 }), 'rock', { at: [2.95 + i * 0.24, 0.2, 2.32 - i * 0.1], rot: 0.5, color: '#b9aeb4' });
-      // the near arm lies across the grass, its hand open; the far one is his pillow and hangs in the brook
-      q.add(tube([[-1.25, 1.25, 0.7], [-0.75, 0.75, 1.5], [-1.05, 0.34, 2.05], [-1.85, 0.22, 2.2]], (t) => 0.5 - 0.17 * t, { around: 12 }), ['moss', { ink: 0.6 }], { color: MOSS, top: 'grass', topAmount: 0.7 }); hand(q, [-2.25, 0.2, 2.22], 0.1, 1);
-      q.add(tube([[-1.6, 0.15, -0.1], [-2.7, -0.1, 0.0], [-3.68, -0.55, 0.05], [-4.2, -1.2, 0.1], [-4.4, -1.78, 0.13]], (t) => 0.46 - 0.16 * t, { around: 12 }), ['moss', { ink: 0.6 }], { color: DEEP, top: 'grass', topAmount: 0.6 }); hand(q, [-4.5, -1.75, 0.15], 0.5, 0.9);
-      // the head, chin on the arm. It is turned a little out of the body, towards us
-      q.at([HEAD.x, HEAD.y, HEAD.z], [HEAD.up, HEAD.turn, 0], () => {
-      dome(0.03, 0.98, 0.1, 1.06, 1.02, 0.98); q.add(stone(1.35, 1.15, 0.72, { rng: R, round: 0.85, detail: 3, rough: 0.03, cuts: 2 }), 'rock', { at: [0, 0.76, 0.74], color: STONE, jitter: 0.02 }); q.add(stone(0.48, 0.56, 0.56, { rng: R, round: 0.75, detail: 3, cuts: 2 }), 'rock', { at: [0, 0.74, 1.16], rot: [0.15, 0, 0], color: '#bdb0b2', jitter: 0.02 });
-      for (const s of [1, -1]) { q.add(tube([[s * 0.22, 0.98, 1.10], [s * 0.37, 0.90, 1.11], [s * 0.55, 0.97, 1.03]], 0.036, { around: 5 }), 'coal', { color: '#3a3148' }); q.add(stone(0.52, 0.2, 0.34, { rng: R, round: 0.9 }), ['moss', { ink: 0.5 }], { at: [s * 0.4, 1.2, 1.02], rot: [0.2, 0, -s * 0.24], color: '#a9bf52' }); q.add(ball(0.16, 9, 0.5), 'rock', { at: [s * 0.52, 0.64, 0.98], color: '#d09a92' }); }
-      q.add(tube([[-0.3, 0.43, 1.08], [-0.08, 0.37, 1.14], [0.16, 0.38, 1.13], [0.34, 0.46, 1.06]], 0.03, { around: 5 }), 'coal', { color: '#4a3e54' });
-      // antlers of driftwood with leaves that are his own
-      for (const s of [1, -1]) { const X = 0.03 + s * 0.52; q.add(tube([[X, 1.75, 0.15], [X + s * 0.28, 2.25, 0.05], [X + s * 0.3, 2.75, 0.12], [X + s * 0.58, 3.12, 0.1]], (t) => 0.085 - 0.055 * t, { around: 6 }), 'bark', { color: '#8d6a52' }); q.add(tube([[X + s * 0.27, 2.3, 0.05], [X + s * 0.66, 2.5, 0.22], [X + s * 0.82, 2.82, 0.2]], (t) => 0.06 - 0.04 * t, { around: 5 }), 'bark', { color: '#8d6a52' }); q.add(tube([[X + s * 0.3, 2.68, 0.1], [X + s * 0.08, 3.1, 0.0]], (t) => 0.045 - 0.03 * t, { around: 5 }), 'bark', { color: '#8d6a52' }); for (const [u, v, w] of [[0.58, 3.14, 0.1], [0.82, 2.84, 0.2], [0.08, 3.12, 0]] as V3[]) for (let i = 0; i < 3; i++) q.add(ball(0.13, 7, 0.42), ['moss', { ink: 0.5 }], { at: [X + s * u + 0.1 * Math.cos(i * 2.1), v + 0.05 * i, w + 0.1 * Math.sin(i * 2.1)], rot: [0.5 * Math.cos(i), i, 0.5], color: i ? '#c8cf5a' : '#9fb548' }); }
-      });
-    }, (o, t) => { const k = Math.sin(t * 0.9) * 0.5 + 0.5, e = k * k * (3 - 2 * k); o.scale.set(1 + 0.006 * e, 1 + 0.035 * e, 1 + 0.018 * e); });
-    c.stroke([spiral(0.5, 1.75)], 1, 0.075, (u, v) => { const X = u * 0.95, Y = v * 0.95, z = 1.35 * Math.sqrt(Math.max(0.02, 1 - (X / 1.35) ** 2 - ((Y - 0.05) / 1.0) ** 2)); return [0.35 + X, 0.6 + Y, 0.42 + z * 0.72 + 0.03]; }, 0.2, -0.1);
-  });
-  // the eye: closed it is not there. It opens when the wind does (step 1)
-  const hs = Math.sin(HEAD.turn), hk = Math.cos(HEAD.turn), us = Math.sin(HEAD.up), uk = Math.cos(HEAD.up), fy = 0.95 * uk - 1.17 * us, fz = 0.95 * us + 1.17 * uk, ex = HEAD.x + hk * 0.38 + hs * fz, ey = HEAD.y + fy, ez = HEAD.z - hs * 0.38 + hk * fz, s = Math.sin(G.yaw), k = Math.cos(G.yaw), w: V3 = [G.x + k * ex + s * ez, G.y + ey, G.z - s * ex + k * ez]; floating(c, w, 1, G.yaw + HEAD.turn, () => c.at([0, 0, 0], () => { const A = (r: number, h: number, z: number, t: number): void => { const P = Array.from({ length: 12 }, (_, i): V2 => { const a = (i / 12) * TAU; return [Math.cos(a) * r, Math.sin(a) * h * (1 - 0.25 * Math.cos(a) ** 2)]; }); c.fill(P.map((p, i): [V2, V2, V2] => [[0, 0], P[(i + 1) % 12], p]), (x, y) => [x, y, z], t, 0.3, -0.1); }; A(0.24, 0.16, 0, 0); c.ink(() => c.at([0, 0, 0.02], () => c.gem({ up: 0.13, down: 0.13, r: 0.045, n: 4, flat: 0.4 }))); }, [HEAD.up, 0, 0]));
-}
 /** the star of the islands: four points */
 export const star = (r: number, q: number): V2[] => Array.from({ length: 8 }, (_, i): V2 => { const a = (i / 8) * TAU, k = i % 2 ? q : r; return [Math.sin(a) * k, Math.cos(a) * k]; });
-const spiral = (r: number, turns: number): V2[] => Array.from({ length: 26 }, (_, i): V2 => { const t = i / 25, a = t * turns * TAU; return [Math.sin(a) * r * (0.1 + 0.9 * t), Math.cos(a) * r * (0.1 + 0.9 * t)]; });
 /** something of light at a place in the world that can grow out of nothing: `step` is which of state.steps blows it up */
 function floating(c: Crystals, w: V3, step: number, yaw: number, f: () => void): void { const x = w[0] - STACK[0], z = w[2] - STACK[2], a = Math.atan2(x, z); c.step(step, () => c.orbit({ r: Math.hypot(x, z), a, y: w[1] - STACK[1], speed: 0 }, () => c.at([0, 0, 0], f, [0, yaw - a, 0]))); }
-function hand(b: Batch, p: V3, yaw: number, k: number): void { const R = b.rng; b.at(p, [0, yaw, 0.05], () => { b.add(stone(0.72 * k, 0.36 * k, 0.7 * k, { rng: R, round: 0.6, detail: 3 }), 'rock', { color: '#a69ba6' }); for (let i = 0; i < 4; i++) b.add(stone(0.5 * k, 0.24 * k, 0.18 * k, { rng: R, round: 0.75 }), 'rock', { at: [-0.5 * k - (i === 1 || i === 2 ? 0.06 : 0), -0.03, (i - 1.5) * 0.19 * k], rot: [0, (i - 1.5) * 0.12, 0.12], color: '#b4a8b0' }); b.add(stone(0.36 * k, 0.22 * k, 0.2 * k, { rng: R, round: 0.75 }), 'rock', { at: [-0.06, 0.03, 0.44 * k], rot: [0, -0.9, 0], color: '#b4a8b0' }); }); }
 
 /** Three birches that were bent when they were young and strung when they were old */
 function harps(b: Batch, c: Crystals): void {
@@ -74,7 +47,7 @@ function harps(b: Batch, c: Crystals): void {
     const H = 4.3 * k, W = 1.5 * k, neck: V3[] = [[-W * 0.42, -0.2, 0], [-W * 0.56, H * 0.34, 0], [-W * 0.36, H * 0.74, 0], [W * 0.05, H * 0.97, 0], [W * 0.50, H * 0.90, 0], [W * 0.66, H * 0.72, 0.02]], P = (t: number): V3 => { const i = Math.min(4, Math.floor(t * 5)), f = t * 5 - i; return [0, 1, 2].map((q) => neck[i][q] + (neck[i + 1][q] - neck[i][q]) * f) as V3; };
     b.add(tube(neck, (t) => (0.15 - 0.085 * t) * k, { around: 9, seg: 22 }), 'birch'); b.add(tube([[-W * 0.46, 0.25, 0], [W * 0.1, 0.34, 0.02], [W * 0.56, 0.62, 0]], (t) => (0.13 - 0.05 * t) * k, { around: 8, seg: 10 }), 'birch'); for (const [t, r] of [[0.12, 0.17], [0.55, 0.13], [0.93, 0.09]]) { const p = P(t); b.add(ring(r * k, 0.02, 12, 5).rot(0, 0, t < 0.3 ? 0 : 0.9), 'gold', { at: p }); }
     for (let i = 0; i < 6; i++) { const t = i / 5, x = W * (-0.26 + 0.78 * t), u = 0.46 + 0.5 * t, top = P(Math.min(0.97, u)), y0 = 0.36 + 0.24 * t; c.stroke([[[0, 0], [0, 1]]], 1, 0.042, (v, w) => [x + (top[0] - x) * w + v, y0 + (top[1] - y0) * w, 0.03], i * 0.13 + k, -0.1, 0.42); }
-    for (let i = 0; i < 5; i++) { const a = R.next() * 6.28; b.add(ball(0.17 * k, 8, 0.5), ['moss', { ink: 0.5 }], { at: [W * 0.62 + Math.cos(a) * 0.22, H * 0.72 + R.range(-0.25, 0.1), Math.sin(a) * 0.2], rot: [R.range(-0.6, 0.6), a, 0.4], color: i % 2 ? '#c9cf58' : '#a0b848' }); } for (const s of [-0.42, 0.3]) b.add(stone(0.5, 0.34, 0.46, { rng: R, round: 0.6 }), 'rock', { at: [W * s, 0.06, 0.16], rot: R.next() * 6, color: '#a79fae', top: 'moss', topAmount: 0.7 });
+    for (const [u, y, n] of [[0.64, 0.70, 11], [0.5, 0.88, 8], [0.06, 0.96, 6]]) spray(b, [W * u, H * y, 0], { n, s: 0.24 * k + 0.05, r: 0.26 * k, droop: 0.5, cols: ['#8a9c44', '#a7a648', '#c4ab4a'] }); for (const s of [-0.42, 0.3]) b.add(stone(0.5, 0.34, 0.46, { rng: R, round: 0.6 }), 'rock', { at: [W * s, 0.06, 0.16], rot: R.next() * 6, color: '#a79fae', top: 'moss', topAmount: 0.7 });
   });
 }
 
@@ -144,45 +117,13 @@ function stack(b: Batch, c: Crystals, spin: { a: number; b: number }): void {
   for (let i = 0; i < 5; i++) c.orbit({ r: 1.3 + 0.3 * (i % 2), a: i * 1.26, y: 0.55 + 0.35 * (i % 3), speed: -0.5, bob: 0.12, spin: 0.9 }, () => c.gem({ up: 0.26, down: 0.18, r: 0.085, n: 4 }));
 }
 
-/**
- * The wind that lives in the mill, when it has been woken: a face drawn with one brush, nine units wide and in a bad mood. Two of them leave the mill, one down the road it knows, one over the brook to the other road.
- * Only lines, so that road, monsters and towers stay readable through it; over in two seconds.
- */
-class WindFace {
-  readonly group = new THREE.Group(); private m = crystalMaterial(1, 0); private k = 9;
-  constructor() {
-    const c = new Crystals(), arc = (x: number, y: number, r: number, a0: number, a1: number, n = 10, ky = 1): V2[] => Array.from({ length: n + 1 }, (_, i): V2 => { const a = a0 + ((a1 - a0) * i) / n; return [x + Math.sin(a) * r, y + Math.cos(a) * r * ky]; }), curl = (x: number, y: number, r: number, turns: number, a0: number, s = 1): V2[] => Array.from({ length: 20 }, (_, i): V2 => { const t = i / 19, a = a0 + s * t * turns * TAU, q = r * (1 - 0.86 * t); return [x + Math.sin(a) * q, y + Math.cos(a) * q]; });
-    const L: [V2[], number][] = [[arc(0, 0, 2.35, 2.5, 5.9, 22, 0.94), 0.3], [[...arc(0, 0, 2.35, -0.38, 0.9, 9, 0.94)], 0.3], // the round of the face, open where the breath goes out
-      [curl(2.55, 1.75, 1.05, 1.5, -1.9), 0.26], [curl(-0.2, 2.9, 0.85, 1.4, 2.6, -1), 0.24], [curl(-2.5, 1.9, 0.95, 1.5, 1.7, -1), 0.26], [[[-3.3, 0.4], [-4.1, 0.7], [-4.6, 0.25]], 0.2], [[[-3.2, -0.5], [-3.9, -0.35], [-4.3, -0.8]], 0.18], // hair of wind
-      [[[-1.35, 1.05], [-0.75, 0.82], [-0.28, 0.5]], 0.34], [[[1.45, 1.0], [0.95, 0.8], [0.52, 0.5]], 0.34], [arc(-0.86, 0.28, 0.38, 1.7, 4.6, 6, 0.6), 0.2], [arc(1.0, 0.28, 0.38, 1.7, 4.6, 6, 0.6), 0.2], // brows, eyes screwed up
-      [arc(-1.45, -0.62, 0.62, 2.0, 5.2, 8), 0.2], [arc(1.55, -0.62, 0.62, 1.1, 4.3, 8), 0.2], [arc(0.12, -0.95, 0.4, 0, TAU, 12), 0.26], // cheeks, a mouth that blows
-      [[[0.5, -1.4], [1.5, -2.3], [2.7, -2.6], [4.1, -2.35]], 0.22], [[[0.1, -1.6], [0.5, -2.8], [1.5, -3.5], [2.9, -3.55]], 0.24], [[[-0.3, -1.45], [-0.7, -2.5], [-0.4, -3.5], [0.5, -4.1]], 0.2]];
-    const smoothed = (l: V2[]): V2[] => { if (l.length > 5) return l; const o: V2[] = []; for (let i = 0; i < l.length - 1; i++) { const p = [l[Math.max(0, i - 1)], l[i], l[i + 1], l[Math.min(l.length - 1, i + 2)]]; for (let k = 0; k < 5; k++) { const t = k / 5; o.push([0, 1].map((q) => 0.5 * (2 * p[1][q] + (p[2][q] - p[0][q]) * t + (2 * p[0][q] - 5 * p[1][q] + 4 * p[2][q] - p[3][q]) * t * t + (3 * p[1][q] - p[0][q] - 3 * p[2][q] + p[3][q]) * t * t * t)) as V2); } } o.push(l[l.length - 1]); return o; };
-    L.forEach(([l, w], i) => brush(c, smoothed(l), w * 1.25, (i % 3) * 0.05));
-    const T = this.m.tint; T.hot = 1.5; for (const [k, h] of ['#ffffff', '#ffffff', '#eef7ff', '#c4dcff'].entries()) T.c[k].set(h); const g = c.build(); for (let i = 0; i < 2; i++) { const o = new THREE.Mesh(g, this.m.material); o.frustumCulled = false; o.name = 'wind face'; o.renderOrder = 2; this.group.add(o); } this.group.visible = false;
-  }
-  blow(): void { this.k = 0; }
-  update(engine: Engine, dt: number): void {
-    if (this.k > 1) { this.group.visible = false; return; } this.k += dt / 2.3; const k = Math.min(1, this.k), e = 1 - (1 - k) * (1 - k), s = smooth(0, 0.16, k) * smooth(1, 0.72, k); this.group.visible = s > 0.01; this.m.tick(engine, dt);
-    this.group.children.forEach((o, i) => { const q = i ? null : ROADS[0].at(ROADS[0].length - 9 - 34 * e); if (q) o.position.set(q.x, 5.2 + 1.2 * Math.sin(k * 7), q.z); else o.position.set(MILL.x + 3.5 + 5.5 * e, 6.0 - 1.5 * e + Math.sin(k * 6), MILL.z + 7 + 21 * e); o.quaternion.copy(engine.camera.quaternion); o.rotateZ((i ? -0.5 : 0.35) * (1 - 0.6 * k) + 0.08 * Math.sin(k * 15)); o.scale.set((i ? 1 : -1) * s, s * (0.9 + 0.1 * Math.sin(k * 19)), s); });
-  }
-  dispose(): void { (this.group.children[0] as THREE.Mesh).geometry.dispose(); this.m.material.dispose(); }
-}
-/** one stroke of the brush, thin where it starts and ends, with its ink under it */
-function brush(c: Crystals, l: V2[], w: number, t: number): void {
-  const n = l.length, e: [boolean, boolean, boolean] = [false, false, false], shut = Math.hypot(l[0][0] - l[n - 1][0], l[0][1] - l[n - 1][1]) < 1e-3, N = l.map((_, i): V2 => { const p = l[i ? i - 1 : shut ? n - 2 : 0], q = l[i < n - 1 ? i + 1 : shut ? 1 : n - 1], d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [-(q[1] - p[1]) / d, (q[0] - p[0]) / d]; }), W = l.map((_, i) => (shut ? w * 0.42 : w * (0.1 + 0.5 * Math.pow(Math.sin(PI * (0.06 + 0.88 * (i / (n - 1)))), 0.7))));
-  const P = (i: number, s: number, g: number): V2 => { const end = shut ? 0 : i === 0 ? -1 : i === n - 1 ? 1 : 0, h = W[i] + g; return [l[i][0] + N[i][0] * s * h + N[i][1] * end * g * 1.4, l[i][1] + N[i][1] * s * h - N[i][0] * end * g * 1.4]; };
-  c.ink(() => { for (let i = 0; i < n - 1; i++) { const q = [P(i, 1, 0.085), P(i + 1, 1, 0.085), P(i + 1, -1, 0.085), P(i, -1, 0.085)].map(([x, y]): V3 => [x, y, -0.02]); c.tri(q[0], q[1], q[2], 0, 0, 0, e, 0); c.tri(q[0], q[2], q[3], 0, 0, 0, e, 0); } });
-  const T: [V2, V2, V2][] = []; for (let i = 0; i < n - 1; i++) { const q = [P(i, 1, 0), P(i + 1, 1, 0), P(i + 1, -1, 0), P(i, -1, 0)]; T.push([q[0], q[1], q[2]], [q[0], q[2], q[3]]); } c.fill(T, (x, y) => [x, y, 0.02], t, 0.04, -0.1);
-}
-
 const AMBER = new THREE.Color('#ffb638'), WHITE_HOT = new THREE.Color('#fff4c8');
 /** Everything of this file. `crow` comes from the fields: he moved with the job */
 export class Magic {
   readonly group = new THREE.Group(); private mesh: THREE.Mesh; private face = new WindFace(); private was = 'idle'; private m = crystalMaterial(1, 0.5); private spin = { a: 0, b: 1, v: 0.16 }; private ready = 1; private open = 0; private cool = 0;
   constructor(b: Batch, crow: (b: Batch, at: V3) => void, private cd: number) {
     const c = new Crystals(), on = (x: { x: number; z: number }, dx = 0, dz = 0): V3 => at(x.x + dx, x.z + dz);
-    giant(b, c); harps(b, c); knight(b, crow); shrine(b, c, on(WINDSHRINE), -0.12, 3.1, true); shrine(b, c, at(Q.privy.x, Q.privy.z), 0.75, 2.35, false); menhir(b, c, on(RUNE), 0.16, 1.15, 2.35, [3, 7, 4]); circle(b, c); kites(b); summons(b, c); stack(b, c, this.spin);
+    giant(b, c, floating); harps(b, c); knight(b, crow); shrine(b, c, on(WINDSHRINE), -0.12, 3.1, true); shrine(b, c, at(Q.privy.x, Q.privy.z), 0.75, 2.35, false); menhir(b, c, on(RUNE), 0.16, 1.15, 2.35, [3, 7, 4]); circle(b, c); kites(b); summons(b, c); stack(b, c, this.spin);
     const T = this.m.tint; T.c[0].set('#fffdf0'); T.c[1].set('#ffeaa0'); T.c[2].set('#ffb638'); T.c[3].set('#e07a1c'); T.light.set('#ffc23e'); T.hot = 1.4; this.m.material.uniforms.uHot.value = 1.4; this.m.heart.set(...STACK);
     this.mesh = new THREE.Mesh(c.build(), this.m.material); this.mesh.name = 'star script'; this.mesh.frustumCulled = false; this.group.add(this.mesh, this.face.group);
   }

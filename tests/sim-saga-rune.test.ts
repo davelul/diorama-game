@@ -2,13 +2,15 @@
 import { describe, expect, it } from 'vitest';
 import { CHARM_IDS, CHARMS, charmFits } from '@/content/charms';
 import { abilityOf, HEROES, SWING, SWING_HIT } from '@/content/heroes';
-import { EF, HF, type HeroId, type SimEvent } from '@/sim/types';
+import { EF, HF, SLOTS, type HeroId, type SimEvent } from '@/sim/types';
 import type { Mob } from '@/sim/world';
 import { flat, Rig } from './sim-util';
 
 const lost = (m: Mob): number => m.e.maxHp - m.e.hp;
-const at = (hero: HeroId, z: number, x = 0): Rig => { const r = new Rig(flat(), { hero }); const h = r.s.heroes[0]; h.x = h.px = x; h.z = h.pz = z; return r; };
+const at = (hero: HeroId, z: number, x = 0): Rig => { const r = new Rig(flat(), { hero }), h = r.s.heroes[0]; h.x = h.px = x; h.z = h.pz = z; for (const k of SLOTS) h[`${k}R`] = 2; return r; };
 const charm = (r: Rig, ...ids: string[]): Rig => { for (const id of ids) r.cmd({ t: 'cheat', what: `charm:${id}` }); return r; };
+/** All four learnt so well, in this form (0 = none). */
+const learn = (r: Rig, rank: number, form = 0): Rig => { const h = r.s.heroes[0]; for (const k of SLOTS) { h[`${k}R`] = rank; h[`${k}F`] = form; } return r; };
 const of = <E extends SimEvent['e']>(ev: SimEvent[], e: E): Extract<SimEvent, { e: E }>[] => ev.filter((q) => q.e === e) as never;
 
 describe('Saga', () => {
@@ -25,7 +27,7 @@ describe('Saga', () => {
   });
   it('jumps for a moth that comes close, and cannot reach one that does not', () => { const r = at('saga', 2); const m = r.dummy('moth', 30); const ev = r.run(1); expect(of(ev, 'swing')[0].up).toBe(true); expect(lost(m)).toBeGreaterThan(0); const q = at('saga', 8); const n = q.dummy('moth', 30); q.run(2); expect(lost(n)).toBe(0); });
   it('Gold Seam: through the line, then the seam bursts', () => {
-    const r = at('saga', 0, -3); const l = [28.5, 30, 31.5].map((s) => r.dummy('pillbug', s)); const h = r.s.heroes[0]; r.sim.w.heroes[0].cd = 99; const ev = [...r.q(0, 0), ...r.run(0.4)]; expect(h.x).toBeGreaterThan(1); expect(of(ev, 'cast').length).toBe(1); const z = r.s.zones.find((o) => o.kind === 'seam')!; expect(z.r * 2).toBeCloseTo(h.x + 3, 0); expect(z.dir).toBeCloseTo(Math.PI / 2, 1); const cut = l.map(lost); expect(cut.every((v) => v > 0)).toBe(true);
+    const r = at('saga', 0, -3); const l = [28.5, 30, 31.5].map((s) => r.dummy('pillbug', s)); const h = r.s.heroes[0]; r.sim.w.heroes[0].cd = 99; const ev = [...r.q(2, 0), ...r.run(0.4)]; expect(h.x).toBeCloseTo(2, 1); expect(of(ev, 'cast').length).toBe(1); const z = r.s.zones.find((o) => o.kind === 'seam')!; expect(z.r * 2).toBeCloseTo(h.x + 3, 0); expect(z.dir).toBeCloseTo(Math.PI / 2, 1); const cut = l.map(lost); expect(cut.every((v) => v > 0)).toBe(true);
     const later = r.run(0.8); expect(of(later, 'burst').map((e) => e.kind)).toEqual(['seam']); l.forEach((m, i) => expect(lost(m)).toBeGreaterThan(cut[i] * 1.5));
   });
   it('Gold Wire hangs and cuts whoever crosses; Good as New comes back sooner for each one felled', () => {
@@ -59,14 +61,13 @@ describe('Rune', () => {
   });
 });
 
-describe('charms they are offered', () => {
+describe('cards they are offered', () => {
   it('leave out what would do nothing', () => {
-    const fits = (hero: HeroId): string[] => { const r = new Rig(flat(), { hero }); r.tower(0, 'watch'); return CHARM_IDS.filter((id) => charmFits(id, r.s, 0)); }; const saga = fits('saga'), rune = fits('rune');
-    for (const id of ['steadyhand', 'restless', 'fulldraw', 'ricochet', 'bigbuttons', 'indelible', 'doubleload']) expect(saga, id).not.toContain(id); for (const id of ['whetstone', 'waltz', 'goldwire']) expect(rune, id).not.toContain(id);
-    for (const id of ['waltz', 'fullturn', 'goldwire', 'goodasnew', 'dinnerservice', 'strongermended']) expect(saga).toContain(id); for (const id of ['indelible', 'ellipsis', 'exclamation', 'epilogue', 'errata', 'steadyhand']) expect(rune).toContain(id); expect(saga.length).toBeGreaterThan(24);
+    const fits = (hero: HeroId): string[] => { const r = at(hero, 2); r.tower(0, 'watch'); return CHARM_IDS.filter((id) => charmFits(id, r.s, 0)); }, saga = fits('saga'), rune = fits('rune');
+    for (const id of ['steadyhand', 'indelible']) expect(saga, id).not.toContain(id); for (const id of ['fullturn']) expect(rune, id).not.toContain(id); expect(saga).toContain('fullturn'); for (const id of ['indelible', 'steadyhand']) expect(rune).toContain(id);
   });
   it('and what is about the weapon makes it do more', () => {
     for (const hero of ['saga', 'rune'] as const) { const run = (id: string): number => { const r = at(hero, 2); if (id) charm(r, id); const l = [28.6, 30, 31.4].map((s) => r.dummy('pillbug', s)); r.run(14, () => { for (const m of l) m.kb = 0; }); return l.reduce((a, m) => a + lost(m), 0); }; const none = run('');
-      for (const id of ['waxstring', 'brasstip', 'longgrain', 'sharpeye', 'sulphurtip', 'splitquill', 'sparehands', 'papercrane', ...(hero === 'saga' ? ['whetstone', 'waltz'] : ['steadyhand', 'fulldraw', 'bigbuttons', 'ricochet'])]) expect(run(id), `${hero} ${id}`).toBeGreaterThan(none * 1.02); }
+      for (const id of ['waxstring', 'brasstip', 'sharpeye', 'splitquill', 'papercrane', ...(hero === 'saga' ? ['fullturn'] : ['steadyhand'])]) expect(run(id), `${hero} ${id}`).toBeGreaterThan(none * 1.02); }
   }, 30000);
 });

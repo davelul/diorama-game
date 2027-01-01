@@ -8,14 +8,14 @@ import { buildGrass } from '@/kit/grass';
 import { plant } from '@/kit/flora';
 import { rocks } from '@/kit/rocks';
 import { scatter, type Spot, type Terrain } from '@/kit/terrain';
-import { ANTS, BOULDERS, RUNE, STONES, STRUCK, TARN, TREES, TROLL, WATER_Y, bank, grove, ground } from './land';
+import { ANTS, BOULDERS, KILN, RUNE, STONES, STRUCK, TARN, TREES, TROLL, WATER_Y, bank, grove, ground } from './land';
 
 const spot = (x: number, z: number, scale = 1, r = 0.5, rot = 0, y = 0): Spot => ({ x, y: ground(x, z) + y, z, rot, scale, nx: 0, ny: 1, nz: 0, r });
 export const wild = (x: number, z: number): number => smooth(15, 26, Math.hypot(x - RUNE.x, z - RUNE.z));
 
 export function green(engine: Engine, def: LevelDef, rng: Rng, T: Terrain): { group: THREE.Group; tall: THREE.Group } {
   const group = new THREE.Group(), tall = new THREE.Group(), low = engine.quality.name === 'low', R = rng.fork('green'); group.add(tall); const lod = low ? 2 : 1;
-  const wood = (kind: string): Spot[] => TREES.filter((t) => t.kind === kind).map((t) => spot(t.x, t.z, t.s, t.r, R.range(0, 6.28), -0.1));
+  const wood = (kind: string): Spot[] => TREES.filter((t) => t.kind === kind).map((t) => spot(t.x, t.z, t.s * (1 - 0.42 * smooth(8, 4.5, Math.hypot(t.x - KILN.x - 5, t.z - KILN.z - 6.5))), t.r, R.range(0, 6.28), -0.1)); // nothing tall before the face of him who sleeps
   tall.add(plant(engine, 'pine', wood('pine'), { terrain: T, lod, leaf: '#2f8062', leaf2: '#8cc468' }), plant(engine, 'spruce', wood('spruce'), { terrain: T, lod, variants: 2, leaf: '#2c6e60', leaf2: '#6fae72' }));
   tall.add(plant(engine, 'deadTree', [spot(STRUCK.x, STRUCK.z, 1.7, 0.3, 0.6, -0.1)], { terrain: T, variants: 1 }));
   // a few young spruces: on the troll, by the boulders, in the corners
@@ -37,7 +37,7 @@ export function green(engine: Engine, def: LevelDef, rng: Rng, T: Terrain): { gr
   const pebble = scatter({ def, rng: rng.fork('pebble'), count: low ? 60 : 130, radius: 0.7, avoid: { road: -0.3, collider: 0.1, edge: 0.3 }, mask: (x, z) => Math.max(wild(x, z) * 0.6, bank(x, z) < 1.2 && bank(x, z) > -1 ? 1 : 0), cluster: { freq: 0.12, amount: 0.7 }, scale: [0.9, 2.4] }); group.add(rocks(engine, 'stone', pebble, { variants: 2, tint: '#b4bcc6', top: 'moss', topAmount: 0.5, terrain: T }));
   // heather in drifts round the rim of the glade, thin forest grass beyond; the glade itself is moss
   const noAnt = (x: number, z: number): number => (Math.hypot(x - ANTS.x, z - ANTS.z) < ANTS.r + 1 ? 0 : dry(x, z)), patch = (x: number, z: number, s: number): number => 0.5 + 0.5 * Math.sin(x * 0.17 + s) * Math.cos(z * 0.21 + s * 2 + x * 0.06);
-  const h = buildGrass(engine, def, { kind: 'heather', on: ['moss', 'needles', 'grass'], cell: low ? 28 : 19, density: low ? 0.42 : 0.55, height: 0.95, mask: (x, z) => { const g = grove(x, z); return noAnt(x, z) * wild(x, z) * smooth(-0.62, -0.5, g) * smooth(0.14, 0.04, g) * smooth(0.36, 0.44, patch(x, z, 1)); }, road: 0.3, seed: 'heather', castShadow: false }); group.add(h.group);
+  const h = buildGrass(engine, def, { kind: 'heather', on: ['moss', 'needles', 'grass'], cell: low ? 28 : 19, density: low ? 0.42 : 0.55, height: 0.95, mask: (x, z) => { const g = grove(x, z); return noAnt(x, z) * wild(x, z) * smooth(-0.82, -0.36, g + 0.16 * Math.sin(x * 0.31 + 1.7 * Math.sin(z * 0.23)) * Math.cos(z * 0.37 + 1)) * smooth(0.14, 0.04, g) * smooth(0.36, 0.44, patch(x, z, 1)); }, road: 0.3, seed: 'heather', castShadow: false }); group.add(h.group);
   const g = buildGrass(engine, def, { kind: 'lawn', on: ['moss', 'needles', 'grass'], cell: low ? 28 : 19, density: low ? 0.26 : 0.36, height: 1.1, tip: '#8cbc6c', root: '#4c7c4c', dryness: 0.1, mask: (x, z) => noAnt(x, z) * (0.12 + 0.6 * wild(x, z)) * smooth(0.3, 0.05, grove(x, z)), road: -3, seed: 'floor', castShadow: false, flowers: { colors: ['#fff6e4', '#d4dcff'], amount: 0.25 } }); group.add(g.group);
   console.info(`[v] pines grass ${((g.tris + h.tris) / 1e3).toFixed(0)}k in ${g.group.children.length + h.group.children.length}`);
   return { group, tall };

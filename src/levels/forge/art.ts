@@ -10,8 +10,11 @@ import { GLOW, bakeGlow } from './glow';
 import { ATMOSPHERE, heatAt } from './hours';
 import { gates as openGates } from './gates';
 import { BOUNDS, LAVA_Y, PLACES as P, bridgeAt, ground, height, inside, melt, roads, shoreD, wallD } from './land';
-import { HEAT, buildColumns, buildCrystals, buildShell } from './rock';
-import { ISLE } from './isle';
+import { HEAT, buildColumns, buildCrystals, buildShell, wall, type Druse } from './rock';
+import { FALLS, ISLE } from './isle';
+import { MOUNTAIN, cone, roots, streams, type Streams } from './volcano';
+import { lips } from './lip';
+import { breath } from './smoke';
 import { blow, molten, script, stir } from './marvels';
 import { Runes } from '../temple/runes';
 import { buildHammer } from './hammer';
@@ -21,6 +24,9 @@ import { damp, noise2, smooth } from '@/core/math';
 import { DustRing, Sparks } from './fx';
 import { Batch } from '@/kit';
 import { rocks } from '@/kit/rocks';
+
+/** how hot the river runs, for its lips */
+const HOT = { value: 1 };
 
 export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   const t0 = performance.now(); const group = new THREE.Group(); group.name = 'forge'; const bin: { dispose(): void }[] = [];
@@ -47,10 +53,14 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   const drip = createWaterfall(engine, { kind: 'lava', x: 28.3, y: 5.4, z: 1.9, dir: 270, width: 0.55, bottomY: LAVA_Y, speed: 0.35 }); group.add(drip.group); bin.push(drip);
   const launder = createLava(engine, { path: [[-27.4, 11.13, -12.4], [-20, 10.75, -12.4], [-14.7, 10.5, -12.4]], width: 0.98, depth: 0.2, crust: 0.35, speed: 0.7, scale: 1.1, lights: 0, embers: 0, shimmer: 0 }); group.add(launder.group); bin.push(launder);
   const pour = createWaterfall(engine, { kind: 'lava', x: -14.6, y: 10.45, z: -12.4, dir: 90, width: 0.9, bottomY: 8.7, speed: 0.7, mist: 0 }); group.add(pour.group); bin.push(pour);
-  const shell = buildShell(engine, quality.name === 'low' ? 0.4 : 0.24); group.add(shell.group); bin.push(shell);
+  let melts: Streams | null = null; const shell = buildShell(engine, quality.name === 'low' ? 0.4 : 0.24, (flank) => [cone(), (melts = streams(flank)).tris]); group.add(shell.group); bin.push(shell);
+  const root = roots().build(MOUNTAIN, melts!.glows); root.name = 'roots of the mountain'; group.add(root); bin.push(root.geometry, root.material as THREE.Material);
+  const lip = lips(engine, FALLS.map((f) => f.lip), HOT), smoke = breath(FALLS.map((f) => f.foot), quality.name === 'low'); group.add(lip.mesh, smoke.mesh); bin.push(lip, smoke);
   const cols = buildColumns(engine, rng); group.add(cols.mesh); bin.push(cols);
   const cry = buildCrystals(shell, [
     { at: [22.6, 1.4, -18.2], n: [0.35, 0.9, -0.3], size: 3.4, count: 12 }, { at: [6.4, 1.0, -20.6], n: [-0.3, 0.9, -0.2], size: 2.6, count: 11 }, { at: [-25.2, 1.6, -15.2], n: [0.3, 0.9, -0.3], size: 2.4, count: 10 }, { at: [27.6, 0.8, 9.6], n: [-0.4, 0.9, -0.2], size: 1.7, count: 9 },
+    // three families that broke out of cracks high in the wall, none near the head of the dragon
+    ...([[66.2, 10.6, 2.5, 9], [51.6, 8.2, 1.9, 7], [96.0, 4.9, 1.7, 7]] as const).map(([s, y, size, count]): Druse => { const w = wall(s, y); return { at: [w.p[0] - w.n[0] * 0.25, y, w.p[2] - w.n[1] * 0.25], n: [w.n[0], 0.75, w.n[1]], size, count }; }),
   ], rng, quality.name === 'low' ? 0.5 : 1); group.add(cry.mesh); bin.push(cry);
   const gates = openGates(engine, def); group.add(gates.group); bin.push(gates);
   const b = new Batch({ seed: 'forge', ground });
@@ -76,13 +86,13 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng, quality }) => {
   return {
     group, gates, atmosphere: ATMOSPHERE, wind: { dir: 20, strength: 0.12, gust: 0.2 },
     onMech(i, phase, p) { // the eyes open, the signs run round the anvil, the fist comes down, and the ring burns out
-      if (i !== 0) return; hammer.mech(phase, p); furnace.wake = phase === 'idle' ? 0 : 1; if (phase === 'warn') { ring.fill.value = smooth(0, 0.92, p); ring.flame.value = 0.30 * ring.fill.value; ring.surge.value = 0; after = 1; } else if (phase === 'active' && after === 1) { ring.fill.value = ring.surge.value = ring.flame.value = 1; after = 0.999; stir.k = 1; }
+      if (i !== 0) return; hammer.mech(phase, p); furnace.wake = phase === 'idle' ? 0 : 1; if (phase === 'warn') { ring.fill.value = ring.flame.value = ring.surge.value = 0; after = 1; } else if (phase === 'active' && after === 1) { ring.fill.value = ring.surge.value = ring.flame.value = 1; after = 0.999; stir.k = 1; }
       if (phase !== 'idle' && !running) { running = true; runes.surge.x = 1; } else if (phase === 'idle' && running) { running = false; due = 0; runes.fill.x = 0; }
     },
     onLamp(hp, age) { furnace.lamp(hp, age); star.health(hp, age); },
     update(dt, t, day, night) {
       built.update(dt, t, night); hammer.update(dt, t, heatAt(day)); furnace.update(dt, t, heatAt(day)); star.update(dt); works.update(dt, t, heatAt(day));
-      lava.update(dt, t); fall.update(dt, t); drip.update(dt, t); launder.update(dt, t); pour.update(dt, t); steam.amount = hammer.steam; const h = heatAt(day); pulse = Math.max(0, pulse - dt * 0.9); lava.setHeat(0.74 + 0.42 * h + 0.5 * pulse * pulse, 0.64 - 0.15 * h - 0.14 * pulse);
+      lava.update(dt, t); fall.update(dt, t); drip.update(dt, t); launder.update(dt, t); pour.update(dt, t); steam.amount = hammer.steam; const h = heatAt(day); pulse = Math.max(0, pulse - dt * 0.9); lava.setHeat((HOT.value = 0.74 + 0.42 * h + 0.5 * pulse * pulse), 0.64 - 0.15 * h - 0.14 * pulse);
       due = Math.min(1, due + dt / M0.cd); runes.fill.x += ((running ? 1 : due) - runes.fill.x) * Math.min(1, dt * 6); runes.surge.x = Math.max(0, runes.surge.x - dt * 0.7); stir.k = damp(stir.k, 0, 0.8, dt); HEAT.value = 0.5 + 0.35 * h + 0.25 * night + 0.5 * pulse * pulse; ring.surge.value = Math.max(0, ring.surge.value - dt * 1.1);
       // when the blow has fallen the signs go out again, from the first to the last
       if (after > 0 && after < 1) { after = Math.max(0, after - dt * 0.55); ring.fill.value = after > 0.55 ? 1 : after / 0.55; ring.flame.value = Math.max(0, ring.flame.value - dt * 0.9); } else if (after === 1 && !running) after = ring.fill.value = 0;

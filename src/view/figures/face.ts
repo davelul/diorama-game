@@ -83,12 +83,12 @@ function iris(g: G, s: FaceStyle): void { // unit circle
   g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(-0.36, 0.42, 0.33, 0.30, -0.5, 0, 7); g.fill(); g.beginPath(); g.ellipse(0.40, -0.40, 0.15, 0.14, 0, 0, 7); g.fill();
 }
 function mouth(g: G, s: FaceStyle, m: number): void {
-  const M = s.mouth, L = M.line, w = M.w, T = 0.0070, IN = M.inside ?? '#8e2f38', TG = '#e8747a', WH = '#fffaf2';
+  const M = s.mouth, L = '#' + new THREE.Color(M.line).multiplyScalar(0.42).getHexString(), w = M.w, T = 0.0084, IN = M.inside ?? '#8e2f38', TG = '#e8747a', WH = '#fffaf2';
   const open = (a: Pt[], b: Pt[]): Path2D => { const p = new Path2D(); a.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y))); [...b].reverse().forEach(([x, y]) => p.lineTo(x, y)); p.closePath(); return p; };
   const run = (f: (x: number) => number, x0 = -1, x1 = 1, n = 24): Pt[] => Array.from({ length: n + 1 }, (_, i) => { const x = x0 + ((x1 - x0) * i) / n; return [x, f(x)] as Pt; });
   if (M.lips && m < 2) { brush(g, arc(-w * 0.55, 0.002, w * 0.55, 0.002, 0.004), (t) => 0.015 * Math.sin(Math.PI * t), M.lips); }
-  if (m === MOUTH.neutral) brush(g, arc(-w * 0.55, 0.003, w * 0.55, 0.004, -0.006), (t) => T * (0.55 + 0.45 * Math.sin(Math.PI * t)), L);
-  else if (m === MOUTH.smile) { brush(g, arc(-w, 0.010, w, 0.012, -0.020), (t) => T * (0.6 + 0.6 * Math.sin(Math.PI * t)), L); }
+  if (m === MOUTH.neutral) { const k = Math.max(w * 0.84, 0.0245); brush(g, arc(-k, 0.0045, k, 0.0060, -0.0085), (t) => T * (0.72 + 0.50 * Math.sin(Math.PI * t)), L); brush(g, (t) => [k * (0.97 + 0.10 * t), 0.0050 + 0.0045 * t], (t) => T * 0.85 * (1 - 0.7 * t), L, 6); } // wide enough to be seen across a field
+  else if (m === MOUTH.smile) { const k = Math.max(w * 1.12, 0.034); brush(g, arc(-k, 0.010, k, 0.012, -0.021), (t) => T * (0.7 + 0.6 * Math.sin(Math.PI * t)), L); for (const q of [-1, 1]) brush(g, (t) => [q * k * (0.96 + 0.09 * t), 0.009 + 0.006 * t], (t) => T * 0.9 * (1 - 0.6 * t), L, 6); }
   else if (m === MOUTH.tight) { brush(g, (t) => [w * 0.8 * (2 * t - 1), 0.004 * Math.sin(Math.PI * t) - 0.002], (t) => T * (0.7 + 0.6 * Math.sin(Math.PI * t)), L); brush(g, arc(-w * 0.2, -0.018, w * 0.2, -0.018, -0.001), (t) => T * 0.45 * Math.sin(Math.PI * t), s.skin.line); }
   else if (m === MOUTH.sad) brush(g, (t) => [w * 0.8 * (2 * t - 1), -0.006 + 0.013 * Math.sin(Math.PI * t)], (t) => T * (0.7 + 0.5 * Math.sin(Math.PI * t)), L);
   else if (m === MOUTH.oh) { g.fillStyle = L; g.beginPath(); g.ellipse(0, -0.003, 0.0225, 0.0295, 0, 0, 7); g.fill(); g.fillStyle = IN; g.beginPath(); g.ellipse(0, -0.004, 0.0165, 0.0230, 0, 0, 7); g.fill(); }

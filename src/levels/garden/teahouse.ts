@@ -48,7 +48,7 @@ function veranda(b: Batch): void {
 }
 function noren(b: Batch, w: number, h: number): void {
   // indigo, split in three, one white moon across all of them
-  b.add(log(w + 0.3, 0.025, 0.025), 'wood.light', { at: [0, 0.02, 0] }); const n = 3; for (let i = 0; i < n; i++) { const pw = w / n, x0 = -w / 2 + i * pw; b.add(sheet(16, 24, (u, v) => [x0 + 0.012 + u * (pw - 0.024), -v * h, 0.012 * Math.sin(u * 9 + i)], { sway: (_u, v) => [0.0, 0, 0.11 * v * v, i * 0.8] }).paint((x, y) => { const m = Math.hypot(x, y + h * 0.5) < h * 0.27; return m ? [1, 1, 1] : [0.045, 0.075, 0.2]; }), 'linen', { color: '#f1ece0', aligned: true, jitter: 0 }); }
+  b.add(log(w + 0.3, 0.025, 0.025), 'wood.light', { at: [0, 0.02, 0] }); b.node('noren', [0, 0, 0], 0, (q) => { const n = 3; for (let i = 0; i < n; i++) { const pw = w / n, x0 = -w / 2 + i * pw; q.add(sheet(16, 24, (u, v) => [x0 + 0.012 + u * (pw - 0.024), -v * h, 0.012 * Math.sin(u * 9 + i) + 0.03 * v * v * Math.sin(i * 2.1 + 0.6)], { thick: 0.012 }).paint((x, y) => { const m = Math.hypot(x, y + h * 0.5) < h * 0.27; return m ? [1, 1, 1] : [0.045, 0.075, 0.2]; }), 'linen', { color: '#f1ece0', aligned: true, jitter: 0, bucket: 'solid' }); } }, (o, t) => { o.rotation.x = 0.035 * Math.sin(t * 0.9) + 0.02 * Math.sin(t * 1.7 + 1); });
 }
 function ground(b: Batch): void {
   const P = PLAN, W = [P.x0, -2.58, -0.86, P.bay.x0, 2.62, P.x1];

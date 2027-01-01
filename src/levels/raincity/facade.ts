@@ -4,7 +4,7 @@ import { Geo as G } from '@/kit';
 import type { Panes, PaneOpts, SceneName } from './rooms';
 
 export interface Hole { x: number; y: number; w: number; h: number; arch?: boolean; round?: boolean }
-export interface WinSpec extends Partial<PaneOpts> { x: number; y: number; w: number; h: number; panes?: [number, number]; sill?: 'stone' | 'wood' | 'none'; box?: boolean | string; shutters?: string; head?: 'flat' | 'arch' | 'hood' | 'none'; frame?: string }
+export interface WinSpec extends Partial<PaneOpts> { x: number; y: number; w: number; h: number; panes?: [number, number]; sill?: 'stone' | 'wood' | 'none'; box?: boolean | string; shutters?: string; head?: 'flat' | 'arch' | 'hood' | 'none'; frame?: string; /** where the glass stands; default set back in a hole in the wall */ z?: number }
 export type Gable = 'step' | 'neck' | 'bell' | 'plain' | 'eave' | 'spout';
 export interface HouseSpec {
   w: number; d: number; h: number; roof: number; wall: 'brick' | 'plaster' | 'clap'; color: string; trim: string; frame: string; gable: Gable; roofColor: string; cover?: Cover;
@@ -16,7 +16,7 @@ export function bar(w: number, h: number, d: number): Geo { const g = new G(), x
 
 /** window with its frame, sill, head and a room behind it */
 export function win(b: Batch, P: Panes, o: WinSpec, S: { frame: string; trim: string; brick?: string }): void {
-  const R = b.rng, { w, h } = o, fc = o.frame ?? S.frame, [nx, ny] = o.panes ?? [2, h > 1.05 ? 3 : 2], z = -0.13, r = w / 2, top = o.arch ? h - r : h;
+  const R = b.rng, { w, h } = o, fc = o.frame ?? S.frame, [nx, ny] = o.panes ?? [2, h > 1.05 ? 3 : 2], z = o.z ?? -0.13, r = w / 2, top = o.arch ? h - r : h;
   b.at([o.x, o.y, 0], () => {
     P.add(b, { ...o, w, h }, z); const add = (g: Geo, x: number, y: number, zz: number, c = fc): void => { b.add(g, 'wood.paint.new', { at: [x, y, zz], color: c, jitter: 0.03 }); }; const f = Math.min(0.07, w * 0.1);
     if (o.round) { b.add(ring(r - 0.02, 0.05, 20, 5).rot(Math.PI / 2, 0, 0), 'wood.paint.new', { at: [0, r, z + 0.03], color: fc }); add(bar(0.035, h, 0.04), 0, r, z); add(bar(w, 0.035, 0.04), 0, r, z); b.add(ring(r + 0.07, 0.075, 20, 5).rot(Math.PI / 2, 0, 0), 'stone', { at: [0, r, 0.01], color: S.trim }); return; }

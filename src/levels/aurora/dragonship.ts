@@ -14,8 +14,8 @@ export const DRAGON: BeastColours = { back: '#1f7486', belly: '#dff3ea', fin: '#
 /** signs of the star script laid through a mapping (x along, y up → place): raised strokes that glow */
 export function signs(b: Batch, ids: number[], size: number, at: (x: number, y: number) => V3, o: { color?: string; surface?: string; r?: number } = {}): void { let x = 0; for (const i of ids) { for (const l of GLYPHS[i % GLYPHS.length]) b.add(tube(l.map(([u, v]) => at(x + (u + 0.4) * size, (v + 0.5) * size)), o.r ?? size * 0.075, { smooth: false, around: 5 }), o.surface ?? 'glow.always', { color: o.color ?? '#58dcb4', top: 'none', jitter: 0 }); x += size * 1.02; } }
 
-/** Neck, head, mane. The star hangs at (-H - .95, 4.2): the neck climbs behind it, the head looks out over it. Returns points that drip */
-export function figurehead(b: Batch): V3[] {
+/** Neck, head, mane. The star hangs at (-H - .95, 4.2): the neck climbs behind it, the head looks out over it. horns = the two points of the moon that carries it, in the ship's own frame. Returns points that drip */
+export function figurehead(b: Batch, horns: [V3, V3]): V3[] {
   const neck: V3[] = [[-7.6, 2.9, 0], [-8.75, 3.75, -0.22], [-9.35, 5.1, -0.55], [-9.30, 6.5, -0.62], [-9.75, 7.65, -0.52], [-10.55, 8.15, -0.40]];
   serpentBody(b, neck, (t) => lerp(0.86, 0.46, smooth(0, 0.85, t)), DRAGON, { n: 26, around: 12, fin: 0.95, up: [0.72, 0.7, 0], from: 0.16, bands: 0, plates: true });
   // belly plates: a ladder of ivory on the throat side
@@ -26,7 +26,7 @@ export function figurehead(b: Batch): V3[] {
   // carved wings laid back along the bow, one on each side
   for (const s of [1, -1]) for (let k = 0; k < 4; k++) { const y = 3.62 - k * 0.30, x0 = -9.0 + k * 0.14, L = 3.3 - k * 0.55, z = (x: number): number => s * (Math.max(0.1, (SHIP.B / 2) * Math.max(0, 1 - Math.min(1, -x / H) ** 2.5) ** 0.62) * 0.985 + 0.16); b.add(leaf([[x0, y - 0.02, z(x0)], [x0 + L * 0.4, y + 0.20, z(x0 + L * 0.4)], [x0 + L, y + 0.34 - k * 0.05, z(x0 + L)], [x0 + L * 0.5, y - 0.14, z(x0 + L * 0.5) + s * 0.03]], 0.13), 'lacquer', { color: k % 2 ? '#2f93a0' : DRAGON.back, top: 'none', jitter: 0.02 }); }
   // two gold chains from the jaw: the moon that carries the star hangs in them
-  for (const [x, z] of [[-11.85, 0.34], [-9.95, -0.18]] as const) b.add(chain([x < -11 ? -11.35 : -10.55, 7.30, -0.30], [x, 5.30, z], { link: 0.15, r: 0.030 }), 'gold', { color: '#ffd777', top: 'none' });
+  horns.forEach((p, i) => { b.add(chain([i ? -10.12 : -11.35, i ? 7.22 : 7.30, -0.28], [p[0], p[1] + 0.10, p[2]], { link: 0.15, r: 0.030 }), 'gold', { color: '#ffd777', top: 'none' }); b.add(ring(0.20, 0.045, 16, 6), 'gold', { at: p, color: '#f2b93c', top: 'none' }); b.add(ball(0.085, 9), 'gold', { at: [p[0], p[1] + 0.02, p[2] + 0.20], color: '#ffd777', top: 'none' }); });
   return [[-9.3, 4.9, -0.1], [-9.25, 6.1, -0.2], [-9.6, 7.1, -0.1], [-11.6, 7.2, -0.3]];
 }
 /** the tail over the stern: a curl that ends in a leaf */

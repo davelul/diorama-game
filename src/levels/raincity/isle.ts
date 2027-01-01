@@ -7,20 +7,20 @@ import type { IslandKit, IslandOpts } from '@/kit/island';
 import { RAIL_N, RAIL_Z, UPPER } from './plan';
 
 /** how low the sea of clouds lies under the streets */
-export const SEA = -22;
+export const SEA = -21;
 export const ISLE: IslandOpts = {
   look: 'slate', crystal: 'dusk', turf: ['#4f8a68', '#8fbf7a'], bloom: '#ff8ad0', depth: 24, tones: ['#dff6ff', '#8fc8e8', '#4a86c0'],
   peaks: [{ x: 9, z: 3, h: 24, r: 20 }, { x: -17, z: 6, h: 21, r: 13 }, { x: 24, z: -12, h: 16, r: 9 }],
   outcrops: [
     // the front: three low steps of wet slate, one with a lamp for those who come home late, one with a tree that leans out to see
-    { x: -21.5, z: 26, w: 10, out: 4.2, drop: 0.7, tree: 2.3, lean: -1 }, { x: 2.5, z: 26, w: 9, out: 3.9, drop: 0.8, lantern: 1.6, lean: 1 }, { x: 17, z: 26, w: 8, out: 3.0, drop: 1.0, lean: -1 },
+    { x: -21.5, z: 26, w: 13, out: 6.2, drop: 0.7, tree: 2.1, lean: -1 }, { x: 2.5, z: 26, w: 7, out: 3.2, drop: 0.8, lantern: 1.6, lean: 1 }, { x: 19, z: 26, w: 11, out: 4.6, drop: 1.0, lean: 1 },
     // left and right, clear of both gates
-    { x: -30, z: 13, w: 10, out: 4.6, drop: 0.8, lantern: 1.7, lean: 1 }, { x: -30, z: -9.5, w: 7, out: 3.4, drop: 1.0, tree: 2.6, lean: -1 }, { x: 30, z: -5, w: 10, out: 4.8, drop: 0.7, tree: 2.9, lean: 1 }, { x: 30, z: -20, w: 9, out: 4.2, drop: 0.9, crystal: 2.6, lean: -1 },
+    { x: -30, z: 12, w: 8, out: 3.6, drop: 0.8, lantern: 1.7, lean: 1 }, { x: -30, z: -9.5, w: 7, out: 3.4, drop: 1.0, tree: 2.6, lean: -1 }, { x: 30, z: -3.5, w: 7, out: 3.2, drop: 0.9, tree: 2.6, lean: 1 }, { x: 30, z: -18, w: 14, out: 7.2, drop: 0.8, crystal: 2.8, tree: 2.6, lean: -1 },
     // behind, where the town turns its back: needles and old stone
-    { x: 20, z: -26, w: 8, out: 4.4, drop: 0.6, spire: 4.6, turf: false, lean: 1 }, { x: 1, z: -26, w: 12, out: 5.4, drop: 0.8, tree: 3.2, lean: -1 }, { x: -16, z: -26, w: 9, out: 4.4, drop: 0.9, crystal: 2.8, turf: false, lean: 1 },
+    { x: 21, z: -26, w: 7, out: 3.4, drop: 0.6, spire: 4.4, turf: false, lean: 1 }, { x: 2, z: -26, w: 15, out: 7.6, drop: 0.8, tree: 3.2, lantern: 1.6, lean: -1 }, { x: -18, z: -26, w: 8, out: 3.6, drop: 0.9, crystal: 2.8, turf: false, lean: 1 },
   ],
   // the canal runs out over the edge at both its ends; the small one is where the gutters of the whole east side meet
-  falls: [{ x: -9.5, z: 26, width: 5.6, flow: 1.15, bottomY: -12.4 }, { x: -30, z: -0.5, width: 5.6, flow: 1.05, bottomY: -12.6 }, { x: 30, z: 20, width: 2, flow: 0.9, bottomY: -12 }],
+  falls: [{ x: -9.5, z: 26, width: 5.6, flow: 1.15, bottomY: -12.4 }, { x: -30, z: -0.5, width: 5.6, flow: 1.05, bottomY: -12.6 }, { x: 30, z: 20, width: 3.4, flow: 1.0, bottomY: -12 }],
   veins: [[24, 26], [30, -13], [-30, 20], [-8, -26]],
   islets: [
     { x: 39, y: 1, z: -8, r: 3.4, tower: 4.2, roof: '#3f6fae', lantern: true, chain: true }, { x: -39.5, y: -3.5, z: 7, r: 3.2, tree: 1, lantern: true, chain: true, fall: true }, { x: 12, y: -3, z: -37, r: 5, tower: 5.2, roof: '#a8487a', tree: 1, fall: true }, { x: -21, y: -4.5, z: -37.5, r: 4.4, kind: 'twin', tower: 4.6, roof: '#3f6fae' },
@@ -46,6 +46,9 @@ export function grow(k: IslandKit): void {
   // the stair: from the street in front of the corner of the square, down in two turns to the widest shelf, and on to the next
   const A = HOMES[0], B = HOMES[1]; for (const [x, y] of [[13.6, 0.0], [13.4, -2.6], [10.9, -4.4], [A.x + A.w / 2 + 0.5, A.y]] as [number, number][]) STAIR.push([x, y, y > -0.1 ? 26.1 : Math.min(29.4, Math.max(face(x, y + 0.2), face(x, y + 1.2)) + 0.75)]); // past the step that hangs out between them: two bridges of rope with a landing on its foremost edge
   const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2; STAIR.push([A.x - A.w / 2 - 0.4, A.y, A.z + A.d - 0.1], [mx, my, front(mx, my - 0.2, my + 1.4, A.x - B.x - 3) + 0.7], [B.x + B.w / 2 + 0.6, B.y, B.z + B.d - 0.1]);
+  for (const f of k.spill.falls) if (f.width > 3) f.lead = 1.9; // the sheet begins well inside the edge, so that its torn beginning is not seen as a row of teeth on the lip
+  // wet stones in the lip of both arms of the canal: the water bends over them and comes down in three strands, no two as wide
+  for (const [x, z, r, t] of [[-11.9, 26.1, 0.75, 0.16], [-8.3, 26.3, 0.5, 0.1], [-6.9, 25.9, 0.7, 0.22], [-30.1, -2.9, 0.7, 0.16], [-30.3, 0.4, 0.46, 0.08], [-30.0, 2.0, 0.66, 0.2]]) k.rocks.shard({ x, z, top: -1.12 + t, r, depth: 2.4, waist: 0.5, girth: 0.8, tilt: 0.25, chisel: 0.5, moss: 0.25, sides: 6 });
   // a hoop of gold round the keel, and crystals where the gates stand: they are what holds the clouds together that the rails lie on
   for (const [x, y, z, s] of [[30.6, -0.9, RAIL_Z, 1], [-30.6, UPPER - 0.9, RAIL_N, -1]] as [number, number, number, number][]) for (const e of [-1, 1]) { k.crystals.cluster({ at: [x + s * 0.3, y, z + e * 2.7], dir: [s * 0.7, 0.6, e * 0.35], r: 0.3, len: 1.9, n: 5, spread: 0.5, on: k.rocks }); k.air.halo(x + s * 0.9, y + 0.8, z + e * 2.9, 2.2, k.glow, 0.7); }
 }

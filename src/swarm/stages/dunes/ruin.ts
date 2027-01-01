@@ -1,7 +1,7 @@
 /** What stood here first: a hall with a tiled floor and a harp of a wyrm's ribs over its gate, the face of whoever had it built (it hums), a sun of bronze let into the plain, a waymark, and the anchor of a ship that sailed the sky. */
 import { rest } from '../kit/isle';
-import { Batch, ball, box, convex, lathe, prism, ring, stone, tube, type V2, type V3 } from '@/kit';
-import { noise2, smooth } from '@/core/math';
+import { Batch, ball, box, convex, lathe, prism, ring, sheet, stone, tube, type V2, type V3 } from '@/kit';
+import { lerp, noise2, smooth } from '@/core/math';
 import { rune } from '../kit/runes';
 import { cap, egg, skin, smaxd, smin, type Sdf } from '@/levels/oasis/sdf';
 import { ANCHOR, COLUMNS, COMPASS, FACE, GATE, PLACES, RUIN, STONE, columnAt, fallenAt, height, local, onFloor, sand } from './land';
@@ -22,7 +22,12 @@ export function sunDisc(b: Batch): void {
     // sixteen rays, straight and waved by turns, each with a light and a dark side
     const S = [1.32, 1.35, 1.3, R - 1.4]; for (let k = 0; k < 16; k++) { const a = (k / 16) * T, L = k % 2 ? R - 1.95 : S[3], w = k % 2 ? 0.20 : 0.30; for (const s of [-1, 1]) for (let q = 0; q < 3; q++) { const t0 = q / 3, t1 = (q + 1) / 3, ra = S[0] + (L - S[0]) * t0, rb = S[0] + (L - S[0]) * t1, wob = (t: number): number => (k % 2 ? 0.16 * Math.sin(t * 6.28) : 0), P = (r: number, o: number, t: number): V2 => [Math.sin(a) * r + Math.cos(a) * (o * s + wob(t)), Math.cos(a) * r - Math.sin(a) * (o * s + wob(t))], c = P((ra + rb) / 2, w * 0.5, t0); if (gone(c[0], c[1])) continue; inlay(b, q === 2 ? [P(ra, 0, t0), P(rb, 0, t1), P(ra, w * (1 - t0) + 0.012, t0)] : [P(ra, 0, t0), P(rb, 0, t1), P(rb, w * (1 - t1) + 0.012, t1), P(ra, w * (1 - t0) + 0.012, t0)], 0.004, s > 0 ? BR : LI, M); } }
     // and its face, that looks straight up
-    inlay(b, arc(0, 1.18, 0, T * 0.9999, 28).slice(0, 28), 0.006, '#d39c5a', M); for (let k = 0; k < 28; k++) inlay(b, arc(1.08, 1.24, (k / 28) * T, ((k + 1) / 28) * T, 1), 0.012, BR2, M); for (const s of [-1, 1]) { inlay(b, arc(0.16, 0.28, 1.2, 5.1, 5).map(([x, z]): V2 => [x + s * 0.42, z - 0.22]), 0.02, '#8f5c3c', M, 0); } inlay(b, arc(0.52, 0.64, -0.95, 0.95, 8), 0.02, '#8f5c3c', M, 0); inlay(b, [[-0.06, -0.15], [0.06, -0.15], [0.14, 0.22], [-0.14, 0.22]], 0.02, '#b27848', M, 0);
+    inlay(b, arc(0, 1.18, 0, T * 0.9999, 28).slice(0, 28), 0.006, '#d39c5a', M); for (let k = 0; k < 28; k++) inlay(b, arc(1.08, 1.24, (k / 28) * T, ((k + 1) / 28) * T, 1), 0.012, BR2, M); 
+    { const DK = '#7c4c34', LID = '#e0ab68', put = (q: V2[], y: number, c: string): void => inlay(b, q, y, c, M, 0), lens = (x: number, z: number, w: number, up: number, dn: number): V2[] => { const o: V2[] = []; for (let k = 0; k < 9; k++) { const t = -1 + k / 4; o.push([x + t * w, z + dn * (1 - t * t)]); } for (let k = 7; k > 0; k--) { const t = -1 + k / 4; o.push([x + t * w, z - up * (1 - t * t)]); } return o; };
+      const stroke = (q: V2[], w: number): V2[] => { const l: V2[] = [], r: V2[] = []; q.forEach(([x, z], i) => { const [ax, az] = q[Math.max(0, i - 1)], [bx, bz] = q[Math.min(q.length - 1, i + 1)], d = Math.hypot(bx - ax, bz - az) || 1, h = w * (0.25 + 0.75 * Math.sin((Math.PI * (i + 0.35)) / (q.length - 0.3))); l.push([x - ((bz - az) / d) * h, z + ((bx - ax) / d) * h]); r.push([x + ((bz - az) / d) * h, z - ((bx - ax) / d) * h]); }); return [...l, ...r.reverse()]; };
+      // half asleep: almond eyes with heavy lids, a nose in one line with the brow, and a mouth that has nothing to add
+      for (const s of [-1, 1]) { put(lens(s * 0.44, -0.16, 0.34, 0.13, 0.15), 0.016, DK); put(lens(s * 0.44, -0.10, 0.115, 0.05, 0.075), 0.020, '#f6d68c'); put(lens(s * 0.44, -0.17, 0.30, 0.145, -0.055), 0.024, LID); put(stroke([[s * 0.12, -0.30], [s * 0.24, -0.45], [s * 0.46, -0.52], [s * 0.70, -0.45], [s * 0.84, -0.30]], 0.040), 0.020, DK); put(stroke([[s * 0.34, 0.10], [s * 0.46, 0.14], [s * 0.60, 0.08]], 0.018), 0.020, '#a86e44'); put([[s * 0.66, 0.20], [s * 0.66 + 0.07, 0.30], [s * 0.66, 0.40], [s * 0.66 - 0.07, 0.30]], 0.020, LID); }
+      put(stroke([[0.12, -0.30], [0.065, -0.10], [0.08, 0.10], [0.13, 0.23], [0.04, 0.30], [-0.07, 0.27]], 0.034), 0.020, DK); put(lens(0, 0.56, 0.27, 0.055, 0.02), 0.018, '#b0623e'); put(lens(0, 0.60, 0.20, 0.0, 0.085), 0.018, '#c27848'); put(stroke([[-0.32, 0.545], [-0.14, 0.575], [0, 0.565], [0.14, 0.575], [0.32, 0.545]], 0.024), 0.024, DK); put(stroke([[-0.12, 0.79], [0, 0.81], [0.12, 0.79]], 0.016), 0.020, '#a86e44'); put([[0, -0.86], [0.10, -0.72], [0, -0.58], [-0.10, -0.72]], 0.020, '#7ec8c0'); }
   });
 }
 
@@ -65,19 +70,36 @@ function column(b: Batch, h: number, r: number, broken: number): void {
   else if (h > 2.6) for (let k = 0; k < 3; k++) { const a = R.next() * T, d = r * R.range(2, 3), q = R.range(0.3, 0.5); b.add(stone(q, q * 0.7, q, { rng: R, round: 0.15, cuts: 5 }), S, { at: [Math.cos(a) * d, q * 0.2, Math.sin(a) * d], rot: R.next() * 6, color: WARM }); }
 }
 
-/** Whoever had it built, up to the chin in sand and not the least put out. It hums, low, and the notes can be seen. */
+/**
+ * Whoever had it built, lying back in the sand with closed eyes and a cloth over the hair, not the least put out. It hums, low, and the notes can be seen: they leave by the mouth.
+ * It looks up at 45 degrees, for that is where those who look at it are.
+ */
 export function face(b: Batch): void {
-  const f: Sdf = (x0, y, z) => { const x = Math.abs(x0); let d = egg(x, y, z, [0, 1.35, -0.1], [1.42, 1.95, 1.38]); d = smin(d, egg(x, y, z, [0.0, 0.42, 0.55], [0.78, 0.62, 0.72]), 0.5);                                // skull, chin
-    d = smin(d, egg(x, y, z, [0.66, 1.02, 0.78], [0.52, 0.46, 0.42]), 0.35); d = smin(d, cap(x, y, z, [0, 2.12, 1.10], [0, 1.18, 1.52], 0.15, 0.25), 0.16); d = smin(d, egg(x, y, z, [0.17, 1.14, 1.38], [0.17, 0.14, 0.17]), 0.10);       // cheeks, nose
-    d = smin(d, cap(x, y, z, [0.18, 2.14, 1.14], [0.98, 2.02, 0.76], 0.13, 0.08), 0.12); d = smaxd(d, -egg(x, y, z, [0.62, 1.70, 1.22], [0.40, 0.22, 0.26]), 0.14); d = smin(d, egg(x, y, z, [0.60, 1.66, 0.94], [0.33, 0.17, 0.20]), 0.05);   // brows, sockets, closed lids
-    d = smin(d, cap(x, y, z, [0, 0.80, 1.32], [0.40, 0.88, 1.10], 0.115, 0.05), 0.06); d = smin(d, cap(x, y, z, [0, 0.64, 1.28], [0.32, 0.74, 1.12], 0.105, 0.05), 0.06); d = smin(d, egg(x, y, z, [1.42, 1.46, -0.05], [0.16, 0.42, 0.26]), 0.08); return d; };
-  b.at([FACE.x, height(FACE.x, FACE.z) - 0.62, FACE.z], [-0.20, FACE.rot, 0.10], () => {
-    b.add(skin(f, [-1.75, -0.2, -1.6], [1.75, 3.35, 1.85], 0.105), 'sandstone', { color: '#e6bd92', jitter: 0 });
-    // the headcloth: painted stripes, chipped
-    for (let k = 0; k < 9; k++) { const y = 2.42 + (k < 3 ? k * 0.30 : 0), t = k / 8; void y; const a0 = -2.35 + t * 4.7 - 0.27, a1 = a0 + 0.50; b.add(lathe([[1.30, 1.9], [1.52, 2.2], [1.46, 2.75], [1.08, 3.22], [0.5, 3.45], [0, 3.5]], 6, { bevel: 0, shape: () => 1 }).warp((p) => { const q = Math.atan2(p[0], p[2]), r = Math.hypot(p[0], p[2]), n = Math.PI + a0 + ((q + Math.PI) / T) * (a1 - a0); p[0] = Math.sin(n) * r; p[2] = Math.cos(n) * r * 0.98 - 0.12; }), k % 2 ? 'terracotta.glazed' : 'sandstone', { color: k % 2 ? INK : '#efd19a', jitter: 0.03 }); }
-    b.add(ring(1.44, 0.13, 26, 7).rot(0.06, 0, 0), 'brass', { at: [0, 2.32, -0.10], color: GOLD }); b.at([0, 2.40, 1.36], () => { b.add(tube([[0, -0.1, 0], [0, 0.25, 0.14], [0, 0.5, 0.05], [0, 0.62, 0.22]], (t) => 0.12 - 0.04 * t, { around: 7 }), 'brass.polished'); b.add(ball(0.13, 9), 'brass.polished', { at: [0, 0.64, 0.24] }); });
+  const S = 1.14, LEAN = -0.82, back = Math.cos(LEAN), down = Math.sin(LEAN); /** a place on the head → the frame it stands in */ const on = (x: number, y: number, z: number): V3 => [x * S, (y * back - z * down) * S, (y * down + z * back) * S];
+  const f: Sdf = (x0, y, z) => { const x = Math.abs(x0); let d = egg(x, y, z, [0, 1.42, -0.18], [1.36, 1.86, 1.34]); d = smin(d, egg(x, y, z, [0, 0.40, 0.56], [0.72, 0.58, 0.66]), 0.5); // skull, chin
+    d = smin(d, egg(x, y, z, [0.64, 1.00, 0.76], [0.50, 0.46, 0.42]), 0.35); d = smin(d, cap(x, y, z, [0, 2.02, 1.10], [0, 1.24, 1.62], 0.13, 0.23), 0.14); d = smin(d, egg(x, y, z, [0.18, 1.19, 1.44], [0.17, 0.13, 0.17]), 0.09); // cheeks, nose
+    d = smin(d, cap(x, y, z, [0.20, 2.06, 1.17], [1.00, 1.96, 0.78], 0.14, 0.07), 0.10); d = smaxd(d, -egg(x, y, z, [0.62, 1.66, 1.24], [0.42, 0.24, 0.26]), 0.12); d = smin(d, egg(x, y, z, [0.60, 1.60, 0.97], [0.35, 0.20, 0.21]), 0.04); // brows, sockets, closed lids
+    d = smin(d, cap(x, y, z, [0, 0.86, 1.34], [0.36, 0.84, 1.14], 0.10, 0.04), 0.05); d = smin(d, cap(x, y, z, [0, 0.60, 1.28], [0.28, 0.68, 1.12], 0.115, 0.05), 0.06); d = smaxd(d, -egg(x, y, z, [0, 0.735, 1.42], [0.17, 0.085, 0.30]), 0.05); d = smin(d, egg(x, y, z, [1.36, 1.44, -0.02], [0.16, 0.42, 0.26]), 0.08); return d; };
+  b.at([FACE.x, height(FACE.x, FACE.z) - 0.50, FACE.z], [0, FACE.rot, 0.05], () => {
+    b.at([0, 0, 0.55], [LEAN, 0, 0], () => {
+      b.add(skin(f, [-1.7, -0.3, -1.6], [1.7, 3.35, 1.95], 0.098).paint((_x, y, z) => { const k = smooth(-0.2, 1.3, z) * 0.10 + 0.05 * smooth(0.2, 2.4, y); return [0.90 + k, 0.88 + k, 0.88 + k]; }), 'sandstone', { color: '#e0b98c', jitter: 0, scale: S, top: 'none' });
+      const line = (pts: V3[], r: number, c: string, q: 'terracotta.glazed' | 'sandstone' = 'terracotta.glazed'): void => { b.add(tube(pts.map(([x, y, z]): V3 => [x * S, y * S, z * S]), (t) => S * r * (0.25 + 0.75 * Math.sin(Math.PI * Math.min(1, t * 0.94 + 0.03))), { around: 6, seg: 14 }), q, { color: c, jitter: 0, top: 'none' }); };
+      for (const s of [-1, 1]) { line([[s * 0.24, 1.60, 1.16], [s * 0.42, 1.475, 1.21], [s * 0.64, 1.45, 1.19], [s * 0.86, 1.53, 1.05], [s * 1.12, 1.66, 0.80]], 0.066, INK); line([[s * 0.22, 2.13, 1.28], [s * 0.52, 2.22, 1.20], [s * 0.86, 2.12, 0.98], [s * 1.08, 1.96, 0.74]], 0.075, '#8a5a48'); line([[s * 0.52, 1.37, 1.21], [s * 0.56, 1.16, 1.20], [s * 0.64, 0.98, 1.16]], 0.05, GOLD); } // the lash line, the brow, and a tear of gold
+      line([[-0.37, 0.80, 1.17], [-0.18, 0.865, 1.38], [0, 0.835, 1.45], [0.18, 0.865, 1.38], [0.37, 0.80, 1.17]], 0.068, '#c07a62', 'sandstone'); line([[-0.31, 0.72, 1.17], [-0.14, 0.62, 1.37], [0, 0.60, 1.42], [0.14, 0.62, 1.37], [0.31, 0.72, 1.17]], 0.082, '#cc8a70', 'sandstone');
+      for (const p of [[[-1.18, 1.02, 0.66], [-0.98, 0.84, 0.92], [-1.0, 0.62, 0.84], [-0.78, 0.40, 0.90]], [[0.30, 2.42, 1.08], [0.42, 2.30, 1.10], [0.38, 2.16, 1.16]]] as V3[][]) line(p, 0.030, '#9a6a54', 'sandstone'); // it has been here a long time
+      b.add(ball(0.13 * S, 9).scale(1.1, 0.55, 0.5), 'glow', { at: [0, 0.735 * S, 1.26 * S], color: '#7feae0', top: 'none' });
+      // the band across the forehead, with a stone in it
+      b.add(tube(Array.from({ length: 15 }, (_, k): V3 => { const a = -1.75 + (3.5 * k) / 14; return [Math.sin(a) * 1.40 * S, (2.46 + 0.05 * Math.cos(a)) * S, (Math.cos(a) * 1.22 - 0.14) * S]; }), 0.135 * S, { around: 7, seg: 26 }), 'brass', { color: GOLD, top: 'none' }); b.add(ball(0.20 * S, 10).scale(0.85, 1.15, 0.6), 'glow', { at: [0, 2.53 * S, 1.17 * S], color: '#5fd8d0', top: 'none' });
+      // the cloth: from the band back over the crown in stripes
+      for (let k = 0; k < 11; k++) { const a0 = -1.72 + (3.44 * k) / 11, a1 = -1.72 + (3.44 * (k + 1)) / 11; b.add(sheet(3, 9, (u, v) => { const a = lerp(a0, a1, 1 - u), q = v * 1.75, r = 1.50 + 0.05 * Math.sin(v * 9) + 0.03 * Math.sin(u * Math.PI), h = 2.48 + 0.95 * Math.sin(Math.min(1.57, q)), w = Math.max(0.02, Math.cos(Math.min(1.5, q * 0.86))); return [Math.sin(a) * r * w * S, h * S, (Math.cos(a) * 1.30 * w - 0.14 - 0.55 * v * v) * S]; }, { thick: 0.10 }), k % 2 ? 'terracotta.glazed' : 'sandstone', { color: k % 2 ? INK : '#f2dcae', bucket: 'solid', jitter: 0.02, top: 'none' }); }
+    });
+    // and down both sides of the face, in folds, until it lies on the sand: one cloth a side, cut into its stripes
+    for (const s of [-1, 1]) { const P = (u: number, v: number): V3 => { const A = on(s * 1.40, 2.50 - 0.10 * u, 0.42 - 1.35 * u), B = on(s * (1.62 + 0.10 * u), 1.35 - 0.25 * u, 0.50 - 1.30 * u), C: V3 = [s * (1.92 + 0.30 * u), 0.52, 1.95 - 2.35 * u], q = 1 - v, w = 0.07 * Math.sin(u * 15.7) * Math.sin(Math.min(1, v * 1.4) * 1.57); return [q * q * A[0] + 2 * q * v * B[0] + v * v * C[0] + s * w, q * q * A[1] + 2 * q * v * (B[1] + 0.25) + v * v * C[1] + w, q * q * (A[2] + 0.55) + 2 * q * v * (B[2] + 0.75) + v * v * C[2]]; };
+      for (let k = 0; k < 5; k++) b.add(sheet(3, 11, (u, v) => P((k + (s > 0 ? u : 1 - u)) / 5, v), { thick: 0.08 }), k % 2 ? 'terracotta.glazed' : 'sandstone', { color: k % 2 ? INK : '#f2dcae', bucket: 'solid', jitter: 0.02, top: 'sand', topAmount: 0.1 * k }); }
   });
-  for (let i = 0; i < 3; i++) b.node('note' + i, [FACE.x + Math.sin(FACE.rot) * 2.2, height(FACE.x, FACE.z) + 0.9, FACE.z + Math.cos(FACE.rot) * 2.2], [-0.35, 0, 0], (q) => rune(q, [3, 1, 8][i], 0.72, { color: '#9ff2ea', w: 0.17, deep: 0.05 }), (o, t) => { const u = (t * 0.13 + i / 3) % 1, k = Math.sin(u * Math.PI); o.position.set(FACE.x + Math.sin(FACE.rot) * 2.2 + 0.5 * Math.sin(t * 0.9 + i * 2) + u * 1.1, height(FACE.x, FACE.z) + 0.8 + u * 3.6, FACE.z + Math.cos(FACE.rot) * 2.2); o.scale.setScalar(Math.max(0.001, k)); o.rotation.z = 0.25 * Math.sin(t * 1.3 + i); });
+  // the notes: out of the mouth and away with the wind
+  const m = on(0, 0.74, 1.55), c = Math.cos(FACE.rot), q = Math.sin(FACE.rot), mz = m[2] + 0.55, mouth: V3 = [FACE.x + m[0] * c + mz * q, height(FACE.x, FACE.z) - 0.50 + m[1], FACE.z - m[0] * q + mz * c];
+  for (let i = 0; i < 4; i++) b.node('note' + i, mouth, [-0.75, 0, 0], (g) => rune(g, [3, 1, 8, 5][i], 0.78, { color: '#9ff2ea', w: 0.17, deep: 0.05 }), (o, t) => { const u = (t * 0.12 + i / 4) % 1, k = smooth(0, 0.16, u) * smooth(1, 0.72, u); o.position.set(mouth[0] + 0.35 * Math.sin(u * 7 + i * 2) * u + u * 2.3, mouth[1] + 0.1 + 0.9 * Math.sin(u * 2.2), mouth[2] + 0.15 + u * 4.4); /* out over the chin and away along the sand: seen from above nothing covers her face */ o.scale.setScalar(Math.max(0.001, k * (0.45 + 0.75 * u))); o.rotation.z = 0.28 * Math.sin(t * 1.3 + i); });
 }
 
 /** A needle of stone with the road written on it; its tip still catches the light before anything else does. */

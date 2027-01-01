@@ -24,7 +24,7 @@ function v2per(a: Float32Array, n: number, x: number, y: number, per: number): n
 }
 
 // ---------------------------------------------------------------- the sheet
-export const FLAKE_COLS = 8, FLAKE_ROWS = 5;
+export const FLAKE_COLS = 8, FLAKE_ROWS = 8;
 /** Frames of the sheet. */
 export const FL = {
   LINT: 0, LINT2: 1, FIBRE: 2, CURL: 3, SCALE: 4, SCALE2: 5, PETAL: 6, PETAL2: 7,
@@ -33,24 +33,42 @@ export const FL = {
   FELT: 24, FELT2: 25, WEB: 26, SPORE: 27, FLAKE: 28, DROP: 29, PSTAR: 30, POWDER: 31,
   TRI: 32, CROWN: 33, CROWN2: 34, CROWN3: 35, HEXDOT: 36, CLEF: 37, BUBBLE: 38, SHOE: 39,
 } as const;
+/** the free cells behind them, for the looks of Wardens and towers (./looks) */
+const FREE = Object.keys(FL).length, ROOM = FLAKE_COLS * FLAKE_ROWS - FREE, given: string[] = [];
+/** The frame of a small drawing that a look hands in (`Look.cells`). Numbers are given out in the order they are first asked for. */
+function frameOf(name: string): number { let i = given.indexOf(name); if (i < 0) i = given.push(name) - 1; return i < ROOM ? FREE + i : FL.DOT; }
+export { frameOf as cell };
 /** Two flat tones and a highlight, never a gradient. Canvas channels: r = tone (1 lit, 0 shade), g = mask of the second colour, b = white highlight. */
 const C = (tone: number, m = 0, hi = 0): string => `rgb(${Math.round(tone * 255)},${Math.round(m * 255)},${Math.round(hi * 255)})`;
 const LIT = C(1), SHADE = C(0), HI = C(1, 0, 1), LIT2 = C(1, 1), SHADE2 = C(0, 1);
 
-function drawSheet(rng: Rng): THREE.DataTexture {
-  const S = 128, cv = document.createElement('canvas'); cv.width = S * FLAKE_COLS; cv.height = S * FLAKE_ROWS; const g = cv.getContext('2d', { willReadFrequently: true })!;
-  type P = [number, number]; const T = Math.PI * 2;
-  const cell = (i: number, f: () => void): void => { const x = (i % FLAKE_COLS) * S, y = Math.floor(i / FLAKE_COLS) * S; g.save(); g.beginPath(); g.rect(x + 2, y + 2, S - 4, S - 4); g.clip(); g.translate(x + S / 2, y + S / 2); g.scale(S / 2, S / 2); g.lineCap = 'round'; g.lineJoin = 'round'; f(); g.restore(); };
+type P = [number, number]; const T = Math.PI * 2;
+/** What a drawing of the sheet is made with. The cell reaches from -1 to 1 each way, y down; keep a little off the edge. Colours are tones, not colours: the particle brings its own two (LIT and SHADE are the two tones of the first, LIT2 and SHADE2 of the second, HI is white). */
+export interface Pen {
+  /** the canvas itself, for what the helpers cannot do */ g: CanvasRenderingContext2D;
+  path(p: readonly P[], close?: boolean): void; poly(p: readonly P[], c: string): void; line(p: readonly P[], w: number, c: string): void; dot(x: number, y: number, r: number, c: string): void;
+  /** closed soft outline through points */ blob(p: readonly P[], c: string): void;
+  /** n points, from the inner to the outer radius */ star(n: number, r0: number, r1: number, rot?: number): P[];
+  /** tapered brush stroke through points: thin, thick, thin */ brush(p: readonly P[], w: number, c: string, end?: number): void;
+  /** the points of a curve, t = 0..1 */ curve(f: (t: number) => P, n?: number): P[];
+  LIT: string; SHADE: string; HI: string; LIT2: string; SHADE2: string; /** any other mix: tone, share of the second colour, white */ C(tone: number, m?: number, hi?: number): string;
+}
+function penFor(g: CanvasRenderingContext2D): Pen {
   const path = (p: readonly P[], close = true): void => { g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (close) g.closePath(); };
   const poly = (p: readonly P[], c: string): void => { path(p); g.fillStyle = c; g.fill(); };
   const line = (p: readonly P[], w: number, c: string): void => { path(p, false); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
   const dot = (x: number, y: number, r: number, c: string): void => { g.beginPath(); g.arc(x, y, r, 0, T); g.fillStyle = c; g.fill(); };
-  /** closed soft outline through points */
   const blob = (p: readonly P[], c: string): void => { const n = p.length, m = (a: P, b: P): P => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; g.beginPath(); const s = m(p[n - 1], p[0]); g.moveTo(...s); for (let i = 0; i < n; i++) g.quadraticCurveTo(...p[i], ...m(p[i], p[(i + 1) % n])); g.fillStyle = c; g.fill(); };
   const star = (n: number, r0: number, r1: number, rot = -Math.PI / 2): P[] => Array.from({ length: n * 2 }, (_, i): P => { const a = rot + i / (n * 2) * T, r = i % 2 ? r0 : r1; return [Math.cos(a) * r, Math.sin(a) * r]; });
-  /** tapered brush stroke through points: thin, thick, thin */
   const brush = (p: readonly P[], w: number, c: string, end = 0.1): void => { const L: P[] = [], R: P[] = [], n = p.length; p.forEach(([x, y], i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k = w * (end + (1 - end) * Math.sin(Math.PI * i / (n - 1))), nx = -(b[1] - a[1]) / l * k, ny = (b[0] - a[0]) / l * k; L.push([x + nx, y + ny]); R.unshift([x - nx, y - ny]); }); poly([...L, ...R], c); };
   const curve = (f: (t: number) => P, n = 24): P[] => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+  return { g, path, poly, line, dot, blob, star, brush, curve, LIT, SHADE, HI, LIT2, SHADE2, C };
+}
+
+function drawSheet(rng: Rng, more: readonly [string, (g: Pen) => void][]): THREE.DataTexture {
+  const S = 128, cv = document.createElement('canvas'); cv.width = S * FLAKE_COLS; cv.height = S * FLAKE_ROWS; const g = cv.getContext('2d', { willReadFrequently: true })!;
+  const cell = (i: number, f: () => void): void => { const x = (i % FLAKE_COLS) * S, y = Math.floor(i / FLAKE_COLS) * S; g.save(); g.beginPath(); g.rect(x + 2, y + 2, S - 4, S - 4); g.clip(); g.translate(x + S / 2, y + S / 2); g.scale(S / 2, S / 2); g.lineCap = 'round'; g.lineJoin = 'round'; f(); g.restore(); };
+  const pen = penFor(g), { path, poly, line, dot, blob, star, brush, curve } = pen;
 
   // tufts of fluff: a scalloped ball with a shade side, two drawings
   for (const id of [FL.LINT, FL.LINT2]) cell(id, () => { const n = id === FL.LINT ? 6 : 7, o = id * 0.4, sq = id === FL.LINT ? 0.78 : 1; for (const [dx, dy, c] of [[0, 0, SHADE], [-0.09, -0.12, LIT]] as [number, number, string][]) { g.save(); g.beginPath(); dot(0, 0, 0.5, c); for (let i = 0; i < n; i++) { const a = o + i / n * T; dot(Math.cos(a) * 0.46 + dx, (Math.sin(a) * 0.46) * sq + dy, 0.3, c); } dot(dx, dy, 0.5, c); g.restore(); } line(curve((t) => [-0.25 + 0.4 * t, 0.12 - 0.22 * Math.sin(t * 3)], 8), 0.06, SHADE); });
@@ -102,14 +120,17 @@ function drawSheet(rng: Rng): THREE.DataTexture {
   cell(FL.BUBBLE, () => { g.lineWidth = 0.13; g.strokeStyle = LIT; g.beginPath(); g.arc(0, 0, 0.8, 0, T); g.stroke(); line(curve((t) => [Math.cos(3.4 + t * 1.2) * 0.54, Math.sin(3.4 + t * 1.2) * 0.54], 10), 0.15, HI); dot(0.36, 0.38, 0.1, HI); });
   cell(FL.SHOE, () => { for (const s of [-1, 1]) { g.save(); g.scale(s, 1); g.beginPath(); g.moveTo(0.08, 0.8); g.bezierCurveTo(0.6, 0.7, 0.66, -0.4, 0.14, -0.9); g.bezierCurveTo(0.12, -0.3, 0.1, 0.2, 0.08, 0.8); g.fillStyle = LIT; g.fill(); g.restore(); } });
 
+  // what the looks have handed in comes last: the drawings above take their chance from `rng` and must stay as they are
+  for (const [name, draw] of more) { const i = frameOf(name); if (i >= FREE) cell(i, () => draw(pen)); else console.warn('the sheet is full:', name); }
+
   const im = g.getImageData(0, 0, cv.width, cv.height), d = im.data; // premultiply so mips and bilinear stay clean
   for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255; d[i] *= a; d[i + 1] *= a; d[i + 2] *= a; }
   const t = new THREE.DataTexture(new Uint8Array(d.buffer), cv.width, cv.height); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 
 let done = false;
-/** Idempotent. */
-export function initAtlas(): void {
+/** Idempotent. `more`: the small drawings of the looks. */
+export function initAtlas(more: readonly [string, (g: Pen) => void][] = []): void {
   if (done) return; done = true; const rng = new Rng('vitrine-fx');
-  FX.tFxN.value = makeNoise(rng); FX.tFlake.value = drawSheet(rng);
+  FX.tFxN.value = makeNoise(rng); FX.tFlake.value = drawSheet(rng, more);
 }

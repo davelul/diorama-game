@@ -49,7 +49,7 @@ const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 
 function merge<T>(base: T, x: unknown): T {
   if (!isObj(base) || !isObj(x)) return typeof x === typeof base && Array.isArray(x) === Array.isArray(base) && x !== null ? (x as T) : base;
   const out: Record<string, unknown> = { ...base }; const open = Object.keys(base).length === 0;
-  for (const k in x) if (k in out) out[k] = merge(out[k], x[k]); else if (open) out[k] = x[k];
+  for (const k in x) if (Object.hasOwn(out, k)) out[k] = merge(out[k], x[k]); else if (open) out[k] = x[k];
   return out as T;
 }
 const own = (o: object, k: unknown): boolean => typeof k === 'string' && Object.hasOwn(o, k);
@@ -86,22 +86,27 @@ export class Store {
   data: SaveData;
   /** false when the browser refuses storage (private windows, blocked cookies): progress lasts until the tab closes */
   persistent = true;
-  private subs = new Set<(d: SaveData) => void>(); private timer = 0; /** something here has not been written yet */ private dirty = false;
+  private subs = new Set<(d: SaveData) => void>(); private timer = 0; /** something here has not been written yet */ private dirty = false; /** what stood under KEY when we last looked or wrote, and what we had then: the difference is somebody else's, or ours */ private last: string | null = null; private base = '';
   constructor() {
     let text: string | null = null;
     try { text = localStorage.getItem(KEY); localStorage.setItem(KEY + '.t', '1'); localStorage.removeItem(KEY + '.t'); } catch { this.persistent = false; }
     const raw = parse(text); if (text && !isObj(raw)) try { localStorage.setItem(KEY + '.damaged', text); } catch { /* nowhere to keep it */ }
-    this.data = this.read(raw, text); if (typeof addEventListener === 'undefined') return;
+    this.last = text; this.data = this.read(raw, text); this.base = JSON.stringify(this.data); if (typeof addEventListener === 'undefined') return;
     addEventListener('pagehide', () => this.flush());
     // the same cabinet open in two tabs: the one that is not being played follows the other instead of undoing its progress
-    const follow = (text: string | null): void => { const raw = parse(text); if (this.dirty || !isObj(raw)) return; this.data = this.read(raw, text); this.subs.forEach((f) => f(this.data)); };
+    const follow = (text: string | null): void => { const raw = parse(text); if (text === this.last || !isObj(raw)) return; if (this.dirty) this.join(raw, text); else { this.last = text; this.data = this.read(raw, text); this.base = JSON.stringify(this.data); } this.subs.forEach((f) => f(this.data)); };
     addEventListener('storage', (e) => { if (e.key === KEY) follow(e.newValue); });
     addEventListener('pageshow', (e) => { if (e.persisted) try { follow(localStorage.getItem(KEY)); } catch { /* no storage */ } });
   }
-  /** What lies in storage, moved if it is old, and healed if an old tab has been at it. */
+  /** What lies in storage, moved if it is old, and healed from the twin if an old tab has been at it, or if it is damaged or gone. */
   private read(raw: unknown, text: string | null): SaveData {
-    if (isObj(raw) && genOf(raw) < MOVED) { let twin: unknown = null; try { twin = parse(localStorage.getItem(TWIN)); } catch { /* no storage */ } if (genOf(twin) >= MOVED) { const d = heal(twin, raw); this.write(d); return d; } }
+    if (!isObj(raw) || genOf(raw) < MOVED) { const twin = parse(look(TWIN)); if (genOf(twin) >= MOVED) { const d = isObj(raw) ? heal(twin, raw) : move(twin).data; this.write(d); return d; } }
     return this.keep(move(raw), text);
+  }
+  /** Another tab has written while something here was not written yet. An old one: what was won there is added. One like us: it is right in everything we have not touched since; where both have, the last one to write is, and that will be us. */
+  private join(raw: Record<string, unknown>, text: string | null): void {
+    this.last = text; if (genOf(raw) < MOVED) { this.data = heal(structuredClone(this.data), raw); return; }
+    const theirs = move(raw).data, ours = this.data as unknown as Record<string, unknown>, was = JSON.parse(this.base) as Record<string, unknown>; for (const [k, v] of Object.entries(theirs)) if (JSON.stringify(ours[k]) === JSON.stringify(was[k])) ours[k] = v; this.base = JSON.stringify(theirs);
   }
   /** The text from before the move, once and for good: whatever goes wrong later, it is still there. */
   private keep(m: { data: SaveData; moved: boolean }, text: string | null): SaveData { if (m.moved && text) try { if (localStorage.getItem(BEFORE) === null) localStorage.setItem(BEFORE, text); } catch { /* nowhere to keep it */ } return m.data; }
@@ -117,8 +122,13 @@ export class Store {
   once(id: string): boolean { if (this.seen(id)) return false; this.data.seen.push(id); this.touch(); return true; }
   forget(prefix: string): void { this.data.seen = this.data.seen.filter((s) => !s.startsWith(prefix)); this.touch(); }
   private touch(): void { this.dirty = true; this.subs.forEach((f) => f(this.data)); clearTimeout(this.timer); this.timer = setTimeout(() => this.flush(), 250) as unknown as number; }
-  flush(): void { if (this.dirty && this.write(this.data)) this.dirty = false; }
-  private write(d: SaveData): boolean { try { const j = JSON.stringify(d); localStorage.setItem(KEY, j); try { localStorage.setItem(TWIN, j); } catch { /* full: one is enough */ } return true; } catch { this.persistent = false; return false; } }
+  flush(): void {
+    if (!this.dirty) return; const text = look(KEY), raw = text === this.last ? null : parse(text); if (isObj(raw)) { this.join(raw, text); this.subs.forEach((f) => f(this.data)); }
+    if (this.write(this.data)) this.dirty = false;
+  }
+  /** Something else altogether from now on: whatever lies there is meant to go. */
+  private replace(d: SaveData): void { this.data = d; this.last = look(KEY); this.touch(); this.flush(); }
+  private write(d: SaveData): boolean { try { const j = JSON.stringify(d); localStorage.setItem(KEY, j); this.last = this.base = j; try { localStorage.setItem(TWIN, j); } catch { /* full: one is enough */ } return true; } catch { this.persistent = false; return false; } }
   /** The save from before the move as a text that can be brought in again, or null if there never was one. */
   exportOld(): string | null { let j: string | null = null; try { j = localStorage.getItem(BEFORE); } catch { /* no storage */ } return j && pack(j); }
   export(): string { return pack(JSON.stringify(this.data)); }
@@ -128,12 +138,13 @@ export class Store {
       const [tag, b, s] = text.trim().replace(/\s+/g, '').split('.'); if (tag !== 'VITRINE1' || !b) return false;
       const j = new TextDecoder().decode(Uint8Array.from(atob(b), (c) => c.charCodeAt(0))); if (sum(j) !== s) return false;
       const raw = JSON.parse(j); if (!isObj(raw) || !isObj(raw.profile)) return false;
-      this.data = this.keep(move(raw), j); this.touch(); this.flush(); return true;
+      this.replace(this.keep(move(raw), j)); return true;
     } catch { return false; }
   }
-  reset(): void { const keep = this.data.settings; this.data = migrate(null); this.data.settings = keep; this.touch(); this.flush(); }
+  reset(): void { this.replace({ ...migrate(null), settings: this.data.settings }); }
 }
 const pack = (j: string): string => { const b = btoa(String.fromCharCode(...new TextEncoder().encode(j))).replace(/=+$/, ''); return `VITRINE1.${b}.${sum(j)}`; };
+const look = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };   // no storage: nothing there
 const parse = (s: string | null): unknown => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 const sum = (s: string): string => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 /** 'YYYY-MM-DD' in the player's own calendar. */

@@ -7,7 +7,8 @@ import { REDUNDANCY, readHead, writeInput, type SnapHead, type WireCmd } from '.
 import type { Link } from './transport';
 import { NetStatus } from './view';
 
-export const IDLE: MoveInput = { mx: 0, mz: 0, pour: false, focus: 0 };
+/** A hand that rests, just as the host will read it: one without `atk` would be none at all (sim/move.ts). */
+export const IDLE: MoveInput = { mx: 0, mz: 0, pour: false, focus: 0, aim: 0, dist: 0, atk: 0, hold: 0 };
 export interface ClientOptions { clock?: Clock; run?: number }
 export abstract class ClientBase<P extends { seq: number; in: MoveInput }> {
   readonly isHost = false; readonly net = new NetStatus();

@@ -11,18 +11,19 @@ import { ISLES, ISLETS, ground, isle, isleAt, shore, type Isle } from './land';
 import { depthAt, type Isles, type Loop } from './isles';
 
 type V3 = [number, number, number];
-/** level of the sea of clouds: the roots end a little over it */
-export const SEA = -24;
+/** level of the sea of clouds: low enough that the longest root, its crystal and the heads of the clouds have air between them */
+export const SEA = -31;
 export const LOOK: RockLook = { top: '#edc8a8', mid: '#b48fb2', low: '#4d58aa', band: '#a27a9c', moss: '#5f9f4a', moss2: '#9ccb60' };
-const TURF: [string, string] = ['#5b9c48', '#a4d862'], GLOW = CRYSTAL_HUES.frost.glow;
+/** the same green as on the seven */
+const TURF: [string, string] = ['#6a9f58', '#9ccb74'], GLOW = CRYSTAL_HUES.frost.glow;
 /** how deep the point of each root hangs */
 const ROOT: Record<Isle['id'], number> = { dock: 13.5, sheep: 10.5, front: 12, hub: 17.5, falls: 11.5, balloon: 12.5, obs: 16 };
 /** chains: from the edge of one island nearest to here, to the edge of another nearest to there */
 const CHAINS: [Isle['id'], number, number, Isle['id'], number, number, number][] = [['dock', -14, -3.6, 'hub', -8.6, -2.6, 1.3], ['hub', 9, -2.6, 'balloon', 14, -6.4, 1.3], ['front', -6.4, 14, 'hub', -6.6, 6, 1.1], ['hub', -4, -5.6, 'obs', -6, -11.4, 1.2], ['falls', 17, 13.8, 'front', 10.8, 18.6, 1.2]];
 /** neighbours a hand's throw outside, lower than the land */
 const NEAR: Islet[] = [
-  { x: -39, y: -5, z: 3, r: 3.6, tree: 2, crystal: true }, { x: 38.5, y: -6.5, z: 13, r: 3.4, kind: 'arch' }, { x: 35.5, y: -2.5, z: -19, r: 4.4, tree: 1, tower: 4.6, roof: '#3a66b8', fall: true }, { x: -33, y: -8, z: -25, r: 4, tree: 1, kind: 'twin' },
-  { x: -21, y: -13, z: 33, r: 3.2, kind: 'bare' }, { x: 15, y: -14, z: 36, r: 3.6, tree: 1, lantern: true }, { x: 6, y: -6, z: -37, r: 5, tree: 2, fall: true }, { x: 46, y: -14, z: -4, r: 3.8, kind: 'bare' },
+  { x: -38.5, y: -5, z: 2, r: 2.5, crystal: true }, { x: -43, y: -9.5, z: 9, r: 4.9, tree: 1, lantern: true }, { x: 38.5, y: -6.5, z: 13, r: 3.0, kind: 'arch' }, { x: 36.5, y: -2.5, z: -19, r: 5.4, tower: 5.2, roof: '#3a66b8', fall: true }, { x: -33, y: -8, z: -25, r: 3.6, kind: 'twin' },
+  { x: -21, y: -13, z: 33, r: 2.6, kind: 'bare' }, { x: 15, y: -14, z: 36, r: 3.4, lantern: true }, { x: 7, y: -6, z: -38, r: 6.2, tree: 1, tower: 5.5, roof: '#b0485e', fall: true }, { x: 46, y: -14, z: -4, r: 3.0, kind: 'bare' },
 ];
 
 export class Under {
@@ -33,10 +34,12 @@ export class Under {
     ISLETS.forEach((t, k) => { const r = R.fork('islet' + k), D = t.r * 3.1; rocks.mass(t.y, D + 1); rocks.shard({ x: t.x, z: t.z, top: t.y - t.drop * 0.34, r: t.r * 0.66, depth: D, courses: 2, girth: 0.6, waist: 0.4, lean: [r.range(-0.3, 0.3), r.range(-0.3, 0.3)], moss: 0 }); const e = rocks.tip; for (let j = 0; j < 4; j++) { const a = j * 1.57 + r.next(), d = t.r * 0.5; rocks.shard({ x: t.x + Math.cos(a) * d, z: t.z + Math.sin(a) * d, top: t.y - t.drop * 0.34, r: t.r * r.range(0.26, 0.38), depth: D * r.range(0.4, 0.66), lean: [-Math.cos(a) * d * 0.6, -Math.sin(a) * d * 0.6], sides: 6 }); } if (k % 2 === 0) { crystals.cluster({ at: e, dir: [0, -1, 0], r: 0.16, len: 1.3, n: 3, on: rocks }); air.halo(e[0], e[1] - 0.4, e[2], 1.5, GLOW, 0.8); } });
     // chains of light: links that glow, slack, in step with nobody
     for (const [a, ax, az, c, cx, cz, sag] of CHAINS) { const p = this.edge(isles, a, ax, az), q = this.edge(isles, c, cx, cz); this.chain(paint, [p.x, p.y - 1.5, p.z], [q.x, q.y - 1.5, q.z], sag); for (const e of [p, q]) { paint.ring([e.x + e.nx * 0.05, e.y - 1.5, e.z + e.nz * 0.05], 0.36, 0.07, { tilt: [1.57 * Math.abs(e.nz), 1.57 * Math.abs(e.nx)] }); air.halo(e.x, e.y - 1.5, e.z, 1.1, '#bfe6ff', 0.7); } }
-    for (const o of lite ? NEAR.slice(0, 5) : NEAR) islet(R.fork(`near ${o.x}`), { rocks, paint, crystals, spill, air }, o, { turf: TURF, glow: GLOW, lite, bloom: '#ffc6d6' });
+    for (const o of lite ? NEAR.slice(0, 6) : NEAR) islet(R.fork(`near ${o.x}`), { rocks, paint, crystals, spill, air }, o, { turf: TURF, glow: GLOW, lite, bloom: '#ffc6d6' });
     const roofs = ['#3a66b8', '#b0485e', '#3f8f86', '#7a58b4', '#c87a3a', '#3a66b8'], nf = lite ? 3 : 6; for (let i = 0; i < nf; i++) { const a = [-0.62, 0.66, 2.55, -2.3, 0.12, 3.6][i] + R.range(-0.1, 0.1), d = [140, 175, 165, 200, 235, 140][i], r = [13, 17, 12, 15, 20, 11][i]; islet(R.fork(`far ${i}`), { rocks, paint, crystals, spill, air }, { x: Math.sin(a) * d, y: [6, -4, -4, 10, 18, -8][i], z: -Math.cos(a) * d, r, depth: r * 1.9, far: true, tower: r * [1.1, 0.95, 1.2, 0.9, 1.0, 1.1][i], roof: roofs[i], crystal: i % 2 === 0, tree: lite ? 0 : 1 }, { turf: TURF, glow: GLOW, lite }); }
-    // mist that hangs between the roots, sparks that come up past the edges
-    for (let i = 0; i < (lite ? 8 : 18); i++) { const a = i * 2.4 + 0.4, d = 6 + 24 * Math.sqrt((i + 0.5) / 18); air.mist(Math.sin(a) * d, R.range(-13, -8), Math.cos(a) * d, R.range(2.6, 4.6), 0.55); }
+    // mist that hangs round the roots, never before the long one in the middle, sparks that come up past the edges
+    for (let i = 0; i < (lite ? 8 : 18); i++) { const a = i * 2.4 + 0.4, d = 20 + 12 * ((i + 0.5) / 18); air.mist(Math.sin(a) * d, R.range(-11, -7), Math.cos(a) * d, R.range(2.6, 4.6), 0.55); }
+    // and where the three falls of falls.ts come apart
+    for (const [x, y, z, r] of [[24.0, -17.8, 14.7, 2.0], [5.8, -16.2, 9.3, 1.25], [-4.6, -14.2, -10.3, 1.35]] as const) for (let i = 0; i < 5; i++) air.mist(x + r * 0.7 * Math.sin(i * 2.4), y - 0.5 * i * r * 0.5, z + r * 0.5 * Math.cos(i * 2.4), r * (0.75 + 0.14 * i), 0.8);
     for (let i = 0; i < (lite ? 14 : 44); i++) { const a = R.next() * 6.283, d = R.range(6, 33), x = Math.sin(a) * d, z = Math.cos(a) * d; if (shore(Math.max(-30, Math.min(30, x)), Math.max(-30, Math.min(30, z))) < 0.5) continue; air.mote(x, R.range(-9, -4), z, R.range(6, 12), i % 3 ? '#bfe8ff' : '#ffe7b0', 0.08); }
     more?.({ rocks, paint, crystals, air });
     const meshes = [rocks.build(LOOK, crystals.glows, lite ? 9 : 5), paint.build(), crystals.build('frost'), air.build()]; if (spill.falls.length) meshes.push(spill.build(engine, { tones: ['#9fe4ff', '#4fb4f0', '#ffffff'] }) as THREE.Mesh); this.group.add(...meshes); this.off.push(() => { for (const m of meshes) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });

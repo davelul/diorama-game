@@ -1,6 +1,6 @@
 /**
  * 11 · Cloud Isles — the seven islands of the harbour above the weather.
- *   land.ts layout · isles.ts rock, soil, turf · under.ts what hangs below, crystals, chains of light, the islands farther out · bridges.ts
+ *   land.ts layout · isles.ts rock, soil, turf · under.ts what hangs below, crystals, chains of light, the islands farther out · rift.ts the first gate · bridges.ts
  *   observatory.ts the dome that opened, where the Hearth burns · bird.ts thunderbird and storm · ship.ts the airship · haven.ts houses, banners, stones, harp, nest · drake.ts sleeping drakes, cloud whales
  *   life.ts sheep, geese · green.ts planting · falls.ts water, smoke · hours.ts the day · craft.ts small shapes (gems, signs, ribbed silk), also used by two arenas
  */
@@ -22,6 +22,8 @@ import { Whales } from './drake';
 import { haven, type Gauge } from './haven';
 import { ship } from './ship';
 import { gates as placed } from './gates';
+import { rift } from './rift';
+import { planGates } from '@/kit/gates';
 import { planting, roots, useRims } from './green';
 
 /** `?craft=under,ship` builds only those crafts, for quick looks at the bench */
@@ -43,7 +45,7 @@ export const buildArt: ArtBuilder = ({ def, rng, engine }) => {
   // ---- everything made of stone, wood, gold, rope and wool shares one batch
   const st = bird(), gauge: Gauge = { k: 1 }, b = new Batch({ seed: 'clouds', ground: null, ao: 0.55 }); let obs: Obs | null = null;
   const bridges = craft('bridges', () => { const q = buildBridges(); q.still(b); return q; }); if (bridges) { group.add(bridges.group); off.push(() => bridges.dispose()); }
-  craft('observatory', () => { obs = observatory(b); }); craft('ship', () => ship(b)); craft('bird', () => thunderbird(b, st)); craft('haven', () => haven(b, gauge)); craft('flock', () => flock(b)); craft('roots', () => roots(b, rng));
+  craft('observatory', () => { obs = observatory(b); }); craft('ship', () => ship(b)); craft('bird', () => thunderbird(b, st)); craft('haven', () => haven(b, gauge)); craft('rift', () => rift(b, planGates(def)[0])); craft('flock', () => flock(b)); craft('roots', () => roots(b, rng));
   const built = craft('build', () => { const q = b.build(); group.add(q.group); q.install(engine); return q; }) ?? b.build(); off.push(() => built.dispose());
   for (const [p, r, k] of [[PLACES.obs, 4.4, 0.6], [PLACES.porch, 1.8, 0.45], [PLACES.cock, 1.5, 0.5], [PLACES.basket, 1.7, 0.4], [PLACES.winch, 0.9, 0.35], [PLACES.mast, 0.9, 0.4]] as const) T.shade(p.x, p.z, r, k);
   T.shadeBox(PLACES.office.x, PLACES.office.z, PLACES.office.hx, PLACES.office.hz, PLACES.office.rot); T.shadeBox(PLACES.shed.x, PLACES.shed.z, PLACES.shed.hx, PLACES.shed.hz, PLACES.shed.rot);

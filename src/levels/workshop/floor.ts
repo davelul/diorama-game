@@ -1,6 +1,6 @@
 /**
  * The floor of the Star Forge, and every terrace, ramp and roof one walks on: blue slate laid in rings round one point, a pale marble platform with a great star and the map of the twelve islands, ivory roads with a gold line.
- * One sheet, one material. The stones are worked out in the shader, so they are crisp at any distance; what is drawn (gold inlay, channels of starlight, the roads and their joints) lies as distances in two small textures: R gold, G channel, B road edge, A open sky · R joints of the road, G tone of each slab, B broad brush, A pools of warm light at night.
+ * One sheet, one material. The stones are worked out in the shader, so they are crisp at any distance; what is drawn (gold inlay, channels of starlight, the roads and their joints) lies as distances in two small textures: R gold, G channel, B road edge, A open sky · R joints of the road, G on the road the tone of each slab and beside it how strong the gold line is, B broad brush, A pools of warm light at night.
  */
 import * as THREE from 'three';
 import { Path, type P2 } from '@/sim/path';
@@ -13,6 +13,8 @@ import { landOf } from '@/kit/terrain';
 import { contact } from '@/kit/terrain/contact';
 import { GLYPHS } from '@/view/hearth';
 import type { LevelDef } from '../types';
+import { SPILL_GLSL, SPILL_R, type Look } from './shine';
+import { U } from '@/render/shared';
 import { ATLAS, BOUNDS, BRIDGE, LAMP, MAT, NOTE, RAMP_IN, RAMP_OUT, SLIM, STACK, STACK_LOW, WEDGE, height, local, paths, plots, stripBox, world, type Slab, type Strip } from './land';
 
 /** the point everything is laid round */
@@ -23,8 +25,8 @@ export const ROADS = paths.map((p, i) => new Path(p.pts, p.width, i));
 export const roadD = (x: number, z: number): number => { let d = 99; for (const p of ROADS) d = Math.min(d, p.nearest(x, z).d - 1.5); return d; };
 export const plotD = (x: number, z: number): number => { let d = 99; for (const p of plots) d = Math.min(d, Math.hypot(p.x - x, p.z - z) - 1.45); return d; };
 
-/** the twelve islands on the map, in the order of the journey, where neither road nor plot lies over them */
-export const MAP: { id: string; x: number; z: number; r: number }[] = ([['cove', -15.8, 17.4, 1.35], ['mill', -9.9, 17.6, 1.35], ['stave', -8.7, 8.1, 1.7], ['aurora', -12.9, -0.5, 1.25], ['garden', -14.7, -4.5, 1.3], ['oasis', -8.3, -5.9, 1.25], ['temple', -0.5, -5.4, 1.25], ['raincity', 5.6, -7.0, 1.1], ['forge', 0.6, 4.4, 1.35], ['aquarium', 6.0, 9.1, 1.5], ['clouds', 14.5, 8.6, 1.35], ['workshop', 17.6, 12.1, 1.35]] as const).map(([id, x, z, r]) => ({ id, x, z, r }));
+/** the twelve islands on the map, in the order of the journey, as far from roads and sites as the court allows. Smaller than a site (r 1.45) and only scratched into the marble: a place to build must never have a rival */
+export const MAP: { id: string; x: number; z: number; r: number }[] = ([['cove', -15.8, 17.4, 1.15], ['mill', -9.9, 17.4, 1.1], ['stave', -8.7, 8.1, 1.15], ['aurora', -14.1, -0.5, 1.05], ['garden', -14.1, -4.5, 1.05], ['oasis', -8.3, -5.9, 1.1], ['temple', -0.5, -5.6, 1.0], ['raincity', 5.4, -7.4, 1.0], ['forge', 0.4, 4.2, 1.1], ['aquarium', 6.0, 9.1, 1.15], ['clouds', 14.3, 8.4, 1.05], ['workshop', 17.5, 12.3, 1.05]] as const).map(([id, x, z, r]) => ({ id, x, z, r }));
 const LINES: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [6, 8], [8, 9], [9, 10], [10, 11]];
 /** what stands on each island, a few lines over a common keel. Box −1..1, y up */
 const KEEL: P2[][] = [[[-0.62, 0.02], [0.62, 0.02], [0.30, -0.34], [0.02, -0.78], [-0.28, -0.36], [-0.62, 0.02]]], SIGNS: P2[][][] = [
@@ -32,6 +34,7 @@ const KEEL: P2[][] = [[[-0.62, 0.02], [0.62, 0.02], [0.30, -0.34], [0.02, -0.78]
   [[[-0.42, 0.62], [0.42, 0.62]], [[-0.24, 0.04], [-0.24, 0.62]], [[0.24, 0.04], [0.24, 0.62]], [[-0.3, 0.42], [0.3, 0.42]]], [[[-0.3, 0.04], [-0.3, 0.3], [0, 0.66], [0.3, 0.3], [0.3, 0.04]]], [[[-0.44, 0.04], [-0.16, 0.36], [-0.16, 0.5], [0.16, 0.5], [0.16, 0.36], [0.44, 0.04]]], [[[-0.3, 0.04], [-0.3, 0.4], [-0.1, 0.4], [-0.1, 0.7], [0.12, 0.7], [0.12, 0.28], [0.32, 0.28], [0.32, 0.04]]],
   [[[-0.42, 0.04], [-0.12, 0.44], [0.12, 0.44], [0.42, 0.04]], [[0, 0.5], [0, 0.8]]], [[[-0.4, 0.2], [-0.2, 0.34], [0, 0.2], [0.2, 0.34], [0.4, 0.2]], [[-0.4, 0.48], [-0.2, 0.62], [0, 0.48], [0.2, 0.62], [0.4, 0.48]]], [[[-0.4, 0.2], [-0.24, 0.46], [0, 0.34], [0.16, 0.6], [0.4, 0.34], [0.4, 0.2], [-0.4, 0.2]]], [[[0, 0.06], [0, 0.82]], [[-0.34, 0.44], [0.34, 0.44]]],
 ];
+const BX = stripBox(BRIDGE);
 /** where starlight runs in the floor: from the foot of the crucible behind the columns to the star. */
 export const CHANNEL: P2[] = [[2.9, -19.7], [4.4, -20.75], [13.0, -20.75], [14.6, -19.5], [14.6, -17.3]];
 
@@ -54,8 +57,8 @@ class Ink {
 const VERT_KIND = { court: 0, star: 1, terrace: 2, road: 3, side: 4, mould: 5 } as const;
 export interface Floor { mesh: THREE.Mesh; /** 0..1 per island: how its inlay glows */ saved: number[]; /** x pulse toward the star, y the star is hurt */ mood: THREE.Vector4; /** prints what stands on the floor into it; once, when everything stands */ feet(def: LevelDef, root: THREE.Object3D, skip: THREE.Object3D[]): void; dispose(): void }
 
-export function layFloor(): Floor {
-  const lite = detail.name === 'low', px = lite ? 15 : 22, R = new Rng('star floor'), gold = new Ink(px, 0.5), chan = new Ink(px, 0.5), road = new Ink(px, 1), joint = new Ink(px, 0.5), n = gold.a.length, tone = new Float32Array(n).fill(0.5);
+export function layFloor(look: Look): Floor {
+  const lite = detail.name === 'low', px = lite ? 15 : 22, R = new Rng('star floor'), gold = new Ink(px, 0.5), /** the map: hardly more than a scratch */ fine = new Ink(px, 0.5), near = new Ink(px, 1.6), chan = new Ink(px, 0.5), road = new Ink(px, 1), joint = new Ink(px, 0.5), n = gold.a.length, tone = new Float32Array(n).fill(0.5);
   // ---- roads: one outline for all of them; under the bridge of light there is none
   const onBridge = (x: number, z: number): boolean => { const q = stripBox(BRIDGE), [u, v] = local(q, x, z); return Math.abs(u) < q.hx - 0.02 && Math.abs(v) < 2; }, hint: P2 = [0, 0];
   ROADS.forEach((p, pi) => { const at = (s: number, l = 0): P2 => { const q = p.at(clamp(s, 0, p.length)), e = Math.min(0, s) + Math.max(0, s - p.length); return [q.x + q.tx * e - q.tz * l, q.z + q.tz * e + q.tx * l]; }; void hint;
@@ -66,15 +69,16 @@ export function layFloor(): Floor {
       const t0 = R.next(), t1 = R.next(); for (let a = 0; a < len; a += 0.5 / px) for (let l = -1.26; l <= 1.26; l += 0.5 / px) { const q = at(s + a, l), i = Math.floor((q[0] + W) * px), j = Math.floor((q[1] + D) * px); if (i >= 0 && j >= 0 && i < gold.nx && j < gold.nz) tone[j * gold.nx + i] = l < l0 ? t0 : t1; } s += len; } });
   // ---- gold: the great star's rings, the edge of the platform, the map, lines out to the gates, the rose of the winds, the sundial
   const C: P2 = [HEART.x, HEART.z], inMat = (x: number, z: number): number => { const [u, v] = local(MAT, x, z); return Math.max(Math.abs(u) - MAT.hx, Math.abs(v) - MAT.hz); }, star = (x: number, z: number): boolean => inMat(x, z) < -0.5, court = (x: number, z: number): boolean => inMat(x, z) > 0.3;
-  for (const [r, w] of [[9.5, 0.05], [10.7, 0.05], [1.1, 0.05], [3.0, 0.035]]) gold.ring(...C, r, w, star); for (const [r, w] of [[20.0, 0.05], [20.7, 0.10], [25.4, 0.06]]) gold.ring(...C, r, w, court);
-  for (let k = 0; k < 40; k++) { const a = ((k + 0.5) / 40) * TAU, x = C[0] + Math.sin(a) * 10.1, z = C[1] + Math.cos(a) * 10.1; if (roadD(x, z) > 0.6 && plotD(x, z) > 0.3) gold.sign(GLYPHS[(k * 7) % GLYPHS.length], x, z, 0.62, 0.035, -a + Math.PI); }
+  for (const [r, w] of [[9.5, 0.03], [10.7, 0.04], [1.1, 0.03]]) fine.ring(...C, r, w, star); for (const [r, w] of [[20.0, 0.05], [20.7, 0.10], [25.4, 0.06]]) gold.ring(...C, r, w, court);
   { const [hx, hz] = [MAT.hx - 0.42, MAT.hz - 0.42], e: P2[] = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz], [-hx, -hz]]; gold.poly(e.map(([u, v]) => world(MAT, u, v)), 0.075); }
   for (let k = 0; k < 72; k++) { const a = (k / 72) * TAU, l = k % 6 ? 0.28 : 0.6, P = (r: number): P2 => [C[0] + Math.sin(a) * r, C[1] + Math.cos(a) * r]; if (court(...P(20.7)) && roadD(...P(20.9)) > 0.3) gold.line(P(20.8), P(20.8 + l), 0.045); }
   for (const p of ROADS) { const q = p.at(3.6); const g: P2 = [q.x, q.z], dx = g[0] - C[0], dz = g[1] - C[1], l = Math.hypot(dx, dz); for (let s = 20.9; s < l; s += 0.2) { const a: P2 = [C[0] + (dx / l) * s, C[1] + (dz / l) * s]; if (roadD(...a) > 0.25 && court(...a)) gold.line(a, [a[0] + (dx / l) * 0.2, a[1] + (dz / l) * 0.2], 0.05); } }
-  for (const [i, m] of MAP.entries()) { gold.ring(m.x, m.z, m.r - 0.05, 0.05); gold.ring(m.x, m.z, m.r - 0.22, 0.02); gold.sign([...KEEL, ...SIGNS[i]], m.x, m.z + 0.05, m.r * 0.70, 0.04 + 0.008 * m.r); }
-  for (const [a, b] of LINES) { const p = MAP[a], q = MAP[b], l = Math.hypot(q.x - p.x, q.z - p.z), ux = (q.x - p.x) / l, uz = (q.z - p.z) / l; for (let s = p.r + 0.25; s < l - q.r - 0.2; s += 0.62) { const A: P2 = [p.x + ux * s, p.z + uz * s]; if (roadD(...A) > 0.1) gold.line(A, [A[0] + ux * 0.34, A[1] + uz * 0.34], 0.045); } }
+  for (const [i, m] of MAP.entries()) { fine.ring(m.x, m.z, m.r - 0.03, 0.03); fine.sign([...KEEL, ...SIGNS[i]], m.x, m.z + 0.05, m.r * 0.66, 0.045); }
+  for (const [a, b] of LINES) { const p = MAP[a], q = MAP[b], l = Math.hypot(q.x - p.x, q.z - p.z), ux = (q.x - p.x) / l, uz = (q.z - p.z) / l; for (let s = p.r + 0.35; s < l - q.r - 0.3; s += 0.72) { const A: P2 = [p.x + ux * s, p.z + uz * s]; if (roadD(...A) > 0.5 && plotD(...A) > 0.4) fine.line(A, [A[0] + ux * 0.28, A[1] + uz * 0.28], 0.035); } }
   { const [x, z] = [3, -17]; gold.ring(x, z, 1.95, 0.05); gold.ring(x, z, 1.5, 0.03); for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU, L = k % 2 ? 0.95 : 1.42, w = k % 2 ? 0.2 : 0.3, P = (r: number, b: number): P2 => [x + Math.sin(b) * r, z + Math.cos(b) * r]; gold.poly([P(w, a - 0.6), P(L, a), P(w, a + 0.6)], 0.03); gold.line([x, z], P(L, a), 0.02); } }
   { const [x, z] = [-19, -5]; for (const r of [2.95, 2.1]) gold.ring(x, z, r, 0.05); for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU, P = (r: number): P2 => [x + Math.sin(a) * r, z + Math.cos(a) * r]; gold.sign(GLYPHS[k % GLYPHS.length], ...P(2.52), 0.55, 0.035, -a + Math.PI); gold.line(P(k % 3 ? 1.75 : 1.3), P(2.1), 0.03); } }
+  // how strong each line is: the map at less than half, the rest in full, and everything gives way to a road (0.8) and to a site (1.5)
+  for (const p of plots) near.disc(p.x, p.z, 1.45); for (let k = 0; k < n; k++) { const e = road.a[k]; if (e < 0) continue; const f = fine.a[k] <= gold.a[k], w = smooth(0.15, 0.85, e) * smooth(0.15, 1.5, near.a[k]); tone[k] = f ? 0.45 * w : 0.3 + 0.6 * w; if (f) gold.a[k] = fine.a[k]; }
   chan.poly(CHANNEL, 0.15); chan.ring(LAMP.x, LAMP.z, 2.78, 0.12, (x, z) => roadD(x, z) > -0.9);
 
   const BS = 8, bw = Math.ceil(gold.nx / BS) + 2, bh = Math.ceil(gold.nz / BS) + 2, brush = new Float32Array(bw * bh); for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) { const x = (i * BS) / px - W, z = (j * BS) / px - D; brush[j * bw + i] = clamp(noise2(x * 0.16 + 3, z * 0.2 + 7) * 0.7 + noise2(x * 0.5, z * 0.55 + 2) * 0.3, 0, 1) * 255; }
@@ -99,43 +103,46 @@ export function layFloor(): Floor {
 
   const saved = MAP.map((_, i) => (i < 11 ? 1 : 0)), mood = new THREE.Vector4(0, 0, 0, 0), col = (h: string): THREE.IUniform => ({ value: new THREE.Color(h) }), map = MAP.map((m) => new THREE.Vector3(m.x, m.z, m.r));
   const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, metalness: 0 }); mat.name = 'star floor'; mat.userData.ink = 0.5;
-  patchMaterial(mat, { key: 'star-floor' + (lite ? '-lite' : ''), uniforms: { tFa: { value: tA }, tFb: { value: tB }, uMap: { value: map }, uSaved: { value: saved }, uMood: { value: mood }, uCourtA: col('#48528c'), uCourtB: col('#56619c'), uStarA: col('#7c80b0'), uStarB: col('#8c90bc'), uTerr: col('#6c75b6'), uRoad: col('#f4e7cc'), uGoldC: col('#f2c35c'), uNavy: col('#3b4792') },
+  patchMaterial(mat, { key: 'star-floor' + (lite ? '-lite' : ''), uniforms: { tFa: { value: tA }, tFb: { value: tB }, uMap: { value: map }, uSaved: { value: saved }, uMood: { value: mood }, tNoise: U.tNoise, uPour: { value: look.pour }, uPourAt: { value: look.pourAt }, uCourtA: col('#48528c'), uCourtB: col('#56619c'), uStarA: col('#7c80b0'), uStarB: col('#8c90bc'), uTerr: col('#6c75b6'), uRoad: col('#f4e7cc'), uGoldC: col('#f2c35c'), uNavy: col('#3b4792'), uPale: col('#f6dfa6') },
     vertexPars: 'attribute float aKind; varying float vKind;', vertexPos: 'vKind = aKind;',
-    fragPars: /* glsl */`varying float vKind; uniform sampler2D tFa, tFb; uniform vec3 uMap[12]; uniform float uSaved[12]; uniform vec4 uMood; uniform vec3 uCourtA, uCourtB, uStarA, uStarB, uTerr, uRoad, uGoldC, uNavy;
-      vec4 fA, fB; float fGold, fChan, fEdge, fRoad, fLit, fAA, fMap; vec2 fuv(vec2 p){ return (p + vec2(${W.toFixed(1)}, ${D.toFixed(1)})) / vec2(${(2 * W).toFixed(1)}, ${(2 * D).toFixed(1)}); }
+    fragPars: /* glsl */`varying float vKind; uniform sampler2D tFa, tFb; uniform vec3 uMap[12]; uniform float uSaved[12]; uniform vec4 uMood; uniform vec3 uCourtA, uCourtB, uStarA, uStarB, uTerr, uRoad, uGoldC, uNavy, uPale; uniform sampler2D tNoise; ${SPILL_GLSL}
+      vec4 fA, fB; float fGold, fChan, fEdge, fRoad, fLit, fAA, fMap, fSpill = 0.0; vec2 fuv(vec2 p){ return (p + vec2(${W.toFixed(1)}, ${D.toFixed(1)})) / vec2(${(2 * W).toFixed(1)}, ${(2 * D).toFixed(1)}); }
       float fh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 23758.5453); }
       /** stones in rings round the heart: x distance to the nearest joint, y a number for each */
       vec2 ringStones(vec2 p, float w, float len){ float r = length(p), i = floor(r / w), n = max(6.0, floor(6.28319 * (i + 0.5) * w / len)), u = (atan(p.x, p.y) / 6.28319 + 0.5) * n + fract(i * 0.618) , f = fract(u), q = fract(r / w); return vec2(min(min(q, 1.0 - q) * w, min(f, 1.0 - f) * 6.28319 * r / n), fh(vec2(i, mod(floor(u), n)))); }
       vec2 rowStones(vec2 p, float w, float len){ float j = floor(p.y / w), u = p.x / len + fract(j * 0.618) * 1.0, f = fract(u), q = fract(p.y / w); return vec2(min(min(q, 1.0 - q) * w, min(f, 1.0 - f) * len), fh(vec2(j, floor(u)))); }
-      /** star of n points, pointing to +z: x distance inside, y which half of its point (light or dark) */
-      vec2 facetStar(vec2 p, float n, float R, float r, float turn){ float a = atan(p.x, p.y) + turn, s = 6.28319 / n, k = floor(a / s + 0.5), b = a - k * s, l = length(p); vec2 q = vec2(abs(sin(b)), cos(b)) * l, A = vec2(0.0, R), B = vec2(sin(s * 0.5), cos(s * 0.5)) * r, e = B - A; return vec2((e.x * (q.y - A.y) - e.y * (q.x - A.x)) / length(e), step(0.0, b)); }
+      /** star of n points, pointing to +z: x distance inside (− outside), y which half of its point (light or dark) */
+      vec2 facetStar(vec2 p, float n, float R, float r, float turn){ float a = atan(p.x, p.y) + turn, s = 6.28319 / n, k = floor(a / s + 0.5), b = a - k * s, l = length(p); vec2 q = vec2(abs(sin(b)), cos(b)) * l, A = vec2(0.0, R), B = vec2(sin(s * 0.5), cos(s * 0.5)) * r, e = B - A; return vec2((e.y * (q.x - A.x) - e.x * (q.y - A.y)) / length(e), step(0.0, b)); }
       float joint(float d, float w){ float k = min(1.0, w / max(fAA * 0.8, 1e-4)); return k * (1.0 - smoothstep(w, w + fAA * 1.4, d)); }`,
     fragColor: /* glsl */`
       vec2 fp = vWPos.xz, q = fp - vec2(${HEART.x.toFixed(2)}, ${HEART.z.toFixed(2)}); fA = texture2D(tFa, fuv(fp)); fB = texture2D(tFb, fuv(fp)); fAA = length(fwidth(fp)) * 0.55; fGold = fA.r - 0.5; fChan = fA.g - 0.5; fEdge = (fA.b - 0.5) * 2.0; fLit = 0.0; fRoad = 0.0; fMap = 0.0;
       int K = int(vKind + 0.5); vec3 c; float glowMap = 0.0, brush = fB.b - 0.5;
-      if (K == 3 && fEdge > 0.10) discard;
+      if (K == 3 && fEdge > 0.10) discard; if (K == 2 && vWPos.y > 2.9) { vec2 b = fp - vec2(${BX.x.toFixed(3)}, ${BX.z.toFixed(3)}); b = vec2(b.x * ${Math.cos(BX.rot).toFixed(5)} - b.y * ${Math.sin(BX.rot).toFixed(5)}, b.x * ${Math.sin(BX.rot).toFixed(5)} + b.y * ${Math.cos(BX.rot).toFixed(5)}); if (abs(b.y) < 1.40 && b.x > ${(0.12 - BX.hx).toFixed(3)}) discard; } // it ends under the bridge of light
       if (K == 4) { c = mix(vec3(0.80, 0.78, 0.92), uGoldC, 0.0); }
       else {
         if (K == 0) { vec2 s = ringStones(q, 2.35, 3.1); c = mix(uCourtA, uCourtB, 0.30 + 0.5 * s.y + 0.5 * brush); float in1 = smoothstep(20.0, 20.05, length(q)) * smoothstep(20.7, 20.65, length(q)); c = mix(c, uNavy * 1.05, in1 * 0.8); s.x = mix(s.x, 1.0, in1); c = mix(c, uNavy * 0.92, 0.85 * joint(s.x, 0.035)); c = mix(c, c * 1.16, joint(abs(s.x - 0.085), 0.018) * 0.55); }
-        else if (K == 1) {
-          float r = length(q); vec2 s = ringStones(q, 3.05, 4.4); c = mix(uStarA, uStarB, 0.25 + 0.5 * s.y + 0.6 * brush); float jn = joint(s.x, 0.022) * step(10.7, r); c = mix(c, uStarA * vec3(0.72, 0.73, 0.86), 0.75 * jn);
-          float band = smoothstep(9.5, 9.5 + fAA, r) * smoothstep(10.7 + fAA, 10.7, r); c = mix(c, uNavy * 1.35, band); if (r < 9.5) c = mix(uStarA * vec3(0.80, 0.82, 0.96), uStarA * vec3(0.86, 0.88, 1.0), step(0.0, sin(atan(q.x, q.y) * 16.0)));
-          vec2 st = facetStar(q, 8.0, 7.4, 2.5, 0.3927); float in2 = smoothstep(-fAA, fAA, st.x); c = mix(c, uStarA * mix(0.74, 0.84, st.y), in2); st = facetStar(q, 4.0, 9.3, 2.5, 0.0); in2 = smoothstep(-fAA, fAA, st.x); c = mix(c, mix(uStarB * 1.12, uStarB * 1.42, st.y), in2); c = mix(c, uGoldC, 0.9 * joint(abs(st.x), 0.035)); c = mix(c, uNavy * 1.2, smoothstep(1.1, 1.1 - fAA, r));
-          for (int i = 0; i < 12; i++) { vec3 m = uMap[i]; float d = length(fp - m.xy) - m.z; if (d < 0.1) { c = mix(c, uNavy * (1.05 + 0.5 * uSaved[i] * smoothstep(0.0, -1.0, d)), smoothstep(fAA, -fAA, d)); glowMap = max(glowMap, uSaved[i] * step(d, 0.0) * (0.6 + 0.4 * smoothstep(-0.9, 0.0, d))); } } }
+        else if (K == 1) { // the Star Floor: pale marble, calm. The great star and the map stay within a few percent of it, so that roads, sites and shadows are the only strong shapes
+          float r = length(q); vec2 s = ringStones(q, 3.05, 4.4); vec3 base = uStarB * (1.27 + 0.07 * (s.y - 0.5) + 0.07 * brush); c = base;
+          vec2 s8 = facetStar(q, 8.0, 7.4, 2.5, 0.3927), s4 = facetStar(q, 4.0, 9.3, 2.5, 0.0); float i8 = smoothstep(-fAA, fAA, s8.x), i4 = smoothstep(-fAA, fAA, s4.x), calm = smoothstep(0.15, 0.85, fEdge); c = mix(c, base * 0.965, smoothstep(9.5, 9.5 + fAA, r) * smoothstep(10.7 + fAA, 10.7, r)); c = mix(c, c * vec3(0.80, 0.80, 0.90), 0.42 * joint(s.x, 0.022) * (1.0 - max(i8, i4)) * step(1.1, r));
+          c = mix(c, base * mix(0.945, 0.965, s8.y), i8); c = mix(c, base * mix(1.005, 1.055, s4.y), i4); c = mix(c, uPale, 0.32 * calm * max(joint(abs(s4.x), 0.030), joint(abs(s8.x), 0.022) * (1.0 - i4))); c = mix(c, base * 0.94, smoothstep(1.1, 1.1 - fAA, r));
+          for (int i = 0; i < 12; i++) { vec3 m = uMap[i]; float d = length(fp - m.xy) - m.z; if (d < 0.1) { c = mix(c, base * 0.935, smoothstep(fAA, -fAA, d)); glowMap = max(glowMap, uSaved[i] * step(d, -0.12)); } } }
         else if (K == 5) { vec2 s = rowStones(fp * mat2(0.9928, -0.1197, 0.1197, 0.9928) + 0.4, 1.55, 2.3); c = mix(uTerr * vec3(0.80, 0.80, 0.94), uTerr * vec3(0.90, 0.90, 1.0), 0.3 + 0.4 * s.y + 0.6 * brush); c = mix(c, uNavy * 1.3, 0.7 * joint(s.x, 0.028)); }
         else { vec2 s = rowStones(fp + 0.3, 1.45, 2.15); c = mix(uTerr * 0.95, uTerr * 1.07, 0.3 + 0.4 * s.y + 0.6 * brush); c = mix(c, uNavy * 1.5, 0.62 * joint(s.x, 0.026)); }
-        // gold let into the stone, with a dark line round it
-        if (K < 2) { c = mix(c, uNavy * 0.8, 0.75 * (1.0 - smoothstep(0.03, 0.03 + fAA * 1.5, fGold))); float gk = smoothstep(fAA * 0.7, -fAA * 0.7, fGold); c = mix(c, uGoldC, gk); fLit = gk * (0.35 + glowMap); fMap = glowMap * (1.0 - gk); }
+        // gold let into the stone, with a dark line round it; the lines of the map are thin and pale. Where an island has been saved a little light lives in its sign
+        if (K < 2) { float gs = fB.g, full = smoothstep(0.46, 0.75, gs); c = mix(c, uNavy * 0.8, 0.70 * full * (1.0 - smoothstep(0.03, 0.03 + fAA * 1.5, fGold))); float gk = smoothstep(fAA * 0.7, -fAA * 0.7, fGold) * min(gs, mix(0.45, 0.9, full)); c = mix(c, mix(uPale, uGoldC, full), gk); fLit = gk * 0.35 * full; fMap = glowMap * smoothstep(fAA, -fAA, fGold) * gs * 2.2; }
         // channels: a dark lip, and light in them
-        if (K < 2) { c = mix(c, uNavy * 0.75, 1.0 - smoothstep(0.08, 0.08 + fAA, fChan)); float ck = smoothstep(fAA, -fAA, fChan); fLit = max(fLit, ck * 2.0); c = mix(c, vec3(1.0, 0.80, 0.42), ck); }
+        if (K < 2) { c = mix(c, uNavy * 0.75, 1.0 - smoothstep(0.08, 0.08 + fAA, fChan)); float ck = smoothstep(fAA, -fAA, fChan); fLit = max(fLit, ck * 2.0); c = mix(c, vec3(1.0, 0.66, 0.16), ck); }
         // the road: ivory slabs, a gold line, a kerb that catches the light, and one clear line round it
         if (K != 5 || true) { c = mix(c, c * vec3(0.66, 0.66, 0.82), 0.75 * (1.0 - smoothstep(0.02, 0.34, fEdge)) * step(0.0, fEdge)); c = mix(c, uNavy * 0.72, 1.0 - smoothstep(0.055, 0.055 + fAA, fEdge)); fRoad = smoothstep(fAA * 0.6, -fAA * 0.6, fEdge);
           vec3 rd = uRoad * (0.955 + 0.07 * fB.g + 0.05 * brush); float core = smoothstep(-0.25, -0.25 - fAA, fEdge); rd = mix(uRoad * vec3(0.93, 0.92, 0.96), rd, core); rd = mix(rd, uRoad * vec3(0.74, 0.68, 0.66), 0.8 * smoothstep(fAA, -fAA * 0.4, fB.r - 0.5) * core); rd = mix(rd, uGoldC * vec3(0.98, 0.94, 0.86), smoothstep(fAA, -fAA, abs(fEdge + 0.215) - 0.042)); c = mix(c, rd, fRoad); fLit *= 1.0 - fRoad; fMap *= 1.0 - fRoad; }
       }
+      if (uPour.x > 0.01 && vWPos.y < 0.6) { float e = -spillIn(fp); fSpill = (0.5 * smoothstep(0.86, 0.82, e) + 0.5 * smoothstep(0.44, 0.40, e)) * smoothstep(0.0, 0.3, uPour.y) * uPour.z; c = mix(c, c * vec3(1.10, 0.74, 0.40), fSpill); }
       c *= mix(vec3(0.60, 0.58, 0.78), vec3(1.0), smoothstep(0.30, 0.92, fA.a)); /* blue stone under a blue moon would glow like a screen */ c = mix(c, vec3(dot(c, vec3(0.34, 0.50, 0.16))) * vec3(1.02, 0.99, 1.06), 0.42 * smoothstep(0.5, 0.95, uNight) * (1.0 - fRoad)); diffuseColor.rgb = c;`,
     fragRough: 'roughnessFactor = mix(0.85, 0.5, step(0.3, fLit) * step(fLit, 1.5));',
     fragNormal: lite ? undefined : /* glsl */`if (fEdge < 0.02 && fEdge > -0.16 && vKind < 3.5) { vec2 fp = vWPos.xz; float e = 0.05; vec2 gd = vec2(texture2D(tFa, fuv(fp + vec2(e, 0.0))).b - texture2D(tFa, fuv(fp - vec2(e, 0.0))).b, texture2D(tFa, fuv(fp + vec2(0.0, e))).b - texture2D(tFa, fuv(fp - vec2(0.0, e))).b); float l = length(gd); if (l > 0.01) normal = normalize(normal + (viewMatrix * vec4(gd.x / l, 0.0, gd.y / l, 0.0)).xyz * 0.95 * smoothstep(-0.13, -0.09, fEdge)); }`,
-    fragEmissive: /* glsl */`{ vec2 fp = vWPos.xz; float d = length(fp - vec2(${LAMP.x.toFixed(2)}, ${LAMP.z.toFixed(2)})), run = fract(d * 0.14 + uTime * 0.32), pulse = smoothstep(0.70, 0.95, run); if (fLit > 1.5) totalEmissiveRadiance += mix(vec3(1.0, 0.70, 0.28), vec3(1.0, 0.95, 0.74), 0.45 + 0.55 * pulse) * (0.55 + 0.75 * uNight + 0.35 * pulse); else if (fLit > 0.01) totalEmissiveRadiance += vec3(1.0, 0.72, 0.30) * (fLit * (0.05 + 0.34 * uNight) + max(0.0, fLit - 0.36) * 0.5) * (0.85 + 0.15 * sin(uTime * 0.9 - d * 0.5)); totalEmissiveRadiance += vec3(0.10, 0.20, 0.62) * fMap * (0.10 + 0.9 * uNight); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.56, 0.22) * (fB.a * fB.a * 1.1 + fB.a * 1.3) * 1.5 * smoothstep(0.35, 0.9, uNight) * step(vKind, 1.5); totalEmissiveRadiance += vec3(0.20, 0.17, 0.13) * uNight * 0.30 * step(0.5, fRoad); }` });
+    fragEmissive: /* glsl */`{ vec2 fp = vWPos.xz; float d = length(fp - vec2(${LAMP.x.toFixed(2)}, ${LAMP.z.toFixed(2)})), run = fract(d * 0.14 + uTime * 0.32), pulse = smoothstep(0.70, 0.95, run); if (fLit > 1.5) totalEmissiveRadiance += mix(vec3(1.0, 0.50, 0.04), vec3(1.0, 0.82, 0.42), smoothstep(0.35, 0.45, pulse)) * (0.10 + 0.95 * uNight + 0.25 * pulse); else if (fLit > 0.01) totalEmissiveRadiance += vec3(1.0, 0.72, 0.30) * fLit * (0.05 + 0.34 * uNight) * (0.85 + 0.15 * sin(uTime * 0.9 - d * 0.5)); totalEmissiveRadiance += vec3(0.17, 0.19, 0.20) * fMap * (0.10 + 0.5 * uNight); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.42, 0.07) * fSpill * (0.35 + 0.65 * uNight); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.56, 0.22) * (fB.a * fB.a * 1.1 + fB.a * 1.3) * 1.5 * smoothstep(0.35, 0.9, uNight) * step(vKind, 1.5); totalEmissiveRadiance += vec3(0.20, 0.17, 0.13) * uNight * 0.30 * step(0.5, fRoad); }`,
+    // the shade on the pale marble: calmer and lighter than the sky would have it, or it is the strongest colour on the floor. Roads keep theirs
+    fragLight: 'if (vKind > 0.5 && vKind < 1.5) { vec3 q = reflectedLight.indirectDiffuse; float k = (1.0 - fRoad) * (1.0 - 0.8 * uNight); reflectedLight.indirectDiffuse = mix(q, mix(vec3(dot(q, vec3(0.2126, 0.7152, 0.0722))), q, 0.40) * 1.30, k); }' });
   const mesh = new THREE.Mesh(g, mat); mesh.name = 'terrain'; mesh.receiveShadow = true; mesh.castShadow = false; mesh.layers.set(LAYER.OPAQUE); mesh.userData.noContact = true;
   return { mesh, saved, mood,
     feet(def, root, skip) { const f = landOf(def), sky = contact(f, root, new Set(skip)), St = 6, nx = Math.ceil(gold.nx / St), nz = Math.ceil(gold.nz / St), s = new Float32Array((nx + 1) * (nz + 1)); for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) s[j * (nx + 1) + i] = f.grid(sky, clamp((i * St) / px - W, -HX, HX), clamp((j * St) / px - D, -HZ, HZ));

@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { Rng } from '@/core/rng';
 import { patchMaterial, type Patch } from '@/render/patch';
 import type { V3 } from '@/kit';
-import { GLYPHS } from '@/view/hearth';
 import { LAID, ground } from './land';
 
 const W = 256, H = 512, COLS = 4;                                                             // 4 × 2 cells
@@ -23,8 +22,8 @@ function paint(): THREE.Texture | null {
     for (let y = 0; y < H; y += 2) { g.fillStyle = `rgba(${R.chance(0.5) ? '0,0,0' : '255,240,210'},${R.range(0, 0.10)})`; g.fillRect(0, y < px * 2 || y >= H - px * 2 ? -9 : y, W, 2); } for (let k = 0; k < 9; k++) { g.fillStyle = `rgba(255,236,200,${R.range(0.02, 0.09)})`; g.fillRect(0, R.range(20, H - 30), W, R.range(3, 14)); }   // abrash: the dyer never gets two vats alike
     g.restore();
   });
-  // the board by the tea corner: two signs of the star script, water and shade
-  g.save(); g.translate(2 * W, H); g.fillStyle = '#23367f'; g.fillRect(0, 0, W, 256); g.strokeStyle = '#f4c65c'; g.lineWidth = 8; g.strokeRect(12, 12, W - 24, 232); g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 11; g.strokeStyle = '#ffe2a0'; for (const [n, x] of [[3, 80], [7, 176]]) for (const l of GLYPHS[n]) { g.beginPath(); l.forEach(([p, q], k) => (k ? g.lineTo(x + p * 104, 128 - q * 104) : g.moveTo(x + p * 104, 128 - q * 104))); g.stroke(); } g.restore();
+  // the board by the tea corner: the one sign everybody can read, a star, burnt into the wood and filled with gold
+  g.save(); g.translate(2 * W + 128, H + 128); g.fillStyle = '#4b3550'; g.fillRect(-128, -128, W, 256); g.strokeStyle = '#a07c48'; g.lineWidth = 7; g.strokeRect(-114, -114, 228, 228); for (const [n, r0, r1, c0] of [[8, 88, 40, '#8c6a80'], [4, 84, 21, '#f0cf88']] as const) { g.fillStyle = c0; g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = (i / (n * 2)) * 6.2832, q = i % 2 ? r1 : r0; g[i ? 'lineTo' : 'moveTo'](Math.sin(a) * q, -Math.cos(a) * q); } g.closePath(); g.fill(); } g.restore();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 export const SIGN = 6;
@@ -40,7 +39,7 @@ export class Rugs {
     this.add(design, (u, v) => { const p = (u - 0.5) * w, q = (v - 0.5) * l, X = x + p * c + q * s, Z = z - p * s + q * c; return [X, Math.max(ground(X, Z), ground(X + e, Z), ground(X - e, Z), ground(X, Z + e), ground(X, Z - e)) + 0.065 + 0.012 * Math.sin(q * 7 + x) * Math.sin(p * 3), Z]; }, 8, 14);
   }
   build(...extra: Patch[]): { mesh: THREE.Mesh; dispose(): void } {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('aFree', new THREE.Float32BufferAttribute(this.s, 1)); g.setIndex(this.i); g.computeVertexNormals(); const map = paint(), m = new THREE.MeshStandardMaterial({ map, roughness: 0.95, side: THREE.DoubleSide, alphaTest: 0.5 });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('aFree', new THREE.Float32BufferAttribute(this.s, 1)); g.setIndex(this.i); g.computeVertexNormals(); const map = paint(), m = new THREE.MeshStandardMaterial({ map, roughness: 0.95, side: THREE.DoubleSide, alphaTest: 0.5 }); m.name = 'oasis rugs';
     patchMaterial(m, { key: 'oasis-rug2', vertexPars: 'attribute float aFree;', vertexPos: 'if (aFree > 1.5) { float q = aFree - 2.0; transformed.y += 0.10*sin(uTime*1.3 + position.z) + (0.05 + 0.15*max(q, 0.0))*sin(uTime*3.1 - q*6.5); } else if (aFree > 0.0) { float a = uTime*1.9 + position.x*1.7 + position.z*1.1; transformed += vec3(uWind.x, 0.0, uWind.y)*aFree*uWind.z*(0.10*sin(a) + 0.05*sin(a*2.3 + position.y*3.0)); }', fragPars: '', fragNormal: '{ vec2 k = vMapUv*vec2(1024.0, 1024.0)*0.25*6.2831853; float f = smoothstep(0.35, 0.10, length(fwidth(vMapUv))*110.0); normal = normalize(normal + (viewMatrix*vec4(sin(k.x), 0.0, sin(k.y), 0.0)).xyz*0.22*f); }' }, ...extra);
     const mesh = new THREE.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'rugs'; return { mesh, dispose() { g.dispose(); map?.dispose(); m.dispose(); } };
   }

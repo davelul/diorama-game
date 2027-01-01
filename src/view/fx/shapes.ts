@@ -48,6 +48,13 @@ function oil(): ShapeBuilder {
   return new ShapeBuilder().add(lathe(prof, 14), { tint: 1, rough: 0.12, glow: 1 }).add(new THREE.SphereGeometry(0.3, 8, 6), { color: '#fff6d8', rough: 0.2, glow: 1 }, [0.16, -0.18, 0.34], [0, 0, 0.35], [0.42, 0.9, 1]).add(new THREE.SphereGeometry(0.3, 8, 6), { color: '#fff6d8', rough: 0.2, glow: 1 }, [-0.16, -0.18, -0.34], [0, 0, 0.35], [0.42, 0.9, 1]);
 }
 
+/** names of the small bodies that the looks of Wardens and towers hand in (./looks), in the order they were first asked for: they stand behind the shapes of this file in both batches */
+const given: string[] = [], LIGHT = Object.keys(SH).length, RICH = Object.keys(RS).length;
+/** The number of such a body (`Look.solids`) for `c.light.push`, or with `rich` for `c.rich.push`. */
+export function solid(name: string, rich = false): number { let i = given.indexOf(name); if (i < 0) i = given.push(name) - 1; return (rich ? RICH : LIGHT) + i; }
+/** All of them in that order. One that was asked for and never handed in is an empty body: nothing is seen, nothing breaks. */
+export function givenShapes(from: readonly [string, { make(b: ShapeBuilder): void }][]): ShapeBuilder[] { for (const [n] of from) solid(n); return given.map((n) => { const b = new ShapeBuilder(), d = from.find((q) => q[0] === n); if (d) d[1].make(b); else console.warn('nobody has made the body', n); return b; }); }
+
 export function lightShapes(): ShapeBuilder[] {
   const S: ShapeBuilder[] = [], mk = (): ShapeBuilder => new ShapeBuilder();
   S[SH.CHIP] = mk().add(sheet(3, 2, (u, v) => { const x = u - 0.5, z = v - 0.5, w = 1 - 0.55 * v; return [x * 0.9 * w, 0.3 * (0.25 - x * x) + 0.12 * (0.25 - z * z), z * 1.2]; }, 0.03), { tint: 1, rough: 0.24, metal: 0.35 });

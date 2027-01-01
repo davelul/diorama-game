@@ -27,6 +27,8 @@ export function observatory(b: Batch): Obs {
     // floor of the cup: a dark pool with a star of gold in it
     b.add(cyl(RD - 0.02, RD - 0.02, 0.06, 40), 'enamel', { at: [0, WALL + 0.34, 0], color: NAVY }); b.add(extrude(starPoly(RD * 0.92, 0.26), 0.04, { bevel: 0.01 }), 'brass.polished', { at: [0, WALL + 0.42, 0], rot: [-PI / 2, 0, 0], color: GOLD });
   });
+  // at night the cup is lit from within, and the petals stand in that light
+  b.at([O.x, FLOOR + WALL + 0.40, O.z], FACE, () => { b.add(ring(RD - 0.34, 0.06, 44, 5), ['glow', { emissive: 1.7, night: 0.85 }], { color: '#ffc46a', jitter: 0 }); b.light([0, 0.9, 0.3], { color: '#ffc070', intensity: 16, radius: 8.5, night: 1, priority: 1.8 }); });
   // ---- the six petals
   for (let i = 0; i < 6; i++) { const a = FACE + ((i + 0.5) / 6) * 2 * PI, front = i === 0 || i === 5, L = front ? 2.45 : i === 1 || i === 4 ? 3.0 : 3.35; b.node('petal', [O.x + Math.sin(a) * RD, CUP, O.z + Math.cos(a) * RD], a, (p) => {
     p.add(sheet(10, 12, (u, v) => petal(1 - u * 2, v, 0, L), { thick: 0.07 }), 'brass.polished', { color: '#f0b93e', jitter: 0 }); p.add(sheet(8, 11, (u, v) => petal((u * 2 - 1) * 0.86, lerp(0.03, 0.93, v), 0.13, L), { thick: 0.03 }), 'enamel', { color: '#2a4896', jitter: 0 });

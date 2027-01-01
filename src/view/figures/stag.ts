@@ -77,9 +77,14 @@ function sculpt(look: StagLook): THREE.BufferGeometry {
 /** dark tone, lit tone, rim, light of its own, the river of stars along the flank */
 const TONES: Record<Exclude<StagLook, 'knight'>, [string, string, string, string, string]> = { moon: ['#131a4a', '#2c3f96', '#9fe2ff', '#f2fbff', '#7a5be0'], rime: ['#3f7fc4', '#8fd2f6', '#ffffff', '#ffffff', '#d8f4ff'], hunt: ['#22408f', '#5f8fe8', '#dff6ff', '#ffffff', '#9fb0ff'] };
 const VS = /* glsl */`
+uniform vec2 uResolution;
 ${SKIN_GLSL}
 attribute vec3 color; uniform vec2 uLife[${ROWS}]; varying vec3 vT, vN, vK, vW; varying float vL, vH;
-void main(){ mat4 m = figM(gl_InstanceID); vL = uLife[gl_InstanceID].x; vec4 p = m * vec4(position, 1.0); vT = position; vH = p.y; vK = color; vN = normalize((modelMatrix * instanceMatrix * vec4(mat3(m) * normal, 0.0)).xyz); vec4 w = modelMatrix * instanceMatrix * p; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; if (vL < 0.001) gl_Position = vec4(0.0, 0.0, 9.0, 1.0); }`;
+void main(){ mat4 m = figM(gl_InstanceID); vL = uLife[gl_InstanceID].x; vec4 p = m * vec4(position, 1.0); vT = position; vH = p.y; vK = color; vN = normalize((modelMatrix * instanceMatrix * vec4(mat3(m) * normal, 0.0)).xyz); vec4 w = modelMatrix * instanceMatrix * p; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; if (vL < 0.001) gl_Position = vec4(0.0, 0.0, 9.0, 1.0);
+#ifdef LINE /* the same animal a little larger and dark, seen from inside: the line round antlers, mane and everything else of it that is as bright as a cloud */
+  else { vec2 n = (projectionMatrix * vec4((viewMatrix * vec4(vN, 0.0)).xy, 0.0, 0.0)).xy; gl_Position.xy += n / max(length(n), 1e-4) * min(1.0, length(n) * 2.0) * (color.g > 0.5 ? max(1.3, uResolution.y * 0.0019) : max(0.7, uResolution.y * 0.0009)) * 2.0 / uResolution * gl_Position.w; }
+#endif
+}`;
 const FS = /* glsl */`
 uniform float uTime, uInvExp; uniform vec3 uTone[5]; varying vec3 vT, vN, vK, vW; varying float vL, vH;
 vec3 h3(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
@@ -88,12 +93,16 @@ float stars(vec3 p, float k, float r){ vec3 q = p * k, i = floor(q), h = h3(i + 
 void main(){
   // it comes and goes as brush strokes from tail to nose, not as dust
   float cut = vT.z * 0.30 + 0.42 + 0.10 * sin(vT.y * 9.0 + vT.x * 5.0), e = vL * 1.6 - cut; if (e < 0.0) discard;
+#ifdef LINE
+  if (vH < 0.26) discard; gl_FragColor = vec4(mix(uTone[0], uTone[1], 0.25) * 0.75 * uInvExp, 1.0); return;
+#endif
   vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if (!gl_FrontFacing) N = -N; float k = dot(N, normalize(vec3(-0.45, 0.80, 0.35))), w = max(fwidth(k), 0.02), fr = 1.0 - max(0.0, dot(N, V)), fw = max(fwidth(fr), 0.02);
   vec3 c = mix(uTone[0], uTone[1], smoothstep(0.28 - w, 0.28 + w, k)); if (vK.r > 0.5) c = mix(uTone[0] * 0.55, uTone[0] * 1.5, smoothstep(0.1 - w, 0.1 + w, k));
   vec3 P = vT - V * 0.05; float y = vT.y - 1.56 - 0.13 * sin(vT.z * 3.4 + 0.9), rv = 0.17 + 0.07 * sin(vT.z * 7.0 + 1.0), rw = max(fwidth(y), 0.01); // the river: two flat tones of dusk and a scatter of stars
   float a = 1.0 - smoothstep(rv - rw, rv + rw, abs(y)), b = 1.0 - smoothstep(rv * 0.42 - rw, rv * 0.42 + rw, abs(y + 0.03 * sin(vT.z * 11.0))); if (vK.g < 0.5) { c = mix(c, mix(c, uTone[4], 0.62), a * (1.0 - vK.r)); c = mix(c, uTone[4] * 1.25, b * 0.75 * (1.0 - vK.r)); c += uTone[2] * (1.5 * stars(P, 5.0, 0.085) + 1.1 * stars(P + 3.1, 9.0, 0.085) * (0.35 + a)); }
   c = mix(c, uTone[2], smoothstep(0.66 - fw, 0.66 + fw, fr) * (1.0 - vK.g) * (vK.r > 0.5 ? 0.65 : 1.0));
-  if (vK.g > 0.5) c = mix(mix(uTone[2], uTone[4], 0.30), uTone[3] * 1.18, smoothstep(0.62 + fw, 0.62 - fw, fr));
+  // antlers and mane: white where the moon falls, ice blue on the other side, a step deeper toward the root
+  if (vK.g > 0.5) { vec3 ice = mix(uTone[1], uTone[2], 0.62); c = mix(ice, uTone[3] * 1.15, smoothstep(0.36 - w, 0.36 + w, k)); c = mix(c, mix(uTone[1], uTone[2], 0.34), smoothstep(-0.50 + w, -0.50 - w, k)); }
   // down the legs the night thins out into light, hooves leave the picture in stripes
   c = mix(c, uTone[2], 0.75 * smoothstep(0.35, 1.0, vK.b)); c = mix(c, uTone[3] * 1.25, smoothstep(0.10, 0.06, e) * step(vL, 0.98)); if (vH < 0.26 && fract(vH * 11.0 + uTime * 2.0) > vH * 1.8 + 0.56) discard;
   gl_FragColor = vec4(c * uInvExp * 0.95, 1.0);
@@ -101,11 +110,12 @@ void main(){
 
 const v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), mt = new THREE.Matrix4();
 export class Stags {
-  readonly group = new THREE.Group(); readonly rows = ROWS; readonly tris: number; /** the living ones: uPlayer is the colour of their cloth */ readonly uniforms: FigUniforms | null = null; private rig = new Rig(DEFS); private bt = new BoneTexture(DEFS.length, ROWS); private life = Array.from({ length: ROWS }, () => new THREE.Vector2()); private a: THREE.InstancedMesh; private ix: Record<string, number>; private tones: { value: THREE.Color[] } | null = null;
+  readonly group = new THREE.Group(); readonly rows = ROWS; readonly tris: number; /** the living ones: uPlayer is the colour of their cloth */ readonly uniforms: FigUniforms | null = null; private rig = new Rig(DEFS); private bt = new BoneTexture(DEFS.length, ROWS); private life = Array.from({ length: ROWS }, () => new THREE.Vector2()); private a: THREE.InstancedMesh; private line: THREE.InstancedMesh | null = null; private ix: Record<string, number>; private tones: { value: THREE.Color[] } | null = null;
   constructor(readonly look: StagLook = 'moon') {
     const g = sculpt(look); this.tris = g.userData.tris as number; this.ix = Object.fromEntries(this.rig.names.map((n, i) => [n, i]));
     if (look === 'knight') { const u = this.uniforms = figUniforms(this.bt, 0); u.uFx.value.z = 1; const m = figureMaterial(u); this.a = new THREE.InstancedMesh(g, m, ROWS); this.a.castShadow = this.a.receiveShadow = true; this.a.customDepthMaterial = figureDepth(m); }
-    else { this.tones = { value: TONES[look].map((c) => new THREE.Color(c)) }; this.a = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { tBones: { value: this.bt.tex }, uLife: { value: this.life }, uTone: this.tones, uTime: U.uTime, uInvExp: FX.uInvExp }, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide }), ROWS); this.a.renderOrder = -20; this.a.layers.set(LAYER.FX); }
+    else { this.tones = { value: TONES[look].map((c) => new THREE.Color(c)) }; const uniforms = { tBones: { value: this.bt.tex }, uLife: { value: this.life }, uTone: this.tones, uTime: U.uTime, uInvExp: FX.uInvExp, uResolution: U.uResolution }; this.a = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide }), ROWS);
+      const l = this.line = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader: FS, side: THREE.BackSide, defines: { LINE: '' } }), ROWS); l.instanceMatrix = this.a.instanceMatrix; l.renderOrder = -21; l.layers.set(LAYER.FX); l.frustumCulled = false; l.name = 'stag line'; this.group.add(l); this.a.renderOrder = -20; this.a.layers.set(LAYER.FX); }
     this.a.frustumCulled = false; this.a.name = 'stags ' + look; this.group.add(this.a); this.group.visible = false; mt.makeScale(0, 0, 0); for (let i = 0; i < ROWS; i++) this.a.setMatrixAt(i, mt);
   }
   /** the same animal in other tones (Rime Riders is taken in the middle of a run); only between spirits */
@@ -124,5 +134,5 @@ export class Stags {
   private leg(n: string, off: number, hind: boolean, phase: number): void { const B = this.ix, p = (phase + off) % 1, st = p < 0.34, k = st ? p / 0.34 : (p - 0.34) / 0.66, amp = hind ? 0.86 : 0.80, sw = st ? lerp(-amp, amp, k) : lerp(amp, -amp, smooth(0, 1, k)), fold = st ? 0.10 : Math.sin(Math.min(1, k * 1.15) * Math.PI) * (hind ? 1.25 : 1.75); this.rig.fk(B['u' + n], sw - (hind ? fold * 0.25 : fold * 0.40) + 0.05, 0, 0); this.rig.fk(B['l' + n], (hind ? 0.16 : 0.0) + fold, 0, 0); }
   clear(row: number): void { this.life[row].x = 0; if (this.look === 'knight') { mt.makeScale(0, 0, 0); this.a.setMatrixAt(row, mt); this.a.instanceMatrix.needsUpdate = true; } }
   sync(): void { this.group.visible = this.life.some((l) => l.x > 0.001); }
-  dispose(): void { this.group.removeFromParent(); this.a.geometry.dispose(); (this.a.material as THREE.Material).dispose(); this.a.dispose(); this.bt.tex.dispose(); }
+  dispose(): void { this.group.removeFromParent(); this.a.geometry.dispose(); (this.a.material as THREE.Material).dispose(); this.a.dispose(); if (this.line) { (this.line.material as THREE.Material).dispose(); this.line.dispose(); } this.bt.tex.dispose(); }
 }

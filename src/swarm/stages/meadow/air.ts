@@ -7,7 +7,6 @@ import { CEL_GLSL, CEL_UNIFORMS } from '@/render/cel';
 import { PUFF_GLSL } from '@/render/water/puffs';
 import { Rng } from '@/core/rng';
 import { clamp, smooth } from '@/core/math';
-import { Motes } from '@/render/water';
 import { HALF, POLE, TRAILS, ground, height, shoreZ } from './land';
 import { heap, sunwheel } from './props';
 
@@ -20,24 +19,28 @@ const fx = (g: THREE.BufferGeometry, m: THREE.Material, name: string): THREE.Mes
  * `cold` = blue from hem to heart, for things that burn without getting warm
  */
 export function bonfire(engine: Engine, x: number, z: number, size: number, y = ground(x, z), cold = 0): THREE.Group {
-  const G = new THREE.Group(), g = quads(2), a = new Float32Array([0, 0, 0, 1, 0, 0, 0, 0]); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y + 2, z), 9 * size); g.setAttribute('aO', new THREE.InstancedBufferAttribute(a, 4));
+  const G = new THREE.Group(), N = cold ? 22 : 48, g = quads(2 + N), a = new Float32Array(8 + N * 4), R = new Rng('sparks'); a[3] = 1; for (let i = 0; i < N; i++) a.set([R.next(), R.next(), R.next(), 2], 8 + i * 4); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y + 4 * size, z), 12 * size); g.setAttribute('aO', new THREE.InstancedBufferAttribute(a, 4));
   const m = new THREE.ShaderMaterial({ ...PRE, name: 'bonfire', uniforms: { uTime: U.uTime, uNight: U.uNight, tN: U.tNoise, uAt: { value: new THREE.Vector4(x, y, z, size) }, uWind: U.uWind, uCold: { value: cold } },
     // it stands in front of the wood it eats, and leans back half as much as the picture does
-    vertexShader: /* glsl */`attribute vec4 aO; uniform vec4 uAt; varying vec2 vP; varying float vI; void main(){ vI = aO.w; vec4 mv = viewMatrix*vec4(uAt.xyz, 1.0); vec3 up = normalize((viewMatrix*vec4(0.0, 1.0, 0.0, 0.0)).xyz); up = normalize(vec3(up.x, up.y + 0.9, up.z*0.35));
+    vertexShader: /* glsl */`attribute vec4 aO; uniform vec4 uAt; uniform float uTime; varying vec2 vP; varying float vI; void main(){ vI = aO.w;
+      // a spark: up out of the tips, smaller as it cools, never straight
+      if (vI > 1.5) { float age = fract(uTime*(0.20 + 0.16*aO.y) + aO.z), sway = uTime*1.6 + aO.x*40.0; vec3 c = uAt.xyz + vec3((aO.x - 0.5)*(1.7 - 0.5*age) + age*(0.55*sin(sway) + 0.9), 1.5 + age*(5.0 + 3.6*aO.y), 0.8 + age*0.5*cos(sway*0.8))*uAt.w; vI = 2.0 + age; vP = position.xy; vec4 q = viewMatrix*vec4(c, 1.0); q.xy += position.xy*0.125*(1.0 - 0.55*age)*(0.75 + 0.25*sin(uTime*9.0 + aO.y*50.0)); gl_Position = projectionMatrix*q; return; }
+      vec4 mv = viewMatrix*vec4(uAt.xyz, 1.0); vec3 up = normalize((viewMatrix*vec4(0.0, 1.0, 0.0, 0.0)).xyz); up = normalize(vec3(up.x, up.y + 0.9, up.z*0.35));
       if (vI > 0.5) { vP = vec2(position.x*2.7, (position.y*0.5 + 0.5)*6.1 - 0.35); mv.xyz += (vec3(vP.x, 0.0, 0.0) + up*vP.y)*uAt.w; mv.z += 1.9*uAt.w; } else { vP = position.xy; mv.xyz += up*1.8*uAt.w; mv.xy += position.xy*7.4*uAt.w; mv.z += 4.0*uAt.w; } gl_Position = projectionMatrix*mv; }`,
     fragmentShader: /* glsl */`uniform float uTime, uNight, uCold; uniform sampler2D tN; varying vec2 vP; varying float vI;
       // 1 along the spine of a tongue, 0 on its edge. Widest a fifth of the way up, drawn out to a hooked tip
       float tongue(vec2 p, float x0, float h, float w, float lean, float s){ float t = p.y/h; if (t > 1.0 || t < -0.12) return -1.0; float u = max(t, 0.0), k = uTime*(3.2 + s); float c = x0 + lean*u*u + u*(0.34*sin(u*3.6 - k + s*5.0) + 0.16*sin(u*8.0 - k*1.9 + s*9.0))*(0.5 + 0.5*w), wd = w*(0.72 + 0.28*smoothstep(0.0, 0.2, u))*pow(1.0 - u, 0.72)*(1.0 + 0.22*u*sin(u*13.0 - k*2.3 + s*3.0))*sqrt(smoothstep(-0.12, 0.05, t)); return 1.0 - abs(p.x - c)/max(wd, 1e-3); }
-      void main(){ if (vI < 0.5) { float r = length(vP), h = smoothstep(1.0, 0.0, r); gl_FragColor = vec4(mix(vec3(1.0, 0.50, 0.20), vec3(0.22, 0.55, 1.0), uCold)*h*h*(0.10 + 0.20*uNight), 0.0); return; }
+      void main(){ if (vI > 1.5) { float age = vI - 2.0, d = abs(vP.x) + abs(vP.y), a = smoothstep(0.95, 0.70, d)*smoothstep(0.0, 0.08, age)*smoothstep(1.0, 0.6, age); gl_FragColor = vec4(mix(mix(vec3(2.4, 1.35, 0.36), vec3(1.9, 0.40, 0.07), smoothstep(0.1, 0.65, age)), vec3(0.55, 1.45, 2.4), uCold)*a, 0.35*a); return; }
+        if (vI < 0.5) { float r = length(vP), h = smoothstep(1.0, 0.0, r); gl_FragColor = vec4(mix(vec3(1.0, 0.50, 0.20), vec3(0.22, 0.55, 1.0), uCold)*h*h*(0.10 + 0.20*uNight), 0.0); return; }
         vec2 p = vP; float n = texture2D(tN, vec2(p.x*0.06, p.y*0.05 - uTime*0.16)).r - 0.5; p.x += n*p.y*0.32; float H = 4.7 + 0.35*sin(uTime*4.1) + 0.2*sin(uTime*6.7 + 1.0);
         float f = tongue(p, 0.0, H, 1.05, 0.25, 0.3); f = max(f, tongue(p, -1.02, 2.7 + 0.35*sin(uTime*5.3), 0.62, 0.50, 0.7)*0.9); f = max(f, tongue(p, 0.98, 2.2 + 0.3*sin(uTime*4.7 + 2.0), 0.58, -0.35, 0.5)*0.9); f = max(f, tongue(p, 0.52, 3.2 + 0.4*sin(uTime*3.9 + 4.0), 0.50, 0.55, 0.9)*0.85);
         // and now and then a lick lets go and is gone
         float age = fract(uTime*0.55), ly = mix(3.6, 5.5, age); vec2 q = (vP - vec2(0.35 + 0.3*sin(floor(uTime*0.55)*2.4), ly))/vec2(0.20, 0.52); f = max(f, 1.0 - length(vec2(q.x + 0.5*q.y*q.y, q.y))*(1.0 + 2.5*age));
         float e = clamp(fwidth(f), 0.01, 0.35), a = smoothstep(0.0, e, f); if (a < 0.02) discard; float t = clamp(p.y/H, 0.0, 1.0);
-        float gold = smoothstep(-e, e, f - 0.26 - 0.34*t), heart = smoothstep(-e, e, f - 0.58 - 1.15*t), hem = smoothstep(0.16, 0.03, t + (n + 0.1)*0.10)*smoothstep(0.34 + e, 0.34 - e, f);
-        vec3 body = mix(mix(vec3(3.0, 0.95, 0.14), vec3(2.3, 0.42, 0.10), smoothstep(0.45, 1.0, t)), mix(vec3(0.16, 0.62, 2.7), vec3(0.20, 0.28, 2.0), smoothstep(0.4, 1.0, t)), uCold), c = mix(body, mix(vec3(3.7, 2.05, 0.42), vec3(0.42, 1.7, 3.3), uCold), gold); c = mix(c, mix(vec3(4.2, 3.5, 2.0), vec3(2.2, 3.6, 4.3), uCold), heart); c = mix(c, mix(vec3(0.22, 0.60, 2.4), vec3(0.34, 0.16, 1.7), uCold), hem*0.9);
+        float gold = smoothstep(-e, e, f - 0.26 - 0.34*t), heart = smoothstep(-e, e, f - 0.64 - 1.25*t), hem = smoothstep(0.16, 0.03, t + (n + 0.1)*0.10)*smoothstep(0.34 + e, 0.34 - e, f);
+        vec3 body = mix(mix(vec3(1.42, 0.31, 0.03), vec3(1.15, 0.15, 0.03), smoothstep(0.40, 1.0, t)), mix(vec3(0.10, 0.44, 2.0), vec3(0.14, 0.18, 1.5), smoothstep(0.4, 1.0, t)), uCold), c = mix(body, mix(vec3(1.45, 0.70, 0.05), vec3(0.16, 0.85, 1.75), uCold), gold); c = mix(c, mix(vec3(2.0, 1.50, 0.55), vec3(1.0, 2.0, 2.5), uCold), heart); c = mix(c, mix(vec3(0.22, 0.60, 2.4), vec3(0.34, 0.16, 1.7), uCold), hem*0.9);
         gl_FragColor = vec4(c*a, a); }` });
-  const f = fx(g, m, 'bonfire'); f.frustumCulled = true; f.renderOrder = 3; G.add(f); if (cold) return G; const e = new Motes(engine, { kind: 'embers', count: 60, from: [x, y + 2.4 * size, z], jitter: 0.8 * size, vel: [0.1, 2.0, 0], spread: 0.7, life: 3.6, size: 0.085 }); e.object.userData.noContact = true; G.add(e.object); return G;
+  const f = fx(g, m, 'bonfire'); f.frustumCulled = true; f.renderOrder = 3; G.add(f); return G;
 }
 
 /** One program for both kinds of small light: fireflies (0) and the orchard's wisps with their tails (1). */

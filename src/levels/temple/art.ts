@@ -31,10 +31,12 @@ import { bubbles, butterflies, fish, rainbow } from './life';
  * Everything that is moss or lawn here goes through the same two pots: warm olive and a cooler, deeper green, side by side with a drawn edge; in the shade both lean to blue-green.
  * It reads the finished paint, so brush strokes stay; stone, sand and leaf litter are not green enough to be touched.
  */
-const GREEN: Patch = { key: 'temple-green3', uniforms: { tNoiseT: U.tNoise }, fragPars: 'uniform sampler2D tNoiseT; float tMoss;',
+const GREEN: Patch = { key: 'temple-green6', uniforms: { tNoiseT: U.tNoise }, fragPars: 'uniform sampler2D tNoiseT; float tMoss;',
   fragColor: /* glsl */`float mg = max(diffuseColor.g, 1e-3); tMoss = smoothstep(0.40, 0.60, (diffuseColor.g - diffuseColor.b)/mg)*smoothstep(1.04, 0.94, diffuseColor.r/mg);
-    if (tMoss > 0.01) { float lu = 0.55*(1.0 - exp(-dot(diffuseColor.rgb, vec3(0.25, 0.65, 0.10))/0.55)), w = textureLod(tNoiseT, vWPos.xz*0.046, 0.0).r*0.8 + textureLod(tNoiseT, vWPos.xz*0.15 + 0.3, 0.0).g*0.2, e = fwidth(w)*0.7 + 0.004;
-      diffuseColor.rgb = mix(diffuseColor.rgb, lu*mix(vec3(0.66, 1.06, 0.46), vec3(0.94, 1.10, 0.42), smoothstep(0.5 - e, 0.5 + e, w)), tMoss*0.92); }`,
+    if (tMoss > 0.01) { float lu = 0.64*(1.0 - exp(-dot(diffuseColor.rgb, vec3(0.25, 0.65, 0.10))/0.42)), w = textureLod(tNoiseT, vWPos.xz*0.046, 0.0).r*0.8 + textureLod(tNoiseT, vWPos.xz*0.15 + 0.3, 0.0).g*0.2, e = fwidth(w)*0.7 + 0.004;
+      diffuseColor.rgb = mix(diffuseColor.rgb, lu*mix(vec3(0.62, 1.22, 0.48), vec3(0.82, 1.28, 0.44), smoothstep(0.5 - e, 0.5 + e, w)), tMoss*0.92);
+      // cushions: little round tops with the light on one side of them, drawn, so that no patch of moss is a flat piece of paper
+      float c0 = textureLod(tNoiseT, vWPos.xz*0.42, 0.0).g, c1 = textureLod(tNoiseT, vWPos.xz*0.42 + vec2(0.030, 0.022), 0.0).g, d = c0 - c1, q = fwidth(d) + 0.006; diffuseColor.rgb *= mix(1.0, 1.0 - 0.17*smoothstep(0.055 - q, 0.055 + q, d) + 0.13*smoothstep(0.055 - q, 0.055 + q, -d), tMoss); }`,
   fragLight: 'reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.72, 1.0, 1.18), tMoss);' };
 /** Where moss lies on a block it hangs over the rim in tufts: blades of different length, in bunches, down to a hand's breadth. */
 const TUFTS: Patch = { key: 'temple-tufts', fragColor: /* glsl */`vec3 tn = normalize(vWNrm); if (abs(vKSurf.z - ${topId('moss').toFixed(1)}) < 0.5 && vKSurf.w > 20.0 && abs(tn.y) < 0.62 && vKEdge.x < 0.6) {
@@ -66,10 +68,10 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const obstacles: Obstacle[] = [], b = new Batch({ seed: 'temple', ground: (x, z) => Math.max(ground(x, z), masonry(x, z) - 0.02) });
   chisel.fine = { low: 0.4, medium: 0.55, high: 0.75, ultra: 1 }[engine.quality.name] ?? 1; const { solids, lips } = build(b); for (const [x, z, r] of solids) obstacles.push({ x, z, r }); for (const k of HEADS) if (inland(k.x, k.z) < 0) obstacles.push({ x: k.x, z: k.z, r: 0.95 * k.s });
   for (const d of DAISES) land.shade(d.x, d.z, d.r + 2, 0.5); land.shadeBox(TEMPLE.x, TEMPLE.z, 9.6, 7, TEMPLE.rot, 1.2, 0.6); land.shadeBox(GATE.x, GATE.z, 6.5, 1, GATE.yaw, 1, 0.6);
-  const built = b.build(); group.add(built.group); built.install(engine); const own = repaint(built.group, (k) => k.name === 'batch:solid', TUFTS, GREEN);
+  const built = b.build(); group.add(built.group); if (built.nodes.halo) built.nodes.halo.userData.noFit = true; built.install(engine); const own = repaint(built.group, (k) => k.name === 'batch:solid', TUFTS, GREEN);
   // the eldest face hangs in the flank, out of the light and the shadow map of the ground
   const deep = new Batch({ seed: 'elder', ground: null, castShadow: false }); elder(deep); const old = deep.build(); old.group.name = 'elder'; old.group.userData.noFit = true; old.group.userData.noContact = true; group.add(old.group); own.push(...repaint(old.group, (k) => k.name === 'batch:solid', TUFTS, GREEN));
-  const gates = raise(engine, def); own.push(...repaint(gates.group, (k) => k.name === 'batch:solid', GREEN)); group.add(gates.group); lap('stone'); await pause();
+  const gates = raise(engine, def); own.push(...repaint(gates.group, (k) => k.name === 'batch:solid', TUFTS, GREEN)); /* the same two as the masonry: one program */ group.add(gates.group); lap('stone'); await pause();
   const green = jungle(engine, def, land, rng); own.push(...repaint(green, (k) => (k.material as THREE.Material).name === 'land-rock', GREEN)); group.add(green); lap('jungle'); await pause();
 
   // --- water: the lagoon, two streams that jump, and the basin behind the dam
@@ -90,11 +92,11 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   const isle = buildPlinth(engine, def, { strata: 'jungle', island: { ...ISLE, water, trim: [land.group, water.group], dress: grow } }); group.add(isle.group); lap('island'); await pause();
 
   // --- the Hearth between its two hands, the signs that answer it, and the company it keeps
-  const hearth = Hearth.for(engine, def, TIERS[0].y1); group.add(hearth.group); const runes = new Runes({ hue: '#5cf2dc', cut: '#3f6660' }); write(runes); group.add(runes.build()); const ready = new Ready(def.mechs[0].cd), breath = new Motes(engine, { kind: 'mist', count: 84, from: BREATH.at, jitter: 0.3, vel: [BREATH.to[0] * 6.8, BREATH.to[1] * 6.8 - 0.4, BREATH.to[2] * 6.8], spread: 1.5, size: 1.0, opacity: 0.3, life: 1.5 }); breath.amount = 0; group.add(breath.object);
+  const hearth = Hearth.for(engine, def, TIERS[0].y1); group.add(hearth.group); const runes = new Runes({ hue: '#4df5dc', cut: '#18302f', lift: [0, 0.36, 0, 0] }); write(runes); { const m = runes.build(); m.renderOrder = 5; /* over the flood and its spray */ group.add(m); } const ready = new Ready(def.mechs[0].cd), breath = new Motes(engine, { kind: 'mist', count: 84, from: BREATH.at, jitter: 0.3, vel: [BREATH.to[0] * 6.8, BREATH.to[1] * 6.8 - 0.4, BREATH.to[2] * 6.8], spread: 1.5, size: 1.0, opacity: 0.3, life: 1.5 }); breath.amount = 0; group.add(breath.object);
   const drakes = engine.quality.name === 'low' ? null : flyers('drakes', { n: 4, c: [0, -11, -10], rx: 49, rz: 47, secs: 130, size: 1.25, sway: 4.5 }); if (drakes) group.add(drakes);
   group.add(rainbow([FALL_L.x + 2.2, 2.6, FALL_L.z + 3.8], 6, 0.2)); group.add(butterflies([[-14, 1.6, 5.4], [8.6, 1.5, 4.6], [22.6, 2.4, 0.4], [-9, 2.4, -11]], 3)); group.add(fish([{ at: [COURT.x + 0.6, -0.72, COURT.z], r: 2.9, n: 14, color: ['#ffb43c', '#ffd27a', '#ff8a2a'], size: 0.95 }, { at: [6.0, -0.9, 8.6], r: 2.2, n: 9, color: ['#8fd6ff', '#cfeeff'], size: 0.8 }, { at: [2.5, -1.2, 23.2], r: 1.7, n: 12, color: ['#ff9c5a', '#ffd9a0'], size: 0.9 }]));
   group.add(bubbles([SUNKEN.x + 0.35, ground(SUNKEN.x, SUNKEN.z) + 0.75, SUNKEN.z + 0.25], WATER_Y));
-  const dayFoam = (water.uniforms.uFoamTint.value as THREE.Color).clone(), biolume = new THREE.Color(0.35, 2.6, 2.3), paint = water.uniforms.uTone.value as THREE.Vector3[], turquoise = paint.map((v) => v.clone()), jade = ['#b2f2c8', '#5cd8b4', '#2baa9e', '#207f88'].map((c) => new THREE.Vector3(...new THREE.Color(c).toArray())); let hp = 1, gasp = 0, want = 0;
+  const dayFoam = (water.uniforms.uFoamTint.value as THREE.Color).clone(), biolume = new THREE.Color(0.35, 2.6, 2.3), /* while the breath runs the whole road is foam: then the light keeps to drawn strokes, so that road and monsters can be made out */ roadfoam = new THREE.Color(0.46, 1.12, 1.12), foam = new THREE.Color(), paint = water.uniforms.uTone.value as THREE.Vector3[], turquoise = paint.map((v) => v.clone()), jade = ['#b2f2c8', '#5cd8b4', '#2baa9e', '#207f88'].map((c) => new THREE.Vector3(...new THREE.Color(c).toArray())); let hp = 1, gasp = 0, want = 0;
   const boat = water.floater(built.nodes.boat, { ...BOAT, span: 1.3 });
 
   lap('rest'); if (import.meta.env.DEV) console.info(`[v] temple built, ms: ${laps.join(' · ')}`);
@@ -107,7 +109,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
       // a low copper sun under a blue sky would turn the lagoon ink blue: lean the water itself towards jade for that hour
       { const k = smooth(0.24, 0.4, day) * smooth(0.68, 0.56, day); for (let i = 0; i < 4; i++) paint[i].lerpVectors(turquoise[i], jade[i], k); }
       // after dark whatever stirs the lagoon lights it
-      (water.uniforms.uFoamTint.value as THREE.Color).copy(dayFoam).lerp(biolume, smooth(0.55, 1, night));
+      (water.uniforms.uFoamTint.value as THREE.Color).copy(dayFoam).lerp(foam.copy(biolume).lerp(roadfoam, smooth(0, 0.35, runes.fill.y)), smooth(0.55, 1, night));
       // the great face lets go of its breath, the signs along the way fill with what runs past them, and then it has to draw it in again
       gasp = damp(gasp, want, want > gasp ? 5 : 1.6, dt); openMouth(built.nodes.mouth, gasp); breath.amount = smooth(0.25, 0.9, gasp); const f = runes.fill, run = gate.front; f.x = ready.update(dt); f.y = damp(f.y, run, run > f.y ? 9 : 1.1, dt); f.z = damp(f.z, hp, 3, dt); f.w = smooth(0.45, 0.95, night) * 0.9; runes.surge.x = gasp; runes.surge.y = gasp * 0.6;
     },

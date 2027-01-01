@@ -6,6 +6,10 @@ import type { Batch } from '@/kit';
 
 export const PX = 150; // pixels per unit
 export type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void;
+/** Paint on a board that can light up from inside. The clock face uses it too, so both are one program; `lamp` is the colour and strength of the light behind it. */
+export function signPaint(map: THREE.Texture, lamp: THREE.Color, rough: number, ...patches: Patch[]): THREE.MeshStandardMaterial {
+  return patchMaterial(new THREE.MeshStandardMaterial({ map, roughness: rough, alphaTest: 0.4 }), { key: 'rc-sign2', uniforms: { uLampS: { value: lamp } }, vertexPars: 'attribute float aGlowS; varying float vGlowS;', vertexPos: 'vGlowS = aGlowS;', fragPars: 'varying float vGlowS; uniform vec3 uLampS;', fragEmissive: 'totalEmissiveRadiance += diffuseColor.rgb*uLampS*vGlowS*(0.12 + 2.4*uNight);' }, ...patches) as THREE.MeshStandardMaterial;
+}
 export class Signs {
   private cv = document.createElement('canvas'); private g: CanvasRenderingContext2D; private x = 4; private y = 4; private row = 0; private p: number[] = []; private n: number[] = []; private u: number[] = []; private e: number[] = []; private i: number[] = []; private known = new Map<string, number[]>();
   constructor(private size = 2048) { this.cv.width = this.cv.height = size; this.g = this.cv.getContext('2d')!; }
@@ -21,7 +25,7 @@ export class Signs {
   texture(): THREE.CanvasTexture { const t = new THREE.CanvasTexture(shrink(this.cv)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; }
   build(...patches: Patch[]): THREE.Mesh {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('aGlowS', new THREE.Float32BufferAttribute(this.e, 1)); g.setIndex(this.i);
-    const m = new THREE.MeshStandardMaterial({ map: this.texture(), roughness: 0.55, alphaTest: 0.4 }); patchMaterial(m, { key: 'rc-sign1', vertexPars: 'attribute float aGlowS; varying float vGlowS;', vertexPos: 'vGlowS = aGlowS;', fragPars: 'varying float vGlowS;', fragEmissive: 'totalEmissiveRadiance += diffuseColor.rgb*vGlowS*(0.12 + 2.4*uNight);' }, ...patches);
+    const m = signPaint(this.texture(), new THREE.Color(1, 1, 1), 0.55, ...patches);
     const o = new THREE.Mesh(g, m); o.name = 'signs'; o.receiveShadow = true; return o;
   }
 }

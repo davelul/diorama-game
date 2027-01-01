@@ -14,8 +14,9 @@ import { vapour } from '@/levels/aurora/air';
 import { Curtains, uAur } from '@/levels/aurora/aurora';
 import { Path } from '@/sim/path';
 import { Rng } from '@/core/rng';
-import { damp, smooth } from '@/core/math';
+import { damp, fbm2, smooth } from '@/core/math';
 import { InView, cutGround } from '../kit/cull';
+import { soft } from '../kit/blots';
 import { Dusk } from '../kit/dusk';
 import { Gems, Passer, stand } from '../kit/isle';
 import { BIRCHES, BOUNDS, CABIN, CAIRNS, CAMPFIRE, COLLIDERS, HALF, ICE_Y, lakeD, LAVVOS, ROCKS, HERD, SIGN, SNOWHOLE, SPRING, SPRING_Y, SUMMIT, TRAILS, VARDE, bare, glacier, ground, heath, height, lichen, thin, sheetIce, BARE, BOATHOUSE, FENCES } from './land';
@@ -26,8 +27,11 @@ import { boathouse, cabin, camp, roundup, signpost, snowhole } from './camp';
 import { SPILL, birchLamps, icefall, middle, reindeer, summit, whale } from './wild';
 import { Squall } from './air';
 import { NIGHT } from './light';
+import { ROOT } from './root';
 
 type P2 = [number, number];
+/** land.ts says where heather grows with a yes or a no; paint wants to know how far it is to the edge */
+const heather = (x: number, z: number): number => { const b = bare(x, z); return Math.max(b, Math.min(b + 0.26, 0.5 * (fbm2(x * 0.8 + 7, z * 1.9 + 3, 2) - 0.2))); };
 /** everything anybody did in this snow: the staked routes, a few long ski tracks, one hare */
 function tracks(): Tracks {
   const T = new Tracks(), R = new Rng('fells-tracks');
@@ -46,16 +50,10 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
   const T0 = performance.now(), took: string[] = [], lap = (s: string): void => { took.push(`${s} ${(performance.now() - T0).toFixed(0)}`); }, low = engine.quality.name === 'low';
   const group = new THREE.Group(); group.name = 'fells'; setWorldTop('snow', 0.8);
   const tIce = iceTexture(engine), tTracks = tracks().bake(engine, BOUNDS); uFells.tIce.value = tIce.texture; uFells.tTracks.value = tTracks.texture; lap('textures');
-  const land = buildTerrain(engine, def, { ground, step: low ? 0.5 : undefined, ledge: null, road: null, plot: null, layers: [{ tex: 'snow', color: '#dfe9fa' }, { tex: 'rock', color: '#7d83a8', mask: m.onSlope(1.15, 1.35) }, { tex: 'snow', color: '#a09cbc', mask: (x, z) => (thin(x, z) > 0 ? 1 : 0) }, { tex: 'dryGrass', color: '#77607a', mask: (x, z) => (heath(x, z) ? 1 : 0) }, { tex: 'dryGrass', color: '#a69c88', mask: (x, z) => (lichen(x, z) > 0 ? 1 : 0) }, { tex: 'ice', color: '#6fb6d6', mask: (x, z) => (sheetIce(x, z) > 0 ? 1 : 0) }, { tex: 'pebbles', color: '#54708f', mask: (x, z) => (height(x, z) - ground(x, z) > 0.35 ? 1 : 0) }], macro: { a: '#ffffff', b: '#ffffff', amount: 0 } });
+  const land = buildTerrain(engine, def, { ground, step: low ? 0.5 : undefined, ledge: null, road: null, plot: null, layers: [{ tex: 'snow', color: '#dfe9fa' }, { tex: 'rock', color: '#7d83a8', mask: m.onSlope(1.15, 1.35) }, { tex: 'snow', color: '#a09cbc', mask: soft(thin) }, { tex: 'dryGrass', color: '#77607a', mask: soft(heather) }, { tex: 'dryGrass', color: '#a69c88', mask: soft(lichen) }, { tex: 'ice', color: '#6fb6d6', mask: soft(sheetIce) }, { tex: 'pebbles', color: '#54708f', mask: (x, z) => (height(x, z) - ground(x, z) > 0.35 ? 1 : 0) }], macro: { a: '#ffffff', b: '#ffffff', amount: 0 } });
   paintSnow(land); group.add(land.group); lap('ground');
-  const lake = new Lake(engine); group.add(lake.group); const glacierMesh = buildGlacier(low); group.add(glacierMesh); lap('ice');
-  const bottom: LevelDef = { ...def, height: ground }, plinth = buildPlinth(engine, bottom, { strata: 'snow', island: { base: -5.5,
-    look: 'snow', crystal: 'frost', trees: ['#7c9ccc', '#eaf4ff'], turf: ['#c8d8f2', '#ffffff'], bloom: '#9ad8ff', falls: false, grown: (x, z) => (lakeD(x, z) > -1 ? 0 : 1),
-    outcrops: [{ x: SPILL[0] - 5, z: 60, w: 13, out: 5.4, drop: -0.6, crystal: 3.4, lean: 1 }, { x: SPILL[1] + 6, z: 60, w: 10, out: 4.4, drop: 0.2, lean: -1 }, { x: -14, z: 60, w: 9, out: 3.2, drop: 0.5 }, { x: -38, z: 60, w: 15, out: 6.2, drop: 0.3, spire: 6, lean: -1 }, { x: 60, z: 30, w: 12, out: 5, drop: 0.5, lean: 1, spire: 5 }, { x: 60, z: 6, w: 8, out: 2.8, drop: 0.8 }, { x: 60, z: -14, w: 12, out: 4.6, drop: 0.4, crystal: 3, lean: -1 }, { x: 36, z: -60, w: 14, out: 5.4, drop: 3, spire: 8, turf: false }, { x: 8, z: -60, w: 12, out: 4.8, drop: 0.6, spire: 7, lean: 1 }, { x: -20, z: -60, w: 15, out: 6.4, drop: 0.3, crystal: 4, lean: -1 }, { x: -46, z: -60, w: 9, out: 3.4, drop: 0.5, spire: 4.6 }, { x: -60, z: -38, w: 12, out: 5, drop: 0.5, lean: 1, crystal: 2.6 }, { x: -60, z: -10, w: 14, out: 6, drop: 0.4, spire: 5.4, lean: -1 }, { x: -60, z: 18, w: 9, out: 3.2, drop: 0.7 }],
-    peaks: [{ x: -12, z: 2, h: 40, r: 30 }, { x: 24, z: 12, h: 25, r: 20 }, { x: 34, z: -26, h: 19, r: 15 }, { x: -40, z: -26, h: 17, r: 13 }],
-    islets: [{ x: HALF + 12, y: -5, z: -34, r: 5.4, crystal: true, chain: true }, { x: -HALF - 11, y: -4, z: 32, r: 4.6, crystal: true, kind: 'bare', chain: true }, { x: 4, y: -13, z: HALF + 13, r: 4.6, kind: 'arch' }, { x: -HALF - 22, y: -14, z: -30, r: 6.4, kind: 'twin', tower: 5, roof: '#5a78d8' }, { x: 40, y: -6, z: -HALF - 15, r: 6.4, tower: 6, roof: '#5a78d8' }, { x: HALF + 22, y: -17, z: 26, r: 5.4, crystal: true }],
-    dress: (k) => { for (let i = 0; i < 26; i++) { const x = SPILL[0] + ((i + 0.5) / 26) * (SPILL[1] - SPILL[0]), l = k.rng.range(0.9, 3.2); k.crystals.one([x, ICE_Y - 0.9, HALF + k.rng.range(0.9, 2.2)], [k.rng.range(-0.05, 0.05), -1, k.rng.range(0, 0.1)], l * 0.085 + 0.05, l, 0, 0.7); } stand(k, [-54.2, height(-54, 53.4) - 0.3, 54.0], 3.2); },
-  } }); group.add(plinth.group); lap('plinth');
+  const lake = new Lake(); group.add(lake.group); const glacierMesh = buildGlacier(low); group.add(glacierMesh); lap('ice');
+  const bottom: LevelDef = { ...def, height: ground }, plinth = buildPlinth(engine, bottom, { strata: 'snow', island: ROOT }); group.add(plinth.group); lap('plinth');
   // the light each place throws on the snow: its own colour, its own shape
   const lit = pools(); lit.pool(VARDE.x, VARDE.z, 5.2, '#6fc4ff', 0.46); lit.pool(CAMPFIRE.x, CAMPFIRE.z, 6.4, '#ff7a2c', 0.62, 9, 0.34); for (const [x, z, yaw, k] of LAVVOS) lit.fan(x + Math.sin(yaw) * 2.2 * k, z + Math.cos(yaw) * 2.2 * k, yaw, 0.8, 4.2, 1.1, '#ff9a3c', 0.6);
   for (const [o, w] of [[0.5, 1.2], [2.1, 1.2]]) lit.pane(CABIN.x + o, CABIN.z + 2.5, 0, w, 3.6, '#ffc860', 0.75); lit.pane(CABIN.x - 3.4, CABIN.z, -Math.PI / 2, 1.2, 3, '#ffc860', 0.6);
@@ -85,11 +83,11 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
     onEvent(e) {
       if (e.e === 'arena' && e.what === 'gust') { squall.blow(e); awake = Math.max(awake, 1.5); }
       // he breathes out, and a moment later it is everywhere
-      if (e.e === 'tell' && e.id <= -9) { const [x, , z] = ofGiant(0, 0, 0); breath.blow({ x, z, r: 3.4, dur: (e.dur ?? 2.2) + 0.8, dir: YAW, len: 30 }); awake = (e.dur ?? 2.2) + 1.5; }
+      if (e.e === 'tell' && e.id <= -9) { const [x, , z] = ofGiant(0, 0, 0); squall.warn(e); breath.blow({ x, z, r: 3.4, dur: (e.dur ?? 2.2) + 0.8, dir: YAW, len: 30 }); awake = (e.dur ?? 2.2) + 1.5; }
     },
     update(dt, t, day, night) {
       lake.update(t); for (const b of built) b.update(dt, t, night); blow = damp(blow, squall.update(dt), 3, dt); breath.update(dt); awake -= dt; giant.wake = damp(giant.wake, awake > 0 ? 1 : 0, awake > 0 ? 4 : 0.8, dt); pass?.update(t);
-      const a = smooth(0.16, 0.4, day) * smooth(0.97, 0.82, day) * (0.9 + 0.1 * Math.sin(t * 0.11)); uFells.uAur.value.set(a, 1 + 0.25 * Math.sin(t * 0.07), 0, 0); uAur.value.set(a, 1.7, 0.3, 0); sky.group.visible = a > 0.002; dusk.update(day); seen.update(engine);
+      const a = smooth(0.16, 0.4, day) * smooth(0.97, 0.82, day) * (0.9 + 0.1 * Math.sin(t * 0.11)); uFells.uAur.value.set(a, 1 + 0.25 * Math.sin(t * 0.07), 0, 0); { /* seen from behind, the curtains would hang between the eye and the island: they open there */ const c = a * smooth(-96, -52, engine.camera.position.z); uAur.value.set(c, 1.7, 0.3, 0); sky.group.visible = c > 0.002; } dusk.update(day); seen.update(engine);
     },
     dispose() { setWorldTop('none'); dusk.dispose(); lake.dispose(); sky.dispose(); uAur.value.set(0, 0, 0, 0); lit.dispose(); squall.dispose(); breath.dispose(); gems.dispose(); giant.wake = 0; glacierMesh.geometry.dispose(); for (const b of built) b.dispose(); land.dispose(); plinth.dispose(); tIce.dispose(); tTracks.dispose(); uFells.uAur.value.set(0, 1, 0, 0); },
     beauty: [{ pos: [16, 9, 34], look: [-12, 1.5, -20], fov: 42, day: 0.42, aperture: 0.04 }, { pos: [30, 4, 16], look: [43, 2, -6], fov: 40, day: 0.3, aperture: 0.05 }, { pos: [-24, 5, -16], look: [-40, 1.8, -37], fov: 42, day: 0.5, aperture: 0.06 }, { pos: [14, 7, -12], look: [33, 4.5, -38], fov: 46, day: 0.45, aperture: 0.03 }],

@@ -13,7 +13,7 @@ const holes = new WeakMap<THREE.WebGLRenderer, Map<string, Hole>>();
 /** Call `update()` every frame. */
 export function seeThrough(root: THREE.Object3D, engine: Engine, o: SeeOpts = {}): { update(): void } {
   const key = JSON.stringify([o.rx, o.rz, o.from, o.to, o.leaf]); let all = holes.get(engine.renderer); if (!all) holes.set(engine.renderer, (all = new Map()));
-  let h = all.get(key); if (!h) all.set(key, (h = { at: { value: new THREE.Vector4(0, 0, 0, 1) }, r: { value: new THREE.Vector4(o.rx ?? 7, o.rz ?? 5.5, o.from ?? 1.7, o.to ?? 3.0) }, leaf: { value: 1 / (o.leaf ?? 0.55) }, twins: new Map() }));
+  let h = all.get(key); if (!h) all.set(key, (h = { at: { value: new THREE.Vector4(0, 0, 0, 1) }, r: { value: new THREE.Vector4(o.rx ?? 7, o.rz ?? 5.5, o.from ?? 0.9, o.to ?? 3.4) }, leaf: { value: 1 / (o.leaf ?? 0.55) }, twins: new Map() }));
   const H = h, patch: Patch = { key: 'see-through', uniforms: { uSeeAt: H.at, uSeeR: H.r, uSeeLeaf: H.leaf },
     fragPars: /* glsl */`uniform vec4 uSeeAt, uSeeR; uniform float uSeeLeaf;
       float seeHash(vec3 p){ p = fract(p*0.3183099 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x + p.y + p.z)); }
@@ -24,6 +24,6 @@ export function seeThrough(root: THREE.Object3D, engine: Engine, o: SeeOpts = {}
   const twin = (m: THREE.Material): THREE.Material => {
     const had = H.twins.get(m); if (had) return had; const ps = (m.userData.patches as Patch[]) ?? []; if (!(m as THREE.MeshStandardMaterial).isMeshStandardMaterial || m.transparent || ps.some((p) => p.key === 'see-through')) return m;
     const own = m.userData, { patches: _p, ...ud } = own; void _p; m.userData = {}; const t = m.clone(); m.userData = own; Object.assign(t.userData, ud); t.name = m.name + '+see'; patchMaterial(t, ...ps, patch); H.twins.set(m, t); return t; };
-  root.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh && m.layers.mask & 1 && !Array.isArray(m.material)) m.material = twin(m.material); });
+  root.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh && !Array.isArray(m.material)) m.material = twin(m.material); });
   return { update() { const f = engine.focus, c = engine.camera.position, d = c.distanceTo(f); H.at.value.set(f.x, f.y - 0.8, f.z, d > 90 || (c.y - f.y) / d < 0.6 ? 0 : 1); /* closed for pictures taken from elsewhere */ } };
 }

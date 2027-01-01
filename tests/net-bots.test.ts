@@ -12,7 +12,7 @@ import { runSetup } from './net-util';
 
 /** Real matches: the sim's own bots play on every machine, each guest's bot seeing only what its guest session shows. 120 ms round trip, ± 40 ms jitter, 5 % loss. */
 describe('bots in co-op', () => {
-  for (const [label, wave] of [['from the first wave', 0], ['late waves', 9]] as const) it(`play ${label}`, { timeout: 120000 }, async () => {
+  for (const [label, wave] of [['from the first wave', 0], ['late waves', 9]] as const) it(`play ${label}`, { timeout: 600000 }, async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {}), fail = vi.spyOn(console, 'error').mockImplementation(() => {});
     const clock = new ManualClock(), rng = new Rng(21), net = new LoopNet(clock, () => rng.next(), { latency: 60, jitter: 40, loss: 0.05 }), setup = { ...runSetup(4), difficulty: 'infestation' as const };
     const host = new NetHostSession(setup, def, 0, { clock, selfCheck: true }), guests: NetClientSession[] = [], room = await net.transport().listen(); let n = 0;

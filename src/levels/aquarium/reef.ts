@@ -1,6 +1,7 @@
 /** The gardens. West is hot, east is cool, lemon goes where it likes. Few kinds, big shapes, one colour to a bed; the kelp stands along the back, and at night all of it turns itself on. */
 import * as THREE from 'three';
 import type { ArtContext } from '../types';
+import { Rng } from '@/core/rng';
 import { patchMaterial, type Patch } from '@/render/patch';
 import { along, scatter, type Terrain } from '@/kit/terrain';
 import { PLANTS, definePlants, plant, type PlantOpts } from '@/kit/flora';
@@ -93,13 +94,14 @@ export function buildReef(ctx: ArtContext, land: Terrain): { group: THREE.Group;
   const f = land.field, clearOfGate = (x: number, z: number, r: number): boolean => MOUTHS.every((g) => { const dx = x - g.x, dz = z - g.z, d = dx * g.tx + dz * g.tz, l = Math.abs(dx * g.tz - dz * g.tx); return d < -5.6 || d > 5 || l > 3.6 + r; }) && Math.hypot(x - P.cowl.x, z - P.cowl.z) > 2.2 + r && Math.hypot(x - P.arch.x, z - P.arch.z) > 3.4 + r;
   // who stands alone must be seen from the front: nothing big right before them
   const SEEN = [[P.diver.x, P.diver.z, 1.5, 2.6], [P.chest.x, P.chest.z, 2.2, 2.6], [P.valve.x, P.valve.z, 1.5, 1.8], [P.sign.x, P.sign.z, 0.8, 1.2], ...Object.entries(LONE).flatMap(([k, v]): number[][] => (k === 'columns' ? (v as readonly (readonly number[])[]).map((c) => [c[0], c[1], 0.9, 1.2]) : [[(v as readonly number[])[0], (v as readonly number[])[1], k === 'horse' || k === 'pearls' ? 1.2 : 0.7, 1.6]]))] as const;
-  const lonely = (x: number, z: number, r: number): boolean => SEEN.every(([a, c, w, d]) => Math.hypot((x - a) / (w + r), Math.max(0, Math.abs(z - c - d / 2) - d / 2) / (w + r)) > 1);
+  const walk = (x: number, z: number, r: number): boolean => x > 4.4 - r && x < 13.4 + r && Math.abs(z - 23.1) < 1.1 + r * 0.8;   // the crab's own street
+  const lonely = (x: number, z: number, r: number): boolean => !walk(x, z, r) && SEEN.every(([a, c, w, d]) => Math.hypot((x - a) / (w + r), Math.max(0, Math.abs(z - c - d / 2) - d / 2) / (w + r)) > 1);
   const room = (x: number, z: number, r: number): boolean => lonely(x, z, r * 0.8) && LET.every(([ax, az, s]) => Math.hypot(ax - x, az - z) > s * 0.36 + r) && f.road(x, z) > r && f.plot(x, z) > r && roofY(x, z) > height(x, z) + 2.2 && Math.abs(x) < 29.3 - r * 0.5 && Math.abs(z) < 25.3 - r * 0.5 && clearOfGate(x, z, r * 0.6);
   const beds = new Map<K, Spots>(), spot = (x: number, z: number, scale: number, y = height(x, z)): Spots[number] => { const e = 0.15, nx = -(height(x + e, z) - height(x - e, z)) / (2 * e), nz = -(height(x, z + e) - height(x, z - e)) / (2 * e), l = Math.hypot(nx, 1, nz); return { x, y, z, rot: R.range(0, TAU), scale, nx: nx / l, ny: 1 / l, nz: nz / l, r: R.next() }; };
   // nothing hides a building site from the player, who looks down from +z: whatever stands in front of one grows smaller until its picture is clear of the rim, or not at all
   const veils = (k: K, s: Spots[number], q: number): boolean => { const up = PLANTS[KINDS[k].name].h * q, wide = KINDS[k].r * q; return plots.some((p) => { if (p.kind === 'path' || s.z < p.z - 0.3) return false; const dz = s.z - p.z; return Math.hypot(p.x - s.x, dz - Math.min(Math.max(dz, 0), up * 0.95)) < 1.25 + wide * 0.85; }); };
   const all: [number, number, number][] = [];
-  const put = (k: K, s: Spots[number]): void => { for (let i = 0; i < 6; i++) { const q = s.scale * (1 - i * 0.1); if (veils(k, s, q) || !lonely(s.x, s.z, KINDS[k].r * q * 0.8) || s.y + PLANTS[KINDS[k].name].h * q > roofY(s.x, s.z) - 0.5) continue; all.push([s.x, s.z, KINDS[k].r * q]); let b = beds.get(k); if (!b) beds.set(k, (b = [])); b.push(q === s.scale ? s : { ...s, scale: q }); return; } };
+  const put = (k: K, s: Spots[number]): void => { for (let i = 0; i < 6; i++) { const q = s.scale * (1 - i * 0.1); if (veils(k, s, q) || f.plot(s.x, s.z) < KINDS[k].r * q * 0.8 || f.road(s.x, s.z) < KINDS[k].r * q * 0.9 || !lonely(s.x, s.z, KINDS[k].r * q * 0.8) || s.y + PLANTS[KINDS[k].name].h * q > roofY(s.x, s.z) - 0.5) continue; all.push([s.x, s.z, KINDS[k].r * q]); let b = beds.get(k); if (!b) beds.set(k, (b = [])); b.push(q === s.scale ? s : { ...s, scale: q }); return; } };
 
   // ---- reef heads: a few big round rocks, one tall thing off centre, its shoulders, and a low skirt on the side toward the light
   const big: Spots = [];
@@ -113,7 +115,7 @@ export function buildReef(ctx: ArtContext, land: Terrain): { group: THREE.Group;
   const rk = (s: Spots, tint: string, seed: string): void => { group.add(rocks(engine, 'boulder', s, { tex: 'coral', tint, terrain: land, wild: 0.2, wear: 0.3, seed, variants: 2, castShadow: true })); }; rk(big.filter((_, i) => i % 3), '#e6b0b6', 'a'); rk(big.filter((_, i) => i % 3 === 0), '#bfaee0', 'b');
 
   // ---- strays between the heads: a dozen families, thin on purpose
-  const sow = (seed: string, count: number, radius: number, w: (x: number, z: number) => number, scale: [number, number], o: { road?: number; plot?: number; tall?: number; edge?: number; cluster?: number } = {}): Spots => scatter({ def, rng: R.fork(seed), count: Math.round(count * kQ), radius, avoid: { road: o.road ?? 0.35, plot: o.plot ?? 0.3, collider: 0.2, edge: o.edge ?? 0.8 }, mask: (x: number, z: number) => (clearOfGate(x, z, 0.8) ? w(x, z) : 0), cluster: { freq: 0.12, amount: o.cluster ?? 0.9, seed: seed.length * 3.1 }, scale, tall: o.tall });
+  const sow = (seed: string, count: number, radius: number, w: (x: number, z: number) => number, scale: [number, number], o: { road?: number; plot?: number; tall?: number; edge?: number; cluster?: number } = {}): Spots => scatter({ def, rng: new Rng(`sky reef ${seed}`), count: Math.round(count * kQ), radius, avoid: { road: o.road ?? 0.35, plot: o.plot ?? 0.3, collider: 0.2, edge: o.edge ?? 0.8 }, mask: (x: number, z: number) => (clearOfGate(x, z, 0.8) ? w(x, z) : 0), cluster: { freq: 0.12, amount: o.cluster ?? 0.9, seed: seed.length * 3.1 }, scale, tall: o.tall });
   const warm = (x: number): number => smooth(4, -8, x);
   for (const [k, n, hot] of [['finger', 14, 1], ['cloudRose', 8, 1], ['cloudGold', 6, 1], ['cloudVio', 8, 0], ['cloudPearl', 12, 0], ['stagBlue', 5, 0]] as [K, number, number][]) for (const s of sow(k, n, 1.7, (x, z) => (hot ? warm(x) : 1 - warm(x)) * drift(x, z, k.length + hot), [0.9, 1.7])) put(k, s);
 
@@ -125,7 +127,7 @@ export function buildReef(ctx: ArtContext, land: Terrain): { group: THREE.Group;
   for (const [k, s] of beds) { const d: Kind = KINDS[k], g = plant(engine, d.name, s, { terrain: land, vary: 0.06, variants: 2, castShadow: true, ...d.o }); alight(g, glow(d.bio[0], d.bio[1])); group.add(g); }
 
   // ---- kelp: a wood along the back, thinning down the sides
-  const kelp = sow('kelp', 46, 1.35, (x, z) => { const back = smooth(-16, -21, z) * smooth(8.4, 11, Math.abs(x)) * (x < 0 && z > -21.6 ? 0 : 1), side = smooth(24.5, 28, Math.abs(x)) * smooth(-5, -12, z) * 0.55 * (x < 0 ? smooth(2, -3, z) : 1); return clamp01(back + side) * smooth(10.5, 13, roofY(x, z)); }, [1.2, 1.9], { road: 1.3, plot: 1.0, tall: 9, edge: 0.9, cluster: 0.6 }).map((s) => ({ ...s, scale: Math.min(s.scale, (roofY(s.x, s.z) - s.y - 1.4) / 7.0) })).filter((s) => s.scale > 0.7);
+  const kelp = sow('kelp', 64, 1.35, (x, z) => { const back = smooth(-16, -21, z) * smooth(8.4, 11, Math.abs(x)) * (x < 0 && z > -21.6 ? 0 : 1), side = smooth(24.5, 28, Math.abs(x)) * smooth(-5, -12, z) * 0.55 * (x < 0 ? smooth(2, -3, z) : 1); return clamp01(back + side) * smooth(10.5, 13, roofY(x, z)); }, [1.2, 1.9], { road: 1.3, plot: 1.0, tall: 9, edge: 0.9, cluster: 0.6 }).map((s) => ({ ...s, scale: Math.min(s.scale, (roofY(s.x, s.z) - s.y - 1.4) / 7.0) })).filter((s) => s.scale > 0.7);
   const kg = plant(engine, 'aqKelp', kelp, { leaf: '#2f8f5c', leaf2: '#dcec6a', terrain: land, variants: 3 }); alight(kg, glow('#2fd0a0', 0.05)); kg.traverse((o) => { o.receiveShadow = false; }); group.add(kg);   // its own shade is painted in: shadows of leaf on leaf only made it ragged
 
   // ---- anemones: the big ones are let

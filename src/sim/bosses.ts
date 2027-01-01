@@ -1,11 +1,12 @@
-/** Four boss fights. They go for towers, barricades, soldiers and the Lamp; every heavy move is announced: an 'act' for the animation and a 'tell' for the floor, with the towers it will put out of action. */
+/** Four boss fights; the fifth is in monsters/dragon.ts. They go for towers, walls, soldiers and the Hearth; every heavy move is announced: an 'act' for the animation and a 'tell' for the floor, with the towers it will put out of action. */
 import type { JamKind } from './types';
 import { hurtSoldier } from './soldiers';
 import { isFree } from './states';
 import { damageBarricade, jamTower } from './towers';
 import { TICK, type Mob, type TowerX, type World } from './world';
 
-const works = (w: World, x: number, z: number, r: number): TowerX[] => w.towers.filter((t) => t.t.type !== 'pins' && (t.t.x - x) ** 2 + (t.t.z - z) ** 2 < r * r);
+/** the towers beside the road within r, in the order they were built */
+export const works = (w: World, x: number, z: number, r: number): TowerX[] => w.towers.filter((t) => t.t.type !== 'pins' && (t.t.x - x) ** 2 + (t.t.z - z) ** 2 < r * r);
 const ids = (l: TowerX[]): number[] => l.map((t) => t.t.id);
 /** Circle that lands after `dur`: soldiers are hurt, towers in it stand still for `jam` seconds. */
 function slam(w: World, m: Mob, x: number, z: number, r: number, dur: number, dmg: number, jam: number, kind: JamKind, then?: () => void): void {

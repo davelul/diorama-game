@@ -21,6 +21,11 @@ import { createPickups } from './pickups';
 import { createZones } from './zones';
 import { createWeather } from './weather';
 import { createGates } from './gates';
+import { createAim } from './aim';
+import { createEndScene, type EndScene } from './endings';
+import { createGrowth } from './growth';
+import { createPets } from './pets';
+import { createSkyways } from './skyways';
 import { gatesOf } from '@/kit/gates';
 
 /** Let the browser paint the loading screen between heavy steps. */
@@ -30,7 +35,8 @@ export class GameView {
   readonly cam = new CameraRig();
   /** override time of day (photo mode, menus); null = follow the sim */
   dayOverride: number | null = null;
-  private constructor(readonly ctx: ViewCtx, private systems: ViewSystem[], /** the diorama's own lights */ private own: ReturnType<Engine['lights']['mark']>) {}
+  /** victory and defeat as they are played on the island, before the report */ readonly ending: EndScene;
+  private constructor(readonly ctx: ViewCtx, private systems: ViewSystem[], /** the diorama's own lights */ private own: ReturnType<Engine['lights']['mark']>) { this.ending = createEndScene(ctx, this); }
 
   /** `ready`: the diorama stands on the plinth already (it was behind the menu, or in the run before) */
   static async create(engine: Engine, def: LevelDef, state: GameState, localSlots: number[], progress: (p: number) => void = () => {}, ready: LevelArt | null = null): Promise<GameView> {
@@ -38,7 +44,7 @@ export class GameView {
     if (!art) { const build = await loadArt(def.id); progress(0.1); await breathe(); art = await build({ def, rng: new Rng(def.id), engine, quality: engine.quality }); progress(0.55); await breathe(); setUp(engine, def, art); }
     const own = engine.lights.mark();
     const ctx: ViewCtx = { engine, def, art, y: def.height, state, alpha: 1, now: state.time, dt: 0, localSlots, vfx: new Vfx() };
-    const make = [createGates, createPlots, createTowers, createHeroes, createEnemies, createSoldiers, createProjectiles, createPickups, createZones, createWeather]; const systems: ViewSystem[] = [];
+    const make = [createGates, createPlots, createTowers, createHeroes, createEnemies, createSoldiers, createProjectiles, createPickups, createZones, createWeather, createSkyways, createPets, createGrowth, createAim]; const systems: ViewSystem[] = [];
     for (const f of make) { systems.push(f(ctx)); progress(0.55 + 0.3 * (systems.length / make.length)); await breathe(); }
     systems.push(ctx.vfx);
     for (const t of state.unlocked) { design(t, 1); await breathe(); } prewarmTowers(state.unlocked);   // the first of each kind is ready when play begins, the finer ones follow in quiet moments
@@ -74,7 +80,7 @@ export class GameView {
   dispose(): void { disposeArt(this.ctx.engine, this.release()); }
   /** The run is over, the diorama stays: everything the run has put there goes, and what it has set in motion comes to rest. Whoever takes the art looks after it from now on. */
   release(): LevelArt {
-    const { engine, art, def } = this.ctx; for (const s of this.systems) s.dispose?.(); this.systems = []; engine.lights.keepOnly(this.own);
+    const { engine, art, def } = this.ctx; this.ending.reset(); for (const s of this.systems) s.dispose?.(); this.systems = []; engine.lights.keepOnly(this.own);
     def.mechs.forEach((_, i) => art.onMech?.(i, 'idle', -1)); art.onLamp?.(1, 99); for (const g of art.gates?.gates ?? []) { g.open(0); g.glow(0); g.eyes(0, 0, 1, 0, BLACK); } return art;
   }
 }

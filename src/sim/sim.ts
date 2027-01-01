@@ -31,7 +31,7 @@ import { nearMechAt, nearPlotAt, startDash, stepHeroMotion } from './move';
 import type { Path } from './path';
 import { petStep } from './pets';
 import * as plots from './plots';
-import { blankHero, blankPlot, blankStats, handOf } from './setup';
+import { blankHero, blankPlot, blankStats, handOf, seatFor } from './setup';
 import { updateShots } from './shots';
 import { updateSoldiers } from './soldiers';
 import { TOWER_SIM, updateTowers } from './towers';
@@ -81,6 +81,11 @@ export class Sim {
   removePlayer(slot: number): void { const h = this.state.heroes[slot]; if (!h || h.state === 'gone') return; const w = this.w; HERO_SIM[h.hero].off?.(w, w.heroes[slot]); h.state = 'gone'; h.targetId = 0; h.flags = 0; h.dashT = 0; h.again = h.againT = 0; h.over = false; this.state.ready[slot] = false; draft.leaveDraft(w, slot); plots.leave(w, slot); draft.reteam(w); this.prepare(); }
   /** Someone came back: same figure, same charms. */
   restorePlayer(slot: number): void { const h = this.state.heroes[slot]; if (!h || h.state !== 'gone') return; const p = this.spawnPoint(slot); h.x = h.px = p.x; h.z = h.pz = p.z; h.petX = p.x; h.petZ = p.z; h.state = 'alive'; draft.newCalm(this.w); draft.reteam(this.w); this.prepare(); }
+  /** Somebody new carries on with the figure of one who has left. Cards, ranks and what it has done stay with the figure; hand, steps, stars and talents are the new player's, as far as they hold for this Warden (seatFor: whoever keeps the seat in RunSetup.players writes the same), and the waves before are not theirs. */
+  reseat(slot: number, p: PlayerSetup): void {
+    const w = this.w, x = w.heroes[slot]; if (!x) return; const h = x.h, q = seatFor(p, h.hero), hand = handOf({ ...this.setup, players: [q] }, 0); h.hand = bitsOf(hand); h.craft = q.craft; h.since = Math.min(255, this.state.wave - 1); h.woke = ''; this.unlock(hand);
+    x.perks = [...q.perks]; x.talents = new Set(q.talents); x.m = heroMods(h.hero, h.charms, x.perks); x.free = x.m.free; h.buy = (x.m as { buy?: number }).buy ?? h.buy; h.rCharge = Math.min(h.rCharge, x.m.rMax); setDash(x); draft.reteam(w); plots.plotCosts(w);
+  }
   /** Towers a friend brings along. */
   unlock(ids: readonly TowerId[]): void { for (const t of ids) if (TOWERS[t] && !this.state.unlocked.includes(t)) this.state.unlocked.push(t); }
   private active(): HeroX[] { return this.w.heroes.filter((x) => x.h.state !== 'gone'); }
@@ -95,7 +100,7 @@ export class Sim {
     for (const { slot, cmd } of cmds) this.command(slot, cmd);
     if (w.later.length) { const due = w.later.filter((l) => l.t <= w.time); if (due.length) { w.later = w.later.filter((l) => l.t > w.time); const was = w.deal; for (const l of due) { w.deal = l.deal; l.f(); } w.deal = was; } }
     for (const x of w.heroes) this.hero(x);
-    this.clock(); this.mechs(); updateTowers(w); updateMobs(w); w.rebuild(); lampLight(w); updateSoldiers(w);
+    this.clock(); w.mute(() => this.mechs()); updateTowers(w); updateMobs(w); w.rebuild(); lampLight(w); updateSoldiers(w);
     for (const x of w.heroes) shoot(w, x, x.input?.focus ?? 0);
     updateShots(w); updateZones(w); this.pickups(); this.sweep(); this.lamp();
     s.dim += clamp((w.dimT > w.time ? 1 : 0) - s.dim, -0.8 * TICK, 0.9 * TICK); this.sky(); if (s.tick % 15 === 0) plots.plotCosts(w);
@@ -150,7 +155,7 @@ export class Sim {
   /** Compose (or re-compose, when somebody joins) the coming wave and its preview. */
   private prepare(): void {
     const s = this.state; if (s.phase !== 'build') return; const n = Math.max(1, this.active().length); const key = `${s.wave}:${n}`; if (key === this.planKey) return; this.planKey = key; this.plan = this.planFor(s.wave);
-    s.nextWave = previewOf(this.plan.groups); s.waveSize = this.plan.groups.reduce((a, g) => a + g.count, 0); this.coming = this.line(this.plan);
+    s.nextWave = previewOf(this.plan.groups); s.nextTheme = this.plan.theme; s.waveSize = this.plan.groups.reduce((a, g) => a + g.count, 0); this.coming = this.line(this.plan);
   }
   private planFor(wave: number): WavePlan {
     const s = this.state, d = this.def, n = Math.max(1, this.active().length); const given = d.waves?.[wave - 1]; const mods = this.w.mut, players = n, tune = tuneOf(d.id, s.difficulty);
@@ -159,7 +164,7 @@ export class Sim {
   }
   private coming: Spawn[] = [];
   private line(p: WavePlan): Spawn[] {
-    const q: Spawn[] = []; for (const g of p.groups) for (let i = 0; i < g.count; i++) q.push({ t: g.at + i * g.every + (g.enemy === 'ant' && i === g.count - 1 && g.count > 5 ? 1.8 : 0), enemy: g.enemy, path: g.path, hp: g.hp ?? 1, elite: i < (g.elite ?? 0) }); return q.sort((a, b) => a.t - b.t);
+    const q: Spawn[] = []; for (const g of p.groups) for (let i = 0; i < g.count; i++) q.push({ t: g.at + i * g.every + (g.enemy === 'ant' && i === g.count - 1 && g.count > 5 ? 1.8 : 0), enemy: g.enemy, path: g.path, hp: g.hp ?? 1, elite: i < (g.elite ?? 0), lane: g.lane }); return q.sort((a, b) => a.t - b.t);
   }
   private startWave(): void {
     const s = this.state, w = this.w; if (!this.plan) this.prepare(); const p = this.plan!; if (s.buildT >= 5) xp.boon(w, 'rung'); const early = earlyBonus(s); if (early > 0) { s.gold += early; s.goldEarned += early; s.stats.early++; s.score += early * 5; w.emit({ e: 'pickup', kind: 'bigcoin', x: w.heroes[0]?.h.x ?? 0, z: w.heroes[0]?.h.z ?? 0, value: early, by: -1 }); }
@@ -176,7 +181,7 @@ export class Sim {
     }
     if (s.phase !== 'wave') return; if (w.mobs.length < RULES.crowd) this.waveT += TICK;
     this.gates.announce(this.waveT);
-    while (this.queue.length && this.queue[0].t <= this.waveT) { const q = this.queue.shift()!; const m = w.spawn(q.enemy, q.path, 0, { hp: w.hpMul * q.hp, elite: q.elite, planned: true }); if (m.boss) { m.kb = 0; m.ab = 4; m.hold = BOSS_HOLD; m.e.lane = m.laneT = 0; const o = m.path.at(m.path.gate); w.emit({ e: 'entrance', id: m.e.id, type: q.enemy, gate: (m.air ? w.paths.length : 0) + m.path.id, x: o.x, z: o.z, dir: Math.atan2(o.tx, o.tz), dur: insideTime(w, q.enemy, q.path) }); } }
+    while (this.queue.length && this.queue[0].t <= this.waveT) { const q = this.queue.shift()!; const m = w.spawn(q.enemy, q.path, 0, { hp: w.hpMul * q.hp, elite: q.elite, lane: q.lane, planned: true }); if (m.boss) { m.kb = 0; m.ab = 4; m.hold = BOSS_HOLD; m.e.lane = m.laneT = 0; const o = m.path.at(m.path.gate); w.emit({ e: 'entrance', id: m.e.id, type: q.enemy, gate: (m.air ? w.paths.length : 0) + m.path.id, x: o.x, z: o.z, dir: Math.atan2(o.tx, o.tz), dur: insideTime(w, q.enemy, q.path) }); } }
     if (s.tick % 6 === 0) this.gates.show(this.queue, this.waveT); this.tail();
     s.waveLeft = this.queue.length + w.mobs.reduce((n, m) => n + (m.dead ? 0 : 1), 0); if (!w.byId.has(s.bossId) || w.byId.get(s.bossId)!.dead) s.bossId = w.mobs.find((m) => m.boss && !m.dead)?.e.id ?? 0;
     if (s.waveLeft === 0) { this.waveClear(); return; }
@@ -185,7 +190,7 @@ export class Sim {
   /** The last ones: they hurry, most of all while nobody is hitting them, and the next wave may be called on top. */
   private tail(): void {
     const s = this.state, w = this.w; let n = 0, inside = false, boss = false; for (const m of w.mobs) if (!m.dead) { n++; if (m.inside) inside = true; if (m.boss) boss = true; }
-    const few = !this.queue.length && !inside && !boss && n > 0 && n <= Math.max(3, Math.floor(s.waveSize * 0.1)); const can = few && (s.mode === 'endless' || s.wave < s.waves); if (can !== s.canCall) { s.canCall = can; if (can) s.nextWave = previewOf(this.planFor(s.wave + 1).groups); if (!can) s.ready = s.ready.map(() => false); }
+    const few = !this.queue.length && !inside && !boss && n > 0 && n <= Math.max(3, Math.floor(s.waveSize * 0.1)); const can = few && (s.mode === 'endless' || s.wave < s.waves); if (can !== s.canCall) { s.canCall = can; if (can) { const p = this.planFor(s.wave + 1); s.nextWave = previewOf(p.groups); s.nextTheme = p.theme; } if (!can) s.ready = s.ready.map(() => false); }
     for (const m of w.mobs) { const to = few && (m.mode === 'road' || m.mode === 'return') && !m.boss ? (w.time - m.e.hitT < 1.5 ? (n <= 2 ? HURRY.hit : 1.2) : HURRY.mul) : 1; if (m.hurry !== to) m.hurry += clamp(to - m.hurry, -TICK * 3, (TICK * (HURRY.mul - 1)) / HURRY.ramp); }
   }
   /** `call`: the next wave is wanted while the last few of this one are still walking. */

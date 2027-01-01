@@ -8,11 +8,21 @@ export const BRASS = '#e8b04a', WOOD = '#d9a869';
 /** Bends the normals toward those of a ball: the shade then crosses a face or a head of hair as one calm curve. */
 export function calm(g: THREE.BufferGeometry, c: P3, k: number, s: P3 = [1, 1, 1]): THREE.BufferGeometry { const P = g.attributes.position, N = g.attributes.normal, a = new THREE.Vector3(), b = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { a.set((P.getX(i) - c[0]) / s[0], (P.getY(i) - c[1]) / s[1], (P.getZ(i) - c[2]) / s[2]).normalize(); b.fromBufferAttribute(N, i).lerp(a, k).normalize(); N.setXYZ(i, b.x, b.y, b.z); } return g; }
 
-export interface HeadOpts { skin: string; /** half width of the cheeks and of the skull, how far the chin comes down, how pointed it is */ cheek?: number; skull?: number; chin?: number; jaw?: number; ears?: boolean; neck?: number; kind?: number }
-/** The head all four share the build of: big round skull, small chin, a flat front for the drawing. Local to the bone 'head' (its origin is the top of the neck). */
+export interface HeadOpts { skin: string; /** half width of the cheeks and of the skull, how far the chin comes down, how pointed it is */ cheek?: number; skull?: number; chin?: number; jaw?: number; /** how wide the face stays between cheek and chin: 0.5 = a heart, 0.62 = an egg, 0.8 = square */ full?: number; ears?: boolean; neck?: number; kind?: number }
+/**
+ * Ten faces, not one egg with ten wigs. `was` = the cheek the hero file had while everybody shared one head: as long as it still says that, the shape here is used; a file that gives a cheek of its own decides for itself.
+ * narrow and long: Ravn, Ylva · oval: Saga, Nål · heart: Linnea · round: Rune, Tora, Flint · firm jaw: Tinn · broad and short: Embla
+ */
+const FACES: Record<string, { was: number; cheek: number; jaw: number; chin: number; full: number; skull?: number }> = {
+  linnea: { was: 0.220, cheek: 0.214, jaw: 0.036, chin: 0.004, full: 0.54 }, saga: { was: 0.218, cheek: 0.207, jaw: 0.046, chin: -0.003, full: 0.64 }, rune: { was: 0.224, cheek: 0.231, jaw: 0.060, chin: 0.026, full: 0.70 },
+  tinn: { was: 0.220, cheek: 0.213, jaw: 0.090, chin: -0.002, full: 0.78 }, flint: { was: 0.222, cheek: 0.227, jaw: 0.044, chin: 0.022, full: 0.62 }, naal: { was: 0.216, cheek: 0.207, jaw: 0.034, chin: 0.004, full: 0.56 },
+  tora: { was: 0.224, cheek: 0.230, jaw: 0.078, chin: 0.014, full: 0.72 }, embla: { was: 0.221, cheek: 0.223, jaw: 0.066, chin: 0.018, full: 0.68 }, ylva: { was: 0.217, cheek: 0.203, jaw: 0.052, chin: -0.012, full: 0.68 }, ravn: { was: 0.222, cheek: 0.200, jaw: 0.040, chin: -0.014, full: 0.60 },
+};
+/** The head all of them share the build of: big round skull, small chin, a flat front for the drawing. Local to the bone 'head' (its origin is the top of the neck). */
 export function head(b: FigureBuilder, d: Dims, o: HeadOpts): void {
+  const own = FACES[b.who]; if (own && (o.cheek === undefined || Math.abs(o.cheek - own.was) < 1e-6)) o = { ...o, ...own };
   const S = o.skull ?? 0.246, C = o.cheek ?? 0.226, y0 = o.chin ?? 0.012, J = o.jaw ?? 0.060, e = d.eyeY, T = d.topY;
-  const R: Ring[] = [{ y: y0, w: 0, f: 0, b: 0, z: 0.085 }, { y: y0 + 0.010, w: J, f: 0.070, b: 0.060, z: 0.085 }, { y: lerp(y0, e, 0.26), w: lerp(J, C, 0.62), f: 0.150, b: 0.145, z: 0.045 }, { y: lerp(y0, e, 0.58), w: C * 0.965, f: 0.196, b: 0.195, z: 0.016 }, { y: e, w: C * 1.02, f: 0.212, b: 0.226, z: 0.004 }, { y: lerp(e, T, 0.36), w: S, f: 0.222, b: 0.236, z: -0.002 }, { y: lerp(e, T, 0.68), w: S * 0.86, f: 0.196, b: 0.206, z: -0.006 }, { y: lerp(e, T, 0.90), w: S * 0.52, f: 0.120, b: 0.124, z: -0.008 }, { y: T, w: 0, f: 0, b: 0, z: -0.008 }];
+  const R: Ring[] = [{ y: y0, w: 0, f: 0, b: 0, z: 0.085 }, { y: y0 + 0.010, w: J, f: 0.070, b: 0.060, z: 0.085 }, { y: lerp(y0, e, 0.26), w: lerp(J, C, o.full ?? 0.62), f: 0.150, b: 0.145, z: 0.045 }, { y: lerp(y0, e, 0.58), w: C * (0.965 + 0.10 * ((o.full ?? 0.62) - 0.62)), f: 0.196, b: 0.195, z: 0.016 }, { y: e, w: C * 1.02, f: 0.212, b: 0.226, z: 0.004 }, { y: lerp(e, T, 0.36), w: S, f: 0.222, b: 0.236, z: -0.002 }, { y: lerp(e, T, 0.68), w: S * 0.86, f: 0.196, b: 0.206, z: -0.006 }, { y: lerp(e, T, 0.90), w: S * 0.52, f: 0.120, b: 0.124, z: -0.008 }, { y: T, w: 0, f: 0, b: 0, z: -0.008 }];
   const g = calm(loft(R, { seg: 22, sub: 2 }), [0, e + 0.02, -0.02], 0.72, [1, 1.12, 1]);
   b.add(g, { bone: 'head', mat: o.kind ?? M.face, color: o.skin, ao: 'head', aoMul: 0.7, uv: (p) => [Math.atan2(p.x, p.z + 0.03) * 0.235, p.y - e] });
   b.add(rod(o.neck ?? 0.052, (o.neck ?? 0.052) * 0.95, -0.075, 0.07, 9), { bone: 'head', mat: M.skin, color: o.skin, ao: '', ink: 0.5, at: [0, 0, 0.004] });

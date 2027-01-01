@@ -12,7 +12,7 @@ const ADD = { transparent: true, depthWrite: false, blending: THREE.CustomBlendi
 /** a bow of light over the basin: six flat ribbons, brushed out at both ends. It goes with the sun */
 export function rainbow(at: V3, R: number, yaw: number, a0 = 0.12, a1 = 2.5): THREE.Mesh {
   const g = new THREE.PlaneGeometry(1, 1, 48, 1), p = g.attributes.position, w = R * 0.2; for (let i = 0; i < p.count; i++) { const u = p.getX(i) + 0.5, v = p.getY(i) + 0.5, a = lerp(a0, a1, u), r = R + (v - 0.5) * w; p.setXYZ(i, Math.cos(a) * r, Math.sin(a) * r, 0); } g.rotateX(-0.12).rotateY(yaw).translate(...at); g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...ADD, side: THREE.DoubleSide, uniforms: { ...CEL_UNIFORMS, uNight: U.uNight }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.0); }',
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'rainbow', ...ADD, side: THREE.DoubleSide, uniforms: { ...CEL_UNIFORMS, uNight: U.uNight }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.0); }',
     fragmentShader: /* glsl */`${CEL_GLSL} uniform float uNight; varying vec2 vUv;
       void main(){ float x = vUv.y*6.0, i = floor(x); vec3 c = i < 1.0 ? vec3(0.42, 0.34, 0.86) : i < 2.0 ? vec3(0.16, 0.56, 0.92) : i < 3.0 ? vec3(0.22, 0.78, 0.52) : i < 4.0 ? vec3(0.98, 0.86, 0.26) : i < 5.0 ? vec3(0.98, 0.55, 0.20) : vec3(0.94, 0.28, 0.34);
         // the brush runs dry: each ribbon ends in its own strokes
@@ -33,7 +33,7 @@ mat3 facing(vec3 d){ vec3 f = normalize(d), r = normalize(cross(vec3(0,1,0), f))
 const BODY = /* glsl */`if (uFry.x < 0.5) { float fl = sin(uTime*(17.0 + 3.0*fract(aP.w*0.37)) + aO.w)*0.95 + 0.25; float s = sign(aW), w = abs(aW); if (w > 0.005) { transformed.x = s*cos(fl)*w; transformed.y += sin(fl)*w; } } else if (uFry.x < 1.5) transformed.x += sin(aW*9.0 - uTime*9.0 + aP.w)*0.045*smoothstep(0.2, -0.36, aW);`;
 const swarm = (name: string, g: THREE.InstancedBufferGeometry, list: Fry[], mat: THREE.MeshStandardMaterial, kind: number, up = 0): THREE.Mesh => {
   const n = list.length, a = new Float32Array(n * 4), p = new Float32Array(n * 4), c = new Float32Array(n * 3), k = new THREE.Color(); list.forEach((f, i) => { a.set([...f.at, f.phase], i * 4); k.set(f.color); p.set([f.r, f.speed, f.size, i], i * 4); c.set([k.r, k.g, k.b], i * 3); }); g.setAttribute('aO', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('aP', new THREE.InstancedBufferAttribute(p, 4)); g.setAttribute('aC', new THREE.InstancedBufferAttribute(c, 3)); g.instanceCount = n;
-  patchMaterial(mat, { key: 'temple-fry', uniforms: { uFry: { value: new THREE.Vector2(kind, up) } }, vertexPars: WAY,
+  mat.name = 'temple small fry'; patchMaterial(mat, { key: 'temple-fry', uniforms: { uFry: { value: new THREE.Vector2(kind, up) } }, vertexPars: WAY,
     vertexNormal: '{ float t0 = uTime*aP.y + aO.w; objectNormal = facing(way(t0 + 0.05) - way(t0) + vec3(1e-5))*objectNormal; }', vertexPos: `vTc = aC; { ${BODY} float t1 = uTime*aP.y + aO.w; vec3 c0 = way(t1); transformed = c0 + facing(way(t1 + 0.05) - c0 + vec3(1e-5))*(transformed*aP.z); }`, fragPars: 'varying vec3 vTc;', fragColor: 'diffuseColor.rgb *= vTc;' });
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.name = name; m.customDepthMaterial = depthMaterialFor(mat); return m;
 };

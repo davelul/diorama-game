@@ -8,6 +8,7 @@ import { TAU, lerp, noise2, smooth } from '@/core/math';
 import { rune } from '../kit/runes';
 import { cap, egg, skin, smin, type Sdf } from '@/levels/oasis/sdf';
 import { BIRCHES, CAIRNS, DEER, HALF, ICE_Y, ROUTES, SUMMIT, VARDE, at3, ground, lakeD } from './land';
+import { STRANDS } from './strands';
 
 const GREY = ['#8f94b4', '#7d83a8', '#a3a6bf', '#878aa6', '#9a96ae'];
 /** a cairn: courses of flat stones, each a little smaller and turned, one that has slipped */
@@ -59,6 +60,8 @@ export function icefall(b: Batch): void {
   const R = new Rng('icefall'), [x0, x1] = SPILL, W = x1 - x0, long = (x: number): number => { const u = (x - x0) / W; return (4.5 + 10.5 * Math.sin(Math.min(1, Math.max(0, u)) * Math.PI) ** 0.7) * (0.55 + 0.75 * noise2(x * 0.28 + 3, 7)); };
   for (let row = 0; row < 3; row++) for (let x = x0 + 0.4 + row * 0.35; x < x1 - 0.3; ) { const r = [R.range(0.75, 1.15), R.range(0.42, 0.72), R.range(0.18, 0.34)][row], l = long(x) * [0.8, 1.0, 0.7][row] * R.range(0.75, 1.1), out = [0.35, 1.0, 1.5][row] + R.range(-0.1, 0.25), lean = R.range(-0.12, 0.12);
     b.add(tube([[x, ICE_Y - 0.22, HALF - 1.2], [x, ICE_Y - 0.20 - r * 0.25, HALF + out * 0.55], [x, ICE_Y - 1.3, HALF + out], [x + lean, ICE_Y - 0.45 * l, HALF + out + 0.15], [x + lean * 2, ICE_Y - l, HALF + out]], (t) => r * (0.50 + 0.55 * smooth(0, 0.3, t)) * (1 - 0.94 * smooth(0.42, 1, t) ** 1.15), { around: 7, seg: 12 }).paint((_x, y) => { const d = smooth(ICE_Y - 0.4, ICE_Y - 7, y); return [1 - 0.30 * d, 1 - 0.13 * d, 1]; }), row === 0 ? 'snow' : 'ice', { color: ['#a9d6f4', '#c6ecfb', '#f2fbff'][row], top: 'none' }); x += r * [1.25, 2.2, 4.6][row] * R.range(0.9, 1.3); }
+  // and what has leaked out from under the glacier
+  STRANDS.forEach((p, i) => { const r = R.range(0.34, 0.62) * (i % 3 === 1 ? 0.6 : 1); b.add(tube(p, (t) => r * (0.55 + 0.5 * smooth(0, 0.25, t)) * (1 + 0.16 * Math.sin(t * 19 + i)) * (1 - 0.95 * smooth(0.5, 1, t) ** 1.2), { around: 7, seg: 14 }), i % 3 === 1 ? 'snow' : 'ice', { color: ['#a9d6f4', '#f2fbff', '#c6ecfb'][i % 3], top: 'none' }); });
 }
 /** a whale of cloud, from a country where all of this is sea */
 const whaleF: Sdf = (x0, y, z) => { const x = Math.abs(x0); let d = egg(x, y, z, [0, 0, 2.4], [2.9, 2.6, 6.2]); d = smin(d, cap(x, y, z, [0, 0.3, -2], [0, 1.3, -8.4], 1.7, 0.42), 1.6); d = smin(d, cap(x, y, z, [0, 1.35, -8.2], [3.3, 2.1, -10.2], 0.5, 0.24), 0.5); d = smin(d, cap(x, y, z, [2.2, -1.0, 3.2], [5.6, -2.2, 0.6], 0.55, 0.24), 0.5); return smin(d, cap(x, y, z, [0, 2.1, -1.6], [0, 2.9, -2.8], 0.45, 0.16), 0.4); };

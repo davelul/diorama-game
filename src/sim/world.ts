@@ -7,7 +7,7 @@ import { clamp } from '@/core/math';
 import { Rng } from '@/core/rng';
 import type { LevelDef } from '@/levels/types';
 import { bare, pairs } from './bless';
-import { elementMul, elementOf, elCode, mark, type Deal } from './elements';
+import { elementMul, elementOf, elCode, mark, order, type Deal } from './elements';
 import { weaponEl } from './heroes/core';
 import type { HeroMods, TeamMods } from './mods';
 import { doorMul, MONSTER_SIM } from './monsters';
@@ -28,6 +28,8 @@ export function registry<K extends string, T>(part: 'zones' | 'soldiers' | 'shot
   return (kind) => { if (!all) { const made: Partial<Record<K, T>> = {}; for (const t of tables()) for (const s of Object.values(t) as { [P in typeof part]?: Partial<Record<K, T>> }[]) for (const k in s?.[part]) { if (made[k as K]) throw new Error(`two rules for ${part}: ${k}`); made[k as K] = s[part]![k as K]; } all = made; } return all[kind]; };
 }
 export const SEG = { n: 9, gap: 0.95 };
+/** What is left of a push when a raised door has caught the blow. */
+const PUSHED = 0.25;
 
 export interface Mob {
   e: Enemy_; d: EnemyDef; r: number; h: number; y: number; vx: number; vz: number; dead: boolean;
@@ -168,11 +170,11 @@ export class World {
     const eff = Math.min(e.hp, amt) + (raw - amt); e.hp -= amt; this.credit(by, eff);
     if (dot) { if (m.dot === 0) { m.dotT = t; } m.dot += raw; m.dotSrc = src; m.dotBy = by; }
     else { e.hitT = t; const hit: Extract<SimEvent, { e: 'hit' }> = { e: 'hit', id: e.id, x: e.x, y: m.y, z: e.z, dmg: Math.round(raw * 10) / 10, crit, src }; if (door < 1) hit.g = 1; this.emit(hit); }
-    if (!shared && m.stitchT > t) for (const o of this.mobs) if (o !== m && !o.dead && o.stitch === m.stitch && o.stitchT > t) this.damage(o, raw * m.stitchK, 'needle', by, 99, false, dot, true);
+    if (!shared && m.stitchT > t) this.mute(() => { for (const o of this.mobs) if (o !== m && !o.dead && o.stitch === m.stitch && o.stitchT > t) this.damage(o, raw * m.stitchK, 'needle', by, 99, false, dot, true); });   // along the thread: from no side
     if (e.hp <= 0 && !m.dead) this.kill(m, by); const J = D.jump; if (J && J.left > 0 && !dot && !shared) this.jump(m, raw * 0.5, J); return eff;
   }
-  /** A tempered blow goes on to the nearest other within three steps, for half, as storm. */
-  private jump(m: Mob, dmg: number, J: { by: number; left: number }): void { J.left--; let b: Mob | null = null, bd = 1e9; for (const o of this.query(m.e.x, m.e.z, 3, Q.elements)) { if (o === m) continue; const d = (o.e.x - m.e.x) ** 2 + (o.e.z - m.e.z) ** 2; if (d < bd) { bd = d; b = o; } } if (b) { const o = b; this.with({ el: elCode('storm'), jump: null }, () => this.damage(o, dmg, 'spark', J.by)); } }
+  /** A tempered blow goes on to the nearest other within three steps, for half, as storm. It comes from the one that was hit, not from the tower. */
+  private jump(m: Mob, dmg: number, J: { by: number; left: number }): void { J.left--; let b: Mob | null = null, bd = 1e9; for (const o of this.query(m.e.x, m.e.z, 3, Q.elements)) { if (o === m) continue; const d = (o.e.x - m.e.x) ** 2 + (o.e.z - m.e.z) ** 2; if (d < bd) { bd = d; b = o; } } if (b) { const o = b; this.with({ el: elCode('storm'), jump: null }, () => this.from(m.e.x, m.e.z, () => this.damage(o, dmg, 'spark', J.by))); } }
   /** What a blow of this one carries when nobody has said otherwise. */
   private elOf(by: number): number { if (by < 0) return 0; if (by < 100) { const h = this.heroes[by]; return h ? weaponEl(this, h) : 0; } const t = this.towerOf(by); return t ? t.el || elCode(elementOf(t.t)) : 0; }
   private credit(by: number, dmg: number): void { if (by < 0) return; if (by < 100) { const h = this.heroes[by]; if (h) h.h.damage += dmg; } else { const t = this.towerOf(by); if (t) t.t.damage += dmg; } }
@@ -192,14 +194,17 @@ export class World {
   confuse(m: Mob, dur: number): boolean { const t = this.time; if (m.boss || m.mode !== 'road' || t < m.confImm) return false; m.confT = t + dur * m.cc; m.confImm = t + dur + 6.5; return true; }
   burn(m: Mob, dps: number, dur: number, by: number): void { const t = this.time; if (m.burnT < t) { m.burnN = 0; m.burn = 0; } m.burn = Math.max(m.burn, dps); m.burnN = Math.min(3, m.burnN + 1); m.burnT = t + dur; m.burnBy = by; }
   poison(m: Mob, dps: number, dur: number, by: number): void { const t = this.time; if (m.poisonT < t || dps >= m.poison) { m.poison = dps; m.poisonBy = by; } m.poisonT = Math.max(m.poisonT, t + dur); }
-  knock(m: Mob, dist: number): void { m.kb = Math.min(8, m.kb + dist * (m.boss ? 0.12 : m.d.cost > 8 ? 0.4 : 1)); }
+  /** Is this blow stopped by a raised door? Asked with the same origin as damage(), so before or after it makes no difference. */
+  caught(m: Mob, by: number): boolean { return !this.muted && doorMul(this, m, by) < 1; }
+  /** `by`: whose blow throws it, if it is one: a door that has caught it holds most of the push as well. */
+  knock(m: Mob, dist: number, by?: number): void { if (by !== undefined && this.caught(m, by)) dist *= PUSHED; m.kb = Math.min(8, m.kb + dist * (m.boss ? 0.12 : m.d.cost > 8 ? 0.4 : 1)); }
   isAir(m: Mob): boolean { return m.e.alt > 1.25; }
-  /** Everything in a circle; damage falls to 60 % at the rim. */
+  /** Everything in a circle; damage falls to 60 % at the rim. It comes from the middle of the circle, whoever has thrown it. */
   blast(x: number, z: number, r: number, dmg: number, src: HitSrc, by: number, o: { ap?: number; stun?: number; knock?: number; ground?: boolean; airMul?: number; flat?: boolean; skip?: number } = {}): number {
-    let n = 0; for (const m of [...this.query(x, z, r, 3)]) {
+    return this.from(x, z, () => { let n = 0; for (const m of order(this, [...this.query(x, z, r, Q.zones)], this.deal.el, by)) {
       const air = this.isAir(m); if (o.ground && air) continue; if (m.e.id === o.skip) continue; const f = o.flat ? 1 : 1 - 0.4 * clamp((Math.sqrt(this.dist2(m, x, z)) - m.r) / r, 0, 1);
-      if (o.stun) this.stun(m, o.stun, 'stun'); if (o.knock) this.knock(m, o.knock); this.damage(m, dmg * f * (air ? o.airMul ?? 1 : 1), src, by, o.ap ?? 0); n++;
-    } return n;
+      if (o.stun) this.stun(m, o.stun, 'stun'); if (o.knock) this.knock(m, o.knock, by); this.damage(m, dmg * f * (air ? o.airMul ?? 1 : 1), src, by, o.ap ?? 0); n++;
+    } return n; });
   }
   addZone(kind: ZoneKind, x: number, z: number, r: number, dur: number, owner: number, o: Partial<ZoneX> = {}): ZoneX {
     const z2: Zone = { id: this.nextId++, kind, x, z, r, t: 0, dur, owner, dir: 0, len: 0, path: -1, v: 0, p: 0 }; this.state.zones.push(z2); const zx: ZoneX = { z: z2, dps: 0, slow: 1, by: owner, src: 'fire', tick: 0, mul: 1, follow: null, chase: 0, prey: null, boostR: 0, boost: 0, onEnd: null, pull: null, deal: this.deal, ...o }; this.zones.push(zx); return zx;

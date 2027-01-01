@@ -48,28 +48,38 @@ export interface PartOpts {
   /** leave out of the coarse copy */
   fine?: boolean;
 }
+/** which of nine locks carry the band of light: 0 none, 1 a calm arc, 2 an arc with one long point */
+const BAND = [1, 2, 0, 1, 1, 0, 2, 1, 0];
+/** what keeps its shape in a dash, 0..1: whatever hangs on the head, the hands, the feet or the weapon is solid, sleeves and trousers give a little, cloth and tails are drawn out */
+const STIFF: Record<string, number> = { head: 1, handL: 1, handR: 1, armLL: 1, armLR: 1, footL: 1, footR: 1, legLL: 1, legLR: 1, bow: 1, arrow: 1, armUL: 0.7, armUR: 0.7, legUL: 0.6, legUR: 0.6, purse: 1, hammer: 1 };
 const FLOATS = { position: 3, normal: 3, color: 3, aUv: 2, aMat: 4, aBone: 4, aBone2: 4 } as const;
 /** the hand-painted gradient over the whole figure: cooler toward the ground, warmer and lighter at the head */
 const wash = (c: THREE.Color, y: number): void => { const t = Math.min(1, Math.max(0, y / 1.15)); c.r *= 0.86 + 0.16 * t; c.g *= 0.86 + 0.15 * t; c.b *= 0.95 + 0.04 * t; };
 
 export class FigureBuilder {
   private A: Record<keyof typeof FLOATS, number[]> = { position: [], normal: [], color: [], aUv: [], aMat: [], aBone: [], aBone2: [] };
-  private idx: number[] = []; private groups: { g: string; a: number; b: number; ia: number; ib: number; mul: number }[] = [];
+  private idx: number[] = []; private locks = 0; private hard: Float32Array | null = null; private groups: { g: string; a: number; b: number; ia: number; ib: number; mul: number }[] = [];
+  /** whose figure this is (a hero id), for the parts that come in ten shapes */ who = '';
   /** triangles per bone, to see where they go */ tris: Record<string, number> = {};
   constructor(readonly rig: Rig) {}
+  private stiff(i: number): number { if (!this.hard) { const R = this.rig; this.hard = new Float32Array(R.n); for (let b = 0; b < R.n; b++) { let j = b; while (j >= 0) { const s = STIFF[R.names[j]]; if (s !== undefined) { this.hard[b] = s; break; } j = R.parent[j]; } } } return this.hard[i]; }
   add(geom: THREE.BufferGeometry, o: PartOpts): this {
     if (LOD.k > 2) { geom.computeBoundingSphere(); const q = o.scale === undefined ? 1 : typeof o.scale === 'number' ? o.scale : Math.max(...o.scale); if (o.fine || (geom.boundingSphere!.radius * q < 0.036 && !o.bone.startsWith('str'))) { geom.dispose(); return this; } } // too small to matter in a shadow
     const P = geom.attributes.position, N = geom.attributes.normal, UV = geom.attributes.uv, n = P.count, base = this.A.position.length / 3, ia = this.idx.length, R = this.rig;
     const b = R.index(o.bone), b2 = o.bone2 ? R.index(o.bone2) : b, rest = R.rest, at = o.at ?? [0, 0, 0], s = o.scale === undefined ? [1, 1, 1] : typeof o.scale === 'number' ? [o.scale, o.scale, o.scale] : o.scale, ox = o.abs ? 0 : rest[b * 3], oy = o.abs ? 0 : rest[b * 3 + 1], oz = o.abs ? 0 : rest[b * 3 + 2];
     const r = o.rot ?? [0, 0, 0], q = new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0], r[1], r[2], 'YXZ')), v = new THREE.Vector3(), nn = new THREE.Vector3(), L = new THREE.Vector3(), c = new THREE.Color(), fn = typeof o.color === 'function' ? o.color : null, fixed = fn ? null : new THREE.Color((o.color as THREE.ColorRepresentation) ?? (o.tint ? '#ffffff' : '#b0b0b0'));
     const flip = s[0] * s[1] * s[2] < 0, pt = PAT[o.pat ?? 'none'] + 32 * PAL[o.pal ?? 'ink'] + (o.fold ? 1024 * (Math.min(15, Math.abs(Math.round(o.fold))) + (o.fold < 0 ? 16 : 0)) : 0);
+    const hairy = o.mat === M.hair || o.mat === M.sulphur, lit = hairy && o.crown ? BAND[this.locks++ % 9] : 0, hd = hairy && R.has('head') ? R.index('head') : -1, far = (x: string): number => (x === 'head' ? 0 : 1);
     for (let i = 0; i < n; i++) {
       L.fromBufferAttribute(P, i); v.set(L.x * s[0], L.y * s[1], L.z * s[2]).applyQuaternion(q); nn.set(N.getX(i) / s[0], N.getY(i) / s[1], N.getZ(i) / s[2]).applyQuaternion(q).normalize(); v.x += at[0] + ox; v.y += at[1] + oy; v.z += at[2] + oz;
       this.A.position.push(v.x, v.y, v.z); this.A.normal.push(nn.x, nn.y, nn.z); const u0 = UV ? UV.getX(i) : 0, v0 = UV ? UV.getY(i) : 0;
       if (fixed) c.copy(fixed); else c.set(fn!(L, u0, v0)); if (o.mat !== M.glow) wash(c, v.y); this.A.color.push(c.r, c.g, c.b);
-      let uv: [number, number] = o.uv ? o.uv(L, u0, v0) : [u0, v0]; if (o.crown) { const x = v.x - o.crown[0], y = v.y - o.crown[1], z = v.z - o.crown[2]; uv = [uv[0], Math.asin(y / (Math.hypot(x, y, z) || 1)) / 1.5708 + 0.60 - (o.band ?? 0.60)]; } this.A.aUv.push(uv[0], uv[1]);
-      this.A.aMat.push(o.mat + (o.tint ? 64 : 0), o.mat === M.glow ? o.glow ?? 1 : typeof o.along === 'function' ? o.along(L, u0, v0) : o.along ?? v0, pt, 1);
-      const k = o.skin?.(u0, v0, v), ink = o.ink ?? 1; if (k) { this.A.aBone.push(R.index(k[0]), R.index(k[1]), k[2], ink); if (k.length > 3) this.A.aBone2.push(R.index(k[3]!), R.index(k[4]!), k[5]!, k[6]!); else this.A.aBone2.push(0, 0, 0, 0); } else { this.A.aBone.push(b, b2, o.w ? Math.min(1, Math.max(0, o.w(L.x, L.y, L.z))) : 0, ink); this.A.aBone2.push(0, 0, 0, 0); }
+      let uv: [number, number] = o.uv ? o.uv(L, u0, v0) : [u0, v0]; if (o.crown) { const x = v.x - o.crown[0], y = v.y - o.crown[1], z = v.z - o.crown[2]; uv = [uv[0], Math.asin(y / (Math.hypot(x, y, z) || 1)) / 1.5708 + 0.60 - (o.band ?? 0.60)]; } const k = o.skin?.(u0, v0, v);
+      if (hairy) { // the light lies on the head, not on tails and braids: what hangs from a chain is moved out of its reach
+        let w = !o.crown ? 1 : k ? (1 - k[2]) * far(k[0]) + k[2] * far(k[1]) : b === hd ? 0 : 1; if (o.crown && k && k.length > 3) w = w * (1 - k[6]!) + ((1 - k[5]!) * far(k[3]!) + k[5]! * far(k[4]!)) * k[6]!; w = Math.min(1, Math.max(0, (w - 0.03) / 0.32)); uv = [uv[0], uv[1] + 2.4 * w]; }
+      this.A.aUv.push(uv[0], uv[1]);
+      this.A.aMat.push(o.mat + (o.tint ? 64 : 0), o.mat === M.glow ? o.glow ?? 1 : hairy ? lit + Math.min(0.995, Math.max(0, typeof o.along === 'function' ? o.along(L, u0, v0) : o.along ?? v0)) : typeof o.along === 'function' ? o.along(L, u0, v0) : o.along ?? v0, pt, 1);
+      const ink = o.ink ?? 1; if (k) { this.A.aBone.push(R.index(k[0]), R.index(k[1]), k[2], ink); if (k.length > 3) this.A.aBone2.push(R.index(k[3]!), R.index(k[4]!), k[5]!, k[6]!); else this.A.aBone2.push(0, 0, 0, -(this.stiff(R.index(k[0])) * (1 - k[2]) + this.stiff(R.index(k[1])) * k[2])); } else { const w = o.w ? Math.min(1, Math.max(0, o.w(L.x, L.y, L.z))) : 0; this.A.aBone.push(b, b2, w, ink); this.A.aBone2.push(0, 0, 0, -(this.stiff(b) * (1 - w) + this.stiff(b2) * w)); }
     }
     const I = geom.index, m = I ? I.count : n, ok = (i: number): boolean => o.keep!(L.fromBufferAttribute(P, i), nn.fromBufferAttribute(N, i));
     for (let i = 0; i < m; i += 3) { const a = I ? I.getX(i) : i, d = I ? I.getX(i + 1) : i + 1, e = I ? I.getX(i + 2) : i + 2; if (o.keep && !ok(a) && !ok(d) && !ok(e)) continue; /* slivers at poles */ if (same(P, a, d) || same(P, d, e) || same(P, a, e)) continue; if (flip) this.idx.push(base + a, base + e, base + d); else this.idx.push(base + a, base + d, base + e); }

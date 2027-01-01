@@ -1,6 +1,6 @@
 /** The caravan has stopped for the night: three tents, carpets (three of them in the air), tea, and far more lanterns than anyone needs. */
 import { Batch, Geo, ball, box, catenary, lathe, log, ring, rope, sheet, tube, type V2, type V3 } from '@/kit';
-import { lerp } from '@/core/math';
+import { lerp, smooth } from '@/core/math';
 import { FIRE, FLAGS, POLES, TENTS, height } from './land';
 import type { Carpets } from './cloth';
 
@@ -43,9 +43,31 @@ export function camp(b: Batch, rugs: Carpets): void {
   for (const [x, z, r, c] of [[49.8, 24.2, 0.3, INDIGO], [50.6, 25.6, 0.9, ROSE], [49.6, 25.4, 0.1, SAFFRON], [36.4, 40.2, 0.5, TEAL], [35.4, 41.2, 1.1, PLUM], [44.4, 41.6, 0.2, SAFFRON]] as const) { const h = 0.75 + R.range(0, 0.25); b.at([x, height(x, z), z], r, () => { b.add(box(1.3, h, 0.95, { bevel: 0.14 }), 'knit', { at: [0, h / 2, 0], color: c, jitter: 0.05 }); for (const q of [-0.36, 0.36]) b.add(box(0.07, h + 0.04, 0.99, { bevel: 0.02 }), 'rope', { at: [q, h / 2, 0], color: '#ead6ac' }); }); }
   b.at([44.6, height(44.6, 16.2), 16.2], -0.35, () => { b.add(box(2.6, 0.95, 1.0, { bevel: 0.05 }), 'wood.dark', { at: [0, 0.48, 0], color: '#7a4a34' }); b.add(box(2.7, 0.16, 1.1, { bevel: 0.04 }), 'wood.dark', { at: [0, 1.0, 0], color: '#8c583c' }); for (const q of [-1, 0, 1]) b.add(box(0.12, 1.14, 1.14, { bevel: 0.02 }), 'brass', { at: [q * 1.0, 0.53, 0] }); b.add(ball(0.13, 8), 'brass.polished', { at: [0.5, 0.72, 0.53] }); });
 }
-/** those who go the other way, outside: three on a carpet, and a lamp */
+/** those who go the other way, outside: three on flying carpets, each in a cloak and a turban, legs crossed, holding a lantern out over the edge */
 export function riders(b: Batch): void {
-  for (const [dx, dy, dz, c, e] of [[0, 0, 4.2, ROSE, SAFFRON], [3.6, 0.9, -1.6, INDIGO, CREAM], [-3.2, -0.6, -3.6, TEAL, SAFFRON]] as const) b.at([dx, dy, dz], 0, () => { b.add(sheet(3, 9, (u, v) => [(u - 0.5) * 2.3, 0.20 * Math.sin(v * 8 + dx), (v - 0.5) * 4.2], { thick: 0.07, sway: (_u, v) => [0, 0.22, 0, 0.3 + v] }), 'canvas', { color: c, bucket: 'solid', top: 'none' }); for (const s of [-1, 1]) b.add(box(0.20, 0.10, 4.0, { bevel: 0 }), 'canvas', { at: [s * 1.0, 0.10, 0], color: e, top: 'none' }); b.add(lathe([[0, 0], [0.55, 0], [0.42, 0.55], [0.20, 0.95], [0, 1.0]], 7), 'canvas', { at: [0, 0.14, 0.3], color: e, top: 'none' }); b.add(ball(0.26, 7), 'canvas', { at: [0, 1.24, 0.3], color: '#f4dcc0', top: 'none' }); b.add(ball(0.20, 6), 'glow.always', { at: [0, 0.75, 1.9], color: '#ffd070', top: 'none' }); });
+  const N = { top: 'none' } as const, SKIN = '#c98a62', DARK = '#3a2438';
+  const one = (i: number, cloak: string, lining: string, wrap: string, hand: 1 | -1, turn: number): void => { b.at([0, 0.16, 0.25], turn, () => {
+    // the seat: two knees and the shins folded in front of them
+    for (const s of [-1, 1]) { b.add(tube([[s * 0.16, 0.20, -0.12], [s * 0.62, 0.24, 0.20], [s * 0.66, 0.20, 0.46], [s * 0.18, 0.12, 0.66]], (t) => 0.21 - 0.09 * t, { around: 7, seg: 9 }), 'canvas', { color: lining, ...N }); b.add(ball(0.11, 6).scale(1.5, 0.7, 1), 'canvas', { at: [-s * 0.10, 0.09, 0.66 + 0.06 * s], color: DARK, ...N }); }
+    // body, belt, shoulders
+    b.add(lathe([[0.40, 0.04], [0.42, 0.20], [0.30, 0.52], [0.33, 0.86], [0.30, 1.02], [0.12, 1.14], [0, 1.15]], 10).warp((p) => { p[2] *= 0.74; p[2] += 0.05 * p[1]; }), 'canvas', { color: lining, ...N }); b.add(ring(0.33, 0.055, 12, 5).scale(1, 1.4, 0.76), 'canvas', { at: [0, 0.48, 0.02], color: wrap, ...N });
+    // the cloak: over both shoulders, open in front, spread behind on the carpet and lifted by the way they make
+    b.add(sheet(14, 7, (u, v) => { const a = lerp(0.62, T - 0.62, u), back = 0.5 - 0.5 * Math.cos(a), q = v ** 0.8, r = lerp(0.17, 0.56 + 0.30 * back, q) + 0.16 * Math.sin(Math.min(1, v * 2.6) * 1.57) * Math.abs(Math.sin(a)) * (1 - v * 0.5) + 0.035 * Math.sin(a * 7) * v; return [Math.sin(a) * r * 1.04, 1.13 - 0.22 * Math.sin(Math.min(1, v * 2.2) * 1.57) * 0.6 - 0.98 * v + 0.16 * back * v * v, Math.cos(a) * r * 0.86 + 0.04 - 0.42 * back * v * v]; }, { thick: 0.04, sway: (_u, v) => [0.03, 0.04, 0.05, 0.3 * v] }), 'canvas', { color: cloak, bucket: 'solid', ...N });
+    // arms: one holds the edge of the carpet, one the lantern
+    b.add(tube([[hand * 0.34, 0.92, 0.08], [hand * 0.66, 0.66, 0.34], [hand * 0.92, 0.86, 0.66]], (t) => 0.125 - 0.045 * t, { around: 7, seg: 8 }), 'canvas', { color: cloak, ...N }); b.add(ball(0.09, 6), 'canvas', { at: [hand * 0.95, 0.89, 0.70], color: SKIN, ...N }); b.add(tube([[-hand * 0.34, 0.92, 0.08], [-hand * 0.56, 0.52, 0.34], [-hand * 0.42, 0.34, 0.60]], (t) => 0.125 - 0.045 * t, { around: 7, seg: 8 }), 'canvas', { color: cloak, ...N }); b.add(ball(0.09, 6), 'canvas', { at: [-hand * 0.41, 0.33, 0.63], color: SKIN, ...N });
+    b.add(tube([[hand * 0.95, 0.90, 0.70], [hand * 1.0, 1.02, 0.86], [hand * 1.02, 0.88, 1.0]], 0.022, { around: 4, seg: 6 }), 'brass', { ...N }); b.at([hand * 1.02, 0.52, 1.0], 0, () => { b.add(lathe([[0.03, -0.20], [0.14, -0.13], [0.19, 0.02], [0.13, 0.16], [0.04, 0.22]], 8, { bevel: 0 }), 'glow.always', { color: '#ffd070', ...N }); b.add(lathe([[0, 0.20], [0.13, 0.20], [0.03, 0.34], [0, 0.36]], 8), 'brass', { ...N }); b.add(lathe([[0, -0.26], [0.10, -0.20], [0.12, -0.14], [0, -0.14]], 8), 'brass', { ...N }); });
+    // head: a face in a turban, and the scarf that comes loose behind
+    b.at([0, 1.36, 0.10], [0.06, -0.25 * hand, 0], () => { b.add(ball(0.215, 10).scale(0.92, 1.06, 0.95), 'canvas', { color: SKIN, ...N }); for (const s of [-1, 1]) b.add(ball(0.034, 5), 'lacquer', { at: [s * 0.078, 0.005, 0.192], color: DARK, ...N }); b.add(ball(0.04, 5), 'canvas', { at: [0, -0.04, 0.215], color: '#b87650', ...N });
+      b.add(lathe([[0.20, -0.20], [0.27, -0.13], [0.24, -0.04], [0.20, -0.02]], 12, { shape: (a) => 1 - 0.04 * Math.cos(a) }), 'canvas', { at: [0, -0.02, -0.02], color: wrap, ...N }); // round the neck and chin
+      for (const [y, r, w, z] of [[0.10, 0.215, 0.085, 0.16], [0.20, 0.20, 0.095, -0.18], [0.29, 0.13, 0.085, 0.10]] as const) b.add(ring(r, w, 14, 7), 'canvas', { at: [0, y, -0.01], rot: [-0.10, 0, z], color: wrap, ...N }); b.add(ball(0.12, 7), 'canvas', { at: [0, 0.32, -0.02], color: lining, ...N }); b.add(ball(0.045, 6), 'glow.always', { at: [0, 0.17, 0.275], color: '#8fe8e0', ...N }); });
+    b.add(sheet(3, 12, (u, v) => [(u - 0.5) * (0.22 + 0.20 * v) + 0.20 * Math.sin(v * 5 + i * 2) * v, 1.32 + 0.20 * Math.sin(v * 7 + i) * v + 0.30 * v, -0.14 - 2.1 * v], { thick: 0.025, sway: (_u, v) => [0.16, 0.16, 0.04, v] }), 'canvas', { color: wrap, bucket: 'solid', ...N });
+  }); };
+  ([[0, 0, 4.4, ROSE, SAFFRON, TEAL, CREAM, '#f6dca0', 1, 0.15], [4.0, 1.0, -1.4, INDIGO, CREAM, PLUM, SAFFRON, CREAM, -1, -0.2], [-3.6, -0.7, -3.8, TEAL, SAFFRON, ROSE, CREAM, SAFFRON, 1, 0.3]] as const).forEach(([dx, dy, dz, rug, edge, cloak, lining, wrap, hand, turn], i) => b.at([dx, dy, dz], 0, () => {
+    const lie = (x: number, v: number): number => 0.17 * Math.sin(v * 7.5 + dx) + 0.30 * smooth(0.80, 1, v) ** 2 + 0.05 * Math.cos(x * 2.2); b.add(sheet(5, 14, (u, v) => { const x = (u - 0.5) * 2.5; return [x, lie(x, v), (v - 0.5) * 4.6]; }, { thick: 0.06, sway: (_u, v) => [0, 0.22, 0, 0.3 + v] }), 'canvas', { color: rug, bucket: 'solid', ...N });
+    for (const s of [-1, 1]) b.add(sheet(1, 14, (u, v) => { const x = s * (0.92 + 0.16 * u) * (s > 0 ? 1 : 1); return [s > 0 ? x : s * (1.08 - 0.16 * u), lie(x, v) + 0.045, (v - 0.5) * 4.5]; }, { thick: 0.02, sway: (_u, v) => [0, 0.22, 0, 0.3 + v] }), 'canvas', { color: edge, bucket: 'solid', ...N }); // its border, and tassels before and behind
+    for (const e of [0, 1]) for (let k = 0; k < 7; k++) { const x = -1.14 + k * 0.38, y = lie(x, e), z = (e - 0.5) * 4.6, d = e ? 1 : -1; b.add(tube([[x, y, z], [x + 0.03, y - 0.03, z + d * 0.20], [x, y - 0.12, z + d * 0.38]], (t) => 0.05 - 0.02 * t, { around: 4, seg: 4 }), 'canvas', { color: edge, ...N }); }
+    one(i, cloak, lining, wrap, hand, turn);
+  }));
 }
 /** Four tall poles at the front edge; the pennants tell which way the desert will move. */
 export function pennants(b: Batch): void {

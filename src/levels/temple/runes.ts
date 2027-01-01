@@ -14,12 +14,12 @@ export { GLYPHS } from '@/view/hearth';
 
 type V2 = [number, number];
 type Place = (x: number, y: number) => V3;
-export interface Sign { /** which of the four channels lights it */ ch?: number; /** 0..1: when it lights up; a pair runs along the stroke */ t?: number | [number, number]; /** width of the stroke */ w?: number; /** how bright, default 1 */ k?: number }
+export interface Sign { /** which of the four channels lights it */ ch?: number; /** 0..1: when it lights up; a pair runs along the stroke */ t?: number | [number, number]; /** width of the stroke */ w?: number; /** how bright, default 1. Below 0 it is the glow round a stroke: soft at the edges, and nothing at all until it is lit */ k?: number }
 export class Runes {
   /** how far the light has come in each channel, 0..1 */ readonly fill = new THREE.Vector4(0, 0, 0, 0);
   /** a surge of brightness over a whole channel, 0..1 */ readonly surge = new THREE.Vector4(0, 0, 0, 0);
   private p: number[] = []; private a: number[] = []; private m: THREE.ShaderMaterial | null = null; private mesh: THREE.Mesh | null = null;
-  constructor(private o: { /** colour of the light */ hue?: string; /** the cut when it is dark */ cut?: string } = {}) {}
+  constructor(private o: { /** colour of the light */ hue?: string; /** the cut when it is dark */ cut?: string; /** how far the light of each channel rises out of its stone when it burns: over a flood it floats */ lift?: [number, number, number, number] } = {}) {}
   private quad(A: V2, B: V2, w: number, place: Place, s: Sign): void {
     const d = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, h = w * 0.5, ux = ((B[0] - A[0]) / d) * h, uy = ((B[1] - A[1]) / d) * h, t = s.t ?? 0, t0 = typeof t === 'number' ? t : t[0], t1 = typeof t === 'number' ? t : t[1], ch = s.ch ?? 0, k = s.k ?? 1;
     const q: [V3, number, number][] = [[place(A[0] - ux - uy, A[1] - uy + ux), 1, t0], [place(A[0] - ux + uy, A[1] - uy - ux), -1, t0], [place(B[0] + ux + uy, B[1] + uy - ux), -1, t1], [place(B[0] + ux - uy, B[1] + uy + ux), 1, t1]];
@@ -38,12 +38,12 @@ export class Runes {
   build(): THREE.Mesh {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(this.a, 4)); g.computeBoundingSphere(); const c = (s: string): THREE.IUniform => ({ value: new THREE.Color(s) });
     this.m = new THREE.ShaderMaterial({ name: 'runes', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
-      uniforms: { uTime: U.uTime, uNight: U.uNight, uFill: { value: this.fill }, uSurge: { value: this.surge }, uHue: c(this.o.hue ?? '#58ecdc'), uCut: c(this.o.cut ?? '#3c5a5e') },
-      vertexShader: /* glsl */`attribute vec4 aR; uniform vec4 uFill, uSurge; varying vec4 vR; varying float vS, vF; void main(){ vR = aR; int c = int(aR.z + 0.5); vF = c == 0 ? uFill.x : c == 1 ? uFill.y : c == 2 ? uFill.z : uFill.w; vS = c == 0 ? uSurge.x : c == 1 ? uSurge.y : c == 2 ? uSurge.z : uSurge.w; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      uniforms: { uTime: U.uTime, uNight: U.uNight, uFill: { value: this.fill }, uSurge: { value: this.surge }, uHue: c(this.o.hue ?? '#58ecdc'), uCut: c(this.o.cut ?? '#3c5a5e'), uLift: { value: new THREE.Vector4(...(this.o.lift ?? [0, 0, 0, 0])) } },
+      vertexShader: /* glsl */`attribute vec4 aR; uniform vec4 uFill, uSurge, uLift; varying vec4 vR; varying float vS, vF; void main(){ vR = aR; int c = int(aR.z + 0.5); vF = c == 0 ? uFill.x : c == 1 ? uFill.y : c == 2 ? uFill.z : uFill.w; vS = c == 0 ? uSurge.x : c == 1 ? uSurge.y : c == 2 ? uSurge.z : uSurge.w; vec3 p = position; p.y += (c == 0 ? uLift.x : c == 1 ? uLift.y : c == 2 ? uLift.z : uLift.w) * smoothstep(aR.y, aR.y + 0.10, vF * 1.04); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
       fragmentShader: /* glsl */`uniform vec3 uHue, uCut; uniform float uTime, uNight; varying vec4 vR; varying float vS, vF;
         void main(){ float e = abs(vR.x), px = fwidth(vR.x) * 1.2, body = smoothstep(1.0, 1.0 - px, e), t = vR.y; float on = smoothstep(t - 0.005, t + 0.035, vF * 1.04), front = on * smoothstep(0.16, 0.0, vF * 1.04 - t) * step(vF, 0.999);
-          float heart = smoothstep(0.55 + px, 0.55 - px, e), beat = 0.9 + 0.1 * sin(uTime * 1.7 - t * 9.0), gain = mix(1.25, 0.95, uNight) * vR.w * beat * (1.0 + 1.3 * vS + 1.2 * front);
-          vec3 lit = mix(uHue, mix(uHue, vec3(1.0), 0.72), heart) * gain, cut = uCut * mix(0.62, 0.16, uNight); float a = body * mix(0.42, 0.96, on); gl_FragColor = vec4(mix(cut, lit, on) * a, a); }` });
+          float heart = smoothstep(0.55 + px, 0.55 - px, e), beat = 0.9 + 0.1 * sin(uTime * 1.7 - t * 9.0), gain = mix(1.25, 0.95, uNight) * abs(vR.w) * beat * (1.0 + 1.3 * vS + 1.2 * front);
+          vec3 lit = mix(uHue, mix(uHue, vec3(1.0), 0.72), heart) * gain, cut = uCut * mix(0.62, 0.16, uNight); float a = body * mix(0.42, 0.96, on); if (vR.w < 0.0) { a = on * (1.0 - e) * (1.0 - e) * 0.62; lit = uHue * gain; } gl_FragColor = vec4(mix(cut, lit, on) * a, a); }` });
     this.mesh = new THREE.Mesh(g, this.m); this.mesh.name = 'runes'; this.mesh.layers.set(LAYER.FX); this.mesh.renderOrder = 2; this.mesh.userData.noFit = true; return this.mesh;
   }
   dispose(): void { this.mesh?.geometry.dispose(); this.m?.dispose(); }

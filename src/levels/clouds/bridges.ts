@@ -34,7 +34,7 @@ function anchors(b: Batch, k: Deck, i: number): void {
       // the peg stands in turf, never on a building site
       const far = road ? 1.75 : 1.4, pegs = [[far, 0.42], [far * 0.75, 0.9], [far * 0.5, 1.2], [far * 0.45, 0.42], [0.35, 1.1], [0.15, 0.6]].map(([u, v]) => at(k, e * (k.half + u), s * (W / 2 + v), 0)), g = pegs.find((q) => plots.every((o) => o.kind === 'path' || Math.hypot(o.x - q[0], o.z - q[2]) > 1.62) && shore(q[0], q[2]) < -0.15) ?? pegs[5], gy = ground(g[0], g[2]); b.add(rope([p[0], y1 - 0.2, p[2]], [g[0], gy + 0.08, g[2]], 0.03, 0.03), 'rope'); b.add(beam([g[0], gy - 0.2, g[2]], [g[0] + k.ux * e * 0.1, gy + 0.2, g[2] + k.uz * e * 0.1], 0.07), 'wood.dark'); }
     void tops; const A = at(k, e * (k.half + 0.3), 0, 0); b.add(box(0.34, 0.16, W + 0.1, { bevel: 0.03, rng: b.rng, wobble: 0.01 }), 'wood.dark', { at: [A[0], A[1] - 0.1, A[2]], rot: yawOf(k), color: '#a06a48' });
-    if (road && (i + (e > 0 ? 1 : 0)) % 2 === 0) { const s = e, p = at(k, e * (k.half + 0.42), s * (W / 2 + 0.13), hp - 0.02); b.at(p, yawOf(k) + (s > 0 ? Math.PI : 0), () => { b.add(tube([[0, -0.1, 0], [0, 0.0, 0.2], [0, 0.02, 0.36]], 0.018, { around: 5 }), 'brass'); lantern(b, { at: [0, 0.0, 0.36], kind: 'hang', swing: true, light: 1.15 }); }); }
+    if (road || e > 0) { const s = e, p = at(k, e * (k.half + 0.42), s * (W / 2 + 0.13), hp - 0.02); b.at(p, yawOf(k) + (s > 0 ? Math.PI : 0), () => { b.add(tube([[0, -0.1, 0], [0, 0.0, 0.2], [0, 0.02, 0.36]], 0.018, { around: 5 }), 'brass'); lantern(b, { at: [0, 0.0, 0.36], kind: 'hang', swing: true, light: road && (i + (e > 0 ? 1 : 0)) % 2 === 0 ? 1.15 : 0 }); }); }
   }
 }
 export interface Bridges { group: THREE.Group; still(b: Batch): void; dispose(): void }

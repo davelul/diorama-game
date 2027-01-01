@@ -30,7 +30,7 @@ export function buildCharms(_b: FigureBuilder, _d: Dims): void { /* the stars ar
 /** most stars in a ring, and the lights that fly free */ const MAX = 10, FREE = 2, N = MAX + FREE;
 const VS = /* glsl */`
 attribute vec4 aStar; attribute vec3 aHue; varying vec2 vQ; varying vec4 vS; varying vec3 vC;
-void main(){ vQ = position.xy; vS = aStar; vC = aHue; vec3 c = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float s = length(modelMatrix[0].xyz) * aStar.x; vec4 p = viewMatrix * vec4(c, 1.0); p.xy += position.xy * s; p.z += s * 0.15; gl_Position = projectionMatrix * p; if (aStar.x < 0.001) gl_Position = vec4(0.0, 0.0, 9.0, 1.0); }`;
+void main(){ vQ = position.xy; vS = aStar; vC = aHue; vec3 c = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float s = length(modelMatrix[0].xyz) * aStar.x; vec4 p = viewMatrix * vec4(c, 1.0); s *= 1.0 + 0.34 * smoothstep(7.0, 15.0, -p.z * projectionMatrix[1][1] * 0.27); /* a third larger from where a run is seen */ p.xy += position.xy * s; p.z += s * 0.15; gl_Position = projectionMatrix * p; if (aStar.x < 0.001) gl_Position = vec4(0.0, 0.0, 9.0, 1.0); }`;
 const FS = /* glsl */`
 uniform float uTime, uInvExp; varying vec2 vQ; varying vec4 vS; varying vec3 vC;
 float star(vec2 p, float r){ p = abs(p); return pow(sqrt(p.x) + sqrt(p.y), 2.0) - r; }

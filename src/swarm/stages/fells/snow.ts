@@ -4,7 +4,6 @@
  * Where the slab is sawn through the lake one sees the ice and the water under it.
  */
 import * as THREE from 'three';
-import type { Engine } from '@/render/engine';
 import { patchMaterial, type Patch } from '@/render/patch';
 import { U } from '@/render/shared';
 import { outlineSdf, type Terrain } from '@/kit/terrain';
@@ -21,6 +20,7 @@ export const uFells = {
   tIce: { value: null as THREE.Texture | null }, tTracks: { value: null as THREE.Texture | null },
   /** strength of the northern lights 0..1, how fast they burn just now */ uAur: { value: new THREE.Vector4(0, 1, 0, 0) },
   /** the squall: x, z of the middle of its front, heading; w = strength */ uGust: { value: new THREE.Vector4(0, 0, 0, 0) }, uGustR: { value: 9 },
+  /** the lane it takes: x, z where it begins; z = he is about to (0..1), w = he does */ uLane: { value: new THREE.Vector4(0, 0, 0, 0) }, /** heading, length */ uLaneD: { value: new THREE.Vector2(Math.PI / 2, 90) },
   /** what swims under the ice: x, z, heading, length */ uFish: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uSwim: { value: 0 },
 };
 /** the lights of the north as they stand over the plain: two ribbons, seen from below, and the glow they lay on the snow */
@@ -39,12 +39,19 @@ vec3 aurOnSnow(vec3 p, vec3 n){ if (uAur.x < .003) return vec3(0.); float x = p.
 const PAINT = /* glsl */`
 const vec3 SNOW = ${ink('#dfe9fa')}, SNOW_B = ${ink('#c3d3f5')}, SNOW_V = ${ink('#a9b7ec')}, ROAD = ${ink('#f1f0f6')}, ROAD_B = ${ink('#cfc6e2')};
 const vec3 ICE_W = ${ink('#dff4f8')}, ICE_A = ${ink('#a6dde9')}, ICE_B = ${ink('#6bbcd8')}, ICE_C = ${ink('#3c8fbd')}, ICE_D = ${ink('#24669a')}, ICE_E = ${ink('#174672')};
-uniform vec4 uGust; uniform float uGustR;
+uniform vec4 uGust, uLane; uniform float uGustR; uniform vec2 uLaneD;
 float iceLine(float d, float h, float fw){ float w = max(h, fw*.6); return smoothstep(w + fw*.7, w - fw*.7, d)*min(1., h/(fw*.6)); }
 /** how hard the squall blows here */
 float gustAt(vec2 p){ if (uGust.w < .003) return 0.; vec2 d = vec2(sin(uGust.z), cos(uGust.z)), q = p - uGust.xy; float a = dot(q, d), s = abs(dot(q, vec2(d.y, -d.x))); return uGust.w*smoothstep(uGustR + 1.5, uGustR - 3., s)*smoothstep(3., -1., a)*smoothstep(-22., -6., a); }
 /** snow that runs along the ground with the wind */
 float spindrift(vec2 p, float k){ float n = texture2D(tNoise2, vec2(p.x*.017 - uTime*.085, p.y*.115 + .03*sin(p.x*.11 + uTime*.4))).r, m = texture2D(tNoise2, p*.011 + vec2(-uTime*.012, .4)).g; return smoothstep(.60 - .10*k, .66 - .08*k, n)*smoothstep(.40 - .3*k, .62 - .3*k, m); }
+/** snow that runs along the giant's lane, head first: x = the snow, y = its shadow. Brush strokes in rows before he blows; while he does only round the front; and along both sides a seam of drift */
+vec2 laneDrift(vec2 p){ float warn = uLane.z, k = max(warn, uLane.w); if (k < .003) return vec2(0.); vec2 d = vec2(sin(uLaneD.x), cos(uLaneD.x)), q = p - uLane.xy; float a = dot(q, d), s = dot(q, vec2(d.y, -d.x)), fw = fwidth(s) + 1e-4; if (abs(s) > uGustR + 2. || a < -4. || a > uLaneD.y + 6.) return vec2(0.);
+  float ends = smoothstep(-4., 4., a)*smoothstep(uLaneD.y + 6., uLaneD.y - 6., a), front = dot(p - uGust.xy, d), blow = uLane.w*smoothstep(-26., -8., front)*smoothstep(15., 9., front); vec2 o = vec2(0.);
+  for (int i = 0; i < 2; i++){ float fi = float(i), w = 1.5 + .8*fi, y = s/w + .22*sin(a*.13 + fi*2.) + fi*.37, id = floor(y), v = (fract(y) - .5)*w, h = fract(sin(id*12.9898 + fi*78.2)*437.585), L = 10. + 8.*h, u = (a - uTime*(12. + 9.*h))/L + h*13., c = floor(u), f = u - c, on = step(.36, fract(sin(id*3.1 + c*1.7 + fi)*437.585)), g = (.24 + .10*h)*smoothstep(.04, .80, f)*smoothstep(.93, .84, f);
+    o = max(o, on*smoothstep(0., .06, g)*vec2(smoothstep(g + fw, g - fw, abs(v)), smoothstep(g + fw, g - fw, abs(v - .30))*.8)); }
+  o *= smoothstep(uGustR + .2, uGustR - .8, abs(s))*max(warn*.9, blow*.8);
+  float e = abs(s) - uGustR + .28*sin(a*.37 - uTime*3.) + .16*sin(a*.93 - uTime*6.), n = texture2D(tNoise2, vec2(a*.021 - uTime*.30, s > 0. ? .2 : .7)).r, t = .30*smoothstep(.34, .60, n); o = max(o, smoothstep(0., .08, t)*max(warn, uLane.w)*vec2(smoothstep(t + fw, t - fw, abs(e)), smoothstep(t + fw, t - fw, abs(e - .34))*.8)); return o*ends; }
 `;
 const NIGHT = 'vec3(.160, .232, .430)';
 
@@ -65,7 +72,9 @@ export function paintSnow(T: Terrain): void {
       // drifts: the long back lies in the light, the steep front in one clear blue
       { vec3 wn = normalize(vWNrm); float wob = (fin - .5)*.05; snow = mix(snow, vec3(1.)*ROAD, celStep(.045, -wn.x*.95 - wn.z*.3 + wob, .006)*.75); snow = mix(snow, SNOW_V, celStep(.075, wn.x*.95 + wn.z*.3 + wob, .008)*.62); snow = mix(snow, SNOW_V*.86, celStep(.055, 1. - wn.y, .008)*step(0., wn.x)*.8); }
       vec3 col = mix(diffuseColor.rgb, landDeep(snow, gdO), fSn);
-      float g = gustAt(xz); col = mix(col, SNOW*1.04, spindrift(xz, g)*(.16*mid + .10 + .55*g)*(1. - uNight*.2)*fSn);
+      float g = gustAt(xz); col = mix(col, SNOW*1.04, spindrift(xz, g)*(.16*mid + .10 + .35*g)*(1. - uNight*.2)*fSn); vec2 ld = laneDrift(xz)*fSn;
+      // heather after dark is plum, not olive
+      { float l = dot(col, vec3(.30, .50, .20)); col = mix(col, l*vec3(1.12, .74, 1.16), .6*uNight*(1. - fSn)); } col = mix(mix(col, SNOW_V*.92, ld.y*.8), vec3(1.10), ld.x);
       col *= mix(vec3(1.), mix(mix(vec3(.36, .31, .40), ${NIGHT}, fSn), vec3(.34, .42, .62), R*fSn*.55), uNight);
       fAlb = col; diffuseColor.rgb = col;`,
     fragNormal: /* glsl */`{ vec3 wn = normalize(inverseTransformDirection(normal, viewMatrix) - vec3(fSl.x, 0., fSl.y)*.5*fSn); normal = normalize((viewMatrix*vec4(wn, 0.)).xyz); }`,
@@ -76,13 +85,12 @@ export function paintSnow(T: Terrain): void {
 const rim = (x: number, z: number): number => -outlineSdf(BOUNDS, x, z);
 export class Lake {
   readonly group = new THREE.Group(); private geos: THREE.BufferGeometry[] = []; private swim: { x: number; z: number; rx: number; rz: number; w: number; len: number; ph: number }[] = [{ x: 27, z: 38, rx: 13, rz: 8.4, w: 0.085, len: 7.4, ph: 0.4 }, { x: 31, z: 34, rx: 8, rz: 6, w: -0.12, len: 2.7, ph: 2 }, { x: 19, z: 44, rx: 7, rz: 7, w: 0.14, len: 2.2, ph: 4 }];
-  constructor(engine: Engine) {
-    const low = engine.quality.name === 'low', taps = low ? 3 : 6;
+  constructor() {
     const c = Cutter.grid(0, 12, HALF, HALF, 1).cut(rim).cut((x, z) => lakeD(x, z) + 0.8).pack(), n = c.x.length, P = new Float32Array(n * 3), N = new Float32Array(n * 3), S = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) { P.set([c.x[i], ICE_Y, c.z[i]], i * 3); N[i * 3 + 1] = 1; S[i * 2] = lakeD(c.x[i], c.z[i]); S[i * 2 + 1] = deep(c.x[i], c.z[i]); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aS', new THREE.BufferAttribute(S, 2)); g.setIndex(c.tri);
     const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.3 }), {
-      key: 'fells-ice' + taps, uniforms: { ...uFells, tNoise2: U.tNoise }, vertexPars: 'attribute vec2 aS; varying vec2 vS;', vertexPos: 'vS = aS;',
+      key: 'fells-ice', uniforms: { ...uFells, tNoise2: U.tNoise }, vertexPars: 'attribute vec2 aS; varying vec2 vS;', vertexPos: 'vS = aS;',
       fragPars: /* glsl */`${SKY_GLSL}${PAINT}${POOL_GLSL} uniform sampler2D tTracks, tIce; uniform vec4 uFish[3]; uniform float uSwim; varying vec2 vS; vec3 fAlb, fGlow; float fI;
         /** a char, seen from above: x = body, y = the pale edge of its fins */
         vec2 fish(vec2 p, vec4 f, float t){ vec2 d = vec2(sin(f.z), cos(f.z)), q = p - f.xy; float a = dot(q, d)/f.w, s = dot(q, vec2(d.y, -d.x))/f.w; if (abs(a) > .62 || abs(s) > .34) return vec2(0.); s += .050*sin(a*5. + t*2.2)*smoothstep(.30, -.5, a); float e = fwidth(s) + .003, u = clamp((.46 - a)/.86, 0., 1.);
@@ -94,13 +102,14 @@ export class Lake {
         // down through the ice: how deep the water is, the fish, then the cracks as curtains that hang from the surface
         float th = vS.y*.78 + (n2 - .5)*.50; vec3 c = mix(ICE_B, ICE_C, celStep(.24, th, .012)); c = mix(c, ICE_D, celStep(.48, th, .012)); c = mix(c, ICE_E, celStep(.76, th, .012)); fGlow = vec3(0.);
         for (int i = 0; i < 3; i++){ vec2 f = fish(xz + off*(1.5 + .3*float(i)), uFish[i], uSwim + float(i)*2.); c = mix(c, mix(${ink('#1f5a80')}, ${ink('#9fe6dc')}, f.y*.8), f.x*.9); fGlow += vec3(.06, .50, .46)*f.y + vec3(.02, .16, .18)*f.x; }
-        float cr = 0.; for (int i = 0; i < ${taps}; i++){ float d = (float(i) + .5)/${taps}.; vec4 s = texture2D(tIce, (xz + off*d*1.25)*.034); float w = .020 + .10*s.a*s.a; cr += iceLine(s.r*3.27, w*(1. - d*.6), fw)*(1. - d*.80); }
-        c = mix(c, ICE_A, min(cr*${(1.7 / taps).toFixed(3)}, .62)); vec4 s0 = texture2D(tIce, xz*.034), s1 = texture2D(tIce, (xz + off*.7).yx*.052 + vec2(.37, .11)); c = mix(c, ICE_A, iceLine(s1.g*2.14, .03 + .10*s1.a*s1.a, fw)*.30); c = mix(c, ICE_A, celStep(.30, s1.b, .05)*.42*smoothstep(.10, .03, fw)); c = mix(c, ICE_W, iceLine(s0.r*3.27, .020 + .075*s0.a*s0.a, fw)*.95);
+        // a crack is one line on top (never thinner than two texels of its map, or it breaks into dots) and, from it, one broad soft curtain that slides against it as one walks; no row of thin ones
+        { vec4 d1 = texture2D(tIce, (xz + off*.15)*.034), d2 = texture2D(tIce, (xz + off*.95)*.034); float w1 = .15 + .26*d1.a*d1.a, w2 = .26 + .34*d2.a*d2.a; c = mix(c, ICE_A, smoothstep(w2, 0., d2.r*3.27)*.16*smoothstep(.1, .3, d2.a)); c = mix(c, ICE_A, smoothstep(w1, w1*.15, d1.r*3.27)*.42); }
+        vec4 s0 = texture2D(tIce, xz*.034), s1 = texture2D(tIce, (xz + off*.7).yx*.052 + vec2(.37, .11)); c = mix(c, ICE_A, iceLine(s1.g*2.14, .03 + .10*s1.a*s1.a, fw)*.30); c = mix(c, ICE_A, celStep(.30, s1.b, .05)*.42*smoothstep(.10, .03, fw)); c = mix(c, ICE_W, smoothstep(.085 + .075*s0.a*s0.a + fw*.5, .012, s0.r*3.27)*.85);
         { float g = dot(xz + V.xz*2.4, vec2(.80, -.60))*.052 + (n1 - .5)*.02, s = fract(g), gw = max(fwidth(g), .004); c = mix(c, ICE_A, (celStep(.70, s, gw) - celStep(.86, s, gw))*smoothstep(.42, .54, big)*.22); }
         // snow that has stayed lying on it, most of it along the shore
         float f = (big*.62 + fin*.38) - .16 + .46*smoothstep(2.6, 0., vS.x) - .30*tr.a, w = max(fwidth(f), .004), sn = smoothstep(.605 - w, .605 + w, f); vec3 snow = mix(SNOW, SNOW_B, smoothstep(.70, .605, f)*.55); float road = tr.b*smoothstep(.2, .5, tr.b); snow = mix(snow, SNOW_V, celStep(.17, tr.b, .05)*.6); sn = max(sn, celStep(.42, tr.b + (fin - .5)*.2, .04)*.9);
         c = mix(c, ICE_W, smoothstep(.605 - w - .030, .605 - w - .022, f)*(1. - sn)*.55); vec3 col = mix(c, snow, sn); fI = 1. - sn; fGlow *= fI;
-        float gu = gustAt(xz); col = mix(col, SNOW, spindrift(xz, gu)*(.22 + .55*gu));
+        float gu = gustAt(xz); col = mix(col, SNOW, spindrift(xz, gu)*(.22 + .35*gu)); { vec2 ld = laneDrift(xz); col = mix(mix(col, ICE_D, ld.y*.5), vec3(1.10), ld.x); }
         col *= mix(vec3(1.), mix(${NIGHT}, vec3(.34, .47, .70), fI), uNight); fAlb = col; diffuseColor.rgb = col;`,
       fragRough: 'roughnessFactor = mix(.95, .30, fI);', fragEmissive: 'totalEmissiveRadiance += fGlow*uNight*.55;',
       fragLight: /* glsl */`{ vec3 wn = vec3(0., 1., 0.); reflectedLight.indirectDiffuse += (aurOnSnow(vWPos, wn)*(1. - .6*fI) + poolLight(vWPos.xz)*uNight*3.0)*fAlb; if (fI > .01){ vec3 V = normalize(cameraPosition - vWPos), r = reflect(-V, wn); float wob = (texture2D(tNoise2, vWPos.xz*.05).g - .5)*5.; reflectedLight.indirectSpecular += aurSky(vWPos.xz + r.xz/max(r.y, .15)*26. + wob)*fI*(.10 + .75*pow(1. - V.y, 2.)); } }`,

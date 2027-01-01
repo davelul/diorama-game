@@ -91,6 +91,7 @@ export class NetHostSession extends HostBase<Command, PlayerSetup> implements Ne
   protected leaves(slot: number): void { this.sim.removePlayer(slot); }
   protected returns(slot: number): void { this.sim.restorePlayer(slot); }
   addPlayer(p: PlayerSetup): number | null { if (this.sim.state.heroes.length >= 4) return null; const s = this.sim.addPlayer(p); this.track(); return s; }
+  override takeOver(id: string, slot: number, p: PlayerSetup): number | null { const s = super.takeOver(id, slot, p); if (s !== null) this.sim.reseat(s, p); return s; }
   protected acknowledge(p: HostPeer<Command>, m: InputPacket, now: number): void {
     if (m.ack > p.acked && m.ack <= this.seq) { const f = this.frames.get(m.ack); if (f) { p.acked = m.ack; p.ackEv = Math.max(p.ackEv, f.ev); } } else if (m.ack === 0 && p.acked && now - p.fullAt > 500 + p.rtt * 2) { p.acked = 0; p.fullAt = -1e9; }
   }

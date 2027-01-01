@@ -8,9 +8,11 @@ import { D } from './fx/decals';
 import * as R from './fx/recipes';
 import { RB } from './fx/ribbons';
 import { RS, SH } from './fx/shapes';
+import { lookOf, shotBy } from './fx/looks';
 import { Q, lookQ, mulQ, yawQ } from './fx/solids';
 
-interface Track { id: number; kind: ProjectileKind; x: number; y: number; z: number; vx: number; vy: number; vz: number; spin: number; seed: number; seen: number; age: number }
+/** a shot as it is drawn: where it is in this frame, and what it needs to remember of itself. `age` in seconds, `seed` 0..1 */
+export interface Track { id: number; kind: ProjectileKind; x: number; y: number; z: number; vx: number; vy: number; vz: number; spin: number; seed: number; seen: number; age: number }
 interface Stuck { shape: number; x: number; y: number; z: number; dx: number; dy: number; dz: number; roll: number; t: number; dur: number; enemy: number; ox: number; oy: number; oz: number; size: number; tint: THREE.Color; on: boolean }
 const STICKS: Partial<Record<ProjectileKind, number>> = { arrow: SH.ARROW, bolt: SH.BOLT, firearrow: SH.FIREARROW, needle: SH.NEEDLE, pin: SH.PIN, longshot: SH.LONGSHOT, rainarrow: SH.RAINARROW };
 const SIZE: Partial<Record<ProjectileKind, number>> = { arrow: 1.15, bolt: 1.15, firearrow: 1.15, needle: 1.05, pin: 0.9, longshot: 1.15, rainarrow: 1.05 };
@@ -44,6 +46,7 @@ export function createProjectiles(ctx: ViewCtx): ViewSystem {
   function draw(c: ViewCtx, p: Projectile, t: Track): void {
     const a = c.alpha, x = p.px + (p.x - p.px) * a, y = p.py + (p.y - p.py) * a, z = p.pz + (p.z - p.pz) * a, L = fx.light; const sp = len3(p.vx, p.vy, p.vz) || 1, ux = p.vx / sp, uy = p.vy / sp, uz = p.vz / sp; const spin = c.now * t.spin + t.seed * 6;
     t.x = x; t.y = y; t.z = z; t.vx = p.vx; t.vy = p.vy; t.vz = p.vz; t.seen = frame; t.age += c.dt;
+    const mine = lookOf(c, p.owner)?.shots?.[p.kind]; if (mine) { mine(fx, p, t, c); return; }
     const st = STREAK[p.kind]; if (st) { // hard and tapered: longer the faster it goes, bent like the flight itself
       const T = Math.min(st[2] * (p.crit ? 1.5 : 1), t.age), l = T * sp, w = st[1] * (p.crit ? 1.35 : 1) * (p.owner >= 0 && p.owner < 100 && !c.localSlots.includes(p.owner) ? 0.6 : 1), g = GRAV[p.kind] ?? 0; if (l > 0.25) { fx.ribbons.begin(RB.STREAK, w, p.kind === 'bead' ? R.C_BEADS[p.id % 6] : col(p.crit ? '#ffc21e' : st[0]), 1, p.crit ? 1 : 0.6); for (let i = 0; i <= 4; i++) { const q = T * (1 - i / 4); fx.ribbons.pt(x - p.vx * q, y - p.vy * q - 0.5 * g * q * q, z - p.vz * q, 1, i === 4 ? 0.55 : 0.04 + 0.32 * i); } }
     }
@@ -71,6 +74,7 @@ export function createProjectiles(ctx: ViewCtx): ViewSystem {
       case 'spark': { // a little star with a crackling tail, redrawn on twos
         const n = Math.floor(c.now * 12) + p.id * 7, jx = (h1(n) - 0.5) * 0.3, jy = (h1(n + 0.3) - 0.5) * 0.3; fx.ribbons.begin(RB.BOLT, 0.17, col(BLUE), 1, 1); const l = Math.min(1.7, t.age * sp); for (let i = 0; i <= 4; i++) { const k = i / 4, w = Math.sin(k * 3.14) * (i & 1 ? 1 : -1); fx.ribbons.pt(x - ux * l * (1 - k) + jx * w, y - uy * l * (1 - k) + jy * w, z - uz * l * (1 - k) - jx * w, 1, 0.2 + 0.8 * k); }
         if (Math.random() < 13 * c.dt) fx.sprites.emit(R.P.zap, x, y, z, 0, 0, 0, 0.62); if (Math.random() < 14 * c.dt) fx.sprites.emit(R.P.cold, x, y, z, rnd(-2, 2), rnd(-1, 2), rnd(-2, 2), 1); break; }
+      default: shotBy(p.kind)?.(fx, p, t, c); break; // new kinds, fired by somebody who does not draw them (a blessing, a reaction)
     }
   }
   /** spin about an axis of its own */

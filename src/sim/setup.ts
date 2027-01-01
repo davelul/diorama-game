@@ -1,12 +1,15 @@
 /** What a player brings to the table, as the simulation reads it. Pure: the game, the room, tests, tools and labs make and read seats here and nowhere else. */
+import { TALENTS } from '@/content/heroes';
 import { CRAFT0, signOf, towersBuilt } from '@/content/towers';
-import type { GameState, Hero, PlayerSetup, PlotState, RunSetup, TowerId } from './types';
+import type { GameState, Hero, HeroId, PlayerSetup, PlotState, RunSetup, TowerId } from './types';
 
 export { CRAFT0, signOf };
 /** A seat with nothing special about it. An empty hand means everything that is built. */
 export const player = (p: Partial<PlayerSetup> = {}): PlayerSetup => ({ playerId: 'p0', name: 'P0', hero: 'linnea', color: 0, perks: [], hand: [], craft: CRAFT0, talents: [], outfit: 0, mastery: 1, ...p });
 /** The hand that counts in a run. Hero.hand is made from it when a seat is taken, and nowhere else. */
 export const handOf = (setup: RunSetup, slot: number): TowerId[] => { const own = setup.players[slot]?.hand ?? []; return own.length ? own : [...(setup.unlockedTowers ?? towersBuilt())]; };
+/** What counts of somebody's seat when they carry on with the figure of another who has left: hand, steps and stars as they are, of the talents those this Warden can have. Clothes and mastery were earned with their own. */
+export const seatFor = (p: PlayerSetup, hero: HeroId): PlayerSetup => (p.hero === hero ? p : { ...p, hero, talents: p.talents.filter((id) => !TALENTS[id]?.hero || TALENTS[id].hero === hero), outfit: 0, mastery: 1 });
 /** A Warden who has only just sat down: everything that is not said is at rest. For the simulation, and for pictures, labs and tests that need one without a run. */
 export const blankHero = (o: Partial<Hero> = {}): Hero => ({
   id: 0, playerId: 'p0', name: 'P0', hero: 'linnea', color: 0, x: 0, z: 0, px: 0, pz: 0, dir: 0, pdir: 0, aim: 0, moving: 0, state: 'alive', shotT: -9, shotPeriod: 0.6, targetId: 0, range: 10, dashT: 0, dashCd: 0, dashCdMax: 2.4,

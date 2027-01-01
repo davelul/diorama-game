@@ -3,7 +3,7 @@ import { ENEMIES } from '@/content/enemies';
 import type { EnemyId, Gate } from './types';
 import type { World } from './world';
 
-export interface Spawn { t: number; enemy: EnemyId; path: number; hp: number; elite: boolean }
+export interface Spawn { t: number; enemy: EnemyId; path: number; hp: number; elite: boolean; /** see WaveGroup.lane */ lane?: number }
 interface Cue { t: number; gate: number; type: EnemyId; n: number; dur: number }
 /** Seconds a boss stands in the dark before it moves; the gate has that long to make an entrance of it. */
 export const BOSS_HOLD = 1.6;

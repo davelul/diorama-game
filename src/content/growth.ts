@@ -1,7 +1,8 @@
 /** What a run teaches: experience, levels, points and blessings. Pure numbers, asked by the simulation, the HUD and the bots alike. */
-import { elCode, SLOTS, TOWER_IDS, type AbilitySlot, type GameState, type Hero, type HeroId } from '@/sim/types';
+import { elCode, SLOTS, TOWER_IDS, type AbilitySlot, type ElementId, type GameState, type Hero, type HeroId, type TowerId } from '@/sim/types';
+import { abilityOf, HEROES } from './heroes';
 import type { Profile } from './progress';
-import { CRAFT0, elementOf } from './towers';
+import { elementOf } from './towers';
 
 export const XP = { base: 80, per: 17, last: 0.6 };
 /** from level n to n + 1 */
@@ -40,18 +41,37 @@ export function suggest(h: Hero, level: number): AbilitySlot | null {
   return (['r', 'b', 'a', 'c'] as const).find((k) => mayRank(h, k, level) === 'ok') ?? null;
 }
 
-/** Is there a draft in the calm after wave w? One function for the simulation and for the row of waves on the screen. Today: after the first, and then after every `every`-th. */
-export const draftAfter = (w: number, waves: number, every = 3): boolean => w >= 1 && w < waves && (w === 1 || w % every === 0);
+/** Is there a draft in the calm after wave w? One function for the simulation and for the row of waves on the screen: after the first, and then after every `every`-th. Never after the last. */
+export const draftAfter = (w: number, waves: number, every = 2): boolean => w >= 1 && w < waves && (w - 1) % every === 0;
 
-/** The 24 signs of PlayerSetup.craft for what this player has done with their towers. Until the Armoury is there: nothing. */
-export const craftOf = (_p: Profile): string => CRAFT0;
+/** the four everybody has: Profile.learned does not name them */
+const BASIC: readonly TowerId[] = ['watch', 'thimble', 'pins', 'globe'];
+/** The 24 signs of PlayerSetup.craft for what this player has done with their towers: 0 to 5 steps, c d e = 2 3 4 steps along the second way, w = no step, but once the awakening is free (as soon as an island is saved). */
+export function craftOf(p: Profile): string {
+  const saved = Object.values(p.levels).some((r) => r && Object.values(r.stars).some((n) => (n ?? 0) > 0)); let out = '';
+  for (const t of TOWER_IDS) {
+    if (!BASIC.includes(t) && !p.learned.includes(t)) { out += '0'; continue; }
+    const n = Math.max(t === 'watch' ? 1 : 0, Math.min(5, Math.floor(Number(p.mastery[t]) || 0)));
+    out += n === 0 ? (saved && !p.tasted.includes(t) ? 'w' : '0') : n >= 2 && n <= 4 && p.ways[t] === 2 ? 'cde'[n - 2] : String(n);
+  }
+  return out;
+}
 
-/** Which elements the team brings, by its towers and its Wardens' hands: bits 1 2 4 8 = fire frost storm wild. */
-export function teamElements(s: GameState): number {
-  let n = 0; const add = (c: number): void => { if (c) n |= 1 << (c - 1); };
-  for (const t of s.towers) add(t.lent || elCode(elementOf(t)));
-  for (const h of s.heroes) if (h.state !== 'gone') TOWER_IDS.forEach((t, i) => { if (h.hand & (1 << i)) add(elCode(elementOf(t))); });
+/** What the cards bring: bits 1 2 4 8 = fire frost storm wild. */
+const BRINGS: Readonly<Record<string, number>> = { sulphurtip: 1, hotpennies: 1, coldthread: 2, snowbead: 2, stormtip: 4, woolsocks: 4, thorntip: 8, lavendersachet: 8, perfume: 8, fourwinds: 15 };
+const bit = (e: ElementId | '' | 'near'): number => (e && e !== 'near' ? 1 << (elCode(e) - 1) : 0);
+/** Nothing of theirs carries an element of its own, neither weapon nor ability. Borrowing one from a tower does not count. */
+export const elementless = (hero: HeroId): boolean => !HEROES[hero].element && SLOTS.every((k) => !bit(abilityOf(hero, k).element));
+/** Which elements the team has: by the towers that stand, by its Wardens' weapons and what they have learnt, and by their cards. Bits 1 2 4 8 = fire frost storm wild. */
+export function teamElements(s: Pick<GameState, 'towers' | 'heroes'>): number {
+  let n = 0;
+  for (const t of s.towers) n |= t.lent ? 1 << (t.lent - 1) : bit(elementOf(t));
+  for (const h of s.heroes) {
+    if (h.state === 'gone') continue; n |= bit(HEROES[h.hero].element); for (const c of h.charms) n |= BRINGS[c] ?? 0;
+    for (const k of SLOTS) if (h[`${k}R`] > 0) { const a = abilityOf(h.hero, k), f = h[`${k}F`]; n |= bit((f ? a.forms[f - 1]?.element : undefined) ?? a.element); }
+  }
   return n;
 }
+export const countBits = (n: number): number => { let k = 0; for (; n; n &= n - 1) k++; return k; };
 /** A Warden's ranks in the order of SLOTS. */
 export const ranksOf = (h: Pick<Hero, 'aR' | 'bR' | 'cR' | 'rR'>): number[] => SLOTS.map((k) => h[`${k}R`]);

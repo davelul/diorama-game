@@ -4,13 +4,11 @@ import type { Engine } from '@/render/engine';
 import type { LevelDef } from '@/levels/types';
 import { patchMaterial, type Patch } from '@/render/patch';
 import { LAYER, U } from '@/render/shared';
-import { CEL_GLSL, CEL_UNIFORMS } from '@/render/cel';
-import { SUN_SHADOW_GLSL, SUN_SHADOW_UNIFORMS } from '@/render/sunshadow';
 import { buildTerrain, mask as m, type Mask, type Terrain } from '@/kit/terrain';
-import { noiseTex } from '@/kit/terrain/bank';
 import { clamp01, fbm2, smooth } from '@/core/math';
 import { gridHeight } from '@/levels/helpers';
 import { trails } from '../kit/trail';
+import { KIND, haze } from './haze';
 import { CRESTS, FIRE, HALF, PLACES, REPOSE, WIND, ground, lee, onFloor, pool } from './land';
 
 export interface Sand { terrain: Terrain; /** 0..1 heat given back at dusk */ glow: { value: number }; dispose(): void }
@@ -26,7 +24,7 @@ export function laySand(engine: Engine, def: LevelDef): Sand {
     layers: [
       { tex: 'sand', color: '#ecdabc', scale: 1.3 },
       { tex: 'sand', color: '#d9bfb4', scale: 1.7, mask: m.all(mauve, m.not(plain)) },
-      { tex: 'dirt', color: '#f1ebe0', mask: m.any(plain, camp, cistern, trodden) },              // trodden hard
+      { tex: 'sand', color: '#f3ede2', scale: 2.3, mask: m.any(plain, camp, cistern, trodden) },  // trodden hard: clay so smooth that only its joints are drawn
       { tex: 'sand', color: '#dfcaa0', scale: 1.5, mask: m.all(ochre, m.not(plain), m.not(camp)) },
       { tex: 'sand', color: '#f1e4c2', scale: 1.5, mask: m.all(straw, m.not(plain)) },
       { tex: 'grass', tint: '#eceeb2', mask: m.all((x, z, ...o) => smooth(1.5, 1.3, shore(x, z, ...o)), m.above(0.02, 0.05), m.patches(0.13, 0.46, 0.05, 2)) },
@@ -74,7 +72,7 @@ function sharpen(T: Terrain, near: Map<number, [number, number][]>): void {
 
 /** Sand is two colours with a drawn edge between them, a light line on every crest, and here and there a few ripples somebody has put in with a brush. */
 const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
-  key: 'dunes-sand8', uniforms: { tCrest: { value: crest }, uEmber: glow, uDark: U.uNight, uSandW: { value: new THREE.Vector2(...WIND) } },
+  key: 'dunes-sand9', uniforms: { tCrest: { value: crest }, uEmber: glow, uDark: U.uNight, uSandW: { value: new THREE.Vector2(...WIND) } },
   fragPars: /* glsl */`uniform sampler2D tCrest; uniform float uEmber, uDark; uniform vec2 uSandW; float oSand, oCrest;`,
   fragColor: /* glsl */`
     vec2 ou = (vWPos.xz - uRect.xy)/uRect.zw; vec4 cr = texture2D(tCrest, ou), fl = texture2D(tField, ou), sp = texture2D(tSplat0, ou); vec2 px1 = 1.0/uRect.zw; float foot = max(length(dFdx(vWPos)), length(dFdy(vWPos)));
@@ -91,12 +89,12 @@ const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
       // shoulders a tone paler: one step, its edge drawn by the wind
       c = mix(c, vec3(1.07, 1.06, 1.03), smoothstep(0.30 - e1, 0.30 + e1, cr.b + (w1 - 0.5)*0.35)*calm);
       // the side that has just fallen is mauve, whatever the light does
-      float fall = smoothstep(-foot*0.7, foot*0.7, cr.a + (w2 - 0.5)*0.35*smoothstep(0.12, 0.6, cr.a)); c = mix(c, vec3(0.74, 0.67, 0.80), fall);
+      float fall = smoothstep(-foot*0.7, foot*0.7, cr.a + (w2 - 0.5)*0.35*smoothstep(0.12, 0.6, cr.a)); c = mix(c, mix(vec3(0.74, 0.67, 0.80), vec3(0.72, 0.58, 0.86), moonK), fall);
       // long bands the wind has combed, eight or ten paces wide: two tones, quieter on the plain
       float b1 = textureLod(tLandNoise, q*vec2(0.0042, 0.0165) + 0.61, 0.0).r + (w2 - 0.5)*0.045; c *= mix(vec3(1.0), vec3(0.935, 0.915, 0.945), smoothstep(0.50 - e1*0.35, 0.50 + e1*0.35, b1)*(0.45 + 0.55*calm)*(1.0 - fall)); c *= mix(vec3(1.0), vec3(1.05, 1.045, 1.03), smoothstep(0.40 + e1*0.35, 0.40 - e1*0.35, b1)*(0.45 + 0.55*calm)*(1.0 - fall));
       // by moonlight the wind's own shapes come forward: a few great waves, each a dark sickle that swells and dies out, and on some of them a crest the moon has found
       if (moonK > 0.01) { float P = q.x/15.0 + 0.26*sin(q.y*0.085 + 0.9) + 0.09*sin(q.y*0.21 + q.x*0.06) + 0.05*(w2 - 0.5), pf = fract(P), id = floor(P), sw = max(0.0, sin(q.y*0.135 + id*2.35 + 0.5*sin(q.y*0.05 + id*1.7))), wide = 0.44*sw*(0.45 + 0.55*sw) + 0.03*(w2 - 0.5)*sw, ae = foot/15.0 + 0.003;
-        c *= mix(vec3(1.0), vec3(0.78, 0.80, 0.89), smoothstep(wide + ae, wide - ae, pf)*smoothstep(0.0, ae, pf)*smoothstep(0.02, 0.06, sw)*moonK*(1.0 - fall));
+        c *= mix(vec3(1.0), vec3(0.82, 0.74, 0.96), smoothstep(wide + ae, wide - ae, pf)*smoothstep(0.0, ae, pf)*smoothstep(0.02, 0.06, sw)*moonK*(1.0 - fall));
         float lw = (0.010 + 0.016*w2)*smoothstep(0.35, 0.95, sw)*step(0.0, sin(id*4.1 + 0.6)); c = mix(c, vec3(1.42, 1.46, 1.44), smoothstep(lw + ae, lw - ae*0.5, pf)*smoothstep(0.0, ae*0.7, pf)*step(0.002, lw)*moonK*(1.0 - fall)*0.85); }
       // ripples: thin strokes that swell and die out, a dark one with a light one at its back; in a few places only
       float ph = q.x*1.05 + w1*8.0 + w2*1.5, id = floor(ph), f0 = fract(ph) - 0.5, f = abs(f0), pw = textureLod(tLandNoise, vec2(q.y*0.030 + id*0.37, 0.13 + id*0.21), 0.0).b, pl = textureLod(tLandNoise, vWPos.xz*0.017 + 0.2, 0.0).r;
@@ -105,10 +103,11 @@ const sandPatch = (crest: THREE.Texture, glow: { value: number }): Patch => ({
       if (fall > 0.5) { vec2 dn = normalize(fl.zw + 1e-4), ac = vec2(-dn.y, dn.x); float t = textureLod(tLandNoise, vec2(dot(vWPos.xz, ac)*0.13, dot(vWPos.xz, dn)*0.012), 0.0).g; c *= mix(vec3(1.0), vec3(1.07, 1.08, 1.07), smoothstep(0.56 - e1, 0.56 + e1, t)); }
       // the line on the crest
       float lip = (0.05 + 0.10*w2)*smoothstep(0.05, 0.6, cr.g) + foot*0.35; oCrest = smoothstep(lip + foot*0.6, lip - foot*0.6, abs(cr.r + lip*0.8))*step(0.05, cr.g); c = mix(c, vec3(1.22, 1.20, 1.14), oCrest);
+      c *= mix(vec3(1.02, 1.055, 1.19), vec3(1.0), smoothstep(0.15, 0.7, uDark))*mix(vec3(1.0), vec3(1.22, 1.04, 0.97), moonK);                                          // in a low sun it is paler than the light on it: what crawls on it is orange
       diffuseColor.rgb *= mix(vec3(1.0), c, dry);
     }
     // and the light of the night lies in the middle: two steps down towards the edges of the board
-    if (moonK > 0.01) { vec2 ab = abs(vWPos.xz); float L = mix(max(ab.x, ab.y), length(ab), 0.5) + (w1 - 0.5)*11.0 + (w2 - 0.5)*2.0; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.82, 0.84, 0.92), moonK*smoothstep(29.5, 30.3, L))*mix(vec3(1.0), vec3(0.78, 0.80, 0.90), moonK*smoothstep(45.5, 46.3, L)); }
+    if (moonK > 0.01) { vec2 ab = abs(vWPos.xz); float L = mix(max(ab.x, ab.y), length(ab), 0.5) + (w1 - 0.5)*11.0 + (w2 - 0.5)*2.0; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.90, 0.82, 0.99), moonK*smoothstep(29.5, 30.3, L))*mix(vec3(1.0), vec3(0.86, 0.75, 0.98), moonK*smoothstep(45.5, 46.3, L)); }
     // the caravan's own road: no line, only everybody's feet, one on top of the other
     float tr = fl.x; if (tr < 1.1 && foot < 0.16) { float dent = 0.0, rim = 0.0; for (int k = 0; k < 2; k++) { vec2 gp = q/vec2(0.92, 0.80) + float(k)*vec2(0.47, 0.53), id = floor(gp); vec3 r = fract(sin(vec3(dot(id, vec2(12.9, 78.2)), dot(id, vec2(39.3, 11.1)), dot(id, vec2(73.1, 52.2))) + float(k)*3.7)*43758.5); vec2 o = (fract(gp) - 0.5 - (r.xy - 0.5)*0.5)*vec2(0.92, 0.80); o = vec2(o.x*0.8 + o.y*0.6, -o.x*0.6 + o.y*0.8); float on = step(tr, 0.55*r.z - 0.35 + 0.5*w2); float e = length(o*vec2(1.0, 1.45)); dent = max(dent, on*smoothstep(0.20 + foot, 0.20 - foot, e)); rim = max(rim, on*smoothstep(0.20 + foot, 0.20 - foot, length((o - vec2(0.05, 0.05))*vec2(1.0, 1.45)))); } diffuseColor.rgb *= mix(vec3(1.0), vec3(1.09, 1.08, 1.06), rim*(1.0 - dent)); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.86, 0.77, 0.77), dent); }`,
   // after sunset the ridges have not noticed yet
@@ -122,15 +121,7 @@ export class Spindrift {
     const P: number[] = [], A: number[] = [], I: number[] = [], N = 6; let row = -1, prev = -1;
     for (const c of CRESTS) { prev = -1; let s = 0; for (let k = 0; k < c.length; k++) { const [x, z, h] = c[k]; if (k) s += Math.hypot(x - c[k - 1][0], z - c[k - 1][1]); const w = smooth(0.5, 1.6, h); if (w <= 0 || Math.abs(x) > HALF - 0.5 || Math.abs(z) > HALF - 0.5) { prev = -1; continue; } row = P.length / 3; const y = ground(x, z); for (let i = 0; i <= N; i++) { P.push(x, y, z); A.push(i / N, s, h, w); } if (prev >= 0) for (let i = 0; i < N; i++) I.push(prev + i, prev + i + 1, row + i, row + i, prev + i + 1, row + i + 1); prev = row; } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(A, 4)); g.setIndex(I);
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true,
-      uniforms: { ...SUN_SHADOW_UNIFORMS, ...CEL_UNIFORMS, uPow: this.power, uDir: { value: new THREE.Vector2(...WIND) }, tN: { value: noiseTex() } },
-      vertexShader: /* glsl */`attribute vec4 aS; uniform float uPow, uTime; uniform vec2 uDir; varying vec4 vS; varying vec3 vP;
-        void main(){ vS = aS; float u = aS.x, L = (1.5 + 0.5*aS.z)*(0.75 + 0.9*uPow); vec3 p = position; p.xz += uDir*u*L; float fl = sin(uTime*2.3 + aS.y*0.9)*0.5 + sin(uTime*3.7 + aS.y*2.1)*0.3; p.y += 0.02 + (0.36 + 0.55*uPow)*sqrt(u) + fl*0.10*u - ${REPOSE.toFixed(2)}*0.55*L*u*u; vP = p; gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.0); }`,
-      fragmentShader: /* glsl */`uniform float uPow; uniform sampler2D tN; varying vec4 vS; varying vec3 vP; ${SUN_SHADOW_GLSL}
-        ${CEL_GLSL}
-        void main(){ float u = vS.x, sp = uTime*0.6; float a = texture2D(tN, vec2(u*0.10 - sp*0.42, vS.y*0.020 + 0.1)).r, b = texture2D(tN, vec2(u*0.24 - sp*0.9, vS.y*0.075)).g;
-          float g = (a*0.75 + b*0.45)*(1.0 - 0.45*u) + 0.30*uPow*vS.w, e = fwidth(g)*0.7 + 0.004; float k = 0.5*smoothstep(0.66 - e, 0.66 + e, g) + 0.5*smoothstep(0.76 - e, 0.76 + e, g); k *= smoothstep(0.0, 0.03, u)*smoothstep(1.0, 0.75, u)*vS.w*(0.30 + 0.45*uPow);
-          if (k < 0.004) discard; gl_FragColor = vec4(celLight(vec3(0.95, 0.80, 0.60), vec3(0.0, 1.0, 0.0), sunShadow(vP + vec3(0.0, 0.12, 0.0)))*k, k); }` }));
+    this.mesh = new THREE.Mesh(g, haze(KIND.VEIL, { uPow: this.power }));
     this.mesh.layers.set(LAYER.FX); this.mesh.frustumCulled = false; this.mesh.name = 'spindrift'; this.mesh.renderOrder = 8;
   }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }

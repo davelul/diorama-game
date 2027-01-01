@@ -26,6 +26,8 @@ import { EdgeMarks, JAM_ICON, type CardRect } from './edge';
 import { Hints } from './hints';
 import { qSlot, qWait } from '@/content/heroes/keys';
 import { Slips } from './slips';
+import { Growth } from './growth';
+import { SkyBanner } from './skybanner';
 import { TouchControls } from './touch';
 
 export type { PlotPreview, Projected };
@@ -41,18 +43,19 @@ export interface HudOptions {
   /** may this player change speed? (alone or host) */ canSpeed?: boolean;
   online?: boolean;
   /** screen → ground, for pings under the mouse */ pick?(x: number, y: number): { x: number; z: number } | null;
+  /** who aims (game/aimer.ts): every press and every release that nothing up here had a use for. Without one an ability goes off at once, where the game chooses */ aim?(a: Action, down: boolean): void;
 }
 export interface NetInfo { /** ms */ ping: number; /** per hero slot */ pings?: number[]; reconnecting?: boolean; /** a sentence to show while it is set */ note?: L }
 
 export class Hud extends View {
   readonly slot: number;
-  private menu!: PlotMenu; private lampMenu!: LampMenu; private lamp!: LampBox; private wave!: WaveBox; private next!: NextBox; private draft!: DraftView; private cluster!: HeroCluster; private mates = new Map<number, MateRow>(); private titles!: Titles; private foe!: FoePlate; private slips!: Slips; private edges!: EdgeMarks; private hints!: Hints; private touch: TouchControls | null = null; private touchLayer!: HTMLElement;
+  private menu!: PlotMenu; private lampMenu!: LampMenu; private lamp!: LampBox; private wave!: WaveBox; private next!: NextBox; private draft!: DraftView; private cluster!: HeroCluster; private mates = new Map<number, MateRow>(); private titles!: Titles; private foe!: FoePlate; private slips!: Slips; private growth!: Growth; private sky!: SkyBanner; private edges!: EdgeMarks; private hints!: Hints; private touch: TouchControls | null = null; private touchLayer!: HTMLElement;
   private coins!: HTMLElement; private coinN!: HTMLElement; private coinD!: HTMLElement; private count!: CountUp; private lastGold = NaN; private gainT = 0; private gain = 0;
   private mech!: HTMLElement; private mechKey!: HTMLElement; private mechTxt!: HTMLElement; private people!: HTMLElement; private speedB!: HTMLButtonElement; private net!: HTMLElement;
   private s: GameState | null = null; private off: () => void; private lampT = -99; private hidden = false; private kindNow = ''; private last: Enemy[] = [];
   constructor(private o: HudOptions) { super('hud'); this.slot = o.localSlots[0]; this.off = o.input.push((slot, a, d, r) => slot === 0 && this.action(a, d, r)); }
 
-  private parts(): (View | null | undefined)[] { return [this.menu, this.lampMenu, this.lamp, this.wave, this.next, this.draft, this.cluster, this.titles, this.foe, this.slips, this.edges, this.hints, this.touch, ...this.mates.values()]; }
+  private parts(): (View | null | undefined)[] { return [this.menu, this.lampMenu, this.lamp, this.wave, this.next, this.draft, this.cluster, this.titles, this.foe, this.slips, this.edges, this.hints, this.touch, this.growth, this.sky, ...this.mates.values()]; }
   protected build(): void {
     const o = this.o, slot = this.slot, project = o.project, send = (c: Command): void => o.send(slot, c), payAtOnce = (): boolean => o.store.settings.pour === 'tap'; for (const v of this.parts()) v?.dispose(); this.mates.clear(); this.touch = null; this.lastGold = NaN; this.kindNow = '';
     this.coinN = h('b.num'); this.coinD = h('span.num.delta'); this.count = new CountUp(this.coinN); this.coins = h('div.coinbox', { 'aria-label': t(S.hud.coins) }, h('span.cico', { html: icon('coin') }), this.coinN, this.coinD);
@@ -67,6 +70,7 @@ export class Hud extends View {
     this.menu = new PlotMenu({ input: o.input, slot, def: o.def, send, world: at, project, onPreview: (p) => o.onPreview(0, p), payAtOnce }).mount(world); this.lampMenu = new LampMenu({ input: o.input, slot, def: o.def, send, world: at, project, payAtOnce }).mount(world);
     this.hints = new Hints({ store: o.store, input: o.input, def: o.def, slot, project, places: { bell: () => this.next.button, tile: (a) => (this.touch && this.kindNow === 'touch' ? this.touch.tile(a) : this.cluster.tile(a)), busy: () => this.menuOpen || this.lampMenu.reading, card: () => this.titles.cardUp, reading: () => this.slips.reading, tag: () => this.menu.plate, thumb: () => this.kindNow === 'touch', notices: () => this.edges.notices } }).mount(over);
     this.draft = new DraftView({ input: o.input, slot, send, perks: () => o.store.profile.perks }).mount(this.root);
+    const say: Slips['text'] = (...a) => this.slips.text(...a); this.growth = new Growth({ input: o.input, store: o.store, def: o.def, slot, send, project, say }).mount(over); this.sky = new SkyBanner({ store: o.store, def: o.def, slot, project, say }).mount(this.root);   // over the cards
   }
   protected onDispose(): void { this.off(); for (const v of this.parts()) v?.dispose(); }
 
@@ -83,11 +87,11 @@ export class Hud extends View {
 
   // ---- actions -----------------------------------------------------------------------------------------------
   private action(a: Action, down: boolean, rep: boolean): boolean {
-    const s = this.s; if (!s || this.hidden || !down || rep) return false; const send = (c: Command): void => this.o.send(this.slot, c), x = s.heroes[this.slot];
+    if (!down && !rep) this.o.aim?.(a, false); const s = this.s; if (!s || this.hidden || !down || rep) return false; const send = (c: Command): void => this.o.send(this.slot, c), x = s.heroes[this.slot];
     switch (a) {
       case 'dash': send({ t: 'dash' }); return false;
-      case 'q': if (x) send({ t: 'cast', slot: qSlot(x) }); if (x && qWait(x) <= 0) this.hints.used('q'); else this.cluster.notYet('q'); return false;
-      case 'r': send({ t: 'cast', slot: 'r' }); if (x && x.rCharge >= 1) this.hints.used('r'); else this.cluster.notYet('r'); return false;
+      case 'q': if (this.o.aim) this.o.aim(a, true); else if (x) send({ t: 'cast', slot: qSlot(x) }); if (x && qWait(x) <= 0) this.hints.used('q'); else this.cluster.notYet('q'); return false;
+      case 'r': if (this.o.aim) this.o.aim(a, true); else send({ t: 'cast', slot: 'r' }); if (x && x.rCharge >= 1) this.hints.used('r'); else this.cluster.notYet('r'); return false;
       case 'interact': if (x && x.nearPlot < 0 && x.nearMech >= 0) { this.useMech(); return true; } return false;
       case 'ready': if (s.phase === 'build') { this.ready(!s.ready[this.slot]); uiBus.sound('stamp'); } else if (s.phase === 'wave' && s.canCall) { this.ready(true); uiBus.sound('stamp'); } return false;
       case 'speed': this.toggleSpeed(); return false;
@@ -103,6 +107,7 @@ export class Hud extends View {
   // ---- events ------------------------------------------------------------------------------------------------
   event(e: SimEvent): void {
     const s = this.s, mine = (slot: number): boolean => slot === this.slot, who = (slot: number): string => { const x = s?.heroes[slot]; return x ? x.name || t(HEROES[x.hero].name) : ''; }, tower = (id: number): string => { const w = s?.towers.find((x) => x.id === id); return w ? t(TOWERS[w.type].name) : ''; };
+    this.growth.event(e); this.sky.event(e);
     switch (e.e) {
       case 'wave': { const w = S.waves as unknown as Record<string, L>, line = e.boss ? t(S.titles.coming, { name: t(ENEMIES[e.boss].name) }) : s && e.wave === s.waves - 1 ? t(S.waves.nearly) : w[e.wave] ? t(w[e.wave]) : t(S.waves.more[e.wave % S.waves.more.length]); this.titles.show(t(S.common.waveN, { n: e.wave }), line, e.boss ? 'warn' : 'wave'); this.named = e.boss; break; }
       case 'waveclear': this.titles.show(t(S.hud.clear, { n: e.wave }), [e.perfect ? t(S.hud.perfect) : '', e.bonus ? t(S.hud.clearBonus, { n: e.bonus }) : ''].filter(Boolean).join(' · '), 'clear', 1900); if (s && s.mode !== 'endless') for (const b of bossesIn(this.o.def.roster, s.waves, e.wave + 2)) this.slips.omen(b); break;
@@ -140,7 +145,7 @@ export class Hud extends View {
     this.count.set(Math.floor(s.gold), dt); if (!Number.isNaN(this.lastGold) && s.gold > this.lastGold) { this.gain = this.gainT > 0 ? this.gain + s.gold - this.lastGold : s.gold - this.lastGold; this.gainT = 1.1; replay(this.coins, 'ping'); } this.lastGold = s.gold; this.gainT -= dt; setText(this.coinD, this.gain >= 1 ? `+${Math.round(this.gain)}` : ''); setClass(this.coinD, 'on', this.gainT > 0 && this.gain >= 1);
     this.wave.update(s); this.next.update(s); this.cluster.update(s); if (k === 'touch') this.touch?.update(s);
     for (const x of s.heroes) if (x.id !== this.slot) { let m = this.mates.get(x.id); if (!m) { m = new MateRow(x.id).mount(this.people); this.mates.set(x.id, m); } m.update(s, net?.pings?.[x.id]); }
-    this.foes(s); this.menu.update(s, dt); this.lampMenu.update(s, dt); this.mechTag(s); setClass(this.root, 'hooping', this.menuOpen); this.draft.update(s, dt); setClass(this.root, 'drafting', !!s.draft && !this.draft.root.hidden);
+    this.foes(s); this.menu.update(s, dt); this.lampMenu.update(s, dt); this.mechTag(s); setClass(this.root, 'hooping', this.menuOpen); this.draft.update(s, dt); this.growth.update(s, dt); this.sky.update(s, dt); setClass(this.root, 'drafting', !!s.draft && !this.draft.root.hidden);
     const opening = !!this.o.opening?.(); setHidden(this.edges.root, opening); if (!opening) this.edges.update(s, dt, s.time - this.lampT < 2.6 && s.phase === 'wave', this.last, this.covered ? -1 : this.hints.mech); const k2 = this.covered ? 0 : dt; this.titles.update(k2); this.clear(s); const bossing = this.titles.bossUp; setClass(this.root, 'bossing', bossing); setClass(this.root, 'foed', !this.foe.root.hidden); this.slips.update(bossing ? 0 : k2, this.hints.up); if (!this.covered) this.hints.update(s, dt);
     setClass(this.speedB, 'on', s.speed >= 2); const note = net?.reconnecting ? t(S.hud.connecting) : net?.note ? t(net.note) : net && o.online && net.ping >= 160 ? t(S.hud.ping, { n: Math.round(net.ping) }) : ''; setHidden(this.net, !note); setText(this.net, note); setClass(this.net, 'bad', !!net?.reconnecting); void lampCost;
   }

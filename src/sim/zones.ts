@@ -29,16 +29,17 @@ export function inZone(w: World, x: ZoneX, wide = x.z.r, half = x.z.len / 2): Mo
 }
 /** Keeps to the pests under it (Following Rain). */
 function chase(w: World, x: ZoneX): void {
-  const z = x.z; if (!x.prey || x.prey.dead || x.prey.burrow > 0) { x.prey = null; let bd = 1e9; for (const m of w.query(z.x, z.z, z.r + 4, Q.zones)) { const d = (m.e.x - z.x) ** 2 + (m.e.z - z.z) ** 2 - (m.boss ? 40 : 0); if (d < bd) { bd = d; x.prey = m; } } }
+  const z = x.z; if (!x.prey || x.prey.dead || x.prey.burrow > 0) { x.prey = null; let bd = 1e9; for (const m of w.spot(z.x, z.z, z.r + 4, Q.zones)) { const d = (m.e.x - z.x) ** 2 + (m.e.z - z.z) ** 2 - (m.boss ? 40 : 0); if (d < bd) { bd = d; x.prey = m; } } }
   const m = x.prey; if (!m) return; const dx = m.e.x - z.x, dz = m.e.z - z.z, d = Math.hypot(dx, dz), v = Math.min(d, x.chase * TICK); if (d > 0.01) { z.x += (dx / d) * v; z.z += (dz / d) * v; }
 }
 export function updateZones(w: World): void {
-  const s = w.state, was = w.deal; let gone = false;
+  const s = w.state, was = w.deal, muted = w.muted; let gone = false;
   for (const x of w.zones) {
     const z = x.z, S = simOf(z.kind); w.deal = x.deal; if (x.follow) { z.x = x.follow.x; z.z = x.follow.z; } if (x.chase > 0) chase(w, x); if (x.boost > 0) for (const t of w.towers) if ((t.t.x - z.x) ** 2 + (t.t.z - z.z) ** 2 < x.boostR ** 2) { t.key = Math.max(t.keyT > w.time ? t.key : 0, x.boost); t.keyT = Math.max(t.keyT, w.time + 0.2); }
-    z.t += TICK; if (z.t >= z.dur) { gone = true; x.onEnd?.(); S?.end?.(w, x); continue; } x.tick -= TICK; if (!S) continue; S.step?.(w, x, TICK);
-    if (!S.hit || x.tick > 0) continue; x.tick = S.beat ?? 0.5; const el = x.deal.el; const list = S.shape === 'line' ? inZone(w, x) : [...w.query(z.x, z.z, z.r, Q.zones)];
-    for (const m of el > 0 ? order(w, list, el, x.by) : list) if (!(S.flat && w.isAir(m))) S.hit(w, x, m);
+    z.t += TICK; if (z.t >= z.dur) { gone = true; x.onEnd?.(); S?.end?.(w, x); continue; } x.tick -= TICK; if (!S) continue;
+    w.muted = true; S.step?.(w, x, TICK);   // what one stands in comes from no side: no door helps. A bang at the end does
+    if (S.hit && x.tick <= 0) { x.tick = S.beat ?? 0.5; for (const m of order(w, S.shape === 'line' ? inZone(w, x) : [...w.query(z.x, z.z, z.r, Q.zones)], x.deal.el, x.by)) if (!(S.flat && w.isAir(m))) S.hit(w, x, m); }
+    w.muted = muted;
   }
   w.deal = was; if (gone) { w.zones = w.zones.filter((x) => x.z.t < x.z.dur); s.zones = s.zones.filter((z) => z.t < z.dur); }
 }

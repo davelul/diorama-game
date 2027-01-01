@@ -95,7 +95,8 @@ export const upgradeListCost = (type: TowerId, level: number, branch: Branch = '
 /** The more of a kind, the dearer the next: every tower that stands adds this share to the price of another of the same kind, and every specialist (a branch) to that of another one just like it. A board of many kinds is cheaper than a row of the same. Barricades keep their price. */
 export const SAME = { build: 0.3, expert: 0.45 };
 export const sameKind = (s: Pick<GameState, 'towers'>, type: TowerId, branch: Branch = ''): number => (type === 'pins' ? 0 : s.towers.reduce((n, t) => n + (t.type === type && (!branch || t.branch === branch) ? 1 : 0), 0));
-/** What the first step of mastery takes off the price of a new one. 1 = nothing: until steps can be bought, everybody pays what everybody paid. */
+/** What the first step of mastery takes off the price of a new one. 1 = nothing: until steps can be bought, everybody pays what everybody paid.
+ * OPEN: becomes .92 (contracts.md A2.3) when the armoury is in. The Ballista has its first step from the start (CRAFT0), so its price falls for everybody: in the same change the price tests and tests/golden/round3.json. */
 const FIRST_STEP = 1;
 /** What the next level costs the one who orders it: `level` is the one it will have. From GameState and its Hero alone, so the ring, the host and the bot say the same. slot -1 = nobody in particular. Everything is multiplied first and rounded once. */
 export function priceOf(s: GameState, slot: number, type: TowerId, level: TowerLevel, branch: Branch): number {

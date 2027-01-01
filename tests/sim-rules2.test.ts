@@ -1,11 +1,17 @@
 /** Rules of the second wave: gates, the Lamp as something to improve, oil, stragglers, waiting mechanisms. docs/RULES2.md. */
 import { describe, expect, it } from 'vitest';
 import { EMBER, JAWS, LAMP_FLARE, LAMP_STEPS } from '@/content/lamp';
+import { enemiesBuilt } from '@/content/enemies';
+import { dailyHand, suggestHand } from '@/content/hand';
+import { heroesBuilt } from '@/content/heroes';
+import { emptyProfile, unlockedTowers } from '@/content/progress';
 import { RULES } from '@/content/rules';
+import { towersBuilt } from '@/content/towers';
 import { HURRY } from '@/sim/enemies';
 import { hurtLamp } from '@/sim/lamp';
 import { gateS, GATE_GRACE } from '@/sim/path';
-import { EF, ENEMY_IDS, type SimEvent } from '@/sim/types';
+import { EF, ENEMY_IDS, HERO_IDS, TOWER_IDS, type SimEvent } from '@/sim/types';
+import { daily } from '@/swarm/content/daily';
 import { flat, mech, Rig } from './sim-util';
 
 const rig = (): Rig => new Rig().noHero();
@@ -88,4 +94,24 @@ describe('periodic mechanisms', () => {
     const r = new Rig(flat({ mechs: [mech({ kind: 'periodic', cd: 2, warn: 1, dur: 1, shapes: [{ path: 0, from: 26, to: 32 }], effect: { burst: 40 } })] })).noHero(); let ev = r.run(12); expect(ev.some((e) => e.e === 'mechwarn')).toBe(false); expect(r.s.mechs[0].waiting).toBe(true); const l = [0, 1, 2, 3].map((i) => r.spawn('beetle', 14 + i, { hp: 100 })); ev = r.run(14); expect(ev.some((e) => e.e === 'mech')).toBe(true); expect(l.filter((m) => lost(m) > 0).length).toBeGreaterThanOrEqual(2);
   });
   it('those that share a name go together', () => { const at = (id: string, from: number): ReturnType<typeof mech> => mech({ id, kind: 'periodic', cd: 2, warn: 0.5, dur: 0.5, shapes: [{ path: 0, from, to: from + 4 }], effect: { burst: 5 } }); const r = new Rig(flat({ mechs: [at('tram', 20), at('tram2', 40)] })).noHero(); r.run(5); for (let i = 0; i < 5; i++) r.dummy('beetle', 41 + i * 0.5); const ev = r.run(1); expect(ev.filter((e) => e.e === 'mechwarn').length).toBe(2); });
+});
+describe('the plan of a wave', () => {
+  it('says what kind of wave comes next: in the calm, and again when it may be rung in', () => {
+    const r = new Rig(flat({ waves: undefined }), {}, false), s = r.s, themes = new Map<number, string>(); const plan = (n: number): { theme: string } => (r.sim as unknown as { planFor(n: number): { theme: string } }).planFor(n);
+    for (let n = 1; n <= 6; n++) { r.cmd({ t: 'cheat', what: 'wave', v: n }); themes.set(n, s.nextTheme); expect(s.nextTheme, `wave ${n}`).toBe(plan(n).theme); } expect(themes.get(3)).toBe('miniboss'); expect(themes.get(6)).toBe('boss');
+    r.cmd({ t: 'cheat', what: 'wave', v: 2 }); r.hold(); (r.sim as unknown as { queue: unknown[] }).queue = []; s.waveSize = 20; r.spawn('beetle', 20).e.hp = 1e6; r.run(0.1); expect(s.canCall).toBe(true); expect(s.nextTheme).toBe('miniboss');
+  });
+  it('takes a whole group down the same side of the road when it is told to, and leaves the others to themselves', () => {
+    const at = (lane?: number): number[] => { const r = new Rig(flat({ waves: [[{ enemy: 'beetle', count: 6, every: 1, at: 0, path: 0, lane }]] }), {}, false), born = new Map<number, number>(); r.cmd({ t: 'cheat', what: 'start' }); r.run(6, () => { for (const m of r.sim.w.mobs) if (!born.has(m.e.id)) born.set(m.e.id, m.laneT); }); return [...born.values()]; };
+    for (const lane of [-1, 0, 1]) { const l = at(lane); expect(l.length).toBeGreaterThan(3); expect(l.every((x) => x === lane)).toBe(true); } expect(new Set(at()).size).toBeGreaterThan(3);
+  });
+});
+
+describe('what is not built yet', () => {
+  it('is offered to nobody: not in a hand, not in a run, not in the zoo, not by lot', () => {
+    const H = heroesBuilt(), T = towersBuilt(), E = enemiesBuilt(), day = (i: number): string => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10); for (const [all, some] of [[HERO_IDS, H], [TOWER_IDS, T], [ENEMY_IDS, E]] as [readonly string[], readonly string[]][]) expect(some).toEqual(all.filter((id) => some.includes(id)));
+    const r = new Rig(flat()); expect(r.s.unlocked).toEqual(T); expect(TOWER_IDS.filter((_, i) => r.s.heroes[0].hand >> i & 1)).toEqual(T); for (const t of TOWER_IDS.filter((t) => !T.includes(t))) { r.s.gold = 9999; for (const plot of [0, 3]) r.cmd({ t: 'build', plot, tower: t }); expect(r.s.towers.length, t).toBe(0); expect(r.s.plots.some((p) => p.want === t), t).toBe(false); }
+    for (let i = 0; i < 400; i++) { for (const t of dailyHand(day(i))) expect(T).toContain(t); expect(H).toContain(daily(day(i)).hero); } for (const t of [...suggestHand(TOWER_IDS, null, []), ...unlockedTowers(emptyProfile())]) expect(T).toContain(t);
+    const z = new Rig(flat()); z.cmd({ t: 'cheat', what: 'zoo', v: 1 }); const seen = new Set<string>(); z.run(60, () => { for (const e of z.s.enemies) seen.add(e.type); }); expect([...seen].filter((e) => !(E as readonly string[]).includes(e))).toEqual([]); expect(seen.size).toBeGreaterThan(10);
+  });
 });

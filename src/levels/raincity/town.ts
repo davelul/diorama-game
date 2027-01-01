@@ -38,7 +38,7 @@ export const FOLK: Record<string, Folk> = {
 /** where water comes off the roofs and hangs in the air */
 export const DRIPS: { x: number; y: number; z: number; ground: number }[] = [];
 
-function spec(h: House, f: Folk): HouseSpec {
+export function spec(h: House, f: Folk): HouseSpec {
   const R = new Rng('home-' + h.id), W = h.w, small = h.id[0] === 's' && h.id.length === 2, wharf = h.id[0] === 'w' && h.id.length === 2, east = h.id[0] === 'e' && h.id.length === 2; const cols = f.cols ?? 2, windows: WinSpec[] = []; const gf = small ? 2.2 : wharf ? 2.05 : 2.65, floors = small ? 1 : Math.max(1, Math.round((h.h - gf) / 2.15) + 1), fh = floors > 1 ? (h.h - gf) / (floors - 1) : 0;
   const tint = (): string => R.pick(f.tints ?? WARM); const who = (k: string): SceneName => f.who?.[k] ?? (R.chance(0.3) ? R.pick(['plants', 'books', 'none', 'none', 'reader', 'pots', 'none'] as SceneName[]) : 'none'); const put = (key: string, w: WinSpec): void => { const dark = f.dark?.includes(key) || (!f.who?.[key] && R.chance(0.12)); windows.push({ tint: tint(), curtain: R.chance(0.82) ? f.curtain : null, open: R.pick([0.95, 0.8, 0.6, 0.45, 0.9]), scene: who(key), lit: dark ? 0.06 : R.range(0.7, 1.1), box: f.box?.includes(key) ? R.pick(['#d8443c', '#f0ead8', '#e8829a']) : false, ...w }); };
   // ground floor: a door and what room is left

@@ -14,6 +14,7 @@ import { Tracks, iceTexture } from '@/levels/aurora/tex';
 import { Rng } from '@/core/rng';
 import { damp, smooth } from '@/core/math';
 import { InView, cutGround } from '../kit/cull';
+import { soft } from '../kit/blots';
 import { Dusk } from '../kit/dusk';
 import { Gems, Passer } from '../kit/isle';
 import { ANVIL, BOUNDS, CREEKS, CRUCIBLE, FORGE, GRAVES, HALF, HAMMER, HOUSE, INGOTS, MELT, PLACES, POND, QUENCH, ROCKS, TRAILS, TROUGH, WAGON, at3, ground, height, meltD, plate, sulphur } from './land';
@@ -22,6 +23,7 @@ import { altar, claw, clutches, eggshell, firedrake, neighbours, pools, shed } f
 import { basalt, bridges, chain, graves, vents } from './old';
 import { Geysers } from './geyser';
 import { NIGHT } from './light';
+import { ROOT } from './root';
 
 type P2 = [number, number];
 /** where people went, where something heavy was dragged */
@@ -35,12 +37,9 @@ const spot = ([x, z, k, r]: readonly number[], i: number): Spot => ({ x, z, y: h
 export const buildArt: ArtBuilder = async ({ def, engine }) => {
   const T0 = performance.now(), took: string[] = [], lap = (s: string): void => { took.push(`${s} ${(performance.now() - T0).toFixed(0)}`); }, low = engine.quality.name === 'low', group = new THREE.Group(); group.name = 'cinders'; setWorldTop('ash', 0.5, '#8d95bd');
   const tTracks = tracks().bake(engine, BOUNDS), tMelt = meltTexture(), tCrack = iceTexture(engine); uAsh.tCrack.value = tCrack.texture; uAsh.tTracks.value = tTracks.texture; uAsh.tMelt.value = tMelt; lap('textures');
-  const land = buildTerrain(engine, def, { ground, step: low ? 0.5 : undefined, ledge: null, road: null, plot: null, macro: { a: '#f4f2ff', b: '#dcdcf2', amount: 0.25 }, layers: [{ tex: 'gravel', color: '#6c6b92' }, { tex: 'dirt', color: '#8a7b80', mask: (x, z) => (sulphur(x, z) > 0 ? 1 : 0) }, { tex: 'dirt', color: '#d6b25e', mask: (x, z) => (sulphur(x, z) > 0.45 ? 1 : 0) }, { tex: 'basalt', color: '#4c4a72', mask: (x, z) => (plate(x, z) > 0 ? 1 : 0) }, { tex: 'basalt', color: '#3c4470', mask: m.onSlope(1.0, 1.25) }, { tex: 'basalt', color: '#30355e', mask: (x, z) => smooth(-0.55, -0.35, meltD(x, z)) }] });
+  const land = buildTerrain(engine, def, { ground, step: low ? 0.5 : undefined, ledge: null, road: null, plot: null, macro: { a: '#f4f2ff', b: '#dcdcf2', amount: 0.25 }, layers: [{ tex: 'gravel', color: '#6c6b92' }, { tex: 'dirt', color: '#8a7b80', mask: soft(sulphur) }, { tex: 'dirt', color: '#d6b25e', mask: soft(sulphur, 0.45) }, { tex: 'basalt', color: '#4c4a72', mask: soft(plate) }, { tex: 'basalt', color: '#3c4470', mask: m.onSlope(1.0, 1.25) }, { tex: 'basalt', color: '#30355e', mask: (x, z) => smooth(-0.55, -0.35, meltD(x, z)) }] });
   paintAsh(land); group.add(land.group); lap('ground');
-  const bottom: LevelDef = { ...def, height: ground }, ends = CREEKS.map((c) => c.pts[c.pts.length - 1]), plinth = buildPlinth(engine, bottom, { strata: 'basalt', island: { base: -5.5,
-    look: 'basalt', crystal: 'ember', turf: false, trees: 'snag', tones: ['#fff0a8', '#ff8a2c', '#c8301c'], falls: ends.map(([x, z], i) => ({ x, z, width: CREEKS[i].half * 2.3, flow: 0.5, speed: 0.4 })),
-    outcrops: [{ x: -8, z: HALF, w: 15, out: 5.6, drop: 0.4, spire: 5, lean: 1 }, { x: 12, z: HALF, w: 10, out: 4, drop: 0.5, crystal: 2.8 }, { x: -50, z: HALF, w: 9, out: 3.4, drop: 0.5, crystal: 2.2 }, { x: 48, z: HALF, w: 11, out: 4.6, drop: 0.3, arch: 5, lean: -1 }, { x: HALF, z: 30, w: 14, out: 5.6, drop: 0.4, spire: 6.4, lean: 1 }, { x: HALF, z: -28, w: 12, out: 4.8, drop: 0.4, crystal: 3.4 }, { x: HALF, z: -46, w: 9, out: 3.6, drop: 0.5, spire: 5 }, { x: 24, z: -HALF, w: 15, out: 6, drop: 0.4, spire: 8, lean: -1 }, { x: -2, z: -HALF, w: 12, out: 4.4, drop: 0.3, crystal: 4 }, { x: -30, z: -HALF, w: 14, out: 5.6, drop: 0.5, spire: 7, lean: 1 }, { x: -HALF, z: -38, w: 12, out: 4.8, drop: 0.4, crystal: 3 }, { x: -HALF, z: 6, w: 14, out: 5.6, drop: 0.4, spire: 5.6, lean: -1 }, { x: -HALF, z: 38, w: 10, out: 4, drop: 0.5, arch: 4.6 }],
-    peaks: [{ x: -34, z: -58, h: 9, r: 6 }, { x: 16, z: -58.5, h: 11, r: 7 }, { x: 46, z: -58, h: 7.5, r: 5 }], islets: [{ x: 74, y: -7, z: 44, r: 7, kind: 'bare', crystal: 3.2 }, { x: -74, y: -5, z: -12, r: 8, kind: 'arch', chain: true }, { x: -62, y: -13, z: 76, r: 5.4, kind: 'twin', crystal: 2.4 }] as never } }); plinth.group.traverse((o) => { if (o.parent?.name === 'embeds') o.castShadow = false; }); group.add(plinth.group); lap('island');
+  const bottom: LevelDef = { ...def, height: ground }, plinth = buildPlinth(engine, bottom, { strata: 'basalt', island: ROOT }); plinth.group.traverse((o) => { if (o.parent?.name === 'embeds') o.castShadow = false; }); group.add(plinth.group); lap('island');
   // the melt: two creeks and a pond; where they end they fall, slowly, into the clouds
   const S = { crust: 0.62, speed: 0.34, scale: 0.42, lights: 0, embers: 0, shimmer: low ? 0 : 0.6, bed: ground, depth: MELT }, thin = (p: P2[]): P2[] => p.filter((_, i) => i % 3 === 0 || i === p.length - 1);
   const brim = ground(POND.x, POND.z) + MELT, pond = ([[POND.x, POND.z - POND.rz - 2], [POND.x, POND.z], [POND.x + 0.1, POND.z + POND.rz], ...thin(CREEKS[2].pts).slice(2)] as P2[]).map(([x, z]): [number, number, number] => [x, Math.min(brim, z > POND.z + POND.rz ? ground(x, z) + MELT : brim), z]);
@@ -48,7 +47,7 @@ export const buildArt: ArtBuilder = async ({ def, engine }) => {
   for (const q of melt) { q.group.traverse((o) => { o.userData.noContact = true; }); group.add(q.group); }
   lap('melt');
   // light on the ground: a shape and a colour for every place
-  const lit = poolsOf(); lit.pool(HAMMER.x, HAMMER.z, 5.0, '#8ad4ff', 0.42); lit.fan(ANVIL.x, ANVIL.z + 1.6, 0.1, 5.4, 6.6, 1.4, '#ffd070', 0.55); lit.fan(FORGE.x + 0.4, FORGE.z + 2.6, 0.18, 3.0, 6.5, 1.8, '#ff9a48', 0.55); lit.pool(CRUCIBLE.x - 4, CRUCIBLE.z + 2.4, 5.4, '#ff9240', 0.5, 11, 0.4); lit.pool(PLACES.bellows[0] - 3.4, PLACES.bellows[1] - 2, 5.2, '#ff9a6a', 0.5); lit.pool(QUENCH.x, QUENCH.z, 5.0, '#38dcd6', 0.55); lit.pool(TROUGH.x, TROUGH.z, 4.4, '#38dcd6', 0.5);
+  const lit = poolsOf(); lit.pool(HAMMER.x, HAMMER.z + 10, 9, '#ffb27a', 0.17); /* a little warmth where everybody starts */ lit.pool(HAMMER.x, HAMMER.z, 5.0, '#8ad4ff', 0.42); lit.fan(ANVIL.x, ANVIL.z + 1.6, 0.1, 5.4, 6.6, 1.4, '#ffd070', 0.55); lit.fan(FORGE.x + 0.4, FORGE.z + 2.6, 0.18, 3.0, 6.5, 1.8, '#ff9a48', 0.55); lit.pool(CRUCIBLE.x - 4, CRUCIBLE.z + 2.4, 5.4, '#ff9240', 0.5, 11, 0.4); lit.pool(PLACES.bellows[0] - 3.4, PLACES.bellows[1] - 2, 5.2, '#ff9a6a', 0.5); lit.pool(QUENCH.x, QUENCH.z, 5.0, '#38dcd6', 0.55); lit.pool(TROUGH.x, TROUGH.z, 4.4, '#38dcd6', 0.5);
   for (const [x, z, r] of INGOTS) lit.pool(x, z, 3.3, '#ffb648', 0.62, 9, 0.22, r); for (const i of [0, 1, 3, 6]) lit.pool(GRAVES[i][0] + 1, GRAVES[i][1] + 0.9, 2.0, '#a878ff', 0.65); lit.pool(PLACES.graves[0], PLACES.graves[1], 4.6, '#a878ff', 0.4, 5, 0.3);
   for (const o of [-0.5, 1.4]) lit.pane(HOUSE.x + o, HOUSE.z + 1.9, HOUSE.rot, 1.2, 3.4, '#ffe48a', 0.7); lit.fan(WAGON.x, WAGON.z - 1, Math.PI + WAGON.rot, 3.2, 5.6, 1.2, '#ffb050', 0.5); lit.pool(PLACES.columns[0] + 1, PLACES.columns[1] - 1, 5.6, '#ff86c8', 0.45, 6, 0.24); lit.pool(PLACES.chain[0], PLACES.chain[1] + 4, 5.4, '#dfe6ff', 0.32, 4, 0.7, 0); lit.pool(PLACES.pond[0], PLACES.pond[1], 3.6, '#f2f0ff', 0.36, 8, 0.6); uAsh.tPool.value = lit.done().tex; lap('light');
   const built: Built[] = [], make = (seed: string, fn: (b: Batch) => void, o: { free?: boolean } = {}): Built => { const b = new Batch({ seed, ground: o.free ? null : height }); fn(b); const q = b.build(); q.group.name = seed; built.push(q); group.add(q.group); q.install(engine); lap(`${seed} ${(q.tris / 1000).toFixed(0)}k`); return q; };

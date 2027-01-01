@@ -1,9 +1,9 @@
 /** Everything the smiths have carried in: bridges, the ore railway, lanterns, bars of metal, the bench where the signs are cut. */
 import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
-import { ball, beam, box, cyl, extrude, hexa, lantern, lathe, plank, prism, rrect, sweep, tube, type Batch, type Built, type V2, type V3 } from '@/kit';
+import { ball, beam, box, cyl, extrude, hexa, lantern, lathe, plank, prism, ring, rrect, sweep, tube, type Batch, type Built, type V2, type V3 } from '@/kit';
 import { damp, lerp, smooth } from '@/core/math';
-import { BRIDGES, CLEFT, PLACES as P, deckY, ground, height, plots, roads, shoreD } from './land';
+import { BRIDGES, CLEFT, MOUTHS, PLACES as P, deckY, ground, height, plots, roads, shoreD } from './land';
 import { blades, marvels, watcher } from './marvels';
 import { topY } from './rock';
 
@@ -43,6 +43,14 @@ function railway(b: Batch): void {
 }
 // ------------------------------------------------------------------ things that stand about
 /** a slab with a stack of cast bars on it, laid crosswise */
+/** the back and the sides of the cold furnace by the front: straps and rivets, a stoking hatch with fire behind its slits, a flue, bars of metal waiting. In the frame of its gate: mouth at z 0, back at -3.4, half width 2.1 */
+function ovenBack(b: Batch): void { const M = MOUTHS[1], y = ground(M.x, M.z), W = 2.1, D = 3.42, dark = '#4a4a74', light = '#7c7ca8'; b.at([M.x, y, M.z], Math.atan2(M.tx, M.tz), () => {
+  for (const h of [0.42, 2.52]) { b.add(box(W * 2 + 0.16, 0.26, 0.12, { bevel: 0.03 }), 'iron', { at: [0, h, -D - 0.03], color: light }); for (let i = -4; i <= 4; i++) b.add(ball(0.06, 6), 'iron', { at: [i * 0.48, h, -D - 0.11], color: '#a4a4cc' }); for (const s of [-1, 1]) { b.add(box(0.12, 0.26, D - 0.5, { bevel: 0.03 }), 'iron', { at: [s * (W + 0.03), h, -D / 2 - 0.1], color: light }); for (let i = 0; i < 5; i++) b.add(ball(0.06, 6), 'iron', { at: [s * (W + 0.11), h, -0.7 - i * 0.6], color: '#a4a4cc' }); } }
+  b.at([0.45, 1.46, -D - 0.04], Math.PI, () => { b.add(box(1.72, 1.56, 0.14, { bevel: 0.05 }), 'brick', { color: '#b0583e' }); for (const s of [-1, 1]) { b.add(box(0.68, 1.2, 0.12, { bevel: 0.03 }), 'iron', { at: [s * 0.36, 0, 0.09], color: dark }); for (const v of [-0.34, -0.1, 0.14, 0.38]) b.add(box(0.46, 0.09, 0.03, { bevel: 0.01 }), 'glow.fire', { at: [s * 0.36, v, 0.16], color: EMBER_L }); for (const v of [-0.42, 0.44]) b.add(box(0.34, 0.1, 0.05, { bevel: 0.02 }), 'brass', { at: [s * 0.62, v, 0.17] }); } b.add(box(0.5, 0.12, 0.1, { bevel: 0.03 }), 'brass', { at: [0, 0.02, 0.2] }); });
+  b.add(tube([[-1.35, 0.5, -D + 0.1], [-1.35, 0.55, -D - 0.34], [-1.35, 1.6, -D - 0.38], [-1.35, 3.1, -D - 0.34], [-1.3, 3.62, -D + 0.15], [-0.75, 3.7, -D + 0.9], [-0.3, 3.66, -D + 1.5]], 0.2, { around: 9, seg: 30 }), 'copper.patina', { color: GREEN }); for (const h of [0.9, 2.0, 2.96]) b.add(ring(0.22, 0.045, 14, 5), 'brass', { at: [-1.35, h, -D - 0.36] });
+  for (const s of [-1, 1]) { b.add(ring(0.42, 0.09, 18, 6), 'brass', { at: [s * (W + 0.06), 1.5, -1.95], rot: [0, 0, Math.PI / 2] }); b.add(cyl(0.38, 0.38, 0.06, 16).rot(0, 0, Math.PI / 2), 'glow.fire', { at: [s * (W + 0.03), 1.5, -1.95], color: EMBER_L }); for (const v of [-0.16, 0, 0.16]) b.add(box(0.06, 0.06, 0.78, { bevel: 0.015 }), 'iron', { at: [s * (W + 0.1), 1.5 + v, -1.95], color: dark }); } });
+  const at = (u: number, v: number): V3 => on(M.x + M.tz * u + M.tx * v, M.z - M.tx * u + M.tz * v); ingots(b, at(-0.9, -4.55), Math.atan2(M.tx, M.tz) + 0.15, 'copper', '#e8965c', 3); }
+const EMBER_L = '#ff9a3c';
 export function ingots(b: Batch, at: V3, rot: number, kind: string, color: string, layers = 3): void { b.at(at, rot, () => { b.add(box(1.62, 0.18, 1.24, { bevel: 0.05 }), 'granite', { at: [0, 0.07, 0], color: '#7d76aa' }); for (const u of [-1, 1]) b.add(box(0.1, 0.22, 1.28, { bevel: 0.03 }), 'brass', { at: [u * 0.66, 0.07, 0], color: '#f0b64a' }); for (let l = 0; l < layers; l++) b.at([0, 0.18 + l * 0.235, 0], l % 2 ? Math.PI / 2 : 0, () => { const n = l === layers - 1 ? 2 : 3, W = l % 2 ? 0.34 : 0.34, len = l % 2 ? 1.02 : 1.3; for (let k = 0; k < n; k++) { const z = (k - (n - 1) / 2) * (W + 0.05); const h = 0.22, i = 0.05; b.add(hexa([[-len / 2, 0, z + W / 2], [len / 2, 0, z + W / 2], [len / 2 - i, h, z + W / 2 - i], [-len / 2 + i, h, z + W / 2 - i], [-len / 2, 0, z - W / 2], [len / 2, 0, z - W / 2], [len / 2 - i, h, z - W / 2 + i], [-len / 2 + i, h, z - W / 2 + i]], { bevel: 0.025 }), kind, { color, jitter: 0.1 }); } }); }); }
 function crate(b: Batch, at: V3, rot: number, s = 0.8, open = false): void { b.at(at, rot, () => { for (const [x, z, w, d] of [[0, s / 2, s, 0.05], [0, -s / 2, s, 0.05], [s / 2, 0, 0.05, s], [-s / 2, 0, 0.05, s]]) for (let k = 0; k < 3; k++) b.add(box(w, s * 0.29, d, { bevel: 0.012 }), 'wood.rough', { at: [x, s * (0.16 + k * 0.31), z], color: TIMBER, jitter: 0.12 }); for (const x of [-1, 1]) for (const z of [-1, 1]) b.add(box(0.1, s, 0.1), 'wood.rough', { at: [x * s * 0.47, s / 2, z * s * 0.47], color: TIMBER2 }); if (!open) for (let k = 0; k < 3; k++) b.add(box(s * 1.04, 0.05, s * 0.32), 'wood.rough', { at: [0, s + 0.02, (k - 1) * s * 0.34], color: TIMBER }); else b.add(box(s * 0.94, 0.04, s * 0.94), 'coal', { at: [0, s * 0.7, 0], color: '#2a2422' }); }); }
 function anvilCorner(b: Batch): void { // the finished goods, and tongs against the anvil block
@@ -68,7 +76,7 @@ function plates(b: Batch): void { const R = b.rng, S = 1.32; const lay = (x0: nu
   lay(-1.9, 8.7, -10.9, -4.9, 0.94); lay(-11.8, -8.4, -9.4, -4.2, 0.85); lay(10.6, 20.4, -16.4, -11.0, 0.8); lay(23.4, 27.0, -8.2, -2.6, 0.9); }
 export interface Works { update(dt: number, t: number, heat: number): void; dispose(): void }
 export function buildWorks(b: Batch): (built: Built, engine: Engine) => Works {
-  collars(b); plates(b); bridges(b); railway(b); anvilCorner(b); bench(b); marvels(b); watcher(b, [CLEFT.x + 1.2, topY(CLEFT.x + 1.2, -23.2) - 0.05, -23.2], 0.15);
+  collars(b); plates(b); bridges(b); railway(b); anvilCorner(b); bench(b); ovenBack(b); marvels(b); watcher(b, [CLEFT.x + 1.2, topY(CLEFT.x + 1.2, -23.2) - 0.05, -23.2], 0.15);
   // bars: what is not blades yet
   ingots(b, on(20.9, -20.2 + 2.3), 0.2, 'brass.polished', '#d9b25a', 4); ingots(b, on(23.4, -9.6 + 5.8), 0.1, 'copper', '#e8965c'); ingots(b, on(24.0, -1.6), 1.3, 'copper.patina', GREEN, 2); ingots(b, on(-10.2, -5.2), 0.35, 'steel', '#aebcd8'); ingots(b, on(-9.6, 23.6), -0.4, 'copper', '#e8965c', 2);
   crate(b, on(-20.0, -7.0 + 14.0 - 8.6), 0.2, 0.9); crate(b, on(27.4, 22.4), 0.5, 1.0); crate(b, on(26.2, 23.2), -0.2, 0.8);

@@ -90,7 +90,7 @@ export const TABLES: Layout[] = [
     ['plot', 'i', 1, 2], ['type', 'e', TOWER_IDS, 2], ['level', 'i', 1, 2, { def: 1 }], ['branch', 'e', ['', 'a', 'b'], 2], ['x', 'q', 256, 2], ['z', 'q', 256, 2], ['maxHp', 'q', 8, 2], ['range', 'q', 64, 2], ['builtT', 't', 60, 2], ['invested', 'q', 1, 2], ['by', 'i', 1, 2, { def: -1 }], ['craft', 'i', 1, 2],
   ], MOTION),
 ];
-export const HEROES = 0;
+export const HEROES = 0, ENEMIES = 1;
 
 const xz: FieldSpec[] = [['x', 'q', 8, 0], ['z', 'q', 8, 0]], xyz: FieldSpec[] = [...xz, ['y', 'q', 8, 0]];
 /** Index in this list is the wire code; 31 = generic. */

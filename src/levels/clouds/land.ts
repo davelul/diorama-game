@@ -76,8 +76,8 @@ export const BRIDGES: Bridge[] = [
 const br = (id: string, rev = false): P2[] => { const q = BRIDGES.find((b) => b.id === id)!; const [a, b] = rev ? [q.b, q.a] : [q.a, q.b]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l; return [[a[0] - ux * 1.1, a[1] - uz * 1.1], a, b, [b[0] + ux * 1.1, b[1] + uz * 1.1]]; };
 const HOME: P2[] = [...br('front-hub'), [-0.4, 3.4], [-2.7, 0.7], [-0.5, -1.9], ...br('hub-obs'), [0.9, -13.7], [-1.0, -14.5]];
 export const paths: PathDef[] = [
-  // a packing case that never got as far as the airship; it was not empty
-  { width: 3, gate: { s: 3.2, style: 'crate', w: 3.0, h: 2.5, depth: 3.5 }, pts: [[-26.1, -9.5], [-23.7, -7.3], [-21.0, -4.8], ...br('dock-sheep'), [-17.5, 8.9], [-15.2, 12.0], ...br('sheep-front'), [-1.0, 17.7], [2.2, 17.2], ...HOME] },
+  // a rift in the air between two leaning stones, modelled in rift.ts. The kit has no style for it yet: 'pipe' has the same walls
+  { width: 3, gate: { s: 3.2, style: 'pipe', w: 3.0, h: 2.5, depth: 3.5 }, pts: [[-26.1, -9.5], [-23.7, -7.3], [-21.0, -4.8], ...br('dock-sheep'), [-17.5, 8.9], [-15.2, 12.0], ...br('sheep-front'), [-1.0, 17.7], [2.2, 17.2], ...HOME] },
   // roots hang down on the far side of the balloon isle. Somebody has been climbing them
   { width: 3, gate: { s: 3.2, style: 'burrow', w: 3.0, h: 2.4, depth: 3.4 }, pts: [[24.7, -12.2], [22.7, -9.7], [20.6, -7.4], ...br('balloon-falls'), [20.6, 6.3], [18.6, 10.0], ...br('falls-front'), [6.0, 17.6], [3.7, 16.9], ...HOME] },
 ];
@@ -165,7 +165,7 @@ function terrain(x: number, z: number): number {
 export const isleAt = (x: number, z: number): Isle => { let b = ISLES[0], d = 1e9; for (const i of ISLES) { const e = sdRaw(i, x, z); if (e < d) { d = e; b = i; } } return b; };
 /** The land without bridges: what the terrain mesh shows. */
 const land_ = shapeGround(terrain, paths, plots, { shoulder: 1.8, pad: 1.55, padFade: 1.1, profile: (_p, _s, h) => h });
-/** the packing case stands level: the slope behind its mouth is dug away, or turf would grow through its floor */
+/** the rift opens on the level: the slope behind its mouth is dug away, or turf would grow through its floor */
 const CASE = ((): { x: number; z: number; tx: number; tz: number; y: number } => { const q = new Path(paths[0].pts, 3).at(paths[0].gate!.s); return { x: q.x, z: q.z, tx: q.tx, tz: q.tz, y: land_(q.x, q.z) }; })();
 const levelled = (x: number, z: number): number => { const h = land_(x, z), dx = x - CASE.x, dz = z - CASE.z, u = -(dx * CASE.tx + dz * CASE.tz); if (u < 0.1 || u > 4.2) return h; const v = Math.abs(dx * CASE.tz - dz * CASE.tx), k = smooth(0.1, 0.5, u) * smooth(4.2, 3.7, u) * smooth(2.1, 1.7, v); return h + (Math.min(h, CASE.y - 0.16) - h) * k; };
 export const ground = gridHeight(levelled, R + 1, R + 1);

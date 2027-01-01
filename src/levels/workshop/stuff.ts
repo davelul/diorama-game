@@ -46,11 +46,11 @@ export { ball, box, cyl, extrude, lathe, ring, sweep, tube, sheet };
 /** gold star on a wall or a gate, facing +z */
 export const emblem = (b: Batch, at: V3, rot: V3 | number, R: number, color: string = C.gold): void => { b.add(extrude(sign(R), 0.1, { bevel: 0.03 }), M.gold, { at, rot, color, jitter: 0 }); };
 /** a pointed window: white frame, gold lip, light behind. Stands on `at`, looks to +z */
-export function windowed(b: Batch, s: Shine, at: V3, rot: number, w: number, h: number, o: { color?: string; frame?: string; deep?: number; k?: number; gold?: boolean; bars?: boolean; kind?: 'pane' | 'coal' } = {}): void {
+export function windowed(b: Batch, s: Shine, at: V3, rot: number, w: number, h: number, o: { color?: string; frame?: string; deep?: number; k?: number; gold?: boolean; bars?: boolean; kind?: 'pane' | 'furnace' } = {}): void {
   const q = gothic(w, h), d = o.deep ?? 0.16; b.at(at, rot, () => {
     b.add(hoop(grow(q, 0.17, 0.2), q, d * 2, 0.03), M.stone, { at: [0, 0, 0], color: o.frame ?? C.white, jitter: 0.02 }); if (o.gold !== false) b.add(hoop(grow(q, 0.055), q, 0.06, 0.01), M.gold, { at: [0, 0, d + 0.012], color: C.gold, jitter: 0 });
     b.add(box(w + 0.5, 0.12, d * 2 + 0.12, { bevel: 0.03 }), M.stone, { at: [0, -0.05, 0.02], color: C.pale }); if (o.bars !== false && w > 0.7) { b.add(box(0.07, h * 0.94, 0.06, { bevel: 0 }), M.gold, { at: [0, h * 0.47, 0.03], color: C.bronze }); b.add(box(w, 0.07, 0.06, { bevel: 0 }), M.gold, { at: [0, h * 0.5, 0.03], color: C.bronze }); }
-    s.add(extrude(q, 0.02, { bevel: 0 }), b.matrix, o.color ?? '#ffd27a', o.kind ?? 'pane', { k: o.k ?? 1 });
+    s.add(extrude(q, 0.02, { bevel: 0 }), b.matrix, o.color ?? '#ffd27a', o.kind ?? 'pane', o.kind === 'furnace' ? { k: o.k ?? 1, raw: [w / 8, h / 8, 0], at: (x, y) => [x / w, y / h] } : { k: o.k ?? 1 });
   });
 }
 /** battlements from a to b at height y. `out` = which side is outside (+1 right of the way a→b) */
@@ -78,10 +78,17 @@ export function spire(b: Batch, at: V3, r: number, h: number, o: { n?: number; c
 }
 /** round band of stone with a gold line: string courses, cornices */
 export const belt = (b: Batch, r: number, y: number, n = 8, o: { h?: number; out?: number; gold?: boolean; color?: string; turn?: number } = {}): void => { const h = o.h ?? 0.22, e = o.out ?? 0.12; b.add(facet([[r, -0.02], [r + e, h * 0.35], [r + e, h * 0.8], [r, h]], n, { cap: false, turn: o.turn }).move(0, y, 0), M.stone, { color: o.color ?? C.white, jitter: 0.01 }); if (o.gold !== false) b.add(facet([[r + e * 0.4, 0], [r + e * 0.9, 0.02], [r + e * 0.9, 0.08], [r + e * 0.4, 0.1]], n, { cap: false, turn: o.turn }).move(0, y - 0.09, 0), M.gold, { color: C.gold, jitter: 0 }); };
-/** a strong foot in the shape of a lion's paw, toes to +z */
-export function paw(b: Batch, at: V3, rot: number, k = 1, color: string = C.bronze): void { b.at(at, rot, () => { b.add(ball(0.34 * k, 10), M.bronze, { at: [0, 0.26 * k, 0], scale: [1, 0.9, 1.15], color }); for (const x of [-1, 0, 1]) b.add(ball(0.15 * k, 8), M.bronze, { at: [x * 0.2 * k, 0.13 * k, 0.33 * k], scale: [1, 0.9, 1.3], color }); }); }
+/** a strong foot in the shape of a lion's paw: broad and low, four toes apart from each other, a gold claw on each. Toes to +z */
+export function paw(b: Batch, at: V3, rot: number, k = 1, color: string = C.bronze): void { b.at(at, rot, () => { b.add(ball(0.31 * k, 10), M.bronze, { at: [0, 0.22 * k, -0.02 * k], scale: [1.28, 0.74, 1.2], color }); for (const x of [-1.5, -0.5, 0.5, 1.5]) { const z = (0.33 - 0.045 * x * x) * k; b.add(ball(0.135 * k, 8), M.bronze, { at: [x * 0.215 * k, 0.13 * k, z], rot: [0, x * 0.12, 0], scale: [0.94, 1.0, 1.15], color }); b.add(facet([[0.045 * k, 0], [0, 0.12 * k]], 4, { cap: false }).rot(Math.PI / 2 + 0.75, 0, 0), M.iron, { at: [x * 0.225 * k, 0.10 * k, z + 0.12 * k], rot: [0, x * 0.12, 0], color: '#3a2a4a' }); } }); }
+/** the leg above it, in the air from `top` to the paw at `foot` (local to b): a round shoulder, a bend forward and a hock behind. f = where the toes point, as an angle about y */
+export function beastLeg(b: Batch, top: V3, foot: V3, f: number, k = 1, color: string = C.bronze): void {
+  const fx = Math.sin(f), fz = Math.cos(f), at = (t: number, lean: number): V3 => [top[0] + (foot[0] - top[0]) * t + fx * lean * k, top[1] + (foot[1] - top[1]) * t, top[2] + (foot[2] - top[2]) * t + fz * lean * k], R = [0.20, 0.27, 0.22, 0.13, 0.12, 0.15];
+  b.add(tube([at(0, 0), at(0.2, 0.10), at(0.46, 0.12), at(0.68, -0.13), at(0.84, -0.06), at(0.97, 0)], (t) => { const q = Math.min(4.999, t * 5), i = Math.floor(q); return (R[i] + (R[i + 1] - R[i]) * (q - i)) * k; }, { around: 8, seg: 12 }), M.bronze, { color }); b.add(ball(0.10 * k, 8), M.bronze, { at: at(0.68, -0.22), color }); paw(b, foot, f, k, color);
+}
 /** turn a place list into matrices */
 export const spots = (l: [V3, V3 | number, number | V3][]): THREE.Matrix4[] => l.map(([p, r, s]) => xform(p, r, s, new THREE.Matrix4()));
+/** eight-sided, with a flat side down */
+export const octagon = (r: number): V2[] => Array.from({ length: 8 }, (_, i): V2 => { const a = -((i + 0.5) / 8) * TAU; return [Math.sin(a) * r, Math.cos(a) * r]; });
 export const disk = (r: number, n = 20): V2[] => Array.from({ length: n }, (_, i): V2 => { const a = -(i / n) * TAU; return [Math.sin(a) * r, Math.cos(a) * r]; });
 /** a round window: stone ring, gold lip, light behind, eight spokes if it is large. Centre at `at`, looks to +z */
 export function rose(b: Batch, s: Shine, at: V3, rot: V3 | number, r: number, o: { color?: string; k?: number } = {}): void {
@@ -107,8 +114,13 @@ export const beamed = (a: V3, c: V3, w: number, h = w): Geo => beam(a, c, w, h, 
 
 /** gold ivy: a stem along P with leaves to both sides, and a white star here and there. `out` = away from the wall at a point of it */
 export function ivy(b: Batch, P: V3[], out: (p: V3) => V3, k = 1, seed = 1): void {
-  b.add(tube(P, 0.04 * k, { around: 4 }), M.gold, { color: '#b5a050' }); for (let j = 0; j < P.length; j++) { const o = out(P[j]), a = Math.atan2(o[0], o[2]), h = (n: number): number => Math.abs(Math.sin(seed * 17.3 + j * 9.7 + n * 5.1)); for (const e of [-1, 1]) { const q = (0.62 + 0.42 * h(e)) * k; b.add(extrude([[0, 0], [0.13 * q, 0.12 * q], [0.07 * q, 0.3 * q], [0, 0.38 * q], [-0.07 * q, 0.3 * q], [-0.13 * q, 0.12 * q]], 0.03, { bevel: 0 }), M.gold, { at: [P[j][0] + o[0] * 0.05, P[j][1], P[j][2] + o[2] * 0.05], rot: [-0.3, a, e * (0.7 + 0.5 * h(e + 3))], color: h(e + 1) > 0.5 ? '#eedc8e' : '#d6bc62' }); }
-    if (h(8) > 0.72) b.add(extrude(sign(0.15 * k), 0.05, { bevel: 0.01 }), M.plain, { at: [P[j][0] + o[0] * 0.12, P[j][1] + 0.1, P[j][2] + o[2] * 0.12], rot: [0, a, h(9)], color: '#fff6e0' }); }
+  // real ivy: leaves of five points that hang with the tip down, each over the one below it, close to the stone; the stem and the wall show between them
+  b.add(tube(P, 0.045 * k, { around: 4 }), M.gold, { color: '#a8924a' }); const tone: [V3, V3, V3, V3][][] = [[], [], []], m = new THREE.Matrix4(), v = new THREE.Vector3(), H: V2[] = [[0.14, 0.13], [0.32, 0.01], [0.24, -0.15], [0.27, -0.30], [0.13, -0.38]];
+  for (let j = 0; j < P.length; j++) { const p = P[j], o = out(p), a = Math.atan2(o[0], o[2]), h = (n: number): number => Math.abs(Math.sin(seed * 17.3 + j * 9.7 + n * 5.1)), thin = 1 - 0.35 * j / P.length; for (const e of [-1, 1]) { if (h(e + 7) < 0.22) continue; const q = (0.80 + 0.36 * h(e)) * k * thin, sx = e * (0.16 + 0.22 * h(e + 2)) * k * thin, l = 0.05 + 0.02 * ((j * 2 + (e > 0 ? 1 : 0)) % 4);
+    xform([p[0] + o[0] * l + o[2] * sx, p[1] + 0.1 * h(e + 4), p[2] + o[2] * l - o[0] * sx], [0.10, a, e * (0.05 + 0.34 * h(e + 3))], q, m); const at = (x: number, y: number, z: number): V3 => { v.set(x, y, z).applyMatrix4(m); return [v.x, v.y, v.z]; }, O = at(0, 0, 0.02), I = at(0, -0.18, 0.022), T = at(0, -0.64, 0), R = H.map(([x, y]) => at(x, y, 0)), L = H.map(([x, y]) => at(-x, y, 0));
+    tone[Math.floor(h(e + 1) * 2.99)].push([O, I, R[1], R[0]], [I, R[3], R[2], R[1]], [I, T, R[4], R[3]], [O, L[0], L[1], I], [I, L[1], L[2], L[3]], [I, L[3], L[4], T]); } }
+  tone.forEach((q, i) => q.length && b.add(quads(q), M.gold, { color: ['#eed98c', '#d9bd62', '#bb9c48'][i], jitter: 0 }));
+  for (let j = 1; j < P.length; j += 2) { const o = out(P[j]), a = Math.atan2(o[0], o[2]), h = Math.abs(Math.sin(seed * 17.3 + j * 7.1)); if (h > 0.55) b.add(extrude(sign(0.17 * k), 0.05, { bevel: 0.01 }), M.plain, { at: [P[j][0] + o[0] * 0.14, P[j][1] + 0.1, P[j][2] + o[2] * 0.14], rot: [0, a, h * 3], color: '#fff6e0' }); }
 }
 /** a way up a flat wall that looks to +z: from (x, 0) to (x + dx, h), with a few turns */
 export const climb = (x: number, dx: number, h: number, z: number, seed = 1, n = 9): V3[] => Array.from({ length: n + 1 }, (_, i): V3 => { const t = i / n; return [x + dx * t + 0.22 * Math.sin(t * 7 + seed * 2.1), h * t, z]; });

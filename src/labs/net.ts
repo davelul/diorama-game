@@ -1,18 +1,21 @@
 /**
  * Net proving ground: a top-down map without any 3D, so that several pages run at full speed on one machine.
  * `/?shot=1&lab=net&net=local` in two tabs (or `&net=peer`, `&broker=localhost:9000`). `&host=1` opens a room, `&join=ABCDE` enters one, `&bot=1` plays by itself, `&auto=2` starts when that many are in.
+ * The mouse aims and shoots, its right button and Q E R use the abilities where it points, space dashes, F pays.
  * Everything is reachable from the console / tests as `__net`.
  */
 import type { LabFactory } from './index';
 import { loadDef } from '@/levels';
-import type { HeroId, LevelId, SimEvent } from '@/sim/types';
+import type { AbilitySlot, HeroId, LevelId, SimEvent } from '@/sim/types';
 import { HERO_IDS } from '@/sim/types';
 import { createLobby, describeNetError, type NetLaunch, type NetNotice, type NetSession } from '@/net';
 
 const COL = ['#d8a24a', '#5fa8a0', '#c8644c', '#8d7cc0'];
 const lab: LabFactory = (_engine, p) => {
   const lobby = createLobby(p); const box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;background:#17140f;color:#e8dcc4;font:14px/1.4 monospace;z-index:99'; box.innerHTML = '<canvas style="position:absolute;inset:0"></canvas><pre style="position:absolute;left:12px;top:8px;margin:0;white-space:pre-wrap"></pre>'; document.body.append(box);
-  const cv = box.querySelector('canvas')!, g = cv.getContext('2d')!, pre = box.querySelector('pre')!; const keys = new Set<string>(); addEventListener('keydown', (e) => keys.add(e.code)); addEventListener('keyup', (e) => keys.delete(e.code));
+  const cv = box.querySelector('canvas')!, g = cv.getContext('2d')!, pre = box.querySelector('pre')!; const keys = new Set<string>();
+  /** the mouse as a hand: it aims, its button shoots, Q E R and its other button use the abilities where it points */ const hand = { x: 0, z: 0, on: false, down: false, cast: [] as AbilitySlot[] }, K: Record<string, AbilitySlot> = { KeyQ: 'b', KeyE: 'c', KeyR: 'r' }; addEventListener('pointermove', (e) => { const k = Math.min(innerWidth / 64, innerHeight / 56); hand.x = (e.clientX - innerWidth / 2) / k; hand.z = (e.clientY - innerHeight / 2) / k; hand.on = true; }); addEventListener('pointerdown', (e) => { if (e.button === 2) hand.cast.push('a'); else hand.down = true; }); addEventListener('pointerup', () => { hand.down = false; }); addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('keydown', (e) => { keys.add(e.code); if (!e.repeat && K[e.code]) hand.cast.push(K[e.code]); if (e.code === 'Space' && !e.repeat) st.session?.send(st.session.slot, { t: 'dash' }); }); addEventListener('keyup', (e) => keys.delete(e.code));
   const st = { lobby, session: null as NetSession | null, launch: null as NetLaunch | null, playing: false, error: '', notices: [] as NetNotice[], events: {} as Record<string, number>, frames: 0, over: 0, jumps: { worst: 0, back: 0 }, drive: null as null | ((t: number) => { mx: number; mz: number }) };
   (window as unknown as { __net: typeof st }).__net = st; const bot = p.has('bot'), name = p.get('name') ?? 'Player', hero = (p.get('hero') ?? HERO_IDS[Math.floor(Math.random() * 4)]) as HeroId;
   lobby.onLaunch = async (l) => {
@@ -28,7 +31,8 @@ const lab: LabFactory = (_engine, p) => {
     if (s) {
       {
         const slot = s.slot, a = t / 900 + slot * 2; const v = st.drive ? st.drive(t) : bot ? { mx: Math.sin(a), mz: Math.cos(a * 0.7) } : { mx: +keys.has('KeyD') - +keys.has('KeyA'), mz: +keys.has('KeyS') - +keys.has('KeyW') };
-        s.setInput(slot, { ...v, pour: keys.has('KeyE'), focus: 0 });
+        const h = s.state.heroes[slot], dx = h ? hand.x - h.x : 0, dz = h ? hand.z - h.z : 0; s.setInput(slot, { ...v, pour: keys.has('KeyF'), focus: 0, aim: Math.atan2(dx, dz), dist: Math.hypot(dx, dz), atk: hand.on ? (hand.down ? 2 : 1) : 0 });
+        for (const c of hand.cast.splice(0)) s.send(slot, { t: 'cast', slot: c, x: hand.x, z: hand.z });
         if (bot && !st.drive && Math.random() < 0.01) s.send(slot, { t: 'dash' }); if (bot && !st.drive && Math.random() < 0.02) s.send(slot, { t: 'ready', on: true });
       }
       s.update(dt); for (const e of s.drainEvents() as SimEvent[]) st.events[e.e] = (st.events[e.e] ?? 0) + 1;
