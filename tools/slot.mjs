@@ -1,10 +1,11 @@
 /** Machine-wide, first-come-first-served semaphore for headless browsers. `await takeSlot()` … `releaseSlot()`. */
-import fs from 'node:fs'; import path from 'node:path';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const N = +(process.env.VITRINE_JOBS ?? 3), dir = '/tmp/vitrine-locks'; let mine = null, ticket = null;
 const alive = (p) => { try { process.kill(p, 0); return true; } catch { return false; } };
 const rm = (f) => { try { fs.rmSync(f); } catch { /* gone */ } };
 export const releaseSlot = () => { if (mine) rm(mine); if (ticket) rm(ticket); mine = ticket = null; };
 export async function takeSlot() {
+  try { os.setPriority(+(process.env.VITRINE_NICE ?? 10)); } catch { /* not allowed here */ } // browsers paint with what tests and typechecks leave over
   fs.mkdirSync(dir, { recursive: true }); process.on('exit', releaseSlot); process.on('SIGINT', () => process.exit(1)); process.on('SIGTERM', () => process.exit(1));
   ticket = path.join(dir, `q-${Date.now()}-${process.pid}`); fs.writeFileSync(ticket, ''); const me = path.basename(ticket);
   for (;;) {
