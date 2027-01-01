@@ -5,10 +5,11 @@
 import type { Engine } from '@/render/engine';
 import type { LevelDef } from '@/levels/types';
 import { hasLevel, loadDef } from '@/levels';
+import { leanBy, type LeanBy } from '@/view/camera';
 import { breathe, GameView } from '@/view/gameview';
 import { vfxSettings } from '@/view/vfx';
 import { setPlotPreview, type PlotPreview } from '@/view/plots';
-import { showAim } from '@/view/boards';
+import { aimUi, showAim } from '@/view/boards';
 import { createLobby, lastRoom, NetError, netErrorText, netStatusText, type NetLaunch, type NetNotice, type NetSession, type NightLaunch } from '@/net';
 import { MenuFlow, UI, type RunRequest } from '@/ui';
 import { playAgain, playerCard } from '@/ui/card';
@@ -17,20 +18,23 @@ import { tr, type L } from '@/core/i18n';
 import { clamp, damp } from '@/core/math';
 import { S } from '@/ui/strings';
 import { setPainter } from '@/ui/pictures';
+import { PointerMark } from '@/ui/pointer';
+import { uiBus, type UiSound } from '@/ui/widgets';
 import { fileReady } from '@/ui/files';
 import type { Door } from '@/door/api';
 import { applyRun, summarise, worthBanking, type RunSummary } from '@/content/progress';
 import type { LevelId, RunSetup, SimEvent } from '@/sim/types';
 import { AutoQuality } from './autoquality';
 import { keepAwake } from './awake';
-import { guardWorld } from './aim-guard';
-import { Aimer } from './aimer';
-import { noticeAt, pickGround, project, rayAt } from './ground';
+import { guardWorld, tasteAt } from './aim-guard';
+import { Aimer, HOOKS } from './aimer';
+import { aimPoint, noticeAt, pickGround, project, rayAt } from './ground';
 import { LocalSession, type Session } from './session';
 import { PhotoRig } from './photo';
 import { makeReady } from './ready';
 import { ReleaseWatch, isOld, newestRelease, refresh } from './release';
 import { Showcase } from './showcase';
+import { Weight } from './weight';
 import type { NetNight, NightHost, NightRun } from '@/swarm/run';
 import type { NightRequest } from '@/swarm/ui/api';
 import type { SwarmSession } from '@/swarm/types';
@@ -38,7 +42,7 @@ import type { StageDef } from '@/swarm/stages';
 import { openDesk } from '@/swarm/ui';
 
 interface Run {
-  session: Session; net: NetSession | null; view: GameView; def: LevelDef; hud: ReturnType<UI['startHud']>; req: RunRequest; aimer: Aimer;
+  session: Session; net: NetSession | null; view: GameView; def: LevelDef; hud: ReturnType<UI['startHud']>; req: RunRequest; aimer: Aimer; weight: Weight;
   /** seconds since victory or defeat, and that the island has begun to tell of it */ endT: number; ends: boolean; over: boolean; paused: ReturnType<UI['pause']> | null; photo: PhotoRig | null; slow: number;
   /** guest: the host is waiting in the lobby */ recall?: boolean; /** guest: has been told that the host is gone */ told?: boolean;
 }
@@ -49,7 +53,8 @@ const NEWS: Record<NetNotice['t'], L> = { joined: { en: '{n} joined', no: '{n} b
 
 export class Game {
   readonly ui: UI; readonly flow: MenuFlow; readonly show: Showcase; readonly auto: AutoQuality;
-  private lobby = createLobby(); private run: Run | null = null; /** the other game, Nattsverm: never at the same time */ private night: NightRun | null = null; private loading = 0; private token = 0; private away = false; /** said when the next run is on the table */ private news: string | null = null;
+  private lobby = createLobby(); private run: Run | null = null; /** the other game, the Night Horde: never at the same time */ private night: NightRun | null = null; private loading = 0; private token = 0; private away = false; /** said when the next run is on the table */ private news: string | null = null;
+  private readonly mark: PointerMark;
 
   private constructor(readonly engine: Engine) {
     this.ui = new UI(document.getElementById('ui')!, document.getElementById('stage')!);
@@ -67,7 +72,9 @@ export class Game {
       hero: async (id, kind) => { const m = await import('@/view/figures/picture'); return m.heroPicture(engine.renderer, id, m.PICTURES[id][kind]); },
       pest: async (id) => (await import('@/view/pests/picture')).pestPicture(engine.renderer, id, { size: 320 }),
     });
-    this.ui.onSound = (id) => audio.ui(id);
+    this.ui.onSound = (id) => audio.ui(id); this.mark = new PointerMark(this.ui.root, this.ui.input);
+    // the weapon by itself, or not: V turns it in the middle of a fight, and it stays that way
+    HOOKS.sound = (id) => uiBus.sound(id as UiSound); HOOKS.auto = (on, device) => { const s = this.ui.store.settings; this.ui.store.set('autoAttack', { ...s.autoAttack, [device]: on }); this.run?.hud.toast(tr(on ? S.row.autoOn : S.row.autoOff)); }; HOOKS.mayAuto = () => !this.night;   // by night all weapons look after themselves, and there is nothing to turn
     this.ui.store.onChange(() => this.applySettings()); this.applySettings();
     this.lobby.card = () => playerCard(this.ui.store);   // what the room asks for in the moment a run starts
     this.lobby.onLaunch = (l) => this.launch(l); this.lobby.onNight = (l) => { void this.launchNight(l); };
@@ -79,7 +86,7 @@ export class Game {
       const w = this.night; if (w?.net) { if (w.ended || w.over) w.recall = true; else this.leave(() => this.flow.lobby()); return; }
       const r = this.run; if (!r?.net) return; if (!r.paused && (r.session.state.phase === 'victory' || r.session.state.phase === 'defeat')) r.recall = true; else this.leave(() => this.flow.lobby());
     };
-    this.ui.input.onTap = (x, y, kind) => this.tap(x, y, kind);
+    this.ui.input.onTap = (x, y, kind, ms) => this.tap(x, y, kind, ms);
     const wake = (): void => { void audio.init(); };
     for (const ev of ['pointerdown', 'keydown', 'touchend'] as const) addEventListener(ev, wake, { once: true, capture: true });
     // how a run ends may be hurried along when it has gone on for a moment: any key, button, click or tap
@@ -103,7 +110,7 @@ export class Game {
   // ---------------------------------------------------------------- settings
   private applySettings(): void {
     const s = this.ui.store.settings; audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx, ambience: s.ambience });
-    vfxSettings.damageNumbers = s.damageNumbers ? 'all' : 'off'; vfxSettings.shake = this.ui.calm ? 0 : s.shake; vfxSettings.reduceFlashes = this.ui.calm; this.auto.set(s.quality);
+    vfxSettings.damageNumbers = s.damageNumbers ? 'all' : 'off'; vfxSettings.shake = this.ui.calm ? 0 : s.shake; vfxSettings.reduceFlashes = this.ui.calm; this.ui.input.mirror = s.touchSwap; this.auto.set(s.quality);
   }
   private pickDisplay(id: LevelId | null | undefined): LevelId { return id && hasLevel(id) ? id : hasLevel(this.ui.store.data.lastLevel) ? this.ui.store.data.lastLevel : 'cove'; }
   /** The diorama of the run just left is there already; otherwise its picture hangs there. Nothing is built while somebody waits for a menu. */
@@ -152,9 +159,9 @@ export class Game {
   }
   private enter(r: Pick<Run, 'session' | 'net' | 'view' | 'def' | 'req'>): void {
     const { session, view, def } = r, cam = this.engine, input = this.ui.input, hand = input.pointer; this.made = null;
-    const run: Run = this.run = { ...r, hud: null!, aimer: null!, endT: 0, ends: false, over: false, paused: null, photo: null, slow: 1 };
+    const run: Run = this.run = { ...r, hud: null!, aimer: null!, weight: new Weight({ now: () => cam.time, on: () => this.ui.store.settings.hitPause && !this.ui.calm, kick: (k) => view.ctx.vfx.addShake(k, true), rumble: (k, ms) => input.rumble(0, k, ms) }), endT: 0, ends: false, over: false, paused: null, photo: null, slow: 1 };
     // the session may be exchanged while the run goes on (see `invite`): always ask the run
-    const aimer = run.aimer = new Aimer(input, guardWorld({ session: () => run.session, def, point: () => (hand.over ? pickGround(cam, def, hand.x, hand.y) : null), ray: (y) => rayAt(cam, hand.x, hand.y, y), blocked: () => !!(run.paused || run.photo || run.over) }), () => this.ui.store.settings);
+    const aimer = run.aimer = new Aimer(input, guardWorld({ session: () => run.session, def, point: () => { const s = run.session, h = s.state.heroes[s.slot]; return hand.seen && h ? aimPoint(cam, def, hand.x, hand.y, h) : null; }, ray: (y) => rayAt(cam, hand.x, hand.y, y), blocked: () => this.busy(run), press: () => this.whose(run) }), () => this.ui.store.settings);
     run.hud = this.ui.startHud({
       def, localSlots: session.localSlots, get online() { return !!run.net; }, canSpeed: session.isHost,
       send: (slot, cmd) => run.session.send(slot, cmd), project: (x, y, z) => project(cam, x, y, z), notice: (gate) => noticeAt(cam, gate), opening: () => view.cam.inIntro,
@@ -168,6 +175,16 @@ export class Game {
   }
   private listen(r: Run, net: NetSession): void {
     net.net.on((n) => { if (n) r.hud.toast(tr(NEWS[n.t], { n: n.name })); });
+  }
+  /** Something lies over the run that has the keys: nothing is aimed meanwhile. */
+  private busy(r: Run): boolean { if (r.paused || r.photo || r.over) return true; const s = r.session, d = s.state.draft; return r.hud.menuOpen || !!d && !!d.options[s.slot]?.length && d.picked[s.slot] === null; }
+  /** The site or the gadget under the pointer, null = free ground. */
+  private under(r: Run, x: number, z: number): { plot: number; mech: number } | null {
+    const near = (a: { x: number; z: number }, m: number): boolean => Math.hypot(a.x - x, a.z - z) < m, plot = r.def.plots.findIndex((p) => near(p, 2)), mech = plot >= 0 ? -1 : r.def.mechs.findIndex((m) => m.kind === 'interact' && near(m, 2.2)); return plot >= 0 || mech >= 0 ? { plot, mech } : null;
+  }
+  /** Whose is a click just here? Between the waves the sites and gadgets have it, in a wave the weapon. Who walks by clicking has to hold it a moment before it is an attack. */
+  private whose(r: Run): 'attack' | 'world' | 'late' {
+    const s = this.ui.store.settings, p = this.ui.input.pointer, calm = r.session.state.phase === 'build'; if (calm) { const hit = pickGround(this.engine, r.def, p.x, p.y); if (hit && this.under(r, hit.x, hit.z)) return 'world'; } return s.clickWalk && (calm || s.autoAttack.kbm) ? 'late' : 'attack';
   }
 
   // ---------------------------------------------------------------- during a run
@@ -224,9 +241,9 @@ export class Game {
   private endRun(next?: RunSetup): RunSummary | null {
     const w = this.night; if (w) { this.night = null; keepAwake(false); w.dispose(); }
     const r = this.run; if (!r) return null; this.run = null; keepAwake(false); const was = r.req.setup, s = this.unbanked(r) ? summarise(r.session.state, r.session.localSlots[0], r.req.date) : null, goesOn = !!next && next.seed === was.seed && next.levelId === was.levelId;
-    r.photo?.end(); r.aimer.cancel('over'); showAim(null); setPlotPreview(null); this.ui.stopHud(); this.show.adopt(r.def, r.view.release()); r.session.dispose(); if (s && !goesOn) this.bank(s); return goesOn ? s : null;
+    r.photo?.end(); r.aimer.dispose(); r.weight.clear(); this.mark.clear(); showAim(null); setPlotPreview(null); this.ui.stopHud(); this.show.adopt(r.def, r.view.release()); r.session.dispose(); if (s && !goesOn) this.bank(s); return goesOn ? s : null;
   }
-  // ---------------------------------------------------------------- the other game: a night of Nattsverm (src/swarm/run.ts)
+  // ---------------------------------------------------------------- the other game: a night of the Night Horde (src/swarm/run.ts)
   private async startNight(req: NightRequest): Promise<void> {
     if (this.loading) return; this.loading++; const me = ++this.token; this.flow.close(); audio.prepareSwarm(req.setup.stage); const load = this.ui.loading({ stage: req.setup.stage });
     try {
@@ -284,14 +301,33 @@ export class Game {
 
   private leave(then: () => void): void { this.token++; this.endRun(); this.menuScene(); then(); }
 
-  private tap(x: number, y: number, kind: 'mouse' | 'touch'): void {
-    const r = this.run; if (!r || r.paused || r.over) return; const hit = pickGround(this.engine, r.def, x, y); if (!hit) return;
+  /** A short click or tap on the ground. ms: how long it was down. */
+  private tap(x: number, y: number, kind: 'mouse' | 'touch', ms: number): void {
+    const r = this.run; if (!r || r.paused || r.over) return; const hit = pickGround(this.engine, r.def, x, y); if (!hit) return; const input = this.ui.input, set = this.ui.store.settings;
     if (r.photo) { this.photoPage?.setFocus(r.photo.focusOn(hit.x, r.def.height(hit.x, hit.z) + 0.6, hit.z)); return; }
-    const near = (a: { x: number; z: number }, m: number): boolean => Math.hypot(a.x - hit.x, a.z - hit.z) < m;
-    const plot = r.def.plots.findIndex((p) => near(p, 2)); if (plot >= 0) { if (!r.hud.tapPlot(plot)) this.ui.input.moveTo(0, r.def.plots[plot]); return; }
-    const mech = r.def.mechs.findIndex((m) => m.kind === 'interact' && near(m, 2.2)); if (mech >= 0) { if (!r.hud.tapMech(mech)) this.ui.input.moveTo(0, r.def.mechs[mech]); return; }
-    if (this.ui.store.settings.clickMove && kind === 'mouse') this.ui.input.moveTo(0, hit);
+    const s = r.session, h = s.state.heroes[s.slot], calm = s.state.phase === 'build', on = this.under(r, hit.x, hit.z);
+    if (on) {
+      const open = (): boolean => (on.plot >= 0 ? r.hud.tapPlot(on.plot) : r.hud.tapMech(on.mech)), to = on.plot >= 0 ? r.def.plots[on.plot] : r.def.mechs[on.mech];
+      // in a wave a click is a blow: only a very short one, with nobody in the way, at the very spot one stands at, opens something as well
+      if (kind === 'mouse' && !calm) { if (ms < 200 && h && r.aimer.ui.lock === 0 && Math.hypot(h.x - to.x, h.z - to.z) < 4) open(); return; }
+      if (!open()) input.moveTo(0, to); return;
+    }
+    if (set.clickWalk && kind === 'mouse' && (calm || set.autoAttack.kbm)) input.moveTo(0, hit);
   }
+  /** How far the eye leans toward the hand, this frame. */
+  private readonly leaning: LeanBy = { device: 'kbm', sx: 0, sy: 0, aim: 0, pushed: false, reach: 0, yaw: 0, k: 0 }; private readonly way = { x: 0, z: 0 };
+  private lean(r: Run): { x: number; z: number } {
+    const L = this.leaning, input = this.ui.input, u = r.aimer.ui, p = input.pointer, S = this.ui.store.settings, c = input.stage, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; L.device = input.device(0); L.yaw = r.view.cam.yaw; L.aim = u.more?.aim ?? 0; L.pushed = u.slot > 0 || input.hand(0).m > 0; L.reach = u.spec?.reach ?? 0;
+    L.sx = (p.x / w) * 2 - 1; L.sy = (p.y / h) * 2 - 1; L.k = !S.camLean || this.ui.calm || this.busy(r) || r.view.cam.inIntro || L.device === 'kbm' && !p.seen ? 0 : r.session.state.phase === 'build' ? 0.5 : 1; return leanBy(L, this.way);
+  }
+  /** The cursor and what hangs on it. */
+  private point(dt: number): void {
+    const r = this.run, w = this.night, u = aimUi;
+    if (w) { const me = w.session.state.heroes[w.session.slot]; this.mark.update(dt, { run: !w.paused && !w.over && !!me && w.session.state.phase === 'play', hero: me?.hero ?? null, at: (x, z) => this.onPicture(x, w.stage.land.height(x, z), z) }); return; }
+    if (!r) return; const s = r.session.state, h = s.heroes[r.session.slot], run = !r.paused && !r.photo && !r.over && !!h; let hand = false; if (run && s.phase === 'build' && !u.slot && r.aimer.ui.device === 'kbm') { const p = this.ui.input.pointer, hit = p.over ? pickGround(this.engine, r.def, p.x, p.y) : null; hand = !!hit && !!this.under(r, hit.x, hit.z); }
+    this.mark.update(dt, { run, hand, plain: this.busy(r), hero: h?.hero ?? null, taste: h?.hero === 'embla' && u.slot === 3 && u.l ? tasteAt(s, u.l) : '', at: (x, z) => this.onPicture(x, r.def.height(x, z), z) });
+  }
+  private onPicture(x: number, y: number, z: number): { x: number; y: number } | null { const q = project(this.engine, x, y, z); return q.behind ? null : q; }
 
   /** round trips by hero slot */ private readonly pingBuf: number[] = [];
   private pings(n: NetSession): number[] { const b = this.pingBuf; b.length = 0; for (const p of n.net.players) if (p.slot >= 0) b[p.slot] = p.ping; return b; }
@@ -304,7 +340,7 @@ export class Game {
 
   // ---------------------------------------------------------------- frame
   tick(dt: number): void {
-    this.ui.update(dt); this.ui.fps(this.engine.stats.fps); if (this.night) { this.night.tick(dt); this.auto.update(dt); return; } const r = this.run;
+    this.ui.update(dt); this.ui.fps(this.engine.stats.fps); if (this.night) { this.night.tick(dt); this.point(dt); this.auto.update(dt); return; } const r = this.run;
     if (!r) { if (!this.loading) { this.show.update(dt); this.auto.update(dt); } else { this.show.away(); this.engine.update(dt); } audio.update(null, dt); return; }
     const { session, view, hud, def } = r, input = this.ui.input, rig = view.cam, c = input.takeCamera();
     if (r.photo) { const m = input.move(0, r.photo.yaw); r.photo.update(dt, c, m); }
@@ -312,14 +348,14 @@ export class Game {
     else { rig.yawOff += dt * 3.2; rig.zoom = damp(rig.zoom, 1.25, 0.6, dt); }
     const s = session.state;
     if (rig.inIntro && (c.yaw || c.zoom !== 1 || Math.hypot(input.move(0, 0).mx, input.move(0, 0).mz) > 0.2)) rig.skipIntro();
-    const free = r.photo || r.over || r.paused, h = s.heroes[session.slot], m = free || !h ? { mx: 0, mz: 0 } : input.move(0, rig.yaw, h); if (Math.hypot(m.mx, m.mz) > 0.2) rig.skipIntro(); const aim = r.aimer.frame(dt); if (!r.over) showAim(r.aimer.ui); session.setInput(session.slot, { mx: m.mx, mz: m.mz, pour: !free && !!h && hud.pour(0), ...aim });
+    const free = r.photo || r.over || r.paused, h = s.heroes[session.slot], m = free || !h ? { mx: 0, mz: 0 } : input.move(0, rig.yaw, h); if (Math.hypot(m.mx, m.mz) > 0.2) rig.skipIntro(); const aim = r.aimer.frame(dt); if (!r.over) showAim(r.aimer.ui); session.setInput(session.slot, { mx: m.mx, mz: m.mz, pour: !free && !!h && hud.pour(0), ...(free ? { focus: 0 } : aim) }); const way = this.lean(r); rig.lean(way.x, way.z);
     if (r.net && !session.paused && !r.over && (r.paused || r.photo) && this.mine(r)) session.paused = true;   // the last friend dropped out while our pause page was open
     const ended = s.phase === 'victory' || s.phase === 'defeat'; r.slow = damp(r.slow, ended && r.endT < 1.4 ? 0.35 : 1, 6, dt);
     session.update(r.net ? dt : this.engine.busy ? 0 : dt * r.slow); const ev: SimEvent[] = session.drainEvents();
-    view.events(ev); for (const e of ev) if (!r.over) hud.event(e); audio.onEvents(ev, session.state, session.localSlots);
+    view.events(ev); for (const e of ev) if (!r.over) hud.event(e); audio.onEvents(ev, session.state, session.localSlots); r.weight.rest(); if (!r.over && !r.photo) r.weight.day(ev, session.state, session.slot);
     view.update(session.state, session.alpha, dt);
     if (!r.over) hud.update(session.state, dt, r.net ? { ping: r.net.net.rtt, pings: this.pings(r.net), reconnecting: r.net.net.phase === 'reconnecting', note: this.note(r.net) } : undefined);
-    audio.setListener(this.engine.focus.x, this.engine.focus.z, rig.dist, rig.yaw); audio.update(r.paused || r.photo || (r.over && session.paused) ? null : session.state, dt);
+    audio.setListener(this.engine.focus.x, this.engine.focus.z, rig.dist, rig.yaw, this.engine.time); this.point(dt); audio.update(r.paused || r.photo || (r.over && session.paused) ? null : session.state, dt);
     this.auto.update(dt);
     if (ended && !r.over && !r.paused && !r.photo) { if (!r.ends) { r.ends = true; view.ending.start(s.phase === 'victory'); } r.endT += dt; if (view.ending.update(dt)) this.finish(r); }
     if (r.over && r.recall && (r.endT += dt) > 8.4) { this.leave(() => this.flow.lobby()); return; }

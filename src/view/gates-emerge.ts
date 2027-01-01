@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import type { Patch } from '@/render/patch';
 import { clamp01, smooth } from '@/core/math';
+import type { EnemyId } from '@/sim/types';
 
 export const MAX_GATES = 10;
 const v4 = (): { value: THREE.Vector4[] } => ({ value: Array.from({ length: MAX_GATES }, () => new THREE.Vector4(0, -999, 0, 0)) });
@@ -34,6 +35,8 @@ export function setGateMouths(list: readonly GateMouth[], nRoads: number): void 
 export function gateIndex(air: boolean, path: number, s: number, half = 1): number { const i = air ? roads + path : path; return i < count && s < mouthS[i] + half + 2.4 ? i + 1 : 0; }
 /** Flyers: from the height of the opening to the height they fly at, over the first few units. */
 export function gateLift(gate: number, s: number, y: number): number { if (!gate || GATE_U.uGateA.value[gate - 1].w < 0.5) return y; const i = gate - 1; return mouthY[i] + (y - mouthY[i]) * smooth(mouthS[i] + 0.2, mouthS[i] + 5.5, s); }
+/** A star balloon is too tall for a low opening: it comes out folded and fills with air over the first three units. A factor for the size it is drawn in; 1 for everybody else. */
+export function gateSize(type: EnemyId, gate: number, s: number): number { if (type !== 'balloon' || !gate || GATE_U.uGateB.value[gate - 1].w >= 2) return 1; const m = mouthS[gate - 1]; return 0.55 + 0.45 * smooth(m, m + 3, s); }
 /** 0 in the dark … 1 half a unit out: for contact shadows, health bars, badges. */
 export function gateShown(gate: number, s: number): number { return gate ? clamp01((s - mouthS[gate - 1]) / 0.5) : 1; }
 

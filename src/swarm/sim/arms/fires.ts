@@ -1,13 +1,13 @@
-/** What burns: matches, the lantern, the burning glass. */
+/** What burns: the handful of embers, the lantern, the burning glass. */
 import type { Area } from '../../types';
 import type { Arm, AreaSpec, HeroX, SwarmWorld } from '../api';
-import { TAU, aura, blast, blow, fire, makeRoom, memory, pose, ready, solo, standing, thick, toward, used } from './common';
+import { TAU, aura, blast, blow, fire, makeRoom, memory, pose, ready, solo, spotOf, standing, thick, toward, used, type Spot } from './common';
 
-// ---------- matches: the ground burns ----------
-const hearth = memory(() => ({ lit: [] as Area[] }));
+// ---------- embers: the ground burns ----------
+const hearth = memory(() => ({ lit: [] as Area[] })); const under: Spot[] = [{ x: 0, z: 0, n: 0 }];
 export const matches: Arm = {
   tick(w, me, o, s, dt) {
-    if (!ready(o, dt)) return; const h = me.h, l = thick(w, h.x, h.z, s.v.reach, s.area, s.amount); if (!l.length) return; used(o, s.cd); const first = toward(h.x, h.z, l[0].x, l[0].z); pose(w, me, o, first, s.cd); fire(w, me, o, first);
+    if (!ready(o, dt)) return; const h = me.h, hand = spotOf(me, o, 0.5, s.v.reach); let l: readonly Spot[]; if (hand) { under[0].x = hand.x; under[0].z = hand.z; l = under; } else l = thick(w, h.x, h.z, s.v.reach, s.area, s.amount); if (!l.length) return; used(o, s.cd); const first = toward(h.x, h.z, l[0].x, l[0].z); pose(w, me, o, first, s.cd); fire(w, me, o, first);
     // a few large fires rather than a sea of them: more, longer and faster make them hotter
     const lit = hearth(o).lit, most = s.v.pull > 0 ? solo(w, 5, 3) : solo(w, 6, 4), R = Math.min(3.4, s.area), hot = s.dmg * Math.max(1, s.amount * s.dur / s.cd / most) * (s.area / R);
     for (let i = 0; i < s.amount; i++) {

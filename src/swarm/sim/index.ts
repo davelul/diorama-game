@@ -9,6 +9,7 @@ import { BOONS } from '../content/boons';
 import { RELICS } from '../content/relics';
 import type { StageDef } from '../stages/types';
 import { FF, PASSIVE_IDS, TICK, WEAPON_IDS, type EnemyId, type MoveInput, type PassiveId, type SwarmCommand, type SwarmEvent, type SwarmEventId, type SwarmHero, type SwarmPlayer, type SwarmSetup, type SwarmState, type SwarmStats, type WeaponId } from '../types';
+import { castA, castsLoaded } from './casts';
 import { Director, XP_BY } from './director';
 import { DRAFT, Table } from './draft';
 import { Drops } from './drops';
@@ -27,7 +28,7 @@ export interface SlotCommand { slot: number; c: SwarmCommand }
 export interface SwarmSave { v: 1; setup: SwarmSetup; state: SwarmState; hands: { boons: Record<string, number>; mem: Record<string, number>; owed: number; given: number }[]; banned: string[][]; seq: number; pending: number; clocks: number[]; rng: number; nextId: number; bosses: { type: EnemyId; share: number; great: boolean; first?: boolean }[] }
 export function newSwarmHero(id: number, p: SwarmPlayer, x: number, z: number): SwarmHero {
   return { id, playerId: p.playerId, name: p.name, hero: p.hero, color: p.color, x, z, px: x, pz: z, dir: 0, pdir: 0, aim: 0, moving: 0, state: 'alive', hp: 100, maxHp: 100, shield: 0, hurtT: -9, reviveP: 0, downT: 0, lives: 0,
-    dashT: 0, dashCd: 0, dashCdMax: DASH.cd, dashDir: 0, dashV: 0, speed: 6, stillT: 0, ult: 0, ultT: 0, shotT: -9, shotPeriod: 1, combo: 0, weapons: [], passives: [], relics: [], buffs: [], stats: plainStats(), flags: 0, kills: 0, damage: 0, taken: 0, healed: 0, gold: 0, revived: 0, rerolls: 0, banishes: 0, skips: 0, evoFrom: EVOLVE.from, near: -1 };
+    dashT: 0, dashCd: 0, dashCdMax: DASH.cd, dashDir: 0, dashV: 0, speed: 6, stillT: 0, ult: 0, ultT: 0, aAt: 0, aMax: 0, againAt: 0, shotT: -9, shotPeriod: 1, combo: 0, weapons: [], passives: [], relics: [], buffs: [], stats: plainStats(), flags: 0, kills: 0, damage: 0, taken: 0, healed: 0, gold: 0, revived: 0, rerolls: 0, banishes: 0, skips: 0, evoFrom: EVOLVE.from, near: -1 };
 }
 const noStats = (): SwarmStats => ({ time: 0, kills: 0, byType: {}, elites: 0, bosses: 0, gold: 0, chests: 0, crates: 0, shrines: 0, evolved: [], level: 1, downs: 0, revives: 0, events: 0, maxCombo: 0 });
 const places = (n: number, i: number): [number, number] => (n < 2 ? [0, 0] : [(i % 2 ? 1.6 : -1.6), i > 1 ? 2 : 0]);
@@ -43,8 +44,8 @@ export class SwarmSim {
   constructor(readonly setup: SwarmSetup, readonly stage: StageDef, state?: SwarmState) {
     const s = this.state = state ?? newSwarmState(setup, stage), w = this.world = new World(s, stage, new Rng((setup.seed ^ 0x5a17e) >>> 0)); this.rules = rulesOf(setup); this.heroes = new Heroes(w); this.table = new Table(w, this.rules); this.drops = new Drops(w, this.heroes); this.director = new Director(w, this.rules, this.heroes); this.places = new Places(w, this.heroes, this.table); this.tricks = new Tricks(w);
     this.places.rouse = (slot, n) => this.director.rouse(slot, n); this.places.fine = () => this.director.fine(); this.drops.light = (v) => this.light(v); this.drops.jam = this.rules.jam; this.drops.chest = (slot, x, z, big) => this.table.chest(slot, x, z, big); this.drops.trophy = () => this.table.ask('boss'); this.table.onGold = (v) => this.drops.gold(v); this.table.onSkip = () => this.light(s.xpNext * 0.12);
-    w.onKill = (m, by) => {
-      const k = m.boss ? 900 : m.elite ? 120 : m.xp * 4; s.score += Math.round(k * (1 + (s.night - 1) * 0.25)); lastWords(w, m); this.drops.fell(m); if (m.elite) s.stats.elites++; void by;
+    w.onKill = (m, by, src) => {
+      const k = m.boss ? 900 : m.elite ? 120 : m.xp * 4; s.score += Math.round(k * (1 + (s.night - 1) * 0.25)); lastWords(w, m, by, src); this.drops.fell(m, by); if (m.elite) s.stats.elites++;
       if (m.boss) { s.stats.bosses++; w.emit({ e: 'bossdown', id: m.f.id, type: m.type, x: m.f.x, z: m.f.z }); if (s.bosses.filter((id) => id !== m.f.id && w.byId(id)).length === 0) this.heroes.comeBack(); }
     };
     if (!state) { s.heroes.forEach((h, i) => this.sit(h, setup.players[i], true)); this.sun(); for (let i = 0; i < JARS; i++) this.jar(true); this.director.tune(); this.director.open(); this.table.ask('start'); }
@@ -87,7 +88,8 @@ export class SwarmSim {
     const s = this.state, w = this.world, me = w.heroes[slot]; if (!me?.here && c.t !== 'cheat') return;
     switch (c.t) {
       case 'pick': case 'reroll': case 'banish': case 'skip': case 'buy': case 'close': this.table.command(slot, c); return;
-      case 'dash': if (s.phase === 'play' || s.phase === 'victory') this.heroes.dash(me, input[slot]); return; case 'ult': if (s.phase === 'play') this.heroes.ult(me); return; case 'use': if (s.phase === 'play') this.places.use(slot); return;
+      case 'dash': if (s.phase === 'play' || s.phase === 'victory') this.heroes.dash(me, input[slot]); return; case 'ult': if (s.phase === 'play') this.heroes.ult(me); return;
+      case 'cast': { if (s.phase !== 'play') return; const at = Number.isFinite(c.x) && Number.isFinite(c.z) ? { x: c.x!, z: c.z! } : null; if (c.slot === 'r') this.heroes.ult(me, at); else castA(w, me, at, c.id ?? 0); return; } case 'use': if (s.phase === 'play') this.places.use(slot); return;
       case 'stay': this.stay(); return; case 'speed': s.speed = c.v === 2 ? 2 : c.v === 0 ? 0 : 1; return;
       case 'ping': if (Number.isFinite(c.x) && Number.isFinite(c.z)) w.emit({ e: 'ping', by: slot, x: c.x, z: c.z, kind: Math.max(0, Math.min(9, Math.floor(c.kind) || 0)) }); return; case 'cheat': this.cheat(slot, c.what, c.v, c.id); return;
     }
@@ -117,7 +119,7 @@ export class SwarmSim {
     const s = this.state, known = s.heroes.find((h) => h.playerId === p.playerId); if (known) { this.restorePlayer(known.id); return known.id; } let id = s.heroes.length; if (id > 3) { const g = at >= 0 ? s.heroes[at] : s.heroes.find((h) => h.state === 'gone'); if (!g) return null; id = g.id; }
     const h = newSwarmHero(id, p, this.stage.spawn.x, this.stage.spawn.z); s.heroes[id] = h; this.beside(h); const me = this.sit(h, p, true); if (s.draft) { s.draft.options[id] = []; s.draft.picked[id] = -1; } me.safe = this.world.now + 4; me.missed = s.level; h.gold = Math.round(Math.min(...s.heroes.filter((q) => q.id !== id && q.state !== 'gone').map((q) => q.gold), 200) * 0.5) || 0; this.sun(); this.catchUp(me, s.level - 1); return id;
   }
-  removePlayer(slot: number): void { const s = this.state, me = this.world.heroes[slot]; if (!me || me.h.state === 'gone') return; me.h.state = 'gone'; me.h.buffs.length = 0; me.h.ultT = 0; me.missed = s.level; this.sun(); this.world.forget(slot); for (const m of this.world.mobs) if (m.to === slot) m.think = 0; }
+  removePlayer(slot: number): void { const s = this.state, me = this.world.heroes[slot]; if (!me || me.h.state === 'gone') return; me.h.state = 'gone'; me.h.buffs.length = 0; me.h.ultT = 0; castsLoaded(me.h, s.time); me.missed = s.level; this.sun(); this.world.forget(slot); for (const m of this.world.mobs) if (m.to === slot) m.think = 0; }
   restorePlayer(slot: number): void { const me = this.world.heroes[slot]; if (!me || me.h.state !== 'gone') return; const h = me.h; h.state = 'alive'; h.hp = Math.max(h.hp, h.maxHp * 0.5); me.dirty = true; me.safe = this.world.now + 3; this.beside(h); this.sun(); this.catchUp(me, this.state.level - me.missed); me.missed = this.state.level; }
   /** Plain JSON without the crowd: what is in the air stays behind. */
   save(): SwarmSave {
@@ -127,7 +129,7 @@ export class SwarmSim {
   }
   static load(save: SwarmSave, stage: StageDef): SwarmSim {
     const q = JSON.parse(JSON.stringify(save)) as SwarmSave, sim = new SwarmSim(q.setup, stage, q.state), w = sim.world, s = sim.state; w.rng.state = q.rng; w.nextId = q.nextId + 1000; for (const d of s.drops) { void d; w.dropsX.push({ v: 0, t: 0 }); }
-    s.heroes.forEach((h, i) => { const me = sim.sit(h, q.setup.players[i], false), k = q.hands[i]; me.boons = k.boons; me.mem = k.mem; me.owed = k.owed; me.given = k.given; me.missed = s.level; h.buffs = []; h.ultT = 0; me.refresh(s.level); me.safe = s.time + 3; }); q.banned.forEach((b, i) => b.forEach((id) => sim.table.banned[i].add(id))); sim.table.seq = q.seq + 10; for (let i = 0; i < q.pending; i++) sim.table.ask('level'); sim.director.wind(q.clocks); sim.director.tune();
+    s.heroes.forEach((h, i) => { const me = sim.sit(h, q.setup.players[i], false), k = q.hands[i]; me.boons = k.boons; me.mem = k.mem; me.owed = k.owed; me.given = k.given; me.missed = s.level; h.buffs = []; h.ultT = 0; castsLoaded(h, s.time); me.refresh(s.level); me.safe = s.time + 3; }); q.banned.forEach((b, i) => b.forEach((id) => sim.table.banned[i].add(id))); sim.table.seq = q.seq + 10; for (let i = 0; i < q.pending; i++) sim.table.ask('level'); sim.director.wind(q.clocks); sim.director.tune();
     for (const h of s.shrines) if (h.kind === 'lamp' && h.state === 'done') w.area({ kind: 'light', owner: Math.max(0, h.by), src: 'event', x: h.x, z: h.z, r: h.r, dur: 1e5 }); for (const b of q.bosses) { sim.director.boss(b.great ? 2 : b.first ? 0 : 1, b.type); const m = w.mobs[w.mobs.length - 1]; m.f.hp = m.f.maxHp * Math.max(0.05, b.share); } return sim;
   }
 }

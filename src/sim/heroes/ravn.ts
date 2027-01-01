@@ -119,8 +119,8 @@ function stepBack(w: World, x: HeroX, c: Cast): void {
 // ---------- Trade Places ----------
 /** so near to a place where one can stand he looks for one; seconds until whoever was sent out has arrived */
 const FOOT = 6, ARRIVED = 0.6;
-/** Nobody is kept on the road for ever: a golem needs as long for the way back as the trade needs to be ready again. So whoever is traded once more within so many seconds, by any of them, goes only so much of the way, each time anew. One alone feels it with the fourth rank, and not before. */
-const ONCE = { t: 12, falls: 0.75 } as const, traded = memory(() => ({ n: 0, t: -99 }));
+/** Nobody is kept on the road for ever: a golem needs as long for the way back as the trade needs to be ready again. So whoever is traded once more within so many seconds, by any of them, goes only so much of the way, each time anew. It is remembered for longer than the longest rest of the trade, or four who trade at once and then wait together would never feel it. The first time is always the whole way. */
+const ONCE = { t: 20, falls: 0.75 } as const, traded = memory(() => ({ n: 0, t: -99 }));
 function trade(w: World, x: HeroX, c: Cast): void { w.after(shapeOf('tradeplaces', formOf(x, 'b'), c.rank).delay, () => {
   const h = x.h, m = c.mark?.mob; if (h.state !== 'alive') return; if (!m || gone(w, m)) { refund(x, 'b', h.bCdMax); return; }   // there is nobody left to trade with
   const fair = formed(x, c, 'fairtrade'), V = F('tradeplaces', 0), hx = h.x, hz = h.z, mx = m.e.x, mz = m.e.z, r = fair ? V.r : c.n('near'), most = fair ? V.n - 1 : c.n('more'), d = (q: Mob): number => (q.e.x - mx) ** 2 + (q.e.z - mz) ** 2;
@@ -132,17 +132,25 @@ function trade(w: World, x: HeroX, c: Cast): void { w.after(shapeOf('tradeplaces
 }); }
 
 // ---------- Blackout ----------
-/** What a dark knows: whose, how much harder everybody hits in it, how long it still waits for somebody, whether it pays, what it still may pay, and whom it has led astray. */
-const night = memory(() => ({ x: null as HeroX | null, k: 0, wait: 0, left: 0, owed: 0, moon: false, met: new Set<Mob>() }));
+/** What a dark knows: whose, how much harder everybody hits in it, how long it still waits for somebody, whether it pays, what it still may pay, whom it has led astray or, of the bosses, made wait for the next trick, and what comes when it is over. */
+const night = memory(() => ({ x: null as HeroX | null, k: 0, wait: 0, left: 0, owed: 0, moon: false, met: new Set<Mob>(), next: null as (() => void) | null }));
 /** what is written on them in one tick holds so long: until the next one, and a little */
 const HOLDS = 0.15;
-function dark(w: World, x: HeroX, c: Cast): void { const l = c.l, k = c.n('k') * (c.echo ? c.mul : 1); w.after(shapeOf('blackout', formOf(x, 'c'), c.rank).delay, () => {
-  const M = mem(x), V = T('ravn16b'), lies = talent(x, 'ravn16b'), zx = w.addZone('blackout', l.x, l.z, l.r, c.n('dur') * (c.echo ? c.mul : 1), x.h.id, { slow: c.n('slow'), src: 'shadow' }), N = night(zx); N.x = x; N.k = k; N.wait = lies ? V.dur : 0; N.left = formed(x, c, 'lightfingers') ? F('blackout', 1).most : 0; N.moon = formed(x, c, 'newmoon');
-  M.darks = M.darks.filter((o) => o.z.t < o.z.dur); M.darks.push(zx); if (lies) while (M.darks.length > V.n) M.darks.shift()!.z.t = 1e9;
-}); }
+function dark(w: World, x: HeroX, c: Cast): void { const q = mem(x).darks.at(-1); if (c.echo && q && q.z.t < q.z.dur) after(w, x, c, q); else w.after(shapeOf('blackout', formOf(x, 'c'), c.rank).delay, () => { fall(w, x, c, c.n('dur') * (c.echo ? c.mul : 1)); }); }
+/** nothing that lasts is there for more than this share of the time (heroes.md 2.2, rule 7; cast.ts, STANDS); shorter than this it is not worth it */
+const STANDS = 0.75, WINK = 0.4;
+/** The echo. Inside the first dark a second one would change nothing, so it comes when that one is over: weaker and shorter, as the card says, and no longer than the rest allows, which from now on nobody hurries further than that. */
+function after(w: World, x: HeroX, c: Cast, q: ZoneX): void {
+  const h = x.h, first = c.n('dur'), dur = Math.min(first * c.mul, h.cCdMax * STANDS - first), deal = w.deal; if (dur < WINK) return; x.least[2] = Math.max(x.least[2], (first + dur) / STANDS - (h.cCdMax - h.cCd));
+  const N = night(q); N.next = () => { if (h.state === 'alive') w.with(deal, () => { const E = night(fall(w, x, c, dur)); E.left = N.left; E.owed = N.owed; }); };
+}
+function fall(w: World, x: HeroX, c: Cast, dur: number): ZoneX {
+  const M = mem(x), l = c.l, V = T('ravn16b'), lies = talent(x, 'ravn16b'), zx = w.addZone('blackout', l.x, l.z, l.r, dur, x.h.id, { slow: c.n('slow'), src: 'shadow' }), N = night(zx); N.x = x; N.k = c.n('k') * (c.echo ? c.mul : 1); N.wait = lies ? V.dur : 0; N.left = formed(x, c, 'lightfingers') ? F('blackout', 1).most : 0; N.moon = formed(x, c, 'newmoon');
+  M.darks = M.darks.filter((o) => o.z.t < o.z.dur); M.darks.push(zx); if (lies) while (M.darks.length > V.n) { const o = M.darks.shift()!; night(o).next = null; o.z.t = 1e9; } return zx;
+}
 function nightfall(w: World, zx: ZoneX, dt: number): void {
   const z = zx.z, N = night(zx), t = w.time; let inside = false; for (const m of w.query(z.x, z.z, z.r, Q.zones)) {
-    inside = true; const S = seen(m); S.t = t; S.zone = zx; blind(w, m, HOLDS); w.slow(m, zx.slow, HOLDS); weaken(w, m, 'dark', N.k, HOLDS);
+    inside = true; const S = seen(m); S.t = t; S.zone = zx; if (!m.boss) blind(w, m, HOLDS); else if (!N.met.has(m)) { N.met.add(m); blind(w, m, HOLDS); } /* once for each dark: asked again in every tick, two of them over one boss would keep it waiting for ever */ w.slow(m, zx.slow, HOLDS); weaken(w, m, 'dark', N.k, HOLDS);
     if (N.moon && w.isAir(m) && !m.boss && !N.met.has(m)) { N.met.add(m); lure(w, m, z.x, z.z, z.dur - z.t); }   // it flies round and round in there
   }
   if (inside) N.wait = 0; else if (N.wait > 0) { N.wait -= dt; z.t = Math.max(0, z.t - dt); }   // Lies in Wait
@@ -178,13 +186,13 @@ export const sim: HeroSim = {
     const h = x.h, M = mem(x), R = M.four, S = seen(m); if (S.zone && night(S.zone).x === x) pays(w, m); if (by !== h.id) return; if (x.m.behind > 0 && M.back === m && M.backT === w.time) h.dashCd = 0;
     if (R && formed(x, R.c, 'longnight')) { const V = F('fourofhim', 0), more = Math.min(V.s, V.max - R.more); if (more > 0) { R.more += more; R.t += more; } }
   },
-  off: (w, x) => { const M = mem(x); for (const q of M.left) vanish(w, q); if (M.four) for (const q of M.four.all) vanish(w, q); M.left = []; M.door = M.four = null; },
-  zones: { blackout: { step: nightfall } },
+  off: (w, x) => { const M = mem(x); for (const q of M.left) vanish(w, q); if (M.four) for (const q of M.four.all) vanish(w, q); for (const q of M.darks) night(q).next = null; M.left = []; M.door = M.four = null; },
+  zones: { blackout: { step: nightfall, end: (_w, zx) => night(zx).next?.() } },
   soldiers: { copy: { think: stands, holds: true, hurt: true } },
   shots: { raven: { step: flap } },
   bot: {
     /** somebody at the door while he is far out himself, or one of the large ones */ b: (s, h, at, def) => {
-      const e = s.enemies.find((q) => q.id === at.id); if (!e) return false; const d = (o: { x: number; z: number }): number => Math.hypot(o.x - def.lamp.x, o.z - def.lamp.z), out = d(h) - d(e), D = ENEMIES[e.type]; return out >= 9 && d(e) <= 7 || out >= 6 && !D.boss && (D.cost > HEAVY || !!(e.flags & EF.ELITE));
+      const e = s.enemies.find((q) => q.id === at.id); if (!e) return false; const d = (o: { x: number; z: number }): number => Math.hypot(o.x - def.lamp.x, o.z - def.lamp.z), out = d(h) - d(e), D = ENEMIES[e.type]; return out >= 9 && (d(e) <= 7 || !D.boss && (D.cost > HEAVY || !!(e.flags & EF.ELITE)));
     },
     /** two who have tricks, five under two towers, or a boss */ c: (s, h, at, def) => {
       const r = shapeOf('blackout', h.cF as 0 | 1 | 2, h.cR).r; let n = 0, sly = 0, boss = false; for (const f of foesOf(s, def, 0)) { if ((f.x - at.x) ** 2 + (f.z - at.z) ** 2 > (r + f.r) ** 2) continue; const e = s.enemies.find((q) => q.id === f.id); if (!e) continue; n++; if (CRAFTY.includes(e.type)) sly++; if (ENEMIES[e.type].boss) boss = true; }

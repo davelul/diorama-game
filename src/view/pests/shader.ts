@@ -7,7 +7,7 @@ import { depthMaterialFor, patchMaterial, type Patch } from '@/render/patch';
 import { gatePatch } from '@/view/gates-emerge';
 import { PAT } from './sculpt';
 
-/** texels before the first bone: S0 flash burn poison frost · S1 elite shield phase mouth · S2 seed stitched brittle glow · S3 clock eyes blink angry · S4 look x,y pupil gate · S5 sway xyz, dim */
+/** texels before the first bone: S0 flash burn poison frost · S1 elite shield phase mouth · S2 seed stitched brittle glow · S3 clock eyes blink angry · S4 look x,y pupil gate · S5 sway xyz, veil (how far it has slipped out of sight, 0..1) */
 export const HEAD = 6;
 export const TEXW = 512;
 /** what the eyes show (S3.y) */
@@ -18,7 +18,7 @@ varying vec4 vRest; varying vec4 vCol; varying vec4 vCol2; varying vec3 vPuv;
 flat varying vec4 vS0; flat varying vec4 vS1; flat varying vec4 vS2; flat varying vec4 vS3; flat varying vec4 vS4;
 `;
 const VPARS = /* glsl */`
-uniform highp sampler2D tBones; attribute float iBase; attribute float aGloss; attribute vec4 aCol; attribute vec4 aCol2; attribute vec4 aBone; attribute vec2 aUv; flat varying float vBase;
+uniform highp sampler2D tBones; attribute float iBase; attribute float aGloss; attribute vec4 aCol; attribute vec4 aCol2; attribute vec4 aBone; attribute vec2 aUv; flat varying float vBase; flat varying float vVeil;
 ${VARY}
 vec4 peR0, peR1, peR2;
 vec4 btx(int i){ return texelFetch(tBones, ivec2(i & ${TEXW - 1}, i / ${TEXW}), 0); }
@@ -33,12 +33,15 @@ const VPOS = /* glsl */`
 #ifndef HAS_NORMAL_
   pestBones();
 #endif
-  int hb = int(iBase + 0.5); vBase = iBase; vS0 = btx(hb); vS1 = btx(hb + 1); vS2 = btx(hb + 2); vS3 = btx(hb + 3); vS4 = btx(hb + 4);
+  int hb = int(iBase + 0.5); vBase = iBase; vS0 = btx(hb); vS1 = btx(hb + 1); vS2 = btx(hb + 2); vS3 = btx(hb + 3); vS4 = btx(hb + 4); vVeil = btx(hb + 5).w;
   vRest = vec4(position, aGloss); vCol = aCol; vCol2 = aCol2; vPuv = vec3(aUv, aBone.w);
   transformed = vec3(dot(peR0, vec4(position, 1.0)), dot(peR1, vec4(position, 1.0)), dot(peR2, vec4(position, 1.0)));
   if (aBone.w > ${PAT.tuft - 0.5} && aBone.w < ${PAT.tuft + 0.5}) { /* locks lag behind and stir */
     vec4 s5 = btx(hb + 5); float t = aUv.x * aUv.x, sc = length(vec3(peR0.x, peR1.x, peR2.x)); transformed += (s5.xyz * 0.16 + vec3(0.0, 0.018 * sin(vS3.x * 2.6 + position.x * 9.0 + position.z * 7.0), 0.0)) * t * sc; }
   if (aBone.w > ${PAT.crown - 0.5} && aBone.w < ${PAT.crown + 0.5} && vS1.x < 0.5) transformed = vec3(peR0.w, -90.0, peR2.w); /* only fine specimens wear one */ else if (aBone.w > ${PAT.crown - 0.5} && aBone.w < ${PAT.crown + 0.5}) transformed.y += (0.025 + 0.025 * sin(vS3.x * 2.4)) * length(vec3(peR0.y, peR1.y, peR2.y)); /* it floats */
+#ifndef HAS_NORMAL_
+  if (vVeil > 0.5) transformed.y -= 200.0; /* what nobody sees throws no shadow */
+#endif
 `;
 const FPARS = /* glsl */`
 ${VARY}
@@ -250,10 +253,23 @@ const OUT = /* glsl */`
     if (vGate > 0.5) { float g = gateLit(vWPos, vGate); outgoingLight = mix(peGlow * 1.8, outgoingLight, max(g, 1.0 - peEye)); }
   }
 `;
+/**
+ * Half out of sight (the Shade): of the body one pixel in seven is left, in an ordered pattern, so nothing has to be sorted and nothing blends; its edge still shows, in strokes of pale light that
+ * wander round it; the eyes stay as they are. Goes after COLOR (it asks `peEye`), `veil` is a float 0..1. The crowds of Night Horde can use the same text.
+ */
+export const PEST_VEIL = (veil: string): string => /* glsl */`
+  if (${veil} > 0.002) {
+    float k = clamp(${veil}, 0.0, 1.0), nv = abs(dot(normalize(vWNrm), normalize(vWPos - cameraPosition))), turn = atan(vRest.x, vRest.z + 1e-4) * 2.0 + vRest.y * 5.0 - vS3.x * 4.2 + vS2.x * 9.0;
+    float edge = cv(nv - 0.34, 0.10) * smoothstep(-0.25, 0.35, sin(turn) + 0.45 * sin(turn * 0.37 + 2.0 + vS3.x)) * (1.0 - peEye), keep = max(mix(1.0, 0.14, k), max(edge * 0.94, peEye));
+    ivec2 i = ivec2(gl_FragCoord.xy) & 7; int x = i.x ^ i.y, y = i.y, b8 = (x & 1) << 5 | (y & 1) << 4 | (x & 2) << 2 | (y & 2) << 1 | (x & 4) >> 1 | (y & 4) >> 2;
+    if ((float(b8) + 0.5) / 64.0 > keep) discard;
+    vec3 pale = vec3(0.42, 0.46, 0.95); diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, pale, edge), k); peEm += pale * edge * k * (0.18 + 0.30 * uNight) + diffuseColor.rgb * peEye * k * 0.35; peGloss *= 1.0 - k; gInk *= 1.0 - k; gRim *= 1.0 - k;
+  }
+`;
 /** the drawing part of the pest shader, for the crowds of Night Swarm (src/swarm/view/crowd/material.ts), which place and pose their pests in another way */
 export const PEST_GLSL = { VARY, FPARS, COLOR, LIGHT };
 const pestPatch = (tex: THREE.IUniform): Patch => ({
-  key: 'pest-sky-4', uniforms: { tBones: tex }, vertexPars: VPARS, vertexNormal: VNORMAL, vertexPos: VPOS, fragPars: `#define PE_CORE\nuniform highp sampler2D tBones; uniform mat4 modelMatrix; flat varying float vBase;\n${FPARS}`, fragColor: COLOR,
+  key: 'pest-sky-5', uniforms: { tBones: tex }, vertexPars: VPARS, vertexNormal: VNORMAL, vertexPos: VPOS, fragPars: `#define PE_CORE\nuniform highp sampler2D tBones; uniform mat4 modelMatrix; flat varying float vBase; flat varying float vVeil;\n${FPARS}`, fragColor: COLOR + PEST_VEIL('vVeil'),
   fragEmissive: /* glsl */`totalEmissiveRadiance += peEm;`, fragLight: LIGHT, fragOut: OUT,
 });
 

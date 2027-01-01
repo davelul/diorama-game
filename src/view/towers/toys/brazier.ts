@@ -20,7 +20,7 @@ import { Rig as Bones } from '../../pests/rig';
 import { Sculpt as Clay, hex, mixc, sd, ss, type SdfPrim } from '../../pests/sculpt';
 import { PestView, type PestModel } from '../../pests/types';
 import { clamp01, droop, ease, kick } from './common';
-import { deed } from './falcon';
+import { colours, deed, gilded } from './falcon';
 import { COL, _a, _b, on } from './play';
 import { AWAKE, CLOTH, GOLD, IRON, IVORY, LIGHT, OLDGOLD, ROCK, awaken, awakenAnim, beacon, branchOf, breathe, foot, glaze, goldRing, lit, sculpt, shaft, slab, tierOf, vein } from './masonry';
 
@@ -33,7 +33,7 @@ interface Burner { row: boolean; mouths: number; white: boolean }
 const BOWL = 1, JET = 2, FLAMES = 3, N_B = 5, BREATH = FLAMES + N_B, N_J = 8, MOUTH = BREATH + N_J;
 const ROUND: Tongue[] = ([[0, 0, 0, 1.0, 0.24, 0.3, 0.2], [0.2, 0, 0.05, 0.66, 0.17, 0.8, -0.5], [-0.2, 0, 0.06, 0.74, 0.18, -0.9, 0.3], [0.06, 0, 0.2, 0.46, 0.15, 0.4, 1], [-0.05, 0, -0.18, 0.6, 0.16, -0.3, -1]] as const).map(([x, y, z, h, w, sx, sz], i) => ({ at: [x, y, z], h, w, bone: FLAMES + i, n: 6, m: 6, blow: 0.3, sweep: [sx, sz] }));
 const ROW: Tongue[] = ([[0, 0, 0.02, 1.72, 0.3, 0.4, 0.1], [0.34, 0, -0.04, 1.26, 0.25, -0.5, 0.2], [-0.36, 0, 0.05, 1.42, 0.26, 0.5, 0.2], [0.62, 0, 0.06, 0.86, 0.2, -0.7, 0], [-0.64, 0, -0.03, 0.96, 0.2, 0.7, 0]] as const).map(([x, y, z, h, w, sx, sz], i) => ({ at: [x, y, z], h, w, bone: FLAMES + i, n: 7, m: 6, blow: 0.2, sweep: [sx, sz] }));
-const SPRAY: Tongue[] = ([[0, 0, 0, 1.5, 0.27, 0.16, 0.2], [0.05, 0, 0, 1.2, 0.23, 0.34, 0.9], [-0.05, 0, 0, 1.28, 0.23, 0.36, -0.9], [0.03, 0, 0.03, 0.86, 0.2, 0.4, 0.5], [-0.03, 0, -0.03, 0.94, 0.19, 0.44, -0.5], [0, 0.5, 0.01, 0.84, 0.27, 0.3, 1.1], [0, 0.58, 0.01, 0.8, 0.26, 0.3, -1.1], [0, 0.72, 0.05, 0.86, 0.28, 0.3, 0.3]] as const).map(([x, y, z, h, w, blow, sx], i) => ({ at: [x, y, z], h, w, bone: BREATH + i, n: 8, m: 7, blow, sweep: [sx, -0.7] })), FAN = [0, 0.26, -0.26, 0.13, -0.15, 0.34, -0.36, 0.06];
+const SPRAY: Tongue[] = ([[0, 0, 0, 1.5, 0.27, 0.16, 0.2], [0.05, 0, 0, 1.2, 0.23, 0.34, 0.9], [-0.05, 0, 0, 1.28, 0.23, 0.36, -0.9], [0.03, 0, 0.03, 0.86, 0.2, 0.4, 0.5], [-0.03, 0, -0.03, 0.94, 0.19, 0.44, -0.5], [0, 0.34, 0.01, 1.0, 0.26, 0.3, 1.1], [0, 0.42, 0.01, 0.96, 0.25, 0.3, -1.1], [0, 0.6, 0.05, 1.0, 0.27, 0.3, 0.3]] as const).map(([x, y, z, h, w, blow, sx], i) => ({ at: [x, y, z], h, w, bone: BREATH + i, n: 8, m: 7, blow, sweep: [sx, -0.7] })), FAN = [0, 0.26, -0.26, 0.13, -0.15, 0.34, -0.36, 0.06];
 const models = new Map<string, PestModel>(), h1 = (n: number): number => { const x = Math.sin(n * 91.7) * 4375.85; return x - Math.floor(x); };
 class Flames extends PestView { f = { bowl: new THREE.Vector3(), bowlK: 0, bowlYaw: 0, lean: 0, jet: new THREE.Vector3(), yaw: 0, pitch: 0, len: 0, wide: 1, fan: 1, mouths: [] as { x: number; y: number; z: number; a: number; k: number }[] }; }
 function model(o: Burner): PestModel {
@@ -65,7 +65,8 @@ function tusk(b: Make, pts: V3[], r0: number, o: { n?: number; tip?: number; tee
   const C = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal'), n = o.n ?? 15, tip = o.tip ?? 0.84, rr = (t: number): number => r0 * Math.pow(Math.max(0, 1 - t), o.pow ?? 0.62) + 0.014, P = (t: number): V3 => { const q = C.getPointAt(clamp01(t)); return [q.x, q.y, q.z]; }, run = (a: number, z: number, m: number): V3[] => Array.from({ length: m + 1 }, (_, i) => P(a + ((z - a) * i) / m));
   glaze(b, { lo: '#2f1f4c', hi: '#c2503c', k: 0.72, kh: 0.62, pow: 1.1 }, () => b.tube(R.mid, (t) => rr(t * tip) * (Math.round(t * n) % 2 ? 1.1 : 0.93), run(0, tip, n), { raw: true, seg: 7 })); glaze(b, { lo: '#e03a1c', hi: '#ffe07a', k: 0.7, kh: 0.9 }, () => b.tube(EMBER, (t) => rr(tip - 0.03 + t * (1.03 - tip)) * 1.12, run(tip - 0.03, 1, 4), { raw: true, seg: 6 }));
   const on1 = (t: number, f: (r: number) => void, tilt = 0): void => { const q = C.getPointAt(t), d = C.getTangentAt(t); b.at([q.x, q.y, q.z], () => f(rr(t)), [0, 0, -Math.atan2(d.x, d.y) + tilt]); };
-  for (const t of o.bands ?? []) on1(t, (q) => goldRing(b, q * 1.16, 0.03, 7, undefined, GOLD, 0.075)); const s = Math.sign(pts[1][0]) || 1, L = o.tooth ?? 0.34;
+  const s = Math.sign(pts[1][0]) || 1; b.anchor('k' + (s > 0 ? 1 : 0), ...P(0.46)); b.part('g' + (s > 0 ? 1 : 0), [0, 0, 0], () => { for (const t of [0.24, tip - 0.08]) on1(t, (q) => b.facets(GOLD, 6, [[q * 1.2, -0.05], [q * 1.34, 0], [q * 1.16, 0.06]])); }); // gold for a master
+  for (const t of o.bands ?? []) on1(t, (q) => goldRing(b, q * 1.16, 0.03, 7, undefined, GOLD, 0.075)); const L = o.tooth ?? 0.34;
   for (const t of o.teeth ?? []) on1(t, (q) => b.at([0, q * 0.6, 0], () => glaze(b, { lo: '#7a4a58', hi: '#fff0d2', k: 0.7, kh: 0.9 }, () => b.facets(IVORY, 4, [[L * 0.3, 0], [L * 0.2, L * 0.5], [0.01, q * 0.4 + L]]))), -s * 1.2);
 }
 /** a block under a horn */
@@ -124,7 +125,8 @@ function dragonAnim(r: Rig, f: Frame, fx: Fx, B: Blaze, n: string, o: Life): num
   const jaw = r.j(n + 'j'); jaw.rx = (0.1 + 0.05 * Math.sin(f.t * 1.4) + 0.3 * a + 0.46 * b + 0.12 * bl - 0.1 * snap + 0.03 * b * Math.sin(f.t * 31)) * (1 - 0.8 * f.dis) + 0.3 * dr * 0.5;
   if (o.live) { const bt = (f.t * 0.27 + f.seed * 0.3) % 1, bk = bt < 0.045 ? Math.sin((bt / 0.045) * Math.PI) : 0, lid = Math.max(0.12 + 0.2 * b, bk, f.dis * 1); for (const q of ['l', 'm0']) { const L = r.j(n + q); L.ly = Math.max(0.1, lid); } const sl = 0.03 * Math.sin(Math.floor(f.t * 0.6 + f.seed) * 2.1) * look; for (const q of ['p', 'q']) { const P = r.j(n + q); P.x = sl; P.s = 1 - 0.25 * b; } }
   // the breath comes out of its mouth and goes where the head points
-  const v = B.view.f; B.at(r, n + 'm', v.jet); B.at(r, n + 'z', _b); const dx = _b.x - v.jet.x, dy = _b.y - v.jet.y, dz = _b.z - v.jet.z; v.yaw = Math.atan2(dx, dz); v.pitch = -Math.atan2(dy, Math.hypot(dx, dz)) + 0.16; v.len = b * (o.len / 1.5) * (1 + 0.45 * bl); v.wide = (0.55 + 0.45 * b) * o.wide * (1 + 0.4 * bl); v.fan = 1 + 0.25 * bl;
+  const v = B.view.f; B.at(r, n + 'm', v.jet); B.at(r, n + 'z', _b); const dx = _b.x - v.jet.x, dy = _b.y - v.jet.y, dz = _b.z - v.jet.z; v.yaw = Math.atan2(dx, dz); v.pitch = -Math.atan2(dy, Math.hypot(dx, dz)) + 0.16; v.len = b * (o.len / 1.5) * (1 + 0.45 * bl); v.wide = (0.55 + 0.45 * b) * o.wide * (1 + 0.4 * bl); v.fan = 1 + 0.25 * bl; v.pitch = Math.min(v.pitch, Math.asin(clamp01(Math.max(0.05, v.jet.y - 0.35) / Math.max(0.5, v.len * 1.62)))); // it licks along the grass and does not go into it
+ 
   if (on(r, f, fx)) { r.at(n + 'm', _a); const k = o.k; for (let i = 0; i < 3; i++) fx.sprite(Q.GLOW, _a, (1.15 - i * 0.3) * k * (1 + b * 0.35), i > 1 ? A.pale : A.c, (0.02 + 0.04 * f.night + 0.09 * b) * (1 - f.dis), 0, 0, -0.3);
     { const w = Math.max(snap, f.dis * 0.8, o.live ? 0.75 * (1 - b) * (0.6 + 0.4 * Math.sin(f.t * 1.4)) : 0); if (w > 0.06) for (let q = 0; q < 2; q++) { r.at(n + (q ? 's' : 't'), _a); const g = v.yaw + (q ? 0.9 : -0.9) * (q ? 1 : 1), X = Math.sin(g), Z = Math.cos(g), h = (0.5 + 0.5 * w) * k; _b.set(_a.x + X * 0.1 * k - Math.sin(v.yaw) * 0.5 * h, _a.y + 0.75 * h + 0.04 * Math.sin(f.t * 2 + q), _a.z + Z * 0.1 * k - Math.cos(v.yaw) * 0.5 * h); fx.ribbon(RB.SMOKE, _a, _b, { x: _a.x + X * 0.34 * k + Math.sin(v.yaw) * 0.2 * k, y: _a.y + 0.2 * h, z: _a.z + Z * 0.34 * k + Math.cos(v.yaw) * 0.2 * k }, 0.03 * k, 0.15 * k * w, COL.dust, 0.7 * w, q * 0.4 + f.seed * 0.3, 0.12 * k); } }
     if (dr > 0.05) { r.at(n + 'm', _a); for (let i = 0; i < 12; i++) { const u = (f.t * 1.5 + i * 0.618) % 1, g = i * 2.4, q = (1 - u) * 1.7 * k; _b.set(_a.x + Math.sin(g) * q, _a.y + Math.cos(g * 1.7) * q * 0.7, _a.z + Math.cos(g) * q); fx.sprite(Q.MOTE, _b, 0.11 * u * k, i % 2 ? A.pale : COL.gold, dr, 0, 0, 0.2); } }
@@ -204,6 +206,8 @@ const crowned = (r: Rig, f: Frame, q: number): void => { const a = f.aim, C = r.
 /** the crown of an awakened one: still flames, large and small */
 const flameCrown = (b: Make) => (i: number, big: boolean): void => { const h = big ? 0.78 : 0.48, w = big ? 0.15 : 0.11, s = i % 4 < 2 ? 1 : -1; glaze(b, { lo: '#d81e24', hi: '#ffd84a', k: 0.85, kh: 1 }, () => b.ext(EMBER, ([[-0.7, -0.08], [-1, 0.16], [-0.66, 0.42], [-0.7, 0.62], [-0.2, 0.5], [0.34, 1], [0.5, 0.56], [0.96, 0.26], [0.66, -0.08]] as V2[]).map(([x, y]) => [x * w * s, y * h] as V2), 0.06, { b: 0 })); };
 
-export const brazier: Build = (b, v) => make(b, v, false);
+export const brazier: Build = (b, v) => worn(make(b, v, false));
 /** across a road: Design key `brazier:road` */
-export const brazierRoad: Build = (b, v) => make(b, v, true);
+export const brazierRoad: Build = (b, v) => worn(make(b, v, true));
+/** gold on the horns and a strip in the owner's colour on each, for whoever has mastered it */
+function worn(A: ReturnType<Build>): ReturnType<Build> { return (r, f, fx) => { A(r, f, fx); gilded(r, f, ['g0', 'g1']); for (let i = 0; i < 2; i++) colours(r, f, fx, 'k' + i, 1.0, 0.15, i, 1); }; }

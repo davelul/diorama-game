@@ -11,7 +11,7 @@ export class PestView {
   /** own clock: stops when frozen, slows when asleep */ clock = 0; dt = 0;
   /** distance walked (interpolated) */ walk = 0; speed = 0; /** 0..1 how much it is moving */ run = 0; /** smoothed turn rate, rad/s */ turn = 0;
   // status blends 0..1
-  burn = 0; poison = 0; frost = 0; frozen = 0; sleep = 0; stun = 0; shield = 0; elite = 0; stitch = 0; brittle = 0; confuse = 0; attack = 0; curl = 0; burrow = 0; heal = 0; slow = 0; dazzle = 0; hurry = 0;
+  burn = 0; poison = 0; frost = 0; frozen = 0; sleep = 0; stun = 0; shield = 0; elite = 0; stitch = 0; brittle = 0; confuse = 0; attack = 0; curl = 0; burrow = 0; heal = 0; slow = 0; dazzle = 0; hurry = 0; /** out of sight (the Shade): 0 in plain view … 1 all but gone */ veil = 0;
   /** one bright frame after a hit, and the stagger that follows it. Both rest between hits, so a beam does not make a pest flicker */ hit = 0; hurt = 0; hurtT = -9; seenHit = -9;
   act: EnemyAct = ''; /** eased weight of the current act */ actW = 0; /** 0..1 progress */ actP = 0; hp = 1;
   /** it carries what it took */ loot = 0; /** tears it as it pleases: how far a boss is worn down, 0..1 */ phase = 0;

@@ -5,9 +5,10 @@
  *
  * Birds are made of joints of the tower's own mesh (no draw call more): see `bird` and `sit`. Wings are modelled spread in the plane of the back, so a raised wing is a turn in that plane, a beat is a turn out of it; folded wings are a second, sculpted pair that takes their place.
  */
+import * as THREE from 'three';
 import type { Make, V2, V3 } from '../make';
 import { metal, paint, type Surf } from '../paint';
-import { Q } from '../fx';
+import { Q, R as RB, type TowerFx } from '../fx';
 import type { Build, Frame, Rig } from '../rig';
 import { hex, mixc, prof, ss, type Col, type Pt } from '../../pests/sculpt';
 import { horn } from '../../pests/kit';
@@ -42,7 +43,7 @@ export function bird(b: Make, n: string, k: number, C: Coat, q = 1): void {
       const path: [number, number, number][] = [[0, 0.14, -0.19], [0, 0.28, -0.13], [0, 0.48, -0.03], [0, 0.66, 0.03], [0, 0.8, 0.05]], mid = prof([[0.14, -0.19], [0.28, -0.13], [0.48, -0.03], [0.66, 0.03], [0.84, 0.05]]), fat = prof([[0, 0.055], [0.25, 0.155], [0.55, 0.215], [0.8, 0.18], [1, 0.12]]);
       const plum = (p: Pt): Col => { const f = p.z - mid(p.y) - 0.012 + 0.05 * Math.cos(p.x * 9); return f > 0 ? mixc(shade, be, ss(0.16, 0.42, p.y)) : mixc(tp, bk, ss(0.16, 0.34, p.y)); };
       sculpt(b, (s) => { s.loft({ path, sec: (t) => [fat(t), fat(t) * 0.96], n: Nn(14, 9), m: Nn(8, 5), ts: 'lin', up: [0, 0, 1] }, { col: plum }); });
-      J(n + 'h', [0, 0.76, 0.04], () => sculpt(b, (s) => {
+      J(n + 'h', [0, 0.76, 0.04], () => { b.part(n + 'g', [0, 0.9, 0.05], () => b.at([0, 0, 0], () => b.facets(GOLD, lo ? 5 : 6, lo ? [[0.165, 0.03, 0.5], [0.02, 0.17, 0.5]] : [[0.168, 0.02, 0.5], [0.125, 0.1, 0.5], [0.02, 0.17, 0.5]]), [-0.3, 0, 0])); sculpt(b, (s) => {
         const c: V3 = [0, 0.895, 0.07], top = (p: Pt): Col => { const y = p.y - c[1], z = p.z - c[2], x = Math.abs(p.x); if (y > 0.03 - z * 0.1 || (z < -0.05 && y > -0.08)) return cp; if (x > 0.06 && x < 0.145 && z > 0.01 && z < 0.13 && y < 0.02) return st; return be; };
         s.ball(c, [0.17, 0.158, 0.178], { col: top }, Nn(18, 10), Nn(11, 7));
         for (const d of [1, -1]) {
@@ -50,7 +51,7 @@ export function bird(b: Make, n: string, k: number, C: Coat, q = 1): void {
           if (!far) s.limb([0.04 * d, 0.957, 0.222], [0.165 * d, 0.962, 0.1], 0.018, 0.026, { col: mixc(cp, dk, 0.25) }, { n: -4, m: 2 }); // the brow that makes a falcon look like one
         }
         horn(s, [[0, 0.885, 0.2], [0, 0.895, 0.285], [0, 0.86, 0.335], [0, 0.795, 0.33]], 0.058, { col: (p) => mixc(bl, dk, ss(0.845, 0.805, p.y)) }, 0, { n: Nn(7, 5), m: Nn(6, 4), pow: 0.7 }); if (!lo) s.limb([0, 0.845, 0.2], [0, 0.832, 0.275], 0.032, 0.018, { col: bl }, { n: 5, m: 2 });
-      }));
+      }); });
       J(n + 't', [0, 0.24, -0.16], () => b.at([0, 0.26, -0.15], () => { const T = (l: number, w: number): V2[] => [[-0.06, 0], [-w, -l * 0.8], [-w * 0.86, -l * 0.95], [0, -l], [w * 0.86, -l * 0.95], [w, -l * 0.8], [0.06, 0]]; b.ext(C.rim ?? paint(C.tip), T(0.56, 0.15), 0.028, { b: 0 }); b.ext(paint(C.wing), T(0.46, 0.14), 0.05, { b: 0 }); if (q > 0.8) b.ext(paint(C.tip), T(0.34, 0.125), 0.06, { b: 0 }); b.ext(paint(C.back), T(0.25, 0.115), 0.076, { b: 0 }); }, [0.64, 0, 0]));
       // folded: a blade that wraps the back, the long feathers crossed over the tail
       J(n + 'f', [0, 0.62, 0], () => sculpt(b, (s) => { for (const d of [1, -1]) { const wid = prof([[0, 0.07], [0.16, 0.145], [0.45, 0.15], [0.7, 0.1], [0.9, 0.05], [1, 0.012]]), thick = prof([[0, 0.05], [0.2, 0.075], [0.6, 0.045], [1, 0.012]]);
@@ -70,7 +71,7 @@ export interface Sit { x?: number; y?: number; z?: number; yaw?: number; /** 0 s
 export function sit(r: Rig, f: Frame, n: string, k: number, o: Sit, seed = 0): void {
   const fly = o.fly ?? 0, op = clamp01(o.open ?? 0), cr = o.crouch ?? 0, sl = o.sleep ?? 0, br = Math.sin(f.t * 2.1 + seed), J = r.j(n), B = r.j(n + 'b'), H = r.j(n + 'h'), T = r.j(n + 't'), lean = fly * 1.32 - (o.rear ?? 0); J.x = o.x ?? 0; J.y = o.y ?? 0; J.z = o.z ?? 0; J.ry = o.yaw ?? 0; J.rz = o.bank ?? 0; J.s = Math.max(0.001, o.size ?? 1);
   B.rx = lean + cr * 0.5 + sl * 0.16; B.y = (-0.09 * cr - 0.03 * sl) * k; B.sy = 1 - 0.14 * cr + 0.012 * br + sl * -0.07; H.rx = -lean * 0.92 + (o.nod ?? 0) - cr * 0.42 + sl * 0.95; H.ry = (o.look ?? 0) + sl * 0.5; H.rz = o.tilt ?? 0; H.y = -sl * 0.05 * k; T.rx = -cr * 0.35 + (o.rear ?? 0) * 0.5; T.s = 1 + 0.25 * op * clamp01(fly + (o.rear ?? 0));
-  const wide = op > 0.06; r.j(n + 'f').s = wide ? 0.001 : 1; const b = (o.flap ?? 0) * Math.cos((o.beat ?? 0) * TAU), b2 = (o.flap ?? 0) * Math.cos((o.beat ?? 0) * TAU - 1.1);
+  r.j(n + 'g').s = f.gold ? 1 : 0.001; const wide = op > 0.06; r.j(n + 'f').s = wide ? 0.001 : 1; const b = (o.flap ?? 0) * Math.cos((o.beat ?? 0) * TAU), b2 = (o.flap ?? 0) * Math.cos((o.beat ?? 0) * TAU - 1.1);
   for (const d of [1, -1]) { const a = r.j(n + (d > 0 ? 'l' : 'r')), h = r.j(n + (d > 0 ? 'L' : 'R')); a.s = wide ? 0.55 + 0.45 * op : 0.001; a.rz = d * ((o.lift ?? 0.1) - 1.15 * (1 - op)); a.ry = d * (0.16 + 0.35 * (1 - op) + b); h.rz = -d * ((o.droop ?? 0) + 0.9 * (1 - op)); h.ry = d * (0.1 + b2 * 0.7); }
 }
 /** looks here, looks there: a bird's head moves in jerks */
@@ -138,12 +139,17 @@ function eye(b: Make, n: string, s: number): void {
 /** what the crown of an awakened one is made of: long feathers of pale stone with a light vein */
 const plume = (b: Make) => (_i: number, big: boolean): void => { const l = big ? 0.72 : 0.46, w = big ? 0.1 : 0.075; glaze(b, { lo: A.mid, hi: '#ffffff', k: 0.75, kh: 0.5 }, () => b.ext(R.hi, [[-w * 0.3, 0], [w * 0.3, 0], [w, l * 0.42], [w * 0.7, l * 0.78], [0, l], [-w * 0.85, l * 0.66], [-w, l * 0.36]], 0.06, { b: 0.015 })); };
 
-/** Where the great act is, in seconds since it began to gather: below `W` it winds up, from there on it has landed; 99 = not now.
- * The view says `waking` (1 → 0 while it winds up) and perhaps `acted` (seconds since it landed; if nobody says, it is counted here). The laboratory has `&chew=`, which nothing but a road wall needs */
-export function deed(r: Rig, f: Frame, W: number): number {
-  const q = f as Frame & { waking?: number; acted?: number }, U = r.root.userData as { deed?: { t: number; n: number } }, w = q.waking ?? 0; if (w > 0) { U.deed = { t: f.t, n: 0 }; return W * (1 - w); } if (q.acted !== undefined) return W + q.acted;
-  const D = U.deed; if (D) { if (D.t !== f.t) { D.n += f.dt; D.t = f.t; } if (D.n < 12) return W + D.n; U.deed = undefined; } return f.tower ? 99 : f.chew;
+const OWN = new THREE.Color();
+/** for whoever has mastered this kind (`Frame.gold`): a strip of cloth in their own colour, tied at `at`, `l` long and `w` wide, and the wind has it */
+export function colours(r: Rig, f: Frame, fx: TowerFx | null, at: string, l: number, w: number, i = 0, /** 0 it flies, 1 it hangs like cloth */ hang = 0): void {
+  if (!f.gold || !on(r, f, fx)) return; r.at(at, _a); OWN.setHex(f.color); const s = Math.sin(f.t * (2.1 - 0.7 * hang) + i * 1.7), q = f.dis, k = (1 - q) * (1 - 0.72 * hang), X = (0.82 + 0.16 * s * hang) * k, Z = 0.34 * k + 0.12 * s * (1 - 0.5 * hang); _b.set(_a.x + X * l, _a.y - l * (0.34 + 0.6 * hang + 0.6 * q * (1 - hang)) + 0.1 * l * s * (1 - hang), _a.z + Z * l);
+  fx.ribbon(RB.THREAD, _a, _b, { x: _a.x + X * l * (0.5 + 0.35 * hang), y: _a.y - l * (0.02 + 0.4 * hang) - 0.12 * l * s * (1 - hang), z: _a.z + Z * l * 0.5 + 0.1 * hang }, w, hang ? w * 0.85 : w * 0.25, OWN, 1, i * 0.37, 0.05 * l);
 }
+/** and gold that is there only for them: joints `names` */
+export const gilded = (r: Rig, f: Frame, names: string[]): void => { for (const n of names) r.j(n).s = f.gold ? 1 : 0.001; };
+/** Where the great act is, in seconds since it began to gather, W = how long it winds up: below W it gathers, from there on the blow has landed; 99 = not now.
+ * The laboratory, which has no tower, can set it with `&chew=`: nothing but a road wall needs that */
+export const deed = (_r: Rig, f: Frame, W: number): number => (f.waking > 0 ? W * (1 - f.waking) : f.acted < 20 ? W + f.acted : f.tower ? 99 : f.chew);
 /** the Queen. She sits half open, lifts her head when something flies; in the act she gathers herself, throws the wings wide, is gone for two seconds and comes down again */
 function queen(r: Rig, f: Frame, fx: Parameters<ReturnType<Build>>[2], n: string, k: number, at: string): void {
   const W = 1.0, a = deed(r, f, W), H = 2.9, near = f.ant > 0.02 || f.shot < 0.9 ? 1 : 0, breath = Math.sin(f.t * 1.3); if (f.dis > 0.5) { sit(r, f, n, k, { sleep: f.dis, open: 0 }, 3); return; }
@@ -155,7 +161,9 @@ function queen(r: Rig, f: Frame, fx: Parameters<ReturnType<Build>>[2], n: string
   sit(r, f, n, k, { open: 1, lift: 0.5 + 0.05 * breath + 0.22 * h, droop: 1.12 - 0.3 * h + 0.03 * breath, flap: 0.035, beat: f.t * 0.3, crouch: sq, look: 0.55 * glance(f.t, 3, 2.3) * (1 - h) + clamp01(h) * Math.max(-0.9, Math.min(0.9, f.aim)) * 0.8, nod: -0.34 * h + 0.06 * breath, tilt: 0.12 * glance(f.t, 8, 2.9) * (1 - h) }, 3);
 }
 
-export const falcon: Build = (b, v) => {
+/** small hoods of gold and jesses in the owner's colour for whoever has mastered it */
+export const falcon: Build = (b, v) => { const A = tower(b, v), at = v < 2 ? ['m'] : v === 2 ? ['a', 'c'] : v === 3 ? ['a', 'c', 'e'] : v === 4 || v === 6 ? ['a', 'c'] : ['a', 'c', 'e', 'g']; return (r, f, fx) => { A(r, f, fx); if (f.gold) at.forEach((n, i) => colours(r, f, fx, n, 0.62, 0.04, i)); }; };
+const tower: Build = (b, v) => {
   const t = tierOf(v), br = branchOf(v);
   if (t === 1) {
     const y0 = foot(b, v, R, A, { marks: true, rock: 2.1, k: 0.8 }), top = 1.84, kb = 1.12; b.drop(1, () => { b.facets(R.lo, 8, [[0.5, 0, 0.5], [0.4, 0.2, 0.5]], 0, y0 - 0.03, 0); slab(b, R.hi, 8, 0.41, 0.08, y0 + 0.15, 0.02); pole(b, y0 + 0.14, top + 0.14, 0.19, { reach: 0.3 }); b.box(IRON, 0.25, 0.08, 0.25, 0, top - 0.34, 0); });

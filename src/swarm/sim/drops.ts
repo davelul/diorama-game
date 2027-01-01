@@ -1,4 +1,5 @@
 /** What falls, what lies there, who gets it. Light and gold belong to everybody; what is eaten works on the one who eats it. */
+import { TRAIT } from '../content/figures';
 import { FF, type Crate, type DropKind } from '../types';
 import type { Heroes } from './heroes';
 import { isGlim, type Mob, type World } from './world';
@@ -12,9 +13,9 @@ export class Drops {
   constructor(readonly w: World, readonly heroes: Heroes) { w.onCrate = (c, by) => this.crate(c, by); }
   private pick(): DropKind { const low = this.w.heroes.some((h) => h.h.state === 'alive' && h.h.hp < h.h.maxHp * 0.45); if (this.jam > 0 && ((low && this.dry >= 2 / this.jam) || this.dry >= 7 / this.jam)) { this.dry = 0; return 'jam'; } const k = (j: [DropKind, number]): number => (j[0] === 'jam' ? j[1] * this.jam : j[1]); let t = 0; for (const j of JAR) t += k(j); let r = this.w.rng.next() * t; for (const j of JAR) if ((r -= k(j)) <= 0) { this.dry = j[0] === 'jam' ? 0 : this.dry + 1; return j[0]; } return 'coin'; }
   private crate(c: Crate, by: number): void { const w = this.w; w.state.stats.crates++; w.emit({ e: 'crate', id: c.id, kind: c.kind, x: c.x, z: c.z }); void by; const k = this.pick(); w.drop(k, c.x, c.z, k === 'coin' ? FOUND.coin : k === 'purse' ? FOUND.purse : 1); }
-  /** what a pest leaves */
-  fell(m: Mob): void {
-    const w = this.w, f = m.f; if (f.flags & FF.THIEF) { for (let i = 0; i < 6; i++) { const a = i * 1.047; w.drop('purse', f.x + Math.sin(a) * 1.3, f.z + Math.cos(a) * 1.3, 8); } return; } let xp = m.xp; const frac = xp % 1; xp = Math.floor(xp) + (frac > 0 && w.rng.next() < frac ? 1 : 0);
+  /** what a monster leaves; `by`: who felled it */
+  fell(m: Mob, by: number): void {
+    const w = this.w, f = m.f, k = w.heroes[by]; if (m.elite && !m.boss && k?.h.hero === 'ravn' && k.kit.trait === 2) { for (let i = 1; i < TRAIT.ravn2.times; i++) { w.drop('glim1', f.x - 0.8, f.z + 0.5, Math.max(1, Math.round(m.xp))); w.drop('purse', f.x + 0.9, f.z + 0.5, FOUND.purse); } } if (f.flags & FF.THIEF) { for (let i = 0; i < 6; i++) { const a = i * 1.047; w.drop('purse', f.x + Math.sin(a) * 1.3, f.z + Math.cos(a) * 1.3, 8); } return; } let xp = m.xp; const frac = xp % 1; xp = Math.floor(xp) + (frac > 0 && w.rng.next() < frac ? 1 : 0);
     if (m.boss) { for (let i = 0; i < 12; i++) { const a = i * 0.5236, r = 1.5 + (i % 3); w.drop('glim1', f.x + Math.sin(a) * r, f.z + Math.cos(a) * r, Math.max(1, Math.round(m.xp / 12))); } for (let i = 0; i < 3; i++) w.drop('purse', f.x + (i - 1) * 1.4, f.z + 1.5, FOUND.purse); w.drop('goldchest', f.x, f.z, 1); if (this.jam > 0) w.drop('jam', f.x, f.z - 1.6, 1); if (m.phase === 8) { w.drop('magnet', f.x, f.z + 3, 1); w.after(1.6, () => this.trophy()); } return; }
     if (xp > 0) w.drop('glim1', f.x, f.z, xp); if (m.elite) w.drop('chest', f.x, f.z, 1); else if (!m.ev && w.rng.next() < 0.004) w.drop('coin', f.x + 0.4, f.z, FOUND.coin); else if (w.rng.next() < 0.0016 * this.jam) w.drop('jam', f.x, f.z + 0.4, 1);
   }

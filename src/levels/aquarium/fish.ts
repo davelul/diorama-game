@@ -80,6 +80,21 @@ export class Lane {
   at(s: number): Lane['out'] { const n = this.n, u = (((s / this.length) % 1) + 1) % 1 * n, i = Math.floor(u) % n, f = u - Math.floor(u), a = i * 7, b = ((i + 1) % n) * 7, d = this.d, o = this.out; o.x = d[a] + (d[b] - d[a]) * f; o.y = d[a + 1] + (d[b + 1] - d[a + 1]) * f; o.z = d[a + 2] + (d[b + 2] - d[a + 2]) * f; const x = d[a + 3] + (d[b + 3] - d[a + 3]) * f, y = d[a + 4] + (d[b + 4] - d[a + 4]) * f, z = d[a + 5] + (d[b + 5] - d[a + 5]) * f, l = Math.hypot(x, y, z); o.dx = x / l; o.dy = y / l; o.dz = z / l; o.bend = d[a + 6] + (d[b + 6] - d[a + 6]) * f; return o; }
 }
 
+const ay = height(P.arch.x, P.arch.z) + 2.5;
+/**
+ * The lines they swim. The law of this water: seen from the playing chair, wherever the hero stands, nobody swims in front of a gate, a road, a plot or the Hearth. What is at height y hides the ground half to one and a half y behind it, so everybody keeps to the back wall, the left wall and the front lip, and nobody to the right, where the skull and the tower look out.
+ * long, wide, tall: the ribbon of the school, or the animal
+ */
+export const LANES = {
+  anthias: { long: 15, wide: 1.4, tall: 0.95, lane: new Lane([[-29.4, 7.2, -1.0], [-29.2, 7.8, -6.5], [-27.4, 8.6, -13.6], [-23.4, 9.4, -19.6], [-15.5, 10.0, -22.6], [-6.5, 9.0, -24.4], [1.5, 8.6, -25.0], [9.0, 8.8, -24.2], [11.0, 10.4, -21.6], [6.5, 12.6, -19.6], [-1.0, 14.6, -19.4], [-8.0, 13.0, -19.4], [-15.5, 11.4, -19.8], [-22.4, 10.0, -18.2], [-27.0, 9.0, -11.6], [-28.9, 8.2, -5.6]]) },
+  /** round the kelp and through the jaw of the whale */
+  lemon: { long: 11, wide: 1.5, tall: 1.0, lane: new Lane([[P.arch.x - 0.7, ay + 0.2, P.arch.z - 3.9], [P.arch.x, ay, P.arch.z - 0.4], [P.arch.x + 0.9, ay + 1.0, P.arch.z + 1.7], [15.6, 8.4, -18.9], [19.0, 9.2, -20.2], [20.4, 9.2, -22.4], [18.0, 8.6, -24.2], [14.6, ay + 1.0, -25.2], [12.4, ay + 0.4, -25.4]]) },
+  /** along the front, where the water hangs out over the rim */
+  neon: { long: 15, wide: 0.75, tall: 0.6, lane: new Lane([[-17.5, 2.4, 26.3], [-9.0, 1.5, 26.9], [0, 1.3, 27.1], [9.0, 1.5, 26.9], [17.5, 2.4, 26.3], [20.6, 3.3, 25.9], [21.6, 4.1, 25.6], [19.6, 4.0, 26.0], [12.0, 3.0, 26.9], [0, 2.7, 27.2], [-12.0, 3.0, 26.9], [-19.6, 4.0, 26.0], [-21.6, 4.1, 25.6], [-20.6, 3.3, 25.9]], 3) },
+  /** the dragon's round: a lying eight, in and out between the three towers */
+  koi: { long: 5.6, wide: 1.9, tall: 1.1, lane: new Lane([[-12.0, 8.6, -21.6], [-9.2, 9.0, -18.8], [-4.0, 10.2, -17.9], [0.6, 11.2, -18.2], [2.7, 11.4, -20.6], [3.6, 10.2, -23.4], [7.4, 9.2, -24.6], [11.8, 9.0, -23.0], [13.0, 9.2, -20.2], [9.4, 9.8, -18.2], [4.0, 10.8, -17.8], [-0.6, 11.4, -18.2], [-2.7, 11.4, -20.6], [-3.6, 10.2, -23.4], [-7.4, 9.0, -24.4], [-11.0, 8.6, -23.6]], 6) },
+};
+
 const TURN = Math.PI * 20;   // phases are kept small; every multiple used in the shader fits this many times into it
 interface School { sh: Shoal; lane: Lane; n: number; /** place in the ribbon 0 head … 1 end, angle, distance from its middle, size */ d: Float32Array; long: number; wide: number; tall: number; speed: number; start: number; beat: number }
 
@@ -89,16 +104,10 @@ export function buildFish(engine: Engine, homes: THREE.Vector3[]): Fish {
   const mk = (b: Body, key: string, n0: number, size: number, o: { long: number; wide: number; tall: number; speed: number; start: number; beat: number }, lane: Lane): School => {
     const n = Math.round(n0 * f), sh = new Shoal(b, n, key, glow, { shadow: q !== 'low' && size > 1.5 }), d = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const l = (i + R.range(0.1, 0.9)) / n; d.set([l, i * 2.39996 + R.range(-0.4, 0.4), Math.sqrt(R.range(0.02, 1)) * Math.pow(Math.sin(Math.PI * Math.pow(l, 0.72)), 0.75), size * R.range(0.84, 1.16)], i * 4); } group.add(sh.mesh); return { sh, lane, n, d, ...o };
   };
-  const ay = height(P.arch.x, P.arch.z) + 2.5;
-  // the lines keep to the walls, the back and the front edge: seen from the playing chair no school ever lies over a road or a plot (a fish at height y hides what is .9 y behind it)
-  const schools = [
-    mk(ANTHIAS, 'anthias', 64, 1.25, { long: 15, wide: 1.5, tall: 0.95, speed: 2.5, start: 8, beat: 9 }, new Lane([[-28.4, 6.6, 0.5], [-28.6, 7.6, -5.5], [-26.6, 8.6, -12.6], [-22.0, 9.8, -18.0], [-14.5, 10.6, -22.2], [-5.5, 11.2, -24.0], [3.5, 11.8, -24.2], [10.2, 11.4, -22.6], [9.0, 13.0, -19.8], [1.5, 14.4, -18.6], [-7.0, 13.2, -18.4], [-15.0, 11.2, -17.2], [-22.0, 9.4, -13.2], [-26.4, 8.0, -8.0], [-27.6, 6.9, -3.0]])),
-    mk(LEMON, 'lemon', 24, 1.35, { long: 15, wide: 1.9, tall: 1.1, speed: 2.1, start: 30, beat: 7 }, new Lane([[P.arch.x - 0.9, ay, P.arch.z - 4.0], [P.arch.x, ay, P.arch.z], [P.arch.x + 1.0, ay + 0.6, P.arch.z + 3.4], [17.4, 7.6, -15.4], [22.4, 8.8, -13.4], [26.8, 8.8, -9.4], [29.2, 8.0, -3.6], [29.4, 7.4, 0.4], [28.2, 9.4, -2.6], [26.4, 10.2, -9.0], [22.4, 10.4, -13.8], [20.6, 9.0, -18.8], [17.6, 6.6, -22.8], [13.6, ay + 0.6, -24.6]])),
-    mk(NEON, 'neon', 64, 1.0, { long: 17, wide: 1.2, tall: 0.75, speed: 2.7, start: 40, beat: 11 }, new Lane([[-27.2, 3.0, 19.6], [-20.0, 1.7, 24.2], [-7.0, 1.3, 25.2], [7.0, 1.3, 25.2], [20.0, 1.7, 24.2], [27.4, 3.2, 19.4], [29.0, 4.6, 14.4], [27.6, 4.6, 20.2], [20.0, 3.4, 24.8], [7.0, 2.9, 25.8], [-7.0, 2.9, 25.8], [-20.0, 3.4, 24.8], [-27.6, 4.4, 20.2], [-29.0, 4.2, 15.0]])),
-  ];
+  const school = (b: Body, key: keyof typeof LANES, n: number, size: number, speed: number, start: number, beat: number): School => { const { lane, long, wide, tall } = LANES[key]; return mk(b, key, n, size, { long, wide, tall, speed, start, beat }, lane); };
+  const schools = [school(ANTHIAS, 'anthias', 64, 1.25, 2.5, 8, 9), school(LEMON, 'lemon', 24, 1.35, 1.9, 30, 7), school(NEON, 'neon', 64, 1.0, 2.5, 12, 11)];
   const clowns = new Shoal(CLOWN, Math.max(1, homes.length * 2), 'clown', glow); group.add(clowns.mesh);
-  // ---- the dragon's round: behind the towers, out over the wreck, across in front of them and back over the jaw of the whale. Always in the back half and always high: it never hides a road
-  const koi = new Koi(new Lane([[-9, 11.6, -22.8], [0, 12.4, -23.6], [9, 11.8, -22.6], [17.5, 10.4, -19.8], [22.5, 9.2, -14.5], [19.0, 9.6, -8.4], [11.4, 11.0, -8.0], [6.0, 12.6, -12.2], [-1.0, 13.0, -13.6], [-7.4, 11.8, -10.0], [-14.0, 10.0, -7.4], [-20.8, 9.0, -9.6], [-23.4, 9.2, -15.0], [-17.6, 10.6, -20.4]], 8), 7.4, 58); group.add(koi.mesh);
+  const koi = new Koi(LANES.koi.lane, 3.8, 58); group.add(koi.mesh);
   const HOME = homes.map((h) => ({ h, a: R.next() * 6, w: R.range(0.5, 0.62) * R.sign() }));
 
   const swimAll = (t: number, scare: number): void => {

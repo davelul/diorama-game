@@ -6,7 +6,6 @@ import { Path } from '@/sim/path';
 import { Rng } from '@/core/rng';
 import { TAU, lerp, noise2, smooth } from '@/core/math';
 import { rune } from '../kit/runes';
-import { cap, egg, skin, smin, type Sdf } from '@/levels/oasis/sdf';
 import { BIRCHES, CAIRNS, DEER, HALF, ICE_Y, ROUTES, SUMMIT, VARDE, at3, ground, lakeD } from './land';
 import { STRANDS } from './strands';
 
@@ -62,10 +61,4 @@ export function icefall(b: Batch): void {
     b.add(tube([[x, ICE_Y - 0.22, HALF - 1.2], [x, ICE_Y - 0.20 - r * 0.25, HALF + out * 0.55], [x, ICE_Y - 1.3, HALF + out], [x + lean, ICE_Y - 0.45 * l, HALF + out + 0.15], [x + lean * 2, ICE_Y - l, HALF + out]], (t) => r * (0.50 + 0.55 * smooth(0, 0.3, t)) * (1 - 0.94 * smooth(0.42, 1, t) ** 1.15), { around: 7, seg: 12 }).paint((_x, y) => { const d = smooth(ICE_Y - 0.4, ICE_Y - 7, y); return [1 - 0.30 * d, 1 - 0.13 * d, 1]; }), row === 0 ? 'snow' : 'ice', { color: ['#a9d6f4', '#c6ecfb', '#f2fbff'][row], top: 'none' }); x += r * [1.25, 2.2, 4.6][row] * R.range(0.9, 1.3); }
   // and what has leaked out from under the glacier
   STRANDS.forEach((p, i) => { const r = R.range(0.34, 0.62) * (i % 3 === 1 ? 0.6 : 1); b.add(tube(p, (t) => r * (0.55 + 0.5 * smooth(0, 0.25, t)) * (1 + 0.16 * Math.sin(t * 19 + i)) * (1 - 0.95 * smooth(0.5, 1, t) ** 1.2), { around: 7, seg: 14 }), i % 3 === 1 ? 'snow' : 'ice', { color: ['#a9d6f4', '#f2fbff', '#c6ecfb'][i % 3], top: 'none' }); });
-}
-/** a whale of cloud, from a country where all of this is sea */
-const whaleF: Sdf = (x0, y, z) => { const x = Math.abs(x0); let d = egg(x, y, z, [0, 0, 2.4], [2.9, 2.6, 6.2]); d = smin(d, cap(x, y, z, [0, 0.3, -2], [0, 1.3, -8.4], 1.7, 0.42), 1.6); d = smin(d, cap(x, y, z, [0, 1.35, -8.2], [3.3, 2.1, -10.2], 0.5, 0.24), 0.5); d = smin(d, cap(x, y, z, [2.2, -1.0, 3.2], [5.6, -2.2, 0.6], 0.55, 0.24), 0.5); return smin(d, cap(x, y, z, [0, 2.1, -1.6], [0, 2.9, -2.8], 0.45, 0.16), 0.4); };
-export function whale(b: Batch): void {
-  b.add(skin(whaleF, [-6.4, -3.2, -11], [6.4, 3.6, 9.2], 1.06).paint((x, y, z) => { const belly = smooth(0.3, -0.9, y), spot = smooth(0.58, 0.64, noise2(x * 0.55 + 3, z * 0.42)), w = Math.max(belly, 0.75 * spot); return [0.78 + 0.26 * w, 0.84 + 0.18 * w, 1]; }), ['matte', { ink: 0.5 }], { color: '#dbe4ff', top: 'none', jitter: 0 }); for (const s of [-1, 1]) b.add(ball(0.24, 6), 'lacquer', { at: [s * 2.48, -0.3, 5.9], color: '#2c3466', top: 'none' });
-  for (const [x, y, z, r] of [[0, 2.35, 3.4, 1.2], [0.9, 2.2, 1.9, 1.4], [-0.9, 2.25, 0.6, 1.1], [0.2, 2.0, -1.4, 0.9], [-0.5, 2.3, 5.0, 0.8]]) b.add(ball(r, 7, 0.62), ['matte', { ink: 0.3 }], { at: [x, y, z], color: '#ffffff', top: 'none' });
 }

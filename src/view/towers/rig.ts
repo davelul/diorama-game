@@ -2,17 +2,19 @@
 import * as THREE from 'three';
 import { detail } from '@/core/detail';
 import { LAYER } from '@/render/shared';
-import { BRANCH_LEVEL, type Branch, type Tower, type TowerId } from '@/sim/types';
+import { BRANCH_LEVEL, TOP_LEVEL, type Branch, type Tower, type TowerId } from '@/sim/types';
 import { Make, type Anchor, type JointDef } from './make';
 import { uberMaterial } from './paint';
 import { glassFov, glassMaterial } from './glass';
 import type { TowerFx } from './fx';
+import { FAR, MID, shadeOf, thin, type Shade } from './lod';
 import { TOYS } from './toys';
+import type { Orbit } from './toys/orrery';
 import { boing } from './toys/common'; // it lives there so that the toys never need this file to run
 
-/** 1, 2, 3, 4 = 4a, 5 = 4b */
-export type Variant = 1 | 2 | 3 | 4 | 5;
-export const variantOf = (level: number, branch: Branch): Variant => (level >= BRANCH_LEVEL ? (branch === 'b' ? 5 : 4) : (level as Variant));
+/** 1, 2, 3, 4 = 4a, 5 = 4b, 6 = a awake, 7 = b awake */
+export type Variant = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export const variantOf = (level: number, branch: Branch): Variant => ((level < BRANCH_LEVEL ? Math.max(1, level) : (level >= TOP_LEVEL ? 6 : 4) + +(branch === 'b')) as Variant);
 export interface Frame {
   /** seconds since the last shot / pulse */ shot: number; /** seconds between shots */ period: number;
   /** 0..1 drawing breath: rises in the last moments before the next shot, only when there is something to shoot at */ ant: number;
@@ -21,12 +23,17 @@ export interface Frame {
   /** never multiply `t` or `spin` by something that changes, the phase would whip. Add these instead: ramp summed up over time · extra turns from shots, 1 per shot */ heat: number; whirl: number;
   /** out of action, 0..1 eased */ dis: number; night: number; ramp: number; /** hp fraction */ hp: number; boost: number; /** seconds since the barricade was bitten */ chew: number;
   /** 0..1 value of money invested / whatever grows */ wealth: number; /** a soldier just climbed out, coins just fell in: seconds ago */ event: number;
-  live: boolean; tower: Tower | null; seed: number; /** world positions of pests under a beam */ targets: THREE.Vector3[]; nt: number;
+  live: boolean; tower: Tower | null; seed: number; /** world positions: of pests under a beam, of neighbours a pylon helps, of where an arch has put somebody down */ targets: THREE.Vector3[]; nt: number;
+  // ---- the great moment of an awakened one, and who it belongs to
+  /** 0..1 how near the next great moment is (1 = ready, or under way) */ act: number; /** the wind-up: runs 1 → 0, and at 0 the blow lands. 0 = it does not wind up */ waking: number; /** seconds since the blow, 99 = none lately */ woke: number; /** the same */ acted: number;
+  /** element lent by a pylon, 0 = none, 1..4 as in ELEMENTS */ lent: number; /** whoever ordered it has come as far as regalia in this kind */ gold: boolean; /** their colour, 0xrrggbb */ color: number; /** which ones it aims at (0 first, 1 strongest, 2 flyers); pylon: 0..3 fire frost storm wild */ mode: number;
+  /** orrery: where its moons are, by the clock of the game */ orbit?: Orbit; /** musicbox: world positions of the towers that hear it */ links?: THREE.Vector3[]; /** where the nearest road is, radians from the front of the tower, + toward its +X */ road: number; /** toybox a: 1 = the champion is at home */ home: number;
 }
 export type Anim = (r: Rig, f: Frame, fx: TowerFx | null) => void;
 export type Build = (b: Make, v: Variant) => Anim;
 export interface LightDef { anchor: string; color: string; intensity: number; radius: number; night: number; flicker?: number }
-export interface Design { key: string; type: TowerId; v: Variant; solid: THREE.BufferGeometry; glass: THREE.BufferGeometry | null; joints: JointDef[]; anchors: Record<string, Anchor>; anim: Anim; height: number; tris: number; maxDrop: number; light?: LightDef; ms: number }
+export interface Design { key: string; type: TowerId; v: Variant; solid: THREE.BufferGeometry; glass: THREE.BufferGeometry | null; joints: JointDef[]; anchors: Record<string, Anchor>; anim: Anim; height: number; tris: number; maxDrop: number; light?: LightDef; ms: number;
+  /** once somebody has had time for it (`slim`): where the smaller models lie in the index [first, count], and a thing that only casts */ lod?: { full: number; mid: [number, number]; far: [number, number]; shade: Shade } }
 
 const cache = new Map<string, Design>();
 /** Build (once) and return a design. A few milliseconds the first time. */
@@ -35,8 +42,14 @@ export function design(type: TowerId, v: Variant): Design {
   if (!d) { const t0 = performance.now(), b = new Make(key), anim = TOYS[type](b, v); d = finish(b, key, type, v, anim); d.ms = performance.now() - t0; cache.set(key, d); }
   return d;
 }
-export function finish(b: Make, key: string, type: TowerId, v: Variant, anim: Anim): Design { const f = b.finish(); return { key, type, v, solid: f.solid, glass: f.glass, joints: b.joints, anchors: b.anchors, anim, height: f.height, tris: f.tris, maxDrop: Math.max(...b.joints.map((j) => j.drop)), light: b.light, ms: 0 }; }
+export function finish(b: Make, key: string, type: TowerId, v: Variant, anim: Anim): Design { if (detail.name === 'low') b.melt(); const f = b.finish(); return { key, type, v, solid: f.solid, glass: f.glass, joints: b.joints, anchors: b.anchors, anim, height: f.height, tris: f.tris, maxDrop: Math.max(...b.joints.map((j) => j.drop)), light: b.light, ms: 0 }; }
 export const hasDesign = (type: TowerId, v: Variant): boolean => cache.has(type + v + detail.name);
+/** Work out the smaller models of a design and put them behind the large one in its index. Another 15 ms, so at a moment of its own; without them the large one is drawn. */
+export function slim(d: Design): void {
+  if (d.lod) return; const g = d.solid, full = g.index!.count, casts = typeof g.userData.casts === 'number' ? g.userData.casts : full, [mid, far] = thin(g, [MID, FAR], casts), ix = new (g.attributes.position.count > 65535 ? Uint32Array : Uint16Array)(full + mid.length + far.length); ix.set(g.index!.array.subarray(0, full)); ix.set(mid, full); ix.set(far, full + mid.length);
+  g.setIndex(new THREE.BufferAttribute(ix, 1)); g.setDrawRange(0, full); d.lod = { full, mid: [full, mid.length], far: [full + mid.length, far.length], shade: shadeOf(g, far) };
+}
+export const slimmed = (type: TowerId, v: Variant): boolean => !!cache.get(type + v + detail.name)?.lod;
 
 export class Pose { x = 0; y = 0; z = 0; rx = 0; ry = 0; rz = 0; /** uniform scale */ s = 1; /** … times this along y, and the inverse root of it across: volume stays */ sy = 1; /** … and this along y alone: strings, bars, columns of liquid */ ly = 1; reset(): void { this.x = this.y = this.z = this.rx = this.ry = this.rz = 0; this.s = this.sy = this.ly = 1; } }
 class RigSkeleton extends THREE.Skeleton { constructor(tex: THREE.DataTexture, m: Float32Array) { super([], []); this.boneTexture = tex; this.boneMatrices = m; } override update(): void { /* the rig writes the matrices */ } override computeBoneTexture(): this { return this; } }
@@ -49,7 +62,8 @@ const back = (u: number, o = 1.9): number => { u = Math.min(1, Math.max(0, u)) -
 export const BUILD_T = 0.95, UPGRADE_T = 0.75, FOLD_T = 0.55, WRECK_T = 0.75;
 export class Rig {
   readonly root = new THREE.Group(); readonly solid: THREE.SkinnedMesh; readonly glass: THREE.SkinnedMesh | null = null;
-  /** per tower shader data, see paint.ts */ readonly data = { dis: 0, kind: 0, boost: 0, flash: 0, hover: 0, swirl: 0, heat: 0, charge: 0 };
+  /** per tower shader data, see paint.ts */ readonly data = { dis: 0, kind: 0, boost: 0, flash: 0, hover: 0, swirl: 0, heat: 0, charge: 0, /** colour of its owner, 0xrrggbb */ owner: 0, /** 0..1 it wears regalia */ gold: 0, /** 0..4 */ lent: 0, /** 0..1 everything holds its breath */ hush: 0 };
+  /** which model is drawn: 0 the whole, 1 the lighter one, 2 the one for small pictures. Only if there are any (`slim`) */ size: 0 | 1 | 2 = 0;
   /** seconds since placed; large = finished */ age = 99; /** it grew out of a smaller one instead of being delivered in parts */ upgrade = false;
   /** seconds since it was sold (fold) or bitten through (wreck), -1 = standing */ gone = -1; wreck = false;
   /** 0..1 crouching, about to change */ crouch = 0; /** leaning, radians: knocked askew */ lean = 0; leanDir = 0; /** shiver along the ground, units */ shake = 0;
@@ -59,9 +73,13 @@ export class Rig {
     this.poses = d.joints.map(() => new Pose()); this.world = d.joints.map(() => new THREE.Matrix4()); d.joints.forEach((j, i) => this.names.set(j.name, i));
     const sk = new RigSkeleton(this.tex, this.buf);
     const mk = (g: THREE.BufferGeometry, m: THREE.Material): THREE.SkinnedMesh => { const s = new THREE.SkinnedMesh(g, m); s.bindMode = THREE.DetachedBindMode; s.skeleton = sk; s.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, d.height * 0.5, 0), d.height * 0.62 + 1.6); s.matrixAutoUpdate = false; this.root.add(s); return s; };
-    this.solid = mk(d.solid, uberMaterial()); this.solid.castShadow = this.solid.receiveShadow = shadows; const cast = d.solid.userData.casts as number | undefined; if (cast) { this.solid.onBeforeShadow = (_r, _o, _c, _s, g) => g.setDrawRange(0, cast); this.solid.onAfterShadow = (_r, _o, _c, _s, g) => g.setDrawRange(0, Infinity); } // loose snow casts none
+    this.solid = mk(d.solid, uberMaterial()); const cast = d.solid.userData.casts as number | false | undefined; this.solid.receiveShadow = shadows; this.solid.castShadow = shadows && cast !== false; const whole = (g: THREE.BufferGeometry): void => g.setDrawRange(0, d.lod?.full ?? Infinity);
+    this.solid.onBeforeShadow = (_r, _o, _c, _s, g) => { const L = d.lod; if (L && g === d.solid) g.setDrawRange(L.mid[0], L.mid[1]); else if (cast) g.setDrawRange(0, cast); }; this.solid.onAfterShadow = (_r, _o, _c, _s, g) => whole(g); // loose snow casts none, and the lighter model throws the same shadow
+    this.solid.onBeforeRender = (_r, _s, _c, g) => { const L = d.lod; if (L && this.size && g === d.solid) { const q = this.size > 1 ? L.far : L.mid; g.setDrawRange(q[0], q[1]); } }; this.solid.onAfterRender = (_r, _s, _c, g) => { if (this.size) whole(g); };
     if (d.glass) { this.glass = mk(d.glass, glassMaterial()); this.glass.layers.set(LAYER.REFRACT); this.glass.renderOrder = 2; this.glass.onBeforeRender = (_r, _s, cam) => glassFov(cam as THREE.PerspectiveCamera); }
   }
+  /** does it throw its own shadow, or does somebody do it for all of them (shade.ts)? */
+  casts(own: boolean): void { this.solid.castShadow = own && this.d.solid.userData.casts !== false; }
   has(name: string): boolean { return this.names.has(name); }
   j(name: string): Pose { const i = this.names.get(name); return i === undefined ? NOP : this.poses[i]; }
   /** world position of an anchor (after `update`) */
@@ -92,12 +110,16 @@ export class Rig {
       if (d.parent >= 0) { _m.multiplyMatrices(J[d.parent].inv, d.rest); w.multiplyMatrices(this.world[d.parent], _m).multiply(_l); } else { w.multiplyMatrices(d.rest, _l); if (whole) w.premultiply(_g); }
       _m.multiplyMatrices(w, d.inv); _m.toArray(this.buf, i * 16);
     }
-    const b = this.buf, D = this.data; b[0] = D.dis; b[1] = D.kind; b[2] = D.boost; b[3] = D.flash; b[4] = D.hover; b[5] = D.swirl; b[6] = D.heat; b[7] = D.charge; this.tex.needsUpdate = true;
+    const b = this.buf, D = this.data; b[0] = D.dis; b[1] = D.kind; b[2] = D.boost; b[3] = D.flash; b[4] = D.hover; b[5] = D.swirl; b[6] = D.heat; b[7] = D.charge; b[8] = D.owner; b[9] = D.gold; b[10] = D.lent; b[11] = D.hush; this.tex.needsUpdate = true;
   }
   /** per joint shader data: 0 = as made, 1 = the resting look (see `aFx` in paint.ts). Call after `update`. */
   tag(name: string, v: number): void { const i = this.names.get(name); if (i !== undefined) this.buf[i * 16 + 3] = v; }
+  /** this joint alone flies somebody's colour (`flag` cloth), whatever the rest of it does; −1 = nobody's. Call after `update`. */
+  own(name: string, color: number): void { const i = this.names.get(name); if (i !== undefined) this.buf[i * 16 + 7] = color < 0 ? 0 : color + 1; }
+  /** the joints as they stand, 16 floats each, in the frame of `root`: for whoever draws a shadow of it */
+  get bones(): Float32Array { return this.buf; }
   resetPose(): void { for (const p of this.poses) p.reset(); }
   dispose(): void { this.tex.dispose(); this.root.removeFromParent(); }
 }
 /** Neutral frame for icons and labs. */
-export const stillFrame = (over: Partial<Frame> = {}): Frame => ({ shot: 9, period: 1, ant: 0, aim: 0.5, pitch: 0, spin: 2, t: 2, dt: 0, heat: 0, whirl: 0, dis: 0, night: 0, ramp: 0, hp: 1, boost: 1, chew: 99, wealth: 0.5, event: 99, live: false, tower: null, seed: 1, targets: [], nt: 0, ...over });
+export const stillFrame = (over: Partial<Frame> = {}): Frame => ({ shot: 9, period: 1, ant: 0, aim: 0.5, pitch: 0, spin: 2, t: 2, dt: 0, heat: 0, whirl: 0, dis: 0, night: 0, ramp: 0, hp: 1, boost: 1, chew: 99, wealth: 0.5, event: 99, live: false, tower: null, seed: 1, targets: [], nt: 0, act: 0, waking: 0, woke: 99, acted: 99, lent: 0, gold: false, color: 0xffcf4a, mode: 0, road: 0, home: 1, ...over });

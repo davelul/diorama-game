@@ -27,7 +27,7 @@ import * as THREE from 'three';
 import { detail } from '@/core/detail';
 import { DETAIL, Sculpt } from '../../pests/sculpt';
 import type { Make, V2, V3 } from '../make';
-import { M, cloth, hex, hot, metal, paint, wood, type Surf } from '../paint';
+import { flag, M, cloth, hex, hot, metal, paint, wood, type Surf } from '../paint';
 import type { Frame, Rig, Variant } from '../rig';
 import { Q, R as RB, type TowerFx } from '../fx';
 import { TAU, clamp01, droop, kick } from './common';
@@ -86,6 +86,8 @@ export function glaze(b: Make, o: { lo?: string; hi?: string; k?: number; kh?: n
       for (let j = 0; j < 3; j++) { let c = A[p + 6 + j]; if (lo) c += (lo[j] - c) * u; if (hi) c += (hi[j] - c) * w; A[p + 6 + j] = Math.min(1, c * m); } }
   });
 }
+/** glaze() along the +Y of the frame we stand in, from y0 to y1: where a part leans, the colour leans with it. glaze() alone only knows what is up for the whole tower */
+export function along(b: Make, y0: number, y1: number, o: { lo?: string; hi?: string; k?: number; kh?: number; pow?: number; facet?: number }, f: () => void): void { const O = probe(b, 0, y0, 0), d = probe(b, 0, y1, 0).sub(O), l = d.length() || 1; d.multiplyScalar(1 / l); const q = O.dot(d); glaze(b, { ...o, dir: [d.x, d.y, d.z], from: q, to: q + l }, f); }
 /** flat plate with n sides lying on y; its rim is a drawn light edge. A flat side looks forward */
 export function slab(b: Make, S: Surf, n: number, r: number, h: number, y = 0, bev = 0.035): void { const p: V2[] = []; for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * TAU; p.push([Math.sin(a) * r, -Math.cos(a) * r]); } b.at([0, y + h / 2, 0], () => b.ext(S, p, h, { b: bev }), [-Math.PI / 2, 0, 0]); }
 /** the walls of a prism with n sides, bottom radius r0, top r1 (corner to corner). No lid: put a slab on it */
@@ -136,7 +138,7 @@ export function rune(b: Make, S: Surf, i: number, s: number, w = 0.3, d = 0.05):
 /** n letters in a circle, lying on the ground and read from outside */
 export function runeCircle(b: Make, S: Surf, n: number, r: number, s: number, y: number, seed = 0): void { for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * TAU; b.at([Math.sin(a) * r, y, Math.cos(a) * r], () => rune(b, S, i * 3 + seed, s), [-Math.PI / 2, 0, a]); } }
 /** emblems for banners and shields, about 2 units high, in the XY plane */
-export const SIGIL: Record<'bolt' | 'flake' | 'flame' | 'star' | 'wing' | 'moon' | 'drop' | 'eye', V2[][]> = {
+export const SIGIL: Record<'bolt' | 'flake' | 'flame' | 'star' | 'wing' | 'moon' | 'drop' | 'eye' | 'leaf', V2[][]> = {
   bolt: [[[0, 1.1], [0.42, 0.35], [0.16, 0.42], [0.16, -0.5], [0.46, -0.9], [0, -0.68], [-0.46, -0.9], [-0.16, -0.5], [-0.16, 0.42], [-0.42, 0.35]]],
   flake: [0, 1, 2].map((i) => { const a = (i * Math.PI) / 3, c = Math.cos(a), s = Math.sin(a), q: V2[] = [[-0.13, -0.8], [0, -1.05], [0.13, -0.8], [0.13, 0.8], [0, 1.05], [-0.13, 0.8]]; return q.map(([x, y]): V2 => [x * c - y * s, x * s + y * c]); }),
   flame: [[[0, 1.15], [0.5, 0.35], [0.42, 0.1], [0.72, 0.3], [0.7, -0.45], [0.3, -0.95], [-0.3, -0.95], [-0.7, -0.45], [-0.62, 0.1], [-0.36, -0.08], [-0.3, 0.5]]],
@@ -145,6 +147,7 @@ export const SIGIL: Record<'bolt' | 'flake' | 'flame' | 'star' | 'wing' | 'moon'
   moon: [[[0.35, 1], [-0.35, 0.85], [-0.85, 0.2], [-0.8, -0.5], [-0.25, -0.95], [0.4, -0.95], [-0.05, -0.55], [-0.25, 0], [-0.1, 0.55]]],
   drop: [[[0, 1.15], [0.45, 0.2], [0.62, -0.35], [0.35, -0.9], [-0.35, -0.9], [-0.62, -0.35], [-0.45, 0.2]]],
   eye: [[[-1.05, 0], [-0.45, 0.5], [0.45, 0.5], [1.05, 0], [0.45, -0.5], [-0.45, -0.5]]],
+  /** one leaf, its two halves apart along the rib: the sign of the wild */ leaf: [[[-0.05, -1.12], [-0.06, 0.86], [-0.42, 0.42], [-0.66, -0.08], [-0.58, -0.56]], [[0.05, -1.12], [0.14, -0.72], [0.58, -0.5], [0.68, 0.0], [0.46, 0.5], [0.04, 1.1]]],
 };
 export type SigilName = keyof typeof SIGIL;
 export function sigil(b: Make, S: Surf, name: SigilName, s: number, d = 0.05): void { for (const p of SIGIL[name]) b.ext(S, p.map(([x, y]) => [x * s, y * s] as V2), d, { b: 0 }); }
@@ -204,13 +207,13 @@ export function finial(b: Make, y: number, k = 1, c?: Light): void { b.lathe(GOL
 export function bartizan(b: Make, R: Quarry, S: Surf, k: number, c: Light = LIGHT.amber, lo?: string, f?: (y: number) => void): void { b.at([0, 0, 0.14 * k], () => { glaze(b, { lo: R.glaze, k: 0.6 }, () => b.facets(R.lo, 6, [[0.05 * k, -0.62 * k, 0.5], [0.17 * k, -0.3 * k, 0.5], [0.3 * k, 0, 0.5]])); glaze(b, { lo: R.glaze, k: 0.3 }, () => prism(b, R.mid, 6, 0.27 * k, 0.27 * k, 0.62 * k)); b.facets(R.hi, 6, [[0.3 * k, 0, 0.5], [0.33 * k, 0.03, 0.5], [0.3 * k, 0.08, 0.5]], 0, -0.02, 0); for (const i of [0, 1, 5]) face(b, 0.27 * k, i, 0.16 * k, () => archWindow(b, 0.13 * k, 0.32 * k, c, R.hi, false), 0, 6); const y = roof(b, S, { y: 0.62 * k, r: 0.33 * k, h: 0.92 * k, n: 6, lo }); f?.(y); }); }
 
 // ------------------------------------------------------------------ cloth
-/** hanging banner from a bar at the origin, looking toward +Z: gold borders, swallow tail, an emblem. Waves more the lower it hangs */
+/** hanging banner from a bar at the origin, looking toward +Z: gold borders, swallow tail, an emblem. Waves more the lower it hangs. Like the pennon below it takes the colour of whoever owns the tower once they have come as far as regalia */
 export function banner(b: Make, S: Surf, w: number, l: number, o: { sign?: SigilName; trim?: Surf; lo?: string; bar?: boolean; lift?: number } = {}): void {
-  const T = o.trim ?? CLOTH.gold, z = o.lift ?? 0.07; glaze(b, { lo: o.lo ?? '#5a1a80', k: 0.38, pow: 0.8 }, () => b.sheet(S, 6, 5, (u, v) => { const e = Math.abs(u * 2 - 1); return [(u - 0.5) * w * (1 - 0.06 * Math.sin(v * 3)), -v * l * (1 - 0.2 * (1 - e)), z + 0.05 * Math.sin(u * 6.3 + v * 3) * v]; }, { S2: (u) => (u < 0.17 || u > 0.83 ? T : S), fl: (_u, v) => v * v * 0.55, len: [w, l] }));
+  const T = o.trim ?? CLOTH.gold, F = flag(S), z = o.lift ?? 0.07; glaze(b, { lo: o.lo ?? '#5a1a80', k: 0.38, pow: 0.8 }, () => b.sheet(F, 6, 5, (u, v) => { const e = Math.abs(u * 2 - 1); return [(u - 0.5) * w * (1 - 0.06 * Math.sin(v * 3)), -v * l * (1 - 0.2 * (1 - e)), z + 0.05 * Math.sin(u * 6.3 + v * 3) * v]; }, { S2: (u) => (u < 0.17 || u > 0.83 ? T : F), fl: (_u, v) => v * v * 0.55, len: [w, l] }));
   if (o.bar !== false) { b.rod(BEAM, 0.04, [-w * 0.62, 0.01, z], [w * 0.62, 0.01, z], { seg: 6 }); } if (o.sign) b.at([0, -l * 0.33, z + 0.05], () => sigil(b, GOLD, o.sign!, w * 0.33, 0.05));
 }
 /** long two-tone pennon flying toward +X from the origin */
-export function streamer(b: Make, S: Surf, l: number, w: number, T: Surf = CLOTH.gold, phase = 0): void { const P = (u: number, v: number): V3 => [u * l, Math.sin(u * 5.2 + phase) * 0.12 * l * u * 0.5 - v * w * (1 - u * 0.55), Math.sin(u * 7 + phase) * 0.1 * u * l * 0.5]; b.sheet(S, 9, 1, (u, v) => { const p = P(u, v * 0.72); return p; }, { fl: (u) => u * 0.9, len: [l, w] }); b.sheet(T, 9, 1, (u, v) => P(u, 0.72 + v * 0.28), { fl: (u) => u * 0.9, len: [l, w * 0.3] }); }
+export function streamer(b: Make, S: Surf, l: number, w: number, T: Surf = CLOTH.gold, phase = 0): void { const P = (u: number, v: number): V3 => [u * l, Math.sin(u * 5.2 + phase) * 0.12 * l * u * 0.5 - v * w * (1 - u * 0.55), Math.sin(u * 7 + phase) * 0.1 * u * l * 0.5]; b.sheet(flag(S), 9, 1, (u, v) => { const p = P(u, v * 0.72); return p; }, { fl: (u) => u * 0.9, len: [l, w] }); b.sheet(T, 9, 1, (u, v) => P(u, 0.72 + v * 0.28), { fl: (u) => u * 0.9, len: [l, w * 0.3] }); }
 /** pole from the origin upward with a steel point; what flies from it is made in f at the height of the cloth */
 export function mast(b: Make, h: number, r = 0.045, f?: () => void): void { b.rod(BEAM, r, [0, 0, 0], [0, h, 0], { seg: 6 }); b.facets(STEEL, 4, [[0.02, 0], [0.085, 0.1], [0.006, 0.34]], 0, h - 0.02, 0); b.torus(GOLD, r + 0.02, 0.026, 0, h - 0.02, 0, { seg: 7 }); if (f) b.at([0, h - 0.14, 0], f); }
 
@@ -254,8 +257,8 @@ export function fin(b: Make, R: Quarry, c: Light, h: number, i = 0): void { cons
  *   1 raw: rock heaped against one side · 2 laid: a second course, steps up to the gate · 3 two standing stones with lit letters beside the steps · 4 stone blades with gold edges open round the back and sides, a gold line round the rim · 5 `awaken`.
  * The same number stands in lights: over the gate (`gate`), or on the front of the foot if `marks` is set. Returns the height to build on. Everything stays inside radius 1.16, only the steps and the standing stones reach out into the ring.
  */
-export function foot(b: Make, v: number, R: Quarry, c: Light, o: { k?: number; steps?: boolean; marks?: boolean; /** side where the raw rock lies at level 1, radians */ rock?: number } = {}): number {
-  const t = tierOf(v), k = o.k ?? 1, y = [0.26, 0.4, 0.48, 0.54, 0.54][t - 1], r = [1.0, 1.02, 1.05, 1.07, 1.07][t - 1] * k, ra = o.rock ?? 2.3, open: [number, number][] = [...(o.steps ? [[-0.36, 0.36] as [number, number]] : []), ...(t === 1 ? [[ra - 0.55, ra + 0.55] as [number, number]] : [])];
+export function foot(b: Make, v: number, R: Quarry, c: Light, o: { k?: number; steps?: boolean; marks?: boolean; /** side where the raw rock lies at level 1, radians */ rock?: number; /** leave this much of the front free of blocks, radians to either side: for whoever puts a beast, a door or a wheel there. `steps` does that by itself */ front?: number } = {}): number {
+  const t = tierOf(v), k = o.k ?? 1, y = [0.26, 0.4, 0.48, 0.54, 0.54][t - 1], r = [1.0, 1.02, 1.05, 1.07, 1.07][t - 1] * k, ra = o.rock ?? 2.3, open: [number, number][] = [...(o.steps || o.front ? [[-(o.front ?? 0.36), o.front ?? 0.36] as [number, number]] : []), ...(t === 1 ? [[ra - 0.55, ra + 0.55] as [number, number]] : [])];
   glaze(b, { lo: R.glaze, k: 0.66, from: -0.14, to: y + 0.06 }, () => { prism(b, R.foot2, 8, r * 0.95, r * 0.86, y + 0.16, -0.2); course(b, R, { r: r * 1.03, inner: r * 0.62, y: -0.2, h: 0.2 + y * (t === 1 ? 0.8 : 0.6), n: 9, open }); if (t > 1) course(b, R, { r: r * 0.94, inner: r * 0.5, y: 0, h: y * 1.02, n: 8, rough: 0.5, open }); });
   slab(b, t === 1 ? R.foot : R.lo, 8, r * 0.86, 0.08, y - 0.065, 0.03); if (o.steps) steps(b, R, y, r * 0.9);
   if (t === 1) for (const [d, q, s, h] of [[0, 0.94, 0.4, 0.9], [-0.42, 1.06, 0.26, 0.7], [0.4, 1.0, 0.3, 0.8], [0.78, 1.1, 0.17, 0.7]]) boulder(b, { ...R, mid: R.foot, lo: R.foot2 }, s, Math.sin(ra + d) * q * k, 0, Math.cos(ra + d) * q * k, h);

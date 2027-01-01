@@ -2,6 +2,7 @@
  * A night on a guest's machine. Three clocks: our own figure runs ahead of the host by what the line takes (own.ts); everybody else, shots and events are shown a small moment behind the newest news (Playhead);
  * the pests walk in the time of our own figure, by their own simple rule, so that one is bitten by what one sees. `F` = the tick the pests are at, `p` = the tick the rest is at.
  */
+import { abilityOf } from '@/content/heroes';
 import { lerpAngle } from '@/core/math';
 import type { BitReader } from '@/net/bits';
 import { ClientBase, type ClientOptions } from '@/net/client-base';
@@ -10,6 +11,8 @@ import { quantInput, type SnapHead } from '@/net/protocol';
 import type { Json } from '@/net/value';
 import type { SwarmNetSession } from '@/net/view';
 import { newSwarmState } from '../sim';
+import { CAST } from '../sim/casts';
+import { CARRIES, aimFoes, nightAuto, nightShape } from '../sim/lands';
 import type { StageDef } from '../stages/types';
 import { FF, TICK, type Area, type Foe, type HurtSrc, type MoveInput, type SwarmCommand, type SwarmEvent, type SwarmHero, type SwarmPhase, type SwarmSetup, type SwarmState } from '../types';
 import { SLOT_BITS, event, type FoeRefs } from './events';
@@ -17,7 +20,7 @@ import { blankWord, foeFix, foeFull, foeNews, isNamed, stride, timetable, type F
 import { In, type Place } from './io';
 import { SRC_BITS } from './limits';
 import { HERO_STATES, PHASES, SRCS } from './names';
-import { OwnFigure, type OwnWord, type Pending } from './own';
+import { OwnFigure, type OwnWord, type Pending, type Way } from './own';
 import { PAPERS, readAffairs, readSums, readVitals, runClocks, type PaperName } from './papers';
 import { KINDS, type AreaLine, type DropLine, type Ease, type Kind, type Line, type World } from './things';
 
@@ -33,20 +36,31 @@ const calm = (): Ease => ({ x: 0, z: 0, h: 0, d: 0 }), JUMP = 10, /** ticks the 
 export class SwarmClientSession extends ClientBase<Pending> implements SwarmNetSession, FoeRefs {
   readonly state: SwarmState; alpha = 1; readonly own: OwnFigure; readonly head = new Playhead(); readonly foeStats = { fixes: 0, news: 0, births: 0, jumps: 0 };
   private moments: Moment[] = []; private k = -1; private p = -1; private lead = 0; private world: World; private bodies: (Body | undefined)[] = []; private crowd = new Set<Body>(); /** newest packet in which each number has come or gone */ private lives: number[] = []; private shelves: Shelf[] = KINDS.map((kind) => ({ kind, at: [], all: new Set(), last: [] }));
-  private plays = new Agenda(); private ticks = new Agenda(); private ev: SwarmEvent[] = []; private told = new Set<number>(); private word: FoeWord = blankWord(); private staleAt = Infinity; private dashNext = false; private dashes = 0;
+  private plays = new Agenda(); private ticks = new Agenda(); private ev: SwarmEvent[] = []; private told = new Set<number>(); private word: FoeWord = blankWord(); private staleAt = Infinity; private dashNext = false; private dashes = 0; private goNext: Way | null = null; /** our own ability has been shown already: the host's word of it, if it comes before `saidBy`, is no news */ private said = 0; private saidBy = 0;
   private papers: Record<PaperName, { past: Map<number, Json>; ver: number; now: Json }> = { vitals: { past: new Map(), ver: 0, now: null }, affairs: { past: new Map(), ver: 0, now: null }, sums: { past: new Map(), ver: 0, now: null } }; private echo: { seq: number; i: number; at: number } | null = null; private ownWord: OwnWord | null = null; private ahead = 0; private day = 0;
   constructor(readonly setup: SwarmSetup, readonly stage: StageDef, slot: number, o: ClientOptions = {}) {
     super(slot, o); this.state = newSwarmState(setup, stage); this.state.shrines = []; this.state.crates = []; this.world = { s: this.state, shift: 0 }; this.own = new OwnFigure(stage);
     this.state.heroes.forEach((h, i) => { if (i !== slot) h.state = 'gone'; }); // until the host has said who is here: whoever left before a hand-over must not flash up
   }
   // ---------------------------------------------------------------------------------------- what the page asks for
-  setInput(m: MoveInput): void { this.input = { mx: m.mx, mz: m.mz, pour: false, focus: 0 }; }
+  setInput(m: MoveInput): void { this.input = { ...m, pour: false, focus: m.focus ?? 0 }; }
   send(c: SwarmCommand): void {
     if (c.t === 'speed' || c.t === 'cheat' || c.t === 'stay') return; if (c.t === 'dash') { if (this.still || this.state.heroes[this.slot]?.state !== 'alive') return; this.dashNext = true; }
+    if (c.t === 'cast' && c.slot === 'a') c = this.aims(c);
     if (c.t === 'pick' || c.t === 'skip') { const d = this.state.draft; if (!d || d.seq !== c.seq || d.picked[this.slot] !== null || this.echo?.seq === c.seq) return; this.echo = { seq: c.seq, i: c.t === 'pick' ? c.i : -1, at: this.clock.now() }; d.picked[this.slot] = this.echo.i; } // the card is taken at once, the host's word follows
     this.command(c);
   }
   drain(): SwarmEvent[] { const e = this.ev; this.ev = []; return e; }
+  /** seconds of the night until the host hears what we do now, by the clock of this screen */ get early(): number { return Math.max(0, this.want) * TICK; }
+  /** and how far the monsters are still behind that: mostly nothing, for they walk in the time of our own figure */ get lag(): number { return Math.max(0, this.want - this.lead) * TICK; }
+  /** An ability that carries us along is shown at once, like the dash. Where nobody has pointed we choose ourselves, from what we see, and say so: then the host comes down in the same place. */
+  private aims(c: Extract<SwarmCommand, { t: 'cast' }>): SwarmCommand {
+    const s = this.state, h = s.heroes[this.slot], me = this.own.at; if (!h || !me || this.still || h.state !== 'alive') return c; const id = abilityOf(h.hero, 'a').id, now = s.time + this.early; if (!CARRIES[id]) return c; if (this.clock.now() > this.saidBy) this.said = 0; const say = (w: Way): void => { this.goNext = w; this.said++; this.saidBy = this.clock.now() + 1200; };
+    if (h.againAt > now) { const q = s.helpers.find((e) => e.kind === 'copy' && e.owner === this.slot); if (q && h.hero === 'ravn' && !this.goNext) say({ at: null, mark: null, back: { x: q.x, z: q.z } }); return c; } if (h.aAt - now > CAST.early || this.said) return c;
+    const S = nightShape(id), here = { ...h, x: me.x, z: me.z }; let at = Number.isFinite(c.x) && Number.isFinite(c.z) ? { x: c.x!, z: c.z! } : null; if (!at) { const a = nightAuto(this.own.land, here, aimFoes(s.foes, s.heroes, s.time, S.delay, here), 'a'); at = { x: a.x, z: a.z }; c = { ...c, x: a.x, z: a.z, ...(a.id > 0 ? { id: a.id } : {}) }; }
+    let mark: Way['mark'] = null; if (S.snapAir) { let d = (S.snap ?? 2) ** 2; for (const f of s.foes) if (f.alt > 0.5 && f.hp > 0) { const q = (f.x - at.x) ** 2 + (f.z - at.z) ** 2; if (q < d) { d = q; mark = { id: f.id, x: f.x, z: f.z }; } } if (mark && Math.hypot(mark.x - me.x, mark.z - me.z) > S.reach + 0.5) mark = null; }
+    say({ at, mark }); return c;
+  }
   /** the world stands still: cards, chest, the end */ private get still(): boolean { const m = this.moments[this.moments.length - 1]; return !m || m.phase === 'draft' || m.phase === 'chest' || m.phase === 'defeat'; }
   protected get speed(): number { const m = this.moments[this.moments.length - 1]; return Math.max(1, m?.speed ?? 1); }
   protected restart(): void {
@@ -54,8 +68,9 @@ export class SwarmClientSession extends ClientBase<Pending> implements SwarmNetS
     for (const n of PAPERS) this.papers[n] = { past: new Map(), ver: 0, now: this.papers[n].now }; this.plays.clear(); this.ticks.clear(); this.told.clear();
   }
   protected tick(): void {
-    const e: Pending = { seq: ++this.seq, in: quantInput(this.paused ? undefined : this.input), dash: this.dashNext && !this.paused }; this.dashNext = false; this.pending.push(e); if (this.pending.length > 90) this.pending.shift();
-    const d = this.own.step(e, this.still); if (d) { this.dashes = Math.min(3, this.dashes + 1); this.ev.push({ e: 'dash', by: this.slot, ...d }); }
+    const e: Pending = { seq: ++this.seq, in: quantInput(this.paused ? undefined : this.input), dash: this.dashNext && !this.paused, go: this.paused ? null : this.goNext }; this.dashNext = false; this.goNext = null; this.pending.push(e); if (this.pending.length > 90) this.pending.shift();
+    const from = e.go && this.own.at ? { ...this.own.at } : null, d = this.own.step(e, this.still); if (from && e.go) { const h = this.state.heroes[this.slot], to = e.go.back ?? e.go.at ?? from; this.ev.push({ e: 'cast', by: this.slot, hero: h.hero, slot: 'a', ...from, tx: to.x, tz: to.z, dir: Math.atan2(to.x - from.x, to.z - from.z) }); }
+    if (d) { this.dashes = Math.min(3, this.dashes + 1); this.ev.push({ e: 'dash', by: this.slot, ...d }); }
   }
 
   // ---------------------------------------------------------------------------------------- hearing
@@ -65,7 +80,7 @@ export class SwarmClientSession extends ClientBase<Pending> implements SwarmNetS
     const d = h.seq - this.ack; if (this.ack && (d === 0 || d < -32 || (d < 0 && ((this.mask >>> (-d - 1)) & 1) === 1))) return false; const s = this.state, io = new In(r);
     const p = h.tick - io.uv(), shift = io.sv(), phase = PHASES[io.n(0, 3)] ?? 'play', speed = io.n(0, 2), count = io.uv();
     // ---- figures
-    const n = io.n(0, 3), at = { x: 0, z: 0 }; io.exact(at); io.ref = { x: Math.round(at.x * 32) / 32, z: Math.round(at.z * 32) / 32 }; const own: OwnWord = { ...at, dir: io.a(0, 10), speed: io.q(0, 1 / 256, 12), dashCd: io.q(0, 1 / 128, 11), dashT: 0, dashDir: 0, dashV: 0, state: 'alive' }; if (io.bit()) { own.dashT = io.q(0, 1 / 256, 8); own.dashDir = io.a(0, 12); own.dashV = io.q(0, 1 / 8, 9); }
+    const n = io.n(0, 3), at = { x: 0, z: 0 }; io.exact(at); io.ref = { x: Math.round(at.x * 32) / 32, z: Math.round(at.z * 32) / 32 }; const own: OwnWord = { ...at, dir: io.a(0, 10), speed: io.q(0, 1 / 256, 12), dashCd: io.q(0, 1 / 128, 11), dashT: 0, dashDir: 0, dashV: 0, state: 'alive' }; if (io.bit()) { own.dashT = io.q(0, 1 / 256, 8); own.dashDir = io.a(0, 12); const over = io.bit(); own.dashV = io.q(0, 1 / 8, 9) * (over ? -1 : 1); }
     const others: Other[] = []; for (let i = 0; i < n; i++) { const state = HERO_STATES[io.n(0, 2)] ?? 'alive', aim = io.a(0, 8); if (i === this.slot) { own.state = state; others.push({ x: own.x, z: own.z, dir: own.dir, aim, moving: 0, dash: false, state }); } else others.push({ state, aim, x: io.s(0, 1 / 64, 14), z: io.s(0, 1 / 64, 14), dir: io.a(0, 8), moving: io.q(0, 1 / 3, 2), dash: io.bit() }); }
     const newest = this.head.heard(h.seq, h.ms, now, h.paused || !h.live); this.moment({ tick: h.tick, ms: h.ms, end: h.ms, speed, p, shift, phase, others }); if (newest) { this.ownWord = own; this.ahead = h.tick - h.used; }
     if (this.k < 0) { this.p = p; this.world.shift = shift; this.k = h.tick - 1; } if (this.staleAt === Infinity) this.staleAt = now + 1500;
@@ -117,7 +132,7 @@ export class SwarmClientSession extends ClientBase<Pending> implements SwarmNetS
   private get F(): number { return this.p + this.lead; }
   private goal(g: Gait): Place | undefined { return g.who < 0 ? undefined : g.who === this.slot && this.own.at ? this.own.at : this.state.heroes[g.who]; }
   private news(b: Body, p: number): void {
-    const f = b.f, w = this.word, now = this.state.time; f.flags = w.flags; b.alt = w.alt; f.scale = w.scale; f.act = w.act; if (w.act) { f.actT = now - Math.max(0, this.F - p + w.ago) * TICK; f.actD = w.actD; } if (isNamed(w.flags)) f.hp = f.maxHp * (w.hp / (w.maxHp || 1)); else f.hp = f.maxHp; timetable(b.g, w, p); this.pose(b);
+    const f = b.f, w = this.word, now = this.state.time; f.flags = w.flags; b.alt = w.alt; f.scale = w.scale; f.act = w.act; if (w.act) { f.actT = now - Math.max(0, this.F - p + w.ago) * TICK; f.actD = w.actD; } f.mark = w.mark; if (isNamed(w.flags)) f.hp = f.maxHp * (w.hp / (w.maxHp || 1)); else f.hp = f.maxHp; timetable(b.g, w, p); this.pose(b);
   }
   /** a rush begins and ends by its timetable, at the time of our own figure: what we see is what we have to be out of the way of */
   private pose(b: Body): void {
@@ -150,7 +165,7 @@ export class SwarmClientSession extends ClientBase<Pending> implements SwarmNetS
   private tell(e: SwarmEvent, ref: Place): void {
     const s = this.state, o = this.own.shown, mine = 'by' in e && e.by === this.slot && this.own.at !== null;
     if (e.e === 'act' && e.act === 'charge') { for (const b of this.crowd) if (b.f.id === e.id && b.cue >= 0) { b.cue = -1; return; } } // we have said so already
-    if (e.e === 'dash' && mine) { if (this.dashes > 0) { this.dashes--; return; } } else if (e.e === 'tell') e = { ...e, dur: Math.max(0.12, e.dur - this.lead * TICK) }; // until we have to be out of there
+    if (e.e === 'dash' && mine) { if (this.dashes > 0) { this.dashes--; return; } } else if (e.e === 'cast' && mine && e.slot === 'a' && this.said > 0 && this.clock.now() < this.saidBy) { this.said--; return; } else if (e.e === 'tell') e = { ...e, dur: Math.max(0.12, e.dur - this.lead * TICK) }; // until we have to be out of there
     else if (e.e === 'fire') { const w = s.heroes[e.by]?.weapons.find((q) => q.id === (e as { weapon: string }).weapon); if (w) w.cd = w.cdMax; if (mine && Math.hypot(e.x - ref.x, e.z - ref.z) < 2.5) e = { ...e, x: e.x + o.x - ref.x, z: e.z + o.z - ref.z }; }
     else if (e.e === 'phase') s.phase = e.phase === 'draft' && !s.draft && !s.shop ? s.phase : e.phase; this.ev.push(e);
   }

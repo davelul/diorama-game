@@ -1,7 +1,17 @@
 /**
  * The hours of a sea in the sky. `fog.color` is the colour of the water itself: luminous turquoise by day, jade under a low sun, plum at dusk, clear deep blue at night with the coral switched on. The sky is the open one outside.
  */
+import type * as THREE from 'three';
+import { patchMaterial } from '@/render/patch';
 import type { AtmoKey } from '../types';
+
+/**
+ * Sand under a blue moon turns grey, and grey is the colour of stone. Here the night has its own sand: pale, warm, rose like the inside of a shell, exactly as light as before (the weights below keep the luminance). It comes with the coral at dusk.
+ * Only what is walked on and built on is touched: the road and the plots of the ground, and the rim and ripples that lie on them.
+ */
+export function nightSand(mat: THREE.Material, ground = false): void {
+  patchMaterial(mat as THREE.MeshStandardMaterial, { key: ground ? 'pearl-ground' : 'pearl-paint', fragColor: /* glsl */`${ground ? 'vec2 f_ = texture2D(tField, (vWPos.xz - uRect.xy)/uRect.zw).xy; float k_ = max(smoothstep(0.08, -0.04, f_.x), smoothstep(0.30, 0.02, f_.y));' : 'float k_ = 1.0;'} diffuseColor.rgb *= mix(vec3(1.0), vec3(1.44, 0.865, 1.06), k_*smoothstep(0.35, 1.0, uNight));` });
+}
 
 type K = Partial<Omit<AtmoKey, 'fog' | 'grade' | 't'>> & { fog?: Partial<AtmoKey['fog']>; grade?: AtmoKey['grade'] };
 const key = (t: number, water: string, o: K): AtmoKey => ({

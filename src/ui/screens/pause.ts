@@ -1,20 +1,20 @@
-import type { GameState } from '@/sim/types';
-import { CHARMS, HEROES, LAMP_STEPS, charmStacks, charmSummary, lampCost, towerName } from '@/content';
-import { heroMods } from '@/sim/mods';
+import { SLOTS, TOWER_IDS, type GameState } from '@/sim/types';
+import { abilityOf, abilityText, applyRun, charmStacks, charmSummary, descOf, HEROES, kindName, LAMP_STEPS, lampCost, summarise, towerName, worthBanking } from '@/content';
+import { holds } from '@/content/hand';
 import { el, h, mmss, t } from '../dom';
 import { S } from '../strings';
-import { ABILITY_ICON, icon, playerSign, towerIcon } from '../icons';
-import { qAbility, qText, rAbility, rText } from '@/content/heroes/keys';
+import { icon, playerSign, towerIcon } from '../icons';
+import { slotPic } from '../icons/abilities';
 import { heroPic } from '../pictures';
 import { thingIcon } from '../icons-things';
-import { charmHue, partners } from '../charm-links';
+import { blessHue, blessIcon, partners } from '../charm-links';
 import type { LobbyApi, LobbyError } from '../lobby-api';
 import { button, uiBus, type BtnOpts } from '../widgets';
-import { LANTERN } from '../hud/lamp';
 import { Screen } from './screen';
 import { HowScreen } from './how';
 import { SettingsScreen } from './settings';
 import { inviteCard } from './invite';
+import { today } from '../store';
 import type { UI } from '../ui';
 
 export interface PauseOptions {
@@ -33,6 +33,7 @@ export class PauseScreen extends Screen {
   /** somebody else is really here */ private get company(): boolean { return this.o.lobby ? this.o.lobby.state.players.filter((p) => !p.away).length > 1 : !!this.o.online; }
   private watch(): void { this.off ??= this.o.lobby?.onChange(() => { const k = this.o.lobby!.state.players.map((p) => p.id + p.name + p.hero + (p.away ? 'x' : '')).join(); if (this.alive && this.side === 'invite' && k !== this.who && !this.root.hidden) { this.who = k; this.rebuild(); } }) ?? null; }
   protected override onDispose(): void { this.off?.(); clearInterval(this.clock); }
+  /** stardust that comes home if one leaves now (growth.md 5.4) */ private get worth(): number { const s = this.o.state; return worthBanking(s) ? applyRun(this.ui.store.profile, summarise(s, this.o.localSlots[0], s.mode === 'daily' ? today() : undefined)).gains.dustSum : 0; }
   private resume(): void { this.close(); this.o.onResume(); }
   private async invite(): Promise<void> { this.sure = null; this.side = 'invite'; const have = this.o.lobby?.state.status === 'open' ? this.o.lobby.state.code : ''; if (have || !this.o.onInvite) { this.code = have; this.rebuild(); return; } this.busy = true; this.err = ''; this.rebuild(); try { this.code = await this.o.onInvite(); this.watch(); uiBus.sound('tie'); } catch (e) { this.err = (e as Error).message; uiBus.sound('deny'); } this.busy = false; if (this.alive) this.rebuild(); }
   protected build(): void {
@@ -45,7 +46,7 @@ export class PauseScreen extends Screen {
         this.o.onPhoto ? row(t(P.photo), { k: 'photo', icon: 'camera', on: () => { this.close(); this.o.onPhoto!(); } }) : null,
         this.o.onRestart && (!online || this.o.isHost !== false) ? row(t(this.sure === 'restart' ? P.restartSure : P.restart), { k: 'restart', kind: this.sure === 'restart' ? 'red' : 'green', icon: 'reroll', on: ask('restart', this.o.onRestart) }) : null,
         this.o.onLobby && this.company ? row(t(this.sure === 'room' ? P.roomSure : P.room), { k: 'room', kind: this.sure === 'room' ? 'red' : 'green', icon: 'people', on: ask('room', this.o.onLobby) }) : null,
-        row(t(this.sure === 'quit' ? (online && this.company ? P.quitSureOnline : s.mode === 'endless' && s.wave > 0 ? P.quitCounts : P.quitSure) : online ? P.quitOnline : P.quit), { k: 'quit', kind: this.sure === 'quit' ? 'red' : 'green', icon: online ? 'home' : 'cabinet', on: ask('quit', this.o.onQuit) }))),
+        row(this.sure === 'quit' ? t(online && this.company ? (this.worth ? P.quitCountsOnline : P.quitSureOnline) : this.worth ? P.quitCounts : P.quitSure, { n: this.worth }) : t(online ? P.quitOnline : P.quit), { k: 'quit', kind: this.sure === 'quit' ? 'red' : 'green', icon: online ? 'home' : 'cabinet', on: ask('quit', this.o.onQuit) }))),
       this.side === 'invite' ? this.inviting() : this.overview());
   }
   private inviting(): HTMLElement {
@@ -55,19 +56,17 @@ export class PauseScreen extends Screen {
     const seat = (id: string): number | undefined => this.o.state.heroes.find((x) => x.playerId === id)?.id;
     const code = this.code || st?.code || ''; return h('aside.pside.pinv.scroll', null, h('h2', null, t(L.invite)), h('p', null, t(L.inviteSub)), inviteCard(code), st ? h('ul.inhere', null, st.players.map((p, i) => h('li', { style: { '--pc': `var(--p${p.color})` } }, h('span.mc', { html: heroPic(p.hero) }), h('b', null, el(playerSign(seat(p.id) ?? p.slot ?? i)), p.name)))) : null, this.o.onInvite ? h('p.quiet', null, t(L.inviteWait)) : null);
   }
-  /** what you have: the Lamp, your figure, the charms and what they do together, the towers */
+  /** what you have: the Hearth, your Warden, the hand, the blessings and what they do together */
   private overview(): HTMLElement {
-    const { state: s } = this.o, P = S.pause, x = s.heroes[this.o.localSlots[0]], H = x && HEROES[x.hero], stacks = x ? charmStacks(x.charms) : []; const step = LAMP_STEPS[s.lamp.level - 1], next = LAMP_STEPS[s.lamp.level], cost = lampCost(s);
-    const tw = new Map<string, { n: number; w: (typeof s.towers)[number]; kills: number }>(); for (const w of s.towers) { const k = w.type + w.branch + w.level; const e = tw.get(k); if (e) { e.n++; e.kills += w.kills; } else tw.set(k, { n: 1, w, kills: w.kills }); }
-    const pairs = stacks.flatMap(({ def }, i) => partners(def.id, stacks.slice(i + 1).map((y) => y.def.id)).map((p) => ({ a: def.id, b: p.with, x: `${t(def.name)} + ${t(stacks.find((y) => y.def.id === p.with)!.def.name)}`, y: t(p.text), ia: def.icon, ib: stacks.find((y) => y.def.id === p.with)!.def.icon }))).slice(0, 6);
-    const sums = x ? charmSummary(x.hero, x.charms, this.ui.store.profile.perks) : [], form = (id: string): string => (id && CHARMS[id] ? ` · ${t(CHARMS[id].name)}` : ''), hm = x ? heroMods(x.hero, x.charms, this.ui.store.profile.perks) : null;
-    const ab = (ic: string, name: string, desc: string): Node => h('li', null, h('span.abi', { html: ic }), h('div', null, h('b', null, name), h('p', null, desc)));
+    const { state: s } = this.o, P = S.pause, x = s.heroes[this.o.localSlots[0]], stacks = x ? charmStacks(x.charms) : [], lit = s.lamp.level, next = LAMP_STEPS[lit], cost = lampCost(s), mine = TOWER_IDS.filter((k) => x && holds(x.hand, k));
+    const pairs = stacks.flatMap(({ def }, i) => partners(def.id, stacks.slice(i + 1).map((y) => y.def.id)).map((p) => ({ a: def.id, b: p.with, x: `${t(def.name)} + ${t(stacks.find((y) => y.def.id === p.with)!.def.name)}`, y: t(p.text) }))).slice(0, 6), sums = x ? charmSummary(x.hero, x.charms, this.ui.store.profile.perks) : [];
     return h('aside.pside.scroll.cue', null,
-      h('section.plamp', null, h('div.lart', { html: LANTERN, style: { '--hp': (s.lampHp / s.lampMaxHp).toFixed(2) } }), h('div', null, h('h2', null, t(S.hud.lampDir), h('span.num', null, ` ${Math.ceil(s.lampHp)}`), h('small', null, `/ ${Math.round(s.lampMaxHp)}`)), h('p', null, step ? `${t(step.name)}. ${t(P.lampLight, { n: s.lamp.r })}.` : t(P.lampNone, { n: cost })), step && next ? h('p', null, t(P.lampNext, { name: t(next.name), n: cost })) : null)),
-      h('section.pch', null, h('h2', null, t(P.charms)), stacks.length ? h('ul.chl', null, stacks.map(({ def, n }) => h('li', { class: `r${def.rarity}` }, h('span.chip', { style: { '--hue': `var(--c-${charmHue(def)})` } }, el(thingIcon(def.icon))), h('div', null, h('b', null, t(def.name), n > 1 ? h('span.num', null, ` ×${n}`) : null), h('p', null, t(def.desc)))))) : h('p.none', null, t(P.noCharms)),
-        pairs.length ? h('div.pairs', null, h('h3', null, t(P.pairs)), h('ul', null, pairs.map((p) => h('li', null, el(thingIcon(p.ia, 'sm')), el(thingIcon(p.ib, 'sm')), h('span', null, h('b', null, p.x), h('small', null, p.y)))))) : null),
-      h('section.ptw', null, h('h2', null, t(P.towers)), tw.size ? h('ul.standing', null, [...tw.values()].map(({ n, w, kills }) => h('li', null, h('span', { html: towerIcon(w.type, w.level > 3 ? w.branch : '') }), h('div', null, h('b', null, t(towerName(w.type, w.level, w.branch)), n > 1 ? h('span.num', null, ` ×${n}`) : null), h('small', null, `${w.level > 3 ? t(S.plot.final) : t(S.plot.level, { n: w.level })} · ${kills} ${t(S.result.kills).toLowerCase()}`))))) : h('p.none', null, t(P.noTowers))),
-      H ? h('section.pab', null, h('h2', null, t(H.name)), sums.length ? h('dl.sums', null, sums.map((r) => h('div', null, h('dt', null, t(r.label)), h('dd.num', null, t(r.value))))) : null, h('ul.abils', null, ab(icon(ABILITY_ICON[x.hero].q), t(qAbility(x).name) + form(hm!.qe), t(qText(x))), ab(icon(ABILITY_ICON[x.hero].r), t(rAbility(x).name) + form(hm!.re), t(rText(x))))) : null);
+      h('section.phearth', null, h('h2', null, t(S.hud.lampDir), h('span.num', null, ` ${Math.ceil(s.lampHp)}`), h('small', null, `/${Math.round(s.lampMaxHp)}`)), h('ol', null, LAMP_STEPS.map((st, i) => h('li', { class: i < lit ? 'on' : i === lit ? 'nx' : '' }, el(thingIcon(st.icon)), h('div', null, h('b', null, t(st.name)), h('small', null, i < lit ? t(st.desc) : i === lit ? t(P.lampCost, { n: cost }) : ''))))), next ? h('p', null, t(P.lampHow)) : h('p', null, t(P.lampFull))),
+      x ? h('section.pab', null, h('h2', null, t(HEROES[x.hero].name), h('small', null, t(P.level, { n: s.level }))), h('ul.myabs', null, SLOTS.map((k) => { const a = abilityOf(x.hero, k), r = x[`${k}R`], f = x[`${k}F`]; return h('li', { class: r ? '' : 'none' }, h('span.pabi', { html: icon(slotPic(x.hero, k)) }), h('div', null, h('b', null, t(a.name), h('span.pips', { 'aria-label': `${r}/4` }, Array.from({ length: 4 }, (_, i) => h('i', { class: i < r ? 'on' : '' })))), r && f ? h('em', null, t(a.forms[f - 1].name)) : null, h('p', null, t(abilityText(a, Math.max(1, r))), r ? null : h('small', null, ` ${t(P.untaken)[0].toUpperCase()}${t(P.untaken).slice(1)}.`)))); }))) : null,
+      h('section.pch', null, h('h2', null, t(P.charms)), stacks.length ? h('ul.chl', null, stacks.map(({ def, n }) => h('li', { class: `r${def.rarity}`, style: { '--kc': blessHue(def.id) }, title: t(kindName(def.id)) }, h('span.chip', null, el(blessIcon(def.id))), h('div', null, h('b', null, t(def.name), n > 1 ? h('span.num', null, ` ×${n}`) : null), h('p', null, t(descOf(def.id, x!.hero))))))) : h('p.none', null, t(P.noCharms)),
+        pairs.length ? h('div.pairs', null, h('h3', null, t(P.pairs)), h('ul', null, pairs.map((p) => h('li', null, el(blessIcon(p.a, 'sm')), el(blessIcon(p.b, 'sm')), h('span', null, h('b', null, p.x), h('small', null, p.y)))))) : null,
+        sums.length ? h('div.psum', null, h('h3', null, t(P.sum)), h('dl.sums', null, sums.map((r) => h('div', null, h('dt', null, t(r.label)), h('dd.num', null, t(r.value)))))) : null),
+      h('section.ptw', null, h('h2', null, t(P.hand)), h('ul.standing', null, mine.map((k) => { const up = s.towers.filter((w) => w.type === k), best = [...up].sort((a, b) => b.level - a.level)[0], kills = up.reduce((n, w) => n + w.kills, 0); return h('li', { class: up.length ? 'up' : '' }, h('span', { html: towerIcon(k, best?.branch ?? '') }), h('div', null, h('b', null, t(best ? towerName(k, best.level, best.branch) : towerName(k, 1, ''))), h('small', null, up.length ? `${t(P.standing, { n: up.length })} · ${t(S.drawer.kills, { n: kills })}` : ''))); }))));
   }
   override onBack(): boolean { if (this.sure) { this.sure = null; this.rebuild(); return true; } if (this.side === 'invite') { this.side = 'run'; this.rebuild(); return true; } this.resume(); return true; }
 }

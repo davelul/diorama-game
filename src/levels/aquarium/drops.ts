@@ -31,22 +31,16 @@ function drops(): THREE.InstancedMesh {
         float web = smoothstep(0.10, 0.06, w.r)*0.35*smoothstep(0.1, 0.5, q); c += uBeam*web; float gl = smoothstep(0.10 + ra, 0.10 - ra, abs(r - 0.68))*smoothstep(0.80, 0.90, al); gl = max(gl, smoothstep(0.07 + ra, 0.07 - ra, length(m - sd*0.40 - vec2(-sd.y, sd.x)*0.12))); float edge = smoothstep(0.72 - aa, 0.72 + aa, q); c = mix(c, mix(uWall0, uBeam, 0.6), 0.65*edge); A = max(A, 0.9*edge); c = mix(c, uBeam*1.15, gl); A = mix(A, 1.0, gl); float k = smoothstep(0.45, 0.75, vH); c += uBeam*0.5*k; gl_FragColor = vec4(c*A, A); }` });
   const o = new THREE.InstancedMesh(g, m, DROPS.length), M = new THREE.Matrix4(); for (let i = 0; i < DROPS.length; i++) o.setMatrixAt(i, M); o.layers.set(LAYER.FX); o.renderOrder = 7; o.frustumCulled = false; o.name = 'reef-drops'; o.userData.noFit = true; return o;
 }
-/** what a fish takes with it when it leaves the water */
-function spray(n: number): THREE.Mesh {
-  const r = new Rng('reef-spray'), g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const a: number[] = [], b: number[] = []; for (let i = 0; i < n; i++) { a.push(r.range(-1, 1), r.range(-0.2, 1), r.range(-1, 1), i % 2); b.push(r.range(0.05, 0.17), r.range(0, 0.9), r.range(2.2, 4.6), 0); } g.setAttribute('aA', new THREE.InstancedBufferAttribute(new Float32Array(a), 4)); g.setAttribute('aB', new THREE.InstancedBufferAttribute(new Float32Array(b), 4)); g.instanceCount = n;
-  const m = new THREE.ShaderMaterial({ ...PREMUL, name: 'reef-spray', uniforms: { ...SEA, uWay: { value: [new THREE.Vector3(), new THREE.Vector3()] } },
-    vertexShader: /* glsl */`attribute vec4 aA, aB; uniform vec4 uSplash[2]; uniform vec3 uWay[2]; varying vec2 q; varying float vA; void main(){ int i = int(aA.w + 0.5); vec4 s = uSplash[i]; float t = s.w - aB.y, k = clamp(t/1.1, 0.0, 1.0), on = step(0.0, t)*step(t, 1.1); vec3 v = normalize(uWay[i] + aA.xyz*0.65)*aB.z, p = s.xyz + v*t + vec3(0.0, -4.5*t*t, 0.0); vec4 mv = viewMatrix*vec4(p, 1.0); mv.xy += position.xy*aB.x*(1.0 - 0.7*k)*on; q = position.xy; vA = on; gl_Position = projectionMatrix*mv; }`,
-    fragmentShader: /* glsl */`uniform vec3 uBeam, uWall0; varying vec2 q; varying float vA; void main(){ float d = length(q), w = max(fwidth(d), 0.02), a = smoothstep(1.0, 1.0 - 2.0*w, d)*vA; if (a < 0.01) discard; gl_FragColor = vec4(mix(uWall0, uBeam, 0.45 + 0.55*smoothstep(0.55 + w, 0.55 - w, length(q - vec2(-0.2, 0.25))))*a, a); }` });
-  const o = new THREE.Mesh(g, m); o.layers.set(LAYER.FX); o.renderOrder = 8; o.frustumCulled = false; o.name = 'reef-spray'; o.userData.noFit = true; return o;
-}
+/** their way: along the right wall where nobody builds and nobody walks, out through the skin, up, into the drop, twice round it and home. It keeps outside x 29.4, so it is never seen before the skull, the tower or a plot */
+export const FLIGHT = ((): { lane: Lane; gap: number } => { const [dx, dy, dz, dr] = DROPS[0], o = dr * 0.55; return { gap: 1.2, lane: new Lane([[30.2, 7.4, -10.4], [30.7, 6.4, -8.0], [30.9, 7.0, -5.6], [32.0, 9.8, -4.2], [34.6, 13.2, -3.6], [37.6, 13.0, -3.4], [dx + 0.4, dy + 1.2, dz], [dx + o, dy - 0.3, dz + 0.5], [dx, dy - o, dz + o], [dx - o, dy, dz + 0.6], [dx - 0.4, dy + o, dz - o * 0.6], [dx + o, dy + 0.4, dz - 0.4], [dx + 0.6, dy - 0.6, dz + o], [dx - o, dy - 0.2, dz + 0.9], [dx - 1.6, dy + 1.8, dz + 0.9], [35.0, 13.6, -1.6], [32.2, 11.8, -0.4], [30.8, 7.6, 0.6], [30.6, 4.6, -1.6], [30.6, 4.4, -5.4], [30.3, 5.8, -9.4], [30.1, 7.2, -11.2]], 1) }; })();
 
 export interface Drops { group: THREE.Group; update(dt: number, t: number, night: number): void; dispose(): void }
 export function buildDrops(engine: Engine): Drops {
-  const low = engine.quality.name === 'low', group = new THREE.Group(); group.name = 'drops'; const D = drops(), S = spray(low ? 24 : 44), glow = { value: 0 }, n = low ? 6 : 10, fish = new Shoal(FLYER, n, 'flyers', glow), way = (S.material as THREE.ShaderMaterial).uniforms.uWay.value as THREE.Vector3[]; group.add(D, S, fish.mesh);
-  const [dx, dy, dz, dr] = DROPS[0], o = dr * 0.55, lane = new Lane([[20.5, 9.6, -14], [25.4, 9.0, -10.4], [28.2, 7.6, -6.0], [31.4, 9.4, -4.2], [34.6, 13.2, -3.6], [37.6, 13.0, -3.4], [dx + 0.4, dy + 1.2, dz], [dx + o, dy - 0.3, dz + 0.5], [dx, dy - o, dz + o], [dx - o, dy, dz + 0.6], [dx - 0.4, dy + o, dz - o * 0.6], [dx + o, dy + 0.4, dz - 0.4], [dx + 0.6, dy - 0.6, dz + o], [dx - o, dy - 0.2, dz + 0.9], [dx - 1.6, dy + 1.8, dz + 0.9], [35.0, 13.6, -1.6], [31.8, 12.2, -0.6], [28.8, 7.9, -1.6], [27.2, 8.2, -6.2], [23.6, 9.6, -12.4]], 1);
+  const low = engine.quality.name === 'low', group = new THREE.Group(); group.name = 'drops'; const D = drops(), glow = { value: 0 }, n = low ? 6 : 10, fish = new Shoal(FLYER, n, 'flyers', glow), way = SEA.uWay.value; group.add(D, fish.mesh);
+  const [dx, dy, dz, dr] = DROPS[0], { lane, gap: GAP } = FLIGHT;
   // where the line goes through a skin: out of the sea, into the drop, and both again the other way. Only the two on the great skin and the two on the drop ring
   const cut: { s: number; at: V3; way: V3 }[] = []; const wet = (s: number): number => { const q = lane.at(s); return gauge(q.x, q.y, q.z) < 1 ? 1 : Math.hypot(q.x - dx, q.y - dy, q.z - dz) < dr ? 2 : 0; }; for (let s = 0, w = wet(0); s < lane.length; s += 0.05) { const k = wet(s); if (k !== w) { const q = lane.at(s), up = k ? -1 : 1; cut.push({ s, at: [q.x, q.y, q.z], way: [q.dx * up, q.dy * up + 0.6, q.dz * up] }); w = k; } }
-  const V = 5.2, GAP = 1.2, r = new Rng('flyers'), off = Array.from({ length: n }, () => [r.range(-0.8, 0.8), r.range(-0.7, 0.7), r.range(0.75, 1.15)]); let s = 0, turn = 0; SEA.uSplash.value.forEach((q) => q.set(0, -99, 0, 99));
+  const V = 5.2, r = new Rng('flyers'), off = Array.from({ length: n }, () => [r.range(-0.8, 0.8), r.range(-0.7, 0.7), r.range(0.75, 1.15)]); let s = 0, turn = 0; SEA.uSplash.value.forEach((q) => q.set(0, -99, 0, 99));
   const api: Drops = {
     group,
     update(dt, t, night) {
@@ -54,7 +48,7 @@ export function buildDrops(engine: Engine): Drops {
       for (const c of cut) for (const back of [0, n * GAP * 0.55]) { const a = (c.s + back) % lane.length, gone = (((a - s0) % lane.length) + lane.length) % lane.length; if (gone <= d && d > 0) { if (!back) turn ^= 1; SEA.uSplash.value[turn].set(c.at[0], c.at[1], c.at[2], 0); way[turn].set(...c.way); } }
       for (let i = 0; i < n; i++) { const q = lane.at(s - i * GAP), e = off[i], j = i * 3, h = Math.hypot(q.dx, q.dz) || 1, air = wet(s - i * GAP) ? 1 : 0.25; lane.at(s - i * GAP); fish.sw[j] = (t * 13 + i * 2.1) % (Math.PI * 20); fish.sw[j + 1] = 0.7 * air; fish.sw[j + 2] = Math.max(-1, Math.min(1, q.bend * 2.2)); fish.put(i, q.x + (q.dz / h) * e[0], q.y + e[1] * 0.7, q.z - (q.dx / h) * e[0], q.dx, q.dy, q.dz, 1.35 * e[2]); } fish.flush();
     },
-    dispose() { for (const m of [D, S]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } D.dispose(); fish.dispose(); },
+    dispose() { D.geometry.dispose(); (D.material as THREE.Material).dispose(); D.dispose(); fish.dispose(); },
   };
   api.update(0, 0, 0); return api;
 }

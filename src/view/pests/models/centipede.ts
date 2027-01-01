@@ -35,6 +35,8 @@ function layout(v: PestView, env: PoseEnv): void {
     y = env.ground(x, z); if (under > 0) y = env.ground(Q.x, Q.z) - Math.max(0, under - 0.35) * 0.95;
     // it swims along the road: a slow S that runs back through the whole body
     const wv = Math.min(1, d / 2) * (0.06 + 0.15 * v.run + 0.03 * hurry) * (1 - v.sleep) * (v.death >= 0 ? Math.max(0, 1 - v.death / 0.8) : 1), w = Math.sin(d * 0.95 - v.walk * 1.25 - v.clock * 0.5) * wv; x += tz * w; z -= tx * w;
+    // and it arches: two or three humps travel back along it, the way one draws a worm
+    y += Math.pow(Math.max(0, Math.sin(d * 1.45 / s - v.walk * 0.85 - v.clock * 0.35)), 1.4) * (0.10 + 0.30 * v.run) * s * ss(1.0, 2.4, d / s) * (1 - 0.5 * ss(6.5, 8.6, d / s)) * (1 - curl) * (1 - lw) * (1 - v.sleep) * (v.death >= 0 ? Math.max(0, 1 - v.death / 0.6) : 1);
     if (lw > 0.001 && k > 3) { const q = (bend * lw) / (N - 3); turn += q * (0.6 + 0.8 * ((k - 3) / (N - 3))); const h = Math.atan2(tx, tz) + turn, st = D * s; lx -= Math.sin(h) * st; lz -= Math.cos(h) * st; x = lerp(x, lx, lw); z = lerp(z, lz, lw); y += high * lw * s * Math.pow((k - 3) / (N - 3), 1.4); } else { lx = x; lz = z; }
     const L = Math.max(0, 1 - d / (2.8 * s)), lift = Math.pow(L, 1.35) * rear * 1.55 * s; y += lift; if (rear > 0.01) { const back = Math.pow(L, 1.35) * rear * 0.7 * s; x -= tx * back; z -= tz * back; }
     if (curl > 0.001) { if (k > 0) { const R = Math.max(0.62 * s, R0 - (1.15 * s * th) / 6.283); th += ((k === 1 ? Z0 : D) * s) / R; } const R = Math.max(0.62 * s, R0 - (1.15 * s * th) / 6.283), a = a0 + th, gx = cx + R * Math.sin(a), gz = cz + R * Math.cos(a); x = lerp(x, gx, curl); z = lerp(z, gz, curl); y = lerp(y, env.ground(gx, gz) + 0.34 * s * ss(4, 0, k) + 0.25 * s * ss(13, 21, k), curl); }
@@ -42,7 +44,7 @@ function layout(v: PestView, env: PoseEnv): void {
   }
 }
 export function centipede(): PestModel {
-  const s = new Sculpt(), legs: Leg[] = [], K = 1.72, hide = { lo: hex('#3c4396'), hi: STONE.hi }, bone: Skin = { col: SKY.bone, col2: SKY.boneDeep };
+  const s = new Sculpt(), legs: Leg[] = [], K = 1.98, hide = { lo: hex('#3c4396'), hi: STONE.hi }, bone: Skin = { col: SKY.bone, col2: SKY.boneDeep };
   // ------------------------------------------------ the head: the same skull every dragon has, cut in slate
   const h = dragonHead(s, { at: [0, 0.470, -0.02], k: K, head: 0, jaw: JAW, lo: hide.lo, hi: hide.hi, pale: STONE.dim, ivory: SKY.bone, frill: STONE.mossMid, frill2: hex('#ff8a5a'), eye: STONE.crack, light: STONE.crack, rim: SKY.gold, under: STONE.lo, fins: false });
   const P = (x: number, y: number, z: number): V3 => [x * K, 0.470 + y * K, -0.02 + z * K];
@@ -55,11 +57,13 @@ export function centipede(): PestModel {
   for (const [x, l, k] of [[0.20, 0.52, 0.045], [-0.24, 0.42, 0.040], [0.06, 0.34, 0.036], [-0.08, 0.60, 0.046]] as const) s.tube([[x, 0.36, -0.06], [x * 1.3, 0.36 - l * 0.45, -0.16], [x * 1.1 + 0.05, 0.36 - l * 0.62, -0.36]], [k, k * 0.7, 0.006], { col: STONE.earth, col2: STONE.earthLo, pat: PAT.stripe, a2: 0.35, uv: (p) => [0, p.v * 5], bone: x > 0 ? MANE : MANE + 2 }, 4, 4);
   // ------------------------------------------------ what bends: a dark body with fire in it, seen only where the links part
   s.loft({ path: (t) => [0, 0.335, 0.10 - 8.55 * t], sec: (t) => { const q = (1 - 0.48 * ss(0.35, 1, t)) * Math.min(1, 0.55 + t * 9); return [0.400 * q, 0.240 * q, 0.190 * q]; }, n: 8, m: far() ? 21 : 34, ts: 'lin' }, { col: (p) => mixc(mixc(hide.lo, STONE.dim, ss(0.30, 0.12, p.y)), STONE.deep, ss(-0.72, -0.95, p.z)), col2: STONE.crack, pat: PAT.lit, a2: 0.30, uv: (p) => [0, p.z > -0.95 ? 0 : 0.5 + 0.5 * Math.cos(((-p.z - 0.86) / 0.80) * TAU)], bone: spine(zs, 1, 0.5) });
-  const WIDE = prof([[0, 0.560], [0.2, 0.665], [0.42, 0.690], [0.7, 0.560], [1, 0.390]]), TALL = prof([[0, 0.500], [0.25, 0.600], [0.45, 0.610], [0.72, 0.480], [1, 0.330]]);
+  const WIDE = prof([[0, 0.600], [0.2, 0.730], [0.42, 0.750], [0.7, 0.590], [1, 0.390]]), TALL = prof([[0, 0.530], [0.25, 0.650], [0.45, 0.660], [0.72, 0.510], [1, 0.330]]);
   // ------------------------------------------------ nine links and their standing stones, big and small by turns
   const STAND: [number, number, number, number][] = [[0.34, 0.11, 0.17, -0.05], [0.96, 0.150, 0.290, 0.05], [0.56, 0.120, 0.215, -0.05], [0.30, 0.10, 0.18, 0.06], [0.82, 0.140, 0.260, -0.05], [0.36, 0.10, 0.17, 0.05], [0.64, 0.115, 0.215, 0.03], [0.24, 0.09, 0.14, -0.03], [0.42, 0.090, 0.160, 0.02]];
   for (let j = 0; j < LINKS; j++) {
     const b = pieceOf(j), z = zs[b - 1], t = j / (LINKS - 1), w = WIDE(t), hh = TALL(t), green = j === 2 || j === 5; slab(s, { z, y: 0.065, w, h: hh, f: 0.49, b: 0.46, step: 0.13, thick: 0.085, k: 7, span: 1.52, peak: 0.07, keel: 0.03, from: 0.10, glow: 0.085, lamp: LIGHT + j, bone: b, seed: 30 + j, green: green ? 0.80 : undefined, heat: 0.06 + 0.92 * (1 - t) * 0.95, rim: 0.040, narrow: 0.02, lip: true });
+    // ribs: a blade of stone low on either side, pointing out and back. From above they make the outline of the whole worm
+    for (const d of [1, -1]) { const a = 1.06, L = lerp(0.40, 0.20, t), q = (k: number, y: number, zz: number): V3 => [d * (Math.sin(a) * w * 0.97 + k), 0.065 + Math.cos(a) * hh + y, z + zz], B = [q(-0.03, 0.05, 0.24), q(-0.03, 0.10, -0.20), q(0.03, -0.14, -0.16), q(0.03, -0.12, 0.18)], tip = q(L, -0.10, -0.34 - 0.3 * L); s.facets([...B, tip], [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]].map((f) => (d > 0 ? f : [f[1], f[0], f[2]])), [0, 0, 0, 0, 1], { col: STONE.mid, col2: STONE.edge, pat: PAT.trim, a2: 0.80, bone: b }); }
     const [l, rx, rz, x] = STAND[j], top = 0.065 + hh * 1.07, sd = j % 2 ? 1 : -1, R = rock(s, [x, top + l * 0.38, z - 0.02 - l * 0.13], [rx, l * 0.62, rz], { seed: 70 + j * 3, n: 0, bone: b, rot: [-0.30 - 0.05 * (j % 3), 0.20 * sd, x * 1.4], cut: [[[1, 0.10, 0.05 * sd], 1], [[-1, 0.14, 0.04], 1], [[0, 0.16, 1], 1], [[0, 0.06, -1], 1], [[0, -1, 0], 1], [[0, 1, 0.55 * sd], 0.80 + 0.03 * (j % 3)], [[0.10, 1, -0.75 * sd], 0.84], ...(far() ? [] : [[[1, 0.1, 0.9], 1.18], [[-1, 0.1, 0.9], 1.22], [[1, 0.05, -0.9], 1.20], [[-1, 0.1, -0.9], 1.16], [[1, 0.9, 0.1], 1.16], [[-1, 0.9, -0.1], 1.20]] as [V3, number][])], rim: 0.024, green: j === 1 || j === 4 ? 0.50 : undefined });
     if (l > 0.4) for (const d of [1, -1]) { const u = rx, g = (y: number, zz: number): V3 => [d * u, y * l * 0.62 - zz * rz * 0.3 * 0, zz * rz - y * l * 0.20], o = { bone: LIGHT + j, mid: 2, lift: 0.010, k: 1 }; crack(s, R, [g(-0.62, -0.08), g(0.66, -0.08)], 0.034, o); if (j % 3 === 1) { crack(s, R, [g(0.62, -0.08), g(0.18, 0.62)], 0.030, o); crack(s, R, [g(0.18, -0.08), g(-0.22, 0.55)], 0.030, o); } else { crack(s, R, [g(0.62, -0.08), g(0.28, 0.58)], 0.030, o); crack(s, R, [g(0.28, 0.58), g(-0.06, -0.08)], 0.030, o); } } // a rune: it says whose it is
     if (green && !far()) for (let i = 0; i < 4; i++) { const a = -0.7 + i * 0.45; s.tuft([Math.sin(a) * w * 1.05, 0.065 + Math.cos(a) * hh * 1.05, z - 0.30 + 0.16 * (i % 2)], [Math.sin(a), 0.9, -0.4], 0.19, 0.050, [0, 0.4, 1], { col: STONE.mossMid, col2: STONE.moss, bone: b }); }
@@ -102,4 +106,3 @@ export function centipede(): PestModel {
     blobs: (v) => v.mem,
   };
 }
-void ({} as V3);

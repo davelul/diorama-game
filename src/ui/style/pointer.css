@@ -1,0 +1,7 @@
+/* What hangs on the pointer while one aims: how many are in it, and why nothing came of a press. Never in the way of a click. */
+.ptr { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; will-change: transform; }
+.ptr[hidden] { display: none; }
+.ptr-n { min-width: 1.5rem; padding: .0625rem .4375rem .125rem; background: var(--ink-2); color: var(--paper); font: 400 var(--fs-s)/1.35 var(--disp); text-align: center; clip-path: polygon(.25rem 0, 100% 0, calc(100% - .25rem) 100%, 0 100%); }
+.ptr-n .ico { display: block; width: 1.375rem; height: 1.375rem; }
+.ptr-w { padding: .1875rem .75rem .25rem; background: var(--ink-2); color: var(--paper); font-weight: 750; font-size: var(--fs-s); white-space: nowrap; clip-path: polygon(.375rem 0, 100% 0, calc(100% - .375rem) 100%, 0 100%); animation: ptr-w .9s linear both; }
+@keyframes ptr-w { 0% { opacity: 0; } 8%, 75% { opacity: 1; } 100% { opacity: 0; } }

@@ -7,7 +7,7 @@ import type { Heroes } from './heroes';
 import type { Mob, SpawnOpts, World } from './world';
 
 /** more at once than this is only a mess: alone, in company */ export const CAP = [300, 370, 420, 450];
-/** a table of one to four: heads, health, a boss's health, and light for a level, times */ const HEADS_BY = [1, 1.35, 1.65, 1.9], HP_BY = [1, 1.42, 1.85, 2.3], BOSS_BY = [1, 1.85, 2.7, 3.5]; export const XP_BY = [1, 1.5, 1.95, 2.35];
+/** a table of one to four: heads, health, a boss's health, how hard they bite, and light for a level, times. Heads are few on purpose: more bodies mostly mean more glimmers. */ export const HEADS_BY = [1, 1.35, 1.65, 1.9], HP_BY = [1, 1.65, 2.4, 3.3], BOSS_BY = [1, 2.1, 3.3, 4.8], BITE_BY = [1, 1.08, 1.14, 1.2], XP_BY = [1, 1.5, 1.95, 2.35];
 /** share of the missing heads made up for in a second */ const REFILL = 0.3;
 /** just outside of what a figure sees */ const VX = 24.5, VZ = 17.5, YARD = 3.5;
 
@@ -24,7 +24,7 @@ export class Director {
   /** so many times the usual crowd; what each of them carries adds up */ private get curse(): number { let k = 1; for (const h of this.w.heroes) if (h.here) k += h.h.stats.curse - 1; return k; }
   private plan(delay: number, f: () => void): void { this.plans.push({ t: this.w.now + delay, f }); }
   /** the factors of this hour */
-  tune(): void { const w = this.w, m = this.min, n = this.party - 1; w.hpK = toughness(m) * this.rules.hp * HP_BY[n] * (1 + this.rules.grow * Math.max(0, Math.min(15, m) - 6)); w.dmgK = bite(m) * this.rules.dmg; w.speedK = this.rules.speed * (1.1 + Math.min(0.4, m * 0.032) + Math.max(0, m - 15) * 0.012); w.armourK = 1 + m * 0.42; }
+  tune(): void { const w = this.w, m = this.min, n = this.party - 1; w.hpK = toughness(m) * this.rules.hp * HP_BY[n] * (1 + this.rules.grow * Math.max(0, Math.min(15, m) - 6)); w.dmgK = bite(m) * this.rules.dmg * BITE_BY[n]; w.speedK = this.rules.speed * (1.1 + Math.min(0.4, m * 0.032) + Math.max(0, m - 15) * 0.012); w.armourK = 1 + m * 0.42; }
   private pick(l: Partial<Record<EnemyId, number>>): EnemyId { let t = 0; const ks = Object.keys(l) as EnemyId[]; for (const k of ks) t += l[k]!; let r = this.w.rng.next() * t; for (const k of ks) if ((r -= l[k]!) <= 0) return k; return ks[0]; }
   /** somebody of this hour, now and then of the hour before */ any(): EnemyId { const c = this.cast.mix, i = Math.min(c.length - 1, Math.floor(this.castMin)); return this.pick(c[i > 0 && this.w.rng.next() < 0.2 ? i - 1 : i]); }
   fine(): EnemyId { return this.w.rng.pick(this.cast.fine[Math.min(2, Math.floor(this.min / 5))]); }
@@ -62,7 +62,7 @@ export class Director {
   elite(type = this.fine(), o: SpawnOpts = {}): Mob { const m = this.come(type, { elite: true, ...o }); this.w.emit({ e: 'warn', what: 'elite', type, dur: 2 }); return m; }
   /** 0, 1, 2 = the three of the night (2 is the great one); more = those who come after dawn */
   boss(i: number, type?: EnemyId): void {
-    const w = this.w, n = this.party - 1, great = i >= 2, kind = type ?? (i > 2 ? w.rng.pick(['spider', 'centipede', 'mouse', 'hawkmoth'] as const) : this.cast.bosses[i]), slot = this.anyone(), h = w.heroes[slot].h;
+    const w = this.w, n = this.party - 1, great = i >= 2, kind = type ?? (i > 2 ? w.rng.pick(['spider', 'centipede', 'mouse', 'hawkmoth', 'dragon'] as const) : this.cast.bosses[i]), slot = this.anyone(), h = w.heroes[slot].h;
     const put = (k: EnemyId, hp: number, a?: number): void => { const p = this.place(slot, a), m = w.spawn(k, h.x + (p.x - h.x) * 0.72, h.z + (p.z - h.z) * 0.72, { boss: true, rising: true, to: slot, hp: this.rules.bossHp * BOSS_BY[n] / HP_BY[n] * hp, scale: great ? 1.3 : 1, dmg: [0.65, 0.85, 1.05][Math.min(2, i)], dir: Math.atan2(h.x - p.x, h.z - p.z) }); m.rise = 1; if (great) m.phase = 9; else if (i === 0) { m.phase = 8; const b = temperOf(m); b.rage = -1; b.t = 1; } w.emit({ e: 'boss', id: m.f.id, type: k, x: m.f.x, z: m.f.z }); };
     put(kind, great ? 1.7 : i === 0 ? 0.7 : 0.88); if (i >= 1 && this.rules.pairs) put(this.cast.bosses[(i + 1) % 3], 0.55, w.rng.next() * 6.283);
   }
@@ -91,7 +91,7 @@ export class Director {
       case 'rush': for (let k = 0; k < 3; k++) this.plan(k * 2.8, () => this.stampede(k ? this.anyone() : slot, k ? r.next() * 6.283 : dir, Math.round((11 + m * 1.2) * many))); break;
       case 'ring': { const slow = (t: EnemyId): EnemyId => (PESTS[t].hp > 60 || PESTS[t].alt > 0 ? 'beetle' : t); this.circle(slow(this.fine()), slow(this.any()), Math.round((22 + m * 1.1) * many), 13.5, 5); this.plan(4, () => { if (s.event === 'ring') this.circle('beetle', 'ant', Math.round((20 + m) * many), 14, 4); }); break; }
       case 'thief': { const p = this.place(slot), q = w.spawn('earwig', h.x + (p.x - h.x) * 0.55, h.z + (p.z - h.z) * 0.55, { thief: true, rising: true, to: slot }); this.thiefM = q; x = q.f.x; z = q.f.z; break; }
-      case 'cloud': for (let i = 0; i < Math.round((22 + m * 2) * many); i++) this.plan(i * 0.28, () => { this.come(this.cast.cloud === 'hornet' && r.next() < 0.75 ? 'moth' : this.cast.cloud, { speed: 1.12, xp: 0.8 }, this.anyone(), dir + r.range(-0.7, 0.7)); }); break;
+      case 'cloud': for (let i = 0, /** small ones come thicker */ bats = this.cast.cloud === 'bats'; i < Math.round((22 + m * 2) * many * (bats ? 1.6 : 1)); i++) this.plan(i * 0.28 * (bats ? 0.7 : 1), () => { this.come(this.cast.cloud === 'hornet' && r.next() < 0.75 ? 'moth' : this.cast.cloud, { speed: 1.12, xp: 0.8 }, this.anyone(), dir + r.range(-0.7, 0.7)); }); break;
       case 'eclipse': w.emit({ e: 'warn', what: 'dark', type: '', dur: d.dur }); for (const o of w.heroes) w.buff(o.slot, 'double', d.dur); break;
       case 'hunt': this.hunted = []; for (let i = 0; i < 3; i++) this.hunted.push(this.elite(this.fine(), { hp: 0.8, speed: 1.12 })); break;
       case 'rain': { const each = Math.max(1, Math.round(xpNeed(s.level) * XP_BY[this.party - 1] * 0.022)); for (let i = 0; i < 54; i++) this.plan(0.5 + i * 0.2, () => { const o = w.heroes[this.anyone()].h, a = r.next() * 6.283, q = 2 + r.next() * 9; w.drop('glim1', o.x + Math.sin(a) * q, o.z + Math.cos(a) * q, each); }); break; }

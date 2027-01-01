@@ -1,29 +1,44 @@
-/** The pictures of the loading screen, as inline SVG: flat colour, one shade cut on the diagonal, an ink line. Drawn for 1000 × 860 (cabinet), 300 × 470 (Lamp), 100 × 80 (moth). */
+/** The pictures of the loading screen, as inline SVG: flat colour, one shade cut on the diagonal, an ink line. Drawn for 1000 × 860 (the sky), 300 × 470 (the Hearth), 100 × 80 (the dragon). Nothing is stored that can be worked out: the page waits for every byte of this. */
+import { PLACES, way } from './places';
 const INK = 'stroke="#0c1330" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"';
 const P = (d: string, fill: string, ink = true): string => `<path d="${d}" fill="${fill}" ${ink ? INK : ''}/>`;
-const W = '#b4523f', WS = '#7f3040', WL = '#e08a5a', BR = '#ffc93c', BRS = '#d98a1e', BRL = '#fff0a8';
+/** always the same chance, or the sky would be another one every time */
+const dice = (s: number) => (): number => (s = (s * 16807) % 2147483647) / 2147483647;
+/** where the islands hang in the sky: this much of it, from there */
+export const ROOM = { x: 92, y: 140, w: 816, h: 600 };
 
-/** The rooms themselves are laid over it by the page: four across, three down, from (92, 140) to (908, 740). */
-export const CABINET_ART = `<svg viewBox="0 0 1000 860">
-${P('M912 122 1050 176V790L912 752Z', WS)}${P('M932 168 1030 204V748L932 720Z', '#3c4f9f')}<path d="M932 640 1030 420V520L932 720ZM932 460 1030 240V290L932 510Z" fill="#8fd9f7" opacity=".55"/>
-${P('M96 800h72l-10 48h-46ZM832 800h72l-16 48h-46Z', WS)}
-${P('M64 96H936V806H64Z', W)}${P('M64 96H100V806H64ZM900 96H936V806H900Z', WL, false)}${P('M84 96H100V806H84ZM920 96H936V806H920Z', W, false)}
-${P('M84 132H916V748H84Z', '#0c1330')}
-${P('M30 96 58 44H942L970 96Z', W)}${P('M44 70H956L970 96H30Z', WS, false)}${P('M58 44H942L949 57H51Z', WL, false)}
-${P('M180 44C260 38 300-8 384-12 430-34 570-34 616-12 700-8 740 38 820 44Z', W)}${P('M400 44C420 24 452 14 500 14S580 24 600 44Z', WS, false)}<path d="M226 32C284 22 326-2 386-4" fill="none" stroke="${WL}" stroke-width="9" stroke-linecap="round"/>
-${P('M500-22 528 8 500 38 472 8Z', BR)}${P('M500-22 528 8 500 38Z', BRS, false)}
-${P('M44 748H956V806H44Z', W)}${P('M44 778H956V806H44Z', WS, false)}${P('M424 760H576V796H424Z', BR)}${P('M424 782H576V796H424Z', BRS, false)}
-<path d="M452 777H548" stroke="#0c1330" stroke-width="7" stroke-linecap="round" stroke-dasharray="22 14 8 14"/></svg>`;
+/** Heaps of cloud along a line, left to right: round heads on a flat foot that nobody sees. */
+function bank(y: number, seed: number, r0: number, r1: number, fill: string, shade = ''): string {
+  const d = dice(seed); let x = -1500, p = `M${x} 1400V${y}`, q = p; while (x < 2200) { const r = Math.round(r0 + (r1 - r0) * d()), up = Math.round((d() - 0.5) * r0), w = Math.round(r * 1.8); p += `a${r} ${r} 0 0 1 ${w} ${up}`; q += `a${r} ${r} 0 0 1 ${w} ${up}`; x += w; }
+  return `<path d="${p}V1400Z" fill="${fill}"/>${shade ? `<path d="${q}V1400Z" fill="${shade}" transform="translate(18 ${Math.round(r0 * 0.42)})"/>` : ''}`;
+}
+/** seventy small stars, a few of them with arms, and the small ones that go out now and then */
+function stars(n: number, seed: number, big: number): string {
+  const d = dice(seed); let p = ''; for (let i = 0; i < n; i++) { const x = Math.round(-500 + 1900 * d()), y = Math.round(-180 + 800 * d() ** 1.3), r = i < big ? 7 + Math.round(6 * d()) : 2 + Math.round(2 * d()), w = i < big ? 1.6 : r / 2; p += `M${x} ${y - r}l${w} ${r - w} ${r - w} ${w}-${r - w} ${w}-${w} ${r - w}-${w}-${r - w}-${r - w}-${w} ${r - w}-${w}Z`; } return p;
+}
+const all = Object.values(PLACES);
+/** The night above the clouds. `.d-way` are the eleven paths from one island to the next. */
+export const SKY_ART = `<svg viewBox="0 0 1000 860"><defs><symbol id="d-isle" viewBox="0 0 100 88" overflow="visible"><path d="M1 40 9 36 14 37C13 31 17 27 21 29 21 24 28 22 30 27 34 26 37 31 35 35L44 34V20L42 20 47 11 52 20 50 20V33L58 34C60 28 66 24 72 27 78 23 85 28 83 33 88 32 91 36 89 38L99 41 95 47 88 50 86 58 78 57 74 68 65 65 60 78 53 73 48 88 41 74 35 78 30 64 21 66 17 54 8 52Z"/></symbol></defs>
+<path d="M-520 470-300 300-60 262 130 96 330 84 520-60 760-90 1010-260H1400L1130-60 960-20 780 150 560 170 420 300 200 330 40 470-210 480-360 590Z" fill="#1f3076"/><path d="M-260 400-40 330 170 168 380 150 560 20 800-20 1060-190H1180L940-40 760 90 540 120 400 240 190 268 20 400-180 420Z" fill="#283d8c"/>
+<path d="${stars(58, 77, 7)}" fill="#dfe8ff"/><path class="d-wink" d="${stars(12, 4242, 5)}" fill="#fffdf6"/>
+${bank(800, 31, 60, 130, '#33499d', '#2a3f8c')}
+<g fill="none" stroke="#a8e6ff" stroke-width="4" stroke-linecap="round">${all.slice(1).map((b, i) => `<path class="d-way" data-i="${i + 1}" d="${way(all[i], b, ROOM.w / 100, ROOM.h / 100, ROOM.x, ROOM.y)}"/>`).join('')}</g></svg>`;
+/** … and what rolls by in front of it */
+export const CLOUD_ART = `<svg viewBox="0 0 1000 860"><g class="d-drift">${bank(858, 9, 70, 150, '#6f86dd', '#5a6fc0')}</g></svg>`;
+/** one side of the clouds one flies through on the way in */
+export const VEIL_ART = `<svg viewBox="0 0 500 1000" preserveAspectRatio="none"><path d="M-400-100H330a84 84 0 0 1 52 150 96 96 0 0 1 20 176 110 110 0 0 1 24 206 92 92 0 0 1-22 172 104 104 0 0 1-30 190 80 80 0 0 1-70 306H-400Z" fill="#c9d8fb"/><path d="M-400-100H262a84 84 0 0 1 52 150 96 96 0 0 1 20 176 110 110 0 0 1 24 206 92 92 0 0 1-22 172 104 104 0 0 1-30 190 80 80 0 0 1-70 306H-400Z" fill="#fffdf6"/></svg>`;
 
-/** A storm lantern. `.d-flame` grows with the progress, `.d-pane` is the light that fills the glass. */
-export const LAMP_ART = `<svg viewBox="0 0 300 470"><path d="M66 150C40 10 260 10 234 150" fill="none" stroke="#0c1330" stroke-width="24" stroke-linecap="round"/><path d="M66 150C40 10 260 10 234 150" fill="none" stroke="${BRS}" stroke-width="9" stroke-linecap="round"/>
-${P('M128 44H172V70H128Z', BR)}${P('M96 104C100 78 124 66 150 66S200 78 204 104Z', BR)}${P('M150 66C176 66 200 78 204 104H164C166 88 160 74 150 66Z', BRS, false)}${P('M78 104H222L210 138H90Z', BR)}${P('M78 122H216L210 138H90Z', BRS, false)}
-<path d="M54 146C44 230 44 300 60 372M246 146C256 230 256 300 240 372" fill="none" stroke="#0c1330" stroke-width="22" stroke-linecap="round"/><path d="M54 146C44 230 44 300 60 372M246 146C256 230 256 300 240 372" fill="none" stroke="${BR}" stroke-width="8" stroke-linecap="round"/>
-<path d="M104 138H196C236 186 236 262 200 318H100C64 262 64 186 104 138Z" fill="#26357a" ${INK}/><clipPath id="d-glass"><path d="M108 143H192C230 190 230 260 197 313H103C70 260 70 190 108 143Z"/></clipPath><g clip-path="url(#d-glass)"><g class="d-pane"><circle cx="150" cy="268" r="150" fill="#8a3f7a"/><circle cx="150" cy="268" r="118" fill="#e2603f"/><circle cx="150" cy="268" r="88" fill="#ff9c3c"/><circle cx="150" cy="268" r="60" fill="#ffc93c"/></g></g>
-<g class="d-flame"><path d="M150 176C160 204 196 226 192 266 189 296 172 310 150 310S111 296 108 266C105 238 134 220 150 176Z" fill="#ff5c4d"/><path d="M151 208C158 228 180 244 177 272 175 294 165 304 150 304S125 294 123 272C121 252 142 238 151 208Z" fill="#ffe27a"/><path d="M150 250C155 260 164 268 163 281 162 294 157 300 150 300S138 294 137 281C136 270 146 262 150 250Z" fill="#fffdf0"/></g>
-<path d="M112 160C92 194 90 232 100 268" fill="none" stroke="#fffdf6" stroke-width="10" stroke-linecap="round" opacity=".85"/><path d="M106 288 110 298" stroke="#fffdf6" stroke-width="10" stroke-linecap="round" opacity=".85"/>
-${P('M92 312H208L216 346H84Z', BR)}${P('M88 332H212L216 346H84Z', BRS, false)}${P('M66 346H234C254 366 258 398 250 424H50C42 398 46 366 66 346Z', '#e2473c')}${P('M196 346H234C254 366 258 398 250 424H50L48 410C130 414 196 400 196 346Z', '#a02a3a', false)}<path d="M78 366C72 378 70 388 70 398" stroke="#ffb3a0" stroke-width="10" stroke-linecap="round" fill="none"/>
-${P('M36 424H264V452H36Z', BR)}${P('M36 440H264V452H36Z', BRS, false)}${P('M214 326H262V342H214Z', BR)}<circle cx="268" cy="334" r="13" fill="${BRL}" ${INK}/></svg>`;
+/** four points, ring by ring: up, side, waist */
+const star = (u: number, s: number, w: number): string => `M0-${u} ${w}-${w * 1.1} ${s} 0 ${w} ${w * 1.1} 0 ${u}-${w} ${w * 1.1}-${s} 0-${w}-${w * 1.1}Z`;
+const CLAW = 'M150 372C92 366 46 318 34 246 26 196 34 142 60 92 62 152 72 196 96 232 116 262 138 282 150 292Z', FAR = 'M150 330C112 320 92 282 92 236 92 214 96 196 104 178 112 218 128 246 150 262Z';
+const both = (x: string): string => `${x}<g transform="matrix(-1 0 0 1 300 0)">${x}</g>`;
+/** The Hearth: a star in front of its sun, in four claws on a stone. `.d-flame` grows with the progress, `.d-pane` is the light round it. */
+export const HEARTH_ART = `<svg viewBox="0 0 300 470"><g class="d-pane"><circle cx="150" cy="176" r="250" fill="#ffbe3e" opacity=".16"/><circle cx="150" cy="176" r="182" fill="#ffd76a" opacity=".22"/></g>
+${both(P(FAR, '#8f9bd0'))}
+<g class="d-flame"><g transform="translate(150 176)">${P('M0-188C16-142 42-132 52-112 58-130 60-140 58-156 92-122 100-84 92-52 106-60 112-70 116-84 128-34 108 34 62 68 24 92-24 92-62 68-108 34-128-34-116-84-112-70-106-60-92-52-102-90-92-128-62-162-62-142-58-126-50-112-36-130-14-150 0-188Z', '#ff9f2e')}<path d="M0-140C14-108 34-98 42-78 50-88 54-96 56-108 76-82 82-58 78-34 84-38 90-44 94-54 98-18 84 24 50 50 20 68-20 68-50 50-84 24-98-18-94-54-90-44-84-38-78-34-82-58-76-82-56-108-54-96-50-88-42-78-34-98-14-108 0-140Z" fill="#ffc93c"/><circle r="74" fill="#fff0b4"/><circle r="62" fill="#ffdb5e"/><path d="${star(118, 92, 27)}" fill="#1f86ff" ${INK}/><path d="M0-118 27-29.700 92 0 0 0ZM0 118-27 29.700-92 0 0 0Z" fill="#8fdcff"/><path d="${star(86, 64, 20)}" fill="#fff"/></g></g>
+${both(`${P(CLAW, '#f1edf4')}<path d="M150 372C92 366 46 318 34 246 31 226 30 206 32 186 46 262 92 322 150 330Z" fill="#b9c0e6"/><path d="M52 236 62 262 80 284" fill="none" stroke="#31408c" stroke-width="7" stroke-linecap="round"/>`)}
+${P('M112 318H188L206 366H94Z', '#e9b64e')}${P('M70 362H230L246 404H54Z', '#f1edf4')}<path d="M62 384H238L244 400H56Z" fill="#b9c0e6"/><path d="M150 330 164 346 150 362 136 346Z" fill="#8fdcff" ${INK}/>
+${P('M30 404H270L286 458H14Z', '#dcdff2')}<path d="M22 432H278L284 454H16Z" fill="#9aa4d6"/><path d="M78 418V442M118 418V442M182 418V442M222 418V442" stroke="#31408c" stroke-width="6" stroke-linecap="round"/></svg>`;
 
-const WING = 'M50 40C38 14 12 4 4 12-2 24 12 44 34 48 18 50 14 64 24 70 36 74 48 60 50 46Z';
-export const MOTH_ART = `<svg viewBox="0 0 100 80"><g class="d-wing"><path d="${WING}" fill="#ffb9a6" stroke="#0c1330" stroke-width="5" stroke-linejoin="round"/><path d="M14 18C24 22 34 30 40 38 28 38 16 30 14 18Z" fill="#ff7a66"/></g><g transform="translate(100 0) scale(-1 1)"><g class="d-wing"><path d="${WING}" fill="#ffd9c8" stroke="#0c1330" stroke-width="5" stroke-linejoin="round"/><path d="M14 18C24 22 34 30 40 38 28 38 16 30 14 18Z" fill="#ff7a66"/></g></g><path d="M44 30C38 20 34 14 28 12M56 30C62 20 66 14 72 12" fill="none" stroke="#0c1330" stroke-width="4" stroke-linecap="round"/><ellipse cx="50" cy="46" rx="8" ry="19" fill="#fff3c4" stroke="#0c1330" stroke-width="5"/></svg>`;
+/** A small dragon that would like to sit there. Only its outline, and one eye. */
+export const DRAKE_ART = `<svg viewBox="0 0 100 80"><g fill="#0c1330" stroke="#0c1330" stroke-width="2" stroke-linejoin="round"><path class="d-wing" d="M48 40C50 24 44 10 30 2 33 12 30 17 24 20 30 22 30 27 26 31 33 30 37 33 37 39Z" opacity=".75"/><path d="M4 50C12 58 22 58 32 50 38 45 46 43 54 44 62 45 68 42 72 35L70 28 76 31 78 24 82 31C90 32 96 36 98 41 92 43 87 43 83 42 79 53 68 60 56 60L58 66 52 61 46 60 46 67 41 60C32 64 18 66 8 57L0 60Z"/><path class="d-wing" d="M58 46C62 28 56 12 42 2 46 14 42 20 35 24 42 26 42 32 37 37 46 36 50 40 50 46Z" stroke="#4a5fb0"/></g><circle class="d-eye" cx="85" cy="36" r="2.400" fill="#ffc93c"/></svg>`;

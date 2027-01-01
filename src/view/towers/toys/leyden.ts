@@ -83,10 +83,6 @@ function crackle(r: Rig, f: Frame, fx: TowerFx | null, tips: readonly string[], 
 function wind(r: Rig, f: Frame, name = 'pen0', k = 1): void { const p = r.j(name); p.ry = 0.25 * Math.sin(f.t * 0.9 + k) + kick(f.shot, 0.03, 0.2) * 0.3; p.rz = 0.05 - droop(f) * 1.0 + 0.07 * Math.sin(f.t * 2.1 + k); }
 /** the cloud: drifts on its tether, swells and sinks before the great act, flickers when it strikes. Lights from within through the heat of the tower */
 function animCloud(r: Rig, f: Act, k: number): number { const c = r.j('cloud'), d = droop(f), w = wound(f), a = landed(r, f), blow = a < 2.2 ? Math.pow(Math.max(0, Math.sin(a * 25.13 + 0.5)), 4) * (1 - a / 2.6) : 0; c.x = 0.07 * k * Math.sin(f.t * 0.6); c.z = 0.05 * k * Math.cos(f.t * 0.47); c.y = 0.05 * k * Math.sin(f.t * 0.9) - d * 0.22 * k - w * 0.3; c.s = (1 - 0.16 * f.dis) * (1 + 0.22 * w + 0.06 * blow + 0.05 * kick(f.shot, 0.03, 0.2)); c.sy = 1 + 0.03 * Math.sin(f.t * 1.4) - 0.1 * f.ant; r.data.heat = Math.max(r.data.heat * 0.08, blow, w * 0.9) * (1 - f.dis); return a; }
-/** sheet lightning inside the cloud: three places in its belly that flare up by turns, while it gathers and while it strikes */
-function within(r: Rig, f: Frame, fx: TowerFx | null, k: number): void {
-  const h = clamp01(r.data.heat * 1.15 - 0.15); if (!on(r, f, fx) || h < 0.02) return; const q = r.j('cloud').ry; for (let i = 0; i < 3; i++) { const s = Math.pow(0.5 + 0.5 * Math.sin(f.t * (13 + i * 4.3) + i * 2.1), 1.5), a = q + (i - 1) * 1.15; r.at('rain', _b); _b.x += Math.sin(a) * 0.8 * k; _b.z += Math.cos(a) * 0.55 * k; _b.y += (0.3 + 0.12 * i) * k; for (let j = 0; j < 2; j++) fx.sprite(Q.GLOW, _b, (j ? 0.5 : 0.95) * k * (0.8 + 0.3 * s), j ? C.pale : C.c, h * (0.2 + 0.6 * s), 0, 0, 0.7 * k + j * 0.05); }
-}
 /** the great act: eight bolts within two seconds, one after the other, from the belly of the cloud down to `targets` */
 function bolts(r: Rig, f: Frame, fx: TowerFx | null, a: number): void {
   const i = Math.floor(a * 4), u = (a * 4 - i) / 0.7; if (!on(r, f, fx) || a >= 2 || u >= 1 || !f.nt) return; const g = f.targets[i % f.nt], k = (1 - u) * (1 - f.dis); r.at('rain', _a); _a.x += 0.8 * Math.sin(i * 2.4); _a.z += 0.4 * Math.cos(i * 2.4);
@@ -133,7 +129,7 @@ export const leyden: Build = (b, v) => {
       b.drop(3, () => { b.at([-1.16, 0, 0.1], () => rod(b, 2.5, 0.22)); cable(b, [-1.14, 2.5, 0.08], [-0.46, top + 0.1, 0.04], 0.3); b.at([-1.16, 2.1, 0.1], () => b.part('pen0', [0, 0, 0], () => streamer(b, ROYAL, -1.3, 0.46, HEM))); });
     }, undefined, K); [[1.28, 0.3, 0.3], [-0.5, 0.72, 0.95], [0.3, 1.12, 0.8], [-0.6, 1.5, 0.2]].forEach(([x, y, z], i) => b.anchor('k' + i, x * K, (top + y) * K, z * K));
     if (t === 5) awaken(b, C, R, { y: (yc + 1.12) * K, r: 0.66, waist: 1.86, wr: 1.85, crown: stroke(b), ring: COPPER }); else b.light = { anchor: 'ball', color: C.lamp, intensity: 7, radius: 7, night: 0.7 };
-    return (r, f, fx) => { breathe(r, f, 0.5); animHoops(r, f, 5); animHeart(r, f, 0.6); const a = animCloud(r, f, t === 5 ? 1.5 : 1); wind(r, f); crackle(r, f, fx, ['rod', 'k0', 'k1', 'k2', 'k3'], 1.1); beacon(r, f, fx, 'ball', C, t === 5 ? 1.6 : 2.0); if (t === 5) { within(r, f, fx, 1.2); bolts(r, f, fx, a); rain(r, f, fx, 11, yc * K + 0.05, 1.25, 2.2); awakenAnim(r, f, fx, C); } };
+    return (r, f, fx) => { breathe(r, f, 0.5); animHoops(r, f, 5); animHeart(r, f, 0.6); const a = animCloud(r, f, t === 5 ? 1.5 : 1); wind(r, f); crackle(r, f, fx, ['rod', 'k0', 'k1', 'k2', 'k3'], 1.1); beacon(r, f, fx, 'ball', C, t === 5 ? 1.6 : 2.0); if (t === 5) { bolts(r, f, fx, a); rain(r, f, fx, 11, yc * K + 0.05, 1.25, 2.2); awakenAnim(r, f, fx, C); } };
   }
   // ---- Ring of Thunder
   const y0 = foot(b, v, R, C, { steps: true }), H = 1.86, top = y0 + H, yw = top + 1.16, N = 8; b.at([0, 0, 0], () => {
@@ -155,6 +151,6 @@ export const leyden: Build = (b, v) => {
     if (on(r, f, fx)) { // what has been saved runs round the wheel from knob to knob, more of it the longer it has waited; then all of it at once
       const hit = f.shot < 0.2 ? 1 - f.shot / 0.2 : 0, go = Math.max(sv, f.ant, g); for (let i = 0; i < N; i++) { const tk = Math.floor(f.t * 9 + i * 0.37), h = Math.abs(Math.sin(tk * 91.7 + i * 17.3) * 43758.5) % 1; r.at(tips[i], _a); if (h < go * 0.8 || hit > 0) { r.at(tips[(i + 1) % N], _b); fx.ribbon(RB.ARC, _a, _b, null, 0.04, 0.04, i % 2 ? C.pale : C.c, 1 - f.dis, i * 0.3, 0.13); } if (go > 0.3) fx.sprite(Q.SPARK, _a, 0.2 * go + 0.3 * hit, C.pale, 1 - f.dis, 0, tk * 0.7 + i, 0.25); if (hit > 0) { const o = r.root.position; _b.set(_a.x + (_a.x - o.x) * 0.9 * (1.3 - hit), _a.y - 0.5 * (1.3 - hit), _a.z + (_a.z - o.z) * 0.9 * (1.3 - hit)); fx.ribbon(RB.ARC, _a, _b, null, 0.1, 0.02, C.c, 1, i * 0.7, 0.2); } }
       if (f.shot < 0.45) { const o = r.root.position, u = f.shot / 0.45; _a.set(o.x, o.y + 0.14, o.z); fx.sprite(Q.RING, _a, 1.5 + 4.2 * back(u, 0), C.c, 1 - u, 0, 0, 0.26 * (1 - u) + 0.04); } }
-    beacon(r, f, fx, 'ball', C, 2.0); if (t === 5) { r.j('cloud').ry = -f.spin * 0.3; within(r, f, fx, 1.2); bolts(r, f, fx, a); rain(r, f, fx, 9, (yw + 0.9) * K, 1.2, 1.5); awakenAnim(r, f, fx, C); }
+    beacon(r, f, fx, 'ball', C, 2.0); if (t === 5) { r.j('cloud').ry = -f.spin * 0.3; bolts(r, f, fx, a); rain(r, f, fx, 9, (yw + 0.9) * K, 1.2, 1.5); awakenAnim(r, f, fx, C); }
   };
 };

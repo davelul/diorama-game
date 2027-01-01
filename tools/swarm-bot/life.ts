@@ -1,7 +1,9 @@
 /** One player's first evenings: nights, gold, sewing box, errands. Answers: is there something new after every night, and when is the first morning? */
 import type { StageDef } from '@/swarm/stages/types';
 import type { Skill } from '@/swarm/sim/bot';
-import { STAGE_IDS, type HeroId, type StageId } from '@/swarm/types';
+import { HERO_IDS } from '@/sim/types';
+import { PASSIVE_IDS, STAGE_IDS, WEAPON_IDS, type HeroId, type StageId } from '@/swarm/types';
+import { RELIC_IDS } from '@/swarm/content/relics';
 import { ERRANDS } from '@/swarm/content/errands';
 import { kitOf } from '@/swarm/content/kit';
 import { buyMeta, drawerOpen, META, spentMeta } from '@/swarm/content/meta';
@@ -21,5 +23,5 @@ export function life(st: Partial<Record<StageId, StageDef>>, skill: Skill, runs:
     const out = settle(p, s, 0), before = spentMeta(out.profile), shopped = shop(out.profile), after = claim(shopped.p); p = after.profile; hours += (s.time + 60) / 3600; for (const u of [...out.report.unlocked, ...after.gifts]) if (u.kind === 'figure' || u.kind === 'stage') mark(u.id, i); if (r.won && (night === 1 || night === 5 || night === 10) && !way.some((w) => w.startsWith(`night ${night} won`))) mark(`night ${night} won`, i); const fresh2 = out.report.unlocked.length + after.gifts.length + (out.report.errands.length ? 1 : 0), any = fresh2 + shopped.bought.length; news.push(any); if (!any) { blank++; blanks++; } else blank = 0; void blank; for (const h of openFigures(p)) if (p.heroes[h]) { const x = p.heroes[h]!; if (!x.trait) x.trait = 1; }
     if (long || i < 40 || i % 10 === 9 || r.won) console.log(`${String(i + 1).padStart(3)} ${hours.toFixed(1).padStart(5)} h  ${stage} ${night} ${hero.padEnd(6)} ${now.padEnd(4)} ${r.won ? 'WON ' : 'lost'} ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, '0')} level ${String(r.level).padStart(2)}  +${String(out.report.gold).padStart(4)} gold (box ${before}→${spentMeta(p)})  ${[...out.report.unlocked, ...after.gifts.filter((g) => g.kind !== 'gold')].map((u) => `${u.kind} ${u.id}`).join(', ') || '-'}${shopped.bought.length ? `  | sewed ${shopped.bought.length}` : ''}`);
   }
-  console.log(`\nthe way, in nights (hours at the table): ${way.join(', ')}`); console.log(`after ${runs} nights, ${hours.toFixed(1)} hours: ${p.dawns} mornings, ${p.done.length}/${ERRANDS.length} errands, sewing box ${spentMeta(p)} of ${META.reduce((a, d) => a + d.cost.reduce((x, y) => x + y, 0), 0)} gold (earned ${p.earned}), weapons ${openWeapons(p).length}/22, passives ${openPassives(p).length}/16, relics ${openRelics(p).length}/34, figures ${openFigures(p).length}/6, arenas ${openStages(p).length}/6\nnights with nothing new at all: ${blanks} (of the first 25: ${news.slice(0, 25).filter((n) => !n).length})`);
+  console.log(`\nthe way, in nights (hours at the table): ${way.join(', ')}`); console.log(`after ${runs} nights, ${hours.toFixed(1)} hours: ${p.dawns} mornings, ${p.done.length}/${ERRANDS.length} errands, sewing box ${spentMeta(p)} of ${META.reduce((a, d) => a + d.cost.reduce((x, y) => x + y, 0), 0)} gold (earned ${p.earned}), weapons ${openWeapons(p).length}/${WEAPON_IDS.length}, talismans ${openPassives(p).length}/${PASSIVE_IDS.length}, relics ${openRelics(p).length}/${RELIC_IDS.length}, Wardens ${openFigures(p).length}/${HERO_IDS.length}, islands ${openStages(p).length}/${STAGE_IDS.length}\nnights with nothing new at all: ${blanks} (of the first 25: ${news.slice(0, 25).filter((n) => !n).length})`);
 }

@@ -29,9 +29,9 @@ const VIEWS: Record<string, string> = {
   idle: 'items=pair/idle:5.2:18&cam=0,9,8.2,0.55,1.05,0,26', night: 'items=y/idle:3:24:-0.75,g/sit:3:-8:0.75:-.3&day=.78&cam=0,8,7.6,0.55,1.0,0,26', behind: 'items=pair/idle:5.2:160&cam=0,16,9,-0.55,1.0,0,26',
   attack: 'items=y/at2:.07:70&cam=0,7,8.4,1.3,1.0,0,26&color=0', dash: 'items=y/dash:.2:72&cam=0,7,7,0.3,0.85,0,26&color=3',
   'leap-strip': 'strip=y/a:5:.06:.38:75:2.5&cam=0,5,18.2,0.5,1.9,0,26', leap: 'items=y/a:.25:60&cam=0,2,6.8,0.4,2.2,0,26&color=3', b: 'items=pair/b:.15:50&cam=0,6,8.2,0.9,1.05,0,26&color=2', howl: 'items=pair/c:.55:30&cam=-4,5,7.5,0.45,1.3,0,26',
-  r: 'items=y/r:1.15:20&cam=0,5,6.8,0,1.35,0,26&color=0', 'r-pack': 'items=pack/6.5:.3:40:1.2:1.4,y/r:1.15:24:-1.8:-2.4&day=.72&cam=8,20,13,0,0.9,0,26&color=0',
+  r: 'items=y/r:1.15:20&cam=0,5,7.3,0,1.22,0,26&color=0', 'r-pack': 'items=pack/6.5:.3:40:1.2:1.4,y/r:1.15:24:-1.8:-2.4&day=.72&cam=8,20,13,0,0.9,0,26&color=0',
   ride: 'items=ride/run:.66:64&cam=0,7,7.2,0.2,1.2,0,26', 'ride-front': 'items=ride/run:.60:28&cam=-6,6,7.2,0.1,1.2,0,26&color=3', run: 'strip=y/run:4:0:.42:76:2.75&cam=0,6,15.6,0.1,1.1,0,26',
-  gallop: 'strip=g/6.5:4:0:.36:80:3.4&cam=0,8,18.8,-0.1,0.9,0,26', trot: 'strip=g/2.2:4:0:.5:80:3.1&cam=0,8,16.3,0,0.9,0,26', victory: 'items=pair/victory:2.8:10&cam=-15,8,7.6,0.5,1.15,0,26&color=2',
+  gallop: 'strip=g/6.5:4:0:.36:80:3.4&cam=0,8,18.8,-0.1,0.9,0,26', trot: 'strip=g/2.2:4:0:.5:80:3.1&cam=0,8,17.4,0,0.9,0,26', victory: 'items=pair/victory:2.8:10&cam=-15,8,7.6,0.5,1.15,0,26&color=2',
   emotes: 'items=y/mend:.5:25:-2.5,y/hello:.6:10:-.8,y/cheer:.55:15:1.0,y/defeat:2:30:2.7&cam=0,6,11,0,1.3,0,26', closer: `items=${CAST4},ride/run:.66:80:-1:3.6::3&cam=0,42,30,0.2,0.4,1,26&look=0`, play: `items=${CAST4},ride/run:.66:80:-1.4:3.8::3,y/run:.3:70:3.4:3.4::0,linnea/idle:1.5:20:-5:3::1&cam=0,50,56,0.2,0.4,1,25&look=0`,
 };
 interface Cast { fig?: HeroFigure; pack?: Wolves }

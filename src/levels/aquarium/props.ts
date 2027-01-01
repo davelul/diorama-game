@@ -15,6 +15,25 @@ export const arcAt = (t: number, r = CURTAIN.r): V3 => { const a = lerp(ARC[0], 
 /** things that stand on their own, and how much room they take (land.ts gives each its collider) */
 export const LONE = { columns: [[-9.6, -13.4], [10.6, -13.2]], pearls: [27, -8], lantern: [-9, -10], anemone: [-26.5, 20], kelp: [-20.8, -23.2], horse: [20.8, 21.6], star: [19.5, 8], rune: [-4, 23] } as const;
 
+/** A jelly that has chosen a place to sleep: it hangs from a bent branch of red coral, and the branch has grown out of a stone full of holes */
+export function sleeper(b: Batch, low: boolean): void {
+  b.at(g0(...LONE.lantern), 0.3, () => {
+    const C0 = lin('#8f2f6a'), C1 = lin('#ff6f7e'), C2 = lin('#ffd6c4'), skin = (_x: number, y: number): V3 => mixV(mixV(C0, C1, smooth(0.1, 1.5, y)), C2, smooth(2.2, 3.1, y));
+    const lump = (r: number, n: number, o: number): ReturnType<typeof ball> => ball(r, n).warp((q) => { const k = 1 + 0.15 * Math.sin(q[0] * 7 / r * 0.5 + o) * Math.sin(q[1] * 6 / r * 0.5 + o * 2) + 0.11 * Math.sin(q[2] * 8 / r * 0.5 + q[0] * 3 / r - o); q[0] *= k; q[1] *= k * 0.66; q[2] *= k * 0.94; }).smooth();
+    b.add(lump(0.52, low ? 10 : 18, 1.3), 'stone', { at: [-0.06, 0.06, 0], rot: 0.5, color: '#b98aa8', jitter: 0 }); b.add(lump(0.30, 12, 4.1), 'stone', { at: [0.36, 0, 0.30], color: '#d6a2b4', jitter: 0 });
+    for (const [x, y, z, r] of [[0.02, 0.26, 0.38, 0.085], [-0.28, 0.20, 0.31, 0.06], [0.24, 0.22, 0.26, 0.055], [-0.40, 0.16, 0.06, 0.07], [0.33, 0.12, 0.53, 0.05]]) b.add(ball(r, 8).scale(1, 1, 0.5), 'matte', { at: [x, y, z], rot: [-0.5, Math.atan2(x, z), 0], color: '#5a2c5e', jitter: 0 });
+    const bow: V3[] = [[-0.10, 0.05, 0], [-0.26, 0.75, 0.05], [-0.20, 1.55, -0.03], [-0.06, 2.30, 0.03], [0.14, 2.86, 0], [0.46, 3.02, 0], [0.64, 2.78, 0]], limb = (q: V3[], r0: number, r1: number): void => { b.add(tube(q, (t) => lerp(r0, r1, Math.pow(t, 0.8)) * (1 + 0.07 * Math.sin(t * 34 + q[0][0] * 9)), { around: low ? 7 : 9, seg: low ? 10 : 22 }).paint(skin), 'coral', { color: '#ffffff', jitter: 0 }); const e = q[q.length - 1]; b.add(ball(r1 * 1.35, 8), 'coral', { at: e, color: '#fff0e4', jitter: 0 }); };
+    limb(bow, 0.155, 0.055); limb([[-0.23, 1.05, 0.02], [-0.52, 1.42, 0.10], [-0.58, 1.86, 0.06]], 0.09, 0.05); limb([[-0.54, 1.50, 0.10], [-0.78, 1.66, 0.20]], 0.06, 0.045); limb([[-0.19, 1.60, -0.02], [0.10, 1.86, -0.16], [0.16, 2.16, -0.20]], 0.075, 0.045); limb([[-0.02, 2.40, 0.02], [-0.26, 2.70, 0.10], [-0.24, 3.02, 0.08]], 0.075, 0.042); limb([[0.20, 2.90, 0], [0.22, 3.16, -0.10], [0.34, 3.34, -0.12]], 0.06, 0.04);
+    b.at([0.64, 2.35, 0], 0, () => {
+      b.add(tube([[0, 0.46, 0], [0.02, 0.36, 0]], 0.03, { around: 5, seg: 2 }), 'glow', { color: '#ffb6f0', jitter: 0 }); b.add(lathe([[0.47, -0.05], [0.45, 0.09], [0.31, 0.30], [0.12, 0.40], [0, 0.42]], 24, { bevel: 0, shape: (a, t) => 1 + 0.07 * Math.cos(a * 8) * (1 - t) }), ['glow', { emissive: 3.2 }], { color: '#d79bff', jitter: 0 });
+      // the hem is a frill, and it trails what every jelly trails
+      b.add(sheet(low ? 32 : 64, 2, (u, v) => { const a = u * TAU, r = (0.46 + 0.07 * v) * (1 + 0.05 * Math.cos(a * 8)); return [Math.sin(a) * r, -0.04 - 0.09 * v - 0.035 * Math.cos(a * 16) * v, Math.cos(a) * r]; }).paint((_x, y) => mixV(lin('#c07aff'), lin('#ffd0f6'), smooth(-0.03, -0.13, y))), 'glow', { color: '#ffffff', jitter: 0 });
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, r = i % 2 ? 0.34 : 0.16, l = i % 2 ? 0.75 : 1.05; b.add(tube([[Math.sin(a) * r, 0, Math.cos(a) * r], [Math.sin(a + 0.4) * r * 1.2, -l * 0.5, Math.cos(a + 0.4) * r * 1.2], [Math.sin(a) * r, -l, Math.cos(a) * r]], (t) => lerp(0.05, 0.016, t), { around: 5, seg: 8 }), 'glow', { color: i % 2 ? '#8fd8ff' : '#ffb6f0', jitter: 0 }); }
+    });
+    twigs(b, [-0.52, 0, 0.16], 0.55, '#c86ae0', '#f6d6ff', 5); twigs(b, [0.16, 0, -0.46], 0.5, '#ffb35c', '#fff0b8', 5); b.light([0.64, 2.2, 0.2], { color: '#c89aff', intensity: 14, radius: 7, night: 1, priority: 1.5 });
+  });
+}
+
 /** A knight of stone, on one knee since before the sea came. The trident is real. */
 function guardian(b: Batch): V3 {
   let out: V3 = [0, 0, 0]; const S = '#a9b6d6', D = '#8490bc', L = '#cdd8ee';
@@ -84,7 +103,7 @@ export function buildProps(engine: Engine): Props {
 
   // ---------------------------------------------------------------- what was here before the palace: two columns, a lamp, stones with signs
   LONE.columns.forEach(([x, z], i) => { pillar(b, { at: g0(x, z, -0.15), rot: i * 0.7, h: 5.4, r: 0.56, kind: 'fluted', broken: 0.30, surface: 'marble', color: '#f3ecf6' }); b.at(g0(x, z), 0, () => { b.add(ring(0.66, 0.06, 26, 6), 'gold', { at: [0, 0.62, 0] }); b.add(lathe([[0.62, 0], [0.60, 0.9], [0, 0.95]], 14, { bevel: 0.05 }).rot(0, 0, 1.5), 'marble', { at: [i ? 1.0 : -0.9, 0.36, 0.55], rot: i ? 0.5 : 2.4, color: '#e6dcec' }); twigs(b, [0.1, 3.95, 0], 0.7, i ? '#c86ae0' : CORAL, i ? '#f6d6ff' : '#ffe3d0', 6); twigs(b, [i ? -0.9 : 0.9, 0, 0.2], 0.8, i ? AQUA : '#ffb35c', i ? '#e4fff6' : '#fff0b8', 5); }); });
-  b.at(g0(...LONE.lantern), 0.3, () => { b.add(lathe([[0.42, -0.2], [0.42, 0.10], [0.26, 0.22], [0.12, 0.34], [0.09, 1.6], [0.07, 2.2]], 12, { bevel: 0.02 }), 'gold'); b.add(tube([[0, 2.1, 0], [0, 2.75, 0], [0.30, 3.02, 0], [0.62, 2.84, 0]], (t) => lerp(0.07, 0.045, t), { around: 7, seg: 14 }), 'gold'); b.at([0.62, 2.35, 0], 0, () => { b.add(lathe([[0.46, -0.04], [0.43, 0.10], [0.30, 0.30], [0.12, 0.40], [0, 0.42]], 20, { bevel: 0, shape: (a, t) => 1 + 0.06 * Math.cos(a * 8) * (1 - t) }), ['glow', { emissive: 3.2 }], { color: '#d79bff', jitter: 0 }); b.add(ring(0.45, 0.05, 24, 6), 'gold', { at: [0, -0.03, 0] }); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, r = i % 2 ? 0.32 : 0.16, l = i % 2 ? 0.75 : 1.05; b.add(tube([[Math.sin(a) * r, 0, Math.cos(a) * r], [Math.sin(a + 0.4) * r * 1.2, -l * 0.5, Math.cos(a + 0.4) * r * 1.2], [Math.sin(a) * r, -l, Math.cos(a) * r]], (t) => lerp(0.05, 0.02, t), { around: 5, seg: 8 }), 'glow', { color: i % 2 ? '#8fd8ff' : '#ffb6f0', jitter: 0 }); } }); b.light([0.62, 2.2, 0.2], { color: '#c89aff', intensity: 14, radius: 7, night: 1, priority: 1.5 }); });
+  sleeper(b, low);
   b.at(g0(P.sign.x, P.sign.z), 0.12, () => { stele(b, 1.15, 1.4, [1, 6]); twigs(b, [0.72, 0, -0.1], 0.5, CORAL, '#ffe3d0', 5); }); b.at(g0(...LONE.rune), -0.2, () => { stele(b, 0.95, 1.6, [8, 2, 4], '#c3b7de'); twigs(b, [-0.6, 0, 0.1], 0.5, '#4fd8c8', '#e4fff6', 5); });
 
   // ---------------------------------------------------------------- the pearl bed: four oysters, asleep with their mouths open

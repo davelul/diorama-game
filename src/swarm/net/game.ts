@@ -34,7 +34,7 @@ function plain(v: unknown, depth = 0): boolean {
 }
 /** every value of `like` is there and of the same sort */
 const same = (like: object, v: unknown): boolean => typeof v === 'object' && v !== null && Object.entries(like).every(([k, a]) => { const b = (v as Record<string, unknown>)[k]; return a === null || b === null ? a === b || typeof b === 'object' : typeof a === typeof b && Array.isArray(a) === Array.isArray(b); });
-const HERO: Partial<SwarmHero> = { id: 0, playerId: '', name: '', hero: 'linnea', color: 0, x: 0, z: 0, state: 'alive', hp: 0, maxHp: 0, shield: 0, lives: 0, weapons: [], passives: [], relics: [], buffs: [], gold: 0, rerolls: 0, banishes: 0, skips: 0 };
+const HERO: Partial<SwarmHero> = { id: 0, playerId: '', name: '', hero: 'linnea', color: 0, x: 0, z: 0, state: 'alive', hp: 0, maxHp: 0, shield: 0, lives: 0, weapons: [], passives: [], relics: [], buffs: [], gold: 0, rerolls: 0, banishes: 0, skips: 0, aAt: 0, aMax: 0, againAt: 0 };
 const STATE = { tick: 0, time: 0, phase: '', dawn: 0, level: 0, xp: 0, xpNext: 0, heroes: [], foes: [], shots: [], areas: [], helpers: [], drops: [], crates: [], shrines: [], bosses: [], kills: 0, score: 0, stats: {} };
 /** `p`: the packets it was made with. A night that was begun before an update is over. */ type Box = SwarmSave & { p: number };
 function save(v: unknown): Box | null {

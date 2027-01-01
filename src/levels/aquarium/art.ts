@@ -5,7 +5,7 @@ import { buildTerrain, mask as m } from '@/kit/terrain';
 import { buildPlinth } from '@/kit/plinth';
 import { buildDeep } from './deep';
 import { ISLE, grow } from './isle';
-import { ATMOSPHERE } from './hours';
+import { ATMOSPHERE, nightSand } from './hours';
 import { buildPalace } from './palace';
 import { buildWreck } from './wreck';
 import { buildProps } from './props';
@@ -33,7 +33,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
       { tex: 'sand', color: '#3c8fc6', scale: 1.5, mask: m.patches(0.10, 0.13, 0.05, 21) },
       { tex: 'sand', color: '#2380a0', mask: m.onSlope(0.8, 1.15) },
     ],
-  }); lap('terrain'); await tick();
+  }); nightSand(land.mesh.material as THREE.Material, true); lap('terrain'); await tick();
   const isle = buildPlinth(engine, def, { strata: [{ tex: 'coralSand', thick: 0.8, tint: '#f7e8c8', out: 0 }, { tex: 'gravel', thick: 0.6, color: '#c98fa6', scale: 0.6, flat: 0.8, out: 0 }, { tex: 'pebbles', flat: 1, color: '#d88a98', out: 0 }], island: { ...ISLE, turf: ['#cf6f92', '#ffbfae'], dress: grow } }); group.add(land.group, isle.group); bin.push(land, isle); deep.calm((x, z) => land.field.road(x, z), (x, z) => land.field.plot(x, z)); lap('isle'); await tick();
   const palace = buildPalace(engine, def); group.add(palace.group); bin.push(palace); lap('palace'); await tick();
   const ship = buildWreck(engine); group.add(ship.group); bin.push(ship); lap('wreck'); await tick();

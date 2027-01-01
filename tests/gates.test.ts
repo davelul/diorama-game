@@ -10,6 +10,7 @@ import { AIR } from '@/kit/gates/air';
 import { lookOf } from '@/kit/gates/look';
 import { outline } from '@/kit/gates/shapes';
 import { Rng } from '@/core/rng';
+import { gateSize, setGateMouths, type GateMouth } from '@/view/gates-emerge';
 import { GROW, Room, cardBox, clearings, type Growth } from '@/view/gates-notice';
 import { NOTICE_DOWN, NOTICE_LEAN, noticeWidth } from '@/ui/notice';
 import type { GateSet } from '@/kit/gates';
@@ -32,6 +33,10 @@ function inTheDark(style: string, air: boolean, w: number, depth: number): strin
 }
 
 describe('gates', { timeout: 120000 }, () => {
+  it('a star balloon comes folded out of a low opening and is itself three units on', () => {
+    const mouth = (h: number): GateMouth => ({ x: 0, y: 2, z: 0, heading: 0, w: 1.6, h, s: 3, air: true, dark: new THREE.Color(), depth: 3 }); setGateMouths([mouth(1.3), mouth(2.4)], 0);
+    expect(gateSize('balloon', 1, 2)).toBeCloseTo(0.55); expect(gateSize('balloon', 1, 6.1)).toBe(1); expect(gateSize('balloon', 2, 2), 'room enough').toBe(1); expect(gateSize('wyvern', 1, 2)).toBe(1); expect(gateSize('balloon', 0, 2)).toBe(1);
+  });
   it.each(LEVEL_ORDER.map((id) => [id]))('%s: every road and air route begins in a gate on the slab, clear of roads, plots and heroes', async (id) => {
     const def: LevelDef = await loadDef(id), plans = planGates(def), walls = gateColliders(plans); expect(plans.length).toBe(def.paths.length + def.airPaths.length); expect(plans.length).toBeLessThanOrEqual(10);
     for (const p of [...def.paths, ...def.airPaths]) expect(p.gate, id).toBeTruthy();

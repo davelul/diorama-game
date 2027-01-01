@@ -14,12 +14,12 @@ const run = (load: Loadout, sec: number, hour = HOURS['8'], seed = 7): Bench => 
 const sound = (b: Bench): void => { const s = b.w.state; for (const o of [...s.shots, ...s.areas, ...s.foes, ...s.heroes, ...s.helpers]) for (const [k, v] of Object.entries(o)) if (typeof v === 'number') expect(Number.isFinite(v), `${k} of ${JSON.stringify(o).slice(0, 90)}`).toBe(true); };
 
 describe('weapons, passive things, curiosities: words and numbers', () => {
-  it('22 weapons say in both languages what each level does, short enough for a card', () => {
-    expect(WEAPON_IDS.length).toBe(22);
+  it('26 weapons say in both languages what each level does, short enough for a card', () => {
+    expect(WEAPON_IDS.length).toBe(26);
     for (const id of WEAPON_IDS) { const d = WEAPONS[id]; words(d.name, id, 24); words(d.desc, id, 120); words(d.evo.name, id, 24); words(d.evo.desc, id, 130); expect(d.levels.length).toBe(7); d.levels.forEach((t, i) => { words(t, `${id} ${i + 2}`, 64); expect(armLine(id, i + 2)).toBe(t); }); expect(PASSIVE_IDS).toContain(d.evo.with); }
   });
   it('every level changes a number, and evolving changes more than one', () => { for (const id of WEAPON_IDS) { for (let l = 2; l <= 8; l++) expect(JSON.stringify(armNums(id, l)), `${id} ${l}`).not.toBe(JSON.stringify(armNums(id, l - 1))); expect(armNums(id, 8, true)).not.toEqual(armNums(id, 8)); } });
-  it('16 passive things with five levels, each with a word for it, and the 22 evolutions among them', () => { expect(PASSIVE_IDS.length).toBe(16); let n = 0; for (const id of PASSIVE_IDS) { const p = PASSIVES[id]; words(p.name, id, 26); words(p.desc, id, 110); expect(p.levels.length).toBe(5); p.levels.forEach((t) => words(t, id, 64)); n += evolutionOf(id).length; } expect(n).toBe(22); });
+  it('16 passive things with five levels, each with a word for it, and the 26 evolutions among them', () => { expect(PASSIVE_IDS.length).toBe(16); let n = 0; for (const id of PASSIVE_IDS) { const p = PASSIVES[id]; words(p.name, id, 26); words(p.desc, id, 110); expect(p.levels.length).toBe(5); p.levels.forEach((t) => words(t, id, 64)); n += evolutionOf(id).length; } expect(n).toBe(26); });
   it('curiosities and boons: a name, a rule, and a card for the cabinet', () => { expect(RELIC_IDS.length).toBeGreaterThanOrEqual(30); for (const id of RELIC_IDS) { const r = RELICS[id]; words(r.name, id, 28); words(r.desc, id, 170); words(r.note, id, 130); } expect(RELIC_IDS.filter((id) => RELICS[id].start).length).toBeGreaterThanOrEqual(12); for (const id of BOON_IDS) { words(BOONS[id].name, id, 26); words(BOONS[id].desc, id, 80); } });
 });
 
@@ -37,8 +37,8 @@ describe('weapons at work', { timeout: 120000 }, () => {
     const b = run({ weapons: [['marbles', 8, true]], passives: boost }, 10), l = b.w.state.shots.filter((q) => q.kind === 'marble'); expect(l.filter((q) => q.r > 1.2).length).toBe(1); expect(l.length).toBeLessThanOrEqual(5); expect(l.filter((q) => q.r > 0.61).length).toBe(1);
   });
   it('one more of everything is felt by whatever counts its shots', () => { for (const id of ['longbow', 'musket', 'mortar', 'planes', 'scissors', 'needle'] as WeaponId[]) { const b = run({ weapons: [[id, 1]] }, 18, HOURS['4']), c = run({ weapons: [[id, 1]], passives: [['spool', 5]] }, 18, HOURS['4']); expect(c.w.state.heroes[0].damage, id).toBeGreaterThan(b.w.state.heroes[0].damage * 1.1); } });
-  it('four figures with six evolved weapons each among 450 pests: the air stays clear enough', () => {
-    const heroes: HeroId[] = ['naal', 'tinn', 'rune', 'saga'], b = new Bench({ ...HOURS.e, heads: 450, hp: 30 }, heroes.map((hero, i) => ({ hero, weapons: Array.from({ length: 6 }, (_, k) => [WEAPON_IDS[(i * 6 + k) % 22], 8, true] as [WeaponId, number, boolean]), passives: [['spool', 5], ['magnifier', 5], ['clockwork', 5]] })), 3); b.w.god = true; const t: number[] = []; for (let i = 0; i < 240; i++) { const a = b.armMs; b.step('mid'); t.push(b.armMs - a); } sound(b); t.sort((x, y) => x - y);
+  it.each([[['naal', 'tinn', 'rune', 'saga'], 0], [['tora', 'embla', 'ylva', 'ravn'], 20]] as [HeroId[], number][])('four figures with six evolved weapons each among 450 pests: the air stays clear enough (%s)', (heroes, from) => {
+    const b = new Bench({ ...HOURS.e, heads: 450, hp: 30 }, heroes.map((hero, i) => ({ hero, weapons: Array.from({ length: 6 }, (_, k) => [WEAPON_IDS[(from + i * 6 + k) % WEAPON_IDS.length], 8, true] as [WeaponId, number, boolean]), passives: [['spool', 5], ['magnifier', 5], ['clockwork', 5]] })), 3); b.w.god = true; const t: number[] = []; for (let i = 0; i < 240; i++) { const a = b.armMs; b.step('mid'); t.push(b.armMs - a); } sound(b); t.sort((x, y) => x - y);
     expect(b.counts.shots).toBeLessThanOrEqual(300); expect(t[60]).toBeLessThan(3);   // the machine may be busy: the quieter quarter must be quick
   });
 });
@@ -54,5 +54,5 @@ describe('what bends the rules', { timeout: 120000 }, () => {
   });
   it('a Loose Thread holds once', () => { const t = alone(['loosethread']); struck(t.me, t.b, 900); expect(t.me.h.state).toBe('alive'); expect(t.me.h.hp).toBeGreaterThan(0); t.b.w.state.time += 5; struck(t.me, t.b, 900); expect(t.me.h.hp).toBeLessThanOrEqual(0); });
   it('Ice Tongs: the first blow on ice counts threefold', () => { const blow = (relics: string[]): number => { const { b, me } = alone(relics), m = b.w.spawn('stag', 5, 0, { hp: 1e5 }); m.armour = 0; b.w.ail(m, 'freeze', 2); const was = m.f.hp; b.w.hurt(m, 100, { by: me.slot, src: 'iron' }); return was - m.f.hp; }; expect(blow(['icetongs']) / blow([])).toBeCloseTo(3, 1); });
-  it('all six great abilities are felt', () => { for (const hero of Object.keys(ULTS) as HeroId[]) { const b = new Bench(HOURS['4'], [{ hero, weapons: [['pins', 1]] }], 4); b.w.god = true; for (let i = 0; i < 60; i++) b.step('near'); const h = b.w.state.heroes[0]; h.weapons.length = 0; const was = h.damage; h.ult = 1; b.heroes.ult(b.w.heroes[0]); for (let i = 0; i < 210; i++) b.step('near'); sound(b); expect(h.damage - was, hero).toBeGreaterThan(200); } });
+  it('all ten great abilities are felt', () => { expect(Object.keys(ULTS).length).toBe(10); for (const hero of Object.keys(ULTS) as HeroId[]) { const b = new Bench(HOURS['4'], [{ hero, weapons: [['pins', 1]] }], 4); b.w.god = true; for (let i = 0; i < 60; i++) b.step('near'); const h = b.w.state.heroes[0]; h.weapons.length = 0; const was = h.damage; h.ult = 1; b.heroes.ult(b.w.heroes[0]); for (let i = 0; i < 210; i++) b.step('near'); sound(b); expect(h.damage - was, hero).toBeGreaterThan(200); } });
 });

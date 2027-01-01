@@ -2,10 +2,11 @@
 import { ball, beam, box, chain, cyl, extrude, hexa, lathe, prism, ring, shade, sheet, tube, type Batch, type V2, type V3 } from '@/kit';
 import { smooth } from '@/core/math';
 import * as THREE from 'three';
-import { LAYER, U } from '@/render/shared';
+import { LAYER } from '@/render/shared';
 import { Runes } from '../temple/runes';
 import { RING } from './isle';
 import { PLACES as P, ground } from './land';
+import { PREMULTIPLIED, heat } from './fx';
 
 export const BONE = '#eadcc2', STONE = '#8f88b4', STONE2 = '#a59ec6', DARK = '#4a4166', GOLD = '#f0b64a', STEEL = '#9fa8cc', EMBER = '#ff8a34';
 /** the slab where the wonder is used: round the lever */
@@ -94,12 +95,7 @@ export function blow(x: number, z: number, R: number, y: (x: number, z: number) 
   const at = (rr: number, a: number): V3 => { const px = x + Math.sin(a) * rr, pz = z - Math.cos(a) * rr; return [px, y(px, pz) + 0.07, pz]; }, n = 120, P0: number[] = [], A0: number[] = [];
   for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, b = ((i + 1) / n) * 6.2832, A = at(R, a), B = at(R, b), q = [[A, a, 0], [B, b, 0], [B, b, 1], [A, a, 0], [B, b, 1], [A, a, 1]] as [V3, number, number][]; if (Math.abs(A[1] - B[1]) > 0.35) continue; /* not over a step */ for (const [p, t, h] of q) { P0.push(p[0], p[1] - 0.05 + h * 0.95, p[2]); A0.push(h, (t / 6.2832) * 0.9, 5, t * R); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P0, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(A0, 4)); g.computeBoundingSphere(); const fill = { value: 0 }, surge = { value: 0 }, flame = { value: 0 };
-  const m = new THREE.ShaderMaterial({ name: 'forge-blow', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, uniforms: { uTime: U.uTime, uFill: fill, uSurge: surge, uFlame: flame },
-    vertexShader: 'attribute vec4 aR; uniform float uFill; varying vec4 vR; void main(){ vR = aR; gl_Position = uFill < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */`uniform float uTime, uFill, uSurge, uFlame; varying vec4 vR; void main(){ float t = vR.y, on = smoothstep(t - 0.005, t + 0.03, uFill * 1.04); if (on < 0.01) discard; vec3 c; float a;
-      if (vR.z > 4.0) { float u = vR.w, h = (0.30 + 0.34 * (0.5 + 0.5 * sin(u * 2.3 + 1.7 * sin(u * 1.1 + uTime * 2.6))) + 0.30 * pow(0.5 + 0.5 * sin(u * 5.3 - uTime * 4.1), 2.0)) * uFlame, k = vR.x / max(h, 0.001), px = fwidth(k) * 1.2; if (k > 1.0 || h < 0.02) discard; c = mix(vec3(1.9, 1.05, 0.30), vec3(1.7, 0.42, 0.06), smoothstep(0.36 - px, 0.36 + px, k)); c = mix(c, vec3(0.95, 0.12, 0.04), smoothstep(0.70 - px, 0.70 + px, k)); a = 0.86 * (1.0 - smoothstep(1.0 - 2.0 * px, 1.0, k)); }
-      else { float e = abs(vR.x), px = fwidth(vR.x) * 1.2, heart = smoothstep(0.50 + px, 0.50 - px, e), front = smoothstep(0.14, 0.0, uFill * 1.04 - t) * step(uFill, 0.999); c = mix(vec3(1.0, 0.16, 0.03), vec3(1.55, 0.72, 0.14), heart) * (1.0 + 0.9 * uSurge + 1.1 * front); a = smoothstep(1.0, 1.0 - px, e) * 0.97; }
-      gl_FragColor = vec4(c * a * on, a * on); }` });
+  const m = heat('blow', { uFill: fill, uSurge: surge, uFlame: flame }, { ...PREMULTIPLIED, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const mesh = new THREE.Mesh(g, m); mesh.name = 'blow'; mesh.layers.set(LAYER.FX); mesh.renderOrder = 2; mesh.userData.noFit = true; mesh.userData.noContact = true; return { mesh, fill, surge, flame, dispose() { g.dispose(); m.dispose(); } };
 }
 

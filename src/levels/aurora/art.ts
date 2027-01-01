@@ -25,6 +25,7 @@ import { Outburst, vapour } from './air';
 import { BAYS, ISLE, grow } from './isle';
 import { Narwhals } from './narwhal';
 import { RuneRing } from './rune';
+import { pieces } from './pieces';
 import { COILS, UnderIce, coilY, coils, frostShrine, gong, iceDragon, moonObelisk, skyStones, snowKnight, swing } from './wonders';
 import { DAYLIGHT } from './light';
 
@@ -76,7 +77,7 @@ export const buildArt: ArtBuilder = async ({ def, engine, rng }) => {
   b.at(at(-20.6, 21.6, -0.03), 0.35, () => bear(b)); { const h = [-20.6 + Math.sin(0.35) * 2.2, 21.6 + Math.cos(0.35) * 2.2]; b.at(at(h[0], h[1]), 0.35, () => fishingHole(b)); }
   b.node('seal', [23.9, -0.36, 21.9], -0.5, (q) => seal(q), (o, t) => { const k = smooth(-0.55, 0.1, Math.sin(t * 0.19)); o.position.y = lerp(-1.15, -0.34, k) + 0.025 * Math.sin(t * 1.4); o.rotation.y = -0.5 + 0.9 * Math.sin(t * 0.27); });
   for (const [x, z, r, h] of [[-23.0, -17.9, 1.3, 0.8], [-9.8, -17.2, 1.2, 0.7], [-28.6, 2.0, 0.9, 0.5], [-15.6, -17.8, 1.0, 0.7]] as const) heap(b, at(x, z, -0.05), r, r * 0.8, h, 0.4, x); lap('parts');
-  caves(b, def); icicles(b, drips.filter((_, i) => i % 2 === 0)); const built = b.build(); group.add(built.group); built.install(engine); lap(`batch ${(built.tris / 1000).toFixed(0)}k`);
+  caves(b, def); icicles(b, drips.filter((_, i) => i % 2 === 0)); const built = b.build(); pieces(built.group); group.add(built.group); built.install(engine); lap(`batch ${(built.tris / 1000).toFixed(0)}k`);
   const w = woods(def, rng, rim), trees = [plant(engine, 'spruce', w.big, { snow: 0.5, seed: 'aurora' }), plant(engine, 'sapling', w.small, { snow: 0.55 })]; group.add(...trees); lap('woods');
   // the stand-ins that throw the trees' shade get the trees' tints: without them they are another kind of instance and cost shaders of their own
   for (const t of trees) t.traverse((o) => { const s = o as THREE.InstancedMesh; if (!s.isInstancedMesh || s.instanceColor || !s.name.endsWith('-shadow')) return; const twin = s.parent?.children.find((c) => c.name === s.name.slice(0, -7)) as THREE.InstancedMesh | undefined; if (twin?.instanceColor && twin.count === s.count) s.instanceColor = twin.instanceColor; });

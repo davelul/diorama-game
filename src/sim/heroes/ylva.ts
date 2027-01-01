@@ -4,14 +4,14 @@ import { GRIM, SPEAR } from '@/content/heroes/ylva';
 import { shapeOf } from '@/content/shapes';
 import { lerpAngle, wrapAngle } from '@/core/math';
 import { pack } from '../bless';
-import { formOf, refund, type Cast } from '../cast';
+import { formOf, maxCharges, refund, type Cast } from '../cast';
 import { react, touch, type Deal } from '../elements';
 import { letGo } from '../enemies';
 import { foesOf, within } from '../foes';
 import type { Landing } from '../landing';
 import { memory } from '../memory';
 import { flyTo, PET } from '../pets';
-import { bringDown, halt, putBack, root, shakeLoose, turn, weaken } from '../states';
+import { bringDown, halt, putBack, root, shakeLoose, STATE, turn, weaken } from '../states';
 import { addSoldier } from '../soldiers';
 import { Q, TICK, type HeroX, type Mob, type SoldierX, type World, type ZoneX } from '../world';
 import { onHit, type Attack } from './basic';
@@ -32,6 +32,7 @@ const mem = memory(() => ({
   /** thrusts in a row, and when the last one was; the one she last hit; seconds until he bites again */ n: 0, last: -9, prey: null as Mob | null, bite: 0,
   /** she is in a dash; when the last one ended; leaps she has been given in this row, and until when it is one */ runs: false, ranT: -9, row: 0, rowT: -9,
   hold: null as Hold | null, /** Soft Paws: where he comes down with her, and how long he is in the air */ paws: null as { x: number; z: number; t: number } | null,
+  /** whom her last howl has turned */ howled: new Set<Mob>(),
   snow: null as ZoneX | null, /** whom the winter has frozen, and the deal of that winter */ iced: new Set<Mob>(), deal: null as Deal | null, fresh: true,
 }));
 type Mem = ReturnType<typeof mem>;
@@ -81,8 +82,11 @@ function leap(w: World, x: HeroX, c: Cast): void {
     if (paws) w.with({ el: 0 }, () => { for (const m of round(P.r)) { w.damage(m, c.B * P.mul, 'bite', h.id, AP); w.slow(m, P.slow, P.dur); } });
   });
 }
-/** From One to the Next: at once once more, and so many times in a row. When what she was given last would have rested out by itself, it is a new row. */
-function again(w: World, x: HeroX): void { const h = x.h, M = mem(x); if (w.time > M.rowT) M.row = 0; if (M.row >= F('leap', 0).n) return; M.row++; M.rowT = w.time + h.aCd; refund(x, 'a', h.aCd); }
+/** From One to the Next: at once once more, and so many times in a row. When what she was given last would have rested out by itself, it is a new row. Whoever has several in store gets the one back that she has just used, and the rest that is running goes on. */
+function again(w: World, x: HeroX): void {
+  const h = x.h, M = mem(x), most = maxCharges(x, 'a'), many = most > 1; if (w.time > M.rowT) M.row = 0; if (M.row >= F('leap', 0).n) return; M.row++; M.rowT = w.time + (many ? h.aCdMax : h.aCd);
+  if (many) h.aN = Math.min(most, h.aN + 1); if (!many || h.aN >= most) refund(x, 'a', h.aCd);
+}
 
 // ---------- Hold It ----------
 /** the one he was sent for is gone before he is there: whoever is as near to that spot */
@@ -116,11 +120,15 @@ function letOff(_w: World, x: HeroX, H: Hold): void { loose(H); mem(x).hold = nu
 // ---------- Howl ----------
 /** One flock: they turn together, and for longer. */
 const FLOCK = 'bats';
+/** The echo meets those who are on their way back already: it keeps them at it for longer. By the one series all of them share, and by how tough they are (states.ts). */
+function longer(w: World, m: Mob, dur: number): void { const d = dur * m.cc * STATE.falls ** m.ccN; if (d < STATE.least) return; m.ccN++; m.confT += d; m.confImm += d; m.ccT = Math.max(m.ccT, m.confT + STATE.lasts); }
 function howl(w: World, x: HeroX, c: Cast): void {
-  const h = x.h, backs = formed(x, c, 'backsturned'), { r } = c.l, near = (o: { x: number; z: number }, d: number): boolean => (o.x - h.x) ** 2 + (o.z - h.z) ** 2 <= d * d;
+  const h = x.h, M = mem(x), backs = formed(x, c, 'backsturned'), part = c.echo ? c.mul : 1, met = c.echo ? M.howled : (M.howled = new Set()), { r } = c.l, near = (o: { x: number; z: number }, d: number): boolean => (o.x - h.x) ** 2 + (o.z - h.z) ** 2 <= d * d;
   for (const m of within(w, c.l, shapeOf('howl', formOf(x, 'c'), c.rank))) {
-    if (m.bag > 0 || m.mode === 'raid' || m.mode === 'flee') letGo(w, m); const t = m.boss ? c.n('bossT') : c.n('fear') * (m.d.id === FLOCK ? c.n('flock') : 1), slow = (): void => { if (!m.dead) w.slow(m, c.n('slow'), c.n('slowT')); };
-    if (!turn(w, m, t)) { if (!m.boss) slow(); continue; } const left = m.confT - w.time; w.after(left, slow); if (backs) weaken(w, m, 'backs', F('howl', 0).k, left);
+    if (m.bag > 0 || m.mode === 'raid' || m.mode === 'flee') letGo(w, m); const t = (m.boss ? c.n('bossT') : c.n('fear') * (m.d.id === FLOCK ? c.n('flock') : 1)) * part;
+    // nobody is slowed on his way back, whoever has turned him: it comes when he walks on. And the shorter one of an echo takes nothing from the first
+    const slow = (): void => { if (m.dead) return; const left = m.confT - w.time, k = c.n('slow'), sec = c.n('slowT') * part; if (left > 1e-6) w.after(left, slow); else if (m.slow > k || m.slowT < w.time + sec) w.slow(m, k, sec); };
+    if (c.echo && met.has(m) && m.confT > w.time) longer(w, m, t); else { const turned = turn(w, m, t); if (m.boss) continue; slow(); if (!turned) continue; met.add(m); } if (backs) weaken(w, m, 'backs', F('howl', 0).k, m.confT - w.time);
   }
   if (talent(x, 'ylva16b')) { for (const t of w.towers) if (near(t.t, r) && (t.t.jam || t.t.disabledT > 0)) shakeLoose(w, t); for (const o of w.heroes) if (o.h.state === 'alive' && near(o.h, r)) o.h.dashCd = 0; }
   if (formed(x, c, 'answered')) { const V = F('howl', 1); for (const o of w.heroes) if (o.h.state === 'alive' && near(o.h, V.r) && (o.hasteT <= w.time || o.haste <= V.rate)) { o.haste = V.rate; o.hasteT = Math.max(o.hasteT, w.time + V.dur); } }
@@ -160,7 +168,7 @@ export const sim: HeroSim = {
     const M = mem(x); if (!M.iced.delete(m) || m.freezeT <= w.time || !talent(x, 'ylva20b')) return; const V = T('ylva20b'), px = m.e.x, pz = m.e.z, dmg = bowDamage(w, x) * V.mul;
     w.with(M.deal ?? w.deal, () => w.after(0.06, () => { w.emit({ e: 'burst', kind: 'icebreak', x: px, z: pz, r: V.r, dir: 0, by: x.h.id }); w.blast(px, pz, V.r, dmg, 'frost', x.h.id, { ap: AP, flat: true }); }));
   },
-  off: (w, x) => { const M = mem(x); if (M.hold) letOff(w, x, M.hold); M.prey = M.paws = M.snow = null; M.iced.clear(); calm(w, true); },
+  off: (w, x) => { const M = mem(x); if (M.hold) letOff(w, x, M.hold); M.prey = M.paws = M.snow = null; M.iced.clear(); M.howled.clear(); x.h.petS = PET.home; calm(w, true); },
   zones: {
     winter: { beat: 0.5, hit: (w, x, m) => { w.damage(m, x.dps, 'frost', x.by, AP); }, end: (w, x) => { const z = x.z; w.emit({ e: 'burst', kind: 'icebreak', x: z.x, z: z.z, r: z.r, dir: 0, by: x.by }); w.blast(z.x, z.z, z.r, x.mul, 'frost', x.by, { ap: BREAK, flat: true }); } },
     ice: { beat: 0.25, flat: true, step: (w, x, dt) => { const R = rime(x); R.t -= dt; if (R.t > 1e-6) return; R.t += x.mul; for (const m of w.query(x.z.x, x.z.z, x.z.r, Q.zones)) if (!w.isAir(m)) touch(w, m, x.by); }, hit: (w, x, m) => { w.slow(m, x.slow, 0.4); } },

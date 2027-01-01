@@ -1,26 +1,30 @@
 /** Titles over the picture: the wave card low on the left, the boss card low on the right, and the cut-in of a great ability. None of them touches the middle. */
-import type { EnemyId, HeroId } from '@/sim/types';
+import { EF, type Enemy, type EnemyId, type HeroId } from '@/sim/types';
 import { ENEMIES } from '@/content';
 import { rAbility } from '@/content/heroes/keys';
 import { View, el, h, setHidden, setText, setVar, t } from '../dom';
 import { S } from '../strings';
+import { icon } from '../icons';
 import { pestPic, heroPic } from '../pictures';
 
+/** is it the last wave, the one half-way, or neither of them (null)? */ type When = boolean | null;
 /** seconds for a boss card when more bosses are waiting */ const QUICK = 1.4;
+/** What to know about somebody at the plate just now, '' = nothing: whoever fills the plate asks for it. */
+export const foeNote = (e: Pick<Enemy, 'type' | 'flags' | 'act'>): string => (e.flags & EF.GUARD && !(e.flags & EF.TOAD) ? t(S.foe.door) : e.flags & EF.HIDDEN ? t(S.foe.dark) : e.type === 'dragon' && e.act === 'pant' ? t(S.foe.pant) : '');
 export type CardKind = 'wave' | 'boss' | 'clear' | 'warn';
 export class Titles extends View {
-  private q: { title: string; line: string; kind: CardKind; ms: number }[] = []; private t = 0; private cur: HTMLElement | null = null; private bossT = 0; private bossAge = 0; private flipAt = 0; private boss: HTMLElement | null = null; private bossId: EnemyId | null = null; /** arrivals wait their turn: nobody is thrown out by the next one */ private bosses: { id: EnemyId; secs: number; last: boolean }[] = []; private strip: HTMLElement | null = null; private stripT = 0; private live!: HTMLElement;
+  private q: { title: string; line: string; kind: CardKind; ms: number }[] = []; private t = 0; private cur: HTMLElement | null = null; private bossT = 0; private bossAge = 0; private flipAt = 0; private boss: HTMLElement | null = null; private bossId: EnemyId | null = null; /** arrivals wait their turn: nobody is thrown out by the next one */ private bosses: { id: EnemyId; secs: number; last: When }[] = []; private strip: HTMLElement | null = null; private stripT = 0; private live!: HTMLElement;
   constructor() { super('titles'); }
   protected build(): void { this.cur = this.boss = this.strip = null; this.bosses = []; this.bossId = null; this.live = h('span.sr', { 'aria-live': 'polite' }); this.root.append(this.live); }
   show(title: string, line: string, kind: CardKind = 'wave', ms = 2300): void { if (this.q.length > 1) this.q.shift(); this.q.push({ title, line, kind, ms }); }
   /** `secs`: as long as it takes to step out of the gate. Several at once come one after the other, and shorter. */
-  bossCard(id: EnemyId, secs = 2.6, last = false): void {
+  bossCard(id: EnemyId, secs = 2.6, last: When = false): void {
     if (this.boss && this.bossId === id || this.bosses.some((b) => b.id === id)) return; this.q.length = 0; secs = Math.max(2.2, Math.min(3.2, secs + 0.6));
     if (this.boss) { this.bosses.push({ id, secs: QUICK, last }); this.bossT = Math.min(this.bossT, Math.max(0.1, QUICK - this.bossAge)); } else this.present(id, secs, last);
   }
-  private present(id: EnemyId, secs: number, last: boolean): void {
+  private present(id: EnemyId, secs: number, last: When): void {
     const e = ENEMIES[id]; this.bossT = secs; this.bossAge = this.flipAt = 0; this.bossId = id;
-    this.boss = h('div.bosscard', { 'aria-hidden': 'true' }, h('i.bg'), h('i.rays'), h('div.bpic', { html: pestPic(id) }), h('div.btxt', null, h('small', null, t(last ? S.titles.boss : S.titles.miniboss)), h('b.disp', { style: { '--n': Math.max(8, ...t(e.name).split(/[ -]/).map((w) => w.length)) } }, t(e.name)), h('p', null, t(e.trait)))); this.root.append(this.boss); setText(this.live, `${t(e.name)}. ${t(e.trait)}`);
+    this.boss = h('div.bosscard', { 'aria-hidden': 'true' }, h('i.bg'), h('i.rays'), h('div.bpic', { html: pestPic(id) }), h('div.btxt', null, h('div.bsm', null, last === null ? null : h('small', null, t(last ? S.titles.boss : S.titles.miniboss)), e.alt > 0 ? h('small.sky', null, el(icon('wing', 'sm')), t(S.air.title)) : null), h('b.disp', { style: { '--n': Math.max(8, ...t(e.name).split(/[ -]/).map((w) => w.length)) } }, t(e.name)), h('p', null, t(e.trait)))); this.root.append(this.boss); setText(this.live, `${t(e.name)}. ${t(e.trait)}`);
   }
   /** the figure in your hands, on the screen: the boss card steps to the other side rather than stand on it */
   keepOff(l: number, t: number, r: number, b: number): void {

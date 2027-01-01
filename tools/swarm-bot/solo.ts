@@ -4,15 +4,15 @@ import { BOONS } from '@/swarm/content/boons';
 import { RELICS } from '@/swarm/content/relics';
 import { WEAPONS } from '@/swarm/content/weapons';
 import { FIGURES } from '@/swarm/content/figures';
-import { PASSIVE_IDS, WEAPON_IDS, type StageId, type WeaponId } from '@/swarm/types';
+import { PASSIVE_IDS, WEAPON_IDS, type MoveInput, type StageId, type WeaponId } from '@/swarm/types';
 import { SwarmSim } from '@/swarm/sim';
 import { swarmBot } from '@/swarm/sim/bot';
 import { fullKit } from './play';
 
 /** damage a second and kills a minute of a given board at a given minute */
 export function trial(stage: StageDef, id: StageId, arms: [string, number][], more: [string, number][], min: number, seconds = 45, seed = 3): { dps: number; kpm: number } {
-  const own = arms[0]?.[0] as WeaponId | undefined, hero = (Object.keys(FIGURES) as (keyof typeof FIGURES)[]).find((h) => FIGURES[h].weapon === own) ?? 'linnea', sim = new SwarmSim({ game: 'swarm', stage: id, night: 1, mode: 'endless', seed, vows: [], players: [{ playerId: 'b', name: '', hero, color: 0, kit: fullKit() }] }, stage), s = sim.state, h = s.heroes[0], bot = swarmBot(0, seed, 'good'); sim.cheat(0, 'god'); h.weapons.length = 0; s.crates.length = 0;
-  for (const [w, l] of arms) sim.cheat(0, l > 8 ? 'evolve' : 'give', l, w); for (const [w, l] of more) sim.cheat(0, 'give', l, w); sim.cheat(0, 'time', min * 60); let k0 = 0, d0 = 0; const heads = 40 + min * 14, input = [{ mx: 0, mz: 0 }], total = (): number => h.damage;
+  const own = arms[0]?.[0] as WeaponId | undefined, hero = (Object.keys(FIGURES) as (keyof typeof FIGURES)[]).find((h) => FIGURES[h].weapon === own) ?? 'linnea', sim = new SwarmSim({ game: 'swarm', stage: id, night: 1, mode: 'endless', seed, vows: [], players: [{ playerId: 'b', name: '', hero, color: 0, kit: fullKit() }] }, stage), s = sim.state, h = s.heroes[0], bot = swarmBot(0, seed, 'good', { hand: true, cast: true }) /* weapons by themselves: nobody's hand is on one of them */; sim.cheat(0, 'god'); h.weapons.length = 0; s.crates.length = 0;
+  for (const [w, l] of arms) sim.cheat(0, l > 8 ? 'evolve' : 'give', l, w); for (const [w, l] of more) sim.cheat(0, 'give', l, w); sim.cheat(0, 'time', min * 60); let k0 = 0, d0 = 0; const heads = 40 + min * 14, input: MoveInput[] = [{ mx: 0, mz: 0 }], total = (): number => h.damage;
   for (let k = 0; k < (seconds + 10) * 30; k++) { s.xp = 0; s.draft = null; s.chest = null; s.shop = null; if (s.phase !== 'defeat') s.phase = 'play'; for (const m of sim.world.mobs) if (m.boss || m.elite) sim.world.remove(m); s.time = min * 60 + (k / 30) % 40; if (k % 3 === 0 && s.foes.length < heads) sim.cheat(0, 'spawn', 3); const t = bot.think(s, stage); input[0] = t.move; h.ult = 0; sim.step(input, []); if (k === 300) { k0 = s.kills; d0 = total(); } }
   return { dps: (total() - d0) / seconds, kpm: (s.kills - k0) / seconds * 60 };
 }

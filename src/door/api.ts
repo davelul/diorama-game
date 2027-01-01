@@ -1,6 +1,6 @@
 /** Between the page's own loading screen (door.ts, written into index.html) and the game. */
 /** What is going on, in words the visitor sees (words.ts). */
-export type DoorWord = 'core' | 'previews' | 'heroes' | 'pests' | 'level' | 'swarm' | 'code' | 'place' | 'paint' | 'unpack' | 'lamp';
+export type DoorWord = 'core' | 'islands' | 'previews' | 'heroes' | 'pests' | 'level' | 'swarm' | 'code' | 'place' | 'paint' | 'unpack' | 'lamp';
 export interface Door {
   /** resolves when everything the game needs to start has been fetched */ readonly core: Promise<void>;
   /** … and when all the rest has come too, or has been given up */ readonly all: Promise<void>;
@@ -12,6 +12,6 @@ export interface Door {
   /** Away with it at once: something went wrong, or a tool is at work. */ close(): void;
   readonly gone: boolean;
 }
-/** path, bytes unpacked, bytes over the line, kind; for dioramas their id */
+/** path, bytes unpacked, bytes over the line, kind; for islands their id */
 export type DoorFile = [path: string, raw: number, wire: number, kind: DoorWord, level?: string];
 declare global { interface Window { __door?: Door; __files?: DoorFile[]; __fonts?: [family: string, weight: string, url: string][] } }

@@ -8,7 +8,7 @@ import { patchMaterial, type Patch } from '@/render/patch';
 import { noise2 } from '@/core/math';
 import { decalTexture } from './decals';
 
-export const K = { PAINT: 0, WOOD: 1, METAL: 2, CLOTH: 3, GLOSS: 4, GLOW: 5, HOT: 6, SNOW: 7, FLAKE: 8, FELT: 9, STONE: 10 } as const;
+export const K = { PAINT: 0, WOOD: 1, METAL: 2, CLOTH: 3, GLOSS: 4, GLOW: 5, HOT: 6, SNOW: 7, FLAKE: 8, FELT: 9, STONE: 10, /** cloth that takes the colour of whoever owns the tower, once it wears regalia */ FLAG: 11, /** blown glass on low quality: only its contour and a window of light */ SHELL: 12 } as const;
 export interface Surf { kind: number; c: [number, number, number]; /** 0 matt … 1 a mirror-like lacquer */ gloss: number; metal: number; p: number }
 export const hex = (h: string): [number, number, number] => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
 const S = (kind: number, c: string, gloss: number, metal = 0, p = 0): Surf => ({ kind, c: hex(c), gloss, metal, p });
@@ -16,6 +16,8 @@ export const paint = (c: string, gloss = 0): Surf => S(K.PAINT, c, gloss);
 export const wood = (c: string, gloss = 0): Surf => S(K.WOOD, c, gloss);
 export const metal = (c: string, gloss = 0.78): Surf => S(K.METAL, c, gloss, 1);
 export const cloth = (c: string, trans = 0.5): Surf => S(K.CLOTH, c, 0, 0, trans);
+/** banners and pennons: their own colour, until the tower has earned its owner's */
+export const flag = (s: Surf): Surf => ({ ...s, kind: K.FLAG });
 export const gloss = (c: string, g = 0.72): Surf => S(K.GLOSS, c, g);
 export const felt = (c: string): Surf => S(K.FELT, c, 0);
 /** emissive: power 0..1 (×6), day = share still lit in daylight */
@@ -45,14 +47,15 @@ export function brushTexture(): THREE.Texture {
   nz = new THREE.DataTexture(d, N, N); nz.wrapS = nz.wrapT = THREE.RepeatWrapping; nz.magFilter = THREE.LinearFilter; nz.minFilter = THREE.LinearMipmapLinearFilter; nz.generateMipmaps = true; nz.anisotropy = 4; nz.needsUpdate = true; return nz;
 }
 
-/** What slot 0 of the joint texture holds, eight numbers per tower: [0] dis kind boost flash · [1] hover swirl heat charge (see Rig.data) */
+/** What slot 0 of the joint texture holds, twelve numbers per tower: [0] dis kind boost flash · [1] hover swirl heat charge · [2] owner's colour (0xrrggbb), regalia 0..1, lent element 0..4, hush 0..1 (see Rig.data) */
 const VERT_PARS = /* glsl */`
 attribute vec4 aCol; attribute vec4 aSrf; attribute vec4 aEdge; attribute vec2 aInk; attribute vec2 aFx;
-varying vec4 vC; varying vec4 vS; varying vec4 vG; varying vec3 vB; varying vec2 vInk; varying vec4 vD; varying vec4 vE;`;
+varying vec4 vC; varying vec4 vS; varying vec4 vG; varying vec3 vB; varying vec2 vInk; varying vec4 vD; varying vec4 vE; flat varying vec4 vF;`;
 const VERT_POS = /* glsl */`
-vC = aCol; vS = aSrf; vG = aEdge*(1./4096.); vB = position; vInk = aInk; vD = vec4(0.); vE = vec4(0.);
+vC = aCol; vS = aSrf; vG = aEdge*(1./4096.); vB = position; vInk = aInk; vD = vec4(0.); vE = vec4(0.); vF = vec4(0.);
 #ifdef USE_SKINNING
-  { mat4 D = getBoneMatrix(0.0); vD = D[0]; vE = D[1]; }
+  { mat4 D = getBoneMatrix(0.0); vD = D[0]; vE = D[1]; vF = D[2]; }
+  { float ow = getBoneMatrix(skinIndex.x)[1][3]; if (ow > 0.) vF.xy = vec2(ow - 1., 1.); }   // a joint that belongs to somebody by itself (Rig.own)
   if (aFx.x < -.5) { // resting colour packed in aFx.y; how much it rests rides in the unused bottom row of the joint matrix (Rig.tag)
     float rs = getBoneMatrix(skinIndex.x)[0][3]; vec3 rc = floor(mod(vec3(aFx.y/65536., aFx.y/256., aFx.y), 256.))/255.; vC.rgb = mix(vC.rgb, rc, rs); vS.z *= 1. - rs; vS.y *= 1. - .8*rs; }
 #endif
@@ -66,14 +69,16 @@ if (aSrf.x > ${K.FLAKE}. - .5 && aSrf.x < ${K.FLAKE}. + .5) {
   transformed += normal.xyz*aFx.x*(s1*.10 + s2*.04) + vec3(uWind.x, .0, uWind.y)*aFx.x*(.05+.3*uWind.z)*(.7+.3*s2);
 }`;
 const FRAG_PARS = /* glsl */`
-varying vec4 vC; varying vec4 vS; varying vec4 vG; varying vec3 vB; varying vec2 vInk; varying vec4 vD; varying vec4 vE;
-uniform sampler2D tBrush; uniform sampler2D tDecal; float twEdge = 0.; vec3 twEmis = vec3(0.); int twK = 0;`;
+varying vec4 vC; varying vec4 vS; varying vec4 vG; varying vec3 vB; varying vec2 vInk; varying vec4 vD; varying vec4 vE; flat varying vec4 vF;
+uniform sampler2D tBrush; uniform sampler2D tDecal; float twEdge = 0.; vec3 twEmis = vec3(0.); int twK = 0; bool twCloth = false;`;
 const FRAG_COLOR = /* glsl */`
-twK = int(vS.x + .5); vec3 c = vC.rgb*vC.rgb*(vC.rgb*.25 + .75); // sRGB → linear, near enough and cheap
+twK = int(vS.x + .5); twCloth = twK == ${K.CLOTH} || twK == ${K.FLAG}; vec3 c = vC.rgb*vC.rgb*(vC.rgb*.25 + .75); // sRGB → linear, near enough and cheap
 float p = vS.w/255.; vec2 g = vG.xy; float px = length(vec2(length(dFdx(vB)), length(dFdy(vB))))*.7;   // size of a pixel on the thing itself
 vec4 br = texture2D(tBrush, g*vec2(1.35, .55) + vB.zx*.31 + vB.y*.17);
 // a few strokes of the same colour, a tone up or down
-float st = br.g*2. - 1., amt = twK == ${K.WOOD} ? .13 : twK == ${K.STONE} ? .14 : twK == ${K.PAINT} ? .075 : twK == ${K.CLOTH} || twK == ${K.FELT} ? .05 : .0; c *= 1. + amt*st;
+float st = br.g*2. - 1., amt = twK == ${K.WOOD} ? .13 : twK == ${K.STONE} ? .14 : twK == ${K.PAINT} ? .055 : twCloth || twK == ${K.FELT} ? .05 : .0;
+if (twK == ${K.FLAG} && vF.y > .01 && vF.x > .5) { vec3 o = floor(mod(vec3(vF.x/65536., vF.x/256., vF.x), 256.))/255.; o = o*o*(o*.25 + .75); c = mix(c, o*clamp(.62 + 1.5*dot(c, vec3(.3, .56, .14)), .5, 1.15), min(vF.y, 1.)); }   // in regalia it flies the owner's colour
+c *= 1. + amt*st;
 if (twK == ${K.WOOD}) { // grain: long wavering lines, broken here and there
   float q = g.x*4.6 + (br.b - .5)*.55 + sin(g.y*1.9 + vB.x*3.)*.22, f = abs(fract(q) - .5), w = .085, aw = max(fwidth(q), .001); float ln = (1. - smoothstep(w - aw, w + aw, f))*smoothstep(.36, .46, br.r)*clamp(.16/aw - .35, 0., 1.); c = mix(c, c*vec3(.74, .62, .56), ln*.75);
 } else if (twK == ${K.STONE}) { c *= .92 + .16*smoothstep(.46, .52, br.r); }
@@ -84,8 +89,10 @@ else if (twK == ${K.METAL}) { // polish as a painter does it: a dark horizon wit
 float cav = smoothstep(.98, .30, vC.a + (br.r - .5)*.10); c *= mix(vec3(1.), vec3(.60, .55, .70), cav*.85);
 // the edge: a lighter stroke along every border, never thinner than the eye can follow, gone when it would only shimmer
 float d = min(vG.z - abs(vG.x), vG.w - abs(vG.y)), w = .034 + .012*(br.b - .5)*2.; twEdge = (1. - smoothstep(w - px*.6, w + px*.6, d))*clamp(w/px*1.1 - .25, 0., 1.);
-if (twK != ${K.CLOTH} && twK != ${K.FLAKE}) { vec3 hi = c*(twK == ${K.METAL} ? 1.25 : 1.32) + (twK == ${K.METAL} ? .03 : .045)*vec3(1., .96, .86); c = mix(c, hi, twEdge*(1. - cav*.7)*(twK == ${K.STONE} ? .7 : 1.)); }
+if (!twCloth && twK != ${K.FLAKE}) { vec3 hi = c*(twK == ${K.METAL} ? 1.25 : 1.32) + (twK == ${K.METAL} ? .03 : .045)*vec3(1., .96, .86); c = mix(c, hi, twEdge*(1. - cav*.7)*(twK == ${K.STONE} ? .7 : 1.)); }
+if (vF.y > .01 && (twK == ${K.STONE} || twK == ${K.PAINT})) c = mix(c, vec3(1., .62, .16), twEdge*(1. - cav)*vF.y*.8*smoothstep(.60, .76, dot(vC.rgb, vec3(.3, .56, .14)))*step(.5, vWNrm.y + 1.0*step(abs(vWNrm.y), .6)));   // regalia: a thread of gold along the light stones, the ledges and the rims, never on the wall between them
 if (vInk.x > 0.) { vec4 ik = texture2D(tDecal, vInk); c = mix(c, ik.rgb/max(ik.a, .02), smoothstep(.02, .98, ik.a)); }
+if (twK == ${K.SHELL}) { vec3 n = normalize(vNormal); float e = 1. - abs(dot(n, normalize(vViewPosition))), x = n.x; bool pane = (abs(x + .56) < .075 || abs(x + .36) < .022) && n.y > -.55 && n.y < .8; if (e < .66 && !pane) discard; c = pane ? vec3(.92, .98, 1.) : mix(c, c*c*.45, step(.82, e)); }
 if (twK == ${K.GLOW}) { twEmis = c*vS.y/255.*6.*mix(p, 1., uNight)*(1. - vD.x*.9); }
 else if (twK == ${K.HOT}) { float h = clamp(max(p, max(vE.z, vE.w)), 0., 1.); twEmis = c*vS.y/255.*6.*h*(1. - vD.x); c = mix(c*.55, c, h); }
 else if (twK == ${K.FLAKE}) twEmis = vec3(.10, .12, .15);
@@ -94,14 +101,16 @@ const FRAG_ROUGH = /* glsl */`roughnessFactor = twK == ${K.GLOW} || twK == ${K.H
 /** States of the whole toy, drawn over the light: out of action, boosted, struck, looked at. */
 const FRAG_OUT = /* glsl */`
 outgoingLight += twEmis; float fz = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), rimw = max(fwidth(fz), .02), rim = smoothstep(.62 - rimw, .62 + rimw, fz);
-if (twK == ${K.CLOTH}) outgoingLight += diffuseColor.rgb*uSunColor*.10*vS.w/255.*max(0., dot(-vWNrm, uSunDir));
+if (twCloth) outgoingLight += diffuseColor.rgb*uSunColor*.10*vS.w/255.*max(0., dot(-vWNrm, uSunDir));
 if (vD.x > .003) { // jammed: colours drain toward the culprit's own (1 glue amber · 2 web white · 3 sting yellow · 4 dust · 5 knocked)
   vec3 q = vD.y < 1.5 ? vec3(.80, .62, .20) : vD.y < 2.5 ? vec3(.86, .92, 1.) : vD.y < 3.5 ? vec3(.86, .74, .22) : vD.y < 4.5 ? vec3(.74, .68, .60) : vec3(.70, .72, .84); float l = dot(outgoingLight, vec3(.3,.56,.14)); outgoingLight = mix(outgoingLight, q*(l*.85 + .02), vD.x*.68); }
 if (vD.z > .003) { float b = fract(vB.y*.30 - uTime*.55), w = fwidth(b) + .01; b = smoothstep(.80 - w, .80 + w, b)*smoothstep(1., 1. - w, b); outgoingLight += vec3(1., .70, .22)*(b*.16 + rim*.42)*vD.z; }   // light runs up a boosted tower
+if (vF.z > .5) { vec3 e = vF.z < 1.5 ? vec3(1., .20, .03) : vF.z < 2.5 ? vec3(.12, .56, 1.) : vF.z < 3.5 ? vec3(.36, .27, 1.) : vec3(.24, .76, .16); float q = fract(vB.y*.22 - uTime*.28), w = fwidth(q) + .01; q = smoothstep(.90 - w, .90 + w, q)*smoothstep(1., 1. - w, q); outgoingLight = mix(outgoingLight, e*1.15, rim*.72*(1. - vD.x)); outgoingLight += e*q*.30*(1. - vD.x); }   // a ley pylon has lent it an element: its edge wears the colour
+if (vF.w > .003) { float l = dot(outgoingLight, vec3(.3, .56, .14)); outgoingLight = mix(outgoingLight, vec3(.30, .34, .62)*(l*.75 + .02), vF.w*.8); outgoingLight += vec3(.75, .85, 1.)*rim*vF.w*.5; }   // everything holds its breath before it wakes
 outgoingLight = mix(outgoingLight, vec3(1., .93, .74)*1.1, clamp(vD.w, 0., 1.)*.7); outgoingLight += vec3(1., .80, .42)*rim*vE.x*.75;`;
 
 export const uberPatch: Patch = {
-  key: 'towerPaint2', uniforms: { tBrush: { get value() { return brushTexture(); } } as THREE.IUniform, tDecal: { get value() { return decalTexture(); } } as THREE.IUniform },
+  key: 'towerPaint3', uniforms: { tBrush: { get value() { return brushTexture(); } } as THREE.IUniform, tDecal: { get value() { return decalTexture(); } } as THREE.IUniform },
   vertexPars: VERT_PARS, vertexPos: VERT_POS, fragPars: FRAG_PARS, fragColor: FRAG_COLOR, fragRough: FRAG_ROUGH, fragOut: FRAG_OUT,
 };
 let uber: THREE.MeshStandardMaterial | null = null;

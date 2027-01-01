@@ -93,7 +93,7 @@ describe('places and company', () => {
   const stand = (sim: SwarmSim, kind: string): void => { const q = sim.state.shrines.find((p) => p.kind === kind)!, h = sim.state.heroes[0]; h.x = h.px = q.x; h.z = h.pz = q.z; };
   it('a lamp burns when one stands there long enough, and deals a boon', () => { const sim = quiet(); sim.cheat(0, 'god'); stand(sim, 'lamp'); let why = ''; run(sim, 20, () => { if (sim.state.draft) why = sim.state.draft.why; return why === 'lamp'; }); expect(why).toBe('lamp'); expect(sim.state.draft!.options[0].every((c) => c.kind === 'boon')).toBe(true); });
   it('vows keep their word: no jam anywhere, no second chances of any kind', () => {
-    const jam = (vows: string[]): string => { const sim = quiet(undefined, { vows }); put(sim, 'spider', 6, 0, { boss: true }); const m = sim.world.mobs[sim.world.mobs.length - 1]; sim.drops.fell(m); sim.cheat(0, 'stall'); return [sim.state.drops.some((d) => d.kind === 'jam'), sim.state.shop!.offers.some((o) => o.kind === 'heal')].join(); };
+    const jam = (vows: string[]): string => { const sim = quiet(undefined, { vows }); put(sim, 'spider', 6, 0, { boss: true }); const m = sim.world.mobs[sim.world.mobs.length - 1]; sim.drops.fell(m, 0); sim.cheat(0, 'stall'); return [sim.state.drops.some((d) => d.kind === 'jam'), sim.state.shop!.offers.some((o) => o.kind === 'heal')].join(); };
     expect(jam([])).toBe('true,true'); expect(jam(['fasting'])).toBe('false,false');
     const thread = (vows: string[]): boolean => { const sim = new SwarmSim(setup(undefined, { vows }, kit({ relics: ['loosethread'] })), stage); return sim.table.relics(sim.world.heroes[0], 99).some((c) => c.id === 'loosethread'); }; expect(thread([])).toBe(true); expect(thread(['once'])).toBe(false);
   });

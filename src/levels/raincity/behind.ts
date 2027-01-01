@@ -5,7 +5,7 @@
 import { beam, box, lay, ring, shade, sheet, tube, type Batch, type V2, type V3 } from '@/kit';
 import { Geo, ball, extrude } from '@/kit';
 import { Rng } from '@/core/rng';
-import { CORNER, HOUSES, pavement } from './plan';
+import { CORNER, GATE_W, HOUSES, HX, UPPER, pavement } from './plan';
 import { bar, frontDoor, pipe, win, type HouseSpec } from './facade';
 import { FOLK, spec } from './town';
 import { gasLamp } from './parts';
@@ -108,7 +108,18 @@ function cornerBack(b: Batch, P: Panes, glow: Glow[]): void {
   b.at([CORNER.x - hw, 0, CORNER.z], -Math.PI / 2, () => { const V = { ...W, w: CORNER.d }; for (const x of [-1.9, -0.3]) light(b, P, V, x, 3.37, 0.78, 1.22); ivy(b, V, -2.7, 0.1, 3.0, 1.1, [], GREEN); });
 }
 
+/** two walls of plain stone that only the sky sees: the old town wall gets buttresses, a pair of lit windows for the watch and the banners of the quarter; the cellar house a window and a climber */
+function stones(b: Batch, P: Panes, glow: Glow[]): void {
+  const z0 = GATE_W.z + GATE_W.hz, z1 = -7.4, L = z1 - z0, W: Wall = { w: L, top: () => 3.4, frame: '#ece4d0', trim: '#b6b3ad', out: 0, roof: '#3f6fae', R: new Rng('behind-wall') };
+  b.at([-HX + 0.03, UPPER - 0.1, (z0 + z1) / 2], -Math.PI / 2, () => {
+    b.add(box(L + 0.06, 0.62, 0.2, { bevel: 0.05, skip: ['-z'] }), 'granite', { at: [0, 0.1, 0.06], color: '#6c7290', jitter: 0.04 });
+    for (const x of [-1.5, 1.5]) { b.add(box(0.72, 2.1, 0.62, { bevel: 0.05, skip: ['-z'] }), 'granite', { at: [x, 1.05, 0.28], color: '#8c92ac', jitter: 0.05 }); b.add(box(0.56, 1.3, 0.36, { bevel: 0.05, skip: ['-z'] }), 'granite', { at: [x, 2.7, 0.15], color: '#8c92ac', jitter: 0.05 }); b.add(box(0.82, 0.13, 0.52, { bevel: 0.03 }), 'limestone', { at: [x, 2.2, 0.42], rot: [0.62, 0, 0], color: '#c2c0c4' }); b.add(box(0.66, 0.12, 0.46, { bevel: 0.03 }), 'limestone', { at: [x, 3.34, 0.2], rot: [0.5, 0, 0], color: '#c2c0c4' }); gasLamp(b, glow, [x, 1.5, 0.6], { wall: true, power: 0.5, real: false, hue: 2 }); }
+    const full: Rect[] = [banner(b, W, -3.05, 3.2, 1, '#b8344e', 2.75, 1.15), banner(b, W, 3.05, 3.2, 5, '#3a2f7c', 2.75, 1.15)]; for (const x of [-0.45, 0.45]) full.push(light(b, P, W, x, 0.95, 0.56, 1.6, { arch: true, lit: 1, panes: [2, 4] })); ivy(b, W, 4.15, 3.45, 2.5, 1.0, full, GREEN, true); ivy(b, W, -4.2, 0.1, 3.0, 1.0, full, RED);
+  });
+  const C: Wall = { ...W, w: 3.3, top: () => 2.4, trim: '#b9b8b4', out: 0.05, R: new Rng('behind-cellar') }; b.at([-27.5, 0, 20.5], 0.05, () => b.at([-1.98, 0, -1.7], -Math.PI / 2, () => { const full = [light(b, P, C, -0.35, 0.7, 0.8, 1.0, { lit: 0.9, box: '#ff8ac4' })]; ivy(b, C, 0.95, 0.1, 2.2, 1.0, full, RED); }));
+}
+
 export function behind(b: Batch, P: Panes, glow: Glow[]): void {
   for (const h of HOUSES) { const f = FOLK[h.id]; if (!f || !BACK[h.id]) continue; const c = Math.cos(h.rot), s = Math.sin(h.rot), fx = h.x + (s * h.d) / 2, fz = h.z + (c * h.d) / 2; b.at([fx, pavement(fx, fz), fz], h.rot, () => back(b, P, glow, h.id, spec(h, f))); }
-  cornerBack(b, P, glow);
+  cornerBack(b, P, glow); stones(b, P, glow);
 }

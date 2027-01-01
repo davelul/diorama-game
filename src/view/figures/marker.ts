@@ -1,12 +1,13 @@
 /** What is painted on the ground around a hero (one draw call for the whole party), the little arrow over your own head, and the name labels of co-op friends. */
 import * as THREE from 'three';
 import { LAYER, U } from '@/render/shared';
+import { aimUi } from '../boards';
 import { FX } from '../fx/common';
 
 /** Every player has a colour AND a shape: circle, square, triangle, diamond. The interface may draw the same four. */
 export const PLAYER_SHAPES = ['circle', 'square', 'triangle', 'diamond'] as const;
-export interface MarkerState { x: number; z: number; show: number; aim: number; steady: number; dash: number /* 0..1 ready */; ult: number; local: number }
-export const markerState = (): MarkerState => ({ x: 0, z: 0, show: 0, aim: 0, steady: 0, dash: 1, ult: 0, local: 0 });
+export interface MarkerState { x: number; z: number; show: number; aim: number; steady: number; dash: number /* 0..1 ready */; ult: number; local: number; /** 0..1: an ability is in the hand, the tip stands further out */ hold: number }
+export const markerState = (): MarkerState => ({ x: 0, z: 0, show: 0, aim: 0, steady: 0, dash: 1, ult: 0, local: 0, hold: 0 });
 
 /** signed distance to shape i with 'radius' R; y = up on the screen */
 export const SHAPE_GLSL = /* glsl */`
@@ -22,13 +23,13 @@ const VS = /* glsl */`
 uniform vec4 uA[4], uB[4]; uniform sampler2D tGround; uniform vec4 uGround; varying vec2 vP; flat varying int vI; varying float vYaw;
 void main(){ int i = gl_InstanceID; vI = i; vP = position.xz * 1.05; vec2 w = uA[i].xy + vP * SIZE; float y = texture2D(tGround, (w - uGround.xy) * uGround.zw).g + 0.045; vYaw = atan(viewMatrix[0][2], viewMatrix[2][2]); vec4 v = viewMatrix * vec4(w.x, y, w.y, 1.0); gl_Position = projectionMatrix * v; v.z += 0.42; vec4 near = projectionMatrix * v; gl_Position.z = near.z / near.w * gl_Position.w; /* in front of the grass blades, never in front of the boots */ if (uA[i].z < 0.01) gl_Position = vec4(0.0, 0.0, 9.0, 1.0); }`;
 const FS = /* glsl */`
-uniform vec4 uA[4], uB[4]; uniform vec3 uCol[4]; uniform float uInvExp, uTime, uNight; varying vec2 vP; flat varying int vI; varying float vYaw;
+uniform vec4 uA[4], uB[4], uC; uniform vec3 uCol[4]; uniform float uInvExp, uTime, uNight; varying vec2 vP; flat varying int vI; varying float vYaw;
 #define TAU 6.2831853
 ${SHAPE_GLSL}
 float wrap(float a){ return a - TAU * floor(a / TAU + 0.5); }
 void main(){
   vec4 A = uA[vI], B = uB[vI]; vec3 pc = uCol[vI], white = vec3(1.0, 0.98, 0.92), ink = vec3(0.045, 0.03, 0.07); float r = length(vP), a = atan(vP.x, vP.y), aa = max(fwidth(r), 0.003) * 0.7, own = B.w;
-  vec4 o = vec4(0.0);
+  vec4 o = vec4(0.0); float hold = uC[vI];
   #define PUT(col, al) { float k = clamp(al, 0.0, 1.0); o = vec4(mix(o.rgb, col, k), o.a + (1.0 - o.a) * k); }
   #define LINE(d, w) (1.0 - smoothstep((w) - aa, (w) + aa, abs(d)))
   /* the shape stands upright on the screen, whatever the camera does */
@@ -37,8 +38,8 @@ void main(){
   /* a pool of the player's colour in two steps, a white line, the coloured line, a dark one outside: legible on snow, sand and at night */
   PUT(pc, step(d, 0.0) * mix(0.14, 0.24, own)); PUT(pc, step(-0.13, d) * step(d, 0.0) * mix(0.18, 0.32, own));
   PUT(ink, LINE(d, w + 0.022) * 0.62 * gap); PUT(mix(pc * 0.34, pc * 1.18, rdy), LINE(d, w) * gap); PUT(white, LINE(d + w + 0.012, 0.0095) * rdy * gap * mix(0.55, 1.0, own));
-  /* ready to dash: nothing is missing. Aim: a chevron in the gap */
-  vec2 e = vec2(sin(da), cos(da)) * r; float ah = e.y - (0.70 + 0.03 * B.x), tri = max(abs(e.x) * 1.15 + ah * 0.95, -ah - 0.11 + abs(e.x) * 0.55); PUT(ink, 1.0 - smoothstep(0.026 - aa, 0.026 + aa, tri)); PUT(mix(pc * 1.18, white, 0.85 * B.x), 1.0 - smoothstep(-aa, aa, tri)); PUT(white, (1.0 - smoothstep(-aa, aa, tri + 0.040)) * own);
+  /* ready to dash: nothing is missing. Aim: a chevron in the gap, further out while an ability is in the hand: that is how friends see that something is coming */
+  vec2 e = vec2(sin(da), cos(da)) * r; float ah = e.y - (0.70 + 0.03 * B.x + 0.12 * hold), tri = max(abs(e.x) * 1.15 + ah * 0.95, -ah - 0.11 + abs(e.x) * 0.55); PUT(ink, 1.0 - smoothstep(0.026 - aa, 0.026 + aa, tri)); PUT(mix(pc * 1.18, white, 0.85 * max(B.x, hold * 0.6)), 1.0 - smoothstep(-aa, aa, tri)); PUT(white, (1.0 - smoothstep(-aa, aa, tri + 0.040)) * own);
   /* steady aim: four ticks close in */
   if (B.x > 0.02) { float t = abs(wrap(da * 4.0 + 3.14159)) / 4.0; PUT(white, (1.0 - smoothstep(0.014 - aa, 0.014 + aa, t * r)) * LINE(r - mix(0.36, 0.44, B.x), 0.045) * B.x); }
   /* the great ability is charged: a golden line around everything, turning slowly in long dashes */
@@ -47,13 +48,16 @@ void main(){
 }`;
 const V4 = (): THREE.Vector4[] => Array.from({ length: 4 }, () => new THREE.Vector4());
 export class Markers {
-  readonly mesh: THREE.InstancedMesh; readonly s = Array.from({ length: 4 }, markerState); private a = V4(); private b = V4(); readonly col = Array.from({ length: 4 }, () => new THREE.Color());
+  readonly mesh: THREE.InstancedMesh; readonly s = Array.from({ length: 4 }, markerState); private a = V4(); private b = V4(); private c = new THREE.Vector4(); private t = 0; readonly col = Array.from({ length: 4 }, () => new THREE.Color());
   constructor() {
     const g = new THREE.PlaneGeometry(2, 2, 14, 14).rotateX(-Math.PI / 2);
-    const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uA: { value: this.a }, uB: { value: this.b }, uCol: { value: this.col }, tGround: FX.tGround, uGround: FX.uGround, uInvExp: FX.uInvExp, uTime: U.uTime, uNight: U.uNight }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uA: { value: this.a }, uB: { value: this.b }, uC: { value: this.c }, uCol: { value: this.col }, tGround: FX.tGround, uGround: FX.uGround, uInvExp: FX.uInvExp, uTime: U.uTime, uNight: U.uNight }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     this.mesh = new THREE.InstancedMesh(g, m, 4); this.mesh.frustumCulled = false; this.mesh.layers.set(LAYER.FX); this.mesh.renderOrder = -40;
   }
-  sync(): void { let any = false; for (let i = 0; i < 4; i++) { const s = this.s[i]; if (s.show > 0.01) any = true; this.a[i].set(s.x, s.z, s.show, s.aim); this.b[i].set(s.steady, s.dash, s.ult, s.local); } this.mesh.visible = any; }
+  /** The own one follows the hand as it is now, not as the rules heard of it: a tick is two frames. */
+  sync(): void {
+    const t = U.uTime.value, k = 1 - Math.exp(-16 * Math.min(0.1, Math.max(0, t - this.t))), M = aimUi.more; this.t = t; let any = false; for (let i = 0; i < 4; i++) { const s = this.s[i], own = s.local > 0.5 && !!M; if (own && (aimUi.slot || M!.atk === 1 || M!.atk === 2)) s.aim = M!.aim; const h = own ? (aimUi.slot && M!.t > 0.09 ? 1 : 0) : s.hold; this.c.setComponent(i, this.c.getComponent(i) + (h - this.c.getComponent(i)) * k); if (s.show > 0.01) any = true; this.a[i].set(s.x, s.z, s.show, s.aim); this.b[i].set(s.steady, s.dash, s.ult, s.local); } this.mesh.visible = any;
+  }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose(); }
 }
 

@@ -14,15 +14,19 @@ import { knight } from './models/knight-door';
 import { stag } from './models/knight';
 import { centipede } from './models/centipede';
 import { hawkmoth, hornet } from './models/flyers';
+import { balloon } from './models/balloon';
+import { bats } from './models/bats';
 import { moth } from './models/ember';
 import { mouse } from './models/mouse';
 import { spider, spiderling } from './models/spiders';
+import { shade } from './models/gloom';
 import { pillbug, woodworm } from './models/soft';
 import { dustbunny, dustling } from './models/slimes';
 import { wyvern } from './models/wyvern';
+import { dragon } from './models/dragon';
 import { perPest } from '@/content/standins';
 
-const FACT: Record<EnemyId, () => PestModel> = perPest({ silverfish, beetle, ant, earwig, weevil, knight, sapper, stag, dustbunny, dustling, larva, mold, pillbug, woodworm, moth, hornet, hawkmoth, spiderling, spider, centipede, mouse, wyvern });
+const FACT: Record<EnemyId, () => PestModel> = perPest({ silverfish, beetle, ant, earwig, weevil, knight, sapper, stag, dustbunny, dustling, larva, mold, pillbug, woodworm, moth, bats, hornet, balloon, hawkmoth, spiderling, spider, shade, centipede, mouse, wyvern, dragon });
 /** Sculpted and animated, but without rules yet: no wave, no text, no icon. To see one: ?lab=pests&type=wyvern. To put it in the game: give it an EnemyId and move it up into FACT. */
 export const EXTRA: Record<string, () => PestModel> = {};
 /** Sculpted when asked for: `play` for the game camera, `fine` for photo mode, the cabinet and anything seen up close, `crowd` for hundreds at once (Night Swarm). */

@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import type { Make, V2, V3 } from '../make';
-import { metal, paint, type Surf } from '../paint';
+import { flag, metal, paint, type Surf } from '../paint';
 import { Q, R as RB, type TowerFx } from '../fx';
 import type { Build, Frame, Rig } from '../rig';
 import { TAU, back, boing, clamp01, droop, ease, kick } from './common';
@@ -42,7 +42,7 @@ function wall(b: Make, y: number, h: number, r: number, gap: boolean, t: number)
   const q = r * 0.78, open: [number, number][] = gap ? [[-0.4, 0.4]] : []; glaze(b, { lo: R.glaze, k: 0.55, from: y - 0.3, to: y + h }, () => course(b, R, { r, inner: q * 0.94, y: y - 0.1, h: h * 0.62 + 0.1, n: 9, rough: 0.55, open, S: [R.lo, R.foot, R.lo, R.mid] })); glaze(b, { lo: R.glaze, k: 0.34, from: y - 0.3, to: y + h }, () => course(b, R, { r: r * 0.985, inner: q * 0.96, y: y + h * 0.5, h: h * 0.42, n: 8, rough: 0.4, open, S: [R.mid, R.lo, R.mid, R.mid] }));
   const n = 9, a0 = gap ? 0.42 : 0, w = (TAU - 2 * a0) / n; for (let i = 0; i < n; i++) { const a = a0 + (i + 0.5) * w, p: V2[] = [], g = 0.02; for (const [d, e] of [[q * 0.9, -1], [q * 0.9, 0], [q * 0.9, 1], [r * 1.06, 1], [r * 1.075, 0], [r * 1.06, -1]] as const) { const z = a + e * (w / 2 - g); p.push([Math.sin(z) * d, -Math.cos(z) * d]); } b.at([0, y + h - 0.03 + 0.014 * Math.sin(i * 2.7), 0], () => b.ext(i % 3 === 1 ? R.mid : R.hi, p, 0.13, { b: 0.035 }), [-Math.PI / 2, 0, 0]); }
   if (t > 1) b.torus(t > 3 ? GOLD : SILVER, q * 0.91, 0.024, 0, y + h + 0.045, 0, { seg: 26, a0: gap ? 0.46 : 0, a1: gap ? TAU - 0.46 : TAU });
-  b.part('gold', [0, y + h, 0], () => { b.lathe(GOLD, [[r * 1.04, 0.02], [r * 1.085, 0.03], [r * 1.08, 0.085], [r * 1.02, 0.09]], 0, 0, 0, { seg: 24, a0: gap ? 0.42 : 0, a1: gap ? TAU - 0.42 : TAU, edge: false }); for (const [a, e, k] of [[0.9, 0.6, 1], [1.5, 0.62, 0.75], [-2.2, 0.6, 0.9]] as const) b.at([Math.sin(a) * r * e, (gap ? 0.24 : h - 0.14) - h + 0.05, Math.cos(a) * r * e], () => { b.at([0, 0, 0], () => b.ext(MOON, Array.from({ length: 12 }, (_, i) => { const g = (i / 12) * TAU, q = k * (i % 2 ? 0.07 : 0.18); return [Math.sin(g) * q, Math.cos(g) * q] as V2; }), 0.02, { b: 0 }), [-Math.PI / 2, 0, 0]); b.facets(W3, 6, [[0.04 * k, 0], [0.11 * k, 0.1 * k], [0.001, 0.03]]); }); });
+  b.part('gold', [0, y + h, 0], () => { b.lathe(GOLD, [[r * 1.04, 0.02], [r * 1.085, 0.03], [r * 1.08, 0.085], [r * 1.02, 0.09]], 0, 0, 0, { seg: 24, a0: gap ? 0.42 : 0, a1: gap ? TAU - 0.42 : TAU, edge: false }); for (const [a, e, k] of [[0.9, 0.6, 1], [1.5, 0.62, 0.75], [-2.2, 0.6, 0.9]] as const) b.at([Math.sin(a) * r * e, (gap ? 0.24 : h - 0.14) - h + 0.05, Math.cos(a) * r * e], () => { b.at([0, 0, 0], () => b.ext(flag(CLOTH.cream), Array.from({ length: 12 }, (_, i) => { const g = (i / 12) * TAU, q = k * (i % 2 ? 0.1 : 0.24); return [Math.sin(g) * q, Math.cos(g) * q] as V2; }), 0.02, { b: 0 }), [-Math.PI / 2, 0, 0]); b.facets(W3, 6, [[0.04 * k, 0], [0.11 * k, 0.1 * k], [0.001, 0.03]]); }); });
   return y + h + 0.035;
 }
 /** stream of water through the points: pale where it starts, rose where it lands, a flat ribbon with a light core */
@@ -106,7 +106,7 @@ export const moonwell: Build = (b, v) => {
     }, undefined, K);
     if (t === 5) { b.at([0, 0, 0], () => b.part('moon', [0, (ym + 1.0) * K, -0.5], () => fullMoon(b, 1.0))); awake(b, (ym + 2.3) * K, -0.5); } else b.light = { anchor: 'wat', color: C.lamp, intensity: 9, radius: 7, night: 0.7 }; b.anchor('gl', -0.9 * K, (ym + 0.8) * K, 0);
     return (r, f, fx) => {
-      breathe(r, f); gilt(r, f); const a = actOf(r, f), L = t === 5 ? full(r, f, fx, a, 0.75) : 0, d = droop(f), k = kick(f.shot, 0.1, 0.35); pool(r, f, fx, rp * K, L); if (t < 5) { const m = r.j('moon'); m.y = 0.06 * Math.sin(f.t * 0.9) - 0.5 * d; m.rz = 0.03 * Math.sin(f.t * 0.7) + 0.16 * d; }
+      breathe(r, f); gilt(r, f); const a = actOf(f), L = t === 5 ? full(r, f, fx, a, 0.75) : 0, d = droop(f), k = kick(f.shot, 0.1, 0.35); pool(r, f, fx, rp * K, L); if (t < 5) { const m = r.j('moon'); m.y = 0.06 * Math.sin(f.t * 0.9) - 0.5 * d; m.rz = 0.03 * Math.sin(f.t * 0.7) + 0.16 * d; }
       for (let i = 0; i < 3; i++) { const s = r.j('st' + i), g = 1 - 0.06 * f.ant + 0.07 * k + 0.02 * Math.sin(f.t * 3.1 + i * 2); s.ly = Math.max(0.02, g * (1 - 0.8 * f.dis)); s.y = (1 - s.ly) * (y0 + 1.3) * 0; beads(r, f, 'b' + i, 4, ST[i], 0.55); for (let j = 0; j < 4; j++) { const q = r.j('b' + i + j); q.y = q.y * s.ly; q.s *= 1 - f.dis; } }
       motes(r, f, fx, 7, 0.9, 2.6); beacon(r, f, fx, 'wat', C, 2.1); glint(r, f, fx, 'gl', 0.36, 3);
     };
@@ -119,7 +119,7 @@ export const moonwell: Build = (b, v) => {
   }, undefined, K);
   if (t === 5) { b.part('moon', [0.1, (yc + 1.02) * K, -0.8], () => fullMoon(b, 1.06)); awake(b, (yc + 2.24) * K, -0.8); } else b.light = { anchor: 'wat', color: C.lamp, intensity: 9, radius: 7, night: 0.7 }; b.anchor('gl', 0.8 * K, (yc + 1.0) * K, 0);
   return (r, f, fx) => {
-    breathe(r, f); gilt(r, f); const a = actOf(r, f), L = t === 5 ? full(r, f, fx, a, -0.35) : 0, d = droop(f), k = kick(f.shot, 0.08, 0.3), c = r.j('cloud'); pool(r, f, fx, rp * K, L); c.s = 1 - 0.3 * L; c.y = -0.3 * L + 0.07 * Math.sin(f.t * 0.8) - 0.5 * d + 0.1 * k - 0.1 * f.ant; c.x = 0.07 * Math.sin(f.t * 0.37); c.ry = 0.12 * Math.sin(f.t * 0.3); c.sy = 1 - 0.12 * f.ant + 0.1 * (f.shot < 1 ? boing(f.shot, 5, 2.4) : 0); if (t < 5) { const m = r.j('moon'); m.y = c.y * 0.7; m.ry = 0.12 * Math.sin(f.t * 0.5); m.rz = 0.05 * Math.sin(f.t * 0.6) + 0.3 * d; }
+    breathe(r, f); gilt(r, f); const a = actOf(f), L = t === 5 ? full(r, f, fx, a, -0.35) : 0, d = droop(f), k = kick(f.shot, 0.08, 0.3), c = r.j('cloud'); pool(r, f, fx, rp * K, L); c.s = 1 - 0.3 * L; c.y = -0.3 * L + 0.07 * Math.sin(f.t * 0.8) - 0.5 * d + 0.1 * k - 0.1 * f.ant; c.x = 0.07 * Math.sin(f.t * 0.37); c.ry = 0.12 * Math.sin(f.t * 0.3); c.sy = 1 - 0.12 * f.ant + 0.1 * (f.shot < 1 ? boing(f.shot, 5, 2.4) : 0); if (t < 5) { const m = r.j('moon'); m.y = c.y * 0.7; m.ry = 0.12 * Math.sin(f.t * 0.5); m.rz = 0.05 * Math.sin(f.t * 0.6) + 0.3 * d; }
     const fall = yc - 0.3 - y0 - 0.26; for (let i = 0; i < NR; i++) { const q = r.j('ra' + i), u = (f.spin * (0.95 + 0.1 * (i % 3)) + i * 0.618) % 1; q.y = -u * fall + c.y * (1 - u); q.s = Math.max(0.02, Math.min(1, u * 9) * (1 - f.dis) * (1 - 0.6 * L)); q.ly = 1 + 0.5 * u; }
     if (on(r, f, fx)) { r.at('belly', _a); for (let i = 0; i < 3; i++) fx.sprite(Q.GLOW, _a, (1.9 - 0.45 * i) * K, PINK, (0.05 + 0.2 * f.night) * (1 - f.dis), 0, 0, 0.5); r.at('wat', _a); for (let i = 0; i < 4; i++) { const q = f.spin * 1.05 + i * 0.27, u = q % 1, g = Math.floor(q) * 2.4 + i * 1.9, e = rp * 0.75 * Math.sqrt((i * 0.37 + 0.2) % 1); _b.set(_a.x + Math.sin(g) * e, _a.y + 0.01, _a.z + Math.cos(g) * e); fx.sprite(Q.RING, _b, 0.05 + 0.26 * u, MILK, (1 - u) * (1 - f.dis), 0, 0, 0.2); } }
     motes(r, f, fx, 5, 0.9, 1.6); beacon(r, f, fx, 'wat', C, 2.1); glint(r, f, fx, 'gl', 0.36, 3);

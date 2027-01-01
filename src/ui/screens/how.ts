@@ -1,23 +1,51 @@
 import { h, t } from '../dom';
 import { S } from '../strings';
-import { icon, towerIcon } from '../icons';
-import { pestArt } from '../pests-art';
-import { thingIcon } from '../icons-things';
+import { icon } from '../icons';
+import { blessHue, blessIcon } from '../charm-links';
 import { button } from '../widgets';
 import { Screen, headRow } from './screen';
 
-/** The instruction sheet: six engraved plates on one piece of paper. */
+// ---- seven drawings in ink and a few flat colours, 320 × 150. y = 118 is the ground ------------------------------------
+const INK = '#0c1330', n = (v: number): string => String(Math.round(v * 10) / 10);
+const at = (x: number, y: number, k: number, inner: string, turn = 0): string => `<g transform="translate(${n(x)} ${n(y)})${turn ? ` rotate(${turn})` : ''} scale(${k})">${inner}</g>`;
+const fill = (d: string, c: string, extra = ''): string => `<path d="${d}" fill="${c}" ${extra}/>`, line = (d: string, w = 3, c = INK, extra = ''): string => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" ${extra}/>`, both = (d: string, c: string, w = 3): string => `<path d="${d}" fill="${c}" stroke="${INK}" stroke-width="${w}"/>`;
+const disc = (x: number, y: number, r: number, c: string, w = 3): string => `<circle cx="${n(x)}" cy="${n(y)}" r="${r}" fill="${c}"${w ? ` stroke="${INK}" stroke-width="${w}"` : ''}/>`;
+const spark = (x: number, y: number, r: number, c = '#fffdf6', w = 0): string => `<path d="M${n(x)} ${n(y - r)}Q${n(x + r * 0.16)} ${n(y - r * 0.16)} ${n(x + r)} ${n(y)}Q${n(x + r * 0.16)} ${n(y + r * 0.16)} ${n(x)} ${n(y + r)}Q${n(x - r * 0.16)} ${n(y + r * 0.16)} ${n(x - r)} ${n(y)}Q${n(x - r * 0.16)} ${n(y - r * 0.16)} ${n(x)} ${n(y - r)}Z" fill="${c}"${w ? ` stroke="${INK}" stroke-width="${w}"` : ''}/>`;
+/** goblin, feet at 0,0: all ears and a spoon */
+const goblin = (skin = '#7fb45e'): string => both('M-9-2v-8M9-2v-8', 'none', 6) + both('M-14-10C-15-26 15-26 14-10 8-5-8-5-14-10Z', '#8a5a34') + both('M-16-34-34-43-19-25M16-34 34-43 19-25', skin) + both('M-19-32C-19-54 19-54 19-32 19-19-19-19-19-32Z', skin) + fill('M4-20C14-21 19-26 19-32 19-46 10-49 3-49 14-40 14-28 4-20Z', 'rgba(12,19,48,.22)') + disc(-7, -34, 4.4, '#fffdf6', 0) + disc(8, -34, 4.4, '#fffdf6', 0) + disc(-6, -33.500, 2.1, INK, 0) + disc(7, -33.500, 2.1, INK, 0) + line('M-13-41l9 3M14-41l-9 3', 2.6) + line('M-6-25h13', 2.6) + fill('M-3-25l2 5 2-5Z', '#fffdf6') + line('M17-14 27-31', 3.4) + both('M25-31c0-6 8-7 8-1 0 4-6 6-8 1Z', '#c9d6ea', 2.4);
+/** Warden, feet at 0,0, looking to the right: hood, cape, a hand of light */
+const warden = (cape = '#2f6fe0', arm = 'M8-34 26-38'): string => both('M-7-2V-20M8-2V-20', 'none', 7) + both('M-4-48C-20-40-24-18-32-9c10 3 30 3 42-2C16-22 14-42 4-50Z', cape) + fill('M-4-12c8 0 12-1 14-2 5-10 4-26-3-34 2 14 0 26-11 36Z', 'rgba(12,19,48,.28)') + line(arm, 8) + line(arm, 3.4, '#f6cfae') + both('M-15-60C-17-80 16-82 15-60 14-46-13-46-15-60Z', '#f6cfae') + both('M-17-56C-26-88 10-92 17-70 10-74 4-75-2-72 4-66-6-62-17-56Z', '#b5502e') + line('M1-61v5M9-61v5', 2.8);
+/** the Hearth on its stone, foot at 0,0 */
+const hearth = (): string => both('M-34 0-28-16H28L34 0Z', '#9aa6c9') + both('M-24-16c-2-9-7-13-9-22C-20-27 20-27 33-38c-2 9-7 13-9 22Z', '#fffdf6') + both('M0-28C-17-34-22-50-18-64-15-60-13-58-10-56-12-74-3-84 3-96 5-82 11-76 14-66 16-71 17-74 17-79 25-62 22-38 0-28Z', '#ffbf2e') + fill('M0-31C-9-36-11-46-8-56-3-52-1-60 2-70 4-58 12-48 0-31Z', '#fff0b4') + spark(0, -48, 15, '#1f86ff', 2.6) + spark(0, -48, 9);
+const tower = (stone = '#c9cfe6', roof = '#e0584a'): string => both('M-20 0-15-56H15L20 0Z', stone) + fill('M4 0 3-56H15L20 0Z', 'rgba(12,19,48,.2)') + both('M-21-56h42v-12H13v5H5v-5H-5v5H-13v-5h-8Z', stone) + both('M-17-70C-12-78-4-88 0-102 4-88 12-78 17-70Z', roof) + both('M-4-24c0-9 8-9 8 0v9h-8Z', '#ffd873', 2.4) + line('M-14-40h7M6-34h7', 2);
+const coin = (x: number, y: number, r = 7): string => disc(x, y, r, '#ffc93c', 2.6) + line(`M${n(x - r * 0.3)} ${n(y + r * 0.35)}v${n(-r * 0.7)}`, 2, '#a86a12');
+const web = (r: number): string => line([0, 45, 90, 135].map((a) => { const c = Math.cos((a * Math.PI) / 180) * r, s = Math.sin((a * Math.PI) / 180) * r; return `M${n(c)} ${n(s)}L${n(-c)} ${n(-s)}`; }).join('') + [0.4, 0.72, 1].map((k) => 'M' + Array.from({ length: 9 }, (_, i) => { const a = (i * Math.PI) / 4, q = r * k; return i ? `Q${n(Math.cos(a - 0.39) * q * 0.78)} ${n(Math.sin(a - 0.39) * q * 0.78)} ${n(Math.cos(a) * q)} ${n(Math.sin(a) * q)}` : `${n(q)} 0`; }).join('')).join(''), 2.2, '#fffdf6');
+/** sky in two tones with a hard edge, a hill, and the ground in front of it */
+const scene = (sky: string, low: string, ground: string, inner: string, hill = 'M0 104C50 78 92 88 132 98s120-30 188-8v60H0Z'): string => `<svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round"><path fill="${sky}" d="M0 0h320v150H0Z"/><path fill="${low}" d="M0 76 320 34v116H0Z"/>${fill(hill, ground, 'opacity=".55"')}${fill('M0 112C90 104 220 106 320 110v40H0Z', ground)}${inner}</svg>`;
+const road = (d: string): string => line(d, 23) + line(d, 18, '#f3dfb4'), cloud = (x: number, y: number, k = 1): string => at(x, y, k, fill('M-26 0c-9 0-9-11 0-12 2-10 16-11 20-3 8-5 18 0 16 8 9 0 9 7 2 7Z', '#fffdf6', 'opacity=".9"'));
+
+const PLATES: (() => string)[] = [
+  // the road and the Hearth
+  () => scene('#3f6fd8', '#8fc0ff', '#5cb36a', cloud(74, 34) + cloud(206, 24, 0.7) + road('M-10 130C60 134 90 116 140 122s70 12 112 8') + at(46, 128, 0.62, goblin()) + at(98, 124, 0.62, goblin('#93c46a')) + at(150, 126, 0.62, goblin()) + `<path fill="#ffe9a6" opacity=".4" d="M262 74 190 20 246 62 250 4 270 60 320 22 282 72Z"/>` + at(262, 132, 0.98, hearth())),
+  // the hand aims
+  () => scene('#35418f', '#6f86dc', '#4f9a72', at(74, 134, 0.92, warden('#2f6fe0', 'M8-36 30-42')) + `<path d="M108 96 262 62v56Z" fill="#9fe4ff" opacity=".42"/>` + line('M108 96 262 62M108 96 262 118', 2.4, '#dff6ff', 'stroke-dasharray="7 7"') + line('M112 95H204', 4.5, '#fffdf6') + both('M222 95 202 86l5 9-5 9Z', '#fffdf6', 2.4) + at(258, 126, 0.78, goblin()) + `<circle cx="258" cy="96" r="25" fill="none" stroke="${INK}" stroke-width="7"/><circle cx="258" cy="96" r="25" fill="none" stroke="#ffc93c" stroke-width="3.6"/>` + line('M258 62v13M258 117v13M224 96h13M279 96h13', 3.6, '#ffc93c')),
+  // four abilities, a point on the first
+  () => scene('#4a2f86', '#8f62c9', '#3d2f6e', [['#7fe0b0', 'rootarrow'], ['#8fb4ff', 'arrowrain'], ['#ff8a5c', 'huntmark'], ['#ffc93c', 'hunt']].map(([c, k], i) => { const big = i === 3, w = big ? 74 : 54, x = 24 + i * 64, y = big ? 42 : 60; return `<g transform="translate(${x} ${y}) skewX(-7)"><rect x="-4" y="-4" width="${w + 8}" height="${w + 8}" fill="${INK}"/><rect width="${w}" height="${w}" fill="${c}"/><path d="M${w} 0v${w}H${w * 0.25}Z" fill="${INK}" opacity=".16"/></g><svg x="${x - 1}" y="${y + 3}" width="${w - 6}" height="${w - 6}" color="${INK}">${sign(k)}</svg>${big ? spark(x + 70, y - 4, 17, '#fffdf6', 2.6) : ''}`; }).join('') + both('M44 24h11v10h10v11H55v10H44V45H34V34h10Z', '#ffc93c') + [0, 1, 2].map((i) => `<path d="M${30 + i * 64} 130h42" stroke="${INK}" stroke-width="9"/><path d="M${30 + i * 64} 130h${[42, 24, 42][i]}" stroke="#fffdf6" stroke-width="4.5"/>`).join('') + `<path d="M222 132h56" stroke="${INK}" stroke-width="9"/><path d="M222 132h56" stroke="#ffc93c" stroke-width="4.5"/>`, 'M0 130h320v20H0Z'),
+  // build on a round site
+  () => scene('#2f7fc4', '#9fdcf2', '#66b25c', cloud(262, 30, 0.8) + road('M-10 142C80 128 190 146 330 138') + `<ellipse cx="206" cy="118" rx="50" ry="15" fill="#e9dcb8" stroke="${INK}" stroke-width="3.4"/><ellipse cx="206" cy="118" rx="40" ry="10.500" fill="none" stroke="#ffc93c" stroke-width="3.6" stroke-dasharray="58 200"/>` + `<g opacity=".38">${at(206, 120, 0.94, tower())}</g><clipPath id="how-up"><path d="M140 74h140v60H140Z"/></clipPath><g clip-path="url(#how-up)">${at(206, 120, 0.94, tower())}</g>` + line('M166 74h80', 3, '#fff3c4', 'stroke-dasharray="9 6"') + at(82, 130, 0.9, warden('#e0584a', 'M8-36 30-46')) + [[120, 78], [138, 66], [157, 62], [175, 68], [188, 82]].map(([x, y]) => coin(x, y, 6.5)).join('')),
+  // get it going again
+  () => scene('#56617f', '#a3b0cc', '#5f8f78', at(196, 128, 1.06, tower('#aab3cc', '#7b86a6')) + at(196, 80, 1, web(40)) + `<circle cx="196" cy="74" r="50" fill="none" stroke="${INK}" stroke-width="9"/><circle cx="196" cy="74" r="50" fill="none" stroke="#7fe0b0" stroke-width="5" pathLength="100" stroke-dasharray="68 100" transform="rotate(-90 196 74)"/>` + at(92, 132, 0.92, warden('#3aa86a', 'M8-36 30-50M6-34 30-34')) + spark(134, 72, 10) + spark(146, 94, 7) + spark(254, 36, 12, '#ffe9a6') + spark(268, 62, 7, '#ffe9a6')),
+  // one of three
+  () => scene('#1d2a6e', '#3f57b8', '#2a3b8c', [[70, 44, -7, 'quickfingers', '#c98a52'], [160, 22, 0, 'sulphurtip', '#ffc93c'], [250, 44, 7, 'coldthread', '#c9d6ea']].map(([x, y, a, id, rim]) => `<g transform="translate(${x} ${y}) rotate(${a})">${id === 'sulphurtip' ? '<path fill="#ffe9a6" opacity=".35" d="M0 46-70-34-26 20-14-50 8 12 60-40 30 30Z"/>' : ''}<path d="M-33 10 33-4V98H-33Z" fill="${INK}" stroke="${INK}" stroke-width="7"/><path d="M-33 10 33-4V98H-33Z" fill="${rim}"/><path d="M-27 15 27 3.500V92H-27Z" fill="#26398f"/><path d="M-27 62H27V92H-27Z" fill="#131c4e"/><path d="M-19 71h38M-19 80h26" stroke="#c3cdf2" stroke-width="3.6"/><svg x="-20" y="17" width="40" height="40">${bless(id as string)}</svg></g>`).join(''), 'M0 126C80 112 240 112 320 126v24H0Z'),
+  // the wonder: the sea comes over the road
+  () => scene('#244fa8', '#7fb6f2', '#4f9a72', road('M-10 138C90 128 210 140 330 134') + both('M-6 150V66C26 40 74 18 122 34c26 9 34 32 16 40-4-12-18-14-26-4-10 14 2 40 34 46 20 4 40 6 56 34Z', '#4fb0ea') + fill('M-6 150V92C30 62 70 52 96 62 82 84 96 118 140 132c18 6 30 8 42 18Z', '#2f86cf') + line('M10 84C34 62 62 48 92 48M6 112c20-20 40-30 62-34M34 138c8-14 18-22 32-28', 3.4, '#fffdf6') + [[122, 32, 8], [140, 44, 6], [108, 24, 5], [152, 62, 5]].map(([x, y, r]) => disc(x, y, r, '#fffdf6', 2)).join('') + at(206, 92, 0.6, goblin(), 38) + at(252, 62, 0.52, goblin('#93c46a'), -28) + at(284, 126, 0.6, goblin()) + line('M188 62l10-8M226 42l9-7M292 62l10-4', 3.4, '#fffdf6')),
+];
+const inner = (svg: string): string => svg.replace('<svg ', '<svg width="100%" height="100%" '), sign = (k: string): string => inner(icon(k as Parameters<typeof icon>[0])), bless = (id: string): string => `<g color="#fff6dc" style="--kc:${blessHue(id)}">${inner(blessIcon(id))}</g>`;
+
+/** How one plays, on seven plates: three about oneself, four about the island. */
 export class HowScreen extends Screen {
   constructor(ui: ConstructorParameters<typeof Screen>[0]) { super(ui, 'page how'); }
   protected build(): void {
-    const art = [
-      `<span class="a1">${pestArt('beetle')}</span><span class="a2">${icon('lamp')}</span><i class="road"></i>`,
-      `<span class="a3">${icon('person')}</span><span class="a4">${icon('bow')}</span><span class="a5">${icon('steady')}</span>`,
-      `<span class="b1">${icon('coin')}</span><span class="b2">${icon('coin')}</span><span class="b3">${icon('coin')}</span><span class="b4">${towerIcon('watch')}</span>`,
-      `<span class="c1">${towerIcon('thimble')}</span><i class="fork"></i><span class="c2">${towerIcon('thimble', 'a')}</span><span class="c3">${towerIcon('thimble', 'b')}</span>`,
-      `<i class="cardlet p0">${thingIcon('string')}</i><i class="cardlet p1">${thingIcon('arrowhead')}</i><i class="cardlet p2">${thingIcon('shoe')}</i>`,
-      `<span class="d1">${icon('bell')}</span><span class="d2">${pestArt('silverfish')}</span><i class="rings"></i>`,
-    ];
-    this.root.append(headRow(t(S.how.title), () => this.close()), h('div.scroll.howsheet', null, h('ol.pnl.paper', null, S.how.steps.map((x, i) => h('li', null, h('div.fig', { html: art[i], class: 'f' + i }), h('h2', null, h('span.num', null, `${i + 1}`), t(x.t)), h('p', null, t(x.d)))))), h('div.foot', null, button(t(S.common.ok), { kind: 'brass', auto: true, on: () => this.close() })));
+    this.root.append(headRow(t(S.how.title), () => this.close(), button(t(S.common.ok), { kind: 'brass', auto: true, on: () => this.close() })), h('div.scroll.howsheet.cue', { tabindex: 0 }, h('ol', null, S.how.steps.map((x, i) => h('li', null, h('div.fig', { html: PLATES[i]() }), h('h2', null, h('span.num', null, `${i + 1}`), t(x.t)), h('p', null, t(x.d)))))));
   }
 }

@@ -78,7 +78,7 @@ export class Teller implements FoeRefs {
     const io = this.out, v = this.v, s = v.s, now = v.p; let more = false;
     io.uv(s.tick - now); io.sv(v.shift); io.n(PHASES.indexOf(s.phase), 3); io.n(s.speed, 2); io.uv(this.count);
     // ---- figures
-    io.n(s.heroes.length, 3); const me = s.heroes[this.slot], at = { x: me.x, z: me.z }; io.exact(at); io.ref = { x: Math.round(at.x * 32) / 32, z: Math.round(at.z * 32) / 32 }; io.a(me.dir, 10); io.q(me.speed, 1 / 256, 12); io.q(me.dashCd, 1 / 128, 11); if (io.bit(me.dashT > 0)) { io.q(me.dashT, 1 / 256, 8); io.a(me.dashDir, 12); io.q(me.dashV, 1 / 8, 9); }
+    io.n(s.heroes.length, 3); const me = s.heroes[this.slot], at = { x: me.x, z: me.z }; io.exact(at); io.ref = { x: Math.round(at.x * 32) / 32, z: Math.round(at.z * 32) / 32 }; io.a(me.dir, 10); io.q(me.speed, 1 / 256, 12); io.q(me.dashCd, 1 / 128, 11); if (io.bit(me.dashT > 0)) { io.q(me.dashT, 1 / 256, 8); io.a(me.dashDir, 12); io.bit(me.dashV < 0); io.q(Math.abs(me.dashV), 1 / 8, 9); }
     s.heroes.forEach((h, i) => { io.n(HERO_STATES.indexOf(h.state), 2); io.a(h.aim, 8); if (i === this.slot) return; io.s(h.x, 1 / 64, 14); io.s(h.z, 1 / 64, 14); io.a(h.dir, 8); io.q(h.moving, 1 / 3, 2); io.bit(h.dashT > 0); });
     // ---- papers
     for (const name of PAPERS) { const l = v.lanes[name], q = this.papers[name]; if (!io.bit(l.ver > 0 && q.told < l.ver)) continue; const base = l.past.has(q.sure) ? q.sure : 0; io.uv(l.ver); io.uv(base ? l.ver - base : 0); io.delta(base ? l.past.get(base)! : null, l.now); q.told = l.ver; p.papers.push([name, l.ver]); }
@@ -117,7 +117,7 @@ export class Teller implements FoeRefs {
     const f = t.f; gait(f, t.v, this.v.s.heroes, this.g); const m = isRush(f.type, f.act, f.flags) ? this.v.insides(f.id) : null; if (!m) return -1;
     this.g.who = -1; this.g.turn = Math.atan2(m.fx, m.fz); this.g.pace = f.act === 'charge' ? m.a * (m.slowT > 0 ? m.slowK : 1) : 0; return ticksOf(Math.max(0, m.t));
   }
-  private describe(t: FoeTrack): void { const f = t.f, w: FoeWord = this.word, p = this.v.p, left = this.bearing(t); w.id = t.id; w.type = f.type; w.age = Math.min(31, Math.round((this.v.s.time - f.bornT) * 30)); w.x = f.x + t.sx; w.z = f.z + t.sz; w.who = this.g.who; w.turn = this.g.turn; w.pace = this.g.pace; w.scale = f.scale; w.flags = f.flags; w.alt = f.alt; w.act = f.act; w.ago = left < 0 ? p - t.actAt : Math.max(0, ticksOf(f.actD) - left); w.actD = f.actD; w.hp = f.hp; w.maxHp = f.maxHp; }
+  private describe(t: FoeTrack): void { const f = t.f, w: FoeWord = this.word, p = this.v.p, left = this.bearing(t); w.id = t.id; w.type = f.type; w.age = Math.min(31, Math.round((this.v.s.time - f.bornT) * 30)); w.x = f.x + t.sx; w.z = f.z + t.sz; w.who = this.g.who; w.turn = this.g.turn; w.pace = this.g.pace; w.scale = f.scale; w.flags = f.flags; w.alt = f.alt; w.act = f.act; w.ago = left < 0 ? p - t.actAt : Math.max(0, ticksOf(f.actD) - left); w.actD = f.actD; w.hp = f.hp; w.maxHp = f.maxHp; w.mark = f.mark ?? 0; }
   /** the guest will take it as it was written, rounding and all */
   private trust(r: FoeRec): void { const w = this.word; r.x = w.x; r.z = w.z; r.g.who = w.who; r.g.turn = w.turn; r.g.pace = w.pace; r.at = this.v.p; r.bump = 0; }
   private believe(r: FoeRec, p: Sent, full: boolean): void { this.trust(r); timetable(r.g, this.word, this.v.p); r.told = r.t.ver; r.sent = true; p.lines.push({ r, ver: r.t.ver, full, end: false }); }

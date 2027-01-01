@@ -42,7 +42,7 @@ export class Grid {
     const l = this.near[this.nk(p.x, p.z)]; if (!l) return false; let hit = false;
     for (const c of l) {
       const dx = p.x - c.c[0], dz = p.z - c.c[1];
-      if ('r' in c) { const m = c.r + r, d2 = dx * dx + dz * dz; if (d2 < m * m) { const d = Math.sqrt(d2) || 1e-4; p.x = c.c[0] + dx / d * m; p.z = c.c[1] + dz / d * m; hit = true; } continue; }
+      if ('r' in c) { const m = c.r + r, d2 = dx * dx + dz * dz; if (d2 < m * m) { const d = Math.sqrt(d2); /* right in the middle every way is as good: this one */ p.x = c.c[0] + (d > 1e-6 ? dx / d : 1) * m; p.z = c.c[1] + (d > 1e-6 ? dz / d : 0) * m; hit = true; } continue; }
       const co = Math.cos(c.rot), sn = Math.sin(c.rot), lx = dx * co - dz * sn, lz = dx * sn + dz * co, qx = clamp(lx, -c.h[0], c.h[0]), qz = clamp(lz, -c.h[1], c.h[1]), ox = lx - qx, oz = lz - qz, d2 = ox * ox + oz * oz; if (d2 >= r * r) continue; let nx: number, nz: number;
       if (d2 > 1e-8) { const d = Math.sqrt(d2); nx = qx + ox / d * r; nz = qz + oz / d * r; } else if (c.h[0] - Math.abs(lx) < c.h[1] - Math.abs(lz)) { nx = Math.sign(lx || 1) * (c.h[0] + r); nz = lz; } else { nx = lx; nz = Math.sign(lz || 1) * (c.h[1] + r); }
       p.x = c.c[0] + nx * co + nz * sn; p.z = c.c[1] - nx * sn + nz * co; hit = true;

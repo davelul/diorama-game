@@ -1,6 +1,7 @@
 /** A made-up night with some of everything in it, for whoever draws, sounds or lays out: `/?swarm=meadow&fake&foes=400`. No rules: the crowd walks in circles, shots fly out and begin again. Owned by the lead; add what you need to see. */
 import { Rng } from '@/core/rng';
 import type { StageDef } from './stages/types';
+import { PESTS } from './content/pests';
 import { newSwarmState } from './sim';
 import { FF, TICK, WEAPON_IDS, type Area, type AreaKind, type DropKind, type EnemyId, type Foe, type HelperKind, type ShotKind, type SwarmCommand, type SwarmEvent, type SwarmSession, type SwarmSetup, type SwarmState } from './types';
 
@@ -10,7 +11,7 @@ export const FAKE = {
   areas: ['fire', 'smoke', 'mothball', 'frost', 'blizzard', 'lantern', 'lighthouse', 'lens', 'sunmirror', 'blot', 'seam', 'thread', 'notes', 'pinsring', 'glue', 'light', 'web', 'spores', 'dust', 'lava', 'ice'] as AreaKind[],
   drops: ['glim1', 'glim2', 'glim3', 'coin', 'purse', 'chest', 'goldchest', 'jam', 'magnet', 'firework', 'bell', 'sugar', 'mushroom', 'cloak', 'lens2x', 'ward'] as DropKind[], helpers: ['tin', 'nutcracker', 'drummer', 'guard', 'stag', 'magpie'] as HelperKind[],
 };
-const FLIES = new Set<EnemyId>(['moth', 'hornet', 'hawkmoth']);
+const FLIES = new Set<EnemyId>((Object.keys(PESTS) as EnemyId[]).filter((id) => PESTS[id].alt > 0));
 /** `only` narrows it down: 'crowd', 'shots', 'areas', 'drops', or the name of one kind, e.g. 'lighthouse' */
 export class FakeSwarmSession implements SwarmSession {
   readonly state: SwarmState; readonly slot = 0; readonly isHost = true; alpha = 1; paused = false; private acc = 0; private m = { mx: 0, mz: 0 }; private ev: SwarmEvent[] = []; private rng: Rng; private id = 1000; private orbit = new Map<number, { r: number; a: number; w: number }>();

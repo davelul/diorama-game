@@ -149,7 +149,7 @@ describe('Tinn', () => {
   });
   it('All at Once: whoever a tower has sent out strikes once, at 130 %', () => {
     for (const [type, level, branch] of [['toybox', 1, ''], ['toybox', 4, 'a'], ['souls', 4, 'a']] as [TowerId, number, Branch][]) {
-      const r = rig('tinn', { form: 'allatonce', z: -6 }), t = r.tower(1, type, level, branch), m = r.dummy('beetle', 30), hit = (ev: SimEvent[]): number[] => events(ev, 'hit').filter((q) => q.src === 'melee').map((q) => q.dmg); m.armour = 0; t.store = 30; const plain = hit(hush(r, 2.5, () => { t.store = 0; m.grip = 0; })), rest = (): void => { t.store = 0; m.grip = 0; for (const s of t.soldiers) s.cd = 1e9; }; rest(); const free = [...hit(r.cast('c', 0, 0)), ...hit(hush(r, 1, rest))], men = t.soldiers.length;
+      const r = rig('tinn', { form: 'allatonce', z: -6 }), t = r.tower(1, type, level, branch), m = r.dummy('beetle', 30), hit = (ev: SimEvent[]): number[] => events(ev, 'hit').filter((q) => q.src === 'melee').map((q) => q.dmg); m.armour = 0; t.store = 30; const plain = hit(hush(r, 2.5, () => { if (t.soldiers.length) t.store = 0; m.grip = 0; })), rest = (): void => { t.store = 0; m.grip = 0; for (const s of t.soldiers) s.cd = 1e9; }; rest(); const free = [...hit(r.cast('c', 0, 0)), ...hit(hush(r, 1, rest))], men = t.soldiers.length;
       expect(free.length, type).toBeGreaterThan(0); expect(free.length, 'once each').toBeLessThanOrEqual(men); for (const d of free) expect(d / plain[0], `${type} ${branch}`).toBeCloseTo(1.3, 1);
     }
   });

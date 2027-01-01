@@ -1,15 +1,16 @@
 /** What is aimed: longbow, musket, buttons, paper planes. */
 import type { Shot } from '../../types';
 import type { Arm, ArmStats, FoeX, HeroX, ShotSpec, SwarmWorld } from '../api';
-import { TAU, blast, blow, closest, few, fire, memory, pose, ready, solo, spare, thick, thin, toward, used } from './common';
+import { TAU, blast, blow, closest, few, fire, meant, memory, pose, ready, solo, spare, thick, thin, toward, used } from './common';
 
-// ---------- longbow: the nearest first, every arrow another pest ----------
-const bow = memory(() => ({ n: 0 }));
+// ---------- longbow: the nearest first, every arrow another monster; with a hand on it the first goes where the hand points ----------
+const bow = memory(() => ({ n: 0 })); const AHEAD = 50 / 180 * Math.PI, dirs: number[] = [];
 export const longbow: Arm = {
   tick(w, me, o, s, dt) {
-    if (!ready(o, dt)) return; const h = me.h, m = bow(o), volley = s.v.volley > 0 && (m.n + 1) % s.v.volley === 0, want = few(w, volley ? s.amount * 2 : s.amount), l = closest(w, h.x, h.z, s.area, want); if (!l.length) return;
-    m.n++; used(o, s.cd); const first = toward(h.x, h.z, l[0].f.x, l[0].f.z), dmg = s.dmg * thin.times; pose(w, me, o, first, s.cd); fire(w, me, o, first);
-    for (let i = 0; i < want; i++) { const t = l[i % l.length], k = Math.floor(i / l.length), dir = toward(h.x, h.z, t.f.x, t.f.z) + Math.ceil(k / 2) * (k % 2 ? -1 : 1) * 0.06; w.shoot(arrow(w, me, o.evolved, s, h.x, h.z, dir, dmg)); }
+    if (!ready(o, dt)) return; const h = me.h, m = bow(o), volley = s.v.volley > 0 && (m.n + 1) % s.v.volley === 0, want = few(w, volley ? s.amount * 2 : s.amount), dmg = s.dmg * thin.times, hand = meant(w, me, o, s.area); dirs.length = 0;
+    if (hand) { const first = hand.dir; dirs.push(first); for (const t of closest(w, h.x, h.z, s.area, want - 1, first, AHEAD, hand.m)) dirs.push(toward(h.x, h.z, t.f.x, t.f.z)); for (let k = 1; dirs.length < want; k++) dirs.push(first + Math.ceil(k / 2) * (k % 2 ? -1 : 1) * 0.1); }
+    else { const l = closest(w, h.x, h.z, s.area, want); if (!l.length) return; for (let i = 0; i < want; i++) { const t = l[i % l.length], k = Math.floor(i / l.length); dirs.push(toward(h.x, h.z, t.f.x, t.f.z) + Math.ceil(k / 2) * (k % 2 ? -1 : 1) * 0.06); } }
+    m.n++; used(o, s.cd); pose(w, me, o, dirs[0], s.cd); fire(w, me, o, dirs[0]); for (const dir of dirs) w.shoot(arrow(w, me, o.evolved, s, h.x, h.z, dir, dmg));
   },
 };
 function arrow(w: SwarmWorld, me: HeroX, evolved: boolean, s: ArmStats, x: number, z: number, dir: number, dmg: number): ShotSpec {
@@ -28,8 +29,8 @@ function volley(w: SwarmWorld, me: HeroX, s: ArmStats, dir: number): void {
 export const musket: Arm = {
   tick(w, me, o, s, dt) {
     const m = gun(o), arc = s.v.round > 0 ? TAU : s.v.cone; if (m.second > 0 && (m.second -= dt) <= 0) { fire(w, me, o, m.dir, s.area, arc, 1); volley(w, me, s, m.dir); }
-    if (!ready(o, dt)) return; const h = me.h, t = w.nearest(h.x, h.z, s.area * 0.85); if (!t) return;
-    used(o, s.cd); m.dir = toward(h.x, h.z, t.f.x, t.f.z); pose(w, me, o, m.dir, s.cd); fire(w, me, o, m.dir, s.area, arc, 0); volley(w, me, s, m.dir); if (s.v.twice > 0) m.second = Math.min(0.18, s.cd * 0.3);
+    if (!ready(o, dt)) return; const h = me.h, hand = meant(w, me, o, s.area * 0.85), t = hand ? null : w.nearest(h.x, h.z, s.area * 0.85); if (!hand && !t) return;
+    used(o, s.cd); m.dir = hand ? hand.dir : toward(h.x, h.z, t!.f.x, t!.f.z); pose(w, me, o, m.dir, s.cd); fire(w, me, o, m.dir, s.area, arc, 0); volley(w, me, s, m.dir); if (s.v.twice > 0) m.second = Math.min(0.18, s.cd * 0.3);
   },
   deal(_w, me, _o, s, m, dmg, h) { return h.src === 'musket' && s.v.near > 0 && (m.f.x - me.h.x) ** 2 + (m.f.z - me.h.z) ** 2 < 16 ? dmg * (1 + s.v.near) : dmg; },
 };

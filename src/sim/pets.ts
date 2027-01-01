@@ -2,10 +2,11 @@
  * Where the companions are: Glo in the air, Grim at her heel. Pure, and the same on both sides of the line: the host calls it once a tick after the Warden's own step, and a guest calls it again for every step the host has not seen yet, so that one's own dragon leaves the moment one points.
  * It knows what a guest knows, and nothing else: the Warden, the hand, the time. Where they go after a monster, carry one or hold one, the host alone decides (heroes/embla.ts, heroes/ylva.ts), and here they stay where they are.
  */
+import { ABILITIES } from '@/content/heroes';
 import { GLO } from '@/content/heroes/embla';
 import { lerpAngle } from '@/core/math';
 import type { Ground } from './landing';
-import type { Hero, MoveInput } from './types';
+import { TICK, type AbilitySlot, type Hero, type HeroId, type MoveInput } from './types';
 
 /** Hero.petS */
 export const PET = { home: 0, attacks: 1, carries: 2, holds: 3, swallows: 4, ridden: 5 } as const;
@@ -40,4 +41,13 @@ function grim(h: Hero, dt: number): void {
 export function petStep(h: Hero, input: MoveInput | undefined, dt: number, _g: Ground): void {
   if (h.state !== 'alive') return; if (h.hero === 'embla') glo(h, input, dt); else if (h.hero === 'ylva') grim(h, dt); else return;
   if (input?.atk !== undefined) { h.petX = on(h.petX); h.petZ = on(h.petZ); h.petDir = turnOn(h.petDir); }
+}
+
+/**
+ * What a cast keeps them busy with, as far as a guest can know it by himself: in this state (Hero.petS), and for so many steps, the one of the cast among them. 0 = until the host says what comes of it, for nobody else knows whom they get hold of.
+ * For the guest's own reckoning (net/predict.ts): they stop in the very step of the cast, and start again in the one in which they do on the host. null = they go on with what they were doing.
+ */
+export function busyWith(hero: HeroId, slot: AbilitySlot, rank: number, talents: ReadonlySet<string>): { s: number; n: number } | null {
+  const steps = (sec: number): number => Math.round(sec / TICK); if (hero === 'ylva') return slot === 'b' || slot === 'a' && talents.has('ylva8b') ? { s: PET.attacks, n: 0 } : null; if (hero !== 'embla' || rank <= 0) return null;
+  return slot === 'a' ? { s: PET.carries, n: 0 } : slot === 'b' ? { s: PET.holds, n: steps(ABILITIES.breath.n.sweep[rank - 1]) * (talents.has('embla16a') ? 2 : 1) } : slot === 'c' ? { s: PET.swallows, n: steps(GLO.gulp) } : null;
 }

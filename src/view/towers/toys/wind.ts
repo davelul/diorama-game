@@ -11,7 +11,7 @@ import { Q, R as RB } from '../fx';
 import type { Build, Frame, Rig } from '../rig';
 import { hex, mixc, ss } from '../../pests/sculpt';
 import { TAU, back, boing, clamp01, droop, ease, kick } from './common';
-import { deed } from './falcon';
+import { colours, deed, gilded } from './falcon';
 import { COL, _a, _b, glint, on } from './play';
 import { AWAKE, CLOTH, GOLD, IRON, LIGHT, ROCK, ROOF, awaken, awakenAnim, beacon, branchOf, breathe, crystal, foot, gem, glaze, lit, out, sculpt, shaft, slab, tierOf, vein } from './masonry';
 
@@ -105,7 +105,13 @@ function doorAnim(r: Rig, f: Frame, fx: Fx, k: number): void {
 /** chimes of gold under a beam */
 const chime = (b: Make, n: string, l: number): void => { b.part(n, [0, 0, 0], () => { b.rod(IRON, 0.012, [0, 0, 0], [0, -l * 0.5, 0], { seg: 4 }); b.facets(GOLD, 6, [[0.085, -l], [0.06, -l * 0.66], [0.02, -l * 0.5]]); b.facets(A.tip ? lit(A.tip, 0.2) : GOLD, 4, [[0.012, -l * 1.28], [0.035, -l * 1.14], [0.012, -l * 0.98]]); }); };
 
+/** a gold edge round the floor and a long streamer in the owner's colour for whoever has mastered it */
 export const wind: Build = (b, v) => {
+  const A = tower(b, v), k = v > 5 ? AWAKE : 1, [q, y, x, h, z] = ([[0.76, 0.5, 1.3, 2.66, 0], [1.0, 1.1, 0.05, 4.12, 0], [1.04, 1.5, 0.05, 5.26, 0], [1.1, 1.44, 0.97, 5.1, -0.1], [1.1, 1.44, 1.05, 4.62, -1.05]] as const)[v > 5 ? v - 3 : v - 1];
+  b.at([0, 0, 0], () => { b.part('gold', [0, 0, 0], () => b.facets(GOLD, 8, [[q + 0.004, 0, 0.5], [q + 0.034, 0.02, 0.5], [q + 0.034, 0.07, 0.5], [q + 0.004, 0.09, 0.5]], 0, y, 0)); b.anchor('pen', x, h, z); }, undefined, k);
+  return (r, f, fx) => { A(r, f, fx); gilded(r, f, ['gold']); colours(r, f, fx, 'pen', 2.1, 0.1); };
+};
+const tower: Build = (b, v) => {
   const t = tierOf(v), br = branchOf(v);
   if (t === 1) {
     const y0 = foot(b, v, R, S, { marks: true, rock: -2.2, k: 0.84 }), top = 2.36; b.drop(1, () => { slab(b, R.hi, 8, 0.76, 0.09, y0 - 0.02, 0.03); b.at([0, y0 + 0.08, 0], () => { for (let i = 0; i < 2; i++) band(b, lit(A.mid, 0.3, 0.8), 0.42 - i * 0.16, i * 3, 4.4, 0.05, 1); }); for (const s of [1, -1]) { post(b, [s * 0.72, y0 - 0.02, 0], [s * 0.9, top, 0], 0.125, 0.085); out(b, [s * 0.745, y0 + 0.13, 0.16], 0, 0, () => gem(b, S, 0.075)); } });

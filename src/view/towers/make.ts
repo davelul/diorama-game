@@ -269,6 +269,15 @@ export class Make {
     if (solid) { const A: number[] = [], F: number[] = []; for (let t = 0; t < s.idx.length; t += 3) (a[s.idx[t] * ST + 10] === K.FLAKE ? F : A).push(s.idx[t], s.idx[t + 1], s.idx[t + 2]); if (F.length) { s.idx = A.concat(F); g.userData.casts = A.length; } }
     g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(s.idx) : new Uint16Array(s.idx), 1)); return g;
   }
+  /** on low quality there is no pass for glass, and it joins the rest: crystal becomes smooth and solid, a pane that shines by itself a light, and of anything blown only the contour and the window of light are left, so that one still sees what is inside */
+  melt(): void {
+    const G = this.glassy, D = this.solid, n = G.count, v0 = D.count; if (!n) return; D.v.need(n * ST); D.v.a.set(G.v.a.subarray(0, n * ST), D.v.n); D.v.n += n * ST; for (const i of G.idx) D.idx.push(v0 + i); const A = D.v.a;
+    for (let i = v0; i < v0 + n; i++) {
+      const o = i * ST, mode = A[o + 10], own = A[o + 13], shine = own > 0.6, blown = mode < 2 && !shine; for (let j = 6; j < 9; j++) A[o + j] = Math.min(1, A[o + j] * 0.86 + 0.1); A[o + 9] = 1;
+      A[o + 10] = shine ? K.GLOW : blown ? K.SHELL : K.GLOSS; A[o + 11] = shine ? 0.34 : 0.85; A[o + 12] = 0; A[o + 13] = shine ? 0.8 : 0; if (mode !== 3) { A[o + 14] = A[o + 15] = 0; A[o + 16] = A[o + 17] = FAR; }
+    }
+    G.v.n = 0; G.idx.length = 0;
+  }
   finish(): { solid: THREE.BufferGeometry; glass: THREE.BufferGeometry | null; tris: number; height: number } {
     occlusion(this.solid.v.a, this.solid.count, this.solid.idx); let h = 0; for (const s of [this.solid, this.glassy]) for (let i = 0; i < s.count; i++) h = Math.max(h, s.v.a[i * ST + 1]);
     return { solid: this.bake(this.solid, true, h || 1)!, glass: this.bake(this.glassy, false, h || 1), tris: (this.solid.idx.length + this.glassy.idx.length) / 3, height: h };

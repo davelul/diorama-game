@@ -13,8 +13,8 @@ type Row = Json[]; type Obj = Record<string, unknown>;
 /** a clock that is read a hair too early or late is still the same clock */
 class Clocks { private m = new Map<string, number>(); at(key: string, v: number): number { const w = this.m.get(key); if (w !== undefined && Math.abs(w - v) <= 2) return w; this.m.set(key, v); return v; } }
 
-/** field, parts of one. Clock times (hurtT, shotT) are ticks of play. */
-const VITAL: [keyof SwarmHero, number][] = [['hp', 4], ['maxHp', 4], ['shield', 4], ['ult', 200], ['ultT', 30], ['reviveP', 100], ['downT', 10], ['lives', 1], ['combo', 1], ['near', 1], ['flags', 1], ['shotPeriod', 100], ['hurtT', 30], ['shotT', 30], ['dashCdMax', 128], ['gold', 1]];
+/** field, parts of one. Clock times (hurtT, shotT, aAt, againAt) are ticks of play. */
+const VITAL: [keyof SwarmHero, number][] = [['hp', 4], ['maxHp', 4], ['shield', 4], ['ult', 200], ['ultT', 30], ['reviveP', 100], ['downT', 10], ['lives', 1], ['combo', 1], ['near', 1], ['flags', 1], ['shotPeriod', 100], ['hurtT', 30], ['shotT', 30], ['dashCdMax', 128], ['gold', 1], ['aAt', 30], ['aMax', 30], ['againAt', 30]];
 const HERO_KNOWN = new Set<string>([...VITAL.map((v) => v[0]), 'id', 'playerId', 'name', 'hero', 'color', 'x', 'z', 'px', 'pz', 'dir', 'pdir', 'aim', 'moving', 'state', 'dashT', 'dashCd', 'dashDir', 'dashV', 'speed', 'stillT', 'weapons', 'passives', 'relics', 'buffs', 'stats', 'kills', 'damage', 'taken', 'healed', 'revived', 'rerolls', 'banishes', 'skips']);
 const STATE_KNOWN = new Set<string>(['tick', 'time', 'stage', 'night', 'mode', 'seed', 'vows', 'phase', 'dawn', 'day', 'level', 'xp', 'xpNext', 'speed', 'heroes', 'foes', 'shots', 'areas', 'helpers', 'drops', 'crates', 'shrines', 'draft', 'chest', 'shop', 'event', 'eventT', 'bosses', 'kills', 'score', 'stats']);
 /** fields nobody has told the wire about travel as they are, so that none can vanish without a word */

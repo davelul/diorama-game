@@ -1,8 +1,23 @@
 /** A plate over something in the world. It stays in the picture, clear of the corner panels, and never covers the figure in your hands: over the thing itself if that is free, else over the head, under the feet or beside. */
+import type { Glyph } from '@/core/input';
+import { S } from '../strings';
+import { t } from '../dom';
+import { glyphHtml } from '../widgets';
 import type { Projected } from './radial';
+
+const MOUSE_PART: Record<string, string> = { L: 'M6 10V9a6 6 0 0 1 6-6v7Z', R: 'M12 3a6 6 0 0 1 6 6v1h-6Z', M: 'M10.300 5h3.400v5h-3.400Z' };
+/** A cap as it is on the thing in the hand: a key, a button of the pad, or a mouse with the button that is meant filled in. */
+export function capHtml(g: Glyph): string {
+  if (g.kind !== 'mouse') return glyphHtml(g); const part = MOUSE_PART[g.label];
+  return `<span class="key mouse" role="img" aria-label="${t(S.row.mouse[g.label as 'L'] ?? S.row.mouse.X)}"><svg viewBox="4.5 1.5 15 21" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="6"/>${part ? `<path class="on" d="${part}"/>` : ''}<path d="M6 10h12M12 3v7"/></svg>${part ? '' : `<b>${g.label}</b>`}</span>`;
+}
 
 /** a figure from its boots to the arrow over its head, units */ const TALL = 3.3, M = 8;
 export interface PlateWorld { project(x: number, y: number, z: number): Projected; ground(x: number, z: number): number; /** the panels in the corners */ panels(): readonly DOMRect[] }
+/** How high and how low a card between `a` and `b` may reach without lying over a panel in a corner. */
+export function free(panels: readonly DOMRect[], a: number, b: number, H: number, gap: number): [number, number] {
+  let lo = gap, hi = H - gap; for (const p of panels) if (p.right > a && p.left < b && p.bottom - p.top < H * 0.8) { if (p.top > H / 2) hi = Math.min(hi, p.top - gap); else lo = Math.max(lo, p.bottom + gap); } return [lo, hi];
+}
 export class Plate {
   /** middle of the lower edge and size, CSS px */ readonly at = { x: 0, y: 0, w: 0, h: 0 };
   private dx = 0; private dy = 0; private w = 0; private h = 0; private measure = 0; private fresh = true; private pick = 0; private px = 0; private py = 0;

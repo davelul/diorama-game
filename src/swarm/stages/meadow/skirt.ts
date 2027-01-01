@@ -31,6 +31,9 @@ export function lip(root: THREE.Object3D): void {
   root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.ShaderMaterial; if (o.name !== 'island-spill' || !m?.isShaderMaterial) return; let f = m.fragmentShader;
     for (const [from, to] of [
       ['smoothstep(-0.85, -0.12, vF.y + (n1 - 0.5) * 0.7)', 'smoothstep(-0.92, -0.06, vF.y + (texture2D(tLace, vec2(u * 0.11 + L * 0.3, 0.37 + uTime * 0.02)).a - 0.5) * 0.5)'],
+      // nor has it sides before it falls: the ruled white edge belongs to the drop
+      ['* smoothstep(-px, px, fray) *', '* mix(smoothstep(0.0, min(2.4, hw * 0.8), side - 1.1 * (1.0 - texture2D(tLace, vec2(vF.y * 0.21 + L * 0.3, 0.61 + uTime * 0.02)).a) * min(1.0, hw * 0.4)), smoothstep(-px, px, fray), smoothstep(-0.05, 0.40, vF.y)) *'],
+      ['smoothstep(px * 2.5, px * 0.5, fray) * 0.6', 'smoothstep(px * 2.5, px * 0.5, fray) * 0.6 * smoothstep(0.12, 0.85, vF.y)'],
       ['vec3 foam = vec3(0.97, 0.985, 1.0)', 'white = mix(0.0, white, smoothstep(-0.20, 0.42, vF.y + (n0 - 0.5) * 0.3)); vec3 foam = vec3(0.97, 0.985, 1.0)'],
     ] as const) if (f.includes(from)) f = f.replace(from, to);
     m.fragmentShader = f; });

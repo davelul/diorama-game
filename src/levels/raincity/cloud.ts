@@ -36,7 +36,7 @@ export function clouds(lite: boolean): THREE.Mesh {
     c.form(B.map(([x, dy, dz, a, b, e]): Lobe => [s * x, y + dy, z + s * dz, a, b, e]), { k: 0.26, foot: y - 0.95, soft: 0.45, cell: 0.3, top: y + 4, way: [z, y - 0.03, 2.35, s > 0 ? 29.2 : -36.5, s > 0 ? 36.5 : -29.2] });
   }
   // the root stands in cloud: a broken collar, each heap so close that the points of the rock go down into it; highest behind and at the sides. Three gaps: under the widest home and the stair in front, and where the canal comes down in front and in the west
-  const F = lite ? 0.6 : 0.42; for (const [x, y, z, w, h, d, t, crest] of [
+  const F = lite ? 0.72 : 0.42; for (const [x, y, z, w, h, d, t, crest] of [
     [-21, -14.2, 21.5, 19, 9.2, 9.5, 0.06, -0.12], [4.5, -14.6, 22, 17, 8.2, 9, -0.05, 0.16], [21.5, -14.2, 21, 18, 9.6, 9.5, -0.1, 0.05],   // front
     [29, -14.2, 5, 17, 9.2, 9, 1.4, -0.1], [28.5, -13.6, -13, 17, 9.4, 9, 1.72, 0.12], [-29.5, -14.2, 12, 14, 8.6, 9, 1.7, 0.1], [-28.5, -13.6, -14, 17, 9.4, 9, 1.35, -0.12],   // sides
     [17, -13.6, -24, 19, 9.4, 9, 0.06, 0.14], [-3.5, -14.4, -25, 17, 8.2, 9, -0.05, -0.1], [-21.5, -13.8, -23.5, 16, 9.6, 9, 0.1, 0.05], [0, -15.6, 2, 24, 9.4, 18, 0.4, 0],   // behind, and the heart of it

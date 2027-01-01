@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { Engine } from '@/render/engine';
 import { LAYER, U, setLayer } from '@/render/shared';
+import { PREMULTIPLIED, THROAT, heat } from './fx';
 import { Motes } from '@/render/water';
 import { ball, box, cyl, extrude, lathe, ring, shade, sheet, tube, xform, type Batch, type Built, type V2, type V3 } from '@/kit';
 import { clamp01, damp, lerp, smooth } from '@/core/math';
@@ -66,16 +67,11 @@ export function buildFurnace(b: Batch): (built: Built, engine: Engine) => Furnac
   return (built, engine) => {
     const bin: { dispose(): void }[] = [], frame = xform([F.x, g + Y, F.z], F.rot);
     // eyes of molten glass with a slit that follows the road
-    const eyeMat = new THREE.ShaderMaterial({ name: 'dragon-eye', uniforms: { uTime: U.uTime, uLook: { value: new THREE.Vector2() }, uHeat: { value: 1 }, uAng: { value: 0 }, uWake: { value: 0 } }, vertexShader: 'varying vec2 q; void main(){ q = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }',
-      fragmentShader: /* glsl */`varying vec2 q; uniform float uTime, uHeat, uAng, uWake; uniform vec2 uLook; void main(){ float r = length(q)/0.62; vec2 p = q - uLook*0.17; float a = atan(p.y, p.x), fl = 0.92 + 0.08*sin(uTime*5.0 + q.y*6.0);
-        vec3 c = mix(vec3(4.2, 2.3, 0.45), vec3(2.3, 0.62, 0.06), smoothstep(0.12, 0.85, length(p)/0.62 + 0.05*sin(a*13.0))); c = mix(c, vec3(0.8, 0.10, 0.03), smoothstep(0.80, 0.86, r)); c = mix(c, vec3(3.0, 0.3, 0.04), uAng*0.6); c *= fl*uHeat*(1.0 + 1.1*uWake);
-        float w = 0.20 - 0.11*uWake, slit = abs(p.x)/max(0.001, w*(1.0 - pow(min(1.0, abs(p.y)/0.50), 1.6))); c = mix(c, vec3(5.5, 4.0, 1.7)*uHeat, smoothstep(1.55, 1.35, slit)*step(abs(p.y), 0.50)*0.8); c = mix(c, vec3(0.02, 0.006, 0.008), smoothstep(1.06, 0.94, slit)*step(abs(p.y), 0.50)); c += vec3(1.1)*smoothstep(0.085, 0.06, length(q - vec2(-0.20, 0.24))); gl_FragColor = vec4(c, 1.0); }` });
-    const eg = new THREE.CircleGeometry(0.64, 30); bin.push(eyeMat, eg); for (const s of [-1, 1]) { const m = new THREE.Mesh(eg, eyeMat); m.applyMatrix4(frame.clone().multiply(xform([s * eyeX, eyeY, eyeZ], [eyeR[0], s * eyeR[1], 0])).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.17))); built.group.add(m); }
+    const eyeMat = heat('eye', { uLook: { value: new THREE.Vector2() }, uHeat: { value: 1 }, uAng: { value: 0 }, uWake: { value: 0 } }, { transparent: false, depthWrite: true, blending: THREE.NoBlending });
+    const eg = new THREE.CircleGeometry(0.64, 30); eg.deleteAttribute('normal'); bin.push(eyeMat, eg); for (const s of [-1, 1]) { const m = new THREE.Mesh(eg, eyeMat); m.applyMatrix4(frame.clone().multiply(xform([s * eyeX, eyeY, eyeZ], [eyeR[0], s * eyeR[1], 0])).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.17))); built.group.add(m); }
     // fire in the throat, behind the star
-    const fire = new THREE.ShaderMaterial({ name: 'forge-throat', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uTime: U.uTime, tN: U.tNoise, uK: { value: 1 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }',
-      fragmentShader: /* glsl */`varying vec2 vUv; uniform sampler2D tN; uniform float uTime, uK; void main(){ vec2 p = vec2(vUv.x*2.0 - 1.0, vUv.y); float n = texture2D(tN, vec2(p.x*0.16 + 0.2, p.y*0.14 - uTime*0.13)).r, n2 = texture2D(tN, vec2(p.x*0.34 - 0.4, p.y*0.26 - uTime*0.30)).g; p.x += (n - 0.5)*0.5*p.y;
-        float e = 1.0 - abs(p.x), h = p.y*(1.25 - 0.35*uK) + (n2 - 0.5)*0.85 + (n - 0.5)*0.45 + 0.5*p.x*p.x, f = smoothstep(0.0, 0.25, e); float a = f*(1.0 - smoothstep(0.80, 0.86, h)); if (a < 0.004) discard; vec3 c = mix(vec3(5.2, 2.6, 0.55), vec3(3.2, 0.72, 0.08), smoothstep(0.34, 0.40, h)); c = mix(c, vec3(1.5, 0.18, 0.04), smoothstep(0.62, 0.68, h))*(0.55 + 0.45*uK); gl_FragColor = vec4(c*a, a*0.9); }` });
-    const mg = new THREE.PlaneGeometry(4.3, 3.5).translate(0, 1.6, 0); bin.push(fire, mg); const m0 = new THREE.Mesh(mg, fire); m0.applyMatrix4(frame.clone().multiply(xform([0, M0, 1.05], [-0.10, 0, 0]))); setLayer(m0, LAYER.FX); built.group.add(m0);
+    const fire = heat('throat', { tN: U.tNoise, uK: { value: 1 } }, PREMULTIPLIED);
+    const mg = new THREE.PlaneGeometry(THROAT.w, THROAT.h).translate(0, THROAT.y, 0); mg.deleteAttribute('normal'); bin.push(fire, mg); const m0 = new THREE.Mesh(mg, fire); m0.applyMatrix4(frame.clone().multiply(xform([0, M0, 1.05], [-0.10, 0, 0]))); setLayer(m0, LAYER.FX); built.group.add(m0);
     const puffs = built.anchors.smoke.map((at) => new Motes(engine, { kind: 'steam', count: 20, from: at, jitter: 0.1, vel: [0.16, 1.1, 0.0], spread: 0.16, life: 5, size: 1.05, opacity: 0.2, color: '#d8b8b8' })), nose = new Motes(engine, { kind: 'steam', count: 12, from: built.anchors.breath[0], to: built.anchors.breath[1], jitter: 0.12, vel: [0, 0.5, 1.2], spread: 0.3, life: 1.6, size: 0.6, opacity: 0.35, color: '#ffe0cc' }); for (const q of [...puffs, nose]) { built.group.add(q.object); bin.push(q); }
     const lids = [built.nodes.lidL, built.nodes.lidR], base = lids.map((l) => l.quaternion.clone()), rx = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), look = eyeMat.uniforms.uLook.value as THREE.Vector2;
     const api: Furnace = {

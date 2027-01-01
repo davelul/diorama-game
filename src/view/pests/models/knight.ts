@@ -6,14 +6,16 @@ import { clamp01, lerp } from '@/core/math';
 import { blow, ease, flinch, fract, pulse } from '../anim';
 import { fade, SKY } from '../kit';
 import { Leg, Peg } from '../rig';
-import { curve, DETAIL, far, hex, mixc, PAT, prof, Sculpt, ss, vec, type Skin, type V3 } from '../sculpt';
+import { curve, far, hex, PAT, prof, Sculpt, ss, vec, type V3 } from '../sculpt';
 import type { PestModel } from '../types';
 import { crown } from './parts';
-import { block, crack, glowing, moss, ribbon, rock, STONE } from './stone';
+import { block, crack, glowing, moss, rock, STONE } from './stone';
 
-const BODY = 1, CHEST = 2, HEAD = 3, ARM = 4 /* 4 5 left, 6 7 right */, LEG = 8, FLOWER = 10, L_HORN = 11, L_CHEST = 12, EYES = 13, NB = 14, TAU = 6.28318;
+const BODY = 1, CHEST = 2, HEAD = 3, ARM = 4 /* 4 5 left, 6 7 right */, LEG = 8, FLOWER = 10, L_HORN = 11, L_CHEST = 12, EYES = 13, L_ARM = 14 /* left forearm, right forearm, right shoulder */, NB = 17, TAU = 6.28318;
 /** ram's horn: a spiral beside the cheek that comes forward and drifts outward. 0 = skull, 1 = point */
 const ram = (d: number) => (t: number): V3 => { const a = lerp(2.35, 2.35 + 5.9, t), R = lerp(0.30, 0.115, Math.pow(t, 0.9)); return [d * (0.14 + 0.27 * ss(0, 0.30, t) + 0.20 * t), 0.900 + Math.sin(a) * R - 0.03 * t, 0.60 + Math.cos(a) * R * 1.05 + 0.10 * t]; };
+/** the underside of the arms: one sees it when they are raised, and it must not be a hole then */
+const ARMLO = hex('#4f5cb4');
 export function stag(): PestModel {
   const s = new Sculpt(), arms: Leg[] = [], legs: Peg[] = [];
   // belly, chest and the hump behind it: three stones, no two alike
@@ -24,12 +26,12 @@ export function stag(): PestModel {
   crack(s, chest, [[-0.50, 0.55, 0.62], [-0.24, 0.16, 0.90], [-0.16, -0.12, 0.90], [0.10, -0.40, 0.86], [0.12, -0.72, 0.62]], 0.060, { bone: L_CHEST, k: 2, lift: 0.014 }); crack(s, chest, [[0.62, 0.52, 0.42], [0.34, 0.80, 0.36], [0.10, 0.86, 0.50], [-0.16, 0.92, 0.26], [-0.42, 0.90, 0.10]], 0.050, { bone: L_CHEST, lift: 0.014 }); crack(s, chest, [[-0.20, -0.02, 0.90], [0.14, -0.06, 0.95], [0.40, -0.26, 0.80]], 0.034, { bone: L_CHEST, mid: 0.15, lift: 0.012 }); crack(s, chest, [[0.10, -0.38, 0.86], [-0.20, -0.52, 0.74], [-0.42, -0.50, 0.60]], 0.028, { bone: L_CHEST, mid: 0.15, lift: 0.012 });
   for (const d of [1, -1]) {
     const A = d > 0 ? ARM : ARM + 2, S: V3 = [0.600 * d, 0.985, 0.02], E: V3 = [0.800 * d, 0.560, 0.070], K: V3 = [0.790 * d, 0.0, 0.300];
-    const sh = rock(s, S, [0.315, 0.290, 0.300], { seed: d > 0 ? 14 : 27, n: 16, bone: A, rough: 0.5, rot: [0, 0.3 * d, -0.25 * d] });
-    if (d > 0) moss(s, sh, { bone: A, toward: [0.25, 1, -0.3], reach: 0.72, seed: 8, n: 10, m: 3, tufts: 4, len: 0.15 }); else crack(s, sh, [[-0.2, 0.9, 0.35], [-0.5, 0.62, 0.55], [-0.45, 0.2, 0.85]], 0.040, { bone: A });
+    const sh = rock(s, S, [0.315, 0.290, 0.300], { seed: d > 0 ? 14 : 27, n: 16, bone: A, lo: ARMLO, rough: 0.5, rot: [0, 0.3 * d, -0.25 * d] });
+    if (d > 0) moss(s, sh, { bone: A, toward: [0.25, 1, -0.3], reach: 0.72, seed: 8, n: 10, m: 3, tufts: 4, len: 0.15 }); else crack(s, sh, [[-0.2, 0.9, 0.35], [-0.5, 0.62, 0.55], [-0.45, 0.2, 0.85]], 0.040, { bone: L_ARM + 2 });
     rock(s, [0.740 * d, 0.690, 0.045], [0.155, 0.190, 0.160], { seed: d > 0 ? 6 : 16, n: 9, bone: A, rough: 0.5, hi: STONE.mid, mid: STONE.lo });
-    s.ball(E, [0.115, 0.115, 0.115], { ...glowing(0.02), uv: () => [0, 0.9], bone: A + 1 }, 7, 4); // light where the stones do not touch
-    const fore = rock(s, [0.800 * d, 0.345, 0.150], [0.225, 0.255, 0.225], { seed: d > 0 ? 31 : 12, n: 14, bone: A + 1, rough: 0.45, rot: [0.45, 0, 0] }); if (d > 0) crack(s, fore, [[0.2, 0.7, 0.7], [0.5, 0.15, 0.75], [0.35, -0.3, 0.8]], 0.034, { bone: A + 1 });
-    rock(s, [0.790 * d, 0.150, 0.270], [0.235, 0.160, 0.195], { seed: d > 0 ? 7 : 19, n: 12, bone: A + 1, rough: 0.4, rim: 0.016 }); for (let i = 0; i < 3; i++) block(s, [(0.790 + (i - 1) * 0.155) * d, 0.120 - 0.010 * i, 0.430 - 0.030 * Math.abs(i - 1)], [0.072, 0.116 - 0.010 * i, 0.100], { seed: 40 + i + (d > 0 ? 0 : 5), bone: A + 1, worn: 0.45, rim: 0.014, rot: [0.10 * (i - 1), 0.12 * (i - 1) * d, 0] });
+    s.ball(E, [0.115, 0.115, 0.115], { ...glowing(0.02), uv: () => [0, 0.9], bone: L_ARM + (d > 0 ? 0 : 1) }, 7, 4); // light where the stones do not touch
+    const fore = rock(s, [0.800 * d, 0.345, 0.150], [0.225, 0.255, 0.225], { seed: d > 0 ? 31 : 12, n: 14, bone: A + 1, lo: ARMLO, rough: 0.45, rot: [0.45, 0, 0] }); if (d > 0) crack(s, fore, [[0.2, 0.7, 0.7], [0.5, 0.15, 0.75], [0.35, -0.3, 0.8]], 0.034, { bone: L_ARM });
+    rock(s, [0.790 * d, 0.150, 0.270], [0.235, 0.160, 0.195], { seed: d > 0 ? 7 : 19, n: 12, bone: A + 1, lo: ARMLO, rough: 0.4, rim: 0.016 }); for (let i = 0; i < 3; i++) block(s, [(0.790 + (i - 1) * 0.155) * d, 0.120 - 0.010 * i, 0.430 - 0.030 * Math.abs(i - 1)], [0.072, 0.116 - 0.010 * i, 0.100], { seed: 40 + i + (d > 0 ? 0 : 5), bone: A + 1, lo: ARMLO, worn: 0.45, rim: 0.014, rot: [0.10 * (i - 1), 0.12 * (i - 1) * d, 0] });
     arms.push(new Leg({ hip: [S[0], S[1] - 0.06, S[2]], knee: E, foot: K, bone: A, ph: d > 0 ? 0 : 0.5 }));
     // legs: short, and the feet of a much smaller golem
     const H: V3 = [0.190 * d, 0.360, -0.170], F: V3 = [0.235 * d, 0, -0.150]; s.limb(H, [F[0], 0.09, F[2]], 0.110, 0.090, { col: STONE.lo, bone: LEG + (d > 0 ? 0 : 1) }, { n: 6, m: 2 }); rock(s, [F[0], 0.085, F[2] + 0.050], [0.145, 0.090, 0.185], { seed: d > 0 ? 51 : 57, n: 9, bone: LEG + (d > 0 ? 0 : 1), rough: 0.35, rim: 0.014 }); legs.push(new Peg({ hip: H, knee: [0.27 * d, 0.2, -0.02], foot: F, bone: LEG + (d > 0 ? 0 : 1), ph: d > 0 ? 0.5 : 0 }));
@@ -71,8 +73,8 @@ export function stag(): PestModel {
           const A = l.d.bone; r.joint(A, 0, l.d.hip[0], l.d.hip[1], l.d.hip[2], 0.2 * k, 0, -0.50 * d * k, 0.20 * d * k, -0.64 * k, 0.06 * k); r.joint(A + 1, 0, l.d.knee[0], l.d.knee[1], l.d.knee[2], -0.9 * k, 0.3 * d * k, -0.3 * d * k, 0.26 * d * k, -0.36 * k, 0.12 * k); } continue; }
         r.pt(0, x, y, z); r.leg(l, CHEST, r.px, r.py, r.pz, sc);
       }
+      for (let i = 0; i < 3; i++) if (dead < 0.42 + 0.06 * i) r.copy(L_ARM + i, [ARM + 1, ARM + 3, ARM + 2][i]); else r.hide(L_ARM + i);
       for (const l of legs) { const F = l.d.foot, ph = fract(c + l.d.ph * (1 - chg) + 0.5 * chg); let y = 0, z: number; if (ph < 0.56) z = (0.28 - ph) * 0.95; else { const q = (ph - 0.56) / 0.44; z = lerp(-0.28, 0.28, ease(q)) * 0.95; y = Math.sin(Math.PI * q) * 0.12 * run; } if (wind && l.side > 0) { const q = fract(v.clock * 2.4); z += -0.14 * ease(q); y += 0.07 * pulse(q); } r.pt(0, F[0] * (1 + 0.15 * v.sleep + 0.3 * sit), F[1] + y, F[2] + z * run + 0.10 * hit - 0.10 * wind + 0.12 * sit); r.peg(l, BODY, r.px, r.py, r.pz, sc); }
     },
   };
 }
-void mixc; void ribbon; void DETAIL; void ({} as Skin);

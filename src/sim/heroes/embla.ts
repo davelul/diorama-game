@@ -115,10 +115,10 @@ const OTHER = 1.8;
 const LONGEST = 12;
 /** It is where it shall be when this share of its time in the air is over. */
 const ARRIVES = 0.8;
-/** Four dragons must not carry one golem round and round: whoever was carried within so many seconds, by any of them, goes only so much of the way, each time anew, and who hangs in the claws of one is only bitten by the next. One alone never gets to feel it. `t`: since when; `till`: until when it is in the air. */
-const ONCE = { t: 6, falls: 0.5 } as const, carried = memory(() => ({ n: 0, t: -99, till: -99 }));
+/** Nobody is kept on the road for ever, by four dragons or by one: whoever was carried within so many seconds, by any of them, goes only so much of the way, each time anew, and who hangs in the claws of one is only bitten by the next. It is remembered for longer than the longest rest of Fetch, or a single one would never feel it. The first time is always the whole way. `t`: since when; `till`: until when it is in the air. */
+const ONCE = { t: 20, falls: 0.5 } as const, carried = memory(() => ({ n: 0, t: -99, till: -99 }));
 function fetch(w: World, x: HeroX, c: Cast): void {
-  const h = x.h, M = mem(x); if (M.claws) letFall(w, x, M.claws); if (M.breath) blowOut(w, x, M.breath); M.claws = { c, deal: w.deal, dive: shapeOf('fetch', formOf(x, 'a'), c.rank).delay, prey: c.mark?.mob ?? null, load: [], to: null }; busy(x, PET.carries); if (talent(x, 'embla8a')) open(x, 'a', M.claws.dive + c.n('most'), h.x, h.z);
+  const h = x.h, M = mem(x); if (M.claws) letFall(w, x, M.claws); if (M.breath) blowOut(w, x, M.breath); M.claws = { c, deal: w.deal, dive: shapeOf('fetch', formOf(x, 'a'), c.rank).delay, prey: c.mark?.mob ?? null, load: [], to: null }; busy(x, PET.carries); if (talent(x, 'embla8a') && !M.ride) open(x, 'a', M.claws.dive + c.n('most'), h.x, h.z);   // in the saddle the second press is for getting down, and that window is the length of the ride
 }
 const gone = (w: World, m: Mob): boolean => m.dead || w.safe(m) || m.burrow > 0;
 function nearest(w: World, x: number, z: number, r: number, not: Mob | null): Mob | null { let b: Mob | null = null, bd = 1e9; for (const m of w.spot(x, z, r, Q.yours)) { if (m === not) continue; const d = (m.e.x - x) ** 2 + (m.e.z - z) ** 2; if (d < bd) { bd = d; b = m; } } return b; }
@@ -133,7 +133,7 @@ function clawsTick(w: World, x: HeroX, C: Claws): void {
 /** One tick of the way. All of it is one cast, however many steps it takes (states.ts, putBack). */
 function carry(w: World, L: Load): void { if (L.left <= 0 || L.m.dead) return; const d = L.m.liftT - TICK <= w.time ? L.left : Math.min(L.left, L.v * TICK); L.left -= d; L.gone += putBack(w, L.m, d); }
 function grab(w: World, x: HeroX, C: Claws, prey: Mob): void {
-  const h = x.h, M = mem(x), { c } = C, by = h.id, high = formed(x, c, 'fromhighup'), H = F('fetch', 1), two = formed(x, c, 'bothclaws') ? nearest(w, prey.e.x, prey.e.z, F('fetch', 0).near, prey) : null; if (talent(x, 'embla8b') && prey.e.mark > 0) { const el = prey.e.mark; spend(prey); feed(x, el, T('embla8b').dur); }
+  const h = x.h, M = mem(x), { c } = C, by = h.id, high = formed(x, c, 'fromhighup'), H = F('fetch', 1), two = formed(x, c, 'bothclaws') ? nearest(w, prey.e.x, prey.e.z, F('fetch', 0).near, prey) : null; if (talent(x, 'embla8b') && prey.e.mark > 0) { const el = prey.e.mark; spend(prey); snack(x, el, T('embla8b').dur); }
   for (const m of two ? [prey, two] : [prey]) mouth(w, x, tasteOf(M), h.petX, h.petZ, () => {
     const el = tasteOf(M), B = c.B * harder(M), bite = B * c.n('bite') * (m.boss ? c.n('boss') : 1), x0 = m.e.x, z0 = m.e.z; w.damage(m, bite, 'bite', by, AP); leave(w, x, m, el, bite, 1); if (m.dead) return; if (m.boss) { root(w, m, c.n('bossT'), { mul: c.n('bossK'), dur: c.n('bossT') }); return; }
     const S = carried(m), taken = S.till > w.time && m.e.held === 2; if (w.time - S.t > ONCE.t) S.n = 0; const share = (m.d.cost > 8 ? c.n('heavy') : 1) * (m.elite ? c.n('elite') : 1) * ONCE.falls ** S.n, dist = c.n('back') * share * (high ? H.back : 1), drop = B * (high ? Math.max(H.mul, c.n('drop')) : c.n('drop')), r = high ? H.r : c.n('dropR'), air = Math.min(c.n('most'), c.n('air') + (c.n('most') - c.n('air')) * (dist / LONGEST)), s0 = m.e.s;
@@ -165,8 +165,10 @@ function breathTick(w: World, x: HeroX, B: Breath): void {
   });
   if (k < 1) return; if (talent(x, 'embla16a') && !B.back) { B.back = true; B.t = 0; B.met.clear(); return; } M.breath = null; if (h.petS === PET.holds) h.petS = PET.home;
 }
+/** Headwind: four who blow one after the other would keep a golem where it is. For so many seconds after it has gone the whole way, whoever blows at it, it goes only so much of it, each time anew. One alone never gets to feel it: nobody's breath is ready again sooner. `t`: when it last went the whole way. */
+const GUST = { t: 5, falls: 0.35 } as const, blown = memory(() => ({ n: 0, t: -99 }));
 function scorch(w: World, x: HeroX, c: Cast, m: Mob, back: boolean): void {
-  const M = mem(x), el = tasteOf(M), dmg = c.B * c.n('mul') * harder(M) * (back ? T('embla16a').mul : 1); if (!back && formed(x, c, 'headwind')) { const V = F('breath', 1); if (m.boss) putBack(w, m, V.boss, { boss: 1 }); else putBack(w, m, m.air ? V.air : V.d); }
+  const M = mem(x), el = tasteOf(M), dmg = c.B * c.n('mul') * harder(M) * (back ? T('embla16a').mul : 1); if (!back && formed(x, c, 'headwind')) { const V = F('breath', 1), S = blown(m); if (w.time - S.t > GUST.t) { S.n = 0; S.t = w.time; } const k = GUST.falls ** S.n++; if (m.boss) putBack(w, m, V.boss * k, { boss: 1 }); else putBack(w, m, (m.air ? V.air : V.d) * k); }
   mouth(w, x, el, c.l.x0, c.l.z0, () => { w.damage(m, dmg, SRC[el], x.h.id, AP); leave(w, x, m, el, dmg, back ? 1 : c.n('layers')); });
 }
 /** Scorched Ground: one spot of it. */
@@ -187,12 +189,14 @@ function patchTick(w: World, M: Mem): void {
 function blowOut(w: World, x: HeroX, B: Breath): void { B.t = B.c.n('sweep'); breathTick(w, x, B); mem(x).breath = null; if (x.h.petS === PET.holds) x.h.petS = PET.home; }
 
 // ---------- Swallow ----------
-/** seconds it has its mouth full; half the width of a tower */
-const GULP = 0.6, BODY = 1;
+/** half the width of a tower */
+const BODY = 1;
 /** What lies on the ground and can be eaten. */
 const DISH: Partial<Record<ZoneKind, number>> = { fire: FIRE, flamewall: FIRE, frost: FROST, winter: FROST, ice: FROST, static: STORM, thunder: STORM, thicket: WILD };
 function feed(x: HeroX, el: number, dur: number): void { const h = x.h, M = mem(x), n = ABILITIES.swallow.n.more; M.taste = { el, t: dur, more: h.cR > 0 ? n[h.cR - 1] : 0, fed: 0, both: h.cF === 1 || h.charms.includes('twoflavours') }; h.petEl = el; }
-function swallow(w: World, x: HeroX, c: Cast): void { const M = mem(x); M.gulp = GULP; if (!M.claws && !M.breath) busy(x, PET.swallows); w.after(shapeOf('swallow', formOf(x, 'c'), c.rank).delay, () => gulp(w, x, c)); }
+/** Snack: on the way, and never for less long than what is in its belly already. Then only the taste is another one. */
+function snack(x: HeroX, el: number, dur: number): void { const q = mem(x).taste; if (!q || q.t <= dur) { feed(x, el, dur); return; } q.el = x.h.petEl = el; }
+function swallow(w: World, x: HeroX, c: Cast): void { const M = mem(x); M.gulp = GLO.gulp; if (!M.claws && !M.breath) busy(x, PET.swallows); w.after(shapeOf('swallow', formOf(x, 'c'), c.rank).delay, () => gulp(w, x, c)); }
 /** The nearest of them: what somebody wears, what lies there, what a tower has. If there is nothing, it coughs, and what comes up is the next of the four. */
 function gulp(w: World, x: HeroX, c: Cast): void {
   const h = x.h, M = mem(x), l = c.l; if (h.state !== 'alive') return; let el = 0, bd = l.r, from: Mob | null = null;
@@ -219,7 +223,7 @@ function beat(w: World, x: HeroX, c: Cast, px: number, pz: number): void {
   const M = mem(x), V = F('ride', 0), el = tasteOf(M), dmg = c.B * V.mul * harder(M); mouth(w, x, el, px, pz, () => { for (const m of [...w.query(px, pz, V.r, Q.yours)]) { putBack(w, m, m.air ? V.air : V.d); w.damage(m, dmg, SRC[el], x.h.id, c.n('ap')); } });
 }
 function rideTick(w: World, x: HeroX, R: Ride): void {
-  const h = x.h, M = mem(x), { c } = R; if (h.petS !== PET.ridden) { const q = ashore(w.def, h.x, h.z); land(w, x, R, q.x, q.z); return; }   // its time is over (move.ts, tickAgain), and she is on her way down
+  const h = x.h, M = mem(x), { c } = R; if (R.t <= 1e-6) h.petS = PET.home; /* should anything ever have taken that clock from her */ if (h.petS !== PET.ridden) { const q = ashore(w.def, h.x, h.z); land(w, x, R, q.x, q.z); return; }   // its time is over (move.ts, tickAgain), and she is on her way down
   h.flags |= HF.RIDING; x.cd = Math.max(x.cd, 0.15); x.latch = true; R.t -= TICK; R.beat -= TICK; for (const o of R.with) quicken(w, o, T('embla20a').speed, T('embla20a').rate);
   const r2 = c.n('coins') ** 2; for (const p of w.state.pickups) {
     if (p.value <= 0 || p.kind === 'oil' || (p.to >= 0 ? p.to !== h.id : (p.x - h.x) ** 2 + (p.z - h.z) ** 2 > r2)) continue; p.to = h.id; if (!talent(x, 'embla20b') || !PAYS.includes(p.kind) || R.seen.has(p.id)) continue; R.seen.add(p.id); const V = T('embla20b'), n = Math.min(Math.round(p.value * V.more), V.most - R.paid); if (n > 0) { R.paid += n; w.extra(n, h.x, h.z); }
@@ -262,8 +266,8 @@ export const sim: HeroSim = {
   dash: (_w, x, at) => { const h = x.h, M = mem(x); if (at === 'go' && M.stay > 0) { M.stay = 0; if (h.petS === PET.holds && !M.breath) h.petS = PET.home; } },
   tick: (w, x) => {
     const h = x.h, M = mem(x), q = M.taste; calm(w); if (q && (q.t -= TICK) <= 0) M.taste = null; h.petEl = M.taste?.el ?? 0; if (talent(x, 'embla4a')) h.range *= T('embla4a').range / HEROES.embla.range; keepSore(w, M); if (M.patches.length) patchTick(w, M);
-    if (M.breath) breathTick(w, x, M.breath); if (M.claws) clawsTick(w, x, M.claws); if (M.ride) { rideTick(w, x, M.ride); return; } if (M.gulp > 0 && (M.gulp -= TICK) <= 0 && h.petS === PET.swallows) h.petS = PET.home;
-    if (M.breath || M.claws || M.gulp > 0) { x.cd = Math.max(x.cd, 0.15); return; } wings(w, x);   // it has only one mouth
+    if (M.breath) breathTick(w, x, M.breath); if (M.claws) clawsTick(w, x, M.claws); if (M.ride) { rideTick(w, x, M.ride); return; } if (M.gulp > 0 && (M.gulp -= TICK) <= 1e-6 && h.petS === PET.swallows) h.petS = PET.home;
+    if (M.breath || M.claws || M.gulp > 1e-6) { x.cd = Math.max(x.cd, 0.15); return; } wings(w, x);   // it has only one mouth
   },
   off: (w, x) => { const M = mem(x), h = x.h; M.claws = null; M.breath = null; M.ride = null; M.taste = null; M.patches.length = M.sore.length = 0; M.stay = M.gulp = 0; h.petS = h.petEl = 0; calm(w, true); },
   bot: {

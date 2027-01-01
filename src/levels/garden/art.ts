@@ -15,6 +15,7 @@ import { landOf } from '@/kit/terrain/field';
 import { Hearth } from '@/view/hearth';
 import { U } from '@/render/shared';
 import { RuneRing } from '../aurora/rune';
+import { pieces } from '../aurora/pieces';
 import { BRIDGE, FENCE, HOUSE, ISLE, KOGETSU, LANTERN, WATER_Y, ground, roadA, roadB } from './land';
 import { layGround } from './ground';
 import { DAYLIGHT } from './light';
@@ -50,7 +51,7 @@ export const buildArt: ArtBuilder = async (ctx) => {
   b.at([HOUSE.x - 3.1, HOUSE.y - 0.04 + 0.64, HOUSE.z + 3.62], 0.5, () => sleepingCat(b)); b.at([-7.0, -0.52, 17.3], -1.95, () => heron(b, 0.52)); b.at(on(-17.6, 1.2, 0), 1.75, () => shishiOdoshi(b));
   b.at(on(BENCH.x, BENCH.z, 0.02), BENCH.yaw, () => bench(b)); b.at([9.05, 0.66, 6.4], 2.05, () => rake(b));
   for (const [p, s, e] of [[roadA, 11.9, -1.95], [roadA, 45.4, 1.95], [roadA, 59.4, -1.95], [roadA, 72.4, 1.95], [roadB, 9.5, -1.95], [roadB, 50.7, 1.95]] as const) { const q = p.at(s, e); b.at(on(q.x, q.z, 0), s, () => andon(b, { s: 0.95 })); }
-  const built = b.build(); group.add(built.group); const engineLights = built.install(engine); await breathe();
+  const built = b.build(); pieces(built.group); group.add(built.group); const engineLights = built.install(engine); await breathe();
   planting(ctx, land, group, rim); group.add(rakedGravel()); await breathe();
 
   const water = createWater(engine, { kind: 'pond', bed: ground, waterY: WATER_Y, bounds: def.bounds, rect: [-18.5, -14.2, -1.5, 29.5], swell: null, spray: 0, obstacles, tones: ['#c4ecd0', '#86d4c0', '#46a9b0', '#2f7fa0'], clear: 1.5, caustics: 1.35, side: false }); group.add(land.group, water.group);

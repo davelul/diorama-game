@@ -13,7 +13,15 @@ export const D = {
   CRACK: 5, STAVES: 6, FIRE: 7, FROST: 8, /** smoke on the ground; p = 1: the kind that sends to sleep */ HAZE: 9, WEB: 10, STICKY: 11, STATIC: 12, SPORE: 13, TARGET: 14, DUST: 15, PING: 16, /** flat pool of light */ POOL: 17, /** a stroke along local +z */ LINE: 18, RIPPLE: 19, FROSTRING: 20, ACTIVE: 21, /** patchwork laid out over the ground; p = share of its life in which it grows */ QUILT: 22,
   /** shadow of something about to come down; k = how near it is */ SHADOW: 23, /** speed lines on the ground, running outward (p > 0: of light) */ BURST: 24, /** how far the light of the Lamp helps */ LAMPLIGHT: 25,
   /** a golden crack along local +z; p = 1: it bursts */ SEAM: 26, /** spilt ink, colour + glowing rim; p = 1: a pool that stays */ BLOTCH: 27, /** Rune's full stop: everything runs to the middle; k = share of its life */ BLOT: 28,
+  /**
+   * What the player aims, for himself alone (view/aim.ts): a paper white line with ink outside it, a thin colour inside, hatching that runs outward. Never red and never filled: that is theirs.
+   * Every box is AIM_EDGE larger than the shape, for the outer line. colour = the line, color2 = the fill, k = how ready it is 0..1: only that share of the line is bright. age = 0: nothing runs.
+   * disc, r: p 0 as it is, 1 pulled in to the edge of reach (broken line), 2 nobody there (a cross in the middle), 3 a small mark that hangs on to something (no ticks). lane, r and hz = halves, rot = direction: p 0 a shot, 1 a run (marks of feet), 2 a thin thread.
+   * cone, r = hz = length, rot = direction, p = half the opening. reach, r: a fine dotted ring, p 1: the hand is beyond it. plate, r and hz = halves, rot = the way it faces: something will stand here. road: a piece of one, `seg` as for band().
+   */
+  AIMDISC: 29, AIMLANE: 30, AIMCONE: 31, AIMREACH: 32, AIMPLATE: 33, AIMROAD: 34,
 } as const;
+export const AIM_EDGE = 0.12;
 
 const VERT = /* glsl */`
 attribute vec4 d0, d1, d2, d3, d4, d5, d6, d7; varying vec3 vW; flat varying vec4 v0, v1, v2, v3, v4, v5, v6, v7; varying float vPx; uniform vec2 uResolution;
@@ -40,6 +48,10 @@ void main(){
   float above = P.y - groundY(P.xz); float fit = step(above, .27) * step(boundD(P.xz) < .35 ? -.12 : -.9, above); /* nothing runs down the side of the cabinet */ /* the ground and what is as low as grass: never the pests and heroes who stand there */ if (fit < .5) discard;
   int ty = int(v0.w + .5); float k = v3.x, age = v3.y, seed = v3.z, dur = age / max(k, 1e-4), R = v1.x; px = max(vPx * dz, .004) * .8;
   float d = length(q), r = d / R, an = atan(q.y, q.x), tw = floor(age * 12. + .001), ks = min((floor(age * 24.) + .5) / max(dur * 24., 1.), .999); vec3 C1 = v2.rgb, C2 = v4.rgb; float al = v2.a, p = v4.w; vec4 o = vec4(0.);
+  #define AE .12
+  #define INK vec3(.03, .02, .05)
+  /* strokes that run outward along the way of the light */
+  #define AIMHATCH step(.80, fract((P.x + P.z) * .9 - age * .30))
   #define SUN smoothstep(.4, .6, sunVis(P + vec3(0., .06, 0.)))
   if (ty == ${D.RING}) { // a brush ring: uneven weight, breaks up as it runs out of paint
     float e = 1. - pow(1. - ks, 2.6), rr = e * R * .94 + .05, n = around(an, 9., seed * 40.), n2 = around(an, 23., seed * 71.), th = (.05 + R * mix(.075, .055, p)) * pow(1. - ks, 1.2) * (.45 + 1.1 * n) + px * .7, x = d - rr;
@@ -110,22 +122,42 @@ void main(){
   else if (ty == ${D.BLOT}) { // the floor runs into the point
     float op = 1. - pow(1. - min(age / .22, 1.), 3.), sh = smoothstep(.89, 1., k), n = around(an + age * .8, 13., seed * 9.), lim = R * op * (1. - .72 * sh * sh) * (.93 + .06 * n), x = lim - d, a = I(x); if (x < -.12) discard; float sw = an + 2.6 * log(max(d, .05)) + age * 3.4, s1 = fract(sw / TAU * 5.), s2 = fract(sw / TAU * 3. + age * .35 + .3), w1 = I((.5 - abs(s1 - .5) - .33 - .10 * r) * TAU / 5. * d * .5), w2 = I((.5 - abs(s2 - .5) - .43) * TAU / 3. * d * .5);
     o = paint(celGlow(C1) * .8, a * mix(.94, .70, r)); o = over(o, paint(celGlow(mix(C1, C2, .42)), a * w1 * step(.12, r) * .85)); o = over(o, paint(celGlow(mix(C2, vec3(1.), .35)), a * w2 * step(.2, r) * .9)); float g = step(.82, texture(tFxN, vec2(sw * .16, d * .22 - age * .0 + log(max(d, .05)) * .3) + seed).r); o = over(o, paint(celGlow(C2), a * g * .45)); o = over(o, paint(celGlow(C1) * .35, I(R * (.10 + .12 * k) * op - d))); o = over(o, paint(celGlow(C2), max(I(.09 - abs(x - .06)), ln(x - .30, .025) * .7))); o *= al; }
+  else if (ty == ${D.AIMDISC}) { float R1 = R - AE, ed = R1 - d, N = max(12., floor(R1 * 6.)), u = abs(fract(an / TAU * N) - .5) / N * TAU * d, lit = mix(.35, 1., step(fract(an / TAU + .5), k + .001)), small = step(2.5, p);
+    float br = p > .5 && p < 1.5 ? step(.38, fract(an / TAU * floor(R1 * 4. + 3.) + .5)) : 1., hat = AIMHATCH * I(ed - .34), tick = I(.032 - u) * step(.24, ed) * step(ed, .36 + .05 * R1) * (1. - small);
+    o = paint(celGlow(C2), I(ed) * (.10 + .15 * hat + .16 * smoothstep(.55 + .12 * R1, 0., ed))); o = over(o, paint(INK, I(.062 - abs(ed + .03)) * .74 * br));
+    float mid = p > 1.5 && p < 2.5 ? max(I(.055 - abs(q.x - q.y) * .707), I(.055 - abs(q.x + q.y) * .707)) * I(min(.45, R1 * .5) - d) : max(I(.085 - d), ln(d - .21, .018) * .6) * (1. - small);
+    o = over(o, paint(celGlow(C1), max(max(ln(ed - .075, .055) * br, tick * .8) * lit, mid * .95))); o *= al; }
+  else if (ty == ${D.AIMLANE}) { float W = v1.x - AE, H = v1.z - AE, ed = min(W - abs(q.x), H - abs(q.y)), s = q.y + H, u = s / (2. * H), fade = smoothstep(0., min(.9 / max(2. * H, .9), .5), u), lit = mix(.35, 1., step(u, k + .001));
+    if (p > 1.5) { float m = I(H - abs(q.y)); o = paint(INK, ln(q.x, .062) * step(.40, fract(s * 1.6 - age * .8 + .05)) * m * .55); o = over(o, paint(celGlow(C1), ln(q.x, .034) * step(.45, fract(s * 1.6 - age * .8)) * m * lit)); }
+    else if (p > .5) { /* a run: left, right, left */ float st = .86, v = (s - age * .9) / st, i = floor(v), f = (fract(v) - .5) * st, side = mod(i, 2.) * 2. - 1., off = min(W * .42, .30), fx = q.x - side * off, foot = I(.145 - length(vec2(fx * 1.55, f - .07))), heel = I(.085 - length(vec2(fx * 1.25, f + .17))), ft = max(foot, heel) * I(H - abs(q.y) - .05);
+      o = paint(celGlow(C2), I(ed) * (.10 + .14 * smoothstep(.5, 0., ed)) * fade); o = over(o, paint(INK, I(.062 - abs(ed + .03)) * .74 * fade)); o = over(o, paint(celGlow(C1), max(ln(ed - .075, .05) * lit, ft * .85) * fade)); }
+    else { float x = abs(q.x), c = fract((s - x * .75 - age * 1.5) / 1.5), wd = min(W * .55, .62), ch = step(.80, c) * I(wd - x), glow = smoothstep(W * .9, 0., x) * .07;
+      o = paint(celGlow(C2), I(ed) * (.09 + glow + .15 * smoothstep(.5, 0., ed) + .10 * step(.55, c) * I(wd - x)) * fade); o = over(o, paint(INK, I(.062 - abs(ed + .03)) * .74 * fade)); o = over(o, paint(celGlow(C1), max(ln(ed - .075, .055) * lit, ch * .62 * I(ed - .2)) * fade)); }
+    o *= al; }
+  else if (ty == ${D.AIMCONE}) { float R1 = R - AE, a = abs(atan(q.x, q.y)), side = d * sin(clamp(p - a, -1.57, 1.57)), ed = min(min(R1 - d, side), d - .55), c = fract((d - age * 1.5) / 1.5), ch = step(.82, c) * I(ed - .26), lit = mix(.35, 1., step((d - .55) / (R1 - .55), k + .001)), out_ = smoothstep(.2, 1., d / R1);
+    o = paint(celGlow(C2), I(ed) * (.09 + .15 * smoothstep(.6, 0., ed) + .12 * step(.55, c) * I(ed - .26))); o = over(o, paint(INK, I(.062 - abs(ed + .03)) * .74)); o = over(o, paint(celGlow(C1), max(ln(ed - .075, .055) * lit, ch * .5 * out_))); o *= al; }
+  else if (ty == ${D.AIMREACH}) { float R1 = R - AE, n = floor(R1 * 5.), on = step(p > .5 ? .30 : .55, fract(an / TAU * n)); o = paint(INK, ln(d - R1, .05) * on * .45); o = over(o, paint(celGlow(C1), ln(d - R1, p > .5 ? .036 : .024) * on)); o *= al; }
+  else if (ty == ${D.AIMPLATE}) { vec2 h = vec2(v1.x - AE, v1.z - AE), e = h - abs(q); float ed = min(e.x, e.y), lx = min(h.x * .5, .8), lz = min(h.y * .7, .6), corner = max(step(e.y, .16) * step(e.x, lx), step(e.x, .16) * step(e.y, lz)), edge = ln(ed - .07, .055), lit = mix(.35, 1., step((q.x + h.x) / (2. * h.x), k + .001)), cs = min(h.x, h.y * 1.5), yy = q.y - h.y * .12 + abs(q.x) * .62 - .14, chv = max(ln(yy, .058), ln(yy + .24, .036) * .6) * I(min(.55, cs * .6) - abs(q.x)) * I(ed - .1), hat = step(.72, fract((q.x + q.y) * .9 - age * .35)) * I(ed - .2);
+    o = paint(celGlow(C2), I(ed) * (.14 + .10 * hat + .12 * smoothstep(.4, 0., ed))); o = over(o, paint(INK, I(.062 - abs(ed + .03)) * .74)); o = over(o, paint(celGlow(C1), max(edge * mix(.42, 1., corner) * lit, chv))); o *= al; }
+  else if (ty == ${D.AIMROAD}) { vec2 p0 = v5.xy, p1 = v5.zw, t0 = v6.xy, t1 = v6.zw; float a0 = dot(P.xz - p0, t0), a1 = dot(P.xz - p1, t1); if (a0 < 0. || a1 >= 0.) discard; float u = a0 / (a0 - a1); vec2 tt = normalize(mix(t0, t1, u)), D0 = p1 - p0, dd = P.xz - mix(p0, p1, u) - u * (1. - u) * ((1. - u) * (t0 * length(D0) - D0) - u * (t1 * length(D0) - D0)); float lat = abs(dd.x * -tt.y + dd.y * tt.x), s = mix(v7.x, v7.y, u), hw = v7.z, ed = min(hw - lat, min(s, v7.w - s)), c = fract((s - lat * .75 - age * 3.2) / 2.8), m = I(hw * .62 - lat);
+    o = paint(celGlow(C2), I(ed) * (.11 + .12 * smoothstep(.55, 0., ed) + .12 * step(.55, c) * m)); o = over(o, paint(INK, I(.062 - abs(ed + .03)) * .74)); o = over(o, paint(celGlow(C1), max(ln(ed - .075, .055), step(.84, c) * m * .6 * I(ed - .2)))); o *= al; }
   if (o.a < .004 && max(o.r, max(o.g, o.b)) < .002) discard;
   gl_FragColor = o;
 }`;
 
-const ST = 32, CAP = 224;
+const ST = 32;
 export interface DecalOpts { rot?: number; color2?: THREE.Color; p?: number; seed?: number; alpha?: number; hz?: number; delay?: number }
 interface Live { type: number; x: number; y: number; z: number; r: number; hz: number; rot: number; c: THREE.Color; c2: THREE.Color; p: number; seed: number; alpha: number; t: number; dur: number; seg: Float32Array | null; box?: Float32Array }
 const WHITE = new THREE.Color(1, 1, 1);
 
 export class Decals {
-  readonly mesh: THREE.Mesh; private buf = new Float32Array(CAP * ST); private ib: THREE.InstancedInterleavedBuffer; private geo: THREE.InstancedBufferGeometry; private n = 0; private live: Live[] = []; private pool: Live[] = [];
-  constructor(scene: THREE.Scene, private ground: Ground) {
-    const box = new THREE.BoxGeometry(1, 1, 1); this.geo = new THREE.InstancedBufferGeometry(); this.geo.setIndex(box.index); this.geo.setAttribute('position', box.attributes.position);
+  readonly mesh: THREE.Mesh; private readonly buf: Float32Array; private ib: THREE.InstancedInterleavedBuffer; private geo: THREE.InstancedBufferGeometry; private n = 0; private live: Live[] = []; private pool: Live[] = [];
+  /** cap: so many at once, more are not drawn. order: what is pushed here lies over a pool of a lower one */
+  constructor(scene: THREE.Scene, private ground: Pick<Ground, 'y'>, private readonly cap = 224, order = 10) {
+    this.buf = new Float32Array(cap * ST); const box = new THREE.BoxGeometry(1, 1, 1); this.geo = new THREE.InstancedBufferGeometry(); this.geo.setIndex(box.index); this.geo.setAttribute('position', box.attributes.position);
     this.ib = new THREE.InstancedInterleavedBuffer(this.buf, ST, 1); this.ib.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < 8; i++) this.geo.setAttribute('d' + i, new THREE.InterleavedBufferAttribute(this.ib, 4, i * 4)); this.geo.instanceCount = 0;
     this.mesh = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({ ...PREMUL, uniforms: fxUniforms(), vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide, depthTest: false, name: 'fx-decals' }));
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 10; this.mesh.layers.set(LAYER.FX); this.mesh.visible = false; scene.add(this.mesh);
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.layers.set(LAYER.FX); this.mesh.visible = false; scene.add(this.mesh);
   }
   /** a decal that lives for `dur` seconds */
   add(type: number, x: number, z: number, r: number, color: THREE.Color, dur: number, o: DecalOpts = {}): Live {
@@ -138,7 +170,7 @@ export class Decals {
   }
   /** draw for this frame only (zones, telegraphs driven by the sim). k = progress 0..1 */
   push(type: number, x: number, y: number, z: number, r: number, hz: number, rot: number, c: THREE.Color, alpha: number, k: number, age: number, seed: number, c2: THREE.Color = WHITE, p = 0, seg: Float32Array | null = null): void {
-    if (this.n >= CAP) return; const b = this.buf, o = this.n++ * ST;
+    if (this.n >= this.cap) return; const b = this.buf, o = this.n++ * ST;
     b[o] = x; b[o + 1] = y; b[o + 2] = z; b[o + 3] = type; b[o + 4] = r; b[o + 5] = Math.min(6, 1.6 + r * 0.35); b[o + 6] = hz; b[o + 7] = rot; b[o + 8] = c.r; b[o + 9] = c.g; b[o + 10] = c.b; b[o + 11] = alpha; b[o + 12] = k; b[o + 13] = age; b[o + 14] = seed; b[o + 15] = 0; b[o + 16] = c2.r; b[o + 17] = c2.g; b[o + 18] = c2.b; b[o + 19] = p;
     if (seg) b.set(seg, o + 20);
   }

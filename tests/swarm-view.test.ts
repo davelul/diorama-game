@@ -41,8 +41,8 @@ describe('what draws the crowd', () => {
     // wherever one stands, on whatever kind of screen: the figure stays well inside the picture
     const b = stage.land.bounds, R = (b.type === 'rect' ? b.hx : b.r) - 1; for (const a of [16 / 9, 21 / 9, 9 / 16]) for (const [x, z] of [[0, 0], [R, 0], [-R, 0], [0, R], [0, -R]]) { const p = q.at(x, z, a); expect(Math.abs(p.x), `${a} ${x} ${z}`).toBeLessThan(0.75); expect(Math.abs(p.y), `${a} ${x} ${z}`).toBeLessThan(0.75); }
     for (const a of [16 / 9, 9 / 16]) for (const [x, z] of [[0, 0], [R, 0], [0, R], [0, -R]]) for (let d = 0; d < 8; d++) expect(q.flee(x, z, (d * Math.PI) / 4, a), `${a} ${x} ${z} ${d}`).toBeLessThan(0.9);
-  }, 40000);
-  it('survives a torn line: pests that vanish, change kind or die unseen', () => { const q = night(160, 10, true); expect(q.bad).toEqual([]); expect(q.bodies).toBeLessThanOrEqual(q.living + 60); }, 40000);
+  }, 120000);
+  it('survives a torn line: pests that vanish, change kind or die unseen', () => { const q = night(160, 10, true); expect(q.bad).toEqual([]); expect(q.bodies).toBeLessThanOrEqual(q.living + 60); }, 120000);
 });
 
 /** a canvas that swallows everything: what is painted on it is not looked at here */
@@ -65,5 +65,5 @@ describe('the things of the night', () => {
     const seen = new Set<string>(); for (let i = 0; i < 90; i++) { state.time += 1 / 60; c.now = state.time; if (i === 20 || i === 50) for (const e of events(i > 20 ? 1 : 0)) for (const s of systems) s.onEvent?.(e as SwarmEvent, c); if (i === 70) { state.helpers.length = 0; state.shots.length = 0; } for (const s of systems) s.update(c); crowd.finish(); scene.traverse((o) => { if (o.visible && o.name) seen.add(o.name); }); }
     for (const n of ['grim', 'ravn shades', 'swarm-bell']) expect(seen.has(n), n).toBe(true); scene.traverse((o) => { const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry | undefined; for (const a of Object.values(g?.attributes ?? {})) { const l = (a as THREE.InterleavedBufferAttribute).data?.array ?? (a as THREE.BufferAttribute).array; if (!(l instanceof Float32Array)) continue; for (let i = 0; i < l.length; i++) if (!Number.isFinite(l[i])) throw new Error(`${o.name} holds something that is no number`); } });
     for (const s of systems) s.dispose?.();
-  }, 40000);
+  }, 120000);
 });

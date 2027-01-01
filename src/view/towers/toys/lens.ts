@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import type { Make, V2, V3 } from '../make';
-import { metal, type Surf } from '../paint';
+import { flag, metal, type Surf } from '../paint';
 import { Q, R as RB, type TowerFx } from '../fx';
 import type { Build, Frame, Rig } from '../rig';
 import { TAU, back, clamp01, droop, ease, kick, wob } from './common';
@@ -17,14 +17,18 @@ const R = ROCK.sun;
 /** noon: lemon and white where the amber of the windows is orange */
 export const SUN: Light = { deep: '#ff7a1c', mid: '#ffd23c', tip: '#fffce4', c: new THREE.Color('#ffd23c'), pale: new THREE.Color('#fffce4'), lamp: '#ffe29a' };
 const HEAT = new THREE.Color('#ff8a24'), WHITE = new THREE.Color('#ffffff'), IVORY: Surf = { ...R.hi, c: [1, 0.965, 0.83] }, GROOVE: Surf = { ...R.dark, c: [0.46, 0.25, 0.27] };
+/** a ray of sun. The core of a beam is white, and white turns blue in the light of evening: that colour is the Hearth's. So a thread of gold-white, hotter than any paint, lies in it */
+const CREAM = new THREE.Color().setRGB(1.6, 1.42, 0.92);
+function ray(fx: TowerFx, wide: boolean, a: THREE.Vector3, b: THREE.Vector3, w0: number, w1: number, rim: THREE.Color, k: number, seed: number): void { fx.ribbon(wide ? RB.WIDEBEAM : RB.BEAM, a, b, null, w0, w1, rim, k, seed); const q = wide ? 0.54 : 0.48; fx.ribbon(RB.THREAD, a, b, null, w0 * q, w1 * q, CREAM, k, seed, 0); }
 const CORE = lit(SUN.tip, 0.5, 0.8), MID = lit(SUN.mid, 0.3, 0.75), RIM = lit(SUN.deep, 0.22, 0.75);
 /** how long a great act winds up, seconds (towers.md 2) */
 export const WIND = 1.2;
-/** Where the great act is, seconds since it began to gather: below WIND it winds up, from there on it has landed; 99 = not now. Ask once a frame.
- * The view says `waking` (1 → 0 while it winds up) and perhaps `acted` (seconds since it landed; if nobody says, it is counted here). The laboratory has `&chew=`, which nothing but a road wall needs */
-export function actOf(r: Rig, f: Frame): number { const q = f as Frame & { waking?: number; acted?: number }, U = r.root.userData as { rung?: number }, w = q.waking ?? 0; if (w > 0) { U.rung = 0; return WIND * (1 - w); } if (q.acted !== undefined) return WIND + q.acted; if (U.rung !== undefined) { U.rung += f.dt; const a = WIND + U.rung; if (U.rung > 12) U.rung = undefined; return a; } return f.tower ? 99 : f.chew; }
-/** the gold of somebody who has mastered this tower lies in the joint `gold` and is there only for him */
-export const gilt = (r: Rig, f: Frame): void => { r.j('gold').s = (f as Frame & { gold?: boolean }).gold ? 1 : 0.001; };
+/** Where the great act is, seconds since it began to gather, whatever its wind-up really lasts: below WIND it winds up, from there on it has struck; 99 = not now */
+export const actOf = (f: Frame): number => (f.waking > 0 ? WIND * (1 - f.waking) : f.acted < 12 ? WIND + f.acted : 99);
+/** the gold of somebody who has mastered this tower lies in the joint `gold` and is there only for him. What is made of `flag()` in it has his colour */
+export const gilt = (r: Rig, f: Frame): void => { r.j('gold').s = f.gold ? 1 : 0.001; };
+/** his sun: a small gold disc with rays, his colour in the middle. Looks toward +Z */
+function disc(b: Make, k = 1): void { b.ext(GOLD, Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * TAU, e = k * (i % 2 ? 0.14 : 0.23); return [Math.sin(a) * e, Math.cos(a) * e] as V2; }), 0.04, { b: 0 }); b.at([0, 0, 0.02], () => b.cyl(flag(CLOTH.cream), 0.115 * k, 0.1 * k, 0.05, 0, 0, 0, { seg: 12, edge: false }), [Math.PI / 2, 0, 0]); }
 
 /** four-sided stone that tapers, its flat sides to the front; r = half its width at the bottom and the top */
 const block = (b: Make, S: Surf, r0: number, r1: number, h: number, y = 0, jit = 0): void => { b.facets(S, 4, [[r0 * Math.SQRT2, 0, 0.5], [r1 * Math.SQRT2, h, 0.5]], 0, y, 0, jit); };
@@ -45,7 +49,7 @@ function eyeStone(b: Make, e: number, d: number): void {
 const eyeY = (e: number): number => e + 0.16;
 /** the point of the needle: four sides and a small pyramid on top. Half widths r0 → r1 */
 function point(b: Make, r0: number, r1: number, h: number, y = 0, live = true): void { const k = Math.SQRT2; glaze(b, { lo: '#e0a070', hi: '#fffdf0', k: 0.3, kh: 0.75 }, () => { b.facets(R.hi, 4, [[r0 * k, 0, 0.5], [r1 * k, h - r1 * 1.7, 0.5]], 0, y, 0); b.facets(live ? lit('#ffe9a6', 0.2, 0.7) : IVORY, 4, [[(r1 + 0.03) * k, 0, 0.5], [(r1 + 0.03) * k, 0.05, 0.5], [0.012, r1 * 1.9, 0.5]], 0, y + h - r1 * 1.75, 0); }); b.facets(GOLD, 4, [[(r1 + 0.005) * k, 0, 0.5], [(r1 + 0.045) * k, 0.01, 0.5], [(r1 + 0.03) * k, 0.045, 0.5]], 0, y + h - r1 * 1.75 - 0.03, 0);
-  if (live) b.part('gold', [0, y + h - r1 * 1.75, 0], () => { const q = r1 + 0.05; b.facets(GOLD, 4, [[q * k, -0.01, 0.5], [q * k, 0.07, 0.5], [0.001, r1 * 1.9 + 0.1, 0.5]]); b.at([0, -r1 * 0.9, r1 + 0.05], () => { b.at([0, 0, 0], () => b.cyl(GOLD, 0.12, 0.12, 0.05, 0, 0, 0, { seg: 12, edge: false }), [Math.PI / 2, 0, 0]); b.ext(GOLD, Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * TAU, e = i % 2 ? 0.11 : 0.19; return [Math.sin(a) * e, Math.cos(a) * e] as V2; }), 0.03, { b: 0 }); }); });
+  if (live) b.part('gold', [0, y + h - r1 * 1.75, 0], () => { const q = r1 + 0.05; b.facets(GOLD, 4, [[q * k, -0.01, 0.5], [q * k, 0.07, 0.5], [0.001, r1 * 1.9 + 0.1, 0.5]]); b.at([0, -r1 * 0.9, r1 + 0.05], () => disc(b)); });
 }
 /** the light in the eye: a cut lens, facets round a white table, the same from both sides */
 function sunLens(b: Make, r: number, d = r * 0.42): void {
@@ -76,7 +80,7 @@ function ramp(b: Make, x0: number, h: number, l: number, w = 0.5): void {
 /** the beam: drawn from the eye to whoever burns. It starts as a thin line and becomes a shaft; `from` = where beam i leaves */
 function beams(r: Rig, f: Frame, fx: TowerFx | null, w: number, from: (i: number) => string, wide = false): void {
   if (!on(r, f, fx)) return; const a = 1 - f.dis, e = 0.3 + 0.7 * f.ramp; if (!f.nt) { if (f.ant > 0.02) { r.at(from(0), _a); for (let i = 0; i < 5; i++) { const u = 1 - f.ant, q = i * 1.257 + f.t * 2; _b.set(_a.x + Math.sin(q) * (0.3 + u), _a.y + Math.cos(q * 1.3) * (0.3 + u) * 0.6, _a.z + Math.cos(q) * (0.3 + u)); fx.sprite(Q.SPARK, _b, 0.2 * f.ant, SUN.pale, 1, 0, q, 0.3); } } return; }
-  for (let i = 0; i < Math.min(f.nt, f.targets.length); i++) { const t = f.targets[i], j = 1 + 0.06 * Math.sin(f.t * 31 + i * 2); r.at(from(i), _a); fx.ribbon(wide ? RB.WIDEBEAM : RB.BEAM, _a, t, null, w * (0.5 + 0.5 * e) * j, w * (0.3 + 0.55 * e) * j, f.ramp > 0.72 ? HEAT : SUN.c, a * (0.6 + 0.4 * f.ramp), f.seed + i * 0.37);
+  /* never more than it has crystals: at noon everybody else is the business of the sun up there */ for (let i = 0; i < Math.min(wide ? 1 : 3, f.nt, f.targets.length); i++) { const t = f.targets[i], j = 1 + 0.06 * Math.sin(f.t * 31 + i * 2); r.at(from(i), _a); ray(fx, wide, _a, t, w * (0.5 + 0.5 * e) * j, w * (0.3 + 0.55 * e) * j, f.ramp > 0.72 ? HEAT : SUN.c, a * (0.6 + 0.4 * f.ramp), f.seed + i * 0.37);
     burn(fx, t, (wide ? 1.3 : 0.75) + 0.5 * f.ramp, f, i); if (i < 3) { fx.sprite(Q.GLOW, _a, w * (2.6 + 1.6 * f.ramp) * j, f.ramp > 0.72 ? HEAT : SUN.c, 0.75 * a, 0, 0, 0.4); fx.sprite(Q.BURST, _a, w * (1.25 + 0.4 * f.ramp) * j, SUN.c, a, i, f.t * 2 + i, 0.55); } }
 }
 /** the grooves fill from below with the heat; a little light always stands in the bottom of them, and it breathes */
@@ -89,7 +93,7 @@ export const lens: Build = (b, v) => {
   if (t === 1) {
     const y0 = foot(b, v, R, SUN, { marks: true, rock: 1.75 }), H = 1.25, top = y0 + H, e = 0.37; b.drop(1, () => { glaze(b, { lo: R.glaze, k: 0.6 }, () => block(b, R.lo, 0.6, 0.52, 0.2, y0 - 0.02)); needle(b, y0 + 0.14, H - 0.14, 0.43, 0.33); });
     b.drop(2, () => b.at([1.02, 0.13, 0.28], () => b.at([0, 0, 0], () => point(b, 0.27, 0.2, 1.05, -0.3, false), [0, 0, -1.28]), [0, 0.45, 0]));
-    b.at([0, top, 0], () => b.drop(3, () => b.part('turret', [0, 0, 0], () => { b.at([0, 0, 0], () => { eyeStone(b, e, 0.44); glaze(b, { lo: '#c98a5e', k: 0.4 }, () => b.facets(R.mid, 4, [[0.4, -0.06, 0.5], [0.34, 0.14, 0.5]])); }); glaze(b, { lo: '#e0a070', k: 0.3 }, () => b.facets(R.hi, 4, [[0.36, 0, 0.5], [0.34, 0.2, 0.5], [0.001, 0.27, 0.5]], 0.0, eyeY(e) + e + 0.16, 0, 0.5)); b.part('eye', [0, eyeY(e) + 0.02, 0], () => { sunLens(b, e); b.anchor('eye', 0, 0, 0.2); }); })));
+    b.at([0, top, 0], () => b.drop(3, () => b.part('turret', [0, 0, 0], () => { b.at([0, 0, 0], () => { eyeStone(b, e, 0.44); glaze(b, { lo: '#c98a5e', k: 0.4 }, () => b.facets(R.mid, 4, [[0.4, -0.06, 0.5], [0.34, 0.14, 0.5]])); }); glaze(b, { lo: '#e0a070', k: 0.3 }, () => b.facets(R.hi, 4, [[0.36, 0, 0.5], [0.34, 0.2, 0.5], [0.001, 0.27, 0.5]], 0.0, eyeY(e) + e + 0.16, 0, 0.5)); b.part('eye', [0, eyeY(e) + 0.02, 0], () => { sunLens(b, e); b.anchor('eye', 0, 0, 0.2); }); b.at([0, eyeY(e) + e + 0.3, 0], () => b.part('gold', [0, 0, 0], () => { b.facets(GOLD, 4, [[0.52, -0.16, 0.5], [0.54, -0.14, 0.5], [0.52, -0.08, 0.5]]); b.at([0, -0.02, 0.28], () => disc(b, 0.85), [-0.1, 0, 0]); })); })));
     return (r, f, fx) => { breathe(r, f); gilt(r, f); gauge(r, f); turn(r, f); r.j('eye').s = 1 + 0.06 * f.ramp + 0.03 * Math.sin(f.t * 1.9) - 0.25 * f.dis; r.j('turret').y = -droop(f) * 0.06; beacon(r, f, fx, 'eye', SUN, 1.3); beams(r, f, fx, 0.15, () => 'eye'); };
   }
   if (t === 2) {
@@ -118,7 +122,7 @@ export const lens: Build = (b, v) => {
       b.drop(2, () => b.at([0, 0, -0.14], () => ramp(b, 0.4, y0 + 1.1, t === 5 ? 1.14 : 1.36, 0.54), [0, Math.PI + 0.12, 0]));
       b.drop(2, () => { for (let i = 0; i < 3; i++) b.at([0, top - 0.06, 0], () => { b.ext(GOLD, arm(0.02), 0.11, { b: 0 }); glaze(b, { lo: '#c88a5e', hi: '#fff6dc', k: 0.5, kh: 0.5 }, () => b.ext(R.hi, arm(0), 0.2, { b: 0.045 })); }, [0, LEAN[i] - Math.PI / 2, 0]); glaze(b, { lo: '#c88a5e', k: 0.4 }, () => b.facets(R.hi, 6, [[0.34, -0.1, 0.5], [0.44, 0.06, 0.5], [0.36, 0.2, 0.5], [0.01, 0.24, 0.5]], 0, top, 0)); });
       b.drop(3, () => b.part('prism', [0, yc + 0.55, 0], () => { const q = b.vary; b.vary = 0; glaze(b, { lo: '#ffab2c', hi: '#ffffff', k: 0.9, kh: 0.7, facet: 0.2 }, () => b.facets(lit('#ffeeb0', 0.3, 0.8), 3, [[0.001, -0.72], [0.34, -0.3], [0.34, 0.62], [0.001, 1.3]])); b.at([0, 0, 0], () => b.torus(GOLD, 0.34, 0.03, 0, -0.02, 0, { seg: 3, ry: 0.05 })); b.vary = q; b.anchor('eye', 0, 0.1, 0); }));
-      b.at([0, top + 0.02, 0], () => b.part('gold', [0, 0, 0], () => b.facets(GOLD, 6, [[0.43, 0.02, 0.5], [0.48, 0.03, 0.5], [0.46, 0.09, 0.5], [0.4, 0.1, 0.5]])));
+      b.at([0, top + 0.02, 0], () => b.part('gold', [0, 0, 0], () => { b.facets(GOLD, 6, [[0.43, 0.02, 0.5], [0.48, 0.03, 0.5], [0.46, 0.09, 0.5], [0.4, 0.1, 0.5]]); b.at([0, -0.34, 0.47], () => disc(b, 1.1), [-0.1, 0, 0]); }));
       b.at([0, yc, 0], () => b.part('frame', [0, 0, 0], () => { for (let i = 0; i < 3; i++) b.drop(4 + (i >> 1), () => b.at([0, 0, 0], () => b.at([0, 0.02, 0.62], () => b.part('c' + i, [0, 0, 0], () => b.at([0, 0.8, 0], () => { crystal(b, HUE[i], [2.2, 1.9, 2.05][i], 0.3, { float: true, n: 6, glow: 0.2, idle: 0.7, tw: 0 }); b.anchor('l' + i, 0, [1.25, 1.08, 1.17][i], 0); })), [[0.34, 0.5, 0.58][i], 0, 0]), [0, LEAN[i], 0])); }));
       b.at([0, yc + 0.42, 0], () => b.drop(5, () => b.part('ringA', [0, 0, 0], () => goldRing(b, 0.74, 0.03, 3, SUN), [0.1, 0, 0.06])));
     }, undefined, K); yTop = yc + 2.3;
@@ -178,7 +182,7 @@ function noon(b: Make, y: number, z: number): void {
 }
 /** High Noon: 1.2 s in which the sun draws itself together, then five seconds of midday, then it lets go */
 function sunrise(r: Rig, f: Frame, fx: TowerFx | null): void {
-  awakenAnim(r, f, fx, SUN); const a = actOf(r, f), g = a < 1.2 ? ease(a / 1.2) : 0, up = a >= 1.2 && a < 7.2 ? back((a - 1.2) / 0.35, 2.4) * (1 - ease((a - 6.2) / 0.9)) : 0, S = r.j('star'), C = r.j('crown'); S.ry = f.t * 0.4; S.s = (1 - 0.3 * g + 1.75 * up) * (1 + 0.03 * Math.sin(f.t * 2.2) + 0.03 * up * Math.sin(f.t * 17)); S.y += 0.25 * g + 0.5 * up; C.y = S.y; C.s = 1 - 0.25 * g + 0.95 * up; C.ry = f.spin * 0.2 + a * (a < 8 ? 0.6 * (g + up) : 0); C.rz = 0.1 * Math.sin(f.t * 0.5);
+  awakenAnim(r, f, fx, SUN); const a = actOf(f), g = a < 1.2 ? ease(a / 1.2) : 0, up = a >= 1.2 && a < 7.2 ? back((a - 1.2) / 0.35, 2.4) * (1 - ease((a - 6.2) / 0.9)) : 0, S = r.j('star'), C = r.j('crown'); S.ry = f.t * 0.4; S.s = (1 - 0.3 * g + 1.75 * up) * (1 + 0.03 * Math.sin(f.t * 2.2) + 0.03 * up * Math.sin(f.t * 17)); S.y += 0.25 * g + 0.5 * up; C.y = S.y; C.s = 1 - 0.25 * g + 0.95 * up; C.ry = f.spin * 0.2 + a * (a < 8 ? 0.6 * (g + up) : 0); C.rz = 0.1 * Math.sin(f.t * 0.5);
   if (!on(r, f, fx) || a > 7.2) return; r.at('star', _a); if (g > 0) for (let i = 0; i < 12; i++) { const u = (f.t * 1.6 + i / 12) % 1, q = i * 2.4, e = (1 - u) * 2.6; _b.set(_a.x + Math.sin(q) * e, _a.y + Math.cos(q * 1.7) * e * 0.5, _a.z + Math.cos(q) * e); _c.lerpVectors(_b, _a, 0.22); fx.ribbon(RB.BEAM, _b, _c, null, 0.01, 0.05 * u, SUN.c, g, i); }
-  if (up > 0) { fx.sprite(Q.GLOW, _a, 5.4 * up, SUN.c, 0.5 * up, 0, 0, -1.4); fx.sprite(Q.GLOW, _a, 3.9 * up, HEAT, 0.5 * up, 0, 0, -1.3); for (let i = 0; i < 12; i++) { const q = (i / 12) * TAU + f.t * 0.25, l = (i % 2 ? 2.5 : 3.5) * up * (1 + 0.06 * Math.sin(f.t * 9 + i * 2)); _b.set(_a.x + Math.sin(q) * 1.15 * up, _a.y, _a.z + Math.cos(q) * 1.15 * up); _c.set(_a.x + Math.sin(q) * l, _a.y - 0.2, _a.z + Math.cos(q) * l); fx.ribbon(RB.THREAD, _b, _c, null, i % 2 ? 0.2 : 0.3, 0.01, i % 2 ? HEAT : SUN.c, 0.95 * up, i * 0.3, 0); } const u = clamp01((a - 1.2) / 0.5); if (u < 1) { const o = r.root.position; _b.set(o.x, o.y + 0.1, o.z); fx.sprite(Q.RING, _b, 1.5 + 9 * u, SUN.c, 1 - u, 0, 0, 0.25 * (1 - u)); } for (let i = 0; i < f.nt; i++) { const t = f.targets[i]; if (!t) break; fx.ribbon(RB.WIDEBEAM, _a, t, null, 0.34, 0.26, SUN.c, 1, i * 0.37); burn(fx, t, 1.25, f, i); } }
+  if (up > 0) { fx.sprite(Q.GLOW, _a, 5.4 * up, SUN.c, 0.5 * up, 0, 0, -1.4); fx.sprite(Q.GLOW, _a, 3.9 * up, HEAT, 0.5 * up, 0, 0, -1.3); for (let i = 0; i < 12; i++) { const q = (i / 12) * TAU + f.t * 0.25, l = (i % 2 ? 2.5 : 3.5) * up * (1 + 0.06 * Math.sin(f.t * 9 + i * 2)); _b.set(_a.x + Math.sin(q) * 1.15 * up, _a.y, _a.z + Math.cos(q) * 1.15 * up); _c.set(_a.x + Math.sin(q) * l, _a.y - 0.2, _a.z + Math.cos(q) * l); fx.ribbon(RB.THREAD, _b, _c, null, i % 2 ? 0.2 : 0.3, 0.01, i % 2 ? HEAT : SUN.c, 0.95 * up, i * 0.3, 0); } const u = clamp01((a - 1.2) / 0.5); if (u < 1) { const o = r.root.position; _b.set(o.x, o.y + 0.1, o.z); fx.sprite(Q.RING, _b, 1.5 + 9 * u, SUN.c, 1 - u, 0, 0, 0.25 * (1 - u)); } for (let i = 0; i < f.nt; i++) { const t = f.targets[i]; if (!t) break; ray(fx, true, _a, t, 0.34, 0.26, SUN.c, 1, i * 0.37); burn(fx, t, 1.25, f, i); } }
 }

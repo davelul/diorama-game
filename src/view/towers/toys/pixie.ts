@@ -19,10 +19,10 @@ import { AWAKE, BEAM, GOLD, LIGHT, ROCK, TIMBER, awaken, awakenAnim, beacon, bra
 
 const R = ROCK.moss, W = LIGHT.wild;
 /** the great act, as the view tells it: `waking` runs 1 → 0 while the tower draws breath (0 = it does not), `acted` (or `woke`) = seconds since it went off. Here: wake 0 → 1 = how far the breath is drawn */
-export const great = (f: Frame): { wake: number; acted: number } => { const q = f as Frame & { waking?: number; acted?: number; woke?: number }, w = clamp01(q.waking ?? 0); return { wake: w > 0 ? ease((1 - w) * 1.15) : 0, acted: q.acted ?? q.woke ?? 99 }; };
+export const great = (f: Frame): { wake: number; acted: number } => { const w = clamp01(f.waking); return { wake: w > 0 ? ease((1 - w) * 1.15) : 0, acted: Math.min(f.woke, f.acted) }; };
 
 /** what mastery hangs on it (`Frame.gold`): joint `name` is there or it is not */
-export const regalia = (r: Rig, f: Frame, name = 'gold'): void => { r.j(name).s = (f as Frame & { gold?: boolean }).gold ? 1 : 0.001; };
+export const regalia = (r: Rig, f: Frame, name = 'gold'): void => { r.j(name).s = f.gold ? 1 : 0.001; };
 /** small gold lanterns on cords, all in the joint `gold` */
 function goldLamps(b: Make, P: readonly V3[]): void { b.part('gold', [0, 0, 0], () => { for (const [x, y, z] of P) b.at([x, y, z], () => { b.stick(BEAM, 0.03, [0, 0.2, 0], [0, 0, 0], { edge: false }); b.facets(GOLD, 5, [[0.03, -0.28], [0.11, -0.2], [0.1, -0.06], [0.03, 0.01]]); b.facets(lit(W.tip, 0.4, 0.8), 5, [[0.112, -0.17], [0.108, -0.09]]); }); }); }
 
@@ -75,6 +75,7 @@ export function flower(b: Make, S: Surf, s: number, eye: Surf = GOLDDUST): void 
 const GOLDDUST = paint('#ffc94a');
 
 // ------------------------------------------------------------------ the small ones
+const OWNER = new THREE.Color();
 const WINGS = cloth('#f2ffd8', 0.9), BODY = hot('#eaffa0', 0.5, 0.95);
 /** a pixie: a spark with four wings, one joint `name`, made at the origin and looking toward +Z. `sharp` = one that stings: long and thin */
 function pixie(b: Make, name: string, k = 1, sharp = false, plain = false): void {
@@ -110,7 +111,7 @@ function petals(r: Rig, f: Frame, fx: TowerFx | null, n: number, y: number, rad:
 }
 const PINK = new THREE.Color('#ffa6d6'), PALE = new THREE.Color('#ffe3e6'), SNOW = new THREE.Color('#fffaf2'), MINT = new THREE.Color('#a8f0a0');
 /** a soft light round every second pixie in the dark, a spark by day */
-function glows(r: Rig, f: Frame, fx: TowerFx | null, n: number, name = 'p', size = 0.5): void { if (!on(r, f, fx)) return; const a = (0.08 + 0.2 * f.night) * (1 - f.dis); for (let i = 0; i < n; i++) { r.at(name + i, _a); fx.sprite(Q.GLOW, _a, size * (1 + 0.12 * Math.sin(f.t * 5 + i * 2)), i % 2 ? W.c : W.pale, a * clamp01(r.j(name + i).s), 0, 0, 0.1); } }
+function glows(r: Rig, f: Frame, fx: TowerFx | null, n: number, name = 'p', size = 0.5): void { if (!on(r, f, fx)) return; const a = (0.08 + 0.2 * f.night) * (1 - f.dis); for (let i = 0; i < n; i++) { r.at(name + i, _a); const s = clamp01(r.j(name + i).s); fx.sprite(Q.GLOW, _a, size * (1 + 0.12 * Math.sin(f.t * 5 + i * 2)), i % 2 ? W.c : W.pale, a * s, 0, 0, 0.1); if (f.gold && s > 0.2) fx.sprite(Q.MOTE, _a, 0.17 * s, OWNER.setHex(f.color), 1 - f.dis, 0, 0, 0.14); } } // in regalia each has its owner's colour at the core
 
 // ------------------------------------------------------------------ carpentry
 /** round deck of planks about a trunk: radius r, hole r0, rail with posts between the angles that are not in `open` */

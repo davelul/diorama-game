@@ -7,7 +7,7 @@ import { KINDS, type Kind, type Line, type World } from './things';
 /** somebody or something the guests know about; `ver` counts what there has been to say of it */
 export interface Track { id: number; ver: number; mark: number; /** tick it vanished, -1 = still here */ gone: number; /** who took it or felled it, -1 */ by: number }
 export interface ThingTrack extends Track { e: { id: number }; l: Line; r0: number }
-export interface FoeTrack extends Track { f: Foe; /** how fast it really comes forward */ v: number; /** it has been shoved, and will end up this much further on */ sx: number; sz: number; act: string; actAt: number; alt: number; scale: number; flags: number; hp: number; type: string; /** null: it was taken away without a word */ src: HurtSrc | null }
+export interface FoeTrack extends Track { f: Foe; /** how fast it really comes forward */ v: number; /** it has been shoved, and will end up this much further on */ sx: number; sz: number; act: string; actAt: number; alt: number; scale: number; flags: number; hp: number; el: number; type: string; /** null: it was taken away without a word */ src: HurtSrc | null }
 export interface Table { kind: Kind<{ id: number }, Line>; all: Map<number, ThingTrack>; fresh: ThingTrack[] }
 
 /** Pushes on their way, as the rules have them (u/s). They die away by 7 a second (World.drag): of what is left, this many seconds' worth is still to come within the 0.3 s until a guest sees it. */
@@ -29,9 +29,9 @@ export class Watch implements World {
   }
   private crowd(fell: Map<number, { by: number; src: HurtSrc }>, acted: Set<number>, moved: boolean): void {
     const p = this.p, k = ++this.mark; for (const f of this.s.foes) {
-      const t = this.foes.get(f.id); if (!t) { const n: FoeTrack = { id: f.id, f, ver: 0, mark: k, gone: -1, by: -1, src: null, v: f.speed, sx: 0, sz: 0, act: f.act, actAt: p, alt: f.alt, scale: f.scale, flags: f.flags, hp: f.hp, type: f.type }; this.foes.set(f.id, n); this.freshFoes.push(n); continue; }
+      const t = this.foes.get(f.id); if (!t) { const n: FoeTrack = { id: f.id, f, ver: 0, mark: k, gone: -1, by: -1, src: null, v: f.speed, sx: 0, sz: 0, act: f.act, actAt: p, alt: f.alt, scale: f.scale, flags: f.flags, hp: f.hp, el: f.mark ?? 0, type: f.type }; this.foes.set(f.id, n); this.freshFoes.push(n); continue; }
       t.mark = k; if (moved) this.pace(t); const deed = f.act !== t.act || acted.has(f.id), named = isNamed(f.flags); if (deed) { t.act = f.act; t.actAt = p; }
-      if (deed || f.flags !== t.flags || Math.abs(f.alt - t.alt) > 0.45 || Math.abs(f.scale - t.scale) > 0.06 || f.type !== t.type || (named && k % 4 === 0 && Math.abs(f.hp - t.hp) > f.maxHp * 0.003)) { t.ver++; t.flags = f.flags; t.alt = f.alt; t.scale = f.scale; t.hp = f.hp; t.type = f.type; }
+      if (deed || f.flags !== t.flags || Math.abs(f.alt - t.alt) > 0.45 || Math.abs(f.scale - t.scale) > 0.06 || f.type !== t.type || (named && (f.mark ?? 0) !== t.el) || (named && k % 4 === 0 && Math.abs(f.hp - t.hp) > f.maxHp * 0.003)) { t.ver++; t.flags = f.flags; t.alt = f.alt; t.scale = f.scale; t.hp = f.hp; t.el = f.mark ?? 0; t.type = f.type; }
     }
     if (this.foes.size > this.s.foes.length) for (const [id, t] of this.foes) if (t.mark !== k) { const e = fell.get(id); t.gone = p; if (e) { t.by = e.by; t.src = e.src; } this.foes.delete(id); }
   }

@@ -37,8 +37,12 @@ export const SEA = {
   uKnock: { value: new THREE.Vector4(0, 3, -18, 99) },
   /** small rings where a fish has gone through a skin: where, and seconds since */
   uSplash: { value: [new THREE.Vector4(0, -99, 0, 99), new THREE.Vector4(0, -99, 0, 99)] },
+  /** and which way it went: the spray follows it (life.ts) */
+  uWay: { value: [new THREE.Vector3(), new THREE.Vector3()] },
   /** x the eye is in the water, y night */
   uEye: { value: new THREE.Vector2(0, 0) },
+  /** how wide one pixel is at a distance of one */
+  uPx: { value: 0.001 },
 };
 /** m.r = distance to the nearest line of the net in meshes, m.g = how thick the line wants to be here. netLine: the whole net; netLight: only where the water focuses, a white core in a paler halo. Edges one pixel wide. */
 export const NET_GLSL = /* glsl */`
@@ -86,6 +90,8 @@ const PREMUL = { transparent: true, depthWrite: false, toneMapped: false, blendi
 const DEPTH_GLSL = /* glsl */`uniform sampler2D tOpaqueDepth; uniform vec2 uResolution, uCamNearFar;
 float sceneZ(){ float d = textureLod(tOpaqueDepth, gl_FragCoord.xy/uResolution, 0.0).r; return uCamNearFar.x*uCamNearFar.y/(uCamNearFar.y - d*(uCamNearFar.y - uCamNearFar.x)); }`;
 const DEPTH_U = { tOpaqueDepth: U.tOpaqueDepth, uResolution: U.uResolution, uCamNearFar: U.uCamNearFar };
+/** Where a thing goes through a skin: one thin line, as wide at the shallow end as at the steep one. d = how far the thing lies behind the skin along the ray, fd = fwidth(d), taken outside of any branch; px = one pixel out there. Where a wall of rock lies along the skin there is no edge to draw, and it draws none. */
+const SHORE_GLSL = /* glsl */`float shore(float d, float fd, float px, float w, float wob){ float g = fd/max(px, 1e-4), q = abs(d)/max(g, 0.05); w *= 0.75 + 0.5*wob; float a = max(1.2*px, 0.02); return smoothstep(w + a, w - a, q)*smoothstep(0.30, 0.85, g); }`;
 /** the drop breathes: three slow swells run over it, and a knock sends one ring round the bowl. vSw = how far out the skin stands here */
 const SWELL_GLSL = /* glsl */`uniform vec4 uKnock;
 float swell(vec3 p){ return 0.15*sin(p.x*0.21 + p.y*0.30 + uTime*0.62) + 0.12*sin(p.z*0.27 - p.y*0.22 - p.x*0.10 + uTime*0.79) + 0.07*sin(p.x*0.52 - p.z*0.44 + p.y*0.5 + uTime*1.25); }
@@ -107,32 +113,33 @@ function skinGeometry(nu: number, nv: number): THREE.BufferGeometry {
 /** The veil. One read of the depth: far things stand in clear layers of turquoise, and where the ray leaves the drop on the other side, the water itself is painted over the sky. */
 function veil(geo: THREE.BufferGeometry): THREE.Mesh {
   const m = new THREE.ShaderMaterial({ ...PREMUL, name: 'reef-veil', side: THREE.BackSide, depthTest: false, uniforms: { ...PAINTED_SKY_UNIFORMS, ...SEA, ...DEPTH_U, uTime: U.uTime, uSunDir: U.uSunDir, tNet: U.tCaustics }, vertexShader: SKIN_V,
-    fragmentShader: /* glsl */`varying vec3 vW, vN; varying float vSw; uniform vec4 uSeaK, uHazeK; uniform vec3 uHazeLo, uHazeHi, uBeam, uWall0, uWall1, uWall2, uSunDir; uniform vec2 uEye; uniform float uTime; uniform sampler2D tNoise; ${DEPTH_GLSL} ${PAINTED_SKY_GLSL} ${DOME_GLSL} ${DOME_RAY_GLSL} ${NET_GLSL} ${WEB_GLSL}
+    fragmentShader: /* glsl */`varying vec3 vW, vN; varying float vSw; uniform vec4 uSeaK, uHazeK; uniform vec3 uHazeLo, uHazeHi, uBeam, uWall0, uWall1, uWall2, uSunDir; uniform vec2 uEye; uniform float uTime, uPx; uniform sampler2D tNoise; ${DEPTH_GLSL} ${SHORE_GLSL} ${PAINTED_SKY_GLSL} ${DOME_GLSL} ${DOME_RAY_GLSL} ${NET_GLSL} ${WEB_GLSL}
       void main(){
-        vec3 ro = cameraPosition, rd = vW - ro; float t1 = length(rd); rd /= t1; vec3 fw = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); float tz = sceneZ()/max(dot(rd, fw), 0.05), t0 = uEye.x > 0.5 ? 0.0 : domeIn(ro, rd, t1);
+        vec3 ro = cameraPosition, rd = vW - ro; float t1 = length(rd); rd /= t1; vec3 fw = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); float tz = sceneZ()/max(dot(rd, fw), 0.05), t0 = uEye.x > 0.5 ? 0.0 : domeIn(ro, rd, t1), fd = fwidth(t1 - tz);
         if (tz < t1) {                                                             // something stands in the water
           if (tz <= t0 + 0.01) discard; float D = tz - t0, A = 1.0 - exp(-uHazeK.x*max(D - uHazeK.z, 0.0)), y = clamp((ro.y + rd.y*tz)/uSeaK.z, 0.0, 1.0); vec3 c = mix(uHazeLo, uHazeHi, smoothstep(0.0, 0.8, y))*A;
-          float rest = t1 - tz, foam = smoothstep(0.55, 0.40, rest + 0.25*texture2D(tNet, vW.xz*0.16).g)*step(0.3, vW.y); c = mix(c, uBeam*0.95, foam*0.55); gl_FragColor = vec4(c, mix(A, 1.0, foam*0.55)); return;
+          float foam = shore(t1 - tz, fd, t1*uPx, 0.17, texture2D(tNet, vW.xz*0.16).g)*step(0.3, vW.y); c = mix(c, uBeam*0.95, foam*0.55); gl_FragColor = vec4(c, mix(A, 1.0, foam*0.55)); return;
         }
         vec3 n = normalize(vN); vec2 w1 = web(vW, -1.0, 1.0), w2 = web(vW*1.0 + vec3(0.0, uTime*0.09, 0.0), -1.0, 0.56); float wob = w1.r - 0.3, up = vW.y/${f1(DOME.Y0 + DOME.H)};
         if (uEye.x > 0.5) {                                                        // the eye is under the surface: a window of sky, and round it the mirror
-          vec3 nb = normalize(n + 0.10*vec3(w1.g - 0.5, 0.0, 0.3 - w1.r)); vec3 rf = refract(rd, -nb, 1.26); float line = netLine(w1, 0.9), s = dot(normalize(rd + 0.06*vec3(w1.g - 0.5, 0.0, 0.3 - w1.r)), uSunDir), b = max(fwidth(s), 0.004), h = up + 0.10*wob, e1 = max(fwidth(h), 0.004), far = 1.0 - exp(-0.040*max(t1 - 4.0, 0.0));
-          // three drawn bands of water, deep at the foot, and the sky only where one looks out steeply enough
-          vec3 deep = mix(uHazeLo*0.95, uHazeHi*0.80, smoothstep(0.02, 0.34, h)); deep = mix(deep, uHazeHi*1.10, smoothstep(0.45 - e1, 0.45 + e1, h)*0.5 + smoothstep(0.70 - e1, 0.70 + e1, h)*0.5); float seen = dot(rf, rf) > 0.5 ? 1.0 : 0.0; vec3 c = deep;
-          if (seen > 0.5) { vec3 sk = paintedSky(rf)*vec3(0.50, 0.96, 1.02); c = mix(sk, deep, mix(0.30, 0.90, far*(1.0 - 0.45*smoothstep(0.35, 0.85, up)))); }
+          vec3 nb = normalize(n + 0.07*vec3(w1.g - 0.5, 0.0, 0.3 - w1.r)); float line = netLine(w1, 0.9), s = dot(normalize(rd + 0.06*vec3(w1.g - 0.5, 0.0, 0.3 - w1.r)), uSunDir), b = max(fwidth(s), 0.004), h = up + 0.10*wob, e1 = max(fwidth(h), 0.004), far = 1.0 - exp(-0.040*max(t1 - 4.0, 0.0));
+          // three drawn bands of water, deep at the foot, and the sky where one looks out steeply enough: k runs from 0 (only the mirror) to 1 (straight out), and the one turns into the other slowly. Just outside the mirror a soft line of light, where all of the horizon is pressed together
+          float co = dot(rd, nb), k = 1.0 - 1.5876*(1.0 - co*co), kk = max(k, 0.0); vec3 rf = 1.26*rd + (sqrt(kk) - 1.26*co)*nb; rf.y = max(rf.y, 0.04);
+          vec3 deep = mix(uHazeLo*0.95, uHazeHi*0.80, smoothstep(0.02, 0.34, h)); deep = mix(deep, uHazeHi*1.10, smoothstep(0.45 - e1, 0.45 + e1, h)*0.5 + smoothstep(0.70 - e1, 0.70 + e1, h)*0.5); float seen = smoothstep(-0.04, 0.50, k)*step(0.0, co); vec3 c = deep;
+          if (seen > 0.0) { vec3 sk = paintedSky(normalize(rf))*vec3(0.70, 0.90, 1.08); c = mix(deep, sk, seen*(1.0 - mix(0.14, 0.82, far*(1.0 - 0.62*smoothstep(0.30, 0.80, up))))); c += uBeam*0.16*exp(-121.0*(k - 0.07)*(k - 0.07))*smoothstep(0.2, 0.6, up); }
           c += uBeam*line*mix(0.05, 0.34, smoothstep(0.35, 0.95, up)); c += uBeam*(0.55*smoothstep(0.955 - b, 0.955 + b, s) + 1.4*smoothstep(0.988 - b, 0.988 + b, s)); gl_FragColor = vec4(c, 1.0); return;
         }
         // from outside: through the whole of the drop, and the sky beyond it
         float D = t1 - t0, A = 1.0 - exp(-0.085*D), y = up + 0.05*wob; vec3 c = mix(uWall2, uWall1, smoothstep(0.02, 0.34, y)); c = mix(c, uWall0, smoothstep(0.36, 1.0, y));
         float l1 = netLine(w1, 1.15), l2 = netLine(w2, 0.85), lit = 0.35 + 0.65*smoothstep(0.15, 0.8, up); c += uBeam*(l1*0.20 + l2*0.10)*lit; A *= mix(0.97, 0.70, smoothstep(0.30, 0.95, up)); A = max(A, 0.5*l1*lit*smoothstep(0.0, 6.0, D));
-        float foot = smoothstep(0.5, 0.35, abs(tz - t1) + 0.25*w2.g); c = mix(c, uBeam*0.95, 0.5*foot); gl_FragColor = vec4(c*A, A); }` });
+        float foot = shore(tz - t1, fd, t1*uPx, 0.17, w2.g); c = mix(c, uBeam*0.95, 0.5*foot); gl_FragColor = vec4(c*A, A); }` });
   const o = new THREE.Mesh(geo, m); o.renderOrder = -4; o.layers.set(LAYER.FX); o.frustumCulled = false; o.name = 'reef-veil'; return o;
 }
 
 /** The skin, nearer side. In play only the edge of the drop and the ring of a knock are drawn; seen from the side it is a curved mirror: sky, one bank of clouds, two long hard lights, the net where it bends away. */
 function skin(geo: THREE.BufferGeometry): THREE.Mesh {
   const m = new THREE.ShaderMaterial({ ...PREMUL, name: 'reef-skin', side: THREE.FrontSide, uniforms: { ...PAINTED_SKY_UNIFORMS, ...SEA, ...DEPTH_U, uTime: U.uTime, uSunDir: U.uSunDir, tNet: U.tCaustics }, vertexShader: SKIN_V,
-    fragmentShader: /* glsl */`varying vec3 vW, vN; varying float vSw; uniform vec4 uHazeK, uSplash[2]; uniform vec3 uBeam, uWall0, uWall1, uWall2, uSunDir; uniform vec2 uEye; uniform float uTime; uniform sampler2D tNoise; ${DEPTH_GLSL} ${PAINTED_SKY_GLSL} ${DOME_GLSL} ${NET_GLSL} ${WEB_GLSL}
+    fragmentShader: /* glsl */`varying vec3 vW, vN; varying float vSw; uniform vec4 uHazeK, uSplash[2]; uniform vec3 uBeam, uWall0, uWall1, uWall2, uSunDir; uniform vec2 uEye; uniform float uTime, uPx; uniform sampler2D tNoise; ${DEPTH_GLSL} ${SHORE_GLSL} ${PAINTED_SKY_GLSL} ${DOME_GLSL} ${NET_GLSL} ${WEB_GLSL}
       float rings(vec3 p){ float k = 0.0; if (min(uSplash[0].w, uSplash[1].w) > 4.0) return k; for (int i = 0; i < 2; i++) { float d = distance(p, uSplash[i].xyz), t = uSplash[i].w, a = max(fwidth(d), 0.02), f = exp(-1.1*t)*step(t, 4.0); for (int j = 0; j < 3; j++) { float r = 3.2*(t - 0.32*float(j)), w = 0.10*f + 0.015; k = max(k, smoothstep(w + a, w - a, abs(d - r))*step(0.0, r)*min(1.0, f*2.2)); } } return k; }
       void main(){
         vec3 rd = vW - cameraPosition; float L = length(rd); rd /= L; vec3 n = normalize(vN), fw = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); float q = clamp(1.0 - dot(n, -rd), 0.0, 1.0), play = uHazeK.w, up = vW.y/${f1(DOME.Y0 + DOME.H)}, z = L*dot(rd, fw);
@@ -145,7 +152,7 @@ function skin(geo: THREE.BufferGeometry): THREE.Mesh {
         vec2 m = (viewMatrix*vec4(n, 0.0)).xy; float rr = length(m) + 0.030*(w.g - 0.5), sd = (viewMatrix*vec4(uSunDir, 0.0)).x < 0.0 ? 1.0 : -1.0, an = atan(m.y, -m.x*sd), ra = max(fwidth(rr), 0.002);
         float t = (an - 0.98)/0.50, wd = 0.050*sqrt(max(0.0, 1.0 - t*t)), glint = smoothstep(wd + ra, wd - ra, abs(rr - 0.80))*step(abs(t), 1.0); t = (an - 1.02)/0.24; wd = 0.026*sqrt(max(0.0, 1.0 - t*t)); glint = max(glint, smoothstep(wd + ra, wd - ra, abs(rr - 0.66))*step(abs(t), 1.0)*0.8); t = (an - 2.25)/0.16; wd = 0.030*sqrt(max(0.0, 1.0 - t*t)); glint = max(glint, smoothstep(wd + ra, wd - ra, abs(rr - 0.82))*step(abs(t), 1.0)*0.7); glint *= 1.0 - play;
         float edge = f3*mix(0.35, 0.34, play) + 0.55*smoothstep(0.90 - aa, 0.90 + aa, q), ring = smoothstep(0.35, 0.75, vSw);
-        float gap = sceneZ() - z, foam = smoothstep(0.75, 0.55, gap + 0.5*w.g)*step(0.0, gap)*smoothstep(-1.0, 0.5, vW.y);
+        float gap = sceneZ()/max(dot(rd, fw), 0.05) - L, foam = shore(gap, fwidth(gap), L*uPx, 0.17, w.g)*step(0.0, gap)*smoothstep(-1.0, 0.5, vW.y);
         vec3 o = c*a; float A = a; o += uBeam*(web_*0.8 + glint*0.9); A += (web_ + glint)*0.45; vec3 ec = mix(uWall0, uBeam, 0.55); o = mix(o, ec, clamp(edge, 0.0, 1.0)*0.9); A = mix(A, 1.0, clamp(edge, 0.0, 1.0)*0.75); o = mix(o, uBeam, 0.75*foam); A = mix(A, 1.0, 0.75*foam); o += uBeam*ring*0.55; A += ring*0.25; float rg = rings(vW); o = mix(o, uBeam*1.05, 0.85*rg); A = mix(A, 1.0, 0.85*rg);
         gl_FragColor = vec4(o, min(A, 1.0)); }` });
   const o = new THREE.Mesh(geo, m); o.layers.set(LAYER.FX); o.renderOrder = 6; o.frustumCulled = false; o.name = 'reef-skin'; return o;
@@ -162,7 +169,7 @@ function beams(n: number): THREE.Mesh {
         vec3 side = normalize(cross(ax, c - cameraPosition)); vP = position.xy; vS = vec4(0.62 + 0.38*sin(uTime*aSh.y + aSh.x), aSh.z, aSh.w, 0.0); vec4 v = viewMatrix*vec4(c + side*position.x*aAt.z*(1.0 + 0.45*position.y), 1.0); vS.w = -v.z; gl_Position = projectionMatrix*v; }`,
     fragmentShader: /* glsl */`varying vec2 vP; varying vec4 vS; uniform vec3 uBeam; uniform vec4 uHazeK; ${DEPTH_GLSL}
       void main(){ float x = abs(vP.x), a = max(fwidth(vP.x), 0.004), core = smoothstep(vS.y + a, vS.y - a, abs(vP.x - vS.z)), k = (0.55 + 0.45*core)*smoothstep(1.0, 1.0 - 2.0*a, x);
-        k *= smoothstep(0.0, 0.06, vP.y)*pow(1.0 - vP.y, 1.15)*vS.x*clamp((sceneZ() - vS.w)*0.5, 0.0, 1.0)*uHazeK.y; if (k < 0.002) discard; gl_FragColor = vec4(uBeam*k, 0.0); }` });
+        k *= smoothstep(0.0, 0.30, vP.y)*pow(1.0 - vP.y, 1.15)*1.15*vS.x*clamp((sceneZ() - vS.w)*0.5, 0.0, 1.0)*uHazeK.y; if (k < 0.002) discard; gl_FragColor = vec4(uBeam*k, 0.0); }` });
   const o = new THREE.Mesh(g, m); o.layers.set(LAYER.FX); o.renderOrder = -3; o.frustumCulled = false; o.name = 'reef-beams'; return o;
 }
 
@@ -170,7 +177,7 @@ export interface Deep { group: THREE.Group; /** where the light should keep stil
 export function buildDeep(engine: Engine): Deep {
   const low = engine.quality.name === 'low', net = new Net(low ? 160 : 256); engine.preRender.add(net.render);
   U.tCaustics.value = net.rt.texture; U.uCausticsRect.value.set(0, 0, TILE, TILE); SEA.uSeaK.value.w = 1; SEA.uKnock.value.w = 99; if (!GLOBAL_PATCHES.includes(reefPatch)) GLOBAL_PATCHES.push(reefPatch);
-  const geo = skinGeometry(low ? 56 : 88, low ? 14 : 22), group = new THREE.Group(); group.name = 'deep'; group.userData.noFit = true; group.add(veil(geo), beams(low ? 7 : 12), skin(geo)); let first = true, mask: THREE.DataTexture | null = null; const lum = (c: THREE.Color): number => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722, TOP = new THREE.Color('#86ecf8'), MID = new THREE.Color('#1fa6d6'), LOW = new THREE.Color('#1760ae'), DAY = new THREE.Color('#43c4cc'), T = new THREE.Color();
+  const geo = skinGeometry(low ? 56 : 88, low ? 14 : 22), group = new THREE.Group(); group.name = 'deep'; group.userData.noFit = true; group.add(veil(geo), beams(low ? 7 : 12), skin(geo)); let first = true, under = false, mask: THREE.DataTexture | null = null; const lum = (c: THREE.Color): number => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722, TOP = new THREE.Color('#86ecf8'), MID = new THREE.Color('#1fa6d6'), LOW = new THREE.Color('#1760ae'), DAY = new THREE.Color('#43c4cc'), T = new THREE.Color();
   return {
     group,
     calm(road, plot) {
@@ -180,14 +187,16 @@ export function buildDeep(engine: Engine): Deep {
     knock(at) { SEA.uKnock.value.set(at[0], at[1], at[2], 0); },
     update(dt, a) {
       if (first) { first = false; refreshMaterials(engine.scene); }   // figures and towers may have been compiled for a drier island
-      const cam = engine.camera; cam.updateMatrixWorld(); const e = cam.matrixWorld.elements; SEA.uKnock.value.w = Math.min(99, SEA.uKnock.value.w + dt); SEA.uEye.value.set(gauge(e[12], e[13], e[14]) < 0.985 ? 1 : 0, a.night);
+      const cam = engine.camera; cam.updateMatrixWorld(); const e = cam.matrixWorld.elements; SEA.uKnock.value.w = Math.min(99, SEA.uKnock.value.w + dt); const wet = gauge(e[12], e[13], e[14]) < 0.985; SEA.uEye.value.set(wet ? 1 : 0, a.night); SEA.uPx.value = 2 / (cam.projectionMatrix.elements[5] * Math.max(1, U.uResolution.value.y));
+      // whoever is in the water sees nothing of what glows round the other islands: it is drawn first, and the water over it
+      if (wet !== under) { under = wet; engine.scene.traverse((o) => { if (o.name === 'island-air') o.renderOrder = wet ? -4.5 : 3; }); }
       // the water is as bright as a half-lit wall, in its own colour (the hour's `fog.color`); its beams have the colour of the light
       const down = smooth(0.42, 0.70, e[9]), key = CEL_UNIFORMS.uCelKey.value, K = lum(key), hi = SEA.uHazeHi.value, lo = SEA.uHazeLo.value;
       hi.copy(a.fogColor).multiplyScalar(K * lerp(0.33, 0.45, down) / Math.max(1e-3, lum(a.fogColor))); lo.copy(hi).multiplyScalar(0.58); lo.b *= 1.12; lo.r *= 0.7; SEA.uBeam.value.copy(key).lerp(hi, 0.35);
       // the far side is painted like the sky: colours as they would look on paper, bent toward the water of the hour
       const P = (1.10 - 0.42 * a.night) / Math.max(0.05, a.exposure * EXPOSURE), tint = (out: THREE.Color, c: THREE.Color, k: number): void => { T.setRGB(a.fogColor.r / DAY.r, a.fogColor.g / DAY.g, a.fogColor.b / DAY.b); out.setRGB(c.r * lerp(1, T.r, 0.8), c.g * lerp(1, T.g, 0.8), c.b * lerp(1, T.b, 0.8)).multiplyScalar(P * k); };
       tint(SEA.uWall0.value, TOP, 1); tint(SEA.uWall1.value, MID, 1); tint(SEA.uWall2.value, LOW, 1);
-      SEA.uHazeK.value.set((0.0165 + a.fogDensity) * (1 - 0.58 * down), 0.34 * (1 - 0.34 * down) * (1 - 0.35 * a.night), lerp(12, 14, down), down); SEA.uSeaK.value.x = (0.86 - 0.36 * a.night) * (1 - 0.10 * down);
+      SEA.uHazeK.value.set((0.0165 + a.fogDensity) * (1 - 0.72 * down), 0.34 * (1 - 0.34 * down) * (1 - 0.35 * a.night), lerp(12, 14, down), down); SEA.uSeaK.value.x = (0.86 - 0.36 * a.night) * (1 - 0.10 * down);
     },
     dispose() { engine.preRender.delete(net.render); const i = GLOBAL_PATCHES.indexOf(reefPatch); if (i >= 0) GLOBAL_PATCHES.splice(i, 1); SEA.uSeaK.value.w = 0; if (U.tCaustics.value === net.rt.texture) U.tCaustics.value = BLACK_TEX; if (mask) { if (U.tWater.value === mask) U.tWater.value = BLACK_TEX; mask.dispose(); } net.dispose(); group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); },
   };

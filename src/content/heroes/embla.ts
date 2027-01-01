@@ -50,6 +50,6 @@ export const talents: readonly TalentDef[] = [
 ];
 
 /**
- * Glo by itself: how fast it flies, how near a monster has to be to be bitten, and what each taste leaves on whoever it touches. Fire burns (so hard, so long; cards of hers add to it), frost slows, storm goes on to one more for a part of it, wild keeps the wound open: nothing heals it for so long.
+ * Glo by itself: how fast it flies, how near a monster has to be to be bitten, and what each taste leaves on whoever it touches. Fire burns (so hard, so long; cards of hers add to it), frost slows, storm goes on to one more for a part of it, wild keeps the wound open: nothing heals it for so long. `gulp`: seconds it has its mouth full after a Swallow.
  */
-export const GLO = { speed: 13, bite: 2.6, burn: 3, burnT: 2, frost: 0.8, frostT: 1.2, storm: 0.4, stormR: 3, wild: 2 } as const;
+export const GLO = { speed: 13, bite: 2.6, gulp: 0.6, burn: 3, burnT: 2, frost: 0.8, frostT: 1.2, storm: 0.4, stormR: 3, wild: 2 } as const;

@@ -8,8 +8,8 @@ export class LocalSwarmSession implements SwarmSession {
   constructor(setup: SwarmSetup, readonly stage: StageDef) { this.sim = new SwarmSim(setup, stage); this.input = setup.players.map(() => ({ mx: 0, mz: 0 })); }
   static async create(setup: SwarmSetup): Promise<LocalSwarmSession> { return new LocalSwarmSession(setup, await loadStage(setup.stage)); }
   get state(): SwarmState { return this.sim.state; }
-  setInput(m: { mx: number; mz: number }): void { this.drive(0, m); }
-  /** bots and tests move the others */ drive(slot: number, m: { mx: number; mz: number }): void { const i = this.input[slot]; if (i) { i.mx = m.mx; i.mz = m.mz; } }
+  setInput(m: MoveInput): void { this.drive(0, m); }
+  /** bots and tests move the others */ drive(slot: number, m: MoveInput): void { const i = this.input[slot]; if (i) { i.mx = m.mx; i.mz = m.mz; i.aim = m.aim; i.dist = m.dist; i.atk = m.atk; i.hold = m.hold; i.focus = m.focus; } }
   send(c: SwarmCommand): void { this.cmds.push({ slot: 0, c }); } sendAs(slot: number, c: SwarmCommand): void { this.cmds.push({ slot, c }); }
   update(dt: number): void {
     if (this.paused) return; this.acc = Math.min(this.acc + dt * Math.max(1, this.state.speed), 0.25);

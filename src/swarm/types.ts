@@ -3,20 +3,25 @@
  * The rules are pure TypeScript (no three.js, no DOM). `SwarmState` stays plain data (structured-clonable). Add fields if you must; never rename or remove without checking every reader.
  * Conventions as in src/sim/types.ts: 30 steps a second, forward for angle a is [sin a, cos a], everything that moves carries its place of the previous step (px, pz), times are seconds of the run.
  */
-import type { EnemyId, HeroId } from '@/sim/types';
+import type { AbilityId, EnemyId, HeroId } from '@/sim/types';
 export { TICK } from '@/sim/types';
-export type { EnemyId, HeroId };
-/** where a figure wants to go: a direction no longer than 1 */ export interface MoveInput { mx: number; mz: number }
+export type { AbilityId, EnemyId, HeroId };
+/** where a figure wants to go: a direction no longer than 1; and what the hand does, in the words of the tower game (src/sim/types.ts): one packet for both */
+export interface MoveInput { mx: number; mz: number;
+  /** where the hand points, radians */ aim?: number; /** how far away that is, units */ dist?: number;
+  /** 2: the figure's own weapon goes toward the hand. Everything else: it chooses for itself, as all the others always do */ atk?: 0 | 1 | 2 | 3;
+  /** the ability that is being aimed: 0 none, 1 a, 4 r */ hold?: 0 | 1 | 2 | 3 | 4; /** id of the monster the hand means, 0 = none */ focus?: number }
 
 // ------------------------------------------------------------------------------------------------ names of things
 export type StageId = 'meadow' | 'pines' | 'fells' | 'dunes' | 'cinders' | 'attic';
 export const STAGE_IDS: StageId[] = ['meadow', 'pines', 'fells', 'dunes', 'cinders', 'attic'];
-/** The first six belong to a figure each; the rest are the contraptions from the cabinet and things from drawers. */
+/** The first six and the last four belong to a figure each; the rest is found. */
 export type WeaponId =
   | 'longbow' | 'opener' | 'quill' | 'matches' | 'needle' | 'musket'
   | 'mortar' | 'globe' | 'lens' | 'leyden' | 'censer' | 'toybox' | 'musicbox' | 'pins'
-  | 'iron' | 'lantern' | 'top' | 'scissors' | 'marbles' | 'planes' | 'cuckoo' | 'buttons';
-export const WEAPON_IDS: WeaponId[] = ['longbow', 'opener', 'quill', 'matches', 'needle', 'musket', 'mortar', 'globe', 'lens', 'leyden', 'censer', 'toybox', 'musicbox', 'pins', 'iron', 'lantern', 'top', 'scissors', 'marbles', 'planes', 'cuckoo', 'buttons'];
+  | 'iron' | 'lantern' | 'top' | 'scissors' | 'marbles' | 'planes' | 'cuckoo' | 'buttons'
+  | 'sledge' | 'glo' | 'icespear' | 'ravenknives';
+export const WEAPON_IDS: WeaponId[] = ['longbow', 'opener', 'quill', 'matches', 'needle', 'musket', 'mortar', 'globe', 'lens', 'leyden', 'censer', 'toybox', 'musicbox', 'pins', 'iron', 'lantern', 'top', 'scissors', 'marbles', 'planes', 'cuckoo', 'buttons', 'sledge', 'glo', 'icespear', 'ravenknives'];
 export type PassiveId =
   | 'whetstone' | 'clockwork' | 'magnifier' | 'spool' | 'bellows' | 'candle' | 'slippers' | 'patch' | 'honey' | 'thimble' | 'horseshoe' | 'clover' | 'ledger' | 'primer' | 'mirror' | 'coat';
 export const PASSIVE_IDS: PassiveId[] = ['whetstone', 'clockwork', 'magnifier', 'spool', 'bellows', 'candle', 'slippers', 'patch', 'honey', 'thimble', 'horseshoe', 'clover', 'ledger', 'primer', 'mirror', 'coat'];
@@ -52,6 +57,7 @@ export interface SwarmHero {
   hp: number; maxHp: number; shield: number; hurtT: number; /** 0..1 how far a friend has come with helping */ reviveP: number; /** seconds until the light goes out for good */ downT: number; /** second chances left */ lives: number;
   dashT: number; dashCd: number; dashCdMax: number; dashDir: number; dashV: number; speed: number; stillT: number;
   /** the great ability: 0..1 charge */ ult: number; ultT: number /* >0 while it lasts */;
+  /** the one ability: the moment it is ready again, 0 = it is, and how long it takes in all. Moments, not countdowns: they are told once, and cost nothing on the line while time passes */ aAt: number; aMax: number; /** until this moment a second press means something else (home, back), 0 = it does not */ againAt: number;
   shotT: number; /** seconds of the current swing or draw of the figure's own weapon */ shotPeriod: number; /** counts the strikes of a chain, for the animation */ combo: number;
   weapons: OwnedWeapon[]; passives: OwnedPassive[]; relics: RelicId[]; buffs: Buff[];
   /** everything worked out, for the interface (content/stats.ts) */ stats: HeroStats;
@@ -78,19 +84,20 @@ export interface Foe {
   id: number; type: EnemyId; x: number; z: number; px: number; pz: number; dir: number; pdir: number; alt: number;
   hp: number; maxHp: number; scale: number; flags: number; hitT: number; bornT: number; /** distance walked, drives the legs */ walk: number; speed: number;
   act: FoeAct; actT: number; actD: number;
+  /** element on somebody with a name: 0 none, 1 fire, 2 frost, 3 storm, 4 wild, 5 = takes none for a while */ mark?: number;
 }
 
 /** Things that fly or roll. They move in a straight line unless the kind says otherwise; `h` is the height above the ground. */
 export type ShotKind =
-  | 'arrow' | 'splitarrow' | 'wave' /* the golden wave of the letter opener */ | 'ink' | 'matches' | 'needle' | 'ball' | 'shell' | 'bead' | 'pin' | 'top' | 'scissors' | 'marble' | 'plane' | 'crane' | 'button' | 'note' | 'iron' | 'soldierball'
+  | 'arrow' | 'splitarrow' | 'wave' /* the golden wave of the letter opener */ | 'ink' | 'matches' | 'needle' | 'ball' | 'shell' | 'bead' | 'pin' | 'top' | 'scissors' | 'marble' | 'plane' | 'crane' | 'button' | 'note' | 'iron' | 'soldierball' | 'sledge' /* lies on the ground with speed 0 and h 0 */ | 'knife' | 'icewind'
   | 'spit' | 'web' | 'sting' | 'spore' /* the last four are the foes' */;
 export interface Shot { id: number; kind: ShotKind; owner: number /* slot, -1 = foes */; x: number; z: number; px: number; pz: number; h: number; ph: number; dir: number; speed: number; r: number; bornT: number; life: number /* seconds in all */; evolved: boolean; crit: boolean }
 /** Places where something goes on. Attached ones (`to` >= 0) follow that figure; the state carries their current place anyway. */
 export type AreaKind =
-  | 'fire' | 'smoke' | 'mothball' | 'frost' | 'blizzard' | 'lantern' | 'lighthouse' /* a turning beam: dir, len */ | 'lens' /* beam: dir, len, r = half width */ | 'sunmirror' | 'blot' /* draws foes in */ | 'seam' | 'thread' /* from (x,z) along dir, len */ | 'notes' /* a ring that runs outward: r grows */ | 'pinsring' /* orbiting pins: v = how many, dir = turn */ | 'glue' | 'light' /* a lit shrine */
+  | 'fire' | 'smoke' | 'mothball' | 'frost' | 'blizzard' | 'lantern' | 'lighthouse' /* a turning beam: dir, len */ | 'lens' /* beam: dir, len, r = half width */ | 'sunmirror' | 'blot' /* draws foes in */ | 'seam' | 'thread' /* from (x,z) along dir, len */ | 'notes' /* a ring that runs outward: r grows */ | 'pinsring' /* orbiting pins: v = how many, dir = turn */ | 'glue' | 'light' /* a lit shrine */ | 'winter' | 'inkline' /* (x,z) is its middle, len the whole of it, dir the way it runs */
   | 'web' | 'spores' | 'dust' | 'lava' | 'ice' /* the last five belong to foes and arenas and hurt or slow figures */;
 export interface Area { id: number; kind: AreaKind; owner: number; to: number; x: number; z: number; px: number; pz: number; r: number; dir: number; pdir: number; len: number; v: number; bornT: number; dur: number; evolved: boolean }
-export type HelperKind = 'tin' | 'nutcracker' | 'drummer' | 'guard' | 'stag' | 'magpie' /* the trader */;
+export type HelperKind = 'tin' | 'nutcracker' | 'drummer' | 'guard' | 'stag' | 'magpie' /* the trader */ | 'glo' | 'grim' | 'copy';
 export interface Helper { id: number; kind: HelperKind; owner: number; x: number; z: number; px: number; pz: number; dir: number; pdir: number; moving: number; shotT: number; bornT: number; ttl: number }
 
 /** glim1–3 are the glimmers of light one climbs by; the rest is found, not earned. */
@@ -112,14 +119,14 @@ export type SwarmEventId = 'rush' | 'ring' | 'thief' | 'cloud' | 'eclipse' | 'hu
 
 // ------------------------------------------------------------------------------------------------ what players send
 export type SwarmCommand =
-  | { t: 'dash' } | { t: 'ult' }
+  | { t: 'dash' } | { t: 'ult' } /* = cast r without a place */ | { t: 'cast'; slot: 'a' | 'r'; /** the hand's place; missing = the game chooses */ x?: number; z?: number; /** whom it means */ id?: number }
   | { t: 'pick'; seq: number; i: number } | { t: 'reroll'; seq: number } | { t: 'banish'; seq: number; i: number } | { t: 'skip'; seq: number }
   | { t: 'use' } /* the shrine or stall within reach */ | { t: 'buy'; seq: number; i: number } | { t: 'close'; seq: number } /* chest or stall */
   | { t: 'stay' } /* after victory: stay out, endless */ | { t: 'speed'; v: number } | { t: 'ping'; x: number; z: number; kind: number }
   | { t: 'cheat'; what: string; v?: number; id?: string } /* development only */;
 
 // ------------------------------------------------------------------------------------------------ what happened (view, sound, interface)
-export type HurtSrc = WeaponId | 'ult' | 'relic' | 'burn' | 'poison' | 'event' | 'arena';
+export type HurtSrc = WeaponId | 'ult' | 'relic' | 'burn' | 'poison' | 'event' | 'arena' | 'cast' /* the ability */ | 'react' /* two elements on a crowned one */;
 export type SwarmEvent =
   /** hits are many: `n` foes at once may share one event with the sum */
   | { e: 'hit'; id: number; x: number; z: number; dmg: number; crit: boolean; src: HurtSrc; n: number }
@@ -131,9 +138,9 @@ export type SwarmEvent =
   | { e: 'pickup'; kind: DropKind; x: number; z: number; value: number; by: number }
   | { e: 'level'; level: number } | { e: 'draft'; seq: number }
   | { e: 'pick'; by: number; choice: Choice } | { e: 'evolve'; by: number; weapon: WeaponId } | { e: 'chest'; by: number; n: number; x: number; z: number }
-  | { e: 'hurt'; by: number; dmg: number; x: number; z: number; from: number } | { e: 'heal'; by: number; v: number } | { e: 'shieldhit'; by: number }
+  | { e: 'hurt'; by: number; dmg: number; x: number; z: number; from: number } | { e: 'heal'; by: number; v: number } | { e: 'shieldhit'; by: number } | { e: 'slip'; by: number } /* a blow went through Ravn and out the other side */
   | { e: 'down'; by: number; x: number; z: number } | { e: 'up'; by: number; who: number /* who helped, -1 = a second chance */; x: number; z: number } | { e: 'out'; by: number }
-  | { e: 'dash'; by: number; x: number; z: number; dir: number } | { e: 'ult'; by: number; hero: HeroId; x: number; z: number; dir: number } | { e: 'relicfx'; by: number; id: RelicId; x: number; z: number; r: number }
+  | { e: 'dash'; by: number; x: number; z: number; dir: number } | { e: 'ult'; by: number; hero: HeroId; x: number; z: number; dir: number } | { e: 'cast'; by: number; hero: HeroId; slot: 'a' | 'r'; x: number; z: number; /** where it lands */ tx: number; tz: number; dir: number } | { e: 'relicfx'; by: number; id: RelicId; x: number; z: number; r: number }
   | { e: 'buff'; by: number; id: BuffId; dur: number }
   | { e: 'crate'; id: number; kind: string; x: number; z: number } | { e: 'shrine'; id: number; kind: ShrineKind; what: 'start' | 'lit' | 'lost' | 'used' }
   | { e: 'event'; id: SwarmEventId; dur: number; x: number; z: number; dir: number } | { e: 'eventend'; id: SwarmEventId; won: boolean }
@@ -144,7 +151,8 @@ export type SwarmEvent =
   | { e: 'tell'; id: number; x: number; z: number; r: number; dir: number; len: number; dur: number }
   | { e: 'burst'; what: 'foe' | 'arena'; x: number; z: number; r: number }
   | { e: 'arena'; what: string; x: number; z: number; r: number; dur: number; /** lanes: heading and length */ dir?: number; len?: number } /* the arena's own trick, see StageDef.trick */
-  | { e: 'phase'; phase: SwarmPhase } | { e: 'ping'; by: number; x: number; z: number; kind: number } | { e: 'denied'; by: number; why: 'gold' | 'cooldown' | 'full' };
+  | { e: 'phase'; phase: SwarmPhase } | { e: 'ping'; by: number; x: number; z: number; kind: number } | { e: 'denied'; by: number; why: 'gold' | 'cooldown' | 'full'; slot?: 'a' | 'r' | 'dash' }
+  /** two elements have met on somebody with a name: 0 steam, 1 blast, 2 wildfire, 3 shatter, 4 iceroots, 5 seeds */ | { e: 'react'; k: number; x: number; z: number; by: number };
 
 // ------------------------------------------------------------------------------------------------ beginning a night
 /** What a player brings from the workbench: levels of permanent improvements, unlocked things. Checked by the host against the known ids and limits. */
@@ -155,5 +163,5 @@ export interface SwarmSetup { game: 'swarm'; stage: StageId; night: number; mode
 // ------------------------------------------------------------------------------------------------ sessions: what the page drives, alone, as host or as guest
 export interface SwarmSession {
   readonly state: SwarmState; readonly slot: number; readonly isHost: boolean; /** 0..1 between the previous step and the current one */ readonly alpha: number; paused: boolean;
-  setInput(m: { mx: number; mz: number }): void; send(c: SwarmCommand): void; update(dt: number): void; drain(): SwarmEvent[]; dispose(): void;
+  setInput(m: MoveInput): void; send(c: SwarmCommand): void; update(dt: number): void; drain(): SwarmEvent[]; dispose(): void;
 }

@@ -6,6 +6,7 @@ import type { ViewCtx } from './types';
 
 /** Level cameras are authored for the overview; play a little closer so the figure in your hands matters. */
 const FRAME = 0.85;
+/** the camera climbs toward the light of the Hearth: all of it this near, none of it this far off, units */ const NEAR = [5, 10.5] as const;
 
 /** x follows a goal that moves; w = how eager (rad/s). Lag behind a steady walk = 2 / w seconds. */
 export class Follow {
@@ -29,6 +30,23 @@ export class Swing {
   }
 }
 
+/** What the eye leans by: how the hand points, and with what. */
+export interface LeanBy {
+  device: 'kbm' | 'pad' | 'touch';
+  /** the pointer on the picture, from the middle, -1..1 each way, y down. On the picture and never on the ground: the ground moves with the camera, and the two would chase each other */ sx: number; sy: number;
+  /** where the hand points in the world, and that a stick is pushed or an ability held */ aim: number; pushed: boolean;
+  /** how far the ability in the hand goes, 0 = none */ reach: number;
+  /** degrees */ yaw: number; /** how much of it, 0..1: half between the waves, nothing while a page is up */ k: number; /** units across at the edge of the picture: 2.2, by night 1.4 */ far?: number;
+}
+const LEAN = { x: 2.2, y: 1.6, pad: 1.8, dead: 0.15, reach: 8, far: 1.35, past: 1.2 } as const;
+const beyond = (v: number): number => { const a = Math.min(1, Math.abs(v)); return a <= LEAN.dead ? 0 : Math.sign(v) * (a - LEAN.dead) / (1 - LEAN.dead); };
+/** Toward what one aims at, so that it comes further into the picture. Both games. */
+export function leanBy(o: LeanBy, out = { x: 0, z: 0 }): { x: number; z: number } {
+  out.x = out.z = 0; if (o.k <= 0 || o.device === 'touch') return out; const s = ((o.far ?? LEAN.x) / LEAN.x) * o.k * (o.reach > LEAN.reach ? LEAN.far : 1);
+  if (o.device === 'pad') { if (o.pushed) { out.x = Math.sin(o.aim) * LEAN.pad * s; out.z = Math.cos(o.aim) * LEAN.pad * s; } return out; }
+  const r = beyond(o.sx) * LEAN.x * s, d = beyond(o.sy) * LEAN.y * s, a = o.yaw * DEG, sn = Math.sin(a), cs = Math.cos(a); out.x = r * cs + d * sn; out.z = -r * sn + d * cs; return out;
+}
+
 export class CameraRig {
   yaw = 0; pitch = 48; dist = 46; fov = 30;
   /** player adjustable offsets */
@@ -49,6 +67,8 @@ export class CameraRig {
   /** It is over, one way or the other: glide to the Lamp and stay there. */
   finale(x: number, z: number): void { this.end ??= { x, z, t: 0 }; }
   get glancing(): boolean { return this.peek.t < this.peek.dur; }
+  /** Toward the hand, units: said anew every frame by whoever knows where it points, see leanBy(). It glides there by itself, and back again when nobody says anything. */
+  lean(x: number, z: number): void { this.lx = x; this.lz = z; } private lx = 0; private lz = 0; private flx = new Follow(2.6); private flz = new Follow(2.6);
   skipIntro(): void { if (this.intro) this.intro.t = Math.max(this.intro.t, this.intro.dur * 0.72); }
   get inIntro(): boolean { return !!this.intro; }
   private fx = new Follow(6.4); private fy = new Follow(3); private fz = new Follow(6.4); private fd = new Follow(6); private fyaw = new Follow(14); private fzoom = new Follow(8); private flamp = new Follow(4);
@@ -57,22 +77,24 @@ export class CameraRig {
     const cam = c.engine.camera, d = c.def.camera;
     if (this.free) { c.vfx.takeKick(); cam.position.copy(this.free.pos); cam.lookAt(this.free.look); if (cam.fov !== this.free.fov) { cam.fov = this.free.fov; cam.updateProjectionMatrix(); } c.engine.focus.copy(this.free.look); return; }
     const h = c.state.heroes[c.localSlots[0]]; if (h && h.state !== 'gone') { this.hx = h.px + (h.x - h.px) * c.alpha; this.hz = h.pz + (h.z - h.pz) * c.alpha; } const x = this.hx, z = this.hz;
-    const b = c.def.bounds, bx = b.type === 'rect' ? b.hx : b.r, bz = b.type === 'rect' ? b.hz : b.r;
+    const b = c.def.bounds, bx = b.type === 'rect' ? b.hx : b.r, bz = b.type === 'rect' ? b.hz : b.r, limX = bx * 0.62, limZ = bz * 0.58;
     const g = this.peek, look = g.t < g.dur ? smooth(0.2, 1.1, (g.t += c.dt)) * (1 - smooth(g.dur - 1.1, g.dur, g.t)) : 0;
     // lean toward the centre so the whole object stays readable
     const n = this.end, last = n ? smooth(0.5, 2.6, (n.t += c.dt)) : 0, to = (a: number, b: number): number => a + (b - a) * last;
-    const tx = clamp(x * 0.82, -bx * 0.62, bx * 0.62) + clamp((g.x - x) * 0.45, -8, 8) * look, tz = clamp(z * 0.82, -bz * 0.58, bz * 0.58) + clamp((g.z - z) * 0.45, -6, 5) * look, ty = c.y(x, z) * 0.6;
+    const tx = clamp(x * 0.82, -limX, limX) + clamp((g.x - x) * 0.45, -8, 8) * look, tz = clamp(z * 0.82, -limZ, limZ) + clamp((g.z - z) * 0.45, -6, 5) * look, ty = c.y(x, z) * 0.6;
     const dist = Math.max(d.dist * FRAME, 18) * this.zoom;
     const yawT = d.yaw + this.yawOff; if (!this.init) { this.fx.set(tx); this.fy.set(ty); this.fz.set(tz); this.fd.set(dist); this.fyaw.set(yawT); this.fzoom.set(this.zoom); this.init = true; }
     this.target.set(this.fx.to(n ? to(tx, n.x) : tx, c.dt), this.fy.to(n ? to(ty, Math.max(c.y(n.x, n.z) + 1.6, c.y(n.x, n.z) * 0.4 + c.def.lamp.y * 0.6)) : ty, c.dt), this.fz.to(n ? to(tz, n.z) : tz, c.dt)); this.dist = this.fd.to(dist * (1 - 0.14 * last), c.dt); this.yaw = this.fyaw.to(yawT, c.dt);
+    // the lean comes on top of it and may look a step past the edge, never further
+    const still = n || look > 0, px = this.target.x, pz = this.target.z, past = (v: number, at: number, lim: number): number => clamp(v, Math.min(0, -lim - LEAN.past - at), Math.max(0, lim + LEAN.past - at)), ox = past(this.flx.to(still ? 0 : this.lx, c.dt), px, limX), oz = past(this.flz.to(still ? 0 : this.lz, c.dt), pz, limZ); this.target.x = px + ox; this.target.z = pz + oz; this.lx = this.lz = 0;
     // closer = lower and more intimate, further = more of a plan
     this.pitch = d.pitch + clamp((this.fzoom.to(this.zoom, c.dt) - 1) * 16, -11, 7);
     const kick = c.vfx.takeKick(); if (kick > 0.03) { this.lr = -this.lr; this.up.push(-0.34 * Math.pow(kick, 1.25)); this.side.push(this.lr * 0.12 * Math.pow(kick, 1.25)); }
     const yw = this.yaw * DEG, pt = this.pitch * DEG, cp = Math.cos(pt), up = this.up.step(c.dt), sd = this.side.step(c.dt);
-    // beside the Lamp the picture climbs until its light is clear of the upper edge, as far as the figure stays in it
-    let climb = 0; if (h && h.nearLamp && h.state === 'alive' && !this.end) {
-      const l = c.def.lamp, t = Math.tan((d.fov ?? 30) * DEG * 0.5), sp = Math.sin(pt), need = (px: number, py: number, pz: number, k: number): number => { const away = (tx - px) * Math.sin(yw) + (tz - pz) * Math.cos(yw), dy = py - ty; return (dy * cp + away * sp - k * t * (dist + away * cp - dy * sp)) / (cp + k * t * sp); };
-      climb = Math.max(0, Math.min(need(l.x, l.y + 1, l.z, 0.52), need(x, c.y(x, z), z, -0.66)));
+    // on the way to the Hearth the picture climbs until its light is clear of the upper edge, as far as the figure stays in it. It begins well before one stands there, or the star would lose its head on the way
+    const fl = c.def.lamp, by = h && h.state === 'alive' && !this.end ? 1 - smooth(NEAR[0], NEAR[1], len2(x - fl.x, z - fl.z)) : 0; let climb = 0; if (by > 0) {
+      const l = fl, t = Math.tan((d.fov ?? 30) * DEG * 0.5), sp = Math.sin(pt), need = (px: number, py: number, pz: number, k: number): number => { const away = (tx + ox - px) * Math.sin(yw) + (tz + oz - pz) * Math.cos(yw), dy = py - ty; return (dy * cp + away * sp - k * t * (dist + away * cp - dy * sp)) / (cp + k * t * sp); };
+      climb = by * Math.max(0, Math.min(need(l.x, l.y + 1, l.z, 0.52), need(x, c.y(x, z), z, -0.66)));
     }
     this.target.y += this.flamp.to(climb, c.dt);
     // the picture swings as a whole: eye and look-at move together, nothing turns

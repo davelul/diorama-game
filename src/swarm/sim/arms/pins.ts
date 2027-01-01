@@ -11,7 +11,7 @@ export const pins: Arm = {
     if (hedgehog) { if (m.out > 0) m.out -= dt; else if ((m.t -= dt * h.stats.haste) <= 0 && w.nearest(h.x, h.z, s.area * 3.2)) { m.t = s.v.out; m.out = TRIP; w.emit({ e: 'fire', by: me.slot, weapon: 'pins', evolved: true, x: h.x, z: h.z, dir: m.dir, r: s.area * 3.4, arc: TAU, step: 1 }); } }
     const out = m.out > 0 ? Math.sin((1 - m.out / TRIP) * Math.PI) : 0; m.r = s.area * (1 + 2.4 * out); m.dir += s.speed * dt * (1 - 0.7 * out);
     m.a = aura(w, m.a, () => ({ kind: 'pinsring', owner: me.slot, src: 'pins', x: h.x, z: h.z, to: me.slot, r: s.area, dir: m.dir, dur: 1e9, v: s.amount, evolved: o.evolved, step: (A) => { A.dir = m.dir; A.r = m.r; } })); m.a.v = s.amount; m.a.evolved = o.evolved;
-    const n = s.amount, R = m.r, q = blow(me, 'pins', s, h), dmg = s.dmg * (out > 0.1 ? 1.4 : 1), each = TAU / n, wait = s.cd;
+    const n = s.amount, R = m.r, q = { ...blow(me, 'pins', s, h), way: true }, dmg = s.dmg * (out > 0.1 ? 1.4 : 1), each = TAU / n, wait = s.cd;
     for (const f of w.query(h.x, h.z, R + 0.35)) {
       const dx = f.f.x - h.x, dz = f.f.z - h.z, d = Math.sqrt(dx * dx + dz * dz); if (d + f.r < R - 1) continue; const a = Math.atan2(dx, dz) - m.dir, k = a - Math.round(a / each) * each; if (Math.abs(k) * Math.max(d, 0.5) > 0.17 * s.area + f.r) continue;
       const t = m.hit.get(f.f.id); if (t !== undefined && now - t < wait) continue; m.hit.set(f.f.id, now); w.hurt(f, dmg, q);

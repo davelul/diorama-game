@@ -4,7 +4,8 @@ import { S } from '../strings';
 import { icon, type UiIcon } from '../icons';
 import { button, slider, toggle } from '../widgets';
 import { Screen } from './screen';
-import { levelColours } from '../levels-info';
+import { levelColours, levelInfo } from '../levels-info';
+import { logoUrl } from '../logo';
 import type { UI } from '../ui';
 
 export interface PhotoParams { /** 0..1 through the diorama's day */ day: number; /** 0 = everything sharp … 1 = wide open */ aperture: number; /** 0 near … 1 far; the app may also focus on click */ focus: number; /** degrees */ fov: number }
@@ -13,7 +14,7 @@ export interface PhotoOptions extends PhotoParams { onChange(p: PhotoParams): vo
 export class PhotoScreen extends Screen {
   private p: PhotoParams; private first: PhotoParams; private label = true; private bare = false; private panel!: HTMLElement; private note!: HTMLElement; private tapOff: (() => void) | null = null;
   constructor(ui: UI, private o: PhotoOptions) { super(ui, 'photo'); this.p = { day: o.day, aperture: o.aperture, focus: o.focus, fov: o.fov }; this.first = { ...this.p }; }
-  /** the app reports a new focus distance after a click in the world */
+  /** the game reports a new focus distance after a click in the world */
   setFocus(v: number): void { this.p.focus = v; this.rebuild(); }
   protected build(): void {
     const P = S.photo; const ctl = (k: keyof PhotoParams, ic: UiIcon, l: string, min: number, max: number, step: number, fmt: (v: number) => string): HTMLElement => h('div.pctl', null, h('span', { html: icon(ic) }), h('span.pl', null, l), slider({ label: l, value: this.p[k], min, max, step, fmt, on: (v) => { this.p[k] = v; this.o.onChange({ ...this.p }); } }));
@@ -44,14 +45,18 @@ export class PhotoScreen extends Screen {
     try {
       let b = await this.o.capture(); if (this.label && this.o.def) b = await withLabel(b, this.o.def); if (import.meta.env.VITE_OFFLINE) { this.hang(b); return; }
       const a = h<HTMLAnchorElement>('a'); a.href = URL.createObjectURL(b); const p = (n: number): string => String(n).padStart(2, '0'); const d = new Date();
-      a.download = `vitrine-${this.o.def?.id ?? 'diorama'}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); this.note.textContent = t(S.photo.saved);
+      a.download = `skyhearth-${this.o.def?.id ?? 'island'}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); this.note.textContent = t(S.photo.saved);
     } catch (e) { console.warn('[ui] photo', e); this.note.textContent = t(S.errors.unknown); }
   }
 }
-/** Mounts the photograph on paper with the diorama's label under it: a leaning ink plate, the name on it, a stroke of its colour. */
+/** The picture on ink and paper: a line of ink round it, below it on a leaning band the island's name, and the name of the game small in the other corner. */
 async function withLabel(b: Blob, def: LevelDef): Promise<Blob> {
-  const im = await createImageBitmap(b); const W = im.width, u = W / 100, H = im.height; const c = document.createElement('canvas'); c.width = Math.round(W + u * 5); c.height = Math.round(H + u * 11); const g = c.getContext('2d')!; g.fillStyle = '#fffdf6'; g.fillRect(0, 0, c.width, c.height);
-  g.fillStyle = '#0c1330'; g.fillRect(u * 2.5 - u * 0.3, u * 2.5 - u * 0.3, W + u * 0.6, H + u * 0.6); g.drawImage(im, u * 2.5, u * 2.5); const y = H + u * 7.6; g.textBaseline = 'alphabetic'; g.font = `400 ${u * 3.1}px "Dela Gothic One", "Arial Black", sans-serif`; const name = t(def.name), w = g.measureText(name).width;
-  g.fillStyle = levelColours(def.id)[0]; g.beginPath(); g.moveTo(u * 3, y + u * 0.9); g.lineTo(u * 4 + w, y + u * 0.35); g.lineTo(u * 3.7 + w, y + u * 1.25); g.lineTo(u * 2.8, y + u * 1.5); g.fill(); g.fillStyle = '#17224f'; g.fillText(name, u * 2.7, y); g.font = `400 ${u * 1.5}px "Kaisei Tokumin", Georgia, serif`; g.textAlign = 'right'; g.fillText(t(def.place), W + u * 2.3, y);
-  return new Promise((res) => c.toBlob((x) => res(x ?? b), 'image/png'));
+  const im = await createImageBitmap(b), W = im.width, H = im.height, u = Math.min(W, H * 1.6) / 100, m = u * 2, foot = u * 9.5, c = document.createElement('canvas'); c.width = Math.round(W + m * 2); c.height = Math.round(H + m + foot); const g = c.getContext('2d')!, Y = m + H;
+  const poly = (col: string, ...p: [number, number][]): void => { g.fillStyle = col; g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.fill(); };
+  g.fillStyle = '#fffdf6'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#0c1330'; g.fillRect(m - u * 0.35, m - u * 0.35, W + u * 0.7, H + u * 0.7); g.drawImage(im, m, m);
+  // the band bites a little into the picture, so that the two belong together
+  g.textBaseline = 'alphabetic'; const name = t(levelInfo(def.id).id === def.id ? levelInfo(def.id).name : def.name); let px = u * 4.4; const font = (): void => { g.font = `400 ${px}px "Dela Gothic One", "Arial Black", sans-serif`; }; font(); while (g.measureText(name).width > W * 0.58 && px > u * 2) { px *= 0.94; font(); } const w = g.measureText(name).width, x = m + u * 2.4, top = Y - u * 1.8, low = Y + u * 5.8, lean = (low - top) * 0.18;
+  poly(levelColours(def.id)[0], [0, top + u * 0.9], [x + w + u * 3.8 + lean, top], [x + w + u * 3.8, low + u * 0.5], [0, low + u * 0.9]); poly('#0c1330', [0, top], [x + w + u * 2.6 + lean, top - u * 0.6], [x + w + u * 2.6, low], [0, low]); g.save(); g.transform(1, 0, -0.16, 1, 0, 0); g.fillStyle = '#fffdf6'; g.fillText(name, x + 0.16 * (Y + u * 3.4), Y + u * 3.4); g.restore();
+  const lw = u * 17, lg = new Image(); lg.src = logoUrl(Math.round(lw * 2)); try { await lg.decode(); g.drawImage(lg, W + m - lw, Y + u * 2.2, lw, (lw * 254) / 916); } catch { /* the name of the island will do */ }
+  return new Promise((res) => c.toBlob((x2) => res(x2 ?? b), 'image/png'));
 }
